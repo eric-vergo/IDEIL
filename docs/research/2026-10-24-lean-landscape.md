@@ -1,0 +1,226 @@
+# Lean landscape survey for IDEIL (2026-10-24)
+
+Purpose: establish what "Lean all the way down" can mean today, before scoping
+IDEIL (Interactive Development Environment In Lean). Facts below were checked
+against the Lean source tree at commit `9e118e97` (2026-10-24), project READMEs,
+and release/blog summaries. Items marked *(secondary)* come from search
+summaries of pages this session could not open directly.
+
+## 1. Current Lean releases
+
+| Version | Date | Notes |
+|---|---|---|
+| 4.35.0 | 2026-10-12 | Latest stable. `lake check`, `lake check --paranoid`, bundled external checkers, `vcgen`. |
+| 4.36.0-rc1 | 2026-10-14 | Current release candidate. |
+| 4.34.1 | 2026-09-24 | Patch: runtime refcount / UB fixes that could in principle prove `False`. |
+| 4.33.1 | 2026-08-21 | Fixes from the kernel soundness bug hunt (refcount overflow, GMP < 6.3.0). |
+
+Cadence is roughly monthly minor releases with no strong backwards-compat
+guarantee (lean4 `RELEASES.md`). macOS aarch64 (macOS 14+) is a Tier 1
+platform *(secondary: language reference, platforms page)*.
+
+Mathlib is deliberately out of scope for now. Relevant only as: a stress test
+for any checker (full export is ~6 GB NDJSON, ~691k declarations), and a
+dependency we would have to download `.olean`s for (~5 GB) if ever enabled.
+
+## 2. What is still C/C++ in the official toolchain
+
+Measured on the lean4 source tree (`src/`), lines of `.cpp/.h/.c`:
+
+| Directory | LOC | Role |
+|---|---|---|
+| `runtime` | 17,757 | Object model, refcounting, allocator glue (mimalloc), bignums (GMP or built-in `mpn`), IO, threads, libuv, OpenSSL, CaDiCaL hooks |
+| `kernel` | 7,631 | The trusted type checker: `type_checker.cpp`, `inductive.cpp`, `quot.cpp`, `expr/level`, environment |
+| `library` | 6,193 | IR interpreter (`ir_interpreter.cpp`), module loading, dynlib, LLVM glue |
+| `util` | 3,006 | misc |
+| `include` | 3,840 | `lean.h` runtime ABI header used by all generated C |
+| `shell`, `initialize` | ~280 | entry point |
+| **Total C++** | **~38.7k** | |
+
+Lean-written parts, lines of `.lean`:
+
+| Directory | LOC |
+|---|---|
+| `src/Lean` (parser, elaborator, server, compiler, meta) | 292,176 |
+| `src/Init` | 217,476 |
+| `src/Std` | 198,766 |
+| `src/lake` | 32,002 |
+| of which `Lean/Elab` | 78,269 |
+| of which `Lean/Compiler` (new LCNF code generator) | 26,975 |
+| of which `Lean/Server` (LSP watchdog + file worker) | 13,300 |
+| of which `Lean/Data/Lsp` (LSP types, JSON-RPC, IPC) | 3,437 |
+| of which `Lean/Widget` | 1,502 |
+
+So the official stack is ~95% Lean by line count. The C++ that remains is
+exactly the pieces that sit *under* the language: the kernel, the runtime, and
+the IR interpreter. External third-party dependencies also sit there: mimalloc,
+GMP (>= 6.3.0 required; older versions are known-unsound), libuv, OpenSSL,
+CaDiCaL (for `bv_decide`).
+
+Compiler status: the new Lean-written compiler (LCNF) took over in 4.22.0
+(Aug 2025) and its backend was declared complete in 4.30.0 (May 2026), with C
+emission ported from IR to LCNF *(secondary: release notes)*. Output is still C
+compiled by the bundled clang (`leanc`). An LLVM backend exists behind a build
+flag. Bootstrapping uses checked-in C sources (`stage0/`) generated from Lean
+(`doc/dev/bootstrap.md`).
+
+Implication for IDEIL: a 100%-Lean *binary* is not achievable with the official
+toolchain. Every Lean program links `libleanrt` (C++) and uses the C ABI in
+`lean.h`. The honest formulation is "everything above the runtime/OS boundary
+is Lean, and the logical kernel can be Lean too".
+
+## 3. Kernels and verified checkers
+
+Since 4.35.0 the toolchain ships five checkers and two Lake commands:
+
+- `lake check`: exports the project, replays it through the official kernel
+  (`leanchecker`, formerly `lean4checker`, in-tree since 4.28.0), fails on
+  non-standard axioms. Runs in a bubblewrap sandbox *(secondary; bubblewrap is
+  Linux-only, so macOS behaviour needs checking)*.
+- `lake check --paranoid`: additionally runs all bundled external checkers plus
+  a `leanchecker-paranoid` build using mimalloc secure level 3 so stale
+  refcount operations abort instead of corrupting memory (confirmed in
+  `src/runtime/CMakeLists.txt`).
+
+| Checker | Language | Independent of C++ kernel? | Verified? | Notes |
+|---|---|---|---|---|
+| `leanchecker` (official) | C++ | no (it *is* the kernel) | no | ~7.6k LOC. Replays `.olean`s. |
+| `lean4lean` (Carneiro) | Lean | partially: direct port of C++ kernel, uses `Lean.Expr` | **in progress**; FRO expects completion "in the next few months" *(secondary: de Moura blog, 2026-10-15)* | Found 3 kernel soundness bugs. Exposes a Lean `addDecl` API (`Lean4Lean.Environment`) that takes `Lean.Kernel.Environment`. Toolchain pin: 4.33.0-rc2. ~1.2x official kernel time on Mathlib. |
+| `con-leche` (Breitner / FRO) | Lean | yes: own term representation, does not use `Lean.Expr` | **yes**: `model_exists` and `no_False_declaration` theorems; every accepted environment has a set-theoretic model | Reads lean4export NDJSON. Rejects all axioms except `propext`, `Classical.choice`, `Quot.sound`. Faster than official kernel: 0.69x instructions, 10.7 min vs 28.9 min wall on full Mathlib, 4.3 GiB vs 11.4 GiB RSS. Written and proven by Claude under supervision. Toolchain pin: 4.35.0. |
+| `con-ron` (FRO) | Rust | yes | partial: Aeneas-translated refinement proof against con-leche's algorithm; "not high assurance" by its own README | Exists to catch Lean *runtime/compiler* bugs that con-leche inherits. |
+| `nanoda` (ammkrn) | Rust | yes | no | Independent since 2019. JSON config, reads NDJSON. One user report of stack overflow on full Mathlib under `--paranoid` *(secondary)*. |
+
+Important trust caveats:
+
+- con-leche's consistency proof assumes ZF (minus infinity/choice) plus an
+  ω-chain of Grothendieck universes, bridged to Carneiro's model. It proves the
+  *checker* is consistent, not Lean's metatheory in general.
+- con-leche, being a Lean program, still runs on the C++ runtime and (by
+  default) GMP for `Nat`. Its README calls out a verified bignum library as
+  future work. That is why con-ron exists.
+- lean4lean deliberately diverges from the kernel in listed places
+  (`divergences.md`), e.g. no `reduceBool` native reduction, stricter
+  primitive checks, a more complete universe-level decision procedure.
+
+Elaborator hook: the elaborator calls the C++ kernel through
+`@[extern "lean_add_decl"]` in `Lean/Environment.lean`. There is a built-in
+option `debug.skipKernelTC` (`Lean/AddDecl.lean`) that bypasses the kernel.
+Combining that with lean4lean's Lean-side `addDecl` is a plausible way to run
+the elaborator with a Lean kernel *in-process*. Nobody appears to ship that
+yet; it would be an IDEIL-specific experiment.
+
+## 4. How the Lean IDE stack works today
+
+All of this is Lean (`src/Lean/Server`, `src/Lean/Language`):
+
+- **Watchdog** (`Server/Watchdog.lean`, 1,820 LOC): one process per editor
+  session. Speaks LSP over stdio to the editor, spawns one **FileWorker**
+  process per open file, forwards messages, restarts crashed workers, keeps
+  file contents so it can diff and detect header changes.
+- **FileWorker** (`Server/FileWorker.lean`, 1,091 LOC): runs
+  `Lean.Language.Lean.process`, which produces an asynchronously-built
+  **snapshot tree** (one snapshot per command, nested for tactic blocks). The
+  worker reports diagnostics/progress incrementally and answers requests
+  (hover, goals, completion, go-to-def) by locating a snapshot and walking its
+  `InfoTree`.
+- **RPC + widgets** (`Server/Rpc`, `Widget/`): custom `$/lean/rpc/*` methods
+  carrying interactive goals, interactive diagnostics (`TaggedText`), and user
+  widgets. A user widget is a **JavaScript ES module** registered with
+  `@[widget_module]`, rendered by the editor's React-based InfoView
+  (`@leanprover/infoview`, TypeScript). ProofWidgets4 is built on this.
+- **LSP client pieces already in Lean**: `Lean/Data/Lsp/*` has all protocol
+  types and JSON-RPC framing; `Lsp/Ipc.lean` has an `IpcM` monad for driving
+  an external LSP process over pipes (used for server tests). The Watchdog is
+  itself an LSP client to its workers. An IDEIL front end can reuse all of
+  this verbatim.
+- **Direct embedding** is also possible: `Lean.Elab.Frontend.process`,
+  `IO.processCommandsIncrementally`, and `Lean.Language.Lean.process` are
+  library functions. An in-process IDE would skip the LSP layer entirely, at
+  the cost of losing crash isolation (a user `#eval` or stack overflow would
+  take the editor down; the watchdog design exists precisely to avoid this).
+
+What is **not** Lean in today's IDE: the editor (VS Code, Emacs, Neovim), the
+InfoView (React/TS), and user-widget JS. There is no Lean-native InfoView or
+editor shipped by the FRO. The FRO's Y4-Part-1 roadmap (Sep 2026 to Feb 2027)
+is focused on the web **Workbench** (sandboxed code-server, i.e. VS Code in a
+browser), Verso, Blueprints, kernel hardening, and `lake check` follow-ups
+*(secondary)*. A native Lean IDE is not on their roadmap. That is the gap.
+
+## 5. UI options for a Lean program on macOS
+
+| Approach | Lean purity | Maturity | Notes |
+|---|---|---|---|
+| **Terminal (TUI)** via ANSI escapes + raw mode | Highest: only `IO` from the stdlib. | Proven small: `SamuelSchlesinger/lean-editor` is a working modal editor in pure Lean (no C shims, uses `stty` for raw mode). `jonaprieto/lean-termcolor` + `termcolor-layout/widgets/terminal` offer styled text, layout, pure views. | Cannot render JS widgets. Can render `TaggedText` goals/diagnostics natively. Works in any terminal on the Mac. |
+| **raylib** via FFI (`funexists/raylean`, macOS-only; `KislyjKisel/Raylib.lean`) | Lean app code, C library underneath, needs Xcode CLT, OpenGL. | Working demos; raylean has an active community. | Immediate-mode drawing; we would write text layout/editor widgets ourselves. |
+| **SDL3** via FFI (`oOo0oOo/LeanDoomed`) | same shape as raylib | Tested on Linux only so far. | |
+| **GLFW** via hand-written FFI (tutorial repo) | same | tutorial-level | |
+| **Cocoa/AppKit** via `objc_msgSend` FFI | Lean app code, ObjC runtime underneath | nothing exists | Most "native Mac" result; most glue to write. |
+| **Web view / Electron** | front end would be JS | n/a | Defeats the purpose. |
+
+Note that *any* GUI route goes through C: Lean's own `IO` already does
+(libuv, C runtime). The TUI route minimizes the non-Lean surface to the
+terminal emulator.
+
+## 6. Build and run constraints on macOS
+
+- Install via `elan`; stable aarch64-darwin builds exist and are Tier 1.
+- The toolchain bundles clang (`leanc`) and `lean.h`; executables link against
+  the toolchain's runtime library. Third-party FFI libraries (raylib, SDL)
+  additionally need Xcode Command Line Tools and the macOS SDK frameworks.
+- `lake check` sandboxing uses bubblewrap, which is Linux-only; expect either
+  no sandbox or a different mechanism on macOS *(needs verification once we
+  have a Mac toolchain in hand)*.
+
+## 7. Candidate layer map for IDEIL
+
+```
+ UI            : Lean (TUI or FFI-drawn)                 <- IDEIL writes this
+ IDE logic     : Lean (buffers, LSP client, InfoView)    <- IDEIL writes this
+ Language srv  : Lean (reuse Lean.Server as-is, or embed Lean.Language.Lean)
+ Elaborator    : Lean (as shipped)
+ Kernel        : C++ (as shipped)  |  Lean (lean4lean in-process, experimental)
+ Re-check      : con-leche (Lean, verified) / con-ron / nanoda via lake check
+ Compiler      : Lean (LCNF) -> C -> bundled clang
+ Runtime       : C++ + mimalloc + GMP/mpn + libuv        <- not replaceable today
+ OS            : macOS
+```
+
+## 8. Open scope questions (for discussion)
+
+1. **Where to draw the "Lean all the way down" line**: (a) Lean source for
+   everything IDEIL writes, reuse the official toolchain; (b) additionally
+   route the elaborator's kernel calls to lean4lean; (c) additionally re-check
+   every saved file with con-leche; (d) attempt to shrink the C++ runtime
+   (out of reach for an MWE).
+2. **UI substrate**: terminal vs raylib/SDL vs AppKit FFI.
+3. **Server coupling**: talk LSP to `lean --server` (crash-isolated, reuses
+   13k LOC of server code) vs embed `Lean.Language.Lean.process` in-process
+   (simpler, faster, less robust).
+4. **MWE feature floor**: open/edit/save a `.lean` file, show diagnostics
+   inline, show goals at cursor. Everything else (completion, go-to-def,
+   widgets, multi-file, Lake projects, Mathlib) is optional.
+5. **JS widgets**: drop (TUI/raylib cannot run them), or render only the
+   non-JS interactive payloads (`TaggedText`, goals, diagnostics).
+
+## Sources
+
+- lean4 source tree, commit 9e118e97 (2026-10-24): `src/CMakeLists.txt`,
+  `src/runtime/CMakeLists.txt`, `src/kernel/`, `src/Lean/Server/README.md`,
+  `src/Lean/Environment.lean`, `src/Lean/AddDecl.lean`, `src/Lean/Widget/UserWidget.lean`,
+  `src/Lean/Data/Lsp/Ipc.lean`, `doc/dev/bootstrap.md`, `RELEASES.md`
+- https://github.com/leanprover/con-leche (README, PERF.md)
+- https://github.com/leanprover/con-ron (README)
+- https://github.com/digama0/lean4lean (README, divergences.md, bugs-found.md)
+- https://github.com/ammkrn/nanoda_lib (README)
+- https://github.com/leanprover/lean4export (README, format_ndjson.md)
+- https://github.com/leanprover/lean4checker (deprecation notice)
+- https://github.com/SamuelSchlesinger/lean-editor, https://github.com/jonaprieto/lean-termcolor,
+  https://github.com/funexists/raylean, https://github.com/oOo0oOo/LeanDoomed,
+  https://github.com/leanprover/lean-workbench
+- Secondary (search summaries only; pages blocked from this session):
+  https://lean-lang.org/doc/reference/latest/releases/ (4.35.0, 4.34.1, 4.30.0, 4.22.0),
+  https://leodemoura.github.io/blog/2026-10-15-lean-now-ships-with-verified-kernels/,
+  https://leodemoura.github.io/blog/2026-8-24-postmortem-for-the-kernel-soundness-bug-hunt/,
+  https://lean-lang.org/fro/roadmap/y4-1/, https://lean-lang.org/fro/roadmap/y3/,
+  https://arxiv.org/abs/2403.14064 (Lean4Lean paper),
+  https://terrytao.wordpress.com/2026/10/09/
