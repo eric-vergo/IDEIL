@@ -80,6 +80,8 @@ class App:
         # Tests kill apps with dirty buffers on repo fixtures; no <file>.ideil-recover litter
         # (WP-08). tests/pty/test_crash.py turns it back on.
         e.setdefault("IDEIL_RECOVERY", "off")
+        # pyte reports 256/truecolour SGR as hex; the tests compare colour names (WP2-B)
+        e["IDEIL_COLORS"] = "16"
         if env:
             e.update(env)
             for k in [k for k, v in e.items() if v is None]:

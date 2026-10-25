@@ -140,6 +140,14 @@ def main : IO UInt32 := do
   let sh ← runCmds {} (platformOf mb) { sh with st := { sh.st with mode := .normal } } #[.requestPaste]
   check r "requestPaste inserts clipboard" (sh.st.buf.lines == #["abpasted"] && sh.changed)
     s!"{sh.st.buf.lines}"
+  -- WP2-B: truecolour, 256-colour and italic reach the backend
+  check r "styleStr rgb idx italic" (Stub.styleStr { fg := .rgb 1 2 3, bg := .idx 236, italic := true } ==
+    "fg=rgb 1 2 3 bg=idx 236 italic" && Stub.styleStr { bold := true, italic := true, underline := true } ==
+    "bold italic underline")
+  let _ ← Stub.take rec_
+  frame b none ((Screen.blank 4 1).putStr 0 0 "ab" { fg := .rgb 10 20 30, italic := true })
+  let log ← Stub.take rec_
+  check r "frame logs rgb italic" (log.contains "run 0 0 \"ab\" fg=rgb 10 20 30 italic") s!"{log}"
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

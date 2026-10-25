@@ -1,5 +1,6 @@
 import Ideil.Core.Buffer
 import Ideil.Term.Screen
+import Ideil.UI.Theme
 
 /-!
 # Build panel (WP-05)
@@ -52,6 +53,8 @@ structure BuildPanel where
   visible : Bool := false
   /-- Entry last jumped to (Ctrl-E). -/
   sel : Option Nat := none
+  /-- First output line shown; `none` follows the tail (or the selected entry). -/
+  scroll : Option Nat := none
   deriving Repr, Inhabited
 
 namespace BuildPanel
@@ -70,32 +73,43 @@ def nextEntry (p : BuildPanel) : Option Nat := Id.run do
     if pick es[i]! then return some i
   return none
 
-/-- Draw into rows `[top, top + h)` over the full width. -/
-def draw (scr : Screen) (p : BuildPanel) (top h cols : Nat) : Screen := Id.run do
+/-- First output line shown in a body of `body` rows: `scroll` when set (clamped), else a
+window that shows the selected entry, else the tail. -/
+def firstLine (p : BuildPanel) (body : Nat) : Nat :=
+  let n := p.data.lines.size
+  let maxFirst := n - min body n
+  match p.scroll with
+  | some f => min f maxFirst
+  | none =>
+    let selLine? := p.sel.bind fun i => (p.data.entries[i]?).map (·.outLine)
+    match selLine? with
+    | some l => if l + body > n then maxFirst else l - min l (body / 2)
+    | none => maxFirst
+
+/-- Draw into `rect` (header row, then the output). -/
+def draw (scr : Screen) (p : BuildPanel) (x top cols h : Nat) (th : Theme := Theme.dark) :
+    Screen := Id.run do
   if h == 0 then return scr
   let mut scr := scr
-  let hdrStyle : Style := { reverse := true, bold := true }
-  scr := scr.fill top 0 cols { ch := ' ', style := hdrStyle }
+  let hdrStyle := th.panelHeader
+  scr := scr.fill top x cols { ch := ' ', style := hdrStyle }
   let nErr := (p.data.entries.filter (·.isError)).size
   let keys := if p.data.running then "Esc hides"
     else if nErr > 0 then "Ctrl-E next error, Esc hides" else "Ctrl-B rebuild, Esc hides"
-  scr := scr.putStr top 0 s!" Build: {p.data.summary}  ({keys})" hdrStyle cols
+  scr := scr.putStr top x s!" Build: {p.data.summary}  ({keys})" hdrStyle cols
   let body := h - 1
   let lines := p.data.lines
   let selLine? := p.sel.bind fun i => (p.data.entries[i]?).map (·.outLine)
-  -- tail of the output, or a window that shows the selected entry
-  let first := match selLine? with
-    | some l => if l + body > lines.size then lines.size - min body lines.size else l - min l (body / 2)
-    | none => lines.size - min body lines.size
+  let first := p.firstLine body
   let errLines := p.data.entries.filter (·.isError) |>.map (·.outLine)
   for i in [0:body] do
     let li := first + i
     if h : li < lines.size then
       let style : Style :=
-        if selLine? == some li then { reverse := true }
-        else if errLines.contains li then { fg := Color.red }
+        if selLine? == some li then th.panelSel
+        else if errLines.contains li then th.panelError
         else {}
-      scr := scr.putStr (top + 1 + i) 0 lines[li] style cols
+      scr := scr.putStr (top + 1 + i) x lines[li] style cols
   return scr
 
 end BuildPanel

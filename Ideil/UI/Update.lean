@@ -48,6 +48,20 @@ def doRedo (s : State) : State × Array Cmd :=
   | some (u, b) => ({ s with buf := b, undo := u, doc := { s.doc with dirty := true } }, #[.docChanged])
   | none => ({ s with message := "Nothing to redo" }, #[])
 
+/-- Select build entry `i` and move there when it is in the open file, otherwise name its
+`file:line:col` (WP-05). -/
+def jumpToBuildEntry (s : State) (i : Nat) : State × Array Cmd :=
+  let b := { s.build with visible := true, sel := some i, scroll := none }
+  let n := b.data.entries.size
+  match b.data.entries[i]? with
+  | none => ({ s with build := b }, #[])
+  | some e =>
+    if e.inOpenFile then
+      ({ s with build := b, buf := s.buf.setCursor ⟨e.line - 1, e.col⟩,
+                message := s!"build {i + 1}/{n}: {e.label}" }, #[])
+    else
+      ({ s with build := b, message := s!"build {i + 1}/{n}: {e.label} (not the open file)" }, #[])
+
 /-- Ctrl-E / F8: select the next build error; move there when it is in the open
 file, otherwise name its `file:line:col` (WP-05). -/
 def nextBuildError (s : State) : State × Array Cmd :=
@@ -56,15 +70,139 @@ def nextBuildError (s : State) : State × Array Cmd :=
   | none =>
     let msg := if b.data.lines.isEmpty then "No build output (Ctrl-B builds)" else "No build errors"
     ({ s with build := b, message := msg }, #[])
-  | some i =>
-    let e := b.data.entries[i]!
-    let b := { b with sel := some i }
-    let n := b.data.entries.size
-    if e.inOpenFile then
-      ({ s with build := b, buf := s.buf.setCursor ⟨e.line - 1, e.col⟩,
-                message := s!"build {i + 1}/{n}: {e.label}" }, #[])
-    else
-      ({ s with build := b, message := s!"build {i + 1}/{n}: {e.label} (not the open file)" }, #[])
+  | some i => { s with build := b }.jumpToBuildEntry i
+
+/-! ## Focus and pane scrolling -/
+
+/-- Panes that can take the focus, in F6 order; hidden ones are skipped. -/
+def visiblePanes (s : State) : Array Focus :=
+  let l := layout s
+  #[Focus.editor] ++ (if l.sidebar.w > 0 then #[Focus.sidebar] else #[]) ++
+    (if l.infoview.w > 0 then #[Focus.infoview] else #[]) ++
+    (if l.panel.h > 0 then #[Focus.panel] else #[])
+
+/-- F6 (`forward`) / Shift-F6. -/
+def cycleFocus (s : State) (forward : Bool) : State :=
+  let ps := s.visiblePanes
+  let n := ps.size
+  let i := (ps.findIdx? (· == s.focus)).getD 0
+  let j := if forward then (i + 1) % n else (i + n - 1) % n
+  { s with focus := ps.getD j .editor }
+
+/-- A focused pane that got hidden (Ctrl-G, Esc on the panel, a resize) gives the focus back. -/
+def normalizeFocus (s : State) : State :=
+  if s.visiblePanes.contains s.focus then s else { s with focus := .editor }
+
+/-- The build panel's body rows and its first shown line. -/
+private def panelView (s : State) : Nat × Nat :=
+  let body := (layout s).panel.h - 1
+  (body, s.build.firstLine body)
+
+/-- Scroll pane `p` with `f cur max` giving the new first row. -/
+def scrollPaneBy (s : State) (p : Focus) (f : Nat → Nat → Nat) : State :=
+  match p with
+  | .infoview => { s with infoScroll := f s.infoScroll s.infoMaxScroll }
+  -- placeholder pane: nothing to scroll yet (P6 fills the tree)
+  | .sidebar => { s with sidebar := { s.sidebar with scroll := f s.sidebar.scroll 0 } }
+  | .panel =>
+    let (body, cur) := s.panelView
+    let n := s.build.data.lines.size
+    let mx := n - min body n
+    let v := f cur mx
+    -- back at the tail with no selected entry: follow new output again
+    { s with build := { s.build with scroll := if v ≥ mx && s.build.sel.isNone then none else some v } }
+  | .editor =>
+    let mx := s.buf.lineCount - 1
+    { s with scrollLine := f s.scrollLine mx }
+
+/-- Move by `d` rows (negative = up), clamped to `[0, max]`. -/
+def stepBy (d : Int) (cur mx : Nat) : Nat := min mx (Int.toNat (Int.ofNat cur + d))
+
+/-- Rows a page key scrolls in pane `p`. -/
+def panePage (s : State) (p : Focus) : Nat :=
+  let l := layout s
+  let h := match p with
+    | .infoview => l.infoview.h - 1 | .panel => l.panel.h - 1 | .sidebar => l.sidebar.h
+    | .editor => l.text.h
+  max 1 (h - 1)
+
+/-- Enter in the build panel: jump to the selected entry (or the next error), back to the editor. -/
+def panelEnter (s : State) : State × Array Cmd :=
+  let (s', c) := match s.build.sel with
+    | some i => s.jumpToBuildEntry i
+    | none => s.nextBuildError
+  ({ s' with focus := .editor }, c)
+
+/-- Keys while a pane other than the editor has the focus: movement keys scroll it, Esc
+returns to the editor, Enter in the build panel jumps; text-editing keys do nothing; the
+other keys (Ctrl-*, F-keys) keep their editor meaning. -/
+def paneKey (normalKey : State → Key → State × Array Cmd) (s : State) (k : Key) :
+    State × Array Cmd :=
+  let p := s.focus
+  let pg : Int := Int.ofNat (s.panePage p)
+  match k with
+  | .esc => ({ s with focus := .editor }, #[])
+  | .up => (s.scrollPaneBy p (stepBy (-1)), #[])
+  | .down => (s.scrollPaneBy p (stepBy 1), #[])
+  | .pageUp => (s.scrollPaneBy p (stepBy (-pg)), #[])
+  | .pageDown => (s.scrollPaneBy p (stepBy pg), #[])
+  | .home | .ctrlHome => (s.scrollPaneBy p (fun _ _ => 0), #[])
+  | .endKey | .ctrlEnd =>
+    if p == .panel then ({ s with build := { s.build with scroll := none, sel := none } }, #[])
+    else (s.scrollPaneBy p (fun _ mx => mx), #[])
+  | .enter => if p == .panel then s.panelEnter else (s, #[])
+  | .char _ | .tab | .backspace | .delete | .paste _ | .left | .right => (s, #[])
+  | _ => normalKey s k
+
+/-! ## Overlays -/
+
+/-- Enter in a prompt. The feature packages (palette, quick open, find, go to line, ...)
+add their cases; for now every kind just closes the prompt. -/
+def _root_.Ideil.UI.Prompt.accept (_k : PromptKind) (s : State) : State × Array Cmd :=
+  ({ s with overlay := none }, #[])
+
+/-- Keep the selected item inside the visible window of `rows` items. -/
+def _root_.Ideil.UI.Prompt.fixScroll (p : Prompt) (rows : Nat) : Prompt :=
+  let rows := max rows 1
+  let sel := min p.sel (p.items.size - 1)
+  let scroll := if sel < p.scroll then sel else if sel ≥ p.scroll + rows then sel + 1 - rows else p.scroll
+  { p with sel, scroll }
+
+/-- Generic text-field editing for prompts: characters, Backspace/Delete, Left/Right/Home/End
+move in the input; Up/Down/PgUp/PgDn move the selection; Esc closes; Enter accepts. -/
+def promptKey (s : State) (p : Prompt) (k : Key) : State × Array Cmd :=
+  let page := max 1 (s.rows / 2)
+  let cs := p.input.toList
+  let cur := min p.cursor cs.length
+  let put (p : Prompt) : State × Array Cmd :=
+    ({ s with overlay := some (.prompt (p.fixScroll (s.promptItemRows p))) }, #[])
+  let edit (cs' : List Char) (cur' : Nat) : State × Array Cmd :=
+    put { p with input := String.ofList cs', cursor := cur', sel := 0, scroll := 0 }
+  match k with
+  | .esc => ({ s with overlay := none }, #[])
+  | .enter => Prompt.accept p.kind s
+  | .char c => edit (cs.take cur ++ [c] ++ cs.drop cur) (cur + 1)
+  | .paste t =>
+    let ins := t.toList.map fun c => if c == '\n' || c == '\r' || c == '\t' then ' ' else c
+    edit (cs.take cur ++ ins ++ cs.drop cur) (cur + ins.length)
+  | .backspace => if cur == 0 then (s, #[]) else edit (cs.take (cur - 1) ++ cs.drop cur) (cur - 1)
+  | .delete => if cur ≥ cs.length then (s, #[]) else edit (cs.take cur ++ cs.drop (cur + 1)) cur
+  | .left => put { p with cursor := cur - 1 }
+  | .right => put { p with cursor := min (cur + 1) cs.length }
+  | .home => put { p with cursor := 0 }
+  | .endKey => put { p with cursor := cs.length }
+  | .up => put { p with sel := p.sel - 1 }
+  | .down => put { p with sel := p.sel + 1 }
+  | .pageUp => put { p with sel := p.sel - page }
+  | .pageDown => put { p with sel := p.sel + page }
+  | _ => (s, #[])
+
+/-- Show or hide the sidebar (bound by P6). Below 100 columns it stays hidden, with a message. -/
+def toggleSidebar (s : State) : State × Array Cmd :=
+  let s' := { s with prefs := { s.prefs with sidebar := !s.prefs.sidebar } }
+  let message := if s'.prefs.sidebar && (layout s').sidebar.w == 0 then
+    s!"Sidebar needs at least {Layout.sidebarMinCols} columns (now {s.cols})" else ""
+  ({ s' with message }.normalizeFocus, #[.redraw])
 
 /-- Keys in normal mode. -/
 def normalKey (s : State) (k : Key) : State × Array Cmd :=
@@ -94,10 +232,11 @@ def normalKey (s : State) (k : Key) : State × Array Cmd :=
   | .ctrl 'y' => s.doRedo
   | .ctrl 'l' => (s, #[.redraw])
   | .ctrl 'r' => ({ s with message := "Restarting engine" }, #[.restartEngine])
+  | .fn 6 => (s.cycleFocus true, #[])
   | .ctrl 'g' =>
-    let s' := { s with showGoals := !s.showGoals }
+    let s' := s.setShowGoals !s.showGoals
     let message := if s'.showGoals && !s'.goalsVisible then
-      s!"Goals pane needs a window at least {State.goalsMinCols} columns wide (now {s.cols})"
+      s!"Goals pane needs a window at least {s'.goalsMinCols} columns wide (now {s.cols})"
       else ""
     ({ s' with message }, #[.redraw])
   | .ctrl 'h' | .fn 1 => ({ s with mode := .help }, #[])
@@ -108,6 +247,23 @@ def normalKey (s : State) (k : Key) : State × Array Cmd :=
     else ({ s with message := "" }, #[])
   | _ => (s, #[])
 
+/-- A key in normal mode: an open overlay takes it, else the focused pane. -/
+def dispatchKey (s : State) (k : Key) : State × Array Cmd :=
+  match s.overlay with
+  | some (.prompt p) => s.promptKey p k
+  | some (.popup p) =>
+    match k, p.sel with
+    | .esc, _ => ({ s with overlay := none }, #[])
+    | .up, some i => ({ s with overlay := some (.popup { p with sel := some (i - 1) }) }, #[])
+    | .down, some i =>
+      ({ s with overlay := some (.popup { p with sel := some (min (i + 1) (p.lines.size - 1)) }) }, #[])
+    -- any other key closes the popup and acts as usual
+    | _, _ =>
+      let s := { s with overlay := none }
+      if s.focus == .editor then normalKey s k else paneKey normalKey s k
+  | none =>
+    if s.focus == .editor || k == .fn 6 then normalKey s k else paneKey normalKey s k
+
 /-- The key reducer. Clears the transient message on every key, then dispatches on mode. -/
 def updateKey (s : State) (k : Key) : State × Array Cmd :=
   -- a pending "overwrite?" only survives an immediate second Ctrl-S
@@ -117,23 +273,94 @@ def updateKey (s : State) (k : Key) : State × Array Cmd :=
       match k with
       | .ctrl 'q' => (s, #[Cmd.quit])
       | .esc => ({ s with mode := .normal, message := "" }, #[])
-      | _ => normalKey { s with mode := .normal, message := "" } k
+      | _ => dispatchKey { s with mode := .normal, message := "" } k
     | .help =>
       match k with
       | .esc | .fn 1 | .ctrl 'h' => ({ s with mode := .normal }, #[])
       | .ctrl 'q' => normalKey { s with mode := .normal } k
       | _ => (s, #[])
-    | .normal => normalKey { s with message := "" } k
-  (s'.ensureVisible, cmds)
+    | .normal => dispatchKey { s with message := "" } k
+  (s'.normalizeFocus.ensureVisible, cmds)
+
+/-! ## Mouse -/
+
+/-- Put the cursor on the buffer cell under screen cell (col, row) of the text area. -/
+def placeCursor (s : State) (col row : Nat) : State :=
+  let t := (layout s).text
+  let line := min (s.scrollLine + (row - t.y)) (s.buf.lineCount - 1)
+  let c := s.scrollCol + (col - t.x)
+  { s with buf := s.buf.setCursor ⟨line, c⟩, focus := .editor }
+
+/-- Wheel scroll step. -/
+def wheelLines : Nat := 3
+
+private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
+  let l := layout s
+  let region := l.hit m.col m.row
+  match m.kind with
+  | .release => ({ s with drag := none }, #[])
+  | .drag =>
+    match s.drag with
+    | some .sidebarBorder =>
+      let w := max Layout.minSidebarWidth
+        (min (m.col + 1) (s.cols - l.infoview.w - Layout.gutterCols - 20))
+      ({ s with prefs := { s.prefs with sidebarWidth := w } }.ensureVisible, #[])
+    | some .infoBorder =>
+      let w := max Layout.minInfoWidth (min (s.cols - m.col) (s.cols - Layout.infoReserve - l.sidebar.w))
+      ({ s with prefs := { s.prefs with infoWidth := w } }.ensureVisible, #[])
+    | some .panelHeader =>
+      ({ s with prefs := { s.prefs with panelRows := some (s.rows - 2 - m.row) } }.ensureVisible, #[])
+    | none => (s, #[])
+  | .wheelUp | .wheelDown =>
+    let d : Int := if m.kind == .wheelUp then -(Int.ofNat wheelLines) else Int.ofNat wheelLines
+    let pane? : Option Focus := match region with
+      | some .text | some .gutter => some .editor
+      | some .sidebar | some .sidebarBorder => some .sidebar
+      | some .infoview | some .infoBorder => some .infoview
+      | some .panel | some .panelHeader => some .panel
+      | _ => none
+    match pane? with
+    | some p => (s.scrollPaneBy p (stepBy d), #[])
+    | none => (s, #[])
+  | .press =>
+    if m.button != .left then (s, #[]) else
+    match region with
+    | some .text => (s.placeCursor m.col m.row, #[])
+    | some .gutter => (s.placeCursor l.text.x m.row, #[])
+    | some .sidebar => ({ s with focus := .sidebar }, #[])
+    | some .sidebarBorder => ({ s with drag := some .sidebarBorder }, #[])
+    | some .infoview => ({ s with focus := .infoview }, #[])
+    | some .infoBorder => ({ s with drag := some .infoBorder }, #[])
+    | some .panel => ({ s with focus := .panel }, #[])
+    | some .panelHeader => ({ s with focus := .panel, drag := some .panelHeader }, #[])
+    | _ => (s, #[])
+
+/-- Mouse events: a left press focuses the pane under it (and places the cursor in the
+text); a press on a border or the panel header starts a resize drag; the wheel scrolls the
+pane under the mouse by 3 rows, whichever pane has the focus. A press outside an open popup
+closes it; an open prompt ignores the mouse. Messages are left alone (WP2-A). -/
+def mouseEvent (s : State) (m : Mouse) : State × Array Cmd :=
+  if s.mode != .normal then (s, #[]) else
+  match s.overlay with
+  | some (.prompt _) => (s, #[])
+  | some (.popup p) =>
+    if m.kind == .press && !(s.popupRect p).contains m.col m.row then
+      mouseIn { s with overlay := none } m
+    else (s, #[])
+  | none => mouseIn s m
 
 /-- The reducer on events. Keys go through `updateKey` (modifiers that no binding uses
 yet are dropped, so the terminal behaves as before: Alt+key is Esc then the key,
 Shift-Tab does nothing); `.closeRequest` is Ctrl-Q (confirm when dirty); `.resize`
-is `State.resize`; `.tick` only records the clock. Mouse, focus and app messages
-have no handler yet. -/
+is `State.resize`; `.tick` only records the clock; mouse events go to `mouseEvent`
+(Shift-F6 cycles the focus backwards). Focus and app messages have no handler yet. -/
 def update (s : State) (e : Event) : State × Array Cmd :=
   match e with
   | .key .tab m => if m.shift then (s, #[]) else s.updateKey .tab
+  | .key (.fn 6) m =>
+    if m.shift && s.mode == .normal && s.overlay.isNone then
+      ({ s.cycleFocus false with message := "", overwriteArmed := false }, #[])
+    else s.updateKey (.fn 6)
   | .key k m =>
     let k' := (Event.key k m).toKey?.getD k
     if m.alt && (match k with | .char _ => true | _ => false) then
@@ -144,7 +371,8 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   | .closeRequest => s.updateKey (.ctrl 'q')
   | .resize cols rows => (s.resize cols rows, #[.redraw])
   | .tick now => ({ s with nowMs := now }, #[])
-  | .mouse _ | .focus _ | .app _ => (s, #[])
+  | .mouse m => s.mouseEvent m
+  | .focus _ | .app _ => (s, #[])
 
 /-- Called by the shell after a successful save. -/
 def markSaved (s : State) (doc : Document) : State :=

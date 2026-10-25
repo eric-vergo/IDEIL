@@ -4,8 +4,9 @@ import Ideil.Term.Base64
 /-!
 # ANSI output
 
-Only a conservative subset is emitted: CUP, SGR 0/1/4/7 with 30-37/90-97
-foreground and 40-47 background, EL, alt screen, cursor show/hide,
+Only a conservative subset is emitted: CUP, SGR 0/1/3/4/7 with 30-37/90-97
+foreground and 40-47 background, 38;5/48;5 and 38;2/48;2 when `Caps` allow them (else
+quantised), EL, alt screen, cursor show/hide,
 bracketed paste, mouse and focus reporting, OSC 52 clipboard and OSC 2 title. A frame is built as one `String` and written with a
 single `putStr` followed by `flush`.
 -/
@@ -36,25 +37,121 @@ def osc52 (text : String) : String := "\x1b]52;c;" ++ Base64.encode text.toUTF8 
 def osc2 (title : String) : String :=
   "\x1b]2;" ++ String.ofList (title.toList.filter fun c => c.toNat ≥ 0x20 && c.toNat != 0x7f) ++ "\x07"
 
-private def fgCode : Color → Option Nat
-  | .default => none
-  | .std n => some (30 + n % 8)
-  | .bright n => some (90 + n % 8)
+/-- What the terminal can show: 24-bit colour, the xterm 256 palette, or only the 16 ANSI
+colours. `idx`/`rgb` are quantised down to `colors`; `std`/`bright` always pass through. -/
+structure Caps where
+  truecolor : Bool := true
+  /-- 24, 256 or 16. -/
+  colors : Nat := 24
+deriving Repr, BEq, Inhabited
 
-/-- Bright backgrounds are not in the subset; they map to the normal ones. -/
-private def bgCode : Color → Option Nat
-  | .default => none
-  | .std n | .bright n => some (40 + n % 8)
+namespace Caps
+/-- 24-bit colour. -/
+def full (c : Caps) : Bool := c.truecolor || c.colors == 24
+/-- At least the xterm 256 palette. -/
+def has256 (c : Caps) : Bool := c.full || c.colors ≥ 256
+def c256 : Caps := { truecolor := false, colors := 256 }
+def c16 : Caps := { truecolor := false, colors := 16 }
+
+/-- `IDEIL_COLORS` (`16`, `256`, `24`/`truecolor`) wins; else `COLORTERM` ∈ {truecolor, 24bit}
+means 24-bit; else a `TERM` containing `256color` means 256; else 16. -/
+def ofEnv (ideilColors colorterm term : Option String) : Caps :=
+  match ideilColors with
+  | some "16" => c16
+  | some "256" => c256
+  | some "24" | some "truecolor" | some "24bit" => {}
+  | _ =>
+    if colorterm == some "truecolor" || colorterm == some "24bit" then {}
+    else if ((term.getD "").splitOn "256color").length > 1 then c256
+    else c16
+
+def detect : IO Caps :=
+  return ofEnv (← IO.getEnv "IDEIL_COLORS") (← IO.getEnv "COLORTERM") (← IO.getEnv "TERM")
+end Caps
+
+/-- xterm's default values for the 16 ANSI colours (normal, then bright). -/
+def ansi16 : Array (Nat × Nat × Nat) := #[
+  (0, 0, 0), (205, 0, 0), (0, 205, 0), (205, 205, 0), (0, 0, 238), (205, 0, 205), (0, 205, 205),
+  (229, 229, 229), (127, 127, 127), (255, 0, 0), (0, 255, 0), (255, 255, 0), (92, 92, 255),
+  (255, 0, 255), (0, 255, 255), (255, 255, 255)]
+
+private def cubeLevels : Array Nat := #[0, 95, 135, 175, 215, 255]
+
+/-- RGB of an xterm 256-colour index. -/
+def idxRgb (n : Nat) : Nat × Nat × Nat :=
+  if n < 16 then ansi16.getD n (0, 0, 0)
+  else if n < 232 then
+    let k := n - 16
+    (cubeLevels.getD (k / 36) 0, cubeLevels.getD (k / 6 % 6) 0, cubeLevels.getD (k % 6) 0)
+  else let v := 8 + 10 * (n - 232); (v, v, v)
+
+private def dist2 (a b : Nat × Nat × Nat) : Nat :=
+  let d (x y : Nat) := if x ≥ y then x - y else y - x
+  let (r1, g1, b1) := a
+  let (r2, g2, b2) := b
+  d r1 r2 * d r1 r2 + d g1 g2 * d g1 g2 + d b1 b2 * d b1 b2
+
+/-- Nearest 6x6x6-cube or grey-ramp index (16..255). -/
+def nearest256 (c : Nat × Nat × Nat) : Nat :=
+  let (r, g, b) := c
+  let lvl (v : Nat) : Nat := Id.run do
+    let mut best := 0
+    for i in [1:6] do
+      if dist2 (v, 0, 0) (cubeLevels[i]!, 0, 0) < dist2 (v, 0, 0) (cubeLevels[best]!, 0, 0) then best := i
+    return best
+  let cube := 16 + 36 * lvl r + 6 * lvl g + lvl b
+  let avg := (r + g + b) / 3
+  let gi := if avg < 8 then 0 else min 23 ((avg - 8 + 5) / 10)
+  let grey := 232 + gi
+  if dist2 c (idxRgb grey) < dist2 c (idxRgb cube) then grey else cube
+
+/-- Nearest of the 16 ANSI colours, as `std`/`bright`. -/
+def nearest16 (c : Nat × Nat × Nat) : Color := Id.run do
+  let mut best := 0
+  for i in [1:16] do
+    if dist2 c (ansi16[i]!) < dist2 c (ansi16[best]!) then best := i
+  return if best < 8 then .std best else .bright (best - 8)
+
+/-- Reduce a colour to what `caps` can show. -/
+def quantize (caps : Caps) (c : Color) : Color :=
+  match c with
+  | .idx n =>
+    if caps.has256 then c
+    else if n < 8 then .std n else if n < 16 then .bright (n - 8) else nearest16 (idxRgb n)
+  | .rgb r g b =>
+    if caps.full then c
+    else if caps.has256 then .idx (nearest256 (r.toNat, g.toNat, b.toNat))
+    else nearest16 (r.toNat, g.toNat, b.toNat)
+  | c => c
+
+/-- SGR parameters for a foreground colour (after quantisation). -/
+def fgCode (caps : Caps) (c : Color) : List Nat :=
+  match quantize caps c with
+  | .default => []
+  | .std n => [30 + n % 8]
+  | .bright n => [90 + n % 8]
+  | .idx n => [38, 5, n % 256]
+  | .rgb r g b => [38, 2, r.toNat, g.toNat, b.toNat]
+
+/-- Background parameters. Bright backgrounds are not in the subset; they map to the normal ones. -/
+def bgCode (caps : Caps) (c : Color) : List Nat :=
+  match quantize caps c with
+  | .default => []
+  | .std n | .bright n => [40 + n % 8]
+  | .idx n => [48, 5, n % 256]
+  | .rgb r g b => [48, 2, r.toNat, g.toNat, b.toNat]
 
 /-- Full SGR for a style, always starting from a reset. -/
-def sgr (st : Style) : String :=
+def sgr (st : Style) (caps : Caps := {}) : String :=
   let codes : List Nat :=
-    [0] ++ (if st.bold then [1] else []) ++ (if st.underline then [4] else [])
-      ++ (if st.reverse then [7] else []) ++ (fgCode st.fg).toList ++ (bgCode st.bg).toList
+    [0] ++ (if st.bold then [1] else []) ++ (if st.italic then [3] else [])
+      ++ (if st.underline then [4] else [])
+      ++ (if st.reverse then [7] else []) ++ fgCode caps st.fg ++ bgCode caps st.bg
   esc ++ ";".intercalate (codes.map toString) ++ "m"
 
 /-- Render updates and the final cursor state into one string. -/
-def renderUpdates (ups : Array Update) (cursor : Option (Nat × Nat)) : String := Id.run do
+def renderUpdates (ups : Array Update) (cursor : Option (Nat × Nat)) (caps : Caps := {}) :
+    String := Id.run do
   let mut out := cursorHide
   let mut cur : Option Style := none
   for u in ups do
@@ -63,7 +160,7 @@ def renderUpdates (ups : Array Update) (cursor : Option (Nat × Nat)) : String :
       out := out ++ cup r c
       for cell in cells do
         if cur != some cell.style then
-          out := out ++ sgr cell.style
+          out := out ++ sgr cell.style caps
           cur := some cell.style
         out := out.push cell.ch
       if eol then
@@ -78,11 +175,11 @@ def renderUpdates (ups : Array Update) (cursor : Option (Nat × Nat)) : String :
   return out
 
 /-- Diff two frames (or repaint fully when `old` is `none`) and render. -/
-def frame (old : Option Screen) (new : Screen) : String :=
+def frame (old : Option Screen) (new : Screen) (caps : Caps := {}) : String :=
   let ups := match old with
     | some o => Screen.diff o new
     | none => Screen.full new
-  renderUpdates ups new.cursor
+  renderUpdates ups new.cursor caps
 
 /-- Write a string with a single `putStr`, then flush. -/
 def write (out : IO.FS.Stream) (s : String) : IO Unit := do
