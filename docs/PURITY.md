@@ -88,3 +88,21 @@ External tools are used as **oracles only** and never in the IDE build: `llvm-mc
 `llvm-objdump`/`llvm-objcopy`/`llvm-nm` (parsing and section extraction), and Apple
 `clang`/`ld` (linking the driver). The C-backend object `Corpus.c.o.export` is the reference
 the native code is compared against.
+
+## Step 4: IdeilGui
+
+WP-14 GUI slice. `IdeilGui/` (Backend, Render, Stub, Keys, Loop, Raylib, Main; 488 lines) is Lean: the
+backend interface, `Screen` diff → draw calls with style-run batching, the recording stub,
+raylib key-code → `Key` mapping, colour resolution, and the editor loop. The C below is linked
+only into `ideil-gui` (not a default target, never into `ideil`); both files are wrapped in
+`#ifdef __APPLE__`, so on Linux they compile to empty objects and need no raylib headers.
+Line counts are total lines, code lines (no comments, no blanks) in parentheses.
+
+| File | Lines | Functions | Why C | Replaceable by |
+|---|---|---|---|---|
+| c/ideil_gui.c | 94 (89) | ideil_gui_init, _begin, _run, _cursor, _end, _poll, _should_close, _size, _shot, _close | raylib is a C API taking structs by value (`Font`, `Color`, `Vector2`, `RenderTexture2D`), which Lean's `@[extern]` cannot pass; each call must also be marshalled to the main thread with a block | a Lean struct-by-value FFI, or a Lean Cocoa/Metal binding (out of scope) |
+| c/ideil_gui_main.c | 79 (67) | ideil_gui_entry (process entry, `-Wl,-e`), ideil_gui_on_main, ideil_gui_load_font, ideil_gui_font_for, ideil_gui_unload_fonts; static run_lean_main | Cocoa needs the process main thread, but Lean 4.35's `lean_run_main` always moves the Lean `main` to a new thread (docs/decisions/WP-14-main-thread.md); the entry point and the job hand-off have to exist before any Lean code runs. Font loading takes `Font` by value | a runtime option to keep `main` on the main thread |
+
+External library: raylib 6.2 (Homebrew `libraylib.dylib`, which brings in GLFW and the Cocoa,
+IOKit, CoreVideo and OpenGL frameworks), for `ideil-gui` only. System fonts used at run time:
+SF Mono, then Apple Symbols and Arial Unicode as glyph fallbacks.
