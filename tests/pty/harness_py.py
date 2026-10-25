@@ -189,7 +189,9 @@ class App:
                     with open("/proc/%d/comm" % k) as f:
                         comm = f.read().strip()
                 except OSError:
-                    comm = "?"
+                    r = subprocess.run(["ps", "-o", "comm=", "-p", str(k)],
+                                       capture_output=True, text=True).stdout.strip()
+                    comm = r.split("/")[-1] if r else "?"
                 out.append((k, comm))
                 todo.append(k)
         return out
@@ -209,8 +211,13 @@ class App:
             return dict(line.rstrip("\n").split(":", 1) for line in f if ":" in line)
 
     def proc_rss(self):
-        """Resident set size of the app in kB."""
-        return int(self.proc_status()["VmRSS"].split()[0])
+        """Resident set size of the app in kB (Linux /proc, else ps)."""
+        try:
+            return int(self.proc_status()["VmRSS"].split()[0])
+        except OSError:
+            r = subprocess.run(["ps", "-o", "rss=", "-p", str(self.proc.pid)],
+                               capture_output=True, text=True).stdout.strip()
+            return int(r or 0)
 
     def monkey(self, n=1000, seed=0, resize=True, allow_quit_save=False, rss_every=0):
         """Send `n` random actions (never Ctrl-Q/Ctrl-S unless allowed). Returns RSS samples

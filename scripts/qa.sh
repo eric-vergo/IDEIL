@@ -25,11 +25,19 @@ START=$(date +%s)
 declare -a RESULTS=()
 FAILED=0
 
+if command -v timeout >/dev/null 2>&1; then TIMEOUT=timeout
+elif command -v gtimeout >/dev/null 2>&1; then TIMEOUT=gtimeout
+else TIMEOUT=""; echo "warning: no timeout/gtimeout (brew install coreutils); stages run unbounded"; fi
+run_bounded() {  # run_bounded <secs> <cmd...>
+  local secs=$1; shift
+  if [ -n "$TIMEOUT" ]; then "$TIMEOUT" --foreground -k 10 "$secs" "$@"; else "$@"; fi
+}
+
 stage() {  # stage <name> <timeout-seconds> <cmd...>
   local name=$1 secs=$2; shift 2
   local log="$LOG_DIR/$name.log"
   echo "== $name: $*"
-  if timeout --foreground -k 10 "$secs" "$@" >"$log" 2>&1; then
+  if run_bounded "$secs" "$@" >"$log" 2>&1; then
     RESULTS+=("$name=ok")
     tail -n 3 "$log"
   else

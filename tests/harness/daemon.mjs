@@ -230,7 +230,19 @@ async function attrsView(from, to) {
 // ---------------------------------------------------------------------------
 // /proc
 // ---------------------------------------------------------------------------
+function psField(pid, field) {
+  try { return execFileSync("ps", ["-o", `${field}=`, "-p", String(pid)], { encoding: "utf8" }).trim(); }
+  catch { return null; }
+}
 function readStatus(pid) {
+  if (process.platform !== "linux") {
+    // macOS/BSD: no /proc; ps gives rss (kB), cpu time, comm, state.
+    const rss = parseInt(psField(pid, "rss") || "0", 10);
+    const t = (psField(pid, "time") || "0:00.00").split(":").map(Number);
+    const cpuSeconds = t.length === 3 ? t[0] * 3600 + t[1] * 60 + t[2] : t[0] * 60 + t[1];
+    return { pid, name: psField(pid, "comm"), state: psField(pid, "stat"), rssKb: rss, hwmKb: null,
+      vmKb: parseInt(psField(pid, "vsz") || "0", 10), threads: null, cpuSeconds, _ticks: Math.round(cpuSeconds * 100) };
+  }
   const txt = fs.readFileSync(`/proc/${pid}/status`, "utf8");
   const get = (k) => { const m = txt.match(new RegExp(`^${k}:\\s*(.*)$`, "m")); return m ? m[1].trim() : null; };
   const kb = (k) => { const v = get(k); return v ? parseInt(v, 10) : null; };
@@ -261,7 +273,8 @@ function descendants(pid) {
   return out;
 }
 function commOf(pid) {
-  try { return fs.readFileSync(`/proc/${pid}/comm`, "utf8").trim(); } catch { return null; }
+  try { return fs.readFileSync(`/proc/${pid}/comm`, "utf8").trim(); }
+  catch { const c = psField(pid, "comm"); return c ? c.split("/").pop() : null; }
 }
 
 function procView() {

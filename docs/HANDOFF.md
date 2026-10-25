@@ -22,6 +22,8 @@ WP-05 Lake project awareness, WP-08 fix round 1 from `docs/qa/BUGS.md`, WP-09 Bi
 
 ## Mac bootstrap
 
+Step 0 after bootstrap: run `scripts/preflight.sh` and follow `docs/PREFLIGHT.md` (it also contains the first prompt for the new session, which tests subagents, worktrees, scheduling and permissions before any work package starts).
+
 ```
 git clone <repo> IDEIL && cd IDEIL && git checkout claude/ideil-research-scope-az6yia
 xcode-select --install   # if not present
