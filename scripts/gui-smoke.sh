@@ -38,7 +38,7 @@ screencapture -x "$screen" 2>/dev/null || true
 ( sleep $(( (quit_ms - shot_ms) / 1000 + 20 )); kill "$pid" 2>/dev/null ) &
 dog=$!
 wait "$pid"; code=$?
-kill "$dog" 2>/dev/null
+kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
 rm -rf "$work"
 if [ "$code" -ne 0 ]; then echo "gui-smoke: FAIL (exit code $code)"; exit 1; fi
 if [ ! -s "$out" ]; then echo "gui-smoke: FAIL (no canvas PNG at $out)"; exit 1; fi
