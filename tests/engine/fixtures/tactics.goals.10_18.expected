@@ -1,0 +1,4 @@
+case succ
+k : Nat
+ih : k + 0 = k
+⊢ k + 1 + 0 = k + 1

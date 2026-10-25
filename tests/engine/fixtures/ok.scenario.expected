@@ -1,0 +1,13 @@
+open: idle=true busy=false diags=1 error=false
+  8:1-8:6 info: 42
+edit (v1): idle=true busy=false diags=2 error=false
+  8:1-8:6 info: 42
+  10:27-10:33 error: Tactic `decide` proved that the proposition⏎  2 + 2 = 5⏎is false
+revert (v2): idle=true busy=false diags=1 error=false
+  8:1-8:6 info: 42
+header change (v3): idle=true busy=false diags=1 error=false
+  9:1-9:6 info: 42
+header revert (v4): idle=true busy=false diags=1 error=false
+  8:1-8:6 info: 42
+restart: idle=true busy=false diags=1 error=false
+  8:1-8:6 info: 42

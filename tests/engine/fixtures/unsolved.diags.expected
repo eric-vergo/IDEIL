@@ -1,0 +1,1 @@
+1:53-3:13 error: unsolved goals⏎case right⏎p q : Prop⏎hp : p⏎hq : q⏎⊢ q
