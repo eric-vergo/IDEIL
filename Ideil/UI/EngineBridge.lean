@@ -229,6 +229,12 @@ structure Shared where
   /-- Last answer: the op epoch and the line texts it was asked for, and the tokens. -/
   semAnswer : IO.Ref (Option (Nat × Array String × Option Engine.Tokens))
   -- P3 end
+  -- P7 begin
+  /-- Navigation request kinds in flight (`NavKind.tag`; single-flight per kind). -/
+  navBusy : IO.Ref (Array Nat)
+  /-- Finished navigation answers with the op epoch they were asked at. -/
+  navAnswers : IO.Ref (Array (Nat × EngineUpdate))
+  -- P7 end
 
 /-- State only touched by the UI thread. -/
 structure Local where
@@ -288,6 +294,12 @@ structure Local where
   /-- When the last semantic-tokens request went out (ms). -/
   lastSemMs : Nat := 0
   -- P3 end
+  -- P7 begin
+  /-- The last `State.navReq?` id started (or answered without the engine). -/
+  navSeen : Nat := 0
+  /-- When the bridge first saw the pending request (id, ms): completion waits 150 ms. -/
+  navFirstSeen : Option (Nat × Nat) := none
+  -- P7 end
 
 structure Bridge where
   cfg : Config
@@ -360,7 +372,9 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     project := ← IO.mkRef none
     build := ← IO.mkRef none
     semBusy := ← IO.mkRef false
-    semAnswer := ← IO.mkRef none }
+    semAnswer := ← IO.mkRef none
+    navBusy := ← IO.mkRef #[]
+    navAnswers := ← IO.mkRef #[] }
   return { cfg, sh, loc := ← IO.mkRef { path, kind := cfg.kind } }
 
 /-- A tab without an engine: read-only (go-to-definition targets) or unreadable. -/
@@ -466,9 +480,13 @@ def onBuild (br : Bridge) (s : State) : IO Unit := do
     br.sh.build.set (some r)
     br.loc.modify fun l => { l with buildSent := none }
 
+/-- `realPath`, or the path itself when that fails. -/
+private def realOr (p : System.FilePath) : IO System.FilePath :=
+  try IO.FS.realPath p catch _ => pure p
+
 private def sameFile (a b : System.FilePath) : IO Bool := do
-  let ra ← try IO.FS.realPath a catch _ => pure a
-  let rb ← try IO.FS.realPath b catch _ => pure b
+  let ra ← realOr a
+  let rb ← realOr b
   if ra == rb then return true
   -- macOS file systems are usually case-insensitive (tests/ vs Tests/)
   return System.Platform.isOSX && ra.toString.toLower == rb.toString.toLower
@@ -559,15 +577,120 @@ private def startSemTokens (br : Bridge) (eng : Engine.Engine) (epoch : Nat)
       br.sh.semBusy.set false
 -- P3 end
 
+-- P7 begin: navigation requests (`State.navReq?`, `Ideil/UI/RunNav.lean`)
+
+def _root_.Ideil.UI.NavKind.tag : NavKind → Nat
+  | .hover => 0 | .definition => 1 | .completion => 2 | .references => 3 | .symbols => 4
+  | .rename _ => 5
+
+def uiPos (p : Engine.Pos) : Pos := ⟨p.line, p.col⟩
+def uiRange (r : Engine.Range) : Pos × Pos := (uiPos r.start, uiPos r.stop)
+
+def completionKindName : Engine.CompletionKind → String
+  | .keyword => "keyword" | .function => "function" | .variable => "variable" | .field => "field"
+  | .namespace => "namespace" | .type => "type" | .tactic => "tactic" | .other => "other"
+
+def symbolKindName : Engine.SymbolKind → String
+  | .namespace => "namespace" | .section => "section" | .declaration => "declaration"
+
+def uiCompletion (c : Engine.CompletionItem) : UICompletionItem where
+  label := c.label
+  kind := completionKindName c.kind
+  detail? := c.detail?
+  insertText? := c.insertText?
+  replace? := c.replace?.map uiRange
+
+/-- `p` is `root` or below it (both spellings: as given and after `realPath`). -/
+def isUnder (root p : System.FilePath) : IO Bool := do
+  let under (r q : System.FilePath) := q == r || q.toString.startsWith (r.toString ++ "/")
+  return under root p || under (← realOr root) (← realOr p)
+
+/-- A definition target for the UI: the document's own path for this file (so the reducer
+compares tab paths directly), read-only when outside the workspace root (`Project.find?`, else
+the document's directory). -/
+def uiLocation (docPath : System.FilePath) (l : Engine.Location) : IO UILocation := do
+  let module? := l.module?.map toString
+  let selection := uiRange l.selection
+  if l.path.toString.isEmpty then return { path := "", selection, module? }
+  let me ← absolutize docPath
+  if l.path == me || l.path == docPath || (← realOr l.path) == (← realOr me) then
+    return { path := docPath, selection, module? }
+  let root ← match ← Project.find? docPath with
+    | some ws => pure ws.root
+    | none => pure (me.parent.getD ".")
+  return { path := l.path, selection, module?, readOnly := !(← isUnder root l.path) }
+
+/-- The answer when the engine cannot run the request (external engine): only the outline
+needs one (its box says "Loading symbols…" until then). -/
+def unavailableAnswer (r : NavRequest) : EngineUpdate :=
+  { message := if r.auto then none else some "Not available with the external engine",
+    symbols := if r.kind == .symbols then some (r.id, #[]) else none }
+
+/-- Run request `r` on the engine in a background task (single-flight per kind); the answer
+goes to `navAnswers` with the op epoch it was asked at. -/
+private def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch : Nat) : IO Unit := do
+  let tag := r.kind.tag
+  br.sh.navBusy.modify (·.push tag)
+  let docPath := r.path
+  let _ ← IO.asTask (prio := .dedicated) do
+    let empty : EngineUpdate := match r.kind with
+      | .hover => { hover := some (r.id, none) }
+      | .definition => { definitions := some (r.id, #[]) }
+      | .completion => { completions := some (r.id, #[]) }
+      | .references => { references := some (r.id, #[]) }
+      | .symbols => { symbols := some (r.id, #[]) }
+      | .rename _ => { renameEdits := some (r.id, some #[]) }
+    try
+      let ep : Engine.Pos := ⟨r.pos.line, r.pos.col⟩
+      let u : EngineUpdate ← match r.kind with
+        | .hover => do
+          let h ← eng.hoverAt ep
+          pure { hover := some (r.id, h.map fun h => { signature := h.signature, doc := h.doc }) }
+        | .definition => do
+          let ls ← eng.definitionAt ep
+          pure { definitions := some (r.id, ← ls.mapM (uiLocation docPath)) }
+        | .completion => do
+          let c ← eng.completionsAt ep Completion.maxItems 20
+          pure { completions := some (r.id, ((c.map (·.items)).getD #[]).map uiCompletion) }
+        | .references => do
+          pure { references := some (r.id, (← eng.referencesAt ep).map uiRange) }
+        | .symbols => do
+          let ss ← eng.symbols
+          pure { symbols := some (r.id, ss.map fun x =>
+            { name := x.name, kind := symbolKindName x.kind, selection := uiRange x.selection,
+              depth := x.depth }) }
+        | .rename n => do
+          let es ← eng.renameAt ep n
+          pure { renameEdits := some (r.id, es.map (·.map fun e =>
+            { start := uiPos e.range.start, stop := uiPos e.range.stop, newText := e.newText })) }
+      br.sh.navAnswers.modify (·.push (epoch, { u with path := some docPath }))
+    catch e =>
+      let msg := s!"engine error: {e}"
+      let u : EngineUpdate := { empty with path := some docPath, message := some msg }
+      br.sh.navAnswers.modify (·.push (epoch, u))
+    finally
+      br.sh.navBusy.modify (·.filter (· != tag))
+-- P7 end
+
 /-- `poll` for a tab without an engine: say so once. -/
 def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdate) := do
-  if loc.noEngineShown then return #[]
+  -- P7: a navigation request on a read-only tab gets an answer at once
+  let mut loc := loc
+  let mut nav : Array EngineUpdate := #[]
+  if let some r := s.navReq? then
+    if r.id != loc.navSeen then
+      loc := { loc with navSeen := r.id }
+      br.loc.set loc
+      if !r.auto then
+        nav := #[{ path := some loc.path, message := some "No engine for this file (read-only)",
+                   symbols := if r.kind == .symbols then some (r.id, #[]) else none }]
+  if loc.noEngineShown then return nav
   br.loc.set { loc with noEngineShown := true }
   let why := if s.readOnly then "read-only" else "unreadable"
   return #[{ path := some loc.path, engineLabel := some s!"engine: - ({why})",
              kernelLabel := some "kernel: -", checkLabel := some "check: -", diagnostics := some #[],
              goalsText := some #[s!"({why} file; no engine)"],
-             goals := some ({ note? := some s!"({why} file; no engine)" }, s.buf.cur) }]
+             goals := some ({ note? := some s!"({why} file; no engine)" }, s.buf.cur) }] ++ nav
 
 def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let now ← IO.monoMsNow
@@ -735,13 +858,40 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       let id := loc.goalsReq + 1
       loc := { loc with goalsReq := id, goalsKey := some key }
       startGoals br eng id gpos gwidth
+  -- 6. navigation requests (P7): start the latest one once the engine holds the current text
+  -- (completion 150 ms after it first appeared); the external engine answers "not available"
+  if let some r := s.navReq? then
+    if r.id != loc.navSeen then
+      if r.path != loc.path || switching then
+        if r.path != loc.path then loc := { loc with navSeen := r.id }
+      else if loc.kind == .external then
+        loc := { loc with navSeen := r.id }
+        let u := unavailableAnswer r
+        out := { out with message := u.message.orElse fun _ => out.message, symbols := u.symbols }
+      else
+        let first := match loc.navFirstSeen with
+          | some (i, t) => if i == r.id then t else now
+          | none => now
+        loc := { loc with navFirstSeen := some (r.id, first) }
+        let waited := r.kind != .completion || now ≥ first + 150
+        let ready := waited && !(← br.sh.opBusy.get) && loc.pending.isNone && err.isNone
+        if ready && !(← br.sh.navBusy.get).contains r.kind.tag then
+          if let some eng := eng? then
+            loc := { loc with navSeen := r.id }
+            startNav br eng r (← br.sh.opEpoch.get)
+  let mut navOut : Array EngineUpdate := #[]
+  for (epoch, u) in ← br.sh.navAnswers.swap #[] do
+    -- rename edits are positions in the text they were computed for
+    if u.renameEdits.isSome && (epoch != (← br.sh.opEpoch.get) || loc.pending.isSome) then
+      navOut := navOut.push { path := u.path, message := some "Rename cancelled: the file changed" }
+    else navOut := navOut.push u
   br.loc.set loc
   let empty := out.engineLabel.isNone && out.diagnostics.isNone && out.goalsText.isNone &&
     out.goals.isNone && out.infoStale.isNone &&
     out.message.isNone && out.kernelLabel.isNone && out.checkLabel.isNone && out.build.isNone &&
-    out.semTokens.isNone
+    out.semTokens.isNone && out.symbols.isNone
   -- the document these answers are for: the reducer drops doc-level fields for another tab
-  return if empty then #[] else #[{ out with path := some loc.path }]
+  return (if empty then #[] else #[{ out with path := some loc.path }]) ++ navOut
 
 def hooks (br : Bridge) : Hooks where
   onOpen := onOpen br

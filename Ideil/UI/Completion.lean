@@ -1,0 +1,152 @@
+import Ideil.Core.Buffer
+import Ideil.UI.Fuzzy
+
+/-!
+# Completion popup (WP2-P7)
+
+Ctrl-Space, or automatically after `.` or the second identifier character of a word (outside
+comments and strings), asks the engine for completions at the cursor (the bridge debounces
+150 ms). The answer's items (at most `maxItems`, already ranked by the engine) are filtered on
+the client while the user keeps typing: the prefix is the text from `prefixStart` (the start
+of the identifier component under the cursor, after the last `.`) to the cursor. Items whose
+label starts with the prefix (ignoring case) come first, then the other fuzzy matches, each
+group in the engine's order. Up/Down select, Tab/Enter accept, Esc closes; Backspace keeps the
+popup while the prefix is not empty.
+
+Accepting replaces `[start, cursor)` with the item's `insertText?` (else its label), where
+`start` is the item's `replace?` start when it has one on the cursor line, else `prefixStart`.
+
+Drawn as a box of up to `maxRows` × `width` below the cursor row (above when there is no room),
+the detail (type) dimmed on the right when it fits. The reducer side is in
+`Ideil/UI/RunNav.lean`, the drawing in `Ideil/UI/View.lean`.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core
+
+/-- A completion item, UI side (`Ideil.Engine.CompletionItem` converted by the bridge). -/
+structure UICompletionItem where
+  label : String
+  /-- Short kind tag (`function`, `keyword`, `tactic`, ...). -/
+  kind : String := ""
+  detail? : Option String := none
+  insertText? : Option String := none
+  replace? : Option (Pos × Pos) := none
+deriving Repr, BEq, Inhabited
+
+structure CompletionState where
+  items : Array UICompletionItem
+  /-- Indexes into `items` that match the current prefix, best first. -/
+  filtered : Array Nat := #[]
+  sel : Nat := 0
+  scroll : Nat := 0
+  /-- Start of the identifier component being completed (the popup's anchor). -/
+  prefixStart : Pos
+deriving Repr, BEq, Inhabited
+
+namespace Completion
+
+def maxItems : Nat := 200
+def maxRows : Nat := 10
+def width : Nat := 40
+
+/-- Identifier characters of one name component (no `.`). -/
+def isIdChar (c : Char) : Bool := Buffer.isWordChar c
+
+/-- Start of the identifier component that ends at the cursor `p` (stops at `.`). -/
+def prefixStartAt (b : Buffer) (p : Pos) : Pos :=
+  let cs := ((b.getLine p.line).toList.take p.col).reverse
+  ⟨p.line, p.col - (cs.takeWhile isIdChar).length⟩
+
+/-- The text between `start` and the cursor, when it is a (possibly empty) identifier component
+on the cursor's line; `none` when the cursor left it. -/
+def prefixOf (b : Buffer) (start : Pos) : Option String :=
+  let p := b.cur
+  if p.line != start.line || p.col < start.col then none else
+  let cs := (((b.getLine p.line).toList.drop start.col).take (p.col - start.col))
+  if cs.all isIdChar then some (String.ofList cs) else none
+
+/-- Items matching `pre`: label prefix matches (ignoring case) first, then other fuzzy
+matches; engine order inside each group. -/
+def filter (items : Array UICompletionItem) (pre : String) : Array Nat := Id.run do
+  if pre.isEmpty then return (Array.range items.size)
+  let lp := pre.toLower
+  let mut first := #[]
+  let mut rest := #[]
+  for h : i in [0:items.size] do
+    let l := items[i].label
+    if l.toLower.startsWith lp then first := first.push i
+    else if (Fuzzy.score pre l).isSome then rest := rest.push i
+  return first ++ rest
+
+end Completion
+
+namespace CompletionState
+
+/-- A popup over `items` (cut to `Completion.maxItems`) for the component starting at `start`,
+filtered with the current prefix; `none` when nothing matches or the cursor left the word. -/
+def make (items : Array UICompletionItem) (start : Pos) (b : Buffer) : Option CompletionState :=
+  let items := items.extract 0 Completion.maxItems
+  match Completion.prefixOf b start with
+  | none => none
+  | some pre =>
+    let filtered := Completion.filter items pre
+    if filtered.isEmpty then none else some { items, filtered, prefixStart := start }
+
+/-- Re-filter after the buffer changed; `none` closes the popup. -/
+def refilter (c : CompletionState) (b : Buffer) : Option CompletionState :=
+  match Completion.prefixOf b c.prefixStart with
+  | none => none
+  | some pre =>
+    let filtered := Completion.filter c.items pre
+    if filtered.isEmpty then none
+    else if filtered == c.filtered then some c
+    else some { c with filtered, sel := 0, scroll := 0 }
+
+def selected? (c : CompletionState) : Option UICompletionItem :=
+  c.filtered[c.sel]?.bind (c.items[·]?)
+
+/-- Rows the box shows. -/
+def rows (c : CompletionState) : Nat := min Completion.maxRows c.filtered.size
+
+/-- Move the selection by `d`, wrapping, and keep it in view. -/
+def move (c : CompletionState) (d : Int) : CompletionState :=
+  let n := c.filtered.size
+  if n == 0 then c else
+  let sel := Int.toNat ((Int.ofNat c.sel + d) % Int.ofNat n)
+  let r := max c.rows 1
+  let scroll := if sel < c.scroll then sel else if sel ≥ c.scroll + r then sel + 1 - r else c.scroll
+  { c with sel, scroll }
+
+/-- Accept the selected item: the buffer with the replacement made (cursor after it). -/
+def accept (c : CompletionState) (b : Buffer) : Option Buffer :=
+  c.selected?.map fun it =>
+    let cur := b.cur
+    let start := match it.replace? with
+      | some (a, _) => if a.line == cur.line && a.col ≤ cur.col then a else c.prefixStart
+      | none => c.prefixStart
+    (b.deleteRange start cur).insertText (it.insertText?.getD it.label)
+
+/-- Row texts of the box: label on the left, detail on the right when the width allows. Returns
+`(text, labelLength)` per visible row. -/
+def rowTexts (c : CompletionState) (w : Nat) : Array (String × Nat) := Id.run do
+  let inner := w - min w 2
+  let mut out := #[]
+  for r in [0:c.rows] do
+    match c.filtered[c.scroll + r]? >>= (c.items[·]?) with
+    | none => pure ()
+    | some it =>
+      let label := String.ofList (it.label.toList.take inner)
+      let det := ((it.detail?.getD "").splitOn "\n").headD ""
+      let room := inner - min inner (label.length + 2)
+      let text := if det.isEmpty || room < 4 then label
+        else
+          let det := if det.length > room then String.ofList (det.toList.take (room - 1)) ++ "…" else det
+          label ++ String.ofList (List.replicate (inner - label.length - det.length) ' ') ++ det
+      out := out.push (text, label.length)
+  return out
+
+end CompletionState
+
+end Ideil.UI

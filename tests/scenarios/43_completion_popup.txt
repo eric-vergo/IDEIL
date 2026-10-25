@@ -1,0 +1,35 @@
+# WP2-P7: completion popup. Typing `Nat.suc` opens it automatically (after `.`, debounced);
+# the list follows the prefix as you type; Tab accepts (replacing the typed part). Ctrl-Space
+# asks explicitly; Esc closes. Nothing pops up inside a comment.
+env IDEIL_ENGINE=embedded
+timeout 60
+copy $FIXTURES/nav.lean $TMP/nav.lean
+open $TMP/nav.lean 100x30
+expect_row -1 embedded ✓
+key C-End Enter Enter
+type #check Nat.suc
+expect_row 11 #check Nat\.suc$
+expect_row 12 succ
+shot completion_popup
+key Tab
+expect_row 11 #check Nat\.succ$
+expect_not ^\s+succ\s
+# explicit: Ctrl-Space on a fresh word, Esc closes
+key Enter
+type #check dou
+key C-Space
+expect_row 13 double
+key Esc
+expect_row 13 ^\s*$
+# Backspace keeps the popup while the prefix is not empty; Enter accepts too
+key C-Space
+expect_row 13 double
+key BS
+expect_row 13 double
+key Enter
+expect_row 12 #check double$
+# inside a comment: no popup
+key Enter
+type -- Nat.su
+sleep 1500
+expect_row 14 ^\s*$

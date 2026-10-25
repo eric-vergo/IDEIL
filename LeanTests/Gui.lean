@@ -287,6 +287,25 @@ def main : IO UInt32 := do
   check r "click opens the file in a tab" (ts3.st.docs.size == 2 && ts3.st.buf.lines == #["def zz := 2"])
     s!"{ts3.st.docs.size} {ts3.st.buf.lines}"
   IO.FS.removeDirAll ttmp
+  -- P7 begin: Ctrl-click asks for the definition (the answer opens the target through
+  -- `Cmd.openFile`); the completion popup is drawn by the backend
+  let ns := stateOf "def a := 1\ndef b := a" 60 12
+  let ctrlClick : Mouse := { kind := .press, button := .left, col := State.textLeft + 9, row := 1, mods := { ctrl := true } }
+  let (n1, _) := update ns (.mouse ctrlClick)
+  check r "P7: Ctrl-click emits the definition request" (n1.buf.cur == ⟨1, 9⟩ &&
+    (n1.navReq?.map (·.kind)) == some .definition) s!"{repr n1.navReq?}"
+  let n2 := n1.applyEngineUpdate { definitions := some (n1.navReqId,
+    #[{ path := "/tc/Init/Prelude.lean", selection := (⟨3, 4⟩, ⟨3, 8⟩), readOnly := true }]) }
+  let (_, nc) := update n2 (.tick 100)
+  check r "P7: the definition answer emits openFile" (nc.contains (.openFile "/tc/Init/Prelude.lean" true (some ⟨3, 4⟩))) s!"{repr nc}"
+  let cs := { (stateOf "#check Nat." 60 12).setBuf ((Buffer.ofString "#check Nat.").setCursor ⟨0, 11⟩) with
+    completion? := CompletionState.make #[{ label := "succ", detail? := some "Nat → Nat" }, { label := "pred" }]
+      ⟨0, 11⟩ ((Buffer.ofString "#check Nat.").setCursor ⟨0, 11⟩) }
+  frame b none (render cs 60 12)
+  let log ← Stub.take rec_
+  check r "P7: completion popup drawn" ((runs log).any (fun l => (l.splitOn "succ").length > 1) &&
+    (runs log).any (fun l => (l.splitOn "pred").length > 1)) s!"{runs log}"
+  -- P7 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

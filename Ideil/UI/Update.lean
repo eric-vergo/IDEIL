@@ -54,13 +54,15 @@ def quickPickAccept (s : State) (q : QuickPickState) : State × Array Cmd :=
   match q.effMode with
   | .input _ onAccept =>
     match onAccept q.query with
-    | some c => c.run s0
+    | some c => c.run { s0 with pickAccepted? := some q.query }  -- P7: rename's new name
     | none => (s0, #[])
   | _ =>
     match (q.selected?.map (·.action) : Option PickAction) with
     | some (.command c) => c.run (s0.restorePreview q)
     | some (.tab i) => (s0.restorePreview q).switchTab i
     | some (.openPath p) => (s0.restorePreview q).openPath p  -- P6
+    | some (.openAt p pos ro) =>  -- P7: a definition target
+      s0.gotoLocation { path := p, selection := (pos, pos), readOnly := ro }
     | some (.jump p) =>
       -- P4: go to line (and other quick-pick jumps) can be undone with Go Back
       let s0 := { s0 with nav := s0.nav.push ⟨s0.doc.path, q.previewOrigin?.getD s0.buf.cur⟩ }
@@ -137,7 +139,7 @@ def commandKey (s : State) (k : Key) (m : Mods) : State × Array Cmd :=
 /-- A key with no capturing mode: an open overlay takes it, else `commandKey`. -/
 def dispatchKey (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
   match s.overlay with
-  | some (.quickPick q) => s.quickPickKey q k m
+  | some (.quickPick q) => let (s', c) := s.quickPickKey q k m; (s'.kickSymbols, c)  -- P7: `@`
   | some (.prompt p) => s.promptKey p k
   | some (.popup p) =>
     match k, p.sel with
@@ -148,6 +150,10 @@ def dispatchKey (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
     -- any other key closes the popup and acts as usual
     | _, _ => { s with overlay := none }.commandKey k m
   | none =>
+    -- P7: the completion popup and the hover box come first in the Esc stack
+    match s.navPopupKey k m with
+    | some r => r
+    | none =>
     -- P4: the find bar takes the keys while focused; Esc closes it first otherwise
     match s.find? with
     | some f =>
@@ -190,6 +196,7 @@ def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
       | _ => dispatchKey { s with mode := .normal, message := "" } k m
     | .help => s.helpKey k
     | .normal => dispatchKey { s with message := "" } k m
+  let s' := s.navAfterKey s' k m cmds  -- P7: popups follow the key; auto completion
   (s'.normalizeFocus.findRefresh.ensureVisible.dropStaleAbbrev, cmds)  -- P4 findRefresh, P2b dropStaleAbbrev
 
 /-- The key reducer without modifiers (older tests and callers). -/
@@ -205,8 +212,13 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
   | .key k m => s.keyEvent k m
   | .closeRequest => s.updateKey (.ctrl 'q')
   | .resize cols rows => (s.resize cols rows, #[.redraw])
-  | .tick now => ({ s with nowMs := now }, #[])
+  | .tick now => { s with nowMs := now }.navTick  -- P7: engine answers, mouse-rest hover
   | .mouse m =>
+    -- P7: a press closes the popups; Ctrl-click goes to the definition; motion (GUI) rests
+    let s := s.navMouseClose m
+    match s.navMouse m with
+    | some r => r
+    | none =>
     -- P4: the find bar and the panel's tabs / rows first; P2b: drop a stale pending abbreviation
     let s := s.findBlur m
     match s.p4Mouse m with

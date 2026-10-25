@@ -1,0 +1,44 @@
+# WP2-P7: references and rename. Shift-F12 on `double` lists its definition and its four uses
+# in the panel's References tab; Enter jumps. F2 renames it everywhere in the file (the box is
+# pre-filled with the name); one Ctrl-Z undoes the whole rename. F2 on `Nat.succ` (imported)
+# says it cannot be renamed.
+env IDEIL_ENGINE=embedded
+timeout 60
+copy $FIXTURES/nav.lean $TMP/nav.lean
+open $TMP/nav.lean 100x30
+expect_row -1 embedded ✓
+key C-g
+type 2:6
+key Enter
+expect_row -1 Ln 2, Col 6
+key S-F12
+expect References
+expect 5 references \(Enter jumps\)
+expect nav\.lean:2:4 def double
+expect nav\.lean:6:48 theorem quad_eq
+shot references
+key Down Down Enter
+expect_row -1 Ln 4, Col 37
+# rename from a use
+key F2
+expect Rename to
+expect > double
+key BS BS BS BS BS BS
+type twice
+key Enter
+expect Renamed 5 occurrences
+expect_row 1 def twice \(n : Nat\)
+expect_row 3 def quad \(n : Nat\) : Nat := twice \(twice n\)
+expect_row 5 quad n = twice n \+ twice n
+key C-z
+expect_row 1 def double \(n : Nat\)
+expect_row 3 := double \(double n\)
+expect_row 5 quad n = double n \+ double n
+# an imported constant
+key C-g
+type 8:34
+key Enter
+key F2
+expect > succ
+key Enter
+expect Cannot rename: defined in another file

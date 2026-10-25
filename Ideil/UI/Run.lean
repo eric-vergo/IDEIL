@@ -3,6 +3,7 @@ import Ideil.UI.RunPanel
 import Ideil.Edit.Run
 import Ideil.UI.RunInfoview
 import Ideil.UI.RunTree
+import Ideil.UI.RunNav
 
 /-!
 # `Command.run` (WP2-P1)
@@ -30,6 +31,7 @@ def handlers : List CommandHandler := [
   Ideil.Edit.Run.handle,  -- P2b: editing ops, toggleAbbrev
   RunInfoview.handle,  -- P5: pin, toggle (auto-show off), infoview width when focused
   RunTree.handle,  -- P6: quick open files, sidebar commands, F6 reveal (before core)
+  RunNav.handle,  -- P7: definition, hover, references, rename, outline (before core), completion
   RunCore.handle]
 
 /-- Run command `c`. -/

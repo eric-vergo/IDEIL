@@ -1,0 +1,33 @@
+# WP2-P7: hover peek. F4 on a use of `double` shows its signature (bold) and its docstring in
+# a box below the cursor row; Esc closes it, and so does any movement. Ctrl-K Ctrl-I is F4 too.
+env IDEIL_ENGINE=embedded
+timeout 60
+copy $FIXTURES/nav.lean $TMP/nav.lean
+open $TMP/nav.lean 100x24
+expect_row -1 embedded ✓
+key C-g
+type 4:29
+key Enter
+expect_row -1 Ln 4, Col 29
+key F4
+expect_row 4 double \(n : Nat\) : Nat
+expect_row 5 Doubles a number\.
+expect_cell_re 4 double\s\( bold=true
+shot hover_peek
+key Esc
+expect_row 4 ^   5$
+expect_row 5 ^   6  theorem quad_eq
+# Ctrl-K Ctrl-I; a movement closes it
+key C-k Tab
+expect_row 5 Doubles a number\.
+key Right
+expect_row -1 Ln 4, Col 30
+expect_row 5 ^   6  theorem quad_eq
+# near the bottom of the window the box goes above the cursor row
+resize 100 10
+key C-g
+type 10:17
+key Enter
+expect_row -1 Ln 10, Col 17
+key F4
+expect quad \(n : Nat\) : Nat

@@ -53,6 +53,8 @@ inductive PickAction where
   | jump (p : Pos)
   /-- Open a file in a tab, or focus its tab (quick open, P6). -/
   | openPath (p : System.FilePath)
+  /-- P7: a definition target in a file (`readOnly`: outside the workspace). -/
+  | openAt (p : System.FilePath) (pos : Pos) (readOnly : Bool)
   | none
 deriving Repr, BEq, Inhabited
 
@@ -83,6 +85,8 @@ structure QuickPickState where
   scanning : Bool := false
   /-- Symbols of the active document (P7 fills it). -/
   symbols : Array PickItem := #[]
+  /-- P7: the outline was asked for and has not arrived yet. -/
+  symbolsLoading : Bool := false
   /-- Line count and cursor line of the active document (go-to-line hints). -/
   lineCount : Nat := 1
   curLine : Nat := 0
@@ -141,7 +145,9 @@ def emptyText (q : QuickPickState) : String :=
   match q.effMode with
   | .commands => "No matching commands"
   | .files => if q.scanning then "Scanning the workspace… (F5 rescans)" else "No matching files"
-  | .symbols => if q.symbols.isEmpty then "Outline: not available yet" else "No matching symbols"
+  | .symbols =>
+    if !q.symbols.isEmpty then "No matching symbols"
+    else if q.symbolsLoading then "Loading symbols…" else "No symbols"
   | .line => ""
   | .input _ _ => "Enter accepts, Esc cancels"
 
