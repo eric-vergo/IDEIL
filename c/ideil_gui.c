@@ -39,9 +39,8 @@ LEAN_EXPORT lean_obj_res ideil_gui_run(uint32_t col, uint32_t row, b_lean_obj_ar
     for (int i = 0; *p; p += sz, i++) {
       int cp = GetCodepointNext(p, &sz);
       if (cp == ' ') continue;
-      Vector2 at = {(float)(x + i * g_cw), (float)(y + (g_ch - g_fs) / 2)};
-      DrawTextCodepoint(*ideil_gui_font_for(cp), cp, at, (float)g_fs, f);
-      if (flags & 1) { at.x += 1; DrawTextCodepoint(*ideil_gui_font_for(cp), cp, at, (float)g_fs, f); }
+      ideil_gui_draw_cp(cp, (float)(x + i * g_cw), (float)y, f);
+      if (flags & 1) ideil_gui_draw_cp(cp, (float)(x + i * g_cw + 1), (float)y, f);
     }
     if (flags & 2) DrawRectangle(x, y + g_ch - 2, n * g_cw, 1, f););
   return lean_io_result_mk_ok(lean_box(0));

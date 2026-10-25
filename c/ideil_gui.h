@@ -17,5 +17,6 @@ extern RenderTexture2D g_canvas;
 void ideil_gui_load_font(const char *path, int size);
 Font *ideil_gui_font_for(int cp);
 void ideil_gui_unload_fonts(void);
+void ideil_gui_draw_cp(int cp, float x, float y, Color c);
 #endif
 #endif
