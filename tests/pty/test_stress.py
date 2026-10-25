@@ -114,7 +114,7 @@ class StressTest(unittest.TestCase):
     def test_resize_storm(self):
         path = os.path.join(FIXTURES, "big5k.lean")
         a = self.app(path, 120, 40)
-        a.send_keys("<C-g>")
+        a.send_keys("<F9>")
         a.wait_for(r"\| Goals")
         rnd = random.Random(3)
         t0 = time.time()
@@ -125,7 +125,7 @@ class StressTest(unittest.TestCase):
         self.assertLess(time.time() - t0, 3.0)
         a.resize(100, 30)
         fresh = self.app(path, 100, 30)
-        fresh.send_keys("<C-g>")
+        fresh.send_keys("<F9>")
         fresh.wait_for(r"\| Goals")
         # the app repaints fully after the final size change, without help
         a.wait_until(lambda x: x.text() == fresh.text(), "repaint matching a fresh 100x30 instance",

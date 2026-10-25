@@ -1,17 +1,33 @@
-# F1 and Ctrl-H toggle the help overlay; keys are ignored while it is shown.
+# WP2-P1: F1 opens the command palette; the old help box is its entry "Help: Key Reference"
+# (generated from the key map). Keys are ignored while the key reference is shown.
 open $FIXTURES/ok.lean
 key F1
-expect IDEIL keys
-expect Ctrl-S +save
-expect Ctrl-G +toggle goals pane
+expect IDEIL commands \(type to filter, Esc closes\)
+expect File: Save +Ctrl-S
+type key ref
+expect Help: Key Reference
+key Enter
+expect IDEIL keys \(Esc closes
+expect_not IDEIL commands
+expect Ctrl-S +File: Save
+expect Ctrl-G +Go to Line…
 shot help_overlay
+# the reference scrolls (the title row stays)
+key PgDn PgDn
+expect F9 +Lean: Toggle Infoview
+expect IDEIL keys \(Esc closes
 type zzz
 key Esc
 expect_not IDEIL keys
 expect_not zzz
 expect_not ok\.lean\*
-key C-h
-expect IDEIL keys
+# F1 toggles the palette; Esc closes it too
 key F1
-expect_not IDEIL keys
+expect IDEIL commands
+key F1
+expect_not IDEIL commands
+key F1
+expect IDEIL commands
+key Esc
+expect_not IDEIL commands
 expect_row 0 ^   1  theorem t

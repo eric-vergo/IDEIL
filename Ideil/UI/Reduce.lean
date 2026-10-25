@@ -163,7 +163,7 @@ def jumpToBuildEntry (s : State) (i : Nat) : State × Array Cmd :=
         (goHere { s' with message := msg }, cs)
       | none => ({ s with message := msg }, #[.openFile e.file false (some pos)])
 
-/-- Ctrl-E / F8: select the next build error; move there when it is in the open
+/-- Ctrl-E / F8 (`nextDiag` until P4): select the next build error; move there when it is in the open
 file, otherwise name its `file:line:col` (WP-05). -/
 def nextBuildError (s : State) : State × Array Cmd :=
   let b := { s.build with visible := true }
@@ -190,7 +190,7 @@ def cycleFocus (s : State) (forward : Bool) : State :=
   let j := if forward then (i + 1) % n else (i + n - 1) % n
   { s with focus := ps.getD j .editor }
 
-/-- A focused pane that got hidden (Ctrl-G, Esc on the panel, a resize) gives the focus back. -/
+/-- A focused pane that got hidden (F9, Esc on the panel, a resize) gives the focus back. -/
 def normalizeFocus (s : State) : State :=
   if s.visiblePanes.contains s.focus then s else { s with focus := .editor }
 

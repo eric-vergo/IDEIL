@@ -1,0 +1,24 @@
+# WP2-P1: Ctrl-G opens go to line; the cursor previews the line as you type, Enter keeps
+# it, Esc returns to where the box was opened.
+open $FIXTURES/ok.lean
+key C-g
+expect Go to line \(Enter jumps, Esc returns\)
+expect Current line: 1
+type 2
+expect_row -1 Ln 2, Col 1
+key Enter
+expect_not Go to line
+expect_row -1 Ln 2, Col 1
+key C-g
+type 4
+expect_row -1 Ln 4, Col 1
+key Esc
+expect_not Go to line
+expect_row -1 Ln 2, Col 1
+# Ctrl-P with the `:` prefix does the same
+key C-p
+expect Go to file
+type :3
+expect Go to line 3
+key Enter
+expect_row -1 Ln 3, Col 1

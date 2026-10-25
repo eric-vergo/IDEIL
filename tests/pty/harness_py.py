@@ -80,9 +80,31 @@ KEYS.update({
 })
 for _d in "123456789":
     KEYS["<A-%s>" % _d] = "\x1b" + _d
+# WP2-P1: the key map's keys (xterm modifier parameters: 2 = Shift, 3 = Alt, 5 = Ctrl,
+# 6 = Ctrl-Shift; Alt+key without a CSI form is ESC + key)
+KEYS.update({
+    "<S-F3>": "\x1b[1;2R",
+    "<S-F6>": "\x1b[17;2~",
+    "<S-F8>": "\x1b[19;2~",
+    "<S-F12>": "\x1b[24;2~",
+    "<A-Left>": "\x1b[1;3D",
+    "<A-Right>": "\x1b[1;3C",
+    "<A-Up>": "\x1b[1;3A",
+    "<A-Down>": "\x1b[1;3B",
+    "<A-BS>": "\x1b\x7f",
+    "<A-Enter>": "\x1b\r",
+    "<A-b>": "\x1bb",
+    "<A-f>": "\x1bf",
+    "<A-d>": "\x1bd",
+    "<C-Space>": "\x00",
+    "<C-Slash>": "\x1f",
+    "<C-]>": "\x1d",
+    "<C-S-Up>": "\x1b[1;6A",
+    "<C-S-Down>": "\x1b[1;6B",
+})
 PASTE_START, PASTE_END = "\x1b[200~", "\x1b[201~"
 
-_TOKEN = re.compile(r"<[A-Za-z0-9-]+>")
+_TOKEN = re.compile(r"<[A-Za-z0-9\]-]+>")
 
 
 class App:
@@ -254,7 +276,7 @@ class App:
         rnd = random.Random(seed)
         chars = "abcdefghijklmnopqrstuvwxyzABCXYZ0123456789 :=()[]{}.,;-+*/<>_|∀∃→λ⟨⟩"
         named = ["<Up>", "<Down>", "<Left>", "<Right>", "<Enter>", "<BS>", "<Del>", "<PgUp>",
-                 "<PgDn>", "<Home>", "<End>", "<C-Home>", "<C-End>", "<C-z>", "<C-y>", "<C-g>",
+                 "<PgDn>", "<Home>", "<End>", "<C-Home>", "<C-End>", "<C-z>", "<C-y>", "<F9>",
                  "<C-l>"]
         if allow_quit_save:
             named += ["<C-s>", "<C-q>"]
@@ -276,8 +298,9 @@ class App:
             elif x < 0.98:
                 self.send_keys(rnd.choice(named))
             elif x < 0.99 or not resize:
-                # help mode swallows keys, so toggle it rarely and in pairs
-                self.send_keys("<F1>" if rnd.random() < 0.5 else "<F1>x<F1>")
+                # the palette (F1) captures keys and Enter would run a command: open it
+                # rarely and always close it again
+                self.send_keys("<F1><Esc>" if rnd.random() < 0.5 else "<F1>x<Esc>")
             else:
                 self.resize(rnd.randint(40, 160), rnd.randint(8, 50))
             if i % 20 == 0:
@@ -466,6 +489,59 @@ class Scenario:
         a.wait_until(lambda x: pat.search(x.row(i if i >= 0 else x.rows + i).rstrip())
                      is not None,
                      "row %s =~ %r" % (n, rx), self.timeout)
+
+    # pyte cell attributes `expect_cell` can check
+    CELL_ATTRS = ("data", "fg", "bg", "bold", "underscore", "reverse", "italics")
+
+    @classmethod
+    def _cell_preds(cls, specs):
+        """[(attr, value)] from `attr=value` words; booleans accept true/false/1/0."""
+        out = []
+        for w in specs:
+            k, eq, v = w.partition("=")
+            if not eq or k not in cls.CELL_ATTRS:
+                raise ScenarioError("bad cell check %r (attrs: %s)" % (w, " ".join(cls.CELL_ATTRS)))
+            if k in ("bold", "underscore", "reverse", "italics"):
+                v = v.lower() in ("1", "true", "yes", "on")
+            elif k == "data":
+                v = unescape(v)
+            out.append((k, v))
+        return out
+
+    @staticmethod
+    def _cell_ok(cell, preds):
+        return all(getattr(cell, k) == v for k, v in preds)
+
+    @staticmethod
+    def _describe(cell):
+        return "data=%r fg=%s bg=%s bold=%s underscore=%s reverse=%s" % (
+            cell.data, cell.fg, cell.bg, cell.bold, cell.underscore, cell.reverse)
+
+    def do_expect_cell(self, arg):
+        """expect_cell <row> <col> <attr>=<value> [...]  (pyte attribute names: data fg bg
+        bold underscore reverse; colours as pyte names them, e.g. red, default, brightblack)"""
+        parts = arg.split()
+        r, c, preds = int(parts[0]), int(parts[1]), self._cell_preds(parts[2:])
+        a = self.need_app()
+        row = lambda x: r if r >= 0 else x.rows + r
+        try:
+            a.wait_until(lambda x: self._cell_ok(x.cell(row(x), c), preds),
+                         "cell (%s, %s) %s" % (r, c, " ".join(parts[2:])), self.timeout)
+        except AssertionError as e:
+            raise AssertionError("%s\ncell is %s" % (e, self._describe(a.cell(row(a), c)))) from None
+
+    def do_expect_cell_re(self, arg):
+        """expect_cell_re <row> <regex> <attr>=<value> [...]: the cell where the first match
+        of <regex> in the row starts (the regex is one word: use \s for spaces)"""
+        parts = arg.split()
+        r, pat, preds = int(parts[0]), re.compile(parts[1]), self._cell_preds(parts[2:])
+        a = self.need_app()
+        row = lambda x: r if r >= 0 else x.rows + r
+
+        def ok(x):
+            m = pat.search(x.row(row(x)))
+            return m is not None and self._cell_ok(x.cell(row(x), m.start()), preds)
+        a.wait_until(ok, "row %s =~ %r with %s" % (r, parts[1], " ".join(parts[2:])), self.timeout)
 
     def do_shot(self, arg):
         """shot <name>  (text dump to tests/pty/shots/<name>.txt; PNGs need tests/harness)"""

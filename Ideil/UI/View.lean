@@ -15,7 +15,7 @@ it (`Ideil.UI.Layout`), every style from `s.theme`:
 | status bar                                                                    |
 ```
 
-Then the overlays: help (`Mode.help`), a prompt or a popup.
+Then the overlays: the key reference (`Mode.help`), a quick pick, a prompt or a popup.
 -/
 
 namespace Ideil.UI

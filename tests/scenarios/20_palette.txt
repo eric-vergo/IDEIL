@@ -1,0 +1,15 @@
+# WP2-P1: F1 opens the command palette; typing filters it (fuzzy), Enter runs the selected
+# command. "go to" ranks "Go to Line…" first; it opens the go-to-line box.
+open $FIXTURES/ok.lean
+key F1
+expect IDEIL commands \(type to filter, Esc closes\)
+type go to
+expect > go to
+expect Go to Line… +Ctrl-G
+key Enter
+expect Go to line \(Enter jumps, Esc returns\)
+type 3
+key Enter
+expect_not Go to line
+expect_row -1 Ln 3, Col 1
+shot palette

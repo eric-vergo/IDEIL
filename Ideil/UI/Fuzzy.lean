@@ -57,8 +57,10 @@ def score (query cand : String) : Option Nat := Id.run do
   return best
 
 /-- Indices of the matching candidates with their scores, best first; ties: shorter
-candidate first, then the original order. -/
+candidate first, then the original order. The empty query keeps the original order. -/
 def rank (query : String) (cands : Array String) : Array (Nat × Nat) :=
+  -- nothing typed: everything, in the given order
+  if query.isEmpty then cands.zipIdx.map fun (_, i) => (i, 0) else
   let ms := (cands.zipIdx.filterMap fun (c, i) => (score query c).map fun s => (i, s))
   ms.qsort fun (i, a) (j, b) =>
     if a != b then a > b else

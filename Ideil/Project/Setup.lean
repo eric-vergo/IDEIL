@@ -34,7 +34,7 @@ structure SetupResult where
   dynlibs : Array System.FilePath := #[]
   /-- `setup-file` / `printenv` / `none`. -/
   source : String := "none"
-  /-- Problem for the user (e.g. "imports not built: run build (Ctrl-B)"). -/
+  /-- Problem for the user (e.g. "imports not built: run build (F7)"). -/
   warning? : Option String := none
   /-- Lake's `LEAN_SRC_PATH` (package and dependency source directories) for
   go-to-definition (`Ideil.Project.SrcPath`); `#[]` when Lake failed. -/
@@ -121,7 +121,7 @@ def computeOleanPath (ws : Workspace) (lake file : System.FilePath) (timeoutMs :
     match parseSetupFile out with
     | .ok r => return r
     | .error e => warning? := some s!"lake setup-file: bad output ({e})"
-  | some (3, _, _) => warning? := some "imports not built: run build (Ctrl-B)"
+  | some (3, _, _) => warning? := some "imports not built: run build (F7)"
   | some (c, out, err) => warning? := some s!"lake setup-file failed ({c}): {lastLines (out ++ err)}"
   | none => warning? := some s!"lake setup-file timed out after {timeoutMs / 1000} s"
   match ← printenvPath ws lake timeoutMs with

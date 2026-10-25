@@ -51,7 +51,7 @@ inductive Cmd where
   | docChanged
   /-- Ctrl-R: restart the engine (WP-03). -/
   | restartEngine
-  /-- Ctrl-B: run `lake build` in the workspace root (WP-05). -/
+  /-- F7: run `lake build` in the workspace root (WP-05). -/
   | build
   /-- Put text on the platform clipboard (TUI: OSC 52). -/
   | setClipboard (text : String)
