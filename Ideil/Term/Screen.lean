@@ -9,11 +9,16 @@ escape sequences. Every cell is assumed to be one terminal column wide
 
 namespace Ideil.Term
 
-/-- The 8 standard ANSI colours, optionally bright, or the terminal default. -/
+/-- The 8 standard ANSI colours, optionally bright, the terminal default, an xterm
+256-colour index, or 24-bit RGB. `Ansi` quantises `idx`/`rgb` for terminals with fewer
+colours (`Ansi.Caps`). -/
 inductive Color where
   | default
   | std (n : Nat)
   | bright (n : Nat)
+  /-- xterm 256-colour index. -/
+  | idx (n : Nat)
+  | rgb (r g b : UInt8)
 deriving Repr, BEq, Inhabited
 
 namespace Color
@@ -34,6 +39,7 @@ structure Style where
   bold : Bool := false
   underline : Bool := false
   reverse : Bool := false
+  italic : Bool := false
 deriving Repr, BEq, Inhabited
 
 structure Cell where

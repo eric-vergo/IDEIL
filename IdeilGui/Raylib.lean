@@ -1,6 +1,7 @@
 import IdeilGui.Backend
 import IdeilGui.Keys
 import IdeilGui.Mouse
+import Ideil.Term.Ansi
 
 /-!
 # raylib backend
@@ -49,13 +50,22 @@ def palette : Array UInt32 := #[
   0x1E1E1EFF, 0xCD3131FF, 0x0DBC79FF, 0xE5E510FF, 0x2472C8FF, 0xBC3FBCFF, 0x11A8CDFF, 0xE5E5E5FF,
   0x767676FF, 0xF14C4CFF, 0x23D18BFF, 0xF5F543FF, 0x3B8EEAFF, 0xD670D6FF, 0x29B8DBFF, 0xFFFFFFFF]
 
+private def packRgb (r g b : Nat) : UInt32 :=
+  (r.toUInt32 <<< 24) ||| (g.toUInt32 <<< 16) ||| (b.toUInt32 <<< 8) ||| 0xFF
+
+/-- `idx`: the 16 palette entries, then the xterm 6x6x6 cube and grey ramp; `rgb` as is. -/
 def rgba (c : Color) (dflt : UInt32) : UInt32 :=
   match c with
   | .default => dflt
   | .std n => palette.getD (n % 8) dflt
   | .bright n => palette.getD (8 + n % 8) dflt
+  | .idx n =>
+    if n < 16 then palette.getD n dflt
+    else let (r, g, b) := Ansi.idxRgb (n % 256); packRgb r g b
+  | .rgb r g b => packRgb r.toNat g.toNat b.toNat
 
-/-- `(fg, bg, flags)` for the C side; flags bit 0 bold, bit 1 underline. -/
+/-- `(fg, bg, flags)` for the C side; flags bit 0 bold, bit 1 underline (bit 2 is reserved for
+italic, which the GUI ignores for now). -/
 def resolve (s : Style) : UInt32 × UInt32 × UInt32 :=
   let fg := rgba s.fg defaultFg
   let bg := rgba s.bg defaultBg

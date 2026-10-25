@@ -2,6 +2,8 @@ import Ideil.Core.Buffer
 import Ideil.Core.Undo
 import Ideil.Core.Document
 import Ideil.UI.BuildPanel
+import Ideil.UI.Layout
+import Ideil.UI.Theme
 import Ideil.UI.AppMsg
 import Ideil.Term.Input
 
@@ -16,10 +18,6 @@ Pure state of the editor UI. The engine fields (`engineLabel`, `kernelLabel`,
 namespace Ideil.UI
 
 open Ideil.Core
-
-inductive Severity where
-  | error | warning | info
-deriving Repr, BEq, Inhabited
 
 /-- A diagnostic over the half-open range `[start, stop)` (0-based line, codepoint col). -/
 structure Diag where
@@ -69,6 +67,46 @@ inductive Mode where
   | help
 deriving Repr, BEq, Inhabited
 
+/-- A mouse drag in progress (press on a border, motion, release). -/
+inductive Drag where
+  | sidebarBorder | infoBorder | panelHeader
+deriving Repr, BEq, Inhabited
+
+/-- File-tree sidebar (placeholder until P6 fills it). -/
+structure SidebarState where
+  scroll : Nat := 0
+  sel : Nat := 0
+deriving Repr, BEq, Inhabited
+
+inductive PromptKind | palette | quickOpen | find | replace | gotoLine | openPath
+deriving Repr, BEq, Inhabited
+
+/-- A one-line input with a filtered candidate list, drawn as a centred box. -/
+structure Prompt where
+  kind : PromptKind
+  title : String
+  input : String := ""
+  /-- Codepoint index into `input`. -/
+  cursor : Nat := 0
+  /-- Filtered candidates. -/
+  items : Array String := #[]
+  sel : Nat := 0
+  scroll : Nat := 0
+deriving Repr, BEq, Inhabited
+
+/-- A list or text anchored at a buffer position (completion list, hover text). -/
+structure Popup where
+  anchor : Pos
+  lines : Array String
+  sel : Option Nat := none
+  width : Nat
+deriving Repr, BEq, Inhabited
+
+inductive Overlay where
+  | prompt (p : Prompt)
+  | popup (p : Popup)
+deriving Repr, BEq, Inhabited
+
 /-- Partial update from the engine; `none` fields are left unchanged. -/
 structure EngineUpdate where
   engineLabel : Option String := none
@@ -95,7 +133,17 @@ structure State where
   mode : Mode := .normal
   /-- Transient message for the message line (overrides the diagnostic). -/
   message : String := ""
-  showGoals : Bool := false
+  /-- Pane visibility and sizes (the goals pane is `prefs.infoview`). -/
+  prefs : LayoutPrefs := {}
+  /-- Which pane gets the keys. -/
+  focus : Focus := .editor
+  /-- An open prompt or popup; captures the keys. -/
+  overlay : Option Overlay := none
+  /-- First row of the infoview body shown. -/
+  infoScroll : Nat := 0
+  sidebar : SidebarState := {}
+  drag : Option Drag := none
+  theme : Theme := Theme.dark
   goalsText : Array String := #[]
   diagnostics : Array Diag := #[]
   engineLabel : String := "engine: off"
@@ -109,26 +157,58 @@ structure State where
   nowMs : Nat := 0
 deriving Inhabited
 
+/-- Split `line` into pieces of at most `w` codepoints, preferring to break at
+spaces. Continuation pieces are indented by 4 spaces (as Lean indents long
+hypotheses). -/
+partial def wrapLine (w : Nat) (line : String) : Array String :=
+  let w := max w 8
+  let rec go (acc : Array String) (cs : List Char) (first : Bool) : Array String :=
+    let ind := if first then [] else List.replicate 4 ' '
+    let room := w - ind.length
+    if cs.length ≤ room then acc.push (String.ofList (ind ++ cs)) else
+    let head := cs.take room
+    -- last space in the head, but not at its very start
+    let cut := match (head.zipIdx.filter fun (c, i) => c == ' ' && i > 0).getLast? with
+      | some (_, i) => i
+      | none => room
+    let piece := String.ofList (ind ++ cs.take cut)
+    let rest := (cs.drop cut).dropWhile (· == ' ')
+    if rest.isEmpty then acc.push piece else go (acc.push piece) rest false
+  go #[] line.toList true
+
 namespace State
 
 /-- Width of the line-number gutter (number + space). -/
-def gutterWidth : Nat := 5
+def gutterWidth : Nat := Layout.gutterWidth
 /-- Gutter plus the 1-column diagnostic marker. -/
-def textLeft : Nat := gutterWidth + 1
-/-- Width of the goals pane including its left border. -/
+def textLeft : Nat := Layout.gutterCols
+/-- Default width of the goals pane including its left border (`prefs.infoWidth`). -/
 def goalsWidth : Nat := 40
 
-/-- Rows for buffer text (minus message line, status bar and build panel). -/
-def editorRows (s : State) : Nat := s.rows - 2 - s.build.height s.rows
+/-- Open documents (one until multi-document support, WP-C). The tab bar shows from 2. -/
+def docCount (_ : State) : Nat := 1
+
+/-- The goals pane / infoview is requested (a projection of `prefs.infoview`). -/
+def showGoals (s : State) : Bool := s.prefs.infoview
+def setShowGoals (s : State) (b : Bool) : State := { s with prefs := { s.prefs with infoview := b } }
+
+end State
+
+/-- Where every pane goes for the state's window size. -/
+def layout (s : State) : Layout := Layout.compute s.prefs s.cols s.rows s.docCount s.build
+
+namespace State
+
+/-- Rows for buffer text (minus message line, status bar, tab bar and build panel). -/
+def editorRows (s : State) : Nat := (layout s).text.h
 
 /-- Columns of the editor area, including gutter. -/
-def editorCols (s : State) : Nat :=
-  if s.showGoals && s.cols > goalsWidth + textLeft + 10 then s.cols - goalsWidth else s.cols
+def editorCols (s : State) : Nat := let l := layout s; l.gutter.w + l.text.w
 
 /-- Whether the goals pane is actually drawn (needs enough width). -/
-def goalsVisible (s : State) : Bool := s.editorCols < s.cols
+def goalsVisible (s : State) : Bool := (layout s).infoview.w > 0
 
-def textCols (s : State) : Nat := s.editorCols - textLeft
+def textCols (s : State) : Nat := (layout s).text.w
 
 def dirty (s : State) : Bool := s.doc.dirty
 
@@ -144,7 +224,7 @@ def ensureVisible (s : State) : State :=
   { s with scrollLine := sl, scrollCol := sc }
 
 /-- Narrowest terminal that shows the goals pane. -/
-def goalsMinCols : Nat := goalsWidth + textLeft + 11
+def goalsMinCols (s : State) : Nat := s.prefs.infoWidth + Layout.infoReserve
 
 /-- A resize recomputes the horizontal scroll from column 0, so text that fits
 after the window grew is shown from its start (QA1-11). -/
@@ -175,6 +255,42 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
         { data := d, visible := true, sel }
       | none => s.build }
   |> fun s' => if u.build.isSome then s'.ensureVisible else s'
+
+/-- Wrapped infoview body rows: each goals line split at the pane's text width. -/
+def infoRows (s : State) : Array String :=
+  let w := (layout s).infoview.w
+  s.goalsText.foldl (fun acc l => acc ++ wrapLine (w - 2) l) #[]
+
+/-- Largest useful `infoScroll` (the body is the infoview minus its header row). -/
+def infoMaxScroll (s : State) : Nat :=
+  let body := (layout s).infoview.h - 1
+  let n := s.infoRows.size
+  n - min body n
+
+/-- Screen rectangle of a popup: below its anchor when there is room, else above, clipped to
+the text area. Empty when the anchor is scrolled out of view. -/
+def popupRect (s : State) (p : Popup) : Rect :=
+  let t := (layout s).text
+  if p.anchor.line < s.scrollLine || p.anchor.col < s.scrollCol then {} else
+  let ay := t.y + p.anchor.line - s.scrollLine
+  let ax := t.x + p.anchor.col - s.scrollCol
+  if ay ≥ t.y + t.h || ax ≥ t.x + t.w then {} else
+  let w := min (max p.width 1) t.w
+  let x := min ax (t.x + t.w - w)
+  let want := max p.lines.size 1
+  let below := t.y + t.h - (ay + 1)
+  let above := ay - t.y
+  if want ≤ below || below ≥ above then ⟨x, ay + 1, w, min want below⟩
+  else ⟨x, ay - min want above, w, min want above⟩
+
+/-- Rows of candidates a prompt shows. -/
+def promptItemRows (s : State) (p : Prompt) : Nat := min p.items.size (s.rows / 2)
+
+/-- Centred prompt box: border, title, input row, items. -/
+def promptRect (s : State) (p : Prompt) : Rect :=
+  let w := min 60 (s.cols - 4)
+  let h := min (s.promptItemRows p + 3) (s.rows - 1)
+  ⟨(s.cols - w) / 2, (s.rows - 1 - h) / 2, w, h⟩
 
 /-- Last line a diagnostic visibly touches: a range ending at column 0 of a
 later line does not cover that line. -/

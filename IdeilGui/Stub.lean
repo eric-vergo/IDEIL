@@ -29,11 +29,14 @@ def colorStr : Color → String
   | .default => "default"
   | .std n => s!"std {n}"
   | .bright n => s!"bright {n}"
+  | .idx n => s!"idx {n}"
+  | .rgb r g b => s!"rgb {r} {g} {b}"
 
 def styleStr (s : Style) : String :=
   let parts := (if s.fg != .default then [s!"fg={colorStr s.fg}"] else []) ++
     (if s.bg != .default then [s!"bg={colorStr s.bg}"] else []) ++
-    (if s.bold then ["bold"] else []) ++ (if s.underline then ["underline"] else []) ++
+    (if s.bold then ["bold"] else []) ++ (if s.italic then ["italic"] else []) ++
+    (if s.underline then ["underline"] else []) ++
     (if s.reverse then ["reverse"] else [])
   " ".intercalate parts
 

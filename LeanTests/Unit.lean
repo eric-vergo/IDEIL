@@ -323,6 +323,130 @@ def main : IO UInt32 := do
   check r "redo cursor after edit" (su.buf.lines == #["abc"] && su.buf.cur == ⟨0, 3⟩)
   let sg := (feed { s0 with cols := 50, rows := 20 } [.ctrl 'g']).1
   check r "narrow goals message" ((sg.message.splitOn "57 columns").length == 2)
+  -- WP2-B: layout
+  let l80 := layout s0
+  check r "layout 80x24" (l80.text == ⟨6, 0, 74, 22⟩ && l80.message.y == 22 && l80.status.y == 23 &&
+    l80.tabBar.h == 0 && l80.gutter == ⟨0, 0, 6, 22⟩ && l80.infoview.w == 0 && l80.sidebar.w == 0 &&
+    !l80.tooSmall && s0.editorRows == 22 && s0.textCols == 74)
+  let sI := ({ cols := 100, rows := 30 } : State).setShowGoals true
+  let l100 := layout sI
+  check r "layout infoview 100x30" (l100.infoview.x == 60 && l100.infoview.w == 40 &&
+    l100.text == ⟨6, 0, 54, 28⟩ && sI.goalsVisible && sI.editorCols == 60)
+  check r "layout 50x20 collapses infoview" ((layout { sI with cols := 50, rows := 20 }).infoview.w == 0 &&
+    (layout { sI with cols := 57 }).infoview.w == 40 && (layout { sI with cols := 56 }).infoview.w == 0)
+  -- collapse order while shrinking: panel (rows < 12), sidebar (< 100 cols), infoview (< 57 cols)
+  let sAll : State := { cols := 140, rows := 40, prefs := { sidebar := true, infoview := true },
+                        build := { visible := true } }
+  let vis (s : State) : Bool × Bool × Bool :=
+    let l := layout s; (l.panel.h > 0, l.sidebar.w > 0, l.infoview.w > 0)
+  check r "collapse order" (vis sAll == (true, true, true) &&
+    vis { sAll with rows := 11 } == (false, true, true) &&
+    vis { sAll with cols := 99, rows := 11 } == (false, false, true) &&
+    vis { sAll with cols := 56, rows := 11 } == (false, false, false) &&
+    vis { sAll with cols := 40, rows := 12 } == (true, false, false) &&
+    (layout { sAll with cols := 40, rows := 12 }).text == ⟨6, 0, 34, 6⟩)
+  let lA := layout sAll
+  check r "layout all panes" (lA.sidebar == ⟨0, 0, 28, 28⟩ && lA.text == ⟨34, 0, 66, 28⟩ &&
+    lA.infoview == ⟨100, 0, 40, 28⟩ && lA.panel == ⟨28, 28, 112, 10⟩)
+  let hit := lA.hit
+  check r "layout hit" (hit 5 5 == some .sidebar && hit 27 5 == some .sidebarBorder &&
+    hit 28 5 == some .gutter && hit 40 5 == some .text && hit 100 5 == some .infoBorder &&
+    hit 110 5 == some .infoview && hit 50 28 == some .panelHeader && hit 50 30 == some .panel &&
+    hit 0 38 == some .message && hit 0 39 == some .status && hit 140 0 == none &&
+    (Layout.compute {} 80 24 2 {}).hit 10 0 == some .tabBar &&
+    (Layout.compute {} 80 24 2 {}).text == ⟨6, 1, 74, 21⟩)
+  check r "too small" ((layout { s0 with cols := 7 }).tooSmall && (layout { s0 with rows := 2 }).tooSmall)
+  let (sS, _) := s0.toggleSidebar
+  check r "sidebar needs 100 columns" (sS.prefs.sidebar &&
+    sS.message == "Sidebar needs at least 100 columns (now 80)" &&
+    (State.toggleSidebar { s0 with cols := 120 }).1.message == "" &&
+    (layout (State.toggleSidebar { s0 with cols := 120 }).1).sidebar.w == 28)
+  -- WP2-B: colour
+  check r "sgr rgb italic" (Ansi.sgr { fg := .rgb 1 2 3, italic := true } == "\x1b[0;3;38;2;1;2;3m" &&
+    Ansi.sgr { fg := .idx 236, bg := .rgb 9 8 7 } == "\x1b[0;38;5;236;48;2;9;8;7m" &&
+    Ansi.sgr { fg := Color.red, underline := true } == "\x1b[0;4;31m")
+  check r "quantize 256" (Ansi.quantize Ansi.Caps.c256 (.rgb 0 0 0) == Color.idx 16 &&
+    Ansi.quantize Ansi.Caps.c256 (.rgb 255 255 255) == Color.idx 231 &&
+    Ansi.quantize Ansi.Caps.c256 (.rgb 128 128 128) == Color.idx 244 &&
+    Ansi.quantize Ansi.Caps.c256 (.idx 100) == Color.idx 100)
+  let q16 := Ansi.quantize Ansi.Caps.c16 (.rgb 255 0 0)
+  check r "quantize 16" ((q16 == Color.std 1 || q16 == Color.bright 1) &&
+    Ansi.quantize Ansi.Caps.c16 (.idx 9) == Color.bright 1 && Ansi.quantize Ansi.Caps.c16 (.idx 16) == Color.std 0 &&
+    Ansi.quantize Ansi.Caps.c16 Color.red == Color.red &&
+    Ansi.sgr { fg := .rgb 255 0 0 } Ansi.Caps.c16 == "\x1b[0;91m")
+  check r "caps from env" (Ansi.Caps.ofEnv (some "16") (some "truecolor") none == Ansi.Caps.c16 &&
+    Ansi.Caps.ofEnv none (some "truecolor") none == ({} : Ansi.Caps) &&
+    Ansi.Caps.ofEnv none none (some "xterm-256color") == Ansi.Caps.c256 &&
+    Ansi.Caps.ofEnv none none (some "xterm") == Ansi.Caps.c16 &&
+    Ansi.Caps.ofEnv (some "256") (some "24bit") none == Ansi.Caps.c256)
+  check r "frame caps" (((Ansi.frame none ((Screen.blank 2 1).putStr 0 0 "x" { fg := .rgb 255 0 0 }) Ansi.Caps.c16).splitOn
+      "\x1b[0;91mx").length == 2)
+  check r "theme dark" (Theme.dark.editor == {} && (Theme.dark.diag .error).fg == Color.red &&
+    Theme.dark.messageFg .error == Color.bright 1 && (Theme.dark.token .comment).italic)
+  -- WP2-B: focus and panes
+  let lines10 := (Array.range 10).map fun i => s!"{i}123456789abcdef"
+  let sB : State := { buf := Buffer.ofLines lines10 }
+  check r "F6 alone stays in editor" ((feed sB [.fn 6]).1.focus == .editor)
+  let sG := (feed sB [.ctrl 'g']).1
+  let (sG1, _) := feed sG [.fn 6]
+  check r "F6 to infoview" (sG1.focus == .infoview && (feed sG1 [.fn 6]).1.focus == .editor)
+  let sGP := { sG with build := { visible := true } }
+  check r "F6 cycles visible panes" ((feed sGP [.fn 6]).1.focus == .infoview &&
+    (feed sGP [.fn 6, .fn 6]).1.focus == .panel && (feed sGP [.fn 6, .fn 6, .fn 6]).1.focus == .editor &&
+    (update sGP (.key (.fn 6) { shift := true })).1.focus == .panel &&
+    (feed { sGP with cols := 50 } [.fn 6]).1.focus == .panel)
+  let (sD, _) := feed sG1 [.down, .down]
+  check r "pane keys do not move the cursor" (sD.buf.cur == ⟨0, 0⟩ && sD.focus == .infoview &&
+    (feed sG1 [.char 'x']).1.buf.lines == lines10)
+  let (sE, _) := feed sD [.esc, .down]
+  check r "esc returns to editor" (sE.focus == .editor && sE.buf.cur == ⟨1, 0⟩)
+  check r "hidden pane drops focus" ((feed sG1 [.ctrl 'g']).1.focus == .editor)
+  let sW := { sG with goalsText := (Array.range 60).map toString }
+  let (sW1, cW) := update sW (.mouse { kind := .wheelDown, col := 60, row := 5 })
+  check r "wheel over infoview" (sW1.infoScroll == 3 && sW1.buf.cur == sW.buf.cur &&
+    sW1.scrollLine == 0 && cW.isEmpty &&
+    (update sW1 (.mouse { kind := .wheelUp, col := 60, row := 5 })).1.infoScroll == 0 &&
+    ((render sW1 80 24).get 1 42).ch == '3' && ((render sW1 80 24).get 1 40).ch == '|')
+  let sBig : State := { buf := Buffer.ofLines ((Array.range 100).map toString) }
+  check r "wheel over text scrolls" ((update sBig (.mouse { kind := .wheelDown, col := 10, row := 5 })).1.scrollLine == 3 &&
+    (update sBig (.mouse { kind := .wheelDown, col := 10, row := 5 })).1.buf.cur == ⟨0, 0⟩)
+  let (sP, _) := update sB (.mouse { kind := .press, button := .left, col := 10, row := 3 })
+  check r "click places cursor" (sP.buf.cur == ⟨3, 4⟩ && sP.focus == .editor &&
+    (update sB (.mouse { kind := .press, button := .left, col := 70, row := 20 })).1.buf.cur == ⟨9, 16⟩)
+  check r "click focuses pane" ((update sG (.mouse { kind := .press, button := .left, col := 60, row := 3 })).1.focus == .infoview)
+  let (sDr, _) := update sG (.mouse { kind := .press, button := .left, col := 40, row := 3 })
+  let (sDr, _) := update sDr (.mouse { kind := .drag, button := .left, col := 30, row := 3 })
+  let (sDr, _) := update sDr (.mouse { kind := .release, button := .left, col := 30, row := 3 })
+  check r "drag info border" (sDr.prefs.infoWidth == 50 && sDr.drag.isNone && (layout sDr).infoview.x == 30)
+  let sPn := { sB with build := { visible := true, data := { lines := (Array.range 30).map toString } } }
+  let (sPn1, _) := update sPn (.mouse { kind := .press, button := .left, col := 10, row := 14 })
+  let (sPn2, _) := update sPn1 (.mouse { kind := .drag, button := .left, col := 10, row := 10 })
+  check r "drag panel header" (sPn1.focus == .panel && (layout sPn2).panel.h == 12 && sPn2.editorRows == 10)
+  let (sPn3, _) := feed sPn1 [.pageUp]
+  check r "panel scroll" (sPn.build.firstLine 7 == 23 && sPn3.build.scroll == some 17 &&
+    (feed sPn3 [.endKey]).1.build.scroll == none)
+  -- WP2-B: overlays
+  let pr : Prompt := { kind := .gotoLine, title := "Go to line", items := #["a", "b", "c"] }
+  let sO := { sB with overlay := some (.prompt pr) }
+  let (sO1, _) := feed sO [.char 'a', .char 'b', .left, .char 'c']
+  let inputOf (s : State) : String := match s.overlay with | some (.prompt p) => p.input | _ => "<none>"
+  check r "prompt edits" (inputOf sO1 == "acb" && inputOf (feed sO1 [.backspace]).1 == "ab" &&
+    inputOf (feed sO1 [.home, .delete]).1 == "cb" && sO1.buf.lines == lines10)
+  let selOf (s : State) : Nat := match s.overlay with | some (.prompt p) => p.sel | _ => 99
+  check r "prompt selection" (selOf (feed sO [.down, .down, .down]).1 == 2 && selOf (feed sO [.up]).1 == 0)
+  check r "prompt esc closes" ((feed sO1 [.esc]).1.overlay.isNone && (feed sO1 [.enter]).1.overlay.isNone &&
+    (feed sO1 [.esc]).1.buf.lines == lines10)
+  let rP := render sO1 80 24
+  check r "prompt drawn" (((rP.rowText 8).splitOn "Go to line").length == 2 &&
+    ((rP.rowText 9).splitOn "> acb").length == 2 && rP.cursor == some (9, 16) &&
+    ((rP.rowText 10).splitOn "| a").length == 2 && (rP.get 10 12).style == Theme.dark.popupSel)
+  let pp : Popup := { anchor := ⟨2, 3⟩, lines := #["one", "two"], width := 10 }
+  let rPp := render { sB with overlay := some (.popup pp) } 80 24
+  check r "popup below anchor" (((rPp.rowText 3).drop 9).startsWith "one" && (rPp.get 3 9).style == Theme.dark.popup)
+  let ppLow : Popup := { pp with anchor := ⟨9, 3⟩ }
+  let sLow : State := { sB with rows := 13, overlay := some (.popup ppLow) }
+  check r "popup above when no room" (sLow.popupRect ppLow == ⟨9, 7, 10, 2⟩ &&
+    (update sLow (.mouse { kind := .press, button := .left, col := 30, row := 2 })).1.overlay.isNone)
   lexTests r
   let res ← r.get
   IO.println s!"unit: {res.passed} passed, {res.failed} failed"

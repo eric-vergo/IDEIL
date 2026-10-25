@@ -4,23 +4,25 @@ import Ideil.Term.Screen
 /-!
 # View
 
-`render` draws the state into a fresh `Screen`:
+`render` draws the state into a fresh `Screen`, every pane in the rectangle `layout s` gives
+it (`Ideil.UI.Layout`), every style from `s.theme`:
 
 ```
-| gutter(5) | marker(1) | text ...                    | goals pane (40, Ctrl-G) |
+| sidebar | gutter(5) | marker(1) | text ...          | goals pane (40, Ctrl-G) |
+|         |-- build panel ---------------------------------------------------- |
 | message line (diagnostic on cursor line, or transient message)               |
 | status bar                                                                    |
 ```
+
+Then the overlays: help (`Mode.help`), a prompt or a popup.
 -/
 
 namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
-def severityStyle : Severity → Style
-  | .error => { fg := Color.red, underline := true }
-  | .warning => { fg := Color.yellow, underline := true }
-  | .info => { fg := Color.blue, underline := true }
+/-- `Theme.dark`'s diagnostic styles (kept for callers; `View` reads `s.theme.diag`). -/
+def severityStyle : Severity → Style := Theme.diagDefault
 
 def severityName : Severity → String
   | .error => "error" | .warning => "warning" | .info => "info"
@@ -114,71 +116,99 @@ def statusText (s : State) : String :=
   let help := " | F1 help"
   if base.length + help.length ≤ s.cols then base ++ help else base
 
-private def drawEditorRow (scr : Screen) (s : State) (r : Nat) : Screen := Id.run do
+/-- One editor row `r` (0-based inside the text area): line number and marker in the gutter,
+then the visible slice of the line with diagnostic styles. -/
+private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Screen := Id.run do
   let line := s.scrollLine + r
   if line ≥ s.buf.lineCount then return scr
+  let th := s.theme
+  let y := l.text.y + r
+  let gx := l.gutter.x
   let mut scr := scr
   let cur := s.buf.cur
-  let numStyle : Style := if line == cur.line then { bold := true } else { fg := Color.gray }
-  scr := scr.putStr r 0 (padLeft (toString (line + 1)) (State.gutterWidth - 1)) numStyle
+  let numStyle : Style := if line == cur.line then th.gutterCurrent else th.gutter
+  scr := scr.putStr y gx (padLeft (toString (line + 1)) (State.gutterWidth - 1)) numStyle
     (State.gutterWidth - 1)
   let diags := s.diagsOnLine line
   if h : 0 < diags.size then
     let d := diags[0]
-    scr := scr.set r State.gutterWidth
-      { ch := severityMarker d.severity, style := { fg := (severityStyle d.severity).fg, bold := true } }
-  let w := s.textCols
+    scr := scr.set y (gx + State.gutterWidth)
+      { ch := severityMarker d.severity, style := { fg := (th.diag d.severity).fg, bold := true } }
+  let w := l.text.w
   let chars := ((s.buf.getLine line).toList.drop s.scrollCol).take w
   let mut col := s.scrollCol
-  let mut x := State.textLeft
+  let mut x := l.text.x
   for ch in chars do
-    let mut style : Style := {}
+    let mut style : Style := th.editor
     -- most severe first, so the first covering diagnostic wins
     for d in diags do
       if d.covers line col then
-        style := severityStyle d.severity
+        style := th.diag d.severity
         break
     let ch := if ch.toNat < 0x20 || ch.toNat == 0x7f then ' ' else ch
-    scr := scr.set r x { ch, style }
+    scr := scr.set y x { ch, style }
     col := col + 1
     x := x + 1
   return scr
 
-/-- Split `line` into pieces of at most `w` codepoints, preferring to break at
-spaces. Continuation pieces are indented by 4 spaces (as Lean indents long
-hypotheses). -/
-partial def wrapLine (w : Nat) (line : String) : Array String :=
-  let w := max w 8
-  let rec go (acc : Array String) (cs : List Char) (first : Bool) : Array String :=
-    let ind := if first then [] else List.replicate 4 ' '
-    let room := w - ind.length
-    if cs.length ≤ room then acc.push (String.ofList (ind ++ cs)) else
-    let head := cs.take room
-    -- last space in the head, but not at its very start
-    let cut := match (head.zipIdx.filter fun (c, i) => c == ' ' && i > 0).getLast? with
-      | some (_, i) => i
-      | none => room
-    let piece := String.ofList (ind ++ cs.take cut)
-    let rest := (cs.drop cut).dropWhile (· == ' ')
-    if rest.isEmpty then acc.push piece else go (acc.push piece) rest false
-  go #[] line.toList true
-
-private def drawGoals (scr : Screen) (s : State) : Screen := Id.run do
-  let left := s.editorCols
-  let w := State.goalsWidth - 1
-  let mut scr := scr
-  for r in [0:s.editorRows] do
-    scr := scr.set r left { ch := '|', style := { fg := Color.gray } }
-  scr := scr.putStr 0 (left + 1) " Goals" { bold := true } w
-  if s.goalsText.isEmpty then
-    scr := scr.putStr 1 (left + 1) " (no goals)" { fg := Color.gray } w
-  else
-    let rows := s.goalsText.foldl (fun acc l => acc ++ wrapLine (w - 1) l) #[]
-    for i in [0:min rows.size (s.editorRows - 1)] do
-      scr := scr.putStr (i + 1) (left + 2) rows[i]! {} (w - 1)
+/-- Tab bar (shown from 2 open documents, WP-C): one label per document, the active one in
+`tabActive`. -/
+def drawTabBar (scr : Screen) (s : State) (l : Layout) (names : Array String) (active : Nat) :
+    Screen := Id.run do
+  let r := l.tabBar
+  if r.isEmpty then return scr
+  let mut scr := scr.fill r.y r.x r.w { ch := ' ', style := s.theme.tabBar }
+  let mut x := r.x
+  for i in [0:names.size] do
+    let label := s!" {names[i]!} "
+    if x ≥ r.x + r.w then break
+    let st := if i == active then s.theme.tabActive else s.theme.tabBar
+    scr := scr.putStr r.y x label st (r.x + r.w - x)
+    x := x + label.length
   return scr
 
-private def drawHelp (scr : Screen) (cols rows : Nat) : Screen := Id.run do
+/-- The editor: gutter and text rows. -/
+def drawEditor (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
+  let mut scr := scr
+  for r in [0:l.text.h] do
+    scr := drawEditorRow scr s l r
+  return scr
+
+/-- Infoview: a `|` border column, the ` Goals` header, then `goalsText` (wrapped) from
+`infoScroll`, or `(no goals)`. -/
+def drawInfoview (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
+  let rc := l.infoview
+  if rc.isEmpty then return scr
+  let th := s.theme
+  let left := rc.x
+  let w := rc.w - 1
+  let mut scr := scr
+  for r in [0:rc.h] do
+    scr := scr.set (rc.y + r) left { ch := '|', style := th.border }
+  scr := scr.putStr rc.y (left + 1) " Goals" th.header w
+  if s.goalsText.isEmpty then
+    scr := scr.putStr (rc.y + 1) (left + 1) " (no goals)" th.dim w
+  else
+    let rows := s.infoRows
+    let first := min s.infoScroll s.infoMaxScroll
+    for i in [0:min (rows.size - first) (rc.h - 1)] do
+      scr := scr.putStr (rc.y + 1 + i) (left + 2) rows[first + i]! {} (w - 1)
+  return scr
+
+/-- Sidebar placeholder: an empty pane with a `|` border on its right (P6 fills the tree). -/
+def drawSidebar (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
+  let rc := l.sidebar
+  if rc.isEmpty then return scr
+  let mut scr := scr
+  for r in [0:rc.h] do
+    scr := scr.set (rc.y + r) (rc.x + rc.w - 1) { ch := '|', style := s.theme.border }
+  return scr
+
+/-- The build panel in its rectangle. -/
+def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=
+  s.build.draw scr l.panel.x l.panel.y l.panel.w l.panel.h s.theme
+
+private def drawHelp (scr : Screen) (th : Theme) (cols rows : Nat) : Screen := Id.run do
   -- keep the status bar visible
   let rows := rows - 1
   let width (ls : Array String) := ls.foldl (fun m l => max m l.length) 0 + 4
@@ -189,7 +219,7 @@ private def drawHelp (scr : Screen) (cols rows : Nat) : Screen := Id.run do
   let h := min (helpLines.size + 2) rows
   let top := (rows - h) / 2
   let left := (cols - w) / 2
-  let border : Style := { bold := true }
+  let border : Style := th.helpBorder
   let mut scr := scr
   for r in [0:h] do
     scr := scr.fill (top + r) left w Cell.blank
@@ -203,32 +233,74 @@ private def drawHelp (scr : Screen) (cols rows : Nat) : Screen := Id.run do
     scr := scr.putStr (top + 1 + i) (left + 2) (helpLines.getD i "") st (w - 4)
   return scr
 
+/-- A box with a `+--+` border, cleared inside. -/
+private def drawBox (scr : Screen) (rc : Rect) (border : Style) : Screen := Id.run do
+  if rc.w < 2 || rc.h < 2 then return scr
+  let mut scr := scr
+  for r in [0:rc.h] do
+    scr := scr.fill (rc.y + r) rc.x rc.w Cell.blank
+  let horiz := "+" ++ String.ofList (List.replicate (rc.w - 2) '-') ++ "+"
+  scr := scr.putStr rc.y rc.x horiz border
+  scr := scr.putStr (rc.y + rc.h - 1) rc.x horiz border
+  for i in [1:rc.h - 1] do
+    scr := scr.set (rc.y + i) rc.x { ch := '|', style := border }
+    scr := scr.set (rc.y + i) (rc.x + rc.w - 1) { ch := '|', style := border }
+  return scr
+
+/-- A prompt: a centred box (width `min 60 (cols - 4)`) with the title in the top border, the
+input row (`> text`) and up to `rows / 2` items, the selected one in `popupSel`. Returns the
+screen and the cursor position in the input. -/
+def drawPrompt (scr : Screen) (s : State) (p : Prompt) : Screen × Option (Nat × Nat) := Id.run do
+  let rc := s.promptRect p
+  if rc.w < 6 || rc.h < 3 then return (scr, none)
+  let th := s.theme
+  let mut scr := drawBox scr rc th.promptBorder
+  scr := scr.putStr rc.y (rc.x + 2) s!" {p.title} " th.promptBorder (rc.w - 4)
+  let inner := rc.w - 4
+  -- the input, scrolled so the cursor stays inside the box
+  let cur := min p.cursor p.input.length
+  let off := if cur + 1 > inner - 2 then cur + 3 - inner else 0
+  let shown := String.ofList ((p.input.toList.drop off).take (inner - 2))
+  scr := scr.putStr (rc.y + 1) (rc.x + 2) ("> " ++ shown) {} inner
+  let rows := rc.h - 3
+  for i in [0:rows] do
+    let k := p.scroll + i
+    if h : k < p.items.size then
+      let st := if k == p.sel then th.popupSel else {}
+      if k == p.sel then scr := scr.fill (rc.y + 2 + i) (rc.x + 1) (rc.w - 2) { ch := ' ', style := st }
+      scr := scr.putStr (rc.y + 2 + i) (rc.x + 2) p.items[k] st inner
+  return (scr, some (rc.y + 1, rc.x + 4 + cur - off))
+
+/-- A popup anchored in the text (below the anchor when there is room, else above), clipped
+to the text area. -/
+def drawPopup (scr : Screen) (s : State) (p : Popup) : Screen := Id.run do
+  let rc := s.popupRect p
+  if rc.isEmpty then return scr
+  let th := s.theme
+  let mut scr := scr
+  for i in [0:rc.h] do
+    let st := if p.sel == some i then th.popupSel else th.popup
+    scr := scr.fill (rc.y + i) rc.x rc.w { ch := ' ', style := st }
+    scr := scr.putStr (rc.y + i) rc.x (p.lines.getD i "") st rc.w
+  return scr
+
 /-- Rows the message may take (the bottom one is the message line). -/
 def maxMessageRows : Nat := 3
 
-/-- Message-line text colour: a brighter red than the underline, for contrast
-on dark backgrounds (usability item 9). -/
-def messageFg : Severity → Color
-  | .error => .bright 1
-  | sev => (severityStyle sev).fg
+/-- Message-line text colour (`Theme.dark`'s; kept for callers). -/
+def messageFg : Severity → Color := Theme.messageFgDefault
 
-/-- Draw the whole UI for a terminal of `cols × rows`. -/
-def render (s : State) (cols rows : Nat) : Screen := Id.run do
-  let s := { s with cols, rows }
-  let mut scr := Screen.blank cols rows
-  if rows < 3 || cols < State.textLeft + 2 then
-    return scr.putStr 0 0 "IDEIL: window too small"
-  for r in [0:s.editorRows] do
-    scr := drawEditorRow scr s r
-  if s.goalsVisible then
-    scr := drawGoals scr s
-  scr := s.build.draw scr s.editorRows (s.build.height rows) cols
-  -- message line: a transient message, else the diagnostic at the cursor
-  let msgRow := rows - 2
+/-- Message line: a transient message, else the diagnostic at the cursor. A long message
+wraps onto up to 3 rows, growing upwards over the editor but never over the cursor's row
+(QA1-09). -/
+def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
+  let th := s.theme
+  let cols := l.message.w
+  let msgRow := l.message.y
+  let mut scr := scr
   let msg? : Option (String × Style) :=
     if !s.message.isEmpty then
-      some (oneLine s.message,
-        if s.mode == .confirmQuit then { fg := Color.yellow, bold := true } else {})
+      some (oneLine s.message, if s.mode == .confirmQuit then th.confirm else {})
     else
       let cur := s.buf.cur
       let ds := s.diagsOnLine cur.line
@@ -236,30 +308,54 @@ def render (s : State) (cols rows : Nat) : Screen := Id.run do
       -- severe one on the line
       let under (d : Diag) := d.covers cur.line cur.col || (cur.col > 0 && d.covers cur.line (cur.col - 1))
       (ds.find? under <|> ds[0]?).map fun (d : Diag) =>
-        (s!"{severityName d.severity}: {oneLine d.message}", ({ fg := messageFg d.severity } : Style))
+        (s!"{severityName d.severity}: {oneLine d.message}", ({ fg := th.messageFg d.severity } : Style))
   -- nothing to say and no room for `| F1 help` in the status bar: a dim hint on the right of
   -- the message line, so help is discoverable at 80 columns (QA2-03)
   if msg?.isNone && s.mode == .normal && !(statusText s).endsWith "F1 help" && cols ≥ 20 then
-    scr := scr.putStr msgRow (cols - 8) "F1 help" { fg := Color.gray }
+    scr := scr.putStr msgRow (cols - 8) "F1 help" th.dim
   if let some (text, st) := msg? then
-    -- a long message wraps onto up to 3 rows, growing upwards over the editor
-    -- but never over the cursor's row (QA1-09)
     let pieces := wrapLine cols text
     let curRow := s.buf.cur.line - s.scrollLine
-    let n := max 1 (min (min pieces.size maxMessageRows) (s.editorRows - curRow))
+    let n := max 1 (min (min pieces.size maxMessageRows) (l.text.h - curRow))
     for i in [0:n] do
       let row := msgRow + 1 + i - n
       scr := scr.fill row 0 cols Cell.blank
       scr := scr.putStr row 0 (pieces.getD i "") st
-  -- status bar
-  let bar : Style := { reverse := true }
-  scr := scr.fill (rows - 1) 0 cols { ch := ' ', style := bar }
-  scr := scr.putStr (rows - 1) 0 (statusText s) bar
+  return scr
+
+/-- Status bar. -/
+def drawStatus (scr : Screen) (s : State) (l : Layout) : Screen :=
+  let bar := s.theme.status
+  (scr.fill l.status.y 0 l.status.w { ch := ' ', style := bar }).putStr l.status.y 0 (statusText s) bar
+
+/-- Draw the whole UI for a terminal of `cols × rows`; every cell is placed by `layout`. -/
+def render (s : State) (cols rows : Nat) : Screen := Id.run do
+  let s := { s with cols, rows }
+  let l := layout s
+  let mut scr := Screen.blank cols rows
+  if l.tooSmall then
+    return scr.putStr 0 0 "IDEIL: window too small"
+  scr := drawTabBar scr s l #[s.doc.displayName] 0
+  scr := drawSidebar scr s l
+  scr := drawEditor scr s l
+  scr := drawInfoview scr s l
+  scr := drawPanel scr s l
+  scr := drawMessage scr s l
+  scr := drawStatus scr s l
   if s.mode == .help then
-    scr := drawHelp scr cols rows
+    scr := drawHelp scr s.theme cols rows
     return { scr with cursor := none }
   let p := s.buf.cur
-  let cursor := (p.line - s.scrollLine, State.textLeft + p.col - s.scrollCol)
-  return { scr with cursor := some cursor }
+  -- the editor cursor, unless the wheel scrolled it out of view
+  let t := l.text
+  let cursor := if p.line < s.scrollLine || p.line ≥ s.scrollLine + t.h || p.col < s.scrollCol
+      || p.col > s.scrollCol + t.w then none
+    else some (t.y + p.line - s.scrollLine, t.x + p.col - s.scrollCol)
+  match s.overlay with
+  | some (.prompt pr) =>
+    let (scr', c) := drawPrompt scr s pr
+    return { scr' with cursor := c }
+  | some (.popup pp) => return { drawPopup scr s pp with cursor }
+  | none => return { scr with cursor }
 
 end Ideil.UI

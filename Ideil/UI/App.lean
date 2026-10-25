@@ -219,6 +219,8 @@ def run (path : System.FilePath) (hooks : Hooks := {}) (startMsg : String := "")
   let noAlt := (← IO.getEnv "IDEIL_NO_ALT_SCREEN") == some "1"
   let mouse := (← IO.getEnv "IDEIL_NO_MOUSE") != some "1"
   let out ← IO.getStdout
+  -- colour depth, once: `IDEIL_COLORS`, `COLORTERM`, `TERM` (truecolour `rgb` is quantised below)
+  let caps ← Ansi.Caps.detect
   let (cols, rows) ← termSize
   let st : State := ({ buf, doc, cols, rows, message } : State).ensureVisible
   hooks.onOpen st
@@ -241,7 +243,7 @@ def run (path : System.FilePath) (hooks : Hooks := {}) (startMsg : String := "")
       if ← Raw.winched then sh := { sh with prev := none }
       if sh.needFrame || sh.prev.isNone then
         let scr := render sh.st sh.st.cols sh.st.rows
-        Ansi.write out (Ansi.frame sh.prev scr)
+        Ansi.write out (Ansi.frame sh.prev scr caps)
         sh := { sh with prev := some scr, needFrame := false }
       return sh
     runWith hooks (tuiPlatform out) st readInput present
