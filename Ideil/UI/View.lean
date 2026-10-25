@@ -242,25 +242,28 @@ def drawEditor (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
     scr := drawEditorRow scr s l r
   return scr
 
-/-- Infoview: a `|` border column, the ` Goals` header, then `goalsText` (wrapped) from
-`infoScroll`, or `(no goals)`. -/
+/-- Infoview (WP2-P5): a `|` border column, then `Infoview.render` at the pane's text width:
+the title row on top, the body rows from the scroll position. -/
 def drawInfoview (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let rc := l.infoview
   if rc.isEmpty then return scr
-  let th := s.theme
   let left := rc.x
   let w := rc.w - 1
   let mut scr := scr
   for r in [0:rc.h] do
-    scr := scr.set (rc.y + r) left { ch := '|', style := th.border }
-  scr := scr.putStr rc.y (left + 1) " Goals" th.header w
-  if s.goalsText.isEmpty then
-    scr := scr.putStr (rc.y + 1) (left + 1) " (no goals)" th.dim w
-  else
-    let rows := s.infoRows
-    let first := min s.infoScroll s.infoMaxScroll
-    for i in [0:min (rows.size - first) (rc.h - 1)] do
-      scr := scr.putStr (rc.y + 1 + i) (left + 2) rows[first + i]! {} (w - 1)
+    scr := scr.set (rc.y + r) left { ch := '|', style := s.theme.border }
+  let st := s.infoState
+  let rows := Infoview.render st s.theme w
+  let put (scr : Screen) (y : Nat) (row : Array Cell) : Screen := Id.run do
+    let mut scr := scr
+    for x in [0:row.size] do
+      scr := scr.set y (left + 1 + x) row[x]!
+    return scr
+  if let some row := rows[0]? then scr := put scr rc.y row
+  let first := 1 + min st.scroll (st.maxScroll w (rc.h - 1))
+  for i in [0:rc.h - 1] do
+    if let some row := rows[first + i]? then
+      scr := put scr (rc.y + 1 + i) row
   return scr
 
 /-- Sidebar placeholder: an empty pane with a `|` border on its right (P6 fills the tree). -/

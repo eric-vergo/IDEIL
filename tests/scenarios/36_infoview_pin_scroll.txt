@@ -1,0 +1,33 @@
+# WP2-P5: Ctrl-K Ctrl-P pins the infoview: the cursor moves on, the goals stay those of the
+# pinned position (`[pinned]` in the title). F6 focuses the pane; Down moves the selected row
+# and the body scrolls under the title once it passes the bottom. Unpinning follows the cursor.
+env IDEIL_ENGINE=embedded
+timeout 60
+copy $FIXTURES/ok.lean $TMP/ok.lean
+open $TMP/ok.lean 100x10
+expect_row -1 embedded ✓
+key F9
+expect_row 0 \| Infoview
+key Down End
+expect_row -1 Ln 2, Col 14
+expect_row 0 \| Infoview  Ln 2, Col 14$
+expect_row 1 \| ▾ Tactic state \(2 goals\)$
+key C-k C-p
+expect_row 0 \| Infoview  Ln 2, Col 14  \[pinned\]$
+key Down Down End
+expect_row -1 Ln 4, Col 13
+sleep 1500
+expect_row 0 \| Infoview  Ln 2, Col 14  \[pinned\]$
+expect_row 1 \| ▾ Tactic state \(2 goals\)$
+expect_not No goals
+# 7 body rows; the 11 body rows scroll as the selection goes down
+key F6
+key Down Down Down Down Down Down Down Down
+expect_row 0 \| Infoview  Ln 2, Col 14  \[pinned\]$
+expect_row 1 \|     p q : Prop$
+expect_not Tactic state
+key Esc
+key C-k C-p
+expect_row 0 \| Infoview  Ln 4, Col 13$
+expect \|   No goals
+shot infoview_pin_scroll

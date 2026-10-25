@@ -12,6 +12,7 @@ import Ideil.UI.Find
 import Ideil.UI.Panel
 import Ideil.UI.Nav
 import Ideil.Edit.Abbrev
+import Ideil.UI.Infoview
 
 /-!
 # Editor state
@@ -25,13 +26,7 @@ namespace Ideil.UI
 
 open Ideil.Core
 
-/-- A diagnostic over the half-open range `[start, stop)` (0-based line, codepoint col). -/
-structure Diag where
-  start : Pos
-  stop : Pos
-  severity : Severity
-  message : String
-deriving Repr, BEq, Inhabited
+-- `Diag` and `wrapLine` moved to `Ideil/UI/Infoview.lean` (WP2-P5).
 
 /-- Asynchronous shell jobs (`Cmd.io`); answers come back as `Event.app`.
 Nothing produces them yet (WP-A defines the vocabulary; the shell ignores them). -/
@@ -143,6 +138,12 @@ structure EngineUpdate where
   /-- Semantic tokens of the finished prefix, with the line texts they describe (doc-level). -/
   semTokens : Option SemLines := none
   -- P3 end
+  -- P5 begin
+  /-- Infoview goals (doc-level) and the position they are for (WP2-P5). -/
+  goals : Option (UIGoals × Pos) := none
+  /-- The engine went busy (`true`) since the goals were computed (doc-level). -/
+  infoStale : Option Bool := none
+  -- P5 end
 deriving Inhabited
 
 /-- One open document (a tab). -/
@@ -172,6 +173,10 @@ structure EditorDoc where
   /-- A pending unicode abbreviation (`\` typed; `Ideil.Edit.Abbrev`), WP2-P2b. -/
   abbrev? : Option Ideil.Edit.Abbrev.Pending := none
   -- P2 end
+  -- P5 begin
+  /-- Infoview state of this document: goals, pin, collapsed sections, scroll (WP2-P5). -/
+  info : Infoview.InfoviewState := {}
+  -- P5 end
 deriving Inhabited
 
 structure State where
@@ -228,25 +233,6 @@ structure State where
   abbrevEnabled : Bool := true
   -- P2 end
 deriving Inhabited
-
-/-- Split `line` into pieces of at most `w` codepoints, preferring to break at
-spaces. Continuation pieces are indented by 4 spaces (as Lean indents long
-hypotheses). -/
-partial def wrapLine (w : Nat) (line : String) : Array String :=
-  let w := max w 8
-  let rec go (acc : Array String) (cs : List Char) (first : Bool) : Array String :=
-    let ind := if first then [] else List.replicate 4 ' '
-    let room := w - ind.length
-    if cs.length ≤ room then acc.push (String.ofList (ind ++ cs)) else
-    let head := cs.take room
-    -- last space in the head, but not at its very start
-    let cut := match (head.zipIdx.filter fun (c, i) => c == ' ' && i > 0).getLast? with
-      | some (_, i) => i
-      | none => room
-    let piece := String.ofList (ind ++ cs.take cut)
-    let rest := (cs.drop cut).dropWhile (· == ' ')
-    if rest.isEmpty then acc.push piece else go (acc.push piece) rest false
-  go #[] line.toList true
 
 namespace State
 
@@ -381,6 +367,45 @@ after the window grew is shown from its start (QA1-11). -/
 def resize (s : State) (cols rows : Nat) : State :=
   ensureVisible ({ s with cols, rows }.setScroll s.scrollLine 0)
 
+-- P5 begin
+/-- Text width of the infoview (its rectangle minus the border column); the pref when hidden. -/
+def infoWidth (s : State) : Nat :=
+  let w := (layout s).infoview.w
+  (if w == 0 then s.prefs.infoWidth else w) - 1
+
+/-- Body rows of the infoview (below its title row). -/
+def infoBodyRows (s : State) : Nat := (layout s).infoview.h - 1
+
+/-- The active document's infoview with the message sections for the cursor line (or the
+pinned line) and the focus flag: what `render`, `rowToggles` and the pane keys see. -/
+def infoState (s : State) : Infoview.InfoviewState :=
+  let st := s.cur.info
+  let l := (st.pinned.map (·.line)).getD s.buf.cur.line
+  { st.withDiags s.diagnostics l with focused := s.focus == .infoview }
+
+def setInfo (s : State) (st : Infoview.InfoviewState) : State :=
+  s.modifyDoc fun d => { d with info := { st with focused := false } }
+
+/-- Doc-level infoview fields of an engine update (already checked to be for the active
+document). Auto-show: the first non-empty goals of a document show the hidden pane once,
+when the window is wide enough. -/
+def applyInfoUpdate (s : State) (u : EngineUpdate) : State :=
+  let s := match u.infoStale with
+    | some b => s.modifyDoc fun d => { d with info := { d.info with stale := b } }
+    | none => s
+  match u.goals with
+  | none => s
+  | some (g, pos) =>
+    let s := s.modifyDoc fun d => { d with info := d.info.apply g pos d.diagnostics,
+                                           goalsText := g.toLines }
+    let info := s.cur.info
+    if info.autoShown then s
+    else if s.showGoals then s.modifyDoc fun d => { d with info := { d.info with autoShown := true } }
+    else if !g.goals.isEmpty && Layout.infoFits s.prefs s.cols then
+      (s.setShowGoals true).modifyDoc fun d => { d with info := { d.info with autoShown := true } }
+    else s
+-- P5 end
+
 /-- Merge an engine update into the state. -/
 def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
   -- a new negative verdict after a save replaces "Saved …" with its full text: the status
@@ -395,9 +420,10 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
   -- that is no longer active is dropped (WP2-C)
   let forActive := match u.path with | some p => p == s.doc.path | none => true
   let s := if forActive then
-      s.modifyDoc fun d => { d with diagnostics := u.diagnostics.getD d.diagnostics,
-                                    goalsText := u.goalsText.getD d.goalsText,
-                                    semTokens := u.semTokens.orElse fun _ => d.semTokens }
+      (s.modifyDoc fun d => { d with diagnostics := u.diagnostics.getD d.diagnostics,
+                                     goalsText := u.goalsText.getD d.goalsText,
+                                     semTokens := u.semTokens.orElse fun _ => d.semTokens })
+      |>.applyInfoUpdate u
     else s
   { s with
     engineLabel := u.engineLabel.getD s.engineLabel
@@ -412,16 +438,9 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
       | none => s.build }
   |> fun s' => if u.build.isSome then s'.ensureVisible else s'
 
-/-- Wrapped infoview body rows: each goals line split at the pane's text width. -/
-def infoRows (s : State) : Array String :=
-  let w := (layout s).infoview.w
-  s.goalsText.foldl (fun acc l => acc ++ wrapLine (w - 2) l) #[]
-
-/-- Largest useful `infoScroll` (the body is the infoview minus its header row). -/
+/-- Largest useful infoview scroll (the body is the infoview minus its title row). -/
 def infoMaxScroll (s : State) : Nat :=
-  let body := (layout s).infoview.h - 1
-  let n := s.infoRows.size
-  n - min body n
+  s.infoState.maxScroll s.infoWidth s.infoBodyRows
 
 /-- Screen rectangle of a popup: below its anchor when there is room, else above, clipped to
 the text area. Empty when the anchor is scrolled out of view. -/

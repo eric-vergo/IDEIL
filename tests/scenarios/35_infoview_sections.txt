@@ -1,0 +1,45 @@
+# WP2-P5: the infoview. With the embedded engine on ok.lean, the first goals of the document
+# show the hidden pane once (auto-show); the cursor in the proof shows the tactic state (goal
+# headers, hypotheses, `⊢` targets); after the proof it says `No goals`. Enter on a header in
+# the focused pane collapses it.
+env IDEIL_ENGINE=embedded
+env IDEIL_INFOVIEW_AUTO=on
+timeout 60
+copy $FIXTURES/ok.lean $TMP/ok.lean
+open $TMP/ok.lean 100x30
+expect_row -1 embedded ✓
+expect_not \| Infoview
+# end of line 2 (after `constructor`): two goals
+key Down End
+expect_row -1 Ln 2, Col 14
+expect_row 0 \| Infoview  Ln 2, Col 14$
+expect_row 1 \| ▾ Tactic state \(2 goals\)$
+expect_row 2 \|   ▾ case left$
+expect \|     p q : Prop
+expect \|     hp : p
+expect_row 6 \|     ⊢ p$
+expect \|   ▾ case right
+expect \|     ⊢ q
+expect_cell_re 6 ⊢ bold=true
+shot infoview_sections
+# after `exact hq` (end of line 4): the proof is done
+key Down Down End
+expect_row -1 Ln 4, Col 13
+expect_row 0 \| Infoview  Ln 4, Col 13$
+expect_row 2 \|   No goals$
+expect_not ⊢
+# F9 hides the pane; auto-show does not bring it back
+key F9
+expect_not \| Infoview
+key Up Up End
+expect_row -1 Ln 2, Col 14
+sleep 1500
+expect_not \| Infoview
+# F9 again; F6 focuses the pane, Down Enter collapses the first goal's hypotheses
+key F9
+expect_row 2 \|   ▾ case left$
+key F6 Down Enter
+expect_row 2 \|   ▸ case left$
+expect_row 3 \|     ⊢ p$
+key Esc
+expect_row 2 \|   ▸ case left$

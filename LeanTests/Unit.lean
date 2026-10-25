@@ -439,7 +439,7 @@ def p1Tests (r : IO.Ref Result) : IO Unit := do
   let (c1, _) := feed s0 [.ctrl 'k']
   check r "chord pending" (c1.chord? == some (.ctrl 'k'))
   let (c2, _) := feed c1 [.ctrl 'p']
-  check r "chord runs" (c2.chord?.isNone && c2.message.startsWith "Not available yet: Infoview")
+  check r "chord runs" (c2.chord?.isNone && c2.message.startsWith "Infoview pinned at Ln 1, Col 1")
   check r "chord unbound" ((feed c1 [.char 'x']).1.message == "Ctrl-K x is not bound" &&
     (feed c1 [.char 'x']).1.buf.lines == s0.buf.lines)
   -- Ctrl-H (0x08) is Backspace
@@ -833,6 +833,127 @@ def p4Tests (r : IO.Ref Result) : IO Unit := do
   let big := (List.range 150).foldl (fun (n : NavStack) i => n.push ⟨"a", ⟨i, 0⟩⟩) {}
   check r "nav cap" (big.back.size == 100 && big.back[0]!.pos.line == 50)
 
+/-! WP2-P5: the infoview. -/
+
+namespace InfoviewTests
+open Infoview
+
+def twoGoals : UIGoals := { goals := #[
+  { userName? := some "left", type := "p", hyps := #[
+      { names := #["p", "q"], type := "Prop" },
+      { names := #["inst"], type := "Decidable p", isInstance := true },
+      { names := #["hp"], type := "p", isInserted := true },
+      { names := #["h"], type := "a very long hypothesis type that wraps around" }] },
+  { type := "q", hyps := #[{ names := #["hq"], type := "q", isRemoved := true }] }] }
+
+def diag1 : Diag := { start := ⟨11, 0⟩, stop := ⟨11, 10⟩, severity := .error,
+                      message := "unsolved goals\ncase left" }
+
+def st0 : InfoviewState := ({} : InfoviewState).apply twoGoals ⟨11, 4⟩ #[diag1]
+
+def golden : Array String := #[
+  " Infoview  Ln 12, Col 5",
+  " ▾ Tactic state (2 goals)",
+  "   ▾ case left",
+  "     p q : Prop",
+  "     inst : Decidable p",
+  "   + hp : p",
+  "     h : a very long hypothesis type",
+  "    that wraps around",
+  "     ⊢ p",
+  "   ▾ goal 2",
+  "   - hq : q",
+  "     ⊢ q",
+  " ▾ Messages (1)",
+  "   error: unsolved goals",
+  "     case left",
+  " ▸ All messages (1)"]
+
+def strs (st : InfoviewState) (w : Nat := 40) : Array String := rowStrings (st.render Theme.dark w)
+
+def run (r : IO.Ref Result) : IO Unit := do
+  let rows := st0.render Theme.dark 40
+  check r "infoview golden" (rowStrings rows == golden)
+  if rowStrings rows != golden then IO.eprintln s!"{rowStrings rows}"
+  check r "infoview rows are width cells" (rows.all (·.size == 40))
+  let tg := st0.rowToggles 40
+  check r "rowToggles agrees with render" (tg.size == rows.size &&
+    tg[1]! == some (.section .tacticState) && tg[2]! == some (.goal 0) && tg[9]! == some (.goal 1) &&
+    tg[12]! == some (.section .messages) && tg[15]! == some (.section .allMessages) &&
+    tg[3]! == none && tg[0]! == none)
+  -- styles: instance dimmed, `+` green, target bold cyan
+  check r "infoview styles" (rows[4]![5]!.style == Theme.dark.dim && rows[5]![3]!.style.fg == Color.green &&
+    rows[8]![5]!.ch == '⊢' && rows[8]![5]!.style.bold && rows[8]![5]!.style.fg == Color.cyan &&
+    rows[10]![3]!.ch == '-')
+  -- toggles
+  let c := st0.toggle (.goal 0)
+  check r "toggle collapses a goal" ((strs c).size == golden.size - 5 && (strs c)[2]! == "   ▸ case left" &&
+    (strs c)[3]! == "     ⊢ p" && (strs (c.toggle (.goal 0))) == golden)
+  let a := st0.toggle (.section .allMessages)
+  check r "all messages expand" ((strs a).back? == some "   L12:C1 error: unsolved goals")
+  let t := st0.toggle (.section .tacticState)
+  check r "section collapse" ((strs t)[1]! == " ▸ Tactic state (2 goals)" && (strs t).size == 6 &&
+    (t.rowToggles 40).size == (strs t).size)
+  -- Enter toggles the row under `sel`; Down moves it
+  let e := (st0.update .down 40 10).update .enter 40 10
+  check r "Enter toggles the selected goal" (e.sel == 2 && e.isCollapsed (.goal 0))
+  check r "Enter on a section" ((st0.update .enter 40 10).isCollapsed (.section .tacticState))
+  -- scroll bounds: body of 5 rows
+  let down := (List.range 40).foldl (fun s _ => s.update .down 40 5) st0
+  check r "scroll bounds down" (down.sel == golden.size - 1 && down.scroll == st0.maxScroll 40 5 &&
+    st0.maxScroll 40 5 == golden.size - 1 - 5 && down.sel < down.scroll + 1 + 5)
+  let up := (List.range 40).foldl (fun s _ => s.update .up 40 5) down
+  check r "scroll bounds up" (up.sel == 1 && up.scroll == 0)
+  check r "End / Home" ((st0.update .endKey 40 5).sel == golden.size - 1 && ((st0.update .endKey 40 5).update .home 40 5).scroll == 0)
+  -- stale and pin markers in the title
+  check r "stale title" ((strs { st0 with stale := true })[0]! == " Infoview  Ln 12, Col 5  (updating…)")
+  check r "pinned title" ((strs (st0.togglePin ⟨11, 4⟩))[0]! == " Infoview  Ln 12, Col 5  [pinned]" &&
+    ((st0.togglePin ⟨1, 1⟩).togglePin ⟨2, 2⟩).pinned.isNone)
+  check r "apply clears stale" (({ st0 with stale := true }.apply twoGoals ⟨0, 0⟩ #[]).stale == false)
+  -- no goals, nothing at cursor, term goal, plain pseudo-goal
+  check r "no goals" (strs ({} : InfoviewState) == #[" Infoview  Ln 1, Col 1", " ▾ Tactic state", "   No goals"])
+  check r "note" ((strs ({ goals := { note? := some "No goals at cursor" } } : InfoviewState))[2]! == "   No goals at cursor")
+  check r "expected type" ((strs ({ goals := { isTermGoal := true, goals := #[{ type := "Nat" }] } } : InfoviewState)) ==
+    #[" Infoview  Ln 1, Col 1", " ▾ Expected type", "   ▾ goal 1", "     ⊢ Nat"])
+  check r "plain pseudo-goal" ((strs ({ goals := { goals := #[{ type := "hq : q\n⊢ q", goalPrefix := "" }] } } : InfoviewState)) ==
+    #[" Infoview  Ln 1, Col 1", " ▾ Tactic state (1 goal)", "     hq : q", "     ⊢ q"])
+  check r "toLines" (twoGoals.toLines.contains "⊢ p" && ({} : UIGoals).toLines == #["No goals"])
+  check r "wrapLine unchanged" (wrapLine 10 "aaaa bbbb cccc" == #["aaaa bbbb", "    cccc"])
+  -- State: goals update, pin freezes pos, auto-show, Ctrl-K Ctrl-P, pane keys, width
+  let s0 : State := State.ofDoc { buf := Buffer.ofLines #["theorem t : True := by", "  trivial", ""] } 100 30
+  let sA := s0.applyEngineUpdate { goals := some (twoGoals, ⟨1, 2⟩) }
+  check r "auto-show once" (sA.showGoals && sA.cur.info.autoShown && sA.cur.goalsText.contains "⊢ p")
+  let sH := (feed sA [.fn 9]).1
+  check r "auto-show does not come back" (!sH.showGoals &&
+    !(sH.applyEngineUpdate { goals := some (twoGoals, ⟨1, 2⟩) }).showGoals)
+  check r "no auto-show when narrow or empty" (!(({ s0 with cols := 50 } : State).applyEngineUpdate
+      { goals := some (twoGoals, ⟨1, 2⟩) }).showGoals &&
+    !(s0.applyEngineUpdate { goals := some ({}, ⟨0, 0⟩) }).showGoals &&
+    !(s0.applyEngineUpdate { path := some "other.lean", goals := some (twoGoals, ⟨1, 2⟩) }).showGoals)
+  let sP := (feed (sA.setBuf (sA.buf.setCursor ⟨1, 2⟩)) [.ctrl 'k', .ctrl 'p']).1
+  let sP2 := (feed sP [.up, .endKey]).1
+  check r "pin freezes pos" (sP.cur.info.pinned == some ⟨1, 2⟩ && sP2.buf.cur == ⟨0, 22⟩ &&
+    sP2.cur.info.pos == ⟨1, 2⟩ && sP2.infoState.pinned == some ⟨1, 2⟩ &&
+    (((render sP2 100 30).rowText 0).splitOn "| Infoview  Ln 2, Col 3  [pinned]").length == 2)
+  let sU := (feed sP2 [.ctrl 'k', .ctrl 'p']).1
+  check r "unpin" (sU.cur.info.pinned.isNone && sU.message == "Infoview unpinned")
+  let sS := sA.applyEngineUpdate { infoStale := some true }
+  check r "stale from the engine" (sS.cur.info.stale &&
+    !(sS.applyEngineUpdate { goals := some (twoGoals, ⟨1, 2⟩) }).cur.info.stale)
+  let sF := (feed sA [.fn 6, .down, .enter]).1
+  check r "F6 Down Enter collapses a goal" (sF.focus == .infoview && sF.cur.info.isCollapsed (.goal 0) &&
+    (((render sF 100 30).rowText 2).splitOn "▸ case left").length == 2)
+  let sF2 := (feed sF [.esc]).1
+  check r "Esc returns from the infoview" (sF2.focus == .editor && sF2.cur.info.isCollapsed (.goal 0))
+  let sN := (update (feed sA [.fn 6]).1 (.key .left { ctrl := true, shift := true })).1
+  let sWd := (update (feed sA [.fn 6]).1 (.key .right { ctrl := true, shift := true })).1
+  check r "infoview width when focused" (sN.prefs.infoWidth == 38 && sWd.prefs.infoWidth == 42 &&
+    (update sA (.key .left { ctrl := true, shift := true })).1.prefs.infoWidth == 40)
+  check r "messages at the cursor line" ((sA.setDiagnostics #[{ diag1 with start := ⟨0, 0⟩, stop := ⟨0, 3⟩ }]).infoState.messagesAt.size == 1 &&
+    (sA.setDiagnostics #[diag1]).infoState.messagesAt.isEmpty)
+
+end InfoviewTests
+
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   let s0 : State := {}
@@ -1095,12 +1216,14 @@ def main : IO UInt32 := do
   let (sE, _) := feed sD [.esc, .down]
   check r "esc returns to editor" (sE.focus == .editor && sE.buf.cur == ⟨1, 0⟩)
   check r "hidden pane drops focus" ((feed sG1 [.fn 9]).1.focus == .editor)
-  let sW := sG.setGoalsText ((Array.range 60).map toString)
+  -- P5: 60 plain goal lines (an external engine's pseudo-goal) under the title and the header
+  let plain60 : UIGoal := { type := "\n".intercalate ((List.range 60).map toString), goalPrefix := "" }
+  let sW := sG.applyEngineUpdate { goals := some ({ goals := #[plain60] }, ⟨0, 0⟩) }
   let (sW1, cW) := update sW (.mouse { kind := .wheelDown, col := 60, row := 5 })
-  check r "wheel over infoview" (sW1.infoScroll == 3 && sW1.buf.cur == sW.buf.cur &&
+  check r "wheel over infoview" (sW1.cur.info.scroll == 3 && sW1.buf.cur == sW.buf.cur &&
     sW1.scrollLine == 0 && cW.isEmpty &&
-    (update sW1 (.mouse { kind := .wheelUp, col := 60, row := 5 })).1.infoScroll == 0 &&
-    ((render sW1 80 24).get 1 42).ch == '3' && ((render sW1 80 24).get 1 40).ch == '|')
+    (update sW1 (.mouse { kind := .wheelUp, col := 60, row := 5 })).1.cur.info.scroll == 0 &&
+    ((render sW1 80 24).get 1 46).ch == '2' && ((render sW1 80 24).get 1 40).ch == '|')
   let sBig : State := State.ofDoc { buf := Buffer.ofLines ((Array.range 100).map toString) }
   check r "wheel over text scrolls" ((update sBig (.mouse { kind := .wheelDown, col := 10, row := 5 })).1.scrollLine == 3 &&
     (update sBig (.mouse { kind := .wheelDown, col := 10, row := 5 })).1.buf.cur == ⟨0, 0⟩)
@@ -1187,6 +1310,7 @@ def main : IO UInt32 := do
   p1Tests r
   p4Tests r
   p2bTests r
+  InfoviewTests.run r
   -- P3: highlighting and decorations
   let hr ← IO.mkRef ((0, 0) : Nat × Nat)
   HighlightTests.run hr

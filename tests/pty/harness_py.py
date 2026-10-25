@@ -118,6 +118,9 @@ class App:
         # Tests kill apps with dirty buffers on repo fixtures; no <file>.ideil-recover litter
         # (WP-08). tests/pty/test_crash.py turns it back on.
         e.setdefault("IDEIL_RECOVERY", "off")
+        # The infoview shows itself the first time a document has goals (WP2-P5); most tests
+        # assume the 80-column layout without it. Scenario 35 turns it back on.
+        e.setdefault("IDEIL_INFOVIEW_AUTO", "off")
         # pyte reports 256/truecolour SGR as hex; the tests compare colour names (WP2-B)
         e["IDEIL_COLORS"] = "16"
         if env:

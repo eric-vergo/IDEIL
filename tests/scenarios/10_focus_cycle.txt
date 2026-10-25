@@ -1,10 +1,10 @@
 # WP2-B: F6 moves the focus to the goals pane, where Down scrolls the pane instead of
 # moving the cursor; Esc gives the focus back to the editor. (F9 opens the pane; the
-# engine is off, so it shows "(no goals)".)
+# engine is off, so the infoview shows "No goals".)
 open $FIXTURES/ok.lean
 key F9
-expect \| Goals
-expect \(no goals\)
+expect \| Infoview
+expect No goals
 expect_row -1 ^IDEIL  tests/fixtures/ok\.lean  Ln 1, Col 1  \| engine: off
 key F6
 # the status bar does not show the focus; the cursor stays where it was
@@ -17,6 +17,6 @@ expect_row -1 ^IDEIL  tests/fixtures/ok\.lean  Ln 2, Col 1  \| engine: off
 # a pane Down would have shown up as Ln 3 or Ln 4 by now
 sleep 300
 expect_row -1 ^IDEIL  tests/fixtures/ok\.lean  Ln 2, Col 1  \| engine: off
-expect \| Goals
-expect_row 0 ^   1  theorem t .*\| Goals
+expect \| Infoview
+expect_row 0 ^   1  theorem t .*\| Infoview
 shot focus_cycle
