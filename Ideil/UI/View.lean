@@ -362,6 +362,62 @@ def drawPopup (scr : Screen) (s : State) (p : Popup) : Screen := Id.run do
     scr := scr.putStr (rc.y + i) rc.x (p.lines.getD i "") st rc.w
   return scr
 
+-- P7 begin: hover box and completion popup (`Ideil/UI/Hover.lean`, `Ideil/UI/Completion.lean`)
+
+/-- Screen cell of buffer position `p` in the text area, when it is visible. -/
+def cellOf (s : State) (l : Layout) (p : Pos) : Option (Nat × Nat) :=
+  if p.line < s.scrollLine || p.line ≥ s.scrollLine + l.text.h || p.col < s.scrollCol then none else
+  let seg := ((s.buf.getLine p.line).toList.drop s.scrollCol).take (p.col - s.scrollCol)
+  let cx := listWidth seg + (p.col - s.scrollCol - seg.length)
+  if cx ≥ l.text.w then none else some (l.text.x + cx, l.text.y + p.line - s.scrollLine)
+
+/-- The hover box's rectangle (empty when its anchor is not visible). -/
+def hoverRect (s : State) (l : Layout) (h : HoverState) : Rect :=
+  match cellOf s l h.anchor with
+  | some (x, y) => Hover.place l.text x y (Hover.boxWidth h.lines) (max h.lines.size 1)
+  | none => {}
+
+/-- The completion popup's rectangle: anchored at the start of the word being completed. -/
+def completionRect (s : State) (l : Layout) (c : CompletionState) : Rect :=
+  match cellOf s l c.prefixStart with
+  | some (x, y) => Hover.place l.text x y Completion.width (max c.rows 1)
+  | none => {}
+
+def drawHover (scr : Screen) (s : State) (l : Layout) (h : HoverState) : Screen := Id.run do
+  let rc := hoverRect s l h
+  if rc.isEmpty then return scr
+  let th := s.theme
+  let mut scr := scr
+  for i in [0:rc.h] do
+    let st : Style := if i < h.sigRows then { th.popup with bold := true } else th.popup
+    scr := scr.fill (rc.y + i) rc.x rc.w { ch := ' ', style := th.popup }
+    scr := scr.putStr (rc.y + i) (rc.x + 1) (h.lines.getD i "") st (rc.w - 1)
+  return scr
+
+def drawCompletion (scr : Screen) (s : State) (l : Layout) (c : CompletionState) : Screen := Id.run do
+  let rc := completionRect s l c
+  if rc.isEmpty then return scr
+  let th := s.theme
+  let mut scr := scr
+  let texts := c.rowTexts rc.w
+  for i in [0:rc.h] do
+    let isSel := c.scroll + i == c.sel
+    let st := if isSel then th.popupSel else th.popup
+    scr := scr.fill (rc.y + i) rc.x rc.w { ch := ' ', style := st }
+    let (t, n) := texts.getD i ("", 0)
+    let label := String.ofList (t.toList.take n)
+    let rest := String.ofList (t.toList.drop n)
+    scr := scr.putStr (rc.y + i) (rc.x + 1) label st (rc.w - 1)
+    let dst : Style := if isSel then st else { th.popup with fg := th.dim.fg }
+    scr := scr.putStr (rc.y + i) (rc.x + 1 + n) rest dst (rc.w - 1 - min (rc.w - 1) n)
+  return scr
+
+/-- The editor's popups, hover under completion. -/
+def drawNavPopups (scr : Screen) (s : State) (l : Layout) : Screen :=
+  let scr := match s.hover? with | some h => drawHover scr s l h | none => scr
+  match s.completion? with | some c => drawCompletion scr s l c | none => scr
+-- P7 end
+
 /-- Rows the message may take (the bottom one is the message line). -/
 def maxMessageRows : Nat := 3
 
@@ -443,6 +499,6 @@ def render (s : State) (cols rows : Nat) : Screen := Id.run do
   | some (.popup pp) => return { drawPopup scr s pp with cursor }
   -- P1: the quick pick overlay hook
   | some (.quickPick q) => let (scr', c) := q.drawCursor scr s.theme cols rows; return { scr' with cursor := c }
-  | none => return { scr with cursor := findCursor.orElse fun _ => cursor }
+  | none => return { drawNavPopups scr s l with cursor := findCursor.orElse fun _ => cursor }  -- P7
 
 end Ideil.UI

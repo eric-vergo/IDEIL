@@ -1,0 +1,39 @@
+# WP2-P7: go to definition. F12 on a use of `double` jumps to its name in the same file;
+# Alt-Left / Alt-Right / Ctrl-O go back and forward. F12 on `Nat.succ` opens the toolchain's
+# Init/Prelude.lean read-only in a new tab, at the constructor's name.
+env IDEIL_ENGINE=embedded
+timeout 60
+copy $FIXTURES/nav.lean $TMP/nav.lean
+open $TMP/nav.lean 100x24
+expect_row -1 embedded ✓
+key C-g
+type 4:29
+key Enter
+expect_row -1 Ln 4, Col 29
+key F12
+expect_row -1 Ln 2, Col 5
+key A-Left
+expect_row -1 Ln 4, Col 29
+key A-Right
+expect_row -1 Ln 2, Col 5
+key C-o
+expect_row -1 Ln 4, Col 29
+# Ctrl-] is F12 too
+key C-]
+expect_row -1 Ln 2, Col 5
+# cross-module: Nat.succ in the toolchain sources, read-only, in a second tab
+key C-g
+type 8:33
+key Enter
+expect_row -1 Ln 8, Col 33
+key F12
+expect_row 0 nav\.lean
+expect_row 0 Prelude\.lean
+expect_row -1 Prelude\.lean.*\[2/2\] \[read-only\]
+expect_row -1 Ln 1371, Col 5
+expect succ
+shot goto_definition
+# back to the use in nav.lean
+key A-Left
+expect_row -1 nav\.lean.*\[1/2\]
+expect_row -1 Ln 8, Col 33

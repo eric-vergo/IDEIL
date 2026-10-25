@@ -402,7 +402,7 @@ def p1Tests (r : IO.Ref Result) : IO Unit := do
   check r "key reference generated" (KeyMap.helpLines.any fun l => l.startsWith "F9 " && (l.splitOn "Toggle Infoview").length == 2)
   -- unimplemented commands say so
   let s0 : State := {}
-  check r "not available yet" ((Command.run .gotoDefinition s0).1.message.startsWith "Not available yet")
+  check r "not available yet" (Command.notAvailable .zoomIn |>.startsWith "Not available yet")
   -- fuzzy
   check r "fuzzy subsequence" (Fuzzy.score "gtl" "Go to Line…" |>.isSome)
   check r "fuzzy no match" (Fuzzy.score "xyz" "Go to Line…" |>.isNone)
@@ -429,8 +429,9 @@ def p1Tests (r : IO.Ref Result) : IO Unit := do
   check r "> switches to commands" (match q2.overlay with
     | some (.quickPick q) => q.effMode == .commands && (q.selected?.map (·.label)) == some "Redraw Screen" | _ => false)
   let (q3, _) := feed big [.ctrl 't']
-  check r "outline not available yet" (match q3.overlay with
-    | some (.quickPick q) => q.effMode == .symbols && q.emptyText == "Outline: not available yet" | _ => false)
+  check r "outline asks for symbols (P7)" (match q3.overlay with
+    | some (.quickPick q) => q.effMode == .symbols && q.emptyText == "Loading symbols…" &&
+        (q3.navReq?.map (·.kind)) == some .symbols | _ => false)
   -- the palette is drawn with its title row
   let rp := render sp 80 24
   let rpt := "\n".intercalate ((List.range 24).map rp.rowText)
@@ -1054,6 +1055,143 @@ def p6Tests (r : IO.Ref Result) : IO Unit := do
   check r "recent push" (Ideil.Project.Tree.pushRecent #[("/a" : System.FilePath), "/b"] "/b" == #[("/b" : System.FilePath), "/a"] &&
     (Ideil.Project.Tree.pushRecent ((Array.range 25).map fun i => (s!"/{i}" : System.FilePath)) "/x").size == 20)
 
+/-! WP2-P7: engine-backed navigation (requests, answers, popups). -/
+
+/-- Deliver an engine update for the active document, then the tick that handles it. -/
+def answer (s : State) (u : EngineUpdate) : State × Array Cmd :=
+  (s.applyEngineUpdate u).updateCore (.tick (s.nowMs + 100))
+
+def p7Tests (r : IO.Ref Result) : IO Unit := do
+  -- completion: client-side filter and accept
+  let items : Array UICompletionItem := #[{ label := "sub" }, { label := "succ", detail? := some "Nat → Nat" },
+    { label := "succ_le" }, { label := "add" }, { label := "pred_succ" }]
+  check r "completion filter: prefix matches first" (Completion.filter items "suc" == #[1, 2, 4])
+  check r "completion filter: empty prefix keeps all" (Completion.filter items "" == #[0, 1, 2, 3, 4])
+  let b := (Buffer.ofLines #["#check Nat.suc"]).setCursor ⟨0, 14⟩
+  check r "prefix start after the dot" (Completion.prefixStartAt b b.cur == ⟨0, 11⟩)
+  let c? := CompletionState.make items ⟨0, 11⟩ b
+  check r "completion accept replaces the prefix" ((c?.bind (·.accept b)).map (·.lines) == some #["#check Nat.succ"])
+  check r "completion accept insertText"
+    (((CompletionState.make #[{ label := "succ", insertText? := some "succ n" }] ⟨0, 11⟩ b).bind (·.accept b)).map (·.lines)
+      == some #["#check Nat.succ n"])
+  -- the reducer: `.` after an identifier asks (auto), the answer opens the popup, typing filters,
+  -- Tab accepts
+  let s0 := State.ofDoc { buf := (Buffer.ofLines #["#check Nat"]).setCursor ⟨0, 10⟩ } 80 24
+  let (s1, _) := feed s0 [.char '.']
+  check r "auto completion after `.`" (match s1.navReq?, s1.completionPending? with
+    | some q, some (i, st) => q.kind == .completion && q.auto && i == q.id && st == ⟨0, 11⟩ | _, _ => false)
+  let id1 := s1.navReqId
+  let (s2, _) := feed s1 [.char 's']
+  check r "a waiting request follows the typing" (s2.navReqId == id1 + 1 && (s2.navReq?.map (·.pos)) == some ⟨0, 12⟩)
+  let (s3, _) := answer s2 { completions := some (s2.navReqId, items) }
+  check r "answer opens the popup" ((s3.completion?.map (·.filtered.size)) == some 4)
+  let (s4, _) := feed s3 [.char 'u', .char 'c']
+  check r "typing filters the popup" ((s4.completion?.map (·.filtered)) == some #[1, 2, 4])
+  let (s5, _) := feed s4 [.down]
+  check r "Down selects" ((s5.completion?.bind (·.selected?)).map (·.label) == some "succ_le")
+  let (s6, c6) := feed s4 [.tab]
+  check r "Tab accepts" (s6.buf.lines == #["#check Nat.succ"] && s6.completion?.isNone && c6.contains .docChanged)
+  let (s7, _) := feed s4 [.esc]
+  check r "Esc closes the popup" (s7.completion?.isNone && s7.buf.lines == s4.buf.lines)
+  let (s8, _) := feed s4 [.backspace, .backspace]
+  check r "Backspace keeps the popup while the prefix is not empty" (s8.completion?.isSome)
+  let (s9, _) := feed s8 [.backspace]
+  check r "Backspace to an empty prefix closes it" (s9.completion?.isNone)
+  check r "stale completion id dropped" ((answer s2 { completions := some (id1, items) }).1.completion?.isNone)
+  -- no auto completion inside a comment or a string
+  let sc := State.ofDoc { buf := (Buffer.ofLines #["-- Nat"]).setCursor ⟨0, 6⟩ } 80 24
+  check r "no auto completion in a comment" ((feed sc [.char '.']).1.navReq?.isNone)
+  let ss := State.ofDoc { buf := (Buffer.ofLines #["#eval \"ab"]).setCursor ⟨0, 9⟩ } 80 24
+  check r "no auto completion in a string" ((feed ss [.char 'c']).1.navReq?.isNone)
+  check r "second identifier char triggers"
+    (((feed (State.ofDoc {} 80 24) [.char ' ', .char 'a', .char 'b']).1.navReq?.map (·.kind)) == some .completion)
+  -- completion popup drawn below the cursor (at the word start), detail on the right
+  let rc := render s3 80 24
+  check r "completion popup drawn" (((rc.rowText 1).drop (State.textLeft + 11)).startsWith " sub" &&
+    ((rc.rowText 2).splitOn "Nat → Nat").length == 2)
+  -- go to definition: in-file jump with a nav push, back / forward
+  let sd := State.ofDoc { buf := (Buffer.ofLines #["def a := 1", "def b := a"]).setCursor ⟨1, 9⟩,
+                          doc := { path := "x.lean" } } 80 24
+  let (d1, _) := feed sd [.fn 12]
+  check r "F12 asks for the definition" ((d1.navReq?.map (·.kind)) == some .definition)
+  let (d2, c2) := answer d1 { definitions := some (d1.navReqId, #[{ path := "x.lean", selection := (⟨0, 4⟩, ⟨0, 5⟩) }]) }
+  check r "definition jumps in the file" (d2.buf.cur == ⟨0, 4⟩ && d2.nav.back.size == 1 && c2.contains .redraw)
+  let (d3, _) := d2.keyEvent .left { alt := true }
+  check r "back" (d3.buf.cur == ⟨1, 9⟩ && d3.nav.fwd.size == 1)
+  let (d4, _) := d3.keyEvent .right { alt := true }
+  check r "forward" (d4.buf.cur == ⟨0, 4⟩)
+  let (_, c5) := answer d1 { definitions := some (d1.navReqId,
+    #[{ path := "/tc/Init/Prelude.lean", selection := (⟨1370, 4⟩, ⟨1370, 8⟩), readOnly := true }]) }
+  check r "another file opens read-only at the name" (c5.contains (.openFile "/tc/Init/Prelude.lean" true (some ⟨1370, 4⟩)))
+  let (d6, _) := answer d1 { definitions := some (d1.navReqId, #[{ path := "", selection := default, module? := some "Init.Prelude" }]) }
+  check r "unresolved source" (d6.message == "Definition is in module Init.Prelude (source not found)")
+  let (d7, _) := answer d1 { definitions := some (d1.navReqId, #[{ path := "x.lean", selection := (⟨0, 4⟩, ⟨0, 5⟩) },
+    { path := "y.lean", selection := (⟨2, 0⟩, ⟨2, 1⟩) }]) }
+  check r "several targets: a list" (match d7.overlay with
+    | some (.quickPick q) => q.filtered.size == 2 | _ => false)
+  let (d8, _) := answer d1 { definitions := some (d1.navReqId + 5, #[{ path := "x.lean", selection := (⟨0, 4⟩, ⟨0, 5⟩) }]) }
+  check r "stale definition answer dropped" (d8.buf.cur == ⟨1, 9⟩)
+  -- nav stack unit
+  let n := (NavStack.push {} ⟨"a", ⟨1, 0⟩⟩).push ⟨"a", ⟨2, 0⟩⟩
+  check r "nav stack" (match n.goBack ⟨"a", ⟨3, 0⟩⟩ with
+    | some (l, n') => l.pos == ⟨2, 0⟩ && (n'.goForward ⟨"a", ⟨2, 0⟩⟩).map (·.1.pos) == some ⟨3, 0⟩ | none => false)
+  -- hover: placement below / above, box closes on a key
+  let t : Rect := ⟨6, 0, 70, 20⟩
+  check r "hover below" (Hover.place t 10 3 30 5 == ⟨10, 4, 30, 5⟩)
+  check r "hover above when no room below" (Hover.place t 10 18 30 5 == ⟨10, 13, 30, 5⟩)
+  check r "hover kept inside the text area" (Hover.place t 70 3 30 5 == ⟨46, 4, 30, 5⟩)
+  let (lines, sig) := Hover.layoutLines { signature := "double (n : Nat) : Nat", doc := "Doubles a number." }
+  check r "hover lines" (lines == #["double (n : Nat) : Nat", "Doubles a number."] && sig == 1)
+  let (lines2, _) := Hover.layoutLines { signature := "x", doc := "\n".intercalate ((List.range 20).map toString) }
+  check r "hover at most 8 rows" (lines2.size == 8 && lines2[7]!.endsWith "…")
+  let (h1, _) := feed sd [.fn 4]
+  let (h2, _) := answer h1 { hover := some (h1.navReqId, some { signature := "a : Nat", doc := "" }) }
+  check r "hover shown" ((h2.hover?.map (·.lines)) == some #["a : Nat"])
+  check r "hover drawn below the cursor row" ((((render h2 80 24).rowText 2).splitOn "a : Nat").length == 2)
+  check r "a movement closes the hover" ((feed h2 [.left]).1.hover?.isNone)
+  check r "Esc closes the hover" ((feed h2 [.esc]).1.hover?.isNone && (feed h2 [.esc]).1.buf.cur == h2.buf.cur)
+  -- references: the panel's References tab
+  let (f1, _) := sd.keyEvent (.fn 12) { shift := true }
+  let (f2, _) := answer f1 { references := some (f1.navReqId, #[(⟨0, 4⟩, ⟨0, 5⟩), (⟨1, 9⟩, ⟨1, 10⟩)]) }
+  check r "references fill the panel" (f2.panel.tab == .references && f2.panel.refs.size == 2 && f2.build.visible)
+  -- rename: input box pre-filled, Enter asks, edits applied as one undo step
+  let sr := State.ofDoc { buf := (Buffer.ofLines #["def a := 1", "def b := a + a"]).setCursor ⟨0, 4⟩,
+                          doc := { path := "x.lean" } } 80 24
+  let (r1, _) := feed sr [.fn 2]
+  check r "F2 opens the rename box pre-filled" (match r1.overlay with
+    | some (.quickPick q) => q.query == "a" | _ => false)
+  let (r2, _) := feed r1 [.backspace, .char 'z', .enter]
+  check r "rename request" ((r2.navReq?.map (·.kind)) == some (.rename "z") && r2.overlay.isNone)
+  let edits : Array UITextEdit := #[{ start := ⟨1, 13⟩, stop := ⟨1, 14⟩, newText := "z" },
+    { start := ⟨1, 9⟩, stop := ⟨1, 10⟩, newText := "z" }, { start := ⟨0, 4⟩, stop := ⟨0, 5⟩, newText := "z" }]
+  let (r3, _) := answer r2 { renameEdits := some (r2.navReqId, some edits) }
+  check r "rename applied" (r3.buf.lines == #["def z := 1", "def b := z + z"] && r3.message == "Renamed 3 occurrences")
+  let (r4, _) := feed r3 [.ctrl 'z']
+  check r "rename undone in one step" (r4.buf.lines == sr.buf.lines)
+  let (r5, _) := answer r2 { renameEdits := some (r2.navReqId, none) }
+  check r "rename of an imported name" (r5.message == "Cannot rename: defined in another file" && r5.buf.lines == sr.buf.lines)
+  -- outline: symbols fill the `@` list, indented by depth; Enter jumps with a nav push
+  let (o1, _) := feed sr [.ctrl 't']
+  let (o2, _) := answer o1 { symbols := some (o1.navReqId, #[
+    { name := "Foo", kind := "namespace", selection := (⟨0, 0⟩, ⟨0, 3⟩), depth := 0 },
+    { name := "bar", kind := "declaration", selection := (⟨1, 4⟩, ⟨1, 5⟩), depth := 1 }]) }
+  check r "outline lists symbols indented" (match o2.overlay with
+    | some (.quickPick q) => (q.items.map (·.label)) == #["Foo", "  bar"] | _ => false)
+  let (o3, _) := feed o2 [.char 'b', .enter]
+  check r "outline jumps" (o3.buf.cur == ⟨1, 4⟩ && o3.nav.back.size == 1 && o3.overlay.isNone)
+  -- Ctrl-click asks for the definition of what is under the mouse
+  let sm := State.ofDoc { buf := Buffer.ofLines #["def a := 1", "def b := a"] } 80 24
+  let (m1, _) := sm.updateCore (.mouse { kind := .press, button := .left, col := State.textLeft + 9, row := 1,
+                                         mods := { ctrl := true } })
+  check r "Ctrl-click asks for the definition" (m1.buf.cur == ⟨1, 9⟩ && (m1.navReq?.map (·.kind)) == some .definition)
+  -- GUI mouse rest: motion, then 600 ms of ticks, asks for the hover under the mouse
+  let (g1, _) := { sm with nowMs := 1000 }.updateCore
+    (.mouse { kind := .drag, button := .none, col := State.textLeft + 9, row := 1 })
+  let (g2, _) := g1.updateCore (.tick 1300)
+  let (g3, _) := g2.updateCore (.tick 1700)
+  check r "mouse rest asks for the hover" (g2.navReq?.isNone && match g3.navReq? with
+    | some q => q.kind == .hover && q.auto && q.pos == ⟨1, 9⟩ | none => false)
+
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   let s0 : State := {}
@@ -1412,6 +1550,7 @@ def main : IO UInt32 := do
   p2bTests r
   InfoviewTests.run r
   p6Tests r
+  p7Tests r
   -- P3: highlighting and decorations
   let hr ← IO.mkRef ((0, 0) : Nat × Nat)
   HighlightTests.run hr

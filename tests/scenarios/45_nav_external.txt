@@ -1,0 +1,30 @@
+# WP2-P7: the navigation features need the embedded engine; with the external one each says so.
+env IDEIL_ENGINE=external
+timeout 60
+copy $FIXTURES/nav.lean $TMP/nav.lean
+open $TMP/nav.lean 100x24
+expect_row -1 external ✓
+key C-g
+type 4:29
+key Enter
+key F12
+expect Not available with the external engine
+key Esc
+expect_not Not available
+key F4
+expect Not available with the external engine
+key Esc
+key S-F12
+expect Not available with the external engine
+key Esc
+key C-Space
+expect Not available with the external engine
+key C-t
+expect No symbols
+expect Not available with the external engine
+key Esc
+# typing does not auto-trigger anything
+key C-End Enter
+type #check Nat.su
+sleep 1000
+expect_not Not available

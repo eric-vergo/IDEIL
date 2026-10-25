@@ -14,6 +14,8 @@ import Ideil.UI.Nav
 import Ideil.Edit.Abbrev
 import Ideil.UI.Infoview
 import Ideil.UI.FileTree
+import Ideil.UI.Hover
+import Ideil.UI.Completion
 
 /-!
 # Editor state
@@ -121,6 +123,38 @@ inductive Overlay where
   | quickPick (q : QuickPickState)
 deriving Repr, BEq, Inhabited
 
+-- P7 begin: engine-backed navigation requests (docs/decisions/WP2-P7-navigation.md)
+
+/-- What a navigation request asks the engine. -/
+inductive NavKind where
+  | hover | definition | completion | references | symbols
+  | rename (newName : String)
+deriving Repr, BEq, Inhabited
+
+/-- The reducer's latest navigation request. The bridge sees it in `Hooks.poll` (it gets the
+`State`) and starts it once (its `id` is new) when the engine holds the current text;
+completion waits 150 ms after the request first appeared. -/
+structure NavRequest where
+  id : Nat
+  kind : NavKind
+  pos : Pos
+  path : System.FilePath
+  /-- Not asked for by a key (auto completion, mouse hover): no "not available" message. -/
+  auto : Bool := false
+deriving Repr, BEq, Inhabited
+
+/-- An answer, queued by `applyEngineUpdate` and handled on the next `.tick` (the reducer
+needs to emit commands, e.g. `Cmd.openFile`, which `applyEngineUpdate` cannot). -/
+inductive NavAnswer where
+  | hover (id : Nat) (h : Option UIHover)
+  | definitions (id : Nat) (ls : Array UILocation)
+  | completions (id : Nat) (items : Array UICompletionItem)
+  | references (id : Nat) (rs : Array (Pos × Pos))
+  | renameEdits (id : Nat) (es : Option (Array UITextEdit))
+  | symbols (id : Nat) (ss : Array UISymbol)
+deriving Repr, BEq, Inhabited
+-- P7 end
+
 /-- Partial update from the engine; `none` fields are left unchanged. -/
 structure EngineUpdate where
   /-- The document the doc-level fields (`diagnostics`, `goalsText`) are for; they are dropped
@@ -145,6 +179,14 @@ structure EngineUpdate where
   /-- The engine went busy (`true`) since the goals were computed (doc-level). -/
   infoStale : Option Bool := none
   -- P5 end
+  -- P7 begin: answers to `State.navReq?`, keyed by the request id (doc-level)
+  hover : Option (Nat × Option UIHover) := none
+  definitions : Option (Nat × Array UILocation) := none
+  completions : Option (Nat × Array UICompletionItem) := none
+  references : Option (Nat × Array (Pos × Pos)) := none
+  renameEdits : Option (Nat × Option (Array UITextEdit)) := none
+  symbols : Option (Nat × Array UISymbol) := none
+  -- P7 end
 deriving Inhabited
 
 /-- One open document (a tab). -/
@@ -244,6 +286,24 @@ structure State where
   /-- Recently opened files, newest first (absolute; `~/.config/ideil/recent`). -/
   recent : Array System.FilePath := #[]
   -- P6 end
+  -- P7 begin (WP2-P7: engine-backed navigation; `Ideil/UI/RunNav.lean`)
+  /-- The latest navigation request (the bridge starts each id once). -/
+  navReq? : Option NavRequest := none
+  navNextId : Nat := 1
+  /-- Answers waiting for the next `.tick`. -/
+  navInbox : Array NavAnswer := #[]
+  /-- The hover box, when shown. -/
+  hover? : Option HoverState := none
+  /-- The completion popup, when shown. -/
+  completion? : Option CompletionState := none
+  /-- A completion request in flight: its id and the component start it completes. -/
+  completionPending? : Option (Nat × Pos) := none
+  /-- The text of the quick-pick input just accepted (rename's new name). -/
+  pickAccepted? : Option String := none
+  /-- GUI: where the mouse rests (col, row, since ms) and whether its hover was asked. -/
+  mouseRest? : Option (Nat × Nat × Nat) := none
+  mouseHoverAsked : Bool := false
+  -- P7 end
 deriving Inhabited
 
 namespace State
@@ -418,6 +478,19 @@ def applyInfoUpdate (s : State) (u : EngineUpdate) : State :=
     else s
 -- P5 end
 
+-- P7 begin
+/-- Queue the navigation answers of an update (for the active document) for the next tick. -/
+def queueNavAnswers (s : State) (u : EngineUpdate) : State :=
+  let a : Array NavAnswer :=
+    (u.hover.map fun (i, h) => NavAnswer.hover i h).toArray ++
+    (u.definitions.map fun (i, l) => NavAnswer.definitions i l).toArray ++
+    (u.completions.map fun (i, c) => NavAnswer.completions i c).toArray ++
+    (u.references.map fun (i, r) => NavAnswer.references i r).toArray ++
+    (u.renameEdits.map fun (i, e) => NavAnswer.renameEdits i e).toArray ++
+    (u.symbols.map fun (i, x) => NavAnswer.symbols i x).toArray
+  if a.isEmpty then s else { s with navInbox := s.navInbox ++ a }
+-- P7 end
+
 /-- Merge an engine update into the state. -/
 def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
   -- a new negative verdict after a save replaces "Saved …" with its full text: the status
@@ -435,7 +508,7 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
       (s.modifyDoc fun d => { d with diagnostics := u.diagnostics.getD d.diagnostics,
                                      goalsText := u.goalsText.getD d.goalsText,
                                      semTokens := u.semTokens.orElse fun _ => d.semTokens })
-      |>.applyInfoUpdate u
+      |>.applyInfoUpdate u |>.queueNavAnswers u  -- P7
     else s
   { s with
     engineLabel := u.engineLabel.getD s.engineLabel

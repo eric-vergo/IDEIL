@@ -46,4 +46,41 @@ def goForward (n : NavStack) (cur : NavLoc) : Option (NavLoc × NavStack) :=
 
 end NavStack
 
+-- P7 begin: UI-side mirrors of the engine's navigation answers (`Ideil.Engine.Location`,
+-- `Symbol`, `TextEdit`); `EngineBridge` converts, so `Ideil/UI` stays free of `Lean.*`.
+
+/-- A definition target. `path = ""`: the module's source was not found (`module?` names it). -/
+structure UILocation where
+  path : System.FilePath
+  /-- The name itself: where the cursor lands. -/
+  selection : Pos × Pos
+  /-- The defining module, when it is not the current file. -/
+  module? : Option String := none
+  /-- Outside the workspace (toolchain, other projects): open read-only. -/
+  readOnly : Bool := false
+deriving Repr, BEq, Inhabited
+
+/-- An outline entry (preorder, with nesting depth). -/
+structure UISymbol where
+  name : String
+  /-- `namespace`, `section` or `declaration`. -/
+  kind : String
+  selection : Pos × Pos
+  depth : Nat
+deriving Repr, BEq, Inhabited
+
+/-- One replacement of a rename. -/
+structure UITextEdit where
+  start : Pos
+  stop : Pos
+  newText : String
+deriving Repr, BEq, Inhabited
+
+/-- Apply non-overlapping `edits` to `lines` (any order: they are applied from the last to the
+first, so earlier positions stay valid). -/
+def applyTextEdits (b : Buffer) (edits : Array UITextEdit) : Buffer :=
+  let sorted := edits.qsort fun x y => decide (y.start < x.start)
+  sorted.foldl (fun b e => (b.deleteRange e.start e.stop).insertText e.newText) b
+-- P7 end
+
 end Ideil.UI

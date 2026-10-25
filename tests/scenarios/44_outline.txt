@@ -1,0 +1,26 @@
+# WP2-P7: outline. Ctrl-T opens quick open in `@` mode with the file's symbols; typing filters
+# them, Enter jumps (Go Back returns). `@` typed in Ctrl-P's box shows the same list.
+env IDEIL_ENGINE=embedded
+timeout 60
+copy $FIXTURES/nav.lean $TMP/nav.lean
+open $TMP/nav.lean 100x24
+expect_row -1 embedded ✓
+key C-t
+expect Go to symbol in file
+expect \| double
+expect \| quad_eq
+expect \| todo
+shot outline
+type qeq
+expect \| quad_eq
+expect_not \| todo
+key Enter
+expect_row -1 Ln 6, Col 9
+key A-Left
+expect_row -1 Ln 1, Col 1
+# Ctrl-P then @
+key C-p
+type @nex
+expect \| next
+key Enter
+expect_row -1 Ln 8, Col 5
