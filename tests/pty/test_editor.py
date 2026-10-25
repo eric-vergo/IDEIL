@@ -38,7 +38,11 @@ class EditorTest(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def app(self, path, cols=80, rows=24, **kw):
-        a = App(path, cols, rows, **kw)
+        # editor-core tests: no engine, so the status bar is deterministic
+        # (engine integration is covered by test_engine_ui.py)
+        env = dict(kw.pop("env", None) or {})
+        env.setdefault("IDEIL_ENGINE", "off")
+        a = App(path, cols, rows, env=env, **kw)
         self.apps.append(a)
         a.wait_for(r"IDEIL  ")
         return a

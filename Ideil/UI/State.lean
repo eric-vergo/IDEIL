@@ -34,6 +34,8 @@ inductive Cmd where
   | redraw
   /-- The buffer text changed; the engine should re-check it. -/
   | docChanged
+  /-- Ctrl-R: restart the engine (WP-03). -/
+  | restartEngine
 deriving Repr, BEq, Inhabited
 
 inductive Mode where
@@ -50,6 +52,8 @@ structure EngineUpdate where
   checkLabel : Option String := none
   diagnostics : Option (Array Diag) := none
   goalsText : Option (Array String) := none
+  /-- Transient message for the message line (engine errors). -/
+  message : Option String := none
 deriving Inhabited
 
 structure State where
@@ -117,13 +121,50 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
     kernelLabel := u.kernelLabel.getD s.kernelLabel
     checkLabel := u.checkLabel.getD s.checkLabel
     diagnostics := u.diagnostics.getD s.diagnostics
-    goalsText := u.goalsText.getD s.goalsText }
+    goalsText := u.goalsText.getD s.goalsText
+    message := u.message.getD s.message }
+
+/-- Last line a diagnostic visibly touches: a range ending at column 0 of a
+later line does not cover that line. -/
+def _root_.Ideil.UI.Diag.lastLine (d : Diag) : Nat :=
+  if d.stop.col == 0 && d.stop.line > d.start.line then d.stop.line - 1 else d.stop.line
 
 /-- Diagnostics touching buffer line `l`, most severe first. -/
 def diagsOnLine (s : State) (l : Nat) : Array Diag :=
-  let ds := s.diagnostics.filter fun d => d.start.line ≤ l && l ≤ d.stop.line
+  let ds := s.diagnostics.filter fun d => d.start.line ≤ l && l ≤ d.lastLine
   let rank : Severity → Nat := fun | .error => 0 | .warning => 1 | .info => 2
   ds.qsort fun a b => rank a.severity < rank b.severity
+
+/--
+Keep stale diagnostics aligned while the engine catches up. An edit moved the
+cursor from `o` to `n`, changed the line count by `delta` (at most one line is
+removed per edit: Backspace/Delete join two lines), and, when `delta = 0`,
+changed the length of line `o.line` by `lenDelta`. Positions after the edit
+point move with their text.
+-/
+def mapPos (o n : Pos) (delta lenDelta : Int) (p : Pos) : Pos :=
+  let add (x : Nat) (d : Int) : Nat := (Int.ofNat x + d).toNat
+  if delta > 0 then
+    -- text inserted at `o`; the rest of `o`'s line now ends up on `n.line`
+    if p.line == o.line && p.col ≥ o.col then ⟨n.line, p.col - o.col + n.col⟩
+    else if p.line > o.line then { p with line := add p.line delta }
+    else p
+  else if delta < 0 then
+    -- line `j` was joined onto the end of line `n.line` (at column `n.col`)
+    let j := if n.line < o.line then o.line else o.line + 1
+    if p.line == j then ⟨n.line, n.col + p.col - (if j == o.line then o.col else 0)⟩
+    else if p.line > j then { p with line := add p.line delta }
+    else p
+  else if p.line != o.line || lenDelta == 0 then p
+  else if lenDelta > 0 then
+    if p.col ≥ o.col then { p with col := add p.col lenDelta } else p
+  else
+    if p.col ≥ n.col + lenDelta.natAbs then { p with col := add p.col lenDelta } else p
+
+def shiftDiags (ds : Array Diag) (o n : Pos) (delta lenDelta : Int) : Array Diag :=
+  if delta == 0 && lenDelta == 0 then ds else
+  let mv := mapPos o n delta lenDelta
+  ds.map fun d => { d with start := mv d.start, stop := mv d.stop }
 
 end State
 

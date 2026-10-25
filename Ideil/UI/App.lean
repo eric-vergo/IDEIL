@@ -16,15 +16,24 @@ namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
-/-- Extension points for the engine integration (WP-03). -/
+/-- Extension points for the engine integration (see `Ideil.UI.EngineBridge`).
+None of them may block: long work goes to background tasks. -/
 structure Hooks where
-  /-- Called once per tick (about every 100 ms). Return engine updates to merge
-  into the state; must not block. -/
-  poll : IO (Array EngineUpdate) := pure #[]
+  /-- Called once with the freshly loaded state, before the first frame. -/
+  onOpen : State → IO Unit := fun _ => pure ()
+  /-- Called once per tick (about every 100 ms) with the current state (so the
+  bridge can see cursor moves). Return engine updates to merge into the state. -/
+  poll : State → IO (Array EngineUpdate) := fun _ => pure #[]
   /-- Called after a tick's keys were processed if the buffer text changed. -/
   onDocChanged : State → IO Unit := fun _ => pure ()
-  /-- Called after a successful save. -/
-  onSaved : State → IO Unit := fun _ => pure ()
+  /-- Called after a successful save. Returns updates to merge (e.g. a pending
+  check label). -/
+  onSaved : State → IO (Array EngineUpdate) := fun _ => pure #[]
+  /-- Ctrl-R. -/
+  onRestart : State → IO Unit := fun _ => pure ()
+  /-- Called once on quit, in the `finally` after the terminal was restored.
+  May block briefly (engine shutdown). -/
+  onQuit : IO Unit := pure ()
 
 private structure Shell where
   st : State
@@ -61,16 +70,18 @@ private def step (hooks : Hooks) (stdin out : IO.FS.Stream) (sh : Shell) : IO (O
         try
           let doc ← sh.st.doc.save sh.st.buf
           sh := { sh with st := sh.st.markSaved doc }
-          hooks.onSaved sh.st
+          for u in ← hooks.onSaved sh.st do
+            sh := { sh with st := sh.st.applyEngineUpdate u }
         catch e =>
           sh := { sh with st := { sh.st with message := s!"Save failed: {e}" } }
       | .quit => quit := true
       | .redraw => sh := { sh with prev := none }
       | .docChanged => changed := true
+      | .restartEngine => hooks.onRestart sh.st
     if quit then break
   if quit then return none
   if changed then hooks.onDocChanged sh.st
-  for u in ← hooks.poll do
+  for u in ← hooks.poll sh.st do
     sh := { sh with st := sh.st.applyEngineUpdate u }
     needFrame := true
   if needFrame then
@@ -95,6 +106,7 @@ def run (path : System.FilePath) (hooks : Hooks := {}) : IO UInt32 := do
   let out ← IO.getStdout
   let (cols, rows) ← termSize
   let st : State := ({ buf, doc, cols, rows } : State).ensureVisible
+  hooks.onOpen st
   Raw.enableRaw
   try
     Ansi.write out ((if noAlt then "" else Ansi.altScreenOn) ++ Ansi.pasteOn)
@@ -104,6 +116,8 @@ def run (path : System.FilePath) (hooks : Hooks := {}) : IO UInt32 := do
     let tail := if noAlt then Ansi.cup (r - 1) 0 ++ "\r\n" else Ansi.altScreenOff
     Ansi.write out (Ansi.sgr0 ++ Ansi.pasteOff ++ Ansi.cursorShow ++ tail)
     Raw.disableRaw
+    -- after the terminal is restored: engine shutdown may take a moment
+    try hooks.onQuit catch _ => pure ()
   return 0
 
 end Ideil.UI

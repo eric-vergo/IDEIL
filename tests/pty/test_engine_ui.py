@@ -1,0 +1,235 @@
+"""Engine integration tests over a PTY (WP-03), run once per engine.
+
+    python3 -m unittest discover -s tests/pty -v
+    IDEIL_TEST_ENGINES=external python3 -m unittest tests/pty/test_engine_ui.py -v
+
+`IDEIL_TEST_ENGINES` (comma-separated, default `embedded,external`) picks the
+engines. Each test copies its fixture into a temp dir, so nothing in the repo
+is edited.
+"""
+
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import harness_py  # noqa: E402
+from harness_py import App, ROOT  # noqa: E402
+
+FIXTURES = os.path.join(ROOT, "tests", "fixtures")
+TEST_TIMEOUT = 60
+MARK_COL = 5  # the diagnostic marker column (after the 5-column gutter)
+TEXT_COL = 6
+COLS, ROWS = 100, 24
+MSG_ROW, STATUS_ROW = ROWS - 2, ROWS - 1
+ENGINES = [e.strip() for e in os.environ.get("IDEIL_TEST_ENGINES", "embedded,external").split(",")
+           if e.strip()]
+
+
+class _Timeout(Exception):
+    pass
+
+
+def _alarm(_sig, _frame):
+    raise _Timeout("test exceeded %d s" % TEST_TIMEOUT)
+
+
+def child_pids(pid):
+    """Direct children of `pid` (uses harness_py's helper when it has one)."""
+    helper = getattr(harness_py, "child_pids", None) or getattr(harness_py, "pgrep_children", None)
+    if helper:
+        return list(helper(pid))
+    out = subprocess.run(["pgrep", "-P", str(pid)], capture_output=True, text=True).stdout
+    return [int(x) for x in out.split()]
+
+
+def log(msg):
+    sys.stderr.write("    [%s]\n" % msg)
+
+
+class _EngineUI:
+    ENGINE = None
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="ideil-eng-")
+        self.apps = []
+        signal.signal(signal.SIGALRM, _alarm)
+        signal.alarm(TEST_TIMEOUT)
+
+    def tearDown(self):
+        signal.alarm(0)
+        for a in self.apps:
+            a.dump("%s-%s" % (self.ENGINE, self.id().split(".")[-1]))
+            a.close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    # -- helpers ----------------------------------------------------------
+    def fixture(self, name):
+        dst = os.path.join(self.tmp, name)
+        shutil.copy(os.path.join(FIXTURES, name), dst)
+        return dst
+
+    def app(self, path, cols=COLS, rows=ROWS):
+        a = App(path, cols, rows, env={"IDEIL_ENGINE": self.ENGINE, "IDEIL_DEBOUNCE_MS": "0"})
+        self.apps.append(a)
+        a.wait_for(r"IDEIL  ")
+        return a
+
+    def idle(self, a, timeout=20):
+        a.wait_until(lambda x: (self.ENGINE + " ✓") in x.row(STATUS_ROW), "engine idle", timeout)
+
+    def marker(self, a, line):
+        return a.cell(line, MARK_COL).data
+
+    def wait_marker(self, a, line, ch, timeout=20):
+        a.wait_until(lambda x: self.marker(x, line) == ch, "marker %r on line %d" % (ch, line + 1),
+                     timeout)
+
+    # -- tests ------------------------------------------------------------
+    def test_type_error_then_fix(self):
+        a = self.app(self.fixture("type_error.lean"))
+        t0 = time.time()
+        self.wait_marker(a, 0, "E")
+        self.idle(a)
+        log("%s: open to first diagnostic %.2f s" % (self.ENGINE, time.time() - t0))
+        # the string literal `"not a number"` (cols 15..29) is red, `def` is not
+        self.assertEqual(a.cell(0, TEXT_COL + 16).fg, "red")
+        self.assertNotEqual(a.cell(0, TEXT_COL).fg, "red")
+        self.assertIn("Type mismatch", a.row(MSG_ROW))
+        self.assertEqual(self.marker(a, 1), " ")
+        self.assertEqual(self.marker(a, 2), "E")
+        # fix it: replace `"not a number"` (14 chars) with 42
+        a.send_keys("<End>" + "<BS>" * 14 + "42")
+        t0 = time.time()
+        a.wait_until(lambda x: x.row(0)[TEXT_COL:].rstrip() == "def x : Nat := 42", "edit")
+        self.wait_marker(a, 0, " ")
+        log("%s: keystroke to cleared diagnostic %.2f s" % (self.ENGINE, time.time() - t0))
+        self.idle(a)
+        self.assertNotIn("Type mismatch   \"not", a.row(MSG_ROW))
+        self.assertEqual(a.row(MSG_ROW).strip(), "")
+        self.assertNotEqual(a.cell(0, TEXT_COL + 16).fg, "red")
+        self.assertEqual(self.marker(a, 2), "E")  # the other error stays
+
+    def test_goals_pane(self):
+        a = self.app(self.fixture("ok.lean"))
+        self.idle(a)
+        a.send_keys("<C-g>")
+        a.wait_for(r"\| Goals")
+        # after `constructor` (end of line 2): two goals
+        a.send_keys("<Down><End>")
+        a.wait_for(r"Ln 2, Col 14")
+        t = a.wait_for(r"⊢ q")
+        self.assertIn("⊢ p", t)
+        self.assertIn("hq : q", t)
+        # after `exact hq` (end of line 4): proof done
+        a.send_keys("<Down><Down><End>")
+        a.wait_for(r"Ln 4, Col 13")
+        a.wait_for(r"\| no goals")
+        self.assertNotIn("⊢ p", a.text())
+        # nothing at the cursor: the blank line 7 (line 5 still says `no goals`)
+        a.send_keys("<Down><Down><Down><Home>")
+        a.wait_for(r"Ln 7, Col 1 ")
+        a.wait_for(r"\(no goals at cursor\)")
+
+    def test_unsolved_goals_typed(self):
+        path = os.path.join(self.tmp, "u.lean")
+        a = self.app(path)
+        first = "theorem u (p q : Prop) (hp : p) (hq : q) : p ∧ q := by"
+        a.send_keys(first + "<Enter>  constructor<Enter>  · exact hp")
+        a.wait_for(r"Ln 3, Col 13")
+        self.wait_marker(a, 0, "E")
+        self.idle(a)
+        a.wait_until(lambda x: "unsolved goals" in x.row(MSG_ROW), "unsolved goals message")
+        by = first.index("by")
+        self.assertEqual(a.cell(0, TEXT_COL + by).fg, "red")
+        self.assertNotEqual(a.cell(0, TEXT_COL + by - 3).fg, "red")
+        a.send_keys("<C-Home>")
+        a.wait_for(r"Ln 1, Col 1 ")
+        self.assertIn("error: unsolved goals", a.row(MSG_ROW))
+        # finishing the proof clears it
+        a.send_keys("<C-End><Enter>  · exact hq")
+        a.wait_for(r"Ln 4, Col 13")
+        self.wait_marker(a, 0, " ")
+        self.idle(a)
+
+    def test_line_shift_keeps_marker(self):
+        a = self.app(self.fixture("type_error.lean"))
+        self.wait_marker(a, 2, "E")
+        self.idle(a)
+        # two new lines at the top: the stale marker moves with its line at once
+        a.send_keys("<Enter><Enter>")
+        a.wait_for(r"Ln 3, Col 1 ")
+        self.assertEqual(self.marker(a, 4), "E")
+        self.assertEqual(self.marker(a, 2), "E")
+        self.idle(a)
+        self.assertEqual(self.marker(a, 4), "E")
+        self.assertEqual(self.marker(a, 0), " ")
+
+    def test_responsive_while_busy(self):
+        a = self.app(self.fixture("slow.lean"))
+        a.wait_until(lambda x: (self.ENGINE + " ⟳") in x.row(STATUS_ROW), "engine busy")
+        worst = 0.0
+        for key, line in [("<Down>", 2), ("<Down>", 3), ("<Down>", 4), ("<Up>", 3), ("<Up>", 2)]:
+            t0 = time.time()
+            a.send_keys(key)
+            a.wait_for(r"Ln %d, Col 1 " % line, timeout=2)
+            worst = max(worst, time.time() - t0)
+            self.assertIn(self.ENGINE + " ⟳", a.row(STATUS_ROW), "engine finished too early")
+        log("%s: worst cursor-move render while busy %.3f s" % (self.ENGINE, worst))
+        self.assertLess(worst, 1.0)
+        self.wait_marker(a, 4, "I", timeout=40)
+        self.idle(a)
+
+    def test_ctrl_r_restart(self):
+        a = self.app(self.fixture("type_error.lean"))
+        self.wait_marker(a, 0, "E")
+        self.idle(a)
+        a.send_keys("<C-r>")
+        a.wait_for(r"Restarting engine")
+        self.idle(a)
+        self.wait_marker(a, 0, "E")
+
+    def test_save_marks_check_pending(self):
+        a = self.app(self.fixture("ok.lean"), cols=120)
+        self.idle(a)
+        a.send_keys("<C-s>")
+        a.wait_for(r"check: pending")
+
+
+class EmbeddedEngineUI(_EngineUI, unittest.TestCase):
+    ENGINE = "embedded"
+
+
+class ExternalEngineUI(_EngineUI, unittest.TestCase):
+    ENGINE = "external"
+
+    def test_kill_server_recovers(self):
+        a = self.app(self.fixture("type_error.lean"))
+        self.wait_marker(a, 0, "E")
+        self.idle(a)
+        kids = child_pids(a.proc.pid)
+        self.assertTrue(kids, "no lean child process")
+        os.kill(kids[0], signal.SIGKILL)
+        t0 = time.time()
+        a.wait_for(r"external ✗", timeout=10)
+        a.wait_for(r"engine error: lean --server exited")
+        # automatic restart after 1 s; diagnostics come back
+        self.idle(a, timeout=30)
+        self.wait_marker(a, 0, "E")
+        log("external: kill to recovered diagnostics %.2f s" % (time.time() - t0))
+        new = child_pids(a.proc.pid)
+        self.assertTrue(new and kids[0] not in new)
+
+
+for _cls, _name in [(EmbeddedEngineUI, "embedded"), (ExternalEngineUI, "external")]:
+    if _name not in ENGINES:
+        del globals()[_cls.__name__]
+del _cls, _name
+
+if __name__ == "__main__":
+    unittest.main()
