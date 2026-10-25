@@ -99,7 +99,7 @@ port inside WP-07). By these timestamps no package reached its box, and the NIGH
 | 13 | QA round 2 + fixes | done | `cc5e931` | 58 unit, 83 pty, soak, latency | 00:17 → 01:14 (57 min) |
 | 14 | GUI slice | done as a slice | `da571d5` | 18 stub, gui-smoke PASS | 00:09 → 00:29 (20 min) |
 | 15 | Mathlib project check | done (generated project) | `73e6f53` | MATHLIB CHECK PASS, both engines | 00:48 → 01:02 (14 min) |
-| 16 | Final regression + this report | done | (this branch) | section (c) | 01:15 → 01:27 (12 min) |
+| 16 | Final regression + this report | done | `debd158` | section (c) | 01:15 → 01:27 (12 min) |
 
 The NIGHT-LOG puts WP-14's merge at 00:48 (when it was logged); the merge commit is 00:29.
 WP-15 ran before WP-13 merged ([decision](decisions/WP-15-dispatched-before-WP-13.md)).
@@ -127,12 +127,13 @@ All green. Full log: [`docs/status/WP-16.md`](status/WP-16.md).
 | `scripts/mathlib-check.sh --reuse-preflight` | `embedded: PASS   external: PASS` / `MATHLIB CHECK PASS` (37 s) |
 | Verification item 3 by hand (harness) | error marker + message, fix, goals, Ctrl-S, `check: con-leche ✓ 26 (53 ms)` ([dumps](qa/final/)) |
 | `scripts/mac-smoke.sh` | 7 steps PASS, `MAC SMOKE PASS`, exit 0 (table in [WP-16 §4](status/WP-16.md)) |
+| `scripts/mac-smoke.sh` re-run by the orchestrator on the merged tree (01:28) | 7 steps PASS, `MAC SMOKE PASS`, exit 0 |
 
 The plan's "Verification (end-to-end)" items, as of tonight:
 
 | # | Item | State |
 |---|---|---|
-| 1 | `bootstrap.sh && lake build` from a clean clone | not re-run tonight; a fresh worktree builds with `lake build --wfail` given the two untracked links (`vendor/lean4lean`, `tests/harness/node_modules`) that `bootstrap.sh` creates |
+| 1 | `bootstrap.sh && lake build` from a clean clone | PASS (orchestrator, 01:30): `git clone` of the branch into a scratch directory, `scripts/bootstrap.sh` (2.2 s, everything already installed; it re-cloned and patched `vendor/lean4lean` and ran `npm install`), `lake build --wfail` 114 jobs in 14.7 s wall, `ideil-test` 58/0, `tests/engine/run.sh` 63/0 |
 | 2 | `qa.sh`, both engine modes | PASS (above) |
 | 3 | harness session: error, fix, goals, save, badge | PASS by hand ([`docs/qa/final/`](qa/final/)); the badge reads `check: con-leche ✓`, not "verified: con-leche" |
 | 4 | Lake project flow | PASS inside `qa.sh` (`test_project.py`, 14 tests) and in the Mathlib check |
