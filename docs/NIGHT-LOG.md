@@ -26,3 +26,7 @@ See docs/decisions/.
 - WP-01 merged; WP-04 dispatched.
 - WP-02 merged; WP-03 dispatched.
 - WP-03 merged; WP-07 dispatched.
+
+## Orchestrator smoke notes (after WP-03 merge)
+
+Manual pexpect run on type_error.lean: both errors marked `E` in the gutter, message line shows the first error, goals pane toggles and shows `(no goals at cursor)` outside proofs. UX notes for QA/WP-08: multi-line messages are flattened onto one line (newlines collapsed to spaces); a 2-3 line wrapped message area would read better. Status bar `kernel: -` / `check: -` until WP-07 lands.
