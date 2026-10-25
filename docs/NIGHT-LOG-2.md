@@ -1,0 +1,14 @@
+# Night log, round 2 (resume point)
+
+Read `docs/PLAN-2.md` (the contract), then `docs/plan2/{core,engine,editor}.md` (designs), then
+`docs/status/WP2-*.md`, then `git log --oneline -30`. Orchestration protocol as in `docs/PLAN.md`
+(two Opus slots in worktrees, acceptance on the merged tree, push after every merge, decision files,
+40-min heartbeat). Worktree agents: symlink `vendor/lean4lean` and `tests/harness/node_modules`,
+`git merge --ff-only claude/ideil-research-scope-az6yia` first, `source scripts/env.sh`.
+
+Baseline at start: `081dde5` (round 1 complete, IDEIL.app bundled). qa.sh now also runs
+`ideil-gui-test` and `purity-check`.
+
+## Timeline (America/New_York)
+
+- 2026-10-25 15:02  Phase 0: PLAN-2, plan2 designs, qa.sh stages, log started. Dispatching WP-A (slot A) and WP-L1 (slot B).

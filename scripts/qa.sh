@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# IDEIL QA gate: build, unit tests, PTY tests (editor, scenarios, stress).
+# IDEIL QA gate: build, unit tests, GUI stub tests, purity ledger, PTY tests (editor, scenarios, stress).
 #   scripts/qa.sh          full run (stress tests take ~70 s)
 #   scripts/qa.sh --quick  skips tests/pty/test_stress.py
 # Prints one PASS/FAIL summary line; exits non-zero on any failure.
@@ -55,6 +55,9 @@ if [ $FAILED -eq 0 ]; then
 fi
 if [ $FAILED -eq 0 ]; then
   stage unit 120 ./.lake/build/bin/ideil-test
+  stage gui-test-build 600 lake build --wfail ideil-gui-test
+  stage gui-test 120 ./.lake/build/bin/ideil-gui-test
+  stage purity 60 bash scripts/purity-check.sh
   # 15-minute budget for the whole PTY suite
   stage pty 900 python3 -m unittest discover -s tests/pty -v
 fi
