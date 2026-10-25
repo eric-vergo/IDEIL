@@ -84,3 +84,43 @@ lean_lib Corpus where
 lean_exe «ideil-native» where
   root := `IdeilNative.Main
   supportInterpreter := true
+
+/-! WP-14 (Step 4 GUI slice): `Screen` cells through a backend interface. `IdeilGui` (Lean
+only) and the stub test are portable; `ideil-gui` links raylib and is not a default target.
+`RAYLIB_PREFIX` overrides Homebrew's location. `c/ideil_gui.c` is wrapped in `#ifdef __APPLE__`,
+so the object is empty elsewhere. -/
+def raylibPrefix : IO String := do
+  if let some p ← IO.getEnv "RAYLIB_PREFIX" then return p
+  return "/opt/homebrew/opt/raylib"
+
+lean_lib IdeilGui where
+  roots := #[`IdeilGui]
+  globs := #[.andSubmodules `IdeilGui]
+
+target ideil_gui_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui.c"
+  let rl ← raylibPrefix
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString,
+    "-I", rl ++ "/include"] "cc"
+
+/-- Main-thread trampoline (Cocoa needs the main thread, `lean_run_main` does not keep it) and
+the font loader. -/
+target ideil_gui_main_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_main.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_main.c"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← raylibPrefix) ++ "/include"] "cc"
+
+lean_exe «ideil-gui» where
+  root := `IdeilGui.Main
+  supportInterpreter := true
+  moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o]
+  -- `-e`: start at the trampoline in c/ideil_gui_main.c (see docs/decisions/WP-14-main-thread.md)
+  moreLinkArgs := run_io do
+    let rl ← raylibPrefix
+    return #["-L" ++ rl ++ "/lib", "-lraylib", "-Wl,-rpath," ++ rl ++ "/lib",
+      "-Wl,-e,_ideil_gui_entry"]
+
+/-- Stub-backend renderer, key-map and loop tests (no raylib). -/
+lean_exe «ideil-gui-test» where
+  root := `LeanTests.Gui
