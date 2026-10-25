@@ -319,7 +319,8 @@ class Scenario:
         self.tmp = tmp
         self.app = None
         self.apps = []
-        self.env = {}
+        # Scenarios are editor-level and deterministic: no engine unless a scenario sets `env IDEIL_ENGINE ...`.
+        self.env = {"IDEIL_ENGINE": "off"}
         self.timeout = 10.0
         with open(path, encoding="utf-8") as f:
             self.lines = f.read().split("\n")
