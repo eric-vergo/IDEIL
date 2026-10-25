@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # WP-14 GUI smoke test (macOS with a display). Builds ideil-gui and opens a copy of
 # tests/fixtures/ok.lean in a real raylib window with IDEIL_GUI_DEMO=1 (scripted keys: type a
-# comment at the end, move into the proof, Ctrl-G for the goals pane). The app saves its own
+# comment at the end, move into the proof, F9 for the infoview). The app saves its own
 # canvas as a PNG after GUI_SMOKE_SHOT_MS and closes itself after GUI_SMOKE_QUIT_MS; we also try
 # `screencapture` (needs Screen Recording permission for the terminal; best effort).
 # PASS: the process stayed up until its own quit, exited 0, and wrote a non-empty PNG.
