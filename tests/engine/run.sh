@@ -74,17 +74,19 @@ done
 # `unavailable`); one expected file per mode and position,
 # <b>.<mode>.<L>_<C>.expected, compared against the embedded engine only.
 # Rename files are <b>.rename.<L>_<C>_<NEW>.expected (NEW without `_`), the
-# outline is <b>.symbols.expected.
+# outline is <b>.symbols.expected, semantic tokens <b>.tokens.expected (WP-E3);
+# completion is <b>.complete.<L>_<C>.expected (top 20 items).
 feature_flag() { # mode -> ideil-engine flag
   case "$1" in
     hover) echo --hover ;;
     goals2) echo --goals-structured ;;
     def) echo --def ;;
     refs) echo --refs ;;
+    complete) echo --complete ;;
     *) echo "" ;;
   esac
 }
-for mode in hover goals2 def refs; do
+for mode in hover goals2 def refs complete; do
   flag="$(feature_flag "$mode")"
   for g in "$fx"/*."$mode".*.expected; do
     [ -e "$g" ] || continue
@@ -119,7 +121,31 @@ for g in "$fx"/*.symbols.expected; do
   if [ $update = 1 ]; then cp "$o" "$g"; fi
   check "$b.symbols [embedded]" "$g" "$o"
 done
-for flag in "--hover 3:5" "--def 3:5" "--refs 3:5" "--rename 3:5 x" "--symbols"; do
+for g in "$fx"/*.tokens.expected; do
+  [ -e "$g" ] || continue
+  b="$(basename "$g" .tokens.expected)"; o="$out/$b.tokens.embedded"
+  "$bin" --engine embedded --timeout 60000 --tokens "$fx/$b.lean" >"$o" 2>"$o.err"; rc=$?
+  if [ $rc -ne 0 ]; then
+    fail=$((fail+1)); echo "FAIL $b.tokens: exit $rc"; sed 's/^/    /' "$o.err"; continue
+  fi
+  if [ $update = 1 ]; then cp "$o" "$g"; fi
+  check "$b.tokens [embedded]" "$g" "$o"
+done
+# WP-E3: the fixture has a `sorry` and a `where` helper (Lean's only `function` token)
+expect_line() { # name extended-regex file
+  if grep -Eq -- "$2" "$3" 2>/dev/null; then
+    pass=$((pass+1))
+  else
+    fail=$((fail+1)); echo "FAIL $1 (want /$2/)"; sed 's/^/    /' "$3" 2>/dev/null | head -30
+  fi
+}
+expect_line "features.tokens lists a sorryLike token" '^[0-9]+:[0-9]+\+[0-9]+ sorryLike$' "$out/features.tokens.embedded"
+expect_line "features.tokens lists a function token" '^[0-9]+:[0-9]+\+[0-9]+ function$' "$out/features.tokens.embedded"
+expect_line "features.tokens ends with covered/complete" '^covered=[0-9]+ complete=true$' "$out/features.tokens.embedded"
+# `Nat.su|`: Lean labels the item relative to the typed namespace (`succ`)
+expect_line "features.complete@37:24 lists Nat.succ with a type in the top 20" \
+  "^(Nat\.)?succ"$'\t'"function"$'\t'".+" "$out/features.complete.37_24.embedded"
+for flag in "--hover 3:5" "--def 3:5" "--refs 3:5" "--rename 3:5 x" "--symbols" "--tokens" "--complete 3:5"; do
   # shellcheck disable=SC2086
   "$bin" --engine external $flag "$fx/ok.lean" >"$out/external-feature.out" 2>"$out/external-feature.err"; rc=$?
   if [ $rc -eq 0 ] && [ "$(cat "$out/external-feature.out")" = "unavailable" ]; then
