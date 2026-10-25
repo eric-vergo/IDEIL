@@ -1,0 +1,7 @@
+# QA1-17 (P3): in a small terminal the help must still show how to close it and the
+# engine keys (scroll or compact layout). Today: rows after Ctrl-Z / Ctrl-Y are clipped.
+open $FIXTURES/ok.lean 40x12
+key F1
+expect IDEIL keys
+expect Esc
+expect Ctrl-R

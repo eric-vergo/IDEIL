@@ -1,0 +1,10 @@
+   1 Edef a := 1 0
+   2  def c := 3
+   3  def b := 2
+
+
+
+
+
+
+IDEIL  .lake/qa/crlf.lean*  Ln 2, Col 11  | embedded ✓ | kernel: - | check: -   

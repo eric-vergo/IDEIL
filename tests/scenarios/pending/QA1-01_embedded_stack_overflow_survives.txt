@@ -1,0 +1,10 @@
+# QA1-01 (P0): an #eval that overflows the stack must not kill the IDE in embedded mode.
+# Today: the app aborts (exit 134), prints a ~17 MB stack trace and leaves the tty raw.
+env IDEIL_ENGINE=embedded
+timeout 60
+copy $FIXTURES/faults/deep_recursion.lean $TMP/deep.lean
+open $TMP/deep.lean 100x24
+sleep 15000
+assert_alive
+type x
+expect_row -1 ^IDEIL  .*deep\.lean\*

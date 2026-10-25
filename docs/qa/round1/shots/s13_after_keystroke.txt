@@ -1,0 +1,30 @@
+   1  theorem t (p q : Prop) (hp : p) (hq : q) : p| Goals
+   2    constructor                               | case left
+   3    · exact hp                                | p q : Prop
+   4    · exact hq                                | hp : p
+   5                                              | hq : q
+   6  def double (n : Nat) : Nat := 2 * n         | ⊢ p
+   7                                              |
+   8 I#eval double 21                             | case right
+                                                  | p q : Prop
+                                                  | hp : p
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                             3         | embedded ✓ | kernel: - | check: - 

@@ -1,0 +1,12 @@
+# QA1-07 (P1): if the file changed on disk after it was opened, Ctrl-S must not silently
+# overwrite it. Expected: a warning (changed on disk / reload / overwrite?) and the
+# on-disk content kept until the user confirms. Today: "Saved" and def fromGit is lost.
+write $TMP/ext.lean def a := 1\n
+open $TMP/ext.lean
+write $TMP/ext.lean def a := 1\ndef fromGit := 2\n
+sleep 1500
+type -- edit<Space>
+expect ext\.lean\*
+key C-s
+expect (?i)(changed on disk|modified|reload|overwrite)
+assert_file $TMP/ext.lean def a := 1\ndef fromGit := 2\n

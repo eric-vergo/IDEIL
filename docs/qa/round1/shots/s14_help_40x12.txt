@@ -1,0 +1,12 @@
++--------------------------------------+
+| IDEIL keys                           |
+|                                      |
+| Arrows, Home/End     move            |
+| PgUp/PgDn            page            |
+| Ctrl-Home/Ctrl-End   start/end of fi |
+| Enter, Tab           newline, two sp |
+| Backspace/Delete     delete          |
+| Ctrl-S               save            |
+| Ctrl-Q               quit            |
+| Ctrl-Z / Ctrl-Y      undo / redo     |
++--------------------------------------+

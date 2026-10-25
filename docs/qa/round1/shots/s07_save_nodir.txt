@@ -1,0 +1,10 @@
+   1  def a := 1
+
+
+
+
+
+
+
+Save failed: no such file or directory (error code: 2)   file: .lake/qa/nodir/x.
+IDEIL  .lake/qa/nodir/x.lean*  Ln 1, Col 11  | engine: off | kernel: - | check: 
