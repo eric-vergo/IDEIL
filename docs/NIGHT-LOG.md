@@ -14,7 +14,8 @@ Resume protocol for a fresh session: read this file, then `docs/status/WP-*.md`,
 - Full suites green on the merged tree: qa.sh PASS (119 s), kernel 7/7, engine 56/56.
 - HANDOFF: the cloud session stops here; the Mac CLI session continues with WP-05 and WP-08 (see docs/HANDOFF.md, docs/PREFLIGHT.md).
 - Test conventions: scenario files and stress tests run with IDEIL_ENGINE=off unless a scenario sets `env IDEIL_ENGINE=...`; engine-dependent tests live in test_engine_ui.py and test_kernel.py.
-- WP-05 merged (3140689) at 23:33 EDT: Ideil/Project/{Workspace,Setup,Build,Engines}, BuildPanel (Ctrl-B build, Ctrl-E/F8 next error), lakeproj fixture, 14 project pty tests; 48 unit, 63 engine, 55 pty green in the worktree. Lean test roots moved to LeanTests/ (05538da, decision: mac-case-insensitive-tests-dir). Slot A: WP-09 Bignum + syscall IO dispatched 23:36 (box ends 01:06).
+- WP-08 merged (5fe40c8) at 23:36 EDT: all P0/P1 fixed or guarded (eval guard: files with `#eval` open in the external engine by default, IDEIL_EVAL_GUARD=off|warn; files over IDEIL_EMBEDDED_MAX_LINES=10000 too), crash/signal path restores the tty and writes `<file>.ideil-recover`, CRLF, on-disk-change check, status-bar path shortening, message wrap, compact help; 11 pending scenarios now in tests/scenarios/. Merge conflicts with WP-05 (State, View, Unit) resolved by keeping both; one follow-up commit shrank the full help to fit 24 rows. Merged tree: 55 unit, 63 engine, 7 kernel, 74 pty green. QA1-02 (50k file) and QA1-06 (runaway #eval) are partial by design; QA1-12, QA1-13 open. Follow-ups for WP-13: stderr log is a fixed /tmp/ideil-stderr.log (make it per-process, O_NOFOLLOW); fixtures inside the IDEIL workspace open slower (0.67 s) since WP-05. Slot B: WP-10 runtime slice dispatched 23:31 (box ends 01:01); its worktree predates the LeanTests/ rename.
+- WP-05 merged (3140689) at 23:29 EDT: Ideil/Project/{Workspace,Setup,Build,Engines}, BuildPanel (Ctrl-B build, Ctrl-E/F8 next error), lakeproj fixture, 14 project pty tests; 48 unit, 63 engine, 55 pty green in the worktree. Lean test roots moved to LeanTests/ (05538da, decision: mac-case-insensitive-tests-dir). Slot A: WP-09 Bignum + syscall IO dispatched 23:36 (box ends 01:06).
 - Mac night (started 2026-10-24 23:02 EDT, user said go): orchestrator is this CLI session; heartbeat = session cron at :13/:53. Slot A: WP-05 Lake project awareness (dispatched 23:02, box ends 00:32). Slot B: WP-08 fix round 1 (dispatched 23:02, box ends 00:32). Worktree agents symlink vendor/lean4lean and tests/harness/node_modules from the main checkout (both untracked). raylib 6.2 installed via brew for WP-14. `lake setup-file` exists in Lake 5.0 (hidden command); its JSON is `{"dynlibs":[], "importArts": {module: [[olean paths]]}}`, not the old `paths.oleanPath` shape.
 - Mac session (2026-10-24): bootstrap + preflight on the Apple Silicon laptop; macOS snags fixed (see docs/PREFLIGHT.md §4). Build, 39 unit, 56 engine green; Mathlib v4.35.0 cache at /tmp/ideil-preflight-mathlib. Orchestration tools checked: Opus worktree subagent, session cron for the heartbeat, harness screenshot, 20 s monkey. No work package started yet.
 
@@ -35,7 +36,7 @@ See docs/decisions/.
 - WP-04 merged; WP-06 dispatched.
 - WP-07 merged; WP-06 merged; cloud session wound down for laptop handoff.
 - Mac: setup + preflight green (f9600d2, 434ac1f); WP-05 and WP-08 dispatched 23:02 EDT.
-- WP-05 merged 23:33; WP-09 dispatched 23:36.
+- WP-05 merged 23:29; WP-09 dispatched 23:30; WP-10 dispatched 23:31; WP-08 merged 23:36.
 
 ## Orchestrator smoke notes (after WP-03 merge)
 
