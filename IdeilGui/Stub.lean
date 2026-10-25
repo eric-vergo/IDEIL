@@ -8,7 +8,10 @@ Every call is appended to a log as a line of text, e.g. `run 6 0 "def" fg=std 4`
 `mouseRef` feeds `pollMouse`; `clipRef` is the clipboard; `sizeRef` is what `size`
 reports; setting `lostRef` makes the next `beginFrame` report a reset canvas;
 `closeRef` is the close button (edge-triggered, like raylib: reading clears it).
-Clipboard writes log `clip set "…"`, titles log `title …`.
+Clipboard writes log `clip set "…"`, titles log `title …`. WP2-P8: `fontRef` is the font
+size in points (`setFontSize px` logs `font px` and recomputes `size` from the window's pixel
+size `pixRef` and the new cell, 0.6 × 1.25 em × `dpiRef`%), `pointerRef` the cell under the
+mouse, pointer shapes log `cursor-shape ibeam`.
 -/
 
 namespace IdeilGui.Stub
@@ -24,6 +27,10 @@ structure Rec where
   events : IO.Ref (Array Event)
   mouseRef : IO.Ref (Array Mouse)
   clipRef : IO.Ref (Option String)
+  fontRef : IO.Ref Nat
+  dpiRef : IO.Ref Nat
+  pixRef : IO.Ref (Nat × Nat)
+  pointerRef : IO.Ref (Option (Nat × Nat))
 
 def colorStr : Color → String
   | .default => "default"
@@ -43,7 +50,12 @@ def styleStr (s : Style) : String :=
 def new (cols rows : Nat) : IO Rec := do
   return { log := ← IO.mkRef #[], keys := ← IO.mkRef #[], sizeRef := ← IO.mkRef (cols, rows),
            lostRef := ← IO.mkRef false, closeRef := ← IO.mkRef false, events := ← IO.mkRef #[],
-           mouseRef := ← IO.mkRef #[], clipRef := ← IO.mkRef none }
+           mouseRef := ← IO.mkRef #[], clipRef := ← IO.mkRef none, fontRef := ← IO.mkRef 16,
+           dpiRef := ← IO.mkRef 100, pixRef := ← IO.mkRef (cols * 10, rows * 20),
+           pointerRef := ← IO.mkRef none }
+
+/-- The stub's font metrics (× 100 pixels) at `px` points and `dpi`%: 0.6 em wide, 1.25 em high. -/
+def metricsAt (px dpi : Nat) : Nat × Nat := (px * 60 * dpi / 100, px * 125 * dpi / 100)
 
 def backend (r : Rec) : Backend where
   init cols rows cw ch title := r.log.modify (·.push s!"init {cols} {rows} {cw} {ch} {title}")
@@ -70,6 +82,19 @@ def backend (r : Rec) : Backend where
     r.clipRef.set (some t)
     r.log.modify (·.push s!"clip set {repr t}")
   setTitle t := r.log.modify (·.push s!"title {t}")
+  setCursorShape c := r.log.modify (·.push s!"cursor-shape {c.name}")
+  pointer := r.pointerRef.get
+  fontMetrics := return metricsAt (← r.fontRef.get) (← r.dpiRef.get)
+  setFontSize px := do
+    r.fontRef.set px
+    r.log.modify (·.push s!"font {px}")
+    let m := metricsAt px (← r.dpiRef.get)
+    let (cw, ch) := cellOf m
+    let (w, h) ← r.pixRef.get
+    r.sizeRef.set (w / cw, h / ch)
+    r.lostRef.set true
+    return m
+  dpiScale := r.dpiRef.get
 
 /-- Return the log and clear it. -/
 def take (r : Rec) : IO (Array String) := r.log.modifyGet fun l => (l, #[])

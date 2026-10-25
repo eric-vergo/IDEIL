@@ -1,0 +1,66 @@
+/* IDEIL GUI fonts (WP-14, moved here and extended in WP2-P8), linked only into ideil-gui.
+ * Under 100 lines; see docs/PURITY.md. The monospace primary, then fallbacks for the glyphs it
+ * lacks (∧ ⊢ ∀ ℕ ⟨⟩ ✓ ...); metrics from MeasureTextEx; zoom reloads the atlases. The loaders
+ * run on the main thread (called inside MAIN blocks); the exports wrap themselves in MAIN. */
+#ifdef __APPLE__
+#include <stdlib.h>
+#include <string.h>
+#include "ideil_gui.h"
+static Font g_fonts[3]; static int g_nfonts = 0;
+static char g_path[1024];
+/* ASCII, Latin-1, Greek, punctuation, sub/superscripts, letterlike, arrows, math, boxes,
+ * geometric shapes, dingbats, ⟨⟩, double-struck */
+static const int RANGES[][2] = {{0x20, 0x7e}, {0xa0, 0xff}, {0x370, 0x3ff}, {0x2000, 0x206f},
+  {0x2070, 0x209f}, {0x2100, 0x214f}, {0x2190, 0x21ff}, {0x2200, 0x22ff}, {0x2500, 0x25ff},
+  {0x2700, 0x27bf}, {0x27e8, 0x27ef}, {0x1d538, 0x1d56b}};
+/* `size` is in canvas pixels (HiDPI: physical). Small sizes get a 2x atlas (sharper). */
+void ideil_gui_load_font(const char *path, int size) {
+  if (path != g_path) { strncpy(g_path, path, sizeof g_path - 1); g_path[sizeof g_path - 1] = 0; }
+  int n = 0, k = 0; size_t nr = sizeof RANGES / sizeof RANGES[0];
+  for (size_t i = 0; i < nr; i++) n += RANGES[i][1] - RANGES[i][0] + 1;
+  int *cps = malloc(sizeof(int) * n);
+  for (size_t i = 0; i < nr; i++) for (int c = RANGES[i][0]; c <= RANGES[i][1]; c++) cps[k++] = c;
+  const char *paths[] = {g_path, "/System/Library/Fonts/SFNSMono.ttf",
+    "/System/Library/Fonts/Apple Symbols.ttf", "/Library/Fonts/Arial Unicode.ttf"};
+  int atlas = size < 24 ? size * 2 : size;
+  for (int i = 0; i < 4 && g_nfonts < 3; i++) {
+    if (paths[i][0] == 0 || !FileExists(paths[i])) continue;
+    if (i == 1 && g_nfonts == 1) continue;  /* a user font replaces SF Mono */
+    Font f = LoadFontEx(paths[i], atlas, cps, n);
+    if (f.glyphCount == 0 || f.texture.id == 0) continue;
+    SetTextureFilter(f.texture, TEXTURE_FILTER_BILINEAR); g_fonts[g_nfonts++] = f;
+  }
+  free(cps);
+  if (g_nfonts == 0) g_fonts[g_nfonts++] = GetFontDefault();
+  g_fs = size;
+}
+/* The first font with a real glyph for `cp` (raylib maps missing glyphs to '?'). */
+Font *ideil_gui_font_for(int cp) {
+  for (int i = 0; i < g_nfonts; i++)
+    if (g_fonts[i].glyphs[GetGlyphIndex(g_fonts[i], cp)].value == cp) return &g_fonts[i];
+  return &g_fonts[0];
+}
+void ideil_gui_unload_fonts(void) {
+  for (int i = 0; i < g_nfonts; i++) if (g_fonts[i].texture.id != GetFontDefault().texture.id) UnloadFont(g_fonts[i]);
+  g_nfonts = 0;
+}
+/* (cell width, line height) x100 in canvas pixels: "M" advance, 1.25 x the glyph height. */
+static lean_object *metrics(void) {
+  __block float w = 0, h = 0;
+  MAIN(Vector2 m = MeasureTextEx(g_fonts[0], "M", (float)g_fs, 0); w = m.x; h = m.y;);
+  if (w <= 0) w = g_fs * 0.6f;
+  if (h <= 0) h = (float)g_fs;
+  lean_object *p = lean_alloc_ctor(0, 2, 0);
+  lean_ctor_set(p, 0, lean_box_uint32((uint32_t)(w * 100.0f + 0.5f)));
+  lean_ctor_set(p, 1, lean_box_uint32((uint32_t)(h * 125.0f + 0.5f)));
+  return p;
+}
+LEAN_EXPORT lean_obj_res ideil_gui_font_metrics(lean_obj_arg w) {
+  return lean_io_result_mk_ok(metrics());
+}
+/* Reload the fonts at `px` canvas pixels; returns the new metrics. */
+LEAN_EXPORT lean_obj_res ideil_gui_set_font_size(uint32_t px, lean_obj_arg w) {
+  MAIN(ideil_gui_unload_fonts(); ideil_gui_load_font(g_path, (int)px););
+  return lean_io_result_mk_ok(metrics());
+}
+#endif

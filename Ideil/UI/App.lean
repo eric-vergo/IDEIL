@@ -75,8 +75,12 @@ structure Platform where
   setClipboard : String → IO Unit := fun _ => pure ()
   getClipboard : IO (Option String) := pure none
   setTitle : String → IO Unit := fun _ => pure ()
-  /-- TUI only: crash-recovery copy of a dirty buffer (`"" ""` clears it). -/
+  /-- TUI only: crash-recovery copy of a dirty buffer (`"" ""` clears it), written by the
+  signal handler. Both shells also write the file themselves (`Shell.recoverDue`). -/
   setRecovery : (path text : String) → IO Unit := fun _ _ => pure ()
+  /-- GUI only (WP2-P8): reload the font at `px` points; the new grid `(cols, rows)`, `none`
+  when the platform has no font (the terminal). -/
+  setFontSize : (px : Nat) → IO (Option (Nat × Nat)) := fun _ => pure none
 
 /-- Loop state shared by the terminal and the GUI shell. -/
 structure Shell where
@@ -96,9 +100,52 @@ structure Shell where
   jobs : Array (Task (Except IO.Error Event)) := #[]
   /-- P6: record opened files in the recent list (the real shells; off in the stub tests). -/
   recentOn : Bool := false
+  /-- WP2-P8: write the recovery copies at this time (ms), `recoveryMs` after the last dirty
+  edit; `none` when nothing is pending. -/
+  recoverDue : Option Nat := none
+  recoveryMs : Nat := 2000
+  /-- WP2-P8: recovery files this shell wrote and has not removed yet. -/
+  recoverWritten : Array System.FilePath := #[]
+  /-- WP2-P8, GUI: font size in points (`Platform.setFontSize`), window title shown, pointer
+  shape code shown. -/
+  fontPx : Nat := 16
+  shownTitle : String := ""
+  pointerShape : Nat := 0
 
 /-- Clicks within this many ms on the same cell count as a double/triple click. -/
 def multiClickMs : Nat := 350
+
+/-- The bytes a save of tab `d` would write. -/
+def docDiskText (d : EditorDoc) : String :=
+  Document.fromLf d.doc.crlf (Document.serialize d.buf d.doc.finalNewline)
+
+/-- WP2-P8: remove the recovery files this shell wrote whose tab is clean now (`all`: every
+one, on quit). -/
+def clearRecovery (sh : Shell) (all : Bool := false) : IO Shell := do
+  if sh.recoverWritten.isEmpty then return sh
+  let mut keep := #[]
+  for p in sh.recoverWritten do
+    let dirty := sh.st.docs.any fun d => d.doc.dirty && recoveryPath d.doc.path == p
+    if dirty && !all then keep := keep.push p
+    else try Ideil.Rt.IO.remove p catch _ => pure ()
+  return { sh with recoverWritten := keep }
+
+/-- WP2-P8: when due, write `<file>.ideil-recover` for every dirty tab with a path (both
+shells; covers SIGKILL, which the terminal's signal handler cannot), and drop the ones of
+tabs that are clean again. -/
+def syncRecovery (sh : Shell) (now : Nat) : IO Shell := do
+  let some due := sh.recoverDue | return sh
+  if now < due then return sh
+  let mut sh := { sh with recoverDue := none }
+  if (← IO.getEnv "IDEIL_RECOVERY") == some "off" then return sh
+  for d in sh.st.docs do
+    unless d.doc.dirty && !d.doc.path.toString.isEmpty && d.doc.loadError.isNone do continue
+    let p := recoveryPath d.doc.path
+    try
+      Ideil.Rt.IO.writeFile p (docDiskText d)
+      unless sh.recoverWritten.contains p do sh := { sh with recoverWritten := sh.recoverWritten.push p }
+    catch _ => pure ()
+  clearRecovery sh
 
 /-- Run one command, except `requestPaste` (see `runCmds`). -/
 private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO Shell := do
@@ -110,6 +157,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
       | .saved doc =>
         sh := { sh with st := sh.st.markSaved doc }
         pf.setRecovery "" ""
+        sh ← clearRecovery sh
         for u in ← hooks.onSaved sh.st do
           sh := { sh with st := sh.st.applyEngineUpdate u }
       | .changedOnDisk =>
@@ -133,6 +181,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     let message := if failed.isEmpty then s!"Saved {saved} file{if saved == 1 then "" else "s"}"
       else s!"Not saved: {", ".intercalate failed.toList}"
     sh := { sh with st := { st with docs, message } }
+    sh ← clearRecovery sh
     if st.dirty && !sh.st.dirty then
       pf.setRecovery "" ""
       for u in ← hooks.onSaved sh.st do
@@ -177,7 +226,12 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     let t ← IO.asTask (prio := .dedicated) do
       return Event.app (.treeScanned (← Ideil.Project.Tree.walk root))
     sh := { sh with jobs := sh.jobs.push t }
-  -- the other jobs' handlers arrive with the features that need them (zoom, rename)
+  -- WP2-P8: zoom; the answer is a resize on the next frame plus `.fontChanged`
+  | .io (.setFontSize px) =>
+    if let some (c, r) ← pf.setFontSize px then
+      let t : Task (Except IO.Error Event) := .pure (.ok (Event.app (.fontChanged c r)))
+      sh := { sh with fontPx := px, prev := none, needFrame := true, jobs := sh.jobs.push t }
+  -- the other jobs' handlers arrive with the features that need them (rename)
   | .io _ => pure ()
   return sh
 
@@ -241,8 +295,11 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
     -- (`IDEIL_RECOVERY=off`: the test harness, which kills apps on repo fixtures)
     if sh.st.dirty && (← IO.getEnv "IDEIL_RECOVERY") != some "off" then
       pf.setRecovery (recoveryPath sh.st.doc.path).toString (diskText sh.st)
+      -- WP2-P8: and the shell's own copy, `recoveryMs` after the last dirty edit
+      sh := { sh with recoverDue := some ((← IO.monoMsNow) + sh.recoveryMs) }
     sh := { sh with changed := false }
   let now ← IO.monoMsNow
+  sh ← syncRecovery sh now
   if pollMs == 0 || now ≥ sh.lastPoll + pollMs then
     sh := { sh with lastPoll := now }
     for u in ← hooks.poll sh.st do
@@ -269,7 +326,10 @@ def tickOnce (hooks : Hooks) (pf : Platform) (readInput : Shell → IO (Array Ev
   let evs ← readInput sh
   let (sh, done) ← drainJobs sh
   let sh ← applyEvents hooks pf sh (evs ++ done)
-  if sh.quit then return none
+  if sh.quit then
+    -- WP2-P8: a clean quit leaves no recovery copy behind (the user chose to quit)
+    discard <| clearRecovery sh (all := true)
+    return none
   let sh ← afterTick hooks pf sh pollMs
   -- P3: lex the visible rows, bracket pair, semantic overlay (the only place that lexes)
   return some (← present { sh with st := sh.st.prepareFrame })

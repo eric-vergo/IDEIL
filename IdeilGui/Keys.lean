@@ -39,7 +39,20 @@ def ofKeyCode (code : Nat) (ctrl : Bool) : Option Key :=
     if 290 ≤ code && code ≤ 301 then some (.fn (code - 289))
     -- KEY_A..KEY_Z are 'A'..'Z'; only with Ctrl/Cmd (plain letters arrive as chars)
     else if ctrl && 65 ≤ code && code ≤ 90 then some (.ctrl (Char.ofNat (code + 32)))
+    else if ctrl then ctrlSymbol code
     else none
+where
+  /-- WP2-P8: Ctrl/Cmd + a symbol key (the character event is dropped while Ctrl is held).
+  `/`, `]` and Space are control bytes in a terminal (`.ctrl c`); `=`, `-`, `0` are the GUI
+  zoom keys, bound as characters with Ctrl (`KeyMap`). -/
+  ctrlSymbol : Nat → Option Key
+    | 47 => some (.ctrl '/')   -- KEY_SLASH
+    | 93 => some (.ctrl ']')   -- KEY_RIGHT_BRACKET
+    | 32 => some (.ctrl ' ')   -- KEY_SPACE
+    | 45 => some (.char '-')   -- KEY_MINUS
+    | 61 => some (.char '=')   -- KEY_EQUAL
+    | 48 => some (.char '0')   -- KEY_ZERO
+    | _ => none
 
 /-- Decode one frame's events with their modifiers. Character events while Ctrl/Cmd is
 held are dropped: the key event already produced `.ctrl c`. Characters never carry
@@ -54,6 +67,8 @@ def decodeEvents (evs : Array UInt32) : Array Event := Id.run do
       if !ctrl && cp ≥ 0x20 && cp != 0x7f then
         out := out.push (.key (.char (Char.ofNat cp)) { mods with alt := false })
     else if let some k := ofKeyCode (e &&& 0xFFFF).toNat ctrl then
+      -- Cmd-+ is Cmd-Shift-= on a US layout: zoom in either way
+      let mods := if (e &&& 0xFFFF).toNat == 61 then { mods with shift := false } else mods
       out := out.push (.key k mods)
   return out
 

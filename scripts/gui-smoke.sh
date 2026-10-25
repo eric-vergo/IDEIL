@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # WP-14 GUI smoke test (macOS with a display). Builds ideil-gui and opens a copy of
-# tests/fixtures/ok.lean in a real raylib window with IDEIL_GUI_DEMO=1 (scripted keys: type a
-# comment at the end, move into the proof, F9 for the infoview). The app saves its own
-# canvas as a PNG after GUI_SMOKE_SHOT_MS and closes itself after GUI_SMOKE_QUIT_MS; we also try
-# `screencapture` (needs Screen Recording permission for the terminal; best effort).
-# PASS: the process stayed up until its own quit, exited 0, and wrote a non-empty PNG.
+# tests/fixtures/ok.lean in a real raylib window with IDEIL_GUI_DEMO=1 (IdeilGui/Demo.lean: type
+# a comment with `\alpha` at the end, move into the proof, F9 infoview, Ctrl-B twice, F1 palette
+# and Esc, Ctrl-= / Ctrl-- zoom). The app saves its own canvas as a PNG after GUI_SMOKE_SHOT_MS;
+# after GUI_SMOKE_QUIT_MS it presses its close button once (the dirty buffer asks) and confirms
+# with Ctrl-Q, so a 0 exit means the closeRequest -> confirm -> quit path ran. We also try
+# `screencapture` (needs Screen Recording permission for the terminal; best effort). The window
+# title is asserted on the stub backend (LeanTests/GuiFeatures.lean, "demo: title shows dirty").
+# PASS: the process stayed up until its own quit, exited 0 within 20 s of it, and wrote a PNG.
 # Usage: bash scripts/gui-smoke.sh [canvas.png]   (default /tmp/ideil-gui.png)
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -31,7 +34,11 @@ if ! kill -0 "$pid" 2>/dev/null; then
   rm -rf "$work"; exit 1
 fi
 screencapture -x "$screen" 2>/dev/null || true
+# watchdog: the close + confirm must end the process
+( sleep $(( (quit_ms - shot_ms) / 1000 + 20 )); kill "$pid" 2>/dev/null ) &
+dog=$!
 wait "$pid"; code=$?
+kill "$dog" 2>/dev/null
 rm -rf "$work"
 if [ "$code" -ne 0 ]; then echo "gui-smoke: FAIL (exit code $code)"; exit 1; fi
 if [ ! -s "$out" ]; then echo "gui-smoke: FAIL (no canvas PNG at $out)"; exit 1; fi

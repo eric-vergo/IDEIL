@@ -3,7 +3,7 @@
 #   1. every remaining use of the toolchain's runtime IO (IO.FS., IO.Process., Std.Internal) under
 #      Ideil/ is on the allow list in docs/PURITY.md (between the purity-allow markers), with at
 #      most the listed number of hits per file, and Ideil/Rt/ has none;
-#   2. every C file under c/ and every Objective-C file under mac/ is under 100 lines and is
+#   2. every C file (.c and .h) under c/ and every Objective-C file under mac/ is under 100 lines and is
 #      named in the docs/PURITY.md ledger.
 # Prints the remaining call sites either way.
 set -u
@@ -39,7 +39,7 @@ for f in $files; do
 done
 
 echo "== C ledger"
-for c in c/*.c mac/*.m; do
+for c in c/*.c c/*.h mac/*.m; do
   [ -f "$c" ] || continue
   lines="$(wc -l < "$c" | tr -d ' ')"
   if [ "$lines" -ge 100 ]; then echo "FAIL $c: $lines lines (limit: under 100)"; fail=1

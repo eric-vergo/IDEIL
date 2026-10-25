@@ -48,8 +48,34 @@ tiny Cocoa program:
 
 `ideil-gui` then behaves as documented in `IdeilGui/Main.lean`: `IDEIL_ENGINE`,
 `IDEIL_KERNEL`, `IDEIL_CHECKER`, `IDEIL_GUI_FONT`, `IDEIL_GUI_SIZE` and the `#eval` guard all
-apply (`open --env NAME=value ...` passes them through). Its stderr goes to
-`$TMPDIR/ideil-stderr-<pid>.log` as in the terminal.
+apply (`open --env NAME=value ...` passes them through). When stderr is not a terminal (a
+Finder launch) it goes to `$TMPDIR/ideil-gui-stderr-<pid>.log`, removed at exit when nothing
+was written (the terminal `ideil` keeps `ideil-stderr-<pid>.log` the same way);
+`IDEIL_GUI_STDERR=1` keeps the inherited stderr. Both mains pick the engine with the same
+rules (`Ideil/UI/Launch.lean`: the `#eval`/line-count guard message, no engine for a single
+unreadable file).
+
+## In the window (WP2-P8)
+
+- **HiDPI.** The window is created with `FLAG_WINDOW_HIGHDPI`. The canvas, the cells and the
+  mouse coordinates are in physical pixels (`GetRenderWidth/Height`); the font is loaded at
+  its point size × the window's DPI scale and the cell size comes from its metrics
+  (`MeasureTextEx` of `M`, line height 1.25 em, rounded up). On a Retina display the default
+  16 pt font is a 32 px atlas and 140x40 cells are 2240x1600 px in a 1120x800 pt window.
+- **Zoom.** Cmd-= (or Cmd-+) / Cmd-- / Cmd-0 change the font by 2 pt between 8 and 40 pt and
+  reset it to 16; the grid is recomputed for the same window and everything is repainted.
+  The palette entries "View: Zoom In/Out/Reset" still answer "Not available yet" (see
+  `docs/decisions/WP2-P8-gui.md`).
+- **Title.** `name — IDEIL`, with ` •` after the name while the active tab has unsaved
+  changes; it follows tab switches.
+- **Closing.** The window's close button is the same as Ctrl-Q: with unsaved changes the
+  message line asks first (press Ctrl-Q or close again to quit, Esc to stay).
+- **Recovery.** 2 s after the last edit of an unsaved tab, `<file>.ideil-recover` is written
+  next to the file (every dirty tab); saving removes it, and so does quitting normally. It
+  survives a crash or `kill -9`, and the next open of the file mentions it.
+  `IDEIL_RECOVERY=off` turns it off (the terminal shares this, plus its signal handler).
+- **Pointer.** An I-beam over text and the find bar, a resize arrow over the sidebar and
+  infoview borders, a hand over the tab bar.
 
 ## Limits
 

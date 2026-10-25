@@ -18,8 +18,20 @@ namespace IdeilGui
 
 open Ideil.Term
 
+/-- Mouse pointer shapes (WP2-P8); the number is the C side's `kind`. -/
+inductive CursorShape
+  | default | ibeam | resizeEW | pointingHand
+deriving Repr, BEq, Inhabited
+
+def CursorShape.code : CursorShape → UInt32
+  | .default => 0 | .ibeam => 1 | .resizeEW => 2 | .pointingHand => 3
+
+def CursorShape.name : CursorShape → String
+  | .default => "default" | .ibeam => "ibeam" | .resizeEW => "resize-ew" | .pointingHand => "pointing-hand"
+
 structure Backend where
-  /-- Open the window: `cols × rows` cells of `cellW × cellH` pixels. -/
+  /-- Open the window: `cols × rows` cells of about `cellW × cellH` points (the real cell size
+  comes from the font metrics, `fontMetrics`). -/
   init : (cols rows cellW cellH : Nat) → (title : String) → IO Unit
   /-- Start a frame. `true`: the canvas was reset, repaint every cell. -/
   beginFrame : IO Bool
@@ -45,5 +57,19 @@ structure Backend where
   setClipboard : String → IO Unit := fun _ => pure ()
   /-- Window title. -/
   setTitle : String → IO Unit := fun _ => pure ()
+  /-- WP2-P8: the pointer shape (the loop calls it only when the shape changes). -/
+  setCursorShape : CursorShape → IO Unit := fun _ => pure ()
+  /-- WP2-P8: the cell under the mouse pointer, last known (`none`: never seen). -/
+  pointer : IO (Option (Nat × Nat)) := pure none
+  /-- WP2-P8: the current cell size in canvas pixels × 100 (from the font's metrics). -/
+  fontMetrics : IO (Nat × Nat) := pure (1000, 2000)
+  /-- WP2-P8: reload the font at `px` points (× the DPI scale); the new cell size like
+  `fontMetrics`. The canvas is reset: the caller repaints everything. -/
+  setFontSize : (px : Nat) → IO (Nat × Nat) := fun _ => pure (1000, 2000)
+  /-- WP2-P8: window DPI scale in percent (100 = 1x, 200 = Retina). -/
+  dpiScale : IO Nat := pure 100
+
+/-- Whole pixels from metrics × 100 (`fontMetrics`), rounded up so glyphs never overlap. -/
+def cellOf (m : Nat × Nat) : Nat × Nat := (max 1 ((m.1 + 99) / 100), max 1 ((m.2 + 99) / 100))
 
 end IdeilGui

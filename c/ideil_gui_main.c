@@ -4,43 +4,31 @@
  * with `-e _ideil_gui_entry`: the entry point starts the normal C `main` (Lean's) on a second
  * thread and keeps the main thread serving jobs; c/ideil_gui.c sends every raylib call here
  * with ideil_gui_on_main. (dispatch_main() is no good: it exits the main thread.)
- * Also: font loading with fallbacks (called on the main thread from c/ideil_gui.c). */
+ * Also (WP2-P8): stderr goes to $TMPDIR/ideil-gui-stderr-<pid>.log (removed at exit when
+ * empty), as the terminal ideil keeps its stderr; fonts moved to c/ideil_gui_font.c. */
 #ifdef __APPLE__
 #include <pthread.h>
+#include <stdio.h>
 #include <stdlib.h>
-#include <raylib.h>
-/* Fonts: the monospace primary, then fallbacks for the glyphs it lacks (∧ ⊢ ∀ ℕ ⟨⟩ ✓ ...). */
-static Font g_fonts[3]; static int g_nfonts = 0;
-/* ASCII, Latin-1, Greek, punctuation, sub/superscripts, letterlike, arrows, math, boxes,
- * geometric shapes, dingbats, ⟨⟩, double-struck */
-static const int RANGES[][2] = {{0x20, 0x7e}, {0xa0, 0xff}, {0x370, 0x3ff}, {0x2000, 0x206f},
-  {0x2070, 0x209f}, {0x2100, 0x214f}, {0x2190, 0x21ff}, {0x2200, 0x22ff}, {0x2500, 0x25ff},
-  {0x2700, 0x27bf}, {0x27e8, 0x27ef}, {0x1d538, 0x1d56b}};
-void ideil_gui_load_font(const char *path, int size) {
-  int n = 0, k = 0; size_t nr = sizeof RANGES / sizeof RANGES[0];
-  for (size_t i = 0; i < nr; i++) n += RANGES[i][1] - RANGES[i][0] + 1;
-  int *cps = malloc(sizeof(int) * n);
-  for (size_t i = 0; i < nr; i++) for (int c = RANGES[i][0]; c <= RANGES[i][1]; c++) cps[k++] = c;
-  const char *paths[] = {path, "/System/Library/Fonts/SFNSMono.ttf",
-    "/System/Library/Fonts/Apple Symbols.ttf", "/Library/Fonts/Arial Unicode.ttf"};
-  for (int i = 0; i < 4 && g_nfonts < 3; i++) {
-    if (paths[i][0] == 0 || !FileExists(paths[i])) continue;
-    if (i == 1 && g_nfonts == 1) continue;  /* a user font replaces SF Mono */
-    Font f = LoadFontEx(paths[i], size * 2, cps, n);  /* 2x atlas, drawn at size: sharper */
-    if (f.glyphCount == 0 || f.texture.id == 0) continue;
-    SetTextureFilter(f.texture, TEXTURE_FILTER_BILINEAR); g_fonts[g_nfonts++] = f;
-  }
-  free(cps);
-  if (g_nfonts == 0) g_fonts[g_nfonts++] = GetFontDefault();
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+static char g_log[1024];
+static void drop_empty_log(void) {
+  struct stat st;
+  fflush(stderr);
+  if (g_log[0] && stat(g_log, &st) == 0 && st.st_size == 0) unlink(g_log);
 }
-/* The first font with a real glyph for `cp` (raylib maps missing glyphs to '?'). */
-Font *ideil_gui_font_for(int cp) {
-  for (int i = 0; i < g_nfonts; i++)
-    if (g_fonts[i].glyphs[GetGlyphIndex(g_fonts[i], cp)].value == cp) return &g_fonts[i];
-  return &g_fonts[0];
-}
-void ideil_gui_unload_fonts(void) {
-  for (int i = 0; i < g_nfonts; i++) if (g_fonts[i].texture.id != GetFontDefault().texture.id) UnloadFont(g_fonts[i]);
+/* Before any Lean code, when stderr is not a terminal (Finder launch) and IDEIL_GUI_STDERR
+ * is unset. */
+static void ideil_gui_log_stderr(void) {
+  const char *t = getenv("TMPDIR");
+  const char *d = t && *t ? t : "/tmp/";
+  snprintf(g_log, sizeof g_log, "%s%sideil-gui-stderr-%d.log", d, d[strlen(d) - 1] == '/' ? "" : "/",
+    (int)getpid());
+  if (freopen(g_log, "a", stderr) == NULL) { g_log[0] = 0; return; }
+  setvbuf(stderr, NULL, _IONBF, 0);
+  atexit(drop_empty_log);
 }
 extern int main(int argc, char **argv);
 static int g_argc; static char **g_argv;
@@ -61,6 +49,7 @@ void ideil_gui_on_main(void (^b)(void)) {
 }
 int ideil_gui_entry(int argc, char **argv) {
   g_argc = argc; g_argv = argv;
+  if (!isatty(2) && getenv("IDEIL_GUI_STDERR") == NULL) ideil_gui_log_stderr();
   pthread_attr_t at; pthread_t t;
   pthread_attr_init(&at);
   pthread_attr_setstacksize(&at, 64u << 20);
