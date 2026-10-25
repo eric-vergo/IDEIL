@@ -40,15 +40,13 @@ def helpLines : Array String := #[
   "Arrows, Home/End     move",
   "PgUp/PgDn            page",
   "Ctrl-Home/Ctrl-End   start/end of file",
-  "Enter                new line",
-  "Tab                  insert two spaces",
+  "Enter / Tab          new line / two spaces",
   "Backspace/Delete     delete",
   "Ctrl-S               save",
   "Ctrl-Q               quit",
   "Ctrl-Z / Ctrl-Y      undo / redo",
-  "Ctrl-L               redraw",
   "Ctrl-G               toggle goals pane",
-  "Ctrl-R               restart the engine",
+  "Ctrl-L / Ctrl-R      redraw / restart the engine",
   "Ctrl-B               lake build (project root)",
   "Ctrl-E / F8          next build error",
   "F1 / Ctrl-H          toggle this help",
@@ -69,6 +67,7 @@ def helpLinesCompact : Array String := #[
   "Ctrl-Z undo    Ctrl-Y redo",
   "Ctrl-L redraw  Ctrl-G goals",
   "Ctrl-R restart the engine",
+  "Ctrl-B build   Ctrl-E next err",
   "F1 / Ctrl-H    toggle help"]
 
 private def padLeft (s : String) (n : Nat) : String :=
