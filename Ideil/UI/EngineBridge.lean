@@ -90,6 +90,14 @@ def hasEval (text : String) : Bool :=
 def evalWarnMessage : String :=
   "#eval runs inside the editor; a runaway #eval cannot be stopped by Ctrl-R (IDEIL_EVAL_GUARD=external for the old behaviour)"
 
+/-- F1a (QA5-17): the embedded engine may import at most this many headers in one process
+(`IDEIL_EMBEDDED_MAX_IMPORTS`, default 4, 0 = no limit): every header change, tab switch to
+another file and restart re-imports, and imported environments are never freed. -/
+def maxImports : IO Nat := return ((← IO.getEnv "IDEIL_EMBEDDED_MAX_IMPORTS").bind String.toNat?).getD 4
+
+def importGuardMessage (n : Nat) : String :=
+  s!"Imports loaded {n} times (memory is not freed): using the external engine (IDEIL_EMBEDDED_MAX_IMPORTS)"
+
 /--
 Engine guards for the embedded engine (docs/decisions/WP-08-eval-guard.md,
 WP-08-memory-guard.md, WP2-C-eval-guard-default.md), used by both mains and on every tab
@@ -102,6 +110,9 @@ message for the message line.
 -/
 def guardEngine (name : String) (path : System.FilePath) : IO (String × String) := do
   if name != "embedded" then return (name, "")
+  let maxI ← maxImports
+  let n ← Ideil.Engine.Embedded.importCount.get
+  if maxI > 0 && n ≥ maxI then return ("external", importGuardMessage n)
   let text ← try Ideil.Rt.IO.readFile path catch _ => pure ""
   let maxLines := ((← IO.getEnv "IDEIL_EMBEDDED_MAX_LINES").bind String.toNat?).getD 10000
   let lines := (text.splitOn "\n").length - (if text.endsWith "\n" then 1 else 0)
@@ -605,9 +616,19 @@ def isUnder (root p : System.FilePath) : IO Bool := do
   let under (r q : System.FilePath) := q == r || q.toString.startsWith (r.toString ++ "/")
   return under root p || under (← realOr root) (← realOr p)
 
+/-- F1a (QA5-02): a definition target is opened read-only (no engine, no recovery copy, no
+edits) when it is outside the workspace root `root` or below a `.lake` directory inside it
+(Lake dependencies such as Mathlib in `.lake/packages`, build outputs): library sources are
+not the user's code. A plain path test; `uiLocation` also tries the `realPath` spellings. -/
+def readOnlyTarget (root p : System.FilePath) : Bool :=
+  let r := root.toString
+  if p.toString == r then false else
+  if !p.toString.startsWith (r ++ "/") then true else
+  ((p.toString.drop (r.length + 1)).toString.splitOn "/").any (· == ".lake")
+
 /-- A definition target for the UI: the document's own path for this file (so the reducer
 compares tab paths directly), read-only when outside the workspace root (`Project.find?`, else
-the document's directory). -/
+the document's directory) or inside one of its `.lake` directories (`readOnlyTarget`). -/
 def uiLocation (docPath : System.FilePath) (l : Engine.Location) : IO UILocation := do
   let module? := l.module?.map toString
   let selection := uiRange l.selection
@@ -618,7 +639,9 @@ def uiLocation (docPath : System.FilePath) (l : Engine.Location) : IO UILocation
   let root ← match ← Project.find? docPath with
     | some ws => pure ws.root
     | none => pure (me.parent.getD ".")
-  return { path := l.path, selection, module?, readOnly := !(← isUnder root l.path) }
+  -- writable when either spelling (as given, after `realPath`) is in the root and not in `.lake`
+  let ro := readOnlyTarget root l.path && readOnlyTarget (← realOr root) (← realOr l.path)
+  return { path := l.path, selection, module?, readOnly := ro }
 
 /-- The answer when the engine cannot run the request (external engine): only the outline
 needs one (its box says "Loading symbols…" until then). -/
@@ -698,6 +721,14 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let mut loc ← br.loc.get
   if loc.noEngine then return ← pollNoEngine br s loc
   let mut out : EngineUpdate := {}
+  -- F1a (QA5-17): too many imports in this process; move this tab to the external engine
+  if loc.kind == .embedded && !loc.switchWanted then
+    let maxI ← maxImports
+    let n ← Ideil.Engine.Embedded.importCount.get
+    if maxI > 0 && n > maxI then
+      loc := { loc with kind := .external, switchWanted := true, switchMsg := importGuardMessage n,
+                        label := "" }
+      br.loc.set loc
   -- 0. the active tab changed (WP2-C): open it once no op is in flight
   if loc.switchWanted && !(← br.sh.opBusy.get) then
     let epoch ← br.sh.opEpoch.get

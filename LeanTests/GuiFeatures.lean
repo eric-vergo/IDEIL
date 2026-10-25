@@ -3,6 +3,7 @@ import IdeilGui.Keys
 import IdeilGui.Mouse
 import IdeilGui.Loop
 import IdeilGui.Demo
+import Ideil.UI.EngineBridge
 
 /-! WP2-P8 GUI layer checks on the recording backend, run from `LeanTests/Gui.lean`'s `main`:
 title, close + confirm, clipboard, zoom and HiDPI cells, recovery file, pointer shape, the
@@ -115,6 +116,67 @@ def run (check : Check) : IO Unit := do
   let some _ ← step pb {} sh | check "pointer border step" false ""; return
   let log ← Stub.take pr
   check "pointer: resize-ew over the infoview border" (bx > 0 && log.contains "cursor-shape resize-ew") s!"{bx} {log.filter (·.startsWith "cursor-shape")}"
+  -- 9. F1a QA5-01: raylib motion (kind 5) decodes to `.drag`/`.none`; dropped beside a button
+  -- drag; one event per new cell; a motion then a tick 600 ms later asks for the hover
+  let cw := 10
+  let ch := 20
+  let mv := Mouse.decode cw ch #[(29 : UInt32), 85, 25]
+  check "mouse: motion decodes to drag/none" (mv.size == 1 && mv[0]!.kind == .drag &&
+    mv[0]!.button == .none && mv[0]!.col == 8 && mv[0]!.row == 1) s!"{mv.size}"
+  let dg := Mouse.decode cw ch #[(2 : UInt32), 85, 25, 29, 85, 25]
+  check "mouse: motion dropped during a button drag" (dg.size == 1 && dg[0]!.button == .left) s!"{dg.size}"
+  let m1 := mv[0]!
+  let (k1, l1) := Mouse.dedupMotion none #[m1, m1, { m1 with col := 9 }]
+  let (k2, _) := Mouse.dedupMotion l1 #[{ m1 with col := 9 }]
+  check "mouse: motion once per cell" (k1.size == 2 && k2.size == 0) s!"{k1.size} {k2.size}"
+  let hr ← Stub.new 100 20
+  let hb := Stub.backend hr
+  let hs := stateOf "def double (n : Nat) := n + n" 100 20
+  hr.mouseRef.set #[{ m1 with col := State.textLeft + 5, row := 0 }]
+  let some sh ← step hb {} { st := hs } | check "hover step" false ""; return
+  let (st, _) := State.updateCore sh.st (.tick (sh.st.nowMs + 600))
+  check "mouse: resting pointer asks for the hover (QA5-01)"
+    (sh.st.mouseRest?.isSome && st.navReq?.any (·.kind == .hover)) s!"{sh.st.mouseRest?.isSome}"
+  -- 10. F1a QA5-15: zoom keeps the side panes' pixel width (fewer columns), back on reset
+  let zr ← Stub.new 120 30
+  let zb := Stub.backend zr
+  let zs := { stateOf "z" 120 30 with prefs := { sidebar := true, infoview := true } }
+  let l0 := layout zs
+  zr.events.set #[ctrlKey (.char '='), ctrlKey (.char '=')]
+  let some sh ← step zb {} { st := zs } | check "zoom panes step" false ""; return
+  let l1 := layout sh.st
+  check "zoom: side panes shrink in columns with the editor (QA5-15)"
+    (sh.fontPx == 20 && l1.sidebar.w < l0.sidebar.w && l1.infoview.w < l0.infoview.w &&
+     sh.st.prefs.sidebarWidth == 22 && sh.st.prefs.infoWidth == 32)
+    s!"{l0.sidebar.w}/{l0.infoview.w} -> {l1.sidebar.w}/{l1.infoview.w} {sh.st.cols} {repr sh.st.prefs}"
+  zr.events.set #[ctrlKey (.char '0')]
+  let some sh ← step zb {} sh | check "zoom panes reset" false ""; return
+  check "zoom: reset restores the pane widths" (sh.st.prefs.sidebarWidth == 28 &&
+    sh.st.prefs.infoWidth == 40 && (layout sh.st).sidebar.w == l0.sidebar.w) s!"{repr sh.st.prefs}"
+  -- 11. F1a QA5-02: definition targets in `.lake/` (Lake packages) or outside the root are
+  -- read-only; a dirty read-only tab never gets a recovery copy
+  let root : System.FilePath := "/w/proj"
+  check "read-only: <root>/.lake/packages/mathlib/X.lean (QA5-02)"
+    (EngineBridge.readOnlyTarget root "/w/proj/.lake/packages/mathlib/Mathlib/X.lean" &&
+     EngineBridge.readOnlyTarget root "/w/proj/sub/.lake/build/Y.lean" &&
+     EngineBridge.readOnlyTarget root "/w/other/Z.lean" &&
+     EngineBridge.readOnlyTarget root "/w/projX/Z.lean" &&
+     !EngineBridge.readOnlyTarget root "/w/proj/Proj/A.lean" &&
+     !EngineBridge.readOnlyTarget root "/w/proj/my.lake/A.lean") ""
+  let lib := tmp / "Lib.lean"
+  IO.FS.writeFile lib "def l := 1\n"
+  let ls0 ← initialState #[lib] "" 60 12
+  let ld := ls0.cur
+  let ld' : EditorDoc := { ld with readOnly := true, doc := { ld.doc with dirty := true } }
+  let ls := { ls0 with docs := ls0.docs.set! ls0.active ld' }
+  let rr ← Stub.new 60 12
+  let some _ ← step (Stub.backend rr) {} { st := ls, recoveryMs := 0, recoverDue := some 0 }
+    | check "read-only recovery step" false ""; return
+  check "recovery: never for a read-only tab (QA5-02)" (!(← (recoveryPath lib).pathExists)) ""
+  -- 12. F1a QA5-10: F2 with the external engine refuses before the name prompt
+  let (es, _) := { stateOf "def double := 1" 80 20 with engineLabel := "external ✓" }.renameCmd
+  check "rename: external engine refuses before the prompt (QA5-10)"
+    (es.overlay.isNone && es.message == "Not available with the external engine") es.message
   -- 8. the smoke demo on the stub: keys, title with •, α, close + Ctrl-Q confirm
   let dfile := tmp / "ok.lean"
   IO.FS.writeFile dfile "theorem t : True := by\n  trivial\n"

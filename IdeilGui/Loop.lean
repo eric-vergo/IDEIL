@@ -1,6 +1,7 @@
 import Ideil.UI.App
 import Ideil.UI.KeyMap
 import IdeilGui.Render
+import IdeilGui.Mouse
 
 /-!
 # GUI main loop
@@ -63,14 +64,17 @@ def platformOf (b : Backend) : Platform where
     discard <| b.setFontSize px
     return some (← b.size)
 
-/-- One frame's events: a resize when the cell grid changed, keys, mouse, close button. -/
-def readInput (b : Backend) (sh : Shell) : IO (Array Event) := do
+/-- One frame's events: a resize when the cell grid changed, keys, mouse, close button.
+Pointer motion reaches the reducer once per new cell (`Mouse.dedupMotion`, QA5-01). -/
+def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   let (cols, rows) ← b.size
   let mut evs : Array Event := #[]
   if cols != sh.st.cols || rows != sh.st.rows then evs := evs.push (.resize cols rows)
-  evs := evs ++ (← b.pollInput) ++ (← b.pollMouse).map Event.mouse
+  let (ms, lastMotion) := IdeilGui.Mouse.dedupMotion sh.lastMotion (← b.pollMouse)
+  evs := evs ++ (← b.pollInput) ++ ms.map Event.mouse
   if ← b.shouldClose then evs := evs.push .closeRequest
-  return evs
+  return ({ sh with lastMotion }, evs)
+
 
 /-- Every frame is presented (raylib gathers input in `endFrame`); unchanged cells are not
 redrawn. Before the frame: the title and the pointer shape, when they changed. -/
@@ -100,7 +104,7 @@ def zoomEvents (pf : Platform) (sh : Shell) (evs : Array Event) : IO (Shell × A
     | some px =>
       if px == sh.fontPx then continue
       if let some (c, r) ← pf.setFontSize px then
-        sh := { sh with fontPx := px, prev := none }
+        sh := { zoomPanes sh px with fontPx := px, prev := none }
         out := out ++ #[.app (.fontChanged c r), .resize c r]
   return (sh, out)
 
@@ -108,7 +112,8 @@ def zoomEvents (pf : Platform) (sh : Shell) (evs : Array Event) : IO (Shell × A
 quits. -/
 def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (Option Shell) := do
   let pf := platformOf b
-  let (sh, evs) ← zoomEvents pf sh (← readInput b sh)
+  let (sh, evs) ← readInput b sh
+  let (sh, evs) ← zoomEvents pf sh evs
   tickOnce hooks pf (fun _ => pure evs) (present b) pollMs sh
 
 /-- Frames until quit. -/
