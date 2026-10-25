@@ -1,5 +1,7 @@
 import Ideil.Core.Version
 import Ideil.Lang.Lex
+import Ideil.Edit.AbbrevTable
+import Ideil.Edit.Abbrev
 import Ideil.UI.App
 import Ideil.Engine
 import Ideil.Engine.Embedded.Requests
