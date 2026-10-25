@@ -9,7 +9,7 @@ import Ideil.Project.Setup
 open Ideil.Core Ideil.Term Ideil.UI
 
 def feed (s : State) (ks : List Key) : State × Array Cmd :=
-  ks.foldl (fun (s, cs) k => let (s', c) := update s k; (s', cs ++ c)) (s, #[])
+  ks.foldl (fun (s, cs) k => let (s', c) := updateKey s k; (s', cs ++ c)) (s, #[])
 
 def typeStr (s : State) (t : String) : State := (feed s (t.toList.map Key.char)).1
 
@@ -78,6 +78,49 @@ def main : IO UInt32 := do
   let (d, k3) := ({} : Input.Decoder).feed "\x1b[200~x\ny".toUTF8
   let (_, k4) := d.feed "\x1b[201~z".toUTF8
   check r "paste across chunks" (k3.isEmpty && k4 == #[.paste "x\ny", .char 'z'])
+  -- WP2-A: events with modifiers, SGR mouse, focus, Alt; the key view is unchanged
+  let evs (t : String) : Array Event := (({} : Input.Decoder).feedEvents t.toUTF8).2
+  check r "shift-up: key view" (Input.decodeString "\x1b[1;2A" == #[.up])
+  check r "shift-up: event" (evs "\x1b[1;2A" == #[.key .up { shift := true }])
+  check r "ctrl-end event" (evs "\x1b[1;5F" == #[.key .endKey { ctrl := true }])
+  check r "mouse press" (evs "\x1b[<0;10;5M" ==
+    #[.mouse { kind := .press, button := .left, col := 9, row := 4 }])
+  check r "mouse drag" (evs "\x1b[<32;11;5M" ==
+    #[.mouse { kind := .drag, button := .left, col := 10, row := 4 }])
+  check r "mouse wheel up" (evs "\x1b[<64;1;1M" == #[.mouse { kind := .wheelUp, col := 0, row := 0 }])
+  check r "mouse wheel down" (evs "\x1b[<65;1;1M" == #[.mouse { kind := .wheelDown, col := 0, row := 0 }])
+  check r "mouse release ctrl" (evs "\x1b[<16;3;3m" ==
+    #[.mouse { kind := .release, button := .left, col := 2, row := 2, mods := { ctrl := true } }])
+  check r "mouse key view empty" (Input.decodeString "\x1b[<0;10;5Ma" == #[.char 'a'])
+  check r "shift-tab" (evs "\x1b[Z" == #[.key .tab { shift := true }])
+  check r "alt-x" (evs "\x1bx" == #[.key (.char 'x') { alt := true }] &&
+    Input.decodeString "\x1bx" == #[.char 'x'])
+  check r "focus" (evs "\x1b[I\x1b[O" == #[.focus true, .focus false])
+  check r "ctrl-delete mods" (evs "\x1b[3;5~" == #[.key .delete { ctrl := true }])
+  let (dm, km) := ({} : Input.Decoder).feedEvents "\x1b[<0;1".toUTF8
+  let (_, km2) := dm.feedEvents ";1M".toUTF8
+  check r "mouse across chunks" (km.isEmpty && km2 == #[.mouse { kind := .press, button := .left, col := 0, row := 0 }])
+  check r "base64" (Base64.encode "".toUTF8 == "" && Base64.encode "f".toUTF8 == "Zg==" &&
+    Base64.encode "fo".toUTF8 == "Zm8=" && Base64.encode "foo".toUTF8 == "Zm9v" &&
+    Base64.encode "foobar".toUTF8 == "Zm9vYmFy" && Base64.encode "é".toUTF8 == "w6k=")
+  check r "osc52" (Ansi.osc52 "hi" == "\x1b]52;c;aGk=\x07" && Ansi.osc2 "a\x07b" == "\x1b]2;ab\x07")
+  -- WP2-A: the event reducer
+  let sd0 := typeStr s0 "x"
+  let (sc1, cc1) := update sd0 .closeRequest
+  check r "close on dirty asks" (sc1.mode == .confirmQuit && !cc1.contains .quit)
+  let (_, cc2) := update sc1 .closeRequest
+  check r "second close quits" (cc2 == #[.quit])
+  check r "close on clean quits" ((update s0 .closeRequest).2 == #[.quit])
+  let (sr, cr) := update { sd0 with message := "m" } (.resize 100 30)
+  check r "resize event" (sr.cols == 100 && sr.rows == 30 && cr == #[.redraw] && sr.message == "m")
+  let (st1, ct1) := update { sd0 with message := "m" } (.tick 1234)
+  check r "tick" (st1.nowMs == 1234 && ct1.isEmpty && st1.message == "m")
+  check r "shift-tab inserts nothing" ((update s0 (.key .tab { shift := true })).1.buf.lines == #[""])
+  check r "shift-arrow moves" ((update (typeStr s0 "ab") (.key .left { shift := true })).1.buf.cur.col == 1)
+  check r "ctrl-end event folds" ((update big (.key .endKey { ctrl := true })).1.buf.cur.line == 99)
+  let (sa, _) := update { sd0 with mode := .confirmQuit } (.key (.char 'y') { alt := true })
+  check r "alt-char = esc then char" (sa.mode == .normal && sa.buf.lines == #["xy"])
+  check r "mouse ignored" ((update sd0 (.mouse { kind := .press, col := 1, row := 1 })).2.isEmpty)
   -- view: diagnostics styles
   let diags : Array Diag := #[
     { start := ⟨0, 9⟩, stop := ⟨0, 10⟩, severity := .error, message := "unknown y" },

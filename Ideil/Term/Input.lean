@@ -1,9 +1,17 @@
-/-!
-# Key decoding
+import Ideil.UI.AppMsg
 
-Pure decoder from terminal input bytes to `Key` events. The IO side feeds it
+/-!
+# Input decoding
+
+Pure decoder from terminal input bytes to `Event`s. The IO side feeds it
 chunks; an incomplete trailing sequence is kept in `pending` and flushed
 (as a bare `Esc` etc.) when a read times out with no new bytes.
+
+`Event` carries keys with modifiers (xterm `CSI 1;<m>X` parameters, `CSI Z`,
+`ESC <char>` = Alt), SGR 1006 mouse reports, focus reports (DECSET 1004) and the
+shell's own events (resize, window close, clock tick, async answers). The old
+key-only API (`decodeOne`, `decodeAll`, `Decoder.feed`, `decodeString`) is kept
+through `Event.toKey?`.
 -/
 
 namespace Ideil.Term
@@ -23,6 +31,51 @@ inductive Key where
   | unknown
 deriving Repr, BEq, Inhabited
 
+structure Mods where
+  shift : Bool := false
+  alt   : Bool := false
+  ctrl  : Bool := false
+deriving Repr, BEq, Inhabited
+
+inductive MouseButton | left | middle | right | none deriving Repr, BEq, Inhabited
+
+inductive MouseKind
+  | press | release | drag | wheelUp | wheelDown
+deriving Repr, BEq, Inhabited
+
+structure Mouse where
+  kind : MouseKind
+  button : MouseButton := .none
+  /-- 0-based screen cell. -/
+  col : Nat
+  row : Nat
+  mods : Mods := {}
+  /-- 1 = single, 2 = double, 3 = triple; filled in by the shell from timestamps, not the decoder. -/
+  clicks : Nat := 1
+deriving Repr, BEq, Inhabited
+
+inductive Event where
+  | key (k : Key) (mods : Mods := {})
+  | mouse (m : Mouse)
+  | resize (cols rows : Nat)
+  /-- DECSET 1004 focus report: `CSI I` / `CSI O` (GUI: never). -/
+  | focus (gained : Bool)
+  /-- GUI window close button; confirmed by the reducer like Ctrl-Q. -/
+  | closeRequest
+  /-- Shell clock, once per tick/frame before the input events. -/
+  | tick (nowMs : Nat)
+  /-- Async shell answers. -/
+  | app (m : Ideil.UI.AppMsg)
+deriving Repr, BEq, Inhabited
+
+/-- The key-only view of an event: modifiers are dropped, except that Ctrl+Home/End
+fold into the legacy `ctrlHome`/`ctrlEnd` keys. Non-key events give `none`. -/
+def Event.toKey? : Event → Option Key
+  | .key .home m => some (if m.ctrl then .ctrlHome else .home)
+  | .key .endKey m => some (if m.ctrl then .ctrlEnd else .endKey)
+  | .key k _ => some k
+  | _ => none
+
 namespace Input
 
 /-- Decode bytes as UTF-8, replacing invalid input byte-wise. -/
@@ -31,9 +84,16 @@ def utf8Lossy (bs : List UInt8) : String :=
   | some s => s
   | none => String.ofList (bs.map fun b => if b < 0x80 then Char.ofNat b.toNat else '�')
 
-/-- Outcome of decoding one key from the front of the input. -/
+/-- Outcome of decoding one key (legacy API). -/
 inductive Step where
   | key (k : Key) (rest : List UInt8)
+  | incomplete
+
+/-- Outcome of decoding one event from the front of the input. `skip` consumed
+bytes that mean nothing (e.g. a malformed mouse report). -/
+inductive StepEv where
+  | ev (e : Event) (rest : List UInt8)
+  | skip (rest : List UInt8)
   | incomplete
 
 private def isParam (b : UInt8) : Bool := b ≥ 0x20 && b ≤ 0x3f
@@ -53,26 +113,54 @@ private def findPasteEnd : List UInt8 → List UInt8 → Option (List UInt8 × L
   | acc, b :: rest => findPasteEnd (b :: acc) rest
   | _, [] => none
 
-private def csiKey (params : String) (final : Char) : Key :=
+/-- xterm modifier parameter `m` (1 + bitmask: 1 shift, 2 alt, 4 ctrl). -/
+def modsOfParam (m : Nat) : Mods :=
+  let b := m - 1
+  { shift := b % 2 == 1, alt := (b / 2) % 2 == 1, ctrl := (b / 4) % 2 == 1 }
+
+/-- SGR 1006 mouse report `CSI < b ; x ; y (M|m)`. -/
+def sgrMouse (params : String) (final : Char) : Option Mouse :=
+  match (String.ofList (params.toList.drop 1)).splitOn ";" |>.map String.toNat? with
+  | [some b, some x, some y] =>
+    let mods : Mods := { shift := b &&& 4 != 0, alt := b &&& 8 != 0, ctrl := b &&& 16 != 0 }
+    let button : MouseButton := match b &&& 3 with
+      | 0 => .left | 1 => .middle | 2 => .right | _ => .none
+    let kind : MouseKind :=
+      if b &&& 64 != 0 then (if b &&& 1 == 0 then .wheelUp else .wheelDown)
+      else if final == 'm' then .release
+      else if b &&& 32 != 0 then .drag
+      else .press
+    let button := if b &&& 64 != 0 then .none else button
+    some { kind, button, col := x - 1, row := y - 1, mods }
+  | _ => none
+
+private def csiEvent (params : String) (final : Char) : Option Event :=
+  if params.startsWith "<" then
+    if final == 'M' || final == 'm' then (sgrMouse params final).map .mouse else none
+  else
   let ps := params.splitOn ";"
   let p0 := (ps.headD "").toNat?.getD 1
-  let ctrlMod := ps.length ≥ 2 && ps[1]! == "5"
+  let mods := modsOfParam ((ps.getD 1 "").toNat?.getD 1)
+  let k (key : Key) := some (Event.key key mods)
   match final with
-  | 'A' => .up | 'B' => .down | 'C' => .right | 'D' => .left
-  | 'H' => if ctrlMod then .ctrlHome else .home
-  | 'F' => if ctrlMod then .ctrlEnd else .endKey
+  | 'A' => k .up | 'B' => k .down | 'C' => k .right | 'D' => k .left
+  | 'H' => k .home | 'F' => k .endKey
+  | 'P' => k (.fn 1) | 'Q' => k (.fn 2) | 'R' => k (.fn 3) | 'S' => k (.fn 4)
+  | 'Z' => some (.key .tab { mods with shift := true })
+  | 'I' => if params.isEmpty then some (.focus true) else none
+  | 'O' => if params.isEmpty then some (.focus false) else none
   | '~' =>
     match p0 with
-    | 1 | 7 => if ctrlMod then .ctrlHome else .home
-    | 4 | 8 => if ctrlMod then .ctrlEnd else .endKey
-    | 3 => .delete
-    | 5 => .pageUp
-    | 6 => .pageDown
-    | 11 => .fn 1 | 12 => .fn 2 | 13 => .fn 3 | 14 => .fn 4 | 15 => .fn 5
-    | 17 => .fn 6 | 18 => .fn 7 | 19 => .fn 8 | 20 => .fn 9 | 21 => .fn 10
-    | 23 => .fn 11 | 24 => .fn 12
-    | _ => .unknown
-  | _ => .unknown
+    | 1 | 7 => k .home
+    | 4 | 8 => k .endKey
+    | 3 => k .delete
+    | 5 => k .pageUp
+    | 6 => k .pageDown
+    | 11 => k (.fn 1) | 12 => k (.fn 2) | 13 => k (.fn 3) | 14 => k (.fn 4) | 15 => k (.fn 5)
+    | 17 => k (.fn 6) | 18 => k (.fn 7) | 19 => k (.fn 8) | 20 => k (.fn 9) | 21 => k (.fn 10)
+    | 23 => k (.fn 11) | 24 => k (.fn 12)
+    | _ => some (.key .unknown)
+  | _ => some (.key .unknown)
 
 private def ss3Key (b : UInt8) : Key :=
   match Char.ofNat b.toNat with
@@ -87,52 +175,70 @@ private def utf8Len (b : UInt8) : Nat :=
   if b < 0x80 then 1 else if b &&& 0xe0 == 0xc0 then 2
   else if b &&& 0xf0 == 0xe0 then 3 else if b &&& 0xf8 == 0xf0 then 4 else 1
 
-/-- Decode one key. With `force`, never report `incomplete` (timeout flush). -/
-def decodeOne (force : Bool) : List UInt8 → Step
+/-- Decode one event. With `force`, never report `incomplete` (timeout flush). -/
+def decodeOneEv (force : Bool) : List UInt8 → StepEv
   | [] => .incomplete
   | 0x1b :: rest =>
     match rest with
-    | [] => if force then .key .esc [] else .incomplete
+    | [] => if force then .ev (.key .esc) [] else .incomplete
     | 0x5b :: body =>
       match splitCsi [] body with
-      | none => if force then .key .esc rest else .incomplete
+      | none => if force then .ev (.key .esc) rest else .incomplete
       | some (ps, fin, after) =>
         let params := utf8Lossy ps
         if params == "200" && fin == 0x7e then
           match findPasteEnd [] after with
-          | some (content, after') => .key (.paste (utf8Lossy content)) after'
-          | none => if force then .key (.paste (utf8Lossy after)) [] else .incomplete
-        else .key (csiKey params (Char.ofNat fin.toNat)) after
-    | 0x4f :: b :: after => .key (ss3Key b) after
-    | [0x4f] => if force then .key .esc rest else .incomplete
-    | _ => .key .esc rest  -- Alt+key: report Esc, then the key
+          | some (content, after') => .ev (.key (.paste (utf8Lossy content))) after'
+          | none => if force then .ev (.key (.paste (utf8Lossy after))) [] else .incomplete
+        else match csiEvent params (Char.ofNat fin.toNat) with
+          | some e => .ev e after
+          | none => .skip after
+    | 0x4f :: b :: after => .ev (.key (ss3Key b)) after
+    | [0x4f] => if force then .ev (.key .esc) rest else .incomplete
+    -- Alt+printable arrives as ESC + char (the pty harness pauses after a bare Esc)
+    | b :: after =>
+      if b ≥ 0x20 && b ≤ 0x7e then .ev (.key (.char (Char.ofNat b.toNat)) { alt := true }) after
+      else .ev (.key .esc) rest
   | b :: rest =>
-    if b == 0x0d || b == 0x0a then .key .enter rest
-    else if b == 0x09 then .key .tab rest
-    else if b == 0x7f then .key .backspace rest
-    else if b ≥ 0x01 && b ≤ 0x1a then .key (.ctrl (Char.ofNat (b.toNat + 0x60))) rest
-    else if b < 0x20 then .key .unknown rest
+    if b == 0x0d || b == 0x0a then .ev (.key .enter) rest
+    else if b == 0x09 then .ev (.key .tab) rest
+    else if b == 0x7f then .ev (.key .backspace) rest
+    else if b ≥ 0x01 && b ≤ 0x1a then .ev (.key (.ctrl (Char.ofNat (b.toNat + 0x60)))) rest
+    else if b < 0x20 then .ev (.key .unknown) rest
     else
       let n := utf8Len b
       let all := b :: rest
       if all.length < n then
-        if force then .key .unknown rest else .incomplete
+        if force then .ev (.key .unknown) rest else .incomplete
       else
         match String.fromUTF8? (ByteArray.mk (all.take n).toArray) with
-        | some s => .key (.char (s.toList.headD '�')) (all.drop n)
-        | none => .key .unknown rest
+        | some s => .ev (.key (.char (s.toList.headD '�'))) (all.drop n)
+        | none => .ev (.key .unknown) rest
 
-/-- Decode as many keys as possible; returns keys and the undecoded tail. -/
-def decodeAll (force : Bool) (bs : List UInt8) : Array Key × List UInt8 := Id.run do
-  let mut keys := #[]
+/-- Decode as many events as possible; returns events and the undecoded tail. -/
+def decodeAllEv (force : Bool) (bs : List UInt8) : Array Event × List UInt8 := Id.run do
+  let mut evs := #[]
   let mut cur := bs
   -- every step consumes at least one byte, so `bs.length + 1` steps suffice
   for _ in [0:bs.length + 1] do
     if cur.isEmpty then break
-    match decodeOne force cur with
-    | .key k rest => keys := keys.push k; cur := rest
+    match decodeOneEv force cur with
+    | .ev e rest => evs := evs.push e; cur := rest
+    | .skip rest => cur := rest
     | .incomplete => break
-  return (keys, cur)
+  return (evs, cur)
+
+/-- Decode one key (legacy API): events without a key view are reported as `unknown`. -/
+def decodeOne (force : Bool) (bs : List UInt8) : Step :=
+  match decodeOneEv force bs with
+  | .ev e rest => .key (e.toKey?.getD .unknown) rest
+  | .skip rest => .key .unknown rest
+  | .incomplete => .incomplete
+
+/-- Decode as many keys as possible; returns keys and the undecoded tail. -/
+def decodeAll (force : Bool) (bs : List UInt8) : Array Key × List UInt8 :=
+  let (evs, rest) := decodeAllEv force bs
+  (evs.filterMap Event.toKey?, rest)
 
 /-- Decoder state held by the main loop. -/
 structure Decoder where
@@ -141,19 +247,28 @@ deriving Inhabited
 
 /-- Feed a chunk read from stdin. An empty chunk means the read timed out,
 which flushes any pending partial sequence (e.g. a bare `Esc`). -/
-def Decoder.feed (d : Decoder) (chunk : ByteArray) : Decoder × Array Key :=
+def Decoder.feedEvents (d : Decoder) (chunk : ByteArray) : Decoder × Array Event :=
   if chunk.isEmpty then
     if d.pending.isEmpty then (d, #[])
     else
-      let (ks, rest) := decodeAll true d.pending
-      ({ pending := rest }, ks)
+      let (es, rest) := decodeAllEv true d.pending
+      ({ pending := rest }, es)
   else
-    let (ks, rest) := decodeAll false (d.pending ++ chunk.toList)
-    ({ pending := rest }, ks)
+    let (es, rest) := decodeAllEv false (d.pending ++ chunk.toList)
+    ({ pending := rest }, es)
+
+/-- Key-only `feedEvents`. -/
+def Decoder.feed (d : Decoder) (chunk : ByteArray) : Decoder × Array Key :=
+  let (d, es) := d.feedEvents chunk
+  (d, es.filterMap Event.toKey?)
 
 /-- Convenience for tests: decode a string's UTF-8 bytes completely. -/
 def decodeString (s : String) : Array Key :=
   (decodeAll true s.toUTF8.toList).1
+
+/-- Same, as events. -/
+def decodeStringEv (s : String) : Array Event :=
+  (decodeAllEv true s.toUTF8.toList).1
 
 end Input
 

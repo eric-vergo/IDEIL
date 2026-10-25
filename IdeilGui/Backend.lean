@@ -5,7 +5,7 @@ import Ideil.Term.Input
 # GUI backend interface (WP-14)
 
 A backend draws a grid of fixed-size character cells into a window and reports
-keys. `IdeilGui.Render` turns a `Screen` (or the diff between two) into calls on
+keys and mouse events, and gives access to the clipboard and the window title. `IdeilGui.Render` turns a `Screen` (or the diff between two) into calls on
 it; `IdeilGui.Stub` records the calls for tests; `IdeilGui.Raylib` is the real
 window (macOS, `ideil-gui` only).
 
@@ -31,10 +31,19 @@ structure Backend where
   endFrame : IO Unit
   /-- Keys since the last call, in the terminal UI's `Key` vocabulary. -/
   pollEvents : IO (Array Key)
-  /-- The user closed the window. -/
+  /-- The user clicked the window's close button (edge-triggered: once per click). -/
   shouldClose : IO Bool
   /-- Current size in cells, `(cols, rows)`. -/
   size : IO (Nat × Nat)
   shutdown : IO Unit
+  /-- Keys since the last call, with modifiers. What the loop reads. -/
+  pollInput : IO (Array Event) := do return (← pollEvents).map (Event.key · {})
+  /-- Mouse events since the last call, in cells. -/
+  pollMouse : IO (Array Mouse) := pure #[]
+  /-- The system clipboard; `none` when empty or unavailable. -/
+  getClipboard : IO (Option String) := pure none
+  setClipboard : String → IO Unit := fun _ => pure ()
+  /-- Window title. -/
+  setTitle : String → IO Unit := fun _ => pure ()
 
 end IdeilGui

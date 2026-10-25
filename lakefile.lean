@@ -115,10 +115,18 @@ target ideil_gui_main_o pkg : System.FilePath := do
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_main.c"
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← raylibPrefix) ++ "/include"] "cc"
 
+/-- Mouse, clipboard, window title and DPI scale (WP2-A); same build flags as `ideil_gui_o`. -/
+target ideil_gui_input_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_input.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_input.c"
+  let rl ← raylibPrefix
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString,
+    "-I", rl ++ "/include"] "cc"
+
 lean_exe «ideil-gui» where
   root := `IdeilGui.Main
   supportInterpreter := true
-  moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o]
+  moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o]
   -- `-e`: start at the trampoline in c/ideil_gui_main.c (see docs/decisions/WP-14-main-thread.md)
   moreLinkArgs := run_io do
     let rl ← raylibPrefix

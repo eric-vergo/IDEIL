@@ -1,12 +1,13 @@
 import Ideil.Term.Input
 
 /-!
-# raylib input events → `Key`
+# raylib input events → `Event`
 
 `c/ideil_gui.c` packs each input event into a `UInt32`:
 - bit 30 set: a character event (`GetCharPressed`), codepoint in bits 0..20;
 - otherwise a key event (`GetKeyPressed` / key repeat), raylib `KeyboardKey` in bits 0..15.
-Bit 24: Ctrl or Cmd was held; bit 25: Shift was held. Pure, so the stub tests cover it.
+Bit 24: Ctrl or Cmd was held; bit 25: Shift was held; bit 26: Alt (Option) was held.
+Pure, so the stub tests cover it.
 -/
 
 namespace IdeilGui.Keys
@@ -16,6 +17,7 @@ open Ideil.Term
 def charBit : UInt32 := 0x40000000
 def ctrlBit : UInt32 := 0x1000000
 def shiftBit : UInt32 := 0x2000000
+def altBit : UInt32 := 0x4000000
 
 /-- raylib `KeyboardKey` → `Key` for the non-printable keys; `ctrl` = Ctrl or Cmd held. -/
 def ofKeyCode (code : Nat) (ctrl : Bool) : Option Key :=
@@ -39,17 +41,23 @@ def ofKeyCode (code : Nat) (ctrl : Bool) : Option Key :=
     else if ctrl && 65 ≤ code && code ≤ 90 then some (.ctrl (Char.ofNat (code + 32)))
     else none
 
-/-- Decode one frame's events. Character events while Ctrl/Cmd is held are dropped:
-the key event already produced `.ctrl c`. -/
-def decode (evs : Array UInt32) : Array Key := Id.run do
-  let mut out : Array Key := #[]
+/-- Decode one frame's events with their modifiers. Character events while Ctrl/Cmd is
+held are dropped: the key event already produced `.ctrl c`. Characters never carry
+`alt`: on macOS Option composes characters (Option-x is `≈`), which are text. -/
+def decodeEvents (evs : Array UInt32) : Array Event := Id.run do
+  let mut out : Array Event := #[]
   for e in evs do
     let ctrl := e &&& ctrlBit != 0
+    let mods : Mods := { ctrl, shift := e &&& shiftBit != 0, alt := e &&& altBit != 0 }
     if e &&& charBit != 0 then
       let cp := (e &&& 0x1FFFFF).toNat
-      if !ctrl && cp ≥ 0x20 && cp != 0x7f then out := out.push (.char (Char.ofNat cp))
+      if !ctrl && cp ≥ 0x20 && cp != 0x7f then
+        out := out.push (.key (.char (Char.ofNat cp)) { mods with alt := false })
     else if let some k := ofKeyCode (e &&& 0xFFFF).toNat ctrl then
-      out := out.push k
+      out := out.push (.key k mods)
   return out
+
+/-- Key-only view of `decodeEvents`. -/
+def decode (evs : Array UInt32) : Array Key := (decodeEvents evs).filterMap Event.toKey?
 
 end IdeilGui.Keys

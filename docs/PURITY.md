@@ -48,7 +48,7 @@ Non-Lean components we depend on but did not write (accepted tradeoffs, see docs
 | File | Hits | Sites | Why it stays (for now) |
 |---|---|---|---|
 | `Ideil/Engine/External.lean` | 8 | `IO.Process.spawn` of `lean --server`, `IO.Process.Child`, `IO.FS.Stream`/`Handle` for the LSP pipes | The toolchain's LSP framing (`IO.FS.Stream.readLspMessage`/`writeLspMessage`, reused per the plan) is typed on `IO.FS.Stream`; moving needs an `Fd → IO.FS.Stream` adapter, and WP-08 is changing crash handling around this child in parallel. See `docs/decisions/WP-09-external-io.md`. |
-| `Ideil/UI/App.lean` | 2 | `IO.FS.Stream` parameter type for the terminal's stdin/stdout | Terminal I/O goes through the runtime's stdin/stdout streams set up by `c/ideil_term.c`'s raw mode; replacing them is a terminal-layer change (WP-08 owns `Ideil/UI/*` tonight). |
+| `Ideil/UI/App.lean` | 1 | `IO.FS.Stream` parameter type for the terminal's stdout (`tuiPlatform`) | Terminal I/O goes through the runtime's stdin/stdout streams set up by `c/ideil_term.c`'s raw mode; replacing them is a terminal-layer change (WP-08 owns `Ideil/UI/*` tonight). |
 | `Ideil/Term/Ansi.lean` | 1 | `IO.FS.Stream` parameter of `write` | Same: the terminal output stream. |
 | `Ideil/UI/EngineBridge.lean` | 2 | `IO.FS.realPath` (same-file check for build errors) | `realpath(3)` is not in the shim; adding it would put `c/ideil_sys.c` over 100 lines. Follow-up: a second shim file or a Lean symlink resolver over `readlink`. |
 | `Ideil/Engine/Types.lean` | 1 | `IO.FS.realPath` (file URI) | Same as above. |
@@ -95,14 +95,15 @@ the native code is compared against.
 WP-14 GUI slice. `IdeilGui/` (Backend, Render, Stub, Keys, Loop, Raylib, Main; 488 lines) is Lean: the
 backend interface, `Screen` diff → draw calls with style-run batching, the recording stub,
 raylib key-code → `Key` mapping, colour resolution, and the editor loop. The C below is linked
-only into `ideil-gui` (not a default target, never into `ideil`); both files are wrapped in
+only into `ideil-gui` (not a default target, never into `ideil`); all three files are wrapped in
 `#ifdef __APPLE__`, so on Linux they compile to empty objects and need no raylib headers.
 Line counts are total lines, code lines (no comments, no blanks) in parentheses.
 
 | File | Lines | Functions | Why C | Replaceable by |
 |---|---|---|---|---|
-| c/ideil_gui.c | 94 (89) | ideil_gui_init, _begin, _run, _cursor, _end, _poll, _should_close, _size, _shot, _close | raylib is a C API taking structs by value (`Font`, `Color`, `Vector2`, `RenderTexture2D`), which Lean's `@[extern]` cannot pass; each call must also be marshalled to the main thread with a block | a Lean struct-by-value FFI, or a Lean Cocoa/Metal binding (out of scope) |
+| c/ideil_gui.c | 94 (89) | ideil_gui_init, _begin, _run, _cursor, _end, _poll (Ctrl/Cmd, Shift, Alt bits 24-26), _should_close, _size, _shot, _close | raylib is a C API taking structs by value (`Font`, `Color`, `Vector2`, `RenderTexture2D`), which Lean's `@[extern]` cannot pass; each call must also be marshalled to the main thread with a block | a Lean struct-by-value FFI, or a Lean Cocoa/Metal binding (out of scope) |
 | c/ideil_gui_main.c | 79 (67) | ideil_gui_entry (process entry, `-Wl,-e`), ideil_gui_on_main, ideil_gui_load_font, ideil_gui_font_for, ideil_gui_unload_fonts; static run_lean_main | Cocoa needs the process main thread, but Lean 4.35's `lean_run_main` always moves the Lean `main` to a new thread (docs/decisions/WP-14-main-thread.md); the entry point and the job hand-off have to exist before any Lean code runs. Font loading takes `Font` by value | a runtime option to keep `main` on the main thread |
+| c/ideil_gui_input.c | 55 (47) | ideil_gui_mouse, _clipboard_get, _clipboard_set, _set_title, _dpi_scale; static push3 (WP2-A) | raylib's mouse, clipboard, title and DPI calls must run on the main thread through `MAIN(...)` blocks, and `GetMousePosition`/`GetWindowScaleDPI` return `Vector2` by value; decoding (pixels → cells, kinds, modifiers) is Lean in `IdeilGui.Mouse` | a Lean struct-by-value FFI, or a Lean Cocoa binding (out of scope) |
 
 External library: raylib 6.2 (Homebrew `libraylib.dylib`, which brings in GLFW and the Cocoa,
 IOKit, CoreVideo and OpenGL frameworks), for `ideil-gui` only. System fonts used at run time:

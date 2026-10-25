@@ -43,17 +43,19 @@ def demoKeys : Array Key :=
   #[.ctrlHome, .down, .endKey, .ctrl 'g']
 
 /-- Wrap `b` for unattended runs: inject `keys` at frame 30, save the canvas to `shot?`
-after `shotMs`, and close after `quitMs` (0 = never). Real input still flows. -/
+after `shotMs`, and press the close button every frame after `quitMs` (0 = never): the
+first press asks (the demo leaves the buffer dirty), the next one confirms. Real input
+still flows. -/
 def scripted (b : Backend) (keys : Array Key) (shot? : Option String) (shotMs quitMs : Nat) :
     IO Backend := do
   let frames ← IO.mkRef 0
   let t0 ← IO.monoMsNow
   let shotDone ← IO.mkRef false
   return { b with
-    pollEvents := do
+    pollInput := do
       let n ← frames.modifyGet fun n => (n, n + 1)
-      let real ← b.pollEvents
-      return if n == 30 then keys ++ real else real
+      let real ← b.pollInput
+      return if n == 30 then keys.map (Event.key · {}) ++ real else real
     endFrame := do
       b.endFrame
       if let some p := shot? then
