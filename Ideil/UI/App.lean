@@ -236,7 +236,8 @@ def tickOnce (hooks : Hooks) (pf : Platform) (readInput : Shell → IO (Array Ev
   let sh ← applyEvents hooks pf sh (← readInput sh)
   if sh.quit then return none
   let sh ← afterTick hooks pf sh pollMs
-  return some (← present sh)
+  -- P3: lex the visible rows, bracket pair, semantic overlay (the only place that lexes)
+  return some (← present { sh with st := sh.st.prepareFrame })
 
 /-- Iterate `tickOnce` until quit. A `repeat` loop, so a long session does not grow the stack. -/
 def runWith (hooks : Hooks) (pf : Platform) (initial : State) (readInput : Shell → IO (Array Event))
@@ -274,6 +275,8 @@ def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String
   let caps ← Ansi.Caps.detect
   let (cols, rows) ← termSize
   let st ← initialState paths startMsg cols rows
+  -- P3: hand-picked token colours on a 16-colour terminal (quantised Dark+ is mostly grey)
+  let st := if caps.has256 then st else { st with theme := Theme.dark16 }
   hooks.onOpen st
   Raw.enableRaw
   try

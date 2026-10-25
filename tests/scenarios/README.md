@@ -25,6 +25,7 @@ where noted.
 | `expect <regex>` / `expect_not <regex>` | wait until the whole screen matches / stops matching (Python `re`) |
 | `expect_row <n> <regex>` | wait until row n (negative = from the bottom, -1 = status bar) matches; trailing blanks stripped, so `$` works |
 | `resize <cols> <rows>` | resize, then wait 400 ms (one app tick, so the next resize is seen separately) |
+| `expect_cell <row> <col> <attr>=<value>...` | wait until a cell's pyte attributes match; attrs `data fg bg bold underscore reverse` (row < 0 from the bottom): `expect_cell 0 6 fg=blue bold=True`; 16-colour names (`brown` is ANSI 33), hex for truecolour (`fg=569cd6`) |
 | `shot <name>` | text dump to `tests/pty/shots/<name>.txt` (PNG screenshots: `tests/harness`) |
 | `assert_file <path> <content>` | exact file bytes (UTF-8), escapes decoded, retried until `timeout` |
 | `assert_no_file <path>` | the file does not exist |

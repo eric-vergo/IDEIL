@@ -35,7 +35,8 @@ def edit (s : State) (f : Buffer → Buffer) (kind : EditKind := .other) : State
   let kind := if delta != 0 then .other else kind
   let now := s.nowMs
   (s.modifyDoc fun d => { d with buf := b, undo := d.undo.recordGrouped d.buf b.cur kind now,
-                                 doc := { d.doc with dirty := true }, diagnostics, anchor := none },
+                                 doc := { d.doc with dirty := true }, diagnostics, anchor := none,
+                                 hl := d.hl.invalidateFrom b.lines },  -- P3: lexer cache
    #[.docChanged])
 
 /-- An inserting edit: replaces the selection first (one undo step). -/

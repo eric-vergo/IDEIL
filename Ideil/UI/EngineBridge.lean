@@ -202,6 +202,12 @@ structure Shared where
   project : IO.Ref (Option Project.ProjectInfo)
   /-- Current or last `lake build` (WP-05). -/
   build : IO.Ref (Option Project.Run)
+  -- P3 begin
+  /-- A `semanticTokens` request is in flight (single-flight, like `goalsBusy`). -/
+  semBusy : IO.Ref Bool
+  /-- Last answer: the op epoch and the line texts it was asked for, and the tokens. -/
+  semAnswer : IO.Ref (Option (Nat × Array String × Option Engine.Tokens))
+  -- P3 end
 
 /-- State only touched by the UI thread. -/
 structure Local where
@@ -250,6 +256,13 @@ structure Local where
   projectWarning : Bool := false
   /-- WP-05: last build output sent (line count, finished, elapsed tenths). -/
   buildSent : Option (Nat × Bool × Nat) := none
+  -- P3 begin
+  /-- Lines of the text last handed to the engine (`openDoc` / `update` / restart): the text
+  semantic tokens describe, kept with them for the per-line stale check. -/
+  sentLines : Array String := #[]
+  /-- When the last semantic-tokens request went out (ms). -/
+  lastSemMs : Nat := 0
+  -- P3 end
 
 structure Bridge where
   cfg : Config
@@ -320,7 +333,9 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     routeBusy := ← IO.mkRef false
     routeAnswer := ← IO.mkRef none
     project := ← IO.mkRef none
-    build := ← IO.mkRef none }
+    build := ← IO.mkRef none
+    semBusy := ← IO.mkRef false
+    semAnswer := ← IO.mkRef none }
   return { cfg, sh, loc := ← IO.mkRef { path, kind := cfg.kind } }
 
 /-- A tab without an engine: read-only (go-to-definition targets) or unreadable. -/
@@ -332,7 +347,8 @@ def onOpen (br : Bridge) (s : State) : IO Unit := do
     br.loc.modify fun l => { l with path, noEngine := true, noEngineShown := false }
     return
   let (kind, _) ← kindFor br.cfg path
-  br.loc.modify fun l => { l with busySinceMs := 0, label := "", path, kind, noEngine := false }
+  br.loc.modify fun l => { l with busySinceMs := 0, label := "", path, kind, noEngine := false,
+                                  sentLines := s.buf.lines }
   runOp br (openOp br kind path (stateText s))
 
 /-- The active tab changed (WP2-C): reset the per-document state and ask `poll` to open the
@@ -481,6 +497,37 @@ private def startGoals (br : Bridge) (eng : Engine.Engine) (id : Nat) (p : Pos) 
     finally
       br.sh.goalsBusy.set false
 
+-- P3 begin
+/-- Engine token kind → lexer overlay kind. -/
+def semKindOf : Engine.TokenKind → Ideil.Lang.Lex.SemKind
+  | .keyword => .keyword
+  | .variable => .variable
+  | .property => .property
+  | .function => .function
+  | .sorryLike => .sorryLike
+  | .other => .other
+
+/-- Engine tokens grouped per line, paired with the line texts they were computed for. -/
+def semLinesOf (t : Engine.Tokens) (lines : Array String) : SemLines := Id.run do
+  let mut per : Array (Array Ideil.Lang.Lex.SemTok) := Array.replicate lines.size #[]
+  for tk in t.tokens do
+    if tk.line < per.size then
+      per := per.modify tk.line (·.push ⟨tk.col, tk.len, semKindOf tk.kind⟩)
+  return { toks := per, text := lines, version := t.version, complete := t.complete }
+
+/-- Ask for the semantic tokens of the finished prefix in a background task (single-flight). -/
+private def startSemTokens (br : Bridge) (eng : Engine.Engine) (epoch : Nat)
+    (lines : Array String) : IO Unit := do
+  br.sh.semBusy.set true
+  let _ ← IO.asTask (prio := .dedicated) do
+    try
+      br.sh.semAnswer.set (some (epoch, lines, ← eng.semanticTokens))
+    catch _ =>
+      br.sh.semAnswer.set (some (epoch, lines, none))
+    finally
+      br.sh.semBusy.set false
+-- P3 end
+
 /-- `poll` for a tab without an engine: say so once. -/
 def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdate) := do
   if loc.noEngineShown then return #[]
@@ -499,7 +546,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- 0. the active tab changed (WP2-C): open it once no op is in flight
   if loc.switchWanted && !(← br.sh.opBusy.get) then
     let epoch ← br.sh.opEpoch.get
-    loc := { loc with switchWanted := false, pending := none, version := 0, switchEpoch := epoch + 1 }
+    loc := { loc with switchWanted := false, pending := none, version := 0, switchEpoch := epoch + 1,
+                      sentLines := s.buf.lines }
     if !loc.switchMsg.isEmpty then out := { out with message := some loc.switchMsg }
     runOp br (switchOp br loc.kind loc.path (stateText s))
   let switching := loc.switchWanted || (← br.sh.opEpoch.get) < loc.switchEpoch
@@ -511,7 +559,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       let v := loc.version + 1
       -- `shownError` stays: the old error is still in the refs until the restart
       -- op clears it, and must not be re-announced as a new one (QA1-10)
-      loc := { loc with restartAt := none, pending := none, version := v }
+      loc := { loc with restartAt := none, pending := none, version := v, sentLines := s.buf.lines }
       let text := stateText s
       runOp br fun eng? => do
         match eng? with
@@ -525,7 +573,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if let some eng := eng? then
       if now - loc.lastEditMs ≥ cfg.debounceMs && !(← br.sh.opBusy.get) && !switching then
         let v := loc.version + 1
-        loc := { loc with pending := none, version := v }
+        loc := { loc with pending := none, version := v, sentLines := buf.lines }
         let text := textOf buf fnl
         runOp br fun _ => eng.update v text
   -- 3. status, errors, label
@@ -574,6 +622,12 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       if finished || ds != loc.lastDiags then
         loc := { loc with lastDiags := ds }
         out := { out with diagnostics := some ((ds ++ loc.kernelDiags).map convertDiag) }
+    -- 4a. semantic tokens (P3): on the idle transition and every `progressiveAfterMs` while
+    -- busy; only when the engine holds `sentLines` (no op in flight), single-flight
+    let semDue := finished || (busy && now - loc.lastSemMs ≥ cfg.progressiveAfterMs)
+    if semDue && err.isNone && !opBusy && !(← br.sh.semBusy.get) then
+      loc := { loc with lastSemMs := now }
+      startSemTokens br eng (← br.sh.opEpoch.get) loc.sentLines
     -- 4b. kernel checks (WP-07), embedded engine only
     if finished && err.isNone && loc.kind == .embedded then
       if !loc.openCheckDone then
@@ -589,6 +643,11 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if quiet && loc.routeWanted && !(← br.sh.routeBusy.get) then
       loc := { loc with routeWanted := false }
       startRoute br eng (← br.sh.opEpoch.get)
+  if let some (epoch, lines, toks?) ← br.sh.semAnswer.swap none then
+    -- an answer from before the latest op (edit, restart, switch) is dropped
+    if epoch == (← br.sh.opEpoch.get) && !switching then
+      if let some toks := toks? then
+        out := { out with semTokens := some (semLinesOf toks lines) }
   if let some label ← br.sh.checkAnswer.swap none then
     out := { out with checkLabel := some label }
   if let some (epoch, o) ← br.sh.routeAnswer.swap none then
@@ -632,7 +691,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       startGoals br eng id s.buf.cur
   br.loc.set loc
   let empty := out.engineLabel.isNone && out.diagnostics.isNone && out.goalsText.isNone &&
-    out.message.isNone && out.kernelLabel.isNone && out.checkLabel.isNone && out.build.isNone
+    out.message.isNone && out.kernelLabel.isNone && out.checkLabel.isNone && out.build.isNone &&
+    out.semTokens.isNone
   -- the document these answers are for: the reducer drops doc-level fields for another tab
   return if empty then #[] else #[{ out with path := some loc.path }]
 

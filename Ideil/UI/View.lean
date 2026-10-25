@@ -119,8 +119,22 @@ def statusText (s : State) : String :=
   let help := " | F1 help"
   if base.length + help.length ≤ s.cols then base ++ help else base
 
+/-- Whether `(line, col)` lies in the half-open range `[a, b)`. -/
+@[inline] private def inRange (a b : Pos) (line col : Nat) : Bool :=
+  let p : Pos := ⟨line, col⟩
+  decide (a ≤ p) && decide (p < b)
+
 /-- One editor row `r` (0-based inside the text area): line number and marker in the gutter,
-then the visible slice of the line with diagnostic styles. -/
+then the visible slice of the line, styled as a layered pass (`docs/plan2/editor.md` §1, later
+layers win):
+
+1. base (`theme.editor`), 2. current line bg, 3. lexer kind (`theme.token`), 4. semantic
+overlay (already merged into the frame spans by `State.prepareFrame`), 5. trailing whitespace
+bg (not on the cursor line), 6. selection bg, 7. find matches (`State.findMatches?`, P4),
+8. matching bracket pair (bold + bg), 9. pending abbreviation underline (`State.pendingAbbrev?`,
+P2b), 10. diagnostics: underline, and error/warning set the fg to the `std` severity colour
+(info keeps a token fg). Without frame data (no `prepareFrame` since the last edit) layers 3-4
+are skipped. -/
 private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Screen := Id.run do
   let line := s.scrollLine + r
   if line ≥ s.buf.lineCount then return scr
@@ -141,12 +155,20 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
   let lineText := s.buf.getLine line
   let right := l.text.x + w
   let chars := lineText.toList.drop s.scrollCol
-  -- the cursor line's background (default in the terminal theme: nothing changes)
+  -- layer 2: the cursor line's background (default in the terminal theme: nothing changes)
   let onCur := line == cur.line && th.currentLineBg != .default
   let base : Style := if onCur then { th.editor with bg := th.currentLineBg } else th.editor
   if onCur then
     scr := scr.fill y l.text.x w { ch := ' ', style := base }
-  -- selected columns of this line: [selFrom, selTo); a selected line break shows as one cell
+  -- layers 3-4: lexer spans with the semantic overlay (frame data from `prepareFrame`)
+  let spans : Array Ideil.Lang.Lex.Span := (s.cur.hl.spansFor? line).getD #[]
+  let mut si := 0
+  -- layer 5: trailing whitespace from column `trail` (not on the cursor line)
+  let len := lineText.length
+  let trail := if line == cur.line then len + 1
+    else len - (lineText.toList.reverse.takeWhile fun c => c == ' ' || c == '\t').length
+  -- layer 6: selected columns of this line: [selFrom, selTo); a selected line break shows as
+  -- one cell
   let (selFrom, selTo) : Nat × Nat := match s.selection? with
     | some (a, b) =>
       if line < a.line || line > b.line then (0, 0) else
@@ -155,18 +177,60 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
       (from_, to_)
     | none => (0, 0)
   let selBg := th.selection.bg
+  -- layer 7: find matches touching this line
+  let finds := match s.findMatches? with
+    | some ms => ms.filter fun (ab : Pos × Pos) => ab.1.line ≤ line && line ≤ ab.2.line
+    | none => #[]
+  let findCur := s.findCurrent?
+  -- layer 8: bracket pair cells on this line
+  let brackets : Array Nat := match s.cur.hl.bracket? with
+    | some (a, b) =>
+      (if a.line == line then #[a.col] else #[]) ++ (if b.line == line then #[b.col] else #[])
+    | none => #[]
+  -- layer 9: pending abbreviation
+  let abbrev? := s.pendingAbbrev?.bind fun (p, n) =>
+    if p.line == line then some (p.col, p.col + n) else none
   let mut col := s.scrollCol
   let mut x := l.text.x
   for ch in chars do
     if x ≥ right then break
     let mut style : Style := base
-    -- most severe first, so the first covering diagnostic wins (its fg colour stays `std`)
-    for d in diags do
-      if d.covers line col then
-        style := { th.diag d.severity with bg := base.bg }
-        break
+    -- 3-4: token colour
+    while h : si < spans.size do
+      if spans[si].stop ≤ col then si := si + 1 else break
+    if h : si < spans.size then
+      let sp := spans[si]
+      if sp.start ≤ col then
+        let t := th.token sp.kind
+        style := { style with fg := if t.fg == .default then style.fg else t.fg,
+                              bold := style.bold || t.bold, italic := style.italic || t.italic }
+    -- 5
+    if col ≥ trail then style := { style with bg := th.trailingWsBg }
+    -- 6
     if selFrom ≤ col && col < selTo then
       style := { style with bg := selBg, reverse := th.selection.reverse }
+    -- 7
+    if finds.any (fun (a, b) => inRange a b line col) then
+      style := match findCur with
+        | some (a, b) =>
+          if inRange a b line col then { style with bg := th.findCurrentBg }
+          else { style with bg := th.findMatchBg }
+        | none => { style with bg := th.findMatchBg }
+    -- 8
+    if brackets.contains col then style := { style with bold := true, bg := th.bracketMatchBg }
+    -- 9
+    if let some (a, b) := abbrev? then
+      if a ≤ col && col < b then style := { style with underline := true, fg := th.abbrevFg }
+    -- 10: diagnostics last, most severe first (the first covering one wins); error and
+    -- warning keep today's `std` fg, info keeps a token colour
+    for d in diags do
+      if d.covers line col then
+        let ds := th.diag d.severity
+        let fg := match d.severity with
+          | .info => if style.fg == base.fg then ds.fg else style.fg
+          | _ => ds.fg
+        style := { style with fg, underline := ds.underline || style.underline }
+        break
     let ch := if ch.toNat < 0x20 || ch.toNat == 0x7f then ' ' else ch
     -- x advances by the cell width (WP2-D): a wide glyph and its continuation share the
     -- style (so an underline covers both), a zero-width mark is dropped, a wide glyph

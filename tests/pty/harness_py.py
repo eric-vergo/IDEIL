@@ -467,6 +467,34 @@ class Scenario:
                      is not None,
                      "row %s =~ %r" % (n, rx), self.timeout)
 
+    CELL_ATTRS = ("data", "fg", "bg", "bold", "underscore", "reverse")
+
+    def do_expect_cell(self, arg):
+        """expect_cell <row> <col> <attr>=<value> [...]; attr is one of pyte's
+        data fg bg bold underscore reverse (e.g. `expect_cell 0 6 fg=blue bold=True`).
+        row < 0 counts from the bottom. Waits until every attribute matches."""
+        parts = arg.split()
+        if len(parts) < 3:
+            raise AssertionError("expect_cell needs <row> <col> <attr>=<value>...")
+        r, c = int(parts[0]), int(parts[1])
+        want = []
+        for kv in parts[2:]:
+            k, _, v = kv.partition("=")
+            if k not in self.CELL_ATTRS:
+                raise AssertionError("expect_cell: unknown attribute %r" % k)
+            want.append((k, v))
+        a = self.need_app()
+
+        def got(x):
+            cell = x.cell(r if r >= 0 else x.rows + r, c)
+            return {k: str(getattr(cell, k)) for k, _ in want}
+
+        try:
+            a.wait_until(lambda x: all(got(x)[k] == v for k, v in want),
+                         "cell (%d, %d) %s" % (r, c, " ".join(parts[2:])), self.timeout)
+        except AssertionError as e:
+            raise AssertionError("%s; got %s" % (e, got(a))) from None
+
     def do_shot(self, arg):
         """shot <name>  (text dump to tests/pty/shots/<name>.txt; PNGs need tests/harness)"""
         self.need_app().dump(arg.strip() or self.name)

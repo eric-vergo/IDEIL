@@ -4,6 +4,7 @@ import Ideil.Core.Document
 import Ideil.UI.BuildPanel
 import Ideil.UI.Layout
 import Ideil.UI.Theme
+import Ideil.UI.Highlight
 import Ideil.UI.AppMsg
 import Ideil.Term.Input
 
@@ -131,6 +132,10 @@ structure EngineUpdate where
   message : Option String := none
   /-- Build output (WP-05); shows the build panel. -/
   build : Option BuildData := none
+  -- P3 begin
+  /-- Semantic tokens of the finished prefix, with the line texts they describe (doc-level). -/
+  semTokens : Option SemLines := none
+  -- P3 end
 deriving Inhabited
 
 /-- One open document (a tab). -/
@@ -150,6 +155,12 @@ structure EditorDoc where
   readOnly : Bool := false
   /-- The last Ctrl-S found the file changed on disk; the next Ctrl-S overwrites it. -/
   overwriteArmed : Bool := false
+  -- P3 begin
+  /-- Lexer cache and frame spans (`State.prepareFrame`). -/
+  hl : HighlightCache := {}
+  /-- Last semantic tokens from the engine (lines whose text changed since are ignored). -/
+  semTokens : Option SemLines := none
+  -- P3 end
 deriving Inhabited
 
 structure State where
@@ -350,7 +361,8 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
   let forActive := match u.path with | some p => p == s.doc.path | none => true
   let s := if forActive then
       s.modifyDoc fun d => { d with diagnostics := u.diagnostics.getD d.diagnostics,
-                                    goalsText := u.goalsText.getD d.goalsText }
+                                    goalsText := u.goalsText.getD d.goalsText,
+                                    semTokens := u.semTokens.orElse fun _ => d.semTokens }
     else s
   { s with
     engineLabel := u.engineLabel.getD s.engineLabel
@@ -442,6 +454,45 @@ def shiftDiags (ds : Array Diag) (o n : Pos) (delta lenDelta : Int) : Array Diag
   if delta == 0 && lenDelta == 0 then ds else
   let mv := mapPos o n delta lenDelta
   ds.map fun d => { d with start := mv d.start, stop := mv d.stop }
+
+-- P3 begin: decorations hooks and the per-frame highlight step
+
+/-- Find matches to highlight (layer 7). P4 fills this from its find state. -/
+def findMatches? (_s : State) : Option (Array (Pos × Pos)) := none
+
+/-- The current find match (layer 7, `findCurrentBg`). P4 fills this. -/
+def findCurrent? (_s : State) : Option (Pos × Pos) := none
+
+/-- A pending unicode abbreviation: start of the `\` and its length in codepoints (layer 9).
+P2b fills this from `EditorDoc.abbrev?`. -/
+def pendingAbbrev? (_s : State) : Option (Pos × Nat) := none
+
+/-- Bring the active document's highlight data up to date for the next `render`: lex the
+lines up to the last visible row (and the cursor line), compute the visible rows' spans with
+the semantic overlay, and the matching bracket pair at the cursor. The only place that lexes;
+both shells call it right before `render` (`App.tickOnce`). -/
+def prepareFrame (s : State) : State :=
+  s.modifyDoc fun d =>
+    let lines := d.buf.lines
+    let n := lines.size
+    let h := (layout s).text.h
+    let first := min d.scrollLine n
+    let stop := min (d.scrollLine + h) n
+    let cur := d.buf.cur
+    let hl := d.hl.ensure lines (max (stop - 1) cur.line)
+    let vis := (Array.range (stop - first)).map fun r =>
+      let l := first + r
+      let text := lines[l]!
+      let sp := (Ideil.Lang.Lex.scanLine (hl.startOf l) text).1
+      match d.semTokens with
+      | some t => Ideil.Lang.Lex.overlay sp (t.forLine n l text)
+      | none => sp
+    let key := some (hl.gen, cur)
+    let (bracket?, bracketKey) := if hl.bracketKey == key then (hl.bracket?, key)
+      else (Ideil.Edit.Brackets.matchAt lines hl.startOf cur, key)
+    { d with hl := { hl with visFrom := first, vis, visGen := hl.gen, bracket?, bracketKey } }
+
+-- P3 end
 
 end State
 

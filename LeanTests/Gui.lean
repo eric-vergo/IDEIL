@@ -58,6 +58,14 @@ def main : IO UInt32 := do
   check r "all rows painted on first frame" (runRows log == (List.range 12)) s!"{runRows log}"
   check r "text drawn" ((runs log).any (fun l => (l.splitOn "def x := 1").length > 1))
   check r "status bar is reverse" ((runs log).any fun l => l.startsWith "run 0 11 " && l.endsWith "reverse")
+  -- P3: after `prepareFrame` the keyword is its own run with the Dark+ keyword colour, bold
+  let sHl := (stateOf "theorem t : True := trivial -- c" 60 12).prepareFrame
+  frame b none (render sHl 60 12)
+  let log ← Stub.take rec_
+  check r "highlight: theorem keyword fg + bold"
+    (log.contains s!"run {col} 0 \"theorem\" fg=rgb 86 156 214 bold") s!"{log}"
+  check r "highlight: comment italic green"
+    ((runs log).any fun l => (l.splitOn "\"-- c\" fg=rgb 106 153 85").length > 1 && l.endsWith "italic") s!"{log}"
   -- 3. second frame after typing: only dirty cells
   let (st2, _) := updateKey st (.char 'q')
   let s2 := render st2 60 12
@@ -161,7 +169,8 @@ def main : IO UInt32 := do
   check r "openFile: tab bar on row 0" ((runs log).any fun l =>
     (l.splitOn " ").getD 2 "" == "0" && (l.splitOn "other.lean").length > 1) s!"{log}"
   check r "openFile: text moves to row 1" ((runs log).any fun l =>
-    (l.splitOn " ").getD 2 "" == "1" && (l.splitOn "def other := 1").length > 1) s!"{log}"
+    -- P3: `def` and `1` are coloured runs of their own
+    (l.splitOn " ").getD 2 "" == "1" && (l.splitOn " other := ").length > 1) s!"{log}"
   -- Ctrl-V with the stub clipboard pastes; without one the internal clipboard is used
   or_.clipRef.set (some "clip!")
   or_.keys.set #[.ctrl 'v']

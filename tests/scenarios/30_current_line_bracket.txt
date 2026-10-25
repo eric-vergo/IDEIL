@@ -1,0 +1,26 @@
+# P3: matching bracket pair. With the cursor just after `)` both brackets of the pair are
+# bold with the bracket background (blue at 16 colours); the inner pair is not. A bracket
+# inside a string does not count. The cursor line number is bold.
+write $TMP/br.lean def f := (1 + (2)) * ")"\n
+open $TMP/br.lean 80x24
+expect_row 0 ^   1  def f := \(1 \+ \(2\)\) \* "\)"$
+key End Left Left Left Left Left Left
+expect_row -1 Ln 1, Col 19
+expect_cell 0 15 data=( bold=True bg=blue
+expect_cell 0 23 data=) bold=True bg=blue
+expect_cell 0 20 data=( bold=False
+expect_cell 0 22 data=) bold=False
+expect_cell 0 3 data=1 bold=True
+# just after the inner `(` (and then on it): the inner pair only
+key Left Left Left
+expect_row -1 Ln 1, Col 16
+expect_cell 0 15 data=( bold=False
+key Left
+expect_row -1 Ln 1, Col 15
+expect_cell 0 20 data=( bold=True bg=blue
+expect_cell 0 22 data=) bold=True bg=blue
+expect_cell 0 15 data=( bold=False
+# the string's `)` never matches
+key End Left
+expect_row -1 Ln 1, Col 24
+expect_cell 0 28 data=) bold=False
