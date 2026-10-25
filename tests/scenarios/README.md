@@ -37,3 +37,6 @@ Writing robust steps:
 - pyte cuts rows at the new width and shifts them up when the terminal shrinks. After a
   `resize`, expect text only the app's repaint can produce (see `05_goals_pane.txt`).
 - Regex metacharacters in screen text need escaping: `\| Goals`, `q\.lean\*`, `\(no goals\)`.
+- Wide characters (CJK, emoji) take two cells in both the app and pyte, which joins the empty
+  continuation cell away, so a row reads as the plain text: `expect_row 0 ^   1  -- 漢字$`.
+  `Col` in the status bar counts codepoints, not cells (see `14_wide_chars.txt`).

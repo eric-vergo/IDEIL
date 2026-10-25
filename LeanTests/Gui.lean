@@ -148,6 +148,10 @@ def main : IO UInt32 := do
   frame b none ((Screen.blank 4 1).putStr 0 0 "ab" { fg := .rgb 10 20 30, italic := true })
   let log ← Stub.take rec_
   check r "frame logs rgb italic" (log.contains "run 0 0 \"ab\" fg=rgb 10 20 30 italic") s!"{log}"
+  -- WP2-D: a wide glyph's blank continuation run is drawn before the glyph that overhangs it
+  let wp := plan none ((Screen.blank 4 1).putStr 0 1 "漢" red)
+  check r "wide glyph plan order" (wp.toList.take 4 ==
+    [.run 0 0 " " {}, .run 2 0 " " red, .run 1 0 "漢" red, .run 3 0 " " {}]) s!"{repr wp}"
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

@@ -19,19 +19,36 @@ inductive Op where
   | cursor (col row : Nat)
 deriving Repr, BEq, Inhabited
 
-/-- Split a run of cells starting at `col` into same-style pieces. -/
+/-- Split a run of cells starting at `col` into same-style pieces. A wide glyph gets its
+own pieces: first the blank continuation cell (`col + 1`), then the 1-codepoint glyph run,
+so the backend paints the continuation's background before the glyph that overhangs it.
+Continuation cells are otherwise skipped. -/
 def splitRun (row col : Nat) (cells : Array Cell) : Array Op := Id.run do
   let mut out : Array Op := #[]
   let mut i := 0
   while i < cells.size do
-    let st := cells[i]!.style
-    let mut j := i
-    let mut text := ""
-    while j < cells.size && cells[j]!.style == st do
-      text := text.push cells[j]!.ch
-      j := j + 1
-    out := out.push (.run (col + i) row text st)
-    i := j
+    let cell := cells[i]!
+    let st := cell.style
+    if cell.cont then
+      -- a stray continuation (its glyph is outside the run): paint it blank
+      out := out.push (.run (col + i) row " " st)
+      i := i + 1
+    else if charWidth cell.ch == 2 then
+      let contSt := match cells[i + 1]? with
+        | some c => if c.cont then c.style else st
+        | none => st
+      out := out.push (.run (col + i + 1) row " " contSt)
+      out := out.push (.run (col + i) row (String.singleton cell.ch) st)
+      i := i + (if (cells[i + 1]?.map (·.cont)).getD false then 2 else 1)
+    else
+      let mut j := i
+      let mut text := ""
+      while j < cells.size && cells[j]!.style == st && !cells[j]!.cont &&
+          charWidth cells[j]!.ch != 2 do
+        text := text.push cells[j]!.ch
+        j := j + 1
+      out := out.push (.run (col + i) row text st)
+      i := j
   return out
 
 /-- The draw calls turning `prev` into `scr` (`none`: repaint everything). -/

@@ -447,6 +447,47 @@ def main : IO UInt32 := do
   let sLow : State := { sB with rows := 13, overlay := some (.popup ppLow) }
   check r "popup above when no room" (sLow.popupRect ppLow == ⟨9, 7, 10, 2⟩ &&
     (update sLow (.mouse { kind := .press, button := .left, col := 30, row := 2 })).1.overlay.isNone)
+  -- WP2-D: wide characters (QA1-13)
+  check r "charWidth" (charWidth '漢' == 2 && charWidth 'α' == 1 && charWidth '∀' == 1 &&
+    charWidth (Char.ofNat 0x301) == 0 && charWidth '⊢' == 1 && charWidth 'ℕ' == 1 &&
+    charWidth '⟨' == 1 && charWidth 'a' == 1 && charWidth 'テ' == 2 && charWidth '🙂' == 2 &&
+    charWidth '가' == 2 && charWidth (Char.ofNat 0x20000) == 2 && charWidth (Char.ofNat 0x3FFFE) == 1)
+  check r "displayWidth prefixWidth colAtWidth" ("-- 漢字 テスト".displayWidth == 14 &&
+    prefixWidth "漢x" 1 == 2 && colAtWidth "漢x" 0 == 0 && colAtWidth "漢x" 1 == 0 &&
+    colAtWidth "漢x" 2 == 1 && colAtWidth "漢x" 3 == 2 && colAtWidth "ab" 5 == 5)
+  let wScr := (Screen.blank 6 1).putStr 0 0 "a漢b"
+  check r "putStr wide" ((wScr.get 0 0).ch == 'a' && (wScr.get 0 1).ch == '漢' && !(wScr.get 0 1).cont &&
+    (wScr.get 0 2).cont && (wScr.get 0 3).ch == 'b' && !(wScr.get 0 3).cont && wScr.rowText 0 == "a漢b  ")
+  let wEdge := (Screen.blank 3 1).putStr 0 0 ("ab漢" ++ String.singleton (Char.ofNat 0x301))
+  check r "putStr wide at edge" (wEdge.rowText 0 == "ab " && !(wEdge.get 0 2).cont &&
+    ((Screen.blank 4 1).putStr 0 0 ("e" ++ String.singleton (Char.ofNat 0x301) ++ "x")).rowText 0 == "ex  ")
+  let wOver := (wScr.set 0 2 { ch := 'z' }).set 0 3 { ch := 'q' }
+  check r "set over half a wide glyph" (wOver.rowText 0 == "a zq  " && !(wOver.get 0 2).cont &&
+    ((wScr.set 0 1 { ch := 'y' }).rowText 0 == "ay b  "))
+  let sWide : State := ({ buf := Buffer.ofLines #["漢x"], cols := 80, rows := 24 } : State)
+  let sWide := { sWide with buf := sWide.buf.setCursor ⟨0, 1⟩ }
+  let rW := render sWide 80 24
+  check r "wide line render and cursor" (rW.cursor == some (0, State.textLeft + 2) &&
+    (rW.get 0 State.textLeft).ch == '漢' && (rW.get 0 (State.textLeft + 1)).cont &&
+    (rW.get 0 (State.textLeft + 2)).ch == 'x')
+  let outW := Ansi.frame none rW
+  check r "ansi wide no filler" ((outW.splitOn "漢x").length == 2)
+  let sWideD : State := { sWide with diagnostics := #[{ start := ⟨0, 0⟩, stop := ⟨0, 1⟩, severity := .error, message := "e" }] }
+  let rWD := render sWideD 80 24
+  check r "wide underline both cells" ((rWD.get 0 State.textLeft).style.underline &&
+    (rWD.get 0 (State.textLeft + 1)).style.underline && !(rWD.get 0 (State.textLeft + 2)).style.underline)
+  -- horizontal scroll counts cells: 60 wide chars = 120 cells, cursor at the end
+  let longW := String.ofList (List.replicate 60 '漢')
+  let sLW := ({ buf := (Buffer.ofLines #[longW]).setCursor ⟨0, 60⟩, cols := 80, rows := 24 } : State).ensureVisible
+  let tw := sLW.textCols
+  let rLW := render sLW 80 24
+  check r "ensureVisible in cells" (prefixWidth (String.ofList ((longW.toList.drop sLW.scrollCol))) 60 < tw &&
+    rLW.cursor.isSome && ((rLW.cursor.map (·.2)).getD 0) < State.textLeft + tw)
+  let sAscii := ({ buf := (Buffer.ofLines #[String.ofList (List.replicate 100 'a')]).setCursor ⟨0, 100⟩, cols := 80, rows := 24 } : State).ensureVisible
+  check r "ensureVisible ascii unchanged" (sAscii.scrollCol == 100 + 1 - sAscii.textCols)
+  let sClick := (update sWide (.mouse { kind := .press, button := .left, col := State.textLeft + 1, row := 0 })).1
+  let sClick2 := (update sWide (.mouse { kind := .press, button := .left, col := State.textLeft + 2, row := 0 })).1
+  check r "click on wide glyph" (sClick.buf.cur.col == 0 && sClick2.buf.cur.col == 1)
   lexTests r
   let res ← r.get
   IO.println s!"unit: {res.passed} passed, {res.failed} failed"

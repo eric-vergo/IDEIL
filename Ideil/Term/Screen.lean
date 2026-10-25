@@ -1,10 +1,13 @@
+import Ideil.Term.Width
+
 /-!
 # Cell grid
 
 A `Screen` is a grid of styled cells. `Screen.diff` computes the runs of
 cells that differ between two frames; `Ideil.Term.Ansi` turns them into
-escape sequences. Every cell is assumed to be one terminal column wide
-(see `docs/decisions/WP-01-cell-width.md`).
+escape sequences. A wide glyph (`charWidth = 2`) takes its cell and a `cont`
+cell to its right; zero-width characters are dropped
+(see `docs/decisions/WP2-D-wide-chars.md`).
 -/
 
 namespace Ideil.Term
@@ -45,6 +48,9 @@ deriving Repr, BEq, Inhabited
 structure Cell where
   ch : Char := ' '
   style : Style := {}
+  /-- Continuation: the right half of the wide glyph in the cell to the left. Renderers emit
+  nothing for it (the terminal already advanced two columns). -/
+  cont : Bool := false
 deriving Repr, BEq, Inhabited
 
 def Cell.blank : Cell := {}
@@ -64,23 +70,44 @@ def blank (cols rows : Nat) : Screen :=
 
 def get (s : Screen) (r c : Nat) : Cell := (s.cells.getD r #[]).getD c Cell.blank
 
-/-- Set one cell; out-of-range writes are ignored. -/
-def set (s : Screen) (r c : Nat) (cell : Cell) : Screen :=
-  if h : r < s.cells.size then
-    let row := s.cells[r]
-    if c < row.size then { s with cells := s.cells.set r (row.set! c cell) } else s
-  else s
+/-- Set one cell; out-of-range writes are ignored. Overwriting half of a wide glyph with
+something else blanks the other half (keeping its style), so the grid never holds a
+glyph without its continuation or a stray continuation. -/
+def set (s : Screen) (r c : Nat) (cell : Cell) : Screen := Id.run do
+  let some row := s.cells[r]? | return s
+  if c ≥ row.size then return s
+  let old := row[c]!
+  let mut row := row
+  if !cell.cont && old.cont && c > 0 then
+    row := row.set! (c - 1) { ch := ' ', style := row[c - 1]!.style }
+  if !old.cont && charWidth old.ch == 2 && !(charWidth cell.ch == 2 && !cell.cont) &&
+      c + 1 < row.size && row[c + 1]!.cont then
+    row := row.set! (c + 1) { ch := ' ', style := row[c + 1]!.style }
+  return { s with cells := s.cells.set! r (row.set! c cell) }
 
 /-- Write `text` at (r, c) with `style`, clipped to `maxCols` cells and the screen edge.
-Control characters are shown as spaces. -/
+Control characters are shown as spaces. Each character advances by `charWidth`: a wide
+glyph is followed by a continuation cell, zero-width characters are dropped, and a wide
+glyph that would not fit before the limit is written as a space. -/
 def putStr (s : Screen) (r c : Nat) (text : String) (style : Style := {})
     (maxCols : Nat := 100000) : Screen := Id.run do
   let mut s := s
   let mut col := c
-  for ch in text.toList.take maxCols do
+  let limit := min (c + maxCols) s.cols
+  for ch in text.toList do
+    if col ≥ limit then break
     let ch := if ch.toNat < 0x20 || ch.toNat == 0x7f then ' ' else ch
-    s := s.set r col { ch, style }
-    col := col + 1
+    let w := charWidth ch
+    if w == 0 then continue
+    if w == 2 then
+      if col + 2 > limit then
+        s := s.set r col { ch := ' ', style }
+        break
+      s := s.set r col { ch, style }
+      s := s.set r (col + 1) { ch := ' ', style, cont := true }
+    else
+      s := s.set r col { ch, style }
+    col := col + w
   return s
 
 /-- Fill `n` cells of row `r` starting at `c`. -/
@@ -94,9 +121,10 @@ def modifyStyle (s : Screen) (r c : Nat) (f : Style → Style) : Screen :=
   let cell := s.get r c
   s.set r c { cell with style := f cell.style }
 
-/-- Plain text of a row (for tests and debugging). -/
+/-- Plain text of a row (for tests and debugging); continuation cells are skipped, so a
+wide glyph appears once. -/
 def rowText (s : Screen) (r : Nat) : String :=
-  String.ofList ((s.cells.getD r #[]).toList.map (·.ch))
+  String.ofList (((s.cells.getD r #[]).toList.filter (!·.cont)).map (·.ch))
 
 end Screen
 
@@ -126,7 +154,14 @@ private def rowDiff (r : Nat) (old new : Array Cell) : Array Update := Id.run do
       lastChanged := c
   if let some s := start then
     out := out.push (.run r s (new.extract s (lastChanged + 1)) false)
-  return out
+  -- a run never starts on a continuation cell or ends between a wide glyph and its
+  -- continuation: the renderers redraw the whole glyph
+  return out.map fun
+    | .run r s cells eol =>
+      let s' := if s > 0 && (new.getD s Cell.blank).cont then s - 1 else s
+      let e := s + cells.size
+      let e' := if e < n && (new.getD e Cell.blank).cont then e + 1 else e
+      if s' == s && e' == e then .run r s cells eol else .run r s' (new.extract s' e') eol
 
 /-- Full repaint of a row: content up to the last non-blank cell, then clear-to-EOL. -/
 def rowFull (r : Nat) (row : Array Cell) : Update := Id.run do
