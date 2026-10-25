@@ -401,7 +401,7 @@ def p1Tests (r : IO.Ref Result) : IO Unit := do
   check r "key reference generated" (KeyMap.helpLines.any fun l => l.startsWith "F9 " && (l.splitOn "Toggle Infoview").length == 2)
   -- unimplemented commands say so
   let s0 : State := {}
-  check r "not available yet" ((Command.run .find s0).1.message.startsWith "Not available yet")
+  check r "not available yet" ((Command.run .gotoDefinition s0).1.message.startsWith "Not available yet")
   -- fuzzy
   check r "fuzzy subsequence" (Fuzzy.score "gtl" "Go to Line…" |>.isSome)
   check r "fuzzy no match" (Fuzzy.score "xyz" "Go to Line…" |>.isNone)
@@ -609,6 +609,115 @@ where
   feed' (s : State) (ks : List Key) : State := ks.foldl (fun s k => (updateKey s k).1) s
 
 end HighlightTests
+
+/-! WP2-P4: find bar, panel tabs, diagnostics navigation, navigation stack. -/
+
+def kev (s : State) (es : List (Key × Mods)) : State × Array Cmd :=
+  es.foldl (fun (s, cs) (k, m) => let (s', c) := s.keyEvent k m; (s', cs ++ c)) (s, #[])
+
+def findOf (s : State) : FindState := s.find?.getD {}
+
+def p4Tests (r : IO.Ref Result) : IO Unit := do
+  -- search: literal, smart case, non-overlapping, cap
+  let ls := #["foo Foo FOO", "xfoofoo", "nothing"]
+  check r "find smart case insensitive" ((Find.search ls "foo").1.size == 5)
+  check r "find smart case sensitive" ((Find.search ls "Foo").1 == #[(⟨0, 4⟩, ⟨0, 7⟩)])
+  check r "find non-overlapping" ((Find.search #["aaaa"] "aa").1.size == 2)
+  check r "find cap" ((Find.search #["aaaa"] "a" 3) == (#[(⟨0, 0⟩, ⟨0, 1⟩), (⟨0, 1⟩, ⟨0, 2⟩), (⟨0, 2⟩, ⟨0, 3⟩)], true))
+  check r "find unicode columns" ((Find.search #["α β α"] "α").1 == #[(⟨0, 0⟩, ⟨0, 1⟩), (⟨0, 4⟩, ⟨0, 5⟩)])
+  let capped : FindState := { query := "a", hits := #[(⟨0, 0⟩, ⟨0, 1⟩)], capped := true, current := some 0 }
+  check r "find count text" (capped.countText == "1/10000+" &&
+    ({ query := "zz" } : FindState).countText == "No results")
+  -- Ctrl-F, typing searches from the cursor; Enter / Down next, Up prev, wrap-around
+  let s0 : State := State.ofDoc { buf := (Buffer.ofString "ab x\nab ab\nzz ab").setCursor ⟨1, 1⟩ }
+  let (f1, _) := feed s0 [.ctrl 'f', .char 'a', .char 'b']
+  check r "find opens and searches" ((findOf f1).hits.size == 4 && (findOf f1).current == some 2 &&
+    f1.buf.cur == ⟨1, 3⟩ && f1.message == "3/4")
+  check r "find bar shrinks the editor" (f1.editorRows == 21 && (layout f1).find == ⟨0, 21, 80, 1⟩)
+  let (f2, _) := feed f1 [.enter]
+  let (f3, _) := feed f2 [.enter]
+  check r "find next wraps" (f2.buf.cur == ⟨2, 3⟩ && f3.buf.cur == ⟨0, 0⟩ && f3.message == "1/4")
+  let (f4, _) := feed f3 [.up]
+  check r "find prev wraps" (f4.buf.cur == ⟨2, 3⟩ && f4.message == "4/4")
+  check r "find F3 / Shift-F3" ((kev f3 [(.fn 3, {})]).1.buf.cur == ⟨1, 0⟩ &&
+    (kev f3 [(.fn 3, { shift := true })]).1.buf.cur == ⟨2, 3⟩)
+  check r "find esc keeps the place after Enter" ((feed f3 [.esc]).1.buf.cur == ⟨0, 0⟩ &&
+    (feed f3 [.esc]).1.find?.isNone && (feed f3 [.esc]).1.findLast == "ab")
+  check r "find esc restores origin without Enter" ((feed f1 [.esc]).1.buf.cur == ⟨1, 1⟩)
+  check r "find hooks" (f1.findMatches?.map (·.size) == some 4 && f1.findCurrent? == some (⟨1, 3⟩, ⟨1, 5⟩))
+  let rf1 := render f1.prepareFrame 80 24
+  check r "find bar drawn" ((rf1.rowText 21).startsWith " Find:    ab" &&
+    ((rf1.rowText 21).splitOn "3/4").length == 2 && rf1.cursor == some (21, 12))
+  -- matches follow edits made with the bar unfocused
+  let ed := f1.setFind { findOf f1 with focused := false }
+  let (ed1, _) := feed ed [.char 'a', .char 'b']
+  check r "find follows edits" ((findOf ed1).hits.size == 5)
+  check r "esc closes an unfocused bar first" ((feed ed1 [.esc]).1.find?.isNone)
+  -- replace: second Ctrl-F shows the replace row; Enter replaces one and advances
+  let (r1, _) := feed f1 [.ctrl 'f', .char 'Z']
+  check r "replace row" ((findOf r1).showReplace && (findOf r1).field == .replace &&
+    (findOf r1).replacement == "Z" && r1.editorRows == 20)
+  let (r2, _) := feed r1 [.enter]
+  check r "replace one" (r2.buf.lines == #["ab x", "ab Z", "zz ab"] && (findOf r2).hits.size == 3 &&
+    r2.buf.cur == ⟨2, 3⟩)
+  -- Alt-Enter replaces all, one undo step
+  let (ra, _) := kev r1 [(.enter, { alt := true })]
+  check r "replace all" (ra.buf.lines == #["Z x", "Z Z", "zz Z"] && (findOf ra).hits.isEmpty &&
+    ra.message.startsWith "Replaced 4 occurrences")
+  let (ru, _) := feed ra [.esc, .ctrl 'z']
+  check r "replace all is one undo step" (ru.buf.lines == s0.buf.lines)
+  -- diagnostics navigation by position, wrapping; equal starts in order
+  let dg (l c : Nat) (m : String) : Diag := { start := ⟨l, c⟩, stop := ⟨l, c + 1⟩, severity := .error, message := m }
+  let sd := (State.ofDoc { buf := Buffer.ofString "aaaaaa\nbbbbbb\ncccccc" }).setDiagnostics
+    #[dg 2 0 "third", dg 0 5 "first", dg 1 1 "second"]
+  let (d1, _) := feed sd [.fn 8]
+  let (d2, _) := feed d1 [.fn 8]
+  let (d3, _) := feed d2 [.fn 8]
+  let (d4, _) := feed d3 [.fn 8]
+  check r "F8 order" (d1.buf.cur == ⟨0, 5⟩ && d2.buf.cur == ⟨1, 1⟩ && d3.buf.cur == ⟨2, 0⟩ &&
+    d4.buf.cur == ⟨0, 5⟩ && d2.message == "error 2/3: second")
+  let (p1, _) := kev d1 [(.fn 8, { shift := true })]
+  let (p2, _) := kev p1 [(.fn 8, { shift := true })]
+  check r "Shift-F8 order" (p1.buf.cur == ⟨2, 0⟩ && p2.buf.cur == ⟨1, 1⟩ && p1.message == "error 3/3: third")
+  check r "Ctrl-E is F8" ((feed sd [.ctrl 'e']).1.buf.cur == ⟨0, 5⟩)
+  let sdup := sd.setDiagnostics #[dg 0 1 "a", dg 0 1 "b"]
+  let (u1, _) := feed sdup [.fn 8]
+  let (u2, _) := feed u1 [.fn 8]
+  check r "F8 equal starts" (u1.message == "error 1/2: a" && u2.message == "error 2/2: b")
+  -- Problems: F10 shows the tab; the open docs' diagnostics and build entries of other files
+  let ent : BuildEntry := { label := "Other.lean:3:4", line := 3, col := 4, isError := true,
+                            inOpenFile := false, outLine := 0, file := "/abs/Other.lean" }
+  let sp := sd.applyEngineUpdate { build := some { lines := #["error: Other.lean:3:4: bad thing"], entries := #[ent] } }
+  let (pp, _) := feed sp [.fn 10]
+  check r "F10 shows problems" (pp.build.visible && pp.panel.tab == .problems && pp.problems.size == 4 &&
+    (pp.problems[3]!).message == "bad thing" && (pp.problems[3]!).row == "error Other.lean:3:4 bad thing")
+  let rp := render pp 80 24
+  check r "problems header and rows" ((rp.rowText 14).startsWith "  Build [Problems (4)] References" &&
+    (rp.rowText 15).startsWith " error untitled.lean:1:5 first")
+  check r "F10 again hides" (!(feed pp [.fn 10]).1.build.visible)
+  let (pj, pjc) := feed pp [.fn 6, .down, .down, .down, .enter]
+  check r "problems jump to another file emits openFile" (pjc == #[.openFile "/abs/Other.lean" false (some ⟨2, 4⟩)] &&
+    pj.focus == .editor && pj.nav.back.size == 1)
+  let (pk, _) := feed pp [.fn 6, .down, .enter]
+  check r "problems jump in file" (pk.buf.cur == ⟨1, 1⟩ && pk.focus == .editor)
+  let (pt, _) := feed pp [.fn 6, .right]
+  check r "panel tabs switch" (pt.panel.tab == .references && ((render pt 80 24).rowText 15).startsWith " No references")
+  let clickTab := (update pp (.mouse { kind := .press, button := .left, col := 3, row := 14 })).1
+  check r "click on a tab" (clickTab.panel.tab == .build)
+  let clickRow := (update pp (.mouse { kind := .press, button := .left, col := 3, row := 16, clicks := 2 })).1
+  check r "double click on a row jumps" (clickRow.buf.cur == ⟨1, 1⟩)
+  let refs := pp.panel.setReferences #[(("a.lean" : System.FilePath), ⟨0, 1⟩, "x")]
+  check r "setReferences" (refs.tab == .references && refs.refs.size == 1)
+  -- navigation stack: go to line pushes; Alt-Left / Ctrl-O back, Alt-Right forward
+  let sn : State := State.ofDoc { buf := Buffer.ofLines ((Array.range 30).map toString) }
+  let (n1, _) := feed sn [.ctrl 'g', .char '2', .char '0', .enter]
+  let (n2, _) := kev n1 [(.left, { alt := true })]
+  let (n3, _) := kev n2 [(.right, { alt := true })]
+  check r "nav back / forward" (n1.buf.cur.line == 19 && n2.buf.cur == ⟨0, 0⟩ && n3.buf.cur.line == 19 &&
+    (feed n1 [.ctrl 'o']).1.buf.cur == ⟨0, 0⟩)
+  check r "nav empty" ((feed sn [.ctrl 'o']).1.message == "No earlier location")
+  let big := (List.range 150).foldl (fun (n : NavStack) i => n.push ⟨"a", ⟨i, 0⟩⟩) {}
+  check r "nav cap" (big.back.size == 100 && big.back[0]!.pos.line == 50)
 
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
@@ -890,8 +999,8 @@ def main : IO UInt32 := do
   let (sDr, _) := update sDr (.mouse { kind := .release, button := .left, col := 30, row := 3 })
   check r "drag info border" (sDr.prefs.infoWidth == 50 && sDr.drag.isNone && (layout sDr).infoview.x == 30)
   let sPn := { sB with build := { visible := true, data := { lines := (Array.range 30).map toString } } }
-  let (sPn1, _) := update sPn (.mouse { kind := .press, button := .left, col := 10, row := 14 })
-  let (sPn2, _) := update sPn1 (.mouse { kind := .drag, button := .left, col := 10, row := 10 })
+  let (sPn1, _) := update sPn (.mouse { kind := .press, button := .left, col := 70, row := 14 })
+  let (sPn2, _) := update sPn1 (.mouse { kind := .drag, button := .left, col := 70, row := 10 })
   check r "drag panel header" (sPn1.focus == .panel && (layout sPn2).panel.h == 12 && sPn2.editorRows == 10)
   let (sPn3, _) := feed sPn1 [.pageUp]
   check r "panel scroll" (sPn.build.firstLine 7 == 23 && sPn3.build.scroll == some 17 &&
@@ -962,6 +1071,7 @@ def main : IO UInt32 := do
   abbrevTests r
   multiDocTests r
   p1Tests r
+  p4Tests r
   -- P3: highlighting and decorations
   let hr ← IO.mkRef ((0, 0) : Nat × Nat)
   HighlightTests.run hr

@@ -272,9 +272,15 @@ def drawSidebar (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
     scr := scr.set (rc.y + r) (rc.x + rc.w - 1) { ch := '|', style := s.theme.border }
   return scr
 
-/-- The build panel in its rectangle. -/
+/-- The bottom panel in its rectangle: Build / Problems / References tabs (P4, `Panel.draw`). -/
 def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=
-  s.build.draw scr l.panel.x l.panel.y l.panel.w l.panel.h s.theme
+  if l.panel.isEmpty then scr else Panel.draw scr s.panel s.build s.problems l.panel s.theme
+
+/-- P4: the find bar above the message line, and its cursor when it has the focus. -/
+def drawFind (scr : Screen) (s : State) (l : Layout) : Screen × Option (Nat × Nat) :=
+  match s.find? with
+  | some f => f.draw scr l.find s.theme
+  | none => (scr, none)
 
 /-- The key reference box: the title row stays, the body scrolls by `scroll` rows. -/
 private def drawHelp (scr : Screen) (th : Theme) (cols rows scroll : Nat) : Screen := Id.run do
@@ -387,7 +393,8 @@ def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   if let some (text, st) := msg? then
     let pieces := wrapLine cols text
     let curRow := s.buf.cur.line - s.scrollLine
-    let n := max 1 (min (min pieces.size maxMessageRows) (l.text.h - curRow))
+    -- P4: with the find bar open the message keeps to its own row (the bar sits above it)
+    let n := if l.find.h > 0 then 1 else max 1 (min (min pieces.size maxMessageRows) (l.text.h - curRow))
     for i in [0:n] do
       let row := msgRow + 1 + i - n
       scr := scr.fill row 0 cols Cell.blank
@@ -411,6 +418,8 @@ def render (s : State) (cols rows : Nat) : Screen := Id.run do
   scr := drawEditor scr s l
   scr := drawInfoview scr s l
   scr := drawPanel scr s l
+  let (scrF, findCursor) := drawFind scr s l
+  scr := scrF
   scr := drawMessage scr s l
   scr := drawStatus scr s l
   if s.mode == .help then
@@ -432,6 +441,6 @@ def render (s : State) (cols rows : Nat) : Screen := Id.run do
   | some (.popup pp) => return { drawPopup scr s pp with cursor }
   -- P1: the quick pick overlay hook
   | some (.quickPick q) => let (scr', c) := q.drawCursor scr s.theme cols rows; return { scr' with cursor := c }
-  | none => return { scr with cursor }
+  | none => return { scr with cursor := findCursor.orElse fun _ => cursor }
 
 end Ideil.UI

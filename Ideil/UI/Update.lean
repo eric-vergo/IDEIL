@@ -25,7 +25,11 @@ namespace State
 
 /-- Text-editing keys for the focused pane. -/
 def baseKey (s : State) (k : Key) : State × Array Cmd :=
-  if s.focus == .editor then normalKey s k else paneKey normalKey s k
+  if s.focus == .editor then normalKey s k else
+  -- P4: the panel's tabs and list rows
+  match s.panelKey k with
+  | some r => r
+  | none => paneKey normalKey s k
 
 /-- Undo a go-to-line preview: the cursor goes back to where the quick pick opened. -/
 def restorePreview (s : State) (q : QuickPickState) : State :=
@@ -53,6 +57,8 @@ def quickPickAccept (s : State) (q : QuickPickState) : State × Array Cmd :=
     | some (.command c) => c.run (s0.restorePreview q)
     | some (.tab i) => (s0.restorePreview q).switchTab i
     | some (.jump p) =>
+      -- P4: go to line (and other quick-pick jumps) can be undone with Go Back
+      let s0 := { s0 with nav := s0.nav.push ⟨s0.doc.path, q.previewOrigin?.getD s0.buf.cur⟩ }
       ((s0.setBuf (s0.buf.setCursor p)).modifyDoc fun d => { d with anchor := none, undo := d.undo.breakGroup },
        #[])
     | _ => (s0.restorePreview q, #[])
@@ -135,7 +141,14 @@ def dispatchKey (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
       ({ s with overlay := some (.popup { p with sel := some (min (i + 1) (p.lines.size - 1)) }) }, #[])
     -- any other key closes the popup and acts as usual
     | _, _ => { s with overlay := none }.commandKey k m
-  | none => s.commandKey k m
+  | none =>
+    -- P4: the find bar takes the keys while focused; Esc closes it first otherwise
+    match s.find? with
+    | some f =>
+      if f.focused then s.findKey (fun s k m => s.commandKey k m) f k m
+      else if k == .esc && s.focus == .editor then (s.findClose, #[])
+      else s.commandKey k m
+    | none => s.commandKey k m
 
 /-- Keys in the key reference (`Mode.help`): Esc / F1 close it, the movement keys scroll it,
 Ctrl-Q still quits; other keys are swallowed. -/
@@ -171,7 +184,7 @@ def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
       | _ => dispatchKey { s with mode := .normal, message := "" } k m
     | .help => s.helpKey k
     | .normal => dispatchKey { s with message := "" } k m
-  (s'.normalizeFocus.ensureVisible, cmds)
+  (s'.normalizeFocus.findRefresh.ensureVisible, cmds)
 
 /-- The key reducer without modifiers (older tests and callers). -/
 def updateKey (s : State) (k : Key) : State × Array Cmd := s.keyEvent k {}
@@ -187,7 +200,12 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
   | .closeRequest => s.updateKey (.ctrl 'q')
   | .resize cols rows => (s.resize cols rows, #[.redraw])
   | .tick now => ({ s with nowMs := now }, #[])
-  | .mouse m => s.mouseEvent m
+  | .mouse m =>
+    -- P4: the find bar and the panel's tabs / rows first
+    let s := s.findBlur m
+    match s.p4Mouse m with
+    | some r => r
+    | none => let (s', c) := s.mouseEvent m; (s'.findRefresh, c)
   | .focus _ | .app _ => (s, #[])
 
 /-- The reducer on events (`updateCore`), plus `Cmd.setTitle` whenever the title
