@@ -111,6 +111,29 @@ structure Shell where
   fontPx : Nat := 16
   shownTitle : String := ""
   pointerShape : Nat := 0
+  /-- F1a (QA5-01), GUI: the cell of the last pointer motion delivered to the reducer. -/
+  lastMotion : Option (Nat × Nat) := none
+  /-- F1a (QA5-15), GUI: pane widths at a reference font size, `(px, sidebar, info)`, and the
+  widths zoom last set, so zooming back and forth does not drift by rounding. -/
+  zoomBase : Option ((Nat × Nat × Nat) × (Nat × Nat)) := none
+
+/-- `w` columns at `fromPx` points, in columns at `toPx` (same pixel width, rounded). -/
+def scaleCols (w fromPx toPx : Nat) : Nat := (2 * w * fromPx + toPx) / (2 * max toPx 1)
+
+/-- QA5-15: the side panes keep their pixel width across a zoom from `sh.fontPx` to `px`
+(fewer columns when the font grows), clamped like a user drag; the resize that follows
+lays everything out again. Scaled from `zoomBase` while the widths are still the ones zoom
+set, so zooming in and back out returns the same widths. -/
+def zoomPanes (sh : Shell) (px : Nat) : Shell :=
+  let p := sh.st.prefs
+  let (bpx, bsw, biw) := match sh.zoomBase with
+    | some (base, (lsw, liw)) => if lsw == p.sidebarWidth && liw == p.infoWidth then base
+      else (sh.fontPx, p.sidebarWidth, p.infoWidth)
+    | none => (sh.fontPx, p.sidebarWidth, p.infoWidth)
+  let sw := max Layout.minSidebarWidth (scaleCols bsw bpx px)
+  let iw := max Layout.minInfoWidth (scaleCols biw bpx px)
+  { sh with st := { sh.st with prefs := { p with sidebarWidth := sw, infoWidth := iw } },
+            zoomBase := some ((bpx, bsw, biw), (sw, iw)) }
 
 /-- Clicks within this many ms on the same cell count as a double/triple click. -/
 def multiClickMs : Nat := 350
@@ -139,7 +162,8 @@ def syncRecovery (sh : Shell) (now : Nat) : IO Shell := do
   let mut sh := { sh with recoverDue := none }
   if (← IO.getEnv "IDEIL_RECOVERY") == some "off" then return sh
   for d in sh.st.docs do
-    unless d.doc.dirty && !d.doc.path.toString.isEmpty && d.doc.loadError.isNone do continue
+    -- F1a (QA5-02): never for a read-only tab (library sources under `.lake/`, outside the root)
+    unless d.doc.dirty && !d.readOnly && !d.doc.path.toString.isEmpty && d.doc.loadError.isNone do continue
     let p := recoveryPath d.doc.path
     try
       Ideil.Rt.IO.writeFile p (docDiskText d)
@@ -230,7 +254,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   | .io (.setFontSize px) =>
     if let some (c, r) ← pf.setFontSize px then
       let t : Task (Except IO.Error Event) := .pure (.ok (Event.app (.fontChanged c r)))
-      sh := { sh with fontPx := px, prev := none, needFrame := true, jobs := sh.jobs.push t }
+      sh := { zoomPanes sh px with fontPx := px, prev := none, needFrame := true, jobs := sh.jobs.push t }
   -- the other jobs' handlers arrive with the features that need them (rename)
   | .io _ => pure ()
   return sh
@@ -294,7 +318,7 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
     -- what the crash handler writes if the process dies before the next save
     -- (`IDEIL_RECOVERY=off`: the test harness, which kills apps on repo fixtures)
     if sh.st.dirty && (← IO.getEnv "IDEIL_RECOVERY") != some "off" then
-      pf.setRecovery (recoveryPath sh.st.doc.path).toString (diskText sh.st)
+      unless sh.st.readOnly do pf.setRecovery (recoveryPath sh.st.doc.path).toString (diskText sh.st)
       -- WP2-P8: and the shell's own copy, `recoveryMs` after the last dirty edit
       sh := { sh with recoverDue := some ((← IO.monoMsNow) + sh.recoveryMs) }
     sh := { sh with changed := false }

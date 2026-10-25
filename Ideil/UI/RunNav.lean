@@ -104,6 +104,10 @@ def renameCmd (s : State) : State × Array Cmd :=
     if name.isEmpty then ({ s with message := "Rename cancelled: empty name" }, #[])
     else (s.navRequest (.rename name), #[])
   | none =>
+    -- F1a (QA5-10): refuse before asking for a name when no engine can answer
+    if s.engineLabel.startsWith "external" then
+      ({ s with message := "Not available with the external engine" }, #[]) else
+    if s.readOnly then ({ s with message := "No engine for this file (read-only)" }, #[]) else
     let p := s.buf.cur
     let (a, b) := s.buf.wordAt p
     let w := s.buf.textRange ⟨p.line, a⟩ ⟨p.line, b⟩

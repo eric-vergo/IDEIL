@@ -5,7 +5,8 @@ import Ideil.Term.Input
 
 `c/ideil_gui_input.c` (`ideil_gui_mouse`) packs each mouse event into three `UInt32`s:
 - `hdr`: bits 0-2 kind (0 press, 1 release, 2 drag, 3 wheel up, 4 wheel down, 5 pointer
-  moved: not a `Mouse` event, only `pointerOf` reads it), bits 3-4
+  moved: delivered as `.drag` with button `.none`, the reducer's motion event (WP2-P7 §11,
+  F1a: QA5-01), unless a button drag is in the same batch), bits 3-4
   button (raylib numbering: 0 left, 1 right, 2 middle, 3 none), bit 5 Shift, bit 6
   Ctrl or Cmd, bit 7 Alt (Option);
 - `x`, `y`: the pointer in canvas pixels (HiDPI: physical pixels, as the cells).
@@ -20,7 +21,7 @@ open Ideil.Term
 
 def kindOf : UInt32 → Option MouseKind
   | 0 => some .press | 1 => some .release | 2 => some .drag
-  | 3 => some .wheelUp | 4 => some .wheelDown
+  | 3 => some .wheelUp | 4 => some .wheelDown | 5 => some .drag
   | _ => none
 
 def buttonOf : UInt32 → MouseButton
@@ -31,14 +32,27 @@ def decode (cellW cellH : Nat) (words : Array UInt32) : Array Mouse := Id.run do
   let cw := max cellW 1
   let ch := max cellH 1
   let mut out : Array Mouse := #[]
-  for i in [0:words.size / 3] do
+  let n := words.size / 3
+  let buttonDrag := (List.range n).any fun i => words[3 * i]! &&& 7 == 2
+  for i in [0:n] do
     let hdr := words[3 * i]!
     let x := words[3 * i + 1]!.toNat
     let y := words[3 * i + 2]!.toNat
+    if hdr &&& 7 == 5 && buttonDrag then continue
     if let some kind := kindOf (hdr &&& 7) then
       let mods : Mods := { shift := hdr &&& 32 != 0, ctrl := hdr &&& 64 != 0, alt := hdr &&& 128 != 0 }
-      out := out.push { kind, button := buttonOf ((hdr >>> 3) &&& 3), col := x / cw, row := y / ch, mods }
+      let button := if hdr &&& 7 == 5 then .none else buttonOf ((hdr >>> 3) &&& 3)
+      out := out.push { kind, button, col := x / cw, row := y / ch, mods }
   return out
+
+/-- Motion events (`.drag`, button `.none`) only when the pointer reached a new cell since
+`last` (the cell of the last motion delivered); returns the kept events and the new `last`.
+Pixel moves inside one cell would otherwise reach the reducer every frame. -/
+def dedupMotion (last : Option (Nat × Nat)) (ms : Array Mouse) : Array Mouse × Option (Nat × Nat) :=
+  ms.foldl (init := (#[], last)) fun (out, last) m =>
+    if m.kind == .drag && m.button == .none then
+      if last == some (m.col, m.row) then (out, last) else (out.push m, some (m.col, m.row))
+    else (out.push m, last)
 
 /-- The cell under the pointer after this batch (any event carries the position), if any. -/
 def pointerOf (cellW cellH : Nat) (words : Array UInt32) : Option (Nat × Nat) :=

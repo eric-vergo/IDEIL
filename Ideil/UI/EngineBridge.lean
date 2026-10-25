@@ -605,9 +605,19 @@ def isUnder (root p : System.FilePath) : IO Bool := do
   let under (r q : System.FilePath) := q == r || q.toString.startsWith (r.toString ++ "/")
   return under root p || under (← realOr root) (← realOr p)
 
+/-- F1a (QA5-02): a definition target is opened read-only (no engine, no recovery copy, no
+edits) when it is outside the workspace root `root` or below a `.lake` directory inside it
+(Lake dependencies such as Mathlib in `.lake/packages`, build outputs): library sources are
+not the user's code. A plain path test; `uiLocation` also tries the `realPath` spellings. -/
+def readOnlyTarget (root p : System.FilePath) : Bool :=
+  let r := root.toString
+  if p.toString == r then false else
+  if !p.toString.startsWith (r ++ "/") then true else
+  ((p.toString.drop (r.length + 1)).toString.splitOn "/").any (· == ".lake")
+
 /-- A definition target for the UI: the document's own path for this file (so the reducer
 compares tab paths directly), read-only when outside the workspace root (`Project.find?`, else
-the document's directory). -/
+the document's directory) or inside one of its `.lake` directories (`readOnlyTarget`). -/
 def uiLocation (docPath : System.FilePath) (l : Engine.Location) : IO UILocation := do
   let module? := l.module?.map toString
   let selection := uiRange l.selection
@@ -618,7 +628,9 @@ def uiLocation (docPath : System.FilePath) (l : Engine.Location) : IO UILocation
   let root ← match ← Project.find? docPath with
     | some ws => pure ws.root
     | none => pure (me.parent.getD ".")
-  return { path := l.path, selection, module?, readOnly := !(← isUnder root l.path) }
+  -- writable when either spelling (as given, after `realPath`) is in the root and not in `.lake`
+  let ro := readOnlyTarget root l.path && readOnlyTarget (← realOr root) (← realOr l.path)
+  return { path := l.path, selection, module?, readOnly := ro }
 
 /-- The answer when the engine cannot run the request (external engine): only the outline
 needs one (its box says "Loading symbols…" until then). -/
