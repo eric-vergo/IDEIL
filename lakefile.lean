@@ -35,9 +35,9 @@ lean_exe «ideil-engine» where
   supportInterpreter := true
 
 lean_exe «ideil-test» where
-  root := `Tests.Unit
+  root := `LeanTests.Unit
 
 /-- lean4lean replay path on hand-built declarations (WP-07); see tests/kernel/run.sh. -/
 lean_exe «ideil-kernel-test» where
-  root := `Tests.Kernel
+  root := `LeanTests.Kernel
   supportInterpreter := true
