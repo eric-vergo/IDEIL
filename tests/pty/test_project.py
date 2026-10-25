@@ -137,8 +137,11 @@ class _Project:
         a.send_keys("<C-b>")
         a.wait_for(r"Build: exit 1 in", timeout=60)
         a.send_keys("<F8>")
-        a.wait_for(r"build 1/1: Lakeproj/Bad\.lean:6:8 \(not the open file\)")
-        self.assertIn("Ln 1, Col 1 ", a.row(STATUS_ROW))
+        a.wait_for(r"build 1/1: Lakeproj/Bad\.lean:6:8")
+        # WP2-C: the file is opened in a second tab at the error
+        a.wait_until(lambda x: re.search(r"Bad\.lean  \[2/2\]  Ln 6, Col 9 ", x.row(STATUS_ROW)),
+                     "Bad.lean opened at 6:9", 20)
+        self.assertRegex(a.row(0), r"^ B\.lean  Bad\.lean ")
 
     def test_unbuilt_project(self):
         root = copy_project(os.path.join(self.tmp, "fresh"))

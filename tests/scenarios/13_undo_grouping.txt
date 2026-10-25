@@ -1,0 +1,28 @@
+# WP2-C: consecutive typing is one undo step; a movement or a pause over 1 s starts a
+# new one.
+env IDEIL_ENGINE=off
+open $TMP/g.lean
+type hello world
+expect Ln 1, Col 12
+key C-z
+expect Ln 1, Col 1
+expect_row 0 ^   1\s*$
+key C-y
+expect_row 0 ^   1  hello world$
+expect Ln 1, Col 12
+type !
+key Left
+type ?
+expect_row 0 ^   1  hello world\?!$
+key C-z
+expect_row 0 ^   1  hello world!$
+key End
+type ab
+expect_row 0 ^   1  hello world!ab$
+sleep 1300
+type cd
+expect_row 0 ^   1  hello world!abcd$
+key C-z
+expect_row 0 ^   1  hello world!ab$
+key C-z
+expect_row 0 ^   1  hello world!$

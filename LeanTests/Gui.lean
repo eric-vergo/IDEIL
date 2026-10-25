@@ -25,7 +25,7 @@ def runRows (log : Array String) : List Nat :=
   ((runs log).toList.filterMap fun l => ((l.splitOn " ").getD 2 "").toNat?).eraseDups
 
 def stateOf (text : String) (cols rows : Nat) : State :=
-  ({ buf := Buffer.ofString text, cols, rows } : State).ensureVisible
+  (State.ofDoc { buf := Buffer.ofString text } cols rows).ensureVisible
 
 def typeStr (s : State) (t : String) : State :=
   t.toList.foldl (fun s c => (updateKey s (.char c)).1) s
@@ -92,7 +92,10 @@ def main : IO UInt32 := do
   lr.keys.set #[.char 'h', .char 'i', .enter]
   let some sh ← step lb {} { st := stateOf "" 60 12 } | check r "loop step" false; return 1
   check r "loop: typed text" (sh.st.buf.lines == #["hi", ""]) s!"{sh.st.buf.lines}"
+  -- typing marks the buffer dirty, which retitles the window (WP2-C) before the frame
   let log ← Stub.take lr
+  check r "loop: title follows dirty" (log.contains "title IDEIL - untitled.lean*") s!"{log}"
+  let log := log.filter (!·.startsWith "title ")
   check r "loop: one frame presented" (log[0]? == some "begin" && log.back? == some "end")
   lr.sizeRef.set (80, 20)
   let some sh ← step lb {} sh | check r "loop resize" false; return 1
@@ -140,6 +143,36 @@ def main : IO UInt32 := do
   let sh ← runCmds {} (platformOf mb) { sh with st := { sh.st with mode := .normal } } #[.requestPaste]
   check r "requestPaste inserts clipboard" (sh.st.buf.lines == #["abpasted"] && sh.changed)
     s!"{sh.st.buf.lines}"
+  -- WP2-C: `.openFile` from the loop opens a tab; the tab bar takes row 0
+  let tmp ← IO.FS.createTempDir
+  let other := tmp / "other.lean"
+  IO.FS.writeFile other "def other := 1\n"
+  let or_ ← Stub.new 60 12
+  let ob := Stub.backend or_
+  let sh0 : Shell := { st := stateOf "def a := 1" 60 12 }
+  let some sh1 ← step ob {} sh0 | check r "openFile step" false; return 1
+  let _ ← Stub.take or_
+  let sh2 ← runCmds {} (platformOf ob) sh1 #[.openFile other]
+  let some sh3 ← step ob {} sh2 | check r "openFile frame" false; return 1
+  let log ← Stub.take or_
+  check r "openFile: second tab active" (sh3.st.docs.size == 2 && sh3.st.active == 1 &&
+    sh3.st.buf.lines == #["def other := 1"]) s!"{sh3.st.docs.size} {sh3.st.buf.lines}"
+  check r "openFile: title" (log.contains "title IDEIL - other.lean") s!"{log}"
+  check r "openFile: tab bar on row 0" ((runs log).any fun l =>
+    (l.splitOn " ").getD 2 "" == "0" && (l.splitOn "other.lean").length > 1) s!"{log}"
+  check r "openFile: text moves to row 1" ((runs log).any fun l =>
+    (l.splitOn " ").getD 2 "" == "1" && (l.splitOn "def other := 1").length > 1) s!"{log}"
+  -- Ctrl-V with the stub clipboard pastes; without one the internal clipboard is used
+  or_.clipRef.set (some "clip!")
+  or_.keys.set #[.ctrl 'v']
+  let some sh4 ← step ob {} sh3 | check r "paste step" false; return 1
+  check r "ctrl-v pastes the platform clipboard" (sh4.st.buf.lines == #["clip!def other := 1"])
+    s!"{sh4.st.buf.lines}"
+  or_.clipRef.set none
+  let sh5 ← runCmds {} (platformOf ob) { sh4 with st := { sh4.st with clipboard := "int" } } #[.requestPaste]
+  check r "requestPaste falls back to the internal clipboard" (sh5.st.buf.lines == #["clip!intdef other := 1"])
+    s!"{sh5.st.buf.lines}"
+  IO.FS.removeDirAll tmp
   -- WP2-B: truecolour, 256-colour and italic reach the backend
   check r "styleStr rgb idx italic" (Stub.styleStr { fg := .rgb 1 2 3, bg := .idx 236, italic := true } ==
     "fg=rgb 1 2 3 bg=idx 236 italic" && Stub.styleStr { bold := true, italic := true, underline := true } ==

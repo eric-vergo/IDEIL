@@ -143,6 +143,135 @@ def lexTests (r : IO.Ref Result) : IO Unit := do
   IO.println s!"lex: 10k lines ({spans} spans) in {t1 - t0} ms"
   check r "lex 10k lines < 200 ms" (t1 - t0 < 200 && endSt == .normal && spans > 100000)
 
+/-! WP2-C: selection, clipboard, undo grouping, tabs, per-path engine updates. -/
+
+def ev (s : State) (es : List Event) : State × Array Cmd :=
+  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
+
+def shiftKey (k : Key) : Event := .key k { shift := true }
+
+def docOf (path text : String) : EditorDoc :=
+  { buf := Buffer.ofString text, doc := { path := path } }
+
+def multiDocTests (r : IO.Ref Result) : IO Unit := do
+  let s0 : State := State.ofDoc { buf := Buffer.ofString "hello world" }
+  -- Shift-Right x3 then typing replaces the three characters
+  let (s1, _) := ev s0 [shiftKey .right, shiftKey .right, shiftKey .right]
+  check r "shift-right selects" (s1.selection? == some (⟨0, 0⟩, ⟨0, 3⟩) && s1.buf.cur == ⟨0, 3⟩)
+  let (s2, _) := ev s1 [.key (.char 'X')]
+  check r "typing replaces selection" (s2.buf.lines == #["Xlo world"] && s2.anchor.isNone)
+  check r "replace is one undo step" ((feed s2 [.ctrl 'z']).1.buf.lines == #["hello world"])
+  let (s3, _) := ev s1 [.key .backspace]
+  check r "backspace deletes selection" (s3.buf.lines == #["lo world"])
+  check r "esc clears selection" ((ev s1 [.key .esc]).1.selection?.isNone &&
+    (ev s1 [.key .left]).1.selection?.isNone)
+  check r "shift-end / shift-home" ((ev s0 [shiftKey .endKey]).1.selection? == some (⟨0, 0⟩, ⟨0, 11⟩) &&
+    (ev s0 [.key .endKey, shiftKey .home]).1.selection? == some (⟨0, 0⟩, ⟨0, 11⟩))
+  -- Ctrl-A, Ctrl-X empties the buffer and emits setClipboard; Ctrl-V asks for a paste
+  let (sx, cx) := feed s0 [.ctrl 'a', .ctrl 'x']
+  check r "ctrl-a ctrl-x" (sx.buf.lines == #[""] && cx.contains (.setClipboard "hello world") &&
+    sx.clipboard == "hello world" && cx.contains .docChanged)
+  let (_, cv) := feed sx [.ctrl 'v']
+  check r "ctrl-v requests paste" (cv == #[.requestPaste])
+  check r "ctrl-c copies" ((feed s1 [.ctrl 'c']).2 == #[.setClipboard "hel"] &&
+    (feed s1 [.ctrl 'c']).1.buf.lines == #["hello world"] && (feed s0 [.ctrl 'c']).2.isEmpty)
+  check r "paste replaces selection" ((feed s1 [.paste "J"]).1.buf.lines == #["Jlo world"])
+  let sm : State := State.ofDoc { buf := Buffer.ofString "ab\ncd\nef" }
+  let smSel := (ev (sm.setBuf (sm.buf.setCursor ⟨0, 1⟩)) [shiftKey .down, shiftKey .down]).1
+  check r "multi-line selection text" (smSel.buf.textRange ⟨0, 1⟩ smSel.buf.cur == "b\ncd\ne" &&
+    (feed smSel [.ctrl 'x']).1.buf.lines == #["af"])
+  -- word motions on `foo_bar  (baz)`
+  let bw := Buffer.ofString "foo_bar  (baz)"
+  let rights := (List.range 5).foldl (fun (acc : List Nat × Buffer) _ =>
+    let b := acc.2.wordRight; (acc.1 ++ [b.cur.col], b)) ([], bw)
+  check r "word right" (rights.1 == [7, 10, 13, 14, 14])
+  let lefts := (List.range 5).foldl (fun (acc : List Nat × Buffer) _ =>
+    let b := acc.2.wordLeft; (acc.1 ++ [b.cur.col], b)) ([], bw.moveEnd)
+  check r "word left" (lefts.1 == [13, 10, 9, 0, 0])
+  let sw : State := State.ofDoc { buf := bw }
+  check r "ctrl-right / ctrl-shift-right" ((ev sw [.key .right { ctrl := true }]).1.buf.cur == ⟨0, 7⟩ &&
+    (ev sw [.key .right { ctrl := true, shift := true }]).1.selection? == some (⟨0, 0⟩, ⟨0, 7⟩))
+  check r "word at" (bw.wordAt ⟨0, 2⟩ == (0, 7) && bw.wordAt ⟨0, 11⟩ == (10, 13))
+  -- undo grouping: typing `abc` is one step; a movement or a 1 s gap starts a new one
+  let (g1, _) := feed s0 [.ctrlEnd]
+  let g1 := typeStr g1 "abc"
+  check r "typing is one undo step" ((feed g1 [.ctrl 'z']).1.buf.lines == #["hello world"])
+  let g2 := typeStr (feed g1 [.left]).1 "d"
+  check r "movement breaks the group" ((feed g2 [.ctrl 'z']).1.buf.lines == #["hello worldabc"])
+  let (g3, _) := ev s0 [.key .ctrlEnd, .tick 1000, .key (.char 'a'), .tick 1500, .key (.char 'b'),
+    .tick 2600, .key (.char 'c')]
+  let u1 := (feed g3 [.ctrl 'z']).1
+  check r "gap > 1 s splits groups" (g3.buf.lines == #["hello worldabc"] &&
+    u1.buf.lines == #["hello worldab"] && (feed u1 [.ctrl 'z']).1.buf.lines == #["hello world"])
+  let gd := (feed (typeStr s0 "") [.endKey, .backspace, .backspace, .backspace]).1
+  check r "deleting groups" (gd.buf.lines == #["hello wo"] && (feed gd [.ctrl 'z']).1.buf.lines == #["hello world"])
+  check r "typing then deleting are two steps" ((feed (typeStr (feed s0 [.endKey]).1 "xy") [.backspace, .ctrl 'z']).1.buf.lines ==
+    #["hello worldxy"])
+  -- tabs
+  let t0 := State.ofDoc (docOf "a.lean" "aaa")
+  let t1 := t0.openDoc (docOf "b.lean" "bbb")
+  check r "openDoc activates" (t1.docs.size == 2 && t1.active == 1 && t1.buf.lines == #["bbb"] &&
+    t1.docCount == 2 && (layout t1).tabBar.h == 1)
+  check r "openDoc same path focuses" ((t1.openDoc (docOf "a.lean" "zzz")).docs.size == 2 &&
+    (t1.openDoc (docOf "a.lean" "zzz")).active == 0)
+  let (t2, c2) := t1.nextTab
+  check r "nextTab wraps" (t2.active == 0 && c2 == #[.docSwitched] && t1.prevTab.1.active == 0)
+  let (t3, c3) := ev t1 [.key .pageUp { ctrl := true }]
+  check r "ctrl-pgup switches" (t3.active == 0 && c3.contains .docSwitched &&
+    c3.contains (.setTitle "IDEIL - a.lean"))
+  check r "alt-2 switches" ((ev t3 [.key (.char '2') { alt := true }]).1.active == 1 &&
+    (ev t3 [.key (.char '2') { alt := true }]).1.buf.lines == #["bbb"])
+  let td := (ev t1 [.key (.char 'x')]).1
+  check r "dirty title" ((ev t1 [.key (.char 'x')]).2.contains (.setTitle "IDEIL - b.lean*"))
+  let (tc1, cc1) := feed td [.ctrl 'w']
+  check r "close dirty asks" (tc1.docs.size == 2 && tc1.mode == .confirmClose 1 && cc1.isEmpty &&
+    tc1.message == "Unsaved changes in b.lean. Ctrl-W again closes, Esc cancels")
+  check r "esc cancels close" ((feed tc1 [.esc]).1.mode == .normal && (feed tc1 [.esc]).1.docs.size == 2)
+  let (tc2, cc2) := feed tc1 [.ctrl 'w']
+  check r "second ctrl-w closes" (tc2.docs.size == 1 && tc2.active == 0 && tc2.buf.lines == #["aaa"] &&
+    cc2 == #[.docSwitched] && tc2.mode == .normal)
+  let (tc3, _) := feed tc2 [.ctrl 'w']
+  check r "closing the last tab leaves untitled" (tc3.docs.size == 1 && tc3.doc.path == "untitled.lean" &&
+    tc3.buf.lines == #[""])
+  check r "status shows tab index" (((statusText t1).splitOn "[2/2]").length == 2 &&
+    ((statusText t0).splitOn "[").length == 1)
+  let rt := render td 80 24
+  check r "tab bar drawn" ((rt.rowText 0).startsWith " a.lean  b.lean* " && (rt.get 0 9).style == Theme.dark.tabActive &&
+    (rt.rowText 1).startsWith "   1  xbbb")
+  check r "quit asks if any tab dirty" ((feed (td.switchTab 0).1 [.ctrl 'q']).1.mode == .confirmQuit)
+  -- late engine answers for another document are dropped
+  let tu := t1.applyEngineUpdate { path := some "a.lean", diagnostics := some #[
+    { start := ⟨0, 0⟩, stop := ⟨0, 1⟩, severity := .error, message := "x" }], engineLabel := some "e" }
+  check r "stale update dropped" (tu.diagnostics.isEmpty && tu.engineLabel == "e" &&
+    tu.docs[0]!.diagnostics.isEmpty)
+  let ub : EngineUpdate := { path := some "b.lean", goalsText := some #["g"] }
+  check r "update for the active doc applies" ((t1.applyEngineUpdate ub).goalsText == #["g"])
+  -- read-only tabs refuse edits
+  let tr := t0.openDoc { docOf "Init.lean" "x" with readOnly := true }
+  check r "read-only refuses edits" ((feed tr [.char 'y']).1.buf.lines == #["x"] &&
+    (feed tr [.char 'y']).1.message == State.readOnlyMessage && !(feed tr [.char 'y']).1.dirty)
+  -- build entries in another tab switch to it; in an unopened file emit openFile
+  let ent : BuildEntry := { label := "a.lean:1:2", line := 1, col := 2, isError := true,
+                            inOpenFile := false, outLine := 0, file := "a.lean" }
+  let tb := t1.applyEngineUpdate { build := some { lines := #["x"], entries := #[ent] } }
+  let (tb1, cb1) := feed tb [.ctrl 'e']
+  check r "build entry switches tab" (tb1.active == 0 && tb1.buf.cur == ⟨0, 2⟩ && cb1.contains .docSwitched)
+  let tb2 := t1.applyEngineUpdate { build := some { lines := #["x"], entries := #[{ ent with file := "/abs/c.lean" }] } }
+  check r "build entry opens file" ((feed tb2 [.ctrl 'e']).2 == #[.openFile "/abs/c.lean" false (some ⟨0, 2⟩)])
+  -- mouse: press + drag selects, double click selects the word, triple the line
+  let sMo : State := State.ofDoc { buf := Buffer.ofString "foo bar\nbaz" }
+  let (m1, _) := ev sMo [.mouse { kind := .press, button := .left, col := 6, row := 0 },
+    .mouse { kind := .drag, button := .left, col := 9, row := 0 }]
+  check r "mouse drag selects" (m1.selection? == some (⟨0, 0⟩, ⟨0, 3⟩) && m1.drag == some .select)
+  check r "release ends drag" ((ev m1 [.mouse { kind := .release, button := .left, col := 9, row := 0 }]).1.drag.isNone)
+  let (m2, _) := ev sMo [.mouse { kind := .press, button := .left, col := 11, row := 0, clicks := 2 }]
+  check r "double click selects word" (m2.selection? == some (⟨0, 4⟩, ⟨0, 7⟩))
+  let (m3, _) := ev sMo [.mouse { kind := .press, button := .left, col := 7, row := 0, clicks := 3 }]
+  check r "triple click selects line" (m3.selection? == some (⟨0, 0⟩, ⟨1, 0⟩))
+  let rs := render m1 80 24
+  check r "selection painted" ((rs.get 0 6).style.bg == Theme.dark.selection.bg &&
+    (rs.get 0 9).style.bg == .default)
+
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   let s0 : State := {}
@@ -177,7 +306,7 @@ def main : IO UInt32 := do
   let (s, _) := feed s [.up, .endKey, .up, .down]
   check r "goal column" (s.buf.cur == ⟨1, 4⟩)
   -- paging on a long buffer scrolls
-  let big : State := { buf := Buffer.ofLines ((Array.range 100).map toString), rows := 12 }
+  let big : State := State.ofDoc { buf := Buffer.ofLines ((Array.range 100).map toString) } (rows := 12)
   let (sb, _) := feed big [.pageDown, .pageDown]
   check r "page down" (sb.buf.cur.line == 20 && sb.scrollLine == 11)
   let (sb, _) := feed sb [.ctrlEnd]
@@ -245,7 +374,7 @@ def main : IO UInt32 := do
   let diags : Array Diag := #[
     { start := ⟨0, 9⟩, stop := ⟨0, 10⟩, severity := .error, message := "unknown y" },
     { start := ⟨1, 0⟩, stop := ⟨1, 2⟩, severity := .warning, message := "w" }]
-  let sd : State := { buf := Buffer.ofLines #["def x := y", "ok"], diagnostics := diags }
+  let sd : State := State.ofDoc { buf := Buffer.ofLines #["def x := y", "ok"], diagnostics := diags }
   let scr := render sd 80 24
   let c := scr.get 0 (State.textLeft + 9)
   check r "error cell red+underline" (c.ch == 'y' && c.style.fg == Color.red && c.style.underline)
@@ -257,13 +386,13 @@ def main : IO UInt32 := do
   let su := sd.applyEngineUpdate { checkLabel := some "check: ok", goalsText := some #["⊢ True"] }
   check r "engine update" (su.checkLabel == "check: ok" && su.goalsText == #["⊢ True"])
   -- WP-03: stale diagnostics follow line inserts/joins and in-line edits
-  let sh := (feed { sd with buf := sd.buf.setCursor ⟨0, 0⟩ } [.enter]).1
+  let sh := (feed (sd.setBuf (sd.buf.setCursor ⟨0, 0⟩)) [.enter]).1
   check r "shift on newline" (sh.diagnostics[0]!.start == ⟨1, 9⟩ && sh.diagnostics[1]!.start == ⟨2, 0⟩)
   let sh := (feed sh [.backspace]).1
   check r "shift on join" (sh.diagnostics[0]!.start == ⟨0, 9⟩ && sh.diagnostics[1]!.start == ⟨1, 0⟩)
-  let sh := (feed { sd with buf := sd.buf.setCursor ⟨0, 4⟩ } [.char 'a', .char 'b']).1
+  let sh := (feed (sd.setBuf (sd.buf.setCursor ⟨0, 4⟩)) [.char 'a', .char 'b']).1
   check r "shift in line" (sh.diagnostics[0]!.start == ⟨0, 11⟩ && sh.diagnostics[0]!.stop == ⟨0, 12⟩)
-  let sh := (feed { sd with buf := sd.buf.setCursor ⟨0, 10⟩ } [.delete]).1
+  let sh := (feed (sd.setBuf (sd.buf.setCursor ⟨0, 10⟩)) [.delete]).1
   check r "shift on delete-join" (sh.diagnostics[1]!.start == ⟨0, 10⟩)
   check r "ctrl-r" ((feed sd [.ctrl 'r']).2 == #[Cmd.restartEngine])
   check r "info marker" (severityMarker .info == 'I')
@@ -291,7 +420,7 @@ def main : IO UInt32 := do
     { build := some { lines := #["$ lake build", "error: B.lean:2:1: x"], entries := #[ent] } }
   let sb := (feed sb [.enter, .char 'b', .char 'c']).1
   check r "panel shrinks editor" (sb.build.visible && sb.editorRows == 22 - 8)
-  let (sj, _) := feed { sb with buf := sb.buf.setCursor ⟨0, 0⟩ } [.ctrl 'e']
+  let (sj, _) := feed (sb.setBuf (sb.buf.setCursor ⟨0, 0⟩)) [.ctrl 'e']
   check r "ctrl-e jumps" (sj.buf.cur == ⟨1, 1⟩ && sj.build.sel == some 0)
   let (sh, _) := feed sj [.esc]
   check r "esc hides panel" (!sh.build.visible && sh.editorRows == 22)
@@ -385,7 +514,7 @@ def main : IO UInt32 := do
     Theme.dark.messageFg .error == Color.bright 1 && (Theme.dark.token .comment).italic)
   -- WP2-B: focus and panes
   let lines10 := (Array.range 10).map fun i => s!"{i}123456789abcdef"
-  let sB : State := { buf := Buffer.ofLines lines10 }
+  let sB : State := State.ofDoc { buf := Buffer.ofLines lines10 }
   check r "F6 alone stays in editor" ((feed sB [.fn 6]).1.focus == .editor)
   let sG := (feed sB [.ctrl 'g']).1
   let (sG1, _) := feed sG [.fn 6]
@@ -401,13 +530,13 @@ def main : IO UInt32 := do
   let (sE, _) := feed sD [.esc, .down]
   check r "esc returns to editor" (sE.focus == .editor && sE.buf.cur == ⟨1, 0⟩)
   check r "hidden pane drops focus" ((feed sG1 [.ctrl 'g']).1.focus == .editor)
-  let sW := { sG with goalsText := (Array.range 60).map toString }
+  let sW := sG.setGoalsText ((Array.range 60).map toString)
   let (sW1, cW) := update sW (.mouse { kind := .wheelDown, col := 60, row := 5 })
   check r "wheel over infoview" (sW1.infoScroll == 3 && sW1.buf.cur == sW.buf.cur &&
     sW1.scrollLine == 0 && cW.isEmpty &&
     (update sW1 (.mouse { kind := .wheelUp, col := 60, row := 5 })).1.infoScroll == 0 &&
     ((render sW1 80 24).get 1 42).ch == '3' && ((render sW1 80 24).get 1 40).ch == '|')
-  let sBig : State := { buf := Buffer.ofLines ((Array.range 100).map toString) }
+  let sBig : State := State.ofDoc { buf := Buffer.ofLines ((Array.range 100).map toString) }
   check r "wheel over text scrolls" ((update sBig (.mouse { kind := .wheelDown, col := 10, row := 5 })).1.scrollLine == 3 &&
     (update sBig (.mouse { kind := .wheelDown, col := 10, row := 5 })).1.buf.cur == ⟨0, 0⟩)
   let (sP, _) := update sB (.mouse { kind := .press, button := .left, col := 10, row := 3 })
@@ -448,6 +577,7 @@ def main : IO UInt32 := do
   check r "popup above when no room" (sLow.popupRect ppLow == ⟨9, 7, 10, 2⟩ &&
     (update sLow (.mouse { kind := .press, button := .left, col := 30, row := 2 })).1.overlay.isNone)
   lexTests r
+  multiDocTests r
   let res ← r.get
   IO.println s!"unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

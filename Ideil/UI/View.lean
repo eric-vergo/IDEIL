@@ -102,7 +102,10 @@ when there is room. -/
 def statusText (s : State) : String :=
   let p := s.buf.cur
   let dirty := if s.dirty then "*" else ""
-  let mid := s!"  Ln {p.line + 1}, Col {p.col + 1}  "
+  -- several tabs: `[2/3]` after the name (WP2-C); one document: today's text
+  let tabs := if s.docs.size > 1 then s!"  [{s.active + 1}/{s.docs.size}]" else ""
+  let ro := if s.readOnly then " [read-only]" else ""
+  let mid := s!"{tabs}{ro}  Ln {p.line + 1}, Col {p.col + 1}  "
   let right := s!"| {s.engineLabel} | {s.kernelLabel} | {s.checkLabel}"
   -- a long check verdict (`check: declined: <reason>`) is cut to its verdict when the bar
   -- would overflow; the full text goes to the message line when it arrives (QA2-01)
@@ -135,32 +138,52 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
     scr := scr.set y (gx + State.gutterWidth)
       { ch := severityMarker d.severity, style := { fg := (th.diag d.severity).fg, bold := true } }
   let w := l.text.w
-  let chars := ((s.buf.getLine line).toList.drop s.scrollCol).take w
+  let lineText := s.buf.getLine line
+  let chars := (lineText.toList.drop s.scrollCol).take w
+  -- the cursor line's background (default in the terminal theme: nothing changes)
+  let onCur := line == cur.line && th.currentLineBg != .default
+  let base : Style := if onCur then { th.editor with bg := th.currentLineBg } else th.editor
+  if onCur then
+    scr := scr.fill y l.text.x w { ch := ' ', style := base }
+  -- selected columns of this line: [selFrom, selTo); a selected line break shows as one cell
+  let (selFrom, selTo) : Nat × Nat := match s.selection? with
+    | some (a, b) =>
+      if line < a.line || line > b.line then (0, 0) else
+      let from_ := if line == a.line then a.col else 0
+      let to_ := if line == b.line then b.col else lineText.length + 1
+      (from_, to_)
+    | none => (0, 0)
+  let selBg := th.selection.bg
   let mut col := s.scrollCol
   let mut x := l.text.x
   for ch in chars do
-    let mut style : Style := th.editor
-    -- most severe first, so the first covering diagnostic wins
+    let mut style : Style := base
+    -- most severe first, so the first covering diagnostic wins (its fg colour stays `std`)
     for d in diags do
       if d.covers line col then
-        style := th.diag d.severity
+        style := { th.diag d.severity with bg := base.bg }
         break
+    if selFrom ≤ col && col < selTo then
+      style := { style with bg := selBg, reverse := th.selection.reverse }
     let ch := if ch.toNat < 0x20 || ch.toNat == 0x7f then ' ' else ch
     scr := scr.set y x { ch, style }
     col := col + 1
     x := x + 1
+  -- the selected line break after the text
+  if selFrom ≤ col && col < selTo && x < l.text.x + w then
+    scr := scr.set y x { ch := ' ', style := { base with bg := selBg, reverse := th.selection.reverse } }
   return scr
 
-/-- Tab bar (shown from 2 open documents, WP-C): one label per document, the active one in
-`tabActive`. -/
-def drawTabBar (scr : Screen) (s : State) (l : Layout) (names : Array String) (active : Nat) :
-    Screen := Id.run do
+/-- Tab bar (shown from 2 open documents, WP2-C): one label per document (` name* ` when
+dirty, `EditorDoc.tabLabel`), the active one in `tabActive`. -/
+def drawTabBar (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let r := l.tabBar
   if r.isEmpty then return scr
   let mut scr := scr.fill r.y r.x r.w { ch := ' ', style := s.theme.tabBar }
   let mut x := r.x
-  for i in [0:names.size] do
-    let label := s!" {names[i]!} "
+  let active := s.active
+  for i in [0:s.docs.size] do
+    let label := s.docs[i]!.tabLabel
     if x ≥ r.x + r.w then break
     let st := if i == active then s.theme.tabActive else s.theme.tabBar
     scr := scr.putStr r.y x label st (r.x + r.w - x)
@@ -300,7 +323,8 @@ def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let mut scr := scr
   let msg? : Option (String × Style) :=
     if !s.message.isEmpty then
-      some (oneLine s.message, if s.mode == .confirmQuit then th.confirm else {})
+      let confirming := match s.mode with | .confirmQuit | .confirmClose _ => true | _ => false
+      some (oneLine s.message, if confirming then th.confirm else {})
     else
       let cur := s.buf.cur
       let ds := s.diagsOnLine cur.line
@@ -335,7 +359,7 @@ def render (s : State) (cols rows : Nat) : Screen := Id.run do
   let mut scr := Screen.blank cols rows
   if l.tooSmall then
     return scr.putStr 0 0 "IDEIL: window too small"
-  scr := drawTabBar scr s l #[s.doc.displayName] 0
+  scr := drawTabBar scr s l
   scr := drawSidebar scr s l
   scr := drawEditor scr s l
   scr := drawInfoview scr s l

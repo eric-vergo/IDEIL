@@ -17,22 +17,108 @@ def quitPrompt : String := "Unsaved changes. Ctrl-Q again to quit, Esc to cancel
 
 namespace State
 
-/-- Apply an edit, recording an undo snapshot and marking the document dirty.
+def readOnlyMessage : String := "Read-only file: edits are disabled"
+
+/-- Apply an edit, recording an undo snapshot (grouped with the previous edit of the same
+`kind`, `Undo.recordGrouped`) and marking the document dirty; the selection is dropped.
 An edit that leaves the text unchanged (e.g. Delete at end of file) only moves the
-cursor. The comparison is cheap: unchanged lines share pointers. -/
-def edit (s : State) (f : Buffer → Buffer) : State × Array Cmd :=
+cursor. The comparison is cheap: unchanged lines share pointers. Read-only tabs refuse. -/
+def edit (s : State) (f : Buffer → Buffer) (kind : EditKind := .other) : State × Array Cmd :=
+  if s.readOnly then ({ s with message := readOnlyMessage }, #[]) else
   let b := f s.buf
-  if b.lines == s.buf.lines then ({ s with buf := b }, #[]) else
+  if b.lines == s.buf.lines then (s.modifyDoc fun d => { d with buf := b, anchor := none }, #[]) else
   let o := s.buf.cur
   let delta : Int := Int.ofNat b.lineCount - Int.ofNat s.buf.lineCount
   let lenDelta : Int := Int.ofNat (b.getLine o.line).length - Int.ofNat (s.buf.getLine o.line).length
   let diagnostics := shiftDiags s.diagnostics o b.cur delta lenDelta
-  ({ s with buf := b, undo := s.undo.record s.buf b.cur, doc := { s.doc with dirty := true },
-            diagnostics },
+  -- line splits and joins are their own undo steps
+  let kind := if delta != 0 then .other else kind
+  let now := s.nowMs
+  (s.modifyDoc fun d => { d with buf := b, undo := d.undo.recordGrouped d.buf b.cur kind now,
+                                 doc := { d.doc with dirty := true }, diagnostics, anchor := none },
    #[.docChanged])
 
+/-- An inserting edit: replaces the selection first (one undo step). -/
+def editText (s : State) (f : Buffer → Buffer) (kind : EditKind := .other) : State × Array Cmd :=
+  match s.selection? with
+  | some (a, c) => s.edit (fun b => f (b.deleteRange a c)) .other
+  | none => s.edit f kind
+
+/-- Backspace / Delete: deletes the selection when there is one. -/
+def editDelete (s : State) (f : Buffer → Buffer) : State × Array Cmd :=
+  match s.selection? with
+  | some (a, c) => s.edit (·.deleteRange a c) .other
+  | none => s.edit f .deleting
+
+/-- A plain movement: drops the selection and closes the undo group. -/
 def move (s : State) (f : Buffer → Buffer) : State × Array Cmd :=
-  ({ s with buf := f s.buf }, #[])
+  (s.modifyDoc fun d => { d with buf := f d.buf, anchor := none, undo := d.undo.breakGroup }, #[])
+
+/-- A movement that extends the selection (`extend`) or drops it. -/
+def moveSel (s : State) (extend : Bool) (f : Buffer → Buffer) : State × Array Cmd :=
+  if !extend then s.move f else
+  (s.modifyDoc fun d => { d with anchor := some (d.anchor.getD d.buf.cur), buf := f d.buf,
+                                 undo := d.undo.breakGroup }, #[])
+
+/-- Ctrl-C (`cut = false`) / Ctrl-X: the selection to the clipboard (platform and internal). -/
+def copySel (s : State) (cut : Bool) : State × Array Cmd :=
+  match s.selection? with
+  | none => ({ s with message := "Nothing selected" }, #[])
+  | some (a, c) =>
+    let t := s.buf.textRange a c
+    let s := { s with clipboard := t }
+    if cut && !s.readOnly then
+      let (s', cs) := s.edit (·.deleteRange a c) .other
+      (s', #[Cmd.setClipboard t] ++ cs)
+    else (s, #[.setClipboard t])
+
+/-- Ctrl-A. -/
+def selectAll (s : State) : State :=
+  s.modifyDoc fun d =>
+    let (a, b) := d.buf.selectAll
+    { d with anchor := some a, buf := b, undo := d.undo.breakGroup }
+
+/-! ## Tabs (WP2-C) -/
+
+/-- Make tab `i` active (emits `docSwitched`; no-op for the active tab). -/
+def switchTab (s : State) (i : Nat) : State × Array Cmd :=
+  if i ≥ s.docs.size || i == s.active then (s, #[]) else
+  let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
+  ({ s with active := i, focus := .editor }, #[.docSwitched])
+
+def nextTab (s : State) : State × Array Cmd := s.switchTab ((s.active + 1) % s.docs.size)
+def prevTab (s : State) : State × Array Cmd :=
+  s.switchTab ((s.active + s.docs.size - 1) % s.docs.size)
+
+/-- Open `d` in a new tab and make it active; a document with the same path already open is
+focused instead. The caller tells the engine (`Cmd.docSwitched` / `Hooks.onDocSwitched`). -/
+def openDoc (s : State) (d : EditorDoc) : State :=
+  let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
+  match s.docs.findIdx? (·.doc.path == d.doc.path) with
+  | some i => { s with active := i, focus := .editor }
+  | none => { s with docs := s.docs.push d, active := s.docs.size, focus := .editor }
+
+def closePrompt (name : String) : String :=
+  s!"Unsaved changes in {name}. Ctrl-W again closes, Esc cancels"
+
+/-- Close tab `i` without asking. The last tab is replaced by an empty untitled document. -/
+def closeTabNow (s : State) (i : Nat) : State × Array Cmd :=
+  if i ≥ s.docs.size then (s, #[]) else
+  let docs := s.docs.extract 0 i ++ s.docs.extract (i + 1) s.docs.size
+  let (docs, active) :=
+    if docs.isEmpty then (#[({} : EditorDoc)], 0)
+    else (docs, if i < s.active then s.active - 1 else if i == s.active then min i (docs.size - 1)
+                else s.active)
+  ({ s with docs, active, mode := .normal }, if i == s.active then #[.docSwitched] else #[])
+
+/-- Ctrl-W: close tab `i`; a dirty one asks first (`Mode.confirmClose`). -/
+def closeTab (s : State) (i : Nat) : State × Array Cmd :=
+  match s.docs[i]? with
+  | none => (s, #[])
+  | some d =>
+    if d.doc.dirty && !d.readOnly then
+      ({ s with mode := .confirmClose i, message := closePrompt d.tabName }, #[])
+    else s.closeTabNow i
 
 /-- Normalise pasted line endings to `\n`. -/
 def normalizePaste (t : String) : String :=
@@ -40,12 +126,16 @@ def normalizePaste (t : String) : String :=
 
 def doUndo (s : State) : State × Array Cmd :=
   match s.undo.undo s.buf with
-  | some (u, b) => ({ s with buf := b, undo := u, doc := { s.doc with dirty := true } }, #[.docChanged])
+  | some (u, b) =>
+    (s.modifyDoc fun d => { d with buf := b, undo := u, doc := { d.doc with dirty := true }, anchor := none },
+     #[.docChanged])
   | none => ({ s with message := "Nothing to undo" }, #[])
 
 def doRedo (s : State) : State × Array Cmd :=
   match s.undo.redo s.buf with
-  | some (u, b) => ({ s with buf := b, undo := u, doc := { s.doc with dirty := true } }, #[.docChanged])
+  | some (u, b) =>
+    (s.modifyDoc fun d => { d with buf := b, undo := u, doc := { d.doc with dirty := true }, anchor := none },
+     #[.docChanged])
   | none => ({ s with message := "Nothing to redo" }, #[])
 
 /-- Select build entry `i` and move there when it is in the open file, otherwise name its
@@ -56,11 +146,20 @@ def jumpToBuildEntry (s : State) (i : Nat) : State × Array Cmd :=
   match b.data.entries[i]? with
   | none => ({ s with build := b }, #[])
   | some e =>
-    if e.inOpenFile then
-      ({ s with build := b, buf := s.buf.setCursor ⟨e.line - 1, e.col⟩,
-                message := s!"build {i + 1}/{n}: {e.label}" }, #[])
+    let pos : Pos := ⟨e.line - 1, e.col⟩
+    let msg := s!"build {i + 1}/{n}: {e.label}"
+    let s := { s with build := b }
+    let goHere (s : State) : State := (s.setBuf (s.buf.setCursor pos)).setAnchor none
+    if e.file.isEmpty then
+      if e.inOpenFile then (goHere { s with message := msg }, #[])
+      else ({ s with message := s!"{msg} (not the open file)" }, #[])
     else
-      ({ s with build := b, message := s!"build {i + 1}/{n}: {e.label} (not the open file)" }, #[])
+      -- WP2-C: an open tab is switched to; another file is opened in a new tab
+      match s.docs.findIdx? (·.doc.path.toString == e.file) with
+      | some j =>
+        let (s', cs) := s.switchTab j
+        (goHere { s' with message := msg }, cs)
+      | none => ({ s with message := msg }, #[.openFile e.file false (some pos)])
 
 /-- Ctrl-E / F8: select the next build error; move there when it is in the open
 file, otherwise name its `file:line:col` (WP-05). -/
@@ -113,7 +212,7 @@ def scrollPaneBy (s : State) (p : Focus) (f : Nat → Nat → Nat) : State :=
     { s with build := { s.build with scroll := if v ≥ mx && s.build.sel.isNone then none else some v } }
   | .editor =>
     let mx := s.buf.lineCount - 1
-    { s with scrollLine := f s.scrollLine mx }
+    s.setScrollLine (f s.scrollLine mx)
 
 /-- Move by `d` rows (negative = up), clamped to `[0, max]`. -/
 def stepBy (d : Int) (cur mx : Nat) : Nat := min mx (Int.toNat (Int.ofNat cur + d))
@@ -208,12 +307,12 @@ def toggleSidebar (s : State) : State × Array Cmd :=
 def normalKey (s : State) (k : Key) : State × Array Cmd :=
   let page := max s.editorRows 1
   match k with
-  | .char c => s.edit (·.insertChar c)
-  | .enter => s.edit (·.insertNewline)
-  | .tab => s.edit (·.insertInline "  ")
-  | .backspace => s.edit (·.backspace)
-  | .delete => s.edit (·.delete)
-  | .paste t => s.edit (·.insertText (normalizePaste t))
+  | .char c => s.editText (·.insertChar c) .typing
+  | .enter => s.editText (·.insertNewline)
+  | .tab => s.editText (·.insertInline "  ")
+  | .backspace => s.editDelete (·.backspace)
+  | .delete => s.editDelete (·.delete)
+  | .paste t => s.editText (·.insertText (normalizePaste t))
   | .left => s.move (·.moveLeft)
   | .right => s.move (·.moveRight)
   | .up => s.move (·.moveUp)
@@ -224,10 +323,15 @@ def normalKey (s : State) (k : Key) : State × Array Cmd :=
   | .pageDown => s.move (·.pageDown page)
   | .ctrlHome => s.move (·.moveDocStart)
   | .ctrlEnd => s.move (·.moveDocEnd)
-  | .ctrl 's' => (s, #[.save])
+  | .ctrl 's' => if s.readOnly then ({ s with message := readOnlyMessage }, #[]) else (s, #[.save])
   | .ctrl 'q' =>
-    if s.dirty then ({ s with mode := .confirmQuit, message := quitPrompt }, #[])
+    if s.anyDirty then ({ s with mode := .confirmQuit, message := quitPrompt }, #[])
     else (s, #[.quit])
+  | .ctrl 'a' => (s.selectAll, #[])
+  | .ctrl 'c' => s.copySel false
+  | .ctrl 'x' => s.copySel true
+  | .ctrl 'v' => if s.readOnly then ({ s with message := readOnlyMessage }, #[]) else (s, #[.requestPaste])
+  | .ctrl 'w' => s.closeTab s.active
   | .ctrl 'z' => s.doUndo
   | .ctrl 'y' => s.doRedo
   | .ctrl 'l' => (s, #[.redraw])
@@ -243,7 +347,8 @@ def normalKey (s : State) (k : Key) : State × Array Cmd :=
   | .ctrl 'b' => ({ s with message := "Building (lake build)" }, #[.build])
   | .ctrl 'e' | .fn 8 => s.nextBuildError
   | .esc =>
-    if s.build.visible then ({ s with message := "", build := { s.build with visible := false } }, #[])
+    if s.selection?.isSome then (s.setAnchor none, #[])
+    else if s.build.visible then ({ s with message := "", build := { s.build with visible := false } }, #[])
     else ({ s with message := "" }, #[])
   | _ => (s, #[])
 
@@ -267,8 +372,13 @@ def dispatchKey (s : State) (k : Key) : State × Array Cmd :=
 /-- The key reducer. Clears the transient message on every key, then dispatches on mode. -/
 def updateKey (s : State) (k : Key) : State × Array Cmd :=
   -- a pending "overwrite?" only survives an immediate second Ctrl-S
-  let s := if k == .ctrl 's' then s else { s with overwriteArmed := false }
+  let s := if k == .ctrl 's' then s else s.setOverwriteArmed false
   let (s', cmds) := match s.mode with
+    | .confirmClose i =>
+      match k with
+      | .ctrl 'w' => let (s, c) := s.closeTabNow i; ({ s with message := "" }, c)
+      | .esc => ({ s with mode := .normal, message := "" }, #[])
+      | _ => dispatchKey { s with mode := .normal, message := "" } k
     | .confirmQuit =>
       match k with
       | .ctrl 'q' => (s, #[Cmd.quit])
@@ -289,7 +399,27 @@ def placeCursor (s : State) (col row : Nat) : State :=
   let t := (layout s).text
   let line := min (s.scrollLine + (row - t.y)) (s.buf.lineCount - 1)
   let c := s.scrollCol + (col - t.x)
-  { s with buf := s.buf.setCursor ⟨line, c⟩, focus := .editor }
+  { s.setBuf (s.buf.setCursor ⟨line, c⟩) with focus := .editor }
+
+/-- A left press in the text: 1 click places the cursor and starts a selection drag (Shift
+extends the selection instead), 2 select the word, 3 the line. Closes the undo group. -/
+def pressText (s : State) (m : Mouse) (col : Nat) : State :=
+  let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
+  if m.mods.shift then
+    let a := s.anchor.getD s.buf.cur
+    (s.placeCursor col m.row).setAnchor (some a)
+  else
+  let s := (s.placeCursor col m.row).setAnchor none
+  let p := s.buf.cur
+  match m.clicks with
+  | 1 => { s with drag := some .select }
+  | 2 =>
+    let (a, b) := s.buf.wordAt p
+    (s.setBuf (s.buf.setCursor ⟨p.line, b⟩)).setAnchor (some ⟨p.line, a⟩)
+  | _ =>
+    let stop : Pos := if p.line + 1 < s.buf.lineCount then ⟨p.line + 1, 0⟩
+      else ⟨p.line, (s.buf.getLine p.line).length⟩
+    (s.setBuf (s.buf.setCursor stop)).setAnchor (some ⟨p.line, 0⟩)
 
 /-- Wheel scroll step. -/
 def wheelLines : Nat := 3
@@ -310,6 +440,9 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
       ({ s with prefs := { s.prefs with infoWidth := w } }.ensureVisible, #[])
     | some .panelHeader =>
       ({ s with prefs := { s.prefs with panelRows := some (s.rows - 2 - m.row) } }.ensureVisible, #[])
+    | some .select =>
+      let a := s.anchor.getD s.buf.cur
+      (((s.placeCursor (max m.col l.text.x) m.row).setAnchor (some a)).ensureVisible, #[])
     | none => (s, #[])
   | .wheelUp | .wheelDown =>
     let d : Int := if m.kind == .wheelUp then -(Int.ofNat wheelLines) else Int.ofNat wheelLines
@@ -325,8 +458,12 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
   | .press =>
     if m.button != .left then (s, #[]) else
     match region with
-    | some .text => (s.placeCursor m.col m.row, #[])
-    | some .gutter => (s.placeCursor l.text.x m.row, #[])
+    | some .text => (s.pressText m m.col, #[])
+    | some .gutter => (s.pressText m l.text.x, #[])
+    | some .tabBar =>
+      match s.tabAt l.tabBar.x m.col with
+      | some i => s.switchTab i
+      | none => (s, #[])
     | some .sidebar => ({ s with focus := .sidebar }, #[])
     | some .sidebarBorder => ({ s with drag := some .sidebarBorder }, #[])
     | some .infoview => ({ s with focus := .infoview }, #[])
@@ -349,19 +486,55 @@ def mouseEvent (s : State) (m : Mouse) : State × Array Cmd :=
     else (s, #[])
   | none => mouseIn s m
 
-/-- The reducer on events. Keys go through `updateKey` (modifiers that no binding uses
-yet are dropped, so the terminal behaves as before: Alt+key is Esc then the key,
-Shift-Tab does nothing); `.closeRequest` is Ctrl-Q (confirm when dirty); `.resize`
-is `State.resize`; `.tick` only records the clock; mouse events go to `mouseEvent`
-(Shift-F6 cycles the focus backwards). Focus and app messages have no handler yet. -/
-def update (s : State) (e : Event) : State × Array Cmd :=
+/-- Keys whose modifiers mean something (WP2-C): Shift extends the selection with the
+movement keys, Ctrl-Left/Right move by words (Ctrl-Shift selects), Ctrl-PgUp/PgDn and
+Alt-1..9 switch tabs. `none`: the key goes the old way (modifiers dropped). -/
+def modKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
+  if s.mode != .normal || s.overlay.isSome then none else
+  let page := max s.editorRows 1
+  match k, m.ctrl, m.shift with
+  | .pageUp, true, false => some s.prevTab
+  | .pageDown, true, false => some s.nextTab
+  | .char c, _, _ =>
+    if m.alt && s.docs.size > 1 && '1' ≤ c && c ≤ '9' then
+      let i := c.toNat - '1'.toNat
+      some (if i < s.docs.size then s.switchTab i else ({ s with message := s!"No tab {i + 1}" }, #[]))
+    else none
+  | _, _, _ =>
+    if s.focus != .editor then none else
+    match k, m.ctrl, m.shift with
+    | .left, true, sh => some (s.moveSel sh (·.wordLeft))
+    | .right, true, sh => some (s.moveSel sh (·.wordRight))
+    | .home, true, true => some (s.moveSel true (·.moveDocStart))
+    | .endKey, true, true => some (s.moveSel true (·.moveDocEnd))
+    | .left, false, true => some (s.moveSel true (·.moveLeft))
+    | .right, false, true => some (s.moveSel true (·.moveRight))
+    | .up, false, true => some (s.moveSel true (·.moveUp))
+    | .down, false, true => some (s.moveSel true (·.moveDown))
+    | .home, false, true => some (s.moveSel true (·.moveHome))
+    | .endKey, false, true => some (s.moveSel true (·.moveEnd))
+    | .pageUp, false, true => some (s.moveSel true (·.pageUp page))
+    | .pageDown, false, true => some (s.moveSel true (·.pageDown page))
+    | _, _, _ => none
+
+/-- The event reducer without the title bookkeeping (see `update`). Keys with meaningful
+modifiers go to `modKey`; the others through `updateKey` (modifiers dropped, so the terminal
+behaves as before: Alt+key is Esc then the key, Shift-Tab does nothing); `.closeRequest` is
+Ctrl-Q (confirm when dirty); `.resize` is `State.resize`; `.tick` only records the clock;
+mouse events go to `mouseEvent` (Shift-F6 cycles the focus backwards). Focus and app
+messages have no handler yet. -/
+def updateCore (s : State) (e : Event) : State × Array Cmd :=
   match e with
   | .key .tab m => if m.shift then (s, #[]) else s.updateKey .tab
   | .key (.fn 6) m =>
     if m.shift && s.mode == .normal && s.overlay.isNone then
-      ({ s.cycleFocus false with message := "", overwriteArmed := false }, #[])
+      ({ s.cycleFocus false with message := "" }.setOverwriteArmed false, #[])
     else s.updateKey (.fn 6)
   | .key k m =>
+    -- the same bookkeeping as `updateKey` in normal mode: the message is cleared first
+    match ({ s with message := "" }.setOverwriteArmed false).modKey k m with
+    | some (s', cmds) => (s'.normalizeFocus.ensureVisible, cmds)
+    | none =>
     let k' := (Event.key k m).toKey?.getD k
     if m.alt && (match k with | .char _ => true | _ => false) then
       let (s1, c1) := s.updateKey .esc
@@ -374,11 +547,17 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   | .mouse m => s.mouseEvent m
   | .focus _ | .app _ => (s, #[])
 
+/-- The reducer on events (`updateCore`), plus `Cmd.setTitle` whenever the title
+(`IDEIL - name*`: active tab, dirty mark) changed. -/
+def update (s : State) (e : Event) : State × Array Cmd :=
+  let (s', cmds) := s.updateCore e
+  if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)
+
 /-- Called by the shell after a successful save. -/
 def markSaved (s : State) (doc : Document) : State :=
   let n := s.buf.lineCount
-  { s with doc, overwriteArmed := false,
-           message := s!"Saved {doc.displayName} ({n} line{if n == 1 then "" else "s"})" }
+  { (s.setDoc doc).setOverwriteArmed false with
+    message := s!"Saved {doc.displayName} ({n} line{if n == 1 then "" else "s"})" }
 
 def changedOnDiskMessage : String :=
   "File changed on disk since it was opened. Ctrl-S again overwrites it; Ctrl-Q, then reopen, reloads"

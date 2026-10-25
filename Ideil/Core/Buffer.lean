@@ -163,6 +163,84 @@ def delete (b : Buffer) : Buffer :=
     ({ b with lines := before ++ #[joined] ++ after }).setCursor p
   else b.setCursor p
 
+/-! ## Ranges and words (WP2-C) -/
+
+/-- `(min a b, max a b)` after clamping. -/
+def ordered (b : Buffer) (a c : Pos) : Pos × Pos :=
+  let a := b.clamp a
+  let c := b.clamp c
+  if decide (a ≤ c) then (a, c) else (c, a)
+
+/-- Text of the half-open range between `a` and `b` (either order), lines joined by `\n`. -/
+def textRange (b : Buffer) (a c : Pos) : String :=
+  let (a, c) := b.ordered a c
+  if a.line == c.line then
+    String.ofList (((b.getLine a.line).toList.drop a.col).take (c.col - a.col))
+  else Id.run do
+    let mut parts : Array String := #[String.ofList ((b.getLine a.line).toList.drop a.col)]
+    for i in [a.line + 1:c.line] do
+      parts := parts.push (b.getLine i)
+    parts := parts.push (String.ofList ((b.getLine c.line).toList.take c.col))
+    return "\n".intercalate parts.toList
+
+/-- Delete the range between `a` and `b` (either order); the cursor ends at its start. -/
+def deleteRange (b : Buffer) (a c : Pos) : Buffer :=
+  let (a, c) := b.ordered a c
+  if a == c then b.setCursor a else
+  let l := String.ofList ((b.getLine a.line).toList.take a.col)
+  let r := String.ofList ((b.getLine c.line).toList.drop c.col)
+  let before := b.lines.extract 0 a.line
+  let after := b.lines.extract (c.line + 1) b.lines.size
+  ({ b with lines := before ++ #[l ++ r] ++ after }).setCursor a
+
+/-- Identifier characters for word motions: Unicode letters, digits, `_`, `'`, `!`, `?`. -/
+def isWordChar (c : Char) : Bool :=
+  c.isAlphanum || c == '_' || c == '\'' || c == '!' || c == '?' ||
+    (c.toNat ≥ 0x80 && !c.isWhitespace && !"→←↔∀∃λ·×∘≤≥≠⟨⟩⊢∧∨¬".contains c)
+
+/-- Class of a character: 0 blank, 1 word, 2 other symbol. -/
+private def charClass (c : Char) : Nat :=
+  if c.isWhitespace then 0 else if isWordChar c then 1 else 2
+
+/-- Ctrl-Left: to the start of the previous word (or symbol run); across line starts. -/
+def wordLeft (b : Buffer) : Buffer :=
+  let p := b.cur
+  if p.col == 0 then b.moveLeft else
+  let cs := ((b.getLine p.line).toList.take p.col).reverse
+  let blanks := (cs.takeWhile (charClass · == 0)).length
+  let rest := cs.drop blanks
+  let n := match rest with
+    | [] => 0
+    | c :: _ => let k := charClass c; (rest.takeWhile (charClass · == k)).length
+  b.setCursor ⟨p.line, p.col - blanks - n⟩
+
+/-- Ctrl-Right: to the end of the next word (or symbol run); across line ends. -/
+def wordRight (b : Buffer) : Buffer :=
+  let p := b.cur
+  let line := b.getLine p.line
+  if p.col ≥ lineLen line then b.moveRight else
+  let cs := line.toList.drop p.col
+  let blanks := (cs.takeWhile (charClass · == 0)).length
+  let rest := cs.drop blanks
+  let n := match rest with
+    | [] => 0
+    | c :: _ => let k := charClass c; (rest.takeWhile (charClass · == k)).length
+  b.setCursor ⟨p.line, p.col + blanks + n⟩
+
+/-- The word (identifier run, or symbol run) around column `p.col`: `(start, stop)` columns. -/
+def wordAt (b : Buffer) (p : Pos) : Nat × Nat :=
+  let p := b.clamp p
+  let cs := (b.getLine p.line).toList
+  let k := match cs[p.col]? with
+    | some c => charClass c
+    | none => match cs[p.col - 1]? with | some c => charClass c | none => 0
+  let leftN := ((cs.take p.col).reverse.takeWhile (charClass · == k)).length
+  let rightN := ((cs.drop p.col).takeWhile (charClass · == k)).length
+  (p.col - leftN, p.col + rightN)
+
+/-- Select-all: the anchor is the document start, the cursor the document end. -/
+def selectAll (b : Buffer) : Pos × Buffer := (⟨0, 0⟩, b.moveDocEnd)
+
 end Buffer
 
 end Ideil.Core

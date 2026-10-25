@@ -108,10 +108,48 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
         for u in ← hooks.onSaved sh.st do
           sh := { sh with st := sh.st.applyEngineUpdate u }
       | .changedOnDisk =>
-        sh := { sh with st := { sh.st with message := State.changedOnDiskMessage,
-                                           overwriteArmed := true } }
+        sh := { sh with st := { sh.st with message := State.changedOnDiskMessage }.setOverwriteArmed true }
     catch e =>
       sh := { sh with st := { sh.st with message := s!"Save failed: {e}" } }
+  | .saveAll =>
+    -- every dirty, writable tab, with `.save`'s mtime policy (a file changed on disk is skipped)
+    let st := sh.st
+    let mut docs := st.docs
+    let mut failed : Array String := #[]
+    let mut saved := 0
+    for i in [0:docs.size] do
+      let d := docs[i]!
+      unless d.doc.dirty && !d.readOnly do continue
+      try
+        match ← d.doc.save d.buf with
+        | .saved doc => docs := docs.set! i { d with doc, overwriteArmed := false }; saved := saved + 1
+        | .changedOnDisk => failed := failed.push s!"{d.tabName} (changed on disk)"
+      catch e => failed := failed.push s!"{d.tabName} ({e})"
+    let message := if failed.isEmpty then s!"Saved {saved} file{if saved == 1 then "" else "s"}"
+      else s!"Not saved: {", ".intercalate failed.toList}"
+    sh := { sh with st := { st with docs, message } }
+    if st.dirty && !sh.st.dirty then
+      pf.setRecovery "" ""
+      for u in ← hooks.onSaved sh.st do
+        sh := { sh with st := sh.st.applyEngineUpdate u }
+  | .openFile path readOnly goto =>
+    let st := sh.st
+    let before := st.title
+    let st ← match st.docs.findIdx? (·.doc.path == path) with
+      | some i => pure (st.switchTab i).1
+      | none => do
+        let (doc, buf) ← Document.load path
+        let extra ← openMessage doc ""
+        let st := st.openDoc { buf, doc, readOnly }
+        pure (if extra.isEmpty then st else { st with message := extra })
+    let st := match goto with
+      | some p => (st.setBuf (st.buf.setCursor p)).setAnchor none
+      | none => st
+    let st := st.ensureVisible
+    sh := { sh with st, needFrame := true }
+    hooks.onDocSwitched sh.st
+    if sh.st.title != before then pf.setTitle sh.st.title
+  | .docSwitched => hooks.onDocSwitched sh.st
   | .quit => sh := { sh with quit := true }
   | .redraw => sh := { sh with prev := none }
   | .docChanged => sh := { sh with changed := true }
@@ -132,7 +170,11 @@ def runCmds (hooks : Hooks) (pf : Platform) (sh : Shell) (cmds : Array Cmd) : IO
     if sh.quit then break
     match cmd with
     | .requestPaste =>
-      if let some t ← pf.getClipboard then
+      -- the platform clipboard, else the internal one (the terminal cannot read its clipboard)
+      let t? := match ← pf.getClipboard with
+        | some t => some t
+        | none => if sh.st.clipboard.isEmpty then none else some sh.st.clipboard
+      if let some t := t? then
         let (st, cs) := update sh.st (.key (.paste t))
         sh := { sh with st }
         for c in cs do
@@ -212,17 +254,26 @@ def tuiPlatform (out : IO.FS.Stream) : Platform where
   setTitle t := Ansi.write out (Ansi.osc2 t)
   setRecovery p t := Raw.setRecovery p t
 
-/-- Run the editor on `path` until the user quits. -/
-def run (path : System.FilePath) (hooks : Hooks := {}) (startMsg : String := "") : IO UInt32 := do
-  let (doc, buf) ← Document.load path
-  let message ← openMessage doc startMsg
+/-- Load `paths` into tabs (the first one active), with the open message of the first. -/
+def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows : Nat) : IO State := do
+  let mut docs : Array EditorDoc := #[]
+  let mut message := ""
+  for p in paths do
+    let (doc, buf) ← Document.load p
+    if docs.isEmpty then message ← openMessage doc startMsg
+    unless docs.any (·.doc.path == doc.path) do docs := docs.push { buf, doc }
+  if docs.isEmpty then docs := #[{}]
+  return ({ docs, cols, rows, message } : State).ensureVisible
+
+/-- Run the editor on `paths` (one tab each) until the user quits. -/
+def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String := "") : IO UInt32 := do
   let noAlt := (← IO.getEnv "IDEIL_NO_ALT_SCREEN") == some "1"
   let mouse := (← IO.getEnv "IDEIL_NO_MOUSE") != some "1"
   let out ← IO.getStdout
   -- colour depth, once: `IDEIL_COLORS`, `COLORTERM`, `TERM` (truecolour `rgb` is quantised below)
   let caps ← Ansi.Caps.detect
   let (cols, rows) ← termSize
-  let st : State := ({ buf, doc, cols, rows, message } : State).ensureVisible
+  let st ← initialState paths startMsg cols rows
   hooks.onOpen st
   Raw.enableRaw
   try

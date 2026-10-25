@@ -7,17 +7,21 @@ expect Ln 2, Col 2
 key C-z
 expect Ln 2, Col 3
 expect_row 1 ^   2  cd$
-key C-z C-z C-z
+# WP2-C: consecutive typing is one undo step ("cd", then the line split, then "ab")
+key C-z
+expect Ln 2, Col 1
+expect_row 1 ^   2\s*$
+key C-z
 expect Ln 1, Col 3
 expect_row 0 ^   1  ab$
 expect_row 1 ^\s*$
 key C-y C-y
-expect Ln 2, Col 2
-expect_row 1 ^   2  c$
+expect Ln 2, Col 3
+expect_row 1 ^   2  cd$
 # new edit drops the redo future
 type X
-expect_row 1 ^   2  cX$
+expect_row 1 ^   2  cdX$
 key C-y
-expect_row 1 ^   2  cX$
+expect_row 1 ^   2  cdX$
 key C-s
-assert_file $TMP/u.lean ab\ncX\n
+assert_file $TMP/u.lean ab\ncdX\n

@@ -15,26 +15,19 @@ the terminal; the font from `IDEIL_GUI_FONT` (a `.ttf`).
 open Ideil.UI Ideil.Term IdeilGui
 
 def usage : String :=
-  s!"IDEIL {Ideil.version} (GUI)\nusage: ideil-gui [--engine embedded|external|off] <file.lean>\n\
-     env: IDEIL_ENGINE, IDEIL_KERNEL, IDEIL_CHECKER, IDEIL_DEBOUNCE_MS (as for ideil), \
+  s!"IDEIL {Ideil.version} (GUI)\nusage: ideil-gui [--engine embedded|external|off] <file.lean>...\n\
+     env: IDEIL_ENGINE, IDEIL_KERNEL, IDEIL_CHECKER, IDEIL_DEBOUNCE_MS, \
+     IDEIL_EVAL_GUARD (warn|external|off, default warn), IDEIL_EMBEDDED_MAX_LINES (as for ideil), \
      IDEIL_GUI_FONT (.ttf path), IDEIL_GUI_SIZE (COLSxROWS, default 100x32),\n\
      IDEIL_GUI_DEMO=1 (scripted keys), IDEIL_GUI_SHOT (PNG path), IDEIL_GUI_SHOT_MS (default 6000), \
      IDEIL_GUI_QUIT_MS (close after, default never)"
 
-def parseArgs : List String → Option (Option String × String)
-  | [path] => if path.startsWith "--" then none else some (none, path)
-  | ["--engine", e, path] => some (some e, path)
-  | _ => none
-
-/-- `#eval` guard as in the terminal `ideil` (docs/decisions/WP-08-eval-guard.md):
-a file with `#eval` runs on the external engine unless `IDEIL_EVAL_GUARD=off`. -/
-def guardEngine (name path : String) : IO (String × String) := do
-  if name != "embedded" then return (name, "")
-  if (← IO.getEnv "IDEIL_EVAL_GUARD") == some "off" then return (name, "")
-  let text ← try Ideil.Rt.IO.readFile path catch _ => pure ""
-  let hasEval := (text.splitOn "\n").any fun l => (l.trimAsciiStart.copy).startsWith "#eval"
-  if hasEval then return ("external", "File has #eval: using the external engine")
-  return (name, "")
+/-- `[--engine e] <path>...`: one tab per path. -/
+def parseArgs : List String → Option (Option String × List String)
+  | "--engine" :: e :: paths@(_ :: _) =>
+    if paths.any (·.startsWith "--") then none else some (some e, paths)
+  | paths@(_ :: _) => if paths.any (·.startsWith "--") then none else some (none, paths)
+  | [] => none
 
 /-- Keys `IDEIL_GUI_DEMO=1` injects after the first frames: type a comment at the end of the
 file, then put the cursor in the proof and open the goals pane (Ctrl-G). -/
@@ -67,10 +60,13 @@ def scripted (b : Backend) (keys : Array Key) (shot? : Option String) (shotMs qu
       b.shouldClose }
 
 def main (args : List String) : IO UInt32 := do
-  let some (engine?, path) := parseArgs args
+  let some (engine?, paths) := parseArgs args
     | IO.eprintln usage; return 2
+  let path := paths.headD ""
   let name := engine?.getD ((← IO.getEnv "IDEIL_ENGINE").getD "embedded")
-  let (name, startMsg) ← guardEngine name path
+  -- the same guards as the terminal (`EngineBridge.guardEngine`), applied per tab by the
+  -- bridge; here only the first tab's message
+  let (_, startMsg) ← EngineBridge.guardEngine name path
   let kernelName := (← IO.getEnv "IDEIL_KERNEL").getD "cpp"
   let checkerName := (← IO.getEnv "IDEIL_CHECKER").getD "con-leche"
   let some kernel := Ideil.Kernel.Route.Mode.parse? kernelName
@@ -90,5 +86,5 @@ def main (args : List String) : IO UInt32 := do
   let demo := (← IO.getEnv "IDEIL_GUI_DEMO") == some "1"
   let b ← scripted (Raylib.backend font) (if demo then demoKeys else #[]) (← IO.getEnv "IDEIL_GUI_SHOT")
     (← envNat "IDEIL_GUI_SHOT_MS" 6000) (← envNat "IDEIL_GUI_QUIT_MS" 0)
-  let code ← IdeilGui.run b path hooks startMsg cols rows 10 20
+  let code ← IdeilGui.run b (paths.toArray.map System.FilePath.mk) hooks startMsg cols rows 10 20
   IO.Process.exit code.toUInt8

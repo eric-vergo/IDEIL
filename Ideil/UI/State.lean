@@ -41,6 +41,8 @@ deriving Repr, BEq, Inhabited
 /-- What the reducer asks the IO shell to do. -/
 inductive Cmd where
   | save
+  /-- Save every dirty, writable document (WP2-C). -/
+  | saveAll
   | quit
   /-- Repaint the whole terminal (Ctrl-L, resize). -/
   | redraw
@@ -58,6 +60,10 @@ inductive Cmd where
   | setTitle (title : String)
   /-- An asynchronous shell job. -/
   | io (job : AppJob)
+  /-- Open `path` in a tab (or focus its tab), optionally read-only, optionally at `goto`. -/
+  | openFile (path : System.FilePath) (readOnly : Bool := false) (goto : Option Pos := none)
+  /-- The active tab changed (switch, close, open): the engine follows. -/
+  | docSwitched
 deriving Repr, BEq, Inhabited
 
 inductive Mode where
@@ -65,11 +71,15 @@ inductive Mode where
   /-- Ctrl-Q pressed with unsaved changes; waiting for a second Ctrl-Q or Esc. -/
   | confirmQuit
   | help
+  /-- Ctrl-W on a dirty tab `i`: a second Ctrl-W closes it, Esc cancels (WP2-C). -/
+  | confirmClose (i : Nat)
 deriving Repr, BEq, Inhabited
 
 /-- A mouse drag in progress (press on a border, motion, release). -/
 inductive Drag where
   | sidebarBorder | infoBorder | panelHeader
+  /-- Text selection with the left button (WP2-C). -/
+  | select
 deriving Repr, BEq, Inhabited
 
 /-- File-tree sidebar (placeholder until P6 fills it). -/
@@ -109,6 +119,9 @@ deriving Repr, BEq, Inhabited
 
 /-- Partial update from the engine; `none` fields are left unchanged. -/
 structure EngineUpdate where
+  /-- The document the doc-level fields (`diagnostics`, `goalsText`) are for; they are dropped
+  when it is not the active tab's path (`none`: the active document). -/
+  path : Option System.FilePath := none
   engineLabel : Option String := none
   kernelLabel : Option String := none
   checkLabel : Option String := none
@@ -120,16 +133,32 @@ structure EngineUpdate where
   build : Option BuildData := none
 deriving Inhabited
 
-structure State where
+/-- One open document (a tab). -/
+structure EditorDoc where
   buf : Buffer := {}
   undo : Undo := {}
   doc : Document := { path := "untitled.lean" }
-  /-- Terminal size; the reducer needs it for paging and scrolling. -/
-  cols : Nat := 80
-  rows : Nat := 24
   /-- First buffer line / codepoint column shown in the editor area. -/
   scrollLine : Nat := 0
   scrollCol : Nat := 0
+  /-- Selection anchor; the selection is `[min anchor cur, max anchor cur)`. -/
+  anchor : Option Pos := none
+  diagnostics : Array Diag := #[]
+  /-- Goals pane lines (a stale snapshot while the tab is inactive). -/
+  goalsText : Array String := #[]
+  /-- Opened read-only (toolchain / package source): no edits, no engine. -/
+  readOnly : Bool := false
+  /-- The last Ctrl-S found the file changed on disk; the next Ctrl-S overwrites it. -/
+  overwriteArmed : Bool := false
+deriving Inhabited
+
+structure State where
+  /-- Open documents. Invariant: nonempty (closing the last tab leaves an untitled one). -/
+  docs : Array EditorDoc := #[{}]
+  active : Nat := 0
+  /-- Terminal size; the reducer needs it for paging and scrolling. -/
+  cols : Nat := 80
+  rows : Nat := 24
   mode : Mode := .normal
   /-- Transient message for the message line (overrides the diagnostic). -/
   message : String := ""
@@ -144,15 +173,13 @@ structure State where
   sidebar : SidebarState := {}
   drag : Option Drag := none
   theme : Theme := Theme.dark
-  goalsText : Array String := #[]
-  diagnostics : Array Diag := #[]
   engineLabel : String := "engine: off"
   kernelLabel : String := "kernel: -"
   checkLabel : String := "check: -"
   /-- Bottom build pane (WP-05). -/
   build : BuildPanel := {}
-  /-- The last Ctrl-S found the file changed on disk; the next Ctrl-S overwrites it. -/
-  overwriteArmed : Bool := false
+  /-- Internal clipboard: the fallback for Ctrl-V when the platform has none (TUI). -/
+  clipboard : String := ""
   /-- Shell clock (`Event.tick`), in ms. -/
   nowMs : Nat := 0
 deriving Inhabited
@@ -178,6 +205,71 @@ partial def wrapLine (w : Nat) (line : String) : Array String :=
 
 namespace State
 
+/-! ## Documents (WP2-C) -/
+
+/-- The active document. -/
+def cur (s : State) : EditorDoc := s.docs.getD s.active default
+def modifyDoc (s : State) (f : EditorDoc → EditorDoc) : State :=
+  { s with docs := s.docs.modify s.active f }
+def buf (s : State) : Buffer := s.cur.buf
+def undo (s : State) : Undo := s.cur.undo
+def doc (s : State) : Document := s.cur.doc
+def scrollLine (s : State) : Nat := s.cur.scrollLine
+def scrollCol (s : State) : Nat := s.cur.scrollCol
+def anchor (s : State) : Option Pos := s.cur.anchor
+def diagnostics (s : State) : Array Diag := s.cur.diagnostics
+def goalsText (s : State) : Array String := s.cur.goalsText
+def overwriteArmed (s : State) : Bool := s.cur.overwriteArmed
+def readOnly (s : State) : Bool := s.cur.readOnly
+def setBuf (s : State) (b : Buffer) : State := s.modifyDoc fun d => { d with buf := b }
+def setDoc (s : State) (doc : Document) : State := s.modifyDoc fun d => { d with doc }
+def setScroll (s : State) (line col : Nat) : State :=
+  s.modifyDoc fun d => { d with scrollLine := line, scrollCol := col }
+def setScrollLine (s : State) (line : Nat) : State := s.modifyDoc fun d => { d with scrollLine := line }
+def setAnchor (s : State) (a : Option Pos) : State := s.modifyDoc fun d => { d with anchor := a }
+def setDiagnostics (s : State) (ds : Array Diag) : State :=
+  s.modifyDoc fun d => { d with diagnostics := ds }
+def setGoalsText (s : State) (g : Array String) : State := s.modifyDoc fun d => { d with goalsText := g }
+def setOverwriteArmed (s : State) (b : Bool) : State :=
+  s.modifyDoc fun d => { d with overwriteArmed := b }
+
+/-- A state showing one document (tests and the shells). -/
+def ofDoc (d : EditorDoc) (cols : Nat := 80) (rows : Nat := 24) : State :=
+  { docs := #[d], cols, rows }
+
+/-- The selection as an ordered half-open range, when it is not empty. -/
+def selection? (s : State) : Option (Pos × Pos) :=
+  match s.anchor with
+  | some a =>
+    let (x, y) := s.buf.ordered a s.buf.cur
+    if x == y then none else some (x, y)
+  | none => none
+
+/-- Any open document has unsaved changes. -/
+def anyDirty (s : State) : Bool := s.docs.any (·.doc.dirty)
+
+/-- Short name of a document for tabs and the title: the file name. -/
+def _root_.Ideil.UI.EditorDoc.tabName (d : EditorDoc) : String :=
+  (System.FilePath.mk d.doc.displayName).fileName.getD d.doc.displayName
+
+/-- Tab bar label of a document: ` name ` or ` name* ` when dirty. -/
+def _root_.Ideil.UI.EditorDoc.tabLabel (d : EditorDoc) : String :=
+  " " ++ d.tabName ++ (if d.doc.dirty then "*" else "") ++ " "
+
+/-- The tab whose label covers screen column `col` of the tab bar. -/
+def tabAt (s : State) (x0 col : Nat) : Option Nat := Id.run do
+  let mut x := x0
+  for i in [0:s.docs.size] do
+    let w := s.docs[i]!.tabLabel.length
+    if x ≤ col && col < x + w then return some i
+    x := x + w
+  return none
+
+/-- Window / terminal title: `IDEIL - name*`. -/
+def title (s : State) : String :=
+  let star := if s.doc.dirty then "*" else ""
+  "IDEIL - " ++ s.cur.tabName ++ star
+
 /-- Width of the line-number gutter (number + space). -/
 def gutterWidth : Nat := Layout.gutterWidth
 /-- Gutter plus the 1-column diagnostic marker. -/
@@ -186,7 +278,7 @@ def textLeft : Nat := Layout.gutterCols
 def goalsWidth : Nat := 40
 
 /-- Open documents (one until multi-document support, WP-C). The tab bar shows from 2. -/
-def docCount (_ : State) : Nat := 1
+def docCount (s : State) : Nat := s.docs.size
 
 /-- The goals pane / infoview is requested (a projection of `prefs.infoview`). -/
 def showGoals (s : State) : Bool := s.prefs.infoview
@@ -221,7 +313,7 @@ def ensureVisible (s : State) : State :=
     else if p.line ≥ s.scrollLine + h then p.line + 1 - h else s.scrollLine
   let sc := if p.col < s.scrollCol then p.col
     else if p.col ≥ s.scrollCol + w then p.col + 1 - w else s.scrollCol
-  { s with scrollLine := sl, scrollCol := sc }
+  s.setScroll sl sc
 
 /-- Narrowest terminal that shows the goals pane. -/
 def goalsMinCols (s : State) : Nat := s.prefs.infoWidth + Layout.infoReserve
@@ -229,7 +321,7 @@ def goalsMinCols (s : State) : Nat := s.prefs.infoWidth + Layout.infoReserve
 /-- A resize recomputes the horizontal scroll from column 0, so text that fits
 after the window grew is shown from its start (QA1-11). -/
 def resize (s : State) (cols rows : Nat) : State :=
-  ensureVisible { s with cols, rows, scrollCol := 0 }
+  ensureVisible ({ s with cols, rows }.setScroll s.scrollLine 0)
 
 /-- Merge an engine update into the state. -/
 def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
@@ -241,12 +333,17 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
         ["check: declined", "check: rejected", "check: invalid"].any (fun (p : String) => l.startsWith p) then some l else none
     | none => none
   let s := match verdict with | some l => { s with message := l } | none => s
+  -- doc-level fields only for the document they were computed for: a late answer for a tab
+  -- that is no longer active is dropped (WP2-C)
+  let forActive := match u.path with | some p => p == s.doc.path | none => true
+  let s := if forActive then
+      s.modifyDoc fun d => { d with diagnostics := u.diagnostics.getD d.diagnostics,
+                                    goalsText := u.goalsText.getD d.goalsText }
+    else s
   { s with
     engineLabel := u.engineLabel.getD s.engineLabel
     kernelLabel := u.kernelLabel.getD s.kernelLabel
     checkLabel := u.checkLabel.getD s.checkLabel
-    diagnostics := u.diagnostics.getD s.diagnostics
-    goalsText := u.goalsText.getD s.goalsText
     message := u.message.getD s.message
     build := match u.build with
       | some d =>

@@ -129,11 +129,22 @@ class CrashTest(unittest.TestCase):
             self.assertTrue(f.read().startswith("-- mine\n-- Fault fixture"))
 
     def test_eval_guard_uses_external(self):
+        # WP2-C: `external` is no longer the default; ask for it
         path = os.path.join(self.tmp, "deep.lean")
         shutil.copyfile(os.path.join(FIXTURES, "faults", "deep_recursion.lean"), path)
-        a = self.open(path, {"IDEIL_ENGINE": "embedded"})
+        a = self.open(path, {"IDEIL_ENGINE": "embedded", "IDEIL_EVAL_GUARD": "external"})
         a.wait_for(r"File has #eval: using the external engine")
         a.wait_for(r"\| external ")
+
+    def test_eval_guard_default_warns(self):
+        """WP2-C: the default guard (`warn`) keeps the embedded engine and says so once."""
+        path = os.path.join(self.tmp, "ev.lean")
+        with open(path, "w") as f:
+            f.write("def x : Nat := 1\n#eval x\n")
+        a = self.open(path, {"IDEIL_ENGINE": "embedded", "IDEIL_EVAL_GUARD": None})
+        # 100 columns: the message wraps, so match its start
+        a.wait_for(r"#eval runs inside the editor; a runaway #eval cannot be stopped by")
+        a.wait_for(r"\| embedded ")
 
     def test_runaway_eval_stopped_by_restart(self):
         """QA1-06: with the guard, a runaway #eval runs in a lean worker process, and Ctrl-R
@@ -143,7 +154,7 @@ class CrashTest(unittest.TestCase):
             src = f.read().replace("-- #eval loop 0", "#eval loop 0")
         with open(path, "w") as f:
             f.write(src)
-        a = self.open(path, {"IDEIL_ENGINE": "embedded"})
+        a = self.open(path, {"IDEIL_ENGINE": "embedded", "IDEIL_EVAL_GUARD": "external"})
         a.wait_for(r"\| external ⟳")
         deadline = time.time() + 20
         while len([p for p, c in a.descendants() if c == "lean"]) < 2:

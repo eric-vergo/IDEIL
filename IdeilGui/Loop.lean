@@ -56,17 +56,15 @@ def loop (b : Backend) (hooks : Hooks) (sh : Shell) : IO Unit := do
     | some sh' => sh := sh'
     | none => break
 
-/-- Run the editor on `path` in a window of `b`. -/
-def run (b : Backend) (path : System.FilePath) (hooks : Hooks := {}) (startMsg : String := "")
+/-- Run the editor on `paths` (one tab each, the first active) in a window of `b`. -/
+def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String := "")
     (cols rows cellW cellH : Nat := 0) : IO UInt32 := do
-  let (doc, buf) ← Document.load path
-  let message ← openMessage doc startMsg
+  let st ← initialState paths startMsg 0 0
   let cols := if cols == 0 then 100 else cols
   let rows := if rows == 0 then 32 else rows
-  b.init cols rows (if cellW == 0 then 10 else cellW) (if cellH == 0 then 20 else cellH)
-    s!"IDEIL - {doc.displayName}"
+  b.init cols rows (if cellW == 0 then 10 else cellW) (if cellH == 0 then 20 else cellH) st.title
   let (cols, rows) ← b.size
-  let st : State := ({ buf, doc, cols, rows, message } : State).ensureVisible
+  let st := { st with cols, rows }.ensureVisible
   hooks.onOpen st
   try
     loop b hooks { st }
