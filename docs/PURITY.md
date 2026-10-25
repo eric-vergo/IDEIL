@@ -107,3 +107,20 @@ Line counts are total lines, code lines (no comments, no blanks) in parentheses.
 External library: raylib 6.2 (Homebrew `libraylib.dylib`, which brings in GLFW and the Cocoa,
 IOKit, CoreVideo and OpenGL frameworks), for `ideil-gui` only. System fonts used at run time:
 SF Mono, then Apple Symbols and Arial Unicode as glyph fallbacks.
+
+## macOS app shell (mac/)
+
+`scripts/bundle-app.sh` wraps `ideil-gui` as `dist/IDEIL.app` (docs/MAC-APP.md). Finder starts
+an app with no arguments and hands it the document as an Apple Event, which neither the Lean
+`main` nor raylib receives, so the bundle's executable is a small Cocoa launcher that
+`exec()`s `ideil-gui` in the same process once it has a file. It is not linked into any Lean
+binary and runs for well under a second. Line counts as above.
+
+| File | Lines | Functions | Why not Lean | Replaceable by |
+|---|---|---|---|---|
+| mac/launcher.m | 99 (84) | main, launch, setupPath, output, noToolchain; `Launcher` (NSApplicationDelegate: application:openFiles:, applicationDidFinishLaunching:, ask) | the open-document Apple Event, the file dialogs and the missing-toolchain alert are Cocoa (Objective-C) API; it must run before any Lean code, in the process that LaunchServices started | handling `kAEOpenDocuments` inside `c/ideil_gui_main.c` once `ideil-gui` can take its file after start-up, or a Lean Cocoa binding |
+
+Not bundled: the Lean toolchain (elan at `~/.elan`, as for the terminal `ideil`). Bundled: Homebrew's
+`libraylib` (relinked to `@executable_path/../Frameworks`), `mac/IDEIL.icns` (drawn by
+`scripts/mac-icon.py`), `mac/Info.plist` (declares the `.lean` document type).
+

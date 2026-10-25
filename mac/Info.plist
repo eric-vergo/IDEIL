@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key>                 <string>IDEIL</string>
+  <key>CFBundleDisplayName</key>          <string>IDEIL</string>
+  <key>CFBundleIdentifier</key>           <string>io.github.eric-vergo.ideil</string>
+  <key>CFBundleVersion</key>              <string>@VERSION@</string>
+  <key>CFBundleShortVersionString</key>   <string>@VERSION@</string>
+  <key>CFBundlePackageType</key>          <string>APPL</string>
+  <key>CFBundleSignature</key>            <string>????</string>
+  <key>CFBundleExecutable</key>           <string>IDEIL</string>
+  <key>CFBundleIconFile</key>             <string>IDEIL</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleDevelopmentRegion</key>    <string>en</string>
+  <key>LSMinimumSystemVersion</key>       <string>11.0</string>
+  <key>LSArchitecturePriority</key>       <array><string>arm64</string></array>
+  <key>LSApplicationCategoryType</key>    <string>public.app-category.developer-tools</string>
+  <key>NSPrincipalClass</key>             <string>NSApplication</string>
+  <key>NSHighResolutionCapable</key>      <true/>
+  <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
+  <key>NSHumanReadableCopyright</key>     <string>IDEIL: an IDE for Lean, in Lean.</string>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key>        <string>Lean source file</string>
+      <key>CFBundleTypeRole</key>        <string>Editor</string>
+      <key>LSHandlerRank</key>           <string>Alternate</string>
+      <key>LSItemContentTypes</key>      <array><string>org.leanprover.lean-source</string></array>
+    </dict>
+  </array>
+  <key>UTExportedTypeDeclarations</key>
+  <array>
+    <dict>
+      <key>UTTypeIdentifier</key>        <string>org.leanprover.lean-source</string>
+      <key>UTTypeDescription</key>       <string>Lean source file</string>
+      <key>UTTypeConformsTo</key>        <array><string>public.source-code</string></array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key><array><string>lean</string></array>
+      </dict>
+    </dict>
+  </array>
+</dict>
+</plist>

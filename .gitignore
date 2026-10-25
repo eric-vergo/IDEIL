@@ -10,3 +10,5 @@ __pycache__/
 .claude/
 vendor/*.log
 tests/pty/shots/
+.DS_Store
+dist/

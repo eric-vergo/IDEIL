@@ -7,8 +7,8 @@
 # Steps, each timed: environment check (elan, Lean 4.35.0, node, python deps, Homebrew LLVM,
 # raylib), `lake build --wfail`, the TUI for 3 s under the harness (prints its status bar),
 # native-test/run.sh (arm64 Mach-O objects vs Lean's C backend), rt-test/run.sh (Lean
-# allocator vs stock runtime), scripts/gui-smoke.sh (raylib window), and
-# scripts/mathlib-check.sh --reuse-preflight when /tmp/ideil-preflight-mathlib exists.
+# allocator vs stock runtime), scripts/gui-smoke.sh (raylib window), scripts/bundle-app.sh --test
+# (dist/IDEIL.app opened on a file twice), and scripts/mathlib-check.sh --reuse-preflight when /tmp/ideil-preflight-mathlib exists.
 # Ends with a PASS/FAIL/SKIP table. Exit code = number of FAILs.
 #
 # Full logs: $MAC_SMOKE_LOG (default /tmp/ideil-mac-smoke). mathlib-check rewrites
@@ -115,6 +115,7 @@ step() {  # name logfile command...; PASS on exit 0. TAIL: lines echoed; KEY: re
 TAIL=3 KEY='^native: ' step "native-test (arm64 Mach-O)" "$LOG/native.log" bash native-test/run.sh
 TAIL=10 KEY='diff verdict' step "rt-test (Lean allocator)" "$LOG/rt.log" bash rt-test/run.sh
 TAIL=1 KEY='^gui-smoke' step "gui-smoke (raylib window)" "$LOG/gui.log" bash scripts/gui-smoke.sh
+TAIL=4 KEY='^bundle-app' step "bundle-app --test (IDEIL.app)" "$LOG/bundle.log" bash scripts/bundle-app.sh --test
 
 # ------------------------------------------------------------------ 7. Mathlib
 if [ -d "$ML_DIR" ] && [ -f "$ML_DIR/lake-manifest.json" ]; then
