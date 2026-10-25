@@ -1,0 +1,46 @@
+# Handoff: cloud container -> Mac laptop
+
+The overnight build started in a Linux x86_64 cloud container and is moving to the user's Apple Silicon Mac. This file is the resume point for the new session. Read it, then `docs/NIGHT-LOG.md`, then `docs/status/WP-*.md`, then `docs/PLAN.md` (the approved plan), then `git log --oneline -30`.
+
+## What is done (all merged on `claude/ideil-research-scope-az6yia`, all tests green at the last merge)
+
+| WP | What | Evidence |
+|---|---|---|
+| Phase 0 | Lake scaffold, C shim pattern (`c/ideil_term.c`), bootstrap, purity ledger | `lake build --wfail` |
+| 01 | Terminal editor core: buffer, undo, raw mode, key decoding, screen diff, reducer, view | 32 unit, 7 pty tests |
+| 02 | Engines: embedded (`Lean.Language.Lean.process` in-process) and external (`lean --server` LSP client), `ideil-engine` CLI | 56 engine checks, both engines agree |
+| 03 | Engine wired into the UI: inline diagnostics, gutter markers, goals pane, auto-restart of external engine, Ctrl-R | 39 unit, 22 pty tests |
+| 04 | Harness: node-pty + xterm.js + Playwright daemon/CLI, monkey soak, scenario runner, stress tests, `scripts/qa.sh` | `scripts/qa.sh` PASS |
+| 06 | QA round 1 (see `docs/qa/BUGS.md`, `docs/qa/round1/`) | status in `docs/status/WP-06.md` if merged |
+| 07 | Kernel routes (lean4lean in-process, con-leche on-save badge) | status in `docs/status/WP-07.md` if merged |
+
+If WP-06 or WP-07 is missing from `docs/status/`, the cloud session stopped before they landed; check `git branch -a` for `worktree-agent-*` branches and the night log.
+
+## What is next (in order; see `docs/PLAN.md` for acceptance criteria)
+
+WP-05 Lake project awareness, WP-08 fix round 1 from `docs/qa/BUGS.md`, WP-09 Bignum + syscall IO, WP-10 systems-Lean allocator slice, WP-11 Lean IR interpreter, WP-12 native backend (now arm64 Mach-O is *executable* on the Mac: drop the ELF-twin requirement to "nice to have"), WP-13 QA round 2 + soak, WP-14 GUI (raylib builds on macOS: `brew install raylib`), WP-15 Mathlib project check (the cache host is reachable from the Mac: run the real thing with `lake exe cache get`), WP-16 report.
+
+## Mac bootstrap
+
+```
+git clone <repo> IDEIL && cd IDEIL && git checkout claude/ideil-research-scope-az6yia
+xcode-select --install   # if not present
+brew install node@22 python@3.13
+scripts/bootstrap.sh     # elan + Lean 4.35.0, npm deps, pexpect/pyte, playwright, vendor/lean4lean + patch
+lake build --wfail && ./.lake/build/bin/ideil-test && bash tests/engine/run.sh && scripts/qa.sh --quick
+```
+
+Known macOS differences to check first (none verified yet):
+- `c/ideil_term.c` uses POSIX termios/ioctl only; should compile with Apple clang. The lakefile compiles it with `cc` and `-I <lean include dir>`.
+- The toolchain's `bin/` on macOS should also bundle `con-leche`, `leanchecker`, `leanexport` (verify: `ls $(lean --print-prefix)/bin`).
+- `tests/harness` uses `node-pty` (needs Xcode CLT to build) and Playwright Chromium (`npx playwright install chromium`).
+- `pgrep -P` and `/proc`-based RSS sampling in the harness are Linux-isms: `GET /proc` must fall back to `ps -o rss= -p PID` on macOS (small fix in `tests/harness/daemon.mjs` and `tests/pty/harness_py.py`).
+- `scripts/qa.sh` uses GNU `timeout`; on macOS install `coreutils` (`gtimeout`) or patch the script.
+
+## Orchestration protocol (unchanged)
+
+Two Opus agent slots, worktree isolation per code package, orchestrator runs each package's acceptance commands before merging, pushes after every merge, 40-minute heartbeat via a scheduled self-message, every deviation gets a `docs/decisions/` file, every package a `docs/status/WP-xx.md`. Drop order if short on time: WP-14, then WP-12.
+
+## Testing on the Mac with computer use
+
+The plan's test surface was "container first, Mac when linked". On the Mac itself, QA agents can drive the real `ideil` in Terminal.app via computer use in addition to the harness. Keep the harness as the deterministic tier; use computer use for the usability passes and the Mathlib run.
