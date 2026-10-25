@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# IDEIL QA gate: build, unit tests, PTY tests (editor, scenarios, stress).
+#   scripts/qa.sh          full run (stress tests take ~70 s)
+#   scripts/qa.sh --quick  skips tests/pty/test_stress.py
+# Prints one PASS/FAIL summary line; exits non-zero on any failure.
+set -u
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$HERE" || exit 2
+# shellcheck source=env.sh
+source "$HERE/scripts/env.sh"
+
+QUICK=0
+for a in "$@"; do
+  case "$a" in
+    --quick) QUICK=1 ;;
+    -h|--help) sed -n '2,5p' "$0"; exit 0 ;;
+    *) echo "qa.sh: unknown argument $a" >&2; exit 2 ;;
+  esac
+done
+export IDEIL_QA_QUICK=$QUICK
+
+LOG_DIR="${IDEIL_QA_LOG_DIR:-$HERE/.lake/qa}"
+mkdir -p "$LOG_DIR"
+START=$(date +%s)
+declare -a RESULTS=()
+FAILED=0
+
+stage() {  # stage <name> <timeout-seconds> <cmd...>
+  local name=$1 secs=$2; shift 2
+  local log="$LOG_DIR/$name.log"
+  echo "== $name: $*"
+  if timeout --foreground -k 10 "$secs" "$@" >"$log" 2>&1; then
+    RESULTS+=("$name=ok")
+    tail -n 3 "$log"
+  else
+    local rc=$?
+    FAILED=1
+    RESULTS+=("$name=FAIL($rc)")
+    tail -n 40 "$log"
+    echo "-- $name failed (exit $rc); full log: $log"
+  fi
+}
+
+stage build 600 lake build --wfail
+if [ $FAILED -eq 0 ]; then
+  stage unit-build 600 lake build --wfail ideil-test
+fi
+if [ $FAILED -eq 0 ]; then
+  stage unit 120 ./.lake/build/bin/ideil-test
+  # 15-minute budget for the whole PTY suite
+  stage pty 900 python3 -m unittest discover -s tests/pty -v
+fi
+
+ELAPSED=$(( $(date +%s) - START ))
+MODE=full; [ $QUICK -eq 1 ] && MODE=quick
+if [ $FAILED -eq 0 ]; then
+  echo "QA PASS ($MODE, ${ELAPSED}s): ${RESULTS[*]}"
+  exit 0
+else
+  echo "QA FAIL ($MODE, ${ELAPSED}s): ${RESULTS[*]}"
+  exit 1
+fi

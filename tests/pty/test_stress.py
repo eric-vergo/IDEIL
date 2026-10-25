@@ -1,0 +1,168 @@
+"""Stress tests over a PTY: 50k-line file, 10k-char paste, resize storm, 60 s monkey.
+Skipped when IDEIL_QA_QUICK=1 (scripts/qa.sh --quick)."""
+
+import os
+import random
+import shutil
+import signal
+import sys
+import tempfile
+import time
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from harness_py import App, FIXTURES  # noqa: E402
+
+QUICK = os.environ.get("IDEIL_QA_QUICK") == "1"
+TEST_TIMEOUT = 180
+BIG50K = os.path.join(FIXTURES, "big50k.lean")
+MONKEY_SECONDS = float(os.environ.get("IDEIL_MONKEY_SECONDS", "60"))
+
+
+def ensure_big50k():
+    """tests/fixtures/big50k.lean: 50000 comment lines + `def last`, generated (gitignored)."""
+    if os.path.exists(BIG50K) and os.path.getsize(BIG50K) > 500000:
+        return BIG50K
+    tmp = BIG50K + ".tmp%d" % os.getpid()
+    with open(tmp, "w", encoding="utf-8") as f:
+        for i in range(1, 50001):
+            f.write("-- line %d\n" % i)
+        f.write("def last : Nat := 50000\n")
+    os.replace(tmp, BIG50K)
+    return BIG50K
+
+
+class _Timeout(Exception):
+    pass
+
+
+def _alarm(_sig, _frame):
+    raise _Timeout("stress test exceeded %d s" % TEST_TIMEOUT)
+
+
+@unittest.skipIf(QUICK, "IDEIL_QA_QUICK=1")
+class StressTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="ideil-stress-")
+        self.apps = []
+        signal.signal(signal.SIGALRM, _alarm)
+        signal.alarm(TEST_TIMEOUT)
+
+    def tearDown(self):
+        signal.alarm(0)
+        for a in self.apps:
+            a.dump("stress-" + self.id().split(".")[-1])
+            a.close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def app(self, path, cols=80, rows=24, timeout=10, **kw):
+        a = App(path, cols, rows, **kw)
+        self.apps.append(a)
+        a.wait_for(r"IDEIL  ", timeout)
+        return a
+
+    def test_big50k_open_and_navigate(self):
+        path = ensure_big50k()
+        t0 = time.time()
+        a = self.app(path, 120, 40, timeout=20)
+        a.wait_for(r"-- line 38\b", 20)
+        t_open = time.time() - t0
+        a.send_keys("<C-End>")
+        t = a.wait_for(r"Ln 50001, Col 24", 10)
+        self.assertIn("def last : Nat := 50000", t)
+        a.send_keys("<PgUp>" * 20)
+        a.wait_for(r"Ln 49241, Col", 10)  # 50001 - 20 * 38
+        a.send_keys("<C-Home>")
+        a.wait_for(r"Ln 1, Col 1 ", 10)
+        a.send_keys("<PgDn>" * 100)
+        a.wait_for(r"Ln 3801, Col 1 ", 10)
+        # an edit and its undo in the big buffer
+        a.send_keys("X")
+        a.wait_for(r"big50k\.lean\*  Ln 3801, Col 2 ", 10)
+        a.send_keys("<C-z>")
+        a.wait_for(r"Ln 3801, Col 1 ", 10)
+        self.assertLess(t_open, 15.0, "opening 50k lines took %.1f s" % t_open)
+        self.assertTrue(a.proc.isalive())
+        sys.stderr.write("[big50k open %.2f s, rss %d kB] " % (t_open, a.proc_rss()))
+
+    def test_paste_10k_chars(self):
+        path = os.path.join(self.tmp, "paste.lean")
+        rnd = random.Random(7)
+        words = ["theorem", "foo", ":", "∀", "n", "Nat,", "n", "+", "0", "=", "n", ":=", "by",
+                 "simp", "⟨hp,", "hq⟩", "λ", "x", "↦", "x"]
+        lines, total = [], 0
+        while total < 10000:
+            ln = " ".join(rnd.choice(words) for _ in range(rnd.randint(3, 14)))
+            lines.append(ln)
+            total += len(ln) + 1
+        text = "\n".join(lines)
+        self.assertGreaterEqual(len(text), 10000)
+        a = self.app(path)
+        a.paste(text)
+        a.wait_for(r"Ln %d, Col %d " % (len(lines), len(lines[-1]) + 1), 20)
+        a.send_keys("<C-s>")
+        a.wait_for(r"Saved", 10)
+        App.assert_file(path, text + "\n")
+        # one undo step removes the whole paste
+        a.send_keys("<C-z>")
+        a.wait_for(r"Ln 1, Col 1 ", 10)
+        self.assertEqual(a.row(0)[6:].strip(), "")
+
+    def test_resize_storm(self):
+        path = os.path.join(FIXTURES, "big5k.lean")
+        a = self.app(path, 120, 40)
+        a.send_keys("<C-g>")
+        a.wait_for(r"\| Goals")
+        rnd = random.Random(3)
+        t0 = time.time()
+        for _ in range(20):
+            a.resize(rnd.randint(30, 200), rnd.randint(5, 60))
+            time.sleep(0.1)
+            a.pump()
+        self.assertLess(time.time() - t0, 3.0)
+        a.resize(100, 30)
+        fresh = self.app(path, 100, 30)
+        fresh.send_keys("<C-g>")
+        fresh.wait_for(r"\| Goals")
+        # the app repaints fully after the final size change, without help
+        a.wait_until(lambda x: x.text() == fresh.text(), "repaint matching a fresh 100x30 instance",
+                     10)
+        # and Ctrl-L restores a wiped terminal model
+        a.stream.feed(b"\x1b[2J")
+        a.send_keys("<C-l>")
+        a.wait_until(lambda x: x.text() == fresh.text(), "Ctrl-L redraw", 10)
+        self.assertTrue(a.row(29).startswith("IDEIL  "))
+        self.assertTrue(a.proc.isalive())
+
+    def test_monkey_rss_bounded(self):
+        # A small file: undo keeps up to 1000 snapshots of the line array, so on big5k RSS
+        # plateaus near 100 MB (6x the start); see docs/decisions/WP-04-monkey-rss.md.
+        path = os.path.join(self.tmp, "monkey.lean")
+        shutil.copyfile(os.path.join(FIXTURES, "ok.lean"), path)
+        a = self.app(path, 100, 30)
+        samples = [a.proc_rss()]
+        t0 = time.time()
+        next_sample = t0 + 2.0
+        seed = 0
+        sent = 0
+        while time.time() - t0 < MONKEY_SECONDS:
+            a.monkey(40, seed=seed)
+            seed += 1
+            sent += 40
+            if time.time() >= next_sample:
+                next_sample += 2.0
+                self.assertTrue(a.proc.isalive(), "app died during monkey (seed %d)" % seed)
+                samples.append(a.proc_rss())
+        time.sleep(0.5)
+        a.pump()
+        self.assertTrue(a.proc.isalive(), "app died after monkey")
+        a.send_keys("<C-l>")
+        a.wait_for(r"IDEIL  ", 10)
+        first, peak = samples[0], max(samples)
+        sys.stderr.write("[monkey %d actions, rss first %d kB max %d kB] " % (sent, first, peak))
+        self.assertLessEqual(peak, 3 * first,
+                             "RSS grew from %d kB to %d kB: %s" % (first, peak, samples))
+
+
+if __name__ == "__main__":
+    unittest.main()

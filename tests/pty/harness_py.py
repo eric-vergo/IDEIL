@@ -2,7 +2,12 @@
 pyte terminal model of everything it prints."""
 
 import os
+import random
 import re
+import shlex
+import shutil
+import signal
+import subprocess
 import time
 
 import pexpect
@@ -32,17 +37,43 @@ KEYS = {
 }
 for _c in "abcdefghijklmnopqrstuvwxyz":
     KEYS["<C-%s>" % _c] = chr(ord(_c) - 96)
+# WP-04 additions; keep in sync with tests/harness/keys.mjs
+KEYS.update({
+    "<Space>": " ",
+    "<S-Tab>": "\x1b[Z",
+    "<Backspace>": "\x7f",
+    "<C-Up>": "\x1b[1;5A",
+    "<C-Down>": "\x1b[1;5B",
+    "<C-Right>": "\x1b[1;5C",
+    "<C-Left>": "\x1b[1;5D",
+    "<F2>": "\x1bOQ",
+    "<F3>": "\x1bOR",
+    "<F4>": "\x1bOS",
+    "<F5>": "\x1b[15~",
+    "<F6>": "\x1b[17~",
+    "<F7>": "\x1b[18~",
+    "<F8>": "\x1b[19~",
+    "<F9>": "\x1b[20~",
+    "<F10>": "\x1b[21~",
+    "<F11>": "\x1b[23~",
+    "<F12>": "\x1b[24~",
+})
+PASTE_START, PASTE_END = "\x1b[200~", "\x1b[201~"
 
 _TOKEN = re.compile(r"<[A-Za-z0-9-]+>")
 
 
 class App:
     def __init__(self, path, cols=80, rows=24, env=None, binary=BIN):
+        """env: extra environment variables passed to the app (e.g. {"IDEIL_FAULT": "x"});
+        a value of None removes that variable."""
         self.cols, self.rows = cols, rows
         e = dict(os.environ)
         e.update({"TERM": "xterm-256color", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"})
         if env:
             e.update(env)
+            for k in [k for k, v in e.items() if v is None]:
+                del e[k]
         self.screen = pyte.Screen(cols, rows)
         self.stream = pyte.ByteStream(self.screen)
         self.proc = pexpect.spawn(binary, [path], env=e, dimensions=(rows, cols), cwd=ROOT)
@@ -137,6 +168,88 @@ class App:
         self.screen.resize(rows, cols)
         self.proc.setwinsize(rows, cols)
 
+    def paste(self, text):
+        """Bracketed paste of `text`."""
+        self.proc.send((PASTE_START + text + PASTE_END).encode("utf-8"))
+
+    # -- process --------------------------------------------------------
+    @property
+    def pid(self):
+        return self.proc.pid
+
+    def descendants(self):
+        """[(pid, comm)] of every process below the app, found with pgrep -P."""
+        out, todo = [], [self.proc.pid]
+        while todo:
+            p = todo.pop()
+            kids = subprocess.run(["pgrep", "-P", str(p)], capture_output=True,
+                                  text=True).stdout.split()
+            for k in map(int, kids):
+                try:
+                    with open("/proc/%d/comm" % k) as f:
+                        comm = f.read().strip()
+                except OSError:
+                    comm = "?"
+                out.append((k, comm))
+                todo.append(k)
+        return out
+
+    def kill_child(self, name, sig=signal.SIGKILL):
+        """Send `sig` to every descendant whose comm is `name` (e.g. "lean"). Returns pids."""
+        pids = [p for p, c in self.descendants() if c == name or c == name[:15]]
+        for p in pids:
+            os.kill(p, sig)
+        return pids
+
+    def signal(self, sig):
+        os.kill(self.proc.pid, sig)
+
+    def proc_status(self):
+        with open("/proc/%d/status" % self.proc.pid) as f:
+            return dict(line.rstrip("\n").split(":", 1) for line in f if ":" in line)
+
+    def proc_rss(self):
+        """Resident set size of the app in kB."""
+        return int(self.proc_status()["VmRSS"].split()[0])
+
+    def monkey(self, n=1000, seed=0, resize=True, allow_quit_save=False, rss_every=0):
+        """Send `n` random actions (never Ctrl-Q/Ctrl-S unless allowed). Returns RSS samples
+        (kB) taken every `rss_every` actions (empty list if 0)."""
+        rnd = random.Random(seed)
+        chars = "abcdefghijklmnopqrstuvwxyzABCXYZ0123456789 :=()[]{}.,;-+*/<>_|∀∃→λ⟨⟩"
+        named = ["<Up>", "<Down>", "<Left>", "<Right>", "<Enter>", "<BS>", "<Del>", "<PgUp>",
+                 "<PgDn>", "<Home>", "<End>", "<C-Home>", "<C-End>", "<C-z>", "<C-y>", "<C-g>",
+                 "<C-l>"]
+        if allow_quit_save:
+            named += ["<C-s>", "<C-q>"]
+        samples = []
+        saved_delay = self.proc.delaybeforesend
+        self.proc.delaybeforesend = None  # pexpect sleeps 50 ms before each send by default
+        try:
+            self._monkey_loop(n, rnd, chars, named, resize, rss_every, samples)
+        finally:
+            self.proc.delaybeforesend = saved_delay
+        self.pump()
+        return samples
+
+    def _monkey_loop(self, n, rnd, chars, named, resize, rss_every, samples):
+        for i in range(n):
+            x = rnd.random()
+            if x < 0.5:
+                self.proc.send(rnd.choice(chars).encode("utf-8"))
+            elif x < 0.98:
+                self.send_keys(rnd.choice(named))
+            elif x < 0.99 or not resize:
+                # help mode swallows keys, so toggle it rarely and in pairs
+                self.send_keys("<F1>" if rnd.random() < 0.5 else "<F1>x<F1>")
+            else:
+                self.resize(rnd.randint(40, 160), rnd.randint(8, 50))
+            if i % 20 == 0:
+                self.pump()
+            if rss_every and i % rss_every == 0:
+                samples.append(self.proc_rss())
+            time.sleep(rnd.uniform(0.0, 0.01))
+
     # -- checks ---------------------------------------------------------
     @staticmethod
     def assert_file(path, expected):
@@ -171,3 +284,195 @@ class App:
             self.proc.close(force=True)
         except Exception:
             pass
+
+
+# ---------------------------------------------------------------------------
+# Scenario runner: plain-text step files in tests/scenarios/*.txt
+# (one step per line; the command list is in tests/scenarios/README.md)
+# ---------------------------------------------------------------------------
+SCENARIOS = os.path.join(ROOT, "tests", "scenarios")
+FIXTURES = os.path.join(ROOT, "tests", "fixtures")
+
+
+def unescape(s):
+    """Decode \\n \\r \\t \\e \\s \\\\ \\xNN \\uNNNN; other text (UTF-8) is kept as is."""
+    def rep(m):
+        e = m.group(1)
+        if e[0] in "xu" and len(e) > 1:
+            return chr(int(e[1:], 16))
+        return {"n": "\n", "r": "\r", "t": "\t", "e": "\x1b", "\\": "\\", "s": " "}.get(e, "\\" + e)
+    return re.sub(r"\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)", rep, s)
+
+
+class ScenarioError(AssertionError):
+    pass
+
+
+class Scenario:
+    """Runs a scenario file. Each non-blank line not starting with `#` is
+    `<command> <argument>`, the argument being the rest of the line after one space.
+    $TMP (a fresh temp dir), $ROOT and $FIXTURES are substituted in path arguments."""
+
+    def __init__(self, path, tmp):
+        self.path = path
+        self.name = os.path.splitext(os.path.basename(path))[0]
+        self.tmp = tmp
+        self.app = None
+        self.apps = []
+        self.env = {}
+        self.timeout = 10.0
+        with open(path, encoding="utf-8") as f:
+            self.lines = f.read().split("\n")
+
+    def subst(self, s):
+        return (s.replace("$TMP", self.tmp).replace("$FIXTURES", FIXTURES)
+                .replace("$ROOT", ROOT))
+
+    def need_app(self):
+        if self.app is None:
+            raise ScenarioError("no app: use `open <path>` first")
+        return self.app
+
+    def run(self):
+        for n, raw in enumerate(self.lines, 1):
+            line = raw.rstrip("\r")
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            cmd, _, arg = line.partition(" ")
+            fn = getattr(self, "do_" + cmd, None)
+            if fn is None:
+                raise ScenarioError("%s:%d: unknown step %r" % (self.path, n, cmd))
+            try:
+                fn(arg)
+            except AssertionError as e:
+                if self.app:
+                    self.app.dump("scenario-%s" % self.name)
+                raise ScenarioError("%s:%d: `%s` failed: %s"
+                                    % (os.path.basename(self.path), n, line, e)) from None
+
+    def close(self):
+        for a in self.apps:
+            try:
+                a.dump("scenario-%s" % self.name)
+            except Exception:
+                pass
+            a.close()
+
+    # -- steps ----------------------------------------------------------
+    def do_env(self, arg):
+        """env K=V  (applies to later `open` steps)"""
+        k, _, v = arg.partition("=")
+        self.env[k.strip()] = self.subst(v)
+
+    def do_timeout(self, arg):
+        """timeout <seconds>  (for later expect/assert steps; default 10)"""
+        self.timeout = float(arg)
+
+    def do_copy(self, arg):
+        src, dst = [self.subst(x) for x in shlex.split(arg)]
+        shutil.copyfile(src, dst)
+
+    def do_write(self, arg):
+        """write <path> <content with escapes>"""
+        p, _, content = arg.partition(" ")
+        with open(self.subst(p), "w", encoding="utf-8") as f:
+            f.write(unescape(content))
+
+    def do_open(self, arg):
+        """open <path> [COLSxROWS]  (default 80x24; waits for the status bar)"""
+        parts = arg.split()
+        cols, rows = 80, 24
+        if len(parts) > 1:
+            cols, rows = map(int, parts[1].lower().split("x"))
+        if self.app is not None and self.app.proc.isalive():
+            self.app.close()
+        self.app = App(self.subst(parts[0]), cols, rows, env=dict(self.env) or None)
+        self.apps.append(self.app)
+        self.app.wait_for(r"IDEIL  ", self.timeout)
+
+    def do_type(self, arg):
+        """type <text with <Enter>-style tokens>"""
+        self.need_app().send_keys(arg)
+
+    def do_key(self, arg):
+        """key <Name> [<Name>...]"""
+        names = arg.split()
+        bad = [k for k in names if "<%s>" % k not in KEYS]
+        if bad:
+            raise ScenarioError("unknown key(s) %s" % bad)
+        self.need_app().send_keys("".join("<%s>" % k for k in names))
+
+    def do_raw(self, arg):
+        """raw <bytes with escapes>"""
+        self.need_app().proc.send(unescape(arg).encode("utf-8"))
+
+    def do_paste(self, arg):
+        """paste <text with escapes>  (bracketed paste)"""
+        self.need_app().paste(unescape(arg))
+
+    def do_expect(self, arg):
+        self.need_app().wait_for(arg, self.timeout)
+
+    def do_expect_not(self, arg):
+        self.need_app().wait_for_not(arg, self.timeout)
+
+    def do_expect_row(self, arg):
+        """expect_row <n> <regex>; n < 0 counts from the bottom (-1 = status bar).
+        Trailing blanks are stripped from the row before matching."""
+        n, _, rx = arg.partition(" ")
+        a = self.need_app()
+        i = int(n)
+        pat = re.compile(rx)
+        a.wait_until(lambda x: pat.search(x.row(i if i >= 0 else x.rows + i).rstrip())
+                     is not None,
+                     "row %s =~ %r" % (n, rx), self.timeout)
+
+    def do_shot(self, arg):
+        """shot <name>  (text dump to tests/pty/shots/<name>.txt; PNGs need tests/harness)"""
+        self.need_app().dump(arg.strip() or self.name)
+
+    RESIZE_SETTLE = 0.4
+
+    def do_resize(self, arg):
+        """resize <cols> <rows>. Then sleeps 400 ms: the app polls the size once per tick
+        (~100-200 ms), and a second resize inside one tick is never seen by it. Note
+        that pyte itself truncates/shifts rows on shrink, so check for text only a repaint
+        can produce."""
+        cols, rows = map(int, arg.split())
+        self.need_app().resize(cols, rows)
+        time.sleep(self.RESIZE_SETTLE)
+
+    def do_sleep(self, arg):
+        """sleep <ms>"""
+        time.sleep(float(arg) / 1000.0)
+
+    def do_assert_file(self, arg):
+        """assert_file <path> <exact content with escapes>"""
+        p, _, content = arg.partition(" ")
+        p = self.subst(p)
+        deadline = time.time() + self.timeout
+        while True:
+            try:
+                App.assert_file(p, unescape(content))
+                return
+            except (AssertionError, OSError):
+                if time.time() > deadline:
+                    if not os.path.exists(p):
+                        raise AssertionError("file %s does not exist" % p)
+                    raise
+                time.sleep(0.05)
+
+    def do_assert_no_file(self, arg):
+        p = self.subst(arg.strip())
+        if os.path.exists(p):
+            raise AssertionError("file %s exists" % p)
+
+    def do_assert_alive(self, _arg):
+        if not self.need_app().proc.isalive():
+            raise AssertionError("app is not running")
+
+    def do_wait_exit(self, arg):
+        """wait_exit [code]"""
+        code = self.need_app().wait_exit(self.timeout)
+        if arg.strip() and code != int(arg):
+            raise AssertionError("exit status %r, expected %s" % (code, arg))

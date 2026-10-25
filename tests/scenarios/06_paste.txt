@@ -1,0 +1,14 @@
+# Bracketed paste of multi-line Unicode text is inserted verbatim and undoes as one step.
+open $TMP/p.lean
+type -- head<Enter>
+paste theorem foo (p : Prop) (hp : p) : p ∧ p := by\n  exact ⟨hp, hp⟩\n
+expect Ln 4, Col 1
+expect_row 1 ^   2  theorem foo \(p : Prop\) \(hp : p\) : p ∧ p := by$
+expect_row 2 ^   3    exact ⟨hp, hp⟩$
+key C-s
+assert_file $TMP/p.lean -- head\ntheorem foo (p : Prop) (hp : p) : p ∧ p := by\n  exact ⟨hp, hp⟩\n\n
+key C-z
+expect Ln 2, Col 1
+expect_not theorem foo
+key C-y
+expect exact ⟨hp, hp⟩

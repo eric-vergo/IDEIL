@@ -1,0 +1,17 @@
+# F1 and Ctrl-H toggle the help overlay; keys are ignored while it is shown.
+open $FIXTURES/ok.lean
+key F1
+expect IDEIL keys
+expect Ctrl-S +save
+expect Ctrl-G +toggle goals pane
+shot help_overlay
+type zzz
+key Esc
+expect_not IDEIL keys
+expect_not zzz
+expect_not ok\.lean\*
+key C-h
+expect IDEIL keys
+key F1
+expect_not IDEIL keys
+expect_row 0 ^   1  theorem t

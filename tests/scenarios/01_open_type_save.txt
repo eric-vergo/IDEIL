@@ -1,0 +1,16 @@
+# Open a new file, type two lines with Unicode, save, reopen and check the text.
+open $TMP/new.lean
+expect_row -1 ^IDEIL  .*new\.lean  Ln 1, Col 1
+type theorem t : 1 = 1 := rfl<Enter>-- ∀ x, x = x
+expect Ln 2, Col 14
+expect_row -1 new\.lean\*
+key C-s
+expect Saved
+expect_not new\.lean\*
+assert_file $TMP/new.lean theorem t : 1 = 1 := rfl\n-- ∀ x, x = x\n
+shot open_type_save
+key C-q
+wait_exit 0
+open $TMP/new.lean
+expect_row 0 ^   1  theorem t : 1 = 1 := rfl$
+expect_row 1 ^   2  -- ∀ x, x = x$
