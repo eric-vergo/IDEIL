@@ -147,11 +147,12 @@ def main : IO UInt32 := do
   let quit ← step lb {} sh
   check r "loop: quit (dirty buffer, confirmed)" quit.isNone
   -- WP2-P5: in the focused infoview, Down then Enter collapses the first goal
-  let ir ← Stub.new 80 20
+  -- F1b (QA5-09): the infoview auto-shows only when the editor keeps 60 columns: 100 wide
+  let ir ← Stub.new 100 20
   let ib := Stub.backend ir
   let hp : UIHyp := { names := #["hp"], type := "p" }
   let g : UIGoals := { goals := #[{ userName? := some "left", type := "p", hyps := #[hp] }] }
-  let s0 := ((stateOf "theorem t : p := by\n  exact hp\n" 80 20).applyEngineUpdate
+  let s0 := ((stateOf "theorem t : p := by\n  exact hp\n" 100 20).applyEngineUpdate
     { goals := some (g, ⟨1, 2⟩) })
   ir.keys.set #[.fn 6, .down, .enter]
   let some sh ← step ib {} { st := s0 } | check r "infoview step" false; return 1

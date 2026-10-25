@@ -28,7 +28,7 @@ namespace State
 def curLoc (s : State) : NavLoc := ⟨s.doc.path, s.buf.cur⟩
 
 /-- Remember the current place before a jump. -/
-def pushNav (s : State) : State := { s with nav := s.nav.push s.curLoc }
+def pushNav (s : State) : State := { s with nav := s.nav.push s.curLoc, centerJump := true }  -- F1b (QA5-08)
 
 /-- Put the cursor on `p` in the active document (no selection, closes the undo group). -/
 def setCursorAt (s : State) (p : Pos) : State :=
@@ -36,6 +36,7 @@ def setCursorAt (s : State) (p : Pos) : State :=
 
 /-- Go to a place: its tab when open, else the shell opens the file there. -/
 def jumpToLoc (s : State) (l : NavLoc) : State × Array Cmd :=
+  let s := { s with centerJump := true }  -- F1b (QA5-08): back / forward centre too
   match s.docs.findIdx? (·.doc.path == l.path) with
   | some j =>
     let (s', cs) := s.switchTab j
@@ -75,7 +76,10 @@ def findShow (s : State) (f : FindState) (keep : Bool := false) : State :=
   let s := match f.currentMatch? with
     | some (a, _) => if keep then s else s.setCursorAt a
     | none => if keep || f.navigated then s else s.setCursorAt f.origin
-  { s with message := f.countText }
+  -- F1b (QA5-13): the count shows once: on the bar, or on the message line when the bar is
+  -- too narrow for it
+  { s with message := if f.barShowsCount s.cols then "" else f.countText }
+
 
 /-- Ctrl-F / Ctrl-H. Closed: open the bar with the selection (one line) or the last query.
 Open and focused: Ctrl-F shows the replace row, then switches between the fields. Open and
@@ -234,7 +238,7 @@ def diagNav (s : State) (fwd : Bool) : State × Array Cmd :=
   let d := ds[i]!
   let msg := d.message.map fun c => if c == '\n' then ' ' else c
   let message := s!"{severityWord d.severity} {i + 1}/{n}: {msg}"
-  let s := s.setCursorAt d.start
+  let s := { s.setCursorAt d.start with centerJump := true }  -- F1b (QA5-08)
   ({ s with diagLast := some (d.start, i), message }, #[])
 
 /-! ## Bottom panel -/

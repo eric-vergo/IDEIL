@@ -24,6 +24,8 @@ inductive Command where
   /- WP2-P1 additions (docs/decisions/WP2-P1-keymap.md): `Cmd.saveAll` (WP2-C) needed a
   command, Shift-F6 cycles the focus backwards, Ctrl-Shift-Left/Right change the sidebar width. -/
   | saveAll | focusPrev | sidebarNarrower | sidebarWider
+  /-- F1b: replace the buffer with its crash-recovery copy `<file>.ideil-recover`. -/
+  | restoreRecovery
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -40,7 +42,13 @@ def all : Array Command := #[
   gotoDefinition, back, forward, hover, references, rename, completion,
   newFile, closeTab, nextTab, prevTab,
   revealInSidebar, refreshTree, zoomIn, zoomOut, zoomReset, toggleAbbrev,
-  saveAll, focusPrev, sidebarNarrower, sidebarWider]
+  saveAll, focusPrev, sidebarNarrower, sidebarWider, restoreRecovery]
+
+/-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
+terminal). -/
+def guiOnly : Command → Bool
+  | zoomIn | zoomOut | zoomReset => true
+  | _ => false
 
 /-- Palette and key-reference title. -/
 def title : Command → String
@@ -102,6 +110,8 @@ def title : Command → String
   | focusPrev => "Focus Previous Pane"
   | sidebarNarrower => "Sidebar: Narrower"
   | sidebarWider => "Sidebar: Wider"
+  | restoreRecovery => "File: Restore from Recovery Copy"
+
 
 /-- The message of a command that has no implementation yet (later packages add them). -/
 def notAvailable (c : Command) : String := "Not available yet: " ++ c.title

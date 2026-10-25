@@ -23,6 +23,15 @@ namespace State
 
 def readOnlyMessage : String := "Read-only file: edits are disabled"
 
+/-- F1b (QA5-07): `dirty` and `savedLines` after the buffer of `d` becomes `b`. A clean document's
+current lines are its saved text (recorded here, so the shell's load and save need no hook);
+coming back to them (an edit, undo or redo) makes the document clean again. Unchanged lines
+share pointers, so the comparison is cheap. (The shell drops the recovery copy of a tab that is
+clean again on its next `syncRecovery`, `App.lean`.) -/
+def dirtyAfter (d : EditorDoc) (b : Buffer) : Bool × Option (Array String) :=
+  let saved := if d.doc.dirty then d.savedLines else some d.buf.lines
+  (saved != some b.lines, saved)
+
 /-- Apply an edit, recording an undo snapshot (grouped with the previous edit of the same
 `kind`, `Undo.recordGrouped`) and marking the document dirty; the selection is dropped.
 An edit that leaves the text unchanged (e.g. Delete at end of file) only moves the
@@ -38,9 +47,11 @@ def edit (s : State) (f : Buffer → Buffer) (kind : EditKind := .other) : State
   -- line splits and joins are their own undo steps
   let kind := if delta != 0 then .other else kind
   let now := s.nowMs
-  (s.modifyDoc fun d => { d with buf := b, undo := d.undo.recordGrouped d.buf b.cur kind now,
-                                 doc := { d.doc with dirty := true }, diagnostics, anchor := none,
-                                 hl := d.hl.invalidateFrom b.lines },  -- P3: lexer cache
+  (s.modifyDoc fun d =>
+    let (dirty, savedLines) := dirtyAfter d b
+    { d with buf := b, undo := d.undo.recordGrouped d.buf b.cur kind now,
+             doc := { d.doc with dirty }, savedLines, diagnostics, anchor := none,
+             hl := d.hl.invalidateFrom b.lines },  -- P3: lexer cache
    #[.docChanged])
 
 /-- An inserting edit: replaces the selection first (one undo step). -/
@@ -95,9 +106,17 @@ def nextTab (s : State) : State × Array Cmd := s.switchTab ((s.active + 1) % s.
 def prevTab (s : State) : State × Array Cmd :=
   s.switchTab ((s.active + s.docs.size - 1) % s.docs.size)
 
+/-- F1b (QA4-01): `Document.load` could not decode the file as UTF-8. -/
+def isBinaryLoad (d : Document) : Bool := d.loadError == some "not valid UTF-8 text"
+
+def binaryMessage (d : Document) : String :=
+  s!"Not opened: {(System.FilePath.mk d.displayName).fileName.getD d.displayName} is not UTF-8 text"
+
 /-- Open `d` in a new tab and make it active; a document with the same path already open is
 focused instead. The caller tells the engine (`Cmd.docSwitched` / `Hooks.onDocSwitched`). -/
 def openDoc (s : State) (d : EditorDoc) : State :=
+  -- F1b (QA4-01): a file that is not UTF-8 text (an image, an `.olean`) gets no tab
+  if isBinaryLoad d.doc then { s with message := binaryMessage d.doc } else
   let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
   match s.docs.findIdx? (·.doc.path == d.doc.path) with
   | some i => { s with active := i, focus := .editor }
@@ -132,14 +151,18 @@ def normalizePaste (t : String) : String :=
 def doUndo (s : State) : State × Array Cmd :=
   match s.undo.undo s.buf with
   | some (u, b) =>
-    (s.modifyDoc fun d => { d with buf := b, undo := u, doc := { d.doc with dirty := true }, anchor := none },
+    (s.modifyDoc fun d =>
+      let (dirty, savedLines) := dirtyAfter d b  -- F1b (QA5-07)
+      { d with buf := b, undo := u, doc := { d.doc with dirty }, savedLines, anchor := none },
      #[.docChanged])
   | none => ({ s with message := "Nothing to undo" }, #[])
 
 def doRedo (s : State) : State × Array Cmd :=
   match s.undo.redo s.buf with
   | some (u, b) =>
-    (s.modifyDoc fun d => { d with buf := b, undo := u, doc := { d.doc with dirty := true }, anchor := none },
+    (s.modifyDoc fun d =>
+      let (dirty, savedLines) := dirtyAfter d b  -- F1b (QA5-07)
+      { d with buf := b, undo := u, doc := { d.doc with dirty }, savedLines, anchor := none },
      #[.docChanged])
   | none => ({ s with message := "Nothing to redo" }, #[])
 

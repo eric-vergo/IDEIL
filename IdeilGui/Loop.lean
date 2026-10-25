@@ -133,7 +133,8 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {}) (sta
   b.init cols rows (if cellW == 0 then 10 else cellW) (if cellH == 0 then 20 else cellH) (guiTitle st)
   let (cols, rows) ← b.size
   -- P6: the GUI starts with the file tree shown (the terminal with it hidden)
-  let st := { st with cols, rows, prefs := { st.prefs with sidebar := true } }.ensureVisible
+  -- F1b: `isGui` picks GUI key names for the palette and hints, and shows GUI-only commands
+  let st := { st with cols, rows, isGui := true, prefs := { st.prefs with sidebar := true } }.ensureVisible
   hooks.onOpen st
   try
     loop b hooks { st, recentOn := true, shownTitle := guiTitle st }

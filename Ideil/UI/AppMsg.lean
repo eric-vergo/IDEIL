@@ -19,6 +19,9 @@ inductive AppMsg where
   | clipboard (text : String)
   /-- The GUI font changed size; the grid is now `cols × rows`. -/
   | fontChanged (cols rows : Nat)
+  /-- F1b: the crash-recovery copy of `path` (its disk bytes), `none` when there is none. -/
+  | recoveryLoaded (path : System.FilePath) (text : Option String)
+
 deriving Repr, BEq, Inhabited
 
 end Ideil.UI

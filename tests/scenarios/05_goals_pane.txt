@@ -9,7 +9,7 @@ shot goals_pane
 # After a resize, check for text only the app's repaint can produce: on shrink pyte
 # itself cuts rows at the new width and shifts them up (row 0 scrolls away here).
 resize 50 20
-expect_row 0 ^   1  theorem t \(p q : Prop\) \(hp : p\) \(hq : q\) : p$
+expect_row 0 ^   1  theorem t \(p q : Prop\) \(hp : p\) \(hq : q\) : »$
 # (WP-08: the path is shortened first, so more of the labels fit)
 expect_row -1 ^IDEIL  …ok\.lean  Ln 1, Col 1  \| engine: off \| kern$
 expect_not \| Infoview

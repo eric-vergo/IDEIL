@@ -1,4 +1,4 @@
-# WP2-P4: F10 shows the Problems tab of the bottom panel (`severity file:line:col message`
+# WP2-P4: F10 shows the Problems tab of the bottom panel (`file:line:col severity: message`, F1b
 # for the open documents); F6 focuses it, Down/Enter jump to a problem, Left/Right switch
 # tabs, F10 again hides the panel.
 env IDEIL_ENGINE=embedded
@@ -10,8 +10,8 @@ expect_row 0 ^   1 E
 expect_row 2 ^   3 E
 key F10
 expect Build \[Problems \(2\)\] References
-expect error \S*t\.lean:1:\d+
-expect error \S*t\.lean:3:\d+
+expect t\.lean:1:\d+ error: 
+expect t\.lean:3:\d+ error: 
 key F6
 key Down
 key Enter

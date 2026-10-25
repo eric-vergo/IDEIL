@@ -178,7 +178,20 @@ def tuiKeysFor (c : Command) : Array String :=
   let labels := ((table ++ chords).filter fun b => b.cmd == c && !b.gui).map (·.label)
   labels.foldl (fun acc l => if acc.contains l then acc else acc.push l) #[]
 
+/-- F1b (QA5-10): the keys the GUI shows: its own bindings first, then the shared ones, with
+`Ctrl-` written `Cmd-` on macOS (the GUI reads Cmd as Ctrl). -/
+def guiKeysFor (c : Command) : Array String :=
+  let bs := (table ++ chords).filter (·.cmd == c)
+  let mac (l : String) : String := if System.Platform.isOSX then l.replace "Ctrl-" "Cmd-" else l
+  let labels := (bs.filter (·.gui) ++ bs.filter (!·.gui)).map (mac ·.label)
+  labels.foldl (fun acc l => if acc.contains l then acc else acc.push l) #[]
+
+/-- The keys of `c` for the shell: `guiKeysFor` in the GUI, `tuiKeysFor` in the terminal. -/
+def shellKeysFor (gui : Bool) (c : Command) : Array String :=
+  if gui then guiKeysFor c else tuiKeysFor c
+
 /-- One key-reference line per command that has terminal keys: `keys  title`. -/
+
 def referenceLines : Array String :=
   Command.all.filterMap fun c =>
     let ks := ", ".intercalate (tuiKeysFor c).toList

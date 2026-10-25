@@ -748,13 +748,13 @@ def p4Tests (r : IO.Ref Result) : IO Unit := do
   let s0 : State := State.ofDoc { buf := (Buffer.ofString "ab x\nab ab\nzz ab").setCursor ⟨1, 1⟩ }
   let (f1, _) := feed s0 [.ctrl 'f', .char 'a', .char 'b']
   check r "find opens and searches" ((findOf f1).hits.size == 4 && (findOf f1).current == some 2 &&
-    f1.buf.cur == ⟨1, 3⟩ && f1.message == "3/4")
+    f1.buf.cur == ⟨1, 3⟩ && f1.message == "" && (findOf f1).countText == "3/4")  -- F1b (QA5-13): the count is on the bar only
   check r "find bar shrinks the editor" (f1.editorRows == 21 && (layout f1).find == ⟨0, 21, 80, 1⟩)
   let (f2, _) := feed f1 [.enter]
   let (f3, _) := feed f2 [.enter]
-  check r "find next wraps" (f2.buf.cur == ⟨2, 3⟩ && f3.buf.cur == ⟨0, 0⟩ && f3.message == "1/4")
+  check r "find next wraps" (f2.buf.cur == ⟨2, 3⟩ && f3.buf.cur == ⟨0, 0⟩ && (findOf f3).countText == "1/4")  -- F1b
   let (f4, _) := feed f3 [.up]
-  check r "find prev wraps" (f4.buf.cur == ⟨2, 3⟩ && f4.message == "4/4")
+  check r "find prev wraps" (f4.buf.cur == ⟨2, 3⟩ && (findOf f4).countText == "4/4")  -- F1b
   check r "find F3 / Shift-F3" ((kev f3 [(.fn 3, {})]).1.buf.cur == ⟨1, 0⟩ &&
     (kev f3 [(.fn 3, { shift := true })]).1.buf.cur == ⟨2, 3⟩)
   check r "find esc keeps the place after Enter" ((feed f3 [.esc]).1.buf.cur == ⟨0, 0⟩ &&
@@ -806,10 +806,10 @@ def p4Tests (r : IO.Ref Result) : IO Unit := do
   let sp := sd.applyEngineUpdate { build := some { lines := #["error: Other.lean:3:4: bad thing"], entries := #[ent] } }
   let (pp, _) := feed sp [.fn 10]
   check r "F10 shows problems" (pp.build.visible && pp.panel.tab == .problems && pp.problems.size == 4 &&
-    (pp.problems[3]!).message == "bad thing" && (pp.problems[3]!).row == "error Other.lean:3:4 bad thing")
+    (pp.problems[3]!).message == "bad thing" && (pp.problems[3]!).row == "Other.lean:3:5 error: bad thing")  -- F1b (QA5-03): place first, 1-based
   let rp := render pp 80 24
   check r "problems header and rows" ((rp.rowText 14).startsWith "  Build [Problems (4)] References" &&
-    (rp.rowText 15).startsWith " error untitled.lean:1:5 first")
+    (rp.rowText 15).startsWith " untitled.lean:1:6 error: first")  -- F1b
   check r "F10 again hides" (!(feed pp [.fn 10]).1.build.visible)
   let (pj, pjc) := feed pp [.fn 6, .down, .down, .down, .enter]
   check r "problems jump to another file emits openFile" (pjc == #[.openFile "/abs/Other.lean" false (some ⟨2, 4⟩)] &&
@@ -1192,6 +1192,116 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
   check r "mouse rest asks for the hover" (g2.navReq?.isNone && match g3.navReq? with
     | some q => q.kind == .hover && q.auto && q.pos == ⟨1, 9⟩ | none => false)
 
+-- F1b begin: fix round 3, UI side (docs/qa/BUGS.md QA4-01..03, QA5-03..16)
+def f1bTests (r : IO.Ref Result) : IO Unit := do
+  check r "F1b ellipsize" (ellipsize "abcdef" 4 == "abc…" && ellipsize "abc" 3 == "abc" &&
+    ellipsize "漢字漢字" 5 == "漢字…")
+  -- QA4-01: a binary gets no tab; the tree and the scan skip binaries and recovery copies
+  let s0 := State.ofDoc { buf := Buffer.ofLines #["abc"] } 80 24
+  let sb := s0.openDoc { doc := { path := "docs/pic.jpg", displayName := "docs/pic.jpg",
+                                  loadError := some "not valid UTF-8 text" } }
+  check r "QA4-01 binary opens no tab" (sb.docs.size == 1 && sb.message.startsWith "Not opened: pic.jpg")
+  check r "QA4-01 hidden files" (FileTree.hiddenFile "ok.lean.ideil-recover" && FileTree.hiddenFile "A.olean" &&
+    FileTree.hiddenFile "pic.JPG" && FileTree.hiddenFile "x.ilean" && !FileTree.hiddenFile "A.lean" &&
+    !FileTree.hiddenFile "README.md")
+  check r "QA4-01 sortEntries drops them" (FileTree.sortEntries #[("a.png", false), ("b.lean", false),
+    ("img.png", true)] == #[("img.png", true), ("b.lean", false)])
+  -- QA4-02: five tabs, one with a 40-character name, at 60 columns: the active (last) tab shows
+  let long := "a_rather_long_file_name_for_tab_overflow.lean"
+  let mk (n : String) : EditorDoc := { doc := { path := n, displayName := n } }
+  let st : State := { docs := #[mk "Untitled.lean", mk long, mk "IdeilGui.lean", mk "Keys.lean", mk "d.lean"],
+                      active := 4, cols := 60, rows := 24 }
+  check r "QA4-02 labels at most 24 cells" (st.docs.all fun d => listWidth d.tabLabel.toList ≤ 24)
+  let rt := render st 60 24
+  let row0 := rt.rowText 0
+  check r "QA4-02 active tab visible, left marker" ((row0.splitOn " d.lean ").length == 2 && row0.startsWith "‹")
+  let dx := ((st.tabBarItems 60).2.2.find? (·.1 == 4)).map (·.2.1)
+  check r "QA4-02 click hits the scrolled tab" (dx.any fun x => st.tabAt 0 (x + 1) == some 4)
+  let st0 := { st with active := 0 }
+  check r "QA4-02 right marker" (((render st0 60 24).rowText 0).trimAsciiEnd.toString.endsWith "›")
+  -- QA4-03: clip markers
+  let sl := State.ofDoc { buf := Buffer.ofLines #[String.ofList (List.replicate 100 'a'), "short"] } 80 24
+  let rl := render sl 80 24
+  check r "QA4-03 » on a clipped line" ((rl.get 0 79).ch == '»' && (rl.get 1 79).ch == ' ')
+  let rl2 := render (sl.setScroll 0 10) 80 24
+  check r "QA4-03 « when scrolled" ((rl2.get 0 State.textLeft).ch == '«')
+  -- QA5-03: relative names; a long row ends in …
+  let sp : State := { State.ofDoc { doc := { path := "/w/src/A.lean", displayName := "/w/src/A.lean" } } 80 24 with
+                      tree := FileTree.ofRoot "/w" "/w" }
+  check r "QA5-03 label relative to the root" (sp.problemLabel "/w/src/A.lean" == "src/A.lean" &&
+    sp.problemLabel "/elsewhere/B.lean" == "B.lean")
+  let longMsg := "type mismatch, this is a very long message that cannot fit on one row of the panel\nsecond line"
+  let dg : Diag := { start := ⟨0, 4⟩, stop := ⟨0, 5⟩, severity := .error, message := longMsg }
+  let sp := sp.setDiagnostics #[dg]
+  let (sp, _) := feed sp [.fn 10]
+  let rpp := render sp 80 24
+  let prow := rpp.rowText 15
+  check r "QA5-03 problems row" (prow.startsWith " src/A.lean:1:5 error: type mismatch" &&
+    prow.trimAsciiEnd.toString.endsWith "…" && !((prow.splitOn "second").length > 1))
+  -- QA5-05: the tab counter goes before the check label
+  let s5 : State := { docs := #[mk "/private/tmp/claude-501/q/ok.lean", mk "b.lean", mk "c.lean"], cols := 80,
+                      engineLabel := "embedded ✓", kernelLabel := "kernel: cpp", checkLabel := "check: con-leche ✓" }
+  let t5 := statusText s5
+  check r "QA5-05 check label fits" (t5.length ≤ 80 && (t5.splitOn "check: con-leche ✓").length == 2)
+  check r "QA5-05 counter kept when it fits" (((statusText { s5 with cols := 120 }).splitOn "[1/3]").length == 2)
+  -- QA5-06: a pre-filled input is selected; typing replaces it, Left keeps it
+  let sr := s0.openQuickPick (.input "Rename to" fun _ => none) (query := "double")
+  let qOf (s : State) : String := match s.overlay with | some (.quickPick q) => q.query | _ => "?"
+  check r "QA5-06 typing replaces" (qOf (feed sr [.char 't', .char 'w']).1 == "tw")
+  check r "QA5-06 Left keeps" (qOf (feed sr [.left, .char 'x']).1 == "doublex")
+  check r "QA5-06 Backspace clears" (qOf (feed sr [.backspace]).1 == "")
+  -- QA5-07: back to the saved text is clean
+  let (d1, _) := feed s0 [.char 'x']
+  let (d2, _) := feed d1 [.backspace]
+  let (d3, _) := feed d1 [.ctrl 'z']
+  let (d4, _) := feed d3 [.ctrl 'y']
+  check r "QA5-07 edit back to saved is clean" (d1.dirty && !d2.dirty && !d2.anyDirty)
+  check r "QA5-07 undo to saved is clean, redo dirty" (!d3.dirty && d4.dirty)
+  -- QA5-08: jumps centre, movement does not
+  let big := State.ofDoc { buf := Buffer.ofLines ((Array.range 200).map toString) } 80 24
+  let (j1, _) := feed big [.ctrl 'g', .char '1', .char '5', .char '0', .enter]
+  check r "QA5-08 Ctrl-G centres" (j1.buf.cur.line == 149 && j1.scrollLine == 149 - j1.editorRows / 2)
+  let (j2, _) := feed big ((List.replicate 22 Key.down))
+  check r "QA5-08 Down scrolls one line" (j2.scrollLine == 1)
+  let (j3, _) := feed big [.ctrl 'g', .char '2', .char '0', .char '0', .enter]
+  check r "QA5-08 centring clamps at the end" (j3.scrollLine == 200 - j3.editorRows)
+  -- QA5-09
+  check r "QA5-09 auto infoview needs 60 editor columns" (!Layout.infoAutoFits {} 80 &&
+    Layout.infoAutoFits {} 100 && Layout.infoFits {} 80)
+  -- QA5-10: palette per shell
+  let titles (gui : Bool) := (QuickPick.commandItems gui).map (·.label)
+  check r "QA5-10 TUI palette hides zoom" (!(titles false).contains "View: Zoom In" && (titles true).contains "View: Zoom In")
+  check r "QA5-10 GUI keys" (if System.Platform.isOSX then (KeyMap.guiKeysFor .build).contains "Cmd-Shift-B" &&
+    (KeyMap.guiKeysFor .save) == #["Cmd-S"] else (KeyMap.guiKeysFor .build).contains "Ctrl-Shift-B")
+  check r "QA5-10 isGui reaches the palette" (match ({ s0 with isGui := true }.openQuickPick .commands).overlay with
+    | some (.quickPick q) => q.gui && q.items.any (·.label == "View: Zoom In") | _ => false)
+  let (o1, _) := feed s0 [.ctrl 't']
+  check r "QA5-10 outline says Loading until the answer" (match o1.overlay with
+    | some (.quickPick q) => q.emptyText == "Loading symbols…" | _ => false)
+  -- QA5-11
+  check r "QA5-11 references 1-based" (({ path := "a/nav.lean", pos := ⟨1, 4⟩, text := "x" } : RefEntry).row == "nav.lean:2:5 x")
+  -- QA5-12: long tree names end in …
+  let (tr, _) := (FileTree.ofRoot "/r" "/r").setChildren "/r" #[("a_rather_long_file_name_for_tab_overflow.lean", false)]
+  let scrT := FileTree.draw (Screen.blank 20 5) tr Theme.dark ⟨0, 0, 20, 5⟩ #[] none false
+  check r "QA5-12 tree name ellipsis" (scrT.rowText 1 == "     a_rather_long…|")
+  -- QA5-13: one count; the replace key is a parameter
+  let ff : FindState := { query := "ab" }
+  let (scrF, _) := ff.draw (Screen.blank 80 1) ⟨0, 0, 80, 1⟩ Theme.dark "Cmd-H"
+  check r "QA5-13 GUI replace key" (((scrF.rowText 0).splitOn "Cmd-H replace").length == 2)
+  -- QA5-14: gutter width by line count, 6 columns under 1000 lines
+  check r "QA5-14 gutter widths" (Layout.gutterColsFor 999 == 6 && Layout.gutterColsFor 1000 == 7 &&
+    Layout.gutterColsFor 0 == 6 && (layout big).text.x == State.textLeft)
+  let g4 := (State.ofDoc { buf := Buffer.ofLines ((Array.range 1500).map toString) } 80 24).setScroll 1334 0
+  let rg := render g4 80 24
+  check r "QA5-14 4-digit number keeps a blank" ((rg.rowText 0).startsWith " 1335  1334")
+  -- restore from recovery copy
+  let (rr, rc) := s0.restoreRecovery "untitled.lean" (some "new text\nline 2\n")
+  check r "recovery restore" (rr.buf.lines == #["new text", "line 2"] && rr.dirty && rc.contains .docChanged &&
+    rr.message.startsWith "Restored")
+  check r "recovery restore: none" ((s0.restoreRecovery "untitled.lean" none).1.message.startsWith "No recovery copy")
+  check r "recovery command emits the job" (((Command.restoreRecovery.run s0).2).contains (.io (.readRecovery "untitled.lean")))
+-- F1b end
+
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   let s0 : State := {}
@@ -1551,6 +1661,8 @@ def main : IO UInt32 := do
   InfoviewTests.run r
   p6Tests r
   p7Tests r
+  f1bTests r  -- F1b
+
   -- P3: highlighting and decorations
   let hr ← IO.mkRef ((0, 0) : Nat × Nat)
   HighlightTests.run hr

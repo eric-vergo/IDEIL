@@ -27,6 +27,9 @@ def openQuickPick (s : State) (mode : QuickPick.Mode) (quickOpen : Bool := false
     (query : String := "") : State :=
   let preview := match mode with | .line => true | _ => quickOpen
   let q : QuickPickState := {
+    -- F1b: a pre-filled input prompt (rename) starts with its text selected (QA5-06); the
+    -- palette follows the shell (QA5-10)
+    selectAll := (match mode with | .input _ _ => !query.isEmpty | _ => false), gui := s.isGui,
     mode, quickOpen, query, files := s.openFileItems, lineCount := s.buf.lineCount,
     curLine := s.buf.cur.line, previewOrigin? := if preview then some s.buf.cur else none }
   { s with overlay := some (.quickPick q.refresh), mode := .normal, chord? := none }
@@ -94,7 +97,13 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .prevTab => some s.prevTab
   | .sidebarNarrower => some (s.sidebarWidthBy (-2) (·.wordLeft))
   | .sidebarWider => some (s.sidebarWidthBy 2 (·.wordRight))
+  -- F1b: the shell reads `<file>.ideil-recover` and answers `AppMsg.recoveryLoaded`
+  | .restoreRecovery =>
+    some (if s.readOnly || s.doc.path.toString.isEmpty then
+        ({ s with message := "No recovery copy for this tab" }, #[])
+      else ({ s with message := "Reading the recovery copy…" }, #[.io (.readRecovery s.doc.path)]))
   | _ => none
+
 
 end RunCore
 

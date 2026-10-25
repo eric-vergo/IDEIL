@@ -66,6 +66,16 @@ namespace FileTree
 /-- Names never shown (nor scanned by quick open). -/
 def ignored : List String := [".lake", ".git", "node_modules", ".DS_Store"]
 
+/-- F1b (QA4-01, QA5-12): file suffixes never shown nor scanned: recovery copies, build
+outputs and images (not text an editor opens). -/
+def hiddenSuffixes : List String :=
+  [".ideil-recover", ".olean", ".ilean", ".o", ".png", ".jpg", ".jpeg", ".gif", ".icns"]
+
+/-- A file name the tree and quick open skip (`ignored`, or a `hiddenSuffixes` file). -/
+def hiddenFile (name : String) : Bool :=
+  let l := name.map Char.toLower
+  ignored.contains name || hiddenSuffixes.any (l.endsWith ·)
+
 /-- `p` with `.` components dropped and `..` applied (purely textual). -/
 def normPath (p : System.FilePath) : System.FilePath := Id.run do
   let abs := p.toString.startsWith "/"
@@ -98,7 +108,8 @@ private def lower (s : String) : String := s.map Char.toLower
 
 /-- Drop the ignored names; directories first, then case-insensitive by name. -/
 def sortEntries (es : Array (String × Bool)) : Array (String × Bool) :=
-  (es.filter fun (n, _) => !ignored.contains n).qsort fun (a, da) (b, db) =>
+  -- F1b: hidden files too
+  (es.filter fun (n, d) => !ignored.contains n && (d || !hiddenFile n)).qsort fun (a, da) (b, db) =>
     if da != db then da else
     let la := lower a
     let lb := lower b
@@ -280,7 +291,10 @@ def draw (scr : Screen) (t : FileTree) (th : Theme) (rc : Rect) (dirty : Array S
       let st := if isSel then { base with reverse := true } else base
       if isSel then scr := scr.fill (rc.y + r) rc.x inner { ch := ' ', style := st }
       let mark := if !n.isDir && dirty.contains n.path then " ●" else ""
-      scr := scr.putStr (rc.y + r) rc.x (" " ++ ind ++ glyph ++ n.name ++ mark) st inner
+      -- F1b (QA5-12): a name too long for the pane ends in `…` (the dirty mark stays)
+      let pre := " " ++ ind ++ glyph
+      let room := inner - min inner (Ideil.Term.listWidth pre.toList + mark.length)
+      scr := scr.putStr (rc.y + r) rc.x (pre ++ ellipsize n.name room ++ mark) st inner
   for r in [0:rc.h] do
     scr := scr.set (rc.y + r) (rc.x + rc.w - 1) { ch := '|', style := th.border }
   return scr

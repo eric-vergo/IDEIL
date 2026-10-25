@@ -1,0 +1,11 @@
+# F1b (QA4-03): a line cut at the right edge ends in `»`; scrolled right, `«` marks the
+# hidden start. Short lines get no marker.
+env IDEIL_ENGINE=off
+write $TMP/w.lean -- 0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890\nshort\n
+open $TMP/w.lean
+expect_row 0 ^   1  -- 0123456789.*»$
+expect_row 1 ^   2  short$
+key End
+expect_row -1 Ln 1, Col 95
+expect_row 0 ^   1  «
+shot f1b_clip

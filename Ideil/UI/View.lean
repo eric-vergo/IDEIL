@@ -68,24 +68,29 @@ def compactCheck (l : String) : String :=
 the engine, kernel and check labels always fit (QA1-08); `F1 help` is appended
 when there is room. -/
 def statusText (s : State) : String :=
-  let p := s.buf.cur
-  let dirty := if s.dirty then "*" else ""
-  -- several tabs: `[2/3]` after the name (WP2-C); one document: today's text
+  -- several tabs: `[2/3]` after the name (WP2-C); one document: today's text. F1b (QA5-05):
+  -- the counter goes first when the bar is too narrow (the tab bar shows the tabs anyway)
   let tabs := if s.docs.size > 1 then s!"  [{s.active + 1}/{s.docs.size}]" else ""
-  let ro := if s.readOnly then " [read-only]" else ""
-  let mid := s!"{tabs}{ro}  Ln {p.line + 1}, Col {p.col + 1}  "
-  let right := s!"| {s.engineLabel} | {s.kernelLabel} | {s.checkLabel}"
-  -- a long check verdict (`check: declined: <reason>`) is cut to its verdict when the bar
-  -- would overflow; the full text goes to the message line when it arrives (QA2-01)
-  let right := if ("IDEIL  ".length + dirty.length + mid.length + right.length + 16 ≤ s.cols) then right
-    else s!"| {s.engineLabel} | {s.kernelLabel} | {compactCheck s.checkLabel}"
-  let fixed := "IDEIL  ".length + dirty.length + mid.length + right.length
-  -- keep up to 15 characters of the file name; a too-narrow window cuts the labels instead
-  let base := (System.FilePath.mk s.doc.displayName).fileName.getD s.doc.displayName
-  let name := shortenPath s.doc.displayName (max (s.cols - fixed) (min (base.length + 1) 16))
-  let base := s!"IDEIL  {name}{dirty}{mid}{right}"
-  let help := " | F1 help"
-  if base.length + help.length ≤ s.cols then base ++ help else base
+  let full := statusTextWith s tabs
+  if tabs.isEmpty || full.length ≤ s.cols then full else statusTextWith s ""
+where
+  statusTextWith (s : State) (tabs : String) : String :=
+    let p := s.buf.cur
+    let dirty := if s.dirty then "*" else ""
+    let ro := if s.readOnly then " [read-only]" else ""
+    let mid := s!"{tabs}{ro}  Ln {p.line + 1}, Col {p.col + 1}  "
+    let right := s!"| {s.engineLabel} | {s.kernelLabel} | {s.checkLabel}"
+    -- a long check verdict (`check: declined: <reason>`) is cut to its verdict when the bar
+    -- would overflow; the full text goes to the message line when it arrives (QA2-01)
+    let right := if ("IDEIL  ".length + dirty.length + mid.length + right.length + 16 ≤ s.cols) then right
+      else s!"| {s.engineLabel} | {s.kernelLabel} | {compactCheck s.checkLabel}"
+    let fixed := "IDEIL  ".length + dirty.length + mid.length + right.length
+    -- keep up to 15 characters of the file name; a too-narrow window cuts the labels instead
+    let base := (System.FilePath.mk s.doc.displayName).fileName.getD s.doc.displayName
+    let name := shortenPath s.doc.displayName (max (s.cols - fixed) (min (base.length + 1) 16))
+    let base := s!"IDEIL  {name}{dirty}{mid}{right}"
+    let help := " | F1 help"
+    if base.length + help.length ≤ s.cols then base ++ help else base
 
 /-- Whether `(line, col)` lies in the half-open range `[a, b)`. -/
 @[inline] private def inRange (a b : Pos) (line col : Nat) : Bool :=
@@ -112,12 +117,13 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
   let mut scr := scr
   let cur := s.buf.cur
   let numStyle : Style := if line == cur.line then th.gutterCurrent else th.gutter
-  scr := scr.putStr y gx (padLeft (toString (line + 1)) (State.gutterWidth - 1)) numStyle
-    (State.gutterWidth - 1)
+  -- F1b (QA5-14): the number cells follow the gutter's width (`Layout.gutterWidthFor`)
+  let numW := l.gutter.w - min l.gutter.w 2
+  scr := scr.putStr y gx (padLeft (toString (line + 1)) numW) numStyle numW
   let diags := s.diagsOnLine line
   if h : 0 < diags.size then
     let d := diags[0]
-    scr := scr.set y (gx + State.gutterWidth)
+    scr := scr.set y (gx + numW + 1)
       { ch := severityMarker d.severity, style := { fg := (th.diag d.severity).fg, bold := true } }
   let w := l.text.w
   let lineText := s.buf.getLine line
@@ -217,6 +223,13 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
   -- the selected line break after the text
   if selFrom ≤ col && col < selTo && x < right then
     scr := scr.set y x { ch := ' ', style := { base with bg := selBg, reverse := th.selection.reverse } }
+  -- F1b (QA4-03): `»` in the last column of a line cut on the right, `«` in the first when the
+  -- view is scrolled right past the start of a non-empty line
+  let mark : Style := { th.dim with bg := base.bg }
+  if w > 1 && listWidth chars > w then
+    scr := scr.set y (right - 1) { ch := '»', style := mark }
+  if w > 1 && s.scrollCol > 0 && len > 0 then
+    scr := scr.set y l.text.x { ch := '«', style := mark }
   return scr
 
 /-- Tab bar (shown from 2 open documents, WP2-C): one label per document (` name* ` when
@@ -225,15 +238,20 @@ def drawTabBar (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let r := l.tabBar
   if r.isEmpty then return scr
   let mut scr := scr.fill r.y r.x r.w { ch := ' ', style := s.theme.tabBar }
-  let mut x := r.x
+  -- F1b (QA4-02): labels cut to 24 cells, the bar scrolled so the active tab shows, `‹` / `›`
+  -- when tabs are hidden on that side (`State.tabBarItems`)
+  let (left, more, items) := s.tabBarItems r.w
   let active := s.active
-  for i in [0:s.docs.size] do
-    let label := s.docs[i]!.tabLabel
+  for (i, dx, label) in items do
+    let x := r.x + dx
     if x ≥ r.x + r.w then break
     let st := if i == active then s.theme.tabActive else s.theme.tabBar
     scr := scr.putStr r.y x label st (r.x + r.w - x)
-    x := x + label.length
+  let mark : Style := { s.theme.tabBar with bold := true }
+  if left then scr := scr.set r.y r.x { ch := '‹', style := mark }
+  if more && r.w > 0 then scr := scr.set r.y (r.x + r.w - 1) { ch := '›', style := mark }
   return scr
+
 
 /-- The editor: gutter and text rows. -/
 def drawEditor (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
@@ -281,7 +299,10 @@ def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=
 /-- P4: the find bar above the message line, and its cursor when it has the focus. -/
 def drawFind (scr : Screen) (s : State) (l : Layout) : Screen × Option (Nat × Nat) :=
   match s.find? with
+  -- F1b (QA5-13): the GUI names its own replace key (Ctrl-H / Cmd-H)
   | some f => f.draw scr l.find s.theme
+      (if s.isGui then ((KeyMap.guiKeysFor .findReplace)[0]?).getD "Ctrl-F" else "Ctrl-F")
+
   | none => (scr, none)
 
 /-- The key reference box: the title row stays, the body scrolls by `scroll` rows. -/

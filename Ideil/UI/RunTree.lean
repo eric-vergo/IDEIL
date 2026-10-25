@@ -176,15 +176,33 @@ def quickOpenRescan (s : State) (q : QuickPickState) : State × Array Cmd :=
 
 /-! ## Shell answers -/
 
+/-- F1b: "File: Restore from Recovery Copy" got its answer: the buffer of `p`'s tab (when it
+is the active one) becomes the recovery copy's text, as one undoable edit (dirty). -/
+def restoreRecovery (s : State) (p : System.FilePath) (t : Option String) : State × Array Cmd :=
+  let name := p.fileName.getD p.toString
+  if s.doc.path != p then (s, #[]) else
+  match t with
+  | none => ({ s with message := s!"No recovery copy for {name}" }, #[])
+  | some text =>
+    let (nb, _) := Document.parse (Document.toLf s.doc.crlf text)
+    if nb.lines == s.buf.lines then
+      ({ s with message := s!"The recovery copy of {name} matches the buffer" }, #[])
+    else
+      let cur := s.buf.cur
+      let (s', cs) := s.edit (fun _ => nb.setCursor (nb.clamp cur)) .other
+      ({ s' with message := s!"Restored {name} from {name}.ideil-recover (Ctrl-S saves, Ctrl-Z undoes)" }, cs)
+
 /-- `Event.app`: a directory listing for the tree, the workspace scan for quick open. -/
 def appMsg (s : State) (m : AppMsg) : State × Array Cmd :=
   match m with
   | .dirLoaded p es => s.withTree (s.tree.setChildren p es s.treeHeight)
   | .treeScanned ps =>
     ({ s with scan := some ps, scanPending := false, scanTruncated := ps.size ≥ 20000 }.updateQuickFiles, #[])
+  | .recoveryLoaded p t => s.restoreRecovery p t  -- F1b
   | _ => (s, #[])
 
 /-- F5 in the sidebar: list every expanded directory again. -/
+
 def refreshTree (s : State) : State × Array Cmd := Id.run do
   if s.tree.root.toString.isEmpty then return (s, #[])
   let mut t := s.tree
