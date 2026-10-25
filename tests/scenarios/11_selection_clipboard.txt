@@ -1,0 +1,30 @@
+# WP2-C: Shift-arrows select, Ctrl-X cuts, Ctrl-V pastes (the terminal cannot read its
+# clipboard, so the paste comes from the internal one), Ctrl-A selects all, Esc clears.
+env IDEIL_ENGINE=off
+write $TMP/s.lean abcdefgh\n
+open $TMP/s.lean
+key S-Right S-Right S-Right S-Right
+expect_row -1 Ln 1, Col 5
+key C-x
+expect_row 0 ^   1  efgh$
+expect_row -1 s\.lean\*  Ln 1, Col 1
+key End
+key C-v
+expect_row 0 ^   1  efghabcd$
+expect_row -1 Ln 1, Col 9
+# select all, typing replaces it; one undo brings it back
+key C-a
+type Z
+expect_row 0 ^   1  Z$
+key C-z
+expect_row 0 ^   1  efghabcd$
+# Shift-Home back to the line start, copy, Esc clears the selection, paste at the end
+key End
+key S-Home
+key C-c
+key Esc
+key End
+key C-v
+expect_row 0 ^   1  efghabcdefghabcd$
+key C-s
+assert_file $TMP/s.lean efghabcdefghabcd\n

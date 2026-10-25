@@ -38,6 +38,9 @@ structure BuildEntry where
   inOpenFile : Bool
   /-- Index into `BuildData.lines`. -/
   outLine : Nat
+  /-- The file the entry is about, resolved by the bridge: an open tab's exact `doc.path`
+  when it is open, else the absolute path; `""` = unknown (use `inOpenFile`, WP2-C). -/
+  file : String := ""
   deriving Repr, Inhabited, BEq
 
 structure BuildData where

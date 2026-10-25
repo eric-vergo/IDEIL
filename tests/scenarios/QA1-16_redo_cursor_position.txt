@@ -4,7 +4,9 @@ open $TMP/r.lean
 type abc
 key Home
 expect Ln 1, Col 1
+# WP2-C: "abc" is one undo step (typing groups), so undo empties the line
 key C-z
-expect Ln 1, Col 3
+expect Ln 1, Col 1
+expect_row 0 ^   1\s*$
 key C-y
 expect Ln 1, Col 4

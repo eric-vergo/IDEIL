@@ -128,20 +128,22 @@ class EditorTest(unittest.TestCase):
     def test_undo_redo(self):
         path = os.path.join(self.tmp, "u.lean")
         a = self.app(path)
-        a.send_keys("abc")
+        # WP2-C: consecutive typing is one undo step; a movement starts a new one
+        a.send_keys("abc<Left>d")
         a.wait_for(r"Col 4")
+        self.assertEqual(self.text_rows(a, 1), ["abdc"])
         a.send_keys("<C-z>")
         a.wait_for(r"Col 3")
-        self.assertEqual(self.text_rows(a, 1), ["ab"])
-        a.send_keys("<C-z><C-z>")
+        self.assertEqual(self.text_rows(a, 1), ["abc"])
+        a.send_keys("<C-z>")
         a.wait_for(r"Ln 1, Col 1 ")
         self.assertEqual(self.text_rows(a, 1), [""])
-        a.send_keys("<C-y><C-y>")
-        a.wait_for(r"Col 3")
-        self.assertEqual(self.text_rows(a, 1), ["ab"])
         a.send_keys("<C-y>")
         a.wait_for(r"Col 4")
         self.assertEqual(self.text_rows(a, 1), ["abc"])
+        a.send_keys("<C-y>")
+        a.wait_for(r"abdc")
+        self.assertEqual(self.text_rows(a, 1), ["abdc"])
 
     def test_help_overlay(self):
         a = self.app(os.path.join(FIXTURES, "ok.lean"))

@@ -14,6 +14,10 @@ pressed (QA1-16, WP-08).
 
 namespace Ideil.Core
 
+/-- What an edit did, for grouping consecutive edits into one undo step (WP2-C). -/
+inductive EditKind | typing | deleting | other
+deriving Repr, BEq, Inhabited
+
 structure Undo where
   /-- (buffer before an edit, cursor right after that edit), newest first. -/
   past : List (Buffer × Pos) := []
@@ -25,6 +29,8 @@ structure Undo where
   400 MB (QA2-06). 2M lines is about 16 MB of arrays; a 5k-line file keeps 400 steps. The
   newest snapshot is always kept. -/
   lineBudget : Nat := 2000000
+  /-- Open group: kind, time of the last edit (ms), cursor after it. -/
+  group : Option (EditKind × Nat × Pos) := none
 deriving Inhabited
 
 /-- The longest prefix of `xs` (at most `limit` entries, at least one) whose line counts
@@ -45,17 +51,48 @@ namespace Undo
 def record (u : Undo) (before : Buffer) (after : Pos := before.cur) : Undo :=
   { u with past := keepWithin u.limit u.lineBudget ((before, after) :: u.past), future := [] }
 
+/-- Close the open group: the next edit gets its own undo step. -/
+def breakGroup (u : Undo) : Undo := { u with group := none }
+
+/-- Whether an edit of `kind` that moved the cursor from `prev` to `after` continues the open
+group: same kind, within `gapMs` of the last edit, contiguous on one line (typing: one column
+right; deleting: one column left or unchanged). `other` edits never group. -/
+def continues (g : Option (EditKind × Nat × Pos)) (before : Pos) (after : Pos) (kind : EditKind)
+    (nowMs gapMs : Nat) : Bool :=
+  match g with
+  | some (k, t, prev) =>
+    k == kind && kind != .other && nowMs < t + gapMs && prev == before &&
+    after.line == before.line &&
+    (match kind with
+     | .typing => after.col == before.col + 1
+     | .deleting => after.col + 1 == before.col || after.col == before.col
+     | .other => false)
+  | none => false
+
+/-- `record` with grouping: the snapshot is skipped when the edit continues the open group
+(`continues`); the group's "cursor after" moves to `after` so a redo lands after the whole
+group. -/
+def recordGrouped (u : Undo) (before : Buffer) (after : Pos) (kind : EditKind)
+    (nowMs : Nat) (gapMs : Nat := 1000) : Undo :=
+  let g := some (kind, nowMs, after)
+  if continues u.group before.cur after kind nowMs gapMs then
+    match u.past with
+    | (b, _) :: rest => { u with past := (b, after) :: rest, future := [], group := g }
+    | [] => { u.record before after with group := g }
+  else
+    { u.record before after with group := if kind == .other then none else g }
+
 /-- Undo: returns the restored buffer, given the current one. -/
 def undo (u : Undo) (current : Buffer) : Option (Undo × Buffer) :=
   match u.past with
   | [] => none
   | (b, after) :: rest =>
-    some ({ u with past := rest, future := current.setCursor after :: u.future }, b)
+    some ({ u with past := rest, future := current.setCursor after :: u.future, group := none }, b)
 
 def redo (u : Undo) (current : Buffer) : Option (Undo × Buffer) :=
   match u.future with
   | [] => none
-  | b :: rest => some ({ u with past := (current, b.cur) :: u.past, future := rest }, b)
+  | b :: rest => some ({ u with past := (current, b.cur) :: u.past, future := rest, group := none }, b)
 
 end Undo
 

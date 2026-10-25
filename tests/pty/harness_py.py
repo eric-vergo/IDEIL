@@ -65,6 +65,21 @@ KEYS.update({
     "<F11>": "\x1b[23~",
     "<F12>": "\x1b[24~",
 })
+# WP2-C: selection and tab keys (xterm modifier parameters: 2 = Shift, 5 = Ctrl, 6 = Ctrl-Shift)
+KEYS.update({
+    "<S-Right>": "\x1b[1;2C",
+    "<S-Left>": "\x1b[1;2D",
+    "<S-Up>": "\x1b[1;2A",
+    "<S-Down>": "\x1b[1;2B",
+    "<S-Home>": "\x1b[1;2H",
+    "<S-End>": "\x1b[1;2F",
+    "<C-S-Right>": "\x1b[1;6C",
+    "<C-S-Left>": "\x1b[1;6D",
+    "<C-PgUp>": "\x1b[5;5~",
+    "<C-PgDn>": "\x1b[6;5~",
+})
+for _d in "123456789":
+    KEYS["<A-%s>" % _d] = "\x1b" + _d
 PASTE_START, PASTE_END = "\x1b[200~", "\x1b[201~"
 
 _TOKEN = re.compile(r"<[A-Za-z0-9-]+>")
@@ -72,7 +87,8 @@ _TOKEN = re.compile(r"<[A-Za-z0-9-]+>")
 
 class App:
     def __init__(self, path, cols=80, rows=24, env=None, binary=BIN):
-        """env: extra environment variables passed to the app (e.g. {"IDEIL_FAULT": "x"});
+        """path: one path, or a list of paths (one tab each, WP2-C).
+        env: extra environment variables passed to the app (e.g. {"IDEIL_FAULT": "x"});
         a value of None removes that variable."""
         self.cols, self.rows = cols, rows
         e = dict(os.environ)
@@ -88,7 +104,8 @@ class App:
                 del e[k]
         self.screen = pyte.Screen(cols, rows)
         self.stream = pyte.ByteStream(self.screen)
-        self.proc = pexpect.spawn(binary, [path], env=e, dimensions=(rows, cols), cwd=ROOT)
+        paths = list(path) if isinstance(path, (list, tuple)) else [path]
+        self.proc = pexpect.spawn(binary, paths, env=e, dimensions=(rows, cols), cwd=ROOT)
         self.exitstatus = None
 
     # -- output ---------------------------------------------------------
@@ -400,14 +417,16 @@ class Scenario:
             f.write(unescape(content))
 
     def do_open(self, arg):
-        """open <path> [COLSxROWS]  (default 80x24; waits for the status bar)"""
+        """open <path>... [COLSxROWS]  (default 80x24; waits for the status bar; several
+        paths open one tab each)"""
         parts = arg.split()
         cols, rows = 80, 24
-        if len(parts) > 1:
-            cols, rows = map(int, parts[1].lower().split("x"))
+        if len(parts) > 1 and re.fullmatch(r"\d+[xX]\d+", parts[-1]):
+            cols, rows = map(int, parts.pop().lower().split("x"))
         if self.app is not None and self.app.proc.isalive():
             self.app.close()
-        self.app = App(self.subst(parts[0]), cols, rows, env=dict(self.env) or None)
+        paths = [self.subst(p) for p in parts]
+        self.app = App(paths if len(paths) > 1 else paths[0], cols, rows, env=dict(self.env) or None)
         self.apps.append(self.app)
         self.app.wait_for(r"IDEIL  ", self.timeout)
 
