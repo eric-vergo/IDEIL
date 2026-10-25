@@ -1,0 +1,18 @@
+# WP2-P2b: space and Enter finalise an exact abbreviation and are then typed (`\to ` → `→ `);
+# Tab finalises without inserting (`\<` → `⟨`); `\\` gives a backslash.
+open $TMP/e.lean
+type -- \to x
+expect_row 0 ^   1  -- → x$
+type <Enter>-- \<
+expect_cell 1 9 data=\\ underscore=true
+key Tab
+expect_row 1 ^   2  -- ⟨$
+expect_row -1 Ln 2, Col 5
+type \N<Enter>
+expect_row 1 ^   2  -- ⟨ℕ$
+expect_row -1 Ln 3, Col 1
+type -- \lam<Tab> \\ x
+expect_row 2 ^   3  -- λ \\ x$
+key C-s
+expect Saved
+assert_file $TMP/e.lean -- → x\n-- ⟨ℕ\n-- λ \\ x\n

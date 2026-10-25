@@ -1,5 +1,7 @@
 import Ideil.UI.State
 import Ideil.Term.Input
+import Ideil.Edit.Indent
+import Ideil.Edit.LineOps
 
 /-!
 # Reducer building blocks
@@ -306,23 +308,23 @@ def toggleSidebar (s : State) : State × Array Cmd :=
     s!"Sidebar needs at least {Layout.sidebarMinCols} columns (now {s.cols})" else ""
   ({ s' with message }.normalizeFocus, #[.redraw])
 
-/-- The text-editing keys of the editor (everything bound in `KeyMap` is dispatched before
-this, see `Ideil.UI.Update`). Esc closes the topmost thing: selection, then the build panel,
-then the message. -/
-def normalKey (s : State) (k : Key) : State × Array Cmd :=
+/-- The text-editing keys of the editor without the abbreviation pre-dispatch. Enter
+auto-indents, Tab and Backspace work in 2-column stops inside the leading whitespace, Home
+toggles between the first non-blank column and column 0 (WP2-P2b). -/
+def plainKey (s : State) (k : Key) : State × Array Cmd :=
   let page := max s.editorRows 1
   match k with
   | .char c => s.editText (·.insertChar c) .typing
-  | .enter => s.editText (·.insertNewline)
-  | .tab => s.editText (·.insertInline "  ")
-  | .backspace => s.editDelete (·.backspace)
+  | .enter => s.editText Ideil.Edit.Indent.insertNewline
+  | .tab => s.editText Ideil.Edit.Indent.tab
+  | .backspace => s.editDelete Ideil.Edit.Indent.backspace
   | .delete => s.editDelete (·.delete)
   | .paste t => s.editText (·.insertText (normalizePaste t))
   | .left => s.move (·.moveLeft)
   | .right => s.move (·.moveRight)
   | .up => s.move (·.moveUp)
   | .down => s.move (·.moveDown)
-  | .home => s.move (·.moveHome)
+  | .home => s.move Ideil.Edit.LineOps.homeToggle
   | .endKey => s.move (·.moveEnd)
   | .pageUp => s.move (·.pageUp page)
   | .pageDown => s.move (·.pageDown page)
@@ -333,6 +335,64 @@ def normalKey (s : State) (k : Key) : State × Array Cmd :=
     else if s.build.visible then ({ s with message := "", build := { s.build with visible := false } }, #[])
     else ({ s with message := "" }, #[])
   | _ => (s, #[])
+
+-- P2 begin: unicode abbreviation pre-dispatch (WP2-P2b, `Ideil.Edit.Abbrev` module docstring)
+
+def setAbbrev (s : State) (p : Option Ideil.Edit.Abbrev.Pending) : State :=
+  s.modifyDoc fun d => { d with abbrev? := p }
+
+/-- A key with no pending abbreviation: handled normally; a typed `\` then starts one. -/
+def abbrevFresh (s : State) (k : Key) : State × Array Cmd :=
+  let (s', cs) := s.plainKey k
+  if !(s.abbrevEnabled && Ideil.Edit.Abbrev.startsPending k) then (s', cs) else
+  let c := s'.buf.cur
+  if c.col > 0 && (s'.buf.getLine c.line).toList[c.col - 1]? == some '\\' then
+    (s'.setAbbrev (some (Ideil.Edit.Abbrev.Pending.begin ⟨c.line, c.col - 1⟩)), cs)
+  else (s', cs)
+
+/-- Apply `Abbrev.step` for key `k` while `p` is pending. A replacement is its own undo step;
+when it is eager (the key completes a unique abbreviation) the key is typed first, so Ctrl-Z
+gives back the whole `\alpha`. -/
+def abbrevPending (s : State) (p : Ideil.Edit.Abbrev.Pending) (k : Key) : State × Array Cmd :=
+  let s := s.setAbbrev none
+  match Ideil.Edit.Abbrev.step p (Ideil.Edit.Abbrev.textOf s.buf p) k with
+  | .keep p' =>
+    let (s', cs) := s.plainKey k
+    (s'.setAbbrev (some p'), cs)
+  | .cancel k' => s.abbrevFresh k'
+  | .replace text off k? =>
+    let (s1, c1, p1) := match k, k? with
+      | .char _, none =>
+        let (s1, c1) := s.plainKey k
+        (s1, c1, { p with len := p.len + 1 })
+      | _, _ => (s, #[], p)
+    let (s2, c2) := if Ideil.Edit.Abbrev.Pending.valid s1.buf p1 then
+        s1.edit (Ideil.Edit.Abbrev.applyReplace · p1 text off) .other
+      else (s1, #[])
+    match k? with
+    | some k' => let (s3, c3) := s2.abbrevFresh k'; (s3, c1 ++ c2 ++ c3)
+    | none => (s2, c1 ++ c2)
+
+/-- The text-editing keys of the editor (everything bound in `KeyMap` is dispatched before
+this, see `Ideil.UI.Update`), behind the abbreviation pre-dispatch: a pending abbreviation
+that no longer matches the buffer (cursor moved by a command or the mouse, an undo, a
+selection) is dropped first. Esc closes the topmost thing: a pending abbreviation, the
+selection, then the build panel, then the message. -/
+def normalKey (s : State) (k : Key) : State × Array Cmd :=
+  match s.cur.abbrev? with
+  | some p =>
+    if s.abbrevEnabled && s.selection?.isNone && p.valid s.buf then s.abbrevPending p k
+    else (s.setAbbrev none).abbrevFresh k
+  | none => s.abbrevFresh k
+
+/-- Drop a pending abbreviation that no longer describes the buffer (run after every event,
+so moving away and back does not revive it). -/
+def dropStaleAbbrev (s : State) : State :=
+  match s.cur.abbrev? with
+  | some p => if s.abbrevEnabled && s.selection?.isNone && p.valid s.buf then s else s.setAbbrev none
+  | none => s
+
+-- P2 end
 
 /-! ## Mouse -/
 

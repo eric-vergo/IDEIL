@@ -147,7 +147,8 @@ class _EngineUI:
         path = os.path.join(self.tmp, "u.lean")
         a = self.app(path)
         first = "theorem u (p q : Prop) (hp : p) (hq : q) : p ∧ q := by"
-        a.send_keys(first + "<Enter>  constructor<Enter>  · exact hp")
+        # WP2-P2b: Enter auto-indents (2 after `by`, then the line's indent), so no typed spaces
+        a.send_keys(first + "<Enter>constructor<Enter>· exact hp")
         a.wait_for(r"Ln 3, Col 13")
         self.wait_marker(a, 0, "E")
         self.idle(a)
@@ -159,7 +160,7 @@ class _EngineUI:
         a.wait_for(r"Ln 1, Col 1 ")
         self.assertIn("error: unsolved goals", msg_area(a))
         # finishing the proof clears it
-        a.send_keys("<C-End><Enter>  · exact hq")
+        a.send_keys("<C-End><Enter>· exact hq")
         a.wait_for(r"Ln 4, Col 13")
         self.wait_marker(a, 0, " ")
         self.idle(a)

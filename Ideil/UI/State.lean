@@ -8,6 +8,7 @@ import Ideil.UI.Highlight
 import Ideil.UI.AppMsg
 import Ideil.Term.Input
 import Ideil.UI.QuickPick
+import Ideil.Edit.Abbrev
 
 /-!
 # Editor state
@@ -164,6 +165,10 @@ structure EditorDoc where
   /-- Last semantic tokens from the engine (lines whose text changed since are ignored). -/
   semTokens : Option SemLines := none
   -- P3 end
+  -- P2 begin
+  /-- A pending unicode abbreviation (`\` typed; `Ideil.Edit.Abbrev`), WP2-P2b. -/
+  abbrev? : Option Ideil.Edit.Abbrev.Pending := none
+  -- P2 end
 deriving Inhabited
 
 structure State where
@@ -202,6 +207,10 @@ structure State where
   /-- First row of the key reference (`Mode.help`) shown. -/
   helpScroll : Nat := 0
   -- end P1 --------------------------------------------------------------------------------
+  -- P2 begin
+  /-- Unicode abbreviations on (`toggleAbbrev`, "Toggle unicode abbreviations"). -/
+  abbrevEnabled : Bool := true
+  -- P2 end
 deriving Inhabited
 
 /-- Split `line` into pieces of at most `w` codepoints, preferring to break at
@@ -474,7 +483,10 @@ def findCurrent? (_s : State) : Option (Pos × Pos) := none
 
 /-- A pending unicode abbreviation: start of the `\` and its length in codepoints (layer 9).
 P2b fills this from `EditorDoc.abbrev?`. -/
-def pendingAbbrev? (_s : State) : Option (Pos × Nat) := none
+def pendingAbbrev? (s : State) : Option (Pos × Nat) :=
+  match s.cur.abbrev? with
+  | some p => if s.abbrevEnabled && p.valid s.buf then some (p.start, p.len) else none
+  | none => none
 
 /-- Bring the active document's highlight data up to date for the next `render`: lex the
 lines up to the last visible row (and the cursor line), compute the visible rows' spans with

@@ -1,0 +1,33 @@
+# WP2-P2b: Ctrl-D duplicates the line, Alt-Up/Down and Ctrl-Shift-Up/Down move it (the cursor
+# stays on the moved line; a selection moves as a block), Home toggles first non-blank / col 0.
+write $TMP/l.lean a\n  h₁\nc\n
+open $TMP/l.lean
+key Down
+key C-d
+expect_row 2 ^   3    h₁$
+expect_row -1 Ln 3, Col 1
+key A-Down
+expect_row 2 ^   3  c$
+expect_row 3 ^   4    h₁$
+expect_row -1 Ln 4, Col 1
+key C-S-Up
+expect_row 2 ^   3    h₁$
+expect_row 3 ^   4  c$
+expect_row -1 Ln 3, Col 1
+key Home
+expect_row -1 Ln 3, Col 3
+key Home
+expect_row -1 Ln 3, Col 1
+key Home
+expect_row -1 Ln 3, Col 3
+# select lines 1-2 and move the block down twice
+key C-Home S-Down S-Right
+key C-S-Down C-S-Down
+expect_row 0 ^   1    h₁$
+expect_row 1 ^   2  c$
+expect_row 2 ^   3  a$
+expect_row 3 ^   4    h₁$
+expect_row -1 Ln 4, Col 2
+key C-s
+expect Saved
+assert_file $TMP/l.lean   h₁\nc\na\n  h₁\n

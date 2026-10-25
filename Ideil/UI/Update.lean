@@ -171,7 +171,7 @@ def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
       | _ => dispatchKey { s with mode := .normal, message := "" } k m
     | .help => s.helpKey k
     | .normal => dispatchKey { s with message := "" } k m
-  (s'.normalizeFocus.ensureVisible, cmds)
+  (s'.normalizeFocus.ensureVisible.dropStaleAbbrev, cmds)  -- P2b: dropStaleAbbrev
 
 /-- The key reducer without modifiers (older tests and callers). -/
 def updateKey (s : State) (k : Key) : State × Array Cmd := s.keyEvent k {}
@@ -187,7 +187,7 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
   | .closeRequest => s.updateKey (.ctrl 'q')
   | .resize cols rows => (s.resize cols rows, #[.redraw])
   | .tick now => ({ s with nowMs := now }, #[])
-  | .mouse m => s.mouseEvent m
+  | .mouse m => let (s', c) := s.mouseEvent m; (s'.dropStaleAbbrev, c)  -- P2b
   | .focus _ | .app _ => (s, #[])
 
 /-- The reducer on events (`updateCore`), plus `Cmd.setTitle` whenever the title

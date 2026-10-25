@@ -449,6 +449,120 @@ def p1Tests (r : IO.Ref Result) : IO Unit := do
   let sw := typeStr s0 "foo bar"
   check r "alt-backspace deletes a word" ((update sw (.key .backspace { alt := true })).1.buf.lines == #["foo "])
   check r "esc b moves a word" ((update sw (.key (.char 'b') { alt := true })).1.buf.cur == ⟨0, 4⟩)
+/-! WP2-P2b: editing operations and the abbreviation wiring, through `update`. -/
+
+namespace P2bT
+
+def st (lines : Array String) (cur : Pos := ⟨0, 0⟩) : State :=
+  State.ofDoc { buf := (Buffer.ofLines lines).setCursor cur }
+
+def keysOf (t : String) : List Key := t.toList.map Key.char
+
+def ln (s : State) : Array String := s.buf.lines
+
+end P2bT
+
+open P2bT in
+open Ideil.Edit in
+def p2bTests (r : IO.Ref Result) : IO Unit := do
+  -- Indent
+  check r "opensBlock openers" (Indent.opensBlock "theorem t : p := by" && Indent.opensBlock "  foo :=" &&
+    Indent.opensBlock "fun α' =>" && Indent.opensBlock "  · " && Indent.opensBlock "structure S where" &&
+    Indent.opensBlock "  ⟨" && Indent.opensBlock "if h₁ then" && Indent.opensBlock "do  ")
+  check r "opensBlock non-openers" (!Indent.opensBlock "standby" && !Indent.opensBlock "def x := 1" &&
+    !Indent.opensBlock "theorem t : 1 = 1 := rfl" && !Indent.opensBlock "" && !Indent.opensBlock "  exact h₁" &&
+    !Indent.opensBlock "undo" && !Indent.opensBlock "x.do")
+  let (e1, _) := feed (st #["theorem t : p := by"] ⟨0, 19⟩) [.enter]
+  check r "enter after by indents 2" (ln e1 == #["theorem t : p := by", "  "] && e1.buf.cur == ⟨1, 2⟩)
+  let (e2, _) := feed (st #["  exact h₁"] ⟨0, 10⟩) [.enter]
+  check r "enter keeps indent" (ln e2 == #["  exact h₁", "  "] && e2.buf.cur == ⟨1, 2⟩)
+  let (e3, _) := feed (st #["def x := 1"] ⟨0, 10⟩) [.enter]
+  check r "enter no opener indent 0" (ln e3 == #["def x := 1", ""] && e3.buf.cur == ⟨1, 0⟩)
+  let (e4, _) := feed (st #["  foo := α'"] ⟨0, 9⟩) [.enter]
+  check r "enter re-indents the right part" (ln e4 == #["  foo := ", "    α'"] && e4.buf.cur == ⟨1, 4⟩)
+  let (e5, _) := feed (st #["  h₁"] ⟨0, 0⟩) [.enter]
+  check r "enter in leading whitespace" (ln e5 == #["", "  h₁"] && e5.buf.cur == ⟨1, 2⟩)
+  let (b1, _) := feed (st #["    h₁"] ⟨0, 4⟩) [.backspace]
+  let (b2, _) := feed (st #["   α'"] ⟨0, 3⟩) [.backspace]
+  let (b3, _) := feed (st #["  ab"] ⟨0, 4⟩) [.backspace]
+  check r "backspace to previous stop" (ln b1 == #["  h₁"] && b1.buf.cur == ⟨0, 2⟩ && ln b2 == #["  α'"] &&
+    b2.buf.cur == ⟨0, 2⟩ && ln b3 == #["  a"])
+  let (t1, _) := feed (st #[" x"] ⟨0, 1⟩) [.tab]
+  let (t2, _) := feed (st #["ab"] ⟨0, 2⟩) [.tab]
+  let (t3, _) := feed (st #[""]) [.tab]
+  check r "tab to next stop" (ln t1 == #["  x"] && t1.buf.cur == ⟨0, 2⟩ && ln t2 == #["ab  "] && ln t3 == #["  "])
+  -- Comment
+  let (c1, _) := feed (st #["  h₁ : α'"] ⟨0, 4⟩) [.ctrl '/']
+  check r "comment cursor line" (ln c1 == #["  -- h₁ : α'"] && c1.buf.cur == ⟨0, 7⟩)
+  let (c2, _) := feed c1 [.ctrl '/']
+  check r "uncomment cursor line" (ln c2 == #["  h₁ : α'"] && c2.buf.cur == ⟨0, 4⟩)
+  let blk := (st #["def f :=", "  α'", "", "  h₁", "x"] ⟨3, 4⟩).setAnchor (some ⟨0, 0⟩)
+  let (c3, _) := feed blk [.ctrl '/']
+  check r "comment selection at min indent" (ln c3 == #["-- def f :=", "--   α'", "", "--   h₁", "x"] &&
+    c3.selection? == some (⟨0, 3⟩, ⟨3, 7⟩))
+  let (c4, _) := feed c3 [.ctrl '/']
+  check r "uncomment selection" (ln c4 == #["def f :=", "  α'", "", "  h₁", "x"])
+  let (c5, _) := feed ((st #["-- a", "b", "c"] ⟨2, 0⟩).setAnchor (some ⟨0, 0⟩)) [.ctrl '/']
+  check r "mixed comments get commented, end at col 0 excluded" (ln c5 == #["-- -- a", "-- b", "c"])
+  let (c6, _) := feed c5 [.ctrl 'z']
+  check r "comment is one undo step" (ln c6 == #["-- a", "b", "c"])
+  -- Words
+  let sw := st #["have h₁ : α' := x"] ⟨0, 12⟩
+  check r "delete word left unicode" ((update sw (.key .backspace { alt := true })).1.buf.lines == #["have h₁ :  := x"])
+  check r "delete word right unicode" ((update (st #["have h₁ : α' := x"] ⟨0, 5⟩) (.key (.char 'd') { alt := true })).1.buf.lines ==
+    #["have  : α' := x"])
+  check r "word left over α'" ((update sw (.key .left { ctrl := true })).1.buf.cur == ⟨0, 10⟩)
+  -- LineOps
+  let (d1, _) := feed (st #["a", "h₁", "c"] ⟨1, 1⟩) [.ctrl 'd']
+  check r "duplicate line" (ln d1 == #["a", "h₁", "h₁", "c"] && d1.buf.cur == ⟨2, 1⟩)
+  let s3 := st #["a", "h₁", "c"] ⟨1, 1⟩
+  let (m1, _) := ev s3 [.key .down { alt := true }]
+  let (m2, _) := ev s3 [.key .up { alt := true }]
+  check r "move line down/up" (ln m1 == #["a", "c", "h₁"] && m1.buf.cur == ⟨2, 1⟩ &&
+    ln m2 == #["h₁", "a", "c"] && m2.buf.cur == ⟨0, 1⟩)
+  let (m3, _) := ev s3 [.key .up { alt := true }, .key .up { alt := true }]
+  check r "move first line up is a no-op" (ln m3 == #["h₁", "a", "c"])
+  let sb := (st #["a", "h₁", "c"] ⟨1, 1⟩).setAnchor (some ⟨0, 0⟩)
+  let (m4, _) := ev sb [.key .down { ctrl := true, shift := true }]
+  check r "move selected block down" (ln m4 == #["c", "a", "h₁"] && m4.buf.cur == ⟨2, 1⟩ &&
+    m4.anchor == some ⟨1, 0⟩)
+  check r "move block is one undo step" (ln (feed m4 [.ctrl 'z']).1 == #["a", "h₁", "c"])
+  let hm := st #["  α'"] ⟨0, 4⟩
+  let (h1, _) := feed hm [.home]
+  let (h2, _) := feed h1 [.home]
+  let (h3, _) := feed h2 [.home]
+  check r "home toggle" (h1.buf.cur.col == 2 && h2.buf.cur.col == 0 && h3.buf.cur.col == 2)
+  -- Abbreviations through `update`
+  let s0 := st #[""]
+  let a1 := typeStr s0 "\\alpha"
+  check r "abbrev wired: \\alpha → α" (ln a1 == #["α"] && a1.cur.abbrev?.isNone && a1.pendingAbbrev?.isNone &&
+    a1.buf.cur == ⟨0, 1⟩)
+  check r "abbrev wired: \\to space" (ln (typeStr s0 "\\to ") == #["→ "])
+  check r "abbrev wired: \\< Tab" (ln (feed (typeStr s0 "\\<") [.tab]).1 == #["⟨"])
+  check r "abbrev wired: \\to Enter" (ln (feed (typeStr s0 "\\to") [.enter]).1 == #["→", ""])
+  check r "abbrev wired: Ctrl-Z restores \\alpha" (ln (feed a1 [.ctrl 'z']).1 == #["\\alpha"] &&
+    (feed a1 [.ctrl 'z']).1.cur.abbrev?.isNone)
+  let pa := (feed s0 [.paste "\\alpha "]).1
+  check r "abbrev wired: paste stays literal" (ln pa == #["\\alpha "] && pa.cur.abbrev?.isNone)
+  let pd := typeStr (st #["x"] ⟨0, 1⟩) "\\al"
+  check r "abbrev wired: underline range" (pd.pendingAbbrev? == some (⟨0, 1⟩, 3))
+  let pe := (feed pd [.esc]).1
+  check r "abbrev wired: Esc cancels" (ln pe == #["x\\al"] && pe.pendingAbbrev?.isNone &&
+    ln (typeStr pe "pha") == #["x\\alpha"])
+  let pl := (feed pd [.left]).1
+  check r "abbrev wired: movement cancels" (pl.pendingAbbrev?.isNone && pl.buf.cur == ⟨0, 3⟩)
+  let pm := (update pd (.mouse { kind := .press, button := .left, col := State.textLeft, row := 0 })).1
+  check r "abbrev wired: mouse cancels" (pm.pendingAbbrev?.isNone && ln (typeStr pm "pha") == #["phax\\al"])
+  let pw := (ev pd [.key .left { ctrl := true }]).1
+  check r "abbrev wired: command movement drops pending" (pw.pendingAbbrev?.isNone &&
+    ln (typeStr (pw.setBuf (pw.buf.setCursor ⟨0, 4⟩)) "pha") == #["x\\alpha"])
+  let off := (Command.toggleAbbrev.run s0).1
+  check r "toggleAbbrev off: literal" (!off.abbrevEnabled && ln (typeStr off "\\alpha") == #["\\alpha"] &&
+    (Command.toggleAbbrev.run off).1.abbrevEnabled && Command.toggleAbbrev.title == "Toggle Unicode Abbreviations")
+  check r "abbrev wired: \\foo\\alpha" (ln (typeStr s0 "\\foo\\alpha") == #["\\fooα"])
+  check r "abbrev wired: backspace shrinks" (ln (typeStr (feed (typeStr s0 "\\alph") [.backspace]).1 "ha") == #["α"] &&
+    (feed (typeStr s0 "\\alph") [.backspace]).1.pendingAbbrev? == some (⟨0, 0⟩, 4))
+
 /-! P3: highlight cache, layered `drawEditorRow`, brackets, semantic overlay, frame timing. -/
 
 namespace HighlightTests
@@ -962,6 +1076,7 @@ def main : IO UInt32 := do
   abbrevTests r
   multiDocTests r
   p1Tests r
+  p2bTests r
   -- P3: highlighting and decorations
   let hr ← IO.mkRef ((0, 0) : Nat × Nat)
   HighlightTests.run hr

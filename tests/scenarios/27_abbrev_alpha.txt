@@ -1,0 +1,25 @@
+# WP2-P2b: `\alpha` becomes `α` as soon as it is complete; Ctrl-Z gives back `\alpha`; the
+# pending abbreviation is underlined; Esc leaves it as typed; paste never triggers.
+# (Inside a comment, so no diagnostic underline interferes.)
+open $TMP/a.lean
+type -- (\alpha
+expect_row 0 ^   1  -- \(α$
+expect_row -1 Ln 1, Col 6
+key C-z
+expect_row 0 ^   1  -- \(\\alpha$
+expect_row -1 Ln 1, Col 11
+key C-y
+expect_row 0 ^   1  -- \(α$
+type  \al
+expect_cell 0 12 data=\\ underscore=true
+expect_cell 0 14 data=l underscore=true
+key Esc
+expect_cell 0 12 data=\\ underscore=false
+type pha
+expect_row 0 ^   1  -- \(α \\alpha$
+paste  \\beta
+expect_row 0 ^   1  -- \(α \\alpha \\beta$
+expect_cell 0 19 data=\\ underscore=false
+key C-s
+expect Saved
+assert_file $TMP/a.lean -- (α \\alpha \\beta\n
