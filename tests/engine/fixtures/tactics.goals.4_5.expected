@@ -1,0 +1,5 @@
+case left
+p q : Prop
+hp : p
+hq : q
+⊢ q

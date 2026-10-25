@@ -1,0 +1,2 @@
+1:16-1:30 error: Type mismatch⏎  "not a number"⏎has type⏎  String⏎but is expected to have type⏎  Nat
+3:24-3:27 error: Type mismatch⏎  rfl⏎has type⏎  ?m.16 = ?m.16⏎but is expected to have type⏎  1 + 1 = 3
