@@ -11,14 +11,14 @@ The overnight build started in a Linux x86_64 cloud container and is moving to t
 | 02 | Engines: embedded (`Lean.Language.Lean.process` in-process) and external (`lean --server` LSP client), `ideil-engine` CLI | 56 engine checks, both engines agree |
 | 03 | Engine wired into the UI: inline diagnostics, gutter markers, goals pane, auto-restart of external engine, Ctrl-R | 39 unit, 22 pty tests |
 | 04 | Harness: node-pty + xterm.js + Playwright daemon/CLI, monkey soak, scenario runner, stress tests, `scripts/qa.sh` | `scripts/qa.sh` PASS |
-| 06 | QA round 1 (see `docs/qa/BUGS.md`, `docs/qa/round1/`) | status in `docs/status/WP-06.md` if merged |
-| 07 | Kernel routes (lean4lean in-process, con-leche on-save badge) | status in `docs/status/WP-07.md` if merged |
+| 06 | QA round 1: 18 bugs (2 P0, 5 P1) in `docs/qa/BUGS.md`, 11 failing regression scenarios in `tests/scenarios/pending/` | `docs/status/WP-06.md`, `docs/qa/round1/` |
+| 07 | Kernel routes: lean4lean ported to 4.35 and used in-process (`--kernel lean4lean`), con-leche verified re-check on save with badge, `ideil-engine --check` | 7 kernel tests, 28 pty tests, `docs/status/WP-07.md` |
 
-If WP-06 or WP-07 is missing from `docs/status/`, the cloud session stopped before they landed; check `git branch -a` for `worktree-agent-*` branches and the night log.
+Everything above is merged; the last full run on the cloud container: `scripts/qa.sh` PASS, kernel 7/7, engine 56/56.
 
 ## What is next (in order; see `docs/PLAN.md` for acceptance criteria)
 
-WP-05 Lake project awareness, WP-08 fix round 1 from `docs/qa/BUGS.md`, WP-09 Bignum + syscall IO, WP-10 systems-Lean allocator slice, WP-11 Lean IR interpreter, WP-12 native backend (now arm64 Mach-O is *executable* on the Mac: drop the ELF-twin requirement to "nice to have"), WP-13 QA round 2 + soak, WP-14 GUI (raylib builds on macOS: `brew install raylib`), WP-15 Mathlib project check (the cache host is reachable from the Mac: run the real thing with `lake exe cache get`), WP-16 report.
+WP-08 fix round 1 (start here: the two P0s, QA1-01 embedded crash on stack overflow and QA1-02 embedded memory growth on huge files, then the P1s), WP-05 Lake project awareness from `docs/qa/BUGS.md`, WP-09 Bignum + syscall IO, WP-10 systems-Lean allocator slice, WP-11 Lean IR interpreter, WP-12 native backend (now arm64 Mach-O is *executable* on the Mac: drop the ELF-twin requirement to "nice to have"), WP-13 QA round 2 + soak, WP-14 GUI (raylib builds on macOS: `brew install raylib`), WP-15 Mathlib project check (the cache host is reachable from the Mac: run the real thing with `lake exe cache get`), WP-16 report.
 
 ## Mac bootstrap
 

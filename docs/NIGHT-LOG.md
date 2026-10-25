@@ -9,9 +9,11 @@ Resume protocol for a fresh session: read this file, then `docs/status/WP-*.md`,
 - WP-02 merged (adc2213): embedded + external engines, 56 engine checks green; embedded open-to-idle ~200 ms, external ~390 ms.
 - WP-03 merged (dc93cf4): inline diagnostics + goals pane in both engines; 39 unit, 56 engine, 22 pty tests green. Open-to-first-diagnostic 0.1-0.4 s embedded, 0.3-0.5 s external.
 - WP-04 merged (b2a32fc): harness daemon/cli/monkey, scenarios, stress tests; scripts/qa.sh green (113 s full). Merge skew fixed: scenarios now default to IDEIL_ENGINE=off.
-- Slot A: WP-06 QA round 1 (running)
-- Slot B: WP-07 kernel routes (running)
-- Next: WP-05 Lake projects after WP-07; WP-08 fixes after WP-06.
+- WP-07 merged (e5c108a): lean4lean ported to 4.35 (Decidable-as-structure fix in Primitive.lean, batteries dropped), `--kernel cpp|lean4lean|skip`, con-leche on-save badge (Ctrl-S to `check: con-leche ✓` in 0.22-0.33 s), 7 kernel tests, 28 pty tests.
+- WP-06 merged: QA round 1, 18 bugs (2 P0, 5 P1) in docs/qa/BUGS.md, 11 pending regression scenarios.
+- Full suites green on the merged tree: qa.sh PASS (119 s), kernel 7/7, engine 56/56.
+- HANDOFF: the cloud session stops here; the Mac CLI session continues with WP-05 and WP-08 (see docs/HANDOFF.md, docs/PREFLIGHT.md).
+- Test conventions: scenario files and stress tests run with IDEIL_ENGINE=off unless a scenario sets `env IDEIL_ENGINE=...`; engine-dependent tests live in test_engine_ui.py and test_kernel.py.
 
 ## WP-07 pre-work (orchestrator, while slots busy)
 
@@ -28,6 +30,7 @@ See docs/decisions/.
 - WP-02 merged; WP-03 dispatched.
 - WP-03 merged; WP-07 dispatched.
 - WP-04 merged; WP-06 dispatched.
+- WP-07 merged; WP-06 merged; cloud session wound down for laptop handoff.
 
 ## Orchestrator smoke notes (after WP-03 merge)
 
