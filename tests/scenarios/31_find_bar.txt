@@ -1,0 +1,39 @@
+# WP2-P4: Ctrl-F opens the find bar on the row above the message line. Typing jumps to the
+# first match at or after the cursor (smart case: all lower case matches any case), Enter
+# next, Up previous (both wrap), the count reads `1/5`; matches are highlighted. Esc keeps
+# the place after Enter, and restores the cursor when Enter was never pressed.
+write $TMP/f.lean def foo := 1\ndef bar := foo\n-- Foo FOO foo\n
+open $TMP/f.lean
+key C-f
+expect_row -3 ^ Find:
+type foo
+expect_row -3 1/5
+expect_row -1 Ln 1, Col 5
+# the current match and the other matches have their own backgrounds (16 colours)
+expect_cell 0 10 bg=cyan
+expect_cell 1 17 bg=brown
+key Enter
+expect_row -3 2/5
+expect_row -1 Ln 2, Col 12
+key Up
+expect_row -3 1/5
+key Up
+expect_row -3 5/5
+expect_row -1 Ln 3, Col 12
+key Esc
+expect_not Find:
+expect_row -1 Ln 3, Col 12
+# reopen on the last query from the top; an uppercase letter makes the search case-sensitive
+key C-Home
+expect_row -1 Ln 1, Col 1
+key C-f
+expect_row -3 ^ Find:    foo
+key BS BS BS
+type Foo
+expect_row -3 1/1
+expect_row -1 Ln 3, Col 4
+# Esc without Enter: back to where the bar was opened
+key Esc
+expect_not Find:
+expect_row -1 Ln 1, Col 1
+shot find_bar

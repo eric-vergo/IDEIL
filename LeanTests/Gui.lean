@@ -126,6 +126,18 @@ def main : IO UInt32 := do
   lr.keys.set #[.enter]
   let some sh ← step lb {} sh | check r "palette enter step" false; return 1
   check r "loop: Enter runs the command" (!sh.st.showGoals && sh.st.overlay.isNone)
+  -- WP2-P4: Ctrl-F draws the find bar; F10 shows the panel's Problems tab
+  let _ ← Stub.take lr
+  lr.keys.set #[.ctrl 'f']
+  let some sh ← step lb {} sh | check r "find step" false; return 1
+  let log ← Stub.take lr
+  check r "loop: Ctrl-F draws the find bar" (sh.st.find?.isSome &&
+    (runs log).any fun l => (l.splitOn "Find:").length > 1) s!"{log}"
+  lr.keys.set #[.esc, .fn 10]
+  let some sh ← step lb {} sh | check r "problems step" false; return 1
+  let log ← Stub.take lr
+  check r "loop: F10 shows the problems panel" (sh.st.find?.isNone && sh.st.build.visible &&
+    (runs log).any fun l => (l.splitOn "[Problems (0)]").length > 1) s!"{log}"
   lr.keys.set #[.ctrl 'q', .ctrl 'q']
   let quit ← step lb {} sh
   check r "loop: quit (dirty buffer, confirmed)" quit.isNone

@@ -1,0 +1,29 @@
+# WP2-P4: F10 shows the Problems tab of the bottom panel (`severity file:line:col message`
+# for the open documents); F6 focuses it, Down/Enter jump to a problem, Left/Right switch
+# tabs, F10 again hides the panel.
+env IDEIL_ENGINE=embedded
+timeout 60
+copy $FIXTURES/type_error.lean $TMP/t.lean
+open $TMP/t.lean
+expect_row -1 embedded ✓
+expect_row 0 ^   1 E
+expect_row 2 ^   3 E
+key F10
+expect Build \[Problems \(2\)\] References
+expect error \S*t\.lean:1:\d+
+expect error \S*t\.lean:3:\d+
+key F6
+key Down
+key Enter
+expect_row -1 Ln 3, Col \d+
+# the selection stays on the row; Right shows the References placeholder
+key F6
+key Right
+expect \[References\]
+expect No references
+key Left
+expect \[Problems \(2\)\]
+key Esc
+key F10
+expect_not Problems \(2\)
+shot problems_panel

@@ -121,12 +121,16 @@ class _Project:
         a.wait_for(r"Build: (running|exit)", timeout=10)
         t = a.wait_for(r"Build: exit 1 in \d+\.\d s, 1 error", timeout=60)
         self.assertRegex(t, r"error: Lakeproj/Bad\.lean:6:8: Unknown identifier")
-        self.assertIn("Ctrl-E next error", t)
+        # WP2-P4: the panel header names its tabs and the key (F8, Ctrl-E alias)
+        self.assertIn("F8 next", t)
         a.send_keys("<C-Home>")
         a.wait_for(r"Ln 1, Col 1 ")
         a.send_keys("<C-e>")
         t = a.wait_for(r"Ln 6, Col 9 ")
-        self.assertIn("build 1/1: Lakeproj/Bad.lean:6:8", a.row(MSG_ROW))
+        # WP2-P4: F8 / Ctrl-E walk the file's own diagnostics by position (the same 6:8 error);
+        # build errors in other files are reached through the Problems tab or F8 in a file
+        # without diagnostics (test_build_error_in_other_file)
+        self.assertRegex(a.row(MSG_ROW), r"error 1/1: ")
         # Esc hides the panel
         a.send_keys("<Esc>")
         a.wait_for_not(r"Build: exit")
