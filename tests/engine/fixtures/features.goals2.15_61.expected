@@ -1,0 +1,3 @@
+expected type: 15:57-15:73
+a b : Nat
+⊢ a + b = b + a

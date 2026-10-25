@@ -1,0 +1,4 @@
+p q : Prop
+[-] h : p ∧ q
+n m : Nat
+⊢ q ∧ n + m = m + n
