@@ -1,0 +1,9 @@
+.lake/
+vendor/*/
+!vendor/README.md
+!vendor/patches/
+tests/harness/node_modules/
+tests/harness/shots/
+docs/qa/**/*.png
+*.ndjson
+__pycache__/
