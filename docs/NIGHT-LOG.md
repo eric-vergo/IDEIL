@@ -8,6 +8,10 @@ Resume protocol for a fresh session: read this file, then `docs/status/WP-*.md`,
 - Slot A: WP-01 (dispatching)
 - Slot B: WP-02 (dispatching)
 
+## WP-07 pre-work (orchestrator, while slots busy)
+
+vendor/lean4lean on v4.35.0 with batteries v4.35.0-rc4: 2 of 3 compile errors fixed locally (`Lean.reduceBool`/`Lean.reduceNat` are no longer constants; replaced with name literals in Lean4Lean/TypeChecker.lean). Remaining: `Lean4Lean/Primitive.lean:616 (kernel) invalid form for primitive def Nat.div` — the structural check `checkNatDiv` no longer matches 4.35's `Nat.div` definition and must be updated against the current `Init/Nat` source. Everything else in the `Lean4Lean` lib compiled. Patch not yet saved to vendor/patches.
+
 ## Decisions
 
 See docs/decisions/.
