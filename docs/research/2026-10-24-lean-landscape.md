@@ -224,3 +224,81 @@ terminal emulator.
   https://lean-lang.org/fro/roadmap/y4-1/, https://lean-lang.org/fro/roadmap/y3/,
   https://arxiv.org/abs/2403.14064 (Lean4Lean paper),
   https://terrytao.wordpress.com/2026/10/09/
+
+## 9. Porting the remaining C/C++ into Lean: feasibility (added 2026-10-25)
+
+Question raised: instead of accepting the C++ floor, port the non-Lean parts of
+the toolchain (and the libraries they wrap) into Lean, using the existing code
+as a reference implementation and differential-test oracle.
+
+### The structural constraint
+
+Every function the Lean compiler emits for a *boxed* value calls the runtime
+ABI in `lean.h` (`lean_inc`, `lean_dec`, `lean_alloc_ctor`, `lean_apply_*`).
+Code that implements reference counting or allocation therefore cannot itself
+be ordinary Lean: it would call the very functions it defines. This is the
+same reason a C runtime cannot be written in GC'd Java. It is a compilation
+model constraint, not a line-count problem.
+
+There is one escape hatch already in the compiler. Functions over unboxed
+scalars only (`UInt8/16/32/64`, `USize`, `Float`, `Bool`) with no allocation
+compile to plain C with no runtime calls, and self tail calls become `goto`
+loops (`Lean/Compiler/LCNF/EmitC.lean`, `emitTailCall`). What this subset
+lacks is raw memory load/store and address arithmetic. Those are a handful of
+`static inline` C primitives (or new compiler intrinsics) and the per-module
+`initialize_*` function, which today calls the runtime. With those two
+additions, a "systems Lean" dialect exists in which an allocator, refcount
+routines, and object layout *could* be written and linked under the existing
+symbol names. The FRO is already probing this edge: draft PR
+leanprover/lean4#15511 moves reference-count *deletion* into Lean while
+explicitly leaving allocation, publication and finalizers in C++.
+
+### Component by component
+
+Sizes are from the lean4 tree at `9e118e97`. Effort figures are my estimates
+for a working, differentially-tested port; verification would be extra.
+
+| Component | C/C++ LOC | Pure-function? | Port feasibility | Status / notes |
+|---|---|---|---|---|
+| Kernel (`src/kernel`) | 7,631 | yes | **done** | lean4lean is exactly this port, with `--compare` against the C++ kernel as oracle. con-leche is an independent, verified alternative. |
+| Bignum arithmetic (`mpz.cpp`, `mpn.cpp`, or GMP) | 1,469 (+GMP) | yes | **high** for a checker's `Nat`; **blocked** for the runtime's `Nat` | con-leche's README invites a verified bignum drop-in. The runtime's `Nat` literals compile to `lean_nat_*`, so replacing *that* requires the systems dialect above. |
+| IR interpreter (`ir_interpreter.cpp`) | 1,245 | mostly | **medium** | Needed for `#eval` and non-precompiled macros/tactics, so the IDE cannot drop it. A Lean port needs `dlsym` plus a calling-convention trampoline to invoke native symbols; that trampoline stays C (tens of lines). |
+| Object model, refcounting, closures (`object.cpp`, `apply.cpp`, `lean.h`) | ~7,600 | no (memory) | **blocked** without the systems dialect; **medium-hard** with it | The actual floor. Hot path; every regression is a global slowdown. |
+| Allocator (mimalloc, `alloc.cpp`) | ~10k (mimalloc) | no | same as above | A simple Lean allocator is a few hundred lines; matching mimalloc's speed is not. |
+| Compacted regions / `.olean` mmap (`compact.cpp`) | 688 | no | same as above | Needed to import anything. |
+| Threads, tasks (`thread.cpp`, `mutex.cpp`) | ~400 | no | thin shims over pthreads | The elaborator depends on `Task` heavily. |
+| File/process IO (`io.cpp`, `process.cpp`) | 2,275 | no | **medium**, mechanical | Replace with Lean over ~30 `@[extern]` libc syscall shims. |
+| libuv (`libuv.cpp`, `uv/*`) | ~3,300 (+libuv ~50k) | no | **medium** | Only `Std.Internal.Async` uses it. An IDE MWE can avoid it entirely; a kqueue-based Lean event loop is a later, bounded project. |
+| OpenSSL (`openssl.cpp`) | 39 (+OpenSSL) | n/a | **drop** | Not needed by an IDE. |
+| CaDiCaL (`cadical.cpp`) | 398 (+CaDiCaL ~20k) | yes | **high** feasibility, **low** value now | Only `bv_decide` uses it; its LRAT output is already checked by verified Lean code. A Lean CDCL solver is feasible but slow. |
+| C compiler (bundled clang) | n/a | yes | **hard**: needs a native backend | An LLVM emitter exists (`EmitLLVM.lean`, links C++ LLVM). A Lean-written arm64 Mach-O backend is a compiler project in its own right. Third-party `lean-native` claims this; unverified. |
+| GUI (raylib/SDL/AppKit) | n/a | no | **medium** | Window + input via ObjC runtime FFI shims; rendering via a Lean software rasterizer into an `IOSurface`/`CALayer`. Doable, but it is a graphics project, not an IDE one. |
+| macOS kernel, WindowServer, terminal | n/a | | **never** | |
+
+### What the "soft target" method buys
+
+Porting against a reference works best for pure functions with a clear
+input/output oracle: kernel, bignums, SAT, parsers, the IR interpreter. lean4lean
+is the existence proof, including the `--compare` oracle flag. It works worst for
+the runtime, where the oracle is "whole programs behave identically and no slower",
+and where every Lean-side bug is a memory-safety bug.
+
+### Realistic sequencing
+
+1. **Now (MWE):** ship on the official runtime. Adopt the already-ported
+   kernel (lean4lean in-process via `debug.skipKernelTC`, or con-leche
+   re-check). Zero porting cost, large purity gain.
+2. **Next:** port the pure components where porting is bounded and testable:
+   Lean `Nat` bignum library for the checker path, IR interpreter, IO shims
+   replacing libuv for what the IDE needs.
+3. **Later, if still wanted:** the systems dialect (raw memory intrinsics +
+   runtime-free module init), then allocator/refcounting/object model behind
+   the existing `lean.h` symbol names so the rest of the toolchain is
+   unchanged. This is upstream-compiler work that the FRO would need to accept
+   or we would need to fork; it is also the step with the most upside for the
+   whole ecosystem.
+4. **Last:** native backend and GUI stack.
+
+Rough scale, my estimates: step 1 is weeks; step 2 is a few person-months
+total; step 3 is a year-class project with soundness risk until proven; step 4
+is open-ended.
