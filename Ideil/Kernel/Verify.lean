@@ -1,6 +1,7 @@
 import Lean
 import LeanExport.Basic
 import Ideil.Engine.Types
+import Ideil.Rt.IO
 
 /-!
 # On-save verified re-check (WP-07 A)
@@ -137,27 +138,8 @@ def parseReason (out : String) : String :=
 /-- Runs `cmd args` with a timeout; `none` on timeout (the child is killed). -/
 def runWithTimeout (cmd : String) (args : Array String) (timeoutMs : Nat) :
     IO (Option (UInt32 × String)) := do
-  let child ← IO.Process.spawn {
-    cmd, args, stdin := .null, stdout := .piped, stderr := .piped }
-  let outT ← IO.asTask (prio := .dedicated) child.stdout.readToEnd
-  let errT ← IO.asTask (prio := .dedicated) child.stderr.readToEnd
-  let deadline := (← IO.monoMsNow) + timeoutMs
-  let mut code? : Option UInt32 := none
-  repeat
-    if let some c ← child.tryWait then
-      code? := some c
-      break
-    if (← IO.monoMsNow) ≥ deadline then break
-    IO.sleep 10
-  match code? with
-  | none =>
-    try child.kill catch _ => pure ()
-    let _ ← child.wait
-    return none
-  | some c =>
-    let out := match outT.get with | .ok s => s | .error _ => ""
-    let err := match errT.get with | .ok s => s | .error _ => ""
-    return some (c, out ++ err)
+  let some o ← Ideil.Rt.IO.run { cmd, args } (timeoutMs? := some timeoutMs) | return none
+  return some (o.exitCode, o.stdout ++ o.stderr)
 
 /-- Runs `checker` on an NDJSON file. -/
 def runChecker (checker : Checker) (file : System.FilePath) (timeoutMs : Nat := 30000) :
@@ -166,7 +148,7 @@ def runChecker (checker : Checker) (file : System.FilePath) (timeoutMs : Nat := 
     | .leanchecker => ("leanchecker", #["--from-export", file.toString])
     | _ => ("con-leche", #["--verified", "--jobs=2", file.toString])
   let path ← checkerPath exe
-  unless ← path.pathExists do
+  unless ← Ideil.Rt.IO.fileExists path do
     return { outcome := .unavailable, reason := s!"{exe} not found", checker }
   let some (code, out) ← runWithTimeout path.toString args timeoutMs
     | return { outcome := .timeout, checker }
@@ -185,23 +167,23 @@ def runChecker (checker : Checker) (file : System.FilePath) (timeoutMs : Nat := 
 def check (checker : Checker) (env : Environment) (timeoutMs : Nat := 30000) :
     IO Verdict := do
   if checker == .off then return { outcome := .unavailable, checker }
-  let t0 ← IO.monoMsNow
+  let t0 ← Ideil.Rt.IO.monoMs
   try
     let names := localConstants env
     let nd ← exportNdjson env names
-    let dir ← IO.FS.createTempDir
+    let dir ← Ideil.Rt.IO.createTempDir
     let file := dir / "check.ndjson"
-    IO.FS.writeFile file nd
-    let t1 ← IO.monoMsNow
+    Ideil.Rt.IO.writeFile file nd
+    let t1 ← Ideil.Rt.IO.monoMs
     let v ← runChecker checker file timeoutMs
-    try IO.FS.removeDirAll dir catch _ => pure ()
+    try Ideil.Rt.IO.removeAll dir catch _ => pure ()
     let v := if checker == .leanchecker && v.outcome == .accepted && v.accepted == 0 then
       { v with accepted := names.size } else v
-    return { v with ms := (← IO.monoMsNow) - t0, exportBytes := nd.utf8ByteSize,
+    return { v with ms := (← Ideil.Rt.IO.monoMs) - t0, exportBytes := nd.utf8ByteSize,
                     exportMs := t1 - t0 }
   catch e =>
     return { outcome := .error, reason := clip (toString e), checker,
-             ms := (← IO.monoMsNow) - t0 }
+             ms := (← Ideil.Rt.IO.monoMs) - t0 }
 
 /-- The status-bar badge. -/
 def Verdict.label (v : Verdict) : String :=

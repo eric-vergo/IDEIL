@@ -1,10 +1,11 @@
 import Ideil.Project.Workspace
+import Ideil.Rt.IO
 
 /-!
 # `lake build` runner (WP-05)
 
-`start ws` spawns the workspace toolchain's `lake build` in the root and
-returns at once. Two background tasks append stdout and stderr lines to one
+`start ws` spawns the workspace toolchain's `lake build` in the root (through
+`Ideil.Rt.IO.spawn`, WP-09) and returns at once. Two background tasks append stdout and stderr lines to one
 ref as they arrive; a third waits for the exit code. The UI thread reads
 `Run.snapshot` from `Hooks.poll` (it only reads refs, so it never blocks).
 
@@ -96,7 +97,7 @@ namespace Run
 
 def snapshot (r : Run) : IO Snapshot := do
   let code ← r.exitCode.get
-  let now ← IO.monoMsNow
+  let now ← Ideil.Rt.IO.monoMs
   let stop ← if code.isSome then r.endMs.get else pure now
   return { lines := ← r.lines.get, exitCode? := code, elapsedMs := stop - r.startMs }
 
@@ -104,11 +105,16 @@ def running (r : Run) : IO Bool := return (← r.exitCode.get).isNone
 
 end Run
 
-private partial def pump (h : IO.FS.Handle) (lines : IO.Ref (Array String)) : IO Unit := do
-  let l ← h.getLine
-  if l.isEmpty then return
+private partial def pump (r : Ideil.Rt.IO.LineReader) (lines : IO.Ref (Array String)) :
+    IO Unit := do
+  let some l ← r.next | return
   lines.modify (·.push (cleanLine (l.trimAsciiEnd.toString)))
-  pump h lines
+  pump r lines
+
+/-- Pump a pipe into `lines` until EOF, then close it. -/
+private def pumpFd (fd? : Option Ideil.Rt.IO.Fd) (lines : IO.Ref (Array String)) : IO Unit := do
+  let some fd := fd? | return
+  try pump (← Ideil.Rt.IO.LineReader.new fd) lines finally fd.close
 
 /-- Start `lake build` (extra `args` appended) in the workspace root. -/
 def start (ws : Workspace) (args : Array String := #[]) : IO Run := do
@@ -116,26 +122,26 @@ def start (ws : Workspace) (args : Array String := #[]) : IO Run := do
   let lines ← IO.mkRef #[s!"$ lake build {" ".intercalate args.toList}".trimAscii.toString]
   let exitCode ← IO.mkRef none
   let endMs ← IO.mkRef 0
-  let startMs ← IO.monoMsNow
+  let startMs ← Ideil.Rt.IO.monoMs
   let r : Run := { root := ws.root, lines, exitCode, startMs, endMs }
   let child? ← try
-      some <$> IO.Process.spawn {
-        cmd := lake.toString, args := #["build", "--no-ansi"] ++ args, cwd := ws.root
+      some <$> Ideil.Rt.IO.spawn {
+        cmd := lake.toString, args := #["build", "--no-ansi"] ++ args, cwd := some ws.root
         stdin := .null, stdout := .piped, stderr := .piped }
     catch e =>
       lines.modify (·.push s!"cannot run {lake}: {e}")
-      endMs.set (← IO.monoMsNow)
+      endMs.set (← Ideil.Rt.IO.monoMs)
       exitCode.set (some 127)
       pure none
   if let some child := child? then
-    let outT ← IO.asTask (prio := .dedicated) (pump child.stdout lines)
-    let errT ← IO.asTask (prio := .dedicated) (pump child.stderr lines)
+    let outT ← IO.asTask (prio := .dedicated) (pumpFd child.stdout? lines)
+    let errT ← IO.asTask (prio := .dedicated) (pumpFd child.stderr? lines)
     let _ ← IO.asTask (prio := .dedicated) do
       let code ← try child.wait catch _ => pure 255
       -- drain the pipes before reporting the end
       let _ ← IO.wait outT
       let _ ← IO.wait errT
-      endMs.set (← IO.monoMsNow)
+      endMs.set (← Ideil.Rt.IO.monoMs)
       exitCode.set (some code)
   return r
 

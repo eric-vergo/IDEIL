@@ -1,4 +1,5 @@
 import Ideil.Core.Buffer
+import Ideil.Rt.IO
 
 /-!
 # Documents on disk
@@ -31,7 +32,7 @@ structure Document where
   /-- Line endings are `\r\n` (decided by the first line ending of the file). -/
   crlf : Bool := false
   /-- Modification time at load / last save (`none`: file did not exist). -/
-  mtime : Option IO.FS.SystemTime := none
+  mtime : Option (Nat × Nat) := none  -- (seconds, nanoseconds) from `Ideil.Rt.IO.mtime?`
   /-- Why the file could not be loaded; such a document is never saved. -/
   loadError : Option String := none
 deriving Inhabited
@@ -71,12 +72,12 @@ def relativeName (cwd path : System.FilePath) : String :=
   let p := path.toString
   if p.startsWith pre then String.ofList (p.toList.drop pre.length) else p
 
-def mtimeOf (path : System.FilePath) : IO (Option IO.FS.SystemTime) := do
-  try return some (← path.metadata).modified catch _ => return none
+def mtimeOf (path : System.FilePath) : IO (Option (Nat × Nat)) :=
+  Ideil.Rt.IO.mtime? path
 
 /-- One-line reason for a failed read. -/
 def loadErrorText (path : System.FilePath) (e : IO.Error) : IO String := do
-  if ← path.isDir then return "is a directory"
+  if ← Ideil.Rt.IO.isDir path then return "is a directory"
   let s := toString e
   if (s.splitOn "UTF-8").length > 1 || (s.splitOn "UTF8").length > 1 then
     return "not valid UTF-8 text"
@@ -86,10 +87,10 @@ def loadErrorText (path : System.FilePath) (e : IO.Error) : IO String := do
 empty buffer with `loadError`. -/
 def load (path : System.FilePath) : IO (Document × Buffer) := do
   let displayName := relativeName (← IO.currentDir) path
-  if ← path.pathExists then
+  if ← Ideil.Rt.IO.fileExists path then
     try
-      if ← path.isDir then throw (IO.userError "is a directory")
-      let raw ← IO.FS.readFile path
+      if ← Ideil.Rt.IO.isDir path then throw (IO.userError "is a directory")
+      let raw ← Ideil.Rt.IO.readFile path
       let crlf := detectCrlf raw
       let (b, nl) := parse (toLf crlf raw)
       return ({ path, displayName, finalNewline := nl, existed := true, crlf,
@@ -112,7 +113,7 @@ def save (d : Document) (b : Buffer) (force : Bool := false) : IO SaveResult := 
   if !force && d.existed then
     let now ← mtimeOf d.path
     if now.isSome && now != d.mtime then return .changedOnDisk
-  IO.FS.writeFile d.path (fromLf d.crlf (serialize b d.finalNewline))
+  Ideil.Rt.IO.writeFile d.path (fromLf d.crlf (serialize b d.finalNewline))
   return .saved { d with existed := true, dirty := false, mtime := ← mtimeOf d.path }
 
 end Document
