@@ -1,0 +1,290 @@
+import Ideil.Term.Screen
+import Ideil.Term.Width
+import Ideil.UI.Theme
+import Ideil.UI.Layout
+
+/-!
+# File tree (WP2-P6)
+
+The sidebar's lazy file tree, pure: the IO shell lists directories (`Ideil.Project.Tree`,
+`Cmd.io (.listDir p)`) and the answers come back as `Event.app (.dirLoaded p entries)`, which
+`FileTree.setChildren` applies. Nothing here touches the file system.
+
+The tree is shown as rows (`FileTree.rows`, a pre-order flatten of the expanded nodes; the
+root folder is row 0):
+
+```
+▾ proj
+  ▾ src
+      A.lean ●
+    Main.lean
+```
+
+Directories sort first, then files, case-insensitively; `.lake`, `.git`, `node_modules` and
+`.DS_Store` are never shown. The width lives in `LayoutPrefs.sidebarWidth` (one source for the
+layout, the border drag and Ctrl-Shift-Left/Right), see docs/decisions/WP2-P6-filetree.md.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Term
+
+structure TreeNode where
+  name : String
+  path : System.FilePath
+  isDir : Bool
+  expanded : Bool := false
+  /-- `none`: not listed yet. -/
+  children : Option (Array TreeNode) := none
+deriving Inhabited, Repr
+
+/-- One visible row of the tree. -/
+structure TreeRow where
+  depth : Nat
+  node : TreeNode
+deriving Inhabited, Repr
+
+def TreeRow.path (r : TreeRow) : System.FilePath := r.node.path
+
+structure FileTree where
+  /-- Workspace root, else the first file's directory (absolute; `""`: no tree yet). -/
+  root : System.FilePath := ""
+  /-- The shell's working directory: relative document paths are resolved against it. -/
+  cwd : System.FilePath := ""
+  rootNode : TreeNode := { name := "", path := "", isDir := true, expanded := true }
+  /-- Index into `rows`. -/
+  sel : Nat := 0
+  scroll : Nat := 0
+  /-- Listings requested from the shell and not answered yet. -/
+  pending : Array System.FilePath := #[]
+  /-- A reveal waiting for a listing (`expandPath` continues when it arrives). -/
+  revealing : Option System.FilePath := none
+deriving Inhabited, Repr
+
+namespace FileTree
+
+/-- Names never shown (nor scanned by quick open). -/
+def ignored : List String := [".lake", ".git", "node_modules", ".DS_Store"]
+
+/-- `p` with `.` components dropped and `..` applied (purely textual). -/
+def normPath (p : System.FilePath) : System.FilePath := Id.run do
+  let abs := p.toString.startsWith "/"
+  let mut out : Array String := #[]
+  for c in p.toString.splitOn "/" do
+    if c == "" || c == "." then continue
+    if c == ".." && !out.isEmpty && out.back! != ".." then out := out.pop
+    else out := out.push c
+  let body := "/".intercalate out.toList
+  return if abs then "/" ++ body else if body.isEmpty then "." else body
+
+/-- `p` as an absolute, normalised path (relative paths against `cwd`). -/
+def absOf (cwd p : System.FilePath) : System.FilePath :=
+  normPath (if p.toString.startsWith "/" || cwd.toString.isEmpty then p else cwd / p)
+
+/-- `a` is a proper ancestor directory of `b`. -/
+def isAncestor (a b : System.FilePath) : Bool :=
+  let a := a.toString
+  let a := if a.endsWith "/" then a else a ++ "/"
+  b.toString.startsWith a
+
+/-- `p` relative to `root` when it is inside it, else `p` itself. -/
+def relTo (root p : System.FilePath) : String :=
+  if isAncestor root p then
+    let r := root.toString
+    String.ofList (p.toString.toList.drop (r.length + (if r.endsWith "/" then 0 else 1)))
+  else p.toString
+
+private def lower (s : String) : String := s.map Char.toLower
+
+/-- Drop the ignored names; directories first, then case-insensitive by name. -/
+def sortEntries (es : Array (String × Bool)) : Array (String × Bool) :=
+  (es.filter fun (n, _) => !ignored.contains n).qsort fun (a, da) (b, db) =>
+    if da != db then da else
+    let la := lower a
+    let lb := lower b
+    if la != lb then la < lb else a < b
+
+/-- A fresh tree rooted at `root` (absolute), not listed yet. -/
+def ofRoot (root cwd : System.FilePath) : FileTree :=
+  let root := normPath root
+  let name := root.fileName.getD root.toString
+  { root, cwd, rootNode := { name, path := root, isDir := true, expanded := true } }
+
+/-- Pre-order flatten of the expanded nodes; the root is row 0 at depth 0. -/
+partial def rowsOf (n : TreeNode) (d : Nat) (acc : Array TreeRow) : Array TreeRow :=
+  let acc := acc.push ⟨d, n⟩
+  if n.isDir && n.expanded then
+    (n.children.getD #[]).foldl (fun acc c => rowsOf c (d + 1) acc) acc
+  else acc
+
+def rows (t : FileTree) : Array TreeRow :=
+  if t.root.toString.isEmpty then #[] else rowsOf t.rootNode 0 #[]
+
+/-- Apply `f` to the node at `p` (unchanged when there is none). -/
+partial def modifyNode (n : TreeNode) (p : System.FilePath) (f : TreeNode → TreeNode) : TreeNode :=
+  if n.path == p then f n
+  else if !isAncestor n.path p then n
+  else match n.children with
+    | some cs => { n with children := some (cs.map (modifyNode · p f)) }
+    | none => n
+
+partial def findNode? (n : TreeNode) (p : System.FilePath) : Option TreeNode :=
+  if n.path == p then some n
+  else if !isAncestor n.path p then none
+  else (n.children.getD #[]).findSome? (findNode? · p)
+
+def node? (t : FileTree) (p : System.FilePath) : Option TreeNode := findNode? t.rootNode p
+
+def modify (t : FileTree) (p : System.FilePath) (f : TreeNode → TreeNode) : FileTree :=
+  { t with rootNode := modifyNode t.rootNode p f }
+
+/-- Row index of path `p`, when it is visible. -/
+def rowOf? (t : FileTree) (p : System.FilePath) : Option Nat := t.rows.findIdx? (·.path == p)
+
+/-- Clamp the selection and keep it inside a window of `h` rows. -/
+def fixScroll (t : FileTree) (h : Nat) : FileTree :=
+  let n := t.rows.size
+  let sel := if n == 0 then 0 else min t.sel (n - 1)
+  let h := max h 1
+  let scroll := if sel < t.scroll then sel else if sel ≥ t.scroll + h then sel + 1 - h else t.scroll
+  let scroll := min scroll (n - min n h)
+  { t with sel, scroll }
+
+/-- Ask for a listing of `p` unless one is already pending; returns the dirs to list. -/
+def request (t : FileTree) (p : System.FilePath) : FileTree × Array System.FilePath :=
+  if t.pending.contains p then (t, #[]) else ({ t with pending := t.pending.push p }, #[p])
+
+/-- Expand the directory `p`; an unlisted one is listed first. -/
+def expand (t : FileTree) (p : System.FilePath) : FileTree × Array System.FilePath :=
+  match t.node? p with
+  | some n =>
+    if !n.isDir then (t, #[]) else
+    let t := t.modify p fun n => { n with expanded := true }
+    if n.children.isNone then t.request p else (t, #[])
+  | none => (t, #[])
+
+def collapse (t : FileTree) (p : System.FilePath) : FileTree :=
+  t.modify p fun n => { n with expanded := false }
+
+/-- Expand or collapse the directory on row `i`. -/
+def toggle (t : FileTree) (i : Nat) : FileTree × Array System.FilePath :=
+  match t.rows[i]? with
+  | some r =>
+    if !r.node.isDir then (t, #[])
+    else if r.node.expanded then (t.collapse r.path, #[])
+    else t.expand r.path
+  | none => (t, #[])
+
+/-- Row of the parent directory of row `i` (`none` for the root). -/
+def parentOf (t : FileTree) (i : Nat) : Option Nat := Id.run do
+  let rs := t.rows
+  let some r := rs[i]? | return none
+  if r.depth == 0 then return none
+  let mut j := i
+  while j > 0 do
+    j := j - 1
+    if rs[j]!.depth + 1 == r.depth then return some j
+  return none
+
+/-- The directories from the root down to `p`'s parent (`p` inside the root). -/
+def ancestors (t : FileTree) (p : System.FilePath) : Array System.FilePath := Id.run do
+  if !isAncestor t.root p then return #[]
+  let rel := relTo t.root p
+  let parts := (rel.splitOn "/").toArray
+  let mut out := #[t.root]
+  let mut cur := t.root
+  for c in parts.pop do
+    cur := cur / c
+    out := out.push cur
+  return out
+
+/-- Reveal `p`: expand its ancestors (listing them as needed; the reveal continues in
+`setChildren`) and select its row. -/
+def expandPath (t : FileTree) (p : System.FilePath) (h : Nat) : FileTree × Array System.FilePath := Id.run do
+  let p := normPath p
+  if !isAncestor t.root p && p != t.root then return ({ t with revealing := none }.fixScroll h, #[])
+  let mut t := t
+  for a in t.ancestors p do
+    match t.node? a with
+    | none => return ({ t with revealing := none }, #[])
+    | some n =>
+      t := t.modify a fun n => { n with expanded := true }
+      if n.children.isNone then
+        let (t', ls) := t.request a
+        return ({ t' with revealing := some p }, ls)
+  t := { t with revealing := none }
+  match t.rowOf? p with
+  | some i => return ({ t with sel := i }.fixScroll h, #[])
+  | none => return (t, #[])
+
+/-- A listing of `dir` arrived: replace its children (dirs first, case-insensitive, ignored
+names dropped). Children that were already there keep their expansion and listing (F5). A
+pending reveal continues. -/
+def setChildren (t : FileTree) (dir : System.FilePath) (entries : Array (String × Bool))
+    (h : Nat := 1000) : FileTree × Array System.FilePath :=
+  let dir := normPath dir
+  let selPath := (t.rows[t.sel]?).map (·.path)
+  let t := { t with pending := t.pending.filter (· != dir) }
+  let t := t.modify dir fun n =>
+    let old := n.children.getD #[]
+    let cs := (sortEntries entries).map fun (name, isDir) =>
+      let path := dir / name
+      match old.find? (·.name == name) with
+      | some o => if o.isDir == isDir then o else { name, path, isDir }
+      | none => { name, path, isDir }
+    { n with children := some cs }
+  -- keep the selected path selected when rows were inserted above it
+  let t := match selPath.bind t.rowOf? with
+    | some i => { t with sel := i }
+    | none => t
+  match t.revealing with
+  | some p => t.expandPath p h
+  | none => (t.fixScroll h, #[])
+
+/-- The directories to re-list on F5: every listed, expanded one. -/
+partial def expandedDirs (n : TreeNode) (acc : Array System.FilePath) : Array System.FilePath :=
+  if !(n.isDir && n.expanded && n.children.isSome) then acc else
+  (n.children.getD #[]).foldl (fun acc c => expandedDirs c acc) (acc.push n.path)
+
+/-- The next row after the selection whose name starts with `c` (case-insensitive), wrapping. -/
+def nextStartingWith (t : FileTree) (c : Char) : Option Nat := Id.run do
+  let rs := t.rows
+  let n := rs.size
+  let c := c.toLower
+  for k in [1:n + 1] do
+    let i := (t.sel + k) % n
+    if (rs[i]!.node.name.toList.head?.map Char.toLower) == some c then return some i
+  return none
+
+/-- Draw into the sidebar rect: the rows, then the border column on the right. `dirty` and
+`openPaths` are absolute normalised paths; `active` is the active document. -/
+def draw (scr : Screen) (t : FileTree) (th : Theme) (rc : Rect) (dirty : Array System.FilePath)
+    (active : Option System.FilePath) (focused : Bool) : Screen := Id.run do
+  if rc.isEmpty then return scr
+  let mut scr := scr
+  let inner := rc.w - 1
+  let rs := t.rows
+  for r in [0:rc.h] do
+    scr := scr.fill (rc.y + r) rc.x inner Cell.blank
+    let i := t.scroll + r
+    if let some row := rs[i]? then
+      let n := row.node
+      let glyph := if n.isDir then (if n.expanded then "▾ " else "▸ ") else "  "
+      let ind := String.ofList (List.replicate (2 * row.depth) ' ')
+      let isActive := !n.isDir && active == some n.path
+      let base : Style :=
+        if n.isDir then (if row.depth == 0 then { bold := true } else {})
+        else if n.name.endsWith ".lean" then { bold := isActive }
+        else { th.dim with bold := isActive }
+      let isSel := focused && i == t.sel
+      let st := if isSel then { base with reverse := true } else base
+      if isSel then scr := scr.fill (rc.y + r) rc.x inner { ch := ' ', style := st }
+      let mark := if !n.isDir && dirty.contains n.path then " ●" else ""
+      scr := scr.putStr (rc.y + r) rc.x (" " ++ ind ++ glyph ++ n.name ++ mark) st inner
+  for r in [0:rc.h] do
+    scr := scr.set (rc.y + r) (rc.x + rc.w - 1) { ch := '|', style := th.border }
+  return scr
+
+end FileTree
+
+end Ideil.UI

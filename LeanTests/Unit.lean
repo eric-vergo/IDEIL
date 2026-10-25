@@ -5,6 +5,7 @@ import Ideil.Project.Build
 import Ideil.Project.Setup
 import Ideil.Lang.Lex
 import Ideil.Edit.Abbrev
+import Ideil.Project.Tree
 
 /-! Reducer, decoder and view unit tests. Run: `lake exe ideil-test`. -/
 
@@ -953,6 +954,105 @@ def run (r : IO.Ref Result) : IO Unit := do
     (sA.setDiagnostics #[diag1]).infoState.messagesAt.isEmpty)
 
 end InfoviewTests
+/-! WP2-P6: file tree, quick open files mode. -/
+
+def treeLabels (t : FileTree) : List String := t.rows.toList.map fun r => s!"{r.depth}:{r.node.name}"
+
+def p6Tests (r : IO.Ref Result) : IO Unit := do
+  -- sort and filter: dirs first, case-insensitive, ignored names dropped
+  let es := #[("b.lean", false), (".git", true), ("Zed", true), ("A.lean", false), (".lake", true),
+    ("node_modules", true), (".DS_Store", false), ("alpha", true), ("c.txt", false)]
+  check r "tree sort and filter" (FileTree.sortEntries es ==
+    #[("alpha", true), ("Zed", true), ("A.lean", false), ("b.lean", false), ("c.txt", false)])
+  check r "tree normPath" (FileTree.normPath "/a/./b/../c/" == "/a/c" &&
+    FileTree.absOf "/w" "x/y.lean" == "/w/x/y.lean" && FileTree.absOf "/w" "/z/q" == "/z/q" &&
+    FileTree.relTo "/w" "/w/x/y" == "x/y" && FileTree.relTo "/w" "/v/y" == "/v/y")
+  -- flatten: the root is row 0; unlisted dirs show collapsed
+  let t0 := FileTree.ofRoot "/w" "/w"
+  let (t1, ls1) := t0.request "/w"
+  check r "tree request dedup" (ls1 == #[("/w" : System.FilePath)] && (t1.request "/w").2.isEmpty)
+  let (t2, _) := t1.setChildren "/w" es
+  check r "tree flatten" (treeLabels t2 == ["0:w", "1:alpha", "1:Zed", "1:A.lean", "1:b.lean", "1:c.txt"] &&
+    t2.pending.isEmpty)
+  -- toggle a dir: asks for its listing, then shows the children
+  let (t3, ls3) := t2.toggle 1
+  let (t4, _) := t3.setChildren "/w/alpha" #[("x.lean", false), ("deep", true)]
+  check r "tree toggle lists" (ls3 == #[("/w/alpha" : System.FilePath)] && treeLabels t4 ==
+    ["0:w", "1:alpha", "2:deep", "2:x.lean", "1:Zed", "1:A.lean", "1:b.lean", "1:c.txt"])
+  check r "tree parentOf" (t4.parentOf 3 == some 1 && t4.parentOf 1 == some 0 && t4.parentOf 0 == none &&
+    t4.parentOf 4 == some 0)
+  check r "tree collapse" (treeLabels (t4.toggle 1).1 == ["0:w", "1:alpha", "1:Zed", "1:A.lean", "1:b.lean", "1:c.txt"])
+  -- F5 relist keeps expansion of surviving children
+  let (t5, _) := t4.setChildren "/w" (es.push ("new.lean", false))
+  check r "tree relist keeps expansion" ((t5.rows.map (·.node.name)).contains "x.lean" &&
+    (t5.rows.map (·.node.name)).contains "new.lean" &&
+    FileTree.expandedDirs t5.rootNode #[] == #[("/w" : System.FilePath), "/w/alpha"])
+  -- reveal: lists missing ancestors, then selects the row
+  let (r1, rl1) := t2.expandPath "/w/Zed/q/file.lean" 10
+  let (r2, rl2) := r1.setChildren "/w/Zed" #[("q", true)]
+  let (r3, rl3) := r2.setChildren "/w/Zed/q" #[("file.lean", false), ("a.lean", false)]
+  check r "tree reveal" (rl1 == #[("/w/Zed" : System.FilePath)] && rl2 == #[("/w/Zed/q" : System.FilePath)] && rl3.isEmpty &&
+    (r3.rows[r3.sel]?.map (·.path)) == some "/w/Zed/q/file.lean" && r3.revealing.isNone)
+  check r "tree letter jump" ((t2.nextStartingWith 'b') == some 4 && ({ t2 with sel := 4 }.nextStartingWith 'a') == some 1)
+  -- width clamp and the 100-column rule
+  let p : LayoutPrefs := { sidebar := true, sidebarWidth := 80 }
+  check r "sidebar width clamp" (Layout.sidebarWidthFor p 120 == 60 &&
+    Layout.sidebarWidthFor { p with sidebarWidth := 4 } 120 == 16 &&
+    Layout.sidebarWidthFor { p with sidebarWidth := 28 } 140 == 28 &&
+    (Layout.compute p 120 40 1 {}).sidebar.w == 60 && (Layout.compute p 80 24 1 {}).sidebar.w == 0)
+  -- state level: `.app` messages, keys, Enter opens through `Cmd.openFile`
+  let s0 : State := { (State.ofDoc { doc := { path := "/w/b.lean" } } 120 40) with
+    tree := FileTree.ofRoot "/w" "/w", prefs := { sidebar := true } }
+  let (s1, c1) := update s0 (.tick 1)
+  check r "sidebar kick lists root" (c1 == #[.io (.listDir "/w")] && (update s1 (.tick 2)).2.isEmpty)
+  let (s2, _) := update s1 (.app (.dirLoaded "/w" es))
+  check r "dirLoaded applied, reveal selects active" (s2.tree.rows.size == 6 &&
+    (s2.tree.rows[s2.tree.sel]?.map (·.node.name)) == some "b.lean")
+  let (s3, _) := update s2 (.key (.fn 6))
+  let (s4, c4) := update s3 (.key .down)
+  let (s5, c5) := update s4 (.key .enter)
+  check r "F6 focus, Down, Enter opens" (s3.focus == .sidebar && c4.isEmpty && s5.focus == .sidebar &&
+    c5 == #[.openFile "/w/c.txt"])
+  let (s6, _) := update s4 (.key .up)
+  let (s7, c7) := update s6 (.key .enter)
+  check r "Enter on the open file focuses its tab" (c7.isEmpty && s7.focus == .editor && s7.docs.size == 1)
+  let (_, c8) := update { s3 with tree := { s3.tree with sel := 1 } } (.key .enter)
+  check r "Enter on a dir lists it" (c8 == #[.io (.listDir "/w/alpha")])
+  let (s9, _) := update s3 (.key .esc)
+  check r "Esc leaves the tree" (s9.focus == .editor)
+  let (sF5, cF5) := update s3 (.key (.fn 5))
+  check r "F5 relists" (cF5.contains (.io (.listDir "/w")) && sF5.message == "Sidebar refreshed")
+  -- the tree at 80 columns: hidden, nothing listed
+  let sNarrow := { s0 with cols := 80, rows := 24 }
+  check r "hidden at 80 columns" ((layout sNarrow).sidebar.w == 0 && (update sNarrow (.tick 1)).2.isEmpty &&
+    (update { sNarrow with prefs := {} } (.key (.ctrl 'b'))).1.message ==
+      "Sidebar needs at least 100 columns (now 80)")
+  -- mouse: a click on a row selects it and opens the file
+  let lS := layout s2
+  let (sm, cm) := update s2 (.mouse { kind := .press, button := .left, col := 3, row := lS.sidebar.y + 5 })
+  check r "click on a row opens" (cm == #[.openFile "/w/c.txt"] && sm.tree.sel == 5)
+  -- drawing: glyphs, border, dirty mark
+  let s2d := s2.modifyDoc fun d => { d with doc := { d.doc with dirty := true } }
+  let scr := render s2d 120 40
+  check r "tree draw" ((scr.rowText 0).startsWith " ▾ w" && (scr.rowText 1).startsWith "   ▸ alpha" &&
+    (scr.rowText 4).startsWith "     b.lean ●" && (scr.get 0 27).ch == '|')
+  -- quick open: scan answer, fuzzy filter, Enter opens
+  let (q1, qc1) := update s0 (.key (.ctrl 'p'))
+  check r "quick open scans" (qc1.contains (.io (.scanWorkspace "/w")) && q1.scanPending)
+  let (q2, _) := update q1 (.app (.treeScanned #["b.lean", "src/Deep/Thing.lean", "x.txt"]))
+  let q3 := typeStr q2 "thing"
+  let (q4, qc4) := update q3 (.key .enter)
+  check r "quick open fuzzy + Enter" (q2.scan.isSome && !q2.scanPending &&
+    qc4 == #[.openFile "/w/src/Deep/Thing.lean"] && q4.overlay.isNone)
+  let (q5, qc5) := update q2 (.key (.fn 5))
+  check r "quick open F5 rescans" (qc5 == #[.io (.scanWorkspace "/w")] && q5.scanPending)
+  let qr := { s0 with recent := #["/w/old.lean"] }
+  let (qr1, _) := update qr (.key (.ctrl 'p'))
+  check r "quick open recent first" (match qr1.overlay with
+    | some (.quickPick q) => (q.items.map (·.label)) == #["old.lean"]
+    | _ => false)
+  check r "recent push" (Ideil.Project.Tree.pushRecent #[("/a" : System.FilePath), "/b"] "/b" == #[("/b" : System.FilePath), "/a"] &&
+    (Ideil.Project.Tree.pushRecent ((Array.range 25).map fun i => (s!"/{i}" : System.FilePath)) "/x").size == 20)
 
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
@@ -1311,6 +1411,7 @@ def main : IO UInt32 := do
   p4Tests r
   p2bTests r
   InfoviewTests.run r
+  p6Tests r
   -- P3: highlighting and decorations
   let hr ← IO.mkRef ((0, 0) : Nat × Nat)
   HighlightTests.run hr

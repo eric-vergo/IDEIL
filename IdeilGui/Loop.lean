@@ -64,10 +64,11 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {}) (sta
   let rows := if rows == 0 then 32 else rows
   b.init cols rows (if cellW == 0 then 10 else cellW) (if cellH == 0 then 20 else cellH) st.title
   let (cols, rows) ← b.size
-  let st := { st with cols, rows }.ensureVisible
+  -- P6: the GUI starts with the file tree shown (the terminal with it hidden)
+  let st := { st with cols, rows, prefs := { st.prefs with sidebar := true } }.ensureVisible
   hooks.onOpen st
   try
-    loop b hooks { st }
+    loop b hooks { st, recentOn := true }
   finally
     b.shutdown
     try hooks.onQuit catch _ => pure ()

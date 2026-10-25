@@ -13,6 +13,7 @@ import Ideil.UI.Panel
 import Ideil.UI.Nav
 import Ideil.Edit.Abbrev
 import Ideil.UI.Infoview
+import Ideil.UI.FileTree
 
 /-!
 # Editor state
@@ -232,6 +233,17 @@ structure State where
   /-- Unicode abbreviations on (`toggleAbbrev`, "Toggle unicode abbreviations"). -/
   abbrevEnabled : Bool := true
   -- P2 end
+  -- P6 begin (WP2-P6: file tree sidebar, quick open, recent files)
+  /-- The sidebar's file tree (`Ideil/UI/FileTree.lean`); its width is `prefs.sidebarWidth`. -/
+  tree : FileTree := {}
+  /-- Workspace scan for quick open: paths relative to `tree.root` (`none`: not scanned). -/
+  scan : Option (Array String) := none
+  /-- The scan stopped at its cap (20 000 files). -/
+  scanTruncated : Bool := false
+  scanPending : Bool := false
+  /-- Recently opened files, newest first (absolute; `~/.config/ideil/recent`). -/
+  recent : Array System.FilePath := #[]
+  -- P6 end
 deriving Inhabited
 
 namespace State

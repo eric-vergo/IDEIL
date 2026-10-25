@@ -29,6 +29,10 @@ def baseKey (s : State) (k : Key) : State × Array Cmd :=
   -- P4: the panel's tabs and list rows
   match s.panelKey k with
   | some r => r
+  | none =>
+  -- P6: the file tree
+  match s.treeKey k with
+  | some r => r
   | none => paneKey normalKey s k
 
 /-- Undo a go-to-line preview: the cursor goes back to where the quick pick opened. -/
@@ -56,6 +60,7 @@ def quickPickAccept (s : State) (q : QuickPickState) : State × Array Cmd :=
     match (q.selected?.map (·.action) : Option PickAction) with
     | some (.command c) => c.run (s0.restorePreview q)
     | some (.tab i) => (s0.restorePreview q).switchTab i
+    | some (.openPath p) => (s0.restorePreview q).openPath p  -- P6
     | some (.jump p) =>
       -- P4: go to line (and other quick-pick jumps) can be undone with Go Back
       let s0 := { s0 with nav := s0.nav.push ⟨s0.doc.path, q.previewOrigin?.getD s0.buf.cur⟩ }
@@ -89,6 +94,7 @@ def quickPickKey (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State �
     let s := { s.restorePreview q with overlay := none }
     if q.effMode == .commands && !q.quickOpen then (s, #[]) else (s.openQuickPick .commands, #[])
   | .ctrl 'q' => Command.quit.run { s.restorePreview q with overlay := none }
+  | .fn 5 => s.quickOpenRescan q  -- P6
   | _ => (s, #[])
 
 /-- Name of a key for messages (`Ctrl-K x is not bound`). -/
@@ -205,13 +211,19 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
     let s := s.findBlur m
     match s.p4Mouse m with
     | some (s', c) => (s'.dropStaleAbbrev, c)
+    | none =>
+    match s.treeMouse m with  -- P6: rows and wheel of the file tree
+    | some (s', c) => (s'.dropStaleAbbrev, c)
     | none => let (s', c) := s.mouseEvent m; (s'.findRefresh.dropStaleAbbrev, c)
-  | .focus _ | .app _ => (s, #[])
+  | .app m => s.appMsg m  -- P6: directory listings, workspace scan
+  | .focus _ => (s, #[])
 
 /-- The reducer on events (`updateCore`), plus `Cmd.setTitle` whenever the title
 (`IDEIL - name*`: active tab, dirty mark) changed. -/
 def update (s : State) (e : Event) : State × Array Cmd :=
   let (s', cmds) := s.updateCore e
+  -- P6: a visible sidebar lists its root
+  let (s', cmds) := let (s'', c) := s'.treeKick; (s'', cmds ++ c)
   if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)
 
 end State

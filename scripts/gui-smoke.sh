@@ -21,7 +21,7 @@ work="$(mktemp -d)"
 cp tests/fixtures/ok.lean "$work/ok.lean"
 log="$work/gui.log"
 rm -f "$out" "$screen"
-IDEIL_RECOVERY=off IDEIL_GUI_DEMO=1 IDEIL_GUI_SHOT="$out" IDEIL_GUI_SHOT_MS="$shot_ms" \
+IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_GUI_DEMO=1 IDEIL_GUI_SHOT="$out" IDEIL_GUI_SHOT_MS="$shot_ms" \
   IDEIL_GUI_QUIT_MS="$quit_ms" ./.lake/build/bin/ideil-gui "$work/ok.lean" >"$log" 2>&1 &
 pid=$!
 sleep $(( shot_ms / 1000 ))

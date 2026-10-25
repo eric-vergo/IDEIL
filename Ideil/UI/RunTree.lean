@@ -1,0 +1,232 @@
+import Ideil.UI.RunCore
+
+/-!
+# Sidebar file tree and quick open: the reducer side (WP2-P6)
+
+Keys and mouse in the focused sidebar, the `.app` answers of the shell's jobs
+(`dirLoaded`, `treeScanned`), quick open's file candidates, and the sidebar commands
+(`revealInSidebar`, `refreshTree`, F6 reveal, width). `RunTree.handle` goes before
+`RunCore.handle` in `Command.handlers`.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core Ideil.Term
+
+namespace State
+
+/-- A document path as the tree sees it (absolute, normalised). -/
+def absPath (s : State) (p : System.FilePath) : System.FilePath := FileTree.absOf s.tree.cwd p
+
+/-- Rows the sidebar shows (a large window while it is hidden). -/
+def treeHeight (s : State) : Nat :=
+  let h := (layout s).sidebar.h
+  if h == 0 then 1000 else h
+
+def listCmds (ps : Array System.FilePath) : Array Cmd := ps.map fun p => .io (.listDir p)
+
+def withTree (s : State) (r : FileTree × Array System.FilePath) : State × Array Cmd :=
+  ({ s with tree := r.1 }, listCmds r.2)
+
+/-- A visible sidebar whose root was never listed asks for it (run after every event), and
+reveals the active file once the listings arrive. -/
+def treeKick (s : State) : State × Array Cmd :=
+  if s.tree.root.toString.isEmpty || s.tree.rootNode.children.isSome ||
+    s.tree.pending.contains s.tree.root || (layout s).sidebar.w == 0 then (s, #[])
+  else
+    let (t, ls) := s.tree.request s.tree.root
+    s.withTree ({ t with revealing := some (s.absPath s.doc.path) }, ls)
+
+/-- Open `p` in a tab, or focus the tab that already shows it; the focus goes to the editor. -/
+def openPath (s : State) (p : System.FilePath) : State × Array Cmd :=
+  let p := s.absPath p
+  match s.docs.findIdx? (fun d => s.absPath d.doc.path == p) with
+  | some i => if i == s.active then ({ s with focus := .editor }, #[]) else s.switchTab i
+  | none => (s, #[.openFile p])
+
+/-- Select the active document's row, expanding (and listing) its ancestors. -/
+def revealActive (s : State) : State × Array Cmd :=
+  if s.tree.root.toString.isEmpty then (s, #[]) else
+  let (s, c0) := s.treeKick
+  let (s, c1) := s.withTree (s.tree.expandPath (s.absPath s.doc.path) s.treeHeight)
+  (s, c0 ++ c1)
+
+def setTreeSel (s : State) (i : Nat) : State :=
+  { s with tree := { s.tree with sel := i }.fixScroll s.treeHeight }
+
+/-- Enter (`right = false`) / Right on the selected row: a directory expands (Enter toggles),
+a file opens. -/
+def treeActivate (s : State) (right : Bool := false) : State × Array Cmd :=
+  match s.tree.rows[s.tree.sel]? with
+  | none => (s, #[])
+  | some r =>
+    if r.node.isDir then
+      if right && r.node.expanded then
+        -- already open: Right moves to the first child
+        if (r.node.children.getD #[]).isEmpty then (s, #[]) else (s.setTreeSel (s.tree.sel + 1), #[])
+      else s.withTree (s.tree.toggle s.tree.sel)
+    else s.openPath r.path
+
+/-- Left: collapse an expanded directory, else go to the parent row. -/
+def treeLeft (s : State) : State × Array Cmd :=
+  match s.tree.rows[s.tree.sel]? with
+  | none => (s, #[])
+  | some r =>
+    if r.node.isDir && r.node.expanded && r.depth > 0 then
+      ({ s with tree := (s.tree.collapse r.path).fixScroll s.treeHeight }, #[])
+    else match s.tree.parentOf s.tree.sel with
+      | some j => (s.setTreeSel j, #[])
+      | none => (s, #[])
+
+/-- Keys while the sidebar has the focus; `none`: the key goes on to `paneKey` (Esc returns
+to the editor, Ctrl-* and F-keys keep their meaning). -/
+def treeKey (s : State) (k : Key) : Option (State × Array Cmd) :=
+  if s.focus != .sidebar then none else
+  let n := s.tree.rows.size
+  let pg := max 1 (s.treeHeight - 1)
+  let to (i : Int) : Option (State × Array Cmd) := some (s.setTreeSel (Int.toNat (max 0 i)), #[])
+  let sel : Int := Int.ofNat s.tree.sel
+  match k with
+  | .enter => some s.treeActivate
+  | .right => some (s.treeActivate true)
+  | .left => some s.treeLeft
+  | .up => to (sel - 1)
+  | .down => to (sel + 1)
+  | .pageUp => to (sel - Int.ofNat pg)
+  | .pageDown => to (sel + Int.ofNat pg)
+  | .home | .ctrlHome => to 0
+  | .endKey | .ctrlEnd => to (Int.ofNat n)
+  | .char c =>
+    match s.tree.nextStartingWith c with
+    | some i => some (s.setTreeSel i, #[])
+    | none => some (s, #[])
+  | _ => none
+
+/-- Mouse over the sidebar: a left press on a row selects it and acts like Enter (directories
+toggle, files open); the wheel scrolls the rows. `none`: not ours (the border drag and the
+other panes stay with `mouseEvent`). -/
+def treeMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
+  if s.mode != .normal || s.overlay.isSome then none else
+  let l := layout s
+  match l.hit m.col m.row with
+  | some .sidebar =>
+    match m.kind with
+    | .press =>
+      if m.button != .left then none else
+      let i := s.tree.scroll + (m.row - l.sidebar.y)
+      let s := { s with focus := .sidebar }
+      if i < s.tree.rows.size then
+        some ({ s with tree := { s.tree with sel := i } }.treeActivate)
+      else some (s, #[])
+    | .wheelUp | .wheelDown =>
+      let n := s.tree.rows.size
+      let mx := n - min n l.sidebar.h
+      let d : Int := if m.kind == .wheelUp then -(Int.ofNat wheelLines) else Int.ofNat wheelLines
+      some ({ s with tree := { s.tree with scroll := stepBy d s.tree.scroll mx } }, #[])
+    | _ => none
+  | _ => none
+
+/-! ## Quick open -/
+
+/-- Label of a file in quick open: relative to the tree root when inside it. -/
+def quickLabel (s : State) (p : System.FilePath) : String := FileTree.relTo s.tree.root p
+
+/-- Quick open candidates: the open tabs, then the workspace scan without them. -/
+def fileItems (s : State) : Array PickItem := Id.run do
+  let tabs := s.docs.zipIdx.map fun (d, i) =>
+    let a := s.absPath d.doc.path
+    (a, ({ label := s.quickLabel a ++ (if d.doc.dirty then "*" else ""), detail := "open",
+           action := .tab i } : PickItem))
+  let mut out := tabs.map (·.2)
+  for rel in s.scan.getD #[] do
+    let p := s.tree.root / rel
+    unless tabs.any (·.1 == p) do out := out.push { label := rel, action := .openPath p }
+  if s.scanTruncated then
+    out := out.push { label := "(workspace scan truncated at 20000 files)" }
+  return out
+
+/-- Recent files, newest first (the empty-query list of quick open). -/
+def recentItems (s : State) : Array PickItem :=
+  s.recent.map fun p => { label := s.quickLabel p, detail := "recent", action := .openPath p }
+
+/-- Refresh an open quick open's file lists (scan answer, F5). -/
+def updateQuickFiles (s : State) : State :=
+  match s.overlay with
+  | some (.quickPick q) =>
+    if !q.quickOpen then s else
+    let q' := { q with files := s.fileItems, recent := s.recentItems, scanning := s.scanPending }.refresh
+    { s with overlay := some (.quickPick q') }
+  | _ => s
+
+/-- Start a workspace scan (`force`: even when one finished already). -/
+def requestScan (s : State) (force : Bool := false) : State × Array Cmd :=
+  if s.tree.root.toString.isEmpty || s.scanPending || (s.scan.isSome && !force) then (s, #[])
+  else ({ s with scanPending := true }, #[.io (.scanWorkspace s.tree.root)])
+
+/-- Ctrl-P: quick open with recent files, the open tabs and the workspace scan. -/
+def openQuickOpen (s : State) (query : String := "") : State × Array Cmd :=
+  let (s, cs) := s.requestScan
+  ((s.openQuickPick .files true query).updateQuickFiles, cs)
+
+/-- F5 in quick open (files mode): scan the workspace again. -/
+def quickOpenRescan (s : State) (q : QuickPickState) : State × Array Cmd :=
+  if q.effMode != .files then (s, #[]) else
+  let (s, cs) := s.requestScan (force := true)
+  ({ s with message := "Rescanning the workspace" }.updateQuickFiles, cs)
+
+/-! ## Shell answers -/
+
+/-- `Event.app`: a directory listing for the tree, the workspace scan for quick open. -/
+def appMsg (s : State) (m : AppMsg) : State × Array Cmd :=
+  match m with
+  | .dirLoaded p es => s.withTree (s.tree.setChildren p es s.treeHeight)
+  | .treeScanned ps =>
+    ({ s with scan := some ps, scanPending := false, scanTruncated := ps.size ≥ 20000 }.updateQuickFiles, #[])
+  | _ => (s, #[])
+
+/-- F5 in the sidebar: list every expanded directory again. -/
+def refreshTree (s : State) : State × Array Cmd := Id.run do
+  if s.tree.root.toString.isEmpty then return (s, #[])
+  let mut t := s.tree
+  let mut ls : Array System.FilePath := #[]
+  for d in FileTree.expandedDirs t.rootNode #[] do
+    let (t', l) := t.request d
+    t := t'
+    ls := ls ++ l
+  let (s, c) := { s with tree := t, message := "Sidebar refreshed" }.withTree (t, ls)
+  let (s, c2) := s.treeKick
+  return (s, c ++ c2)
+
+/-- Ctrl-Shift-Left/Right with the sidebar shown: 2 columns, clamped to `[16, cols / 2]`. -/
+def treeWidthBy (s : State) (d : Int) (word : Buffer → Buffer) : State × Array Cmd :=
+  if (layout s).sidebar.w == 0 then s.sidebarWidthBy d word else
+  let cur := Layout.sidebarWidthFor s.prefs s.cols
+  let w := max Layout.minSidebarWidth (min (s.cols / 2) (Int.toNat (Int.ofNat cur + d)))
+  ({ s with prefs := { s.prefs with sidebarWidth := w } }.ensureVisible, #[.redraw])
+
+end State
+
+namespace RunTree
+
+/-- The sidebar and quick-open commands; `none`: not ours. -/
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c with
+  | .quickOpen => some s.openQuickOpen
+  | .refreshTree => some s.refreshTree
+  | .revealInSidebar =>
+    let s' := { s with prefs := { s.prefs with sidebar := true } }
+    if (layout s').sidebar.w == 0 then
+      some ({ s with message := s!"Sidebar needs at least {Layout.sidebarMinCols} columns (now {s.cols})" }, #[])
+    else
+      let (s', cs) := { s' with focus := .sidebar }.revealActive
+      some (s', cs.push .redraw)
+  | .focusNext | .focusPrev =>
+    let s' := s.cycleFocus (c == .focusNext)
+    some (if s'.focus == .sidebar && s.focus != .sidebar then s'.revealActive else (s', #[]))
+  | .sidebarNarrower => some (s.treeWidthBy (-2) (·.wordLeft))
+  | .sidebarWider => some (s.treeWidthBy 2 (·.wordRight))
+  | _ => none
+
+end RunTree
+
+end Ideil.UI

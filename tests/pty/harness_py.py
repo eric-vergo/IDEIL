@@ -121,6 +121,8 @@ class App:
         # The infoview shows itself the first time a document has goals (WP2-P5); most tests
         # assume the 80-column layout without it. Scenario 35 turns it back on.
         e.setdefault("IDEIL_INFOVIEW_AUTO", "off")
+        # Nor entries in the user's ~/.config/ideil/recent (WP2-P6); scenarios may set a path.
+        e.setdefault("IDEIL_RECENT", "off")
         # pyte reports 256/truecolour SGR as hex; the tests compare colour names (WP2-B)
         e["IDEIL_COLORS"] = "16"
         if env:

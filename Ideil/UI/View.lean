@@ -266,14 +266,13 @@ def drawInfoview (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
       scr := put scr (rc.y + 1 + i) row
   return scr
 
-/-- Sidebar placeholder: an empty pane with a `|` border on its right (P6 fills the tree). -/
-def drawSidebar (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
-  let rc := l.sidebar
-  if rc.isEmpty then return scr
-  let mut scr := scr
-  for r in [0:rc.h] do
-    scr := scr.set (rc.y + r) (rc.x + rc.w - 1) { ch := '|', style := s.theme.border }
-  return scr
+/-- The sidebar: the file tree (P6, `FileTree.draw`) with a `|` border on its right. Dirty
+open files get a `●`, the active one is bold, the selection shows while the pane is focused. -/
+def drawSidebar (scr : Screen) (s : State) (l : Layout) : Screen :=
+  if l.sidebar.isEmpty then scr else
+  let abs := fun (p : System.FilePath) => FileTree.absOf s.tree.cwd p
+  let dirty := s.docs.filterMap fun d => if d.doc.dirty then some (abs d.doc.path) else none
+  FileTree.draw scr s.tree s.theme l.sidebar dirty (some (abs s.doc.path)) (s.focus == .sidebar)
 
 /-- The bottom panel in its rectangle: Build / Problems / References tabs (P4, `Panel.draw`). -/
 def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=

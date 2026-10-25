@@ -3,6 +3,7 @@ import Ideil.UI.View
 import Ideil.Term.Raw
 import Ideil.Term.Ansi
 import Ideil.Rt.IO
+import Ideil.Project.Tree
 
 /-!
 # Main loop
@@ -91,6 +92,10 @@ structure Shell where
   needFrame : Bool := true
   /-- When `Hooks.poll` last ran (ms). -/
   lastPoll : Nat := 0
+  /-- P6: running `Cmd.io` jobs; each answers with one event, fed back by `tickOnce`. -/
+  jobs : Array (Task (Except IO.Error Event)) := #[]
+  /-- P6: record opened files in the recent list (the real shells; off in the stub tests). -/
+  recentOn : Bool := false
 
 /-- Clicks within this many ms on the same cell count as a double/triple click. -/
 def multiClickMs : Nat := 350
@@ -135,12 +140,17 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   | .openFile path readOnly goto =>
     let st := sh.st
     let before := st.title
-    let st ← match st.docs.findIdx? (·.doc.path == path) with
+    -- P6: the tree and quick open pass absolute paths; tabs may hold relative ones
+    let cwd ← IO.currentDir
+    let st ← match st.docs.findIdx? (fun d => FileTree.absOf cwd d.doc.path == FileTree.absOf cwd path) with
       | some i => pure (st.switchTab i).1
       | none => do
         let (doc, buf) ← Document.load path
         let extra ← openMessage doc ""
         let st := st.openDoc { buf, doc, readOnly }
+        let recent ← if sh.recentOn && doc.loadError.isNone then
+            Ideil.Project.Tree.addRecent st.recent (FileTree.absOf cwd path) else pure st.recent
+        let st := { st with recent }
         pure (if extra.isEmpty then st else { st with message := extra })
     let st := match goto with
       | some p => (st.setBuf (st.buf.setCursor p)).setAnchor none
@@ -158,7 +168,16 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   | .setClipboard t => pf.setClipboard t
   | .setTitle t => pf.setTitle t
   | .requestPaste => pure ()
-  -- the jobs' handlers arrive with the features that need them (file tree, zoom, rename)
+  -- P6: directory listings and the workspace scan run as tasks; `tickOnce` feeds the answers
+  | .io (.listDir p) =>
+    let t ← IO.asTask do
+      return Event.app (.dirLoaded p (← Ideil.Project.Tree.listEntries p))
+    sh := { sh with jobs := sh.jobs.push t }
+  | .io (.scanWorkspace root) =>
+    let t ← IO.asTask (prio := .dedicated) do
+      return Event.app (.treeScanned (← Ideil.Project.Tree.walk root))
+    sh := { sh with jobs := sh.jobs.push t }
+  -- the other jobs' handlers arrive with the features that need them (zoom, rename)
   | .io _ => pure ()
   return sh
 
@@ -230,10 +249,26 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
       sh := { sh with st := sh.st.applyEngineUpdate u, needFrame := true }
   return sh
 
-/-- One iteration of a shell: read, `applyEvents`, `afterTick`, present. `none` on quit. -/
+/-- P6: the answers of the finished `Cmd.io` jobs (the shared loop's inbox). -/
+def drainJobs (sh : Shell) : IO (Shell × Array Event) := do
+  if sh.jobs.isEmpty then return (sh, #[])
+  let mut done : Array Event := #[]
+  let mut rest := #[]
+  for t in sh.jobs do
+    if ← IO.hasFinished t then
+      match t.get with
+      | .ok e => done := done.push e
+      | .error _ => pure ()
+    else rest := rest.push t
+  return ({ sh with jobs := rest }, done)
+
+/-- One iteration of a shell: read, `applyEvents` (input, then finished jobs), `afterTick`,
+present. `none` on quit. -/
 def tickOnce (hooks : Hooks) (pf : Platform) (readInput : Shell → IO (Array Event))
     (present : Shell → IO Shell) (pollMs : Nat) (sh : Shell) : IO (Option Shell) := do
-  let sh ← applyEvents hooks pf sh (← readInput sh)
+  let evs ← readInput sh
+  let (sh, done) ← drainJobs sh
+  let sh ← applyEvents hooks pf sh (evs ++ done)
   if sh.quit then return none
   let sh ← afterTick hooks pf sh pollMs
   -- P3: lex the visible rows, bracket pair, semantic overlay (the only place that lexes)
@@ -242,7 +277,7 @@ def tickOnce (hooks : Hooks) (pf : Platform) (readInput : Shell → IO (Array Ev
 /-- Iterate `tickOnce` until quit. A `repeat` loop, so a long session does not grow the stack. -/
 def runWith (hooks : Hooks) (pf : Platform) (initial : State) (readInput : Shell → IO (Array Event))
     (present : Shell → IO Shell) (pollMs : Nat := 0) : IO Unit := do
-  let mut sh : Shell := { st := initial }
+  let mut sh : Shell := { st := initial, recentOn := true }
   repeat
     match ← tickOnce hooks pf readInput present pollMs sh with
     | some sh' => sh := sh'
@@ -264,7 +299,14 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
     if docs.isEmpty then message ← openMessage doc startMsg
     unless docs.any (·.doc.path == doc.path) do docs := docs.push { buf, doc }
   if docs.isEmpty then docs := #[{}]
-  return ({ docs, cols, rows, message } : State).ensureVisible
+  -- P6: the file tree's root (Lake workspace, else the first file's directory), recent files
+  let cwd ← IO.currentDir
+  let root ← Ideil.Project.Tree.rootFor paths[0]?
+  let mut recent ← Ideil.Project.Tree.readRecent
+  for d in docs.reverse do
+    if paths.isEmpty || d.doc.loadError.isSome then continue
+    recent ← Ideil.Project.Tree.addRecent recent (FileTree.absOf cwd d.doc.path)
+  return ({ docs, cols, rows, message, tree := FileTree.ofRoot root cwd, recent } : State).ensureVisible
 
 /-- Run the editor on `paths` (one tab each) until the user quits. -/
 def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String := "") : IO UInt32 := do
