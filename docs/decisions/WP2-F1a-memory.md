@@ -49,7 +49,11 @@ import again.
 
 The same experiment after the fix: 132 → 552 → 925 → 1336 → 1710 MB (the 5th import; the
 switch happens), then 1710 MB through 4 more header edits and 4 body edits (`external ✓`). The
-monkey soak after the fix: see the numbers in the F1a report and in `docs/qa/BUGS.md` (QA5-17).
+5-minute monkey soak after the fix gives the same curve as before: 57, 558, 559, 1371, 1373, 1376,
+1378, 1384, 1389, 1796, 1798 MB. That run imports only about 4 times in 5 minutes, so it does not
+reach the cap (the switch comes after import 5). In the 20-minute run the cap would hold RSS
+near 2.1 GB, where it reached 3 GB before. A lower default (2-3) would hold it lower, but tab
+switches would then reach the cap sooner. That trade-off is still open.
 
 ## Why not something smaller or better
 * The memory already taken cannot be returned without restarting the process. A cap stops the
