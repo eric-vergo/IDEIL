@@ -7,8 +7,10 @@ Resume protocol for a fresh session: read this file, then `docs/status/WP-*.md`,
 - Phase 0: toolchain installed (bundles con-leche, con-ron, nanoda_bin, lean4lean, leanchecker, leanexport in bin/); scaffold builds; node-pty, pexpect, pyte installed. Bundled `lean4lean` binary reports "incompatible header" on the toolchain's own oleans, so the kernel route will build lean4lean from source (WP-07).
 - WP-01 merged (2d660b2): editor core, 32 unit + 7 pty tests green.
 - WP-02 merged (adc2213): embedded + external engines, 56 engine checks green; embedded open-to-idle ~200 ms, external ~390 ms.
+- WP-03 merged (dc93cf4): inline diagnostics + goals pane in both engines; 39 unit, 56 engine, 22 pty tests green. Open-to-first-diagnostic 0.1-0.4 s embedded, 0.3-0.5 s external.
 - Slot A: WP-04 test harness (running)
-- Slot B: WP-03 engine-into-UI (running)
+- Slot B: WP-07 kernel routes (running)
+- Next: WP-06 QA round 1 when WP-04 lands; WP-05 Lake projects after WP-07.
 
 ## WP-07 pre-work (orchestrator, while slots busy)
 
@@ -23,3 +25,4 @@ See docs/decisions/.
 - Phase 0 complete.
 - WP-01 merged; WP-04 dispatched.
 - WP-02 merged; WP-03 dispatched.
+- WP-03 merged; WP-07 dispatched.
