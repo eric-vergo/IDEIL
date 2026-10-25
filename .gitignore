@@ -7,3 +7,5 @@ tests/harness/shots/
 docs/qa/**/*.png
 *.ndjson
 __pycache__/
+.claude/
+vendor/*.log
