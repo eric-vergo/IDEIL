@@ -48,12 +48,15 @@ structure State where
   lastError : IO.Ref (Option String)
   goalTimeoutMs : Nat
 
-def elabOpts : IO Options := do
+/-- `skipKernelTC`: do not send declarations to the C++ kernel (WP-07 kernel
+routes `lean4lean` and `skip`). -/
+def elabOpts (skipKernelTC : Bool := false) : IO Options := do
   let async := (← IO.getEnv "IDEIL_ELAB_ASYNC") == some "1"
   let opts : Options := {}
   let opts := Elab.async.set opts async
   -- Same as the language server: affects `#eval`, initializers, etc.
   let opts := Elab.inServer.set opts true
+  let opts := if skipKernelTC then debug.skipKernelTC.set opts true else opts
   return opts
 
 /-- Header callback: imports straight from the header, no `lake setup-file`
@@ -71,8 +74,9 @@ def setupImports (mod : Name) (opts : Options) (stx : Elab.HeaderSyntax) :
     opts
   }
 
-def mkProcessor (mod : Name) : IO (Parser.InputContext → BaseIO Lean.InitialSnapshot) := do
-  let opts ← elabOpts
+def mkProcessor (mod : Name) (skipKernelTC : Bool := false) :
+    IO (Parser.InputContext → BaseIO Lean.InitialSnapshot) := do
+  let opts ← elabOpts skipKernelTC
   Language.mkIncrementalProcessor (Language.Lean.process (setupImports mod opts))
 
 /-- Converts one snapshot's messages exactly like the server does for clients
@@ -189,6 +193,26 @@ def waitIdle (st : State) (timeoutMs : Nat) : IO Bool := do
     IO.sleep 5
   return false
 
+/-- The header environment and each command's environment, once the current
+version is fully reported (all snapshot tasks have finished by then). -/
+def elabResult (st : State) : IO (Option ElabResult) := do
+  let some d ← st.doc.get | return none
+  let r ← st.report.get
+  unless r.done && r.gen == d.gen do return none
+  let some parsed := d.snap.result? | return none
+  let some hps := parsed.processedSnap.get.result? | return none
+  let mut cmds : Array CommandEnv := #[]
+  let mut cur := hps.firstCmdSnap.get
+  repeat
+    let line := match cur.stx.getPos? with
+      | some p => (d.dmeta.text.toPosition p).line - 1
+      | none => 0
+    cmds := cmds.push { line, env := cur.elabSnap.resultSnap.get.cmdState.env }
+    match cur.nextCmdSnap? with
+    | some n => cur := n.get
+    | none => break
+  return some { headerEnv := hps.cmdState.env, commands := cmds }
+
 private builtin_initialize initDone : IO.Ref Bool ← IO.mkRef false
 
 /-- One-time process setup: search path and initializer execution. -/
@@ -197,10 +221,10 @@ def initProcess : IO Unit := do
   Lean.initSearchPath (← Lean.findSysroot)
   unsafe Lean.enableInitializersExecution
 
-def create (goalTimeoutMs : Nat := 5000) : IO Engine := do
+def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false) : IO Engine := do
   initProcess
   let st : State := {
-    processor := ← IO.mkRef (← mkProcessor `_root_)
+    processor := ← IO.mkRef (← mkProcessor `_root_ skipKernelTC)
     doc := ← IO.mkRef none
     report := ← IO.mkRef {}
     genCounter := ← IO.mkRef 0
@@ -212,7 +236,7 @@ def create (goalTimeoutMs : Nat := 5000) : IO Engine := do
   let run (path : System.FilePath) (version : Nat) (text : String) (fresh : Bool) : IO Unit := do
     if fresh then
       let mod ← moduleFromDocumentUri (← pathToUri path)
-      st.processor.set (← mkProcessor mod)
+      st.processor.set (← mkProcessor mod skipKernelTC)
     current.set (some (path, version, text))
     startRun st path version text
   return {
@@ -239,6 +263,7 @@ def create (goalTimeoutMs : Nat := 5000) : IO Engine := do
           for t in (toSnapshotTree d.snap).children do t.cancelRec
       st.genCounter.modify (· + 1)
       st.report.modify fun r => { r with gen := r.gen + 1000000, done := true }
+    elabResult := elabResult st
   }
 
 end Ideil.Engine.Embedded

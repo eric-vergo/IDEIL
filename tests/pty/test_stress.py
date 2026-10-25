@@ -56,6 +56,9 @@ class StressTest(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def app(self, path, cols=80, rows=24, timeout=10, **kw):
+        # Stress tests compare screens between instances; the engine's timing-dependent
+        # status labels (e.g. `check: con-leche ✓ 26 (73 ms)`) would make that racy.
+        kw.setdefault("env", {"IDEIL_ENGINE": "off"})
         a = App(path, cols, rows, **kw)
         self.apps.append(a)
         a.wait_for(r"IDEIL  ", timeout)

@@ -1,5 +1,7 @@
 import Ideil.Engine
 import Ideil.UI.App
+import Ideil.Kernel.Verify
+import Ideil.Kernel.Route
 
 /-!
 # Engine bridge
@@ -27,6 +29,17 @@ Those run in `IO.asTask (prio := .dedicated)` tasks:
 The reducer emits no command for cursor moves. `Hooks.poll` receives the
 `State` instead, and the bridge compares `s.buf.cur` with the position of the
 last goals request (see `docs/decisions/WP-03-hooks.md`).
+
+## Kernel checks (WP-07)
+
+* **check** (`Config.checker`): after Ctrl-S, and once after open when the file
+  has no errors, the next idle `poll` with nothing pending starts one
+  background task that exports the file's constants and runs con-leche
+  (`Ideil.Kernel.Verify`). The result becomes `checkLabel`.
+* **kernel route** (`Config.kernel`): with `lean4lean`, every idle transition
+  starts (at most one) background replay of the version's commands through
+  lean4lean (`Ideil.Kernel.Route`). Its errors are appended to the engine's
+  diagnostics; a result for an outdated op epoch is dropped.
 -/
 
 namespace Ideil.UI
@@ -63,6 +76,11 @@ structure Config where
   progressiveAfterMs : Nat := 1000
   /-- Diagnostics poll interval while the engine is idle (every tick while busy). -/
   idlePollMs : Nat := 500
+  /-- On-save verified re-check (WP-07). -/
+  checker : Kernel.Verify.Checker := .conLeche
+  checkTimeoutMs : Nat := 30000
+  /-- Who type-checks declarations in the embedded engine (WP-07). -/
+  kernel : Kernel.Route.Mode := .cpp
 
 def absolutize (p : System.FilePath) : IO System.FilePath := do
   if p.isAbsolute then return p
@@ -80,7 +98,7 @@ def engineCwd (path : System.FilePath) : IO System.FilePath := do
 
 def createEngine (cfg : Config) (path : System.FilePath) : IO Engine.Engine := do
   match cfg.kind with
-  | .embedded => Engine.Embedded.create
+  | .embedded => Engine.Embedded.create (skipKernelTC := cfg.kernel.skipsCpp)
   | .external => Engine.External.create (cwd := some (← engineCwd path))
 
 def convertDiag (d : Engine.Diagnostic) : Diag where
@@ -117,6 +135,12 @@ structure Shared where
   opEpoch : IO.Ref Nat
   goalsBusy : IO.Ref Bool
   goalsAnswer : IO.Ref (Option (Nat × Option Engine.Goals))
+  checkBusy : IO.Ref Bool
+  /-- Label of the last finished check, taken by `poll`. -/
+  checkAnswer : IO.Ref (Option String)
+  routeBusy : IO.Ref Bool
+  /-- Last finished lean4lean replay, with the op epoch it ran at. -/
+  routeAnswer : IO.Ref (Option (Nat × Kernel.Route.Outcome))
 
 /-- State only touched by the UI thread. -/
 structure Local where
@@ -136,6 +160,15 @@ structure Local where
   restartAt : Option Nat := none
   goalsReq : Nat := 0
   goalsKey : Option (Pos × Nat) := none
+  /-- A check is due on the next idle poll (Ctrl-S, or the one after open). -/
+  checkWanted : Bool := false
+  /-- The automatic check after open has been decided. -/
+  openCheckDone : Bool := false
+  /-- A lean4lean replay is due on the next idle poll. -/
+  routeWanted : Bool := false
+  /-- lean4lean errors for the current version, shown with the engine's diagnostics. -/
+  kernelDiags : Array Engine.Diagnostic := #[]
+  kernelLabelSent : Bool := false
 
 structure Bridge where
   cfg : Config
@@ -178,7 +211,11 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     opError := ← IO.mkRef none
     opEpoch := ← IO.mkRef 0
     goalsBusy := ← IO.mkRef false
-    goalsAnswer := ← IO.mkRef none }
+    goalsAnswer := ← IO.mkRef none
+    checkBusy := ← IO.mkRef false
+    checkAnswer := ← IO.mkRef none
+    routeBusy := ← IO.mkRef false
+    routeAnswer := ← IO.mkRef none }
   return { cfg, path, sh, loc := ← IO.mkRef {} }
 
 def onOpen (br : Bridge) (s : State) : IO Unit := do
@@ -189,14 +226,52 @@ def onDocChanged (br : Bridge) (s : State) : IO Unit := do
   let now ← IO.monoMsNow
   br.loc.modify fun l => { l with pending := some (s.buf, s.doc.finalNewline), lastEditMs := now }
 
-/--
-**WP-07 hook**: called after every successful Ctrl-S. Start the on-save kernel
-check (con-leche) here in a background task and report its result through a
-later `poll` (`checkLabel`/`kernelLabel`). For now it only marks the check as
-pending.
--/
-def onSaved (_br : Bridge) (_s : State) : IO (Array EngineUpdate) :=
+/-- The kernel badge before any lean4lean result. -/
+def initialKernelLabel (cfg : Config) : String :=
+  if cfg.kind == .external then "kernel: cpp (external)" else
+  match cfg.kernel with
+  | .cpp => "kernel: cpp"
+  | .skip => "kernel: NONE"
+  | .lean4lean => "kernel: lean4lean ⟳"
+
+/-- Called after every successful Ctrl-S: the check starts on the next idle
+`poll` (the saved text may still be waiting for the debounce). -/
+def onSaved (br : Bridge) (_s : State) : IO (Array EngineUpdate) := do
+  if br.cfg.checker == .off then return #[{ checkLabel := some "check: off" }]
+  if br.cfg.kind == .external then return #[{ checkLabel := some "check: n/a (external)" }]
+  br.loc.modify fun l => { l with checkWanted := true }
   return #[{ checkLabel := some "check: pending" }]
+
+/-- Export and check the engine's current environment in a background task. -/
+def startCheck (br : Bridge) (eng : Engine.Engine) : IO Unit := do
+  br.sh.checkBusy.set true
+  let _ ← IO.asTask (prio := .dedicated) do
+    try
+      let mut label := "check: error"
+      if let some r ← eng.elabResult then
+        label := (← Kernel.Verify.check br.cfg.checker r.finalEnv br.cfg.checkTimeoutMs).label
+      br.sh.checkAnswer.set (some label)
+    catch _ =>
+      br.sh.checkAnswer.set (some "check: error")
+    finally
+      br.sh.checkBusy.set false
+
+/-- Replay the current version through lean4lean in a background task. -/
+def startRoute (br : Bridge) (eng : Engine.Engine) (epoch : Nat) : IO Unit := do
+  br.sh.routeBusy.set true
+  let _ ← IO.asTask (prio := .dedicated) do
+    try
+      if let some r ← eng.elabResult then
+        br.sh.routeAnswer.set (some (epoch, ← Kernel.Route.check r))
+    catch e =>
+      br.sh.routeAnswer.set (some (epoch, { errors := #[{ line := 0, message := s!"lean4lean: {e}" }] }))
+    finally
+      br.sh.routeBusy.set false
+
+def kernelDiag (e : Kernel.Route.KernelError) : Engine.Diagnostic where
+  range := ⟨⟨e.line, 0⟩, ⟨e.line + 1, 0⟩⟩
+  severity := .error
+  message := e.message
 
 def onRestart (br : Bridge) (_s : State) : IO Unit := do
   let now ← IO.monoMsNow
@@ -254,7 +329,19 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let st? ← eng?.mapM (·.status)
   let err := (st?.bind (·.lastError)) <|> (← br.sh.opError.get)
   let busy := opBusy || loc.pending.isSome || (st?.map (·.busy)).getD false
-  if busy && !loc.wasBusy then loc := { loc with busySinceMs := now }
+  if busy && !loc.wasBusy then
+    loc := { loc with busySinceMs := now }
+    -- lean4lean errors belong to the previous version
+    if !loc.kernelDiags.isEmpty then
+      loc := { loc with kernelDiags := #[] }
+      out := { out with diagnostics := some (loc.lastDiags.map convertDiag) }
+    if cfg.kind == .embedded && cfg.kernel == .lean4lean then
+      out := { out with kernelLabel := some "kernel: lean4lean ⟳" }
+  if !loc.kernelLabelSent then
+    loc := { loc with kernelLabelSent := true }
+    out := { out with kernelLabel := some (initialKernelLabel cfg) }
+    if cfg.checker == .off then out := { out with checkLabel := some "check: off" }
+    else if cfg.kind == .external then out := { out with checkLabel := some "check: n/a (external)" }
   if err != loc.shownError then
     loc := { loc with shownError := err }
     if let some e := err then
@@ -279,7 +366,29 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       loc := { loc with lastDiagPollMs := now }
       if finished || ds != loc.lastDiags then
         loc := { loc with lastDiags := ds }
-        out := { out with diagnostics := some (ds.map convertDiag) }
+        out := { out with diagnostics := some ((ds ++ loc.kernelDiags).map convertDiag) }
+    -- 4b. kernel checks (WP-07), embedded engine only
+    if finished && err.isNone && cfg.kind == .embedded then
+      if !loc.openCheckDone then
+        let clean := !loc.lastDiags.any (·.severity == .error)
+        loc := { loc with openCheckDone := true,
+                          checkWanted := loc.checkWanted || (clean && cfg.checker != .off) }
+      if cfg.kernel == .lean4lean then loc := { loc with routeWanted := true }
+    let quiet := !busy && err.isNone && loc.pending.isNone
+    if quiet && loc.checkWanted && !(← br.sh.checkBusy.get) then
+      loc := { loc with checkWanted := false }
+      out := { out with checkLabel := some "check: running" }
+      startCheck br eng
+    if quiet && loc.routeWanted && !(← br.sh.routeBusy.get) then
+      loc := { loc with routeWanted := false }
+      startRoute br eng (← br.sh.opEpoch.get)
+  if let some label ← br.sh.checkAnswer.swap none then
+    out := { out with checkLabel := some label }
+  if let some (epoch, o) ← br.sh.routeAnswer.swap none then
+    if epoch == (← br.sh.opEpoch.get) && !busy then
+      loc := { loc with kernelDiags := o.errors.map kernelDiag }
+      out := { out with kernelLabel := some o.label,
+                        diagnostics := some ((loc.lastDiags ++ loc.kernelDiags).map convertDiag) }
   loc := { loc with wasBusy := busy }
   -- 5. goals: accept a fresh answer, then ask again if the key moved
   let key := (s.buf.cur, ← br.sh.opEpoch.get)
@@ -294,7 +403,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       startGoals br eng id s.buf.cur
   br.loc.set loc
   let empty := out.engineLabel.isNone && out.diagnostics.isNone && out.goalsText.isNone &&
-    out.message.isNone
+    out.message.isNone && out.kernelLabel.isNone && out.checkLabel.isNone
   return if empty then #[] else #[out]
 
 def hooks (br : Bridge) : Hooks where

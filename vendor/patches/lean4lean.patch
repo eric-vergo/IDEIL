@@ -1,3 +1,342 @@
+diff --git a/Lean4Lean/Environment.lean b/Lean4Lean/Environment.lean
+index 5cc78f9..494451e 100644
+--- a/Lean4Lean/Environment.lean
++++ b/Lean4Lean/Environment.lean
+@@ -7,7 +7,7 @@ namespace Lean4Lean
+ open Lean hiding Environment Exception
+ open TypeChecker Kernel Environment
+ 
+-open private Lean.Kernel.Environment.add from Lean.Environment
++l4l_open private Lean.Kernel.Environment.add from Lean.Environment
+ 
+ def checkConstantValBody (env : Environment) (v : ConstantVal) : M Unit := do
+   checkDuplicatedUnivParams v.levelParams
+diff --git a/Lean4Lean/Environment/Basic.lean b/Lean4Lean/Environment/Basic.lean
+index afc942b..0ddfb70 100644
+--- a/Lean4Lean/Environment/Basic.lean
++++ b/Lean4Lean/Environment/Basic.lean
+@@ -1,5 +1,5 @@
+ import Lean.Environment
+-import Batteries.Tactic.OpenPrivate
++import Lean4Lean.Std.OpenPrivate
+ 
+ namespace Lean.Kernel.Environment
+ 
+@@ -59,7 +59,7 @@ def checkName (env : Environment) (n : Name)
+     if primitives.contains n then
+       throw <| .other s!"unexpected use of primitive name {n}"
+ 
+-open private subsumesInfo Kernel.Environment.mk EnvironmentHeader.mk moduleNames
++l4l_open private subsumesInfo Kernel.Environment.mk EnvironmentHeader.mk moduleNames
+   moduleNameMap parts toEffectiveImport getData? from Lean.Environment
+ 
+ def empty (mainModule : Name) (stage₁ := false) (trustLevel : UInt32 := 0) : Environment :=
+diff --git a/Lean4Lean/EquivManager.lean b/Lean4Lean/EquivManager.lean
+index 51cb3f0..5859e43 100644
+--- a/Lean4Lean/EquivManager.lean
++++ b/Lean4Lean/EquivManager.lean
+@@ -1,4 +1,4 @@
+-import Batteries.Data.UnionFind.Basic
++import Lean4Lean.Std.UnionFind
+ import Lean4Lean.PtrEq
+ 
+ namespace Lean4Lean
+@@ -8,23 +8,19 @@ abbrev EquivManager.NodeRef := Nat
+ open EquivManager
+ 
+ structure EquivManager where
+-  uf : Batteries.UnionFind := {}
++  uf : UnionFind := {}
+   toNodeMap : ExprMap NodeRef := {}
+ 
+ namespace EquivManager
+ 
+ def find (n : NodeRef) : StateM EquivManager NodeRef := fun m =>
+-  if h : n < m.uf.size then
+-    let ⟨uf, root, _⟩ := m.uf.find ⟨n, h⟩
++  if n < m.uf.size then
++    let (uf, root) := m.uf.find n
+     (root, { m with uf })
+   else (n, m)
+ 
+ def merge (m : EquivManager) (n1 n2 : NodeRef) : EquivManager :=
+-  if h1 : n1 < m.uf.size then
+-    if h2 : n2 < m.uf.size then
+-      { m with uf := m.uf.union ⟨n1, h1⟩ ⟨n2, h2⟩ }
+-    else m
+-  else m
++  { m with uf := m.uf.union n1 n2 }
+ 
+ def toNode (e : Expr) : StateM EquivManager NodeRef := fun m => do
+   if let some r := m.toNodeMap[e]? then
+diff --git a/Lean4Lean/Inductive/Add.lean b/Lean4Lean/Inductive/Add.lean
+index ab32e6b..84f76f8 100644
+--- a/Lean4Lean/Inductive/Add.lean
++++ b/Lean4Lean/Inductive/Add.lean
+@@ -1,4 +1,3 @@
+-import Batteries.Data.List.Basic
+ import Lean4Lean.Environment.Basic
+ import Lean4Lean.TypeChecker
+ 
+@@ -6,7 +5,7 @@ namespace Lean4Lean
+ open Lean hiding Environment Exception
+ open Kernel
+ 
+-open private Lean.Kernel.Environment.add from Lean.Environment
++l4l_open private Lean.Kernel.Environment.add from Lean.Environment
+ 
+ namespace AddInductive
+ open TypeChecker
+diff --git a/Lean4Lean/Primitive.lean b/Lean4Lean/Primitive.lean
+index d6569b2..9c2615b 100644
+--- a/Lean4Lean/Primitive.lean
++++ b/Lean4Lean/Primitive.lean
+@@ -37,24 +37,15 @@ structure Reflection where
+   ofFalse : Expr
+   toDec : Expr
+ 
+-def Reflection.defn₁ : Reflection where
+-  type := q(fun p b => ∀ {q : Prop}, ((b = true → p) → (¬b = true → ¬p) → q) → q)
+-  ofTrue := q(fun p (H : ∀ {q : Prop}, ((true = true → p) → (¬true = true → ¬p) → q) → q) =>
+-    H fun h _ => h rfl)
+-  ofFalse := q(fun p (H : ∀ {q : Prop}, ((false = true → p) → (¬false = true → ¬p) → q) → q) =>
+-    H fun _ h => h Bool.noConfusion)
+-  toDec := q(fun p b (H : ∀ {q : Prop}, ((b = true → p) → (¬b = true → ¬p) → q) → q) =>
+-    if h : b = true then isTrue (H fun h' _ => h' h) else isFalse (H fun _ h' => h' h))
+-
+-def Reflection.defn₂ : Reflection where
+-  type := q(fun p b => ∀ {q : Prop}, ((b = true → p) → (b = false → ¬p) → q) → q)
+-  ofTrue := q(fun p (H : ∀ {q : Prop}, ((true = true → p) → (true = false → ¬p) → q) → q) =>
+-    H fun h _ => h rfl)
+-  ofFalse := q(fun p (H : ∀ {q : Prop}, ((false = true → p) → (false = false → ¬p) → q) → q) =>
+-    H fun _ h => h rfl)
+-  toDec := q(fun p b (H : ∀ {q : Prop}, ((b = true → p) → (b = false → ¬p) → q) → q) =>
+-    b.casesOn (motive := fun b' => b = b' → Decidable p)
+-      (fun h => isFalse (H fun _ h' => h' h)) (fun h => isTrue (H fun h' _ => h' h)) rfl)
++/-- How a `Decidable` instance is built from a `Bool` and a proof that it reflects the
++proposition. Since Lean 4.35, `Decidable p` is a structure `⟨decide, reflects_decide⟩` whose second
++field has type `decide.Reflects p`, which reduces to `p` at `true` and to `¬p` at `false`; the
++instances (`Nat.decLe`, `Nat.decEq`, ...) are `Decidable.intro (ble n m) _`. -/
++def Reflection.reflects : Reflection where
++  type := q(fun p b => Bool.Reflects b p)
++  ofTrue := q(fun p (H : Bool.Reflects true p) => (H : p))
++  ofFalse := q(fun p (H : Bool.Reflects false p) => (H : ¬p))
++  toDec := q(fun p b (H : Bool.Reflects b p) => Decidable.intro b H)
+ 
+ def Reflection.check (r : Reflection) (fail : ∀ {α}, M α) : M Unit := do
+   unless ← isDefEq (← checkType r.type) q(Prop → Bool → Prop) do fail
+@@ -73,18 +64,23 @@ def Condition.natLE : Condition where
+   dec := q(Nat.decLe)
+   impl := .reflectNatNat
+     (asBool := q(Nat.ble))
+-    (reflect := .defn₁)
+-    (proof := q(fun n m {q : Prop} (H : _ → _ → q) =>
+-      H (@Nat.le_of_ble_eq_true n m) (@Nat.not_le_of_not_ble_eq_true n m)))
++    (reflect := .reflects)
++    (proof := q(fun n m => Bool.casesOn (motive := fun b => Nat.ble n m = b → Bool.Reflects b (n ≤ m))
++      (Nat.ble n m)
++      (fun h => @Nat.not_le_of_not_ble_eq_true n m fun h' =>
++        Bool.noConfusion (@Eq.rec Bool (Nat.ble n m) (fun b _ => b = false) h true h'))
++      (fun h => @Nat.le_of_ble_eq_true n m h) rfl))
+ 
+ def Condition.natEq : Condition where
+   prop := q(@Eq Nat)
+   dec := q(Nat.decEq)
+   impl := .reflectNatNat
+     (asBool := q(Nat.beq))
+-    (reflect := .defn₂)
+-    (proof := q(fun n m {q : Prop} (H : _ → _ → q) =>
+-      H (@Nat.eq_of_beq_eq_true n m) (@Nat.ne_of_beq_eq_false n m)))
++    (reflect := .reflects)
++    (proof := q(fun n m => Bool.casesOn (motive := fun b => Nat.beq n m = b → Bool.Reflects b (n = m))
++      (Nat.beq n m)
++      (fun h => @Nat.ne_of_beq_eq_false n m h)
++      (fun h => @Nat.eq_of_beq_eq_true n m h) rfl))
+ 
+ def Condition.bool : Condition where
+   prop := q(fun x : Bool => x = true)
+@@ -167,8 +163,11 @@ protected def Condition.dite (cond : Condition) (args: Array Expr) (t e : Expr)
+     (.lam0 (mkAppN cond.prop args) t)
+     (.lam0 (mkApp q(Not) (mkAppN cond.prop args)) e)
+ 
++/-- `decide (prop args)` at the condition's instance. Since Lean 4.35 `Decidable.decide` is the
++first projection of the `Decidable` structure rather than an `ite` returning `true`/`false`; the
++two are not definitionally equal at open arguments (that would need eta for `Bool`). -/
+ protected def Condition.decide (cond : Condition) (args : Array Expr) : Expr :=
+-  cond.ite q(Bool) args q(true) q(false)
++  mkApp2 q(@Decidable.decide) (mkAppN cond.prop args) (mkAppN cond.dec args)
+ 
+ def unfoldWellFounded (e : Expr) (fvs : Array Expr) (eq_def : Expr) (fail : ∀ {α}, M α) :
+     M Expr := do
+@@ -376,7 +375,7 @@ def two : Expr := succ one
+   withLocalDecl `y .default q(Nat) fun y => do
+   unless ← isDefEq (pow x (succ y)) (mul (pow x y) x) do fail v
+ 
+-open private Nat.gcd._unary._proof_1 in Nat.gcd._unary in
++l4l_open private Nat.gcd._unary._proof_1 in Nat.gcd._unary in
+ @[inline] def checkNatGcd (v : DefinitionVal) : M Unit := do
+   let env ← getEnv
+   unless env.contains ``Nat.mod && env.contains ``Bool && ok v do fail v
+@@ -413,7 +412,7 @@ which is all that separates `Nat.beq` from `Nat.ble`. -/
+ 
+ @[inline] def checkNatBLE (v : DefinitionVal) : M Unit := checkNatBoolCases v tru
+ 
+-open private Nat.bitwise._unary._proof_1 in Nat.bitwise._unary in
++l4l_open private Nat.bitwise._unary._proof_1 in Nat.bitwise._unary in
+ @[inline] def checkNatBitwise (v : DefinitionVal) : M Unit := do
+   let env ← getEnv
+   unless env.contains ``Nat && env.contains ``Bool && ok v do fail v
+diff --git a/Lean4Lean/Quot.lean b/Lean4Lean/Quot.lean
+index d6b5519..e7f99a0 100644
+--- a/Lean4Lean/Quot.lean
++++ b/Lean4Lean/Quot.lean
+@@ -1,4 +1,4 @@
+-import Batteries.Tactic.OpenPrivate
++import Lean4Lean.Std.OpenPrivate
+ import Lean4Lean.Environment.Basic
+ import Lean4Lean.Expr
+ import Lean4Lean.Instantiate
+@@ -8,7 +8,7 @@ namespace Lean4Lean
+ open Lean hiding Environment Exception
+ open Kernel
+ 
+-open private Lean.Kernel.Environment.add markQuotInit from Lean.Environment
++l4l_open private Lean.Kernel.Environment.add markQuotInit from Lean.Environment
+ 
+ abbrev ExprBuildT (m) := ReaderT LocalContext <| ReaderT NameGenerator m
+ 
+diff --git a/Lean4Lean/Replay.lean b/Lean4Lean/Replay.lean
+index b54da43..b2d0cd7 100644
+--- a/Lean4Lean/Replay.lean
++++ b/Lean4Lean/Replay.lean
+@@ -280,7 +280,7 @@ def replay (ctx : Context) (env : Environment) (decl : Option Name := none) :
+       if (← read).checkQuot then checkQuotInit
+   return (s.numAdded, s.env)
+ 
+-open private ImportedModule.mk from Lean.Environment in
++l4l_open private ImportedModule.mk from Lean.Environment in
+ unsafe def replayFromImports (module : Name) (verbose := false) (compare := false)
+     (fuel : Lean4Lean.FuelConfig := {}) : IO Nat := do
+   let mFile ← findOLean module
+diff --git a/Lean4Lean/Std/OpenPrivate.lean b/Lean4Lean/Std/OpenPrivate.lean
+new file mode 100644
+index 0000000..d5f6dd7
+--- /dev/null
++++ b/Lean4Lean/Std/OpenPrivate.lean
+@@ -0,0 +1,54 @@
++/-
++Copyright (c) 2021 Microsoft Corporation. All rights reserved.
++Released under Apache 2.0 license as described in the file LICENSE.
++Authors: Mario Carneiro
++
++Batteries' `open private` (Batteries/Tactic/OpenPrivate.lean), cut down
++so that the `Lean4Lean` library does not depend on Batteries. The keyword is `l4l_open private`
++so that it cannot clash with Batteries' command when both are loaded.
++-/
++import Lean.Elab.Command
++
++namespace Lean4Lean.OpenPrivate
++open Lean Elab Command
++
++/-- `l4l_open private a b c from Some.Module` opens the private declarations whose user-facing
++names end in `a`, `b`, `c` and which are declared in `Some.Module`, under those short names;
++`l4l_open private a in foo` looks among the private constants that `foo` mentions instead. -/
++syntax (name := openPrivate) "l4l_open " "private" (ppSpace ident)*
++  (" in" (ppSpace ident)+)? (" from" (ppSpace ident)+)? : command
++
++@[command_elab openPrivate] def elabOpenPrivate : CommandElab
++  | `(l4l_open private $ids* $[in $tgts*]? $[from $mods*]?) => do
++    let env ← getEnv
++    let mut names : Array Name := #[]
++    for tgt in tgts.getD #[] do
++      let n ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo tgt
++      let c ← getConstInfo n
++      let collect (e : Expr) (acc : Array Name) : Array Name :=
++        e.foldConsts acc fun c a => if isPrivateName c then a.push c else a
++      names := collect c.type names
++      if let some v := c.value? then names := collect v names
++    let mods := mods.getD #[]
++    for mod in mods do
++      let some idx := env.allImportedModuleNames.idxOf? mod.getId
++        | throwError "unknown module {mod}"
++      names := env.const2ModIdx.fold (init := names) fun acc n i =>
++        if i.toNat = idx && isPrivateName n then acc.push n else acc
++    let mut decls := #[]
++    for id in ids do
++      let n := id.getId
++      let found := names.toList.eraseDups.toArray.filter fun c =>
++        match privateToUserName? c with
++        | some u => n.isSuffixOf u
++        | none => false
++      match found.toList with
++      | [c] =>
++        addConstInfo id c
++        decls := decls.push (OpenDecl.explicit n c)
++      | [] => throwError "'{n}' not found among the private declarations"
++      | cs => throwError "'{n}' is ambiguous: {cs.map privateToUserName?}"
++    modifyScope fun scope => { scope with openDecls := decls.toList ++ scope.openDecls }
++  | _ => throwUnsupportedSyntax
++
++end Lean4Lean.OpenPrivate
+diff --git a/Lean4Lean/Std/UnionFind.lean b/Lean4Lean/Std/UnionFind.lean
+new file mode 100644
+index 0000000..088041f
+--- /dev/null
++++ b/Lean4Lean/Std/UnionFind.lean
+@@ -0,0 +1,53 @@
++/-!
++A small union-find (parent array, union by rank, path compression) for `EquivManager`.
++It replaces `Batteries.UnionFind` so that the `Lean4Lean` library does not depend on Batteries.
++Out-of-range indices are their own roots, and `union` ignores them.
++-/
++namespace Lean4Lean
++
++structure UnionFind where
++  parent : Array Nat := #[]
++  rank : Array Nat := #[]
++
++namespace UnionFind
++
++@[inline] def size (uf : UnionFind) : Nat := uf.parent.size
++
++/-- Add a fresh singleton node with index `uf.size`. -/
++def push (uf : UnionFind) : UnionFind :=
++  { parent := uf.parent.push uf.size, rank := uf.rank.push 0 }
++
++/-- The root of `x`, following parents at most `uf.size` times (a parent chain is never longer). -/
++def root (uf : UnionFind) (x : Nat) : Nat := go uf.size x where
++  go : Nat → Nat → Nat
++  | 0, x => x
++  | fuel + 1, x =>
++    let p := uf.parent[x]?.getD x
++    if p == x then x else go fuel p
++
++/-- The root of `x`, pointing every node on the way directly at it. -/
++def find (uf : UnionFind) (x : Nat) : UnionFind × Nat :=
++  let r := uf.root x
++  (compress uf r uf.size x, r)
++where
++  compress (uf : UnionFind) (r : Nat) : Nat → Nat → UnionFind
++  | 0, _ => uf
++  | fuel + 1, x =>
++    let p := uf.parent[x]?.getD x
++    if p == x then uf
++    else compress { uf with parent := uf.parent.set! x r } r fuel p
++
++def union (uf : UnionFind) (x y : Nat) : UnionFind :=
++  if x < uf.size && y < uf.size then
++    let (uf, rx) := uf.find x
++    let (uf, ry) := uf.find y
++    if rx == ry then uf
++    else
++      let kx := uf.rank[rx]!; let ky := uf.rank[ry]!
++      if kx < ky then { uf with parent := uf.parent.set! rx ry }
++      else if ky < kx then { uf with parent := uf.parent.set! ry rx }
++      else { parent := uf.parent.set! ry rx, rank := uf.rank.set! rx (kx + 1) }
++  else uf
++
++end UnionFind
++end Lean4Lean
 diff --git a/Lean4Lean/TypeChecker.lean b/Lean4Lean/TypeChecker.lean
 index 748a797..3ddd9b1 100644
 --- a/Lean4Lean/TypeChecker.lean
@@ -14,16 +353,44 @@ index 748a797..3ddd9b1 100644
      throw <| .other s!"lean4lean does not support 'reduceNat {c}' reduction"
    return none
  
+diff --git a/lake-manifest.json b/lake-manifest.json
+index 3679dc7..bac1598 100644
+--- a/lake-manifest.json
++++ b/lake-manifest.json
+@@ -1,16 +1,6 @@
+-{"version": "1.2.0",
++{"version": "1.3.0",
+  "packagesDir": ".lake/packages",
+- "packages":
+- [{"url": "https://github.com/leanprover-community/batteries",
+-   "type": "git",
+-   "subDir": null,
+-   "scope": "",
+-   "rev": "76e1c118b0700b4ceafe99532e887d6431625e1a",
+-   "name": "batteries",
+-   "manifestFile": "lake-manifest.json",
+-   "inputRev": "v4.33.0-rc2",
+-   "inherited": false,
+-   "configFile": "lakefile.toml"}],
++ "packages": [],
+  "name": "lean4lean",
+  "lakeDir": ".lake",
+  "fixedToolchain": false}
 diff --git a/lakefile.toml b/lakefile.toml
-index e572d41..b8da16d 100644
+index e572d41..99f537f 100644
 --- a/lakefile.toml
 +++ b/lakefile.toml
-@@ -4,7 +4,7 @@ defaultTargets = ["Lean4Lean", "lean4lean", "Lean4Lean.Theory", "Lean4Lean.Verif
- [[require]]
- name = "batteries"
- git = "https://github.com/leanprover-community/batteries"
+@@ -1,10 +1,7 @@
+ name = "lean4lean"
+-defaultTargets = ["Lean4Lean", "lean4lean", "Lean4Lean.Theory", "Lean4Lean.Verify"]
+-
+-[[require]]
+-name = "batteries"
+-git = "https://github.com/leanprover-community/batteries"
 -rev = "v4.33.0-rc2"
-+rev = "v4.35.0-rc4"
++# IDEIL: the Batteries requirement is dropped; `Lean4Lean` and `lean4lean` build without it.
++# `Lean4Lean.Theory`/`Lean4Lean.Verify`/`Lean4Lean.Tests` still import Batteries and do not build here.
++defaultTargets = ["Lean4Lean", "lean4lean"]
  
  [[lean_lib]]
  name = "Lean4Lean"

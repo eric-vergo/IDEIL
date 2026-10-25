@@ -198,7 +198,12 @@ class _EngineUI:
         a = self.app(self.fixture("ok.lean"), cols=120)
         self.idle(a)
         a.send_keys("<C-s>")
-        a.wait_for(r"check: pending")
+        # WP-07 replaced the placeholder: the embedded engine runs con-leche
+        # (pending/running flash by within a poll), the external one has no check
+        if self.ENGINE == "external":
+            a.wait_for(r"check: n/a \(external\)")
+        else:
+            a.wait_for(r"check: (pending|running|con-leche ✓)")
 
 
 class EmbeddedEngineUI(_EngineUI, unittest.TestCase):
