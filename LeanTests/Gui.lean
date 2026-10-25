@@ -221,6 +221,20 @@ def main : IO UInt32 := do
   let wp := plan none ((Screen.blank 4 1).putStr 0 1 "漢" red)
   check r "wide glyph plan order" (wp.toList.take 4 ==
     [.run 0 0 " " {}, .run 2 0 " " red, .run 1 0 "漢" red, .run 3 0 " " {}]) s!"{repr wp}"
+  -- WP2-P2b: `\alpha` typed through the loop: underlined while pending, `α` afterwards
+  let ar ← Stub.new 60 12
+  let ab := Stub.backend ar
+  ar.keys.set ("\\alp".toList.map Key.char).toArray
+  let some sa ← step ab {} { st := stateOf "" 60 12 } | check r "abbrev step" false; return 1
+  let log ← Stub.take ar
+  check r "loop: pending abbreviation underlined" ((runs log).any fun l =>
+    (l.splitOn "alp\" fg=").length > 1 && (l.splitOn "underline").length > 1) s!"{runs log}"
+  ar.keys.set ("ha".toList.map Key.char).toArray
+  let some sa ← step ab {} sa | check r "abbrev step 2" false; return 1
+  let log ← Stub.take ar
+  check r "loop: \\alpha becomes α, no underline" (sa.st.buf.lines == #["α"] &&
+    ((runs log).any fun l => (l.splitOn "\"α").length > 1) &&
+    !((runs log).any fun l => (l.splitOn "underline").length > 1)) s!"{runs log}"
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

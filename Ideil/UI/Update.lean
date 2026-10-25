@@ -184,7 +184,7 @@ def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
       | _ => dispatchKey { s with mode := .normal, message := "" } k m
     | .help => s.helpKey k
     | .normal => dispatchKey { s with message := "" } k m
-  (s'.normalizeFocus.findRefresh.ensureVisible, cmds)
+  (s'.normalizeFocus.findRefresh.ensureVisible.dropStaleAbbrev, cmds)  -- P4 findRefresh, P2b dropStaleAbbrev
 
 /-- The key reducer without modifiers (older tests and callers). -/
 def updateKey (s : State) (k : Key) : State × Array Cmd := s.keyEvent k {}
@@ -201,11 +201,11 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
   | .resize cols rows => (s.resize cols rows, #[.redraw])
   | .tick now => ({ s with nowMs := now }, #[])
   | .mouse m =>
-    -- P4: the find bar and the panel's tabs / rows first
+    -- P4: the find bar and the panel's tabs / rows first; P2b: drop a stale pending abbreviation
     let s := s.findBlur m
     match s.p4Mouse m with
-    | some r => r
-    | none => let (s', c) := s.mouseEvent m; (s'.findRefresh, c)
+    | some (s', c) => (s'.dropStaleAbbrev, c)
+    | none => let (s', c) := s.mouseEvent m; (s'.findRefresh.dropStaleAbbrev, c)
   | .focus _ | .app _ => (s, #[])
 
 /-- The reducer on events (`updateCore`), plus `Cmd.setTitle` whenever the title

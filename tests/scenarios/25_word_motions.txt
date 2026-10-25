@@ -1,0 +1,24 @@
+# WP2-P2b: word motions and word deletion treat `h₁` and `α'` as one word (Lean identifiers);
+# Alt-Backspace / Alt-D (ESC DEL / ESC d) delete a word, each its own undo step.
+write $TMP/w.lean have h₁ : α' := foo.bar\n
+open $TMP/w.lean
+key End
+expect_row -1 Ln 1, Col 24
+key Home C-Right
+expect_row -1 Ln 1, Col 5
+key C-Right
+expect_row -1 Ln 1, Col 8
+key C-Right C-Right
+expect_row -1 Ln 1, Col 13
+key A-BS
+expect_row 0 ^   1  have h₁ :  := foo\.bar$
+expect_row -1 Ln 1, Col 11
+key A-b
+expect_row -1 Ln 1, Col 9
+key A-d
+expect_row 0 ^   1  have h₁   := foo\.bar$
+expect_row -1 Ln 1, Col 9
+key C-Left
+expect_row -1 Ln 1, Col 6
+key C-z
+expect_row 0 ^   1  have h₁ :  := foo\.bar$

@@ -1,0 +1,32 @@
+# WP2-P2b: Enter keeps the indent and adds two after an opener (`by`, `:=`, ...); Backspace in
+# the indent goes back to the previous 2-column stop; Tab there goes to the next stop; a line
+# with no opener keeps indent 0; Enter inside a line re-indents the split-off part.
+open $TMP/i.lean
+type theorem t (h₁ : True) : True := by<Enter>
+expect_row -1 Ln 2, Col 3
+type exact h₁<Enter>
+expect_row 1 ^   2    exact h₁$
+expect_row -1 Ln 3, Col 3
+key BS
+expect_row -1 Ln 3, Col 1
+type def x := 1<Enter>
+expect_row -1 Ln 4, Col 1
+type example : Nat :=<Enter>
+expect_row -1 Ln 5, Col 3
+key Tab
+expect_row -1 Ln 5, Col 5
+key BS
+expect_row -1 Ln 5, Col 3
+type 0
+expect_row 4 ^   5    0$
+key Up Up Up End Left Left
+expect_row -1 Ln 2, Col 9
+key Enter
+expect_row 1 ^   2    exact$
+expect_row 2 ^   3    h₁$
+expect_row -1 Ln 3, Col 3
+key C-z
+expect_row 1 ^   2    exact h₁$
+key C-s
+expect Saved
+assert_file $TMP/i.lean theorem t (h₁ : True) : True := by\n  exact h₁\ndef x := 1\nexample : Nat :=\n  0\n
