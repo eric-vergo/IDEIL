@@ -69,3 +69,18 @@ lean_lib IdeilSys where
 lean_exe «rt-test» where
   srcDir := "rt-test"
   root := `RtTest
+
+/-! WP-12 (Step 4 native slice): scalar-only `Lean.IR` decls lowered to arm64 machine code and
+written as a relocatable Mach-O object from Lean. Not default targets: `native-test/run.sh`
+builds them explicitly. -/
+lean_lib IdeilNative where
+  roots := #[`IdeilNative]
+
+/-- The 20-function scalar corpus; its C-backend objects are the oracle for `ideil-native`. -/
+lean_lib Corpus where
+  srcDir := "native-test"
+  roots := #[`Corpus]
+
+lean_exe «ideil-native» where
+  root := `IdeilNative.Main
+  supportInterpreter := true
