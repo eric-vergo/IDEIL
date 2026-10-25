@@ -17,7 +17,10 @@ if [ "$OS" = "Darwin" ]; then
   elan default "leanprover/lean4:v$VER"
   # lean-toolchain in the repo pins the version; elan picks it up automatically.
   command -v node >/dev/null 2>&1 || { echo "install Node 22 (brew install node@22)"; exit 1; }
-  python3 -m pip install -q --user pexpect pyte || pip3 install -q pexpect pyte
+  # system Python accepts --user; Homebrew's Python (PEP 668) needs --break-system-packages too
+  python3 -m pip install -q --user pexpect pyte \
+    || python3 -m pip install -q --user --break-system-packages pexpect pyte \
+    || pip3 install -q pexpect pyte
 else
   DEST=/opt/lean
   mkdir -p "$DEST"
