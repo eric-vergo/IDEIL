@@ -14,6 +14,7 @@ Resume protocol for a fresh session: read this file, then `docs/status/WP-*.md`,
 - Full suites green on the merged tree: qa.sh PASS (119 s), kernel 7/7, engine 56/56.
 - HANDOFF: the cloud session stops here; the Mac CLI session continues with WP-05 and WP-08 (see docs/HANDOFF.md, docs/PREFLIGHT.md).
 - Test conventions: scenario files and stress tests run with IDEIL_ENGINE=off unless a scenario sets `env IDEIL_ENGINE=...`; engine-dependent tests live in test_engine_ui.py and test_kernel.py.
+- Mac night (started 2026-10-24 23:02 EDT, user said go): orchestrator is this CLI session; heartbeat = session cron at :13/:53. Slot A: WP-05 Lake project awareness (dispatched 23:02, box ends 00:32). Slot B: WP-08 fix round 1 (dispatched 23:02, box ends 00:32). Worktree agents symlink vendor/lean4lean and tests/harness/node_modules from the main checkout (both untracked). raylib 6.2 installed via brew for WP-14. `lake setup-file` exists in Lake 5.0 (hidden command); its JSON is `{"dynlibs":[], "importArts": {module: [[olean paths]]}}`, not the old `paths.oleanPath` shape.
 - Mac session (2026-10-24): bootstrap + preflight on the Apple Silicon laptop; macOS snags fixed (see docs/PREFLIGHT.md §4). Build, 39 unit, 56 engine green; Mathlib v4.35.0 cache at /tmp/ideil-preflight-mathlib. Orchestration tools checked: Opus worktree subagent, session cron for the heartbeat, harness screenshot, 20 s monkey. No work package started yet.
 
 ## WP-07 pre-work (orchestrator, while slots busy)
@@ -32,6 +33,7 @@ See docs/decisions/.
 - WP-03 merged; WP-07 dispatched.
 - WP-04 merged; WP-06 dispatched.
 - WP-07 merged; WP-06 merged; cloud session wound down for laptop handoff.
+- Mac: setup + preflight green (f9600d2, 434ac1f); WP-05 and WP-08 dispatched 23:02 EDT.
 
 ## Orchestrator smoke notes (after WP-03 merge)
 
