@@ -173,6 +173,26 @@ def goalsLines : Option Engine.Goals → Array String
       (if acc.isEmpty then acc else acc.push "") ++ (goal.splitOn "\n").toArray
     if g.isTermGoal then #["expected type:"] ++ body else body
 
+-- P5 begin
+/-- Structured goals → the infoview's UI mirror (no `Lean.*` on the UI side). -/
+def uiGoalsOf (g : Engine.StructuredGoals) : UIGoals where
+  goals := g.goals.map fun x => {
+    userName? := x.userName?, type := x.type, goalPrefix := x.goalPrefix,
+    isInserted := x.isInserted, isRemoved := x.isRemoved,
+    hyps := x.hyps.map fun h => {
+      names := h.names, type := h.type, value? := h.value?, isInstance := h.isInstance,
+      isInserted := h.isInserted, isRemoved := h.isRemoved } }
+  isTermGoal := g.isTermGoal
+
+/-- Plain `goalsAt` text (external engine) → one plain pseudo-goal per goal string (`hyps :=
+#[]`, `goalPrefix := ""`: the text is shown as it is); `none` → nothing at the cursor. -/
+def plainGoalsOf : Option Engine.Goals → UIGoals
+  | none => { note? := some "No goals at cursor" }
+  | some g => {
+      goals := g.goals.map fun t => { type := t, goalPrefix := "" }
+      isTermGoal := g.isTermGoal }
+-- P5 end
+
 private def firstLine (s : String) : String :=
   match s.splitOn "\n" with
   | l :: _ => l
@@ -191,7 +211,8 @@ structure Shared where
   each new version or restart. -/
   opEpoch : IO.Ref Nat
   goalsBusy : IO.Ref Bool
-  goalsAnswer : IO.Ref (Option (Nat × Option Engine.Goals))
+  /-- Last goals answer, already converted for the infoview (P5), with its request id. -/
+  goalsAnswer : IO.Ref (Option (Nat × UIGoals))
   checkBusy : IO.Ref Bool
   /-- Label of the last finished check, taken by `poll`. -/
   checkAnswer : IO.Ref (Option String)
@@ -240,7 +261,11 @@ structure Local where
   armed : Bool := true
   restartAt : Option Nat := none
   goalsReq : Nat := 0
-  goalsKey : Option (Pos × Nat) := none
+  /-- (position, op epoch, width) of the last goals request (P5: the position is the pinned
+  one when the infoview is pinned). -/
+  goalsKey : Option (Pos × Nat × Nat) := none
+  /-- `IDEIL_INFOVIEW_AUTO=off` disables auto-show (read once; `none` until then). -/
+  autoShow? : Option Bool := none
   /-- A check is due on the next idle poll (Ctrl-S, or the one after open). -/
   checkWanted : Bool := false
   /-- The automatic check after open has been decided. -/
@@ -486,14 +511,20 @@ def onQuit (br : Bridge) : IO Unit := do
   if let some e ← br.sh.engine.get then
     e.shutdown
 
-private def startGoals (br : Bridge) (eng : Engine.Engine) (id : Nat) (p : Pos) : IO Unit := do
+/-- Goals at `p` for the infoview: `goalsStructuredAt` at `width`, falling back to the plain
+`goalsAt` text when it answers `none` (external engine, or nothing at the position). -/
+private def startGoals (br : Bridge) (eng : Engine.Engine) (id : Nat) (p : Pos) (width : Nat) :
+    IO Unit := do
   br.sh.goalsBusy.set true
   let _ ← IO.asTask (prio := .dedicated) do
     try
-      let g ← eng.goalsAt ⟨p.line, p.col⟩
+      let ep : Engine.Pos := ⟨p.line, p.col⟩
+      let g ← match ← eng.goalsStructuredAt ep width with
+        | some g => pure (uiGoalsOf g)
+        | none => do pure (plainGoalsOf (← eng.goalsAt ep))
       br.sh.goalsAnswer.set (some (id, g))
     catch _ =>
-      br.sh.goalsAnswer.set (some (id, none))
+      br.sh.goalsAnswer.set (some (id, plainGoalsOf none))
     finally
       br.sh.goalsBusy.set false
 
@@ -535,7 +566,8 @@ def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdat
   let why := if s.readOnly then "read-only" else "unreadable"
   return #[{ path := some loc.path, engineLabel := some s!"engine: - ({why})",
              kernelLabel := some "kernel: -", checkLabel := some "check: -", diagnostics := some #[],
-             goalsText := some #[s!"({why} file; no engine)"] }]
+             goalsText := some #[s!"({why} file; no engine)"],
+             goals := some ({ note? := some s!"({why} file; no engine)" }, s.buf.cur) }]
 
 def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let now ← IO.monoMsNow
@@ -583,6 +615,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let busy := opBusy || switching || loc.pending.isSome || (st?.map (·.busy)).getD false
   if busy && !loc.wasBusy then
     loc := { loc with busySinceMs := now }
+    -- P5: the infoview shows `(updating…)` until fresh goals arrive
+    out := { out with infoStale := some true }
     -- lean4lean errors belong to the previous version
     if !loc.kernelDiags.isEmpty then
       loc := { loc with kernelDiags := #[] }
@@ -678,19 +712,32 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         let importErr := loc.lastDiags.any fun d => d.severity == .error && d.range.start.line == 0
         if (loc.projectWarning || importErr) && eng?.isSome && loc.restartAt.isNone then
           loc := { loc with projectWarning := false, restartAt := some now }
-  -- 5. goals: accept a fresh answer, then ask again if the key moved
-  let key := (s.buf.cur, ← br.sh.opEpoch.get)
+  -- 5. goals (P5): accept a fresh answer, then ask again if the key moved. The position is
+  -- the pinned one when the infoview is pinned; the width is the infoview's hypothesis width.
+  -- While the pane is hidden goals are still asked for until the document's auto-show fired.
+  let gpos := s.cur.info.pinned.getD s.buf.cur
+  let gwidth := max 20 (s.infoWidth - 6)
+  let key := (gpos, ← br.sh.opEpoch.get, gwidth)
   if let some (id, g) ← br.sh.goalsAnswer.swap none then
     if id == loc.goalsReq && loc.goalsKey == some key && !busy then
-      out := { out with goalsText := some (goalsLines g) }
+      out := { out with goals := some (g, gpos) }
+  let autoShow ← match loc.autoShow? with
+    | some b => pure b
+    | none => do
+      let b := (← IO.getEnv "IDEIL_INFOVIEW_AUTO") != some "off"
+      loc := { loc with autoShow? := some b }
+      pure b
+  let wanted := s.showGoals ||
+    (autoShow && !s.cur.info.autoShown && Layout.infoFits s.prefs s.cols)
   if let some eng := eng? then
-    if s.showGoals && !busy && err.isNone && loc.goalsKey != some key
+    if wanted && !busy && err.isNone && loc.goalsKey != some key
         && !(← br.sh.goalsBusy.get) then
       let id := loc.goalsReq + 1
       loc := { loc with goalsReq := id, goalsKey := some key }
-      startGoals br eng id s.buf.cur
+      startGoals br eng id gpos gwidth
   br.loc.set loc
   let empty := out.engineLabel.isNone && out.diagnostics.isNone && out.goalsText.isNone &&
+    out.goals.isNone && out.infoStale.isNone &&
     out.message.isNone && out.kernelLabel.isNone && out.checkLabel.isNone && out.build.isNone &&
     out.semTokens.isNone
   -- the document these answers are for: the reducer drops doc-level fields for another tab

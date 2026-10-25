@@ -111,6 +111,9 @@ def main : IO UInt32 := do
   lr.keys.set #[.fn 9]
   let some sh ← step lb {} sh | check r "loop goals" false; return 1
   check r "loop: F9 toggles goals" sh.st.showGoals
+  let log ← Stub.take lr
+  check r "loop: F9 shows the infoview's Tactic state" ((runs log).any fun l =>
+    (l.splitOn "Tactic state").length > 1) s!"{log}"
   -- WP2-P1: F1 draws the palette box, typing filters, Enter runs the command
   let _ ← Stub.take lr
   lr.keys.set #[.fn 1]
@@ -141,6 +144,19 @@ def main : IO UInt32 := do
   lr.keys.set #[.ctrl 'q', .ctrl 'q']
   let quit ← step lb {} sh
   check r "loop: quit (dirty buffer, confirmed)" quit.isNone
+  -- WP2-P5: in the focused infoview, Down then Enter collapses the first goal
+  let ir ← Stub.new 80 20
+  let ib := Stub.backend ir
+  let hp : UIHyp := { names := #["hp"], type := "p" }
+  let g : UIGoals := { goals := #[{ userName? := some "left", type := "p", hyps := #[hp] }] }
+  let s0 := ((stateOf "theorem t : p := by\n  exact hp\n" 80 20).applyEngineUpdate
+    { goals := some (g, ⟨1, 2⟩) })
+  ir.keys.set #[.fn 6, .down, .enter]
+  let some sh ← step ib {} { st := s0 } | check r "infoview step" false; return 1
+  let log ← Stub.take ir
+  check r "infoview: auto-shown, Enter collapses the goal" (sh.st.showGoals &&
+    sh.st.cur.info.isCollapsed (.goal 0) &&
+    (runs log).any fun l => (l.splitOn "▸").length > 1) s!"{log}"
   -- 7. WP2-A: modifiers, mouse, resize/close events, platform calls
   let evs := Keys.decodeEvents #[263 ||| Keys.shiftBit, 262 ||| Keys.altBit, ch 'x' ||| Keys.altBit]
   check r "key mods" (evs == #[.key .left { shift := true }, .key .right { alt := true }, .key (.char 'x')])

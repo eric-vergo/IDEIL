@@ -14,7 +14,7 @@ expect_row 7 ^5001  def last : Nat := 5000$
 resize 160 50
 expect_row -1 ^IDEIL  .*Ln 5001, Col 23
 expect def last : Nat := 5000
-expect_not \| Goals
+expect_not \| Infoview
 key C-l
 expect_row -1 ^IDEIL  .*Ln 5001, Col 23
 key C-Home

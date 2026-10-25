@@ -205,7 +205,7 @@ private def panelView (s : State) : Nat × Nat :=
 /-- Scroll pane `p` with `f cur max` giving the new first row. -/
 def scrollPaneBy (s : State) (p : Focus) (f : Nat → Nat → Nat) : State :=
   match p with
-  | .infoview => { s with infoScroll := f s.infoScroll s.infoMaxScroll }
+  | .infoview => s.setInfo (s.infoState.scrollBy s.infoWidth s.infoBodyRows f)
   -- placeholder pane: nothing to scroll yet (P6 fills the tree)
   | .sidebar => { s with sidebar := { s.sidebar with scroll := f s.sidebar.scroll 0 } }
   | .panel =>
@@ -244,6 +244,11 @@ def paneKey (normalKey : State → Key → State × Array Cmd) (s : State) (k : 
     State × Array Cmd :=
   let p := s.focus
   let pg : Int := Int.ofNat (s.panePage p)
+  -- P5: in the infoview the movement keys move its selected row; Enter toggles the section
+  -- or goal on it
+  let infoKey := p == .infoview && [Key.up, .down, .pageUp, .pageDown, .home, .ctrlHome, .endKey,
+    .ctrlEnd, .enter].contains k
+  if infoKey then (s.setInfo (s.infoState.update k s.infoWidth s.infoBodyRows), #[]) else
   match k with
   | .esc => ({ s with focus := .editor }, #[])
   | .up => (s.scrollPaneBy p (stepBy (-1)), #[])
