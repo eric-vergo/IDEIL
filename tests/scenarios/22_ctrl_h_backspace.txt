@@ -1,0 +1,9 @@
+# WP2-P1 (QA2-08): byte 0x08 (Ctrl-H, and Backspace in some terminals) is Backspace.
+write $TMP/h.lean \n
+open $TMP/h.lean
+type ab
+expect_row 0 ^   1  ab$
+raw \x08
+expect_row 0 ^   1  a$
+expect_row -1 Ln 1, Col 2
+expect_not IDEIL keys

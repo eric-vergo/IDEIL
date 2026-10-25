@@ -125,7 +125,7 @@ class _EngineUI:
     def test_goals_pane(self):
         a = self.app(self.fixture("ok.lean"))
         self.idle(a)
-        a.send_keys("<C-g>")
+        a.send_keys("<F9>")
         a.wait_for(r"\| Goals")
         # after `constructor` (end of line 2): two goals
         a.send_keys("<Down><End>")

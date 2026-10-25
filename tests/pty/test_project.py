@@ -102,7 +102,7 @@ class _Project:
         for bad in ("unknown", "Unknown", "not found", "error"):
             self.assertNotIn(bad, a.row(MSG_ROW))
         # goals inside the `by` block: line 8 is `  exact double_eq m`
-        a.send_keys("<C-g><Down>" * 1)
+        a.send_keys("<F9><Down>" * 1)
         a.send_keys("<Down>" * 6 + "<End>")
         a.wait_for(r"Ln 8, Col 20")
         a.send_keys("<Home><Right><Right>")
@@ -116,7 +116,7 @@ class _Project:
         a.wait_until(lambda x: x.cell(5, MARK_COL).data == "E", "error marker on line 6", 40)
         log("%s: open Bad.lean to first diagnostic %.2f s" % (self.ENGINE, time.time() - t0))
         self.idle(a)
-        a.send_keys("<C-b>")
+        a.send_keys("<F7>")
         # streamed: the panel header while running, then the exit line
         a.wait_for(r"Build: (running|exit)", timeout=10)
         t = a.wait_for(r"Build: exit 1 in \d+\.\d s, 1 error", timeout=60)
@@ -134,7 +134,7 @@ class _Project:
     def test_build_error_in_other_file(self):
         a = self.app(os.path.join(self.built, "Lakeproj", "B.lean"))
         self.idle(a)
-        a.send_keys("<C-b>")
+        a.send_keys("<F7>")
         a.wait_for(r"Build: exit 1 in", timeout=60)
         a.send_keys("<F8>")
         a.wait_for(r"build 1/1: Lakeproj/Bad\.lean:6:8")
@@ -148,9 +148,9 @@ class _Project:
         a = self.app(os.path.join(root, "Lakeproj", "B.lean"))
         if self.ENGINE == "embedded":
             # embedded: Lake is asked with --no-build, so the user is told to build
-            a.wait_for(r"run build \(Ctrl-B\)", timeout=40)
+            a.wait_for(r"run build \(F7\)", timeout=40)
             self.idle(a)
-            a.send_keys("<C-b>")
+            a.send_keys("<F7>")
             a.wait_for(r"Build: exit 1 in", timeout=60)
         # after the build (embedded: auto restart) or the server's own setup-file
         # (external), the import resolves
@@ -180,7 +180,7 @@ class _Project:
             f.write("theorem t : 1 = 1 := rfl\n")
         a = self.app(p)
         self.idle(a)
-        a.send_keys("<C-b>")
+        a.send_keys("<F7>")
         a.wait_for(r"not in a Lake project")
 
 

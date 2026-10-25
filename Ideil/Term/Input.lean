@@ -24,7 +24,8 @@ inductive Key where
   | ctrlHome | ctrlEnd
   /-- Function key `F<n>`. -/
   | fn (n : Nat)
-  /-- Ctrl + lowercase letter (`'a'`..`'z'`), except Tab/Enter which have their own keys. -/
+  /-- Ctrl + lowercase letter (`'a'`..`'z'`), except Tab/Enter/Backspace (0x08) which have
+  their own keys; also `' '` (Ctrl-Space, 0x00), `']'` (0x1d) and `'/'` (0x1f). -/
   | ctrl (c : Char)
   | esc
   | paste (text : String)
@@ -196,13 +197,22 @@ def decodeOneEv (force : Bool) : List UInt8 → StepEv
     | 0x4f :: b :: after => .ev (.key (ss3Key b)) after
     | [0x4f] => if force then .ev (.key .esc) rest else .incomplete
     -- Alt+printable arrives as ESC + char (the pty harness pauses after a bare Esc)
+    -- Alt-Backspace and Alt-Enter (WP2-P1)
+    | 0x7f :: after => .ev (.key .backspace { alt := true }) after
+    | 0x0d :: after => .ev (.key .enter { alt := true }) after
     | b :: after =>
       if b ≥ 0x20 && b ≤ 0x7e then .ev (.key (.char (Char.ofNat b.toNat)) { alt := true }) after
       else .ev (.key .esc) rest
   | b :: rest =>
     if b == 0x0d || b == 0x0a then .ev (.key .enter) rest
     else if b == 0x09 then .ev (.key .tab) rest
-    else if b == 0x7f then .ev (.key .backspace) rest
+    -- 0x08 is what many terminals send for Backspace / Ctrl-Backspace (QA2-08); Ctrl-H is
+    -- not a key of its own in the terminal (docs/decisions/WP2-P1-ctrl-h.md)
+    else if b == 0x7f || b == 0x08 then .ev (.key .backspace) rest
+    -- Ctrl-Space, Ctrl-], Ctrl-/ (also Ctrl-- and Ctrl-_) (WP2-P1 key map)
+    else if b == 0x00 then .ev (.key (.ctrl ' ')) rest
+    else if b == 0x1d then .ev (.key (.ctrl ']')) rest
+    else if b == 0x1f then .ev (.key (.ctrl '/')) rest
     else if b ≥ 0x01 && b ≤ 0x1a then .ev (.key (.ctrl (Char.ofNat (b.toNat + 0x60)))) rest
     else if b < 0x20 then .ev (.key .unknown) rest
     else

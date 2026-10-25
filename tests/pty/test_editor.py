@@ -146,27 +146,30 @@ class EditorTest(unittest.TestCase):
         self.assertEqual(self.text_rows(a, 1), ["abdc"])
 
     def test_help_overlay(self):
+        # WP2-P1: F1 opens the palette; the key reference is its "Help: Key Reference" entry
         a = self.app(os.path.join(FIXTURES, "ok.lean"))
         a.send_keys("<F1>")
+        a.wait_for(r"IDEIL commands")
+        a.send_keys("key ref<Enter>")
         a.wait_for(r"IDEIL keys")
-        a.wait_for(r"Ctrl-S +save")
+        a.wait_for(r"Ctrl-S +File: Save")
         a.send_keys("<Esc>")
         a.wait_for_not(r"IDEIL keys")
-        a.send_keys("<C-h>")
-        a.wait_for(r"IDEIL keys")
-        a.send_keys("<C-h>")
-        a.wait_for_not(r"IDEIL keys")
+        a.send_keys("<F1>")
+        a.wait_for(r"IDEIL commands")
+        a.send_keys("<F1>")
+        a.wait_for_not(r"IDEIL commands")
 
     def test_goals_pane_and_paste(self):
         path = os.path.join(self.tmp, "p.lean")
         a = self.app(path)
-        a.send_keys("<C-g>")
+        a.send_keys("<F9>")
         a.wait_for(r"\| Goals")
         self.assertIn("(no goals)", a.text())
         a.send_keys("\x1b[200~theorem t :\r\n  True := trivial\x1b[201~")
         a.wait_for(r"Ln 2, Col 18")
         self.assertEqual(self.text_rows(a, 2)[1][:16], "  True := trivia")
-        a.send_keys("<C-g>")
+        a.send_keys("<F9>")
         a.wait_for_not(r"Goals")
         self.assertEqual(self.text_rows(a, 2), ["theorem t :", "  True := trivial"])
 

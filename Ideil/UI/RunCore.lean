@@ -1,0 +1,101 @@
+import Ideil.UI.Reduce
+import Ideil.UI.KeyMap
+
+/-!
+# Core command handlers (WP2-P1)
+
+`RunCore.handle c s` runs the commands whose behaviour exists today (save, quit, undo, tabs,
+clipboard, build, the goals pane, the quick-pick boxes, ...) and returns `none` for the rest,
+which `Command.run` (`Ideil/UI/Run.lean`) then offers to the later packages' handlers before
+answering "Not available yet".
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core Ideil.Term
+
+namespace State
+
+/-- Quick-open items: the open documents (P6 adds the workspace scan). -/
+def openFileItems (s : State) : Array PickItem :=
+  s.docs.zipIdx.map fun (d, i) =>
+    { label := d.tabName ++ (if d.doc.dirty then "*" else ""), detail := d.doc.displayName,
+      action := .tab i }
+
+/-- Open a quick pick in `mode` (`quickOpen`: Ctrl-P's prefix switching) with `query`. -/
+def openQuickPick (s : State) (mode : QuickPick.Mode) (quickOpen : Bool := false)
+    (query : String := "") : State :=
+  let preview := match mode with | .line => true | _ => quickOpen
+  let q : QuickPickState := {
+    mode, quickOpen, query, files := s.openFileItems, lineCount := s.buf.lineCount,
+    curLine := s.buf.cur.line, previewOrigin? := if preview then some s.buf.cur else none }
+  { s with overlay := some (.quickPick q.refresh), mode := .normal, chord? := none }
+
+/-- Today's goals pane toggle (F9; Ctrl-G before WP2-P1). -/
+def toggleInfoview (s : State) : State × Array Cmd :=
+  let s' := s.setShowGoals !s.showGoals
+  let message := if s'.showGoals && !s'.goalsVisible then
+    s!"Goals pane needs a window at least {s'.goalsMinCols} columns wide (now {s.cols})"
+    else ""
+  ({ s' with message }, #[.redraw])
+
+/-- Change the sidebar width by `d` columns; with the sidebar hidden, Ctrl-Shift-Left/Right
+keep WP2-C's word selection instead. -/
+def sidebarWidthBy (s : State) (d : Int) (word : Buffer → Buffer) : State × Array Cmd :=
+  if (layout s).sidebar.w == 0 then
+    if s.focus == .editor then s.moveSel true word else (s, #[])
+  else
+    let w := max Layout.minSidebarWidth (Int.toNat (Int.ofNat s.prefs.sidebarWidth + d))
+    ({ s with prefs := { s.prefs with sidebarWidth := w } }, #[.redraw])
+
+/-- Delete from the cursor to the word boundary `f` gives (Alt-Backspace / Alt-D), or the
+selection. -/
+def deleteWord (s : State) (f : Buffer → Buffer) : State × Array Cmd :=
+  s.editDelete fun b => b.deleteRange (f b).cur b.cur
+
+end State
+
+namespace RunCore
+
+/-- The core handlers; `none`: not implemented here. -/
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c with
+  | .save => some (if s.readOnly then ({ s with message := State.readOnlyMessage }, #[]) else (s, #[.save]))
+  | .saveAll => some (s, #[.saveAll])
+  | .quit =>
+    some (if s.anyDirty then ({ s with mode := .confirmQuit, message := quitPrompt }, #[]) else (s, #[.quit]))
+  | .undo => some s.doUndo
+  | .redo => some s.doRedo
+  | .redraw => some (s, #[.redraw])
+  | .restartEngine => some ({ s with message := "Restarting engine" }, #[.restartEngine])
+  | .build => some ({ s with message := "Building (lake build)" }, #[.build])
+  | .cut => some (s.copySel true)
+  | .copy => some (s.copySel false)
+  | .paste =>
+    some (if s.readOnly then ({ s with message := State.readOnlyMessage }, #[]) else (s, #[.requestPaste]))
+  | .selectAll => some (s.selectAll, #[])
+  | .gotoLine => some (s.openQuickPick .line, #[])
+  | .palette => some (s.openQuickPick .commands, #[])
+  | .quickOpen => some (s.openQuickPick .files true, #[])
+  | .outline => some (s.openQuickPick .files true "@", #[])
+  | .help => some ({ s with mode := .help, helpScroll := 0, overlay := none }, #[])
+  | .wordLeft => some (s.move (·.wordLeft))
+  | .wordRight => some (s.move (·.wordRight))
+  | .deleteWordLeft => some (s.deleteWord (·.wordLeft))
+  | .deleteWordRight => some (s.deleteWord (·.wordRight))
+  -- P4 replaces this with diagnostics by position; today: the next build error
+  | .nextDiag => some s.nextBuildError
+  | .toggleSidebar => some s.toggleSidebar
+  | .focusNext => some (s.cycleFocus true, #[])
+  | .focusPrev => some (s.cycleFocus false, #[])
+  | .toggleInfoview => some s.toggleInfoview
+  | .closeTab => some (s.closeTab s.active)
+  | .nextTab => some s.nextTab
+  | .prevTab => some s.prevTab
+  | .sidebarNarrower => some (s.sidebarWidthBy (-2) (·.wordLeft))
+  | .sidebarWider => some (s.sidebarWidthBy 2 (·.wordRight))
+  | _ => none
+
+end RunCore
+
+end Ideil.UI

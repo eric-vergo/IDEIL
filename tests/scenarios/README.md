@@ -24,6 +24,8 @@ where noted.
 | `paste <text>` | bracketed paste, escapes decoded |
 | `expect <regex>` / `expect_not <regex>` | wait until the whole screen matches / stops matching (Python `re`) |
 | `expect_row <n> <regex>` | wait until row n (negative = from the bottom, -1 = status bar) matches; trailing blanks stripped, so `$` works |
+| `expect_cell <row> <col> <attr>=<value>...` | wait until the cell has every attribute (pyte names: `data fg bg bold underscore reverse italics`; colours as pyte names them, e.g. `fg=red`, `bg=default`; booleans `true/false`; `data` escapes decoded, `data=\s` is a space) |
+| `expect_cell_re <row> <regex> <attr>=<value>...` | the same for the cell where the first match of `<regex>` (one word, `\s` for spaces) starts in the row |
 | `resize <cols> <rows>` | resize, then wait 400 ms (one app tick, so the next resize is seen separately) |
 | `shot <name>` | text dump to `tests/pty/shots/<name>.txt` (PNG screenshots: `tests/harness`) |
 | `assert_file <path> <content>` | exact file bytes (UTF-8), escapes decoded, retried until `timeout` |
@@ -40,3 +42,11 @@ Writing robust steps:
 - Wide characters (CJK, emoji) take two cells in both the app and pyte, which joins the empty
   continuation cell away, so a row reads as the plain text: `expect_row 0 ^   1  -- 漢字$`.
   `Col` in the status bar counts codepoints, not cells (see `14_wide_chars.txt`).
+
+Key names for `key` and `<Name>` tokens in `type` (`tests/pty/harness_py.py` `KEYS`):
+`Enter Tab BS Backspace Del Space Esc Up Down Left Right Home End PgUp PgDn F1`..`F12`,
+`C-a`..`C-z` (`C-h` is byte 0x08, Backspace since WP2-P1), `C-Up C-Down C-Left C-Right C-Home
+C-End C-PgUp C-PgDn C-Space C-Slash C-]`, `S-Tab S-Left S-Right S-Up S-Down S-Home S-End S-F3
+S-F6 S-F8 S-F12`, `C-S-Left C-S-Right C-S-Up C-S-Down`, `A-Left A-Right A-Up A-Down A-BS A-Enter
+A-b A-f A-d A-1`..`A-9`. Byte sequences are xterm's: `CSI 1;<m>X` with m = 2 Shift, 3 Alt, 5
+Ctrl, 6 Ctrl-Shift; `CSI <n>;2~` for Shift-F-keys; Alt without a CSI form is `ESC` + key.

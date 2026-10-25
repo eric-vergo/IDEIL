@@ -98,7 +98,7 @@ def draw (scr : Screen) (p : BuildPanel) (x top cols h : Nat) (th : Theme := The
   scr := scr.fill top x cols { ch := ' ', style := hdrStyle }
   let nErr := (p.data.entries.filter (·.isError)).size
   let keys := if p.data.running then "Esc hides"
-    else if nErr > 0 then "Ctrl-E next error, Esc hides" else "Ctrl-B rebuild, Esc hides"
+    else if nErr > 0 then "Ctrl-E next error, Esc hides" else "F7 rebuild, Esc hides"
   scr := scr.putStr top x s!" Build: {p.data.summary}  ({keys})" hdrStyle cols
   let body := h - 1
   let lines := p.data.lines

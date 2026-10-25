@@ -59,11 +59,13 @@ $H stop                                   # stops the daemon (and the app, if ru
 
 Named keys: `Enter Tab S-Tab Space BS Backspace Del Ins Up Down Left Right C-Up C-Down
 C-Left C-Right Home End C-Home C-End PgUp PgDn Esc F1..F12 C-a..C-z PasteStart PasteEnd`,
+the WP2-C/P1 additions (`S-*`, `C-S-*`, `C-PgUp`, `A-Left` ..., full list in
+`tests/scenarios/README.md`),
 plus `M-<key>` (Esc prefix) and any single character. Defined in `keys.mjs` and mirrored as
 `<Name>` in `tests/pty/harness_py.py`.
 
-IDEIL bindings (from WP-01): Ctrl-S save, Ctrl-Q quit (twice when dirty; Esc cancels),
-Ctrl-Z / Ctrl-Y undo / redo, Ctrl-G goals pane (needs at least 57 columns), F1 / Ctrl-H help,
+IDEIL bindings (from WP-01; the full key map is docs/decisions/WP2-P1-keymap.md): Ctrl-S save, Ctrl-Q quit (twice when dirty; Esc cancels),
+Ctrl-Z / Ctrl-Y undo / redo, F9 goals pane (needs at least 57 columns), F1 command palette,
 Ctrl-L redraw, Ctrl-Home / Ctrl-End start/end of file. Status bar (last row):
 `IDEIL  <path>[*]  Ln L, Col C  | engine: .. | kernel: .. | check: ..`. The row above it is
 the message line ("Saved ...", the quit confirmation, the diagnostic under the cursor).
@@ -88,7 +90,7 @@ node tests/harness/monkey.mjs --seconds 30 --seed 1 [--file F] [--cols 120 --row
 The monkey runs its own private daemon on a random port, so it does not disturb a `cli.mjs`
 session. By default it edits a temp copy of `tests/fixtures/big5k.lean`. It sends random
 printable characters (with Unicode), arrows, Enter, BS, Del, PgUp/PgDn, Home/End, Ctrl-Z/Y,
-Ctrl-G, F1/Ctrl-H, Esc, Ctrl-L, bracketed pastes and resizes (40-160 x 8-50). It never sends
+F9, F1 + Esc, Esc, Ctrl-L, bracketed pastes and resizes (40-160 x 8-50). It never sends
 Ctrl-Q or Ctrl-S unless given `--allow-quit-save`. Every 2 s it checks the screen is not
 empty and the app is alive, and samples RSS. At the end it prints a JSON summary
 (`keystrokes`, `rssKb.{first,max,last}`, `exits`, `failures`, `shot`) and takes

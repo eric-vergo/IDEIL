@@ -90,8 +90,8 @@ async function act(kind) {
     case "homeend": stats.keystrokes++; return call("POST", "/keys", { named: [pick(["Home", "End", "C-Home", "C-End"])] });
     case "undo": stats.keystrokes++; return call("POST", "/keys", { named: ["C-z"] });
     case "redo": stats.keystrokes++; return call("POST", "/keys", { named: ["C-y"] });
-    case "goals": stats.keystrokes++; return call("POST", "/keys", { named: ["C-g"] });
-    case "help": stats.keystrokes++; return call("POST", "/keys", { named: [pick(["F1", "C-h"])] });
+    case "goals": stats.keystrokes++; return call("POST", "/keys", { named: ["F9"] });
+    case "help": stats.keystrokes++; return call("POST", "/keys", { named: ["F1", "Esc"] });  // the palette (WP2-P1): open and close
     case "esc": stats.keystrokes++; return call("POST", "/keys", { named: ["Esc"] });
     case "redraw": stats.keystrokes++; return call("POST", "/keys", { named: ["C-l"] });
     case "save": stats.keystrokes++; return call("POST", "/keys", { named: ["C-s"] });

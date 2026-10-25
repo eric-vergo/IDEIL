@@ -72,7 +72,7 @@ class _Mathlib:
         log("%s: open Check/Basic.lean to idle %.2f s, app RSS %d MB"
             % (self.ENGINE, time.time() - t0, a.proc_rss() // 1024))
         self.assertIsNone(BAD.search(a.text()), a.text())
-        a.send_keys("<C-g>" + "<Down>" * (GOAL_LINE - 1) + "<Home>" + "<Right>" * (GOAL_COL - 1))
+        a.send_keys("<F9>" + "<Down>" * (GOAL_LINE - 1) + "<Home>" + "<Right>" * (GOAL_COL - 1))
         a.wait_for(r"Ln %d, Col %d " % (GOAL_LINE, GOAL_COL))
         t = a.wait_for(r"⊢ a = b", timeout=30)
         self.assertIn("h₁ : a ≤ b", t)
