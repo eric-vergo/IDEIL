@@ -16,6 +16,8 @@ import Ideil.Rt.IO
    a long build.
 2. If that fails, `lake env printenv LEAN_PATH` (Lake's view of the package and
    dependency library directories, built or not).
+3. Always, for go-to-definition (WP-E2): `lake env printenv LEAN_SRC_PATH`
+   (`SetupResult.srcPath`), cached together with the rest.
 
 Results are cached per (workspace root, file) together with the mtimes of the lakefile
 and `lake-manifest.json`; a changed config re-runs Lake. Every subprocess has a
@@ -34,6 +36,9 @@ structure SetupResult where
   source : String := "none"
   /-- Problem for the user (e.g. "imports not built: run build (Ctrl-B)"). -/
   warning? : Option String := none
+  /-- Lake's `LEAN_SRC_PATH` (package and dependency source directories) for
+  go-to-definition (`Ideil.Project.SrcPath`); `#[]` when Lake failed. -/
+  srcPath : Array System.FilePath := #[]
   deriving Repr, Inhabited, BEq
 
 /-- Output of a subprocess with a deadline. `none` on timeout (the child is killed).
@@ -94,10 +99,18 @@ def printenvPath (ws : Workspace) (lake : System.FilePath) (timeoutMs : Nat) :
   let ps := (out.trimAscii.toString.splitOn System.SearchPath.separator.toString).filter (!·.isEmpty)
   return some (ps.toArray.map (·: String → System.FilePath) |>.filter (· != sysLib))
 
-/-- Uncached lookup. -/
-def computeSearchPath (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
+/-- Lake's `LEAN_SRC_PATH` for the workspace (WP-E2); `#[]` when Lake fails. -/
+def printenvSrcPath (ws : Workspace) (lake : System.FilePath) (timeoutMs : Nat) :
+    IO (Array System.FilePath) := do
+  let some (0, out, _) ← runWithTimeout
+      { cmd := lake.toString, args := #["env", "printenv", "LEAN_SRC_PATH"], cwd := some ws.root } timeoutMs
+    | return #[]
+  let ps := (out.trimAscii.toString.splitOn System.SearchPath.separator.toString).filter (!·.isEmpty)
+  return ps.toArray.map (·: String → System.FilePath)
+
+/-- `.olean` roots via `setup-file`, else `printenv LEAN_PATH`. -/
+def computeOleanPath (ws : Workspace) (lake file : System.FilePath) (timeoutMs : Nat) :
     IO SetupResult := do
-  let lake := (← binDir (some ws)) / "lake"
   let file ← absolutize file
   let r? ← runWithTimeout
     { cmd := lake.toString, args := #["--no-build", "setup-file", file.toString], cwd := some ws.root }
@@ -114,6 +127,13 @@ def computeSearchPath (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat
   match ← printenvPath ws lake timeoutMs with
   | some ps => return { searchPath := ps, source := "printenv", warning? }
   | none => return { warning? }
+
+/-- Uncached lookup: the `.olean` roots plus Lake's `LEAN_SRC_PATH`. -/
+def computeSearchPath (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
+    IO SetupResult := do
+  let lake := (← binDir (some ws)) / "lake"
+  let r ← computeOleanPath ws lake file timeoutMs
+  return { r with srcPath := ← printenvSrcPath ws lake timeoutMs }
 
 private def mtime (p : System.FilePath) : IO (Option (Nat × Nat)) :=
   Ideil.Rt.IO.mtime? p

@@ -1,5 +1,6 @@
 import Ideil.Engine
 import Ideil.Project.Setup
+import Ideil.Project.SrcPath
 
 /-!
 # Project-aware engine creation (WP-05)
@@ -13,7 +14,8 @@ CLI so both resolve a Lake package's imports the same way:
   worker then runs `lake setup-file` itself.
 * **embedded**: `Ideil.Project.searchPath` (Lake subprocess, cached) gives the
   `.olean` roots, passed as `Embedded.create (searchPath := …)`; the sysroot
-  stays on the path.
+  stays on the path. Lake's `LEAN_SRC_PATH` (or the root and `.lake/packages/*`)
+  becomes `srcRoots` for go-to-definition (`Ideil.Project.SrcPath`).
 
 A file outside any workspace gets today's behaviour (external: the file's
 directory and `lean` from PATH; embedded: the sysroot only).
@@ -74,8 +76,10 @@ def createEmbedded (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
     let warning? := match ws.foreignToolchain? with
       | some t => some s!"project toolchain {t} differs from {ideilToolchain}: use --engine external"
       | none => r.warning?
+    -- go-to-definition sources: Lake's `LEAN_SRC_PATH`, else root + `.lake/packages/*`
+    let srcRoots ← SrcPath.projectRoots ws.root r.srcPath
     let eng ← Engine.Embedded.create goalTimeoutMs skipKernelTC (searchPath := r.searchPath)
-      (dynlibs := r.dynlibs)
+      (dynlibs := r.dynlibs) (srcRoots := srcRoots)
     return (eng, { ws? := some ws, toolchainTag? := tag, warning? })
 
 end Ideil.Project

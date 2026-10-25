@@ -3,6 +3,8 @@ import Lean.Server.FileWorker.RequestHandling
 import Ideil.Engine.Types
 import Ideil.Engine.Embedded.Requests
 import Ideil.Engine.Embedded.Goals
+import Ideil.Engine.Embedded.GoTo
+import Ideil.Project.SrcPath
 import Ideil.Rt.Interp
 
 /-!
@@ -21,8 +23,9 @@ the same toolchain code the language server uses
 
 Goal lookup reuses `Lean.Server.FileWorker.findGoalsAt?` on a synthetic
 `EditableDocument`, and prints goals exactly like `$/lean/plainGoal`.
-Editor requests (hover, structured goals, …) are in `Embedded/Requests.lean`
-and `Embedded/Goals.lean`; every new version cancels the in-flight ones.
+Editor requests (hover, structured goals, definition, references, rename,
+outline) are in `Embedded/Requests.lean`, `Embedded/Goals.lean` and
+`Embedded/GoTo.lean`; every new version cancels the in-flight ones.
 -/
 
 namespace Ideil.Engine.Embedded
@@ -288,9 +291,12 @@ def initProcess : IO Unit := do
 /-- `searchPath`: extra `.olean` roots (a Lake project's, from
 `Ideil.Project.searchPath`), put before `LEAN_PATH` and the sysroot; the
 search path is process-global, so the last `create` wins. `dynlibs` are
-loaded once (precompiled modules of the project). -/
+loaded once (precompiled modules of the project). `srcRoots`: source
+directories of the project for go-to-definition (`Ideil.Project.SrcPath.projectRoots`);
+`LEAN_SRC_PATH` and the sysroot's `src/lean{/lake,}` are added around them. -/
 def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
-    (searchPath : Array System.FilePath := #[]) (dynlibs : Array System.FilePath := #[]) :
+    (searchPath : Array System.FilePath := #[]) (dynlibs : Array System.FilePath := #[])
+    (srcRoots : Array System.FilePath := #[]) :
     IO Engine := do
   initProcess
   unless searchPath.isEmpty do
@@ -307,6 +313,7 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
     goalTimeoutMs
     inflight := ← IO.mkRef {}
     nextReq := ← IO.mkRef 0
+    srcRoots := ← Ideil.Project.SrcPath.roots srcRoots
   }
   let current : IO.Ref (Option (System.FilePath × Nat × String)) ← IO.mkRef none
   let run (path : System.FilePath) (version : Nat) (text : String) (fresh : Bool) : IO Unit := do
@@ -341,6 +348,10 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
     elabResult := elabResult st
     hoverAt := hoverAt st
     goalsStructuredAt := fun pos width => goalsStructuredAt st pos width
+    definitionAt := definitionAt st
+    referencesAt := referencesAt st
+    renameAt := renameAt st
+    symbols := symbols st
   }
 
 end Ideil.Engine.Embedded

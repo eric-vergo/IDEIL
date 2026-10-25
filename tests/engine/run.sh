@@ -70,17 +70,21 @@ for f in "$fx"/*.lean; do
   done
 done
 
-# WP-E1: editor-feature modes are embedded-only (the external engine prints
+# WP-E1/E2: editor-feature modes are embedded-only (the external engine prints
 # `unavailable`); one expected file per mode and position,
 # <b>.<mode>.<L>_<C>.expected, compared against the embedded engine only.
+# Rename files are <b>.rename.<L>_<C>_<NEW>.expected (NEW without `_`), the
+# outline is <b>.symbols.expected.
 feature_flag() { # mode -> ideil-engine flag
   case "$1" in
     hover) echo --hover ;;
     goals2) echo --goals-structured ;;
+    def) echo --def ;;
+    refs) echo --refs ;;
     *) echo "" ;;
   esac
 }
-for mode in hover goals2; do
+for mode in hover goals2 def refs; do
   flag="$(feature_flag "$mode")"
   for g in "$fx"/*."$mode".*.expected; do
     [ -e "$g" ] || continue
@@ -94,12 +98,45 @@ for mode in hover goals2; do
     check "$b.$mode@$pos [embedded]" "$g" "$o"
   done
 done
-"$bin" --engine external --hover 3:5 "$fx/ok.lean" >"$out/external-hover.out" 2>"$out/external-hover.err"; rc=$?
-if [ $rc -eq 0 ] && [ "$(cat "$out/external-hover.out")" = "unavailable" ]; then
+for g in "$fx"/*.rename.*.expected; do
+  [ -e "$g" ] || continue
+  name="$(basename "$g" .expected)"; b="${name%%.rename.*}"; tag="${name#"$b.rename".}"
+  new="${tag##*_}"; pos="${tag%_*}"; pos="${pos/_/:}"; o="$out/$b.rename.$tag.embedded"
+  "$bin" --engine embedded --timeout 60000 --rename "$pos" "$new" "$fx/$b.lean" >"$o" 2>"$o.err"; rc=$?
+  if [ $rc -ne 0 ]; then
+    fail=$((fail+1)); echo "FAIL $b.rename@$pos: exit $rc"; sed 's/^/    /' "$o.err"; continue
+  fi
+  if [ $update = 1 ]; then cp "$o" "$g"; fi
+  check "$b.rename@$pos->$new [embedded]" "$g" "$o"
+done
+for g in "$fx"/*.symbols.expected; do
+  [ -e "$g" ] || continue
+  b="$(basename "$g" .symbols.expected)"; o="$out/$b.symbols.embedded"
+  "$bin" --engine embedded --timeout 60000 --symbols "$fx/$b.lean" >"$o" 2>"$o.err"; rc=$?
+  if [ $rc -ne 0 ]; then
+    fail=$((fail+1)); echo "FAIL $b.symbols: exit $rc"; sed 's/^/    /' "$o.err"; continue
+  fi
+  if [ $update = 1 ]; then cp "$o" "$g"; fi
+  check "$b.symbols [embedded]" "$g" "$o"
+done
+for flag in "--hover 3:5" "--def 3:5" "--refs 3:5" "--rename 3:5 x" "--symbols"; do
+  # shellcheck disable=SC2086
+  "$bin" --engine external $flag "$fx/ok.lean" >"$out/external-feature.out" 2>"$out/external-feature.err"; rc=$?
+  if [ $rc -eq 0 ] && [ "$(cat "$out/external-feature.out")" = "unavailable" ]; then
+    pass=$((pass+1))
+  else
+    fail=$((fail+1)); echo "FAIL external $flag prints unavailable: exit $rc"
+    sed 's/^/    /' "$out/external-feature.out" "$out/external-feature.err"
+  fi
+done
+# WP-E2: the toolchain target of `Nat.add_comm` is a real file under the sysroot
+sysroot="$(lean --print-prefix)"
+defo="$out/features.def.15_61.embedded"
+deffile="$(awk 'NR==1 {print $1}' "$defo" 2>/dev/null)"; deffile="${deffile/\$SYSROOT/$sysroot}"
+if grep -q '^\$SYSROOT/src/lean/Init/' "$defo" 2>/dev/null && [ -f "$deffile" ]; then
   pass=$((pass+1))
 else
-  fail=$((fail+1)); echo "FAIL external --hover prints unavailable: exit $rc"
-  sed 's/^/    /' "$out/external-hover.out" "$out/external-hover.err"
+  fail=$((fail+1)); echo "FAIL features.def@15:61 resolves to an existing \$SYSROOT/src/lean/Init file (got '$deffile')"
 fi
 
 # edit / header change / restart sequence (both engines must agree)
@@ -144,6 +181,18 @@ for e in embedded external; do
   run_one "$e" diags "" "$proj/Lakeproj/Bad.lean" "$out/lakeproj-Bad.diags.$e"
   expect_proj "lakeproj Bad.diags [$e]" "6:9-6:20 error: Unknown identifier" "$out/lakeproj-Bad.diags.$e"
 done
+# WP-E2: go-to-definition across modules of the package (`double_eq` is in A)
+"$bin" --engine embedded --timeout 60000 --def 8:9 "$proj/Lakeproj/B.lean" >"$out/lakeproj-B.def" 2>"$out/lakeproj-B.def.err"
+expect_proj "lakeproj B.def@8:9 [embedded]" '$ROOT/Lakeproj/A.lean 5:1-5:56 sel 5:9-5:18 Lakeproj.A' "$out/lakeproj-B.def"
+# optional: a Mathlib target resolves into .lake/packages (scripts/mathlib-check.sh project)
+if [ -n "${IDEIL_MATHLIB_DIR:-}" ] && [ -f "$IDEIL_MATHLIB_DIR/Check/Basic.lean" ]; then
+  "$bin" --engine embedded --timeout 180000 --def 13:9 "$IDEIL_MATHLIB_DIR/Check/Basic.lean" \
+    >"$out/mathlib.def" 2>"$out/mathlib.def.err"
+  expect_proj "mathlib Basic.def@13:9 (le_antisymm) [embedded]" \
+    '$ROOT/.lake/packages/mathlib/Mathlib/Order/Defs/PartialOrder.lean' "$out/mathlib.def"
+else
+  echo "SKIP mathlib --def (IDEIL_MATHLIB_DIR not set)"
+fi
 # control: the same file outside the package cannot import Lakeproj.A
 mkdir -p "$out/noproj"; cp "$proj/Lakeproj/B.lean" "$out/noproj/B.lean"
 "$bin" --engine embedded --timeout 60000 --diags "$out/noproj/B.lean" >"$out/noproj.diags" 2>&1

@@ -1,0 +1,9 @@
+Features namespace 1:1-35:13
+  Point declaration 3:1-7:16
+  instance : Add Point  declaration 9:1-10:36
+  Lemmas namespace 12:1-29:11
+    swap_add declaration 15:1-15:73
+    pair declaration 17:1-21:17
+    later declaration 23:1-24:8
+    describe declaration 26:1-27:23
+  origin declaration 31:1-31:41

@@ -106,6 +106,10 @@ structure HoverInfo where
   deriving BEq, Repr, Inhabited
 
 structure Location where
+  /-- Source file of the target: the open document's path for this file and
+  binders, else the module's `.lean` file found by `Ideil.Project.SrcPath`. Empty
+  (`""`) when the module's source was not found; `module?` then still names the
+  module, so the UI can say "definition is in module M (source not found)". -/
   path : System.FilePath
   /-- Whole declaration. -/
   range : Range

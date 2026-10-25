@@ -4,6 +4,7 @@ import Ideil.UI.App
 import Ideil.Engine
 import Ideil.Engine.Embedded.Requests
 import Ideil.Engine.Embedded.Goals
+import Ideil.Engine.Embedded.GoTo
 import Ideil.UI.EngineBridge
 import Ideil.Kernel.Verify
 import Ideil.Kernel.Route
@@ -14,3 +15,4 @@ import Ideil.Project.Workspace
 import Ideil.Project.Setup
 import Ideil.Project.Build
 import Ideil.Project.Engines
+import Ideil.Project.SrcPath
