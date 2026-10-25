@@ -302,3 +302,31 @@ and where every Lean-side bug is a memory-safety bug.
 Rough scale, my estimates: step 1 is weeks; step 2 is a few person-months
 total; step 3 is a year-class project with soundness risk until proven; step 4
 is open-ended.
+
+## 10. Purity-for-performance tradeoffs (added 2026-10-25)
+
+Assumption: IDEIL is a Lean-only IDE. Consequence: all semantic work (parsing,
+elaboration, goals, completion) is reused from the toolchain and is already
+Lean. The IDE's own hot paths are rendering, input, file/process IO, and
+moving data between the editor and the elaborator.
+
+Rule of thumb for accepting non-Lean code: it already ships with the toolchain
+or with macOS, it has no logical content (or is cross-checked by a verified
+checker), and it sits in a hot loop.
+
+| # | Tradeoff | Non-Lean surface | Gain | Call |
+|---|---|---|---|---|
+| 1 | Keep the shipped C++ runtime, mimalloc, `.olean` mmap, thread pool | ~18k LOC, already present | Everything. A Lean allocator/refcounter would be slower for years. | Take it. Revisit only as the step-3 research track. |
+| 2 | Let the terminal emulator (or a GPU library) rasterize | Terminal.app / raylib / CoreText | Font shaping, glyph caching, compositing for free. A Lean software rasterizer would be large and slow. | Take it. TUI first. |
+| 3 | C++ kernel in the interactive loop; verified Lean checker off the critical path | 7.6k LOC kernel | Instant feedback; con-leche/lean4lean run on save or in background and gate "verified" status. | Take it. Purity of the *result* is preserved by the verified re-check. |
+| 4 | Native-compile metaprograms (`precompileModules`) rather than interpreting | bundled clang + 1.2k LOC interpreter | 10-100x on tactic/macro code. | Take it for the IDE binary and its own tactics. |
+| 5 | Raw-mode terminal via `tcsetattr` shim instead of spawning `stty` | ~10 lines of C | Removes a process spawn per mode switch and a fragile dependency. | Take it. |
+| 6 | OS file watching (FSEvents/kqueue) via shim instead of polling | ~50 lines of C | No polling wakeups, instant reload on external edits. | Take it when multi-file matters. |
+| 7 | GMP for bignums instead of built-in `mpn` | GMP (>= 6.3.0) | Faster large-`Nat` reductions in numeric proofs. | Neutral: both are C; con-leche/con-ron catch GMP bugs. Use whatever the toolchain ships. |
+| 8 | In-process elaborator instead of JSON over pipes | none (this *increases* purity) | Zero-copy access to `InfoTree`/goals; no JSON round-trips, which dominate for Mathlib-sized goals. Cost is crash isolation, not purity. | Prefer, behind an interface that also allows the external server. |
+| 9 | JavaScriptCore via FFI for ProofWidgets | Apple-shipped JS engine | Full widget compatibility without reimplementing in Lean. | Optional; functionality rather than speed. Keep as a plug-in point. |
+| 10 | libc `wcwidth`/grapheme shims vs Lean Unicode tables | small | Minor; Lean tables are fine. | Stay in Lean. |
+
+Things not worth trading: text buffer structure (rope/piece table in Lean is
+fast enough), syntax highlighting (use the server's semantic tokens), JSON
+(avoided by #8), hashing and UTF-8 (already in the runtime).
