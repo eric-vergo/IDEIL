@@ -6,7 +6,7 @@ import Ideil.Engine.Types
 # Embedded engine: shared state and request plumbing
 
 The embedded engine's state (`DocState`, `State`) lives here so that the
-request modules (`Requests`, `Goals`, later `GoTo`) and the core in
+request modules (`Requests`, `Goals`, `GoTo`) and the core in
 `Ideil.Engine.Embedded` share one definition without an import cycle
 (docs/decisions/WP2-E1-state-location.md).
 
@@ -52,6 +52,8 @@ structure State where
   /-- Running requests (`runRequest`); `startRun` cancels them. -/
   inflight : IO.Ref Inflight
   nextReq : IO.Ref Nat
+  /-- Source roots for go-to-definition, in search order (`Ideil.Project.SrcPath.roots`). -/
+  srcRoots : Array System.FilePath := #[]
 
 /-- The current document as a server `EditableDocument`, so request-handling
 helpers from the toolchain can be reused unchanged. -/

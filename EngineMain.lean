@@ -10,6 +10,10 @@ import Ideil.Kernel.Route
     ideil-engine [--engine embedded|external] [--timeout MS] --goals L:C FILE
     ideil-engine [--engine embedded|external] [--timeout MS] --hover L:C FILE
     ideil-engine [--engine embedded|external] [--timeout MS] --goals-structured L:C FILE [--width W]
+    ideil-engine [--engine embedded|external] [--timeout MS] --def L:C FILE
+    ideil-engine [--engine embedded|external] [--timeout MS] --refs L:C FILE
+    ideil-engine [--engine embedded|external] [--timeout MS] --rename L:C NEW FILE
+    ideil-engine [--engine embedded|external] [--timeout MS] --symbols FILE
     ideil-engine [--checker con-leche|leanchecker] --check FILE
     ideil-engine --kernel-check FILE
     ideil-engine --export FILE
@@ -27,7 +31,17 @@ line and the docstring lines (or `none`). `--goals-structured` prints, per goal,
 `names : type := value`) with an ` [inst]` suffix for instances, then the
 `⊢ type` line; a `[+] ` / `[-] ` prefix marks hypotheses and goals that are
 new in / gone after the tactic; goals are separated by `---`, term goals start
-with an `expected type: L:C-L:C` line. Both are embedded-only features: with
+with an `expected type: L:C-L:C` line.
+
+`--def` prints one line per target, `<path> L:C-L:C sel L:C-L:C [module] [fallback]`
+(the module when the target is in another file; `fallback` for the elaborator
+fallback), with the toolchain directory written `$SYSROOT`, the workspace root
+`$ROOT` and the file's directory `$DIR` (in that order of preference), so the
+output does not depend on the machine; a module whose source was not found has
+an empty path. `--refs` prints one `L:C-L:C` range per line, `--rename` one
+`L:C-L:C -> text` edit per line (descending), `--symbols` one
+`<2*depth spaces>name kind L:C-L:C` line per outline entry; each prints `none`
+when there is nothing. All of these are embedded-only features: with
 `--engine external` they print `unavailable` and exit 0.
 
 Positions are 1-based (line and codepoint column) on the command line and in
@@ -51,10 +65,15 @@ structure Args where
   hover? : Option Pos := none
   goals2? : Option Pos := none
   width : Nat := 120
+  def? : Option Pos := none
+  refs? : Option Pos := none
+  rename? : Option (Pos × String) := none
+  symbols : Bool := false
 
 def usage : String :=
   "usage: ideil-engine [--engine embedded|external] [--timeout MS] [--verbose] \
-   (--diags FILE | --goals L:C FILE | --hover L:C FILE | --goals-structured L:C FILE [--width W] | --scenario FILE | --check FILE | --kernel-check FILE) \
+   (--diags FILE | --goals L:C FILE | --hover L:C FILE | --goals-structured L:C FILE [--width W] | \
+   --def L:C FILE | --refs L:C FILE | --rename L:C NEW FILE | --symbols FILE | --scenario FILE | --check FILE | --kernel-check FILE) \
    [--checker con-leche|leanchecker]"
 
 def parsePos (s : String) : Option Pos := do
@@ -97,6 +116,19 @@ partial def parseArgs (a : Args) : List String → Except String Args
     match parsePos p with
     | some pos => parseArgs { a with goals2? := some pos, file? := some f } rest
     | none => .error s!"bad position '{p}' (expected L:C, 1-based)"
+  | "--def" :: p :: f :: rest =>
+    match parsePos p with
+    | some pos => parseArgs { a with def? := some pos, file? := some f } rest
+    | none => .error s!"bad position '{p}' (expected L:C, 1-based)"
+  | "--refs" :: p :: f :: rest =>
+    match parsePos p with
+    | some pos => parseArgs { a with refs? := some pos, file? := some f } rest
+    | none => .error s!"bad position '{p}' (expected L:C, 1-based)"
+  | "--rename" :: p :: n :: f :: rest =>
+    match parsePos p with
+    | some pos => parseArgs { a with rename? := some (pos, n), file? := some f } rest
+    | none => .error s!"bad position '{p}' (expected L:C, 1-based)"
+  | "--symbols" :: f :: rest => parseArgs { a with symbols := true, file? := some f } rest
   | "--width" :: w :: rest =>
     match w.toNat? with
     | some n => if n ≥ 10 then parseArgs { a with width := n } rest else .error s!"bad width '{w}'"
@@ -135,6 +167,28 @@ def fmtStructuredGoals (gs : StructuredGoals) : String :=
     let r := match gs.termRange? with | some r => s!" {fmtRange r}" | none => ""
     s!"expected type:{r}\n{body}"
   else body
+
+/-- `path` with the first matching prefix of `subst` (`(dir, "$NAME")`) replaced. -/
+def substPath (subst : List (String × String)) (path : String) : String :=
+  match subst.find? fun (dir, _) => path.startsWith (dir ++ "/") with
+  | some (dir, name) => name ++ (path.drop dir.length).toString
+  | none => path
+
+def fmtLocation (subst : List (String × String)) (l : Location) : String :=
+  let m := match l.module? with | some m => s!" {m}" | none => ""
+  let fb := if l.isFallback then " fallback" else ""
+  s!"{substPath subst l.path.toString} {fmtRange l.range} sel {fmtRange l.selection}{m}{fb}"
+
+def symbolKindName : SymbolKind → String
+  | .namespace => "namespace"
+  | .section => "section"
+  | .declaration => "declaration"
+
+def fmtSymbol (s : Symbol) : String :=
+  "".pushn ' ' (2 * s.depth) ++ s!"{s.name} {symbolKindName s.kind} {fmtRange s.range}"
+
+def printLines (ls : Array String) : IO Unit :=
+  if ls.isEmpty then IO.println "none" else for l in ls do IO.println l
 
 /-- Edit / header change / restart sequence, printing engine-independent lines. -/
 def scenario (eng : Engine) (a : Args) (text : String) : IO Bool := do
@@ -191,7 +245,9 @@ def runKernel (a : Args) (file : System.FilePath) : IO UInt32 := do
 def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   if a.check || a.kernelCheck || a.exportOnly then return ← runKernel a file
   -- editor features are embedded-only (PLAN-2): the external engine has none
-  if a.engine == "external" && (a.hover?.isSome || a.goals2?.isSome) then
+  let feature := a.hover?.isSome || a.goals2?.isSome || a.def?.isSome || a.refs?.isSome ||
+    a.rename?.isSome || a.symbols
+  if a.engine == "external" && feature then
     IO.println "unavailable"
     return 0
   let text ← IO.FS.readFile file
@@ -246,7 +302,32 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
     match ← eng.goalsStructuredAt pos a.width with
     | none => IO.println "none"
     | some gs => IO.println (fmtStructuredGoals gs)
-  if a.hover?.isSome || a.goals2?.isSome then
+  if let some pos := a.def? then
+    let sys ← Lean.findSysroot
+    let dir ← Ideil.Project.fileDir file
+    let rootSubst := match info.ws? with
+      | some ws => [(ws.root.toString, "$ROOT")]
+      | none => []
+    -- Lake prints real paths (`/private/tmp/…` for `/tmp/…` on macOS): match both spellings
+    let withReal (ps : List (String × String)) : IO (List (String × String)) :=
+      ps.flatMapM fun (d, n) => do
+        let r : System.FilePath ← (IO.FS.realPath d <|> pure d)
+        return if r.toString == d then [(d, n)] else [(d, n), (r.toString, n)]
+    let subst ← withReal ([(sys.toString, "$SYSROOT")] ++ rootSubst ++ [(dir.toString, "$DIR")])
+    let absolute (l : Location) : IO Location := do
+      if l.path.toString.isEmpty || l.path.isAbsolute then return l
+      return { l with path := ← Ideil.Project.absolutize l.path }
+    let locs ← (← eng.definitionAt pos).mapM absolute
+    printLines (locs.map (fmtLocation subst))
+  if let some pos := a.refs? then
+    printLines ((← eng.referencesAt pos).map fmtRange)
+  if let some (pos, new) := a.rename? then
+    match ← eng.renameAt pos new with
+    | none => IO.println "none"
+    | some es => printLines (es.map fun e => s!"{fmtRange e.range} -> {e.newText}")
+  if a.symbols then
+    printLines ((← eng.symbols).map fmtSymbol)
+  if feature then
     if let some e := (← eng.status).lastError then
       IO.eprintln s!"engine error: {e}"
       eng.shutdown
