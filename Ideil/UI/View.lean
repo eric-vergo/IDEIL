@@ -26,7 +26,7 @@ def severityName : Severity → String
   | .error => "error" | .warning => "warning" | .info => "info"
 
 def severityMarker : Severity → Char
-  | .error => 'E' | .warning => 'W' | .info => 'i'
+  | .error => 'E' | .warning => 'W' | .info => 'I'
 
 /-- Whether diagnostic `d` covers the cell at (line, col). Empty ranges cover one cell. -/
 def Diag.covers (d : Diag) (line col : Nat) : Bool :=
@@ -47,6 +47,7 @@ def helpLines : Array String := #[
   "Ctrl-Z / Ctrl-Y      undo / redo",
   "Ctrl-L               redraw",
   "Ctrl-G               toggle goals pane",
+  "Ctrl-R               restart the engine",
   "F1 / Ctrl-H          toggle this help",
   "",
   "Esc closes this help"]
@@ -91,6 +92,25 @@ private def drawEditorRow (scr : Screen) (s : State) (r : Nat) : Screen := Id.ru
     x := x + 1
   return scr
 
+/-- Split `line` into pieces of at most `w` codepoints, preferring to break at
+spaces. Continuation pieces are indented by 4 spaces (as Lean indents long
+hypotheses). -/
+partial def wrapLine (w : Nat) (line : String) : Array String :=
+  let w := max w 8
+  let rec go (acc : Array String) (cs : List Char) (first : Bool) : Array String :=
+    let ind := if first then [] else List.replicate 4 ' '
+    let room := w - ind.length
+    if cs.length ≤ room then acc.push (String.ofList (ind ++ cs)) else
+    let head := cs.take room
+    -- last space in the head, but not at its very start
+    let cut := match (head.zipIdx.filter fun (c, i) => c == ' ' && i > 0).getLast? with
+      | some (_, i) => i
+      | none => room
+    let piece := String.ofList (ind ++ cs.take cut)
+    let rest := (cs.drop cut).dropWhile (· == ' ')
+    if rest.isEmpty then acc.push piece else go (acc.push piece) rest false
+  go #[] line.toList true
+
 private def drawGoals (scr : Screen) (s : State) : Screen := Id.run do
   let left := s.editorCols
   let w := State.goalsWidth - 1
@@ -101,8 +121,9 @@ private def drawGoals (scr : Screen) (s : State) : Screen := Id.run do
   if s.goalsText.isEmpty then
     scr := scr.putStr 1 (left + 1) " (no goals)" { fg := Color.gray } w
   else
-    for i in [0:min s.goalsText.size (s.editorRows - 1)] do
-      scr := scr.putStr (i + 1) (left + 2) s.goalsText[i]! {} (w - 1)
+    let rows := s.goalsText.foldl (fun acc l => acc ++ wrapLine (w - 1) l) #[]
+    for i in [0:min rows.size (s.editorRows - 1)] do
+      scr := scr.putStr (i + 1) (left + 2) rows[i]! {} (w - 1)
   return scr
 
 private def drawHelp (scr : Screen) (cols rows : Nat) : Screen := Id.run do
@@ -141,9 +162,13 @@ def render (s : State) (cols rows : Nat) : Screen := Id.run do
     let st : Style := if s.mode == .confirmQuit then { fg := Color.yellow, bold := true } else {}
     scr := scr.putStr msgRow 0 (oneLine s.message) st
   else
-    let ds := s.diagsOnLine s.buf.cur.line
-    if h : 0 < ds.size then
-      let d := ds[0]
+    let cur := s.buf.cur
+    let ds := s.diagsOnLine cur.line
+    -- prefer the diagnostic under (or just before) the cursor, else the most
+    -- severe one on the line
+    let under (d : Diag) := d.covers cur.line cur.col || (cur.col > 0 && d.covers cur.line (cur.col - 1))
+    let d? := ds.find? under <|> ds[0]?
+    if let some d := d? then
       scr := scr.putStr msgRow 0 s!"{severityName d.severity}: {oneLine d.message}"
         { fg := (severityStyle d.severity).fg }
   -- status bar

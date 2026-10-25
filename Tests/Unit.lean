@@ -91,6 +91,19 @@ def main : IO UInt32 := do
   check r "status bar" ((scr.rowText 23).startsWith "IDEIL  untitled.lean  Ln 1, Col 1  | engine: off")
   let su := sd.applyEngineUpdate { checkLabel := some "check: ok", goalsText := some #["⊢ True"] }
   check r "engine update" (su.checkLabel == "check: ok" && su.goalsText == #["⊢ True"])
+  -- WP-03: stale diagnostics follow line inserts/joins and in-line edits
+  let sh := (feed { sd with buf := sd.buf.setCursor ⟨0, 0⟩ } [.enter]).1
+  check r "shift on newline" (sh.diagnostics[0]!.start == ⟨1, 9⟩ && sh.diagnostics[1]!.start == ⟨2, 0⟩)
+  let sh := (feed sh [.backspace]).1
+  check r "shift on join" (sh.diagnostics[0]!.start == ⟨0, 9⟩ && sh.diagnostics[1]!.start == ⟨1, 0⟩)
+  let sh := (feed { sd with buf := sd.buf.setCursor ⟨0, 4⟩ } [.char 'a', .char 'b']).1
+  check r "shift in line" (sh.diagnostics[0]!.start == ⟨0, 11⟩ && sh.diagnostics[0]!.stop == ⟨0, 12⟩)
+  let sh := (feed { sd with buf := sd.buf.setCursor ⟨0, 10⟩ } [.delete]).1
+  check r "shift on delete-join" (sh.diagnostics[1]!.start == ⟨0, 10⟩)
+  check r "ctrl-r" ((feed sd [.ctrl 'r']).2 == #[Cmd.restartEngine])
+  check r "info marker" (severityMarker .info == 'I')
+  check r "wrap" (wrapLine 10 "aaaa bbbb cccc" == #["aaaa bbbb", "    cccc"] &&
+    wrapLine 8 "abcdefghij" == #["abcdefgh", "    ij"])
   -- diff: identical frames produce nothing, one change produces one run
   check r "diff empty" (Screen.diff scr scr).isEmpty
   let scr2 := scr.set 5 10 { ch := 'Z' }

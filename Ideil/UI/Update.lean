@@ -22,7 +22,12 @@ cursor. The comparison is cheap: unchanged lines share pointers. -/
 def edit (s : State) (f : Buffer → Buffer) : State × Array Cmd :=
   let b := f s.buf
   if b.lines == s.buf.lines then ({ s with buf := b }, #[]) else
-  ({ s with buf := b, undo := s.undo.record s.buf, doc := { s.doc with dirty := true } },
+  let o := s.buf.cur
+  let delta : Int := Int.ofNat b.lineCount - Int.ofNat s.buf.lineCount
+  let lenDelta : Int := Int.ofNat (b.getLine o.line).length - Int.ofNat (s.buf.getLine o.line).length
+  let diagnostics := shiftDiags s.diagnostics o b.cur delta lenDelta
+  ({ s with buf := b, undo := s.undo.record s.buf, doc := { s.doc with dirty := true },
+            diagnostics },
    #[.docChanged])
 
 def move (s : State) (f : Buffer → Buffer) : State × Array Cmd :=
@@ -69,6 +74,7 @@ def normalKey (s : State) (k : Key) : State × Array Cmd :=
   | .ctrl 'z' => s.doUndo
   | .ctrl 'y' => s.doRedo
   | .ctrl 'l' => (s, #[.redraw])
+  | .ctrl 'r' => ({ s with message := "Restarting engine" }, #[.restartEngine])
   | .ctrl 'g' => ({ s with showGoals := !s.showGoals }, #[.redraw])
   | .ctrl 'h' | .fn 1 => ({ s with mode := .help }, #[])
   | .esc => ({ s with message := "" }, #[])
