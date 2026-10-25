@@ -200,7 +200,8 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
         let recent ← if sh.recentOn && doc.loadError.isNone then
             Ideil.Project.Tree.addRecent st.recent (FileTree.absOf cwd path) else pure st.recent
         let st := { st with recent }
-        pure (if extra.isEmpty then st else { st with message := extra })
+        -- F1b (QA4-01): a binary file got no tab; keep `openDoc`'s message
+        pure (if extra.isEmpty || State.isBinaryLoad doc then st else { st with message := extra })
     let st := match goto with
       | some p => (st.setBuf (st.buf.setCursor p)).setAnchor none
       | none => st
@@ -231,7 +232,14 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     if let some (c, r) ← pf.setFontSize px then
       let t : Task (Except IO.Error Event) := .pure (.ok (Event.app (.fontChanged c r)))
       sh := { sh with fontPx := px, prev := none, needFrame := true, jobs := sh.jobs.push t }
+  -- F1b: "File: Restore from Recovery Copy"
+  | .io (.readRecovery p) =>
+    let rp := recoveryPath p
+    let text ← if ← rp.pathExists then (try some <$> Ideil.Rt.IO.readFile rp catch _ => pure none) else pure none
+    let t : Task (Except IO.Error Event) := .pure (.ok (Event.app (.recoveryLoaded p text)))
+    sh := { sh with jobs := sh.jobs.push t }
   -- the other jobs' handlers arrive with the features that need them (rename)
+
   | .io _ => pure ()
   return sh
 

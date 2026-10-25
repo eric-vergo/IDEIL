@@ -70,6 +70,13 @@ export const KEYS = {
 for (const c of "abcdefghijklmnopqrstuvwxyz") {
   KEYS[`C-${c}`] = String.fromCharCode(c.charCodeAt(0) - 96);
 }
+// F1b (QA5-16): the names harness_py.py has and this file lacked: Alt-1..9 (tab by number)
+// and the Alt word keys
+for (const d of "123456789") KEYS[`A-${d}`] = "\x1b" + d;
+KEYS["A-b"] = "\x1bb";
+KEYS["A-f"] = "\x1bf";
+KEYS["A-d"] = "\x1bd";
+
 
 /** Resolve one key name. Accepts the names above, `<C-s>` style, `M-x` (Esc prefix)
  *  and single characters. Returns undefined for unknown names. */

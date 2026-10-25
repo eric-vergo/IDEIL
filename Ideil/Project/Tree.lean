@@ -22,7 +22,9 @@ def listEntries (dir : System.FilePath) : IO (Array (String × Bool)) := do
   let mut out : Array (String × Bool) := #[]
   for n in names do
     if FileTree.ignored.contains n then continue
-    out := out.push (n, ← Ideil.Rt.IO.isDir (dir / n))
+    let d ← Ideil.Rt.IO.isDir (dir / n)
+    if !d && FileTree.hiddenFile n then continue  -- F1b (QA4-01, QA5-12)
+    out := out.push (n, d)
   return FileTree.sortEntries out
 
 /-- Files under `root` as paths relative to it, depth-first in listing order, skipping
@@ -40,6 +42,7 @@ partial def walkCapped (root : System.FilePath) (ignore : List String := FileTre
       if ignore.contains n then continue
       let r := if rel.isEmpty then n else rel ++ "/" ++ n
       if ← Ideil.Rt.IO.isDir (dir / n) then dirs := dirs.push n
+      else if FileTree.hiddenFile n then continue  -- F1b (QA4-01): quick open skips them too
       else
         if (← acc.get).size ≥ cap then
           truncated.set true

@@ -1,0 +1,29 @@
+# F1b (QA4-01): a file that is not UTF-8 text gets no tab: quick open on it says so and the
+# active document stays. The tree and the quick-open scan skip images, build outputs and
+# recovery copies (QA5-12 first half).
+env IDEIL_ENGINE=off
+write $TMP/proj/a.lean def a := 1\n
+write $TMP/proj/pic.png not really a png\n
+write $TMP/proj/a.lean.ideil-recover def a := 2\n
+write $TMP/proj/A.olean x\n
+copy $ROOT/tests/fixtures/qa/bad_utf8.lean $TMP/proj/data.bin
+open $TMP/proj/a.lean 120x40
+expect_row 0 ^   1  def a := 1
+key C-p
+type data.bin
+expect data\.bin
+key Enter
+expect Not opened: data\.bin is not UTF-8 text
+expect_row -1 ^IDEIL  .*a\.lean  Ln 1, Col 1
+expect_not \[2/2\]
+assert_alive
+key C-b
+expect_row 0 ^ ▾ proj
+expect_row 1 ^     a\.lean +\|
+expect_row 2 ^     data\.bin +\|
+expect_not pic\.png|ideil-recover|olean
+key C-p
+type pic
+expect No matching files
+key Esc
+shot f1b_binary

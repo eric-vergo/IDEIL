@@ -1,4 +1,5 @@
 import Ideil.UI.BuildPanel
+import Ideil.Term.Width
 
 /-!
 # Layout
@@ -22,6 +23,20 @@ When space runs out the panes collapse in the order panel (fewer than 12 rows), 
 -/
 
 namespace Ideil.UI
+
+-- F1b (QA4-02, QA5-03, QA5-12): one truncation rule for labels, rows and names
+/-- `t` cut to at most `w` cells; a cut text ends in `…` (which takes the last cell). -/
+def ellipsize (t : String) (w : Nat) : String := Id.run do
+  if Ideil.Term.listWidth t.toList ≤ w then return t
+  if w == 0 then return ""
+  let mut out : List Char := []
+  let mut used := 0
+  for c in t.toList do
+    let cw := Ideil.Term.charWidth c
+    if used + cw > w - 1 then break
+    out := c :: out
+    used := used + cw
+  return String.ofList out.reverse ++ "…"
 
 structure Rect where
   x : Nat := 0
@@ -77,10 +92,16 @@ deriving Repr, BEq, Inhabited
 
 namespace Layout
 
-/-- Line-number gutter (number + space). -/
+/-- Line-number gutter (number + space) for files under 1000 lines. -/
 def gutterWidth : Nat := 5
 /-- Gutter plus the 1-column diagnostic marker. -/
 def gutterCols : Nat := gutterWidth + 1
+
+-- F1b (QA5-14): the gutter grows with the line count so 4-digit numbers keep a blank column
+-- on their left; under 1000 lines it is today's 5 (+1 marker), so the pty geometry is unchanged
+/-- Number cells + 1 space: the digits of `lineCount` plus one leading blank, at least 5. -/
+def gutterWidthFor (lineCount : Nat) : Nat := max gutterWidth ((toString lineCount).length + 2)
+def gutterColsFor (lineCount : Nat) : Nat := gutterWidthFor lineCount + 1
 /-- The sidebar is hidden in narrower windows. -/
 def sidebarMinCols : Nat := 100
 /-- Text columns the editor keeps next to the infoview (today's 57-column rule for width 40). -/
@@ -93,6 +114,14 @@ def minInfoWidth : Nat := 20
 
 /-- Whether the infoview fits next to the editor in `cols` columns. -/
 def infoFits (p : LayoutPrefs) (cols : Nat) : Bool := cols ≥ p.infoWidth + infoReserve
+
+/-- F1b (QA5-09): the infoview opens by itself only when the editor next to it keeps at least
+this many columns (gutter included); F9 still shows it whenever `infoFits`. -/
+def autoInfoMinEditor : Nat := 60
+
+def infoAutoFits (p : LayoutPrefs) (cols : Nat) : Bool :=
+  infoFits p cols && cols ≥ p.infoWidth + autoInfoMinEditor +
+    (if p.sidebar && sidebarMinCols ≤ cols then sidebarWidthFor p cols else 0)
 
 /-- Whether the sidebar fits, given the infoview's width. -/
 def sidebarFits (p : LayoutPrefs) (cols infoW : Nat) : Bool :=
@@ -109,8 +138,9 @@ def panelHeight (p : LayoutPrefs) (b : BuildPanel) (rows : Nat) : Nat :=
 /-- `findRows` (P4): rows of the find bar (0 closed, 1, or 2 with the replace row); it takes
 the rows right above the message line, and is dropped when the editor would keep fewer than
 2 rows. -/
-def compute (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (findRows : Nat := 0) :
-    Layout :=
+def compute (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (findRows : Nat := 0)
+    (lineCount : Nat := 0) : Layout :=
+  let gutterCols := gutterColsFor lineCount  -- F1b (QA5-14)
   if rows < 3 || cols < gutterCols + 2 then { tooSmall := true } else
   let infoW := if p.infoview && infoFits p cols then p.infoWidth else 0
   let sideW := if p.sidebar && sidebarFits p cols infoW then sidebarWidthFor p cols else 0

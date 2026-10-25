@@ -45,7 +45,7 @@ def restorePreview (s : State) (q : QuickPickState) : State :=
 def previewLine (s : State) (q : QuickPickState) : State :=
   if q.previewOrigin?.isNone then s else
   match q.effMode, q.lineTarget? with
-  | .line, some p => (s.setBuf (s.buf.setCursor p)).setAnchor none
+  | .line, some p => { (s.setBuf (s.buf.setCursor p)).setAnchor none with centerJump := true }  -- F1b (QA5-08)
   | _, _ => s.restorePreview q
 
 /-- Enter in a quick pick: run the selected command, switch to the tab, jump to the line. -/
@@ -65,7 +65,8 @@ def quickPickAccept (s : State) (q : QuickPickState) : State × Array Cmd :=
       s0.gotoLocation { path := p, selection := (pos, pos), readOnly := ro }
     | some (.jump p) =>
       -- P4: go to line (and other quick-pick jumps) can be undone with Go Back
-      let s0 := { s0 with nav := s0.nav.push ⟨s0.doc.path, q.previewOrigin?.getD s0.buf.cur⟩ }
+      let s0 := { s0 with nav := s0.nav.push ⟨s0.doc.path, q.previewOrigin?.getD s0.buf.cur⟩,
+                          centerJump := true }  -- F1b (QA5-08)
       ((s0.setBuf (s0.buf.setCursor p)).modifyDoc fun d => { d with anchor := none, undo := d.undo.breakGroup },
        #[])
     | _ => (s0.restorePreview q, #[])
@@ -77,21 +78,26 @@ def quickPickKey (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State �
   let rows := q.itemRows s.rows
   let put (q : QuickPickState) : State × Array Cmd := ({ s with overlay := some (.quickPick q) }, #[])
   let edit (query : String) : State × Array Cmd :=
-    let q := { q with query }.refresh
+    let q := { q with query, selectAll := false }.refresh
     ({ s.previewLine q with overlay := some (.quickPick q) }, #[])
+  -- F1b (QA5-06): with the query selected, typing / pasting replaces it and Backspace clears it
+  let base := if q.selectAll then "" else q.query
   match k with
   | .esc => ({ s.restorePreview q with overlay := none }, #[])
   | .enter => s.quickPickAccept q
-  | .char c => if m.alt || m.ctrl then (s, #[]) else edit (q.query.push c)
+  | .char c => if m.alt || m.ctrl then (s, #[]) else edit (base.push c)
   | .paste t =>
-    edit (q.query ++ String.ofList (t.toList.map fun c => if c == '\n' || c == '\r' || c == '\t' then ' ' else c))
-  | .backspace => if q.query.isEmpty then (s, #[]) else edit (String.ofList q.query.toList.dropLast)
+    edit (base ++ String.ofList (t.toList.map fun c => if c == '\n' || c == '\r' || c == '\t' then ' ' else c))
+  | .backspace => if q.query.isEmpty then (s, #[]) else edit (if q.selectAll then "" else String.ofList q.query.toList.dropLast)
+  | .ctrl 'a' => put { q with selectAll := !q.query.isEmpty }  -- F1b (QA5-06)
+  | .left | .right => put { q with selectAll := false }  -- F1b (QA5-06): keep the text
   | .up => put (q.moveSel (-1) rows)
   | .down => put (q.moveSel 1 rows)
   | .pageUp => put (q.moveSel (-(Int.ofNat rows)) rows)
   | .pageDown => put (q.moveSel (Int.ofNat rows) rows)
-  | .home => put (q.moveSel (-(Int.ofNat q.filtered.size)) rows)
-  | .endKey => put (q.moveSel (Int.ofNat q.filtered.size) rows)
+  | .home => put ({ q with selectAll := false }.moveSel (-(Int.ofNat q.filtered.size)) rows)
+  | .endKey => put ({ q with selectAll := false }.moveSel (Int.ofNat q.filtered.size) rows)
+
   | .fn 1 =>
     let s := { s.restorePreview q with overlay := none }
     if q.effMode == .commands && !q.quickOpen then (s, #[]) else (s.openQuickPick .commands, #[])
@@ -183,6 +189,7 @@ dispatches on mode. -/
 def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
   -- a pending "overwrite?" only survives an immediate second Ctrl-S
   let s := if k == .ctrl 's' then s else s.setOverwriteArmed false
+  let s := { s with centerJump := false }  -- F1b (QA5-08): only the jump's own key centres
   let (s', cmds) := match s.mode with
     | .confirmClose i =>
       match k with
@@ -215,7 +222,7 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
   | .tick now => { s with nowMs := now }.navTick  -- P7: engine answers, mouse-rest hover
   | .mouse m =>
     -- P7: a press closes the popups; Ctrl-click goes to the definition; motion (GUI) rests
-    let s := s.navMouseClose m
+    let s := { s.navMouseClose m with centerJump := false }  -- F1b (QA5-08)
     match s.navMouse m with
     | some r => r
     | none =>

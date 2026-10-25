@@ -1,6 +1,6 @@
 # Navigate the 5001-line fixture at 120x40 (38 text rows).
 open $FIXTURES/big5k.lean 120x40
-expect_row 0 ^   1  -- line 1$
+expect_row 0 ^    1  -- line 1$
 key PgDn PgDn PgDn
 expect Ln 115, Col 1
 key C-End
@@ -14,6 +14,6 @@ key End
 expect Ln 4961, Col 13
 key C-Home
 expect Ln 1, Col 1
-expect_row 0 ^   1  -- line 1$
+expect_row 0 ^    1  -- line 1$
 expect_not big5k\.lean\*
 shot big5k_nav

@@ -81,10 +81,10 @@ class EditorTest(unittest.TestCase):
         rows = [a.row(i) for i in range(22)]
         last = [r for r in rows if "def last" in r]
         self.assertEqual(len(last), 1)
-        self.assertTrue(last[0].startswith("5001  def last : Nat := 5000"))
+        self.assertTrue(last[0].startswith(" 5001  def last : Nat := 5000"))
         a.send_keys("<C-Home>")
         a.wait_for(r"Ln 1, Col 1 ")
-        self.assertTrue(a.row(0).startswith("   1  -- line 1"))
+        self.assertTrue(a.row(0).startswith("    1  -- line 1"))
 
     def test_resize_and_redraw(self):
         path = os.path.join(FIXTURES, "big5k.lean")
@@ -92,13 +92,13 @@ class EditorTest(unittest.TestCase):
         a.wait_for(r"-- line 38")
         a.resize(80, 24)
         # pyte shifts rows up on shrink; wait for the app's repaint at the new size
-        a.wait_until(lambda x: x.row(0).startswith("   1  -- line 1")
+        a.wait_until(lambda x: x.row(0).startswith("    1  -- line 1")
                      and x.row(23).startswith("IDEIL  "), "repaint at 80x24")
         # wipe the terminal model; only a full redraw (Ctrl-L) can restore it
         a.stream.feed(b"\x1b[2J")
         self.assertEqual(a.text().strip(), "")
         a.send_keys("<C-l>")
-        a.wait_until(lambda x: x.row(21).startswith("  22  -- line 22")
+        a.wait_until(lambda x: x.row(21).startswith("   22  -- line 22")
                      and x.row(23).startswith("IDEIL  "), "Ctrl-L redraw")
         # compare against a fresh instance started at 80x24
         fresh = self.app(path, cols=80, rows=24)

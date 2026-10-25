@@ -29,7 +29,7 @@ expect_row -1 Ln 8, Col 33
 key F12
 expect_row 0 nav\.lean
 expect_row 0 Prelude\.lean
-expect_row -1 Prelude\.lean.*\[2/2\] \[read-only\]
+expect_row -1 Prelude\.lean.*\[read-only\]
 expect_row -1 Ln 1371, Col 5
 expect succ
 shot goto_definition

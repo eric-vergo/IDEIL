@@ -57,14 +57,17 @@ deriving Repr, Inhabited
 def severityWord : Severity → String
   | .error => "error" | .warning => "warning" | .info => "info"
 
-/-- `severity file:line:col message` (Lean's 1-based line, 0-based column). -/
+/-- F1b (QA5-03): `file:line:col severity: message`, the file relative to the workspace (the
+`label`), line and column 1-based like the status bar, then the message's first line (the
+panel cuts it with `…`). The place comes first so it always fits. -/
 def Problem.row (p : Problem) : String :=
-  let msg := p.message.map fun c => if c == '\n' then ' ' else c
-  s!"{severityWord p.severity} {p.label}:{p.pos.line + 1}:{p.pos.col} {msg}"
+  let msg := ((p.message.splitOn "\n").headD "").trimAscii.toString
+  s!"{p.label}:{p.pos.line + 1}:{p.pos.col + 1} {severityWord p.severity}: {msg}"
 
+/-- F1b (QA5-11): 1-based columns, as the status bar and the Problems tab. -/
 def RefEntry.row (r : RefEntry) : String :=
   let name := (r.path.fileName).getD r.path.toString
-  s!"{name}:{r.pos.line + 1}:{r.pos.col} {r.text}"
+  s!"{name}:{r.pos.line + 1}:{r.pos.col + 1} {r.text}"
 
 namespace PanelState
 
@@ -156,7 +159,9 @@ def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Prob
     if h : k < rows.size then
       let st : Style := if k == sel then th.panelSel else styles.getD k {}
       if k == sel then scr := scr.fill (rc.y + 1 + i) rc.x rc.w { ch := ' ', style := st }
-      scr := scr.putStr (rc.y + 1 + i) (rc.x + 1) rows[k] st (rc.w - 1)
+      -- F1b (QA5-03): a row too long for the panel ends in `…`
+      scr := scr.putStr (rc.y + 1 + i) (rc.x + 1) (ellipsize rows[k] (rc.w - 1)) st (rc.w - 1)
+
   return scr
 
 end Panel

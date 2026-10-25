@@ -1,6 +1,6 @@
 # WP2-P7: references and rename. Shift-F12 on `double` lists its definition and its four uses
 # in the panel's References tab; Enter jumps. F2 renames it everywhere in the file (the box is
-# pre-filled with the name); one Ctrl-Z undoes the whole rename. F2 on `Nat.succ` (imported)
+# pre-filled with the name, selected: typing replaces it, F1b QA5-06); columns are 1-based (F1b QA5-11); one Ctrl-Z undoes the whole rename. F2 on `Nat.succ` (imported)
 # says it cannot be renamed.
 env IDEIL_ENGINE=embedded
 timeout 60
@@ -14,8 +14,8 @@ expect_row -1 Ln 2, Col 6
 key S-F12
 expect References
 expect 5 references \(Enter jumps\)
-expect nav\.lean:2:4 def double
-expect nav\.lean:6:48 theorem quad_eq
+expect nav\.lean:2:5 def double
+expect nav\.lean:6:49 theorem quad_eq
 shot references
 key Down Down Enter
 expect_row -1 Ln 4, Col 37
@@ -23,7 +23,6 @@ expect_row -1 Ln 4, Col 37
 key F2
 expect Rename to
 expect > double
-key BS BS BS BS BS BS
 type twice
 key Enter
 expect Renamed 5 occurrences

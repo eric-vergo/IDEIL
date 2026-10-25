@@ -192,13 +192,21 @@ def editKey (f : FindState) (k : Key) : Option FindState :=
 /-- Label column width (` Replace: `). -/
 def labelW : Nat := 10
 
-/-- Draw the bar into `rc` (one or two rows); returns the cursor cell when focused. -/
-def draw (scr : Screen) (f : FindState) (rc : Rect) (th : Theme) : Screen × Option (Nat × Nat) :=
+/-- F1b (QA5-13): whether a bar `w` cells wide shows the match count (the reducer then leaves
+it off the message line). -/
+def barShowsCount (f : FindState) (w : Nat) : Bool :=
+  f.countText.length + 12 ≤ w - min w labelW
+
+/-- Draw the bar into `rc` (one or two rows); returns the cursor cell when focused.
+`replaceKey` names the key that opens the replace row (F1b, QA5-13: the GUI's own key). -/
+def draw (scr : Screen) (f : FindState) (rc : Rect) (th : Theme) (replaceKey : String := "Ctrl-F") :
+    Screen × Option (Nat × Nat) :=
   Id.run do
   if rc.isEmpty then return (scr, none)
   let mut scr := scr
   let hint1 := if f.showReplace then "Enter next, Up prev, Esc closes"
-    else "Enter next, Up prev, Ctrl-F replace, Esc closes"
+    else s!"Enter next, Up prev, {replaceKey} replace, Esc closes"
+
   let hint2 := "Enter replace, Alt-Enter all"
   let count := f.countText
   let row (scr : Screen) (y : Nat) (label text right : String) (active : Bool) :

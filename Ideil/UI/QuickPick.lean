@@ -90,6 +90,11 @@ structure QuickPickState where
   /-- Line count and cursor line of the active document (go-to-line hints). -/
   lineCount : Nat := 1
   curLine : Nat := 0
+  /-- F1b (QA5-06): the whole query is selected (a pre-filled input such as rename's old
+  name): typing replaces it, Backspace clears it, Left/Right/Home/End keep it. -/
+  selectAll : Bool := false
+  /-- F1b (QA5-10): opened in the GUI: the palette shows the GUI's keys and its own commands. -/
+  gui : Bool := false
 deriving Repr, BEq, Inhabited
 
 namespace QuickPick
@@ -99,10 +104,11 @@ def maxRows : Nat := 12
 
 def commandsTitle : String := "IDEIL commands (type to filter, Esc closes)"
 
-/-- Palette items: every command with its terminal keys. -/
-def commandItems : Array PickItem :=
-  Command.all.map fun c =>
-    { label := c.title, detail := ", ".intercalate (KeyMap.tuiKeysFor c).toList, action := .command c }
+/-- Palette items: every command with its keys. F1b (QA5-10): the terminal's keys and no
+GUI-only command (zoom) in the TUI; the GUI's keys (`Cmd-…`) in the GUI. -/
+def commandItems (gui : Bool := false) : Array PickItem :=
+  (Command.all.filter fun c => gui || !c.guiOnly).map fun c =>
+    { label := c.title, detail := ", ".intercalate (KeyMap.shellKeysFor gui c).toList, action := .command c }
 
 /-- Parse `N` or `N:C` (1-based) for go to line. -/
 def parseLine (t : String) : Option (Nat × Option Nat) :=
@@ -162,7 +168,7 @@ def lineTarget? (q : QuickPickState) : Option Pos :=
 /-- Recompute the items and the filtered list after the query changed. -/
 def refresh (q : QuickPickState) : QuickPickState :=
   let items : Array PickItem := match q.effMode with
-    | .commands => commandItems
+    | .commands => commandItems q.gui
     | .files => if q.filterText.isEmpty && !q.recent.isEmpty then q.recent else q.files
     | .symbols => q.symbols
     | .line =>
@@ -219,7 +225,11 @@ def drawCursor (scr : Screen) (q : QuickPickState) (th : Theme) (cols rows : Nat
   -- the input, scrolled so its end stays inside the box
   let qs := q.query.toList
   let off := if qs.length + 3 > inner then qs.length + 3 - inner else 0
-  scr := scr.putStr (y + 2) (x + 2) ("> " ++ String.ofList (qs.drop off)) {} inner
+  scr := scr.putStr (y + 2) (x + 2) "> " {} inner
+  -- F1b (QA5-06): a selected query shows in the selection colours
+  let qst : Style := if q.selectAll then { bg := th.selection.bg, reverse := th.selection.reverse } else {}
+  scr := scr.putStr (y + 2) (x + 4) (String.ofList (qs.drop off)) qst (inner - min inner 2)
+
   let nRows := h - 4
   if q.filtered.isEmpty then
     scr := scr.putStr (y + 3) (x + 2) q.emptyText th.dim inner

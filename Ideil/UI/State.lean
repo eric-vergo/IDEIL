@@ -40,6 +40,8 @@ inductive AppJob where
   | removeRecovery
   | setFontSize (px : Nat)
   | rename (pos : Pos) (name : String)
+  /-- F1b: read `<path>.ideil-recover` (answer: `AppMsg.recoveryLoaded`). -/
+  | readRecovery (path : System.FilePath)
 deriving Repr, BEq, Inhabited
 
 /-- What the reducer asks the IO shell to do. -/
@@ -220,6 +222,9 @@ structure EditorDoc where
   /-- Infoview state of this document: goals, pin, collapsed sections, scroll (WP2-P5). -/
   info : Infoview.InfoviewState := {}
   -- P5 end
+  /-- F1b (QA5-07): the buffer lines as last loaded or saved, recorded by the first edit (or
+  undo) after a clean state; an edit, undo or redo that comes back to them clears `dirty`. -/
+  savedLines : Option (Array String) := none
 deriving Inhabited
 
 structure State where
@@ -304,6 +309,13 @@ structure State where
   mouseRest? : Option (Nat × Nat × Nat) := none
   mouseHoverAsked : Bool := false
   -- P7 end
+  /-- F1b (QA5-10, QA5-13): running in the GUI shell (`IdeilGui/Loop.lean` sets it): the palette
+  and the find bar show the GUI's keys, GUI-only commands are listed. -/
+  isGui : Bool := false
+  /-- F1b (QA5-08): the last command was a jump (go to definition / line / problem / symbol,
+  back / forward): `ensureVisible` centres the cursor line when it is off screen. Cleared by
+  the next key or mouse event. -/
+  centerJump : Bool := false
 deriving Inhabited
 
 namespace State
@@ -355,25 +367,55 @@ def anyDirty (s : State) : Bool := s.docs.any (·.doc.dirty)
 def _root_.Ideil.UI.EditorDoc.tabName (d : EditorDoc) : String :=
   (System.FilePath.mk d.doc.displayName).fileName.getD d.doc.displayName
 
-/-- Tab bar label of a document: ` name ` or ` name* ` when dirty. -/
-def _root_.Ideil.UI.EditorDoc.tabLabel (d : EditorDoc) : String :=
-  " " ++ d.tabName ++ (if d.doc.dirty then "*" else "") ++ " "
+/-- Most cells a tab label takes (F1b, QA4-02). -/
+def tabLabelMax : Nat := 24
 
-/-- The tab whose label covers screen column `col` of the tab bar. -/
-def tabAt (s : State) (x0 col : Nat) : Option Nat := Id.run do
-  let mut x := x0
-  for i in [0:s.docs.size] do
-    let w := s.docs[i]!.tabLabel.length
-    if x ≤ col && col < x + w then return some i
-    x := x + w
-  return none
+/-- Tab bar label of a document: ` name ` or ` name* ` when dirty; a long name is cut with `…`
+so the label takes at most `tabLabelMax` cells (F1b, QA4-02). -/
+def _root_.Ideil.UI.EditorDoc.tabLabel (d : EditorDoc) : String :=
+  let star := if d.doc.dirty then "*" else ""
+  " " ++ ellipsize d.tabName (Ideil.UI.State.tabLabelMax - 2 - star.length) ++ star ++ " "
+
+/-- F1b (QA4-02): what the tab bar shows in `w` cells: whether tabs are hidden on the left
+(`‹`) and on the right (`›`), and the visible tabs as (index, x offset, label). The bar scrolls
+so the active tab is always on it; each marker takes one cell. -/
+def tabBarItems (s : State) (w : Nat) : Bool × Bool × Array (Nat × Nat × String) := Id.run do
+  let labels := s.docs.map (·.tabLabel)
+  let ws := labels.map fun l => Ideil.Term.listWidth l.toList
+  let n := labels.size
+  let total := ws.foldl (· + ·) 0
+  let act := min s.active (n - 1)
+  let sumW (a b : Nat) : Nat := Id.run do  -- cells of tabs [a, b)
+    let mut t := 0
+    for i in [a:b] do t := t + ws.getD i 0
+    return t
+  let mut first := 0
+  if total > w then
+    -- the first tab such that it, the tabs up to the active one and the markers fit
+    while first < act &&
+        (if first > 0 then 1 else 0) + sumW first (act + 1) + (if act + 1 < n then 1 else 0) > w do
+      first := first + 1
+  let left := first > 0
+  let mut x := if left then 1 else 0
+  let mut out : Array (Nat × Nat × String) := #[]
+  let mut last := first
+  for i in [first:n] do
+    let wi := ws.getD i 0
+    let more := i + 1 < n
+    let room := w - (if total > w && more then 1 else 0)
+    -- the active tab is always shown (clipped by the bar when even it does not fit)
+    if x + wi > room && i != act then break
+    out := out.push (i, x, labels.getD i "")
+    x := x + wi
+    last := i + 1
+  return (left, last < n, out)
 
 /-- Window / terminal title: `IDEIL - name*`. -/
 def title (s : State) : String :=
   let star := if s.doc.dirty then "*" else ""
   "IDEIL - " ++ s.cur.tabName ++ star
 
-/-- Width of the line-number gutter (number + space). -/
+/-- Width of the line-number gutter (number + space) under 1000 lines (`Layout.gutterWidthFor`). -/
 def gutterWidth : Nat := Layout.gutterWidth
 /-- Gutter plus the 1-column diagnostic marker. -/
 def textLeft : Nat := Layout.gutterCols
@@ -392,6 +434,17 @@ end State
 /-- Where every pane goes for the state's window size. -/
 def layout (s : State) : Layout :=
   Layout.compute s.prefs s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
+    s.buf.lineCount  -- F1b (QA5-14): the gutter follows the line count
+
+namespace State
+
+/-- The tab whose label covers screen column `col` of the tab bar (starting at `x0`), as
+`tabBarItems` lays the bar out (F1b, QA4-02). -/
+def tabAt (s : State) (x0 col : Nat) : Option Nat :=
+  let (_, _, items) := s.tabBarItems (layout s).tabBar.w
+  (items.find? fun (_, x, l) => x0 + x ≤ col && col < x0 + x + Ideil.Term.listWidth l.toList).map (·.1)
+
+end State
 
 namespace State
 
@@ -413,7 +466,11 @@ def ensureVisible (s : State) : State :=
   let p := s.buf.cur
   let h := max s.editorRows 1
   let w := max s.textCols 1
-  let sl := if p.line < s.scrollLine then p.line
+  let off := p.line < s.scrollLine || p.line ≥ s.scrollLine + h
+  -- F1b (QA5-08): a jump to an off-screen line centres it (clamped to the last full screen)
+  let sl := if s.centerJump && off then
+      min (p.line - h / 2) (s.buf.lineCount - min s.buf.lineCount h)
+    else if p.line < s.scrollLine then p.line
     else if p.line ≥ s.scrollLine + h then p.line + 1 - h else s.scrollLine
   -- horizontal scroll in cells (WP2-D): advance `scrollCol` (a codepoint index) until the
   -- cells from it to the cursor leave room for the cursor's own cell
@@ -473,7 +530,8 @@ def applyInfoUpdate (s : State) (u : EngineUpdate) : State :=
     let info := s.cur.info
     if info.autoShown then s
     else if s.showGoals then s.modifyDoc fun d => { d with info := { d.info with autoShown := true } }
-    else if !g.goals.isEmpty && Layout.infoFits s.prefs s.cols then
+    -- F1b (QA5-09): only when the editor keeps `Layout.autoInfoMinEditor` columns
+    else if !g.goals.isEmpty && Layout.infoAutoFits s.prefs s.cols then
       (s.setShowGoals true).modifyDoc fun d => { d with info := { d.info with autoShown := true } }
     else s
 -- P5 end
@@ -643,14 +701,24 @@ def prepareFrame (s : State) : State :=
 
 -- P4 begin: the Problems tab's rows
 
+/-- F1b (QA5-03): a document's name in the Problems tab: relative to the workspace root when
+it is inside it, else the file name of an absolute path. -/
+def problemLabel (s : State) (p : System.FilePath) : String :=
+  let root := s.tree.root
+  let abs := FileTree.absOf s.tree.cwd p
+  if !root.toString.isEmpty && FileTree.isAncestor root abs then FileTree.relTo root abs
+  else if p.toString.startsWith "/" then p.fileName.getD p.toString else p.toString
+
 /-- Problems: every open document's diagnostics (tab order, by position), then the build
 entries about files that are not open. -/
 def problems (s : State) : Array Problem := Id.run do
   let mut out : Array Problem := #[]
   for d in s.docs do
     let ds := d.diagnostics.qsort fun a b => decide (a.start < b.start)
+    let label := s.problemLabel d.doc.path  -- F1b (QA5-03)
     for x in ds do
-      out := out.push { severity := x.severity, path := d.doc.path, label := d.doc.displayName,
+      out := out.push { severity := x.severity, path := d.doc.path, label,
+
                         pos := x.start, message := x.message }
   for e in s.build.data.entries do
     let isOpen := if e.file.isEmpty then e.inOpenFile
