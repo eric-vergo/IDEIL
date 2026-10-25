@@ -1,0 +1,43 @@
+    0         1         2         3         4         5         6         7         8         9         0         1         
+    012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789
+  0| nav.lean  Prelude.lean                                                         | Infoview  Ln 1371, Col 5              |
+  1|1335  function is problematic in that it would require `t` and `e` to be evaluat| ▾ Tactic state                        |
+  2|1336  calling the `ite` function, which would cause both sides of the `if` to be|   (read-only file; no engine)         |
+  3|1337  Even if the result is discarded, this would be a big performance problem, |                                       |
+  4|1338  and is undesirable for users in any case. To resolve this, `ite` is marked|                                       |
+  5|1339  `@[macro_inline]`, which means that it is unfolded during code generation,|                                       |
+  6|1340  the definition of the function uses `fun _ => t` and `fun _ => e` so this |                                       |
+  7|1341  the expected "lazy" behavior of `if`: the `t` and `e` arguments delay eval|                                       |
+  8|1342  until `c` is known.                                                       |                                       |
+  9|1343  -/                                                                        |                                       |
+ 10|1344  @[macro_inline, implicit_reducible]                                       |                                       |
+ 11|1345  def ite {α : Sort u} (c : Prop) [h : Decidable c] (t e : α) : α :=        |                                       |
+ 12|1346    dite c (fun _ => t) (fun _ => e)                                        |                                       |
+ 13|1347                                                                            |                                       |
+ 14|1348  set_option genCtorIdx false in                                            |                                       |
+ 15|1349  /--                                                                       |                                       |
+ 16|1350  The natural numbers, starting at zero.                                    |                                       |
+ 17|1351                                                                            |                                       |
+ 18|1352  This type is special-cased by both the kernel and the compiler, and overri|                                       |
+ 19|1353  implementation. Both use a fast arbitrary-precision arithmetic library (us|                                       |
+ 20|1354  [GMP](https://gmplib.org/)); at runtime, `Nat` values that are sufficientl|                                       |
+ 21|1355  -/                                                                        |                                       |
+ 22|1356  @[suggest_for ℕ]                                                          |                                       |
+ 23|1357  inductive Nat where                                                       |                                       |
+ 24|1358    /--                                                                     |                                       |
+ 25|1359    Zero, the smallest natural number.                                      |                                       |
+ 26|1360                                                                            |                                       |
+ 27|1361    Using `Nat.zero` explicitly should usually be avoided in favor of the li|                                       |
+ 28|1362    [simp normal form](lean-manual://section/simp-normal-forms).            |                                       |
+ 29|1363    -/                                                                      |                                       |
+ 30|1364    | zero : Nat                                                            |                                       |
+ 31|1365    /--                                                                     |                                       |
+ 32|1366    The successor of a natural number `n`.                                  |                                       |
+ 33|1367                                                                            |                                       |
+ 34|1368    Using `Nat.succ n` should usually be avoided in favor of `n + 1`, which |                                       |
+ 35|1369    form](lean-manual://section/simp-normal-forms).                         |                                       |
+ 36|1370    -/                                                                      |                                       |
+ 37|1371    | succ (n : Nat) : Nat                                                  |                                       |
+ 38|                                                                                                                F1 help |
+ 39|IDEIL  …/src/lean/Init/Prelude.lean  [2/2] [read-only]  Ln 1371, Col 5  | engine: - (read-only) | kernel: - | check: -  |
+cursor x=10 y=37  size 120x40  alive pid=80573

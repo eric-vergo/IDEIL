@@ -1,0 +1,27 @@
+    0         1         2         3         4         5         6         7         
+    01234567890123456789012345678901234567890123456789012345678901234567890123456789
+  0|   1 Etheorem foo (a b : Nat) (h : a ≤ b) : ∀ x, x = x ∧ True := by             |
+  1|   2    intro x                                                                 |
+  2|   3 E  exact ⟨rfl, trivial⟩                                                    |
+  3|   4    --   oα ⟨ a⟩  ℕℤ ← x ₁ ²                                                |
+  4|   5 E  → x \t                                                                  |
+  5|   6    --   oα ⟨ a⟩  ℕℤ ← x ₁ ²                                                |
+  6|                                                                                |
+  7|                                                                                |
+  8|                                                                                |
+  9|                                                                                |
+ 10|                                                                                |
+ 11|                                                                                |
+ 12|                                                                                |
+ 13|                                                                                |
+ 14|                                                                                |
+ 15|                                                                                |
+ 16|                                                                                |
+ 17|                                                                                |
+ 18|                                                                                |
+ 19|                                                                                |
+ 20| Find:    x                                2/8  Enter next, Up prev, Esc closes |
+ 21| Replace: y                                        Enter replace, Alt-Enter all |
+ 22|error: don't know how to synthesize implicit argument `α`   @Eq (?m.6 a b h) x  |
+ 23|IDEIL  …new1.lean*  Ln 1, Col 44  | embedded ✓ | kernel: cpp | check: con-leche |
+cursor x=11 y=21  size 80x24  alive pid=86924

@@ -1,0 +1,15 @@
+    0         1         2         3         
+    0123456789012345678901234567890123456789
+  0| nav.lean  ok.lean                      |
+  1|   1  /-- Doubles a number. -/          |
+  2|   2  def double (n : Nat) : Nat := n + |
+  3|   3                                    |
+  4|   4  def quad (n : Nat) : Nat := double|
+  5|   5                                    |
+  6|   6  theorem quad_eq (n : Nat) : quad n|
+  7|   7                                    |
+  8|   8  def next (n : Nat) : Nat := Nat.su|
+  9|   9  example : Nat := Nat.succ 1       |
+ 10|                                F1 help |
+ 11|IDEIL  …nav.lean  [1/2]  Ln 1, Col 1  | |
+cursor x=6 y=1  size 40x12  alive pid=96930

@@ -1,0 +1,43 @@
+    0         1         2         3         4         5         6         7         8         9         0         1         
+    012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789
+  0| Basic.lean  PartialOrder.lean                                                  | Infoview  Ln 1, Col 1                 |
+  1| 151                                                                            | ▾ Tactic state                        |
+  2| 152  @[inherit_doc]                                                            |   No goals                            |
+  3| 153  infixl:50 " ⩿ " => WCovBy                                                 |                                       |
+  4| 154                                                                            |                                       |
+  5| 155  /-- `CovBy a b` means that `b` covers `a`. This means that `a < b` and the|                                       |
+  6| 156  between. This is denoted `a ⋖ b`. -/                                      |                                       |
+  7| 157  @[to_dual self (reorder := 3 4)]                                          |                                       |
+  8| 158  def CovBy {α : Type*} [LT α] (a b : α) : Prop :=                          |                                       |
+  9| 159    a < b ∧ ∀ ⦃c⦄, a < c → ¬c < b                                           |                                       |
+ 10| 160                                                                            |                                       |
+ 11| 161  to_dual_insert_cast CovBy := by grind                                     |                                       |
+ 12| 162                                                                            |                                       |
+ 13| 163  @[inherit_doc]                                                            |                                       |
+ 14| 164  infixl:50 " ⋖ " => CovBy                                                  |                                       |
+ 15| 165                                                                            |                                       |
+ 16| 166  end Preorder                                                              |                                       |
+ 17| 167                                                                            |                                       |
+ 18| 168  section PartialOrder                                                      |                                       |
+ 19| 169                                                                            |                                       |
+ 20| 170  /-!                                                                       |                                       |
+ 21| 171  ### Definition of `PartialOrder` and lemmas about types with a partial ord|                                       |
+ 22| 172  -/                                                                        |                                       |
+ 23| 173                                                                            |                                       |
+ 24| 174  /-- A partial order is a reflexive, transitive, antisymmetric relation `≤`|                                       |
+ 25| 175  class PartialOrder (α : Type*) extends Preorder α where                   |                                       |
+ 26| 176    protected le_antisymm : ∀ a b : α, a ≤ b → b ≤ a → a = b                |                                       |
+ 27| 177                                                                            |                                       |
+ 28| 178  attribute [to_dual self (reorder := le_antisymm (3 4))] PartialOrder.mk   |                                       |
+ 29| 179  attribute [to_dual self (reorder := 5 6)] PartialOrder.le_antisymm        |                                       |
+ 30| 180                                                                            |                                       |
+ 31| 181  instance [PartialOrder α] : Std.IsPartialOrder α where                    |                                       |
+ 32| 182    le_antisymm := PartialOrder.le_antisymm                                 |                                       |
+ 33| 183                                                                            |                                       |
+ 34| 184  variable [PartialOrder α] {a b : α}                                       |                                       |
+ 35| 185                                                                            |                                       |
+ 36| 186  @[to_dual ge_antisymm]                                                    |                                       |
+ 37| 187  lemma le_antisymm : a ≤ b → b ≤ a → a = b := PartialOrder.le_antisymm _ _ |                                       |
+ 38|                                                                                                                F1 help |
+ 39|IDEIL  …/Order/Defs/PartialOrder.lean  [2/2]  Ln 187, Col 7  | embedded ⟳ | kernel: cpp | check: con-leche ✓ 5 (110 ms) |
+cursor x=12 y=37  size 120x40  alive pid=92137
