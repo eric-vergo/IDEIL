@@ -84,6 +84,22 @@ structure EngineStatus where
   label : String
   deriving Repr, Inhabited
 
+/-- The environment after one command of the elaborated file. -/
+structure CommandEnv where
+  /-- 0-based line where the command starts. -/
+  line : Nat
+  env : Lean.Environment
+
+/-- What an in-process engine elaborated: the imported environment and the
+environment after each command, in order (WP-07: kernel checks). -/
+structure ElabResult where
+  headerEnv : Lean.Environment
+  commands : Array CommandEnv
+
+/-- The environment after the last command. -/
+def ElabResult.finalEnv (r : ElabResult) : Lean.Environment :=
+  (r.commands.back?.map (·.env)).getD r.headerEnv
+
 /-- See the module docstring for the threading contract. -/
 structure Engine where
   /-- Open (or replace) the single document. Version is 0. Non-blocking. -/
@@ -102,6 +118,10 @@ structure Engine where
   /-- Throw away all state (and the child process) and re-elaborate. -/
   restart : IO Unit
   shutdown : IO Unit
+  /-- Environments of the current version once it is fully elaborated; `none`
+  while busy, and always for engines that do not elaborate in this process.
+  Non-blocking. -/
+  elabResult : IO (Option ElabResult) := pure none
 
 /-! ## Shared helpers -/
 

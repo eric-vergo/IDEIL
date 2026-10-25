@@ -1,10 +1,22 @@
 import Ideil.Engine
+import Ideil.Kernel.Verify
+import Ideil.Kernel.Route
 
 /-!
 `ideil-engine`: exercises an `Ideil.Engine.Engine` without any UI.
 
     ideil-engine [--engine embedded|external] [--timeout MS] --diags FILE
     ideil-engine [--engine embedded|external] [--timeout MS] --goals L:C FILE
+    ideil-engine [--checker con-leche|leanchecker] --check FILE
+    ideil-engine --kernel-check FILE
+    ideil-engine --export FILE
+
+`--check` elaborates FILE in-process, exports the file's own constants and runs
+the checker on them (WP-07); it prints the verdict line and exits with the
+checker's code (0 accept, 1 reject, 2 decline, 3 error, 4 timeout).
+`--export` prints the NDJSON that `--check` would check.
+`--kernel-check` elaborates with `debug.skipKernelTC` and replays every command
+through lean4lean; it prints the outcome and exits 0 (accepted) or 1.
 
 Positions are 1-based (line and codepoint column) on the command line and in
 the output. Exit codes: 0 success, 1 usage error, 2 engine failure/timeout.
@@ -20,10 +32,15 @@ structure Args where
   file? : Option System.FilePath := none
   verbose : Bool := false
   scenario : Bool := false
+  check : Bool := false
+  checker : Ideil.Kernel.Verify.Checker := .conLeche
+  kernelCheck : Bool := false
+  exportOnly : Bool := false
 
 def usage : String :=
   "usage: ideil-engine [--engine embedded|external] [--timeout MS] [--verbose] \
-   (--diags FILE | --goals L:C FILE | --scenario FILE)"
+   (--diags FILE | --goals L:C FILE | --scenario FILE | --check FILE | --kernel-check FILE) \
+   [--checker con-leche|leanchecker]"
 
 def parsePos (s : String) : Option Pos := do
   match s.splitOn ":" with
@@ -45,6 +62,13 @@ partial def parseArgs (a : Args) : List String → Except String Args
     | none => .error s!"bad timeout '{t}'"
   | "--verbose" :: rest => parseArgs { a with verbose := true } rest
   | "--scenario" :: f :: rest => parseArgs { a with scenario := true, file? := some f } rest
+  | "--check" :: f :: rest => parseArgs { a with check := true, file? := some f } rest
+  | "--export" :: f :: rest => parseArgs { a with exportOnly := true, file? := some f } rest
+  | "--kernel-check" :: f :: rest => parseArgs { a with kernelCheck := true, file? := some f } rest
+  | "--checker" :: c :: rest =>
+    match Ideil.Kernel.Verify.Checker.parse? c with
+    | some ch => parseArgs { a with checker := ch } rest
+    | none => .error s!"unknown checker '{c}'"
   | "--diags" :: f :: rest => parseArgs { a with diags := true, file? := some f } rest
   | "--goals" :: p :: f :: rest =>
     match parsePos p with
@@ -82,7 +106,35 @@ def scenario (eng : Engine) (a : Args) (text : String) : IO Bool := do
   ok := ok && (← step "restart")
   return ok
 
+/-- `--check` and `--kernel-check`: embedded engine only. -/
+def runKernel (a : Args) (file : System.FilePath) : IO UInt32 := do
+  let text ← IO.FS.readFile file
+  let t0 ← IO.monoMsNow
+  let eng ← Embedded.create (goalTimeoutMs := a.timeoutMs) (skipKernelTC := a.kernelCheck)
+  eng.openDoc file text
+  unless ← eng.waitIdle a.timeoutMs do
+    IO.eprintln s!"engine timeout after {a.timeoutMs} ms"
+    return 2
+  let t1 ← IO.monoMsNow
+  let some r ← eng.elabResult
+    | IO.eprintln "engine produced no environment"; return 2
+  if a.verbose then IO.eprintln s!"elaborated in {t1 - t0} ms, {r.commands.size} commands"
+  if a.exportOnly then
+    let env := r.finalEnv
+    IO.print (← Ideil.Kernel.Verify.exportNdjson env (Ideil.Kernel.Verify.localConstants env))
+    return 0
+  if a.check then
+    let v ← Ideil.Kernel.Verify.check a.checker r.finalEnv
+    IO.println v.line
+    return v.exitCode
+  let o ← Ideil.Kernel.Route.check r
+  for e in o.errors do
+    IO.println s!"{e.line + 1}: {e.message}"
+  IO.println s!"{o.label} ({o.commands} commands, {o.ms} ms)"
+  return if o.errors.isEmpty then 0 else 1
+
 def run (a : Args) (file : System.FilePath) : IO UInt32 := do
+  if a.check || a.kernelCheck || a.exportOnly then return ← runKernel a file
   let text ← IO.FS.readFile file
   let t0 ← IO.monoMsNow
   let eng ← if a.engine == "external" then

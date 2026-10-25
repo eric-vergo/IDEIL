@@ -1,0 +1,42 @@
+exit=0
+{
+  "seed": 8,
+  "seconds": 120,
+  "file": "/home/user/IDEIL/.claude/worktrees/agent-ae6e7532e5453a954/.lake/qa/monkey8.lean",
+  "keystrokes": 8565,
+  "resizes": 41,
+  "checks": 61,
+  "alive": true,
+  "exits": [],
+  "failures": [],
+  "rssKb": {
+    "first": 448868,
+    "max": 480904,
+    "last": 480780,
+    "samples": 61
+  },
+  "actions": {
+    "char": 2805,
+    "Enter": 451,
+    "word": 436,
+    "arrow": 1080,
+    "page": 224,
+    "goals": 107,
+    "BS": 489,
+    "undo": 370,
+    "Del": 137,
+    "redo": 190,
+    "homeend": 129,
+    "resize": 41,
+    "esc": 27,
+    "redraw": 25,
+    "help": 46,
+    "save": 25,
+    "paste": 24,
+    "quit": 3
+  },
+  "shot": "/home/user/IDEIL/.claude/worktrees/agent-ae6e7532e5453a954/tests/harness/shots/monkey-seed8.png",
+  "workDir": null
+}
+
+[exited with code 0]
