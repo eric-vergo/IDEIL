@@ -14,6 +14,11 @@ namespace Ideil.Term.Raw
 /-- Restore the terminal attributes saved by `enableRaw`. -/
 @[extern "ideil_term_disable_raw"] opaque disableRaw : IO Unit
 
+/-- Hand the crash handler the text to write to `path` if the process dies from a
+signal (SIGTERM/HUP/INT/QUIT/ABRT/SEGV/BUS). `path = ""` clears it. The handlers
+(and an `atexit` tty restore) are installed by the first `enableRaw`. -/
+@[extern "ideil_term_set_recovery"] opaque setRecovery (path : @& String) (text : String) : IO Unit
+
 /-- Terminal size as `(cols, rows)`; `(0, 0)` when unknown. -/
 @[extern "ideil_term_win_size"] opaque winSize : IO (UInt32 × UInt32)
 

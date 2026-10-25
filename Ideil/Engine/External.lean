@@ -120,10 +120,23 @@ def handleDiagnostics (st : State) (p : PublishDiagnosticsParams) : IO Unit := d
   let some text ← textForVersion st v | return
   st.diags.set <| sortDiagnostics <| merged.diagnostics.filterMap (Diagnostic.ofLsp? text)
 
+def workerCrashedMsg : String :=
+  "Lean worker crashed (likely a stack overflow or a bug)"
+
 def handleProgress (st : State) (p : LeanFileProgressParams) : IO Unit := do
   let some d ← st.doc.get | return
   if p.textDocument.uri != d.uri then return
+  -- The watchdog reports a crashed `lean --worker` as one `fatalError` range
+  -- (and restarts the worker only on the next `didChange`). Surface it as an
+  -- error instead of "busy" forever (QA1-05, WP-08); any version.
+  if p.processing.any (·.kind == .fatalError) then
+    st.lastError.set (some workerCrashedMsg)
+    st.busy.set false
+    st.progressLine.set none
+    return
   if p.textDocument.version?.getD d.version != d.version then return
+  -- normal progress after a crash: the respawned worker is running again
+  if (← st.lastError.get) == some workerCrashedMsg then st.lastError.set none
   st.busy.set !p.processing.isEmpty
   st.progressLine.set <| p.processing[0]?.map (·.range.start.line)
 

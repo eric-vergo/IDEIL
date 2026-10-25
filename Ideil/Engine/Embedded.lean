@@ -213,6 +213,14 @@ def elabResult (st : State) : IO (Option ElabResult) := do
     | none => break
   return some { headerEnv := hps.cmdState.env, commands := cmds }
 
+/-- Cancel all outstanding elaboration of `d` (in the background: `cancelRec`
+walks the tree). Cancellation is cooperative: it stops elaboration at its next
+`checkInterrupted`, but not interpreted `#eval` code that never returns to the
+elaborator (docs/decisions/WP-08-eval-guard.md). -/
+def cancelDoc (d : DocState) : IO Unit := do
+  let _ ← IO.asTask (prio := .dedicated) do
+    for t in (toSnapshotTree d.snap).children do t.cancelRec
+
 private builtin_initialize initDone : IO.Ref Bool ← IO.mkRef false
 
 /-- One-time process setup: search path and initializer execution. -/
@@ -245,6 +253,8 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
   let current : IO.Ref (Option (System.FilePath × Nat × String)) ← IO.mkRef none
   let run (path : System.FilePath) (version : Nat) (text : String) (fresh : Bool) : IO Unit := do
     if fresh then
+      -- a fresh processor does not know the old snapshots: cancel them (QA1-06)
+      if let some d ← st.doc.get then cancelDoc d
       let mod ← moduleFromDocumentUri (← pathToUri path)
       st.processor.set (← mkProcessor mod skipKernelTC)
     current.set (some (path, version, text))
@@ -267,10 +277,7 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
       if let some (path, version, text) ← current.get then
         run path version text (fresh := true)
     shutdown := do
-      if let some d ← st.doc.get then
-        -- cancel outstanding elaboration
-        let _ ← IO.asTask (prio := .dedicated) do
-          for t in (toSnapshotTree d.snap).children do t.cancelRec
+      if let some d ← st.doc.get then cancelDoc d
       st.genCounter.modify (· + 1)
       st.report.modify fun r => { r with gen := r.gen + 1000000, done := true }
     elabResult := elabResult st

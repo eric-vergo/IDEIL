@@ -40,7 +40,8 @@ def helpLines : Array String := #[
   "Arrows, Home/End     move",
   "PgUp/PgDn            page",
   "Ctrl-Home/Ctrl-End   start/end of file",
-  "Enter, Tab           newline, two spaces",
+  "Enter                new line",
+  "Tab                  insert two spaces",
   "Backspace/Delete     delete",
   "Ctrl-S               save",
   "Ctrl-Q               quit",
@@ -52,17 +53,54 @@ def helpLines : Array String := #[
   "Ctrl-E / F8          next build error",
   "F1 / Ctrl-H          toggle this help",
   "",
+  "E / W / I            error / warning / info on the line",
+  "engine ✓ / ⟳ / ✗     idle / checking / failed",
+  "kernel / check       who type-checks; re-check on save",
+  "",
   "Esc closes this help"]
+
+/-- Help for windows too small for `helpLines` (QA1-17): no blank lines, two
+keys per row, and the way out in the title. -/
+def helpLinesCompact : Array String := #[
+  "IDEIL keys (Esc closes)",
+  "Arrows Home End PgUp PgDn",
+  "Ctrl-Home/End  file start/end",
+  "Ctrl-S save    Ctrl-Q quit",
+  "Ctrl-Z undo    Ctrl-Y redo",
+  "Ctrl-L redraw  Ctrl-G goals",
+  "Ctrl-R restart the engine",
+  "F1 / Ctrl-H    toggle help"]
 
 private def padLeft (s : String) (n : Nat) : String :=
   String.ofList (List.replicate (n - s.length) ' ') ++ s
 
 private def oneLine (s : String) : String := s.map fun c => if c == '\n' then ' ' else c
 
+/-- Keep the last `w` codepoints of a path, marking the cut with `…` and
+preferring to cut at a `/` (`…/Analysis/Normed.lean`). -/
+def shortenPath (p : String) (w : Nat) : String :=
+  if p.length ≤ w then p else
+  let keep := (p.toList.drop (p.length - (w - 1)))
+  -- cut at the first `/` of the kept tail, unless that leaves too little
+  let atSlash := keep.dropWhile (· != '/')
+  let tail := if atSlash.length ≥ 8 || atSlash.length * 2 ≥ keep.length then atSlash else keep
+  "…" ++ String.ofList tail
+
+/-- Status bar. The path is shortened (from the left) so the cursor position and
+the engine, kernel and check labels always fit (QA1-08); `F1 help` is appended
+when there is room. -/
 def statusText (s : State) : String :=
   let p := s.buf.cur
-  s!"IDEIL  {s.doc.displayName}{if s.dirty then "*" else ""}  Ln {p.line + 1}, Col {p.col + 1}  " ++
-    s!"| {s.engineLabel} | {s.kernelLabel} | {s.checkLabel}"
+  let dirty := if s.dirty then "*" else ""
+  let mid := s!"  Ln {p.line + 1}, Col {p.col + 1}  "
+  let right := s!"| {s.engineLabel} | {s.kernelLabel} | {s.checkLabel}"
+  let fixed := "IDEIL  ".length + dirty.length + mid.length + right.length
+  -- keep up to 15 characters of the file name; a too-narrow window cuts the labels instead
+  let base := (System.FilePath.mk s.doc.displayName).fileName.getD s.doc.displayName
+  let name := shortenPath s.doc.displayName (max (s.cols - fixed) (min (base.length + 1) 16))
+  let base := s!"IDEIL  {name}{dirty}{mid}{right}"
+  let help := " | F1 help"
+  if base.length + help.length ≤ s.cols then base ++ help else base
 
 private def drawEditorRow (scr : Screen) (s : State) (r : Nat) : Screen := Id.run do
   let line := s.scrollLine + r
@@ -129,6 +167,11 @@ private def drawGoals (scr : Screen) (s : State) : Screen := Id.run do
   return scr
 
 private def drawHelp (scr : Screen) (cols rows : Nat) : Screen := Id.run do
+  -- keep the status bar visible
+  let rows := rows - 1
+  let width (ls : Array String) := ls.foldl (fun m l => max m l.length) 0 + 4
+  let helpLines := if helpLines.size + 2 ≤ rows && width helpLines ≤ cols then helpLines
+    else helpLinesCompact
   let inner := helpLines.foldl (fun m l => max m l.length) 0 + 2
   let w := min (inner + 2) cols
   let h := min (helpLines.size + 2) rows
@@ -148,6 +191,15 @@ private def drawHelp (scr : Screen) (cols rows : Nat) : Screen := Id.run do
     scr := scr.putStr (top + 1 + i) (left + 2) (helpLines.getD i "") st (w - 4)
   return scr
 
+/-- Rows the message may take (the bottom one is the message line). -/
+def maxMessageRows : Nat := 3
+
+/-- Message-line text colour: a brighter red than the underline, for contrast
+on dark backgrounds (usability item 9). -/
+def messageFg : Severity → Color
+  | .error => .bright 1
+  | sev => (severityStyle sev).fg
+
 /-- Draw the whole UI for a terminal of `cols × rows`. -/
 def render (s : State) (cols rows : Nat) : Screen := Id.run do
   let s := { s with cols, rows }
@@ -159,21 +211,30 @@ def render (s : State) (cols rows : Nat) : Screen := Id.run do
   if s.goalsVisible then
     scr := drawGoals scr s
   scr := s.build.draw scr s.editorRows (s.build.height rows) cols
-  -- message line
+  -- message line: a transient message, else the diagnostic at the cursor
   let msgRow := rows - 2
-  if !s.message.isEmpty then
-    let st : Style := if s.mode == .confirmQuit then { fg := Color.yellow, bold := true } else {}
-    scr := scr.putStr msgRow 0 (oneLine s.message) st
-  else
-    let cur := s.buf.cur
-    let ds := s.diagsOnLine cur.line
-    -- prefer the diagnostic under (or just before) the cursor, else the most
-    -- severe one on the line
-    let under (d : Diag) := d.covers cur.line cur.col || (cur.col > 0 && d.covers cur.line (cur.col - 1))
-    let d? := ds.find? under <|> ds[0]?
-    if let some d := d? then
-      scr := scr.putStr msgRow 0 s!"{severityName d.severity}: {oneLine d.message}"
-        { fg := (severityStyle d.severity).fg }
+  let msg? : Option (String × Style) :=
+    if !s.message.isEmpty then
+      some (oneLine s.message,
+        if s.mode == .confirmQuit then { fg := Color.yellow, bold := true } else {})
+    else
+      let cur := s.buf.cur
+      let ds := s.diagsOnLine cur.line
+      -- prefer the diagnostic under (or just before) the cursor, else the most
+      -- severe one on the line
+      let under (d : Diag) := d.covers cur.line cur.col || (cur.col > 0 && d.covers cur.line (cur.col - 1))
+      (ds.find? under <|> ds[0]?).map fun (d : Diag) =>
+        (s!"{severityName d.severity}: {oneLine d.message}", ({ fg := messageFg d.severity } : Style))
+  if let some (text, st) := msg? then
+    -- a long message wraps onto up to 3 rows, growing upwards over the editor
+    -- but never over the cursor's row (QA1-09)
+    let pieces := wrapLine cols text
+    let curRow := s.buf.cur.line - s.scrollLine
+    let n := max 1 (min (min pieces.size maxMessageRows) (s.editorRows - curRow))
+    for i in [0:n] do
+      let row := msgRow + 1 + i - n
+      scr := scr.fill row 0 cols Cell.blank
+      scr := scr.putStr row 0 (pieces.getD i "") st
   -- status bar
   let bar : Style := { reverse := true }
   scr := scr.fill (rows - 1) 0 cols { ch := ' ', style := bar }

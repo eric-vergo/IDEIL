@@ -8,7 +8,8 @@ expect_row -1 ^IDEIL  .*Ln 5001, Col 23
 expect_row 21 ^5001  def last : Nat := 5000
 # the status bar is cut at exactly 40 columns: proves the repaint at the new width
 resize 40 10
-expect_row -1 ^IDEIL  tests/fixtures/big5k\.lean  Ln 500$
+# (WP-08: the path is shortened to the file name before the labels are cut)
+expect_row -1 ^IDEIL  …big5k\.lean  Ln 5001, Col 23  \| e$
 expect_row 7 ^5001  def last : Nat := 5000$
 resize 160 50
 expect_row -1 ^IDEIL  .*Ln 5001, Col 23

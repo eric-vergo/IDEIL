@@ -49,6 +49,24 @@ private def termSize : IO (Nat × Nat) := do
   let r := if r == 0 then 24 else r.toNat
   return (c, r)
 
+/-- Where a dirty buffer is written if IDEIL dies from a signal (QA1-01/03). -/
+def recoveryPath (p : System.FilePath) : System.FilePath := p.toString ++ ".ideil-recover"
+
+/-- The bytes a save would write. -/
+def diskText (s : State) : String :=
+  Document.fromLf s.doc.crlf (Document.serialize s.buf s.doc.finalNewline)
+
+/-- Message shown on open: load error, leftover recovery copy, then `extra`. -/
+def openMessage (doc : Document) (extra : String) : IO String := do
+  let mut parts : Array String := #[]
+  if let some e := doc.loadError then
+    parts := parts.push s!"Cannot open {doc.displayName}: {e}. Empty buffer; saving is disabled"
+  let rp := recoveryPath doc.path
+  if ← rp.pathExists then
+    parts := parts.push s!"Recovery copy from a crash: {rp.fileName.getD rp.toString} (compare, then delete it)"
+  unless extra.isEmpty do parts := parts.push extra
+  return "; ".intercalate parts.toList
+
 /-- One tick: read, update, render. Returns `none` when the user quits. -/
 private def step (hooks : Hooks) (stdin out : IO.FS.Stream) (sh : Shell) : IO (Option Shell) := do
   let mut sh := sh
@@ -70,10 +88,15 @@ private def step (hooks : Hooks) (stdin out : IO.FS.Stream) (sh : Shell) : IO (O
       match cmd with
       | .save =>
         try
-          let doc ← sh.st.doc.save sh.st.buf
-          sh := { sh with st := sh.st.markSaved doc }
-          for u in ← hooks.onSaved sh.st do
-            sh := { sh with st := sh.st.applyEngineUpdate u }
+          match ← sh.st.doc.save sh.st.buf (force := sh.st.overwriteArmed) with
+          | .saved doc =>
+            sh := { sh with st := sh.st.markSaved doc }
+            Raw.setRecovery "" ""
+            for u in ← hooks.onSaved sh.st do
+              sh := { sh with st := sh.st.applyEngineUpdate u }
+          | .changedOnDisk =>
+            sh := { sh with st := { sh.st with message := State.changedOnDiskMessage,
+                                               overwriteArmed := true } }
         catch e =>
           sh := { sh with st := { sh.st with message := s!"Save failed: {e}" } }
       | .quit => quit := true
@@ -83,7 +106,12 @@ private def step (hooks : Hooks) (stdin out : IO.FS.Stream) (sh : Shell) : IO (O
       | .build => hooks.onBuild sh.st
     if quit then break
   if quit then return none
-  if changed then hooks.onDocChanged sh.st
+  if changed then
+    hooks.onDocChanged sh.st
+    -- what the crash handler writes if the process dies before the next save
+    -- (`IDEIL_RECOVERY=off`: the test harness, which kills apps on repo fixtures)
+    if sh.st.dirty && (← IO.getEnv "IDEIL_RECOVERY") != some "off" then
+      Raw.setRecovery (recoveryPath sh.st.doc.path).toString (diskText sh.st)
   for u in ← hooks.poll sh.st do
     sh := { sh with st := sh.st.applyEngineUpdate u }
     needFrame := true
@@ -102,13 +130,14 @@ private def loop (hooks : Hooks) (stdin out : IO.FS.Stream) (sh : Shell) : IO Un
     | none => break
 
 /-- Run the editor on `path` until the user quits. -/
-def run (path : System.FilePath) (hooks : Hooks := {}) : IO UInt32 := do
+def run (path : System.FilePath) (hooks : Hooks := {}) (startMsg : String := "") : IO UInt32 := do
   let (doc, buf) ← Document.load path
+  let message ← openMessage doc startMsg
   let noAlt := (← IO.getEnv "IDEIL_NO_ALT_SCREEN") == some "1"
   let stdin ← IO.getStdin
   let out ← IO.getStdout
   let (cols, rows) ← termSize
-  let st : State := ({ buf, doc, cols, rows } : State).ensureVisible
+  let st : State := ({ buf, doc, cols, rows, message } : State).ensureVisible
   hooks.onOpen st
   Raw.enableRaw
   try

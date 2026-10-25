@@ -27,6 +27,11 @@ MARK_COL = 5  # the diagnostic marker column (after the 5-column gutter)
 TEXT_COL = 6
 COLS, ROWS = 100, 24
 MSG_ROW, STATUS_ROW = ROWS - 2, ROWS - 1
+
+
+def msg_area(a):
+    """The message rows: a long message wraps upwards from MSG_ROW onto up to 3 rows (WP-08)."""
+    return "\n".join(a.row(r) for r in range(MSG_ROW - 2, MSG_ROW + 1))
 ENGINES = [e.strip() for e in os.environ.get("IDEIL_TEST_ENGINES", "embedded,external").split(",")
            if e.strip()]
 
@@ -75,7 +80,8 @@ class _EngineUI:
         return dst
 
     def app(self, path, cols=COLS, rows=ROWS):
-        a = App(path, cols, rows, env={"IDEIL_ENGINE": self.ENGINE, "IDEIL_DEBOUNCE_MS": "0"})
+        a = App(path, cols, rows, env={"IDEIL_ENGINE": self.ENGINE, "IDEIL_DEBOUNCE_MS": "0",
+                                            "IDEIL_EVAL_GUARD": "off"})
         self.apps.append(a)
         a.wait_for(r"IDEIL  ")
         return a
@@ -100,7 +106,7 @@ class _EngineUI:
         # the string literal `"not a number"` (cols 15..29) is red, `def` is not
         self.assertEqual(a.cell(0, TEXT_COL + 16).fg, "red")
         self.assertNotEqual(a.cell(0, TEXT_COL).fg, "red")
-        self.assertIn("Type mismatch", a.row(MSG_ROW))
+        self.assertIn("Type mismatch", msg_area(a))
         self.assertEqual(self.marker(a, 1), " ")
         self.assertEqual(self.marker(a, 2), "E")
         # fix it: replace `"not a number"` (14 chars) with 42
@@ -144,13 +150,13 @@ class _EngineUI:
         a.wait_for(r"Ln 3, Col 13")
         self.wait_marker(a, 0, "E")
         self.idle(a)
-        a.wait_until(lambda x: "unsolved goals" in x.row(MSG_ROW), "unsolved goals message")
+        a.wait_until(lambda x: "unsolved goals" in msg_area(x), "unsolved goals message")
         by = first.index("by")
         self.assertEqual(a.cell(0, TEXT_COL + by).fg, "red")
         self.assertNotEqual(a.cell(0, TEXT_COL + by - 3).fg, "red")
         a.send_keys("<C-Home>")
         a.wait_for(r"Ln 1, Col 1 ")
-        self.assertIn("error: unsolved goals", a.row(MSG_ROW))
+        self.assertIn("error: unsolved goals", msg_area(a))
         # finishing the proof clears it
         a.send_keys("<C-End><Enter>  · exact hq")
         a.wait_for(r"Ln 4, Col 13")
@@ -229,6 +235,10 @@ class ExternalEngineUI(_EngineUI, unittest.TestCase):
         log("external: kill to recovered diagnostics %.2f s" % (time.time() - t0))
         new = child_pids(a.proc.pid)
         self.assertTrue(new and kids[0] not in new)
+        # QA1-10 (WP-08): the stale engine error clears and the diagnostic shows again
+        a.wait_until(lambda x: "engine error" not in msg_area(x) and "Type mismatch" in msg_area(x),
+                     "engine error cleared after the restart", timeout=10)
+        self.assertNotIn("Ctrl-R restarts", msg_area(a))
 
 
 for _cls, _name in [(EmbeddedEngineUI, "embedded"), (ExternalEngineUI, "external")]:
