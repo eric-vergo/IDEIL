@@ -19,6 +19,11 @@ signal (SIGTERM/HUP/INT/QUIT/ABRT/SEGV/BUS). `path = ""` clears it. The handlers
 (and an `atexit` tty restore) are installed by the first `enableRaw`. -/
 @[extern "ideil_term_set_recovery"] opaque setRecovery (path : @& String) (text : String) : IO Unit
 
+/-- Whether a SIGWINCH arrived since the last call (the handler is installed by the first
+`enableRaw`). A shrink and grow within one tick leave the size unchanged, but the terminal
+has cut the screen, so the main loop repaints in full (QA1-12). -/
+@[extern "ideil_term_winched"] opaque winched : IO Bool
+
 /-- Terminal size as `(cols, rows)`; `(0, 0)` when unknown. -/
 @[extern "ideil_term_win_size"] opaque winSize : IO (UInt32 × UInt32)
 

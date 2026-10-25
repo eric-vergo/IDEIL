@@ -1,0 +1,18 @@
+    0         1         2         3         4         5         6         7         8         9         
+    0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789
+  0|   1  -- Fault fixture: evaluation panics. The engine must report it, not crash.                    |
+  1|   2 I#eval (panic! "boom" : Nat)                                                                   |
+  2|                                                                                                    |
+  3|                                                                                                    |
+  4|                                                                                                    |
+  5|                                                                                                    |
+  6|                                                                                                    |
+  7|                                                                                                    |
+  8|                                                                                                    |
+  9|                                                                                                    |
+ 10|                                                                                                    |
+ 11|info: PANIC at _private.«external:file:///private/tmp/ideil-qa2/panic.lean».0._eval                 |
+ 12|    «external:file:///private/tmp/ideil-qa2/panic.lean»:2:7: boom backtrace: 0                      |
+ 13|    libleanshared.dylib                 0x0000000115617e44 _ZN4leanL15print_backtraceEb + 60 1      |
+ 14|IDEIL  …/panic.lean  Ln 2, Col 1  | external ✓ | kernel: cpp (external) | check: n/a (external)     |
+cursor x=6 y=1  size 100x15  alive pid=85941

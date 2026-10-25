@@ -1,0 +1,15 @@
+    0         1         2         3         4         5         6         7         8         9         
+    0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789
+  0|   1  def a := 1-- mine                                                                             |
+  1|                                                                                                    |
+  2|                                                                                                    |
+  3|                                                                                                    |
+  4|                                                                                                    |
+  5|                                                                                                    |
+  6|                                                                                                    |
+  7|                                                                                                    |
+  8|                                                                                                    |
+  9|                                                                                                    |
+ 10|File changed on disk since it was opened. Ctrl-S again overwrites it; Ctrl-Q, then reopen, reloads  |
+ 11|IDEIL  …/ext.lean*  Ln 1, Col 18  | embedded ✓ | kernel: cpp | check: con-leche ✓ 5 (51 ms)         |
+cursor x=23 y=0  size 100x12  alive pid=85315

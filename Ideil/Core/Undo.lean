@@ -20,14 +20,30 @@ structure Undo where
   future : List Buffer := []
   /-- Maximum number of snapshots kept in `past`. -/
   limit : Nat := 1000
+  /-- Maximum total line count over the snapshots in `past`: each snapshot holds its own
+  array of line pointers (8 bytes a line), so 1000 snapshots of a 50k-line file were
+  400 MB (QA2-06). 2M lines is about 16 MB of arrays; a 5k-line file keeps 400 steps. The
+  newest snapshot is always kept. -/
+  lineBudget : Nat := 2000000
 deriving Inhabited
+
+/-- The longest prefix of `xs` (at most `limit` entries, at least one) whose line counts
+sum to at most `budget`. -/
+def keepWithin (limit budget : Nat) : List (Buffer × Pos) → List (Buffer × Pos)
+  | [] => []
+  | x :: rest => x :: go (limit - 1) (budget - min budget x.1.lineCount) rest
+where
+  go : Nat → Nat → List (Buffer × Pos) → List (Buffer × Pos)
+    | 0, _, _ => []
+    | _, _, [] => []
+    | n + 1, b, y :: ys => if y.1.lineCount ≤ b then y :: go n (b - y.1.lineCount) ys else []
 
 namespace Undo
 
 /-- Record `before` as the state preceding a new edit that leaves the cursor at
 `after`; clears redo. -/
 def record (u : Undo) (before : Buffer) (after : Pos := before.cur) : Undo :=
-  { u with past := ((before, after) :: u.past).take u.limit, future := [] }
+  { u with past := keepWithin u.limit u.lineBudget ((before, after) :: u.past), future := [] }
 
 /-- Undo: returns the restored buffer, given the current one. -/
 def undo (u : Undo) (current : Buffer) : Option (Undo × Buffer) :=

@@ -1,0 +1,27 @@
+    0         1         2         3         4         5         6         7         8         9         0         1         
+    012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789
+  0|   1  /-! Fixture module `A`: a theorem that `B` uses. -/                                                               |
+  1|   2                                                                                                                    |
+  2|   3  namespace Lakeproj                                                                                                |
+  3|   4                                                                                                                    |
+  4|   5  theorem double_eq (n : Nat) : n + n = 2 * n := by omega                                                           |
+  5|   6                                                                                                                    |
+  6|   7  def answer : Nat := 42                                                                                            |
+  7|   8                                                                                                                    |
+  8|   9  end Lakeproj                                                                                                      |
+  9|                                                                                                                        |
+ 10|                                                                                                                        |
+ 11|                                                                                                                        |
+ 12|                                                                                                                        |
+ 13|                                                                                                                        |
+ 14|                                                                                                                        |
+ 15|                                                                                                                        |
+ 16|                                                                                                                        |
+ 17|                                                                                                                        |
+ 18|                                                                                                                        |
+ 19|                                                                                                                        |
+ 20|                                                                                                                        |
+ 21|                                                                                                                        |
+ 22|project: project toolchain leanprover/lean4:v4.99.0 differs from leanprover/lean4:v4.35.0: use --engine external        |
+ 23|IDEIL  …/lpforeign/Lakeproj/A.lean  Ln 1, Col 1  | embedded ✓ [v4.99.0] | kernel: cpp | check: con-leche ✓ 1279 (414 ms)|
+cursor x=6 y=0  size 120x24  alive pid=80268

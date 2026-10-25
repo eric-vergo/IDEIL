@@ -1,0 +1,13 @@
+    0         1         2         3         4         5         6         7         
+    01234567890123456789012345678901234567890123456789012345678901234567890123456789
+  0|   1                                                                            |
+  1|                                                                                |
+  2|                                                                                |
+  3|                                                                                |
+  4|                                                                                |
+  5|                                                                                |
+  6|                                                                                |
+  7|                                                                                |
+  8|Saved .lake/qa/e.lean (1 line)                                                  |
+  9|IDEIL  .lake/qa/e.lean  Ln 1, Col 1  | embedded ✓ | kernel: cpp | check: running|
+cursor x=6 y=0  size 80x10  alive pid=88601

@@ -85,6 +85,15 @@ def shortenPath (p : String) (w : Nat) : String :=
   let tail := if atSlash.length ≥ 8 || atSlash.length * 2 ≥ keep.length then atSlash else keep
   "…" ++ String.ofList tail
 
+/-- The check label without its details: `check: declined: use of sorryAx` becomes
+`check: declined`, `check: con-leche ✓ 1279 (452 ms)` becomes `check: con-leche ✓` (QA2-01). -/
+def compactCheck (l : String) : String :=
+  match l.splitOn ": " with
+  | k :: v :: _ :: _ => s!"{k}: {v}"
+  | _ => match l.splitOn " (" with
+    | a :: _ :: _ => (a.splitOn " ").take 3 |> " ".intercalate
+    | _ => l
+
 /-- Status bar. The path is shortened (from the left) so the cursor position and
 the engine, kernel and check labels always fit (QA1-08); `F1 help` is appended
 when there is room. -/
@@ -93,6 +102,10 @@ def statusText (s : State) : String :=
   let dirty := if s.dirty then "*" else ""
   let mid := s!"  Ln {p.line + 1}, Col {p.col + 1}  "
   let right := s!"| {s.engineLabel} | {s.kernelLabel} | {s.checkLabel}"
+  -- a long check verdict (`check: declined: <reason>`) is cut to its verdict when the bar
+  -- would overflow; the full text goes to the message line when it arrives (QA2-01)
+  let right := if ("IDEIL  ".length + dirty.length + mid.length + right.length + 16 ≤ s.cols) then right
+    else s!"| {s.engineLabel} | {s.kernelLabel} | {compactCheck s.checkLabel}"
   let fixed := "IDEIL  ".length + dirty.length + mid.length + right.length
   -- keep up to 15 characters of the file name; a too-narrow window cuts the labels instead
   let base := (System.FilePath.mk s.doc.displayName).fileName.getD s.doc.displayName
@@ -224,6 +237,10 @@ def render (s : State) (cols rows : Nat) : Screen := Id.run do
       let under (d : Diag) := d.covers cur.line cur.col || (cur.col > 0 && d.covers cur.line (cur.col - 1))
       (ds.find? under <|> ds[0]?).map fun (d : Diag) =>
         (s!"{severityName d.severity}: {oneLine d.message}", ({ fg := messageFg d.severity } : Style))
+  -- nothing to say and no room for `| F1 help` in the status bar: a dim hint on the right of
+  -- the message line, so help is discoverable at 80 columns (QA2-03)
+  if msg?.isNone && s.mode == .normal && !(statusText s).endsWith "F1 help" && cols ≥ 20 then
+    scr := scr.putStr msgRow (cols - 8) "F1 help" { fg := Color.gray }
   if let some (text, st) := msg? then
     -- a long message wraps onto up to 3 rows, growing upwards over the editor
     -- but never over the cursor's row (QA1-09)

@@ -1,0 +1,18 @@
+    0         1         2         3         4         5         6         7         8         9         
+    0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789
+  0|   1                                                                                                |
+  1|                                                                                                    |
+  2|                                                                                                    |
+  3|                                                                                                    |
+  4|                                                                                                    |
+  5|                                                                                                    |
+  6|                                                                                                    |
+  7|                                                                                                    |
+  8|                                                                                                    |
+  9|                                                                                                    |
+ 10|                                                                                                    |
+ 11|                                                                                                    |
+ 12|                                                                                                    |
+ 13|Cannot open /tmp/ideil-qa2/ws/d: is a directory. Empty buffer; saving is disabled                   |
+ 14|IDEIL  /tmp/ideil-qa2/ws/d  Ln 1, Col 1  | engine: off | kernel: - | check: - | F1 help             |
+cursor x=6 y=0  size 100x15  alive pid=93174

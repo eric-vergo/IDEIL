@@ -142,6 +142,20 @@ def main : IO UInt32 := do
   check r "empty file stays empty" (Document.serialize (Document.parse "").1 (Document.parse "").2 == "")
   check r "shorten path" (shortenPath "MyProj/Analysis/Normed.lean" 22 == "…/Analysis/Normed.lean" &&
     shortenPath "short.lean" 20 == "short.lean")
+  -- WP-13 (QA2-01): long check verdicts are cut to the verdict and shown in full once
+  check r "compact check label" (compactCheck "check: declined: use of sorryAx" == "check: declined" &&
+    compactCheck "check: con-leche ✓ 1279 (452 ms)" == "check: con-leche ✓" &&
+    compactCheck "check: -" == "check: -")
+  let sv := { s0 with message := "Saved a.lean (1 line)" }.applyEngineUpdate
+    { checkLabel := some "check: declined: use of sorryAx" }
+  check r "declined verdict replaces Saved" (sv.message == "check: declined: use of sorryAx" &&
+    (s0.applyEngineUpdate { checkLabel := some "check: declined: x" }).message == s0.message)
+  -- WP-13 (QA2-06): undo keeps snapshots within a line budget, the newest always
+  let big : Buffer := { lines := Array.replicate 10 "x" }
+  let ub := (List.range 50).foldl (fun (u : Undo) _ => u.record big) { lineBudget := 100 }
+  let u1 := ({ lineBudget := 5 } : Undo).record big
+  check r "undo line budget" (ub.past.length == 10 && u1.past.length == 1 &&
+    ((List.range 1200).foldl (fun (u : Undo) _ => u.record s0.buf) {}).past.length == 1000)
   let su := (feed (typeStr s0 "abc") [.home, .ctrl 'z', .ctrl 'y']).1
   check r "redo cursor after edit" (su.buf.lines == #["abc"] && su.buf.cur == ⟨0, 3⟩)
   let sg := (feed { s0 with cols := 50, rows := 20 } [.ctrl 'g']).1

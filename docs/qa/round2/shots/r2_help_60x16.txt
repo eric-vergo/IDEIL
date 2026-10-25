@@ -1,0 +1,19 @@
+    0         1         2         3         4         5         
+    012345678901234567890123456789012345678901234567890123456789
+  0|   1 Edef x : Nat := "not a number"                         |
+  1|   2                                                        |
+  2|   3 Eexample+--------------------------------+             |
+  3|             | IDEIL keys (Esc closes)        |             |
+  4|             | Arrows Home End PgUp PgDn      |             |
+  5|             | Ctrl-Home/End  file start/end  |             |
+  6|             | Ctrl-S save    Ctrl-Q quit     |             |
+  7|             | Ctrl-Z undo    Ctrl-Y redo     |             |
+  8|             | Ctrl-L redraw  Ctrl-G goals    |             |
+  9|             | Ctrl-R restart the engine      |             |
+ 10|             | Ctrl-B build   Ctrl-E next err |             |
+ 11|             | F1 / Ctrl-H    toggle help     |             |
+ 12|             +--------------------------------+             |
+ 13|error: Type mismatch   "not a number" has type   String but |
+ 14|    is expected to have type   Nat                          |
+ 15|IDEIL  …te.lean  Ln 1, Col 1  | embedded ✓ | kernel: cpp | c|
+cursor x=42 y=15  size 60x16  alive pid=86038

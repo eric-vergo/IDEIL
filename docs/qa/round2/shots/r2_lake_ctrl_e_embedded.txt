@@ -1,0 +1,27 @@
+    0         1         2         3         4         5         6         7         8         9         
+    0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789
+  0|   1  import Lakeproj.A                                                                             |
+  1|   2                                                                                                |
+  2|   3  /-! Fixture module `B`: imports `A` and uses its theorem. -/                                  |
+  3|   4                                                                                                |
+  4|   5  open Lakeproj                                                                                 |
+  5|   6                                                                                                |
+  6|   7  theorem uses_a (m : Nat) : m + m = 2 * m := by                                                |
+  7|   8    exact double_eq m                                                                           |
+  8|   9                                                                                                |
+  9|  10  example : answer = 42 := rfl                                                                  |
+ 10|                                                                                                    |
+ 11|                                                                                                    |
+ 12|                                                                                                    |
+ 13|                                                                                                    |
+ 14| Build: exit 1 in 0.2 s, 1 error  (Ctrl-E next error, Esc hides)                                    |
+ 15|$ lake build                                                                                        |
+ 16|✖ [4/5] Building Lakeproj.Bad (165ms)                                                               |
+ 17|error: build failed                                                                                 |
+ 18|trace: .> LEAN_PATH=/private/tmp/ideil-qa2/lp/.lake/build/lib/lean /Users/eric/.elan/toolchains/lean|
+ 19|error: Lakeproj/Bad.lean:6:8: Unknown identifier `not_a_lemma`                                      |
+ 20|Some required targets logged failures:                                                              |
+ 21|- Lakeproj.Bad                                                                                      |
+ 22|build 1/1: Lakeproj/Bad.lean:6:8 (not the open file)                                                |
+ 23|IDEIL  …/Lakeproj/B.lean  Ln 8, Col 3  | embedded ✓ | kernel: cpp | check: con-leche ✓ 1279 (452 ms)|
+cursor x=8 y=7  size 100x24  alive pid=79394

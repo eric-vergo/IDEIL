@@ -16,7 +16,7 @@ where noted.
 | `env K=V` | environment for later `open` steps (e.g. `env IDEIL_FAULT=...`) |
 | `timeout <s>` | timeout for later expect/assert steps (default 10) |
 | `copy <src> <dst>` | copy a file (to edit a fixture without changing it) |
-| `write <path> <content>` | create a file; content escapes decoded |
+| `write <path> <content>` | create a file (and its directory); content escapes decoded |
 | `open <path> [COLSxROWS]` | start ideil (default 80x24) and wait for the status bar; closes the previous app |
 | `type <text>` | text with `<Name>` tokens: `type def a<Enter>b<C-s>` |
 | `key <Name> [<Name>...]` | named keys without brackets: `key C-z C-z Up` |
