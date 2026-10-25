@@ -77,6 +77,9 @@ class App:
         self.cols, self.rows = cols, rows
         e = dict(os.environ)
         e.update({"TERM": "xterm-256color", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"})
+        # Tests kill apps with dirty buffers on repo fixtures; no <file>.ideil-recover litter
+        # (WP-08). tests/pty/test_crash.py turns it back on.
+        e.setdefault("IDEIL_RECOVERY", "off")
         if env:
             e.update(env)
             for k in [k for k, v in e.items() if v is None]:

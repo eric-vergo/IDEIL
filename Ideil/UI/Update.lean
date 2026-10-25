@@ -26,7 +26,7 @@ def edit (s : State) (f : Buffer → Buffer) : State × Array Cmd :=
   let delta : Int := Int.ofNat b.lineCount - Int.ofNat s.buf.lineCount
   let lenDelta : Int := Int.ofNat (b.getLine o.line).length - Int.ofNat (s.buf.getLine o.line).length
   let diagnostics := shiftDiags s.diagnostics o b.cur delta lenDelta
-  ({ s with buf := b, undo := s.undo.record s.buf, doc := { s.doc with dirty := true },
+  ({ s with buf := b, undo := s.undo.record s.buf b.cur, doc := { s.doc with dirty := true },
             diagnostics },
    #[.docChanged])
 
@@ -75,13 +75,20 @@ def normalKey (s : State) (k : Key) : State × Array Cmd :=
   | .ctrl 'y' => s.doRedo
   | .ctrl 'l' => (s, #[.redraw])
   | .ctrl 'r' => ({ s with message := "Restarting engine" }, #[.restartEngine])
-  | .ctrl 'g' => ({ s with showGoals := !s.showGoals }, #[.redraw])
+  | .ctrl 'g' =>
+    let s' := { s with showGoals := !s.showGoals }
+    let message := if s'.showGoals && !s'.goalsVisible then
+      s!"Goals pane needs a window at least {State.goalsMinCols} columns wide (now {s.cols})"
+      else ""
+    ({ s' with message }, #[.redraw])
   | .ctrl 'h' | .fn 1 => ({ s with mode := .help }, #[])
   | .esc => ({ s with message := "" }, #[])
   | _ => (s, #[])
 
 /-- The reducer. Clears the transient message on every key, then dispatches on mode. -/
 def update (s : State) (k : Key) : State × Array Cmd :=
+  -- a pending "overwrite?" only survives an immediate second Ctrl-S
+  let s := if k == .ctrl 's' then s else { s with overwriteArmed := false }
   let (s', cmds) := match s.mode with
     | .confirmQuit =>
       match k with
@@ -98,7 +105,12 @@ def update (s : State) (k : Key) : State × Array Cmd :=
 
 /-- Called by the shell after a successful save. -/
 def markSaved (s : State) (doc : Document) : State :=
-  { s with doc, message := s!"Saved {doc.displayName} ({s.buf.lineCount} lines)" }
+  let n := s.buf.lineCount
+  { s with doc, overwriteArmed := false,
+           message := s!"Saved {doc.displayName} ({n} line{if n == 1 then "" else "s"})" }
+
+def changedOnDiskMessage : String :=
+  "File changed on disk since it was opened. Ctrl-S again overwrites it; Ctrl-Q, then reopen, reloads"
 
 end State
 

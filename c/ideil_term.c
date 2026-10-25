@@ -3,34 +3,90 @@
 #include <termios.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
-
+#include <signal.h>
+#include <fcntl.h>
+#include <stdlib.h>
+#include <string.h>
+#define ERR_LOG "/tmp/ideil-stderr.log"
 static struct termios g_saved;
-static int g_raw = 0;
-
-/* enableRaw : IO Unit */
+static volatile int g_raw = 0;
+static int g_err = -1;               /* the real stderr while it is redirected to ERR_LOG */
+static lean_object *g_text = NULL;   /* dirty buffer text for the crash handler (owned) */
+static char g_rpath[4096];           /* where to write it; "" = nothing to recover */
+static volatile sig_atomic_t g_dying = 0;
+static struct sigaction g_old[32];
+static const int g_sigs[] = {SIGTERM, SIGHUP, SIGINT, SIGQUIT, SIGABRT, SIGSEGV, SIGBUS};
+/* Async-signal-safe (tcsetattr + write): cooked mode, main screen, cursor shown. */
+static void restore_tty(void) {
+  if (!g_raw) return; g_raw = 0;
+  tcsetattr(STDIN_FILENO, TCSANOW, &g_saved);
+  static const char m[] = "\x1b[0m\x1b[?2004l\x1b[?25h\x1b[?1049l";
+  if (write(STDOUT_FILENO, m, sizeof m - 1) < 0) return;
+}
+static void write_recovery(void) {
+  lean_object *t = g_text;
+  if (t == NULL || g_rpath[0] == 0) return;
+  int fd = open(g_rpath, O_WRONLY | O_CREAT | O_TRUNC, 0600); if (fd < 0) return;
+  const char *p = lean_string_cstr(t);
+  size_t n = lean_string_size(t) - 1;
+  while (n > 0) { ssize_t k = write(fd, p, n); if (k <= 0) break; p += k; n -= (size_t)k; }
+  close(fd);
+}
+/* Fatal signal: save the buffer, restore the tty, then run the previous disposition
+   (SIGSEGV/SIGBUS return and re-fault into Lean's stack-overflow handler). */
+static void on_fatal(int sig) {
+  if (!g_dying) {
+    g_dying = 1; write_recovery(); restore_tty();
+    static const char m[] = "IDEIL crashed (details: " ERR_LOG "). Unsaved edits: <file>.ideil-recover\n";
+    if (sig == SIGSEGV || sig == SIGBUS || sig == SIGABRT) g_dying = write(STDOUT_FILENO, m, sizeof m - 1);
+  }
+  sigaction(sig, &g_old[sig], NULL);
+  if (sig != SIGSEGV && sig != SIGBUS) raise(sig);
+}
+static void at_exit(void) { restore_tty(); }
+static void install_handlers(void) {
+  static int done = 0;
+  if (done) return; done = 1;
+  atexit(at_exit);
+  struct sigaction sa;
+  memset(&sa, 0, sizeof sa);
+  sa.sa_handler = on_fatal; sa.sa_flags = SA_ONSTACK; sigemptyset(&sa.sa_mask);
+  for (size_t i = 0; i < sizeof g_sigs / sizeof g_sigs[0]; i++)
+    sigaction(g_sigs[i], &sa, &g_old[g_sigs[i]]);
+}
+/* setRecovery : @& String → String → IO Unit  -- path "" clears */
+LEAN_EXPORT lean_obj_res ideil_term_set_recovery(b_lean_obj_arg path, lean_obj_arg text, lean_obj_arg w) {
+  lean_object *old = g_text;
+  g_rpath[0] = 0;
+  g_text = text;
+  strncpy(g_rpath, lean_string_cstr(path), sizeof g_rpath - 1);
+  if (old) lean_dec(old);
+  return lean_io_result_mk_ok(lean_box(0));
+}
+/* enableRaw : IO Unit  -- also installs the crash/exit handlers once, and sends stderr
+   to ERR_LOG while raw (runtime dumps would corrupt the screen; QA1-01). */
 LEAN_EXPORT lean_obj_res ideil_term_enable_raw(lean_obj_arg w) {
-  if (!g_raw) {
-    if (tcgetattr(STDIN_FILENO, &g_saved) == 0) {
-      struct termios t = g_saved;
-      t.c_lflag &= ~(ECHO | ICANON | ISIG | IEXTEN);
-      t.c_iflag &= ~(IXON | ICRNL | BRKINT | INPCK | ISTRIP);
-      t.c_oflag &= ~(OPOST);
-      t.c_cflag |= CS8;
-      t.c_cc[VMIN] = 0;
-      t.c_cc[VTIME] = 1; /* 100 ms read timeout */
-      tcsetattr(STDIN_FILENO, TCSAFLUSH, &t);
-      g_raw = 1;
-    }
+  install_handlers();
+  if (!g_raw && tcgetattr(STDIN_FILENO, &g_saved) == 0) {
+    struct termios t = g_saved;
+    t.c_lflag &= ~(ECHO | ICANON | ISIG | IEXTEN);
+    t.c_iflag &= ~(IXON | ICRNL | BRKINT | INPCK | ISTRIP);
+    t.c_oflag &= ~(OPOST);
+    t.c_cflag |= CS8;
+    t.c_cc[VMIN] = 0; t.c_cc[VTIME] = 1; /* 100 ms read timeout */
+    tcsetattr(STDIN_FILENO, TCSAFLUSH, &t);
+    g_raw = 1;
+    int fd = open(ERR_LOG, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    if (fd >= 0) { g_err = dup(STDERR_FILENO); dup2(fd, STDERR_FILENO); close(fd); }
   }
   return lean_io_result_mk_ok(lean_box(0));
 }
-
-/* disableRaw : IO Unit */
+/* disableRaw : IO Unit  -- also gives stderr back */
 LEAN_EXPORT lean_obj_res ideil_term_disable_raw(lean_obj_arg w) {
   if (g_raw) { tcsetattr(STDIN_FILENO, TCSAFLUSH, &g_saved); g_raw = 0; }
+  if (g_err >= 0) { dup2(g_err, STDERR_FILENO); close(g_err); g_err = -1; }
   return lean_io_result_mk_ok(lean_box(0));
 }
-
 /* winSize : IO (UInt32 × UInt32)  -- (cols, rows), 0,0 if unknown */
 LEAN_EXPORT lean_obj_res ideil_term_win_size(lean_obj_arg w) {
   struct winsize ws;

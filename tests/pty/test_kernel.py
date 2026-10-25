@@ -41,7 +41,7 @@ class KernelUI(unittest.TestCase):
     def open(self, fixture, **env):
         path = os.path.join(self.tmp, fixture)
         shutil.copy(os.path.join(FIXTURES, fixture), path)
-        e = {"IDEIL_ENGINE": "embedded", "IDEIL_DEBOUNCE_MS": "0"}
+        e = {"IDEIL_ENGINE": "embedded", "IDEIL_DEBOUNCE_MS": "0", "IDEIL_EVAL_GUARD": "off"}
         e.update(env)
         app = App(path, cols=COLS, rows=ROWS, env=e)
         self.apps.append(app)
@@ -91,7 +91,8 @@ class KernelUI(unittest.TestCase):
         path = os.path.join(self.tmp, "ok.lean")
         shutil.copy(os.path.join(FIXTURES, "ok.lean"), path)
         app = App(path, cols=COLS, rows=ROWS, binary=wrapper,
-                  env={"IDEIL_ENGINE": "embedded", "IDEIL_KERNEL": "skip", "IDEIL_DEBOUNCE_MS": "0"})
+                  env={"IDEIL_ENGINE": "embedded", "IDEIL_KERNEL": "skip", "IDEIL_DEBOUNCE_MS": "0",
+                       "IDEIL_EVAL_GUARD": "off"})
         self.apps.append(app)
         self.wait_status(app, "kernel: lean4lean ✓", 30)
 

@@ -75,6 +75,8 @@ structure State where
   engineLabel : String := "engine: off"
   kernelLabel : String := "kernel: -"
   checkLabel : String := "check: -"
+  /-- The last Ctrl-S found the file changed on disk; the next Ctrl-S overwrites it. -/
+  overwriteArmed : Bool := false
 deriving Inhabited
 
 namespace State
@@ -111,8 +113,13 @@ def ensureVisible (s : State) : State :=
     else if p.col ≥ s.scrollCol + w then p.col + 1 - w else s.scrollCol
   { s with scrollLine := sl, scrollCol := sc }
 
+/-- Narrowest terminal that shows the goals pane. -/
+def goalsMinCols : Nat := goalsWidth + textLeft + 11
+
+/-- A resize recomputes the horizontal scroll from column 0, so text that fits
+after the window grew is shown from its start (QA1-11). -/
 def resize (s : State) (cols rows : Nat) : State :=
-  ensureVisible { s with cols, rows }
+  ensureVisible { s with cols, rows, scrollCol := 0 }
 
 /-- Merge an engine update into the state. -/
 def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=

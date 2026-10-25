@@ -307,7 +307,9 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       -- unsent edits ride along with the restart
       let edited := loc.pending.isSome
       let v := loc.version + 1
-      loc := { loc with restartAt := none, shownError := none, pending := none, version := v }
+      -- `shownError` stays: the old error is still in the refs until the restart
+      -- op clears it, and must not be re-announced as a new one (QA1-10)
+      loc := { loc with restartAt := none, pending := none, version := v }
       let text := stateText s
       runOp br fun eng? => do
         match eng? with
@@ -343,6 +345,9 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if cfg.checker == .off then out := { out with checkLabel := some "check: off" }
     else if cfg.kind == .external then out := { out with checkLabel := some "check: n/a (external)" }
   if err != loc.shownError then
+    -- recovered: drop the stale "engine error" message (QA1-10)
+    if err.isNone && s.message.startsWith "engine error" then
+      out := { out with message := some "" }
     loc := { loc with shownError := err }
     if let some e := err then
       let auto := cfg.kind == .external && loc.armed && loc.restartAt.isNone

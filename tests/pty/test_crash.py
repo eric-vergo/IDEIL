@@ -1,0 +1,176 @@
+"""WP-08 crash safety: fatal signals restore the terminal and write a recovery copy
+of a dirty buffer (QA1-01, QA1-03); the #eval / size guards pick the external engine.
+
+    python3 -m unittest discover -s tests/pty -p test_crash.py -v
+"""
+
+import os
+import shutil
+import signal
+import sys
+import tempfile
+import termios
+import time
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from harness_py import App, ROOT  # noqa: E402
+
+FIXTURES = os.path.join(ROOT, "tests", "fixtures")
+LEAVE_ALT = b"\x1b[?1049l"
+
+
+class RawLog(App):
+    """App that also keeps every byte the child wrote."""
+
+    def __init__(self, *a, **kw):
+        self.raw = bytearray()
+        super().__init__(*a, **kw)
+        feed = self.stream.feed
+
+        def tee(data):
+            self.raw.extend(data)
+            feed(data)
+        self.stream.feed = tee
+
+
+class CrashTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="ideil-crash-")
+        self.apps = []
+
+    def tearDown(self):
+        for a in self.apps:
+            a.close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def open(self, path, env, cols=100, rows=24):
+        env = dict(env, IDEIL_RECOVERY="on")
+        a = RawLog(path, cols, rows, env=env)
+        self.apps.append(a)
+        a.wait_for(r"IDEIL  ")
+        return a
+
+    def tty_flags(self, a):
+        return termios.tcgetattr(a.proc.child_fd)[3]  # lflag
+
+    def assert_restored(self, a):
+        lflag = self.tty_flags(a)
+        self.assertTrue(lflag & termios.ICANON, "tty left without ICANON")
+        self.assertTrue(lflag & termios.ECHO, "tty left without ECHO")
+        raw = bytes(a.raw)
+        self.assertGreater(raw.rfind(LEAVE_ALT), raw.rfind(b"\x1b[?1049h"), "alternate screen not left")
+
+    def wait_dead(self, a, timeout=30):
+        deadline = time.time() + timeout
+        while a.proc.isalive():
+            a.pump()
+            if time.time() > deadline:
+                raise AssertionError("app did not die")
+            time.sleep(0.05)
+        a.pump()
+
+    def check_signal(self, sig):
+        path = os.path.join(self.tmp, "s.lean")
+        with open(path, "w") as f:
+            f.write("def a := 1\n")
+        a = self.open(path, {"IDEIL_ENGINE": "off"})
+        self.assertFalse(self.tty_flags(a) & termios.ECHO)  # raw while running
+        a.send_keys("-- unsaved")
+        a.wait_for(r"s\.lean\*")
+        time.sleep(0.3)  # one tick: the recovery text is handed over after the keys
+        a.signal(sig)
+        self.wait_dead(a)
+        self.assert_restored(a)
+        with open(path + ".ideil-recover") as f:
+            self.assertEqual(f.read(), "-- unsaveddef a := 1\n")
+        with open(path) as f:
+            self.assertEqual(f.read(), "def a := 1\n")
+        # reported on the next open
+        b = self.open(path, {"IDEIL_ENGINE": "off"})
+        b.wait_for(r"Recovery copy from a crash: s\.lean\.ideil-recover")
+
+    def test_sigterm_restores_tty_and_recovers(self):
+        self.check_signal(signal.SIGTERM)
+
+    def test_sighup_restores_tty_and_recovers(self):
+        self.check_signal(signal.SIGHUP)
+
+    def test_clean_buffer_writes_no_recovery(self):
+        path = os.path.join(self.tmp, "c.lean")
+        with open(path, "w") as f:
+            f.write("def a := 1\n")
+        a = self.open(path, {"IDEIL_ENGINE": "off"})
+        a.send_keys("x<C-s>")
+        a.wait_for(r"Saved")
+        time.sleep(0.3)
+        a.signal(signal.SIGTERM)
+        self.wait_dead(a)
+        self.assert_restored(a)
+        self.assertFalse(os.path.exists(path + ".ideil-recover"))
+
+    def test_embedded_stack_overflow_recovers(self):
+        """QA1-01 with the guard off: the overflow still aborts the process (Lean's
+        runtime aborts on stack overflow), but the tty is restored and the edit kept."""
+        path = os.path.join(self.tmp, "deep.lean")
+        shutil.copyfile(os.path.join(FIXTURES, "faults", "deep_recursion.lean"), path)
+        a = self.open(path, {"IDEIL_ENGINE": "embedded", "IDEIL_EVAL_GUARD": "off"})
+        a.send_keys("-- mine<Enter>")
+        a.wait_for(r"deep\.lean\*")
+        self.wait_dead(a, timeout=60)
+        self.assert_restored(a)
+        raw = bytes(a.raw)
+        self.assertTrue(b"IDEIL crashed (details" in raw, "no crash notice")
+        # Lean's stack dump went to /tmp/ideil-crash.log, not the terminal
+        self.assertLess(len(raw), 1000000)
+        with open(path + ".ideil-recover") as f:
+            self.assertTrue(f.read().startswith("-- mine\n-- Fault fixture"))
+
+    def test_eval_guard_uses_external(self):
+        path = os.path.join(self.tmp, "deep.lean")
+        shutil.copyfile(os.path.join(FIXTURES, "faults", "deep_recursion.lean"), path)
+        a = self.open(path, {"IDEIL_ENGINE": "embedded"})
+        a.wait_for(r"File has #eval: using the external engine")
+        a.wait_for(r"\| external ")
+
+    def test_runaway_eval_stopped_by_restart(self):
+        """QA1-06: with the guard, a runaway #eval runs in a lean worker process, and Ctrl-R
+        ends it (no spinning thread left behind)."""
+        path = os.path.join(self.tmp, "loop.lean")
+        with open(os.path.join(FIXTURES, "faults", "infinite_loop.lean")) as f:
+            src = f.read().replace("-- #eval loop 0", "#eval loop 0")
+        with open(path, "w") as f:
+            f.write(src)
+        a = self.open(path, {"IDEIL_ENGINE": "embedded"})
+        a.wait_for(r"\| external ⟳")
+        deadline = time.time() + 20
+        while len([p for p, c in a.descendants() if c == "lean"]) < 2:
+            self.assertLess(time.time(), deadline, "no lean worker started")
+            time.sleep(0.2)
+        old = [p for p, c in a.descendants() if c == "lean"]
+        time.sleep(1)
+        a.send_keys("<C-r>")
+
+        def alive(p):
+            try:
+                os.kill(p, 0)
+                return True
+            except OSError:
+                return False
+        deadline = time.time() + 15
+        while any(alive(p) for p in old):
+            if time.time() > deadline:
+                raise AssertionError("old lean processes still running: %r" % [p for p in old if alive(p)])
+            time.sleep(0.2)
+
+    def test_line_guard_uses_external(self):
+        path = os.path.join(self.tmp, "big.lean")
+        with open(path, "w") as f:
+            f.write("".join("def d%d : Nat := %d\n" % (i, i) for i in range(60)))
+        a = self.open(path, {"IDEIL_ENGINE": "embedded", "IDEIL_EMBEDDED_MAX_LINES": "50"})
+        a.wait_for(r"IDEIL_EMBEDDED_MAX_LINES=50: using the external engine")
+        a.wait_for(r"\| external ")
+
+
+if __name__ == "__main__":
+    unittest.main()

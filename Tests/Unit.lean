@@ -108,6 +108,20 @@ def main : IO UInt32 := do
   check r "diff empty" (Screen.diff scr scr).isEmpty
   let scr2 := scr.set 5 10 { ch := 'Z' }
   check r "diff one" ((Screen.diff scr scr2).size == 1)
+  -- WP-08: CRLF, empty file, path shortening, redo cursor, narrow Ctrl-G
+  check r "crlf detect" (Document.detectCrlf "a\r\nb\r\n" && !Document.detectCrlf "a\nb\r\n" &&
+    !Document.detectCrlf "one line")
+  let crlfText := "def a := 1\r\ndef b := 2\r\n"
+  let (cb, cnl) := Document.parse (Document.toLf true crlfText)
+  check r "crlf parse" (cb.lines == #["def a := 1", "def b := 2"] && cnl)
+  check r "crlf roundtrip" (Document.fromLf true (Document.serialize cb cnl) == crlfText)
+  check r "empty file stays empty" (Document.serialize (Document.parse "").1 (Document.parse "").2 == "")
+  check r "shorten path" (shortenPath "MyProj/Analysis/Normed.lean" 22 == "…/Analysis/Normed.lean" &&
+    shortenPath "short.lean" 20 == "short.lean")
+  let su := (feed (typeStr s0 "abc") [.home, .ctrl 'z', .ctrl 'y']).1
+  check r "redo cursor after edit" (su.buf.lines == #["abc"] && su.buf.cur == ⟨0, 3⟩)
+  let sg := (feed { s0 with cols := 50, rows := 20 } [.ctrl 'g']).1
+  check r "narrow goals message" ((sg.message.splitOn "57 columns").length == 2)
   let res ← r.get
   IO.println s!"unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1
