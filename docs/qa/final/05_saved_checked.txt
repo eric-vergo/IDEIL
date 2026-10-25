@@ -1,0 +1,27 @@
+    0         1         2         3         4         5         6         7         8         9         
+    0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789
+  0|   1  theorem t (p q : Prop) (hp : p) (hq : q) : p ∧ q := by| Goals                                 |
+  1|   2    constructor                                         | case left                             |
+  2|   3    · exact hp                                          | p q : Prop                            |
+  3|   4    · exact hq                                          | hp : p                                |
+  4|   5                                                        | hq : q                                |
+  5|   6  def double (n : Nat) : Nat := 2 * n                   | ⊢ p                                   |
+  6|   7                                                        |                                       |
+  7|                                                            | case right                            |
+  8|                                                            | p q : Prop                            |
+  9|                                                            | hp : p                                |
+ 10|                                                            | hq : q                                |
+ 11|                                                            | ⊢ q                                   |
+ 12|                                                            |                                       |
+ 13|                                                            |                                       |
+ 14|                                                            |                                       |
+ 15|                                                            |                                       |
+ 16|                                                            |                                       |
+ 17|                                                            |                                       |
+ 18|                                                            |                                       |
+ 19|                                                            |                                       |
+ 20|                                                            |                                       |
+ 21|                                                            |                                       |
+ 22|Saved /tmp/ideil-final/ok.lean (7 lines)                                                            |
+ 23|IDEIL  …/ok.lean  Ln 2, Col 14  | embedded ✓ | kernel: cpp | check: con-leche ✓ 26 (53 ms) | F1 help|
+cursor x=19 y=1  size 100x24  alive pid=76845

@@ -46,3 +46,7 @@ Two Opus agent slots, worktree isolation per code package, orchestrator runs eac
 ## Testing on the Mac with computer use
 
 The plan's test surface was "container first, Mac when linked". On the Mac itself, QA agents can drive the real `ideil` in Terminal.app via computer use in addition to the harness. Keep the harness as the deterministic tier; use computer use for the usability passes and the Mathlib run.
+
+## Morning
+
+The night is over: WP-01..WP-16 are merged or ready to merge, and the final regression on the Mac is green (`docs/status/WP-16.md`). Start with `docs/NIGHT-REPORT.md` (verdict per step, every package, measurements, deviations, product decisions to review, open bugs, next steps). To check the build yourself: `source scripts/env.sh && bash scripts/mac-smoke.sh` (exit code = number of FAILs). `/tmp/ideil-preflight-mathlib` is needed for its Mathlib step and is gone after a reboot; `scripts/preflight.sh` recreates it.
