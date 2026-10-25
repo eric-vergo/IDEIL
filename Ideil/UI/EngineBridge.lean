@@ -102,7 +102,7 @@ message for the message line.
 -/
 def guardEngine (name : String) (path : System.FilePath) : IO (String × String) := do
   if name != "embedded" then return (name, "")
-  let text ← try IO.FS.readFile path catch _ => pure ""
+  let text ← try Ideil.Rt.IO.readFile path catch _ => pure ""
   let maxLines := ((← IO.getEnv "IDEIL_EMBEDDED_MAX_LINES").bind String.toNat?).getD 10000
   let lines := (text.splitOn "\n").length - (if text.endsWith "\n" then 1 else 0)
   if maxLines > 0 && lines > maxLines then
@@ -348,7 +348,7 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     path, kind, noEngine, noEngineShown := false, switchWanted := !noEngine, switchMsg := msg,
     pending := none, version := 0, lastDiags := #[], goalsKey := none, openCheckDone := false,
     kernelDiags := #[], wasBusy := true, label := "", checkWanted := false, routeWanted := false,
-    restartAt := none, kernelLabelSent := l0.kernelLabelSent && kind == l0.kind,
+    restartAt := none, kernelLabelSent := l0.kernelLabelSent && kind == l0.kind && !l0.noEngine,
     projectShown := false, toolchainTag := "", projectWarning := false }
 
 def onDocChanged (br : Bridge) (s : State) : IO Unit := do
