@@ -288,7 +288,9 @@ def updateKey (s : State) (k : Key) : State × Array Cmd :=
 def placeCursor (s : State) (col row : Nat) : State :=
   let t := (layout s).text
   let line := min (s.scrollLine + (row - t.y)) (s.buf.lineCount - 1)
-  let c := s.scrollCol + (col - t.x)
+  -- screen cells to a codepoint index: a click on either half of a wide glyph lands on it
+  let c := s.scrollCol +
+    Ideil.Term.listColAtWidth ((s.buf.getLine line).toList.drop s.scrollCol) (col - t.x)
   { s with buf := s.buf.setCursor ⟨line, c⟩, focus := .editor }
 
 /-- Wheel scroll step. -/

@@ -219,8 +219,20 @@ def ensureVisible (s : State) : State :=
   let w := max s.textCols 1
   let sl := if p.line < s.scrollLine then p.line
     else if p.line ≥ s.scrollLine + h then p.line + 1 - h else s.scrollLine
-  let sc := if p.col < s.scrollCol then p.col
-    else if p.col ≥ s.scrollCol + w then p.col + 1 - w else s.scrollCol
+  -- horizontal scroll in cells (WP2-D): advance `scrollCol` (a codepoint index) until the
+  -- cells from it to the cursor leave room for the cursor's own cell
+  let sc := if p.col < s.scrollCol then p.col else Id.run do
+    let seg := ((s.buf.getLine p.line).toList.drop s.scrollCol).take (p.col - s.scrollCol)
+    let mut sc := s.scrollCol
+    -- columns past the end of the line count one cell each
+    let mut width := Ideil.Term.listWidth seg + (p.col - s.scrollCol - seg.length)
+    let mut rest := seg
+    while width ≥ w do
+      match rest with
+      | c :: cs => width := width - Ideil.Term.charWidth c; rest := cs
+      | [] => width := width - 1
+      sc := sc + 1
+    return sc
   { s with scrollLine := sl, scrollCol := sc }
 
 /-- Narrowest terminal that shows the goals pane. -/

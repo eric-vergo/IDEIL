@@ -1,0 +1,17 @@
+# WP2-D / QA1-13: wide characters take two cells. The line keeps its glyphs (no filler, no
+# lost characters), the cursor sits after the last glyph, and typing there lands there.
+# pyte applies wcwidth itself, so its model of the row agrees with the app's.
+# `-- 漢字 テスト` is 9 codepoints (14 cells): End is Col 10.
+copy $FIXTURES/wide.lean $TMP/wide.lean
+open $TMP/wide.lean 80x24
+expect_row 0 ^   1  -- 漢字 テスト$
+expect_row 1 ^   2  def s : String := "日本語"$
+key End
+expect_row -1 Ln 1, Col 10
+type x
+expect_row 0 ^   1  -- 漢字 テストx$
+expect_row -1 Ln 1, Col 11
+key Left Left
+type y
+expect_row 0 ^   1  -- 漢字 テスyトx$
+expect_row -1 Ln 1, Col 10

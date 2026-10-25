@@ -159,6 +159,8 @@ def renderUpdates (ups : Array Update) (cursor : Option (Nat × Nat)) (caps : Ca
     | .run r c cells eol =>
       out := out ++ cup r c
       for cell in cells do
+        -- the right half of a wide glyph: the terminal already advanced past it
+        if cell.cont then continue
         if cur != some cell.style then
           out := out ++ sgr cell.style caps
           cur := some cell.style

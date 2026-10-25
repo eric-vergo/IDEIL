@@ -135,10 +135,12 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
     scr := scr.set y (gx + State.gutterWidth)
       { ch := severityMarker d.severity, style := { fg := (th.diag d.severity).fg, bold := true } }
   let w := l.text.w
-  let chars := ((s.buf.getLine line).toList.drop s.scrollCol).take w
+  let right := l.text.x + w
+  let chars := (s.buf.getLine line).toList.drop s.scrollCol
   let mut col := s.scrollCol
   let mut x := l.text.x
   for ch in chars do
+    if x ≥ right then break
     let mut style : Style := th.editor
     -- most severe first, so the first covering diagnostic wins
     for d in diags do
@@ -146,9 +148,20 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
         style := th.diag d.severity
         break
     let ch := if ch.toNat < 0x20 || ch.toNat == 0x7f then ' ' else ch
-    scr := scr.set y x { ch, style }
+    -- x advances by the cell width (WP2-D): a wide glyph and its continuation share the
+    -- style (so an underline covers both), a zero-width mark is dropped, a wide glyph
+    -- that does not fit before the right edge shows as a space
+    let cw := charWidth ch
+    if cw == 2 then
+      if x + 2 > right then
+        scr := scr.set y x { ch := ' ', style }
+      else
+        scr := scr.set y x { ch, style }
+        scr := scr.set y (x + 1) { ch := ' ', style, cont := true }
+    else if cw == 1 then
+      scr := scr.set y x { ch, style }
     col := col + 1
-    x := x + 1
+    x := x + cw
   return scr
 
 /-- Tab bar (shown from 2 open documents, WP-C): one label per document, the active one in
@@ -348,9 +361,12 @@ def render (s : State) (cols rows : Nat) : Screen := Id.run do
   let p := s.buf.cur
   -- the editor cursor, unless the wheel scrolled it out of view
   let t := l.text
+  -- x in cells: the width of the line from `scrollCol` to the cursor (WP2-D)
+  let seg := ((s.buf.getLine p.line).toList.drop s.scrollCol).take (p.col - s.scrollCol)
+  let cx := listWidth seg + (p.col - s.scrollCol - seg.length)
   let cursor := if p.line < s.scrollLine || p.line ≥ s.scrollLine + t.h || p.col < s.scrollCol
-      || p.col > s.scrollCol + t.w then none
-    else some (t.y + p.line - s.scrollLine, t.x + p.col - s.scrollCol)
+      || cx > t.w then none
+    else some (t.y + p.line - s.scrollLine, t.x + cx)
   match s.overlay with
   | some (.prompt pr) =>
     let (scr', c) := drawPrompt scr s pr
