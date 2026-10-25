@@ -83,4 +83,8 @@ lean_lib Corpus where
 
 lean_exe «ideil-native» where
   root := `IdeilNative.Main
+
+/-- Lean IR interpreter differential test against `Environment.evalConst` (WP-11). -/
+lean_exe «ideil-interp-test» where
+  root := `LeanTests.Interp
   supportInterpreter := true

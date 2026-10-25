@@ -1,6 +1,7 @@
 import Lean
 import Lean.Server.FileWorker.RequestHandling
 import Ideil.Engine.Types
+import Ideil.Rt.Interp
 
 /-!
 # Embedded engine
@@ -108,6 +109,77 @@ partial def reportTree (st : State) (gen : Nat) (text : FileMap) (t : SnapshotTr
     let child ← IO.wait c.task
     reportTree st gen text child
 
+/-! ## `#eval` through `Ideil.Rt.Interp` (WP-11)
+
+After a version is fully reported, each `#eval t` is re-elaborated as
+`def _ideil_interp_eval : String := Std.Format.pretty (repr (t))` (or `toString (t)` when `t`
+has no `Repr`) in the command state *before* the `#eval` (so `open`s and namespaces apply),
+and the IR of that declaration is run by `Ideil.Rt.Interp` with a fuel limit. When Lean's own
+output on that line is the same text, its message is replaced by `interp: <value>`; otherwise
+an `interp: <value>` info diagnostic is added on the `#eval` keyword. Anything the interpreter
+does not support (IO, unknown externs, out of fuel) or that does not elaborate is skipped
+silently. It is off unless the editor turned it on (`interpDisplay`, set by
+`Ideil.UI.EngineBridge`), so `ideil-engine --diags` output stays Lean's own; `IDEIL_INTERP=off`
+disables it in the editor too. See docs/decisions/WP-11-eval-display.md. -/
+
+/-- Process-global switch for the `#eval` display; the editor sets it. -/
+builtin_initialize interpDisplay : IO.Ref Bool ← IO.mkRef false
+
+def interpEnabled : IO Bool := do
+  return (← interpDisplay.get) && (← IO.getEnv "IDEIL_INTERP") != some "off"
+
+/-- Elaborate `src` after command state `st`; the environment if it has no errors. -/
+def elabAux (st : Elab.Command.State) (src : String) : IO (Option Environment) := do
+  let inputCtx := Parser.mkInputContext src "<ideil-interp>"
+  let st := { st with
+    messages := {}
+    scopes := st.scopes.map fun sc => { sc with opts := Elab.async.set sc.opts false } }
+  let s ← Elab.IO.processCommands inputCtx {} st
+  if (← IO.getEnv "IDEIL_INTERP_DEBUG").isSome then
+    for m in s.commandState.messages.toList do IO.eprintln s!"interp elab: {← m.toString}"
+  if s.commandState.messages.hasErrors then return none
+  return some s.commandState.env
+
+/-- Our interpreter's rendering of `#eval t`, if it fully supports it. -/
+def interpEval (st : Elab.Command.State) (term : String) : IO (Option String) := do
+  let n := `_ideil_interp_eval
+  for wrap in [s!"Std.Format.pretty (repr ({term}))", s!"toString ({term})"] do
+    if let some env ← elabAux st s!"def {n} : String := {wrap}\n" then
+      return match Ideil.Rt.Interp.evalString env n { fuel := 2_000_000, maxDepth := 2000 } with
+        | .ok v => some v
+        | .error _ => none
+  return none
+
+/-- The `interp:` diagnostics for every `#eval` of a fully elaborated snapshot. -/
+def interpDiags (snap : Lean.InitialSnapshot) (text : FileMap) (ds : Array Diagnostic) :
+    IO (Array Diagnostic) := do
+  let some parsed := snap.result? | return ds
+  let some hps := parsed.processedSnap.get.result? | return ds
+  let mut prev := hps.cmdState
+  let mut cur := hps.firstCmdSnap.get
+  let mut ds := ds
+  repeat
+    let stx := cur.stx
+    if stx.getKind == ``Lean.Parser.Command.eval then
+      if let (some p, some tp, some q) := (stx.getPos?, stx[1].getPos?, stx[1].getTailPos?) then
+        let term := String.Pos.Raw.extract text.source tp q
+        if let some v ← interpEval prev term then
+          let pos := text.toPosition p
+          let line := pos.line - 1
+          let lean? := ds.findIdx? fun d =>
+            d.severity == .info && d.range.start.line == line && d.message.trimAscii.toString == v.trimAscii.toString
+          match lean? with
+          | some i => ds := ds.modify i fun d => { d with message := s!"interp: {v}" }
+          | none =>
+            let col := pos.column
+            ds := ds.push { range := { start := ⟨line, col⟩, stop := ⟨line, col + 5⟩ },
+                            severity := .info, message := s!"interp: {v}" }
+    prev := cur.elabSnap.resultSnap.get.cmdState
+    match cur.nextCmdSnap? with
+    | some n => cur := n.get
+    | none => break
+  return ds
+
 def startRun (st : State) (path : System.FilePath) (version : Nat) (text : String) : IO Unit := do
   let gen ← st.genCounter.modifyGet fun g => (g + 1, g + 1)
   st.report.set { gen, done := false }
@@ -128,6 +200,11 @@ def startRun (st : State) (path : System.FilePath) (version : Nat) (text : Strin
           reportTree st gen dm.text (toSnapshotTree snap)
         catch e =>
           st.lastError.set (some s!"reporter: {e}")
+        if (← st.report.get).gen == gen && (← interpEnabled) then
+          try
+            let ds ← interpDiags snap dm.text (← st.report.get).diags
+            st.report.modify fun r => if r.gen == gen then { r with diags := ds } else r
+          catch e => if (← IO.getEnv "IDEIL_INTERP_DEBUG").isSome then IO.eprintln s!"interp hook: {e}"
         st.report.modify fun r =>
           if r.gen == gen then { r with done := true, progressLine := none, diags := sortDiagnostics r.diags } else r
     catch e =>

@@ -108,7 +108,10 @@ def engineCwd (path : System.FilePath) : IO System.FilePath :=
 /-- Create the engine for `path`, Lake-project aware (WP-05). -/
 def createEngine (cfg : Config) (path : System.FilePath) : IO (Engine.Engine × Project.ProjectInfo) := do
   match cfg.kind with
-  | .embedded => Project.createEmbedded path (skipKernelTC := cfg.kernel.skipsCpp)
+  | .embedded =>
+    -- WP-11: show `#eval` results computed by `Ideil.Rt.Interp` (IDEIL_INTERP=off disables)
+    Engine.Embedded.interpDisplay.set true
+    Project.createEmbedded path (skipKernelTC := cfg.kernel.skipsCpp)
   | .external => Project.createExternal path
 
 def convertDiag (d : Engine.Diagnostic) : Diag where
