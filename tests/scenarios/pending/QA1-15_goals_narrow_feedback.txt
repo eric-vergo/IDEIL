@@ -1,0 +1,5 @@
+# QA1-15 (P2): Ctrl-G in a terminal narrower than 57 columns must tell the user why no
+# pane appears. Today: nothing visible happens (the toggle state flips silently).
+open $FIXTURES/ok.lean 50x20
+key C-g
+expect (?i)goals.*(57|wider|narrow|too small)

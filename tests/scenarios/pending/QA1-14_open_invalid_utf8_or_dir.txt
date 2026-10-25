@@ -1,0 +1,8 @@
+# QA1-14 (P2): opening a non-UTF-8 file (or a directory) must show an error, not crash
+# with "uncaught exception" and exit 1.
+open $ROOT/tests/fixtures/qa/bad_utf8.lean
+assert_alive
+expect (?i)(utf-?8|encoding|cannot)
+open $TMP
+assert_alive
+expect (?i)(directory|cannot)

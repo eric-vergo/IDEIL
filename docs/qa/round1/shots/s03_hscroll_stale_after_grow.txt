@@ -1,0 +1,24 @@
+   1  p q : Prop) (hp : p) (hq : q) : p ∧ q := by
+   2  or
+   3  p
+   4  q
+   5
+   6  (n : Nat) : Nat := 2 * n
+   7
+   8 Ie 21
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+IDEIL  .lake/qa/ok.lean  Ln 1, Col 55  | embedded ✓ | kernel: - | check: -                          
