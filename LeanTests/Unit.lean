@@ -4,6 +4,7 @@ import Ideil.Term.Ansi
 import Ideil.Project.Build
 import Ideil.Project.Setup
 import Ideil.Lang.Lex
+import Ideil.Edit.Abbrev
 
 /-! Reducer, decoder and view unit tests. Run: `lake exe ideil-test`. -/
 
@@ -142,6 +143,91 @@ def lexTests (r : IO.Ref Result) : IO Unit := do
   let t1 ← IO.monoMsNow
   IO.println s!"lex: 10k lines ({spans} spans) in {t1 - t0} ms"
   check r "lex 10k lines < 200 ms" (t1 - t0 < 200 && endSt == .normal && spans > 100000)
+
+/-! WP2-P2a: unicode abbreviations (`Ideil.Edit.Abbrev`), pure, on a bare `Buffer`. -/
+
+namespace AbbrevT
+open Ideil.Edit.Abbrev
+
+/-- The plain editor action for a key (what `normalKey` would do to the buffer). -/
+def plain (b : Buffer) : Key → Buffer
+  | .char c => b.insertChar c
+  | .enter => b.insertNewline
+  | .tab => b.insertInline "  "
+  | .backspace => b.backspace
+  | _ => b
+
+/-- A miniature of P2b's pre-dispatch: drives `step` and applies each `Outcome`. -/
+def run (ks : List Key) (b : Buffer := {}) : Buffer × Option Pending :=
+  ks.foldl (fun (b, p?) k =>
+    match p? with
+    | none => if startsPending k then (plain b k, some (Pending.begin b.cur)) else (plain b k, none)
+    | some p =>
+      match step p (textOf b p) k with
+      | .keep p' => (plain b k, some p')
+      | .replace t off k? =>
+        let b := applyReplace b p t off
+        (match k? with | some k' => plain b k' | none => b, none)
+      | .cancel k' => (plain b k', none)) (b, none)
+
+def keys (t : String) : List Key := t.toList.map Key.char
+def txt (ks : List Key) : String := (run ks).1.toString
+
+end AbbrevT
+
+open Ideil.Edit.Abbrev in
+open AbbrevT in
+def abbrevTests (r : IO.Ref Result) : IO Unit := do
+  let p0 : Pending := Pending.begin ⟨0, 0⟩
+  check r "abbrev \\a keeps pending" (step p0 "" (.char 'a') == .keep { p0 with len := 2 } &&
+    (run (keys "\\a")).2 == some { p0 with len := 2 })
+  -- "alpha" is not a prefix of any other key, so it is replaced as soon as the `a` is typed
+  check r "abbrev \\alpha eager" (step { p0 with len := 5 } "alph" (.char 'a') == .replace "α" none none &&
+    txt (keys "\\alpha") == "α" && (run (keys "\\alpha")).1.cur == ⟨0, 1⟩ &&
+    (run (keys "\\alpha")).2 == none)
+  check r "abbrev \\to space" (step { p0 with len := 3 } "to" (.char ' ') == .replace "→" none (some (.char ' ')) &&
+    txt (keys "\\to ") == "→ " && txt (keys "\\to" ++ [.enter]) == "→\n")
+  -- "<", "lam", "N" are complete keys with longer keys after them ("<-", "lambda", "Nat"): they
+  -- stay pending and are finalised by space/Tab/Enter or a char that extends no key
+  check r "abbrev \\< → ⟨" ((run (keys "\\<")).2.isSome && txt (keys "\\<" ++ [.tab]) == "⟨" &&
+    txt (keys "\\< ") == "⟨ " && txt (keys "\\<x") == "⟨x")
+  check r "abbrev \\lam → λ" (txt (keys "\\lam ") == "λ " && txt (keys "\\lam" ++ [.tab]) == "λ" &&
+    txt (keys "\\lambda") == "λ")
+  check r "abbrev \\N → ℕ" (txt (keys "\\N ") == "ℕ " && txt (keys "\\N" ++ [.tab]) == "ℕ")
+  check r "abbrev \\\\ → \\" (step p0 "" (.char '\\') == .replace "\\" none none && txt (keys "\\\\") == "\\" &&
+    (run (keys "\\\\")).2 == none)
+  check r "abbrev \\foo cancel" (step { p0 with len := 4 } "foo" (.char ' ') == .cancel (.char ' ') &&
+    txt (keys "\\foo ") == "\\foo " && (run (keys "\\foo")).2 == none)
+  let (bb, pb) := run (keys "\\a" ++ [.backspace, .char 'b'])
+  check r "abbrev backspace then b" (bb.toString == "\\b" && pb == some { p0 with len := 2 } &&
+    (run (keys "\\" ++ [.backspace])).1.toString == "" && (run (keys "\\" ++ [.backspace])).2 == none)
+  check r "abbrev tab finalises" (step { p0 with len := 3 } "to" .tab == .replace "→" none none &&
+    txt (keys "\\to" ++ [.tab]) == "→")
+  check r "abbrev tab non-match cancels" (step { p0 with len := 4 } "foo" .tab == .cancel .tab &&
+    step p0 "" .tab == .cancel .tab)
+  check r "abbrev esc / movement / paste cancel" (step { p0 with len := 2 } "a" .esc == .cancel .unknown &&
+    step { p0 with len := 2 } "a" .left == .cancel .left &&
+    step { p0 with len := 2 } "a" (.paste "x") == .cancel (.paste "x"))
+  let sorted := (List.range (table.size - 1)).all fun i => table[i]!.1 < table[i + 1]!.1
+  check r "abbrev table sorted, unique" (sorted && table.size > 1500)
+  check r "abbrev lookup missing" (lookup "zzznotakey" == none && lookup "" == none &&
+    !hasLongerKey "foo" && hasLongerKey "lam" && !hasLongerKey "alpha")
+  let (bc, pc) := run (keys "x\\<>")
+  check r "abbrev $CURSOR offset" (lookup "<>" == some ("⟨⟩", some 1) && bc.toString == "x⟨⟩" &&
+    bc.cur == ⟨0, 2⟩ && pc == none)
+  let (bv, pv) := run (keys "ab\\to")
+  check r "abbrev pending valid" (pv.any fun p => p.valid bv && textOf bv p == "to" && p.start == ⟨0, 2⟩)
+  -- timing: 10k lookups, a fifth of them misses
+  let n := table.size
+  let t := (← IO.monoMsNow) % 2
+  let ks := (Array.range (10000 + t)).map fun i =>
+    let j := (i * 7919 + 13) % n
+    if i % 5 == 0 then table[j]!.1 ++ "#" else table[j]!.1
+  let t0 ← IO.monoMsNow
+  let hits := ks.foldl (fun acc k => if (lookup k).isSome then acc + 1 else acc) 0
+  let t1 ← IO.monoMsNow
+  IO.println s!"abbrev: 10k lookups ({hits} hits) in {t1 - t0} ms"
+  check r "abbrev 10k lookups < 50 ms" (t1 - t0 < 50 && hits ≥ 8000)
 
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
@@ -489,6 +575,7 @@ def main : IO UInt32 := do
   let sClick2 := (update sWide (.mouse { kind := .press, button := .left, col := State.textLeft + 2, row := 0 })).1
   check r "click on wide glyph" (sClick.buf.cur.col == 0 && sClick2.buf.cur.col == 1)
   lexTests r
+  abbrevTests r
   let res ← r.get
   IO.println s!"unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1
