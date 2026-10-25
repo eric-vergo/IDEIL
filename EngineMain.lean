@@ -1,4 +1,5 @@
 import Ideil.Engine
+import Ideil.Project.Engines
 import Ideil.Kernel.Verify
 import Ideil.Kernel.Route
 
@@ -110,7 +111,8 @@ def scenario (eng : Engine) (a : Args) (text : String) : IO Bool := do
 def runKernel (a : Args) (file : System.FilePath) : IO UInt32 := do
   let text ← IO.FS.readFile file
   let t0 ← IO.monoMsNow
-  let eng ← Embedded.create (goalTimeoutMs := a.timeoutMs) (skipKernelTC := a.kernelCheck)
+  let (eng, _) ← Ideil.Project.createEmbedded file (goalTimeoutMs := a.timeoutMs)
+    (skipKernelTC := a.kernelCheck)
   eng.openDoc file text
   unless ← eng.waitIdle a.timeoutMs do
     IO.eprintln s!"engine timeout after {a.timeoutMs} ms"
@@ -137,14 +139,17 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   if a.check || a.kernelCheck || a.exportOnly then return ← runKernel a file
   let text ← IO.FS.readFile file
   let t0 ← IO.monoMsNow
-  let eng ← if a.engine == "external" then
-      -- run the server next to the file so `lake setup-file` only kicks in
-      -- when the file really lives in a Lake project root
-      let dir := (file.parent.getD ".")
-      let dir : System.FilePath := if dir.toString.isEmpty then "." else dir
-      External.create (cwd := some dir) (goalTimeoutMs := a.timeoutMs)
+  -- WP-05: inside a Lake workspace the external server runs in the root with
+  -- the project's toolchain, and the embedded engine gets Lake's search path;
+  -- outside one, the server runs next to the file and embedded uses the sysroot
+  let (eng, info) ← if a.engine == "external" then
+      Ideil.Project.createExternal file (goalTimeoutMs := a.timeoutMs)
     else
-      Embedded.create (goalTimeoutMs := a.timeoutMs)
+      Ideil.Project.createEmbedded file (goalTimeoutMs := a.timeoutMs)
+  if a.verbose then
+    if let some ws := info.ws? then
+      IO.eprintln s!"[project] {ws.name} at {ws.root} toolchain={ws.toolchain?.getD "-"}"
+  if let some w := info.warning? then IO.eprintln s!"project: {w}"
   eng.openDoc file text
   let idle ← eng.waitIdle a.timeoutMs
   let t1 ← IO.monoMsNow

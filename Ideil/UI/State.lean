@@ -1,6 +1,7 @@
 import Ideil.Core.Buffer
 import Ideil.Core.Undo
 import Ideil.Core.Document
+import Ideil.UI.BuildPanel
 
 /-!
 # Editor state
@@ -36,6 +37,8 @@ inductive Cmd where
   | docChanged
   /-- Ctrl-R: restart the engine (WP-03). -/
   | restartEngine
+  /-- Ctrl-B: run `lake build` in the workspace root (WP-05). -/
+  | build
 deriving Repr, BEq, Inhabited
 
 inductive Mode where
@@ -54,6 +57,8 @@ structure EngineUpdate where
   goalsText : Option (Array String) := none
   /-- Transient message for the message line (engine errors). -/
   message : Option String := none
+  /-- Build output (WP-05); shows the build panel. -/
+  build : Option BuildData := none
 deriving Inhabited
 
 structure State where
@@ -75,6 +80,8 @@ structure State where
   engineLabel : String := "engine: off"
   kernelLabel : String := "kernel: -"
   checkLabel : String := "check: -"
+  /-- Bottom build pane (WP-05). -/
+  build : BuildPanel := {}
 deriving Inhabited
 
 namespace State
@@ -86,8 +93,8 @@ def textLeft : Nat := gutterWidth + 1
 /-- Width of the goals pane including its left border. -/
 def goalsWidth : Nat := 40
 
-/-- Rows for buffer text (minus message line and status bar). -/
-def editorRows (s : State) : Nat := s.rows - 2
+/-- Rows for buffer text (minus message line, status bar and build panel). -/
+def editorRows (s : State) : Nat := s.rows - 2 - s.build.height s.rows
 
 /-- Columns of the editor area, including gutter. -/
 def editorCols (s : State) : Nat :=
@@ -122,7 +129,14 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
     checkLabel := u.checkLabel.getD s.checkLabel
     diagnostics := u.diagnostics.getD s.diagnostics
     goalsText := u.goalsText.getD s.goalsText
-    message := u.message.getD s.message }
+    message := u.message.getD s.message
+    build := match u.build with
+      | some d =>
+        -- a new run (fewer lines than before) clears the jump selection
+        let sel := if d.lines.size < s.build.data.lines.size then none else s.build.sel
+        { data := d, visible := true, sel }
+      | none => s.build }
+  |> fun s' => if u.build.isSome then s'.ensureVisible else s'
 
 /-- Last line a diagnostic visibly touches: a range ending at column 0 of a
 later line does not cover that line. -/

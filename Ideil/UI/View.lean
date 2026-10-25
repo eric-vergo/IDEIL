@@ -48,6 +48,8 @@ def helpLines : Array String := #[
   "Ctrl-L               redraw",
   "Ctrl-G               toggle goals pane",
   "Ctrl-R               restart the engine",
+  "Ctrl-B               lake build (project root)",
+  "Ctrl-E / F8          next build error",
   "F1 / Ctrl-H          toggle this help",
   "",
   "Esc closes this help"]
@@ -156,6 +158,7 @@ def render (s : State) (cols rows : Nat) : Screen := Id.run do
     scr := drawEditorRow scr s r
   if s.goalsVisible then
     scr := drawGoals scr s
+  scr := s.build.draw scr s.editorRows (s.build.height rows) cols
   -- message line
   let msgRow := rows - 2
   if !s.message.isEmpty then

@@ -31,6 +31,8 @@ structure Hooks where
   onSaved : State → IO (Array EngineUpdate) := fun _ => pure #[]
   /-- Ctrl-R. -/
   onRestart : State → IO Unit := fun _ => pure ()
+  /-- Ctrl-B: start `lake build` (WP-05). Output arrives through `poll`. -/
+  onBuild : State → IO Unit := fun _ => pure ()
   /-- Called once on quit, in the `finally` after the terminal was restored.
   May block briefly (engine shutdown). -/
   onQuit : IO Unit := pure ()
@@ -78,6 +80,7 @@ private def step (hooks : Hooks) (stdin out : IO.FS.Stream) (sh : Shell) : IO (O
       | .redraw => sh := { sh with prev := none }
       | .docChanged => changed := true
       | .restartEngine => hooks.onRestart sh.st
+      | .build => hooks.onBuild sh.st
     if quit then break
   if quit then return none
   if changed then hooks.onDocChanged sh.st

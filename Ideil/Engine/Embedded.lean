@@ -221,8 +221,18 @@ def initProcess : IO Unit := do
   Lean.initSearchPath (← Lean.findSysroot)
   unsafe Lean.enableInitializersExecution
 
-def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false) : IO Engine := do
+/-- `searchPath`: extra `.olean` roots (a Lake project's, from
+`Ideil.Project.searchPath`), put before `LEAN_PATH` and the sysroot; the
+search path is process-global, so the last `create` wins. `dynlibs` are
+loaded once (precompiled modules of the project). -/
+def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
+    (searchPath : Array System.FilePath := #[]) (dynlibs : Array System.FilePath := #[]) :
+    IO Engine := do
   initProcess
+  unless searchPath.isEmpty do
+    Lean.initSearchPath (← Lean.findSysroot) searchPath.toList
+  for d in dynlibs do
+    try Lean.loadDynlib d catch _ => pure ()
   let st : State := {
     processor := ← IO.mkRef (← mkProcessor `_root_ skipKernelTC)
     doc := ← IO.mkRef none

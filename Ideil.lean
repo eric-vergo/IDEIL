@@ -4,3 +4,7 @@ import Ideil.Engine
 import Ideil.UI.EngineBridge
 import Ideil.Kernel.Verify
 import Ideil.Kernel.Route
+import Ideil.Project.Workspace
+import Ideil.Project.Setup
+import Ideil.Project.Build
+import Ideil.Project.Engines

@@ -47,6 +47,24 @@ def doRedo (s : State) : State × Array Cmd :=
   | some (u, b) => ({ s with buf := b, undo := u, doc := { s.doc with dirty := true } }, #[.docChanged])
   | none => ({ s with message := "Nothing to redo" }, #[])
 
+/-- Ctrl-E / F8: select the next build error; move there when it is in the open
+file, otherwise name its `file:line:col` (WP-05). -/
+def nextBuildError (s : State) : State × Array Cmd :=
+  let b := { s.build with visible := true }
+  match b.nextEntry with
+  | none =>
+    let msg := if b.data.lines.isEmpty then "No build output (Ctrl-B builds)" else "No build errors"
+    ({ s with build := b, message := msg }, #[])
+  | some i =>
+    let e := b.data.entries[i]!
+    let b := { b with sel := some i }
+    let n := b.data.entries.size
+    if e.inOpenFile then
+      ({ s with build := b, buf := s.buf.setCursor ⟨e.line - 1, e.col⟩,
+                message := s!"build {i + 1}/{n}: {e.label}" }, #[])
+    else
+      ({ s with build := b, message := s!"build {i + 1}/{n}: {e.label} (not the open file)" }, #[])
+
 /-- Keys in normal mode. -/
 def normalKey (s : State) (k : Key) : State × Array Cmd :=
   let page := max s.editorRows 1
@@ -77,7 +95,11 @@ def normalKey (s : State) (k : Key) : State × Array Cmd :=
   | .ctrl 'r' => ({ s with message := "Restarting engine" }, #[.restartEngine])
   | .ctrl 'g' => ({ s with showGoals := !s.showGoals }, #[.redraw])
   | .ctrl 'h' | .fn 1 => ({ s with mode := .help }, #[])
-  | .esc => ({ s with message := "" }, #[])
+  | .ctrl 'b' => ({ s with message := "Building (lake build)" }, #[.build])
+  | .ctrl 'e' | .fn 8 => s.nextBuildError
+  | .esc =>
+    if s.build.visible then ({ s with message := "", build := { s.build with visible := false } }, #[])
+    else ({ s with message := "" }, #[])
   | _ => (s, #[])
 
 /-- The reducer. Clears the transient message on every key, then dispatches on mode. -/
