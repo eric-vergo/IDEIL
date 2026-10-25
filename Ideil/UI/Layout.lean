@@ -85,7 +85,10 @@ def gutterCols : Nat := gutterWidth + 1
 def sidebarMinCols : Nat := 100
 /-- Text columns the editor keeps next to the infoview (today's 57-column rule for width 40). -/
 def infoReserve : Nat := gutterCols + 11
-def minSidebarWidth : Nat := 12
+def minSidebarWidth : Nat := 16
+/-- P6: the sidebar width actually used: `prefs.sidebarWidth` clamped to `[16, cols / 2]`. -/
+def sidebarWidthFor (p : LayoutPrefs) (cols : Nat) : Nat :=
+  max minSidebarWidth (min p.sidebarWidth (cols / 2))
 def minInfoWidth : Nat := 20
 
 /-- Whether the infoview fits next to the editor in `cols` columns. -/
@@ -93,7 +96,7 @@ def infoFits (p : LayoutPrefs) (cols : Nat) : Bool := cols ≥ p.infoWidth + inf
 
 /-- Whether the sidebar fits, given the infoview's width. -/
 def sidebarFits (p : LayoutPrefs) (cols infoW : Nat) : Bool :=
-  cols ≥ sidebarMinCols && cols ≥ p.sidebarWidth + infoW + gutterCols + 20
+  cols ≥ sidebarMinCols && cols ≥ sidebarWidthFor p cols + infoW + gutterCols + 20
 
 /-- Panel height: hidden below 12 rows; otherwise `panelRows` (at least 2, leaving the editor 3
 rows) or a third of the rows, at most 10. -/
@@ -110,7 +113,7 @@ def compute (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (findR
     Layout :=
   if rows < 3 || cols < gutterCols + 2 then { tooSmall := true } else
   let infoW := if p.infoview && infoFits p cols then p.infoWidth else 0
-  let sideW := if p.sidebar && sidebarFits p cols infoW then p.sidebarWidth else 0
+  let sideW := if p.sidebar && sidebarFits p cols infoW then sidebarWidthFor p cols else 0
   let tabH := if docCount > 1 then 1 else 0
   let panelH0 := panelHeight p b rows
   let findH := if rows ≥ 2 + panelH0 + findRows + tabH + 2 then findRows else 0

@@ -1,0 +1,11 @@
+# WP2-P6: below 100 columns the sidebar stays hidden; Ctrl-B says why. Widening the window
+# shows it.
+env IDEIL_ENGINE=off
+write $TMP/small/a.lean theorem t : True := trivial\n
+open $TMP/small/a.lean
+key C-b
+expect Sidebar needs at least 100 columns \(now 80\)
+expect_row 0 ^   1  theorem t
+resize 120 30
+expect_row 0 ^ ▾ small +\|   1  theorem t
+shot sidebar_hidden

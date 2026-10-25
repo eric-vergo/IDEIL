@@ -18,7 +18,7 @@ def usage : String :=
   s!"IDEIL {Ideil.version} (GUI)\nusage: ideil-gui [--engine embedded|external|off] <file.lean>...\n\
      env: IDEIL_ENGINE, IDEIL_KERNEL, IDEIL_CHECKER, IDEIL_DEBOUNCE_MS, \
      IDEIL_EVAL_GUARD (warn|external|off, default warn), IDEIL_EMBEDDED_MAX_LINES (as for ideil), \
-     IDEIL_GUI_FONT (.ttf path), IDEIL_GUI_SIZE (COLSxROWS, default 100x32),\n\
+     IDEIL_GUI_FONT (.ttf path), IDEIL_GUI_SIZE (COLSxROWS, default 140x40),\n\
      IDEIL_GUI_DEMO=1 (scripted keys), IDEIL_GUI_SHOT (PNG path), IDEIL_GUI_SHOT_MS (default 6000), \
      IDEIL_GUI_QUIT_MS (close after, default never)"
 
@@ -30,10 +30,11 @@ def parseArgs : List String → Option (Option String × List String)
   | [] => none
 
 /-- Keys `IDEIL_GUI_DEMO=1` injects after the first frames: type a comment at the end of the
-file, then put the cursor in the proof and open the goals pane (Ctrl-G). -/
+file, then put the cursor in the proof and open the goals pane (F9; Ctrl-G is go to line
+since WP2-P1). -/
 def demoKeys : Array Key :=
   #[.ctrlEnd, .enter] ++ ("-- typed in the GUI".toList.map Key.char).toArray ++
-  #[.ctrlHome, .down, .endKey, .ctrl 'g']
+  #[.ctrlHome, .down, .endKey, .fn 9]
 
 /-- Wrap `b` for unattended runs: inject `keys` at frame 30, save the canvas to `shot?`
 after `shotMs`, and press the close button every frame after `quitMs` (0 = never): the
@@ -79,8 +80,8 @@ def main (args : List String) : IO UInt32 := do
     | some kind => pure (EngineBridge.hooks (← EngineBridge.new { kind, debounceMs, kernel, checker } path))
     | none => IO.eprintln s!"unknown engine '{name}'\n{usage}"; return 2
   let (cols, rows) := match ((← IO.getEnv "IDEIL_GUI_SIZE").getD "").splitOn "x" with
-    | [c, r] => (c.toNat?.getD 100, r.toNat?.getD 32)
-    | _ => (100, 32)
+    | [c, r] => (c.toNat?.getD 140, r.toNat?.getD 40)
+    | _ => (140, 40)  -- P6: room for the sidebar (on by default in the GUI)
   let font := (← IO.getEnv "IDEIL_GUI_FONT").getD ""
   let envNat (k : String) (d : Nat) : IO Nat := return ((← IO.getEnv k).bind String.toNat?).getD d
   let demo := (← IO.getEnv "IDEIL_GUI_DEMO") == some "1"

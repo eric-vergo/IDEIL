@@ -51,6 +51,8 @@ inductive PickAction where
   /-- Switch to open tab `i` (quick open). -/
   | tab (i : Nat)
   | jump (p : Pos)
+  /-- Open a file in a tab, or focus its tab (quick open, P6). -/
+  | openPath (p : System.FilePath)
   | none
 deriving Repr, BEq, Inhabited
 
@@ -73,8 +75,12 @@ structure QuickPickState where
   scroll : Nat := 0
   /-- Cursor before a go-to-line preview; Esc restores it. -/
   previewOrigin? : Option Pos := none
-  /-- Files quick open lists (the open tabs for now; P6 adds the workspace). -/
+  /-- Files quick open lists: the open tabs and the workspace scan (P6). -/
   files : Array PickItem := #[]
+  /-- P6: shown instead of `files` while the query is empty (recent files). -/
+  recent : Array PickItem := #[]
+  /-- P6: the workspace scan is running. -/
+  scanning : Bool := false
   /-- Symbols of the active document (P7 fills it). -/
   symbols : Array PickItem := #[]
   /-- Line count and cursor line of the active document (go-to-line hints). -/
@@ -134,7 +140,7 @@ def title (q : QuickPickState) : String :=
 def emptyText (q : QuickPickState) : String :=
   match q.effMode with
   | .commands => "No matching commands"
-  | .files => "No matching open files"
+  | .files => if q.scanning then "Scanning the workspace… (F5 rescans)" else "No matching files"
   | .symbols => if q.symbols.isEmpty then "Outline: not available yet" else "No matching symbols"
   | .line => ""
   | .input _ _ => "Enter accepts, Esc cancels"
@@ -151,7 +157,7 @@ def lineTarget? (q : QuickPickState) : Option Pos :=
 def refresh (q : QuickPickState) : QuickPickState :=
   let items : Array PickItem := match q.effMode with
     | .commands => commandItems
-    | .files => q.files
+    | .files => if q.filterText.isEmpty && !q.recent.isEmpty then q.recent else q.files
     | .symbols => q.symbols
     | .line =>
       match q.lineTarget? with

@@ -1,0 +1,26 @@
+# WP2-P6: Ctrl-P lists the workspace's files (scanned in the background, `.lake` and `.git`
+# skipped); typing filters fuzzily, Enter opens the file in a new tab.
+env IDEIL_ENGINE=off
+write $TMP/proj/lakefile.lean import Lake\nopen Lake DSL\npackage proj\n
+write $TMP/proj/Main.lean def main : IO Unit := pure ()\n
+write $TMP/proj/Proj/Basic.lean def b := 1\n
+write $TMP/proj/Proj/Sub/Deep.lean def d := 2\n
+write $TMP/proj/.lake/build/DeepJunk.lean junk\n
+open $TMP/proj/Main.lean 100x30
+key C-p
+expect Go to file
+# nothing typed: the recent files (this session's opens; the harness turns the file off)
+expect Main\.lean +recent
+type deep
+expect Proj/Sub/Deep\.lean
+expect_not DeepJunk
+key Enter
+expect_row -1 Deep\.lean  \[2/2\]  Ln 1, Col 1
+expect_row 1 ^   1  def d := 2
+# an open file is listed as a tab
+key C-p
+type main
+expect Main\.lean +open
+key Enter
+expect_row -1 Main\.lean  \[1/2\]
+shot quick_open

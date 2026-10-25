@@ -235,6 +235,42 @@ def main : IO UInt32 := do
   check r "loop: \\alpha becomes α, no underline" (sa.st.buf.lines == #["α"] &&
     ((runs log).any fun l => (l.splitOn "\"α").length > 1) &&
     !((runs log).any fun l => (l.splitOn "underline").length > 1)) s!"{runs log}"
+  -- WP2-P6: Ctrl-B shows the file tree (listed by a shell job), a click on a row opens the file
+  let ttmp ← IO.FS.createTempDir
+  IO.FS.createDirAll (ttmp / "sub")
+  IO.FS.createDirAll (ttmp / ".git")
+  IO.FS.writeFile (ttmp / "a.lean") "def a := 1\n"
+  IO.FS.writeFile (ttmp / "zz.lean") "def zz := 2\n"
+  let tr ← Stub.new 120 30
+  let tb := Stub.backend tr
+  let tst := { stateOf "def a := 1" 120 30 with tree := FileTree.ofRoot ttmp ttmp }
+  tr.keys.set #[.ctrl 'b']
+  let some ts0 ← step tb {} { st := tst } | check r "tree step" false; return 1
+  -- the listing comes back as `Event.app (.dirLoaded …)` on a later frame
+  let mut ts := ts0
+  for _ in [0:200] do
+    if ts.st.tree.rootNode.children.isSome then break
+    IO.sleep 5
+    let some ts' ← step tb {} ts | break
+    ts := ts'
+  let some ts1 ← step tb {} ts | check r "tree frame" false; return 1
+  let _ ← Stub.take tr
+  let some ts2 ← step tb {} { ts1 with prev := none } | check r "tree full frame" false; return 1
+  let log ← Stub.take tr
+  let rootName := (FileTree.normPath ttmp).fileName.getD ""
+  check r "Ctrl-B shows the tree" (ts2.st.prefs.sidebar &&
+    ((runs log).any fun l => (l.splitOn s!"▾ {rootName}").length > 1) &&
+    ((runs log).any fun l => (l.splitOn "▸ sub").length > 1) &&
+    !((runs log).any fun l => (l.splitOn ".git").length > 1)) s!"{runs log}"
+  -- rows: 0 root, 1 sub, 2 a.lean, 3 zz.lean
+  let click : Mouse := { kind := .press, button := .left, col := 4, row := 3 }
+  let (_, cc) := update ts2.st (.mouse click)
+  check r "click on a row emits openFile" (cc == #[.openFile (FileTree.normPath ttmp / "zz.lean")]) s!"{repr cc}"
+  tr.mouseRef.set #[click]
+  let some ts3 ← step tb {} ts2 | check r "tree click step" false; return 1
+  check r "click opens the file in a tab" (ts3.st.docs.size == 2 && ts3.st.buf.lines == #["def zz := 2"])
+    s!"{ts3.st.docs.size} {ts3.st.buf.lines}"
+  IO.FS.removeDirAll ttmp
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1
