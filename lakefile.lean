@@ -54,3 +54,8 @@ lean_exe «ideil-kernel-test» where
 /-- Differential test of `Ideil.Rt.Bignum` against `Nat`, plus `Ideil.Rt.IO` checks (WP-09). -/
 lean_exe «ideil-rt-test» where
   root := `LeanTests.Rt
+
+/-- Lean IR interpreter differential test against `Environment.evalConst` (WP-11). -/
+lean_exe «ideil-interp-test» where
+  root := `LeanTests.Interp
+  supportInterpreter := true
