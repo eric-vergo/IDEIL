@@ -12,3 +12,4 @@ Baseline at start: `081dde5` (round 1 complete, IDEIL.app bundled). qa.sh now al
 ## Timeline (America/New_York)
 
 - 2026-10-25 15:02  Phase 0: PLAN-2, plan2 designs, qa.sh stages, log started. Dispatching WP-A (slot A) and WP-L1 (slot B).
+- 2026-10-25 15:11  WP-L1 merged (4744508): lexer + LexCache + overlay; unit 74/0, gui 18/0, purity PASS, 10k lines 26 ms. Dispatching WP-E1 (slot B). WP-A still running (slot A).
