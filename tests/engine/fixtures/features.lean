@@ -33,3 +33,10 @@ def origin : Point := { x := 0, y := 0 }
 #check swap_add
 
 end Features
+
+example : Nat := Nat.succ 0
+
+def countdown (n : Nat) : List Nat := go n
+where go : Nat → List Nat
+  | 0 => [0]
+  | k + 1 => (k + 1) :: go k

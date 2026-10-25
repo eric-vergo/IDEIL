@@ -4,6 +4,8 @@ import Ideil.Engine.Types
 import Ideil.Engine.Embedded.Requests
 import Ideil.Engine.Embedded.Goals
 import Ideil.Engine.Embedded.GoTo
+import Ideil.Engine.Embedded.Tokens
+import Ideil.Engine.Embedded.Completion
 import Ideil.Project.SrcPath
 import Ideil.Rt.Interp
 
@@ -352,6 +354,8 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
     referencesAt := referencesAt st
     renameAt := renameAt st
     symbols := symbols st
+    semanticTokens := semanticTokens st
+    completionsAt := fun pos maxItems resolveTop => completionsAt st pos maxItems resolveTop
   }
 
 end Ideil.Engine.Embedded

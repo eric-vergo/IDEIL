@@ -14,6 +14,8 @@ import Ideil.Kernel.Route
     ideil-engine [--engine embedded|external] [--timeout MS] --refs L:C FILE
     ideil-engine [--engine embedded|external] [--timeout MS] --rename L:C NEW FILE
     ideil-engine [--engine embedded|external] [--timeout MS] --symbols FILE
+    ideil-engine [--engine embedded|external] [--timeout MS] --tokens FILE
+    ideil-engine [--engine embedded|external] [--timeout MS] --complete L:C FILE [--top N]
     ideil-engine [--checker con-leche|leanchecker] --check FILE
     ideil-engine --kernel-check FILE
     ideil-engine --export FILE
@@ -41,7 +43,11 @@ output does not depend on the machine; a module whose source was not found has
 an empty path. `--refs` prints one `L:C-L:C` range per line, `--rename` one
 `L:C-L:C -> text` edit per line (descending), `--symbols` one
 `<2*depth spaces>name kind L:C-L:C` line per outline entry; each prints `none`
-when there is nothing. All of these are embedded-only features: with
+when there is nothing. `--tokens` prints one `L:C+len kind` line per semantic
+token (length in codepoints), then `covered=<line> complete=<bool>` (`covered`
+0-based, as in `Tokens.coveredThroughLine`). `--complete` prints
+`incomplete=<bool>`, then `label<TAB>kind<TAB>detail` for the first N items
+(`--top N`, default 20; these are also the resolved ones). All of these are embedded-only features: with
 `--engine external` they print `unavailable` and exit 0.
 
 Positions are 1-based (line and codepoint column) on the command line and in
@@ -69,11 +75,14 @@ structure Args where
   refs? : Option Pos := none
   rename? : Option (Pos × String) := none
   symbols : Bool := false
+  tokens : Bool := false
+  complete? : Option Pos := none
+  top : Nat := 20
 
 def usage : String :=
   "usage: ideil-engine [--engine embedded|external] [--timeout MS] [--verbose] \
    (--diags FILE | --goals L:C FILE | --hover L:C FILE | --goals-structured L:C FILE [--width W] | \
-   --def L:C FILE | --refs L:C FILE | --rename L:C NEW FILE | --symbols FILE | --scenario FILE | --check FILE | --kernel-check FILE) \
+   --def L:C FILE | --refs L:C FILE | --rename L:C NEW FILE | --symbols FILE | --tokens FILE | --complete L:C FILE [--top N] | --scenario FILE | --check FILE | --kernel-check FILE) \
    [--checker con-leche|leanchecker]"
 
 def parsePos (s : String) : Option Pos := do
@@ -129,6 +138,15 @@ partial def parseArgs (a : Args) : List String → Except String Args
     | some pos => parseArgs { a with rename? := some (pos, n), file? := some f } rest
     | none => .error s!"bad position '{p}' (expected L:C, 1-based)"
   | "--symbols" :: f :: rest => parseArgs { a with symbols := true, file? := some f } rest
+  | "--tokens" :: f :: rest => parseArgs { a with tokens := true, file? := some f } rest
+  | "--complete" :: p :: f :: rest =>
+    match parsePos p with
+    | some pos => parseArgs { a with complete? := some pos, file? := some f } rest
+    | none => .error s!"bad position '{p}' (expected L:C, 1-based)"
+  | "--top" :: n :: rest =>
+    match n.toNat? with
+    | some k => parseArgs { a with top := k } rest
+    | none => .error s!"bad --top '{n}'"
   | "--width" :: w :: rest =>
     match w.toNat? with
     | some n => if n ≥ 10 then parseArgs { a with width := n } rest else .error s!"bad width '{w}'"
@@ -186,6 +204,30 @@ def symbolKindName : SymbolKind → String
 
 def fmtSymbol (s : Symbol) : String :=
   "".pushn ' ' (2 * s.depth) ++ s!"{s.name} {symbolKindName s.kind} {fmtRange s.range}"
+
+def tokenKindName : TokenKind → String
+  | .keyword => "keyword"
+  | .variable => "variable"
+  | .property => "property"
+  | .function => "function"
+  | .sorryLike => "sorryLike"
+  | .other => "other"
+
+def fmtToken (t : Token) : String :=
+  s!"{t.line + 1}:{t.col + 1}+{t.len} {tokenKindName t.kind}"
+
+def completionKindName : CompletionKind → String
+  | .keyword => "keyword"
+  | .function => "function"
+  | .variable => "variable"
+  | .field => "field"
+  | .namespace => "namespace"
+  | .type => "type"
+  | .tactic => "tactic"
+  | .other => "other"
+
+def fmtCompletion (c : CompletionItem) : String :=
+  s!"{c.label}\t{completionKindName c.kind}\t{(c.detail?.getD "").replace "\n" "⏎"}"
 
 def printLines (ls : Array String) : IO Unit :=
   if ls.isEmpty then IO.println "none" else for l in ls do IO.println l
@@ -246,7 +288,7 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   if a.check || a.kernelCheck || a.exportOnly then return ← runKernel a file
   -- editor features are embedded-only (PLAN-2): the external engine has none
   let feature := a.hover?.isSome || a.goals2?.isSome || a.def?.isSome || a.refs?.isSome ||
-    a.rename?.isSome || a.symbols
+    a.rename?.isSome || a.symbols || a.tokens || a.complete?.isSome
   if a.engine == "external" && feature then
     IO.println "unavailable"
     return 0
@@ -327,6 +369,18 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
     | some es => printLines (es.map fun e => s!"{fmtRange e.range} -> {e.newText}")
   if a.symbols then
     printLines ((← eng.symbols).map fmtSymbol)
+  if a.tokens then
+    match ← eng.semanticTokens with
+    | none => IO.println "none"
+    | some ts =>
+      for t in ts.tokens do IO.println (fmtToken t)
+      IO.println s!"covered={ts.coveredThroughLine} complete={ts.complete}"
+  if let some pos := a.complete? then
+    match ← eng.completionsAt pos (resolveTop := a.top) with
+    | none => IO.println "none"
+    | some cs =>
+      IO.println s!"incomplete={cs.isIncomplete}"
+      for c in cs.items.extract 0 a.top do IO.println (fmtCompletion c)
   if feature then
     if let some e := (← eng.status).lastError then
       IO.eprintln s!"engine error: {e}"

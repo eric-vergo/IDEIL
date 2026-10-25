@@ -1,0 +1,21 @@
+incomplete=false
+sub	function	Nat → Nat → Nat
+succ	function	Nat → Nat
+sub_eq	other	x.sub y = x - y
+sub_le	other	∀ (n m : Nat), n - m ≤ n
+sub_lt	other	0 < n → 0 < m → n - m < n
+sub_mul	other	∀ (n m k : Nat), (n - m) * k = n * k - m * k
+sub_one	other	∀ (n : Nat), n - 1 = n.pred
+sub_sub	other	∀ (n m k : Nat), n - m - k = n - (m + k)
+succ_le	other	n.succ ≤ m ↔ n < m
+sub_self	other	∀ (n : Nat), n - n = 0
+sub_succ	other	∀ (n m : Nat), n - m.succ = (n - m).pred
+sub_zero	other	∀ (n : Nat), n - 0 = n
+succ_add	other	∀ (n m : Nat), n.succ + m = (n + m).succ
+succ_div	other	(a + 1) / b = a / b + if b ∣ a + 1 then 1 else 0
+succ_inj	other	a.succ = b.succ ↔ a = b
+succ_mul	other	∀ (n m : Nat), n.succ * m = n * m + m
+succ_pos	other	∀ (n : Nat), 0 < n.succ
+succ_sub	other	n ≤ m → m.succ - n = (m - n).succ
+sub_succ'	other	∀ (m n : Nat), m - n.succ = m - n - 1
+succ_pred	other	a ≠ 0 → a.pred.succ = a
