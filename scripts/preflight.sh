@@ -55,7 +55,8 @@ if bash tests/engine/run.sh >/tmp/ideil-preflight-engine.log 2>&1; then ok "$(ta
 
 section "pty editor tests (pexpect, raw mode, process kill of lean child)"
 RUN="python3 -m unittest discover -s tests/pty -p 'test_e*.py'"
-if (have timeout && timeout 600 bash -c "$RUN" || have gtimeout && gtimeout 600 bash -c "$RUN" || bash -c "$RUN") >/tmp/ideil-preflight-pty.log 2>&1; then
+TO=""; have timeout && TO="timeout 600"; [ -z "$TO" ] && have gtimeout && TO="gtimeout 600"
+if $TO bash -c "$RUN" >/tmp/ideil-preflight-pty.log 2>&1; then
   ok "pty tests: $(grep -E '^Ran ' /tmp/ideil-preflight-pty.log | tail -1)"
 else
   bad "pty tests failed; see /tmp/ideil-preflight-pty.log"; grep -E '^(FAIL|ERROR):' /tmp/ideil-preflight-pty.log | head
@@ -63,7 +64,10 @@ fi
 
 section "harness (node-pty, xterm.js, Playwright Chromium screenshot)"
 if [ -d tests/harness/node_modules/node-pty ]; then ok "node_modules present"; else warn "npm install not done in tests/harness"; (cd tests/harness && npm install --silent) && ok "npm install"; fi
-node -e "require('playwright')" 2>/dev/null && ok "playwright module" || bad "playwright not resolvable: npm install -g playwright && npx playwright install chromium"
+for sh in tests/harness/node_modules/node-pty/prebuilds/*/spawn-helper; do
+  [ -f "$sh" ] && [ ! -x "$sh" ] && chmod +x "$sh" && warn "restored exec bit on $sh (npm strips it; bootstrap.sh now does this)"
+done
+NODE_PATH="$(npm root -g 2>/dev/null)" node -e "require('playwright')" 2>/dev/null && ok "playwright module" || bad "playwright not resolvable: npm install -g playwright && npx playwright install chromium"
 H="node tests/harness/cli.mjs"
 if $H start --cols 100 --rows 30 -- ./.lake/build/bin/ideil --engine embedded tests/fixtures/ok.lean >/tmp/ideil-preflight-h.log 2>&1 \
    && $H expect --timeout 20000 "IDEIL" >>/tmp/ideil-preflight-h.log 2>&1 \
@@ -91,8 +95,8 @@ curl -sS -o /dev/null -I -L --max-time 20 -w '%{http_code}' https://registry.npm
 
 section "mathlib cache (needed for WP-15 on this machine)"
 if [ "$OS" = "Darwin" ]; then
-  T=/tmp/ideil-preflight-mathlib; rm -rf "$T"; mkdir -p "$T"; cd "$T"
-  cat > lakefile.toml <<'EOF'
+  T=/tmp/ideil-preflight-mathlib; mkdir -p "$T"; cd "$T"   # kept between runs: the cache is ~7 GB
+  [ -f lake-manifest.json ] || cat > lakefile.toml <<'EOF'
 name = "preflightmathlib"
 defaultTargets = ["PreflightMathlib"]
 [[require]]
@@ -103,8 +107,9 @@ rev = "v4.35.0"
 name = "PreflightMathlib"
 EOF
   echo "leanprover/lean4:v4.35.0" > lean-toolchain
-  printf 'import Mathlib.Logic.Basic\nexample (p : Prop) : p → p := id\n' > PreflightMathlib.lean
-  if lake update >/tmp/ideil-preflight-ml.log 2>&1 && lake exe cache get >>/tmp/ideil-preflight-ml.log 2>&1; then
+  # Mathlib.Logic.Basic no longer exists at v4.35.0; Logic/Function/Basic does.
+  printf 'import Mathlib.Logic.Function.Basic\nexample (p : Prop) : p → p := id\n' > PreflightMathlib.lean
+  if { [ -f lake-manifest.json ] || lake update >/tmp/ideil-preflight-ml.log 2>&1; } && lake exe cache get >>/tmp/ideil-preflight-ml.log 2>&1; then
     ok "Mathlib v4.35.0 manifest + olean cache downloaded (kept at $T for WP-15)"
     lake build >>/tmp/ideil-preflight-ml.log 2>&1 && ok "a Mathlib-importing file builds" || warn "Mathlib import build failed; see /tmp/ideil-preflight-ml.log"
   else

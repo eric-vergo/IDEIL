@@ -327,7 +327,7 @@ let selfUrl = null;
 
 function loadPlaywright() {
   try { return require("playwright"); } catch {}
-  for (const p of [process.env.NODE_PATH, "/opt/node-tools/node_modules", "/usr/local/lib/node_modules_global",
+  for (const p of [process.env.NODE_PATH, "/opt/node-tools/node_modules", "/opt/homebrew/lib/node_modules", "/usr/local/lib/node_modules_global",
                    "/usr/local/lib/node_modules", "/usr/lib/node_modules"].filter(Boolean)) {
     for (const d of p.split(":")) {
       try { return require(path.join(d, "playwright")); } catch {}
@@ -340,7 +340,7 @@ function ensureBrowser() {
   if (NO_BROWSER) return Promise.reject(new HttpError(503, "browser disabled (--no-browser)"));
   if (browserP) return browserP;
   browserP = (async () => {
-    process.env.PLAYWRIGHT_BROWSERS_PATH ||= "/opt/pw-browsers";
+    if (!process.env.PLAYWRIGHT_BROWSERS_PATH && fs.existsSync("/opt/pw-browsers")) process.env.PLAYWRIGHT_BROWSERS_PATH = "/opt/pw-browsers";
     const { chromium } = loadPlaywright();
     const browser = await chromium.launch({ headless: true });
     const ctx = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: 1280, height: 900 } });

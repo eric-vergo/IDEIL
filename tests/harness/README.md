@@ -13,7 +13,7 @@ This directory is the "computer use" surface for QA agents. `daemon.mjs` runs on
 commands find it through `tests/harness/.port`, or `$IDEIL_HARNESS_PORT` if set. Daemon
 log: `tests/harness/.daemon.log`.
 
-Setup: `source scripts/env.sh` (puts Lean on PATH and sets `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers`),
+Setup: `source scripts/env.sh` (puts Lean on PATH; on Linux also sets `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers`, on macOS Playwright's own browser cache is used),
 `lake build --wfail`, and `npm install` in `tests/harness` (done by `scripts/bootstrap.sh`).
 
 ## Worked example (copy this)

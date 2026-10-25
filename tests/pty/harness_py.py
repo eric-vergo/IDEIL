@@ -8,12 +8,19 @@ import shlex
 import shutil
 import signal
 import subprocess
+import sys
+import tempfile
 import time
 
 import pexpect
 import pyte
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# macOS puts tempfile under /var/folders/<two long segments>/T. At 80 columns that path
+# overflows the status bar (QA1-08) and hides the "Ln, Col" and dirty markers the tests
+# wait for, so every test module's mkdtemp lands in the short /tmp instead. Linux: unchanged.
+if sys.platform == "darwin" and len(tempfile.gettempdir()) > len("/tmp/"):
+    tempfile.tempdir = "/tmp"
 BIN = os.path.join(ROOT, ".lake", "build", "bin", "ideil")
 SHOTS = os.path.join(ROOT, "tests", "pty", "shots")
 

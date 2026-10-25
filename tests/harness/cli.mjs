@@ -64,8 +64,11 @@ async function ensureDaemon(noBrowser) {
   const args = [path.join(HERE, "daemon.mjs"), "--port-file", PORT_FILE];
   if (process.env.IDEIL_HARNESS_PORT) args.push("--port", process.env.IDEIL_HARNESS_PORT);
   if (noBrowser) args.push("--no-browser");
-  const child = spawn(process.execPath, args, { detached: true, stdio: ["ignore", out, out], cwd: ROOT,
-    env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH || "/opt/pw-browsers" } });
+  // The Linux container has its browsers preinstalled at /opt/pw-browsers; elsewhere (macOS)
+  // Playwright's own cache (~/Library/Caches/ms-playwright) is the right default.
+  const env = { ...process.env };
+  if (!env.PLAYWRIGHT_BROWSERS_PATH && fs.existsSync("/opt/pw-browsers")) env.PLAYWRIGHT_BROWSERS_PATH = "/opt/pw-browsers";
+  const child = spawn(process.execPath, args, { detached: true, stdio: ["ignore", out, out], cwd: ROOT, env });
   child.unref();
   const deadline = Date.now() + 15000;
   while (Date.now() < deadline) {

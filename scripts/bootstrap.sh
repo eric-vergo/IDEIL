@@ -12,6 +12,9 @@ if [ "$OS" = "Darwin" ]; then
     export PATH="$HOME/.elan/bin:$PATH"
   fi
   elan toolchain install "leanprover/lean4:v$VER" || true
+  # The external engine spawns `lean --server` in the edited file's directory; outside a Lake
+  # project elan's proxy needs a default toolchain or it exits with "no default toolchain configured".
+  elan default "leanprover/lean4:v$VER"
   # lean-toolchain in the repo pins the version; elan picks it up automatically.
   command -v node >/dev/null 2>&1 || { echo "install Node 22 (brew install node@22)"; exit 1; }
   python3 -m pip install -q --user pexpect pyte || pip3 install -q pexpect pyte
@@ -36,9 +39,11 @@ fi
 
 if [ -f "$HERE/tests/harness/package.json" ]; then
   (cd "$HERE/tests/harness" && npm install --silent)
+  # npm drops the exec bit on node-pty's prebuilt spawn-helper (macOS): pty.spawn then fails with "posix_spawnp failed".
+  chmod +x "$HERE"/tests/harness/node_modules/node-pty/prebuilds/*/spawn-helper 2>/dev/null || true
 fi
 # Playwright + Chromium for screenshots (the Linux container has them preinstalled at /opt/pw-browsers).
-if [ "$OS" = "Darwin" ] && ! node -e "require('playwright')" 2>/dev/null; then
+if [ "$OS" = "Darwin" ] && ! NODE_PATH="$(npm root -g 2>/dev/null)" node -e "require('playwright')" 2>/dev/null; then
   npm install -g playwright && npx playwright install chromium
 fi
 

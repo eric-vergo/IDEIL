@@ -14,6 +14,7 @@ Resume protocol for a fresh session: read this file, then `docs/status/WP-*.md`,
 - Full suites green on the merged tree: qa.sh PASS (119 s), kernel 7/7, engine 56/56.
 - HANDOFF: the cloud session stops here; the Mac CLI session continues with WP-05 and WP-08 (see docs/HANDOFF.md, docs/PREFLIGHT.md).
 - Test conventions: scenario files and stress tests run with IDEIL_ENGINE=off unless a scenario sets `env IDEIL_ENGINE=...`; engine-dependent tests live in test_engine_ui.py and test_kernel.py.
+- Mac session (2026-10-24): bootstrap + preflight on the Apple Silicon laptop; macOS snags fixed (see docs/PREFLIGHT.md §4). Build, 39 unit, 56 engine green; Mathlib v4.35.0 cache at /tmp/ideil-preflight-mathlib. Orchestration tools checked: Opus worktree subagent, session cron for the heartbeat, harness screenshot, 20 s monkey. No work package started yet.
 
 ## WP-07 pre-work (orchestrator, while slots busy)
 
