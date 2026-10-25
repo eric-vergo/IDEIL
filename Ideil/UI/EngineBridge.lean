@@ -90,6 +90,14 @@ def hasEval (text : String) : Bool :=
 def evalWarnMessage : String :=
   "#eval runs inside the editor; a runaway #eval cannot be stopped by Ctrl-R (IDEIL_EVAL_GUARD=external for the old behaviour)"
 
+/-- F1a (QA5-17): the embedded engine may import at most this many headers in one process
+(`IDEIL_EMBEDDED_MAX_IMPORTS`, default 4, 0 = no limit): every header change, tab switch to
+another file and restart re-imports, and imported environments are never freed. -/
+def maxImports : IO Nat := return ((← IO.getEnv "IDEIL_EMBEDDED_MAX_IMPORTS").bind String.toNat?).getD 4
+
+def importGuardMessage (n : Nat) : String :=
+  s!"Imports loaded {n} times (memory is not freed): using the external engine (IDEIL_EMBEDDED_MAX_IMPORTS)"
+
 /--
 Engine guards for the embedded engine (docs/decisions/WP-08-eval-guard.md,
 WP-08-memory-guard.md, WP2-C-eval-guard-default.md), used by both mains and on every tab
@@ -102,6 +110,9 @@ message for the message line.
 -/
 def guardEngine (name : String) (path : System.FilePath) : IO (String × String) := do
   if name != "embedded" then return (name, "")
+  let maxI ← maxImports
+  let n ← Ideil.Engine.Embedded.importCount.get
+  if maxI > 0 && n ≥ maxI then return ("external", importGuardMessage n)
   let text ← try Ideil.Rt.IO.readFile path catch _ => pure ""
   let maxLines := ((← IO.getEnv "IDEIL_EMBEDDED_MAX_LINES").bind String.toNat?).getD 10000
   let lines := (text.splitOn "\n").length - (if text.endsWith "\n" then 1 else 0)
@@ -710,6 +721,14 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let mut loc ← br.loc.get
   if loc.noEngine then return ← pollNoEngine br s loc
   let mut out : EngineUpdate := {}
+  -- F1a (QA5-17): too many imports in this process; move this tab to the external engine
+  if loc.kind == .embedded && !loc.switchWanted then
+    let maxI ← maxImports
+    let n ← Ideil.Engine.Embedded.importCount.get
+    if maxI > 0 && n > maxI then
+      loc := { loc with kind := .external, switchWanted := true, switchMsg := importGuardMessage n,
+                        label := "" }
+      br.loc.set loc
   -- 0. the active tab changed (WP2-C): open it once no op is in flight
   if loc.switchWanted && !(← br.sh.opBusy.get) then
     let epoch ← br.sh.opEpoch.get

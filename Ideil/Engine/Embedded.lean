@@ -48,6 +48,13 @@ def elabOpts (skipKernelTC : Bool := false) : IO Options := do
   let opts := if skipKernelTC then debug.skipKernelTC.set opts true else opts
   return opts
 
+/-- How many times this process has imported a header (F1a, QA5-17). Imported environments are
+never freed in-process (the language server restarts its worker on a header change instead),
+so each new import keeps its memory, about 0.4 GB for `Init` alone; `Ideil.UI.EngineBridge`
+switches to the external engine past `IDEIL_EMBEDDED_MAX_IMPORTS`.
+See docs/decisions/WP2-F1a-memory.md. -/
+builtin_initialize importCount : IO.Ref Nat ← IO.mkRef 0
+
 /-- Header callback: imports straight from the header, no `lake setup-file`
 (see docs/decisions/WP-02-embedded-imports.md). -/
 def setupImports (mod : Name) (opts : Options) (stx : Elab.HeaderSyntax) :
@@ -56,6 +63,7 @@ def setupImports (mod : Name) (opts : Options) (stx : Elab.HeaderSyntax) :
   -- finishes, so a second import in this process (header change, restart)
   -- needs it set again; see the same workaround in `Lean.Elab.runFrontend`.
   unsafe Lean.enableInitializersExecution
+  importCount.modify (· + 1)
   return .ok {
     mainModuleName := mod
     isModule := stx.isModule
