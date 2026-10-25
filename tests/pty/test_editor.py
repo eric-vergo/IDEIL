@@ -1,0 +1,169 @@
+"""End-to-end editor tests over a PTY. Run: python3 -m unittest discover -s tests/pty -v"""
+
+import os
+import shutil
+import signal
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from harness_py import App, ROOT  # noqa: E402
+
+FIXTURES = os.path.join(ROOT, "tests", "fixtures")
+TEST_TIMEOUT = 60
+TEXT_COL = 6  # 5-column gutter + 1 marker column
+
+
+class _Timeout(Exception):
+    pass
+
+
+def _alarm(_sig, _frame):
+    raise _Timeout("test exceeded %d s" % TEST_TIMEOUT)
+
+
+class EditorTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="ideil-pty-")
+        self.apps = []
+        signal.signal(signal.SIGALRM, _alarm)
+        signal.alarm(TEST_TIMEOUT)
+
+    def tearDown(self):
+        signal.alarm(0)
+        for a in self.apps:
+            a.dump(self.id().split(".")[-1])
+            a.close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def app(self, path, cols=80, rows=24, **kw):
+        a = App(path, cols, rows, **kw)
+        self.apps.append(a)
+        a.wait_for(r"IDEIL  ")
+        return a
+
+    def text_rows(self, a, n):
+        return [a.row(i)[TEXT_COL:].rstrip() for i in range(n)]
+
+    def test_new_file_type_save_reopen(self):
+        path = os.path.join(self.tmp, "new.lean")
+        a = self.app(path)
+        a.send_keys("def a := 1<Enter>def b := 2<Enter>-- héllo ∀")
+        a.wait_for(r"Ln 3, Col 11")
+        self.assertIn("*", a.row(23))
+        a.send_keys("<C-s>")
+        a.wait_for(r"Saved")
+        App.assert_file(path, "def a := 1\ndef b := 2\n-- héllo ∀\n")
+        self.assertNotIn("new.lean*", a.row(23))
+        a.send_keys("<C-q>")
+        self.assertEqual(a.wait_exit(), 0)
+
+        b = self.app(path)
+        b.wait_for(r"def b := 2")
+        self.assertEqual(self.text_rows(b, 3), ["def a := 1", "def b := 2", "-- héllo ∀"])
+        self.assertTrue(b.row(0).startswith("   1"))
+        self.assertTrue(b.row(2).startswith("   3"))
+        self.assertEqual(b.row(3).strip(), "")
+
+    def test_big_file_navigation(self):
+        a = self.app(os.path.join(FIXTURES, "big5k.lean"))
+        a.wait_for(r"-- line 1\b")
+        a.send_keys("<PgDn>" * 10)
+        a.wait_for(r"Ln 221, Col 1 ")  # 1 + 10 pages of 22 rows
+        a.send_keys("<C-End>")
+        t = a.wait_for(r"Ln 5001, Col 23")
+        self.assertIn("def last", t)
+        rows = [a.row(i) for i in range(22)]
+        last = [r for r in rows if "def last" in r]
+        self.assertEqual(len(last), 1)
+        self.assertTrue(last[0].startswith("5001  def last : Nat := 5000"))
+        a.send_keys("<C-Home>")
+        a.wait_for(r"Ln 1, Col 1 ")
+        self.assertTrue(a.row(0).startswith("   1  -- line 1"))
+
+    def test_resize_and_redraw(self):
+        path = os.path.join(FIXTURES, "big5k.lean")
+        a = self.app(path, cols=120, rows=40)
+        a.wait_for(r"-- line 38")
+        a.resize(80, 24)
+        # pyte shifts rows up on shrink; wait for the app's repaint at the new size
+        a.wait_until(lambda x: x.row(0).startswith("   1  -- line 1")
+                     and x.row(23).startswith("IDEIL  "), "repaint at 80x24")
+        # wipe the terminal model; only a full redraw (Ctrl-L) can restore it
+        a.stream.feed(b"\x1b[2J")
+        self.assertEqual(a.text().strip(), "")
+        a.send_keys("<C-l>")
+        a.wait_until(lambda x: x.row(21).startswith("  22  -- line 22")
+                     and x.row(23).startswith("IDEIL  "), "Ctrl-L redraw")
+        # compare against a fresh instance started at 80x24
+        fresh = self.app(path, cols=80, rows=24)
+        fresh.wait_for(r"-- line 22")
+        self.assertEqual(a.text(), fresh.text())
+        self.assertTrue(a.row(23).startswith("IDEIL  "))
+        self.assertNotIn("line 23", a.text())
+
+    def test_dirty_quit_confirm(self):
+        path = os.path.join(self.tmp, "q.lean")
+        a = self.app(path)
+        a.send_keys("x")
+        a.wait_for(r"q\.lean\*")
+        a.send_keys("<C-q>")
+        a.wait_for(r"Unsaved changes\. Ctrl-Q again to quit, Esc to cancel")
+        a.send_keys("<Esc>")
+        a.wait_for_not(r"Unsaved changes")
+        a.send_keys("y")
+        a.wait_for(r"xy")
+        self.assertTrue(a.proc.isalive())
+        a.send_keys("<C-q>")
+        a.wait_for(r"Unsaved changes")
+        a.send_keys("<C-q>")
+        self.assertEqual(a.wait_exit(), 0)
+        self.assertFalse(os.path.exists(path))
+
+    def test_undo_redo(self):
+        path = os.path.join(self.tmp, "u.lean")
+        a = self.app(path)
+        a.send_keys("abc")
+        a.wait_for(r"Col 4")
+        a.send_keys("<C-z>")
+        a.wait_for(r"Col 3")
+        self.assertEqual(self.text_rows(a, 1), ["ab"])
+        a.send_keys("<C-z><C-z>")
+        a.wait_for(r"Ln 1, Col 1 ")
+        self.assertEqual(self.text_rows(a, 1), [""])
+        a.send_keys("<C-y><C-y>")
+        a.wait_for(r"Col 3")
+        self.assertEqual(self.text_rows(a, 1), ["ab"])
+        a.send_keys("<C-y>")
+        a.wait_for(r"Col 4")
+        self.assertEqual(self.text_rows(a, 1), ["abc"])
+
+    def test_help_overlay(self):
+        a = self.app(os.path.join(FIXTURES, "ok.lean"))
+        a.send_keys("<F1>")
+        a.wait_for(r"IDEIL keys")
+        a.wait_for(r"Ctrl-S +save")
+        a.send_keys("<Esc>")
+        a.wait_for_not(r"IDEIL keys")
+        a.send_keys("<C-h>")
+        a.wait_for(r"IDEIL keys")
+        a.send_keys("<C-h>")
+        a.wait_for_not(r"IDEIL keys")
+
+    def test_goals_pane_and_paste(self):
+        path = os.path.join(self.tmp, "p.lean")
+        a = self.app(path)
+        a.send_keys("<C-g>")
+        a.wait_for(r"\| Goals")
+        self.assertIn("(no goals)", a.text())
+        a.send_keys("\x1b[200~theorem t :\r\n  True := trivial\x1b[201~")
+        a.wait_for(r"Ln 2, Col 18")
+        self.assertEqual(self.text_rows(a, 2)[1][:16], "  True := trivia")
+        a.send_keys("<C-g>")
+        a.wait_for_not(r"Goals")
+        self.assertEqual(self.text_rows(a, 2), ["theorem t :", "  True := trivial"])
+
+
+if __name__ == "__main__":
+    unittest.main()

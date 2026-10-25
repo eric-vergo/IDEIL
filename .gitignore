@@ -7,3 +7,4 @@ tests/harness/shots/
 docs/qa/**/*.png
 *.ndjson
 __pycache__/
+tests/pty/shots/

@@ -1,0 +1,101 @@
+import Ideil.UI.State
+import Ideil.Term.Input
+
+/-!
+# Reducer
+
+`update` is pure: it maps a key to a new state plus commands for the IO
+shell (`Ideil.UI.App`). It can be tested without a terminal.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core Ideil.Term
+
+def quitPrompt : String := "Unsaved changes. Ctrl-Q again to quit, Esc to cancel"
+
+namespace State
+
+/-- Apply an edit, recording an undo snapshot and marking the document dirty.
+An edit that leaves the text unchanged (e.g. Delete at end of file) only moves the
+cursor. The comparison is cheap: unchanged lines share pointers. -/
+def edit (s : State) (f : Buffer → Buffer) : State × Array Cmd :=
+  let b := f s.buf
+  if b.lines == s.buf.lines then ({ s with buf := b }, #[]) else
+  ({ s with buf := b, undo := s.undo.record s.buf, doc := { s.doc with dirty := true } },
+   #[.docChanged])
+
+def move (s : State) (f : Buffer → Buffer) : State × Array Cmd :=
+  ({ s with buf := f s.buf }, #[])
+
+/-- Normalise pasted line endings to `\n`. -/
+def normalizePaste (t : String) : String :=
+  (t.replace "\r\n" "\n").replace "\r" "\n"
+
+def doUndo (s : State) : State × Array Cmd :=
+  match s.undo.undo s.buf with
+  | some (u, b) => ({ s with buf := b, undo := u, doc := { s.doc with dirty := true } }, #[.docChanged])
+  | none => ({ s with message := "Nothing to undo" }, #[])
+
+def doRedo (s : State) : State × Array Cmd :=
+  match s.undo.redo s.buf with
+  | some (u, b) => ({ s with buf := b, undo := u, doc := { s.doc with dirty := true } }, #[.docChanged])
+  | none => ({ s with message := "Nothing to redo" }, #[])
+
+/-- Keys in normal mode. -/
+def normalKey (s : State) (k : Key) : State × Array Cmd :=
+  let page := max s.editorRows 1
+  match k with
+  | .char c => s.edit (·.insertChar c)
+  | .enter => s.edit (·.insertNewline)
+  | .tab => s.edit (·.insertInline "  ")
+  | .backspace => s.edit (·.backspace)
+  | .delete => s.edit (·.delete)
+  | .paste t => s.edit (·.insertText (normalizePaste t))
+  | .left => s.move (·.moveLeft)
+  | .right => s.move (·.moveRight)
+  | .up => s.move (·.moveUp)
+  | .down => s.move (·.moveDown)
+  | .home => s.move (·.moveHome)
+  | .endKey => s.move (·.moveEnd)
+  | .pageUp => s.move (·.pageUp page)
+  | .pageDown => s.move (·.pageDown page)
+  | .ctrlHome => s.move (·.moveDocStart)
+  | .ctrlEnd => s.move (·.moveDocEnd)
+  | .ctrl 's' => (s, #[.save])
+  | .ctrl 'q' =>
+    if s.dirty then ({ s with mode := .confirmQuit, message := quitPrompt }, #[])
+    else (s, #[.quit])
+  | .ctrl 'z' => s.doUndo
+  | .ctrl 'y' => s.doRedo
+  | .ctrl 'l' => (s, #[.redraw])
+  | .ctrl 'g' => ({ s with showGoals := !s.showGoals }, #[.redraw])
+  | .ctrl 'h' | .fn 1 => ({ s with mode := .help }, #[])
+  | .esc => ({ s with message := "" }, #[])
+  | _ => (s, #[])
+
+/-- The reducer. Clears the transient message on every key, then dispatches on mode. -/
+def update (s : State) (k : Key) : State × Array Cmd :=
+  let (s', cmds) := match s.mode with
+    | .confirmQuit =>
+      match k with
+      | .ctrl 'q' => (s, #[Cmd.quit])
+      | .esc => ({ s with mode := .normal, message := "" }, #[])
+      | _ => normalKey { s with mode := .normal, message := "" } k
+    | .help =>
+      match k with
+      | .esc | .fn 1 | .ctrl 'h' => ({ s with mode := .normal }, #[])
+      | .ctrl 'q' => normalKey { s with mode := .normal } k
+      | _ => (s, #[])
+    | .normal => normalKey { s with message := "" } k
+  (s'.ensureVisible, cmds)
+
+/-- Called by the shell after a successful save. -/
+def markSaved (s : State) (doc : Document) : State :=
+  { s with doc, message := s!"Saved {doc.displayName} ({s.buf.lineCount} lines)" }
+
+end State
+
+export State (update)
+
+end Ideil.UI

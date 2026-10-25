@@ -1,5 +1,9 @@
 import Ideil
+import Ideil.UI.App
 
-def main (_args : List String) : IO UInt32 := do
-  IO.println s!"IDEIL {Ideil.version}: scaffold"
-  return 0
+def main (args : List String) : IO UInt32 := do
+  match args with
+  | [path] => Ideil.UI.run path
+  | _ =>
+    IO.eprintln s!"IDEIL {Ideil.version}\nusage: ideil <file.lean>"
+    return 2

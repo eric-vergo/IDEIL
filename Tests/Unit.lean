@@ -1,0 +1,100 @@
+import Ideil.UI.Update
+import Ideil.UI.View
+import Ideil.Term.Ansi
+
+/-! Reducer, decoder and view unit tests. Run: `lake exe ideil-test`. -/
+
+open Ideil.Core Ideil.Term Ideil.UI
+
+def feed (s : State) (ks : List Key) : State × Array Cmd :=
+  ks.foldl (fun (s, cs) k => let (s', c) := update s k; (s', cs ++ c)) (s, #[])
+
+def typeStr (s : State) (t : String) : State := (feed s (t.toList.map Key.char)).1
+
+structure Result where
+  passed : Nat := 0
+  failed : Nat := 0
+
+def check (r : IO.Ref Result) (name : String) (ok : Bool) : IO Unit := do
+  if ok then r.modify fun x => { x with passed := x.passed + 1 }
+  else
+    r.modify fun x => { x with failed := x.failed + 1 }
+    IO.eprintln s!"FAIL: {name}"
+
+def main : IO UInt32 := do
+  let r ← IO.mkRef ({} : Result)
+  let s0 : State := {}
+  -- typing, newline, backspace, delete
+  let s := typeStr s0 "héllo"
+  check r "insert utf8" (s.buf.lines == #["héllo"] && s.buf.cur.col == 5)
+  let s := (feed s [.left, .left, .enter]).1
+  check r "split line" (s.buf.lines == #["hél", "lo"] && s.buf.cur == ⟨1, 0⟩)
+  let s := (feed s [.backspace]).1
+  check r "backspace joins" (s.buf.lines == #["héllo"] && s.buf.cur == ⟨0, 3⟩)
+  let s := (feed s [.delete, .endKey, .delete]).1
+  check r "delete" (s.buf.lines == #["hélo"] && s.buf.cur.col == 4)
+  check r "dirty" s.dirty
+  -- undo/redo
+  let (s, _) := feed s [.ctrl 'z']
+  check r "undo" (s.buf.lines == #["héllo"])
+  let (s, _) := feed s [.ctrl 'y']
+  check r "redo" (s.buf.lines == #["hélo"])
+  -- quit confirm
+  let (s1, c1) := feed s [.ctrl 'q']
+  check r "confirm prompt" (s1.mode == .confirmQuit && s1.message == quitPrompt && c1.isEmpty)
+  let (s2, _) := feed s1 [.esc]
+  check r "esc cancels" (s2.mode == .normal && s2.message == "")
+  let (_, c3) := feed s1 [.ctrl 'q']
+  check r "second ctrl-q quits" (c3 == #[.quit])
+  let (_, c4) := feed s0 [.ctrl 'q']
+  check r "clean quit" (c4 == #[.quit])
+  check r "save cmd" ((feed s [.ctrl 's']).2 == #[.save])
+  -- paste, tab, vertical movement keeps goal column
+  let (s, _) := feed s0 [.paste "ab\r\ncdef\rg", .tab]
+  check r "paste" (s.buf.lines == #["ab", "cdef", "g  "])
+  let (s, _) := feed s [.up, .endKey, .up, .down]
+  check r "goal column" (s.buf.cur == ⟨1, 4⟩)
+  -- paging on a long buffer scrolls
+  let big : State := { buf := Buffer.ofLines ((Array.range 100).map toString), rows := 12 }
+  let (sb, _) := feed big [.pageDown, .pageDown]
+  check r "page down" (sb.buf.cur.line == 20 && sb.scrollLine == 11)
+  let (sb, _) := feed sb [.ctrlEnd]
+  check r "ctrl-end" (sb.buf.cur.line == 99 && sb.scrollLine == 90)
+  -- help / goals toggles
+  let (sh, _) := feed s0 [.fn 1]
+  check r "help on" (sh.mode == .help)
+  check r "help off" ((feed sh [.ctrl 'h']).1.mode == .normal)
+  check r "goals toggle" ((feed s0 [.ctrl 'g']).1.showGoals)
+  -- decoder
+  let ks := Input.decodeString "a\x1b[A\x1bOB\x1b[3~\x1b[5~\x1b[6~\x1b[1~\x1b[4~\x1bOP\x1b[11~\x7f\x08\x11é\x1b[1;5F"
+  check r "decode" (ks == #[.char 'a', .up, .down, .delete, .pageUp, .pageDown, .home, .endKey,
+    .fn 1, .fn 1, .backspace, .ctrl 'h', .ctrl 'q', .char 'é', .ctrlEnd])
+  let (d, k1) := ({} : Input.Decoder).feed "\x1b".toUTF8
+  check r "esc pending" (k1.isEmpty && d.pending == [0x1b])
+  let (_, k2) := d.feed ByteArray.empty
+  check r "esc on timeout" (k2 == #[.esc])
+  let (d, k3) := ({} : Input.Decoder).feed "\x1b[200~x\ny".toUTF8
+  let (_, k4) := d.feed "\x1b[201~z".toUTF8
+  check r "paste across chunks" (k3.isEmpty && k4 == #[.paste "x\ny", .char 'z'])
+  -- view: diagnostics styles
+  let diags : Array Diag := #[
+    { start := ⟨0, 9⟩, stop := ⟨0, 10⟩, severity := .error, message := "unknown y" },
+    { start := ⟨1, 0⟩, stop := ⟨1, 2⟩, severity := .warning, message := "w" }]
+  let sd : State := { buf := Buffer.ofLines #["def x := y", "ok"], diagnostics := diags }
+  let scr := render sd 80 24
+  let c := scr.get 0 (State.textLeft + 9)
+  check r "error cell red+underline" (c.ch == 'y' && c.style.fg == Color.red && c.style.underline)
+  check r "plain cell" ((scr.get 0 State.textLeft).style == {})
+  check r "warning yellow" ((scr.get 1 State.textLeft).style.fg == Color.yellow)
+  check r "marker" ((scr.get 0 State.gutterWidth).ch == 'E')
+  check r "message line" ((scr.rowText 22).startsWith "error: unknown y")
+  check r "status bar" ((scr.rowText 23).startsWith "IDEIL  untitled.lean  Ln 1, Col 1  | engine: off")
+  let su := sd.applyEngineUpdate { checkLabel := some "check: ok", goalsText := some #["⊢ True"] }
+  check r "engine update" (su.checkLabel == "check: ok" && su.goalsText == #["⊢ True"])
+  -- diff: identical frames produce nothing, one change produces one run
+  check r "diff empty" (Screen.diff scr scr).isEmpty
+  let scr2 := scr.set 5 10 { ch := 'Z' }
+  check r "diff one" ((Screen.diff scr scr2).size == 1)
+  let res ← r.get
+  IO.println s!"unit: {res.passed} passed, {res.failed} failed"
+  return if res.failed == 0 then 0 else 1
