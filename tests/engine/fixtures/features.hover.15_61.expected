@@ -1,0 +1,4 @@
+15:57-15:69
+Nat.add_comm (n m : Nat) : n + m = m + n
+---
+*import Init.Data.Nat.Basic*

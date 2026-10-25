@@ -8,6 +8,8 @@ import Ideil.Kernel.Route
 
     ideil-engine [--engine embedded|external] [--timeout MS] --diags FILE
     ideil-engine [--engine embedded|external] [--timeout MS] --goals L:C FILE
+    ideil-engine [--engine embedded|external] [--timeout MS] --hover L:C FILE
+    ideil-engine [--engine embedded|external] [--timeout MS] --goals-structured L:C FILE [--width W]
     ideil-engine [--checker con-leche|leanchecker] --check FILE
     ideil-engine --kernel-check FILE
     ideil-engine --export FILE
@@ -18,6 +20,15 @@ checker's code (0 accept, 1 reject, 2 decline, 3 error, 4 timeout).
 `--export` prints the NDJSON that `--check` would check.
 `--kernel-check` elaborates with `debug.skipKernelTC` and replays every command
 through lean4lean; it prints the outcome and exits 0 (accepted) or 1.
+
+`--hover` prints the hovered range `L:C-L:C`, the signature lines, a `---`
+line and the docstring lines (or `none`). `--goals-structured` prints, per goal,
+`case name` (if any), one line per hypothesis bundle `names : type` (or
+`names : type := value`) with an ` [inst]` suffix for instances, then the
+`⊢ type` line; a `[+] ` / `[-] ` prefix marks hypotheses and goals that are
+new in / gone after the tactic; goals are separated by `---`, term goals start
+with an `expected type: L:C-L:C` line. Both are embedded-only features: with
+`--engine external` they print `unavailable` and exit 0.
 
 Positions are 1-based (line and codepoint column) on the command line and in
 the output. Exit codes: 0 success, 1 usage error, 2 engine failure/timeout.
@@ -37,10 +48,13 @@ structure Args where
   checker : Ideil.Kernel.Verify.Checker := .conLeche
   kernelCheck : Bool := false
   exportOnly : Bool := false
+  hover? : Option Pos := none
+  goals2? : Option Pos := none
+  width : Nat := 120
 
 def usage : String :=
   "usage: ideil-engine [--engine embedded|external] [--timeout MS] [--verbose] \
-   (--diags FILE | --goals L:C FILE | --scenario FILE | --check FILE | --kernel-check FILE) \
+   (--diags FILE | --goals L:C FILE | --hover L:C FILE | --goals-structured L:C FILE [--width W] | --scenario FILE | --check FILE | --kernel-check FILE) \
    [--checker con-leche|leanchecker]"
 
 def parsePos (s : String) : Option Pos := do
@@ -75,6 +89,18 @@ partial def parseArgs (a : Args) : List String → Except String Args
     match parsePos p with
     | some pos => parseArgs { a with goals? := some pos, file? := some f } rest
     | none => .error s!"bad position '{p}' (expected L:C, 1-based)"
+  | "--hover" :: p :: f :: rest =>
+    match parsePos p with
+    | some pos => parseArgs { a with hover? := some pos, file? := some f } rest
+    | none => .error s!"bad position '{p}' (expected L:C, 1-based)"
+  | "--goals-structured" :: p :: f :: rest =>
+    match parsePos p with
+    | some pos => parseArgs { a with goals2? := some pos, file? := some f } rest
+    | none => .error s!"bad position '{p}' (expected L:C, 1-based)"
+  | "--width" :: w :: rest =>
+    match w.toNat? with
+    | some n => if n ≥ 10 then parseArgs { a with width := n } rest else .error s!"bad width '{w}'"
+    | none => .error s!"bad width '{w}'"
   | x :: _ => .error s!"unexpected argument '{x}'"
 
 def fmtPos (p : Pos) : String := s!"{p.line + 1}:{p.col + 1}"
@@ -82,6 +108,33 @@ def fmtPos (p : Pos) : String := s!"{p.line + 1}:{p.col + 1}"
 def fmtDiag (d : Diagnostic) : String :=
   let msg := d.message.replace "\n" "⏎"
   s!"{fmtPos d.range.start}-{fmtPos d.range.stop} {d.severity}: {msg}"
+
+def fmtRange (r : Range) : String := s!"{fmtPos r.start}-{fmtPos r.stop}"
+
+def fmtHover (h : HoverInfo) : String :=
+  "\n".intercalate ([fmtRange h.range] ++ (if h.signature.isEmpty then [] else [h.signature]) ++
+    ["---"] ++ (if h.doc.isEmpty then [] else [h.doc]))
+
+def marks (ins rem : Bool) : String :=
+  if ins then "[+] " else if rem then "[-] " else ""
+
+def fmtGoal (g : Goal) : String := Id.run do
+  let mut ls : Array String := #[]
+  if let some n := g.userName? then ls := ls.push s!"case {n}"
+  for h in g.hyps do
+    let names := " ".intercalate (h.names.toList.filter (· != "[anonymous]"))
+    let v := match h.value? with | some v => s!" := {v}" | none => ""
+    let inst := if h.isInstance then " [inst]" else ""
+    ls := ls.push s!"{marks h.isInserted h.isRemoved}{names} : {h.type}{v}{inst}"
+  ls := ls.push s!"{marks g.isInserted g.isRemoved}{g.goalPrefix}{g.type}"
+  return "\n".intercalate ls.toList
+
+def fmtStructuredGoals (gs : StructuredGoals) : String :=
+  let body := if gs.goals.isEmpty then "no goals" else "\n---\n".intercalate (gs.goals.map fmtGoal).toList
+  if gs.isTermGoal then
+    let r := match gs.termRange? with | some r => s!" {fmtRange r}" | none => ""
+    s!"expected type:{r}\n{body}"
+  else body
 
 /-- Edit / header change / restart sequence, printing engine-independent lines. -/
 def scenario (eng : Engine) (a : Args) (text : String) : IO Bool := do
@@ -137,6 +190,10 @@ def runKernel (a : Args) (file : System.FilePath) : IO UInt32 := do
 
 def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   if a.check || a.kernelCheck || a.exportOnly then return ← runKernel a file
+  -- editor features are embedded-only (PLAN-2): the external engine has none
+  if a.engine == "external" && (a.hover?.isSome || a.goals2?.isSome) then
+    IO.println "unavailable"
+    return 0
   let text ← IO.FS.readFile file
   let t0 ← IO.monoMsNow
   -- WP-05: inside a Lake workspace the external server runs in the root with
@@ -177,6 +234,19 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
     | some g =>
       if g.goals.isEmpty then IO.println "no goals"
       else IO.println ("\n---\n".intercalate g.goals.toList)
+    if let some e := (← eng.status).lastError then
+      IO.eprintln s!"engine error: {e}"
+      eng.shutdown
+      return 2
+  if let some pos := a.hover? then
+    match ← eng.hoverAt pos with
+    | none => IO.println "none"
+    | some h => IO.println (fmtHover h)
+  if let some pos := a.goals2? then
+    match ← eng.goalsStructuredAt pos a.width with
+    | none => IO.println "none"
+    | some gs => IO.println (fmtStructuredGoals gs)
+  if a.hover?.isSome || a.goals2?.isSome then
     if let some e := (← eng.status).lastError then
       IO.eprintln s!"engine error: {e}"
       eng.shutdown

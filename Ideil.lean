@@ -2,6 +2,8 @@ import Ideil.Core.Version
 import Ideil.Lang.Lex
 import Ideil.UI.App
 import Ideil.Engine
+import Ideil.Engine.Embedded.Requests
+import Ideil.Engine.Embedded.Goals
 import Ideil.UI.EngineBridge
 import Ideil.Kernel.Verify
 import Ideil.Kernel.Route

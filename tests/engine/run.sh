@@ -70,6 +70,38 @@ for f in "$fx"/*.lean; do
   done
 done
 
+# WP-E1: editor-feature modes are embedded-only (the external engine prints
+# `unavailable`); one expected file per mode and position,
+# <b>.<mode>.<L>_<C>.expected, compared against the embedded engine only.
+feature_flag() { # mode -> ideil-engine flag
+  case "$1" in
+    hover) echo --hover ;;
+    goals2) echo --goals-structured ;;
+    *) echo "" ;;
+  esac
+}
+for mode in hover goals2; do
+  flag="$(feature_flag "$mode")"
+  for g in "$fx"/*."$mode".*.expected; do
+    [ -e "$g" ] || continue
+    name="$(basename "$g" .expected)"; b="${name%%."$mode".*}"; tag="${name#"$b.$mode".}"
+    pos="${tag/_/:}"; o="$out/$b.$mode.$tag.embedded"
+    "$bin" --engine embedded --timeout 60000 "$flag" "$pos" "$fx/$b.lean" >"$o" 2>"$o.err"; rc=$?
+    if [ $rc -ne 0 ]; then
+      fail=$((fail+1)); echo "FAIL $b.$mode@$pos: exit $rc"; sed 's/^/    /' "$o.err"; continue
+    fi
+    if [ $update = 1 ]; then cp "$o" "$g"; fi
+    check "$b.$mode@$pos [embedded]" "$g" "$o"
+  done
+done
+"$bin" --engine external --hover 3:5 "$fx/ok.lean" >"$out/external-hover.out" 2>"$out/external-hover.err"; rc=$?
+if [ $rc -eq 0 ] && [ "$(cat "$out/external-hover.out")" = "unavailable" ]; then
+  pass=$((pass+1))
+else
+  fail=$((fail+1)); echo "FAIL external --hover prints unavailable: exit $rc"
+  sed 's/^/    /' "$out/external-hover.out" "$out/external-hover.err"
+fi
+
 # edit / header change / restart sequence (both engines must agree)
 for sc in "$fx"/*.scenario.expected; do
   [ -e "$sc" ] || continue

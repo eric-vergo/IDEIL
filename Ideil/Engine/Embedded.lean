@@ -1,6 +1,8 @@
 import Lean
 import Lean.Server.FileWorker.RequestHandling
 import Ideil.Engine.Types
+import Ideil.Engine.Embedded.Requests
+import Ideil.Engine.Embedded.Goals
 import Ideil.Rt.Interp
 
 /-!
@@ -19,35 +21,16 @@ the same toolchain code the language server uses
 
 Goal lookup reuses `Lean.Server.FileWorker.findGoalsAt?` on a synthetic
 `EditableDocument`, and prints goals exactly like `$/lean/plainGoal`.
+Editor requests (hover, structured goals, …) are in `Embedded/Requests.lean`
+and `Embedded/Goals.lean`; every new version cancels the in-flight ones.
 -/
 
 namespace Ideil.Engine.Embedded
 
 open Lean Lean.Language Lean.Server
 
-structure DocState where
-  path : System.FilePath
-  dmeta : DocumentMeta
-  snap : Lean.InitialSnapshot
-  /-- Generation counter; reporters of older generations stop publishing. -/
-  gen : Nat
-
-structure ReportState where
-  gen : Nat := 0
-  diags : Array Diagnostic := #[]
-  done : Bool := true
-  progressLine : Option Nat := none
-  deriving Inhabited
-
-structure State where
-  processor : IO.Ref (Parser.InputContext → BaseIO Lean.InitialSnapshot)
-  doc : IO.Ref (Option DocState)
-  report : IO.Ref ReportState
-  genCounter : IO.Ref Nat
-  /-- Serialises processor invocations (it keeps the previous snapshot). -/
-  lastRun : IO.Ref (Task Unit)
-  lastError : IO.Ref (Option String)
-  goalTimeoutMs : Nat
+-- `DocState`, `ReportState`, `State` and `toEditableDocument` are in
+-- `Ideil.Engine.Embedded.Requests` (shared with the request modules).
 
 /-- `skipKernelTC`: do not send declarations to the C++ kernel (WP-07 kernel
 routes `lean4lean` and `skip`). -/
@@ -183,6 +166,8 @@ def interpDiags (snap : Lean.InitialSnapshot) (text : FileMap) (ds : Array Diagn
 def startRun (st : State) (path : System.FilePath) (version : Nat) (text : String) : IO Unit := do
   let gen ← st.genCounter.modifyGet fun g => (g + 1, g + 1)
   st.report.set { gen, done := false }
+  -- superseded requests end with `requestCancelled` instead of burning CPU
+  cancelInflight st
   let text := text.crlfToLf
   let uri ← pathToUri path
   let mod ← moduleFromDocumentUri uri
@@ -211,12 +196,6 @@ def startRun (st : State) (path : System.FilePath) (version : Nat) (text : Strin
       st.lastError.set (some s!"processor: {e}")
       st.report.modify fun r => if r.gen == gen then { r with done := true } else r
   st.lastRun.set (run.map fun _ => ())
-
-/-- The current document as a server `EditableDocument`, so request-handling
-helpers from the toolchain can be reused unchanged. -/
-def toEditableDocument (d : DocState) : BaseIO FileWorker.EditableDocument := do
-  let diagnosticsMutex ← Std.Mutex.new { stickyDiagsRef := ← IO.mkRef {} }
-  return { «meta» := d.dmeta, initSnap := d.snap, diagnosticsMutex, reporter := ⟨.pure ()⟩ }
 
 /-- Mirrors `FileWorker.getInteractiveGoals` + `handlePlainGoal` (minus goal diffs). -/
 def tacticGoals (d : DocState) (hoverPos : String.Pos.Raw) (timeoutMs : Nat) :
@@ -326,6 +305,8 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
     lastRun := ← IO.mkRef (.pure ())
     lastError := ← IO.mkRef none
     goalTimeoutMs
+    inflight := ← IO.mkRef {}
+    nextReq := ← IO.mkRef 0
   }
   let current : IO.Ref (Option (System.FilePath × Nat × String)) ← IO.mkRef none
   let run (path : System.FilePath) (version : Nat) (text : String) (fresh : Bool) : IO Unit := do
@@ -358,6 +339,8 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
       st.genCounter.modify (· + 1)
       st.report.modify fun r => { r with gen := r.gen + 1000000, done := true }
     elabResult := elabResult st
+    hoverAt := hoverAt st
+    goalsStructuredAt := fun pos width => goalsStructuredAt st pos width
   }
 
 end Ideil.Engine.Embedded

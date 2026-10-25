@@ -17,7 +17,15 @@ hand out internal mutable state; elaboration happens in background tasks.
 `openDoc`, `update`, `status` and `diagnostics` never block on elaboration.
 `goalsAt` and `waitIdle` block at most for their timeout. `restart` and
 `shutdown` may block briefly (process teardown, at most a few seconds).
-Calling from several threads concurrently is not supported.
+
+*Query* fields (`goalsAt`, `hoverAt`, `definitionAt`, `completionsAt`,
+`semanticTokens`, `symbols`, `referencesAt`, `renameAt`, `goalsStructuredAt`)
+may be called concurrently from several background tasks. *Mutations*
+(`openDoc`, `update`, `restart`, `shutdown`) remain single-threaded: call them
+from one thread only. For the embedded engine this holds because the snapshot
+tree is immutable, every request gets a fresh `EditableDocument` and fresh Meta
+state, and the only shared writes are `IO.Ref` sets. An `update` cancels the
+embedded engine's in-flight requests (they then answer `none`).
 
 ## Positions
 
@@ -84,6 +92,118 @@ structure EngineStatus where
   label : String
   deriving Repr, Inhabited
 
+/-! ## Editor-feature data (round 2; embedded engine only) -/
+
+/-- Hover at a position: what the language server shows (signature and docstring). -/
+structure HoverInfo where
+  /-- Lean-code part (type signature / term type), plain text, lines already laid
+  out by Lean at 120 columns; may be empty when only a docstring exists. -/
+  signature : String
+  /-- Docstring (markdown source as written; UI decides how to render). -/
+  doc : String
+  /-- Source range of the hovered syntax. -/
+  range : Range
+  deriving BEq, Repr, Inhabited
+
+structure Location where
+  path : System.FilePath
+  /-- Whole declaration. -/
+  range : Range
+  /-- The name itself (what the cursor should land on). -/
+  selection : Range
+  /-- `none` for the current file and for binders. -/
+  module? : Option Lean.Name := none
+  /-- Produced by the elaborator/parser fallback (`locationLinksDefault`), not by the term. -/
+  isFallback : Bool := false
+  deriving BEq, Repr, Inhabited
+
+inductive CompletionKind where
+  | keyword | function | variable | field | namespace | type | tactic | other
+  deriving BEq, Repr, Inhabited
+
+structure CompletionItem where
+  label : String
+  kind : CompletionKind
+  /-- Type signature; filled only for the first `resolveTop` items. -/
+  detail? : Option String := none
+  /-- Text to insert when it differs from `label`. -/
+  insertText? : Option String := none
+  /-- Range of the partial identifier this item replaces (from Lean's `textEdit?`). -/
+  replace? : Option Range := none
+  sortText? : Option String := none
+  deriving BEq, Repr, Inhabited
+
+structure Completions where
+  items : Array CompletionItem   -- already sorted (sortText?, then label), truncated to `maxItems`
+  isIncomplete : Bool
+  deriving BEq, Repr, Inhabited
+
+inductive TokenKind where
+  | keyword | variable | property | function | sorryLike | other
+  deriving BEq, Repr, Inhabited
+
+/-- One semantic token; `col`/`len` in codepoints, never spanning a newline. -/
+structure Token where
+  line : Nat
+  col : Nat
+  len : Nat
+  kind : TokenKind
+  deriving BEq, Repr, Inhabited
+
+structure Tokens where
+  /-- Sorted by (line, col), non-overlapping. -/
+  tokens : Array Token
+  /-- Document version the tokens describe. -/
+  version : Nat
+  /-- Tokens cover the file up to (excluding) this line; later lines are not elaborated yet. -/
+  coveredThroughLine : Nat
+  complete : Bool
+  deriving BEq, Repr, Inhabited
+
+inductive SymbolKind where
+  | namespace | section | declaration
+  deriving BEq, Repr, Inhabited
+
+/-- Outline entry, preorder with nesting depth (flat; the UI draws an indented list). -/
+structure Symbol where
+  name : String
+  kind : SymbolKind
+  range : Range
+  selection : Range
+  depth : Nat
+  deriving BEq, Repr, Inhabited
+
+structure Hyp where
+  names : Array String
+  type : String          -- laid out at the requested width
+  value? : Option String := none
+  isInstance : Bool := false
+  isInserted : Bool := false   -- not in the previous tactic state
+  isRemoved : Bool := false    -- gone in the next tactic state
+  deriving BEq, Repr, Inhabited
+
+structure Goal where
+  userName? : Option String := none   -- `case foo`
+  hyps : Array Hyp
+  type : String
+  goalPrefix : String := "⊢ "          -- `∣ ` for conv goals
+  isInserted : Bool := false
+  isRemoved : Bool := false
+  deriving BEq, Repr, Inhabited
+
+structure StructuredGoals where
+  goals : Array Goal
+  isTermGoal : Bool := false
+  /-- For term goals: the term's range (the infoview highlights it). -/
+  termRange? : Option Range := none
+  deriving BEq, Repr, Inhabited
+
+/-- One text replacement; non-overlapping, sorted by range. -/
+structure TextEdit where
+  range : Range
+  newText : String
+  deriving BEq, Repr, Inhabited
+
 /-- The environment after one command of the elaborated file. -/
 structure CommandEnv where
   /-- 0-based line where the command starts. -/
@@ -122,6 +242,28 @@ structure Engine where
   while busy, and always for engines that do not elaborate in this process.
   Non-blocking. -/
   elabResult : IO (Option ElabResult) := pure none
+  /-- Embedded only. Signature/doc under the cursor; `none` for nothing there, timeout, or
+  an engine without the feature. Blocks ≤ the goal timeout. -/
+  hoverAt : Pos → IO (Option HoverInfo) := fun _ => pure none
+  /-- Embedded only. Definition targets; `#[]` when unknown. Toolchain/Mathlib/package
+  targets are resolved to source files via `Ideil.Project.SrcPath` (not Lean's
+  `documentUriFromModule?`, which cannot see the sysroot from this binary). -/
+  definitionAt : Pos → IO (Array Location) := fun _ => pure #[]
+  /-- Embedded only. `maxItems` after sorting; the first `resolveTop` get `detail?`. -/
+  completionsAt : Pos → (maxItems : Nat := 200) → (resolveTop : Nat := 20) → IO (Option Completions)
+    := fun _ _ _ => pure none
+  /-- Embedded only. Semantic tokens of the finished prefix of the current version;
+  non-blocking apart from the processor hand-off. -/
+  semanticTokens : IO (Option Tokens) := pure none
+  /-- Embedded only. Outline of the finished prefix. -/
+  symbols : IO (Array Symbol) := pure #[]
+  /-- Embedded only. Definition + usages of the identifier under the cursor, this file only. -/
+  referencesAt : Pos → IO (Array Range) := fun _ => pure #[]
+  /-- Embedded only. In-file rename edits; `none` when the identifier is not defined in this
+  file (imported constant) or nothing is under the cursor. -/
+  renameAt : Pos → (newName : String) → IO (Option (Array TextEdit)) := fun _ _ => pure none
+  /-- Embedded only. Structured goals printed at `width`; same lookup as `goalsAt`. -/
+  goalsStructuredAt : Pos → (width : Nat := 120) → IO (Option StructuredGoals) := fun _ _ => pure none
 
 /-! ## Shared helpers -/
 

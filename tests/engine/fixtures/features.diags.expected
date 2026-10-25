@@ -1,0 +1,2 @@
+23:9-23:14 warning: declaration uses `sorry`
+33:1-33:7 info: Features.swap_add (a b : Nat) : a + b = b + a
