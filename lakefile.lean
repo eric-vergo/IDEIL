@@ -29,3 +29,6 @@ lean_exe ideil where
 lean_exe «ideil-engine» where
   root := `EngineMain
   supportInterpreter := true
+
+lean_exe «ideil-test» where
+  root := `Tests.Unit

@@ -9,3 +9,4 @@ docs/qa/**/*.png
 __pycache__/
 .claude/
 vendor/*.log
+tests/pty/shots/

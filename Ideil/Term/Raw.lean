@@ -1,0 +1,20 @@
+/-!
+# Raw terminal mode
+
+Thin bindings to the C shim in `c/ideil_term.c` (see `docs/PURITY.md`).
+Raw mode sets `VMIN=0`, `VTIME=1`, so a read on stdin returns after at most
+100 ms; the main loop uses that as its tick.
+-/
+
+namespace Ideil.Term.Raw
+
+/-- Put stdin into raw mode (no echo, no line buffering, no signals). -/
+@[extern "ideil_term_enable_raw"] opaque enableRaw : IO Unit
+
+/-- Restore the terminal attributes saved by `enableRaw`. -/
+@[extern "ideil_term_disable_raw"] opaque disableRaw : IO Unit
+
+/-- Terminal size as `(cols, rows)`; `(0, 0)` when unknown. -/
+@[extern "ideil_term_win_size"] opaque winSize : IO (UInt32 × UInt32)
+
+end Ideil.Term.Raw
