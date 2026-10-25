@@ -449,6 +449,166 @@ def p1Tests (r : IO.Ref Result) : IO Unit := do
   let sw := typeStr s0 "foo bar"
   check r "alt-backspace deletes a word" ((update sw (.key .backspace { alt := true })).1.buf.lines == #["foo "])
   check r "esc b moves a word" ((update sw (.key (.char 'b') { alt := true })).1.buf.cur == ⟨0, 4⟩)
+/-! P3: highlight cache, layered `drawEditorRow`, brackets, semantic overlay, frame timing. -/
+
+namespace HighlightTests
+open Ideil.Lang
+
+def checkH (r : IO.Ref (Nat × Nat)) (name : String) (ok : Bool) (detail : String := "") : IO Unit := do
+  if ok then r.modify fun (p, f) => (p + 1, f)
+  else
+    r.modify fun (p, f) => (p, f + 1)
+    IO.eprintln s!"FAIL: {name}{if detail.isEmpty then "" else "\n  " ++ detail}"
+
+def stOf (lines : Array String) (cur : Pos := ⟨0, 0⟩) (cols : Nat := 80) (rows : Nat := 24) : State :=
+  (State.ofDoc { buf := (Buffer.ofLines lines).setCursor cur } cols rows).ensureVisible
+
+/-- `prepareFrame` then `render`. -/
+def frame (s : State) : Screen := render s.prepareFrame s.cols s.rows
+
+def cellAt (scr : Screen) (row col : Nat) : Cell := scr.get row (State.textLeft + col)
+
+/-- The cache after `ensure` everywhere agrees with a fresh `LexCache.build`. -/
+def cacheExact (s : State) : Bool :=
+  let s := s.modifyDoc fun d => { d with hl := d.hl.ensure d.buf.lines d.buf.lineCount }
+  s.cur.hl.lex.starts == (Lex.LexCache.build s.buf.lines).starts && s.cur.hl.valid == s.buf.lineCount
+
+def typeStr (s : State) (t : String) : State :=
+  t.toList.foldl (fun s c => (updateKey s (.char c)).1) s
+
+def run (res : IO.Ref (Nat × Nat)) : IO Unit := do
+  let r := res
+  let kw := (Theme.dark.token .keyword)
+  -- 1. cache: invalidation, splice and convergence
+  let base := (Array.range 1000).map fun i => s!"def x{i} : Nat := {i} -- c"
+  let s0 := (stOf base).prepareFrame
+  checkH r "hl first frame lexes the visible prefix" (s0.cur.hl.valid ≥ s0.editorRows &&
+    s0.cur.hl.valid < 1000) s!"{s0.cur.hl.valid}"
+  -- edit on line 5: only that line is re-lexed (converges at the next line)
+  let full := (stOf base ⟨5, 3⟩).modifyDoc fun d => { d with hl := d.hl.ensure d.buf.lines 1000 }
+  let s1 := (typeStr full "y").prepareFrame
+  checkH r "hl edit converges after one line" (s1.cur.hl.lastLexed == 1 && s1.cur.hl.valid == 1000)
+    s!"{s1.cur.hl.lastLexed}"
+  -- with only the visible prefix lexed, the edit re-lexes up to the old frontier, no further
+  let s1b := (typeStr ((stOf base ⟨5, 3⟩).prepareFrame) "y").prepareFrame
+  checkH r "hl edit re-lexes to the visible frontier" (s1b.cur.hl.lastLexed < 30 && cacheExact s1b)
+  -- open a block comment on line 2: later lines become comment; close it again
+  let s2 := (typeStr ((stOf base ⟨2, 0⟩).prepareFrame) "/-").prepareFrame
+  checkH r "hl open comment propagates" (s2.cur.hl.startOf 10 == .blockComment 1 false && cacheExact s2)
+  let s3 := (updateKey (updateKey s2 .backspace).1 .backspace).1.prepareFrame
+  checkH r "hl comment removed resyncs" (s3.cur.hl.startOf 10 == .normal && cacheExact s3)
+  -- line splits / joins splice the cache; undo (not via `State.edit`) is caught by `ensure`
+  let s4 := (feed' ((stOf base ⟨3, 4⟩).prepareFrame) [.enter, .enter, .char '"', .enter]).prepareFrame
+  checkH r "hl insert lines splice" (s4.buf.lineCount == 1003 && cacheExact s4 &&
+    s4.cur.hl.startOf 6 == .string false 0)
+  let s5 := (feed' s4 [.ctrl 'z', .ctrl 'z', .ctrl 'z', .ctrl 'z']).prepareFrame
+  checkH r "hl undo resync" (s5.buf.lineCount == 1000 && cacheExact s5 && s5.cur.hl.startOf 6 == .normal)
+  let s6 := (feed' ((stOf base ⟨3, 0⟩).prepareFrame) [.char '/', .char '-', .down, .down, .down, .down]).prepareFrame
+  let s6 := (feed' s6 [.home, .backspace, .backspace]).prepareFrame
+  checkH r "hl join lines inside comment" (cacheExact s6) s!"{s6.buf.lineCount}"
+  -- 2. colours (Theme.dark): keyword, comment, string, number
+  let sc := stOf #["theorem t : True := trivial -- note", "def s := \"str\" ++ toString 42", ""] ⟨2, 0⟩
+  let scr := frame sc
+  checkH r "theorem keyword fg" ((cellAt scr 0 0).style.fg == kw.fg && (cellAt scr 0 0).style.bold &&
+    (cellAt scr 0 6).style.fg == kw.fg && (cellAt scr 0 8).style.fg == .default)
+  checkH r "comment fg" ((cellAt scr 0 30).style.fg == (Theme.dark.token .comment).fg &&
+    (cellAt scr 0 30).style.italic)
+  checkH r "string fg" ((cellAt scr 1 9).style.fg == (Theme.dark.token .string).fg &&
+    (cellAt scr 1 13).style.fg == (Theme.dark.token .string).fg && (cellAt scr 1 15).style.fg == .default)
+  checkH r "number fg" ((cellAt scr 1 27).style.fg == (Theme.dark.token .number).fg)
+  checkH r "no frame data: plain" ((cellAt (render sc 80 24) 0 0).style == {})
+  -- a stale frame (edit after prepareFrame) draws plain, not shifted colours
+  let stale := typeStr sc.prepareFrame "x"
+  checkH r "stale frame data ignored" ((cellAt (render stale 80 24) 0 0).style.fg == .default)
+  -- 16 colours: hand-picked
+  let scr16 := frame { sc with theme := Theme.dark16 }
+  checkH r "16-colour keyword/comment/string" ((cellAt scr16 0 0).style.fg == .std 4 &&
+    (cellAt scr16 0 30).style.fg == .std 2 && (cellAt scr16 1 10).style.fg == .std 3)
+  -- 3. current line bg
+  let th : Theme := { currentLineBg := .rgb 0x28 0x28 0x28 }
+  let scl := frame { stOf #["def a := 1", "def b := 2"] ⟨1, 0⟩ with theme := th }
+  checkH r "current-line bg" ((cellAt scl 1 0).style.bg == .rgb 0x28 0x28 0x28 &&
+    (cellAt scl 1 0).style.fg == kw.fg && (cellAt scl 0 0).style.bg == .default &&
+    (cellAt scl 1 40).style.bg == .rgb 0x28 0x28 0x28)
+  -- 4. bracket pair: cursor just after `)`, and on `(`; brackets in strings/comments skipped
+  let sb := frame (stOf #["f (a (b) \")\" c) -- )"] ⟨0, 15⟩)
+  let isB (c : Cell) := c.style.bold && c.style.bg == Theme.dark.bracketMatchBg
+  checkH r "bracket pair bold/bg" (isB (cellAt sb 0 2) && isB (cellAt sb 0 14) && !isB (cellAt sb 0 5) &&
+    !isB (cellAt sb 0 10))
+  let sb2 := frame (stOf #["f (a (b) c)"] ⟨0, 5⟩)
+  checkH r "bracket under cursor" (isB (cellAt sb2 0 5) && isB (cellAt sb2 0 7) && !isB (cellAt sb2 0 2))
+  let sb3 := frame (stOf #["theorem x : ⟨a,", "  b⟩ := ⟨⟩"] ⟨1, 4⟩)
+  checkH r "bracket across lines" (isB (cellAt sb3 0 12) && isB (cellAt sb3 1 3))
+  let sb4 := frame (stOf #["(a"] ⟨0, 0⟩)
+  checkH r "unmatched bracket: nothing" (!isB (cellAt sb4 0 0))
+  checkH r "brackets matchAt skips comments" ((Ideil.Edit.Brackets.matchAt #["(/- ) -/ )"] (fun _ => .normal) ⟨0, 0⟩) ==
+    some (⟨0, 0⟩, ⟨0, 9⟩))
+  -- 5. trailing whitespace: bg, not on the cursor line
+  let st := frame (stOf #["a  ", "b  "] ⟨1, 0⟩)
+  checkH r "trailing ws bg" ((cellAt st 0 1).style.bg == Theme.dark.trailingWsBg &&
+    (cellAt st 0 0).style.bg == .default && (cellAt st 1 1).style.bg == .default)
+  -- 6. diagnostics keep the std red fg over a keyword; info keeps the token colour
+  let sd := (stOf #["theorem t := 1", "def x := 1"] ⟨1, 0⟩).setDiagnostics
+    #[{ start := ⟨0, 0⟩, stop := ⟨0, 7⟩, severity := .error, message := "e" },
+      { start := ⟨1, 0⟩, stop := ⟨1, 3⟩, severity := .info, message := "i" },
+      { start := ⟨1, 4⟩, stop := ⟨1, 5⟩, severity := .info, message := "i" }]
+  let sdr := frame sd
+  checkH r "diag fg still std red" ((cellAt sdr 0 0).style.fg == Color.red && (cellAt sdr 0 0).style.underline &&
+    (cellAt sdr 0 8).style.fg == .default)
+  checkH r "info keeps token fg" ((cellAt sdr 1 0).style.fg == kw.fg && (cellAt sdr 1 0).style.underline &&
+    (cellAt sdr 1 4).style.fg == Color.blue)
+  -- 7. semantic overlay only while the line text matches
+  let sem (text : String) : SemLines :=
+    { toks := #[#[⟨4, 1, .variable⟩]], text := #[text] }
+  let ss := stOf #["foo x y"]
+  let varFg := (Theme.dark.token .variable).fg
+  let ok := frame (ss.modifyDoc fun d => { d with semTokens := some (sem "foo x y") })
+  let bad := frame (ss.modifyDoc fun d => { d with semTokens := some (sem "foo x z") })
+  checkH r "semantic overlay when text matches" ((cellAt ok 0 4).style.fg == varFg &&
+    (cellAt ok 0 6).style.fg == .default)
+  checkH r "semantic overlay dropped on changed line" ((cellAt bad 0 4).style.fg == .default)
+  -- line shift: one line inserted above, the token still applies to its moved line
+  let shifted := frame ((stOf #["", "foo x y"] ⟨0, 0⟩).modifyDoc fun d => { d with semTokens := some (sem "foo x y") })
+  checkH r "semantic overlay line shift" ((cellAt shifted 1 4).style.fg == varFg)
+  -- the overlay never recolours a comment
+  let sco := frame ((stOf #["-- x"]).modifyDoc fun d =>
+    { d with semTokens := some { toks := #[#[⟨3, 1, .function⟩]], text := #["-- x"] } })
+  checkH r "semantic overlay skips comments" ((cellAt sco 0 3).style.fg == (Theme.dark.token .comment).fg)
+  -- applyEngineUpdate: only for the active document's path
+  let up := ss.applyEngineUpdate { path := some "other.lean", semTokens := some (sem "foo x y") }
+  let up2 := ss.applyEngineUpdate { path := some ss.doc.path, semTokens := some (sem "foo x y") }
+  checkH r "semTokens for another path dropped" (up.cur.semTokens.isNone && up2.cur.semTokens.isSome)
+  -- 8. timing: 50k lines, cursor at the end
+  let t := (← IO.monoMsNow) % 2   -- keeps the buffer a runtime value
+  let tmpl : Array String := #[
+    "theorem foo_bar (h h' : Nat) : h + h' = h' + h := by",
+    "  simp [Nat.add_comm] -- done",
+    "/-- A doc comment for the next definition. -/",
+    "def value (n : Nat) : String := s!\"value {n} and {{esc}}\" ++ \"str\\n\"",
+    "@[simp] lemma t₁ : (0x1F : Nat) = 31 := rfl",
+    "",
+    "example : ∀ x : Nat, x = x := fun x => rfl",
+    "  have h : 1 + 1 = 2 := by decide"]
+  let big := (Array.range (50000 + t)).map fun i => tmpl[i % tmpl.size]!
+  let sBig := stOf big ⟨big.size - 1, 0⟩
+  let t0 ← IO.monoMsNow
+  let sBig := sBig.prepareFrame
+  let scrBig := render sBig 80 24
+  let t1 ← IO.monoMsNow
+  -- a keystroke at the end: incremental
+  let sBig2 := typeStr sBig "x"
+  let t2 ← IO.monoMsNow
+  let sBig2 := sBig2.prepareFrame
+  let scrBig2 := render sBig2 80 24
+  let t3 ← IO.monoMsNow
+  IO.println s!"highlight: 50k lines, cursor at end: first frame {t1 - t0} ms, frame after a keystroke {t3 - t2} ms"
+  checkH r "50k first frame < 100 ms" (t1 - t0 < 100 && (scrBig.get 0 0).ch != '\x00') s!"{t1 - t0} ms"
+  checkH r "50k keystroke frame < 100 ms" (t3 - t2 < 100 && sBig2.cur.hl.lastLexed ≤ 2 &&
+    (scrBig2.get 0 0).ch != '\x00') s!"{t3 - t2} ms, lexed {sBig2.cur.hl.lastLexed}"
+where
+  feed' (s : State) (ks : List Key) : State := ks.foldl (fun s k => (updateKey s k).1) s
+
+end HighlightTests
 
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
@@ -802,6 +962,11 @@ def main : IO UInt32 := do
   abbrevTests r
   multiDocTests r
   p1Tests r
+  -- P3: highlighting and decorations
+  let hr ← IO.mkRef ((0, 0) : Nat × Nat)
+  HighlightTests.run hr
+  let (hp, hf) ← hr.get
+  r.modify fun x => { x with passed := x.passed + hp, failed := x.failed + hf }
   let res ← r.get
   IO.println s!"unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

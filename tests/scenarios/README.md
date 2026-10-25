@@ -27,6 +27,7 @@ where noted.
 | `expect_cell <row> <col> <attr>=<value>...` | wait until the cell has every attribute (pyte names: `data fg bg bold underscore reverse italics`; colours as pyte names them, e.g. `fg=red`, `bg=default`; booleans `true/false`; `data` escapes decoded, `data=\s` is a space) |
 | `expect_cell_re <row> <regex> <attr>=<value>...` | the same for the cell where the first match of `<regex>` (one word, `\s` for spaces) starts in the row |
 | `resize <cols> <rows>` | resize, then wait 400 ms (one app tick, so the next resize is seen separately) |
+| `expect_cell <row> <col> <attr>=<value>...` | wait until a cell's pyte attributes match; attrs `data fg bg bold underscore reverse` (row < 0 from the bottom): `expect_cell 0 6 fg=blue bold=True`; 16-colour names (`brown` is ANSI 33), hex for truecolour (`fg=569cd6`) |
 | `shot <name>` | text dump to `tests/pty/shots/<name>.txt` (PNG screenshots: `tests/harness`) |
 | `assert_file <path> <content>` | exact file bytes (UTF-8), escapes decoded, retried until `timeout` |
 | `assert_no_file <path>` | the file does not exist |

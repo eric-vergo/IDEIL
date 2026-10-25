@@ -1,0 +1,19 @@
+# P3: syntax colours at 16 colours (the harness forces IDEIL_COLORS=16, so Theme.dark16):
+# keyword blue + bold, comment green, string brown (pyte's name for ANSI 33), number bright
+# green, identifiers keep the default colour. Text starts at column 6.
+write $TMP/hl.lean theorem t : True := trivial\n-- a comment\ndef s := "str" ++ toString 42\n
+open $TMP/hl.lean 80x24
+expect_row 0 ^   1  theorem t : True := trivial$
+expect_cell 0 6 data=t fg=blue bold=True
+expect_cell 0 14 data=t fg=default bold=False
+expect_cell 1 6 data=- fg=green
+expect_cell 1 11 data=c fg=green
+expect_cell 2 15 data=" fg=brown
+expect_cell 2 17 data=t fg=brown
+expect_cell 2 33 data=4 fg=brightgreen
+# typing re-colours the edited lines: the new line is code, the comment moves down
+key Down Home
+type def x := 1<Enter>
+expect_row 1 ^   2  def x := 1$
+expect_cell 1 6 data=d fg=blue bold=True
+expect_cell 2 6 data=- fg=green

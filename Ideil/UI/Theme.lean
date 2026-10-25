@@ -1,4 +1,5 @@
 import Ideil.Term.Screen
+import Ideil.Lang.Lex
 
 /-!
 # Theme
@@ -20,12 +21,6 @@ inductive Severity where
   | error | warning | info
 deriving Repr, BEq, Inhabited
 
-/-- Lexical / semantic token classes the highlighter (P3) paints. -/
-inductive TokenKind where
-  | keyword | comment | docComment | string | number | attribute | sorry | typeName
-  | function | variable | symbol | tactic
-deriving Repr, BEq, Inhabited
-
 namespace Theme
 
 /-- Diagnostic text: the 8 standard colours, underlined. -/
@@ -40,20 +35,48 @@ def messageFgDefault : Severity → Color
   | .error => .bright 1
   | sev => (diagDefault sev).fg
 
-/-- VS Code Dark+ token colours. -/
-def tokenDark : TokenKind → Style
-  | .keyword => { fg := .rgb 0x56 0x9C 0xD6 }
+/-- VS Code Dark+ token colours (P3), one slot per lexer / semantic kind (`Ideil.Lang.Lex.Kind`):
+`tok.*` are the lexer kinds, `sem.*` the semantic-overlay kinds (`variable`, `property`,
+`function`; semantic `keyword` / `sorry` reuse the lexer slots). `text` and `ident` keep the
+editor's colours. -/
+def tokenDark : Ideil.Lang.Lex.Kind → Style
+  | .keyword => { fg := .rgb 0x56 0x9C 0xD6, bold := true }
+  | .hashCommand => { fg := .rgb 0xC5 0x86 0xC0, bold := true }
   | .comment => { fg := .rgb 0x6A 0x99 0x55, italic := true }
   | .docComment => { fg := .rgb 0x6A 0x99 0x55 }
   | .string => { fg := .rgb 0xCE 0x91 0x78 }
+  | .interp => { fg := .rgb 0x56 0x9C 0xD6 }
+  | .char => { fg := .rgb 0xCE 0x91 0x78 }
   | .number => { fg := .rgb 0xB5 0xCE 0xA8 }
   | .attribute => { fg := .rgb 0xC5 0x86 0xC0 }
   | .sorry => { fg := .rgb 0xF4 0x47 0x47, bold := true }
-  | .typeName => { fg := .rgb 0x4E 0xC9 0xB0 }
   | .function => { fg := .rgb 0xDC 0xDC 0xAA }
   | .variable => { fg := .rgb 0x9C 0xDC 0xFE }
-  | .symbol => { fg := .rgb 0xD4 0xD4 0xD4 }
-  | .tactic => { fg := .rgb 0xC5 0x86 0xC0 }
+  | .property => { fg := .rgb 0x4E 0xC9 0xB0 }
+  | .symbol => {}
+  | .ident => {}
+  | .text => {}
+
+/-- The same slots for a 16-colour terminal (`IDEIL_COLORS=16`): hand-picked ANSI colours, since
+quantising Dark+ maps comments and strings both to grey. Never plain `red` (the pty tests read a
+red fg as "diagnostic"). -/
+def token16 : Ideil.Lang.Lex.Kind → Style
+  | .keyword => { fg := .std 4, bold := true }
+  | .hashCommand => { fg := .std 5, bold := true }
+  | .comment => { fg := .std 2, italic := true }
+  | .docComment => { fg := .std 2 }
+  | .string => { fg := .std 3 }
+  | .interp => { fg := .std 4 }
+  | .char => { fg := .std 3 }
+  | .number => { fg := .bright 2 }
+  | .attribute => { fg := .std 5 }
+  | .sorry => { fg := .bright 1, bold := true }
+  | .function => { fg := .bright 3 }
+  | .variable => { fg := .bright 6 }
+  | .property => { fg := .std 6 }
+  | .symbol => {}
+  | .ident => {}
+  | .text => {}
 
 end Theme
 
@@ -78,7 +101,17 @@ structure Theme where
   /-- Diagnostic underline / text colour. Must stay `std` colours (pty tests). -/
   diag : Severity → Style := Theme.diagDefault
   messageFg : Severity → Color := Theme.messageFgDefault
-  token : TokenKind → Style := Theme.tokenDark
+  /-- Syntax colours (P3): lexer kinds and semantic kinds. -/
+  token : Ideil.Lang.Lex.Kind → Style := Theme.tokenDark
+  /-- Trailing whitespace (not on the cursor line). -/
+  trailingWsBg : Color := .rgb 0x5A 0x1D 0x1D
+  /-- Both cells of the bracket pair around the cursor (also bold). -/
+  bracketMatchBg : Color := .rgb 0x3A 0x3D 0x41
+  /-- Find matches / the current match (P4 fills `State.findMatches?`). -/
+  findMatchBg : Color := .rgb 0x62 0x33 0x15
+  findCurrentBg : Color := .rgb 0x51 0x5C 0x6A
+  /-- Pending unicode abbreviation `\abc` (underlined, P2b). -/
+  abbrevFg : Color := .rgb 0x56 0x9C 0xD6
   popup : Style := { bg := .idx 236 }
   popupSel : Style := { reverse := true }
   /-- Prompt box border and title. -/
@@ -92,6 +125,14 @@ structure Theme where
 
 namespace Theme
 def dark : Theme := {}
+/-- `dark` for a 16-colour terminal: hand-picked token colours instead of quantised Dark+. -/
+def dark16 : Theme where
+  token := Theme.token16
+  trailingWsBg := Color.std 1
+  bracketMatchBg := Color.std 4
+  findMatchBg := Color.std 3
+  findCurrentBg := Color.std 6
+  abbrevFg := Color.std 4
 end Theme
 
 instance : Inhabited Theme := ⟨Theme.dark⟩

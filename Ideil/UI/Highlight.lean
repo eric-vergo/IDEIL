@@ -1,0 +1,143 @@
+import Ideil.Core.Buffer
+import Ideil.Lang.Lex
+import Ideil.Edit.Brackets
+
+/-!
+# Syntax-highlight cache (P3)
+
+`docs/plan2/editor.md` section 1. Pure; one `HighlightCache` lives in every `EditorDoc`.
+
+* `lex.starts[i]` is the lexer state at the start of line `i` (`Ideil.Lang.Lex.LexCache`).
+  Lines `[0, valid)` have exact end states; the rest is a stale copy kept for early
+  convergence: once a re-lexed line's end state equals the stored one *and* the stored chain
+  from there on is consistent (`i ≥ dirtyEnd`), every later line is valid again.
+* `invalidateFrom` is called by `State.edit` with the old and new lines: it finds the first
+  changed line and the common suffix, splices `starts` with `LexCache.insertLines/deleteLines`
+  so the unchanged suffix keeps its states, and lowers `valid`.
+* `ensure lines upTo` re-lexes `[valid, upTo]` (and stops early on convergence). It first
+  re-syncs against `lines` (the same diff), so a buffer changed outside `State.edit` (undo,
+  redo, a reload) is still caught; for an unchanged buffer that is one pointer comparison per
+  line.
+* The frame data (`vis`: spans of the visible rows with the semantic overlay applied, and the
+  bracket pair) is filled by `State.prepareFrame`, the only place that lexes; `render` only
+  reads it, and ignores it when `visGen ≠ gen` (an edit since the last `prepareFrame`).
+
+Semantic tokens: `SemLines` holds the engine's tokens per line together with the text of each
+line they were computed for. A line's tokens are used only while its text is unchanged
+(`SemLines.forLine`), with a line-shift fallback for lines moved by an insertion/deletion.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core Ideil.Lang
+
+/-- Semantic tokens of one document version, per line, with the text they describe. -/
+structure SemLines where
+  toks : Array (Array Lex.SemTok) := #[]
+  /-- Line texts of the version the tokens were computed for (`toks.size` entries). -/
+  text : Array String := #[]
+  version : Nat := 0
+  complete : Bool := false
+deriving Inhabited
+
+/-- The tokens for current line `line` (text `cur`, `n` lines in the buffer), or none when the
+line changed since. A line whose text differs is tried at its shifted index when the line
+count changed by `k` (lines below an insertion/deletion). -/
+def SemLines.forLine (t : SemLines) (n line : Nat) (cur : String) : Array Lex.SemTok :=
+  if t.text[line]? == some cur then t.toks.getD line #[] else
+  if n == t.text.size then #[] else
+  let j : Int := Int.ofNat line - (Int.ofNat n - Int.ofNat t.text.size)
+  if j < 0 then #[] else
+  let j := j.toNat
+  if t.text[j]? == some cur then t.toks.getD j #[] else #[]
+
+structure HighlightCache where
+  lex : Lex.LexCache := {}
+  /-- Lines `[0, valid)` have exact end states (`lex.starts[0..valid]` are exact). -/
+  valid : Nat := 0
+  /-- Convergence is allowed only at a line `≥ dirtyEnd` (the stored chain is consistent
+  from there on). -/
+  dirtyEnd : Nat := 0
+  /-- The lines `lex` describes (for the diff in `invalidateFrom` / `ensure`). -/
+  snap : Array String := #[]
+  /-- Bumped by every change of `snap`. -/
+  gen : Nat := 0
+  /-- Frame data (`State.prepareFrame`): spans of lines `[visFrom, visFrom + vis.size)`. -/
+  visFrom : Nat := 0
+  vis : Array (Array Lex.Span) := #[]
+  /-- `gen` when `vis` was computed. -/
+  visGen : Nat := 0
+  /-- Matching bracket pair at the cursor, for `bracketKey = (gen, cursor)`. -/
+  bracket? : Option (Pos × Pos) := none
+  bracketKey : Option (Nat × Pos) := none
+  /-- Lines lexed by the last `ensure` (tests, profiling). -/
+  lastLexed : Nat := 0
+deriving Inhabited
+
+namespace HighlightCache
+
+/-- The cache now describes `new` (it described `c.snap`): the first changed line `a`, the
+common suffix `k`, then a splice so new line `j > a` keeps old line `j - delta`'s state. -/
+def invalidateFrom (c : HighlightCache) (new : Array String) : HighlightCache := Id.run do
+  let old := c.snap
+  let on := old.size
+  let nn := new.size
+  let m := min on nn
+  let mut a := 0
+  while a < m && old[a]! == new[a]! do a := a + 1
+  if a == m && on == nn then return { c with snap := new }
+  let mut k := 0
+  while k < m - a && old[on - 1 - k]! == new[nn - 1 - k]! do k := k + 1
+  let lex := if c.lex.starts.size != on + 1 then
+      -- a cache that never described `old` (should not happen): start over
+      ({ starts := #[.normal] } : Lex.LexCache).insertLines 0 nn
+    else if nn > on then c.lex.insertLines a (nn - on)
+    else if nn < on then c.lex.deleteLines a (on - nn)
+    else c.lex
+  let fresh := c.lex.starts.size != on + 1
+  let dirtyEnd :=
+    if fresh then nn
+    else if c.dirtyEnd > on - k then c.dirtyEnd + nn - on
+    else nn - k
+  { c with lex, snap := new, gen := c.gen + 1, dirtyEnd := max dirtyEnd (nn - k),
+           valid := if fresh then 0 else min c.valid a }
+
+/-- Make lines `[0, upTo]` valid (clamped to the buffer), re-lexing from `valid` and stopping
+early once the lexer state converges with the stored one past `dirtyEnd`. -/
+def ensure (c : HighlightCache) (lines : Array String) (upTo : Nat) : HighlightCache := Id.run do
+  let c := c.invalidateFrom lines
+  let n := lines.size
+  if c.valid ≥ n || n == 0 then return { c with lastLexed := 0 }
+  let upTo := min upTo (n - 1)
+  if c.valid > upTo then return { c with lastLexed := 0 }
+  let mut starts := c.lex.starts
+  let mut i := c.valid
+  let mut valid := c.valid
+  let mut dirtyEnd := c.dirtyEnd
+  let mut count := 0
+  while i < n do
+    let e := (Lex.scanLine starts[i]! lines[i]!).2
+    count := count + 1
+    let same := starts[i+1]! == e
+    starts := starts.set! (i+1) e
+    i := i + 1
+    if same && i ≥ dirtyEnd then
+      valid := n; dirtyEnd := 0; break
+    if i > upTo then
+      valid := i
+      -- the stored chain is broken between line `i` (fresh start) and `i + 1` (stale)
+      dirtyEnd := max dirtyEnd (i + 1)
+      break
+  if i ≥ n then valid := n; dirtyEnd := 0
+  return { c with lex := { starts }, valid, dirtyEnd, lastLexed := count }
+
+/-- Start state of line `l` (exact for `l ≤ valid`). -/
+def startOf (c : HighlightCache) (l : Nat) : Lex.State := c.lex.starts.getD l .normal
+
+/-- Spans of buffer line `l` for drawing, when the frame data is current. -/
+def spansFor? (c : HighlightCache) (l : Nat) : Option (Array Lex.Span) :=
+  if c.visGen != c.gen || l < c.visFrom then none else c.vis[l - c.visFrom]?
+
+end HighlightCache
+
+end Ideil.UI
