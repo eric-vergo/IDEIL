@@ -71,3 +71,20 @@ What is Lean: all of the policy. Size classes, page carving, free lists, large o
 `scripts/sys-purity.sh` greps the emitted `.lake/build/ir/IdeilSys/*.c`. A function body may name only scalar primitives (`lean_{uint8,uint16,uint32,uint64,usize,bool}_*`). It denies `lean_alloc`, `lean_free`, `lean_inc`, `lean_dec`, `lean_box`, `lean_unbox`, `lean_mk_string`, `lean_nat_`, `lean_ctor_`, `lean_int_`, `lean_apply`, `lean_closure`, `lean_array`, `lean_string`, `lean_sarray`, `lean_io_`, `lean_mark_persistent` and once-cells. **Whitelisted:** the `*___boxed` wrappers, which Lean emits for every declaration for closures and the interpreter and which the glue never calls, and `initialize_IdeilSys*` module init, which the override binary never runs. `--self-test` checks that a planted violation is caught.
 
 Still C++ under the slice: mimalloc itself (linked, but no Lean object passes through it), the rest of `libleanrt` (`object.cpp` array/string primitives, which now allocate through us; GMP; tasks; IO), and the finalizers for MPZ, Task, Promise and External objects, which the Lean deletion loop leaks instead of running.
+
+
+## Step 4: IdeilNative
+
+WP-12 native-backend slice. `IdeilNative/` holds the MIR, IR lowering, all-spill allocation,
+the arm64 encoder and the Mach-O writer, 867 lines in all. It is **100% Lean** and adds no C.
+It reads `Lean.IR` decls from an imported environment and writes the machine code and a
+relocatable object with `IO.FS.writeBinFile`. Nothing here is linked into the IDE.
+
+| File | Lines | Contents | Why C | Replaceable by |
+|---|---|---|---|---|
+| native-test/driver.c | 98 (87) | Test driver only. It declares the prototypes of the 20 `c_fN` (Lean C backend) and `n_fN` (our object) functions, generates argument tuples (edge values plus splitmix64) and compares the results. | It has to call both objects through the platform C ABI, which is the thing under test. | A Lean test exe that calls `n_fN` through `@[extern]`, once the backend emits objects Lake can link. |
+
+External tools are used as **oracles only** and never in the IDE build: `llvm-mc` (encoding),
+`llvm-objdump`/`llvm-objcopy`/`llvm-nm` (parsing and section extraction), and Apple
+`clang`/`ld` (linking the driver). The C-backend object `Corpus.c.o.export` is the reference
+the native code is compared against.
