@@ -3,6 +3,7 @@ import Ideil.UI.View
 import Ideil.Term.Ansi
 import Ideil.Project.Build
 import Ideil.Project.Setup
+import Ideil.Lang.Lex
 
 /-! Reducer, decoder and view unit tests. Run: `lake exe ideil-test`. -/
 
@@ -22,6 +23,125 @@ def check (r : IO.Ref Result) (name : String) (ok : Bool) : IO Unit := do
   else
     r.modify fun x => { x with failed := x.failed + 1 }
     IO.eprintln s!"FAIL: {name}"
+
+/-! WP-L1: the Lean lexer (`Ideil.Lang.Lex`). -/
+
+open Ideil.Lang in
+def lexSpans (line : String) (st : Lex.State := .normal) : Array Lex.Span := (Lex.scanLine st line).1
+
+open Ideil.Lang in
+def lexKinds (line : String) (st : Lex.State := .normal) : List Lex.Kind :=
+  (lexSpans line st).toList.map (·.kind)
+
+open Ideil.Lang in
+/-- Lex a whole buffer, threading the state; returns the span count and the final state. -/
+@[noinline] def lexAll (lines : Array String) : IO (Nat × Lex.State) := do
+  let mut st := Lex.State.normal
+  let mut n := 0
+  for l in lines do
+    let (sp, st') := Lex.scanLine st l
+    n := n + sp.size
+    st := st'
+  return (n, st)
+
+open Ideil.Lang Lex in
+def lexTests (r : IO.Ref Result) : IO Unit := do
+  -- nested block comment across three lines
+  let (s1, e1) := scanLine .normal "/- a /- b"
+  let (s2, e2) := scanLine e1 "-/ c"
+  let (s3, e3) := scanLine e2 "-/ def"
+  check r "lex nested comment" (e1 == .blockComment 2 false && e2 == .blockComment 1 false &&
+    e3 == .normal && s1 == #[⟨0, 9, .comment⟩] && s2 == #[⟨0, 4, .comment⟩] &&
+    s3 == #[⟨0, 2, .comment⟩, ⟨3, 6, .keyword⟩] && (scanLine .normal "/- a /- b -/ c -/ x").2 == .normal)
+  check r "lex doc comment" (lexKinds "/-- doc -/ def" == [.docComment, .keyword] &&
+    lexKinds "/-! mod -/" == [.docComment] && (scanLine .normal "/-- open").2 == .blockComment 1 true &&
+    lexKinds "/- plain -/" == [.comment])
+  -- strings: escapes, a literal newline, `\` continuation
+  let (q1, qe1) := scanLine .normal "x := \"a\\\"b\\\\ \\n"
+  let (q2, qe2) := scanLine qe1 "c\" ++ y"
+  check r "lex string newline" (qe1 == .string false 0 && q1.back? == some ⟨5, 15, .string⟩ &&
+    qe2 == .normal && q2.toList.map (·.kind) == [.string, .symbol, .symbol, .ident] &&
+    q2[0]! == ⟨0, 2, .string⟩ && (scanLine .normal "\"abc\\").2 == .string false 0 &&
+    lexKinds "\"-- not a comment\" -- but this is" == [.string, .comment])
+  check r "lex interpolation" (lexKinds "s!\"a{f x}b\"" ==
+      [.string, .interp, .ident, .ident, .interp, .string] &&
+    (lexSpans "s!\"a{f x}b\"")[0]! == ⟨0, 4, .string⟩ &&
+    lexKinds "s!\"{{x}} {g {a := 1}}\"" == [.string, .interp, .ident, .symbol, .ident, .symbol,
+      .symbol, .number, .symbol, .interp, .string] &&
+    (scanLine .normal "m!\"a {f").2 == .string true 1 &&
+    lexKinds "x}\"" (.string true 1) == [.ident, .interp, .string])
+  check r "lex raw string" (lexSpans "r#\"a \"q\" b\"# x" == #[⟨0, 12, .string⟩, ⟨13, 14, .ident⟩] &&
+    (scanLine .normal "r#\"open").2 == .rawString 1 && lexKinds "r\"\\\"" == [.string])
+  check r "lex prime vs char" (lexSpans "h' 'a' x'' '\\n'" ==
+    #[⟨0, 2, .ident⟩, ⟨3, 6, .char⟩, ⟨7, 10, .ident⟩, ⟨11, 15, .char⟩])
+  check r "lex numbers" (lexSpans "0x1F 1.5e3 x1 2" ==
+    #[⟨0, 4, .number⟩, ⟨5, 10, .number⟩, ⟨11, 13, .ident⟩, ⟨14, 15, .number⟩])
+  check r "lex guillemets and dotted" (lexSpans "«a b»" == #[⟨0, 5, .ident⟩] &&
+    lexSpans "Nat.«a b».succ" == #[⟨0, 3, .ident⟩, ⟨4, 9, .ident⟩, ⟨10, 14, .ident⟩] &&
+    lexKinds "α₁ := β" == [.ident, .symbol, .symbol, .ident])
+  check r "lex hash command" (lexSpans "#eval 1" == #[⟨0, 5, .hashCommand⟩, ⟨6, 7, .number⟩] &&
+    (lexSpans "  #check x")[0]! == ⟨2, 8, .hashCommand⟩ &&
+    lexKinds "#[1]" == [.symbol, .symbol, .number, .symbol] &&
+    !(lexKinds "def a := #eval").contains .hashCommand)
+  let (a1, ae1) := scanLine .normal "@[simp,"
+  let (a2, ae2) := scanLine ae1 "  norm_cast] theorem"
+  check r "lex attribute two lines" (ae1 == .attribute 1 && a1 == #[⟨0, 7, .attribute⟩] &&
+    ae2 == .normal && a2 == #[⟨2, 12, .attribute⟩, ⟨13, 20, .keyword⟩] &&
+    lexKinds "@[simp, norm_cast] lemma" == [.attribute, .keyword])
+  check r "lex keyword and sorry" (lexKinds "theorem t : True := by sorry" ==
+    [.keyword, .ident, .symbol, .ident, .symbol, .symbol, .keyword, .sorry] &&
+    lexKinds "admit stop fun λ ∀ ∃ Type" == [.sorry, .sorry, .keyword, .keyword, .keyword, .keyword,
+      .keyword] && lexKinds "theorem.x" == [.ident, .ident])
+  -- the cache: edit line 5 of a 20-line buffer
+  let buf : Array String := (Array.range 20).map fun i =>
+    if i == 2 then "/- comment" else if i == 4 then "-/ def x := 1" else s!"def l{i} := \"s\" -- {i}"
+  let c0 := LexCache.build buf
+  let edited := buf.set! 5 "def l5 := \"edited\""
+  let (c1, n1) := c0.rescanN edited 5
+  let opened := buf.set! 5 "/- open"
+  let (c2, n2) := c0.rescanN opened 5
+  let closed := opened.set! 9 "-/"
+  let (c3, n3) := c2.rescanN closed 9
+  let inner := buf.set! 3 "-/ x := 1 /- reopened"
+  let (c4, n4) := c0.rescanN inner 3
+  check r "lex cache rescan" (c0.starts.size == 21 && c0.starts[3]! == .blockComment 1 false &&
+    n1 == 1 && c1 == LexCache.build edited && n2 == 15 && c2 == LexCache.build opened &&
+    n3 == 11 && c3 == LexCache.build closed && n4 == 1 && c4 == LexCache.build inner)
+  -- splices: insert two lines after line 3, delete them again
+  let ins := (buf.extract 0 4) ++ #["\"multi", "line\""] ++ buf.extract 4 20
+  let (ci, ni) := (c0.insertLines 3 2).rescanN ins 3 5
+  let (cd, nd) := (ci.deleteLines 4 2).rescanN buf 4
+  check r "lex cache splice" (ci == LexCache.build ins && cd == c0 && ni ≤ 4 && nd ≤ 2)
+  -- the fixture ends in `normal`
+  match ← (IO.FS.readFile "tests/fixtures/lex_sample.lean").toBaseIO with
+  | .ok txt =>
+    let lines := (txt.splitOn "\n").toArray
+    let c := LexCache.build lines
+    check r "lex fixture ends normal" (c.starts.back? == some .normal &&
+      c.starts[1]! == .blockComment 1 true && c.starts.size == lines.size + 1)
+  | .error _ => check r "lex fixture readable" false
+  -- overlay
+  let sp := lexSpans "foo -- bar"
+  check r "lex overlay" (overlay sp #[⟨0, 3, .variable⟩] == #[⟨0, 3, .variable⟩, ⟨4, 10, .comment⟩] &&
+    overlay sp #[⟨7, 3, .function⟩] == sp &&
+    overlay (lexSpans "a.b c") #[⟨2, 1, .property⟩, ⟨3, 2, .function⟩] ==
+      #[⟨0, 1, .ident⟩, ⟨2, 3, .property⟩, ⟨3, 4, .function⟩, ⟨4, 5, .function⟩] &&
+    overlay sp #[⟨0, 3, .other⟩] == sp)
+  -- timing: 10k mixed lines
+  let t := (← IO.monoMsNow) % 2   -- keeps the buffer a runtime value
+  let tmpl : Array String := #[
+    "theorem foo_bar (h h' : Nat) : h + h' = h' + h := by simp [Nat.add_comm] -- done",
+    "/- a block comment that /- nests -/ and",
+    "   continues -/ def «x y» := s!\"value {Nat.succ 1} and {{esc}}\" ++ \"str\\n\"",
+    "@[simp, norm_cast] lemma t₁ : (0x1F : Nat) = 31 ∧ 1.5e3 = 1500.0 := ⟨rfl, sorry⟩",
+    "#eval ['a', '\\n'].length + r#\"raw \"q\"\"#.length",
+    "  have : ∀ x : Nat, x = x := fun x => rfl"]
+  let big := (Array.range (10000 + t)).map fun i => tmpl[i % tmpl.size]!
+  let t0 ← IO.monoMsNow
+  let (spans, endSt) ← lexAll big
+  let t1 ← IO.monoMsNow
+  IO.println s!"lex: 10k lines ({spans} spans) in {t1 - t0} ms"
+  check r "lex 10k lines < 200 ms" (t1 - t0 < 200 && endSt == .normal && spans > 100000)
 
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
@@ -160,6 +280,7 @@ def main : IO UInt32 := do
   check r "redo cursor after edit" (su.buf.lines == #["abc"] && su.buf.cur == ⟨0, 3⟩)
   let sg := (feed { s0 with cols := 50, rows := 20 } [.ctrl 'g']).1
   check r "narrow goals message" ((sg.message.splitOn "57 columns").length == 2)
+  lexTests r
   let res ← r.get
   IO.println s!"unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

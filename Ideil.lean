@@ -1,4 +1,5 @@
 import Ideil.Core.Version
+import Ideil.Lang.Lex
 import Ideil.UI.App
 import Ideil.Engine
 import Ideil.UI.EngineBridge
