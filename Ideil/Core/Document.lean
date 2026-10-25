@@ -1,4 +1,5 @@
 import Ideil.Core.Buffer
+import Ideil.Rt.IO
 
 /-!
 # Documents on disk
@@ -45,8 +46,8 @@ def relativeName (cwd path : System.FilePath) : String :=
 /-- Load `path`; a missing file yields an empty buffer. -/
 def load (path : System.FilePath) : IO (Document × Buffer) := do
   let displayName := relativeName (← IO.currentDir) path
-  if ← path.pathExists then
-    let text ← IO.FS.readFile path
+  if ← Ideil.Rt.IO.fileExists path then
+    let text ← Ideil.Rt.IO.readFile path
     let (b, nl) := parse text
     return ({ path, displayName, finalNewline := nl, existed := true }, b)
   else
@@ -54,7 +55,7 @@ def load (path : System.FilePath) : IO (Document × Buffer) := do
 
 /-- Write the buffer; creates the file if needed. -/
 def save (d : Document) (b : Buffer) : IO Document := do
-  IO.FS.writeFile d.path (serialize b d.finalNewline)
+  Ideil.Rt.IO.writeFile d.path (serialize b d.finalNewline)
   return { d with existed := true, dirty := false }
 
 end Document

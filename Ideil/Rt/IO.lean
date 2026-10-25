@@ -1,0 +1,415 @@
+/-!
+# `Ideil.Rt.IO`: files, directories, processes and the clock over POSIX (WP-09)
+
+Every operation here goes through `c/ideil_sys.c`, a set of one-syscall
+wrappers (open/read/write/close/fstat/lseek, stat/mkdir/opendir+readdir/
+unlink/rmdir/rename, pipe/posix_spawnp/waitpid/kill, environ, clock_gettime).
+All policy is Lean: buffering, whole-file reads, UTF-8 validation, `mkdir -p`,
+recursive removal, environment merging, the timeout loop, line splitting.
+This module uses none of the toolchain's file, process or async modules (the
+`FS`/`Process` namespaces under `IO`, nor the libuv bindings); checked by
+`scripts/purity-check.sh`.
+
+## What stays on the Lean runtime, and why
+
+* **Allocation and objects**: `ByteArray`, `String`, `Array` and their
+  reference counting are the runtime's (mimalloc + `lean.h`). A Lean-written
+  allocator is step 3 of the plan (native backend), not this layer.
+* **Strings**: UTF-8 validation uses `String.fromUTF8?` (the runtime's
+  validator, also what the toolchain's own whole-file reader uses); our
+  `firstInvalidUtf8` only locates the offending byte for the error message.
+* **Errors**: the C side turns `errno` into an `IO.Error` with the runtime's
+  `lean_decode_io_error`, so messages match the toolchain's ("no such file or
+  directory (error code: 2)"); the `IO` monad itself is the runtime's.
+* **Tasks**: concurrent pipe readers and the build-output pump are `IO.asTask`
+  threads with `prio := .dedicated` (blocking `read` on a dedicated thread);
+  the runtime's thread pool and `IO.sleep` stay.
+* **Paths**: `System.FilePath` is plain Lean data and is used as is.
+-/
+
+namespace Ideil.Rt.IO
+
+/-! ## Raw wrappers (`c/ideil_sys.c`) -/
+
+@[extern "ideil_sys_open"] opaque sysOpen (path : @& String) (kind : UInt32) : IO UInt64
+@[extern "ideil_sys_close"] opaque sysClose (fd : UInt64) : IO UInt64
+@[extern "ideil_sys_read"] opaque sysRead (fd : UInt64) (n : UInt64) : IO ByteArray
+@[extern "ideil_sys_write"] opaque sysWrite (fd : UInt64) (buf : @& ByteArray) (off : UInt64) : IO UInt64
+@[extern "ideil_sys_lseek"] opaque sysLseek (fd : UInt64) (off : Int64) (whence : UInt32) : IO UInt64
+@[extern "ideil_sys_stat"] opaque sysStat (path : @& String) : IO (Array UInt64)
+@[extern "ideil_sys_fstat"] opaque sysFstat (fd : UInt64) : IO (Array UInt64)
+@[extern "ideil_sys_mkdir"] opaque sysMkdir (path : @& String) : IO UInt64
+@[extern "ideil_sys_unlink"] opaque sysUnlink (path : @& String) : IO UInt64
+@[extern "ideil_sys_rmdir"] opaque sysRmdir (path : @& String) : IO UInt64
+@[extern "ideil_sys_rename"] opaque sysRename (src dst : @& String) : IO UInt64
+@[extern "ideil_sys_list_dir"] opaque sysListDir (path : @& String) : IO (Array String)
+@[extern "ideil_sys_pipe"] opaque sysPipe : IO UInt64
+@[extern "ideil_sys_spawn"] opaque sysSpawn (argv envp : @& Array String) (cwd : @& String)
+    (f0 f1 f2 : UInt32) : IO UInt64
+@[extern "ideil_sys_wait"] opaque sysWait (pid : UInt64) (nohang : Bool) : IO UInt64
+@[extern "ideil_sys_kill"] opaque sysKill (pid : UInt64) (sig : UInt32) : IO UInt64
+@[extern "ideil_sys_environ"] opaque sysEnviron : IO (Array String)
+@[extern "ideil_sys_mono_ns"] opaque sysMonoNs : IO UInt64
+
+/-! ## Clock -/
+
+def monoNanos : IO Nat := return (← sysMonoNs).toNat
+def monoMs : IO Nat := return (← sysMonoNs).toNat / 1000000
+
+/-! ## File descriptors -/
+
+/-- An owned file descriptor. -/
+structure Fd where
+  fd : UInt64
+  deriving Inhabited, BEq, Repr
+
+namespace Fd
+
+def openRead (p : System.FilePath) : IO Fd := return ⟨← sysOpen p.toString 0⟩
+def openWrite (p : System.FilePath) (append := false) : IO Fd :=
+  return ⟨← sysOpen p.toString (if append then 2 else 1)⟩
+def close (f : Fd) : IO Unit := discard <| sysClose f.fd
+
+/-- Up to `n` bytes; empty at end of file. Blocks until data is available. -/
+def readSome (f : Fd) (n : Nat := 65536) : IO ByteArray := sysRead f.fd n.toUInt64
+
+/-- All bytes until end of file. -/
+partial def readToEnd (f : Fd) (chunk : Nat := 65536) : IO ByteArray := do
+  let rec go (acc : ByteArray) : IO ByteArray := do
+    let b ← f.readSome chunk
+    if b.isEmpty then return acc else go (acc ++ b)
+  go .empty
+
+/-- Write every byte (loops over short writes). -/
+partial def writeAll (f : Fd) (b : ByteArray) : IO Unit := do
+  let rec go (off : Nat) : IO Unit := do
+    if off < b.size then
+      let n ← sysWrite f.fd b off.toUInt64
+      go (off + n.toNat)
+  go 0
+
+def seek (f : Fd) (off : Int) (whence : UInt32 := 0) : IO Nat :=
+  return (← sysLseek f.fd (Int64.ofInt off) whence).toNat
+
+end Fd
+
+/-! ## Metadata -/
+
+inductive Kind where
+  | file | dir | other
+  deriving BEq, Inhabited, Repr
+
+structure Stat where
+  kind : Kind
+  size : Nat
+  /-- Modification time: seconds and nanoseconds since the epoch. -/
+  mtimeSec : Nat
+  mtimeNsec : Nat
+  deriving BEq, Inhabited, Repr
+
+private def decodeStat (a : Array UInt64) : Stat :=
+  { kind := match a[0]! with | 0 => .file | 1 => .dir | _ => .other
+    size := a[1]!.toNat, mtimeSec := a[2]!.toNat, mtimeNsec := a[3]!.toNat }
+
+def stat (p : System.FilePath) : IO Stat := return decodeStat (← sysStat p.toString)
+def Fd.stat (f : Fd) : IO Stat := return decodeStat (← sysFstat f.fd)
+
+/-- `(seconds, nanoseconds)`, or `none` if `p` cannot be stat'ed. -/
+def mtime? (p : System.FilePath) : IO (Option (Nat × Nat)) := do
+  try let s ← stat p; return some (s.mtimeSec, s.mtimeNsec) catch _ => return none
+
+def fileExists (p : System.FilePath) : IO Bool := do
+  try discard <| stat p; return true catch _ => return false
+
+def isDir (p : System.FilePath) : IO Bool := do
+  try return (← stat p).kind == .dir catch _ => return false
+
+/-! ## Whole files -/
+
+def withFd {α} (open_ : IO Fd) (k : Fd → IO α) : IO α := do
+  let f ← open_
+  try k f finally f.close
+
+def readBytes (p : System.FilePath) : IO ByteArray :=
+  withFd (Fd.openRead p) fun f => do
+    -- one read of the right size for regular files, then the EOF read
+    let sz := (← f.stat).size
+    f.readToEnd (max 65536 (sz + 1))
+
+/-- Byte offset of the first byte that breaks UTF-8 well-formedness (for the
+error message; validation itself is `String.fromUTF8?`). -/
+def firstInvalidUtf8 (b : ByteArray) : Nat := Id.run do
+  let mut i := 0
+  while i < b.size do
+    let c := b[i]!
+    let (n, lo, hi) : Nat × UInt8 × UInt8 :=
+      if c < 0x80 then (0, 0x80, 0xBF)
+      else if c < 0xC2 then (99, 0, 0)
+      else if c < 0xE0 then (1, 0x80, 0xBF)
+      else if c == 0xE0 then (2, 0xA0, 0xBF)
+      else if c == 0xED then (2, 0x80, 0x9F)
+      else if c < 0xF0 then (2, 0x80, 0xBF)
+      else if c == 0xF0 then (3, 0x90, 0xBF)
+      else if c < 0xF4 then (3, 0x80, 0xBF)
+      else if c == 0xF4 then (3, 0x80, 0x8F)
+      else (99, 0, 0)
+    if n == 99 || i + n ≥ b.size then return i
+    for k in [1:n+1] do
+      let d := b[i + k]!
+      let (l, h) := if k == 1 then (lo, hi) else ((0x80 : UInt8), (0xBF : UInt8))
+      if d < l || d > h then return i
+    i := i + n + 1
+  return b.size
+
+/-- Decode UTF-8 or fail with the path and byte offset. -/
+def decodeUtf8 (what : String) (b : ByteArray) : IO String :=
+  match String.fromUTF8? b with
+  | some s => return s
+  | none => throw <| IO.userError
+      s!"{what}: not valid UTF-8 (invalid byte at offset {firstInvalidUtf8 b}); not loaded"
+
+/-- Decode UTF-8, replacing each invalid byte by U+FFFD (process output). -/
+def decodeLossy (b : ByteArray) : String :=
+  match String.fromUTF8? b with
+  | some s => s
+  | none => Id.run do
+    let mut out := ""
+    let mut i := 0
+    while i < b.size do
+      let j := firstInvalidUtf8 (b.extract i b.size)
+      out := out ++ String.fromUTF8! (b.extract i (i + j))
+      i := i + j
+      if i < b.size then
+        out := out.push '�'
+        i := i + 1
+    return out
+
+def readFile (p : System.FilePath) : IO String := do
+  decodeUtf8 p.toString (← readBytes p)
+
+def writeBytes (p : System.FilePath) (b : ByteArray) : IO Unit :=
+  withFd (Fd.openWrite p) (·.writeAll b)
+
+def writeFile (p : System.FilePath) (s : String) : IO Unit := writeBytes p s.toUTF8
+
+/-! ## Directories -/
+
+/-- Entry names (no `.`/`..`), sorted. -/
+def listDir (p : System.FilePath) : IO (Array String) := do
+  return (← sysListDir p.toString).qsort (· < ·)
+
+def mkdir (p : System.FilePath) : IO Unit := discard <| sysMkdir p.toString
+
+/-- `mkdir -p`. -/
+partial def mkdirAll (p : System.FilePath) : IO Unit := do
+  if ← isDir p then return
+  if let some parent := p.parent then
+    if parent != p && !parent.toString.isEmpty then mkdirAll parent
+  try mkdir p catch e => unless ← isDir p do throw e
+
+/-- Remove a file or an empty directory. -/
+def remove (p : System.FilePath) : IO Unit := do
+  if ← isDir p then discard <| sysRmdir p.toString else discard <| sysUnlink p.toString
+
+/-- `rm -r` (does not follow into symlinked directories: `stat` reports the
+target, so a symlink to a directory is removed with `rmdir`, which fails;
+callers use it only on directories they created). -/
+partial def removeAll (p : System.FilePath) : IO Unit := do
+  if ← isDir p then
+    for e in ← listDir p do removeAll (p / e)
+  remove p
+
+def rename (src dst : System.FilePath) : IO Unit :=
+  discard <| sysRename src.toString dst.toString
+
+/-! ## Environment and temp dirs -/
+
+def environ : IO (Array (String × String)) := do
+  return (← sysEnviron).map fun kv =>
+    match kv.splitOn "=" with
+    | k :: rest => (k, "=".intercalate rest)
+    | [] => (kv, "")
+
+def getEnv (k : String) : IO (Option String) := do
+  return (← environ).find? (·.1 == k) |>.map (·.2)
+
+private builtin_initialize tempCounter : IO.Ref Nat ← IO.mkRef 0
+
+/-- A fresh directory under `$TMPDIR` (or `/tmp`). -/
+partial def createTempDir : IO System.FilePath := do
+  let base : System.FilePath := ((← getEnv "TMPDIR").filter (!·.isEmpty)).getD "/tmp"
+  let n ← tempCounter.modifyGet fun n => (n, n + 1)
+  let d := base / s!"ideil-{← monoNanos}-{n}"
+  try mkdir d; return d
+  catch e => if ← fileExists d then createTempDir else throw e
+
+/-! ## Processes -/
+
+inductive Stdio where
+  | null | inherit | piped
+  deriving BEq, Inhabited, Repr
+
+structure SpawnArgs where
+  /-- Program; looked up on `PATH` when it has no `/`. -/
+  cmd : String
+  args : Array String := #[]
+  cwd : Option System.FilePath := none
+  /-- Overrides: `(k, some v)` sets, `(k, none)` unsets. -/
+  env : Array (String × Option String) := #[]
+  stdin : Stdio := .null
+  stdout : Stdio := .piped
+  stderr : Stdio := .piped
+  deriving Inhabited
+
+structure Child where
+  pid : UInt64
+  /-- Parent ends of the pipes requested with `.piped`. -/
+  stdin? : Option Fd
+  stdout? : Option Fd
+  stderr? : Option Fd
+  /-- Exit status once reaped (so `kill` never hits a recycled pid). -/
+  status : IO.Ref (Option UInt32)
+
+private def mergedEnv (ov : Array (String × Option String)) : IO (Array String) := do
+  if ov.isEmpty then return #[]
+  let base := (← environ).filter fun (k, _) => !ov.any (·.1 == k)
+  let extra := ov.filterMap fun | (k, some v) => some (k, v) | _ => none
+  return (base ++ extra).map fun (k, v) => s!"{k}={v}"
+
+private def pipe : IO (Fd × Fd) := do
+  let p ← sysPipe
+  return (⟨p >>> 32⟩, ⟨p &&& 0xFFFFFFFF⟩)
+
+/-- Start a child. For each `.piped` stream the parent's end is in the
+`Child`; reading it incrementally (`Fd.readSome`, `LineReader`) is how a
+streaming consumer such as the build panel follows the output. -/
+def spawn (a : SpawnArgs) : IO Child := do
+  let devnull ← (Fd.openRead "/dev/null")
+  let mut toClose : Array Fd := #[devnull]
+  let mut childFds : Array UInt32 := #[]
+  let mut parent : Array (Option Fd) := #[]
+  for (i, s) in [(0, a.stdin), (1, a.stdout), (2, a.stderr)] do
+    match s with
+    | .null => childFds := childFds.push devnull.fd.toUInt32; parent := parent.push none
+    | .inherit => childFds := childFds.push (UInt32.ofNat i); parent := parent.push none
+    | .piped =>
+      let (r, w) ← pipe
+      let (mine, theirs) := if i == 0 then (w, r) else (r, w)
+      childFds := childFds.push theirs.fd.toUInt32
+      toClose := toClose.push theirs
+      parent := parent.push (some mine)
+  let env ← mergedEnv a.env
+  let cwd := (a.cwd.map (·.toString)).getD ""
+  let pid ← try sysSpawn (#[a.cmd] ++ a.args) env cwd childFds[0]! childFds[1]! childFds[2]!
+    catch e =>
+      for f in toClose do f.close
+      for p in parent do if let some f := p then f.close
+      throw e
+  for f in toClose do f.close
+  return { pid, stdin? := parent[0]!, stdout? := parent[1]!, stderr? := parent[2]!,
+           status := ← IO.mkRef none }
+
+namespace Child
+
+/-- Exit code (or 128 + signal) if the child has exited; never blocks. -/
+def tryWait (c : Child) : IO (Option UInt32) := do
+  if let some s ← c.status.get then return some s
+  let r ← sysWait c.pid true
+  if r == 0 then return none
+  let s := (r - 1).toUInt32
+  c.status.set (some s)
+  return some s
+
+def wait (c : Child) : IO UInt32 := do
+  if let some s ← c.status.get then return s
+  let s := ((← sysWait c.pid false) - 1).toUInt32
+  c.status.set (some s)
+  return s
+
+/-- Send `sig` (default SIGKILL) unless the child was already reaped. -/
+def kill (c : Child) (sig : UInt32 := 9) : IO Unit := do
+  if (← c.status.get).isNone then discard <| sysKill c.pid sig
+
+end Child
+
+/-- Splits a byte stream into lines (without the `\n`), decoding each lossily. -/
+structure LineReader where
+  fd : Fd
+  /-- Unconsumed bytes are `buf[pos:]`. -/
+  buf : IO.Ref ByteArray
+  pos : IO.Ref Nat
+  eof : IO.Ref Bool
+
+def LineReader.new (fd : Fd) : IO LineReader :=
+  return { fd, buf := ← IO.mkRef .empty, pos := ← IO.mkRef 0, eof := ← IO.mkRef false }
+
+private def findNewline (b : ByteArray) (start : Nat) : Option Nat := Id.run do
+  for i in [start:b.size] do
+    if b[i]! == 10 then return some i
+  return none
+
+/-- Next line, or `none` at end of stream (a final unterminated line is
+returned first). Blocks until a full line or EOF. -/
+partial def LineReader.next (r : LineReader) : IO (Option String) := do
+  let b ← r.buf.get
+  let p ← r.pos.get
+  match findNewline b p with
+  | some i =>
+    r.pos.set (i + 1)
+    return some (decodeLossy (b.extract p i))
+  | none =>
+    if ← r.eof.get then
+      if p ≥ b.size then return none
+      r.pos.set b.size
+      return some (decodeLossy (b.extract p b.size))
+    let more ← r.fd.readSome
+    if more.isEmpty then r.eof.set true
+    else
+      r.buf.set (b.extract p b.size ++ more)
+      r.pos.set 0
+    r.next
+
+structure Output where
+  exitCode : UInt32
+  stdout : String
+  stderr : String
+  deriving Inhabited, Repr
+
+/-- Read a pipe to EOF on a dedicated thread, then close it. -/
+def drainTask (f? : Option Fd) : IO (Task (Except IO.Error String)) :=
+  IO.asTask (prio := .dedicated) do
+    let some f := f? | return ""
+    try return decodeLossy (← f.readToEnd) finally f.close
+
+/-- Run to completion, capturing stdout and stderr. `none` on timeout (the
+child is killed with SIGKILL and reaped; its pipes are closed by the reader
+threads once any grandchildren holding them exit). -/
+def run (a : SpawnArgs) (timeoutMs? : Option Nat := none) (pollMs : Nat := 10) :
+    IO (Option Output) := do
+  let c ← spawn { a with stdout := .piped, stderr := .piped }
+  if let some f := c.stdin? then f.close
+  let outT ← drainTask c.stdout?
+  let errT ← drainTask c.stderr?
+  let code ← match timeoutMs? with
+    | none => some <$> c.wait
+    | some t => do
+      let deadline := (← monoMs) + t
+      let mut r := none
+      repeat
+        if let some s ← c.tryWait then
+          r := some s
+          break
+        if (← monoMs) ≥ deadline then break
+        IO.sleep pollMs.toUInt32
+      pure r
+  let some code := code
+    | try
+        c.kill
+        discard c.wait
+      catch _ => pure ()
+      return none
+  let out := match ← IO.wait outT with | .ok s => s | .error _ => ""
+  let err := match ← IO.wait errT with | .ok s => s | .error _ => ""
+  return some { exitCode := code, stdout := out, stderr := err }
+
+end Ideil.Rt.IO

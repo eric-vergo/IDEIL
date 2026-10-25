@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import Ideil.Project.Workspace
+import Ideil.Rt.IO
 
 /-!
 # Per-file search paths (WP-05)
@@ -35,23 +36,14 @@ structure SetupResult where
   warning? : Option String := none
   deriving Repr, Inhabited, BEq
 
-/-- Output of a subprocess with a deadline. `none` on timeout (the child is killed). -/
-def runWithTimeout (cfg : IO.Process.SpawnArgs) (timeoutMs : Nat) :
+/-- Output of a subprocess with a deadline. `none` on timeout (the child is killed).
+Runs on `Ideil.Rt.IO.run` (WP-09). -/
+def runWithTimeout (cfg : Ideil.Rt.IO.SpawnArgs) (timeoutMs : Nat) :
     IO (Option (UInt32 × String × String)) := do
-  let child ← IO.Process.spawn { cfg with stdin := .null, stdout := .piped, stderr := .piped }
-  let outT ← IO.asTask (prio := .dedicated) child.stdout.readToEnd
-  let errT ← IO.asTask (prio := .dedicated) child.stderr.readToEnd
-  let waitT ← IO.asTask (prio := .dedicated) child.wait
-  let deadline := (← IO.monoMsNow) + timeoutMs
-  while !(← IO.hasFinished waitT) do
-    if (← IO.monoMsNow) ≥ deadline then
-      try child.kill catch _ => pure ()
-      return none
-    IO.sleep 20
-  let code ← IO.ofExcept waitT.get
-  let out := match outT.get with | .ok s => s | .error _ => ""
-  let err := match errT.get with | .ok s => s | .error _ => ""
-  return some (code, out, err)
+  let some o ← Ideil.Rt.IO.run { cfg with stdin := .null } (timeoutMs? := some timeoutMs)
+      (pollMs := 20)
+    | return none
+  return some (o.exitCode, o.stdout, o.stderr)
 
 /-- `lib/lean` root of an olean of module `mod`: strip `A/B/C.olean`. -/
 def oleanRoot (mod : Name) (olean : System.FilePath) : System.FilePath := Id.run do
@@ -96,7 +88,7 @@ private def lastLines (s : String) (n : Nat := 3) : String :=
 def printenvPath (ws : Workspace) (lake : System.FilePath) (timeoutMs : Nat) :
     IO (Option (Array System.FilePath)) := do
   let some (0, out, _) ← runWithTimeout
-      { cmd := lake.toString, args := #["env", "printenv", "LEAN_PATH"], cwd := ws.root } timeoutMs
+      { cmd := lake.toString, args := #["env", "printenv", "LEAN_PATH"], cwd := some ws.root } timeoutMs
     | return none
   let sysLib := (← Lean.findSysroot) / "lib" / "lean"
   let ps := (out.trimAscii.toString.splitOn System.SearchPath.separator.toString).filter (!·.isEmpty)
@@ -108,7 +100,7 @@ def computeSearchPath (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat
   let lake := (← binDir (some ws)) / "lake"
   let file ← absolutize file
   let r? ← runWithTimeout
-    { cmd := lake.toString, args := #["--no-build", "setup-file", file.toString], cwd := ws.root }
+    { cmd := lake.toString, args := #["--no-build", "setup-file", file.toString], cwd := some ws.root }
     timeoutMs
   let mut warning? : Option String := none
   match r? with
@@ -123,13 +115,13 @@ def computeSearchPath (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat
   | some ps => return { searchPath := ps, source := "printenv", warning? }
   | none => return { warning? }
 
-private def mtime (p : System.FilePath) : IO (Option IO.FS.SystemTime) := do
-  try return some (← p.metadata).modified catch _ => return none
+private def mtime (p : System.FilePath) : IO (Option (Nat × Nat)) :=
+  Ideil.Rt.IO.mtime? p
 
 private structure CacheEntry where
   root : System.FilePath
   file : System.FilePath
-  stamp : Option IO.FS.SystemTime × Option IO.FS.SystemTime
+  stamp : Option (Nat × Nat) × Option (Nat × Nat)
   result : SetupResult
 
 private builtin_initialize cache : IO.Ref (Array CacheEntry) ← IO.mkRef #[]
