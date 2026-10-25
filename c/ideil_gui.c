@@ -64,7 +64,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_poll(lean_obj_arg w) {
   __block lean_object *a = lean_mk_empty_array();
   MAIN(int k; uint32_t mods = (IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL) ||
       IsKeyDown(KEY_LEFT_SUPER) || IsKeyDown(KEY_RIGHT_SUPER) ? 1u << 24 : 0) |
-      (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT) ? 1u << 25 : 0);
+      (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT) ? 1u << 25 : 0) | (IsKeyDown(KEY_LEFT_ALT) || IsKeyDown(KEY_RIGHT_ALT) ? 1u << 26 : 0);
     while ((k = GetKeyPressed()) != 0) a = lean_array_push(a, lean_box_uint32(k | mods));
     for (size_t i = 0; i < sizeof rep / sizeof rep[0]; i++)
       if (IsKeyPressedRepeat(rep[i])) a = lean_array_push(a, lean_box_uint32(rep[i] | mods));

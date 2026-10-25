@@ -4,8 +4,9 @@ import Ideil.Term.Input
 /-!
 # Reducer
 
-`update` is pure: it maps a key to a new state plus commands for the IO
-shell (`Ideil.UI.App`). It can be tested without a terminal.
+`update` is pure: it maps an event to a new state plus commands for the IO
+shell (`Ideil.UI.App`). It can be tested without a terminal. `updateKey` is the
+key-only core (and what the older tests drive).
 -/
 
 namespace Ideil.UI
@@ -107,8 +108,8 @@ def normalKey (s : State) (k : Key) : State × Array Cmd :=
     else ({ s with message := "" }, #[])
   | _ => (s, #[])
 
-/-- The reducer. Clears the transient message on every key, then dispatches on mode. -/
-def update (s : State) (k : Key) : State × Array Cmd :=
+/-- The key reducer. Clears the transient message on every key, then dispatches on mode. -/
+def updateKey (s : State) (k : Key) : State × Array Cmd :=
   -- a pending "overwrite?" only survives an immediate second Ctrl-S
   let s := if k == .ctrl 's' then s else { s with overwriteArmed := false }
   let (s', cmds) := match s.mode with
@@ -125,6 +126,26 @@ def update (s : State) (k : Key) : State × Array Cmd :=
     | .normal => normalKey { s with message := "" } k
   (s'.ensureVisible, cmds)
 
+/-- The reducer on events. Keys go through `updateKey` (modifiers that no binding uses
+yet are dropped, so the terminal behaves as before: Alt+key is Esc then the key,
+Shift-Tab does nothing); `.closeRequest` is Ctrl-Q (confirm when dirty); `.resize`
+is `State.resize`; `.tick` only records the clock. Mouse, focus and app messages
+have no handler yet. -/
+def update (s : State) (e : Event) : State × Array Cmd :=
+  match e with
+  | .key .tab m => if m.shift then (s, #[]) else s.updateKey .tab
+  | .key k m =>
+    let k' := (Event.key k m).toKey?.getD k
+    if m.alt && (match k with | .char _ => true | _ => false) then
+      let (s1, c1) := s.updateKey .esc
+      let (s2, c2) := s1.updateKey k'
+      (s2, c1 ++ c2)
+    else s.updateKey k'
+  | .closeRequest => s.updateKey (.ctrl 'q')
+  | .resize cols rows => (s.resize cols rows, #[.redraw])
+  | .tick now => ({ s with nowMs := now }, #[])
+  | .mouse _ | .focus _ | .app _ => (s, #[])
+
 /-- Called by the shell after a successful save. -/
 def markSaved (s : State) (doc : Document) : State :=
   let n := s.buf.lineCount
@@ -136,6 +157,6 @@ def changedOnDiskMessage : String :=
 
 end State
 
-export State (update)
+export State (update updateKey)
 
 end Ideil.UI

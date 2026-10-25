@@ -4,8 +4,11 @@ import IdeilGui.Backend
 # Recording backend
 
 Every call is appended to a log as a line of text, e.g. `run 6 0 "def" fg=std 4`.
-`keys` feeds `pollEvents`; `sizeRef` is what `size` reports; setting `lostRef`
-makes the next `beginFrame` report a reset canvas.
+`keys` feeds `pollEvents`; `events` adds events to `pollInput` (after the keys);
+`mouseRef` feeds `pollMouse`; `clipRef` is the clipboard; `sizeRef` is what `size`
+reports; setting `lostRef` makes the next `beginFrame` report a reset canvas;
+`closeRef` is the close button (edge-triggered, like raylib: reading clears it).
+Clipboard writes log `clip set "…"`, titles log `title …`.
 -/
 
 namespace IdeilGui.Stub
@@ -18,6 +21,9 @@ structure Rec where
   sizeRef : IO.Ref (Nat × Nat)
   lostRef : IO.Ref Bool
   closeRef : IO.Ref Bool
+  events : IO.Ref (Array Event)
+  mouseRef : IO.Ref (Array Mouse)
+  clipRef : IO.Ref (Option String)
 
 def colorStr : Color → String
   | .default => "default"
@@ -33,7 +39,8 @@ def styleStr (s : Style) : String :=
 
 def new (cols rows : Nat) : IO Rec := do
   return { log := ← IO.mkRef #[], keys := ← IO.mkRef #[], sizeRef := ← IO.mkRef (cols, rows),
-           lostRef := ← IO.mkRef false, closeRef := ← IO.mkRef false }
+           lostRef := ← IO.mkRef false, closeRef := ← IO.mkRef false, events := ← IO.mkRef #[],
+           mouseRef := ← IO.mkRef #[], clipRef := ← IO.mkRef none }
 
 def backend (r : Rec) : Backend where
   init cols rows cw ch title := r.log.modify (·.push s!"init {cols} {rows} {cw} {ch} {title}")
@@ -47,9 +54,19 @@ def backend (r : Rec) : Backend where
   drawCursor c row := r.log.modify (·.push s!"cursor {c} {row}")
   endFrame := r.log.modify (·.push "end")
   pollEvents := r.keys.modifyGet fun ks => (ks, #[])
-  shouldClose := r.closeRef.get
+  shouldClose := r.closeRef.modifyGet fun c => (c, false)
   size := r.sizeRef.get
   shutdown := r.log.modify (·.push "shutdown")
+  pollInput := do
+    let ks ← r.keys.modifyGet fun ks => (ks, #[])
+    let es ← r.events.modifyGet fun es => (es, #[])
+    return ks.map (Event.key · {}) ++ es
+  pollMouse := r.mouseRef.modifyGet fun ms => (ms, #[])
+  getClipboard := r.clipRef.get
+  setClipboard t := do
+    r.clipRef.set (some t)
+    r.log.modify (·.push s!"clip set {repr t}")
+  setTitle t := r.log.modify (·.push s!"title {t}")
 
 /-- Return the log and clear it. -/
 def take (r : Rec) : IO (Array String) := r.log.modifyGet fun l => (l, #[])

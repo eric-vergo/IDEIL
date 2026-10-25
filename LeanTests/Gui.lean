@@ -2,6 +2,7 @@ import IdeilGui.Render
 import IdeilGui.Stub
 import IdeilGui.Keys
 import IdeilGui.Loop
+import IdeilGui.Mouse
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -25,6 +26,9 @@ def runRows (log : Array String) : List Nat :=
 
 def stateOf (text : String) (cols rows : Nat) : State :=
   ({ buf := Buffer.ofString text, cols, rows } : State).ensureVisible
+
+def typeStr (s : State) (t : String) : State :=
+  t.toList.foldl (fun s c => (updateKey s (.char c)).1) s
 
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
@@ -55,7 +59,7 @@ def main : IO UInt32 := do
   check r "text drawn" ((runs log).any (fun l => (l.splitOn "def x := 1").length > 1))
   check r "status bar is reverse" ((runs log).any fun l => l.startsWith "run 0 11 " && l.endsWith "reverse")
   -- 3. second frame after typing: only dirty cells
-  let (st2, _) := update st (.char 'q')
+  let (st2, _) := updateKey st (.char 'q')
   let s2 := render st2 60 12
   frame b (some s1) s2
   let log ← Stub.take rec_
@@ -99,6 +103,43 @@ def main : IO UInt32 := do
   lr.keys.set #[.ctrl 'q', .ctrl 'q']
   let quit ← step lb {} sh
   check r "loop: quit (dirty buffer, confirmed)" quit.isNone
+  -- 7. WP2-A: modifiers, mouse, resize/close events, platform calls
+  let evs := Keys.decodeEvents #[263 ||| Keys.shiftBit, 262 ||| Keys.altBit, ch 'x' ||| Keys.altBit]
+  check r "key mods" (evs == #[.key .left { shift := true }, .key .right { alt := true }, .key (.char 'x')])
+    s!"{repr evs}"
+  -- press left at (25, 45) px with Shift, drag with Cmd, wheel down; a partial trailing event
+  let ms := Mouse.decode 10 20 #[(32 : UInt32), 25, 45, 2 + 8 + 64, 100, 0, 4 + 24, 0, 0, 1]
+  check r "mouse decode" (ms == #[
+    { kind := .press, button := .left, col := 2, row := 2, mods := { shift := true } },
+    { kind := .drag, button := .right, col := 10, row := 0, mods := { ctrl := true } },
+    { kind := .wheelDown, button := .none, col := 0, row := 0 }]) s!"{repr ms}"
+  let mr ← Stub.new 60 12
+  let mb := Stub.backend mr
+  mr.mouseRef.set #[{ kind := .press, col := 7, row := 1 }]
+  mr.events.set #[.resize 70 15]
+  mr.sizeRef.set (70, 15)
+  let some sh ← step mb {} { st := typeStr (stateOf "" 60 12) "ab" } | check r "event step" false; return 1
+  check r "step: resize event" (sh.st.cols == 70 && sh.st.rows == 15 && runRows (← Stub.take mr) == List.range 15)
+  check r "step: click counted" (sh.lastClick.map (·.2.2.2) == some 1)
+  mr.mouseRef.set #[{ kind := .press, col := 7, row := 1 }]
+  let some sh ← step mb {} sh | check r "double click step" false; return 1
+  check r "step: double click" (sh.lastClick.map (·.2.2.2) == some 2)
+  mr.closeRef.set true
+  let some sh ← step mb {} sh | check r "close asks" false; return 1
+  check r "step: close on dirty asks" (sh.st.mode == .confirmQuit && sh.st.message == quitPrompt)
+  let some sh ← step mb {} sh | check r "close edge" false; return 1
+  check r "step: close is edge-triggered" (sh.st.mode == .confirmQuit)
+  mr.closeRef.set true
+  let quit ← step mb {} sh
+  check r "step: second close quits" quit.isNone
+  let _ ← Stub.take mr
+  let sh ← runCmds {} (platformOf mb) sh #[.setTitle "a.lean • IDEIL", .setClipboard "x y"]
+  let log ← Stub.take mr
+  check r "title and clipboard in log" (log == #["title a.lean • IDEIL", "clip set \"x y\""]) s!"{log}"
+  mr.clipRef.set (some "pasted")
+  let sh ← runCmds {} (platformOf mb) { sh with st := { sh.st with mode := .normal } } #[.requestPaste]
+  check r "requestPaste inserts clipboard" (sh.st.buf.lines == #["abpasted"] && sh.changed)
+    s!"{sh.st.buf.lines}"
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

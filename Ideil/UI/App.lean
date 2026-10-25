@@ -7,10 +7,14 @@ import Ideil.Rt.IO
 /-!
 # Main loop
 
-The IO shell around the pure reducer: raw mode + alt screen, read keys,
+The IO shell around the pure reducer: raw mode + alt screen, read events,
 `update`, render, diff, write. Each stdin read returns within 100 ms
 (`VTIME=1`), which is the tick: the window size and `Hooks.poll` are checked
 once per tick. The terminal is restored in a `finally`.
+
+The command dispatch (`runCmds`), the event feed (`applyEvents`), the per-tick
+engine work (`afterTick`) and the loop (`runWith`) are shared with the GUI shell
+(`IdeilGui.Loop`); what differs between the two is a `Platform`.
 -/
 
 namespace Ideil.UI
@@ -34,15 +38,11 @@ structure Hooks where
   onRestart : State → IO Unit := fun _ => pure ()
   /-- Ctrl-B: start `lake build` (WP-05). Output arrives through `poll`. -/
   onBuild : State → IO Unit := fun _ => pure ()
+  /-- The active document changed (multi-document, WP-C). -/
+  onDocSwitched : State → IO Unit := fun _ => pure ()
   /-- Called once on quit, in the `finally` after the terminal was restored.
   May block briefly (engine shutdown). -/
   onQuit : IO Unit := pure ()
-
-private structure Shell where
-  st : State
-  /-- Last frame written; `none` forces a full repaint. -/
-  prev : Option Screen := none
-  dec : Input.Decoder := {}
 
 private def termSize : IO (Nat × Nat) := do
   let (c, r) ← Raw.winSize
@@ -68,92 +68,187 @@ def openMessage (doc : Document) (extra : String) : IO String := do
   unless extra.isEmpty do parts := parts.push extra
   return "; ".intercalate parts.toList
 
-/-- One tick: read, update, render. Returns `none` when the user quits. -/
-private def step (hooks : Hooks) (_stdin out : IO.FS.Stream) (sh : Shell) : IO (Option Shell) := do
+/-- Effects the two shells implement differently (terminal: OSC sequences and the
+crash-recovery shim; GUI: the window system). Defaults do nothing. -/
+structure Platform where
+  setClipboard : String → IO Unit := fun _ => pure ()
+  getClipboard : IO (Option String) := pure none
+  setTitle : String → IO Unit := fun _ => pure ()
+  /-- TUI only: crash-recovery copy of a dirty buffer (`"" ""` clears it). -/
+  setRecovery : (path text : String) → IO Unit := fun _ _ => pure ()
+
+/-- Loop state shared by the terminal and the GUI shell. -/
+structure Shell where
+  st : State
+  /-- Last frame presented; `none` forces a full repaint. -/
+  prev : Option Screen := none
+  /-- A `.docChanged` was seen this tick. -/
+  changed : Bool := false
+  quit : Bool := false
+  /-- Last press: (ms, col, row, clicks), for double/triple clicks. -/
+  lastClick : Option (Nat × Nat × Nat × Nat) := none
+  /-- Something may have changed on screen since the last frame. -/
+  needFrame : Bool := true
+  /-- When `Hooks.poll` last ran (ms). -/
+  lastPoll : Nat := 0
+
+/-- Clicks within this many ms on the same cell count as a double/triple click. -/
+def multiClickMs : Nat := 350
+
+/-- Run one command, except `requestPaste` (see `runCmds`). -/
+private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO Shell := do
   let mut sh := sh
-  let (cols, rows) ← termSize
-  let mut needFrame := sh.prev.isNone
-  -- any SIGWINCH forces a full repaint, even when the size ended up unchanged (QA1-12)
-  if ← Raw.winched then
-    sh := { sh with prev := none }
-    needFrame := true
-  if cols != sh.st.cols || rows != sh.st.rows then
-    sh := { sh with st := sh.st.resize cols rows, prev := none }
-    needFrame := true
-  -- one read(2) on fd 0, not the stream's fread: fread keeps reading until its buffer is
-  -- full or the 100 ms VTIME timeout hits, so every keystroke waited a whole tick (QA2-04)
-  let chunk ← Ideil.Rt.IO.Fd.readSome ⟨0⟩ 4096
-  let (dec, keys) := sh.dec.feed chunk
-  sh := { sh with dec }
-  let mut changed := false
-  let mut quit := false
-  for k in keys do
-    let (st, cmds) := update sh.st k
-    sh := { sh with st }
-    needFrame := true
-    for cmd in cmds do
-      match cmd with
-      | .save =>
-        try
-          match ← sh.st.doc.save sh.st.buf (force := sh.st.overwriteArmed) with
-          | .saved doc =>
-            sh := { sh with st := sh.st.markSaved doc }
-            Raw.setRecovery "" ""
-            for u in ← hooks.onSaved sh.st do
-              sh := { sh with st := sh.st.applyEngineUpdate u }
-          | .changedOnDisk =>
-            sh := { sh with st := { sh.st with message := State.changedOnDiskMessage,
-                                               overwriteArmed := true } }
-        catch e =>
-          sh := { sh with st := { sh.st with message := s!"Save failed: {e}" } }
-      | .quit => quit := true
-      | .redraw => sh := { sh with prev := none }
-      | .docChanged => changed := true
-      | .restartEngine => hooks.onRestart sh.st
-      | .build => hooks.onBuild sh.st
-    if quit then break
-  if quit then return none
-  if changed then
+  match cmd with
+  | .save =>
+    try
+      match ← sh.st.doc.save sh.st.buf (force := sh.st.overwriteArmed) with
+      | .saved doc =>
+        sh := { sh with st := sh.st.markSaved doc }
+        pf.setRecovery "" ""
+        for u in ← hooks.onSaved sh.st do
+          sh := { sh with st := sh.st.applyEngineUpdate u }
+      | .changedOnDisk =>
+        sh := { sh with st := { sh.st with message := State.changedOnDiskMessage,
+                                           overwriteArmed := true } }
+    catch e =>
+      sh := { sh with st := { sh.st with message := s!"Save failed: {e}" } }
+  | .quit => sh := { sh with quit := true }
+  | .redraw => sh := { sh with prev := none }
+  | .docChanged => sh := { sh with changed := true }
+  | .restartEngine => hooks.onRestart sh.st
+  | .build => hooks.onBuild sh.st
+  | .setClipboard t => pf.setClipboard t
+  | .setTitle t => pf.setTitle t
+  | .requestPaste => pure ()
+  -- the jobs' handlers arrive with the features that need them (file tree, zoom, rename)
+  | .io _ => pure ()
+  return sh
+
+/-- Run the reducer's commands in order; stops at `.quit`. `requestPaste` reads the
+platform clipboard and feeds it back through `update` as a bracketed paste. -/
+def runCmds (hooks : Hooks) (pf : Platform) (sh : Shell) (cmds : Array Cmd) : IO Shell := do
+  let mut sh := sh
+  for cmd in cmds do
+    if sh.quit then break
+    match cmd with
+    | .requestPaste =>
+      if let some t ← pf.getClipboard then
+        let (st, cs) := update sh.st (.key (.paste t))
+        sh := { sh with st }
+        for c in cs do
+          unless sh.quit do sh ← runCmd hooks pf sh c
+    | c => sh ← runCmd hooks pf sh c
+  return sh
+
+/-- Fill in `Mouse.clicks` for a press from the previous press's time and cell. -/
+def stampClicks (sh : Shell) (now : Nat) (m : Mouse) : Shell × Mouse :=
+  if m.kind != .press then (sh, m) else
+  let n := match sh.lastClick with
+    | some (t, c, r, k) =>
+      if now ≤ t + multiClickMs && c == m.col && r == m.row && k < 3 then k + 1 else 1
+    | none => 1
+  ({ sh with lastClick := some (now, m.col, m.row, n) }, { m with clicks := n })
+
+/-- Feed one tick's events through the reducer and run their commands: a `.tick` with the
+shell clock first, then `evs`. Stops at quit (`sh.quit`). -/
+def applyEvents (hooks : Hooks) (pf : Platform) (sh : Shell) (evs : Array Event) : IO Shell := do
+  let now ← IO.monoMsNow
+  let mut sh := sh
+  for e in #[Event.tick now] ++ evs do
+    let e ← match e with
+      | .mouse m =>
+        let (sh', m') := stampClicks sh now m
+        sh := sh'
+        pure (Event.mouse m')
+      | e => pure e
+    match e with
+    | .tick _ => pure ()
+    | .resize .. => sh := { sh with prev := none, needFrame := true }
+    | _ => sh := { sh with needFrame := true }
+    let (st, cmds) := update sh.st e
+    sh ← runCmds hooks pf { sh with st } cmds
+    if sh.quit then break
+  return sh
+
+/-- After a tick's events: tell the engine about an edit (and refresh the crash-recovery
+copy), then poll the hooks, at most every `pollMs` (0 = every tick). -/
+def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) : IO Shell := do
+  let mut sh := sh
+  if sh.changed then
     hooks.onDocChanged sh.st
     -- what the crash handler writes if the process dies before the next save
     -- (`IDEIL_RECOVERY=off`: the test harness, which kills apps on repo fixtures)
     if sh.st.dirty && (← IO.getEnv "IDEIL_RECOVERY") != some "off" then
-      Raw.setRecovery (recoveryPath sh.st.doc.path).toString (diskText sh.st)
-  for u in ← hooks.poll sh.st do
-    sh := { sh with st := sh.st.applyEngineUpdate u }
-    needFrame := true
-  if needFrame then
-    let scr := render sh.st cols rows
-    Ansi.write out (Ansi.frame sh.prev scr)
-    sh := { sh with prev := some scr }
-  return some sh
+      pf.setRecovery (recoveryPath sh.st.doc.path).toString (diskText sh.st)
+    sh := { sh with changed := false }
+  let now ← IO.monoMsNow
+  if pollMs == 0 || now ≥ sh.lastPoll + pollMs then
+    sh := { sh with lastPoll := now }
+    for u in ← hooks.poll sh.st do
+      sh := { sh with st := sh.st.applyEngineUpdate u, needFrame := true }
+  return sh
 
-/-- Tick until quit. A `repeat` loop, so a long session does not grow the stack. -/
-private def loop (hooks : Hooks) (stdin out : IO.FS.Stream) (sh : Shell) : IO Unit := do
-  let mut sh := sh
+/-- One iteration of a shell: read, `applyEvents`, `afterTick`, present. `none` on quit. -/
+def tickOnce (hooks : Hooks) (pf : Platform) (readInput : Shell → IO (Array Event))
+    (present : Shell → IO Shell) (pollMs : Nat) (sh : Shell) : IO (Option Shell) := do
+  let sh ← applyEvents hooks pf sh (← readInput sh)
+  if sh.quit then return none
+  let sh ← afterTick hooks pf sh pollMs
+  return some (← present sh)
+
+/-- Iterate `tickOnce` until quit. A `repeat` loop, so a long session does not grow the stack. -/
+def runWith (hooks : Hooks) (pf : Platform) (initial : State) (readInput : Shell → IO (Array Event))
+    (present : Shell → IO Shell) (pollMs : Nat := 0) : IO Unit := do
+  let mut sh : Shell := { st := initial }
   repeat
-    match ← step hooks stdin out sh with
+    match ← tickOnce hooks pf readInput present pollMs sh with
     | some sh' => sh := sh'
     | none => break
+
+/-- The terminal's platform: OSC 52 clipboard writes, OSC 2 title, the recovery shim.
+The clipboard is never read: a paste arrives as bracketed paste. -/
+def tuiPlatform (out : IO.FS.Stream) : Platform where
+  setClipboard t := Ansi.write out (Ansi.osc52 t)
+  setTitle t := Ansi.write out (Ansi.osc2 t)
+  setRecovery p t := Raw.setRecovery p t
 
 /-- Run the editor on `path` until the user quits. -/
 def run (path : System.FilePath) (hooks : Hooks := {}) (startMsg : String := "") : IO UInt32 := do
   let (doc, buf) ← Document.load path
   let message ← openMessage doc startMsg
   let noAlt := (← IO.getEnv "IDEIL_NO_ALT_SCREEN") == some "1"
-  let stdin ← IO.getStdin
+  let mouse := (← IO.getEnv "IDEIL_NO_MOUSE") != some "1"
   let out ← IO.getStdout
   let (cols, rows) ← termSize
   let st : State := ({ buf, doc, cols, rows, message } : State).ensureVisible
   hooks.onOpen st
   Raw.enableRaw
   try
-    Ansi.write out ((if noAlt then "" else Ansi.altScreenOn) ++ Ansi.pasteOn)
-    loop hooks stdin out { st }
+    Ansi.write out ((if noAlt then "" else Ansi.altScreenOn) ++ Ansi.pasteOn ++
+      (if mouse then Ansi.mouseOn ++ Ansi.focusOn else ""))
+    let dec ← IO.mkRef ({} : Input.Decoder)
+    let readInput (sh : Shell) : IO (Array Event) := do
+      let (cols, rows) ← termSize
+      let resize := if cols != sh.st.cols || rows != sh.st.rows then #[Event.resize cols rows] else #[]
+      -- one read(2) on fd 0, not the stream's fread: fread keeps reading until its buffer is
+      -- full or the 100 ms VTIME timeout hits, so every keystroke waited a whole tick (QA2-04)
+      let chunk ← Ideil.Rt.IO.Fd.readSome ⟨0⟩ 4096
+      let evs ← dec.modifyGet fun d => let (d', es) := d.feedEvents chunk; (es, d')
+      return resize ++ evs
+    let present (sh : Shell) : IO Shell := do
+      let mut sh := sh
+      -- any SIGWINCH forces a full repaint, even when the size ended up unchanged (QA1-12)
+      if ← Raw.winched then sh := { sh with prev := none }
+      if sh.needFrame || sh.prev.isNone then
+        let scr := render sh.st sh.st.cols sh.st.rows
+        Ansi.write out (Ansi.frame sh.prev scr)
+        sh := { sh with prev := some scr, needFrame := false }
+      return sh
+    runWith hooks (tuiPlatform out) st readInput present
   finally
     let (_, r) ← termSize
     let tail := if noAlt then Ansi.cup (r - 1) 0 ++ "\r\n" else Ansi.altScreenOff
-    Ansi.write out (Ansi.sgr0 ++ Ansi.pasteOff ++ Ansi.cursorShow ++ tail)
+    Ansi.write out (Ansi.sgr0 ++ (if mouse then Ansi.focusOff ++ Ansi.mouseOff else "") ++ Ansi.pasteOff ++ Ansi.cursorShow ++ tail)
     Raw.disableRaw
     -- after the terminal is restored: engine shutdown may take a moment
     try hooks.onQuit catch _ => pure ()

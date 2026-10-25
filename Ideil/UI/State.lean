@@ -2,6 +2,8 @@ import Ideil.Core.Buffer
 import Ideil.Core.Undo
 import Ideil.Core.Document
 import Ideil.UI.BuildPanel
+import Ideil.UI.AppMsg
+import Ideil.Term.Input
 
 /-!
 # Editor state
@@ -27,6 +29,17 @@ structure Diag where
   message : String
 deriving Repr, BEq, Inhabited
 
+/-- Asynchronous shell jobs (`Cmd.io`); answers come back as `Event.app`.
+Nothing produces them yet (WP-A defines the vocabulary; the shell ignores them). -/
+inductive AppJob where
+  | listDir (path : System.FilePath)
+  | scanWorkspace (root : System.FilePath)
+  | writeRecovery
+  | removeRecovery
+  | setFontSize (px : Nat)
+  | rename (pos : Pos) (name : String)
+deriving Repr, BEq, Inhabited
+
 /-- What the reducer asks the IO shell to do. -/
 inductive Cmd where
   | save
@@ -39,6 +52,14 @@ inductive Cmd where
   | restartEngine
   /-- Ctrl-B: run `lake build` in the workspace root (WP-05). -/
   | build
+  /-- Put text on the platform clipboard (TUI: OSC 52). -/
+  | setClipboard (text : String)
+  /-- Ask the shell for the platform clipboard; it comes back as a `.paste` key. -/
+  | requestPaste
+  /-- Window / terminal title (TUI: OSC 2). -/
+  | setTitle (title : String)
+  /-- An asynchronous shell job. -/
+  | io (job : AppJob)
 deriving Repr, BEq, Inhabited
 
 inductive Mode where
@@ -84,6 +105,8 @@ structure State where
   build : BuildPanel := {}
   /-- The last Ctrl-S found the file changed on disk; the next Ctrl-S overwrites it. -/
   overwriteArmed : Bool := false
+  /-- Shell clock (`Event.tick`), in ms. -/
+  nowMs : Nat := 0
 deriving Inhabited
 
 namespace State
