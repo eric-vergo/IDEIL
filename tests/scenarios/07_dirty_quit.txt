@@ -1,0 +1,21 @@
+# Ctrl-Q on a dirty buffer asks first; Esc cancels; a second Ctrl-Q quits without saving.
+copy $FIXTURES/ok.lean $TMP/q.lean
+open $TMP/q.lean
+type x
+expect q\.lean\*
+key C-q
+expect Unsaved changes\. Ctrl-Q again to quit, Esc to cancel
+key Esc
+expect_not Unsaved changes
+assert_alive
+key C-q
+expect Unsaved changes
+key C-q
+wait_exit 0
+# the file on disk is untouched
+open $TMP/q.lean
+expect_row 0 ^   1  theorem t \(p q
+expect_not q\.lean\*
+# a clean buffer quits at once
+key C-q
+wait_exit 0

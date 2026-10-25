@@ -1,0 +1,23 @@
+# Undo/redo across typing, Enter and Backspace; redo is cleared by a new edit.
+open $TMP/u.lean
+type ab<Enter>cd
+expect Ln 2, Col 3
+key BS
+expect Ln 2, Col 2
+key C-z
+expect Ln 2, Col 3
+expect_row 1 ^   2  cd$
+key C-z C-z C-z
+expect Ln 1, Col 3
+expect_row 0 ^   1  ab$
+expect_row 1 ^\s*$
+key C-y C-y
+expect Ln 2, Col 2
+expect_row 1 ^   2  c$
+# new edit drops the redo future
+type X
+expect_row 1 ^   2  cX$
+key C-y
+expect_row 1 ^   2  cX$
+key C-s
+assert_file $TMP/u.lean ab\ncX\n
