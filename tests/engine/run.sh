@@ -93,5 +93,29 @@ else
   fail=$((fail+1)); echo "FAIL dead-server handling: exit $rc"; sed 's/^/    /' "$out/crash.err"
 fi
 
+# WP-05: imports of a Lake package resolve in both engines (tests/fixtures/lakeproj).
+# `lake build` exits 1 there on purpose (Lakeproj/Bad.lean), but A and B get built.
+proj="$root/tests/fixtures/lakeproj"
+(cd "$proj" && lake build >"$out/lakeproj-build.log" 2>&1)
+expect_proj() { # name expected-substring-or-empty actual-file
+  if { [ -z "$2" ] && [ ! -s "$3" ]; } || { [ -n "$2" ] && grep -qF -- "$2" "$3"; }; then
+    pass=$((pass+1))
+  else
+    fail=$((fail+1)); echo "FAIL $1 (want ${2:-no output})"; sed 's/^/    /' "$3" "$3.err" 2>/dev/null
+  fi
+}
+for e in embedded external; do
+  run_one "$e" diags "" "$proj/Lakeproj/B.lean" "$out/lakeproj-B.diags.$e"
+  expect_proj "lakeproj B.diags [$e]" "" "$out/lakeproj-B.diags.$e"
+  run_one "$e" goals "8:3" "$proj/Lakeproj/B.lean" "$out/lakeproj-B.goals.$e"
+  expect_proj "lakeproj B.goals@8:3 [$e]" "⊢ m + m = 2 * m" "$out/lakeproj-B.goals.$e"
+  run_one "$e" diags "" "$proj/Lakeproj/Bad.lean" "$out/lakeproj-Bad.diags.$e"
+  expect_proj "lakeproj Bad.diags [$e]" "6:9-6:20 error: Unknown identifier" "$out/lakeproj-Bad.diags.$e"
+done
+# control: the same file outside the package cannot import Lakeproj.A
+mkdir -p "$out/noproj"; cp "$proj/Lakeproj/B.lean" "$out/noproj/B.lean"
+"$bin" --engine embedded --timeout 60000 --diags "$out/noproj/B.lean" >"$out/noproj.diags" 2>&1
+expect_proj "B.lean outside the package [embedded]" "error" "$out/noproj.diags"
+
 echo "engine tests: $pass passed, $fail failed"
 [ $fail -eq 0 ]

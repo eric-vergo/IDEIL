@@ -2,6 +2,8 @@ import Ideil.Engine
 import Ideil.UI.App
 import Ideil.Kernel.Verify
 import Ideil.Kernel.Route
+import Ideil.Project.Engines
+import Ideil.Project.Build
 
 /-!
 # Engine bridge
@@ -40,6 +42,18 @@ last goals request (see `docs/decisions/WP-03-hooks.md`).
   starts (at most one) background replay of the version's commands through
   lean4lean (`Ideil.Kernel.Route`). Its errors are appended to the engine's
   diagnostics; a result for an outdated op epoch is dropped.
+
+## Lake projects (WP-05)
+
+`createEngine` goes through `Ideil.Project.createExternal`/`createEmbedded`
+(workspace root as cwd and the project's toolchain for the external server;
+Lake's search path for the embedded engine). Its `ProjectInfo` lands in
+`Shared.project`; `poll` shows the warning once and appends a foreign
+toolchain tag to the engine label. Ctrl-B (`onBuild`) starts `lake build` in
+the root (`Ideil.Project.Build`, background tasks); `poll` turns the run's
+output into `EngineUpdate.build` while it changes. When a build finishes and
+the open file had a setup warning or an import error, the engine restarts so
+the fresh `.olean`s are imported.
 -/
 
 namespace Ideil.UI
@@ -86,20 +100,16 @@ def absolutize (p : System.FilePath) : IO System.FilePath := do
   if p.isAbsolute then return p
   return (← IO.currentDir) / p
 
-/--
-Working directory of the external engine. **WP-05 hook**: Lake project
-detection goes here (walk up from the file to the nearest `lakefile.*` /
-`lake-manifest.json` and return that root). The embedded engine's search path
-is set by `Ideil.Engine.Embedded.initProcess` (sysroot only).
--/
-def engineCwd (path : System.FilePath) : IO System.FilePath := do
-  let abs ← absolutize path
-  return abs.parent.getD (← IO.currentDir)
+/-- Working directory of the external engine: the Lake workspace root
+(WP-05), else the file's directory. -/
+def engineCwd (path : System.FilePath) : IO System.FilePath :=
+  Project.engineCwd path
 
-def createEngine (cfg : Config) (path : System.FilePath) : IO Engine.Engine := do
+/-- Create the engine for `path`, Lake-project aware (WP-05). -/
+def createEngine (cfg : Config) (path : System.FilePath) : IO (Engine.Engine × Project.ProjectInfo) := do
   match cfg.kind with
-  | .embedded => Engine.Embedded.create (skipKernelTC := cfg.kernel.skipsCpp)
-  | .external => Engine.External.create (cwd := some (← engineCwd path))
+  | .embedded => Project.createEmbedded path (skipKernelTC := cfg.kernel.skipsCpp)
+  | .external => Project.createExternal path
 
 def convertDiag (d : Engine.Diagnostic) : Diag where
   start := ⟨d.range.start.line, d.range.start.col⟩
@@ -141,6 +151,10 @@ structure Shared where
   routeBusy : IO.Ref Bool
   /-- Last finished lean4lean replay, with the op epoch it ran at. -/
   routeAnswer : IO.Ref (Option (Nat × Kernel.Route.Outcome))
+  /-- Set by `createEngine` (WP-05). -/
+  project : IO.Ref (Option Project.ProjectInfo)
+  /-- Current or last `lake build` (WP-05). -/
+  build : IO.Ref (Option Project.Run)
 
 /-- State only touched by the UI thread. -/
 structure Local where
@@ -169,6 +183,12 @@ structure Local where
   /-- lean4lean errors for the current version, shown with the engine's diagnostics. -/
   kernelDiags : Array Engine.Diagnostic := #[]
   kernelLabelSent : Bool := false
+  /-- WP-05: project info shown (warning message, toolchain tag). -/
+  projectShown : Bool := false
+  toolchainTag : String := ""
+  projectWarning : Bool := false
+  /-- WP-05: last build output sent (line count, finished, elapsed tenths). -/
+  buildSent : Option (Nat × Bool × Nat) := none
 
 structure Bridge where
   cfg : Config
@@ -199,7 +219,8 @@ def openOp (br : Bridge) (text : String) : Option Engine.Engine → IO Unit := f
   let eng ← match eng? with
     | some e => pure e
     | none =>
-      let e ← createEngine br.cfg br.path
+      let (e, info) ← createEngine br.cfg br.path
+      br.sh.project.set (some info)
       br.sh.engine.set (some e)
       pure e
   eng.openDoc (← absolutize br.path) text
@@ -215,7 +236,9 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     checkBusy := ← IO.mkRef false
     checkAnswer := ← IO.mkRef none
     routeBusy := ← IO.mkRef false
-    routeAnswer := ← IO.mkRef none }
+    routeAnswer := ← IO.mkRef none
+    project := ← IO.mkRef none
+    build := ← IO.mkRef none }
   return { cfg, path, sh, loc := ← IO.mkRef {} }
 
 def onOpen (br : Bridge) (s : State) : IO Unit := do
@@ -272,6 +295,53 @@ def kernelDiag (e : Kernel.Route.KernelError) : Engine.Diagnostic where
   range := ⟨⟨e.line, 0⟩, ⟨e.line + 1, 0⟩⟩
   severity := .error
   message := e.message
+
+/-- Ctrl-B (WP-05): start `lake build` in the workspace root. Only spawns the
+process; output is collected by background tasks and read in `poll`. -/
+def onBuild (br : Bridge) (s : State) : IO Unit := do
+  if let some r ← br.sh.build.get then
+    if ← r.running then return
+  match ← Project.find? br.path with
+  | none =>
+    br.sh.build.set none
+    br.loc.modify fun l => { l with buildSent := none }
+    -- a one-line explanation through the panel itself
+    let r : Project.Run := {
+      root := ← Project.fileDir br.path
+      lines := ← IO.mkRef #[s!"{s.doc.displayName} is not in a Lake project (no lakefile.lean/lakefile.toml above it)"]
+      exitCode := ← IO.mkRef (some 1), startMs := ← IO.monoMsNow, endMs := ← IO.mkRef (← IO.monoMsNow) }
+    br.sh.build.set (some r)
+  | some ws =>
+    let r ← Project.start ws
+    if s.dirty then r.lines.modify (·.push "(unsaved changes in the editor are not built; Ctrl-S first)")
+    br.sh.build.set (some r)
+    br.loc.modify fun l => { l with buildSent := none }
+
+private def sameFile (a b : System.FilePath) : IO Bool := do
+  let ra ← try IO.FS.realPath a catch _ => pure a
+  let rb ← try IO.FS.realPath b catch _ => pure b
+  if ra == rb then return true
+  -- macOS file systems are usually case-insensitive (tests/ vs Tests/)
+  return System.Platform.isOSX && ra.toString.toLower == rb.toString.toLower
+
+/-- Build output as panel data, entries resolved against the open file. -/
+def buildData (br : Bridge) (r : Project.Run) (snap : Project.Snapshot) : IO BuildData := do
+  let me ← absolutize br.path
+  let mut entries := #[]
+  for e in Project.parseOutput snap.lines do
+    let f : System.FilePath := e.file
+    let f := if f.isAbsolute then f else r.root / f
+    entries := entries.push {
+      label := s!"{e.file}:{e.line}:{e.col}", line := e.line, col := e.col,
+      isError := e.isError, inOpenFile := ← sameFile f me, outLine := e.outLine : BuildEntry }
+  let secs (ms : Nat) : String := s!"{ms / 1000}.{(ms % 1000) / 100} s"
+  let nErr := (entries.filter (·.isError)).size
+  let summary := match snap.exitCode? with
+    | none => s!"running {secs snap.elapsedMs}"
+    | some c =>
+      let errs := if nErr == 1 then "1 error" else s!"{nErr} errors"
+      s!"exit {c} in {secs snap.elapsedMs}, {errs}"
+  return { lines := snap.lines, entries, running := snap.exitCode?.isNone, summary }
 
 def onRestart (br : Bridge) (_s : State) : IO Unit := do
   let now ← IO.monoMsNow
@@ -351,7 +421,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       let hint := if auto then " (restarting in 1 s)" else " (Ctrl-R restarts)"
       out := { out with message := some s!"engine error: {firstLine e}{hint}" }
   let mark := if err.isSome then "✗" else if busy then "⟳" else "✓"
-  let label := s!"{cfg.kind.name} {mark}"
+  let label := s!"{cfg.kind.name} {mark}{loc.toolchainTag}"
   if label != loc.label then
     loc := { loc with label }
     out := { out with engineLabel := some label }
@@ -390,6 +460,28 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       out := { out with kernelLabel := some o.label,
                         diagnostics := some ((loc.lastDiags ++ loc.kernelDiags).map convertDiag) }
   loc := { loc with wasBusy := busy }
+  -- 4c. Lake project (WP-05): warning, toolchain tag, build output
+  if !loc.projectShown then
+    if let some info ← br.sh.project.get then
+      loc := { loc with projectShown := true, projectWarning := info.warning?.isSome,
+                        toolchainTag := (info.toolchainTag?.map (" [" ++ · ++ "]")).getD "" }
+      if let some w := info.warning? then
+        if out.message.isNone then out := { out with message := some s!"project: {w}" }
+  if let some r ← br.sh.build.get then
+    let snap ← r.snapshot
+    let done := snap.exitCode?.isSome
+    let key := (snap.lines.size, done, snap.elapsedMs / 100)
+    if loc.buildSent != some key then
+      let firstDone := done && !((loc.buildSent.map (·.2.1)).getD false)
+      loc := { loc with buildSent := some key }
+      let d ← buildData br r snap
+      out := { out with build := some d }
+      if firstDone then
+        if out.message.isNone then out := { out with message := some s!"Build: {d.summary}" }
+        Project.invalidate r.root
+        let importErr := loc.lastDiags.any fun d => d.severity == .error && d.range.start.line == 0
+        if (loc.projectWarning || importErr) && eng?.isSome && loc.restartAt.isNone then
+          loc := { loc with projectWarning := false, restartAt := some now }
   -- 5. goals: accept a fresh answer, then ask again if the key moved
   let key := (s.buf.cur, ← br.sh.opEpoch.get)
   if let some (id, g) ← br.sh.goalsAnswer.swap none then
@@ -403,7 +495,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       startGoals br eng id s.buf.cur
   br.loc.set loc
   let empty := out.engineLabel.isNone && out.diagnostics.isNone && out.goalsText.isNone &&
-    out.message.isNone && out.kernelLabel.isNone && out.checkLabel.isNone
+    out.message.isNone && out.kernelLabel.isNone && out.checkLabel.isNone && out.build.isNone
   return if empty then #[] else #[out]
 
 def hooks (br : Bridge) : Hooks where
@@ -412,6 +504,7 @@ def hooks (br : Bridge) : Hooks where
   onDocChanged := onDocChanged br
   onSaved := onSaved br
   onRestart := onRestart br
+  onBuild := onBuild br
   onQuit := onQuit br
 
 end EngineBridge

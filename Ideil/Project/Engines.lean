@@ -1,0 +1,81 @@
+import Ideil.Engine
+import Ideil.Project.Setup
+
+/-!
+# Project-aware engine creation (WP-05)
+
+Shared by the UI (`Ideil.UI.EngineBridge.createEngine`) and the `ideil-engine`
+CLI so both resolve a Lake package's imports the same way:
+
+* **external**: `lean --server` runs with `cwd :=` the workspace root; when the
+  project's `lean-toolchain` is not IDEIL's 4.35.0 it is spawned from that
+  toolchain by full path (`Ideil.Project.toolchainBin?`). The server's file
+  worker then runs `lake setup-file` itself.
+* **embedded**: `Ideil.Project.searchPath` (Lake subprocess, cached) gives the
+  `.olean` roots, passed as `Embedded.create (searchPath := …)`; the sysroot
+  stays on the path.
+
+A file outside any workspace gets today's behaviour (external: the file's
+directory and `lean` from PATH; embedded: the sysroot only).
+-/
+
+namespace Ideil.Project
+
+/-- What the UI shows about the project (status bar / message line). -/
+structure ProjectInfo where
+  ws? : Option Workspace := none
+  /-- Toolchain tag for the status bar when it is not IDEIL's, e.g. `v4.36.0`. -/
+  toolchainTag? : Option String := none
+  /-- One-line problem for the message line (not built, setup failed, …). -/
+  warning? : Option String := none
+  deriving Inhabited
+
+def fileDir (file : System.FilePath) : IO System.FilePath := do
+  let abs ← absolutize file
+  return abs.parent.getD (← IO.currentDir)
+
+/-- Working directory for the external engine: the workspace root, else the file's directory. -/
+def engineCwd (file : System.FilePath) : IO System.FilePath := do
+  match ← find? file with
+  | some ws => return ws.root
+  | none => fileDir file
+
+def createExternal (file : System.FilePath) (goalTimeoutMs : Nat := 5000) :
+    IO (Engine.Engine × ProjectInfo) := do
+  match ← find? file with
+  | none =>
+    return (← Engine.External.create (cwd := some (← fileDir file)) (goalTimeoutMs := goalTimeoutMs), {})
+  | some ws =>
+    let installed ← toolchainBin? ws
+    -- IDEIL's own toolchain: `lean` from PATH, as outside a project (with elan
+    -- the proxy honours `lean-toolchain` because cwd is the root; scripts/env.sh
+    -- puts the real 4.35.0 bin first). Another toolchain: its binary by full
+    -- path, so neither PATH order nor elan's default can pick the wrong one.
+    let lean : String ← match ws.foreignToolchain?, installed with
+      | some _, some bin => pure (bin / "lean").toString
+      | some _, none => pure ((← Lean.findSysroot) / "bin" / "lean").toString
+      | none, _ => pure "lean"
+    let tag := ws.foreignToolchain?.map Workspace.shortToolchain
+    let warning? := match ws.toolchain?, installed with
+      | some t, none => some s!"toolchain {t} not installed; using {ideilToolchain}"
+      | _, _ => none
+    let eng ← Engine.External.create (cwd := some ws.root) (goalTimeoutMs := goalTimeoutMs)
+      (leanCmd := lean)
+    return (eng, { ws? := some ws, toolchainTag? := tag, warning? })
+
+def createEmbedded (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
+    (skipKernelTC : Bool := false) : IO (Engine.Engine × ProjectInfo) := do
+  match ← find? file with
+  | none => return (← Engine.Embedded.create goalTimeoutMs skipKernelTC, {})
+  | some ws =>
+    let r ← searchPath ws file
+    let tag := ws.foreignToolchain?.map Workspace.shortToolchain
+    -- oleans of another toolchain cannot be imported by this process
+    let warning? := match ws.foreignToolchain? with
+      | some t => some s!"project toolchain {t} differs from {ideilToolchain}: use --engine external"
+      | none => r.warning?
+    let eng ← Engine.Embedded.create goalTimeoutMs skipKernelTC (searchPath := r.searchPath)
+      (dynlibs := r.dynlibs)
+    return (eng, { ws? := some ws, toolchainTag? := tag, warning? })
+
+end Ideil.Project

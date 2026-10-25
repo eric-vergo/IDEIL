@@ -62,6 +62,8 @@ structure State where
   goalTimeoutMs : Nat
   cwd : Option System.FilePath
   serverArgs : Array String
+  /-- The `lean` executable (WP-05: a Lake project's toolchain, by full path). -/
+  leanCmd : String := "lean"
 
 def send (st : State) (msg : JsonRpc.Message) : IO Unit := do
   let some c ← st.conn.get | return
@@ -185,7 +187,7 @@ def spawn (st : State) : IO Unit := do
   let gen ← st.genCounter.modifyGet fun g => (g + 1, g + 1)
   let child ← IO.Process.spawn {
     toStdioConfig := stdioCfg
-    cmd := "lean"
+    cmd := st.leanCmd
     args := #["--server"] ++ st.serverArgs
     cwd := st.cwd
   }
@@ -260,10 +262,13 @@ def shutdown (st : State) : IO Unit := do
 /--
 `cwd`: working directory of the server. The server runs `lake setup-file` when
 it finds a Lake project there, so pass the project root (or a directory without
-a lakefile for standalone files).
+a lakefile for standalone files). `leanCmd`: the `lean` to spawn; inside a
+Lake project the full path of the project's toolchain (see
+`Ideil.Project.binDir`), so its `lean-toolchain` is honoured without elan's
+default.
 -/
 def create (cwd : Option System.FilePath := none) (serverArgs : Array String := #[])
-    (goalTimeoutMs : Nat := 5000) : IO Engine := do
+    (goalTimeoutMs : Nat := 5000) (leanCmd : String := "lean") : IO Engine := do
   let st : State := {
     conn := ← IO.mkRef none
     genCounter := ← IO.mkRef 0
@@ -278,7 +283,7 @@ def create (cwd : Option System.FilePath := none) (serverArgs : Array String := 
     progressLine := ← IO.mkRef none
     lastError := ← IO.mkRef none
     stderrTail := ← IO.mkRef #[]
-    goalTimeoutMs, cwd, serverArgs
+    goalTimeoutMs, cwd, serverArgs, leanCmd
   }
   spawn st
   return {

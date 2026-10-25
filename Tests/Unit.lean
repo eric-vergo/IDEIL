@@ -1,6 +1,8 @@
 import Ideil.UI.Update
 import Ideil.UI.View
 import Ideil.Term.Ansi
+import Ideil.Project.Build
+import Ideil.Project.Setup
 
 /-! Reducer, decoder and view unit tests. Run: `lake exe ideil-test`. -/
 
@@ -108,6 +110,28 @@ def main : IO UInt32 := do
   check r "diff empty" (Screen.diff scr scr).isEmpty
   let scr2 := scr.set 5 10 { ch := 'Z' }
   check r "diff one" ((Screen.diff scr scr2).size == 1)
+  -- WP-05: build output parsing, setup-file JSON, build panel keys
+  let pl := Ideil.Project.parseLocation 0
+  check r "lake error line" ((pl "error: Lakeproj/Bad.lean:6:8: Unknown identifier `x`").map
+    (fun e => (e.file, e.line, e.col, e.isError)) == some ("Lakeproj/Bad.lean", 6, 8, true))
+  check r "lean error line" ((pl "./A b/C.lean:12:0: error: oops").isNone &&
+    (pl "/abs/C.lean:12:0: error: oops").map (·.line) == some 12)
+  check r "warning line" ((pl "warning: X.lean:1:2: unused").map (·.isError) == some false)
+  check r "not a location" ((pl "✔ [2/5] Built Lakeproj.A (168ms)").isNone && (pl "error: build failed").isNone)
+  let sf := "info: x\n{\"dynlibs\":[],\"importArts\":{\"Lakeproj.A\":[[\"/p/.lake/build/lib/lean/Lakeproj/A.olean\"]]},\"name\":\"Lakeproj.B\"}"
+  check r "setup-file json" ((Ideil.Project.parseSetupFile sf).toOption.map (·.searchPath) ==
+    some #[("/p/.lake/build/lib/lean" : System.FilePath)])
+  check r "ctrl-b" ((feed s0 [.ctrl 'b']).2 == #[Cmd.build])
+  let ent : BuildEntry := { label := "B.lean:2:1", line := 2, col := 1, isError := true,
+                            inOpenFile := true, outLine := 1 }
+  let sb := ({ typeStr s0 "a" with rows := 24 } : State).applyEngineUpdate
+    { build := some { lines := #["$ lake build", "error: B.lean:2:1: x"], entries := #[ent] } }
+  let sb := (feed sb [.enter, .char 'b', .char 'c']).1
+  check r "panel shrinks editor" (sb.build.visible && sb.editorRows == 22 - 8)
+  let (sj, _) := feed { sb with buf := sb.buf.setCursor ⟨0, 0⟩ } [.ctrl 'e']
+  check r "ctrl-e jumps" (sj.buf.cur == ⟨1, 1⟩ && sj.build.sel == some 0)
+  let (sh, _) := feed sj [.esc]
+  check r "esc hides panel" (!sh.build.visible && sh.editorRows == 22)
   let res ← r.get
   IO.println s!"unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1
