@@ -25,6 +25,8 @@ fi
 mkdir -p "$HERE/vendor"
 if [ ! -d "$HERE/vendor/lean4lean" ]; then
   git clone --quiet https://github.com/digama0/lean4lean.git "$HERE/vendor/lean4lean"
+  # the patch is made against this commit (WP-07)
+  git -C "$HERE/vendor/lean4lean" checkout --quiet 67f63b0c818920dfaed2ad07ccff187a6a8fe1e3
   if [ -f "$HERE/vendor/patches/lean4lean.patch" ]; then
     (cd "$HERE/vendor/lean4lean" && git apply "$HERE/vendor/patches/lean4lean.patch")
   fi
