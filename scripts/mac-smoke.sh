@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# IDEIL morning smoke test on the Mac (PLAN.md "Verification (end-to-end)" item 8), one command
+# for a human:
+#
+#   bash scripts/mac-smoke.sh
+#
+# Steps, each timed: environment check (elan, Lean 4.35.0, node, python deps, Homebrew LLVM,
+# raylib), `lake build --wfail`, the TUI for 3 s under the harness (prints its status bar),
+# native-test/run.sh (arm64 Mach-O objects vs Lean's C backend), rt-test/run.sh (Lean
+# allocator vs stock runtime), scripts/gui-smoke.sh (raylib window), and
+# scripts/mathlib-check.sh --reuse-preflight when /tmp/ideil-preflight-mathlib exists.
+# Ends with a PASS/FAIL/SKIP table. Exit code = number of FAILs.
+#
+# Full logs: $MAC_SMOKE_LOG (default /tmp/ideil-mac-smoke). mathlib-check rewrites
+# docs/qa/deps/shots/*.txt with fresh timings; if that directory was clean before the run it is
+# restored with `git checkout` afterwards (MAC_SMOKE_KEEP_SHOTS=1 keeps the new files).
+set -u
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT" || exit 99
+# shellcheck disable=SC1091
+source scripts/env.sh
+LOG="${MAC_SMOKE_LOG:-/tmp/ideil-mac-smoke}"
+mkdir -p "$LOG"
+H=(node "$ROOT/tests/harness/cli.mjs")
+ML_DIR=/tmp/ideil-preflight-mathlib
+
+NAMES=(); RESULTS=(); SECS=(); NOTES=()
+FAILS=0
+now() { python3 -c 'import time; print("%.1f" % time.time())' 2>/dev/null || date +%s; }
+record() {  # name result secs note
+  NAMES+=("$1"); RESULTS+=("$2"); SECS+=("$3"); NOTES+=("$4")
+  [ "$2" = FAIL ] && FAILS=$((FAILS + 1))
+  printf '   -> %s %s (%s s) %s\n' "$2" "$1" "$3" "$4"
+}
+elapsed() { python3 -c "import sys; print('%.1f' % (float(sys.argv[2]) - float(sys.argv[1])))" "$1" "$(now)" 2>/dev/null || echo "?"; }
+have() { command -v "$1" >/dev/null 2>&1; }
+section() { printf '\n== %s\n' "$*"; }
+
+# ------------------------------------------------------------------ 1. environment
+section "environment"
+t0=$(now); envbad=(); envwarn=()
+have elan && echo "   elan: $(elan --version 2>&1 | head -1)" || envbad+=("elan missing (curl https://elan.lean-lang.org/elan-init.sh -sSf | sh)")
+if have lean; then
+  v="$(lean --version 2>&1)"; echo "   lean: $v"
+  case "$v" in *"4.35.0"*) ;; *) envbad+=("lean is not 4.35.0 (elan toolchain install leanprover/lean4:v4.35.0)") ;; esac
+  pfx="$(lean --print-prefix 2>/dev/null)"
+  [ -x "$pfx/bin/con-leche" ] || envwarn+=("toolchain lacks bin/con-leche (check badge reads unavailable)")
+else envbad+=("lean not on PATH"); fi
+have lake || envbad+=("lake not on PATH")
+have node && echo "   node: $(node --version)" || envbad+=("node missing (brew install node@22)")
+if have python3; then
+  echo "   python3: $(python3 --version 2>&1)"
+  python3 -c "import pexpect, pyte" 2>/dev/null || envbad+=("python deps: pip3 install --user --break-system-packages pexpect pyte")
+else envbad+=("python3 missing"); fi
+[ -d tests/harness/node_modules/node-pty ] || envbad+=("harness deps: (cd tests/harness && npm install), or scripts/bootstrap.sh")
+NODE_PATH="$(npm root -g 2>/dev/null)" node -e "require('playwright')" 2>/dev/null || envwarn+=("playwright not resolvable (harness screenshots only; text dumps still work)")
+if have llvm-mc && have llvm-objdump; then echo "   llvm-mc: $(command -v llvm-mc)"
+else envbad+=("Homebrew LLVM missing (brew install llvm; scripts/env.sh adds /opt/homebrew/opt/llvm/bin)"); fi
+RAYLIB_PREFIX="${RAYLIB_PREFIX:-/opt/homebrew/opt/raylib}"
+[ -e "$RAYLIB_PREFIX/lib/libraylib.dylib" ] && echo "   raylib: $RAYLIB_PREFIX" || envbad+=("raylib missing at $RAYLIB_PREFIX (brew install raylib)")
+have timeout || have gtimeout || envwarn+=("no timeout/gtimeout (brew install coreutils); qa.sh runs unbounded")
+for w in "${envwarn[@]+"${envwarn[@]}"}"; do echo "   WARN $w"; done
+for b in "${envbad[@]+"${envbad[@]}"}"; do echo "   MISSING $b"; done
+if [ "${#envbad[@]}" -eq 0 ]; then record environment PASS "$(elapsed "$t0")" "${#envwarn[@]} warnings"
+else record environment FAIL "$(elapsed "$t0")" "${#envbad[@]} missing"; fi
+
+# ------------------------------------------------------------------ 2. build
+section "lake build --wfail"
+t0=$(now)
+if lake build --wfail >"$LOG/build.log" 2>&1 && lake build --wfail ideil-engine >>"$LOG/build.log" 2>&1; then
+  record "lake build --wfail" PASS "$(elapsed "$t0")" "$(grep 'Build completed' "$LOG/build.log" | head -1)"
+else
+  tail -20 "$LOG/build.log"
+  record "lake build --wfail" FAIL "$(elapsed "$t0")" "see $LOG/build.log"
+fi
+
+# ------------------------------------------------------------------ 3. TUI under the harness
+section "TUI for 3 s under the harness"
+t0=$(now)
+if [ -x .lake/build/bin/ideil ]; then
+  work="$(mktemp -d /tmp/ideil-smoke.XXXXXX)"
+  sed '/^#eval/d' tests/fixtures/ok.lean >"$work/ok.lean"   # no #eval: the embedded engine is used
+  "${H[@]}" start --cols 120 --rows 30 --no-browser --env IDEIL_RECOVERY=off -- \
+    ./.lake/build/bin/ideil "$work/ok.lean" >"$LOG/tui.log" 2>&1
+  sleep 3
+  "${H[@]}" text --plain >"$LOG/tui-screen.txt" 2>>"$LOG/tui.log"
+  "${H[@]}" status >>"$LOG/tui.log" 2>&1
+  bar="$(grep 'IDEIL  ' "$LOG/tui-screen.txt" | tail -1 | sed 's/[[:space:]]*$//')"
+  alive=1; grep -q '"exited": *{' "$LOG/tui.log" && alive=0
+  "${H[@]}" key C-q >/dev/null 2>&1; "${H[@]}" stop >/dev/null 2>&1
+  rm -rf "$work"
+  echo "   status bar: $bar"
+  if [ -n "$bar" ] && [ "$alive" = 1 ]; then
+    case "$bar" in *"✓"*) record "TUI 3 s (harness)" PASS "$(elapsed "$t0")" "engine idle (✓)" ;;
+                   *) record "TUI 3 s (harness)" PASS "$(elapsed "$t0")" "status bar drawn, engine not idle yet" ;; esac
+  else
+    cat "$LOG/tui-screen.txt" 2>/dev/null | tail -5
+    record "TUI 3 s (harness)" FAIL "$(elapsed "$t0")" "no status bar or app exited; see $LOG/tui.log"
+  fi
+else
+  record "TUI 3 s (harness)" FAIL "$(elapsed "$t0")" "no .lake/build/bin/ideil"
+fi
+
+# ------------------------------------------------------------------ 4-6. slices
+step() {  # name logfile command...; PASS on exit 0. TAIL: lines echoed; KEY: regex for the note
+  local name=$1 log=$2; shift 2
+  section "$name"
+  local t0; t0=$(now)
+  if "$@" >"$log" 2>&1; then rc=0; else rc=$?; fi
+  tail -"${TAIL:-4}" "$log" | sed 's/^/   /'
+  local note=""; [ -n "${KEY:-}" ] && note="$(grep -E "$KEY" "$log" | tail -1 | cut -c1-70)"
+  if [ "$rc" -eq 0 ]; then record "$name" PASS "$(elapsed "$t0")" "$note"
+  else record "$name" FAIL "$(elapsed "$t0")" "exit $rc; see $log"; fi
+}
+TAIL=3 KEY='^native: ' step "native-test (arm64 Mach-O)" "$LOG/native.log" bash native-test/run.sh
+TAIL=10 KEY='diff verdict' step "rt-test (Lean allocator)" "$LOG/rt.log" bash rt-test/run.sh
+TAIL=1 KEY='^gui-smoke' step "gui-smoke (raylib window)" "$LOG/gui.log" bash scripts/gui-smoke.sh
+
+# ------------------------------------------------------------------ 7. Mathlib
+if [ -d "$ML_DIR" ] && [ -f "$ML_DIR/lake-manifest.json" ]; then
+  clean=0; git diff --quiet -- docs/qa/deps 2>/dev/null && clean=1
+  TAIL=6 KEY='MATHLIB CHECK' step "mathlib-check --reuse-preflight" "$LOG/mathlib.log" \
+    bash scripts/mathlib-check.sh --reuse-preflight
+  if [ "$clean" = 1 ] && [ "${MAC_SMOKE_KEEP_SHOTS:-0}" != 1 ]; then
+    git checkout -- docs/qa/deps 2>/dev/null && echo "   (restored docs/qa/deps/shots; fresh dumps are in the log)"
+  fi
+else
+  section "mathlib-check --reuse-preflight"
+  echo "   $ML_DIR not found (it lives in /tmp and is gone after a reboot). Create it with"
+  echo "   scripts/preflight.sh (about 5 GB download, a few minutes), or run the fresh-project"
+  echo "   variant directly: bash scripts/mathlib-check.sh   (creates /tmp/ideil-mathlib-check)"
+  record "mathlib-check --reuse-preflight" SKIP 0 "no $ML_DIR"
+fi
+
+# ------------------------------------------------------------------ summary
+section "mac-smoke summary ($(date '+%Y-%m-%d %H:%M'), $(uname -m), logs in $LOG)"
+printf '| %-31s | %-6s | %7s | %s\n' step result seconds note
+printf '|%s|%s|%s|%s\n' "---------------------------------" "--------" "---------" "------"
+for i in "${!NAMES[@]}"; do
+  printf '| %-31s | %-6s | %7s | %s\n' "${NAMES[$i]}" "${RESULTS[$i]}" "${SECS[$i]}" "${NOTES[$i]}"
+done
+if [ "$FAILS" -eq 0 ]; then echo "MAC SMOKE PASS"; else echo "MAC SMOKE FAIL ($FAILS failed)"; fi
+exit "$FAILS"
