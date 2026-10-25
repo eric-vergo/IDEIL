@@ -1,4 +1,5 @@
 import Ideil.UI.State
+import Ideil.UI.KeyMap
 import Ideil.Term.Screen
 
 /-!
@@ -8,7 +9,7 @@ import Ideil.Term.Screen
 it (`Ideil.UI.Layout`), every style from `s.theme`:
 
 ```
-| sidebar | gutter(5) | marker(1) | text ...          | goals pane (40, Ctrl-G) |
+| sidebar | gutter(5) | marker(1) | text ...          | goals pane (40, F9) |
 |         |-- build panel ---------------------------------------------------- |
 | message line (diagnostic on cursor line, or transient message)               |
 | status bar                                                                    |
@@ -36,41 +37,8 @@ def Diag.covers (d : Diag) (line col : Nat) : Bool :=
   let p : Pos := ⟨line, col⟩
   decide (d.start ≤ p) && decide (p < stop)
 
-def helpLines : Array String := #[
-  "IDEIL keys",
-  "",
-  "Arrows, Home/End     move",
-  "PgUp/PgDn            page",
-  "Ctrl-Home/Ctrl-End   start/end of file",
-  "Enter / Tab          new line / two spaces",
-  "Backspace/Delete     delete",
-  "Ctrl-S               save",
-  "Ctrl-Q               quit",
-  "Ctrl-Z / Ctrl-Y      undo / redo",
-  "Ctrl-G               toggle goals pane",
-  "Ctrl-L / Ctrl-R      redraw / restart the engine",
-  "Ctrl-B               lake build (project root)",
-  "Ctrl-E / F8          next build error",
-  "F1 / Ctrl-H          toggle this help",
-  "",
-  "E / W / I            error / warning / info on the line",
-  "engine ✓ / ⟳ / ✗     idle / checking / failed",
-  "kernel / check       who type-checks; re-check on save",
-  "",
-  "Esc closes this help"]
-
-/-- Help for windows too small for `helpLines` (QA1-17): no blank lines, two
-keys per row, and the way out in the title. -/
-def helpLinesCompact : Array String := #[
-  "IDEIL keys (Esc closes)",
-  "Arrows Home End PgUp PgDn",
-  "Ctrl-Home/End  file start/end",
-  "Ctrl-S save    Ctrl-Q quit",
-  "Ctrl-Z undo    Ctrl-Y redo",
-  "Ctrl-L redraw  Ctrl-G goals",
-  "Ctrl-R restart the engine",
-  "Ctrl-B build   Ctrl-E next err",
-  "F1 / Ctrl-H    toggle help"]
+/-- The key reference (palette entry "Help: Key Reference"), generated from `KeyMap`. -/
+def helpLines : Array String := KeyMap.helpLines
 
 private def padLeft (s : String) (n : Nat) : String :=
   String.ofList (List.replicate (n - s.length) ' ') ++ s
@@ -244,18 +212,19 @@ def drawSidebar (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
 def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=
   s.build.draw scr l.panel.x l.panel.y l.panel.w l.panel.h s.theme
 
-private def drawHelp (scr : Screen) (th : Theme) (cols rows : Nat) : Screen := Id.run do
+/-- The key reference box: the title row stays, the body scrolls by `scroll` rows. -/
+private def drawHelp (scr : Screen) (th : Theme) (cols rows scroll : Nat) : Screen := Id.run do
   -- keep the status bar visible
   let rows := rows - 1
-  let width (ls : Array String) := ls.foldl (fun m l => max m l.length) 0 + 4
-  let helpLines := if helpLines.size + 2 ≤ rows && width helpLines ≤ cols then helpLines
-    else helpLinesCompact
-  let inner := helpLines.foldl (fun m l => max m l.length) 0 + 2
+  let inner := helpLines.foldl (fun m l => max m (listWidth l.toList)) 0 + 2
   let w := min (inner + 2) cols
   let h := min (helpLines.size + 2) rows
   let top := (rows - h) / 2
   let left := (cols - w) / 2
   let border : Style := th.helpBorder
+  let body := helpLines.size - 1
+  let shown := h - 3
+  let scroll := min scroll (body - min body shown)
   let mut scr := scr
   for r in [0:h] do
     scr := scr.fill (top + r) left w Cell.blank
@@ -265,8 +234,9 @@ private def drawHelp (scr : Screen) (th : Theme) (cols rows : Nat) : Screen := I
   for i in [0:h - 2] do
     scr := scr.set (top + 1 + i) left { ch := '|', style := border }
     scr := scr.set (top + 1 + i) (left + w - 1) { ch := '|', style := border }
+    let line := if i == 0 then helpLines.getD 0 "" else helpLines.getD (i + scroll) ""
     let st : Style := if i == 0 then { bold := true } else {}
-    scr := scr.putStr (top + 1 + i) (left + 2) (helpLines.getD i "") st (w - 4)
+    scr := scr.putStr (top + 1 + i) (left + 2) line st (w - 4)
   return scr
 
 /-- A box with a `+--+` border, cleared inside. -/
@@ -380,7 +350,7 @@ def render (s : State) (cols rows : Nat) : Screen := Id.run do
   scr := drawMessage scr s l
   scr := drawStatus scr s l
   if s.mode == .help then
-    scr := drawHelp scr s.theme cols rows
+    scr := drawHelp scr s.theme cols rows s.helpScroll
     return { scr with cursor := none }
   let p := s.buf.cur
   -- the editor cursor, unless the wheel scrolled it out of view
@@ -396,6 +366,8 @@ def render (s : State) (cols rows : Nat) : Screen := Id.run do
     let (scr', c) := drawPrompt scr s pr
     return { scr' with cursor := c }
   | some (.popup pp) => return { drawPopup scr s pp with cursor }
+  -- P1: the quick pick overlay hook
+  | some (.quickPick q) => let (scr', c) := q.drawCursor scr s.theme cols rows; return { scr' with cursor := c }
   | none => return { scr with cursor }
 
 end Ideil.UI

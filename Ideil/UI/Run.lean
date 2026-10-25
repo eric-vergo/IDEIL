@@ -1,0 +1,38 @@
+import Ideil.UI.RunCore
+
+/-!
+# `Command.run` (WP2-P1)
+
+`Command.run c s` asks each handler of `Command.handlers` in turn; the first that returns
+`some` wins, and a command nobody implements says "Not available yet: <title>".
+
+How a later package adds its commands, without touching `Commands.lean` or `RunCore.lean`:
+write `Ideil/<Area>/Run.lean` with `def handle : Command → State → Option (State × Array Cmd)`
+(matching only its own constructors, `| _ => none` for the rest), import it here, and add it to
+`handlers` (one line). Handlers earlier in the list take precedence, so a package that
+replaces a core behaviour (P4's `nextDiag`) goes before `RunCore.handle`.
+-/
+
+namespace Ideil.UI
+
+/-- A command handler: `none` when it does not implement the command. -/
+abbrev CommandHandler := Command → State → Option (State × Array Cmd)
+
+namespace Command
+
+/-- The handlers, highest precedence first. Later packages add theirs here. -/
+def handlers : List CommandHandler := [
+  RunCore.handle]
+
+/-- Run command `c`. -/
+def run (c : Command) (s : State) : State × Array Cmd :=
+  match handlers.findSome? (· c s) with
+  | some r => r
+  | none => ({ s with message := c.notAvailable }, #[])
+
+/-- Whether some handler implements `c` in state `s` (the palette could dim the others). -/
+def available (c : Command) (s : State) : Bool := (handlers.findSome? (· c s)).isSome
+
+end Command
+
+end Ideil.UI

@@ -100,9 +100,24 @@ def main : IO UInt32 := do
   lr.sizeRef.set (80, 20)
   let some sh ← step lb {} sh | check r "loop resize" false; return 1
   check r "loop: resize" (sh.st.cols == 80 && sh.st.rows == 20 && runRows (← Stub.take lr) == List.range 20)
-  lr.keys.set #[.ctrl 'g']
+  lr.keys.set #[.fn 9]
   let some sh ← step lb {} sh | check r "loop goals" false; return 1
-  check r "loop: Ctrl-G toggles goals" sh.st.showGoals
+  check r "loop: F9 toggles goals" sh.st.showGoals
+  -- WP2-P1: F1 draws the palette box, typing filters, Enter runs the command
+  let _ ← Stub.take lr
+  lr.keys.set #[.fn 1]
+  let some sh ← step lb {} sh | check r "palette step" false; return 1
+  let log ← Stub.take lr
+  check r "loop: F1 draws the palette" ((runs log).any fun l => (l.splitOn QuickPick.commandsTitle).length > 1)
+    s!"{log}"
+  lr.keys.set ("toggle infov".toList.map Key.char).toArray
+  let some sh ← step lb {} sh | check r "palette filter step" false; return 1
+  let log ← Stub.take lr
+  check r "loop: typing filters" (((runs log).any fun l => (l.splitOn "Lean: Toggle Infoview").length > 1) &&
+    !((runs log).any fun l => (l.splitOn "File: Save").length > 1)) s!"{log}"
+  lr.keys.set #[.enter]
+  let some sh ← step lb {} sh | check r "palette enter step" false; return 1
+  check r "loop: Enter runs the command" (!sh.st.showGoals && sh.st.overlay.isNone)
   lr.keys.set #[.ctrl 'q', .ctrl 'q']
   let quit ← step lb {} sh
   check r "loop: quit (dirty buffer, confirmed)" quit.isNone

@@ -1,0 +1,209 @@
+import Ideil.UI.Commands
+import Ideil.UI.Layout
+import Ideil.Term.Input
+
+/-!
+# Key map (WP2-P1)
+
+The key map of docs/PLAN-2.md as data: `KeyMap.table` (single keys) and `KeyMap.chords` (the
+second key after the `Ctrl-K` prefix). `lookup` is focus-aware: editing commands only bind in
+the editor, `F5` only in the sidebar; everything else works from any pane. The GUI sends the
+same `Event`s with its modifiers set (Ctrl-Shift-P is `.key (.ctrl 'p') {ctrl, shift}`), so
+the GUI extras live in the same table, marked `gui` (shown with "(GUI)" in `keysFor`).
+
+Matching: for `.ctrl c` keys only Shift and Alt are compared (the terminal sends a bare control
+byte, the GUI sets `mods.ctrl` too); every other key compares all three modifiers.
+`KeyMap.keysFor` gives the display strings for the palette and the key reference, so the
+documentation is generated from the same table that dispatches.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Term
+
+/-- Where a binding applies. -/
+inductive Scope | any | editor | sidebar
+deriving Repr, BEq, Inhabited
+
+structure Binding where
+  key : Key
+  mods : Mods := {}
+  cmd : Command
+  /-- Display name (`Ctrl-S`, `F8`, `Alt-Up`). -/
+  label : String
+  scope : Scope := .any
+  /-- Only the GUI can produce it (the terminal has no distinct byte sequence). -/
+  gui : Bool := false
+deriving Repr, Inhabited
+
+namespace KeyMap
+
+private def sh : Mods := { shift := true }
+private def al : Mods := { alt := true }
+private def ct : Mods := { ctrl := true }
+private def cs : Mods := { ctrl := true, shift := true }
+private def ca : Mods := { ctrl := true, alt := true }
+
+/-- The `Ctrl-K` chord prefix key. -/
+def chordPrefix : Key := .ctrl 'k'
+
+/-- Single-key bindings (docs/PLAN-2.md "Key map"; editor.md section 3). -/
+def table : Array Binding := #[
+  { key := .ctrl 's', cmd := .save, label := "Ctrl-S" },
+  { key := .ctrl 'q', cmd := .quit, label := "Ctrl-Q" },
+  { key := .ctrl 'z', cmd := .undo, label := "Ctrl-Z" },
+  { key := .ctrl 'y', cmd := .redo, label := "Ctrl-Y" },
+  { key := .ctrl 'z', mods := sh, cmd := .redo, label := "Ctrl-Shift-Z", gui := true },
+  { key := .ctrl 'x', cmd := .cut, label := "Ctrl-X" },
+  { key := .ctrl 'c', cmd := .copy, label := "Ctrl-C" },
+  { key := .ctrl 'v', cmd := .paste, label := "Ctrl-V" },
+  { key := .ctrl 'a', cmd := .selectAll, label := "Ctrl-A" },
+  { key := .ctrl 'f', cmd := .find, label := "Ctrl-F" },
+  { key := .ctrl 'h', cmd := .findReplace, label := "Ctrl-H", gui := true },
+  { key := .fn 3, cmd := .findNext, label := "F3" },
+  { key := .fn 3, mods := sh, cmd := .findPrev, label := "Shift-F3" },
+  { key := .enter, mods := al, cmd := .replaceAll, label := "Alt-Enter" },
+  { key := .enter, mods := ca, cmd := .replaceAll, label := "Ctrl-Alt-Enter", gui := true },
+  { key := .ctrl 'g', cmd := .gotoLine, label := "Ctrl-G" },
+  { key := .fn 1, cmd := .palette, label := "F1" },
+  { key := .ctrl 'p', mods := sh, cmd := .palette, label := "Ctrl-Shift-P", gui := true },
+  { key := .ctrl 'p', cmd := .quickOpen, label := "Ctrl-P" },
+  { key := .ctrl 't', cmd := .outline, label := "Ctrl-T" },
+  { key := .ctrl 'o', mods := sh, cmd := .outline, label := "Ctrl-Shift-O", gui := true },
+  { key := .ctrl '/', cmd := .toggleComment, label := "Ctrl-/", scope := .editor },
+  { key := .ctrl 'd', cmd := .duplicateLine, label := "Ctrl-D", scope := .editor },
+  { key := .up, mods := al, cmd := .moveLineUp, label := "Alt-Up", scope := .editor },
+  { key := .down, mods := al, cmd := .moveLineDown, label := "Alt-Down", scope := .editor },
+  { key := .up, mods := cs, cmd := .moveLineUp, label := "Ctrl-Shift-Up", scope := .editor },
+  { key := .down, mods := cs, cmd := .moveLineDown, label := "Ctrl-Shift-Down", scope := .editor },
+  { key := .left, mods := ct, cmd := .wordLeft, label := "Ctrl-Left", scope := .editor },
+  { key := .right, mods := ct, cmd := .wordRight, label := "Ctrl-Right", scope := .editor },
+  { key := .char 'b', mods := al, cmd := .wordLeft, label := "Esc b", scope := .editor },
+  { key := .char 'f', mods := al, cmd := .wordRight, label := "Esc f", scope := .editor },
+  { key := .backspace, mods := al, cmd := .deleteWordLeft, label := "Alt-Backspace", scope := .editor },
+  { key := .char 'd', mods := al, cmd := .deleteWordRight, label := "Alt-D", scope := .editor },
+  { key := .delete, mods := al, cmd := .deleteWordRight, label := "Alt-Delete", scope := .editor },
+  { key := .backspace, mods := ct, cmd := .deleteWordLeft, label := "Ctrl-Backspace", scope := .editor,
+    gui := true },
+  { key := .delete, mods := ct, cmd := .deleteWordRight, label := "Ctrl-Delete", scope := .editor,
+    gui := true },
+  { key := .fn 8, cmd := .nextDiag, label := "F8" },
+  { key := .ctrl 'e', cmd := .nextDiag, label := "Ctrl-E" },
+  { key := .fn 8, mods := sh, cmd := .prevDiag, label := "Shift-F8" },
+  { key := .fn 10, cmd := .problems, label := "F10" },
+  { key := .ctrl 'm', mods := sh, cmd := .problems, label := "Ctrl-Shift-M", gui := true },
+  { key := .fn 7, cmd := .build, label := "F7" },
+  { key := .ctrl 'b', mods := sh, cmd := .build, label := "Ctrl-Shift-B", gui := true },
+  { key := .ctrl 'b', cmd := .toggleSidebar, label := "Ctrl-B" },
+  { key := .fn 6, cmd := .focusNext, label := "F6" },
+  { key := .fn 6, mods := sh, cmd := .focusPrev, label := "Shift-F6" },
+  { key := .fn 9, cmd := .toggleInfoview, label := "F9" },
+  { key := .enter, mods := cs, cmd := .toggleInfoview, label := "Ctrl-Shift-Enter", gui := true },
+  { key := .fn 12, cmd := .gotoDefinition, label := "F12" },
+  { key := .ctrl ']', cmd := .gotoDefinition, label := "Ctrl-]" },
+  { key := .left, mods := al, cmd := .back, label := "Alt-Left" },
+  { key := .right, mods := al, cmd := .forward, label := "Alt-Right" },
+  { key := .ctrl 'o', cmd := .back, label := "Ctrl-O" },
+  { key := .fn 4, cmd := .hover, label := "F4" },
+  { key := .fn 12, mods := sh, cmd := .references, label := "Shift-F12" },
+  { key := .fn 2, cmd := .rename, label := "F2", scope := .editor },
+  { key := .ctrl ' ', cmd := .completion, label := "Ctrl-Space", scope := .editor },
+  { key := .ctrl 'w', cmd := .closeTab, label := "Ctrl-W" },
+  { key := .pageDown, mods := ct, cmd := .nextTab, label := "Ctrl-PgDn" },
+  { key := .pageUp, mods := ct, cmd := .prevTab, label := "Ctrl-PgUp" },
+  { key := .left, mods := cs, cmd := .sidebarNarrower, label := "Ctrl-Shift-Left" },
+  { key := .right, mods := cs, cmd := .sidebarWider, label := "Ctrl-Shift-Right" },
+  { key := .fn 5, cmd := .refreshTree, label := "F5", scope := .sidebar },
+  { key := .char '=', mods := ct, cmd := .zoomIn, label := "Ctrl-=", gui := true },
+  { key := .char '-', mods := ct, cmd := .zoomOut, label := "Ctrl--", gui := true },
+  { key := .char '0', mods := ct, cmd := .zoomReset, label := "Ctrl-0", gui := true },
+  { key := .ctrl 'l', cmd := .redraw, label := "Ctrl-L" },
+  { key := .ctrl 'r', cmd := .restartEngine, label := "Ctrl-R" }]
+
+/-- Second keys after `Ctrl-K` (`Ctrl-I` is the Tab byte in a terminal). -/
+def chords : Array Binding := #[
+  { key := .ctrl 'p', cmd := .pinInfoview, label := "Ctrl-K Ctrl-P" },
+  { key := .tab, cmd := .hover, label := "Ctrl-K Ctrl-I" },
+  { key := .ctrl 'i', cmd := .hover, label := "Ctrl-K Ctrl-I", gui := true },
+  { key := .ctrl 'c', cmd := .toggleComment, label := "Ctrl-K Ctrl-C", scope := .editor },
+  { key := .ctrl 'u', cmd := .toggleComment, label := "Ctrl-K Ctrl-U", scope := .editor }]
+
+def _root_.Ideil.UI.Scope.allows : Scope → Focus → Bool
+  | .any, _ => true
+  | .editor, f => f == .editor
+  | .sidebar, f => f == .sidebar
+
+/-- Whether binding `b` matches key `k` with modifiers `m`. -/
+def _root_.Ideil.UI.Binding.matches (b : Binding) (k : Key) (m : Mods) : Bool :=
+  b.key == k && b.mods.shift == m.shift && b.mods.alt == m.alt &&
+    (match k with | .ctrl _ => true | _ => b.mods.ctrl == m.ctrl)
+
+/-- Normalise the legacy keys: `ctrlHome`/`ctrlEnd` are Home/End with Ctrl. -/
+def normalize (k : Key) (m : Mods) : Key × Mods :=
+  match k with
+  | .ctrlHome => (.home, { m with ctrl := true })
+  | .ctrlEnd => (.endKey, { m with ctrl := true })
+  | _ => (k, m)
+
+private def find? (bs : Array Binding) (f : Focus) (k : Key) (m : Mods) : Option Command :=
+  let (k, m) := normalize k m
+  (bs.find? fun b => b.scope.allows f && b.matches k m).map (·.cmd)
+
+/-- The command bound to event `e` in focus `f`, if any (not the chord prefix itself). -/
+def lookup (f : Focus) (e : Event) : Option Command :=
+  match e with
+  | .key k m => find? table f k m
+  | _ => none
+
+/-- The command bound to the second key of a `Ctrl-K` chord. -/
+def lookupChord (f : Focus) (e : Event) : Option Command :=
+  match e with
+  | .key k m => find? chords f k m
+  | _ => none
+
+/-- Whether `e` is the `Ctrl-K` chord prefix. -/
+def isChordPrefix (e : Event) : Bool :=
+  match e with
+  | .key k m => k == chordPrefix && !m.shift && !m.alt
+  | _ => false
+
+/-- Display strings of the keys bound to `c` (GUI-only ones marked), table order. -/
+def keysFor (c : Command) : Array String :=
+  let one (b : Binding) := if b.gui then b.label ++ " (GUI)" else b.label
+  let labels := ((table ++ chords).filter (·.cmd == c)).map one
+  labels.foldl (fun acc l => if acc.contains l then acc else acc.push l) #[]
+
+/-- Terminal keys only (the key reference in the TUI and the palette). -/
+def tuiKeysFor (c : Command) : Array String :=
+  let labels := ((table ++ chords).filter fun b => b.cmd == c && !b.gui).map (·.label)
+  labels.foldl (fun acc l => if acc.contains l then acc else acc.push l) #[]
+
+/-- One key-reference line per command that has terminal keys: `keys  title`. -/
+def referenceLines : Array String :=
+  Command.all.filterMap fun c =>
+    let ks := ", ".intercalate (tuiKeysFor c).toList
+    if ks.isEmpty then none else
+    some (ks ++ String.ofList (List.replicate (22 - min 22 ks.length) ' ') ++ " " ++ c.title)
+
+/-- The key reference (palette entry "Help: Key Reference"): the title row, then one line
+per bound command (so it cannot drift from the dispatch), then the status-bar legend. -/
+def helpLines : Array String :=
+  #["IDEIL keys (Esc closes, Up/Down scroll)"] ++ referenceLines ++ #[
+  "",
+  "Arrows, Home/End, PgUp/PgDn  move (Shift selects)",
+  "Enter / Tab                  new line / two spaces",
+  "Alt-1..9                     switch tab",
+  "",
+  "E / W / I            error / warning / info on the line",
+  "engine ✓ / ⟳ / ✗     idle / checking / failed",
+  "kernel / check       who type-checks; re-check on save"]
+
+/-- Largest useful key-reference scroll in a window of `rows` rows (see `View.drawHelp`). -/
+def helpMaxScroll (rows : Nat) : Nat :=
+  let h := min (helpLines.size + 2) (rows - 1)
+  let body := helpLines.size - 1
+  body - min body (h - 3)
+
+end KeyMap
+
+end Ideil.UI

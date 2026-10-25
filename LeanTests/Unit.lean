@@ -357,6 +357,99 @@ def multiDocTests (r : IO.Ref Result) : IO Unit := do
   check r "selection painted" ((rs.get 0 6).style.bg == Theme.dark.selection.bg &&
     (rs.get 0 9).style.bg == .default)
 
+/-! WP2-P1: commands, key map, quick pick. -/
+
+/-- Every event the key map could bind: the keys with every modifier combination. -/
+def allKeyEvents : Array Event := Id.run do
+  let mut ks : Array Key := #[.enter, .tab, .backspace, .delete, .up, .down, .left, .right, .home,
+    .endKey, .pageUp, .pageDown, .esc]
+  for n in [1:13] do ks := ks.push (.fn n)
+  for c in "abcdefghijklmnopqrstuvwxyz /]".toList do ks := ks.push (.ctrl c)
+  for c in "abcdefghijklmnopqrstuvwxyz0123456789=-".toList do ks := ks.push (.char c)
+  let mut out := #[]
+  for k in ks do
+    for b in [0:8] do
+      out := out.push (Event.key k { shift := b % 2 == 1, alt := (b / 2) % 2 == 1, ctrl := b / 4 == 1 })
+  return out
+
+def p1Tests (r : IO.Ref Result) : IO Unit := do
+  check r "every command has a title" (Command.all.all fun c => !c.title.isEmpty)
+  check r "Command.all has no duplicates" (Command.all.all fun c => (Command.all.filter (· == c)).size == 1)
+  -- no two commands share a TUI key in the same focus
+  let foci : List Focus := [.editor, .sidebar, .infoview, .panel]
+  let tui := KeyMap.table.filter (!·.gui)
+  let clash := foci.any fun f => tui.any fun a => tui.any fun b =>
+    a.scope.allows f && b.scope.allows f && a.cmd != b.cmd &&
+      a.matches b.key b.mods && b.matches a.key a.mods
+  check r "no TUI key collision per focus" (!clash)
+  -- the table round-trips through lookup, and lookup is a function of the table
+  check r "lookup round trip" (KeyMap.table.all fun b =>
+    foci.all fun f => !b.scope.allows f || KeyMap.lookup f (.key b.key b.mods) == some b.cmd)
+  let looked := (allKeyEvents.filterMap fun e => (KeyMap.lookup .editor e).map (e, ·)).size
+  check r "lookup covers the table" (looked ≥ tui.size)
+  check r "moved keys" (KeyMap.lookup .editor (.key (.ctrl 'g')) == some .gotoLine &&
+    KeyMap.lookup .editor (.key (.fn 9)) == some .toggleInfoview &&
+    KeyMap.lookup .editor (.key (.ctrl 'b')) == some .toggleSidebar &&
+    KeyMap.lookup .editor (.key (.fn 7)) == some .build &&
+    KeyMap.lookup .editor (.key (.fn 1)) == some .palette &&
+    KeyMap.lookup .editor (.key (.ctrl 'e')) == some .nextDiag &&
+    KeyMap.lookup .editor (.key (.ctrl 'p') { ctrl := true, shift := true }) == some .palette)
+  check r "editing keys only in the editor" (KeyMap.lookup .panel (.key (.ctrl 'd')) == none &&
+    KeyMap.lookup .panel (.key (.ctrl 's')) == some .save)
+  check r "keysFor" (KeyMap.keysFor .redo == #["Ctrl-Y", "Ctrl-Shift-Z (GUI)"] &&
+    KeyMap.tuiKeysFor .nextDiag == #["F8", "Ctrl-E"])
+  check r "key reference generated" (KeyMap.helpLines.any fun l => l.startsWith "F9 " && (l.splitOn "Toggle Infoview").length == 2)
+  -- unimplemented commands say so
+  let s0 : State := {}
+  check r "not available yet" ((Command.run .find s0).1.message.startsWith "Not available yet")
+  -- fuzzy
+  check r "fuzzy subsequence" (Fuzzy.score "gtl" "Go to Line…" |>.isSome)
+  check r "fuzzy no match" (Fuzzy.score "xyz" "Go to Line…" |>.isNone)
+  -- palette filter ranks `Go to Line…` first for `go to`
+  let (sp, _) := feed s0 [.fn 1]
+  let (sp, _) := feed sp ("go to".toList.map Key.char)
+  let qp : Option QuickPickState := match sp.overlay with | some (.quickPick q) => some q | _ => none
+  check r "palette filter" ((qp.bind (·.selected?)).map (·.label) == some "Go to Line…")
+  -- Enter runs it: the go-to-line box opens
+  let (sl, _) := feed sp [.enter]
+  let isLine (s : State) : Bool := match s.overlay with | some (.quickPick q) => q.effMode == .line | _ => false
+  check r "palette runs a command" (isLine sl)
+  -- go to line: preview while typing, Enter keeps it, Esc restores the origin
+  let big : State := State.ofDoc { buf := Buffer.ofLines ((Array.range 100).map toString) }
+  let big := (feed big [.down, .down]).1
+  let (g1, _) := feed big [.ctrl 'g', .char '4', .char '2']
+  check r "go to line previews" (g1.buf.cur.line == 41 && isLine g1)
+  check r "go to line enter" ((feed g1 [.enter]).1.buf.cur.line == 41 && (feed g1 [.enter]).1.overlay.isNone)
+  check r "Esc restores the preview origin" ((feed g1 [.esc]).1.buf.cur.line == 2 && (feed g1 [.esc]).1.overlay.isNone)
+  -- quick open `:42` jumps
+  let (q1, _) := feed big [.ctrl 'p', .char ':', .char '4', .char '2', .enter]
+  check r ":42 jumps" (q1.buf.cur == ⟨41, 0⟩ && q1.overlay.isNone)
+  let (q2, _) := feed big [.ctrl 'p', .char '>', .char 'r', .char 'e', .char 'd', .char 'r']
+  check r "> switches to commands" (match q2.overlay with
+    | some (.quickPick q) => q.effMode == .commands && (q.selected?.map (·.label)) == some "Redraw Screen" | _ => false)
+  let (q3, _) := feed big [.ctrl 't']
+  check r "outline not available yet" (match q3.overlay with
+    | some (.quickPick q) => q.effMode == .symbols && q.emptyText == "Outline: not available yet" | _ => false)
+  -- the palette is drawn with its title row
+  let rp := render sp 80 24
+  let rpt := "\n".intercalate ((List.range 24).map rp.rowText)
+  check r "palette drawn" ((rpt.splitOn QuickPick.commandsTitle).length == 2 &&
+    (rpt.splitOn "> go to").length == 2)
+  -- Ctrl-K chord
+  let (c1, _) := feed s0 [.ctrl 'k']
+  check r "chord pending" (c1.chord? == some (.ctrl 'k'))
+  let (c2, _) := feed c1 [.ctrl 'p']
+  check r "chord runs" (c2.chord?.isNone && c2.message.startsWith "Not available yet: Infoview")
+  check r "chord unbound" ((feed c1 [.char 'x']).1.message == "Ctrl-K x is not bound" &&
+    (feed c1 [.char 'x']).1.buf.lines == s0.buf.lines)
+  -- Ctrl-H (0x08) is Backspace
+  let (sbs, _) := feed (typeStr s0 "ab") (Input.decodeString "\x08").toList
+  check r "0x08 deletes" (sbs.buf.lines == #["a"])
+  -- word motions and Alt-Backspace
+  let sw := typeStr s0 "foo bar"
+  check r "alt-backspace deletes a word" ((update sw (.key .backspace { alt := true })).1.buf.lines == #["foo "])
+  check r "esc b moves a word" ((update sw (.key (.char 'b') { alt := true })).1.buf.cur == ⟨0, 4⟩)
+
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   let s0 : State := {}
@@ -396,15 +489,19 @@ def main : IO UInt32 := do
   check r "page down" (sb.buf.cur.line == 20 && sb.scrollLine == 11)
   let (sb, _) := feed sb [.ctrlEnd]
   check r "ctrl-end" (sb.buf.cur.line == 99 && sb.scrollLine == 90)
-  -- help / goals toggles
+  -- help / goals toggles (WP2-P1: the key reference is a palette entry; F9 = infoview)
   let (sh, _) := feed s0 [.fn 1]
-  check r "help on" (sh.mode == .help)
-  check r "help off" ((feed sh [.ctrl 'h']).1.mode == .normal)
-  check r "goals toggle" ((feed s0 [.ctrl 'g']).1.showGoals)
+  check r "F1 opens the palette" (match sh.overlay with
+    | some (.quickPick q) => q.mode == .commands | _ => false)
+  let (sh, _) := feed sh ("key ref".toList.map Key.char ++ [.enter])
+  check r "help on" (sh.mode == .help && sh.overlay.isNone)
+  check r "help swallows keys" ((feed sh [.char 'z']).1.buf.lines == s0.buf.lines)
+  check r "help off" ((feed sh [.esc]).1.mode == .normal && (feed sh [.fn 1]).1.mode == .normal)
+  check r "goals toggle" ((feed s0 [.fn 9]).1.showGoals)
   -- decoder
   let ks := Input.decodeString "a\x1b[A\x1bOB\x1b[3~\x1b[5~\x1b[6~\x1b[1~\x1b[4~\x1bOP\x1b[11~\x7f\x08\x11é\x1b[1;5F"
   check r "decode" (ks == #[.char 'a', .up, .down, .delete, .pageUp, .pageDown, .home, .endKey,
-    .fn 1, .fn 1, .backspace, .ctrl 'h', .ctrl 'q', .char 'é', .ctrlEnd])
+    .fn 1, .fn 1, .backspace, .backspace, .ctrl 'q', .char 'é', .ctrlEnd])
   let (d, k1) := ({} : Input.Decoder).feed "\x1b".toUTF8
   check r "esc pending" (k1.isEmpty && d.pending == [0x1b])
   let (_, k2) := d.feed ByteArray.empty
@@ -498,7 +595,7 @@ def main : IO UInt32 := do
   let sf := "info: x\n{\"dynlibs\":[],\"importArts\":{\"Lakeproj.A\":[[\"/p/.lake/build/lib/lean/Lakeproj/A.olean\"]]},\"name\":\"Lakeproj.B\"}"
   check r "setup-file json" ((Ideil.Project.parseSetupFile sf).toOption.map (·.searchPath) ==
     some #[("/p/.lake/build/lib/lean" : System.FilePath)])
-  check r "ctrl-b" ((feed s0 [.ctrl 'b']).2 == #[Cmd.build])
+  check r "F7 builds" ((feed s0 [.fn 7]).2 == #[Cmd.build])
   let ent : BuildEntry := { label := "B.lean:2:1", line := 2, col := 1, isError := true,
                             inOpenFile := true, outLine := 1 }
   let sb := ({ typeStr s0 "a" with rows := 24 } : State).applyEngineUpdate
@@ -535,7 +632,7 @@ def main : IO UInt32 := do
     ((List.range 1200).foldl (fun (u : Undo) _ => u.record s0.buf) {}).past.length == 1000)
   let su := (feed (typeStr s0 "abc") [.home, .ctrl 'z', .ctrl 'y']).1
   check r "redo cursor after edit" (su.buf.lines == #["abc"] && su.buf.cur == ⟨0, 3⟩)
-  let sg := (feed { s0 with cols := 50, rows := 20 } [.ctrl 'g']).1
+  let sg := (feed { s0 with cols := 50, rows := 20 } [.fn 9]).1
   check r "narrow goals message" ((sg.message.splitOn "57 columns").length == 2)
   -- WP2-B: layout
   let l80 := layout s0
@@ -601,7 +698,7 @@ def main : IO UInt32 := do
   let lines10 := (Array.range 10).map fun i => s!"{i}123456789abcdef"
   let sB : State := State.ofDoc { buf := Buffer.ofLines lines10 }
   check r "F6 alone stays in editor" ((feed sB [.fn 6]).1.focus == .editor)
-  let sG := (feed sB [.ctrl 'g']).1
+  let sG := (feed sB [.fn 9]).1
   let (sG1, _) := feed sG [.fn 6]
   check r "F6 to infoview" (sG1.focus == .infoview && (feed sG1 [.fn 6]).1.focus == .editor)
   let sGP := { sG with build := { visible := true } }
@@ -614,7 +711,7 @@ def main : IO UInt32 := do
     (feed sG1 [.char 'x']).1.buf.lines == lines10)
   let (sE, _) := feed sD [.esc, .down]
   check r "esc returns to editor" (sE.focus == .editor && sE.buf.cur == ⟨1, 0⟩)
-  check r "hidden pane drops focus" ((feed sG1 [.ctrl 'g']).1.focus == .editor)
+  check r "hidden pane drops focus" ((feed sG1 [.fn 9]).1.focus == .editor)
   let sW := sG.setGoalsText ((Array.range 60).map toString)
   let (sW1, cW) := update sW (.mouse { kind := .wheelDown, col := 60, row := 5 })
   check r "wheel over infoview" (sW1.infoScroll == 3 && sW1.buf.cur == sW.buf.cur &&
@@ -704,6 +801,7 @@ def main : IO UInt32 := do
   lexTests r
   abbrevTests r
   multiDocTests r
+  p1Tests r
   let res ← r.get
   IO.println s!"unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

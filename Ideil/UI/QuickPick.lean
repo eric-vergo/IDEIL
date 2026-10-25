@@ -1,0 +1,235 @@
+import Ideil.Core.Buffer
+import Ideil.Term.Screen
+import Ideil.Term.Width
+import Ideil.UI.Theme
+import Ideil.UI.Fuzzy
+import Ideil.UI.KeyMap
+
+/-!
+# QuickPick (WP2-P1)
+
+One widget for the command palette (F1), quick open (Ctrl-P, with the `>` commands, `@`
+symbols and `:` line prefixes), the outline (Ctrl-T), go to line (Ctrl-G) and one-line input
+prompts (rename, later). This file holds the state, the filtering and the drawing; the keys
+are handled in `Ideil/UI/Update.lean` (Enter runs a `Command`, which needs `Command.run`).
+
+The box is centred, `min 70 (cols - 4)` wide, with a title row, the input row and up to 12
+item rows (fewer when the window is small).
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core Ideil.Term
+
+/-- What a quick-pick list shows. `input prompt onAccept`: a one-line prompt; Enter runs the
+command `onAccept` gives for the text (rename, later). -/
+inductive QuickPick.Mode where
+  | commands | files | symbols | line
+  | input (prompt : String) (onAccept : String → Option Command)
+deriving Inhabited
+
+namespace QuickPick.Mode
+
+def tag : Mode → Nat
+  | .commands => 0 | .files => 1 | .symbols => 2 | .line => 3 | .input _ _ => 4
+
+instance : BEq Mode where
+  beq a b := match a, b with
+    | .input p _, .input q _ => p == q
+    | a, b => a.tag == b.tag
+
+instance : Repr Mode where
+  reprPrec m _ := match m with
+    | .commands => "commands" | .files => "files" | .symbols => "symbols" | .line => "line"
+    | .input p _ => s!"input {repr p}"
+
+end QuickPick.Mode
+
+/-- What Enter on an item does. -/
+inductive PickAction where
+  | command (c : Command)
+  /-- Switch to open tab `i` (quick open). -/
+  | tab (i : Nat)
+  | jump (p : Pos)
+  | none
+deriving Repr, BEq, Inhabited
+
+structure PickItem where
+  label : String
+  /-- Right-aligned, dimmed (the keys of a command, the path of a file). -/
+  detail : String := ""
+  action : PickAction := .none
+deriving Repr, BEq, Inhabited
+
+structure QuickPickState where
+  mode : QuickPick.Mode := .commands
+  /-- Opened as quick open (Ctrl-P): the first character of the query picks the mode. -/
+  quickOpen : Bool := false
+  query : String := ""
+  items : Array PickItem := #[]
+  /-- (item index, score), best first. -/
+  filtered : Array (Nat × Nat) := #[]
+  sel : Nat := 0
+  scroll : Nat := 0
+  /-- Cursor before a go-to-line preview; Esc restores it. -/
+  previewOrigin? : Option Pos := none
+  /-- Files quick open lists (the open tabs for now; P6 adds the workspace). -/
+  files : Array PickItem := #[]
+  /-- Symbols of the active document (P7 fills it). -/
+  symbols : Array PickItem := #[]
+  /-- Line count and cursor line of the active document (go-to-line hints). -/
+  lineCount : Nat := 1
+  curLine : Nat := 0
+deriving Repr, BEq, Inhabited
+
+namespace QuickPick
+
+/-- Most item rows shown. -/
+def maxRows : Nat := 12
+
+def commandsTitle : String := "IDEIL commands (type to filter, Esc closes)"
+
+/-- Palette items: every command with its terminal keys. -/
+def commandItems : Array PickItem :=
+  Command.all.map fun c =>
+    { label := c.title, detail := ", ".intercalate (KeyMap.tuiKeysFor c).toList, action := .command c }
+
+/-- Parse `N` or `N:C` (1-based) for go to line. -/
+def parseLine (t : String) : Option (Nat × Option Nat) :=
+  match (t.trimAscii.toString.splitOn ":").map String.toNat? with
+  | [some n] => some (n, none)
+  | [some n, some c] => some (n, some c)
+  | [some n, none] => some (n, none)
+  | _ => none
+
+end QuickPick
+
+namespace QuickPickState
+
+open QuickPick
+
+/-- The mode actually shown: quick open switches on the query's first character. -/
+def effMode (q : QuickPickState) : QuickPick.Mode :=
+  if !q.quickOpen then q.mode else
+  match q.query.toList with
+  | '>' :: _ => .commands
+  | '@' :: _ => .symbols
+  | ':' :: _ => .line
+  | _ => .files
+
+/-- The text the list is filtered with (the query without its mode prefix). -/
+def filterText (q : QuickPickState) : String :=
+  if q.quickOpen && (match q.query.toList with | c :: _ => c == '>' || c == '@' || c == ':' | [] => false)
+  then String.ofList (q.query.toList.drop 1) else q.query
+
+def title (q : QuickPickState) : String :=
+  match q.effMode with
+  | .commands => commandsTitle
+  | .files => "Go to file (> commands, @ symbols, : line)"
+  | .symbols => "Go to symbol in file"
+  | .line => "Go to line (Enter jumps, Esc returns)"
+  | .input p _ => p
+
+/-- Shown in place of the items when there are none. -/
+def emptyText (q : QuickPickState) : String :=
+  match q.effMode with
+  | .commands => "No matching commands"
+  | .files => "No matching open files"
+  | .symbols => if q.symbols.isEmpty then "Outline: not available yet" else "No matching symbols"
+  | .line => ""
+  | .input _ _ => "Enter accepts, Esc cancels"
+
+/-- The go-to-line target for the current query, clamped to the document. -/
+def lineTarget? (q : QuickPickState) : Option Pos :=
+  match parseLine q.filterText with
+  | some (n, c) =>
+    let l := (max n 1) - 1
+    some ⟨min l (q.lineCount - 1), (c.getD 1) - 1⟩
+  | none => none
+
+/-- Recompute the items and the filtered list after the query changed. -/
+def refresh (q : QuickPickState) : QuickPickState :=
+  let items : Array PickItem := match q.effMode with
+    | .commands => commandItems
+    | .files => q.files
+    | .symbols => q.symbols
+    | .line =>
+      match q.lineTarget? with
+      | some p => #[{ label := s!"Go to line {p.line + 1}" ++
+          (if p.col > 0 then s!", column {p.col + 1}" else ""), action := .jump p }]
+      | none => #[{ label := s!"Current line: {q.curLine + 1}. Type a line number between 1 and {q.lineCount}" }]
+    | .input _ _ => #[]
+  let filtered := match q.effMode with
+    | .line | .input _ _ => items.zipIdx.map fun (_, i) => (i, 0)
+    | _ => Fuzzy.rank q.filterText (items.map (·.label))
+  { q with items, filtered, sel := 0, scroll := 0 }
+
+/-- The selected item, if any. -/
+def selected? (q : QuickPickState) : Option PickItem :=
+  q.filtered[q.sel]?.bind fun (i, _) => q.items[i]?
+
+/-- Item rows the box shows in a window with `rows` rows (at least 1 for the empty text). -/
+def itemRows (q : QuickPickState) (rows : Nat) : Nat :=
+  let room := (rows - 1) - min (rows - 1) 4
+  max 1 (min (min maxRows (max q.filtered.size 1)) room)
+
+/-- Move the selection by `d` (clamped) and keep it in the window of `rows` item rows. -/
+def moveSel (q : QuickPickState) (d : Int) (rows : Nat) : QuickPickState :=
+  let n := q.filtered.size
+  if n == 0 then q else
+  let sel := min (n - 1) (Int.toNat (Int.ofNat q.sel + d))
+  let rows := max rows 1
+  let scroll := if sel < q.scroll then sel else if sel ≥ q.scroll + rows then sel + 1 - rows else q.scroll
+  { q with sel, scroll }
+
+/-- The box rectangle (x, y, w, h) for a `cols × rows` window. -/
+def rect (q : QuickPickState) (cols rows : Nat) : Nat × Nat × Nat × Nat :=
+  let w := min 70 (cols - min cols 4)
+  let h := min (q.itemRows rows + 4) (rows - min rows 1)
+  ((cols - w) / 2, (rows - 1 - min (rows - 1) h) / 2, w, h)
+
+/-- Draw the box; also returns the input cursor (row, col). -/
+def drawCursor (scr : Screen) (q : QuickPickState) (th : Theme) (cols rows : Nat) :
+    Screen × Option (Nat × Nat) := Id.run do
+  let (x, y, w, h) := q.rect cols rows
+  if w < 8 || h < 4 then return (scr, none)
+  let mut scr := scr
+  for r in [0:h] do
+    scr := scr.fill (y + r) x w Cell.blank
+  let horiz := "+" ++ String.ofList (List.replicate (w - 2) '-') ++ "+"
+  scr := scr.putStr y x horiz th.promptBorder
+  scr := scr.putStr (y + h - 1) x horiz th.promptBorder
+  for i in [1:h - 1] do
+    scr := scr.set (y + i) x { ch := '|', style := th.promptBorder }
+    scr := scr.set (y + i) (x + w - 1) { ch := '|', style := th.promptBorder }
+  let inner := w - 4
+  scr := scr.putStr (y + 1) (x + 2) q.title { bold := true } inner
+  -- the input, scrolled so its end stays inside the box
+  let qs := q.query.toList
+  let off := if qs.length + 3 > inner then qs.length + 3 - inner else 0
+  scr := scr.putStr (y + 2) (x + 2) ("> " ++ String.ofList (qs.drop off)) {} inner
+  let nRows := h - 4
+  if q.filtered.isEmpty then
+    scr := scr.putStr (y + 3) (x + 2) q.emptyText th.dim inner
+  for r in [0:nRows] do
+    let k := q.scroll + r
+    if let some (i, _) := q.filtered[k]? then
+      let it := q.items.getD i default
+      let isSel := k == q.sel
+      let st := if isSel then th.popupSel else {}
+      if isSel then scr := scr.fill (y + 3 + r) (x + 1) (w - 2) { ch := ' ', style := st }
+      scr := scr.putStr (y + 3 + r) (x + 2) it.label st inner
+      let dw := Ideil.Term.listWidth it.detail.toList
+      let lw := Ideil.Term.listWidth it.label.toList
+      if !it.detail.isEmpty && lw + 2 + dw ≤ inner then
+        let dst := if isSel then st else th.dim
+        scr := scr.putStr (y + 3 + r) (x + 2 + inner - dw) it.detail dst dw
+  return (scr, some (y + 2, x + 4 + qs.length - off))
+
+end QuickPickState
+
+/-- Draw a quick pick into `scr` (the overlay hook of `View.render`). -/
+def QuickPick.draw (scr : Screen) (q : QuickPickState) (th : Theme) (cols rows : Nat) : Screen :=
+  (q.drawCursor scr th cols rows).1
+
+end Ideil.UI

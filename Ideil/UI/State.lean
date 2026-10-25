@@ -6,6 +6,7 @@ import Ideil.UI.Layout
 import Ideil.UI.Theme
 import Ideil.UI.AppMsg
 import Ideil.Term.Input
+import Ideil.UI.QuickPick
 
 /-!
 # Editor state
@@ -115,6 +116,8 @@ deriving Repr, BEq, Inhabited
 inductive Overlay where
   | prompt (p : Prompt)
   | popup (p : Popup)
+  /-- Palette, quick open, outline, go to line, input prompts (WP2-P1). -/
+  | quickPick (q : QuickPickState)
 deriving Repr, BEq, Inhabited
 
 /-- Partial update from the engine; `none` fields are left unchanged. -/
@@ -182,6 +185,12 @@ structure State where
   clipboard : String := ""
   /-- Shell clock (`Event.tick`), in ms. -/
   nowMs : Nat := 0
+  -- P1 (WP2-P1: commands, key map, quick pick) ------------------------------------------
+  /-- A pending chord prefix (`Ctrl-K`); cleared by the next key. -/
+  chord? : Option Ideil.Term.Key := none
+  /-- First row of the key reference (`Mode.help`) shown. -/
+  helpScroll : Nat := 0
+  -- end P1 --------------------------------------------------------------------------------
 deriving Inhabited
 
 /-- Split `line` into pieces of at most `w` codepoints, preferring to break at

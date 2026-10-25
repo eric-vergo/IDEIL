@@ -1,0 +1,111 @@
+/-!
+# Commands (WP2-P1)
+
+The closed list of editor commands. Every key binding (`Ideil.UI.KeyMap`), the command palette
+and the key reference name a `Command`; what a command does is `Command.run`
+(`Ideil/UI/Run.lean`, which tries the handlers of `Ideil/UI/RunCore.lean` and of the later
+packages in turn). This file has no dependencies so that `State` can mention commands
+(`QuickPick.Mode.input`'s `onAccept`).
+-/
+
+namespace Ideil.UI
+
+inductive Command where
+  | save | quit | undo | redo | redraw | restartEngine | build
+  | cut | copy | paste | selectAll
+  | find | findReplace | findNext | findPrev | replaceOne | replaceAll
+  | gotoLine | palette | quickOpen | outline | help
+  | toggleComment | duplicateLine | moveLineUp | moveLineDown
+  | wordLeft | wordRight | deleteWordLeft | deleteWordRight
+  | nextDiag | prevDiag | problems | toggleSidebar | focusNext | toggleInfoview | pinInfoview
+  | gotoDefinition | back | forward | hover | references | rename | completion
+  | newFile | closeTab | nextTab | prevTab
+  | revealInSidebar | refreshTree | zoomIn | zoomOut | zoomReset | toggleAbbrev
+  /- WP2-P1 additions (docs/decisions/WP2-P1-keymap.md): `Cmd.saveAll` (WP2-C) needed a
+  command, Shift-F6 cycles the focus backwards, Ctrl-Shift-Left/Right change the sidebar width. -/
+  | saveAll | focusPrev | sidebarNarrower | sidebarWider
+deriving Repr, BEq, Inhabited
+
+namespace Command
+
+/-- Every command, in palette order (the order of the inductive). -/
+def all : Array Command := #[
+  save, quit, undo, redo, redraw, restartEngine, build,
+  cut, copy, paste, selectAll,
+  find, findReplace, findNext, findPrev, replaceOne, replaceAll,
+  gotoLine, palette, quickOpen, outline, help,
+  toggleComment, duplicateLine, moveLineUp, moveLineDown,
+  wordLeft, wordRight, deleteWordLeft, deleteWordRight,
+  nextDiag, prevDiag, problems, toggleSidebar, focusNext, toggleInfoview, pinInfoview,
+  gotoDefinition, back, forward, hover, references, rename, completion,
+  newFile, closeTab, nextTab, prevTab,
+  revealInSidebar, refreshTree, zoomIn, zoomOut, zoomReset, toggleAbbrev,
+  saveAll, focusPrev, sidebarNarrower, sidebarWider]
+
+/-- Palette and key-reference title. -/
+def title : Command → String
+  | save => "File: Save"
+  | quit => "Quit"
+  | undo => "Undo"
+  | redo => "Redo"
+  | redraw => "Redraw Screen"
+  | restartEngine => "Lean: Restart Engine"
+  | build => "Lean: Build Project (lake build)"
+  | cut => "Cut"
+  | copy => "Copy"
+  | paste => "Paste"
+  | selectAll => "Select All"
+  | find => "Find"
+  | findReplace => "Replace"
+  | findNext => "Find Next"
+  | findPrev => "Find Previous"
+  | replaceOne => "Replace One"
+  | replaceAll => "Replace All"
+  | gotoLine => "Go to Line…"
+  | palette => "Show All Commands"
+  | quickOpen => "Go to File…"
+  | outline => "Go to Symbol in File…"
+  | help => "Help: Key Reference"
+  | toggleComment => "Toggle Line Comment"
+  | duplicateLine => "Duplicate Line"
+  | moveLineUp => "Move Line Up"
+  | moveLineDown => "Move Line Down"
+  | wordLeft => "Cursor Word Left"
+  | wordRight => "Cursor Word Right"
+  | deleteWordLeft => "Delete Word Left"
+  | deleteWordRight => "Delete Word Right"
+  | nextDiag => "Next Problem"
+  | prevDiag => "Previous Problem"
+  | problems => "View: Problems"
+  | toggleSidebar => "View: Toggle Sidebar"
+  | focusNext => "Focus Next Pane"
+  | toggleInfoview => "Lean: Toggle Infoview"
+  | pinInfoview => "Infoview: Pin/Unpin"
+  | gotoDefinition => "Go to Definition"
+  | back => "Go Back"
+  | forward => "Go Forward"
+  | hover => "Show Hover"
+  | references => "Find All References"
+  | rename => "Rename Symbol"
+  | completion => "Trigger Completion"
+  | newFile => "File: New File"
+  | closeTab => "Close Tab"
+  | nextTab => "Next Tab"
+  | prevTab => "Previous Tab"
+  | revealInSidebar => "Reveal in Sidebar"
+  | refreshTree => "Sidebar: Refresh"
+  | zoomIn => "View: Zoom In"
+  | zoomOut => "View: Zoom Out"
+  | zoomReset => "View: Reset Zoom"
+  | toggleAbbrev => "Toggle Unicode Abbreviations"
+  | saveAll => "File: Save All"
+  | focusPrev => "Focus Previous Pane"
+  | sidebarNarrower => "Sidebar: Narrower"
+  | sidebarWider => "Sidebar: Wider"
+
+/-- The message of a command that has no implementation yet (later packages add them). -/
+def notAvailable (c : Command) : String := "Not available yet: " ++ c.title
+
+end Command
+
+end Ideil.UI

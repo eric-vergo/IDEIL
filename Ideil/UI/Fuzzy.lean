@@ -1,0 +1,69 @@
+/-!
+# Fuzzy matching (WP2-P1)
+
+Case-insensitive subsequence match with a score, shared by the palette, quick open and the
+outline: every query character must appear in the candidate in order. Points per matched
+character, a bonus for each character that directly follows the previous match (runs), and a
+bonus for matches at a word start (position 0, after a non-alphanumeric character, or a
+lower → upper case change). Every start position of the first character is tried, the rest
+matched greedily; the best score wins. Ties are broken by the caller with the shorter
+candidate (`Fuzzy.rank`).
+-/
+
+namespace Ideil.UI.Fuzzy
+
+private def isWordStart (cs : Array Char) (i : Nat) : Bool :=
+  if i == 0 then true else
+  let p := cs[i - 1]!
+  let c := cs[i]!
+  !(p.isAlphanum) || (p.isLower && c.isUpper)
+
+/-- Score of matching `q` (already lower-cased) as a subsequence of `cand` starting the
+first character at `start`; `none` if the rest does not match. -/
+private def scoreFrom (q : Array Char) (cs lc : Array Char) (start : Nat) : Option Nat := Id.run do
+  let mut score := 0
+  let mut j := start
+  let mut prev : Option Nat := none
+  for qc in q do
+    -- find qc at or after j
+    let mut found : Option Nat := none
+    let mut k := j
+    while k < lc.size && found.isNone do
+      if lc[k]! == qc then found := some k
+      k := k + 1
+    match found with
+    | none => return none
+    | some i =>
+      score := score + 1
+      if prev == some (i - 1) && i > 0 then score := score + 5
+      if isWordStart cs i then score := score + 3
+      prev := some i
+      j := i + 1
+  return some score
+
+/-- Score of `query` against `cand`, `none` when it is not a subsequence. The empty query
+matches everything with score 0. -/
+def score (query cand : String) : Option Nat := Id.run do
+  let q := (query.toList.map Char.toLower).toArray
+  if q.isEmpty then return some 0
+  let cs := cand.toList.toArray
+  let lc := cs.map Char.toLower
+  let mut best : Option Nat := none
+  for i in [0:lc.size] do
+    if lc[i]! == q[0]! then
+      match scoreFrom q cs lc i with
+      | some s => if best.all (· < s) then best := some s
+      | none => pure ()
+  return best
+
+/-- Indices of the matching candidates with their scores, best first; ties: shorter
+candidate first, then the original order. -/
+def rank (query : String) (cands : Array String) : Array (Nat × Nat) :=
+  let ms := (cands.zipIdx.filterMap fun (c, i) => (score query c).map fun s => (i, s))
+  ms.qsort fun (i, a) (j, b) =>
+    if a != b then a > b else
+    let li := (cands.getD i "").length
+    let lj := (cands.getD j "").length
+    if li != lj then li < lj else i < j
+
+end Ideil.UI.Fuzzy
