@@ -61,6 +61,8 @@ structure Layout where
   infoview : Rect := {}
   /-- `h = 0` when hidden; the first row is the header. -/
   panel : Rect := {}
+  /-- P4: the find bar, right above the message line (`h = 0` when closed). -/
+  find : Rect := {}
   /-- One row; long messages still wrap upward over `text` (WP-08). -/
   message : Rect := {}
   status : Rect := {}
@@ -69,6 +71,8 @@ deriving Repr, BEq, Inhabited
 inductive Region
   | sidebar | sidebarBorder | tabBar | gutter | text | infoBorder | infoview
   | panelHeader | panel | message | status
+  /-- P4: the find bar. -/
+  | findBar
 deriving Repr, BEq, Inhabited
 
 namespace Layout
@@ -99,13 +103,19 @@ def panelHeight (p : LayoutPrefs) (b : BuildPanel) (rows : Nat) : Nat :=
   | none => b.height rows
   | some n => max 2 (min n (rows - 5))
 
-def compute (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) : Layout :=
+/-- `findRows` (P4): rows of the find bar (0 closed, 1, or 2 with the replace row); it takes
+the rows right above the message line, and is dropped when the editor would keep fewer than
+2 rows. -/
+def compute (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (findRows : Nat := 0) :
+    Layout :=
   if rows < 3 || cols < gutterCols + 2 then { tooSmall := true } else
   let infoW := if p.infoview && infoFits p cols then p.infoWidth else 0
   let sideW := if p.sidebar && sidebarFits p cols infoW then p.sidebarWidth else 0
-  let panelH := panelHeight p b rows
   let tabH := if docCount > 1 then 1 else 0
-  let paneH := rows - 2 - panelH
+  let panelH0 := panelHeight p b rows
+  let findH := if rows ≥ 2 + panelH0 + findRows + tabH + 2 then findRows else 0
+  let panelH := if panelH0 > 0 && rows - 2 - findH - panelH0 < tabH + 3 then 0 else panelH0
+  let paneH := rows - 2 - findH - panelH
   let ex := sideW
   let ew := cols - sideW - infoW
   let edRows := paneH - tabH
@@ -114,7 +124,8 @@ def compute (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) : Layo
     gutter := ⟨ex, tabH, gutterCols, edRows⟩
     text := ⟨ex + gutterCols, tabH, ew - gutterCols, edRows⟩
     infoview := if infoW == 0 then {} else ⟨cols - infoW, 0, infoW, paneH⟩
-    panel := if panelH == 0 then {} else ⟨ex, rows - 2 - panelH, cols - ex, panelH⟩
+    panel := if panelH == 0 then {} else ⟨ex, rows - 2 - findH - panelH, cols - ex, panelH⟩
+    find := if findH == 0 then {} else ⟨0, rows - 2 - findH, cols, findH⟩
     message := ⟨0, rows - 2, cols, 1⟩
     status := ⟨0, rows - 1, cols, 1⟩ }
 
@@ -124,6 +135,7 @@ def hit (l : Layout) (col row : Nat) : Option Region :=
   if l.tooSmall then none
   else if l.status.contains col row then some .status
   else if l.message.contains col row then some .message
+  else if l.find.contains col row then some .findBar
   else if l.panel.contains col row then
     some (if row == l.panel.y then .panelHeader else .panel)
   else if l.sidebar.contains col row then

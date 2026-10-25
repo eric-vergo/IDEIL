@@ -1,0 +1,37 @@
+# WP2-P4: a second Ctrl-F shows the replace row; Alt-Enter replaces every match as one undo
+# step; Enter in the replace field replaces the current match and moves to the next.
+write $TMP/r.lean def foo := 1\ndef bar := foo\n
+open $TMP/r.lean
+key C-f
+type foo
+expect_row -3 1/2
+key C-f
+expect_row -4 ^ Find:    foo
+expect_row -3 ^ Replace:
+type qux
+key A-Enter
+expect Replaced 2 occurrences
+expect_row 0 ^   1  def qux := 1$
+expect_row 1 ^   2  def bar := qux$
+expect_row -1 r\.lean\*
+key Esc
+expect_not Replace:
+# one Ctrl-Z undoes the whole replace
+key C-z
+expect_row 0 ^   1  def foo := 1$
+expect_row 1 ^   2  def bar := foo$
+key C-z
+expect Nothing to undo
+# replace one at a time
+key C-Home
+key C-f C-f
+expect_row -3 ^ Replace:
+type X
+key Enter
+expect_row 0 ^   1  def X := 1$
+expect_row 1 ^   2  def bar := foo$
+expect_row -4 1/1
+key Enter
+expect_row 1 ^   2  def bar := X$
+expect_row -4 No results
+shot replace_all

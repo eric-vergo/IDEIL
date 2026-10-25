@@ -1,0 +1,387 @@
+import Ideil.UI.Reduce
+import Ideil.UI.KeyMap
+
+/-!
+# Find bar, panel tabs, diagnostics navigation, back / forward (WP2-P4)
+
+The reducer side of `Ideil/UI/Find.lean`, `Ideil/UI/Panel.lean` and `Ideil/UI/Nav.lean`, and
+`RunPanel.handle`, the command handler `Command.run` asks before `RunCore.handle` (so `nextDiag`
+replaces the core "next build error").
+
+- Find: `findOpen` (Ctrl-F; again: the replace row), the bar's keys (`findKey`, dispatched by
+  `Update.dispatchKey` while the bar has the focus), `findRefresh` after every event (matches
+  follow edits, undo and tab switches), `replaceCurrent`, `replaceAllMatches` (one undo step).
+- Diagnostics: `diagNav` (F8 / Shift-F8 / Ctrl-E) by position from the cursor, wrapping.
+- Panel: F10 toggles the Problems tab; Left/Right switch tabs and Up/Down/Enter work the
+  lists when the panel has the focus (`panelKey`); clicks on tabs and rows (`p4Mouse`).
+- Nav: `pushNav` before go-to-line / Problems / References jumps; `back` / `forward`.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core Ideil.Term
+
+namespace State
+
+/-! ## Navigation stack -/
+
+def curLoc (s : State) : NavLoc := ⟨s.doc.path, s.buf.cur⟩
+
+/-- Remember the current place before a jump. -/
+def pushNav (s : State) : State := { s with nav := s.nav.push s.curLoc }
+
+/-- Put the cursor on `p` in the active document (no selection, closes the undo group). -/
+def setCursorAt (s : State) (p : Pos) : State :=
+  s.modifyDoc fun d => { d with buf := d.buf.setCursor p, anchor := none, undo := d.undo.breakGroup }
+
+/-- Go to a place: its tab when open, else the shell opens the file there. -/
+def jumpToLoc (s : State) (l : NavLoc) : State × Array Cmd :=
+  match s.docs.findIdx? (·.doc.path == l.path) with
+  | some j =>
+    let (s', cs) := s.switchTab j
+    ({ (s'.setCursorAt l.pos) with focus := .editor }, cs)
+  | none => ({ s with focus := .editor }, #[.openFile l.path false (some l.pos)])
+
+def navBack (s : State) : State × Array Cmd :=
+  match s.nav.goBack s.curLoc with
+  | some (l, n) => { s with nav := n }.jumpToLoc l
+  | none => ({ s with message := "No earlier location" }, #[])
+
+def navForward (s : State) : State × Array Cmd :=
+  match s.nav.goForward s.curLoc with
+  | some (l, n) => { s with nav := n }.jumpToLoc l
+  | none => ({ s with message := "No later location" }, #[])
+
+/-! ## Find bar -/
+
+def setFind (s : State) (f : FindState) : State := { s with find? := some f }
+
+/-- The matches recomputed when the query or the document changed since they were computed. -/
+def findRefresh (s : State) : State :=
+  match s.find? with
+  | some f =>
+    if f.stale s.doc.path s.buf.lines then
+      let near := match f.currentMatch? with
+        | some (a, _) => if f.forPath == s.doc.path then a else s.buf.cur
+        | none => s.buf.cur
+      s.setFind (f.recompute s.doc.path s.buf.lines near)
+    else s
+  | none => s
+
+/-- Show the current match: the cursor goes to its start (to `origin` when there is none, or
+when `keep`), and the message line shows `3/12`. -/
+def findShow (s : State) (f : FindState) (keep : Bool := false) : State :=
+  let s := s.setFind f
+  let s := match f.currentMatch? with
+    | some (a, _) => if keep then s else s.setCursorAt a
+    | none => if keep || f.navigated then s else s.setCursorAt f.origin
+  { s with message := f.countText }
+
+/-- Ctrl-F / Ctrl-H. Closed: open the bar with the selection (one line) or the last query.
+Open and focused: Ctrl-F shows the replace row, then switches between the fields. Open and
+unfocused: focus it. `replace` (Ctrl-H, palette "Replace") opens on the replace field. -/
+def findOpen (s : State) (replace : Bool) : State :=
+  match s.find? with
+  | some f =>
+    let f := if replace then
+        { f with showReplace := true, field := .replace, cursor := f.replacement.length }
+      else if !f.focused then f
+      else if !f.showReplace then
+        { f with showReplace := true, field := .replace, cursor := f.replacement.length }
+      else
+        let field := if f.field == .find then FindField.replace else .find
+        let f := { f with field }
+        { f with cursor := f.text.length }
+    { (s.setFind { f with focused := true }) with overlay := none }
+  | none =>
+    let sel := match s.selection? with
+      | some (a, b) => if a.line == b.line then some (s.buf.textRange a b) else none
+      | none => none
+    let query := sel.getD s.findLast
+    let f : FindState := {
+      query, cursor := query.length, origin := (s.selection?.map (·.1)).getD s.buf.cur,
+      originScroll := (s.scrollLine, s.scrollCol), showReplace := replace,
+      field := if replace then .replace else .find }
+    let f := f.recompute s.doc.path s.buf.lines f.origin
+    let s := { s with overlay := none, focus := .editor }
+    if query.isEmpty then s.setFind f else s.findShow f
+
+/-- Esc in the bar: close it; the cursor goes back to where it was unless Enter (or F3, or
+a replace) was used. -/
+def findClose (s : State) : State :=
+  match s.find? with
+  | some f =>
+    let s := { s with find? := none, findLast := f.query, message := "" }
+    if f.navigated then s else
+    (s.setCursorAt f.origin).setScroll f.originScroll.1 f.originScroll.2
+  | none => s
+
+/-- Next (`fwd`) or previous match, wrapping. With the bar closed: reopen it on the last
+query. -/
+def findStep (s : State) (fwd : Bool) : State × Array Cmd :=
+  let s := if s.find?.isNone then { (s.findOpen false) with message := "" } else s.findRefresh
+  match s.find? with
+  | none => (s, #[])
+  | some f =>
+    let n := f.hits.size
+    if n == 0 then ({ s with message := if f.query.isEmpty then "Type to find" else "No results" }, #[]) else
+    let cur := s.buf.cur
+    let i := match f.current with
+      | some i =>
+        -- the cursor still on match `i`: step from it; moved elsewhere: from the cursor
+        if (f.hits[i]?.map (·.1)) == some cur then
+          if fwd then (i + 1) % n else (i + n - 1) % n
+        else if fwd then (Find.firstAtOrAfter f.hits ⟨cur.line, cur.col + 1⟩).getD 0
+        else ((f.hits.zipIdx.filter fun ((a, _), _) => decide (a < cur)).back?.map (·.2)).getD (n - 1)
+      | none => if fwd then 0 else n - 1
+    (s.findShow { f with current := some i, navigated := true }, #[])
+
+/-- Enter in the replace field: replace the current match, go to the next one. -/
+def replaceCurrent (s : State) : State × Array Cmd :=
+  let s := s.findRefresh
+  match s.find? with
+  | none => (s.findOpen true, #[])
+  | some f =>
+    match f.currentMatch? with
+    | none => ({ s with message := if f.query.isEmpty then "Type to find" else "No results" }, #[])
+    | some (a, b) =>
+      let r := f.replacement
+      let s1 := s.setCursorAt a
+      let (s2, cs) := s1.edit (fun buf =>
+        let line := buf.getLine a.line
+        let line' := Find.replaceInLine line #[(a, b)] r
+        { buf with lines := buf.lines.set! a.line line' }.setCursor ⟨a.line, a.col + r.length⟩) .other
+      if s2.readOnly then (s2, cs) else
+      let after := s2.buf.cur
+      let f := f.recompute s2.doc.path s2.buf.lines after
+      let s3 := s2.findShow { f with navigated := true } (keep := f.current.isNone)
+      (s3, cs)
+
+/-- Alt-Enter: replace every match, as one undo step. -/
+def replaceAllMatches (s : State) : State × Array Cmd :=
+  let s := s.findRefresh
+  match s.find? with
+  | none => ({ (s.findOpen true) with message := "Type the replacement, then Alt-Enter" }, #[])
+  | some f =>
+    let n := f.hits.size
+    if n == 0 then ({ s with message := if f.query.isEmpty then "Type to find" else "No results" }, #[]) else
+    let ms := f.hits
+    let r := f.replacement
+    let (s2, cs) := s.edit (fun buf =>
+      let b' := { buf with lines := Find.replaceAll buf.lines ms r }
+      b'.setCursor (b'.clamp buf.cur)) .other
+    if s2.readOnly then (s2, cs) else
+    let f := f.recompute s2.doc.path s2.buf.lines s2.buf.cur
+    let more := if f.capped || !f.hits.isEmpty then s!", {f.countText} left" else ""
+    ({ (s2.setFind { f with navigated := true }) with
+       message := s!"Replaced {n} occurrence{if n == 1 then "" else "s"}{more}" }, cs)
+
+/-- Text-field keys of the find bar; `fallback` for the others. -/
+def findEdit (s : State) (f : FindState) (k : Key) (m : Mods)
+    (fallback : State → Key → Mods → State × Array Cmd) : State × Array Cmd :=
+  if m.ctrl || m.shift && (k == .home || k == .endKey) then fallback s k m else
+  match f.editKey k with
+  | some f' =>
+    if f.field == .find && f'.query != f.query then
+      (s.findShow (f'.recompute s.doc.path s.buf.lines f.origin), #[])
+    else (s.setFind f', #[])
+  | none => fallback s k m
+
+/-- Keys while the find bar has the focus. Unhandled keys (Ctrl-*, F-keys, ...) go to
+`fallback` (the normal command dispatch). -/
+def findKey (fallback : State → Key → Mods → State × Array Cmd) (s : State) (f : FindState)
+    (k : Key) (m : Mods) : State × Array Cmd :=
+  match k with
+  | .esc => (s.findClose, #[])
+  | .enter =>
+    if m.alt then s.replaceAllMatches
+    else if f.field == .replace then s.replaceCurrent
+    else s.findStep true
+  | .down => s.findStep true
+  | .up => s.findStep false
+  | .fn 3 => s.findStep !m.shift
+  | .tab =>
+    if !f.showReplace then (s, #[]) else
+    let field := if f.field == .find then FindField.replace else .find
+    let f := { f with field }
+    (s.setFind { f with cursor := f.text.length }, #[])
+  | .ctrl 'f' => (s.findOpen false, #[])
+  | .ctrl 'h' => (s.findOpen true, #[])
+  | .char _ => if m.alt || m.ctrl then fallback s k m else s.findEdit f k m fallback
+  | _ => s.findEdit f k m fallback
+
+/-! ## Diagnostics navigation -/
+
+/-- F8 (`fwd`) / Shift-F8 / Ctrl-E: the next / previous diagnostic of the active document by
+position from the cursor, wrapping; the message reads `error 2/5: …`. A file without
+diagnostics falls back to the next build error (other files' build errors stay reachable,
+also through the Problems tab). -/
+def diagNav (s : State) (fwd : Bool) : State × Array Cmd :=
+  let ds := (s.diagnostics.zipIdx.qsort fun (a, i) (b, j) =>
+    decide (a.start < b.start) || (a.start == b.start && i < j)).map (·.1)
+  let n := ds.size
+  if n == 0 then
+    if s.build.data.entries.isEmpty then ({ s with message := "No problems in this file" }, #[])
+    else { s with panel := { s.panel with tab := .build } }.nextBuildError
+  else
+  let cur := s.buf.cur
+  let last := s.diagLast.bind fun (p, i) => if p == cur && i < n && ds[i]!.start == cur then some i else none
+  let i := match last with
+    | some j => if fwd then (j + 1) % n else (j + n - 1) % n
+    | none =>
+      if fwd then (ds.findIdx? fun d => decide (cur < d.start)).getD 0
+      else ((ds.zipIdx.filter fun (d, _) => decide (d.start < cur)).back?.map (·.2)).getD (n - 1)
+  let d := ds[i]!
+  let msg := d.message.map fun c => if c == '\n' then ' ' else c
+  let message := s!"{severityWord d.severity} {i + 1}/{n}: {msg}"
+  let s := s.setCursorAt d.start
+  ({ s with diagLast := some (d.start, i), message }, #[])
+
+/-! ## Bottom panel -/
+
+/-- Body rows of the panel. -/
+def panelBody (s : State) : Nat := (layout s).panel.h - 1
+
+/-- Rows of the active list tab. -/
+def panelListSize (s : State) : Nat :=
+  match s.panel.tab with
+  | .problems => s.problems.size
+  | .references => s.panel.refs.size
+  | .build => 0
+
+/-- F10: show the Problems tab, or hide the panel when it is already showing it. -/
+def toggleProblems (s : State) : State × Array Cmd :=
+  if s.build.visible && s.panel.tab == .problems then
+    ({ s with build := { s.build with visible := false } }.normalizeFocus, #[])
+  else
+    let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .problems } }
+    let message := if (layout s).panel.h == 0 then s!"The panel needs at least 12 rows (now {s.rows})" else ""
+    ({ s with message }, #[])
+
+/-- Jump to Problems row `i` (records the place for Go Back). -/
+def problemJump (s : State) (i : Nat) : State × Array Cmd :=
+  match s.problems[i]? with
+  | none => (s, #[])
+  | some p =>
+    let s := { s with panel := s.panel.select i s.problems.size s.panelBody }
+    if p.path.toString.isEmpty then ({ s with message := p.row }, #[]) else
+    let (s', cs) := s.pushNav.jumpToLoc ⟨p.path, p.pos⟩
+    ({ s' with message := p.row }, cs)
+
+/-- Jump to References row `i`. -/
+def referenceJump (s : State) (i : Nat) : State × Array Cmd :=
+  match s.panel.refs[i]? with
+  | none => (s, #[])
+  | some r => s.pushNav.jumpToLoc ⟨r.path, r.pos⟩
+
+/-- Enter on the selected row of the active list tab. -/
+def panelListEnter (s : State) : State × Array Cmd :=
+  match s.panel.tab with
+  | .problems => s.problemJump s.panel.probSel
+  | .references => s.referenceJump s.panel.refSel
+  | .build => s.panelEnter
+
+def nextPanelTab (t : PanelTab) (fwd : Bool) : PanelTab :=
+  match t, fwd with
+  | .build, true => .problems | .problems, true => .references | .references, true => .build
+  | .build, false => .references | .problems, false => .build | .references, false => .problems
+
+/-- Keys while the panel has the focus: Left/Right switch tabs; in the list tabs Up/Down/PgUp/
+PgDn/Home/End select and Enter jumps. `none`: the build panel's own keys (`paneKey`). -/
+def panelKey (s : State) (k : Key) : Option (State × Array Cmd) :=
+  if s.focus != .panel then none else
+  match k with
+  | .left => some ({ s with panel := { s.panel with tab := nextPanelTab s.panel.tab false } }, #[])
+  | .right => some ({ s with panel := { s.panel with tab := nextPanelTab s.panel.tab true } }, #[])
+  | _ =>
+    match s.panel.listPos with
+    | none => none
+    | some (sel, _) =>
+      let n := s.panelListSize
+      let body := s.panelBody
+      let to (i : Int) : Option (State × Array Cmd) :=
+        some ({ s with panel := s.panel.select (Int.toNat (max 0 i)) n body }, #[])
+      match k with
+      | .up => to (Int.ofNat sel - 1)
+      | .down => to (Int.ofNat sel + 1)
+      | .pageUp => to (Int.ofNat sel - Int.ofNat (max 1 (body - 1)))
+      | .pageDown => to (Int.ofNat sel + Int.ofNat (max 1 (body - 1)))
+      | .home | .ctrlHome => to 0
+      | .endKey | .ctrlEnd => to (Int.ofNat n)
+      | .enter => some (let (s', c) := s.panelListEnter; ({ s' with focus := .editor }, c))
+      | _ => none
+
+/-- A press in the text while the bar has the focus leaves the bar open but gives the keys
+back to the editor. -/
+def findBlur (s : State) (m : Mouse) : State :=
+  match s.find? with
+  | some f =>
+    if m.kind == .press && f.focused && s.overlay.isNone then
+      match (layout s).hit m.col m.row with
+      | some .text | some .gutter => s.setFind { f with focused := false }
+      | _ => s
+    else s
+  | none => s
+
+/-- Mouse on the find bar and on the panel's tabs and list rows; `none`: the usual handling. -/
+def p4Mouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
+  if s.mode != .normal || s.overlay.isSome then none else
+  let l := layout s
+  match l.hit m.col m.row with
+  | some .findBar =>
+    match s.find?, m.kind, m.button with
+    | some f, .press, .left =>
+      let field := if m.row == l.find.y || !f.showReplace then FindField.find else .replace
+      let f := { f with focused := true, field }
+      some (s.setFind { f with cursor := f.text.length }, #[])
+    | _, _, _ => some (s, #[])
+  | some .panelHeader =>
+    if m.kind != .press || m.button != .left then none else
+    match s.panel.tabAt s.build s.problems.size (m.col - l.panel.x) with
+    | some t => some ({ s with panel := { s.panel with tab := t }, focus := .panel, drag := some .panelHeader }, #[])
+    | none => none
+  | some .panel =>
+    match s.panel.listPos with
+    | none => none
+    | some (sel, sc) =>
+      let n := s.panelListSize
+      let body := s.panelBody
+      match m.kind with
+      | .wheelUp => some ({ s with panel := s.panel.select (sel - min sel 3) n body }, #[])
+      | .wheelDown => some ({ s with panel := s.panel.select (sel + 3) n body }, #[])
+      | .press =>
+        if m.button != .left then none else
+        let k := sc + (m.row - l.panel.y - 1)
+        if k ≥ n then some ({ s with focus := .panel }, #[]) else
+        let s := { s with panel := s.panel.select k n body, focus := .panel }
+        if m.clicks ≥ 2 then some (let (s', c) := s.panelListEnter; ({ s' with focus := .editor }, c))
+        else some (s, #[])
+      | _ => none
+  | _ => none
+
+end State
+
+namespace RunPanel
+
+/-- P4's commands; `none` for the rest. -/
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c with
+  | .find => some (s.findOpen false, #[])
+  | .findReplace => some (s.findOpen true, #[])
+  | .findNext => some (s.findStep true)
+  | .findPrev => some (s.findStep false)
+  | .replaceOne => some s.replaceCurrent
+  | .replaceAll => some s.replaceAllMatches
+  | .nextDiag => some (s.diagNav true)
+  | .prevDiag => some (s.diagNav false)
+  | .problems => some s.toggleProblems
+  | .back => some s.navBack
+  | .forward => some s.navForward
+  -- a new build shows its output in the Build tab
+  | .build =>
+    some ({ s with panel := { s.panel with tab := .build }, message := "Building (lake build)" }, #[.build])
+  | _ => none
+
+end RunPanel
+
+end Ideil.UI

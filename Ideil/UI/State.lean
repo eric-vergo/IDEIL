@@ -8,6 +8,9 @@ import Ideil.UI.Highlight
 import Ideil.UI.AppMsg
 import Ideil.Term.Input
 import Ideil.UI.QuickPick
+import Ideil.UI.Find
+import Ideil.UI.Panel
+import Ideil.UI.Nav
 
 /-!
 # Editor state
@@ -202,6 +205,19 @@ structure State where
   /-- First row of the key reference (`Mode.help`) shown. -/
   helpScroll : Nat := 0
   -- end P1 --------------------------------------------------------------------------------
+  -- P4 (WP2-P4: find bar, panel tabs, diagnostics navigation, nav stack) -----------------
+  /-- The find / replace bar, when open (`Ideil/UI/Find.lean`). -/
+  find? : Option FindState := none
+  /-- The last query, for F3 with the bar closed and for the next Ctrl-F. -/
+  findLast : String := ""
+  /-- Bottom panel tabs and their selections (`Ideil/UI/Panel.lean`; `build` keeps the
+  output, the visibility and the height). -/
+  panel : PanelState := {}
+  /-- Back / forward (`Ideil/UI/Nav.lean`). -/
+  nav : NavStack := {}
+  /-- The diagnostic F8 / Shift-F8 last went to (cursor there, index): equal starts in order. -/
+  diagLast : Option (Pos × Nat) := none
+  -- end P4 --------------------------------------------------------------------------------
 deriving Inhabited
 
 /-- Split `line` into pieces of at most `w` codepoints, preferring to break at
@@ -307,7 +323,8 @@ def setShowGoals (s : State) (b : Bool) : State := { s with prefs := { s.prefs w
 end State
 
 /-- Where every pane goes for the state's window size. -/
-def layout (s : State) : Layout := Layout.compute s.prefs s.cols s.rows s.docCount s.build
+def layout (s : State) : Layout :=
+  Layout.compute s.prefs s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
 
 namespace State
 
@@ -466,11 +483,16 @@ def shiftDiags (ds : Array Diag) (o n : Pos) (delta lenDelta : Int) : Array Diag
 
 -- P3 begin: decorations hooks and the per-frame highlight step
 
-/-- Find matches to highlight (layer 7). P4 fills this from its find state. -/
-def findMatches? (_s : State) : Option (Array (Pos × Pos)) := none
+/-- Find matches to highlight (layer 7): those on the visible rows, while the bar is open and
+its matches are for the active document (P4). -/
+def findMatches? (s : State) : Option (Array (Pos × Pos)) :=
+  s.find?.bind fun f =>
+    if f.query.isEmpty || f.forPath != s.doc.path then none
+    else some (Find.visible f.hits s.scrollLine (layout s).text.h)
 
-/-- The current find match (layer 7, `findCurrentBg`). P4 fills this. -/
-def findCurrent? (_s : State) : Option (Pos × Pos) := none
+/-- The current find match (layer 7, `findCurrentBg`; P4). -/
+def findCurrent? (s : State) : Option (Pos × Pos) :=
+  s.find?.bind fun f => if f.forPath != s.doc.path then none else f.currentMatch?
 
 /-- A pending unicode abbreviation: start of the `\` and its length in codepoints (layer 9).
 P2b fills this from `EditorDoc.abbrev?`. -/
@@ -502,6 +524,33 @@ def prepareFrame (s : State) : State :=
     { d with hl := { hl with visFrom := first, vis, visGen := hl.gen, bracket?, bracketKey } }
 
 -- P3 end
+
+-- P4 begin: the Problems tab's rows
+
+/-- Problems: every open document's diagnostics (tab order, by position), then the build
+entries about files that are not open. -/
+def problems (s : State) : Array Problem := Id.run do
+  let mut out : Array Problem := #[]
+  for d in s.docs do
+    let ds := d.diagnostics.qsort fun a b => decide (a.start < b.start)
+    for x in ds do
+      out := out.push { severity := x.severity, path := d.doc.path, label := d.doc.displayName,
+                        pos := x.start, message := x.message }
+  for e in s.build.data.entries do
+    let isOpen := if e.file.isEmpty then e.inOpenFile
+      else s.docs.any (·.doc.path.toString == e.file)
+    if isOpen then continue
+    let file := (e.label.splitOn ":").headD e.label
+    let line := s.build.data.lines.getD e.outLine ""
+    -- `error: file:6:8: message` → `message`
+    let msg := match line.splitOn (e.label ++ ": ") with
+      | _ :: rest@(_ :: _) => (e.label ++ ": ").intercalate rest
+      | _ => line
+    out := out.push { severity := if e.isError then .error else .warning, path := e.file,
+                      label := file, pos := ⟨e.line - 1, e.col⟩, message := msg }
+  return out
+
+-- P4 end
 
 end State
 
