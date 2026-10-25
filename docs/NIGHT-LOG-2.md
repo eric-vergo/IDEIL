@@ -14,3 +14,4 @@ Baseline at start: `081dde5` (round 1 complete, IDEIL.app bundled). qa.sh now al
 - 2026-10-25 15:02  Phase 0: PLAN-2, plan2 designs, qa.sh stages, log started. Dispatching WP-A (slot A) and WP-L1 (slot B).
 - 2026-10-25 15:11  WP-L1 merged (4744508): lexer + LexCache + overlay; unit 74/0, gui 18/0, purity PASS, 10k lines 26 ms. Dispatching WP-E1 (slot B). WP-A still running (slot A).
 - 2026-10-25 15:21  WP-A merged (eec137c): Event model, shared App loop/Platform, c/ideil_gui_input.c; merged tree unit 100/0, gui 28/0, purity PASS, pty 85 OK. Dispatching WP-B (slot A). WP-E1 running (slot B).
+- 2026-10-25 15:23  WP-E1 merged (44d44bb): Types additions, Requests/Goals, hoverAt, goalsStructuredAt, CLI modes; engine 72/0, unit 100/0, gui 28/0, purity PASS. Deviations: WP2-E1-state-location, WP2-E1-goal-diff (marks follow Lean's diffInteractiveGoals). Dispatching WP-E2 (slot B). WP-B running (slot A).
