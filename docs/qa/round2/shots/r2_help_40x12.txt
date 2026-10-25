@@ -1,0 +1,15 @@
+    0         1         2         3         
+    0123456789012345678901234567890123456789
+  0|   +--------------------------------+   |
+  1|   | IDEIL keys (Esc closes)        |   |
+  2|   | Arrows Home End PgUp PgDn      |   |
+  3|   | Ctrl-Home/End  file start/end  |   |
+  4|   | Ctrl-S save    Ctrl-Q quit     |   |
+  5|   | Ctrl-Z undo    Ctrl-Y redo     |   |
+  6|   | Ctrl-L redraw  Ctrl-G goals    |   |
+  7|   | Ctrl-R restart the engine      |   |
+  8|err| Ctrl-B build   Ctrl-E next err |   |
+  9|   | F1 / Ctrl-H    toggle help     |   |
+ 10|   +--------------------------------+   |
+ 11|IDEIL  …te.lean  Ln 1, Col 1  | embedded|
+cursor x=37 y=10  size 40x12  alive pid=86024

@@ -393,6 +393,7 @@ class Scenario:
     def do_write(self, arg):
         """write <path> <content with escapes>"""
         p, _, content = arg.partition(" ")
+        os.makedirs(os.path.dirname(self.subst(p)), exist_ok=True)
         with open(self.subst(p), "w", encoding="utf-8") as f:
             f.write(unescape(content))
 

@@ -50,12 +50,22 @@ def guardEngine (name path : String) : IO (String × String) := do
     return (name, "Warning: #eval runs inside the editor (embedded engine); a crash there ends IDEIL")
   return ("external", "File has #eval: using the external engine (IDEIL_EVAL_GUARD=off keeps embedded)")
 
+/-- A path that exists but cannot be read as text (a directory, non-UTF-8 bytes). It opens
+read-only and empty (QA1-14) and gets no engine, so inside a Lake workspace a failing
+`lake setup-file` cannot replace the "Cannot open" message (QA2-02). -/
+def unreadable (path : String) : IO Bool := do
+  let p : System.FilePath := path
+  if !(← p.pathExists) then return false
+  if ← p.isDir then return true
+  try discard <| IO.FS.readFile p; return false catch _ => return true
+
 def main (args : List String) : IO UInt32 := do
   let some (flags, path) := parseArgs {} args
     | IO.eprintln usage; return 2
   -- precedence: flag, then environment variable, then default
   let name := flags.engine?.getD ((← IO.getEnv "IDEIL_ENGINE").getD "embedded")
   let (name, startMsg) ← guardEngine name path
+  let name ← if ← unreadable path then pure "off" else pure name
   let kernelName := flags.kernel?.getD ((← IO.getEnv "IDEIL_KERNEL").getD "cpp")
   let checkerName := flags.checker?.getD ((← IO.getEnv "IDEIL_CHECKER").getD "con-leche")
   let some kernel := Ideil.Kernel.Route.Mode.parse? kernelName

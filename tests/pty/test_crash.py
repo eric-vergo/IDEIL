@@ -121,6 +121,8 @@ class CrashTest(unittest.TestCase):
         self.assert_restored(a)
         raw = bytes(a.raw)
         self.assertTrue(b"IDEIL crashed (details" in raw, "no crash notice")
+        # WP-13: the notice names this process's own log
+        self.assertIn(b"ideil-stderr-%d.log" % a.pid, raw)
         # Lean's stack dump went to /tmp/ideil-crash.log, not the terminal
         self.assertLess(len(raw), 1000000)
         with open(path + ".ideil-recover") as f:

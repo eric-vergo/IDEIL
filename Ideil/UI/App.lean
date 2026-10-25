@@ -2,6 +2,7 @@ import Ideil.UI.Update
 import Ideil.UI.View
 import Ideil.Term.Raw
 import Ideil.Term.Ansi
+import Ideil.Rt.IO
 
 /-!
 # Main loop
@@ -68,14 +69,20 @@ def openMessage (doc : Document) (extra : String) : IO String := do
   return "; ".intercalate parts.toList
 
 /-- One tick: read, update, render. Returns `none` when the user quits. -/
-private def step (hooks : Hooks) (stdin out : IO.FS.Stream) (sh : Shell) : IO (Option Shell) := do
+private def step (hooks : Hooks) (_stdin out : IO.FS.Stream) (sh : Shell) : IO (Option Shell) := do
   let mut sh := sh
   let (cols, rows) ← termSize
   let mut needFrame := sh.prev.isNone
+  -- any SIGWINCH forces a full repaint, even when the size ended up unchanged (QA1-12)
+  if ← Raw.winched then
+    sh := { sh with prev := none }
+    needFrame := true
   if cols != sh.st.cols || rows != sh.st.rows then
     sh := { sh with st := sh.st.resize cols rows, prev := none }
     needFrame := true
-  let chunk ← stdin.read 1024
+  -- one read(2) on fd 0, not the stream's fread: fread keeps reading until its buffer is
+  -- full or the 100 ms VTIME timeout hits, so every keystroke waited a whole tick (QA2-04)
+  let chunk ← Ideil.Rt.IO.Fd.readSome ⟨0⟩ 4096
   let (dec, keys) := sh.dec.feed chunk
   sh := { sh with dec }
   let mut changed := false

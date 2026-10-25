@@ -130,6 +130,14 @@ def resize (s : State) (cols rows : Nat) : State :=
 
 /-- Merge an engine update into the state. -/
 def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
+  -- a new negative verdict after a save replaces "Saved …" with its full text: the status
+  -- bar may only have room for `check: declined` (QA2-01). Not otherwise: the message row
+  -- also shows the diagnostic under the cursor, which a late verdict must not hide.
+  let verdict := match u.checkLabel with
+    | some l => if l != s.checkLabel && u.message.isNone && s.message.startsWith "Saved " &&
+        ["check: declined", "check: rejected", "check: invalid"].any (fun (p : String) => l.startsWith p) then some l else none
+    | none => none
+  let s := match verdict with | some l => { s with message := l } | none => s
   { s with
     engineLabel := u.engineLabel.getD s.engineLabel
     kernelLabel := u.kernelLabel.getD s.kernelLabel

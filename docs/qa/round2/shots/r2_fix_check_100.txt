@@ -1,0 +1,15 @@
+    0         1         2         3         4         5         6         7         8         9         
+    0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789
+  0|   1 Etheorem t (p q : Prop) (hp : p) (hq : q) : p ∧ q := by                                        |
+  1|   2 E xxx constructor                                                                              |
+  2|   3    · exact hp                                                                                  |
+  3|   4    · exact hq                                                                                  |
+  4|   5                                                                                                |
+  5|   6  def double (n : Nat) : Nat := 2 * n                                                           |
+  6|   7                                                                                                |
+  7|                                                                                                    |
+  8|                                                                                                    |
+  9|                                                                                                    |
+ 10|check: declined: not implemented yet: use of the sorryAx axiom                                      |
+ 11|IDEIL  …/Analysis/Normed/Field/Basic.lean  Ln 1, Col 1  | embedded ✓ | kernel: cpp | check: declined|
+cursor x=6 y=0  size 100x12  alive pid=93472

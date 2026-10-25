@@ -1,0 +1,18 @@
+    0         1         2         3         4         5         6         7         8         9         
+    0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789
+  0|   1                                                                                                |
+  1|                                                                                                    |
+  2|                                                                                                    |
+  3|                                                                                                    |
+  4|                                                                                                    |
+  5|                                                                                                    |
+  6|                                                                                                    |
+  7|                                                                                                    |
+  8|                                                                                                    |
+  9|                                                                                                    |
+ 10|                                                                                                    |
+ 11|                                                                                                    |
+ 12|project: lake setup-file failed (1): Some required targets logged failures:; - setup-file           |
+ 13|    /tmp/ideil-qa2/ws/d; Failed to build module dependencies.                                       |
+ 14|IDEIL  /tmp/ideil-qa2/ws/d  Ln 1, Col 1  | embedded ✓ | kernel: cpp | check: con-leche ✓ 0 (60 ms)  |
+cursor x=6 y=0  size 100x15  alive pid=89729

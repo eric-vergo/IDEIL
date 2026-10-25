@@ -9,6 +9,7 @@ Everything IDEIL writes is Lean, except the C shims listed here. Each shim file 
 | c/ideil_term.c | ideil_term_win_size | ioctl TIOCGWINSZ | Ideil.Term.Raw.winSize | same |
 | c/ideil_term.c | ideil_term_set_recovery | the text must be reachable from a signal handler (no Lean code may run there) | Ideil.Term.Raw.setRecovery | none while Lean has no signal API; step 3 intrinsics at best |
 | c/ideil_term.c | on_fatal, install_handlers, restore_tty, write_recovery, at_exit (static, WP-08) | sigaction/atexit/dup2 have no Lean binding; a crash handler must be async-signal-safe C | installed by ideil_term_enable_raw | same |
+| c/ideil_term.c | ideil_term_winched, on_winch (static) (WP-13) | SIGWINCH needs a C handler; it only sets a flag that the main loop polls each tick (QA1-12) | Ideil.Term.Raw.winched | same |
 | c/ideil_sys.c | ideil_sys_open | open(2) (kind: read / write+truncate / append); no Lean binding to the syscall | Ideil.Rt.IO.Fd.openRead, openWrite | step 3 syscall intrinsics |
 | c/ideil_sys.c | ideil_sys_close | close(2); no Lean binding to the syscall | Ideil.Rt.IO.Fd.close | step 3 syscall intrinsics |
 | c/ideil_sys.c | ideil_sys_read | read(2) into a fresh ByteArray; no Lean binding to the syscall | Ideil.Rt.IO.Fd.readSome | step 3 syscall intrinsics |
@@ -34,7 +35,7 @@ Non-Lean components we depend on but did not write (accepted tradeoffs, see docs
 
 | File | Lines | Functions |
 |---|---|---|
-| c/ideil_term.c | 99 | ideil_term_enable_raw, ideil_term_disable_raw, ideil_term_win_size, ideil_term_set_recovery; static on_fatal, install_handlers, restore_tty, write_recovery, at_exit (WP-08) |
+| c/ideil_term.c | 99 | ideil_term_enable_raw, ideil_term_disable_raw, ideil_term_win_size, ideil_term_set_recovery, ideil_term_winched (WP-13); static on_fatal, install_handlers, restore_tty, write_recovery, at_exit (WP-08), on_winch (WP-13). stderr goes to `$TMPDIR/ideil-stderr-<pid>.log` (O_NOFOLLOW, removed when empty; WP-13) |
 | c/ideil_sys.c | 99 | ideil_sys_open, _close, _read, _write, _lseek, _stat, _fstat, _mkdir, _unlink, _rmdir, _rename, _list_dir, _pipe, _spawn, _wait, _kill, _environ, _mono_ns |
 
 `c/ideil_sys.c` uses one runtime function besides `lean.h` object helpers: `lean_decode_io_error` (errno → `IO.Error`, so messages match the toolchain's).

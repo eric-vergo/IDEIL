@@ -129,6 +129,16 @@ async function check(final = false) {
   return false;
 }
 
+// Bounded-RSS judgement (WP-13): first/max/last of the final third of the samples, plus
+// whether that third grows monotonically (every sample >= the previous one).
+function thirdStats(rss) {
+  const t = rss.slice(Math.floor((rss.length * 2) / 3));
+  if (!t.length) return null;
+  const monotonic = t.length > 2 && t.every((x, i) => i === 0 || x >= t[i - 1]) && t.at(-1) > t[0];
+  return { first: t[0], max: Math.max(...t), min: Math.min(...t), last: t.at(-1), monotonic };
+}
+if (opt("--rss-log")) process.on("exit", () => { try { fs.writeFileSync(opt("--rss-log"), stats.rssKb.join("\n") + "\n"); } catch {} });
+
 async function main() {
   const log = fs.openSync(path.join(work, "daemon.log"), "a");
   const daemonArgs = [path.join(HERE, "daemon.mjs"), "--port", "0", "--port-file", portFile];
@@ -153,6 +163,13 @@ async function main() {
       await sleep(5 + Math.floor(rand() * 20));
     }
     await sleep(400);
+    // document size at the end (RSS is judged against it): Ctrl-End, then the status bar's Ln
+    let docLines = null;
+    try {
+      await call("POST", "/keys", { named: ["Esc", "C-End"] }); await sleep(300);
+      const m = /Ln (\d+), Col/.exec((await call("GET", "/text")).rows.join("\n"));
+      docLines = m ? Number(m[1]) : null;
+    } catch {}
     const alive = await check(true);
     let shot = null;
     if (!NO_SHOT) {
@@ -161,8 +178,9 @@ async function main() {
     const rss = stats.rssKb.filter((x) => typeof x === "number");
     const summary = {
       seed: SEED, seconds: SECONDS, file, keystrokes: stats.keystrokes, resizes: stats.resizes,
-      checks: stats.checks, alive, exits: stats.exits, failures: stats.failures,
-      rssKb: { first: rss[0] ?? null, max: rss.length ? Math.max(...rss) : null, last: rss.at(-1) ?? null, samples: rss.length },
+      checks: stats.checks, alive, docLines, exits: stats.exits, failures: stats.failures,
+      rssKb: { first: rss[0] ?? null, max: rss.length ? Math.max(...rss) : null, last: rss.at(-1) ?? null, samples: rss.length,
+               lastThird: thirdStats(rss) },
       actions: stats.actions, shot,
     };
     const ok = alive && stats.failures.length === 0;

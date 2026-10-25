@@ -1,0 +1,23 @@
+    0         1         2         3         4         5         6         7         8         9         
+    0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789
+  0|   1  def d0 : Nat := 0                                                                             |
+  1|   2  def d1 : Nat := 1                                                                             |
+  2|   3  def d2 : Nat := 2                                                                             |
+  3|   4  def d3 : Nat := 3                                                                             |
+  4|   5  def d4 : Nat := 4                                                                             |
+  5|   6  def d5 : Nat := 5                                                                             |
+  6|   7  def d6 : Nat := 6                                                                             |
+  7|   8  def d7 : Nat := 7                                                                             |
+  8|   9  def d8 : Nat := 8                                                                             |
+  9|  10  def d9 : Nat := 9                                                                             |
+ 10|  11  def d10 : Nat := 10                                                                           |
+ 11|  12  def d11 : Nat := 11                                                                           |
+ 12|  13  def d12 : Nat := 12                                                                           |
+ 13|  14  def d13 : Nat := 13                                                                           |
+ 14|  15  def d14 : Nat := 14                                                                           |
+ 15|  16  def d15 : Nat := 15                                                                           |
+ 16|  17  def d16 : Nat := 16                                                                           |
+ 17|  18  def d17 : Nat := 17                                                                           |
+ 18|10001 lines > IDEIL_EMBEDDED_MAX_LINES=10000: using the external engine                             |
+ 19|IDEIL  …/big10k.lean  Ln 1, Col 1  | external ⟳ | kernel: cpp (external) | check: n/a (external)    |
+cursor x=6 y=0  size 100x20  alive pid=85103
