@@ -109,7 +109,7 @@ target ideil_gui_o pkg : System.FilePath := do
     "-I", rl ++ "/include"] "cc"
 
 /-- Main-thread trampoline (Cocoa needs the main thread, `lean_run_main` does not keep it) and
-the font loader. -/
+the stderr log (WP2-P8). -/
 target ideil_gui_main_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_main.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_main.c"
@@ -123,15 +123,34 @@ target ideil_gui_input_o pkg : System.FilePath := do
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString,
     "-I", rl ++ "/include"] "cc"
 
+/-- Fonts with fallbacks, metrics, zoom (WP2-P8, moved out of `ideil_gui_main.c`). -/
+target ideil_gui_font_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_font.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_font.c"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString,
+    "-I", (← raylibPrefix) ++ "/include"] "cc"
+
+/-- Cell size, grid size, canvas PNG; owns the globals of `c/ideil_gui.h` (WP2-P8). -/
+target ideil_gui_win_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_win.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_win.c"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString,
+    "-I", (← raylibPrefix) ++ "/include"] "cc"
+
 lean_exe «ideil-gui» where
   root := `IdeilGui.Main
   supportInterpreter := true
-  moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o]
+  moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o, ideil_gui_font_o, ideil_gui_win_o]
   -- `-e`: start at the trampoline in c/ideil_gui_main.c (see docs/decisions/WP-14-main-thread.md)
   moreLinkArgs := run_io do
     let rl ← raylibPrefix
     return #["-L" ++ rl ++ "/lib", "-lraylib", "-Wl,-rpath," ++ rl ++ "/lib",
       "-Wl,-e,_ideil_gui_entry"]
+
+/-- WP2-P8 GUI layer checks imported by `LeanTests.Gui` (`LeanTests` has no library of its
+own; this one makes Lake build the module for the test). -/
+lean_lib GuiFeatures where
+  roots := #[`LeanTests.GuiFeatures]
 
 /-- Stub-backend renderer, key-map and loop tests (no raylib). -/
 lean_exe «ideil-gui-test» where

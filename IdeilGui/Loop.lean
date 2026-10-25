@@ -1,4 +1,5 @@
 import Ideil.UI.App
+import Ideil.UI.KeyMap
 import IdeilGui.Render
 
 /-!
@@ -13,20 +14,54 @@ One iteration is one GUI frame (the backend paces it, 60 fps for raylib); the
 engine hooks are polled every `pollMs` (100 ms, the terminal's tick) so the
 bridge sees the same cadence as in the terminal. The close button becomes
 `Event.closeRequest`, which the reducer treats like Ctrl-Q: a dirty buffer asks
-first, and the loop ends only on `Cmd.quit`. Not shared: the crash-recovery file
-(`Raw.setRecovery`) is terminal-only, because the GUI never calls `enableRaw`,
-which is what installs the signal handlers.
+first, and the loop ends only on `Cmd.quit`. The crash-recovery file is the shared
+loop's (`App.syncRecovery`, 2 s after the last dirty edit); only the terminal also has the
+signal handler (`Raw.setRecovery`), which the GUI never installs.
+
+WP2-P8 adds three GUI-only pieces here: zoom (Ctrl-= / Ctrl-- / Ctrl-0 are taken before
+the reducer and become `Platform.setFontSize`, then a resize), the window title
+`name • — IDEIL` (set whenever the active tab or its dirty flag changes; the terminal keeps
+`State.title`), and the pointer shape from the pane under the mouse.
 -/
 
 namespace IdeilGui
 
 open Ideil.Core Ideil.Term Ideil.UI
 
-/-- The backend's side of the shared loop. -/
+/-- Font sizes (points): the default, and the zoom range. -/
+def defaultFontPx : Nat := 16
+def minFontPx : Nat := 8
+def maxFontPx : Nat := 40
+
+/-- The font size after zoom command `c` at `px`; `none` for other commands. -/
+def zoomPx (c : Command) (px : Nat) : Option Nat :=
+  match c with
+  | .zoomIn => some (min maxFontPx (px + 2))
+  | .zoomOut => some (max minFontPx (px - 2))
+  | .zoomReset => some defaultFontPx
+  | _ => none
+
+/-- The window title: `name • — IDEIL` (`•` while the active tab is dirty). -/
+def guiTitle (s : State) : String :=
+  s!"{s.cur.tabName}{if s.doc.dirty then " •" else ""} — IDEIL"
+
+/-- The pointer shape over a screen cell: I-beam over text, resize over the pane borders, a
+hand over the tab bar. -/
+def shapeAt (s : State) (col row : Nat) : CursorShape :=
+  match (layout s).hit col row with
+  | some .text | some .findBar => .ibeam
+  | some .sidebarBorder | some .infoBorder => .resizeEW
+  | some .tabBar => .pointingHand
+  | _ => .default
+
+/-- The backend's side of the shared loop. The reducer's `Cmd.setTitle` (`State.title`, the
+terminal's format) is not used: `present` sets `guiTitle`. -/
 def platformOf (b : Backend) : Platform where
   setClipboard := b.setClipboard
   getClipboard := b.getClipboard
-  setTitle := b.setTitle
+  setFontSize px := do
+    discard <| b.setFontSize px
+    return some (← b.size)
 
 /-- One frame's events: a resize when the cell grid changed, keys, mouse, close button. -/
 def readInput (b : Backend) (sh : Shell) : IO (Array Event) := do
@@ -38,15 +73,43 @@ def readInput (b : Backend) (sh : Shell) : IO (Array Event) := do
   return evs
 
 /-- Every frame is presented (raylib gathers input in `endFrame`); unchanged cells are not
-redrawn. -/
+redrawn. Before the frame: the title and the pointer shape, when they changed. -/
 def present (b : Backend) (sh : Shell) : IO Shell := do
+  let mut sh := sh
+  let t := guiTitle sh.st
+  if t != sh.shownTitle then
+    b.setTitle t
+    sh := { sh with shownTitle := t }
+  if let some (c, r) ← b.pointer then
+    let shape := shapeAt sh.st c r
+    if shape.code.toNat != sh.pointerShape then
+      b.setCursorShape shape
+      sh := { sh with pointerShape := shape.code.toNat }
   let scr := render sh.st sh.st.cols sh.st.rows
   frame b sh.prev scr
   return { sh with prev := some scr, needFrame := false }
 
-/-- One frame: size, events, update, hooks, draw. `none` when the user quits. -/
-def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (Option Shell) :=
-  tickOnce hooks (platformOf b) (readInput b) (present b) pollMs sh
+/-- Take the zoom keys out of `evs` (the GUI owns its font): each one reloads the font
+(`Platform.setFontSize`) and becomes `.app (.fontChanged cols rows)` plus the resize. -/
+def zoomEvents (pf : Platform) (sh : Shell) (evs : Array Event) : IO (Shell × Array Event) := do
+  let mut sh := sh
+  let mut out : Array Event := #[]
+  for e in evs do
+    match (KeyMap.lookup sh.st.focus e).bind (zoomPx · sh.fontPx) with
+    | none => out := out.push e
+    | some px =>
+      if px == sh.fontPx then continue
+      if let some (c, r) ← pf.setFontSize px then
+        sh := { sh with fontPx := px, prev := none }
+        out := out ++ #[.app (.fontChanged c r), .resize c r]
+  return (sh, out)
+
+/-- One frame: size, events (zoom keys taken), update, hooks, draw. `none` when the user
+quits. -/
+def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (Option Shell) := do
+  let pf := platformOf b
+  let (sh, evs) ← zoomEvents pf sh (← readInput b sh)
+  tickOnce hooks pf (fun _ => pure evs) (present b) pollMs sh
 
 /-- Frames until quit. -/
 def loop (b : Backend) (hooks : Hooks) (sh : Shell) : IO Unit := do
@@ -62,13 +125,13 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {}) (sta
   let st ← initialState paths startMsg 0 0
   let cols := if cols == 0 then 100 else cols
   let rows := if rows == 0 then 32 else rows
-  b.init cols rows (if cellW == 0 then 10 else cellW) (if cellH == 0 then 20 else cellH) st.title
+  b.init cols rows (if cellW == 0 then 10 else cellW) (if cellH == 0 then 20 else cellH) (guiTitle st)
   let (cols, rows) ← b.size
   -- P6: the GUI starts with the file tree shown (the terminal with it hidden)
   let st := { st with cols, rows, prefs := { st.prefs with sidebar := true } }.ensureVisible
   hooks.onOpen st
   try
-    loop b hooks { st, recentOn := true }
+    loop b hooks { st, recentOn := true, shownTitle := guiTitle st }
   finally
     b.shutdown
     try hooks.onQuit catch _ => pure ()

@@ -3,6 +3,7 @@ import IdeilGui.Stub
 import IdeilGui.Keys
 import IdeilGui.Loop
 import IdeilGui.Mouse
+import LeanTests.GuiFeatures
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -100,9 +101,10 @@ def main : IO UInt32 := do
   lr.keys.set #[.char 'h', .char 'i', .enter]
   let some sh ← step lb {} { st := stateOf "" 60 12 } | check r "loop step" false; return 1
   check r "loop: typed text" (sh.st.buf.lines == #["hi", ""]) s!"{sh.st.buf.lines}"
-  -- typing marks the buffer dirty, which retitles the window (WP2-C) before the frame
+  -- typing marks the buffer dirty, which retitles the window before the frame (WP2-C; the GUI's
+  -- own `name • — IDEIL` format since WP2-P8)
   let log ← Stub.take lr
-  check r "loop: title follows dirty" (log.contains "title IDEIL - untitled.lean*") s!"{log}"
+  check r "loop: title follows dirty" (log.contains "title untitled.lean • — IDEIL") s!"{log}"
   let log := log.filter (!·.startsWith "title ")
   check r "loop: one frame presented" (log[0]? == some "begin" && log.back? == some "end")
   lr.sizeRef.set (80, 20)
@@ -189,7 +191,8 @@ def main : IO UInt32 := do
   let _ ← Stub.take mr
   let sh ← runCmds {} (platformOf mb) sh #[.setTitle "a.lean • IDEIL", .setClipboard "x y"]
   let log ← Stub.take mr
-  check r "title and clipboard in log" (log == #["title a.lean • IDEIL", "clip set \"x y\""]) s!"{log}"
+  -- WP2-P8: the GUI titles the window itself (`guiTitle`), the terminal-format command is dropped
+  check r "title command dropped, clipboard in log" (log == #["clip set \"x y\""]) s!"{log}"
   mr.clipRef.set (some "pasted")
   let sh ← runCmds {} (platformOf mb) { sh with st := { sh.st with mode := .normal } } #[.requestPaste]
   check r "requestPaste inserts clipboard" (sh.st.buf.lines == #["abpasted"] && sh.changed)
@@ -208,7 +211,7 @@ def main : IO UInt32 := do
   let log ← Stub.take or_
   check r "openFile: second tab active" (sh3.st.docs.size == 2 && sh3.st.active == 1 &&
     sh3.st.buf.lines == #["def other := 1"]) s!"{sh3.st.docs.size} {sh3.st.buf.lines}"
-  check r "openFile: title" (log.contains "title IDEIL - other.lean") s!"{log}"
+  check r "openFile: title" (log.contains "title other.lean — IDEIL") s!"{log}"
   check r "openFile: tab bar on row 0" ((runs log).any fun l =>
     (l.splitOn " ").getD 2 "" == "0" && (l.splitOn "other.lean").length > 1) s!"{log}"
   check r "openFile: text moves to row 1" ((runs log).any fun l =>
@@ -287,6 +290,8 @@ def main : IO UInt32 := do
   check r "click opens the file in a tab" (ts3.st.docs.size == 2 && ts3.st.buf.lines == #["def zz := 2"])
     s!"{ts3.st.docs.size} {ts3.st.buf.lines}"
   IO.FS.removeDirAll ttmp
+  -- WP2-P8: GUI layer checks (LeanTests/GuiFeatures.lean)
+  GuiFeatures.run (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

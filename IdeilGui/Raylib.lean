@@ -6,7 +6,10 @@ import Ideil.Term.Ansi
 /-!
 # raylib backend
 
-Bindings to `c/ideil_gui.c` and `c/ideil_gui_input.c` (see `docs/PURITY.md`). The C side draws into an
+Bindings to `c/ideil_gui.c`, `c/ideil_gui_input.c`, `c/ideil_gui_font.c` and
+`c/ideil_gui_win.c` (see `docs/PURITY.md`). HiDPI (WP2-P8): the canvas, the cells and the
+mouse are in physical pixels; the font is loaded at points × the DPI scale and the cell size
+comes from its metrics. The C side draws into an
 off-screen render texture (the persistent canvas the renderer's diff assumes) and
 presents it plus the cursor in `endFrame`. Colours are resolved here, in Lean:
 the terminal's 16-colour palette, `reverse` swapped, as `0xRRGGBBAA`.
@@ -18,8 +21,9 @@ namespace IdeilGui.Raylib
 
 open Ideil.Term
 
+/-- Window of `cols × rows` cells of `cellW × cellH` points, the font at `fs` points. -/
 @[extern "ideil_gui_init"]
-opaque rlInit (cols rows cellW cellH : UInt32) (title : @& String) (font : @& String) : IO Unit
+opaque rlInit (cols rows cellW cellH fs : UInt32) (title : @& String) (font : @& String) : IO Unit
 @[extern "ideil_gui_begin"] opaque rlBegin : IO Bool
 @[extern "ideil_gui_run"]
 opaque rlRun (col row : UInt32) (text : @& String) (fg bg flags : UInt32) : IO Unit
@@ -36,11 +40,22 @@ opaque rlRun (col row : UInt32) (text : @& String) (fg bg flags : UInt32) : IO U
 @[extern "ideil_gui_clipboard_get"] opaque rlClipboardGet : IO String
 @[extern "ideil_gui_clipboard_set"] opaque rlClipboardSet (text : @& String) : IO Unit
 @[extern "ideil_gui_set_title"] opaque rlSetTitle (title : @& String) : IO Unit
-/-- DPI scale in percent (100 = 1x); for the HiDPI work (WP2-P8). -/
+/-- DPI scale in percent (100 = 1x). -/
 @[extern "ideil_gui_dpi_scale"] opaque rlDpiScale : IO UInt32
+/-- Pointer shape: `CursorShape.code`. -/
+@[extern "ideil_gui_set_cursor"] opaque rlSetCursor (kind : UInt32) : IO Unit
+-- c/ideil_gui_font.c: (cell width, line height) × 100 in canvas pixels
+@[extern "ideil_gui_font_metrics"] opaque rlFontMetrics : IO (UInt32 × UInt32)
+@[extern "ideil_gui_set_font_size"] opaque rlSetFontSize (px : UInt32) : IO (UInt32 × UInt32)
+-- c/ideil_gui_win.c: cell size in canvas pixels; `cols > 0` also resizes the window
+@[extern "ideil_gui_set_cell"] opaque rlSetCell (cw ch cols rows : UInt32) : IO Unit
 
-/-- Cell size given to `init`, for turning mouse pixels into cells. -/
+/-- Cell size in canvas pixels (from the font metrics), for turning mouse pixels into cells. -/
 initialize cellSize : IO.Ref (Nat × Nat) ← IO.mkRef (10, 20)
+/-- The cell under the pointer, from the last mouse batch. -/
+initialize pointerCell : IO.Ref (Option (Nat × Nat)) ← IO.mkRef none
+
+private def natPair (p : UInt32 × UInt32) : Nat × Nat := (p.1.toNat, p.2.toNat)
 
 def defaultFg : UInt32 := 0xD4D4D4FF
 def defaultBg : UInt32 := 0x1E1E1EFF
@@ -75,8 +90,10 @@ def resolve (s : Style) : UInt32 × UInt32 × UInt32 :=
 /-- The raylib backend. `font` is a `.ttf` path; empty means the built-in fallback list. -/
 def backend (font : String := "") : Backend where
   init cols rows cw ch title := do
-    cellSize.set (cw, ch)
-    rlInit cols.toUInt32 rows.toUInt32 cw.toUInt32 ch.toUInt32 title font
+    rlInit cols.toUInt32 rows.toUInt32 cw.toUInt32 ch.toUInt32 (ch * 4 / 5).toUInt32 title font
+    let (w, h) := cellOf (natPair (← rlFontMetrics))
+    cellSize.set (w, h)
+    rlSetCell w.toUInt32 h.toUInt32 cols.toUInt32 rows.toUInt32
   beginFrame := rlBegin
   drawRun c r t st :=
     let (fg, bg, fl) := resolve st
@@ -92,11 +109,24 @@ def backend (font : String := "") : Backend where
   pollInput := return Keys.decodeEvents (← rlPoll)
   pollMouse := do
     let (cw, ch) ← cellSize.get
-    return Mouse.decode cw ch (← rlMouse)
+    let words ← rlMouse
+    if let some p := Mouse.pointerOf cw ch words then pointerCell.set (some p)
+    return Mouse.decode cw ch words
   getClipboard := do
     let t ← rlClipboardGet
     return if t.isEmpty then none else some t
   setClipboard t := rlClipboardSet t
   setTitle t := rlSetTitle t
+  setCursorShape c := rlSetCursor c.code
+  pointer := pointerCell.get
+  fontMetrics := return natPair (← rlFontMetrics)
+  setFontSize px := do
+    let k := (← rlDpiScale).toNat
+    let m := natPair (← rlSetFontSize (px * k / 100).toUInt32)
+    let (w, h) := cellOf m
+    cellSize.set (w, h)
+    rlSetCell w.toUInt32 h.toUInt32 0 0
+    return m
+  dpiScale := return (← rlDpiScale).toNat
 
 end IdeilGui.Raylib

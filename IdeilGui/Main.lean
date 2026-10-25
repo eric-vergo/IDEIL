@@ -1,7 +1,9 @@
 import Ideil
 import Ideil.UI.EngineBridge
+import Ideil.UI.Launch
 import IdeilGui.Loop
 import IdeilGui.Raylib
+import IdeilGui.Demo
 
 /-!
 # `ideil-gui`
@@ -20,7 +22,8 @@ def usage : String :=
      IDEIL_EVAL_GUARD (warn|external|off, default warn), IDEIL_EMBEDDED_MAX_LINES (as for ideil), \
      IDEIL_GUI_FONT (.ttf path), IDEIL_GUI_SIZE (COLSxROWS, default 140x40),\n\
      IDEIL_GUI_DEMO=1 (scripted keys), IDEIL_GUI_SHOT (PNG path), IDEIL_GUI_SHOT_MS (default 6000), \
-     IDEIL_GUI_QUIT_MS (close after, default never)"
+     IDEIL_GUI_QUIT_MS (close after, default never),\n\
+     IDEIL_GUI_STDERR=1 (keep stderr; else $TMPDIR/ideil-gui-stderr-<pid>.log when not a terminal)"
 
 /-- `[--engine e] <path>...`: one tab per path. -/
 def parseArgs : List String → Option (Option String × List String)
@@ -29,44 +32,12 @@ def parseArgs : List String → Option (Option String × List String)
   | paths@(_ :: _) => if paths.any (·.startsWith "--") then none else some (none, paths)
   | [] => none
 
-/-- Keys `IDEIL_GUI_DEMO=1` injects after the first frames: type a comment at the end of the
-file, then put the cursor in the proof and open the infoview (F9; Ctrl-G is go to line). -/
-def demoKeys : Array Key :=
-  #[.ctrlEnd, .enter] ++ ("-- typed in the GUI".toList.map Key.char).toArray ++
-  #[.ctrlHome, .down, .endKey, .fn 9]
-
-/-- Wrap `b` for unattended runs: inject `keys` at frame 30, save the canvas to `shot?`
-after `shotMs`, and press the close button every frame after `quitMs` (0 = never): the
-first press asks (the demo leaves the buffer dirty), the next one confirms. Real input
-still flows. -/
-def scripted (b : Backend) (keys : Array Key) (shot? : Option String) (shotMs quitMs : Nat) :
-    IO Backend := do
-  let frames ← IO.mkRef 0
-  let t0 ← IO.monoMsNow
-  let shotDone ← IO.mkRef false
-  return { b with
-    pollInput := do
-      let n ← frames.modifyGet fun n => (n, n + 1)
-      let real ← b.pollInput
-      return if n == 30 then keys.map (Event.key · {}) ++ real else real
-    endFrame := do
-      b.endFrame
-      if let some p := shot? then
-        if !(← shotDone.get) && (← IO.monoMsNow) ≥ t0 + shotMs then
-          Raylib.rlShot p
-          shotDone.set true
-    shouldClose := do
-      if quitMs > 0 && (← IO.monoMsNow) ≥ t0 + quitMs then return true
-      b.shouldClose }
-
 def main (args : List String) : IO UInt32 := do
   let some (engine?, paths) := parseArgs args
     | IO.eprintln usage; return 2
   let path := paths.headD ""
-  let name := engine?.getD ((← IO.getEnv "IDEIL_ENGINE").getD "embedded")
-  -- the same guards as the terminal (`EngineBridge.guardEngine`), applied per tab by the
-  -- bridge; here only the first tab's message
-  let (_, startMsg) ← EngineBridge.guardEngine name path
+  -- the same launch rules as the terminal (`Launch.chooseEngine`, WP2-P8)
+  let (name, startMsg) ← Launch.chooseEngine (engine?.getD ((← IO.getEnv "IDEIL_ENGINE").getD "embedded")) paths
   let kernelName := (← IO.getEnv "IDEIL_KERNEL").getD "cpp"
   let checkerName := (← IO.getEnv "IDEIL_CHECKER").getD "con-leche"
   let some kernel := Ideil.Kernel.Route.Mode.parse? kernelName
@@ -84,7 +55,8 @@ def main (args : List String) : IO UInt32 := do
   let font := (← IO.getEnv "IDEIL_GUI_FONT").getD ""
   let envNat (k : String) (d : Nat) : IO Nat := return ((← IO.getEnv k).bind String.toNat?).getD d
   let demo := (← IO.getEnv "IDEIL_GUI_DEMO") == some "1"
-  let b ← scripted (Raylib.backend font) (if demo then demoKeys else #[]) (← IO.getEnv "IDEIL_GUI_SHOT")
+  -- `IdeilGui.Demo`: scripted keys, canvas PNG, close button + Ctrl-Q confirm
+  let b ← Demo.scripted (Raylib.backend font) (if demo then Demo.keys else #[]) Raylib.rlShot (← IO.getEnv "IDEIL_GUI_SHOT")
     (← envNat "IDEIL_GUI_SHOT_MS" 6000) (← envNat "IDEIL_GUI_QUIT_MS" 0)
   let code ← IdeilGui.run b (paths.toArray.map System.FilePath.mk) hooks startMsg cols rows 10 20
   IO.Process.exit code.toUInt8

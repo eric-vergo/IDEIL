@@ -92,18 +92,21 @@ the native code is compared against.
 
 ## Step 4: IdeilGui
 
-WP-14 GUI slice. `IdeilGui/` (Backend, Render, Stub, Keys, Loop, Raylib, Main; 488 lines) is Lean: the
+WP-14 GUI slice. `IdeilGui/` (Backend, Render, Stub, Keys, Mouse, Loop, Demo, Raylib, Main; 776 lines) is Lean: the
 backend interface, `Screen` diff → draw calls with style-run batching, the recording stub,
 raylib key-code → `Key` mapping, colour resolution, and the editor loop. The C below is linked
-only into `ideil-gui` (not a default target, never into `ideil`); all three files are wrapped in
+only into `ideil-gui` (not a default target, never into `ideil`); all of them are wrapped in
 `#ifdef __APPLE__`, so on Linux they compile to empty objects and need no raylib headers.
 Line counts are total lines, code lines (no comments, no blanks) in parentheses.
 
 | File | Lines | Functions | Why C | Replaceable by |
 |---|---|---|---|---|
-| c/ideil_gui.c | 94 (89) | ideil_gui_init, _begin, _run, _cursor, _end, _poll (Ctrl/Cmd, Shift, Alt bits 24-26), _should_close, _size, _shot, _close | raylib is a C API taking structs by value (`Font`, `Color`, `Vector2`, `RenderTexture2D`), which Lean's `@[extern]` cannot pass; each call must also be marshalled to the main thread with a block | a Lean struct-by-value FFI, or a Lean Cocoa/Metal binding (out of scope) |
-| c/ideil_gui_main.c | 79 (67) | ideil_gui_entry (process entry, `-Wl,-e`), ideil_gui_on_main, ideil_gui_load_font, ideil_gui_font_for, ideil_gui_unload_fonts; static run_lean_main | Cocoa needs the process main thread, but Lean 4.35's `lean_run_main` always moves the Lean `main` to a new thread (docs/decisions/WP-14-main-thread.md); the entry point and the job hand-off have to exist before any Lean code runs. Font loading takes `Font` by value | a runtime option to keep `main` on the main thread |
-| c/ideil_gui_input.c | 55 (47) | ideil_gui_mouse, _clipboard_get, _clipboard_set, _set_title, _dpi_scale; static push3 (WP2-A) | raylib's mouse, clipboard, title and DPI calls must run on the main thread through `MAIN(...)` blocks, and `GetMousePosition`/`GetWindowScaleDPI` return `Vector2` by value; decoding (pixels → cells, kinds, modifiers) is Lean in `IdeilGui.Mouse` | a Lean struct-by-value FFI, or a Lean Cocoa binding (out of scope) |
+| c/ideil_gui.c | 84 (76) | ideil_gui_init (`FLAG_WINDOW_HIGHDPI`, font at points × DPI), _begin (canvas at `GetRenderWidth/Height`), _run, _cursor, _end (canvas scaled onto the window's points), _poll (Ctrl/Cmd, Shift, Alt bits 24-26), _should_close, _close | raylib is a C API taking structs by value (`Font`, `Color`, `Vector2`, `RenderTexture2D`), which Lean's `@[extern]` cannot pass; each call must also be marshalled to the main thread with a block | a Lean struct-by-value FFI, or a Lean Cocoa/Metal binding (out of scope) |
+| c/ideil_gui_main.c | 68 (57) | ideil_gui_entry (process entry, `-Wl,-e`), ideil_gui_on_main; static run_lean_main, ideil_gui_log_stderr (stderr to `$TMPDIR/ideil-gui-stderr-<pid>.log` when not a terminal), drop_empty_log (WP2-P8) | Cocoa needs the process main thread, but Lean 4.35's `lean_run_main` always moves the Lean `main` to a new thread (docs/decisions/WP-14-main-thread.md); the entry point and the job hand-off have to exist before any Lean code runs, and so does the stderr redirect | a runtime option to keep `main` on the main thread |
+| c/ideil_gui_input.c | 61 (52) | ideil_gui_mouse (canvas pixels, kind 5 = pointer moved), _clipboard_get, _clipboard_set, _set_title, _set_cursor (WP2-P8), _dpi_scale; static push3 (WP2-A) | raylib's mouse, pointer-shape, clipboard, title and DPI calls must run on the main thread through `MAIN(...)` blocks, and `GetMousePosition`/`GetWindowScaleDPI` return `Vector2` by value; decoding (pixels → cells, kinds, modifiers, shape choice) is Lean in `IdeilGui.Mouse` / `IdeilGui.Loop` | a Lean struct-by-value FFI, or a Lean Cocoa binding (out of scope) |
+| c/ideil_gui_font.c | 66 (56) | ideil_gui_load_font, ideil_gui_font_for, ideil_gui_unload_fonts (moved from `ideil_gui_main.c`), ideil_gui_font_metrics, ideil_gui_set_font_size; static metrics (WP2-P8) | `LoadFontEx`, `MeasureTextEx` and `GetGlyphIndex` take and return `Font`/`Vector2` by value and must run on the main thread | a Lean struct-by-value FFI |
+| c/ideil_gui_win.c | 33 (26) | ideil_gui_set_cell, ideil_gui_size, ideil_gui_shot (moved from `ideil_gui.c`); defines the shared globals (WP2-P8) | `SetWindowSize`, `GetRenderWidth` and the canvas `RenderTexture2D` must be used on the main thread; the globals are read by the drawing code in C | a Lean struct-by-value FFI |
+| c/ideil_gui.h | 21 (14) | declarations only: `MAIN(...)`, `ideil_gui_on_main`, the shared globals `g_cw g_ch g_fs g_w g_h g_canvas`, the font functions (WP2-P8) | shared by the five GUI C files above | goes with them |
 
 External library: raylib 6.2 (Homebrew `libraylib.dylib`, which brings in GLFW and the Cocoa,
 IOKit, CoreVideo and OpenGL frameworks), for `ideil-gui` only. System fonts used at run time:

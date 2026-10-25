@@ -1,0 +1,21 @@
+/* IDEIL GUI shared declarations (WP2-P8), included by the raylib shims c/ideil_gui*.c.
+ * Under 100 lines; see docs/PURITY.md. No code: the main-thread macro and the globals that
+ * c/ideil_gui.c (drawing), c/ideil_gui_win.c (cells, size), c/ideil_gui_font.c and
+ * c/ideil_gui_input.c (mouse in canvas pixels) share. */
+#ifndef IDEIL_GUI_H
+#define IDEIL_GUI_H
+#ifdef __APPLE__
+#include <lean/lean.h>
+#include <raylib.h>
+void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
+#define MAIN(...) ideil_gui_on_main(^{ __VA_ARGS__ })
+/* Cell width/height and font size in canvas pixels (HiDPI: physical pixels), defined in
+ * c/ideil_gui_win.c. g_w/g_h: the canvas size (render size); g_w = 0 forces a new canvas. */
+extern int g_cw, g_ch, g_fs, g_w, g_h;
+extern RenderTexture2D g_canvas;
+/* c/ideil_gui_font.c */
+void ideil_gui_load_font(const char *path, int size);
+Font *ideil_gui_font_for(int cp);
+void ideil_gui_unload_fonts(void);
+#endif
+#endif

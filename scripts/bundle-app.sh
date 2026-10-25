@@ -75,7 +75,7 @@ if [ "$test" = 1 ]; then
     if [ "$mode" = document ]; then open -W -n "${envs[@]}" -a "$app" "$work/ok.lean"
     else open -W -n "${envs[@]}" "$app" --args "$work/ok.lean"; fi
     if [ -s "$shot" ]; then echo "   $mode: PASS (canvas $shot)"
-    else echo "   $mode: FAIL (no canvas PNG; stderr logs in \$TMPDIR/ideil-stderr-*.log)"; fail=1; fi
+    else echo "   $mode: FAIL (no canvas PNG; stderr logs in \$TMPDIR/ideil-gui-stderr-*.log)"; fail=1; fi
   done
   [ "$fail" = 0 ] || exit 1
 fi
