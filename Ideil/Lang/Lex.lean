@@ -1,0 +1,458 @@
+/-!
+# Lean 4 lexer for syntax highlighting (WP-L1)
+
+Pure and dependency free (no `Lean.*` import) so the view, the GUI stub tests and the reducer can
+use it. Design: `docs/plan2/engine.md` section 3.
+
+`scanLine st line` lexes one line starting in the carried `State` and returns the spans (codepoint
+columns, half-open, sorted, non-overlapping) and the state at the end of the line. Columns not
+covered by any span are plain `text` (whitespace, the dots between name components).
+`LexCache` keeps the start state of every line so a redraw only lexes visible rows, and `overlay`
+lays the engine's semantic tokens over the lexer spans.
+-/
+
+namespace Ideil.Lang.Lex
+
+inductive Kind where
+  | text | comment | docComment | string
+  | interp   -- the `{` / `}` delimiters of a hole inside `s!"…"` / `m!"…"` / `f!"…"`
+  | char | number | keyword | hashCommand | attribute | sorry | ident | symbol
+  | variable | property | function                   -- semantic overlay kinds
+  deriving BEq, DecidableEq, Repr, Inhabited
+
+inductive State where
+  | normal
+  | blockComment (depth : Nat) (doc : Bool)
+  /-- Inside a string literal. `holeDepth = 0`: string characters; `holeDepth > 0`: code inside an
+  interpolation hole (brace nesting depth). -/
+  | string (interp : Bool) (holeDepth : Nat)
+  | rawString (hashes : Nat)
+  | attribute (bracketDepth : Nat)        -- `@[` … `]` across lines
+  deriving BEq, DecidableEq, Repr, Inhabited
+
+/-- Codepoint columns, half-open. -/
+structure Span where
+  start : Nat
+  stop : Nat
+  kind : Kind
+  deriving BEq, DecidableEq, Repr, Inhabited
+
+/-! ## Identifier character classes
+
+Copied from the Lean 4.35.0 toolchain, `src/lean/Init/Meta/Defs.lean` (`Lean.isLetterLike`,
+`Lean.isNumericSubscript`, `Lean.isSubScriptAlnum`, `Lean.isIdFirst`, `Lean.isIdRest`), so this
+module does not depend on the `Lean` namespace's parser definitions. -/
+
+def isLetterLike (c : Char) : Bool :=
+  (0x3b1  ≤ c.val && c.val ≤ 0x3c9 && c.val ≠ 0x3bb) ||                     -- Lower greek, but lambda
+  (0x391  ≤ c.val && c.val ≤ 0x3A9 && c.val ≠ 0x3A0 && c.val ≠ 0x3A3) ||    -- Upper greek, but Pi and Sigma
+  (0x3ca  ≤ c.val && c.val ≤ 0x3fb) ||                                      -- Coptic letters
+  (0x1f00 ≤ c.val && c.val ≤ 0x1ffe) ||                                     -- Polytonic Greek Extended
+  (0x2100 ≤ c.val && c.val ≤ 0x214f) ||                                     -- Letter like block
+  (0x1d49c ≤ c.val && c.val ≤ 0x1d59f) ||                                   -- Script, Double-struck, Fraktur
+  (0x00c0 ≤ c.val && c.val ≤ 0x00ff && c.val ≠ 0x00d7 && c.val ≠ 0x00f7) || -- Latin-1 letters but × and ÷
+  (0x0100 ≤ c.val && c.val ≤ 0x017f)                                        -- Latin Extended-A
+
+@[inline] def isNumericSubscript (c : Char) : Bool :=
+  0x2080 ≤ c.val && c.val ≤ 0x2089
+
+def isSubScriptAlnum (c : Char) : Bool :=
+  isNumericSubscript c ||
+  (0x2090 ≤ c.val && c.val ≤ 0x209c) ||
+  (0x1d62 ≤ c.val && c.val ≤ 0x1d6a) ||
+  c.val == 0x2c7c
+
+@[inline] def isIdFirst (c : Char) : Bool :=
+  c.isAlpha || c = '_' || isLetterLike c
+
+@[inline] def isIdRest (c : Char) : Bool :=
+  c.isAlphanum || c = '_' || c = '\'' || c == '!' || c == '?' || isLetterLike c || isSubScriptAlnum c
+
+/-! ## Keywords -/
+
+/-- The static keyword list (engine.md §3). Tactic names are left to the semantic `keyword` token. -/
+def keywords : Array String := #[
+  -- commands
+  "theorem", "lemma", "def", "abbrev", "instance", "structure", "class", "inductive",
+  "coinductive", "axiom", "example", "opaque", "namespace", "section", "end", "open", "export",
+  "universe", "variable", "import", "prelude", "set_option", "attribute", "deriving", "mutual",
+  "where", "extends", "with", "macro", "macro_rules", "syntax", "notation", "infix", "infixl",
+  "infixr", "prefix", "postfix", "elab", "elab_rules", "declare_syntax_cat", "initialize",
+  "builtin_initialize", "private", "protected", "public", "noncomputable", "partial", "unsafe",
+  "nonrec", "local", "scoped", "meta", "include", "omit",
+  -- terms
+  "fun", "λ", "let", "have", "show", "from", "by", "do", "then", "else", "if", "match", "return",
+  "for", "in", "unless", "break", "continue", "try", "catch", "finally", "at", "calc", "Type",
+  "Sort", "Prop", "forall", "∀", "∃", "exists"]
+
+def sorryWords : Array String := #["sorry", "admit", "stop"]
+
+def isKeyword (s : String) : Bool := keywords.contains s
+
+/-! ## Scanner helpers (all take the line as an `Array Char`) -/
+
+@[inline] private def at? (cs : Array Char) (j : Nat) : Char := cs.getD j '\x00'
+
+@[inline] private def isWs (c : Char) : Bool := c == ' ' || c == '\t' || c == '\r'
+
+@[inline] private def isHex (c : Char) : Bool :=
+  c.isDigit || ('a' ≤ c && c ≤ 'f') || ('A' ≤ c && c ≤ 'F')
+
+/-- Scan block-comment text from `j` at nesting `depth`; returns the end column and the depth left
+(0 = closed). -/
+private def scanComment (cs : Array Char) (j depth : Nat) : Nat × Nat := Id.run do
+  let n := cs.size
+  let mut j := j
+  let mut d := depth
+  while j < n && d > 0 do
+    let c := cs[j]!
+    if c == '/' && at? cs (j+1) == '-' then d := d + 1; j := j + 2
+    else if c == '-' && at? cs (j+1) == '/' then d := d - 1; j := j + 2
+    else j := j + 1
+  return (j, d)
+
+inductive StrEnd where
+  | closed   -- the closing `"` was consumed
+  | hole     -- stopped at a `{` that opens an interpolation hole (not consumed)
+  | eol      -- the string continues on the next line
+  deriving BEq
+
+/-- Scan string characters from `j`. -/
+private def scanStrBody (cs : Array Char) (j : Nat) (interp : Bool) : Nat × StrEnd := Id.run do
+  let n := cs.size
+  let mut j := j
+  while j < n do
+    let c := cs[j]!
+    if c == '\\' then
+      if j + 1 ≥ n then return (n, .eol)   -- `\` + newline: continuation
+      j := j + 2
+    else if c == '"' then return (j + 1, .closed)
+    else if interp && c == '{' then
+      if at? cs (j+1) == '{' then j := j + 2   -- `{{` escape
+      else return (j, .hole)
+    else j := j + 1
+  return (n, .eol)
+
+/-- Scan raw-string characters from `j`; closes at `"` followed by `hashes` `#`s. -/
+private def scanRaw (cs : Array Char) (j hashes : Nat) : Nat × Bool := Id.run do
+  let n := cs.size
+  let mut j := j
+  while j < n do
+    if cs[j]! == '"' then
+      let mut k := 0
+      while k < hashes && at? cs (j+1+k) == '#' do k := k + 1
+      if k == hashes then return (j + 1 + hashes, true)
+    j := j + 1
+  return (n, false)
+
+/-- Scan attribute text from `j` with bracket depth `depth`; returns the end and the depth left. -/
+private def scanAttr (cs : Array Char) (j depth : Nat) : Nat × Nat := Id.run do
+  let n := cs.size
+  let mut j := j
+  let mut d := depth
+  while j < n && d > 0 do
+    let c := cs[j]!
+    if c == '[' then d := d + 1
+    else if c == ']' then d := d - 1
+    j := j + 1
+  return (j, d)
+
+/-- End of one name component starting at `k` (`«…»` or `isIdFirst isIdRest*`). -/
+private def compEnd (cs : Array Char) (k : Nat) : Nat := Id.run do
+  let n := cs.size
+  if at? cs k == '«' then
+    let mut j := k + 1
+    while j < n && cs[j]! != '»' do j := j + 1
+    return if j < n then j + 1 else n
+  let mut j := k + 1
+  while j < n && isIdRest cs[j]! do j := j + 1
+  return j
+
+/-- A raw-string opener `r"` / `r#…#"` at `i`: returns the number of hashes. -/
+private def rawOpen? (cs : Array Char) (i : Nat) : Option Nat := Id.run do
+  if at? cs i != 'r' then return none
+  let mut j := i + 1
+  while at? cs j == '#' do j := j + 1
+  if at? cs j == '"' then return some (j - i - 1) else return none
+
+/-- A char literal at `i` (`'a'`, `'\n'`, `'\x41'`, `'\u{3b1}'`): returns its end. -/
+private def charEnd? (cs : Array Char) (i : Nat) : Option Nat := Id.run do
+  let n := cs.size
+  if i + 2 ≥ n then return none
+  let c := cs[i+1]!
+  if c == '\\' then
+    let e := at? cs (i+2)
+    let mut j := i + 3
+    if e == 'x' then j := i + 5
+    else if e == 'u' && at? cs (i+3) == '{' then
+      j := i + 4
+      while j < n && cs[j]! != '}' do j := j + 1
+      j := j + 1
+    if at? cs j == '\'' then return some (j + 1) else return none
+  if c == '\'' then return none
+  if at? cs (i+2) == '\'' then return some (i + 3) else return none
+
+/-- End of a number literal starting at digit `i`. -/
+private def numberEnd (cs : Array Char) (i : Nat) : Nat := Id.run do
+  let n := cs.size
+  let c1 := at? cs (i+1)
+  if cs[i]! == '0' && (c1 == 'x' || c1 == 'X' || c1 == 'b' || c1 == 'B' || c1 == 'o' || c1 == 'O') then
+    let ok : Char → Bool :=
+      if c1 == 'x' || c1 == 'X' then fun c => isHex c || c == '_'
+      else if c1 == 'b' || c1 == 'B' then fun c => c == '0' || c == '1' || c == '_'
+      else fun c => ('0' ≤ c && c ≤ '7') || c == '_'
+    let mut j := i + 2
+    while j < n && ok cs[j]! do j := j + 1
+    return j
+  let mut j := i + 1
+  while j < n && (cs[j]!.isDigit || cs[j]! == '_') do j := j + 1
+  if at? cs j == '.' && (at? cs (j+1)).isDigit then
+    j := j + 2
+    while j < n && cs[j]!.isDigit do j := j + 1
+  let e := at? cs j
+  if e == 'e' || e == 'E' then
+    let s := at? cs (j+1)
+    if s.isDigit then j := j + 2
+    else if (s == '+' || s == '-') && (at? cs (j+2)).isDigit then j := j + 3
+    else return j
+    while j < n && cs[j]!.isDigit do j := j + 1
+  return j
+
+private def strOf (cs : Array Char) (a b : Nat) : String :=
+  (cs.extract a b).foldl String.push ""
+
+/-! ## The line scanner -/
+
+/-- Lex one line starting in state `st`. -/
+def scanLine (st : State) (line : String) : Array Span × State := Id.run do
+  let cs := line.toList.toArray
+  let n := cs.size
+  let mut i := 0
+  let mut st := st
+  let mut out : Array Span := Array.mkEmpty 16
+  let mut first := st == .normal   -- no token yet on a line that starts in code
+  while i < n do
+    match st with
+    | .blockComment d doc =>
+      let (j, d') := scanComment cs i d
+      out := out.push ⟨i, j, if doc then .docComment else .comment⟩
+      st := if d' == 0 then .normal else .blockComment d' doc
+      i := j
+    | .rawString h =>
+      let (j, closed) := scanRaw cs i h
+      out := out.push ⟨i, j, .string⟩
+      if closed then st := .normal
+      i := j
+    | .attribute d =>
+      if isWs cs[i]! then i := i + 1
+      else
+        let (j, d') := scanAttr cs i d
+        out := out.push ⟨i, j, .attribute⟩
+        st := if d' == 0 then .normal else .attribute d'
+        i := j
+    | .string interp 0 =>
+      let (j, e) := scanStrBody cs i interp
+      if j > i then out := out.push ⟨i, j, .string⟩
+      match e with
+      | .closed => st := .normal; i := j
+      | .eol => i := j
+      | .hole => out := out.push ⟨j, j+1, .interp⟩; st := .string interp 1; i := j + 1
+    | _ =>
+      -- code: `.normal` or inside an interpolation hole (`.string true (k+1)`)
+      let hole : Nat := match st with | .string _ k => k | _ => 0
+      let c := cs[i]!
+      if isWs c then i := i + 1
+      else
+        let wasFirst := first
+        first := false
+        let c1 := at? cs (i+1)
+        if c == '-' && c1 == '-' then
+          out := out.push ⟨i, n, .comment⟩; i := n
+        else if c == '/' && c1 == '-' && hole == 0 then
+          let c2 := at? cs (i+2)
+          let doc := (c2 == '-' && at? cs (i+3) != '/') || c2 == '!'
+          let (j, d') := scanComment cs (i + 2) 1
+          out := out.push ⟨i, j, if doc then .docComment else .comment⟩
+          if d' != 0 then st := .blockComment d' doc
+          i := j
+        else if c == '"' then
+          let (j, e) := scanStrBody cs (i + 1) false
+          out := out.push ⟨i, j, .string⟩
+          if e == .eol && hole == 0 then st := .string false 0
+          i := j
+        else if let some h := rawOpen? cs i then
+          let (j, closed) := scanRaw cs (i + 2 + h) h
+          out := out.push ⟨i, j, .string⟩
+          if !closed && hole == 0 then st := .rawString h
+          i := j
+        else if c == '\'' then
+          match (if i > 0 && isIdRest cs[i-1]! then none else charEnd? cs i) with
+          | some j => out := out.push ⟨i, j, .char⟩; i := j
+          | none => out := out.push ⟨i, i+1, .symbol⟩; i := i + 1
+        else if c == '«' || isIdFirst c then
+          -- a dotted name: one span per component
+          let mut comps : Array (Nat × Nat) := #[]
+          let mut k := i
+          let mut go := true
+          while go do
+            let e := compEnd cs k
+            comps := comps.push (k, e)
+            if at? cs e == '.' && (isIdFirst (at? cs (e+1)) || at? cs (e+1) == '«') then k := e + 1
+            else go := false
+          let e := (comps.back?.getD (i, i + 1)).2
+          if e ≥ 1 && cs[e-1]! == '!' && at? cs e == '"' then
+            -- `s!"…"`: interpolated string (plain inside a hole, see the open issues)
+            let interp := hole == 0
+            let (j, r) := scanStrBody cs (e + 1) interp
+            out := out.push ⟨i, j, .string⟩
+            match r with
+            | .closed => i := j
+            | .eol =>
+              if hole == 0 then st := .string interp 0
+              i := j
+            | .hole => out := out.push ⟨j, j+1, .interp⟩; st := .string true 1; i := j + 1
+          else
+            if comps.size == 1 then
+              let w := strOf cs i e
+              let kd := if isKeyword w then Kind.keyword
+                else if sorryWords.contains w then .sorry else .ident
+              out := out.push ⟨i, e, kd⟩
+            else
+              for (a, b) in comps do out := out.push ⟨a, b, .ident⟩
+            i := e
+        else if c == '#' && wasFirst && hole == 0 && isIdFirst c1 then
+          let mut j := i + 2
+          while j < n && isIdRest cs[j]! do j := j + 1
+          out := out.push ⟨i, j, .hashCommand⟩; i := j
+        else if c.isDigit then
+          let j := numberEnd cs i
+          out := out.push ⟨i, j, .number⟩; i := j
+        else if c == '@' && c1 == '[' && hole == 0 then
+          let (j, d') := scanAttr cs (i + 2) 1
+          out := out.push ⟨i, j, .attribute⟩
+          if d' != 0 then st := .attribute d'
+          i := j
+        else if c == 'λ' || c == '∀' || c == '∃' then
+          out := out.push ⟨i, i+1, .keyword⟩; i := i + 1
+        else if hole > 0 && c == '}' then
+          out := out.push ⟨i, i+1, if hole == 1 then .interp else .symbol⟩
+          st := .string true (hole - 1)
+          i := i + 1
+        else if hole > 0 && c == '{' then
+          out := out.push ⟨i, i+1, .symbol⟩; st := .string true (hole + 1); i := i + 1
+        else
+          out := out.push ⟨i, i+1, .symbol⟩; i := i + 1
+  return (out, st)
+
+/-! ## Per-line cache -/
+
+/-- `starts[i]` is the lexer state at the start of line `i`; `starts.size = lines.size + 1`. -/
+structure LexCache where
+  starts : Array State := #[.normal]
+  deriving BEq, Repr, Inhabited
+
+/-- Lex every line. -/
+def LexCache.build (lines : Array String) : LexCache := Id.run do
+  let mut starts : Array State := Array.mkEmpty (lines.size + 1)
+  let mut st := State.normal
+  starts := starts.push st
+  for l in lines do
+    st := (scanLine st l).2
+    starts := starts.push st
+  return { starts }
+
+/-- Re-lex from `fromLine` (whose start state is trusted) and stop at the first line at or after
+`toLine` whose new end state equals the stored start state of the next line. Returns the cache and
+the number of lines lexed. A cache whose size does not match `lines` is rebuilt. -/
+def LexCache.rescanN (c : LexCache) (lines : Array String) (fromLine : Nat)
+    (toLine : Nat := fromLine) : LexCache × Nat := Id.run do
+  if c.starts.size != lines.size + 1 || fromLine > lines.size then
+    return (LexCache.build lines, lines.size)
+  let mut starts := c.starts
+  let mut i := fromLine
+  let mut count := 0
+  while i < lines.size do
+    let e := (scanLine starts[i]! lines[i]!).2
+    count := count + 1
+    let same := starts[i+1]! == e
+    starts := starts.set! (i+1) e
+    if same && i ≥ toLine then break
+    i := i + 1
+  return ({ starts }, count)
+
+def LexCache.rescan (c : LexCache) (lines : Array String) (fromLine : Nat)
+    (toLine : Nat := fromLine) : LexCache :=
+  (c.rescanN lines fromLine toLine).1
+
+/-- Splice for `k` lines inserted after line `ln` (new lines `ln+1 … ln+k`). Follow with
+`rescan lines ln (ln + k)`. -/
+def LexCache.insertLines (c : LexCache) (ln k : Nat) : LexCache := Id.run do
+  let p := min (ln + 1) c.starts.size
+  let fill := c.starts.getD ln .normal
+  let mut s := c.starts.extract 0 p
+  for _ in [0:k] do s := s.push fill
+  return { starts := s ++ c.starts.extract p c.starts.size }
+
+/-- Splice for `k` lines deleted starting at line `ln` (old lines `ln … ln+k-1`). Follow with
+`rescan lines ln`. -/
+def LexCache.deleteLines (c : LexCache) (ln k : Nat) : LexCache :=
+  let p := min (ln + 1) c.starts.size
+  { starts := c.starts.extract 0 p ++ c.starts.extract (p + k) c.starts.size }
+
+/-! ## Semantic overlay -/
+
+inductive SemKind where
+  | keyword | variable | property | function | sorryLike | other
+  deriving BEq, DecidableEq, Repr, Inhabited
+
+/-- A semantic token on one line (codepoint columns); the UI maps engine tokens to this. -/
+structure SemTok where
+  col : Nat
+  len : Nat
+  kind : SemKind
+  deriving BEq, Repr, Inhabited
+
+def SemKind.toKind? : SemKind → Option Kind
+  | .keyword => some .keyword
+  | .variable => some .variable
+  | .property => some .property
+  | .function => some .function
+  | .sorryLike => some .sorry
+  | .other => none
+
+/-- Lexer kinds a semantic token may recolour. -/
+def overlayable : Kind → Bool
+  | .ident | .keyword | .symbol | .text => true
+  | _ => false
+
+private def applyTok (spans : Array Span) (a b : Nat) (k : Kind) : Array Span := Id.run do
+  let mut out : Array Span := Array.mkEmpty (spans.size + 2)
+  let mut cursor := a   -- gap filling: uncovered columns are `text`, hence overlayable
+  for s in spans do
+    if s.stop ≤ a || b ≤ s.start then out := out.push s
+    else
+      if s.start > cursor then out := out.push ⟨cursor, min s.start b, k⟩
+      cursor := max cursor s.stop
+      if overlayable s.kind then
+        if s.start < a then out := out.push ⟨s.start, a, s.kind⟩
+        out := out.push ⟨max a s.start, min b s.stop, k⟩
+        if b < s.stop then out := out.push ⟨b, s.stop, s.kind⟩
+      else out := out.push s
+  if cursor < b then out := out.push ⟨cursor, b, k⟩
+  return out.qsort (fun x y => x.start < y.start)
+
+/-- Lay the semantic tokens of one line over its lexer spans: a token replaces the lexer kind on
+its range only where that kind is `ident`, `keyword`, `symbol` or plain text. -/
+def overlay (spans : Array Span) (toks : Array SemTok) : Array Span :=
+  toks.foldl (init := spans) fun acc t =>
+    match t.kind.toKind? with
+    | some k => if t.len == 0 then acc else applyTok acc t.col (t.col + t.len) k
+    | none => acc
+
+/-- Kind at column `col` (`text` where no span covers it). -/
+def kindAt (spans : Array Span) (col : Nat) : Kind :=
+  match spans.find? (fun s => s.start ≤ col && col < s.stop) with
+  | some s => s.kind
+  | none => .text
+
+end Ideil.Lang.Lex
