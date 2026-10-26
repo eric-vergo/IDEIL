@@ -167,6 +167,8 @@ inductive NavKind where
   infoview's goals (`NavRequest.pos` is their position); `jump`: Enter on a `const` span (go to
   its definition instead of showing the box). -/
   | goalHover (goalIdx : Nat) (part : UIGoalPart) (line col : Nat) (jump : Bool := false)
+  /-- E3: the code actions of buffer line `line` (`EngineUpdate.codeActions`). -/
+  | codeActions (line : Nat)
 deriving Repr, BEq, Inhabited
 
 -- E2b begin
@@ -179,6 +181,30 @@ structure UIGoalTermHover where
   defOf? : Option UILocation := none
 deriving Repr, BEq, Inhabited
 -- E2b end
+
+-- E3 begin (code actions; docs/decisions/WP3-E3-code-actions.md)
+/-- `Ideil.Engine.CodeAction` without `Lean.*`: edits on this document, sorted descending;
+`unavailable?` says why it cannot be applied (the quick pick greys it). -/
+structure UICodeAction where
+  title : String
+  kind? : Option String := none
+  isPreferred : Bool := false
+  edits : Array UITextEdit := #[]
+  unavailable? : Option String := none
+deriving Repr, BEq, Inhabited
+
+/-- The reducer's bookkeeping for the automatic code-action requests of one document. -/
+structure CodeActionTrack where
+  /-- The (line, edit generation) the cursor rests on and when it is due (300 ms debounce). -/
+  due? : Option (Nat × Nat × Nat) := none
+  /-- The last (line, generation) asked for. -/
+  asked? : Option (Nat × Nat) := none
+  /-- The request in flight: id, line, generation. -/
+  req? : Option (Nat × Nat × Nat) := none
+  /-- Alt-Enter was pressed before the answer came: open the quick pick when it does. -/
+  openOnAnswer : Bool := false
+deriving Repr, BEq, Inhabited
+-- E3 end
 
 /-- The reducer's latest navigation request. The bridge sees it in `Hooks.poll` (it gets the
 `State`) and starts it once (its `id` is new) when the engine holds the current text;
@@ -202,6 +228,7 @@ inductive NavAnswer where
   | renameEdits (id : Nat) (es : Option (Array UITextEdit))
   | symbols (id : Nat) (ss : Array UISymbol)
   | goalHover (id : Nat) (h : Option UIGoalTermHover)  -- E2b
+  | codeActions (id : Nat) (cas : Array UICodeAction)  -- E3
 deriving Repr, BEq, Inhabited
 -- P7 end
 
@@ -247,6 +274,8 @@ structure EngineUpdate where
   -- E1b end
   /-- E2b: answer to `NavKind.goalHover` (request id, hover). -/
   goalHover : Option (Nat × Option UIGoalTermHover) := none
+  /-- E3: answer to `NavKind.codeActions` (request id, actions). -/
+  codeActions : Option (Nat × Array UICodeAction) := none
 deriving Inhabited
 
 /-- One open document (a tab). -/
@@ -294,6 +323,13 @@ structure EditorDoc where
   /-- WP3-U6: `git diff -U0 HEAD` hunks of the file as last saved (`none`: not known yet; stale
   while the buffer is dirty, recomputed after a save). -/
   gitHunks : Option (Array Hunk) := none
+  -- E3 begin
+  /-- Code actions of (line, edit generation); shown only while both are the cursor's. -/
+  codeActions : Option (Nat × Nat × Array UICodeAction) := none
+  /-- Bumped by every change of the text (`State.codeActionsKick` sees `Cmd.docChanged`). -/
+  editGen : Nat := 0
+  caTrack : CodeActionTrack := {}
+  -- E3 end
 deriving Inhabited
 
 structure State where
@@ -410,6 +446,12 @@ structure State where
   goalHoverAnchor? : Option (Nat × Nat) := none
   /-- WP3-U6: git marks (`Ideil/UI/Git.lean`, reducer `RunGit.lean`). -/
   git : GitState := {}
+  /-- E3: the largest navigation answer id handled (the auto code-action request waits for
+  the slot: it never replaces a request that has not been answered yet), and the latest
+  request id with the time it was first seen (a request without an answer frees the slot
+  after `CodeActions.slotTimeoutMs`). -/
+  navAnswered : Nat := 0
+  navSeenAt : Nat × Nat := (0, 0)
 deriving Inhabited
 
 namespace State
@@ -652,7 +694,8 @@ def queueNavAnswers (s : State) (u : EngineUpdate) : State :=
     (u.references.map fun (i, r) => NavAnswer.references i r).toArray ++
     (u.renameEdits.map fun (i, e) => NavAnswer.renameEdits i e).toArray ++
     (u.symbols.map fun (i, x) => NavAnswer.symbols i x).toArray ++
-    (u.goalHover.map fun (i, h) => NavAnswer.goalHover i h).toArray  -- E2b
+    (u.goalHover.map fun (i, h) => NavAnswer.goalHover i h).toArray ++  -- E2b
+    (u.codeActions.map fun (i, c) => NavAnswer.codeActions i c).toArray  -- E3
   if a.isEmpty then s else { s with navInbox := s.navInbox ++ a }
 -- P7 end
 

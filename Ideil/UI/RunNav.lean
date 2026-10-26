@@ -1,6 +1,7 @@
 import Ideil.UI.RunCore
 import Ideil.UI.RunPanel
 import Ideil.UI.RunInfoview
+import Ideil.UI.CodeActions
 
 /-!
 # Engine-backed navigation (WP2-P7)
@@ -218,6 +219,7 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
       else
         let hs := Hover.ofAnswer (goalTermHoverText h) s.buf.cur auto
         ({ s with hover? := some { hs with infoAt? := s.goalHoverAnchor? } }, #[])
+  | .codeActions id cas => (s.codeActionsAnswer id cas, #[])  -- E3 (its own staleness rule)
   | .symbols id ss =>
     if !latest id then (s, #[]) else
     match s.overlay with
@@ -274,6 +276,7 @@ def navTick (s : State) : State × Array Cmd := Id.run do
   let mut s := { s with navInbox := #[] }
   let mut cmds : Array Cmd := #[]
   for a in inbox do
+    s := { s with navAnswered := max s.navAnswered a.id }  -- E3: the slot is free again
     let (s', c) := s.handleAnswer a
     s := s'
     cmds := cmds ++ c

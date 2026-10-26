@@ -65,6 +65,7 @@ def quickPickAccept (s : State) (q : QuickPickState) : State × Array Cmd :=
     | some (.command c) => c.run (s0.restorePreview q)
     | some (.tab i) => (s0.restorePreview q).switchTab i
     | some (.openPath p) => (s0.restorePreview q).openPath p  -- P6
+    | some (.codeAction i) => (s0.restorePreview q).applyCodeAction i  -- E3
     | some (.openAt p pos ro) =>  -- P7: a definition target
       s0.gotoLocation { path := p, selection := (pos, pos), readOnly := ro }
     | some (.jump p) =>
@@ -305,6 +306,7 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   -- P6: a visible sidebar lists its root
   let (s', cmds) := let (s'', c) := s'.treeKick; (s'', cmds ++ c)
   let (s', cmds) := let (s'', c) := s'.gitKick e cmds; (s'', cmds ++ c)  -- WP3-U6
+  let s' := s'.codeActionsKick e cmds  -- E3: edit generation, debounced code-action requests
   let (s', cmds) := let (s'', c) := s'.termSync; (s'', cmds ++ c)  -- WP3-T3: pty follows the panel
   let (s', cmds) := let (s'', c) := s'.configKick (cmds.any (· matches .quit)); (s'', c ++ cmds)  -- WP3-U9
   if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)

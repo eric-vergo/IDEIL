@@ -42,6 +42,8 @@ inductive Command where
   | findInFiles | replaceInFiles
   /-- WP3-U6: git (palette only). -/
   | gitCommit | gitStash | gitRefresh
+  /-- E3: the code actions of the cursor line (Alt-Enter; GUI Ctrl-. / Cmd-.). -/
+  | quickFix
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -65,7 +67,8 @@ def all : Array Command := #[
   infoviewWider, infoviewNarrower,  -- F-1
   toggleErrorLens,  -- WP3-U4
   findInFiles, replaceInFiles,  -- WP3-U5
-  gitCommit, gitStash, gitRefresh]  -- WP3-U6
+  gitCommit, gitStash, gitRefresh,  -- WP3-U6
+  quickFix]  -- E3
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -153,6 +156,7 @@ def title : Command → String
   | gitCommit => "Git: Commit…"  -- WP3-U6
   | gitStash => "Git: Stash"
   | gitRefresh => "Git: Refresh"
+  | quickFix => "Quick Fix…"  -- E3
 
 
 /-- The message of a command that has no implementation yet (later packages add them). -/

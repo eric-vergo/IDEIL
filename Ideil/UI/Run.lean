@@ -43,6 +43,7 @@ def handlers : List CommandHandler := [
   RunTheme.handle,  -- WP3-U10a: Color Theme…, Save Theme, presets
   RunTerminal.handle,  -- WP3-T3: toggle / kill the terminal panel's shell
   RunSearch.handle,  -- WP3-U5: find / replace in files
+  RunCodeActions.handle,  -- E3: Quick Fix… (Alt-Enter; GUI Ctrl-. / Cmd-.)
   RunCore.handle]
 
 /-- Run command `c`. -/

@@ -63,7 +63,8 @@ def showMenu (s : State) (items : Array MenuItem) (col row : Nat) (from_ : Regio
 def textMenu (s : State) (p : Option Pos) (col row : Nat) (r : Region) : State :=
   let ident := match p with | some p => s.identAt p | none => false
   -- F-1 (QA6-113): a read-only tab has no engine, so no identifier commands
-  s.showMenu (ContextMenu.forText s.selection?.isSome (ident && !s.readOnly) s.isGui !s.readOnly) col row r
+  s.showMenu (ContextMenu.forText s.selection?.isSome (ident && !s.readOnly) s.isGui (!s.readOnly)
+    (quickFix := s.hasCodeActions)) col row r  -- E3
 
 /-- A right press (or Shift-F10) at screen cell (col, row): the menu for the region there.
 Nothing opens where there is nothing to offer (the status bar, the message line, borders). -/

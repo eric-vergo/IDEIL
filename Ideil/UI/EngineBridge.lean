@@ -764,6 +764,15 @@ private def startSemTokens (br : Bridge) (eng : Engine.Engine) (epoch : Nat)
       br.sh.semBusy.set false
 -- P3 end
 
+-- E3 begin
+/-- An engine code action for the UI (no `Lean.*` there). -/
+def uiCodeActionOf (c : Engine.CodeAction) : UICodeAction :=
+  { title := c.title, kind? := c.kind?, isPreferred := c.isPreferred, unavailable? := c.unavailable?
+    edits := c.edits.map fun e =>
+      { start := ⟨e.range.start.line, e.range.start.col⟩, stop := ⟨e.range.stop.line, e.range.stop.col⟩,
+        newText := e.newText } }
+-- E3 end
+
 -- P7 begin: navigation requests (`State.navReq?`, `Ideil/UI/RunNav.lean`)
 
 def _root_.Ideil.UI.NavKind.tag : NavKind → Nat
@@ -771,6 +780,7 @@ def _root_.Ideil.UI.NavKind.tag : NavKind → Nat
   | .rename _ => 5
   | .audit => 8  -- E1b (6, 7: E2b goal hover, E3 code actions)
   | .goalHover .. => 6  -- E2b
+  | .codeActions _ => 7  -- E3
 
 def uiPos (p : Engine.Pos) : Pos := ⟨p.line, p.col⟩
 def uiRange (r : Engine.Range) : Pos × Pos := (uiPos r.start, uiPos r.stop)
@@ -827,7 +837,8 @@ def unavailableAnswer (r : NavRequest) : EngineUpdate :=
   { message := if r.auto then none else some "Not available with the external engine",
     symbols := if r.kind == .symbols then some (r.id, #[]) else none
     audit := if r.kind == .audit then some (r.id, #[]) else none
-    goalHover := if r.kind.tag == 6 then some (r.id, none) else none }  -- E2b
+    goalHover := if r.kind.tag == 6 then some (r.id, none) else none  -- E2b
+    codeActions := if r.kind.tag == 7 then some (r.id, #[]) else none }  -- E3
 
 /-- Run request `r` on the engine in a background task (single-flight per kind); the answer
 goes to `navAnswers` with the op epoch it was asked at. -/
@@ -846,6 +857,7 @@ private def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch
       | .rename _ => { renameEdits := some (r.id, some #[]) }
       | .audit => { audit := some (r.id, #[]) }
       | .goalHover .. => { goalHover := some (r.id, none) }  -- E2b
+      | .codeActions _ => { codeActions := some (r.id, #[]) }  -- E3
     try
       let ep : Engine.Pos := ⟨r.pos.line, r.pos.col⟩
       let u : EngineUpdate ← match r.kind with
@@ -878,6 +890,9 @@ private def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch
             pure ({ kind := h.kind, name? := h.name?, typeText := h.typeText, doc? := h.doc?,
                     defOf? } : UIGoalTermHover)
           pure { goalHover := some (r.id, h?) }
+        | .codeActions line => do  -- E3: the whole line up to the request's position (its end)
+          let cas ← eng.codeActionsAt ⟨⟨line, 0⟩, ep⟩
+          pure { codeActions := some (r.id, cas.map uiCodeActionOf) }
       br.sh.navAnswers.modify (·.push (epoch, { u with path := some docPath }))
     catch e =>
       let msg := s!"engine error: {e}"
@@ -898,7 +913,8 @@ def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdat
       br.loc.set loc
       if !r.auto then
         nav := #[{ path := some loc.path, message := some "No engine for this file (read-only)",
-                   symbols := if r.kind == .symbols then some (r.id, #[]) else none }]
+                   symbols := if r.kind == .symbols then some (r.id, #[]) else none,
+                   codeActions := if r.kind.tag == 7 then some (r.id, #[]) else none }]  -- E3
   if loc.noEngineShown then return nav
   br.loc.set { loc with noEngineShown := true }
   let why := if s.readOnly then "read-only" else "unreadable"
@@ -1161,6 +1177,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         out := { out with message := u.message.orElse fun _ => out.message, symbols := u.symbols,
                           audit := u.audit }
         if u.goalHover.isSome then navOut0 := navOut0.push { goalHover := u.goalHover }  -- E2b
+        if u.codeActions.isSome then navOut0 := navOut0.push { codeActions := u.codeActions }  -- E3
       else
         let first := match loc.navFirstSeen with
           | some (i, t) => if i == r.id then t else now

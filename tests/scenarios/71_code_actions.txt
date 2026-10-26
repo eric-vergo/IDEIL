@@ -1,0 +1,30 @@
+# WP3-E3: code actions. With the embedded engine, the cursor resting on the `exact?` line gets
+# its code actions (status `1 fix (Alt-Enter)`); Alt-Enter opens the Quick Fix pick with Lean's
+# `Try this: exact Nat.add_comm a b`, Enter applies it (one undo group), Ctrl-Z restores
+# `exact?`. On the `dropsArg` line IDEIL's own unused-variable fix gives `_m`.
+env IDEIL_ENGINE=embedded
+env IDEIL_INFOVIEW_AUTO=off
+timeout 60
+copy $ROOT/tests/engine/fixtures/actions.lean $TMP/actions.lean
+open $TMP/actions.lean 120x30
+expect_row -1 embedded ✓
+key Down
+expect_row -1 Ln 2, Col 1
+expect_row -1 1 fix \(Alt-Enter\)
+key A-Enter
+expect Quick Fix \(Enter applies, Esc closes\)
+expect Try this: exact Nat\.add_comm a b
+shot code_actions_pick
+key Enter
+expect_row 1 exact Nat\.add_comm a b
+expect_row -1 actions\.lean\*
+expect Applied: Try this
+key C-z
+expect_row 1 ^\s*2\s+.\s*exact\?$
+key Down
+expect_row -1 Ln 3
+expect_row -1 1 fix \(Alt-Enter\)
+key A-Enter
+expect Prefix unused variable `m` with `_`
+key Enter
+expect_row 2 \(n _m : Nat\)

@@ -1,6 +1,7 @@
 import Ideil.UI.State
 import Ideil.UI.KeyMap
 import Ideil.Term.Screen
+import Ideil.UI.CodeActions
 
 /-!
 # View
@@ -109,6 +110,9 @@ where
     let base := (System.FilePath.mk s.doc.displayName).fileName.getD s.doc.displayName
     let name := shortenPath s.doc.displayName (max (s.cols - fixed) (min (base.length + 1) 16))
     let base := s!"IDEIL  {name}{dirty}{mid}{right}"
+    -- E3: ` | 1 fix (Alt-Enter)` when it fits (before the git part and the help hint)
+    let fixPart := if s.fixesStatus.isEmpty then "" else s!" | {s.fixesStatus}"
+    let base := if !fixPart.isEmpty && base.length + fixPart.length ≤ s.cols then base ++ fixPart else base
     -- WP3-U6: ` | ⑂ main` only when the whole status fits with it (it is dropped first)
     let gitPart := if s.git.branch.isEmpty then "" else s!" | ⑂ {s.git.branch}"
     let base := if !gitPart.isEmpty && name == s.doc.displayName && eng == engFull &&
@@ -172,6 +176,9 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
     scr := scr.set y (gx + numW + 1) { ch := '▎', style := th.progress }
   else if let some g := s.cur.gitHunks.bind (Git.gutterMark · line s.buf.lineCount) then
     scr := scr.set y (gx + numW + 1) { ch := g.glyph, style := g.style th }  -- WP3-U6: after diag / progress
+  else if s.lightbulbLine? == some line then
+    -- E3: code actions on the cursor line, when nothing else holds the marker cell
+    scr := scr.set y (gx + numW + 1) { ch := if s.isGui then '✦' else '*', style := { th.accent with bold := true } }
   let w := l.text.w
   let lineText := s.buf.getLine line
   let right := l.text.x + w

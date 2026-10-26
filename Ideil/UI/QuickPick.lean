@@ -55,6 +55,8 @@ inductive PickAction where
   | openPath (p : System.FilePath)
   /-- P7: a definition target in a file (`readOnly`: outside the workspace). -/
   | openAt (p : System.FilePath) (pos : Pos) (readOnly : Bool)
+  /-- E3: apply code action `i` of the cursor line (`EditorDoc.codeActions`). -/
+  | codeAction (i : Nat)
   | none
 deriving Repr, BEq, Inhabited
 
