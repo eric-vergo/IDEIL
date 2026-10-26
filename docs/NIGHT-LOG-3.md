@@ -1,0 +1,16 @@
+# Night log, round 3 (resume point)
+
+Read `docs/PLAN-3.md` (the contract), then `docs/plan3/{ui,engine,terminal}.md` (designs), then
+`docs/status/WP3-*.md`, then `git log --oneline -30`. Protocol as round 2 (`docs/PLAN-2.md`): two Opus
+slots in worktrees, acceptance on the merged tree, push after every merge, decision files, 40-min
+heartbeat. **Manual QA passes run solo** (no new dispatch while a QA or fix pass runs). Worktree agents:
+symlink `vendor/lean4lean` and `tests/harness/node_modules`, `git merge --ff-only
+claude/ideil-research-scope-az6yia` first, `source scripts/env.sh`.
+
+Baseline at start: `610d802` (round 2 complete). Test project: /Users/eric/Documents/GitHub/Rokicki-s-Constant
+(user bumping it to v4.35.0; Mathlib cache fetched by the orchestrator when it is).
+
+## Timeline (America/New_York)
+
+- 2026-10-25 21:27  Phase 0: PLAN-3, plan3 designs, log started.
+- 2026-10-25 21:33  Phase 0 committed; dispatching U1 (slot A) and E1a (slot B). Rokicki still on v4.34.1: Mathlib fetch deferred until the user bumps it.
