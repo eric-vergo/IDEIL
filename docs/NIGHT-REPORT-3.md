@@ -37,8 +37,11 @@ worker that grows or spins, and the kernel check runs through it. QA found 102 Q
 elaboration, QA2-09, QA3-01, QA3-02, all P3; QA6-518, a test-fixture nit found here, was closed by the orchestrator right after R) plus
 QA6-503's project-wide part (rename and references are file-local). The honest gaps: no QA pass
 ran after F, so F's 16 fixes are checked only by their own tests and a few real-window shots; the
-GUI on the Rokicki project was never run on the final build (the privacy prompt blocked Q and
-QA-4); and the user has checked by hand only U1's look this round (section j).
+GUI on the Rokicki project was not run on the final build before the end-of-round check V: V then ran
+PLAN-3 Verification items 2 and 3 by hand with real input on the final build (installed app identical to `dist`,
+Rokicki full copy in `/tmp/rok3`, no privacy prompt): 25 of 26 GUI checks and 6 of 7 TUI checks pass; the
+failures are Alt-Enter on a bare `sorry` (no `exact?` action, QA6-522) and Shift-F10 in Terminal.app (QA6-519),
+and V filed QA6-519..523 (2 × P2, 3 × P3, all open), see [VERIFY](qa/round4/VERIFY.md); and the user has checked by hand only U1's look this round (section j).
 
 Final regression (R, on `b80fc55`, logs in `/tmp/r3/` and `.lake/qa/`; tails verbatim):
 
@@ -1045,9 +1048,24 @@ rounded active tab look right; that closed WP3-U1's open issue). The user also g
 Accessibility to Terminal and asked for the Rokicki bump to v4.35.0 (done by the orchestrator, 09:08).
 Nothing else in round 3 was checked by a human.
 
+**End-of-round verification V (2026-10-26 18:55–19:20, on `4806b39`, the final build).**
+[VERIFY](qa/round4/VERIFY.md): PLAN-3 Verification items 2 and 3, by hand, with real input
+(`scripts/mac-drive.sh`; System Events keystrokes into a Terminal.app window V created), one real capture per
+check (`shots/v3_*`). The installed app's `IDEIL` and `ideil-engine` were byte-identical to `dist`; the project was a
+full copy of Rokicki (own `.lake`) in `/tmp/rok3`, and the Documents prompt never appeared.
+
+| Item | Checks | Failed |
+|---|---|---|
+| 2: `/Applications/IDEIL.app` on Rokicki | 26 (menus; lines and rounded tabs; sidebar and infoview drags with the pointer; quick open from the command bar; ✓ marks, open-to-idle 10–19 s, worker 3055 MB; orange progress on a header edit; error lens; coloured goals, `1 goal`, hover by mouse rest and F4, `Goals accomplished ✓`, `▾ Tactic state` collapse / expand, `All messages` jump; context menu; definition into Mathlib + Alt-Left; Alt-Enter; Find in Files 42 = grep; `M` + change bar; Diff with HEAD; audit ✓ then `✗ … 1 sorry` and `✗ Audit incomplete …`; Ctrl-` zsh + `lake build`; theme editor live + Reset; Cmd-Q prompt) | **1**: Alt-Enter on a bare `sorry` offers no `exact?` (QA6-522; the `exact?` → `Try this` → `Nat.add_comm` path passes, but the watchdog restarted the worker on the way, QA6-520). Notes: `Copy` only with a selection; theme persistence not exercised (`IDEIL_THEME=off`) |
+| 3: `ideil` at 120x40 in Terminal.app, `IDEIL_CHROME=on` | 7 (chrome row; ✓ marks and coloured goals; `│` / `┴`; Alt-` + `ls`; Shift-F10; F9; Ctrl-Q confirm) | **1**: Shift-F10 does nothing, Terminal.app sends `ESC [32~` (QA6-519) |
+
+New rows: QA6-519 (P2, Shift-F10 in Terminal.app), QA6-520 (P2, watchdog respawn after `exact?` reruns it),
+QA6-521 (P3, quick open misses new files), QA6-522 (P3, no action on `sorry`), QA6-523 (P3, markdown escapes in
+hovers); all open.
+
 **Never run, or not covered:**
 
-- **Rokicki in the GUI on the final build.** In Q the reinstall's new ad-hoc signature brought up the
+- **Rokicki in the GUI on the final build** (until V; see above). In Q the reinstall's new ad-hoc signature brought up the
   Documents prompt as soon as the app opened the Rokicki copy (its `.lake` points into `~/Documents`);
   `lake` / `git` hung, so the Rokicki end-to-end run was done in the TUI only. GUI not run in Q: scenarios
   6, 7, 8, 13 (definition into Mathlib, references, rename, audit), 15 (soak), 19, 30, 32. QA-4's GUI audit
