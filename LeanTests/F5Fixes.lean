@@ -86,6 +86,21 @@ def run (check : Check) : IO Unit := do
   let (_, fc) := Command.run .refreshTree (State.ofDoc clean 100 30)
   check "disk: audit and F5 re-read the tabs first (QA6-502)"
     (rc[0]? == some (.checkDisk true) && fc[0]? == some (.checkDisk true)) s!"{repr rc} {repr fc}"
+  -- QA6-507: File > New File: an untitled tab, Save asks for the path
+  let nf0 := { State.ofDoc (docAt "/w/a.lean" "def a := 1") 100 30 with tree := FileTree.ofRoot "/w" "/w" }
+  let (nf1, nc1) := Command.run .newFile nf0
+  check "New File: untitled-1.lean, modified, active (QA6-507)"
+    (nf1.docs.size == 2 && nf1.active == 1 && nf1.cur.untitled && nf1.cur.doc.dirty &&
+     nf1.cur.doc.path.toString == "untitled-1.lean" && nc1.contains .docSwitched) s!"{nf1.cur.doc.path}"
+  let (nf2, _) := Command.run .newFile nf1
+  check "New File twice: untitled-2.lean (QA6-507)" (nf2.cur.doc.path.toString == "untitled-2.lean") s!"{nf2.cur.doc.path}"
+  let (ns1, sc1) := Command.run .save nf1
+  let askTitle := match ns1.overlay with | some (.quickPick q) => q.title | _ => ""
+  check "Save of an untitled tab asks for a path (QA6-507)" (sc1.isEmpty && askTitle.startsWith "Save untitled-1.lean as") askTitle
+  let (ns2, sc2) := Command.run .save { nf1 with pickAccepted? := some "sub/new" }
+  check "Save As names the tab and saves it (QA6-507)"
+    (ns2.cur.doc.path.toString == "/w/sub/new.lean" && !ns2.cur.untitled && sc2 == #[.save, .docSwitched])
+    s!"{ns2.cur.doc.path} {repr sc2}"
   -- QA6-506: the test executables never touch the user's ~/.config/ideil (main sets the flags)
   let rf ← Ideil.Project.Tree.recentFile
   let tf ← Ideil.Project.ThemeFile.path

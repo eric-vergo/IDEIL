@@ -360,6 +360,8 @@ structure EditorDoc where
   -- WP3-U8 end
   /-- F (QA6-502): the disk mtime the "changed on disk" notice was shown for (once each). -/
   diskNoticed : Option (Nat × Nat) := none
+  /-- F (QA6-507): a File > New File buffer (`untitled-N.lean`): Save asks for a path first. -/
+  untitled : Bool := false
 deriving Inhabited
 
 structure State where

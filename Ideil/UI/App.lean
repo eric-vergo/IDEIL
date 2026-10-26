@@ -188,7 +188,7 @@ def syncRecovery (sh : Shell) (now : Nat) : IO Shell := do
   if (← IO.getEnv "IDEIL_RECOVERY") == some "off" then return sh
   for d in sh.st.docs do
     -- F1a (QA5-02): never for a read-only tab (library sources under `.lake/`, outside the root)
-    unless d.doc.dirty && !d.readOnly && !d.doc.path.toString.isEmpty && d.doc.loadError.isNone do continue
+    unless d.doc.dirty && !d.readOnly && !d.untitled && !d.doc.path.toString.isEmpty && d.doc.loadError.isNone do continue
     let p := recoveryPath d.doc.path
     try
       Ideil.Rt.IO.writeFile p (docDiskText d)
@@ -340,6 +340,9 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     for i in [0:docs.size] do
       let d := docs[i]!
       unless d.doc.dirty && !d.readOnly do continue
+      if d.untitled then  -- F (QA6-507): Save asks for its path
+        failed := failed.push s!"{d.tabName} (untitled: Save names it)"
+        continue
       try
         match ← d.doc.save d.buf with
         | .saved doc => docs := docs.set! i { d with doc, overwriteArmed := false }; saved := saved + 1
@@ -557,7 +560,7 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
     -- what the crash handler writes if the process dies before the next save
     -- (`IDEIL_RECOVERY=off`: the test harness, which kills apps on repo fixtures)
     if sh.st.dirty && (← IO.getEnv "IDEIL_RECOVERY") != some "off" then
-      unless sh.st.readOnly do pf.setRecovery (recoveryPath sh.st.doc.path).toString (diskText sh.st)
+      unless sh.st.readOnly || sh.st.cur.untitled do pf.setRecovery (recoveryPath sh.st.doc.path).toString (diskText sh.st)
       -- WP2-P8: and the shell's own copy, `recoveryMs` after the last dirty edit
       sh := { sh with recoverDue := some ((← IO.monoMsNow) + sh.recoveryMs) }
     sh := { sh with changed := false }

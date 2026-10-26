@@ -59,8 +59,55 @@ def reloadDoc (d : EditorDoc) (doc : Document) (buf : Buffer) : EditorDoc :=
            savedLines := none, overwriteArmed := false, diskNoticed := none,
            editGen := d.editGen + 1, gitHunks := none, abbrev? := none }
 
-/-- `Revert File`: the shell reloads the active tab (`force`). -/
+/-! ## File > New File (F, QA6-507) -/
+
+/-- `untitled-N.lean` with the smallest `N ≥ 1` no open tab uses. -/
+def untitledName (s : State) : String := Id.run do
+  let mut k := 1
+  for _ in [0:s.docs.size + 1] do
+    if s.docs.any (·.doc.path.toString == s!"untitled-{k}.lean") then k := k + 1 else break
+  return s!"untitled-{k}.lean"
+
+/-- A new empty tab, modified, in Lean mode; nothing is written until Save names it. -/
+def newFile (s : State) : State × Array Cmd :=
+  let name := untitledName s
+  let d : EditorDoc := { doc := { path := name, dirty := true }, untitled := true }
+  let s := s.openDoc d
+  ({ s with message := s!"New file {name}: Save asks where to write it" }, #[.docSwitched])
+
+def saveAsPrompt (name : String) : String :=
+  s!"Save {name} as (a path; Enter saves, Esc cancels)"
+
+/-- The path a Save As answer names: relative ones are under the workspace root (else the
+directory IDEIL was started in); `.lean` is added when there is no extension. -/
+def saveAsPath (s : State) (answer : String) : System.FilePath :=
+  let a := answer.trimAscii.toString
+  let a := if (a : System.FilePath).extension.isNone then a ++ ".lean" else a
+  let p : System.FilePath := a
+  if p.isAbsolute then p
+  else if s.tree.root.toString.isEmpty then s.absPath p else s.tree.root / p
+
+/-- Save of an untitled tab: ask for the path, then give the tab that path and save it (an
+existing file is not overwritten). -/
+def saveUntitled (s : State) : State × Array Cmd :=
+  match s.pickAccepted? with
+  | none => (s.openQuickPick (.input (saveAsPrompt s.cur.tabName) fun _ => some .save), #[])
+  | some ans =>
+    let s := { s with pickAccepted? := none }
+    if ans.trimAscii.isEmpty then ({ s with message := "Save cancelled: empty path" }, #[]) else
+    let p := saveAsPath s ans
+    if s.docs.any (fun d => s.absPath d.doc.path == p) then
+      ({ s with message := s!"{p} is open in another tab" }, #[])
+    else
+      let s := s.modifyDoc fun d =>
+        { d with untitled := false,
+                 doc := { d.doc with path := p, displayName := p.toString, existed := false, mtime := none } }
+      (s, #[.save, .docSwitched])
+
+/-- `Revert File`, `New File`, Save of an untitled tab. -/
 def handle : Command → State → Option (State × Array Cmd)
+  | .newFile, s => some (newFile s)
+  | .save, s => if s.cur.untitled then some (saveUntitled s) else none
   | .revertFile, s =>
     if s.cur.kind != .text || !s.doc.existed then some ({ s with message := "Revert File: this tab has no file on disk" }, #[])
     else some (s, #[.checkDisk false true])
