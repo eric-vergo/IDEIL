@@ -1,0 +1,157 @@
+# Driving the IDEIL GUI as an agent (QA-0)
+
+Two ways, for two jobs:
+
+| | Real input: `scripts/mac-drive.sh` | Scripted: `IDEIL_GUI_SCRIPT` via `scripts/gui-drive.sh` |
+|---|---|---|
+| use for | manual QA passes (the PLAN-3 "Manual QA rule") | deterministic repros for `BUGS.md`, smoke, CI |
+| input | real macOS events (Quartz `CGEventPost`, System Events) through the window server | `Event`s injected into the app's loop by `IdeilGui/Script.lean` (no OS input) |
+| exercises | the whole stack: focus, raylib/GLFW key and mouse handling, menus, HiDPI | the reducer, renderer and C drawing; not the OS input path |
+| capture | `mac-drive.sh shot` = `screencapture -l <window id>` (window frame, title bar, real pixels) | `shot <png>` step = `LoadImageFromScreen` at the end of the frame (content area only) |
+| needs | Accessibility + Screen Recording for the terminal | nothing |
+
+Both captures are at render resolution (Retina 2x: a 1120 x 800 point window is 2240 x 1600 px).
+
+## What the user granted
+
+Terminal (the app the agent's shell runs in) has **Screen Recording** and **Accessibility**
+(verified 2026-10-25: `screencapture -x` and System Events menu queries work). Any other terminal
+app needs the same two grants, then a restart of that app.
+
+## Real input: `scripts/mac-drive.sh`
+
+```
+bash scripts/bundle-app.sh --install          # QA passes reinstall from the merged tree first
+open -n --env IDEIL_RECOVERY=off -a /Applications/IDEIL.app ~/proj/Foo.lean
+bash scripts/mac-drive.sh activate            # IDEIL to the front (bundle id, else the pid)
+bash scripts/mac-drive.sh window              # "id x y w h": window id, frame in screen points
+bash scripts/mac-drive.sh cell 5 2            # "x y": screen point of cell (col 5, row 2)
+bash scripts/mac-drive.sh clickcell 5 2       # cell + click
+bash scripts/mac-drive.sh click 208 180 [2]   # left click (2 = double click)
+bash scripts/mac-drive.sh rightclick 416 160
+bash scripts/mac-drive.sh drag 416 160 488 160
+bash scripts/mac-drive.sh move 416 160        # hover
+bash scripts/mac-drive.sh key C-b             # harness names: C-s F9 S-F10 A-Grave Enter Esc
+bash scripts/mac-drive.sh key s cmd           # or a key plus modifiers: cmd shift alt ctrl
+bash scripts/mac-drive.sh type 'theorem foo'  # text through System Events keystroke
+bash scripts/mac-drive.sh menus               # menu bar item names of the IDEIL process
+bash scripts/mac-drive.sh menu File Save      # click a real menu-bar item
+bash scripts/mac-drive.sh shot /tmp/qa/step3.png      # the IDEIL window only
+bash scripts/mac-drive.sh fullshot /tmp/qa/screen.png # the whole screen
+```
+
+`IDEIL_PID=<pid>` picks the process when several IDEIL processes run (default: the newest by
+pid, found with `ps`, matching `.../ideil-gui` or `IDEIL.app/Contents/MacOS/IDEIL`).
+`scripts/mac-window-shot.sh <png>` is `shot` with a permission hint, and
+`scripts/mac-menu-check.sh` (U3's check) launches the app and passes when an `IDEIL` menu exists.
+
+The helpers are bash + `osascript`; mouse events, the window list and modifier chords use Quartz
+through JXA (`osascript -l JavaScript scripts/mac-drive.js`), because the system Python has no
+`Quartz` module (checked: `/usr/bin/python3 -c 'import Quartz'` fails) and AppleScript cannot
+right-click or drag.
+
+### Cell coordinates to screen points
+
+The app writes `$TMPDIR/ideil-gui-geometry-<pid>.txt` whenever the geometry changes (start,
+resize, zoom) and removes it at exit:
+
+```
+cellW cellH cols rows dpi renderW renderH      e.g.  16 40 140 40 200 2240 1600
+```
+
+`cellW cellH renderW renderH` are pixels, `dpi` percent (200 on Retina): points = pixels × 100 / dpi.
+The window frame from `window` includes the title bar, and the content area is its bottom
+`renderH × 100 / dpi` points, so
+
+```
+k   = dpi / 100
+top = y + h - renderH / k
+X   = x + (col + 0.5) * cellW / k
+Y   = top + (row + 0.5) * cellH / k
+```
+
+which is what `mac-drive.sh cell` prints. Row 0 is the top row of the window content (the tab
+bar when two or more files are open, else the first editor line); column 0 is the left edge of
+the file tree. Example from the QA-0 run: window `164 98 1120 832`, geometry
+`16 40 140 40 200 2240 1600` → title bar 32 pt, cell 8 × 20 pt, cell (5, 2) → (208, 180).
+
+## Scripted: `IDEIL_GUI_SCRIPT` and `scripts/gui-drive.sh`
+
+```
+bash scripts/gui-drive.sh tests/gui/qa_smoke.txt tests/fixtures/ok.lean
+shot: /tmp/ideil-gui-drive/qa_smoke_palette.png
+shot: /tmp/ideil-gui-drive/qa_smoke.png
+gui-drive: exit 0
+```
+
+`gui-drive.sh` builds `ideil-gui`, copies the files into a temp dir (the app edits them; that
+dir also holds `gui.log`, the app's stderr, so the file tree shows `gui.log` then the files), runs
+the app with `IDEIL_GUI_SCRIPT`, `IDEIL_RECOVERY=off`, `IDEIL_RECENT=off`, prints every PNG
+the script's `shot` steps wrote and exits with the app's code (124 after `GUI_DRIVE_TIMEOUT`,
+default 120 s). Relative shot paths land in `GUI_DRIVE_OUT` (default `/tmp/ideil-gui-drive`;
+the app reads it as `IDEIL_GUI_SHOT_DIR`). `GUI_DRIVE_ENV="K=V ..."` passes more settings.
+
+Script syntax (`IdeilGui/Script.lean`), one step per line:
+
+```
+# comment
+wait <ms>                    hold the following steps for <ms> (wall clock)
+key <name>                   C-s, <C-b>, F9, S-F10, A-Grave, C-=, C-Home, Enter, Esc, Tab, BS, Del,
+                             Up/Down/Left/Right, Home/End, PgUp/PgDn, Space, Slash, Minus, a single
+                             character; prefixes C- S- A- in any order (the tests/pty/harness_py.py
+                             KEYS names without the <>, which are also accepted)
+type <text>                  the rest of the line as character events (\alpha stays literal)
+mouse press|release|drag|wheel <col> <row> [left|right|middle] [count]
+                             cells; press with count n is n presses with releases between (double/
+                             triple click); wheel count is signed (+ down, - up, default 1)
+move <col> <row>             pointer motion (hover; also what the pointer-shape code sees)
+resize <cols> <rows>         resize the window to that many cells (at the current cell size)
+shot <png>                   PNG of the window content, taken at the end of a frame
+quit                         press the close button; a dirty buffer asks and the driver confirms
+                             with Ctrl-Q five frames later, as a user would
+```
+
+Frame rules: each frame runs steps until a `wait` that has not elapsed, or a `shot`, `resize` or
+`quit` (one of those per frame). `shot` is deferred to a frame in which no scripted event was
+injected, so the PNG shows the effect of every step before it. The engine is asynchronous: put
+a `wait` (1–3 s) before a shot that should show goals or diagnostics. A parse error makes the
+app exit 1 with `IDEIL_GUI_SCRIPT <file>: line N: …` on stderr. `IDEIL_GUI_DEMO=1` runs the
+built-in script `Script.demo`. The old variables still work: `IDEIL_GUI_SHOT=<png>` (one shot
+after `IDEIL_GUI_SHOT_MS`, default 6000) and `IDEIL_GUI_QUIT_MS`; `IDEIL_GUI_SHOT_CANVAS=1` makes
+every shot the pre-QA-0 canvas texture (cells only: no pane lines, tab boxes or cursor).
+
+`scripts/gui-smoke.sh [out-dir]` runs `tests/gui/qa_smoke.txt` on `ok.lean` this way and prints
+the shot paths. The stub tests (`LeanTests/GuiFeatures.lean`, sections 8 and 14) run the same
+parser and wrapper on the recording backend with a fake clock.
+
+## Reading PNGs with the Read tool
+
+`Read` on a `.png` path shows the image. Retina captures are 2240 × 1600 or larger and are shown
+scaled down (the tool says by how much: "multiply coordinates by 1.12"); small text stays
+legible at that size. For an overview, `sips -Z 900 in.png --out small.png` first; for detail,
+crop with `sips -c <h> <w> --cropOffset <y> <x> in.png --out crop.png` (`-c` alone crops around
+the centre). Look at every shot after every step: a click that landed one row off looks like
+success in the exit code.
+
+## Gotchas
+
+- **Modifier chords need held modifiers.** raylib reads Ctrl/Shift/Alt as key *state* at frame
+  time (`IsKeyDown` in `ideil_gui_poll`), and System Events' `keystroke "b" using {control down}`
+  presses and releases everything within one frame, so the app saw a bare B (Ctrl-B did nothing).
+  `mac-drive.sh key` therefore posts Quartz events that hold the modifiers for 60 ms. A real
+  user is never that fast, but very quick chords could hit the same thing (worth a QA-A look).
+- **Focus stealing.** Real input goes to the frontmost app. Run `activate` before input, and
+  do not touch the machine. Other agents' IDEIL windows (and `bundle-app.sh --test`, which opens
+  two app instances) can take focus or be the "newest" process: pass `IDEIL_PID`.
+- **Points vs pixels.** Clicks and `window` are in points; PNGs, the cell size and the render
+  size are pixels (2x on Retina). The title bar (32 pt on macOS 26) is inside the window frame
+  but not inside the content; `mac-drive.sh cell` accounts for both.
+- **`shot` vs `screencapture`.** The in-app shot has no title bar and needs no permission;
+  `mac-drive.sh shot` (`-o`: no shadow) includes the title bar and is what the user sees.
+- **The bundled app has no menu bar before U3**: System Events reports zero menu bars for the
+  process (the unbundled `ideil-gui` gets GLFW's default `Apple / ideil-gui / Window` menus).
+  `menus` then prints nothing, with a note on stderr.
+- **Timing.** The app starts in about 1 s, the embedded engine's first check of a small file
+  takes about 1 s more; `IDEIL_GUI_QUIT_MS` in an `open --env` kills a QA session at that time,
+  so leave it out (or large) for a manual pass. `pgrep` returns nothing in the sandboxed shell:
+  the scripts use `ps -axo pid=,comm=`.

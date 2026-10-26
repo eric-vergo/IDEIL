@@ -1,0 +1,279 @@
+import IdeilGui.Backend
+
+/-!
+# Scripted GUI runs (QA-0: `IDEIL_GUI_SCRIPT`, `IDEIL_GUI_SHOT`, `IDEIL_GUI_QUIT_MS`)
+
+A script is one step per line (`docs/QA-GUI.md`):
+
+```
+# comment
+wait <ms>
+key <name>            harness key names: C-s, F9, S-F10, A-Grave, Enter, Esc, <C-b>, C-=
+type <text>           the rest of the line, one character event each (`\alpha` stays literal)
+mouse press|release|drag|wheel <col> <row> [left|right|middle] [count]
+move <col> <row>      pointer motion (hover)
+resize <cols> <rows>  resize the window to that many cells
+shot <png>            save this frame as a PNG
+quit                  press the close button (a dirty buffer asks; Ctrl-Q confirms)
+```
+
+`parse` is pure. `wrap` is a `Backend` wrapper that injects the steps' events at the right frames
+(each frame runs steps until a `wait` that has not elapsed, a `shot`, a `resize` or a `quit`), so
+the stub tests run the same code as `ideil-gui`. A `shot` waits for a frame in which no script
+event was injected, so the PNG shows the effect of the steps before it. Real input still flows.
+-/
+
+namespace IdeilGui.Script
+
+open Ideil.Term
+
+inductive Step
+  | wait (ms : Nat)
+  /-- `key`, `type` and `mouse` lines: events delivered in one frame. -/
+  | input (evs : Array Event)
+  | move (col row : Nat)
+  | resize (cols rows : Nat)
+  | shot (path : String)
+  | quit
+deriving Repr, BEq, Inhabited
+
+/-- Key names without modifiers: the `tests/pty/harness_py.py` `KEYS` names (without `<>`). -/
+def baseKey : String → Option Key
+  | "Enter" | "Return" | "CR" => some .enter
+  | "Tab" => some .tab
+  | "BS" | "Backspace" => some .backspace
+  | "Del" | "Delete" => some .delete
+  | "Up" => some .up | "Down" => some .down | "Left" => some .left | "Right" => some .right
+  | "Home" => some .home | "End" => some .endKey
+  | "PgUp" | "PageUp" => some .pageUp | "PgDn" | "PageDown" => some .pageDown
+  | "Esc" | "Escape" => some .esc
+  | "Space" => some (.char ' ')
+  | "Slash" => some (.char '/')
+  | "Grave" => some (.char '`')
+  | "Minus" => some (.char '-')
+  | "Equal" | "Plus" => some (.char '=')
+  | s =>
+    match s.toList with
+    | [c] => some (.char c)
+    | 'F' :: ds => ((String.ofList ds).toNat?.filter (fun n => 1 ≤ n && n ≤ 24)).map Key.fn
+    | _ => none
+
+/-- A key name with `C-` / `S-` / `A-` prefixes (any order, `<…>` optional) as the event the
+raylib decoder (`IdeilGui.Keys.decodeEvents`) produces for that key: Ctrl+letter is
+`.ctrl c` with `ctrl` set (an upper-case letter adds Shift), Ctrl+Home/End are
+`ctrlHome`/`ctrlEnd`, Ctrl+Space/Slash/`]` are `.ctrl c`, other Ctrl+symbol keys stay characters. -/
+def keyEvent (name : String) : Option Event :=
+  let cs := name.toList
+  let cs := if cs.head? == some '<' && cs.getLast? == some '>' && cs.length > 2 then
+    (cs.drop 1).dropLast else cs
+  go cs {}
+where
+  go : List Char → Mods → Option Event
+    | 'C' :: '-' :: rest@(_ :: _), m => go rest { m with ctrl := true }
+    | 'S' :: '-' :: rest@(_ :: _), m => go rest { m with shift := true }
+    | 'A' :: '-' :: rest@(_ :: _), m => go rest { m with alt := true }
+    | 'M' :: '-' :: rest@(_ :: _), m => go rest { m with alt := true }
+    | cs, m => finish (String.ofList cs) m
+  finish (s : String) (m : Mods) : Option Event := do
+    let k ← baseKey s
+    if !m.ctrl then return .key k m
+    match k with
+    | .char c =>
+      if c.isAlpha then
+        return .key (.ctrl c.toLower) { m with shift := m.shift || c.isUpper }
+      else if c == ' ' || c == '/' || c == ']' then return .key (.ctrl c) m
+      else return .key (.char c) m
+    | .home => return .key .ctrlHome m
+    | .endKey => return .key .ctrlEnd m
+    | k => return .key k m
+
+def buttonOf? : String → Option MouseButton
+  | "left" => some .left | "right" => some .right | "middle" => some .middle | "none" => some .none
+  | _ => none
+
+/-- An integer, `-` allowed. -/
+def int? (s : String) : Option Int :=
+  match s.toList with
+  | '-' :: ds => (String.ofList ds).toNat?.map fun n => -(n : Int)
+  | _ => s.toNat?.map Int.ofNat
+
+/-- `mouse <kind> <col> <row> [button] [count]`: `press` with count `n` is `n` presses with
+releases between (a double/triple click: the shell counts clicks by time and cell); `wheel`'s
+count is signed (positive: down, negative: up, default 1). -/
+def mouseEvents (kind : String) (col row : Nat) (rest : List String) : Except String (Array Event) := do
+  let mut button : Option MouseButton := none
+  let mut count : Int := 1
+  for a in rest do
+    if let some b := buttonOf? a then button := some b
+    else if let some n := int? a then count := n
+    else throw s!"bad mouse argument '{a}'"
+  let ev (k : MouseKind) (b : MouseButton) : Event := .mouse { kind := k, button := b, col, row }
+  let b := button.getD .left
+  match kind with
+  | "press" =>
+    let n := count.toNat
+    return (Array.range n).foldl (init := #[]) fun acc i =>
+      (if i > 0 then acc.push (ev .release b) else acc).push (ev .press b)
+  | "release" => return #[ev .release b]
+  | "drag" => return #[ev .drag b]
+  | "wheel" =>
+    let k := if count < 0 then MouseKind.wheelUp else .wheelDown
+    return Array.replicate count.natAbs (ev k .none)
+  | k => throw s!"unknown mouse kind '{k}'"
+
+/-- One line; `none` for blank lines and comments. -/
+def parseLine (line : String) : Except String (Option Step) := do
+  let t := line.trimAscii.toString
+  if t.isEmpty || t.startsWith "#" then return none
+  let words := (t.splitOn " ").filter (!·.isEmpty)
+  let nat (s : String) : Except String Nat :=
+    match s.toNat? with | some n => pure n | none => throw s!"not a number: '{s}'"
+  match words with
+  | ["wait", ms] => return some (.wait (← nat ms))
+  | ["key", k] =>
+    match keyEvent k with
+    | some e => return some (.input #[e])
+    | none => throw s!"unknown key '{k}'"
+  | "type" :: _ =>
+    let text := (line.trimAsciiStart.toString.toList.drop 5).reverse.dropWhile (· == '\r') |>.reverse
+    return some (.input (text.toArray.map fun c => .key (.char c) {}))
+  | "mouse" :: kind :: c :: r :: rest => return some (.input (← mouseEvents kind (← nat c) (← nat r) rest))
+  | ["move", c, r] => return some (.move (← nat c) (← nat r))
+  | ["resize", c, r] => return some (.resize (← nat c) (← nat r))
+  | "shot" :: _ :: _ => return some (.shot (String.ofList (t.toList.drop 5)).trimAscii.toString)
+  | ["quit"] => return some .quit
+  | _ => throw s!"bad step '{t}'"
+
+/-- A whole script; errors name the 1-based line. -/
+def parse (text : String) : Except String (Array Step) := do
+  let mut out := #[]
+  let mut n := 0
+  for line in text.splitOn "\n" do
+    n := n + 1
+    match parseLine line with
+    | .ok (some s) => out := out.push s
+    | .ok none => pure ()
+    | .error e => throw s!"line {n}: {e}"
+  return out
+
+/-- What the wrapper needs from the real backend beyond `Backend`. -/
+structure Driver where
+  /-- Request a PNG of the current frame. -/
+  shot : String → IO Unit := fun _ => pure ()
+  /-- `true`: `shot` is called before the inner `endFrame` (raylib's full-window shot is taken
+  in `endFrame`); `false`: after it (the canvas shot). -/
+  shotBeforeEnd : Bool := true
+  resize : Nat → Nat → IO Unit := fun _ _ => pure ()
+  /-- The clock for `wait` and the env timers (tests pass a fake one). -/
+  now : IO Nat := IO.monoMsNow
+  /-- `(path, line)`: write `line` to `path` whenever it changes (the geometry file for
+  `scripts/mac-drive.sh cell`); the file is removed at shutdown. -/
+  geometry : Option (String × IO String) := none
+
+/-- Wrap `b`: run `steps`; also, as before QA-0, `shotEnv = some (png, ms)` takes one shot after
+`ms`, and `quitMs > 0` presses the close button after `quitMs`. A close the script or the timer
+pressed is confirmed with Ctrl-Q `confirmFrames` frames later when the app is still running (the
+dirty-buffer question), as a user would. -/
+def wrap (b : Backend) (steps : Array Step) (d : Driver := {}) (shotEnv : Option (String × Nat) := none)
+    (quitMs : Nat := 0) (confirmFrames : Nat := 5) : IO Backend := do
+  let frames ← IO.mkRef 0
+  let t0 ← d.now
+  let pc ← IO.mkRef 0
+  let waitUntil ← IO.mkRef (none : Option Nat)
+  let pending ← IO.mkRef (none : Option String)
+  let envShotDone ← IO.mkRef false
+  let quitReq ← IO.mkRef false
+  let closedAt ← IO.mkRef (none : Option Nat)
+  let ptr ← IO.mkRef (none : Option (Nat × Nat))
+  let lastGeo ← IO.mkRef ""
+  let takeShot (p : String) : IO Unit := do
+    if d.shotBeforeEnd then d.shot p else pending.set (some p)
+  return { b with
+    pollInput := do
+      let n ← frames.modifyGet fun n => (n, n + 1)
+      let real ← b.pollInput
+      let mut evs : Array Event := #[]
+      if (← closedAt.get) == some (n - confirmFrames) && n ≥ confirmFrames then
+        evs := evs.push (.key (.ctrl 'q') {})
+      let now ← d.now
+      let mut injected := false
+      repeat
+        if let some t ← waitUntil.get then
+          if now < t then break
+          waitUntil.set none
+        let i ← pc.get
+        let some st := steps[i]? | break
+        match st with
+        | .wait ms => waitUntil.set (some (now + ms)); pc.set (i + 1)
+        | .input es => evs := evs ++ es; injected := true; pc.set (i + 1)
+        | .move c r =>
+          evs := evs.push (.mouse { kind := .drag, button := .none, col := c, row := r })
+          ptr.set (some (c, r)); injected := true; pc.set (i + 1)
+        | .resize c r => d.resize c r; pc.set (i + 1); break
+        | .shot p =>
+          if injected then break
+          takeShot p; pc.set (i + 1); break
+        | .quit => quitReq.set true; pc.set (i + 1); break
+      return evs ++ real
+    endFrame := do
+      if let some (p, ms) := shotEnv then
+        if !(← envShotDone.get) && (← d.now) ≥ t0 + ms then
+          envShotDone.set true
+          takeShot p
+      b.endFrame
+      if let some p ← pending.get then
+        pending.set none
+        d.shot p
+      if let some (path, line) := d.geometry then
+        let l ← line
+        if l != (← lastGeo.get) then
+          lastGeo.set l
+          try IO.FS.writeFile path (l ++ "\n") catch _ => pure ()
+    shouldClose := do
+      if (← closedAt.get).isNone then
+        if (← quitReq.get) || (quitMs > 0 && (← d.now) ≥ t0 + quitMs) then
+          closedAt.set (some ((← frames.get) - 1))
+          return true
+      b.shouldClose
+    pointer := do
+      match ← ptr.get with
+      | some p => return some p
+      | none => b.pointer
+    shutdown := do
+      if let some (path, _) := d.geometry then
+        try IO.FS.removeFile path catch _ => pure ()
+      b.shutdown }
+
+/-- `IDEIL_GUI_DEMO=1`: type a comment at the end of the file with `\alpha` in it (the
+abbreviation turns it into `α`), put the cursor in the proof, open the infoview (F9), hide and
+show the file tree (Ctrl-B twice), open the command palette (F1) and close it (Esc), zoom in and
+out again (Ctrl-=, Ctrl--: the font atlas is rebuilt twice, the layout ends as it started). -/
+def demo : String := "# IDEIL_GUI_DEMO=1 (IdeilGui/Script.lean)
+wait 500
+key C-End
+key Enter
+type -- typed in the GUI: \\alpha
+key C-Home
+key Down
+key End
+key F9
+key C-b
+key C-b
+key F1
+key Esc
+key C-=
+key C--
+"
+
+/-- The steps from the environment: `IDEIL_GUI_SCRIPT=<file>` (a parse error is thrown, so the
+app exits non-zero), else `demo` when `IDEIL_GUI_DEMO=1`, else none. -/
+def fromEnv : IO (Array Step) := do
+  if let some f ← IO.getEnv "IDEIL_GUI_SCRIPT" then
+    match parse (← IO.FS.readFile f) with
+    | .ok s => return s
+    | .error e => throw (IO.userError s!"IDEIL_GUI_SCRIPT {f}: {e}")
+  if (← IO.getEnv "IDEIL_GUI_DEMO") == some "1" then
+    return (parse demo).toOption.getD #[]
+  return #[]
+
+end IdeilGui.Script

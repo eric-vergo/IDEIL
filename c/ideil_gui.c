@@ -4,6 +4,7 @@
  * canvas onto the window, whose coordinates are points. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
+#include <rlgl.h>
 static int g_cx = -1, g_cy = -1;
 static const Color BG = {30, 30, 30, 255};
 /* Window of cols x rows cells of cw x ch points; the font at fs points x the DPI scale.
@@ -56,6 +57,9 @@ LEAN_EXPORT lean_obj_res ideil_gui_end(lean_obj_arg w) {
     ideil_gui_replay_decos(k);  /* WP3-U1: pane edges, tab boxes over the cells */
     if (g_cx >= 0) DrawRectangleV((Vector2){g_cx * g_cw * k, g_cy * g_ch * k},
       (Vector2){k < 1 ? 1 : 2, g_ch * k}, (Color){255, 200, 0, 255});
+    if (g_shot[0]) {  /* QA-0: the whole window as drawn, before the swap */
+      rlDrawRenderBatchActive(); Image im = LoadImageFromScreen();
+      ExportImage(im, g_shot); UnloadImage(im); g_shot[0] = 0; }
     EndDrawing(););
   return lean_io_result_mk_ok(lean_box(0));
 }

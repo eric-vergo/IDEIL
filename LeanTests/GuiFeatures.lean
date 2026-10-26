@@ -2,7 +2,7 @@ import IdeilGui.Stub
 import IdeilGui.Keys
 import IdeilGui.Mouse
 import IdeilGui.Loop
-import IdeilGui.Demo
+import IdeilGui.Script
 import Ideil.UI.EngineBridge
 
 /-! WP2-P8 GUI layer checks on the recording backend, run from `LeanTests/Gui.lean`'s `main`:
@@ -214,8 +214,12 @@ def run (check : Check) : IO Unit := do
   let dfile := tmp / "ok.lean"
   IO.FS.writeFile dfile "theorem t : True := by\n  trivial\n"
   let dr ← Stub.new 120 30
-  let db ← Demo.scripted (Stub.backend dr) Demo.keys (fun _ => pure ()) none 0 1 (keyFrame := 0)
-  IO.sleep 5
+  -- QA-0: the built-in `IDEIL_GUI_DEMO` script on a fake clock (100 ms per `pollInput`), the close
+  -- button pressed once its steps are done
+  let clock ← IO.mkRef 0
+  let demoSteps := (Script.parse Script.demo).toOption.getD #[]
+  let db ← Script.wrap (Stub.backend dr) (demoSteps.push .quit)
+    { now := clock.modifyGet fun t => (t, t + 100) }
   let st ← initialState #[dfile] "" 120 30
   let mut dsh : Shell := { st := { st with prefs := { st.prefs with sidebar := true } } }
   let mut frames := 0
@@ -236,6 +240,54 @@ def run (check : Check) : IO Unit := do
   check "demo: α typed, infoview and sidebar shown, palette closed" (
     (dsh.st.buf.lines.any fun l => (l.splitOn "GUI: α").length > 1) && dsh.st.showGoals &&
     dsh.st.prefs.sidebar && dsh.st.overlay.isNone) s!"{dsh.st.buf.lines}"
+  -- 14. QA-0 script driver: every step kind parses; on the stub the wrapper injects the events,
+  -- honours `wait`, resizes, logs the shot, and the quit becomes the close button
+  let src := "# all step kinds\nwait 300\nkey C-s\nkey <F9>\nkey S-F10\nkey A-Grave\nkey Enter\nkey Esc\n\
+    key C-=\nkey C-Home\ntype a \\b\nmouse press 3 4 left 2\nmouse release 3 4\nmouse drag 5 4 right\n\
+    mouse wheel 1 2 -3\nmove 7 8\nresize 90 20\nshot /tmp/x.png\nquit\n"
+  match Script.parse src with
+  | .error e => check "script: parses every step kind (QA-0)" false e
+  | .ok steps =>
+    check "script: parses every step kind (QA-0)" (steps.size == 18 &&
+      steps[0]? == some (.wait 300) && steps[1]? == some (.input #[.key (.ctrl 's') { ctrl := true }]) &&
+      steps[3]? == some (.input #[.key (.fn 10) { shift := true }]) &&
+      steps[4]? == some (.input #[.key (.char '`') { alt := true }]) &&
+      steps[7]? == some (.input #[.key (.char '=') { ctrl := true }]) &&
+      steps[8]? == some (.input #[.key .ctrlHome { ctrl := true }]) &&
+      steps[14]? == some (.move 7 8) && steps[15]? == some (.resize 90 20) &&
+      steps[16]? == some (.shot "/tmp/x.png") && steps[17]? == some .quit) s!"{repr steps}"
+    let sr ← Stub.new 80 24
+    let clk ← IO.mkRef 0
+    let sb ← Script.wrap (Stub.backend sr) steps
+      { now := clk.get, shot := fun p => sr.log.modify (·.push s!"shot {p}"),
+        resize := fun c r => sr.sizeRef.set (c, r) }
+    let e0 ← sb.pollInput
+    sb.endFrame
+    clk.set 299
+    let e1 ← sb.pollInput
+    sb.endFrame
+    clk.set 300
+    let e2 ← sb.pollInput   -- keys, text, mouse, move; then the resize ends the frame
+    sb.endFrame
+    let e3 ← sb.pollInput   -- the shot (no event injected this frame), taken in this endFrame
+    sb.endFrame
+    let c3 ← sb.shouldClose
+    let e4 ← sb.pollInput   -- quit
+    let c4 ← sb.shouldClose
+    let ms := e2.filterMap fun | .mouse m => some (m.kind, m.button, m.col, m.row) | _ => none
+    check "script: wait holds the steps until the clock reaches it (QA-0)" (e0.isEmpty && e1.isEmpty) ""
+    check "script: key/type/mouse/move events in one frame (QA-0)" (
+      e2.contains (.key (.fn 9) {}) && e2.contains (.key .esc {}) && e2.contains (.key .enter {}) &&
+      e2.contains (.key (.char '\\') {}) && e2.contains (.key (.char 'b') {}) &&
+      ms == #[(.press, .left, 3, 4), (.release, .left, 3, 4), (.press, .left, 3, 4), (.release, .left, 3, 4),
+        (.drag, .right, 5, 4), (.wheelUp, .none, 1, 2), (.wheelUp, .none, 1, 2), (.wheelUp, .none, 1, 2),
+        (.drag, .none, 7, 8)]) s!"{repr e2}"
+    check "script: resize and pointer (QA-0)" ((← sr.sizeRef.get) == (90, 20) && (← sb.pointer) == some (7, 8)) ""
+    let log ← Stub.take sr
+    check "script: the shot is logged in its own frame, before its end (QA-0)"
+      (e3.isEmpty && log.contains "shot /tmp/x.png" &&
+       log.idxOf "shot /tmp/x.png" + 2 == log.size) s!"{log}"
+    check "script: quit presses the close button once (QA-0)" (!c3 && e4.isEmpty && c4 && !(← sb.shouldClose)) ""
   IO.FS.removeDirAll tmp
 
 end GuiFeatures

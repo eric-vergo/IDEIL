@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# QA-0: run ideil-gui under a step script (IDEIL_GUI_SCRIPT, IdeilGui/Script.lean, docs/QA-GUI.md)
+# and print the PNG every `shot` step wrote. Deterministic repros and CI; for real-input QA passes
+# use scripts/mac-drive.sh.
+# Usage: bash scripts/gui-drive.sh <script> [file.lean ...]
+#   The files are copied into a temp dir first (the app edits them); none: an empty scratch.lean.
+#   GUI_DRIVE_OUT: where relative shot paths land (default /tmp/ideil-gui-drive).
+#   GUI_DRIVE_TIMEOUT: seconds before the app is killed (default 120).
+#   GUI_DRIVE_ENV: extra "K=V K=V" settings for the app (e.g. IDEIL_GUI_SHOT_CANVAS=1).
+# Exit code: the app's (124 when the timeout killed it).
+set -u
+root="$(cd "$(dirname "$0")/.." && pwd)"
+[ $# -ge 1 ] || { echo "usage: gui-drive.sh <script> [file.lean ...]" >&2; exit 2; }
+script="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+[ -f "$script" ] || { echo "gui-drive: no script $1" >&2; exit 2; }
+shift
+cd "$root" || exit 2
+export PATH="$HOME/.elan/bin:$PATH"
+prefix="$(lean --print-prefix 2>/dev/null)"; [ -n "$prefix" ] && export PATH="$prefix/bin:$PATH"
+[ "$(uname -s)" = "Darwin" ] || { echo "gui-drive: SKIP (not macOS)"; exit 0; }
+lake build ideil-gui >/dev/null || { echo "gui-drive: FAIL (build)"; exit 1; }
+out="${GUI_DRIVE_OUT:-/tmp/ideil-gui-drive}"
+mkdir -p "$out"
+work="$(mktemp -d /tmp/ideil-gui-drive.XXXXXX)"
+files=()
+for f in "$@"; do cp "$f" "$work/$(basename "$f")" && files+=("$work/$(basename "$f")"); done
+[ ${#files[@]} -gt 0 ] || { : > "$work/scratch.lean"; files=("$work/scratch.lean"); }
+# the shots the script asks for, absolute
+shots=()
+while read -r kw path; do
+  [ "$kw" = shot ] || continue
+  case "$path" in /*) shots+=("$path") ;; *) shots+=("$out/$path") ;; esac
+done < <(sed -e 's/^[[:space:]]*//' "$script")
+for s in ${shots[@]+"${shots[@]}"}; do rm -f "$s"; done
+log="$work/gui.log"
+# shellcheck disable=SC2086
+env IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$script" \
+  IDEIL_GUI_SHOT_DIR="$out" ${GUI_DRIVE_ENV:-} ./.lake/build/bin/ideil-gui "${files[@]}" >"$log" 2>&1 &
+pid=$!
+( sleep "${GUI_DRIVE_TIMEOUT:-120}"; kill "$pid" 2>/dev/null && touch "$work/timeout" ) &
+dog=$!
+wait "$pid"; code=$?
+kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
+[ -e "$work/timeout" ] && { echo "gui-drive: timeout, killed"; code=124; }
+missing=0
+for s in ${shots[@]+"${shots[@]}"}; do
+  if [ -s "$s" ]; then echo "shot: $s"; else echo "shot missing: $s"; missing=1; fi
+done
+if [ "$code" -ne 0 ] || [ "$missing" = 1 ]; then
+  echo "gui-drive: app log ($log):"; grep -v Connection "$log" | tail -20
+fi
+echo "gui-drive: exit $code"
+rm -f "$work"/*.lean
+exit "$code"

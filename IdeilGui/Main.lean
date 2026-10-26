@@ -3,7 +3,7 @@ import Ideil.UI.EngineBridge
 import Ideil.UI.Launch
 import IdeilGui.Loop
 import IdeilGui.Raylib
-import IdeilGui.Demo
+import IdeilGui.Script
 
 /-!
 # `ideil-gui`
@@ -21,7 +21,8 @@ def usage : String :=
      env: IDEIL_ENGINE, IDEIL_KERNEL, IDEIL_CHECKER, IDEIL_DEBOUNCE_MS, \
      IDEIL_EVAL_GUARD (warn|external|off, default warn), IDEIL_EMBEDDED_MAX_LINES (as for ideil), \
      IDEIL_GUI_FONT (.ttf path), IDEIL_GUI_SIZE (COLSxROWS, default 140x40),\n\
-     IDEIL_GUI_DEMO=1 (scripted keys), IDEIL_GUI_SHOT (PNG path), IDEIL_GUI_SHOT_MS (default 6000), \
+     IDEIL_GUI_SCRIPT (step file, docs/QA-GUI.md), IDEIL_GUI_DEMO=1 (built-in script), IDEIL_GUI_SHOT (window PNG; \
+     IDEIL_GUI_SHOT_CANVAS=1: cells only), IDEIL_GUI_SHOT_MS (default 6000), \
      IDEIL_GUI_QUIT_MS (close after, default never),\n\
      IDEIL_GUI_STDERR=1 (keep stderr; else $TMPDIR/ideil-gui-stderr-<pid>.log when not a terminal)"
 
@@ -54,9 +55,9 @@ def main (args : List String) : IO UInt32 := do
     | _ => (140, 40)  -- P6: room for the sidebar (on by default in the GUI)
   let font := (← IO.getEnv "IDEIL_GUI_FONT").getD ""
   let envNat (k : String) (d : Nat) : IO Nat := return ((← IO.getEnv k).bind String.toNat?).getD d
-  let demo := (← IO.getEnv "IDEIL_GUI_DEMO") == some "1"
-  -- `IdeilGui.Demo`: scripted keys, canvas PNG, close button + Ctrl-Q confirm
-  let b ← Demo.scripted (Raylib.backend font) (if demo then Demo.keys else #[]) Raylib.rlShot (← IO.getEnv "IDEIL_GUI_SHOT")
-    (← envNat "IDEIL_GUI_SHOT_MS" 6000) (← envNat "IDEIL_GUI_QUIT_MS" 0)
+  -- QA-0 (`IdeilGui.Script`): IDEIL_GUI_SCRIPT / IDEIL_GUI_DEMO steps, window PNGs, close + confirm
+  let shotMs ← envNat "IDEIL_GUI_SHOT_MS" 6000
+  let b ← Script.wrap (Raylib.backend font) (← Script.fromEnv) (← Raylib.driver)
+    ((← IO.getEnv "IDEIL_GUI_SHOT").map (·, shotMs)) (← envNat "IDEIL_GUI_QUIT_MS" 0)
   let code ← IdeilGui.run b (paths.toArray.map System.FilePath.mk) hooks startMsg cols rows 10 20
   IO.Process.exit code.toUInt8
