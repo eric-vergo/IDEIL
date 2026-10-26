@@ -369,6 +369,21 @@ def uiGoalsOfTests (r : IO.Ref Result) : IO Unit := do
 -- E2b end
 
 -- E3 begin (code actions)
+/-- F-2 (QA6-212): a `sorry` that only comes from an errored declaration of the file is `ok`. -/
+def dependentSorryTests (r : IO.Ref Result) : IO Unit := do
+  let rng (a b : Nat) : Range := ⟨⟨a, 0⟩, ⟨b, 0⟩⟩
+  let d (n : String) (a b : Nat) (st : DeclState) : DeclStatus :=
+    { name := n, kind := .theorem, range := rng a b, selection := rng a a, status := st }
+  let ds : DeclStatuses := { decls := #[d "bad" 0 2 .error, d "dep" 4 5 .sorry, d "own" 7 8 .sorry],
+                             version := 1, coveredThroughLine := 9, complete := true }
+  let sorryW : Diagnostic := { range := rng 7 7, severity := .warning, message := "declaration uses 'sorry'", tag? := some .hasSorry }
+  let out := Ideil.UI.EngineBridge.demoteDependentSorry ds #[sorryW]
+  check r "QA6-212: dependant of an errored decl is ok, own sorry stays"
+    (out.decls.map (·.status) == #[.error, .ok, .sorry]) s!"{repr (out.decls.map (·.status))}"
+  let noErr := { ds with decls := ds.decls.extract 1 3 }
+  check r "QA6-212: without an error in the file, sorryAx alone stays sorry"
+    ((Ideil.UI.EngineBridge.demoteDependentSorry noErr #[]).decls.map (·.status) == #[.sorry, .sorry]) ""
+
 open Ideil.Engine.Supervised in
 /-- F-2 (QA6-201/202/208): the supervised watchdog's rule on made-up samples. -/
 def watchdogTests (r : IO.Ref Result) : IO Unit := do
@@ -483,6 +498,7 @@ def main : IO UInt32 := do
   uiGoalsOfTests r
   codeActionTests r
   watchdogTests r
+  dependentSorryTests r
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

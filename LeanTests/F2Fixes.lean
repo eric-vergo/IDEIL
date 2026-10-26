@@ -106,6 +106,13 @@ def run (check : Check) : IO Unit := do
   let (pn, _) := RunInfoview.pin { iv0 with focus := .editor }
   check "pin message uses the shell's key names (QA6-217)"
     ((pn.message.splitOn (if System.Platform.isOSX then "Cmd-K Cmd-P" else "Ctrl-K Ctrl-P")).length == 2) pn.message
+  -- QA6-211: the mark is on the keyword line (`sel`), not on the docstring the range starts with
+  let lines := #["/-- The digits", "of something. -/", "theorem chi4 : True := trivial"]
+  let dd : UIDeclStatus := { name := "chi4", kind := "theorem", start := ⟨0, 0⟩, stop := ⟨2, 30⟩,
+                             sel := ⟨2, 8⟩, status := .accomplished }
+  let dst : UIDeclStatuses := { decls := #[dd], text := lines, version := 1, coveredThroughLine := 3, complete := true }
+  check "decl mark on the theorem line, not the docstring (QA6-211)"
+    ((dst.atLine 3 2 lines[2]!).isSome && (dst.atLine 3 0 lines[0]!).isNone) ""
   -- QA6-206: the dead key Alt-` leaves pending is undone on the next character
   let ag : Event := .key (.char '`') { alt := true }
   let ch (c : Char) : Event := .key (.char c) {}

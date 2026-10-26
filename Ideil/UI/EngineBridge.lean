@@ -625,6 +625,17 @@ def uiDeclState : Engine.DeclState → UIDeclState
 def uiKernelState : Engine.KernelState → UIKernelState
   | .notRun => .notRun | .pending => .pending | .verified => .verified | .failed => .failed
 
+/-- F-2 (QA6-212): `sorry` from `sorryAx` alone (no `declaration uses 'sorry'` in the
+declaration) while another declaration of the file has an error: the `sorryAx` is most likely
+the errored one's (an error elaborates to `sorryAx`), so the dependant is shown `ok`, not `?`. -/
+def demoteDependentSorry (ds : Engine.DeclStatuses) (diags : Array Engine.Diagnostic) :
+    Engine.DeclStatuses :=
+  if !ds.decls.any (·.status == .error) then ds else
+  let within (r : Engine.Range) (p : Engine.Pos) : Bool := compare r.start p != .gt && compare p r.stop != .gt
+  { ds with decls := ds.decls.map fun d =>
+      if d.status == .sorry && !diags.any (fun g => g.tag? == some .hasSorry && within d.range g.range.start)
+      then { d with status := .ok } else d }
+
 /-- Engine statuses → the UI mirror, with the line texts they were computed for. -/
 def uiDeclStatusesOf (ds : Engine.DeclStatuses) (lines : Array String) : UIDeclStatuses where
   decls := ds.decls.map fun d => {
@@ -1136,7 +1147,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if let some (epoch, lines, ds) := loc.lastDecl? then
       if epoch == curEpoch then
         let merged := mergeKernel ds loc.lastRoute? loc.lastVerdict? epoch kernelRunning
-        out := { out with declStatus := some (uiDeclStatusesOf merged lines) }
+        out := { out with declStatus := some (uiDeclStatusesOf (demoteDependentSorry merged loc.lastDiags) lines) }
   -- progress line, sent when it changes (`none` while idle)
   if !switching && loc.lastProgress != some progress? then
     loc := { loc with lastProgress := some progress? }
