@@ -22,7 +22,7 @@ an empty title).
 
 namespace IdeilGui.Menu
 
-open Ideil.UI
+open Ideil.UI Ideil.Term
 
 structure MenuEntry where
   /-- `""`: a separator. -/
@@ -115,5 +115,23 @@ def encode : Array String :=
 
 /-- The command of menu id `i` (`none`: unknown id, a separator or a native item). -/
 def commandOf (i : Nat) : Option Command := flat[i]?.bind (·.cmd)
+
+/-- F-1: bit 16 of a polled menu id: the item fired from its key equivalent (a key-down event). -/
+def keyFlag : Nat := 0x10000
+
+/-- F-1 (QA6-101/105): the event of a polled menu id. A choice made with the mouse is
+`AppMsg.command` (modes and overlays close first, `State.menuCommand`). A choice the menu bar
+took from its key equivalent (`keyFlag`) is that key again, as GLFW would have sent it (Ctrl and,
+on macOS, Cmd held for a `Ctrl-` label), so a pending `Cmd-K` chord, the quit and close prompts
+("Cmd-Q again discards") and the terminal's pass-through see the key and not a fresh command. -/
+def eventOf (i : Nat) : Option Event :=
+  match commandOf (i % keyFlag) with
+  | none => none
+  | some c =>
+    let asKey : Option Event := if i < keyFlag then none else
+      (KeyMap.guiBindingFor c).map fun b =>
+        let viaCtrl := b.label.startsWith "Ctrl-" && !KeyMap.macOwned b.label
+        .key b.key (if viaCtrl then { b.mods with ctrl := true, cmd := System.Platform.isOSX } else b.mods)
+    asKey.getD (.app (.command c))
 
 end IdeilGui.Menu

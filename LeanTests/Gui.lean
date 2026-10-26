@@ -6,6 +6,7 @@ import IdeilGui.Mouse
 import LeanTests.GuiFeatures
 import LeanTests.FAFixes
 import LeanTests.U3Menus
+import LeanTests.F1Fixes
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -318,6 +319,8 @@ def main : IO UInt32 := do
   FAFixes.run (fun n ok d => check r n ok d)
   -- WP3-U3: macOS menu bar (LeanTests/U3Menus.lean)
   U3Menus.run (fun n ok d => check r n ok d)
+  -- F-1: QA-1 fix pass (LeanTests/F1Fixes.lean)
+  F1Fixes.run (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

@@ -104,6 +104,10 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
     some (s'.normalizeFocus, cmds)
   | .sidebarNarrower => if s.focus == .infoview then some (widthBy s (-2)) else none
   | .sidebarWider => if s.focus == .infoview then some (widthBy s 2) else none
+  -- F-1 (QA6-110): from any pane while the infoview is shown
+  | .infoviewWider | .infoviewNarrower =>
+    if !s.prefs.infoview then some ({ s with message := "The infoview is hidden (F9 shows it)" }, #[])
+    else some (widthBy s (if c == .infoviewWider then 2 else -2))
   | _ => none
 
 end RunInfoview

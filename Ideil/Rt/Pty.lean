@@ -22,6 +22,7 @@ open Ideil.Rt.IO
     (cwd : @& String) (cols rows : UInt32) : IO (Array UInt64)
 @[extern "ideil_pty_resize"] opaque sysPtyResize (fd : UInt64) (cols rows : UInt32) : IO Unit
 @[extern "ideil_pty_poll"] opaque sysPoll (fds : @& Array UInt64) (timeoutMs : UInt32) : IO UInt64
+@[extern "ideil_pty_fg"] opaque sysPtyFg (fd : UInt64) : IO UInt64
 
 /-- What to wait for on one descriptor. -/
 inductive PollReq | input | output deriving BEq, Repr, Inhabited
@@ -106,6 +107,16 @@ def readAvailable (p : Pty) (max : Nat := 65536) : IO (Option ByteArray) := do
   match ← (sysRead p.master.fd max.toUInt64).toBaseIO with
   | .ok b => return if b.isEmpty then none else some b
   | .error _ => return none
+
+/-- F-1 (QA6-121): a program other than the shell holds the terminal (the foreground process
+group is not the shell's own; the shell leads its session and group). -/
+def busy (p : Pty) : IO Bool := do
+  let g ← sysPtyFg p.master.fd
+  return g != 0 && g.toNat != p.child.pid.toNat
+
+/-- F-1 (QA6-108): whether the master becomes readable (or hangs up) within `ms` milliseconds. -/
+def waitReadable (p : Pty) (ms : Nat) : IO Bool := do
+  return (← poll #[(p.master, .input)] ms)[0]!
 
 def tryWait (p : Pty) : IO (Option UInt32) := p.child.tryWait
 

@@ -117,6 +117,9 @@ def table : Array Binding := #[
   { key := .pageUp, mods := ct, cmd := .prevTab, label := "Ctrl-PgUp" },
   { key := .left, mods := cs, cmd := .sidebarNarrower, label := "Ctrl-Shift-Left" },
   { key := .right, mods := cs, cmd := .sidebarWider, label := "Ctrl-Shift-Right" },
+  -- F-1 (QA6-110): the infoview border moves left (wider) / right (narrower)
+  { key := .left, mods := ca, cmd := .infoviewWider, label := "Ctrl-Alt-Left" },
+  { key := .right, mods := ca, cmd := .infoviewNarrower, label := "Ctrl-Alt-Right" },
   -- F-A (QA6-A09): from any pane (it was sidebar-only, so F5 in the editor did nothing)
   { key := .fn 5, cmd := .refreshTree, label := "F5" },
   { key := .char '=', mods := ct, cmd := .zoomIn, label := "Ctrl-=", gui := true },
@@ -203,22 +206,33 @@ def guiKeysFor (c : Command) : Array String :=
   let labels := (bs.filter (·.gui) ++ bs.filter (!·.gui)).map (mac ·.label)
   labels.foldl (fun acc l => if acc.contains l then acc else acc.push l) #[]
 
+/-- F-1 (QA6-101/105): the binding whose key a GUI menu item shows as its key equivalent
+(`guiKeysFor`'s first label, gui bindings first); `none` for chords. When the menu bar consumes
+that key equivalent, the GUI turns the menu choice back into this key (`IdeilGui.Menu.eventOf`),
+so a pending chord or a quit / close prompt sees the key. -/
+def guiBindingFor (c : Command) : Option Binding :=
+  let bs := (table ++ chords).filter (·.cmd == c)
+  match (bs.filter (·.gui) ++ bs.filter (!·.gui))[0]? with
+  | some b => if b.label.contains ' ' then none else some b
+  | none => none
+
 /-- The keys of `c` for the shell: `guiKeysFor` in the GUI, `tuiKeysFor` in the terminal. -/
 def shellKeysFor (gui : Bool) (c : Command) : Array String :=
   if gui then guiKeysFor c else tuiKeysFor c
 
 /-- One key-reference line per command that has terminal keys: `keys  title`. -/
 
-def referenceLines : Array String :=
+def referenceLines (gui : Bool := false) : Array String :=
   Command.all.filterMap fun c =>
-    let ks := ", ".intercalate (tuiKeysFor c).toList
+    -- F-1 (QA6-109): the GUI lists its own keys (`Cmd-S`), as its menus and palette do
+    let ks := ", ".intercalate (shellKeysFor gui c).toList
     if ks.isEmpty then none else
     some (ks ++ String.ofList (List.replicate (22 - min 22 ks.length) ' ') ++ " " ++ c.title)
 
 /-- The key reference (palette entry "Help: Key Reference"): the title row, then one line
 per bound command (so it cannot drift from the dispatch), then the status-bar legend. -/
-def helpLines : Array String :=
-  #["IDEIL keys (Esc closes, Up/Down scroll)"] ++ referenceLines ++ #[
+def helpLines (gui : Bool := false) : Array String :=
+  #["IDEIL keys (Esc closes, Up/Down scroll)"] ++ referenceLines gui ++ #[
   "",
   "Arrows, Home/End, PgUp/PgDn  move (Shift selects)",
   "Enter / Tab                  new line / two spaces",
@@ -229,9 +243,9 @@ def helpLines : Array String :=
   "kernel / check       who type-checks; re-check on save"]
 
 /-- Largest useful key-reference scroll in a window of `rows` rows (see `View.drawHelp`). -/
-def helpMaxScroll (rows : Nat) : Nat :=
-  let h := min (helpLines.size + 2) (rows - 1)
-  let body := helpLines.size - 1
+def helpMaxScroll (rows : Nat) (gui : Bool := false) : Nat :=
+  let h := min ((helpLines gui).size + 2) (rows - 1)
+  let body := (helpLines gui).size - 1
   body - min body (h - 3)
 
 end KeyMap

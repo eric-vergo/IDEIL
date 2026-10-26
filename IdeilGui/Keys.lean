@@ -65,7 +65,11 @@ held are dropped: the key event already produced `.ctrl c`. Characters never car
 `alt`: on macOS Option composes characters (Option-x is `≈`), which are text. -/
 def decodeEvents (evs : Array UInt32) : Array Event := Id.run do
   let mut out : Array Event := #[]
+  -- F-1 (QA6-103): Option-` (the terminal toggle) is the grave dead key on a US layout: its
+  -- second press also composes a backtick character in the same frame, which is not text
+  let altGrave := evs.any fun e => e &&& charBit == 0 && (e &&& 0xFFFF) == 96 && e &&& altBit != 0
   for e in evs do
+    if altGrave && e &&& charBit != 0 && (e &&& 0x1FFFFF) == 96 then continue
     let ctrl := e &&& ctrlBit != 0
     let alt := e &&& altBit != 0
     let mods : Mods := { ctrl, shift := e &&& shiftBit != 0, alt, cmd := e &&& cmdBit != 0 }

@@ -29,7 +29,10 @@ def State.quitPromptFor (s : State) : String :=
   let names := (s.docs.filter fun d => d.doc.dirty && !d.readOnly).map (·.tabName)
   let shown := ", ".intercalate (names.toList.take 2)
   let more := if names.size > 2 then s!" (+{names.size - 2})" else ""
-  s!"Unsaved changes in {shown}{more}. {s.shellKey "Ctrl-Q"} again discards, {s.shellKey "Ctrl-S"} saves all, Esc cancels"
+  -- F-1 (QA6-121): a command running in the terminal panel is named too (quitting ends it)
+  let term := if s.term.busy && s.term.alive then "A command is running in the terminal. " else ""
+  if names.isEmpty then s!"{term}{s.shellKey "Ctrl-Q"} again quits and ends it, Esc cancels" else
+  s!"{term}Unsaved changes in {shown}{more}. {s.shellKey "Ctrl-Q"} again discards, {s.shellKey "Ctrl-S"} saves all, Esc cancels"
 
 namespace State
 

@@ -32,9 +32,22 @@ namespace State
 digit, outside comments, docstrings and strings. -/
 def identAt (s : State) (p : Pos) : Bool :=
   let (a, b) := s.buf.wordAt p
-  let cs := ((s.buf.getLine p.line).toList.drop a).take (b - a)
+  let text := s.buf.getLine p.line
+  let cs := (text.toList.drop a).take (b - a)
   a < b && cs.all Completion.isIdChar && !(cs.headD '0').isDigit &&
-    !s.inCommentOrString ⟨p.line, a + 1⟩
+    !s.inCommentOrString ⟨p.line, a + 1⟩ && !keywordAt s p.line a text
+
+where
+  /-- F-1 (QA6-115): a keyword (`def`, `by`) or, with the engine's semantic tokens, a tactic
+  (`constructor`, `exact`) is not a symbol: no Go to Definition / Hover / Rename for it. -/
+  keywordAt (s : State) (line col : Nat) (text : String) : Bool :=
+    let hl := s.cur.hl.ensure s.buf.lines line
+    let sp := (Ideil.Lang.Lex.scanLine (hl.startOf line) text).1
+    let sp := match s.cur.semTokens with
+      | some t => Ideil.Lang.Lex.overlay sp (t.forLine s.buf.lines.size line text)
+      | none => sp
+    let k := Ideil.Lang.Lex.kindAt sp col
+    k == .keyword || k == .sorry
 
 /-- Open `items` as a menu hanging from screen cell (col, row) (below the row when there is
 room, else above; moved left to stay on the screen; rows that do not fit are dropped). The
@@ -49,7 +62,8 @@ def showMenu (s : State) (items : Array MenuItem) (col row : Nat) (from_ : Regio
 /-- The text menu at buffer position `p` (shown hanging from screen cell (col, row)). -/
 def textMenu (s : State) (p : Option Pos) (col row : Nat) (r : Region) : State :=
   let ident := match p with | some p => s.identAt p | none => false
-  s.showMenu (ContextMenu.forText s.selection?.isSome ident s.isGui !s.readOnly) col row r
+  -- F-1 (QA6-113): a read-only tab has no engine, so no identifier commands
+  s.showMenu (ContextMenu.forText s.selection?.isSome (ident && !s.readOnly) s.isGui !s.readOnly) col row r
 
 /-- A right press (or Shift-F10) at screen cell (col, row): the menu for the region there.
 Nothing opens where there is nothing to offer (the status bar, the message line, borders). -/
@@ -76,7 +90,7 @@ def openContextMenu (s : State) (col row : Nat) : State :=
     | none => s.showMenu (ContextMenu.forTreeEmpty s.isGui) col row .sidebar
   | some .tabBar =>
     match s.tabAt l.tabBar.x col with
-    | some i => s.showMenu (ContextMenu.forTab i (i == s.active) s.isGui) col row .tabBar
+    | some i => s.showMenu (ContextMenu.forTab i (i == s.active) s.isGui !((s.docs[i]?.map (·.readOnly)).getD false)) col row .tabBar
     | none => s
   | some .panel =>
     let row? := match s.panel.listPos with
@@ -87,10 +101,10 @@ def openContextMenu (s : State) (col row : Nat) : State :=
     let s := match row? with
       | some k => { s with panel := s.panel.select k s.panelListSize s.panelBody, focus := .panel }
       | none => { s with focus := .panel }
-    s.showMenu (if s.panel.tab == .terminal then ContextMenu.forTerminal s.isGui else ContextMenu.forPanel row?)
+    s.showMenu (if s.panel.tab == .terminal then ContextMenu.forTerminal s.isGui (Terminal.selRange s.term).isSome else ContextMenu.forPanel row?)
       col row .panel  -- WP3-T3: Kill Shell on the terminal tab
   | some .panelHeader =>
-    s.showMenu (if s.panel.tab == .terminal then ContextMenu.forTerminal s.isGui else ContextMenu.forPanel none)
+    s.showMenu (if s.panel.tab == .terminal then ContextMenu.forTerminal s.isGui (Terminal.selRange s.term).isSome else ContextMenu.forPanel none)
       col row .panelHeader
   | some .infoview => s.showMenu (ContextMenu.forInfoview s.isGui) col row .infoview
   | _ => s

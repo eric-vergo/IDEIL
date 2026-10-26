@@ -80,7 +80,8 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   let (ms, lastMotion) := IdeilGui.Mouse.dedupMotion sh.lastMotion (← b.pollMouse)
   evs := evs ++ (← b.pollInput) ++ ms.map Event.mouse
   -- WP3-U3: menu-bar choices, as `AppMsg.command` (the reducer closes modes first)
-  evs := evs ++ (← b.pollMenu).filterMap fun i => (Menu.commandOf i).map (Event.app ∘ .command)
+  -- F-1: a choice taken from its key equivalent comes back as that key (`Menu.eventOf`)
+  evs := evs ++ (← b.pollMenu).filterMap Menu.eventOf
   if ← b.shouldClose then evs := evs.push .closeRequest
   return ({ sh with lastMotion }, evs)
 

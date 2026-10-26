@@ -84,10 +84,12 @@ def forTree (p : System.FilePath) (isDir : Bool) (isGui : Bool := false) : Array
 def forTreeEmpty (isGui : Bool := false) : Array MenuItem := #[cmdItem isGui .refreshTree "Refresh"]
 
 /-- Tab `i` (`active`: it is the active tab, so the Ctrl-W / Ctrl-S keys apply to it). -/
-def forTab (i : Nat) (active : Bool) (isGui : Bool := false) : Array MenuItem :=
+def forTab (i : Nat) (active : Bool) (isGui : Bool := false) (writable : Bool := true) : Array MenuItem :=
   #[{ title := "Close", keys := if active then keyOf isGui .closeTab else "", action := .closeTab i },
-    { title := "Close Others", action := .closeOthers i },
-    { title := "Save", keys := if active then keyOf isGui .save else "", action := .saveTab i }]
+    { title := "Close Others", action := .closeOthers i }] ++
+  -- F-1 (QA6-113): no Save on a read-only tab
+  (if writable then #[{ title := "Save", keys := if active then keyOf isGui .save else "", action := .saveTab i }]
+   else #[])
 
 /-- A panel row `i` (`none`: the header, the Build tab or below the last row). -/
 def forPanel (i : Option Nat) : Array MenuItem :=
@@ -95,8 +97,10 @@ def forPanel (i : Option Nat) : Array MenuItem :=
   #[{ title := "Hide Panel", action := .panelClear }]
 
 /-- WP3-T3: the terminal tab of the panel. -/
-def forTerminal (isGui : Bool := false) : Array MenuItem :=
-  #[cmdItem isGui .killTerminal "Kill Shell", { title := "Hide Panel", action := .panelClear }]
+def forTerminal (isGui : Bool := false) (hasSel : Bool := false) : Array MenuItem :=
+  -- F-1 (QA6-107): Copy (with a selection) and Paste
+  (if hasSel then #[cmdItem isGui .copy] else #[]) ++ #[cmdItem isGui .paste,
+  cmdItem isGui .killTerminal "Kill Shell", { title := "Hide Panel", action := .panelClear }]
 
 /-- The infoview. -/
 def forInfoview (isGui : Bool := false) : Array MenuItem :=

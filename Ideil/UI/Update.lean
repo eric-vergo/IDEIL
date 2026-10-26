@@ -186,7 +186,7 @@ Ctrl-Q still quits; other keys are swallowed. -/
 def helpKey (s : State) (k : Key) : State × Array Cmd :=
   let page := max 1 (s.rows / 2)
   let scrollTo (n : Nat) : State × Array Cmd :=
-    ({ s with helpScroll := min n (KeyMap.helpMaxScroll s.rows) }, #[])
+    ({ s with helpScroll := min n (KeyMap.helpMaxScroll s.rows s.isGui) }, #[])
   match k with
   | .esc | .fn 1 => ({ s with mode := .normal, helpScroll := 0 }, #[])
   | .ctrl 'q' => Command.quit.run { s with mode := .normal }
@@ -226,6 +226,12 @@ def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
 first; then `c` runs as its key would, with the same clean-up as `keyEvent`. The find bar
 stays (Find from the menu refocuses it). -/
 def menuCommand (s : State) (c : Command) : State × Array Cmd :=
+  -- F-1 (QA6-101): Quit chosen again while the quit prompt is up quits, as `Ctrl-Q` does there;
+  -- Close Tab again while the close prompt is up closes
+  match s.mode, c with
+  | .confirmQuit, .quit => (s, #[Cmd.quit])
+  | .confirmClose i, .closeTab => let (s, c) := s.closeTabNow i; ({ s with message := "" }, c)
+  | _, _ =>
   let s := { s with mode := .normal, overlay := none, chord? := none, hover? := none,
                     completion? := none, message := "", centerJump := false }
   let (s', cmds) := c.run s

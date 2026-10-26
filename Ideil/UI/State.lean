@@ -559,7 +559,9 @@ pinned line) and the focus flag: what `render`, `rowToggles` and the pane keys s
 def infoState (s : State) : Infoview.InfoviewState :=
   let st := s.cur.info
   let l := (st.pinned.map (·.line)).getD s.buf.cur.line
-  { st.withDiags s.diagnostics l with focused := s.focus == .infoview }
+  -- F-1 (QA6-113): a read-only tab has no engine to answer, so its title follows the cursor
+  let pos := if s.readOnly then st.pinned.getD s.buf.cur else st.pos
+  { st.withDiags s.diagnostics l with focused := s.focus == .infoview, pos }
 
 def setInfo (s : State) (st : Infoview.InfoviewState) : State :=
   s.modifyDoc fun d => { d with info := { st with focused := false } }

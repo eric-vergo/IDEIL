@@ -35,3 +35,16 @@ resize 100 30
 type clear; echo $COLUMNS $LINES<Enter>
 expect_row 18 \[Terminal\]
 expect_row 19 ^100 9$
+# F-1 (QA6-104): a shorter panel keeps the last lines and the prompt (the top rows go to
+# scrollback, as in xterm); body 19..27 (9 rows) → 15..21 (7 rows) at 80x24
+type clear; for i in 1 2 3 4 5 6 7 8; do echo line$i; done<Enter>
+expect_row 26 ^line8$
+resize 80 24
+expect_row 20 ^line8$
+expect_row 15 ^line3$
+expect_row 21 ^\$
+# F-1 (QA6-108): throughput: `seq 1 100000` (588 KB) ends within 4 s through the harness
+timeout 4
+type seq 1 100000<Enter>
+expect_row 20 ^100000$
+timeout 10
