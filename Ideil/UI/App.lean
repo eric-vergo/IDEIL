@@ -83,6 +83,11 @@ structure Platform where
   when the platform has no font (the terminal). -/
   setFontSize : (px : Nat) → IO (Option (Nat × Nat)) := fun _ => pure none
 
+/-- WP3-T3: the terminal panel's running shell (`State.term.id` names it). -/
+structure TermConn where
+  id : Nat
+  pty : Ideil.Rt.Pty
+
 /-- Loop state shared by the terminal and the GUI shell. -/
 structure Shell where
   st : State
@@ -120,6 +125,8 @@ structure Shell where
   /-- WP3-T1, terminal shell: descriptors that end the stdin wait early when readable (T3: the
   pty master), so their output is drained without waiting for the 100 ms read timeout. -/
   wakeFds : Array Ideil.Rt.IO.Fd := #[]
+  /-- WP3-T3: the terminal panel's shell, while it runs. -/
+  term? : Option TermConn := none
 
 /-- `w` columns at `fromPx` points, in columns at `toPx` (same pixel width, rounded). -/
 def scaleCols (w fromPx toPx : Nat) : Nat := (2 * w * fromPx + toPx) / (2 * max toPx 1)
@@ -174,6 +181,74 @@ def syncRecovery (sh : Shell) (now : Nat) : IO Shell := do
       unless sh.recoverWritten.contains p do sh := { sh with recoverWritten := sh.recoverWritten.push p }
     catch _ => pure ()
   clearRecovery sh
+
+/-! ## WP3-T3: the terminal panel's shell -/
+
+/-- Variables the child must not inherit (the host terminal's identity, the test knobs). -/
+def termEnvDropped (k : String) : Bool :=
+  k == "TERM_PROGRAM" || k == "TERM_PROGRAM_VERSION" || k == "TERM_SESSION_ID" ||
+    k.startsWith "IDEIL_SHELL" || k == "TERM" || k == "COLORTERM" || k == "IDEIL"
+
+/-- The shell's environment: ours minus `termEnvDropped`, plus `TERM=xterm-256color`,
+`COLORTERM=truecolor`, `IDEIL=1`. -/
+def termEnv (env : Array (String × String)) : Array (String × String) :=
+  env.filter (!termEnvDropped ·.1) ++ #[("TERM", "xterm-256color"), ("COLORTERM", "truecolor"), ("IDEIL", "1")]
+
+/-- Program and arguments: `IDEIL_SHELL`, else `SHELL`, else `/bin/zsh`; `IDEIL_SHELL_ARGS`
+split on spaces when set (empty: none), else a login shell (`-l`). -/
+def termCommand : IO (String × Array String) := do
+  let prog := match ← Ideil.Rt.IO.getEnv "IDEIL_SHELL" with
+    | some p => if p.isEmpty then none else some p
+    | none => none
+  let prog ← match prog with
+    | some p => pure p
+    | none => pure (((← Ideil.Rt.IO.getEnv "SHELL").filter (!·.isEmpty)).getD "/bin/zsh")
+  let args := match ← Ideil.Rt.IO.getEnv "IDEIL_SHELL_ARGS" with
+    | some a => ((a.splitOn " ").filter (!·.isEmpty)).toArray
+    | none => #["-l"]
+  return (prog, args)
+
+/-- Start the shell on a `cols × rows` pty in `cwd` (synchronously: a fork and an exec). -/
+def spawnTermPty (cwd : System.FilePath) (cols rows : Nat) : IO Ideil.Rt.Pty := do
+  let (prog, args) ← termCommand
+  let some exe ← Ideil.Rt.Pty.resolveProgram prog | throw (IO.userError s!"{prog}: not found")
+  let cwd : System.FilePath ← if cwd.toString.isEmpty then pure cwd
+    else if (← cwd.isDir) then pure cwd else pure ""
+  Ideil.Rt.Pty.spawn exe args (termEnv (← Ideil.Rt.IO.environ)) cwd cols rows
+
+/-- Close the running shell (SIGHUP, 100 ms grace, SIGKILL); its id and exit status. -/
+def closeTerminal (sh : Shell) : IO (Shell × Option (Nat × UInt32)) := do
+  let some tc := sh.term? | return (sh, none)
+  let code ← try tc.pty.close 100 catch _ => pure 1
+  return ({ sh with term? := none, wakeFds := #[] }, some (tc.id, code))
+
+/-- An answer for the reducer, delivered by the next `drainJobs`. -/
+private def pushEvent (sh : Shell) (e : Event) : Shell :=
+  let t : Task (Except IO.Error Event) := .pure (.ok e)
+  { sh with jobs := sh.jobs.push t }
+
+/-- One tick of the shell's pty (both shells, from `tickOnce`): flush queued input, then up to
+four reads (at most 256 KB) as one `ptyOutput`; end of stream closes it (`ptyExited`). -/
+def drainTerminal (sh : Shell) : IO (Shell × Array Event) := do
+  let some tc := sh.term? | return (sh, #[])
+  let mut out := ByteArray.empty
+  let mut ended := false
+  try
+    if (← tc.pty.pending) > 0 then tc.pty.flush
+    for _ in [0:4] do
+      if out.size ≥ 256 * 1024 then break
+      match ← tc.pty.readAvailable 65536 with
+      | some b => if b.isEmpty then break else out := out ++ b
+      | none => ended := true; break
+  catch _ => ended := true
+  let mut evs : Array Event := #[]
+  if !out.isEmpty then evs := evs.push (.app (.ptyOutput tc.id ⟨out⟩))
+  let mut sh := sh
+  if ended then
+    let (sh', r) ← closeTerminal sh
+    sh := sh'
+    if let some (id, code) := r then evs := evs.push (.app (.ptyExited id code))
+  return (sh, evs)
 
 /-- Run one command, except `requestPaste` (see `runCmds`). -/
 private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO Shell := do
@@ -266,6 +341,31 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     let text ← if ← rp.pathExists then (try some <$> Ideil.Rt.IO.readFile rp catch _ => pure none) else pure none
     let t : Task (Except IO.Error Event) := .pure (.ok (Event.app (.recoveryLoaded p text)))
     sh := { sh with jobs := sh.jobs.push t }
+  -- WP3-T3: the terminal panel's shell
+  | .io (.spawnShell id cwd cols rows) =>
+    let (sh', old) ← closeTerminal sh
+    sh := sh'
+    if let some (oid, _) := old then
+      if oid != id then sh := pushEvent sh (.app (.ptyExited oid 0))
+    match ← (spawnTermPty cwd cols rows).toBaseIO with
+    | .ok pty =>
+      sh := pushEvent { sh with term? := some { id, pty }, wakeFds := #[pty.master] } (.app (.ptySpawned id true ""))
+    | .error e => sh := pushEvent sh (.app (.ptySpawned id false (toString e)))
+  | .io (.ptyInput id b) =>
+    if let some tc := sh.term? then
+      if tc.id == id then try tc.pty.write b.data catch _ => pure ()
+  | .io (.ptyResize id cols rows) =>
+    if let some tc := sh.term? then
+      if tc.id == id then
+        try
+          let pty ← tc.pty.resize cols rows
+          sh := { sh with term? := some { tc with pty } }
+        catch _ => pure ()
+  | .io (.ptyKill id) =>
+    if (sh.term?.map (·.id)) == some id then
+      let (sh', r) ← closeTerminal sh
+      sh := sh'
+      if let some (i, code) := r then sh := pushEvent sh (.app (.ptyExited i code))
   -- the other jobs' handlers arrive with the features that need them (rename)
 
   | .io _ => pure ()
@@ -361,8 +461,11 @@ def tickOnce (hooks : Hooks) (pf : Platform) (readInput : Shell → IO (Array Ev
     (present : Shell → IO Shell) (pollMs : Nat) (sh : Shell) : IO (Option Shell) := do
   let evs ← readInput sh
   let (sh, done) ← drainJobs sh
-  let sh ← applyEvents hooks pf sh (evs ++ done)
+  let (sh, termEvs) ← drainTerminal sh  -- WP3-T3: shell output, after the jobs' answers
+  let sh ← applyEvents hooks pf sh (evs ++ done ++ termEvs)
   if sh.quit then
+    -- WP3-T3: the shell ends with the app (SIGHUP, then SIGKILL after 100 ms)
+    discard <| closeTerminal sh
     -- WP2-P8: a clean quit leaves no recovery copy behind (the user chose to quit)
     discard <| clearRecovery sh (all := true)
     return none

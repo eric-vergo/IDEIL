@@ -123,7 +123,10 @@ def table : Array Binding := #[
   { key := .char '-', mods := ct, cmd := .zoomOut, label := "Ctrl--", gui := true },
   { key := .char '0', mods := ct, cmd := .zoomReset, label := "Ctrl-0", gui := true },
   { key := .ctrl 'l', cmd := .redraw, label := "Ctrl-L" },
-  { key := .ctrl 'r', cmd := .restartEngine, label := "Ctrl-R" }]
+  { key := .ctrl 'r', cmd := .restartEngine, label := "Ctrl-R" },
+  -- WP3-T3: the terminal panel (Alt-backtick is ESC + backtick in a terminal, Ctrl-backtick is 0x00)
+  { key := .char '`', mods := al, cmd := .toggleTerminal, label := "Alt-`" },
+  { key := .char '`', mods := ct, cmd := .toggleTerminal, label := "Ctrl-`", gui := true }]
 
 /-- Second keys after `Ctrl-K` (`Ctrl-I` is the Tab byte in a terminal). -/
 def chords : Array Binding := #[
@@ -186,7 +189,7 @@ def tuiKeysFor (c : Command) : Array String :=
 /-- F-A (QA6-A05/A07): keys whose `Cmd-` form macOS keeps for itself (Hide, Spotlight, the
 app switcher): the GUI never receives them, so they are shown with `Ctrl-`. -/
 def macOwned (label : String) : Bool :=
-  label == "Ctrl-H" || label == "Ctrl-Space" || label == "Ctrl-Tab"
+  label == "Ctrl-H" || label == "Ctrl-Space" || label == "Ctrl-Tab" || label == "Ctrl-`"
 
 /-- The GUI label of a key on macOS: `Ctrl-` written `Cmd-` (the GUI reads Cmd as Ctrl), except
 for the keys macOS owns (`macOwned`). -/

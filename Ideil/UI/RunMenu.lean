@@ -87,8 +87,11 @@ def openContextMenu (s : State) (col row : Nat) : State :=
     let s := match row? with
       | some k => { s with panel := s.panel.select k s.panelListSize s.panelBody, focus := .panel }
       | none => { s with focus := .panel }
-    s.showMenu (ContextMenu.forPanel row?) col row .panel
-  | some .panelHeader => s.showMenu (ContextMenu.forPanel none) col row .panelHeader
+    s.showMenu (if s.panel.tab == .terminal then ContextMenu.forTerminal s.isGui else ContextMenu.forPanel row?)
+      col row .panel  -- WP3-T3: Kill Shell on the terminal tab
+  | some .panelHeader =>
+    s.showMenu (if s.panel.tab == .terminal then ContextMenu.forTerminal s.isGui else ContextMenu.forPanel none)
+      col row .panelHeader
   | some .infoview => s.showMenu (ContextMenu.forInfoview s.isGui) col row .infoview
   | _ => s
 
@@ -163,7 +166,7 @@ def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (
     let (s', cs) := match s.panel.tab with
       | .problems => s.problemJump i
       | .references => s.referenceJump i
-      | .build => (s, #[])
+      | .build | .terminal => (s, #[])
     ({ s' with focus := .editor }, cs)
   | .panelClear => s.hidePanel
 

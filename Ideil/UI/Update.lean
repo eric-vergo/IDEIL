@@ -165,6 +165,10 @@ def dispatchKey (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
     -- any other key closes the popup and acts as usual
     | _, _ => { s with overlay := none }.commandKey k m
   | none =>
+    -- WP3-T3: the focused terminal takes the keys (except its pass-through set)
+    match s.termKey k m with
+    | some r => r
+    | none =>
     -- P7: the completion popup and the hover box come first in the Esc stack
     match s.navPopupKey k m with
     | some r => r
@@ -236,7 +240,7 @@ def updateKey (s : State) (k : Key) : State × Array Cmd := s.keyEvent k {}
 app messages have no handler yet. -/
 def updateCore (s : State) (e : Event) : State × Array Cmd :=
   match e with
-  | .key .tab m => if m.shift then (s, #[]) else s.keyEvent .tab m
+  | .key .tab m => if m.shift && !s.termCaptures then (s, #[]) else s.keyEvent .tab m  -- WP3-T3: CSI Z
   | .key k m => s.keyEvent k m
   | .closeRequest => s.updateKey (.ctrl 'q')
   | .resize cols rows => (s.closeMenu.resize cols rows, #[.redraw])  -- WP3-U2: the menu closes
@@ -258,6 +262,9 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
     | none =>
     -- P4: the find bar and the panel's tabs / rows first; P2b: drop a stale pending abbreviation
     let s := s.findBlur m
+    match s.termMouse m with  -- WP3-T3: wheel and press on the terminal body
+    | some r => r
+    | none =>
     match s.p4Mouse m with
     | some (s', c) => (s'.dropStaleAbbrev, c)
     | none =>
@@ -268,7 +275,10 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
     | some (s', c) => (s'.findRefresh.dropStaleAbbrev, c)
     | none => let (s', c) := s.mouseEvent m; (s'.findRefresh.dropStaleAbbrev, c)
   | .app (.command c) => s.menuCommand c  -- WP3-U3: the macOS menu bar
-  | .app m => s.appMsg m  -- P6: directory listings, workspace scan
+  | .app m =>
+    match s.termMsg m with  -- WP3-T3: shell output, spawn and exit
+    | some r => r
+    | none => s.appMsg m  -- P6: directory listings, workspace scan
   | .focus _ => (s, #[])
 
 /-- The reducer on events (`updateCore`), plus `Cmd.setTitle` whenever the title
@@ -277,6 +287,7 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let (s', cmds) := s.updateCore e
   -- P6: a visible sidebar lists its root
   let (s', cmds) := let (s'', c) := s'.treeKick; (s'', cmds ++ c)
+  let (s', cmds) := let (s'', c) := s'.termSync; (s'', cmds ++ c)  -- WP3-T3: pty follows the panel
   if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)
 
 end State

@@ -18,6 +18,7 @@ import Ideil.UI.Hover
 import Ideil.UI.Completion
 import Ideil.UI.DeclStatus
 import Ideil.UI.ContextMenu
+import Ideil.UI.Terminal
 
 /-!
 # Editor state
@@ -44,6 +45,12 @@ inductive AppJob where
   | rename (pos : Pos) (name : String)
   /-- F1b: read `<path>.ideil-recover` (answer: `AppMsg.recoveryLoaded`). -/
   | readRecovery (path : System.FilePath)
+  /-- WP3-T3: start the terminal panel's shell `id` in `cwd` on a `cols × rows` pty
+  (answer: `AppMsg.ptySpawned`; then `ptyOutput` / `ptyExited` from `App.drainTerminal`). -/
+  | spawnShell (id : Nat) (cwd : System.FilePath) (cols rows : Nat)
+  | ptyInput (id : Nat) (bytes : Bytes)
+  | ptyResize (id : Nat) (cols rows : Nat)
+  | ptyKill (id : Nat)
 deriving Repr, BEq, Inhabited
 
 /-- What the reducer asks the IO shell to do. -/
@@ -338,6 +345,8 @@ structure State where
   back / forward): `ensureVisible` centres the cursor line when it is off screen. Cleared by
   the next key or mouse event. -/
   centerJump : Bool := false
+  /-- WP3-T3: the terminal panel (`Ideil/UI/Terminal.lean`, reducer `RunTerminal.lean`). -/
+  term : TerminalState := {}
 deriving Inhabited
 
 namespace State

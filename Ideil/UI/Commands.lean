@@ -29,6 +29,8 @@ inductive Command where
   /-- WP3-U2: the context menu at the cursor (Shift-F10), close the other tabs, copy the active
   file's path. -/
   | contextMenu | closeOtherTabs | copyPath
+  /-- WP3-T3: show / hide (and focus) the terminal panel; kill its shell. -/
+  | toggleTerminal | killTerminal
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -46,7 +48,8 @@ def all : Array Command := #[
   newFile, closeTab, nextTab, prevTab,
   revealInSidebar, refreshTree, zoomIn, zoomOut, zoomReset, toggleAbbrev,
   saveAll, focusPrev, sidebarNarrower, sidebarWider, restoreRecovery,
-  contextMenu, closeOtherTabs, copyPath]
+  contextMenu, closeOtherTabs, copyPath,
+  toggleTerminal, killTerminal]  -- WP3-T3
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -118,6 +121,8 @@ def title : Command → String
   | contextMenu => "Show Context Menu"
   | closeOtherTabs => "Close Other Tabs"
   | copyPath => "File: Copy Path"
+  | toggleTerminal => "View: Toggle Terminal"  -- WP3-T3
+  | killTerminal => "Terminal: Kill Shell"
 
 
 /-- The message of a command that has no implementation yet (later packages add them). -/

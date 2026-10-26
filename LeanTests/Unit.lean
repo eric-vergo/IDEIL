@@ -1916,6 +1916,120 @@ def run (r : IO.Ref Result) : IO Unit := do
 
 end PtyT
 
+/-! WP3-T3: the terminal panel (reducer and drawing; the shell side runs in the pty scenarios
+61-63). -/
+namespace TermT
+
+private def rtrim (t : String) : String := String.ofList (t.toList.reverse.dropWhile (· == ' ')).reverse
+private def row (scr : Screen) (r : Nat) : String := rtrim (scr.rowText r)
+private def ev (s : State) (e : Event) : State × Array Cmd := update s e
+private def evs (s : State) (es : List Event) : State × Array Cmd :=
+  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
+private def out (t : String) : Event := .app (.ptyOutput 1 ⟨t.toUTF8⟩)
+private def input (t : String) : Cmd := .io (.ptyInput 1 ⟨t.toUTF8⟩)
+private def inputs (cs : Array Cmd) : Array Cmd := cs.filter fun | .io (.ptyInput ..) => true | _ => false
+private def resizes (cs : Array Cmd) : Array Cmd := cs.filter fun | .io (.ptyResize ..) => true | _ => false
+private def spawns (cs : Array Cmd) : Array Cmd := cs.filter fun | .io (.spawnShell ..) => true | _ => false
+private def toggle : Event := .key (.char '`') { alt := true }
+
+def run (r : IO.Ref Result) : IO Unit := do
+  let s0 : State := State.ofDoc { buf := Buffer.ofString "def a := 1" } 80 24
+  -- Alt-`: the Terminal tab, focused, a shell of the body size (80x24: panel rows 14..21)
+  let (s, c) := ev s0 toggle
+  check r "T3: toggle shows the terminal tab, focused" (s.panel.tab == .terminal && s.build.visible &&
+    s.focus == .panel && s.termVisible && s.termCaptures)
+  check r "T3: toggle spawns 80x7" (match spawns c with
+    | #[.io (.spawnShell 1 _ 80 7)] => true | _ => false)
+  check r "T3: Ctrl-` (GUI) toggles too" (KeyMap.lookup .editor (.key (.char '`') { ctrl := true }) == some .toggleTerminal)
+  let (s, c) := ev s (.app (.ptySpawned 1 true ""))
+  check r "T3: spawned: alive" (s.term.alive && !s.term.spawnRequested && c.isEmpty)
+  -- output renders in the panel body, the cursor after the prompt
+  let (s, _) := ev s (out "hi\r\n$ ")
+  let scr := render s 80 24
+  check r s!"T3: output on panel rows 15/16: {row scr 14}|{row scr 15}|{row scr 16}"
+    (row scr 15 == "hi" && row scr 16 == "$" && (row scr 14).contains "[Terminal]")
+  check r s!"T3: cursor in the body {scr.cursor}" (scr.cursor == some (16, 2))
+  -- keys become bytes
+  check r "T3: x -> ptyInput x" ((ev s (.key (.char 'x') {})).2 == #[input "x"])
+  check r "T3: x does not edit the buffer" ((ev s (.key (.char 'x') {})).1.buf.lines == #["def a := 1"])
+  check r "T3: Shift-Tab -> CSI Z" (inputs (ev s (.key .tab { shift := true })).2 == #[input "\x1b[Z"])
+  let (sE, cE) := ev s (.key .esc {})
+  check r "T3: Esc -> 0x1b, the panel stays" (inputs cE == #[input "\x1b"] && sE.termCaptures)
+  check r "T3: Enter -> CR" (inputs (ev s (.key .enter {})).2 == #[input "\r"])
+  check r "T3: Up -> CSI A" (inputs (ev s (.key .up {})).2 == #[input "\x1b[A"])
+  check r "T3: F6 leaves to the editor" ((ev s (.key (.fn 6) {})).1.focus == .editor)
+  check r "T3: Ctrl-Q quits" ((ev s (.key (.ctrl 'q') {})).2.contains .quit)
+  check r "T3: Ctrl-C -> 0x03" (inputs (ev s (.key (.ctrl 'c') { ctrl := true })).2 == #[input "\x03"])
+  check r "T3: Ctrl-C (TUI byte) -> 0x03" (inputs (ev s (.key (.ctrl 'c') {})).2 == #[input "\x03"])
+  let (_, cC) := ev s (.key (.ctrl 'c') { ctrl := true, cmd := true })
+  check r "T3: Cmd-C is the IDE's copy" (inputs cC).isEmpty
+  check r "T3: Cmd-V asks for the clipboard" ((ev s (.key (.ctrl 'v') { ctrl := true, cmd := true })).2.contains .requestPaste)
+  check r "T3: a paste goes to the shell" (inputs (ev s (.key (.paste "ls\n") {})).2 == #[input "ls\r"])
+  -- header drag: the panel grows, the pty follows
+  let (sD, cD) := evs s [.mouse { kind := .press, button := .left, col := 70, row := 14 },
+    .mouse { kind := .drag, button := .left, col := 70, row := 10 },
+    .mouse { kind := .release, button := .left, col := 70, row := 10 }]
+  let bD := Terminal.bodyRect (layout sD)
+  check r s!"T3: header drag -> ptyResize {bD.h} {repr cD}" (bD.h > 7 && resizes cD == #[.io (.ptyResize 1 80 bD.h)] &&
+    sD.term.vt.rows == bD.h)
+  -- window resize
+  let (sR, cR) := ev s (.resize 100 30)
+  let bR := Terminal.bodyRect (layout sR)
+  check r s!"T3: resize -> ptyResize {repr cR}" (resizes cR == #[.io (.ptyResize 1 100 bR.h)] && bR.w == 100)
+  check r "T3: no resize when unchanged" (resizes (ev s (.key (.char 'y') {})).2).isEmpty
+  -- hidden: Alt-` while captured hides; no jobs, not even on resize
+  let (sH, cH) := ev s toggle
+  check r "T3: toggle again hides, focus back to the editor" (!sH.build.visible && sH.focus == .editor && cH.isEmpty)
+  check r "T3: hidden: resize emits no jobs" ((ev sH (.resize 100 30)).2.all fun | .io _ => false | _ => true)
+  let (sH2, cH2) := ev sH toggle
+  check r "T3: shown again: no second shell" (sH2.termCaptures && (spawns cH2).isEmpty)
+  -- the shell ends: exit line, Enter starts a new one
+  let (sX, _) := ev s (.app (.ptyExited 1 0))
+  let scrX := render sX 80 24
+  check r s!"T3: exit line {row scrX 16}|{row scrX 17}" ((List.range 7).any fun i => row scrX (15 + i) == Terminal.exitLine 0)
+  check r "T3: exited: keys do nothing" ((ev sX (.key (.char 'x') {})).2.isEmpty)
+  check r "T3: exited: Enter respawns" (match spawns (ev sX (.key .enter {})).2 with
+    | #[.io (.spawnShell 1 _ 80 7)] => true | _ => false)
+  -- wheel: scrollback by 3 rows, the [-N] marker; typing returns to the bottom
+  let lines := String.join ((List.range 40).map fun i => s!"{i + 1}\r\n")
+  let (sW, _) := ev s (out lines)
+  let (sW1, _) := ev sW (.mouse { kind := .wheelUp, col := 10, row := 17 })
+  let scrW := render sW1 80 24
+  check r s!"T3: wheel scrolls back 3 {sW1.term.scroll} {row scrW 14}" (sW1.term.scroll == 3 && (row scrW 14).endsWith "[-3]")
+  check r "T3: scrolled: no cursor" (scrW.cursor.isNone)
+  check r "T3: wheel down returns" ((ev sW1 (.mouse { kind := .wheelDown, col := 10, row := 17 })).1.term.scroll == 0)
+  check r "T3: a key returns to the bottom" ((ev sW1 (.key (.char 'x') {})).1.term.scroll == 0)
+  check r "T3: wheel outside the body leaves the terminal" ((ev sW (.mouse { kind := .wheelUp, col := 10, row := 3 })).1.term.scroll == 0)
+  -- alternate screen: the wheel sends Up x3
+  let (sA, _) := ev s (out "\x1b[?1049h")
+  check r "T3: alt screen wheel -> 3x Up" (inputs (ev sA (.mouse { kind := .wheelUp, col := 10, row := 17 })).2 ==
+    #[input "\x1b[A\x1b[A\x1b[A"])
+  -- DSR 6: the reply goes back to the shell
+  let (_, cQ) := ev s (out "\x1b[6n")
+  check r s!"T3: DSR -> ptyInput reply {repr cQ}" (inputs cQ == #[input "\x1b[2;3R"])
+  -- DECTCEM off hides the cursor
+  check r "T3: DECTCEM off: no cursor" ((render (ev s (out "\x1b[?25l")).1 80 24).cursor.isNone)
+  -- a click on the body focuses the terminal
+  let sF := (ev s (.key (.fn 6) {})).1
+  check r "T3: click on the body focuses it" ((ev sF (.mouse { kind := .press, button := .left, col := 5, row := 17 })).1.focus == .panel)
+  -- toggling from the editor focuses (does not hide)
+  check r "T3: toggle from the editor focuses" ((ev sF toggle).1.termCaptures)
+  -- kill
+  check r "T3: Kill Shell" ((Command.run .killTerminal s).2 == #[.io (.ptyKill 1)])
+  check r "T3: context menu has Kill Shell" (((ev s (.mouse { kind := .press, button := .right, col := 5, row := 17 })).1.overlay.map
+    fun | .contextMenu m => m.items.any (·.title == "Kill Shell") | _ => false) == some true)
+  -- spawn failure
+  let (sF2, _) := ev { s with term := { s.term with alive := false, spawnRequested := true } } (.app (.ptySpawned 1 false "nope: not found"))
+  check r "T3: spawn failure message, no respawn loop" (sF2.message.startsWith "Cannot start the shell" &&
+    (spawns (ev sF2 (.tick 5)).2).isEmpty)
+  -- a small window: message, no spawn
+  let (sS, cS) := ev (State.ofDoc { buf := Buffer.ofString "x" } 80 10) toggle
+  check r "T3: < 12 rows: message" (sS.message.startsWith "The panel needs at least 12 rows" && (spawns cS).isEmpty)
+  -- Left/Right inside the terminal go to the shell, not to the panel tabs
+  check r "T3: Left -> CSI D, tab kept" (let (s', c') := ev s (.key .left {}); s'.panel.tab == .terminal && inputs c' == #[input "\x1b[D"])
+
+end TermT
+
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   let s0 : State := {}
@@ -2300,6 +2414,7 @@ def main : IO UInt32 := do
   e1bTests r  -- E1b
   VtT.run r  -- WP3-T2
   EncodeT.run r  -- WP3-T1
+  TermT.run r  -- WP3-T3
 
   -- P3: highlighting and decorations
   let hr ← IO.mkRef ((0, 0) : Nat × Nat)
