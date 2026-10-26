@@ -1,4 +1,6 @@
-"""Kernel-check badges over a PTY (WP-07), embedded engine.
+"""Kernel-check badges over a PTY (WP-07), embedded engine; E4b runs every case again under
+the supervised engine (`KernelUISupervised`: the route and the check run in the worker, the
+badges are the same).
 
     python3 -m unittest tests/pty/test_kernel.py -v
 
@@ -26,6 +28,8 @@ def log(msg):
 
 
 class KernelUI(unittest.TestCase):
+    ENGINE = "embedded"
+
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="ideil-kernel-")
         self.apps = []
@@ -41,7 +45,7 @@ class KernelUI(unittest.TestCase):
     def open(self, fixture, **env):
         path = os.path.join(self.tmp, fixture)
         shutil.copy(os.path.join(FIXTURES, fixture), path)
-        e = {"IDEIL_ENGINE": "embedded", "IDEIL_DEBOUNCE_MS": "0", "IDEIL_EVAL_GUARD": "off"}
+        e = {"IDEIL_ENGINE": self.ENGINE, "IDEIL_DEBOUNCE_MS": "0", "IDEIL_EVAL_GUARD": "off"}
         e.update(env)
         app = App(path, cols=COLS, rows=ROWS, env=e)
         self.apps.append(app)
@@ -56,7 +60,7 @@ class KernelUI(unittest.TestCase):
 
     def test_save_ok_verified(self):
         app = self.open("ok.lean")
-        self.wait_status(app, "embedded ✓", 30)
+        self.wait_status(app, self.ENGINE + " ✓", 30)
         self.wait_status(app, "kernel: cpp", 5)
         # the automatic check after open finishes first; then a save re-checks
         self.wait_status(app, "check: con-leche ✓", 15)
@@ -72,7 +76,7 @@ class KernelUI(unittest.TestCase):
 
     def test_save_sorry_declined(self):
         app = self.open("sorry.lean")
-        self.wait_status(app, "embedded ✓", 30)
+        self.wait_status(app, self.ENGINE + " ✓", 30)
         app.send_keys("<C-s>")
         bar = self.wait_status(app, "check: declined", 15)
         self.assertIn("sorryAx", bar)
@@ -91,14 +95,14 @@ class KernelUI(unittest.TestCase):
         path = os.path.join(self.tmp, "ok.lean")
         shutil.copy(os.path.join(FIXTURES, "ok.lean"), path)
         app = App(path, cols=COLS, rows=ROWS, binary=wrapper,
-                  env={"IDEIL_ENGINE": "embedded", "IDEIL_KERNEL": "skip", "IDEIL_DEBOUNCE_MS": "0",
+                  env={"IDEIL_ENGINE": self.ENGINE, "IDEIL_KERNEL": "skip", "IDEIL_DEBOUNCE_MS": "0",
                        "IDEIL_EVAL_GUARD": "off"})
         self.apps.append(app)
         self.wait_status(app, "kernel: lean4lean ✓", 30)
 
     def test_kernel_skip(self):
         app = self.open("ok.lean", IDEIL_KERNEL="skip")
-        self.wait_status(app, "embedded ✓", 30)
+        self.wait_status(app, self.ENGINE + " ✓", 30)
         self.wait_status(app, "kernel: NONE", 5)
 
     def test_kernel_external(self):
@@ -106,6 +110,10 @@ class KernelUI(unittest.TestCase):
         self.wait_status(app, "kernel: cpp (external)", 30)
         app.send_keys("<C-s>")
         self.wait_status(app, "check: n/a (external)", 10)
+
+
+class KernelUISupervised(KernelUI):
+    ENGINE = "supervised"
 
 
 if __name__ == "__main__":

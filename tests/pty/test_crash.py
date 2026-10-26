@@ -7,6 +7,7 @@ of a dirty buffer (QA1-01, QA1-03); the #eval / size guards pick the external en
 import os
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 import termios
@@ -175,6 +176,86 @@ class CrashTest(unittest.TestCase):
             if time.time() > deadline:
                 raise AssertionError("old lean processes still running: %r" % [p for p in old if alive(p)])
             time.sleep(0.2)
+
+    def cpu_seconds(self, a):
+        """Total CPU time (s) of the app and all its descendants (`ps -o time=`)."""
+        total = 0.0
+        for p in [a.pid] + [p for p, _ in a.descendants()]:
+            r = subprocess.run(["ps", "-o", "time=", "-p", str(p)], capture_output=True,
+                               text=True).stdout.strip()
+            if not r:
+                continue
+            parts = r.replace("-", ":").split(":")
+            secs = 0.0
+            for x in parts:
+                secs = secs * 60 + float(x)
+            total += secs
+        return total
+
+    def workers(self, a):
+        return [p for p, c in a.descendants() if c == "ideil-engine"]
+
+    def test_supervised_runaway_eval_stopped_by_restart(self):
+        """QA1-06 (E4b): under the default supervised engine a runaway #eval runs in the worker
+        process. The default guard says nothing; deleting the #eval does not stop the loop
+        (interpreted code never checks for cancellation), Ctrl-R kills the worker and starts a
+        new one, and the CPU goes idle."""
+        path = os.path.join(self.tmp, "loop.lean")
+        with open(os.path.join(FIXTURES, "faults", "infinite_loop.lean")) as f:
+            src = f.read().replace("-- #eval loop 0", "#eval loop 0")
+        with open(path, "w") as f:
+            f.write(src)
+        a = self.open(path, {"IDEIL_ENGINE": None, "IDEIL_EVAL_GUARD": None})
+        a.wait_for(r"\| supervised ⟳", timeout=30)
+        self.assertNotIn("#eval runs inside the editor", a.text())
+        deadline = time.time() + 20
+        while not self.workers(a):
+            self.assertLess(time.time(), deadline, "no ideil-engine worker")
+            time.sleep(0.2)
+        old = self.workers(a)
+        time.sleep(1.5)
+        # the loop spins (about one core)
+        c0 = self.cpu_seconds(a)
+        time.sleep(2)
+        self.assertGreater(self.cpu_seconds(a) - c0, 1.0, "the #eval loop is not running")
+        # delete the #eval line (the last one): the old worker keeps spinning
+        a.send_keys("<C-End><S-Home><Del>")
+        a.wait_for(r"loop\.lean\*")
+        a.wait_for(r"\| supervised ✓", timeout=30)
+        a.send_keys("<C-r>")
+        a.wait_for(r"Restarting engine")
+        deadline = time.time() + 15
+        while True:
+            new = self.workers(a)
+            if new and not set(new) & set(old):
+                break
+            self.assertLess(time.time(), deadline, "worker not replaced: old %r now %r" % (old, new))
+            time.sleep(0.2)
+        a.wait_for(r"\| supervised ✓", timeout=30)
+        time.sleep(1)
+        c0 = self.cpu_seconds(a)
+        time.sleep(3)
+        used = self.cpu_seconds(a) - c0
+        sys.stderr.write("\n    [supervised runaway: CPU after Ctrl-R %.2f s in 3 s]\n" % used)
+        self.assertLess(used, 1.0, "CPU still busy after Ctrl-R")
+        self.assertTrue(a.proc.isalive())
+
+    def test_supervised_stack_overflow_survives(self):
+        """QA1-01/QA1-02 (E4b): an overflow (or an OOM kill) under the supervised engine ends
+        the worker, not the editor: `supervised ✗`, the exit on the message line, no crash
+        notice, the edit still in the buffer."""
+        path = os.path.join(self.tmp, "deep.lean")
+        shutil.copyfile(os.path.join(FIXTURES, "faults", "deep_recursion.lean"), path)
+        a = self.open(path, {"IDEIL_ENGINE": None, "IDEIL_EVAL_GUARD": None})
+        a.send_keys("-- mine<Enter>")
+        a.wait_for(r"deep\.lean\*")
+        a.wait_for(r"engine error: worker exited", timeout=60)
+        # the bridge restarts once by itself; the replayed document overflows again
+        a.wait_for(r"\| supervised ✗", timeout=60)
+        time.sleep(3)
+        self.assertTrue(a.proc.isalive(), "the editor died with the worker")
+        self.assertFalse(b"IDEIL crashed" in bytes(a.raw))
+        self.assertIn("-- mine", a.text())
 
     def test_line_guard_uses_external(self):
         path = os.path.join(self.tmp, "big.lean")

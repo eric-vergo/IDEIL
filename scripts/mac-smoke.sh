@@ -8,7 +8,8 @@
 # raylib), `lake build --wfail`, the TUI for 3 s under the harness (prints its status bar),
 # native-test/run.sh (arm64 Mach-O objects vs Lean's C backend), rt-test/run.sh (Lean
 # allocator vs stock runtime), scripts/gui-smoke.sh (raylib window), scripts/bundle-app.sh --test
-# (dist/IDEIL.app opened on a file twice), and scripts/mathlib-check.sh --reuse-preflight when /tmp/ideil-preflight-mathlib exists.
+# (dist/IDEIL.app opened on a file twice; E4b: it must also ship the supervised engine's worker
+# `ideil-engine`), and scripts/mathlib-check.sh --reuse-preflight when /tmp/ideil-preflight-mathlib exists.
 # Ends with a PASS/FAIL/SKIP table. Exit code = number of FAILs.
 #
 # Full logs: $MAC_SMOKE_LOG (default /tmp/ideil-mac-smoke). mathlib-check rewrites
@@ -116,6 +117,13 @@ TAIL=3 KEY='^native: ' step "native-test (arm64 Mach-O)" "$LOG/native.log" bash 
 TAIL=10 KEY='diff verdict' step "rt-test (Lean allocator)" "$LOG/rt.log" bash rt-test/run.sh
 TAIL=1 KEY='^gui-smoke' step "gui-smoke (raylib window)" "$LOG/gui.log" bash scripts/gui-smoke.sh
 TAIL=4 KEY='^bundle-app' step "bundle-app --test (IDEIL.app)" "$LOG/bundle.log" bash scripts/bundle-app.sh --test
+# E4b: the supervised engine (the default) needs its worker inside the bundle
+section "bundle ships ideil-engine"
+if [ -x dist/IDEIL.app/Contents/MacOS/ideil-engine ] && grep -q 'worker: PASS' "$LOG/bundle.log"; then
+  record "bundle ships ideil-engine" PASS 0 "Contents/MacOS/ideil-engine"
+else
+  record "bundle ships ideil-engine" FAIL 0 "no worker in dist/IDEIL.app/Contents/MacOS (or its test failed)"
+fi
 
 # ------------------------------------------------------------------ 7. Mathlib
 if [ -d "$ML_DIR" ] && [ -f "$ML_DIR/lake-manifest.json" ]; then

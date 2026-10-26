@@ -429,6 +429,19 @@ class Scenario:
         k, _, v = arg.partition("=")
         self.env[k.strip()] = self.subst(v)
 
+    def do_unenv(self, arg):
+        """unenv K  (later `open` steps run without K, e.g. `unenv IDEIL_ENGINE` for the default
+        engine; E4b)"""
+        self.env[arg.strip()] = None
+
+    def do_kill_child(self, arg):
+        """kill_child <name>  (SIGKILL every descendant process named <name>; at least one;
+        E4b)"""
+        pids = self.need_app().kill_child(arg.strip())
+        if not pids:
+            raise AssertionError("no child process named %r: %r"
+                                 % (arg.strip(), self.app.descendants()))
+
     def do_timeout(self, arg):
         """timeout <seconds>  (for later expect/assert steps; default 10)"""
         self.timeout = float(arg)
