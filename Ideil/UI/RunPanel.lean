@@ -210,8 +210,8 @@ def findKey (fallback : State → Key → Mods → State × Array Cmd) (s : Stat
     let field := if f.field == .find then FindField.replace else .find
     let f := { f with field }
     (s.setFind { f with cursor := f.text.length }, #[])
-  | .ctrl 'f' => (s.findOpen false, #[])
-  | .ctrl 'h' => (s.findOpen true, #[])
+  | .ctrl 'f' => if m.shift then fallback s k m else (s.findOpen false, #[])  -- WP3-U5: Ctrl-Shift-F
+  | .ctrl 'h' => if m.shift then fallback s k m else (s.findOpen true, #[])
   | .char _ => if m.alt || m.ctrl then fallback s k m else s.findEdit f k m fallback
   | _ => s.findEdit f k m fallback
 
@@ -252,6 +252,7 @@ def panelListSize (s : State) : Nat :=
   match s.panel.tab with
   | .problems => s.problems.size
   | .references => s.panel.refs.size
+  | .search => s.panel.search.hits.size  -- WP3-U5
   | .build | .terminal => 0
 
 /-- F10: show the Problems tab, or hide the panel when it is already showing it. -/
@@ -279,28 +280,47 @@ def referenceJump (s : State) (i : Nat) : State × Array Cmd :=
   | none => (s, #[])
   | some r => s.pushNav.jumpToLoc ⟨r.path, r.pos⟩
 
+/-- WP3-U5: jump to Search row `i` (records the place for Go Back; an open tab of the file is
+used, else the shell opens it). -/
+def searchJump (s : State) (i : Nat) : State × Array Cmd :=
+  match s.panel.search.hits[i]? with
+  | none => (s, #[])
+  | some h =>
+    let s := { s with panel := s.panel.select i s.panel.search.hits.size s.panelBody }
+    let path := ((s.docs.find? fun d => FileTree.absOf s.tree.cwd d.doc.path == h.path).map (·.doc.path)).getD h.path
+    let (s', cs) := s.pushNav.jumpToLoc ⟨path, h.pos⟩
+    ({ s' with message := (Search.row s.panel.search.root h).1 }, cs)
+
 /-- Enter on the selected row of the active list tab. -/
 def panelListEnter (s : State) : State × Array Cmd :=
   match s.panel.tab with
   | .problems => s.problemJump s.panel.probSel
   | .references => s.referenceJump s.panel.refSel
+  | .search => s.searchJump s.panel.searchSel  -- WP3-U5
   | .build => s.panelEnter
   | .terminal => (s, #[])
 
 def nextPanelTab (t : PanelTab) (fwd : Bool) : PanelTab :=
   match t, fwd with
   | .build, true => .problems | .problems, true => .references | .references, true => .terminal
-  | .terminal, true => .build  -- WP3-T3
-  | .build, false => .terminal | .problems, false => .build | .references, false => .problems
+  | .terminal, true => .search  -- WP3-T3, WP3-U5 (`panelKey` skips an unused Search tab)
+  | .search, true => .build
+  | .build, false => .search | .problems, false => .build | .references, false => .problems
   | .terminal, false => .references
+  | .search, false => .terminal
+
+/-- WP3-U5: the next tab, skipping the Search tab until a search was made. -/
+def _root_.Ideil.UI.PanelState.nextTab (p : PanelState) (fwd : Bool) : PanelTab :=
+  let t := nextPanelTab p.tab fwd
+  if t == .search && p.search.query.isEmpty then nextPanelTab t fwd else t
 
 /-- Keys while the panel has the focus: Left/Right switch tabs; in the list tabs Up/Down/PgUp/
 PgDn/Home/End select and Enter jumps. `none`: the build panel's own keys (`paneKey`). -/
 def panelKey (s : State) (k : Key) : Option (State × Array Cmd) :=
   if s.focus != .panel then none else
   match k with
-  | .left => some ({ s with panel := { s.panel with tab := nextPanelTab s.panel.tab false } }, #[])
-  | .right => some ({ s with panel := { s.panel with tab := nextPanelTab s.panel.tab true } }, #[])
+  | .left => some ({ s with panel := { s.panel with tab := s.panel.nextTab false } }, #[])
+  | .right => some ({ s with panel := { s.panel with tab := s.panel.nextTab true } }, #[])
   | _ =>
     match s.panel.listPos with
     | none => none
@@ -362,7 +382,8 @@ def p4Mouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
         let k := sc + (m.row - l.panel.y - 1)
         if k ≥ n then some ({ s with focus := .panel }, #[]) else
         let s := { s with panel := s.panel.select k n body, focus := .panel }
-        if m.clicks ≥ 2 then some (let (s', c) := s.panelListEnter; ({ s' with focus := .editor }, c))
+        -- WP3-U5: on the Search tab one click jumps
+        if m.clicks ≥ 2 || s.panel.tab == .search then some (let (s', c) := s.panelListEnter; ({ s' with focus := .editor }, c))
         else some (s, #[])
       | _ => none
   | _ => none

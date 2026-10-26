@@ -52,7 +52,7 @@ Key names for `key` and `<Name>` tokens in `type` (`tests/pty/harness_py.py` `KE
 `C-a`..`C-z` (`C-h` is byte 0x08, Backspace since WP2-P1), `C-Up C-Down C-Left C-Right C-Home
 C-End C-PgUp C-PgDn C-Space C-Slash C-]`, `S-Tab S-Left S-Right S-Up S-Down S-Home S-End S-F3
 S-F6 S-F8 S-F12`, `C-S-Left C-S-Right C-S-Up C-S-Down`, `A-Left A-Right A-Up A-Down A-BS A-Enter
-A-Grave A-b A-f A-d A-1`..`A-9`. Byte sequences are xterm's: `CSI 1;<m>X` with m = 2 Shift, 3 Alt, 5
+A-Grave A-b A-f A-d A-F A-1`..`A-9` (`A-F` is `ESC F`, Alt-Shift-F). Byte sequences are xterm's: `CSI 1;<m>X` with m = 2 Shift, 3 Alt, 5
 Ctrl, 6 Ctrl-Shift; `CSI <n>;2~` for Shift-F-keys; Alt without a CSI form is `ESC` + key.
 
 Terminal panel scenarios (WP3-T3): `61_terminal_echo` (Alt-` opens a zsh, `echo hi`, hide/show
@@ -69,3 +69,10 @@ the `declaration uses …` warning italic `fg=brown` after a warning line and `u
 `fg=brightred` after the error's start line only; F1 "toggle error lens" removes both; then
 `slow.lean`: `embedded ⟳ L<n>` and `▎` `fg=brown` in the marker cell while busy, gone when idle).
 The harness starts every app with `IDEIL_ERROR_LENS=off`, so other scenarios see no lens.
+
+Find / replace in files (WP3-U5): `66_find_in_files` (100x30, `$TMP/proj` without a lakefile, so
+the root is the file's directory; key `<A-F>` = `ESC F`: the query box, `[Search (6)]` with rows
+`a.lean:1:5  def needle := 1` (the open buffer's unsaved line included, `.lake/d.lean` not),
+the match `bg=brown`; Down Enter jumps to `Ln 2, Col 4`; palette "replace in files", `pin`,
+`Replace 6 matches in 3 files?`, Enter: `assert_file` on the CRLF and final-newline files, the
+open file unchanged on disk, its buffer changed and restored by one Ctrl-Z).

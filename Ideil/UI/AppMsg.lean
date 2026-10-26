@@ -1,4 +1,5 @@
 import Ideil.UI.Commands
+import Ideil.UI.SearchHit
 
 /-!
 # Async shell answers
@@ -44,6 +45,10 @@ inductive AppMsg where
   | ptyExited (id : Nat) (code : UInt32)
   /-- F-1 (QA6-121): a command (not the shell itself) holds shell `id`'s terminal, or no longer. -/
   | ptyBusy (id : Nat) (busy : Bool)
+  /-- WP3-U5: the answer of search job `id` (`truncated`: the 2000-hit cap was reached). -/
+  | searchDone (id : Nat) (hits : Array SearchHit) (truncated : Bool)
+  /-- WP3-U5: replace job `id` changed `hits` matches in `files` files on disk. -/
+  | replacedOnDisk (id : Nat) (files hits : Nat)
 
 deriving Repr, BEq, Inhabited
 

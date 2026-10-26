@@ -1,0 +1,120 @@
+import Ideil.UI.SearchHit
+import Ideil.UI.Find
+import Ideil.UI.FileTree
+
+/-!
+# Project-wide search and replace: the pure side (WP3-U5)
+
+The search runs on the shell's job thread (`Ideil/Project/Search.lean`, job
+`AppJob.searchFiles`) over the files on disk; its answer (`AppMsg.searchDone`) is merged here with
+the open buffers (`Search.merge`: an open file's unsaved text wins over its disk copy). The
+matching is the find bar's (`Find.search`: literal, single line, smart case). The panel's Search
+tab lists the hits as `relPath:line:col  text`; the reducer side is `Ideil/UI/RunSearch.lean`.
+See `docs/decisions/WP3-U5-search.md`.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core
+
+/-- Where the Find / Replace in Files prompts are (`RunSearch`): the next accepted prompt text is
+the query (`thenReplace`: Replace in Files asked for it), the replacement, or the confirmation. -/
+inductive SearchPhase where
+  | idle
+  | askQuery (thenReplace : Bool)
+  | askReplacement
+  | confirm
+deriving Repr, BEq, Inhabited
+
+structure SearchState where
+  query : String := ""
+  replacement : String := ""
+  /-- Sorted by path, then position; at most `Search.cap`. -/
+  hits : Array SearchHit := #[]
+  /-- The cap cut the search (the tab reads `Search (2000+)`). -/
+  truncated : Bool := false
+  /-- The id of the search job in flight; answers with another id are stale and dropped. -/
+  running : Option Nat := none
+  nextId : Nat := 1
+  /-- The directory searched (rows show paths relative to it). -/
+  root : System.FilePath := ""
+  phase : SearchPhase := .idle
+  /-- A disk replace in flight: its job id and the matches / files already replaced in buffers. -/
+  pendingReplace : Option (Nat × Nat × Nat) := none
+deriving Repr, Inhabited
+
+namespace Search
+
+/-- At most this many hits are listed. -/
+def cap : Nat := 2000
+
+/-- The matches of `q` in `lines` (the find bar's smart-case literal search), at most `cap`; the
+flag says the cap cut them. -/
+def inLines (path : System.FilePath) (lines : Array String) (q : String) (cap : Nat := cap) :
+    Array SearchHit × Bool :=
+  let (ms, cut) := Find.search lines q cap
+  (ms.map fun (a, b) => { path, pos := a, len := b.col - a.col, text := lines.getD a.line "" }, cut)
+
+/-- Hits ordered by path, then position. -/
+def sortHits (hs : Array SearchHit) : Array SearchHit :=
+  hs.qsort fun a b =>
+    a.path.toString < b.path.toString || (a.path == b.path && decide (a.pos < b.pos))
+
+/-- The disk hits with every open buffer's own matches in place of its file's disk hits (`openDocs`:
+absolute path and the buffer's lines). Sorted; at most `cap`, the flag set when cut. -/
+def merge (disk : Array SearchHit) (openDocs : Array (System.FilePath × Array String)) (q : String)
+    (cap : Nat := cap) : Array SearchHit × Bool := Id.run do
+  let isOpen (p : System.FilePath) := openDocs.any (·.1 == p)
+  let mut out := disk.filter (!isOpen ·.path)
+  let mut cut := false
+  for (p, lines) in openDocs do
+    let (hs, c) := inLines p lines q cap
+    out := out ++ hs
+    cut := cut || c
+  let sorted := sortHits out
+  if sorted.size > cap then return (sorted.extract 0 cap, true)
+  return (sorted, cut)
+
+/-- The number of distinct files of `hs`. -/
+def fileCount (hs : Array SearchHit) : Nat :=
+  (hs.foldl (fun (acc : Array System.FilePath) h => if acc.contains h.path then acc else acc.push h.path) #[]).size
+
+/-- The hits grouped by file, in order. -/
+def byFile (hs : Array SearchHit) : Array (System.FilePath × Array SearchHit) := Id.run do
+  let mut out : Array (System.FilePath × Array SearchHit) := #[]
+  for h in hs do
+    match out.findIdx? (·.1 == h.path) with
+    | some i => out := out.modify i fun (p, xs) => (p, xs.push h)
+    | none => out := out.push (h.path, #[h])
+  return out
+
+/-- `lines` with the hits (of one file) replaced by `r`. A hit whose line no longer reads
+`text` (the file changed since the search) is skipped. Returns the new lines and the count. -/
+def replaceHits (lines : Array String) (hs : Array SearchHit) (r : String) : Array String × Nat :=
+  let ok := (sortHits hs).filter fun h => lines.getD h.pos.line "" == h.text && h.pos.line < lines.size
+  let ms := ok.map fun h => (h.pos, ({ h.pos with col := h.pos.col + h.len } : Pos))
+  (Find.replaceAll lines ms r, ok.size)
+
+/-- The panel row of `h`: `relPath:line:col  text` (1-based, the line's leading blanks dropped,
+long lines start a little before the match), and the cell range of the match in it. -/
+def row (root : System.FilePath) (h : SearchHit) : String × Nat × Nat :=
+  let rel := FileTree.relTo root h.path
+  let pre := s!"{rel}:{h.pos.line + 1}:{h.pos.col + 1}  "
+  let cs := h.text.toList
+  let lead := (cs.takeWhile fun c => c == ' ' || c == '\t').length
+  let lead := min lead h.pos.col
+  -- keep about 30 characters before a match that is far into the line
+  let skip := if h.pos.col - lead > 40 then h.pos.col - 30 else lead
+  let body := String.ofList (cs.drop skip)
+  let body := if skip > lead then "…" ++ body else body
+  let at0 := pre.length + (h.pos.col - skip) + (if skip > lead then 1 else 0)
+  (pre ++ body, at0, at0 + h.len)
+
+/-- The tab label: `Search (12)`, `Search (2000+)`, `Search` while running. -/
+def label (st : SearchState) : String :=
+  if st.running.isSome then "Search"
+  else s!"Search ({st.hits.size}{if st.truncated then "+" else ""})"
+
+end Search
+
+end Ideil.UI

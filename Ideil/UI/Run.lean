@@ -7,6 +7,7 @@ import Ideil.UI.RunNav
 import Ideil.UI.RunMenu
 import Ideil.UI.RunTheme
 import Ideil.UI.RunTerminal
+import Ideil.UI.RunSearch
 
 /-!
 # `Command.run` (WP2-P1)
@@ -38,6 +39,7 @@ def handlers : List CommandHandler := [
   RunMenu.handle,  -- WP3-U2: Shift-F10, Close Other Tabs, Copy Path
   RunTheme.handle,  -- WP3-U10a: Color Theme…, Save Theme, presets
   RunTerminal.handle,  -- WP3-T3: toggle / kill the terminal panel's shell
+  RunSearch.handle,  -- WP3-U5: find / replace in files
   RunCore.handle]
 
 /-- Run command `c`. -/

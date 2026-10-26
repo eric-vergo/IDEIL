@@ -79,6 +79,7 @@ for (const d of "123456789") KEYS[`A-${d}`] = "\x1b" + d;
 KEYS["A-b"] = "\x1bb";
 KEYS["A-f"] = "\x1bf";
 KEYS["A-d"] = "\x1bd";
+KEYS["A-F"] = "\x1bF";  // WP3-U5: Alt-Shift-F, find in files
 
 
 /** Resolve one key name. Accepts the names above, `<C-s>` style, `M-x` (Esc prefix)
