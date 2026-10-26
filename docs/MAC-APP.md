@@ -123,6 +123,12 @@ unreadable file).
   or a click jumps there. Cmd-Shift-H ("Search: Replace in Files…") asks for the replacement and
   confirms `Replace N matches in M files?`; open tabs change as one undo step each, other files
   are written on disk.
+- **Git marks (WP3-U6).** In a git repository the sidebar shows ` M` / ` A` / ` ?` / ` D` after
+  changed files (a dim ` •` on folders with changes inside), the gutter shows `▎` on changed lines
+  (green added, modified colour) and `▔` where lines were deleted (as of the last save), and the
+  status bar ends in `⑂ branch` when it fits. Marks refresh on save, on F5, when the app regains
+  focus (terminal) and via the palette ("Git: Refresh"); "Git: Commit…" (`commit -am`) and
+  "Git: Stash" run git for you. `IDEIL_GIT=off` turns it off.
 
 - **HiDPI.** The window is created with `FLAG_WINDOW_HIGHDPI`. The canvas, the cells and the
   mouse coordinates are in physical pixels (`GetRenderWidth/Height`); the font is loaded at

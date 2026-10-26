@@ -1,5 +1,6 @@
 import Ideil.UI.Commands
 import Ideil.UI.SearchHit
+import Ideil.UI.Git
 
 /-!
 # Async shell answers
@@ -51,6 +52,14 @@ inductive AppMsg where
   | searchDone (id : Nat) (hits : Array SearchHit) (truncated : Bool)
   /-- WP3-U5: replace job `id` changed `hits` matches in `files` files on disk. -/
   | replacedOnDisk (id : Nat) (files hits : Nat)
+  /-- WP3-U6: the answer of status job `id` (`Ideil/UI/Git.lean`). -/
+  | gitStatus (id : Nat) (ans : GitAnswer)
+  /-- WP3-U6: diff job `id`: the `-U0` hunks of `path` against HEAD (empty when none / failed). -/
+  | gitDiff (id : Nat) (path : System.FilePath) (hunks : Array Hunk)
+  /-- WP3-U6 (for U7): `path`'s text at HEAD, `none` when not in git / no HEAD version. -/
+  | gitShown (path : System.FilePath) (text? : Option String)
+  /-- WP3-U6: `git <args>` for `what` (`commit`, `stash`) exited with `code`; its output. -/
+  | gitDone (what : String) (code : Nat) (output : String)
 
 deriving Repr, BEq, Inhabited
 

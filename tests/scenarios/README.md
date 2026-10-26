@@ -34,6 +34,7 @@ where noted.
 | `shot <name>` | text dump to `tests/pty/shots/<name>.txt` (PNG screenshots: `tests/harness`) |
 | `assert_file <path> <content>` | exact file bytes (UTF-8), escapes decoded, retried until `timeout` |
 | `assert_no_file <path>` | the file does not exist |
+| `run <shell command>` | runs the command with `sh` in `$TMP` (`$TMP`/`$ROOT`/`$FIXTURES` substituted), waits for it; fails on a non-zero exit (WP3-U6) |
 | `assert_alive` | the app is still running |
 | `wait_exit [code]` | wait for the app to exit, optionally check the status |
 | `sleep <ms>` | use rarely; prefer `expect` |
@@ -81,3 +82,11 @@ the root is the file's directory; key `<A-F>` = `ESC F`: the query box, `[Search
 the match `bg=brown`; Down Enter jumps to `Ln 2, Col 4`; palette "replace in files", `pin`,
 `Replace 6 matches in 3 files?`, Enter: `assert_file` on the CRLF and final-newline files, the
 open file unchanged on disk, its buffer changed and restored by one Ctrl-Z).
+
+Git marks (WP3-U6): `68_git_marks` (120x40, `env IDEIL_GIT=on`; `run git init -q` and an initial
+commit in `$TMP`, Ctrl-B shows the sidebar): `⑂ master|main` in the status bar, an untracked file
+written later shows ` ?` after F5, editing + saving line 2 gives `a.lean M` and the gutter `▎`
+`fg=brown` (16-colour modified), deleting line 4 + saving gives `▔` `fg=brightred` on the line
+below the gap, palette "Git: Commit…" with a message says `Committed` and the ` M` / `▎` / `▔`
+marks go (the untracked file keeps ` ?`). The harness starts every app with `IDEIL_GIT=off`, so
+no other scenario shows git marks.

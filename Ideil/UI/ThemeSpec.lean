@@ -413,7 +413,10 @@ def ofSpec (sp : ThemeSpec) (caps : Ansi.Caps := {}) : Theme :=
     lens := fun | .error => lE | .warning => lW | .info => lI
     borderActive := g .borderActive  -- WP3-U9
     commandBar := g .commandBar
-    accent := g .accent }
+    accent := g .accent
+    gitAdded := g .gitAdded  -- WP3-U6
+    gitModified := g .gitModified
+    gitDeleted := g .gitDeleted }
 
 end Theme
 
