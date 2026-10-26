@@ -17,9 +17,11 @@ gives the field's default.
 Memory: imported environments are never freed inside a process (WP2-F1a), so every operation
 that imports again starts a new worker instead: `restart`, an `openDoc` after the first, an
 `update` whose `import` lines differ (`IDEIL_WORKER_RESPAWN_ON_HEADER`, default `1`), and the
-RSS watchdog (`IDEIL_WORKER_RSS_POLL_MS`, default 3000, `0` disables; above
-`IDEIL_WORKER_MAX_RSS_MB`, default 4096, and idle → respawn with `status.note?`). A respawn
-replays the current document (`openDoc`, then `update` to the current version).
+RSS watchdog (`IDEIL_WORKER_RSS_POLL_MS`, default 3000, `0` disables; F-2 rule in `Watch`
+below: growth over the post-import baseline or the hard cap, idle and no request in flight →
+respawn with `status.note?`). A respawn replays the current document (`openDoc`, then
+`update` to the current version). The same poll replaces a worker that stays CPU-busy while
+idle after an update (an uncancellable `#eval` loop, QA6-208).
 
 A worker that dies is reported once in `status.lastError` (`worker exited (exit code N): <stderr
 tail>`); pending requests answer their defaults; `restart` starts a new one.
@@ -42,6 +44,10 @@ structure Conn where
   stderrDone : IO.Ref Bool
   /-- The worker has a document (the next `openDoc` respawns). -/
   hasDoc : IO.Ref Bool
+  /-- F-2: when this worker was spawned (ms, `IO.monoMsNow`). -/
+  spawnedMs : Nat
+  /-- F-2: RSS (MB) when its first elaboration after an import went idle. -/
+  baseline : IO.Ref (Option Nat)
 
 structure State where
   exe : String
@@ -69,6 +75,8 @@ structure State where
   note : IO.Ref (Option String)
   rssMb : IO.Ref (Option Nat)
   stopped : IO.Ref Bool
+  /-- F-2: when the last `update` was sent (cleared by a respawn): the stuck-worker rule. -/
+  updateSentMs : IO.Ref (Option Nat)
 
 def isCurrent (st : State) (c : Conn) : IO Bool :=
   return (← st.conn.get).map (·.gen) == some c.gen
@@ -203,13 +211,15 @@ def spawn (st : State) : IO Unit := do
     | throw <| .userError "worker spawn: missing pipe"
   let c : Conn := { gen, child, stdin, alive := ← IO.mkRef true, seq := ← IO.mkRef 0,
                     exitCode := ← IO.mkRef none, stderrDone := ← IO.mkRef false,
-                    hasDoc := ← IO.mkRef false }
+                    hasDoc := ← IO.mkRef false, spawnedMs := ← IO.monoMsNow,
+                    baseline := ← IO.mkRef none }
   st.conn.set (some c)
   st.busy.set false
   st.progressLine.set none
   st.workerError.set none
   st.diags.set #[]
   st.rssMb.set none
+  st.updateSentMs.set none
   let _ ← IO.asTask (prio := .dedicated) do
     let code ← try child.wait catch _ => pure 255
     c.exitCode.set (some code)
@@ -259,9 +269,117 @@ def shutdown (st : State) : IO Unit := do
 def envNat (name : String) (default : Nat) : IO Nat := do
   return ((← IO.getEnv name).bind String.toNat?).getD default
 
-/-- Every `pollMs`: the worker's RSS from `ps`; above `maxMb` and idle, a new worker. -/
-partial def watchdog (st : State) (pollMs maxMb : Nat) : IO Unit := do
+/-! ## Watchdog policy (F-2, QA6-201/202/208)
+
+Pure, so `ideil-engine-test` checks it on made-up samples. A worker's memory is judged against
+its own `baseline`: the RSS when its first elaboration after an import went idle (a Mathlib
+import alone is 2–6 GB). An idle worker with no request in flight is replaced when it grew by
+more than `growthMb` over the baseline, or when it is above the hard cap `hardMb` (60 % of the
+physical memory by default); a cap that the baseline already exceeds only applies as growth.
+Never within `graceMs` of a spawn, and at most one RSS respawn per `minGapMs`. -/
+
+structure WatchCfg where
+  growthMb : Nat := 2048
+  hardMb : Nat := 14000
+  graceMs : Nat := 5000
+  minGapMs : Nat := 60000
+  stuckMs : Nat := 5000
+  deriving Repr, Inhabited
+
+/-- One watchdog poll. -/
+structure WatchSample where
+  nowMs : Nat
+  rssMb : Nat
+  /-- The worker has a document and reports it idle (`busy = false` for the current version). -/
+  idle : Bool
+  /-- An awaited request (goals, kernel check, audit, code actions, …) is pending. -/
+  inFlight : Bool := false
+  spawnedMs : Nat := 0
+  /-- When the watchdog last replaced a worker for its RSS. -/
+  lastKillMs? : Option Nat := none
+  baseline? : Option Nat := none
+  deriving Repr, Inhabited
+
+inductive WatchAct where
+  | none
+  | setBaseline (mb : Nat)
+  | kill (mb baseline : Nat)
+  deriving Repr, BEq, Inhabited
+
+/-- The RSS above which an idle worker with this baseline is replaced (never below the
+baseline: a hard cap the fresh worker already exceeds only allows `growthMb` more). -/
+def watchLimit (cfg : WatchCfg) (baseline : Nat) : Nat :=
+  let growth := baseline + cfg.growthMb
+  if baseline ≥ cfg.hardMb then growth else min growth cfg.hardMb
+
+def watchDecide (cfg : WatchCfg) (s : WatchSample) : WatchAct :=
+  if !s.idle || s.inFlight then .none
+  else match s.baseline? with
+    | none => .setBaseline s.rssMb
+    | some b =>
+      if s.nowMs < s.spawnedMs + cfg.graceMs then .none
+      else if s.lastKillMs?.any (fun k => s.nowMs < k + cfg.minGapMs) then .none
+      else if s.rssMb > watchLimit cfg b then .kill s.rssMb b
+      else .none
+
+/-- QA6-208: the worker reports the current version idle but burned at least 80 % of a core
+over the last two polls, `stuckMs` or more after an update was sent: the previous
+elaboration (an interpreted loop never checks for cancellation) did not stop. -/
+def stuckDecide (cfg : WatchCfg) (nowMs : Nat) (updateSentMs? : Option Nat) (idle inFlight : Bool)
+    (hotPolls : Nat) : Bool :=
+  idle && !inFlight && hotPolls ≥ 2 && updateSentMs?.any (fun u => nowMs ≥ u + cfg.stuckMs)
+
+/-- `ps -o time=` (`[[dd-]hh:]mm:ss.cc`) in ms. -/
+def parseCpuTime (s : String) : Option Nat := do
+  let (days, hms) ← match s.trimAscii.toString.splitOn "-" with
+    | [t] => some (0, t)
+    | [d, t] => d.toNat?.map (·, t)
+    | _ => none
+  let parts := hms.splitOn ":"
+  let mut ms := 0
+  for p in parts do
+    let (w, f) := match p.splitOn "." with
+      | [w, f] => (w, f)
+      | _ => (p, "")
+    let w ← w.toNat?
+    let f3 := (f.take 3).toString
+    let fms := if f3.isEmpty then 0 else
+      (f3.toNat?.getD 0) * (match f3.length with | 1 => 100 | 2 => 10 | _ => 1)
+    ms := ms * 60 + w * 1000 + fms
+  return days * 86400000 + ms
+
+/-- Hard cap default: 60 % of `sysctl -n hw.memsize` (14 000 MB when unknown). -/
+def defaultHardMb : IO Nat := do
+  let sa : SpawnArgs := { cmd := "sysctl", args := #["-n", "hw.memsize"] }
+  let o? ← try Ideil.Rt.IO.run sa (timeoutMs? := some 2000) catch _ => pure none
+  match o?.bind (·.stdout.trimAscii.toString.toNat?) with
+  | some b => return b / 1048576 * 6 / 10
+  | none => return 14000
+
+/-- RSS (MB) and CPU time (ms) of `pid`; `IDEIL_WORKER_RSS_FAKE=<file>` (tests) replaces the
+RSS by the number in that file. -/
+def sample (pid : Nat) (fake? : Option String) : IO (Option (Nat × Nat)) := do
+  let ps : SpawnArgs := { cmd := "ps", args := #["-o", "rss=,time=", "-p", toString pid] }
+  let o? ← try Ideil.Rt.IO.run ps (timeoutMs? := some 2000) catch _ => pure none
+  let some o := o? | return none
+  let ws := (o.stdout.trimAscii.toString.splitOn " ").filter (!·.isEmpty)
+  let some kb := ws[0]?.bind (·.toNat?) | return none
+  let cpu := (ws[1]?.bind parseCpuTime).getD 0
+  let mb ← match fake? with
+    | some f => do
+      let t ← try IO.FS.readFile f catch _ => pure ""
+      pure (t.trimAscii.toString.toNat?.getD (kb / 1024))
+    | none => pure (kb / 1024)
+  return some (mb, cpu)
+
+/-- Every `pollMs`: the worker's RSS and CPU time from `ps`; `watchDecide` and `stuckDecide`. -/
+partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := do
+  let fake? := (← IO.getEnv "IDEIL_WORKER_RSS_FAKE").filter (!·.isEmpty)
   let mut waited := 0
+  let mut lastKill? : Option Nat := none
+  -- (worker gen, ms, cpu ms) of the previous poll, and consecutive hot idle polls
+  let mut prev? : Option (Nat × Nat × Nat) := none
+  let mut hot := 0
   repeat
     if ← st.stopped.get then return
     IO.sleep 100
@@ -270,18 +388,40 @@ partial def watchdog (st : State) (pollMs maxMb : Nat) : IO Unit := do
     waited := 0
     let some c ← st.conn.get | continue
     unless ← c.alive.get do continue
-    let ps : SpawnArgs := { cmd := "ps", args := #["-o", "rss=", "-p", toString c.child.pid] }
-    let o? ← try Ideil.Rt.IO.run ps (timeoutMs? := some 2000) catch _ => pure none
-    let some o := o? | continue
-    let some kb := o.stdout.trimAscii.toString.toNat? | continue
-    let mb := kb / 1024
+    let some (mb, cpu) ← sample c.child.pid.toNat fake? | continue
     unless ← isCurrent st c do continue
     st.rssMb.set (some mb)
-    if mb > maxMb && !(← st.busy.get) && !(← st.stopped.get) then
+    let now ← IO.monoMsNow
+    let idle := (← c.hasDoc.get) && !(← st.busy.get)
+    let inFlight := !(← st.pending.get).isEmpty
+    -- CPU over the last poll (same worker only)
+    let busyCpu := match prev? with
+      | some (g, t0, c0) => g == c.gen && now > t0 && (cpu - c0) * 10 ≥ (now - t0) * 8
+      | none => false
+    prev? := some (c.gen, now, cpu)
+    hot := if busyCpu && idle && !inFlight then hot + 1 else 0
+    if stuckDecide cfg now (← st.updateSentMs.get) idle inFlight hot then
       st.mutLock.atomically (m := IO) do
-        if ← isCurrent st c then
+        if (← isCurrent st c) && (← st.pending.get).isEmpty then
           respawn st
-          st.note.set (some s!"worker restarted at {mb} MB")
+          st.note.set (some "worker restarted (previous elaboration did not stop)")
+      hot := 0
+      continue
+    let s : WatchSample := { nowMs := now, rssMb := mb, idle, inFlight, spawnedMs := c.spawnedMs,
+                             lastKillMs? := lastKill?, baseline? := ← c.baseline.get }
+    match watchDecide cfg s with
+    | .none => pure ()
+    | .setBaseline b => c.baseline.set (some b)
+    | .kill mb b =>
+      if ← st.stopped.get then continue
+      let killed ← st.mutLock.atomically (m := IO) do
+        -- re-checked under the lock: a request may have gone out since the sample
+        if (← isCurrent st c) && (← st.pending.get).isEmpty && !(← st.busy.get) then
+          respawn st
+          st.note.set (some s!"worker restarted at {mb} MB (baseline {b} MB)")
+          return true
+        return false
+      if killed then lastKill? := some now
 
 /-- The worker executable: `IDEIL_WORKER_EXE`, else `ideil-engine` next to this program, else
 on `PATH`. Throws when none exists. -/
@@ -322,12 +462,18 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
     note := ← IO.mkRef none
     rssMb := ← IO.mkRef none
     stopped := ← IO.mkRef false
+    updateSentMs := ← IO.mkRef none
   }
   spawn st
   let pollMs ← envNat "IDEIL_WORKER_RSS_POLL_MS" 3000
   if pollMs > 0 then
-    let maxMb ← envNat "IDEIL_WORKER_MAX_RSS_MB" 4096
-    let _ ← IO.asTask (prio := .dedicated) (watchdog st pollMs maxMb)
+    let cfg : WatchCfg := {
+      growthMb := ← envNat "IDEIL_WORKER_GROWTH_MB" 2048
+      hardMb := ← envNat "IDEIL_WORKER_MAX_RSS_MB" (← defaultHardMb)
+      graceMs := ← envNat "IDEIL_WORKER_GRACE_MS" 5000
+      minGapMs := ← envNat "IDEIL_WORKER_RESPAWN_GAP_MS" 60000
+      stuckMs := ← envNat "IDEIL_WORKER_STUCK_MS" 5000 }
+    let _ ← IO.asTask (prio := .dedicated) (watchdog st pollMs cfg)
   let q := queryTimeout st
   -- E4b: the lean4lean replay and the export are not bounded by the goal timeout
   let kernelTimeout ← envNat "IDEIL_WORKER_KERNEL_TIMEOUT_MS" 600000
@@ -349,7 +495,12 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
         st.headerKey.set key
         respawn st
       else
+        -- F-2: an import in the same worker: its baseline is measured again
+        if key != (← st.headerKey.get) then
+          st.headerKey.set key
+          if let some c ← st.conn.get then c.baseline.set none
         mutate st (.update version text)
+        st.updateSentMs.set (some (← IO.monoMsNow))
     status := do
       let (pid, alive) ← match ← st.conn.get with
         | some c => pure (s!" (pid {c.child.pid})", ← c.alive.get)

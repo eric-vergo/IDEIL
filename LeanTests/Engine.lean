@@ -369,6 +369,46 @@ def uiGoalsOfTests (r : IO.Ref Result) : IO Unit := do
 -- E2b end
 
 -- E3 begin (code actions)
+open Ideil.Engine.Supervised in
+/-- F-2 (QA6-201/202/208): the supervised watchdog's rule on made-up samples. -/
+def watchdogTests (r : IO.Ref Result) : IO Unit := do
+  let cfg : WatchCfg := { growthMb := 2048, hardMb := 14000, graceMs := 5000, minGapMs := 60000 }
+  let base : WatchSample := { nowMs := 100000, rssMb := 5500, idle := true, spawnedMs := 0,
+                              baseline? := some 5500 }
+  -- QA6-201: a Mathlib worker idles at 5.5 GB: that is its baseline, not a kill
+  check r "watch: first idle sets the baseline"
+    (watchDecide cfg { base with baseline? := none } == .setBaseline 5500)
+  check r "watch: steady RSS at the baseline is kept" (watchDecide cfg base == .none)
+  check r "watch: below baseline + growth is kept"
+    (watchDecide cfg { base with rssMb := 5500 + 2048 } == .none)
+  check r "watch: growth over baseline + growth respawns"
+    (watchDecide cfg { base with rssMb := 7600 } == .kill 7600 5500)
+  -- QA6-202: never during a request (the kernel check exports in the worker)
+  check r "watch: no kill with a request in flight"
+    (watchDecide cfg { base with rssMb := 9000, inFlight := true } == .none)
+  check r "watch: no kill while elaborating" (watchDecide cfg { base with rssMb := 9000, idle := false } == .none)
+  check r "watch: no baseline while elaborating"
+    (watchDecide cfg { base with baseline? := none, idle := false } == .none)
+  check r "watch: no kill within the grace after a spawn"
+    (watchDecide cfg { base with rssMb := 9000, spawnedMs := 96000 } == .none)
+  check r "watch: one respawn per minute"
+    (watchDecide cfg { base with rssMb := 9000, lastKillMs? := some 50000 } == .none &&
+     watchDecide cfg { base with rssMb := 9000, lastKillMs? := some 40000 } == .kill 9000 5500)
+  -- hard cap: below the baseline it never applies; above it, it does
+  check r "watch: hard cap under the growth limit"
+    (watchLimit { cfg with hardMb := 6000 } 3000 == 5048 && watchLimit { cfg with hardMb := 4000 } 3000 == 4000)
+  check r "watch: a cap the baseline exceeds only allows growth (IDEIL_WORKER_MAX_RSS_MB=1500)"
+    (watchLimit { cfg with hardMb := 1500 } 2080 == 4128 &&
+     watchDecide { cfg with hardMb := 1500 } { base with rssMb := 2200, baseline? := some 2080 } == .none)
+  -- QA6-208: stuck worker
+  check r "stuck: idle, hot twice, 5 s after an update"
+    (stuckDecide cfg 10000 (some 4000) true false 2 && !stuckDecide cfg 10000 (some 6000) true false 2 &&
+     !stuckDecide cfg 10000 (some 4000) true false 1 && !stuckDecide cfg 10000 none true false 3 &&
+     !stuckDecide cfg 10000 (some 4000) false false 3 && !stuckDecide cfg 10000 (some 4000) true true 3)
+  check r "ps time parse"
+    (parseCpuTime "0:01.23" == some 1230 && parseCpuTime " 12:00.5\n" == some 720500 &&
+     parseCpuTime "1:02:03.45" == some 3723450 && parseCpuTime "1-00:00:00" == some 86400000)
+
 def codeActionTests (r : IO.Ref Result) : IO Unit := do
   let text := "abcdef\nghijkl\n".toFileMap
   let uri : Lsp.DocumentUri := "file:///x/A.lean"
@@ -442,6 +482,7 @@ def main : IO UInt32 := do
   goalHoverTests r env
   uiGoalsOfTests r
   codeActionTests r
+  watchdogTests r
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

@@ -374,5 +374,9 @@ else
   sed 's/^/    /' "$hc.err"
 fi
 
+# F-2: the watchdog (fake RSS growth, runaway #eval deleted)
+# shellcheck source=/dev/null
+source "$here/watchdog.sh"
+
 echo "engine tests: $pass passed, $fail failed"
 [ $fail -eq 0 ]

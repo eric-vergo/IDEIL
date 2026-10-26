@@ -276,6 +276,10 @@ structure Shared where
   checked (F-A, QA6-A06). -/
   checkAnswer : IO.Ref (Option (System.FilePath × String))
   routeBusy : IO.Ref Bool
+  /-- F-2 (QA6-202): the supervised worker was replaced while a check / lean4lean replay ran
+  (the request failed): `poll` runs it again on the new worker. -/
+  checkLost : IO.Ref Bool
+  routeLost : IO.Ref Bool
   /-- Last finished lean4lean replay, with the op epoch it ran at. -/
   routeAnswer : IO.Ref (Option (Nat × Kernel.Route.Outcome))
   /-- Set by `createEngine` (WP-05). -/
@@ -346,6 +350,8 @@ structure Local where
   checkWanted : Bool := false
   /-- The automatic check after open has been decided. -/
   openCheckDone : Bool := false
+  /-- F-2: checks / replays re-run after a lost answer (at most 2 for this document). -/
+  kernelRetries : Nat := 0
   /-- A lean4lean replay is due on the next idle poll. -/
   routeWanted : Bool := false
   /-- lean4lean errors for the current version, shown with the engine's diagnostics. -/
@@ -462,6 +468,8 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     checkBusy := ← IO.mkRef false
     checkAnswer := ← IO.mkRef none
     routeBusy := ← IO.mkRef false
+    checkLost := ← IO.mkRef false
+    routeLost := ← IO.mkRef false
     routeAnswer := ← IO.mkRef none
     project := ← IO.mkRef none
     build := ← IO.mkRef none
@@ -507,6 +515,7 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
   br.loc.set { l0 with
     path, kind, noEngine, noEngineShown := false, switchWanted := !noEngine, switchMsg := msg,
     pending := none, version := 0, lastDiags := #[], goalsKey := none, openCheckDone := false,
+    kernelRetries := 0,
     kernelDiags := #[], wasBusy := true, label := "", checkWanted := false, routeWanted := false,
     -- F-A (QA6-A06): the kernel and check badges belong to the previous document: re-sent
     -- (`initialKernelLabel`, `check: -`) by the next `poll`, then the new tab's check runs
@@ -539,7 +548,8 @@ def onSaved (br : Bridge) (_s : State) : IO (Array EngineUpdate) := do
 def startCheck (br : Bridge) (eng : Engine.Engine) (epoch : Nat := 0) : IO Unit := do
   br.sh.checkBusy.set true
   -- not `eng.status`: its `note?` is one-shot and belongs to `poll`
-  let kindName := (← br.loc.get).kind.name
+  let kind := (← br.loc.get).kind
+  let kindName := kind.name
   let path := (← br.loc.get).path
   let _ ← IO.asTask (prio := .dedicated) do
     try
@@ -547,9 +557,12 @@ def startCheck (br : Bridge) (eng : Engine.Engine) (epoch : Nat := 0) : IO Unit 
       let label ← match ← eng.verify br.cfg.checker br.cfg.checkTimeoutMs with
         | some v =>
           br.sh.verdictAnswer.set (some (epoch, v))  -- E1b
-          pure v.label
-        | none => pure s!"check: n/a ({kindName})"
-      br.sh.checkAnswer.set (some (path, label))
+          pure (some v.label)
+        -- F-2: no answer from a supervised worker means it was replaced: `poll` re-runs it
+        | none => if kind == .supervised then pure none else pure (some s!"check: n/a ({kindName})")
+      match label with
+      | some l => br.sh.checkAnswer.set (some (path, l))
+      | none => br.sh.checkLost.set true
     catch _ =>
       br.sh.checkAnswer.set (some (path, "check: error"))
     finally
@@ -558,11 +571,13 @@ def startCheck (br : Bridge) (eng : Engine.Engine) (epoch : Nat := 0) : IO Unit 
 /-- Replay the current version through lean4lean in a background task. -/
 def startRoute (br : Bridge) (eng : Engine.Engine) (epoch : Nat) : IO Unit := do
   br.sh.routeBusy.set true
+  let sup := (← br.loc.get).kind == .supervised
   let _ ← IO.asTask (prio := .dedicated) do
     try
       -- E4b: through the engine (in the worker for the supervised engine)
-      if let some o ← eng.kernelCheck then
-        br.sh.routeAnswer.set (some (epoch, o))
+      match ← eng.kernelCheck with
+      | some o => br.sh.routeAnswer.set (some (epoch, o))
+      | none => if sup then br.sh.routeLost.set true
     catch e =>
       br.sh.routeAnswer.set (some (epoch, { errors := #[{ line := 0, message := s!"lean4lean: {e}" }] }))
     finally
@@ -1065,6 +1080,15 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         loc := { loc with openCheckDone := true,
                           checkWanted := loc.checkWanted || (clean && cfg.checker != .off) }
       if cfg.kernel == .lean4lean then loc := { loc with routeWanted := true }
+    -- F-2 (QA6-202): a check / replay lost to a worker respawn runs again (twice at most)
+    if ← br.sh.checkLost.swap false then
+      if loc.kernelRetries < 2 then
+        loc := { loc with checkWanted := true, kernelRetries := loc.kernelRetries + 1 }
+        out := { out with checkLabel := some "check: pending" }
+      else out := { out with checkLabel := some s!"check: n/a ({loc.kind.name})" }
+    if ← br.sh.routeLost.swap false then
+      if loc.kernelRetries < 2 then
+        loc := { loc with routeWanted := true, kernelRetries := loc.kernelRetries + 1 }
     let quiet := !busy && err.isNone && loc.pending.isNone
     if quiet && loc.checkWanted && !(← br.sh.checkBusy.get) then
       loc := { loc with checkWanted := false }

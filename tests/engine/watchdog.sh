@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# F-2 (QA6-201/202/208): the supervised engine's watchdog, driven through `ideil-engine --watch`.
+#   1. RSS (faked with IDEIL_WORKER_RSS_FAKE): no respawn below baseline + growth, one respawn on
+#      growth (note `worker restarted at N MB (baseline M MB)`), none again inside the gap.
+#   2. a runaway `#eval` deleted by an update: the worker is replaced
+#      (`worker restarted (previous elaboration did not stop)`) and its CPU goes idle.
+# Sourced by tests/engine/run.sh (needs $bin, $fx, $out, pass/fail counters) or run alone.
+set -u
+if [ -z "${bin:-}" ]; then
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; root="$(cd "$here/../.." && pwd)"
+  cd "$root" || exit 1
+  # shellcheck source=/dev/null
+  source scripts/env.sh
+  lake build ideil-engine >/dev/null 2>&1 || exit 1
+  bin="$root/.lake/build/bin/ideil-engine"; fx="$here/fixtures"; out="$root/.lake/engine-test-out"
+  mkdir -p "$out"; pass=0; fail=0; standalone=1
+fi
+wd_ok() { pass=$((pass+1)); }
+wd_fail() { fail=$((fail+1)); echo "FAIL $1"; sed 's/^/    /' "$2"; }
+
+# 1. RSS rule
+rss="$out/wd.rss"; echo 500 >"$rss"
+IDEIL_WORKER_RSS_FAKE="$rss" IDEIL_WORKER_RSS_POLL_MS=200 IDEIL_WORKER_GRACE_MS=500 \
+IDEIL_WORKER_RESPAWN_GAP_MS=30000 IDEIL_WORKER_GROWTH_MB=1000 IDEIL_WORKER_MAX_RSS_MB=100000 \
+  "$bin" --engine supervised --timeout 60000 --watch 9 "$fx/ok.lean" >"$out/wd.rss.out" 2>&1 &
+wpid=$!
+# wait until the watch loop runs (the first line), then: below the limit, above it, far above
+for _ in $(seq 1 120); do [ -s "$out/wd.rss.out" ] && break; sleep 0.25; done
+sleep 1.5; echo 1400 >"$rss"   # baseline 500 + growth 1000: no respawn
+sleep 2;   echo 1600 >"$rss"   # above: one respawn (the new worker's baseline becomes 1600)
+sleep 2.5; echo 9000 >"$rss"   # above the new limit, but inside the 30 s gap: none
+wait $wpid
+pids=$(sed -n 's/.* pid=\([0-9]*\) .*/\1/p' "$out/wd.rss.out" | sort -u | wc -l | tr -d ' ')
+notes=$(grep -c 'note=worker restarted at 1600 MB (baseline 500 MB)' "$out/wd.rss.out")
+first=$(sed -n '1s/.* pid=\([0-9]*\) .*/\1/p' "$out/wd.rss.out")
+# the pid of the line printed while the fake RSS was 1400 (no kill below the limit)
+if [ "$pids" -eq 2 ] && [ "$notes" -eq 1 ] && [ -n "$first" ]; then wd_ok
+else wd_fail "watchdog RSS rule: $pids worker pids, $notes notes (want 2, 1)" "$out/wd.rss.out"; fi
+
+# 2. runaway #eval deleted
+loop="$out/wd-loop.lean"; fixed="$out/wd-fixed.lean"
+sed 's/^-- #eval loop 0/#eval loop 0/' "$fx/../../fixtures/faults/infinite_loop.lean" >"$loop"
+sed 's/^-- #eval loop 0//' "$fx/../../fixtures/faults/infinite_loop.lean" >"$fixed"
+IDEIL_WORKER_RSS_POLL_MS=1000 \
+  "$bin" --engine supervised --timeout 2000 --watch 10 "$loop" --then "$fixed" >"$out/wd.loop.out" 2>&1
+pids=$(sed -n 's/.* pid=\([0-9]*\) .*/\1/p' "$out/wd.loop.out" | sort -u | wc -l | tr -d ' ')
+notes=$(grep -c 'note=worker restarted (previous elaboration did not stop)' "$out/wd.loop.out")
+# CPU of the last worker over the last 2 s (8 lines)
+c0=$(tail -9 "$out/wd.loop.out" | head -1 | sed -n 's/.* cpu=\([0-9]*\) .*/\1/p')
+c1=$(tail -1 "$out/wd.loop.out" | sed -n 's/.* cpu=\([0-9]*\) .*/\1/p')
+if [ "$pids" -eq 2 ] && [ "$notes" -eq 1 ] && [ -n "$c0" ] && [ -n "$c1" ] && [ $((c1 - c0)) -lt 500 ]; then wd_ok
+else wd_fail "watchdog stuck rule: $pids pids, $notes notes, cpu ${c0:-?}→${c1:-?} ms" "$out/wd.loop.out"; fi
+
+if [ -n "${standalone:-}" ]; then
+  echo "watchdog tests: $pass passed, $fail failed"; [ $fail -eq 0 ]
+fi

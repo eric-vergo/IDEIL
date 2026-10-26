@@ -23,6 +23,7 @@ import Ideil.Engine.Embedded.Status
     ideil-engine [--engine embedded|supervised] [--checker con-leche|leanchecker] --check FILE
     ideil-engine [--engine embedded|supervised] --kernel-check FILE
     ideil-engine [--engine embedded|supervised|external] --header-cycles N FILE
+    ideil-engine [--engine supervised] [--timeout MS] --watch N FILE [--then FILE2]
     ideil-engine --export FILE
     ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* [--skip-kernel-tc] [--interp] [--goal-timeout MS]
 
@@ -41,6 +42,9 @@ them in the worker; any other engine name uses the in-process embedded engine, a
 `--header-cycles N` (E4b memory check) opens FILE, then N times comments out or restores its
 first `import` line and waits for idle, printing
 `cycle i: parentRss=<MB> workerPid=<pid> workerRss=<MB>` (`ps`; `-` without a worker).
+`--watch N FILE [--then FILE2]` (F-2 watchdog test) opens FILE, waits for idle (at most the
+timeout, then goes on), replaces the text by FILE2's if given, and prints every 250 ms for N
+seconds `t=<ms> pid=<worker pid> busy=<bool> cpu=<worker CPU ms> note=<one-shot note or ->`.
 `--kernel-check` elaborates with `debug.skipKernelTC` and replays every command
 through lean4lean; it prints the outcome and exits 0 (accepted) or 1.
 
@@ -112,6 +116,9 @@ structure Args where
   audit : Bool := false
   -- E4b
   headerCycles? : Option Nat := none
+  -- F-2: `--watch N FILE [--then FILE2]`
+  watch? : Option Nat := none
+  then? : Option System.FilePath := none
   -- E2b: `--hover-goal L:C G P LINE:COL`
   hoverGoal? : Option (Pos × Nat × GoalPart × Nat × Nat) := none
   -- E3: `--code-actions L:C`
@@ -193,6 +200,11 @@ partial def parseArgs (a : Args) : List String → Except String Args
   | "--tokens" :: f :: rest => parseArgs { a with tokens := true, file? := some f } rest
   | "--decl-status" :: f :: rest => parseArgs { a with declStatus := true, file? := some f } rest
   | "--audit" :: f :: rest => parseArgs { a with audit := true, file? := some f } rest  -- E1b
+  | "--watch" :: n :: f :: rest =>  -- F-2
+    match n.toNat? with
+    | some k => parseArgs { a with watch? := some k, file? := some f } rest
+    | none => .error s!"bad --watch '{n}'"
+  | "--then" :: f :: rest => parseArgs { a with then? := some f } rest
   | "--header-cycles" :: n :: f :: rest =>  -- E4b
     match n.toNat? with
     | some k => parseArgs { a with headerCycles? := some k, file? := some f } rest
@@ -421,6 +433,27 @@ def toggleImport (text : String) : String := Id.run do
   let l' := if l.startsWith "-- " then (l.drop 3).toString else "-- " ++ l
   return "\n".intercalate (ls.set i l')
 
+/-- F-2: `--watch N FILE [--then FILE2]`, the watchdog test of `tests/engine/run.sh`. -/
+def watch (eng : Engine) (a : Args) (n : Nat) : IO UInt32 := do
+  let _ ← eng.waitIdle a.timeoutMs
+  if let some f := a.then? then
+    eng.update 1 (← IO.FS.readFile f)
+  let t0 ← IO.monoMsNow
+  for _ in [0:n * 4] do
+    IO.sleep 250
+    let st ← eng.status
+    let pid := labelPid? st.label
+    let cpu ← match pid with
+      | some p => do
+        let ps : Ideil.Rt.IO.SpawnArgs := { cmd := "ps", args := #["-o", "time=", "-p", toString p] }
+        let o? ← try Ideil.Rt.IO.run ps (timeoutMs? := some 2000) catch _ => pure none
+        pure ((o?.bind fun o => Ideil.Engine.Supervised.parseCpuTime o.stdout).map toString |>.getD "-")
+      | none => pure "-"
+    IO.println s!"t={(← IO.monoMsNow) - t0} pid={(pid.map toString).getD "-"} busy={st.busy} cpu={cpu} note={st.note?.getD "-"}"
+    (← IO.getStdout).flush
+  eng.shutdown
+  return 0
+
 /-- E4b: `--header-cycles N FILE`, the memory check of `tests/engine/run.sh`. Every header
 change imports again; the supervised engine does it in a new worker, so the parent's RSS
 stays flat. Exit 2 when a cycle does not reach idle. -/
@@ -468,6 +501,7 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
       IO.eprintln s!"[project] {ws.name} at {ws.root} toolchain={ws.toolchain?.getD "-"}"
   if let some w := info.warning? then IO.eprintln s!"project: {w}"
   eng.openDoc file text
+  if let some n := a.watch? then return ← watch eng a n
   let idle ← eng.waitIdle a.timeoutMs
   let t1 ← IO.monoMsNow
   let st ← eng.status
