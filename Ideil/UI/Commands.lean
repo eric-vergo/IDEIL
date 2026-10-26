@@ -29,6 +29,9 @@ inductive Command where
   /-- WP3-U2: the context menu at the cursor (Shift-F10), close the other tabs, copy the active
   file's path. -/
   | contextMenu | closeOtherTabs | copyPath
+  /-- WP3-U10a: the Color Theme quick pick, save the theme file, the presets (Dark+ is the
+  shell's own variant, `State.darkPreset`), the theme file's spec. -/
+  | colorTheme | saveTheme | resetThemeDark | themeLight | themeDark16 | themeCustom
   /-- WP3-T3: show / hide (and focus) the terminal panel; kill its shell. -/
   | toggleTerminal | killTerminal
 deriving Repr, BEq, Inhabited
@@ -49,6 +52,7 @@ def all : Array Command := #[
   revealInSidebar, refreshTree, zoomIn, zoomOut, zoomReset, toggleAbbrev,
   saveAll, focusPrev, sidebarNarrower, sidebarWider, restoreRecovery,
   contextMenu, closeOtherTabs, copyPath,
+  colorTheme, saveTheme, resetThemeDark, themeLight, themeDark16, themeCustom,
   toggleTerminal, killTerminal]  -- WP3-T3
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
@@ -121,6 +125,12 @@ def title : Command → String
   | contextMenu => "Show Context Menu"
   | closeOtherTabs => "Close Other Tabs"
   | copyPath => "File: Copy Path"
+  | colorTheme => "Preferences: Color Theme…"
+  | saveTheme => "Preferences: Save Theme"
+  | resetThemeDark => "Preferences: Dark+ Theme (Reset)"
+  | themeLight => "Preferences: Light Theme"
+  | themeDark16 => "Preferences: Dark 16-Colour Theme"
+  | themeCustom => "Preferences: Custom Theme (theme.conf)"
   | toggleTerminal => "View: Toggle Terminal"  -- WP3-T3
   | killTerminal => "Terminal: Kill Shell"
 

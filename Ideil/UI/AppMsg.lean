@@ -34,6 +34,8 @@ inductive AppMsg where
   /-- WP3-U3: a command from the macOS menu bar (`IdeilGui.Menu`); the reducer closes any open
   mode or overlay first, then runs it as a key would. -/
   | command (c : Command)
+  /-- WP3-U10a: the theme file was written (`Cmd.io (.saveTheme spec)`). -/
+  | themeSaved (ok : Bool)
   /-- WP3-T3: the terminal panel's shell `id` was started (`ok`), or failed with `err`. -/
   | ptySpawned (id : Nat) (ok : Bool) (err : String)
   /-- WP3-T3: output of shell `id` (one tick's read, at most 256 KB). -/

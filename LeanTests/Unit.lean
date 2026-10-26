@@ -9,6 +9,7 @@ import Ideil.Project.Tree
 import Ideil.Term.Vt
 import Ideil.Term.Encode
 import Ideil.Rt.Pty
+import Ideil.Project.ThemeFile
 
 /-! Reducer, decoder and view unit tests. Run: `lake exe ideil-test`. -/
 
@@ -1916,6 +1917,169 @@ def run (r : IO.Ref Result) : IO Unit := do
 
 end PtyT
 
+/-! WP3-U10a: theme slots, specs, presets, the text format, the theme file, live apply.
+`ThemeTests.run` returns (passed, failed). -/
+
+namespace ThemeTests
+
+def kinds : List Ideil.Lang.Lex.Kind :=
+  [.text, .comment, .docComment, .string, .interp, .char, .number, .keyword, .hashCommand,
+   .attribute, .sorry, .ident, .symbol, .variable, .property, .function]
+
+def sevs : List Severity := [.error, .warning, .info]
+
+/-- Every field of two themes, the function-valued ones at every `Lex.Kind` / `Severity`;
+the names of the fields that differ. -/
+def themeDiff (a b : Theme) : List String :=
+  let st : List (String × Style × Style) := [
+    ("editor", a.editor, b.editor), ("gutter", a.gutter, b.gutter),
+    ("gutterCurrent", a.gutterCurrent, b.gutterCurrent), ("selection", a.selection, b.selection),
+    ("tabBar", a.tabBar, b.tabBar), ("tabActive", a.tabActive, b.tabActive),
+    ("border", a.border, b.border), ("header", a.header, b.header), ("dim", a.dim, b.dim),
+    ("status", a.status, b.status), ("confirm", a.confirm, b.confirm), ("popup", a.popup, b.popup),
+    ("popupSel", a.popupSel, b.popupSel), ("promptBorder", a.promptBorder, b.promptBorder),
+    ("panelHeader", a.panelHeader, b.panelHeader), ("panelSel", a.panelSel, b.panelSel),
+    ("panelError", a.panelError, b.panelError), ("helpBorder", a.helpBorder, b.helpBorder)] ++
+    kinds.map (fun k => (s!"token {repr k}", a.token k, b.token k)) ++
+    sevs.map (fun v => (s!"diag {repr v}", a.diag v, b.diag v))
+  let co : List (String × Color × Color) := [
+    ("currentLineBg", a.currentLineBg, b.currentLineBg), ("trailingWsBg", a.trailingWsBg, b.trailingWsBg),
+    ("bracketMatchBg", a.bracketMatchBg, b.bracketMatchBg), ("findMatchBg", a.findMatchBg, b.findMatchBg),
+    ("findCurrentBg", a.findCurrentBg, b.findCurrentBg), ("abbrevFg", a.abbrevFg, b.abbrevFg),
+    ("borderLine", a.borderLine, b.borderLine), ("tabActiveBg", a.tabActiveBg, b.tabActiveBg),
+    ("tabInactiveBg", a.tabInactiveBg, b.tabInactiveBg), ("tabUnderline", a.tabUnderline, b.tabUnderline),
+    ("panelEdge", a.panelEdge, b.panelEdge), ("findEdge", a.findEdge, b.findEdge),
+    ("sidebarBg", a.sidebarBg, b.sidebarBg)] ++
+    sevs.map (fun v => (s!"messageFg {repr v}", a.messageFg v, b.messageFg v))
+  (st.filter (fun (_, x, y) => x != y)).map (·.1) ++ (co.filter (fun (_, x, y) => x != y)).map (·.1) ++
+    (if a.radiusPx != b.radiusPx then ["radiusPx"] else [])
+
+def stOf (lines : Array String) (cols : Nat := 80) (rows : Nat := 24) : State :=
+  (State.ofDoc { buf := Buffer.ofLines lines } cols rows).ensureVisible
+
+def frame (s : State) : Screen := render s.prepareFrame s.cols s.rows
+
+def run : IO (Nat × Nat) := do
+  let r ← IO.mkRef ((0, 0) : Nat × Nat)
+  let check (name : String) (ok : Bool) (detail : String := "") : IO Unit := do
+    if ok then r.modify fun (p, f) => (p + 1, f)
+    else
+      r.modify fun (p, f) => (p, f + 1)
+      IO.eprintln s!"FAIL: {name}{if detail.isEmpty then "" else "\n  " ++ detail}"
+  -- slots: keys unique and parseable
+  let keys := ThemeSlot.all.map (·.key)
+  check "theme slot count" (ThemeSlot.all.size == 74) s!"{ThemeSlot.all.size}"
+  check "theme slot keys unique" (keys.toList.eraseDups.length == keys.size)
+  check "theme slot ofKey? inverts key" (ThemeSlot.all.all fun sl => ThemeSlot.ofKey? sl.key == some sl)
+  check "theme slot keys" (ThemeSlot.tokKeyword.key == "token.keyword" &&
+    ThemeSlot.selection.key == "editor.selection" && ThemeSlot.accent.key == "chrome.accent" &&
+    ThemeSlot.status.key == "chrome.status" && ThemeSlot.tokKeyword.group == "Tokens")
+  -- presets: complete, round trip through the text format
+  let presets := #[ThemeSpec.darkPlus, .darkPlusGui, .dark16, .light]
+  for p in presets do
+    check s!"theme {p.name} complete" (p.isComplete && p.complete == p)
+    check s!"theme {p.name} round trip" (ThemeSpec.ofLines p.toLines == p)
+      s!"{(ThemeSpec.ofLines p.toLines).styles.size}"
+  check "theme complete fills" (({ name := "x" } : ThemeSpec).complete.isComplete &&
+    (({ name := "x" } : ThemeSpec).complete.get .tokKeyword) == ThemeSpec.darkPlus.get .tokKeyword)
+  -- ofSpec of the presets = today's themes, field for field
+  let d1 := themeDiff (Theme.ofSpec .darkPlus {}) Theme.dark
+  check "ofSpec darkPlus == Theme.dark" d1.isEmpty s!"{d1}"
+  let d2 := themeDiff (Theme.ofSpec .darkPlusGui {}) Theme.gui
+  check "ofSpec darkPlusGui == Theme.gui" d2.isEmpty s!"{d2}"
+  let d3 := themeDiff (Theme.ofSpec .dark16 {}) Theme.dark16
+  check "ofSpec dark16 == Theme.dark16" d3.isEmpty s!"{d3}"
+  check "gui = darkPlus + overlay" (ThemeSpec.darkPlus.overlay ThemeSpec.guiOverlay == ThemeSpec.darkPlusGui &&
+    ThemeSpec.guiOverlay.size == 7) s!"{ThemeSpec.guiOverlay.size}"
+  check "state default theme is darkPlus" (themeDiff ({} : State).theme (Theme.ofSpec ({} : State).themeSpec {})).isEmpty
+  -- the text format
+  let dp := ThemeSpec.darkPlus
+  check "theme text keyword" (ThemeSpec.styleStr (dp.get .tokKeyword) == "#569CD6 bold")
+  check "theme text selection" (ThemeSpec.styleStr (dp.get .selection) == "fg:default bg:#264F78")
+  check "theme text status" (ThemeSpec.styleStr (dp.get .status) == "reverse" &&
+    ThemeSpec.styleStr (dp.get .editor) == "default")
+  check "theme text header lines" (dp.toLines[0]! == "name = Dark+" && dp.toLines[1]! == "radius = 6" &&
+    dp.toLines.contains "token.keyword = #569CD6 bold")
+  check "theme colours" (ThemeSpec.parseColor? "idx:236" == some (.idx 236) &&
+    ThemeSpec.parseColor? "std:3" == some (.std 3) && ThemeSpec.parseColor? "bright:0" == some (.bright 0) &&
+    ThemeSpec.parseColor? "default" == some .default && ThemeSpec.parseColor? "#abcdef" == some (.rgb 0xAB 0xCD 0xEF) &&
+    ThemeSpec.parseColor? "#abcde" == none && ThemeSpec.parseColor? "red" == none)
+  let parsed := ThemeSpec.ofLines #["# a comment", "", "foo.bar = #FF0000", "token.keyword = #FF0000 italic",
+    "garbage line", "radius = 3", "name = Mine", "editor.selection = bg:idx:24 fg:std:7 wobbly"]
+  check "ofLines ignores unknown keys, fills missing slots" (parsed.isComplete && parsed.name == "Mine" &&
+    parsed.radiusPx == 3 && parsed.get .tokKeyword == { fg := .rgb 255 0 0, italic := true } &&
+    parsed.get .selection == { fg := .std 7, bg := .idx 24 } &&
+    parsed.get .tokComment == dp.get .tokComment && parsed.get .status == dp.get .status)
+  -- light preset colours
+  let lt := Theme.ofSpec .light {}
+  check "light preset" ((lt.token .keyword).fg == .rgb 0 0 255 && lt.editor.bg == .rgb 255 255 255 &&
+    lt.editor.fg == .rgb 0 0 0 && (lt.token .string).fg == .rgb 0xA3 0x15 0x15 &&
+    (lt.token .comment).fg == .rgb 0 0x80 0 && lt.status.bg == .rgb 0 0x7A 0xCC &&
+    lt.selection.bg == .rgb 0xAD 0xD6 0xFF && lt.sidebarBg == .rgb 0xF3 0xF3 0xF3)
+  -- quantised for small terminals
+  let l16 := Theme.ofSpec .light Ansi.Caps.c16
+  let l256 := Theme.ofSpec .light Ansi.Caps.c256
+  check "ofSpec quantises" ((l16.token .keyword).fg == Ansi.quantize .c16 (.rgb 0 0 255) &&
+    (match (l16.token .keyword).fg with | .std _ | .bright _ => true | _ => false) &&
+    (match (l256.token .keyword).fg with | .idx _ => true | _ => false))
+  -- IDEIL_THEME=light: the start state renders `theorem` in #0000FF
+  let (start, custom) ← Ideil.Project.ThemeFile.choose (some "light") none
+  check "IDEIL_THEME=light start" (start == some .light && custom.isNone)
+  let (startOff, customOff) ← Ideil.Project.ThemeFile.choose (some "off") (some "/nonexistent-home")
+  check "IDEIL_THEME=off built-in" (startOff.isNone && customOff.isNone)
+  let sample := #["theorem t : True := trivial -- note", ""]
+  let sl := { stOf sample with themeStart? := start }.initTheme {}
+  let scr := frame sl
+  let c0 := scr.get 0 State.textLeft
+  check "light renders keyword #0000FF" (c0.ch == 't' && c0.style.fg == .rgb 0 0 255 && c0.style.bold)
+    s!"{repr c0}"
+  check "light fills default cells" ((scr.get 0 (scr.cols - 1)).style.bg != .default &&
+    (scr.get 0 (State.textLeft + 8)).style.fg == .rgb 0 0 0)
+  let sd := (stOf sample).initTheme {}
+  let scrD := frame sd
+  check "dark leaves default cells" ((scrD.get 0 (State.textLeft + 8)).style == {} &&
+    (scrD.get 0 State.textLeft).style.fg == .rgb 0x56 0x9C 0xD6)
+  check "16-colour start is dark16" (((stOf sample).initTheme Ansi.Caps.c16).themeSpec == .dark16 &&
+    ({ stOf sample with isGui := true }.initTheme {}).themeSpec == .darkPlusGui)
+  -- the theme file: write, read back
+  let dir ← Ideil.Rt.IO.createTempDir
+  let f := dir / "theme.conf"
+  Ideil.Rt.IO.writeFile f (ThemeSpec.light.set .tokKeyword { fg := .rgb 1 2 3 }).toText
+  let (st2, cu2) ← Ideil.Project.ThemeFile.choose (some f.toString) none
+  check "theme file path read" (st2 == cu2 && (st2.map (·.get .tokKeyword)) == some { fg := .rgb 1 2 3 } &&
+    (st2.map (·.name)) == some "Light+")
+  Ideil.Rt.IO.removeAll dir
+  -- live apply: commands set the theme of every tab and repaint everything
+  let s0 := stOf sample
+  let (s1, c1) := Command.run .themeLight s0
+  check "themeLight applies + full repaint" (s1.themeSpec == .light && c1 == #[.redraw] &&
+    (s1.theme.token .keyword).fg == .rgb 0 0 255)
+  let (s2, c2) := Command.run .resetThemeDark s1
+  check "resetThemeDark" (s2.themeSpec == .darkPlus && c2 == #[.redraw] && (themeDiff s2.theme Theme.dark).isEmpty)
+  let (s3, _) := Command.run .colorTheme s0
+  check "color theme pick" (match s3.overlay with
+    | some (.quickPick q) => q.items.size == 3 && q.title.startsWith "Color Theme" &&
+        q.items[0]!.detail == "current"
+    | _ => false)
+  let (s4, _) := Command.run .colorTheme { s0 with themeCustom? := some .light }
+  check "color theme pick custom" (match s4.overlay with
+    | some (.quickPick q) => q.items.size == 4 && q.items[3]!.label == "Custom (theme.conf)" | _ => false)
+  -- Enter on "Light+" in the pick
+  let (s5, c5) := feedKeys s3 [.down, .down, .enter]
+  check "pick Light+ applies" (s5.themeSpec == .light && c5.contains .redraw && s5.overlay.isNone)
+  let (s6, c6) := Command.run .saveTheme s1
+  check "saveTheme job" (c6 == #[.io (.saveTheme .light)])
+  let (s7, _) := update s6 (.app (.themeSaved true))
+  check "themeSaved" (s7.themeCustom? == some .light && s7.message.startsWith "Theme saved")
+  check "themeCustom without file" ((Command.run .themeCustom s0).1.message.startsWith "No theme.conf")
+  check "theme commands in palette" ([Command.colorTheme, .saveTheme, .resetThemeDark, .themeLight].all
+    fun c => Command.all.contains c && !c.guiOnly)
+  r.get
+where
+  feedKeys (s : State) (ks : List Key) : State × Array Cmd :=
+    ks.foldl (fun (s, cs) k => let (s', c) := updateKey s k; (s', cs ++ c)) (s, #[])
+
+end ThemeTests
 /-! WP3-T3: the terminal panel (reducer and drawing; the shell side runs in the pty scenarios
 61-63). -/
 namespace TermT
@@ -2414,6 +2578,9 @@ def main : IO UInt32 := do
   e1bTests r  -- E1b
   VtT.run r  -- WP3-T2
   EncodeT.run r  -- WP3-T1
+  -- WP3-U10a: theme data
+  let (tp, tf) ← ThemeTests.run
+  r.modify fun x => { x with passed := x.passed + tp, failed := x.failed + tf }
   TermT.run r  -- WP3-T3
 
   -- P3: highlighting and decorations

@@ -127,6 +127,8 @@ class App:
         e.setdefault("IDEIL_INFOVIEW_AUTO", "off")
         # Nor entries in the user's ~/.config/ideil/recent (WP2-P6); scenarios may set a path.
         e.setdefault("IDEIL_RECENT", "off")
+        # Nor the user's ~/.config/ideil/theme.conf (WP3-U10a): the built-in Dark+.
+        e.setdefault("IDEIL_THEME", "off")
         # pyte reports 256/truecolour SGR as hex; the tests compare colour names (WP2-B)
         e["IDEIL_COLORS"] = "16"
         if env:

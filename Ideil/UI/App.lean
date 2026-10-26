@@ -5,6 +5,7 @@ import Ideil.Term.Ansi
 import Ideil.Rt.IO
 import Ideil.Rt.Pty
 import Ideil.Project.Tree
+import Ideil.Project.ThemeFile
 
 /-!
 # Main loop
@@ -341,6 +342,11 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     let text ← if ← rp.pathExists then (try some <$> Ideil.Rt.IO.readFile rp catch _ => pure none) else pure none
     let t : Task (Except IO.Error Event) := .pure (.ok (Event.app (.recoveryLoaded p text)))
     sh := { sh with jobs := sh.jobs.push t }
+  -- WP3-U10a: write the theme file
+  | .io (.saveTheme sp) =>
+    let t ← IO.asTask do
+      return Event.app (.themeSaved (← Ideil.Project.ThemeFile.save sp))
+    sh := { sh with jobs := sh.jobs.push t }
   -- WP3-T3: the terminal panel's shell
   | .io (.spawnShell id cwd cols rows) =>
     let (sh', old) ← closeTerminal sh
@@ -505,7 +511,8 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   for d in docs.reverse do
     if paths.isEmpty || d.doc.loadError.isSome then continue
     recent ← Ideil.Project.Tree.addRecent recent (FileTree.absOf cwd d.doc.path)
-  return ({ docs, cols, rows, message, tree := FileTree.ofRoot root cwd, recent } : State).ensureVisible
+  let (themeStart?, themeCustom?) ← Ideil.Project.ThemeFile.load  -- WP3-U10a: IDEIL_THEME / theme.conf
+  return ({ docs, cols, rows, message, tree := FileTree.ofRoot root cwd, recent, themeStart?, themeCustom? } : State).ensureVisible.initTheme {}
 
 /-- Run the editor on `paths` (one tab each) until the user quits. -/
 def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String := "") : IO UInt32 := do
@@ -516,8 +523,9 @@ def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String
   let caps ← Ansi.Caps.detect
   let (cols, rows) ← termSize
   let st ← initialState paths startMsg cols rows
-  -- P3: hand-picked token colours on a 16-colour terminal (quantised Dark+ is mostly grey)
-  let st := if caps.has256 then st else { st with theme := Theme.dark16 }
+  -- P3: hand-picked token colours on a 16-colour terminal (quantised Dark+ is mostly grey);
+  -- WP3-U10a: the start theme (`IDEIL_THEME`, theme.conf) quantised for `caps`
+  let st := st.initTheme caps
   hooks.onOpen st
   Raw.enableRaw
   try

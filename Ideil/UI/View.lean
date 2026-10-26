@@ -635,6 +635,6 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
 GUI the screen also carries `decorations` (WP3-U1). -/
 def render (s : State) (cols rows : Nat) : Screen :=
   let s := { s with cols, rows }
-  { renderCells s cols rows with decos := decorations s (layout s) }
+  { (renderCells s cols rows).fillDefaults s.theme.editor with decos := decorations s (layout s) }  -- U10a: light
 
 end Ideil.UI
