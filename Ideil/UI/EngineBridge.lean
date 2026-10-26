@@ -212,15 +212,35 @@ def goalsLines : Option Engine.Goals → Array String
     if g.isTermGoal then #["expected type:"] ++ body else body
 
 -- P5 begin
-/-- Structured goals → the infoview's UI mirror (no `Lean.*` on the UI side). -/
+-- E2b begin
+/-- Engine span → UI span (`kind` as a word, `name?` for constants). -/
+def uiSpanOf (sp : Engine.Span) : UISpan :=
+  let (kind, name?) := match sp.kind with
+    | .const n => ("const", some (toString n))
+    | .local => ("local", none) | .keyword => ("keyword", none) | .sort => ("sort", none)
+    | .literal => ("literal", none) | .mvar => ("mvar", none) | .other => ("other", none)
+  { start := sp.start, stop := sp.stop, kind, name? }
+
+def uiSpansOf (ls : Array (Array Engine.Span)) : Array (Array UISpan) := ls.map (·.map uiSpanOf)
+
+def uiGoalPartOf : UIGoalPart → Engine.GoalPart
+  | .target => .target
+  | .hyp i => .hyp i
+  | .value i => .value i
+-- E2b end
+
+/-- Structured goals → the infoview's UI mirror (no `Lean.*` on the UI side). E2b: with the
+spans and `accomplished`. -/
 def uiGoalsOf (g : Engine.StructuredGoals) : UIGoals where
   goals := g.goals.map fun x => {
     userName? := x.userName?, type := x.type, goalPrefix := x.goalPrefix,
-    isInserted := x.isInserted, isRemoved := x.isRemoved,
+    isInserted := x.isInserted, isRemoved := x.isRemoved, typeSpans := uiSpansOf x.typeSpans,
     hyps := x.hyps.map fun h => {
       names := h.names, type := h.type, value? := h.value?, isInstance := h.isInstance,
-      isInserted := h.isInserted, isRemoved := h.isRemoved } }
+      isInserted := h.isInserted, isRemoved := h.isRemoved,
+      typeSpans := uiSpansOf h.typeSpans, valueSpans := uiSpansOf h.valueSpans } }
   isTermGoal := g.isTermGoal
+  accomplished := g.accomplished
 
 /-- Plain `goalsAt` text (external engine) → one plain pseudo-goal per goal string (`hyps :=
 #[]`, `goalPrefix := ""`: the text is shown as it is); `none` → nothing at the cursor. -/
@@ -704,7 +724,7 @@ private def startGoals (br : Bridge) (eng : Engine.Engine) (id : Nat) (p : Pos) 
   let _ ← IO.asTask (prio := .dedicated) do
     try
       let ep : Engine.Pos := ⟨p.line, p.col⟩
-      let g ← match ← eng.goalsStructuredAt ep width with
+      let g ← match ← eng.goalsStructuredAt ep width (spans := true) with
         | some g => pure (uiGoalsOf g)
         | none => do pure (plainGoalsOf (← eng.goalsAt ep))
       br.sh.goalsAnswer.set (some (id, g))
@@ -750,6 +770,7 @@ def _root_.Ideil.UI.NavKind.tag : NavKind → Nat
   | .hover => 0 | .definition => 1 | .completion => 2 | .references => 3 | .symbols => 4
   | .rename _ => 5
   | .audit => 8  -- E1b (6, 7: E2b goal hover, E3 code actions)
+  | .goalHover .. => 6  -- E2b
 
 def uiPos (p : Engine.Pos) : Pos := ⟨p.line, p.col⟩
 def uiRange (r : Engine.Range) : Pos × Pos := (uiPos r.start, uiPos r.stop)
@@ -805,11 +826,13 @@ needs one (its box says "Loading symbols…" until then). -/
 def unavailableAnswer (r : NavRequest) : EngineUpdate :=
   { message := if r.auto then none else some "Not available with the external engine",
     symbols := if r.kind == .symbols then some (r.id, #[]) else none
-    audit := if r.kind == .audit then some (r.id, #[]) else none }
+    audit := if r.kind == .audit then some (r.id, #[]) else none
+    goalHover := if r.kind.tag == 6 then some (r.id, none) else none }  -- E2b
 
 /-- Run request `r` on the engine in a background task (single-flight per kind); the answer
 goes to `navAnswers` with the op epoch it was asked at. -/
-private def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch : Nat) : IO Unit := do
+private def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch : Nat)
+    (goalWidth : Nat := 120) : IO Unit := do
   let tag := r.kind.tag
   br.sh.navBusy.modify (·.push tag)
   let docPath := r.path
@@ -822,6 +845,7 @@ private def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch
       | .symbols => { symbols := some (r.id, #[]) }
       | .rename _ => { renameEdits := some (r.id, some #[]) }
       | .audit => { audit := some (r.id, #[]) }
+      | .goalHover .. => { goalHover := some (r.id, none) }  -- E2b
     try
       let ep : Engine.Pos := ⟨r.pos.line, r.pos.col⟩
       let u : EngineUpdate ← match r.kind with
@@ -847,6 +871,13 @@ private def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch
             { start := uiPos e.range.start, stop := uiPos e.range.stop, newText := e.newText })) }
         | .audit => do  -- E1b
           pure { audit := some (r.id, ((← eng.auditDecls).getD #[]).map uiAuditOf) }
+        | .goalHover g part line col _ => do  -- E2b: same width as the goals request
+          let h? ← eng.hoverGoalTerm ep g (uiGoalPartOf part) line col goalWidth
+          let h? ← h?.mapM fun h => do
+            let defOf? ← h.defOf?.mapM (uiLocation docPath)
+            pure ({ kind := h.kind, name? := h.name?, typeText := h.typeText, doc? := h.doc?,
+                    defOf? } : UIGoalTermHover)
+          pure { goalHover := some (r.id, h?) }
       br.sh.navAnswers.modify (·.push (epoch, { u with path := some docPath }))
     catch e =>
       let msg := s!"engine error: {e}"
@@ -1117,6 +1148,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       let id := loc.goalsReq + 1
       loc := { loc with goalsReq := id, goalsKey := some key }
       startGoals br eng id gpos gwidth
+  let mut navOut0 : Array EngineUpdate := #[]  -- E2b: unavailable goal hovers
   -- 6. navigation requests (P7): start the latest one once the engine holds the current text
   -- (completion 150 ms after it first appeared); the external engine answers "not available"
   if let some r := s.navReq? then
@@ -1128,6 +1160,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         let u := unavailableAnswer r
         out := { out with message := u.message.orElse fun _ => out.message, symbols := u.symbols,
                           audit := u.audit }
+        if u.goalHover.isSome then navOut0 := navOut0.push { goalHover := u.goalHover }  -- E2b
       else
         let first := match loc.navFirstSeen with
           | some (i, t) => if i == r.id then t else now
@@ -1138,8 +1171,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         if ready && !(← br.sh.navBusy.get).contains r.kind.tag then
           if let some eng := eng? then
             loc := { loc with navSeen := r.id }
-            startNav br eng r (← br.sh.opEpoch.get)
-  let mut navOut : Array EngineUpdate := #[]
+            startNav br eng r (← br.sh.opEpoch.get) (goalWidth := gwidth)
+  let mut navOut : Array EngineUpdate := navOut0.map ({ · with path := some loc.path })
   for (epoch, u) in ← br.sh.navAnswers.swap #[] do
     -- rename edits are positions in the text they were computed for
     if u.renameEdits.isSome && (epoch != (← br.sh.opEpoch.get) || loc.pending.isSome) then

@@ -113,6 +113,8 @@ def themeSlot? (t : Theme) : ThemeSlot → Option Style
   | .lensError => t.lens .error
   | .lensWarning => t.lens .warning
   | .lensInfo => t.lens .info
+  | .success => t.success  -- E2b
+  | .infoStale => t.infoStale  -- E2b
   | _ => none
 
 private def hex (v : Nat) : Color :=
@@ -413,7 +415,9 @@ def ofSpec (sp : ThemeSpec) (caps : Ansi.Caps := {}) : Theme :=
     lens := fun | .error => lE | .warning => lW | .info => lI
     borderActive := g .borderActive  -- WP3-U9
     commandBar := g .commandBar
-    accent := g .accent }
+    accent := g .accent
+    success := g .success  -- E2b
+    infoStale := g .infoStale }
 
 end Theme
 

@@ -33,6 +33,9 @@ structure HoverState where
   anchor : Pos
   /-- Opened by the mouse resting (GUI): closes when the mouse moves. -/
   byMouse : Bool := false
+  /-- E2b: a goal-term hover hangs from infoview row `r` (`render` indexing), cell column `c`
+  of the pane, instead of `anchor`. -/
+  infoAt? : Option (Nat × Nat) := none
 deriving Repr, BEq, Inhabited
 
 namespace Hover

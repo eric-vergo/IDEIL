@@ -59,6 +59,40 @@ hypotheses). -/
 def wrapLine (w : Nat) (line : String) : Array String :=
   (wrapItems w ' ' (· == ' ') line.toList).map String.ofList
 
+-- E2b begin: tagged goal text (docs/plan3/engine.md §3.2, docs/decisions/WP3-E2b-goal-hover.md)
+/-- A span of printed goal text (`Ideil.Engine.Span`): `[start, stop)` codepoints on one line
+of the part's text; `kind` is `const`, `local`, `keyword`, `sort`, `literal`, `mvar` or `other`,
+`name?` the constant of a `const` span. -/
+structure UISpan where
+  start : Nat
+  stop : Nat
+  kind : String
+  name? : Option String := none
+deriving Repr, BEq, Inhabited
+
+/-- Which part of a goal (`Ideil.Engine.GoalPart`): the target, hypothesis bundle `i`'s type,
+or its `let` value. -/
+inductive UIGoalPart where
+  | target
+  | hyp (i : Nat)
+  | value (i : Nat)
+deriving Repr, BEq, Inhabited
+
+/-- A hoverable span as the infoview shows it: goal, part, and the span's start `(line, col)`
+in the part's printed text (what `NavKind.goalHover` sends). -/
+structure SpanRef where
+  goal : Nat
+  part : UIGoalPart
+  line : Nat
+  col : Nat
+  kind : String
+  name? : Option String := none
+deriving Repr, BEq, Inhabited
+
+/-- Kinds a hover can say something about (`other` and `keyword` answer `none`). -/
+def UISpan.hoverable (sp : UISpan) : Bool := sp.kind != "other" && sp.kind != "keyword"
+-- E2b end
+
 /-- A hypothesis bundle (`Ideil.Engine.Hyp` without `Lean.*`). -/
 structure UIHyp where
   names : Array String
@@ -69,6 +103,9 @@ structure UIHyp where
   isInserted : Bool := false
   /-- Gone in the next tactic state (`-`). -/
   isRemoved : Bool := false
+  /-- E2b: spans per line of `type` / `value?` (`#[]`: none, e.g. the external engine). -/
+  typeSpans : Array (Array UISpan) := #[]
+  valueSpans : Array (Array UISpan) := #[]
 deriving Repr, BEq, Inhabited
 
 /-- One goal (`Ideil.Engine.Goal`). `goalPrefix = ""` marks a plain pseudo-goal from the
@@ -80,6 +117,8 @@ structure UIGoal where
   goalPrefix : String := "⊢ "
   isInserted : Bool := false
   isRemoved : Bool := false
+  /-- E2b: spans per line of `type`. -/
+  typeSpans : Array (Array UISpan) := #[]
 deriving Repr, BEq, Inhabited
 
 /-- Goals at a position (`Ideil.Engine.StructuredGoals`). `note?` replaces "No goals" when
@@ -88,6 +127,8 @@ structure UIGoals where
   goals : Array UIGoal := #[]
   isTermGoal : Bool := false
   note? : Option String := none
+  /-- E1/E2b: no goals and the enclosing declaration is done (`Goals accomplished ✓`). -/
+  accomplished : Bool := false
 deriving Repr, BEq, Inhabited
 
 /-- Plain-text projection (`EditorDoc.goalsText`): goals separated by a blank line. -/
@@ -132,6 +173,8 @@ structure InfoviewState where
   stale : Bool := false
   /-- Auto-show fired (or the user toggled the pane) for this document. -/
   autoShown : Bool := false
+  /-- E2b: the span cursor on the selected row (index into its hoverable spans, `rowSpans`). -/
+  spanSel : Option Nat := none
 deriving Inhabited
 
 /-! ## Styles (local, so `Theme` needs no new fields) -/
@@ -161,6 +204,8 @@ structure Line where
   /-- F-1 (QA6-116): the indent of continuation rows (a goal's target wraps under its text,
   right of `⊢ `). -/
   indent : Nat := 4
+  /-- E2b: hoverable spans as `[start, stop)` codepoint offsets into the concatenated `segs`. -/
+  spans : Array (Nat × Nat × SpanRef) := #[]
 deriving Inhabited
 
 private def ln (segs : Array (String × Style)) (fill : Style := {}) (toggle : Option Toggle := none) :
@@ -181,7 +226,63 @@ def titleLine (st : InfoviewState) (th : Theme) : Line :=
   let stale := if st.stale then #[("  (updating…)", th.dim)] else #[]
   ln (#[(base, th.header)] ++ pin ++ stale)
 
-/-- A goal's lines at indent 3 (header), hyps and target at indent 5. -/
+/-- E2b: the style of a span of kind `kind` on a row whose default style is `base`: `const` the
+semantic function colour, `local` the semantic variable colour, `keyword`/`sort` the keyword
+token, `literal` the number token, `mvar` `infoStale`, `other` the row's own style. Bold stays
+when the row is bold (targets). -/
+def spanStyle (th : Theme) (base : Style) (kind : String) : Style :=
+  let tok (k : Ideil.Lang.Lex.Kind) : Style :=
+    let t := th.token k
+    { base with fg := t.fg, bold := base.bold || t.bold, italic := t.italic }
+  match kind with
+  | "const" => tok .function
+  | "local" => tok .variable
+  | "keyword" | "sort" => tok .keyword
+  | "literal" => tok .number
+  | "mvar" => { base with fg := th.infoStale.fg }
+  | _ => base
+
+/-- E2b: `text` (lines separated by `\n`, `spans` per line) as styled segments, and its
+hoverable spans as codepoint offsets into `text` shifted by `off`. Without spans: one segment. -/
+def spanSegs (th : Theme) (base : Style) (text : String) (spans : Array (Array UISpan))
+    (goal : Nat) (part : UIGoalPart) (off : Nat) :
+    Array (String × Style) × Array (Nat × Nat × SpanRef) := Id.run do
+  if spans.isEmpty then return (#[(text, base)], #[])
+  let lines := (text.splitOn "\n").toArray
+  let mut segs : Array (String × Style) := #[]
+  let mut refs : Array (Nat × Nat × SpanRef) := #[]
+  let mut lineStart := off
+  for li in [0:lines.size] do
+    let line := lines[li]!
+    let cs := line.toList
+    let mut col := 0
+    for sp in spans.getD li #[] do
+      if sp.start < col || sp.stop > cs.length || sp.start ≥ sp.stop then continue
+      if sp.start > col then segs := segs.push (String.ofList ((cs.drop col).take (sp.start - col)), base)
+      segs := segs.push (String.ofList ((cs.drop sp.start).take (sp.stop - sp.start)), spanStyle th base sp.kind)
+      if sp.hoverable then
+        refs := refs.push (lineStart + sp.start, lineStart + sp.stop,
+          { goal, part, line := li, col := sp.start, kind := sp.kind, name? := sp.name? })
+      col := sp.stop
+    if col < cs.length then segs := segs.push (String.ofList (cs.drop col), base)
+    if li + 1 < lines.size then segs := segs.push ("\n", base)
+    lineStart := lineStart + cs.length + 1
+  return (segs.filter (!·.1.isEmpty), refs)
+
+/-- Total codepoints of segments. -/
+def segsLen (segs : Array (String × Style)) : Nat := segs.foldl (· + ·.1.length) 0
+
+/-- E2b: line `j` of `text` with its spans, as segments and refs offset by `off`. -/
+def lineSegs (th : Theme) (base : Style) (text : String) (spans : Array (Array UISpan))
+    (j : Nat) (goal : Nat) (part : UIGoalPart) (off : Nat) :
+    Array (String × Style) × Array (Nat × Nat × SpanRef) :=
+  let line := ((text.splitOn "\n").toArray).getD j ""
+  let (segs, refs) := spanSegs th base line (if spans.isEmpty then #[] else #[spans.getD j #[]]) goal part off
+  (segs, refs.map fun (a, b, r) => (a, b, { r with line := j }))
+
+/-- A goal's lines at indent 3 (header), hyps and target at indent 5. E2b: hypothesis types,
+`let` values and targets are coloured by their spans and carry hoverable `spans`; the text is
+exactly what it was without spans. -/
 def goalLines (st : InfoviewState) (th : Theme) (i : Nat) (g : UIGoal) (single : Bool) : Array Line :=
   Id.run do
   let t := Toggle.goal i
@@ -193,15 +294,26 @@ def goalLines (st : InfoviewState) (th : Theme) (i : Nat) (g : UIGoal) (single :
   let mark (ins rem : Bool) : String × Style :=
     if ins then ("   + ", insertedStyle) else if rem then ("   - ", removedStyle) else ("     ", {})
   if !isCollapsed st t then
-    for h in g.hyps do
+    for hi in [0:g.hyps.size] do
+      let h := g.hyps[hi]!
       let st' := if h.isInstance then th.dim else {}
       let names := " ".intercalate h.names.toList
-      let rows := (h.type.splitOn "\n").toArray
-      let val := (h.value?.map fun v => " := " ++ v).getD ""
-      let rows := if rows.size == 1 then #[rows[0]! ++ val] else rows.modify (rows.size - 1) (· ++ val)
-      out := out.push (ln #[mark h.isInserted h.isRemoved, (names ++ " : " ++ rows[0]!, st')])
-      for r in rows.extract 1 rows.size do
-        out := out.push (ln #[("     ", {}), (String.ofList (List.replicate (names.length + 3) ' ') ++ r, st')])
+      let tl := (h.type.splitOn "\n").toArray
+      for j in [0:tl.size] do
+        let lead : Array (String × Style) :=
+          if j == 0 then #[mark h.isInserted h.isRemoved, (names ++ " : ", st')]
+          else #[("     ", {}), (String.ofList (List.replicate (names.length + 3) ' '), st')]
+        let (ts, trefs) := lineSegs th st' h.type h.typeSpans j i (.hyp hi) (segsLen lead)
+        let mut segs := lead ++ ts
+        let mut refs := trefs
+        -- the value goes after the type's last line (as one piece, newlines and all)
+        if j + 1 == tl.size then
+          if let some v := h.value? then
+            let lead2 := segs.push (" := ", st')
+            let (vs, vrefs) := spanSegs th st' v h.valueSpans i (.value hi) (segsLen lead2)
+            segs := lead2 ++ vs
+            refs := refs ++ vrefs
+        out := out.push { ln segs with spans := refs }
   let tl := (g.type.splitOn "\n").toArray
   if g.goalPrefix.isEmpty then
     for r in tl do
@@ -211,8 +323,9 @@ def goalLines (st : InfoviewState) (th : Theme) (i : Nat) (g : UIGoal) (single :
     let pad := String.ofList (List.replicate g.goalPrefix.length ' ')
     for j in [0:tl.size] do
       let m := if j == 0 then mark g.isInserted g.isRemoved else ("     ", {})
-      out := out.push { ln #[m, ((if j == 0 then g.goalPrefix else pad) ++ tl[j]!, targetStyle)] with
-                        indent := 5 + g.goalPrefix.length }
+      let lead := #[m, ((if j == 0 then g.goalPrefix else pad), targetStyle)]
+      let (ts, refs) := lineSegs th targetStyle g.type g.typeSpans j i .target (segsLen lead)
+      out := out.push { ln (lead ++ ts) with indent := 5 + g.goalPrefix.length, spans := refs }
   return out
 
 /-- A message: `   error: first line` (head coloured), the further lines at indent 5. Every
@@ -235,7 +348,9 @@ def lines (st : InfoviewState) (th : Theme) : Array Line := Id.run do
     | _ => if gs.isEmpty then "Tactic state" else s!"Tactic state ({plural gs.size "goal"})"
   out := out.push (ln #[(" " ++ arrow st t, {}), (head, th.header)] {} (some t))
   if !isCollapsed st t then
-    if gs.isEmpty then
+    if gs.isEmpty && st.goals.accomplished && st.goals.note?.isNone then
+      out := out.push (ln #[("   Goals accomplished ✓", th.success)])  -- E2b
+    else if gs.isEmpty then
       out := out.push (ln #[("   " ++ st.goals.note?.getD "No goals", th.dim)])
     else
       for i in [0:gs.size] do
@@ -271,27 +386,94 @@ def cellsOf (cs : List (Char × Style)) (fill : Style) (width : Nat) : Array Cel
   while row.size < width do row := row.push { style := fill }
   return row
 
+/-- Screen rows of one logical line, wrapped with `wrapLine`'s algorithm. E2b: also the
+hoverable spans of each row as `[c0, c1)` cell columns (a span that wraps is on both rows). -/
+def wrapLineCellsSpans (l : Line) (width : Nat) :
+    Array (Array Cell) × Array (Array (Nat × Nat × SpanRef)) := Id.run do
+  let cs := (l.segs.foldl (fun acc (s, sty) => acc ++ s.toList.map (·, sty)) ([] : List (Char × Style)))
+  let items : List (Char × Style × Option Nat) := cs.zipIdx.map fun ((c, sty), i) => (c, sty, some i)
+  let pieces := wrapItems width (' ', l.fill, none) (·.1 == ' ') items l.indent
+  let mut rows : Array (Array Cell) := #[]
+  let mut spans : Array (Array (Nat × Nat × SpanRef)) := #[]
+  for p in pieces do
+    rows := rows.push (cellsOf (p.map fun (c, sty, _) => (c, sty)) l.fill width)
+    if l.spans.isEmpty then
+      spans := spans.push #[]
+      continue
+    -- the cell column of each character (as `cellsOf` places them)
+    let mut x := 0
+    let mut here : Array (Nat × Nat × SpanRef) := #[]
+    for (c, _, i?) in p do
+      let w := charWidth c
+      if w == 0 then continue
+      if x + w > width then break
+      if let some i := i? then
+        if let some k := l.spans.findIdx? (fun (a, b, _) => a ≤ i && i < b) then
+          let (_, _, r) := l.spans[k]!
+          here := match here.back? with
+            | some (c0, _, r') => if r' == r then here.pop.push (c0, x + w, r) else here.push (x, x + w, r)
+            | none => here.push (x, x + w, r)
+      x := x + w
+    spans := spans.push here
+  return (rows, spans)
+
 /-- Screen rows of one logical line, wrapped with `wrapLine`'s algorithm. -/
 def wrapLineCells (l : Line) (width : Nat) : Array (Array Cell) :=
-  let cs := l.segs.foldl (fun acc (s, sty) => acc ++ s.toList.map (·, sty)) ([] : List (Char × Style))
-  (wrapItems width (' ', l.fill) (·.1 == ' ') cs l.indent).map (cellsOf · l.fill width)
+  (wrapLineCellsSpans l width).1
+
+/-- Everything `render` and the pane's keys need, one entry per row. -/
+structure Built where
+  rows : Array (Array Cell) := #[]
+  toggles : Array (Option Toggle) := #[]
+  targets : Array (Option Pos) := #[]
+  /-- E2b: hoverable spans per row, `[c0, c1)` cell columns. -/
+  spans : Array (Array (Nat × Nat × SpanRef)) := #[]
+
+def buildAll (st : InfoviewState) (th : Theme) (width : Nat) : Built :=
+  (lines st th).foldl (init := {}) fun b l =>
+    let (rows, sps) := wrapLineCellsSpans l width
+    { rows := b.rows ++ rows
+      toggles := b.toggles ++ (Array.range rows.size).map (fun j => if j == 0 then l.toggle else none)
+      targets := b.targets ++ Array.replicate rows.size l.target
+      spans := b.spans ++ sps }
 
 /-- The outputs of the builder: rows, the toggle of each row (first row of its line) and the
 jump target of each row (every row of its line, U11). -/
 def build (st : InfoviewState) (th : Theme) (width : Nat) :
     Array (Array Cell) × Array (Option Toggle) × Array (Option Pos) :=
-  (lines st th).foldl (init := (#[], #[], #[])) fun (rs, ts, ps) l =>
-    let rows := wrapLineCells l width
-    (rs ++ rows, ts ++ (Array.range rows.size).map (fun j => if j == 0 then l.toggle else none),
-      ps ++ Array.replicate rows.size l.target)
+  let b := buildAll st th width
+  (b.rows, b.toggles, b.targets)
+
+/-- E2b: the hoverable spans of each row (`render` indexing), as cell column ranges. -/
+def rowSpans (st : InfoviewState) (width : Nat) : Array (Array (Nat × Nat × SpanRef)) :=
+  (buildAll st {} width).spans
+
+/-- E2b: the span under the span cursor (`sel`, `spanSel`). -/
+def selectedSpan? (st : InfoviewState) (width : Nat) : Option (Nat × Nat × SpanRef) := do
+  let j ← st.spanSel
+  ((rowSpans st width).getD st.sel #[])[j]?
+
+/-- E2b: the span at cell column `c` of row `i`. -/
+def spanAtCell? (st : InfoviewState) (width i c : Nat) : Option (Nat × Nat × SpanRef) :=
+  ((rowSpans st width).getD i #[]).find? fun (a, b, _) => a ≤ c && c < b
 
 /-- Pure. One `Array Cell` per row, each exactly `width` cells (wrapped with `wrapLine`,
 continuation indent 4). Row 0 is the title. Callers clip with `scroll`. The selected row is
-drawn reversed while the pane has the focus. -/
+drawn reversed while the pane has the focus; E2b: the span under the span cursor is drawn in
+`popupSel` (underlined, not reversed when `popupSel` is the reverse video). -/
 def render (st : InfoviewState) (theme : Theme) (width : Nat) : Array (Array Cell) :=
-  let rows := (build st theme width).1
+  let b := buildAll st theme width
+  let rows := b.rows
   if st.focused && st.sel > 0 && st.sel < rows.size then
-    rows.modify st.sel fun r => r.map fun c => { c with style := { c.style with reverse := true } }
+    let span? := st.spanSel.bind fun j => (b.spans.getD st.sel #[])[j]?
+    let hl (c : Cell) : Cell :=
+      let ps := theme.popupSel
+      { c with style := if ps.reverse then { c.style with underline := true, bold := true }
+                        else { ps with underline := true } }
+    rows.modify st.sel fun r => (r.zipIdx.map fun (c, x) =>
+      match span? with
+      | some (c0, c1, _) => if c0 ≤ x && x < c1 then hl c else { c with style := { c.style with reverse := true } }
+      | none => { c with style := { c.style with reverse := true } })
   else rows
 
 /-- Which rows are toggles (same row indexing as `render`), for Enter/click. -/
@@ -347,8 +529,15 @@ def update (st : InfoviewState) (k : Key) (width height : Nat) : InfoviewState :
     | .left | .right =>
       match (rowToggles st width).getD st.sel none with
       | some t => if isCollapsed st t == (k == .right) then toggle st t else st
-      | none => st
+      | none =>
+        -- E2b: on a goal / hypothesis row, move the span cursor
+        let n := ((rowSpans st width).getD st.sel #[]).size
+        if n == 0 then st else
+        let spanSel := if k == .right then some (match st.spanSel with | none => 0 | some j => min (j + 1) (n - 1))
+          else match st.spanSel with | none | some 0 => none | some j => some (j - 1)
+        { st with spanSel }
     | _ => st
+  let st := if k == .left || k == .right then st else { st with spanSel := none }
   clampSel st width height
 
 /-- U11: the body row index (`render` indexing) shown at body screen row `r` (0 = the row
@@ -369,7 +558,7 @@ def press (st : InfoviewState) (i width height : Nat) : InfoviewState × Option 
   let n := (rowToggles st width).size
   if i == 0 || i ≥ n then (st, none) else
   let target := (rowTargets st width).getD i none
-  let st := { st with sel := i }
+  let st := { st with sel := i, spanSel := none }
   let st := match (rowToggles st width).getD i none with
     | some t => toggle st t
     | none => st
@@ -396,7 +585,7 @@ the same; the selection and scroll survive (clamped on the next key). -/
 def apply (st : InfoviewState) (g : UIGoals) (pos : Pos) (diags : Array Diag) : InfoviewState :=
   let collapsed := if g.goals.size == st.goals.goals.size then st.collapsed
     else st.collapsed.filter fun | .goal _ => false | _ => true
-  let st := { st with goals := g, pos, stale := false, collapsed }
+  let st := { st with goals := g, pos, stale := false, collapsed, spanSel := none }
   withDiags st diags pos.line
 
 /-- Ctrl-K Ctrl-P: pin at `cur`, or unpin. -/
@@ -408,7 +597,7 @@ def togglePin (st : InfoviewState) (cur : Pos) : InfoviewState :=
 /-! Dot-notation aliases (`st.render`, `s.infoState.update ...`). -/
 namespace InfoviewState
 export Infoview (render rowToggles rowTargets update toggle apply withDiags maxScroll scrollBy
-  togglePin clampSel clampRows isCollapsed rowAt press)
+  togglePin clampSel clampRows isCollapsed rowAt press rowSpans selectedSpan? spanAtCell?)
 end InfoviewState
 
 end Infoview

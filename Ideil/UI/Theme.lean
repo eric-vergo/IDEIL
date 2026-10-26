@@ -156,6 +156,10 @@ structure Theme where
   borderActive : Style := { fg := .rgb 0x37 0x94 0xFF }
   commandBar : Style := { fg := .rgb 0xCC 0xCC 0xCC, bg := .rgb 0x3C 0x3C 0x3C }
   accent : Style := { fg := .rgb 0x37 0x94 0xFF }
+  /-- E2b: `Goals accomplished ✓` in the infoview (slot `chrome.success`). -/
+  success : Style := { fg := .rgb 0x89 0xD1 0x85 }
+  /-- E2b: metavariables (`?m.5`) in goal text (slot `infoview.stale`). -/
+  infoStale : Style := { fg := Color.gray }
 
 namespace Theme
 def dark : Theme := {}
@@ -172,6 +176,7 @@ def dark16 : Theme where
   borderActive := { fg := Color.blue }  -- WP3-U9 (`ThemeSpec.extras16`)
   commandBar := { reverse := true }
   accent := { fg := Color.blue }
+  success := { fg := Color.green }  -- E2b (`ThemeSpec.extras16`)
 /-- WP3-U1: the GUI's Dark+ chrome (sidebar `#252526`, editor `#1E1E1E`, tabs `#1E1E1E` active /
 `#2D2D2D` inactive, borders `#474747`, accent `#3794FF`); `IdeilGui.run` uses it. -/
 def gui : Theme := { dark with
