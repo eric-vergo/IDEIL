@@ -107,8 +107,8 @@ def run (check : Check) : IO Unit := do
   let pr ← Stub.new 10 1
   frame (Stub.backend pr) (some old) new
   let plog ← Stub.take pr
-  check "repaint covers the right neighbour of a changed cell (QA6-A03)"
-    (plog.any (·.startsWith "run 1 0 \" \"") && plog.any (·.startsWith "run 2 0 \"x\"")) s!"{plog}"
+  check "repaint covers both neighbours of a changed cell (QA6-A03)"
+    (plog.any (·.startsWith "run 0 0 \"a\"") && plog.any (·.startsWith "run 1 0 \" \"") && plog.any (·.startsWith "run 2 0 \"x\"")) s!"{plog}"
   -- usability (PASS-A L7): Ctrl-F reopening on the last query selects it; typing replaces it
   let fs0 : State := { docs := #[{ doc := { path := tmp / "f.lean" }, buf := Buffer.ofString "exact apply" }],
                        cols := 80, rows := 24, findLast := "exact" }

@@ -64,6 +64,11 @@ def plan (prev : Option Screen) (scr : Screen) : Array Op := Id.run do
   for u in ups do
     match u with
     | .run row col cells eol =>
+      -- F-A (QA6-A03): the old glyph's ink may also have reached the left neighbour (a `●`
+      -- is wider than its cell): repaint that unchanged cell first
+      if prev.isSome && col > 0 && !(scr.get row (col - 1)).cont &&
+          charWidth (scr.get row (col - 1)).ch != 2 then
+        out := out ++ splitRun row (col - 1) #[scr.get row (col - 1)]
       out := out ++ splitRun row col cells
       let endCol := col + cells.size
       if eol && endCol < scr.cols then
