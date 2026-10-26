@@ -29,5 +29,5 @@ expect_not Tactic state
 key Esc
 key C-k C-p
 expect_row 0 │ Infoview  Ln 4, Col 13$
-expect │   No goals
+expect │   Goals accomplished ✓
 shot infoview_pin_scroll

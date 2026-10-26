@@ -163,7 +163,22 @@ inductive NavKind where
   | rename (newName : String)
   /-- E1b: the file's constants for the Comparator audit (`EngineUpdate.audit`). -/
   | audit
+  /-- E2b: hover for the span starting at `(line, col)` of `part` of goal `goalIdx` of the
+  infoview's goals (`NavRequest.pos` is their position); `jump`: Enter on a `const` span (go to
+  its definition instead of showing the box). -/
+  | goalHover (goalIdx : Nat) (part : UIGoalPart) (line col : Nat) (jump : Bool := false)
 deriving Repr, BEq, Inhabited
+
+-- E2b begin
+/-- Answer to `NavKind.goalHover` (`Ideil.Engine.GoalTermHover` without `Lean.*`). -/
+structure UIGoalTermHover where
+  kind : String
+  name? : Option String := none
+  typeText : String
+  doc? : Option String := none
+  defOf? : Option UILocation := none
+deriving Repr, BEq, Inhabited
+-- E2b end
 
 /-- The reducer's latest navigation request. The bridge sees it in `Hooks.poll` (it gets the
 `State`) and starts it once (its `id` is new) when the engine holds the current text;
@@ -186,6 +201,7 @@ inductive NavAnswer where
   | references (id : Nat) (rs : Array (Pos × Pos))
   | renameEdits (id : Nat) (es : Option (Array UITextEdit))
   | symbols (id : Nat) (ss : Array UISymbol)
+  | goalHover (id : Nat) (h : Option UIGoalTermHover)  -- E2b
 deriving Repr, BEq, Inhabited
 -- P7 end
 
@@ -229,6 +245,8 @@ structure EngineUpdate where
   /-- Answer to `NavKind.audit`: request id and the file's constants. -/
   audit : Option (Nat × Array UIAuditDecl) := none
   -- E1b end
+  /-- E2b: answer to `NavKind.goalHover` (request id, hover). -/
+  goalHover : Option (Nat × Option UIGoalTermHover) := none
 deriving Inhabited
 
 /-- One open document (a tab). -/
@@ -387,6 +405,9 @@ structure State where
   /-- WP3-U4: the error lens (first line of a line's most severe diagnostic after its text);
   `IDEIL_ERROR_LENS=off` starts with it off, "View: Toggle Error Lens" flips it. -/
   errorLens : Bool := true
+  /-- E2b: where the box of the pending infoview goal hover hangs: infoview row (`render`
+  indexing) and cell column in the pane. -/
+  goalHoverAnchor? : Option (Nat × Nat) := none
   /-- WP3-U6: git marks (`Ideil/UI/Git.lean`, reducer `RunGit.lean`). -/
   git : GitState := {}
 deriving Inhabited
@@ -630,7 +651,8 @@ def queueNavAnswers (s : State) (u : EngineUpdate) : State :=
     (u.completions.map fun (i, c) => NavAnswer.completions i c).toArray ++
     (u.references.map fun (i, r) => NavAnswer.references i r).toArray ++
     (u.renameEdits.map fun (i, e) => NavAnswer.renameEdits i e).toArray ++
-    (u.symbols.map fun (i, x) => NavAnswer.symbols i x).toArray
+    (u.symbols.map fun (i, x) => NavAnswer.symbols i x).toArray ++
+    (u.goalHover.map fun (i, h) => NavAnswer.goalHover i h).toArray  -- E2b
   if a.isEmpty then s else { s with navInbox := s.navInbox ++ a }
 -- P7 end
 

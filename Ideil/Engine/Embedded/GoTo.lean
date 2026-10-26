@@ -142,13 +142,10 @@ def definitionTargets (pos : Pos) : RequestM (RequestTask (Array RawTarget)) := 
       | return #[]
     targetsOfInfo text snap.infoTree info
 
-/-- Definition targets at `pos`. Targets in another module are resolved to its
-source with `SrcPath.resolve? st.srcRoots`; when that fails the `Location` has
-`path := ""` and `module? := some M`. -/
-def definitionAt (st : State) (pos : Pos) : IO (Array Location) := do
-  let some ts ← runRequest st (fun _ => definitionTargets pos) (timeoutMs := st.goalTimeoutMs)
-    | return #[]
-  let some d ← st.doc.get | return #[]
+/-- Raw targets → `Location`s (deduplicated): this file's targets get `d.path`, others the
+module's source via `SrcPath.resolve? st.srcRoots` (`""` when not found). Shared by
+`definitionAt` and E2b's `hoverGoalTerm`. -/
+def resolveTargets (st : State) (d : DocState) (ts : Array RawTarget) : IO (Array Location) := do
   let mut out : Array Location := #[]
   for t in ts do
     let path ← match t.module? with
@@ -161,6 +158,15 @@ def definitionAt (st : State) (pos : Pos) : IO (Array Location) := do
                             isFallback := t.isFallback }
     unless out.contains loc do out := out.push loc
   return out
+
+/-- Definition targets at `pos`. Targets in another module are resolved to its
+source with `SrcPath.resolve? st.srcRoots`; when that fails the `Location` has
+`path := ""` and `module? := some M`. -/
+def definitionAt (st : State) (pos : Pos) : IO (Array Location) := do
+  let some ts ← runRequest st (fun _ => definitionTargets pos) (timeoutMs := st.goalTimeoutMs)
+    | return #[]
+  let some d ← st.doc.get | return #[]
+  resolveTargets st d ts
 
 /-! ## Finished snapshots -/
 

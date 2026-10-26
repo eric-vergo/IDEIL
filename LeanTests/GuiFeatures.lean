@@ -397,6 +397,27 @@ def run (check : Check) : IO Unit := do
     | some (.quickPick q) => q.title == State.findInFilesPrompt | _ => false
   check "find in files: Ctrl-Shift-F opens the quick pick (U5)" (isBox && flog.any fun l =>
     l.startsWith "run" && (l.splitOn "Find in Files").length > 1) s!"{repr fevs} {flog.filter (·.startsWith "run")}"
+  -- 19. WP3-E2b: coloured goal spans in the GUI frame and the stub's draw log (a run of its
+  -- own for `Nat` in the function colour); a hand over a goal span
+  let natSp : UISpan := { start := 0, stop := 3, kind := "const", name? := some "Nat" }
+  let eh : UIHyp := { names := #["n", "m"], type := "Nat", typeSpans := #[#[natSp]] }
+  let eg : UIGoals := { goals := #[{ type := "n = m", hyps := #[eh] }] }
+  let es0 := { stateOf "theorem t (n m : Nat) : n = m := by\n  sorry\n" 100 30 with isGui := true }.initTheme {}
+  let es := (es0.applyEngineUpdate { goals := some (eg, ⟨1, 2⟩) }).setShowGoals true
+  let el := layout es
+  let er := fr es
+  let ey := el.infoview.y + 3
+  let ex := el.infoview.x + 1 + 11
+  let fnFg := (es.theme.token .function).fg
+  check "E2b: Nat in the infoview frame in the function colour"
+    (((er.rowText ey).splitOn "n m : Nat").length == 2 && (er.get ey ex).ch == 'N' &&
+      (er.get ey ex).style.fg == fnFg) s!"{er.rowText ey}"
+  let elog ← logOf es
+  check "E2b: the GUI stub draws Nat as its own run"
+    (elog.any fun l => l.startsWith s!"run {ex} {ey} \"Nat\"")
+    s!"{elog.filter fun l => (l.splitOn "Nat").length > 1} {repr fnFg}"
+  check "E2b: pointing hand over a goal span" (shapeAt es ex ey == .pointingHand &&
+    shapeAt es (el.infoview.x + 3) ey == .default) ""
   IO.FS.removeDirAll tmp
 
 end GuiFeatures

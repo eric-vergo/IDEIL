@@ -1,0 +1,9 @@
+const Nat
+Type
+---
+The natural numbers, starting at zero.
+
+This type is special-cased by both the kernel and the compiler, and overridden with an efficient
+implementation. Both use a fast arbitrary-precision arithmetic library (usually
+[GMP](https://gmplib.org/)); at runtime, `Nat` values that are sufficiently small are unboxed.
+def $SYSROOT/src/lean/Init/Prelude.lean 1349:1-1371:25 sel 1357:11-1357:14 Init.Prelude

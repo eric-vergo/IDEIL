@@ -156,6 +156,10 @@ structure Theme where
   borderActive : Style := { fg := .rgb 0x37 0x94 0xFF }
   commandBar : Style := { fg := .rgb 0xCC 0xCC 0xCC, bg := .rgb 0x3C 0x3C 0x3C }
   accent : Style := { fg := .rgb 0x37 0x94 0xFF }
+  /-- E2b: `Goals accomplished ✓` in the infoview (slot `chrome.success`). -/
+  success : Style := { fg := .rgb 0x89 0xD1 0x85 }
+  /-- E2b: metavariables (`?m.5`) in goal text (slot `infoview.stale`). -/
+  infoStale : Style := { fg := Color.gray }
   /-- WP3-U6: git marks (tree suffix, gutter `▎`/`▔`): added / untracked, modified, deleted. -/
   gitAdded : Style := { fg := .rgb 0x81 0xB8 0x8B }
   gitModified : Style := { fg := .rgb 0xE2 0xC0 0x8D }
@@ -176,6 +180,7 @@ def dark16 : Theme where
   borderActive := { fg := Color.blue }  -- WP3-U9 (`ThemeSpec.extras16`)
   commandBar := { reverse := true }
   accent := { fg := Color.blue }
+  success := { fg := Color.green }  -- E2b (`ThemeSpec.extras16`)
   gitAdded := { fg := Color.green }  -- WP3-U6 (`ThemeSpec.extras16`)
   gitModified := { fg := Color.yellow }
   gitDeleted := { fg := .bright 1 }

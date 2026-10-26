@@ -3,6 +3,8 @@ import Ideil.Engine.Embedded.Status
 import Ideil.Kernel.Verify
 import Ideil.Engine.Protocol
 import Ideil.Engine.Embedded.Spans
+import Ideil.Engine.Embedded.GoalHover
+import Ideil.UI.EngineBridge
 
 /-!
 `ideil-engine-test`: unit tests of the embedded engine's pure helpers that need `Lean.*`
@@ -304,6 +306,67 @@ def ppSpansTests (r : IO.Ref Result) (env : Environment) : IO Unit := do
 
 end Spans
 
+-- E2b begin (hover inside goals)
+def goalHoverTests (r : IO.Ref Result) (env : Environment) : IO Unit := do
+  for part in [GoalPart.target, .hyp 3, .value 0] do
+    check r s!"GoalPart JSON round trip {repr part}"
+      ((fromJson? (toJson part) : Except String GoalPart).toOption == some part) (toJson part).compress
+  let rg : Range := ⟨⟨1, 0⟩, ⟨2, 3⟩⟩
+  let loc : Location := { path := "/x/Init/Prelude.lean", range := rg, selection := rg }
+  let loc := { loc with module? := some `Init.Prelude }
+  let h : GoalTermHover :=
+    { kind := "const", name? := some "Nat", typeText := "Type", doc? := some "d", defOf? := some loc }
+  check r "GoalTermHover JSON round trip" ((fromJson? (toJson h) : Except String GoalTermHover).toOption == some h)
+    (toJson h).compress
+  check r "Protocol: hoverGoalTerm request round trip"
+    (roundTrip (Ideil.Engine.Protocol.Req.hoverGoalTerm ⟨17, 23⟩ 0 (.hyp 1) 0 0 120))
+  check r "Protocol: goalHover response round trip" (roundTrip (Ideil.Engine.Protocol.Resp.goalHover (some h)))
+  let src := "∀ (n : Nat), Nat.succ n = n + 1"
+  match ← withBody env src fun b => do
+      let (s, spans) ← ppExprSpans b 120
+      let line := (s.splitOn "\n")[0]!
+      let colOf (k : SpanKind → Bool) : Option Nat := (spans[0]!.find? (k ·.kind)).map (·.start)
+      let cConst := colOf (· matches .const _)
+      let cLocal := colOf (· == .«local»)
+      let cOther := colOf (· == .other)
+      let hc ← cConst.mapM fun c => hoverInExpr b 120 0 c
+      let hl ← cLocal.mapM fun c => hoverInExpr b 120 0 c
+      let ho ← cOther.mapM fun c => hoverInExpr b 120 0 c
+      let hb ← hoverInExpr b 120 0 (line.length + 5)
+      return (s, hc, hl, ho, hb) with
+  | .error e => check r "hoverInExpr: elab" false e
+  | .ok (s, hc, hl, ho, hb) =>
+    match hc with
+    | some (some (hv, ts)) =>
+      check r "hoverInExpr: const kind/name" (hv.kind == "const" && hv.name? == some "Nat.succ") s!"{s} {repr hv}"
+      check r "hoverInExpr: const type" (hv.typeText == "Nat → Nat") hv.typeText
+      check r "hoverInExpr: const has a definition target" (ts.size == 1 && ts[0]!.module? == some `Init.Prelude)
+    | _ => check r "hoverInExpr: const hover" false s
+    match hl with
+    | some (some (hv, _)) =>
+      check r "hoverInExpr: local n : Nat" (hv.kind == "local" && hv.name? == some "n" && hv.typeText == "Nat")
+        s!"{s} {repr hv}"
+    | _ => check r "hoverInExpr: local hover" false s
+    check r "hoverInExpr: other is none" (ho matches some none) s
+    check r "hoverInExpr: past the line end is none" hb.isNone s
+
+/-- `uiGoalsOf` copies spans (kind words, constant names) and `accomplished`. -/
+def uiGoalsOfTests (r : IO.Ref Result) : IO Unit := do
+  let sp (a b : Nat) (k : SpanKind) : Span := { start := a, stop := b, kind := k }
+  let h1 : Hyp := { names := #["n", "m"], type := "Nat", typeSpans := #[#[sp 0 3 (.const `Nat)]] }
+  let h2 : Hyp := { h1 with names := #["k"], value? := some "n + 1" }
+  let h2 := { h2 with valueSpans := #[#[sp 0 1 .local, sp 4 5 .literal]] }
+  let g : Goal := { type := "n = m", hyps := #[h1, h2] }
+  let g := { g with typeSpans := #[#[sp 0 1 .local, sp 2 3 .other, sp 4 5 .local]] }
+  let u := Ideil.UI.EngineBridge.uiGoalsOf { goals := #[g] }
+  let ug := u.goals[0]!
+  check r "uiGoalsOf: target spans" (ug.typeSpans.map (·.map (·.kind)) == #[#["local", "other", "local"]])
+  check r "uiGoalsOf: const name" (ug.hyps[0]!.typeSpans == #[#[{ start := 0, stop := 3, kind := "const", name? := some "Nat" }]])
+  check r "uiGoalsOf: value spans" (ug.hyps[1]!.valueSpans.map (·.map (·.kind)) == #[#["local", "literal"]])
+  check r "uiGoalsOf: not accomplished" (!u.accomplished)
+  check r "uiGoalsOf: accomplished" (Ideil.UI.EngineBridge.uiGoalsOf { goals := #[], accomplished := true }).accomplished
+-- E2b end
+
 def main : IO UInt32 := do
   Lean.initSearchPath (← Lean.findSysroot)
   unsafe Lean.enableInitializersExecution
@@ -316,6 +379,8 @@ def main : IO UInt32 := do
   protocolTests r
   flattenTests r
   ppSpansTests r env
+  goalHoverTests r env
+  uiGoalsOfTests r
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

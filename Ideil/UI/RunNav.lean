@@ -1,5 +1,6 @@
 import Ideil.UI.RunCore
 import Ideil.UI.RunPanel
+import Ideil.UI.RunInfoview
 
 /-!
 # Engine-backed navigation (WP2-P7)
@@ -127,6 +128,23 @@ def gotoLocation (s : State) (l : UILocation) : State × Array Cmd :=
     if l.path == s.doc.path then ({ s.setCursorAt l.selection.1 with focus := .editor }, #[])
     else ({ s with focus := .editor }, #[.openFile l.path l.readOnly (some l.selection.1)])
 
+/-- E2b: a goal-term hover as the hover box shows it: `name : type` (bold), `(kind)` and where a
+constant is defined, then the docstring. -/
+def goalTermHoverText (h : UIGoalTermHover) : UIHover :=
+  let sig := match h.name? with
+    | some n => if h.typeText.isEmpty then n else s!"{n} : {h.typeText}"
+    | none => h.typeText
+  let defLine := match h.defOf? with
+    | some l =>
+      let file := if l.path.toString.isEmpty then (l.module?.getD "?") ++ " (source not found)"
+        else s!"{(l.path.fileName).getD l.path.toString}:{l.selection.1.line + 1}"
+      s!"({h.kind}) defined in {file}{match l.module? with | some m => s!" ({m})" | none => ""}"
+    | none => s!"({h.kind})"
+  let doc := match h.doc? with
+    | some d => if d.trimAscii.isEmpty then defLine else defLine ++ "\n" ++ d.trimAscii.toString
+    | none => defLine
+  { signature := sig, doc }
+
 /-- Handle one engine answer (dropped when it is not for the latest request). -/
 def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
   let req := s.navReq?
@@ -185,6 +203,21 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
       let (s', cs) := s.edit (fun b => let b' := applyTextEdits b es; b'.setCursor (b'.clamp cur)) .other
       let n := es.size
       ({ s' with message := s!"Renamed {n} occurrence{if n == 1 then "" else "s"}" }, cs)
+  | .goalHover id h =>  -- E2b
+    if !latest id then (s, #[]) else
+    let jump := match req with
+      | some { kind := .goalHover _ _ _ _ j, .. } => j
+      | _ => false
+    match h with
+    | none => (if auto then s else { s with message := "No hover information" }, #[])
+    | some h =>
+      if jump then
+        match h.defOf? with
+        | some l => s.gotoLocation l
+        | none => ({ s with message := s!"No definition for {h.name?.getD h.kind}" }, #[])
+      else
+        let hs := Hover.ofAnswer (goalTermHoverText h) s.buf.cur auto
+        ({ s with hover? := some { hs with infoAt? := s.goalHoverAnchor? } }, #[])
   | .symbols id ss =>
     if !latest id then (s, #[]) else
     match s.overlay with
@@ -255,6 +288,8 @@ def navTick (s : State) : State × Array Cmd := Id.run do
       if let some p := s.bufPosAt c r then
         if Completion.isIdChar ((s.buf.getLine p.line).toList.getD p.col ' ') then
           s := s.navRequest .hover p (auto := true)
+      else if let some (i, c0, _, ref) := RunInfoview.spanUnder s c r then  -- E2b
+        s := RunInfoview.requestGoalHover s i c0 ref (auto := true)
   return (s, cmds)
 
 /-! ## Keys -/

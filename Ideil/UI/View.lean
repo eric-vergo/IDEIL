@@ -455,6 +455,20 @@ def cellOf (s : State) (l : Layout) (p : Pos) : Option (Nat × Nat) :=
 
 /-- The hover box's rectangle (empty when its anchor is not visible). -/
 def hoverRect (s : State) (l : Layout) (h : HoverState) : Rect :=
+  match h.infoAt? with
+  | some (i, c) =>
+    -- E2b: a goal-term hover hangs from its infoview row (hidden when the row scrolled away),
+    -- inside the infoview and the text area to its left
+    let rc := l.infoview
+    if rc.isEmpty || rc.h < 2 then {} else
+    let st := s.infoState
+    let first := 1 + min st.scroll (st.maxScroll s.infoWidth (rc.h - 1))
+    if i < first || i ≥ first + (rc.h - 1) then {} else
+    let y := rc.y + 1 + (i - first)
+    let left := min l.text.x rc.x
+    let area : Rect := ⟨left, rc.y, rc.x + rc.w - left, rc.h⟩
+    Hover.place area (rc.x + 1 + c) y (Hover.boxWidth h.lines) (max h.lines.size 1)
+  | none =>
   match cellOf s l h.anchor with
   | some (x, y) => Hover.place l.text x y (Hover.boxWidth h.lines) (max h.lines.size 1)
   | none => {}
@@ -702,7 +716,10 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
   if s.overlay.isNone then
     if let some h := s.hover? then
       let r := hoverRect s l h
-      if !r.isEmpty then out := out.push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
+      -- E2b: a goal-term hover can cross the infoview border: clip the pane lines under it
+      if !r.isEmpty then
+        out := (if h.infoAt?.isSome then clipDecos out r else out).push
+          (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
     if let some c := s.completion? then
       let r := completionRect s l c
       if !r.isEmpty then out := out.push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
