@@ -3339,6 +3339,8 @@ end ChromeT
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   Ideil.Project.Config.disabled.set true  -- WP3-U9: never the user's ~/.config/ideil/config
+  Ideil.Project.Tree.recentDisabled.set true  -- F (QA6-506): nor its recent list
+  Ideil.Project.ThemeFile.disabled.set true  -- F (QA6-506): nor its theme.conf
   let s0 : State := {}
   -- typing, newline, backspace, delete
   let s := typeStr s0 "héllo"

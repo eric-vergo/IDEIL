@@ -593,7 +593,7 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   let errorLens := (← IO.getEnv "IDEIL_ERROR_LENS") != some "off"  -- WP3-U4
   let git : GitState := { enabled := (← IO.getEnv "IDEIL_GIT") != some "off" }  -- WP3-U6
   -- F-4 (QA6-413): a theme file with bad lines says so once
-  let bad? ← Ideil.Project.ThemeFile.badLinesReport (← IO.getEnv "IDEIL_THEME") (← IO.getEnv "HOME")
+  let bad? ← Ideil.Project.ThemeFile.badLinesReport (← Ideil.Project.ThemeFile.themeEnv) (← IO.getEnv "HOME")
   if let some m := bad? then message := if message.isEmpty then m else s!"{message}  ({m})"
   return ({ docs, cols, rows, message, tree := FileTree.ofRoot root cwd, recent, themeStart?, themeCustom?, errorLens, git } : State).withConfig (← Ideil.Project.Config.load)  -- WP3-U9
     |>.ensureVisible.initTheme {}

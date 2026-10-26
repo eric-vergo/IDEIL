@@ -47,11 +47,13 @@ declaration clears its mark until the next status; only the first 400 lines are 
 def declAt (ds : UIDeclStatuses) (b : Buffer) (line : Nat) : Option UIDeclStatus := do
   let n := b.lineCount
   let d ← ds.atLine n line (b.getLine line)
-  let len := min (d.stop.line - d.start.line) 400
+  -- F (QA6-501): `line` is the keyword line (`d.sel`), so the lines below it are compared with
+  -- `d.sel.line + k` (not `d.start.line + k`: `start` is a docstring / attribute line above)
+  let len := min (d.stop.line - d.sel.line) 400
   for k in [1:len + 1] do
     let l := line + k
     if l ≥ n then break
-    if StaleLines.index? ds.text n l (b.getLine l) != some (d.start.line + k) then none
+    if StaleLines.index? ds.text n l (b.getLine l) != some (d.sel.line + k) then none
   return d
 
 /-- The mark of buffer line `line` of the active document. -/
