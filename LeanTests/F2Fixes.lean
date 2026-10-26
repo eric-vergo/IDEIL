@@ -142,6 +142,16 @@ def run (check : Check) : IO Unit := do
       | some (.quickPick q) => ((q.selected?).map PickItem.label).getD "-"
       | _ => "no pick"
     check "breadcrumb symbol pick selects the current symbol (QA6-222)" (selLabel == "slow_one") selLabel
+  -- QA6-218: OUTLINE and `[ Restart File ]` without an engine
+  let roBase : State := { iv0 with prefs := { iv0.prefs with sidebar := true, infoview := true }, engineLabel := "supervised ✓" }
+  let ro := roBase.modifyDoc fun d => { d with readOnly := true }
+  let ext := { roBase with engineLabel := "external ✓" }
+  let scrText (s : State) : String := "\n".intercalate ((List.range 40).map (render s 140 40).rowText)
+  let has (s : State) (t : String) : Bool := ((scrText s).splitOn t).length > 1
+  check "OUTLINE on read-only / external tabs: symbols unavailable (QA6-218)"
+    (has ro "(symbols unavailable)" && has ext "(symbols unavailable)" && has roBase "(no symbols yet)") s!"{has ro "(symbols unavailable)"} {has ext "(symbols unavailable)"} {has roBase "(no symbols yet)"} {has roBase "OUTLINE"}"
+  check "no [ Restart File ] on a read-only tab (QA6-218)"
+    (!has ro "[ Restart File ]" && has roBase "[ Restart File ]") ""
   -- QA6-206: the dead key Alt-` leaves pending is undone on the next character
   let ag : Event := .key (.char '`') { alt := true }
   let ch (c : Char) : Event := .key (.char c) {}

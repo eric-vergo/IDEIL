@@ -512,7 +512,10 @@ where
     let body := rc.h - 1
     let ss := s.cur.symbols
     if ss.isEmpty then
-      if body > 0 then scr := scr.putStr (rc.y + 1) rc.x "   (no symbols yet)" { th.dim with bg := th.sidebarBg } inner
+      -- F-2 (QA6-218): read-only tabs and the external engine never answer with symbols
+      let none := s.readOnly || s.engineLabel.startsWith "external" || s.engineLabel.startsWith "engine: off"
+      let msg := if none then "   (symbols unavailable)" else "   (no symbols yet)"
+      if body > 0 then scr := scr.putStr (rc.y + 1) rc.x msg { th.dim with bg := th.sidebarBg } inner
       return scr
     let cur := Chrome.currentSymbol? s
     let sc := Chrome.outlineScroll s body

@@ -181,6 +181,8 @@ structure InfoviewState where
   /-- WP3-U8: the chrome's buttons are shown (`State.infoState` copies
   `prefs.chrome.infoButtons`), the file name for the title. -/
   buttons : Bool := false
+  /-- F-2 (QA6-218): the `[ Restart File ]` row (not on a read-only tab: no engine there). -/
+  restart : Bool := true
   file : String := ""
   /-- WP3-U8: `‖`: no goal requests while paused (the shown goals stay). -/
   paused : Bool := false
@@ -402,7 +404,7 @@ def lines (st : InfoviewState) (th : Theme) : Array Line := Id.run do
           (severityWord d.severity ++ ":", severityStyle th d.severity), (" " ++ first, {})] with
           target := some d.start }
   -- WP3-U8: the restart button
-  if st.buttons then
+  if st.buttons && st.restart then
     out := out.push (ln #[("", {})])
     out := out.push (ln #[(" ", {}), ("[ Restart File ]", th.accent)] {} (some .restart))
   return out
