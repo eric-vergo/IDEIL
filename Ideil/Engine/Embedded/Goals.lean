@@ -1,6 +1,7 @@
 import Lean
 import Lean.Server.FileWorker.RequestHandling
 import Ideil.Engine.Embedded.Requests
+import Ideil.Engine.Embedded.Spans
 
 /-!
 # Embedded engine: structured goals
@@ -17,12 +18,17 @@ namespace Ideil.Engine.Embedded
 
 open Lean Lean.Meta Lean.Server
 
+/-- `e` printed at `width`, with its spans when `spans` (E2a; otherwise `#[]`). -/
+def ppAt (width : Nat) (spans : Bool) (e : Expr) : MetaM (String × Array (Array Span)) := do
+  if spans then ppExprSpans e width else return ((← ppExpr e).pretty width, #[])
+
 /-- The value of a `let` hypothesis, or `⋯` when the pp options hide it. -/
-def ppLetValue (width : Nat) (tactic : Bool) (val : Expr) : MetaM String := do
+def ppLetValue (width : Nat) (tactic : Bool) (val : Expr) (spans := false) :
+    MetaM (String × Array (Array Span)) := do
   if ← ppGoal.shouldShowLetValue tactic val then
-    return (← ppExpr val).pretty width
+    ppAt width spans val
   else
-    return "⋯"
+    return ("⋯", if spans then #[#[]] else #[])
 
 /-- Prints goal `mvarId` at `width`. `ctx₀?` is the (name-sanitised) local
 context of the corresponding goal on the other side of the tactic (`none`: no
@@ -30,9 +36,10 @@ counterpart, or a term goal; then no hypothesis is marked). With `useAfter` a
 bundle is `isInserted` when one of its fvars is neither in `ctx₀` nor shares
 its user name with a hypothesis there (same name = mutated, e.g. `rw at`, not
 marked); without `useAfter` such a bundle is `isRemoved`. Like
-`Lean.Widget.diffHypothesesBundle`. -/
+`Lean.Widget.diffHypothesesBundle`. With `spans` (E2a) the strings come from `ppExprSpans`
+(identical text) and `typeSpans`/`valueSpans` are filled. -/
 def goalToPlain (width : Nat) (ctx₀? : Option LocalContext) (useAfter : Bool)
-    (mvarId : MVarId) : MetaM Goal := do
+    (mvarId : MVarId) (spans : Bool := false) : MetaM Goal := do
   let ppAuxDecls := pp.auxDecls.get (← getOptions)
   let ppImplDetailHyps := pp.implementationDetailHyps.get (← getOptions)
   Widget.withGoalCtx mvarId fun lctx mvarDecl => do
@@ -43,10 +50,14 @@ def goalToPlain (width : Nat) (ctx₀? : Option LocalContext) (useAfter : Bool)
         | none => false
         | some ctx₀ => ids.any fun (n, fv) =>
           !ctx₀.contains fv && (ctx₀.findFromUserName? (.mkSimple n)).isNone
+      let (typeStr, typeSpans) ← ppAt width spans type
+      let v? ← value?.mapM (ppLetValue width tactic (spans := spans))
       return {
         names := ids.map Prod.fst
-        type := (← ppExpr type).pretty width
-        value? := ← value?.mapM (ppLetValue width tactic)
+        type := typeStr
+        value? := v?.map (·.1)
+        typeSpans
+        valueSpans := (v?.map (·.2)).getD #[]
         isInstance := (← isClass? type).isSome
         isInserted := useAfter && changed
         isRemoved := !useAfter && changed }
@@ -87,14 +98,17 @@ def goalToPlain (width : Nat) (ctx₀? : Option LocalContext) (useAfter : Bool)
     let userName? := match mvarDecl.userName with
       | Name.anonymous => none
       | name => some <| toString name.eraseMacroScopes
+    let (type, typeSpans) ← ppAt width spans goalTp
     return {
       userName?
       hyps
-      type := (← ppExpr goalTp).pretty width
+      type
+      typeSpans
       goalPrefix := getGoalPrefix mvarDecl }
 
 /-- Tactic goals at `hoverPos`: outer `none` = timeout, inner `none` = no tactic there. -/
-def tacticGoalsStructured (d : DocState) (hoverPos : String.Pos.Raw) (width timeoutMs : Nat) :
+def tacticGoalsStructured (d : DocState) (hoverPos : String.Pos.Raw) (width timeoutMs : Nat)
+    (spans : Bool := false) :
     IO (Option (Option StructuredGoals)) := do
   let doc ← toEditableDocument d
   let some rs? ← waitTimeout (FileWorker.findGoalsAt? doc hoverPos).task timeoutMs
@@ -119,18 +133,19 @@ def tacticGoalsStructured (d : DocState) (hoverPos : String.Pos.Raw) (width time
           goals₀.find? fun g₀ => if useAfter then isParent g₀ g₁ else isParent g₁ g₀
         match g₀? with
         | none =>
-          let goal ← goalToPlain width none useAfter g₁
+          let goal ← goalToPlain width none useAfter g₁ spans
           return { goal with isInserted := useAfter, isRemoved := !useAfter }
         | some g₀ =>
           let ctx₀? ← match mctx₀.findDecl? g₀ with
             | some md₀ => pure (some (md₀.lctx.sanitizeNames.run' { options := (← getOptions) }))
             | none => pure none
-          goalToPlain width ctx₀? useAfter g₁
+          goalToPlain width ctx₀? useAfter g₁ spans
     out := out ++ goals
   return some (some { goals := out })
 
 /-- The expected type of the term at `hoverPos` (mirrors `getInteractiveTermGoal`). -/
-def termGoalStructured (d : DocState) (hoverPos : String.Pos.Raw) (width timeoutMs : Nat) :
+def termGoalStructured (d : DocState) (hoverPos : String.Pos.Raw) (width timeoutMs : Nat)
+    (spans : Bool := false) :
     IO (Option StructuredGoals) := do
   let text := d.dmeta.text
   let t := Language.Lean.findInfoTreeAtPos d.snap text hoverPos (includeStop := true)
@@ -142,7 +157,7 @@ def termGoalStructured (d : DocState) (hoverPos : String.Pos.Raw) (width timeout
   -- for binders, hide the last hypothesis (the binder itself)
   let lctx' := if ti.isBinder then i.lctx.pop else i.lctx
   let g ← ci.runMetaM lctx' do
-    goalToPlain width none false (← Meta.mkFreshExprMVar ty).mvarId!
+    goalToPlain width none false (← Meta.mkFreshExprMVar ty).mvarId! spans
   let termRange? := i.range?.map fun r => (⟨Pos.ofUtf8 text r.start, Pos.ofUtf8 text r.stop⟩ : Range)
   return some { goals := #[g], isTermGoal := true, termRange? }
 
@@ -157,16 +172,17 @@ def markAccomplished (st : State) (d : DocState) (pos : Pos) (g : StructuredGoal
     s.tag? == some .goalsAccomplished && s.range.containsPos pos
   return { g with accomplished }
 
-def goalsStructuredAt (st : State) (pos : Pos) (width : Nat) : IO (Option StructuredGoals) := do
+def goalsStructuredAt (st : State) (pos : Pos) (width : Nat) (spans : Bool := false) :
+    IO (Option StructuredGoals) := do
   -- make sure the latest `update` has reached the processor
   let _ ← waitTimeout (← st.lastRun.get) st.goalTimeoutMs
   let some d ← st.doc.get | return none
   let hoverPos := pos.toUtf8 d.dmeta.text
   try
-    match ← tacticGoalsStructured d hoverPos width st.goalTimeoutMs with
+    match ← tacticGoalsStructured d hoverPos width st.goalTimeoutMs spans with
     | some (some g) => return some (← markAccomplished st d pos g)
     | some none =>
-      let some g ← termGoalStructured d hoverPos width st.goalTimeoutMs | return none
+      let some g ← termGoalStructured d hoverPos width st.goalTimeoutMs spans | return none
       return some (← markAccomplished st d pos g)
     | none => return none
   catch e =>

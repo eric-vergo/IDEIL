@@ -1,0 +1,5 @@
+expected type: 15:57-15:73
+a b : Nat
+  @0: 0-3 const(Nat)
+⊢ a + b = b + a
+  @0: 0-1 local 2-3 other 4-5 local 6-7 other 8-9 local 10-11 other 12-13 local

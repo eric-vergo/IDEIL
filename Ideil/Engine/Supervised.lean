@@ -399,8 +399,8 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
       match ← call st (.renameAt pos newName) q with
       | some (.edits es) => return es
       | _ => return none
-    goalsStructuredAt := fun pos width => do
-      match ← call st (.goalsStructuredAt pos width false) q with
+    goalsStructuredAt := fun pos width spans => do
+      match ← call st (.goalsStructuredAt pos width spans) q with
       | some (.structured g) => return g
       | _ => return none
     declStatus := do

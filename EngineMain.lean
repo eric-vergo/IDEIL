@@ -10,7 +10,7 @@ import Ideil.Engine.Embedded.Status
     ideil-engine [--engine embedded|external] [--timeout MS] --diags FILE
     ideil-engine [--engine embedded|external] [--timeout MS] --goals L:C FILE
     ideil-engine [--engine embedded|external] [--timeout MS] --hover L:C FILE
-    ideil-engine [--engine embedded|external] [--timeout MS] --goals-structured L:C FILE [--width W]
+    ideil-engine [--engine embedded|external] [--timeout MS] --goals-structured L:C FILE [--width W] [--spans]
     ideil-engine [--engine embedded|external] [--timeout MS] --def L:C FILE
     ideil-engine [--engine embedded|external] [--timeout MS] --refs L:C FILE
     ideil-engine [--engine embedded|external] [--timeout MS] --rename L:C NEW FILE
@@ -51,6 +51,9 @@ line and the docstring lines (or `none`). `--goals-structured` prints, per goal,
 new in / gone after the tactic; goals are separated by `---`, term goals start
 with an `expected type: L:C-L:C` line; an `accomplished` line follows when there are no
 goals and the enclosing declaration carries Lean's `goalsAccomplished` (E1).
+With `--spans` (E2a) every hypothesis/target line is followed by one indented
+`  @<k>: s-e kind[(name)] …` line per printed line `k` of the type (`@v<k>:` for a
+`let` value); `k`, `s`, `e` are 0-based codepoints into the type text, `[s, e)`.
 
 `--def` prints one line per target, `<path> L:C-L:C sel L:C-L:C [module] [fallback]`
 (the module when the target is in another file; `fallback` for the elaborator
@@ -93,6 +96,7 @@ structure Args where
   hover? : Option Pos := none
   goals2? : Option Pos := none
   width : Nat := 120
+  spans : Bool := false  -- E2a
   def? : Option Pos := none
   refs? : Option Pos := none
   rename? : Option (Pos × String) := none
@@ -108,7 +112,7 @@ structure Args where
 
 def usage : String :=
   "usage: ideil-engine [--engine embedded|supervised|external] [--timeout MS] [--verbose] \
-   (--diags FILE | --goals L:C FILE | --hover L:C FILE | --goals-structured L:C FILE [--width W] | \
+   (--diags FILE | --goals L:C FILE | --hover L:C FILE | --goals-structured L:C FILE [--width W] [--spans] | \
    --def L:C FILE | --refs L:C FILE | --rename L:C NEW FILE | --symbols FILE | --tokens FILE | --complete L:C FILE [--top N] | --decl-status FILE | --audit FILE | --scenario FILE | --check FILE | --kernel-check FILE | --header-cycles N FILE) \
    [--checker con-leche|leanchecker]"
 
@@ -180,6 +184,7 @@ partial def parseArgs (a : Args) : List String → Except String Args
     match n.toNat? with
     | some k => parseArgs { a with top := k } rest
     | none => .error s!"bad --top '{n}'"
+  | "--spans" :: rest => parseArgs { a with spans := true } rest  -- E2a
   | "--width" :: w :: rest =>
     match w.toNat? with
     | some n => if n ≥ 10 then parseArgs { a with width := n } rest else .error s!"bad width '{w}'"
@@ -201,7 +206,23 @@ def fmtHover (h : HoverInfo) : String :=
 def marks (ins rem : Bool) : String :=
   if ins then "[+] " else if rem then "[-] " else ""
 
-def fmtGoal (g : Goal) : String := Id.run do
+/-- E2a: `kind[(name)]`. -/
+def fmtSpanKind : SpanKind → String
+  | .const n => s!"const({n})"
+  | .local => "local"
+  | .keyword => "keyword"
+  | .sort => "sort"
+  | .literal => "literal"
+  | .mvar => "mvar"
+  | .other => "other"
+
+/-- E2a: one `  @<k>: s-e kind …` line per printed line (`pre` = `""` for types, `"v"` for
+values); `k`, `s`, `e` are 0-based codepoints into the type/value string, `[s, e)`. -/
+def fmtSpans (pre : String) (lines : Array (Array Span)) : Array String :=
+  lines.mapIdx fun k sps =>
+    s!"  @{pre}{k}:" ++ String.join (sps.toList.map fun sp => s!" {sp.start}-{sp.stop} {fmtSpanKind sp.kind}")
+
+def fmtGoal (g : Goal) (spans := false) : String := Id.run do
   let mut ls : Array String := #[]
   if let some n := g.userName? then ls := ls.push s!"case {n}"
   for h in g.hyps do
@@ -209,11 +230,14 @@ def fmtGoal (g : Goal) : String := Id.run do
     let v := match h.value? with | some v => s!" := {v}" | none => ""
     let inst := if h.isInstance then " [inst]" else ""
     ls := ls.push s!"{marks h.isInserted h.isRemoved}{names} : {h.type}{v}{inst}"
+    if spans then ls := ls ++ fmtSpans "" h.typeSpans ++ fmtSpans "v" h.valueSpans
   ls := ls.push s!"{marks g.isInserted g.isRemoved}{g.goalPrefix}{g.type}"
+  if spans then ls := ls ++ fmtSpans "" g.typeSpans
   return "\n".intercalate ls.toList
 
-def fmtStructuredGoals (gs : StructuredGoals) : String :=
-  let body := if gs.goals.isEmpty then "no goals" else "\n---\n".intercalate (gs.goals.map fmtGoal).toList
+def fmtStructuredGoals (gs : StructuredGoals) (spans := false) : String :=
+  let body := if gs.goals.isEmpty then "no goals" else
+    "\n---\n".intercalate (gs.goals.map (fmtGoal · spans)).toList
   let body := if gs.accomplished then body ++ "\naccomplished" else body
   if gs.isTermGoal then
     let r := match gs.termRange? with | some r => s!" {fmtRange r}" | none => ""
@@ -449,9 +473,9 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
     | none => IO.println "none"
     | some h => IO.println (fmtHover h)
   if let some pos := a.goals2? then
-    match ← eng.goalsStructuredAt pos a.width with
+    match ← eng.goalsStructuredAt pos a.width a.spans with
     | none => IO.println "none"
-    | some gs => IO.println (fmtStructuredGoals gs)
+    | some gs => IO.println (fmtStructuredGoals gs a.spans)
   if let some pos := a.def? then
     let sys ← Lean.findSysroot
     let dir ← Ideil.Project.fileDir file
