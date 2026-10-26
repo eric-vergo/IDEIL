@@ -23,6 +23,7 @@ where noted.
 | `type <text>` | text with `<Name>` tokens: `type def a<Enter>b<C-s>` |
 | `key <Name> [<Name>...]` | named keys without brackets: `key C-z C-z Up` |
 | `raw <bytes>` | raw bytes, escapes decoded |
+| `click <col> <row> [left\|right]` | a mouse click (SGR 1006 press + release) on the 1-based cell; default `left` (WP3-U2) |
 | `paste <text>` | bracketed paste, escapes decoded |
 | `expect <regex>` / `expect_not <regex>` | wait until the whole screen matches / stops matching (Python `re`) |
 | `expect_row <n> <regex>` | wait until row n (negative = from the bottom, -1 = status bar) matches; trailing blanks stripped, so `$` works |

@@ -1453,6 +1453,121 @@ def e1bTests (r : IO.Ref Result) : IO Unit := do
   check r "update: audit answer lands in the state" (s4.cur.audit == some (7, #[au]))
   check r "update: audit kept by later updates" ((s4.applyEngineUpdate { path := some "a.lean", progressLine := some (some 1) }).cur.audit == some (7, #[au]))
 
+/-! WP3-U2: context menus (`Ideil/UI/ContextMenu.lean`, `Ideil/UI/RunMenu.lean`). -/
+namespace ContextMenuTests
+
+def titles (items : Array MenuItem) : List String := items.toList.map (·.title)
+
+def menu? (s : State) : Option ContextMenu :=
+  match s.overlay with | some (.contextMenu m) => some m | _ => none
+
+def rpress (s : State) (col row : Nat) : State × Array Cmd :=
+  update s (.mouse { kind := .press, button := .right, col, row })
+
+def run (r : IO.Ref Result) : IO Unit := do
+  -- items per context
+  check r "U2 text items: selection, identifier, writable" (titles (ContextMenu.forText true true false true) ==
+    ["Cut", "Copy", "Paste", "Go to Definition", "Show Hover", "Find All References", "Rename Symbol",
+     "Toggle Line Comment", "Select All"])
+  check r "U2 text items: no selection, no identifier, writable" (titles (ContextMenu.forText false false false true) ==
+    ["Paste", "Toggle Line Comment", "Select All"])
+  check r "U2 text items: read-only with a selection and an identifier"
+    (titles (ContextMenu.forText true true false false) ==
+      ["Copy", "Go to Definition", "Show Hover", "Find All References", "Select All"])
+  check r "U2 text items: keys from the key map (TUI)"
+    (((ContextMenu.forText true true false true).find? (·.title == "Copy")).map (·.keys) == some "Ctrl-C" &&
+     ((ContextMenu.forText true true false true).find? (·.title == "Go to Definition")).map (·.keys) == some "F12")
+  check r "U2 tree items" (titles (ContextMenu.forTree "/w/a.lean" false) ==
+    ["Open", "Reveal in Sidebar", "Copy Path", "Refresh"] &&
+    (ContextMenu.forTree "/w/a.lean" false)[2]!.action == .copyPath "/w/a.lean")
+  check r "U2 tab items" (titles (ContextMenu.forTab 2 false) == ["Close", "Close Others", "Save"] &&
+    (ContextMenu.forTab 2 false)[1]!.action == .closeOthers 2 && (ContextMenu.forTab 0 true)[0]!.keys == "Ctrl-W")
+  check r "U2 panel and infoview items" (titles (ContextMenu.forPanel (some 3)) == ["Jump", "Hide Panel"] &&
+    titles (ContextMenu.forPanel none) == ["Hide Panel"] && (ContextMenu.forInfoview).size == 2)
+  check r "U2 Shift-F10 is bound" (KeyMap.lookup .editor (.key (.fn 10) { shift := true }) == some .contextMenu &&
+    KeyMap.lookup .editor (.key (.fn 10) {}) == some .problems)
+  -- a right press on an identifier moves the cursor there and offers the navigation commands
+  let s0 := State.ofDoc { buf := Buffer.ofLines #["def foo := 1", "-- foo bar", "foo"] } 100 30
+  let x0 := (layout s0).text.x
+  let (o1, c1) := rpress s0 (x0 + 2) 2
+  let m1 := menu? o1
+  check r "U2 right press outside the selection moves the cursor" (o1.buf.cur == ⟨2, 2⟩ && o1.anchor.isNone &&
+    c1.isEmpty && o1.drag.isNone)
+  check r "U2 identifier menu" ((m1.map (titles ·.items)) == some
+    ["Paste", "Go to Definition", "Show Hover", "Find All References", "Rename Symbol", "Toggle Line Comment",
+     "Select All"] && (m1.map (·.«from»)) == some .text && (m1.map (·.rect.y)) == some 3)
+  -- in a comment: no identifier commands
+  let (oc, _) := rpress s0 (x0 + 4) 1
+  check r "U2 no identifier commands in a comment" ((menu? oc).map (titles ·.items) ==
+    some ["Paste", "Toggle Line Comment", "Select All"] && oc.buf.cur == ⟨1, 4⟩)
+  -- Esc closes; another key closes and still acts
+  let (e1, _) := updateKey o1 .esc
+  check r "U2 Esc closes the menu" (e1.overlay.isNone && e1.buf.lines == s0.buf.lines)
+  let (k1, kc) := updateKey o1 (.char 'x')
+  check r "U2 another key closes the menu and acts" (k1.overlay.isNone && k1.buf.getLine 2 == "foxo" &&
+    kc.contains .docChanged)
+  let (d1, _) := updateKey o1 .down
+  check r "U2 Down moves the selection" ((menu? d1).map (·.sel) == some 1)
+  -- a right press inside the selection keeps it (anchor and cursor)
+  let sSel := (s0.setBuf (s0.buf.setCursor ⟨0, 7⟩)).setAnchor (some ⟨0, 4⟩)
+  let (i1, _) := rpress sSel (x0 + 5) 0
+  check r "U2 right press inside the selection keeps the anchor" (i1.anchor == some ⟨0, 4⟩ && i1.buf.cur == ⟨0, 7⟩ &&
+    ((menu? i1).map fun m => (titles m.items).take 2) == some ["Cut", "Copy"])
+  -- Enter on Copy: the selection goes to the clipboard
+  let (i2, _) := updateKey i1 .down
+  let (i3, ic) := updateKey i2 .enter
+  check r "U2 Enter on Copy copies" (i3.overlay.isNone && i3.clipboard == "foo" && ic.contains (.setClipboard "foo"))
+  -- outside the selection: the cursor moves, the selection goes
+  let (i4, _) := rpress sSel (x0 + 1) 2
+  check r "U2 right press outside the selection clears it" (i4.anchor.isNone && i4.buf.cur == ⟨2, 1⟩)
+  -- a left press on a row runs it; a press outside closes the menu and acts as usual
+  let some m1' := m1 | check r "U2 menu opened" false; return
+  let selAllRow := m1'.rect.y + 6
+  let (l1, _) := update o1 (.mouse { kind := .press, button := .left, col := m1'.rect.x + 1, row := selAllRow })
+  check r "U2 left press on a row runs it (Select All)" (l1.overlay.isNone && l1.anchor == some ⟨0, 0⟩)
+  let (l2, _) := update o1 (.mouse { kind := .press, button := .left, col := x0 + 1, row := 0 })
+  check r "U2 press outside closes and places the cursor" (l2.overlay.isNone && l2.buf.cur == ⟨0, 1⟩)
+  let (l3, _) := update o1 (.mouse { kind := .drag, button := .none, col := m1'.rect.x + 1, row := m1'.rect.y + 2 })
+  check r "U2 motion over the menu moves the selection" ((menu? l3).map (·.sel) == some 2)
+  let (l4, _) := update o1 (.mouse { kind := .release, button := .right, col := x0 + 2, row := 2 })
+  check r "U2 the release of the opening press keeps the menu" ((menu? l4).isSome)
+  -- Shift-F10 opens at the cursor cell
+  let (f1, _) := update (s0.setBuf (s0.buf.setCursor ⟨2, 1⟩)) (.key (.fn 10) { shift := true })
+  check r "U2 Shift-F10 opens at the cursor" ((menu? f1).map (·.rect.y) == some 3 &&
+    (menu? f1).map (·.rect.x) == some (x0 + 1))
+  -- read-only: no Cut / Paste / Rename / comment
+  let sRo := State.ofDoc { buf := Buffer.ofLines #["foo"], readOnly := true } 100 30
+  let (ro, _) := rpress sRo (x0 + 1) 0
+  check r "U2 read-only text menu" ((menu? ro).map (titles ·.items) ==
+    some ["Go to Definition", "Show Hover", "Find All References", "Select All"])
+  -- tabs: Close Others leaves one tab
+  let dA : EditorDoc := { buf := Buffer.ofLines #["a"], doc := { path := "/w/a.lean" } }
+  let dB : EditorDoc := { buf := Buffer.ofLines #["b"], doc := { path := "/w/b.lean" } }
+  let dC : EditorDoc := { buf := Buffer.ofLines #["c"], doc := { path := "/w/c.lean" } }
+  let sT : State := { docs := #[dA, dB, dC], cols := 100, rows := 30 }
+  let (t1, _) := rpress sT 18 0
+  check r "U2 right press on a tab" ((menu? t1).map (titles ·.items) == some ["Close", "Close Others", "Save"] &&
+    (menu? t1).map (·.«from») == some .tabBar)
+  let (t2, _) := updateKey t1 .down
+  let (t3, tc) := updateKey t2 .enter
+  check r "U2 Close Others leaves one tab" (t3.docs.size == 1 && t3.doc.path == "/w/c.lean" && t3.active == 0 &&
+    tc.contains .docSwitched)
+  let dBd : EditorDoc := { dB with doc := { dB.doc with dirty := true } }
+  let (t4, _) := Command.closeOtherTabs.run { sT with docs := #[dA, dBd, dC] }
+  check r "U2 Close Other Tabs keeps a dirty tab" (t4.docs.size == 2 && t4.doc.path == "/w/a.lean" &&
+    (t4.message.splitOn "unsaved").length == 2)
+  -- Copy Path puts the path on the clipboard
+  let (p1, pc) := Command.copyPath.run { sT with active := 1 }
+  check r "U2 Copy Path" (p1.clipboard == "/w/b.lean" && pc.contains (.setClipboard "/w/b.lean"))
+  -- the menu draws in the popup style with the keys on the right
+  let row3 := (render o1 100 30).rowText 3
+  check r "U2 menu drawn below the clicked row" ((row3.splitOn " Paste").length == 2 && (row3.splitOn "Ctrl-V").length == 2)
+  -- the palette lists the new commands
+  check r "U2 commands in Command.all" (Command.all.contains .contextMenu && Command.all.contains .closeOtherTabs &&
+    Command.all.contains .copyPath)
+
+end ContextMenuTests
+
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   let s0 : State := {}
@@ -1830,6 +1945,7 @@ def main : IO UInt32 := do
   p2bTests r
   InfoviewTests.run r
   InfoviewMouseTests.run r
+  ContextMenuTests.run r  -- WP3-U2
   p6Tests r
   p7Tests r
   f1bTests r  -- F1b

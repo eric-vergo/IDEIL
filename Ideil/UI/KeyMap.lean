@@ -94,6 +94,7 @@ def table : Array Binding := #[
   { key := .ctrl 'e', cmd := .nextDiag, label := "Ctrl-E" },
   { key := .fn 8, mods := sh, cmd := .prevDiag, label := "Shift-F8" },
   { key := .fn 10, cmd := .problems, label := "F10" },
+  { key := .fn 10, mods := sh, cmd := .contextMenu, label := "Shift-F10" },  -- WP3-U2
   { key := .ctrl 'm', mods := sh, cmd := .problems, label := "Ctrl-Shift-M", gui := true },
   { key := .fn 7, cmd := .build, label := "F7" },
   { key := .ctrl 'b', mods := sh, cmd := .build, label := "Ctrl-Shift-B", gui := true },

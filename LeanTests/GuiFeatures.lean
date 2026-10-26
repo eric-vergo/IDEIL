@@ -303,6 +303,37 @@ def run (check : Check) : IO Unit := do
       (e3.isEmpty && log.contains "shot /tmp/x.png" &&
        log.idxOf "shot /tmp/x.png" + 2 == log.size) s!"{log}"
     check "script: quit presses the close button once (QA-0)" (!c3 && e4.isEmpty && c4 && !(← sb.shouldClose)) ""
+  -- 14. WP3-U2 context menu on the stub: a right press opens it (deco box around it), the hand
+  -- over it, motion moves the selection
+  let cmr ← Stub.new 100 30
+  let cmb := Stub.backend cmr
+  let cms := { stateOf "def foo := 1\nfoo" 100 30 with isGui := true, theme := Theme.gui }
+  let cx := (layout cms).text.x + 1
+  cmr.events.set #[.mouse { kind := .press, button := .right, col := cx, row := 1 },
+    .mouse { kind := .release, button := .right, col := cx, row := 1 }]
+  let some csh ← step cmb {} { st := cms } | check "context menu step" false ""; return
+  let menu? := match csh.st.overlay with | some (.contextMenu m) => some m | _ => none
+  let log ← Stub.take cmr
+  match menu? with
+  | none => check "context menu: right press opens it (U2)" false s!"{repr csh.st.overlay}"
+  | some m =>
+    let r := m.rect
+    check "context menu: right press opens it (U2)" (r.y == 2 && m.items.any (·.title == "Go to Definition")) s!"{repr r}"
+    check "context menu: a rounded deco box around it (U2)"
+      (log.contains s!"deco box {r.x} {r.y} {r.w} {r.h} rgb 71 71 71 r6 all") s!"{log.filter (·.startsWith "deco")}"
+    cmr.pointerRef.set (some (r.x + 2, r.y + 1))
+    cmr.events.set #[.mouse { kind := .drag, button := .none, col := r.x + 2, row := r.y + 3 }]
+    let some csh ← step cmb {} csh | check "context menu motion step" false ""; return
+    let log ← Stub.take cmr
+    check "context menu: pointing hand over it (U2)" (log.contains "cursor-shape pointing-hand")
+      s!"{log.filter (·.startsWith "cursor-shape")}"
+    let sel := match csh.st.overlay with | some (.contextMenu m) => m.sel | _ => 99
+    check "context menu: motion moves the selection (U2)" (sel == 3) s!"{sel}"
+    cmr.events.set #[.key .esc {}]
+    let some csh ← step cmb {} csh | check "context menu esc step" false ""; return
+    let log ← Stub.take cmr
+    check "context menu: Esc closes it, the box goes (U2)" (csh.st.overlay.isNone &&
+      !log.any (·.startsWith s!"deco box {r.x} {r.y} ")) s!"{log.filter (·.startsWith "deco")}"
   IO.FS.removeDirAll tmp
 
 end GuiFeatures

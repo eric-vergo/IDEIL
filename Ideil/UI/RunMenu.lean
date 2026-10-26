@@ -1,0 +1,239 @@
+import Ideil.UI.RunCore
+import Ideil.UI.RunTree
+import Ideil.UI.RunNav
+import Ideil.UI.RunPanel
+
+/-!
+# Context menus: the reducer side (WP3-U2)
+
+`openContextMenu s col row` builds the menu for the region under a screen cell
+(`Layout.hit`) and opens it as `Overlay.contextMenu`: in the text and the gutter the cursor
+moves to the cell first (`pressText`) unless the cell is inside the selection, which is kept;
+an identifier under the cell (`Buffer.wordAt`, not in a comment or string) adds the
+navigation commands. A file tree row, a tab, a panel row and the infoview get their own items
+(`Ideil/UI/ContextMenu.lean`). `Command.contextMenu` (Shift-F10) opens it at the cursor cell.
+
+While it is open, `menuKey` takes Up/Down/Home/End, Enter (runs the row), Esc (closes); any
+other key closes it and is dispatched as usual (`Update.dispatchKey`). `menuMouse` takes every
+mouse event except a press outside the box (which closes the menu and then acts as usual): a
+left press on a row runs it, motion over the box (GUI) moves the selection.
+
+The functions that run a `MenuAction` take the command runner (`Command.run`) as an argument:
+`Run.lean` imports this file for `RunMenu.handle`, so this file cannot import it.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core Ideil.Term
+
+namespace State
+
+/-- The identifier under `p`: a word of identifier characters that does not start with a
+digit, outside comments, docstrings and strings. -/
+def identAt (s : State) (p : Pos) : Bool :=
+  let (a, b) := s.buf.wordAt p
+  let cs := ((s.buf.getLine p.line).toList.drop a).take (b - a)
+  a < b && cs.all Completion.isIdChar && !(cs.headD '0').isDigit &&
+    !s.inCommentOrString ⟨p.line, a + 1⟩
+
+/-- Open `items` as a menu hanging from screen cell (col, row) (below the row when there is
+room, else above; moved left to stay on the screen; rows that do not fit are dropped). The
+hover and completion popups close. -/
+def showMenu (s : State) (items : Array MenuItem) (col row : Nat) (from_ : Region) : State :=
+  if items.isEmpty then s else
+  let rc := Hover.place ⟨0, 0, s.cols, s.rows⟩ col row (ContextMenu.width items) items.size
+  if rc.isEmpty then s else
+  { s with overlay := some (.contextMenu { items := items.extract 0 rc.h, rect := rc, «from» := from_ }),
+           hover? := none, completion? := none, mouseRest? := none, chord? := none, drag := none }
+
+/-- The text menu at buffer position `p` (shown hanging from screen cell (col, row)). -/
+def textMenu (s : State) (p : Option Pos) (col row : Nat) (r : Region) : State :=
+  let ident := match p with | some p => s.identAt p | none => false
+  s.showMenu (ContextMenu.forText s.selection?.isSome ident s.isGui !s.readOnly) col row r
+
+/-- A right press (or Shift-F10) at screen cell (col, row): the menu for the region there.
+Nothing opens where there is nothing to offer (the status bar, the message line, borders). -/
+def openContextMenu (s : State) (col row : Nat) : State :=
+  let l := layout s
+  match l.hit col row with
+  | some .text | some .gutter =>
+    let r := (l.hit col row).getD .text
+    let tcol := if r == .gutter then l.text.x else col
+    let p? := s.bufPosAt tcol row
+    let inside := match p?, s.selection? with
+      | some p, some (a, b) => a ≤ p && p < b
+      | _, _ => false
+    if inside then { s with focus := .editor }.textMenu p? col row r else
+    let s := s.pressText { kind := .press, button := .left, col := tcol, row } tcol
+    let s := { s with drag := none }
+    s.textMenu (if p?.isSome then some s.buf.cur else none) col row r
+  | some .sidebar =>
+    let i := s.tree.scroll + (row - l.sidebar.y)
+    let s := { s with focus := .sidebar }
+    match s.tree.rows[i]? with
+    | some tr => { s with tree := { s.tree with sel := i } }.showMenu
+        (ContextMenu.forTree tr.path tr.node.isDir s.isGui) col row .sidebar
+    | none => s.showMenu (ContextMenu.forTreeEmpty s.isGui) col row .sidebar
+  | some .tabBar =>
+    match s.tabAt l.tabBar.x col with
+    | some i => s.showMenu (ContextMenu.forTab i (i == s.active) s.isGui) col row .tabBar
+    | none => s
+  | some .panel =>
+    let row? := match s.panel.listPos with
+      | some (_, sc) =>
+        let k := sc + (row - l.panel.y - 1)
+        if k < s.panelListSize then some k else none
+      | none => none
+    let s := match row? with
+      | some k => { s with panel := s.panel.select k s.panelListSize s.panelBody, focus := .panel }
+      | none => { s with focus := .panel }
+    s.showMenu (ContextMenu.forPanel row?) col row .panel
+  | some .panelHeader => s.showMenu (ContextMenu.forPanel none) col row .panelHeader
+  | some .infoview => s.showMenu (ContextMenu.forInfoview s.isGui) col row .infoview
+  | _ => s
+
+/-- Shift-F10: the menu of the focused pane, at the cursor (editor), the selected row (tree,
+panel) or the pane's first row (infoview). -/
+def openContextMenuAtCursor (s : State) : State :=
+  let l := layout s
+  match s.focus with
+  | .sidebar =>
+    if l.sidebar.isEmpty then s else
+    let row := l.sidebar.y + (s.tree.sel - min s.tree.sel s.tree.scroll)
+    s.openContextMenu (l.sidebar.x + 2) (min row (l.sidebar.y + l.sidebar.h - 1))
+  | .panel =>
+    if l.panel.isEmpty then s else
+    match s.panel.listPos with
+    | some (sel, sc) =>
+      if s.panelListSize == 0 || sel < sc then s.openContextMenu (l.panel.x + 2) l.panel.y else
+      s.openContextMenu (l.panel.x + 2) (min (l.panel.y + 1 + sel - sc) (l.panel.y + l.panel.h - 1))
+    | none => s.openContextMenu (l.panel.x + 2) l.panel.y
+  | .infoview =>
+    if l.infoview.isEmpty then s else s.openContextMenu (l.infoview.x + 2) l.infoview.y
+  | .editor =>
+    let p := s.buf.cur
+    let t := l.text
+    if p.line < s.scrollLine || p.line ≥ s.scrollLine + t.h || p.col < s.scrollCol then
+      s.textMenu (some p) t.x t.y .text
+    else
+    let seg := ((s.buf.getLine p.line).toList.drop s.scrollCol).take (p.col - s.scrollCol)
+    let cx := min (listWidth seg + (p.col - s.scrollCol - seg.length)) (t.w - min t.w 1)
+    s.textMenu (some p) (t.x + cx) (t.y + p.line - s.scrollLine) .text
+
+/-- Put `p` on the clipboard (internal and platform). -/
+def copyPathText (s : State) (p : System.FilePath) : State × Array Cmd :=
+  let t := (s.absPath p).toString
+  ({ s with clipboard := t, message := s!"Copied {t}" }, #[.setClipboard t])
+
+/-- Close every tab but `i` (which becomes active). Tabs with unsaved changes stay open. -/
+def closeOthers (s : State) (i : Nat) : State × Array Cmd :=
+  if i ≥ s.docs.size then (s, #[]) else
+  let keep := s.docs.zipIdx.filter fun (d, j) => j == i || (d.doc.dirty && !d.readOnly)
+  let active := (keep.findIdx? (·.2 == i)).getD 0
+  let kept := keep.size - 1
+  let message := if kept == 0 then "" else
+    s!"{kept} tab{if kept == 1 then "" else "s"} with unsaved changes kept open"
+  let s' := { s with docs := keep.map (·.1), active, mode := .normal, message, focus := .editor }
+  (s', if i != s.active then #[.docSwitched] else #[])
+
+/-- Hide the bottom panel. -/
+def hidePanel (s : State) : State × Array Cmd :=
+  ({ s with build := { s.build with visible := false } }.normalizeFocus, #[])
+
+/-- Run a menu row's action (`run` is `Command.run`). -/
+def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (a : MenuAction) :
+    State × Array Cmd :=
+  match a with
+  | .command c => run c s
+  | .openPath p =>
+    match s.tree.rowOf? p with
+    | some i => (s.setTreeSel i).treeActivate
+    | none => s.openPath p
+  | .revealPath p =>
+    let (s', cs) := { s with focus := .sidebar }.withTree (s.tree.expandPath p s.treeHeight)
+    (s', cs)
+  | .copyPath p => s.copyPathText p
+  | .closeTab i => s.closeTab i
+  | .closeOthers i => s.closeOthers i
+  | .saveTab i =>
+    let (s1, c1) := s.switchTab i
+    let (s2, c2) := run .save s1
+    (s2, c1 ++ c2)
+  | .panelJump i =>
+    let (s', cs) := match s.panel.tab with
+      | .problems => s.problemJump i
+      | .references => s.referenceJump i
+      | .build => (s, #[])
+    ({ s' with focus := .editor }, cs)
+  | .panelClear => s.hidePanel
+
+/-- Close the context menu (nothing else changes). -/
+def closeMenu (s : State) : State :=
+  match s.overlay with
+  | some (.contextMenu _) => { s with overlay := none }
+  | _ => s
+
+/-- Keys while the menu `m` is open; `none`: the key closes the menu and acts as usual. -/
+def menuKey (run : Command → State → State × Array Cmd) (s : State) (m : ContextMenu) (k : Key)
+    (mods : Mods) : Option (State × Array Cmd) :=
+  let put (m : ContextMenu) := some ({ s with overlay := some (.contextMenu m) }, #[])
+  if mods.ctrl || mods.alt then none else
+  match k with
+  | .up => put (m.move (-1))
+  | .down => put (m.move 1)
+  | .home | .pageUp => put { m with sel := 0 }
+  | .endKey | .pageDown => put { m with sel := m.items.size - 1 }
+  | .esc => some ({ s with overlay := none }, #[])
+  | .enter =>
+    let s := { s with overlay := none }
+    match m.selected? with
+    | some it => some (s.runMenuAction run it.action)
+    | none => some (s, #[])
+  | _ => none
+
+/-- Mouse events while a menu is open; `none` only for a press outside the box (the caller
+closes the menu and handles the press as usual). A left press on a row runs it; motion (GUI)
+and any other press over a row select it; everything else is swallowed. -/
+def menuMouse (run : Command → State → State × Array Cmd) (s : State) (ms : Mouse) :
+    Option (State × Array Cmd) :=
+  match s.overlay with
+  | some (.contextMenu m) =>
+    let row? := m.rowAt ms.col ms.row
+    let inside := m.rect.contains ms.col ms.row
+    match ms.kind with
+    | .press =>
+      if !inside then none else
+      match row? with
+      | some i =>
+        if ms.button == .left then
+          match m.items[i]? with
+          | some it => some ({ s with overlay := none }.runMenuAction run it.action)
+          | none => some (s, #[])
+        else some ({ s with overlay := some (.contextMenu { m with sel := i }) }, #[])
+      | none => some (s, #[])
+    | .drag =>
+      match row? with
+      | some i => some ({ s with overlay := some (.contextMenu { m with sel := i }) }, #[])
+      | none => some (s, #[])
+    | _ => some (s, #[])
+  | _ => none
+
+end State
+
+namespace RunMenu
+
+/-- U2's commands; `none` for the rest. -/
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c with
+  | .contextMenu =>
+    let s' := s.openContextMenuAtCursor
+    some (if s'.overlay.isSome then s' else { s' with message := "No context menu here" }, #[])
+  | .closeOtherTabs => some (s.closeOthers s.active)
+  | .copyPath =>
+    some (if s.doc.path.toString.isEmpty then ({ s with message := "No file path" }, #[])
+      else s.copyPathText s.doc.path)
+  | _ => none
+
+end RunMenu
+
+end Ideil.UI

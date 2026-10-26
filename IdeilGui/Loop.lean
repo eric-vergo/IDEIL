@@ -48,8 +48,12 @@ def guiTitle (s : State) : String :=
   s!"{s.cur.tabName}{if s.doc.dirty then " •" else ""} — IDEIL"
 
 /-- The pointer shape over a screen cell: I-beam over text, resize over the pane borders, a
-hand over the tab bar and (U11) over the infoview's toggle and message rows. -/
+hand over the tab bar, (U11) over the infoview's toggle and message rows and (U2) over a
+context menu. -/
 def shapeAt (s : State) (col row : Nat) : CursorShape :=
+  -- WP3-U2: a hand over an open context menu
+  if (match s.overlay with | some (.contextMenu m) => m.rect.contains col row | _ => false) then
+    .pointingHand else
   match (layout s).hit col row with
   | some .text | some .findBar => .ibeam
   | some .sidebarBorder | some .infoBorder => .resizeEW

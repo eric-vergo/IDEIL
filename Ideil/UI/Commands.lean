@@ -26,6 +26,9 @@ inductive Command where
   | saveAll | focusPrev | sidebarNarrower | sidebarWider
   /-- F1b: replace the buffer with its crash-recovery copy `<file>.ideil-recover`. -/
   | restoreRecovery
+  /-- WP3-U2: the context menu at the cursor (Shift-F10), close the other tabs, copy the active
+  file's path. -/
+  | contextMenu | closeOtherTabs | copyPath
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -42,7 +45,8 @@ def all : Array Command := #[
   gotoDefinition, back, forward, hover, references, rename, completion,
   newFile, closeTab, nextTab, prevTab,
   revealInSidebar, refreshTree, zoomIn, zoomOut, zoomReset, toggleAbbrev,
-  saveAll, focusPrev, sidebarNarrower, sidebarWider, restoreRecovery]
+  saveAll, focusPrev, sidebarNarrower, sidebarWider, restoreRecovery,
+  contextMenu, closeOtherTabs, copyPath]
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -111,6 +115,9 @@ def title : Command → String
   | sidebarNarrower => "Sidebar: Narrower"
   | sidebarWider => "Sidebar: Wider"
   | restoreRecovery => "File: Restore from Recovery Copy"
+  | contextMenu => "Show Context Menu"
+  | closeOtherTabs => "Close Other Tabs"
+  | copyPath => "File: Copy Path"
 
 
 /-- The message of a command that has no implementation yet (later packages add them). -/
