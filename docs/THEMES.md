@@ -18,6 +18,37 @@ terminal) and **Light+** (VS Code Light+).
   - `dark` / `light`: that preset (the file is still offered as Custom);
   - a path: that file instead of `~/.config/ideil/theme.conf` (read at launch, written by Save).
 
+## Theme editor (WP3-U10b)
+
+`Preferences: Color Theme Editor` (palette; "Edit theme…" at the end of the Color Theme list;
+View > Color Theme Editor in the macOS menu bar) opens a read-only `Color Theme` tab:
+
+- **Left: the slots**, under their group headers, one row each: `key ■ #569CD6 ■ #264F78 BIUR`
+  (foreground swatch and colour, background swatch and colour, `·` for the terminal default; the
+  lit flags Bold / Italic / Underline / Reverse). The top row has `[Save] [Reset] [Light+]` and
+  the theme's name. Up / Down / PgUp / PgDn move (the status bar's `Ln N` is the slot's number).
+- **Right: a live sample** (`tests/fixtures/theme_sample.lean`: a docstring, an attribute,
+  keywords, a comment, a string with interpolation, a number, a char, a `sorry`, an error, an
+  `#eval`) drawn by the editor's own row renderer with a selection, git marks, a warning and an
+  error (markers, underlines, error lens), then a mini infoview (a goal with coloured terms) and
+  a status strip. Every change shows at once there and in every other tab.
+- **Keys on the list**: Enter opens the colour picker on the foreground, `b` on the background;
+  `i` / `u` toggle italic / underline; `d` sets the foreground to the terminal default;
+  Ctrl-S saves; Esc closes the tab. "Preferences: Reset Theme" (or `[Reset]`) goes back to the
+  built-in Dark+.
+- **The picker** (a box under the slot): a 24-cell hue strip (`▲` marks the hue), a 16 × 8
+  saturation (left → right) / lightness (white on top, black at the bottom) grid (`◆` marks the
+  colour), `R G B #hex` fields, the flags and new / old swatches. Tab moves between the parts;
+  Left / Right adjust the focused one (hue: 15°, Shift 1°; grid: one column, Shift 1 %; R / G / B:
+  ±1, Shift ±16; flags: choose one, Space toggles it); Up / Down move in the grid or between parts;
+  typing six hex digits sets the colour; Enter keeps the colour and closes, Esc puts back the
+  colour the picker opened with. With the mouse: click or drag on the strip and the grid, click
+  a field or a flag; a click outside the box closes it (keeping the colour).
+- **Saving**: `[Save]`, Ctrl-S on the tab, or `Preferences: Save Theme` while the tab is active
+  write `~/.config/ideil/theme.conf` (the `IDEIL_THEME` path when it is one), even when
+  `IDEIL_THEME=off` (only the editor's Save does; elsewhere `off` still writes nothing). Nothing
+  is written until you save.
+
 ## File format
 
 One `key = value` per line; blank lines and lines starting with `#` are ignored; unknown keys

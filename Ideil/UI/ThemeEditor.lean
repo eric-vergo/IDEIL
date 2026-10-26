@@ -11,7 +11,7 @@ selected slot; Esc closes the tab.
 The text area (gutter included) splits at `w / 2` (at least 44 columns on the left):
 
 * left: a button row (`[Save] [Reset] [Light+]` and the theme's name), the slots under dim
-  group headers as `  key  ■ #569CD6  ■ #264F78  B I U R` (fg swatch and hex, bg swatch and hex,
+  group headers as `  key ■ #569CD6 ■ #264F78 BIUR` (fg swatch and hex, bg swatch and hex,
   the lit flags; the selected row in `popupSel`), a hint row;
 * right: a live sample. `sampleText` (= `tests/fixtures/theme_sample.lean`) in a throwaway
   `EditorDoc`, lexed by `prepareFrame` and drawn by the real editor row (`View.drawEditorRow`,
@@ -106,8 +106,8 @@ def keyW : Nat := ThemeSlot.all.foldl (fun m sl => max m sl.key.length) 0
 /-- The editor's area: gutter and text, the text rows. -/
 def area (l : Layout) : Rect := ⟨l.gutter.x, l.text.y, l.gutter.w + l.text.w, l.text.h⟩
 
-/-- Width of the slot list (at least 44 columns, the whole area when narrower). -/
-def leftW (a : Rect) : Nat := min a.w (max 44 (a.w / 2))
+/-- Width of the slot list (at least 48 columns, the whole area when narrower). -/
+def leftW (a : Rect) : Nat := min a.w (max 48 (a.w / 2))
 
 /-- Rows of the list between the button row and the hint row. -/
 def listH (a : Rect) : Nat := a.h - min a.h 2
@@ -126,9 +126,9 @@ def listTop (s : State) (a : Rect) : Nat :=
 
 /-- Column offsets (from the area's x) of a slot row: key, fg swatch, bg swatch, flags. -/
 def slotCols (a : Rect) : Nat × Nat × Nat × Nat :=
-  let kw := min keyW (leftW a - min (leftW a) 33)
-  let fgX := 2 + kw + 2
-  (kw, fgX, fgX + 11, fgX + 22)
+  let kw := min keyW (leftW a - min (leftW a) 28)
+  let fgX := 2 + kw + 1
+  (kw, fgX, fgX + 10, fgX + 20)
 
 def flagLetters : Array Char := #['B', 'I', 'U', 'R']
 
@@ -140,7 +140,8 @@ def colorText (c : Color) : String :=
   match c with
   | .rgb r g b => ColorPicker.hexOf (r.toNat, g.toNat, b.toNat)
   | .default => "default"
-  | c => (ThemeSpec.colorStr c).take 8 |>.toString
+  | .bright n => s!"bright{n}"
+  | c => (ThemeSpec.colorStr c).take 7 |>.toString
 
 /-- The default RGB a picker starts from when the colour is the terminal default. -/
 def dfltRgb (s : State) (f : PickField) : Nat × Nat × Nat :=
@@ -204,11 +205,11 @@ def draw (scr : Screen) (s : State) (l : Layout) (drawRow : Screen → State →
         let on := ColorPicker.flagOf st j
         let fs : Style := if on then { rowSt with bold := true } else
           if i == sel then rowSt else { th.dim with bg := rowSt.bg }
-        if flX + 2 * j < lw then
-          scr := scr.set y (a.x + flX + 2 * j) { ch := if on then flagLetters[j]! else '·', style := fs }
+        if flX + j < lw then
+          scr := scr.set y (a.x + flX + j) { ch := if on then flagLetters[j]! else '·', style := fs }
   -- hint row
   scr := scr.putStr (a.y + a.h - 1) (a.x + 1)
-    "Enter fg  b bg  i/u flags  d default  ^S save  Esc close" { th.dim with bg := th.editor.bg } (lw - min lw 2)
+    "Enter/b pick  i u flags  d default  ^S save" { th.dim with bg := th.editor.bg } (lw - min lw 2)
   -- the sample on the right
   if lw + 21 ≤ a.w then
     let rx := a.x + lw + 1
@@ -262,7 +263,7 @@ def clickable (s : State) (col row : Nat) : Bool :=
     let (_, fgX, bgX, flX) := slotCols a
     let isSlot := row > a.y && (listRows[listTop s a + (row - a.y - 1)]? matches some (.slot _))
     isSlot && row - a.y - 1 < listH a &&
-      ((fgX ≤ dx && dx < fgX + 10) || (bgX ≤ dx && dx < bgX + 10) || (flX ≤ dx && dx < flX + 7))
+      ((fgX ≤ dx && dx < fgX + 9) || (bgX ≤ dx && dx < bgX + 9) || (flX ≤ dx && dx < flX + 4))
 
 end ThemeEditor
 
@@ -400,9 +401,9 @@ def themeEditorMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
       let s := (s.setBuf (s.buf.setCursor ⟨i, 0⟩)).setAnchor none
       let (_, fgX, bgX, flX) := slotCols a
       let (s, c2) :=
-        if fgX ≤ dx && dx < fgX + 10 then s.openPicker .fg
-        else if bgX ≤ dx && dx < bgX + 10 then s.openPicker .bg
-        else if flX ≤ dx && dx < flX + 7 then s.toggleSlotFlag ((dx - flX) / 2)
+        if fgX ≤ dx && dx < fgX + 9 then s.openPicker .fg
+        else if bgX ≤ dx && dx < bgX + 9 then s.openPicker .bg
+        else if flX ≤ dx && dx < flX + 4 then s.toggleSlotFlag (dx - flX)
         else if m.clicks ≥ 2 then s.openPicker .fg
         else (s, #[])
       some (s, pre ++ c2)

@@ -360,7 +360,7 @@ def draw (p : Picker) (fc : Nat) (scr : Screen) (th : Theme) (x y : Nat) : Scree
     let st : Style := if on then { th.accent with bg := base.bg, bold := true } else { th.dim with bg := base.bg }
     let st := if p.focus == .flags && fc == i then { st with reverse := true } else st
     scr := scr.putStr (y + flagRow) (x + fx) label st fw
-  scr := scr.putStr (y + flagRow + 1) (x + 1) "Tab field  ←→ adjust  Enter ok  Esc undo" { th.dim with bg := base.bg } (boxW - 2)
+  scr := scr.putStr (y + flagRow + 1) (x + 1) "Tab field ←→ adjust Enter ok Esc undo" { th.dim with bg := base.bg } (boxW - 2)
   return scr
 
 end Picker

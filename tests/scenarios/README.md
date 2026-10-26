@@ -99,3 +99,10 @@ the tab), `70_comparator_audit` (120x40, `IDEIL_ENGINE=embedded`, `run` copies
 `✗ Solution differs: 1 sorry (double_even)`, the `[Audit]` rows and the
 `Challenge.lean ⇄ Solution.lean` tab; `run sed` replaces the sorry, a second `open` audits to
 `✓ Solution matches: 3 declarations, 0 sorry, …`).
+
+Theme editor (WP3-U10b): `72_theme_editor` (120x40, `IDEIL_COLORS=24`, `IDEIL_THEME=off`: palette
+"Color Theme Editor" opens the `Color Theme` tab (`[Save] [Reset] [Light+]`, the slot list, the
+sample on the right), 12 × Down → `Ln 13` = `token.keyword`, Enter opens the picker
+(`token.keyword · foreground`), typing `ff0000` shows `#FF0000`, Enter closes it; the sample's
+`theorem` (row 2) is `fg=ff0000`, Esc closes the tab and the real tab's `theorem` (row 0) is
+`fg=ff0000` too). It never presses Save, so no theme file is written.
