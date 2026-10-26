@@ -110,7 +110,8 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
   match l.hit m.col m.row s.isGui with
   | some .breadcrumbs =>
     match Chrome.crumbAt s (m.col - l.breadcrumbs.x) with
-    | some (.dir pfx) => some (s.openQuickPick .files true pfx, #[])
+    -- F-2 (QA6-204): quick open with the scan (as Ctrl-P), filtered to that folder
+    | some (.dir pfx) => some (s.openQuickOpen pfx)
     | some (.symbol _) => some (run .outline s)
     | _ => some (s, #[])
   | some .sidebar =>

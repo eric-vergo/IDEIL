@@ -52,6 +52,27 @@ def run (check : Check) : IO Unit := do
     check s!"panel ⤢ with {n} tab(s) keeps the panel (QA6-203)"
       (h0 > 0 && lm.panel.h ≥ 30 && lm.text.h ≥ 3 && (layout sr).panel.h == h0)
       s!"before {h0}, max {lm.panel.h} (text {lm.text.h}), restored {(layout sr).panel.h}"
+  -- QA6-204: path queries in quick open
+  let files := #["Check/Bad.lean", "Check/Basic.lean", "Check/Heavy.lean", "Other/Check.lean", "lakefile.lean"]
+  let names (q : String) := (Fuzzy.rank q files (path := true)).toList.map fun (i, _) => files[i]!
+  check "quick open: `Check/` lists the folder's files (QA6-204)"
+    ((names "Check/").length == 3 && (names "Check/").all (·.startsWith "Check/")) s!"{names "Check/"}"
+  check "quick open: `Check/Ba` and `Ch/Hv` fuzzy inside segments (QA6-204)"
+    (names "Check/Ba" == ["Check/Bad.lean", "Check/Basic.lean"] && names "Ch/Hv" == ["Check/Heavy.lean"])
+    s!"{names "Check/Ba"} {names "Ch/Hv"}"
+  check "quick open: without `/` unchanged (QA6-204)" ((names "Check").length == 4) s!"{names "Check"}"
+  -- the breadcrumb folder opens quick open with the scan (`Cmd.io .scanWorkspace`) and the files
+  let bc : State := { (State.ofDoc { doc := { path := "/w/Check/Lens.lean" }, buf := Buffer.ofString "def a := 1" } 140 40) with
+    isGui := true, scan := some #["Check/Bad.lean", "Check/Lens.lean", "Main.lean"] }
+  let bc := { bc with tree := { bc.tree with root := "/w" } }
+  let (bq, _) := bc.openQuickOpen "Check/"
+  let shown : List String := match bq.overlay with
+    | some (.quickPick q) =>
+      let its : Array PickItem := q.items
+      q.filtered.toList.map fun (p : Nat × Nat) => ((its[p.1]?).map PickItem.label).getD ""
+    | _ => []
+  check "breadcrumb folder: quick open lists the folder (QA6-204)"
+    (shown.length == 2 && shown.all (·.startsWith "Check/")) s!"{shown}"
   -- QA6-206: the dead key Alt-` leaves pending is undone on the next character
   let ag : Event := .key (.char '`') { alt := true }
   let ch (c : Char) : Event := .key (.char c) {}

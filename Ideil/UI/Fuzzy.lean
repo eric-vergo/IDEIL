@@ -56,12 +56,28 @@ def score (query cand : String) : Option Nat := Id.run do
       | none => pure ()
   return best
 
+/-- F-2 (QA6-204): quick open's path queries. Without `/` this is `score`. With it, the
+query's directories (`Check/`, `Ch/Ba`) match the candidate's leading path segments one by
+one (fuzzy inside each), and the last part matches the rest of the path. -/
+def pathScore (query cand : String) : Option Nat := do
+  if !query.contains '/' then return ← score query cand
+  let qs := query.splitOn "/"
+  let cs := cand.splitOn "/"
+  let dirs := qs.dropLast
+  if cs.length < dirs.length + 1 then none
+  let mut total := 0
+  for (q, c) in dirs.zip cs do
+    total := total + (← score q c) + 1
+  return total + (← score (qs.getLast?.getD "") ("/".intercalate (cs.drop dirs.length)))
+
 /-- Indices of the matching candidates with their scores, best first; ties: shorter
-candidate first, then the original order. The empty query keeps the original order. -/
-def rank (query : String) (cands : Array String) : Array (Nat × Nat) :=
+candidate first, then the original order. The empty query keeps the original order.
+`path`: score with `pathScore` (quick open's files). -/
+def rank (query : String) (cands : Array String) (path : Bool := false) : Array (Nat × Nat) :=
   -- nothing typed: everything, in the given order
   if query.isEmpty then cands.zipIdx.map fun (_, i) => (i, 0) else
-  let ms := (cands.zipIdx.filterMap fun (c, i) => (score query c).map fun s => (i, s))
+  let ms := (cands.zipIdx.filterMap fun (c, i) =>
+    (if path then pathScore query c else score query c).map fun s => (i, s))
   ms.qsort fun (i, a) (j, b) =>
     if a != b then a > b else
     let li := (cands.getD i "").length

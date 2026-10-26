@@ -184,7 +184,7 @@ def refresh (q : QuickPickState) : QuickPickState :=
     | .input _ _ => #[]
   let filtered := match q.effMode with
     | .line | .input _ _ => items.zipIdx.map fun (_, i) => (i, 0)
-    | _ => Fuzzy.rank q.filterText (items.map (·.label))
+    | m => Fuzzy.rank q.filterText (items.map (·.label)) (path := m == .files)
   { q with items, filtered, sel := 0, scroll := 0 }
 
 /-- The selected item, if any. -/
