@@ -72,6 +72,10 @@ structure Backend where
   decoClear : IO Unit := pure ()
   /-- WP3-U1: store one decoration; the backend draws all stored ones over every frame. -/
   drawDeco : Deco → IO Unit := fun _ => pure ()
+  /-- WP3-U3: build the macOS menu bar from `IdeilGui.Menu.encode` (once, after `init`). -/
+  buildMenu : Array String → IO Unit := fun _ => pure ()
+  /-- WP3-U3: the ids (`IdeilGui.Menu.flat` indices) of the menu items chosen since the last call. -/
+  pollMenu : IO (Array Nat) := pure #[]
 
 /-- Whole pixels from metrics × 100 (`fontMetrics`), rounded up so glyphs never overlap. -/
 def cellOf (m : Nat × Nat) : Nat × Nat := (max 1 ((m.1 + 99) / 100), max 1 ((m.2 + 99) / 100))

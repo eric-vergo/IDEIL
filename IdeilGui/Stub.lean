@@ -11,7 +11,8 @@ reports; setting `lostRef` makes the next `beginFrame` report a reset canvas;
 Clipboard writes log `clip set "…"`, titles log `title …`. WP2-P8: `fontRef` is the font
 size in points (`setFontSize px` logs `font px` and recomputes `size` from the window's pixel
 size `pixRef` and the new cell, 0.6 × 1.25 em × `dpiRef`%), `pointerRef` the cell under the
-mouse, pointer shapes log `cursor-shape ibeam`. WP3-U1: decorations log `deco clear` and `decoStr`.
+mouse, pointer shapes log `cursor-shape ibeam`. WP3-U1: decorations log `deco clear` and `decoStr`. WP3-U3: `menuRef` feeds `pollMenu`, `buildMenu`
+logs `menu build N`.
 -/
 
 namespace IdeilGui.Stub
@@ -31,6 +32,9 @@ structure Rec where
   dpiRef : IO.Ref Nat
   pixRef : IO.Ref (Nat × Nat)
   pointerRef : IO.Ref (Option (Nat × Nat))
+  /-- WP3-U3: menu ids `pollMenu` returns (as if chosen in the menu bar); `buildMenu` logs
+  `menu build N` (N entries). -/
+  menuRef : IO.Ref (Array Nat)
 
 def colorStr : Color → String
   | .default => "default"
@@ -65,7 +69,7 @@ def new (cols rows : Nat) : IO Rec := do
            lostRef := ← IO.mkRef false, closeRef := ← IO.mkRef false, events := ← IO.mkRef #[],
            mouseRef := ← IO.mkRef #[], clipRef := ← IO.mkRef none, fontRef := ← IO.mkRef 16,
            dpiRef := ← IO.mkRef 100, pixRef := ← IO.mkRef (cols * 10, rows * 20),
-           pointerRef := ← IO.mkRef none }
+           pointerRef := ← IO.mkRef none, menuRef := ← IO.mkRef #[] }
 
 /-- The stub's font metrics (× 100 pixels) at `px` points and `dpi`%: 0.6 em wide, 1.25 em high. -/
 def metricsAt (px dpi : Nat) : Nat × Nat := (px * 60 * dpi / 100, px * 125 * dpi / 100)
@@ -110,6 +114,8 @@ def backend (r : Rec) : Backend where
   dpiScale := r.dpiRef.get
   decoClear := r.log.modify (·.push "deco clear")
   drawDeco d := r.log.modify (·.push (decoStr d))
+  buildMenu items := r.log.modify (·.push s!"menu build {items.size}")
+  pollMenu := r.menuRef.modifyGet fun ms => (ms, #[])
 
 /-- Return the log and clear it. -/
 def take (r : Rec) : IO (Array String) := r.log.modifyGet fun l => (l, #[])

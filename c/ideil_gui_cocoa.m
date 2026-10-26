@@ -1,16 +1,15 @@
-/* IDEIL.app launcher (macOS only; built by scripts/bundle-app.sh, see docs/MAC-APP.md).
- * Finder starts an app with no arguments and delivers its document as an Apple Event, which
- * ideil-gui (Lean + raylib) never sees. This small Cocoa process takes the document (Open With,
- * a file dropped on the icon, `open -a IDEIL f.lean`) or asks for one, puts the Lean toolchain
- * on PATH as scripts/env.sh does, and exec()s Contents/MacOS/ideil-gui in place: same pid,
- * same Dock tile. With arguments (`open IDEIL.app --args f.lean`, or run from a shell) it
- * execs at once and Cocoa is never started. docs/PURITY.md lists this file. */
+/* IDEIL.app start-up (WP3-U3b; was mac/launcher.m), linked only into ideil-gui; ObjC, ARC, see
+ * docs/PURITY.md. ideil_gui_entry (c/ideil_gui_main.c) calls ideil_gui_cocoa_prelaunch on the main
+ * thread before the Lean thread. Outside a .app: nothing. Inside IDEIL.app: elan check, the Lean
+ * toolchain on PATH (as scripts/env.sh), and with no file argument NSApp runs until the document
+ * Apple Event comes or the user picks a file (Open… / New… / Quit after 0.3 s); then chdir to its
+ * folder and argv for the Lean `main`. GLFW later finds NSApp finished launching and keeps it. */
+#ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
-#include <mach-o/dyld.h>
 #include <unistd.h>
 
-static NSString *g_exe, *g_lean;  /* Contents/MacOS/ideil-gui; ~/.elan/bin/lean */
+static NSString *g_lean; static NSArray<NSString *> *g_files;  /* ~/.elan/bin/lean; the document */
 
 static NSString *output(NSString *cmd, NSArray<NSString *> *args) {
   NSTask *t = [NSTask new]; NSPipe *p = [NSPipe pipe];
@@ -32,40 +31,33 @@ static void setupPath(void) {
   setenv("PATH", [p componentsJoinedByString:@":"].UTF8String, 1);
 }
 
-static void __attribute__((noreturn)) launch(NSArray<NSString *> *args) {
-  setupPath();
-  NSString *file = args.lastObject;
-  if (file && ![file hasPrefix:@"-"]) chdir(file.stringByDeletingLastPathComponent.fileSystemRepresentation);
-  const char *argv[args.count + 2];
-  argv[0] = g_exe.fileSystemRepresentation;
-  for (NSUInteger i = 0; i < args.count; i++) argv[i + 1] = args[i].fileSystemRepresentation;
-  argv[args.count + 1] = NULL;
-  execv(argv[0], (char *const *)argv);
-  NSLog(@"IDEIL: exec %@ failed: %s", g_exe, strerror(errno));
-  exit(1);
-}
-
 static void __attribute__((noreturn)) noToolchain(void) {
   NSString *msg = @"IDEIL needs the Lean toolchain (elan) on this Mac.\n\ncurl https://elan.lean-lang.org/elan-init.sh -sSf | sh\nelan default leanprover/lean4:v4.35.0";
   fprintf(stderr, "%s\n", msg.UTF8String);
-  if (!isatty(STDERR_FILENO)) {
+  if (!isatty(STDERR_FILENO)) {  /* Finder: stderr went to the log (c/ideil_gui_main.c) */
     [NSApplication sharedApplication];
     NSAlert *a = [NSAlert new]; a.messageText = @"Lean toolchain not found"; a.informativeText = msg; [a runModal];
   }
   exit(1);
 }
 
-@interface Launcher : NSObject <NSApplicationDelegate> @end
-@implementation Launcher
+@interface IdeilLaunch : NSObject <NSApplicationDelegate> @end
+@implementation IdeilLaunch
 - (void)application:(NSApplication *)app openFiles:(NSArray<NSString *> *)files {
   [app replyToOpenOrPrint:NSApplicationDelegateReplySuccess];
-  launch(@[files.firstObject]);
+  [self done:@[files.firstObject]];
 }
-- (void)applicationDidFinishLaunching:(NSNotification *)n {
-  [NSApp activateIgnoringOtherApps:YES];
-  [self performSelector:@selector(ask) withObject:nil afterDelay:0.3];  /* openFiles: wins if a document came */
+- (void)applicationDidFinishLaunching:(NSNotification *)n {  /* openFiles: comes first when a document came */
+  [NSApp activateIgnoringOtherApps:YES]; if (g_files) return;
+  [self performSelector:@selector(ask) withObject:nil afterDelay:0.3];
 }
-- (void)ask {
+- (void)done:(NSArray<NSString *> *)files {  /* leave [NSApp run]; the Lean thread starts next */
+  if (g_files) return; g_files = files;
+  [NSObject cancelPreviousPerformRequestsWithTarget:self]; [NSApp stop:nil];
+  [NSApp postEvent:[NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint
+    modifierFlags:0 timestamp:0 windowNumber:0 context:nil subtype:0 data1:0 data2:0] atStart:YES];
+}
+- (void)ask { if (g_files) return;
   NSAlert *a = [NSAlert new];
   a.messageText = @"IDEIL"; a.informativeText = @"Open a Lean file, or start a new one.";
   [a addButtonWithTitle:@"Open…"]; [a addButtonWithTitle:@"New…"]; [a addButtonWithTitle:@"Quit"];
@@ -78,22 +70,29 @@ static void __attribute__((noreturn)) noToolchain(void) {
   if ([p runModal] != NSModalResponseOK) exit(0);
   if (r == NSAlertSecondButtonReturn)
     [NSFileManager.defaultManager createFileAtPath:p.URL.path contents:[NSData data] attributes:nil];
-  launch(@[p.URL.path]);
+  [self done:@[p.URL.path]];
 }
 @end
 
-int main(int argc, char **argv) {
+/* The argv the Lean `main` gets (`*argc` updated); `argv` itself outside a .app bundle. */
+char **ideil_gui_cocoa_prelaunch(int *argc, char **argv) {
   @autoreleasepool {
-    char buf[4096]; uint32_t n = sizeof buf;
-    _NSGetExecutablePath(buf, &n);
-    g_exe = [@(buf).stringByResolvingSymlinksInPath.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"ideil-gui"];
+    if (![NSBundle.mainBundle.bundlePath hasSuffix:@".app"]) return argv;
     g_lean = [NSHomeDirectory() stringByAppendingPathComponent:@".elan/bin/lean"];
     if (access(g_lean.fileSystemRepresentation, X_OK) != 0) noToolchain();
-    NSMutableArray *args = [NSMutableArray array];
-    for (int i = 1; i < argc; i++) if (strncmp(argv[i], "-psn_", 5) != 0) [args addObject:@(argv[i])];
-    if (args.count) launch(args);
-    Launcher *l = [Launcher new]; NSApplication.sharedApplication.delegate = l;
-    [NSApp run];
+    NSMutableArray<NSString *> *args = [NSMutableArray array];
+    for (int i = 1; i < *argc; i++) if (strncmp(argv[i], "-psn_", 5) != 0) [args addObject:@(argv[i])];
+    setupPath();
+    if (!args.count) {
+      IdeilLaunch *l = [IdeilLaunch new]; NSApplication.sharedApplication.delegate = l;
+      [NSApp run]; [args addObjectsFromArray:g_files];
+    }
+    NSString *file = args.lastObject;
+    if (file && ![file hasPrefix:@"-"]) chdir(file.stringByDeletingLastPathComponent.fileSystemRepresentation);
+    char **out = calloc(args.count + 2, sizeof *out); out[0] = argv[0];
+    for (NSUInteger i = 0; i < args.count; i++) out[i + 1] = strdup(args[i].fileSystemRepresentation);
+    *argc = (int)args.count + 1;
+    return out;
   }
-  return 0;
 }
+#endif

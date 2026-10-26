@@ -31,6 +31,7 @@ static void ideil_gui_log_stderr(void) {
   atexit(drop_empty_log);
 }
 extern int main(int argc, char **argv);
+char **ideil_gui_cocoa_prelaunch(int *argc, char **argv);  /* c/ideil_gui_cocoa.m (WP3-U3b) */
 static int g_argc; static char **g_argv;
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t g_cv = PTHREAD_COND_INITIALIZER;
@@ -48,8 +49,9 @@ void ideil_gui_on_main(void (^b)(void)) {
   pthread_mutex_unlock(&g_mu);
 }
 int ideil_gui_entry(int argc, char **argv) {
-  g_argc = argc; g_argv = argv;
   if (!isatty(2) && getenv("IDEIL_GUI_STDERR") == NULL) ideil_gui_log_stderr();
+  argv = ideil_gui_cocoa_prelaunch(&argc, argv);  /* IDEIL.app: the document, PATH (U3b) */
+  g_argc = argc; g_argv = argv;
   pthread_attr_t at; pthread_t t;
   pthread_attr_init(&at);
   pthread_attr_setstacksize(&at, 64u << 20);

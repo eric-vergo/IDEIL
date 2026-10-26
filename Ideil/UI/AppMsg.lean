@@ -1,3 +1,5 @@
+import Ideil.UI.Commands
+
 /-!
 # Async shell answers
 
@@ -21,6 +23,9 @@ inductive AppMsg where
   | fontChanged (cols rows : Nat)
   /-- F1b: the crash-recovery copy of `path` (its disk bytes), `none` when there is none. -/
   | recoveryLoaded (path : System.FilePath) (text : Option String)
+  /-- WP3-U3: a command from the macOS menu bar (`IdeilGui.Menu`); the reducer closes any open
+  mode or overlay first, then runs it as a key would. -/
+  | command (c : Command)
 
 deriving Repr, BEq, Inhabited
 

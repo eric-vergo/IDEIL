@@ -14,6 +14,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_init(uint32_t cols, uint32_t rows, uint32_t c
   MAIN(SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI);
     SetTraceLogLevel(LOG_ERROR); InitWindow(cols * cw, rows * ch, lean_string_cstr(title));
     SetTargetFPS(60); SetExitKey(KEY_NULL); ideil_gui_hook_keys();
+    ideil_gui_cocoa_activate();  /* WP3-U3: Dock app, frontmost (c/ideil_gui_menu.m) */
     float k = GetWindowScaleDPI().x; if (k <= 0) k = 1;
     g_cw = (int)(cw * k); g_ch = (int)(ch * k);
     ideil_gui_load_font(lean_string_cstr(font), (int)(fs * k + 0.5f)););

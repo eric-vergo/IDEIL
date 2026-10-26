@@ -158,11 +158,27 @@ target ideil_gui_glyphs_o pkg : System.FilePath := do
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString,
     "-I", (← raylibPrefix) ++ "/include"] "cc"
 
+/-- macOS menu bar, activation, menu command queue (WP3-U3); Objective-C with ARC. -/
+target ideil_gui_menu_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_menu.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_menu.m"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc",
+    -- no `-x objective-c`: buildO puts flags after the input, where clang ignores it; `.m` suffices
+    "-Wno-deprecated-declarations", "-I", (← getLeanIncludeDir).toString] "cc"
+
+/-- IDEIL.app start-up before the Lean thread: document Apple Event, file dialog, PATH (WP3-U3b,
+was `mac/launcher.m`). -/
+target ideil_gui_cocoa_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_cocoa.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_cocoa.m"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc", "-Wno-deprecated-declarations"] "cc"
+
 lean_exe «ideil-gui» where
   root := `IdeilGui.Main
   supportInterpreter := true
   moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o, ideil_gui_font_o, ideil_gui_win_o,
-    ideil_gui_keys_o, ideil_gui_glyphs_o]
+    ideil_gui_keys_o, ideil_gui_glyphs_o, ideil_gui_menu_o,
+    ideil_gui_cocoa_o]
   -- `-e`: start at the trampoline in c/ideil_gui_main.c (see docs/decisions/WP-14-main-thread.md).
   -- F-A: raylib is linked statically (`libraylib.a`, with the GLFW it bundles) so that
   -- c/ideil_gui_keys.c can call GLFW's public API, which Homebrew's dylib does not export.
@@ -174,12 +190,16 @@ lean_exe «ideil-gui» where
       "-framework", "Cocoa", "-framework", "IOKit",
       "-framework", "OpenGL", "-framework", "CoreVideo", "-framework", "QuartzCore",
       "-framework", "CoreGraphics", "-framework", "CoreServices", "-framework", "Foundation",
-      "-framework", "AppKit", "-lobjc", "-Wl,-e,_ideil_gui_entry"]
+      "-framework", "AppKit", "-framework", "UniformTypeIdentifiers", "-lobjc", "-Wl,-e,_ideil_gui_entry",
+      -- WP3-U3b: the GUI is the bundle's executable; Lean's linker otherwise stamps minos 99.0, which
+      -- LaunchServices refuses (-10825). 26.0: what Homebrew's static libraylib.a is built
+      -- for (the toolchain's libuv.a: 15.0); also LSMinimumSystemVersion in mac/Info.plist.
+      "-mmacosx-version-min=26.0"]
 
 /-- WP2-P8 GUI layer checks imported by `LeanTests.Gui` (`LeanTests` has no library of its
 own; this one makes Lake build the module for the test). -/
 lean_lib GuiFeatures where
-  roots := #[`LeanTests.GuiFeatures, `LeanTests.FAFixes]
+  roots := #[`LeanTests.GuiFeatures, `LeanTests.FAFixes, `LeanTests.U3Menus]
 
 /-- Stub-backend renderer, key-map and loop tests (no raylib). -/
 lean_exe «ideil-gui-test» where

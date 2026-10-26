@@ -1,0 +1,80 @@
+import IdeilGui.Stub
+import IdeilGui.Loop
+import IdeilGui.Menu
+
+/-! WP3-U3 checks (macOS menu bar, docs/decisions/WP3-U3-mac-menus.md), run from
+`LeanTests/Gui.lean`'s `main`: the menu table, `keySpec`, `encode`, the `AppMsg.command`
+reducer arm and the stub backend's `buildMenu` / `pollMenu`. -/
+
+namespace U3Menus
+
+open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+
+abbrev Check := String → Bool → String → IO Unit
+
+def idOf (c : Command) : Nat := (Menu.flat.findIdx? (·.cmd == some c)).getD 0
+
+def run (check : Check) : IO Unit := do
+  -- the table: titled entries run a command or a native selector; every key label resolves
+  let bad := Menu.flat.filter fun e =>
+    if e.title.isEmpty then e.cmd.isSome || !e.native.isEmpty else
+    (e.cmd.isNone && e.native.isEmpty) || (!e.label.isEmpty && Menu.keySpec e.label == "" &&
+      !(e.label.contains ' ') && !(System.Platform.isOSX && e.label.startsWith "Ctrl-"))
+  check "menus: every entry has a title and an action, every key resolves" bad.isEmpty
+    s!"{bad.map (·.title)}"
+  check "menus: App, File, Edit, View, Go, Window"
+    (Menu.menus.map (·.1) == #["IDEIL", "File", "Edit", "View", "Go", "Window"]) ""
+  check "menus: Quit runs Command.quit (IDEIL's confirmation), not terminate:"
+    ((Menu.flat.find? (·.title == "Quit IDEIL")).bind (·.cmd) == some .quit) ""
+  -- keySpec: modifier digit (1 Cmd, 2 Shift, 4 Option) then the key equivalent
+  let ks := #[("Cmd-S", "1s"), ("Cmd-Shift-P", "3p"), ("Cmd-Alt-F", "5f"), ("Cmd--", "1-"),
+    ("Cmd-=", "1="), ("F8", "0"), ("Shift-F8", "2"), ("F12", "0"),
+    ("Alt-Left", "4"), ("Cmd-Shift-Enter", "3\r"), ("Cmd-K Cmd-P", ""), ("Esc b", ""),
+    ("Cmd-Alt-H", "5h")]
+  let wrong := ks.filter fun (l, w) => Menu.keySpec l != w
+  check "keySpec renders labels" wrong.isEmpty s!"{wrong.map fun (l, _) => (l, Menu.keySpec l)}"
+  check "keySpec: keys macOS owns get none" (!System.Platform.isOSX || Menu.keySpec "Ctrl-H" == "") ""
+  if System.Platform.isOSX then
+    check "keyEquiv: Save is Cmd-S, Replace Cmd-Alt-F, Palette Cmd-Shift-P"
+      (Menu.keyEquiv .save == "Cmd-S" && Menu.keyEquiv .findReplace == "Cmd-Alt-F" &&
+       Menu.keyEquiv .palette == "Cmd-Shift-P") s!"{Menu.keyEquiv .findReplace}"
+  -- encode: one line per entry, `menu\ttitle\tkeyspec\tid`
+  let enc := Menu.encode
+  let saveLine := enc[idOf .save]?.getD ""
+  check "encode: one line per entry, ids are indices, natives name their selector"
+    (enc.size == Menu.flat.size && enc.all (fun l => (l.splitOn "\t").length == 4) &&
+     saveLine == s!"File\tSave\t{Menu.keySpec (Menu.keyEquiv .save)}\t{idOf .save}" &&
+     enc.any (·.endsWith "\thide:")) saveLine
+  -- the reducer: AppMsg.command saves; with the palette open it closes it first
+  let ed : EditorDoc := { doc := { path := "/tmp/u3-a.lean", dirty := true }, buf := Buffer.ofString "x" }
+  let dirty : State := { docs := #[ed], cols := 120, rows := 30 }
+  let (_, c1) := update dirty (.app (.command .save))
+  check "AppMsg.command .save saves" (c1.contains .save) s!"{repr c1}"
+  let (p, _) := update dirty (.key (.ctrl 'p') { ctrl := true, shift := true })
+  let (q, _) := update p (.app (.command .toggleSidebar))
+  check "a menu command closes the open palette, then runs"
+    (p.overlay.isSome && q.overlay.isNone && q.prefs.sidebar != p.prefs.sidebar) ""
+  let (h, _) := update dirty (.key (.fn 1) {})
+  let (h2, _) := update { h with mode := .help } (.app (.command .gotoLine))
+  check "a menu command leaves the key reference first" (h2.mode == .normal && h2.overlay.isSome) ""
+  -- the loop: `run` builds the menu once; pollMenu ids become commands (zoom too)
+  let tmp ← IO.FS.createTempDir
+  IO.FS.writeFile (tmp / "m.lean") "def m := 1\n"
+  let r ← Stub.new 60 12
+  r.closeRef.set true
+  discard <| IdeilGui.run (Stub.backend r) #[tmp / "m.lean"]
+  let builds := (← Stub.take r).filter (·.startsWith "menu build")
+  check "menu build N logged once" (builds == #[s!"menu build {Menu.flat.size}"]) s!"{builds}"
+  let r ← Stub.new 120 30
+  let b := Stub.backend r
+  let st ← initialState #[tmp / "m.lean"] "" 120 30
+  let st := { st with isGui := true, prefs := { st.prefs with sidebar := true } }.ensureVisible
+  r.menuRef.set #[idOf .toggleSidebar, 9999]
+  let some sh ← step b {} { st } | check "menu step" false ""; return
+  check "pollMenu: Toggle Sidebar from the menu (unknown ids ignored)" (!sh.st.prefs.sidebar) ""
+  r.menuRef.set #[idOf .zoomIn]
+  let some sh ← step b {} sh | check "menu zoom step" false ""; return
+  check "pollMenu: View > Zoom In reloads the font" (sh.fontPx == 18 && (← r.fontRef.get) == 18) s!"{sh.fontPx}"
+  IO.FS.removeDirAll tmp
+
+end U3Menus
