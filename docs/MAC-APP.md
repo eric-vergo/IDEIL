@@ -8,8 +8,9 @@ canvas; `--dmg` adds `dist/IDEIL-<version>-arm64.dmg`; `--install` copies the ap
 
 The disk image (`--dmg`) is a compressed (UDZO) image of volume `IDEIL` holding only
 `IDEIL.app` (no `Applications` link: drag the app to /Applications by hand); it carries the same ad hoc signature and
-the same elan requirement as the app (below). Round 2's build: see `docs/NIGHT-REPORT-2.md`
-section (e) for the app and dmg sizes.
+the same elan requirement as the app (below). Round 3's final build (R, 2026-10-26):
+`dist/IDEIL.app` 354 MB (`Contents/MacOS/IDEIL` 190 MB, `Contents/MacOS/ideil-engine` 181 MB),
+`dist/IDEIL-0.0.1-arm64.dmg` 109 MB (113,916,757 bytes); see `docs/NIGHT-REPORT-3.md` (a), (f).
 
 ## What is inside
 
@@ -66,15 +67,20 @@ Save, Save All, Restore from Recovery Copy, Close Tab), **Edit** (Undo, Redo, Cu
 Select All, Find, Replace Cmd-Alt-F, Find Next/Previous, Find in Files… Cmd-Shift-F, Replace in
 Files… Cmd-Shift-H, Toggle Line Comment, Quick Fix… Cmd-.), **View** (Toggle
 Sidebar, Toggle Infoview, Problems, Build Project, Command Palette…, Key Reference, Zoom
-In/Out/Reset), **Go** (Go to Definition, Back, Forward, Go to File…, Go to Line…, Go to
-Symbol…, Next/Previous Problem, Next/Previous Tab), **Window** (Minimize Cmd-M, Zoom, Bring All
+In/Out/Reset, Color Theme Editor; AppKit adds Enter Full Screen), **Go** (Go to Definition,
+Back, Forward, Go to File…, Go to Line…, Go to Symbol…, Next/Previous Problem, Next/Previous
+Tab, Git: Diff with HEAD), **Window** (Minimize Cmd-M, Zoom, Bring All
 to Front). Each item shows the GUI's first key for its command. Choosing an item closes any
 open palette, prompt, popup or the key reference, then runs the command as its key would.
 Quit asks first when a tab has unsaved changes, like Cmd-Q.
 
-The command menus only show their keys: the key itself still goes to the editor as before, so
-Cmd-V in the find bar pastes into the query. Hide, Hide Others, Quit and Minimize keep their
-native key equivalents. `scripts/mac-menu-check.sh [app]` launches the app and checks the menu
+AppKit fires a command item on its key equivalent before GLFW sees the key (F-1, QA6-101/105),
+so such a firing is marked and turned back into the key itself (`IdeilGui.Menu.eventOf`): the
+editor sees exactly what it would without the menu, so Cmd-V in the find bar pastes into the
+query, Cmd-K chords and the Cmd-Q confirmation work, and the terminal panel gets its keys. Hide,
+Hide Others and Minimize keep their native key equivalents; Quit IDEIL runs IDEIL's own quit
+(it asks first when a tab is dirty or a terminal command is running). The full table with every
+item's key and command is `docs/NIGHT-REPORT-3.md` (d). `scripts/mac-menu-check.sh [app]` launches the app and checks the menu
 bar, View > Toggle Sidebar, File > Save, and IDEIL > Quit through real menu clicks.
 
 The GUI then behaves as documented in `IdeilGui/Main.lean`: `IDEIL_ENGINE`,
@@ -187,15 +193,17 @@ unreadable file).
   command "File: Restore from Recovery Copy" loads it into the buffer as one undoable edit (the
   copy itself is left for you to delete). Read-only tabs never get one.
   `IDEIL_RECOVERY=off` turns it off (the terminal shares this, plus its signal handler).
-- **Pointer.** An I-beam over text and the find bar, a resize arrow over the sidebar and
-  infoview borders, a hand over the tab bar (not yet checked by a human).
+- **Pointer.** An I-beam over text and the find bar, a left-right arrow over the sidebar and
+  infoview borders, an up-down arrow over the panel header, a hand over the tab bar and
+  infoview toggles (QA passes saw them through real input; not yet checked by the user).
 - **Mouse.** Click, drag-select, double/triple click, wheel, click on tabs and tree rows,
   Cmd-click (Ctrl-click) for go to definition; resting the pointer 600 ms on an identifier
   shows the hover (F1a, not yet checked by a human).
 - **Library sources.** Go to definition into the toolchain, `.lake/packages/…` (Mathlib) or
   anything outside the workspace opens a read-only tab with no engine.
-- **Glyphs.** SF Mono first, then Apple Symbols and Arial Unicode for missing glyphs; math
-  alphanumerics such as `𝔽` still draw `?`.
+- **Glyphs.** SF Mono first, then Apple Symbols and Arial Unicode for missing glyphs; code
+  points no loaded font has are loaded on demand from SFNS, Arial Unicode, AppleGothic and STIX
+  Two Math (F-A, F-3: math alphanumerics such as `𝔽`, `𝓝` now draw).
 
 ## Privacy prompts and the terminal (F-1, QA6-102)
 
@@ -206,7 +214,10 @@ Documents folder"). The shell in the terminal panel runs as part of IDEIL, so a 
 the terminal looks hung and IDEIL cannot tell (the kernel just has not returned yet). The prompt
 is shown by UserNotificationCenter, sometimes on another display or behind other windows. Answer
 it (Ctrl-C in the terminal ends the waiting command); System Settings > Privacy & Security >
-Files and Folders lists the grant afterwards.
+Files and Folders lists the grant afterwards. The engine worker (`ideil-engine`) is covered by
+the same identity, so a project under `~/Documents` (or a `.lake` symlink into it) can stall the
+worker too: since F-4 the status bar says `supervised ○ (worker not responding: a macOS
+permission prompt may be open)` after `IDEIL_WORKER_HELLO_MS` (10 s) (QA6-102, still open).
 
 The grant belongs to the code signature. `bundle-app.sh` signs ad hoc (`codesign --sign -`), and
 every build has a new cdhash, so every reinstall asks again. To keep the grant across rebuilds,
@@ -216,6 +227,17 @@ Assistant > Create a Certificate…, type Code Signing, e.g. `IDEIL Dev`) and bu
 too). `security find-identity -v -p codesigning` lists the identities; on the F-1 machine there
 were none, so the default stays ad hoc. Keeping projects outside the protected folders (e.g.
 `~/src`) avoids the prompt altogether.
+
+## Config and theme files
+
+- `~/.config/ideil/config` (`key = value`): sidebar / infoview widths, panel height, which panes
+  are shown and the `chrome` switch; written 2 s after a change and on quit, clamped on
+  load. `IDEIL_CONFIG=<path>` uses another file, `IDEIL_CONFIG=off` neither reads nor writes one.
+- `~/.config/ideil/theme.conf`: the colour theme, written by the theme editor's Save; read at
+  launch unless `IDEIL_THEME` names a preset, another file or `off` (`docs/THEMES.md`).
+- `~/.config/ideil/recent`: recent files for quick open (`IDEIL_RECENT=<path>|off`).
+- The test executables and the pty harness switch all three off, so tests never write under
+  `~/.config` (F, QA6-506; `scripts/home-leak-check.sh`).
 
 ## Limits
 
@@ -227,6 +249,6 @@ were none, so the default stays ad hoc. Keeping projects outside the protected f
   argument paths.
 - macOS 26 or later (`LSMinimumSystemVersion`): Homebrew's static `libraylib.a` is built for
   26.0, and the binary is linked with `-mmacosx-version-min=26.0` (WP3-U3b).
-- The GUI binary is 173 MB because the Lean toolchain's runtime, elaborator and kernel are linked
-  in statically. Stripping was not attempted.
+- `Contents/MacOS/IDEIL` (190 MB) and `ideil-engine` (181 MB) each link the Lean toolchain's
+  runtime, elaborator and kernel statically. Stripping was not attempted.
 - Apple Silicon only (`LSArchitecturePriority`), as is the rest of the Mac build.

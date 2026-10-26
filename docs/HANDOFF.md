@@ -62,3 +62,29 @@ packages, measurements, decisions to review, open bugs, next steps); the timelin
 hashes are in `docs/NIGHT-LOG-2.md`, deviations in `docs/decisions/WP2-*.md`. The app in
 /Applications was rebuilt from the final tree (`bash scripts/bundle-app.sh --test --dmg
 --install`; `docs/MAC-APP.md`).
+
+## Round 3 complete (2026-10-26)
+
+Round 3 (`docs/PLAN-3.md`: VS Code look and chrome, macOS menus, context menus, colour themes and
+the theme editor, the integrated terminal, the supervised engine worker, declaration marks,
+coloured goals and goal hover, code actions, Find/Replace in Files, git, the diff view and the
+Comparator audit) is merged on the same branch: 19 feature packages, QA-0 (GUI QA tooling),
+six QA passes with real input (QA-A, QA-1..QA-4, Q) and their six fix passes (F-A, F-1..F-4, F),
+then R's final regression, all green. Start with `docs/NIGHT-REPORT-3.md` (verdict with every
+regression tail, feature tables, the complete key map and menus, packages, measurements,
+decisions to review, open bugs, how to run, what was verified by hand, next steps).
+
+- Timeline and merge hashes: `docs/NIGHT-LOG-3.md`. Designs: `docs/plan3/`. Deviations:
+  `docs/decisions/WP3-*.md`. Package status: `docs/status/WP3-*.md`. QA: `docs/qa/round4/`
+  (`PASS-A.md`, `PASS-1..4.md`, `FINDINGS.md`), bugs in `docs/qa/BUGS.md` (rows `QA6-*`).
+- To resume: `source scripts/env.sh && bash scripts/qa.sh` (~6 min), then
+  `IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib bash tests/engine/run.sh` and
+  `bash scripts/mac-smoke.sh`; the app is rebuilt and installed with
+  `bash scripts/bundle-app.sh --dmg --install` (`docs/MAC-APP.md`). GUI QA tooling
+  (`IDEIL_GUI_SCRIPT`, `scripts/mac-drive.sh`, `scripts/mac-window-shot.sh`) is in
+  `docs/QA-GUI.md`.
+- Open: no P0/P1. QA6-102 (macOS Documents privacy prompt; answer it once or keep projects
+  outside `~/Documents`), QA6-503's project-wide rename, QA6-514 (per-tab elaboration state),
+  QA6-120, QA6-518 and three old P3s. Ranked next steps: NIGHT-REPORT-3 (k).
+- Agents must not leave `~/.config/ideil/` behind: the test executables and the harness switch
+  config, theme and recent files off; `scripts/home-leak-check.sh <exe>` checks it.
