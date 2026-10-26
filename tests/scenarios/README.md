@@ -90,3 +90,9 @@ written later shows ` ?` after F5, editing + saving line 2 gives `a.lean M` and 
 below the gap, palette "Git: Commit…" with a message says `Committed` and the ` M` / `▎` / `▔`
 marks go (the untracked file keeps ` ?`). The harness starts every app with `IDEIL_GIT=off`, so
 no other scenario shows git marks.
+
+Code actions (E3): `71_code_actions` (120x30, embedded engine, `tests/engine/fixtures/actions.lean`
+copied to `$TMP`): Down to the `exact?` line gives `1 fix (Alt-Enter)` in the status bar, `<A-Enter>`
+opens "Quick Fix (Enter applies, Esc closes)" with `Try this: exact Nat.add_comm a b`, Enter puts
+it in the buffer (`actions.lean*`, `Applied: …`), one Ctrl-Z restores `exact?`; Down to the
+`dropsArg` line, `<A-Enter>` Enter gives `(n _m : Nat)`.
