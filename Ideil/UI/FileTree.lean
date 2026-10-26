@@ -270,33 +270,34 @@ def nextStartingWith (t : FileTree) (c : Char) : Option Nat := Id.run do
 /-- Draw into the sidebar rect: the rows, then the border column on the right. `dirty` and
 `openPaths` are absolute normalised paths; `active` is the active document. -/
 def draw (scr : Screen) (t : FileTree) (th : Theme) (rc : Rect) (dirty : Array System.FilePath)
-    (active : Option System.FilePath) (focused : Bool) : Screen := Id.run do
+    (active : Option System.FilePath) (focused : Bool) (glyph : Char := '│') : Screen := Id.run do
   if rc.isEmpty then return scr
   let mut scr := scr
   let inner := rc.w - 1
   let rs := t.rows
   for r in [0:rc.h] do
-    scr := scr.fill (rc.y + r) rc.x inner Cell.blank
+    scr := scr.fill (rc.y + r) rc.x inner { ch := ' ', style := { bg := th.sidebarBg } }
     let i := t.scroll + r
     if let some row := rs[i]? then
       let n := row.node
-      let glyph := if n.isDir then (if n.expanded then "▾ " else "▸ ") else "  "
+      let arrow := if n.isDir then (if n.expanded then "▾ " else "▸ ") else "  "
       let ind := String.ofList (List.replicate (2 * row.depth) ' ')
       let isActive := !n.isDir && active == some n.path
-      let base : Style :=
+      let base0 : Style :=
         if n.isDir then (if row.depth == 0 then { bold := true } else {})
         else if n.name.endsWith ".lean" then { bold := isActive }
         else { th.dim with bold := isActive }
+      let base := if th.sidebarBg == .default then base0 else { base0 with bg := th.sidebarBg }
       let isSel := focused && i == t.sel
       let st := if isSel then { base with reverse := true } else base
       if isSel then scr := scr.fill (rc.y + r) rc.x inner { ch := ' ', style := st }
       let mark := if !n.isDir && dirty.contains n.path then " ●" else ""
       -- F1b (QA5-12): a name too long for the pane ends in `…` (the dirty mark stays)
-      let pre := " " ++ ind ++ glyph
+      let pre := " " ++ ind ++ arrow
       let room := inner - min inner (Ideil.Term.listWidth pre.toList + mark.length)
       scr := scr.putStr (rc.y + r) rc.x (pre ++ ellipsize n.name room ++ mark) st inner
   for r in [0:rc.h] do
-    scr := scr.set (rc.y + r) (rc.x + rc.w - 1) { ch := '|', style := th.border }
+    scr := scr.set (rc.y + r) (rc.x + rc.w - 1) { ch := glyph, style := { th.border with bg := th.sidebarBg } }
   return scr
 
 end FileTree

@@ -55,12 +55,36 @@ deriving Repr, BEq, Inhabited
 
 def Cell.blank : Cell := {}
 
+/-- Which edge of a cell a decoration line sits on (WP3-U1). -/
+inductive Edge | top | bottom | left | right
+deriving Repr, BEq, Inhabited
+
+/-- Rounded corners of a `Deco.box`: all four, or only the top two (a lifted tab). -/
+inductive Corners | all | top
+deriving Repr, BEq, Inhabited
+
+/-- GUI-only drawing hints in cell units (WP3-U1); the terminal ignores them. Lines are 1 pt
+thick (2 when `thick`). The GUI draws them in window points on top of the cell canvas
+(`docs/decisions/WP3-U1-decorations.md`). -/
+inductive Deco where
+  /-- `len` cells of row `row` from column `col`, on the cells' `edge` (`top`/`bottom`). -/
+  | hline (row col len : Nat) (edge : Edge) (color : Color) (thick : Bool := false)
+  /-- `len` cells of column `col` from row `row`, on the cells' `edge` (`left`/`right`). -/
+  | vline (col row len : Nat) (edge : Edge) (color : Color) (thick : Bool := false)
+  /-- The outline of the `w × h` cells at (x, y); `radius` in points. -/
+  | box (x y w h : Nat) (color : Color) (radius : Nat := 0) (corners : Corners := .all)
+  /-- A filled rounded rectangle: repaints the corner notches so corners look rounded. -/
+  | boxFill (x y w h : Nat) (color : Color) (radius : Nat := 0)
+deriving Repr, BEq, Inhabited
+
 structure Screen where
   cols : Nat
   rows : Nat
   cells : Array (Array Cell)
   /-- Cursor as (row, col), or `none` to hide it. -/
   cursor : Option (Nat × Nat) := none
+  /-- WP3-U1: GUI decorations; `Screen.diff` and `Ansi` ignore them. -/
+  decos : Array Deco := #[]
 deriving Inhabited
 
 namespace Screen

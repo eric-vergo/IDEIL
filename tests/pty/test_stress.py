@@ -115,7 +115,7 @@ class StressTest(unittest.TestCase):
         path = os.path.join(FIXTURES, "big5k.lean")
         a = self.app(path, 120, 40)
         a.send_keys("<F9>")
-        a.wait_for(r"\| Infoview")
+        a.wait_for(r"│ Infoview")
         rnd = random.Random(3)
         t0 = time.time()
         for _ in range(20):
@@ -126,7 +126,7 @@ class StressTest(unittest.TestCase):
         a.resize(100, 30)
         fresh = self.app(path, 100, 30)
         fresh.send_keys("<F9>")
-        fresh.wait_for(r"\| Infoview")
+        fresh.wait_for(r"│ Infoview")
         # the app repaints fully after the final size change, without help
         a.wait_until(lambda x: x.text() == fresh.text(), "repaint matching a fresh 100x30 instance",
                      10)

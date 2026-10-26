@@ -164,7 +164,7 @@ class EditorTest(unittest.TestCase):
         path = os.path.join(self.tmp, "p.lean")
         a = self.app(path)
         a.send_keys("<F9>")
-        a.wait_for(r"\| Infoview")
+        a.wait_for(r"│ Infoview")
         self.assertIn("No goals", a.text())
         a.send_keys("\x1b[200~theorem t :\r\n  True := trivial\x1b[201~")
         a.wait_for(r"Ln 2, Col 18")

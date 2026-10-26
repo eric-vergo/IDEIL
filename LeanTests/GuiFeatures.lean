@@ -177,6 +177,39 @@ def run (check : Check) : IO Unit := do
   let (es, _) := { stateOf "def double := 1" 80 20 with engineLabel := "external ✓" }.renameCmd
   check "rename: external engine refuses before the prompt (QA5-10)"
     (es.overlay.isNone && es.message == "Not available with the external engine") es.message
+  -- 13. WP3-U1 decorations: two tabs (the second active), F9 at 100x30 with the GUI theme
+  let fb := tmp / "b.lean"
+  IO.FS.writeFile fb "def b := 2\n"
+  let ds0 ← initialState #[file, fb] "" 100 30
+  let ds := { ds0 with isGui := true, theme := Theme.gui, active := 1 }.ensureVisible
+  let dr ← Stub.new 100 30
+  let dbk := Stub.backend dr
+  dr.keys.set #[.fn 9]
+  let some sh ← step dbk {} { st := ds } | check "deco step" false ""; return
+  let log ← Stub.take dr
+  let decos := log.filter (·.startsWith "deco ")
+  let lt := layout sh.st
+  let lbl := ((sh.st.tabBarItems lt.tabBar.w).2.2.find? (·.1 == 1)).map fun (_, dx, l) =>
+    (lt.tabBar.x + dx, Ideil.Term.listWidth l.toList)
+  let pieces := decos.filter (·.startsWith "deco hline 0 ") |>.filter (·.endsWith "bottom rgb 71 71 71")
+  let gapOk := match lbl, pieces[0]?, pieces[1]? with
+    | some (x, w), some p0, some p1 =>
+      p0.startsWith s!"deco hline 0 {lt.tabBar.x} {x - lt.tabBar.x} " &&
+      p1.startsWith s!"deco hline 0 {x + w} "
+    | _, _, _ => false
+  check "deco: infoview vline at column 60 on its left edge (U1)"
+    (sh.st.showGoals && decos.any (fun d => d.startsWith "deco vline 60 0 " && (d.splitOn " left ").length == 2))
+    s!"{decos}"
+  check "deco: tab bar line in two pieces around the active label (U1)" (pieces.size == 2 && gapOk)
+    s!"{lbl} {pieces}"
+  check "deco: the active tab is a box with rounded top corners (U1)"
+    ((decos.filter fun d => d.startsWith "deco box " && d.endsWith " r6 top").size == 1 &&
+     log.contains "deco clear") s!"{decos}"
+  check "deco: the border column is a blank cell in the GUI (U1)"
+    (log.any (·.startsWith "run 60 5 \" \"")) s!"{log.filter (·.startsWith "run 60 ")}"
+  let some _ ← step dbk {} sh | check "deco step 2" false ""; return
+  let log2 ← Stub.take dr
+  check "deco: an identical frame sends no decorations (U1)" (!log2.any (·.startsWith "deco")) s!"{log2}"
   -- 8. the smoke demo on the stub: keys, title with •, α, close + Ctrl-Q confirm
   let dfile := tmp / "ok.lean"
   IO.FS.writeFile dfile "theorem t : True := by\n  trivial\n"

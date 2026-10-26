@@ -53,6 +53,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_end(lean_obj_arg w) {
     float k = g_w ? (float)GetScreenWidth() / g_w : 1;  /* canvas pixels -> window points */
     DrawTexturePro(g_canvas.texture, (Rectangle){0, 0, (float)g_w, (float)-g_h},
       (Rectangle){0, 0, g_w * k, g_h * k}, (Vector2){0, 0}, 0, WHITE);
+    ideil_gui_replay_decos(k);  /* WP3-U1: pane edges, tab boxes over the cells */
     if (g_cx >= 0) DrawRectangleV((Vector2){g_cx * g_cw * k, g_cy * g_ch * k},
       (Vector2){k < 1 ? 1 : 2, g_ch * k}, (Color){255, 200, 0, 255});
     EndDrawing(););

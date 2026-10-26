@@ -122,6 +122,19 @@ structure Theme where
   panelError : Style := { fg := Color.red }
   /-- Help box border. -/
   helpBorder : Style := { bold := true }
+  /-- WP3-U1 GUI decorations (`View.decorations`; the terminal ignores them): pane edge lines,
+  the lifted active tab (its box, its accent line on top), the panel's and the find bar's top
+  edges, the corner radius in points (0 = square). `tabActiveBg`/`tabInactiveBg` are the tab
+  cells' backgrounds in `Theme.gui` (kept here so later packages can name them). -/
+  borderLine : Color := .rgb 0x47 0x47 0x47
+  tabActiveBg : Color := .rgb 0x1E 0x1E 0x1E
+  tabInactiveBg : Color := .rgb 0x2D 0x2D 0x2D
+  tabUnderline : Color := .rgb 0x37 0x94 0xFF
+  panelEdge : Color := .rgb 0x47 0x47 0x47
+  findEdge : Color := .rgb 0x45 0x45 0x45
+  radiusPx : Nat := 6
+  /-- Sidebar background (`default` in the terminal; Dark+ `#252526` in `Theme.gui`). -/
+  sidebarBg : Color := .default
 
 namespace Theme
 def dark : Theme := {}
@@ -133,6 +146,16 @@ def dark16 : Theme where
   findMatchBg := Color.std 3
   findCurrentBg := Color.std 6
   abbrevFg := Color.std 4
+/-- WP3-U1: the GUI's Dark+ chrome (sidebar `#252526`, editor `#1E1E1E`, tabs `#1E1E1E` active /
+`#2D2D2D` inactive, borders `#474747`, accent `#3794FF`); `IdeilGui.run` uses it. -/
+def gui : Theme := { dark with
+  currentLineBg := .rgb 0x28 0x28 0x28
+  tabBar := { fg := .rgb 0x96 0x96 0x96, bg := dark.tabInactiveBg }
+  tabActive := { fg := .rgb 0xFF 0xFF 0xFF, bg := dark.tabActiveBg, bold := true }
+  border := { fg := dark.borderLine }
+  panelHeader := { bg := .rgb 0x25 0x25 0x26, bold := true }
+  popup := { bg := .rgb 0x25 0x25 0x26 }
+  sidebarBg := .rgb 0x25 0x25 0x26 }
 end Theme
 
 instance : Inhabited Theme := ⟨Theme.dark⟩

@@ -7,27 +7,27 @@ copy $FIXTURES/ok.lean $TMP/ok.lean
 open $TMP/ok.lean 100x10
 expect_row -1 embedded ✓
 key F9
-expect_row 0 \| Infoview
+expect_row 0 │ Infoview
 key Down End
 expect_row -1 Ln 2, Col 14
-expect_row 0 \| Infoview  Ln 2, Col 14$
-expect_row 1 \| ▾ Tactic state \(2 goals\)$
+expect_row 0 │ Infoview  Ln 2, Col 14$
+expect_row 1 │ ▾ Tactic state \(2 goals\)$
 key C-k C-p
-expect_row 0 \| Infoview  Ln 2, Col 14  \[pinned\]$
+expect_row 0 │ Infoview  Ln 2, Col 14  \[pinned\]$
 key Down Down End
 expect_row -1 Ln 4, Col 13
 sleep 1500
-expect_row 0 \| Infoview  Ln 2, Col 14  \[pinned\]$
-expect_row 1 \| ▾ Tactic state \(2 goals\)$
+expect_row 0 │ Infoview  Ln 2, Col 14  \[pinned\]$
+expect_row 1 │ ▾ Tactic state \(2 goals\)$
 expect_not No goals
 # 7 body rows; the 11 body rows scroll as the selection goes down
 key F6
 key Down Down Down Down Down Down Down Down
-expect_row 0 \| Infoview  Ln 2, Col 14  \[pinned\]$
-expect_row 1 \|     p q : Prop$
+expect_row 0 │ Infoview  Ln 2, Col 14  \[pinned\]$
+expect_row 1 │     p q : Prop$
 expect_not Tactic state
 key Esc
 key C-k C-p
-expect_row 0 \| Infoview  Ln 4, Col 13$
-expect \|   No goals
+expect_row 0 │ Infoview  Ln 4, Col 13$
+expect │   No goals
 shot infoview_pin_scroll

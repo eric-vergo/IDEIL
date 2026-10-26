@@ -1,10 +1,10 @@
 # F9 toggles the 40-column goals pane; it needs at least 57 columns.
 open $FIXTURES/ok.lean 100x30
-expect_not \| Infoview
+expect_not │ Infoview
 key F9
-expect \| Infoview
+expect │ Infoview
 expect No goals
-expect_row 0 ^   1  theorem t .*\| Infoview
+expect_row 0 ^   1  theorem t .*│ Infoview
 shot goals_pane
 # After a resize, check for text only the app's repaint can produce: on shrink pyte
 # itself cuts rows at the new width and shifts them up (row 0 scrolls away here).
@@ -12,10 +12,10 @@ resize 50 20
 expect_row 0 ^   1  theorem t \(p q : Prop\) \(hp : p\) \(hq : q\) : »$
 # (WP-08: the path is shortened first, so more of the labels fit)
 expect_row -1 ^IDEIL  …ok\.lean  Ln 1, Col 1  \| engine: off \| kern$
-expect_not \| Infoview
+expect_not │ Infoview
 resize 100 30
 expect_row -1 ^IDEIL  tests/fixtures/ok\.lean  Ln 1, Col 1  \| engine: off
-expect \| Infoview
+expect │ Infoview
 key F9
 expect_not Infoview
 expect_row 0 ^   1  theorem t \(p q : Prop\) \(hp : p\) \(hq : q\) : p ∧ q := by$

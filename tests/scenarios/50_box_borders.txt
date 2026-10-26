@@ -1,0 +1,22 @@
+# WP3-U1: pane borders are box-drawing `│` in the terminal; the sidebar's border column ends in
+# `┴` on the bottom panel's header row. At 120x40: sidebar border column 27, infoview border
+# column 80, the Problems panel (F10) 10 rows with its header on row 28.
+env IDEIL_ENGINE=off
+write $TMP/proj/lakefile.lean import Lake\nopen Lake DSL\npackage proj\n
+write $TMP/proj/Main.lean def main : IO Unit := pure ()\n
+open $TMP/proj/Main.lean 120x40
+expect_row 0 ^   1  def main
+key C-b
+expect_row 0 ^ ▾ proj +│   1  def main
+expect_cell 0 27 data=│
+expect_cell 20 27 data=│
+key F9
+expect_row 0 │ Infoview
+expect_cell 0 80 data=│
+expect_cell 10 80 data=│
+key F10
+expect_row 28 Problems
+expect_cell 27 27 data=│
+expect_cell 28 27 data=┴
+expect_cell 27 80 data=│
+shot box_borders

@@ -11,7 +11,7 @@ reports; setting `lostRef` makes the next `beginFrame` report a reset canvas;
 Clipboard writes log `clip set "…"`, titles log `title …`. WP2-P8: `fontRef` is the font
 size in points (`setFontSize px` logs `font px` and recomputes `size` from the window's pixel
 size `pixRef` and the new cell, 0.6 × 1.25 em × `dpiRef`%), `pointerRef` the cell under the
-mouse, pointer shapes log `cursor-shape ibeam`.
+mouse, pointer shapes log `cursor-shape ibeam`. WP3-U1: decorations log `deco clear` and `decoStr`.
 -/
 
 namespace IdeilGui.Stub
@@ -46,6 +46,19 @@ def styleStr (s : Style) : String :=
     (if s.underline then ["underline"] else []) ++
     (if s.reverse then ["reverse"] else [])
   " ".intercalate parts
+
+def edgeStr : Edge → String
+  | .top => "top" | .bottom => "bottom" | .left => "left" | .right => "right"
+
+/-- WP3-U1: `deco hline <row> <col> <len> <edge> <color>` (`thick` appended when set),
+`deco vline <col> <row> <len> …`, `deco box <x> <y> <w> <h> <color> r<radius> <all|top>`,
+`deco fill <x> <y> <w> <h> <color> r<radius>`. -/
+def decoStr : Deco → String
+  | .hline r c n e col t => s!"deco hline {r} {c} {n} {edgeStr e} {colorStr col}" ++ (if t then " thick" else "")
+  | .vline c r n e col t => s!"deco vline {c} {r} {n} {edgeStr e} {colorStr col}" ++ (if t then " thick" else "")
+  | .box x y w h col rad cs =>
+    s!"deco box {x} {y} {w} {h} {colorStr col} r{rad} " ++ (match cs with | .all => "all" | .top => "top")
+  | .boxFill x y w h col rad => s!"deco fill {x} {y} {w} {h} {colorStr col} r{rad}"
 
 def new (cols rows : Nat) : IO Rec := do
   return { log := ← IO.mkRef #[], keys := ← IO.mkRef #[], sizeRef := ← IO.mkRef (cols, rows),
@@ -95,6 +108,8 @@ def backend (r : Rec) : Backend where
     r.lostRef.set true
     return m
   dpiScale := r.dpiRef.get
+  decoClear := r.log.modify (·.push "deco clear")
+  drawDeco d := r.log.modify (·.push (decoStr d))
 
 /-- Return the log and clear it. -/
 def take (r : Rec) : IO (Array String) := r.log.modifyGet fun l => (l, #[])
