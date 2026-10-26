@@ -1,0 +1,26 @@
+# WP3-U10b: the theme editor tab. Palette "Color Theme Editor" opens it (slot list left, live
+# sample right); Down to token.keyword, Enter opens the picker on its foreground, typing ff0000
+# applies it, Enter closes the picker. The sample's `theorem` and the real tab's keyword are red;
+# Esc closes the tab. No file is written (no Save).
+env IDEIL_COLORS=24
+env IDEIL_THEME=off
+write $TMP/te.lean theorem t : True := trivial\n
+open $TMP/te.lean 120x40
+type <F1>Color Theme Editor<Enter>
+expect Color Theme
+expect \[Save\] \[Reset\] \[Light\+\]
+expect editor\.text
+shot theme_editor_open
+key Down Down Down Down Down Down Down Down Down Down Down Down
+expect Ln 13,
+type <Enter>
+expect token\.keyword · foreground
+type ff0000
+expect #FF0000
+type <Enter>
+expect_not foreground
+shot theme_editor_red
+expect_cell_re 2 theorem fg=ff0000
+key Esc
+expect_not \[Save\]
+expect_cell_re 0 theorem fg=ff0000

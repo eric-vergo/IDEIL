@@ -366,6 +366,11 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     let t ← IO.asTask do
       return Event.app (.themeSaved (← Ideil.Project.ThemeFile.save sp))
     sh := { sh with jobs := sh.jobs.push t }
+  -- WP3-U10b: the theme editor's Save (the default file even with IDEIL_THEME=off)
+  | .io (.saveThemeHome sp) =>
+    let t ← IO.asTask do
+      return Event.app (.themeSaved (← Ideil.Project.ThemeFile.saveHome sp))
+    sh := { sh with jobs := sh.jobs.push t }
   -- WP3-U9: the UI config, written at once (small; the save before a quit must land)
   | .io (.saveConfig c) => sh := pushEvent sh (.app (.configSaved (← Ideil.Project.Config.save c)))
   -- WP3-T3: the terminal panel's shell

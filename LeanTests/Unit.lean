@@ -2206,12 +2206,13 @@ def run : IO (Nat × Nat) := do
   check "resetThemeDark" (s2.themeSpec == .darkPlus && c2 == #[.redraw] && (themeDiff s2.theme Theme.dark).isEmpty)
   let (s3, _) := Command.run .colorTheme s0
   check "color theme pick" (match s3.overlay with
-    | some (.quickPick q) => q.items.size == 3 && q.title.startsWith "Color Theme" &&
+    | some (.quickPick q) => q.items.size == 4 && q.title.startsWith "Color Theme" &&
         q.items[0]!.detail == "current"
     | _ => false)
   let (s4, _) := Command.run .colorTheme { s0 with themeCustom? := some .light }
   check "color theme pick custom" (match s4.overlay with
-    | some (.quickPick q) => q.items.size == 4 && q.items[3]!.label == "Custom (theme.conf)" | _ => false)
+    | some (.quickPick q) => q.items.size == 5 && q.items[3]!.label == "Custom (theme.conf)" &&
+        q.items[4]!.label == "Edit theme…" | _ => false)
   -- Enter on "Light+" in the pick
   let (s5, c5) := feedKeys s3 [.down, .down, .enter]
   check "pick Light+ applies" (s5.themeSpec == .light && c5.contains .redraw && s5.overlay.isNone)
@@ -2228,6 +2229,120 @@ where
     ks.foldl (fun (s, cs) k => let (s', c) := updateKey s k; (s', cs ++ c)) (s, #[])
 
 end ThemeTests
+/-! WP3-U10b: the theme editor tab and the colour picker. -/
+namespace ThemeEdT
+
+def ev (s : State) (e : Event) : State × Array Cmd := update s e
+def keys (s : State) (ks : List Key) : State × Array Cmd :=
+  ks.foldl (fun (s, cs) k => let (s', c) := updateKey s k; (s', cs ++ c)) (s, #[])
+def typeStr (s : State) (t : String) : State × Array Cmd := keys s (t.toList.map Key.char)
+def frame (s : State) : Screen := render s.prepareFrame s.cols s.rows
+
+/-- The cell where `word` starts in row `r` (from column `from`). -/
+def cellOf? (scr : Screen) (r : Nat) (word : String) (from_ : Nat := 0) : Option Cell := Id.run do
+  let row := (scr.cells.getD r #[]).map (·.ch)
+  let w := word.toList
+  for c in [from_:row.size] do
+    if (row.extract c (c + w.length)).toList == w then return some (scr.get r c)
+  return none
+
+def opened : State :=
+  let s := ({ docs := #[{ buf := Buffer.ofLines #["theorem t : True := trivial", ""] }], cols := 120, rows := 40 } : State).initTheme {}
+  (Command.run .openThemeEditor s).1
+
+def run (r : IO.Ref Result) : IO Unit := do
+  let s := opened
+  check r "U10b: theme tab opened" (s.cur.kind == .themeEditor && s.cur.readOnly && s.docs.size == 2 &&
+    s.cur.tabName == "Color Theme" && s.cur.buf.lineCount == ThemeSlot.all.size)
+  check r "U10b: every slot listed" (ThemeSlot.all.size == 74 &&
+    (List.range ThemeSlot.all.size).all (fun i => ThemeEditor.listRows.contains (.slot i)) &&
+    s.cur.buf.lines == ThemeSlot.all.map (·.key))
+  let scr := frame s
+  check r "U10b: page shows slots and sample" ((cellOf? scr 3 "editor.text").isSome &&
+    (cellOf? scr 1 "[Save]").isSome && (cellOf? scr 2 "theorem").isSome)
+  -- open twice: switches to the same tab
+  let (s2, _) := Command.run .openThemeEditor { s with active := 0 }
+  check r "U10b: open again switches" (s2.docs.size == 2 && s2.active == 1)
+  -- Down to token.keyword, Enter, ff0000, Enter
+  let (s, _) := keys s (List.replicate 12 .down)
+  check r "U10b: cursor on token.keyword" (s.selectedSlot == .tokKeyword)
+  let (s, _) := keys s [.enter]
+  check r "U10b: Enter opens the fg picker" (s.cur.themeEd.picker.any fun p => p.slot == .tokKeyword && p.field == .fg)
+  let (s, c) := typeStr s "ff0000"
+  check r "U10b: 6 hex digits apply live" ((s.themeSpec.get .tokKeyword).fg == .rgb 255 0 0 && c.contains .redraw &&
+    s.cur.themeEd.picker.isSome && (s.theme.token .keyword).fg == .rgb 255 0 0)
+  let (s, _) := keys s [.enter]
+  check r "U10b: Enter closes the picker" (s.cur.themeEd.picker.isNone && (s.themeSpec.get .tokKeyword).fg == .rgb 255 0 0 &&
+    (s.themeSpec.get .tokKeyword).bold)
+  let scr := frame s
+  check r "U10b: sample theorem is red" ((cellOf? scr 2 "theorem" 60).any fun c => c.style.fg == .rgb 255 0 0)
+  -- Esc restores
+  let (s3, _) := keys s [.enter]
+  let (s3, _) := typeStr s3 "00ff00"
+  let mid := (s3.themeSpec.get .tokKeyword).fg
+  let (s3, _) := keys s3 [.esc]
+  check r "U10b: Esc restores" (mid == .rgb 0 255 0 && (s3.themeSpec.get .tokKeyword).fg == .rgb 255 0 0 &&
+    s3.cur.themeEd.picker.isNone && s3.cur.kind == .themeEditor)
+  -- picker keys: Tab to R, Right +1, Shift-Right +16
+  let (s4, _) := keys s [.enter]
+  let (s4, _) := keys s4 [.tab, .tab]  -- grid → r → g
+  let (s4, _) := ev s4 (.key .right {})
+  let (s4, _) := ev s4 (.key .right { shift := true })
+  check r "U10b: G +1 then +16" ((s4.themeSpec.get .tokKeyword).fg == .rgb 255 17 0)
+  -- d, i, u
+  let (s5, _) := keys s [.char 'd']
+  check r "U10b: d sets default" ((s5.themeSpec.get .tokKeyword).fg == .default)
+  let (s5, _) := keys s [.char 'i', .char 'u']
+  check r "U10b: i / u toggle" ((s5.themeSpec.get .tokKeyword).italic && (s5.themeSpec.get .tokKeyword).underline)
+  let (s5, _) := keys s [.char 'b']
+  check r "U10b: b opens the bg picker" (s5.cur.themeEd.picker.any (·.field == .bg))
+  -- Save, Reset
+  let (_, c) := keys s [.ctrl 's']
+  check r "U10b: Ctrl-S saves" (c == #[.io (.saveThemeHome s.themeSpec)])
+  let (_, c) := Command.run .saveTheme s
+  check r "U10b: saveTheme on the tab saves" (c == #[.io (.saveThemeHome s.themeSpec)])
+  let (s6, c) := Command.run .resetTheme s
+  check r "U10b: Reset restores Dark+" (s6.themeSpec == s.darkPreset && c.contains .redraw)
+  -- Esc closes
+  let (s7, _) := keys s [.esc]
+  check r "U10b: Esc closes the tab" (s7.docs.size == 1 && s7.cur.kind == .text &&
+    (s7.theme.token .keyword).fg == .rgb 255 0 0)
+  -- mouse: a press on hue cell 8 (120°) of the open picker
+  let (s8, _) := keys s [.enter]
+  match ThemeEditor.pickerRect s8 (layout s8) with
+  | some rc =>
+    let (s9, _) := ev s8 (.mouse { kind := .press, button := .left, col := rc.x + 1 + 8, row := rc.y + 1 })
+    let hue := (s9.cur.themeEd.picker.map fun p => (ColorPicker.hslNat p.hsl).1).getD 999
+    check r s!"U10b: press on hue cell sets h ({hue})" (hue == 120 && (s9.themeSpec.get .tokKeyword).fg == .rgb 0 255 0 &&
+      s9.cur.themeEd.dragging)
+    -- drag on the grid's bottom row (black) after a press there
+    let (s10, _) := ev s9 (.mouse { kind := .press, button := .left, col := rc.x + 1, row := rc.y + 3 })
+    let (s10, _) := ev s10 (.mouse { kind := .drag, button := .left, col := rc.x + 1, row := rc.y + 40 })
+    check r "U10b: drag past the grid pins black" ((s10.themeSpec.get .tokKeyword).fg == .rgb 0 0 0)
+    let (s11, _) := ev s10 (.mouse { kind := .release, button := .left, col := rc.x + 1, row := rc.y + 40 })
+    check r "U10b: release ends the drag" (!s11.cur.themeEd.dragging)
+    check r "U10b: pointing hand over the grid" (ThemeEditor.clickable s10 (rc.x + 3) (rc.y + 5))
+  | none => check r "U10b: picker rect" false
+  -- picker arithmetic
+  check r "U10b: #FF0000 = hsl(0,100,50)" (ColorPicker.hslNat (ColorPicker.rgbToHsl (255, 0, 0)) == (0, 100, 50) &&
+    ColorPicker.hslToRgb (0, 100, 50) == (255, 0, 0))
+  check r "U10b: greys" (ColorPicker.hslNat (ColorPicker.rgbToHsl (128, 128, 128)) == (0, 0, 50) &&
+    ColorPicker.hslToRgb (0, 0, 0) == (0, 0, 0) && ColorPicker.hslToRgb (200, 0, 100) == (255, 255, 255) &&
+    ColorPicker.hslToRgb (0, 0, 50) == (128, 128, 128))
+  let near (a b : Nat) : Bool := a ≤ b + 1 && b ≤ a + 1
+  let rt := Ideil.Term.Ansi.ansi16.all fun c =>
+    let (r1, g1, b1) := ColorPicker.hslToRgb (ColorPicker.rgbToHsl c)
+    let (r0, g0, b0) := c
+    near r0 r1 && near g0 g1 && near b0 b1
+  check r "U10b: 16-palette round trip" rt
+  check r "U10b: hex" (ColorPicker.hexOf (86, 156, 214) == "#569CD6" && ColorPicker.parseHex "#569cd6" == some (86, 156, 214) &&
+    ColorPicker.parseHex "569CD" == none && ColorPicker.parseHex "zz9CD6" == none)
+  -- the sample is the fixture
+  let fx ← (try some <$> Ideil.Rt.IO.readFile "tests/fixtures/theme_sample.lean" catch _ => pure none)
+  check r "U10b: sampleText = tests/fixtures/theme_sample.lean" (fx.all (· == ThemeEditor.sampleText))
+  check r "U10b: commands in palette" ([Command.openThemeEditor, .resetTheme].all Command.all.contains)
+
+end ThemeEdT
 /-! WP3-T3: the terminal panel (reducer and drawing; the shell side runs in the pty scenarios
 61-63). -/
 namespace TermT
@@ -3282,6 +3397,7 @@ def main : IO UInt32 := do
   SearchT.run r  -- WP3-U5
   GitT.run r  -- WP3-U6
   DiffT.run r  -- WP3-U7
+  ThemeEdT.run r  -- WP3-U10b
 
   -- P3: highlighting and decorations
   let hr ← IO.mkRef ((0, 0) : Nat × Nat)

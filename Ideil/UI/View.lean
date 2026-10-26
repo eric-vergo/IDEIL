@@ -1,6 +1,7 @@
 import Ideil.UI.State
 import Ideil.UI.KeyMap
 import Ideil.Term.Screen
+import Ideil.UI.ThemeEditor
 
 /-!
 # View
@@ -355,6 +356,7 @@ def drawDiffRow (scr : Screen) (s : State) (l : Layout) (d : DiffData) (r : Nat)
 
 /-- The editor: gutter and text rows. -/
 def drawEditor (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
+  if s.cur.kind == .themeEditor then return ThemeEditor.draw scr s l drawEditorRow  -- WP3-U10b
   let mut scr := scr
   for r in [0:l.text.h] do
     scr := match s.cur.kind with  -- WP3-U7: a diff tab draws side by side
@@ -780,6 +782,7 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
     let r := quickPickRect s l q
     if !r.isEmpty then
       out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
+  out := out ++ ThemeEditor.decos s l  -- WP3-U10b: the colour picker's outline
   if let some m := menu? then
     let r := contextMenuRect s m
     if !r.isEmpty then
@@ -817,6 +820,7 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   -- WP3-U7: in a diff tab the cursor is on the right half
   let cursor := if !s.cur.kind.isDiff then cursor else
     cursor.bind fun (y, x) => let x := x + t.w / 2 + 1; if x < t.x + t.w then some (y, x) else none
+  let cursor := if s.cur.kind == .themeEditor then none else cursor  -- WP3-U10b
   -- WP3-T3: the focused terminal shows the shell's cursor (none when DECTCEM hid it)
   let cursor := if s.focus == .panel && s.panel.tab == .terminal then
       Terminal.cursor? s.term (Terminal.bodyRect l) else cursor

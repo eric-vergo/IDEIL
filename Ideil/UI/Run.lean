@@ -11,6 +11,7 @@ import Ideil.UI.RunBounds
 import Ideil.UI.RunSearch
 import Ideil.UI.RunGit
 import Ideil.UI.RunDiff
+import Ideil.UI.ThemeEditor
 
 /-!
 # `Command.run` (WP2-P1)
@@ -41,6 +42,7 @@ def handlers : List CommandHandler := [
   RunTree.handle,  -- P6: quick open files, sidebar commands, F6 reveal (before core)
   RunNav.handle,  -- P7: definition, hover, references, rename, outline (before core), completion
   RunMenu.handle,  -- WP3-U2: Shift-F10, Close Other Tabs, Copy Path
+  ThemeEditor.handle,  -- WP3-U10b: the theme editor tab (its Save before U10a's)
   RunTheme.handle,  -- WP3-U10a: Color Theme…, Save Theme, presets
   RunTerminal.handle,  -- WP3-T3: toggle / kill the terminal panel's shell
   RunSearch.handle,  -- WP3-U5: find / replace in files

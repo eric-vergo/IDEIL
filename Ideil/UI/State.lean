@@ -22,6 +22,7 @@ import Ideil.UI.ContextMenu
 import Ideil.UI.Terminal
 import Ideil.UI.Config
 import Ideil.UI.Diff
+import Ideil.UI.ColorPicker
 
 /-!
 # Editor state
@@ -73,6 +74,9 @@ inductive AppJob where
   | gitRun (root : System.FilePath) (args : Array String) (what : String)
   /-- WP3-U7: read `path` as text for a diff (answer: `AppMsg.fileRead path`). -/
   | readFile (path : System.FilePath)
+  /-- WP3-U10b: the theme editor's Save: the theme file, or `~/.config/ideil/theme.conf` even
+  with `IDEIL_THEME=off` (answer: `AppMsg.themeSaved`). -/
+  | saveThemeHome (spec : ThemeSpec)
 deriving Repr, BEq, Inhabited
 
 /-- What the reducer asks the IO shell to do. -/
@@ -299,6 +303,8 @@ structure EditorDoc where
   gitHunks : Option (Array Hunk) := none
   /-- WP3-U7: a text tab, a side-by-side diff (read-only), or the theme editor (WP3-U10b). -/
   kind : DocKind := .text
+  /-- WP3-U10b: the theme editor tab's picker state (`kind = .themeEditor`). -/
+  themeEd : ThemeEditorState := {}
 deriving Inhabited
 
 structure State where
