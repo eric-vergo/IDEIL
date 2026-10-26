@@ -207,7 +207,7 @@ if [ "$TUI" = 1 ]; then
     if [ "$OPEN_OK" = 1 ]; then
       basic_s=$OPEN_S; basic_rss=$RSS_MB
       "${H[@]}" key F9 >/dev/null
-      "${H[@]}" tokens "$(printf '<Down>%.0s' $(seq 2 $GOAL_LINE))<Home>$(printf '<Right>%.0s' $(seq 2 $GOAL_COL))" >/dev/null
+      "${H[@]}" tokens "$(printf '<Down>%.0s' $(seq 2 $GOAL_LINE))<Home>" >/dev/null
       if "${H[@]}" expect "Ln $GOAL_LINE, Col $GOAL_COL " >/dev/null &&
          "${H[@]}" expect --timeout 30000 "⊢ a = b" >/dev/null; then goals=yes; fi
       dump "${e}_basic_goals"
@@ -251,7 +251,7 @@ if [ "$TUI" = 1 ]; then
     heavy_s=$OPEN_S; heavy_rss=$PEAK_MB
     if [ "$OPEN_OK" = 1 ]; then
       "${H[@]}" key F9 >/dev/null
-      "${H[@]}" tokens "$(printf '<Down>%.0s' $(seq 2 $HEAVY_LINE))<Home><Right><Right>" >/dev/null
+      "${H[@]}" tokens "$(printf '<Down>%.0s' $(seq 2 $HEAVY_LINE))<Home>" >/dev/null
       if "${H[@]}" expect --timeout 30000 "⊢ 0 < x \\^ 2" >/dev/null; then heavy_goals=yes; else heavy_goals=no; fi
       dump "${e}_heavy_goals"
       no_import_error "${e}_heavy_goals" || heavy_goals="no (import error)"

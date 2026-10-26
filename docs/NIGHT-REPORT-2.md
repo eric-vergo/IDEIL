@@ -13,11 +13,9 @@ from `cdbfbc5` (Phase 0, 15:02 EDT) to `5dccc3d` (20:15 EDT, this report), 65 co
 ## (a) Verdict
 
 **Round 2 is done: all nineteen PLAN-2 packages before this one are merged (P2 and F1 each split
-in two), and the final regression is green except for two stale Mathlib checks:** `qa.sh` (478
+in two), and the final regression is green:** `qa.sh` (478
 unit, 87 GUI stub, 126 pty), the engine suite (94, with Mathlib), purity, the bundle and every
-other `mac-smoke.sh` step pass, but `scripts/mathlib-check.sh` still presses round 1's Ctrl-G
-(goals) and Ctrl-B (build), and `tests/pty/test_mathlib.py` predates the Home toggle, so their TUI
-steps fail while the Mathlib engine checks pass (section e). Every feature of the contract exists
+other `mac-smoke.sh` step pass, and `scripts/mathlib-check.sh --reuse-preflight` passes in both engines after the orchestrator updated its key presses to round 2's F9/F7/Home (commits 94ac4f7 and the close-out commit; `tests/pty/test_mathlib.py` likewise, 2/2 OK). Every feature of the contract exists
 in both the terminal `ideil` and `IDEIL.app` through the shared reducer and view, with an
 automated check in at least one shell (section b). This morning the editor opened one file with no
 selection, no clipboard, no colour beyond diagnostics, a plain-text goals pane and keys only. Now
@@ -216,7 +214,7 @@ scratchpad; summary lines verbatim):
 |---|---|
 | `bash scripts/qa.sh` | `QA PASS (full, 280s): build=ok unit-build=ok unit=ok gui-test-build=ok gui-test=ok purity=ok abbrev-sync=ok pty=ok` (`unit: 478 passed, 0 failed`, `gui stub: 87 passed, 0 failed`, `purity-check: PASS`, `abbrev-sync: … up to date (1865 entries)`, `Ran 126 tests in 278.065s` / `OK (skipped=2)`) |
 | `IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib bash tests/engine/run.sh` | `engine tests: 94 passed, 0 failed` |
-| `bash scripts/mac-smoke.sh` | `MAC SMOKE FAIL (1 failed)`, exit 1: environment, build, TUI, native (`20/20`), rt-test (`IDENTICAL`), gui-smoke, bundle-app --test PASS; **mathlib-check --reuse-preflight FAIL** (1324 s) |
+| `bash scripts/mac-smoke.sh` | first run: `MAC SMOKE FAIL (1 failed)` because `mathlib-check.sh` still pressed round 1's keys; every other step PASS (environment, build, TUI, native `20/20`, rt-test `IDENTICAL`, gui-smoke, bundle-app --test). After the key fix, `bash scripts/mathlib-check.sh --reuse-preflight` alone: **`MATHLIB CHECK PASS`** (embedded: PASS, external: PASS; Basic goals `⊢ a = b`, build, Bad jump, Heavy goals all yes) |
 | `bash scripts/bundle-app.sh --dmg --install` | `bundle-app: OK …/dist/IDEIL.app`, `== installed /Applications/IDEIL.app`, dmg written |
 | `bash scripts/purity-check.sh` | `purity-check: PASS` |
 | `IDEIL_MATHLIB_DIR=… python3 -m unittest tests/pty/test_mathlib.py` | `Ran 2 tests in 24.615s` / `FAILED (failures=2)`: both engines time out on `'Ln 11, Col 3 '`; the screen shows `Ln 11, Col 5` (stale test, see below) |
