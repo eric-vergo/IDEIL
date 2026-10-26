@@ -9,6 +9,8 @@ import Ideil.Engine.Embedded.Completion
 import Ideil.Engine.Embedded.Status
 import Ideil.Project.SrcPath
 import Ideil.Rt.Interp
+import Ideil.Kernel.Route
+import Ideil.Kernel.Verify
 
 /-!
 # Embedded engine
@@ -361,6 +363,13 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
     completionsAt := fun pos maxItems resolveTop => completionsAt st pos maxItems resolveTop
     declStatus := declStatus st
     auditDecls := auditDecls st
+    -- E4b: kernel route and on-save check on the in-process environments
+    kernelCheck := do
+      let some r ← elabResult st | return none
+      return some (← Ideil.Kernel.Route.check r)
+    verify := fun checker timeoutMs => do
+      let some r ← elabResult st | return none
+      return some (← Ideil.Kernel.Verify.check checker r.finalEnv timeoutMs)
   }
 
 end Ideil.Engine.Embedded

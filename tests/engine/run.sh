@@ -310,5 +310,23 @@ mkdir -p "$out/noproj"; cp "$proj/Lakeproj/B.lean" "$out/noproj/B.lean"
 "$bin" --engine embedded --timeout 60000 --diags "$out/noproj/B.lean" >"$out/noproj.diags" 2>&1
 expect_proj "B.lean outside the package [embedded]" "error" "$out/noproj.diags"
 
+# E4b memory section: six header changes on B.lean (each imports again). The supervised engine
+# imports in a new worker each time, so the parent stays small; the embedded run is printed
+# for the report only (it grows by about 0.4 GB per import, WP2-F1a).
+for e in supervised embedded; do
+  "$bin" --engine "$e" --timeout 120000 --header-cycles 6 "$proj/Lakeproj/B.lean" \
+    >"$out/header-cycles.$e" 2>"$out/header-cycles.$e.err"
+  echo "header cycles [$e] (exit $?):"; sed 's/^/    /' "$out/header-cycles.$e"
+done
+hc="$out/header-cycles.supervised"
+last=$(tail -1 "$hc" | sed -n 's/.*parentRss=\([0-9]*\).*/\1/p')
+pids=$(sed -n 's/.*workerPid=\([0-9]*\).*/\1/p' "$hc" | sort -u | wc -l | tr -d ' ')
+if [ "$(wc -l <"$hc" | tr -d ' ')" -eq 6 ] && [ -n "$last" ] && [ "$last" -lt 400 ] && [ "$pids" -eq 6 ]; then
+  pass=$((pass+1))
+else
+  fail=$((fail+1)); echo "FAIL header cycles [supervised]: last parentRss=${last:-?} MB, $pids worker pids"
+  sed 's/^/    /' "$hc.err"
+fi
+
 echo "engine tests: $pass passed, $fail failed"
 [ $fail -eq 0 ]

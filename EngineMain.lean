@@ -19,8 +19,9 @@ import Ideil.Engine.Embedded.Status
     ideil-engine [--engine embedded|external] [--timeout MS] --complete L:C FILE [--top N]
     ideil-engine [--engine embedded|external] [--timeout MS] --decl-status FILE
     ideil-engine [--engine embedded|external] [--timeout MS] --audit FILE
-    ideil-engine [--checker con-leche|leanchecker] --check FILE
-    ideil-engine --kernel-check FILE
+    ideil-engine [--engine embedded|supervised] [--checker con-leche|leanchecker] --check FILE
+    ideil-engine [--engine embedded|supervised] --kernel-check FILE
+    ideil-engine [--engine embedded|supervised|external] --header-cycles N FILE
     ideil-engine --export FILE
     ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* [--skip-kernel-tc] [--interp] [--goal-timeout MS]
 
@@ -32,7 +33,13 @@ on stdin/stdout, see `Ideil.Engine.Protocol`.
 `--check` elaborates FILE in-process, exports the file's own constants and runs
 the checker on them (WP-07); it prints the verdict line and exits with the
 checker's code (0 accept, 1 reject, 2 decline, 3 error, 4 timeout).
-`--export` prints the NDJSON that `--check` would check.
+`--export` prints the NDJSON that `--check` would check (embedded only: it needs the
+environment in this process).
+Both go through `Engine.verify`/`Engine.kernelCheck` (E4b), so `--engine supervised` runs
+them in the worker; any other engine name uses the in-process embedded engine, as before.
+`--header-cycles N` (E4b memory check) opens FILE, then N times comments out or restores its
+first `import` line and waits for idle, printing
+`cycle i: parentRss=<MB> workerPid=<pid> workerRss=<MB>` (`ps`; `-` without a worker).
 `--kernel-check` elaborates with `debug.skipKernelTC` and replays every command
 through lean4lean; it prints the outcome and exits 0 (accepted) or 1.
 
@@ -96,11 +103,13 @@ structure Args where
   declStatus : Bool := false
   -- E1b
   audit : Bool := false
+  -- E4b
+  headerCycles? : Option Nat := none
 
 def usage : String :=
   "usage: ideil-engine [--engine embedded|supervised|external] [--timeout MS] [--verbose] \
    (--diags FILE | --goals L:C FILE | --hover L:C FILE | --goals-structured L:C FILE [--width W] | \
-   --def L:C FILE | --refs L:C FILE | --rename L:C NEW FILE | --symbols FILE | --tokens FILE | --complete L:C FILE [--top N] | --decl-status FILE | --audit FILE | --scenario FILE | --check FILE | --kernel-check FILE) \
+   --def L:C FILE | --refs L:C FILE | --rename L:C NEW FILE | --symbols FILE | --tokens FILE | --complete L:C FILE [--top N] | --decl-status FILE | --audit FILE | --scenario FILE | --check FILE | --kernel-check FILE | --header-cycles N FILE) \
    [--checker con-leche|leanchecker]"
 
 def parsePos (s : String) : Option Pos := do
@@ -159,6 +168,10 @@ partial def parseArgs (a : Args) : List String → Except String Args
   | "--tokens" :: f :: rest => parseArgs { a with tokens := true, file? := some f } rest
   | "--decl-status" :: f :: rest => parseArgs { a with declStatus := true, file? := some f } rest
   | "--audit" :: f :: rest => parseArgs { a with audit := true, file? := some f } rest  -- E1b
+  | "--header-cycles" :: n :: f :: rest =>  -- E4b
+    match n.toNat? with
+    | some k => parseArgs { a with headerCycles? := some k, file? := some f } rest
+    | none => .error s!"bad --header-cycles '{n}'"
   | "--complete" :: p :: f :: rest =>
     match parsePos p with
     | some pos => parseArgs { a with complete? := some pos, file? := some f } rest
@@ -292,33 +305,88 @@ def scenario (eng : Engine) (a : Args) (text : String) : IO Bool := do
   ok := ok && (← step "restart")
   return ok
 
-/-- `--check` and `--kernel-check`: embedded engine only. -/
+/-- `--check`, `--kernel-check` and `--export`. The in-process embedded engine unless
+`--engine supervised` (E4b: then `verify`/`kernelCheck` run in the worker; `--export` needs the
+environment here and stays embedded). -/
 def runKernel (a : Args) (file : System.FilePath) : IO UInt32 := do
   let text ← IO.FS.readFile file
   let t0 ← IO.monoMsNow
-  let (eng, _) ← Ideil.Project.createEmbedded file (goalTimeoutMs := a.timeoutMs)
-    (skipKernelTC := a.kernelCheck)
+  let (eng, _) ← if a.engine == "supervised" && !a.exportOnly then
+      Ideil.Project.createSupervised file (goalTimeoutMs := a.timeoutMs)
+        (skipKernelTC := a.kernelCheck) (interp := false)
+    else
+      Ideil.Project.createEmbedded file (goalTimeoutMs := a.timeoutMs)
+        (skipKernelTC := a.kernelCheck)
+  let finish (code : UInt32) : IO UInt32 := do
+    eng.shutdown
+    return code
   eng.openDoc file text
   unless ← eng.waitIdle a.timeoutMs do
     IO.eprintln s!"engine timeout after {a.timeoutMs} ms"
-    return 2
+    return ← finish 2
   let t1 ← IO.monoMsNow
-  let some r ← eng.elabResult
-    | IO.eprintln "engine produced no environment"; return 2
-  if a.verbose then IO.eprintln s!"elaborated in {t1 - t0} ms, {r.commands.size} commands"
+  if a.verbose then
+    let n := match ← eng.elabResult with | some r => s!"{r.commands.size}" | none => "?"
+    IO.eprintln s!"elaborated in {t1 - t0} ms, {n} commands"
   if a.exportOnly then
+    let some r ← eng.elabResult
+      | IO.eprintln "engine produced no environment"; return ← finish 2
     let env := r.finalEnv
     IO.print (← Ideil.Kernel.Verify.exportNdjson env (Ideil.Kernel.Verify.localConstants env))
-    return 0
+    return ← finish 0
   if a.check then
-    let v ← Ideil.Kernel.Verify.check a.checker r.finalEnv
+    let some v ← eng.verify a.checker 30000
+      | IO.eprintln "engine produced no environment"; return ← finish 2
     IO.println v.line
-    return v.exitCode
-  let o ← Ideil.Kernel.Route.check r
+    return ← finish v.exitCode
+  let some o ← eng.kernelCheck
+    | IO.eprintln "engine produced no environment"; return ← finish 2
   for e in o.errors do
     IO.println s!"{e.line + 1}: {e.message}"
   IO.println s!"{o.label} ({o.commands} commands, {o.ms} ms)"
-  return if o.errors.isEmpty then 0 else 1
+  finish (if o.errors.isEmpty then 0 else 1)
+
+/-- RSS of `pid` in MB (`ps -o rss=`); `none` when `ps` fails or the process is gone. -/
+def rssMb? (pid : Nat) : IO (Option Nat) := do
+  let ps : Ideil.Rt.IO.SpawnArgs := { cmd := "ps", args := #["-o", "rss=", "-p", toString pid] }
+  let o? ← try Ideil.Rt.IO.run ps (timeoutMs? := some 5000) catch _ => pure none
+  return o?.bind fun o => (o.stdout.trimAscii.toString.toNat?).map (· / 1024)
+
+/-- The worker pid in a supervised label (`supervised (pid 123) rss=80M`). -/
+def labelPid? (label : String) : Option Nat :=
+  match label.splitOn "(pid " with
+  | _ :: rest :: _ => (String.ofList (rest.toList.takeWhile Char.isDigit)).toNat?
+  | _ => none
+
+/-- `text` with its first `import` line commented out (`-- `), or restored when it already is. -/
+def toggleImport (text : String) : String := Id.run do
+  let ls := text.splitOn "\n"
+  let some i := ls.findIdx? fun l => l.startsWith "import " || l.startsWith "-- import "
+    | return text
+  let l := ls[i]!
+  let l' := if l.startsWith "-- " then (l.drop 3).toString else "-- " ++ l
+  return "\n".intercalate (ls.set i l')
+
+/-- E4b: `--header-cycles N FILE`, the memory check of `tests/engine/run.sh`. Every header
+change imports again; the supervised engine does it in a new worker, so the parent's RSS
+stays flat. Exit 2 when a cycle does not reach idle. -/
+def headerCycles (eng : Engine) (a : Args) (n : Nat) (text : String) : IO UInt32 := do
+  let me := (← IO.Process.getPID).toNat
+  let mut text := text
+  let mut ok := true
+  for i in [1:n + 1] do
+    text := toggleImport text
+    eng.update i text
+    let idle ← eng.waitIdle a.timeoutMs
+    ok := ok && idle
+    let st ← eng.status
+    let parent := match ← rssMb? me with | some m => toString m | none => "-"
+    let (pid, wrss) ← match labelPid? st.label with
+      | some p => pure (toString p, match ← rssMb? p with | some m => toString m | none => "-")
+      | none => pure ("-", "-")
+    IO.println s!"cycle {i}: parentRss={parent} workerPid={pid} workerRss={wrss}"
+  eng.shutdown
+  return if ok then 0 else 2
 
 def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   if a.check || a.kernelCheck || a.exportOnly then return ← runKernel a file
@@ -358,6 +426,7 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
     IO.eprintln s!"engine timeout after {a.timeoutMs} ms"
     eng.shutdown
     return 2
+  if let some n := a.headerCycles? then return ← headerCycles eng a n text
   if a.scenario then
     let ok ← scenario eng a text
     eng.shutdown

@@ -43,6 +43,10 @@ inductive Req where
   /-- `spans` is accepted and ignored until E2a adds the parameter to `Engine`. -/
   | goalsStructuredAt (pos : Pos) (width : Nat) (spans : Bool)
   | declStatus
+  -- E4b
+  | auditDecls
+  | kernelCheck
+  | verify (checker : Ideil.Kernel.Verify.Checker) (timeoutMs : Nat)
   deriving BEq, Repr, Inhabited, ToJson, FromJson
 
 /-- Semantic tokens flattened to `[line, col, len, kindIdx]*` (a `Token` object per entry is
@@ -86,6 +90,10 @@ inductive Resp where
   | structured (g : Option StructuredGoals)
   | declStatus (d : Option DeclStatuses)
   | error (message : String)
+  -- E4b
+  | audit (a : Option (Array AuditDecl))
+  | kernel (o : Option Ideil.Kernel.Route.Outcome)
+  | verdict (v : Option Ideil.Kernel.Verify.Verdict)
   deriving BEq, Repr, Inhabited, ToJson, FromJson
 
 inductive Notify where

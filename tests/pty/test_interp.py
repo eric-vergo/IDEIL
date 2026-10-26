@@ -4,7 +4,8 @@
 
 The embedded engine only keeps a file with `#eval` when the WP-08 guard is off, so every test
 sets IDEIL_EVAL_GUARD=off IDEIL_ENGINE=embedded. The message row shows the diagnostic of the
-cursor's line.
+cursor's line. E4b: `InterpUISupervised` runs the same cases under the supervised engine (the
+worker gets `--interp`).
 """
 
 import os
@@ -31,6 +32,8 @@ SRC = """def fib : Nat → Nat
 
 
 class InterpUI(unittest.TestCase):
+    ENGINE = "embedded"
+
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="ideil-interp-")
         self.apps = []
@@ -48,11 +51,11 @@ class InterpUI(unittest.TestCase):
         path = os.path.join(self.tmp, "evals.lean")
         with open(path, "w") as f:
             f.write(SRC)
-        e = {"IDEIL_ENGINE": "embedded", "IDEIL_EVAL_GUARD": "off", "IDEIL_DEBOUNCE_MS": "0"}
+        e = {"IDEIL_ENGINE": self.ENGINE, "IDEIL_EVAL_GUARD": "off", "IDEIL_DEBOUNCE_MS": "0"}
         e.update(env)
         a = App(path, COLS, ROWS, env=e)
         self.apps.append(a)
-        a.wait_until(lambda x: "embedded ✓" in x.row(STATUS_ROW), "engine idle", timeout=60)
+        a.wait_until(lambda x: (self.ENGINE + " ✓") in x.row(STATUS_ROW), "engine idle", timeout=60)
         return a
 
     def msg_at(self, a, down, needle):
@@ -85,6 +88,10 @@ class InterpUI(unittest.TestCase):
         a = self.open(IDEIL_INTERP="off")
         row = self.msg_at(a, 4, "6765")
         self.assertNotIn("interp:", row)
+
+
+class InterpUISupervised(InterpUI):
+    ENGINE = "supervised"
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
     python3 -m unittest discover -s tests/pty -v
     IDEIL_TEST_ENGINES=external python3 -m unittest tests/pty/test_engine_ui.py -v
 
-`IDEIL_TEST_ENGINES` (comma-separated, default `embedded,external`) picks the
+`IDEIL_TEST_ENGINES` (comma-separated, default `embedded,supervised,external`) picks the
 engines. Each test copies its fixture into a temp dir, so nothing in the repo
 is edited.
 """
@@ -32,7 +32,7 @@ MSG_ROW, STATUS_ROW = ROWS - 2, ROWS - 1
 def msg_area(a):
     """The message rows: a long message wraps upwards from MSG_ROW onto up to 3 rows (WP-08)."""
     return "\n".join(a.row(r) for r in range(MSG_ROW - 2, MSG_ROW + 1))
-ENGINES = [e.strip() for e in os.environ.get("IDEIL_TEST_ENGINES", "embedded,external").split(",")
+ENGINES = [e.strip() for e in os.environ.get("IDEIL_TEST_ENGINES", "embedded,supervised,external").split(",")
            if e.strip()]
 
 
@@ -219,6 +219,28 @@ class EmbeddedEngineUI(_EngineUI, unittest.TestCase):
     ENGINE = "embedded"
 
 
+class SupervisedEngineUI(_EngineUI, unittest.TestCase):
+    """E4b: the embedded engine in an `ideil-engine --serve` worker (the default)."""
+    ENGINE = "supervised"
+
+    def test_kill_worker_recovers(self):
+        a = self.app(self.fixture("type_error.lean"))
+        self.wait_marker(a, 0, "E")
+        self.idle(a)
+        kids = a.kill_child("ideil-engine")
+        self.assertTrue(kids, "no ideil-engine worker: %r" % a.descendants())
+        t0 = time.time()
+        a.wait_for(r"supervised ✗", timeout=10)
+        a.wait_for(r"engine error: worker exited")
+        self.idle(a, timeout=30)
+        self.wait_marker(a, 0, "E")
+        log("supervised: kill to recovered diagnostics %.2f s" % (time.time() - t0))
+        new = [p for p, c in a.descendants() if c == "ideil-engine"]
+        self.assertTrue(new and not set(new) & set(kids))
+        a.wait_until(lambda x: "engine error" not in msg_area(x) and "Type mismatch" in msg_area(x),
+                     "engine error cleared after the restart", timeout=10)
+
+
 class ExternalEngineUI(_EngineUI, unittest.TestCase):
     ENGINE = "external"
 
@@ -244,7 +266,8 @@ class ExternalEngineUI(_EngineUI, unittest.TestCase):
         self.assertNotIn("Ctrl-R restarts", msg_area(a))
 
 
-for _cls, _name in [(EmbeddedEngineUI, "embedded"), (ExternalEngineUI, "external")]:
+for _cls, _name in [(EmbeddedEngineUI, "embedded"), (SupervisedEngineUI, "supervised"),
+                    (ExternalEngineUI, "external")]:
     if _name not in ENGINES:
         del globals()[_cls.__name__]
 del _cls, _name

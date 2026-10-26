@@ -79,11 +79,21 @@ where
     let dirty := if s.dirty then "*" else ""
     let ro := if s.readOnly then " [read-only]" else ""
     let mid := s!"{tabs}{ro}  Ln {p.line + 1}, Col {p.col + 1}  "
-    let right := s!"| {s.engineLabel} | {s.kernelLabel} | {s.checkLabel}"
+    -- E4b: the supervised engine's ` (pid N) rss=NM` is shown only when the whole bar fits
+    -- with it (full file name included); otherwise the label is cut before it and the rules
+    -- below apply as for any other label
+    let engFull := s.engineLabel
+    let engShort := match engFull.splitOn " (pid " with
+      | a :: _ :: _ => a
+      | _ => engFull
+    let fullRight := s!"| {engFull} | {s.kernelLabel} | {s.checkLabel}"
+    let eng := if "IDEIL  ".length + s.doc.displayName.length + dirty.length + mid.length +
+        fullRight.length ≤ s.cols then engFull else engShort
+    let right := s!"| {eng} | {s.kernelLabel} | {s.checkLabel}"
     -- a long check verdict (`check: declined: <reason>`) is cut to its verdict when the bar
     -- would overflow; the full text goes to the message line when it arrives (QA2-01)
     let right := if ("IDEIL  ".length + dirty.length + mid.length + right.length + 16 ≤ s.cols) then right
-      else s!"| {s.engineLabel} | {s.kernelLabel} | {compactCheck s.checkLabel}"
+      else s!"| {eng} | {s.kernelLabel} | {compactCheck s.checkLabel}"
     let fixed := "IDEIL  ".length + dirty.length + mid.length + right.length
     -- keep up to 15 characters of the file name; a too-narrow window cuts the labels instead
     let base := (System.FilePath.mk s.doc.displayName).fileName.getD s.doc.displayName

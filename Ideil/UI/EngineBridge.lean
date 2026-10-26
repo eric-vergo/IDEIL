@@ -63,6 +63,9 @@ open Ideil.Core
 inductive EngineKind where
   | embedded
   | external
+  /-- E4b: the embedded engine in an `ideil-engine --serve` worker (`Engine.Supervised`), the
+  default of both shells. -/
+  | supervised
 deriving BEq, Inhabited, Repr
 
 namespace EngineKind
@@ -70,10 +73,12 @@ namespace EngineKind
 def name : EngineKind → String
   | .embedded => "embedded"
   | .external => "external"
+  | .supervised => "supervised"
 
 def parse? : String → Option EngineKind
   | "embedded" => some .embedded
   | "external" => some .external
+  | "supervised" => some .supervised
   | _ => none
 
 end EngineKind
@@ -109,10 +114,13 @@ stops a runaway loop, QA1-06), `off` says nothing. Returns the engine name to us
 message for the message line.
 -/
 def guardEngine (name : String) (path : System.FilePath) : IO (String × String) := do
-  if name != "embedded" then return (name, "")
-  let maxI ← maxImports
-  let n ← Ideil.Engine.Embedded.importCount.get
-  if maxI > 0 && n ≥ maxI then return ("external", importGuardMessage n)
+  if name != "embedded" && name != "supervised" then return (name, "")
+  -- E4b: the supervised engine imports in its worker and frees that memory on every respawn,
+  -- so the import cap is the embedded engine's only
+  if name == "embedded" then
+    let maxI ← maxImports
+    let n ← Ideil.Engine.Embedded.importCount.get
+    if maxI > 0 && n ≥ maxI then return ("external", importGuardMessage n)
   let text ← try Ideil.Rt.IO.readFile path catch _ => pure ""
   let maxLines := ((← IO.getEnv "IDEIL_EMBEDDED_MAX_LINES").bind String.toNat?).getD 10000
   let lines := (text.splitOn "\n").length - (if text.endsWith "\n" then 1 else 0)
@@ -122,6 +130,8 @@ def guardEngine (name : String) (path : System.FilePath) : IO (String × String)
   if guard == "off" || !hasEval text then return (name, "")
   if guard == "external" then
     return ("external", "File has #eval: using the external engine (IDEIL_EVAL_GUARD=off keeps embedded)")
+  -- E4b: a runaway `#eval` in the worker dies with it on Ctrl-R (QA1-06): nothing to warn about
+  if name == "supervised" then return (name, "")
   return (name, evalWarnMessage)
 
 structure Config where
@@ -156,7 +166,8 @@ def kindFor (cfg : Config) (path : System.FilePath) : IO (EngineKind × String) 
   let (name, msg) ← guardEngine cfg.kind.name path
   return ((EngineKind.parse? name).getD cfg.kind, msg)
 
-/-- Create the engine of `kind` for `path`, Lake-project aware (WP-05). -/
+/-- Create the engine of `kind` for `path`, Lake-project aware (WP-05). `.supervised` throws
+when the worker cannot be started (`openOp` then falls back to embedded). -/
 def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
     IO (Engine.Engine × Project.ProjectInfo) := do
   match kind with
@@ -165,6 +176,12 @@ def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
     Engine.Embedded.interpDisplay.set true
     Project.createEmbedded path (skipKernelTC := cfg.kernel.skipsCpp)
   | .external => Project.createExternal path
+  -- E4b: the worker shows `#eval` results the same way (`--interp`; it inherits IDEIL_INTERP)
+  | .supervised => Project.createSupervised path (skipKernelTC := cfg.kernel.skipsCpp) (interp := true)
+
+/-- E4b: the message when the supervised engine cannot be started. -/
+def supervisedFallbackMessage (e : String) : String :=
+  s!"Supervised engine unavailable ({(e.splitOn "\n").headD e}): using the embedded engine"
 
 def convertDiag (d : Engine.Diagnostic) : Diag where
   start := ⟨d.range.start.line, d.range.start.col⟩
@@ -254,6 +271,9 @@ structure Shared where
   /-- Last finished checker verdict, with the op epoch it ran at (`checkAnswer` is its label). -/
   verdictAnswer : IO.Ref (Option (Nat × Kernel.Verify.Verdict))
   -- E1b end
+  /-- E4b: the supervised engine could not be started (`some msg` until `poll` shows it, then
+  `some none`); later tabs asking for it get the embedded engine (`effKind`). -/
+  supervisedFailed : IO.Ref (Option (Option String))
 
 /-- State only touched by the UI thread. -/
 structure Local where
@@ -365,7 +385,15 @@ def openOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : St
   let eng ← match eng? with
     | some e => pure e
     | none =>
-      let (e, info) ← createEngine br.cfg kind path
+      let (kind, e, info) ← try
+          let (e, info) ← createEngine br.cfg kind path
+          pure (kind, e, info)
+        catch err => do
+          -- E4b: no worker (not built, not bundled): the embedded engine, said once by `poll`
+          if kind != .supervised then throw err
+          br.sh.supervisedFailed.set (some (some (supervisedFallbackMessage (toString err))))
+          let (e, info) ← createEngine br.cfg .embedded path
+          pure (EngineKind.embedded, e, info)
       br.sh.project.set (some info)
       br.sh.engine.set (some e)
       br.sh.engineTag.set (some (kind, (← Project.find? path).map (·.root)))
@@ -412,11 +440,17 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     navAnswers := ← IO.mkRef #[]
     declBusy := ← IO.mkRef false
     declAnswer := ← IO.mkRef none
-    verdictAnswer := ← IO.mkRef none }
+    verdictAnswer := ← IO.mkRef none
+    supervisedFailed := ← IO.mkRef none }
   return { cfg, sh, loc := ← IO.mkRef { path, kind := cfg.kind } }
 
 /-- A tab without an engine: read-only (go-to-definition targets) or unreadable. -/
 def noEngineFor (s : State) : Bool := s.readOnly || s.doc.loadError.isSome
+
+/-- E4b: once the supervised engine failed to start, tabs asking for it use the embedded one. -/
+def effKind (br : Bridge) (k : EngineKind) : IO EngineKind := do
+  if k == .supervised && (← br.sh.supervisedFailed.get).isSome then return .embedded
+  return k
 
 def onOpen (br : Bridge) (s : State) : IO Unit := do
   let path := s.doc.path
@@ -424,6 +458,7 @@ def onOpen (br : Bridge) (s : State) : IO Unit := do
     br.loc.modify fun l => { l with path, noEngine := true, noEngineShown := false }
     return
   let (kind, _) ← kindFor br.cfg path
+  let kind ← effKind br kind
   br.loc.modify fun l => { l with busySinceMs := 0, label := "", path, kind, noEngine := false,
                                   sentLines := s.buf.lines }
   runOp br (openOp br kind path (stateText s))
@@ -437,6 +472,7 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
   let noEngine := noEngineFor s
   let l0 ← br.loc.get
   let (kind, msg) ← if noEngine then pure (l0.kind, "") else kindFor br.cfg path
+  let kind ← effKind br kind
   br.loc.set { l0 with
     path, kind, noEngine, noEngineShown := false, switchWanted := !noEngine, switchMsg := msg,
     pending := none, version := 0, lastDiags := #[], goalsKey := none, openCheckDone := false,
@@ -469,13 +505,16 @@ def onSaved (br : Bridge) (_s : State) : IO (Array EngineUpdate) := do
 /-- Export and check the engine's current environment in a background task. -/
 def startCheck (br : Bridge) (eng : Engine.Engine) (epoch : Nat := 0) : IO Unit := do
   br.sh.checkBusy.set true
+  -- not `eng.status`: its `note?` is one-shot and belongs to `poll`
+  let kindName := (← br.loc.get).kind.name
   let _ ← IO.asTask (prio := .dedicated) do
     try
-      let mut label := "check: error"
-      if let some r ← eng.elabResult then
-        let v ← Kernel.Verify.check br.cfg.checker r.finalEnv br.cfg.checkTimeoutMs
-        br.sh.verdictAnswer.set (some (epoch, v))  -- E1b
-        label := v.label
+      -- E4b: through the engine (in the worker for the supervised engine)
+      let label ← match ← eng.verify br.cfg.checker br.cfg.checkTimeoutMs with
+        | some v =>
+          br.sh.verdictAnswer.set (some (epoch, v))  -- E1b
+          pure v.label
+        | none => pure s!"check: n/a ({kindName})"
       br.sh.checkAnswer.set (some label)
     catch _ =>
       br.sh.checkAnswer.set (some "check: error")
@@ -487,8 +526,9 @@ def startRoute (br : Bridge) (eng : Engine.Engine) (epoch : Nat) : IO Unit := do
   br.sh.routeBusy.set true
   let _ ← IO.asTask (prio := .dedicated) do
     try
-      if let some r ← eng.elabResult then
-        br.sh.routeAnswer.set (some (epoch, ← Kernel.Route.check r))
+      -- E4b: through the engine (in the worker for the supervised engine)
+      if let some o ← eng.kernelCheck then
+        br.sh.routeAnswer.set (some (epoch, o))
     catch e =>
       br.sh.routeAnswer.set (some (epoch, { errors := #[{ line := 0, message := s!"lean4lean: {e}" }] }))
     finally
@@ -822,6 +862,12 @@ def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdat
              goalsText := some #[s!"({why} file; no engine)"],
              goals := some ({ note? := some s!"({why} file; no engine)" }, s.buf.cur) }] ++ nav
 
+/-- E4b: ` (pid N) rss=NM` from the supervised engine's label `supervised (pid N) rss=NM`. -/
+def supervisedDetail (label : String) : String :=
+  match label.splitOn " (pid " with
+  | _ :: rest :: _ => s!" (pid {rest}"
+  | _ => ""
+
 def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let now ← IO.monoMsNow
   let cfg := br.cfg
@@ -869,9 +915,17 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         loc := { loc with pending := none, version := v, sentLines := buf.lines }
         let text := textOf buf fnl
         runOp br fun _ => eng.update v text
+  -- E4b: the supervised engine could not be started; this tab runs embedded
+  if let some (some m) ← br.sh.supervisedFailed.get then
+    br.sh.supervisedFailed.set (some none)
+    if loc.kind == .supervised then loc := { loc with kind := .embedded, label := "" }
+    out := { out with message := some m }
   -- 3. status, errors, label
   let opBusy ← br.sh.opBusy.get
   let st? ← eng?.mapM (·.status)
+  -- E4b: one-shot engine note (`worker restarted at N MB`)
+  if let some n := st?.bind (·.note?) then
+    if out.message.isNone then out := { out with message := some n }
   let err := (st?.bind (·.lastError)) <|> (← br.sh.opError.get)
   let busy := opBusy || switching || loc.pending.isSome || (st?.map (·.busy)).getD false
   if busy && !loc.wasBusy then
@@ -882,7 +936,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if !loc.kernelDiags.isEmpty then
       loc := { loc with kernelDiags := #[] }
       out := { out with diagnostics := some (loc.lastDiags.map convertDiag) }
-    if loc.kind == .embedded && cfg.kernel == .lean4lean then
+    if loc.kind != .external && cfg.kernel == .lean4lean then
       out := { out with kernelLabel := some "kernel: lean4lean ⟳" }
   if !loc.kernelLabelSent then
     loc := { loc with kernelLabelSent := true }
@@ -895,7 +949,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       out := { out with message := some "" }
     loc := { loc with shownError := err }
     if let some e := err then
-      let auto := loc.kind == .external && loc.armed && loc.restartAt.isNone
+      -- E4b: a dead worker or `lean --server` restarts once by itself; an embedded error does not
+      let auto := loc.kind != .embedded && loc.armed && loc.restartAt.isNone
       if auto then
         loc := { loc with armed := false, restartAt := some (now + cfg.autoRestartDelayMs) }
       let hint := if auto then " (restarting in 1 s)" else " (Ctrl-R restarts)"
@@ -906,7 +961,10 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let progressTag := match progress?, err with
     | some l, none => s!" L{l + 1}"
     | _, _ => ""
-  let label := s!"{loc.kind.name} {mark}{progressTag}{loc.toolchainTag}"
+  -- E4b: the worker's pid and RSS after the label (`View.statusText` drops them when the bar
+  -- is narrow)
+  let detail := if loc.kind == .supervised then (st?.map fun st => supervisedDetail st.label).getD "" else ""
+  let label := s!"{loc.kind.name} {mark}{progressTag}{loc.toolchainTag}{detail}"
   if label != loc.label then
     loc := { loc with label }
     out := { out with engineLabel := some label }
@@ -933,8 +991,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if declDue && err.isNone && !opBusy && loc.kind != .external && !(← br.sh.declBusy.get) then
       loc := { loc with lastDeclMs := now }
       startDeclStatus br eng (← br.sh.opEpoch.get) loc.sentLines
-    -- 4b. kernel checks (WP-07), embedded engine only
-    if finished && err.isNone && loc.kind == .embedded then
+    -- 4b. kernel checks (WP-07): embedded and supervised (E4b: `kernelCheck`/`verify`)
+    if finished && err.isNone && loc.kind != .external then
       if !loc.openCheckDone then
         let clean := !loc.lastDiags.any (·.severity == .error)
         loc := { loc with openCheckDone := true,

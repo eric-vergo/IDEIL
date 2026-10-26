@@ -123,7 +123,8 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
     .openDoc "/tmp/a b/ö.lean" "theorem t : 1 = 1 := rfl\n-- \"quoted\" \t tab\n",
     .update 7 "x\r\ny", .goalsAt p, .waitIdle 60000, .restart, .shutdown, .hoverAt p,
     .definitionAt p, .completionsAt p 200 20, .semanticTokens, .symbols, .referencesAt p,
-    .renameAt p "y'", .goalsStructuredAt p 80 true, .declStatus]
+    .renameAt p "y'", .goalsStructuredAt p 80 true, .declStatus,
+    .auditDecls, .kernelCheck, .verify .conLeche 30000, .verify .leanchecker 0, .verify .off 5]
   for q in reqs do
     check r s!"Req round trip: {repr q}" (roundTrip q) (encodeLine q)
     check r s!"ReqMsg round trip: {repr q}" (roundTrip ({ id := 42, req := q } : ReqMsg))
@@ -142,6 +143,14 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
     tokens := #[⟨0, 0, 7, .keyword⟩, ⟨0, 8, 1, .function⟩, ⟨2, 3, 5, .sorryLike⟩,
       ⟨4, 0, 2, .«variable»⟩, ⟨5, 1, 1, .property⟩, ⟨6, 0, 3, .other⟩]
     version := 2, coveredThroughLine := 7, complete := false }
+  let audit : AuditDecl := { name := `Foo.«bad name», kind := .«theorem», line := 4,
+                             typeText := "∀ n, n = n", hasSorry := true, axioms := #[``sorryAx, ``propext] }
+  let route : Ideil.Kernel.Route.Outcome :=
+    { checked := 7, commands := 3, ms := 40, okLines := #[0, 4],
+      errors := #[{ line := 9, message := "lean4lean: (kernel) \"bad\"" }] }
+  let verdict : Ideil.Kernel.Verify.Verdict :=
+    { outcome := .declined, code := some 4294967295, reason := "use of sorryAx", ms := 3,
+      exportBytes := 1024, exportMs := 1, checker := .conLeche, failingDecl? := some `Foo.bad }
   let resps : List Resp := [
     .unit, .bool true, .bool false, .goals none, .goals (some { goals := #["⊢ 1 = 1"], isTermGoal := true }),
     .hover none, .hover (some { signature := "Nat.succ : Nat → Nat", doc := "doc", range := rg 1 2 1 6 }),
@@ -152,7 +161,12 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
     .ranges #[rg 1 1 1 2, rg 3 0 3 4], .edits none, .edits (some #[{ range := rg 1 1 1 2, newText := "y" }]),
     .structured none,
     .structured (some { goals := #[goal], isTermGoal := true, termRange? := some (rg 1 1 1 5), accomplished := true }),
-    .declStatus none, .declStatus (some ds), .error "boom"]
+    .declStatus none, .declStatus (some ds), .error "boom",
+    -- E4b
+    .audit none, .audit (some #[]), .audit (some #[audit, { audit with hasSorry := false, axioms := #[] }]),
+    .kernel none, .kernel (some {}), .kernel (some route),
+    .verdict none, .verdict (some { outcome := .accepted, code := some 0, accepted := 26, ms := 12 }),
+    .verdict (some verdict), .verdict (some { verdict with outcome := .timeout, code := none, checker := .leanchecker })]
   for x in resps do
     check r s!"Resp round trip: {repr x}" (roundTrip x) (encodeLine x)
     check r s!"Msg.resp round trip: {repr x}" (roundTrip (Msg.resp 9 x))

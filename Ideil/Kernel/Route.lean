@@ -27,12 +27,6 @@ namespace Ideil.Kernel.Route
 
 open Lean
 
-inductive Mode where
-  | cpp
-  | lean4lean
-  | skip
-deriving BEq, Inhabited, Repr
-
 namespace Mode
 
 def name : Mode → String
@@ -53,23 +47,7 @@ def skipsCpp : Mode → Bool
 
 end Mode
 
-structure KernelError where
-  /-- 0-based line of the command whose constants were rejected. -/
-  line : Nat
-  message : String
-deriving Inhabited, Repr
-
-structure Outcome where
-  /-- Declarations lean4lean added (constructors and recursors are generated
-  with their inductive and compared, not counted). -/
-  checked : Nat := 0
-  /-- Commands that added constants. -/
-  commands : Nat := 0
-  errors : Array KernelError := #[]
-  ms : Nat := 0
-  /-- E1b: 0-based start lines of the commands whose constants lean4lean accepted (in order). -/
-  okLines : Array Nat := #[]
-deriving Inhabited, Repr
+-- `Mode`, `KernelError`, `Outcome`: `Ideil/Engine/Types.lean` (E4b, serialised by the worker).
 
 /-- The constants of `env` (stage 2: added after the imports) that `mirror` lacks. -/
 def newConstants (mirror : Kernel.Environment) (env : Kernel.Environment) :

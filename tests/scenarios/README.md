@@ -14,6 +14,8 @@ where noted.
 | step | argument |
 |---|---|
 | `env K=V` | environment for later `open` steps (e.g. `env IDEIL_FAULT=...`) |
+| `unenv K` | later `open` steps run without `K` (`unenv IDEIL_ENGINE`: the default engine, which is `supervised`) |
+| `kill_child <name>` | SIGKILL every descendant of the app named `<name>` (`ideil-engine`, `lean`); fails when there is none |
 | `timeout <s>` | timeout for later expect/assert steps (default 10) |
 | `copy <src> <dst>` | copy a file (to edit a fixture without changing it) |
 | `write <path> <content>` | create a file (and its directory); content escapes decoded |

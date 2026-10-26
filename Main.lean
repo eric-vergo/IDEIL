@@ -6,9 +6,9 @@ import Ideil.UI.Launch
 open Ideil.UI
 
 def usage : String :=
-  s!"IDEIL {Ideil.version}\nusage: ideil [--engine embedded|external|off] \
+  s!"IDEIL {Ideil.version}\nusage: ideil [--engine embedded|supervised|external|off] \
      [--kernel cpp|lean4lean|skip] [--checker con-leche|leanchecker|off] <file.lean>...\n\
-     env: IDEIL_ENGINE (default engine), IDEIL_KERNEL (default cpp), \
+     env: IDEIL_ENGINE (default supervised), IDEIL_KERNEL (default cpp), \
      IDEIL_CHECKER (default con-leche), IDEIL_DEBOUNCE_MS (default 200),\n\
      IDEIL_EVAL_GUARD (warn|external|off, default warn), \
      IDEIL_EMBEDDED_MAX_LINES (default 10000, 0 = no limit)"
@@ -31,7 +31,7 @@ def main (args : List String) : IO UInt32 := do
   let some (flags, paths) := parseArgs {} args
     | IO.eprintln usage; return 2
   -- precedence: flag, then environment variable, then default
-  let requested := flags.engine?.getD ((← IO.getEnv "IDEIL_ENGINE").getD "embedded")
+  let requested ← Launch.requested flags.engine?
   -- shared with ideil-gui (WP2-P8): the first tab's guard message; no engine for a single
   -- unreadable file (QA2-02); the bridge guards every tab itself
   let (name, startMsg) ← Launch.chooseEngine requested paths
