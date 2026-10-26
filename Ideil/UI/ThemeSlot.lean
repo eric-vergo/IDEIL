@@ -265,6 +265,10 @@ def key : ThemeSlot → String
   | .diffAddedBg => "git.diffAddedBg"
   | .diffRemovedBg => "git.diffRemovedBg"
 
+/-- F-4 (QA6-410): the slots that only use their background colour (`*Bg`, `sidebar`): Enter
+opens the picker on the background for them. -/
+def bgOnly (sl : ThemeSlot) : Bool := sl.key.endsWith "Bg" || sl == .sidebar
+
 /-- The slot of a text-format key. -/
 def ofKey? (k : String) : Option ThemeSlot := all.find? (·.key == k)
 

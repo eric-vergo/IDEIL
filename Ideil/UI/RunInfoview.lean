@@ -29,7 +29,7 @@ namespace RunInfoview
 
 /-- Change the infoview width by `d` columns. -/
 def widthBy (s : State) (d : Int) : State × Array Cmd :=
-  let fit := s.cols - Layout.infoReserve - (layout s).sidebar.w
+  let fit := Layout.maxInfoWidth s.cols (layout s).sidebar.w  -- F-4 (QA6-404)
   let w := Int.toNat (Int.ofNat s.prefs.infoWidth + d)
   let w := max Layout.minInfoWidth (min w fit)
   ({ s with prefs := { s.prefs with infoWidth := w }, message := s!"Infoview width {w}" }.ensureVisible,

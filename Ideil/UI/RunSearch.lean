@@ -57,6 +57,8 @@ def startSearch (s : State) (q : String) : State × Array Cmd :=
   (s.showSearchTab, #[.io (.searchFiles id root q)])
 
 def findInFilesPrompt : String := "Find in Files (Enter searches, Esc cancels)"
+/-- F-4 (QA-4 note): the query step of Replace in Files says what it is for. -/
+def replaceInFilesPrompt : String := "Replace in Files: find (Enter continues, Esc cancels)"
 
 /-- The query box: a one-line selection, else the last search, else the find bar's last query. -/
 def openSearchQuery (s : State) (thenReplace : Bool) : State :=
@@ -66,7 +68,7 @@ def openSearchQuery (s : State) (thenReplace : Bool) : State :=
   let q := sel.getD (if s.search.query.isEmpty then s.findLast else s.search.query)
   let s := s.setSearch fun st => { st with phase := .askQuery thenReplace }
   let c := if thenReplace then Command.replaceInFiles else .findInFiles
-  s.openQuickPick (.input findInFilesPrompt fun _ => some c) (query := q)
+  s.openQuickPick (.input (if thenReplace then replaceInFilesPrompt else findInFilesPrompt) fun _ => some c) (query := q)
 
 /-- Alt-Shift-F: ask for the query; on Enter, search. -/
 def findInFilesCmd (s : State) : State × Array Cmd :=

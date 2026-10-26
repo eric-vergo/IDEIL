@@ -51,8 +51,11 @@ View > Color Theme Editor in the macOS menu bar) opens a read-only `Color Theme`
 
 ## File format
 
-One `key = value` per line; blank lines and lines starting with `#` are ignored; unknown keys
-and unknown words are ignored; slots missing from the file keep their Dark+ style.
+One `key = value` per line; blank lines and lines starting with `#` are ignored; slots missing
+from the file keep their Dark+ style. A line with an unknown key, an unknown word or a bad colour
+(`#GGGGGG`, `#12345`, `idx:` above 255, `std:`/`bright:` above 7, a negative `radius`) is ignored
+as a whole, and the editor says so once at launch: `theme.conf: N lines ignored (first: line K)`
+(F-4). An edited theme is named `<preset> (edited)`.
 
 ```
 name = Dark+
@@ -99,7 +102,7 @@ editor.text = default
   `editor.currentLineBorder`, `chrome.breadcrumbFg`, `chrome.success`, `infoview.*`, `panel.progress`, `diag.lens*`, `git.*`.
 - Since WP3-E2b the infoview's goal text is coloured by the delaborator's spans, with the
   existing token slots (no new slot): a constant (`Nat`, `Nat.succ`, the head of `f x`) is
-  `token.function`, a local (`n`, `h`, bound variables) `token.variable`, a keyword (`∀`, `fun`,
+  `semantic.function`, a local (`n`, `h`, bound variables) `semantic.variable`, a keyword (`∀`, `fun`,
   `let`…) and a sort (`Prop`, `Type u`) `token.keyword`, a numeric literal `token.number`, a
   metavariable (`?m.5`) the foreground of `infoview.stale`; other text (`=`, `+`, parentheses)
   keeps the row's style (targets stay bold `⊢` cyan). Only the foreground (and bold/italic) of a

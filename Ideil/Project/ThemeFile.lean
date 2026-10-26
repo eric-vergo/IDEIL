@@ -40,6 +40,16 @@ def read? (f : System.FilePath) : IO (Option ThemeSpec) := do
     return some (ThemeSpec.ofText (← Ideil.Rt.IO.readFile f))
   catch _ => return none
 
+/-- F-4 (QA6-413): the message about the theme file's ignored lines, once at launch (`none`:
+no file, or every line read). -/
+def badLinesReport (env home : Option String) : IO (Option String) := do
+  let some f := pathFor env home | return none
+  try
+    unless ← Ideil.Rt.IO.fileExists f do return none
+    let (_, bad) := ThemeSpec.ofTextReport (← Ideil.Rt.IO.readFile f)
+    return ThemeSpec.badLinesMessage (f.fileName.getD f.toString) bad
+  catch _ => return none
+
 /-- `(start, custom)` for an `IDEIL_THEME` value: the theme to start with (`none` = the
 built-in Dark+) and the file's spec (the "Custom (theme.conf)" entry). -/
 def choose (env home : Option String) : IO (Option ThemeSpec × Option ThemeSpec) := do
@@ -57,26 +67,26 @@ def load : IO (Option ThemeSpec × Option ThemeSpec) := do
 
 /-- Write `sp` to the theme file; `false` when there is none (`IDEIL_THEME=off`) or the write
 failed. -/
-def save (sp : ThemeSpec) : IO Bool := do
-  let some f ← path | return false
+def save (sp : ThemeSpec) : IO (Bool × String) := do
+  let some f ← path | return (false, "")
   try
     if let some d := f.parent then Ideil.Rt.IO.mkdirAll d
     Ideil.Rt.IO.writeFile f sp.complete.toText
-    return true
-  catch _ => return false
+    return (true, f.toString)
+  catch _ => return (false, f.toString)
 
 /-- WP3-U10b: the theme editor's Save: `save`, or with `IDEIL_THEME=off` the default file
 `~/.config/ideil/theme.conf` (the editor always has somewhere to write). -/
-def saveHome (sp : ThemeSpec) : IO Bool := do
+def saveHome (sp : ThemeSpec) : IO (Bool × String) := do
   let home ← IO.getEnv "HOME"
   let f? := match pathFor (← IO.getEnv "IDEIL_THEME") home with
     | some f => some f
     | none => pathFor none home
-  let some f := f? | return false
+  let some f := f? | return (false, "")
   try
     if let some d := f.parent then Ideil.Rt.IO.mkdirAll d
     Ideil.Rt.IO.writeFile f sp.complete.toText
-    return true
-  catch _ => return false
+    return (true, f.toString)
+  catch _ => return (false, f.toString)
 
 end Ideil.Project.ThemeFile

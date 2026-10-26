@@ -1,0 +1,60 @@
+# F-4 (QA6-401/402/403/411): the theme editor at the default window with the infoview and the
+# panel open (run with GUI_DRIVE_ENV="IDEIL_CHROME=on" on tests/fixtures/theme_sample.lean).
+wait 1500
+resize 140 40
+wait 1500
+key F9
+wait 500
+key F10
+wait 1500
+shot f4_file_tab.png
+key C-p
+type >Color Theme Editor
+key Enter
+wait 800
+shot f4_te_open.png
+key Down
+key Down
+key Down
+key Down
+key Down
+key Enter
+wait 500
+shot f4_picker_high.png
+key Esc
+key PgDn
+key PgDn
+key Down
+key Down
+key Enter
+wait 500
+shot f4_picker_low.png
+key Esc
+key PgUp
+key PgUp
+key PgUp
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Enter
+type G
+wait 300
+shot f4_hex_bad.png
+key Esc
+resize 100 24
+wait 800
+key Enter
+wait 500
+shot f4_picker_small.png
+key Esc
+resize 140 40
+wait 800
+key C-=
+key C-=
+wait 1500
+shot f4_zoom2.png
+quit

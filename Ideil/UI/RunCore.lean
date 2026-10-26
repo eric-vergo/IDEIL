@@ -37,10 +37,12 @@ def openQuickPick (s : State) (mode : QuickPick.Mode) (quickOpen : Bool := false
 /-- Today's goals pane toggle (F9; Ctrl-G before WP2-P1). -/
 def toggleInfoview (s : State) : State × Array Cmd :=
   let s' := s.setShowGoals !s.showGoals
-  let message := if s'.showGoals && !s'.goalsVisible then
+  let message := if s'.showGoals && s.cur.kind == .themeEditor then
+    "The infoview is hidden on the Color Theme tab (it shows again on file tabs)"
+    else if s'.showGoals && !s'.goalsVisible then
     s!"Goals pane needs a window at least {s'.goalsMinCols} columns wide (now {s.cols})"
     else ""
-  ({ s' with message }, #[.redraw])
+  ({ s' with message, infoAuto := false }, #[.redraw])  -- F-4 (QA6-408): a user choice
 
 /-- Change the sidebar width by `d` columns; with the sidebar hidden, Ctrl-Shift-Left/Right
 keep WP2-C's word selection instead. -/

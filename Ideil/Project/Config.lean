@@ -37,13 +37,14 @@ def load : IO (Option (Option UIConfig)) := do
     return some (some (UIConfig.ofText (← Ideil.Rt.IO.readFile f)))
   catch _ => return some none
 
-/-- Write `c`; `false` when there is no file (`off`) or the write failed. -/
-def save (c : UIConfig) : IO Bool := do
-  let some f ← path | return false
+/-- Write `c`; `false` when there is no file (`off`) or the write failed. F-4 (QA6-407): also
+the path it used (for the message), `""` with `off`. -/
+def save (c : UIConfig) : IO (Bool × String) := do
+  let some f ← path | return (false, "")
   try
     if let some d := f.parent then Ideil.Rt.IO.mkdirAll d
     Ideil.Rt.IO.writeFile f c.toText
-    return true
-  catch _ => return false
+    return (true, f.toString)
+  catch _ => return (false, f.toString)
 
 end Ideil.Project.Config

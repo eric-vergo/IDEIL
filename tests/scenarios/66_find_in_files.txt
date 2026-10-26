@@ -36,7 +36,7 @@ key F1
 type replace in files
 expect Search: Replace in Files…
 key Enter
-expect Find in Files \(Enter searches, Esc cancels\)
+expect Replace in Files: find \(Enter continues, Esc cancels\)
 expect > needle
 key Enter
 expect Replace needle in files with

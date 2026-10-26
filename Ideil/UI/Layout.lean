@@ -160,6 +160,12 @@ def infoAutoFits (p : LayoutPrefs) (cols : Nat) : Bool :=
 def sidebarFits (p : LayoutPrefs) (cols infoW : Nat) : Bool :=
   cols ≥ sidebarMinCols && cols ≥ sidebarWidthFor p cols + infoW + gutterCols + 20
 
+/-- F-4 (QA6-404): the widest infoview a drag or Ctrl-Alt-Left gives in `cols` columns next to
+a shown sidebar of `sideW` columns (0: none): the sidebar keeps fitting (`sidebarFits`), else
+the editor keeps `infoReserve` columns. -/
+def maxInfoWidth (cols sideW : Nat) : Nat :=
+  if sideW > 0 then cols - min cols (sideW + gutterCols + 20) else cols - min cols infoReserve
+
 /-- Panel height: hidden below 12 rows; otherwise `panelRows` (at least 2, leaving the editor 3
 rows) or a third of the rows, at most 10. -/
 def panelHeight (p : LayoutPrefs) (b : BuildPanel) (rows : Nat) : Nat :=

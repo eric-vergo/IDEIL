@@ -39,7 +39,7 @@ def jumpToLoc (s : State) (l : NavLoc) : State × Array Cmd :=
   let s := { s with centerJump := true }  -- F1b (QA5-08): back / forward centre too
   match s.docs.findIdx? (·.doc.path == l.path) with
   | some j =>
-    let (s', cs) := s.switchTab j
+    let (s', cs) := s.switchTab j (record := false)  -- the caller recorded (or is back / forward)
     ({ (s'.setCursorAt l.pos) with focus := .editor }, cs)
   | none => ({ s with focus := .editor }, #[.openFile l.path false (some l.pos)])
 

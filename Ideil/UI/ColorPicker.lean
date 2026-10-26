@@ -13,14 +13,16 @@ The box (`boxW × boxH` cells, placed by `Hover.place` in the slot list) has, by
 * 0 the title (`token.keyword · fg`),
 * 1 a 24-cell hue strip (15° a cell) and the new / old swatches, 2 the `▲` hue cursor,
 * 3-10 a 16 × 8 saturation / lightness grid (2 cells a step; `◆` the selected cell): `s = i·100/15`
-  left to right, `l = 100 - j·100/7` top (white) to bottom (black),
+  left to right, `l` = 100 85 70 50 35 20 10 0 % top (white) to bottom (black); F-4 (QA6-409): the
+  50 % row gives the pure, fully saturated hue at its right end,
 * 11 the fields `R 86  G 156  B 214  #569CD6` (the focused one reversed),
 * 12 the flags `[B]old [I]talic [U]nderline [R]everse`, 13 a hint.
 
 Keys (`Picker.key`): Tab next field; Left/Right adjust the focused field (hue: one cell, Shift
 1°; grid: one column, Shift 1 %; R/G/B: ±1, Shift ±16; flags: move); Up/Down move in the grid
 (off its top / bottom to the next field) or switch fields; hex digits type a colour (applied at
-6 digits); Backspace; Space toggles the focused flag; Enter applies and closes; Esc restores
+6 digits; F-4 (QA6-411): any other character, or a seventh digit, is refused with `invalid hex` on
+the hint row and the field in the error colour; a pasted `#RRGGBB` applies); Backspace; Space toggles the focused flag; Enter applies and closes; Esc restores
 the colour the picker opened with. Mouse: `Picker.press` (relative cell in the box).
 
 See docs/decisions/WP3-U10b-theme-editor.md.
@@ -141,7 +143,11 @@ def fieldRow : Nat := 11
 def flagRow : Nat := 12
 
 def gridS (i : Nat) : Float := i.toFloat * 100 / 15
-def gridL (j : Nat) : Float := 100 - j.toFloat * 100 / 7
+/-- F-4 (QA6-409): the rows' lightness, with a 50 % row (pure hues at full saturation). -/
+def gridLs : Array Float := #[100, 85, 70, 50, 35, 20, 10, 0]
+def gridL (j : Nat) : Float := gridLs.getD j 0
+/-- F-4 (QA6-402): the box without the flags and hint rows, when 14 rows do not fit. -/
+def compactH : Nat := fieldRow + 1
 def hueOf (i : Nat) : Float := i.toFloat * 15
 
 /-- The fields row: (focus, x, width). -/
@@ -174,6 +180,10 @@ structure Picker where
   focus : PickFocus := .slGrid
   orig : Style := {}
   style : Style := {}
+  /-- F-4 (QA6-411): the last hex input was refused (shown on the hint row). -/
+  hexErr : String := ""
+  /-- F-4 (QA6-411): six digits were just applied; a seventh is refused. -/
+  hexDone : Bool := false
 deriving Inhabited
 
 /-- The theme editor tab's own state (`EditorDoc.themeEd`): the open picker, the focused flag
@@ -221,7 +231,8 @@ def setSL (p : Picker) (s l : Float) : Picker :=
 def gridCell (p : Picker) : Nat × Nat :=
   let (_, s, l) := p.hsl
   let i := min 15 ((s * 15 / 100 + 0.5).floor.toUInt64.toNat)
-  let j := min 7 (((100 - l) * 7 / 100 + 0.5).floor.toUInt64.toNat)
+  let dist (j : Nat) : Float := let d := gridL j - l; if d < 0 then -d else d
+  let j := (List.range gridRows).foldl (fun b j => if dist j < dist b then j else b) 0
   (i, j)
 
 def hueCell (p : Picker) : Nat := ((p.hsl.1 / 15 + 0.5).floor.toUInt64.toNat) % hueCells
@@ -250,21 +261,31 @@ def key (p : Picker) (fc : Nat) (k : Key) (m : Mods) : Option Step :=
   let live (q : Picker) (fc := fc) : Option Step := some { picker? := some q, flagsCol := fc, style? := some q.current }
   let (gi, gj) := p.gridCell
   let (_, s, l) := p.hsl
+  let bad (why : String) : Option Step := keep { p with hexInput := "", hexErr := why, hexDone := false, focus := .hex }
+  let p := match k with
+    | .char _ | .backspace => p
+    | _ => { p with hexErr := "", hexDone := false }
   match k with
   | .esc => some { picker? := none, flagsCol := fc, style? := some p.orig }
   | .enter => some { picker? := none, flagsCol := fc, style? := some p.current }
   | .tab => keep { p with focus := p.focus.next, hexInput := "" }
-  | .backspace => keep { p with hexInput := String.ofList p.hexInput.toList.dropLast, focus := .hex }
+  | .backspace => keep { p with hexInput := String.ofList p.hexInput.toList.dropLast, focus := .hex, hexErr := "", hexDone := false }
+  | .paste t =>
+    match parseHex t.trimAscii.toString with
+    | some rgb => live { p.setRgb rgb with hexInput := "", focus := .hex, hexErr := "", hexDone := true }
+    | none => bad "invalid hex (paste #RRGGBB)"
   | .char ' ' =>
     if p.focus == .flags then live { p with style := toggleFlag p.style fc } else keep p
   | .char c =>
     if m.ctrl || m.alt then none else
-    if !isHexDigit c then keep p else
+    if c == '#' && p.hexInput.isEmpty then keep { p with focus := .hex, hexErr := "", hexDone := false } else
+    if !isHexDigit c then bad s!"invalid hex: {c}" else
+    if p.hexDone then bad "invalid hex: more than 6 digits" else
     let t := p.hexInput.push c.toUpper
-    if t.length < 6 then keep { p with hexInput := t, focus := .hex } else
+    if t.length < 6 then keep { p with hexInput := t, focus := .hex, hexErr := "" } else
     match parseHex t with
-    | some rgb => live { p.setRgb rgb with hexInput := "", focus := .hex }
-    | none => keep { p with hexInput := "" }
+    | some rgb => live { p.setRgb rgb with hexInput := "", focus := .hex, hexErr := "", hexDone := true }
+    | none => bad "invalid hex"
   | .left | .right =>
     let dir : Int := if k == .left then -1 else 1
     match p.focus with
@@ -317,10 +338,14 @@ def contrast (rgb : Nat × Nat × Nat) : Color :=
   let (r, g, b) := rgb
   if r * 299 + g * 587 + b * 114 > 128000 then .rgb 0 0 0 else .rgb 255 255 255
 
-/-- Draw the box at `(x, y)` (`boxW × boxH`, cut to the screen) in theme `th`. -/
-def draw (p : Picker) (fc : Nat) (scr : Screen) (th : Theme) (x y : Nat) : Screen := Id.run do
+/-- Draw the box at `(x, y)` in theme `th`, cut to `cw × ch` cells (F-4, QA6-402: the content
+never runs past the frame; `ch = compactH` drops the flags and hint rows). -/
+def draw (p : Picker) (fc : Nat) (dst : Screen) (th : Theme) (x0 y0 : Nat) (cw : Nat := boxW)
+    (ch : Nat := boxH) : Screen := Id.run do
   let base := th.popup
-  let mut scr := scr
+  let x := 0
+  let y := 0
+  let mut scr := Screen.blank boxW boxH
   for r in [0:boxH] do scr := scr.fill (y + r) x boxW { ch := ' ', style := base }
   let fieldName := match p.field with | .fg => "foreground" | .bg => "background"
   scr := scr.putStr y (x + 1) s!"{p.slot.key} · {fieldName}" { base with bold := true } (boxW - 2)
@@ -350,18 +375,30 @@ def draw (p : Picker) (fc : Nat) (scr : Screen) (th : Theme) (x y : Nat) : Scree
   -- fields
   let (r, g, b) := p.rgb
   let hex := if p.hexInput.isEmpty then hexOf (r, g, b) else "#" ++ p.hexInput ++ "_"
+  let errSt : Style := { base with fg := th.messageFg .error, bold := true }
   for (f, fx, fw) in fieldCells do
     let t := match f with
       | .r => s!"R {r}" | .g => s!"G {g}" | .b => s!"B {b}" | _ => hex
-    scr := scr.putStr (y + fieldRow) (x + fx) (t ++ "".pushn ' ' (fw - min fw t.length)) (foc f base) fw
+    let st := if f == .hex && !p.hexErr.isEmpty then { errSt with reverse := true } else foc f base
+    scr := scr.putStr (y + fieldRow) (x + fx) (t ++ "".pushn ' ' (fw - min fw t.length)) st fw
   -- flags
   for (i, fx, fw, label) in flagCells do
     let on := flagOf p.style i
     let st : Style := if on then { th.accent with bg := base.bg, bold := true } else { th.dim with bg := base.bg }
     let st := if p.focus == .flags && fc == i then { st with reverse := true } else st
     scr := scr.putStr (y + flagRow) (x + fx) label st fw
-  scr := scr.putStr (y + flagRow + 1) (x + 1) "Tab field ←→ adjust Enter ok Esc undo" { th.dim with bg := base.bg } (boxW - 2)
-  return scr
+  if p.hexErr.isEmpty then
+    scr := scr.putStr (y + flagRow + 1) (x + 1) "Tab field ←→ adjust Enter ok Esc undo" { th.dim with bg := base.bg } (boxW - 2)
+  else
+    scr := scr.putStr (y + flagRow + 1) (x + 1) p.hexErr errSt (boxW - 2)
+  -- the error also shows next to the fields, so the compact box (no hint row) shows it too
+  if !p.hexErr.isEmpty then scr := scr.putStr (y + fieldRow) (x + 31) "invalid" errSt (boxW - 32)
+  -- copy the `cw × ch` corner onto the screen
+  let mut dst := dst
+  for r in [0:min ch boxH] do
+    for c in [0:min cw boxW] do
+      dst := dst.set (y0 + r) (x0 + c) (scr.get r c)
+  return dst
 
 end Picker
 

@@ -263,6 +263,8 @@ structure Shared where
   re-points it with `openDoc` when both match, else recreates it. -/
   engineTag : IO.Ref (Option (EngineKind × Option System.FilePath))
   opBusy : IO.Ref Bool
+  /-- F-4 (QA6-102): when the op in flight started (ms). -/
+  opSinceMs : IO.Ref Nat
   /-- Exception thrown by the last op (e.g. the engine could not be created). -/
   opError : IO.Ref (Option String)
   /-- Incremented after every op; part of the goals key so goals refresh after
@@ -319,6 +321,8 @@ structure Local where
   /-- Read-only or unreadable tab: no engine work at all. -/
   noEngine : Bool := false
   noEngineShown : Bool := false
+  /-- F-4 (QA6-102): the "not responding" message was shown for the engine being created. -/
+  stallShown : Bool := false
   /-- The active tab changed; the next poll with no op in flight opens it. -/
   switchWanted : Bool := false
   /-- Guard message for the tab being switched to. -/
@@ -406,6 +410,7 @@ def stateText (s : State) : String := textOf s.buf s.doc.finalNewline
 /-- Run `act` in a dedicated background task as the single in-flight op. -/
 def runOp (br : Bridge) (act : Option Engine.Engine → IO Unit) : IO Unit := do
   br.sh.opBusy.set true
+  br.sh.opSinceMs.set (← IO.monoMsNow)
   br.sh.opError.set none
   let _ ← IO.asTask (prio := .dedicated) do
     try
@@ -461,6 +466,7 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     engine := ← IO.mkRef none
     engineTag := ← IO.mkRef none
     opBusy := ← IO.mkRef false
+    opSinceMs := ← IO.mkRef 0
     opError := ← IO.mkRef none
     opEpoch := ← IO.mkRef 0
     goalsBusy := ← IO.mkRef false
@@ -964,6 +970,16 @@ def supervisedDetail (label : String) : String :=
   | _ :: rest :: _ => s!" (pid {rest}"
   | _ => ""
 
+/-- F-4 (QA6-102): how long a supervised engine may take to start before the status says it
+is not responding. -/
+def stallMs : Nat := 10000
+
+/-- F-4 (QA6-102): the supervised engine is not responding: its worker never said `hello`
+(the status label ends in `Supervised.noAnswerTag`), or it is still being created after
+`stallMs` (`creatingStalled`). -/
+def supervisedStalled (kind : EngineKind) (label? : Option String) (creatingStalled : Bool) : Bool :=
+  kind == .supervised && (creatingStalled || label?.any (·.endsWith Engine.Supervised.noAnswerTag))
+
 def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let now ← IO.monoMsNow
   let cfg := br.cfg
@@ -1060,6 +1076,17 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- E4b: the worker's pid and RSS after the label (`View.statusText` drops them when the bar
   -- is narrow)
   let detail := if loc.kind == .supervised then (st?.map fun st => supervisedDetail st.label).getD "" else ""
+  -- F-4 (QA6-102): a supervised engine that is still being created after `stallMs` (its
+  -- `lake` children or the worker blocked, e.g. by a macOS permission prompt), or a worker
+  -- that never said `hello`: `supervised ○ (worker not responding: …)` and one message
+  let creatingStalled := loc.kind == .supervised && opBusy && eng?.isNone &&
+    now ≥ (← br.sh.opSinceMs.get) + stallMs
+  let stalled := err.isNone && supervisedStalled loc.kind (st?.map (·.label)) creatingStalled
+  let (mark, detail) := if stalled then ("○", s!" ({Engine.Supervised.stalledNote})")
+    else (mark, (detail.splitOn Engine.Supervised.noAnswerTag).head!)
+  if creatingStalled && !loc.stallShown && out.message.isNone then
+    out := { out with message := some s!"Engine: {Engine.Supervised.stalledNote}" }
+  loc := { loc with stallShown := creatingStalled }
   let label := s!"{loc.kind.name} {mark}{progressTag}{loc.toolchainTag}{detail}"
   if label != loc.label then
     loc := { loc with label }

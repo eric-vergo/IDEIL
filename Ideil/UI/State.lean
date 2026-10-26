@@ -446,6 +446,9 @@ structure State where
   configOn : Bool := false
   configSaved : UIConfig := {}
   configPending? : Option (UIConfig × Nat) := none
+  /-- F-4 (QA6-408): the infoview is shown because it opened by itself (first goals), not by
+  the user: the UI config keeps the user's last choice. -/
+  infoAuto : Bool := false
   /-- F1b (QA5-08): the last command was a jump (go to definition / line / problem / symbol,
   back / forward): `ensureVisible` centres the cursor line when it is off screen. Cleared by
   the next key or mouse event. -/
@@ -609,7 +612,10 @@ end State
 
 /-- Where every pane goes for the state's window size. -/
 def layout (s : State) : Layout :=
-  Layout.compute s.prefs s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
+  -- F-4 (QA6-401): the Color Theme tab has no engine, so no infoview: its room goes to the
+  -- editor's live sample (the preference is kept; other tabs show the infoview again)
+  let p := if s.cur.kind == .themeEditor then { s.prefs with infoview := false } else s.prefs
+  Layout.compute p s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
     s.buf.lineCount  -- F1b (QA5-14): the gutter follows the line count
 
 /-- WP3-U9: the region under a cell with the GUI's wide border hits (`Layout.hit … wide`). -/
@@ -729,7 +735,7 @@ def applyInfoUpdate (s : State) (u : EngineUpdate) : State :=
     else if s.showGoals then s.modifyDoc fun d => { d with info := { d.info with autoShown := true } }
     -- F1b (QA5-09): only when the editor keeps `Layout.autoInfoMinEditor` columns
     else if !g.goals.isEmpty && Layout.infoAutoFits s.prefs s.cols then
-      (s.setShowGoals true).modifyDoc fun d => { d with info := { d.info with autoShown := true } }
+      { (s.setShowGoals true) with infoAuto := true }.modifyDoc fun d => { d with info := { d.info with autoShown := true } }
     else s
 -- P5 end
 

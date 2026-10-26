@@ -60,8 +60,10 @@ def layoutLines (h : UIHover) (w : Nat := maxCols - 2) : Array String × Nat :=
   let last := if last.length + 1 > w then String.ofList (last.toList.take (w - 1)) else last
   (cut.set! (maxRows - 1) (last ++ "…"), min sig.size maxRows)
 
-def ofAnswer (h : UIHover) (anchor : Pos) (byMouse : Bool := false) : HoverState :=
-  let (lines, sigRows) := layoutLines h
+/-- F-4 (QA6-417): `paneW` is the width of the pane the box goes in (the text area): the rows
+wrap so the box fits in it instead of being cut at its edge. -/
+def ofAnswer (h : UIHover) (anchor : Pos) (byMouse : Bool := false) (paneW : Nat := maxCols) : HoverState :=
+  let (lines, sigRows) := layoutLines h (min maxCols paneW - 2)
   { lines, sigRows, anchor, byMouse }
 
 /-- Where a `w × h` box anchored at screen cell (`ax`, `ay`) goes inside the text area `t`:
