@@ -164,6 +164,10 @@ structure Theme where
   gitAdded : Style := { fg := .rgb 0x81 0xB8 0x8B }
   gitModified : Style := { fg := .rgb 0xE2 0xC0 0x8D }
   gitDeleted : Style := { fg := .rgb 0xC7 0x4E 0x39 }
+  /-- WP3-U7: the diff tab's backgrounds: added / changed right lines, removed / changed left
+  lines. -/
+  diffAddedBg : Color := .rgb 0x37 0x3D 0x29
+  diffRemovedBg : Color := .rgb 0x4B 0x18 0x18
 
 namespace Theme
 def dark : Theme := {}
@@ -184,6 +188,8 @@ def dark16 : Theme where
   gitAdded := { fg := Color.green }  -- WP3-U6 (`ThemeSpec.extras16`)
   gitModified := { fg := Color.yellow }
   gitDeleted := { fg := .bright 1 }
+  diffAddedBg := Color.green  -- WP3-U7 (`ThemeSpec.extras16`)
+  diffRemovedBg := Color.red
 /-- WP3-U1: the GUI's Dark+ chrome (sidebar `#252526`, editor `#1E1E1E`, tabs `#1E1E1E` active /
 `#2D2D2D` inactive, borders `#474747`, accent `#3794FF`); `IdeilGui.run` uses it. -/
 def gui : Theme := { dark with

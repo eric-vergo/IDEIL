@@ -21,6 +21,7 @@ import Ideil.UI.DeclStatus
 import Ideil.UI.ContextMenu
 import Ideil.UI.Terminal
 import Ideil.UI.Config
+import Ideil.UI.Diff
 
 /-!
 # Editor state
@@ -70,6 +71,8 @@ inductive AppJob where
   | gitShow (root path : System.FilePath)
   /-- WP3-U6: `git <args>` in `root` for `what` (answer: `AppMsg.gitDone what`). -/
   | gitRun (root : System.FilePath) (args : Array String) (what : String)
+  /-- WP3-U7: read `path` as text for a diff (answer: `AppMsg.fileRead path`). -/
+  | readFile (path : System.FilePath)
 deriving Repr, BEq, Inhabited
 
 /-- What the reducer asks the IO shell to do. -/
@@ -294,6 +297,8 @@ structure EditorDoc where
   /-- WP3-U6: `git diff -U0 HEAD` hunks of the file as last saved (`none`: not known yet; stale
   while the buffer is dirty, recomputed after a save). -/
   gitHunks : Option (Array Hunk) := none
+  /-- WP3-U7: a text tab, a side-by-side diff (read-only), or the theme editor (WP3-U10b). -/
+  kind : DocKind := .text
 deriving Inhabited
 
 structure State where
@@ -410,6 +415,14 @@ structure State where
   goalHoverAnchor? : Option (Nat × Nat) := none
   /-- WP3-U6: git marks (`Ideil/UI/Git.lean`, reducer `RunGit.lean`). -/
   git : GitState := {}
+  -- WP3-U7 (diff view and Comparator audit; `Ideil/UI/RunDiff.lean`) ---------------------------
+  /-- "Compare: Active File with…" is choosing the other file: the active file's path. -/
+  compareFrom? : Option System.FilePath := none
+  /-- A Comparator audit collecting the declarations of both files. -/
+  comparator? : Option ComparatorRun := none
+  /-- Audit answers per file and text version. -/
+  auditCache : Array AuditCacheEntry := #[]
+  -- end WP3-U7 ------------------------------------------------------------------------------
 deriving Inhabited
 
 namespace State
@@ -468,7 +481,9 @@ def tabLabelMax : Nat := 24
 so the label takes at most `tabLabelMax` cells (F1b, QA4-02). -/
 def _root_.Ideil.UI.EditorDoc.tabLabel (d : EditorDoc) : String :=
   let star := if d.doc.dirty then "*" else ""
-  " " ++ ellipsize d.tabName (Ideil.UI.State.tabLabelMax - 2 - star.length) ++ star ++ " "
+  -- WP3-U7: a diff tab (`A.lean ⇄ B.lean`) may take up to 40 cells
+  let mx := if d.kind.isDiff then 40 else Ideil.UI.State.tabLabelMax
+  " " ++ ellipsize d.tabName (mx - 2 - star.length) ++ star ++ " "
 
 /-- F1b (QA4-02): what the tab bar shows in `w` cells: whether tabs are hidden on the left
 (`‹`) and on the right (`›`), and the visible tabs as (index, x offset, label). The bar scrolls

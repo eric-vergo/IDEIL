@@ -25,7 +25,8 @@ namespace State
 
 /-- Text-editing keys for the focused pane. -/
 def baseKey (s : State) (k : Key) : State × Array Cmd :=
-  if s.focus == .editor then normalKey s k else
+  -- WP3-U7: Esc closes a diff tab (read-only, never dirty: no prompt)
+  if s.focus == .editor then (if k == .esc && s.cur.kind.isDiff then s.closeTabNow s.active else normalKey s k) else
   -- P4: the panel's tabs and list rows
   match s.panelKey k with
   | some r => r
@@ -55,6 +56,9 @@ def previewLine (s : State) (q : QuickPickState) : State :=
 /-- Enter in a quick pick: run the selected command, switch to the tab, jump to the line. -/
 def quickPickAccept (s : State) (q : QuickPickState) : State × Array Cmd :=
   let s0 := { s with overlay := none }
+  match s0.compareAccept? q with  -- WP3-U7: "Compare: Active File with…" picked the other file
+  | some r => r
+  | none =>
   match q.effMode with
   | .input _ onAccept =>
     match onAccept q.query with
@@ -87,7 +91,7 @@ def quickPickKey (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State �
   -- F1b (QA5-06): with the query selected, typing / pasting replaces it and Backspace clears it
   let base := if q.selectAll then "" else q.query
   match k with
-  | .esc => ({ s.restorePreview q with overlay := none }, #[])
+  | .esc => ({ s.restorePreview q with overlay := none, compareFrom? := none }, #[])  -- WP3-U7
   | .enter => s.quickPickAccept q
   | .char c => if m.alt || m.ctrl then (s, #[]) else edit (base.push c)
   | .paste t =>
@@ -290,6 +294,9 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
     match s.searchMsg m with  -- WP3-U5: search / replace answers (stale ids dropped)
     | some r => r
     | none =>
+    match s.diffMsg m with  -- WP3-U7: HEAD text and file text for diff tabs
+    | some r => r
+    | none =>
     match s.gitMsg m with  -- WP3-U6: git status / diff / commit answers (stale ids dropped)
     | some r => r
     | none =>
@@ -305,6 +312,7 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   -- P6: a visible sidebar lists its root
   let (s', cmds) := let (s'', c) := s'.treeKick; (s'', cmds ++ c)
   let (s', cmds) := let (s'', c) := s'.gitKick e cmds; (s'', cmds ++ c)  -- WP3-U6
+  let (s', cmds) := let (s'', c) := s'.comparatorKick; (s'', cmds ++ c)  -- WP3-U7
   let (s', cmds) := let (s'', c) := s'.termSync; (s'', cmds ++ c)  -- WP3-T3: pty follows the panel
   let (s', cmds) := let (s'', c) := s'.configKick (cmds.any (· matches .quit)); (s'', c ++ cmds)  -- WP3-U9
   if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)

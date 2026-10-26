@@ -1,0 +1,27 @@
+# WP3-U7: side-by-side diff via "Compare: Active File with…" (no engine). The quick open picks
+# b.lean; the diff tab `a.lean ⇄ b.lean` shows the left line on the removed colour (red in 16
+# colours) and the right line on the added colour (green); Down moves to `Ln 2`; Esc closes the
+# tab without a prompt.
+env IDEIL_ENGINE=off
+write $TMP/a.lean line one\nline two\nline three\n
+write $TMP/b.lean line one\nline 2\nline three\nline four\n
+open $TMP/a.lean 100x30
+key F1
+type compare active
+expect Compare: Active File with…
+key Enter
+expect Compare a\.lean with…
+type b.lean
+key Enter
+expect a\.lean ⇄ b\.lean
+expect_row 2 line two +│line 2
+expect_cell_re 2 line\stwo bg=red
+expect_cell_re 2 line\s2 bg=green
+expect_cell_re 4 line\sfour bg=green
+expect_cell_re 1 line\sone bg=default
+shot diff_view
+key Down
+expect_row -1 Ln 2,
+key Esc
+expect_not ⇄
+expect_row -1 a\.lean

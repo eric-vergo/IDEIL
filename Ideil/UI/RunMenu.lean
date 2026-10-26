@@ -90,7 +90,11 @@ def openContextMenu (s : State) (col row : Nat) : State :=
     | none => s.showMenu (ContextMenu.forTreeEmpty s.isGui) col row .sidebar
   | some .tabBar =>
     match s.tabAt l.tabBar.x col with
-    | some i => s.showMenu (ContextMenu.forTab i (i == s.active) s.isGui !((s.docs[i]?.map (·.readOnly)).getD false)) col row .tabBar
+    | some i =>
+      let items := ContextMenu.forTab i (i == s.active) s.isGui !((s.docs[i]?.map (·.readOnly)).getD false)
+      -- WP3-U7: a diff tab's menu is Close only
+      let items := if (s.docs[i]?.map (·.kind.isDiff)).getD false then items.extract 0 1 else items
+      s.showMenu items col row .tabBar
     | none => s
   | some .panel =>
     let row? := match s.panel.listPos with
@@ -181,6 +185,7 @@ def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (
       | .problems => s.problemJump i
       | .references => s.referenceJump i
       | .search => s.searchJump i  -- WP3-U5
+      | .audit => s.auditJump i  -- WP3-U7
       | .build | .terminal => (s, #[])
     ({ s' with focus := .editor }, cs)
   | .panelClear => s.hidePanel

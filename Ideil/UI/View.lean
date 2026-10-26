@@ -302,11 +302,64 @@ def drawTabBar (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   return scr
 
 
+/-- WP3-U7: one half of a diff row: `text` from `scrollCol` in `[x0, x0 + w)` on `bg`. -/
+private def drawDiffHalf (scr : Screen) (s : State) (y x0 w : Nat) (text : Option String)
+    (bg : Option Color) : Screen := Id.run do
+  let base : Style := match bg with
+    | some b => { s.theme.editor with bg := b }
+    | none => s.theme.editor
+  let mut scr := scr
+  if bg.isSome then scr := scr.fill y x0 w { ch := ' ', style := base }
+  let some t := text | return scr
+  let right := x0 + w
+  let mut x := x0
+  for ch in t.toList.drop s.scrollCol do
+    let ch := if ch.toNat < 0x20 || ch.toNat == 0x7f then ' ' else ch
+    let cw := charWidth ch
+    if x + cw > right then break
+    if cw == 2 then
+      scr := scr.set y x { ch, style := base }
+      scr := scr.set y (x + 1) { ch := ' ', style := base, cont := true }
+    else if cw == 1 then scr := scr.set y x { ch, style := base }
+    x := x + cw
+  if w > 1 && listWidth (t.toList.drop s.scrollCol) > w then
+    scr := scr.set y (right - 1) { ch := '»', style := { s.theme.dim with bg := base.bg } }
+  return scr
+
+/-- WP3-U7: row `r` of a diff tab: the text area splits at `w / 2` into the left line (on
+`diffRemovedBg` for removed / changed rows), a `│`, and the right line (on `diffAddedBg` for
+added / changed rows); the gutter shows the right-hand line number and a dim `-` / `+` / `~`. -/
+def drawDiffRow (scr : Screen) (s : State) (l : Layout) (d : DiffData) (r : Nat) : Screen := Id.run do
+  let i := s.scrollLine + r
+  let some row := d.rows[i]? | return scr
+  let th := s.theme
+  let y := l.text.y + r
+  let gx := l.gutter.x
+  let numW := l.gutter.w - min l.gutter.w 2
+  let numStyle : Style := if i == s.buf.cur.line then th.gutterCurrent else th.gutter
+  let num := match row.right with | some j => toString (j + 1) | none => ""
+  let mut scr := scr.putStr y gx (padLeft num numW) numStyle numW
+  let mark := match row.kind with
+    | .removed => '-' | .added => '+' | .changed => '~' | .equal => ' '
+  scr := scr.set y (gx + numW + 1) { ch := mark, style := th.dim }
+  let w := l.text.w
+  if w < 3 then return scr
+  let lw := w / 2
+  let rw := w - lw - 1
+  let lbg := if row.kind == .removed || row.kind == .changed then some th.diffRemovedBg else none
+  let rbg := if row.kind == .added || row.kind == .changed then some th.diffAddedBg else none
+  scr := drawDiffHalf scr s y l.text.x lw (row.left.map fun j => d.left.getD j "") lbg
+  scr := scr.set y (l.text.x + lw) { ch := '│', style := th.dim }
+  scr := drawDiffHalf scr s y (l.text.x + lw + 1) rw (row.right.map fun j => d.right.getD j "") rbg
+  return scr
+
 /-- The editor: gutter and text rows. -/
 def drawEditor (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let mut scr := scr
   for r in [0:l.text.h] do
-    scr := drawEditorRow scr s l r
+    scr := match s.cur.kind with  -- WP3-U7: a diff tab draws side by side
+      | .diff d => drawDiffRow scr s l d r
+      | _ => drawEditorRow scr s l r
   return scr
 
 /-- WP3-U1: the pane border cells: `│` in the terminal, blank in the GUI (where
@@ -761,6 +814,9 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   let cursor := if p.line < s.scrollLine || p.line ≥ s.scrollLine + t.h || p.col < s.scrollCol
       || cx > t.w then none
     else some (t.y + p.line - s.scrollLine, t.x + cx)
+  -- WP3-U7: in a diff tab the cursor is on the right half
+  let cursor := if !s.cur.kind.isDiff then cursor else
+    cursor.bind fun (y, x) => let x := x + t.w / 2 + 1; if x < t.x + t.w then some (y, x) else none
   -- WP3-T3: the focused terminal shows the shell's cursor (none when DECTCEM hid it)
   let cursor := if s.focus == .panel && s.panel.tab == .terminal then
       Terminal.cursor? s.term (Terminal.bodyRect l) else cursor

@@ -129,6 +129,13 @@ unreadable file).
   status bar ends in `⑂ branch` when it fits. Marks refresh on save, on F5, when the app regains
   focus (terminal) and via the palette ("Git: Refresh"); "Git: Commit…" (`commit -am`) and
   "Git: Stash" run git for you. `IDEIL_GIT=off` turns it off.
+- **Diff view and Comparator (WP3-U7).** "Git: Diff with HEAD" (palette, Go menu) opens a
+  read-only side-by-side tab `a.lean ⇄ HEAD` (left HEAD on the removed colour, right the buffer on
+  the added colour); "Compare: Active File with…" picks another file in quick open; Esc closes a
+  diff tab. "Comparator: Audit Challenge vs Solution" audits the `Challenge.lean` /
+  `Solution.lean` pair (names and types of every declaration, sorries, axioms beyond `propext` /
+  `Classical.choice` / `Quot.sound`) in the panel's Audit tab and opens their diff; it needs the
+  embedded or supervised engine.
 
 - **HiDPI.** The window is created with `FLAG_WINDOW_HIGHDPI`. The canvas, the cells and the
   mouse coordinates are in physical pixels (`GetRenderWidth/Height`); the font is loaded at

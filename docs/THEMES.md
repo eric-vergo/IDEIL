@@ -62,6 +62,9 @@ editor.text = default
   (tree ` M` / ` R`, gutter `▎` on modified lines) and `git.deleted` (tree ` D` / ` !`, gutter
   `▔` where lines were deleted); only the foreground is used. Dark+ `#81B88B` / `#E2C08D` /
   `#C74E39`, 16 colours `std:2` / `std:3` / `bright:1`, Light+ `#587C0C` / `#895503` / `#AD0707`.
+- Drawn since WP3-U7: `git.diffAddedBg` (the right line of added / changed rows of a diff tab) and
+  `git.diffRemovedBg` (the left line of removed / changed rows); only the background is used.
+  Dark+ `#373D29` / `#4B1818`, 16 colours `std:2` / `std:1`, Light+ `#E6F2CA` / `#FFCCCC`.
   `editor.currentLineBorder`, `chrome.breadcrumbFg`, `chrome.success`, `infoview.*`, `panel.progress`, `diag.lens*`, `git.*`.
 - Since WP3-E2b the infoview's goal text is coloured by the delaborator's spans, with the
   existing token slots (no new slot): a constant (`Nat`, `Nat.succ`, the head of `f x`) is
