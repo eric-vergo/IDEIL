@@ -955,6 +955,96 @@ def run (r : IO.Ref Result) : IO Unit := do
     (sA.setDiagnostics #[diag1]).infoState.messagesAt.isEmpty)
 
 end InfoviewTests
+
+/-! WP3-U11: infoview mouse interactions (press on toggles and message rows, Left/Right). -/
+
+namespace InfoviewMouseTests
+open Infoview InfoviewTests
+
+def run (r : IO.Ref Result) : IO Unit := do
+  let s0 : State := State.ofDoc { buf := Buffer.ofLines #["theorem t : True := by", "  trivial", "  simp", ""] } 100 30
+  let sA := s0.applyEngineUpdate { goals := some (twoGoals, ⟨1, 2⟩) }
+  let rc := (layout sA).infoview
+  let press (s : State) (row : Nat) : State × Array Cmd :=
+    update s (.mouse { kind := .press, button := .left, col := rc.x + 3, row })
+  let rowOf (s : State) (t : Toggle) : Nat :=
+    ((s.infoState.rowToggles s.infoWidth).findIdx? (· == some t)).getD 0
+  -- press on `▾ Tactic state` collapses it, a second press expands it
+  let (p1, c1) := press sA (rc.y + 1)
+  check r "U11 press on Tactic state collapses" (p1.focus == .infoview && p1.cur.info.sel == 1 &&
+    p1.cur.info.isCollapsed (.section .tacticState) && c1.isEmpty &&
+    (((render p1 100 30).rowText (rc.y + 1)).splitOn "▸ Tactic state").length == 2)
+  let (p2, _) := press p1 (rc.y + 1)
+  check r "U11 second press expands" (!p2.cur.info.isCollapsed (.section .tacticState) &&
+    (((render p2 100 30).rowText (rc.y + 1)).splitOn "▾ Tactic state").length == 2)
+  -- a goal header row collapses that goal
+  let (pg, _) := press sA (rc.y + 2)
+  check r "U11 press on case left" (pg.cur.info.isCollapsed (.goal 0) && pg.cur.info.sel == 2)
+  -- a hypothesis row only selects; the title row only focuses
+  let (ph, _) := press sA (rc.y + 3)
+  check r "U11 press on a hypothesis only selects" (ph.focus == .infoview && ph.cur.info.sel == 3 &&
+    ph.cur.info.collapsed == sA.cur.info.collapsed && ph.buf.cur == sA.buf.cur)
+  let (pt, _) := press sA rc.y
+  check r "U11 press on the title only focuses" (pt.focus == .infoview &&
+    pt.cur.info.collapsed == sA.cur.info.collapsed && pt.cur.info.sel == sA.cur.info.sel)
+  -- All messages: press expands it, a press on a message row jumps to the diagnostic start
+  let d : Diag := { start := ⟨2, 2⟩, stop := ⟨2, 6⟩, severity := .error, message := "simp made no progress" }
+  let sM := sA.setDiagnostics #[d]
+  let am := rowOf sM (.section .allMessages)
+  let (m1, _) := press sM (rc.y + am)
+  check r "U11 press expands All messages" (am > 0 && !m1.cur.info.isCollapsed (.section .allMessages) &&
+    (m1.infoState.rowTargets m1.infoWidth)[am + 1]? == some (some ⟨2, 2⟩))
+  let (m2, _) := press m1 (rc.y + am + 1)
+  check r "U11 press on an All messages row jumps" (m2.buf.cur == ⟨2, 2⟩ && m2.nav.back.size == m1.nav.back.size + 1 &&
+    m2.focus == .editor && m2.showGoals && !m2.cur.info.isCollapsed (.section .allMessages))
+  check r "U11 Go Back after the jump" (m2.navBack.1.buf.cur == m1.buf.cur)
+  -- Messages (cursor line): its rows jump too; Enter on a message row jumps
+  let sC := (sM.setCursorAt ⟨2, 0⟩)
+  let ms := rowOf sC (.section .messages)
+  let (c2, _) := press sC (rc.y + ms + 1)
+  check r "U11 press on a Messages row jumps" (ms > 0 && c2.buf.cur == ⟨2, 2⟩)
+  let e1 := m1.setInfo { m1.infoState with sel := am + 1 }  -- the press left the focus in the pane
+  let (e2, _) := feed e1 [.enter]
+  check r "U11 Enter on an All messages row jumps" (e2.buf.cur == ⟨2, 2⟩ && e2.focus == .editor &&
+    e2.nav.back.size == e1.nav.back.size + 1)
+  -- Left / Right on the selected row (F6, Down: `case left`)
+  let (k0, _) := feed sA [.fn 6, .down]
+  let (k1, _) := feed k0 [.left]
+  let (k2, _) := feed k1 [.left]
+  let (k3, _) := feed k2 [.right]
+  let (k4, _) := feed k3 [.right]
+  check r "U11 Left collapses, Right expands" (k0.cur.info.sel == 2 && k1.cur.info.isCollapsed (.goal 0) &&
+    k2.cur.info.isCollapsed (.goal 0) && !k3.cur.info.isCollapsed (.goal 0) && !k4.cur.info.isCollapsed (.goal 0) &&
+    k4.focus == .infoview && k4.buf.cur == sA.buf.cur)
+  let (k5, _) := feed k0 [.down, .left, .right]
+  check r "U11 Left/Right on a hypothesis do nothing" (k5.cur.info.sel == 3 &&
+    k5.cur.info.collapsed == sA.cur.info.collapsed)
+  -- collapsed `case left` survives goals of the same count, is reset when the count changes
+  let cl := st0.toggle (.goal 0)
+  let oneGoal : UIGoals := { goals := #[{ userName? := some "left", type := "p" }] }
+  check r "U11 collapsed goal survives same count" ((cl.apply twoGoals ⟨1, 0⟩ #[]).isCollapsed (.goal 0))
+  check r "U11 collapsed goal reset on new count" (!(cl.apply oneGoal ⟨1, 0⟩ #[]).isCollapsed (.goal 0) &&
+    (cl.apply oneGoal ⟨1, 0⟩ #[]).isCollapsed (.section .allMessages))
+  let sG := (feed sA [.fn 6, .down, .left]).1
+  check r "U11 collapsed goal survives a goals update" ((sG.applyEngineUpdate { goals := some (twoGoals, ⟨1, 2⟩) }).cur.info.isCollapsed (.goal 0) &&
+    !(sG.applyEngineUpdate { goals := some (oneGoal, ⟨1, 2⟩) }).cur.info.isCollapsed (.goal 0))
+  -- the wheel scrolls and leaves `sel`
+  let plain60 : UIGoal := { type := "\n".intercalate ((List.range 60).map toString), goalPrefix := "" }
+  let sW := (feed (sA.applyEngineUpdate { goals := some ({ goals := #[plain60] }, ⟨1, 2⟩) }) [.fn 6, .down, .down]).1
+  let (sW1, _) := update sW (.mouse { kind := .wheelDown, col := rc.x + 3, row := rc.y + 5 })
+  check r "U11 wheel leaves sel" (sW.cur.info.sel == 3 && sW1.cur.info.sel == 3 && sW1.cur.info.scroll == 3)
+  -- `sel` / `scroll` clamped when rows disappear: collapse the only section, goals → "No goals"
+  let cs := { st0 with sel := 1, scroll := 6 }.update .enter 40 5
+  check r "U11 collapse clamps scroll" (cs.isCollapsed (.section .tacticState) && cs.scroll == 0 && cs.sel == 1)
+  let (sE, _) := feed sW [.endKey]
+  let sN := sE.applyEngineUpdate { goals := some ({}, ⟨1, 2⟩) }
+  let n := (sN.infoState.rowToggles sN.infoWidth).size
+  check r "U11 No goals clamps sel and scroll" (sE.cur.info.sel > 10 && sN.cur.info.sel < n &&
+    sN.cur.info.scroll == 0 && (strs sN.infoState sN.infoWidth).contains "   No goals")
+  let (pN, _) := press sN (rc.y + 2)
+  check r "U11 press on No goals only selects" (pN.cur.info.sel == 2 && pN.cur.info.collapsed == sN.cur.info.collapsed)
+
+end InfoviewMouseTests
 /-! WP2-P6: file tree, quick open files mode. -/
 
 def treeLabels (t : FileTree) : List String := t.rows.toList.map fun r => s!"{r.depth}:{r.node.name}"
@@ -1739,6 +1829,7 @@ def main : IO UInt32 := do
   p4Tests r
   p2bTests r
   InfoviewTests.run r
+  InfoviewMouseTests.run r
   p6Tests r
   p7Tests r
   f1bTests r  -- F1b

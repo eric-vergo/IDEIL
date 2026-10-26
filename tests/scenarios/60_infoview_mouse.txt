@@ -1,0 +1,39 @@
+# WP3-U11: infoview mouse interactions. At 100x30 the infoview is columns 61-100 (1-based; 61 is
+# its border), so SGR column 65 is inside its text. Row r (0-based screen) is SGR row r+1.
+# A press on `▾ Tactic state` collapses it, a second press expands it; a press on
+# `All messages` expands it and a press on a message row (`#eval` on line 8 gives an info
+# message) moves the cursor to the diagnostic (status bar `Ln 8, Col 1`).
+env IDEIL_ENGINE=embedded
+timeout 60
+copy $FIXTURES/ok.lean $TMP/ok.lean
+open $TMP/ok.lean 100x30
+expect_row -1 embedded ✓
+key F9
+# end of line 2 (after `constructor`): two goals
+key Down End
+expect_row -1 Ln 2, Col 14
+expect_row 1 │ ▾ Tactic state \(2 goals\)$
+expect_row 12 │ ▸ All messages \(1\)$
+# press (and release) on the Tactic state row: collapsed
+raw \e[<0;65;2M\e[<0;65;2m
+expect_row 1 │ ▸ Tactic state \(2 goals\)$
+expect_row 2 │ ▸ All messages \(1\)$
+# the cursor stayed in the editor text
+expect_row -1 Ln 2, Col 14
+# press again: expanded
+raw \e[<0;65;2M\e[<0;65;2m
+expect_row 1 │ ▾ Tactic state \(2 goals\)$
+expect_row 2 │   ▾ case left$
+# a press on a hypothesis row only selects it
+raw \e[<0;70;4M\e[<0;70;4m
+expect_row 2 │   ▾ case left$
+expect_row 3 │     p q : Prop$
+# expand All messages by press, then press its message row: the cursor jumps there
+raw \e[<0;65;13M\e[<0;65;13m
+expect_row 12 │ ▾ All messages \(1\)$
+expect_row 13 │   L8:C1 info:
+shot infoview_mouse
+raw \e[<0;70;14M\e[<0;70;14m
+expect_row -1 Ln 8, Col 1
+# the pane stays open
+expect │ Infoview  Ln 8, Col 1

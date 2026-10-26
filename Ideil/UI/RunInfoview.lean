@@ -1,4 +1,5 @@
 import Ideil.UI.RunCore
+import Ideil.UI.RunPanel
 
 /-!
 # Infoview commands (WP2-P5)
@@ -10,11 +11,19 @@ import Ideil.UI.RunCore
 * `sidebarNarrower` / `sidebarWider` (Ctrl-Shift-Left/Right) while the infoview has the focus:
   resize the infoview instead (Left narrower, Right wider, 2 columns a step, at least
   `Layout.minInfoWidth`, at most what still fits the window).
+* U11 `press` (a left press in the pane, from `Update.updateCore` before `mouseEvent`): focus the
+  pane; on a body row select it and toggle its section or goal (as Enter); on a `Messages` /
+  `All messages` row move the cursor to the diagnostic's start (Go Back returns). `key`
+  (from `Update.baseKey`): Enter on such a row jumps the same way; Left/Right collapse/expand.
+  `clickable` tells the GUI pointer (`IdeilGui.shapeAt`) which rows take a click.
+
+`press` and `key` are hooked in `Update.lean` (as `RunTree.treeMouse` / `treeKey` are), not in
+the `Reduce` `.press` arm: `Reduce` sits below this module in the import graph.
 -/
 
 namespace Ideil.UI
 
-open Ideil.Core
+open Ideil.Core Ideil.Term
 
 namespace RunInfoview
 
@@ -32,6 +41,59 @@ def pin (s : State) : State × Array Cmd :=
     | some p => s!"Infoview pinned at Ln {p.line + 1}, Col {p.col + 1} (Ctrl-K Ctrl-P unpins)"
     | none => "Infoview unpinned"
   ({ s.modifyDoc (fun d => { d with info }) with message }, #[])
+
+/-- U11: the infoview row (`render` indexing, 0 = title) under screen cell `(col, row)`;
+`none` outside the pane's text (its border column is `.infoBorder`). -/
+def rowUnder (s : State) (col row : Nat) : Option Nat :=
+  let l := layout s
+  match l.hit col row with
+  | some .infoview =>
+    let rc := l.infoview
+    if row == rc.y then some 0 else
+    some (s.infoState.rowAt s.infoWidth s.infoBodyRows (row - rc.y - 1))
+  | _ => none
+
+/-- U11: does a click on `(col, row)` act (a toggle row or a message row)? -/
+def clickable (s : State) (col row : Nat) : Bool :=
+  match rowUnder s col row with
+  | some i =>
+    let st := s.infoState
+    i > 0 && (((st.rowToggles s.infoWidth).getD i none).isSome ||
+      ((st.rowTargets s.infoWidth).getD i none).isSome)
+  | none => false
+
+/-- U11: move the cursor to diagnostic start `p` of the active document, as a Problems row does
+(`pushNav`, so Go Back returns; the jump is centred). The editor takes the focus; the pane stays. -/
+def jumpTo (s : State) (p : Pos) : State × Array Cmd :=
+  ({ s.pushNav.setCursorAt p with focus := .editor, centerJump := true }.ensureVisible, #[])
+
+/-- U11: a left press in the infoview. `none`: not ours (other panes, other buttons, the
+border drag, an open overlay). -/
+def press (s : State) (m : Mouse) : Option (State × Array Cmd) :=
+  if s.mode != .normal || s.overlay.isSome || m.kind != .press || m.button != .left then none else
+  match rowUnder s m.col m.row with
+  | none => none
+  | some i =>
+    let s := { s with focus := .infoview }
+    let (st, target) := s.infoState.press i s.infoWidth s.infoBodyRows
+    let s := s.setInfo st
+    match target with
+    | some p => some (jumpTo s p)
+    | none => some (s, #[])
+
+/-- U11: keys while the pane has the focus: Enter on a message row jumps to the diagnostic,
+Left/Right collapse/expand the selected row's toggle. `none`: `paneKey` has the rest (Enter
+on a toggle, movement keys, Esc). -/
+def key (s : State) (k : Key) : Option (State × Array Cmd) :=
+  if s.focus != .infoview then none else
+  match k with
+  | .left | .right => some (s.setInfo (s.infoState.update k s.infoWidth s.infoBodyRows), #[])
+  | .enter =>
+    let st := s.infoState
+    match (st.rowTargets s.infoWidth).getD st.sel none with
+    | some p => if st.sel == 0 then none else some (jumpTo s p)
+    | none => none
+  | _ => none
 
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with

@@ -47,12 +47,13 @@ def guiTitle (s : State) : String :=
   s!"{s.cur.tabName}{if s.doc.dirty then " •" else ""} — IDEIL"
 
 /-- The pointer shape over a screen cell: I-beam over text, resize over the pane borders, a
-hand over the tab bar. -/
+hand over the tab bar and (U11) over the infoview's toggle and message rows. -/
 def shapeAt (s : State) (col row : Nat) : CursorShape :=
   match (layout s).hit col row with
   | some .text | some .findBar => .ibeam
   | some .sidebarBorder | some .infoBorder => .resizeEW
   | some .tabBar => .pointingHand
+  | some .infoview => if RunInfoview.clickable s col row then .pointingHand else .default
   | _ => .default
 
 /-- The backend's side of the shared loop. The reducer's `Cmd.setTitle` (`State.title`, the
