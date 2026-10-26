@@ -126,6 +126,23 @@ def auditUnavailable? (s : State) : Option String :=
     some "Comparator: Audit needs the embedded or supervised engine (the engine is off)"
   else none
 
+/-- F-3 (QA6-303): whether file `p` exists as far as the state knows: an open tab loaded from
+disk (or edited), else the workspace scan; `none` when neither can tell. -/
+def knownFile? (s : State) (p : System.FilePath) : Option Bool :=
+  match s.docs.find? (fun d => s.absPath d.doc.path == p) with
+  | some d => some (d.doc.existed || d.doc.dirty || !d.buf.lines.all (·.isEmpty))
+  | none =>
+    let root := s.tree.root.toString
+    match s.scan with
+    | some scan =>
+      if root.isEmpty || !p.toString.startsWith (root ++ "/") then none
+      else some (scan.contains (p.toString.drop (root.length + 1)).toString)
+    | none => none
+
+/-- F-3 (QA6-303): the message when one file of the pair does not exist. -/
+def noPairMessage (missing other : System.FilePath) : String :=
+  s!"Comparator: no {missing.fileName.getD missing.toString} next to {other.fileName.getD other.toString}"
+
 def comparatorAudit (s : State) : State × Array Cmd :=
   match s.comparatorPair? with
   | none =>
@@ -134,29 +151,42 @@ def comparatorAudit (s : State) : State × Array Cmd :=
       ({ s with message := "Comparator: scanning the workspace for Challenge.lean / Solution.lean; run it again" }, cs)
     else ({ s with message := "Comparator: no Challenge.lean with a Solution.lean next to it" }, #[])
   | some (c, so) =>
+    if s.knownFile? c == some false then ({ s with message := noPairMessage c so }, #[]) else
+    if s.knownFile? so == some false then ({ s with message := noPairMessage so c }, #[]) else
     let r : ComparatorRun := { challenge := c, solution := so, returnTo := s.absPath s.doc.path,
                                diffOnly? := s.auditUnavailable? }
-    ({ s with comparator? := some r, message := "Comparator: collecting the declarations of Challenge.lean and Solution.lean…" }, #[])
+    -- F-3: answers that came without a finished elaboration are never reused
+    ({ s with comparator? := some r, auditCache := s.auditCache.filter (·.ready),
+              message := "Comparator: collecting the declarations of Challenge.lean and Solution.lean…" }, #[])
 
 /-- The text version an audit answer is cached under. -/
 def auditVersion (d : EditorDoc) : UInt64 := hash d.buf.lines
 
-/-- Both answers are in (or no engine can give them): the Audit tab and the diff. -/
+/-- Both answers are in (or no engine can give them): the Audit tab and the diff. F-3
+(QA6-301): answers that cannot give a verdict (`Comparator.incomplete?`) show
+`✗ Audit incomplete: <reason>` in the Audit tab and open no diff. -/
 def comparatorFinish (s : State) (r : ComparatorRun)
-    (res : Option (Array UIAuditDecl × Array UIAuditDecl)) : State × Array Cmd :=
+    (res : Option (AuditCacheEntry × AuditCacheEntry)) : State × Array Cmd :=
   let s := { s with comparator? := none }
   let doc? (p : System.FilePath) := s.docs.find? fun d => s.absPath d.doc.path == p
   let lines (p : System.FilePath) := ((doc? p).map (·.buf.lines)).getD #[]
-  let (s, msg) := match res with
-    | some (a, b) =>
-      let rep := Comparator.compare a b r.solution
-      ({ s with panel := s.panel.setList .audit rep.rows, build := { s.build with visible := true } },
-       rep.verdict)
-    | none => (s, r.diffOnly?.getD "")
-  -- back to the tab the audit started from, then the diff (left = Challenge) on top
-  let s := match s.docs.findIdx? (fun d => s.absPath d.doc.path == r.returnTo) with
+  let back (s : State) : State := match s.docs.findIdx? (fun d => s.absPath d.doc.path == r.returnTo) with
     | some i => { s with active := i }
     | none => s
+  let showRows (s : State) (rows : Array AuditRow) : State :=
+    { s with panel := s.panel.setList .audit rows, build := { s.build with visible := true } }
+  match res.bind fun (a, b) => Comparator.incomplete? a b with
+  | some why =>
+    let v := Comparator.incompleteVerdict why
+    ({ back (showRows s #[{ text := v, ok := false }]) with message := v }, #[.docSwitched])
+  | none =>
+  let (s, msg) := match res with
+    | some (a, b) =>
+      let rep := Comparator.compare a.decls b.decls r.solution
+      (showRows s rep.rows, rep.verdict)
+    | none => (s, r.diffOnly?.getD "")
+  -- back to the tab the audit started from, then the diff (left = Challenge) on top
+  let s := back s
   let d := DiffData.make "Challenge.lean" "Solution.lean" (lines r.challenge) (lines r.solution)
   s.openDiffDoc d (diffDocPath r.solution "Challenge.lean") "Challenge.lean ⇄ Solution.lean" (some msg)
 
@@ -165,48 +195,90 @@ and ask for its declarations, cache the answers, finish when both are in. -/
 def comparatorKick (s : State) : State × Array Cmd := Id.run do
   let some r := s.comparator? | return (s, #[])
   let idx (p : System.FilePath) := s.docs.findIdx? fun d => s.absPath d.doc.path == p
-  let missing := #[r.challenge, r.solution].filter fun p => (idx p).isNone
-  if !missing.isEmpty then
-    if r.openAsked then
-      let names := ", ".intercalate (missing.map fun p => p.fileName.getD p.toString).toList
-      return ({ s with comparator? := none, message := s!"Comparator: could not open {names}" }, #[])
-    return ({ s with comparator? := some { r with openAsked := true } }, missing.map fun p => .openFile p)
-  let ci := (idx r.challenge).getD 0
-  let si := (idx r.solution).getD 0
-  if r.diffOnly?.isSome then return s.comparatorFinish r none
-  let cached (p : System.FilePath) (i : Nat) : Option (Array UIAuditDecl) :=
-    let v := auditVersion (s.docs.getD i default)
-    (s.auditCache.find? fun e => e.path == p && e.version == v).map (·.decls)
-  match cached r.challenge ci, cached r.solution si with
+  -- F-3 (QA6-303): a pair file that was opened for the audit but is not on disk: no pair
+  for (p, o) in [(r.challenge, r.solution), (r.solution, r.challenge)] do
+    if r.openedFor.contains p then
+      if let some i := idx p then
+        let d := s.docs.getD i default
+        if !d.doc.existed && !d.doc.dirty && d.buf.lines.all (·.isEmpty) then
+          let (s', cs) := s.closeTabNow i
+          return ({ s' with comparator? := none, message := noPairMessage p o }, cs)
+  -- open a file of the pair when it is needed (once; still missing on the next event: an error)
+  let openOrFail (p : System.FilePath) : State × Array Cmd :=
+    if r.openedFor.contains p then
+      ({ s with comparator? := none, message := s!"Comparator: could not open {p.fileName.getD p.toString}" }, #[])
+    else ({ s with comparator? := some { r with openedFor := r.openedFor.push p, openAsked := true } }, #[.openFile p])
+  if r.diffOnly?.isSome then
+    for p in [r.challenge, r.solution] do
+      if (idx p).isNone then return openOrFail p
+    return s.comparatorFinish r none
+  let cached (p : System.FilePath) : Option AuditCacheEntry :=
+    match idx p with
+    | some i =>
+      let v := auditVersion (s.docs.getD i default)
+      s.auditCache.find? fun e => e.path == p && e.version == v
+    | none => none
+  match cached r.challenge, cached r.solution with
   | some a, some b => return s.comparatorFinish r (some (a, b))
   | ca, _ =>
-    let (t, ti) := if ca.isNone then (r.challenge, ci) else (r.solution, si)
-    let ask (s : State) : State :=
+    -- audit speed (F-3): the active tab first when it is one of the pair, so a file that is
+    -- already elaborated is asked before any tab switch (each switch starts a new worker)
+    let act := s.absPath s.doc.path
+    let t := if (act == r.challenge || act == r.solution) && (cached act).isNone then act
+      else if ca.isNone then r.challenge else r.solution
+    let some ti := idx t | return openOrFail t
+    let now := s.nowMs
+    -- F-3 (QA6-301): the wait for this file began at its tab switch (or the first look at it)
+    let t0 := match r.waitFrom? with
+      | some (p, w) => if p == t then w else now
+      | none => now
+    let over := now ≥ t0 + Comparator.waitCapMs
+    let waiting := s!"Comparator: waiting for {t.fileName.getD t.toString} to elaborate…"
+    let ask (s : State) (r : ComparatorRun) : State :=
       let s := s.navRequest .audit (auto := true)
-      { s with comparator? := some { r with req? := some (t, s.navReqId) } }
+      { s with comparator? := some { r with req? := some (t, s.navReqId), waitFrom? := some (t, t0) } }
+    -- nothing usable within the cap: record it, `comparatorFinish` says why
+    let giveUp (s : State) (ds : Array UIAuditDecl) : State :=
+      let e : AuditCacheEntry := { path := t, version := auditVersion s.cur, decls := ds, ready := false }
+      { s with auditCache := (s.auditCache.filter (·.path != t)).push e,
+               comparator? := some { r with req? := none, waitFrom? := none } }
     if ti != s.active then
       -- the bridge follows the switch before its next poll, so the request can go with it
       let (s', cs) := s.switchTab ti
-      return (ask s', cs)
+      let r := { r with req? := none, waitFrom? := some (t, now) }
+      if s'.cur.progressLine.isSome then
+        return ({ s' with comparator? := some r, message := waiting }, cs)
+      return (ask s' r, cs)
     if s.readOnly then
       return s.comparatorFinish { r with diffOnly? := some s!"Comparator: {s.cur.tabName} is read-only (no engine)" } none
+    -- F-3 (QA6-301): ask only once the engine is idle on this tab (no progress bar)
+    if r.req?.isNone && s.cur.progressLine.isSome then
+      if over then return (giveUp s #[], #[])
+      return ({ s with comparator? := some { r with waitFrom? := some (t, t0) }, message := waiting }, #[])
     match r.req? with
     | some (p, id) =>
-      if p != t then return (ask s, #[])
+      if p != t then return (ask s r, #[])
       match s.cur.audit with
       | some (aid, ds) =>
         if aid == id then
           if ds.isEmpty then
             if let some m := s.auditUnavailable? then
               return s.comparatorFinish { r with diffOnly? := some m } none
-          let e : AuditCacheEntry := { path := t, version := auditVersion s.cur, decls := ds }
+          if !s.cur.auditReady then
+            -- not fully elaborated yet: ask again (each ask waits up to the goal timeout)
+            if over then return (giveUp s ds, #[])
+            return ({ s with comparator? := some { r with req? := none, waitFrom? := some (t, t0) },
+                             message := waiting }, #[])
+          let errors := (s.cur.diagnostics.filter (·.severity == .error)).size
+          let e : AuditCacheEntry := { path := t, version := auditVersion s.cur, decls := ds, errors }
           let cache := (s.auditCache.filter (·.path != t)).push e
-          return ({ s with auditCache := cache, comparator? := some { r with req? := none } }, #[])
+          return ({ s with auditCache := cache, comparator? := some { r with req? := none, waitFrom? := none } }, #[])
       | none => pure ()
       -- another request took the slot (a hover, a completion): ask again
-      if s.navReqId != id then return (ask s, #[])
+      if s.navReqId != id then return (ask s r, #[])
+      if over then return (giveUp s #[], #[])
       return (s, #[])
-    | none => return (ask s, #[])
+    | none => return (ask s r, #[])
 
 /-- The shell's answers for diff tabs; `none` for other messages. -/
 def diffMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=

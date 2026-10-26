@@ -278,6 +278,9 @@ structure EngineUpdate where
   progressLine : Option (Option Nat) := none
   /-- Answer to `NavKind.audit`: request id and the file's constants. -/
   audit : Option (Nat × Array UIAuditDecl) := none
+  /-- F-3 (QA6-301): with `audit`: `false` when the engine had no answer (the file was not fully
+  elaborated), so an empty list is not "no declarations". -/
+  auditReady : Option Bool := none
   -- E1b end
   /-- E2b: answer to `NavKind.goalHover` (request id, hover). -/
   goalHover : Option (Nat × Option UIGoalTermHover) := none
@@ -323,6 +326,8 @@ structure EditorDoc where
   progressLine : Option Nat := none
   /-- Last audit answer (request id, constants); the Comparator caches it per tab. -/
   audit : Option (Nat × Array UIAuditDecl) := none
+  /-- F-3 (QA6-301): the last audit answer came from a fully elaborated file. -/
+  auditReady : Bool := true
   -- E1b end
   /-- F1b (QA5-07): the buffer lines as last loaded or saved, recorded by the first edit (or
   undo) after a clean state; an edit, undo or redo that comes back to them clears `dirty`. -/
@@ -762,7 +767,8 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
                                      semTokens := u.semTokens.orElse fun _ => d.semTokens,
                                      declStatus := u.declStatus.orElse fun _ => d.declStatus,  -- E1b
                                      progressLine := u.progressLine.getD d.progressLine,  -- E1b
-                                     audit := u.audit.orElse fun _ => d.audit })  -- E1b
+                                     audit := u.audit.orElse fun _ => d.audit,  -- E1b
+                                     auditReady := u.auditReady.getD d.auditReady })  -- F-3
       |>.applyInfoUpdate u |>.queueNavAnswers u  -- P7
     else s
   { s with

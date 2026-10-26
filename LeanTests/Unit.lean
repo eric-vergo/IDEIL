@@ -2965,14 +2965,16 @@ def run (r : IO.Ref Result) : IO Unit := do
   let sa : State := { (State.ofDoc ch 100 30) with docs := #[ch, sl], active := 1, engineLabel := "embedded ✓" }
   let (sa1, _) := Command.comparatorAudit.run sa
   let (sa2, ca2) := sa1.update (.tick 1)
-  check r "U7: audit switches to the Challenge and asks" (sa2.active == 0 && ca2.contains .docSwitched &&
+  -- F-3 (audit speed): the active Solution is asked first, without a tab switch
+  check r "U7: audit asks the active Solution first" (sa2.active == 1 && !ca2.contains .docSwitched &&
     (sa2.navReq?.map (·.kind)) == some .audit)
   let id1 := sa2.navReqId
-  let sa3 := sa2.applyEngineUpdate { path := some "/p/Challenge.lean", audit := some (id1, chal) }
+  let sa3 := sa2.applyEngineUpdate { path := some "/p/Solution.lean", audit := some (id1, solOk) }
   let (sa4, _) := sa3.update (.tick 2)
-  let (sa5, _) := sa4.update (.tick 3)
-  check r "U7: then the Solution" (sa5.active == 1 && sa5.navReqId != id1 && sa5.auditCache.size == 1)
-  let sa6 := sa5.applyEngineUpdate { path := some "/p/Solution.lean", audit := some (sa5.navReqId, solOk) }
+  let (sa5, c5) := sa4.update (.tick 3)
+  check r "U7: then switches to the Challenge" (sa5.active == 0 && c5.contains .docSwitched &&
+    sa5.navReqId != id1 && sa5.auditCache.size == 1)
+  let sa6 := sa5.applyEngineUpdate { path := some "/p/Challenge.lean", audit := some (sa5.navReqId, chal) }
   let (sa7, _) := sa6.update (.tick 4)
   let (sa8, _) := sa7.update (.tick 5)
   check r s!"U7: verdict in the Audit tab, diff opened: {sa8.message}" (sa8.comparator?.isNone &&

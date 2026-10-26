@@ -356,6 +356,37 @@ mkdir -p "$out/noproj"; cp "$proj/Lakeproj/B.lean" "$out/noproj/B.lean"
 "$bin" --engine embedded --timeout 60000 --diags "$out/noproj/B.lean" >"$out/noproj.diags" 2>&1
 expect_proj "B.lean outside the package [embedded]" "error" "$out/noproj.diags"
 
+# F-3 (QA6-302): a Comparator pair in a Lake package whose Challenge imports nothing of the
+# package and whose Solution imports the package's library. Opening the Challenge first and then
+# the Solution in one engine must still find the package's own `.lake/build/lib/lean` (the
+# search path was the Challenge's `setup-file` roots only). Also on a copy whose `.lake` is a
+# symlink, opened through `/tmp` (realpath `/private/tmp`).
+cmp="$out/cmpproj"; mkdir -p "$cmp/Cmp" "$cmp/Comparator"
+printf 'name = "cmp"\ndefaultTargets = ["Cmp"]\n\n[[lean_lib]]\nname = "Cmp"\n' >"$cmp/lakefile.toml"
+cp "$proj/lean-toolchain" "$cmp/lean-toolchain"
+printf 'def double (n : Nat) : Nat := n + n\n' >"$cmp/Cmp.lean"
+cp "$fx/comparator/Challenge.lean" "$cmp/Comparator/Challenge.lean"
+printf 'import Cmp\n\ntheorem double_eq (n : Nat) : double n = 2 * n := by\n  unfold double; omega\n' \
+  >"$cmp/Comparator/Solution.lean"
+(cd "$cmp" && lake build >"$out/cmpproj-build.log" 2>&1) || { echo "cmpproj build failed"; cat "$out/cmpproj-build.log"; }
+cmplink="$(mktemp -d /tmp/ideil-f3-cmp.XXXXXX)"
+cp -R "$cmp/lakefile.toml" "$cmp/lean-toolchain" "$cmp/Cmp.lean" "$cmp/Comparator" "$cmplink/"
+[ -f "$cmp/lake-manifest.json" ] && cp "$cmp/lake-manifest.json" "$cmplink/"
+ln -s "$cmp/.lake" "$cmplink/.lake"
+for where in "$cmp" "$cmplink"; do
+  for e in supervised embedded; do
+    o="$out/cmp-then.$e.$(basename "$where")"
+    "$bin" --engine "$e" --timeout 60000 --diags "$where/Comparator/Challenge.lean" \
+      --then "$where/Comparator/Solution.lean" >"$o" 2>"$o.err"; rc=$?
+    if [ $rc -eq 0 ] && ! grep -q "unknown module prefix\|error" "$o"; then
+      pass=$((pass+1))
+    else
+      fail=$((fail+1)); echo "FAIL Challenge then Solution [$e, $where]: exit $rc"; sed 's/^/    /' "$o" "$o.err" | head -8
+    fi
+  done
+done
+rm -rf "$cmplink"
+
 # E4b memory section: six header changes on B.lean (each imports again). The supervised engine
 # imports in a new worker each time, so the parent stays small; the embedded run is printed
 # for the report only (it grows by about 0.4 GB per import, WP2-F1a).

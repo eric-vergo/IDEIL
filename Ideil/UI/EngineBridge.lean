@@ -881,7 +881,7 @@ private def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch
       | .references => { references := some (r.id, #[]) }
       | .symbols => { symbols := some (r.id, #[]) }
       | .rename _ => { renameEdits := some (r.id, some #[]) }
-      | .audit => { audit := some (r.id, #[]) }
+      | .audit => { audit := some (r.id, #[]), auditReady := some false }  -- F-3
       | .goalHover .. => { goalHover := some (r.id, none) }  -- E2b
       | .codeActions _ => { codeActions := some (r.id, #[]) }  -- E3
     try
@@ -908,7 +908,9 @@ private def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch
           pure { renameEdits := some (r.id, es.map (·.map fun e =>
             { start := uiPos e.range.start, stop := uiPos e.range.stop, newText := e.newText })) }
         | .audit => do  -- E1b
-          pure { audit := some (r.id, ((← eng.auditDecls).getD #[]).map uiAuditOf) }
+          let ds? ← eng.auditDecls
+          -- F-3 (QA6-301): `none` (not fully elaborated yet) is not "no declarations"
+          pure { audit := some (r.id, (ds?.getD #[]).map uiAuditOf), auditReady := some ds?.isSome }
         | .goalHover g part line col _ => do  -- E2b: same width as the goals request
           let h? ← eng.hoverGoalTerm ep g (uiGoalPartOf part) line col goalWidth
           let h? ← h?.mapM fun h => do
