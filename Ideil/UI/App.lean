@@ -126,6 +126,8 @@ structure Shell where
   shape code shown. -/
   fontPx : Nat := 16
   shownTitle : String := ""
+  /-- F (QA6-112), GUI: the window appearance last set (`some true`: light). -/
+  shownLight : Option Bool := none
   pointerShape : Nat := 0
   /-- F1a (QA5-01), GUI: the cell of the last pointer motion delivered to the reducer. -/
   lastMotion : Option (Nat × Nat) := none

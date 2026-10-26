@@ -149,6 +149,12 @@ def run (check : Check) : IO Unit := do
   let (su4, cu4) := Command.run .undo su3
   check "undo with the Search tab open searches again (QA6-515)"
     (su4.search.running.isSome && cu4.any (fun | .io (.searchFiles ..) => true | _ => false)) s!"{repr cu4}"
+  -- QA6-112: the title bar follows the theme (light for Light+)
+  let tg := { State.ofDoc (docAt "/w/a.lean" "def a := 1") 100 30 with isGui := true }
+  let (tl, _) := Command.run .themeLight tg
+  let (td, _) := Command.run .resetThemeDark tl
+  check "theme lightness for the title bar (QA6-112)"
+    (themeIsLight tl.theme && !themeIsLight td.theme && !themeIsLight tg.theme) ""
   -- QA6-509: the quit finds the app's descendants (grandchildren too) and kills them
   let sh ← Ideil.Rt.IO.spawn { cmd := "sh", args := #["-c", "sleep 30 & wait"], stdout := .null, stderr := .null }
   IO.sleep 300
