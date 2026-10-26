@@ -4,6 +4,7 @@ import Ideil.Kernel.Verify
 import Ideil.Engine.Protocol
 import Ideil.Engine.Embedded.Spans
 import Ideil.Engine.Embedded.GoalHover
+import Ideil.Engine.Embedded.CodeActions
 import Ideil.UI.EngineBridge
 
 /-!
@@ -367,6 +368,53 @@ def uiGoalsOfTests (r : IO.Ref Result) : IO Unit := do
   check r "uiGoalsOf: accomplished" (Ideil.UI.EngineBridge.uiGoalsOf { goals := #[], accomplished := true }).accomplished
 -- E2b end
 
+-- E3 begin (code actions)
+def codeActionTests (r : IO.Ref Result) : IO Unit := do
+  let text := "abcdef\nghijkl\n".toFileMap
+  let uri : Lsp.DocumentUri := "file:///x/A.lean"
+  let lr (l c l' c' : Nat) : Lsp.Range := ⟨⟨l, c⟩, ⟨l', c'⟩⟩
+  let te (l c l' c' : Nat) (t : String) : Lsp.TextEdit := { range := lr l c l' c', newText := t }
+  let docEdit (u : Lsp.DocumentUri) (es : Array Lsp.TextEdit) : Lsp.DocumentChange :=
+    .edit { textDocument := { uri := u, version? := none }, edits := es }
+  let ca (es : Array Lsp.DocumentChange) : Lsp.CodeAction :=
+    { title := "t", kind? := some "quickfix", edit? := some { documentChanges? := some es } }
+  -- sort: ascending input comes out descending
+  let n := normalise uri text (ca #[docEdit uri #[te 0 1 0 2 "X", te 1 0 1 1 "Y"]])
+  check r "normalise: sorted descending" (n.edits.map (·.range.start) == #[⟨1, 0⟩, ⟨0, 1⟩] && n.unavailable?.isNone)
+    (toString (repr n))
+  -- `changes?` map counts too
+  let viaMap : Lsp.CodeAction :=
+    { title := "m", edit? := some { changes? := some (Std.TreeMap.empty.insert uri #[te 0 0 0 1 "Z"]) } }
+  check r "normalise: changes? map" ((normalise uri text viaMap).edits == #[{ range := rg 0 0 0 1, newText := "Z" }])
+  -- overlap
+  let o := normalise uri text (ca #[docEdit uri #[te 0 1 0 4 "X", te 0 2 0 5 "Y"]])
+  check r "normalise: overlap" (o.unavailable? == some "overlapping edits" && o.edits.isEmpty) (toString (repr o))
+  -- other URI
+  let u := normalise uri text (ca #[docEdit uri #[te 0 1 0 2 "X"], docEdit "file:///x/B.lean" #[te 0 0 0 0 "Y"]])
+  check r "normalise: other URI" (u.unavailable? == some "edits another file") (toString (repr u))
+  -- empty
+  let e := normalise uri text { title := "e", edit? := some (∅ : Lsp.WorkspaceEdit) }
+  check r "normalise: empty edit" (e.unavailable? == some "no edits" && e.edits.isEmpty) (toString (repr e))
+  check r "normalise: preferred kept" (normalise uri text { title := "p", isPreferred? := some true }).isPreferred
+  -- unused variable
+  let d : Diagnostic :=
+    { range := rg 1 2 1 3, severity := .warning, message := "unused", tag? := some .unusedVariable }
+  let uv := unusedVariableActionsOf text #[d] (rg 1 2 1 2)
+  check r "unusedVariable: title and edit"
+    (uv.map (·.title) == #["Prefix unused variable `i` with `_`"] &&
+     uv.map (·.edits) == #[#[{ range := rg 1 2 1 2, newText := "_" }]]) (toString (repr uv))
+  check r "unusedVariable: outside the range" (unusedVariableActionsOf text #[d] (rg 0 0 0 0)).isEmpty
+  -- JSON
+  let ed : TextEdit := { range := rg 1 2 1 8, newText := "exact h" }
+  let a : CodeAction := { title := "Try this: exact h", kind? := some "quickfix" }
+  let a := { a with isPreferred := true, edits := #[ed], unavailable? := some "x" }
+  check r "CodeAction JSON round trip" (roundTrip a) (toJson a).compress
+  check r "Protocol: codeActionsAt request round trip"
+    (roundTrip (Ideil.Engine.Protocol.Req.codeActionsAt (rg 1 2 1 2)))
+  check r "Protocol: codeActions response round trip"
+    (roundTrip (Ideil.Engine.Protocol.Resp.codeActions #[a, { a with unavailable? := none }]))
+-- E3 end
+
 def main : IO UInt32 := do
   Lean.initSearchPath (← Lean.findSysroot)
   unsafe Lean.enableInitializersExecution
@@ -381,6 +429,7 @@ def main : IO UInt32 := do
   ppSpansTests r env
   goalHoverTests r env
   uiGoalsOfTests r
+  codeActionTests r
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1
