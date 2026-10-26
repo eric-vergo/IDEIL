@@ -109,6 +109,11 @@ where
     let base := (System.FilePath.mk s.doc.displayName).fileName.getD s.doc.displayName
     let name := shortenPath s.doc.displayName (max (s.cols - fixed) (min (base.length + 1) 16))
     let base := s!"IDEIL  {name}{dirty}{mid}{right}"
+    -- WP3-U6: ` | ⑂ main` only when the whole status fits with it (it is dropped first)
+    let gitPart := if s.git.branch.isEmpty then "" else s!" | ⑂ {s.git.branch}"
+    let base := if !gitPart.isEmpty && name == s.doc.displayName && eng == engFull &&
+        right == s!"| {eng} | {s.kernelLabel} | {checkShown s}" && base.length + gitPart.length ≤ s.cols
+      then base ++ gitPart else base
     let help := " | F1 help"
     if base.length + help.length ≤ s.cols then base ++ help else base
 
@@ -165,6 +170,8 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
     -- WP3-U4: the elaboration progress bar, from the engine's line down (the leading cell
     -- stays U8's declaration mark)
     scr := scr.set y (gx + numW + 1) { ch := '▎', style := th.progress }
+  else if let some g := s.cur.gitHunks.bind (Git.gutterMark · line s.buf.lineCount) then
+    scr := scr.set y (gx + numW + 1) { ch := g.glyph, style := g.style th }  -- WP3-U6: after diag / progress
   let w := l.text.w
   let lineText := s.buf.getLine line
   let right := l.text.x + w
@@ -337,7 +344,8 @@ def drawSidebar (scr : Screen) (s : State) (l : Layout) : Screen :=
   let abs := fun (p : System.FilePath) => FileTree.absOf s.tree.cwd p
   let dirty := s.docs.filterMap fun d => if d.doc.dirty then some (abs d.doc.path) else none
   FileTree.draw scr s.tree s.theme l.sidebar dirty (some (abs s.doc.path)) (s.focus == .sidebar)
-    (borderGlyph s)
+    (borderGlyph s) (fun p => (s.git.markOf p).map fun m => (m.glyph, m.style s.theme))  -- WP3-U6
+    (s.git.dirs.contains ·)
 
 /-- The bottom panel in its rectangle: Build / Problems / References tabs (P4, `Panel.draw`). -/
 def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=

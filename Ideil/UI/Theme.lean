@@ -160,6 +160,10 @@ structure Theme where
   success : Style := { fg := .rgb 0x89 0xD1 0x85 }
   /-- E2b: metavariables (`?m.5`) in goal text (slot `infoview.stale`). -/
   infoStale : Style := { fg := Color.gray }
+  /-- WP3-U6: git marks (tree suffix, gutter `▎`/`▔`): added / untracked, modified, deleted. -/
+  gitAdded : Style := { fg := .rgb 0x81 0xB8 0x8B }
+  gitModified : Style := { fg := .rgb 0xE2 0xC0 0x8D }
+  gitDeleted : Style := { fg := .rgb 0xC7 0x4E 0x39 }
 
 namespace Theme
 def dark : Theme := {}
@@ -177,6 +181,9 @@ def dark16 : Theme where
   commandBar := { reverse := true }
   accent := { fg := Color.blue }
   success := { fg := Color.green }  -- E2b (`ThemeSpec.extras16`)
+  gitAdded := { fg := Color.green }  -- WP3-U6 (`ThemeSpec.extras16`)
+  gitModified := { fg := Color.yellow }
+  gitDeleted := { fg := .bright 1 }
 /-- WP3-U1: the GUI's Dark+ chrome (sidebar `#252526`, editor `#1E1E1E`, tabs `#1E1E1E` active /
 `#2D2D2D` inactive, borders `#474747`, accent `#3794FF`); `IdeilGui.run` uses it. -/
 def gui : Theme := { dark with

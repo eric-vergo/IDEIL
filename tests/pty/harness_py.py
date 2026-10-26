@@ -106,6 +106,8 @@ KEYS.update({
 })
 # WP3-U2: Shift-F10 opens the context menu (xterm: CSI 21;2~)
 KEYS["<S-F10>"] = "\x1b[21;2~"
+# WP3-U5: Alt-Shift-F (find in files) is ESC F
+KEYS["<A-F>"] = "\x1bF"
 PASTE_START, PASTE_END = "\x1b[200~", "\x1b[201~"
 
 _TOKEN = re.compile(r"<[A-Za-z0-9\]-]+>")
@@ -134,6 +136,9 @@ class App:
         e.setdefault("IDEIL_ERROR_LENS", "off")
         # Nor the user's ~/.config/ideil/config (WP3-U9): default widths, nothing saved.
         e.setdefault("IDEIL_CONFIG", "off")
+        # Nor git marks (WP3-U6): the repo's own status would show in the tree / status bar;
+        # scenario 68 turns them on in a temp repository.
+        e.setdefault("IDEIL_GIT", "off")
         # pyte reports 256/truecolour SGR as hex; the tests compare colour names (WP2-B)
         e["IDEIL_COLORS"] = "16"
         if env:
@@ -596,6 +601,14 @@ class Scenario:
         cols, rows = map(int, arg.split())
         self.need_app().resize(cols, rows)
         time.sleep(self.RESIZE_SETTLE)
+
+    def do_run(self, arg):
+        """run <shell command>  (runs in $TMP, $TMP/$ROOT/$FIXTURES substituted; waits for it and
+        fails on a non-zero exit; WP3-U6)"""
+        r = subprocess.run(self.subst(arg), shell=True, cwd=self.tmp, capture_output=True,
+                           text=True, timeout=max(self.timeout, 30))
+        if r.returncode != 0:
+            raise AssertionError("`%s` exited %d: %s%s" % (arg, r.returncode, r.stdout, r.stderr))
 
     def do_sleep(self, arg):
         """sleep <ms>"""

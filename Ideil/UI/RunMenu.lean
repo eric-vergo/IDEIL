@@ -180,6 +180,7 @@ def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (
     let (s', cs) := match s.panel.tab with
       | .problems => s.problemJump i
       | .references => s.referenceJump i
+      | .search => s.searchJump i  -- WP3-U5
       | .build | .terminal => (s, #[])
     ({ s' with focus := .editor }, cs)
   | .panelClear => s.hidePanel

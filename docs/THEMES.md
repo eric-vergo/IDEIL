@@ -58,6 +58,10 @@ editor.text = default
   `#F14C4C`/`#CCA700`/`#3794FF italic`, 16 colours `bright:1`/`std:3`/`std:4 italic`, Light+
   `#C72E0F`/`#9A6E00`/`#1A85FF italic`). A theme file saved before U4 keeps its (non-italic,
   blue progress) values for these slots.
+- Drawn since WP3-U6: `git.added` (tree ` A` / ` ?`, gutter `▎` on added lines), `git.modified`
+  (tree ` M` / ` R`, gutter `▎` on modified lines) and `git.deleted` (tree ` D` / ` !`, gutter
+  `▔` where lines were deleted); only the foreground is used. Dark+ `#81B88B` / `#E2C08D` /
+  `#C74E39`, 16 colours `std:2` / `std:3` / `bright:1`, Light+ `#587C0C` / `#895503` / `#AD0707`.
   `editor.currentLineBorder`, `chrome.breadcrumbFg`, `chrome.success`, `infoview.*`, `panel.progress`, `diag.lens*`, `git.*`.
 - Since WP3-E2b the infoview's goal text is coloured by the delaborator's spans, with the
   existing token slots (no new slot): a constant (`Nat`, `Nat.succ`, the head of `f x`) is

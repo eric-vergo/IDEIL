@@ -270,7 +270,9 @@ def nextStartingWith (t : FileTree) (c : Char) : Option Nat := Id.run do
 /-- Draw into the sidebar rect: the rows, then the border column on the right. `dirty` and
 `openPaths` are absolute normalised paths; `active` is the active document. -/
 def draw (scr : Screen) (t : FileTree) (th : Theme) (rc : Rect) (dirty : Array System.FilePath)
-    (active : Option System.FilePath) (focused : Bool) (glyph : Char := '│') : Screen := Id.run do
+    (active : Option System.FilePath) (focused : Bool) (glyph : Char := '│')
+    (git : System.FilePath → Option (Char × Style) := fun _ => none)
+    (gitDir : System.FilePath → Bool := fun _ => false) : Screen := Id.run do
   if rc.isEmpty then return scr
   let mut scr := scr
   let inner := rc.w - 1
@@ -294,8 +296,18 @@ def draw (scr : Screen) (t : FileTree) (th : Theme) (rc : Rect) (dirty : Array S
       let mark := if !n.isDir && dirty.contains n.path then " ●" else ""
       -- F1b (QA5-12): a name too long for the pane ends in `…` (the dirty mark stays)
       let pre := " " ++ ind ++ arrow
-      let room := inner - min inner (Ideil.Term.listWidth pre.toList + mark.length)
-      scr := scr.putStr (rc.y + r) rc.x (pre ++ ellipsize n.name room ++ mark) st inner
+      -- WP3-U6: the git mark (` M`, in its style) before `●`; a directory with marks below: ` •`
+      let g : Option (Char × Style) := match git n.path with
+        | some gm => some gm
+        | none => if n.isDir && gitDir n.path then some ('•', th.dim) else none
+      let gsuf := match g with | some (c, _) => s!" {c}" | none => ""
+      let room := inner - min inner (Ideil.Term.listWidth pre.toList + mark.length + gsuf.length)
+      let shown := pre ++ ellipsize n.name room
+      scr := scr.putStr (rc.y + r) rc.x (shown ++ gsuf ++ mark) st inner
+      if let some (c, gst) := g then
+        let x := rc.x + Ideil.Term.listWidth shown.toList + 1
+        if x < rc.x + inner then
+          scr := scr.set (rc.y + r) x { ch := c, style := { gst with bg := st.bg, reverse := st.reverse, bold := st.bold } }
   for r in [0:rc.h] do
     scr := scr.set (rc.y + r) (rc.x + rc.w - 1) { ch := glyph, style := { th.border with bg := th.sidebarBg } }
   return scr

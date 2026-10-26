@@ -1,0 +1,46 @@
+# WP3-U6: git marks in a temp repository (IDEIL_GIT=on; the harness default is off).
+# Status bar `⑂ <branch>`, tree suffix ` M` after an edit + save, gutter `▎` in the modified
+# colour, `▔` after deleting a line, ` ?` for an untracked file, "Git: Commit…" clears the marks.
+env IDEIL_GIT=on
+timeout 20
+write $TMP/a.lean def a := 1\ndef b := 2\ndef c := 3\ndef d := 4\ndef e := 5\n
+write $TMP/b.lean def x := 1\n
+run git init -q
+run git config user.email a@b && git config user.name t && git config commit.gpgsign false
+run git add -A
+run git -c user.email=a@b -c user.name=t commit -q -am init
+open $TMP/a.lean 120x40
+key C-b
+expect b\.lean
+expect_row -1 ⑂ (master|main)
+expect_not a\.lean M
+# untracked: a new file written while the app runs, seen after F5
+write $TMP/u.lean def u := 0\n
+key F5
+expect u\.lean \?
+# modify line 2 and save: tree ` M`, gutter `▎` (modified colour = yellow in 16 colours)
+key Down End
+type  -- changed
+key C-s
+expect a\.lean M
+expect_cell_re 1 ▎ fg=brown
+expect_row 1 ▎def b := 2 -- changed$
+# delete line 4 (`def d`) and save: `▔` on the line below the gap (`def e`, now line 4)
+key Down Down Home S-Down Del
+key C-s
+expect_row 3 ▔def e := 5$
+expect_cell_re 3 ▔ fg=brightred
+shot git_marks
+# commit everything tracked: the marks go, the untracked file keeps ` ?`
+key F1
+type git: commit
+expect Git: Commit…
+key Enter
+expect Commit message
+type second
+key Enter
+expect Committed
+expect_not a\.lean M
+expect_not ▎
+expect_not ▔
+expect u\.lean \?

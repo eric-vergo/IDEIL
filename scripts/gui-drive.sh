@@ -34,7 +34,7 @@ done < <(sed -e 's/^[[:space:]]*//' "$script")
 for s in ${shots[@]+"${shots[@]}"}; do rm -f "$s"; done
 log="$work/gui.log"
 # shellcheck disable=SC2086
-env IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG=off IDEIL_THEME=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$script" \
+env IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG=off IDEIL_THEME=off IDEIL_GIT=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$script" \
   IDEIL_GUI_SHOT_DIR="$out" ${GUI_DRIVE_ENV:-} ./.lake/build/bin/ideil-gui "${files[@]}" >"$log" 2>&1 &
 pid=$!
 ( sleep "${GUI_DRIVE_TIMEOUT:-120}"; kill "$pid" 2>/dev/null && touch "$work/timeout" ) &

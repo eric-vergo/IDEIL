@@ -7,6 +7,8 @@ import Ideil.Rt.Pty
 import Ideil.Project.Tree
 import Ideil.Project.ThemeFile
 import Ideil.Project.Config
+import Ideil.Project.Search
+import Ideil.Project.Git
 
 /-!
 # Main loop
@@ -391,6 +393,41 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
       let (sh', r) ← closeTerminal sh
       sh := sh'
       if let some (i, code) := r then sh := pushEvent sh (.app (.ptyExited i code))
+  -- WP3-U5: find / replace in files on a job thread; a newer search stops the older one
+  | .io (.searchFiles id root q) =>
+    Ideil.Project.Search.latest.set id
+    let t ← IO.asTask (prio := .dedicated) do
+      let live : IO Bool := return (← Ideil.Project.Search.latest.get) == id
+      let (hits, cut) ← Ideil.Project.Search.searchFiles root q (live := live)
+      return Event.app (.searchDone id hits cut)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .io (.replaceInFiles id edits r) =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let (files, hits) ← Ideil.Project.Search.replaceOnDisk edits r
+      return Event.app (.replacedOnDisk id files hits)
+    sh := { sh with jobs := sh.jobs.push t }
+  -- WP3-U6: git on job threads (5 s timeout each)
+  | .io (.gitStatus id root) =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let r ← Ideil.Project.Git.status root
+      let ans : GitAnswer := match r with
+        | some (branch, entries) => { ok := true, branch, entries }
+        | none => {}
+      return Event.app (.gitStatus id { ans with missing := ← Ideil.Project.Git.missing.get })
+    sh := { sh with jobs := sh.jobs.push t }
+  | .io (.gitDiff id root p) =>
+    let t ← IO.asTask (prio := .dedicated) do
+      return Event.app (.gitDiff id p ((← Ideil.Project.Git.diffU0 root p).getD #[]))
+    sh := { sh with jobs := sh.jobs.push t }
+  | .io (.gitShow root p) =>
+    let t ← IO.asTask (prio := .dedicated) do
+      return Event.app (.gitShown p (← Ideil.Project.Git.«show» root p))
+    sh := { sh with jobs := sh.jobs.push t }
+  | .io (.gitRun root args what) =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let (code, out) := (← Ideil.Project.Git.run root args).getD (1, "git did not answer")
+      return Event.app (.gitDone what code out)
+    sh := { sh with jobs := sh.jobs.push t }
   -- the other jobs' handlers arrive with the features that need them (rename)
 
   | .io _ => pure ()
@@ -532,7 +569,8 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
     recent ← Ideil.Project.Tree.addRecent recent (FileTree.absOf cwd d.doc.path)
   let (themeStart?, themeCustom?) ← Ideil.Project.ThemeFile.load  -- WP3-U10a: IDEIL_THEME / theme.conf
   let errorLens := (← IO.getEnv "IDEIL_ERROR_LENS") != some "off"  -- WP3-U4
-  return ({ docs, cols, rows, message, tree := FileTree.ofRoot root cwd, recent, themeStart?, themeCustom?, errorLens } : State).withConfig (← Ideil.Project.Config.load)  -- WP3-U9
+  let git : GitState := { enabled := (← IO.getEnv "IDEIL_GIT") != some "off" }  -- WP3-U6
+  return ({ docs, cols, rows, message, tree := FileTree.ofRoot root cwd, recent, themeStart?, themeCustom?, errorLens, git } : State).withConfig (← Ideil.Project.Config.load)  -- WP3-U9
     |>.ensureVisible.initTheme {}
 
 /-- Run the editor on `paths` (one tab each) until the user quits. -/

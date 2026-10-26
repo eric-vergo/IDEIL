@@ -34,6 +34,7 @@ where noted.
 | `shot <name>` | text dump to `tests/pty/shots/<name>.txt` (PNG screenshots: `tests/harness`) |
 | `assert_file <path> <content>` | exact file bytes (UTF-8), escapes decoded, retried until `timeout` |
 | `assert_no_file <path>` | the file does not exist |
+| `run <shell command>` | runs the command with `sh` in `$TMP` (`$TMP`/`$ROOT`/`$FIXTURES` substituted), waits for it; fails on a non-zero exit (WP3-U6) |
 | `assert_alive` | the app is still running |
 | `wait_exit [code]` | wait for the app to exit, optionally check the status |
 | `sleep <ms>` | use rarely; prefer `expect` |
@@ -52,7 +53,7 @@ Key names for `key` and `<Name>` tokens in `type` (`tests/pty/harness_py.py` `KE
 `C-a`..`C-z` (`C-h` is byte 0x08, Backspace since WP2-P1), `C-Up C-Down C-Left C-Right C-Home
 C-End C-PgUp C-PgDn C-Space C-Slash C-]`, `S-Tab S-Left S-Right S-Up S-Down S-Home S-End S-F3
 S-F6 S-F8 S-F12`, `C-S-Left C-S-Right C-S-Up C-S-Down`, `A-Left A-Right A-Up A-Down A-BS A-Enter
-A-Grave A-b A-f A-d A-1`..`A-9`. Byte sequences are xterm's: `CSI 1;<m>X` with m = 2 Shift, 3 Alt, 5
+A-Grave A-b A-f A-d A-F A-1`..`A-9` (`A-F` is `ESC F`, Alt-Shift-F). Byte sequences are xterm's: `CSI 1;<m>X` with m = 2 Shift, 3 Alt, 5
 Ctrl, 6 Ctrl-Shift; `CSI <n>;2~` for Shift-F-keys; Alt without a CSI form is `ESC` + key.
 
 Terminal panel scenarios (WP3-T3): `61_terminal_echo` (Alt-` opens a zsh, `echo hi`, hide/show
@@ -74,3 +75,18 @@ Boundaries and the command bar (WP3-U9): `64_boundaries` (120x40, `env IDEIL_CHR
 row lower; a raw SGR press / drag / release on the sidebar border moves its `│`, a double click
 resets it to column 27, Ctrl-P puts `> ` on row 0). The harness sets `IDEIL_CONFIG=off`, so no
 scenario reads or writes `~/.config/ideil/config`, and leaves the bar off.
+
+Find / replace in files (WP3-U5): `66_find_in_files` (100x30, `$TMP/proj` without a lakefile, so
+the root is the file's directory; key `<A-F>` = `ESC F`: the query box, `[Search (6)]` with rows
+`a.lean:1:5  def needle := 1` (the open buffer's unsaved line included, `.lake/d.lean` not),
+the match `bg=brown`; Down Enter jumps to `Ln 2, Col 4`; palette "replace in files", `pin`,
+`Replace 6 matches in 3 files?`, Enter: `assert_file` on the CRLF and final-newline files, the
+open file unchanged on disk, its buffer changed and restored by one Ctrl-Z).
+
+Git marks (WP3-U6): `68_git_marks` (120x40, `env IDEIL_GIT=on`; `run git init -q` and an initial
+commit in `$TMP`, Ctrl-B shows the sidebar): `⑂ master|main` in the status bar, an untracked file
+written later shows ` ?` after F5, editing + saving line 2 gives `a.lean M` and the gutter `▎`
+`fg=brown` (16-colour modified), deleting line 4 + saving gives `▔` `fg=brightred` on the line
+below the gap, palette "Git: Commit…" with a message says `Committed` and the ` M` / `▎` / `▔`
+marks go (the untracked file keeps ` ?`). The harness starts every app with `IDEIL_GIT=off`, so
+no other scenario shows git marks.

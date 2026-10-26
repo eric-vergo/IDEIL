@@ -11,6 +11,8 @@ import Ideil.Term.Vt
 import Ideil.Term.Encode
 import Ideil.Rt.Pty
 import Ideil.Project.ThemeFile
+import Ideil.Project.Search
+import Ideil.Project.Git
 
 /-! Reducer, decoder and view unit tests. Run: `lake exe ideil-test`. -/
 
@@ -2085,6 +2087,8 @@ def themeDiff (a b : Theme) : List String :=
     sevs.map (fun v => (s!"diag {repr v}", a.diag v, b.diag v)) ++
     [("progress", a.progress, b.progress)] ++  -- WP3-U4
     [("success", a.success, b.success), ("infoStale", a.infoStale, b.infoStale)] ++  -- WP3-E2b
+    [("gitAdded", a.gitAdded, b.gitAdded), ("gitModified", a.gitModified, b.gitModified),  -- WP3-U6
+     ("gitDeleted", a.gitDeleted, b.gitDeleted)] ++
     sevs.map (fun v => (s!"lens {repr v}", a.lens v, b.lens v))
   let co : List (String × Color × Color) := [
     ("currentLineBg", a.currentLineBg, b.currentLineBg), ("trailingWsBg", a.trailingWsBg, b.trailingWsBg),
@@ -2481,6 +2485,252 @@ def run (r : IO.Ref Result) : IO Unit := do
 end GoalHoverTests
 -- E2b end
 
+/-! WP3-U5: find / replace in files. -/
+namespace SearchT
+
+private def evs (s : State) (es : List Event) : State × Array Cmd :=
+  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
+private def k (c : Char) : Event := .key (.char c) {}
+private def enter : Event := .key .enter {}
+private def searchJobs (cs : Array Cmd) : Array Cmd := cs.filter fun | .io (.searchFiles ..) => true | _ => false
+private def replaceJobs (cs : Array Cmd) : Array Cmd := cs.filter fun | .io (.replaceInFiles ..) => true | _ => false
+private def doc (p : String) (t : String) : EditorDoc :=
+  { buf := Buffer.ofString t, doc := { path := p, existed := true } }
+
+def run (r : IO.Ref Result) : IO Unit := do
+  -- smart case (the find bar's rule)
+  let lines := #["Foo foo FOO", "  fooBar"]
+  check r "U5: inLines lower = any case" ((Search.inLines "/r/a" lines "foo").1.size == 4)
+  check r "U5: inLines upper = exact" ((Search.inLines "/r/a" lines "Foo").1.map (·.pos) == #[⟨0, 0⟩])
+  check r "U5: hit text is the line, len the query" ((Search.inLines "/r/a" lines "bar").1 == #[{ path := "/r/a", pos := ⟨1, 5⟩, len := 3, text := "  fooBar" }])
+  -- cap
+  let (hs, cut) := Search.inLines "/r/a" #["x x x x x"] "x" 3
+  check r "U5: cap 3 of 5 -> truncated" (hs.size == 3 && cut)
+  check r "U5: exactly the cap is not truncated" (!(Search.inLines "/r/a" #["x x x"] "x" 3).2)
+  -- merge: the open buffer's hits replace its file's disk hits
+  let disk := (Search.inLines "/r/a.lean" #["needle", "needle"] "needle").1 ++ (Search.inLines "/r/b.lean" #["a needle"] "needle").1
+  let (m, mc) := Search.merge disk #[("/r/a.lean", #["no", "x needle"])] "needle"
+  check r s!"U5: merge prefers buffers {repr m}" (!mc && m.size == 2 && m[0]!.path == "/r/a.lean" && m[0]!.pos == ⟨1, 2⟩ &&
+    m[0]!.text == "x needle" && m[1]!.path == "/r/b.lean")
+  check r "U5: merge caps" ((Search.merge disk #[] "needle" 2).2)
+  check r "U5: label" (Search.label { hits := #[default, default], truncated := true } == "Search (2+)" &&
+    Search.label { hits := #[default] } == "Search (1)" && Search.label { running := some 1 } == "Search")
+  check r "U5: row" ((Search.row "/r" { path := "/r/d/a.lean", pos := ⟨2, 4⟩, len := 3, text := "    foo bar" }) ==
+    ("d/a.lean:3:5  foo bar", 14, 17))
+  -- keys
+  check r "U5: ESC F (Alt-Shift-F)" (KeyMap.lookup .editor (.key (.char 'F') { alt := true }) == some .findInFiles)
+  check r "U5: GUI Ctrl-Shift-F" (KeyMap.lookup .editor (.key (.ctrl 'f') { ctrl := true, shift := true }) == some .findInFiles)
+  check r "U5: GUI Ctrl-Shift-H" (KeyMap.lookup .editor (.key (.ctrl 'h') { ctrl := true, shift := true }) == some .replaceInFiles)
+  check r "U5: Ctrl-F stays find" (KeyMap.lookup .editor (.key (.ctrl 'f') {}) == some .find)
+  check r "U5: chord Ctrl-K Ctrl-F" (KeyMap.lookupChord .editor (.key (.ctrl 'f') {}) == some .findInFiles)
+  -- the flow: two open docs in /r (b active), a disk file c
+  let s0 : State :=
+    { docs := #[doc "/r/a.lean" "x one\nx", doc "/r/b.lean" "two x"], active := 1, cols := 100, rows := 30, tree := { root := "/r", cwd := "/r" } }
+  let (s, c) := evs s0 [.key (.char 'F') { alt := true }]
+  check r "U5: Alt-Shift-F opens the query box" (match s.overlay with
+    | some (.quickPick q) => q.title == State.findInFilesPrompt | _ => false)
+  let (s, c1) := evs s [k 'x', enter]
+  check r s!"U5: Enter emits the search job, Search tab {repr c} {repr c1}" (searchJobs c1 == #[.io (.searchFiles 1 "/r" "x")] &&
+    s.panel.tab == .search && s.build.visible && s.search.running == some 1 && s.focus == .panel)
+  let scr := render s 100 30
+  check r "U5: Searching… while running" ((List.range 30).any fun i => (scr.rowText i).contains "Searching…")
+  -- a second search: the first answer is stale
+  let (s, c2) := evs s [.key (.char 'F') { alt := true }, enter]
+  check r "U5: second search id 2" (searchJobs c2 == #[.io (.searchFiles 2 "/r" "x")])
+  let diskHits := (Search.inLines "/r/a.lean" #["x on disk"] "x").1 ++ (Search.inLines "/r/c.lean" #["x c", "c x"] "x").1
+  let (sStale, _) := evs s [.app (.searchDone 1 diskHits false)]
+  check r "U5: stale id dropped" (sStale.search.hits.isEmpty && sStale.search.running == some 2)
+  let (s, _) := evs s [.app (.searchDone 2 diskHits false)]
+  check r s!"U5: merged: a from its buffer (2), b (1), c from disk (2) {repr s.search.hits}" (s.search.hits.size == 5 && s.search.running.isNone &&
+    (s.search.hits.filter fun h => h.path == ("/r/a.lean" : System.FilePath)).size == 2)
+  let scr := render s 100 30
+  check r "U5: tab label and a row" ((List.range 30).any (fun i => (scr.rowText i).contains "[Search (5)]") &&
+    (List.range 30).any fun i => (scr.rowText i).contains "a.lean:1:1  x one")
+  -- Down, Enter: jump to a.lean:2 (its tab), with a nav push
+  let (sJ, _) := evs s [.key .down {}, enter]
+  check r s!"U5: Enter jumps to a.lean:2:1 {sJ.active} {repr sJ.buf.cur}" (sJ.active == 0 && sJ.buf.cur == ⟨1, 0⟩ && sJ.focus == .editor &&
+    sJ.nav.back.size == 1)
+  -- a row of a file that is not open: the shell opens it
+  let (_, cO) := evs s [.key .down {}, .key .down {}, .key .down {}, enter]
+  check r s!"U5: Enter on c.lean opens it {repr cO}" (cO.contains (.openFile "/r/c.lean" false (some ⟨0, 0⟩)))
+  -- replace: prompt, confirm text, then edits (open docs) + a job (c.lean)
+  let (s, _) := evs s [.key (.ctrl 'h') { ctrl := true, shift := true }, k 'y', enter]
+  check r s!"U5: confirm prompt {s.message}" (match s.overlay with
+    | some (.quickPick q) => q.title == "Replace 5 matches in 3 files? (Enter confirms, Esc cancels)" | _ => false)
+  let undo0 := s.docs.map (·.undo.past.length)
+  let (s, cR) := evs s [enter]
+  check r s!"U5: buffers replaced {repr (s.docs.map (·.buf.lines))}" (s.docs[0]!.buf.lines == #["y one", "y"] && s.docs[1]!.buf.lines == #["two y"] && s.active == 1)
+  check r "U5: one undo step per doc" (s.docs.map (·.undo.past.length) == undo0.map (· + 1))
+  check r s!"U5: the disk job gets c.lean only {repr cR}" (match replaceJobs cR with
+    | #[.io (.replaceInFiles 3 es "y")] => es.size == 2 && es.all (·.path == "/r/c.lean") | _ => false)
+  let (sD, cD) := evs s [.app (.replacedOnDisk 9 1 2)]
+  check r "U5: stale replace answer dropped" (cD.isEmpty && sD.search.pendingReplace.isSome)
+  let (s, cD) := evs s [.app (.replacedOnDisk 3 1 2)]
+  check r s!"U5: message and a new search {s.message}" (s.message == "Replaced 5 matches in 3 files" && (searchJobs cD).size == 1)
+  -- Ctrl-Z reverts the active doc only; then the other one
+  let (s, _) := evs s [.key (.ctrl 'z') {}]
+  check r "U5: Ctrl-Z reverts b only" (s.docs[1]!.buf.lines == #["two x"] && s.docs[0]!.buf.lines == #["y one", "y"])
+  let (s, _) := evs s [.key (.char '1') { alt := true }, .key (.ctrl 'z') {}]
+  check r s!"U5: Ctrl-Z in a reverts a {repr s.docs[0]!.buf.lines}" (s.docs[0]!.buf.lines == #["x one", "x"])
+  -- the context menu of a Search row: Jump, Hide Panel
+  check r "U5: forPanel" ((ContextMenu.forPanel (some 0)).map (·.title) == #["Jump", "Hide Panel"])
+  -- disk: CRLF and the final newline survive; skip rules
+  let tmp := (← IO.getEnv "TMPDIR").getD "/tmp"
+  let root : System.FilePath := (tmp : System.FilePath) / s!"ideil-u5-{← Ideil.Rt.IO.monoNanos}"
+  Ideil.Rt.IO.mkdirAll (root / ".lake")
+  Ideil.Rt.IO.mkdirAll (root / "src")
+  Ideil.Rt.IO.writeFile (root / "crlf.lean") "a needle\r\nneedle b\r\n"
+  Ideil.Rt.IO.writeFile (root / "src" / "nonl.lean") "needle"
+  Ideil.Rt.IO.writeFile (root / ".lake" / "x.lean") "needle"
+  Ideil.Rt.IO.writeFile (root / "x.olean") "needle"
+  Ideil.Rt.IO.writeBytes (root / "bin.dat") (ByteArray.mk #[110, 101, 101, 100, 108, 101, 0, 1])
+  Ideil.Rt.IO.writeBytes (root / "bad.txt") (ByteArray.mk #[110, 101, 101, 100, 108, 101, 0xff])
+  Ideil.Rt.IO.writeFile (root / "big.txt") ("needle " ++ String.ofList (List.replicate 200 'z'))
+  let (hits, cut) ← Ideil.Project.Search.searchFiles root "needle" (maxBytes := 100)
+  check r s!"U5: skip .lake / hidden / binary / invalid / big {repr hits}" (!cut && hits.size == 3 &&
+    hits.all fun h => h.path == root / "crlf.lean" || h.path == root / "src/nonl.lean")
+  let (h2, cut2) ← Ideil.Project.Search.searchFiles root "needle" (cap := 2)
+  check r "U5: searchFiles cap" (h2.size == 2 && cut2)
+  let (_, stopped) ← Ideil.Project.Search.searchFiles root "needle" (live := pure false)
+  check r "U5: a dead search stops" (!stopped)
+  let (nf, nh) ← Ideil.Project.Search.replaceOnDisk hits "pin"
+  check r s!"U5: replaceOnDisk counts {nf} {nh}" (nf == 2 && nh == 3)
+  let crlf ← Ideil.Rt.IO.readFile (root / "crlf.lean")
+  let nonl ← Ideil.Rt.IO.readFile (root / "src" / "nonl.lean")
+  check r s!"U5: CRLF and final newline kept {repr crlf} {repr nonl}" (crlf == "a pin\r\npin b\r\n" && nonl == "pin")
+  -- a hit whose line changed since the search is skipped
+  let (nf2, _) ← Ideil.Project.Search.replaceOnDisk hits "pin"
+  check r "U5: changed lines skipped" (nf2 == 0)
+  try Ideil.Rt.IO.removeAll root catch _ => pure ()
+
+end SearchT
+
+/-! WP3-U6: git marks (parsers, gutter, tree suffix, status bar, the reducer's jobs). -/
+namespace GitT
+
+private def statusJobs (cs : Array Cmd) : Array Cmd := cs.filter fun | .io (.gitStatus ..) => true | _ => false
+private def diffJobs (cs : Array Cmd) : Array Cmd := cs.filter fun | .io (.gitDiff ..) => true | _ => false
+
+def run (r : IO.Ref Result) : IO Unit := do
+  -- parseStatus: branch header, modified, renamed (`-z` double entry), untracked dir, conflict
+  let out := "## main...origin/main [ahead 1]\x00 M a.lean\x00R  new.lean\x00old.lean\x00?? u.lean\x00?? dir/\x00UU c.lean\x00A  n.lean\x00 D gone.lean\x00!! ign\x00"
+  let (b, es) := Git.parseStatus out
+  check r s!"U6: parseStatus branch {repr b}" (b == some "main")
+  check r s!"U6: parseStatus entries {repr es}" (es == #[("a.lean", .modified), ("new.lean", .renamed),
+    ("u.lean", .untracked), ("dir", .untracked), ("c.lean", .conflict), ("n.lean", .added), ("gone.lean", .deleted)])
+  check r "U6: parseStatus no upstream" ((Git.parseStatus "## master\x00").1 == some "master")
+  check r "U6: parseStatus detached -> none" ((Git.parseStatus "## HEAD (no branch)\x00 M a\x00").1 == none)
+  check r "U6: parseStatus no commits yet" ((Git.parseStatus "## No commits yet on main\x00?? a\x00") == (some "main", #[("a", .untracked)]))
+  check r "U6: parseStatus empty" (Git.parseStatus "" == (none, #[]))
+  check r "U6: glyphs" ([GitMark.modified, .added, .untracked, .deleted, .renamed, .conflict].map (·.glyph) == ['M', 'A', '?', 'D', 'R', '!'])
+  -- parseHunks
+  let diff := "diff --git a/a b/a\nindex 1..2 100644\n--- a/a\n+++ b/a\n@@ -2 +2 @@ x\n-b\n+B\n@@ -4,1 +3,0 @@\n-d\n@@ -9,0 +9,2 @@ y\n+n\n+m\n"
+  let hs := Git.parseHunks diff
+  check r s!"U6: parseHunks {repr hs}" (hs == #[{ newStart := 2, newCount := 1, oldCount := 1 },
+    { newStart := 3, newCount := 0, oldCount := 1 }, { newStart := 9, newCount := 2, oldCount := 0 }])
+  check r "U6: parseHunks none" (Git.parseHunks "" == #[])
+  -- gutterMark (0-based lines)
+  check r "U6: gutterMark modified" (Git.gutterMark hs 1 == some .modified && Git.gutterMark hs 0 == none)
+  check r "U6: gutterMark deleted on the line below the gap" (Git.gutterMark hs 3 == some .deleted && Git.gutterMark hs 2 == none)
+  check r "U6: gutterMark added" (Git.gutterMark hs 8 == some .added && Git.gutterMark hs 9 == some .added &&
+    Git.gutterMark hs 10 == none)
+  check r "U6: gutterMark deletion at the end -> last line" (Git.gutterMark #[{ newStart := 5, newCount := 0, oldCount := 2 }] 4 (lines := 5) == some .deleted)
+  check r "U6: relTo" (Git.relTo "/r" "/r/a/b.lean" == some "a/b.lean" && Git.relTo "/r" "/rx/a" == none)
+  check r "U6: dirsOf" (Git.dirsOf "/r" #["/r/a/b/c.lean", "/r/d.lean"] == #[("/r/a" : System.FilePath), "/r/a/b"])
+  -- status bar: ` | ⑂ main` only when everything fits (dropped first)
+  let sb : State := { (State.ofDoc { doc := { path := "a.lean" } } 80 24) with git := { branch := "main" } }
+  check r s!"U6: status shows the branch at 80 cols: {statusText sb}" ((statusText sb).endsWith "| check: - | ⑂ main")
+  let sl : State := { sb with docs := #[{ doc := { path := "/some/very/long/directory/name/for/the/file.lean" } }] }
+  check r s!"U6: status drops the branch first: {statusText sl}" (((statusText sl).splitOn "⑂").length == 1 &&
+    (statusText sl).endsWith "check: -")
+  check r "U6: no branch, no mark" (((statusText { sb with git := {} }).splitOn "⑂").length == 1)
+  -- tree suffix: ` M` in the mark's style before `●`; a directory with marks below gets ` •`
+  let (tr, _) := (FileTree.ofRoot "/r" "/r").setChildren "/r" #[("a.lean", false), ("b.lean", false), ("d", true)]
+  let gitOf := fun (p : System.FilePath) => if p == "/r/a.lean" then some ('M', Theme.dark.gitModified) else none
+  let scrT := FileTree.draw (Screen.blank 20 5) tr Theme.dark ⟨0, 0, 20, 5⟩ #["/r/a.lean"] none false '│' gitOf (· == "/r/d")
+  check r s!"U6: tree suffix {scrT.rowText 2}|{scrT.rowText 3}|{repr (scrT.get 2 12).style}|{repr (scrT.get 1 8)}" ((scrT.rowText 2).startsWith "     a.lean M ●  " &&
+    (scrT.get 2 12).style.fg == Theme.dark.gitModified.fg && (scrT.get 2 14).style.fg != Theme.dark.gitModified.fg &&
+    (scrT.rowText 3).startsWith "     b.lean  " && ((scrT.rowText 3).splitOn "M").length == 1 && (scrT.rowText 1).startsWith "   ▸ d •" &&
+    (scrT.get 1 7).style == Theme.dark.dim)
+  -- gutter priority: diagnostic > progress > git
+  let lines := #["l0", "l1", "l2", "l3", "l4"]
+  let dE : Diag := { start := ⟨0, 0⟩, stop := ⟨0, 1⟩, severity := .error, message := "bad" }
+  let gd : EditorDoc := { docOf "a.lean" ("\n".intercalate lines.toList ++ "\n") with
+    gitHunks := some #[{ newStart := 1, newCount := 3, oldCount := 3 }, { newStart := 4, newCount := 0, oldCount := 1 }] }
+  let s0 := (State.ofDoc gd 80 24).setDiagnostics #[dE]
+  let s0 := s0.applyEngineUpdate { path := some "a.lean", progressLine := some (some 1) }
+  let l0 := layout s0
+  let mk := l0.gutter.x + l0.gutter.w - 1
+  let f0 := render s0 80 24
+  check r "U6: diagnostic beats git, progress beats git" ((f0.get 0 mk).ch == 'E' && (f0.get 1 mk).ch == '▎' &&
+    (f0.get 1 mk).style == s0.theme.progress && (f0.get 2 mk).style == s0.theme.progress)
+  let f1 := render (s0.applyEngineUpdate { path := some "a.lean", progressLine := some none }) 80 24
+  check r "U6: git ▎ modified, ▔ deleted, nothing else" ((f1.get 1 mk).ch == '▎' && (f1.get 1 mk).style == Theme.dark.gitModified &&
+    (f1.get 2 mk).ch == '▎' && (f1.get 3 mk).ch == ' ' && (f1.get 4 mk).ch == '▔' &&
+    (f1.get 4 mk).style == Theme.dark.gitDeleted && (f1.get 4 (mk - 1)).ch == ' ')
+  check r "U6: theme git colours" (Theme.dark16.gitAdded.fg == .std 2 && (Theme.ofSpec .light {}).gitDeleted.fg != .default)
+  -- the reducer: first frame asks for a status; stale ids dropped; diff for a modified active doc
+  let sg : State := { (State.ofDoc { doc := { path := "/r/a.lean" } } 80 24) with
+    tree := FileTree.ofRoot "/r" "/r", git := { enabled := true } }
+  let (s1, c1) := update sg (.tick 1)
+  check r s!"U6: first frame asks for a status {repr (statusJobs c1)}" (statusJobs c1 == #[.io (.gitStatus 1 "/r")])
+  let (s1b, c1b) := update s1 (.tick 2)
+  check r "U6: no second status while one is pending" ((statusJobs c1b).isEmpty)
+  let (s1c, c1c) := update s1b (.key (.char 'x') {})
+  check r "U6: typing never asks git" ((statusJobs c1c).isEmpty && (diffJobs c1c).isEmpty)
+  let ans : GitAnswer := { ok := true, branch := "main", entries := #[("/r/a.lean", .modified), ("/r/u.lean", .untracked)] }
+  let (s2, _) := update s1c (.app (.gitStatus 7 ans))
+  check r "U6: stale status id dropped" (s2.git.branch == "" && s2.git.pending == some 1)
+  let (s3, c3) := update s2 (.app (.gitStatus 1 ans))
+  check r s!"U6: status applied, diff asked {repr (diffJobs c3)}" (s3.git.branch == "main" && s3.git.root? == some "/r" &&
+    diffJobs c3 == #[.io (.gitDiff 2 "/r" "/r/a.lean")])
+  let (s4, _) := update s3 (.app (.gitDiff 1 "/r/a.lean" #[{ newStart := 1, newCount := 1, oldCount := 1 }]))
+  check r "U6: stale diff id dropped" (s4.cur.gitHunks.isNone)
+  let (s5, c5) := update s4 (.app (.gitDiff 2 "/r/a.lean" #[{ newStart := 1, newCount := 1, oldCount := 1 }]))
+  check r "U6: diff applied, not asked again" (s5.cur.gitHunks.map (·.size) == some 1 && (diffJobs c5).isEmpty)
+  let (_, c6) := update s5 (.focus true)
+  check r "U6: focus in asks for a status" (statusJobs c6 == #[.io (.gitStatus 3 "/r")])
+  let (_, c7) := update s5 (.key (.fn 5) {})
+  check r "U6: F5 asks for a status" ((statusJobs c7).size == 1)
+  let (_, c8) := update s5 (.app (.gitDone "commit" 0 "[main 1234567] second\n"))
+  check r "U6: after a commit a status" ((statusJobs c8).size == 1)
+  check r "U6: commit message" ((update s5 (.app (.gitDone "commit" 0 "[main 1234567] second\n"))).1.message == "Committed: [main 1234567] second")
+  -- commit prompt then the job
+  let (sp, _) := Command.run .gitCommit s5
+  check r "U6: commit asks for the message" (match sp.overlay with
+    | some (.quickPick q) => q.title == State.gitCommitPrompt | _ => false)
+  let (_, cc) := Command.run .gitCommit { s5 with pickAccepted? := some "msg" }
+  check r "U6: commit -am" (cc == #[.io (.gitRun "/r" #["commit", "-q", "-am", "msg"] "commit")])
+  check r "U6: palette titles" (Command.all.contains .gitCommit && Command.gitCommit.title == "Git: Commit…" &&
+    Command.gitStash.title == "Git: Stash" && Command.gitRefresh.title == "Git: Refresh")
+  -- missing git: off for the session, quietly; IDEIL_GIT=off: no jobs at all
+  let (sm, _) := update s1 (.app (.gitStatus 1 { missing := true }))
+  check r "U6: git missing -> disabled, no message" (!sm.git.enabled && sm.message.isEmpty && (statusJobs (update sm (.focus true)).2).isEmpty)
+  let (_, coff) := update { sg with git := {} } (.tick 1)
+  check r "U6: disabled (IDEIL_GIT=off) -> no git jobs" ((statusJobs coff).isEmpty)
+  check r "U6: refresh while off says why" ((Command.run .gitRefresh { sg with git := {} }).1.message.startsWith "Git is off")
+  -- IO: a real repository (skipped when git is not installed)
+  let tmp ← IO.FS.createTempDir
+  let ok ← Ideil.Project.Git.git tmp #["init", "-q"]
+  if ok.any (·.exitCode == 0) then
+    Ideil.Rt.IO.writeFile (tmp / "a.lean") "a\nb\nc\n"
+    discard <| Ideil.Project.Git.git tmp #["add", "-A"]
+    discard <| Ideil.Project.Git.git tmp #["-c", "user.email=a@b", "-c", "user.name=t", "commit", "-q", "-m", "i"]
+    Ideil.Rt.IO.writeFile (tmp / "a.lean") "a\nB\nc\n"
+    Ideil.Rt.IO.writeFile (tmp / "u.lean") "u\n"
+    let st ← Ideil.Project.Git.status tmp
+    check r s!"U6: status on a temp repo {repr st}" (match st with
+      | some (_, es) => es.contains (tmp / "a.lean", .modified) && es.contains (tmp / "u.lean", .untracked)
+      | none => false)
+    let d ← Ideil.Project.Git.diffU0 tmp (tmp / "a.lean")
+    check r s!"U6: diffU0 on a temp repo {repr d}" (d == some #[{ newStart := 2, newCount := 1, oldCount := 1 }])
+    let sh ← Ideil.Project.Git.«show» tmp (tmp / "a.lean")
+    check r "U6: show HEAD" (sh == some "a\nb\nc\n")
+  let nr ← Ideil.Project.Git.status (← IO.FS.createTempDir)
+  check r "U6: not a repository -> none" (nr.isNone)
+
+end GitT
+
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   Ideil.Project.Config.disabled.set true  -- WP3-U9: never the user's ~/.config/ideil/config
@@ -2872,6 +3122,8 @@ def main : IO UInt32 := do
   let (tp, tf) ← ThemeTests.run
   r.modify fun x => { x with passed := x.passed + tp, failed := x.failed + tf }
   TermT.run r  -- WP3-T3
+  SearchT.run r  -- WP3-U5
+  GitT.run r  -- WP3-U6
 
   -- P3: highlighting and decorations
   let hr ← IO.mkRef ((0, 0) : Nat × Nat)

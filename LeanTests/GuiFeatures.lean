@@ -385,7 +385,19 @@ def run (check : Check) : IO Unit := do
     s!"{lensLog.filter (·.startsWith "run")}"
   check "label: progress tag L42 (U4)" (EngineBridge.progressTagOf (some 41) false == " L42" &&
     EngineBridge.progressTagOf (some 41) true == "" && EngineBridge.progressTagOf none false == "") ""
-  -- 18. WP3-E2b: coloured goal spans in the GUI frame and the stub's draw log (a run of its
+  -- 18. WP3-U5: Ctrl-Shift-F (raylib key F with Ctrl and Shift) opens the Find in Files box, drawn
+  -- by the stub with its title
+  let fevs := Keys.decodeEvents #[70 ||| Keys.ctrlBit ||| Keys.shiftBit]
+  let trF := ← Stub.new 100 30
+  trF.events.set fevs
+  let some fsh ← step (Stub.backend trF) {} { st := { stateOf "def a := 1" 100 30 with isGui := true, theme := Theme.gui } }
+    | check "find in files step" false ""; return
+  let flog ← Stub.take trF
+  let isBox := match fsh.st.overlay with
+    | some (.quickPick q) => q.title == State.findInFilesPrompt | _ => false
+  check "find in files: Ctrl-Shift-F opens the quick pick (U5)" (isBox && flog.any fun l =>
+    l.startsWith "run" && (l.splitOn "Find in Files").length > 1) s!"{repr fevs} {flog.filter (·.startsWith "run")}"
+  -- 19. WP3-E2b: coloured goal spans in the GUI frame and the stub's draw log (a run of its
   -- own for `Nat` in the function colour); a hand over a goal span
   let natSp : UISpan := { start := 0, stop := 3, kind := "const", name? := some "Nat" }
   let eh : UIHyp := { names := #["n", "m"], type := "Nat", typeSpans := #[#[natSp]] }
