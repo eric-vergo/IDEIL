@@ -15,9 +15,8 @@ section (e) for the app and dmg sizes.
 
 | Path | Origin |
 |---|---|
-| `Contents/MacOS/IDEIL` | `mac/launcher.m` (99 lines, Objective-C; listed in `docs/PURITY.md`) |
-| `Contents/MacOS/ideil-gui` | `lake build ideil-gui`, with its raylib reference rewritten to the bundled copy |
-| `Contents/MacOS/ideil-engine` | `lake build ideil-engine` (WP3-E4b): the worker of the supervised engine, the default (`ideil-engine --serve`; `Engine.Supervised.findWorker` looks next to `ideil-gui` first). Without it the editor falls back to the embedded engine and says so. `bundle-app.sh --test` runs it once (`--engine supervised --goals`), `mac-smoke.sh` checks it is there |
+| `Contents/MacOS/IDEIL` | `lake build ideil-gui`, renamed; the bundle's only executable (`CFBundleExecutable`, WP3-U3/U3b). Its start-up Cocoa code (`c/ideil_gui_cocoa.m`) replaced the old `mac/launcher.m` |
+| `Contents/MacOS/ideil-engine` | `lake build ideil-engine` (WP3-E4b): the worker of the supervised engine, the default (`ideil-engine --serve`; `Engine.Supervised.findWorker` looks next to the running program first). Without it the editor falls back to the embedded engine and says so. `bundle-app.sh --test` runs it once (`--engine supervised --goals`), `mac-smoke.sh` checks it is there |
 | (no `Contents/Frameworks/`) | raylib 6.2 is linked statically into `ideil-gui` since F-A (Homebrew's `libraylib.a`; its other dependencies are system frameworks) |
 | `Contents/Resources/IDEIL.icns` | `mac/IDEIL.icns`, drawn by `scripts/mac-icon.py` |
 | `Contents/Info.plist` | `mac/Info.plist` with the version from `Ideil/Core/Version.lean`; declares the `.lean` document type so the app appears under Open With |
@@ -32,27 +31,52 @@ The Lean toolchain. The app needs elan at `~/.elan` with Lean 4.35.0 (`elan defa
 leanprover/lean4:v4.35.0`), exactly as the terminal `ideil` does, and it finds project
 toolchains the same way (`docs/decisions/WP-05-lake-subprocess.md`). The embedded engine
 imports the toolchain's `.olean` files, the external engine runs its `lean --server`, and the
-check badge runs its `con-leche`. If elan is missing the launcher says so in a dialog and
+check badge runs its `con-leche`. If elan is missing the app says so in a dialog and
 exits. Bundling the toolchain is a few hundred MB more and a later decision.
 
 ## How a launch works
 
 Finder starts an application with no arguments and delivers the file to open as an Apple
-Event. The Lean `main` and raylib never see such an event, so `Contents/MacOS/IDEIL` is a
-tiny Cocoa program:
+Event, which the Lean `main` and raylib never see. Since WP3-U3b the GUI binary handles it
+itself, on the main thread, before the Lean thread starts (`c/ideil_gui_cocoa.m`, called from
+the entry point `ideil_gui_entry`; only when the binary runs from inside a `.app`):
 
-1. With arguments (`open /Applications/IDEIL.app --args f.lean`, or the executable run from a
-   shell, `--engine external f.lean` included) it never starts Cocoa.
-2. Otherwise it starts `NSApplication`. An open-document event (`open -a IDEIL f.lean`, Open
+1. With arguments (`open /Applications/IDEIL.app --args f.lean`, or
+   `IDEIL.app/Contents/MacOS/IDEIL --engine external f.lean` from a shell) Cocoa is not started
+   here.
+2. Otherwise it runs `NSApplication`. An open-document event (`open -a IDEIL f.lean`, Open
    With, a file dropped on the Dock tile) arrives through `application:openFiles:`. If none
    has arrived 0.3 s after launch, a dialog offers Open…, New… (an empty `.lean` file is
-   created where you choose) and Quit.
+   created where you choose) and Quit. Then `[NSApp stop:]` ends that run loop.
 3. It puts the toolchain on `PATH` in the order `scripts/env.sh` uses (the real toolchain
-   `bin`, `~/.elan/bin`, Homebrew), changes to the file's directory, and `exec()`s
-   `ideil-gui <file>`. Same process id, so the Dock tile, `open -W`, and Force Quit all still
-   refer to the editor.
+   `bin`, `~/.elan/bin`, Homebrew), changes to the file's directory, and starts the Lean
+   `main` with the file as its argument. raylib's GLFW then finds `NSApplication` already
+   finished launching and keeps it.
 
-`ideil-gui` then behaves as documented in `IdeilGui/Main.lean`: `IDEIL_ENGINE`,
+Before U3b, `Contents/MacOS/IDEIL` was a separate launcher that did the same and then
+`exec()`ed `ideil-gui`. A process that had run `NSApplication` and then exec'd had no menu bar
+System Events could see (docs/decisions/WP3-U3-mac-menus.md), so the launcher was folded in.
+
+## Menu bar and activation (WP3-U3)
+
+After the window opens, the app sets the regular activation policy and activates itself, and
+builds the menu bar from `IdeilGui/Menu.lean` (`c/ideil_gui_menu.m`): **IDEIL** (About, Hide
+IDEIL Cmd-H, Hide Others, Show All, Quit IDEIL Cmd-Q), **File** (New File, Open… = Go to File,
+Save, Save All, Restore from Recovery Copy, Close Tab), **Edit** (Undo, Redo, Cut, Copy, Paste,
+Select All, Find, Replace Cmd-Alt-F, Find Next/Previous, Toggle Line Comment), **View** (Toggle
+Sidebar, Toggle Infoview, Problems, Build Project, Command Palette…, Key Reference, Zoom
+In/Out/Reset), **Go** (Go to Definition, Back, Forward, Go to File…, Go to Line…, Go to
+Symbol…, Next/Previous Problem, Next/Previous Tab), **Window** (Minimize Cmd-M, Zoom, Bring All
+to Front). Each item shows the GUI's first key for its command. Choosing an item closes any
+open palette, prompt, popup or the key reference, then runs the command as its key would.
+Quit asks first when a tab has unsaved changes, like Cmd-Q.
+
+The command menus only show their keys: the key itself still goes to the editor as before, so
+Cmd-V in the find bar pastes into the query. Hide, Hide Others, Quit and Minimize keep their
+native key equivalents. `scripts/mac-menu-check.sh [app]` launches the app and checks the menu
+bar, View > Toggle Sidebar, File > Save, and IDEIL > Quit through real menu clicks.
+
+The GUI then behaves as documented in `IdeilGui/Main.lean`: `IDEIL_ENGINE`,
 `IDEIL_KERNEL`, `IDEIL_CHECKER`, `IDEIL_GUI_FONT`, `IDEIL_GUI_SIZE` and the `#eval` guard all
 apply (`open --env NAME=value ...` passes them through). When stderr is not a terminal (a
 Finder launch) it goes to `$TMPDIR/ideil-gui-stderr-<pid>.log`, removed at exit when nothing
@@ -75,8 +99,8 @@ unreadable file).
   its point size × the window's DPI scale and the cell size comes from its metrics
   (`MeasureTextEx` of `M`, line height 1.25 em, rounded up). On a Retina display the default
   16 pt font is a 32 px atlas and 140x40 cells are 2240x1600 px in a 1120x800 pt window.
-- **Zoom.** Cmd-= (or Cmd-+) / Cmd-- / Cmd-0 change the font by 2 pt between 8 and 40 pt and
-  reset it to 16; the grid is recomputed for the same window and everything is repainted.
+- **Zoom.** Cmd-= (or Cmd-+) / Cmd-- / Cmd-0, or View > Zoom In/Out/Reset Zoom, change the font
+  by 2 pt between 8 and 40 pt and reset it to 16; the grid is recomputed for the same window and everything is repainted.
   The sidebar and infoview keep their pixel widths, so they lose columns with the editor
   (QA5-15).
   The palette entries "View: Zoom In/Out/Reset" still answer "Not available yet" (see
@@ -104,10 +128,13 @@ unreadable file).
 ## Limits
 
 - One window per process. Files opened from the window become tabs; a second document from
-  Finder starts a second copy (`open -n`). There is no File menu; keys are the shared key map
-  (Cmd acts as Ctrl, `docs/decisions/WP2-P1-keymap.md`).
+  Finder starts a second copy (`open -n`); a document sent to a running copy is ignored. Keys
+  are the shared key map (Cmd acts as Ctrl, `docs/decisions/WP2-P1-keymap.md`); Replace is
+  Cmd-Alt-F, since Cmd-H hides the app.
 - The dialog path (no document) was exercised by hand only; `--test` covers the document and
   argument paths.
-- `ideil-gui` is 173 MB because the Lean toolchain's runtime, elaborator and kernel are linked
+- macOS 26 or later (`LSMinimumSystemVersion`): Homebrew's static `libraylib.a` is built for
+  26.0, and the binary is linked with `-mmacosx-version-min=26.0` (WP3-U3b).
+- The GUI binary is 173 MB because the Lean toolchain's runtime, elaborator and kernel are linked
   in statically. Stripping was not attempted.
 - Apple Silicon only (`LSArchitecturePriority`), as is the rest of the Mac build.

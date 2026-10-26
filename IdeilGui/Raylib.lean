@@ -55,6 +55,9 @@ render resolution) as a PNG when `endFrame` presents it; `true`: save the canvas
 @[extern "ideil_gui_set_cell"] opaque rlSetCell (cw ch cols rows : UInt32) : IO Unit
 -- c/ideil_gui_win.c (WP3-U1): the decoration store, replayed by `ideil_gui_end` after the blit
 @[extern "ideil_gui_deco_clear"] opaque rlDecoClear : IO Unit
+-- WP3-U3: the macOS menu bar (c/ideil_gui_menu.m)
+@[extern "ideil_gui_menu_build"] opaque rlMenuBuild (items : @& Array String) : IO Unit
+@[extern "ideil_gui_menu_poll"] opaque rlMenuPoll : IO (Array Nat)
 @[extern "ideil_gui_deco"]
 opaque rlDeco (kind a b c d e color flags : UInt32) : IO Unit
 
@@ -159,6 +162,8 @@ def backend (font : String := "") : Backend where
   drawDeco d :=
     let (k, a, b, c, e4, e5, col, fl) := packDeco d
     rlDeco k a b c e4 e5 col fl
+  buildMenu items := rlMenuBuild items
+  pollMenu := rlMenuPoll
 
 /-- QA-0: the window geometry for `scripts/mac-drive.sh cell`:
 `cellW cellH cols rows dpi renderW renderH` (cell and render size in pixels, `dpi` in percent;

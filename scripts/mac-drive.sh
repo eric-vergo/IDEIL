@@ -32,7 +32,7 @@ jxa() { osascript -l JavaScript "$here/mac-drive.js" "$@"; }
 
 ideil_pid() {
   if [ -n "${IDEIL_PID:-}" ]; then echo "$IDEIL_PID"; return; fi
-  # `ps` (pgrep is unreliable in sandboxed shells); the bundle's launcher execs ideil-gui in place
+  # `ps` (pgrep is unreliable in sandboxed shells); the bundle runs Contents/MacOS/IDEIL (the GUI; WP3-U3b)
   ps -axo pid=,comm= | awk '$2 ~ /(\/ideil-gui|IDEIL\.app\/Contents\/MacOS\/IDEIL)$/ { print $1 }' \
     | sort -n | tail -1
 }
@@ -156,7 +156,7 @@ case "$cmd" in
     osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to click menu item \"$2\" of menu \"$1\" of menu bar item \"$1\" of menu bar 1" >/dev/null ;;
   menus)
     need_pid
-    # the bundled app (launcher exec'ing ideil-gui) has no menu bar at all before U3
+    # before U3 the bundled app (launcher exec'ing ideil-gui) had no menu bar at all
     nbars="$(osascript -e "tell application \"System Events\" to get count of menu bars of (first process whose unix id is $pid)")"
     if [ "${nbars:-0}" = 0 ]; then echo "mac-drive: pid $pid has no menu bar" >&2; exit 0; fi
     osascript -e "tell application \"System Events\" to get name of every menu bar item of menu bar 1 of (first process whose unix id is $pid)" \

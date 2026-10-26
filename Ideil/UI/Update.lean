@@ -212,6 +212,16 @@ def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
   let s' := s.navAfterKey s' k m cmds  -- P7: popups follow the key; auto completion
   (s'.normalizeFocus.findRefresh.ensureVisible.dropStaleAbbrev, cmds)  -- P4 findRefresh, P2b dropStaleAbbrev
 
+/-- WP3-U3: a menu-bar command. Any open mode (key reference, close/quit prompt), overlay
+(palette, quick pick, prompt, popup), pending chord and the hover/completion popups close
+first; then `c` runs as its key would, with the same clean-up as `keyEvent`. The find bar
+stays (Find from the menu refocuses it). -/
+def menuCommand (s : State) (c : Command) : State × Array Cmd :=
+  let s := { s with mode := .normal, overlay := none, chord? := none, hover? := none,
+                    completion? := none, message := "", centerJump := false }
+  let (s', cmds) := c.run s
+  (s'.normalizeFocus.findRefresh.ensureVisible.dropStaleAbbrev, cmds)
+
 /-- The key reducer without modifiers (older tests and callers). -/
 def updateKey (s : State) (k : Key) : State × Array Cmd := s.keyEvent k {}
 
@@ -243,6 +253,7 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
     match RunInfoview.press s m with  -- U11: toggles and message rows of the infoview
     | some (s', c) => (s'.findRefresh.dropStaleAbbrev, c)
     | none => let (s', c) := s.mouseEvent m; (s'.findRefresh.dropStaleAbbrev, c)
+  | .app (.command c) => s.menuCommand c  -- WP3-U3: the macOS menu bar
   | .app m => s.appMsg m  -- P6: directory listings, workspace scan
   | .focus _ => (s, #[])
 

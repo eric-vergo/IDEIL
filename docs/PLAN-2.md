@@ -74,7 +74,7 @@ Commands `Ideil/UI/Commands.lean` (closed `Command` inductive, `title`, `run`), 
 (`lookup : Focus → Event → Option Command`, `keysFor`), `Ideil/UI/QuickPick.lean`, `Ideil/UI/Fuzzy.lean`.
 
 Key map (TUI; GUI adds Cmd=Ctrl and the listed extras): Ctrl-S/Q/Z/Y/X/C/V/A; Ctrl-F find (twice =
-replace; GUI Ctrl-H); F3/Shift-F3 next/prev match; Ctrl-G go to line; F1 palette (GUI Ctrl-Shift-P);
+replace; GUI Ctrl-Alt-F, shown Cmd-Alt-F, since F-A/WP3-U3 made Cmd-H Hide); F3/Shift-F3 next/prev match; Ctrl-G go to line; F1 palette (GUI Ctrl-Shift-P);
 Ctrl-P quick open (`>` commands, `@` symbols, `:` line); Ctrl-T outline (GUI Ctrl-Shift-O); Ctrl-/
 comment; Ctrl-D duplicate line; Alt-Up/Down and Ctrl-Shift-Up/Down move line; Ctrl-Left/Right and ESC b/f
 words; Alt-Backspace/Alt-D delete word; F8/Shift-F8 next/prev diagnostic (Ctrl-E alias); F10 problems;

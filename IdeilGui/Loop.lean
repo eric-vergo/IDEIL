@@ -2,6 +2,7 @@ import Ideil.UI.App
 import Ideil.UI.KeyMap
 import IdeilGui.Render
 import IdeilGui.Mouse
+import IdeilGui.Menu
 
 /-!
 # GUI main loop
@@ -65,7 +66,8 @@ def platformOf (b : Backend) : Platform where
     discard <| b.setFontSize px
     return some (← b.size)
 
-/-- One frame's events: a resize when the cell grid changed, keys, mouse, close button.
+/-- One frame's events: a resize when the cell grid changed, keys, mouse, menu-bar commands, close
+button.
 Pointer motion reaches the reducer once per new cell (`Mouse.dedupMotion`, QA5-01). -/
 def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   let (cols, rows) ← b.size
@@ -73,6 +75,8 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   if cols != sh.st.cols || rows != sh.st.rows then evs := evs.push (.resize cols rows)
   let (ms, lastMotion) := IdeilGui.Mouse.dedupMotion sh.lastMotion (← b.pollMouse)
   evs := evs ++ (← b.pollInput) ++ ms.map Event.mouse
+  -- WP3-U3: menu-bar choices, as `AppMsg.command` (the reducer closes modes first)
+  evs := evs ++ (← b.pollMenu).filterMap fun i => (Menu.commandOf i).map (Event.app ∘ .command)
   if ← b.shouldClose then evs := evs.push .closeRequest
   return ({ sh with lastMotion }, evs)
 
@@ -100,7 +104,9 @@ def zoomEvents (pf : Platform) (sh : Shell) (evs : Array Event) : IO (Shell × A
   let mut sh := sh
   let mut out : Array Event := #[]
   for e in evs do
-    match (KeyMap.lookup sh.st.focus e).bind (zoomPx · sh.fontPx) with
+    -- WP3-U3: View > Zoom In/Out/Reset from the menu bar too
+    let cmd? := match e with | .app (.command c) => some c | _ => KeyMap.lookup sh.st.focus e
+    match cmd?.bind (zoomPx · sh.fontPx) with
     | none => out := out.push e
     | some px =>
       if px == sh.fontPx then continue
@@ -132,6 +138,7 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {}) (sta
   let cols := if cols == 0 then 100 else cols
   let rows := if rows == 0 then 32 else rows
   b.init cols rows (if cellW == 0 then 10 else cellW) (if cellH == 0 then 20 else cellH) (guiTitle st)
+  b.buildMenu Menu.encode  -- WP3-U3: the macOS menu bar
   let (cols, rows) ← b.size
   -- P6: the GUI starts with the file tree shown (the terminal with it hidden)
   -- F1b: `isGui` picks GUI key names for the palette and hints, and shows GUI-only commands

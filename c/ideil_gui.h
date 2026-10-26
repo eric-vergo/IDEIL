@@ -30,5 +30,7 @@ void ideil_gui_dyn_unload(void);
 /* c/ideil_gui_keys.c (F-A): GLFW char/key hooks, drained by ideil_gui_poll. */
 int ideil_gui_hook_keys(void);
 lean_object *ideil_gui_drain_keys(lean_object *a, uint32_t mods);
+/* c/ideil_gui_menu.m (WP3-U3): regular activation policy + activate, after InitWindow. */
+void ideil_gui_cocoa_activate(void);
 #endif
 #endif
