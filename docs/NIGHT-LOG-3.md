@@ -15,3 +15,4 @@ Baseline at start: `610d802` (round 2 complete). Test project: /Users/eric/Docum
 - 2026-10-25 21:27  Phase 0: PLAN-3, plan3 designs, log started.
 - 2026-10-25 21:33  Phase 0 committed; dispatching U1 (slot A) and E1a (slot B). Rokicki still on v4.34.1: Mathlib fetch deferred until the user bumps it.
 - 2026-10-25 22:00  E1a merged (584fc57): tags, declStatus, accomplished, ideil-engine-test; U1 merged (e54f0e8): deco layer, Theme.gui, box borders. Tree: unit 480/0, gui 92/0, engine-unit 25/0, engine 106/0, purity PASS, pty 127 OK, gui-smoke PASS. App rebuilt for the user to check the lines on screen. Dispatching E4a (slot A) and E1b (slot B).
+- 2026-10-25 22:08  User verified U1 on screen in IDEIL.app: pane lines and the rounded active tab look right (the open issue in WP3-U1-decorations.md is closed).
