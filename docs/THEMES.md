@@ -51,8 +51,11 @@ View > Color Theme Editor in the macOS menu bar) opens a read-only `Color Theme`
 
 ## File format
 
-One `key = value` per line; blank lines and lines starting with `#` are ignored; unknown keys
-and unknown words are ignored; slots missing from the file keep their Dark+ style.
+One `key = value` per line; blank lines and lines starting with `#` are ignored; slots missing
+from the file keep their Dark+ style. A line with an unknown key, an unknown word or a bad colour
+(`#GGGGGG`, `#12345`, `idx:` above 255, `std:`/`bright:` above 7, a negative `radius`) is ignored
+as a whole, and the editor says so once at launch: `theme.conf: N lines ignored (first: line K)`
+(F-4). An edited theme is named `<preset> (edited)`.
 
 ```
 name = Dark+
