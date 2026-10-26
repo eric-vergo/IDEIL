@@ -129,6 +129,23 @@ for g in "$fx"/*.rename.*.expected; do
   done
   check "$b.rename@$pos->$new [embedded vs supervised]" "$out/$b.rename.$tag.embedded" "$out/$b.rename.$tag.supervised"
 done
+# E2b: hover inside goals, <b>.hovergoal.<L>_<C>_<G>_<P>_<LINE>_<COL>.expected
+# (`--hover-goal L:C G P LINE:COL`, P = t | h<i> | v<i>; LINE:COL 0-based into the part)
+for g in "$fx"/*.hovergoal.*.expected; do
+  [ -e "$g" ] || continue
+  name="$(basename "$g" .expected)"; b="${name%%.hovergoal.*}"; tag="${name#"$b.hovergoal".}"
+  IFS=_ read -r hl hc hg hp hline hcol <<<"$tag"
+  for e in embedded supervised; do
+    o="$out/$b.hovergoal.$tag.$e"
+    "$bin" --engine "$e" --timeout 60000 --hover-goal "$hl:$hc" "$hg" "$hp" "$hline:$hcol" "$fx/$b.lean" >"$o" 2>"$o.err"; rc=$?
+    if [ $rc -ne 0 ]; then
+      fail=$((fail+1)); echo "FAIL $b.hovergoal@$tag [$e]: exit $rc"; sed 's/^/    /' "$o.err"; continue
+    fi
+    if [ $update = 1 ] && [ "$e" = embedded ]; then cp "$o" "$g"; fi
+    check "$b.hovergoal@$tag [$e]" "$g" "$o"
+  done
+  check "$b.hovergoal@$tag [embedded vs supervised]" "$out/$b.hovergoal.$tag.embedded" "$out/$b.hovergoal.$tag.supervised"
+done
 for g in "$fx"/*.symbols.expected; do
   [ -e "$g" ] || continue
   b="$(basename "$g" .symbols.expected)"
@@ -193,6 +210,8 @@ expect_line "status: fine is accomplished" ' fine( .*)? accomplished( |$)' "$out
 expect_line "status: isOdd is ok" ' isOdd( .*)? ok( |$)' "$out/status.status.embedded"
 expect_line "status: complete" 'complete=true' "$out/status.status.embedded"
 expect_line "features.goals2@21:17 is accomplished" '^accomplished$' "$out/features.goals2.21_17.embedded"
+expect_line "features.hovergoal@18:24 n m : Nat is a const defined in Init/Prelude.lean" \
+  '^def \$SYSROOT/src/lean/Init/Prelude\.lean ' "$out/features.hovergoal.18_24_0_h1_0_0.embedded"
 # WP3-E1b begin: Comparator audit, <b>.audit.expected (embedded only; external prints unavailable)
 for g in "$fx"/*.audit.expected; do
   [ -e "$g" ] || continue

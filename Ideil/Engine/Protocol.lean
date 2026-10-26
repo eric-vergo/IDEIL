@@ -47,6 +47,8 @@ inductive Req where
   | auditDecls
   | kernelCheck
   | verify (checker : Ideil.Kernel.Verify.Checker) (timeoutMs : Nat)
+  -- E2b
+  | hoverGoalTerm (pos : Pos) (goalIdx : Nat) (part : GoalPart) (line col width : Nat)
   deriving BEq, Repr, Inhabited, ToJson, FromJson
 
 /-- Semantic tokens flattened to `[line, col, len, kindIdx]*` (a `Token` object per entry is
@@ -94,6 +96,8 @@ inductive Resp where
   | audit (a : Option (Array AuditDecl))
   | kernel (o : Option Ideil.Kernel.Route.Outcome)
   | verdict (v : Option Ideil.Kernel.Verify.Verdict)
+  -- E2b
+  | goalHover (h : Option GoalTermHover)
   deriving BEq, Repr, Inhabited, ToJson, FromJson
 
 inductive Notify where

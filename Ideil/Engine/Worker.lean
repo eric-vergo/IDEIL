@@ -116,6 +116,7 @@ def query (eng : Engine) : Req → IO Resp
   | .auditDecls => return .audit (← eng.auditDecls)
   | .kernelCheck => return .kernel (← eng.kernelCheck)
   | .verify checker t => return .verdict (← eng.verify checker t)
+  | .hoverGoalTerm pos g part line col w => return .goalHover (← eng.hoverGoalTerm pos g part line col w)
   | r => return .error s!"not a query: {repr r}"
 
 partial def serve (a : Args) (pid : Nat) (exit : UInt8 → IO Unit) : IO Unit := do

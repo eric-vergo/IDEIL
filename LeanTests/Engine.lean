@@ -3,6 +3,7 @@ import Ideil.Engine.Embedded.Status
 import Ideil.Kernel.Verify
 import Ideil.Engine.Protocol
 import Ideil.Engine.Embedded.Spans
+import Ideil.Engine.Embedded.GoalHover
 
 /-!
 `ideil-engine-test`: unit tests of the embedded engine's pure helpers that need `Lean.*`
@@ -304,6 +305,51 @@ def ppSpansTests (r : IO.Ref Result) (env : Environment) : IO Unit := do
 
 end Spans
 
+-- E2b begin (hover inside goals)
+def goalHoverTests (r : IO.Ref Result) (env : Environment) : IO Unit := do
+  for part in [GoalPart.target, .hyp 3, .value 0] do
+    check r s!"GoalPart JSON round trip {repr part}"
+      ((fromJson? (toJson part) : Except String GoalPart).toOption == some part) (toJson part).compress
+  let rg : Range := ⟨⟨1, 0⟩, ⟨2, 3⟩⟩
+  let loc : Location := { path := "/x/Init/Prelude.lean", range := rg, selection := rg }
+  let loc := { loc with module? := some `Init.Prelude }
+  let h : GoalTermHover :=
+    { kind := "const", name? := some "Nat", typeText := "Type", doc? := some "d", defOf? := some loc }
+  check r "GoalTermHover JSON round trip" ((fromJson? (toJson h) : Except String GoalTermHover).toOption == some h)
+    (toJson h).compress
+  check r "Protocol: hoverGoalTerm request round trip"
+    (roundTrip (Ideil.Engine.Protocol.Req.hoverGoalTerm ⟨17, 23⟩ 0 (.hyp 1) 0 0 120))
+  check r "Protocol: goalHover response round trip" (roundTrip (Ideil.Engine.Protocol.Resp.goalHover (some h)))
+  let src := "∀ (n : Nat), Nat.succ n = n + 1"
+  match ← withBody env src fun b => do
+      let (s, spans) ← ppExprSpans b 120
+      let line := (s.splitOn "\n")[0]!
+      let colOf (k : SpanKind → Bool) : Option Nat := (spans[0]!.find? (k ·.kind)).map (·.start)
+      let cConst := colOf (· matches .const _)
+      let cLocal := colOf (· == .«local»)
+      let cOther := colOf (· == .other)
+      let hc ← cConst.mapM fun c => hoverInExpr b 120 0 c
+      let hl ← cLocal.mapM fun c => hoverInExpr b 120 0 c
+      let ho ← cOther.mapM fun c => hoverInExpr b 120 0 c
+      let hb ← hoverInExpr b 120 0 (line.length + 5)
+      return (s, hc, hl, ho, hb) with
+  | .error e => check r "hoverInExpr: elab" false e
+  | .ok (s, hc, hl, ho, hb) =>
+    match hc with
+    | some (some (hv, ts)) =>
+      check r "hoverInExpr: const kind/name" (hv.kind == "const" && hv.name? == some "Nat.succ") s!"{s} {repr hv}"
+      check r "hoverInExpr: const type" (hv.typeText == "Nat → Nat") hv.typeText
+      check r "hoverInExpr: const has a definition target" (ts.size == 1 && ts[0]!.module? == some `Init.Prelude)
+    | _ => check r "hoverInExpr: const hover" false s
+    match hl with
+    | some (some (hv, _)) =>
+      check r "hoverInExpr: local n : Nat" (hv.kind == "local" && hv.name? == some "n" && hv.typeText == "Nat")
+        s!"{s} {repr hv}"
+    | _ => check r "hoverInExpr: local hover" false s
+    check r "hoverInExpr: other is none" (ho matches some none) s
+    check r "hoverInExpr: past the line end is none" hb.isNone s
+-- E2b end
+
 def main : IO UInt32 := do
   Lean.initSearchPath (← Lean.findSysroot)
   unsafe Lean.enableInitializersExecution
@@ -316,6 +362,7 @@ def main : IO UInt32 := do
   protocolTests r
   flattenTests r
   ppSpansTests r env
+  goalHoverTests r env
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

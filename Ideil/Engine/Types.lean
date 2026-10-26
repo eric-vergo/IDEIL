@@ -20,7 +20,7 @@ hand out internal mutable state; elaboration happens in background tasks.
 
 *Query* fields (`goalsAt`, `hoverAt`, `definitionAt`, `completionsAt`,
 `semanticTokens`, `symbols`, `referencesAt`, `renameAt`, `goalsStructuredAt`,
-`declStatus`, `auditDecls`) may be called concurrently from several background tasks. *Mutations*
+`declStatus`, `auditDecls`, `hoverGoalTerm`) may be called concurrently from several background tasks. *Mutations*
 (`openDoc`, `update`, `restart`, `shutdown`) remain single-threaded: call them
 from one thread only. For the embedded engine this holds because the snapshot
 tree is immutable, every request gets a fresh `EditableDocument` and fresh Meta
@@ -304,6 +304,29 @@ structure AuditDecl where
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 -- E1b end
 
+-- E2b begin (hover inside goals; docs/plan3/engine.md §3.2, docs/decisions/WP3-E2b-goal-hover.md)
+/-- Which printed part of a goal a position refers to: the target, the type of hypothesis
+`i` (index into `Goal.hyps`, i.e. a bundle), or the `let` value of hypothesis `i`. -/
+inductive GoalPart where
+  | target
+  | hyp (i : Nat)
+  | value (i : Nat)
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
+
+/-- What `Engine.hoverGoalTerm` reports for one span of printed goal text. -/
+structure GoalTermHover where
+  /-- `const`, `local`, `sort`, `literal` or `mvar` (the span's `SpanKind`). -/
+  kind : String
+  /-- The constant's full name (`const`) or the local's user name (`local`). -/
+  name? : Option String := none
+  /-- The term's type, `ppExpr` at the requested width. -/
+  typeText : String
+  doc? : Option String := none
+  /-- `const`: where the constant is defined (resolved like `definitionAt`). -/
+  defOf? : Option Location := none
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
+-- E2b end
+
 /-- The environment after one command of the elaborated file. -/
 structure CommandEnv where
   /-- 0-based line where the command starts. -/
@@ -464,6 +487,11 @@ structure Engine where
   `none` while busy and for the external engine. Long-running, one at a time. -/
   verify : Ideil.Kernel.Verify.Checker → (timeoutMs : Nat) → IO (Option Ideil.Kernel.Verify.Verdict) :=
     fun _ _ => pure none
+  /-- E2b. Hover for the term printed at codepoint `(line, col)` of `part` of goal `goalIdx` of
+  `goalsStructuredAt pos width` (same `width`, same goal order); `none` for blank/`other`/keyword
+  text, a stale index, or an engine without the feature (external). Lazy: one request per hover. -/
+  hoverGoalTerm : Pos → (goalIdx : Nat) → GoalPart → (line col : Nat) → (width : Nat := 120) →
+    IO (Option GoalTermHover) := fun _ _ _ _ _ _ => pure none
 
 /-! ## Shared helpers -/
 

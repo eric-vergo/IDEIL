@@ -109,11 +109,13 @@ structure Args where
   audit : Bool := false
   -- E4b
   headerCycles? : Option Nat := none
+  -- E2b: `--hover-goal L:C G P LINE:COL`
+  hoverGoal? : Option (Pos × Nat × GoalPart × Nat × Nat) := none
 
 def usage : String :=
   "usage: ideil-engine [--engine embedded|supervised|external] [--timeout MS] [--verbose] \
    (--diags FILE | --goals L:C FILE | --hover L:C FILE | --goals-structured L:C FILE [--width W] [--spans] | \
-   --def L:C FILE | --refs L:C FILE | --rename L:C NEW FILE | --symbols FILE | --tokens FILE | --complete L:C FILE [--top N] | --decl-status FILE | --audit FILE | --scenario FILE | --check FILE | --kernel-check FILE | --header-cycles N FILE) \
+   --def L:C FILE | --refs L:C FILE | --rename L:C NEW FILE | --symbols FILE | --tokens FILE | --complete L:C FILE [--top N] | --decl-status FILE | --audit FILE | --hover-goal L:C G t|h<i>|v<i> LINE:COL FILE | --scenario FILE | --check FILE | --kernel-check FILE | --header-cycles N FILE) \
    [--checker con-leche|leanchecker]"
 
 def parsePos (s : String) : Option Pos := do
@@ -123,6 +125,20 @@ def parsePos (s : String) : Option Pos := do
     let c ← c.toNat?
     guard (l ≥ 1 && c ≥ 1)
     return ⟨l - 1, c - 1⟩
+  | _ => none
+
+/-- E2b: `t` | `h<i>` | `v<i>`. -/
+def parseGoalPart? (s : String) : Option GoalPart :=
+  if s == "t" then some .target
+  else if s.startsWith "h" then (s.drop 1).toString.toNat?.map .hyp
+  else if s.startsWith "v" then (s.drop 1).toString.toNat?.map .value
+  else none
+
+/-- E2b: `LINE:COL`, 0-based codepoints into the part's printed text (the `@<k>: s-e`
+coordinates of `--goals-structured --spans`). -/
+def parseLineCol? (s : String) : Option (Nat × Nat) := do
+  match s.splitOn ":" with
+  | [l, c] => return (← l.toNat?, ← c.toNat?)
   | _ => none
 
 partial def parseArgs (a : Args) : List String → Except String Args
@@ -184,6 +200,11 @@ partial def parseArgs (a : Args) : List String → Except String Args
     match n.toNat? with
     | some k => parseArgs { a with top := k } rest
     | none => .error s!"bad --top '{n}'"
+  | "--hover-goal" :: p :: g :: part :: lc :: f :: rest =>  -- E2b
+    match parsePos p, g.toNat?, parseGoalPart? part, parseLineCol? lc with
+    | some pos, some gi, some gp, some (l, c) =>
+      parseArgs { a with hoverGoal? := some (pos, gi, gp, l, c), file? := some f } rest
+    | _, _, _, _ => .error s!"bad --hover-goal arguments (expected L:C G t|h<i>|v<i> LINE:COL FILE)"
   | "--spans" :: rest => parseArgs { a with spans := true } rest  -- E2a
   | "--width" :: w :: rest =>
     match w.toNat? with
@@ -416,7 +437,8 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   if a.check || a.kernelCheck || a.exportOnly then return ← runKernel a file
   -- editor features are embedded-only (PLAN-2): the external engine has none
   let feature := a.hover?.isSome || a.goals2?.isSome || a.def?.isSome || a.refs?.isSome ||
-    a.rename?.isSome || a.symbols || a.tokens || a.complete?.isSome || a.declStatus || a.audit
+    a.rename?.isSome || a.symbols || a.tokens || a.complete?.isSome || a.declStatus || a.audit ||
+    a.hoverGoal?.isSome
   if a.engine == "external" && feature then
     IO.println "unavailable"
     return 0
@@ -528,6 +550,30 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
     | none => IO.println "none"
     | some ds => printLines (ds.map fun d => (fmtAuditDecl d).replace uri "$URI")
   -- E1b end
+  -- E2b begin
+  if let some (pos, g, part, l, c) := a.hoverGoal? then
+    match ← eng.hoverGoalTerm pos g part l c a.width with
+    | none => IO.println "none"
+    | some h =>
+      let sys ← Lean.findSysroot
+      let dir ← Ideil.Project.fileDir file
+      let rootSubst := match info.ws? with
+        | some ws => [(ws.root.toString, "$ROOT")]
+        | none => []
+      let withReal (ps : List (String × String)) : IO (List (String × String)) :=
+        ps.flatMapM fun (d, n) => do
+          let r : System.FilePath ← (IO.FS.realPath d <|> pure d)
+          return if r.toString == d then [(d, n)] else [(d, n), (r.toString, n)]
+      let subst ← withReal ([(sys.toString, "$SYSROOT")] ++ rootSubst ++ [(dir.toString, "$DIR")])
+      IO.println (h.kind ++ (h.name?.map (" " ++ ·)).getD "")
+      IO.println h.typeText
+      IO.println "---"
+      if let some d := h.doc? then IO.println d.trimAscii.toString
+      if let some l := h.defOf? then
+        let l ← if l.path.toString.isEmpty || l.path.isAbsolute then pure l
+          else pure { l with path := ← Ideil.Project.absolutize l.path }
+        IO.println s!"def {fmtLocation subst l}"
+  -- E2b end
   if feature then
     if let some e := (← eng.status).lastError then
       IO.eprintln s!"engine error: {e}"
