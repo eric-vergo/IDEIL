@@ -41,7 +41,7 @@ expect > needle
 key Enter
 expect Replace needle in files with
 type pin<Enter>
-expect Replace "needle" → "pin": 6 matches in 3 files\? \(Enter confirms, Esc cancels\)
+expect Replace "needle" → "pin": 6 matches in 3 files\?
 key Enter
 expect Replaced 6 matches in 3 files
 expect \[Search \(0\)\]

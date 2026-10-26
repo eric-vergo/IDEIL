@@ -80,7 +80,7 @@ Find / replace in files (WP3-U5): `66_find_in_files` (100x30, `$TMP/proj` withou
 the root is the file's directory; key `<A-F>` = `ESC F`: the query box, `[Search (6)]` with rows
 `a.lean:1:5  def needle := 1` (the open buffer's unsaved line included, `.lake/d.lean` not),
 the match `bg=brown`; Down Enter jumps to `Ln 2, Col 4`; palette "replace in files", `pin`,
-`Replace 6 matches in 3 files?`, Enter: `assert_file` on the CRLF and final-newline files, the
+the pre-filled query (F-3), `Replace "needle" → "pin": 6 matches in 3 files?`, Enter: `assert_file` on the CRLF and final-newline files, the
 open file unchanged on disk, its buffer changed and restored by one Ctrl-Z).
 
 Git marks (WP3-U6): `68_git_marks` (120x40, `env IDEIL_GIT=on`; `run git init -q` and an initial
