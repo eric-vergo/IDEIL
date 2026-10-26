@@ -410,7 +410,10 @@ def ofSpec (sp : ThemeSpec) (caps : Ansi.Caps := {}) : Theme :=
     radiusPx := sp.radiusPx
     sidebarBg := (g .sidebar).bg
     progress := g .progress  -- WP3-U4
-    lens := fun | .error => lE | .warning => lW | .info => lI }
+    lens := fun | .error => lE | .warning => lW | .info => lI
+    borderActive := g .borderActive  -- WP3-U9
+    commandBar := g .commandBar
+    accent := g .accent }
 
 end Theme
 

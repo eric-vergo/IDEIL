@@ -87,6 +87,16 @@ unreadable file).
 
 ## In the window (round 2: WP2-P6, P8, F1a, F1b)
 
+- **Command bar and boundaries (WP3-U9).** The top row is the command bar: `◀ ▶` (back /
+  forward, dim when there is nowhere to go), a centred box `file — workspace` that opens quick
+  open (Cmd-P) and holds its input while it is open, and `▯ ▭ ▯` on the right toggling the
+  sidebar, the panel and the infoview (shown ones in the accent colour). `IDEIL_COMMAND_BAR=off`
+  hides it. The sidebar and infoview borders can be dragged (the pointer turns into a
+  left-right arrow a cell either side of the line; the line turns thick blue while dragging),
+  the panel by its header row (up-down arrow); a double click on a border resets it (sidebar
+  28, infoview 40 columns, panel automatic). Widths, the panel height and which panes are shown
+  are saved 2 s after a change (and on quit) to `~/.config/ideil/config` (`key = value` lines;
+  `IDEIL_CONFIG=<path>` uses another file, `IDEIL_CONFIG=off` neither reads nor writes one).
 - **Default layout.** 140x40 cells (`IDEIL_GUI_SIZE=COLSxROWS` overrides), with the file
   tree sidebar on (Cmd-B hides it) rooted at the file's Lake workspace (else its folder). Tabs
   appear once a second file is open (tree click, Cmd-P, go to definition). The infoview opens

@@ -69,3 +69,8 @@ the `declaration uses …` warning italic `fg=brown` after a warning line and `u
 `fg=brightred` after the error's start line only; F1 "toggle error lens" removes both; then
 `slow.lean`: `embedded ⟳ L<n>` and `▎` `fg=brown` in the marker cell while busy, gone when idle).
 The harness starts every app with `IDEIL_ERROR_LENS=off`, so other scenarios see no lens.
+Boundaries and the command bar (WP3-U9): `64_boundaries` (120x40, `env IDEIL_CHROME=on`,
+`env IDEIL_COMMAND_BAR=on`: row 0 is the bar ` ◀ ▶ … Main.lean — proj … ▯ ▭ ▯` and every pane is one
+row lower; a raw SGR press / drag / release on the sidebar border moves its `│`, a double click
+resets it to column 27, Ctrl-P puts `> ` on row 0). The harness sets `IDEIL_CONFIG=off`, so no
+scenario reads or writes `~/.config/ideil/config`, and leaves the bar off.

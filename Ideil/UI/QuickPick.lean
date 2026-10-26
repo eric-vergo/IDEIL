@@ -209,20 +209,68 @@ def rect (q : QuickPickState) (cols rows : Nat) : Nat × Nat × Nat × Nat :=
   let h := min (q.itemRows rows + 4) (rows - min rows 1)
   ((cols - w) / 2, (rows - 1 - min (rows - 1) h) / 2, w, h)
 
-/-- Draw the box; also returns the input cursor (row, col). -/
-def drawCursor (scr : Screen) (q : QuickPickState) (th : Theme) (cols rows : Nat) :
-    Screen × Option (Nat × Nat) := Id.run do
+/-- WP3-U9: the box hung under the command bar's centre box `(x, y, w)`: the input row on the
+bar's row, then the item rows (x, y, w, h). -/
+def anchoredRect (q : QuickPickState) (anchor : Nat × Nat × Nat) (rows : Nat) : Nat × Nat × Nat × Nat :=
+  let (x, y, w) := anchor
+  (x, y, w, min (q.itemRows rows + 1) (rows - min rows (y + 2)))
+
+/-- WP3-U9: the quick pick in the command bar: `> query` inside the bar's centre box (the title
+dim on its right when it fits), the items under it at the same width, in popup colours. -/
+def drawAnchored (scr : Screen) (q : QuickPickState) (th : Theme) (rows : Nat)
+    (anchor : Nat × Nat × Nat) : Screen × Option (Nat × Nat) := Id.run do
+  let (x, y, w, h) := q.anchoredRect anchor rows
+  if w < 8 || h < 2 then return (scr, none)
+  let inner := w - 4
+  let bar : Style := th.commandBar
+  let mut scr := scr.fill y x w { ch := ' ', style := bar }
+  let qs := q.query.toList
+  let tw := Ideil.Term.listWidth q.title.toList
+  let room := if qs.length + tw + 6 ≤ inner then inner - tw - 2 else inner
+  if room < inner then scr := scr.putStr y (x + 2 + inner - tw) q.title { bar with fg := th.dim.fg } tw
+  let off := if qs.length + 3 > room then qs.length + 3 - room else 0
+  scr := scr.putStr y (x + 2) "> " bar room
+  let qst : Style := if q.selectAll then { bg := th.selection.bg, reverse := th.selection.reverse } else bar
+  scr := scr.putStr y (x + 4) (String.ofList (qs.drop off)) qst (room - min room 2)
+  let nRows := h - 1
+  for r in [0:nRows] do
+    scr := scr.fill (y + 1 + r) x w { ch := ' ', style := th.popup }
+  if q.filtered.isEmpty then
+    scr := scr.putStr (y + 1) (x + 2) q.emptyText { th.popup with fg := th.dim.fg } inner
+  for r in [0:nRows] do
+    let k := q.scroll + r
+    if let some (i, _) := q.filtered[k]? then
+      let it := q.items.getD i default
+      let isSel := k == q.sel
+      let st := if isSel then th.popupSel else th.popup
+      if isSel then scr := scr.fill (y + 1 + r) x w { ch := ' ', style := st }
+      scr := scr.putStr (y + 1 + r) (x + 2) it.label st inner
+      let dw := Ideil.Term.listWidth it.detail.toList
+      let lw := Ideil.Term.listWidth it.label.toList
+      if !it.detail.isEmpty && lw + 2 + dw ≤ inner then
+        let dst := if isSel then st else { th.popup with fg := th.dim.fg }
+        scr := scr.putStr (y + 1 + r) (x + 2 + inner - dw) it.detail dst dw
+  return (scr, some (y, x + 4 + qs.length - off))
+
+/-- Draw the box; also returns the input cursor (row, col). WP3-U9: with `anchor` (the command
+bar's centre box) it is `drawAnchored`; in the GUI the `+--+` border cells are blank (the view
+draws a rounded outline there). -/
+def drawCursor (scr : Screen) (q : QuickPickState) (th : Theme) (cols rows : Nat)
+    (anchor : Option (Nat × Nat × Nat) := none) : Screen × Option (Nat × Nat) := Id.run do
+  if let some a := anchor then return q.drawAnchored scr th rows a
   let (x, y, w, h) := q.rect cols rows
   if w < 8 || h < 4 then return (scr, none)
   let mut scr := scr
   for r in [0:h] do
     scr := scr.fill (y + r) x w Cell.blank
-  let horiz := "+" ++ String.ofList (List.replicate (w - 2) '-') ++ "+"
+  let horiz := if q.gui then String.ofList (List.replicate w ' ') else
+    "+" ++ String.ofList (List.replicate (w - 2) '-') ++ "+"
+  let vert := if q.gui then ' ' else '|'
   scr := scr.putStr y x horiz th.promptBorder
   scr := scr.putStr (y + h - 1) x horiz th.promptBorder
   for i in [1:h - 1] do
-    scr := scr.set (y + i) x { ch := '|', style := th.promptBorder }
-    scr := scr.set (y + i) (x + w - 1) { ch := '|', style := th.promptBorder }
+    scr := scr.set (y + i) x { ch := vert, style := th.promptBorder }
+    scr := scr.set (y + i) (x + w - 1) { ch := vert, style := th.promptBorder }
   let inner := w - 4
   scr := scr.putStr (y + 1) (x + 2) q.title { bold := true } inner
   -- the input, scrolled so its end stays inside the box

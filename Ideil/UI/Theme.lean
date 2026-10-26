@@ -151,6 +151,11 @@ structure Theme where
   progress : Style := { fg := .rgb 0xE0 0x90 0x30 }
   /-- WP3-U4: the error lens text after a line with a diagnostic (`State.errorLens`). -/
   lens : Severity → Style := Theme.lensDefault
+  /-- WP3-U9: a border while it is dragged (terminal cells; the GUI draws a thick `accent` line),
+  the command bar's centre box, the bar's active layout glyphs. -/
+  borderActive : Style := { fg := .rgb 0x37 0x94 0xFF }
+  commandBar : Style := { fg := .rgb 0xCC 0xCC 0xCC, bg := .rgb 0x3C 0x3C 0x3C }
+  accent : Style := { fg := .rgb 0x37 0x94 0xFF }
 
 namespace Theme
 def dark : Theme := {}
@@ -164,6 +169,9 @@ def dark16 : Theme where
   abbrevFg := Color.std 4
   progress := { fg := Color.std 3 }
   lens := Theme.lens16
+  borderActive := { fg := Color.blue }  -- WP3-U9 (`ThemeSpec.extras16`)
+  commandBar := { reverse := true }
+  accent := { fg := Color.blue }
 /-- WP3-U1: the GUI's Dark+ chrome (sidebar `#252526`, editor `#1E1E1E`, tabs `#1E1E1E` active /
 `#2D2D2D` inactive, borders `#474747`, accent `#3794FF`); `IdeilGui.run` uses it. -/
 def gui : Theme := { dark with

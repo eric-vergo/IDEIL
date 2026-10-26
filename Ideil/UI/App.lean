@@ -6,6 +6,7 @@ import Ideil.Rt.IO
 import Ideil.Rt.Pty
 import Ideil.Project.Tree
 import Ideil.Project.ThemeFile
+import Ideil.Project.Config
 
 /-!
 # Main loop
@@ -363,6 +364,8 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     let t ← IO.asTask do
       return Event.app (.themeSaved (← Ideil.Project.ThemeFile.save sp))
     sh := { sh with jobs := sh.jobs.push t }
+  -- WP3-U9: the UI config, written at once (small; the save before a quit must land)
+  | .io (.saveConfig c) => sh := pushEvent sh (.app (.configSaved (← Ideil.Project.Config.save c)))
   -- WP3-T3: the terminal panel's shell
   | .io (.spawnShell id cwd cols rows) =>
     let (sh', old) ← closeTerminal sh
@@ -529,7 +532,8 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
     recent ← Ideil.Project.Tree.addRecent recent (FileTree.absOf cwd d.doc.path)
   let (themeStart?, themeCustom?) ← Ideil.Project.ThemeFile.load  -- WP3-U10a: IDEIL_THEME / theme.conf
   let errorLens := (← IO.getEnv "IDEIL_ERROR_LENS") != some "off"  -- WP3-U4
-  return ({ docs, cols, rows, message, tree := FileTree.ofRoot root cwd, recent, themeStart?, themeCustom?, errorLens } : State).ensureVisible.initTheme {}
+  return ({ docs, cols, rows, message, tree := FileTree.ofRoot root cwd, recent, themeStart?, themeCustom?, errorLens } : State).withConfig (← Ideil.Project.Config.load)  -- WP3-U9
+    |>.ensureVisible.initTheme {}
 
 /-- Run the editor on `paths` (one tab each) until the user quits. -/
 def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String := "") : IO UInt32 := do
@@ -540,6 +544,7 @@ def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String
   let caps ← Ansi.Caps.detect
   let (cols, rows) ← termSize
   let st ← initialState paths startMsg cols rows
+  let st := st.withBar (← IO.getEnv "IDEIL_COMMAND_BAR") (← IO.getEnv "IDEIL_CHROME")  -- WP3-U9
   -- P3: hand-picked token colours on a 16-colour terminal (quantised Dark+ is mostly grey);
   -- WP3-U10a: the start theme (`IDEIL_THEME`, theme.conf) quantised for `caps`
   let st := st.initTheme caps

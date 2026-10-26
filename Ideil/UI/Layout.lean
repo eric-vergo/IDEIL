@@ -61,10 +61,17 @@ structure LayoutPrefs where
   infoWidth : Nat := 40
   /-- `none`: the build panel's own rule (a third of the rows, at most 10). -/
   panelRows : Option Nat := none
+  /-- WP3-U9: the command bar on the top row (GUI on; the terminal with `IDEIL_CHROME=on`). -/
+  commandBar : Bool := false
+  /-- WP3-U9: the bar is dropped in windows narrower than this (the terminal's 100). -/
+  commandBarMinCols : Nat := 0
 deriving Repr, BEq, Inhabited
 
 structure Layout where
   tooSmall : Bool := false
+  /-- WP3-U9: the command bar (row 0, full width; `h = 0` when off). Every other pane is one
+  row lower when it is shown. -/
+  commandBar : Rect := {}
   /-- `w = 0` when hidden; includes its right border column. -/
   sidebar : Rect := {}
   /-- `h = 0` when hidden (one document). -/
@@ -88,6 +95,8 @@ inductive Region
   | panelHeader | panel | message | status
   /-- P4: the find bar. -/
   | findBar
+  /-- WP3-U9: the command bar. -/
+  | commandBar
 deriving Repr, BEq, Inhabited
 
 namespace Layout
@@ -138,7 +147,7 @@ def panelHeight (p : LayoutPrefs) (b : BuildPanel) (rows : Nat) : Nat :=
 /-- `findRows` (P4): rows of the find bar (0 closed, 1, or 2 with the replace row); it takes
 the rows right above the message line, and is dropped when the editor would keep fewer than
 2 rows. -/
-def compute (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (findRows : Nat := 0)
+def computeBase (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (findRows : Nat := 0)
     (lineCount : Nat := 0) : Layout :=
   let gutterCols := gutterColsFor lineCount  -- F1b (QA5-14)
   if rows < 3 || cols < gutterCols + 2 then { tooSmall := true } else
@@ -162,10 +171,50 @@ def compute (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (findR
     message := ⟨0, rows - 2, cols, 1⟩
     status := ⟨0, rows - 1, cols, 1⟩ }
 
+/-- WP3-U9: `r` one row lower. -/
+def _root_.Ideil.UI.Rect.down (r : Rect) : Rect := { r with y := r.y + 1 }
+
+/-- WP3-U9: whether the command bar is shown (it needs 8 rows and `commandBarMinCols`). -/
+def barShown (p : LayoutPrefs) (cols rows : Nat) : Bool :=
+  p.commandBar && cols ≥ p.commandBarMinCols && rows ≥ 8
+
+/-- `computeBase`, and (WP3-U9) with the command bar shown: the bar on row 0 and every other
+rectangle of the `rows - 1` layout one row lower. -/
+def compute (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (findRows : Nat := 0)
+    (lineCount : Nat := 0) : Layout :=
+  if !barShown p cols rows then computeBase p cols rows docCount b findRows lineCount else
+  let l := computeBase p cols (rows - 1) docCount b findRows lineCount
+  if l.tooSmall then l else
+  { l with
+    commandBar := ⟨0, 0, cols, 1⟩
+    sidebar := Rect.down l.sidebar
+    tabBar := Rect.down l.tabBar
+    gutter := Rect.down l.gutter
+    text := Rect.down l.text
+    infoview := Rect.down l.infoview
+    panel := Rect.down l.panel
+    find := Rect.down l.find
+    message := Rect.down l.message
+    status := Rect.down l.status }
+
+/-- WP3-U9: the GUI's wide border hits: the sidebar's border from two cells left of it to one
+cell right, the infoview's from one cell left to one right (rows of the pane only). -/
+def wideBorder? (l : Layout) (col row : Nat) : Option Region :=
+  let s := l.sidebar
+  let i := l.infoview
+  if !s.isEmpty && s.y ≤ row && row < s.y + s.h && s.x + s.w ≤ col + 2 && col ≤ s.x + s.w then
+    some .sidebarBorder
+  else if !i.isEmpty && i.y ≤ row && row < i.y + i.h && i.x ≤ col + 1 && col ≤ i.x + 1 then
+    some .infoBorder
+  else none
+
 /-- The region under a screen cell. Borders are the sidebar's last column, the infoview's first
-column and the panel's first row. -/
-def hit (l : Layout) (col row : Nat) : Option Region :=
+column and the panel's first row; with `wide` (the GUI's pointer and presses, WP3-U9) the
+borders take ±1 cell more (`wideBorder?`). -/
+def hit (l : Layout) (col row : Nat) (wide : Bool := false) : Option Region :=
   if l.tooSmall then none
+  else if l.commandBar.contains col row then some .commandBar
+  else if let some r := (if wide then l.wideBorder? col row else none) then some r
   else if l.status.contains col row then some .status
   else if l.message.contains col row then some .message
   else if l.find.contains col row then some .findBar
@@ -178,6 +227,37 @@ def hit (l : Layout) (col row : Nat) : Option Region :=
   else if l.tabBar.contains col row then some .tabBar
   else if l.gutter.contains col row then some .gutter
   else if l.text.contains col row then some .text
+  else none
+
+/-! WP3-U9: the command bar's parts. Row 0: ` ◀ ▶` on the left, the centre box (width
+`min 60 (cols / 2)`, centred), the layout glyphs `▯ ▭ ▯` (sidebar, panel, infoview) at
+`cols - 6`, `cols - 4`, `cols - 2`. -/
+
+inductive BarHit | back | forward | centre | sidebar | panel | infoview
+deriving Repr, BEq, Inhabited
+
+/-- The centre box of the command bar (empty when the bar is off). -/
+def barBox (l : Layout) : Rect :=
+  let r := l.commandBar
+  if r.isEmpty then {} else
+  let w := min 60 (r.w / 2)
+  ⟨r.x + (r.w - w) / 2, r.y, w, 1⟩
+
+/-- Columns of the bar's glyphs: back, forward, sidebar, panel, infoview. -/
+def barCols (l : Layout) : Nat × Nat × Nat × Nat × Nat :=
+  let w := l.commandBar.w
+  (1, 3, w - min w 6, w - min w 4, w - min w 2)
+
+/-- The bar's part under a cell (the arrows and glyphs take a cell on each side). -/
+def barHit? (l : Layout) (col row : Nat) : Option BarHit :=
+  if !l.commandBar.contains col row then none else
+  let (_, _, cs, cp, ci) := l.barCols
+  if col ≤ 2 then some .back
+  else if col ≤ 4 then some .forward
+  else if l.barBox.contains col row then some .centre
+  else if cs ≤ col + 1 && col ≤ cs then some .sidebar
+  else if cp ≤ col + 1 && col ≤ cp then some .panel
+  else if ci ≤ col + 1 then some .infoview
   else none
 
 end Layout
