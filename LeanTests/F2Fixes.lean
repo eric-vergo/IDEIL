@@ -152,6 +152,19 @@ def run (check : Check) : IO Unit := do
     (has ro "(symbols unavailable)" && has ext "(symbols unavailable)" && has roBase "(no symbols yet)") s!"{has ro "(symbols unavailable)"} {has ext "(symbols unavailable)"} {has roBase "(no symbols yet)"} {has roBase "OUTLINE"}"
   check "no [ Restart File ] on a read-only tab (QA6-218)"
     (!has ro "[ Restart File ]" && has roBase "[ Restart File ]") ""
+  -- QA6-220: the selected infoview row has one background (spans keep their fg)
+  let th := Theme.gui
+  let sp : UISpan := { start := 0, stop := 12, kind := "const", name? := some "rokickiDigit" }
+  let hy : UIHyp := { names := #["h"], type := "rokickiDigit k = 1", typeSpans := #[#[sp]] }
+  let g : UIGoal := { hyps := #[hy], type := "True", goalPrefix := "⊢ " }
+  let ist0 : Infoview.InfoviewState := { goals := { goals := #[g] }, focused := true }
+  let plain := ist0.render th 60
+  let hrow := ((List.range plain.size).find? fun i =>
+    (String.ofList ((plain.getD i #[]).toList.map (·.ch))).contains 'D').getD 0
+  let rows := { ist0 with sel := hrow }.render th 60
+  let bgs := ((rows.getD hrow #[]).toList.map (·.style.bg)).eraseDups
+  check "selected infoview row: one background (QA6-220)"
+    (hrow > 0 && bgs == [th.selection.bg]) s!"row {hrow}: {bgs.length} bgs"
   -- QA6-206: the dead key Alt-` leaves pending is undone on the next character
   let ag : Event := .key (.char '`') { alt := true }
   let ch (c : Char) : Event := .key (.char c) {}

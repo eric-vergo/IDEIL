@@ -497,7 +497,7 @@ def spanAtCell? (st : InfoviewState) (width i c : Nat) : Option (Nat × Nat × S
 
 /-- Pure. One `Array Cell` per row, each exactly `width` cells (wrapped with `wrapLine`,
 continuation indent 4). Row 0 is the title. Callers clip with `scroll`. The selected row is
-drawn reversed while the pane has the focus; E2b: the span under the span cursor is drawn in
+drawn in the selection colour while the pane has the focus (F-2: one background); E2b: the span under the span cursor is drawn in
 `popupSel` (underlined, not reversed when `popupSel` is the reverse video). -/
 def render (st : InfoviewState) (theme : Theme) (width : Nat) : Array (Array Cell) :=
   let b := buildAll st theme width
@@ -508,10 +508,16 @@ def render (st : InfoviewState) (theme : Theme) (width : Nat) : Array (Array Cel
       let ps := theme.popupSel
       { c with style := if ps.reverse then { c.style with underline := true, bold := true }
                         else { ps with underline := true } }
+    -- F-2 (QA6-220): one selection background across the row; coloured spans keep their fg
+    -- (a reverse-video selection reverses the default colours, not each span's)
+    let selCell (c : Cell) : Cell :=
+      let sel := theme.selection
+      if sel.reverse then { c with style := { c.style with fg := .default, bg := .default, reverse := true } }
+      else { c with style := { c.style with bg := sel.bg, reverse := false } }
     rows.modify st.sel fun r => (r.zipIdx.map fun (c, x) =>
       match span? with
-      | some (c0, c1, _) => if c0 ≤ x && x < c1 then hl c else { c with style := { c.style with reverse := true } }
-      | none => { c with style := { c.style with reverse := true } })
+      | some (c0, c1, _) => if c0 ≤ x && x < c1 then hl c else selCell c
+      | none => selCell c)
   else rows
 
 /-- Which rows are toggles (same row indexing as `render`), for Enter/click. -/

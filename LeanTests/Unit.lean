@@ -2536,7 +2536,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   let rR := sR.render th 40
   let c := (colOf rR 3 "Nat").getD 0
   let hlOk := (rowCells rR 3)[c]!.style.underline && !(rowCells rR 3)[c]!.style.reverse &&
-    (rowCells rR 3)[1]!.style.reverse
+    ((rowCells rR 3)[1]!.style.reverse || (rowCells rR 3)[1]!.style.bg == th.selection.bg)  -- F-2 (QA6-220)
   chk r "E2b the selected span is highlighted (underlined, not reversed)" (c > 0 && hlOk)
   chk r "E2b Right again stays on the last span" ((sR.update .right 40 20).spanSel == some 0)
   chk r "E2b Left clears the span cursor" ((sR.update .left 40 20).spanSel == none)
