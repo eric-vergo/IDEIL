@@ -4,6 +4,7 @@ import IdeilGui.Keys
 import IdeilGui.Loop
 import IdeilGui.Mouse
 import LeanTests.GuiFeatures
+import LeanTests.FAFixes
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -312,6 +313,8 @@ def main : IO UInt32 := do
   -- P7 end
   -- WP2-P8: GUI layer checks (LeanTests/GuiFeatures.lean)
   GuiFeatures.run (fun n ok d => check r n ok d)
+  -- F-A: QA6-A fix pass (LeanTests/FAFixes.lean)
+  FAFixes.run (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

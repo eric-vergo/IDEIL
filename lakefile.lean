@@ -144,20 +144,35 @@ target ideil_gui_win_o pkg : System.FilePath := do
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString,
     "-I", (← raylibPrefix) ++ "/include"] "cc"
 
+/-- GLFW char/key hooks (F-A: QA6-A04 16-char queue, QA6-A08 raylib's F12 screen capture). -/
+target ideil_gui_keys_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_keys.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_keys.c"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString,
+    "-I", (← raylibPrefix) ++ "/include"] "cc"
+
 lean_exe «ideil-gui» where
   root := `IdeilGui.Main
   supportInterpreter := true
-  moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o, ideil_gui_font_o, ideil_gui_win_o]
-  -- `-e`: start at the trampoline in c/ideil_gui_main.c (see docs/decisions/WP-14-main-thread.md)
+  moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o, ideil_gui_font_o, ideil_gui_win_o,
+    ideil_gui_keys_o]
+  -- `-e`: start at the trampoline in c/ideil_gui_main.c (see docs/decisions/WP-14-main-thread.md).
+  -- F-A: raylib is linked statically (`libraylib.a`, with the GLFW it bundles) so that
+  -- c/ideil_gui_keys.c can call GLFW's public API, which Homebrew's dylib does not export.
   moreLinkArgs := run_io do
     let rl ← raylibPrefix
-    return #["-L" ++ rl ++ "/lib", "-lraylib", "-Wl,-rpath," ++ rl ++ "/lib",
-      "-Wl,-e,_ideil_gui_entry"]
+    -- Lean's bundled clang/lld has no macOS SDK search path for frameworks: ask xcrun.
+    let sdk := (← IO.Process.output { cmd := "xcrun", args := #["--show-sdk-path"] }).stdout.trimAscii.toString
+    return #[rl ++ "/lib/libraylib.a", "-F" ++ sdk ++ "/System/Library/Frameworks", "-L" ++ sdk ++ "/usr/lib",
+      "-framework", "Cocoa", "-framework", "IOKit",
+      "-framework", "OpenGL", "-framework", "CoreVideo", "-framework", "QuartzCore",
+      "-framework", "CoreGraphics", "-framework", "CoreServices", "-framework", "Foundation",
+      "-framework", "AppKit", "-lobjc", "-Wl,-e,_ideil_gui_entry"]
 
 /-- WP2-P8 GUI layer checks imported by `LeanTests.Gui` (`LeanTests` has no library of its
 own; this one makes Lake build the module for the test). -/
 lean_lib GuiFeatures where
-  roots := #[`LeanTests.GuiFeatures]
+  roots := #[`LeanTests.GuiFeatures, `LeanTests.FAFixes]
 
 /-- Stub-backend renderer, key-map and loop tests (no raylib). -/
 lean_exe «ideil-gui-test» where

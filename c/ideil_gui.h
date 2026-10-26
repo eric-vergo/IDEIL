@@ -22,5 +22,8 @@ void ideil_gui_load_font(const char *path, int size);
 Font *ideil_gui_font_for(int cp);
 void ideil_gui_unload_fonts(void);
 void ideil_gui_draw_cp(int cp, float x, float y, Color c);
+/* c/ideil_gui_keys.c (F-A): GLFW char/key hooks, drained by ideil_gui_poll. */
+int ideil_gui_hook_keys(void);
+lean_object *ideil_gui_drain_keys(lean_object *a, uint32_t mods);
 #endif
 #endif
