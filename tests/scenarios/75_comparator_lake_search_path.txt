@@ -1,0 +1,19 @@
+# F-3 (QA6-302): a Comparator pair in a Lake package, the supervised engine. The Challenge imports
+# nothing of the package, the Solution imports its library `Cmp`. Opening the Challenge first used
+# to give the worker only the Challenge's search path, so the Solution (opened next, by the audit)
+# failed `unknown module prefix 'Cmp'` and the audit compared nothing. Now the worker always has
+# the package's own `.lake/build/lib/lean`.
+unenv IDEIL_ENGINE
+timeout 120
+run mkdir -p cmp/Comparator && printf 'name = "cmp"\ndefaultTargets = ["Cmp"]\n\n[[lean_lib]]\nname = "Cmp"\n' >cmp/lakefile.toml && cp $ROOT/tests/fixtures/lakeproj/lean-toolchain cmp/ && printf 'def cmpHelper : Nat := 1\n' >cmp/Cmp.lean
+run cp $ROOT/tests/engine/fixtures/comparator/Challenge.lean cmp/Comparator/ && (printf 'import Cmp\n'; sed 's/^  sorry$/  rw [double_eq]; omega/' $ROOT/tests/engine/fixtures/comparator/Solution.lean) >cmp/Comparator/Solution.lean
+run cd cmp && lake build >/dev/null 2>&1
+open $TMP/cmp/Comparator/Challenge.lean 120x40
+key F1
+type comparator audit
+expect Comparator: Audit Challenge vs Solution
+key Enter
+expect ✓ Solution matches: 3 declarations, 0 sorry
+expect Challenge\.lean ⇄ Solution\.lean
+expect_not unknown module prefix
+shot comparator_lake_search_path

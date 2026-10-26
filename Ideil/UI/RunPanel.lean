@@ -222,6 +222,15 @@ position from the cursor, wrapping; the message reads `error 2/5: …`. A file w
 diagnostics falls back to the next build error (other files' build errors stay reachable,
 also through the Problems tab). -/
 def diagNav (s : State) (fwd : Bool) : State × Array Cmd :=
+  -- F-3 (QA6-308): in a diff tab F8 / Shift-F8 go to the next / previous change
+  match s.cur.kind.diff? with
+  | some d =>
+    match d.changeFrom? s.buf.cur.line fwd with
+    | none => ({ s with message := "No differences" }, #[])
+    | some (i, row) =>
+      let s := { s.setCursorAt ⟨row, 0⟩ with centerJump := true }
+      ({ s with message := s!"Change {i + 1}/{d.changeStarts.size}" }, #[])
+  | none =>
   let ds := (s.diagnostics.zipIdx.qsort fun (a, i) (b, j) =>
     decide (a.start < b.start) || (a.start == b.start && i < j)).map (·.1)
   let n := ds.size
@@ -252,7 +261,7 @@ def panelListSize (s : State) : Nat :=
   match s.panel.tab with
   | .problems => s.problems.size
   | .references => s.panel.refs.size
-  | .search => s.panel.search.hits.size  -- WP3-U5
+  | .search => s.panel.search.hits.size + (if s.panel.search.truncated then 1 else 0)  -- WP3-U5; F-3: the truncation row
   | .audit => s.panel.auditRows.size  -- WP3-U7
   | .build | .terminal => 0
 

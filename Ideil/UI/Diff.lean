@@ -53,6 +53,22 @@ def bufferLines (d : DiffData) : Array String :=
 /-- Rows that differ. -/
 def changedRows (d : DiffData) : Nat := (d.rows.filter (·.kind != .equal)).size
 
+/-- F-3 (QA6-308): the first row of every run of differing rows (a "change"). -/
+def changeStarts (d : DiffData) : Array Nat := Id.run do
+  let mut out := #[]
+  for i in [0:d.rows.size] do
+    if d.rows[i]!.kind != .equal && (i == 0 || d.rows[i - 1]!.kind == .equal) then out := out.push i
+  return out
+
+/-- F-3 (QA6-308): the change F8 (`fwd`) / Shift-F8 goes to from row `cur`, wrapping:
+`(index, row)`; `none` without changes. -/
+def changeFrom? (d : DiffData) (cur : Nat) (fwd : Bool) : Option (Nat × Nat) :=
+  let cs := d.changeStarts
+  if cs.isEmpty then none else
+  let i := if fwd then (cs.findIdx? (· > cur)).getD 0
+    else ((cs.zipIdx.filter (·.1 < cur)).back?.map (·.2)).getD (cs.size - 1)
+  some (i, cs[i]!)
+
 end DiffData
 
 def DocKind.isDiff : DocKind → Bool
@@ -198,6 +214,11 @@ structure ComparatorRun where
   openAsked : Bool := false
   /-- No engine can list declarations: open the diff only, with this message. -/
   diffOnly? : Option String := none
+  /-- F-3 (QA6-301): the file the audit is waiting for and `nowMs` when the wait began (tab
+  switch or first ask); waiting for an idle engine and an answer is capped at `waitCapMs`. -/
+  waitFrom? : Option (System.FilePath × Nat) := none
+  /-- F-3: the pair files this audit opened (`Cmd.openFile`), each asked for once. -/
+  openedFor : Array System.FilePath := #[]
 deriving Repr, BEq, Inhabited
 
 /-- WP3-U7: an audit answer kept per file and text version (`hash` of the buffer lines). -/
@@ -205,6 +226,30 @@ structure AuditCacheEntry where
   path : System.FilePath
   version : UInt64
   decls : Array UIAuditDecl
+  /-- F-3 (QA6-301): the engine answered with the file fully elaborated (`false`: nothing came
+  within the wait cap; such an entry only finishes the audit that made it). -/
+  ready : Bool := true
+  /-- F-3 (QA6-301): error diagnostics of the file when the answer came. -/
+  errors : Nat := 0
 deriving Repr, BEq, Inhabited
+
+namespace Comparator
+
+/-- F-3 (QA6-301): how long the audit waits per file for an idle engine and an answer. -/
+def waitCapMs : Nat := 60000
+
+/-- F-3 (QA6-301): why the two answers cannot give a verdict (`none`: compare them). A ✓
+needs a non-empty Challenge and a Solution that elaborated without errors. -/
+def incomplete? (chal sol : AuditCacheEntry) : Option String :=
+  if !chal.ready then some "engine answered nothing for Challenge.lean (still elaborating?)"
+  else if chal.decls.isEmpty then some "Challenge.lean has no declarations"
+  else if !sol.ready then some "engine answered nothing for Solution.lean (still elaborating?)"
+  else if sol.errors > 0 then some s!"Solution.lean has errors: {sol.errors}"
+  else none
+
+/-- F-3: the verdict of an audit that could not compare. -/
+def incompleteVerdict (why : String) : String := s!"✗ Audit incomplete: {why}"
+
+end Comparator
 
 end Ideil.UI

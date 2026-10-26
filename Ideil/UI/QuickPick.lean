@@ -99,6 +99,9 @@ structure QuickPickState where
   gui : Bool := false
   /-- WP3-U10a: a title in place of the mode's (the Color Theme list). -/
   titleOverride? : Option String := none
+  /-- F-3 (QA6-304): a Lean abbreviation is pending in the query: the codepoint index of its
+  `\` (the editor's `Ideil.Edit.Abbrev` rules; the query cursor is always at the end). -/
+  abbrevAt? : Option Nat := none
 deriving Repr, BEq, Inhabited
 
 namespace QuickPick

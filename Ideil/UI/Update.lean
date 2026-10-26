@@ -86,7 +86,7 @@ def quickPickAccept (s : State) (q : QuickPickState) : State × Array Cmd :=
 /-- Keys while a quick pick is open: typing filters (and switches mode on Ctrl-P's `>`, `@`,
 `:` prefixes), Up/Down/PgUp/PgDn select, Enter accepts, Esc closes (restoring a go-to-line
 preview), F1 toggles the palette, Ctrl-Q still quits. Other keys are ignored. -/
-def quickPickKey (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State × Array Cmd :=
+def quickPickKeyPlain (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State × Array Cmd :=
   let rows := q.itemRows s.rows
   let put (q : QuickPickState) : State × Array Cmd := ({ s with overlay := some (.quickPick q) }, #[])
   let edit (query : String) : State × Array Cmd :=
@@ -115,7 +115,49 @@ def quickPickKey (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State �
     if q.effMode == .commands && !q.quickOpen then (s, #[]) else (s.openQuickPick .commands, #[])
   | .ctrl 'q' => Command.quit.run { s.restorePreview q with overlay := none }
   | .fn 5 => s.quickOpenRescan q  -- P6
+  -- F-3 (QA6-304): Ctrl-V / Cmd-V pastes the platform clipboard (it comes back as `.paste`)
+  | .ctrl 'v' => (s, #[.requestPaste])
   | _ => (s, #[])
+
+/-- `quickPickKeyPlain` plus F-3 (QA6-304): Lean abbreviations in the query with the editor's
+rules (`Ideil.Edit.Abbrev.step`: `\R` then Space / Tab / Enter → `ℝ`, eager `\alpha` → `α`,
+Backspace shrinks, Esc drops the pending `\`). -/
+def quickPickKey (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State × Array Cmd :=
+  let put (q : QuickPickState) : State × Array Cmd :=
+    ({ s.previewLine q with overlay := some (.quickPick q) }, #[])
+  let setQuery (query : String) (at? : Option Nat) : QuickPickState :=
+    { q with query, selectAll := false, abbrevAt? := at? }.refresh
+  let plain (k : Key) :=
+    let q0 := { q with abbrevAt? := none }
+    { s with overlay := some (.quickPick q0) }.quickPickKeyPlain q0 k m
+  let cs := q.query.toList
+  match (if s.abbrevEnabled && !m.alt && !m.ctrl then q.abbrevAt? else none) with
+  | none =>
+    if s.abbrevEnabled && !m.alt && !m.ctrl && k == .char '\\' then
+      let base := if q.selectAll then "" else q.query
+      put (setQuery (base.push '\\') (some base.length))
+    else
+      let (s', c) := s.quickPickKeyPlain q k m
+      -- a plain edit ends any pending abbreviation
+      let s' := match s'.overlay with
+        | some (.quickPick q') => { s' with overlay := some (.quickPick { q' with abbrevAt? := none }) }
+        | _ => s'
+      (s', c)
+  | some i =>
+    if i ≥ cs.length || cs[i]! != '\\' then plain k else
+    let p : Ideil.Edit.Abbrev.Pending := { start := ⟨0, i⟩, len := cs.length - i }
+    match Ideil.Edit.Abbrev.step p (String.ofList (cs.drop (i + 1))) k with
+    | .keep _ =>
+      match k with
+      | .char c => put (setQuery (q.query.push c) (some i))
+      | .backspace => put (setQuery (String.ofList cs.dropLast) (some i))
+      | _ => plain k
+    | .replace v _ thenInsert =>
+      let q' := setQuery (String.ofList (cs.take i) ++ v) none
+      match thenInsert with
+      | some k' => s.quickPickKeyPlain q' k' m
+      | none => put q'
+    | .cancel k' => plain k'
 
 /-- Name of a key for messages (`Ctrl-K x is not bound`). -/
 def keyName : Key → String
@@ -242,6 +284,14 @@ def menuCommand (s : State) (c : Command) : State × Array Cmd :=
   match s.mode, c with
   | .confirmQuit, .quit => (s, #[Cmd.quit])
   | .confirmClose i, .closeTab => let (s, c) := s.closeTabNow i; ({ s with message := "" }, c)
+  -- F-3 (QA6-304): Edit ▸ Paste (Cmd-V's menu item) pastes into an open quick pick's query
+  | .normal, .paste =>
+    match s.overlay with
+    | some (.quickPick _) => (s, #[.requestPaste])
+    | _ => let s := { s with mode := .normal, overlay := none, chord? := none, hover? := none,
+                             completion? := none, message := "", centerJump := false }
+           let (s', cmds) := c.run s
+           (s'.normalizeFocus.findRefresh.ensureVisible.dropStaleAbbrev, cmds)
   | _, _ =>
   let s := { s with mode := .normal, overlay := none, chord? := none, hover? := none,
                     completion? := none, message := "", centerJump := false }

@@ -45,6 +45,8 @@ first `import` line and waits for idle, printing
 `--watch N FILE [--then FILE2]` (F-2 watchdog test) opens FILE, waits for idle (at most the
 timeout, then goes on), replaces the text by FILE2's if given, and prints every 250 ms for N
 seconds `t=<ms> pid=<worker pid> busy=<bool> cpu=<worker CPU ms> note=<one-shot note or ->`.
+`--then FILE2` with any other query (F-3) opens FILE, waits for idle, opens FILE2 in the same
+engine (as a tab switch does) and answers the query for FILE2.
 `--kernel-check` elaborates with `debug.skipKernelTC` and replays every command
 through lean4lean; it prints the outcome and exits 0 (accepted) or 1.
 
@@ -515,6 +517,18 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
     IO.eprintln s!"engine timeout after {a.timeoutMs} ms"
     eng.shutdown
     return 2
+  -- F-3 (QA6-302): `--then FILE2` without `--watch` opens FILE2 next in the same engine (a tab
+  -- switch: the supervised engine respawns its worker with the search path computed for FILE)
+  -- and every query below is about FILE2
+  let file ← match a.then?, a.watch? with
+    | some f2, none => do
+      eng.openDoc f2 (← IO.FS.readFile f2)
+      unless ← eng.waitIdle a.timeoutMs do
+        IO.eprintln s!"engine timeout after {a.timeoutMs} ms (second file)"
+        eng.shutdown
+        return 2
+      pure f2
+    | _, _ => pure file
   if let some n := a.headerCycles? then return ← headerCycles eng a n text
   if a.scenario then
     let ok ← scenario eng a text

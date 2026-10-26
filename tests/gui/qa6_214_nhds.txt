@@ -1,0 +1,9 @@
+# QA6-214 (F-3): Mathematical Script Capital N (U+1D4DD, Mathlib's nhds notation) and other
+# math alphanumerics are drawn, not a filled box. Run by scripts/gui-regress.sh on tests/fixtures/wide.lean.
+wait 1500
+key C-End
+key Enter
+type -- 𝓝 2 =ᶠ[𝓝 x] 𝔽 𝕜 𝒜 ℝ ⤢
+wait 800
+shot qa6_214_nhds.png
+quit

@@ -95,6 +95,9 @@ def enclosingSymbols (ss : Array UISymbol) (p : Pos) : Array UISymbol := Id.run 
 /-- The breadcrumb segments of the active document: the directories of its path relative to
 the workspace root, the file name, then the symbols around the cursor. -/
 def breadcrumbParts (s : State) : Array (String × Crumb) := Id.run do
+  -- F-3 (QA6-309): a diff tab's path is a pseudo path (`<right> ⇄ <left title>`): its one crumb
+  -- is the tab's title (`A.lean ⇄ B.lean`, left first)
+  if s.cur.kind.isDiff then return #[(s.doc.displayName, .file)]
   let path := s.doc.path
   let rel := if s.tree.root.toString.isEmpty then s.doc.displayName
     else FileTree.relTo s.tree.root (FileTree.absOf s.tree.cwd path)

@@ -30,14 +30,18 @@ shot scenario-66-search-rows
 # Down, Enter: a.lean line 2 (the open tab), the editor gets the keys
 key Down Enter
 expect_row -1 Ln 2, Col 4
-# Replace in Files from the palette: the replacement, then the confirmation
+# Replace in Files from the palette: the query (F-3: pre-filled with the last one), the
+# replacement, then the confirmation naming both
 key F1
 type replace in files
 expect Search: Replace in Files…
 key Enter
+expect Find in Files \(Enter searches, Esc cancels\)
+expect > needle
+key Enter
 expect Replace needle in files with
 type pin<Enter>
-expect Replace 6 matches in 3 files\? \(Enter confirms, Esc cancels\)
+expect Replace "needle" → "pin": 6 matches in 3 files\?
 key Enter
 expect Replaced 6 matches in 3 files
 expect \[Search \(0\)\]

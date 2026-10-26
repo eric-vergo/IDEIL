@@ -170,10 +170,17 @@ def drawSearch (scr : Screen) (p : PanelState) (rc : Rect) (th : Theme) : Screen
       else s!" No results for {st.query}"
     return scr.putStr (rc.y + 1) rc.x msg th.dim rc.w
   let n := st.hits.size
+  -- F-3 (QA6-310): a capped search ends with a row that says so
+  let rows := n + (if st.truncated then 1 else 0)
   let sel := p.searchSel
-  let sc := min p.searchScroll (n - min body n)
+  let sc := min p.searchScroll (rows - min body rows)
   for i in [0:body] do
     let k := sc + i
+    if k == n && st.truncated then
+      let y := rc.y + 1 + i
+      let st0 : Style := if k == sel then th.panelSel else th.dim
+      if k == sel then scr := scr.fill y rc.x rc.w { ch := ' ', style := st0 }
+      scr := scr.putStr y (rc.x + 1) (ellipsize s!"… {n}+ matches, search truncated (refine the query)" (rc.w - 1)) st0 (rc.w - 1)
     if h : k < n then
       let (text, a, z) := Search.row st.root st.hits[k]
       let y := rc.y + 1 + i

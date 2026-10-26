@@ -18,6 +18,11 @@ import Ideil.Rt.IO
    dependency library directories, built or not).
 3. Always, for go-to-definition (WP-E2): `lake env printenv LEAN_SRC_PATH`
    (`SetupResult.srcPath`), cached together with the rest.
+4. F-3 (QA6-302): `setup-file` only lists the roots of *this file's* imports, so a file that
+   imports only Mathlib gave a worker without the project's own `.lake/build/lib/lean`, and the
+   project's next file (`import RokickiConstant`) failed `unknown module prefix` in that worker.
+   The workspace's library directories are appended (`projectLibDirs`: the root's and every
+   `lake-manifest.json` package's `.lake/build/lib/lean` that exists), whichever file came first.
 
 Results are cached per (workspace root, file) together with the mtimes of the lakefile
 and `lake-manifest.json`; a changed config re-runs Lake. Every subprocess has a
@@ -108,6 +113,40 @@ def printenvSrcPath (ws : Workspace) (lake : System.FilePath) (timeoutMs : Nat) 
   let ps := (out.trimAscii.toString.splitOn System.SearchPath.separator.toString).filter (!·.isEmpty)
   return ps.toArray.map (·: String → System.FilePath)
 
+/-- F-3 (QA6-302): the package directories of `lake-manifest.json` (`packagesDir`/name for a
+remote package, plus its `subDir`; `dir` for a path package), relative to the workspace `root`. -/
+def manifestPackageDirs (root : System.FilePath) (manifest : String) : Array System.FilePath :=
+  match Json.parse manifest with
+  | .error _ => #[]
+  | .ok j =>
+    let pkgDir : System.FilePath := match j.getObjValAs? String "packagesDir" with
+      | .ok d => d | .error _ => ".lake/packages"
+    let abs (p : System.FilePath) : System.FilePath := if p.isAbsolute then p else root / p
+    match j.getObjVal? "packages" with
+    | .ok (.arr ps) => ps.filterMap fun p =>
+      let name := (p.getObjValAs? String "name").toOption
+      match (p.getObjValAs? String "type").toOption, name with
+      | some "path", _ => (p.getObjValAs? String "dir").toOption.map fun d => abs d
+      | _, some n =>
+        let base := abs (pkgDir / n)
+        some (match (p.getObjValAs? String "subDir").toOption with
+          | some sd => base / sd
+          | none => base)
+      | _, none => none
+    | _ => #[]
+
+/-- F-3 (QA6-302): `<root>/.lake/build/lib/lean` and every manifest package's
+`.lake/build/lib/lean`, those that exist. -/
+def projectLibDirs (ws : Workspace) : IO (Array System.FilePath) := do
+  let manifest ← try Ideil.Rt.IO.readFile ws.manifest catch _ => pure ""
+  let lib (d : System.FilePath) : System.FilePath := d / ".lake" / "build" / "lib" / "lean"
+  let cands := #[lib ws.root] ++ (manifestPackageDirs ws.root manifest).map lib
+  cands.filterM fun d => Ideil.Rt.IO.isDir d
+
+/-- `ps` followed by the entries of `extra` it does not contain yet. -/
+def appendNew (ps extra : Array System.FilePath) : Array System.FilePath :=
+  extra.foldl (init := ps) fun acc p => if acc.contains p then acc else acc.push p
+
 /-- `.olean` roots via `setup-file`, else `printenv LEAN_PATH`. -/
 def computeOleanPath (ws : Workspace) (lake file : System.FilePath) (timeoutMs : Nat) :
     IO SetupResult := do
@@ -133,7 +172,9 @@ def computeSearchPath (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat
     IO SetupResult := do
   let lake := (← binDir (some ws)) / "lake"
   let r ← computeOleanPath ws lake file timeoutMs
-  return { r with srcPath := ← printenvSrcPath ws lake timeoutMs }
+  -- F-3 (QA6-302): the whole project's libraries, not only this file's imports
+  let searchPath := appendNew r.searchPath (← projectLibDirs ws)
+  return { r with searchPath, srcPath := ← printenvSrcPath ws lake timeoutMs }
 
 private def mtime (p : System.FilePath) : IO (Option (Nat × Nat)) :=
   Ideil.Rt.IO.mtime? p
