@@ -21,7 +21,12 @@ void ideil_gui_replay_decos(float k);
 void ideil_gui_load_font(const char *path, int size);
 Font *ideil_gui_font_for(int cp);
 void ideil_gui_unload_fonts(void);
-void ideil_gui_draw_cp(int cp, float x, float y, Color c);
+void ideil_gui_draw_cp(int cp, float x, float y, Color c, int cells);
+Font ideil_gui_load_cps(const char *path, int size, const int *cps, int n);
+/* c/ideil_gui_glyphs.c (F-A, QA6-A01): fonts loaded on demand for code points no font has */
+Font *ideil_gui_dyn_for(int cp);
+int ideil_gui_dyn_reload(void);
+void ideil_gui_dyn_unload(void);
 /* c/ideil_gui_keys.c (F-A): GLFW char/key hooks, drained by ideil_gui_poll. */
 int ideil_gui_hook_keys(void);
 lean_object *ideil_gui_drain_keys(lean_object *a, uint32_t mods);

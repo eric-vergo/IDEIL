@@ -16,7 +16,7 @@ static const int RANGES[][2] = {{0x20, 0x7e}, {0xa0, 0xff}, {0x370, 0x3ff}, {0x2
   {0x2700, 0x27bf}, {0x27c0, 0x27ff}, {0x2980, 0x2aff}, {0x1d400, 0x1d7ff}};
 /* LoadFontEx with skyline packing (F1a, QA5-14): its row packing lets glyphs taller than the
  * size (●, ⦃, ∫) run into the next row, and their pixels show next to other glyphs. */
-static Font load(const char *path, int size, const int *cps, int n) {
+Font ideil_gui_load_cps(const char *path, int size, const int *cps, int n) {
   Font f = {0}; int sz = 0; unsigned char *d = LoadFileData(path, &sz);
   if (!d) return f;
   f.baseSize = size; f.glyphPadding = 4;
@@ -40,7 +40,7 @@ void ideil_gui_load_font(const char *path, int size) {
   for (int i = 0; i < 4 && g_nfonts < 3; i++) {
     if (paths[i][0] == 0 || !FileExists(paths[i])) continue;
     if (i == 1 && g_nfonts == 1) continue;  /* a user font replaces SF Mono */
-    Font f = load(paths[i], atlas, cps, n);
+    Font f = ideil_gui_load_cps(paths[i], atlas, cps, n);
     if (f.glyphCount == 0 || f.texture.id == 0) continue;
     SetTextureFilter(f.texture, TEXTURE_FILTER_BILINEAR); g_fonts[g_nfonts++] = f;
   }
@@ -52,21 +52,22 @@ void ideil_gui_load_font(const char *path, int size) {
 Font *ideil_gui_font_for(int cp) {
   for (int i = 0; i < g_nfonts; i++)
     if (g_fonts[i].glyphs[GetGlyphIndex(g_fonts[i], cp)].value == cp) return &g_fonts[i];
-  return &g_fonts[0];
+  Font *d = ideil_gui_dyn_for(cp); return d ? d : &g_fonts[0];  /* F-A: on-demand fonts */
 }
 /* Draw `cp` in the cell at (x, y): a glyph whose ink or advance is wider than the cell is drawn
  * smaller so it stays inside it (fallback fonts are not monospace), a narrower one is centred
  * (F1a, QA5-04/14). Main thread (inside the caller's MAIN block). */
-void ideil_gui_draw_cp(int cp, float x, float y, Color c) {
+void ideil_gui_draw_cp(int cp, float x, float y, Color c, int cells) {
   Font *f = ideil_gui_font_for(cp); int gi = GetGlyphIndex(*f, cp);
   float k = (float)g_fs / (f->baseSize > 0 ? f->baseSize : g_fs), adv = f->glyphs[gi].advanceX * k;
   float ink = (f->glyphs[gi].offsetX + f->recs[gi].width) * k, w = adv > ink ? adv : ink, fs = (float)g_fs;
-  if (w > g_cw) { fs = fs * g_cw / w; w = (float)g_cw; }
-  DrawTextCodepoint(*f, cp, (Vector2){x + (g_cw - w) / 2, y + (g_ch - fs) / 2}, fs, c);
+  float cw = (float)(g_cw * cells);
+  if (w > cw) { fs = fs * cw / w; w = cw; }
+  DrawTextCodepoint(*f, cp, (Vector2){x + (cw - w) / 2, y + (g_ch - fs) / 2}, fs, c);
 }
 void ideil_gui_unload_fonts(void) {
   for (int i = 0; i < g_nfonts; i++) if (g_fonts[i].texture.id != GetFontDefault().texture.id) UnloadFont(g_fonts[i]);
-  g_nfonts = 0;
+  g_nfonts = 0; ideil_gui_dyn_unload();
 }
 /* (cell width, line height) x100 in canvas pixels: "M" advance, 1.25 x the glyph height. */
 static lean_object *metrics(void) {
