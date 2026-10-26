@@ -40,7 +40,7 @@ inductive Req where
   | symbols
   | referencesAt (pos : Pos)
   | renameAt (pos : Pos) (newName : String)
-  /-- `spans` is accepted and ignored until E2a adds the parameter to `Engine`. -/
+  /-- `spans`: E2a's `Engine.goalsStructuredAt … (spans := true)`. -/
   | goalsStructuredAt (pos : Pos) (width : Nat) (spans : Bool)
   | declStatus
   -- E4b

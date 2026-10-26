@@ -111,8 +111,7 @@ def query (eng : Engine) : Req → IO Resp
   | .symbols => return .symbols (← eng.symbols)
   | .referencesAt pos => return .ranges (← eng.referencesAt pos)
   | .renameAt pos n => return .edits (← eng.renameAt pos n)
-  -- `spans` waits for E2a's `Engine.goalsStructuredAt … (spans : Bool)` parameter
-  | .goalsStructuredAt pos w _spans => return .structured (← eng.goalsStructuredAt pos w)
+  | .goalsStructuredAt pos w spans => return .structured (← eng.goalsStructuredAt pos w spans)
   | .declStatus => return .declStatus (← eng.declStatus)
   | .auditDecls => return .audit (← eng.auditDecls)
   | .kernelCheck => return .kernel (← eng.kernelCheck)

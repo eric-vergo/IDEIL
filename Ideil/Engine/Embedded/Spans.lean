@@ -1,0 +1,173 @@
+import Lean
+import Ideil.Engine.Types
+
+/-!
+# Embedded engine: tagged goal text (spans)
+
+`ppExprSpans e width` prints `e` like `(← ppExpr e).pretty width` (the same string, see
+`IDEIL_SPANS_CHECK`) and returns, per printed line, the `Span`s of that line, read off the
+delaborator's tags: `ppExprWithInfos` gives a tagged `Format` plus the `Elab.Info` of every tag,
+`TaggedText.prettyTagged` lays it out exactly like `Format.pretty` (both run `prettyM w 0`), and
+`flatten` walks the result with the stack of enclosing tags. docs/plan3/engine.md §3.1,
+docs/decisions/WP3-E2a-spans.md.
+-/
+
+namespace Ideil.Engine.Embedded
+
+open Lean Lean.Widget
+
+/-- Words that are `.keyword` when their innermost tag is not more specific (untagged text, or a
+tag whose expression is `.other`: a binder, `let`, a match, an application). -/
+def spanKeywords : Array String :=
+  #["fun", "λ", "↦", "let", "have", "show", "from", "match", "with", "do", "if", "then", "else",
+    "∀", "∃", "Type", "Sort", "Prop", "by", "at"]
+
+/-- What a tag says about the text directly inside it: its kind and, for an application with a
+constant head (which the delaborator does not tag separately unless `pp.tagAppFns`), that head,
+so identifier tokens directly inside (`Nat.succ` in `Nat.succ n`, `.x` in `p.x`) become
+`.const head`. -/
+structure TagKind where
+  kind : SpanKind := .other
+  head? : Option Name := none
+  deriving BEq, Repr, Inhabited
+
+def kindOfExpr (e : Expr) : SpanKind :=
+  match e.consumeMData with
+  | .const n _ => .const n
+  | .fvar _ => .local
+  | .sort _ => .sort
+  | .lit _ => .literal
+  | .mvar _ => .mvar
+  | e => if e.isAppOfArity ``OfNat.ofNat 3 && (e.getArg! 1).consumeMData.isRawNatLit then .literal
+    else .other
+
+/-- The kind of a delaborator tag's info (`none`: tag without info, `.other`). -/
+def kindOfInfo : Option Elab.Info → SpanKind
+  | some (.ofTermInfo ti) => kindOfExpr ti.expr
+  | some (.ofDelabTermInfo ti) => kindOfExpr ti.expr
+  | some (.ofFieldInfo fi) => .const fi.projName
+  | _ => .other
+
+def tagKindOfInfo (i? : Option Elab.Info) : TagKind :=
+  let kind := kindOfInfo i?
+  let expr? : Option Expr := match i? with
+    | some (.ofTermInfo ti) => some ti.expr
+    | some (.ofDelabTermInfo ti) => some ti.expr
+    | _ => none
+  let head? := match kind, expr? with
+    | .other, some e => e.consumeMData.getAppFn.consumeMData.constName?
+    | _, _ => none
+  { kind, head? }
+
+/-- Text pieces: `"\n"`, a run of blanks, a run of identifier characters (`isIdRest` or `.`),
+or any other single character. -/
+def spanTokens (s : String) : Array String := Id.run do
+  let cls (c : Char) : Nat := if c == '\n' then 0 else if c == ' ' || c == '\t' then 1
+    else if isIdRest c || c == '.' then 2 else 3
+  let mut out : Array String := #[]
+  let mut cur := ""
+  let mut curCls := 4
+  for c in s.toList do
+    let k := cls c
+    if k == curCls && (k == 1 || k == 2) then
+      cur := cur.push c
+    else
+      unless cur.isEmpty do out := out.push cur
+      cur := String.singleton c
+      curCls := k
+  unless cur.isEmpty do out := out.push cur
+  return out
+
+/-- The kind of a non-blank token whose innermost enclosing tag is `inner?`. -/
+def classifyToken (tok : String) (inner? : Option TagKind) : SpanKind :=
+  let kw := spanKeywords.contains tok
+  match inner? with
+  | none => if kw then .keyword else .other
+  | some tk => match tk.kind with
+    | .other =>
+      if kw then .keyword
+      else match tk.head? with
+        | some h => if tok.any isIdFirst then .const h else .other
+        | none => .other
+    | k => k
+
+/-- One token on a line: `[start, stop)`, kind, innermost tag id, blank. -/
+structure SpanSeg where
+  start : Nat
+  stop : Nat
+  kind : SpanKind
+  tag? : Option Nat
+  blank : Bool
+  deriving Inhabited
+
+/-- Adjacent non-blank tokens with the same kind and innermost tag become one span (blanks
+between them are absorbed, blanks around dropped). -/
+def mergeSegs (segs : Array SpanSeg) : Array Span := Id.run do
+  let mut out : Array (Span × Option Nat) := #[]
+  for s in segs do
+    if s.blank then continue
+    if let some (sp, t) := out.back? then
+      if sp.kind == s.kind && t == s.tag? then
+        out := out.pop.push ({ sp with stop := s.stop }, t)
+        continue
+    out := out.push ({ start := s.start, stop := s.stop, kind := s.kind }, s.tag?)
+  return out.map (·.1)
+
+partial def flattenGo (kindOf : Nat → TagKind) (stack : List (Nat × TagKind)) :
+    TaggedText (Nat × Nat) → StateM (Array (Array SpanSeg) × Nat) Unit
+  | .text s => do
+    for tok in spanTokens s do
+      if tok == "\n" then
+        modify fun (ls, _) => (ls.push #[], 0)
+      else
+        modify fun (ls, col) =>
+          let n := tok.length
+          let blank := tok.all (fun c => c == ' ' || c == '\t')
+          let inner? := stack.head?
+          let seg : SpanSeg := {
+            start := col, stop := col + n, tag? := inner?.map (·.1), blank
+            kind := if blank then .other else classifyToken tok (inner?.map (·.2)) }
+          (ls.modify (ls.size - 1) (·.push seg), col + n)
+  | .append as => as.forM (flattenGo kindOf stack)
+  | .tag (n, _) a => flattenGo kindOf ((n, kindOf n) :: stack) a
+
+/-- Spans per printed line of `tt` (`(stripTags tt).splitOn "\n"` has as many lines). -/
+def flatten (kindOf : Nat → TagKind) (tt : TaggedText (Nat × Nat)) : Array (Array Span) :=
+  let ((), (lines, _)) := (flattenGo kindOf [] tt).run (#[#[]], 0)
+  lines.map mergeSegs
+
+partial def innermostGo (line col : Nat) (stack : List (Nat × Nat)) :
+    TaggedText (Nat × Nat) → StateM (Nat × Nat × Option (Option (Nat × Nat))) Unit
+  | .text s => do
+    for c in s.toList do
+      let (l, k, found) ← get
+      if found.isSome then return
+      if c == '\n' then
+        if l == line then set (l, k, some (none : Option (Nat × Nat))) else set (l + 1, 0, found)
+      else if l == line && k == col then set (l, k, some stack.head?)
+      else set (l, k + 1, found)
+  | .append as => as.forM (innermostGo line col stack)
+  | .tag t a => innermostGo line col (t :: stack) a
+
+/-- For E2b (hover inside goals): the innermost tag `(id, indent)` around the character at
+codepoint `(line, col)` of the printed `tt`; `none` for untagged text or past the line end.
+`id` keys the `infos` map of the same `ppExprWithInfos` call. -/
+def innermostTagAt (tt : TaggedText (Nat × Nat)) (line col : Nat) : Option (Nat × Nat) :=
+  let ((), (_, _, found)) := (innermostGo line col [] tt).run (0, 0, none)
+  found.getD none
+
+/-- `IDEIL_SPANS_CHECK=1`: compare every span string with `ppExpr … |>.pretty`. -/
+def spansCheck : IO Bool := return (← IO.getEnv "IDEIL_SPANS_CHECK") == some "1"
+
+/-- `((← ppExpr e).pretty width, spans per printed line)`. -/
+def ppExprSpans (e : Expr) (width : Nat) : MetaM (String × Array (Array Span)) := do
+  let ⟨fmt, infos⟩ ← PrettyPrinter.ppExprWithInfos e
+  let tt := TaggedText.prettyTagged fmt (w := width)
+  let s := tt.stripTags
+  if ← spansCheck then
+    let p := (← PrettyPrinter.ppExpr e).pretty width
+    if p != s then
+      IO.eprintln s!"IDEIL_SPANS_CHECK: mismatch at width {width}:\n{p}\n--- tagged ---\n{s}"
+  return (s, flatten (fun n => tagKindOfInfo infos[n]?) tt)
+
+end Ideil.Engine.Embedded

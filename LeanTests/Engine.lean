@@ -2,12 +2,13 @@ import Lean
 import Ideil.Engine.Embedded.Status
 import Ideil.Kernel.Verify
 import Ideil.Engine.Protocol
+import Ideil.Engine.Embedded.Spans
 
 /-!
 `ideil-engine-test`: unit tests of the embedded engine's pure helpers that need `Lean.*`
 (so they cannot live in `LeanTests/Unit.lean`): `classify`, `declsOfStx` on parsed
 commands, `tagOf` on hand-built messages (WP3-E1a); worker protocol JSON round trips,
-`WireTokens`, `importKey` (WP3-E4a). Run: `lake exe ideil-engine-test`.
+`WireTokens`, `importKey` (WP3-E4a); spans: `flatten`, `ppExprSpans` (WP3-E2a). Run: `lake exe ideil-engine-test`.
 -/
 
 open Lean Ideil.Engine Ideil.Engine.Embedded
@@ -198,6 +199,111 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
 
 end Protocol
 
+/-! ## E2a: spans -/
+
+section Spans
+open Lean.Widget
+
+def sp (s e : Nat) (k : SpanKind) : Span := { start := s, stop := e, kind := k }
+
+def flattenTests (r : IO.Ref Result) : IO Unit := do
+  -- "a fun x\n  y z": `a` untagged, tag 1 (other) holds `fun x\n  ` and tag 2 (local) `y`
+  let tt : TaggedText (Nat × Nat) := .append #[.text "a ",
+    .tag (1, 0) (.append #[.text "fun x\n  ", .tag (2, 2) (.text "y")]), .text " z"]
+  let kindOf : Nat → TagKind := fun n => if n == 2 then { kind := .local } else {}
+  let got := flatten kindOf tt
+  check r "flatten: one array per line" (got.size == (tt.stripTags.splitOn "\n").length) (toString (repr got))
+  check r "flatten: nested tags across a newline"
+    (got == #[#[sp 0 1 .other, sp 2 5 .keyword, sp 6 7 .other], #[sp 2 3 .local, sp 4 5 .other]])
+    (toString (repr got))
+  -- same kind, same tag: merged across blanks; same kind, different tag: not merged
+  let tt2 : TaggedText (Nat × Nat) := .append #[.tag (1, 0) (.text "( a b )"), .tag (3, 0) (.text "c")]
+  check r "flatten: merge same tag" (flatten (fun _ => {}) tt2 == #[#[sp 0 7 .other, sp 7 8 .other]])
+    (toString (repr (flatten (fun _ => {}) tt2)))
+  -- an application with a constant head: identifiers directly inside are that constant
+  let tt3 : TaggedText (Nat × Nat) := .tag (1, 0) (.append #[.text "Nat.succ ", .tag (2, 0) (.text "n"), .text " + 1"])
+  let k3 : Nat → TagKind := fun n => if n == 2 then { kind := .local } else { head? := some ``Nat.succ }
+  check r "flatten: app head" (flatten k3 tt3 == #[#[sp 0 8 (.const ``Nat.succ), sp 9 10 .local, sp 11 14 .other]])
+    (toString (repr (flatten k3 tt3)))
+  check r "innermostTagAt: inside y" (innermostTagAt tt 1 2 == some (2, 2))
+  check r "innermostTagAt: on fun" (innermostTagAt tt 0 3 == some (1, 0))
+  check r "innermostTagAt: untagged a" (innermostTagAt tt 0 0 == none)
+  check r "innermostTagAt: past the line end" (innermostTagAt tt 0 40 == none)
+  -- JSON round trips
+  let kinds : List SpanKind := [.const `Nat.add, .const `Foo.«bad name», .local, .keyword, .sort, .literal, .mvar, .other]
+  for k in kinds do
+    check r s!"SpanKind JSON round trip: {repr k}" ((fromJson? (toJson k) : Except String SpanKind).toOption == some k) (toJson k).compress
+    check r s!"Span JSON round trip: {repr k}" ((fromJson? (toJson (sp 3 9 k)) : Except String Span).toOption == some (sp 3 9 k))
+  let g : Goal := { hyps := #[{ names := #["k"], type := "Nat", value? := some "n", typeSpans := #[#[sp 0 3 (.const `Nat)]],
+                                valueSpans := #[#[sp 0 1 .local]] }], type := "a\nb", typeSpans := #[#[sp 0 1 .local], #[]] }
+  check r "Goal with spans JSON round trip" ((fromJson? (toJson g) : Except String Goal).toOption == some g) (toJson g).compress
+  check r "Protocol: structured goals with spans" (roundTrip (Ideil.Engine.Protocol.Resp.structured (some { goals := #[g] })))
+
+/-- Elaborates `src` (a closed `∀ …, body`), opens the binders and runs `k` on the body. -/
+def withBody {α : Type} (env : Environment) (src : String) (k : Expr → MetaM α) : IO (Except String α) := do
+  match Parser.runParserCategory env `term src with
+  | .error e => return .error e
+  | .ok stx =>
+    let act : Elab.TermElabM α := do
+      let e ← Elab.Term.elabTerm stx none
+      Elab.Term.synthesizeSyntheticMVarsNoPostponing
+      let e ← instantiateMVars e
+      Meta.forallTelescope e fun _ body => k body
+    let ctx : Core.Context := { fileName := "<test>", fileMap := default, maxHeartbeats := 0 }
+    try
+      let (a, _) ← (act.run' {} |>.run' {} |>.toIO ctx { env })
+      return .ok a
+    catch e => return .error (toString e)
+
+def ppSpansTests (r : IO.Ref Result) (env : Environment) : IO Unit := do
+  -- features.lean's `pair` goal (`⊢ q ∧ n + m = m + n` with `p q : Prop`, `n m : Nat`), and a
+  -- longer one that wraps at width 40
+  let srcs := ["∀ (p q : Prop) (n m : Nat), q ∧ n + m = m + n",
+    "∀ (p q : Prop) (n m : Nat), (q ∧ n + m = m + n) ∧ (p ∨ q) ∧ (fun x => x + n) m = m + n ∧ ∃ k, k = n * m + m * n"]
+  for src in srcs do
+    for w in [40, 120] do
+      match ← withBody env src fun b => do
+          let (s, spans) ← ppExprSpans b w
+          return (s, (← PrettyPrinter.ppExpr b).pretty w, spans) with
+      | .error e => check r s!"ppExprSpans: elab {src}" false e
+      | .ok (s, p, spans) =>
+        check r s!"ppExprSpans: stripTags == pretty at {w}: {src}" (s == p) s!"{s} vs {p}"
+        check r s!"ppExprSpans: one span array per line at {w}" (spans.size == (s.splitOn "
+").length)
+        let lines := (s.splitOn "
+").toArray
+        let sorted := spans.toList.zip lines.toList |>.all fun (ls, line) =>
+          (ls.toList.zip (ls.toList.drop 1)).all (fun (a, b) => a.stop ≤ b.start) &&
+          ls.all (fun sp => sp.start < sp.stop && sp.stop ≤ line.length)
+        check r s!"ppExprSpans: spans sorted, non-empty, inside the line at {w}" sorted (toString (repr spans))
+  -- the long one wraps at 40
+  match ← withBody env srcs[1]! fun b => do return (← ppExprSpans b 40) with
+  | .error e => check r "ppExprSpans: wrap elab" false e
+  | .ok (s, spans) =>
+    check r "ppExprSpans: wraps at 40" (spans.size > 1) s
+    let all := spans.flatten
+    check r "ppExprSpans: keyword fun" (all.any fun sp => sp.kind == .keyword &&
+      ((s.splitOn "
+").toArray.any fun l => (l.drop sp.start |>.take (sp.stop - sp.start)).toString == "fun")) s
+    check r "ppExprSpans: keyword ∃" (all.any fun sp => sp.kind == .keyword &&
+      ((s.splitOn "\n").toArray.any fun l => (l.drop sp.start |>.take (sp.stop - sp.start)).toString == "∃")) s
+    check r "ppExprSpans: locals" (all.any (·.kind == .local))
+  -- constants and ∀
+  match ← withBody env "Nat.add = Nat.add ∧ ∀ n : Nat, Nat.succ n = n + 1" fun b => do return (← ppExprSpans b 120) with
+  | .error e => check r "ppExprSpans: const elab" false e
+  | .ok (s, spans) =>
+    let all := spans.flatten
+    let text (sp : Span) : String := ((s.splitOn "
+")[0]!.drop sp.start |>.take (sp.stop - sp.start)).toString
+    check r "ppExprSpans: const Nat.add" (all.any fun sp => sp.kind == .const ``Nat.add && text sp == "Nat.add")
+      s!"{s} {repr spans}"
+    check r "ppExprSpans: keyword ∀" (all.any fun sp => sp.kind == .keyword && text sp == "∀") s!"{s} {repr spans}"
+    check r "ppExprSpans: const Nat in a binder" (all.any fun sp => sp.kind == .const ``Nat && text sp == "Nat")
+      s!"{s} {repr spans}"
+    check r "ppExprSpans: literal 1" (all.any fun sp => sp.kind == .literal && text sp == "1") s!"{s} {repr spans}"
+
+end Spans
+
 def main : IO UInt32 := do
   Lean.initSearchPath (← Lean.findSysroot)
   unsafe Lean.enableInitializersExecution
@@ -208,6 +314,8 @@ def main : IO UInt32 := do
   tagTests r
   failingDeclTests r
   protocolTests r
+  flattenTests r
+  ppSpansTests r env
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

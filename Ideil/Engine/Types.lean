@@ -190,6 +190,22 @@ structure Symbol where
   depth : Nat
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
+-- E2a begin (tagged goals; docs/plan3/engine.md §3.1)
+/-- What a span of printed goal text is: the innermost delaborator tag's expression
+(`Embedded.kindOfInfo`), or `keyword` for one of `Embedded.spanKeywords`. -/
+inductive SpanKind where
+  | const (name : Lean.Name) | «local» | keyword | sort | literal | mvar | other
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
+
+/-- `[start, stop)` in codepoints on one printed line; a line's spans are sorted and
+non-overlapping and never cover leading/trailing blanks (uncovered text has no kind). -/
+structure Span where
+  start : Nat
+  stop : Nat
+  kind : SpanKind
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
+-- E2a end
+
 structure Hyp where
   names : Array String
   type : String          -- laid out at the requested width
@@ -197,6 +213,11 @@ structure Hyp where
   isInstance : Bool := false
   isInserted : Bool := false   -- not in the previous tactic state
   isRemoved : Bool := false    -- gone in the next tactic state
+  /-- E2a: spans of `type`, one array per line of `type.splitOn "\n"`; `#[]` unless asked
+  for (`goalsStructuredAt … (spans := true)`). -/
+  typeSpans : Array (Array Span) := #[]
+  /-- E2a: spans of `value?`, aligned like `typeSpans`. -/
+  valueSpans : Array (Array Span) := #[]
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 structure Goal where
@@ -206,6 +227,8 @@ structure Goal where
   goalPrefix : String := "⊢ "          -- `∣ ` for conv goals
   isInserted : Bool := false
   isRemoved : Bool := false
+  /-- E2a: spans of `type`, one array per line of `type.splitOn "\n"` (`#[]` unless asked for). -/
+  typeSpans : Array (Array Span) := #[]
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 structure StructuredGoals where
@@ -422,8 +445,11 @@ structure Engine where
   /-- Embedded only. In-file rename edits; `none` when the identifier is not defined in this
   file (imported constant) or nothing is under the cursor. -/
   renameAt : Pos → (newName : String) → IO (Option (Array TextEdit)) := fun _ _ => pure none
-  /-- Embedded only. Structured goals printed at `width`; same lookup as `goalsAt`. -/
-  goalsStructuredAt : Pos → (width : Nat := 120) → IO (Option StructuredGoals) := fun _ _ => pure none
+  /-- Embedded only. Structured goals printed at `width`; same lookup as `goalsAt`. With
+  `spans` (E2a) every type/value also carries its `Span`s (embedded and supervised; the
+  external engine has no structured goals at all). -/
+  goalsStructuredAt : Pos → (width : Nat := 120) → (spans : Bool := false) →
+    IO (Option StructuredGoals) := fun _ _ _ => pure none
   /-- Embedded only (E1). Per-declaration status of the current version; never waits for
   elaboration (unfinished commands are `pending`). -/
   declStatus : IO (Option DeclStatuses) := pure none

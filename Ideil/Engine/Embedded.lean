@@ -354,7 +354,7 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
       st.report.modify fun r => { r with gen := r.gen + 1000000, done := true }
     elabResult := elabResult st
     hoverAt := hoverAt st
-    goalsStructuredAt := fun pos width => goalsStructuredAt st pos width
+    goalsStructuredAt := fun pos width spans => goalsStructuredAt st pos width spans
     definitionAt := definitionAt st
     referencesAt := referencesAt st
     renameAt := renameAt st

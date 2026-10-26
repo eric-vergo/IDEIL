@@ -80,27 +80,33 @@ done
 # Rename files are <b>.rename.<L>_<C>_<NEW>.expected (NEW without `_`), the
 # outline is <b>.symbols.expected, semantic tokens <b>.tokens.expected (WP-E3);
 # completion is <b>.complete.<L>_<C>.expected (top 20 items).
+# E2a: goals2spans is --goals-structured --spans (run with IDEIL_SPANS_CHECK=1; a
+# `stripTags != pretty` report on stderr fails the case).
 feature_flag() { # mode -> ideil-engine flag
   case "$1" in
     hover) echo --hover ;;
-    goals2) echo --goals-structured ;;
+    goals2|goals2spans) echo --goals-structured ;;
     def) echo --def ;;
     refs) echo --refs ;;
     complete) echo --complete ;;
     *) echo "" ;;
   esac
 }
-for mode in hover goals2 def refs complete; do
+for mode in hover goals2 goals2spans def refs complete; do
   flag="$(feature_flag "$mode")"
+  extra=(); [ "$mode" = goals2spans ] && extra=(--spans)
   for g in "$fx"/*."$mode".*.expected; do
     [ -e "$g" ] || continue
     name="$(basename "$g" .expected)"; b="${name%%."$mode".*}"; tag="${name#"$b.$mode".}"
     pos="${tag/_/:}"
     for e in embedded supervised; do
       o="$out/$b.$mode.$tag.$e"
-      "$bin" --engine "$e" --timeout 60000 "$flag" "$pos" "$fx/$b.lean" >"$o" 2>"$o.err"; rc=$?
+      IDEIL_SPANS_CHECK=1 "$bin" --engine "$e" --timeout 60000 "$flag" "$pos" "$fx/$b.lean" ${extra[@]+"${extra[@]}"} >"$o" 2>"$o.err"; rc=$?
       if [ $rc -ne 0 ]; then
         fail=$((fail+1)); echo "FAIL $b.$mode@$pos [$e]: exit $rc"; sed 's/^/    /' "$o.err"; continue
+      fi
+      if grep -q IDEIL_SPANS_CHECK "$o.err"; then
+        fail=$((fail+1)); echo "FAIL $b.$mode@$pos [$e]: span text differs from pretty"; sed 's/^/    /' "$o.err"
       fi
       if [ $update = 1 ] && [ "$e" = embedded ]; then cp "$o" "$g"; fi
       check "$b.$mode@$pos [$e]" "$g" "$o"

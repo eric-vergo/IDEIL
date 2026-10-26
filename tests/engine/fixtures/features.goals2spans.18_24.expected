@@ -1,0 +1,10 @@
+p q : Prop
+  @0: 0-4 sort
+n m : Nat
+  @0: 0-3 const(Nat)
+[+] hp : p
+  @0: 0-1 local
+[+] hq : q
+  @0: 0-1 local
+⊢ q ∧ n + m = m + n
+  @0: 0-1 local 2-3 other 4-5 local 6-7 other 8-9 local 10-11 other 12-13 local 14-15 other 16-17 local
