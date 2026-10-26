@@ -140,6 +140,16 @@ def run (check : Check) : IO Unit := do
   let g := { State.ofDoc (docAt "/w/a.lean" "def a := 1") 120 40 with isGui := true }
   check "GUI status bar: one cell of padding (QA6-513)" ((statusText g).startsWith " IDEIL" &&
     (statusText { g with isGui := false }).startsWith "IDEIL") (statusText g)
+  -- QA6-111: the GUI key reference has the rounded outline, no `+--+` frame
+  let gh := { g with mode := .help }
+  let hr := helpRect gh.cols gh.rows true
+  let hasBox := (decorations gh (layout gh)).any fun
+    | .box x y w h .. => x == hr.x && y == hr.y && w == hr.w && h == hr.h | _ => false
+  let hrows := rows (frame gh)
+  check "GUI Key Reference: rounded box, no ASCII frame (QA6-111)"
+    (hasBox && !hrows.any (fun r => (r.splitOn "+---").length > 1)) ""
+  let th := rows (frame { gh with isGui := false })
+  check "TUI Key Reference keeps its frame (QA6-111)" (th.any fun r => (r.splitOn "+---").length > 1) ""
   -- QA6-510: `ƒ` (U+0192) is in the GUI font's fixed glyph ranges
   if ← System.FilePath.pathExists "c/ideil_gui_font.c" then
     let src ← IO.FS.readFile "c/ideil_gui_font.c"

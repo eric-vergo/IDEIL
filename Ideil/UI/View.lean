@@ -573,16 +573,21 @@ def drawFind (scr : Screen) (s : State) (l : Layout) : Screen × Option (Nat × 
 
   | none => (scr, none)
 
-/-- The key reference box: the title row stays, the body scrolls by `scroll` rows. -/
-private def drawHelp (scr : Screen) (th : Theme) (cols rows scroll : Nat) (gui : Bool) : Screen := Id.run do
-  -- keep the status bar visible
+/-- The key reference box (status bar kept visible). -/
+def helpRect (cols rows : Nat) (gui : Bool) : Rect :=
   let rows := rows - 1
-  let helpLines := KeyMap.helpLines gui  -- F-1 (QA6-109)
+  let helpLines := KeyMap.helpLines gui
   let inner := helpLines.foldl (fun m l => max m (listWidth l.toList)) 0 + 2
   let w := min (inner + 2) cols
   let h := min (helpLines.size + 2) rows
-  let top := (rows - h) / 2
-  let left := (cols - w) / 2
+  ⟨(cols - w) / 2, (rows - h) / 2, w, h⟩
+
+/-- The key reference box: the title row stays, the body scrolls by `scroll` rows. F (QA6-111):
+in the GUI the `+--+` cells are blank and `decorations` draws the rounded outline, as for the
+palette. -/
+private def drawHelp (scr : Screen) (th : Theme) (cols rows scroll : Nat) (gui : Bool) : Screen := Id.run do
+  let helpLines := KeyMap.helpLines gui  -- F-1 (QA6-109)
+  let ⟨left, top, w, h⟩ := helpRect cols rows gui
   let border : Style := th.helpBorder
   let body := helpLines.size - 1
   let shown := h - 3
@@ -590,12 +595,14 @@ private def drawHelp (scr : Screen) (th : Theme) (cols rows scroll : Nat) (gui :
   let mut scr := scr
   for r in [0:h] do
     scr := scr.fill (top + r) left w Cell.blank
-  let horiz := "+" ++ String.ofList (List.replicate (w - 2) '-') ++ "+"
+  let horiz := if gui then String.ofList (List.replicate w ' ') else
+    "+" ++ String.ofList (List.replicate (w - 2) '-') ++ "+"
+  let vert := if gui then ' ' else '|'
   scr := scr.putStr top left horiz border
   scr := scr.putStr (top + h - 1) left horiz border
   for i in [0:h - 2] do
-    scr := scr.set (top + 1 + i) left { ch := '|', style := border }
-    scr := scr.set (top + 1 + i) (left + w - 1) { ch := '|', style := border }
+    scr := scr.set (top + 1 + i) left { ch := vert, style := border }
+    scr := scr.set (top + 1 + i) (left + w - 1) { ch := vert, style := border }
     let line := if i == 0 then helpLines.getD 0 "" else helpLines.getD (i + scroll) ""
     let st : Style := if i == 0 then { bold := true } else {}
     scr := scr.putStr (top + 1 + i) (left + 2) line st (w - 4)
@@ -886,7 +893,8 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
   let menu? := match s.overlay with | some (.contextMenu m) => some m | _ => none
   -- WP3-U9: the quick pick is a box over the panes too (rounded outline, lines cut out under it)
   let pick? := match s.overlay with | some (.quickPick q) => some q | _ => none
-  if !s.isGui || l.tooSmall || s.mode == .help || (s.overlay.isSome && menu?.isNone && pick?.isNone) then return #[]
+  -- F (QA6-111): the key reference keeps the pane lines (clipped under its rounded box)
+  if !s.isGui || l.tooSmall || (s.overlay.isSome && menu?.isNone && pick?.isNone) then return #[]
   let th := s.theme
   let mut out : Array Deco := #[]
   -- WP3-U9: the border being dragged is a thick accent line
@@ -940,6 +948,11 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
     if !r.isEmpty then
       out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
   out := out ++ ThemeEditor.decos s l  -- WP3-U10b: the colour picker's outline
+  -- F (QA6-111): the key reference's rounded outline over the pane lines
+  if s.mode == .help && s.isGui then
+    let r := helpRect s.cols s.rows true
+    if !r.isEmpty then
+      out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
   if let some m := menu? then
     let r := contextMenuRect s m
     if !r.isEmpty then
