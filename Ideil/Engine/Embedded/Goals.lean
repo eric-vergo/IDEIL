@@ -146,6 +146,17 @@ def termGoalStructured (d : DocState) (hoverPos : String.Pos.Raw) (width timeout
   let termRange? := i.range?.map fun r => (⟨Pos.ofUtf8 text r.start, Pos.ofUtf8 text r.stop⟩ : Range)
   return some { goals := #[g], isTermGoal := true, termRange? }
 
+/-- E1: no goals left and `pos` lies inside a declaration Lean tagged `goalsAccomplished`
+(a silent message logged on the whole declaration). -/
+def markAccomplished (st : State) (d : DocState) (pos : Pos) (g : StructuredGoals) :
+    IO StructuredGoals := do
+  unless g.goals.isEmpty do return g
+  let r ← st.report.get
+  unless r.gen == d.gen do return g
+  let accomplished := r.silent.any fun s =>
+    s.tag? == some .goalsAccomplished && s.range.containsPos pos
+  return { g with accomplished }
+
 def goalsStructuredAt (st : State) (pos : Pos) (width : Nat) : IO (Option StructuredGoals) := do
   -- make sure the latest `update` has reached the processor
   let _ ← waitTimeout (← st.lastRun.get) st.goalTimeoutMs
@@ -153,8 +164,10 @@ def goalsStructuredAt (st : State) (pos : Pos) (width : Nat) : IO (Option Struct
   let hoverPos := pos.toUtf8 d.dmeta.text
   try
     match ← tacticGoalsStructured d hoverPos width st.goalTimeoutMs with
-    | some (some g) => return some g
-    | some none => termGoalStructured d hoverPos width st.goalTimeoutMs
+    | some (some g) => return some (← markAccomplished st d pos g)
+    | some none =>
+      let some g ← termGoalStructured d hoverPos width st.goalTimeoutMs | return none
+      return some (← markAccomplished st d pos g)
     | none => return none
   catch e =>
     st.lastError.set (some s!"goalsStructuredAt: {e}")

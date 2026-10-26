@@ -19,8 +19,8 @@ hand out internal mutable state; elaboration happens in background tasks.
 `shutdown` may block briefly (process teardown, at most a few seconds).
 
 *Query* fields (`goalsAt`, `hoverAt`, `definitionAt`, `completionsAt`,
-`semanticTokens`, `symbols`, `referencesAt`, `renameAt`, `goalsStructuredAt`)
-may be called concurrently from several background tasks. *Mutations*
+`semanticTokens`, `symbols`, `referencesAt`, `renameAt`, `goalsStructuredAt`,
+`declStatus`) may be called concurrently from several background tasks. *Mutations*
 (`openDoc`, `update`, `restart`, `shutdown`) remain single-threaded: call them
 from one thread only. For the embedded engine this holds because the snapshot
 tree is immutable, every request gets a fresh `EditableDocument` and fresh Meta
@@ -62,12 +62,24 @@ instance : ToString Severity where
     | .warning => "warning"
     | .info => "info"
 
+-- E1 begin (diagnostic tags; round 3, docs/plan3/engine.md §1)
+/-- What Lean tagged a message with (read from the `Lean.Message` before conversion).
+`goalsAccomplished` messages are silent: they are never in `Engine.diagnostics`. -/
+inductive DiagTag where
+  | goalsAccomplished | hasSorry | unsolvedGoals | unusedVariable | deprecated
+  deriving BEq, Repr, Inhabited, Ord, Lean.ToJson, Lean.FromJson
+
+deriving instance Lean.ToJson, Lean.FromJson for Pos, Range, Severity
+-- E1 end
+
 structure Diagnostic where
   /-- Full semantic range of the message (not truncated to one line). -/
   range : Range
   severity : Severity
   /-- Plain-text message; may contain newlines. -/
   message : String
+  /-- Lean's tag on the message, if it is one IDEIL cares about (E1). -/
+  tag? : Option DiagTag := none
   deriving BEq, Repr, Inhabited
 
 /--
@@ -200,6 +212,9 @@ structure StructuredGoals where
   isTermGoal : Bool := false
   /-- For term goals: the term's range (the infoview highlights it). -/
   termRange? : Option Range := none
+  /-- E1: `goals` is empty and the enclosing declaration carries Lean's (silent)
+  `goalsAccomplished` message. -/
+  accomplished : Bool := false
   deriving BEq, Repr, Inhabited
 
 /-- One text replacement; non-overlapping, sorted by range. -/
@@ -207,6 +222,46 @@ structure TextEdit where
   range : Range
   newText : String
   deriving BEq, Repr, Inhabited
+
+-- E1 begin (declaration status; docs/plan3/engine.md §2.1)
+inductive DeclKind where
+  | theorem | definition | abbrev | example | instance | inductive | structure | axiom | opaque | other
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
+
+/-- Worst first: `Embedded.classify` picks the first that applies. -/
+inductive DeclState where
+  | pending | error | sorry | warning | accomplished | ok
+  deriving BEq, Repr, Inhabited, Ord, Lean.ToJson, Lean.FromJson
+
+inductive KernelState where
+  | notRun | pending | verified | failed
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
+
+structure DeclStatus where
+  /-- As written, never namespace-qualified; mutual members are separate entries;
+  anonymous instances are named `instance : C α`. -/
+  name : String
+  /-- Constants the declaration added, fully qualified (`#[]` for `example`, while
+  pending, or on error). -/
+  constants : Array Lean.Name := #[]
+  kind : DeclKind
+  range : Range
+  selection : Range
+  status : DeclState
+  kernel : KernelState := .notRun
+  /-- `collectAxioms` over `constants`, sorted, deduplicated. -/
+  axioms : Array Lean.Name := #[]
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
+
+structure DeclStatuses where
+  /-- Sorted by `range.start`. -/
+  decls : Array DeclStatus
+  version : Nat
+  /-- 0-based; declarations starting at/after this line are `pending`. -/
+  coveredThroughLine : Nat
+  complete : Bool
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
+-- E1 end
 
 /-- The environment after one command of the elaborated file. -/
 structure CommandEnv where
@@ -268,6 +323,9 @@ structure Engine where
   renameAt : Pos → (newName : String) → IO (Option (Array TextEdit)) := fun _ _ => pure none
   /-- Embedded only. Structured goals printed at `width`; same lookup as `goalsAt`. -/
   goalsStructuredAt : Pos → (width : Nat := 120) → IO (Option StructuredGoals) := fun _ _ => pure none
+  /-- Embedded only (E1). Per-declaration status of the current version; never waits for
+  elaboration (unfinished commands are `pending`). -/
+  declStatus : IO (Option DeclStatuses) := pure none
 
 /-! ## Shared helpers -/
 
@@ -291,14 +349,16 @@ def Range.ofLsp (text : FileMap) (r : Lsp.Range) : Range :=
   ⟨Pos.ofLsp text r.start, Pos.ofLsp text r.end⟩
 
 /-- Converts an LSP diagnostic (UTF-16 positions in `text`) to ours.
-Uses `fullRange?` (untruncated) when present. Silent diagnostics are dropped. -/
-def Diagnostic.ofLsp? (text : FileMap) (d : Lsp.Diagnostic) : Option Diagnostic :=
-  if d.isSilent?.getD false then none else
+Uses `fullRange?` (untruncated) when present. Silent diagnostics are dropped
+unless `keepSilent`. -/
+def Diagnostic.ofLsp? (text : FileMap) (d : Lsp.Diagnostic) (tag? : Option DiagTag := none)
+    (keepSilent := false) : Option Diagnostic :=
+  if !keepSilent && d.isSilent?.getD false then none else
   let severity := match d.severity? with
     | some .error | none => Severity.error
     | some .warning => .warning
     | some .information | some .hint => .info
-  some { range := Range.ofLsp text (d.fullRange?.getD d.range), severity, message := d.message }
+  some { range := Range.ofLsp text (d.fullRange?.getD d.range), severity, message := d.message, tag? }
 
 def sortDiagnostics (ds : Array Diagnostic) : Array Diagnostic :=
   ds.qsort fun a b =>

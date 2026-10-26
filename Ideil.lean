@@ -9,6 +9,7 @@ import Ideil.Engine.Embedded.Goals
 import Ideil.Engine.Embedded.GoTo
 import Ideil.Engine.Embedded.Tokens
 import Ideil.Engine.Embedded.Completion
+import Ideil.Engine.Embedded.Status
 import Ideil.UI.EngineBridge
 import Ideil.Kernel.Verify
 import Ideil.Kernel.Route
