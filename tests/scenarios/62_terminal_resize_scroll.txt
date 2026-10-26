@@ -1,0 +1,37 @@
+# WP3-T3: terminal scrollback and resize. 80x24: panel header row 14, body rows 15..21.
+# The wheel over the body scrolls the scrollback 3 rows a notch (`[-N]` at the right of the
+# header); the pty follows the window size (`$COLUMNS` is the body width).
+env IDEIL_SHELL=/bin/zsh
+env IDEIL_SHELL_ARGS=
+env HOME=$TMP
+env ZDOTDIR=$TMP
+write $TMP/.zshrc PS1='$ '\nsetopt no_prompt_sp\nPROMPT_EOL_MARK=\n
+write $TMP/a.lean def a := 1\n
+open $TMP/a.lean
+key A-Grave
+expect_row 15 ^\$$
+type seq 1 40<Enter>
+expect_row 20 ^40$
+expect_row 21 ^\$$
+expect_row 15 ^35$
+# three notches up (SGR wheel-up on cell 10,18 = screen row 17, in the body)
+raw \e[<64;10;18M
+expect_row 14 \[-3\]$
+expect_row 15 ^32$
+raw \e[<64;10;18M\e[<64;10;18M
+expect_row 14 \[-9\]$
+expect_row 15 ^26$
+expect_row 21 ^32$
+# one notch down
+raw \e[<65;10;18M
+expect_row 14 \[-6\]$
+expect_row 15 ^29$
+# typing goes back to the live screen
+type echo $COLUMNS<Enter>
+expect_not \[-6\]
+expect_row 20 ^80$
+# a bigger window: the panel is 10 rows (header 18, body 19..27), 100 columns wide
+resize 100 30
+type clear; echo $COLUMNS $LINES<Enter>
+expect_row 18 \[Terminal\]
+expect_row 19 ^100 9$

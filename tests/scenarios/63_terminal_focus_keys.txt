@@ -1,0 +1,48 @@
+# WP3-T3: which keys the focused terminal keeps. /bin/sh (bash 3.2 in sh mode on macOS) with
+# the prompt `$ ` from $ENV. Ctrl-C reaches the shell's foreground job as SIGINT (the
+# pty is its controlling terminal); Esc goes to the shell and the panel stays; F6 / Ctrl-Q are
+# the IDE's. 80x24: panel header row 14, body rows 15..21.
+env IDEIL_SHELL=/bin/sh
+env IDEIL_SHELL_ARGS=
+env HOME=$TMP
+env ENV=$TMP/shrc
+write $TMP/shrc PS1='$ '\n
+env BASH_SILENCE_DEPRECATION_WARNING=1
+write $TMP/a.lean def a := 1\n
+open $TMP/a.lean
+key A-Grave
+expect_row 15 ^\$$
+# Ctrl-C interrupts `sleep 5` well before it ends
+type sleep 5<Enter>
+expect_row 15 ^\$ sleep 5$
+sleep 300
+timeout 3
+key C-c
+expect_row 17 ^\$$
+timeout 10
+# Esc goes to the shell (the panel stays, the keys stay in the terminal); Ctrl-U clears what
+# readline made of it
+key Esc
+sleep 200
+key C-u
+type echo still<Enter>
+expect_row 14 \[Terminal\]
+expect_row 18 ^still$
+# Shift-Tab reaches the shell too (readline: nothing visible); the IDE does not move the focus
+key S-Tab
+key C-u
+type echo tab<Enter>
+expect_row 20 ^tab$
+# F6 leaves the terminal: typing reaches the editor
+key F6
+type zz
+expect_row 0 zzdef a
+# Ctrl-Q is the IDE's: the quit prompt (the buffer is dirty); Esc cancels it
+key F6
+key C-q
+expect Unsaved changes in a\.lean
+key Esc
+expect_not Unsaved changes
+# the shell still works (F6 again: back to the terminal)
+type echo ok<Enter>
+expect (?m)^ok\s*$

@@ -311,6 +311,7 @@ def drawSidebar (scr : Screen) (s : State) (l : Layout) : Screen :=
 def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=
   if l.panel.isEmpty then scr else
   let scr := Panel.draw scr s.panel s.build s.problems l.panel s.theme
+  let scr := if s.panel.tab == .terminal then Terminal.draw scr s.term l.panel s.theme else scr  -- WP3-T3
   -- WP3-U1: the sidebar's border column ends in `┴` on the header row (terminal only)
   if s.isGui || l.sidebar.isEmpty then scr else
   scr.set l.panel.y (l.sidebar.x + l.sidebar.w - 1) { ch := '┴', style := s.theme.border }
@@ -614,6 +615,9 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   let cursor := if p.line < s.scrollLine || p.line ≥ s.scrollLine + t.h || p.col < s.scrollCol
       || cx > t.w then none
     else some (t.y + p.line - s.scrollLine, t.x + cx)
+  -- WP3-T3: the focused terminal shows the shell's cursor (none when DECTCEM hid it)
+  let cursor := if s.focus == .panel && s.panel.tab == .terminal then
+      Terminal.cursor? s.term (Terminal.bodyRect l) else cursor
   match s.overlay with
   | some (.prompt pr) =>
     let (scr', c) := drawPrompt scr s pr

@@ -94,6 +94,10 @@ def forPanel (i : Option Nat) : Array MenuItem :=
   (match i with | some i => #[{ title := "Jump", keys := "Enter", action := .panelJump i }] | none => #[]) ++
   #[{ title := "Hide Panel", action := .panelClear }]
 
+/-- WP3-T3: the terminal tab of the panel. -/
+def forTerminal (isGui : Bool := false) : Array MenuItem :=
+  #[cmdItem isGui .killTerminal "Kill Shell", { title := "Hide Panel", action := .panelClear }]
+
 /-- The infoview. -/
 def forInfoview (isGui : Bool := false) : Array MenuItem :=
   #[cmdItem isGui .pinInfoview "Pin / Unpin", cmdItem isGui .toggleInfoview "Toggle Infoview"]

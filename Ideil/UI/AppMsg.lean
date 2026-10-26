@@ -12,6 +12,14 @@ module, below both `Ideil.Term.Input` (which defines `Event`) and `Ideil.UI.Stat
 
 namespace Ideil.UI
 
+/-- WP3-T3: raw bytes for the terminal panel's messages and jobs (`ByteArray` has no `Repr`). -/
+structure Bytes where
+  data : ByteArray
+deriving Inhabited
+
+instance : BEq Bytes := ⟨fun a b => a.data == b.data⟩
+instance : Repr Bytes := ⟨fun b _ => s!"<{b.data.size} bytes>"⟩
+
 inductive AppMsg where
   /-- A directory listing for the file tree: `(name, isDir)` entries. -/
   | dirLoaded (path : System.FilePath) (entries : Array (String × Bool))
@@ -26,6 +34,12 @@ inductive AppMsg where
   /-- WP3-U3: a command from the macOS menu bar (`IdeilGui.Menu`); the reducer closes any open
   mode or overlay first, then runs it as a key would. -/
   | command (c : Command)
+  /-- WP3-T3: the terminal panel's shell `id` was started (`ok`), or failed with `err`. -/
+  | ptySpawned (id : Nat) (ok : Bool) (err : String)
+  /-- WP3-T3: output of shell `id` (one tick's read, at most 256 KB). -/
+  | ptyOutput (id : Nat) (bytes : Bytes)
+  /-- WP3-T3: shell `id` ended (its pty reached end of stream) with exit status `code`. -/
+  | ptyExited (id : Nat) (code : UInt32)
 
 deriving Repr, BEq, Inhabited
 

@@ -252,7 +252,7 @@ def panelListSize (s : State) : Nat :=
   match s.panel.tab with
   | .problems => s.problems.size
   | .references => s.panel.refs.size
-  | .build => 0
+  | .build | .terminal => 0
 
 /-- F10: show the Problems tab, or hide the panel when it is already showing it. -/
 def toggleProblems (s : State) : State × Array Cmd :=
@@ -285,11 +285,14 @@ def panelListEnter (s : State) : State × Array Cmd :=
   | .problems => s.problemJump s.panel.probSel
   | .references => s.referenceJump s.panel.refSel
   | .build => s.panelEnter
+  | .terminal => (s, #[])
 
 def nextPanelTab (t : PanelTab) (fwd : Bool) : PanelTab :=
   match t, fwd with
-  | .build, true => .problems | .problems, true => .references | .references, true => .build
-  | .build, false => .references | .problems, false => .build | .references, false => .problems
+  | .build, true => .problems | .problems, true => .references | .references, true => .terminal
+  | .terminal, true => .build  -- WP3-T3
+  | .build, false => .terminal | .problems, false => .build | .references, false => .problems
+  | .terminal, false => .references
 
 /-- Keys while the panel has the focus: Left/Right switch tabs; in the list tabs Up/Down/PgUp/
 PgDn/Home/End select and Enter jumps. `none`: the build panel's own keys (`paneKey`). -/
