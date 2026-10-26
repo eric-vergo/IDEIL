@@ -179,11 +179,18 @@ severe diagnostic starting on that line, at `x + 2` (`x`: the cell after the dra
 the cells before `right`, in `th.lens sev` over the row's background `bg`. Nothing when the lens
 is off, when fewer than 6 cells remain, or on a row cut on the right (`»`). -/
 def drawLens (scr : Screen) (s : State) (line y x right : Nat) (bg : Ideil.Term.Color)
-    (cut : Bool) : Screen := Id.run do
+    (cut : Bool) (w : Nat := 0) : Screen := Id.run do
   if !s.errorLens || cut then return scr
   let lx := x + 2
   if lx + 6 > right then return scr
-  let some d := (s.diagsOnLine line).find? (·.start.line == line) | return scr
+  -- F-2 (QA6-219): a diagnostic whose first rows are all cut (`»`) shows its lens on its first
+  -- row that is not
+  let rowCut (l : Nat) : Bool :=
+    w > 1 && Ideil.Term.listWidth ((s.buf.getLine l).toList.drop s.scrollCol) > w
+  let ds := s.diagsOnLine line
+  let some d := ds.find? (·.start.line == line) <|>
+      ds.find? (fun d => d.start.line < line && (List.range (line - d.start.line)).all (fun k => rowCut (d.start.line + k)))
+    | return scr
   let msg := (d.message.splitOn "\n").head!.trimAscii.toString
   if msg.isEmpty then return scr
   let st := s.theme.lens d.severity
@@ -345,7 +352,7 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
       if cell.ch != ' ' then continue
       scr := scr.set y gx { ch := '│', style := { cell.style with fg := th.indentGuide.fg } }
   -- WP3-U4: the error lens after the text (never on a `»` row)
-  scr := drawLens scr s line y x right base.bg (w > 1 && listWidth chars > w)
+  scr := drawLens scr s line y x right base.bg (w > 1 && listWidth chars > w) w
   if w > 1 && listWidth chars > w then
     scr := scr.set y (right - 1) { ch := '»', style := mark }
   if w > 1 && s.scrollCol > 0 && len > 0 then

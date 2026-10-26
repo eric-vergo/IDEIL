@@ -170,6 +170,16 @@ def run (check : Check) : IO Unit := do
   let ln := layout nw
   check "narrow window: the editor keeps 30 columns next to the infoview (QA6-221)"
     (ln.infoview.w == 20 && ln.gutter.w + ln.text.w == 30) s!"info {ln.infoview.w} text {ln.text.w}"
+  -- QA6-219: an error whose start row is cut (`»`) shows its lens on its next row
+  let longL := "theorem long_err : " ++ String.ofList (List.replicate 120 'x')
+  let le0 : State := { State.ofDoc { doc := { path := "/w/L.lean" }, buf := Buffer.ofString (longL ++ "\n  by simp\nend") } 80 20 with errorLens := true }
+  let dg : Diag := { start := ⟨0, 8⟩, stop := ⟨1, 9⟩, severity := .error, message := "unsolved goals" }
+  let le := le0.modifyDoc fun d => { d with diagnostics := #[dg] }
+  let lyl := layout le
+  let r0 := (render le 80 20).rowText lyl.text.y
+  let r1 := (render le 80 20).rowText (lyl.text.y + 1)
+  check "error lens on the first uncut row of the error (QA6-219)"
+    ((r0.splitOn "»").length == 2 && (r1.splitOn "unsolved goals").length == 2) s!"{r0} / {r1}"
   -- QA6-206: the dead key Alt-` leaves pending is undone on the next character
   let ag : Event := .key (.char '`') { alt := true }
   let ch (c : Char) : Event := .key (.char c) {}
