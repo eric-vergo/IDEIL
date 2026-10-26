@@ -13,6 +13,8 @@ void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
  * c/ideil_gui_win.c. g_w/g_h: the canvas size (render size); g_w = 0 forces a new canvas. */
 extern int g_cw, g_ch, g_fs, g_w, g_h;
 extern RenderTexture2D g_canvas;
+/* c/ideil_gui_win.c (WP3-U1): draw the stored decorations; called inside ideil_gui_end's MAIN. */
+void ideil_gui_replay_decos(float k);
 /* c/ideil_gui_font.c */
 void ideil_gui_load_font(const char *path, int size);
 Font *ideil_gui_font_for(int cp);

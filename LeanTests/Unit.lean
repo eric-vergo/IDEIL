@@ -936,7 +936,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   let sP2 := (feed sP [.up, .endKey]).1
   check r "pin freezes pos" (sP.cur.info.pinned == some ⟨1, 2⟩ && sP2.buf.cur == ⟨0, 22⟩ &&
     sP2.cur.info.pos == ⟨1, 2⟩ && sP2.infoState.pinned == some ⟨1, 2⟩ &&
-    (((render sP2 100 30).rowText 0).splitOn "| Infoview  Ln 2, Col 3  [pinned]").length == 2)
+    (((render sP2 100 30).rowText 0).splitOn "│ Infoview  Ln 2, Col 3  [pinned]").length == 2)
   let sU := (feed sP2 [.ctrl 'k', .ctrl 'p']).1
   check r "unpin" (sU.cur.info.pinned.isNone && sU.message == "Infoview unpinned")
   let sS := sA.applyEngineUpdate { infoStale := some true }
@@ -1036,7 +1036,17 @@ def p6Tests (r : IO.Ref Result) : IO Unit := do
   let s2d := s2.modifyDoc fun d => { d with doc := { d.doc with dirty := true } }
   let scr := render s2d 120 40
   check r "tree draw" ((scr.rowText 0).startsWith " ▾ w" && (scr.rowText 1).startsWith "   ▸ alpha" &&
-    (scr.rowText 4).startsWith "     b.lean ●" && (scr.get 0 27).ch == '|')
+    (scr.rowText 4).startsWith "     b.lean ●" && (scr.get 0 27).ch == '│')
+  -- WP3-U1: box-drawing borders in the terminal, no decorations there
+  let sI := (feed (State.ofDoc { buf := Buffer.ofString "def a := 1" } 100 30) [.fn 9]).1
+  let scrI := render sI 100 30
+  check r "U1 infoview border │" ((layout { sI with cols := 100, rows := 30 }).infoview.x == 60 &&
+    (scrI.get 0 60).ch == '│' && (scrI.get 7 60).ch == '│' && scrI.decos.isEmpty)
+  let sPn := { s2d with build := { s2d.build with visible := true } }
+  let lPn := layout { sPn with cols := 120, rows := 40 }
+  let scrPn := render sPn 120 40
+  check r "U1 ┴ where the panel header meets the sidebar border" (!lPn.panel.isEmpty &&
+    lPn.panel.x == 28 && (scrPn.get lPn.panel.y 27).ch == '┴' && (scrPn.get (lPn.panel.y - 1) 27).ch == '│')
   -- quick open: scan answer, fuzzy filter, Enter opens
   let (q1, qc1) := update s0 (.key (.ctrl 'p'))
   check r "quick open scans" (qc1.contains (.io (.scanWorkspace "/w")) && q1.scanPending)
@@ -1283,7 +1293,7 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
   -- QA5-12: long tree names end in …
   let (tr, _) := (FileTree.ofRoot "/r" "/r").setChildren "/r" #[("a_rather_long_file_name_for_tab_overflow.lean", false)]
   let scrT := FileTree.draw (Screen.blank 20 5) tr Theme.dark ⟨0, 0, 20, 5⟩ #[] none false
-  check r "QA5-12 tree name ellipsis" (scrT.rowText 1 == "     a_rather_long…|")
+  check r "QA5-12 tree name ellipsis" (scrT.rowText 1 == "     a_rather_long…│")
   -- QA5-13: one count; the replace key is a parameter
   let ff : FindState := { query := "ab" }
   let (scrF, _) := ff.draw (Screen.blank 80 1) ⟨0, 0, 80, 1⟩ Theme.dark "Cmd-H"
@@ -1571,7 +1581,7 @@ def main : IO UInt32 := do
   check r "wheel over infoview" (sW1.cur.info.scroll == 3 && sW1.buf.cur == sW.buf.cur &&
     sW1.scrollLine == 0 && cW.isEmpty &&
     (update sW1 (.mouse { kind := .wheelUp, col := 60, row := 5 })).1.cur.info.scroll == 0 &&
-    ((render sW1 80 24).get 1 46).ch == '2' && ((render sW1 80 24).get 1 40).ch == '|')
+    ((render sW1 80 24).get 1 46).ch == '2' && ((render sW1 80 24).get 1 40).ch == '│')
   let sBig : State := State.ofDoc { buf := Buffer.ofLines ((Array.range 100).map toString) }
   check r "wheel over text scrolls" ((update sBig (.mouse { kind := .wheelDown, col := 10, row := 5 })).1.scrollLine == 3 &&
     (update sBig (.mouse { kind := .wheelDown, col := 10, row := 5 })).1.buf.cur == ⟨0, 0⟩)

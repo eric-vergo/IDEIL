@@ -135,6 +135,7 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {}) (sta
   -- P6: the GUI starts with the file tree shown (the terminal with it hidden)
   -- F1b: `isGui` picks GUI key names for the palette and hints, and shows GUI-only commands
   let st := { st with cols, rows, isGui := true, prefs := { st.prefs with sidebar := true } }.ensureVisible
+  let st := { st with theme := (Theme.gui : Theme) }  -- WP3-U1: Dark+ chrome
   hooks.onOpen st
   try
     loop b hooks { st, recentOn := true, shownTitle := guiTitle st }

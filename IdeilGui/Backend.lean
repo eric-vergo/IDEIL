@@ -68,6 +68,10 @@ structure Backend where
   setFontSize : (px : Nat) → IO (Nat × Nat) := fun _ => pure (1000, 2000)
   /-- WP2-P8: window DPI scale in percent (100 = 1x, 200 = Retina). -/
   dpiScale : IO Nat := pure 100
+  /-- WP3-U1: forget the stored decorations. -/
+  decoClear : IO Unit := pure ()
+  /-- WP3-U1: store one decoration; the backend draws all stored ones over every frame. -/
+  drawDeco : Deco → IO Unit := fun _ => pure ()
 
 /-- Whole pixels from metrics × 100 (`fontMetrics`), rounded up so glyphs never overlap. -/
 def cellOf (m : Nat × Nat) : Nat × Nat := (max 1 ((m.1 + 99) / 100), max 1 ((m.2 + 99) / 100))

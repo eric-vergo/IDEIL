@@ -260,7 +260,11 @@ def drawEditor (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
     scr := drawEditorRow scr s l r
   return scr
 
-/-- Infoview (WP2-P5): a `|` border column, then `Infoview.render` at the pane's text width:
+/-- WP3-U1: the pane border cells: `│` in the terminal, blank in the GUI (where
+`decorations` draws the line in points). -/
+def borderGlyph (s : State) : Char := if s.isGui then ' ' else '│'
+
+/-- Infoview (WP2-P5): a `│` border column, then `Infoview.render` at the pane's text width:
 the title row on top, the body rows from the scroll position. -/
 def drawInfoview (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let rc := l.infoview
@@ -269,7 +273,7 @@ def drawInfoview (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let w := rc.w - 1
   let mut scr := scr
   for r in [0:rc.h] do
-    scr := scr.set (rc.y + r) left { ch := '|', style := s.theme.border }
+    scr := scr.set (rc.y + r) left { ch := borderGlyph s, style := s.theme.border }
   let st := s.infoState
   let rows := Infoview.render st s.theme w
   let put (scr : Screen) (y : Nat) (row : Array Cell) : Screen := Id.run do
@@ -284,17 +288,22 @@ def drawInfoview (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
       scr := put scr (rc.y + 1 + i) row
   return scr
 
-/-- The sidebar: the file tree (P6, `FileTree.draw`) with a `|` border on its right. Dirty
+/-- The sidebar: the file tree (P6, `FileTree.draw`) with a `│` border on its right. Dirty
 open files get a `●`, the active one is bold, the selection shows while the pane is focused. -/
 def drawSidebar (scr : Screen) (s : State) (l : Layout) : Screen :=
   if l.sidebar.isEmpty then scr else
   let abs := fun (p : System.FilePath) => FileTree.absOf s.tree.cwd p
   let dirty := s.docs.filterMap fun d => if d.doc.dirty then some (abs d.doc.path) else none
   FileTree.draw scr s.tree s.theme l.sidebar dirty (some (abs s.doc.path)) (s.focus == .sidebar)
+    (borderGlyph s)
 
 /-- The bottom panel in its rectangle: Build / Problems / References tabs (P4, `Panel.draw`). -/
 def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=
-  if l.panel.isEmpty then scr else Panel.draw scr s.panel s.build s.problems l.panel s.theme
+  if l.panel.isEmpty then scr else
+  let scr := Panel.draw scr s.panel s.build s.problems l.panel s.theme
+  -- WP3-U1: the sidebar's border column ends in `┴` on the header row (terminal only)
+  if s.isGui || l.sidebar.isEmpty then scr else
+  scr.set l.panel.y (l.sidebar.x + l.sidebar.w - 1) { ch := '┴', style := s.theme.border }
 
 /-- P4: the find bar above the message line, and its cursor when it has the focus. -/
 def drawFind (scr : Screen) (s : State) (l : Layout) : Screen × Option (Nat × Nat) :=
@@ -485,9 +494,42 @@ def drawStatus (scr : Screen) (s : State) (l : Layout) : Screen :=
   let bar := s.theme.status
   (scr.fill l.status.y 0 l.status.w { ch := ' ', style := bar }).putStr l.status.y 0 (statusText s) bar
 
-/-- Draw the whole UI for a terminal of `cols × rows`; every cell is placed by `layout`. -/
-def render (s : State) (cols rows : Nat) : Screen := Id.run do
-  let s := { s with cols, rows }
+/-- WP3-U1: the GUI's decorations for `l` (the terminal gets none): the sidebar's and the
+infoview's border lines, the tab bar's bottom line split around the active tab, which is lifted
+(a box with rounded top corners and an accent line on top), the panel's and the find bar's top
+edges. None under the help box or a modal overlay (prompt, popup, quick pick); the hover box
+and the completion popup stay inside the text area, which no line crosses. -/
+def decorations (s : State) (l : Layout) : Array Deco := Id.run do
+  -- the help box and the modal overlays are drawn in cells over the panes: no lines through them
+  if !s.isGui || l.tooSmall || s.mode == .help || s.overlay.isSome then return #[]
+  let th := s.theme
+  let mut out : Array Deco := #[]
+  if !l.sidebar.isEmpty then
+    out := out.push (.vline (l.sidebar.x + l.sidebar.w - 1) l.sidebar.y l.sidebar.h .right th.borderLine)
+  if !l.infoview.isEmpty then
+    out := out.push (.vline l.infoview.x l.infoview.y l.infoview.h .left th.borderLine)
+  let r := l.tabBar
+  if !r.isEmpty then
+    let (_, _, items) := s.tabBarItems r.w
+    let act := (items.find? (·.1 == s.active)).map fun (_, dx, label) =>
+      let x := r.x + dx
+      (x, min (Ideil.Term.listWidth label.toList) (r.x + r.w - min (r.x + r.w) x))
+    match act with
+    | some (x, w) =>
+      if x > r.x then out := out.push (.hline r.y r.x (x - r.x) .bottom th.borderLine)
+      if x + w < r.x + r.w then out := out.push (.hline r.y (x + w) (r.x + r.w - x - w) .bottom th.borderLine)
+      if w > 0 then
+        out := out.push (.box x r.y w r.h th.borderLine th.radiusPx .top)
+        out := out.push (.hline r.y x w .top th.tabUnderline)
+    | none => out := out.push (.hline r.y r.x r.w .bottom th.borderLine)
+  if !l.panel.isEmpty then
+    out := out.push (.hline l.panel.y l.panel.x l.panel.w .top th.panelEdge)
+  if !l.find.isEmpty then
+    out := out.push (.hline l.find.y l.find.x l.find.w .top th.findEdge)
+  return out
+
+/-- The cells of `render` (`s` already has `cols`/`rows`). -/
+private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   let l := layout s
   let mut scr := Screen.blank cols rows
   if l.tooSmall then
@@ -521,5 +563,11 @@ def render (s : State) (cols rows : Nat) : Screen := Id.run do
   -- P1: the quick pick overlay hook
   | some (.quickPick q) => let (scr', c) := q.drawCursor scr s.theme cols rows; return { scr' with cursor := c }
   | none => return { drawNavPopups scr s l with cursor := findCursor.orElse fun _ => cursor }  -- P7
+
+/-- Draw the whole UI for a terminal of `cols × rows`; every cell is placed by `layout`; in the
+GUI the screen also carries `decorations` (WP3-U1). -/
+def render (s : State) (cols rows : Nat) : Screen :=
+  let s := { s with cols, rows }
+  { renderCells s cols rows with decos := decorations s (layout s) }
 
 end Ideil.UI

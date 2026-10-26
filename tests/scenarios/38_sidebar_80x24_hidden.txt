@@ -7,5 +7,5 @@ key C-b
 expect Sidebar needs at least 100 columns \(now 80\)
 expect_row 0 ^   1  theorem t
 resize 120 30
-expect_row 0 ^ ▾ small +\|   1  theorem t
+expect_row 0 ^ ▾ small +│   1  theorem t
 shot sidebar_hidden

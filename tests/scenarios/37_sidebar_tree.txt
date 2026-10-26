@@ -12,29 +12,29 @@ write $TMP/proj/notes.txt hello\n
 open $TMP/proj/Main.lean 120x40
 expect_row 0 ^   1  def main
 key C-b
-expect_row 0 ^ ▾ proj +\|   1  def main
-expect_row 1 ^   ▸ Proj +\|
-expect_row 2 ^     lakefile\.lean +\|
-expect_row 3 ^     Main\.lean +\|
-expect_row 4 ^     notes\.txt +\|
+expect_row 0 ^ ▾ proj +│   1  def main
+expect_row 1 ^   ▸ Proj +│
+expect_row 2 ^     lakefile\.lean +│
+expect_row 3 ^     Main\.lean +│
+expect_row 4 ^     notes\.txt +│
 expect_not Junk|HEAD|\.lake|\.git
 key F6
 key Down
 key Enter
 expect_row -1 notes\.txt  \[2/2\]  Ln 1, Col 1
-expect_row 0 ^ ▾ proj +\| Main\.lean  notes\.txt
-expect_row 1 ^   ▸ Proj +\|   1  hello
+expect_row 0 ^ ▾ proj +│ Main\.lean  notes\.txt
+expect_row 1 ^   ▸ Proj +│   1  hello
 # back in the tree: Home goes to the root row, Down to the folder, Enter expands it
 key F6
 key Home
 key Down
 key Enter
-expect_row 1 ^   ▾ Proj +\|
-expect_row 2 ^     ▸ Sub +\|
-expect_row 3 ^       Basic\.lean +\|
+expect_row 1 ^   ▾ Proj +│
+expect_row 2 ^     ▸ Sub +│
+expect_row 3 ^       Basic\.lean +│
 key Down
 key Right
-expect_row 3 ^         Deep\.lean +\|
+expect_row 3 ^         Deep\.lean +│
 key Down
 key Enter
 expect_row -1 Deep\.lean  \[3/3\]  Ln 1, Col 1
@@ -43,11 +43,11 @@ expect_not Junk|HEAD|\.lake|\.git
 key F6
 key Left
 key Left
-expect_row 2 ^     ▸ Sub +\|
+expect_row 2 ^     ▸ Sub +│
 key Esc
 type x
 expect_row -1 Deep\.lean\*  \[3/3\]  Ln 1, Col 2
-expect_row 3 ^       Basic\.lean +\|
+expect_row 3 ^       Basic\.lean +│
 # Ctrl-B hides the tree again
 key C-b
 expect_row 1 ^   1  xdef d := 2

@@ -19,8 +19,8 @@ expect_not \[2/2\]
 assert_alive
 key C-b
 expect_row 0 ^ ▾ proj
-expect_row 1 ^     a\.lean +\|
-expect_row 2 ^     data\.bin +\|
+expect_row 1 ^     a\.lean +│
+expect_row 2 ^     data\.bin +│
 expect_not pic\.png|ideil-recover|olean
 key C-p
 type pic

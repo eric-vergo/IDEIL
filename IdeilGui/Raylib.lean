@@ -7,7 +7,7 @@ import Ideil.Term.Ansi
 # raylib backend
 
 Bindings to `c/ideil_gui.c`, `c/ideil_gui_input.c`, `c/ideil_gui_font.c` and
-`c/ideil_gui_win.c` (see `docs/PURITY.md`). HiDPI (WP2-P8): the canvas, the cells and the
+`c/ideil_gui_win.c` (see `docs/PURITY.md`); decorations (WP3-U1) are stored and replayed by the C side. HiDPI (WP2-P8): the canvas, the cells and the
 mouse are in physical pixels; the font is loaded at points × the DPI scale and the cell size
 comes from its metrics. The C side draws into an
 off-screen render texture (the persistent canvas the renderer's diff assumes) and
@@ -49,6 +49,10 @@ opaque rlRun (col row : UInt32) (text : @& String) (fg bg flags : UInt32) : IO U
 @[extern "ideil_gui_set_font_size"] opaque rlSetFontSize (px : UInt32) : IO (UInt32 × UInt32)
 -- c/ideil_gui_win.c: cell size in canvas pixels; `cols > 0` also resizes the window
 @[extern "ideil_gui_set_cell"] opaque rlSetCell (cw ch cols rows : UInt32) : IO Unit
+-- c/ideil_gui_win.c (WP3-U1): the decoration store, replayed by `ideil_gui_end` after the blit
+@[extern "ideil_gui_deco_clear"] opaque rlDecoClear : IO Unit
+@[extern "ideil_gui_deco"]
+opaque rlDeco (kind a b c d e color flags : UInt32) : IO Unit
 
 /-- Cell size in canvas pixels (from the font metrics), for turning mouse pixels into cells. -/
 initialize cellSize : IO.Ref (Nat × Nat) ← IO.mkRef (10, 20)
@@ -86,6 +90,21 @@ def resolve (s : Style) : UInt32 × UInt32 × UInt32 :=
   let bg := rgba s.bg defaultBg
   let (fg, bg) := if s.reverse then (bg, fg) else (fg, bg)
   (fg, bg, (if s.bold then 1 else 0) ||| (if s.underline then 2 else 0))
+
+def edgeCode : Edge → UInt32
+  | .top => 0 | .bottom => 1 | .left => 2 | .right => 3
+
+/-- The decoration line colour when a `Deco` says `default`: Dark+ `#474747`. -/
+def decoDefault : UInt32 := 0x474747FF
+
+/-- `Deco` as the C side's `(kind a b c d e color flags)` (see `c/ideil_gui_win.c`). -/
+def packDeco : Deco → UInt32 × UInt32 × UInt32 × UInt32 × UInt32 × UInt32 × UInt32 × UInt32
+  | .hline r c n e col t => (0, r.toUInt32, c.toUInt32, n.toUInt32, edgeCode e, 0, rgba col decoDefault, if t then 1 else 0)
+  | .vline c r n e col t => (1, c.toUInt32, r.toUInt32, n.toUInt32, edgeCode e, 0, rgba col decoDefault, if t then 1 else 0)
+  | .box x y w h col rad cs => (2, x.toUInt32, y.toUInt32, w.toUInt32, h.toUInt32, rad.toUInt32,
+      rgba col decoDefault, if cs == .top then 2 else 0)
+  | .boxFill x y w h col rad => (3, x.toUInt32, y.toUInt32, w.toUInt32, h.toUInt32, rad.toUInt32,
+      rgba col defaultBg, 0)
 
 /-- The raylib backend. `font` is a `.ttf` path; empty means the built-in fallback list. -/
 def backend (font : String := "") : Backend where
@@ -128,5 +147,9 @@ def backend (font : String := "") : Backend where
     rlSetCell w.toUInt32 h.toUInt32 0 0
     return m
   dpiScale := return (← rlDpiScale).toNat
+  decoClear := rlDecoClear
+  drawDeco d :=
+    let (k, a, b, c, e4, e5, col, fl) := packDeco d
+    rlDeco k a b c e4 e5 col fl
 
 end IdeilGui.Raylib
