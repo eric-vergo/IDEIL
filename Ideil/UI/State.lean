@@ -4,6 +4,7 @@ import Ideil.Core.Document
 import Ideil.UI.BuildPanel
 import Ideil.UI.Layout
 import Ideil.UI.Theme
+import Ideil.UI.ThemeSpec
 import Ideil.UI.Highlight
 import Ideil.UI.AppMsg
 import Ideil.Term.Input
@@ -44,6 +45,8 @@ inductive AppJob where
   | rename (pos : Pos) (name : String)
   /-- F1b: read `<path>.ideil-recover` (answer: `AppMsg.recoveryLoaded`). -/
   | readRecovery (path : System.FilePath)
+  /-- WP3-U10a: write `~/.config/ideil/theme.conf` (answer: `AppMsg.themeSaved`). -/
+  | saveTheme (spec : ThemeSpec)
 deriving Repr, BEq, Inhabited
 
 /-- What the reducer asks the IO shell to do. -/
@@ -338,6 +341,16 @@ structure State where
   back / forward): `ensureVisible` centres the cursor line when it is off screen. Cleared by
   the next key or mouse event. -/
   centerJump : Bool := false
+  -- WP3-U10a (data-driven theme; `Ideil/UI/RunTheme.lean`) ---------------------------------
+  /-- The theme as data; `theme` is `Theme.ofSpec themeSpec caps` (`State.setTheme`). -/
+  themeSpec : ThemeSpec := ThemeSpec.darkPlus
+  /-- Colour depth of the shell (`App.run` detects it; the GUI is truecolour). -/
+  caps : Ideil.Term.Ansi.Caps := {}
+  /-- The theme file's spec, when one was read (the "Custom (theme.conf)" entry). -/
+  themeCustom? : Option ThemeSpec := none
+  /-- The start theme from `IDEIL_THEME` / the file; `none` = the shell's built-in Dark+. -/
+  themeStart? : Option ThemeSpec := none
+  -- end WP3-U10a ----------------------------------------------------------------------------
 deriving Inhabited
 
 namespace State

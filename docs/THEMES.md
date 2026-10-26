@@ -1,0 +1,168 @@
+# Themes (WP3-U10a)
+
+IDEIL's colours are data: a `ThemeSpec` (`Ideil/UI/ThemeSpec.lean`) gives every `ThemeSlot`
+(`Ideil/UI/ThemeSlot.lean`, 74 slots) a style. Built-in presets: **Dark+** (the default; the GUI
+uses its own chrome variant), **Dark (16 colours)** (picked automatically on a 16-colour
+terminal) and **Light+** (VS Code Light+).
+
+## Choosing a theme
+
+- Palette: `Preferences: Color Theme…` (a list of the presets, plus `Custom (theme.conf)` when
+  a theme file was read), `Preferences: Light Theme`, `Preferences: Dark+ Theme (Reset)`,
+  `Preferences: Dark 16-Colour Theme`, `Preferences: Custom Theme (theme.conf)`,
+  `Preferences: Save Theme` (writes the current theme to the theme file). Changes apply at once
+  to every tab and pane, in both shells.
+- `IDEIL_THEME` at launch:
+  - unset: `~/.config/ideil/theme.conf` if it exists, else Dark+;
+  - `off`: Dark+, no file is read or written (the test harness default);
+  - `dark` / `light`: that preset (the file is still offered as Custom);
+  - a path: that file instead of `~/.config/ideil/theme.conf` (read at launch, written by Save).
+
+## File format
+
+One `key = value` per line; blank lines and lines starting with `#` are ignored; unknown keys
+and unknown words are ignored; slots missing from the file keep their Dark+ style.
+
+```
+name = Dark+
+radius = 6
+token.keyword = #569CD6 bold
+editor.selection = fg:default bg:#264F78
+chrome.status = reverse
+editor.text = default
+```
+
+- `name`: the theme's name; `radius`: GUI corner radius in points (0 = square).
+- A style is a list of words: a bare colour (the foreground), `fg:<colour>`, `bg:<colour>`,
+  and the flags `bold`, `italic`, `underline`, `reverse`. `default` alone is the plain style.
+- Colours: `#rrggbb` (24-bit; quantised on 256/16-colour terminals), `idx:N` (xterm 256
+  palette), `std:N` / `bright:N` (the 16 ANSI colours, N = 0..7), `default` (the terminal's or
+  the GUI's own colour).
+- Colour-only slots read one component: the **background** of `editor.currentLineBg`,
+  `editor.trailingWsBg`, `editor.bracketMatchBg`, `editor.findMatchBg`, `editor.findCurrentBg`,
+  `chrome.tabActiveBg`, `chrome.tabInactiveBg`, `chrome.sidebar`, `git.diffAddedBg`,
+  `git.diffRemovedBg`; the **foreground** of `editor.abbrevFg`, `chrome.borderLine`,
+  `chrome.tabUnderline`, `panel.edge`, `panel.findEdge`, `diag.message*`.
+- When `editor.text` has explicit colours (Light+), every cell left at the default colours is
+  painted with them, so no pane shows the terminal's own background.
+- Slots marked *later* are in the file (and the theme editor) but not drawn yet: `editor.indentGuide`,
+  `editor.currentLineBorder`, `chrome.borderActive`, `chrome.commandBar`, `chrome.accent`,
+  `chrome.breadcrumbFg`, `chrome.success`, `infoview.*`, `panel.progress`, `diag.lens*`, `git.*`.
+
+`Preferences: Save Theme` writes every slot, so a saved file is the complete theme.
+
+## Keys
+
+### Editor
+
+| key | slot |
+|---|---|
+| `editor.text` | `editor` |
+| `editor.gutter` | `gutter` |
+| `editor.gutterCurrent` | `gutterCurrent` |
+| `editor.currentLineBg` | `currentLineBg` |
+| `editor.selection` | `selection` |
+| `editor.trailingWsBg` | `trailingWsBg` |
+| `editor.bracketMatchBg` | `bracketMatchBg` |
+| `editor.findMatchBg` | `findMatchBg` |
+| `editor.findCurrentBg` | `findCurrentBg` |
+| `editor.abbrevFg` | `abbrevFg` |
+| `editor.indentGuide` | `indentGuide` |
+| `editor.currentLineBorder` | `currentLineBorder` |
+
+### Tokens
+
+| key | slot |
+|---|---|
+| `token.keyword` | `tokKeyword` |
+| `token.hashCommand` | `tokHashCommand` |
+| `token.comment` | `tokComment` |
+| `token.docComment` | `tokDocComment` |
+| `token.string` | `tokString` |
+| `token.interp` | `tokInterp` |
+| `token.char` | `tokChar` |
+| `token.number` | `tokNumber` |
+| `token.attribute` | `tokAttribute` |
+| `token.sorry` | `tokSorry` |
+| `token.symbol` | `tokSymbol` |
+| `token.ident` | `tokIdent` |
+| `token.text` | `tokText` |
+
+### Semantic
+
+| key | slot |
+|---|---|
+| `semantic.function` | `semFunction` |
+| `semantic.variable` | `semVariable` |
+| `semantic.property` | `semProperty` |
+
+### Chrome
+
+| key | slot |
+|---|---|
+| `chrome.tabBar` | `tabBar` |
+| `chrome.tabActive` | `tabActive` |
+| `chrome.tabActiveBg` | `tabActiveBg` |
+| `chrome.tabInactiveBg` | `tabInactiveBg` |
+| `chrome.tabUnderline` | `tabUnderline` |
+| `chrome.border` | `border` |
+| `chrome.borderLine` | `borderLine` |
+| `chrome.borderActive` | `borderActive` |
+| `chrome.header` | `header` |
+| `chrome.dim` | `dim` |
+| `chrome.status` | `status` |
+| `chrome.confirm` | `confirm` |
+| `chrome.popup` | `popup` |
+| `chrome.popupSel` | `popupSel` |
+| `chrome.promptBorder` | `promptBorder` |
+| `chrome.helpBorder` | `helpBorder` |
+| `chrome.commandBar` | `commandBar` |
+| `chrome.accent` | `accent` |
+| `chrome.breadcrumbFg` | `breadcrumbFg` |
+| `chrome.success` | `success` |
+| `chrome.sidebar` | `sidebar` |
+
+### Infoview
+
+| key | slot |
+|---|---|
+| `infoview.goal` | `infoGoal` |
+| `infoview.hyp` | `infoHyp` |
+| `infoview.turnstile` | `infoTurnstile` |
+| `infoview.case` | `infoCase` |
+| `infoview.stale` | `infoStale` |
+
+### Panel
+
+| key | slot |
+|---|---|
+| `panel.header` | `panelHeader` |
+| `panel.selection` | `panelSel` |
+| `panel.error` | `panelError` |
+| `panel.edge` | `panelEdge` |
+| `panel.findEdge` | `findEdge` |
+| `panel.progress` | `progress` |
+
+### Diagnostics
+
+| key | slot |
+|---|---|
+| `diag.error` | `diagError` |
+| `diag.warning` | `diagWarning` |
+| `diag.info` | `diagInfo` |
+| `diag.messageError` | `msgError` |
+| `diag.messageWarning` | `msgWarning` |
+| `diag.messageInfo` | `msgInfo` |
+| `diag.lensError` | `lensError` |
+| `diag.lensWarning` | `lensWarning` |
+| `diag.lensInfo` | `lensInfo` |
+
+### Git
+
+| key | slot |
+|---|---|
+| `git.added` | `gitAdded` |
+| `git.modified` | `gitModified` |
+| `git.deleted` | `gitDeleted` |
+| `git.diffAddedBg` | `diffAddedBg` |
+| `git.diffRemovedBg` | `diffRemovedBg` |

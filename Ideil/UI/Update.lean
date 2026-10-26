@@ -268,6 +268,7 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
     | some (s', c) => (s'.findRefresh.dropStaleAbbrev, c)
     | none => let (s', c) := s.mouseEvent m; (s'.findRefresh.dropStaleAbbrev, c)
   | .app (.command c) => s.menuCommand c  -- WP3-U3: the macOS menu bar
+  | .app (.themeSaved ok) => s.themeSavedMsg ok  -- WP3-U10a
   | .app m => s.appMsg m  -- P6: directory listings, workspace scan
   | .focus _ => (s, #[])
 

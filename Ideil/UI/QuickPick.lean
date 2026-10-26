@@ -95,6 +95,8 @@ structure QuickPickState where
   selectAll : Bool := false
   /-- F1b (QA5-10): opened in the GUI: the palette shows the GUI's keys and its own commands. -/
   gui : Bool := false
+  /-- WP3-U10a: a title in place of the mode's (the Color Theme list). -/
+  titleOverride? : Option String := none
 deriving Repr, BEq, Inhabited
 
 namespace QuickPick
@@ -139,6 +141,7 @@ def filterText (q : QuickPickState) : String :=
   then String.ofList (q.query.toList.drop 1) else q.query
 
 def title (q : QuickPickState) : String :=
+  if let some t := q.titleOverride? then t else
   match q.effMode with
   | .commands => commandsTitle
   | .files => "Go to file (> commands, @ symbols, : line)"

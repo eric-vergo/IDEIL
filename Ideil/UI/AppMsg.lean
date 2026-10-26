@@ -26,6 +26,8 @@ inductive AppMsg where
   /-- WP3-U3: a command from the macOS menu bar (`IdeilGui.Menu`); the reducer closes any open
   mode or overlay first, then runs it as a key would. -/
   | command (c : Command)
+  /-- WP3-U10a: the theme file was written (`Cmd.io (.saveTheme spec)`). -/
+  | themeSaved (ok : Bool)
 
 deriving Repr, BEq, Inhabited
 

@@ -5,6 +5,7 @@ import Ideil.UI.RunInfoview
 import Ideil.UI.RunTree
 import Ideil.UI.RunNav
 import Ideil.UI.RunMenu
+import Ideil.UI.RunTheme
 
 /-!
 # `Command.run` (WP2-P1)
@@ -34,6 +35,7 @@ def handlers : List CommandHandler := [
   RunTree.handle,  -- P6: quick open files, sidebar commands, F6 reveal (before core)
   RunNav.handle,  -- P7: definition, hover, references, rename, outline (before core), completion
   RunMenu.handle,  -- WP3-U2: Shift-F10, Close Other Tabs, Copy Path
+  RunTheme.handle,  -- WP3-U10a: Color Theme…, Save Theme, presets
   RunCore.handle]
 
 /-- Run command `c`. -/

@@ -1,0 +1,424 @@
+import Ideil.UI.ThemeSlot
+import Ideil.UI.Theme
+import Ideil.Term.Ansi
+
+/-!
+# Theme specs (WP3-U10a)
+
+A `ThemeSpec` is a theme as data: a `Style` per `ThemeSlot`, a name and the GUI corner radius.
+`Theme.ofSpec sp caps` builds the `Theme` structure the views draw with (the function-valued
+fields `token`, `diag`, `messageFg` become lookups; colours are quantised with `Ansi.quantize`
+for 16/256-colour terminals).
+
+Presets: `darkPlus` (the terminal default; it is *projected* from `Theme.dark` by `ofTheme`, so
+`Theme.ofSpec .darkPlus {}` equals `Theme.dark` field for field), `darkPlusGui` (`Theme.gui`,
+the GUI's Dark+ chrome = `darkPlus` plus `guiOverlay`), `dark16` (`Theme.dark16`), `light`
+(VS Code Light+). Slots `Theme` has no field for take their dark values from `darkExtras`.
+
+Text format (`toLines` / `ofLines`, `docs/THEMES.md`): one `key = value` per line, `#` starts a
+comment line; `name = Dark+`, `radius = 6`, and per slot a style:
+`token.keyword = #569CD6 bold`, `editor.selection = fg:default bg:#264F78`,
+`chrome.status = reverse`. Colours: `#rrggbb`, `idx:N`, `std:N`, `bright:N`, `default`; a bare
+colour is the foreground; flags `bold italic underline reverse`. Unknown keys and words are
+ignored, missing slots keep the base spec's style (`darkPlus`). `ofLines (toLines sp) == sp`
+for every complete spec.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Term
+
+structure ThemeSpec where
+  name : String := "Dark+"
+  styles : Array (ThemeSlot × Style) := #[]
+  radiusPx : Nat := 6
+deriving Repr, BEq, Inhabited
+
+namespace ThemeSpec
+
+/-- The slot's style, if the spec has one. -/
+def get? (sp : ThemeSpec) (sl : ThemeSlot) : Option Style :=
+  (sp.styles.find? (·.1 == sl)).map (·.2)
+
+/-- Replace (or add) a slot's style. -/
+def set (sp : ThemeSpec) (sl : ThemeSlot) (st : Style) : ThemeSpec :=
+  match sp.styles.findIdx? (·.1 == sl) with
+  | some i => { sp with styles := sp.styles.set! i (sl, st) }
+  | none => { sp with styles := sp.styles.push (sl, st) }
+
+/-- `set` for each pair, in order. -/
+def overlay (sp : ThemeSpec) (xs : Array (ThemeSlot × Style)) : ThemeSpec :=
+  xs.foldl (fun sp (sl, st) => sp.set sl st) sp
+
+/-- Every slot has exactly one style, in `ThemeSlot.all` order. -/
+def isComplete (sp : ThemeSpec) : Bool :=
+  sp.styles.map (·.1) == ThemeSlot.all
+
+/-- What `Theme` (the structure) holds for a slot; `none` for the slots it has no field for. -/
+def themeSlot? (t : Theme) : ThemeSlot → Option Style
+  | .editor => t.editor
+  | .gutter => t.gutter
+  | .gutterCurrent => t.gutterCurrent
+  | .currentLineBg => some { bg := t.currentLineBg }
+  | .selection => t.selection
+  | .trailingWsBg => some { bg := t.trailingWsBg }
+  | .bracketMatchBg => some { bg := t.bracketMatchBg }
+  | .findMatchBg => some { bg := t.findMatchBg }
+  | .findCurrentBg => some { bg := t.findCurrentBg }
+  | .abbrevFg => some { fg := t.abbrevFg }
+  | .tokKeyword => t.token .keyword
+  | .tokHashCommand => t.token .hashCommand
+  | .tokComment => t.token .comment
+  | .tokDocComment => t.token .docComment
+  | .tokString => t.token .string
+  | .tokInterp => t.token .interp
+  | .tokChar => t.token .char
+  | .tokNumber => t.token .number
+  | .tokAttribute => t.token .attribute
+  | .tokSorry => t.token .sorry
+  | .tokSymbol => t.token .symbol
+  | .tokIdent => t.token .ident
+  | .tokText => t.token .text
+  | .semFunction => t.token .function
+  | .semVariable => t.token .variable
+  | .semProperty => t.token .property
+  | .tabBar => t.tabBar
+  | .tabActive => t.tabActive
+  | .tabActiveBg => some { bg := t.tabActiveBg }
+  | .tabInactiveBg => some { bg := t.tabInactiveBg }
+  | .tabUnderline => some { fg := t.tabUnderline }
+  | .border => t.border
+  | .borderLine => some { fg := t.borderLine }
+  | .header => t.header
+  | .dim => t.dim
+  | .status => t.status
+  | .confirm => t.confirm
+  | .popup => t.popup
+  | .popupSel => t.popupSel
+  | .promptBorder => t.promptBorder
+  | .helpBorder => t.helpBorder
+  | .sidebar => some { bg := t.sidebarBg }
+  | .panelHeader => t.panelHeader
+  | .panelSel => t.panelSel
+  | .panelError => t.panelError
+  | .panelEdge => some { fg := t.panelEdge }
+  | .findEdge => some { fg := t.findEdge }
+  | .diagError => t.diag .error
+  | .diagWarning => t.diag .warning
+  | .diagInfo => t.diag .info
+  | .msgError => some { fg := t.messageFg .error }
+  | .msgWarning => some { fg := t.messageFg .warning }
+  | .msgInfo => some { fg := t.messageFg .info }
+  | _ => none
+
+private def hex (v : Nat) : Color :=
+  .rgb (v / 65536 % 256).toUInt8 (v / 256 % 256).toUInt8 (v % 256).toUInt8
+
+/-- Dark values of the slots `Theme` does not read yet (later packages). -/
+def darkExtras : ThemeSlot → Style
+  | .indentGuide => { fg := hex 0x404040 }
+  | .currentLineBorder => { fg := hex 0x282828 }
+  | .borderActive => { fg := hex 0x3794FF }
+  | .commandBar => { fg := hex 0xCCCCCC, bg := hex 0x3C3C3C }
+  | .accent => { fg := hex 0x3794FF }
+  | .breadcrumbFg => { fg := hex 0xA9A9A9 }
+  | .success => { fg := hex 0x89D185 }
+  | .infoGoal => { fg := Color.cyan, bold := true }
+  | .infoTurnstile => { bold := true }
+  | .infoCase => { bold := true }
+  | .infoStale => { fg := Color.gray }
+  | .progress => { fg := hex 0x0E70C0 }
+  | .lensError => { fg := hex 0xF14C4C }
+  | .lensWarning => { fg := hex 0xCCA700 }
+  | .lensInfo => { fg := hex 0x3794FF }
+  | .gitAdded => { fg := hex 0x81B88B }
+  | .gitModified => { fg := hex 0xE2C08D }
+  | .gitDeleted => { fg := hex 0xC74E39 }
+  | .diffAddedBg => { bg := hex 0x373D29 }
+  | .diffRemovedBg => { bg := hex 0x4B1818 }
+  | _ => {}
+
+/-- The same for a 16-colour terminal. -/
+def extras16 : ThemeSlot → Style
+  | .indentGuide | .currentLineBorder | .breadcrumbFg | .infoStale => { fg := Color.gray }
+  | .borderActive | .accent | .progress | .lensInfo => { fg := Color.blue }
+  | .commandBar => { reverse := true }
+  | .success | .gitAdded => { fg := Color.green }
+  | .lensError | .gitDeleted => { fg := .bright 1 }
+  | .lensWarning | .gitModified => { fg := Color.yellow }
+  | .diffAddedBg => { bg := Color.green }
+  | .diffRemovedBg => { bg := Color.red }
+  | sl => darkExtras sl
+
+/-- A complete spec from a `Theme` structure (and `extras` for the slots it has no field for). -/
+def ofTheme (t : Theme) (name : String) (extras : ThemeSlot → Style := darkExtras) : ThemeSpec :=
+  { name, radiusPx := t.radiusPx,
+    styles := ThemeSlot.all.map fun sl => (sl, (themeSlot? t sl).getD (extras sl)) }
+
+/-- The terminal's Dark+ (today's `Theme.dark`: the terminal's own editor colours, the 16 ANSI
+colours for diagnostics, reverse-video bars). -/
+def darkPlus : ThemeSpec := ofTheme Theme.dark "Dark+"
+
+/-- The GUI's Dark+ (`Theme.gui`): `darkPlus` with the GUI chrome (`guiOverlay`). -/
+def darkPlusGui : ThemeSpec := ofTheme Theme.gui "Dark+"
+
+/-- The slots where the GUI's Dark+ differs from the terminal's. -/
+def guiOverlay : Array (ThemeSlot × Style) :=
+  darkPlusGui.styles.filter fun (sl, st) => darkPlus.get? sl != some st
+
+/-- `Theme.dark16`: hand-picked ANSI token colours. -/
+def dark16 : ThemeSpec := ofTheme Theme.dark16 "Dark (16 colours)" extras16
+
+/-- VS Code Light+. Every slot is explicit (no terminal-default colours), so the theme reads
+the same on any terminal background. -/
+def light : ThemeSpec := { (darkPlus.overlay #[
+    (.editor, { fg := hex 0x000000, bg := hex 0xFFFFFF }),
+    (.gutter, { fg := hex 0x237893 }),
+    (.gutterCurrent, { fg := hex 0x0B216F, bold := true }),
+    (.currentLineBg, { bg := hex 0xF3F3F3 }),
+    (.selection, { bg := hex 0xADD6FF }),
+    (.trailingWsBg, { bg := hex 0xFFD7D7 }),
+    (.bracketMatchBg, { bg := hex 0xDCE8DC }),
+    (.findMatchBg, { bg := hex 0xF8CDAA }),
+    (.findCurrentBg, { bg := hex 0xA8AC94 }),
+    (.abbrevFg, { fg := hex 0x0000FF }),
+    (.indentGuide, { fg := hex 0xD3D3D3 }),
+    (.currentLineBorder, { fg := hex 0xEEEEEE }),
+    (.tokKeyword, { fg := hex 0x0000FF, bold := true }),
+    (.tokHashCommand, { fg := hex 0xAF00DB, bold := true }),
+    (.tokComment, { fg := hex 0x008000, italic := true }),
+    (.tokDocComment, { fg := hex 0x008000 }),
+    (.tokString, { fg := hex 0xA31515 }),
+    (.tokInterp, { fg := hex 0x0000FF }),
+    (.tokChar, { fg := hex 0xA31515 }),
+    (.tokNumber, { fg := hex 0x098658 }),
+    (.tokAttribute, { fg := hex 0xAF00DB }),
+    (.tokSorry, { fg := hex 0xCD3131, bold := true }),
+    (.semFunction, { fg := hex 0x795E26 }),
+    (.semVariable, { fg := hex 0x001080 }),
+    (.semProperty, { fg := hex 0x267F99 }),
+    (.tabBar, { fg := hex 0x616161, bg := hex 0xF3F3F3 }),
+    (.tabActive, { fg := hex 0x333333, bg := hex 0xFFFFFF, bold := true }),
+    (.tabActiveBg, { bg := hex 0xFFFFFF }),
+    (.tabInactiveBg, { bg := hex 0xF3F3F3 }),
+    (.tabUnderline, { fg := hex 0x005FB8 }),
+    (.border, { fg := hex 0xE5E5E5 }),
+    (.borderLine, { fg := hex 0xE5E5E5 }),
+    (.borderActive, { fg := hex 0x005FB8 }),
+    (.header, { fg := hex 0x000000, bold := true }),
+    (.dim, { fg := hex 0x6F6F6F }),
+    (.status, { fg := hex 0xFFFFFF, bg := hex 0x007ACC }),
+    (.confirm, { fg := hex 0x895503, bold := true }),
+    (.popup, { fg := hex 0x000000, bg := hex 0xF3F3F3 }),
+    (.popupSel, { fg := hex 0xFFFFFF, bg := hex 0x0060C0 }),
+    (.promptBorder, { fg := hex 0x000000, bold := true }),
+    (.helpBorder, { fg := hex 0x000000, bold := true }),
+    (.commandBar, { fg := hex 0x000000, bg := hex 0xFFFFFF }),
+    (.accent, { fg := hex 0x005FB8 }),
+    (.breadcrumbFg, { fg := hex 0x616161 }),
+    (.success, { fg := hex 0x388A34 }),
+    (.sidebar, { bg := hex 0xF3F3F3 }),
+    (.infoGoal, { fg := hex 0x267F99, bold := true }),
+    (.infoHyp, { fg := hex 0x000000 }),
+    (.infoTurnstile, { fg := hex 0x000000, bold := true }),
+    (.infoCase, { fg := hex 0x795E26, bold := true }),
+    (.infoStale, { fg := hex 0xA0A0A0 }),
+    (.panelHeader, { fg := hex 0x000000, bg := hex 0xF3F3F3, bold := true }),
+    (.panelSel, { fg := hex 0x000000, bg := hex 0xE4E6F1 }),
+    (.panelError, { fg := hex 0xE51400 }),
+    (.panelEdge, { fg := hex 0xE5E5E5 }),
+    (.findEdge, { fg := hex 0xE5E5E5 }),
+    (.progress, { fg := hex 0x0E70C0 }),
+    (.diagError, { fg := hex 0xE51400, underline := true }),
+    (.diagWarning, { fg := hex 0xBF8803, underline := true }),
+    (.diagInfo, { fg := hex 0x1A85FF, underline := true }),
+    (.msgError, { fg := hex 0xE51400 }),
+    (.msgWarning, { fg := hex 0xBF8803 }),
+    (.msgInfo, { fg := hex 0x1A85FF }),
+    (.lensError, { fg := hex 0xE51400 }),
+    (.lensWarning, { fg := hex 0xBF8803 }),
+    (.lensInfo, { fg := hex 0x1A85FF }),
+    (.gitAdded, { fg := hex 0x587C0C }),
+    (.gitModified, { fg := hex 0x895503 }),
+    (.gitDeleted, { fg := hex 0xAD0707 }),
+    (.diffAddedBg, { bg := hex 0xE6F2CA }),
+    (.diffRemovedBg, { bg := hex 0xFFCCCC })]) with name := "Light+" }
+
+/-- The built-in presets (the Color Theme quick pick). -/
+def presets : Array ThemeSpec := #[darkPlus, dark16, light]
+
+/-- The slot's style; `darkPlus`'s when the spec has none. -/
+def get (sp : ThemeSpec) (sl : ThemeSlot) : Style :=
+  (sp.get? sl).getD ((darkPlus.get? sl).getD {})
+
+/-- Every slot, in `ThemeSlot.all` order (missing ones from `darkPlus`). -/
+def complete (sp : ThemeSpec) : ThemeSpec :=
+  { sp with styles := ThemeSlot.all.map fun sl => (sl, sp.get sl) }
+
+-- Text format -------------------------------------------------------------------------------
+
+private def hexDigits : Array Char := "0123456789ABCDEF".toList.toArray
+
+private def hex2 (v : UInt8) : String :=
+  String.ofList [hexDigits[v.toNat / 16]!, hexDigits[v.toNat % 16]!]
+
+def colorStr : Color → String
+  | .default => "default"
+  | .std n => s!"std:{n}"
+  | .bright n => s!"bright:{n}"
+  | .idx n => s!"idx:{n}"
+  | .rgb r g b => "#" ++ hex2 r ++ hex2 g ++ hex2 b
+
+private def hexVal? (c : Char) : Option Nat :=
+  if '0' ≤ c && c ≤ '9' then some (c.toNat - '0'.toNat)
+  else if 'a' ≤ c && c ≤ 'f' then some (c.toNat - 'a'.toNat + 10)
+  else if 'A' ≤ c && c ≤ 'F' then some (c.toNat - 'A'.toNat + 10)
+  else none
+
+/-- `#rrggbb`, `idx:N`, `std:N`, `bright:N`, `default`. -/
+def parseColor? (t : String) : Option Color :=
+  match t.toList with
+  | ['#', a, b, c, d, e, f] => do
+    let v ← [a, b, c, d, e, f].foldlM (fun acc ch => return acc * 16 + (← hexVal? ch)) 0
+    return hex v
+  | _ =>
+    if t == "default" then some .default else
+    match t.splitOn ":" with
+    | ["std", n] => n.toNat?.map .std
+    | ["bright", n] => n.toNat?.map .bright
+    | ["idx", n] => n.toNat?.map .idx
+    | _ => none
+
+/-- `#569CD6 bold`, `fg:default bg:#264F78`, `reverse`; `default` for the empty style. -/
+def styleStr (st : Style) : String :=
+  let fg := if st.fg != .default then [colorStr st.fg]
+    else if st.bg != .default then ["fg:default"] else []
+  let bg := if st.bg != .default then ["bg:" ++ colorStr st.bg] else []
+  let flags := (if st.bold then ["bold"] else []) ++ (if st.italic then ["italic"] else []) ++
+    (if st.underline then ["underline"] else []) ++ (if st.reverse then ["reverse"] else [])
+  let parts := fg ++ bg ++ flags
+  if parts.isEmpty then "default" else " ".intercalate parts
+
+/-- Inverse of `styleStr`; unknown words are ignored. -/
+def parseStyle (t : String) : Style :=
+  (t.splitOn " ").foldl (init := {}) fun st w =>
+    match w with
+    | "" => st
+    | "bold" => { st with bold := true }
+    | "italic" => { st with italic := true }
+    | "underline" => { st with underline := true }
+    | "reverse" => { st with reverse := true }
+    | _ =>
+      if w.startsWith "fg:" then
+        match parseColor? (String.ofList (w.toList.drop 3)) with
+        | some c => { st with fg := c } | none => st
+      else if w.startsWith "bg:" then
+        match parseColor? (String.ofList (w.toList.drop 3)) with
+        | some c => { st with bg := c } | none => st
+      else match parseColor? w with
+        | some c => { st with fg := c } | none => st
+
+/-- The file's lines: `name`, `radius`, then every slot in `ThemeSlot.all` order. -/
+def toLines (sp : ThemeSpec) : Array String :=
+  #[s!"name = {sp.name}", s!"radius = {sp.radiusPx}"] ++
+    ThemeSlot.all.map fun sl => s!"{sl.key} = {styleStr (sp.get sl)}"
+
+private def trim (s : String) : String := s.trimAscii.toString
+
+/-- Parse the file's lines over `base` (complete): unknown keys and malformed values are
+ignored, missing slots keep `base`'s style. -/
+def ofLines (ls : Array String) (base : ThemeSpec := darkPlus) : ThemeSpec :=
+  ls.foldl (init := base.complete) fun sp l =>
+    let l := trim l
+    if l.isEmpty || l.startsWith "#" then sp else
+    match l.splitOn "=" with
+    | k :: v :: rest =>
+      let k := trim k
+      let v := trim ("=".intercalate (v :: rest))
+      if k == "name" then { sp with name := v }
+      else if k == "radius" then match v.toNat? with
+        | some n => { sp with radiusPx := n } | none => sp
+      else match ThemeSlot.ofKey? k with
+        | some sl => sp.set sl (parseStyle v)
+        | none => sp
+    | _ => sp
+
+/-- `toLines` as one string (the file's contents), newline-terminated. -/
+def toText (sp : ThemeSpec) : String := "\n".intercalate (toLines sp).toList ++ "\n"
+
+def ofText (t : String) (base : ThemeSpec := darkPlus) : ThemeSpec :=
+  ofLines (t.splitOn "\n").toArray base
+
+end ThemeSpec
+
+namespace Theme
+
+/-- The `Theme` for a spec on a terminal with `caps` (truecolour `{}`: colours unchanged). -/
+def ofSpec (sp : ThemeSpec) (caps : Ansi.Caps := {}) : Theme :=
+  let q (st : Style) : Style :=
+    if caps.full then st else { st with fg := Ansi.quantize caps st.fg, bg := Ansi.quantize caps st.bg }
+  let g (sl : ThemeSlot) : Style := q (sp.get sl)
+  let toks : Array Style := #[g .tokText, g .tokComment, g .tokDocComment, g .tokString,
+    g .tokInterp, g .tokChar, g .tokNumber, g .tokKeyword, g .tokHashCommand, g .tokAttribute,
+    g .tokSorry, g .tokIdent, g .tokSymbol, g .semVariable, g .semProperty, g .semFunction]
+  let kindIdx : Ideil.Lang.Lex.Kind → Nat
+    | .text => 0 | .comment => 1 | .docComment => 2 | .string => 3 | .interp => 4 | .char => 5
+    | .number => 6 | .keyword => 7 | .hashCommand => 8 | .attribute => 9 | .sorry => 10
+    | .ident => 11 | .symbol => 12 | .variable => 13 | .property => 14 | .function => 15
+  let dE := g .diagError
+  let dW := g .diagWarning
+  let dI := g .diagInfo
+  let mE := (g .msgError).fg
+  let mW := (g .msgWarning).fg
+  let mI := (g .msgInfo).fg
+  { editor := g .editor
+    gutter := g .gutter
+    gutterCurrent := g .gutterCurrent
+    currentLineBg := (g .currentLineBg).bg
+    selection := g .selection
+    tabBar := g .tabBar
+    tabActive := g .tabActive
+    border := g .border
+    header := g .header
+    dim := g .dim
+    status := g .status
+    confirm := g .confirm
+    diag := fun | .error => dE | .warning => dW | .info => dI
+    messageFg := fun | .error => mE | .warning => mW | .info => mI
+    token := fun k => toks[kindIdx k]!
+    trailingWsBg := (g .trailingWsBg).bg
+    bracketMatchBg := (g .bracketMatchBg).bg
+    findMatchBg := (g .findMatchBg).bg
+    findCurrentBg := (g .findCurrentBg).bg
+    abbrevFg := (g .abbrevFg).fg
+    popup := g .popup
+    popupSel := g .popupSel
+    promptBorder := g .promptBorder
+    panelHeader := g .panelHeader
+    panelSel := g .panelSel
+    panelError := g .panelError
+    helpBorder := g .helpBorder
+    borderLine := (g .borderLine).fg
+    tabActiveBg := (g .tabActiveBg).bg
+    tabInactiveBg := (g .tabInactiveBg).bg
+    tabUnderline := (g .tabUnderline).fg
+    panelEdge := (g .panelEdge).fg
+    findEdge := (g .findEdge).fg
+    radiusPx := sp.radiusPx
+    sidebarBg := (g .sidebar).bg }
+
+end Theme
+
+/-- A theme with explicit editor colours (`light`) paints them into every cell left at the
+terminal default, so no pane shows the terminal's (or the GUI's dark) background. A no-op for
+`editor := {}` (the Dark+ presets). -/
+def _root_.Ideil.Term.Screen.fillDefaults (scr : Screen) (base : Style) : Screen :=
+  if base.fg == .default && base.bg == .default then scr else
+  { scr with cells := scr.cells.map fun row => row.map fun c =>
+      let st := c.style
+      if st.fg != .default && st.bg != .default then c else
+      { c with style := { st with
+          fg := if st.fg == .default then base.fg else st.fg
+          bg := if st.bg == .default then base.bg else st.bg } } }
+
+end Ideil.UI

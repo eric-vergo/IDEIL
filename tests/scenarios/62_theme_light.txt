@@ -1,0 +1,12 @@
+# WP3-U10a: IDEIL_THEME=light starts with the Light+ preset (truecolour): keywords #0000FF,
+# strings #A31515, comments #008000 on the white editor background.
+env IDEIL_COLORS=24
+env IDEIL_THEME=light
+write $TMP/lt.lean theorem t : True := trivial -- note\ndef s := "str"\n
+open $TMP/lt.lean 80x24
+expect_row 0 ^   1  theorem t : True := trivial -- note$
+expect_cell_re 0 theorem fg=0000ff bold=true
+expect_cell_re 0 -- fg=008000
+expect_cell_re 1 "str" fg=a31515
+expect_cell_re 0 trivial fg=000000 bg=f3f3f3
+expect_cell_re 1 := fg=000000 bg=ffffff

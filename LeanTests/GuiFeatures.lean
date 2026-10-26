@@ -338,6 +338,25 @@ def run (check : Check) : IO Unit := do
     let log ← Stub.take cmr
     check "context menu: Esc closes it, the box goes (U2)" (csh.st.overlay.isNone &&
       !log.any (·.startsWith s!"deco box {r.x} {r.y} ")) s!"{log.filter (·.startsWith "deco")}"
+  -- 15. WP3-U10a: the GUI's start theme is `Theme.ofSpec darkPlusGui` (darkPlus + the GUI
+  -- overlay); its frame and the stub's draw log are the ones `Theme.gui` gave
+  let gs := { stateOf "theorem t : True := trivial -- c\n#check t\n" 100 30 with isGui := true }
+  let gNew := gs.initTheme {}
+  let gOld := { gs with theme := Theme.gui }
+  check "theme: GUI start spec = darkPlus + gui overlay (U10a)" (gNew.themeSpec == .darkPlusGui &&
+    ThemeSpec.darkPlus.overlay ThemeSpec.guiOverlay == .darkPlusGui) ""
+  let fr (s : State) := render s.prepareFrame 100 30
+  check "theme: GUI frame identical to Theme.gui's (U10a)" ((fr gNew).cells == (fr gOld).cells &&
+    (fr gNew).decos == (fr gOld).decos) ""
+  let logOf (s : State) : IO (Array String) := do
+    let tr ← Stub.new 100 30
+    let some _ ← step (Stub.backend tr) {} { st := s } | return #["step failed"]
+    Stub.take tr
+  check "theme: GUI draw log identical to Theme.gui's (U10a)" ((← logOf gNew) == (← logOf gOld)) ""
+  -- live apply in the GUI: the light theme repaints everything (`Cmd.redraw` = `prev := none`)
+  let (gl, gc) := Command.run .themeLight gNew
+  check "theme: light in the GUI, full repaint (U10a)" (gc == #[.redraw] &&
+    (fr gl).cells[0]!.all (·.style.bg != .default)) ""
   IO.FS.removeDirAll tmp
 
 end GuiFeatures
