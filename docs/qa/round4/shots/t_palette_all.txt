@@ -1,0 +1,237 @@
+=== File: Save (matched: File: Save)
+                                                                                │
+Saved /tmp/qa6/pt/ok.lean (8 lines)                                                                                    
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (50 ms) | F1 help         
+=== Quit (matched: Quit)
+
+
+
+=== Undo (matched: Undo)
+                                                                                │
+Nothing to undo                                                                                                        
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (62 ms) | F1 help         
+=== Redo (matched: Redo)
+                                                                                │
+Nothing to redo                                                                                                        
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (61 ms) | F1 help         
+=== Redraw Screen (matched: Redraw Screen)
+                                                                                │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (59 ms) | F1 help         
+=== Lean: Restart Engine (matched: Lean: Restart Engine)
+                                                                                │
+Restarting engine                                                                                                      
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (50 ms) | F1 help         
+=== Lean: Build Project (lake build) (matched: Lean: Build Project (lake build))
+                                                                                 
+Build: exit 1 in 0.0 s, 0 errors                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (61 ms) | F1 help         
+=== Cut (matched: Cut)
+                                                                                │
+Nothing selected                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (63 ms) | F1 help         
+=== Copy (matched: Copy)
+                                                                                │
+Nothing selected                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (60 ms) | F1 help         
+=== Paste (matched: Paste)
+                                                                                │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (59 ms) | F1 help         
+=== Select All (matched: Select All)
+                                                                                │
+info: interp: 42                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 8, Col 16  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (53 ms) | F1 help        
+=== Find (matched: Find)
+ Find:                                                                  Enter next, Up prev, Ctrl-F replace, Esc closes 
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (62 ms) | F1 help         
+=== Replace (matched: Replace)
+ Replace:                                                                                  Enter replace, Alt-Enter all 
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (62 ms) | F1 help         
+=== Find Next (matched: Find Next)
+ Find:                                                                  Enter next, Up prev, Ctrl-F replace, Esc closes 
+Type to find                                                                                                           
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (63 ms) | F1 help         
+=== Find Previous (matched: Find Previous)
+ Find:                                                                  Enter next, Up prev, Ctrl-F replace, Esc closes 
+Type to find                                                                                                           
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (64 ms) | F1 help         
+=== Replace One (matched: Replace One)
+ Replace:                                                                                  Enter replace, Alt-Enter all 
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (65 ms) | F1 help         
+=== Replace All (matched: Replace All)
+ Replace:                                                                                  Enter replace, Alt-Enter all 
+Type the replacement, then Alt-Enter                                                                                   
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (65 ms) | F1 help         
+=== Go to Line… (matched: Go to Line…)
+                                                                                │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (61 ms) | F1 help         
+=== Show All Commands (matched: Show All Commands)
+                                                                                │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (63 ms) | F1 help         
+=== Go to File… (matched: Go to File…)
+                                                                                │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (60 ms) | F1 help         
+=== Go to Symbol in File… (matched: Go to Symbol in File…)
+                                                                                │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (62 ms) | F1 help         
+=== Help: Key Reference (matched: Help: Key Reference)
+                              | Alt-Left, Ctrl-O       Go Back                           |
+                              +----------------------------------------------------------+                             
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (62 ms) | F1 help         
+=== Toggle Line Comment (matched: Toggle Line Comment)
+                                                                                │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean*  Ln 2, Col 6  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (62 ms) | F1 help        
+=== Duplicate Line (matched: Duplicate Line)
+                                                                                │
+error: Tactic `constructor` failed: target is not an inductive datatype  case left p q : Prop hp : p hq : q ⊢ p        
+IDEIL  /tmp/qa6/pt/ok.lean*  Ln 3, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (62 ms) | F1 help        
+=== Move Line Up (matched: Move Line Up)
+                                                                                │
+error: unexpected identifier; expected command                                                                         
+IDEIL  /tmp/qa6/pt/ok.lean*  Ln 1, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (62 ms) | F1 help        
+=== Move Line Down (matched: Move Line Down)
+                                                                                │
+error: No goals to be solved                                                                                           
+IDEIL  /tmp/qa6/pt/ok.lean*  Ln 3, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (62 ms) | F1 help        
+=== Cursor Word Left (matched: Cursor Word Left)
+                                                                                │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 1  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (61 ms) | F1 help         
+=== Cursor Word Right (matched: Cursor Word Right)
+                                                                                │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 14  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (62 ms) | F1 help        
+=== Delete Word Left (matched: Delete Word Left)
+                                                                                │
+error: unexpected identifier; expected command                                                                         
+IDEIL  /tmp/qa6/pt/ok.lean*  Ln 2, Col 1  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (61 ms) | F1 help        
+=== Delete Word Right (matched: Delete Word Right)
+                                                                                │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean*  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (60 ms) | F1 help        
+=== Next Problem (matched: Next Problem)
+                                                                                │
+info 1/1: interp: 42                                                                                                   
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 8, Col 1  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (60 ms) | F1 help         
+=== Previous Problem (matched: Previous Problem)
+                                                                                │
+info 1/1: interp: 42                                                                                                   
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 8, Col 1  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (63 ms) | F1 help         
+=== View: Problems (matched: View: Problems)
+                                                                                 
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (59 ms) | F1 help         
+=== View: Toggle Sidebar (matched: View: Toggle Sidebar)
+                           │                                                    │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (62 ms) | F1 help         
+=== Focus Next Pane (matched: Focus Next Pane)
+                                                                                │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (51 ms) | F1 help         
+=== Lean: Toggle Infoview (matched: Lean: Toggle Infoview)
+
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (62 ms) | F1 help         
+=== Infoview: Pin/Unpin (matched: Infoview: Pin/Unpin)
+                                                                                │
+Infoview pinned at Ln 2, Col 3 (Ctrl-K Ctrl-P unpins)                                                                  
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (60 ms) | F1 help         
+=== Go to Definition (matched: Go to Definition)
+                                                                                │
+No definition found
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (58 ms) | F1 help         
+=== Go Back (matched: Go Back)
+                                                                                │
+No earlier location                                                                                                    
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (52 ms) | F1 help         
+=== Go Forward (matched: Go Forward)
+                                                                                │
+No later location                                                                                                      
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (61 ms) | F1 help         
+=== Show Hover (matched: Show Hover)
+                                                                                │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (62 ms) | F1 help         
+=== Find All References (matched: Find All References)
+                                                                                │
+No references found
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (63 ms) | F1 help         
+=== Rename Symbol (matched: Rename Symbol)
+                                                                                │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (60 ms) | F1 help         
+=== Trigger Completion (matched: Trigger Completion)
+                                                                                │
+No completions
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (62 ms) | F1 help         
+=== File: New File (matched: File: New File)
+                                                                                │
+Not available yet: File: New File                                                                                      
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (60 ms) | F1 help         
+=== Close Tab (matched: Close Tab)
+                                                                                │
+                                                                                                                       
+IDEIL  untitled.lean  Ln 1, Col 1  | supervised ✓ (pid 32357) | kernel: cpp | check: con-leche ✓ 0 (53 ms) | F1 help    
+=== Next Tab (matched: Next Tab)
+                                                                                │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (63 ms) | F1 help         
+=== Previous Tab (matched: Previous Tab)
+                                                                                │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (62 ms) | F1 help         
+=== Reveal in Sidebar (matched: Reveal in Sidebar)
+                           │                                                    │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (61 ms) | F1 help         
+=== Sidebar: Refresh (matched: Sidebar: Refresh)
+                                                                                │
+Sidebar refreshed                                                                                                      
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (61 ms) | F1 help         
+=== View: Zoom In (matched: View: Zoom In)
+                                                                                │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (63 ms) | F1 help         
+=== View: Zoom Out (matched: View: Zoom Out)
+                                                                                │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (61 ms) | F1 help         
+=== View: Reset Zoom (matched: View: Reset Zoom)
+                                                                                │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (53 ms) | F1 help         
+=== Toggle Unicode Abbreviations (matched: Toggle Unicode Abbreviations)
+                                                                                │
+Unicode abbreviations off                                                                                              
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (62 ms) | F1 help         
+=== File: Save All (matched: File: Save All)
+                                                                                │
+Saved 0 files                                                                                                          
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (51 ms) | F1 help         
+=== Focus Previous Pane (matched: Focus Previous Pane)
+                                                                                │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (59 ms) | F1 help         
+=== Sidebar: Narrower (matched: Sidebar: Narrower)
+                                                                                │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 1  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (66 ms) | F1 help         
+=== Sidebar: Wider (matched: Sidebar: Wider)
+                                                                                │
+                                                                                                                       
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 14  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (61 ms) | F1 help        
+=== File: Restore from Recovery Copy (matched: File: Restore from Recovery Copy)
+                                                                                │
+No recovery copy for ok.lean                                                                                           
+IDEIL  /tmp/qa6/pt/ok.lean  Ln 2, Col 3  | supervised ✓ | kernel: cpp | check: con-leche ✓ 26 (61 ms) | F1 help         
+DONE

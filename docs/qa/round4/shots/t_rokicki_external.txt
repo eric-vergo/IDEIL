@@ -1,0 +1,43 @@
+    0         1         2         3         4         5         6         7         8         9         0         1         2         3         
+    01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789
+  0|  57  congruent to `3` modulo `4`, and `0` otherwise. -/                                                                                    |
+  1|  58  noncomputable def rokickiDigit (k : ℕ) : ℕ := if Nat.nth Nat.Prime (k + 1) % 4 = 3 then 1 else 0                                      |
+  2|  59                                                                                                                                        |
+  3|  60  /-- **Rokicki's constant** `ρ = 0.70040013796579773…`: the real number whose binary expansion                                         |
+  4|  61  `0.b₀ b₁ b₂ …` has `bₖ = 1` exactly when the odd prime `pₖ₊₂` is `3` modulo `4`. It is the limit of                                   |
+  5|  62  `A362583 n / 2 ^ (n - 1)`, as observed by Tom Rokicki. -/                                                                             |
+  6|  63  noncomputable def rokickiConstant : ℝ := ∑' k : ℕ, (rokickiDigit k : ℝ) / 2 ^ (k + 1)                                                 |
+  7|  64                                                                                                                                        |
+  8|  65  @[inherit_doc] scoped[RokickiConstant] notation "ρ" => Real.rokickiConstant                                                           |
+  9|  66                                                                                                                                        |
+ 10|  67  /-- The primes after `2` are `1` or `3` modulo `4`. -/                                                                                |
+ 11|  68  private theorem nth_prime_succ_mod_four (k : ℕ) :                                                                                     |
+ 12|  69      Nat.nth Nat.Prime (k + 1) % 4 = 1 ∨ Nat.nth Nat.Prime (k + 1) % 4 = 3 := by                                                       |
+ 13|  70    refine Nat.odd_mod_four_iff.mp                                                                                                      |
+ 14|  71      ((Nat.prime_nth_prime _).eq_two_or_odd.resolve_left fun h ↦ k.succ_ne_zero ?_)                                                    |
+ 15|  72    exact Nat.nth_injective Nat.infinite_setOfPred_prime (h.trans Nat.nth_prime_zero_eq_two.symm)                                       |
+ 16|  73                                                                                                                                        |
+ 17|  74  /-- The digits of Rokicki's constant are binary digits. -/                                                                            |
+ 18|  75  theorem rokickiDigit_le_one (k : ℕ) : rokickiDigit k ≤ 1 := by                                                                        |
+ 19|  76    rw [rokickiDigit]                                                                                                                   |
+ 20|  77    split_ifs <;> simp                                                                                                                  |
+ 21|  78                                                                                                                                        |
+ 22|  79  /-- The `k`-th digit of `ρ` is `1` iff the odd prime `pₖ₊₂` is `3` modulo `4`. -/                                                     |
+ 23|  80  theorem rokickiDigit_eq_one_iff {k : ℕ} :                                                                                             |
+ 24|  81      rokickiDigit k = 1 ↔ Nat.nth Nat.Prime (k + 1) % 4 = 3 := by                                                                      |
+ 25|  82    rw [rokickiDigit]                                                                                                                   |
+ 26|  83    split_ifs with h <;> simp [h]                                                                                                       |
+ 27|  84                                                                                                                                        |
+ 28|  85  /-- The `k`-th digit of `ρ` is `0` iff the odd prime `pₖ₊₂` is `1` modulo `4`. -/                                                     |
+ 29|  86  theorem rokickiDigit_eq_zero_iff {k : ℕ} :                                                                                            |
+ 30|  87      rokickiDigit k = 0 ↔ Nat.nth Nat.Prime (k + 1) % 4 = 1 := by                                                                      |
+ 31|  88    rw [rokickiDigit]                                                                                                                   |
+ 32|  89    have := nth_prime_succ_mod_four k                                                                                                   |
+ 33|  90    split_ifs with h <;> simp only [false_iff, true_iff] <;> omega                                                                      |
+ 34|  91                                                                                                                                        |
+ 35|  92  /-- The series defining Rokicki's constant converges. -/                                                                              |
+ 36|  93  theorem summable_rokickiDigit_div_two_pow :                                                                                           |
+ 37|  94      Summable fun k : ℕ ↦ (rokickiDigit k : ℝ) / 2 ^ (k + 1) := by                                                                     |
+ 38|                                                                                                                                    F1 help |
+ 39|IDEIL  …/Rokicki-s-Constant/RokickiConstant/Defs.lean  Ln 76, Col 1  | external ✓ [v4.34.1] | kernel: cpp (external) | check: n/a (external)|
+cursor x=6 y=19  size 140x40  alive pid=39117
