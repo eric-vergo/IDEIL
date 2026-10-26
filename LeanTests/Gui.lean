@@ -42,7 +42,7 @@ def main : IO UInt32 := do
   frame b none scr
   let log ← Stub.take rec_
   let want := #["begin", "run 0 0 \"abc\" fg=std 1", "run 3 0 \"de\"", "run 5 0 \"     \"",
-    "run 0 1 \"          \"", "end"]
+    "run 0 1 \"          \"", "deco clear", "end"]  -- F-A (QA6-A12): a full repaint clears decorations
   check r "full frame: runs merged per style" (log == want) s!"{log}"
   -- reverse/bold are part of the style key
   let scr2 := (scr.putStr 1 0 "xy" { reverse := true }).putStr 1 2 "z" { reverse := true, bold := true }

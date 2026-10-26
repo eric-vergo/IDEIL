@@ -68,8 +68,10 @@ def plan (prev : Option Screen) (scr : Screen) : Array Op := Id.run do
       let endCol := col + cells.size
       if eol && endCol < scr.cols then
         out := out.push (.run endCol row (String.ofList (List.replicate (scr.cols - endCol) ' ')) {})
-  -- WP3-U1: the backend keeps the decorations and replays them every frame; resend on change
-  if (match prev with | some p => p.decos != scr.decos | none => !scr.decos.isEmpty) then
+  -- WP3-U1: the backend keeps the decorations and replays them every frame; resend on change.
+  -- F-A (QA6-A12): a full repaint (`prev = none`: zoom, Ctrl-B's layout change, a lost canvas)
+  -- always clears them, since the backend may still hold the previous frame's lines
+  if (match prev with | some p => p.decos != scr.decos | none => true) then
     out := out.push .decoClear
     for d in scr.decos do out := out.push (.deco d)
   if let some (r, c) := scr.cursor then

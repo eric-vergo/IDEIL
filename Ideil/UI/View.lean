@@ -318,7 +318,7 @@ def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=
 /-- P4: the find bar above the message line, and its cursor when it has the focus. -/
 def drawFind (scr : Screen) (s : State) (l : Layout) : Screen × Option (Nat × Nat) :=
   match s.find? with
-  -- F1b (QA5-13): the GUI names its own replace key (Ctrl-H / Cmd-H)
+  -- F1b (QA5-13): the GUI names its own replace key (F-A: Ctrl-Alt-F / Cmd-Alt-F)
   | some f => f.draw scr l.find s.theme
       (if s.isGui then ((KeyMap.guiKeysFor .findReplace)[0]?).getD "Ctrl-F" else "Ctrl-F")
 
