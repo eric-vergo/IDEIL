@@ -99,3 +99,8 @@ the tab), `70_comparator_audit` (120x40, `IDEIL_ENGINE=embedded`, `run` copies
 `✗ Solution differs: 1 sorry (double_even)`, the `[Audit]` rows and the
 `Challenge.lean ⇄ Solution.lean` tab; `run sed` replaces the sorry, a second `open` audits to
 `✓ Solution matches: 3 declarations, 0 sorry, …`).
+Code actions (E3): `71_code_actions` (120x30, embedded engine, `tests/engine/fixtures/actions.lean`
+copied to `$TMP`): Down to the `exact?` line gives `1 fix (Alt-Enter)` in the status bar, `<A-Enter>`
+opens "Quick Fix (Enter applies, Esc closes)" with `Try this: exact Nat.add_comm a b`, Enter puts
+it in the buffer (`actions.lean*`, `Applied: …`), one Ctrl-Z restores `exact?`; Down to the
+`dropsArg` line, `<A-Enter>` Enter gives `(n _m : Nat)`.

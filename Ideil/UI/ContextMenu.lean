@@ -61,7 +61,7 @@ def cmdItem (isGui : Bool) (c : Command) (title : String := c.title) : MenuItem 
 /-- The text area: Cut / Copy (with a selection; Cut only when writable), Paste (writable), the
 identifier commands (an identifier under the click, outside comments and strings), Toggle Line
 Comment (writable), Select All. -/
-def forText (hasSel identUnder isGui writable : Bool) : Array MenuItem := Id.run do
+def forText (hasSel identUnder isGui writable : Bool) (quickFix : Bool := false) : Array MenuItem := Id.run do
   let c := cmdItem isGui
   let mut out : Array MenuItem := #[]
   if hasSel && writable then out := out.push (c .cut)
@@ -70,6 +70,7 @@ def forText (hasSel identUnder isGui writable : Bool) : Array MenuItem := Id.run
   if identUnder then
     out := out ++ #[c .gotoDefinition, c .hover, c .references]
     if writable then out := out.push (c .rename)
+  if quickFix && writable then out := out.push (c .quickFix)  -- E3: the cursor line has code actions
   if writable then out := out.push (c .toggleComment)
   return out.push (c .selectAll)
 

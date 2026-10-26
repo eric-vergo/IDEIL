@@ -20,7 +20,7 @@ hand out internal mutable state; elaboration happens in background tasks.
 
 *Query* fields (`goalsAt`, `hoverAt`, `definitionAt`, `completionsAt`,
 `semanticTokens`, `symbols`, `referencesAt`, `renameAt`, `goalsStructuredAt`,
-`declStatus`, `auditDecls`, `hoverGoalTerm`) may be called concurrently from several background tasks. *Mutations*
+`declStatus`, `auditDecls`, `hoverGoalTerm`, `codeActionsAt`) may be called concurrently from several background tasks. *Mutations*
 (`openDoc`, `update`, `restart`, `shutdown`) remain single-threaded: call them
 from one thread only. For the embedded engine this holds because the snapshot
 tree is immutable, every request gets a fresh `EditableDocument` and fresh Meta
@@ -327,6 +327,23 @@ structure GoalTermHover where
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 -- E2b end
 
+-- E3 begin (code actions; docs/plan3/engine.md §4, docs/decisions/WP3-E3-code-actions.md)
+/-- A code action on the current document (`Engine.codeActionsAt`): Lean's providers
+(`Try this`, `#guard_msgs`, …) normalised to this document's edits, plus IDEIL's own
+unused-variable fix. -/
+structure CodeAction where
+  title : String
+  /-- LSP kind (`quickfix`, `refactor`, …). -/
+  kind? : Option String := none
+  isPreferred : Bool := false
+  /-- This document only, codepoints, non-overlapping, sorted descending by start. -/
+  edits : Array TextEdit := #[]
+  /-- Why the action cannot be applied (`overlapping edits`, `edits another file`,
+  the provider's own `disabled` reason); `edits` is then `#[]`. -/
+  unavailable? : Option String := none
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
+-- E3 end
+
 /-- The environment after one command of the elaborated file. -/
 structure CommandEnv where
   /-- 0-based line where the command starts. -/
@@ -492,6 +509,9 @@ structure Engine where
   text, a stale index, or an engine without the feature (external). Lazy: one request per hover. -/
   hoverGoalTerm : Pos → (goalIdx : Nat) → GoalPart → (line col : Nat) → (width : Nat := 120) →
     IO (Option GoalTermHover) := fun _ _ _ _ _ _ => pure none
+  /-- E3. Code actions whose range intersects `range` (embedded and supervised; `#[]` for the
+  external engine). Blocks ≤ the goal timeout (`exact?` may take seconds). -/
+  codeActionsAt : Range → IO (Array CodeAction) := fun _ => pure #[]
 
 /-! ## Shared helpers -/
 

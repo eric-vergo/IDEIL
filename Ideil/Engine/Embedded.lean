@@ -5,6 +5,7 @@ import Ideil.Engine.Embedded.Requests
 import Ideil.Engine.Embedded.Goals
 import Ideil.Engine.Embedded.GoTo
 import Ideil.Engine.Embedded.GoalHover
+import Ideil.Engine.Embedded.CodeActions
 import Ideil.Engine.Embedded.Tokens
 import Ideil.Engine.Embedded.Completion
 import Ideil.Engine.Embedded.Status
@@ -373,6 +374,8 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
       return some (← Ideil.Kernel.Verify.check checker r.finalEnv timeoutMs)
     -- E2b
     hoverGoalTerm := fun pos g part line col width => hoverGoalTerm st pos g part line col width
+    -- E3
+    codeActionsAt := codeActionsAt st
   }
 
 end Ideil.Engine.Embedded

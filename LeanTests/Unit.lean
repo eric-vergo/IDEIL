@@ -2887,6 +2887,135 @@ def run (r : IO.Ref Result) : IO Unit := do
     (Theme.ofSpec .dark16 {}).diffRemovedBg == Color.red && (Theme.ofSpec .darkPlus {}).diffAddedBg == Theme.dark.diffAddedBg)
 
 end DiffT
+-- E3 begin (code actions)
+namespace CodeActionsT
+
+def ca (t : String) (pref : Bool := false) (why? : Option String := none)
+    (es : Array UITextEdit := #[]) : UICodeAction :=
+  { title := t, kind? := some "quickfix", isPreferred := pref, unavailable? := why?, edits := es }
+
+def tryThis : UICodeAction :=
+  ca "Try this: exact Nat.add_comm a b" (es := #[{ start := ⟨1, 2⟩, stop := ⟨1, 8⟩, newText := "exact Nat.add_comm a b" }])
+
+/-- `theorem…` / `  exact?` / `def…`, cursor on line 1, the answer for (line 1, generation 0). -/
+def st0 (cas : Array UICodeAction := #[tryThis]) (cols := 120) : State :=
+  let d := docOf "/t/a.lean" "theorem t : True := by\n  exact?\ndef x := 1\n"
+  let d := { d with buf := d.buf.setCursor ⟨1, 0⟩, codeActions := some (1, 0, cas) }
+  State.ofDoc d cols 24
+
+def navKind? (s : State) : Option NavKind := s.navReq?.map (·.kind)
+
+def answer (s : State) (id : Nat) (cas : Array UICodeAction) (msg : Option String := none) : State :=
+  (update (s.applyEngineUpdate { path := some "/t/a.lean", codeActions := some (id, cas), message := msg })
+    (.tick (s.nowMs + 1))).1
+
+def run (r : IO.Ref Result) : IO Unit := do
+  -- lightbulb: only on the cursor line, only when the marker cell is free
+  let s := st0
+  let l := layout s
+  let mk := l.gutter.x + l.gutter.w - 1
+  let f := render s 120 24
+  check r s!"E3: lightbulb * in the marker cell {repr (f.get 1 mk)}" ((f.get 1 mk).ch == '*' &&
+    (f.get 1 mk).style.fg == s.theme.accent.fg && (f.get 0 mk).ch == ' ' && (f.get 2 mk).ch == ' ')
+  let fg := render { s with isGui := true } 120 24
+  check r "E3: GUI lightbulb ✦" ((fg.get 1 mk).ch == '✦')
+  let dW : Diag := { start := ⟨1, 2⟩, stop := ⟨1, 8⟩, severity := .info, message := "Try this" }
+  let fd := render (s.setDiagnostics #[dW]) 120 24
+  check r "E3: a diagnostic marker wins over the lightbulb" ((fd.get 1 mk).ch == 'I')
+  let fp := render (s.applyEngineUpdate { path := some "/t/a.lean", progressLine := some (some 0) }) 120 24
+  check r "E3: the progress bar wins over the lightbulb" ((fp.get 1 mk).ch == '▎')
+  let fs := render (st0 #[]) 120 24
+  check r "E3: no actions, no lightbulb" ((fs.get 1 mk).ch == ' ')
+  let sMoved := (update s (.key .down {})).1
+  check r "E3: other line -> answer not current" (!sMoved.hasCodeActions && (render sMoved 120 24 |>.get 1 mk).ch == ' ')
+  -- status
+  check r s!"E3: status 1 fix: {statusText s}" ((statusText s).endsWith "| 1 fix (Alt-Enter)" ||
+    ((statusText s).splitOn "| 1 fix (Alt-Enter)").length == 2)
+  check r "E3: status 2 fixes" (((statusText (st0 #[tryThis, ca "b"])).splitOn "2 fixes (Alt-Enter)").length == 2)
+  check r "E3: GUI status Cmd-." ({ s with isGui := true }.fixesStatus == "1 fix (Cmd-.)")
+  check r "E3: no actions, no status part" (((statusText (st0 #[])).splitOn "fix").length == 1)
+  -- debounce: a fresh (line, generation) is asked once, 300 ms after the cursor rested on it
+  let s1 := { (st0 #[]) with nowMs := 1000 }
+  let s1 := s1.modifyDoc fun d => { d with codeActions := none }
+  let (a, _) := update s1 (.tick 1000)
+  check r "E3: not asked at once" (navKind? a).isNone
+  let (b, _) := update a (.tick 1200)
+  check r "E3: not asked before 300 ms" (navKind? b).isNone
+  let (c, _) := update b (.tick 1301)
+  check r s!"E3: asked after 300 ms {repr (navKind? c)}" (navKind? c == some (.codeActions 1) && c.navReq?.any (·.auto))
+  let id := c.navReqId
+  let (c2, _) := update c (.tick 1700)
+  check r "E3: asked once" (c2.navReqId == id)
+  -- the answer is stored for (line 1, generation 0)
+  let d := answer c2 id #[tryThis]
+  check r "E3: answer stored and current" (d.currentCodeActions == #[tryThis] && d.hasCodeActions)
+  check r "E3: stale id dropped" ((answer c2 (id + 5) #[tryThis]).currentCodeActions.isEmpty)
+  -- typing makes it stale (generation), moving makes it stale (line)
+  let (e, _) := update d (.key (.char 'x') {})
+  check r "E3: an edit drops it (version)" (e.currentCodeActions.isEmpty && e.cur.editGen == 1)
+  let (e2, _) := update d (.key .down {})
+  check r "E3: another line drops it" (e2.currentCodeActions.isEmpty)
+  let (e3, _) := update e2 (.key .up {})
+  check r "E3: back on the line it is current again" (e3.currentCodeActions == #[tryThis])
+  -- typing keeps postponing the request
+  let (t1, _) := update { e with nowMs := 2000 } (.tick 2000)
+  let (t2, _) := update t1 (.key (.char ' ') {})
+  let (t3, _) := update t2 (.tick 2350)
+  check r s!"E3: typing restarts the debounce {repr (navKind? t3)}" (t3.navReqId == t2.navReqId && t3.cur.caTrack.due?.any (·.2.2 == 2650))
+  -- the slot: an unanswered hover is not replaced (until 5 s)
+  let h := (Command.run .hover { s1 with nowMs := 1000 }).1
+  let (h1, _) := update h (.tick 1000)
+  let (h2, _) := update h1 (.tick 1400)
+  check r "E3: an unanswered request keeps the slot" (navKind? h2 == some .hover)
+  let (h3, _) := update h2 (.tick 7000)
+  check r "E3: ... until it is 5 s old" (navKind? h3 == some (.codeActions 1))
+  -- quick pick: preferred first, unavailable ones carry their reason
+  let items := CodeActions.pickItems #[ca "a", ca "b" (pref := true), ca "c" (why? := some "edits another file")]
+  check r s!"E3: pick order {repr (items.map (·.label))}" (items.map (·.label) == #["b", "a", "c"] &&
+    items.map (·.action) == #[.codeAction 1, .codeAction 0, .codeAction 2] && items[2]!.detail == "unavailable: edits another file")
+  -- Alt-Enter opens it, Enter applies as one undo group, Ctrl-Z reverts
+  let (p, _) := update s (.key .enter { alt := true })
+  check r "E3: Alt-Enter opens the Quick Fix pick" (match p.overlay with
+    | some (.quickPick q) => q.title == CodeActions.pickTitle && q.items.map (·.label) == #[tryThis.title]
+    | _ => false)
+  let (p2, cs2) := update p (.key .enter {})
+  check r s!"E3: applied {repr p2.buf.lines}" (p2.buf.getLine 1 == "  exact Nat.add_comm a b" && cs2.contains .docChanged &&
+    p2.buf.cur == ⟨1, 24⟩ && p2.message.startsWith "Applied: ")
+  let (p3, _) := update p2 (.key (.ctrl 'z') {})
+  check r "E3: one Ctrl-Z reverts" (p3.buf.getLine 1 == "  exact?")
+  -- two edits, one undo group
+  let two := ca "two" (es := #[{ start := ⟨2, 4⟩, stop := ⟨2, 5⟩, newText := "y" }, { start := ⟨1, 2⟩, stop := ⟨1, 8⟩, newText := "rfl" }])
+  let (q2, _) := ((st0 #[two]).applyCodeAction 0)
+  let (q3, _) := update q2 (.key (.ctrl 'z') {})
+  check r s!"E3: two edits, cursor after the first {repr q2.buf.cur}" (q2.buf.getLine 1 == "  rfl" && q2.buf.getLine 2 == "def y := 1" &&
+    q2.buf.cur == ⟨1, 5⟩ && q3.buf.getLine 1 == "  exact?" && q3.buf.getLine 2 == "def x := 1")
+  check r "E3: unavailable is not applied" (((st0 #[ca "u" (why? := some "overlapping edits")]).applyCodeAction 0).1.message.startsWith "Cannot apply")
+  -- Ctrl-. (GUI, Cmd-. arrives as ctrl) and the palette entry
+  check r "E3: Ctrl-. opens the pick" (match (update { s with isGui := true } (.key (.char '.') { ctrl := true })).1.overlay with
+    | some (.quickPick _) => true | _ => false)
+  check r "E3: palette Quick Fix…" (Command.all.contains .quickFix && Command.quickFix.title == "Quick Fix…")
+  -- with the replace row open Alt-Enter still replaces all
+  let (fr, _) := update s (.key (.ctrl 'h') {})
+  let (fr2, _) := update { fr with find? := fr.find?.map ({ · with focused := false }) } (.key .enter { alt := true })
+  check r "E3: Alt-Enter with the replace row open is Replace All" (match fr2.overlay with
+    | some (.quickPick _) => false | _ => true)
+  -- Alt-Enter before the answer: asks now, opens the pick when the answer comes
+  let w := (st0 #[]).modifyDoc fun d => { d with codeActions := none }
+  let (w1, _) := update w (.key .enter { alt := true })
+  check r "E3: Alt-Enter without an answer asks" (navKind? w1 == some (.codeActions 1) && !(w1.navReq?.any (·.auto)) &&
+    w1.message == CodeActions.lookingMessage)
+  let w2 := answer w1 w1.navReqId #[tryThis]
+  check r "E3: ... and opens the pick on the answer" (match w2.overlay with | some (.quickPick _) => true | _ => false)
+  -- external engine: the bridge's message stays, nothing opens
+  let x2 := answer w1 w1.navReqId #[] (msg := some "Not available with the external engine")
+  check r s!"E3: external message {x2.message}" (x2.message == "Not available with the external engine" && x2.overlay.isNone)
+  check r "E3: empty answer says so" ((answer w1 w1.navReqId #[]).message == CodeActions.noneMessage)
+  -- the text context menu gets Quick Fix… when the line has actions
+  check r "E3: context menu Quick Fix…" ((ContextMenu.forText false false false true (quickFix := true)).any (·.title == "Quick Fix…") &&
+    !(ContextMenu.forText false false false true).any (·.title == "Quick Fix…"))
+
+end CodeActionsT
+-- E3 end
 
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
@@ -3282,6 +3411,7 @@ def main : IO UInt32 := do
   SearchT.run r  -- WP3-U5
   GitT.run r  -- WP3-U6
   DiffT.run r  -- WP3-U7
+  CodeActionsT.run r  -- E3
 
   -- P3: highlighting and decorations
   let hr ← IO.mkRef ((0, 0) : Nat × Nat)

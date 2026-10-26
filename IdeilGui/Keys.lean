@@ -58,6 +58,7 @@ where
     | 45 => some (.char '-')   -- KEY_MINUS
     | 61 => some (.char '=')   -- KEY_EQUAL
     | 48 => some (.char '0')   -- KEY_ZERO
+    | 46 => some (.char '.')   -- KEY_PERIOD (E3: Ctrl-. / Cmd-. quick fix)
     | _ => none
 
 /-- Decode one frame's events with their modifiers. Character events while Ctrl/Cmd is

@@ -53,7 +53,7 @@ def menus : Array (String × Array MenuEntry) := #[
     c "Find" .find, c "Replace" .findReplace, c "Find Next" .findNext, c "Find Previous" .findPrev, sep,
     c "Find in Files…" .findInFiles,  -- WP3-U5
     c "Replace in Files…" .replaceInFiles, sep,
-    c "Toggle Line Comment" .toggleComment]),
+    c "Toggle Line Comment" .toggleComment, c "Quick Fix…" .quickFix]),  -- E3
   ("View", #[c "Toggle Sidebar" .toggleSidebar, c "Toggle Infoview" .toggleInfoview,
     c "Problems" .problems, c "Build Project" .build, sep,
     c "Command Palette…" .palette, c "Key Reference" .help, sep,

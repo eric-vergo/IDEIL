@@ -64,7 +64,7 @@ builds the menu bar from `IdeilGui/Menu.lean` (`c/ideil_gui_menu.m`): **IDEIL** 
 IDEIL Cmd-H, Hide Others, Show All, Quit IDEIL Cmd-Q), **File** (New File, Open… = Go to File,
 Save, Save All, Restore from Recovery Copy, Close Tab), **Edit** (Undo, Redo, Cut, Copy, Paste,
 Select All, Find, Replace Cmd-Alt-F, Find Next/Previous, Find in Files… Cmd-Shift-F, Replace in
-Files… Cmd-Shift-H, Toggle Line Comment), **View** (Toggle
+Files… Cmd-Shift-H, Toggle Line Comment, Quick Fix… Cmd-.), **View** (Toggle
 Sidebar, Toggle Infoview, Problems, Build Project, Command Palette…, Key Reference, Zoom
 In/Out/Reset), **Go** (Go to Definition, Back, Forward, Go to File…, Go to Line…, Go to
 Symbol…, Next/Previous Problem, Next/Previous Tab), **Window** (Minimize Cmd-M, Zoom, Bring All
@@ -136,6 +136,13 @@ unreadable file).
   `Solution.lean` pair (names and types of every declaration, sorries, axioms beyond `propext` /
   `Classical.choice` / `Quot.sound`) in the panel's Audit tab and opens their diff; it needs the
   embedded or supervised engine.
+- **Code actions (E3).** When the cursor line has code actions (Lean's `Try this:` suggestions,
+  `#guard_msgs` updates, IDEIL's "Prefix unused variable `x` with `_`") the marker cell shows
+  `✦` (when no diagnostic, progress or git mark is there) and the status bar
+  `N fixes (Cmd-.)`. Cmd-. / Ctrl-. / Alt-Enter (Edit menu and palette "Quick Fix…", right-click
+  "Quick Fix…") lists them, preferred first, unavailable ones with their reason; Enter applies
+  one as a single undo step. With the replace row of the find bar open, Alt-Enter still replaces
+  all. The external engine has none.
 
 - **HiDPI.** The window is created with `FLAG_WINDOW_HIGHDPI`. The canvas, the cells and the
   mouse coordinates are in physical pixels (`GetRenderWidth/Height`); the font is loaded at
