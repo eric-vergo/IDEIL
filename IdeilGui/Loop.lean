@@ -96,6 +96,13 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   return ({ sh with lastMotion, deadGraveAt }, evs)
 
 
+/-- F (QA6-112): a light theme: the editor (active tab) background is bright. -/
+def themeIsLight (th : Theme) : Bool :=
+  match th.tabActiveBg with
+  | .rgb r g b => r.toNat * 299 + g.toNat * 587 + b.toNat * 114 > 128000
+  | .std 7 | .bright 7 => true
+  | _ => false
+
 /-- A frame is presented when something changed (`needFrame`, as in the terminal) or the backend
 wants one (the stub, a running script); unchanged cells are not redrawn. Before the frame: the
 title and the pointer shape, when they changed. F-2 (QA6-207): otherwise no frame at all, and
@@ -112,6 +119,11 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   if t != sh.shownTitle then
     b.setTitle t
     sh := { sh with shownTitle := t }
+  -- F (QA6-112): the title bar follows the theme (Light+ gets the light title bar)
+  let light := themeIsLight sh.st.theme
+  if sh.shownLight != some light then
+    b.setAppearance light
+    sh := { sh with shownLight := some light }
   if let some (c, r) ← b.pointer then
     let shape := shapeAt sh.st c r
     if shape.code.toNat != sh.pointerShape then

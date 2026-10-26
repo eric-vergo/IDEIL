@@ -31,7 +31,7 @@ key C-s
 expect_row 3 ▔def e := 5$
 expect_cell_re 3 ▔ fg=brightred
 shot git_marks
-# commit everything tracked: the marks go, the untracked file keeps ` ?`
+# commit the active file (F, QA6-508: `add -- a.lean`, `commit -m … -- a.lean`): the marks go, the untracked file keeps ` ?`
 key F1
 type git: commit
 expect Git: Commit…

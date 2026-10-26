@@ -11,8 +11,9 @@ static char g_path[1024];
 /* ASCII, Latin-1, Greek, punctuation, sub/superscripts, letterlike, arrows, math, boxes,
  * geometric shapes, dingbats, misc math A (⟨⟩), arrows A (⟳), misc math B (⦃⦄), supplemental
  * operators (⩿), math alphanumerics (F1a, QA5-04); F-4 (QA6-403): misc symbols (⚠) and arrows B
- * (⤢) from the fixed fonts (Apple Symbols has them), not the zoom-dependent on-demand ones */
-static const int RANGES[][2] = {{0x20, 0x7e}, {0xa0, 0xff}, {0x370, 0x3ff}, {0x2000, 0x206f},
+ * (⤢) from the fixed fonts (Apple Symbols has them), not the zoom-dependent on-demand ones;
+ * F (QA6-510): ƒ (U+0192, the OUTLINE kind glyph) */
+static const int RANGES[][2] = {{0x20, 0x7e}, {0xa0, 0xff}, {0x192, 0x192}, {0x370, 0x3ff}, {0x2000, 0x206f},
   {0x2070, 0x209f}, {0x2100, 0x214f}, {0x2190, 0x21ff}, {0x2200, 0x22ff}, {0x2500, 0x25ff},
   {0x2600, 0x26ff}, {0x2700, 0x27bf}, {0x27c0, 0x27ff}, {0x2900, 0x297f}, {0x2980, 0x2aff},
   {0x1d400, 0x1d7ff}};

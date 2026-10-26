@@ -32,6 +32,9 @@ opaque rlRun (col row : UInt32) (text : @& String) (fg bg flags : UInt32) : IO U
 @[extern "ideil_gui_end"] opaque rlEnd : IO Unit
 /-- F-2: wait up to `ms` for a Cocoa event, without taking it (`c/ideil_gui_idle.m`). -/
 @[extern "ideil_gui_idle"] opaque rlIdle (ms : UInt32) : IO Bool
+/-- F (QA6-112): the window appearance, light (Aqua) or dark, so the title bar follows the theme
+(`c/ideil_gui_idle.m`). -/
+@[extern "ideil_gui_set_appearance"] opaque rlSetAppearance (light : Bool) : IO Unit
 /-- F-2: fallback glyphs wait for the next frame (`c/ideil_gui_glyphs.c`). -/
 @[extern "ideil_gui_dyn_pending"] opaque rlDynPending : IO Bool
 @[extern "ideil_gui_poll"] opaque rlPoll : IO (Array UInt32)
@@ -135,6 +138,7 @@ def backend (font : String := "") : Backend where
   endFrame := rlEnd
   frameWanted := rlDynPending
   idle ms := rlIdle ms.toUInt32
+  setAppearance := rlSetAppearance
   pollEvents := return Keys.decode (← rlPoll)
   shouldClose := rlShouldClose
   size := do

@@ -94,7 +94,24 @@ def symbolItems (ss : Array UISymbol) : Array PickItem :=
 
 /-! ## Rename -/
 
-def renamePrompt : String := "Rename to (Enter renames, Esc cancels)"
+/-- F (QA6-503): rename only edits this file, and says so. -/
+def renamePrompt : String := "Rename in this file to (Enter renames, Esc cancels)"
+
+/-- F (QA6-503): the tail of a references / rename message while the other files are counted. -/
+def mentionsPending : String := "other files: counting…"
+
+/-- F (QA6-503): the job that completes message `msg` with the other files mentioning `name`
+(none without a workspace root or a name). -/
+def mentionsJob (s : State) (name msg : String) : Array Cmd :=
+  if s.tree.root.toString.isEmpty || name.isEmpty then #[]
+  else #[.io (.countMentions s.tree.root name (FileTree.absOf s.tree.cwd s.doc.path) msg)]
+
+/-- The message once the count is in: `… in this file; 2 other files mention chi4: Find in
+Files` / `…; no other file mentions it`. -/
+def mentionsText (msg name : String) (n : Nat) : String :=
+  let tail := if n == 0 then "no other file mentions it"
+    else s!"{n} other file{if n == 1 then "" else "s"} mention{if n == 1 then "s" else ""} {name}: Find in Files"
+  msg.replace mentionsPending tail
 
 /-- F2: open the input box pre-filled with the identifier under the cursor; on Enter
 (`pickAccepted?`), ask the engine for the edits. -/
@@ -190,10 +207,13 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
     if rs.isEmpty then ({ s with message := "No references found" }, #[]) else
     let rows := rs.map fun (a, _) => (s.doc.path, a, (s.buf.getLine a.line).trimAscii.toString)
     let n := rs.size
+    -- F (QA6-503): only this file's references; the other files that mention the name are counted
+    let name := match rs[0]? with | some (a, b) => s.buf.textRange a b | none => ""
+    let base := s!"{n} reference{if n == 1 then "" else "s"} in this file (Enter jumps)"
+    let job := s.mentionsJob name s!"{base}; {mentionsPending}"
     let s := { s with panel := s.panel.setReferences rows, build := { s.build with visible := true },
-                      focus := .panel,
-                      message := s!"{n} reference{if n == 1 then "" else "s"} (Enter jumps)" }
-    (s.normalizeFocus, #[])
+                      focus := .panel, message := if job.isEmpty then base else s!"{base}; {mentionsPending}" }
+    (s.normalizeFocus, job)
   | .renameEdits id es =>
     if !latest id then (s, #[]) else
     match es with
@@ -201,9 +221,13 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
     | some es =>
       if es.isEmpty then ({ s with message := "Nothing to rename" }, #[]) else
       let cur := s.buf.cur
+      let old := match es[0]? with | some e => s.buf.textRange e.start e.stop | none => ""
       let (s', cs) := s.edit (fun b => let b' := applyTextEdits b es; b'.setCursor (b'.clamp cur)) .other
       let n := es.size
-      ({ s' with message := s!"Renamed {n} occurrence{if n == 1 then "" else "s"}" }, cs)
+      -- F (QA6-503): never claims the project: the other files still using the old name are counted
+      let base := s!"Renamed {n} occurrence{if n == 1 then "" else "s"} in this file only"
+      let job := s'.mentionsJob old s!"{base}; {mentionsPending}"
+      ({ s' with message := if job.isEmpty then base else s!"{base}; {mentionsPending}" }, cs ++ job)
   | .goalHover id h =>  -- E2b
     if !latest id then (s, #[]) else
     let jump := match req with

@@ -30,8 +30,17 @@ def pathFor (env home : Option String) : Option System.FilePath :=
     home.map fun h => (h : System.FilePath) / ".config" / "ideil" / "theme.conf"
   | some p => some p
 
-def path : IO (Option System.FilePath) :=
-  return pathFor (← IO.getEnv "IDEIL_THEME") (← IO.getEnv "HOME")
+/-- F (QA6-506): set by the test executables: the theme file is never read or written (as
+`IDEIL_THEME=off`, and the editor's Save has nowhere to write). -/
+initialize disabled : IO.Ref Bool ← IO.mkRef false
+
+/-- `IDEIL_THEME`, or `off` while `disabled`. -/
+def themeEnv : IO (Option String) := do
+  if ← disabled.get then return some "off"
+  IO.getEnv "IDEIL_THEME"
+
+def path : IO (Option System.FilePath) := do
+  return pathFor (← themeEnv) (← IO.getEnv "HOME")
 
 /-- The spec in `f`, if it can be read. -/
 def read? (f : System.FilePath) : IO (Option ThemeSpec) := do
@@ -63,7 +72,7 @@ def choose (env home : Option String) : IO (Option ThemeSpec × Option ThemeSpec
 
 /-- `choose` with the process environment. -/
 def load : IO (Option ThemeSpec × Option ThemeSpec) := do
-  choose (← IO.getEnv "IDEIL_THEME") (← IO.getEnv "HOME")
+  choose (← themeEnv) (← IO.getEnv "HOME")
 
 /-- Write `sp` to the theme file; `false` when there is none (`IDEIL_THEME=off`) or the write
 failed. -/
@@ -78,6 +87,7 @@ def save (sp : ThemeSpec) : IO (Bool × String) := do
 /-- WP3-U10b: the theme editor's Save: `save`, or with `IDEIL_THEME=off` the default file
 `~/.config/ideil/theme.conf` (the editor always has somewhere to write). -/
 def saveHome (sp : ThemeSpec) : IO (Bool × String) := do
+  if ← disabled.get then return (false, "")
   let home ← IO.getEnv "HOME"
   let f? := match pathFor (← IO.getEnv "IDEIL_THEME") home with
     | some f => some f

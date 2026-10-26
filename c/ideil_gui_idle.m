@@ -3,7 +3,7 @@
  * EndDrawing, so raylib neither swaps nor polls) and waits here instead: on the main thread,
  * for at most `ms`, until a Cocoa event is queued. The event is only peeked (dequeue:NO):
  * raylib's PollInputEvents, in the EndDrawing of the frame the loop then runs, takes it, so its
- * pressed/released edges and key queues work as before. */
+ * pressed/released edges and key queues work as before. Also the window appearance (F). */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #include <lean/lean.h>
@@ -19,5 +19,12 @@ LEAN_EXPORT lean_obj_res ideil_gui_idle(uint32_t ms, lean_obj_arg w) {
     woke = e != nil;
   });
   return lean_io_result_mk_ok(lean_box(woke));
+}
+/* F (QA6-112): the title bar follows the theme: NSApp's appearance Aqua (light) / DarkAqua. */
+LEAN_EXPORT lean_obj_res ideil_gui_set_appearance(uint8_t light, lean_obj_arg w) {
+  ideil_gui_on_main(^{
+    NSApp.appearance = [NSAppearance appearanceNamed:light ? NSAppearanceNameAqua : NSAppearanceNameDarkAqua];
+  });
+  return lean_io_result_mk_ok(lean_box(0));
 }
 #endif

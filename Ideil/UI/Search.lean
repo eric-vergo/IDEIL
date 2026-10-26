@@ -48,6 +48,25 @@ namespace Search
 /-- At most this many hits are listed. -/
 def cap : Nat := 2000
 
+/-- F (QA6-503): a character that can be part of a Lean identifier (ASCII letters, digits,
+`_ ' ! ?`, Greek letters other than `λ Π Σ`, sub/superscripts, letter-like symbols). -/
+def isIdentChar (c : Char) : Bool :=
+  c.isAlphanum || c == '_' || c == '\'' || c == '!' || c == '?' ||
+  (c.val ≥ 0x370 && c.val ≤ 0x3FF && c != 'λ' && c != 'Π' && c != 'Σ') ||
+  (c.val ≥ 0x1F00 && c.val ≤ 0x1FFE) || (c.val ≥ 0x2070 && c.val ≤ 0x209C) ||
+  (c.val ≥ 0x2100 && c.val ≤ 0x214F) || (c.val ≥ 0x1D49C && c.val ≤ 0x1D59F)
+
+/-- F (QA6-503): `name` occurs in `line` as a whole identifier component (`X.name` and
+`name.foo` count, `myname` and `name₂` do not). -/
+def mentionsWord (line name : String) : Bool := Id.run do
+  if name.isEmpty then return false
+  let parts := (line.splitOn name).toArray
+  for i in [0:parts.size - 1] do
+    let before := parts[i]!.toList.getLast?
+    let after := parts[i + 1]!.toList.head?
+    if !(before.any isIdentChar) && !(after.any isIdentChar) then return true
+  return false
+
 /-- The matches of `q` in `lines` (the find bar's smart-case literal search), at most `cap`; the
 flag says the cap cut them. -/
 def inLines (path : System.FilePath) (lines : Array String) (q : String) (cap : Nat := cap) :

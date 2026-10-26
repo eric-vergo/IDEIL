@@ -1272,7 +1272,7 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
   let edits : Array UITextEdit := #[{ start := ⟨1, 13⟩, stop := ⟨1, 14⟩, newText := "z" },
     { start := ⟨1, 9⟩, stop := ⟨1, 10⟩, newText := "z" }, { start := ⟨0, 4⟩, stop := ⟨0, 5⟩, newText := "z" }]
   let (r3, _) := answer r2 { renameEdits := some (r2.navReqId, some edits) }
-  check r "rename applied" (r3.buf.lines == #["def z := 1", "def b := z + z"] && r3.message == "Renamed 3 occurrences")
+  check r "rename applied" (r3.buf.lines == #["def z := 1", "def b := z + z"] && r3.message == "Renamed 3 occurrences in this file only")
   let (r4, _) := feed r3 [.ctrl 'z']
   check r "rename undone in one step" (r4.buf.lines == sr.buf.lines)
   let (r5, _) := answer r2 { renameEdits := some (r2.navReqId, none) }
@@ -2811,11 +2811,20 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "U6: after a commit a status" ((statusJobs c8).size == 1)
   check r "U6: commit message" ((update s5 (.app (.gitDone "commit" 0 "[main 1234567] second\n"))).1.message == "Committed: 1234567 second")
   -- commit prompt then the job
+  -- F (QA6-508): only the active file is committed (`add -- f`, then `commit -m msg -- f`)
+  let s5 := s5.modifyDoc fun d => { d with doc := { d.doc with existed := true } }
   let (sp, _) := Command.run .gitCommit s5
   check r "U6: commit asks for the message" (match sp.overlay with
-    | some (.quickPick q) => q.title == State.gitCommitPrompt | _ => false)
-  let (_, cc) := Command.run .gitCommit { s5 with pickAccepted? := some "msg" }
-  check r "U6: commit -am" (cc == #[.io (.gitRun "/r" #["commit", "-am", "msg"] "commit")])
+    | some (.quickPick q) => q.title == State.gitCommitPrompt s5.cur.tabName | _ => false)
+  let (sa, cc) := Command.run .gitCommit { s5 with pickAccepted? := some "msg" }
+  check r s!"U6: commit adds the active file only (QA6-508) {repr cc}"
+    (cc == #[.io (.gitRun "/r" #["add", "--", "/r/a.lean"] "add")])
+  let (sb, cb) := update sa (.app (.gitDone "add" 0 ""))
+  check r s!"U6: then commits that file only (QA6-508) {repr cb}"
+    (cb.contains (.io (.gitRun "/r" #["commit", "-m", "msg", "--", "/r/a.lean"] "commit")) &&
+     sb.git.commitAfterAdd.isNone)
+  let (sf, _) := update sa (.app (.gitDone "add" 1 "fatal: nope"))
+  check r "U6: a failed add commits nothing (QA6-508)" (sf.message == "Git add failed: fatal: nope" && sf.git.commitAfterAdd.isNone)
   check r "U6: palette titles" (Command.all.contains .gitCommit && Command.gitCommit.title == "Git: Commit…" &&
     Command.gitStash.title == "Git: Stash" && Command.gitRefresh.title == "Git: Refresh")
   -- missing git: off for the session, quietly; IDEIL_GIT=off: no jobs at all
@@ -2917,7 +2926,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   -- Git: Diff with HEAD: the HEAD text arrives as `gitShown`
   let sg := { s0 with git := { enabled := true, root? := some "/r" } }
   let (sg1, cg1) := Command.gitDiffHead.run sg
-  check r "U7: gitDiffHead asks for HEAD" (cg1 == #[.io (.gitShow "/r" "/r/a.lean")])
+  check r "U7: gitDiffHead asks for HEAD" (cg1 == #[.checkDisk true, .io (.gitShow "/r" "/r/a.lean")])  -- F: re-read first (QA6-502)
   let (sg2, _) := sg1.update (.app (.gitShown "/r/a.lean" (some "def a := 1\ndef b := 0\ndef c := 3\n")))
   check r s!"U7: gitShown opens the diff {sg2.cur.tabName}" (sg2.cur.kind.isDiff && sg2.cur.tabName == "a.lean ⇄ HEAD" &&
     ((sg2.cur.kind.diff?.map (·.changedRows)).getD 0) == 1)
@@ -3339,6 +3348,8 @@ end ChromeT
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   Ideil.Project.Config.disabled.set true  -- WP3-U9: never the user's ~/.config/ideil/config
+  Ideil.Project.Tree.recentDisabled.set true  -- F (QA6-506): nor its recent list
+  Ideil.Project.ThemeFile.disabled.set true  -- F (QA6-506): nor its theme.conf
   let s0 : State := {}
   -- typing, newline, backspace, delete
   let s := typeStr s0 "héllo"

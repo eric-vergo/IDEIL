@@ -201,6 +201,8 @@ structure GitState where
   again : Bool := false
   /-- The diff job in flight: (id, absolute path). -/
   diffPending : Option (Nat × System.FilePath) := none
+  /-- F (QA6-508): the commit to run once `git add -- <file>` succeeded (message, file). -/
+  commitAfterAdd : Option (String × System.FilePath) := none
 deriving Repr, BEq, Inhabited
 
 namespace GitState

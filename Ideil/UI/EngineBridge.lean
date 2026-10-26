@@ -606,8 +606,10 @@ def kernelFacts (route? : Option (Nat × Kernel.Route.Outcome))
     okLines := (route.map (·.okLines)).getD #[]
     errorLines := (route.map (·.errors.map (·.line))).getD #[]
     accepted := (verdict.map (·.outcome == .accepted)).getD false
+    -- F (QA6-505): only a rejection is a kernel failure; a declined check (a `sorry`, an axiom
+    -- the checker will not take) leaves the declaration's own status (`?`) in charge
     failing? := verdict.bind fun v =>
-      if v.outcome == .rejected || v.outcome == .declined then v.failingDecl?.map toString else none }
+      if v.outcome == .rejected then v.failingDecl?.map toString else none }
 
 def engineKernelState : UIKernelState → Engine.KernelState
   | .notRun => .notRun | .pending => .pending | .verified => .verified | .failed => .failed
@@ -741,12 +743,16 @@ def onRestart (br : Bridge) (_s : State) : IO Unit := do
   br.loc.modify fun l => { l with armed := true, restartAt := some now }
 
 def onQuit (br : Bridge) : IO Unit := do
+  -- F (QA6-509): every process the app started (the worker and the `lake` / `git` it runs),
+  -- found now, while they are still our descendants, and killed after the shutdown
+  let kids ← try Ideil.Rt.IO.descendants (← IO.Process.getPID).toNat catch _ => pure #[]
   -- let an in-flight op (usually a quick `update`) finish, but not forever
   let deadline := (← IO.monoMsNow) + 3000
   while (← br.sh.opBusy.get) && (← IO.monoMsNow) < deadline do
     IO.sleep 10
   if let some e ← br.sh.engine.get then
     e.shutdown
+  Ideil.Rt.IO.killAll kids
 
 /-- Goals at `p` for the infoview: `goalsStructuredAt` at `width`, falling back to the plain
 `goalsAt` text when it answers `none` (external engine, or nothing at the position). -/

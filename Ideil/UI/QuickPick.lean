@@ -214,11 +214,37 @@ def rect (q : QuickPickState) (cols rows : Nat) : Nat × Nat × Nat × Nat :=
   let h := min (q.itemRows rows + 4) (rows - min rows 1)
   ((cols - w) / 2, (rows - 1 - min (rows - 1) h) / 2, w, h)
 
+/-- Greedy word wrap of `t` into lines of at most `w` columns (a longer word is cut). -/
+def wrapWords (w : Nat) (t : String) : Array String := Id.run do
+  let w := max w 1
+  let mut out : Array String := #[]
+  let mut cur := ""
+  for word in t.splitOn " " do
+    let cw := Ideil.Term.listWidth cur.toList
+    let ww := Ideil.Term.listWidth word.toList
+    if cur.isEmpty then cur := word
+    else if cw + 1 + ww ≤ w then cur := cur ++ " " ++ word
+    else
+      out := out.push cur
+      cur := word
+  out := out.push cur
+  return out
+
+/-- F (QA6-504): in the command bar the title goes on the bar row (dim, on the right) when it
+fits next to the query; otherwise (the input prompts: Replace / Find in Files, the commit
+message, the replace confirmation with its match count) it is drawn on its own rows under the
+input, wrapped to the box (at most 3 rows). These are those rows (empty when it fits). -/
+def anchoredTitleRows (q : QuickPickState) (w : Nat) : Array String :=
+  let inner := w - min w 4
+  let tw := Ideil.Term.listWidth q.title.toList
+  if q.title.isEmpty || q.query.length + tw + 6 ≤ inner then #[]
+  else (wrapWords inner q.title).extract 0 3
+
 /-- WP3-U9: the box hung under the command bar's centre box `(x, y, w)`: the input row on the
-bar's row, then the item rows (x, y, w, h). -/
+bar's row, then the title rows (F, QA6-504) and the item rows (x, y, w, h). -/
 def anchoredRect (q : QuickPickState) (anchor : Nat × Nat × Nat) (rows : Nat) : Nat × Nat × Nat × Nat :=
   let (x, y, w) := anchor
-  (x, y, w, min (q.itemRows rows + 1) (rows - min rows (y + 2)))
+  (x, y, w, min (q.itemRows rows + 1 + (q.anchoredTitleRows w).size) (rows - min rows (y + 2)))
 
 /-- WP3-U9: the quick pick in the command bar: `> query` inside the bar's centre box (the title
 dim on its right when it fits), the items under it at the same width, in popup colours. -/
@@ -237,10 +263,17 @@ def drawAnchored (scr : Screen) (q : QuickPickState) (th : Theme) (rows : Nat)
   scr := scr.putStr y (x + 2) "> " bar room
   let qst : Style := if q.selectAll then { bg := th.selection.bg, reverse := th.selection.reverse } else bar
   scr := scr.putStr y (x + 4) (String.ofList (qs.drop off)) qst (room - min room 2)
-  let nRows := h - 1
-  for r in [0:nRows] do
+  for r in [0:h - 1] do
     scr := scr.fill (y + 1 + r) x w { ch := ' ', style := th.popup }
-  if q.filtered.isEmpty then
+  -- F (QA6-504): a title that does not fit on the bar row gets its own rows
+  let trows := q.anchoredTitleRows w
+  let tn := min trows.size (h - 1)
+  for r in [0:tn] do
+    scr := scr.putStr (y + 1 + r) (x + 2) trows[r]! { th.popup with bold := true } inner
+  let y0 := y
+  let y := y + tn
+  let nRows := h - 1 - tn
+  if q.filtered.isEmpty && nRows > 0 then
     scr := scr.putStr (y + 1) (x + 2) q.emptyText { th.popup with fg := th.dim.fg } inner
   for r in [0:nRows] do
     let k := q.scroll + r
@@ -255,7 +288,7 @@ def drawAnchored (scr : Screen) (q : QuickPickState) (th : Theme) (rows : Nat)
       if !it.detail.isEmpty && lw + 2 + dw ≤ inner then
         let dst := if isSel then st else { th.popup with fg := th.dim.fg }
         scr := scr.putStr (y + 1 + r) (x + 2 + inner - dw) it.detail dst dw
-  return (scr, some (y, x + 4 + qs.length - off))
+  return (scr, some (y0, x + 4 + qs.length - off))
 
 /-- Draw the box; also returns the input cursor (row, col). WP3-U9: with `anchor` (the command
 bar's centre box) it is `drawAnchored`; in the GUI the `+--+` border cells are blank (the view

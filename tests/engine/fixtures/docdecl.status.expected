@@ -1,0 +1,5 @@
+1:1-2:26 sel 2:9-2:11 theorem a1 accomplished consts=a1
+4:1-4:26 sel 4:9-4:11 theorem a2 accomplished consts=a2
+6:1-10:6 sel 9:17-9:19 theorem a3 accomplished consts=_private.«external:$URI».0.a3
+12:1-12:41 sel 12:26-12:30 definition B.b4 ok consts=B.b4
+covered=12 complete=true

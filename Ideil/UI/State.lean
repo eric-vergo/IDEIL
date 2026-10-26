@@ -61,6 +61,9 @@ inductive AppJob where
   | ptyKill (id : Nat)
   /-- WP3-U5: search the files under `root` for `q` (answer: `AppMsg.searchDone id`). -/
   | searchFiles (id : Nat) (root : System.FilePath) (q : String)
+  /-- F (QA6-503): count the `.lean` files under `root` (not `exclude`) that mention `name`
+  (answer: `AppMsg.mentions msg name n`; `msg` is the message the count completes). -/
+  | countMentions (root : System.FilePath) (name : String) (exclude : System.FilePath) (msg : String)
   /-- WP3-U5: replace the hits (files not open in a tab) by `r` on disk
   (answer: `AppMsg.replacedOnDisk id`). -/
   | replaceInFiles (id : Nat) (edits : Array SearchHit) (r : String)
@@ -105,6 +108,10 @@ inductive Cmd where
   | openFile (path : System.FilePath) (readOnly : Bool := false) (goto : Option Pos := none)
   /-- The active tab changed (switch, close, open): the engine follows. -/
   | docSwitched
+  /-- F (QA6-502): compare the open documents with the files on disk (`all`: every tab, else
+  the active one): an unmodified tab whose file changed is reloaded, a modified one gets the
+  notice once. `force`: reload the active tab even when modified (Revert File). -/
+  | checkDisk (all : Bool := false) (force : Bool := false)
 deriving Repr, BEq, Inhabited
 
 inductive Mode where
@@ -354,6 +361,10 @@ structure EditorDoc where
   /-- The `editGen` the cached `symbols` were answered for. -/
   symbolsGot : Option Nat := none
   -- WP3-U8 end
+  /-- F (QA6-502): the disk mtime the "changed on disk" notice was shown for (once each). -/
+  diskNoticed : Option (Nat × Nat) := none
+  /-- F (QA6-507): a File > New File buffer (`untitled-N.lean`): Save asks for a path first. -/
+  untitled : Bool := false
 deriving Inhabited
 
 structure State where
@@ -614,7 +625,8 @@ end State
 def layout (s : State) : Layout :=
   -- F-4 (QA6-401): the Color Theme tab has no engine, so no infoview: its room goes to the
   -- editor's live sample (the preference is kept; other tabs show the infoview again)
-  let p := if s.cur.kind == .themeEditor then { s.prefs with infoview := false } else s.prefs
+  -- F (QA6-511): a diff tab (read-only, no engine) too, so both sides get the width
+  let p := if s.cur.kind == .themeEditor || s.cur.kind.isDiff then { s.prefs with infoview := false } else s.prefs
   Layout.compute p s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
     s.buf.lineCount  -- F1b (QA5-14): the gutter follows the line count
 

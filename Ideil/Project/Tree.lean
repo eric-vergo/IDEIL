@@ -74,8 +74,13 @@ def rootFor (file? : Option System.FilePath) : IO System.FilePath := do
 
 def recentMax : Nat := 20
 
+/-- F (QA6-506): set by the test executables (they run `IdeilGui.run` / the TUI loop in-process
+and cannot set `IDEIL_RECENT=off` for themselves): no recent file is read or written. -/
+initialize recentDisabled : IO.Ref Bool ← IO.mkRef false
+
 /-- `IDEIL_RECENT` overrides the file (`off` disables it, as the pty harness does). -/
 def recentFile : IO (Option System.FilePath) := do
+  if ← recentDisabled.get then return none
   match ← IO.getEnv "IDEIL_RECENT" with
   | some "off" => return none
   | some p => if p.isEmpty then return none else return some p

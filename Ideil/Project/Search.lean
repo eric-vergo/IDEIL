@@ -57,6 +57,20 @@ def searchFiles (root : System.FilePath) (q : String) (cap : Nat := 2000)
     if cut then return (Search.sortHits out, true)
   return (Search.sortHits out, false)
 
+/-- F (QA6-503): how many `.lean` files under `root` other than `exclude` mention `name` as a
+whole identifier (`Search.mentionsWord`, on the text on disk). -/
+def filesMentioning (root : System.FilePath) (name : String) (exclude : System.FilePath)
+    (maxBytes : Nat := 2_000_000) : IO Nat := do
+  let files ← Ideil.Project.Tree.walk root
+  let mut n := 0
+  for rel in files do
+    unless rel.endsWith ".lean" do continue
+    let p := root / rel
+    if p == exclude then continue
+    let some lines ← textLines? p maxBytes | continue
+    if lines.any (Search.mentionsWord · name) then n := n + 1
+  return n
+
 /-- Replace the hits by `r` in their files on disk (each file loaded and saved once). A hit whose
 line changed since the search is skipped. Returns the number of files changed and of hits
 replaced. -/

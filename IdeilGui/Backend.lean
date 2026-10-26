@@ -85,6 +85,8 @@ structure Backend where
   /-- F-2: wait at most `ms` for input without consuming it; `true` when some arrived (the loop
   then runs a full frame, which gathers it). -/
   idle : (ms : Nat) → IO Bool := fun _ => pure false
+  /-- F (QA6-112): the window's light / dark appearance (the macOS title bar follows the theme). -/
+  setAppearance : (light : Bool) → IO Unit := fun _ => pure ()
 
 /-- Whole pixels from metrics × 100 (`fontMetrics`), rounded up so glyphs never overlap. -/
 def cellOf (m : Nat × Nat) : Nat × Nat := (max 1 ((m.1 + 99) / 100), max 1 ((m.2 + 99) / 100))

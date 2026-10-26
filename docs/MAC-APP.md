@@ -127,7 +127,7 @@ unreadable file).
   changed files (a dim ` •` on folders with changes inside), the gutter shows `▎` on changed lines
   (green added, modified colour) and `▔` where lines were deleted (as of the last save), and the
   status bar ends in `⑂ branch` when it fits. Marks refresh on save, on F5, when the app regains
-  focus (terminal) and via the palette ("Git: Refresh"); "Git: Commit…" (`commit -am`) and
+  focus (terminal) and via the palette ("Git: Refresh"); "Git: Commit…" (the active file only: `add -- <file>`, then `commit -m <msg> -- <file>`; F, QA6-508) and
   "Git: Stash" run git for you. `IDEIL_GIT=off` turns it off.
 - **Diff view and Comparator (WP3-U7).** "Git: Diff with HEAD" (palette, Go menu) opens a
   read-only side-by-side tab `a.lean ⇄ HEAD` (left HEAD on the removed colour, right the buffer on
