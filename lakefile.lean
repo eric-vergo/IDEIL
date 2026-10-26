@@ -24,11 +24,18 @@ target ideil_sys_o pkg : System.FilePath := do
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-Wno-deprecated-declarations", "-I",
     (← getLeanIncludeDir).toString] "cc"
 
+/-- Pseudo-terminal spawn/resize and poll(2) under `Ideil.Rt.Pty` (WP3-T1). -/
+target ideil_pty_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_pty.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_pty.c"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString] "cc"
+
 extern_lib libideil_c pkg := do
   let name := nameToStaticLib "ideil_c"
   let o ← ideil_term_o.fetch
   let o2 ← ideil_sys_o.fetch
-  buildStaticLib (pkg.staticLibDir / name) #[o, o2]
+  let o3 ← ideil_pty_o.fetch
+  buildStaticLib (pkg.staticLibDir / name) #[o, o2, o3]
 
 @[default_target]
 lean_lib Ideil where

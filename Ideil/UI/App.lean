@@ -3,6 +3,7 @@ import Ideil.UI.View
 import Ideil.Term.Raw
 import Ideil.Term.Ansi
 import Ideil.Rt.IO
+import Ideil.Rt.Pty
 import Ideil.Project.Tree
 
 /-!
@@ -116,6 +117,9 @@ structure Shell where
   /-- F1a (QA5-15), GUI: pane widths at a reference font size, `(px, sidebar, info)`, and the
   widths zoom last set, so zooming back and forth does not drift by rounding. -/
   zoomBase : Option ((Nat × Nat × Nat) × (Nat × Nat)) := none
+  /-- WP3-T1, terminal shell: descriptors that end the stdin wait early when readable (T3: the
+  pty master), so their output is drained without waiting for the 100 ms read timeout. -/
+  wakeFds : Array Ideil.Rt.IO.Fd := #[]
 
 /-- `w` columns at `fromPx` points, in columns at `toPx` (same pixel width, rounded). -/
 def scaleCols (w fromPx toPx : Nat) : Nat := (2 * w * fromPx + toPx) / (2 * max toPx 1)
@@ -416,14 +420,23 @@ def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String
   try
     Ansi.write out ((if noAlt then "" else Ansi.altScreenOn) ++ Ansi.pasteOn ++
       (if mouse then Ansi.mouseOn ++ Ansi.focusOn else ""))
-    let dec ← IO.mkRef ({} : Input.Decoder)
+    -- the decoder and when stdin last delivered bytes (ms)
+    let dec ← IO.mkRef (({} : Input.Decoder), (0 : Nat))
     let readInput (sh : Shell) : IO (Array Event) := do
       let (cols, rows) ← termSize
       let resize := if cols != sh.st.cols || rows != sh.st.rows then #[Event.resize cols rows] else #[]
+      -- WP3-T1: wait up to 100 ms for stdin or any wake fd (the terminal panel's pty master)
+      let ready ← Ideil.Rt.poll (#[(⟨0⟩, .input)] ++ sh.wakeFds.map (·, .input)) 100
       -- one read(2) on fd 0, not the stream's fread: fread keeps reading until its buffer is
       -- full or the 100 ms VTIME timeout hits, so every keystroke waited a whole tick (QA2-04)
-      let chunk ← Ideil.Rt.IO.Fd.readSome ⟨0⟩ 4096
-      let evs ← dec.modifyGet fun d => let (d', es) := d.feedEvents chunk; (es, d')
+      let chunk ← if ready[0]! then Ideil.Rt.IO.Fd.readSome ⟨0⟩ 4096 else pure .empty
+      let now ← Ideil.Rt.IO.monoMs
+      let evs ← dec.modifyGet fun (d, last) =>
+        if !chunk.isEmpty then let (d', es) := d.feedEvents chunk; (es, (d', now))
+        -- an empty chunk flushes a pending bare Esc; only after 50 ms of stdin silence, so a
+        -- wake fd firing between the two writes of a split `ESC [ A` does not flush it early
+        else if now ≥ last + 50 then let (d', es) := d.feedEvents chunk; (es, (d', last))
+        else (#[], (d, last))
       return resize ++ evs
     let present (sh : Shell) : IO Shell := do
       let mut sh := sh

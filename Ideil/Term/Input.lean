@@ -22,10 +22,13 @@ inductive Key where
   | up | down | left | right
   | home | endKey | pageUp | pageDown
   | ctrlHome | ctrlEnd
+  /-- Insert (`CSI 2~`; WP3-T1). -/
+  | insert
   /-- Function key `F<n>`. -/
   | fn (n : Nat)
   /-- Ctrl + lowercase letter (`'a'`..`'z'`), except Tab/Enter/Backspace (0x08) which have
-  their own keys; also `' '` (Ctrl-Space, 0x00), `']'` (0x1d) and `'/'` (0x1f). -/
+  their own keys; also `' '` (Ctrl-Space, 0x00), `']'` (0x1d), `'/'` (0x1f), `'\\'` (0x1c) and
+  `'^'` (0x1e). -/
   | ctrl (c : Char)
   | esc
   | paste (text : String)
@@ -36,6 +39,9 @@ structure Mods where
   shift : Bool := false
   alt   : Bool := false
   ctrl  : Bool := false
+  /-- GUI only: the Cmd key was held; `ctrl` is set for both so the key map is unchanged
+  (WP3-T1; the terminal panel passes Cmd chords through). -/
+  cmd   : Bool := false
 deriving Repr, BEq, Inhabited
 
 inductive MouseButton | left | middle | right | none deriving Repr, BEq, Inhabited
@@ -153,6 +159,7 @@ private def csiEvent (params : String) (final : Char) : Option Event :=
   | '~' =>
     match p0 with
     | 1 | 7 => k .home
+    | 2 => k .insert
     | 4 | 8 => k .endKey
     | 3 => k .delete
     | 5 => k .pageUp
@@ -213,6 +220,8 @@ def decodeOneEv (force : Bool) : List UInt8 → StepEv
     else if b == 0x00 then .ev (.key (.ctrl ' ')) rest
     else if b == 0x1d then .ev (.key (.ctrl ']')) rest
     else if b == 0x1f then .ev (.key (.ctrl '/')) rest
+    else if b == 0x1c then .ev (.key (.ctrl '\\')) rest
+    else if b == 0x1e then .ev (.key (.ctrl '^')) rest
     else if b ≥ 0x01 && b ≤ 0x1a then .ev (.key (.ctrl (Char.ofNat (b.toNat + 0x60)))) rest
     else if b < 0x20 then .ev (.key .unknown) rest
     else

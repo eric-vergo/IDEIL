@@ -28,6 +28,9 @@ Everything IDEIL writes is Lean, except the C shims listed here. Each shim file 
 | c/ideil_sys.c | ideil_sys_kill | kill(2); no Lean binding to the syscall | Ideil.Rt.IO.Child.kill | step 3 syscall intrinsics |
 | c/ideil_sys.c | ideil_sys_environ | reads `environ`; no Lean binding to the syscall | Ideil.Rt.IO.environ, getEnv, spawn (env overrides) | step 3 syscall intrinsics |
 | c/ideil_sys.c | ideil_sys_mono_ns | clock_gettime(CLOCK_MONOTONIC); no Lean binding to the syscall | Ideil.Rt.IO.monoNanos, monoMs | step 3 syscall intrinsics |
+| c/ideil_pty.c | ideil_pty_spawn | posix_openpt/grantpt/unlockpt/ptsname_r, TIOCSWINSZ + termios (IUTF8, VERASE 0x7f) on the slave, fork; child: setsid, TIOCSCTTY, dup2, signal mask/dispositions reset, chdir, execve. `posix_spawn` cannot make the slave the controlling tty, so Ctrl-C would never become SIGINT (WP3-T1) | Ideil.Rt.Pty.spawn | step 3 syscall intrinsics |
+| c/ideil_pty.c | ideil_pty_resize | ioctl TIOCSWINSZ on the master | Ideil.Rt.Pty.resize | step 3 syscall intrinsics |
+| c/ideil_pty.c | ideil_pty_poll | poll(2) over ≤ 64 fds (`fd \| events << 32`) → ready bit mask; HUP/ERR count as ready, EINTR → nothing ready | Ideil.Rt.poll (Pty.write/flush/readAvailable, the TUI's readInput) | step 3 syscall intrinsics |
 
 Non-Lean components we depend on but did not write (accepted tradeoffs, see docs/research section 10): the Lean 4.35.0 toolchain's C++ runtime, kernel and IR interpreter; mimalloc; GMP; the bundled clang; the terminal emulator; con-leche/con-ron/nanoda binaries bundled with the toolchain.
 
@@ -37,6 +40,7 @@ Non-Lean components we depend on but did not write (accepted tradeoffs, see docs
 |---|---|---|
 | c/ideil_term.c | 99 | ideil_term_enable_raw, ideil_term_disable_raw, ideil_term_win_size, ideil_term_set_recovery, ideil_term_winched (WP-13); static on_fatal, install_handlers, restore_tty, write_recovery, at_exit (WP-08), on_winch (WP-13). stderr goes to `$TMPDIR/ideil-stderr-<pid>.log` (O_NOFOLLOW, removed when empty; WP-13) |
 | c/ideil_sys.c | 99 | ideil_sys_open, _close, _read, _write, _lseek, _stat, _fstat, _mkdir, _unlink, _rmdir, _rename, _list_dir, _pipe, _spawn, _wait, _kill, _environ, _mono_ns |
+| c/ideil_pty.c | 76 | ideil_pty_spawn, ideil_pty_resize, ideil_pty_poll (WP3-T1; target < 80 lines). The master is close-on-exec and `O_NONBLOCK` (a blocking write larger than the slave's free input space blocks even when poll reported it writable; see docs/decisions/WP3-T1-pty.md) |
 
 `c/ideil_sys.c` uses one runtime function besides `lean.h` object helpers: `lean_decode_io_error` (errno → `IO.Error`, so messages match the toolchain's).
 

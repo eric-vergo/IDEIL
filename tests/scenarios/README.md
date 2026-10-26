@@ -47,9 +47,9 @@ Writing robust steps:
   `Col` in the status bar counts codepoints, not cells (see `14_wide_chars.txt`).
 
 Key names for `key` and `<Name>` tokens in `type` (`tests/pty/harness_py.py` `KEYS`):
-`Enter Tab BS Backspace Del Space Esc Up Down Left Right Home End PgUp PgDn F1`..`F12`,
+`Enter Tab BS Backspace Del Ins Space Esc Up Down Left Right Home End PgUp PgDn F1`..`F12`,
 `C-a`..`C-z` (`C-h` is byte 0x08, Backspace since WP2-P1), `C-Up C-Down C-Left C-Right C-Home
 C-End C-PgUp C-PgDn C-Space C-Slash C-]`, `S-Tab S-Left S-Right S-Up S-Down S-Home S-End S-F3
 S-F6 S-F8 S-F12`, `C-S-Left C-S-Right C-S-Up C-S-Down`, `A-Left A-Right A-Up A-Down A-BS A-Enter
-A-b A-f A-d A-1`..`A-9`. Byte sequences are xterm's: `CSI 1;<m>X` with m = 2 Shift, 3 Alt, 5
+A-Grave A-b A-f A-d A-1`..`A-9`. Byte sequences are xterm's: `CSI 1;<m>X` with m = 2 Shift, 3 Alt, 5
 Ctrl, 6 Ctrl-Shift; `CSI <n>;2~` for Shift-F-keys; Alt without a CSI form is `ESC` + key.

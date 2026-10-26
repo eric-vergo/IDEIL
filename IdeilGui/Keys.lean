@@ -6,7 +6,8 @@ import Ideil.Term.Input
 `c/ideil_gui.c` packs each input event into a `UInt32`:
 - bit 30 set: a character event (`GetCharPressed`), codepoint in bits 0..20;
 - otherwise a key event (`GetKeyPressed` / key repeat), raylib `KeyboardKey` in bits 0..15.
-Bit 24: Ctrl or Cmd was held; bit 25: Shift was held; bit 26: Alt (Option) was held.
+Bit 24: Ctrl or Cmd was held; bit 25: Shift was held; bit 26: Alt (Option) was held; bit 27: Cmd
+was held (WP3-T1: `Mods.cmd`, with bit 24 still set so the key map is unchanged).
 Pure, so the stub tests cover it.
 -/
 
@@ -18,11 +19,13 @@ def charBit : UInt32 := 0x40000000
 def ctrlBit : UInt32 := 0x1000000
 def shiftBit : UInt32 := 0x2000000
 def altBit : UInt32 := 0x4000000
+def cmdBit : UInt32 := 0x8000000  -- bit 27
 
 /-- raylib `KeyboardKey` → `Key` for the non-printable keys; `ctrl` = Ctrl or Cmd held. -/
-def ofKeyCode (code : Nat) (ctrl : Bool) : Option Key :=
+def ofKeyCode (code : Nat) (ctrl : Bool) (alt : Bool := false) : Option Key :=
   match code with
   | 256 => some .esc
+  | 260 => some .insert
   | 257 | 335 => some .enter
   | 258 => some .tab
   | 259 => some .backspace
@@ -39,6 +42,8 @@ def ofKeyCode (code : Nat) (ctrl : Bool) : Option Key :=
     if 290 ≤ code && code ≤ 301 then some (.fn (code - 289))
     -- KEY_A..KEY_Z are 'A'..'Z'; only with Ctrl/Cmd (plain letters arrive as chars)
     else if ctrl && 65 ≤ code && code ≤ 90 then some (.ctrl (Char.ofNat (code + 32)))
+    -- KEY_GRAVE with Ctrl/Cmd or Alt (the terminal toggle; Option-` is a dead key, no char event)
+    else if code == 96 && (ctrl || alt) then some (.char '`')
     else if ctrl then ctrlSymbol code
     else none
 where
@@ -48,6 +53,7 @@ where
   ctrlSymbol : Nat → Option Key
     | 47 => some (.ctrl '/')   -- KEY_SLASH
     | 93 => some (.ctrl ']')   -- KEY_RIGHT_BRACKET
+    | 92 => some (.ctrl '\\')  -- KEY_BACKSLASH
     | 32 => some (.ctrl ' ')   -- KEY_SPACE
     | 45 => some (.char '-')   -- KEY_MINUS
     | 61 => some (.char '=')   -- KEY_EQUAL
@@ -61,12 +67,13 @@ def decodeEvents (evs : Array UInt32) : Array Event := Id.run do
   let mut out : Array Event := #[]
   for e in evs do
     let ctrl := e &&& ctrlBit != 0
-    let mods : Mods := { ctrl, shift := e &&& shiftBit != 0, alt := e &&& altBit != 0 }
+    let alt := e &&& altBit != 0
+    let mods : Mods := { ctrl, shift := e &&& shiftBit != 0, alt, cmd := e &&& cmdBit != 0 }
     if e &&& charBit != 0 then
       let cp := (e &&& 0x1FFFFF).toNat
       if !ctrl && cp ≥ 0x20 && cp != 0x7f then
         out := out.push (.key (.char (Char.ofNat cp)) { mods with alt := false })
-    else if let some k := ofKeyCode (e &&& 0xFFFF).toNat ctrl then
+    else if let some k := ofKeyCode (e &&& 0xFFFF).toNat ctrl alt then
       -- Cmd-+ is Cmd-Shift-= on a US layout: zoom in either way
       let mods := if (e &&& 0xFFFF).toNat == 61 then { mods with shift := false } else mods
       out := out.push (.key k mods)
