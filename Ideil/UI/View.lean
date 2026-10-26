@@ -91,6 +91,10 @@ where
     let p := s.buf.cur
     let dirty := if s.dirty then "*" else ""
     let ro := if s.readOnly then " [read-only]" else ""
+    -- F-3 (QA6-308): a diff tab counts its changes (F8 / Shift-F8 go through them)
+    let ro := match s.cur.kind.diff? with
+      | some d => let n := d.changeStarts.size; s!"{ro}  {n} change{if n == 1 then "" else "s"}"
+      | none => ro
     let mid := s!"{tabs}{ro}  Ln {p.line + 1}, Col {p.col + 1}  "
     -- E4b: the supervised engine's ` (pid N) rss=NM` is shown only when the whole bar fits
     -- with it (full file name included); otherwise the label is cut before it and the rules
@@ -131,15 +135,24 @@ def statusChrome (s : State) : String := Id.run do
   let s0 := { s with git := { s.git with branch := "" } }
   let ps := Chrome.statusRightParts s
   let mut best := ""
-  for k in [0:ps.size + 1] do
-    let right := if k == ps.size then "" else "  " ++ "  ".intercalate (ps.extract k ps.size).toList
-    let core := statusPlain { s0 with cols := s.cols - min s.cols (left.length + 2 + right.length) }
-    let core := if core.endsWith " | F1 help" then (core.dropEnd " | F1 help".length).toString else core
-    let t := if core.startsWith "IDEIL  " then
-        "IDEIL  " ++ left ++ "  " ++ (core.drop "IDEIL  ".length).toString ++ right
-      else core ++ right
-    best := t
-    if t.length ≤ s.cols && (t.splitOn s.doc.displayName).length > 1 then break
+  -- F-3 (QA6-305): the `N fixes` part is dropped last: first look for a bar that keeps it
+  -- (dropping Spaces / UTF-8 / LF / `{} lean4` as needed), then for one without it
+  let fixes := s.fixesStatus
+  for needFix in (if fixes.isEmpty then [false] else [true, false]) do
+    let mut found := false
+    for k in [0:ps.size + 1] do
+      let right := if k == ps.size then "" else "  " ++ "  ".intercalate (ps.extract k ps.size).toList
+      let core := statusPlain { s0 with cols := s.cols - min s.cols (left.length + 2 + right.length) }
+      let core := if core.endsWith " | F1 help" then (core.dropEnd " | F1 help".length).toString else core
+      let t := if core.startsWith "IDEIL  " then
+          "IDEIL  " ++ left ++ "  " ++ (core.drop "IDEIL  ".length).toString ++ right
+        else core ++ right
+      best := t
+      if t.length ≤ s.cols && (t.splitOn s.doc.displayName).length > 1 &&
+          (!needFix || (t.splitOn fixes).length > 1) then
+        found := true
+        break
+    if found then break
   let help := " | F1 help"
   if best.length + help.length ≤ s.cols then return best ++ help
   return best
@@ -226,19 +239,22 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
     let g := if g.length > free then "✓" else g
     if free ≥ 1 then scr := scr.putStr y gx g (Chrome.markStyle th k) free
   let diags := s.diagsOnLine line
-  if h : 0 < diags.size then
+  -- F-3 (QA6-305): the code-action mark on the cursor line wins over an info marker (`I`, e.g.
+  -- `Try this:`); errors and warnings keep the cell
+  let bulb := s.lightbulbLine? == some line
+  let strong := diags.any (·.severity != .info)
+  if h : 0 < diags.size ∧ (strong || !bulb) then
     let d := diags[0]
     scr := scr.set y (gx + numW + 1)
       { ch := severityMarker d.severity, style := { fg := (th.diag d.severity).fg, bold := true } }
+  else if bulb && !strong then
+    scr := scr.set y (gx + numW + 1) { ch := if s.isGui then '✦' else '*', style := { th.accent with bold := true } }
   else if s.cur.progressLine.any (· ≤ line) then
     -- WP3-U4: the elaboration progress bar, from the engine's line down (the leading cell
     -- stays U8's declaration mark)
     scr := scr.set y (gx + numW + 1) { ch := '▎', style := th.progress }
   else if let some g := s.cur.gitHunks.bind (Git.gutterMark · line s.buf.lineCount) then
     scr := scr.set y (gx + numW + 1) { ch := g.glyph, style := g.style th }  -- WP3-U6: after diag / progress
-  else if s.lightbulbLine? == some line then
-    -- E3: code actions on the cursor line, when nothing else holds the marker cell
-    scr := scr.set y (gx + numW + 1) { ch := if s.isGui then '✦' else '*', style := { th.accent with bold := true } }
   let w := l.text.w
   let lineText := s.buf.getLine line
   let right := l.text.x + w

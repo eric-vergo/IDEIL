@@ -39,6 +39,10 @@ def gitKick (s : State) (e : Event) (cmds : Array Cmd) : State × Array Cmd := I
   let mut s := s
   if cmds.any (fun | .save | .saveAll => true | _ => false) || e matches .focus true then
     s := s.gitWant
+  -- F-3 (QA6-307): a command in the integrated terminal finished (the pty went idle: `git
+  -- checkout`, `git stash pop`, …), or another tab came to the front
+  if e matches .app (.ptyBusy _ false) || cmds.contains .docSwitched then
+    s := s.gitWant
   let mut out : Array Cmd := #[]
   if s.git.want then
     match s.git.pending with
@@ -63,6 +67,16 @@ def gitKick (s : State) (e : Event) (cmds : Array Cmd) : State × Array Cmd := I
 /-- The first non-blank line of a command's output. -/
 def firstLine (out : String) : String :=
   ((out.splitOn "\n").find? (!·.trimAscii.isEmpty)).getD "" |>.trimAscii.toString
+
+/-- F-3 (QA6-306): `git commit`'s first line `[main c170035] subject` (also `[main (root-commit)
+c170035] subject`) as `c170035 subject`; other text unchanged. -/
+def commitSummary (line : String) : String :=
+  if !line.startsWith "[" then line else
+  match line.splitOn "] " with
+  | head :: rest =>
+    let sha := ((head.drop 1).toString.splitOn " ").getLastD ""
+    s!"{sha} {"] ".intercalate rest}".trimAscii.toString
+  | [] => line
 
 /-- The git jobs' answers; `none` for other messages. -/
 def gitMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
@@ -89,7 +103,7 @@ def gitMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   | .gitDone what code out =>
     let line := firstLine out
     let msg := if code == 0 then
-        (if what == "commit" then s!"Committed: {line}" else s!"Git {what}: {line}")
+        (if what == "commit" then s!"Committed: {commitSummary line}" else s!"Git {what}: {line}")
       else s!"Git {what} failed: {line}"
     some ({ s.gitWant with message := msg }, #[])
   | _ => none
@@ -113,7 +127,7 @@ def gitCommitCmd (s : State) : State × Array Cmd :=
       let s := { s with pickAccepted? := none }
       if msg.trimAscii.isEmpty then ({ s with message := "Commit cancelled: empty message" }, #[]) else
       let note := if s.anyDirty then " (unsaved changes are not included)" else ""
-      ({ s with message := s!"Committing…{note}" }, #[.io (.gitRun root #["commit", "-q", "-am", msg] "commit")])
+      ({ s with message := s!"Committing…{note}" }, #[.io (.gitRun root #["commit", "-am", msg] "commit")])
     | none => (s.openQuickPick (.input gitCommitPrompt fun _ => some .gitCommit), #[])
 
 end State

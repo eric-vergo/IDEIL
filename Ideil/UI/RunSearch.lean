@@ -95,7 +95,8 @@ def replaceConfirmText (s : State) : Except String String :=
   let n := bufs.foldl (· + ·.2.size) 0 + disk.size
   let m := bufs.size + Search.fileCount disk
   if n == 0 then .error s!"No matches for {s.search.query} to replace" else
-  .ok s!"Replace {plural n "match" "matches"} in {plural m "file" "files"}? (Enter confirms, Esc cancels)"
+  -- F-3 (QA6-310 note): the confirmation names the query and the replacement
+  .ok s!"Replace \"{s.search.query}\" → \"{s.search.replacement}\": {plural n "match" "matches"} in {plural m "file" "files"}? (Enter confirms, Esc cancels)"
 
 /-- Replace in the open documents (one undo step each) and send the rest to the shell. -/
 def doReplace (s : State) : State × Array Cmd := Id.run do
@@ -131,15 +132,16 @@ def doReplace (s : State) : State × Array Cmd := Id.run do
 def replaceInFilesCmd (s : State) : State × Array Cmd :=
   match s.pickAccepted? with
   | none =>
-    if s.search.query.isEmpty then (s.openSearchQuery true, #[]) else
-    let s := s.setSearch fun st => { st with phase := .askReplacement }
-    (s.openQuickPick (.input s!"Replace {s.search.query} in files with (Enter continues, Esc cancels)"
-      fun _ => some .replaceInFiles) (query := s.search.replacement), #[])
+    -- F-3 (QA-3 usability): always show the query step, pre-filled (selected) with the current
+    -- query, so a replace never silently reuses an old search
+    (s.openSearchQuery true, #[])
   | some t =>
     let s := { s with pickAccepted? := none }
     match s.search.phase with
     | .askQuery _ =>
-      let (s, cs) := s.startSearch t
+      -- the same query with a finished search: keep its hits, no new search
+      let (s, cs) := if t == s.search.query && s.search.running.isNone && !s.search.query.isEmpty
+        then (s, #[]) else s.startSearch t
       let s := s.setSearch fun st => { st with phase := .askReplacement }
       (s.openQuickPick (.input s!"Replace {t} in files with (Enter continues, Esc cancels)"
         fun _ => some .replaceInFiles) (query := s.search.replacement), cs)

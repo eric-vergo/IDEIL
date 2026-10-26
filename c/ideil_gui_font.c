@@ -50,6 +50,7 @@ void ideil_gui_load_font(const char *path, int size) {
 }
 /* The first font with a real glyph for `cp` (raylib maps missing glyphs to '?'). */
 Font *ideil_gui_font_for(int cp) {
+  Font *m = ideil_gui_math_for(cp); if (m) return m;  /* F-3 (QA6-214) */
   for (int i = 0; i < g_nfonts; i++)
     if (g_fonts[i].glyphs[GetGlyphIndex(g_fonts[i], cp)].value == cp) return &g_fonts[i];
   Font *d = ideil_gui_dyn_for(cp); return d ? d : &g_fonts[0];  /* F-A: on-demand fonts */

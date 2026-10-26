@@ -29,14 +29,34 @@ Font *ideil_gui_dyn_for(int cp) {
   if (g_nmiss < MAXMISS) { g_miss[g_nmiss++] = cp; g_dirty = 1; }
   return NULL;
 }
+/* F-3 (QA6-214): Mathematical Alphanumeric Symbols (U+1D400-1D7FF: 𝓝 𝔽 𝕜 𝒜) always come from
+ * STIX Two Math, the whole block in one font, ahead of every other font (none of them has it). */
+#define MATH0 0x1D400
+#define NMATH 0x400
+static Font g_math; static int g_mathOk = 0, g_mathWant = 0;
+Font *ideil_gui_math_for(int cp) {
+  if (cp < MATH0 || cp >= MATH0 + NMATH) return NULL;
+  if (g_mathOk) return has(&g_math, cp) ? &g_math : NULL;
+  if (!g_mathWant) { g_mathWant = 1; g_dirty = 1; }  /* loaded at the start of the next frame */
+  return NULL;
+}
+static void math_load(int atlas) {
+  const char *p = "/System/Library/Fonts/Supplemental/STIXTwoMath.otf";
+  int cps[NMATH]; for (int i = 0; i < NMATH; i++) cps[i] = MATH0 + i;
+  g_math = FileExists(p) ? ideil_gui_load_cps(p, atlas, cps, NMATH) : (Font){0};
+  g_mathOk = g_math.glyphCount > 0 && g_math.texture.id != 0;
+  if (g_mathOk) SetTextureFilter(g_math.texture, TEXTURE_FILTER_BILINEAR);
+}
 void ideil_gui_dyn_unload(void) {
   for (int i = 0; i < g_ndyn; i++) UnloadFont(g_dyn[i]);
-  g_ndyn = 0; g_dirty = g_nmiss > 0;  /* zoom: reload at the new size on the next frame */
+  if (g_mathOk) UnloadFont(g_math);
+  g_ndyn = 0; g_mathOk = 0; g_dirty = g_nmiss > 0 || g_mathWant;  /* zoom: reload at the new size */
 }
 /* At the start of a frame: (re)load when code points were added. Returns 1 when it did. */
 int ideil_gui_dyn_reload(void) {
   if (!g_dirty) return 0;
   g_dirty = 0;
+  if (g_mathWant && !g_mathOk) math_load(g_fs < 24 ? g_fs * 2 : g_fs);
   for (int i = 0; i < g_ndyn; i++) UnloadFont(g_dyn[i]);
   g_ndyn = 0;
   int atlas = g_fs < 24 ? g_fs * 2 : g_fs;  /* as ideil_gui_load_font */

@@ -2669,9 +2669,9 @@ def run (r : IO.Ref Result) : IO Unit := do
   let (_, cO) := evs s [.key .down {}, .key .down {}, .key .down {}, enter]
   check r s!"U5: Enter on c.lean opens it {repr cO}" (cO.contains (.openFile "/r/c.lean" false (some ⟨0, 0⟩)))
   -- replace: prompt, confirm text, then edits (open docs) + a job (c.lean)
-  let (s, _) := evs s [.key (.ctrl 'h') { ctrl := true, shift := true }, k 'y', enter]
+  let (s, _) := evs s [.key (.ctrl 'h') { ctrl := true, shift := true }, enter, k 'y', enter]  -- F-3: the query step first (pre-filled)
   check r s!"U5: confirm prompt {s.message}" (match s.overlay with
-    | some (.quickPick q) => q.title == "Replace 5 matches in 3 files? (Enter confirms, Esc cancels)" | _ => false)
+    | some (.quickPick q) => q.title == "Replace \"x\" → \"y\": 5 matches in 3 files? (Enter confirms, Esc cancels)" | _ => false)
   let undo0 := s.docs.map (·.undo.past.length)
   let (s, cR) := evs s [enter]
   check r s!"U5: buffers replaced {repr (s.docs.map (·.buf.lines))}" (s.docs[0]!.buf.lines == #["y one", "y"] && s.docs[1]!.buf.lines == #["two y"] && s.active == 1)
@@ -2809,13 +2809,13 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "U6: F5 asks for a status" ((statusJobs c7).size == 1)
   let (_, c8) := update s5 (.app (.gitDone "commit" 0 "[main 1234567] second\n"))
   check r "U6: after a commit a status" ((statusJobs c8).size == 1)
-  check r "U6: commit message" ((update s5 (.app (.gitDone "commit" 0 "[main 1234567] second\n"))).1.message == "Committed: [main 1234567] second")
+  check r "U6: commit message" ((update s5 (.app (.gitDone "commit" 0 "[main 1234567] second\n"))).1.message == "Committed: 1234567 second")
   -- commit prompt then the job
   let (sp, _) := Command.run .gitCommit s5
   check r "U6: commit asks for the message" (match sp.overlay with
     | some (.quickPick q) => q.title == State.gitCommitPrompt | _ => false)
   let (_, cc) := Command.run .gitCommit { s5 with pickAccepted? := some "msg" }
-  check r "U6: commit -am" (cc == #[.io (.gitRun "/r" #["commit", "-q", "-am", "msg"] "commit")])
+  check r "U6: commit -am" (cc == #[.io (.gitRun "/r" #["commit", "-am", "msg"] "commit")])
   check r "U6: palette titles" (Command.all.contains .gitCommit && Command.gitCommit.title == "Git: Commit…" &&
     Command.gitStash.title == "Git: Stash" && Command.gitRefresh.title == "Git: Refresh")
   -- missing git: off for the session, quietly; IDEIL_GIT=off: no jobs at all
@@ -3038,9 +3038,11 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "E3: GUI lightbulb ✦" ((fg.get 1 mk).ch == '✦')
   let dW : Diag := { start := ⟨1, 2⟩, stop := ⟨1, 8⟩, severity := .info, message := "Try this" }
   let fd := render (s.setDiagnostics #[dW]) 120 24
-  check r "E3: a diagnostic marker wins over the lightbulb" ((fd.get 1 mk).ch == 'I')
+  check r "E3 (F-3, QA6-305): the lightbulb wins over an info marker" ((fd.get 1 mk).ch == '*')
+  let fw := render (s.setDiagnostics #[{ dW with severity := .warning }]) 120 24
+  check r "E3 (F-3): a warning marker wins over the lightbulb" ((fw.get 1 mk).ch == 'W')
   let fp := render (s.applyEngineUpdate { path := some "/t/a.lean", progressLine := some (some 0) }) 120 24
-  check r "E3: the progress bar wins over the lightbulb" ((fp.get 1 mk).ch == '▎')
+  check r "E3 (F-3): the lightbulb wins over the progress bar" ((fp.get 1 mk).ch == '*')
   let fs := render (st0 #[]) 120 24
   check r "E3: no actions, no lightbulb" ((fs.get 1 mk).ch == ' ')
   let sMoved := (update s (.key .down {})).1

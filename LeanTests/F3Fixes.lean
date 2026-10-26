@@ -176,9 +176,71 @@ def inputTests (check : Check) : IO Unit := do
   let some sh ← step b {} sh | check "QA6-304 stub paste step" false ""; return
   check "QA6-304: GUI loop: Ctrl-V pastes the clipboard into Find in Files" (queryOf sh.st == "∑ x") (queryOf sh.st)
 
+def p3Tests (check : Check) : IO Unit := do
+  -- QA6-305: at the default 140-column GUI window with the chrome status items the `1 fix`
+  -- part stays (Spaces / UTF-8 / LF / `{} lean4` go first)
+  let ca : UICodeAction := { title := "Try this: exact Nat.add_comm a b", kind? := some "quickfix", isPreferred := true,
+                             unavailable? := none, edits := #[] }
+  let d0 := docAt "/r/RokickiConstant/QaActions.lean" "import Mathlib\n\ntheorem t (a b : ℕ) : a + b = b + a := by\n  exact?\n"
+  let d0 := { d0 with buf := d0.buf.setCursor ⟨3, 2⟩, codeActions := some (3, 0, #[ca]) }
+  let g : State := { (State.ofDoc d0 140 40) with isGui := true }
+  let g := { g with engineLabel := "supervised ✓ (pid 60204) rss=5482M", kernelLabel := "kernel: cpp" }
+  let g := { g with checkLabel := "check: -" }
+  let g := { g with prefs := { g.prefs with chrome := { g.prefs.chrome with statusItems := true } } }
+  let st := statusText g
+  check "QA6-305: `1 fix (Cmd-.)` kept in a 140-column chrome status bar" ((st.splitOn "1 fix (Cmd-.)").length > 1 && st.length ≤ 140) st
+  -- QA6-306: the commit summary
+  check "QA6-306: commit summary" (State.commitSummary "[main c170035] qa9 commit from IDEIL" == "c170035 qa9 commit from IDEIL" &&
+    State.commitSummary "[main (root-commit) 1a2b3c4] first" == "1a2b3c4 first" && State.commitSummary "nothing" == "nothing") ""
+  let gs : State := { (State.ofDoc (docAt "/r/a.lean" "x") 100 30) with tree := FileTree.ofRoot "/r" "/r" }
+  let gs := { gs with git := { enabled := true, want := false } }
+  let (gc, _) := update gs (.app (.gitDone "commit" 0 "[main c170035] qa9 commit from IDEIL\n 1 file changed\n"))
+  check "QA6-306: `Committed: <sha> <subject>`" (gc.message == "Committed: c170035 qa9 commit from IDEIL") gc.message
+  -- QA6-307: a terminal command finishing (pty busy → idle) and a tab switch ask for a status
+  let statusJobs (cs : Array Cmd) := cs.filter fun | .io (.gitStatus ..) => true | _ => false
+  let (_, cb) := update gs (.app (.ptyBusy 0 false))
+  let (_, cb2) := update gs (.app (.ptyBusy 0 true))
+  check "QA6-307: pty idle asks for a git status" ((statusJobs cb).size == 1 && (statusJobs cb2).isEmpty) s!"{repr cb}"
+  let gt := { gs with docs := gs.docs.push (docAt "/r/b.lean" "y") }
+  let (_, ct) := gt.switchTab 1 |> fun (s, c) => let (s', c') := s.gitKick (.tick 0) c; (s', c ++ c')
+  check "QA6-307: a tab switch asks for a git status" ((statusJobs ct).size == 1) s!"{repr ct}"
+  -- QA6-308: F8 / Shift-F8 in a diff tab; `N changes` in the status
+  let left := (List.range 30).toArray.map (s!"l{·}")
+  let right := (left.set! 5 "changed5").set! 20 "changed20"
+  let dd := DiffData.make "HEAD" "a.lean" left right
+  let (sd, _) := gs.openDiffDoc dd (State.diffDocPath "/r/a.lean" "HEAD") "a.lean ⇄ HEAD"
+  check "QA6-308: change starts" (dd.changeStarts.size == 2) s!"{dd.changeStarts}"
+  let (s1, _) := sd.updateKey (.fn 8)
+  let (s2, _) := s1.updateKey (.fn 8)
+  let (s3, _) := s2.updateKey (.fn 8)
+  let (s4, _) := s3.keyEvent (.fn 8) { shift := true }
+  let r0 := dd.changeStarts[0]!
+  let r1 := dd.changeStarts[1]!
+  check "QA6-308: F8 goes to the next change, wraps; Shift-F8 back"
+    (s1.buf.cur.line == r0 && s1.message == "Change 1/2" && s2.buf.cur.line == r1 && s2.message == "Change 2/2" &&
+     s3.buf.cur.line == r0 && s4.buf.cur.line == r1) s!"{s1.buf.cur.line} {s2.buf.cur.line} {s3.buf.cur.line} {s4.buf.cur.line} {s1.message}"
+  check "QA6-308: `2 changes` in the status" (((statusText sd).splitOn "2 changes").length > 1) (statusText sd)
+  -- QA6-309: a diff tab's breadcrumbs are its title
+  let crumbs := (Chrome.breadcrumbParts sd).map (·.1)
+  check "QA6-309: diff tab breadcrumb" (crumbs == #["a.lean ⇄ HEAD"]) s!"{crumbs}"
+  let (sc, _) := gs.compareDiff "/r/a.lean" #["z"] "B2.lean" "/private/tmp/qa9/gr/B2.lean"
+  check "QA6-309: compare breadcrumb" ((Chrome.breadcrumbParts sc).map (·.1) == #["a.lean ⇄ B2.lean"])
+    s!"{(Chrome.breadcrumbParts sc).map (·.1)}"
+  -- QA6-310: a capped search ends with a truncation row
+  let hits := (List.range 3).toArray.map fun i => ({ path := "/r/a.lean", pos := ⟨i, 0⟩, len := 1, text := "e" } : SearchHit)
+  let sst : SearchState := { query := "e", hits, truncated := true, root := "/r" }
+  let ss := { gs with panel := { gs.panel with tab := .search, search := sst } }
+  let ss := { ss with build := { ss.build with visible := true } }
+  let scr := render ss 100 30
+  let rows := (List.range 30).map scr.rowText
+  check "QA6-310: truncation row and label" (rows.any (fun t => (t.splitOn "… 3+ matches, search truncated").length > 1) &&
+    rows.any fun t => (t.splitOn "Search (3+)").length > 1) s!"{rows}"
+  check "QA6-310: the row is reachable" (ss.panelListSize == 4) ""
+
 def run (check : Check) : IO Unit := do
   auditTests check
   setupTests check
   inputTests check
+  p3Tests check
 
 end F3Fixes

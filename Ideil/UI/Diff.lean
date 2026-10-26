@@ -53,6 +53,22 @@ def bufferLines (d : DiffData) : Array String :=
 /-- Rows that differ. -/
 def changedRows (d : DiffData) : Nat := (d.rows.filter (·.kind != .equal)).size
 
+/-- F-3 (QA6-308): the first row of every run of differing rows (a "change"). -/
+def changeStarts (d : DiffData) : Array Nat := Id.run do
+  let mut out := #[]
+  for i in [0:d.rows.size] do
+    if d.rows[i]!.kind != .equal && (i == 0 || d.rows[i - 1]!.kind == .equal) then out := out.push i
+  return out
+
+/-- F-3 (QA6-308): the change F8 (`fwd`) / Shift-F8 goes to from row `cur`, wrapping:
+`(index, row)`; `none` without changes. -/
+def changeFrom? (d : DiffData) (cur : Nat) (fwd : Bool) : Option (Nat × Nat) :=
+  let cs := d.changeStarts
+  if cs.isEmpty then none else
+  let i := if fwd then (cs.findIdx? (· > cur)).getD 0
+    else ((cs.zipIdx.filter (·.1 < cur)).back?.map (·.2)).getD (cs.size - 1)
+  some (i, cs[i]!)
+
 end DiffData
 
 def DocKind.isDiff : DocKind → Bool
