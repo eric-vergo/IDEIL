@@ -139,7 +139,7 @@ def guardEngine (name : String) (path : System.FilePath) : IO (String × String)
   let guard := (← IO.getEnv "IDEIL_EVAL_GUARD").getD "warn"
   if guard == "off" || !hasEval text then return (name, "")
   if guard == "external" then
-    return ("external", "File has #eval: using the external engine (IDEIL_EVAL_GUARD=off keeps embedded)")
+    return ("external", s!"File has #eval: using the external engine (IDEIL_EVAL_GUARD=off keeps {name})")  -- F-2 (QA6-216)
   -- E4b: a runaway `#eval` in the worker dies with it on Ctrl-R (QA1-06): nothing to warn about
   if name == "supervised" then return (name, "")
   return (name, evalWarnMessage)

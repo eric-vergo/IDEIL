@@ -87,6 +87,25 @@ def run (check : Check) : IO Unit := do
     | some c =>
       let (sp, _) := update s (.mouse { kind := .press, button := .left, col := c, row := li.infoview.y })
       check s!"‖ click pauses with {fname} focus (QA6-209)" sp.cur.info.paused s!"col {c} row {row}"
+  -- QA6-210: `×` twice on a dirty tab closes it
+  let dt : State := { docs := #[{ (tab "a") with doc := { path := "/w/a.lean", dirty := true } }, tab "b"],
+                      cols := 140, rows := 40, isGui := true }
+  let dt := (dt.withBar none none).withChrome none
+  let lt := layout dt
+  let xcol := (List.range 140).find? fun c => dt.tabAt lt.tabBar.x c == some (0, true)
+  match xcol with
+  | none => check "tab × found (QA6-210)" false ""
+  | some c =>
+    let press : Event := .mouse { kind := .press, button := .left, col := c, row := lt.tabBar.y }
+    let (d1, _) := update dt press
+    let (d2, _) := update d1 press
+    check "tab × twice on a dirty tab closes (QA6-210)"
+      ((d1.mode matches .confirmClose 0) && d2.docs.size == 1 && (d1.message.splitOn "×").length == 2)
+      s!"{d1.message} / {d2.docs.size}"
+  -- QA6-217 / QA6-216: GUI key names in the pin message
+  let (pn, _) := RunInfoview.pin { iv0 with focus := .editor }
+  check "pin message uses the shell's key names (QA6-217)"
+    ((pn.message.splitOn (if System.Platform.isOSX then "Cmd-K Cmd-P" else "Ctrl-K Ctrl-P")).length == 2) pn.message
   -- QA6-206: the dead key Alt-` leaves pending is undone on the next character
   let ag : Event := .key (.char '`') { alt := true }
   let ch (c : Char) : Event := .key (.char c) {}
