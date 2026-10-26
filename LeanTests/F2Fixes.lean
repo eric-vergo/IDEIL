@@ -113,6 +113,18 @@ def run (check : Check) : IO Unit := do
   let dst : UIDeclStatuses := { decls := #[dd], text := lines, version := 1, coveredThroughLine := 3, complete := true }
   check "decl mark on the theorem line, not the docstring (QA6-211)"
     ((dst.atLine 3 2 lines[2]!).isSome && (dst.atLine 3 0 lines[0]!).isNone) ""
+  -- QA6-213: the status bar never cuts an item in the middle; the pid tail goes first
+  for (cols, chrome) in [(80, true), (80, false), (100, true), (140, true)] do
+    let st0 : State := { docs := #[tab "Chi4", tab "Heavy"], cols := cols, rows := 40, isGui := true }
+    let st := { st0 with engineLabel := "supervised ✓ (pid 76275) rss=2168M", kernelLabel := "kernel: cpp" }
+    let st := { st with checkLabel := "check: con-leche ✓ 26 (56 ms)" }
+    let st := st.withChrome (if chrome then none else some "off")
+    let t := statusText st
+    let items := ["supervised ✓", "kernel: cpp", "check: con-leche ✓ 26 (56 ms)", "check: con-leche ✓",
+      "F1 help", "lean4", "LF", "UTF-8", "Spaces: 2", "rss=2168M", "Col 1"]
+    let tr := (t.trimAsciiEnd.toString)
+    check s!"status at {cols} cols (chrome {chrome}) fits and ends on a whole item (QA6-213)"
+      (t.length ≤ cols && items.any (tr.endsWith ·) && ((t.splitOn "(pid").length == 1 || t.length < cols)) t
   -- QA6-206: the dead key Alt-` leaves pending is undone on the next character
   let ag : Event := .key (.char '`') { alt := true }
   let ch (c : Char) : Event := .key (.char c) {}

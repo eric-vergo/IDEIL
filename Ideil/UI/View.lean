@@ -146,7 +146,28 @@ def statusChrome (s : State) : String := Id.run do
 
 /-- Status bar: `statusPlain`, or with `prefs.chrome.statusItems` `statusChrome`. -/
 def statusText (s : State) : String :=
-  if s.prefs.chrome.statusItems then statusChrome s else statusPlain s
+  fitStatus (if s.prefs.chrome.statusItems then statusChrome s else statusPlain s) s.cols
+where
+  /-- F-2 (QA6-213): a bar still wider than `cols` loses the supervised ` (pid N) rss=NM` tail
+  first, then whole items from the right (cut at the last ` | ` or two-space separator that
+  fits), never a label in the middle. -/
+  fitStatus (t : String) (cols : Nat) : String := Id.run do
+    if t.length ≤ cols then return t
+    let t := match t.splitOn " (pid " with
+      | a :: b :: rest =>
+        let tail := " (pid ".intercalate (b :: rest)
+        let afterPid := (tail.dropWhile (· != ')')).drop 1 |>.toString
+        let afterRss := if afterPid.startsWith " rss=" then
+            ((afterPid.drop 5).dropWhile (fun c => c != ' ')).toString else afterPid
+        a ++ afterRss
+      | _ => t
+    if t.length ≤ cols then return t
+    let cs := t.toList.toArray
+    let mut cut := 0
+    for i in [0:min cols cs.size] do
+      if cs[i]! == ' ' && (cs[i + 1]? == some '|' || cs[i + 1]? == some ' ') then cut := i
+    if cut == 0 then return String.ofList (cs.extract 0 cols).toList
+    return String.ofList (cs.extract 0 cut).toList
 
 /-- Whether `(line, col)` lies in the half-open range `[a, b)`. -/
 @[inline] private def inRange (a b : Pos) (line col : Nat) : Bool :=
