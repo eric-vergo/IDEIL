@@ -12,3 +12,4 @@ vendor/*.log
 tests/pty/shots/
 .DS_Store
 dist/
+vendor/lean4lean
