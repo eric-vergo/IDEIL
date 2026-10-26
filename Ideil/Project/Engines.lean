@@ -82,4 +82,28 @@ def createEmbedded (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
       (dynlibs := r.dynlibs) (srcRoots := srcRoots)
     return (eng, { ws? := some ws, toolchainTag? := tag, warning? })
 
+/-- E4a: the embedded engine in an `ideil-engine --serve` worker (`Engine.Supervised`). The
+project is resolved here exactly as in `createEmbedded`; the worker gets the result as
+arguments, so it never runs Lake itself. `interp`: the worker shows `#eval` results through
+`Ideil.Rt.Interp` (the editor's setting; the CLI passes `false`). Throws when the worker
+executable is missing (`Supervised.findWorker`). -/
+def createSupervised (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
+    (skipKernelTC : Bool := false) (interp : Bool := true) : IO (Engine.Engine × ProjectInfo) := do
+  let exe ← Engine.Supervised.findWorker
+  let base : Engine.Worker.Args := { skipKernelTC, interp, goalTimeoutMs }
+  match ← find? file with
+  | none =>
+    return (← Engine.Supervised.create exe base.toList goalTimeoutMs, {})
+  | some ws =>
+    let r ← searchPath ws file
+    let tag := ws.foreignToolchain?.map Workspace.shortToolchain
+    let warning? := match ws.foreignToolchain? with
+      | some t => some s!"project toolchain {t} differs from {ideilToolchain}: use --engine external"
+      | none => r.warning?
+    let srcRoots ← SrcPath.projectRoots ws.root r.srcPath
+    let args : Engine.Worker.Args :=
+      { base with searchPath := r.searchPath, dynlibs := r.dynlibs, srcRoots }
+    let eng ← Engine.Supervised.create exe args.toList goalTimeoutMs
+    return (eng, { ws? := some ws, toolchainTag? := tag, warning? })
+
 end Ideil.Project

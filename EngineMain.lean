@@ -22,6 +22,12 @@ import Ideil.Engine.Embedded.Status
     ideil-engine [--checker con-leche|leanchecker] --check FILE
     ideil-engine --kernel-check FILE
     ideil-engine --export FILE
+    ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* [--skip-kernel-tc] [--interp] [--goal-timeout MS]
+
+`--engine supervised` (E4a) runs the embedded engine in an `ideil-engine --serve` worker
+spawned from this executable's own path (`Ideil.Engine.Supervised`); its output is the
+embedded engine's. `--serve` is that worker (`Ideil.Engine.Worker`): newline-delimited JSON
+on stdin/stdout, see `Ideil.Engine.Protocol`.
 
 `--check` elaborates FILE in-process, exports the file's own constants and runs
 the checker on them (WP-07); it prints the verdict line and exits with the
@@ -92,7 +98,7 @@ structure Args where
   audit : Bool := false
 
 def usage : String :=
-  "usage: ideil-engine [--engine embedded|external] [--timeout MS] [--verbose] \
+  "usage: ideil-engine [--engine embedded|supervised|external] [--timeout MS] [--verbose] \
    (--diags FILE | --goals L:C FILE | --hover L:C FILE | --goals-structured L:C FILE [--width W] | \
    --def L:C FILE | --refs L:C FILE | --rename L:C NEW FILE | --symbols FILE | --tokens FILE | --complete L:C FILE [--top N] | --decl-status FILE | --audit FILE | --scenario FILE | --check FILE | --kernel-check FILE) \
    [--checker con-leche|leanchecker]"
@@ -109,7 +115,7 @@ def parsePos (s : String) : Option Pos := do
 partial def parseArgs (a : Args) : List String → Except String Args
   | [] => .ok a
   | "--engine" :: e :: rest =>
-    if e == "embedded" || e == "external" then parseArgs { a with engine := e } rest
+    if e == "embedded" || e == "external" || e == "supervised" then parseArgs { a with engine := e } rest
     else .error s!"unknown engine '{e}'"
   | "--timeout" :: t :: rest =>
     match t.toNat? with
@@ -329,6 +335,9 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   -- outside one, the server runs next to the file and embedded uses the sysroot
   let (eng, info) ← if a.engine == "external" then
       Ideil.Project.createExternal file (goalTimeoutMs := a.timeoutMs)
+    else if a.engine == "supervised" then
+      -- E4a: same as embedded, in a worker; the CLI's embedded engine has no `#eval` display
+      Ideil.Project.createSupervised file (goalTimeoutMs := a.timeoutMs) (interp := false)
     else
       Ideil.Project.createEmbedded file (goalTimeoutMs := a.timeoutMs)
   if a.verbose then
@@ -434,7 +443,19 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   eng.shutdown
   return 0
 
+/-- E4a: `ideil-engine --serve …`, the supervised engine's worker. Never returns: it ends
+the process (exit 0 on `shutdown`/EOF, 3 for `IDEIL_FAULT=worker-exit-on-goals`). -/
+def serve (args : List String) : IO UInt32 := do
+  match Ideil.Engine.Worker.parseArgs {} args with
+  | .error e =>
+    IO.eprintln e
+    return 1
+  | .ok wa =>
+    Ideil.Engine.Worker.serve wa (← IO.Process.getPID).toNat (fun c => IO.Process.exit c)
+    return 0
+
 def main (args : List String) : IO UInt32 := do
+  if let "--serve" :: rest := args then return ← serve rest
   match parseArgs {} args with
   | .error e =>
     IO.eprintln e

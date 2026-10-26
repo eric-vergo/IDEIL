@@ -1,0 +1,171 @@
+import Std.Sync.Mutex
+import Ideil.Engine.Embedded
+import Ideil.Engine.Protocol
+import Ideil.Rt.IO
+
+/-!
+# Engine worker (`ideil-engine --serve`, E4a)
+
+Runs today's embedded engine in its own process so that the parent (`Ideil.Engine.Supervised`)
+can reclaim its memory by killing it: imported environments are never freed in-process
+(docs/decisions/WP2-F1a-memory.md).
+
+    ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* [--skip-kernel-tc]
+                         [--interp] [--goal-timeout MS]
+
+Requests arrive on fd 0, one `ReqMsg` per line (`Ideil.Engine.Protocol`). Mutations
+(`openDoc`, `update`, `restart`) run inline on the reader thread, in order; queries run in
+dedicated tasks, so a slow `goalsAt` never blocks an `update`. Every line to fd 1 is written
+under one mutex. A poller pushes `Notify.status` and `Notify.diagnostics` when they change
+(every 50 ms; diagnostics at most 10/s while busy), and the same push runs, forced, right
+before each response: a `waitIdle` answer therefore always follows the final diagnostics.
+
+EOF on stdin (the parent died) and `shutdown` end the process with exit code 0.
+`IDEIL_FAULT=worker-exit-on-goals` exits with code 3 on the first `goalsAt` (crash test).
+Process exit and the pid come from the caller (`EngineMain`), which keeps this module free of
+the toolchain's process API (docs/PURITY.md).
+-/
+
+namespace Ideil.Engine.Worker
+
+open Ideil.Engine.Protocol Ideil.Rt.IO
+
+structure Args where
+  searchPath : Array System.FilePath := #[]
+  dynlibs : Array System.FilePath := #[]
+  srcRoots : Array System.FilePath := #[]
+  skipKernelTC : Bool := false
+  interp : Bool := false
+  goalTimeoutMs : Nat := 5000
+  deriving Inhabited
+
+def parseArgs (a : Args) : List String → Except String Args
+  | [] => .ok a
+  | "--search-path" :: p :: rest => parseArgs { a with searchPath := a.searchPath.push p } rest
+  | "--dynlib" :: p :: rest => parseArgs { a with dynlibs := a.dynlibs.push p } rest
+  | "--src-root" :: p :: rest => parseArgs { a with srcRoots := a.srcRoots.push p } rest
+  | "--skip-kernel-tc" :: rest => parseArgs { a with skipKernelTC := true } rest
+  | "--interp" :: rest => parseArgs { a with interp := true } rest
+  | "--goal-timeout" :: t :: rest =>
+    match t.toNat? with
+    | some n => parseArgs { a with goalTimeoutMs := n } rest
+    | none => .error s!"bad --goal-timeout '{t}'"
+  | x :: _ => .error s!"unexpected worker argument '{x}'"
+
+/-- The inverse of `parseArgs` (used by the parent). -/
+def Args.toList (a : Args) : Array String := Id.run do
+  let mut out := #["--serve"]
+  for p in a.searchPath do out := out ++ #["--search-path", p.toString]
+  for p in a.dynlibs do out := out ++ #["--dynlib", p.toString]
+  for p in a.srcRoots do out := out ++ #["--src-root", p.toString]
+  if a.skipKernelTC then out := out.push "--skip-kernel-tc"
+  if a.interp then out := out.push "--interp"
+  out ++ #["--goal-timeout", toString a.goalTimeoutMs]
+
+structure Out where
+  lock : Std.Mutex Unit
+  /-- Mutations applied so far (`Notify.*.seq`). -/
+  seq : IO.Ref Nat
+  sentStatus : IO.Ref (Option (Nat × EngineStatus))
+  sentDiags : IO.Ref (Option (Nat × Array Diagnostic))
+  rev : IO.Ref Nat
+  lastDiagMs : IO.Ref Nat
+  exit : UInt8 → IO Unit
+
+/-- Writes one line; a dead parent ends the worker. Call under `o.lock`. -/
+def writeMsg (o : Out) (m : Msg) : IO Unit := do
+  try (Fd.mk 1).writeAll (encodeLine m ++ "\n").toUTF8
+  catch _ => o.exit 0
+
+/-- Pushes status/diagnostics that changed since the last push. Call under `o.lock`. -/
+def pushState (o : Out) (eng : Engine) (force : Bool) : IO Unit := do
+  let s1 ← o.seq.get
+  let st ← eng.status
+  let ds ← eng.diagnostics
+  -- a mutation in between: these values may belong to either version, push next time
+  if (← o.seq.get) != s1 then return
+  if (← o.sentStatus.get) != some (s1, st) then
+    writeMsg o (.notify (.status s1 st))
+    o.sentStatus.set (some (s1, st))
+  if (← o.sentDiags.get) != some (s1, ds) then
+    let now ← IO.monoMsNow
+    if force || !st.busy || now ≥ (← o.lastDiagMs.get) + 100 then
+      let rev ← o.rev.modifyGet fun r => (r + 1, r + 1)
+      writeMsg o (.notify (.diagnostics s1 rev ds))
+      o.sentDiags.set (some (s1, ds))
+      o.lastDiagMs.set now
+
+def respond (o : Out) (eng : Engine) (id : Nat) (r : Resp) : IO Unit :=
+  o.lock.atomically (m := IO) do
+    pushState o eng true
+    writeMsg o (.resp id r)
+
+/-- Answers a query. Mutations and `shutdown` are handled in `serve`. -/
+def query (eng : Engine) : Req → IO Resp
+  | .goalsAt pos => return .goals (← eng.goalsAt pos)
+  | .waitIdle t => return .bool (← eng.waitIdle t)
+  | .hoverAt pos => return .hover (← eng.hoverAt pos)
+  | .definitionAt pos => return .locations (← eng.definitionAt pos)
+  | .completionsAt pos m r => return .completions (← eng.completionsAt pos m r)
+  | .semanticTokens => return .tokens ((← eng.semanticTokens).map WireTokens.ofTokens)
+  | .symbols => return .symbols (← eng.symbols)
+  | .referencesAt pos => return .ranges (← eng.referencesAt pos)
+  | .renameAt pos n => return .edits (← eng.renameAt pos n)
+  -- `spans` waits for E2a's `Engine.goalsStructuredAt … (spans : Bool)` parameter
+  | .goalsStructuredAt pos w _spans => return .structured (← eng.goalsStructuredAt pos w)
+  | .declStatus => return .declStatus (← eng.declStatus)
+  | r => return .error s!"not a query: {repr r}"
+
+partial def serve (a : Args) (pid : Nat) (exit : UInt8 → IO Unit) : IO Unit := do
+  let eng ← Embedded.create a.goalTimeoutMs a.skipKernelTC (searchPath := a.searchPath)
+    (dynlibs := a.dynlibs) (srcRoots := a.srcRoots)
+  Embedded.interpDisplay.set a.interp
+  let o : Out := {
+    lock := ← Std.Mutex.new ()
+    seq := ← IO.mkRef 0
+    sentStatus := ← IO.mkRef none
+    sentDiags := ← IO.mkRef none
+    rev := ← IO.mkRef 0
+    lastDiagMs := ← IO.mkRef 0
+    exit
+  }
+  let exitOnGoals := (← IO.getEnv "IDEIL_FAULT") == some "worker-exit-on-goals"
+  o.lock.atomically (m := IO) (writeMsg o (.notify (.hello pid)))
+  let _ ← IO.asTask (prio := .dedicated) do
+    repeat
+      IO.sleep 50
+      try o.lock.atomically (m := IO) (pushState o eng false)
+      catch e => IO.eprintln s!"worker: status poll: {e}"
+  let rd ← LineReader.new (Fd.mk 0)
+  let mutation (id : Nat) (k : IO Unit) : IO Unit := do
+    let r ← try k; pure Resp.unit catch e => pure (.error (toString e))
+    o.seq.modify (· + 1)
+    respond o eng id r
+  repeat
+    let some line ← rd.next | break
+    if line.trimAscii.isEmpty then continue
+    match decodeLine (α := ReqMsg) line with
+    | .error e => IO.eprintln s!"worker: bad request ({e}): {line.take 200}"
+    | .ok { id, req } =>
+      match req with
+      | .openDoc path text => mutation id (eng.openDoc path text)
+      | .update v text => mutation id (eng.update v text)
+      | .restart => mutation id eng.restart
+      | .shutdown =>
+        respond o eng id .unit
+        eng.shutdown
+        exit 0
+      | .goalsAt _ =>
+        if exitOnGoals then
+          IO.eprintln "worker: IDEIL_FAULT=worker-exit-on-goals"
+          exit 3
+        let _ ← IO.asTask (prio := .dedicated) do
+          let r ← try query eng req catch e => pure (.error (toString e))
+          respond o eng id r
+      | _ =>
+        let _ ← IO.asTask (prio := .dedicated) do
+          let r ← try query eng req catch e => pure (.error (toString e))
+          respond o eng id r
+  exit 0
+
+end Ideil.Engine.Worker
