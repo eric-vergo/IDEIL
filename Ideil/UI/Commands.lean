@@ -44,6 +44,8 @@ inductive Command where
   | gitCommit | gitStash | gitRefresh
   /-- WP3-U7: the side-by-side diff against HEAD / another file, the Comparator audit. -/
   | gitDiffHead | compareWith | comparatorAudit
+  /-- WP3-U10b: the theme editor tab; reset the theme to the shell's Dark+ (from the editor). -/
+  | openThemeEditor | resetTheme
   /-- E3: the code actions of the cursor line (Alt-Enter; GUI Ctrl-. / Cmd-.). -/
   | quickFix
 deriving Repr, BEq, Inhabited
@@ -71,6 +73,7 @@ def all : Array Command := #[
   findInFiles, replaceInFiles,  -- WP3-U5
   gitCommit, gitStash, gitRefresh,  -- WP3-U6
   gitDiffHead, compareWith, comparatorAudit,  -- WP3-U7
+  openThemeEditor, resetTheme,  -- WP3-U10b
   quickFix]  -- E3
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
@@ -162,6 +165,8 @@ def title : Command → String
   | gitDiffHead => "Git: Diff with HEAD"  -- WP3-U7
   | compareWith => "Compare: Active File with…"
   | comparatorAudit => "Comparator: Audit Challenge vs Solution"
+  | openThemeEditor => "Preferences: Color Theme Editor"  -- WP3-U10b
+  | resetTheme => "Preferences: Reset Theme"
   | quickFix => "Quick Fix…"  -- E3
 
 

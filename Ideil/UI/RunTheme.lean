@@ -47,7 +47,8 @@ def themePickItems (s : State) : Array PickItem :=
     { label := "Light+", detail := cur .light, action := .command .themeLight }] ++
   (match s.themeCustom? with
    | some sp => #[{ label := "Custom (theme.conf)", detail := cur sp, action := .command .themeCustom }]
-   | none => #[])
+   | none => #[]) ++
+  #[{ label := "Edit theme…", detail := "Color Theme Editor", action := .command .openThemeEditor }]  -- WP3-U10b
 
 def openThemePick (s : State) : State :=
   let q := ({ mode := .symbols, symbols := s.themePickItems, gui := s.isGui,

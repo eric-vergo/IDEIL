@@ -143,6 +143,13 @@ unreadable file).
   "Quick Fix…") lists them, preferred first, unavailable ones with their reason; Enter applies
   one as a single undo step. With the replace row of the find bar open, Alt-Enter still replaces
   all. The external engine has none.
+- **Theme editor (WP3-U10b).** View > Color Theme Editor (also the palette's "Preferences: Color
+  Theme Editor" and "Edit theme…" in the Color Theme list) opens a `Color Theme` tab: every slot
+  with its swatches and flags on the left, a live sample file, mini infoview and status strip on
+  the right. Enter (or a double-click / a click on a swatch) opens the colour picker: click or drag
+  on the hue strip and the saturation / lightness grid, type a hex, toggle bold / italic /
+  underline / reverse; changes apply live to every tab. `[Save]` / Ctrl-S writes
+  `~/.config/ideil/theme.conf`, `[Reset]` restores Dark+, `[Light+]` applies Light+, Esc closes.
 
 - **HiDPI.** The window is created with `FLAG_WINDOW_HIGHDPI`. The canvas, the cells and the
   mouse coordinates are in physical pixels (`GetRenderWidth/Height`); the font is loaded at

@@ -65,4 +65,18 @@ def save (sp : ThemeSpec) : IO Bool := do
     return true
   catch _ => return false
 
+/-- WP3-U10b: the theme editor's Save: `save`, or with `IDEIL_THEME=off` the default file
+`~/.config/ideil/theme.conf` (the editor always has somewhere to write). -/
+def saveHome (sp : ThemeSpec) : IO Bool := do
+  let home ← IO.getEnv "HOME"
+  let f? := match pathFor (← IO.getEnv "IDEIL_THEME") home with
+    | some f => some f
+    | none => pathFor none home
+  let some f := f? | return false
+  try
+    if let some d := f.parent then Ideil.Rt.IO.mkdirAll d
+    Ideil.Rt.IO.writeFile f sp.complete.toText
+    return true
+  catch _ => return false
+
 end Ideil.Project.ThemeFile

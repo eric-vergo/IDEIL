@@ -436,6 +436,32 @@ def run (check : Check) : IO Unit := do
   let some csh ← step (Stub.backend trC) {} { st := cs } | check "quick fix step" false ""; return
   check "E3: Ctrl-. opens the Quick Fix pick" (match csh.st.overlay with
     | some (.quickPick q) => q.title == CodeActions.pickTitle | _ => false) ""
+  -- 21. WP3-U10b: the theme editor's picker on the stub: a hand over the hue strip, a press on
+  -- hue cell 8 (120°) turns #569CD6 green (86 214 86) in the swatch run; the picker has a rounded deco box
+  let tr ← Stub.new 120 40
+  let tb := Stub.backend tr
+  let ts0 := { stateOf "theorem t : True := trivial\n" 120 40 with isGui := true }.initTheme {}
+  let ts := (Command.run .openThemeEditor ts0).1
+  let ts := (List.replicate 12 Key.down).foldl (fun s k => (updateKey s k).1) ts
+  let ts := (updateKey ts .enter).1
+  match ThemeEditor.pickerRect ts (layout ts) with
+  | none => check "theme editor: picker open (U10b)" false ""
+  | some pr0 =>
+    tr.pointerRef.set (some (pr0.x + 1 + 8, pr0.y + 1))
+    tr.events.set #[.mouse { kind := .press, button := .left, col := pr0.x + 1 + 8, row := pr0.y + 1 },
+      .mouse { kind := .release, button := .left, col := pr0.x + 1 + 8, row := pr0.y + 1 }]
+    let some tsh ← step tb {} { st := ts } | check "theme editor step" false ""; return
+    let some tsh ← step tb {} tsh | check "theme editor step 2" false ""; return
+    let log ← Stub.take tr
+    check "theme editor: pointing hand over the hue strip (U10b)" (log.contains "cursor-shape pointing-hand")
+      s!"{log.filter (·.startsWith "cursor-shape")}"
+    check "theme editor: a press on a hue cell sets the colour (U10b)"
+      ((tsh.st.themeSpec.get .tokKeyword).fg == .rgb 86 214 86) s!"{repr (tsh.st.themeSpec.get .tokKeyword)}"
+    check "theme editor: the swatch run turns green (U10b)"
+      (log.any fun l => l.startsWith "run " && (l.splitOn "■").length > 1 && (l.splitOn "fg=rgb 86 214 86 bg=rgb 86 214 86").length > 1)
+      s!"{log.filter fun l => (l.splitOn "■").length > 1}"
+    check "theme editor: rounded deco box around the picker (U10b)"
+      (log.any fun l => l.startsWith s!"deco box {pr0.x} {pr0.y} {pr0.w} {pr0.h} ") s!"{log.filter (·.startsWith "deco box")}"
   IO.FS.removeDirAll tmp
 
 end GuiFeatures
