@@ -77,6 +77,8 @@ structure State where
   stopped : IO.Ref Bool
   /-- F-2: when the last `update` was sent (cleared by a respawn): the stuck-worker rule. -/
   updateSentMs : IO.Ref (Option Nat)
+  /-- F-2: the current worker printed Lean's stack overflow (or deep recursion) report. -/
+  sawOverflow : IO.Ref Bool
 
 def isCurrent (st : State) (c : Conn) : IO Bool :=
   return (← st.conn.get).map (·.gen) == some c.gen
@@ -171,7 +173,11 @@ partial def readerLoop (st : State) (c : Conn) (rd : LineReader) (fd : Fd) : IO 
         | some code => s!" (exit code {code})"
         | none => ""
       let tail := "\n".intercalate (← st.stderrTail.get).toList
-      st.lastError.set (some s!"worker exited{code}{if tail.isEmpty then "" else ": " ++ tail}")
+      -- F-2 (QA6-215): Lean's overflow report is followed by a backtrace that fills the tail
+      if ← st.sawOverflow.get then
+        st.lastError.set (some s!"worker exited: stack overflow{code}")
+      else
+        st.lastError.set (some s!"worker exited{code}{if tail.isEmpty then "" else ": " ++ tail}")
       st.busy.set false
       st.progressLine.set none
       failPending st "worker exited"
@@ -180,7 +186,10 @@ partial def stderrLoop (st : State) (c : Conn) (rd : LineReader) (fd : Fd) : IO 
   let line? ← try rd.next catch _ => pure none
   match line? with
   | some line =>
-    if ← isCurrent st c then pushTail st line.trimAsciiEnd.copy
+    if ← isCurrent st c then
+      pushTail st line.trimAsciiEnd.copy
+      if (line.splitOn "Stack overflow").length > 1 || (line.splitOn "deep recursion was detected").length > 1 then
+        st.sawOverflow.set true
     stderrLoop st c rd fd
   | none =>
     fd.close
@@ -199,6 +208,7 @@ def spawn (st : State) : IO Unit := do
   kill st
   let gen ← st.genCounter.modifyGet fun g => (g + 1, g + 1)
   st.stderrTail.set #[]
+  st.sawOverflow.set false
   let sa : SpawnArgs := {
     cmd := st.exe
     args := st.workerArgs
@@ -463,6 +473,7 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
     rssMb := ← IO.mkRef none
     stopped := ← IO.mkRef false
     updateSentMs := ← IO.mkRef none
+    sawOverflow := ← IO.mkRef false
   }
   spawn st
   let pollMs ← envNat "IDEIL_WORKER_RSS_POLL_MS" 3000

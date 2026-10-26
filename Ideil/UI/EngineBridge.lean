@@ -1049,7 +1049,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       if auto then
         loc := { loc with armed := false, restartAt := some (now + cfg.autoRestartDelayMs) }
       let hint := if auto then " (restarting in 1 s)" else " (Ctrl-R restarts)"
-      out := { out with message := some s!"engine error: {firstLine e}{hint}" }
+      -- F-2 (QA6-215): the goals will not be updated by this engine: no `(updating…)`
+      out := { out with message := some s!"engine error: {firstLine e}{hint}", infoStale := some false }
   let mark := if err.isSome then "✗" else if busy then "⟳" else "✓"
   -- E1b: `embedded ⟳ L42` while busy with a known progress line (1-based)
   let progress? := if busy && !switching then st?.bind (·.progressLine) else none

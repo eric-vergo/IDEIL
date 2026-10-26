@@ -281,7 +281,7 @@ class CrashTest(unittest.TestCase):
         a = self.open(path, {"IDEIL_ENGINE": None, "IDEIL_EVAL_GUARD": None})
         a.send_keys("-- mine<Enter>")
         a.wait_for(r"deep\.lean\*")
-        a.wait_for(r"engine error: worker exited", timeout=60)
+        a.wait_for(r"engine error: worker exited: stack overflow", timeout=60)  # F-2 (QA6-215)
         # the bridge restarts once by itself; the replayed document overflows again
         a.wait_for(r"\| supervised ✗", timeout=60)
         time.sleep(3)
