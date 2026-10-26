@@ -100,8 +100,8 @@ def auditTests (check : Check) : IO Unit := do
   let sp0 := { (State.ofDoc sol 120 40) with engineLabel := "supervised ✓" }
   let sp := { sp0 with tree := FileTree.ofRoot "/w" "/w", scan := some #["C/Solution.lean"] }
   let (sp1, cp1) := Command.comparatorAudit.run sp
-  check "QA6-303: no Challenge.lean in the scan → no-pair message"
-    (sp1.message == "Comparator: no Challenge.lean next to Solution.lean" && sp1.comparator?.isNone && cp1.isEmpty) sp1.message
+  check "QA6-303: no Challenge.lean in the scan → no-pair message"  -- F: `checkDisk` first (QA6-502)
+    (sp1.message == "Comparator: no Challenge.lean next to Solution.lean" && sp1.comparator?.isNone && (cp1.filter (· != .checkDisk true)).isEmpty) sp1.message
   let sq := { (State.ofDoc sol 120 40) with engineLabel := "supervised ✓" }
   let (sq1, _) := Command.comparatorAudit.run sq
   -- the active Solution is asked first; then the Challenge is opened

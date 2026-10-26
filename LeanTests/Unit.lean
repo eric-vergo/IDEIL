@@ -2917,7 +2917,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   -- Git: Diff with HEAD: the HEAD text arrives as `gitShown`
   let sg := { s0 with git := { enabled := true, root? := some "/r" } }
   let (sg1, cg1) := Command.gitDiffHead.run sg
-  check r "U7: gitDiffHead asks for HEAD" (cg1 == #[.io (.gitShow "/r" "/r/a.lean")])
+  check r "U7: gitDiffHead asks for HEAD" (cg1 == #[.checkDisk true, .io (.gitShow "/r" "/r/a.lean")])  -- F: re-read first (QA6-502)
   let (sg2, _) := sg1.update (.app (.gitShown "/r/a.lean" (some "def a := 1\ndef b := 0\ndef c := 3\n")))
   check r s!"U7: gitShown opens the diff {sg2.cur.tabName}" (sg2.cur.kind.isDiff && sg2.cur.tabName == "a.lean ⇄ HEAD" &&
     ((sg2.cur.kind.diff?.map (·.changedRows)).getD 0) == 1)

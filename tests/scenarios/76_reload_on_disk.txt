@@ -1,0 +1,27 @@
+# F (QA6-502): an open, unmodified tab picks up a change on disk (tab switch / F5 / the 2 s
+# poll); a modified tab gets the notice once and File: Revert File reloads it.
+timeout 15
+write $TMP/ext.lean def original := 1\n
+write $TMP/other.lean def other := 2\n
+open $TMP/ext.lean $TMP/other.lean 100x30
+expect def original := 1
+# change ext.lean on disk from outside, switch tabs and back
+run sleep 1.1 && printf 'def externalEdit := 42\n' > ext.lean
+key C-PgDn
+expect def other := 2
+key C-PgUp
+expect def externalEdit := 42
+expect Reloaded from disk: ext\.lean
+# a modified tab is not overwritten: the notice (on F5), then Revert File
+key End
+type  -- mine
+expect ext\.lean\*
+run sleep 1.1 && printf 'def second := 3\n' > ext.lean
+key F5
+expect file changed on disk \(Revert File to reload\)
+expect def externalEdit := 42 -- mine
+key C-p
+type >Revert File
+key Enter
+expect def second := 3
+expect_not ext\.lean\*

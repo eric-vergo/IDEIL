@@ -105,6 +105,10 @@ inductive Cmd where
   | openFile (path : System.FilePath) (readOnly : Bool := false) (goto : Option Pos := none)
   /-- The active tab changed (switch, close, open): the engine follows. -/
   | docSwitched
+  /-- F (QA6-502): compare the open documents with the files on disk (`all`: every tab, else
+  the active one): an unmodified tab whose file changed is reloaded, a modified one gets the
+  notice once. `force`: reload the active tab even when modified (Revert File). -/
+  | checkDisk (all : Bool := false) (force : Bool := false)
 deriving Repr, BEq, Inhabited
 
 inductive Mode where
@@ -354,6 +358,8 @@ structure EditorDoc where
   /-- The `editGen` the cached `symbols` were answered for. -/
   symbolsGot : Option Nat := none
   -- WP3-U8 end
+  /-- F (QA6-502): the disk mtime the "changed on disk" notice was shown for (once each). -/
+  diskNoticed : Option (Nat × Nat) := none
 deriving Inhabited
 
 structure State where

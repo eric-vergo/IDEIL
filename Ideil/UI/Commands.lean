@@ -48,6 +48,8 @@ inductive Command where
   | openThemeEditor | resetTheme
   /-- E3: the code actions of the cursor line (Alt-Enter; GUI Ctrl-. / Cmd-.). -/
   | quickFix
+  /-- F (QA6-502): reload the active file from disk, dropping its changes. -/
+  | revertFile
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -74,7 +76,8 @@ def all : Array Command := #[
   gitCommit, gitStash, gitRefresh,  -- WP3-U6
   gitDiffHead, compareWith, comparatorAudit,  -- WP3-U7
   openThemeEditor, resetTheme,  -- WP3-U10b
-  quickFix]  -- E3
+  quickFix,  -- E3
+  revertFile]  -- F (QA6-502)
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -168,6 +171,7 @@ def title : Command → String
   | openThemeEditor => "Preferences: Color Theme Editor"  -- WP3-U10b
   | resetTheme => "Preferences: Reset Theme"
   | quickFix => "Quick Fix…"  -- E3
+  | revertFile => "File: Revert File"  -- F (QA6-502)
 
 
 /-- The message of a command that has no implementation yet (later packages add them). -/

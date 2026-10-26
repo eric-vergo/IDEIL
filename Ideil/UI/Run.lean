@@ -13,6 +13,7 @@ import Ideil.UI.RunGit
 import Ideil.UI.RunDiff
 import Ideil.UI.ThemeEditor
 import Ideil.UI.RunChrome
+import Ideil.UI.RunDisk
 
 /-!
 # `Command.run` (WP2-P1)
@@ -49,12 +50,15 @@ def handlers : List CommandHandler := [
   RunSearch.handle,  -- WP3-U5: find / replace in files
   RunDiff.handle,  -- WP3-U7: diff with HEAD / another file, Comparator audit
   RunCodeActions.handle,  -- E3: Quick Fix… (Alt-Enter; GUI Ctrl-. / Cmd-.)
+  RunDisk.handle,  -- F (QA6-502): File: Revert File
   RunCore.handle]
 
 /-- Run command `c`. -/
 def run (c : Command) (s : State) : State × Array Cmd :=
   match handlers.findSome? (· c s) with
-  | some r => r
+  | some (s, cs) =>
+    -- F (QA6-502): F5, a diff or an audit first re-reads the tabs whose file changed on disk
+    if RunDisk.wantsCheck c then (s, #[Cmd.checkDisk true] ++ cs) else (s, cs)
   | none => ({ s with message := c.notAvailable }, #[])
 
 /-- Whether some handler implements `c` in state `s` (the palette could dim the others). -/

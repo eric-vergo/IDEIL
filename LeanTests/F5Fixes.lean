@@ -64,6 +64,28 @@ def run (check : Check) : IO Unit := do
   let gl (f : KernelFacts) := (Chrome.declGlyph { todo with kernel := kernelStateOf f 9 9 todo.constants }).map (·.1)
   check "declined check: sorry theorem keeps `?` (QA6-505)" (gl fd == some "?") s!"{gl fd}"
   check "rejected check: the named theorem is `✗` (QA6-505)" (gl fr == some "✗") s!"{gl fr}"
+  -- QA6-502: the reload rule (pure part)
+  let clean : EditorDoc := { buf := Buffer.ofString "a\nb\nc", doc := { path := "/w/x.lean", existed := true, mtime := some (10, 5) } }
+  let dirty := { clean with doc := { clean.doc with dirty := true } }
+  check "disk: same mtime keeps (QA6-502)" (RunDisk.decide clean (some (10, 5)) == .keep) ""
+  check "disk: clean tab, new mtime reloads (QA6-502)" (RunDisk.decide clean (some (11, 0)) == .reload) ""
+  check "disk: modified tab gets the notice, once (QA6-502)"
+    (RunDisk.decide dirty (some (11, 0)) == .notice &&
+     RunDisk.decide { dirty with diskNoticed := some (11, 0) } (some (11, 0)) == .keep) ""
+  check "disk: Revert File reloads a modified tab (QA6-502)" (RunDisk.decide dirty (some (10, 5)) (force := true) == .reload) ""
+  check "disk: deleted file / diff tab / never-saved file keep (QA6-502)"
+    (RunDisk.decide clean none == .keep &&
+     RunDisk.decide { clean with kind := .themeEditor } (some (11, 0)) == .keep &&
+     RunDisk.decide { clean with doc := { clean.doc with existed := false } } (some (11, 0)) == .keep) ""
+  let moved := { clean with buf := clean.buf.setCursor ⟨2, 1⟩, scrollLine := 2 }
+  let r := RunDisk.reloadDoc moved { path := "/w/x.lean", existed := true, mtime := some (11, 0) } (Buffer.ofString "new\nlonger line")
+  check "disk: reload keeps the cursor where the new text allows, drops dirty (QA6-502)"
+    (r.buf.lines == #["new", "longer line"] && r.buf.cur == ⟨1, 1⟩ && !r.doc.dirty && r.scrollLine == 1 &&
+     r.doc.mtime == some (11, 0)) s!"{repr r.buf.cur} {r.scrollLine}"
+  let (_, rc) := Command.run .comparatorAudit (State.ofDoc clean 100 30)
+  let (_, fc) := Command.run .refreshTree (State.ofDoc clean 100 30)
+  check "disk: audit and F5 re-read the tabs first (QA6-502)"
+    (rc[0]? == some (.checkDisk true) && fc[0]? == some (.checkDisk true)) s!"{repr rc} {repr fc}"
   -- QA6-506: the test executables never touch the user's ~/.config/ideil (main sets the flags)
   let rf ← Ideil.Project.Tree.recentFile
   let tf ← Ideil.Project.ThemeFile.path

@@ -137,6 +137,10 @@ structure Shell where
   wakeFds : Array Ideil.Rt.IO.Fd := #[]
   /-- WP3-T3: the terminal panel's shell, while it runs. -/
   term? : Option TermConn := none
+  /-- F (QA6-502): when the active tab was last compared with the disk (ms), and which tab
+  (index, path) that was. -/
+  diskCheckAt : Nat := 0
+  diskCheckFor : Nat × String := (0, "")
 
 /-- `w` columns at `fromPx` points, in columns at `toPx` (same pixel width, rounded). -/
 def scaleCols (w fromPx toPx : Nat) : Nat := (2 * w * fromPx + toPx) / (2 * max toPx 1)
@@ -274,6 +278,42 @@ def drainTerminal (sh : Shell) (termReadMs : Nat := 8) : IO (Shell × Array Even
     if let some (id, code) := r then evs := evs.push (.app (.ptyExited id code))
   return (sh, evs)
 
+/-- F (QA6-502): compare the open tabs (`all`) or the active one with their files on disk
+(`RunDisk.decide`): reload unmodified tabs whose file changed, show the notice once for a
+modified one; `force` reloads the active tab even when modified (Revert File). A reloaded
+active tab is sent to the engine at once (so an audit that follows sees the new text). -/
+def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
+  let mut st := sh.st
+  let mut changedActive := false
+  let mut notices : Array String := #[]
+  let mut reloaded : Array String := #[]
+  for i in [0:st.docs.size] do
+    unless all || i == st.active do continue
+    let d := st.docs[i]!
+    let now ← try Document.mtimeOf d.doc.path catch _ => pure none
+    match RunDisk.decide d now (force && i == st.active) with
+    | .keep => pure ()
+    | .notice =>
+      notices := notices.push (RunDisk.noticeText d)
+      st := { st with docs := st.docs.set! i { d with diskNoticed := now } }
+    | .reload =>
+      try
+        let (doc, buf) ← Document.load d.doc.path
+        if doc.loadError.isNone then
+          st := { st with docs := st.docs.set! i (RunDisk.reloadDoc d doc buf) }
+          reloaded := reloaded.push d.tabName
+          if i == st.active then changedActive := true
+      catch _ => pure ()
+  if !reloaded.isEmpty then
+    st := { (st.setGit fun g => { g with want := true }) with
+      message := s!"Reloaded from disk: {", ".intercalate reloaded.toList}" }
+  if let some n := notices.back? then st := { st with message := n }
+  let now ← IO.monoMsNow
+  let sh := { sh with st, needFrame := sh.needFrame || !reloaded.isEmpty || !notices.isEmpty,
+                      diskCheckAt := now, diskCheckFor := (st.active, st.doc.path.toString) }
+  if changedActive then hooks.onDocChanged sh.st
+  return sh
+
 /-- Run one command, except `requestPaste` (see `runCmds`). -/
 private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO Shell := do
   let mut sh := sh
@@ -340,6 +380,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     hooks.onDocSwitched sh.st
     if sh.st.title != before then pf.setTitle sh.st.title
   | .docSwitched => hooks.onDocSwitched sh.st
+  | .checkDisk all force => sh ← checkDisk hooks sh all force
   | .quit => sh := { sh with quit := true }
   | .redraw => sh := { sh with prev := none }
   | .docChanged => sh := { sh with changed := true }
@@ -503,6 +544,8 @@ def applyEvents (hooks : Hooks) (pf : Platform) (sh : Shell) (evs : Array Event)
     let (st, cmds) := update sh.st e
     sh ← runCmds hooks pf { sh with st } cmds
     if sh.quit then break
+    -- F (QA6-502): the window came back to the front: every tab is compared with the disk
+    if e matches .focus true then sh ← checkDisk hooks sh true false
   return sh
 
 /-- After a tick's events: tell the engine about an edit (and refresh the crash-recovery
@@ -520,6 +563,9 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
     sh := { sh with changed := false }
   let now ← IO.monoMsNow
   sh ← syncRecovery sh now
+  -- F (QA6-502): the active tab changed, or `RunDisk.pollMs` passed: compare it with the disk
+  if sh.diskCheckFor != (sh.st.active, sh.st.doc.path.toString) || now ≥ sh.diskCheckAt + RunDisk.pollMs then
+    sh ← checkDisk hooks sh false false
   if pollMs == 0 || now ≥ sh.lastPoll + pollMs then
     sh := { sh with lastPoll := now }
     for u in ← hooks.poll sh.st do
