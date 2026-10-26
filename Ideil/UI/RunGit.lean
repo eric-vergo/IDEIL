@@ -1,0 +1,140 @@
+import Ideil.UI.RunCore
+import Ideil.UI.RunTree
+
+/-!
+# Git marks: the reducer (WP3-U6)
+
+`gitKick` runs after every event (`State.update`, next to `treeKick`). It sends
+`AppJob.gitStatus` when a status is wanted (first frame, save / save all, the window regaining
+the focus, F5 / "Sidebar: Refresh", "Git: Refresh", after a commit or stash) and none is in
+flight; a status wanted while one is in flight is asked once more when it answers, so bursts
+coalesce. Typing never wants one. Once the status is known it asks for the active document's
+`git diff -U0 HEAD` when the file is modified / added / renamed and its hunks are not cached
+(a tab switch thus diffs the new tab once); other files get empty hunks without a job.
+`gitMsg` takes the answers (stale ids dropped). Commands: `gitCommit` (a prompt for the message,
+then `git commit -am`), `gitStash`, `gitRefresh`. See docs/decisions/WP3-U6-git.md.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core Ideil.Term
+
+namespace State
+
+def setGit (s : State) (f : GitState → GitState) : State := { s with git := f s.git }
+
+/-- Ask for a new status (sent by the next `gitKick`). -/
+def gitWant (s : State) : State := s.setGit fun g => { g with want := true }
+
+/-- The documents' hunks after a status: files git has a diff for are asked again (`none`), the
+others have none. -/
+def gitResetHunks (s : State) : State :=
+  { s with docs := s.docs.map fun d =>
+      let m := s.git.markOf (s.absPath d.doc.path)
+      { d with gitHunks := if m.any (·.diffable) then none else some #[] } }
+
+/-- The status / diff jobs this state asks for; run after every event. -/
+def gitKick (s : State) (e : Event) (cmds : Array Cmd) : State × Array Cmd := Id.run do
+  if !s.git.enabled || s.tree.root.toString.isEmpty then return (s, #[])
+  let mut s := s
+  if cmds.any (fun | .save | .saveAll => true | _ => false) || e matches .focus true then
+    s := s.gitWant
+  let mut out : Array Cmd := #[]
+  if s.git.want then
+    match s.git.pending with
+    | some _ => s := s.setGit fun g => { g with want := false, again := true }
+    | none =>
+      let id := s.git.nextId
+      s := s.setGit fun g => { g with want := false, pending := some id, nextId := id + 1 }
+      out := out.push (.io (.gitStatus id s.tree.root))
+  -- the active document's hunks, once the status is known
+  if s.git.pending.isNone && s.git.diffPending.isNone && s.cur.gitHunks.isNone then
+    match s.git.root? with
+    | none => pure ()
+    | some root =>
+      let p := s.absPath s.doc.path
+      if (s.git.markOf p).any (·.diffable) then
+        let id := s.git.nextId
+        s := s.setGit fun g => { g with nextId := id + 1, diffPending := some (id, p) }
+        out := out.push (.io (.gitDiff id root p))
+      else s := s.modifyDoc fun d => { d with gitHunks := some #[] }
+  return (s, out)
+
+/-- The first non-blank line of a command's output. -/
+def firstLine (out : String) : String :=
+  ((out.splitOn "\n").find? (!·.trimAscii.isEmpty)).getD "" |>.trimAscii.toString
+
+/-- The git jobs' answers; `none` for other messages. -/
+def gitMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
+  match m with
+  | .gitStatus id ans =>
+    if s.git.pending != some id then some (s, #[]) else
+    let g := s.git
+    let g := { g with pending := none, diffPending := none, want := g.again, again := false }
+    if ans.missing then
+      -- no git on this machine: off for the session, quietly
+      some ({ s with git := { g with enabled := false, root? := none, branch := "", marks := #[], dirs := #[] } }, #[])
+    else if !ans.ok then
+      some ({ s with git := { g with root? := none, branch := "", marks := #[], dirs := #[] } }, #[])
+    else
+      let root := s.tree.root
+      let g := { g with root? := some root, branch := ans.branch, marks := ans.entries,
+                        dirs := Git.dirsOf root (ans.entries.map (·.1)) }
+      some ({ s with git := g }.gitResetHunks, #[])
+  | .gitDiff id p hunks =>
+    if (s.git.diffPending.map (·.1)) != some id then some (s, #[]) else
+    let s := s.setGit fun g => { g with diffPending := none }
+    let docs := s.docs.map fun d => if s.absPath d.doc.path == p then { d with gitHunks := some hunks } else d
+    some ({ s with docs }, #[])
+  | .gitDone what code out =>
+    let line := firstLine out
+    let msg := if code == 0 then
+        (if what == "commit" then s!"Committed: {line}" else s!"Git {what}: {line}")
+      else s!"Git {what} failed: {line}"
+    some ({ s.gitWant with message := msg }, #[])
+  | _ => none
+
+def gitCommitPrompt : String := "Commit message (Enter commits all tracked changes, Esc cancels)"
+
+/-- `git` is on and the tree root is a repository; else the message why not. -/
+def gitRoot? (s : State) : Except String System.FilePath :=
+  if !s.git.enabled then .error "Git is off (IDEIL_GIT=off, or git was not found)"
+  else match s.git.root? with
+    | some r => .ok r
+    | none => .error "Not a git repository"
+
+/-- "Git: Commit…": ask for the message, then `git commit -am`. -/
+def gitCommitCmd (s : State) : State × Array Cmd :=
+  match s.gitRoot? with
+  | .error e => ({ s with message := e, pickAccepted? := none }, #[])
+  | .ok root =>
+    match s.pickAccepted? with
+    | some msg =>
+      let s := { s with pickAccepted? := none }
+      if msg.trimAscii.isEmpty then ({ s with message := "Commit cancelled: empty message" }, #[]) else
+      let note := if s.anyDirty then " (unsaved changes are not included)" else ""
+      ({ s with message := s!"Committing…{note}" }, #[.io (.gitRun root #["commit", "-q", "-am", msg] "commit")])
+    | none => (s.openQuickPick (.input gitCommitPrompt fun _ => some .gitCommit), #[])
+
+end State
+
+namespace RunGit
+
+/-- WP3-U6's commands (and F5's refresh); `none` for the rest. -/
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c with
+  | .gitCommit => some s.gitCommitCmd
+  | .gitStash =>
+    some <| match s.gitRoot? with
+      | .error e => ({ s with message := e }, #[])
+      | .ok root => ({ s with message := "Stashing…" }, #[.io (.gitRun root #["stash"] "stash")])
+  | .gitRefresh =>
+    some <| match s.gitRoot? with
+      | .error e => if s.git.enabled then (s.gitWant, #[]) else ({ s with message := e }, #[])
+      | .ok _ => ({ s.gitWant with message := "Git refreshed" }, #[])
+  | .refreshTree => some (let (s, c) := s.refreshTree; (s.gitWant, c))  -- F5 refreshes git too
+  | _ => none
+
+end RunGit
+
+end Ideil.UI

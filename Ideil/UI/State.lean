@@ -62,6 +62,14 @@ inductive AppJob where
   /-- WP3-U5: replace the hits (files not open in a tab) by `r` on disk
   (answer: `AppMsg.replacedOnDisk id`). -/
   | replaceInFiles (id : Nat) (edits : Array SearchHit) (r : String)
+  /-- WP3-U6: `git status` in `root` (answer: `AppMsg.gitStatus id`). -/
+  | gitStatus (id : Nat) (root : System.FilePath)
+  /-- WP3-U6: `git diff -U0 HEAD -- path` (answer: `AppMsg.gitDiff id path`). -/
+  | gitDiff (id : Nat) (root path : System.FilePath)
+  /-- WP3-U6 (for U7): `git show HEAD:path` (answer: `AppMsg.gitShown path`). -/
+  | gitShow (root path : System.FilePath)
+  /-- WP3-U6: `git <args>` in `root` for `what` (answer: `AppMsg.gitDone what`). -/
+  | gitRun (root : System.FilePath) (args : Array String) (what : String)
 deriving Repr, BEq, Inhabited
 
 /-- What the reducer asks the IO shell to do. -/
@@ -265,6 +273,9 @@ structure EditorDoc where
   /-- F1b (QA5-07): the buffer lines as last loaded or saved, recorded by the first edit (or
   undo) after a clean state; an edit, undo or redo that comes back to them clears `dirty`. -/
   savedLines : Option (Array String) := none
+  /-- WP3-U6: `git diff -U0 HEAD` hunks of the file as last saved (`none`: not known yet; stale
+  while the buffer is dirty, recomputed after a save). -/
+  gitHunks : Option (Array Hunk) := none
 deriving Inhabited
 
 structure State where
@@ -376,6 +387,8 @@ structure State where
   /-- WP3-U4: the error lens (first line of a line's most severe diagnostic after its text);
   `IDEIL_ERROR_LENS=off` starts with it off, "View: Toggle Error Lens" flips it. -/
   errorLens : Bool := true
+  /-- WP3-U6: git marks (`Ideil/UI/Git.lean`, reducer `RunGit.lean`). -/
+  git : GitState := {}
 deriving Inhabited
 
 namespace State

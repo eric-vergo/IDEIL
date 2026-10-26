@@ -12,6 +12,7 @@ import Ideil.Term.Encode
 import Ideil.Rt.Pty
 import Ideil.Project.ThemeFile
 import Ideil.Project.Search
+import Ideil.Project.Git
 
 /-! Reducer, decoder and view unit tests. Run: `lake exe ideil-test`. -/
 
@@ -2085,6 +2086,8 @@ def themeDiff (a b : Theme) : List String :=
     kinds.map (fun k => (s!"token {repr k}", a.token k, b.token k)) ++
     sevs.map (fun v => (s!"diag {repr v}", a.diag v, b.diag v)) ++
     [("progress", a.progress, b.progress)] ++  -- WP3-U4
+    [("gitAdded", a.gitAdded, b.gitAdded), ("gitModified", a.gitModified, b.gitModified),  -- WP3-U6
+     ("gitDeleted", a.gitDeleted, b.gitDeleted)] ++
     sevs.map (fun v => (s!"lens {repr v}", a.lens v, b.lens v))
   let co : List (String × Color × Color) := [
     ("currentLineBg", a.currentLineBg, b.currentLineBg), ("trailingWsBg", a.trailingWsBg, b.trailingWsBg),
@@ -2457,6 +2460,132 @@ def run (r : IO.Ref Result) : IO Unit := do
   try Ideil.Rt.IO.removeAll root catch _ => pure ()
 
 end SearchT
+
+/-! WP3-U6: git marks (parsers, gutter, tree suffix, status bar, the reducer's jobs). -/
+namespace GitT
+
+private def statusJobs (cs : Array Cmd) : Array Cmd := cs.filter fun | .io (.gitStatus ..) => true | _ => false
+private def diffJobs (cs : Array Cmd) : Array Cmd := cs.filter fun | .io (.gitDiff ..) => true | _ => false
+
+def run (r : IO.Ref Result) : IO Unit := do
+  -- parseStatus: branch header, modified, renamed (`-z` double entry), untracked dir, conflict
+  let out := "## main...origin/main [ahead 1]\x00 M a.lean\x00R  new.lean\x00old.lean\x00?? u.lean\x00?? dir/\x00UU c.lean\x00A  n.lean\x00 D gone.lean\x00!! ign\x00"
+  let (b, es) := Git.parseStatus out
+  check r s!"U6: parseStatus branch {repr b}" (b == some "main")
+  check r s!"U6: parseStatus entries {repr es}" (es == #[("a.lean", .modified), ("new.lean", .renamed),
+    ("u.lean", .untracked), ("dir", .untracked), ("c.lean", .conflict), ("n.lean", .added), ("gone.lean", .deleted)])
+  check r "U6: parseStatus no upstream" ((Git.parseStatus "## master\x00").1 == some "master")
+  check r "U6: parseStatus detached -> none" ((Git.parseStatus "## HEAD (no branch)\x00 M a\x00").1 == none)
+  check r "U6: parseStatus no commits yet" ((Git.parseStatus "## No commits yet on main\x00?? a\x00") == (some "main", #[("a", .untracked)]))
+  check r "U6: parseStatus empty" (Git.parseStatus "" == (none, #[]))
+  check r "U6: glyphs" ([GitMark.modified, .added, .untracked, .deleted, .renamed, .conflict].map (·.glyph) == ['M', 'A', '?', 'D', 'R', '!'])
+  -- parseHunks
+  let diff := "diff --git a/a b/a\nindex 1..2 100644\n--- a/a\n+++ b/a\n@@ -2 +2 @@ x\n-b\n+B\n@@ -4,1 +3,0 @@\n-d\n@@ -9,0 +9,2 @@ y\n+n\n+m\n"
+  let hs := Git.parseHunks diff
+  check r s!"U6: parseHunks {repr hs}" (hs == #[{ newStart := 2, newCount := 1, oldCount := 1 },
+    { newStart := 3, newCount := 0, oldCount := 1 }, { newStart := 9, newCount := 2, oldCount := 0 }])
+  check r "U6: parseHunks none" (Git.parseHunks "" == #[])
+  -- gutterMark (0-based lines)
+  check r "U6: gutterMark modified" (Git.gutterMark hs 1 == some .modified && Git.gutterMark hs 0 == none)
+  check r "U6: gutterMark deleted on the line below the gap" (Git.gutterMark hs 3 == some .deleted && Git.gutterMark hs 2 == none)
+  check r "U6: gutterMark added" (Git.gutterMark hs 8 == some .added && Git.gutterMark hs 9 == some .added &&
+    Git.gutterMark hs 10 == none)
+  check r "U6: gutterMark deletion at the end -> last line" (Git.gutterMark #[{ newStart := 5, newCount := 0, oldCount := 2 }] 4 (lines := 5) == some .deleted)
+  check r "U6: relTo" (Git.relTo "/r" "/r/a/b.lean" == some "a/b.lean" && Git.relTo "/r" "/rx/a" == none)
+  check r "U6: dirsOf" (Git.dirsOf "/r" #["/r/a/b/c.lean", "/r/d.lean"] == #[("/r/a" : System.FilePath), "/r/a/b"])
+  -- status bar: ` | ⑂ main` only when everything fits (dropped first)
+  let sb : State := { (State.ofDoc { doc := { path := "a.lean" } } 80 24) with git := { branch := "main" } }
+  check r s!"U6: status shows the branch at 80 cols: {statusText sb}" ((statusText sb).endsWith "| check: - | ⑂ main")
+  let sl : State := { sb with docs := #[{ doc := { path := "/some/very/long/directory/name/for/the/file.lean" } }] }
+  check r s!"U6: status drops the branch first: {statusText sl}" (((statusText sl).splitOn "⑂").length == 1 &&
+    (statusText sl).endsWith "check: -")
+  check r "U6: no branch, no mark" (((statusText { sb with git := {} }).splitOn "⑂").length == 1)
+  -- tree suffix: ` M` in the mark's style before `●`; a directory with marks below gets ` •`
+  let (tr, _) := (FileTree.ofRoot "/r" "/r").setChildren "/r" #[("a.lean", false), ("b.lean", false), ("d", true)]
+  let gitOf := fun (p : System.FilePath) => if p == "/r/a.lean" then some ('M', Theme.dark.gitModified) else none
+  let scrT := FileTree.draw (Screen.blank 20 5) tr Theme.dark ⟨0, 0, 20, 5⟩ #["/r/a.lean"] none false '│' gitOf (· == "/r/d")
+  check r s!"U6: tree suffix {scrT.rowText 2}|{scrT.rowText 3}|{repr (scrT.get 2 12).style}|{repr (scrT.get 1 8)}" ((scrT.rowText 2).startsWith "     a.lean M ●  " &&
+    (scrT.get 2 12).style.fg == Theme.dark.gitModified.fg && (scrT.get 2 14).style.fg != Theme.dark.gitModified.fg &&
+    (scrT.rowText 3).startsWith "     b.lean  " && ((scrT.rowText 3).splitOn "M").length == 1 && (scrT.rowText 1).startsWith "   ▸ d •" &&
+    (scrT.get 1 7).style == Theme.dark.dim)
+  -- gutter priority: diagnostic > progress > git
+  let lines := #["l0", "l1", "l2", "l3", "l4"]
+  let dE : Diag := { start := ⟨0, 0⟩, stop := ⟨0, 1⟩, severity := .error, message := "bad" }
+  let gd : EditorDoc := { docOf "a.lean" ("\n".intercalate lines.toList ++ "\n") with
+    gitHunks := some #[{ newStart := 1, newCount := 3, oldCount := 3 }, { newStart := 4, newCount := 0, oldCount := 1 }] }
+  let s0 := (State.ofDoc gd 80 24).setDiagnostics #[dE]
+  let s0 := s0.applyEngineUpdate { path := some "a.lean", progressLine := some (some 1) }
+  let l0 := layout s0
+  let mk := l0.gutter.x + l0.gutter.w - 1
+  let f0 := render s0 80 24
+  check r "U6: diagnostic beats git, progress beats git" ((f0.get 0 mk).ch == 'E' && (f0.get 1 mk).ch == '▎' &&
+    (f0.get 1 mk).style == s0.theme.progress && (f0.get 2 mk).style == s0.theme.progress)
+  let f1 := render (s0.applyEngineUpdate { path := some "a.lean", progressLine := some none }) 80 24
+  check r "U6: git ▎ modified, ▔ deleted, nothing else" ((f1.get 1 mk).ch == '▎' && (f1.get 1 mk).style == Theme.dark.gitModified &&
+    (f1.get 2 mk).ch == '▎' && (f1.get 3 mk).ch == ' ' && (f1.get 4 mk).ch == '▔' &&
+    (f1.get 4 mk).style == Theme.dark.gitDeleted && (f1.get 4 (mk - 1)).ch == ' ')
+  check r "U6: theme git colours" (Theme.dark16.gitAdded.fg == .std 2 && (Theme.ofSpec .light {}).gitDeleted.fg != .default)
+  -- the reducer: first frame asks for a status; stale ids dropped; diff for a modified active doc
+  let sg : State := { (State.ofDoc { doc := { path := "/r/a.lean" } } 80 24) with
+    tree := FileTree.ofRoot "/r" "/r", git := { enabled := true } }
+  let (s1, c1) := update sg (.tick 1)
+  check r s!"U6: first frame asks for a status {repr (statusJobs c1)}" (statusJobs c1 == #[.io (.gitStatus 1 "/r")])
+  let (s1b, c1b) := update s1 (.tick 2)
+  check r "U6: no second status while one is pending" ((statusJobs c1b).isEmpty)
+  let (s1c, c1c) := update s1b (.key (.char 'x') {})
+  check r "U6: typing never asks git" ((statusJobs c1c).isEmpty && (diffJobs c1c).isEmpty)
+  let ans : GitAnswer := { ok := true, branch := "main", entries := #[("/r/a.lean", .modified), ("/r/u.lean", .untracked)] }
+  let (s2, _) := update s1c (.app (.gitStatus 7 ans))
+  check r "U6: stale status id dropped" (s2.git.branch == "" && s2.git.pending == some 1)
+  let (s3, c3) := update s2 (.app (.gitStatus 1 ans))
+  check r s!"U6: status applied, diff asked {repr (diffJobs c3)}" (s3.git.branch == "main" && s3.git.root? == some "/r" &&
+    diffJobs c3 == #[.io (.gitDiff 2 "/r" "/r/a.lean")])
+  let (s4, _) := update s3 (.app (.gitDiff 1 "/r/a.lean" #[{ newStart := 1, newCount := 1, oldCount := 1 }]))
+  check r "U6: stale diff id dropped" (s4.cur.gitHunks.isNone)
+  let (s5, c5) := update s4 (.app (.gitDiff 2 "/r/a.lean" #[{ newStart := 1, newCount := 1, oldCount := 1 }]))
+  check r "U6: diff applied, not asked again" (s5.cur.gitHunks.map (·.size) == some 1 && (diffJobs c5).isEmpty)
+  let (_, c6) := update s5 (.focus true)
+  check r "U6: focus in asks for a status" (statusJobs c6 == #[.io (.gitStatus 3 "/r")])
+  let (_, c7) := update s5 (.key (.fn 5) {})
+  check r "U6: F5 asks for a status" ((statusJobs c7).size == 1)
+  let (_, c8) := update s5 (.app (.gitDone "commit" 0 "[main 1234567] second\n"))
+  check r "U6: after a commit a status" ((statusJobs c8).size == 1)
+  check r "U6: commit message" ((update s5 (.app (.gitDone "commit" 0 "[main 1234567] second\n"))).1.message == "Committed: [main 1234567] second")
+  -- commit prompt then the job
+  let (sp, _) := Command.run .gitCommit s5
+  check r "U6: commit asks for the message" (match sp.overlay with
+    | some (.quickPick q) => q.title == State.gitCommitPrompt | _ => false)
+  let (_, cc) := Command.run .gitCommit { s5 with pickAccepted? := some "msg" }
+  check r "U6: commit -am" (cc == #[.io (.gitRun "/r" #["commit", "-q", "-am", "msg"] "commit")])
+  check r "U6: palette titles" (Command.all.contains .gitCommit && Command.gitCommit.title == "Git: Commit…" &&
+    Command.gitStash.title == "Git: Stash" && Command.gitRefresh.title == "Git: Refresh")
+  -- missing git: off for the session, quietly; IDEIL_GIT=off: no jobs at all
+  let (sm, _) := update s1 (.app (.gitStatus 1 { missing := true }))
+  check r "U6: git missing -> disabled, no message" (!sm.git.enabled && sm.message.isEmpty && (statusJobs (update sm (.focus true)).2).isEmpty)
+  let (_, coff) := update { sg with git := {} } (.tick 1)
+  check r "U6: disabled (IDEIL_GIT=off) -> no git jobs" ((statusJobs coff).isEmpty)
+  check r "U6: refresh while off says why" ((Command.run .gitRefresh { sg with git := {} }).1.message.startsWith "Git is off")
+  -- IO: a real repository (skipped when git is not installed)
+  let tmp ← IO.FS.createTempDir
+  let ok ← Ideil.Project.Git.git tmp #["init", "-q"]
+  if ok.any (·.exitCode == 0) then
+    Ideil.Rt.IO.writeFile (tmp / "a.lean") "a\nb\nc\n"
+    discard <| Ideil.Project.Git.git tmp #["add", "-A"]
+    discard <| Ideil.Project.Git.git tmp #["-c", "user.email=a@b", "-c", "user.name=t", "commit", "-q", "-m", "i"]
+    Ideil.Rt.IO.writeFile (tmp / "a.lean") "a\nB\nc\n"
+    Ideil.Rt.IO.writeFile (tmp / "u.lean") "u\n"
+    let st ← Ideil.Project.Git.status tmp
+    check r s!"U6: status on a temp repo {repr st}" (match st with
+      | some (_, es) => es.contains (tmp / "a.lean", .modified) && es.contains (tmp / "u.lean", .untracked)
+      | none => false)
+    let d ← Ideil.Project.Git.diffU0 tmp (tmp / "a.lean")
+    check r s!"U6: diffU0 on a temp repo {repr d}" (d == some #[{ newStart := 2, newCount := 1, oldCount := 1 }])
+    let sh ← Ideil.Project.Git.«show» tmp (tmp / "a.lean")
+    check r "U6: show HEAD" (sh == some "a\nb\nc\n")
+  let nr ← Ideil.Project.Git.status (← IO.FS.createTempDir)
+  check r "U6: not a repository -> none" (nr.isNone)
+
+end GitT
 
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
@@ -2849,6 +2978,7 @@ def main : IO UInt32 := do
   r.modify fun x => { x with passed := x.passed + tp, failed := x.failed + tf }
   TermT.run r  -- WP3-T3
   SearchT.run r  -- WP3-U5
+  GitT.run r  -- WP3-U6
 
   -- P3: highlighting and decorations
   let hr ← IO.mkRef ((0, 0) : Nat × Nat)

@@ -9,6 +9,7 @@ import Ideil.UI.RunTheme
 import Ideil.UI.RunTerminal
 import Ideil.UI.RunBounds
 import Ideil.UI.RunSearch
+import Ideil.UI.RunGit
 
 /-!
 # `Command.run` (WP2-P1)
@@ -35,6 +36,7 @@ def handlers : List CommandHandler := [
   RunPanel.handle,  -- P4: find, panel tabs, nextDiag/prevDiag (before core), back/forward
   Ideil.Edit.Run.handle,  -- P2b: editing ops, toggleAbbrev
   RunInfoview.handle,  -- P5: pin, toggle (auto-show off), infoview width when focused
+  RunGit.handle,  -- WP3-U6: git commands; F5 refreshes git too (before RunTree)
   RunTree.handle,  -- P6: quick open files, sidebar commands, F6 reveal (before core)
   RunNav.handle,  -- P7: definition, hover, references, rename, outline (before core), completion
   RunMenu.handle,  -- WP3-U2: Shift-F10, Close Other Tabs, Copy Path
