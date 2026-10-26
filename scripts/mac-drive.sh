@@ -33,8 +33,11 @@ jxa() { osascript -l JavaScript "$here/mac-drive.js" "$@"; }
 ideil_pid() {
   if [ -n "${IDEIL_PID:-}" ]; then echo "$IDEIL_PID"; return; fi
   # `ps` (pgrep is unreliable in sandboxed shells); the bundle runs Contents/MacOS/IDEIL (the GUI; WP3-U3b)
-  ps -axo pid=,comm= | awk '$2 ~ /(\/ideil-gui|IDEIL\.app\/Contents\/MacOS\/IDEIL)$/ { print $1 }' \
-    | sort -n | tail -1
+  # newest = smallest elapsed time (not the highest pid: pids wrap around 99999)
+  ps -axo pid=,etime=,comm= | awk '$3 ~ /(\/ideil-gui|IDEIL\.app\/Contents\/MacOS\/IDEIL)$/ {
+      t = $2; d = 0; if (t ~ /-/) { split(t, a, "-"); d = a[1]; t = a[2] }
+      n = split(t, f, ":"); s = 0; for (i = 1; i <= n; i++) s = s * 60 + f[i]; s += d * 86400
+      print s, $1 }' | sort -n | head -1 | awk '{ print $2 }'
 }
 need_pid() { pid="$(ideil_pid)"; [ -n "$pid" ] || die "no IDEIL process (start the app first)"; }
 
