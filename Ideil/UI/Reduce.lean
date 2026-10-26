@@ -111,9 +111,22 @@ def selectAll (s : State) : State :=
 
 /-! ## Tabs (WP2-C) -/
 
-/-- Make tab `i` active (emits `docSwitched`; no-op for the active tab). -/
-def switchTab (s : State) (i : Nat) : State × Array Cmd :=
+/-- F-4 (QA6-418): where the cursor is, for the back / forward history (`none` in an
+untitled tab). -/
+def navHere? (s : State) : Option NavLoc :=
+  if s.doc.path.toString.isEmpty then none else some ⟨s.doc.path, s.buf.cur⟩
+
+/-- Remember the current place in the back history (F-4, QA6-418: a file switch is a jump). -/
+def recordNav (s : State) : State :=
+  match s.navHere? with
+  | some l => { s with nav := s.nav.push l }
+  | none => s
+
+/-- Make tab `i` active (emits `docSwitched`; no-op for the active tab). `record` (F-4, QA6-418): the place left goes to the back history (off
+for back / forward themselves). -/
+def switchTab (s : State) (i : Nat) (record : Bool := true) : State × Array Cmd :=
   if i ≥ s.docs.size || i == s.active then (s, #[]) else
+  let s := if record then s.recordNav else s
   let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
   ({ s with active := i, focus := .editor }, #[.docSwitched])
 
@@ -483,7 +496,8 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
         (min (m.col + 1) (s.cols - l.infoview.w - Layout.gutterCols - 20))
       ({ s with prefs := { s.prefs with sidebarWidth := w } }.ensureVisible, #[])
     | some .infoBorder =>
-      let w := max Layout.minInfoWidth (min (s.cols - m.col) (s.cols - Layout.infoReserve - l.sidebar.w))
+      -- F-4 (QA6-404): stops where the shown sidebar still fits
+      let w := max Layout.minInfoWidth (min (s.cols - m.col) (Layout.maxInfoWidth s.cols l.sidebar.w))
       ({ s with prefs := { s.prefs with infoWidth := w } }.ensureVisible, #[])
     | some .panelHeader =>
       ({ s with prefs := { s.prefs with panelRows := some (s.rows - 2 - m.row) } }.ensureVisible, #[])

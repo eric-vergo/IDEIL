@@ -106,11 +106,40 @@ def keyW : Nat := ThemeSlot.all.foldl (fun m sl => max m sl.key.length) 0
 /-- The editor's area: gutter and text, the text rows. -/
 def area (l : Layout) : Rect := ⟨l.gutter.x, l.text.y, l.gutter.w + l.text.w, l.text.h⟩
 
-/-- Width of the slot list (at least 48 columns, the whole area when narrower). -/
-def leftW (a : Rect) : Nat := min a.w (max 48 (a.w / 2))
+/-- Width of a slot row with the whole key: `  key ■ #569CD6 ■ #264F78 BIUR`. -/
+def listFullW : Nat := keyW + 28
+
+/-- Columns the sample needs beside the list (its `│` included). -/
+def sampleMinW : Nat := 22
+
+/-- F-4 (QA6-401): where the list (button row, slots, hint row) and the sample go in the area
+`a`. Side by side when the list keeps its whole keys and the sample `sampleMinW` columns (the
+list takes half the area, at least `listFullW`); else, in an area of 24+ rows, the sample under
+the list (at most its 16 lines, a rule and the status strip; half the rows); else only the
+list. `side`: the sample is on the right (its first column is the `│`), else its first row is
+a `─` rule. -/
+structure Geo where
+  list : Rect
+  sample : Rect := {}
+  side : Bool := true
+
+def geo (a : Rect) : Geo :=
+  if a.w ≥ listFullW + sampleMinW then
+    let lw := min (max listFullW (a.w / 2)) (a.w - sampleMinW)
+    { list := ⟨a.x, a.y, lw, a.h⟩, sample := ⟨a.x + lw, a.y, a.w - lw, a.h⟩ }
+  else if a.h ≥ 24 then
+    let sh := min (sampleLines.size + 2) (a.h / 2)
+    { list := ⟨a.x, a.y, a.w, a.h - sh⟩, sample := ⟨a.x, a.y + a.h - sh, a.w, sh⟩, side := false }
+  else { list := a }
+
+/-- The list's rectangle of the area. -/
+def listRect (a : Rect) : Rect := (geo a).list
+
+/-- Width of the slot list. -/
+def leftW (a : Rect) : Nat := (listRect a).w
 
 /-- Rows of the list between the button row and the hint row. -/
-def listH (a : Rect) : Nat := a.h - min a.h 2
+def listH (a : Rect) : Nat := let la := listRect a; la.h - min la.h 2
 
 def selected (s : State) : Nat := min s.buf.cur.line (ThemeSlot.all.size - 1)
 
@@ -126,7 +155,7 @@ def listTop (s : State) (a : Rect) : Nat :=
 
 /-- Column offsets (from the area's x) of a slot row: key, fg swatch, bg swatch, flags. -/
 def slotCols (a : Rect) : Nat × Nat × Nat × Nat :=
-  let kw := min keyW (leftW a - min (leftW a) 28)
+  let kw := min keyW (leftW a - min (leftW a) 28)  -- the whole key whenever `geo` gave the room
   let fgX := 2 + kw + 1
   (kw, fgX, fgX + 10, fgX + 20)
 
@@ -152,13 +181,30 @@ def dfltRgb (s : State) (f : PickField) : Nat × Nat × Nat :=
 /-- Screen row of the selected slot. -/
 def selY (s : State) (a : Rect) : Nat := a.y + 1 + rowOfSlot (selected s) - listTop s a
 
-/-- The open picker's box. -/
+/-- F-4 (QA6-402): a `boxW`-wide box hanging from row `ay` (column `ax`) of the area `a`: below
+or above the row (`Hover.place`); the whole box when 14 rows are free there, else the compact
+one (`compactH` rows: no flags, no hint); when not even that fits, inside the area over the row
+(the title names the slot), cut to the area. -/
+def placeBox (a : Rect) (ax ay : Nat) : Rect :=
+  if a.isEmpty || ay < a.y || ay ≥ a.y + a.h then {} else
+  let below := a.y + a.h - (ay + 1)
+  let above := ay - a.y
+  let free := max below above
+  let h := if free ≥ ColorPicker.boxH then ColorPicker.boxH else ColorPicker.compactH
+  if free ≥ h then Hover.place a ax ay ColorPicker.boxW h else
+  let w := min ColorPicker.boxW a.w
+  let x := min (max ax a.x) (a.x + a.w - w)
+  let h := min h a.h
+  let y := if above ≥ below then a.y else a.y + a.h - h
+  ⟨x, y, w, h⟩
+
+/-- The open picker's box (over the whole area, sample included). -/
 def pickerRect (s : State) (l : Layout) : Option Rect :=
   if s.cur.kind != .themeEditor then none else
   s.cur.themeEd.picker.map fun _ =>
     let a := area l
     let (_, fgX, _, _) := slotCols a
-    Hover.place ⟨a.x, a.y + 1, leftW a, listH a⟩ (a.x + fgX) (selY s a) ColorPicker.boxW ColorPicker.boxH
+    placeBox a (a.x + fgX) (selY s a)
 
 /-! ## Drawing -/
 
@@ -194,7 +240,7 @@ def draw (scr : Screen) (s : State) (l : Layout) (drawRow : Screen → State →
       let st := s.themeSpec.get sl
       let rowSt : Style := if i == sel then th.popupSel else th.editor
       scr := scr.fill y a.x lw { ch := ' ', style := rowSt }
-      scr := scr.putStr y (a.x + 2) sl.key rowSt kw
+      scr := scr.putStr y (a.x + 2) (ellipsize sl.key kw) rowSt kw
       let swatch (x : Nat) (c : Color) : Screen → Screen := fun scr =>
         let scr := if c == .default then scr.set y (a.x + x) { ch := '·', style := rowSt }
           else scr.set y (a.x + x) { ch := '■', style := { fg := c, bg := c } }
@@ -208,37 +254,45 @@ def draw (scr : Screen) (s : State) (l : Layout) (drawRow : Screen → State →
         if flX + j < lw then
           scr := scr.set y (a.x + flX + j) { ch := if on then flagLetters[j]! else '·', style := fs }
   -- hint row
-  scr := scr.putStr (a.y + a.h - 1) (a.x + 1)
+  let la := listRect a
+  scr := scr.putStr (la.y + la.h - 1) (a.x + 1)
     "Enter/b pick  i u flags  d default  ^S save" { th.dim with bg := th.editor.bg } (lw - min lw 2)
-  -- the sample on the right
-  if lw + 21 ≤ a.w then
-    let rx := a.x + lw + 1
-    let rw := a.w - lw - 1
-    for r in [0:a.h] do scr := scr.set (a.y + r) (a.x + lw) { ch := '│', style := { th.dim with bg := th.editor.bg } }
-    let ivH := if a.h ≥ 16 then 6 else 0
-    let sh := a.h - ivH - 1
+  -- the sample: on the right, or under the list (F-4, QA6-401)
+  let g := geo a
+  if !g.sample.isEmpty then
+    let sr := g.sample
+    let dimSt : Style := { th.dim with bg := th.editor.bg }
+    let (rx, ry, rw, rh) :=
+      if g.side then (sr.x + 1, sr.y, sr.w - 1, sr.h) else (sr.x, sr.y + 1, sr.w, sr.h - 1)
+    if g.side then
+      for r in [0:sr.h] do scr := scr.set (sr.y + r) sr.x { ch := '│', style := dimSt }
+    else scr := scr.fill sr.y sr.x sr.w { ch := '─', style := dimSt }
+    -- the sample's lines first; the mini infoview only when all of them fit with it
+    let ivH := if rh ≥ sampleLines.size + 8 then 6 else 0
+    let sh := rh - min rh (ivH + 1)
     let ss := sampleState s
     let gw := 5
-    let sl : Layout := { l with gutter := ⟨rx, a.y, gw, sh⟩, text := ⟨rx + gw, a.y, rw - gw, sh⟩ }
+    let sl : Layout := { l with gutter := ⟨rx, ry, gw, sh⟩, text := ⟨rx + gw, ry, rw - min rw gw, sh⟩ }
     for r in [0:min sh sampleLines.size] do scr := drawRow scr ss sl r
     -- mini infoview
     if ivH > 0 then
       let iv : Infoview.InfoviewState :=
         { goals := sampleGoals, pos := ⟨1, 0⟩, messagesAt := #[sampleDiags[0]!] }
       let rows := Infoview.render iv th rw
-      let y0 := a.y + min sh (sampleLines.size + 1)
-      scr := scr.fill y0 rx rw { ch := '─', style := { th.dim with bg := th.editor.bg } }
+      let y0 := ry + min sh (sampleLines.size + 1)
+      scr := scr.fill y0 rx rw { ch := '─', style := dimSt }
       for r in [0:ivH - 1] do
         if let some row := rows[r]? then
           for (c, x) in row.zipIdx do
             if x < rw then scr := scr.set (y0 + 1 + r) (rx + x) c
     -- status strip
-    let stxt := " Ln 9, Col 11   Lean 4   engine: ready   kernel: ✓"
-    scr := scr.fill (a.y + a.h - 1) rx rw { ch := ' ', style := th.status }
-    scr := scr.putStr (a.y + a.h - 1) rx stxt th.status rw
+    if rh > 0 then
+      let stxt := " Ln 9, Col 11   Lean 4   engine: ready   kernel: ✓"
+      scr := scr.fill (ry + rh - 1) rx rw { ch := ' ', style := th.status }
+      scr := scr.putStr (ry + rh - 1) rx stxt th.status rw
   -- the picker box
   if let (some p, some r) := (s.cur.themeEd.picker, pickerRect s l) then
-    scr := p.draw s.cur.themeEd.flagsCol scr th r.x r.y
+    scr := p.draw s.cur.themeEd.flagsCol scr th r.x r.y r.w r.h
   return scr
 
 /-- GUI: the picker's rounded outline. -/
@@ -273,16 +327,24 @@ open ThemeEditor
 
 def setThemeEd (s : State) (te : ThemeEditorState) : State := s.modifyDoc fun d => { d with themeEd := te }
 
-/-- Give slot `sl` style `st`, live (every tab repaints). -/
+/-- F-4 (QA6-412): the name of an edited theme: `<name> (edited)` (once). -/
+def editedName (n : String) : String := if n.endsWith " (edited)" then n else n ++ " (edited)"
+
+/-- Give slot `sl` style `st`, live (every tab repaints). The theme is renamed
+`<preset> (edited)` (F-4, QA6-412), so a saved file and the Color Theme list tell it from the
+preset. -/
 def setSlotStyle (s : State) (sl : ThemeSlot) (st : Style) : State × Array Cmd :=
   if s.themeSpec.get sl == st then (s, #[]) else
-  (s.setTheme (s.themeSpec.set sl st), #[.redraw])
+  let sp := s.themeSpec.set sl st
+  (s.setTheme { sp with name := editedName sp.name }, #[.redraw])
 
 def selectedSlot (s : State) : ThemeSlot := ThemeSlot.all[ThemeEditor.selected s]!
 
 /-- Open the picker on the selected slot's `field`. -/
 def openPicker (s : State) (f : PickField) : State × Array Cmd :=
   let sl := s.selectedSlot
+  -- F-4 (QA6-410): a background-only slot has no foreground to pick
+  let f := if sl.bgOnly then .bg else f
   let p := Picker.ofColor sl f (s.themeSpec.get sl) (ThemeEditor.dfltRgb s f)
   ({ s.setThemeEd { s.cur.themeEd with picker := some p } with
      message := s!"{sl.key}: pick a colour (Tab next field, Enter applies, Esc restores)" }, #[])

@@ -30,7 +30,8 @@ def uiConfig (s : State) : UIConfig :=
   { s.configSaved with
     sidebarWidth := s.prefs.sidebarWidth, infoWidth := s.prefs.infoWidth,
     panelRows := s.prefs.panelRows, sidebar := some s.prefs.sidebar,
-    infoview := some s.prefs.infoview }
+    -- F-4 (QA6-408): an infoview that opened by itself keeps the saved choice
+    infoview := if s.infoAuto && s.prefs.infoview then s.configSaved.infoview else some s.prefs.infoview }
 
 /-- Start from a config read at launch (`none`: `IDEIL_CONFIG=off`, nothing is saved;
 `some none`: no file yet). -/
@@ -38,12 +39,15 @@ def withConfig (s : State) (cfg? : Option (Option UIConfig)) : State :=
   match cfg? with
   | none => s
   | some none => { s with configOn := true, configSaved := {} }  -- each shell keeps its pane defaults
-  | some (some c) =>
+  | some (some raw) =>
+    -- F-4 (QA6-406): out-of-range values are clamped; `configSaved` keeps what the file said, so
+    -- a clamped value is written back by the next debounced save
+    let c := raw.clamp
     let s := { s with prefs := { s.prefs with
       sidebarWidth := max Layout.minSidebarWidth c.sidebarWidth,
       infoWidth := max Layout.minInfoWidth c.infoWidth, panelRows := c.panelRows,
       sidebar := c.sidebar.getD s.prefs.sidebar, infoview := c.infoview.getD s.prefs.infoview } }
-    { s with configOn := true, configSaved := c }
+    { s with configOn := true, configSaved := raw }
 
 /-- `(commandBar, commandBarMinCols)` for `IDEIL_COMMAND_BAR` (`on`/`off` override),
 `IDEIL_CHROME` and the shell: on in the GUI; in the terminal only with `IDEIL_CHROME=on`, in
@@ -90,8 +94,8 @@ def configKick (s : State) (quitting : Bool := false) : State × Array Cmd :=
   | none => ({ s with configPending? := some (cfg, s.nowMs) }, #[])
 
 /-- `AppMsg.configSaved`: quiet when it worked. -/
-def configSavedMsg (s : State) (ok : Bool) : State × Array Cmd :=
-  if ok then (s, #[]) else ({ s with message := "Could not write the UI config (~/.config/ideil/config)" }, #[])
+def configSavedMsg (s : State) (ok : Bool) (path : String := "~/.config/ideil/config") : State × Array Cmd :=
+  if ok then (s, #[]) else ({ s with message := s!"Could not write the UI config ({path})" }, #[])
 
 /-- A drag on a border is in progress. -/
 def resizing (s : State) : Bool :=
@@ -139,13 +143,26 @@ def commandBarMouse (run : Command → State → State × Array Cmd) (s : State)
   | some h =>
     if pick && h == .centre then some (s, #[]) else
     let s := { s with overlay := none }
+    -- F-4 (QA6-405): a glyph of a pane that is on but collapsed for lack of room says so and
+    -- leaves the preference alone
+    let tight (m : String) : State × Array Cmd := ({ s with message := m }, #[])
     some <| match h with
       | .back => run .back s
       | .forward => run .forward s
       | .centre => run .quickOpen s
-      | .sidebar => run .toggleSidebar s
-      | .infoview => run .toggleInfoview s
-      | .panel => if s.build.visible then s.hidePanel else run .problems s
+      | .sidebar =>
+        if s.prefs.sidebar && l.sidebar.isEmpty then
+          tight s!"Sidebar hidden: it needs a window at least {Layout.sidebarMinCols} columns wide with room for the editor (now {s.cols})"
+        else run .toggleSidebar s
+      | .infoview =>
+        if s.prefs.infoview && l.infoview.isEmpty then
+          tight (if s.cur.kind == .themeEditor then "The infoview is hidden on the Color Theme tab"
+            else s!"Infoview hidden: it needs a window at least {s.goalsMinCols} columns wide (now {s.cols})")
+        else run .toggleInfoview s
+      | .panel =>
+        if s.build.visible && l.panel.isEmpty then
+          tight s!"Panel hidden: it needs a window at least 12 rows high (now {s.rows})"
+        else if s.build.visible then s.hidePanel else run .problems s
 
 end RunCore
 

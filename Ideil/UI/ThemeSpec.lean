@@ -287,10 +287,11 @@ def parseColor? (t : String) : Option Color :=
     return hex v
   | _ =>
     if t == "default" then some .default else
+    -- F-4 (QA6-413): numbers out of range are refused
     match t.splitOn ":" with
-    | ["std", n] => n.toNat?.map .std
-    | ["bright", n] => n.toNat?.map .bright
-    | ["idx", n] => n.toNat?.map .idx
+    | ["std", n] => (n.toNat?.filter (· < 8)).map .std
+    | ["bright", n] => (n.toNat?.filter (· < 8)).map .bright
+    | ["idx", n] => (n.toNat?.filter (· < 256)).map .idx
     | _ => none
 
 /-- `#569CD6 bold`, `fg:default bg:#264F78`, `reverse`; `default` for the empty style. -/
@@ -322,6 +323,21 @@ def parseStyle (t : String) : Style :=
       else match parseColor? w with
         | some c => { st with fg := c } | none => st
 
+/-- F-4 (QA6-413): `parseStyle` that refuses the whole value when a word is not a flag or a
+valid colour (the slot then keeps its old style). -/
+def parseStyle? (t : String) : Option Style :=
+  (t.splitOn " ").foldlM (init := ({} : Style)) fun st w =>
+    match w with
+    | "" => some st
+    | "bold" => some { st with bold := true }
+    | "italic" => some { st with italic := true }
+    | "underline" => some { st with underline := true }
+    | "reverse" => some { st with reverse := true }
+    | _ =>
+      if w.startsWith "fg:" then (parseColor? (String.ofList (w.toList.drop 3))).map fun c => { st with fg := c }
+      else if w.startsWith "bg:" then (parseColor? (String.ofList (w.toList.drop 3))).map fun c => { st with bg := c }
+      else (parseColor? w).map fun c => { st with fg := c }
+
 /-- The file's lines: `name`, `radius`, then every slot in `ThemeSlot.all` order. -/
 def toLines (sp : ThemeSpec) : Array String :=
   #[s!"name = {sp.name}", s!"radius = {sp.radiusPx}"] ++
@@ -347,11 +363,40 @@ def ofLines (ls : Array String) (base : ThemeSpec := darkPlus) : ThemeSpec :=
         | none => sp
     | _ => sp
 
+/-- F-4 (QA6-413): `ofLines` that also returns the (1-based) numbers of the lines it ignored:
+no `=`, an unknown key, a bad `radius`, a style with an unknown word or a bad colour (that slot
+keeps `base`'s style). -/
+def ofLinesReport (ls : Array String) (base : ThemeSpec := darkPlus) : ThemeSpec × Array Nat :=
+  ls.zipIdx.foldl (init := (base.complete, #[])) fun (sp, bad) (l, i) =>
+    let l := trim l
+    if l.isEmpty || l.startsWith "#" then (sp, bad) else
+    match l.splitOn "=" with
+    | k :: v :: rest =>
+      let k := trim k
+      let v := trim ("=".intercalate (v :: rest))
+      if k == "name" then ({ sp with name := v }, bad)
+      else if k == "radius" then match v.toNat? with
+        | some n => ({ sp with radiusPx := n }, bad) | none => (sp, bad.push (i + 1))
+      else match ThemeSlot.ofKey? k, parseStyle? v with
+        | some sl, some st => (sp.set sl st, bad)
+        | _, _ => (sp, bad.push (i + 1))
+    | _ => (sp, bad.push (i + 1))
+
+def ofTextReport (t : String) (base : ThemeSpec := darkPlus) : ThemeSpec × Array Nat :=
+  ofLinesReport (t.splitOn "\n").toArray base
+
 /-- `toLines` as one string (the file's contents), newline-terminated. -/
 def toText (sp : ThemeSpec) : String := "\n".intercalate (toLines sp).toList ++ "\n"
 
+/-- The file's text (F-4, QA6-413: a line with a bad value is ignored as a whole). -/
 def ofText (t : String) (base : ThemeSpec := darkPlus) : ThemeSpec :=
-  ofLines (t.splitOn "\n").toArray base
+  (ofTextReport t base).1
+
+/-- F-4 (QA6-413): the one message about a file's ignored lines (`none`: every line read). -/
+def badLinesMessage (file : String) (bad : Array Nat) : Option String :=
+  bad[0]?.map fun first =>
+    s!"{file}: {bad.size} line{if bad.size == 1 then "" else "s"} ignored (first: line {first})"
+
 
 end ThemeSpec
 
@@ -362,6 +407,13 @@ def ofSpec (sp : ThemeSpec) (caps : Ansi.Caps := {}) : Theme :=
   let q (st : Style) : Style :=
     if caps.full then st else { st with fg := Ansi.quantize caps st.fg, bg := Ansi.quantize caps st.bg }
   let g (sl : ThemeSlot) : Style := q (sp.get sl)
+  -- F-4 (QA6-414): on 16 colours a light border can quantise to the pane background itself
+  -- (Light+'s `#CECECE` → `std:7` on `std:7`): such a line takes a grey that differs from it
+  let paneBgs := [(g .editor).bg, (g .sidebar).bg]
+  let edgeFg (c : Color) : Color :=
+    if caps.has256 || c == .default || !paneBgs.contains c then c
+    else if c == .std 0 || c == .bright 0 then .std 7 else .bright 0
+  let edge (sl : ThemeSlot) : Style := let st := g sl; { st with fg := edgeFg st.fg }
   let toks : Array Style := #[g .tokText, g .tokComment, g .tokDocComment, g .tokString,
     g .tokInterp, g .tokChar, g .tokNumber, g .tokKeyword, g .tokHashCommand, g .tokAttribute,
     g .tokSorry, g .tokIdent, g .tokSymbol, g .semVariable, g .semProperty, g .semFunction]
@@ -385,7 +437,7 @@ def ofSpec (sp : ThemeSpec) (caps : Ansi.Caps := {}) : Theme :=
     selection := g .selection
     tabBar := g .tabBar
     tabActive := g .tabActive
-    border := g .border
+    border := edge .border
     header := g .header
     dim := g .dim
     status := g .status
@@ -405,12 +457,12 @@ def ofSpec (sp : ThemeSpec) (caps : Ansi.Caps := {}) : Theme :=
     panelSel := g .panelSel
     panelError := g .panelError
     helpBorder := g .helpBorder
-    borderLine := (g .borderLine).fg
+    borderLine := (edge .borderLine).fg
     tabActiveBg := (g .tabActiveBg).bg
     tabInactiveBg := (g .tabInactiveBg).bg
     tabUnderline := (g .tabUnderline).fg
-    panelEdge := (g .panelEdge).fg
-    findEdge := (g .findEdge).fg
+    panelEdge := (edge .panelEdge).fg
+    findEdge := (edge .findEdge).fg
     radiusPx := sp.radiusPx
     sidebarBg := (g .sidebar).bg
     progress := g .progress  -- WP3-U4

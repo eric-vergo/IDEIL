@@ -37,9 +37,9 @@ inductive AppMsg where
   mode or overlay first, then runs it as a key would. -/
   | command (c : Command)
   /-- WP3-U10a: the theme file was written (`Cmd.io (.saveTheme spec)`). -/
-  | themeSaved (ok : Bool)
+  | themeSaved (ok : Bool) (path : String := "theme.conf")
   /-- WP3-U9: the UI config file was written (`Cmd.io (.saveConfig cfg)`). -/
-  | configSaved (ok : Bool)
+  | configSaved (ok : Bool) (path : String := "~/.config/ideil/config")
   /-- WP3-T3: the terminal panel's shell `id` was started (`ok`), or failed with `err`. -/
   | ptySpawned (id : Nat) (ok : Bool) (err : String)
   /-- WP3-T3: output of shell `id` (one tick's read, at most 256 KB). -/

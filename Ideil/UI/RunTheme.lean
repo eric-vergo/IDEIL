@@ -42,6 +42,10 @@ def applyTheme (s : State) (sp : ThemeSpec) : State × Array Cmd :=
 def themePickItems (s : State) : Array PickItem :=
   let cur (sp : ThemeSpec) := if sp == s.themeSpec then "current" else ""
   let dark := s.darkPreset
+  -- F-4 (QA6-412): an edited theme (no preset, not the file) is listed first, as current
+  let listed := [dark, .dark16, .light] ++ s.themeCustom?.toList
+  (if listed.contains s.themeSpec then #[] else
+    #[{ label := s.themeSpec.name, detail := "current", action := .none }]) ++
   #[{ label := "Dark+", detail := cur dark, action := .command .resetThemeDark },
     { label := "Dark (16 colours)", detail := cur .dark16, action := .command .themeDark16 },
     { label := "Light+", detail := cur .light, action := .command .themeLight }] ++
@@ -53,13 +57,17 @@ def themePickItems (s : State) : Array PickItem :=
 def openThemePick (s : State) : State :=
   let q := ({ mode := .symbols, symbols := s.themePickItems, gui := s.isGui,
               titleOverride? := some "Color Theme (Enter applies, Esc closes)" } : QuickPickState).refresh
+  -- F-4 (QA6-412): the cursor starts on the theme in use
+  let q := { q with sel := (q.filtered.findIdx? fun (i, _) => (q.items[i]?.map (·.detail)) == some "current").getD 0 }
   { s with overlay := some (.quickPick q) }
 
 /-- `AppMsg.themeSaved`. -/
-def themeSavedMsg (s : State) (ok : Bool) : State × Array Cmd :=
+def themeSavedMsg (s : State) (ok : Bool) (path : String := "theme.conf") : State × Array Cmd :=
   if ok then
-    ({ s with themeCustom? := some s.themeSpec, message := "Theme saved to theme.conf" }, #[])
-  else ({ s with message := "Theme not saved (no theme file: IDEIL_THEME=off, or the write failed)" }, #[])
+    ({ s with themeCustom? := some s.themeSpec, message := s!"Theme saved to {path}" }, #[])
+  else if path.isEmpty then
+    ({ s with message := "Theme not saved (no theme file: IDEIL_THEME=off)" }, #[])
+  else ({ s with message := s!"Theme not saved: could not write {path}" }, #[])
 
 end State
 

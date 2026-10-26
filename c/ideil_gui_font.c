@@ -10,10 +10,12 @@ static Font g_fonts[3]; static int g_nfonts = 0;
 static char g_path[1024];
 /* ASCII, Latin-1, Greek, punctuation, sub/superscripts, letterlike, arrows, math, boxes,
  * geometric shapes, dingbats, misc math A (⟨⟩), arrows A (⟳), misc math B (⦃⦄), supplemental
- * operators (⩿), math alphanumerics (F1a, QA5-04) */
+ * operators (⩿), math alphanumerics (F1a, QA5-04); F-4 (QA6-403): misc symbols (⚠) and arrows B
+ * (⤢) from the fixed fonts (Apple Symbols has them), not the zoom-dependent on-demand ones */
 static const int RANGES[][2] = {{0x20, 0x7e}, {0xa0, 0xff}, {0x370, 0x3ff}, {0x2000, 0x206f},
   {0x2070, 0x209f}, {0x2100, 0x214f}, {0x2190, 0x21ff}, {0x2200, 0x22ff}, {0x2500, 0x25ff},
-  {0x2700, 0x27bf}, {0x27c0, 0x27ff}, {0x2980, 0x2aff}, {0x1d400, 0x1d7ff}};
+  {0x2600, 0x26ff}, {0x2700, 0x27bf}, {0x27c0, 0x27ff}, {0x2900, 0x297f}, {0x2980, 0x2aff},
+  {0x1d400, 0x1d7ff}};
 /* LoadFontEx with skyline packing (F1a, QA5-14): its row packing lets glyphs taller than the
  * size (●, ⦃, ∫) run into the next row, and their pixels show next to other glyphs. */
 Font ideil_gui_load_cps(const char *path, int size, const int *cps, int n) {

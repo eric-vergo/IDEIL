@@ -482,6 +482,34 @@ def codeActionTests (r : IO.Ref Result) : IO Unit := do
   check r "NavKind.codeActions tag 7" ((Ideil.UI.NavKind.codeActions 3).tag == 7)
 -- E3 end
 
+open Ideil.Engine in
+/-- F-4 (QA6-102): a worker that never says `hello` (here: `IDEIL_FAULT=worker-hang-hello`)
+is reported as not responding: the label tag, the note once; a normal worker is not. -/
+def helloTests (r : IO.Ref Result) : IO Unit := do
+  let tag := Supervised.noAnswerTag
+  check r "QA6-102: stalled while the engine is created" (Ideil.UI.EngineBridge.supervisedStalled .supervised none true)
+  check r "QA6-102: stalled by the worker's label"
+    (Ideil.UI.EngineBridge.supervisedStalled .supervised (some s!"supervised (pid 1){tag}") false)
+  check r "QA6-102: not stalled otherwise" (!Ideil.UI.EngineBridge.supervisedStalled .supervised (some "supervised (pid 1)") false &&
+    !Ideil.UI.EngineBridge.supervisedStalled .embedded none true)
+  let exe? ← try some <$> Supervised.findWorker catch _ => pure none
+  let some exe := exe? | check r "QA6-102: ideil-engine worker found" false; return
+  let args := ({} : Worker.Args).toList
+  let hung ← Supervised.create exe args 5000
+    (env := #[("IDEIL_FAULT", some "worker-hang-hello"), ("IDEIL_FAULT_HANG_MS", some "4000")]) (helloMs? := some 400)
+  let ok ← Supervised.create exe args 5000 (helloMs? := some 400)
+  let h0 ← hung.status
+  check r "QA6-102: a fresh worker is not reported at once" (!h0.label.endsWith tag && h0.note?.isNone) h0.label
+  IO.sleep 2500
+  let h1 ← hung.status
+  let h2 ← hung.status
+  check r "QA6-102: a worker without hello is reported (label)" (h1.label.endsWith tag) h1.label
+  check r "QA6-102: …with the note once" (h1.note? == some Supervised.stalledNote && h2.note?.isNone) s!"{h1.note?} {h2.note?}"
+  let o1 ← ok.status
+  check r "QA6-102: a worker that said hello is not reported" (!o1.label.endsWith tag && o1.note?.isNone) o1.label
+  hung.shutdown
+  ok.shutdown
+
 def main : IO UInt32 := do
   Lean.initSearchPath (← Lean.findSysroot)
   unsafe Lean.enableInitializersExecution
@@ -499,6 +527,7 @@ def main : IO UInt32 := do
   codeActionTests r
   watchdogTests r
   dependentSorryTests r
+  helloTests r
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

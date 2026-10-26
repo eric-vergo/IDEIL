@@ -99,7 +99,7 @@ editor.text = default
   `editor.currentLineBorder`, `chrome.breadcrumbFg`, `chrome.success`, `infoview.*`, `panel.progress`, `diag.lens*`, `git.*`.
 - Since WP3-E2b the infoview's goal text is coloured by the delaborator's spans, with the
   existing token slots (no new slot): a constant (`Nat`, `Nat.succ`, the head of `f x`) is
-  `token.function`, a local (`n`, `h`, bound variables) `token.variable`, a keyword (`∀`, `fun`,
+  `semantic.function`, a local (`n`, `h`, bound variables) `semantic.variable`, a keyword (`∀`, `fun`,
   `let`…) and a sort (`Prop`, `Type u`) `token.keyword`, a numeric literal `token.number`, a
   metavariable (`?m.5`) the foreground of `infoview.stale`; other text (`=`, `+`, parentheses)
   keeps the row's style (targets stay bold `⊢` cyan). Only the foreground (and bold/italic) of a

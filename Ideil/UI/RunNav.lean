@@ -157,7 +157,7 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
     match h, req with
     | some h, some r =>
       if !r.auto && s.buf.cur != r.pos then (s, #[]) else
-      ({ s with hover? := some (Hover.ofAnswer h r.pos r.auto) }, #[])
+      ({ s with hover? := some (Hover.ofAnswer h r.pos r.auto (layout s).text.w) }, #[])  -- F-4 (QA6-417)
     | _, _ => (if auto then s else { s with message := "No hover information" }, #[])
   | .definitions id ls =>
     if !latest id then (s, #[]) else

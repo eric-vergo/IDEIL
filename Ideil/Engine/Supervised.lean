@@ -48,6 +48,8 @@ structure Conn where
   spawnedMs : Nat
   /-- F-2: RSS (MB) when its first elaboration after an import went idle. -/
   baseline : IO.Ref (Option Nat)
+  /-- F-4 (QA6-102): the worker said `hello` (it started). -/
+  hello : IO.Ref Bool
 
 structure State where
   exe : String
@@ -79,6 +81,18 @@ structure State where
   updateSentMs : IO.Ref (Option Nat)
   /-- F-2: the current worker printed Lean's stack overflow (or deep recursion) report. -/
   sawOverflow : IO.Ref Bool
+  /-- F-4 (QA6-102): a worker that has not said `hello` this long after its spawn is reported
+  as not responding (`IDEIL_WORKER_HELLO_MS`, default 10 000). -/
+  helloMs : Nat := 10000
+  /-- F-4: environment overrides for the worker (tests: `IDEIL_FAULT`). -/
+  env : Array (String × Option String) := #[]
+  /-- F-4: the not-responding note was given for the current worker. -/
+  helloWarned : IO.Ref Bool
+
+/-- F-4 (QA6-102): appended to the status label while the worker has not said `hello`. -/
+def noAnswerTag : String := " [no answer]"
+/-- F-4 (QA6-102): the status detail and one-shot message for it. -/
+def stalledNote : String := "worker not responding: a macOS permission prompt may be open"
 
 def isCurrent (st : State) (c : Conn) : IO Bool :=
   return (← st.conn.get).map (·.gen) == some c.gen
@@ -147,7 +161,7 @@ def handleMsg (st : State) (c : Conn) : Msg → IO Unit
     if seq < (← c.seq.get) then return
     st.diags.set ds
     st.diagRev.set rev
-  | .notify (.hello _) => pure ()
+  | .notify (.hello _) => c.hello.set true
 
 def pushTail (st : State) (line : String) : IO Unit :=
   st.stderrTail.modify fun a => (if a.size ≥ 20 then a.eraseIdxIfInBounds 0 else a).push line
@@ -212,6 +226,7 @@ def spawn (st : State) : IO Unit := do
   let sa : SpawnArgs := {
     cmd := st.exe
     args := st.workerArgs
+    env := st.env
     stdin := .piped
     stdout := .piped
     stderr := .piped
@@ -222,7 +237,8 @@ def spawn (st : State) : IO Unit := do
   let c : Conn := { gen, child, stdin, alive := ← IO.mkRef true, seq := ← IO.mkRef 0,
                     exitCode := ← IO.mkRef none, stderrDone := ← IO.mkRef false,
                     hasDoc := ← IO.mkRef false, spawnedMs := ← IO.monoMsNow,
-                    baseline := ← IO.mkRef none }
+                    baseline := ← IO.mkRef none, hello := ← IO.mkRef false }
+  st.helloWarned.set false
   st.conn.set (some c)
   st.busy.set false
   st.progressLine.set none
@@ -449,9 +465,13 @@ def findWorker : IO String := do
 
 /-- `args`: the worker's command line after the executable (`Worker.Args.toList`, starting
 with `--serve`). Spawns the worker now; throws when it cannot be started. -/
-def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat := 5000) :
-    IO Engine := do
+def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat := 5000)
+    (env : Array (String × Option String) := #[]) (helloMs? : Option Nat := none) : IO Engine := do
+  let helloMs ← match helloMs? with
+    | some n => pure n
+    | none => envNat "IDEIL_WORKER_HELLO_MS" 10000
   let st : State := {
+    helloMs, env, helloWarned := ← IO.mkRef false
     exe := exe.toString, workerArgs := args, goalTimeoutMs
     respawnOnHeader := (← IO.getEnv "IDEIL_WORKER_RESPAWN_ON_HEADER") != some "0"
     conn := ← IO.mkRef none
@@ -519,8 +539,16 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
       let rss := match ← st.rssMb.get with | some mb => s!" rss={mb}M" | none => ""
       let lastError := (← st.lastError.get) <|> (← st.workerError.get)
       let note? ← st.note.modifyGet fun n => (n, none)
+      -- F-4 (QA6-102): a worker that never said `hello` (blocked before it started, e.g. by a
+      -- macOS permission prompt): the label says so, the note once
+      let noAnswer ← match ← st.conn.get with
+        | some c => do pure ((← c.alive.get) && !(← c.hello.get) && (← IO.monoMsNow) ≥ c.spawnedMs + st.helloMs)
+        | none => pure false
+      let note? ← if noAnswer && !(← st.helloWarned.get) then do
+          st.helloWarned.set true; pure (some stalledNote)
+        else pure note?
       return { busy := alive && (← st.busy.get), progressLine := ← st.progressLine.get,
-               lastError, label := s!"supervised{pid}{rss}", note? }
+               lastError, label := s!"supervised{pid}{rss}{if noAnswer then noAnswerTag else ""}", note? }
     diagnostics := st.diags.get
     goalsAt := fun pos => do
       match ← call st (.goalsAt pos) q with

@@ -318,12 +318,15 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     let before := st.title
     -- P6: the tree and quick open pass absolute paths; tabs may hold relative ones
     let cwd ← IO.currentDir
+    -- F-4 (QA6-418): opening a file (no `goto`: not a jump, which recorded already) is a
+    -- place in the back history
     let st ← match st.docs.findIdx? (fun d => FileTree.absOf cwd d.doc.path == FileTree.absOf cwd path) with
-      | some i => pure (st.switchTab i).1
+      | some i => pure (st.switchTab i (record := goto.isNone)).1
       | none => do
         let (doc, buf) ← Document.load path
         let extra ← openMessage doc ""
-        let st := st.openDoc { buf, doc, readOnly }
+        let st0 := if goto.isNone && !State.isBinaryLoad doc then st.recordNav else st
+        let st := st0.openDoc { buf, doc, readOnly }
         let recent ← if sh.recentOn && doc.loadError.isNone then
             Ideil.Project.Tree.addRecent st.recent (FileTree.absOf cwd path) else pure st.recent
         let st := { st with recent }
@@ -368,15 +371,19 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   -- WP3-U10a: write the theme file
   | .io (.saveTheme sp) =>
     let t ← IO.asTask do
-      return Event.app (.themeSaved (← Ideil.Project.ThemeFile.save sp))
+      let (ok, f) ← Ideil.Project.ThemeFile.save sp  -- F-4 (QA6-407): the path written
+      return Event.app (.themeSaved ok f)
     sh := { sh with jobs := sh.jobs.push t }
   -- WP3-U10b: the theme editor's Save (the default file even with IDEIL_THEME=off)
   | .io (.saveThemeHome sp) =>
     let t ← IO.asTask do
-      return Event.app (.themeSaved (← Ideil.Project.ThemeFile.saveHome sp))
+      let (ok, f) ← Ideil.Project.ThemeFile.saveHome sp
+      return Event.app (.themeSaved ok f)
     sh := { sh with jobs := sh.jobs.push t }
   -- WP3-U9: the UI config, written at once (small; the save before a quit must land)
-  | .io (.saveConfig c) => sh := pushEvent sh (.app (.configSaved (← Ideil.Project.Config.save c)))
+  | .io (.saveConfig c) =>
+    let (ok, f) ← Ideil.Project.Config.save c  -- F-4 (QA6-407): the path in use
+    sh := pushEvent sh (.app (.configSaved ok f))
   -- WP3-T3: the terminal panel's shell
   | .io (.spawnShell id cwd cols rows) =>
     let (sh', old) ← closeTerminal sh
@@ -585,6 +592,9 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   let (themeStart?, themeCustom?) ← Ideil.Project.ThemeFile.load  -- WP3-U10a: IDEIL_THEME / theme.conf
   let errorLens := (← IO.getEnv "IDEIL_ERROR_LENS") != some "off"  -- WP3-U4
   let git : GitState := { enabled := (← IO.getEnv "IDEIL_GIT") != some "off" }  -- WP3-U6
+  -- F-4 (QA6-413): a theme file with bad lines says so once
+  let bad? ← Ideil.Project.ThemeFile.badLinesReport (← IO.getEnv "IDEIL_THEME") (← IO.getEnv "HOME")
+  if let some m := bad? then message := if message.isEmpty then m else s!"{message}  ({m})"
   return ({ docs, cols, rows, message, tree := FileTree.ofRoot root cwd, recent, themeStart?, themeCustom?, errorLens, git } : State).withConfig (← Ideil.Project.Config.load)  -- WP3-U9
     |>.ensureVisible.initTheme {}
 

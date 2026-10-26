@@ -21,7 +21,9 @@ under one mutex. A poller pushes `Notify.status` and `Notify.diagnostics` when t
 before each response: a `waitIdle` answer therefore always follows the final diagnostics.
 
 EOF on stdin (the parent died) and `shutdown` end the process with exit code 0.
-`IDEIL_FAULT=worker-exit-on-goals` exits with code 3 on the first `goalsAt` (crash test).
+`IDEIL_FAULT=worker-exit-on-goals` exits with code 3 on the first `goalsAt` (crash test);
+`IDEIL_FAULT=worker-hang-hello` sleeps `IDEIL_FAULT_HANG_MS` (default 60 000) before it starts
+and says `hello` (F-4, QA6-102: a worker frozen by a macOS permission prompt).
 Process exit and the pid come from the caller (`EngineMain`), which keeps this module free of
 the toolchain's process API (docs/PURITY.md).
 -/
@@ -121,6 +123,8 @@ def query (eng : Engine) : Req → IO Resp
   | r => return .error s!"not a query: {repr r}"
 
 partial def serve (a : Args) (pid : Nat) (exit : UInt8 → IO Unit) : IO Unit := do
+  if (← IO.getEnv "IDEIL_FAULT") == some "worker-hang-hello" then
+    IO.sleep (((← IO.getEnv "IDEIL_FAULT_HANG_MS").bind String.toNat?).getD 60000).toUInt32
   let eng ← Embedded.create a.goalTimeoutMs a.skipKernelTC (searchPath := a.searchPath)
     (dynlibs := a.dynlibs) (srcRoots := a.srcRoots)
   Embedded.interpDisplay.set a.interp

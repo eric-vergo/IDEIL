@@ -74,6 +74,19 @@ def ofLines (ls : Array String) (base : UIConfig := {}) : UIConfig :=
 
 def ofText (t : String) : UIConfig := ofLines (t.splitOn "\n").toArray
 
+/-- F-4 (QA6-406): the ranges a value read from the file is clamped to. -/
+def sidebarRange : Nat × Nat := (10, 200)
+def infoRange : Nat × Nat := (20, 300)
+def panelRange : Nat × Nat := (3, 100)
+
+private def clampTo (r : Nat × Nat) (v : Nat) : Nat := max r.1 (min r.2 v)
+
+/-- F-4 (QA6-406): every size in range (a hand-edited `infoWidth = 99999` would hide the
+infoview in every window and make F9 ask for a 100 016-column window). -/
+def clamp (c : UIConfig) : UIConfig :=
+  { c with sidebarWidth := clampTo sidebarRange c.sidebarWidth, infoWidth := clampTo infoRange c.infoWidth,
+           panelRows := c.panelRows.map (clampTo panelRange) }
+
 end UIConfig
 
 end Ideil.UI
