@@ -58,7 +58,7 @@ NODE_PATH="$(npm root -g 2>/dev/null)" node -e "require('playwright')" 2>/dev/nu
 if have llvm-mc && have llvm-objdump; then echo "   llvm-mc: $(command -v llvm-mc)"
 else envbad+=("Homebrew LLVM missing (brew install llvm; scripts/env.sh adds /opt/homebrew/opt/llvm/bin)"); fi
 RAYLIB_PREFIX="${RAYLIB_PREFIX:-/opt/homebrew/opt/raylib}"
-[ -e "$RAYLIB_PREFIX/lib/libraylib.dylib" ] && echo "   raylib: $RAYLIB_PREFIX" || envbad+=("raylib missing at $RAYLIB_PREFIX (brew install raylib)")
+[ -e "$RAYLIB_PREFIX/lib/libraylib.a" ] && echo "   raylib: $RAYLIB_PREFIX" || envbad+=("raylib missing at $RAYLIB_PREFIX (brew install raylib)")
 have timeout || have gtimeout || envwarn+=("no timeout/gtimeout (brew install coreutils); qa.sh runs unbounded")
 for w in "${envwarn[@]+"${envwarn[@]}"}"; do echo "   WARN $w"; done
 for b in "${envbad[@]+"${envbad[@]}"}"; do echo "   MISSING $b"; done

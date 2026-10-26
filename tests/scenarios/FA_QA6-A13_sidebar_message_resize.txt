@@ -1,0 +1,13 @@
+# QA6-A13 (P3): "Sidebar needs at least 100 columns" stayed after the terminal grew, and at
+# 40x12 only its tail ("    80)") was visible. F-A: the message follows resizes.
+timeout 20
+write $TMP/a.lean def a : Nat := 1\n
+open $TMP/a.lean 80x24
+key C-b
+expect Sidebar needs at least 100 columns \(now 80\)
+resize 40 12
+expect Sidebar needs at least 100
+expect_not 80\)
+shot fa_sidebar_msg_40
+resize 140 40
+expect_not Sidebar needs

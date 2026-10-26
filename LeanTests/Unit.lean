@@ -1383,7 +1383,7 @@ def main : IO UInt32 := do
   check r "redo" (s.buf.lines == #["hélo"])
   -- quit confirm
   let (s1, c1) := feed s [.ctrl 'q']
-  check r "confirm prompt" (s1.mode == .confirmQuit && s1.message == quitPrompt && c1.isEmpty)
+  check r "confirm prompt" (s1.mode == .confirmQuit && s1.message == s1.quitPromptFor && (s1.message.splitOn "Ctrl-S saves all").length == 2 && c1.isEmpty)
   let (s2, _) := feed s1 [.esc]
   check r "esc cancels" (s2.mode == .normal && s2.message == "")
   let (_, c3) := feed s1 [.ctrl 'q']
@@ -1422,6 +1422,25 @@ def main : IO UInt32 := do
   let (d, k3) := ({} : Input.Decoder).feed "\x1b[200~x\ny".toUTF8
   let (_, k4) := d.feed "\x1b[201~z".toUTF8
   check r "paste across chunks" (k3.isEmpty && k4 == #[.paste "x\ny", .char 'z'])
+  -- F-A (QA6-A10): a 2 MB (40 000-line) bracketed paste in 4 KB chunks, decoded, applied and rendered < 1 s
+  let bigPaste := String.join ((List.range 40000).map fun i => s!"def p{i} := {i} -- padding padding padding\n")
+  let bytes := ("\x1b[200~" ++ bigPaste ++ "\x1b[201~").toUTF8
+  let t0 ← IO.monoMsNow
+  let mut pd : Input.Decoder := {}
+  let mut pevs : Array Event := #[]
+  for i in [0:(bytes.size + 4095) / 4096] do
+    let (d', es) := pd.feedEvents (bytes.extract (i * 4096) ((i + 1) * 4096))
+    pd := d'; pevs := pevs ++ es
+  let t1 ← IO.monoMsNow
+  let ps := pevs.foldl (fun s e => (update s e).1) ({ cols := 100, rows := 24 } : State)
+  let lines := ps.buf.lines.size
+  let t2 ← IO.monoMsNow
+  let scr := render ps 100 24
+  let t3 ← IO.monoMsNow
+  let ok := pevs.size == 1 && lines == 40001 && scr.rows == 24
+  IO.println s!"QA6-A10 2 MB paste: decode {t1 - t0} ms, apply {t2 - t1} ms, render {t3 - t2} ms"
+  check r s!"2 MB paste < 1 s (QA6-A10): decode {t1 - t0} ms, apply {t2 - t1} ms, render {t3 - t2} ms"
+    (ok && t3 - t0 < 1000)
   -- WP2-A: events with modifiers, SGR mouse, focus, Alt; the key view is unchanged
   let evs (t : String) : Array Event := (({} : Input.Decoder).feedEvents t.toUTF8).2
   check r "shift-up: key view" (Input.decodeString "\x1b[1;2A" == #[.up])

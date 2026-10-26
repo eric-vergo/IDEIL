@@ -103,6 +103,12 @@ def maxImports : IO Nat := return ((← IO.getEnv "IDEIL_EMBEDDED_MAX_IMPORTS").
 def importGuardMessage (n : Nat) : String :=
   s!"Imports loaded {n} times (memory is not freed): using the external engine (IDEIL_EMBEDDED_MAX_IMPORTS)"
 
+/-- F-A (QA6-A11): the message when `ws` is on a toolchain other than IDEIL's (the editor then
+uses the external engine, which runs that toolchain's `lean`); `none` on IDEIL's own. -/
+def foreignToolchainMessage? (ws : Project.Workspace) : Option String :=
+  ws.foreignToolchain?.map fun t =>
+    s!"Project toolchain {Project.Workspace.shortToolchain t} differs from IDEIL's {Project.Workspace.shortToolchain Project.ideilToolchain}: using the external engine"
+
 /--
 Engine guards for the embedded engine (docs/decisions/WP-08-eval-guard.md,
 WP-08-memory-guard.md, WP2-C-eval-guard-default.md), used by both mains and on every tab
@@ -115,6 +121,10 @@ message for the message line.
 -/
 def guardEngine (name : String) (path : System.FilePath) : IO (String × String) := do
   if name != "embedded" && name != "supervised" then return (name, "")
+  -- F-A (QA6-A11): a project on another toolchain has oleans this process (and the supervised
+  -- worker, built with the same toolchain) cannot import: only the external engine works there
+  if let some ws ← Project.find? path then
+    if let some msg := foreignToolchainMessage? ws then return ("external", msg)
   -- E4b: the supervised engine imports in its worker and frees that memory on every respawn,
   -- so the import cap is the embedded engine's only
   if name == "embedded" then
@@ -242,8 +252,9 @@ structure Shared where
   /-- Last goals answer, already converted for the infoview (P5), with its request id. -/
   goalsAnswer : IO.Ref (Option (Nat × UIGoals))
   checkBusy : IO.Ref Bool
-  /-- Label of the last finished check, taken by `poll`. -/
-  checkAnswer : IO.Ref (Option String)
+  /-- Label of the last finished check, taken by `poll`, with the path of the document it
+  checked (F-A, QA6-A06). -/
+  checkAnswer : IO.Ref (Option (System.FilePath × String))
   routeBusy : IO.Ref Bool
   /-- Last finished lean4lean replay, with the op epoch it ran at. -/
   routeAnswer : IO.Ref (Option (Nat × Kernel.Route.Outcome))
@@ -477,7 +488,9 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     path, kind, noEngine, noEngineShown := false, switchWanted := !noEngine, switchMsg := msg,
     pending := none, version := 0, lastDiags := #[], goalsKey := none, openCheckDone := false,
     kernelDiags := #[], wasBusy := true, label := "", checkWanted := false, routeWanted := false,
-    restartAt := none, kernelLabelSent := l0.kernelLabelSent && kind == l0.kind && !l0.noEngine,
+    -- F-A (QA6-A06): the kernel and check badges belong to the previous document: re-sent
+    -- (`initialKernelLabel`, `check: -`) by the next `poll`, then the new tab's check runs
+    restartAt := none, kernelLabelSent := false,
     projectShown := false, toolchainTag := "", projectWarning := false,
     lastDecl? := none, lastRoute? := none, lastVerdict? := none, lastProgress := none }
 
@@ -507,6 +520,7 @@ def startCheck (br : Bridge) (eng : Engine.Engine) (epoch : Nat := 0) : IO Unit 
   br.sh.checkBusy.set true
   -- not `eng.status`: its `note?` is one-shot and belongs to `poll`
   let kindName := (← br.loc.get).kind.name
+  let path := (← br.loc.get).path
   let _ ← IO.asTask (prio := .dedicated) do
     try
       -- E4b: through the engine (in the worker for the supervised engine)
@@ -515,9 +529,9 @@ def startCheck (br : Bridge) (eng : Engine.Engine) (epoch : Nat := 0) : IO Unit 
           br.sh.verdictAnswer.set (some (epoch, v))  -- E1b
           pure v.label
         | none => pure s!"check: n/a ({kindName})"
-      br.sh.checkAnswer.set (some label)
+      br.sh.checkAnswer.set (some (path, label))
     catch _ =>
-      br.sh.checkAnswer.set (some "check: error")
+      br.sh.checkAnswer.set (some (path, "check: error"))
     finally
       br.sh.checkBusy.set false
 
@@ -943,6 +957,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     out := { out with kernelLabel := some (initialKernelLabel cfg loc.kind) }
     if cfg.checker == .off then out := { out with checkLabel := some "check: off" }
     else if loc.kind == .external then out := { out with checkLabel := some "check: n/a (external)" }
+    else out := { out with checkLabel := some "check: -" }
   if err != loc.shownError then
     -- recovered: drop the stale "engine error" message (QA1-10)
     if err.isNone && s.message.startsWith "engine error" then
@@ -1014,8 +1029,9 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if epoch == (← br.sh.opEpoch.get) && !switching then
       if let some toks := toks? then
         out := { out with semTokens := some (semLinesOf toks lines) }
-  if let some label ← br.sh.checkAnswer.swap none then
-    out := { out with checkLabel := some label }
+  if let some (p, label) ← br.sh.checkAnswer.swap none then
+    -- F-A (QA6-A06): a check of the previous tab's document finishing after a switch is dropped
+    if p == loc.path then out := { out with checkLabel := some label }
   -- E1b: declaration statuses and kernel results, merged and re-sent when either changes
   let mut declChanged := false
   if let some v ← br.sh.verdictAnswer.swap none then

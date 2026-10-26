@@ -120,7 +120,10 @@ def backend (font : String := "") : Backend where
   beginFrame := rlBegin
   drawRun c r t st :=
     let (fg, bg, fl) := resolve st
-    rlRun c.toUInt32 r.toUInt32 t fg bg fl
+    -- F-A (QA6-A01): flags bit 3: a lone double-width character (CJK; `Render.splitRun` sends
+    -- each as its own run), drawn across two cells
+    let wide := match t.toList with | [ch] => Ideil.Term.charWidth ch == 2 | _ => false
+    rlRun c.toUInt32 r.toUInt32 t fg bg (fl ||| if wide then 8 else 0)
   drawCursor c r := rlCursor c.toUInt32 r.toUInt32
   endFrame := rlEnd
   pollEvents := return Keys.decode (← rlPoll)

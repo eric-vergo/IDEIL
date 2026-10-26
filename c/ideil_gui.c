@@ -13,7 +13,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_init(uint32_t cols, uint32_t rows, uint32_t c
     uint32_t fs, b_lean_obj_arg title, b_lean_obj_arg font, lean_obj_arg w) {
   MAIN(SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI);
     SetTraceLogLevel(LOG_ERROR); InitWindow(cols * cw, rows * ch, lean_string_cstr(title));
-    SetTargetFPS(60); SetExitKey(KEY_NULL);
+    SetTargetFPS(60); SetExitKey(KEY_NULL); ideil_gui_hook_keys();
     float k = GetWindowScaleDPI().x; if (k <= 0) k = 1;
     g_cw = (int)(cw * k); g_ch = (int)(ch * k);
     ideil_gui_load_font(lean_string_cstr(font), (int)(fs * k + 0.5f)););
@@ -23,6 +23,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_init(uint32_t cols, uint32_t rows, uint32_t c
 LEAN_EXPORT lean_obj_res ideil_gui_begin(lean_obj_arg w) {
   __block int lost = 0;
   MAIN(int sw = GetRenderWidth(), sh = GetRenderHeight();
+    if (ideil_gui_dyn_reload()) lost = 1;  /* F-A: new fallback glyphs: repaint everything */
     if (sw != g_w || sh != g_h) {
       if (g_w) UnloadRenderTexture(g_canvas);
       g_canvas = LoadRenderTexture(sw, sh); g_w = sw; g_h = sh; lost = 1;
@@ -40,8 +41,9 @@ LEAN_EXPORT lean_obj_res ideil_gui_run(uint32_t col, uint32_t row, b_lean_obj_ar
     for (int i = 0; *p; p += sz, i++) {
       int cp = GetCodepointNext(p, &sz);
       if (cp == ' ') continue;
-      ideil_gui_draw_cp(cp, (float)(x + i * g_cw), (float)y, f);
-      if (flags & 1) ideil_gui_draw_cp(cp, (float)(x + i * g_cw + 1), (float)y, f);
+      int cells = flags & 8 ? 2 : 1;  /* F-A: a lone wide (CJK) character spans two cells */
+      ideil_gui_draw_cp(cp, (float)(x + i * g_cw), (float)y, f, cells);
+      if (flags & 1) ideil_gui_draw_cp(cp, (float)(x + i * g_cw + 1), (float)y, f, cells);
     }
     if (flags & 2) DrawRectangle(x, y + g_ch - 2, n * g_cw, 1, f););
   return lean_io_result_mk_ok(lean_box(0));
@@ -74,7 +76,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_poll(lean_obj_arg w) {
     while ((k = GetKeyPressed()) != 0) a = lean_array_push(a, lean_box_uint32(k | mods));
     for (size_t i = 0; i < sizeof rep / sizeof rep[0]; i++)
       if (IsKeyPressedRepeat(rep[i])) a = lean_array_push(a, lean_box_uint32(rep[i] | mods));
-    while ((k = GetCharPressed()) != 0) a = lean_array_push(a, lean_box_uint32(k | mods | 1u << 30)););
+    a = ideil_gui_drain_keys(a, mods););  /* chars and F12 (c/ideil_gui_keys.c, F-A) */
   return lean_io_result_mk_ok(a);
 }
 LEAN_EXPORT lean_obj_res ideil_gui_should_close(lean_obj_arg w) {

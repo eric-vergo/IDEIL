@@ -178,6 +178,9 @@ class _Project:
         a = self.app(os.path.join(root, "Lakeproj", "A.lean"), cols=160)
         a.wait_for(r"project: .*v4\.99\.0", timeout=40)
         a.wait_until(lambda x: "[v4.99.0]" in x.row(STATUS_ROW), "toolchain tag", 40)
+        # F-A (QA6-A11): the embedded/supervised engines cannot import another toolchain's
+        # oleans, so every engine choice routes this project to the external engine
+        a.wait_until(lambda x: "external" in x.row(STATUS_ROW), "external engine", 40)
 
     def test_not_a_project(self):
         p = os.path.join(self.tmp, "solo.lean")

@@ -66,7 +66,7 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .save => some (if s.readOnly then ({ s with message := State.readOnlyMessage }, #[]) else (s, #[.save]))
   | .saveAll => some (s, #[.saveAll])
   | .quit =>
-    some (if s.anyDirty then ({ s with mode := .confirmQuit, message := quitPrompt }, #[]) else (s, #[.quit]))
+    some (if s.anyDirty then ({ s with mode := .confirmQuit, message := s.quitPromptFor }, #[]) else (s, #[.quit]))
   | .undo => some s.doUndo
   | .redo => some s.doRedo
   | .redraw => some (s, #[.redraw])

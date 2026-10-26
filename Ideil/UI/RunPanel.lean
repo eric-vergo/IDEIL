@@ -103,7 +103,8 @@ def findOpen (s : State) (replace : Bool) : State :=
       | none => none
     let query := sel.getD s.findLast
     let f : FindState := {
-      query, cursor := query.length, origin := (s.selection?.map (·.1)).getD s.buf.cur,
+      query, cursor := query.length, selectAll := !query.isEmpty && !replace,  -- F-A: typing replaces it
+      origin := (s.selection?.map (·.1)).getD s.buf.cur,
       originScroll := (s.scrollLine, s.scrollCol), showReplace := replace,
       field := if replace then .replace else .find }
     let f := f.recompute s.doc.path s.buf.lines f.origin

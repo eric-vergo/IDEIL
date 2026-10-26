@@ -127,11 +127,21 @@ def insertNewline (b : Buffer) : Buffer :=
   let b := { b with lines := before ++ #[l, r] ++ after }
   b.setCursor ⟨p.line + 1, 0⟩
 
-/-- Insert arbitrary text (may contain `\n`). -/
+/-- Insert arbitrary text (may contain `\n`). F-A (QA6-A10): the line array is rebuilt once,
+not once per inserted newline (a 40 000-line paste was quadratic). -/
 def insertText (b : Buffer) (t : String) : Buffer :=
   match t.splitOn "\n" with
   | [] => b
-  | first :: rest => rest.foldl (fun b s => (b.insertNewline).insertInline s) (b.insertInline first)
+  | [one] => b.insertInline one
+  | first :: rest =>
+    let p := b.cur
+    let (l, r) := splitAt (b.getLine p.line) p.col
+    let last := rest.getLast?.getD ""
+    let mid := rest.dropLast.toArray
+    let before := b.lines.extract 0 p.line
+    let after := b.lines.extract (p.line + 1) b.lines.size
+    let b := { b with lines := before ++ #[l ++ first] ++ mid ++ #[last ++ r] ++ after }
+    b.setCursor ⟨p.line + rest.length, lineLen last⟩
 
 /-- Delete the character before the cursor, joining lines at column 0. -/
 def backspace (b : Buffer) : Buffer :=

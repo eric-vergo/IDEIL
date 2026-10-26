@@ -18,7 +18,7 @@ section (e) for the app and dmg sizes.
 | `Contents/MacOS/IDEIL` | `mac/launcher.m` (99 lines, Objective-C; listed in `docs/PURITY.md`) |
 | `Contents/MacOS/ideil-gui` | `lake build ideil-gui`, with its raylib reference rewritten to the bundled copy |
 | `Contents/MacOS/ideil-engine` | `lake build ideil-engine` (WP3-E4b): the worker of the supervised engine, the default (`ideil-engine --serve`; `Engine.Supervised.findWorker` looks next to `ideil-gui` first). Without it the editor falls back to the embedded engine and says so. `bundle-app.sh --test` runs it once (`--engine supervised --goals`), `mac-smoke.sh` checks it is there |
-| `Contents/Frameworks/libraylib.620.dylib` | Homebrew's raylib 6.2 (its other dependencies are system frameworks) |
+| (no `Contents/Frameworks/`) | raylib 6.2 is linked statically into `ideil-gui` since F-A (Homebrew's `libraylib.a`; its other dependencies are system frameworks) |
 | `Contents/Resources/IDEIL.icns` | `mac/IDEIL.icns`, drawn by `scripts/mac-icon.py` |
 | `Contents/Info.plist` | `mac/Info.plist` with the version from `Ideil/Core/Version.lean`; declares the `.lean` document type so the app appears under Open With |
 

@@ -4,6 +4,7 @@ import IdeilGui.Keys
 import IdeilGui.Loop
 import IdeilGui.Mouse
 import LeanTests.GuiFeatures
+import LeanTests.FAFixes
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -41,7 +42,7 @@ def main : IO UInt32 := do
   frame b none scr
   let log ← Stub.take rec_
   let want := #["begin", "run 0 0 \"abc\" fg=std 1", "run 3 0 \"de\"", "run 5 0 \"     \"",
-    "run 0 1 \"          \"", "end"]
+    "run 0 1 \"          \"", "deco clear", "end"]  -- F-A (QA6-A12): a full repaint clears decorations
   check r "full frame: runs merged per style" (log == want) s!"{log}"
   -- reverse/bold are part of the style key
   let scr2 := (scr.putStr 1 0 "xy" { reverse := true }).putStr 1 2 "z" { reverse := true, bold := true }
@@ -183,7 +184,7 @@ def main : IO UInt32 := do
   check r "step: double click" (sh.lastClick.map (·.2.2.2) == some 2)
   mr.closeRef.set true
   let some sh ← step mb {} sh | check r "close asks" false; return 1
-  check r "step: close on dirty asks" (sh.st.mode == .confirmQuit && sh.st.message == quitPrompt)
+  check r "step: close on dirty asks" (sh.st.mode == .confirmQuit && sh.st.message == sh.st.quitPromptFor)
   let some sh ← step mb {} sh | check r "close edge" false; return 1
   check r "step: close is edge-triggered" (sh.st.mode == .confirmQuit)
   mr.closeRef.set true
@@ -312,6 +313,8 @@ def main : IO UInt32 := do
   -- P7 end
   -- WP2-P8: GUI layer checks (LeanTests/GuiFeatures.lean)
   GuiFeatures.run (fun n ok d => check r n ok d)
+  -- F-A: QA6-A fix pass (LeanTests/FAFixes.lean)
+  FAFixes.run (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

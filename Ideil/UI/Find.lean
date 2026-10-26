@@ -38,6 +38,9 @@ structure FindState where
   field : FindField := .find
   /-- Codepoint index into the active field. -/
   cursor : Nat := 0
+  /-- F-A: the query is selected (the bar reopened on the last query or the selection): the
+  first typed character replaces it, as in VS Code. Any field key clears it. -/
+  selectAll : Bool := false
   /-- The bar takes the keys; `false` after a click in the text (the bar stays open). -/
   focused : Bool := true
   /-- Every match, in document order (capped at `Find.cap`). -/
@@ -172,6 +175,12 @@ def stale (f : FindState) (path : System.FilePath) (lines : Array String) : Bool
 
 /-- Text-field editing on the active field: `none` when `k` is not a field key. -/
 def editKey (f : FindState) (k : Key) : Option FindState :=
+  -- F-A: typing, a paste or a delete replaces a selected query; movement keys deselect
+  let f := if !f.selectAll then f else
+    match k with
+    | .char _ | .paste _ | .backspace | .delete =>
+      { f.setText "" with cursor := 0, selectAll := false }
+    | _ => { f with selectAll := false }
   let cs := f.text.toList
   let cur := min f.cursor cs.length
   let put (cs' : List Char) (c : Nat) : FindState := { f.setText (String.ofList cs') with cursor := c }
@@ -223,7 +232,9 @@ def draw (scr : Screen) (f : FindState) (rc : Rect) (th : Theme) (replaceKey : S
     let off := if cur + 1 > fieldW then cur + 1 - fieldW else 0
     let shown := String.ofList ((cs.drop off).take fieldW)
     scr := scr.fill y (rc.x + labelW) fieldW { ch := ' ', style := {} }
-    scr := scr.putStr y (rc.x + labelW) shown {} fieldW
+    -- F-A: a selected query is drawn as a selection
+    let st : Style := if active && f.selectAll then th.selection else {}
+    scr := scr.putStr y (rc.x + labelW) shown st fieldW
     if !right.isEmpty then scr := scr.putStr y rx right th.tabBar right.length
     let c := if active && f.focused then some (y, rc.x + labelW + listWidth ((cs.drop off).take (cur - off)))
       else none

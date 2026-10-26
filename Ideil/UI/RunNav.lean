@@ -270,6 +270,12 @@ def navPopupKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :
     | .up => some ({ s with completion? := some (c.move (-1)) }, #[])
     | .down => some ({ s with completion? := some (c.move 1) }, #[])
     | .tab | .enter =>
+      -- F-A: Enter on an untouched popup whose suggestion is exactly the typed word inserts a
+      -- newline (VS Code); Tab, or Enter after Up/Down, accepts
+      let exact := match c.selected?, Completion.prefixOf s.buf c.prefixStart with
+        | some it, some pre => (it.insertText?.getD it.label) == pre
+        | _, _ => false
+      if k == .enter && !c.navigated && exact then none else
       match c.accept s.buf with
       | some b =>
         let s := { s with completion? := none }

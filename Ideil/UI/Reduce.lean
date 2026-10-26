@@ -17,7 +17,19 @@ namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
-def quitPrompt : String := "Unsaved changes. Ctrl-Q again to quit, Esc to cancel"
+
+/-- F-A (QA6-A02): a key name as the shell shows it: `Ctrl-` is `Cmd-` in the macOS GUI (which
+reads Cmd as Ctrl; these keys are not ones macOS keeps, see `KeyMap.macLabel`). -/
+def State.shellKey (s : State) (l : String) : String :=
+  if s.isGui && System.Platform.isOSX then l.replace "Ctrl-" "Cmd-" else l
+
+/-- F-A (QA6-A14): the quit confirmation names the unsaved files (two, then a count) and offers
+Save All (`Ctrl-S` while it is shown). -/
+def State.quitPromptFor (s : State) : String :=
+  let names := (s.docs.filter fun d => d.doc.dirty && !d.readOnly).map (·.tabName)
+  let shown := ", ".intercalate (names.toList.take 2)
+  let more := if names.size > 2 then s!" (+{names.size - 2})" else ""
+  s!"Unsaved changes in {shown}{more}. {s.shellKey "Ctrl-Q"} again discards, {s.shellKey "Ctrl-S"} saves all, Esc cancels"
 
 namespace State
 
@@ -122,8 +134,8 @@ def openDoc (s : State) (d : EditorDoc) : State :=
   | some i => { s with active := i, focus := .editor }
   | none => { s with docs := s.docs.push d, active := s.docs.size, focus := .editor }
 
-def closePrompt (name : String) : String :=
-  s!"Unsaved changes in {name}. Ctrl-W again closes, Esc cancels"
+def closePrompt (name : String) (key : String := "Ctrl-W") : String :=
+  s!"Unsaved changes in {name}. {key} again closes, Esc cancels"
 
 /-- Close tab `i` without asking. The last tab is replaced by an empty untitled document. -/
 def closeTabNow (s : State) (i : Nat) : State × Array Cmd :=
@@ -141,7 +153,7 @@ def closeTab (s : State) (i : Nat) : State × Array Cmd :=
   | none => (s, #[])
   | some d =>
     if d.doc.dirty && !d.readOnly then
-      ({ s with mode := .confirmClose i, message := closePrompt d.tabName }, #[])
+      ({ s with mode := .confirmClose i, message := closePrompt d.tabName (s.shellKey "Ctrl-W") }, #[])
     else s.closeTabNow i
 
 /-- Normalise pasted line endings to `\n`. -/
@@ -553,8 +565,8 @@ def markSaved (s : State) (doc : Document) : State :=
   { (s.setDoc doc).setOverwriteArmed false with
     message := s!"Saved {doc.displayName} ({n} line{if n == 1 then "" else "s"})" }
 
-def changedOnDiskMessage : String :=
-  "File changed on disk since it was opened. Ctrl-S again overwrites it; Ctrl-Q, then reopen, reloads"
+def changedOnDiskMessage (s : State := {}) : String :=
+  s!"File changed on disk since it was opened. {s.shellKey "Ctrl-S"} again overwrites it; {s.shellKey "Ctrl-Q"}, then reopen, reloads"
 
 end State
 

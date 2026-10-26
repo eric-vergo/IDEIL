@@ -513,7 +513,12 @@ def goalsMinCols (s : State) : Nat := s.prefs.infoWidth + Layout.infoReserve
 /-- A resize recomputes the horizontal scroll from column 0, so text that fits
 after the window grew is shown from its start (QA1-11). -/
 def resize (s : State) (cols rows : Nat) : State :=
-  ensureVisible ({ s with cols, rows }.setScroll s.scrollLine 0)
+  let s' := ensureVisible ({ s with cols, rows }.setScroll s.scrollLine 0)
+  -- F-A (QA6-A13): the "Sidebar needs at least N columns (now M)" message follows the size:
+  -- gone once the sidebar fits, else with the new width
+  if !s'.message.startsWith "Sidebar needs at least " then s' else
+  if (layout s').sidebar.w > 0 || !s'.prefs.sidebar then { s' with message := "" }
+  else { s' with message := s!"Sidebar needs at least {Layout.sidebarMinCols} columns (now {cols})" }
 
 -- P5 begin
 /-- Text width of the infoview (its rectangle minus the border column); the pref when hidden. -/

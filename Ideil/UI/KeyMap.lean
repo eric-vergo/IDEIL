@@ -59,6 +59,9 @@ def table : Array Binding := #[
   { key := .ctrl 'v', cmd := .paste, label := "Ctrl-V" },
   { key := .ctrl 'a', cmd := .selectAll, label := "Ctrl-A" },
   { key := .ctrl 'f', cmd := .find, label := "Ctrl-F" },
+  -- F-A (QA6-A05): Cmd-H hides the app on macOS, so the GUI's replace key is Ctrl-Alt-F
+  -- (shown Cmd-Alt-F on macOS, VS Code's key); a real Ctrl-H still works in the GUI
+  { key := .ctrl 'f', mods := ca, cmd := .findReplace, label := "Ctrl-Alt-F", gui := true },
   { key := .ctrl 'h', cmd := .findReplace, label := "Ctrl-H", gui := true },
   { key := .fn 3, cmd := .findNext, label := "F3" },
   { key := .fn 3, mods := sh, cmd := .findPrev, label := "Shift-F3" },
@@ -113,7 +116,8 @@ def table : Array Binding := #[
   { key := .pageUp, mods := ct, cmd := .prevTab, label := "Ctrl-PgUp" },
   { key := .left, mods := cs, cmd := .sidebarNarrower, label := "Ctrl-Shift-Left" },
   { key := .right, mods := cs, cmd := .sidebarWider, label := "Ctrl-Shift-Right" },
-  { key := .fn 5, cmd := .refreshTree, label := "F5", scope := .sidebar },
+  -- F-A (QA6-A09): from any pane (it was sidebar-only, so F5 in the editor did nothing)
+  { key := .fn 5, cmd := .refreshTree, label := "F5" },
   { key := .char '=', mods := ct, cmd := .zoomIn, label := "Ctrl-=", gui := true },
   { key := .char '-', mods := ct, cmd := .zoomOut, label := "Ctrl--", gui := true },
   { key := .char '0', mods := ct, cmd := .zoomReset, label := "Ctrl-0", gui := true },
@@ -178,11 +182,20 @@ def tuiKeysFor (c : Command) : Array String :=
   let labels := ((table ++ chords).filter fun b => b.cmd == c && !b.gui).map (·.label)
   labels.foldl (fun acc l => if acc.contains l then acc else acc.push l) #[]
 
+/-- F-A (QA6-A05/A07): keys whose `Cmd-` form macOS keeps for itself (Hide, Spotlight, the
+app switcher): the GUI never receives them, so they are shown with `Ctrl-`. -/
+def macOwned (label : String) : Bool :=
+  label == "Ctrl-H" || label == "Ctrl-Space" || label == "Ctrl-Tab"
+
+/-- The GUI label of a key on macOS: `Ctrl-` written `Cmd-` (the GUI reads Cmd as Ctrl), except
+for the keys macOS owns (`macOwned`). -/
+def macLabel (l : String) : String := if macOwned l then l else l.replace "Ctrl-" "Cmd-"
+
 /-- F1b (QA5-10): the keys the GUI shows: its own bindings first, then the shared ones, with
-`Ctrl-` written `Cmd-` on macOS (the GUI reads Cmd as Ctrl). -/
+`Ctrl-` written `Cmd-` on macOS (`macLabel`). -/
 def guiKeysFor (c : Command) : Array String :=
   let bs := (table ++ chords).filter (·.cmd == c)
-  let mac (l : String) : String := if System.Platform.isOSX then l.replace "Ctrl-" "Cmd-" else l
+  let mac (l : String) : String := if System.Platform.isOSX then macLabel l else l
   let labels := (bs.filter (·.gui) ++ bs.filter (!·.gui)).map (mac ·.label)
   labels.foldl (fun acc l => if acc.contains l then acc else acc.push l) #[]
 
