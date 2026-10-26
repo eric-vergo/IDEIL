@@ -1977,7 +1977,8 @@ partial def waitExit (p : Pty) (ms : Nat) : IO (Option UInt32) := do
   go
 
 def withPty (prog : String) (args : Array String) (cols rows : Nat) (k : Pty → IO Unit) : IO Unit := do
-  let p ← Pty.spawn prog args (← environ) "" cols rows
+  -- R (QA6-517): HISTFILE empty, so the interactive `/bin/sh -i` below writes no ~/.bash_history
+  let p ← Pty.spawn prog args (((← environ).filter (·.1 != "HISTFILE")).push ("HISTFILE", "")) "" cols rows
   try k p finally discard <| p.close 100
 
 def run (r : IO.Ref Result) : IO Unit := do
