@@ -4,6 +4,7 @@ import Ideil.Kernel.Verify
 import Ideil.Engine.Protocol
 import Ideil.Engine.Embedded.Spans
 import Ideil.Engine.Embedded.GoalHover
+import Ideil.UI.EngineBridge
 
 /-!
 `ideil-engine-test`: unit tests of the embedded engine's pure helpers that need `Lean.*`
@@ -348,6 +349,22 @@ def goalHoverTests (r : IO.Ref Result) (env : Environment) : IO Unit := do
     | _ => check r "hoverInExpr: local hover" false s
     check r "hoverInExpr: other is none" (ho matches some none) s
     check r "hoverInExpr: past the line end is none" hb.isNone s
+
+/-- `uiGoalsOf` copies spans (kind words, constant names) and `accomplished`. -/
+def uiGoalsOfTests (r : IO.Ref Result) : IO Unit := do
+  let sp (a b : Nat) (k : SpanKind) : Span := { start := a, stop := b, kind := k }
+  let h1 : Hyp := { names := #["n", "m"], type := "Nat", typeSpans := #[#[sp 0 3 (.const `Nat)]] }
+  let h2 : Hyp := { h1 with names := #["k"], value? := some "n + 1" }
+  let h2 := { h2 with valueSpans := #[#[sp 0 1 .local, sp 4 5 .literal]] }
+  let g : Goal := { type := "n = m", hyps := #[h1, h2] }
+  let g := { g with typeSpans := #[#[sp 0 1 .local, sp 2 3 .other, sp 4 5 .local]] }
+  let u := Ideil.UI.EngineBridge.uiGoalsOf { goals := #[g] }
+  let ug := u.goals[0]!
+  check r "uiGoalsOf: target spans" (ug.typeSpans.map (·.map (·.kind)) == #[#["local", "other", "local"]])
+  check r "uiGoalsOf: const name" (ug.hyps[0]!.typeSpans == #[#[{ start := 0, stop := 3, kind := "const", name? := some "Nat" }]])
+  check r "uiGoalsOf: value spans" (ug.hyps[1]!.valueSpans.map (·.map (·.kind)) == #[#["local", "literal"]])
+  check r "uiGoalsOf: not accomplished" (!u.accomplished)
+  check r "uiGoalsOf: accomplished" (Ideil.UI.EngineBridge.uiGoalsOf { goals := #[], accomplished := true }).accomplished
 -- E2b end
 
 def main : IO UInt32 := do
@@ -363,6 +380,7 @@ def main : IO UInt32 := do
   flattenTests r
   ppSpansTests r env
   goalHoverTests r env
+  uiGoalsOfTests r
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

@@ -2337,6 +2337,149 @@ def run (r : IO.Ref Result) : IO Unit := do
 
 end TermT
 
+-- E2b begin: coloured goal spans, span cursor, goal hover (docs/decisions/WP3-E2b-goal-hover.md)
+namespace GoalHoverTests
+open Infoview InfoviewTests
+
+def natSpan : UISpan := { start := 0, stop := 3, kind := "const", name? := some "Nat" }
+
+/-- `n m : Nat`, `h : n = m`, `⊢ n = m` with E2a-style spans. -/
+def spanGoals : UIGoals := { goals := #[
+  { type := "n = m", typeSpans := #[#[{ start := 0, stop := 1, kind := "local" },
+      { start := 2, stop := 3, kind := "other" }, { start := 4, stop := 5, kind := "local" }]],
+    hyps := #[
+      { names := #["n", "m"], type := "Nat", typeSpans := #[#[natSpan]] },
+      { names := #["h"], type := "n = m", typeSpans := #[#[{ start := 0, stop := 1, kind := "local" },
+          { start := 2, stop := 3, kind := "other" }, { start := 4, stop := 5, kind := "local" }]] }] }] }
+
+/-- Cells of row `i` as (char, style) without continuation cells. -/
+def rowCells (rows : Array (Array Cell)) (i : Nat) : Array Cell :=
+  (rows.getD i #[]).filter (!·.cont)
+
+/-- Column of the first occurrence of `w` in row `i`. -/
+def colOf (rows : Array (Array Cell)) (i : Nat) (w : String) : Option Nat :=
+  let cs := (rowCells rows i).map (·.ch)
+  let n := w.length
+  (List.range cs.size).find? fun c => (cs.extract c (c + n)).toList == w.toList
+
+def chk (r : IO.Ref Result) (name : String) (ok : Bool) (detail : String := "") : IO Unit := do
+  check r name ok
+  if !ok && !detail.isEmpty then IO.eprintln s!"  {detail}"
+
+def run (r : IO.Ref Result) : IO Unit := do
+  let th := Theme.dark
+  let fnFg := (th.token .function).fg
+  let varFg := (th.token .variable).fg
+  let st : InfoviewState := ({} : InfoviewState).apply spanGoals ⟨1, 3⟩ #[]
+  let rows := st.render th 40
+  -- rows: 0 title, 1 Tactic state, 2 goal 1, 3 `n m : Nat`, 4 `h : n = m`, 5 `⊢ n = m`
+  chk r "E2b rows unchanged by spans" (rowStrings rows == rowStrings (({} : InfoviewState).apply
+    { goals := spanGoals.goals.map fun g => { g with typeSpans := #[], hyps := g.hyps.map ({ · with typeSpans := #[] }) } }
+    ⟨1, 3⟩ #[] |>.render th 40)) s!"{rowStrings rows}"
+  match colOf rows 3 "Nat" with
+  | some c =>
+    chk r "E2b const span in the function colour" ((rowCells rows 3)[c]!.style.fg == fnFg &&
+      (rowCells rows 3)[c + 2]!.style.fg == fnFg)
+    chk r "E2b hypothesis names keep the default colour" ((rowCells rows 3)[5]!.style.fg == Color.default)
+  | none => chk r "E2b Nat on row 3" false s!"{rowStrings rows}"
+  match colOf rows 5 "= m" with
+  | some c =>
+    chk r "E2b other span keeps the target style" ((rowCells rows 5)[c]!.style == targetStyle)
+    chk r "E2b local span in the variable colour, bold kept" ((rowCells rows 5)[c + 2]!.style.fg == varFg &&
+      (rowCells rows 5)[c + 2]!.style.bold)
+  | none => chk r "E2b target on row 5" false s!"{rowStrings rows}"
+  -- a wrapped target keeps each span on its own characters (continuation rows under `⊢ `)
+  let long := "aaaa bbbb cccc dddd eeee ffff gggg Nat.succ hhhh"
+  let k := (long.splitOn "Nat.succ")[0]!.length
+  let wsp : UISpan := { start := k, stop := k + 8, kind := "const", name? := some "Nat.succ" }
+  let wg : UIGoals := { goals := #[{ type := long, typeSpans := #[#[wsp]] }] }
+  let wst : InfoviewState := ({} : InfoviewState).apply wg ⟨0, 0⟩ #[]
+  let wrows := wst.render th 24
+  let plain := (({} : InfoviewState).apply { goals := #[{ type := long }] } ⟨0, 0⟩ #[]).render th 24
+  chk r "E2b wrapped target: same rows as without spans" (rowStrings wrows == rowStrings plain)
+    s!"{rowStrings wrows}"
+  let hit := (List.range wrows.size).findSome? fun i => (colOf wrows i "Nat.succ").map (i, ·)
+  match hit with
+  | some (i, c) =>
+    chk r "E2b wrapped target: the span's cells are coloured, its neighbours not"
+      (i > 2 && (List.range 8).all (fun j => (rowCells wrows i)[c + j]!.style.fg == fnFg) &&
+        (rowCells wrows i)[c - 2]!.style.fg != fnFg)
+    chk r "E2b wrapped target: rowSpans on the continuation row"
+      (((wst.rowSpans 24).getD i #[]).any fun (a, b, ref) => a == c && b == c + 8 && ref.part == .target &&
+        ref.col == k && ref.kind == "const")
+  | none => chk r "E2b wrapped target has Nat.succ on one row" false s!"{rowStrings wrows}"
+  -- span cursor: Right on the hypothesis row selects `Nat`, Left clears; Left on a header folds
+  let sf := { st with focused := true, sel := 3 }
+  let sR := sf.update .right 40 20
+  chk r "E2b Right on a hypothesis row puts the span cursor on Nat" (sR.spanSel == some 0 &&
+    !sR.isCollapsed (.goal 0) && ((sR.selectedSpan? 40).map (·.2.2.part)) == some (.hyp 0))
+  let rR := sR.render th 40
+  let c := (colOf rR 3 "Nat").getD 0
+  let hlOk := (rowCells rR 3)[c]!.style.underline && !(rowCells rR 3)[c]!.style.reverse &&
+    (rowCells rR 3)[1]!.style.reverse
+  chk r "E2b the selected span is highlighted (underlined, not reversed)" (c > 0 && hlOk)
+  chk r "E2b Right again stays on the last span" ((sR.update .right 40 20).spanSel == some 0)
+  chk r "E2b Left clears the span cursor" ((sR.update .left 40 20).spanSel == none)
+  let s4 := ({ sf with sel := 4 } : InfoviewState).update .right 40 20 |>.update .right 40 20
+  chk r "E2b two spans on `h : n = m` (other is not hoverable)" (s4.spanSel == some 1 &&
+    ((s4.selectedSpan? 40).map (·.2.2.col)) == some 4)
+  chk r "E2b Down clears the span cursor" ((sR.update .down 40 20).spanSel == none)
+  let sH := ({ sf with sel := 2 } : InfoviewState).update .left 40 20
+  chk r "E2b Left on a goal header still folds it" (sH.isCollapsed (.goal 0) && sH.spanSel == none)
+  -- Goals accomplished ✓
+  let acc := (({} : InfoviewState).apply { accomplished := true } ⟨0, 0⟩ #[]).render th 40
+  chk r "E2b Goals accomplished row" ((rowStrings acc)[2]? == some "   Goals accomplished ✓" &&
+    (rowCells acc 2)[3]!.style == th.success) s!"{rowStrings acc}"
+  chk r "E2b no goals without accomplished" ((rowStrings ((({} : InfoviewState).apply {} ⟨0, 0⟩ #[]).render th 40))[2]? ==
+    some "   No goals")
+  -- State level: F4 in the focused pane asks for the goal hover, the answer shows a box hanging
+  -- from the row; Enter on the const span asks with `jump`, the answer opens the definition
+  let s0 : State := State.ofDoc { buf := Buffer.ofLines #["theorem t (n m : Nat) (h : n = m) : n = m := by", "  exact h", ""] } 100 30
+  let sA := (s0.applyEngineUpdate { goals := some (spanGoals, ⟨1, 2⟩) }).setShowGoals true
+  let sF := { sA.setInfo { sA.infoState with sel := 3 } with focus := .infoview }
+  let (sK, _) := update sF (.key .right {})
+  chk r "E2b Right in the focused pane moves the span cursor" (sK.cur.info.spanSel == some 0)
+  let (sQ, _) := update sK (.key (.fn 4) {})
+  match sQ.navReq? with
+  | some { kind := .goalHover 0 (.hyp 0) 0 0 false, pos, .. } =>
+    chk r "E2b F4 asks for the goal hover at the goals' position" (pos == ⟨1, 2⟩ && sQ.goalHoverAnchor? == some (3, 11))
+      s!"{repr sQ.goalHoverAnchor?}"
+  | other => chk r "E2b F4 sends NavKind.goalHover" false s!"{repr other}"
+  let loc : UILocation := { path := "/toolchain/src/lean/Init/Prelude.lean", selection := (⟨1356, 10⟩, ⟨1356, 13⟩),
+                            module? := some "Init.Prelude", readOnly := true }
+  let hv : UIGoalTermHover := { kind := "const", name? := some "Nat", typeText := "Type", doc? := some "The naturals.",
+                                defOf? := some loc }
+  let (sB, _) := sQ.handleAnswer (.goalHover sQ.navReqId (some hv))
+  match sB.hover? with
+  | some h =>
+    chk r "E2b the hover box hangs from the infoview row" (h.infoAt? == some (3, 11) &&
+      h.lines[0]? == some "Nat : Type" && h.lines.any (·.startsWith "(const) defined in Prelude.lean:1357"))
+      s!"{repr h}"
+    let l := layout sB
+    let rc := hoverRect sB l h
+    chk r "E2b the box is below the row, inside the window" (!rc.isEmpty && rc.y == l.infoview.y + 4 &&
+      rc.x + rc.w ≤ l.infoview.x + l.infoview.w) s!"{repr rc}"
+  | none => chk r "E2b answer opens the hover box" false
+  let (sE, _) := update sK (.key .enter {})
+  match sE.navReq? with
+  | some { kind := .goalHover _ _ _ _ true, .. } =>
+    let (sJ, cJ) := sE.handleAnswer (.goalHover sE.navReqId (some hv))
+    chk r "E2b Enter on a const span jumps to its definition" (cJ.any (· matches .openFile _ true _) &&
+      sJ.focus == .editor && sJ.nav.back.size > sE.nav.back.size) s!"{repr cJ}"
+  | other => chk r "E2b Enter on a const span asks with jump" false s!"{repr other}"
+  -- a click on a goal span selects it and asks for its hover
+  let rc := (layout sA).infoview
+  let mc := rc.x + 1 + 11
+  let (sC, _) := update sA (.mouse { kind := .press, button := .left, col := mc, row := rc.y + 3 })
+  chk r "E2b a click on a span selects it and asks for its hover" (sC.focus == .infoview &&
+    sC.cur.info.sel == 3 && sC.cur.info.spanSel == some 0 &&
+    (sC.navReq?.any fun q => q.kind matches .goalHover 0 (.hyp 0) 0 0 false))
+  chk r "E2b a span is clickable (GUI pointer)" (RunInfoview.clickable sA mc (rc.y + 3) &&
+    !RunInfoview.clickable sA (rc.x + 2) (rc.y + 3))
+
+end GoalHoverTests
+-- E2b end
+
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   Ideil.Project.Config.disabled.set true  -- WP3-U9: never the user's ~/.config/ideil/config
@@ -2715,6 +2858,7 @@ def main : IO UInt32 := do
   p2bTests r
   InfoviewTests.run r
   InfoviewMouseTests.run r
+  GoalHoverTests.run r  -- E2b
   ContextMenuTests.run r  -- WP3-U2
   p6Tests r
   p7Tests r

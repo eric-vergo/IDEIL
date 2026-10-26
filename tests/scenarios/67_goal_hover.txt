@@ -1,0 +1,29 @@
+# WP3-E2b: coloured goal spans and hover inside goals. With the embedded engine and truecolour,
+# the infoview's `Nat` (a constant) is drawn in the semantic function colour (#DCDCAA) and the
+# local `n` in the variable colour (#9CDCFE). F6 focuses the pane, Down Down selects the
+# `n m : Nat` row, Right puts the span cursor on `Nat`, F4 shows its hover (name, type, where it
+# is defined), Esc closes it.
+env IDEIL_ENGINE=embedded
+env IDEIL_INFOVIEW_AUTO=on
+env IDEIL_COLORS=24
+timeout 60
+copy $FIXTURES/goalhover.lean $TMP/goalhover.lean
+open $TMP/goalhover.lean 120x30
+expect_row -1 embedded ✓
+# end of line 2 (after the rw): n m : Nat, h : n = m, ⊢ n = m
+key Down End
+expect_row -1 Ln 2, Col 20
+expect_row 3 │     n m : Nat$
+expect_row 5 │     ⊢ n = m$
+expect_cell_re 3 Nat fg=dcdcaa
+expect_cell_re 5 ⊢ bold=true
+shot goal_hover_colours
+key F6 Down Down
+key Right
+key F4
+expect Nat : Type
+expect defined in Prelude\.lean
+shot goal_hover_box
+key Esc
+expect_not Nat : Type
+expect_row 3 │     n m : Nat$

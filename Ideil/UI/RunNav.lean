@@ -128,8 +128,8 @@ def gotoLocation (s : State) (l : UILocation) : State × Array Cmd :=
     if l.path == s.doc.path then ({ s.setCursorAt l.selection.1 with focus := .editor }, #[])
     else ({ s with focus := .editor }, #[.openFile l.path l.readOnly (some l.selection.1)])
 
-/-- E2b: a goal-term hover as the hover box shows it: `name : type` (bold), the docstring, then
-`(kind)` and where a constant is defined. -/
+/-- E2b: a goal-term hover as the hover box shows it: `name : type` (bold), `(kind)` and where a
+constant is defined, then the docstring. -/
 def goalTermHoverText (h : UIGoalTermHover) : UIHover :=
   let sig := match h.name? with
     | some n => if h.typeText.isEmpty then n else s!"{n} : {h.typeText}"
@@ -141,7 +141,7 @@ def goalTermHoverText (h : UIGoalTermHover) : UIHover :=
       s!"({h.kind}) defined in {file}{match l.module? with | some m => s!" ({m})" | none => ""}"
     | none => s!"({h.kind})"
   let doc := match h.doc? with
-    | some d => if d.trimAscii.isEmpty then defLine else d.trimAscii.toString ++ "\n\n" ++ defLine
+    | some d => if d.trimAscii.isEmpty then defLine else defLine ++ "\n" ++ d.trimAscii.toString
     | none => defLine
   { signature := sig, doc }
 
