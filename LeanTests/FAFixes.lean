@@ -1,6 +1,7 @@
 import IdeilGui.Stub
 import IdeilGui.Keys
 import IdeilGui.Loop
+import IdeilGui.Render
 import Ideil.UI.EngineBridge
 
 /-! F-A regression checks (QA6-A fix pass, docs/decisions/WP3-FA-fixes.md), run from
@@ -100,6 +101,14 @@ def run (check : Check) : IO Unit := do
     (t3.message == "Sidebar needs at least 100 columns (now 40)" &&
      rowsTxt.any (·.startsWith "Sidebar needs"))
     s!"{rowsTxt}"
+  -- QA6-A03: a repainted cell also repaints its right neighbour (the old glyph's overhang)
+  let old := (Screen.blank 10 1).putStr 0 0 "a●x" {}
+  let new := (Screen.blank 10 1).putStr 0 0 "a x" {}
+  let pr ← Stub.new 10 1
+  frame (Stub.backend pr) (some old) new
+  let plog ← Stub.take pr
+  check "repaint covers the right neighbour of a changed cell (QA6-A03)"
+    (plog.any (·.startsWith "run 1 0 \" \"") && plog.any (·.startsWith "run 2 0 \"x\"")) s!"{plog}"
   IO.FS.removeDirAll tmp
 
 end FAFixes

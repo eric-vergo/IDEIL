@@ -68,6 +68,11 @@ def plan (prev : Option Screen) (scr : Screen) : Array Op := Id.run do
       let endCol := col + cells.size
       if eol && endCol < scr.cols then
         out := out.push (.run endCol row (String.ofList (List.replicate (scr.cols - endCol) ' ')) {})
+      -- F-A (QA6-A03): a glyph's ink can overhang into the cell on its right (`●`, wide
+      -- symbols); when a cell is repainted, repaint its unchanged right neighbour too, so the old
+      -- glyph's sliver goes (only in a diff: a full repaint covers every cell anyway)
+      else if prev.isSome && endCol < scr.cols && !(scr.get row endCol).cont then
+        out := out ++ splitRun row endCol #[scr.get row endCol]
   -- WP3-U1: the backend keeps the decorations and replays them every frame; resend on change.
   -- F-A (QA6-A12): a full repaint (`prev = none`: zoom, Ctrl-B's layout change, a lost canvas)
   -- always clears them, since the backend may still hold the previous frame's lines
