@@ -101,6 +101,12 @@ unreadable file).
   Panel; in the infoview Pin / Unpin, Toggle Infoview. Shift-F10 opens it at the cursor. Click a
   row (or Up/Down and Enter); Esc or a click elsewhere closes it. Ctrl-click stays Go to
   Definition, as before.
+- **Terminal (WP3-T3).** Ctrl-` (or Alt-`; palette "View: Toggle Terminal") opens the panel's
+  Terminal tab with your login shell (`$SHELL -l`, `TERM=xterm-256color`) in the workspace root
+  and gives it the keys; pressed again it hides the panel. Every key goes to the shell (Ctrl-C is
+  SIGINT, Esc, Tab, arrows) except Cmd chords (Cmd-C / Cmd-V copy and paste), F6 / Shift-F6 (leave),
+  Ctrl-Q and zoom. The wheel scrolls back (`[-N]` in the header); `exit` shows `[process exited N]`
+  and Enter restarts; right-click → Kill Shell. Quitting the app ends the shell.
 
 - **HiDPI.** The window is created with `FLAG_WINDOW_HIGHDPI`. The canvas, the cells and the
   mouse coordinates are in physical pixels (`GetRenderWidth/Height`); the font is loaded at

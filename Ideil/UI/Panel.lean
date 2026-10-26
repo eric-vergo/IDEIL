@@ -25,6 +25,8 @@ namespace Ideil.UI
 open Ideil.Core Ideil.Term
 
 inductive PanelTab | build | problems | references
+  /-- WP3-T3: the integrated terminal (`Ideil/UI/Terminal.lean` draws its body). -/
+  | terminal
 deriving Repr, BEq, Inhabited
 
 /-- A row of the Problems tab. -/
@@ -82,7 +84,8 @@ def tabLabels (p : PanelState) (b : BuildPanel) (problems : Nat) :
   let names : Array (PanelTab × String) := #[
     (.build, if p.tab == .build && !b.data.summary.isEmpty then s!"Build: {b.data.summary}" else "Build"),
     (.problems, s!"Problems ({problems})"),
-    (.references, "References")]
+    (.references, "References"),
+    (.terminal, "Terminal")]  -- WP3-T3
   let mut x := 1
   let mut out := #[]
   for (t, n) in names do
@@ -100,7 +103,7 @@ def listPos (p : PanelState) : Option (Nat × Nat) :=
   match p.tab with
   | .problems => some (p.probSel, p.probScroll)
   | .references => some (p.refSel, p.refScroll)
-  | .build => none
+  | .build | .terminal => none
 
 /-- Move the list tab's selection to `sel` (clamped to `n` rows), keeping it inside a body
 of `body` rows. -/
@@ -112,7 +115,7 @@ def select (p : PanelState) (sel n body : Nat) : PanelState :=
   match p.tab with
   | .problems => { p with probSel := sel, probScroll := sc }
   | .references => { p with refSel := sel, refScroll := sc }
-  | .build => p
+  | .build | .terminal => p
 
 end PanelState
 
@@ -137,10 +140,12 @@ def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Prob
       else if nErr > 0 then "(F8 next, Esc hides)" else "(F7 rebuild, Esc hides)"
     | .problems => "(Enter jumps, Esc hides)"
     | .references => "(Enter jumps, Esc hides)"
+    | .terminal => "(F6 leaves, Alt-` hides)"  -- WP3-T3
   let kx := rc.x + tabsEnd + 2
   if kx < rc.x + rc.w then
     scr := scr.putStr rc.y kx keys hdr (rc.x + rc.w - kx)
   if p.tab == .build then return scr
+  if p.tab == .terminal then return scr  -- WP3-T3: `Terminal.draw` fills the body
   let body := rc.h - 1
   for i in [0:body] do
     scr := scr.fill (rc.y + 1 + i) rc.x rc.w Cell.blank

@@ -1,0 +1,33 @@
+# WP3-T3: the integrated terminal. Alt-` (ESC `) opens the panel's Terminal tab with an
+# isolated zsh (no rc files but $TMP/.zshrc: prompt `$ `, no PROMPT_SP), focused; typed keys go
+# to the shell. At 80x24 the panel is rows 14 (header) .. 21 (body: 15..21, 7 rows).
+env IDEIL_SHELL=/bin/zsh
+env IDEIL_SHELL_ARGS=
+env HOME=$TMP
+env ZDOTDIR=$TMP
+write $TMP/.zshrc PS1='$ '\nsetopt no_prompt_sp\nPROMPT_EOL_MARK=\n
+write $TMP/a.lean def a := 1\n
+open $TMP/a.lean
+key A-Grave
+expect_row 14 \[Terminal\]
+expect_row 15 ^\$$
+type echo hi<Enter>
+expect_row 15 ^\$ echo hi$
+expect_row 16 ^hi$
+expect_row 17 ^\$$
+type echo $((6*7))<Enter>
+expect_row 18 ^42$
+# Alt-` again (the terminal has the keys) hides the panel; the editor gets them back
+key A-Grave
+expect_not \[Terminal\]
+type x
+expect_row 0 xdef a
+# and once more: the same shell, its screen kept
+key A-Grave
+expect_row 16 ^hi$
+type exit<Enter>
+expect \[process exited 0\] press Enter to restart
+key Enter
+expect_row 15 ^\$$
+type echo again<Enter>
+expect_row 16 ^again$

@@ -338,7 +338,24 @@ def run (check : Check) : IO Unit := do
     let log ← Stub.take cmr
     check "context menu: Esc closes it, the box goes (U2)" (csh.st.overlay.isNone &&
       !log.any (·.startsWith s!"deco box {r.x} {r.y} ")) s!"{log.filter (·.startsWith "deco")}"
-  -- 15. WP3-U10a: the GUI's start theme is `Theme.ofSpec darkPlusGui` (darkPlus + the GUI
+  -- 15. WP3-T3: terminal output reaches the panel cells; the cursor sits in the body. The shell
+  -- itself is not started here (the pty scenarios 61-63 do): the spawn is answered by hand.
+  let tr3 ← Stub.new 100 30
+  let tb3 := Stub.backend tr3
+  let ts0 := { stateOf "def a := 1" 100 30 with isGui := true, theme := Theme.gui }
+  let (ts1, tc1) := update ts0 (.key (.char '`') { ctrl := true })
+  let spawned := tc1.any fun | .io (.spawnShell 1 _ _ _) => true | _ => false
+  let (ts2, _) := update ts1 (.app (.ptySpawned 1 true ""))
+  tr3.events.set #[.app (.ptyOutput 1 ⟨"hello-term\r\n$ ".toUTF8⟩)]
+  let some tsh ← step tb3 {} { st := ts2 } | check "terminal step" false ""; return
+  let body := Terminal.bodyRect (layout tsh.st)
+  let log ← Stub.take tr3
+  let hasRun := log.any fun l => l.startsWith s!"run {body.x} {body.y} " && (l.splitOn "hello-term").length > 1
+  check "terminal: Ctrl-` spawns, output drawn in the panel body (T3)" (spawned && hasRun)
+    s!"{body.x} {body.y} {log.filter (·.startsWith "run")}"
+  check "terminal: the cursor after the prompt (T3)" (log.contains s!"cursor {body.x + 2} {body.y + 1}")
+    s!"{log.filter (·.startsWith "cursor")}"
+  -- 16. WP3-U10a: the GUI's start theme is `Theme.ofSpec darkPlusGui` (darkPlus + the GUI
   -- overlay); its frame and the stub's draw log are the ones `Theme.gui` gave
   let gs := { stateOf "theorem t : True := trivial -- c\n#check t\n" 100 30 with isGui := true }
   let gNew := gs.initTheme {}

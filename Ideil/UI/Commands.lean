@@ -32,6 +32,8 @@ inductive Command where
   /-- WP3-U10a: the Color Theme quick pick, save the theme file, the presets (Dark+ is the
   shell's own variant, `State.darkPreset`), the theme file's spec. -/
   | colorTheme | saveTheme | resetThemeDark | themeLight | themeDark16 | themeCustom
+  /-- WP3-T3: show / hide (and focus) the terminal panel; kill its shell. -/
+  | toggleTerminal | killTerminal
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -50,7 +52,8 @@ def all : Array Command := #[
   revealInSidebar, refreshTree, zoomIn, zoomOut, zoomReset, toggleAbbrev,
   saveAll, focusPrev, sidebarNarrower, sidebarWider, restoreRecovery,
   contextMenu, closeOtherTabs, copyPath,
-  colorTheme, saveTheme, resetThemeDark, themeLight, themeDark16, themeCustom]
+  colorTheme, saveTheme, resetThemeDark, themeLight, themeDark16, themeCustom,
+  toggleTerminal, killTerminal]  -- WP3-T3
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -128,6 +131,8 @@ def title : Command → String
   | themeLight => "Preferences: Light Theme"
   | themeDark16 => "Preferences: Dark 16-Colour Theme"
   | themeCustom => "Preferences: Custom Theme (theme.conf)"
+  | toggleTerminal => "View: Toggle Terminal"  -- WP3-T3
+  | killTerminal => "Terminal: Kill Shell"
 
 
 /-- The message of a command that has no implementation yet (later packages add them). -/
