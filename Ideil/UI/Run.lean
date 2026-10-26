@@ -58,7 +58,15 @@ def run (c : Command) (s : State) : State × Array Cmd :=
   match handlers.findSome? (· c s) with
   | some (s, cs) =>
     -- F (QA6-502): F5, a diff or an audit first re-reads the tabs whose file changed on disk
-    if RunDisk.wantsCheck c then (s, #[Cmd.checkDisk true] ++ cs) else (s, cs)
+    if RunDisk.wantsCheck c then (s, #[Cmd.checkDisk true] ++ cs) else
+    -- F (QA6-515): an undo / redo (e.g. of a Replace in Files) while the Search tab shows its
+    -- hits searches again, so the list never shows lines that are gone
+    if (c == .undo || c == .redo) && cs.contains .docChanged && s.panel.tab == .search &&
+        s.build.visible && !s.search.query.isEmpty && s.search.running.isNone &&
+        s.search.pendingReplace.isNone then
+      let (s', cs') := s.startSearch s.search.query
+      (s', cs ++ cs')
+    else (s, cs)
   | none => ({ s with message := c.notAvailable }, #[])
 
 /-- Whether some handler implements `c` in state `s` (the palette could dim the others). -/

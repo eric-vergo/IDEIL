@@ -140,6 +140,15 @@ def run (check : Check) : IO Unit := do
   let g := { State.ofDoc (docAt "/w/a.lean" "def a := 1") 120 40 with isGui := true }
   check "GUI status bar: one cell of padding (QA6-513)" ((statusText g).startsWith " IDEIL" &&
     (statusText { g with isGui := false }).startsWith "IDEIL") (statusText g)
+  -- QA6-515: undo of an edit while the Search tab lists hits searches again
+  let su0 := { State.ofDoc (docAt "/w/a.lean" "def foo := 1") 100 30 with tree := FileTree.ofRoot "/w" "/w" }
+  let (su1, _) := su0.startSearch "foo"
+  let (su2, _) := Command.run .selectAll { su1 with focus := .editor }
+  let (su3, _) := su2.update (.key (.char 'x') {})
+  let su3 := su3.setSearch fun st => { st with running := none }
+  let (su4, cu4) := Command.run .undo su3
+  check "undo with the Search tab open searches again (QA6-515)"
+    (su4.search.running.isSome && cu4.any (fun | .io (.searchFiles ..) => true | _ => false)) s!"{repr cu4}"
   -- QA6-509: the quit finds the app's descendants (grandchildren too) and kills them
   let sh ← Ideil.Rt.IO.spawn { cmd := "sh", args := #["-c", "sleep 30 & wait"], stdout := .null, stderr := .null }
   IO.sleep 300
