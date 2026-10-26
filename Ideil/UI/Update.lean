@@ -263,6 +263,9 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
     if m.kind == .press && m.button == .right && !m.mods.ctrl && s.mode == .normal && s.overlay.isNone then
       ((s.findBlur m).openContextMenu m.col m.row, #[])
     else
+    match RunCore.commandBarMouse Command.run s m <|> s.boundaryMouse m with  -- WP3-U9
+    | some r => r
+    | none =>
     match s.navMouse m with
     | some r => r
     | none =>
@@ -282,6 +285,7 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
     | none => let (s', c) := s.mouseEvent m; (s'.findRefresh.dropStaleAbbrev, c)
   | .app (.command c) => s.menuCommand c  -- WP3-U3: the macOS menu bar
   | .app (.themeSaved ok) => s.themeSavedMsg ok  -- WP3-U10a
+  | .app (.configSaved ok) => s.configSavedMsg ok  -- WP3-U9
   | .app m =>
     match s.termMsg m with  -- WP3-T3: shell output, spawn and exit
     | some r => r
@@ -295,6 +299,7 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   -- P6: a visible sidebar lists its root
   let (s', cmds) := let (s'', c) := s'.treeKick; (s'', cmds ++ c)
   let (s', cmds) := let (s'', c) := s'.termSync; (s'', cmds ++ c)  -- WP3-T3: pty follows the panel
+  let (s', cmds) := let (s'', c) := s'.configKick (cmds.any (· matches .quit)); (s'', c ++ cmds)  -- WP3-U9
   if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)
 
 end State

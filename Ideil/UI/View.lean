@@ -561,6 +561,68 @@ def drawStatus (scr : Screen) (s : State) (l : Layout) : Screen :=
   let bar := s.theme.status
   (scr.fill l.status.y 0 l.status.w { ch := ' ', style := bar }).putStr l.status.y 0 (statusText s) bar
 
+-- WP3-U9 begin: the command bar, the dragged border, the quick pick's box
+
+/-- The command bar's centre box as the quick pick's anchor (`none`: the bar is off). -/
+def barAnchor (l : Layout) : Option (Nat × Nat × Nat) :=
+  let b := l.barBox
+  if b.isEmpty then none else some (b.x, b.y, b.w)
+
+/-- The quick pick's box: hung under the bar when it is shown, else centred. -/
+def quickPickRect (s : State) (l : Layout) (q : QuickPickState) : Rect :=
+  let (x, y, w, h) := match barAnchor l with
+    | some a => q.anchoredRect a s.rows
+    | none => q.rect s.cols s.rows
+  ⟨x, y, w, h⟩
+
+/-- The command bar: ` ◀ ▶` (dim when there is nothing to go back / forward to), the centre
+box `file — workspace` in `commandBar`, the layout glyphs `▯ ▭ ▯` (sidebar, panel, infoview;
+shown ones in `accent`). -/
+def drawCommandBar (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
+  let r := l.commandBar
+  if r.isEmpty then return scr
+  let th := s.theme
+  let base : Style := if s.isGui then { bg := th.tabInactiveBg } else {}
+  let on (b : Bool) : Style := if b then { th.accent with bg := base.bg } else { base with fg := th.dim.fg }
+  let mut scr := scr.fill r.y r.x r.w { ch := ' ', style := base }
+  let (cb, cf, cs, cp, ci) := l.barCols
+  let arrow (b : Bool) : Style := if b then base else { base with fg := th.dim.fg }
+  scr := scr.set r.y cb { ch := '◀', style := arrow !s.nav.back.isEmpty }
+  scr := scr.set r.y cf { ch := '▶', style := arrow !s.nav.fwd.isEmpty }
+  let b := l.barBox
+  if b.w ≥ 4 then
+    scr := scr.fill b.y b.x b.w { ch := ' ', style := th.commandBar }
+    let ws := s.tree.root.fileName.getD ""
+    let t := if ws.isEmpty then s.cur.tabName else s!"{s.cur.tabName} — {ws}"
+    let t := ellipsize t (b.w - 2)
+    let tw := listWidth t.toList
+    scr := scr.putStr b.y (b.x + (b.w - tw) / 2) t th.commandBar tw
+  if cs > b.x + b.w then
+    scr := scr.set r.y cs { ch := '▯', style := on !l.sidebar.isEmpty }
+    scr := scr.set r.y cp { ch := '▭', style := on !l.panel.isEmpty }
+    scr := scr.set r.y ci { ch := '▯', style := on !l.infoview.isEmpty }
+  return scr
+
+/-- Terminal: the border being dragged (its column, or the panel header row) in `borderActive`.
+The GUI draws a thick accent line instead (`decorations`). -/
+def drawDragHighlight (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
+  if s.isGui then return scr
+  let st := s.theme.borderActive
+  let mut scr := scr
+  match s.drag with
+  | some .sidebarBorder =>
+    for i in [0:l.sidebar.h] do
+      scr := scr.modifyStyle (l.sidebar.y + i) (l.sidebar.x + l.sidebar.w - 1) fun _ => st
+  | some .infoBorder =>
+    for i in [0:l.infoview.h] do
+      scr := scr.modifyStyle (l.infoview.y + i) l.infoview.x fun _ => st
+  | some .panelHeader =>
+    for i in [0:l.panel.w] do
+      scr := scr.modifyStyle l.panel.y (l.panel.x + i) fun c => { c with fg := st.fg }
+  | _ => pure ()
+  return scr
+-- WP3-U9 end
+
 /-- WP3-U1: the GUI's decorations for `l` (the terminal gets none): the sidebar's and the
 infoview's border lines, the tab bar's bottom line split around the active tab, which is lifted
 (a box with rounded top corners and an accent line on top), the panel's and the find bar's top
@@ -570,13 +632,19 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
   -- the help box and the modal overlays are drawn in cells over the panes: no lines through them
   -- WP3-U2: the context menu is a box over the panes (their lines cut out under it)
   let menu? := match s.overlay with | some (.contextMenu m) => some m | _ => none
-  if !s.isGui || l.tooSmall || s.mode == .help || (s.overlay.isSome && menu?.isNone) then return #[]
+  -- WP3-U9: the quick pick is a box over the panes too (rounded outline, lines cut out under it)
+  let pick? := match s.overlay with | some (.quickPick q) => some q | _ => none
+  if !s.isGui || l.tooSmall || s.mode == .help || (s.overlay.isSome && menu?.isNone && pick?.isNone) then return #[]
   let th := s.theme
   let mut out : Array Deco := #[]
+  -- WP3-U9: the border being dragged is a thick accent line
+  let line (d : Drag) : Color × Bool := if s.drag == some d then (th.accent.fg, true) else (th.borderLine, false)
   if !l.sidebar.isEmpty then
-    out := out.push (.vline (l.sidebar.x + l.sidebar.w - 1) l.sidebar.y l.sidebar.h .right th.borderLine)
+    let (c, t) := line .sidebarBorder
+    out := out.push (.vline (l.sidebar.x + l.sidebar.w - 1) l.sidebar.y l.sidebar.h .right c t)
   if !l.infoview.isEmpty then
-    out := out.push (.vline l.infoview.x l.infoview.y l.infoview.h .left th.borderLine)
+    let (c, t) := line .infoBorder
+    out := out.push (.vline l.infoview.x l.infoview.y l.infoview.h .left c t)
   let r := l.tabBar
   if !r.isEmpty then
     let (_, more, items) := s.tabBarItems r.w
@@ -594,9 +662,24 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
         out := out.push (.hline r.y x w .top th.tabUnderline)
     | none => out := out.push (.hline r.y r.x r.w .bottom th.borderLine)
   if !l.panel.isEmpty then
-    out := out.push (.hline l.panel.y l.panel.x l.panel.w .top th.panelEdge)
+    let (c, t) := if s.drag == some .panelHeader then (th.accent.fg, true) else (th.panelEdge, false)
+    out := out.push (.hline l.panel.y l.panel.x l.panel.w .top c t)
   if !l.find.isEmpty then
     out := out.push (.hline l.find.y l.find.x l.find.w .top th.findEdge)
+  -- WP3-U9: rounded outlines: the command bar's centre box, the hover box, the completion popup
+  let b := l.barBox
+  if !b.isEmpty && pick?.isNone then out := out.push (.box b.x b.y b.w b.h th.borderLine th.radiusPx .all)
+  if s.overlay.isNone then
+    if let some h := s.hover? then
+      let r := hoverRect s l h
+      if !r.isEmpty then out := out.push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
+    if let some c := s.completion? then
+      let r := completionRect s l c
+      if !r.isEmpty then out := out.push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
+  if let some q := pick? then
+    let r := quickPickRect s l q
+    if !r.isEmpty then
+      out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
   if let some m := menu? then
     let r := contextMenuRect s m
     if !r.isEmpty then
@@ -618,6 +701,7 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   scr := scrF
   scr := drawMessage scr s l
   scr := drawStatus scr s l
+  scr := drawDragHighlight (drawCommandBar scr s l) s l  -- WP3-U9
   if s.mode == .help then
     scr := drawHelp scr s.theme cols rows s.helpScroll s.isGui
     return { scr with cursor := none }
@@ -639,7 +723,7 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
     return { scr' with cursor := c }
   | some (.popup pp) => return { drawPopup scr s pp with cursor }
   -- P1: the quick pick overlay hook
-  | some (.quickPick q) => let (scr', c) := q.drawCursor scr s.theme cols rows; return { scr' with cursor := c }
+  | some (.quickPick q) => let (scr', c) := q.drawCursor scr s.theme cols rows (barAnchor l); return { scr' with cursor := c }
   | none => return { drawNavPopups scr s l with cursor := findCursor.orElse fun _ => cursor }  -- P7
   | some (.contextMenu m) =>  -- WP3-U2: over the panes; the cursor is hidden under the box
     let rc := contextMenuRect s m

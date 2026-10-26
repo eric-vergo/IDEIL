@@ -45,9 +45,12 @@ editor.text = default
   `chrome.tabUnderline`, `panel.edge`, `panel.findEdge`, `diag.message*`.
 - When `editor.text` has explicit colours (Light+), every cell left at the default colours is
   painted with them, so no pane shows the terminal's own background.
+- WP3-U9 draws three of the former *later* slots (no new slot): `chrome.borderActive` (a border
+  being dragged, terminal), `chrome.commandBar` (the command bar's centre box) and `chrome.accent`
+  (the bar's active layout glyphs; the GUI's thick line on a dragged border); `radius` is the corner
+  radius of the GUI's rounded boxes (tabs, hover, completion, quick pick, context menu, bar; 0 = square).
 - Slots marked *later* are in the file (and the theme editor) but not drawn yet: `editor.indentGuide`,
-  `editor.currentLineBorder`, `chrome.borderActive`, `chrome.commandBar`, `chrome.accent`,
-  `chrome.breadcrumbFg`, `chrome.success`, `infoview.*`, `panel.progress`, `diag.lens*`, `git.*`.
+  `editor.currentLineBorder`, `chrome.breadcrumbFg`, `chrome.success`, `infoview.*`, `panel.progress`, `diag.lens*`, `git.*`.
 
 `Preferences: Save Theme` writes every slot, so a saved file is the complete theme.
 

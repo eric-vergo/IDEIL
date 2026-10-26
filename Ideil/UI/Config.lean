@@ -1,0 +1,79 @@
+/-!
+# UI config (WP3-U9)
+
+What the editor remembers between runs in `~/.config/ideil/config` (`Ideil/Project/Config.lean`
+reads and writes the file): the pane widths and the panel height, and which panes are shown.
+One `key = value` per line; unknown keys and bad values are skipped, so an old or hand-edited
+file never stops the editor from starting.
+
+```
+version = 1
+sidebarWidth = 28
+infoWidth = 40
+panelRows = auto
+sidebar = on
+infoview = off
+```
+-/
+
+namespace Ideil.UI
+
+structure UIConfig where
+  sidebarWidth : Nat := 28
+  infoWidth : Nat := 40
+  /-- `none`: the panel's own rule (`auto` in the file). -/
+  panelRows : Option Nat := none
+  /-- `none`: each shell's default (the GUI shows the sidebar, the terminal hides it). -/
+  sidebar : Option Bool := none
+  infoview : Option Bool := none
+  /-- Reserved for the chrome preferences (U8); kept as read. -/
+  chrome : Option Bool := none
+  version : Nat := 1
+deriving Repr, BEq, Inhabited
+
+namespace UIConfig
+
+private def boolStr : Bool → String | true => "on" | false => "off"
+
+private def parseBool? : String → Option Bool
+  | "on" | "true" | "1" => some true
+  | "off" | "false" | "0" => some false
+  | _ => none
+
+def toLines (c : UIConfig) : Array String :=
+  #[s!"version = {c.version}", s!"sidebarWidth = {c.sidebarWidth}", s!"infoWidth = {c.infoWidth}",
+    s!"panelRows = {(c.panelRows.map toString).getD "auto"}"] ++
+  (c.sidebar.map fun b => #[s!"sidebar = {boolStr b}"]).getD #[] ++
+  (c.infoview.map fun b => #[s!"infoview = {boolStr b}"]).getD #[] ++
+  (c.chrome.map fun b => #[s!"chrome = {boolStr b}"]).getD #[]
+
+def toText (c : UIConfig) : String := "\n".intercalate c.toLines.toList ++ "\n"
+
+/-- The lines of a config file over `base`; `#` comments, blank lines, unknown keys and bad
+values are skipped. -/
+def ofLines (ls : Array String) (base : UIConfig := {}) : UIConfig :=
+  ls.foldl (init := base) fun c l =>
+    let l := l.trimAscii.toString
+    if l.isEmpty || l.startsWith "#" then c else
+    match l.splitOn "=" with
+    | [k, v] =>
+      let k := k.trimAscii.toString
+      let v := v.trimAscii.toString
+      match k with
+      | "version" => (v.toNat?.map fun n => { c with version := n }).getD c
+      | "sidebarWidth" => (v.toNat?.map fun n => { c with sidebarWidth := n }).getD c
+      | "infoWidth" => (v.toNat?.map fun n => { c with infoWidth := n }).getD c
+      | "panelRows" =>
+        if v == "auto" then { c with panelRows := none }
+        else (v.toNat?.map fun n => { c with panelRows := some n }).getD c
+      | "sidebar" => { c with sidebar := (parseBool? v).orElse fun _ => c.sidebar }
+      | "infoview" => { c with infoview := (parseBool? v).orElse fun _ => c.infoview }
+      | "chrome" => { c with chrome := (parseBool? v).orElse fun _ => c.chrome }
+      | _ => c
+    | _ => c
+
+def ofText (t : String) : UIConfig := ofLines (t.splitOn "\n").toArray
+
+end UIConfig
+
+end Ideil.UI

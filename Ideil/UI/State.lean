@@ -20,6 +20,7 @@ import Ideil.UI.Completion
 import Ideil.UI.DeclStatus
 import Ideil.UI.ContextMenu
 import Ideil.UI.Terminal
+import Ideil.UI.Config
 
 /-!
 # Editor state
@@ -48,6 +49,8 @@ inductive AppJob where
   | readRecovery (path : System.FilePath)
   /-- WP3-U10a: write `~/.config/ideil/theme.conf` (answer: `AppMsg.themeSaved`). -/
   | saveTheme (spec : ThemeSpec)
+  /-- WP3-U9: write `~/.config/ideil/config` (answer: `AppMsg.configSaved`). -/
+  | saveConfig (cfg : UIConfig)
   /-- WP3-T3: start the terminal panel's shell `id` in `cwd` on a `cols × rows` pty
   (answer: `AppMsg.ptySpawned`; then `ptyOutput` / `ptyExited` from `App.drainTerminal`). -/
   | spawnShell (id : Nat) (cwd : System.FilePath) (cols rows : Nat)
@@ -344,6 +347,11 @@ structure State where
   /-- F1b (QA5-10, QA5-13): running in the GUI shell (`IdeilGui/Loop.lean` sets it): the palette
   and the find bar show the GUI's keys, GUI-only commands are listed. -/
   isGui : Bool := false
+  /-- WP3-U9: the UI config file is in use (`IDEIL_CONFIG` not `off`); what it holds (last read
+  or saved); a change waiting for its debounced save (the config and when it was seen, ms). -/
+  configOn : Bool := false
+  configSaved : UIConfig := {}
+  configPending? : Option (UIConfig × Nat) := none
   /-- F1b (QA5-08): the last command was a jump (go to definition / line / problem / symbol,
   back / forward): `ensureVisible` centres the cursor line when it is off screen. Cleared by
   the next key or mouse event. -/
@@ -479,6 +487,9 @@ end State
 def layout (s : State) : Layout :=
   Layout.compute s.prefs s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
     s.buf.lineCount  -- F1b (QA5-14): the gutter follows the line count
+
+/-- WP3-U9: the region under a cell with the GUI's wide border hits (`Layout.hit … wide`). -/
+def State.hitAt (s : State) (col row : Nat) : Option Region := (layout s).hit col row s.isGui
 
 namespace State
 

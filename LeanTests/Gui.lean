@@ -7,6 +7,7 @@ import LeanTests.GuiFeatures
 import LeanTests.FAFixes
 import LeanTests.U3Menus
 import LeanTests.F1Fixes
+import LeanTests.U9Bounds
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -36,6 +37,7 @@ def typeStr (s : State) (t : String) : State :=
 
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
+  Ideil.Project.Config.disabled.set true  -- WP3-U9: never the user's ~/.config/ideil/config
   let red : Style := { fg := Color.red }
   -- 1. runs of equal style are merged; eol fills the rest of the row
   let scr := ((Screen.blank 10 2).putStr 0 0 "abc" red).putStr 0 3 "de"
@@ -321,6 +323,8 @@ def main : IO UInt32 := do
   U3Menus.run (fun n ok d => check r n ok d)
   -- F-1: QA-1 fix pass (LeanTests/F1Fixes.lean)
   F1Fixes.run (fun n ok d => check r n ok d)
+  -- WP3-U9: boundaries, command bar, UI config (LeanTests/U9Bounds.lean)
+  U9Bounds.run (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

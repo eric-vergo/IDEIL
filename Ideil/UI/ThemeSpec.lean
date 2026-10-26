@@ -405,7 +405,10 @@ def ofSpec (sp : ThemeSpec) (caps : Ansi.Caps := {}) : Theme :=
     panelEdge := (g .panelEdge).fg
     findEdge := (g .findEdge).fg
     radiusPx := sp.radiusPx
-    sidebarBg := (g .sidebar).bg }
+    sidebarBg := (g .sidebar).bg
+    borderActive := g .borderActive  -- WP3-U9
+    commandBar := g .commandBar
+    accent := g .accent }
 
 end Theme
 

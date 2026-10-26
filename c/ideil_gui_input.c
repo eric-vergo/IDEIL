@@ -45,11 +45,11 @@ LEAN_EXPORT lean_obj_res ideil_gui_set_title(b_lean_obj_arg title, lean_obj_arg 
   MAIN(SetWindowTitle(lean_string_cstr(title)););
   return lean_io_result_mk_ok(lean_box(0));
 }
-/* Pointer shape (WP2-P8): 0 default, 1 I-beam, 2 resize east-west, 3 pointing hand. */
+/* Pointer shape (WP2-P8): 0 default, 1 I-beam, 2 resize east-west, 3 pointing hand, 4 resize n-s (U9). */
 LEAN_EXPORT lean_obj_res ideil_gui_set_cursor(uint32_t kind, lean_obj_arg w) {
   static const int shapes[] = {MOUSE_CURSOR_DEFAULT, MOUSE_CURSOR_IBEAM, MOUSE_CURSOR_RESIZE_EW,
-    MOUSE_CURSOR_POINTING_HAND};
-  MAIN(SetMouseCursor(shapes[kind < 4 ? kind : 0]););
+    MOUSE_CURSOR_POINTING_HAND, MOUSE_CURSOR_RESIZE_NS};
+  MAIN(SetMouseCursor(shapes[kind < 5 ? kind : 0]););
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* Window DPI scale in percent (100 = 1x, 200 = Retina). */

@@ -22,7 +22,7 @@ app="$(cd "$app" && pwd)"  # `open -a` needs an absolute path
 work="$(mktemp -d /tmp/ideil-menu.XXXXXX)"
 cp "$root/tests/fixtures/ok.lean" "$work/ok.lean"
 before="$(bash "$here/mac-drive.sh" pid 2>/dev/null)"
-open -n --env IDEIL_RECOVERY=off --env IDEIL_RECENT=off --env IDEIL_GUI_QUIT_MS=40000 -a "$app" "$work/ok.lean"
+open -n --env IDEIL_RECOVERY=off --env IDEIL_RECENT=off --env IDEIL_CONFIG=off --env IDEIL_GUI_QUIT_MS=40000 -a "$app" "$work/ok.lean"
 sleep 4
 pid="$(bash "$here/mac-drive.sh" pid 2>/dev/null)"
 if [ -z "$pid" ] || [ "$pid" = "$before" ]; then echo "mac-menu-check: FAIL (the app did not start)"; exit 1; fi

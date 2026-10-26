@@ -37,12 +37,12 @@ fi
 
 run qa6_a01_glyphs.txt wide.lean
 
-# U11: at 100x30 the goal rows are cells 61-99 x 3-11 of the infoview; a click on the Tactic state
-# row (64, 1) collapses them: text there before, none after
+# U11: at 100x30 the goal rows are cells 61-99 x 4-12 of the infoview (WP3-U9: one row below the
+# command bar); a click on the Tactic state row (64, 2) collapses them: text there before, none after
 RUN_ENV="IDEIL_INFOVIEW_AUTO=off" run infoview_click.txt ok.lean
 if [ -f "$out/infoview_click_open.png" ] && [ -f "$out/infoview_click_collapsed.png" ]; then
-  before="$(python3 tests/gui/png_probe.py ink "$out/infoview_click_open.png" 100 30 61 3 100 12)"
-  after="$(python3 tests/gui/png_probe.py ink "$out/infoview_click_collapsed.png" 100 30 61 3 100 12)"
+  before="$(python3 tests/gui/png_probe.py ink "$out/infoview_click_open.png" 100 30 61 4 100 13)"
+  after="$(python3 tests/gui/png_probe.py ink "$out/infoview_click_collapsed.png" 100 30 61 4 100 13)"
   echo "infoview_click: goal-row ink $before before the click, $after after"
   if [ "$before" -lt 1000 ] || [ "$after" -gt 50 ]; then echo "FAIL infoview_click: the click did not collapse Tactic state"; fail=1; fi
 fi

@@ -63,3 +63,9 @@ keeps the screen, `exit` shows the exit line and Enter restarts), `62_terminal_r
 isolate the shell: `env IDEIL_SHELL=/bin/zsh`, `env IDEIL_SHELL_ARGS=` (no `-l`), `env HOME=$TMP`,
 `env ZDOTDIR=$TMP` and `write $TMP/.zshrc PS1='$ '\nsetopt no_prompt_sp\nPROMPT_EOL_MARK=\n`
 (for `/bin/sh`: `env ENV=$TMP/shrc`). At 80x24 the panel header is row 14 and the body rows 15..21.
+
+Boundaries and the command bar (WP3-U9): `64_boundaries` (120x40, `env IDEIL_CHROME=on`,
+`env IDEIL_COMMAND_BAR=on`: row 0 is the bar ` ◀ ▶ … Main.lean — proj … ▯ ▭ ▯` and every pane is one
+row lower; a raw SGR press / drag / release on the sidebar border moves its `│`, a double click
+resets it to column 27, Ctrl-P puts `> ` on row 0). The harness sets `IDEIL_CONFIG=off`, so no
+scenario reads or writes `~/.config/ideil/config`, and leaves the bar off.

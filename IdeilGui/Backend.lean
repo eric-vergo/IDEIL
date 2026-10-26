@@ -21,13 +21,16 @@ open Ideil.Term
 /-- Mouse pointer shapes (WP2-P8); the number is the C side's `kind`. -/
 inductive CursorShape
   | default | ibeam | resizeEW | pointingHand
+  /-- WP3-U9: over the panel header (its drag resizes the panel). -/
+  | resizeNS
 deriving Repr, BEq, Inhabited
 
 def CursorShape.code : CursorShape → UInt32
-  | .default => 0 | .ibeam => 1 | .resizeEW => 2 | .pointingHand => 3
+  | .default => 0 | .ibeam => 1 | .resizeEW => 2 | .pointingHand => 3 | .resizeNS => 4
 
 def CursorShape.name : CursorShape → String
   | .default => "default" | .ibeam => "ibeam" | .resizeEW => "resize-ew" | .pointingHand => "pointing-hand"
+  | .resizeNS => "resize-ns"
 
 structure Backend where
   /-- Open the window: `cols × rows` cells of about `cellW × cellH` points (the real cell size

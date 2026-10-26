@@ -1,7 +1,8 @@
 # WP3-U11: infoview clicks in the real raylib app. Run by scripts/gui-regress.sh on
 # tests/fixtures/ok.lean with IDEIL_INFOVIEW_AUTO=off. At 100x30 cells (one tab: no tab bar) the
 # infoview is columns 60-99 (60 is its border), as in tests/scenarios/60_infoview_mouse.txt.
-# Row 1 is `▾ Tactic state (2 goals)` at the end of line 2; row 12 `All messages (1)`.
+# Row 2 is `▾ Tactic state (2 goals)` at the end of line 2; row 13 `All messages (1)` (WP3-U9: the
+# command bar takes row 0, every pane is one row lower).
 wait 2000
 resize 100 30
 wait 500
@@ -11,16 +12,16 @@ key End
 wait 2500
 shot infoview_click_open.png
 # press on the Tactic state row: `▸`, the goal rows go
-mouse press 64 1
+mouse press 64 2
 wait 400
 shot infoview_click_collapsed.png
 # press again: expanded; press on `All messages`: expanded; press on its row: the cursor jumps
-mouse press 64 1
+mouse press 64 2
 wait 300
-mouse press 64 12
+mouse press 64 13
 wait 300
 shot infoview_click_allmsgs.png
-mouse press 68 13
+mouse press 68 14
 wait 1500
 shot infoview_click_jump.png
 quit

@@ -54,9 +54,12 @@ def shapeAt (s : State) (col row : Nat) : CursorShape :=
   -- WP3-U2: a hand over an open context menu
   if (match s.overlay with | some (.contextMenu m) => m.rect.contains col row | _ => false) then
     .pointingHand else
-  match (layout s).hit col row with
+  -- WP3-U9: the wide border hits, the panel header's resize, the command bar's targets
+  match s.hitAt col row with
   | some .text | some .findBar => .ibeam
   | some .sidebarBorder | some .infoBorder => .resizeEW
+  | some .panelHeader => .resizeNS
+  | some .commandBar => if ((layout s).barHit? col row).isSome then .pointingHand else .default
   | some .tabBar => .pointingHand
   | some .infoview => if RunInfoview.clickable s col row then .pointingHand else .default
   | _ => .default
@@ -147,7 +150,9 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {}) (sta
   let (cols, rows) ← b.size
   -- P6: the GUI starts with the file tree shown (the terminal with it hidden)
   -- F1b: `isGui` picks GUI key names for the palette and hints, and shows GUI-only commands
-  let st := { st with cols, rows, isGui := true, prefs := { st.prefs with sidebar := true } }.ensureVisible
+  -- WP3-U9: unless the UI config says otherwise; the command bar on (`IDEIL_COMMAND_BAR=off` drops it)
+  let st := { st with cols, rows, isGui := true, prefs := { st.prefs with sidebar := st.configSaved.sidebar.getD true } }
+  let st := (st.withBar (← IO.getEnv "IDEIL_COMMAND_BAR") (← IO.getEnv "IDEIL_CHROME")).ensureVisible
   let st := st.initTheme {}  -- WP3-U1/U10a: Dark+ chrome (`darkPlusGui`) unless IDEIL_THEME / theme.conf
   hooks.onOpen st
   try

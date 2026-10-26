@@ -11,7 +11,7 @@ lake build ideil-gui >/dev/null || exit 1
 dir="$(mktemp -d /tmp/ideil-a04.XXXXXX)"
 cp tests/fixtures/ok.lean "$dir/"
 text='abcdefghijklmnopqrstuvwxyz0123456789 example (a b : Nat) : a = a'
-(cd "$dir" && exec env IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_GUI_STDERR=1 \
+(cd "$dir" && exec env IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG=off IDEIL_GUI_STDERR=1 \
   "$root/.lake/build/bin/ideil-gui" "$dir/ok.lean" >"$dir/gui.log" 2>&1) &
 pid=$!
 sleep 3

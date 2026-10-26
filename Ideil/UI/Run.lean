@@ -7,6 +7,7 @@ import Ideil.UI.RunNav
 import Ideil.UI.RunMenu
 import Ideil.UI.RunTheme
 import Ideil.UI.RunTerminal
+import Ideil.UI.RunBounds
 
 /-!
 # `Command.run` (WP2-P1)
