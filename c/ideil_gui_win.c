@@ -4,6 +4,7 @@
  * (c/ideil_gui_main.c); ideil_gui_replay_decos is only called from inside ideil_gui_end's MAIN. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
+#include <stdio.h>
 RenderTexture2D g_canvas;
 int g_cw = 10, g_ch = 20, g_fs = 16, g_w = 0, g_h = 0;
 /* Set the cell size (canvas pixels). With cols > 0 the window is resized to cols x rows cells
@@ -18,17 +19,20 @@ LEAN_EXPORT lean_obj_res ideil_gui_set_cell(uint32_t cw, uint32_t ch, uint32_t c
     if (g_w) { BeginTextureMode(g_canvas); ClearBackground((Color){30, 30, 30, 255}); EndTextureMode(); });
   return lean_io_result_mk_ok(lean_box(0));
 }
-/* (cols, rows): the render size (HiDPI: physical pixels) over the cell size. */
+/* The render size in pixels (HiDPI: physical pixels); Lean divides by the cell size (QA-0). */
 LEAN_EXPORT lean_obj_res ideil_gui_size(lean_obj_arg w) {
   __block int rw = 0, rh = 0; MAIN(rw = GetRenderWidth(); rh = GetRenderHeight(););
   lean_object *pair = lean_alloc_ctor(0, 2, 0);
-  lean_ctor_set(pair, 0, lean_box_uint32(rw / g_cw)); lean_ctor_set(pair, 1, lean_box_uint32(rh / g_ch));
+  lean_ctor_set(pair, 0, lean_box_uint32(rw)); lean_ctor_set(pair, 1, lean_box_uint32(rh));
   return lean_io_result_mk_ok(pair);
 }
-/* Save the canvas (no cursor) as a PNG: evidence when screencapture has no permission. */
-LEAN_EXPORT lean_obj_res ideil_gui_shot(b_lean_obj_arg path, lean_obj_arg w) {
-  MAIN(if (g_w) { Image im = LoadImageFromTexture(g_canvas.texture); ImageFlipVertical(&im);
-    ExportImage(im, lean_string_cstr(path)); UnloadImage(im); });
+/* QA-0: canvas = 0 asks ideil_gui_end to save the window framebuffer of this frame (after the
+ * decorations and the cursor, render resolution); 1 saves the canvas texture now (cells only). */
+char g_shot[1024] = "";
+LEAN_EXPORT lean_obj_res ideil_gui_shot(b_lean_obj_arg path, uint8_t canvas, lean_obj_arg w) {
+  MAIN(if (!canvas) snprintf(g_shot, sizeof g_shot, "%s", lean_string_cstr(path));
+    else if (g_w) { Image im = LoadImageFromTexture(g_canvas.texture); ImageFlipVertical(&im);
+      ExportImage(im, lean_string_cstr(path)); UnloadImage(im); });
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* WP3-U1 decorations (IdeilGui.Raylib packs `Deco`): kind 0 hline (a row, b col, c len, d edge),

@@ -1,6 +1,7 @@
 import IdeilGui.Backend
 import IdeilGui.Keys
 import IdeilGui.Mouse
+import IdeilGui.Script
 import Ideil.Term.Ansi
 
 /-!
@@ -31,10 +32,13 @@ opaque rlRun (col row : UInt32) (text : @& String) (fg bg flags : UInt32) : IO U
 @[extern "ideil_gui_end"] opaque rlEnd : IO Unit
 @[extern "ideil_gui_poll"] opaque rlPoll : IO (Array UInt32)
 @[extern "ideil_gui_should_close"] opaque rlShouldClose : IO Bool
-@[extern "ideil_gui_size"] opaque rlSize : IO (UInt32 × UInt32)
+/-- The render size in pixels (QA-0: the cell grid is computed here, `size`). -/
+@[extern "ideil_gui_size"] opaque rlRenderSize : IO (UInt32 × UInt32)
 @[extern "ideil_gui_close"] opaque rlClose : IO Unit
-/-- Save the canvas (without the cursor) as a PNG. -/
-@[extern "ideil_gui_shot"] opaque rlShot (path : @& String) : IO Unit
+/-- QA-0: `canvas = false`: save this frame's window framebuffer (cells, decorations, cursor, at
+render resolution) as a PNG when `endFrame` presents it; `true`: save the canvas texture now
+(the cells only, the pre-QA-0 shot, `IDEIL_GUI_SHOT_CANVAS=1`). -/
+@[extern "ideil_gui_shot"] opaque rlShot (path : @& String) (canvas : Bool) : IO Unit
 -- c/ideil_gui_input.c
 @[extern "ideil_gui_mouse"] opaque rlMouse : IO (Array UInt32)
 @[extern "ideil_gui_clipboard_get"] opaque rlClipboardGet : IO String
@@ -122,8 +126,9 @@ def backend (font : String := "") : Backend where
   pollEvents := return Keys.decode (← rlPoll)
   shouldClose := rlShouldClose
   size := do
-    let (c, r) ← rlSize
-    return (c.toNat, r.toNat)
+    let (w, h) ← rlRenderSize
+    let (cw, ch) ← cellSize.get
+    return (w.toNat / max cw 1, h.toNat / max ch 1)
   shutdown := rlClose
   pollInput := return Keys.decodeEvents (← rlPoll)
   pollMouse := do
@@ -151,5 +156,31 @@ def backend (font : String := "") : Backend where
   drawDeco d :=
     let (k, a, b, c, e4, e5, col, fl) := packDeco d
     rlDeco k a b c e4 e5 col fl
+
+/-- QA-0: the window geometry for `scripts/mac-drive.sh cell`:
+`cellW cellH cols rows dpi renderW renderH` (cell and render size in pixels, `dpi` in percent;
+points = pixels × 100 / dpi). -/
+def geometryLine : IO String := do
+  let (cw, ch) ← cellSize.get
+  let (w, h) ← rlRenderSize
+  return s!"{cw} {ch} {w.toNat / max cw 1} {h.toNat / max ch 1} {(← rlDpiScale).toNat} {w} {h}"
+
+/-- QA-0: resize the window to `cols × rows` cells at the current cell size. -/
+def resizeCells (cols rows : Nat) : IO Unit := do
+  let (cw, ch) ← cellSize.get
+  rlSetCell cw.toUInt32 ch.toUInt32 cols.toUInt32 rows.toUInt32
+
+/-- QA-0: the `IdeilGui.Script` driver of the real window: full-window PNGs (or the canvas with
+`IDEIL_GUI_SHOT_CANVAS=1`; a relative path is taken in `IDEIL_GUI_SHOT_DIR` when set), `resize` in cells, and the geometry file
+`$TMPDIR/ideil-gui-geometry-<pid>.txt` (`geometryLine`). -/
+def driver : IO Script.Driver := do
+  let canvas := (← IO.getEnv "IDEIL_GUI_SHOT_CANVAS") == some "1"
+  let dir := (← IO.getEnv "TMPDIR").getD "/tmp"
+  let dir := if dir.endsWith "/" then dir else dir ++ "/"
+  let shotDir := (← IO.getEnv "IDEIL_GUI_SHOT_DIR").getD ""
+  let place (p : String) : String :=
+    if shotDir.isEmpty || p.startsWith "/" then p else (System.FilePath.mk shotDir / p).toString
+  return { shot := fun p => rlShot (place p) canvas, shotBeforeEnd := !canvas, resize := resizeCells,
+           geometry := some (s!"{dir}ideil-gui-geometry-{← IO.Process.getPID}.txt", geometryLine) }
 
 end IdeilGui.Raylib

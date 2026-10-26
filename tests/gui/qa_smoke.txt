@@ -1,0 +1,33 @@
+# QA-0 smoke script (scripts/gui-smoke.sh, scripts/gui-drive.sh; syntax in docs/QA-GUI.md).
+# Run on a copy of tests/fixtures/ok.lean (gui-drive.sh puts it in a temp dir next to its gui.log):
+# click gui.log in the file tree (row 1) to open a second tab, click ok.lean (row 2) to go back, type a comment with \alpha at the end (the abbreviation
+# makes it α), open the infoview (F9), hide and show the file tree (Ctrl-B twice), open the command
+# palette (F1) and close it (Esc), take a window shot, then press the close button: the buffer is
+# dirty, so the app asks and the driver confirms with Ctrl-Q. Relative shot paths land in
+# IDEIL_GUI_SHOT_DIR (gui-drive.sh and gui-smoke.sh set it).
+wait 1500
+mouse press 5 1
+mouse release 5 1
+wait 300
+mouse press 5 2
+mouse release 5 2
+wait 300
+key C-End
+key Enter
+type -- typed in the GUI: \alpha
+key C-Home
+key Down
+key End
+key F9
+wait 200
+key C-b
+wait 200
+key C-b
+wait 200
+key F1
+wait 500
+shot qa_smoke_palette.png
+key Esc
+wait 2500
+shot qa_smoke.png
+quit
