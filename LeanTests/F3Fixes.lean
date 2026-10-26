@@ -128,8 +128,57 @@ def setupTests (check : Check) : IO Unit := do
   check "QA6-302: appendNew keeps order, drops duplicates"
     ((Ideil.Project.appendNew #["/a", "/b"] #["/b", "/c"]).map (·.toString) == #["/a", "/b", "/c"]) ""
 
+def queryOf (s : State) : String :=
+  match s.overlay with
+  | some (.quickPick q) => q.query
+  | _ => "<closed>"
+
+def keys (s : State) (ks : List Key) : State :=
+  ks.foldl (fun s k => (s.updateKey k).1) s
+
+def inputTests (check : Check) : IO Unit := do
+  let g0 : State := { (State.ofDoc { buf := Buffer.ofString "def a := 1" } 140 40) with isGui := true }
+  let (f0, _) := Command.findInFiles.run g0
+  -- Cmd-V (the GUI sends Ctrl-V with `cmd`) asks for the clipboard; the paste lands in the box
+  let (_, cv) := update f0 (.key (.ctrl 'v') { ctrl := true, cmd := true })
+  let (f1, _) := update f0 (.key (.paste "ℝ") {})
+  check "QA6-304: Cmd-V in Find in Files asks for the clipboard" (cv.contains .requestPaste) s!"{repr cv}"
+  check "QA6-304: the paste goes into the box" (queryOf f1 == "ℝ") (queryOf f1)
+  -- Edit ▸ Paste from the menu bar keeps the box open and pastes into it
+  let (fm, cm) := update f0 (.app (.command .paste))
+  check "QA6-304: menu Paste with the box open" (cm.contains .requestPaste && queryOf fm == "") s!"{repr cm} {queryOf fm}"
+  -- the palette too
+  let (p0, _) := Command.palette.run g0
+  let (_, cp) := update p0 (.key (.ctrl 'v') { ctrl := true, cmd := true })
+  check "QA6-304: Cmd-V in the palette" (cp.contains .requestPaste) s!"{repr cp}"
+  -- abbreviations: `\R` + Space / Tab, eager `\alpha`, Backspace, Esc, Enter searches
+  let qs (ks : List Key) := queryOf (keys f0 ks)
+  check "QA6-304: \\R Space → ℝ and the space" (qs [.char '\\', .char 'R', .char ' '] == "ℝ ") (qs [.char '\\', .char 'R', .char ' '])
+  check "QA6-304: \\R Tab → ℝ" (qs [.char '\\', .char 'R', .tab] == "ℝ") (qs [.char '\\', .char 'R', .tab])
+  check "QA6-304: x\\alpha → xα (eager)" (qs [.char 'x', .char '\\', .char 'a', .char 'l', .char 'p', .char 'h', .char 'a'] == "xα")
+    (qs [.char 'x', .char '\\', .char 'a', .char 'l', .char 'p', .char 'h', .char 'a'])
+  check "QA6-304: Backspace in a pending abbreviation" (qs [.char '\\', .char 'R', .backspace, .char 'N', .char ' '] == "ℕ ")
+    (qs [.char '\\', .char 'R', .backspace, .char 'N', .char ' '])
+  let fe := keys f0 [.char '\\', .char 'R', .esc]
+  check "QA6-304: Esc drops the pending \\ and keeps the box" (queryOf fe == "\\R") (queryOf fe)
+  let fe2 := keys fe [.char ' ']
+  check "QA6-304: after Esc the text stays literal" (queryOf fe2 == "\\R ") (queryOf fe2)
+  let (fx, cx) := (keys f0 [.char '\\', .char 'R']).updateKey .enter
+  check "QA6-304: \\R Enter searches for ℝ" (fx.overlay.isNone && fx.panel.search.query == "ℝ") s!"{fx.panel.search.query} {repr cx}"
+  let off := keys { f0 with abbrevEnabled := false } [.char '\\', .char 'R', .char ' ']
+  check "QA6-304: abbreviations off → literal" (queryOf off == "\\R ") (queryOf off)
+  -- the GUI loop: the stub clipboard reaches the box through `requestPaste`
+  let rec_ ← Stub.new 140 40
+  let b := Stub.backend rec_
+  let some sh ← step b {} { st := f0 } | check "QA6-304 stub step" false ""; return
+  rec_.clipRef.set (some "∑ x")
+  rec_.keys.set #[.ctrl 'v']
+  let some sh ← step b {} sh | check "QA6-304 stub paste step" false ""; return
+  check "QA6-304: GUI loop: Ctrl-V pastes the clipboard into Find in Files" (queryOf sh.st == "∑ x") (queryOf sh.st)
+
 def run (check : Check) : IO Unit := do
   auditTests check
   setupTests check
+  inputTests check
 
 end F3Fixes
