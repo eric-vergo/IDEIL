@@ -102,13 +102,30 @@ def gitMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
     some ({ s with docs }, #[])
   | .gitDone what code out =>
     let line := firstLine out
+    -- F (QA6-508): the `add` of the one-file commit answered: now the commit of that file
+    match what, s.git.commitAfterAdd with
+    | "add", some (m, f) =>
+      let s := s.setGit fun g => { g with commitAfterAdd := none }
+      if code != 0 then some ({ s.gitWant with message := s!"Git add failed: {line}" }, #[]) else
+      match s.git.root? with
+      | some root => some (s, #[.io (.gitRun root #["commit", "-m", m, "--", f.toString] "commit")])
+      | none => some ({ s with message := "Not a git repository" }, #[])
+    | _, _ =>
     let msg := if code == 0 then
         (if what == "commit" then s!"Committed: {commitSummary line}" else s!"Git {what}: {line}")
       else s!"Git {what} failed: {line}"
     some ({ s.gitWant with message := msg }, #[])
   | _ => none
 
-def gitCommitPrompt : String := "Commit message (Enter commits all tracked changes, Esc cancels)"
+/-- F (QA6-508): the prompt names the one file that is committed. -/
+def gitCommitPrompt (name : String) : String :=
+  s!"Commit message for {name} (Enter commits this file only, Esc cancels)"
+
+/-- The file "Git: Commit…" commits: the active tab's, when it is a text tab of a file that
+exists. -/
+def commitFile? (s : State) : Option System.FilePath :=
+  if s.cur.kind != .text || !s.cur.doc.existed || s.cur.readOnly then none
+  else some (s.absPath s.doc.path)
 
 /-- `git` is on and the tree root is a repository; else the message why not. -/
 def gitRoot? (s : State) : Except String System.FilePath :=
@@ -126,9 +143,18 @@ def gitCommitCmd (s : State) : State × Array Cmd :=
     | some msg =>
       let s := { s with pickAccepted? := none }
       if msg.trimAscii.isEmpty then ({ s with message := "Commit cancelled: empty message" }, #[]) else
-      let note := if s.anyDirty then " (unsaved changes are not included)" else ""
-      ({ s with message := s!"Committing…{note}" }, #[.io (.gitRun root #["commit", "-am", msg] "commit")])
-    | none => (s.openQuickPick (.input gitCommitPrompt fun _ => some .gitCommit), #[])
+      -- F (QA6-508): only the active file: `git add -- <file>`, then (on its answer, `gitMsg`)
+      -- `git commit -m <msg> -- <file>`, so other modified or staged files stay out
+      match s.commitFile? with
+      | none => ({ s with message := "Git: Commit: the active tab is not a file on disk" }, #[])
+      | some f =>
+        let note := if s.cur.doc.dirty then " (unsaved changes are not included)" else ""
+        let s := s.setGit fun g => { g with commitAfterAdd := some (msg, f) }
+        ({ s with message := s!"Committing {s.cur.tabName}…{note}" }, #[.io (.gitRun root #["add", "--", f.toString] "add")])
+    | none =>
+      match s.commitFile? with
+      | none => ({ s with message := "Git: Commit: the active tab is not a file on disk" }, #[])
+      | some _ => (s.openQuickPick (.input (gitCommitPrompt s.cur.tabName) fun _ => some .gitCommit), #[])
 
 end State
 

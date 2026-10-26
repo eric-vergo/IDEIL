@@ -2811,11 +2811,20 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "U6: after a commit a status" ((statusJobs c8).size == 1)
   check r "U6: commit message" ((update s5 (.app (.gitDone "commit" 0 "[main 1234567] second\n"))).1.message == "Committed: 1234567 second")
   -- commit prompt then the job
+  -- F (QA6-508): only the active file is committed (`add -- f`, then `commit -m msg -- f`)
+  let s5 := s5.modifyDoc fun d => { d with doc := { d.doc with existed := true } }
   let (sp, _) := Command.run .gitCommit s5
   check r "U6: commit asks for the message" (match sp.overlay with
-    | some (.quickPick q) => q.title == State.gitCommitPrompt | _ => false)
-  let (_, cc) := Command.run .gitCommit { s5 with pickAccepted? := some "msg" }
-  check r "U6: commit -am" (cc == #[.io (.gitRun "/r" #["commit", "-am", "msg"] "commit")])
+    | some (.quickPick q) => q.title == State.gitCommitPrompt s5.cur.tabName | _ => false)
+  let (sa, cc) := Command.run .gitCommit { s5 with pickAccepted? := some "msg" }
+  check r s!"U6: commit adds the active file only (QA6-508) {repr cc}"
+    (cc == #[.io (.gitRun "/r" #["add", "--", "/r/a.lean"] "add")])
+  let (sb, cb) := update sa (.app (.gitDone "add" 0 ""))
+  check r s!"U6: then commits that file only (QA6-508) {repr cb}"
+    (cb.contains (.io (.gitRun "/r" #["commit", "-m", "msg", "--", "/r/a.lean"] "commit")) &&
+     sb.git.commitAfterAdd.isNone)
+  let (sf, _) := update sa (.app (.gitDone "add" 1 "fatal: nope"))
+  check r "U6: a failed add commits nothing (QA6-508)" (sf.message == "Git add failed: fatal: nope" && sf.git.commitAfterAdd.isNone)
   check r "U6: palette titles" (Command.all.contains .gitCommit && Command.gitCommit.title == "Git: Commit…" &&
     Command.gitStash.title == "Git: Stash" && Command.gitRefresh.title == "Git: Refresh")
   -- missing git: off for the session, quietly; IDEIL_GIT=off: no jobs at all
