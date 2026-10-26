@@ -1,0 +1,2 @@
+Try this: exact Nat.add_comm a b	quickfix	preferred=false
+  2:3-2:9 -> exact Nat.add_comm a b

@@ -47,6 +47,7 @@ def handlers : List CommandHandler := [
   RunTerminal.handle,  -- WP3-T3: toggle / kill the terminal panel's shell
   RunSearch.handle,  -- WP3-U5: find / replace in files
   RunDiff.handle,  -- WP3-U7: diff with HEAD / another file, Comparator audit
+  RunCodeActions.handle,  -- E3: Quick Fix… (Alt-Enter; GUI Ctrl-. / Cmd-.)
   RunCore.handle]
 
 /-- Run command `c`. -/

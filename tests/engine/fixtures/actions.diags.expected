@@ -1,0 +1,4 @@
+2:3-2:9 info: Try this:⏎  [apply] exact Nat.add_comm a b
+3:17-3:18 warning: Variable name `m` is not explicitly referenced.⏎⏎Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:⏎  [apply] _m⏎⏎Note: This linter can be disabled with `set_option linter.unusedVariables false`
+5:1-5:12 error: ❌️ Docstring on `#guard_msgs` does not match generated message:⏎⏎- info: 3⏎+ info: 4⏎
+6:1-6:6 info: 4

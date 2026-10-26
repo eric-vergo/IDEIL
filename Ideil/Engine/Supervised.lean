@@ -426,6 +426,11 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
       match ← call st (.hoverGoalTerm pos g part line col width) q with
       | some (.goalHover h) => return h
       | _ => return none
+    -- E3
+    codeActionsAt := fun r => do
+      match ← call st (.codeActionsAt r) q with
+      | some (.codeActions cas) => return cas
+      | _ => return #[]
   }
 
 end Ideil.Engine.Supervised

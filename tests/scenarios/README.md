@@ -100,6 +100,12 @@ the tab), `70_comparator_audit` (120x40, `IDEIL_ENGINE=embedded`, `run` copies
 `Challenge.lean ⇄ Solution.lean` tab; `run sed` replaces the sorry, a second `open` audits to
 `✓ Solution matches: 3 declarations, 0 sorry, …`).
 
+Code actions (E3): `71_code_actions` (120x30, embedded engine, `tests/engine/fixtures/actions.lean`
+copied to `$TMP`): Down to the `exact?` line gives `1 fix (Alt-Enter)` in the status bar, `<A-Enter>`
+opens "Quick Fix (Enter applies, Esc closes)" with `Try this: exact Nat.add_comm a b`, Enter puts
+it in the buffer (`actions.lean*`, `Applied: …`), one Ctrl-Z restores `exact?`; Down to the
+`dropsArg` line, `<A-Enter>` Enter gives `(n _m : Nat)`.
+
 Theme editor (WP3-U10b): `72_theme_editor` (120x40, `IDEIL_COLORS=24`, `IDEIL_THEME=off`: palette
 "Color Theme Editor" opens the `Color Theme` tab (`[Save] [Reset] [Light+]`, the slot list, the
 sample on the right), 12 × Down → `Ln 13` = `token.keyword`, Enter opens the picker

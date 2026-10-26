@@ -19,6 +19,7 @@ import Ideil.Engine.Embedded.Status
     ideil-engine [--engine embedded|external] [--timeout MS] --complete L:C FILE [--top N]
     ideil-engine [--engine embedded|external] [--timeout MS] --decl-status FILE
     ideil-engine [--engine embedded|external] [--timeout MS] --audit FILE
+    ideil-engine [--engine embedded|supervised|external] [--timeout MS] --code-actions L:C FILE
     ideil-engine [--engine embedded|supervised] [--checker con-leche|leanchecker] --check FILE
     ideil-engine [--engine embedded|supervised] --kernel-check FILE
     ideil-engine [--engine embedded|supervised|external] --header-cycles N FILE
@@ -72,6 +73,8 @@ token (length in codepoints), then `covered=<line> complete=<bool>` (`covered`
 line per declaration (`kernel=` only when it ran), then `covered=<line> complete=<bool>`.
 `--audit` (E1b) prints `name<TAB>kind<TAB>line<TAB>sorry=<bool><TAB>axioms=a,b<TAB>type`
 per constant of the file (1-based line, type newlines as `⏎`).
+`--code-actions` (E3) prints `title<TAB>kind<TAB>preferred=<bool>[<TAB>unavailable: why]` per
+action at the cursor, then `  L:C-L:C -> text` per edit (descending), or `none`.
 All of these are embedded-only features: with
 `--engine external` they print `unavailable` and exit 0.
 
@@ -111,11 +114,13 @@ structure Args where
   headerCycles? : Option Nat := none
   -- E2b: `--hover-goal L:C G P LINE:COL`
   hoverGoal? : Option (Pos × Nat × GoalPart × Nat × Nat) := none
+  -- E3: `--code-actions L:C`
+  codeActions? : Option Pos := none
 
 def usage : String :=
   "usage: ideil-engine [--engine embedded|supervised|external] [--timeout MS] [--verbose] \
    (--diags FILE | --goals L:C FILE | --hover L:C FILE | --goals-structured L:C FILE [--width W] [--spans] | \
-   --def L:C FILE | --refs L:C FILE | --rename L:C NEW FILE | --symbols FILE | --tokens FILE | --complete L:C FILE [--top N] | --decl-status FILE | --audit FILE | --hover-goal L:C G t|h<i>|v<i> LINE:COL FILE | --scenario FILE | --check FILE | --kernel-check FILE | --header-cycles N FILE) \
+   --def L:C FILE | --refs L:C FILE | --rename L:C NEW FILE | --symbols FILE | --tokens FILE | --complete L:C FILE [--top N] | --decl-status FILE | --audit FILE | --hover-goal L:C G t|h<i>|v<i> LINE:COL FILE | --code-actions L:C FILE | --scenario FILE | --check FILE | --kernel-check FILE | --header-cycles N FILE) \
    [--checker con-leche|leanchecker]"
 
 def parsePos (s : String) : Option Pos := do
@@ -206,6 +211,10 @@ partial def parseArgs (a : Args) : List String → Except String Args
       parseArgs { a with hoverGoal? := some (pos, gi, gp, l, c), file? := some f } rest
     | _, _, _, _ => .error s!"bad --hover-goal arguments (expected L:C G t|h<i>|v<i> LINE:COL FILE)"
   | "--spans" :: rest => parseArgs { a with spans := true } rest  -- E2a
+  | "--code-actions" :: p :: f :: rest =>  -- E3
+    match parsePos p with
+    | some pos => parseArgs { a with codeActions? := some pos, file? := some f } rest
+    | none => .error s!"bad position '{p}' (expected L:C, 1-based)"
   | "--width" :: w :: rest =>
     match w.toNat? with
     | some n => if n ≥ 10 then parseArgs { a with width := n } rest else .error s!"bad width '{w}'"
@@ -438,7 +447,7 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   -- editor features are embedded-only (PLAN-2): the external engine has none
   let feature := a.hover?.isSome || a.goals2?.isSome || a.def?.isSome || a.refs?.isSome ||
     a.rename?.isSome || a.symbols || a.tokens || a.complete?.isSome || a.declStatus || a.audit ||
-    a.hoverGoal?.isSome
+    a.hoverGoal?.isSome || a.codeActions?.isSome
   if a.engine == "external" && feature then
     IO.println "unavailable"
     return 0
@@ -574,6 +583,15 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
           else pure { l with path := ← Ideil.Project.absolutize l.path }
         IO.println s!"def {fmtLocation subst l}"
   -- E2b end
+  -- E3 begin
+  if let some pos := a.codeActions? then
+    let cas ← eng.codeActionsAt ⟨pos, pos⟩
+    if cas.isEmpty then IO.println "none"
+    for ca in cas do
+      let un := (ca.unavailable?.map (s!"\tunavailable: " ++ ·)).getD ""
+      IO.println s!"{ca.title}\t{ca.kind?.getD "-"}\tpreferred={ca.isPreferred}{un}"
+      for e in ca.edits do IO.println s!"  {fmtRange e.range} -> {e.newText.replace "\n" "⏎"}"
+  -- E3 end
   if feature then
     if let some e := (← eng.status).lastError then
       IO.eprintln s!"engine error: {e}"

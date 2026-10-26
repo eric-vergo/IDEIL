@@ -65,7 +65,9 @@ def table : Array Binding := #[
   { key := .ctrl 'h', cmd := .findReplace, label := "Ctrl-H", gui := true },
   { key := .fn 3, cmd := .findNext, label := "F3" },
   { key := .fn 3, mods := sh, cmd := .findPrev, label := "Shift-F3" },
-  { key := .enter, mods := al, cmd := .replaceAll, label := "Alt-Enter" },
+  -- E3: Alt-Enter is Quick Fix; with the replace row open it still replaces all
+  -- (`RunCodeActions.handle`; the focused find bar handles Alt-Enter itself)
+  { key := .enter, mods := al, cmd := .quickFix, label := "Alt-Enter" },
   { key := .enter, mods := ca, cmd := .replaceAll, label := "Ctrl-Alt-Enter", gui := true },
   { key := .ctrl 'g', cmd := .gotoLine, label := "Ctrl-G" },
   { key := .fn 1, cmd := .palette, label := "F1" },
@@ -133,7 +135,9 @@ def table : Array Binding := #[
   -- WP3-U5: find / replace in files (Alt-Shift-F is ESC F in a terminal)
   { key := .char 'F', mods := al, cmd := .findInFiles, label := "Alt-Shift-F" },
   { key := .ctrl 'f', mods := cs, cmd := .findInFiles, label := "Ctrl-Shift-F", gui := true },
-  { key := .ctrl 'h', mods := cs, cmd := .replaceInFiles, label := "Ctrl-Shift-H", gui := true }]
+  { key := .ctrl 'h', mods := cs, cmd := .replaceInFiles, label := "Ctrl-Shift-H", gui := true },
+  -- E3: code actions (Alt-Enter above; Cmd-. arrives as Ctrl-.)
+  { key := .char '.', mods := ct, cmd := .quickFix, label := "Ctrl-.", gui := true }]
 
 /-- Second keys after `Ctrl-K` (`Ctrl-I` is the Tab byte in a terminal). -/
 def chords : Array Binding := #[
