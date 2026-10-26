@@ -69,6 +69,37 @@ def run (check : Check) : IO Unit := do
   check "Ctrl-B clears the sidebar's edge line (QA6-A12)"
     (log0.any (·.startsWith "deco vline") && log1.contains "deco clear" &&
      !log1.any (·.startsWith "deco vline")) s!"{log0.filter (·.startsWith "deco")} / {log1.filter (·.startsWith "deco")}"
+  -- QA6-A14: the quit prompt names the dirty files (two, then a count) and Ctrl-S saves all;
+  -- QA6-A02: the GUI on macOS names Cmd keys
+  let mk (n : String) : EditorDoc :=
+    { doc := { path := tmp / n, dirty := true }, buf := Buffer.ofString "x" }
+  let qs : State := { docs := #[mk "a.lean", mk "b.lean", mk "c.lean", mk "d.lean"], cols := 120, rows := 24 }
+  let (q1, _) := update qs (.key (.ctrl 'q') { ctrl := true })
+  check "quit prompt names the files (QA6-A14)"
+    (q1.mode == .confirmQuit && q1.message ==
+      "Unsaved changes in a.lean, b.lean (+2). Ctrl-Q again discards, Ctrl-S saves all, Esc cancels") q1.message
+  let (q2, c2) := update q1 (.key (.ctrl 's') { ctrl := true })
+  check "Ctrl-S in the quit prompt saves all (QA6-A14)" (q2.mode == .normal && c2 == #[.saveAll]) s!"{repr c2}"
+  let gq := (update { qs with isGui := true } (.key (.ctrl 'q') { ctrl := true })).1
+  let gw := (update { qs with isGui := true } (.key (.ctrl 'w') { ctrl := true })).1
+  let want (k : String) := if System.Platform.isOSX then s!"Cmd-{k}" else s!"Ctrl-{k}"
+  check "GUI prompts name Cmd keys on macOS (QA6-A02)"
+    ((gq.message.splitOn s!"{want "Q"} again discards, {want "S"} saves all").length == 2 &&
+     (gw.message.splitOn s!"{want "W"} again closes").length == 2 &&
+     (State.changedOnDiskMessage { qs with isGui := true }).startsWith s!"File changed on disk since it was opened. {want "S"} again") s!"{gq.message} / {gw.message}"
+  -- QA6-A13: the sidebar-too-narrow message follows resizes and is never shown as its tail
+  let s80 : State := { docs := #[mk "a.lean"], cols := 80, rows := 24 }
+  let (t1, _) := update s80 (.key (.ctrl 'b') { ctrl := true })
+  let (t2, _) := update t1 (.resize 140 40)
+  let (t3, _) := update t1 (.resize 40 12)
+  let scr := render t3 40 12
+  let rowsTxt := (List.range 12).map scr.rowText
+  check "sidebar message: shown at 80, cleared at 140 (QA6-A13)"
+    (t1.message == "Sidebar needs at least 100 columns (now 80)" && t2.message == "") t2.message
+  check "sidebar message at 40x12: its start is shown, not its tail (QA6-A13)"
+    (t3.message == "Sidebar needs at least 100 columns (now 40)" &&
+     rowsTxt.any (·.startsWith "Sidebar needs"))
+    s!"{rowsTxt}"
   IO.FS.removeDirAll tmp
 
 end FAFixes

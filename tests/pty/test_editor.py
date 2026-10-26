@@ -113,7 +113,7 @@ class EditorTest(unittest.TestCase):
         a.send_keys("x")
         a.wait_for(r"q\.lean\*")
         a.send_keys("<C-q>")
-        a.wait_for(r"Unsaved changes\. Ctrl-Q again to quit, Esc to cancel")
+        a.wait_for(r"Unsaved changes in .*\. Ctrl-Q again discards, Ctrl-S saves all, Esc cancels")
         a.send_keys("<Esc>")
         a.wait_for_not(r"Unsaved changes")
         a.send_keys("y")

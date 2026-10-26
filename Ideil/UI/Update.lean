@@ -199,6 +199,8 @@ def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
     | .confirmQuit =>
       match k with
       | .ctrl 'q' => (s, #[Cmd.quit])
+      -- F-A (QA6-A14): Save All from the prompt (the app stays open; quit again when clean)
+      | .ctrl 's' => ({ s with mode := .normal, message := "" }, #[Cmd.saveAll])
       | .esc => ({ s with mode := .normal, message := "" }, #[])
       | _ => dispatchKey { s with mode := .normal, message := "" } k m
     | .help => s.helpKey k

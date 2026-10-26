@@ -184,7 +184,7 @@ def main : IO UInt32 := do
   check r "step: double click" (sh.lastClick.map (·.2.2.2) == some 2)
   mr.closeRef.set true
   let some sh ← step mb {} sh | check r "close asks" false; return 1
-  check r "step: close on dirty asks" (sh.st.mode == .confirmQuit && sh.st.message == quitPrompt)
+  check r "step: close on dirty asks" (sh.st.mode == .confirmQuit && sh.st.message == sh.st.quitPromptFor)
   let some sh ← step mb {} sh | check r "close edge" false; return 1
   check r "step: close is edge-triggered" (sh.st.mode == .confirmQuit)
   mr.closeRef.set true

@@ -4,7 +4,7 @@ open $TMP/q.lean
 type x
 expect q\.lean\*
 key C-q
-expect Unsaved changes\. Ctrl-Q again to quit, Esc to cancel
+expect Unsaved changes in .*\. Ctrl-Q again discards, Ctrl-S saves all, Esc cancels
 key Esc
 expect_not Unsaved changes
 assert_alive

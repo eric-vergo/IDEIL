@@ -1383,7 +1383,7 @@ def main : IO UInt32 := do
   check r "redo" (s.buf.lines == #["hélo"])
   -- quit confirm
   let (s1, c1) := feed s [.ctrl 'q']
-  check r "confirm prompt" (s1.mode == .confirmQuit && s1.message == quitPrompt && c1.isEmpty)
+  check r "confirm prompt" (s1.mode == .confirmQuit && s1.message == s1.quitPromptFor && (s1.message.splitOn "Ctrl-S saves all").length == 2 && c1.isEmpty)
   let (s2, _) := feed s1 [.esc]
   check r "esc cancels" (s2.mode == .normal && s2.message == "")
   let (_, c3) := feed s1 [.ctrl 'q']

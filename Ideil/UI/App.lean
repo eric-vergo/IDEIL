@@ -185,7 +185,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
         for u in ← hooks.onSaved sh.st do
           sh := { sh with st := sh.st.applyEngineUpdate u }
       | .changedOnDisk =>
-        sh := { sh with st := { sh.st with message := State.changedOnDiskMessage }.setOverwriteArmed true }
+        sh := { sh with st := { sh.st with message := State.changedOnDiskMessage sh.st }.setOverwriteArmed true }
     catch e =>
       sh := { sh with st := { sh.st with message := s!"Save failed: {e}" } }
   | .saveAll =>

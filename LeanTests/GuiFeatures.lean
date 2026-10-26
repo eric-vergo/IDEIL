@@ -59,7 +59,7 @@ def run (check : Check) : IO Unit := do
   -- 3. close button on a dirty buffer asks; Ctrl-Q confirms (and removes the copy)
   tr.closeRef.set true
   let some sh ← step tb {} sh | check "close asks" false ""; return
-  check "close: dirty asks" (sh.st.mode == .confirmQuit && sh.st.message == quitPrompt) sh.st.message
+  check "close: dirty asks" (sh.st.mode == .confirmQuit && sh.st.message == sh.st.quitPromptFor) sh.st.message
   tr.keys.set #[.ctrl 'q']
   let quit ← step tb {} sh
   check "close: Ctrl-Q confirms" quit.isNone ""
