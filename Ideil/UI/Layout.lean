@@ -175,7 +175,9 @@ def computeBase (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (f
     (lineCount : Nat := 0) : Layout :=
   let gutterCols := gutterColsFor lineCount  -- F1b (QA5-14)
   if rows < 3 || cols < gutterCols + 2 then { tooSmall := true } else
-  let infoW := if p.infoview && infoFits p cols then p.infoWidth else 0
+  -- F-2 (QA6-221): the infoview yields width (down to `minInfoWidth`) before the editor gets
+  -- fewer than 30 columns
+  let infoW := if p.infoview && infoFits p cols then max minInfoWidth (min p.infoWidth (cols - min cols 30)) else 0
   let sideW := if p.sidebar && sidebarFits p cols infoW then sidebarWidthFor p cols else 0
   let tabH := if docCount > 1 then 1 else 0
   let panelH0 := panelHeight p b rows

@@ -165,6 +165,11 @@ def run (check : Check) : IO Unit := do
   let bgs := ((rows.getD hrow #[]).toList.map (·.style.bg)).eraseDups
   check "selected infoview row: one background (QA6-220)"
     (hrow > 0 && bgs == [th.selection.bg]) s!"row {hrow}: {bgs.length} bgs"
+  -- QA6-221: a narrow window: the infoview yields width before the editor gets under 30 columns
+  let nw : State := { iv0 with cols := 50, rows := 15, prefs := { iv0.prefs with infoview := true, infoWidth := 32, sidebar := false } }
+  let ln := layout nw
+  check "narrow window: the editor keeps 30 columns next to the infoview (QA6-221)"
+    (ln.infoview.w == 20 && ln.gutter.w + ln.text.w == 30) s!"info {ln.infoview.w} text {ln.text.w}"
   -- QA6-206: the dead key Alt-` leaves pending is undone on the next character
   let ag : Event := .key (.char '`') { alt := true }
   let ch (c : Char) : Event := .key (.char c) {}
