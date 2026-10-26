@@ -58,6 +58,8 @@ if [ $FAILED -eq 0 ]; then
   stage gui-test-build 600 lake build --wfail ideil-gui-test
   stage gui-test 120 ./.lake/build/bin/ideil-gui-test
   stage purity 60 bash scripts/purity-check.sh
+  stage engine-unit-build 600 lake build --wfail ideil-engine-test
+  stage engine-unit 120 ./.lake/build/bin/ideil-engine-test
   stage abbrev-sync 30 python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Edit/AbbrevTable.lean
   # 15-minute budget for the whole PTY suite
   stage pty 900 python3 -m unittest discover -s tests/pty -v

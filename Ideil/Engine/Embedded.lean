@@ -6,6 +6,7 @@ import Ideil.Engine.Embedded.Goals
 import Ideil.Engine.Embedded.GoTo
 import Ideil.Engine.Embedded.Tokens
 import Ideil.Engine.Embedded.Completion
+import Ideil.Engine.Embedded.Status
 import Ideil.Project.SrcPath
 import Ideil.Rt.Interp
 
@@ -76,16 +77,8 @@ def mkProcessor (mod : Name) (skipKernelTC : Bool := false) :
   let opts ← elabOpts skipKernelTC
   Language.mkIncrementalProcessor (Language.Lean.process (setupImports mod opts))
 
-/-- Converts one snapshot's messages exactly like the server does for clients
-without widgets. -/
-def convertMessages (text : FileMap) (log : MessageLog) : BaseIO (Array Diagnostic) := do
-  let mut out := #[]
-  for m in log.toArray do
-    if m.isSilent then continue
-    let d ← Widget.msgToInteractiveDiagnostic text m false
-    if let some d := Diagnostic.ofLsp? text d.toDiagnostic then
-      out := out.push d
-  return out
+-- `tagOf` and `convertMessages` (visible + tagged silent diagnostics) are in
+-- `Ideil.Engine.Embedded.Status`, which `declStatus` shares.
 
 def rangeLine (text : FileMap) : SnapshotTask.ReportingRange → Option Nat
   | .some r => some (text.toPosition r.start).line.pred
@@ -94,9 +87,10 @@ def rangeLine (text : FileMap) : SnapshotTask.ReportingRange → Option Nat
 /-- Walks the tree in preorder, waiting on each child; stops once superseded. -/
 partial def reportTree (st : State) (gen : Nat) (text : FileMap) (t : SnapshotTree) : IO Unit := do
   if (← st.report.get).gen != gen then return
-  let ds ← convertMessages text t.element.diagnostics.msgLog
-  unless ds.isEmpty do
-    st.report.modify fun r => if r.gen == gen then { r with diags := r.diags ++ ds } else r
+  let (ds, silent) ← convertMessages text t.element.diagnostics.msgLog
+  unless ds.isEmpty && silent.isEmpty do
+    st.report.modify fun r =>
+      if r.gen == gen then { r with diags := r.diags ++ ds, silent := r.silent ++ silent } else r
   for c in t.children do
     if (← st.report.get).gen != gen then return
     unless ← IO.hasFinished c.task do
@@ -324,6 +318,7 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
     inflight := ← IO.mkRef {}
     nextReq := ← IO.mkRef 0
     srcRoots := ← Ideil.Project.SrcPath.roots srcRoots
+    statusCache := ← IO.mkRef {}
   }
   let current : IO.Ref (Option (System.FilePath × Nat × String)) ← IO.mkRef none
   let run (path : System.FilePath) (version : Nat) (text : String) (fresh : Bool) : IO Unit := do
@@ -364,6 +359,7 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
     symbols := symbols st
     semanticTokens := semanticTokens st
     completionsAt := fun pos maxItems resolveTop => completionsAt st pos maxItems resolveTop
+    declStatus := declStatus st
   }
 
 end Ideil.Engine.Embedded

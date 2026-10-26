@@ -46,6 +46,11 @@ lean_exe «ideil-engine» where
 lean_exe «ideil-test» where
   root := `LeanTests.Unit
 
+/-- Embedded-engine helpers that need `Lean.*` (WP3-E1a: `classify`, `declsOfStx`, `tagOf`). -/
+lean_exe «ideil-engine-test» where
+  root := `LeanTests.Engine
+  supportInterpreter := true
+
 /-- lean4lean replay path on hand-built declarations (WP-07); see tests/kernel/run.sh. -/
 lean_exe «ideil-kernel-test» where
   root := `LeanTests.Kernel

@@ -131,6 +131,17 @@ for g in "$fx"/*.tokens.expected; do
   if [ $update = 1 ]; then cp "$o" "$g"; fi
   check "$b.tokens [embedded]" "$g" "$o"
 done
+# WP3-E1a: declaration status, <b>.status.expected (embedded only)
+for g in "$fx"/*.status.expected; do
+  [ -e "$g" ] || continue
+  b="$(basename "$g" .status.expected)"; o="$out/$b.status.embedded"
+  "$bin" --engine embedded --timeout 60000 --decl-status "$fx/$b.lean" >"$o" 2>"$o.err"; rc=$?
+  if [ $rc -ne 0 ]; then
+    fail=$((fail+1)); echo "FAIL $b.status: exit $rc"; sed 's/^/    /' "$o.err"; continue
+  fi
+  if [ $update = 1 ]; then cp "$o" "$g"; fi
+  check "$b.status [embedded]" "$g" "$o"
+done
 # WP-E3: the fixture has a `sorry` and a `where` helper (Lean's only `function` token)
 expect_line() { # name extended-regex file
   if grep -Eq -- "$2" "$3" 2>/dev/null; then
@@ -145,7 +156,14 @@ expect_line "features.tokens ends with covered/complete" '^covered=[0-9]+ comple
 # `Nat.su|`: Lean labels the item relative to the typed namespace (`succ`)
 expect_line "features.complete@37:24 lists Nat.succ with a type in the top 20" \
   "^(Nat\.)?succ"$'\t'"function"$'\t'".+" "$out/features.complete.37_24.embedded"
-for flag in "--hover 3:5" "--def 3:5" "--refs 3:5" "--rename 3:5 x" "--symbols" "--tokens" "--complete 3:5"; do
+# WP3-E1a: transitive sorry, unused variable, goalsAccomplished, mutual members
+expect_line "status: viaHoled is sorry" ' viaHoled( .*)? sorry( |$)' "$out/status.status.embedded"
+expect_line "status: dropsArg is warning" ' dropsArg( .*)? warning( |$)' "$out/status.status.embedded"
+expect_line "status: fine is accomplished" ' fine( .*)? accomplished( |$)' "$out/status.status.embedded"
+expect_line "status: isOdd is ok" ' isOdd( .*)? ok( |$)' "$out/status.status.embedded"
+expect_line "status: complete" 'complete=true' "$out/status.status.embedded"
+expect_line "features.goals2@21:17 is accomplished" '^accomplished$' "$out/features.goals2.21_17.embedded"
+for flag in "--hover 3:5" "--def 3:5" "--refs 3:5" "--rename 3:5 x" "--symbols" "--tokens" "--complete 3:5" "--decl-status"; do
   # shellcheck disable=SC2086
   "$bin" --engine external $flag "$fx/ok.lean" >"$out/external-feature.out" 2>"$out/external-feature.err"; rc=$?
   if [ $rc -eq 0 ] && [ "$(cat "$out/external-feature.out")" = "unavailable" ]; then

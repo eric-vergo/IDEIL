@@ -32,8 +32,27 @@ structure DocState where
 structure ReportState where
   gen : Nat := 0
   diags : Array Diagnostic := #[]
+  /-- Silent messages that carry a `DiagTag` (`goalsAccomplished`), never shown (E1). -/
+  silent : Array Diagnostic := #[]
   done : Bool := true
   progressLine : Option Nat := none
+  deriving Inhabited
+
+/-- What `declStatus` derives from one finished command (E1, `Embedded/Status.lean`). -/
+structure CmdData where
+  /-- Visible diagnostics of the command's whole snapshot subtree. -/
+  visible : Array Diagnostic := #[]
+  /-- Tagged silent diagnostics of the subtree. -/
+  silent : Array Diagnostic := #[]
+  /-- New user-facing constants: name, start of its selection range (if Lean recorded
+  one), its axioms (sorted, deduplicated). -/
+  consts : Array (Name × Option Pos × Array Name) := #[]
+  deriving Inhabited
+
+/-- `declStatus` cache: the generation it belongs to and command index → data. -/
+structure StatusCache where
+  gen : Nat := 0
+  cmds : Std.HashMap Nat CmdData := {}
   deriving Inhabited
 
 /-- Requests currently running, with their cancellation tokens. -/
@@ -54,6 +73,12 @@ structure State where
   nextReq : IO.Ref Nat
   /-- Source roots for go-to-definition, in search order (`Ideil.Project.SrcPath.roots`). -/
   srcRoots : Array System.FilePath := #[]
+  /-- Per-command `declStatus` data of the current generation (E1). -/
+  statusCache : IO.Ref StatusCache
+
+/-- Inclusive containment of a position in a range (E1: messages and declarations). -/
+def _root_.Ideil.Engine.Range.containsPos (r : Range) (p : Pos) : Bool :=
+  compare r.start p != .gt && compare p r.stop != .gt
 
 /-- The current document as a server `EditableDocument`, so request-handling
 helpers from the toolchain can be reused unchanged. -/

@@ -2,6 +2,7 @@ import Ideil.Engine
 import Ideil.Project.Engines
 import Ideil.Kernel.Verify
 import Ideil.Kernel.Route
+import Ideil.Engine.Embedded.Status
 
 /-!
 `ideil-engine`: exercises an `Ideil.Engine.Engine` without any UI.
@@ -16,6 +17,7 @@ import Ideil.Kernel.Route
     ideil-engine [--engine embedded|external] [--timeout MS] --symbols FILE
     ideil-engine [--engine embedded|external] [--timeout MS] --tokens FILE
     ideil-engine [--engine embedded|external] [--timeout MS] --complete L:C FILE [--top N]
+    ideil-engine [--engine embedded|external] [--timeout MS] --decl-status FILE
     ideil-engine [--checker con-leche|leanchecker] --check FILE
     ideil-engine --kernel-check FILE
     ideil-engine --export FILE
@@ -33,7 +35,8 @@ line and the docstring lines (or `none`). `--goals-structured` prints, per goal,
 `names : type := value`) with an ` [inst]` suffix for instances, then the
 `⊢ type` line; a `[+] ` / `[-] ` prefix marks hypotheses and goals that are
 new in / gone after the tactic; goals are separated by `---`, term goals start
-with an `expected type: L:C-L:C` line.
+with an `expected type: L:C-L:C` line; an `accomplished` line follows when there are no
+goals and the enclosing declaration carries Lean's `goalsAccomplished` (E1).
 
 `--def` prints one line per target, `<path> L:C-L:C sel L:C-L:C [module] [fallback]`
 (the module when the target is in another file; `fallback` for the elaborator
@@ -47,7 +50,10 @@ when there is nothing. `--tokens` prints one `L:C+len kind` line per semantic
 token (length in codepoints), then `covered=<line> complete=<bool>` (`covered`
 0-based, as in `Tokens.coveredThroughLine`). `--complete` prints
 `incomplete=<bool>`, then `label<TAB>kind<TAB>detail` for the first N items
-(`--top N`, default 20; these are also the resolved ones). All of these are embedded-only features: with
+(`--top N`, default 20; these are also the resolved ones). `--decl-status` prints one
+`L:C-L:C sel L:C-L:C <kind> <name> <status>[ kernel=<state>][ axioms=a,b][ consts=x,y]`
+line per declaration (`kernel=` only when it ran), then `covered=<line> complete=<bool>`.
+All of these are embedded-only features: with
 `--engine external` they print `unavailable` and exit 0.
 
 Positions are 1-based (line and codepoint column) on the command line and in
@@ -78,11 +84,12 @@ structure Args where
   tokens : Bool := false
   complete? : Option Pos := none
   top : Nat := 20
+  declStatus : Bool := false
 
 def usage : String :=
   "usage: ideil-engine [--engine embedded|external] [--timeout MS] [--verbose] \
    (--diags FILE | --goals L:C FILE | --hover L:C FILE | --goals-structured L:C FILE [--width W] | \
-   --def L:C FILE | --refs L:C FILE | --rename L:C NEW FILE | --symbols FILE | --tokens FILE | --complete L:C FILE [--top N] | --scenario FILE | --check FILE | --kernel-check FILE) \
+   --def L:C FILE | --refs L:C FILE | --rename L:C NEW FILE | --symbols FILE | --tokens FILE | --complete L:C FILE [--top N] | --decl-status FILE | --scenario FILE | --check FILE | --kernel-check FILE) \
    [--checker con-leche|leanchecker]"
 
 def parsePos (s : String) : Option Pos := do
@@ -139,6 +146,7 @@ partial def parseArgs (a : Args) : List String → Except String Args
     | none => .error s!"bad position '{p}' (expected L:C, 1-based)"
   | "--symbols" :: f :: rest => parseArgs { a with symbols := true, file? := some f } rest
   | "--tokens" :: f :: rest => parseArgs { a with tokens := true, file? := some f } rest
+  | "--decl-status" :: f :: rest => parseArgs { a with declStatus := true, file? := some f } rest
   | "--complete" :: p :: f :: rest =>
     match parsePos p with
     | some pos => parseArgs { a with complete? := some pos, file? := some f } rest
@@ -181,6 +189,7 @@ def fmtGoal (g : Goal) : String := Id.run do
 
 def fmtStructuredGoals (gs : StructuredGoals) : String :=
   let body := if gs.goals.isEmpty then "no goals" else "\n---\n".intercalate (gs.goals.map fmtGoal).toList
+  let body := if gs.accomplished then body ++ "\naccomplished" else body
   if gs.isTermGoal then
     let r := match gs.termRange? with | some r => s!" {fmtRange r}" | none => ""
     s!"expected type:{r}\n{body}"
@@ -228,6 +237,14 @@ def completionKindName : CompletionKind → String
 
 def fmtCompletion (c : CompletionItem) : String :=
   s!"{c.label}\t{completionKindName c.kind}\t{(c.detail?.getD "").replace "\n" "⏎"}"
+
+def fmtDeclStatus (d : DeclStatus) : String :=
+  let names (ns : Array Lean.Name) := ",".intercalate (ns.map toString).toList
+  let kernel := if d.kernel == .notRun then "" else s!" kernel={Embedded.KernelState.name d.kernel}"
+  let axioms := if d.axioms.isEmpty then "" else s!" axioms={names d.axioms}"
+  let consts := if d.constants.isEmpty then "" else s!" consts={names d.constants}"
+  s!"{fmtRange d.range} sel {fmtRange d.selection} {Embedded.DeclKind.name d.kind} {d.name} \
+    {Embedded.DeclState.name d.status}{kernel}{axioms}{consts}"
 
 def printLines (ls : Array String) : IO Unit :=
   if ls.isEmpty then IO.println "none" else for l in ls do IO.println l
@@ -288,7 +305,7 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   if a.check || a.kernelCheck || a.exportOnly then return ← runKernel a file
   -- editor features are embedded-only (PLAN-2): the external engine has none
   let feature := a.hover?.isSome || a.goals2?.isSome || a.def?.isSome || a.refs?.isSome ||
-    a.rename?.isSome || a.symbols || a.tokens || a.complete?.isSome
+    a.rename?.isSome || a.symbols || a.tokens || a.complete?.isSome || a.declStatus
   if a.engine == "external" && feature then
     IO.println "unavailable"
     return 0
@@ -381,6 +398,14 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
     | some cs =>
       IO.println s!"incomplete={cs.isIncomplete}"
       for c in cs.items.extract 0 a.top do IO.println (fmtCompletion c)
+  if a.declStatus then
+    -- generated names can embed the document URI (outside a package): print it as `$URI`
+    let uri := toString (← pathToUri file)
+    match ← eng.declStatus with
+    | none => IO.println "none"
+    | some ds =>
+      for d in ds.decls do IO.println ((fmtDeclStatus d).replace uri "$URI")
+      IO.println s!"covered={ds.coveredThroughLine} complete={ds.complete}"
   if feature then
     if let some e := (← eng.status).lastError then
       IO.eprintln s!"engine error: {e}"
