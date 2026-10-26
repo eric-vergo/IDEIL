@@ -9,6 +9,8 @@
  *   so their keys stay visible but reach the editor through GLFW as before (Cmd-V in the find
  *   bar pastes into the query); App/Window keep Cmd-H, Cmd-Q (queued: Quit asks first), Cmd-M.
  * - -fire: runs inside glfwPollEvents (main thread) and pushes [sender tag] into a 64-slot ring;
+ *   F-1: the delegate does not stop AppKit from firing items on their key equivalents, so -fire:
+ *   marks those (bit 16) and Lean turns them back into the key; with a panel key it ignores them;
  *   ideil_gui_menu_poll (Lean thread) drains it. Both under g_mu. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
@@ -22,9 +24,15 @@ static unsigned g_ring[RING], g_head = 0, g_tail = 0;
 
 @interface IdeilMenuTarget : NSObject <NSMenuDelegate> @end
 @implementation IdeilMenuTarget
-- (void)fire:(NSMenuItem *)sender {
+- (void)fire:(NSMenuItem *)sender {  /* F-1: bit 16 = from a key equivalent (IdeilGui.Menu.eventOf) */
+  BOOL key = NSApp.currentEvent.type == NSEventTypeKeyDown;
+  NSWindow *kw = NSApp.keyWindow;  /* F-1 (QA6-106): keys typed in a panel (About) stay there */
+  if (key && kw && kw != NSApp.mainWindow) {
+    if ([sender.keyEquivalent isEqualToString:@"w"]) [kw performClose:nil];
+    return;
+  }
   pthread_mutex_lock(&g_mu);
-  if (g_tail - g_head < RING) g_ring[g_tail++ % RING] = (unsigned)sender.tag;
+  if (g_tail - g_head < RING) g_ring[g_tail++ % RING] = (unsigned)sender.tag | (key ? 1u << 16 : 0);
   pthread_mutex_unlock(&g_mu);
 }
 - (BOOL)menuHasKeyEquivalent:(NSMenu *)menu forEvent:(NSEvent *)event target:(id *)target

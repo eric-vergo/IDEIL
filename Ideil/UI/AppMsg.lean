@@ -42,6 +42,8 @@ inductive AppMsg where
   | ptyOutput (id : Nat) (bytes : Bytes)
   /-- WP3-T3: shell `id` ended (its pty reached end of stream) with exit status `code`. -/
   | ptyExited (id : Nat) (code : UInt32)
+  /-- F-1 (QA6-121): a command (not the shell itself) holds shell `id`'s terminal, or no longer. -/
+  | ptyBusy (id : Nat) (busy : Bool)
 
 deriving Repr, BEq, Inhabited
 

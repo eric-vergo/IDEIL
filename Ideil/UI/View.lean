@@ -64,6 +64,16 @@ def compactCheck (l : String) : String :=
     | a :: _ :: _ => (a.splitOn " ").take 3 |> " ".intercalate
     | _ => l
 
+/-- F-1 (QA6-114): the check label as shown. A pass (`✓`) is about the saved file's
+declarations that elaborated: with unsaved edits it reads `check: - (unsaved)`, and with an
+error in the file `partial` instead of the check mark. -/
+def checkShown (s : State) : String :=
+  let l := s.checkLabel
+  if (l.splitOn "✓").length ≤ 1 then l
+  else if s.dirty then "check: - (unsaved)"
+  else if s.diagnostics.any (·.severity == .error) then l.replace "✓" "partial"
+  else l
+
 /-- Status bar. The path is shortened (from the left) so the cursor position and
 the engine, kernel and check labels always fit (QA1-08); `F1 help` is appended
 when there is room. -/
@@ -86,14 +96,14 @@ where
     let engShort := match engFull.splitOn " (pid " with
       | a :: _ :: _ => a
       | _ => engFull
-    let fullRight := s!"| {engFull} | {s.kernelLabel} | {s.checkLabel}"
+    let fullRight := s!"| {engFull} | {s.kernelLabel} | {checkShown s}"
     let eng := if "IDEIL  ".length + s.doc.displayName.length + dirty.length + mid.length +
         fullRight.length ≤ s.cols then engFull else engShort
-    let right := s!"| {eng} | {s.kernelLabel} | {s.checkLabel}"
+    let right := s!"| {eng} | {s.kernelLabel} | {checkShown s}"
     -- a long check verdict (`check: declined: <reason>`) is cut to its verdict when the bar
     -- would overflow; the full text goes to the message line when it arrives (QA2-01)
     let right := if ("IDEIL  ".length + dirty.length + mid.length + right.length + 16 ≤ s.cols) then right
-      else s!"| {eng} | {s.kernelLabel} | {compactCheck s.checkLabel}"
+      else s!"| {eng} | {s.kernelLabel} | {compactCheck (checkShown s)}"
     let fixed := "IDEIL  ".length + dirty.length + mid.length + right.length
     -- keep up to 15 characters of the file name; a too-narrow window cuts the labels instead
     let base := (System.FilePath.mk s.doc.displayName).fileName.getD s.doc.displayName
@@ -326,9 +336,10 @@ def drawFind (scr : Screen) (s : State) (l : Layout) : Screen × Option (Nat × 
   | none => (scr, none)
 
 /-- The key reference box: the title row stays, the body scrolls by `scroll` rows. -/
-private def drawHelp (scr : Screen) (th : Theme) (cols rows scroll : Nat) : Screen := Id.run do
+private def drawHelp (scr : Screen) (th : Theme) (cols rows scroll : Nat) (gui : Bool) : Screen := Id.run do
   -- keep the status bar visible
   let rows := rows - 1
+  let helpLines := KeyMap.helpLines gui  -- F-1 (QA6-109)
   let inner := helpLines.foldl (fun m l => max m (listWidth l.toList)) 0 + 2
   let w := min (inner + 2) cols
   let h := min (helpLines.size + 2) rows
@@ -536,7 +547,9 @@ def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
     let pieces := wrapLine cols text
     let curRow := s.buf.cur.line - s.scrollLine
     -- P4: with the find bar open the message keeps to its own row (the bar sits above it)
-    let n := if l.find.h > 0 then 1 else max 1 (min (min pieces.size maxMessageRows) (l.text.h - curRow))
+    -- F-1 (QA6-122): and the editor keeps at least as many rows as the message covers
+    let n := if l.find.h > 0 then 1 else
+      max 1 (min (min (min pieces.size maxMessageRows) (l.text.h - curRow)) ((l.text.h + 1) / 2))
     for i in [0:n] do
       let row := msgRow + 1 + i - n
       scr := scr.fill row 0 cols Cell.blank
@@ -566,10 +579,12 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
     out := out.push (.vline l.infoview.x l.infoview.y l.infoview.h .left th.borderLine)
   let r := l.tabBar
   if !r.isEmpty then
-    let (_, _, items) := s.tabBarItems r.w
+    let (_, more, items) := s.tabBarItems r.w
+    -- F-1 (QA6-119): the `›` marker's cell is outside the active tab's box
+    let edge := r.x + r.w - (if more then 1 else 0)
     let act := (items.find? (·.1 == s.active)).map fun (_, dx, label) =>
       let x := r.x + dx
-      (x, min (Ideil.Term.listWidth label.toList) (r.x + r.w - min (r.x + r.w) x))
+      (x, min (Ideil.Term.listWidth label.toList) (edge - min edge x))
     match act with
     | some (x, w) =>
       if x > r.x then out := out.push (.hline r.y r.x (x - r.x) .bottom th.borderLine)
@@ -604,7 +619,7 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   scr := drawMessage scr s l
   scr := drawStatus scr s l
   if s.mode == .help then
-    scr := drawHelp scr s.theme cols rows s.helpScroll
+    scr := drawHelp scr s.theme cols rows s.helpScroll s.isGui
     return { scr with cursor := none }
   let p := s.buf.cur
   -- the editor cursor, unless the wheel scrolled it out of view

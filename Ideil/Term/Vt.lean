@@ -726,12 +726,34 @@ def resizeGrid (g : Grid) (cols rows : Nat) : Grid :=
   let g := g.map (fitRow cols)
   if g.size ≥ rows then g.extract 0 rows else g ++ Array.replicate (rows - g.size) (blankRow cols)
 
-/-- New size; content stays anchored top-left, the cursor is clamped, the scroll region and tab
-stops reset. -/
+/-- F-1 (QA6-104): the main screen's rows follow the cursor as in xterm. Fewer rows: the top
+rows go to scrollback so the cursor row stays the same distance from the bottom (rows below the
+cursor are dropped first); more rows: rows come back from scrollback above the content. The
+alternate screen (full-screen programs redraw) is left anchored top-left. -/
+def resizeRows (vt : VtScreen) (rows : Nat) : VtScreen :=
+  if vt.modes.altScreen || rows == vt.rows then vt else
+  let shift (d : Int) (c : Cursor) : Cursor := { c with row := (Int.ofNat c.row + d).toNat }
+  if rows < vt.rows then
+    let drop := (vt.cur.row + 1) - rows  -- 0 when the cursor row stays visible
+    if drop == 0 then vt else
+    let vt := (vt.grid.extract 0 drop).foldl pushScrollback vt
+    { vt with grid := vt.grid.extract drop vt.grid.size, cur := shift (-(drop : Int)) vt.cur,
+              saved := vt.saved.map (shift (-(drop : Int))) }
+  else
+    let n := vt.scrollback.size
+    let pull := min (rows - vt.rows) n
+    if pull == 0 then vt else
+    { vt with grid := (vt.scrollback.extract (n - pull) n).map (fitRow vt.cols) ++ vt.grid,
+              scrollback := vt.scrollback.extract 0 (n - pull), cur := shift (pull : Int) vt.cur,
+              saved := vt.saved.map (shift (pull : Int)) }
+
+/-- New size; the main screen's rows follow the cursor (`resizeRows`, F-1), the alternate
+screen stays anchored top-left, the cursor is clamped, the scroll region and tab stops reset. -/
 def resize (vt : VtScreen) (cols rows : Nat) : VtScreen :=
   let cols := max 1 cols
   let rows := max 1 rows
   if cols == vt.cols && rows == vt.rows then vt else
+  let vt := vt.resizeRows rows
   let clampC (c : Cursor) : Cursor :=
     { c with row := min c.row (rows - 1), col := min c.col (cols - 1), wrapPending := false }
   { vt with cols, rows, grid := resizeGrid vt.grid cols rows,

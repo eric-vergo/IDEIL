@@ -84,11 +84,26 @@ def recentFile : IO (Option System.FilePath) := do
     | some h => return some ((h : System.FilePath) / ".config" / "ideil" / "recent")
     | none => return none
 
+/-- F-1 (QA6-117): a path in a temporary directory (`$TMPDIR`, `/tmp`, `/private/tmp`,
+`/var/folders`): test runs and scratch copies, not worth a "recent" entry. -/
+def isTempPath (tmpdir : Option String) (p : System.FilePath) : Bool :=
+  let s := p.toString
+  let under (d : String) := !d.isEmpty && (s.startsWith (if d.endsWith "/" then d else d ++ "/"))
+  under "/tmp" || under "/private/tmp" || under "/var/folders" || under "/private/var/folders" ||
+    (tmpdir.map under).getD false
+
+/-- The recent list of earlier sessions, without temporary paths and files that no longer exist
+(F-1, QA6-117; this session's own opens stay listed, `addRecent`). -/
 def readRecent : IO (Array System.FilePath) := do
   let some f ← recentFile | return #[]
   try
     let t ← Ideil.Rt.IO.readFile f
-    return ((t.splitOn "\n").filter (!·.isEmpty)).toArray.map System.FilePath.mk |>.extract 0 recentMax
+    let tmp ← IO.getEnv "TMPDIR"
+    let xs := ((t.splitOn "\n").filter (!·.isEmpty)).toArray.map System.FilePath.mk
+    let xs ← xs.filterM fun p => do
+      if isTempPath tmp p then return false
+      try Ideil.Rt.IO.fileExists p catch _ => return false
+    return xs.extract 0 recentMax
   catch _ => return #[]
 
 /-- `p` first, without duplicates, at most `recentMax`. -/

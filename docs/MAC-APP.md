@@ -139,6 +139,26 @@ unreadable file).
 - **Glyphs.** SF Mono first, then Apple Symbols and Arial Unicode for missing glyphs; math
   alphanumerics such as `𝔽` still draw `?`.
 
+## Privacy prompts and the terminal (F-1, QA6-102)
+
+macOS asks once per app identity before a process reads `~/Documents`, `~/Desktop`,
+`~/Downloads`, removable volumes or network shares ("“IDEIL” would like to access files in your
+Documents folder"). The shell in the terminal panel runs as part of IDEIL, so a command such as
+`ls ~/Documents` (or opening a project there) waits inside `open()` until the prompt is answered:
+the terminal looks hung and IDEIL cannot tell (the kernel just has not returned yet). The prompt
+is shown by UserNotificationCenter, sometimes on another display or behind other windows. Answer
+it (Ctrl-C in the terminal ends the waiting command); System Settings > Privacy & Security >
+Files and Folders lists the grant afterwards.
+
+The grant belongs to the code signature. `bundle-app.sh` signs ad hoc (`codesign --sign -`), and
+every build has a new cdhash, so every reinstall asks again. To keep the grant across rebuilds,
+sign with a stable identity: create a code-signing certificate (Keychain Access > Certificate
+Assistant > Create a Certificate…, type Code Signing, e.g. `IDEIL Dev`) and build with
+`IDEIL_SIGN_IDENTITY="IDEIL Dev" bash scripts/bundle-app.sh --install` (`CODESIGN_IDENTITY` works
+too). `security find-identity -v -p codesigning` lists the identities; on the F-1 machine there
+were none, so the default stays ad hoc. Keeping projects outside the protected folders (e.g.
+`~/src`) avoids the prompt altogether.
+
 ## Limits
 
 - One window per process. Files opened from the window become tabs; a second document from

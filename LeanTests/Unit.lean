@@ -1618,9 +1618,40 @@ def semanticTests (r : IO.Ref Result) : IO Unit := do
   check r "vt takeReplies" (rep == "\x1b[0n".toUTF8 && dsr.pendingReplies.size == 0)
   -- resize
   let rs := (vfeed (VtScreen.new 10 5) "abcdefgh\x1b[2;4r\x1b[5;5H").resize 5 3
-  check r "vt resize anchors top-left" (rs.rowText 0 == "abcde" && rs.rows == 3 && rs.cols == 5 &&
+  -- F-1 (QA6-104): the cursor was on row 4 of 5, so the 2 top rows went to scrollback
+  check r "vt resize keeps the cursor row (top rows to scrollback)" (rs.rowText 0 == "" && rs.rows == 3 &&
+    rs.cols == 5 && rs.scrollback.size == 2 && ((rs.render 2).getD 0 #[]).size == 5 &&
     rs.cur.row == 2 && rs.cur.col == 4 && rs.scrollTop == 0 && rs.scrollBottom == 2 &&
     rs.tabStops.size == 5 && rs.grid.all (·.size == 5))
+  -- QA6-104 repro: 8 lines and a prompt in 10 rows, shrink to 4: the last lines stay, the rest is
+  -- scrollback; grow back to 10: they return from scrollback in order
+  let eight := vfeed (VtScreen.new 20 10) "line1\r\nline2\r\nline3\r\nline4\r\nline5\r\nline6\r\nline7\r\nline8\r\n$ "
+  let sh := eight.resize 20 4
+  check r "vt shrink keeps the last lines and the prompt (QA6-104)"
+    (sh.rowText 0 == "line6" && sh.rowText 2 == "line8" && sh.rowText 3 == "$" && sh.cur.row == 3 &&
+     sh.scrollback.size == 5)
+  let gr := sh.resize 20 10
+  check r "vt grow pulls rows back from scrollback (QA6-104)"
+    (gr.rowText 0 == "line1" && gr.rowText 7 == "line8" && gr.rowText 8 == "$" && gr.cur.row == 8 &&
+     gr.scrollback.size == 0)
+  -- F-1 (QA6-108): emulator throughput: `seq 1 300000` (about 2 MB) in 64 KB chunks under 1 s
+  let seqOut := Id.run do
+    let mut b := ByteArray.empty
+    for i in [1:300001] do b := b ++ (toString i ++ "\r\n").toUTF8
+    return b
+  let t0 ← IO.monoMsNow
+  let mut vtp := VtScreen.new 120 12
+  let mut off := 0
+  while off < seqOut.size do
+    vtp := (vtp.feed (seqOut.extract off (off + 65536))).takeReplies.1
+    off := off + 65536
+  let dt := (← IO.monoMsNow) - t0
+  IO.println s!"vt throughput: {seqOut.size} bytes in {dt} ms"
+  check r "vt feeds 2 MB of seq output under 1 s (QA6-108)" (dt < 1000 && vtp.rowText 10 == "300000")
+  let few := (vfeed (VtScreen.new 10 5) "ab").resize 10 2
+  check r "vt shrink with the cursor on top drops blank bottom rows" (few.rowText 0 == "ab" && few.scrollback.size == 0)
+  let alt := (vfeed (VtScreen.new 10 5) "\x1b[?1049hfull\x1b[5;1H").resize 10 2
+  check r "vt alt screen stays anchored top-left" (alt.rowText 0 == "full" && alt.scrollback.size == 0)
   let rw := (vfeed (VtScreen.new 10 2) "abcd中").resize 5 2
   check r "vt resize cuts wide glyph" (rw.rowText 0 == "abcd" && !(cellAt rw 0 4).cont)
   let ra := ((vfeed (VtScreen.new 10 3) "main\x1b[?1049h").resize 20 4).feed "\x1b[?1049l".toUTF8
@@ -1730,11 +1761,28 @@ def run (r : IO.Ref Result) : IO Unit := do
   let (f1, _) := update (s0.setBuf (s0.buf.setCursor ⟨2, 1⟩)) (.key (.fn 10) { shift := true })
   check r "U2 Shift-F10 opens at the cursor" ((menu? f1).map (·.rect.y) == some 3 &&
     (menu? f1).map (·.rect.x) == some (x0 + 1))
-  -- read-only: no Cut / Paste / Rename / comment
+  -- read-only: no Cut / Paste / Rename / comment; F-1 (QA6-113): no engine, so no identifier items
   let sRo := State.ofDoc { buf := Buffer.ofLines #["foo"], readOnly := true } 100 30
   let (ro, _) := rpress sRo (x0 + 1) 0
-  check r "U2 read-only text menu" ((menu? ro).map (titles ·.items) ==
-    some ["Go to Definition", "Show Hover", "Find All References", "Select All"])
+  check r "U2 read-only text menu (QA6-113)" ((menu? ro).map (titles ·.items) == some ["Select All"])
+  -- F-1 (QA6-115): keywords and (semantic) tactics are not symbols
+  let sKw := State.ofDoc { buf := Buffer.ofLines #["def foo := by", "  constructor"] } 100 30
+  let (kw, _) := rpress sKw (x0 + 1) 0
+  check r "context menu: no symbol items on a keyword (QA6-115)"
+    ((menu? kw).map (fun m => (titles m.items).contains "Go to Definition") == some false)
+  let (kw2, _) := rpress sKw (x0 + 5) 0
+  check r "context menu: symbol items on an identifier (QA6-115)"
+    ((menu? kw2).map (fun m => (titles m.items).contains "Go to Definition") == some true)
+  let semTac : SemLines := { toks := #[#[], #[{ col := 2, len := 11, kind := .keyword }]],
+                             text := #["def foo := by", "  constructor"], complete := true }
+  let sTac := sKw.modifyDoc fun d => { d with semTokens := some semTac }
+  let (tac, _) := rpress sTac (x0 + 4) 1
+  check r "context menu: no symbol items on a semantic tactic keyword (QA6-115)"
+    ((menu? tac).map (fun m => (titles m.items).contains "Go to Definition") == some false)
+  -- F-1 (QA6-113): no Save on a read-only tab
+  check r "tab menu: no Save on a read-only tab (QA6-113)"
+    ((ContextMenu.forTab 0 true false false).map (·.title) == #["Close", "Close Others"] &&
+     (ContextMenu.forTab 0 true).size == 3)
   -- tabs: Close Others leaves one tab
   let dA : EditorDoc := { buf := Buffer.ofLines #["a"], doc := { path := "/w/a.lean" } }
   let dB : EditorDoc := { buf := Buffer.ofLines #["b"], doc := { path := "/w/b.lean" } }
@@ -1869,6 +1917,15 @@ def run (r : IO.Ref Result) : IO Unit := do
     let st ← waitExit p 2000
     IO.println s!"pty echo: {repr out} eof={eof} exit={st}"
     check r "pty echo hi" (out == "hi\r\n" && eof && st == some 0)
+  -- F-1 (QA6-118): the child keeps only 0, 1, 2: three files the test opens (no close-on-exec)
+  -- must not be open in the shell
+  let fs ← (List.range 3).mapM fun _ => Ideil.Rt.IO.Fd.openRead "/dev/null"
+  let script := "for f in 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do [ -e /dev/fd/$f ] && printf 'leak%s ' $f; done; echo end"
+  withPty "/bin/sh" #["-c", script] 80 24 fun p => do
+    let (out, _) ← collect p 3000
+    IO.println s!"pty child fds (test fds {fs.map (·.fd)}): {repr out}"
+    check r "pty child inherits only 0-2 (QA6-118)" ((out.splitOn "leak").length == 1 && (out.splitOn "end").length == 2)
+  for f in fs do Ideil.Rt.IO.Fd.close f
   -- window size, echo through the line discipline, close reaps
   let p ← Pty.spawn "/bin/sh" #["-c", "stty size; cat"] (← environ) "" 80 25
   try
@@ -1885,6 +1942,19 @@ def run (r : IO.Ref Result) : IO Unit := do
     let st ← p.tryWait
     IO.println s!"pty close: {code}"
     check r "pty close reaps" (st == some code)
+  -- F-1 (QA6-121): `busy` while an interactive shell runs a command, not while it waits
+  withPty "/bin/sh" #["-i"] 80 24 fun p => do
+    discard <| collect p 1500 (·.contains '$')
+    let idle ← p.busy
+    p.write "sleep 3\n".toUTF8
+    let deadline := (← monoMs) + 2000
+    let mut running := false
+    while !running && (← monoMs) < deadline do
+      discard <| p.readAvailable
+      running ← p.busy
+      IO.sleep 20
+    IO.println s!"pty busy: idle={idle} running={running}"
+    check r "pty busy: shell idle → false, sleep → true (QA6-121)" (!idle && running)
   -- poll with no fds waits the timeout
   let t0 ← monoMs
   let rdy ← poll #[] 10

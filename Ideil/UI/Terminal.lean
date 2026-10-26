@@ -37,6 +37,14 @@ structure TerminalState where
   spawnRequested : Bool := false
   exit? : Option UInt32 := none
   cwd : System.FilePath := ""
+  /-- F-1 (QA6-107): a mouse selection, (row, col) cells of the body as drawn (at `scroll`):
+  where the press was, and where the pointer is. Cleared by keys, output and scrolling. -/
+  selAnchor? : Option (Nat × Nat) := none
+  selHead : Nat × Nat := (0, 0)
+  /-- The left button went down in the body and is still held. -/
+  selecting : Bool := false
+  /-- F-1 (QA6-121): a command runs in the shell (`AppMsg.ptyBusy`). -/
+  busy : Bool := false
 
 instance : Inhabited TerminalState := ⟨{}⟩
 
@@ -57,6 +65,39 @@ def exitLine (code : UInt32) : String := s!"[process exited {code}] press Enter 
 def scrollMarker (t : TerminalState) : String :=
   if t.scroll == 0 then "" else s!"[-{t.scroll}]"
 
+/-- F-1 (QA6-107): the selection as an ordered (first, last) pair of cells, both included;
+`none` without one (a click without a drag selects nothing). Stream order, as in a terminal:
+the first row from the first cell, the rows between whole, the last row up to the last cell. -/
+def selRange (t : TerminalState) : Option ((Nat × Nat) × (Nat × Nat)) :=
+  match t.selAnchor? with
+  | none => none
+  | some a =>
+    let h := t.selHead
+    if a == h then none else
+    let lt (x y : Nat × Nat) := x.1 < y.1 || (x.1 == y.1 && x.2 < y.2)
+    some (if lt h a then (h, a) else (a, h))
+
+def inSel (sel : Option ((Nat × Nat) × (Nat × Nat))) (r c : Nat) : Bool :=
+  match sel with
+  | none => false
+  | some ((r0, c0), (r1, c1)) => (r0 < r || (r0 == r && c0 ≤ c)) && (r < r1 || (r == r1 && c ≤ c1))
+
+def clearSel (t : TerminalState) : TerminalState := { t with selAnchor? := none, selecting := false }
+
+/-- The selected text: one line per row, trailing blanks trimmed, `\n` between rows. -/
+def selText (t : TerminalState) : String :=
+  match selRange t with
+  | none => ""
+  | some ((r0, c0), (r1, c1)) =>
+    let rows := t.vt.render t.scroll
+    let line (r : Nat) : String :=
+      let row := rows.getD r #[]
+      let a := if r == r0 then c0 else 0
+      let b := if r == r1 then min (c1 + 1) row.size else row.size
+      let s := (row.extract a b).foldl (fun acc c => if c.cont then acc else acc.push c.ch) ""
+      String.ofList (s.toList.reverse.dropWhile (· == ' ')).reverse
+    "\n".intercalate ((List.range (r1 + 1 - r0)).map (line <| r0 + ·))
+
 /-- `row` padded / cut to `w` cells; a wide glyph cut at the edge becomes a blank. -/
 private def fitCells (row : Array Cell) (w : Nat) : Array Cell := Id.run do
   let mut r := if row.size ≥ w then row.extract 0 w else row ++ Array.replicate (w - row.size) Cell.blank
@@ -72,10 +113,15 @@ def draw (scr : Screen) (t : TerminalState) (rc : Rect) (th : Theme) : Screen :=
   if rc.h < 2 || rc.w == 0 then return scr
   let body : Rect := ⟨rc.x, rc.y + 1, rc.w, rc.h - 1⟩
   let rows := t.vt.render t.scroll
+  let sel := selRange t
   let mut scr := scr
   for i in [0:body.h] do
     let y := body.y + i
     let cells := fitCells (rows.getD i #[]) body.w
+    -- F-1 (QA6-107): the selection in the editor's selection colour
+    let cells := if sel.isNone then cells else
+      cells.mapIdx fun c cell => if inSel sel i c then
+        { cell with style := { cell.style with bg := th.selection.bg, reverse := false } } else cell
     let splice (line : Array Cell) : Array Cell :=
       if body.x + body.w > line.size then line else
       line.extract 0 body.x ++ cells ++ line.extract (body.x + body.w) line.size

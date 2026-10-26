@@ -84,7 +84,7 @@ def termKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
   let t := s.term
   if t.alive || t.spawnRequested then
     let b := Terminal.keyBytes t k m
-    let s := s.setTerm { t with scroll := 0 }
+    let s := s.setTerm { Terminal.clearSel t with scroll := 0 }
     some (s, if b.isEmpty then #[] else #[.io (.ptyInput t.id ⟨b⟩)])
   else if k == .enter then some s.spawnTerminal
   else some (s, #[])
@@ -101,20 +101,28 @@ def termMsg (s : State) (msg : AppMsg) : Option (State × Array Cmd) :=
   | .ptyOutput id bytes =>
     if id != t.id then some (s, #[]) else
     let (vt, replies) := (t.vt.feed bytes.data).takeReplies
-    some (s.setTerm { t with vt, scroll := 0 },
+    some (s.setTerm { Terminal.clearSel t with vt, scroll := 0 },  -- F-1: output ends a selection
       if replies.isEmpty then #[] else #[.io (.ptyInput t.id ⟨replies⟩)])
   | .ptyExited id code =>
     if id != t.id then some (s, #[]) else
-    some (s.setTerm { t with alive := false, spawnRequested := false, exit? := some code, scroll := 0 }, #[])
+    some (s.setTerm { t with alive := false, spawnRequested := false, exit? := some code, scroll := 0,
+                             busy := false }, #[])
+  | .ptyBusy id b => if id != t.id then some (s, #[]) else some (s.setTerm { t with busy := b }, #[])
   | _ => none
 
 /-- Mouse over the terminal body: the wheel scrolls the scrollback three rows (in the alternate
-screen it sends three Up / Down keys, as xterm's alternateScroll), a left press focuses it. -/
+screen it sends three Up / Down keys, as xterm's alternateScroll), a left press focuses it and
+starts a selection (F-1, QA6-107), which a drag extends (also past the body's edges, clamped)
+and the release ends. A drag that did not start in the body (the header's resize drag) goes on. -/
 def termMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome || !s.termVisible then none else
   let b := Terminal.bodyRect (layout s)
-  if !b.contains m.col m.row then none else
   let t := s.term
+  let cell : Nat × Nat := (min (m.row - b.y) (b.h - 1), min (m.col - b.x) (b.w - 1))
+  if t.selecting && (m.kind == .drag || m.kind == .release) then
+    some (s.setTerm { t with selHead := cell, selecting := m.kind == .drag }, #[])
+  else
+  if !b.contains m.col m.row then none else
   let wheel (up : Bool) : State × Array Cmd :=
     if t.vt.modes.altScreen then
       if !(t.alive || t.spawnRequested) then (s, #[]) else
@@ -122,11 +130,15 @@ def termMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
       (s, #[.io (.ptyInput t.id ⟨one ++ one ++ one⟩)])
     else
       let sc := if up then min (t.scroll + 3) t.vt.maxScroll else t.scroll - min t.scroll 3
-      (s.setTerm { t with scroll := sc }, #[])
+      (s.setTerm { Terminal.clearSel t with scroll := sc }, #[])
   match m.kind with
   | .wheelUp => some (wheel true)
   | .wheelDown => some (wheel false)
-  | .press => if m.button == .left then some ({ s with focus := .panel }, #[]) else none
+  | .press =>
+    if m.button == .left then
+      some ({ s.setTerm { t with selAnchor? := some cell, selHead := cell, selecting := true } with
+              focus := .panel }, #[])
+    else none
   -- motion and release go on (a header drag may pass over the body)
   | .drag | .release => none
 
@@ -153,6 +165,15 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .toggleTerminal => some s.toggleTerminal
   | .killTerminal => some s.killTerminal
+  -- F-1 (QA6-107): Copy / Paste while the terminal has the focus
+  | .copy =>
+    if s.focus != .panel || !s.termVisible then none else
+    let t := Terminal.selText s.term
+    if t.isEmpty then some ({ s with message := "Nothing selected in the terminal (drag to select)" }, #[])
+    else some ({ s with clipboard := t, message := s!"Copied {t.length} characters" }, #[.setClipboard t])
+  | .paste =>
+    if s.focus != .panel || !s.termVisible || !(s.term.alive || s.term.spawnRequested) then none else
+    some (s, #[.requestPaste])
   | _ => none
 
 end RunTerminal

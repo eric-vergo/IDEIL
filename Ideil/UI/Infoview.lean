@@ -35,11 +35,12 @@ deriving Repr, BEq, Inhabited
 /-- Split `cs` into pieces of at most `w` items, preferring to break at `isSpace` items.
 Continuation pieces start with 4 `pad`s. The algorithm behind `wrapLine`, generic so the
 infoview can wrap styled characters with exactly the same breaks. -/
-partial def wrapItems {α : Type} (w : Nat) (pad : α) (isSpace : α → Bool) (cs : List α) :
-    Array (List α) :=
+partial def wrapItems {α : Type} (w : Nat) (pad : α) (isSpace : α → Bool) (cs : List α)
+    (indent : Nat := 4) : Array (List α) :=
   let w := max w 8
+  let indent := min indent (w / 2)
   let rec go (acc : Array (List α)) (cs : List α) (first : Bool) : Array (List α) :=
-    let ind := if first then [] else List.replicate 4 pad
+    let ind := if first then [] else List.replicate indent pad
     let room := w - ind.length
     if cs.length ≤ room then acc.push (ind ++ cs) else
     let head := cs.take room
@@ -157,6 +158,9 @@ structure Line where
   fill : Style := {}
   toggle : Option Toggle := none
   target : Option Pos := none
+  /-- F-1 (QA6-116): the indent of continuation rows (a goal's target wraps under its text,
+  right of `⊢ `). -/
+  indent : Nat := 4
 deriving Inhabited
 
 private def ln (segs : Array (String × Style)) (fill : Style := {}) (toggle : Option Toggle := none) :
@@ -202,12 +206,13 @@ def goalLines (st : InfoviewState) (th : Theme) (i : Nat) (g : UIGoal) (single :
   if g.goalPrefix.isEmpty then
     for r in tl do
       let sty := if r.startsWith "⊢" then targetStyle else {}
-      out := out.push (ln #[("     ", {}), (r, sty)])
+      out := out.push { ln #[("     ", {}), (r, sty)] with indent := if r.startsWith "⊢ " then 7 else 4 }
   else
     let pad := String.ofList (List.replicate g.goalPrefix.length ' ')
     for j in [0:tl.size] do
       let m := if j == 0 then mark g.isInserted g.isRemoved else ("     ", {})
-      out := out.push (ln #[m, ((if j == 0 then g.goalPrefix else pad) ++ tl[j]!, targetStyle)])
+      out := out.push { ln #[m, ((if j == 0 then g.goalPrefix else pad) ++ tl[j]!, targetStyle)] with
+                        indent := 5 + g.goalPrefix.length }
   return out
 
 /-- A message: `   error: first line` (head coloured), the further lines at indent 5. Every
@@ -269,7 +274,7 @@ def cellsOf (cs : List (Char × Style)) (fill : Style) (width : Nat) : Array Cel
 /-- Screen rows of one logical line, wrapped with `wrapLine`'s algorithm. -/
 def wrapLineCells (l : Line) (width : Nat) : Array (Array Cell) :=
   let cs := l.segs.foldl (fun acc (s, sty) => acc ++ s.toList.map (·, sty)) ([] : List (Char × Style))
-  (wrapItems width (' ', l.fill) (·.1 == ' ') cs).map (cellsOf · l.fill width)
+  (wrapItems width (' ', l.fill) (·.1 == ' ') cs l.indent).map (cellsOf · l.fill width)
 
 /-- The outputs of the builder: rows, the toggle of each row (first row of its line) and the
 jump target of each row (every row of its line, U11). -/

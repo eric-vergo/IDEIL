@@ -17,7 +17,7 @@
 #          each run closing itself after IDEIL_GUI_QUIT_MS and leaving a canvas PNG
 # --dmg    also writes dist/IDEIL-<version>-arm64.dmg
 # --install copies the app to /Applications (or ~/Applications when that is not writable)
-# CODESIGN_IDENTITY overrides the ad-hoc signature ("-"); RAYLIB_PREFIX as in the lakefile.
+# CODESIGN_IDENTITY (or IDEIL_SIGN_IDENTITY) overrides the ad-hoc signature ("-"), see docs/MAC-APP.md; RAYLIB_PREFIX as in the lakefile.
 set -eu
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -35,7 +35,7 @@ done
 version="$(sed -n 's/^def version : String := "\(.*\)"/\1/p' Ideil/Core/Version.lean)"
 out="$(mkdir -p "$out" && cd "$out" && pwd)"
 app="$out/IDEIL.app"; macos="$app/Contents/MacOS"; fw="$app/Contents/Frameworks"
-sign="${CODESIGN_IDENTITY:--}"
+sign="${CODESIGN_IDENTITY:-${IDEIL_SIGN_IDENTITY:--}}"  # F-1 (QA6-102): a stable identity keeps the privacy grants
 
 echo "== lake build ideil-gui"
 lake build ideil-gui

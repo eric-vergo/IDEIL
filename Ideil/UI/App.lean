@@ -88,6 +88,8 @@ structure Platform where
 structure TermConn where
   id : Nat
   pty : Ideil.Rt.Pty
+  /-- F-1 (QA6-121): last `Pty.busy` sent to the reducer. -/
+  busy : Bool := false
 
 /-- Loop state shared by the terminal and the GUI shell. -/
 structure Shell where
@@ -228,23 +230,37 @@ private def pushEvent (sh : Shell) (e : Event) : Shell :=
   let t : Task (Except IO.Error Event) := .pure (.ok e)
   { sh with jobs := sh.jobs.push t }
 
-/-- One tick of the shell's pty (both shells, from `tickOnce`): flush queued input, then up to
-four reads (at most 256 KB) as one `ptyOutput`; end of stream closes it (`ptyExited`). -/
-def drainTerminal (sh : Shell) : IO (Shell × Array Event) := do
+/-- One tick of the shell's pty (both shells, from `tickOnce`): flush queued input, then read
+as one `ptyOutput`; end of stream closes it (`ptyExited`). F-1 (QA6-108): the macOS pty holds
+about 1 KB, so a fixed four reads per tick capped output at ~50 KB/s; now the tick keeps reading
+while output flows (waiting up to 1 ms for the writer to refill the buffer), for at most
+`termReadMs` (8 ms) or 4 MB. -/
+def drainTerminal (sh : Shell) (termReadMs : Nat := 8) : IO (Shell × Array Event) := do
   let some tc := sh.term? | return (sh, #[])
   let mut out := ByteArray.empty
   let mut ended := false
   try
     if (← tc.pty.pending) > 0 then tc.pty.flush
-    for _ in [0:4] do
-      if out.size ≥ 256 * 1024 then break
+    let t0 ← IO.monoMsNow
+    repeat
+      if out.size ≥ 4 * 1024 * 1024 || (← IO.monoMsNow) ≥ t0 + termReadMs then break
       match ← tc.pty.readAvailable 65536 with
-      | some b => if b.isEmpty then break else out := out ++ b
+      | some b =>
+        if !b.isEmpty then out := out ++ b
+        else
+          if out.isEmpty then break
+          unless ← tc.pty.waitReadable 1 do break
       | none => ended := true; break
   catch _ => ended := true
   let mut evs : Array Event := #[]
   if !out.isEmpty then evs := evs.push (.app (.ptyOutput tc.id ⟨out⟩))
   let mut sh := sh
+  -- F-1 (QA6-121): whether a command runs (the quit prompt asks then)
+  if !ended then
+    let b ← try tc.pty.busy catch _ => pure false
+    if b != tc.busy then
+      evs := evs.push (.app (.ptyBusy tc.id b))
+      sh := { sh with term? := some { tc with busy := b } }
   if ended then
     let (sh', r) ← closeTerminal sh
     sh := sh'
