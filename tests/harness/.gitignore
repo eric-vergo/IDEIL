@@ -1,4 +1,5 @@
 .port
 .daemon.log
 shots/
+node_modules
 node_modules/
