@@ -102,6 +102,9 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
     some (if s.readOnly || s.doc.path.toString.isEmpty then
         ({ s with message := "No recovery copy for this tab" }, #[])
       else ({ s with message := "Reading the recovery copy…" }, #[.io (.readRecovery s.doc.path)]))
+  | .toggleErrorLens =>  -- WP3-U4
+    let msg := if s.errorLens then "Error lens off" else "Error lens on"
+    some ({ s with errorLens := !s.errorLens, message := msg }, #[.redraw])
   | _ => none
 
 

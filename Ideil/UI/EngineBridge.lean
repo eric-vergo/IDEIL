@@ -876,6 +876,13 @@ def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdat
              goalsText := some #[s!"({why} file; no engine)"],
              goals := some ({ note? := some s!"({why} file; no engine)" }, s.buf.cur) }] ++ nav
 
+/-- WP3-U4: the label's ` L42` (1-based) while elaboration is at 0-based line 41; nothing when
+idle, when the line is unknown or after an error. -/
+def progressTagOf (progress? : Option Nat) (errored : Bool) : String :=
+  match progress?, errored with
+  | some l, false => s!" L{l + 1}"
+  | _, _ => ""
+
 /-- E4b: ` (pid N) rss=NM` from the supervised engine's label `supervised (pid N) rss=NM`. -/
 def supervisedDetail (label : String) : String :=
   match label.splitOn " (pid " with
@@ -973,9 +980,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let mark := if err.isSome then "✗" else if busy then "⟳" else "✓"
   -- E1b: `embedded ⟳ L42` while busy with a known progress line (1-based)
   let progress? := if busy && !switching then st?.bind (·.progressLine) else none
-  let progressTag := match progress?, err with
-    | some l, none => s!" L{l + 1}"
-    | _, _ => ""
+  let progressTag := progressTagOf progress? err.isSome
   -- E4b: the worker's pid and RSS after the label (`View.statusText` drops them when the bar
   -- is narrow)
   let detail := if loc.kind == .supervised then (st?.map fun st => supervisedDetail st.label).getD "" else ""

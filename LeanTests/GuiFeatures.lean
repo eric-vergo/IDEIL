@@ -374,6 +374,17 @@ def run (check : Check) : IO Unit := do
   let (gl, gc) := Command.run .themeLight gNew
   check "theme: light in the GUI, full repaint (U10a)" (gc == #[.redraw] &&
     (fr gl).cells[0]!.all (·.style.bg != .default)) ""
+  -- 17. WP3-U4: the error lens is in the GUI frame (and the stub's draw log) when on; the
+  -- engine label's progress tag
+  let ls := ({ stateOf "theorem t : 1 = 2 := by\n  skip\n" 100 30 with isGui := true }.initTheme {}).setDiagnostics
+    #[{ start := ⟨1, 2⟩, stop := ⟨1, 6⟩, severity := .error, message := "unsolved goals\n⊢ 1 = 2" }]
+  let lensIn (s : State) : Bool := (((fr s).rowText 1).splitOn "unsolved goals").length == 2
+  let lensLog ← logOf ls
+  check "lens: in the GUI frame when on, absent when off (U4)" (lensIn ls && !lensIn { ls with errorLens := false }) ""
+  check "lens: drawn by the GUI stub (U4)" (lensLog.any fun l => l.startsWith "run" && (l.splitOn "unsolved goals").length > 1)
+    s!"{lensLog.filter (·.startsWith "run")}"
+  check "label: progress tag L42 (U4)" (EngineBridge.progressTagOf (some 41) false == " L42" &&
+    EngineBridge.progressTagOf (some 41) true == "" && EngineBridge.progressTagOf none false == "") ""
   IO.FS.removeDirAll tmp
 
 end GuiFeatures

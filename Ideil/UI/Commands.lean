@@ -36,6 +36,8 @@ inductive Command where
   | toggleTerminal | killTerminal
   /-- F-1 (QA6-110): the infoview's width from the keyboard (Ctrl-Alt-Left / Right). -/
   | infoviewWider | infoviewNarrower
+  /-- WP3-U4: show / hide the error lens (palette only). -/
+  | toggleErrorLens
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -56,7 +58,8 @@ def all : Array Command := #[
   contextMenu, closeOtherTabs, copyPath,
   colorTheme, saveTheme, resetThemeDark, themeLight, themeDark16, themeCustom,
   toggleTerminal, killTerminal,  -- WP3-T3
-  infoviewWider, infoviewNarrower]  -- F-1
+  infoviewWider, infoviewNarrower,  -- F-1
+  toggleErrorLens]  -- WP3-U4
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -138,6 +141,7 @@ def title : Command → String
   | killTerminal => "Terminal: Kill Shell"
   | infoviewWider => "Infoview: Wider"
   | infoviewNarrower => "Infoview: Narrower"
+  | toggleErrorLens => "View: Toggle Error Lens"  -- WP3-U4
 
 
 /-- The message of a command that has no implementation yet (later packages add them). -/

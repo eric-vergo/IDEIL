@@ -109,6 +109,10 @@ def themeSlot? (t : Theme) : ThemeSlot → Option Style
   | .msgError => some { fg := t.messageFg .error }
   | .msgWarning => some { fg := t.messageFg .warning }
   | .msgInfo => some { fg := t.messageFg .info }
+  | .progress => t.progress  -- WP3-U4
+  | .lensError => t.lens .error
+  | .lensWarning => t.lens .warning
+  | .lensInfo => t.lens .info
   | _ => none
 
 private def hex (v : Nat) : Color :=
@@ -127,10 +131,6 @@ def darkExtras : ThemeSlot → Style
   | .infoTurnstile => { bold := true }
   | .infoCase => { bold := true }
   | .infoStale => { fg := Color.gray }
-  | .progress => { fg := hex 0x0E70C0 }
-  | .lensError => { fg := hex 0xF14C4C }
-  | .lensWarning => { fg := hex 0xCCA700 }
-  | .lensInfo => { fg := hex 0x3794FF }
   | .gitAdded => { fg := hex 0x81B88B }
   | .gitModified => { fg := hex 0xE2C08D }
   | .gitDeleted => { fg := hex 0xC74E39 }
@@ -141,11 +141,11 @@ def darkExtras : ThemeSlot → Style
 /-- The same for a 16-colour terminal. -/
 def extras16 : ThemeSlot → Style
   | .indentGuide | .currentLineBorder | .breadcrumbFg | .infoStale => { fg := Color.gray }
-  | .borderActive | .accent | .progress | .lensInfo => { fg := Color.blue }
+  | .borderActive | .accent => { fg := Color.blue }
   | .commandBar => { reverse := true }
   | .success | .gitAdded => { fg := Color.green }
-  | .lensError | .gitDeleted => { fg := .bright 1 }
-  | .lensWarning | .gitModified => { fg := Color.yellow }
+  | .gitDeleted => { fg := .bright 1 }
+  | .gitModified => { fg := Color.yellow }
   | .diffAddedBg => { bg := Color.green }
   | .diffRemovedBg => { bg := Color.red }
   | sl => darkExtras sl
@@ -228,16 +228,16 @@ def light : ThemeSpec := { (darkPlus.overlay #[
     (.panelError, { fg := hex 0xE51400 }),
     (.panelEdge, { fg := hex 0xE5E5E5 }),
     (.findEdge, { fg := hex 0xE5E5E5 }),
-    (.progress, { fg := hex 0x0E70C0 }),
+    (.progress, { fg := hex 0xB86E00 }),
     (.diagError, { fg := hex 0xE51400, underline := true }),
     (.diagWarning, { fg := hex 0xBF8803, underline := true }),
     (.diagInfo, { fg := hex 0x1A85FF, underline := true }),
     (.msgError, { fg := hex 0xE51400 }),
     (.msgWarning, { fg := hex 0xBF8803 }),
     (.msgInfo, { fg := hex 0x1A85FF }),
-    (.lensError, { fg := hex 0xE51400 }),
-    (.lensWarning, { fg := hex 0xBF8803 }),
-    (.lensInfo, { fg := hex 0x1A85FF }),
+    (.lensError, { fg := hex 0xC72E0F, italic := true }),
+    (.lensWarning, { fg := hex 0x9A6E00, italic := true }),
+    (.lensInfo, { fg := hex 0x1A85FF, italic := true }),
     (.gitAdded, { fg := hex 0x587C0C }),
     (.gitModified, { fg := hex 0x895503 }),
     (.gitDeleted, { fg := hex 0xAD0707 }),
@@ -371,6 +371,9 @@ def ofSpec (sp : ThemeSpec) (caps : Ansi.Caps := {}) : Theme :=
   let mE := (g .msgError).fg
   let mW := (g .msgWarning).fg
   let mI := (g .msgInfo).fg
+  let lE := g .lensError
+  let lW := g .lensWarning
+  let lI := g .lensInfo
   { editor := g .editor
     gutter := g .gutter
     gutterCurrent := g .gutterCurrent
@@ -405,7 +408,9 @@ def ofSpec (sp : ThemeSpec) (caps : Ansi.Caps := {}) : Theme :=
     panelEdge := (g .panelEdge).fg
     findEdge := (g .findEdge).fg
     radiusPx := sp.radiusPx
-    sidebarBg := (g .sidebar).bg }
+    sidebarBg := (g .sidebar).bg
+    progress := g .progress  -- WP3-U4
+    lens := fun | .error => lE | .warning => lW | .info => lI }
 
 end Theme
 

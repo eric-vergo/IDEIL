@@ -528,7 +528,8 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
     if paths.isEmpty || d.doc.loadError.isSome then continue
     recent ← Ideil.Project.Tree.addRecent recent (FileTree.absOf cwd d.doc.path)
   let (themeStart?, themeCustom?) ← Ideil.Project.ThemeFile.load  -- WP3-U10a: IDEIL_THEME / theme.conf
-  return ({ docs, cols, rows, message, tree := FileTree.ofRoot root cwd, recent, themeStart?, themeCustom? } : State).ensureVisible.initTheme {}
+  let errorLens := (← IO.getEnv "IDEIL_ERROR_LENS") != some "off"  -- WP3-U4
+  return ({ docs, cols, rows, message, tree := FileTree.ofRoot root cwd, recent, themeStart?, themeCustom?, errorLens } : State).ensureVisible.initTheme {}
 
 /-- Run the editor on `paths` (one tab each) until the user quits. -/
 def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String := "") : IO UInt32 := do
