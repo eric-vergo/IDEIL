@@ -159,7 +159,10 @@ def statusChrome (s : State) : String := Id.run do
 
 /-- Status bar: `statusPlain`, or with `prefs.chrome.statusItems` `statusChrome`. -/
 def statusText (s : State) : String :=
-  fitStatus (if s.prefs.chrome.statusItems then statusChrome s else statusPlain s) s.cols
+  -- F (QA6-513): in the GUI one cell of padding, so the first item clears the window's rounded
+  -- bottom-left corner
+  let pad := if s.isGui then " " else ""
+  fitStatus (pad ++ if s.prefs.chrome.statusItems then statusChrome s else statusPlain s) s.cols
 where
   /-- F-2 (QA6-213): a bar still wider than `cols` loses the supervised ` (pid N) rss=NM` tail
   first, then whole items from the right (cut at the last ` | ` or two-space separator that

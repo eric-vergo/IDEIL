@@ -117,6 +117,33 @@ def run (check : Check) : IO Unit := do
   let nm ← Ideil.Project.Search.filesMentioning mt "chi4" (mt / "A.lean")
   check "filesMentioning counts the other .lean files (QA6-503)" (nm == 1) s!"{nm}"
   Ideil.Rt.IO.removeAll mt
+  -- QA6-516: an axiom the Solution declares is listed once, where it is used, and not as a helper
+  let ad (n k : String) (l : Nat) (ax : Array String := #[]) : UIAuditDecl :=
+    { name := n, kind := k, line := l, typeText := "T", hasSorry := false, axioms := ax }
+  let rep := Comparator.compare #[ad "rho_irrational" "theorem" 0] #[ad "qa_ax" "axiom" 0 #["qa_ax"], ad "rho_irrational" "theorem" 1 #["qa_ax"]]
+  let axRow := (rep.rows.find? (·.text.startsWith "qa_ax")).map (·.text)
+  check "audit: extra axiom once, the axiom row is not a helper (QA6-516)"
+    (rep.verdict == "✗ Solution differs: extra axioms: qa_ax (in rho_irrational)" &&
+     (axRow.any fun t => (t.splitOn "axiom (not in Challenge)").length == 2 && (t.splitOn "helper").length == 1))
+    s!"{rep.verdict} / {axRow}"
+  let rep2 := Comparator.compare #[ad "t" "theorem" 0] #[ad "qa_ax" "axiom" 0 #["qa_ax"], ad "t" "theorem" 1]
+  check "audit: an unused declared axiom still fails the audit (QA6-516)"
+    (rep2.verdict == "✗ Solution differs: extra axioms: qa_ax (declared, unused)") rep2.verdict
+  -- QA6-511: a diff tab drops the infoview (the preference is kept)
+  let dv0 := { State.ofDoc (docAt "/w/a.lean" "def a := 1") 120 40 with }
+  let dv0 := dv0.setShowGoals true
+  let dd := DiffData.make "a.lean" "HEAD" #["def a := 1"] #["def a := 2"]
+  let (dv, _) := dv0.openDiffDoc dd "/w/a.lean ⇄ HEAD" "a.lean ⇄ HEAD"
+  check "diff tab: no infoview, preference kept (QA6-511)"
+    (dv.cur.kind.isDiff && (layout dv).infoview.isEmpty && !(layout dv0).infoview.isEmpty && dv.prefs.infoview) ""
+  -- QA6-513: the GUI status bar starts one cell in
+  let g := { State.ofDoc (docAt "/w/a.lean" "def a := 1") 120 40 with isGui := true }
+  check "GUI status bar: one cell of padding (QA6-513)" ((statusText g).startsWith " IDEIL" &&
+    (statusText { g with isGui := false }).startsWith "IDEIL") (statusText g)
+  -- QA6-510: `ƒ` (U+0192) is in the GUI font's fixed glyph ranges
+  if ← System.FilePath.pathExists "c/ideil_gui_font.c" then
+    let src ← IO.FS.readFile "c/ideil_gui_font.c"
+    check "GUI font ranges include U+0192 ƒ (QA6-510)" ((src.splitOn "{0x192, 0x192}").length == 2) ""
   -- QA6-506: the test executables never touch the user's ~/.config/ideil (main sets the flags)
   let rf ← Ideil.Project.Tree.recentFile
   let tf ← Ideil.Project.ThemeFile.path

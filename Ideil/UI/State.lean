@@ -625,7 +625,8 @@ end State
 def layout (s : State) : Layout :=
   -- F-4 (QA6-401): the Color Theme tab has no engine, so no infoview: its room goes to the
   -- editor's live sample (the preference is kept; other tabs show the infoview again)
-  let p := if s.cur.kind == .themeEditor then { s.prefs with infoview := false } else s.prefs
+  -- F (QA6-511): a diff tab (read-only, no engine) too, so both sides get the width
+  let p := if s.cur.kind == .themeEditor || s.cur.kind.isDiff then { s.prefs with infoview := false } else s.prefs
   Layout.compute p s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
     s.buf.lineCount  -- F1b (QA5-14): the gutter follows the line count
 

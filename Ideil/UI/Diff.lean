@@ -162,9 +162,16 @@ def compare (chal sol : Array UIAuditDecl) (solPath : System.FilePath := "") : R
         rows := rows.push (row c (some d) false s!"extra axioms: {", ".intercalate ax.toList}")
       else rows := rows.push (row c (some d) true "")
   -- the Solution's own helpers: no sorry, no extra axioms
+  let mut newAxioms : Array String := #[]
   for d in sol do
     if used.contains d.name then continue
     let ax := extraAxioms d
+    -- F (QA6-516): an axiom the Solution declares is not a helper, and is reported once, where
+    -- it is used (below: only an unused one gets its own entry)
+    if d.kind == "axiom" then
+      newAxioms := newAxioms.push d.name
+      rows := rows.push (row d (some d) false "axiom (not in Challenge)")
+      continue
     if d.hasSorry then
       sorries := sorries.push d.name
       rows := rows.push (row d (some d) false "helper uses sorry")
@@ -172,6 +179,9 @@ def compare (chal sol : Array UIAuditDecl) (solPath : System.FilePath := "") : R
       extra := extra.push s!"{", ".intercalate ax.toList} (in {d.name})"
       rows := rows.push (row d (some d) false s!"helper, extra axioms: {", ".intercalate ax.toList}")
     else rows := rows.push (row d (some d) true "helper")
+  let usedAx := (chal ++ sol).foldl (fun acc d => if d.kind == "axiom" then acc else acc ++ d.axioms) #[]
+  for a in newAxioms do
+    unless usedAx.contains a do extra := extra.push s!"{a} (declared, unused)"
   let main? := mainOf chal
   let mainSol? := main?.bind fun m => sol.find? (key ·.name == key m.name)
   let ok := missing.isEmpty && mismatched.isEmpty && sorries.isEmpty && extra.isEmpty

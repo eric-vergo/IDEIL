@@ -157,6 +157,7 @@ def commandBarMouse (run : Command → State → State × Array Cmd) (s : State)
       | .infoview =>
         if s.prefs.infoview && l.infoview.isEmpty then
           tight (if s.cur.kind == .themeEditor then "The infoview is hidden on the Color Theme tab"
+            else if s.cur.kind.isDiff then "The infoview is hidden on diff tabs"  -- F (QA6-511)
             else s!"Infoview hidden: it needs a window at least {s.goalsMinCols} columns wide (now {s.cols})")
         else run .toggleInfoview s
       | .panel =>
