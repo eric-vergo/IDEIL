@@ -206,7 +206,7 @@ if [ "$TUI" = 1 ]; then
     goals=no; build="-"; bad="-"; heavy_s="-"; heavy_rss="-"; heavy_goals="-"
     if [ "$OPEN_OK" = 1 ]; then
       basic_s=$OPEN_S; basic_rss=$RSS_MB
-      "${H[@]}" key C-g >/dev/null
+      "${H[@]}" key F9 >/dev/null
       "${H[@]}" tokens "$(printf '<Down>%.0s' $(seq 2 $GOAL_LINE))<Home>$(printf '<Right>%.0s' $(seq 2 $GOAL_COL))" >/dev/null
       if "${H[@]}" expect "Ln $GOAL_LINE, Col $GOAL_COL " >/dev/null &&
          "${H[@]}" expect --timeout 30000 "⊢ a = b" >/dev/null; then goals=yes; fi
@@ -215,7 +215,7 @@ if [ "$TUI" = 1 ]; then
       [ "$goals" = yes ] || fail "$e" "Basic.lean goals"
       # --- Ctrl-B
       t0=$(now)
-      "${H[@]}" key C-b >/dev/null
+      "${H[@]}" key F7 >/dev/null
       if "${H[@]}" expect --timeout 900000 "Build: exit [0-9]+ in" >/dev/null; then
         dump "${e}_basic_build"
         build=$(grep -Eo 'Build: exit [0-9]+ in [0-9.]+ s, [0-9]+ errors?' "$OUT/${e}_basic_build.txt" | head -1)
@@ -233,7 +233,7 @@ if [ "$TUI" = 1 ]; then
     # --- Bad: Ctrl-B, Ctrl-E
     open_file "$e" Check/Bad.lean
     if [ "$OPEN_OK" = 1 ]; then
-      "${H[@]}" key C-b >/dev/null
+      "${H[@]}" key F7 >/dev/null
       if "${H[@]}" expect --timeout 900000 "Build: exit [0-9]+ in" >/dev/null; then
         "${H[@]}" key C-Home >/dev/null; "${H[@]}" expect "Ln 1, Col 1 " >/dev/null
         "${H[@]}" key C-e >/dev/null
@@ -250,7 +250,7 @@ if [ "$TUI" = 1 ]; then
     open_file "$e" Check/Heavy.lean
     heavy_s=$OPEN_S; heavy_rss=$PEAK_MB
     if [ "$OPEN_OK" = 1 ]; then
-      "${H[@]}" key C-g >/dev/null
+      "${H[@]}" key F9 >/dev/null
       "${H[@]}" tokens "$(printf '<Down>%.0s' $(seq 2 $HEAVY_LINE))<Home><Right><Right>" >/dev/null
       if "${H[@]}" expect --timeout 30000 "⊢ 0 < x \\^ 2" >/dev/null; then heavy_goals=yes; else heavy_goals=no; fi
       dump "${e}_heavy_goals"
