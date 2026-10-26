@@ -23,6 +23,9 @@ open Ideil.Core Ideil.Term
 
 namespace RunChrome
 
+/-- An unanswered symbols request is repeated after this many milliseconds. -/
+def retryMs : Nat := 3000
+
 /-- Ask for the symbols when they are shown and older than the text. -/
 def kick (s : State) : State :=
   let c := s.prefs.chrome
@@ -32,13 +35,16 @@ def kick (s : State) : State :=
       s.engineLabel.startsWith "external" then s else
   let g := s.cur.editGen
   if s.cur.symbolsGot == some g then s else
-  -- asked for this version and not answered yet (later answers did not pass its id)
-  if s.cur.symbolsAsk.any fun (id, ag) => ag == g && id > s.navAnswered then s else
-  let free := s.completionPending?.isNone && s.navReq?.all fun r => r.id ≤ s.navAnswered
+  -- asked for this version less than `retryMs` ago: wait (the bridge drops a request made
+  -- before it knows the document, and an engine still elaborating answers no symbols, which
+  -- are not cached, so the request is repeated)
+  if s.cur.symbolsAsk.any fun (_, ag, t) => ag == g && s.nowMs < t + retryMs then s else
+  let mine (id : Nat) := s.cur.symbolsAsk.any (·.1 == id)
+  let free := s.completionPending?.isNone && s.navReq?.all fun r => r.id ≤ s.navAnswered || mine r.id
   if !free then s else
   let id := s.navNextId
   let s := s.navRequest .symbols (auto := true)
-  s.modifyDoc fun d => { d with symbolsAsk := some (id, g) }
+  s.modifyDoc fun d => { d with symbolsAsk := some (id, g, s.nowMs) }
 
 /-- First codepoint index of `pat` in `t`. -/
 def findSub (t pat : String) : Option Nat := Id.run do

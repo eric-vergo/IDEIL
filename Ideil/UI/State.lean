@@ -338,8 +338,8 @@ structure EditorDoc where
   -- WP3-U8 begin
   /-- The outline (sidebar section, breadcrumbs) from the last symbol answer for this tab. -/
   symbols : Array UISymbol := #[]
-  /-- The automatic symbols request: (request id, `editGen` it was asked for). -/
-  symbolsAsk : Option (Nat × Nat) := none
+  /-- The automatic symbols request: (request id, `editGen` it was asked for, when, ms). -/
+  symbolsAsk : Option (Nat × Nat × Nat) := none
   /-- The `editGen` the cached `symbols` were answered for. -/
   symbolsGot : Option Nat := none
   -- WP3-U8 end

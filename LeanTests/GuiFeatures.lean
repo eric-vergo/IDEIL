@@ -436,6 +436,28 @@ def run (check : Check) : IO Unit := do
   let some csh ← step (Stub.backend trC) {} { st := cs } | check "quick fix step" false ""; return
   check "E3: Ctrl-. opens the Quick Fix pick" (match csh.st.overlay with
     | some (.quickPick q) => q.title == CodeActions.pickTitle | _ => false) ""
+  -- 21. WP3-U8: a 140x40 GUI frame with the chrome on (as `IdeilGui.run` sets it): the
+  -- breadcrumbs row, ` × ` tab labels, `⌖ ‖` in the infoview title, ` ⤢ ×` in the panel
+  -- header, and `✓` in the gutter's leading cell from a `declStatus` update
+  let ctext := "theorem fine : 1 + 1 = 2 := by\n  decide\n"
+  let cd : EditorDoc := { buf := Buffer.ofString ctext, doc := { path := "/w/Ex.lean" } }
+  let cd2 : EditorDoc := { buf := Buffer.ofString "x\n", doc := { path := "/w/B.lean" } }
+  let u8s0 : State := { docs := #[cd, cd2], cols := 140, rows := 40, isGui := true, tree := { root := "/w", cwd := "/w" } }
+  let u8s0 := { u8s0 with prefs := { u8s0.prefs with chrome := ChromePrefs.all true, infoview := true, sidebar := true } }
+  let u8s0 := { u8s0 with build := { u8s0.build with visible := true } }
+  let u8s0 := u8s0.initTheme {}
+  let fine : UIDeclStatus := { name := "fine", kind := "theorem", start := ⟨0, 0⟩, stop := ⟨1, 8⟩, sel := ⟨0, 8⟩, status := .accomplished }
+  let u8s := u8s0.applyEngineUpdate { path := some "/w/Ex.lean", declStatus := some { decls := #[fine], text := (Buffer.ofString ctext).lines, complete := true } }
+  let ul := layout u8s
+  let ufr := render u8s.prepareFrame 140 40
+  check "U8: breadcrumbs row in the GUI frame" (ul.breadcrumbs.h == 1 && (ufr.rowText ul.breadcrumbs.y).startsWith (String.ofList (List.replicate ul.breadcrumbs.x ' ') ++ " Ex.lean")) s!"{ufr.rowText ul.breadcrumbs.y}"
+  check "U8: tab labels end in ×" (((ufr.rowText ul.tabBar.y).splitOn " Ex.lean × ").length == 2 && ((ufr.rowText ul.tabBar.y).splitOn " B.lean × ").length == 2) s!"{ufr.rowText ul.tabBar.y}"
+  check "U8: ⌖ ‖ in the infoview title" (((ufr.rowText ul.infoview.y).splitOn "Ex.lean:1:1  ⌖ ‖").length == 2) s!"{ufr.rowText ul.infoview.y}"
+  check "U8: ⤢ × in the panel header" ((ufr.rowText ul.panel.y).trimAsciiEnd.toString.endsWith " ⤢ ×") s!"{ufr.rowText ul.panel.y}"
+  check "U8: ✓ on the proved declaration's first line" ((ufr.get ul.text.y ul.gutter.x).ch == '✓' && (ufr.get (ul.text.y + 1) ul.gutter.x).ch == ' ') s!"{ufr.rowText ul.text.y}"
+  let ulog ← logOf u8s
+  check "U8: the stub draws the ✓ mark" (ulog.any fun l => l.startsWith "run" && (l.splitOn "✓").length > 1) ""
+  check "U8: a hand over the breadcrumbs" (shapeAt u8s (ul.breadcrumbs.x + 2) ul.breadcrumbs.y == .pointingHand) ""
   IO.FS.removeDirAll tmp
 
 end GuiFeatures

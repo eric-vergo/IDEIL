@@ -223,7 +223,7 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
   | .symbols id ss =>
     -- WP3-U8: cache for the outline section and the breadcrumbs
     let s := if latest id || s.cur.symbolsAsk.any (·.1 == id) then
-        s.modifyDoc fun d => { d with symbols := ss, symbolsGot := some d.editGen } else s
+        s.modifyDoc fun d => if ss.isEmpty then d else { d with symbols := ss, symbolsGot := some d.editGen } else s  -- none yet (elaborating): asked again
     if !latest id then (s, #[]) else
     match s.overlay with
     | some (.quickPick q) =>

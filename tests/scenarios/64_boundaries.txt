@@ -1,10 +1,9 @@
-# WP3-U9: draggable boundaries and the command bar in the terminal (120x40, IDEIL_CHROME=on,
-# IDEIL_COMMAND_BAR=on). Row 0 is the bar (` ◀ ▶`, the `file — workspace` box, the layout glyphs);
+# WP3-U9: draggable boundaries and the command bar in the terminal (120x40,
+# IDEIL_COMMAND_BAR=on; WP3-U8: without IDEIL_CHROME=on, which now also turns on the breadcrumbs row). Row 0 is the bar (` ◀ ▶`, the `file — workspace` box, the layout glyphs);
 # every pane is one row lower. With the sidebar (Ctrl-B) its border is column 27 (SGR 28).
 # A press on it, a drag to SGR 34 and the release move the border to column 33; a double click
 # there resets the width to 28 (border column 27 again). Ctrl-P opens quick open in the bar.
 env IDEIL_ENGINE=off
-env IDEIL_CHROME=on
 env IDEIL_COMMAND_BAR=on
 write $TMP/proj/lakefile.lean import Lake\nopen Lake DSL\npackage proj\n
 write $TMP/proj/Main.lean def main : IO Unit := pure ()\n

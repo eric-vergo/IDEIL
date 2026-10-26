@@ -104,3 +104,15 @@ copied to `$TMP`): Down to the `exact?` line gives `1 fix (Alt-Enter)` in the st
 opens "Quick Fix (Enter applies, Esc closes)" with `Try this: exact Nat.add_comm a b`, Enter puts
 it in the buffer (`actions.lean*`, `Applied: …`), one Ctrl-Z restores `exact?`; Down to the
 `dropsArg` line, `<A-Enter>` Enter gives `(n _m : Nat)`.
+VS Code chrome (WP3-U8): `73_chrome_tui` (`env IDEIL_CHROME=on`, 120x40, embedded engine, `ok.lean`
+in `$TMP/proj` with a `B.lean`): row 0 is the command bar, row 1 the breadcrumbs ` ok.lean › t` once
+the symbols arrived, the status bar has `⊗ 0 ⚠ 0`; quick open of `B.lean` gives ` ok.lean ×  B.lean ×`
+on row 1, `click 20 2` on B's `×` closes it; F9 shows ` ok.lean:1:1  ⌖ ‖`, F10 a panel header ending
+in ` ⤢ ×`, Ctrl-B the sidebar's `▾ OUTLINE` with `ƒ t` / `ƒ double`. `74_decl_marks`
+(`env IDEIL_CHROME=off`, embedded engine, E1a's `status.lean`): the gutter's leading cell has `✓`
+(`fg=green`) on `fine`, `?` (`fg=brown`) on `holed`, `!` on `dropsArg`, `✗` (`fg=red`) on `broken`;
+a space typed at the end of line 1 clears its mark until the next status brings it back. The
+harness starts every app with `IDEIL_CHROME=off`; `64_boundaries` no longer sets
+`IDEIL_CHROME=on` (it would add the breadcrumbs row), `IDEIL_COMMAND_BAR=on` keeps its bar.
+The declaration marks are not gated: scenarios with an engine see `✓`/`?`/`!`/`✗`/`⟳` in column 0
+of the gutter (`^.  1  …` rather than `^   1  …`).
