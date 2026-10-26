@@ -33,6 +33,10 @@ def baseKey (s : State) (k : Key) : State × Array Cmd :=
   -- P6: the file tree
   match s.treeKey k with
   | some r => r
+  | none =>
+  -- U11: Enter on a message row, Left/Right on a toggle row of the infoview
+  match RunInfoview.key s k with
+  | some r => r
   | none => paneKey normalKey s k
 
 /-- Undo a go-to-line preview: the cursor goes back to where the quick pick opened. -/
@@ -235,6 +239,9 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
     | none =>
     match s.treeMouse m with  -- P6: rows and wheel of the file tree
     | some (s', c) => (s'.dropStaleAbbrev, c)
+    | none =>
+    match RunInfoview.press s m with  -- U11: toggles and message rows of the infoview
+    | some (s', c) => (s'.findRefresh.dropStaleAbbrev, c)
     | none => let (s', c) := s.mouseEvent m; (s'.findRefresh.dropStaleAbbrev, c)
   | .app m => s.appMsg m  -- P6: directory listings, workspace scan
   | .focus _ => (s, #[])

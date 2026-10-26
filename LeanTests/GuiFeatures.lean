@@ -116,6 +116,21 @@ def run (check : Check) : IO Unit := do
   let some _ ← step pb {} sh | check "pointer border step" false ""; return
   let log ← Stub.take pr
   check "pointer: resize-ew over the infoview border" (bx > 0 && log.contains "cursor-shape resize-ew") s!"{bx} {log.filter (·.startsWith "cursor-shape")}"
+  -- U11: a hand over the infoview's toggle rows, the arrow over a hypothesis row
+  let g1 : UIGoals := { goals := #[{ type := "p", hyps := #[{ names := #["hp"], type := "p" }] }] }
+  let sh := { sh with st := sh.st.applyEngineUpdate { goals := some (g1, ⟨0, 0⟩) } }
+  let iy := (layout sh.st).infoview.y
+  pr.pointerRef.set (some (bx + 3, iy + 1))
+  let some sh ← step pb {} sh | check "pointer header step" false ""; return
+  let log ← Stub.take pr
+  check "pointer: pointing-hand over the Tactic state row (U11)" (log.contains "cursor-shape pointing-hand")
+    s!"{log.filter (·.startsWith "cursor-shape")}"
+  pr.pointerRef.set (some (bx + 3, iy + 3))
+  let some sh ← step pb {} sh | check "pointer hyp step" false ""; return
+  let log ← Stub.take pr
+  let hypRow := (render sh.st 100 20).rowText (iy + 3)
+  check "pointer: arrow over a hypothesis row (U11)" (log.contains "cursor-shape default" &&
+    (hypRow.splitOn "hp : p").length == 2) s!"{log.filter (·.startsWith "cursor-shape")} {hypRow}"
   -- 9. F1a QA5-01: raylib motion (kind 5) decodes to `.drag`/`.none`; dropped beside a button
   -- drag; one event per new cell; a motion then a tick 600 ms later asks for the hover
   let cw := 10

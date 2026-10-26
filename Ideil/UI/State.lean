@@ -551,6 +551,8 @@ def applyInfoUpdate (s : State) (u : EngineUpdate) : State :=
   | some (g, pos) =>
     let s := s.modifyDoc fun d => { d with info := d.info.apply g pos d.diagnostics,
                                            goalsText := g.toLines }
+    -- U11: rows that disappeared (fewer goals, "No goals") take `sel` / `scroll` with them
+    let s := s.setInfo (s.infoState.clampRows s.infoWidth s.infoBodyRows)
     let info := s.cur.info
     if info.autoShown then s
     else if s.showGoals then s.modifyDoc fun d => { d with info := { d.info with autoShown := true } }

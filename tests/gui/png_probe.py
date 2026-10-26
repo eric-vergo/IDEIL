@@ -2,6 +2,9 @@
 
     python3 tests/gui/png_probe.py count <png> <x> <r> <g> <b>   pixels of that colour in column x
     python3 tests/gui/png_probe.py maxcol <png> <r> <g> <b>      "x count" of the column with most
+    python3 tests/gui/png_probe.py ink <png> <cols> <rows> <c0> <r0> <c1> <r1>
+        pixels in cells [c0, c1) x [r0, r1) of a <cols> x <rows> grid that differ from the most
+        common colour there (text "ink"; U11)
 
 Prints the result. Reads the 8-bit RGB/RGBA non-interlaced PNGs raylib's ExportImage writes
 (no third-party modules: zlib + the five PNG row filters).
@@ -58,7 +61,17 @@ def column_count(rows, bpp, x, rgb):
 def main():
     mode, path = sys.argv[1], sys.argv[2]
     w, _, bpp, rows = read_png(path)
-    if mode == "count":
+    if mode == "ink":
+        cols, nrows, c0, r0, c1, r1 = map(int, sys.argv[3:9])
+        cw, chh = w // cols, len(rows) // nrows
+        px = [tuple(rows[y][x * bpp:x * bpp + 3]) for y in range(r0 * chh, r1 * chh)
+              for x in range(c0 * cw, c1 * cw)]
+        counts = {}
+        for p in px:
+            counts[p] = counts.get(p, 0) + 1
+        bg = max(counts, key=counts.get)
+        print(len(px) - counts[bg])
+    elif mode == "count":
         x, r, g, b = map(int, sys.argv[3:7])
         print(column_count(rows, bpp, x, (r, g, b)))
     else:

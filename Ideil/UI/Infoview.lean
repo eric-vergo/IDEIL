@@ -150,11 +150,13 @@ def severityWord : Severity → String
 /-! ## The row builder -/
 
 /-- One logical line before wrapping: styled segments, the fill style for the rest of the
-row, and the toggle on its first row. -/
+row, the toggle on its first row, and (U11) the diagnostic start a click or Enter on any of
+its rows jumps to (the rows of `Messages` and `All messages`). -/
 structure Line where
   segs : Array (String × Style)
   fill : Style := {}
   toggle : Option Toggle := none
+  target : Option Pos := none
 deriving Inhabited
 
 private def ln (segs : Array (String × Style)) (fill : Style := {}) (toggle : Option Toggle := none) :
@@ -208,12 +210,14 @@ def goalLines (st : InfoviewState) (th : Theme) (i : Nat) (g : UIGoal) (single :
       out := out.push (ln #[m, ((if j == 0 then g.goalPrefix else pad) ++ tl[j]!, targetStyle)])
   return out
 
-/-- A message: `   error: first line` (head coloured), the further lines at indent 5. -/
+/-- A message: `   error: first line` (head coloured), the further lines at indent 5. Every
+line jumps to the diagnostic's start (U11). -/
 def messageLines (th : Theme) (d : Diag) : Array Line :=
   let ls := (d.message.splitOn "\n").toArray
-  #[ln #[("   " ++ severityWord d.severity ++ ":", severityStyle th d.severity),
+  (#[ln #[("   " ++ severityWord d.severity ++ ":", severityStyle th d.severity),
          (" " ++ ls.getD 0 "", {})]] ++
-    (ls.extract 1 ls.size).map fun l => ln #[("     " ++ l, {})]
+    (ls.extract 1 ls.size).map fun l => ln #[("     " ++ l, {})]).map
+    fun l => { l with target := some d.start }
 
 /-- Every logical line, title first. -/
 def lines (st : InfoviewState) (th : Theme) : Array Line := Id.run do
@@ -242,8 +246,9 @@ def lines (st : InfoviewState) (th : Theme) : Array Line := Id.run do
     if !isCollapsed st t then
       for d in st.allMessages do
         let first := (d.message.splitOn "\n").headD ""
-        out := out.push (ln #[(s!"   L{d.start.line + 1}:C{d.start.col + 1} ", {}),
-          (severityWord d.severity ++ ":", severityStyle th d.severity), (" " ++ first, {})])
+        out := out.push { ln #[(s!"   L{d.start.line + 1}:C{d.start.col + 1} ", {}),
+          (severityWord d.severity ++ ":", severityStyle th d.severity), (" " ++ first, {})] with
+          target := some d.start }
   return out
 
 /-- Exactly `width` cells from styled characters: wide glyphs take a continuation cell (or a
@@ -266,11 +271,14 @@ def wrapLineCells (l : Line) (width : Nat) : Array (Array Cell) :=
   let cs := l.segs.foldl (fun acc (s, sty) => acc ++ s.toList.map (·, sty)) ([] : List (Char × Style))
   (wrapItems width (' ', l.fill) (·.1 == ' ') cs).map (cellsOf · l.fill width)
 
-/-- Both outputs of the builder: rows and the toggle of each row. -/
-def build (st : InfoviewState) (th : Theme) (width : Nat) : Array (Array Cell) × Array (Option Toggle) :=
-  (lines st th).foldl (init := (#[], #[])) fun (rs, ts) l =>
+/-- The outputs of the builder: rows, the toggle of each row (first row of its line) and the
+jump target of each row (every row of its line, U11). -/
+def build (st : InfoviewState) (th : Theme) (width : Nat) :
+    Array (Array Cell) × Array (Option Toggle) × Array (Option Pos) :=
+  (lines st th).foldl (init := (#[], #[], #[])) fun (rs, ts, ps) l =>
     let rows := wrapLineCells l width
-    (rs ++ rows, ts ++ (Array.range rows.size).map fun j => if j == 0 then l.toggle else none)
+    (rs ++ rows, ts ++ (Array.range rows.size).map (fun j => if j == 0 then l.toggle else none),
+      ps ++ Array.replicate rows.size l.target)
 
 /-- Pure. One `Array Cell` per row, each exactly `width` cells (wrapped with `wrapLine`,
 continuation indent 4). Row 0 is the title. Callers clip with `scroll`. The selected row is
@@ -283,7 +291,12 @@ def render (st : InfoviewState) (theme : Theme) (width : Nat) : Array (Array Cel
 
 /-- Which rows are toggles (same row indexing as `render`), for Enter/click. -/
 def rowToggles (st : InfoviewState) (width : Nat) : Array (Option Toggle) :=
-  (build st {} width).2
+  (build st {} width).2.1
+
+/-- U11: the diagnostic start each row jumps to (rows of `Messages` / `All messages`), same
+row indexing as `render`. -/
+def rowTargets (st : InfoviewState) (width : Nat) : Array (Option Pos) :=
+  (build st {} width).2.2
 
 /-- Rows as plain strings (tests, the golden render). -/
 def rowStrings (rows : Array (Array Cell)) : Array String :=
@@ -308,7 +321,9 @@ def clampSel (st : InfoviewState) (width height : Nat) : InfoviewState :=
   { st with sel, scroll }
 
 /-- Keys while the pane has the focus: Up/Down/PgUp/PgDn/Home/End move the selected row (the
-view scrolls with it), Enter toggles the section or goal on it. `height` is the body height. -/
+view scrolls with it), Enter toggles the section or goal on it, Left collapses it and Right
+expands it (U11; no-op when it already is, or on rows without a toggle). `height` is the body
+height. Enter on a message row is `RunInfoview.key`'s (it moves the editor cursor). -/
 def update (st : InfoviewState) (k : Key) (width height : Nat) : InfoviewState :=
   let n := (rowToggles st width).size
   let pg := max 1 (height - 1)
@@ -324,8 +339,37 @@ def update (st : InfoviewState) (k : Key) (width height : Nat) : InfoviewState :
       match (rowToggles st width).getD st.sel none with
       | some t => toggle st t
       | none => st
+    | .left | .right =>
+      match (rowToggles st width).getD st.sel none with
+      | some t => if isCollapsed st t == (k == .right) then toggle st t else st
+      | none => st
     | _ => st
   clampSel st width height
+
+/-- U11: the body row index (`render` indexing) shown at body screen row `r` (0 = the row
+under the title), as `View.drawInfoview` draws it. -/
+def rowAt (st : InfoviewState) (width height r : Nat) : Nat :=
+  1 + min st.scroll (maxScroll st width height) + r
+
+/-- U11: `sel` and `scroll` back inside the rows after some disappeared (goals refresh, a
+collapse), without scrolling to `sel` (a wheel position survives). -/
+def clampRows (st : InfoviewState) (width height : Nat) : InfoviewState :=
+  let n := (rowToggles st width).size
+  { st with sel := min st.sel (n - 1), scroll := min st.scroll (maxScroll st width height) }
+
+/-- U11: a left press on row `i` (`render` indexing; 0 is the title, which only focuses):
+select it and toggle its section or goal, as Enter does. The jump target of a message row is
+returned for the caller (`RunInfoview.press`), which moves the editor cursor. -/
+def press (st : InfoviewState) (i width height : Nat) : InfoviewState × Option Pos :=
+  let n := (rowToggles st width).size
+  if i == 0 || i ≥ n then (st, none) else
+  let target := (rowTargets st width).getD i none
+  let st := { st with sel := i }
+  let st := match (rowToggles st width).getD i none with
+    | some t => toggle st t
+    | none => st
+  (clampRows st width height, target)
+
 
 /-- Scroll by `f cur max` (mouse wheel), keeping `sel` alone. -/
 def scrollBy (st : InfoviewState) (width height : Nat) (f : Nat → Nat → Nat) : InfoviewState :=
@@ -358,8 +402,8 @@ def togglePin (st : InfoviewState) (cur : Pos) : InfoviewState :=
 
 /-! Dot-notation aliases (`st.render`, `s.infoState.update ...`). -/
 namespace InfoviewState
-export Infoview (render rowToggles update toggle apply withDiags maxScroll scrollBy togglePin
-  clampSel isCollapsed)
+export Infoview (render rowToggles rowTargets update toggle apply withDiags maxScroll scrollBy
+  togglePin clampSel clampRows isCollapsed rowAt press)
 end InfoviewState
 
 end Infoview
