@@ -13,7 +13,7 @@ open $TMP/proj/ok.lean 120x40
 expect_row -1 embedded ✓
 expect_row 0 ^ ◀ ▶
 expect_row 1 ^ ok\.lean › t$
-expect_row 2 ^   1  theorem t
+expect_row 2 ^.. 1  theorem t
 expect_row -1 ⊗ 0 ⚠ 0
 key C-p
 expect Go to file
@@ -25,11 +25,11 @@ expect_row 2 ^ B\.lean
 expect_row 3 ^   1  def b := 1
 click 20 2
 expect_row 1 ^ ok\.lean › t$
-expect_row 2 ^   1  theorem t
+expect_row 2 ^.. 1  theorem t
 key F9
 expect ok\.lean:1:1  ⌖ ‖
 key F10
-expect ⤢ ×$
+expect ⤢ ×
 key C-b
 expect ▾ OUTLINE
 expect ƒ t

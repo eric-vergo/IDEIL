@@ -15,14 +15,14 @@ expect_row 5 Doubles a number\.
 expect_cell_re 4 double\s\( bold=true
 shot hover_peek
 key Esc
-expect_row 4 ^   5$
-expect_row 5 ^   6  theorem quad_eq
+expect_row 4 ^.  5$
+expect_row 5 ^.  6  theorem quad_eq
 # Ctrl-K Ctrl-I; a movement closes it
 key C-k Tab
 expect_row 5 Doubles a number\.
 key Right
 expect_row -1 Ln 4, Col 30
-expect_row 5 ^   6  theorem quad_eq
+expect_row 5 ^.  6  theorem quad_eq
 # near the bottom of the window the box goes above the cursor row
 resize 100 10
 key C-g

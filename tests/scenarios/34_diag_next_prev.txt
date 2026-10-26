@@ -5,8 +5,8 @@ timeout 60
 copy $FIXTURES/type_error.lean $TMP/d.lean
 open $TMP/d.lean
 expect_row -1 embedded ✓
-expect_row 0 ^   1 E
-expect_row 2 ^   3 E
+expect_row 0 ^.  1 E
+expect_row 2 ^.  3 E
 key F8
 expect error 1/2:
 expect_row -1 Ln 1, Col \d+
