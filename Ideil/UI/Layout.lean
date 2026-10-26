@@ -180,7 +180,10 @@ def computeBase (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (f
   let tabH := if docCount > 1 then 1 else 0
   let panelH0 := panelHeight p b rows
   let findH := if rows ≥ 2 + panelH0 + findRows + tabH + 2 then findRows else 0
-  let panelH := if panelH0 > 0 && rows - 2 - findH - panelH0 < tabH + 3 then 0 else panelH0
+  -- F-2 (QA6-203): a panel taller than the room left (the tab bar and 3 editor rows; `⤢` with
+  -- 2+ tabs) is cut to that room instead of hidden; hidden only when under 2 rows remain
+  let room := rows - min rows (2 + findH + tabH + 3)
+  let panelH := if panelH0 > 0 && room < 2 then 0 else min panelH0 room
   let paneH := rows - 2 - findH - panelH
   let ex := sideW
   let ew := cols - sideW - infoW

@@ -37,6 +37,21 @@ def run (check : Check) : IO Unit := do
   check "terminal drag inside the body selects (QA6-205)" (Terminal.selText si.term == "py-me") s!"{repr (Terminal.selText si.term)}"
   let (_, cc) := update si (.key (.ctrl 'c') { ctrl := true, cmd := true })
   check "terminal Cmd-C copies the drag (QA6-205)" (cc == #[.setClipboard "py-me"]) s!"{repr cc}"
+  -- QA6-203: `⤢` with 1, 2 and 10 tabs at 140x40 (command bar, breadcrumbs): the panel fills all
+  -- but the tab bar and 3 editor rows, and `⤢` again restores it
+  let tab (n : String) : EditorDoc := { doc := { path := s!"/w/{n}.lean" }, buf := Buffer.ofString "theorem t : True := trivial" }
+  for n in [1, 2, 10] do
+    let docs := (List.range n).toArray.map fun i => tab s!"f{i}"
+    let s0 : State := { docs, cols := 140, rows := 40, isGui := true }
+    let s0 := (s0.withBar none none).withChrome none
+    let (sp, _) := update s0 (.app (.command .problems))
+    let h0 := (layout sp).panel.h
+    let sm := RunChrome.toggleMaxPanel sp
+    let lm := layout sm
+    let sr := RunChrome.toggleMaxPanel sm
+    check s!"panel ⤢ with {n} tab(s) keeps the panel (QA6-203)"
+      (h0 > 0 && lm.panel.h ≥ 30 && lm.text.h ≥ 3 && (layout sr).panel.h == h0)
+      s!"before {h0}, max {lm.panel.h} (text {lm.text.h}), restored {(layout sr).panel.h}"
   -- QA6-206: the dead key Alt-` leaves pending is undone on the next character
   let ag : Event := .key (.char '`') { alt := true }
   let ch (c : Char) : Event := .key (.char c) {}
