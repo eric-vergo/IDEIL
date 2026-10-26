@@ -66,6 +66,8 @@ structure Verdict where
   /-- Of `ms`, the time spent exporting. -/
   exportMs : Nat := 0
   checker : Checker := .conLeche
+  /-- E1b: the declaration a reject/decline names (`[at theorem bad, …]`), if any. -/
+  failingDecl? : Option Name := none
 deriving Inhabited, Repr
 
 /-- The constants added after the imports: the file's own declarations
@@ -135,6 +137,20 @@ def parseReason (out : String) : String :=
     if l.startsWith p then (l.drop p.length).toString else l
   clip l
 
+/-- E1b: the declaration con-leche names in its location tag:
+`… [at theorem bad, fold position 302] …` ↦ `bad` (`Foo.bar` for a dotted name). -/
+def parseFailingDecl? (out : String) : Option Name := do
+  let rest ← match out.splitOn "[at " with
+    | _ :: r :: _ => some r
+    | _ => none
+  let tag := ((rest.splitOn ",").head?.getD "").splitOn "]" |>.head?.getD ""
+  let words := (tag.splitOn " ").filter (!·.isEmpty)
+  let w ← match words with
+    | [_kind, name] => some name
+    | _ => none
+  let n := w.toName
+  if n.isAnonymous then none else some n
+
 /-- Runs `cmd args` with a timeout; `none` on timeout (the child is killed). -/
 def runWithTimeout (cmd : String) (args : Array String) (timeoutMs : Nat) :
     IO (Option (UInt32 × String)) := do
@@ -161,7 +177,8 @@ def runChecker (checker : Checker) (file : System.FilePath) (timeoutMs : Nat := 
   let outcome := if checker == .leanchecker && code != 0 then .rejected else outcome
   let accepted := (parseAccepted? out).getD 0
   let reason := if code == 0 then "" else parseReason out
-  return { outcome, code, accepted, reason, checker }
+  let failingDecl? := if code == 0 then none else parseFailingDecl? out
+  return { outcome, code, accepted, reason, checker, failingDecl? }
 
 /-- Export the file's constants from `env` and check them. -/
 def check (checker : Checker) (env : Environment) (timeoutMs : Nat := 30000) :

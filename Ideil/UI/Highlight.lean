@@ -40,16 +40,24 @@ structure SemLines where
   complete : Bool := false
 deriving Inhabited
 
-/-- The tokens for current line `line` (text `cur`, `n` lines in the buffer), or none when the
-line changed since. A line whose text differs is tried at its shifted index when the line
-count changed by `k` (lines below an insertion/deletion). -/
-def SemLines.forLine (t : SemLines) (n line : Nat) (cur : String) : Array Lex.SemTok :=
-  if t.text[line]? == some cur then t.toks.getD line #[] else
-  if n == t.text.size then #[] else
-  let j : Int := Int.ofNat line - (Int.ofNat n - Int.ofNat t.text.size)
-  if j < 0 then #[] else
+/-- The index into `text` (the line texts an engine answer was computed for) of current line
+`line` (text `cur`, `n` lines in the buffer), or none when the line changed since. A line whose
+text differs is tried at its shifted index when the line count changed by `k` (lines below an
+insertion/deletion). Shared by `SemLines.forLine` and `UIDeclStatuses.atLine` (E1b). -/
+def StaleLines.index? (text : Array String) (n line : Nat) (cur : String) : Option Nat :=
+  if text[line]? == some cur then some line else
+  if n == text.size then none else
+  let j : Int := Int.ofNat line - (Int.ofNat n - Int.ofNat text.size)
+  if j < 0 then none else
   let j := j.toNat
-  if t.text[j]? == some cur then t.toks.getD j #[] else #[]
+  if text[j]? == some cur then some j else none
+
+/-- The tokens for current line `line` (text `cur`, `n` lines in the buffer), or none when the
+line changed since (`StaleLines.index?`). -/
+def SemLines.forLine (t : SemLines) (n line : Nat) (cur : String) : Array Lex.SemTok :=
+  match StaleLines.index? t.text n line cur with
+  | some j => t.toks.getD j #[]
+  | none => #[]
 
 structure HighlightCache where
   lex : Lex.LexCache := {}

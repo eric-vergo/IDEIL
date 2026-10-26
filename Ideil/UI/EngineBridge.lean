@@ -246,6 +246,14 @@ structure Shared where
   /-- Finished navigation answers with the op epoch they were asked at. -/
   navAnswers : IO.Ref (Array (Nat × EngineUpdate))
   -- P7 end
+  -- E1b begin
+  /-- A `declStatus` request is in flight (single-flight, like `semBusy`). -/
+  declBusy : IO.Ref Bool
+  /-- Last answer: the op epoch and the line texts it was asked for, and the statuses. -/
+  declAnswer : IO.Ref (Option (Nat × Array String × Option Engine.DeclStatuses))
+  /-- Last finished checker verdict, with the op epoch it ran at (`checkAnswer` is its label). -/
+  verdictAnswer : IO.Ref (Option (Nat × Kernel.Verify.Verdict))
+  -- E1b end
 
 /-- State only touched by the UI thread. -/
 structure Local where
@@ -311,6 +319,22 @@ structure Local where
   /-- When the bridge first saw the pending request (id, ms): completion waits 150 ms. -/
   navFirstSeen : Option (Nat × Nat) := none
   -- P7 end
+  -- E1b begin
+  /-- When the last `declStatus` request went out (ms). -/
+  lastDeclMs : Nat := 0
+  /-- Last declaration statuses (op epoch, line texts) before the kernel merge. -/
+  lastDecl? : Option (Nat × Array String × Engine.DeclStatuses) := none
+  /-- Last lean4lean route outcome and checker verdict, with their op epochs. -/
+  lastRoute? : Option (Nat × Kernel.Route.Outcome) := none
+  lastVerdict? : Option (Nat × Kernel.Verify.Verdict) := none
+  /-- Op epochs of the route / check runs last started. -/
+  routeRunEpoch? : Option Nat := none
+  checkRunEpoch? : Option Nat := none
+  /-- A kernel run for the current epoch was in flight at the last poll. -/
+  kernelRunning : Bool := false
+  /-- Last progress line sent (`none`: nothing sent yet for this document). -/
+  lastProgress : Option (Option Nat) := none
+  -- E1b end
 
 structure Bridge where
   cfg : Config
@@ -385,7 +409,10 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     semBusy := ← IO.mkRef false
     semAnswer := ← IO.mkRef none
     navBusy := ← IO.mkRef #[]
-    navAnswers := ← IO.mkRef #[] }
+    navAnswers := ← IO.mkRef #[]
+    declBusy := ← IO.mkRef false
+    declAnswer := ← IO.mkRef none
+    verdictAnswer := ← IO.mkRef none }
   return { cfg, sh, loc := ← IO.mkRef { path, kind := cfg.kind } }
 
 /-- A tab without an engine: read-only (go-to-definition targets) or unreadable. -/
@@ -415,7 +442,8 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     pending := none, version := 0, lastDiags := #[], goalsKey := none, openCheckDone := false,
     kernelDiags := #[], wasBusy := true, label := "", checkWanted := false, routeWanted := false,
     restartAt := none, kernelLabelSent := l0.kernelLabelSent && kind == l0.kind && !l0.noEngine,
-    projectShown := false, toolchainTag := "", projectWarning := false }
+    projectShown := false, toolchainTag := "", projectWarning := false,
+    lastDecl? := none, lastRoute? := none, lastVerdict? := none, lastProgress := none }
 
 def onDocChanged (br : Bridge) (s : State) : IO Unit := do
   let now ← IO.monoMsNow
@@ -439,13 +467,15 @@ def onSaved (br : Bridge) (_s : State) : IO (Array EngineUpdate) := do
   return #[{ checkLabel := some "check: pending" }]
 
 /-- Export and check the engine's current environment in a background task. -/
-def startCheck (br : Bridge) (eng : Engine.Engine) : IO Unit := do
+def startCheck (br : Bridge) (eng : Engine.Engine) (epoch : Nat := 0) : IO Unit := do
   br.sh.checkBusy.set true
   let _ ← IO.asTask (prio := .dedicated) do
     try
       let mut label := "check: error"
       if let some r ← eng.elabResult then
-        label := (← Kernel.Verify.check br.cfg.checker r.finalEnv br.cfg.checkTimeoutMs).label
+        let v ← Kernel.Verify.check br.cfg.checker r.finalEnv br.cfg.checkTimeoutMs
+        br.sh.verdictAnswer.set (some (epoch, v))  -- E1b
+        label := v.label
       br.sh.checkAnswer.set (some label)
     catch _ =>
       br.sh.checkAnswer.set (some "check: error")
@@ -468,6 +498,78 @@ def kernelDiag (e : Kernel.Route.KernelError) : Engine.Diagnostic where
   range := ⟨⟨e.line, 0⟩, ⟨e.line + 1, 0⟩⟩
   severity := .error
   message := e.message
+
+-- E1b begin: kernel merge, UI mirrors, declaration-status requests
+/-- The kernel facts of op epoch `epoch`: route outcomes and verdicts of other epochs are
+ignored (they describe another version). -/
+def kernelFacts (route? : Option (Nat × Kernel.Route.Outcome))
+    (check? : Option (Nat × Kernel.Verify.Verdict)) (epoch : Nat) (running : Bool := false) :
+    KernelFacts :=
+  let route := route?.bind fun (e, o) => if e == epoch then some o else none
+  let verdict := check?.bind fun (e, v) => if e == epoch then some v else none
+  { running
+    okLines := (route.map (·.okLines)).getD #[]
+    errorLines := (route.map (·.errors.map (·.line))).getD #[]
+    accepted := (verdict.map (·.outcome == .accepted)).getD false
+    failing? := verdict.bind fun v =>
+      if v.outcome == .rejected || v.outcome == .declined then v.failingDecl?.map toString else none }
+
+def engineKernelState : UIKernelState → Engine.KernelState
+  | .notRun => .notRun | .pending => .pending | .verified => .verified | .failed => .failed
+
+/-- docs/plan3/engine.md §2.2: `failed` if a route error line falls in the range (or the
+checker names one of its constants), `verified` if its command replayed or the verdict is
+`accepted` and it has constants, `pending` while a run of this epoch is in flight, else
+`notRun` (`kernelStateOf`). -/
+def mergeKernel (ds : Engine.DeclStatuses) (route? : Option (Nat × Kernel.Route.Outcome))
+    (check? : Option (Nat × Kernel.Verify.Verdict)) (epoch : Nat) (running : Bool := false) :
+    Engine.DeclStatuses :=
+  let f := kernelFacts route? check? epoch running
+  let kernelOf (d : Engine.DeclStatus) : Engine.KernelState :=
+    engineKernelState (kernelStateOf f d.range.start.line d.range.stop.line (d.constants.map toString))
+  { ds with decls := ds.decls.map fun d => { d with kernel := kernelOf d } }
+
+def uiDeclState : Engine.DeclState → UIDeclState
+  | .pending => .pending | .error => .error | .sorry => .sorry | .warning => .warning
+  | .accomplished => .accomplished | .ok => .ok
+
+def uiKernelState : Engine.KernelState → UIKernelState
+  | .notRun => .notRun | .pending => .pending | .verified => .verified | .failed => .failed
+
+/-- Engine statuses → the UI mirror, with the line texts they were computed for. -/
+def uiDeclStatusesOf (ds : Engine.DeclStatuses) (lines : Array String) : UIDeclStatuses where
+  decls := ds.decls.map fun d => {
+    name := d.name, kind := Engine.Embedded.DeclKind.name d.kind,
+    constants := d.constants.map toString, axioms := d.axioms.map toString,
+    start := ⟨d.range.start.line, d.range.start.col⟩, stop := ⟨d.range.stop.line, d.range.stop.col⟩,
+    sel := ⟨d.selection.start.line, d.selection.start.col⟩,
+    status := uiDeclState d.status, kernel := uiKernelState d.kernel }
+  text := lines
+  version := ds.version
+  coveredThroughLine := ds.coveredThroughLine
+  complete := ds.complete
+
+def uiAuditOf (a : Engine.AuditDecl) : UIAuditDecl where
+  name := toString a.name
+  kind := Engine.Embedded.DeclKind.name a.kind
+  line := a.line
+  typeText := a.typeText
+  hasSorry := a.hasSorry
+  axioms := a.axioms.map toString
+
+/-- Ask for the declaration statuses in a background task (single-flight, like
+`startSemTokens`). -/
+def startDeclStatus (br : Bridge) (eng : Engine.Engine) (epoch : Nat) (lines : Array String) :
+    IO Unit := do
+  br.sh.declBusy.set true
+  let _ ← IO.asTask (prio := .dedicated) do
+    try
+      br.sh.declAnswer.set (some (epoch, lines, ← eng.declStatus))
+    catch _ =>
+      br.sh.declAnswer.set (some (epoch, lines, none))
+    finally
+      br.sh.declBusy.set false
+-- E1b end
 
 /-- Ctrl-B (WP-05): start `lake build` in the workspace root. Only spawns the
 process; output is collected by background tasks and read in `poll`. -/
@@ -593,6 +695,7 @@ private def startSemTokens (br : Bridge) (eng : Engine.Engine) (epoch : Nat)
 def _root_.Ideil.UI.NavKind.tag : NavKind → Nat
   | .hover => 0 | .definition => 1 | .completion => 2 | .references => 3 | .symbols => 4
   | .rename _ => 5
+  | .audit => 8  -- E1b (6, 7: E2b goal hover, E3 code actions)
 
 def uiPos (p : Engine.Pos) : Pos := ⟨p.line, p.col⟩
 def uiRange (r : Engine.Range) : Pos × Pos := (uiPos r.start, uiPos r.stop)
@@ -647,7 +750,8 @@ def uiLocation (docPath : System.FilePath) (l : Engine.Location) : IO UILocation
 needs one (its box says "Loading symbols…" until then). -/
 def unavailableAnswer (r : NavRequest) : EngineUpdate :=
   { message := if r.auto then none else some "Not available with the external engine",
-    symbols := if r.kind == .symbols then some (r.id, #[]) else none }
+    symbols := if r.kind == .symbols then some (r.id, #[]) else none
+    audit := if r.kind == .audit then some (r.id, #[]) else none }
 
 /-- Run request `r` on the engine in a background task (single-flight per kind); the answer
 goes to `navAnswers` with the op epoch it was asked at. -/
@@ -663,6 +767,7 @@ private def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch
       | .references => { references := some (r.id, #[]) }
       | .symbols => { symbols := some (r.id, #[]) }
       | .rename _ => { renameEdits := some (r.id, some #[]) }
+      | .audit => { audit := some (r.id, #[]) }
     try
       let ep : Engine.Pos := ⟨r.pos.line, r.pos.col⟩
       let u : EngineUpdate ← match r.kind with
@@ -686,6 +791,8 @@ private def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch
           let es ← eng.renameAt ep n
           pure { renameEdits := some (r.id, es.map (·.map fun e =>
             { start := uiPos e.range.start, stop := uiPos e.range.stop, newText := e.newText })) }
+        | .audit => do  -- E1b
+          pure { audit := some (r.id, ((← eng.auditDecls).getD #[]).map uiAuditOf) }
       br.sh.navAnswers.modify (·.push (epoch, { u with path := some docPath }))
     catch e =>
       let msg := s!"engine error: {e}"
@@ -794,7 +901,12 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       let hint := if auto then " (restarting in 1 s)" else " (Ctrl-R restarts)"
       out := { out with message := some s!"engine error: {firstLine e}{hint}" }
   let mark := if err.isSome then "✗" else if busy then "⟳" else "✓"
-  let label := s!"{loc.kind.name} {mark}{loc.toolchainTag}"
+  -- E1b: `embedded ⟳ L42` while busy with a known progress line (1-based)
+  let progress? := if busy && !switching then st?.bind (·.progressLine) else none
+  let progressTag := match progress?, err with
+    | some l, none => s!" L{l + 1}"
+    | _, _ => ""
+  let label := s!"{loc.kind.name} {mark}{progressTag}{loc.toolchainTag}"
   if label != loc.label then
     loc := { loc with label }
     out := { out with engineLabel := some label }
@@ -816,6 +928,11 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if semDue && err.isNone && !opBusy && !(← br.sh.semBusy.get) then
       loc := { loc with lastSemMs := now }
       startSemTokens br eng (← br.sh.opEpoch.get) loc.sentLines
+    -- 4a'. declaration status (E1b): the same schedule as the semantic tokens
+    let declDue := finished || (busy && now - loc.lastDeclMs ≥ cfg.progressiveAfterMs)
+    if declDue && err.isNone && !opBusy && loc.kind != .external && !(← br.sh.declBusy.get) then
+      loc := { loc with lastDeclMs := now }
+      startDeclStatus br eng (← br.sh.opEpoch.get) loc.sentLines
     -- 4b. kernel checks (WP-07), embedded engine only
     if finished && err.isNone && loc.kind == .embedded then
       if !loc.openCheckDone then
@@ -827,10 +944,13 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if quiet && loc.checkWanted && !(← br.sh.checkBusy.get) then
       loc := { loc with checkWanted := false }
       out := { out with checkLabel := some "check: running" }
-      startCheck br eng
+      let ep ← br.sh.opEpoch.get
+      loc := { loc with checkRunEpoch? := some ep }
+      startCheck br eng ep
     if quiet && loc.routeWanted && !(← br.sh.routeBusy.get) then
-      loc := { loc with routeWanted := false }
-      startRoute br eng (← br.sh.opEpoch.get)
+      let ep ← br.sh.opEpoch.get
+      loc := { loc with routeWanted := false, routeRunEpoch? := some ep }
+      startRoute br eng ep
   if let some (epoch, lines, toks?) ← br.sh.semAnswer.swap none then
     -- an answer from before the latest op (edit, restart, switch) is dropped
     if epoch == (← br.sh.opEpoch.get) && !switching then
@@ -838,11 +958,40 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         out := { out with semTokens := some (semLinesOf toks lines) }
   if let some label ← br.sh.checkAnswer.swap none then
     out := { out with checkLabel := some label }
+  -- E1b: declaration statuses and kernel results, merged and re-sent when either changes
+  let mut declChanged := false
+  if let some v ← br.sh.verdictAnswer.swap none then
+    loc := { loc with lastVerdict? := some v }
+    declChanged := true
   if let some (epoch, o) ← br.sh.routeAnswer.swap none then
+    loc := { loc with lastRoute? := some (epoch, o) }
+    declChanged := true
     if epoch == (← br.sh.opEpoch.get) && !busy then
       loc := { loc with kernelDiags := o.errors.map kernelDiag }
       out := { out with kernelLabel := some o.label,
                         diagnostics := some ((loc.lastDiags ++ loc.kernelDiags).map convertDiag) }
+  -- E1b begin
+  let curEpoch ← br.sh.opEpoch.get
+  if let some (epoch, lines, ds?) ← br.sh.declAnswer.swap none then
+    if epoch == curEpoch && !switching then
+      if let some ds := ds? then
+        loc := { loc with lastDecl? := some (epoch, lines, ds) }
+        declChanged := true
+  let kernelRunning := ((← br.sh.routeBusy.get) && loc.routeRunEpoch? == some curEpoch) ||
+    ((← br.sh.checkBusy.get) && loc.checkRunEpoch? == some curEpoch)
+  if kernelRunning != loc.kernelRunning then
+    loc := { loc with kernelRunning }
+    declChanged := true
+  if declChanged && !switching then
+    if let some (epoch, lines, ds) := loc.lastDecl? then
+      if epoch == curEpoch then
+        let merged := mergeKernel ds loc.lastRoute? loc.lastVerdict? epoch kernelRunning
+        out := { out with declStatus := some (uiDeclStatusesOf merged lines) }
+  -- progress line, sent when it changes (`none` while idle)
+  if !switching && loc.lastProgress != some progress? then
+    loc := { loc with lastProgress := some progress? }
+    out := { out with progressLine := some progress? }
+  -- E1b end
   loc := { loc with wasBusy := busy }
   -- 4c. Lake project (WP-05): warning, toolchain tag, build output
   if !loc.projectShown then
@@ -898,7 +1047,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       else if loc.kind == .external then
         loc := { loc with navSeen := r.id }
         let u := unavailableAnswer r
-        out := { out with message := u.message.orElse fun _ => out.message, symbols := u.symbols }
+        out := { out with message := u.message.orElse fun _ => out.message, symbols := u.symbols,
+                          audit := u.audit }
       else
         let first := match loc.navFirstSeen with
           | some (i, t) => if i == r.id then t else now
@@ -920,7 +1070,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let empty := out.engineLabel.isNone && out.diagnostics.isNone && out.goalsText.isNone &&
     out.goals.isNone && out.infoStale.isNone &&
     out.message.isNone && out.kernelLabel.isNone && out.checkLabel.isNone && out.build.isNone &&
-    out.semTokens.isNone && out.symbols.isNone
+    out.semTokens.isNone && out.symbols.isNone &&
+    out.declStatus.isNone && out.progressLine.isNone && out.audit.isNone  -- E1b
   -- the document these answers are for: the reducer drops doc-level fields for another tab
   return (if empty then #[] else #[{ out with path := some loc.path }]) ++ navOut
 

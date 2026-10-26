@@ -1312,6 +1312,57 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
   check r "recovery command emits the job" (((Command.restoreRecovery.run s0).2).contains (.io (.readRecovery "untitled.lean")))
 -- F1b end
 
+/-! WP3-E1b: kernel merge, `UIDeclStatuses.atLine`, decl status / progress line / audit updates. -/
+def e1bDecl (name : String) (startLine stopLine : Nat) (constants : Array String := #[name])
+    (status : UIDeclState := .ok) : UIDeclStatus :=
+  { name, kind := "theorem", constants, start := ⟨startLine, 0⟩, stop := ⟨stopLine, 5⟩,
+    sel := ⟨startLine, 8⟩, status }
+
+def e1bTests (r : IO.Ref Result) : IO Unit := do
+  -- mergeKernel on synthetic data: `a` (line 0), mutual `m1`/`m2` (command at 2, members 3, 4),
+  -- `bad` (6-7), `ex` (an example without constants, 9)
+  let ds : UIDeclStatuses := {
+    decls := #[e1bDecl "a" 0 0, e1bDecl "m1" 3 3, e1bDecl "m2" 4 4, e1bDecl "bad" 6 7,
+               e1bDecl "ex" 9 9 #[]],
+    text := #["a", "", "mutual", "m1", "m2", "end", "bad", "bad'", "", "ex"], complete := true }
+  let ks (f : KernelFacts) := (ds.mergeKernel f).decls.map (·.kernel)
+  check r "mergeKernel: nothing ran is notRun" (ks {} == #[.notRun, .notRun, .notRun, .notRun, .notRun])
+  check r "mergeKernel: running is pending" (ks { running := true } ==
+    #[.pending, .pending, .pending, .pending, .pending])
+  check r "mergeKernel: route ok lines verify (mutual members by their command), error line fails"
+    (ks { okLines := #[0, 2], errorLines := #[6] } == #[.verified, .verified, .verified, .failed, .notRun])
+  check r "mergeKernel: accepted verdict verifies declarations with constants only"
+    (ks { accepted := true } == #[.verified, .verified, .verified, .verified, .notRun])
+  check r "mergeKernel: a rejected verdict fails the named declaration, others notRun"
+    (ks { failing? := some "bad" } == #[.notRun, .notRun, .notRun, .failed, .notRun])
+  check r "mergeKernel: failed beats a pending run and an accepted verdict"
+    (ks { running := true, accepted := true, errorLines := #[7] } ==
+      #[.verified, .verified, .verified, .failed, .pending])
+  -- atLine: same line, shifted by an insertion above, edited line
+  let at0 := ds.atLine 10 0 "a"
+  check r "atLine: unchanged line" ((at0.map (·.name)) == some "a")
+  check r "atLine: no declaration starts here" (ds.atLine 10 1 "").isNone
+  check r "atLine: line shifted by two inserted lines" (((ds.atLine 12 8 "bad").map (·.name)) == some "bad")
+  check r "atLine: line shifted by a deleted line" (((ds.atLine 9 5 "bad").map (·.name)) == some "bad")
+  check r "atLine: edited line has no status" (ds.atLine 10 6 "bad!").isNone
+  check r "StaleLines.index? is shared with SemLines" (StaleLines.index? ds.text 12 8 "bad" == some 6 &&
+    ({ toks := #[#[], #[], #[], #[], #[], #[], #[⟨0, 3, .function⟩]], text := ds.text.extract 0 7 } : SemLines).forLine 9 8 "bad" ==
+      #[⟨0, 3, .function⟩])
+  -- applyEngineUpdate: declStatus, progressLine, audit land in the active document only
+  let s0 := State.ofDoc (docOf "a.lean" "a\n") 80 24
+  let s1 := s0.applyEngineUpdate { path := some "a.lean", declStatus := some ds, progressLine := some (some 41) }
+  check r "update: declStatus stored" (s1.cur.declStatus == some ds)
+  check r "update: progressLine stored" (s1.cur.progressLine == some 41)
+  let s2 := s1.applyEngineUpdate { path := some "a.lean", progressLine := some none }
+  check r "update: progressLine cleared, declStatus kept" (s2.cur.progressLine.isNone && s2.cur.declStatus == some ds)
+  let s3 := s1.applyEngineUpdate { path := some "other.lean", progressLine := some none, declStatus := some {} }
+  check r "update: other document's declStatus/progressLine dropped" (s3.cur.progressLine == some 41 && s3.cur.declStatus == some ds)
+  let au : UIAuditDecl := { name := "viaHoled", kind := "theorem", line := 2, typeText := "2 + 2 = 4 ∧ 1 = 1",
+                            hasSorry := true, axioms := #["sorryAx"] }
+  let s4 := s2.applyEngineUpdate { path := some "a.lean", audit := some (7, #[au]) }
+  check r "update: audit answer lands in the state" (s4.cur.audit == some (7, #[au]))
+  check r "update: audit kept by later updates" ((s4.applyEngineUpdate { path := some "a.lean", progressLine := some (some 1) }).cur.audit == some (7, #[au]))
+
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   let s0 : State := {}
@@ -1672,6 +1723,7 @@ def main : IO UInt32 := do
   p6Tests r
   p7Tests r
   f1bTests r  -- F1b
+  e1bTests r  -- E1b
 
   -- P3: highlighting and decorations
   let hr ← IO.mkRef ((0, 0) : Nat × Nat)

@@ -20,7 +20,7 @@ hand out internal mutable state; elaboration happens in background tasks.
 
 *Query* fields (`goalsAt`, `hoverAt`, `definitionAt`, `completionsAt`,
 `semanticTokens`, `symbols`, `referencesAt`, `renameAt`, `goalsStructuredAt`,
-`declStatus`) may be called concurrently from several background tasks. *Mutations*
+`declStatus`, `auditDecls`) may be called concurrently from several background tasks. *Mutations*
 (`openDoc`, `update`, `restart`, `shutdown`) remain single-threaded: call them
 from one thread only. For the embedded engine this holds because the snapshot
 tree is immutable, every request gets a fresh `EditableDocument` and fresh Meta
@@ -263,6 +263,23 @@ structure DeclStatuses where
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 -- E1 end
 
+-- E1b begin (audit; docs/plan3/engine.md §2.2)
+/-- One constant of the file for the Comparator audit (`Engine.auditDecls`). -/
+structure AuditDecl where
+  /-- Fully qualified. -/
+  name : Lean.Name
+  kind : DeclKind
+  /-- 0-based line of the declaration (`findDeclarationRanges?`). -/
+  line : Nat
+  /-- `ppExpr` of the type at width 120 in the final environment, root namespace, no `open`s. -/
+  typeText : String
+  /-- `axioms.contains ``sorryAx`. -/
+  hasSorry : Bool
+  /-- `collectAxioms`, sorted, deduplicated. -/
+  axioms : Array Lean.Name := #[]
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
+-- E1b end
+
 /-- The environment after one command of the elaborated file. -/
 structure CommandEnv where
   /-- 0-based line where the command starts. -/
@@ -326,6 +343,9 @@ structure Engine where
   /-- Embedded only (E1). Per-declaration status of the current version; never waits for
   elaboration (unfinished commands are `pending`). -/
   declStatus : IO (Option DeclStatuses) := pure none
+  /-- Embedded only (E1b). The file's own constants for the Comparator audit, once the current
+  version is fully elaborated (waits up to the goal timeout; `none` otherwise). -/
+  auditDecls : IO (Option (Array AuditDecl)) := pure none
 
 /-! ## Shared helpers -/
 

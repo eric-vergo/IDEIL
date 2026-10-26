@@ -163,6 +163,27 @@ expect_line "status: fine is accomplished" ' fine( .*)? accomplished( |$)' "$out
 expect_line "status: isOdd is ok" ' isOdd( .*)? ok( |$)' "$out/status.status.embedded"
 expect_line "status: complete" 'complete=true' "$out/status.status.embedded"
 expect_line "features.goals2@21:17 is accomplished" '^accomplished$' "$out/features.goals2.21_17.embedded"
+# WP3-E1b begin: Comparator audit, <b>.audit.expected (embedded only; external prints unavailable)
+for g in "$fx"/*.audit.expected; do
+  [ -e "$g" ] || continue
+  b="$(basename "$g" .audit.expected)"; o="$out/$b.audit.embedded"
+  "$bin" --engine embedded --timeout 60000 --audit "$fx/$b.lean" >"$o" 2>"$o.err"; rc=$?
+  if [ $rc -ne 0 ]; then
+    fail=$((fail+1)); echo "FAIL $b.audit: exit $rc"; sed 's/^/    /' "$o.err"; continue
+  fi
+  if [ $update = 1 ]; then cp "$o" "$g"; fi
+  check "$b.audit [embedded]" "$g" "$o"
+done
+expect_line "audit: viaHoled has sorry via sorryAx" 'viaHoled[[:space:]].*sorry=true.*axioms=.*sorryAx' "$out/status.audit.embedded"
+expect_line "audit: fine has no sorry" '^fine'$'\t''theorem'$'\t''1'$'\t''sorry=false' "$out/status.audit.embedded"
+"$bin" --engine external --audit "$fx/ok.lean" >"$out/external-audit.out" 2>"$out/external-audit.err"; rc=$?
+if [ $rc -eq 0 ] && [ "$(cat "$out/external-audit.out")" = "unavailable" ]; then
+  pass=$((pass+1))
+else
+  fail=$((fail+1)); echo "FAIL external --audit prints unavailable: exit $rc"
+  sed 's/^/    /' "$out/external-audit.out" "$out/external-audit.err"
+fi
+# WP3-E1b end
 for flag in "--hover 3:5" "--def 3:5" "--refs 3:5" "--rename 3:5 x" "--symbols" "--tokens" "--complete 3:5" "--decl-status"; do
   # shellcheck disable=SC2086
   "$bin" --engine external $flag "$fx/ok.lean" >"$out/external-feature.out" 2>"$out/external-feature.err"; rc=$?

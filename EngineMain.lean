@@ -18,6 +18,7 @@ import Ideil.Engine.Embedded.Status
     ideil-engine [--engine embedded|external] [--timeout MS] --tokens FILE
     ideil-engine [--engine embedded|external] [--timeout MS] --complete L:C FILE [--top N]
     ideil-engine [--engine embedded|external] [--timeout MS] --decl-status FILE
+    ideil-engine [--engine embedded|external] [--timeout MS] --audit FILE
     ideil-engine [--checker con-leche|leanchecker] --check FILE
     ideil-engine --kernel-check FILE
     ideil-engine --export FILE
@@ -53,6 +54,8 @@ token (length in codepoints), then `covered=<line> complete=<bool>` (`covered`
 (`--top N`, default 20; these are also the resolved ones). `--decl-status` prints one
 `L:C-L:C sel L:C-L:C <kind> <name> <status>[ kernel=<state>][ axioms=a,b][ consts=x,y]`
 line per declaration (`kernel=` only when it ran), then `covered=<line> complete=<bool>`.
+`--audit` (E1b) prints `name<TAB>kind<TAB>line<TAB>sorry=<bool><TAB>axioms=a,b<TAB>type`
+per constant of the file (1-based line, type newlines as `⏎`).
 All of these are embedded-only features: with
 `--engine external` they print `unavailable` and exit 0.
 
@@ -85,11 +88,13 @@ structure Args where
   complete? : Option Pos := none
   top : Nat := 20
   declStatus : Bool := false
+  -- E1b
+  audit : Bool := false
 
 def usage : String :=
   "usage: ideil-engine [--engine embedded|external] [--timeout MS] [--verbose] \
    (--diags FILE | --goals L:C FILE | --hover L:C FILE | --goals-structured L:C FILE [--width W] | \
-   --def L:C FILE | --refs L:C FILE | --rename L:C NEW FILE | --symbols FILE | --tokens FILE | --complete L:C FILE [--top N] | --decl-status FILE | --scenario FILE | --check FILE | --kernel-check FILE) \
+   --def L:C FILE | --refs L:C FILE | --rename L:C NEW FILE | --symbols FILE | --tokens FILE | --complete L:C FILE [--top N] | --decl-status FILE | --audit FILE | --scenario FILE | --check FILE | --kernel-check FILE) \
    [--checker con-leche|leanchecker]"
 
 def parsePos (s : String) : Option Pos := do
@@ -147,6 +152,7 @@ partial def parseArgs (a : Args) : List String → Except String Args
   | "--symbols" :: f :: rest => parseArgs { a with symbols := true, file? := some f } rest
   | "--tokens" :: f :: rest => parseArgs { a with tokens := true, file? := some f } rest
   | "--decl-status" :: f :: rest => parseArgs { a with declStatus := true, file? := some f } rest
+  | "--audit" :: f :: rest => parseArgs { a with audit := true, file? := some f } rest  -- E1b
   | "--complete" :: p :: f :: rest =>
     match parsePos p with
     | some pos => parseArgs { a with complete? := some pos, file? := some f } rest
@@ -246,6 +252,13 @@ def fmtDeclStatus (d : DeclStatus) : String :=
   s!"{fmtRange d.range} sel {fmtRange d.selection} {Embedded.DeclKind.name d.kind} {d.name} \
     {Embedded.DeclState.name d.status}{kernel}{axioms}{consts}"
 
+/-- E1b: `name<TAB>kind<TAB>line<TAB>sorry=<bool><TAB>axioms=a,b<TAB>type` (1-based line,
+newlines in the type as `⏎`). -/
+def fmtAuditDecl (d : AuditDecl) : String :=
+  let axioms := ",".intercalate (d.axioms.map toString).toList
+  s!"{d.name}\t{Embedded.DeclKind.name d.kind}\t{d.line + 1}\tsorry={d.hasSorry}\taxioms={axioms}\t\
+    {d.typeText.replace "\n" "⏎"}"
+
 def printLines (ls : Array String) : IO Unit :=
   if ls.isEmpty then IO.println "none" else for l in ls do IO.println l
 
@@ -305,7 +318,7 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   if a.check || a.kernelCheck || a.exportOnly then return ← runKernel a file
   -- editor features are embedded-only (PLAN-2): the external engine has none
   let feature := a.hover?.isSome || a.goals2?.isSome || a.def?.isSome || a.refs?.isSome ||
-    a.rename?.isSome || a.symbols || a.tokens || a.complete?.isSome || a.declStatus
+    a.rename?.isSome || a.symbols || a.tokens || a.complete?.isSome || a.declStatus || a.audit
   if a.engine == "external" && feature then
     IO.println "unavailable"
     return 0
@@ -406,6 +419,13 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
     | some ds =>
       for d in ds.decls do IO.println ((fmtDeclStatus d).replace uri "$URI")
       IO.println s!"covered={ds.coveredThroughLine} complete={ds.complete}"
+  -- E1b begin
+  if a.audit then
+    let uri := toString (← pathToUri file)
+    match ← eng.auditDecls with
+    | none => IO.println "none"
+    | some ds => printLines (ds.map fun d => (fmtAuditDecl d).replace uri "$URI")
+  -- E1b end
   if feature then
     if let some e := (← eng.status).lastError then
       IO.eprintln s!"engine error: {e}"
