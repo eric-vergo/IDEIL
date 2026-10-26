@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 import pexpect
@@ -150,30 +151,44 @@ class App:
         paths = list(path) if isinstance(path, (list, tuple)) else [path]
         self.proc = pexpect.spawn(binary, paths, env=e, dimensions=(rows, cols), cwd=ROOT)
         self.exitstatus = None
+        # A real terminal always reads: drain the pty continuously so an app that writes more
+        # than the pty buffer while a test waits on something else (processes, files, sleeps)
+        # never blocks on its stdout flush (round 3: the runaway-eval restart test stalled).
+        self._lock = threading.Lock()
+        self._reader = threading.Thread(target=self._read_loop, daemon=True)
+        self._reader.start()
+
+    def _read_loop(self):
+        while True:
+            try:
+                data = self.proc.read_nonblocking(65536, timeout=0.05)
+            except pexpect.TIMEOUT:
+                continue
+            except (pexpect.EOF, OSError, ValueError):
+                return
+            if data:
+                with self._lock:
+                    self.stream.feed(data)
 
     # -- output ---------------------------------------------------------
     def pump(self):
-        """Feed all currently available output into the terminal model."""
-        while True:
-            try:
-                data = self.proc.read_nonblocking(65536, timeout=0)
-            except (pexpect.TIMEOUT, pexpect.EOF):
-                return
-            if not data:
-                return
-            self.stream.feed(data)
+        """Output is fed by the reader thread; a short pause lets a frame in flight land."""
+        time.sleep(0.005)
 
     def text(self):
         self.pump()
-        return "\n".join(self.screen.display)
+        with self._lock:
+            return "\n".join(self.screen.display)
 
     def row(self, i):
         self.pump()
-        return self.screen.display[i]
+        with self._lock:
+            return self.screen.display[i]
 
     def cell(self, r, c):
         self.pump()
-        return self.screen.buffer[r][c]
+        with self._lock:
+            return self.screen.buffer[r][c]
 
     def wait_for(self, regex, timeout=10):
         pat = re.compile(regex)
@@ -237,7 +252,8 @@ class App:
     def resize(self, cols, rows):
         self.cols, self.rows = cols, rows
         self.pump()
-        self.screen.resize(rows, cols)
+        with self._lock:
+            self.screen.resize(rows, cols)
         self.proc.setwinsize(rows, cols)
 
     def paste(self, text):
