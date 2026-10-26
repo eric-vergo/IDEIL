@@ -606,8 +606,10 @@ def kernelFacts (route? : Option (Nat × Kernel.Route.Outcome))
     okLines := (route.map (·.okLines)).getD #[]
     errorLines := (route.map (·.errors.map (·.line))).getD #[]
     accepted := (verdict.map (·.outcome == .accepted)).getD false
+    -- F (QA6-505): only a rejection is a kernel failure; a declined check (a `sorry`, an axiom
+    -- the checker will not take) leaves the declaration's own status (`?`) in charge
     failing? := verdict.bind fun v =>
-      if v.outcome == .rejected || v.outcome == .declined then v.failingDecl?.map toString else none }
+      if v.outcome == .rejected then v.failingDecl?.map toString else none }
 
 def engineKernelState : UIKernelState → Engine.KernelState
   | .notRun => .notRun | .pending => .pending | .verified => .verified | .failed => .failed

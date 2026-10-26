@@ -2,6 +2,7 @@ import IdeilGui.Stub
 import IdeilGui.Keys
 import IdeilGui.Loop
 import IdeilGui.Render
+import Ideil.UI.EngineBridge
 
 /-! F (round-3 final fix round) regression checks for QA6-501..516
 (docs/decisions/WP3-F5-fixes.md), run from `LeanTests/Gui.lean`'s `main` on pure state and the
@@ -14,6 +15,8 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 abbrev Check := String → Bool → String → IO Unit
 
 def docAt (path text : String) : EditorDoc := { buf := Buffer.ofString text, doc := { path := path } }
+def frame (s : State) : Screen := render s.prepareFrame s.cols s.rows
+def rows (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
 
 def run (check : Check) : IO Unit := do
   -- QA6-501: documented / attributed / private declarations get their mark on the keyword line
@@ -40,6 +43,27 @@ def run (check : Check) : IO Unit := do
   let st := { st with docs := st.docs.modify 0 fun d => { d with declStatus := some ds } }
   check "declMark ✓✓ on a1 (QA6-501)" ((Chrome.declMark st 1).map (·.1) == some "✓✓")
     s!"{repr ((Chrome.declMark st 1).map (·.1))}"
+  -- QA6-504: input prompts in the command bar show their title (both shells)
+  for gui in [false, true] do
+    let r0 := { State.ofDoc (docAt "/w/a.lean" "theorem t : True := trivial") 120 40 with isGui := gui }
+    let r0 := (r0.withBar (some "on") none).withChrome (some "on")
+    let (r1, _) := Command.run .replaceInFiles r0
+    let txt := String.intercalate "\n" (rows (frame r1))
+    check s!"Replace in Files title drawn under the command bar (gui {gui}) (QA6-504)"
+      ((txt.splitOn "Replace in Files: find").length == 2 && !(barAnchor (layout r1)).isNone) txt
+    let long := "Replace \"double\" → \"twice\": 8 matches in 2 files? (Enter confirms, Esc cancels)"
+    let r2 := r0.openQuickPick (.input long fun _ => none)
+    let txt2 := String.intercalate "\n" (rows (frame r2))
+    check s!"replace confirmation shows its match count (gui {gui}) (QA6-504)"
+      ((txt2.splitOn "8 matches in 2 files?").length == 2 && (txt2.splitOn "Esc cancels)").length == 2) txt2
+  -- QA6-505: a declined check naming a `sorry` theorem is not a kernel failure (`?`, not `✗`)
+  let vd (o : Ideil.Kernel.Verify.Outcome) : Ideil.Kernel.Verify.Verdict := { outcome := o, failingDecl? := some `todo }
+  let fd := EngineBridge.kernelFacts none (some (1, vd .declined)) 1
+  let fr := EngineBridge.kernelFacts none (some (1, vd .rejected)) 1
+  let todo : UIDeclStatus := { name := "todo", kind := "theorem", start := ⟨9, 0⟩, stop := ⟨9, 30⟩, sel := ⟨9, 8⟩, status := .sorry, constants := #["todo"] }
+  let gl (f : KernelFacts) := (Chrome.declGlyph { todo with kernel := kernelStateOf f 9 9 todo.constants }).map (·.1)
+  check "declined check: sorry theorem keeps `?` (QA6-505)" (gl fd == some "?") s!"{gl fd}"
+  check "rejected check: the named theorem is `✗` (QA6-505)" (gl fr == some "✗") s!"{gl fr}"
   -- QA6-506: the test executables never touch the user's ~/.config/ideil (main sets the flags)
   let rf ← Ideil.Project.Tree.recentFile
   let tf ← Ideil.Project.ThemeFile.path
