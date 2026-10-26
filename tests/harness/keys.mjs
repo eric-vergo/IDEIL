@@ -57,6 +57,7 @@ export const KEYS = {
   "S-F8": "\x1b[19;2~",
   "S-F12": "\x1b[24;2~",
   "S-F10": "\x1b[21;2~",  // WP3-U2: context menu
+  "S-F10-VT": "\x1b[32~",  // F-V (QA6-519): Terminal.app's Shift-F10
   "A-Left": "\x1b[1;3D",
   "A-Right": "\x1b[1;3C",
   "A-Up": "\x1b[1;3A",

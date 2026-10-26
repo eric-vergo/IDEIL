@@ -2,6 +2,7 @@ import Lean
 import Lean.Server.FileWorker.RequestHandling
 import Lean.Server.CodeActions
 import Lean.Server.CodeActions.UnknownIdentifier
+import Lean.Elab.Tactic.LibrarySearch
 import Ideil.Engine.Embedded.Requests
 import Ideil.Engine.Embedded.GoTo
 
@@ -91,6 +92,153 @@ def unusedVariableActionsOf (text : FileMap) (diags : Array Diagnostic) (range :
 def isUnknownIdentifier (d : Diagnostic) : Bool :=
   d.severity == .error && (d.message.toLower.splitOn "unknown identifier").length > 1
 
+/-! ## `Try exact? here` (F-V, QA6-522)
+
+Every `sorry` (tactic or term, written in the source, not from a macro) whose range meets the
+request gives the action. For a range that spans more than the cursor (the bridge asks for the
+whole line) it is only listed (`runAt?` = the `sorry`'s start, no edit, nothing runs); for an
+empty range on the `sorry` (choosing the action, or `--code-actions L:C`) `exact?` runs at the
+`sorry`'s goal in the command's final context, bounded by `exactTimeoutMs` and cancelled by an
+edit, and its `Try this` suggestions (the `TryThisInfo` leaves the run pushes, the same as
+Lean's own `exact?` gives) are the answer. Nothing found: the action stays, unavailable with
+`exact? found nothing`. -/
+
+def tryExactTitle : String := "Try exact? here"
+
+/-- A `sorry` in the source: its context and info (tactic or term) and range (codepoints). -/
+structure SorrySite where
+  ci : Elab.ContextInfo
+  info : Elab.Info
+  range : Range
+
+/-- The `sorry` sites of an info tree (tactic sites first wins over the term `sorry` the tactic
+expands to: same range). -/
+partial def sorrySites (text : FileMap) (t : Elab.InfoTree) : Array SorrySite := Id.run do
+  let rec go (ctx? : Option Elab.ContextInfo) (acc : Array SorrySite) : Elab.InfoTree → Array SorrySite
+    | .context pc t => go (pc.mergeIntoOuter? ctx?) acc t
+    | .node i cs =>
+      let acc := match ctx?, i with
+        | some ci, .ofTacticInfo ti =>
+          if ti.stx.getKind == `Lean.Parser.Tactic.tacticSorry then push acc ci i else acc
+        | some ci, .ofTermInfo ti =>
+          if ti.stx.getKind == ``Lean.Parser.Term.sorry then push acc ci i else acc
+        | _, _ => acc
+      cs.foldl (go ctx?) acc
+    | .hole _ => acc
+  go none #[] t
+where
+  push (acc : Array SorrySite) (ci : Elab.ContextInfo) (i : Elab.Info) : Array SorrySite :=
+    match i.stx.getRange? (canonicalOnly := true) with
+    | none => acc
+    | some r =>
+      let range : Range := ⟨Pos.ofUtf8 text r.start, Pos.ofUtf8 text r.stop⟩
+      if acc.any (·.range == range) then acc else acc.push { ci, info := i, range }
+
+/-- The `TryThisInfo` leaves of info trees, as (title, LSP edit). -/
+partial def tryThisLeaves (ts : Array Elab.InfoTree) : Array (String × Lsp.TextEdit) :=
+  ts.foldl go #[]
+where
+  go (acc : Array (String × Lsp.TextEdit)) : Elab.InfoTree → Array (String × Lsp.TextEdit)
+    | .context _ t => go acc t
+    | .node i cs =>
+      let acc := match i with
+        | .ofCustomInfo c => match c.value.get? Meta.Tactic.TryThis.TryThisInfo with
+          | some tt => acc.push (tt.codeActionTitle, tt.edit)
+          | none => acc
+        | _ => acc
+      cs.foldl go acc
+    | .hole _ => acc
+
+/-- The environment before the command that contains `pos` (the previous command's result,
+or the header's), so the search never finds the declaration being proved: the info tree's
+own context is the command's final one, which already has it. Snapshots up to `pos` are done
+when its info tree is. -/
+partial def envBefore (snap : Lean.Language.Lean.InitialSnapshot) (pos : String.Pos.Raw) :
+    Option Environment := do
+  let hp ← snap.processedResult.get
+  let rec go (env : Environment) (c : Language.Lean.CommandParsedSnapshot) : Option Environment :=
+    if c.stx.getRange?.any (fun r => r.start ≤ pos && pos ≤ r.stop) then some env else
+    match c.nextCmdSnap? with
+    | some t => go c.elabSnap.resultSnap.get.cmdState.env t.get
+    | none => none
+  go hp.cmdState.env hp.firstCmdSnap.get
+
+/-- Runs `exact?` at `site` (in its command's final context, with the document's `FileMap` so
+the suggestion's edit has the `sorry`'s range); its `Try this` (title, edit) pairs. -/
+def runExactAt (text : FileMap) (env? : Option Environment) (site : SorrySite) (tk : IO.CancelToken) :
+    IO (Array (String × Lsp.TextEdit)) := do
+  let ci := site.ci
+  let stx := site.info.stx
+  let run : MetaM Unit := match site.info with
+    | .ofTacticInfo ti => do
+      let some g := ti.goalsBefore.head? | return
+      setMCtx ti.mctxBefore
+      let _ ← (Elab.Term.TermElabM.run' (ctx := {}) do
+        Elab.Tactic.run g (withRef stx (Elab.LibrarySearch.exact? stx {} none true)))
+    | .ofTermInfo ti => do
+      let ty ← instantiateMVars <| ti.expectedType?.getD (← Meta.inferType ti.expr)
+      let goal ← Meta.mkFreshExprMVar ty
+      let (_, ig) ← goal.mvarId!.intros
+      let r ← ig.withContext (Meta.LibrarySearch.librarySearch ig)
+      if r.isNone then Meta.Tactic.TryThis.addTermSuggestion stx (← instantiateMVars goal).headBeta
+    | _ => pure ()
+  let lctx := site.info.lctx
+  let core : CoreM (Array Elab.InfoTree) := do
+    Elab.enableInfoTree
+    try
+      let _ ← (run.run { lctx } { mctx := ci.mctx })
+    catch _ => pure ()
+    return (← Elab.getInfoState).trees.toArray
+  let env := (env?.getD ci.env).setExporting false
+  let (ts, _) ← core.toIO
+    { fileName := "<exact?>", fileMap := text, options := ci.options,
+      currNamespace := ci.currNamespace, openDecls := ci.openDecls, cancelTk? := some tk }
+    { env, ngen := ci.ngen }
+  return tryThisLeaves ts
+
+/-- The sites of the command at `range.start` (waits for its snapshot up to `timeoutMs`). -/
+def sorrySitesAt (d : DocState) (range : Range) (timeoutMs : Nat) : IO (Array SorrySite) := do
+  let text := d.dmeta.text
+  let t := Language.Lean.findInfoTreeAtPos d.snap text (range.start.toUtf8 text) (includeStop := true)
+  let some (some tree) ← waitTimeout t timeoutMs | return #[]
+  return (sorrySites text tree).filter (rangesMeet ·.range range)
+
+/-- `Try exact? here` for the request `range` (see above). -/
+def exactActionsAt (st : State) (range : Range) : IO (Array CodeAction) := do
+  let some d ← st.doc.get | return #[]
+  let sites ← try sorrySitesAt d range st.goalTimeoutMs catch _ => pure #[]
+  let mut out := #[]
+  for site in sites do
+    let inside := range.start == range.stop && rangesMeet site.range range
+    if !inside then
+      out := out.push { title := tryExactTitle, kind? := some "quickfix", runAt? := some site.range.start }
+      continue
+    let tk ← IO.CancelToken.new
+    let task ← IO.asTask (prio := .dedicated) (runExactAt d.dmeta.text (envBefore d.snap (site.range.start.toUtf8 d.dmeta.text)) site tk)
+    let bound := exactTimeoutMs st.goalTimeoutMs
+    let mut waited := 0
+    let mut res : Option (Array (String × Lsp.TextEdit)) := none
+    while waited < bound do
+      if ← IO.hasFinished task then
+        res := match task.get with | .ok r => some r | .error _ => some #[]
+        break
+      unless (← st.doc.get).any (·.gen == d.gen) do break
+      IO.sleep 50
+      waited := waited + 50
+    if res.isNone then tk.set
+    match res with
+    | none =>
+      let why := if (← st.doc.get).any (·.gen == d.gen) then "exact? timed out" else "the text changed"
+      out := out.push { title := tryExactTitle, kind? := some "quickfix", unavailable? := some why }
+    | some found =>
+      if found.isEmpty then
+        out := out.push { title := tryExactTitle, kind? := some "quickfix",
+                          unavailable? := some "exact? found nothing" }
+      for (title, e) in found do
+        out := out.push { title, kind? := some "quickfix", isPreferred := true,
+                          edits := #[{ range := Range.ofLsp d.dmeta.text e.range, newText := e.newText }] }
+  return out
+
 def codeActionsAt (st : State) (range : Range) : IO (Array CodeAction) := do
   let diags := (← st.report.get).diags
   let unknownId := diags.any fun d => isUnknownIdentifier d && rangesMeet d.range range
@@ -121,6 +269,7 @@ def codeActionsAt (st : State) (range : Range) : IO (Array CodeAction) := do
         return out
   let some d ← st.doc.get | return #[]
   let lsp := (r.getD #[]).map (normalise d.dmeta.uri d.dmeta.text)
-  return lsp ++ unusedVariableActionsOf d.dmeta.text diags range
+  let exact ← exactActionsAt st range  -- F-V (QA6-522)
+  return lsp ++ unusedVariableActionsOf d.dmeta.text diags range ++ exact
 
 end Ideil.Engine.Embedded

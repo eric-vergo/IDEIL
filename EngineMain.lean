@@ -43,7 +43,8 @@ them in the worker; any other engine name uses the in-process embedded engine, a
 first `import` line and waits for idle, printing
 `cycle i: parentRss=<MB> workerPid=<pid> workerRss=<MB>` (`ps`; `-` without a worker).
 `--watch N FILE [--then FILE2]` (F-2 watchdog test) opens FILE, waits for idle (at most the
-timeout, then goes on), replaces the text by FILE2's if given, and prints every 250 ms for N
+timeout, then goes on), replaces the text by FILE2's if given (after `IDEIL_WATCH_THEN_MS`
+ms, default 0), and prints every 250 ms for N
 seconds `t=<ms> pid=<worker pid> busy=<bool> cpu=<worker CPU ms> note=<one-shot note or ->`.
 `--then FILE2` with any other query (F-3) opens FILE, waits for idle, opens FILE2 in the same
 engine (as a tab switch does) and answers the query for FILE2.
@@ -439,6 +440,10 @@ def toggleImport (text : String) : String := Id.run do
 def watch (eng : Engine) (a : Args) (n : Nat) : IO UInt32 := do
   let _ ← eng.waitIdle a.timeoutMs
   if let some f := a.then? then
+    -- F-V (QA6-520 test): `IDEIL_WATCH_THEN_MS` waits before the update, so the watchdog has
+    -- taken its baseline on FILE first
+    let d := ((← IO.getEnv "IDEIL_WATCH_THEN_MS").bind String.toNat?).getD 0
+    if d > 0 then IO.sleep d.toUInt32
     eng.update 1 (← IO.FS.readFile f)
   let t0 ← IO.monoMsNow
   for _ in [0:n * 4] do

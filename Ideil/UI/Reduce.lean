@@ -595,6 +595,16 @@ def modKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
 /-- Called by the shell after a successful save. -/
 def markSaved (s : State) (doc : Document) : State :=
   let n := s.buf.lineCount
+  -- F-V (QA6-521): a file saved under the root for the first time joins quick open's list
+  let root := s.tree.root.toString
+  let p := doc.path.toString
+  let s := match s.scan with
+    | some ps =>
+      if !root.isEmpty && p.startsWith (root ++ "/") then
+        let rel := (p.drop (root.length + 1)).toString
+        if ps.contains rel then s else { s with scan := some (ps.push rel) }
+      else s
+    | none => s
   { (s.setDoc doc).setOverwriteArmed false with
     message := s!"Saved {doc.displayName} ({n} line{if n == 1 then "" else "s"})" }
 

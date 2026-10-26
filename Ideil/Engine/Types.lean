@@ -341,7 +341,15 @@ structure CodeAction where
   /-- Why the action cannot be applied (`overlapping edits`, `edits another file`,
   the provider's own `disabled` reason); `edits` is then `#[]`. -/
   unavailable? : Option String := none
+  /-- F-V (QA6-522): an IDEIL action with no edit of its own (`Try exact? here`): choosing it
+  asks for the code actions at this position, where the engine runs the search. -/
+  runAt? : Option Pos := none
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
+
+/-- F-V (QA6-522): the bound on one `exact?` run of the `Try exact? here` action. The first
+search in a worker builds the library-search tree (Mathlib: about 10 s), so it is six goal
+timeouts (30 s by default), not one. -/
+def exactTimeoutMs (goalTimeoutMs : Nat) : Nat := 6 * goalTimeoutMs
 -- E3 end
 
 /-- The environment after one command of the elaborated file. -/

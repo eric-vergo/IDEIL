@@ -213,6 +213,9 @@ expect_line "status: complete" 'complete=true' "$out/status.status.embedded"
 expect_line "features.goals2@21:17 is accomplished" '^accomplished$' "$out/features.goals2.21_17.embedded"
 expect_line "actions@2:3 offers Try this: exact Nat.add_comm a b" "^Try this: exact Nat.add_comm a b"$'\t' "$out/actions.actions.2_3.embedded"
 expect_line "actions@3:17 inserts _" "^  3:17-3:17 -> _$" "$out/actions.actions.3_17.embedded"
+# F-V (QA6-522): `Try exact? here` on the sorry runs exact? and offers its suggestion
+expect_line "sorryaction@1:46 offers Try this: exact Nat.add_comm a b" "^Try this: exact Nat.add_comm a b"$'\t' "$out/sorryaction.actions.1_46.supervised"
+expect_line "sorryterm@3:3 says exact? found nothing" "unavailable: exact? found nothing$" "$out/sorryterm.actions.3_3.embedded"
 expect_line "features.hovergoal@18:24 n m : Nat is a const defined in Init/Prelude.lean" \
   '^def \$SYSROOT/src/lean/Init/Prelude\.lean ' "$out/features.hovergoal.18_24_0_h1_0_0.embedded"
 # WP3-E1b begin: Comparator audit, <b>.audit.expected (embedded only; external prints unavailable)

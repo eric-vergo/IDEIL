@@ -48,6 +48,9 @@ structure Conn where
   spawnedMs : Nat
   /-- F-2: RSS (MB) when its first elaboration after an import went idle. -/
   baseline : IO.Ref (Option Nat)
+  /-- F-V (QA6-520): RSS (MB) at the last idle poll that followed work (an update or a
+  request); the growth rule measures from here. `none`: use `baseline`. -/
+  idleRef : IO.Ref (Option Nat)
   /-- F-4 (QA6-102): the worker said `hello` (it started). -/
   hello : IO.Ref Bool
 
@@ -79,6 +82,9 @@ structure State where
   stopped : IO.Ref Bool
   /-- F-2: when the last `update` was sent (cleared by a respawn): the stuck-worker rule. -/
   updateSentMs : IO.Ref (Option Nat)
+  /-- F-V (QA6-520): bumped by every mutation and request sent; the watchdog re-measures its
+  reference RSS at the first idle poll after a change. -/
+  workEpoch : IO.Ref Nat
   /-- F-2: the current worker printed Lean's stack overflow (or deep recursion) report. -/
   sawOverflow : IO.Ref Bool
   /-- F-4 (QA6-102): a worker that has not said `hello` this long after its spawn is reported
@@ -121,6 +127,7 @@ def request (st : State) (req : Req) : IO (Nat × IO.Promise (Except String Resp
     p.resolve (.error "no worker")
     return (id, p)
   st.pending.modify (·.insert id p)
+  st.workEpoch.modify (· + 1)
   send st id req
   return (id, p)
 
@@ -237,7 +244,8 @@ def spawn (st : State) : IO Unit := do
   let c : Conn := { gen, child, stdin, alive := ← IO.mkRef true, seq := ← IO.mkRef 0,
                     exitCode := ← IO.mkRef none, stderrDone := ← IO.mkRef false,
                     hasDoc := ← IO.mkRef false, spawnedMs := ← IO.monoMsNow,
-                    baseline := ← IO.mkRef none, hello := ← IO.mkRef false }
+                    baseline := ← IO.mkRef none, idleRef := ← IO.mkRef none,
+                    hello := ← IO.mkRef false }
   st.helloWarned.set false
   st.conn.set (some c)
   st.busy.set false
@@ -260,6 +268,7 @@ def mutate (st : State) (req : Req) : IO Unit := do
   unless ← c.alive.get do return
   c.seq.modify (· + 1)
   st.busy.set true
+  st.workEpoch.modify (· + 1)
   let id ← st.nextId.modifyGet fun n => (n + 1, n + 1)
   send st id req
 
@@ -324,11 +333,17 @@ structure WatchSample where
   /-- When the watchdog last replaced a worker for its RSS. -/
   lastKillMs? : Option Nat := none
   baseline? : Option Nat := none
+  /-- F-V (QA6-520): the RSS at the last idle point after work (`none`: the baseline). -/
+  ref? : Option Nat := none
+  /-- F-V: an update or a request went out since the previous idle poll of this worker. -/
+  worked : Bool := false
   deriving Repr, Inhabited
 
 inductive WatchAct where
   | none
   | setBaseline (mb : Nat)
+  /-- F-V: the first idle poll after work: growth is measured from this RSS from now on. -/
+  | rebase (mb : Nat)
   | kill (mb baseline : Nat)
   deriving Repr, BEq, Inhabited
 
@@ -338,15 +353,26 @@ def watchLimit (cfg : WatchCfg) (baseline : Nat) : Nat :=
   let growth := baseline + cfg.growthMb
   if baseline ≥ cfg.hardMb then growth else min growth cfg.hardMb
 
+/-- F-V (QA6-520): what an elaboration or a request grew while it ran is never held against
+the worker (an `exact?` builds the library-search cache, +2 GB on Mathlib): the first idle
+poll after work re-measures the reference (`rebase`), and the growth limit applies from
+there. The hard cap still applies to that poll, against the post-import baseline. -/
 def watchDecide (cfg : WatchCfg) (s : WatchSample) : WatchAct :=
   if !s.idle || s.inFlight then .none
   else match s.baseline? with
     | none => .setBaseline s.rssMb
     | some b =>
-      if s.nowMs < s.spawnedMs + cfg.graceMs then .none
-      else if s.lastKillMs?.any (fun k => s.nowMs < k + cfg.minGapMs) then .none
-      else if s.rssMb > watchLimit cfg b then .kill s.rssMb b
-      else .none
+      let mayKill := s.nowMs ≥ s.spawnedMs + cfg.graceMs &&
+        !s.lastKillMs?.any (fun k => s.nowMs < k + cfg.minGapMs)
+      if s.worked then
+        if mayKill && b < cfg.hardMb && s.rssMb > cfg.hardMb then .kill s.rssMb b
+        else .rebase s.rssMb
+      else if !mayKill then .none
+      else
+        let r := s.ref?.getD b
+        let limit := if b ≥ cfg.hardMb then r + cfg.growthMb else min (r + cfg.growthMb) cfg.hardMb
+        if s.rssMb > limit then .kill s.rssMb b
+        else .none
 
 /-- QA6-208: the worker reports the current version idle but burned at least 80 % of a core
 over the last two polls, `stuckMs` or more after an update was sent: the previous
@@ -406,6 +432,8 @@ partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := d
   -- (worker gen, ms, cpu ms) of the previous poll, and consecutive hot idle polls
   let mut prev? : Option (Nat × Nat × Nat) := none
   let mut hot := 0
+  -- F-V: (worker gen, work epoch) at the previous idle poll
+  let mut seenWork : Option (Nat × Nat) := none
   repeat
     if ← st.stopped.get then return
     IO.sleep 100
@@ -433,11 +461,16 @@ partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := d
           st.note.set (some "worker restarted (previous elaboration did not stop)")
       hot := 0
       continue
+    let epoch ← st.workEpoch.get
+    let worked := seenWork.any (fun (g, e) => g == c.gen && e != epoch)
+    if idle && !inFlight then seenWork := some (c.gen, epoch)
     let s : WatchSample := { nowMs := now, rssMb := mb, idle, inFlight, spawnedMs := c.spawnedMs,
-                             lastKillMs? := lastKill?, baseline? := ← c.baseline.get }
+                             lastKillMs? := lastKill?, baseline? := ← c.baseline.get,
+                             ref? := ← c.idleRef.get, worked }
     match watchDecide cfg s with
     | .none => pure ()
     | .setBaseline b => c.baseline.set (some b)
+    | .rebase b => c.idleRef.set (some b)
     | .kill mb b =>
       if ← st.stopped.get then continue
       let killed ← st.mutLock.atomically (m := IO) do
@@ -493,6 +526,7 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
     rssMb := ← IO.mkRef none
     stopped := ← IO.mkRef false
     updateSentMs := ← IO.mkRef none
+    workEpoch := ← IO.mkRef 0
     sawOverflow := ← IO.mkRef false
   }
   spawn st
@@ -529,7 +563,9 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
         -- F-2: an import in the same worker: its baseline is measured again
         if key != (← st.headerKey.get) then
           st.headerKey.set key
-          if let some c ← st.conn.get then c.baseline.set none
+          if let some c ← st.conn.get then
+            c.baseline.set none
+            c.idleRef.set none
         mutate st (.update version text)
         st.updateSentMs.set (some (← IO.monoMsNow))
     status := do
@@ -618,7 +654,9 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
       | _ => return none
     -- E3
     codeActionsAt := fun r => do
-      match ← call st (.codeActionsAt r) q with
+      -- F-V (QA6-522): an empty range may run `exact?` in the worker (its own bound)
+      let t := if r.start == r.stop then q + exactTimeoutMs st.goalTimeoutMs else q
+      match ← call st (.codeActionsAt r) t with
       | some (.codeActions cas) => return cas
       | _ => return #[]
   }

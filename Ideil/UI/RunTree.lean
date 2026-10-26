@@ -213,7 +213,9 @@ def refreshTree (s : State) : State × Array Cmd := Id.run do
     ls := ls ++ l
   let (s, c) := { s with tree := t, message := "Sidebar refreshed" }.withTree (t, ls)
   let (s, c2) := s.treeKick
-  return (s, c ++ c2)
+  -- F-V (QA6-521): quick open's workspace list is scanned again too (files created outside)
+  let (s, c3) := if s.scan.isSome then s.requestScan (force := true) else (s, #[])
+  return (s, c ++ c2 ++ c3)
 
 /-- Ctrl-Shift-Left/Right with the sidebar shown: 2 columns, clamped to `[16, cols / 2]`. -/
 def treeWidthBy (s : State) (d : Int) (word : Buffer → Buffer) : State × Array Cmd :=
