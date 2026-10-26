@@ -708,7 +708,10 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
   if s.overlay.isNone then
     if let some h := s.hover? then
       let r := hoverRect s l h
-      if !r.isEmpty then out := out.push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
+      -- E2b: a goal-term hover can cross the infoview border: clip the pane lines under it
+      if !r.isEmpty then
+        out := (if h.infoAt?.isSome then clipDecos out r else out).push
+          (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
     if let some c := s.completion? then
       let r := completionRect s l c
       if !r.isEmpty then out := out.push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)

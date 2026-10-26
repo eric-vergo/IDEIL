@@ -59,6 +59,15 @@ editor.text = default
   `#C72E0F`/`#9A6E00`/`#1A85FF italic`). A theme file saved before U4 keeps its (non-italic,
   blue progress) values for these slots.
   `editor.currentLineBorder`, `chrome.breadcrumbFg`, `chrome.success`, `infoview.*`, `panel.progress`, `diag.lens*`, `git.*`.
+- Since WP3-E2b the infoview's goal text is coloured by the delaborator's spans, with the
+  existing token slots (no new slot): a constant (`Nat`, `Nat.succ`, the head of `f x`) is
+  `token.function`, a local (`n`, `h`, bound variables) `token.variable`, a keyword (`∀`, `fun`,
+  `let`…) and a sort (`Prop`, `Type u`) `token.keyword`, a numeric literal `token.number`, a
+  metavariable (`?m.5`) the foreground of `infoview.stale`; other text (`=`, `+`, parentheses)
+  keeps the row's style (targets stay bold `⊢` cyan). Only the foreground (and bold/italic) of a
+  token slot is used, so the selected row's reverse video still works. `chrome.success` is the
+  `Goals accomplished ✓` row. `infoview.goal`/`hyp`/`turnstile`/`case` are still *later*. The
+  16-colour terminal quantises these colours through the theme like the editor's tokens.
 
 `Preferences: Save Theme` writes every slot, so a saved file is the complete theme.
 

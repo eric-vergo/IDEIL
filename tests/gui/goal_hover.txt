@@ -1,0 +1,34 @@
+# WP3-E2b: coloured goal spans and hover inside goals in the real raylib app. Run with
+# tests/fixtures/goalhover.lean and IDEIL_INFOVIEW_AUTO=off. At 100x30 cells (one tab) the
+# infoview is columns 60-99 (60 is its border); the command bar takes row 0, so row 1 is the
+# infoview title, 2 `▾ Tactic state (1 goal)`, 3 `▾ goal 1`, 4 `n m : Nat` (`Nat` at column 72),
+# 5 `h : n = m`, 6 `⊢ n = m`.
+wait 2000
+resize 100 30
+wait 500
+key F9
+key Down
+key End
+wait 4000
+shot goal_hover_colours.png
+# the mouse rests on `Nat` for 600 ms: its hover box
+move 73 4
+wait 300
+move 73 4
+wait 2500
+shot goal_hover_mouse.png
+# moving away closes it; the keyboard path: a press on the title focuses the pane (the GUI's
+# sidebar is first in the F6 cycle), Down x3 to the `h : n = m` row, Right (span `n`), F4
+move 20 20
+wait 400
+mouse press 70 1
+key Down
+key Down
+key Down
+key Right
+key F4
+wait 2500
+shot goal_hover_key.png
+key Esc
+wait 300
+quit

@@ -2084,6 +2084,7 @@ def themeDiff (a b : Theme) : List String :=
     kinds.map (fun k => (s!"token {repr k}", a.token k, b.token k)) ++
     sevs.map (fun v => (s!"diag {repr v}", a.diag v, b.diag v)) ++
     [("progress", a.progress, b.progress)] ++  -- WP3-U4
+    [("success", a.success, b.success), ("infoStale", a.infoStale, b.infoStale)] ++  -- WP3-E2b
     sevs.map (fun v => (s!"lens {repr v}", a.lens v, b.lens v))
   let co : List (String × Color × Color) := [
     ("currentLineBg", a.currentLineBg, b.currentLineBg), ("trailingWsBg", a.trailingWsBg, b.trailingWsBg),
