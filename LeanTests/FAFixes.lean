@@ -109,6 +109,29 @@ def run (check : Check) : IO Unit := do
   let plog ← Stub.take pr
   check "repaint covers the right neighbour of a changed cell (QA6-A03)"
     (plog.any (·.startsWith "run 1 0 \" \"") && plog.any (·.startsWith "run 2 0 \"x\"")) s!"{plog}"
+  -- usability (PASS-A L7): Ctrl-F reopening on the last query selects it; typing replaces it
+  let fs0 : State := { docs := #[{ doc := { path := tmp / "f.lean" }, buf := Buffer.ofString "exact apply" }],
+                       cols := 80, rows := 24, findLast := "exact" }
+  let (fs1, _) := update fs0 (.key (.ctrl 'f') { ctrl := true })
+  let (fs2, _) := update fs1 (.key (.char 'a') {})
+  let (fs3, _) := update fs1 (.key .endKey {})
+  let (fs4, _) := update fs3 (.key (.char 'X') {})
+  check "find: reopened query is selected, typing replaces it (L7)"
+    ((fs1.find?.map (·.selectAll)) == some true && (fs2.find?.map (·.query)) == some "a" &&
+     (fs4.find?.map (·.query)) == some "exactX") s!"{fs2.find?.map (·.query)} {fs4.find?.map (·.query)}"
+  -- usability (PASS-A L11): Enter on an untouched popup whose item is the typed word: newline
+  let cb := (Buffer.ofString "Nat").setCursor ⟨0, 3⟩
+  let cbase : State := { docs := #[{ doc := { path := tmp / "c.lean" }, buf := cb }], cols := 80, rows := 24 }
+  let cs0 : State := { cbase with
+    completion? := CompletionState.make #[{ label := "Nat" }, { label := "Nat.succ" }] ⟨0, 0⟩ cb }
+  let (ce, _) := update cs0 (.key .enter {})
+  let (cd, _) := update cs0 (.key .down {})
+  let (cd2, _) := update cd (.key .enter {})
+  let (ct, _) := update cs0 (.key .tab {})
+  check "completion: Enter on an exact match inserts a newline (L11)"
+    (ce.buf.lines == #["Nat", ""] && ce.completion?.isNone) s!"{ce.buf.lines}"
+  check "completion: Enter after Down accepts, Tab accepts (L11)"
+    (cd2.buf.lines == #["Nat.succ"] && ct.buf.lines == #["Nat"]) s!"{cd2.buf.lines} {ct.buf.lines}"
   IO.FS.removeDirAll tmp
 
 end FAFixes

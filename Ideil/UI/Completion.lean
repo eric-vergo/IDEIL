@@ -43,6 +43,8 @@ structure CompletionState where
   scroll : Nat := 0
   /-- Start of the identifier component being completed (the popup's anchor). -/
   prefixStart : Pos
+  /-- F-A: Up/Down moved the selection (Enter then always accepts). -/
+  navigated : Bool := false
 deriving Repr, BEq, Inhabited
 
 namespace Completion
@@ -102,7 +104,7 @@ def refilter (c : CompletionState) (b : Buffer) : Option CompletionState :=
     let filtered := Completion.filter c.items pre
     if filtered.isEmpty then none
     else if filtered == c.filtered then some c
-    else some { c with filtered, sel := 0, scroll := 0 }
+    else some { c with filtered, sel := 0, scroll := 0, navigated := false }
 
 def selected? (c : CompletionState) : Option UICompletionItem :=
   c.filtered[c.sel]?.bind (c.items[·]?)
@@ -117,7 +119,7 @@ def move (c : CompletionState) (d : Int) : CompletionState :=
   let sel := Int.toNat ((Int.ofNat c.sel + d) % Int.ofNat n)
   let r := max c.rows 1
   let scroll := if sel < c.scroll then sel else if sel ≥ c.scroll + r then sel + 1 - r else c.scroll
-  { c with sel, scroll }
+  { c with sel, scroll, navigated := true }
 
 /-- Accept the selected item: the buffer with the replacement made (cursor after it). -/
 def accept (c : CompletionState) (b : Buffer) : Option Buffer :=
