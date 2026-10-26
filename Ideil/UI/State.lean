@@ -17,6 +17,7 @@ import Ideil.UI.FileTree
 import Ideil.UI.Hover
 import Ideil.UI.Completion
 import Ideil.UI.DeclStatus
+import Ideil.UI.ContextMenu
 
 /-!
 # Editor state
@@ -124,6 +125,8 @@ inductive Overlay where
   | popup (p : Popup)
   /-- Palette, quick open, outline, go to line, input prompts (WP2-P1). -/
   | quickPick (q : QuickPickState)
+  /-- WP3-U2: a right-click / Shift-F10 menu (`Ideil/UI/RunMenu.lean`). -/
+  | contextMenu (m : ContextMenu)
 deriving Repr, BEq, Inhabited
 
 -- P7 begin: engine-backed navigation requests (docs/decisions/WP2-P7-navigation.md)

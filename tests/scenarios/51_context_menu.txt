@@ -1,0 +1,66 @@
+# WP3-U2: right-click context menus and Shift-F10. Two tabs at 100x30, so the tab bar is row 0
+# and buffer line n is screen row n (0-based), SGR row n+1; the text starts at column 7 (1-based).
+# `click <col> <row> right` sends an SGR right press + release on that 1-based cell.
+env IDEIL_ENGINE=off
+copy $FIXTURES/ok.lean $TMP/ok.lean
+write $TMP/b.lean def b := 2\n
+open $TMP/ok.lean $TMP/b.lean 100x30
+expect_row 0 ^ ok\.lean  b\.lean
+expect_row 6 ^   6  def double
+# right-click on `double` (line 6, col 6): the cursor moves there, the menu offers Go to Definition
+click 12 7 right
+expect_row -1 Ln 6, Col 6
+expect_row 7 Paste\s+Ctrl-V
+expect_row 8 Go to Definition\s+F12
+expect Rename Symbol
+# Esc closes it
+key Esc
+expect_not Go to Definition
+# a right-click in a comment-free blank spot of line 5 (empty): no identifier commands
+click 12 6 right
+expect_row -1 Ln 5, Col 1
+expect_row 6 Paste
+expect_not Go to Definition
+key Esc
+# select `double` (Shift-Right x6 from col 5), then right-click inside it: the selection stays
+key Down Home Right Right Right Right S-Right S-Right S-Right S-Right S-Right S-Right
+expect_row -1 Ln 6, Col 11
+click 13 7 right
+expect_row 7 Cut\s+Ctrl-X
+expect_row 8 Copy\s+Ctrl-C
+# the cursor did not move (still the selection's end)
+expect_row -1 Ln 6, Col 11
+# Down, Enter: Copy; then paste it at the end of the file
+key Down Enter
+expect_not Cut\s+Ctrl-X
+key C-End C-v
+expect_row 8 ^   8  #eval double 21double$
+# Shift-F10: the menu at the cursor (line 8, below it)
+key S-F10
+expect_row 9 Paste\s+Ctrl-V
+# any other key closes it and still acts: `x` is typed
+type x
+expect_not Paste\s+Ctrl-V
+expect_row 8 ^   8  #eval double 21doublex$
+# save ok.lean, then right-click on the second tab: Close Others closes the first
+key C-s
+expect_row 0 ^ ok\.lean  b\.lean
+click 12 1 right
+expect_row 1 Close
+expect_row 2 Close Others
+key Down Enter
+expect_row -1 b\.lean  Ln 1, Col 1
+expect_not ok\.lean
+expect_row 0 ^   1  def b := 2$
+# the file tree (Ctrl-B): right-click on the b.lean row offers Open
+key C-b
+expect b\.lean
+expect_row 0 ▾
+expect_row 1 b\.lean
+click 5 2 right
+expect_row 2 Open
+expect Reveal in Sidebar
+expect Copy Path
+shot context_menu
+key Enter
+assert_alive

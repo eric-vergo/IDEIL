@@ -93,6 +93,14 @@ unreadable file).
   by itself on a document's first goals when the editor keeps 60 columns (F9 toggles it,
   `IDEIL_INFOVIEW_AUTO=off` disables auto-show). The palette (F1 or Cmd-Shift-P) lists every
   command with its GUI keys (`Cmd-…`).
+- **Context menus (WP3-U2).** A right-click (two-finger click) opens a menu for what is under
+  the pointer: in the text Cut / Copy / Paste, Go to Definition, Show Hover, Find All
+  References, Rename Symbol (on an identifier), Toggle Line Comment, Select All (the cursor moves
+  to the click unless it is inside the selection, which is kept); on a tree row Open, Reveal in
+  Sidebar, Copy Path, Refresh; on a tab Close, Close Others, Save; on a panel row Jump, Hide
+  Panel; in the infoview Pin / Unpin, Toggle Infoview. Shift-F10 opens it at the cursor. Click a
+  row (or Up/Down and Enter); Esc or a click elsewhere closes it. Ctrl-click stays Go to
+  Definition, as before.
 
 - **HiDPI.** The window is created with `FLAG_WINDOW_HIGHDPI`. The canvas, the cells and the
   mouse coordinates are in physical pixels (`GetRenderWidth/Height`); the font is loaded at

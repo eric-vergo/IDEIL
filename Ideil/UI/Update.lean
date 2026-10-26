@@ -9,7 +9,7 @@ what the older tests drive); both go through `keyEvent`.
 
 Key dispatch (WP2-P1), in order:
 1. the modes that capture keys (`confirmQuit`, `confirmClose`, the key reference `help`);
-2. an open overlay (quick pick, prompt, popup);
+2. an open overlay (quick pick, prompt, popup, context menu);
 3. a pending `Ctrl-K` chord, then `KeyMap.lookup` for the focused pane → `Command.run`;
 4. `modKey` (Shift-selection, Alt-1..9);
 5. the text-editing keys (`normalKey`, or `paneKey` when a pane has the focus). An unbound
@@ -151,6 +151,11 @@ def dispatchKey (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
   match s.overlay with
   | some (.quickPick q) => let (s', c) := s.quickPickKey q k m; (s'.kickSymbols, c)  -- P7: `@`
   | some (.prompt p) => s.promptKey p k
+  -- WP3-U2: the context menu; a key it does not take closes it and acts as usual
+  | some (.contextMenu cm) =>
+    match s.menuKey Command.run cm k m with
+    | some r => r
+    | none => { s with overlay := none }.commandKey k m
   | some (.popup p) =>
     match k, p.sel with
     | .esc, _ => ({ s with overlay := none }, #[])
@@ -234,11 +239,20 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
   | .key .tab m => if m.shift then (s, #[]) else s.keyEvent .tab m
   | .key k m => s.keyEvent k m
   | .closeRequest => s.updateKey (.ctrl 'q')
-  | .resize cols rows => (s.resize cols rows, #[.redraw])
+  | .resize cols rows => (s.closeMenu.resize cols rows, #[.redraw])  -- WP3-U2: the menu closes
   | .tick now => { s with nowMs := now }.navTick  -- P7: engine answers, mouse-rest hover
   | .mouse m =>
+    -- WP3-U2: an open context menu takes the mouse; a press outside closes it and goes on
+    match s.menuMouse Command.run m with
+    | some r => r
+    | none =>
+    let s := if m.kind == .press then s.closeMenu else s
     -- P7: a press closes the popups; Ctrl-click goes to the definition; motion (GUI) rests
     let s := { s.navMouseClose m with centerJump := false }  -- F1b (QA5-08)
+    -- WP3-U2: a right press opens the context menu of the region under it
+    if m.kind == .press && m.button == .right && !m.mods.ctrl && s.mode == .normal && s.overlay.isNone then
+      ((s.findBlur m).openContextMenu m.col m.row, #[])
+    else
     match s.navMouse m with
     | some r => r
     | none =>

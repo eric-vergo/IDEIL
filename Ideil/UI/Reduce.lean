@@ -524,6 +524,7 @@ def mouseEvent (s : State) (m : Mouse) : State × Array Cmd :=
   if s.mode != .normal then (s, #[]) else
   match s.overlay with
   | some (.prompt _) | some (.quickPick _) => (s, #[])
+  | some (.contextMenu _) => (s, #[])  -- WP3-U2: `Update` hands it to `menuMouse` first
   | some (.popup p) =>
     if m.kind == .press && !(s.popupRect p).contains m.col m.row then
       mouseIn { s with overlay := none } m

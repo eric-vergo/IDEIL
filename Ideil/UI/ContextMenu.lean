@@ -1,0 +1,121 @@
+import Ideil.UI.Commands
+import Ideil.UI.Layout
+import Ideil.UI.KeyMap
+
+/-!
+# Context menus (WP3-U2)
+
+What a right-click (or Shift-F10) offers, as data: the menu items for each region (text, file
+tree row, tab, panel row, infoview) and the menu itself (`ContextMenu`), which `State` keeps as
+`Overlay.contextMenu`. The reducer (`Ideil/UI/RunMenu.lean`) opens it, moves its selection and
+runs the chosen `MenuAction`; `View.drawContextMenu` draws it in the completion popup's style.
+This file only depends on the command list and the key map, so `State` can hold a menu.
+-/
+
+namespace Ideil.UI
+
+/-- What a menu row does when chosen. -/
+inductive MenuAction where
+  /-- Run a command, as its key would (after the menu closed). -/
+  | command (c : Command)
+  /-- File tree: open a file (a directory expands / collapses). -/
+  | openPath (p : System.FilePath)
+  /-- File tree: expand the tree down to `p` and select its row. -/
+  | revealPath (p : System.FilePath)
+  /-- Put `p` on the clipboard. -/
+  | copyPath (p : System.FilePath)
+  /-- Tab bar: close / close the others / save tab `i`. -/
+  | closeTab (i : Nat) | closeOthers (i : Nat) | saveTab (i : Nat)
+  /-- Panel: jump to row `i` of the list tab. -/
+  | panelJump (i : Nat)
+  /-- Panel: hide it. -/
+  | panelClear
+deriving Repr, BEq, Inhabited
+
+structure MenuItem where
+  title : String
+  /-- The first key of the command in this shell (`""`: none). -/
+  keys : String := ""
+  action : MenuAction
+deriving Repr, BEq, Inhabited
+
+structure ContextMenu where
+  items : Array MenuItem
+  sel : Nat := 0
+  /-- Screen cells of the menu box (one row per item). -/
+  rect : Rect := {}
+  /-- The region the menu was opened on. -/
+  «from» : Region
+deriving Repr, BEq, Inhabited
+
+namespace ContextMenu
+
+/-- The first key of `c` as the shell shows it (`KeyMap.shellKeysFor`; in the macOS GUI `Ctrl-`
+is written `Cmd-` except for the keys macOS owns, `KeyMap.macLabel`). -/
+def keyOf (isGui : Bool) (c : Command) : String := ((KeyMap.shellKeysFor isGui c)[0]?).getD ""
+
+/-- A row that runs `c`. -/
+def cmdItem (isGui : Bool) (c : Command) (title : String := c.title) : MenuItem :=
+  { title, keys := keyOf isGui c, action := .command c }
+
+/-- The text area: Cut / Copy (with a selection; Cut only when writable), Paste (writable), the
+identifier commands (an identifier under the click, outside comments and strings), Toggle Line
+Comment (writable), Select All. -/
+def forText (hasSel identUnder isGui writable : Bool) : Array MenuItem := Id.run do
+  let c := cmdItem isGui
+  let mut out : Array MenuItem := #[]
+  if hasSel && writable then out := out.push (c .cut)
+  if hasSel then out := out.push (c .copy)
+  if writable then out := out.push (c .paste)
+  if identUnder then
+    out := out ++ #[c .gotoDefinition, c .hover, c .references]
+    if writable then out := out.push (c .rename)
+  if writable then out := out.push (c .toggleComment)
+  return out.push (c .selectAll)
+
+/-- A file tree row. -/
+def forTree (p : System.FilePath) (isDir : Bool) (isGui : Bool := false) : Array MenuItem :=
+  #[{ title := if isDir then "Open / Close Folder" else "Open", action := .openPath p },
+    { title := "Reveal in Sidebar", action := .revealPath p },
+    { title := "Copy Path", action := .copyPath p },
+    cmdItem isGui .refreshTree "Refresh"]
+
+/-- The sidebar below its last row. -/
+def forTreeEmpty (isGui : Bool := false) : Array MenuItem := #[cmdItem isGui .refreshTree "Refresh"]
+
+/-- Tab `i` (`active`: it is the active tab, so the Ctrl-W / Ctrl-S keys apply to it). -/
+def forTab (i : Nat) (active : Bool) (isGui : Bool := false) : Array MenuItem :=
+  #[{ title := "Close", keys := if active then keyOf isGui .closeTab else "", action := .closeTab i },
+    { title := "Close Others", action := .closeOthers i },
+    { title := "Save", keys := if active then keyOf isGui .save else "", action := .saveTab i }]
+
+/-- A panel row `i` (`none`: the header, the Build tab or below the last row). -/
+def forPanel (i : Option Nat) : Array MenuItem :=
+  (match i with | some i => #[{ title := "Jump", keys := "Enter", action := .panelJump i }] | none => #[]) ++
+  #[{ title := "Hide Panel", action := .panelClear }]
+
+/-- The infoview. -/
+def forInfoview (isGui : Bool := false) : Array MenuItem :=
+  #[cmdItem isGui .pinInfoview "Pin / Unpin", cmdItem isGui .toggleInfoview "Toggle Infoview"]
+
+/-- Width of the box: a blank, the longest title, two blanks, the longest key, a blank. -/
+def width (items : Array MenuItem) : Nat :=
+  let w (t : String) := Ideil.Term.listWidth t.toList
+  let tw := items.foldl (fun m it => max m (w it.title)) 0
+  let kw := items.foldl (fun m it => max m (w it.keys)) 0
+  1 + tw + (if kw > 0 then 2 + kw else 0) + 1
+
+/-- The selected item. -/
+def selected? (m : ContextMenu) : Option MenuItem := m.items[m.sel]?
+
+/-- Move the selection by `d`, clamped to the items. -/
+def move (m : ContextMenu) (d : Int) : ContextMenu :=
+  { m with sel := min (m.items.size - 1) (Int.toNat (max 0 (Int.ofNat m.sel + d))) }
+
+/-- The item row under screen cell (col, row), if any. -/
+def rowAt (m : ContextMenu) (col row : Nat) : Option Nat :=
+  if m.rect.contains col row && row - m.rect.y < m.items.size then some (row - m.rect.y) else none
+
+end ContextMenu
+
+end Ideil.UI

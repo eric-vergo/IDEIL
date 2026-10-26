@@ -102,6 +102,8 @@ KEYS.update({
     "<C-S-Up>": "\x1b[1;6A",
     "<C-S-Down>": "\x1b[1;6B",
 })
+# WP3-U2: Shift-F10 opens the context menu (xterm: CSI 21;2~)
+KEYS["<S-F10>"] = "\x1b[21;2~"
 PASTE_START, PASTE_END = "\x1b[200~", "\x1b[201~"
 
 _TOKEN = re.compile(r"<[A-Za-z0-9\]-]+>")
@@ -486,6 +488,16 @@ class Scenario:
     def do_raw(self, arg):
         """raw <bytes with escapes>"""
         self.need_app().proc.send(unescape(arg).encode("utf-8"))
+
+    def do_click(self, arg):
+        """click <col> <row> [left|right]  (1-based cells; SGR 1006 press + release)"""
+        parts = arg.split()
+        button = parts[2] if len(parts) == 3 else "left"
+        if len(parts) not in (2, 3) or button not in ("left", "right"):
+            raise ScenarioError("click <col> <row> [left|right]")
+        col, row = int(parts[0]), int(parts[1])
+        b = {"left": 0, "right": 2}[button]
+        self.need_app().proc.send(("\x1b[<%d;%d;%dM\x1b[<%d;%d;%dm" % (b, col, row, b, col, row)).encode())
 
     def do_paste(self, arg):
         """paste <text with escapes>  (bracketed paste)"""

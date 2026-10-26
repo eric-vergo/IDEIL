@@ -452,6 +452,49 @@ def drawCompletion (scr : Screen) (s : State) (l : Layout) (c : CompletionState)
     scr := scr.putStr (rc.y + i) (rc.x + 1 + n) rest dst (rc.w - 1 - min (rc.w - 1) n)
   return scr
 
+-- WP3-U2 begin: the context menu (`Ideil/UI/ContextMenu.lean`, `Ideil/UI/RunMenu.lean`)
+
+/-- The context menu's box, clipped to the screen. -/
+def contextMenuRect (s : State) (m : ContextMenu) : Rect :=
+  let r := m.rect
+  if r.x ≥ s.cols || r.y ≥ s.rows then {} else
+  ⟨r.x, r.y, min r.w (s.cols - r.x), min (min r.h m.items.size) (s.rows - r.y)⟩
+
+/-- The completion popup's style: `popup` rows, the selected one in `popupSel`, the title on
+the left, the key dim on the right. -/
+def drawContextMenu (scr : Screen) (s : State) (m : ContextMenu) : Screen := Id.run do
+  let rc := contextMenuRect s m
+  if rc.isEmpty then return scr
+  let th := s.theme
+  let mut scr := scr
+  for i in [0:rc.h] do
+    let it := m.items.getD i default
+    let st := if i == m.sel then th.popupSel else th.popup
+    scr := scr.fill (rc.y + i) rc.x rc.w { ch := ' ', style := st }
+    scr := scr.putStr (rc.y + i) (rc.x + 1) it.title st (rc.w - min rc.w 1)
+    let kw := listWidth it.keys.toList
+    if kw > 0 && kw + 2 ≤ rc.w then
+      let dst : Style := if i == m.sel then st else { th.popup with fg := th.dim.fg }
+      scr := scr.putStr (rc.y + i) (rc.x + rc.w - 1 - kw) it.keys dst kw
+  return scr
+
+/-- GUI: the pane decorations with the parts under the menu box `r` cut out (a line over the menu
+would cross its rows), then the menu's rounded outline. -/
+def clipDecos (ds : Array Deco) (r : Rect) : Array Deco :=
+  ds.foldl (init := #[]) fun out d =>
+    match d with
+    | .hline row col len e c t =>
+      if row < r.y || row ≥ r.y + r.h || col + len ≤ r.x || col ≥ r.x + r.w then out.push d else
+      let out := if col < r.x then out.push (.hline row col (r.x - col) e c t) else out
+      if col + len > r.x + r.w then out.push (.hline row (r.x + r.w) (col + len - r.x - r.w) e c t) else out
+    | .vline col row len e c t =>
+      if col < r.x || col ≥ r.x + r.w || row + len ≤ r.y || row ≥ r.y + r.h then out.push d else
+      let out := if row < r.y then out.push (.vline col row (r.y - row) e c t) else out
+      if row + len > r.y + r.h then out.push (.vline col (r.y + r.h) (row + len - r.y - r.h) e c t) else out
+    | .box x y w h .. | .boxFill x y w h .. =>
+      if x + w ≤ r.x || x ≥ r.x + r.w || y + h ≤ r.y || y ≥ r.y + r.h then out.push d else out
+-- WP3-U2 end
+
 /-- The editor's popups, hover under completion. -/
 def drawNavPopups (scr : Screen) (s : State) (l : Layout) : Screen :=
   let scr := match s.hover? with | some h => drawHover scr s l h | none => scr
@@ -511,7 +554,9 @@ edges. None under the help box or a modal overlay (prompt, popup, quick pick); t
 and the completion popup stay inside the text area, which no line crosses. -/
 def decorations (s : State) (l : Layout) : Array Deco := Id.run do
   -- the help box and the modal overlays are drawn in cells over the panes: no lines through them
-  if !s.isGui || l.tooSmall || s.mode == .help || s.overlay.isSome then return #[]
+  -- WP3-U2: the context menu is a box over the panes (their lines cut out under it)
+  let menu? := match s.overlay with | some (.contextMenu m) => some m | _ => none
+  if !s.isGui || l.tooSmall || s.mode == .help || (s.overlay.isSome && menu?.isNone) then return #[]
   let th := s.theme
   let mut out : Array Deco := #[]
   if !l.sidebar.isEmpty then
@@ -536,6 +581,10 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
     out := out.push (.hline l.panel.y l.panel.x l.panel.w .top th.panelEdge)
   if !l.find.isEmpty then
     out := out.push (.hline l.find.y l.find.x l.find.w .top th.findEdge)
+  if let some m := menu? then
+    let r := contextMenuRect s m
+    if !r.isEmpty then
+      out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
   return out
 
 /-- The cells of `render` (`s` already has `cols`/`rows`). -/
@@ -573,6 +622,10 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   -- P1: the quick pick overlay hook
   | some (.quickPick q) => let (scr', c) := q.drawCursor scr s.theme cols rows; return { scr' with cursor := c }
   | none => return { drawNavPopups scr s l with cursor := findCursor.orElse fun _ => cursor }  -- P7
+  | some (.contextMenu m) =>  -- WP3-U2: over the panes; the cursor is hidden under the box
+    let rc := contextMenuRect s m
+    let cursor := cursor.filter fun (r, c) => !rc.contains c r
+    return { drawContextMenu (drawNavPopups scr s l) s m with cursor }
 
 /-- Draw the whole UI for a terminal of `cols × rows`; every cell is placed by `layout`; in the
 GUI the screen also carries `decorations` (WP3-U1). -/
