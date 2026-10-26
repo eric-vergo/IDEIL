@@ -413,6 +413,18 @@ def codeActionTests (r : IO.Ref Result) : IO Unit := do
     (roundTrip (Ideil.Engine.Protocol.Req.codeActionsAt (rg 1 2 1 2)))
   check r "Protocol: codeActions response round trip"
     (roundTrip (Ideil.Engine.Protocol.Resp.codeActions #[a, { a with unavailable? := none }]))
+  -- bridge: the UI mirror, the external engine's answer
+  let u := Ideil.UI.EngineBridge.uiCodeActionOf a
+  check r "uiCodeActionOf copies everything" (u.title == a.title && u.kind? == a.kind? && u.isPreferred &&
+    u.unavailable? == some "x" && u.edits.map (fun e => (e.start.line, e.start.col, e.stop.col, e.newText)) == #[(1, 2, 8, "exact h")])
+  let req : Ideil.UI.NavRequest := { id := 4, kind := .codeActions 3, pos := ⟨3, 0⟩, path := "a.lean" }
+  let ua := Ideil.UI.EngineBridge.unavailableAnswer req
+  check r "external: code actions not available (message, empty answer)"
+    (ua.message == some "Not available with the external engine" && ua.codeActions.map (·.1) == some 4 &&
+     (ua.codeActions.map (·.2.isEmpty)).getD false)
+  check r "external: no message for the automatic request"
+    (Ideil.UI.EngineBridge.unavailableAnswer { req with auto := true }).message.isNone
+  check r "NavKind.codeActions tag 7" ((Ideil.UI.NavKind.codeActions 3).tag == 7)
 -- E3 end
 
 def main : IO UInt32 := do

@@ -418,6 +418,24 @@ def run (check : Check) : IO Unit := do
     s!"{elog.filter fun l => (l.splitOn "Nat").length > 1} {repr fnFg}"
   check "E2b: pointing hand over a goal span" (shapeAt es ex ey == .pointingHand &&
     shapeAt es (el.infoview.x + 3) ey == .default) ""
+  -- 20. E3: the lightbulb `✦` in the marker cell of the cursor line (drawn by the stub), and
+  -- Ctrl-. (raylib KEY_PERIOD with Ctrl; Cmd-. arrives the same way) opens the Quick Fix pick
+  let tca : UICodeAction := { title := "Try this: exact Nat.add_comm a b", edits :=
+    #[{ start := ⟨1, 2⟩, stop := ⟨1, 8⟩, newText := "exact Nat.add_comm a b" }] }
+  let cs0 := { stateOf "theorem t : True := by\n  exact?\n" 100 30 with isGui := true }.initTheme {}
+  let cs := (cs0.setBuf (cs0.buf.setCursor ⟨1, 0⟩)).modifyDoc fun d => { d with codeActions := some (1, 0, #[tca]) }
+  let cl := layout cs
+  let cmk := cl.gutter.x + cl.gutter.w - 1
+  let cfr := fr cs
+  let clog ← logOf cs
+  check "E3: lightbulb ✦ in the GUI frame and drawn by the stub"
+    ((cfr.get (cl.text.y + 1) cmk).ch == '✦' && clog.any fun l => l.startsWith "run" && (l.splitOn "✦").length > 1)
+    s!"{cfr.rowText (cl.text.y + 1)}"
+  let trC ← Stub.new 100 30
+  trC.events.set (Keys.decodeEvents #[46 ||| Keys.ctrlBit])
+  let some csh ← step (Stub.backend trC) {} { st := cs } | check "quick fix step" false ""; return
+  check "E3: Ctrl-. opens the Quick Fix pick" (match csh.st.overlay with
+    | some (.quickPick q) => q.title == CodeActions.pickTitle | _ => false) ""
   IO.FS.removeDirAll tmp
 
 end GuiFeatures
