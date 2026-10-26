@@ -32,9 +32,9 @@ a side-by-side diff view and a Comparator audit of Challenge vs Solution. The en
 default in a supervised worker process (`ideil-engine --serve`): the editor stays at ~49-75 MB
 however many headers you re-import (embedded grows 0.4 GB per import), a watchdog respawns a
 worker that grows or spins, and the kernel check runs through it. QA found 102 QA6 rows
-(10 P1, all fixed; R filed 2 more); 97 are fixed, 2 were not reproduced. Open: no P0 or P1. **7 rows are open**
+(10 P1, all fixed; R filed 2 more); 97 are fixed, 2 were not reproduced. Open: no P0 or P1. **6 rows are open**
 (QA6-102 the macOS Documents privacy prompt, P2, mitigated by a hint; QA6-120, QA6-514 per-tab
-elaboration, QA2-09, QA3-01, QA3-02, all P3; and QA6-518, a test-fixture nit found here) plus
+elaboration, QA2-09, QA3-01, QA3-02, all P3; QA6-518, a test-fixture nit found here, was closed by the orchestrator right after R) plus
 QA6-503's project-wide part (rename and references are file-local). The honest gaps: no QA pass
 ran after F, so F's 16 fixes are checked only by their own tests and a few real-window shots; the
 GUI on the Rokicki project was never run on the final build (the privacy prompt blocked Q and
@@ -61,7 +61,7 @@ Final regression (R, on `b80fc55`, logs in `/tmp/r3/` and `.lake/qa/`; tails ver
 
 Nothing failed. Two small things were found and filed: **QA6-517** (P3, fixed in `b80fc55`): the
 pty unit check for `Pty.busy` spawned `/bin/sh -i`, which wrote `~/.bash_history`; `withPty` now
-passes `HISTFILE=` (empty). **QA6-518** (P3, open): `tests/engine/fixtures/docdecl.diags.expected`
+passes `HISTFILE=` (empty). **QA6-518** (P3, fixed after R in df85acd: an empty expected file, identical to the embedded engine's output): `tests/engine/fixtures/docdecl.diags.expected`
 was never committed with F's `docdecl.lean` fixture; the three `docdecl.diags` checks compare
 against nothing and pass only because the file has no diagnostics (fix: `tests/engine/run.sh
 --update` or an empty file).
@@ -752,10 +752,10 @@ State of [`docs/qa/BUGS.md`](qa/BUGS.md) after F (`4584f34`). **No P0 or P1 is o
 | QA3-01 | P3 | The Ctrl-E build counter counts warnings and infos (`build 3/3` next to `1 error`) | open (no status in the row) |
 | QA3-02 | P3 | The Build panel on a Mathlib project is mostly Lake's module-system warnings | open (no status in the row; Lean/Lake behaviour that IDEIL could filter or fold) |
 | QA6-209 | P3 | Infoview `‖` (pause) does nothing when clicked with the editor focused | not reproduced in QA-3, QA-4 and Q (three times); F-2's test is kept |
-| QA6-518 | P3 | `tests/engine/fixtures/docdecl.diags.expected` missing | open (found by R): `run.sh` prints three `sed: … No such file` lines and compares the `docdecl.diags` outputs against nothing; passes only because the fixture has no diagnostics |
+| QA6-518 | P3 | `tests/engine/fixtures/docdecl.diags.expected` missing | fixed (orchestrator, df85acd: empty expected file committed; found by R): `run.sh` prints three `sed: … No such file` lines and compares the `docdecl.diags` outputs against nothing; passes only because the fixture has no diagnostics |
 | QA6-512 | P3 | A local variable's context menu has no symbol items (GUI) | not reproduced by F (TUI, embedded and supervised, chrome on and off; the GUI uses the same `RunMenu.textMenu`) |
 
-That is **7 open rows** (1 × P2, 6 × P3; QA6-518 filed by R, QA6-517 filed and fixed by R), **1 partly open** (QA6-503's project-wide part) and **2 not
+That is **6 open rows** (1 × P2, 5 × P3; QA6-517 and QA6-518 were filed by R and are fixed), **1 partly open** (QA6-503's project-wide part) and **2 not
 reproduced**.
 
 Older rows that the round-2 report listed as open:
