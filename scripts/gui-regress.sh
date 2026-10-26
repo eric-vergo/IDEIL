@@ -47,5 +47,8 @@ if [ -f "$out/infoview_click_open.png" ] && [ -f "$out/infoview_click_collapsed.
   if [ "$before" -lt 1000 ] || [ "$after" -gt 50 ]; then echo "FAIL infoview_click: the click did not collapse Tactic state"; fail=1; fi
 fi
 
+# F-2 (QA6-207): the idle GUI sleeps (< 3 % CPU over 10 s on ok.lean)
+if ! bash tests/gui/idle_cpu.sh 2>/dev/null; then echo "FAIL idle_cpu"; fail=1; fi
+
 if [ $fail -eq 0 ]; then echo "gui-regress: PASS"; else echo "gui-regress: FAIL"; fi
 exit $fail

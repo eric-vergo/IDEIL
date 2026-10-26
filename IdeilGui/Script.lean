@@ -235,6 +235,13 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {}) (shotEnv : Option
           closedAt.set (some ((← frames.get) - 1))
           return true
       b.shouldClose
+    -- F-2: frames while the script runs, a shot is due or the geometry file is stale
+    frameWanted := do
+      if (← pc.get) < steps.size || (← pending.get).isSome then return true
+      if shotEnv.isSome && !(← envShotDone.get) then return true
+      if let some (_, line) := d.geometry then
+        if (← line) != (← lastGeo.get) then return true
+      b.frameWanted
     pointer := do
       match ← ptr.get with
       | some p => return some p

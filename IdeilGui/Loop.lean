@@ -93,10 +93,18 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   return ({ sh with lastMotion }, evs)
 
 
-/-- Every frame is presented (raylib gathers input in `endFrame`); unchanged cells are not
-redrawn. Before the frame: the title and the pointer shape, when they changed. -/
+/-- A frame is presented when something changed (`needFrame`, as in the terminal) or the backend
+wants one (the stub, a running script); unchanged cells are not redrawn. Before the frame: the
+title and the pointer shape, when they changed. F-2 (QA6-207): otherwise no frame at all, and
+`Backend.idle` waits for input (100 ms at most, the engine poll; 16 ms for half a second after a
+frame, for terminal output and engine answers); input that arrives makes the next tick a frame,
+whose `endFrame` gathers it (raylib). -/
 def present (b : Backend) (sh : Shell) : IO Shell := do
-  let mut sh := sh
+  let now ← IO.monoMsNow
+  if !sh.needFrame && sh.prev.isSome && !(← b.frameWanted) then
+    let woke ← b.idle (if now < sh.activeUntil then 16 else 100)
+    return if woke then { sh with needFrame := true } else sh
+  let mut sh := { sh with activeUntil := now + 500 }
   let t := guiTitle sh.st
   if t != sh.shownTitle then
     b.setTitle t

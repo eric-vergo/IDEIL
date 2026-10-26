@@ -30,6 +30,8 @@ opaque rlInit (cols rows cellW cellH fs : UInt32) (title : @& String) (font : @&
 opaque rlRun (col row : UInt32) (text : @& String) (fg bg flags : UInt32) : IO Unit
 @[extern "ideil_gui_cursor"] opaque rlCursor (col row : UInt32) : IO Unit
 @[extern "ideil_gui_end"] opaque rlEnd : IO Unit
+/-- F-2: wait up to `ms` for a Cocoa event, without taking it (`c/ideil_gui_idle.m`). -/
+@[extern "ideil_gui_idle"] opaque rlIdle (ms : UInt32) : IO Bool
 @[extern "ideil_gui_poll"] opaque rlPoll : IO (Array UInt32)
 @[extern "ideil_gui_should_close"] opaque rlShouldClose : IO Bool
 /-- The render size in pixels (QA-0: the cell grid is computed here, `size`). -/
@@ -129,6 +131,8 @@ def backend (font : String := "") : Backend where
     rlRun c.toUInt32 r.toUInt32 t fg bg (fl ||| if wide then 8 else 0)
   drawCursor c r := rlCursor c.toUInt32 r.toUInt32
   endFrame := rlEnd
+  frameWanted := pure false
+  idle ms := rlIdle ms.toUInt32
   pollEvents := return Keys.decode (← rlPoll)
   shouldClose := rlShouldClose
   size := do
