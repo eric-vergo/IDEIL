@@ -51,6 +51,8 @@ def menus : Array (String × Array MenuEntry) := #[
   ("Edit", #[c "Undo" .undo, c "Redo" .redo, sep,
     c "Cut" .cut, c "Copy" .copy, c "Paste" .paste, c "Select All" .selectAll, sep,
     c "Find" .find, c "Replace" .findReplace, c "Find Next" .findNext, c "Find Previous" .findPrev, sep,
+    c "Find in Files…" .findInFiles,  -- WP3-U5
+    c "Replace in Files…" .replaceInFiles, sep,
     c "Toggle Line Comment" .toggleComment]),
   ("View", #[c "Toggle Sidebar" .toggleSidebar, c "Toggle Infoview" .toggleInfoview,
     c "Problems" .problems, c "Build Project" .build, sep,

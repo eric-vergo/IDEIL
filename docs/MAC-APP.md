@@ -63,7 +63,8 @@ After the window opens, the app sets the regular activation policy and activates
 builds the menu bar from `IdeilGui/Menu.lean` (`c/ideil_gui_menu.m`): **IDEIL** (About, Hide
 IDEIL Cmd-H, Hide Others, Show All, Quit IDEIL Cmd-Q), **File** (New File, Open… = Go to File,
 Save, Save All, Restore from Recovery Copy, Close Tab), **Edit** (Undo, Redo, Cut, Copy, Paste,
-Select All, Find, Replace Cmd-Alt-F, Find Next/Previous, Toggle Line Comment), **View** (Toggle
+Select All, Find, Replace Cmd-Alt-F, Find Next/Previous, Find in Files… Cmd-Shift-F, Replace in
+Files… Cmd-Shift-H, Toggle Line Comment), **View** (Toggle
 Sidebar, Toggle Infoview, Problems, Build Project, Command Palette…, Key Reference, Zoom
 In/Out/Reset), **Go** (Go to Definition, Back, Forward, Go to File…, Go to Line…, Go to
 Symbol…, Next/Previous Problem, Next/Previous Tab), **Window** (Minimize Cmd-M, Zoom, Bring All
@@ -117,6 +118,11 @@ unreadable file).
   SIGINT, Esc, Tab, arrows) except Cmd chords (Cmd-C / Cmd-V copy and paste), F6 / Shift-F6 (leave),
   Ctrl-Q and zoom. The wheel scrolls back (`[-N]` in the header); `exit` shows `[process exited N]`
   and Enter restarts; right-click → Kill Shell. Quitting the app ends the shell.
+- **Find in Files (WP3-U5).** Cmd-Shift-F (palette "Search: Find in Files…", Edit menu) asks for
+  the text and lists every match in the workspace in the panel's Search tab (`Search (N)`); Enter
+  or a click jumps there. Cmd-Shift-H ("Search: Replace in Files…") asks for the replacement and
+  confirms `Replace N matches in M files?`; open tabs change as one undo step each, other files
+  are written on disk.
 
 - **HiDPI.** The window is created with `FLAG_WINDOW_HIGHDPI`. The canvas, the cells and the
   mouse coordinates are in physical pixels (`GetRenderWidth/Height`); the font is loaded at

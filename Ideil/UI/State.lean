@@ -57,6 +57,11 @@ inductive AppJob where
   | ptyInput (id : Nat) (bytes : Bytes)
   | ptyResize (id : Nat) (cols rows : Nat)
   | ptyKill (id : Nat)
+  /-- WP3-U5: search the files under `root` for `q` (answer: `AppMsg.searchDone id`). -/
+  | searchFiles (id : Nat) (root : System.FilePath) (q : String)
+  /-- WP3-U5: replace the hits (files not open in a tab) by `r` on disk
+  (answer: `AppMsg.replacedOnDisk id`). -/
+  | replaceInFiles (id : Nat) (edits : Array SearchHit) (r : String)
 deriving Repr, BEq, Inhabited
 
 /-- What the reducer asks the IO shell to do. -/

@@ -1,0 +1,57 @@
+# WP3-U5: Find in Files (Alt-Shift-F = ESC F) and Replace in Files (palette). `$TMP/proj` has no
+# lakefile, so the tree root is the directory of the opened file. a.lean is open and gets an
+# unsaved third `needle` line; c.txt has CRLF endings and a capitalised `Needle` (a lowercase
+# query matches any case); `.lake/d.lean` is never searched.
+env IDEIL_ENGINE=off
+write $TMP/proj/a.lean def needle := 1\n-- needle here\n
+write $TMP/proj/sub/b.lean theorem t : needle = 1 := rfl\n
+write $TMP/proj/c.txt one Needle\r\ntwo needle\r\n
+write $TMP/proj/.lake/d.lean needle in lake\n
+open $TMP/proj/a.lean 100x30
+expect_row -1 Ln 1, Col 1
+key C-End
+type <Enter>needle three
+expect_row -1 Ln 3, Col 13
+# the query box, then the Search tab
+key A-F
+expect Find in Files \(Enter searches, Esc cancels\)
+type needle<Enter>
+expect \[Search \(6\)\]
+expect a\.lean:1:5  def needle := 1
+expect a\.lean:3:1  needle three
+expect c\.txt:1:5  one Needle
+expect sub/b\.lean:1:13  theorem t : needle = 1 := rfl
+expect_not d\.lean
+expect_not in lake
+# the match is drawn in the find bar's match colour (first row is selected: bold + underline)
+expect_cell_re 19 needle\s:= bold=true reverse=true
+expect_cell_re 20 needle\shere bg=brown
+shot scenario-66-search-rows
+# Down, Enter: a.lean line 2 (the open tab), the editor gets the keys
+key Down Enter
+expect_row -1 Ln 2, Col 4
+# Replace in Files from the palette: the replacement, then the confirmation
+key F1
+type replace in files
+expect Search: Replace in Files…
+key Enter
+expect Replace needle in files with
+type pin<Enter>
+expect Replace 6 matches in 3 files\? \(Enter confirms, Esc cancels\)
+key Enter
+expect Replaced 6 matches in 3 files
+expect \[Search \(0\)\]
+# disk: c.txt keeps CRLF, b.lean its final newline; a.lean (open, unsaved) is not written
+assert_file $TMP/proj/c.txt one pin\r\ntwo pin\r\n
+assert_file $TMP/proj/sub/b.lean theorem t : pin = 1 := rfl\n
+assert_file $TMP/proj/a.lean def needle := 1\n-- needle here\n
+assert_file $TMP/proj/.lake/d.lean needle in lake\n
+# the open buffer changed as one undo step: Ctrl-Z restores all three lines at once
+expect def pin := 1
+expect pin three
+key F6
+key C-z
+expect def needle := 1
+expect -- needle here
+expect needle three
+expect_not pin three

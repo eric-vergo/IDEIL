@@ -287,6 +287,9 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
   | .app (.themeSaved ok) => s.themeSavedMsg ok  -- WP3-U10a
   | .app (.configSaved ok) => s.configSavedMsg ok  -- WP3-U9
   | .app m =>
+    match s.searchMsg m with  -- WP3-U5: search / replace answers (stale ids dropped)
+    | some r => r
+    | none =>
     match s.termMsg m with  -- WP3-T3: shell output, spawn and exit
     | some r => r
     | none => s.appMsg m  -- P6: directory listings, workspace scan

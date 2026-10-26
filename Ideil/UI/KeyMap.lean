@@ -129,7 +129,11 @@ def table : Array Binding := #[
   { key := .ctrl 'r', cmd := .restartEngine, label := "Ctrl-R" },
   -- WP3-T3: the terminal panel (Alt-backtick is ESC + backtick in a terminal, Ctrl-backtick is 0x00)
   { key := .char '`', mods := al, cmd := .toggleTerminal, label := "Alt-`" },
-  { key := .char '`', mods := ct, cmd := .toggleTerminal, label := "Ctrl-`", gui := true }]
+  { key := .char '`', mods := ct, cmd := .toggleTerminal, label := "Ctrl-`", gui := true },
+  -- WP3-U5: find / replace in files (Alt-Shift-F is ESC F in a terminal)
+  { key := .char 'F', mods := al, cmd := .findInFiles, label := "Alt-Shift-F" },
+  { key := .ctrl 'f', mods := cs, cmd := .findInFiles, label := "Ctrl-Shift-F", gui := true },
+  { key := .ctrl 'h', mods := cs, cmd := .replaceInFiles, label := "Ctrl-Shift-H", gui := true }]
 
 /-- Second keys after `Ctrl-K` (`Ctrl-I` is the Tab byte in a terminal). -/
 def chords : Array Binding := #[
@@ -137,7 +141,8 @@ def chords : Array Binding := #[
   { key := .tab, cmd := .hover, label := "Ctrl-K Ctrl-I" },
   { key := .ctrl 'i', cmd := .hover, label := "Ctrl-K Ctrl-I", gui := true },
   { key := .ctrl 'c', cmd := .toggleComment, label := "Ctrl-K Ctrl-C", scope := .editor },
-  { key := .ctrl 'u', cmd := .toggleComment, label := "Ctrl-K Ctrl-U", scope := .editor }]
+  { key := .ctrl 'u', cmd := .toggleComment, label := "Ctrl-K Ctrl-U", scope := .editor },
+  { key := .ctrl 'f', cmd := .findInFiles, label := "Ctrl-K Ctrl-F" }]  -- WP3-U5
 
 def _root_.Ideil.UI.Scope.allows : Scope → Focus → Bool
   | .any, _ => true

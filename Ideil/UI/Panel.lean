@@ -1,5 +1,6 @@
 import Ideil.UI.BuildPanel
 import Ideil.UI.Layout
+import Ideil.UI.Search
 
 /-!
 # Bottom panel with tabs (WP2-P4)
@@ -27,6 +28,8 @@ open Ideil.Core Ideil.Term
 inductive PanelTab | build | problems | references
   /-- WP3-T3: the integrated terminal (`Ideil/UI/Terminal.lean` draws its body). -/
   | terminal
+  /-- WP3-U5: project-wide search results (`Ideil/UI/Search.lean`). -/
+  | search
 deriving Repr, BEq, Inhabited
 
 /-- A row of the Problems tab. -/
@@ -54,6 +57,10 @@ structure PanelState where
   refSel : Nat := 0
   refScroll : Nat := 0
   refs : Array RefEntry := #[]
+  /-- WP3-U5: the Search tab's results and the find / replace in files state. -/
+  search : SearchState := {}
+  searchSel : Nat := 0
+  searchScroll : Nat := 0
 deriving Repr, Inhabited
 
 def severityWord : Severity → String
@@ -78,6 +85,10 @@ def setReferences (p : PanelState) (refs : Array (System.FilePath × Pos × Stri
   { p with tab := .references, refSel := 0, refScroll := 0,
            refs := refs.map fun (path, pos, text) => { path, pos, text } }
 
+/-- WP3-U5: a search was made (or the tab is shown): the header lists the Search tab. -/
+def searchUsed (p : PanelState) : Bool :=
+  p.tab == .search || !p.search.query.isEmpty
+
 /-- The header's tab labels with their column ranges (relative to the panel's x). -/
 def tabLabels (p : PanelState) (b : BuildPanel) (problems : Nat) :
     Array (PanelTab × String × Nat × Nat) := Id.run do
@@ -85,7 +96,9 @@ def tabLabels (p : PanelState) (b : BuildPanel) (problems : Nat) :
     (.build, if p.tab == .build && !b.data.summary.isEmpty then s!"Build: {b.data.summary}" else "Build"),
     (.problems, s!"Problems ({problems})"),
     (.references, "References"),
-    (.terminal, "Terminal")]  -- WP3-T3
+    (.terminal, "Terminal")] ++  -- WP3-T3
+    -- WP3-U5: the Search tab shows once a search was made
+    (if p.searchUsed then #[(.search, Search.label p.search)] else #[])
   let mut x := 1
   let mut out := #[]
   for (t, n) in names do
@@ -103,6 +116,7 @@ def listPos (p : PanelState) : Option (Nat × Nat) :=
   match p.tab with
   | .problems => some (p.probSel, p.probScroll)
   | .references => some (p.refSel, p.refScroll)
+  | .search => some (p.searchSel, p.searchScroll)  -- WP3-U5
   | .build | .terminal => none
 
 /-- Move the list tab's selection to `sel` (clamped to `n` rows), keeping it inside a body
@@ -115,11 +129,50 @@ def select (p : PanelState) (sel n body : Nat) : PanelState :=
   match p.tab with
   | .problems => { p with probSel := sel, probScroll := sc }
   | .references => { p with refSel := sel, refScroll := sc }
+  | .search => { p with searchSel := sel, searchScroll := sc }  -- WP3-U5
   | .build | .terminal => p
 
 end PanelState
 
 namespace Panel
+
+/-- WP3-U5: the Search tab's body: `Searching…`, a placeholder, or the hit rows with the match
+in the find bar's match colour. -/
+def drawSearch (scr : Screen) (p : PanelState) (rc : Rect) (th : Theme) : Screen := Id.run do
+  let mut scr := scr
+  let body := rc.h - 1
+  if body == 0 then return scr
+  let st := p.search
+  if st.running.isSome then
+    return scr.putStr (rc.y + 1) rc.x s!" Searching… ({st.query})" th.dim rc.w
+  if st.hits.isEmpty then
+    let msg := if st.query.isEmpty then " No search yet (Find in Files: Alt-Shift-F or Ctrl-K Ctrl-F)"
+      else s!" No results for {st.query}"
+    return scr.putStr (rc.y + 1) rc.x msg th.dim rc.w
+  let n := st.hits.size
+  let sel := p.searchSel
+  let sc := min p.searchScroll (n - min body n)
+  for i in [0:body] do
+    let k := sc + i
+    if h : k < n then
+      let (text, a, z) := Search.row st.root st.hits[k]
+      let y := rc.y + 1 + i
+      let st0 : Style := if k == sel then th.panelSel else {}
+      if k == sel then scr := scr.fill y rc.x rc.w { ch := ' ', style := st0 }
+      let w := rc.w - 1
+      scr := scr.putStr y (rc.x + 1) (ellipsize text w) st0 w
+      -- the match: the find bar's colour (cells before the cut only)
+      if k != sel then
+        for c in [a:z] do
+          if c + 1 < w then
+            let cell := scr.get y (rc.x + 1 + c)
+            scr := scr.set y (rc.x + 1 + c) { cell with style := { cell.style with bg := th.findMatchBg } }
+      else
+        for c in [a:z] do
+          if c + 1 < w then
+            let cell := scr.get y (rc.x + 1 + c)
+            scr := scr.set y (rc.x + 1 + c) { cell with style := { cell.style with bold := true, underline := true } }
+  return scr
 
 /-- Draw the panel into `rc` (header row, then the active tab's body). -/
 def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Problem) (rc : Rect)
@@ -141,6 +194,7 @@ def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Prob
     | .problems => "(Enter jumps, Esc hides)"
     | .references => "(Enter jumps, Esc hides)"
     | .terminal => "(F6 leaves, Alt-` hides)"  -- WP3-T3
+    | .search => "(Enter jumps, Esc hides)"  -- WP3-U5
   let kx := rc.x + tabsEnd + 2
   if kx < rc.x + rc.w then
     scr := scr.putStr rc.y kx keys hdr (rc.x + rc.w - kx)
@@ -149,6 +203,7 @@ def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Prob
   let body := rc.h - 1
   for i in [0:body] do
     scr := scr.fill (rc.y + 1 + i) rc.x rc.w Cell.blank
+  if p.tab == .search then return Panel.drawSearch scr p rc th  -- WP3-U5
   let (rows, styles) : Array String × Array Style := match p.tab with
     | .problems => (problems.map (·.row), problems.map fun q => { fg := (th.diag q.severity).fg })
     | _ => (p.refs.map (·.row), p.refs.map fun _ => {})

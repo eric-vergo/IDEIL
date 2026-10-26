@@ -106,6 +106,8 @@ KEYS.update({
 })
 # WP3-U2: Shift-F10 opens the context menu (xterm: CSI 21;2~)
 KEYS["<S-F10>"] = "\x1b[21;2~"
+# WP3-U5: Alt-Shift-F (find in files) is ESC F
+KEYS["<A-F>"] = "\x1bF"
 PASTE_START, PASTE_END = "\x1b[200~", "\x1b[201~"
 
 _TOKEN = re.compile(r"<[A-Za-z0-9\]-]+>")

@@ -11,6 +11,7 @@ import Ideil.Term.Vt
 import Ideil.Term.Encode
 import Ideil.Rt.Pty
 import Ideil.Project.ThemeFile
+import Ideil.Project.Search
 
 /-! Reducer, decoder and view unit tests. Run: `lake exe ideil-test`. -/
 
@@ -2337,6 +2338,126 @@ def run (r : IO.Ref Result) : IO Unit := do
 
 end TermT
 
+/-! WP3-U5: find / replace in files. -/
+namespace SearchT
+
+private def evs (s : State) (es : List Event) : State × Array Cmd :=
+  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
+private def k (c : Char) : Event := .key (.char c) {}
+private def enter : Event := .key .enter {}
+private def searchJobs (cs : Array Cmd) : Array Cmd := cs.filter fun | .io (.searchFiles ..) => true | _ => false
+private def replaceJobs (cs : Array Cmd) : Array Cmd := cs.filter fun | .io (.replaceInFiles ..) => true | _ => false
+private def doc (p : String) (t : String) : EditorDoc :=
+  { buf := Buffer.ofString t, doc := { path := p, existed := true } }
+
+def run (r : IO.Ref Result) : IO Unit := do
+  -- smart case (the find bar's rule)
+  let lines := #["Foo foo FOO", "  fooBar"]
+  check r "U5: inLines lower = any case" ((Search.inLines "/r/a" lines "foo").1.size == 4)
+  check r "U5: inLines upper = exact" ((Search.inLines "/r/a" lines "Foo").1.map (·.pos) == #[⟨0, 0⟩])
+  check r "U5: hit text is the line, len the query" ((Search.inLines "/r/a" lines "bar").1 == #[{ path := "/r/a", pos := ⟨1, 5⟩, len := 3, text := "  fooBar" }])
+  -- cap
+  let (hs, cut) := Search.inLines "/r/a" #["x x x x x"] "x" 3
+  check r "U5: cap 3 of 5 -> truncated" (hs.size == 3 && cut)
+  check r "U5: exactly the cap is not truncated" (!(Search.inLines "/r/a" #["x x x"] "x" 3).2)
+  -- merge: the open buffer's hits replace its file's disk hits
+  let disk := (Search.inLines "/r/a.lean" #["needle", "needle"] "needle").1 ++ (Search.inLines "/r/b.lean" #["a needle"] "needle").1
+  let (m, mc) := Search.merge disk #[("/r/a.lean", #["no", "x needle"])] "needle"
+  check r s!"U5: merge prefers buffers {repr m}" (!mc && m.size == 2 && m[0]!.path == "/r/a.lean" && m[0]!.pos == ⟨1, 2⟩ &&
+    m[0]!.text == "x needle" && m[1]!.path == "/r/b.lean")
+  check r "U5: merge caps" ((Search.merge disk #[] "needle" 2).2)
+  check r "U5: label" (Search.label { hits := #[default, default], truncated := true } == "Search (2+)" &&
+    Search.label { hits := #[default] } == "Search (1)" && Search.label { running := some 1 } == "Search")
+  check r "U5: row" ((Search.row "/r" { path := "/r/d/a.lean", pos := ⟨2, 4⟩, len := 3, text := "    foo bar" }) ==
+    ("d/a.lean:3:5  foo bar", 14, 17))
+  -- keys
+  check r "U5: ESC F (Alt-Shift-F)" (KeyMap.lookup .editor (.key (.char 'F') { alt := true }) == some .findInFiles)
+  check r "U5: GUI Ctrl-Shift-F" (KeyMap.lookup .editor (.key (.ctrl 'f') { ctrl := true, shift := true }) == some .findInFiles)
+  check r "U5: GUI Ctrl-Shift-H" (KeyMap.lookup .editor (.key (.ctrl 'h') { ctrl := true, shift := true }) == some .replaceInFiles)
+  check r "U5: Ctrl-F stays find" (KeyMap.lookup .editor (.key (.ctrl 'f') {}) == some .find)
+  check r "U5: chord Ctrl-K Ctrl-F" (KeyMap.lookupChord .editor (.key (.ctrl 'f') {}) == some .findInFiles)
+  -- the flow: two open docs in /r (b active), a disk file c
+  let s0 : State :=
+    { docs := #[doc "/r/a.lean" "x one\nx", doc "/r/b.lean" "two x"], active := 1, cols := 100, rows := 30, tree := { root := "/r", cwd := "/r" } }
+  let (s, c) := evs s0 [.key (.char 'F') { alt := true }]
+  check r "U5: Alt-Shift-F opens the query box" (match s.overlay with
+    | some (.quickPick q) => q.title == State.findInFilesPrompt | _ => false)
+  let (s, c1) := evs s [k 'x', enter]
+  check r s!"U5: Enter emits the search job, Search tab {repr c} {repr c1}" (searchJobs c1 == #[.io (.searchFiles 1 "/r" "x")] &&
+    s.panel.tab == .search && s.build.visible && s.search.running == some 1 && s.focus == .panel)
+  let scr := render s 100 30
+  check r "U5: Searching… while running" ((List.range 30).any fun i => (scr.rowText i).contains "Searching…")
+  -- a second search: the first answer is stale
+  let (s, c2) := evs s [.key (.char 'F') { alt := true }, enter]
+  check r "U5: second search id 2" (searchJobs c2 == #[.io (.searchFiles 2 "/r" "x")])
+  let diskHits := (Search.inLines "/r/a.lean" #["x on disk"] "x").1 ++ (Search.inLines "/r/c.lean" #["x c", "c x"] "x").1
+  let (sStale, _) := evs s [.app (.searchDone 1 diskHits false)]
+  check r "U5: stale id dropped" (sStale.search.hits.isEmpty && sStale.search.running == some 2)
+  let (s, _) := evs s [.app (.searchDone 2 diskHits false)]
+  check r s!"U5: merged: a from its buffer (2), b (1), c from disk (2) {repr s.search.hits}" (s.search.hits.size == 5 && s.search.running.isNone &&
+    (s.search.hits.filter fun h => h.path == ("/r/a.lean" : System.FilePath)).size == 2)
+  let scr := render s 100 30
+  check r "U5: tab label and a row" ((List.range 30).any (fun i => (scr.rowText i).contains "[Search (5)]") &&
+    (List.range 30).any fun i => (scr.rowText i).contains "a.lean:1:1  x one")
+  -- Down, Enter: jump to a.lean:2 (its tab), with a nav push
+  let (sJ, _) := evs s [.key .down {}, enter]
+  check r s!"U5: Enter jumps to a.lean:2:1 {sJ.active} {repr sJ.buf.cur}" (sJ.active == 0 && sJ.buf.cur == ⟨1, 0⟩ && sJ.focus == .editor &&
+    sJ.nav.back.size == 1)
+  -- a row of a file that is not open: the shell opens it
+  let (_, cO) := evs s [.key .down {}, .key .down {}, .key .down {}, enter]
+  check r s!"U5: Enter on c.lean opens it {repr cO}" (cO.contains (.openFile "/r/c.lean" false (some ⟨0, 0⟩)))
+  -- replace: prompt, confirm text, then edits (open docs) + a job (c.lean)
+  let (s, _) := evs s [.key (.ctrl 'h') { ctrl := true, shift := true }, k 'y', enter]
+  check r s!"U5: confirm prompt {s.message}" (match s.overlay with
+    | some (.quickPick q) => q.title == "Replace 5 matches in 3 files? (Enter confirms, Esc cancels)" | _ => false)
+  let undo0 := s.docs.map (·.undo.past.length)
+  let (s, cR) := evs s [enter]
+  check r s!"U5: buffers replaced {repr (s.docs.map (·.buf.lines))}" (s.docs[0]!.buf.lines == #["y one", "y"] && s.docs[1]!.buf.lines == #["two y"] && s.active == 1)
+  check r "U5: one undo step per doc" (s.docs.map (·.undo.past.length) == undo0.map (· + 1))
+  check r s!"U5: the disk job gets c.lean only {repr cR}" (match replaceJobs cR with
+    | #[.io (.replaceInFiles 3 es "y")] => es.size == 2 && es.all (·.path == "/r/c.lean") | _ => false)
+  let (sD, cD) := evs s [.app (.replacedOnDisk 9 1 2)]
+  check r "U5: stale replace answer dropped" (cD.isEmpty && sD.search.pendingReplace.isSome)
+  let (s, cD) := evs s [.app (.replacedOnDisk 3 1 2)]
+  check r s!"U5: message and a new search {s.message}" (s.message == "Replaced 5 matches in 3 files" && (searchJobs cD).size == 1)
+  -- Ctrl-Z reverts the active doc only; then the other one
+  let (s, _) := evs s [.key (.ctrl 'z') {}]
+  check r "U5: Ctrl-Z reverts b only" (s.docs[1]!.buf.lines == #["two x"] && s.docs[0]!.buf.lines == #["y one", "y"])
+  let (s, _) := evs s [.key (.char '1') { alt := true }, .key (.ctrl 'z') {}]
+  check r s!"U5: Ctrl-Z in a reverts a {repr s.docs[0]!.buf.lines}" (s.docs[0]!.buf.lines == #["x one", "x"])
+  -- the context menu of a Search row: Jump, Hide Panel
+  check r "U5: forPanel" ((ContextMenu.forPanel (some 0)).map (·.title) == #["Jump", "Hide Panel"])
+  -- disk: CRLF and the final newline survive; skip rules
+  let tmp := (← IO.getEnv "TMPDIR").getD "/tmp"
+  let root : System.FilePath := (tmp : System.FilePath) / s!"ideil-u5-{← Ideil.Rt.IO.monoNanos}"
+  Ideil.Rt.IO.mkdirAll (root / ".lake")
+  Ideil.Rt.IO.mkdirAll (root / "src")
+  Ideil.Rt.IO.writeFile (root / "crlf.lean") "a needle\r\nneedle b\r\n"
+  Ideil.Rt.IO.writeFile (root / "src" / "nonl.lean") "needle"
+  Ideil.Rt.IO.writeFile (root / ".lake" / "x.lean") "needle"
+  Ideil.Rt.IO.writeFile (root / "x.olean") "needle"
+  Ideil.Rt.IO.writeBytes (root / "bin.dat") (ByteArray.mk #[110, 101, 101, 100, 108, 101, 0, 1])
+  Ideil.Rt.IO.writeBytes (root / "bad.txt") (ByteArray.mk #[110, 101, 101, 100, 108, 101, 0xff])
+  Ideil.Rt.IO.writeFile (root / "big.txt") ("needle " ++ String.ofList (List.replicate 200 'z'))
+  let (hits, cut) ← Ideil.Project.Search.searchFiles root "needle" (maxBytes := 100)
+  check r s!"U5: skip .lake / hidden / binary / invalid / big {repr hits}" (!cut && hits.size == 3 &&
+    hits.all fun h => h.path == root / "crlf.lean" || h.path == root / "src/nonl.lean")
+  let (h2, cut2) ← Ideil.Project.Search.searchFiles root "needle" (cap := 2)
+  check r "U5: searchFiles cap" (h2.size == 2 && cut2)
+  let (_, stopped) ← Ideil.Project.Search.searchFiles root "needle" (live := pure false)
+  check r "U5: a dead search stops" (!stopped)
+  let (nf, nh) ← Ideil.Project.Search.replaceOnDisk hits "pin"
+  check r s!"U5: replaceOnDisk counts {nf} {nh}" (nf == 2 && nh == 3)
+  let crlf ← Ideil.Rt.IO.readFile (root / "crlf.lean")
+  let nonl ← Ideil.Rt.IO.readFile (root / "src" / "nonl.lean")
+  check r s!"U5: CRLF and final newline kept {repr crlf} {repr nonl}" (crlf == "a pin\r\npin b\r\n" && nonl == "pin")
+  -- a hit whose line changed since the search is skipped
+  let (nf2, _) ← Ideil.Project.Search.replaceOnDisk hits "pin"
+  check r "U5: changed lines skipped" (nf2 == 0)
+  try Ideil.Rt.IO.removeAll root catch _ => pure ()
+
+end SearchT
+
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   Ideil.Project.Config.disabled.set true  -- WP3-U9: never the user's ~/.config/ideil/config
@@ -2727,6 +2848,7 @@ def main : IO UInt32 := do
   let (tp, tf) ← ThemeTests.run
   r.modify fun x => { x with passed := x.passed + tp, failed := x.failed + tf }
   TermT.run r  -- WP3-T3
+  SearchT.run r  -- WP3-U5
 
   -- P3: highlighting and decorations
   let hr ← IO.mkRef ((0, 0) : Nat × Nat)

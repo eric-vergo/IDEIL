@@ -38,6 +38,8 @@ inductive Command where
   | infoviewWider | infoviewNarrower
   /-- WP3-U4: show / hide the error lens (palette only). -/
   | toggleErrorLens
+  /-- WP3-U5: project-wide search and replace (the panel's Search tab). -/
+  | findInFiles | replaceInFiles
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -59,7 +61,8 @@ def all : Array Command := #[
   colorTheme, saveTheme, resetThemeDark, themeLight, themeDark16, themeCustom,
   toggleTerminal, killTerminal,  -- WP3-T3
   infoviewWider, infoviewNarrower,  -- F-1
-  toggleErrorLens]  -- WP3-U4
+  toggleErrorLens,  -- WP3-U4
+  findInFiles, replaceInFiles]  -- WP3-U5
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -142,6 +145,8 @@ def title : Command → String
   | infoviewWider => "Infoview: Wider"
   | infoviewNarrower => "Infoview: Narrower"
   | toggleErrorLens => "View: Toggle Error Lens"  -- WP3-U4
+  | findInFiles => "Search: Find in Files…"  -- WP3-U5
+  | replaceInFiles => "Search: Replace in Files…"
 
 
 /-- The message of a command that has no implementation yet (later packages add them). -/

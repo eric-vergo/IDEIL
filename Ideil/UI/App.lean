@@ -7,6 +7,7 @@ import Ideil.Rt.Pty
 import Ideil.Project.Tree
 import Ideil.Project.ThemeFile
 import Ideil.Project.Config
+import Ideil.Project.Search
 
 /-!
 # Main loop
@@ -391,6 +392,19 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
       let (sh', r) ← closeTerminal sh
       sh := sh'
       if let some (i, code) := r then sh := pushEvent sh (.app (.ptyExited i code))
+  -- WP3-U5: find / replace in files on a job thread; a newer search stops the older one
+  | .io (.searchFiles id root q) =>
+    Ideil.Project.Search.latest.set id
+    let t ← IO.asTask (prio := .dedicated) do
+      let live : IO Bool := return (← Ideil.Project.Search.latest.get) == id
+      let (hits, cut) ← Ideil.Project.Search.searchFiles root q (live := live)
+      return Event.app (.searchDone id hits cut)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .io (.replaceInFiles id edits r) =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let (files, hits) ← Ideil.Project.Search.replaceOnDisk edits r
+      return Event.app (.replacedOnDisk id files hits)
+    sh := { sh with jobs := sh.jobs.push t }
   -- the other jobs' handlers arrive with the features that need them (rename)
 
   | .io _ => pure ()
