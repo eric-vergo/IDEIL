@@ -137,9 +137,9 @@ class _EngineUI:
         # after `exact hq` (end of line 4): proof done
         a.send_keys("<Down><Down><End>")
         a.wait_for(r"Ln 4, Col 13")
-        a.wait_for(r"│   No goals")
+        a.wait_for(r"│   (Goals accomplished ✓|No goals)")  # E2b: external has no `accomplished`
         self.assertNotIn("⊢ p", a.text())
-        # nothing at the cursor: the blank line 7 (line 5 still says `No goals`)
+        # nothing at the cursor: the blank line 7 (line 5 still says `Goals accomplished ✓`)
         a.send_keys("<Down><Down><Down><Home>")
         a.wait_for(r"Ln 7, Col 1 ")
         a.wait_for(r"No goals at cursor")
