@@ -81,6 +81,10 @@ def run (check : Check) : IO Unit := do
   let cmds := dec.map (KeyMap.lookup .editor ·)
   check "keys: Ctrl-symbols" (cmds == #[some .zoomIn, some .zoomIn, some .zoomOut, some .zoomReset,
     some .toggleComment, some .gotoDefinition, some .completion]) s!"{repr dec}"
+  -- WP3-T1: bit 27 (Cmd held) sets `Mods.cmd`; `ctrl` stays set so the key map is unchanged
+  let cmdDec := Keys.decodeEvents #[67 ||| Keys.ctrlBit ||| Keys.cmdBit, 67 ||| Keys.ctrlBit]
+  check "keys: Cmd bit" (cmdDec == #[.key (.ctrl 'c') { ctrl := true, cmd := true },
+    .key (.ctrl 'c') { ctrl := true, cmd := false }]) s!"{repr cmdDec}"
   -- 6. zoom changes the font and the grid; capped at 40 px; Ctrl-0 resets
   let zr ← Stub.new 60 12
   let zb := Stub.backend zr

@@ -7,6 +7,8 @@ import Ideil.Lang.Lex
 import Ideil.Edit.Abbrev
 import Ideil.Project.Tree
 import Ideil.Term.Vt
+import Ideil.Term.Encode
+import Ideil.Rt.Pty
 
 /-! Reducer, decoder and view unit tests. Run: `lake exe ideil-test`. -/
 
@@ -1760,6 +1762,160 @@ def run (r : IO.Ref Result) : IO Unit := do
 
 end ContextMenuTests
 
+/-! WP3-T1: the terminal key encoder (`Ideil.Term.Encode`), checked by round trips through the
+decoder. -/
+namespace EncodeT
+open Ideil.Term
+
+def dec (b : ByteArray) : Array Event := Input.decodeStringEv (String.fromUTF8! b)
+
+/-- `Encode.key k m` decodes back to exactly `.key k m`. -/
+def rt (k : Key) (m : Mods) (modes : TermModes := {}) : Bool :=
+  dec (Encode.key k m modes) == #[.key k m]
+
+def allMods : List Mods :=
+  [{}, { shift := true }, { alt := true }, { ctrl := true }, { shift := true, alt := true },
+   { shift := true, ctrl := true }, { alt := true, ctrl := true },
+   { shift := true, alt := true, ctrl := true }]
+
+def run (r : IO.Ref Result) : IO Unit := do
+  -- keys with a CSI form carry every modifier
+  let csiKeys : List Key := [.up, .down, .left, .right, .home, .endKey, .delete, .insert, .pageUp,
+    .pageDown] ++ (List.range 12).map (fun i => Key.fn (i + 1))
+  let bad := csiKeys.flatMap fun k => allMods.filterMap fun m => if rt k m then none else some (k, m)
+  check r s!"encode CSI keys x mods round trip {repr (bad.take 3)}" bad.isEmpty
+  -- characters (plain; Alt as an ESC prefix for ASCII)
+  check r "encode chars" (['a', 'Z', '1', '~', 'é', '∀', '𝔽'].all (fun c => rt (.char c) {}) &&
+    ['a', 'Z', '1', '~'].all (fun c => rt (.char c) { alt := true }))
+  -- control keys; the decoder never sets `ctrl` on `.ctrl c` (lossy: compare without it)
+  -- (Ctrl-H/I/J/M are Backspace/Tab/Enter in the decoder)
+  let ctrls := "abcdefgklnopqrstuvwxyz".toList ++ [' ', '\\', ']', '^', '/']
+  check r "encode ctrl keys" (ctrls.all fun c => rt (.ctrl c) {} &&
+    dec (Encode.key (.ctrl c) { ctrl := true }) == #[.key (.ctrl c) {}])
+  check r "encode ctrl bytes" (Encode.key (.ctrl '[') {} == ⟨#[0x1b]⟩ &&
+    Encode.key (.ctrl '_') {} == ⟨#[0x1f]⟩ && Encode.key (.char 'c') { ctrl := true } == ⟨#[3]⟩ &&
+    Encode.key (.ctrl 'a') { alt := true } == ⟨#[0x1b, 1]⟩)
+  check r "encode enter tab backspace esc" (rt .enter {} && rt .enter { alt := true } && rt .tab {} &&
+    rt .tab { shift := true } && rt .backspace {} && rt .backspace { alt := true } && rt .esc {} &&
+    Encode.key .tab { shift := true } == "\x1b[Z".toUTF8)
+  -- lossy: Ctrl-Backspace is 0x08 (decodes as plain Backspace); Ctrl+Home/End as `.home {ctrl}`
+  check r "encode ctrl-backspace" (Encode.key .backspace { ctrl := true } == ⟨#[8]⟩ &&
+    dec (Encode.key .backspace { ctrl := true }) == #[.key .backspace {}])
+  check r "encode ctrlHome/End" (Encode.key .ctrlHome {} == "\x1b[1;5H".toUTF8 &&
+    ((dec (Encode.key .ctrlHome {})).map Event.toKey?) == #[some .ctrlHome] &&
+    ((dec (Encode.key .ctrlEnd {})).map Event.toKey?) == #[some .ctrlEnd])
+  check r "encode F keys" (Encode.key (.fn 1) {} == "\x1bOP".toUTF8 &&
+    Encode.key (.fn 4) { shift := true } == "\x1b[1;2S".toUTF8 &&
+    Encode.key (.fn 5) {} == "\x1b[15~".toUTF8 && Encode.key (.fn 12) { ctrl := true } == "\x1b[24;5~".toUTF8 &&
+    Encode.key (.fn 13) {} == .empty && Encode.key (.fn 0) {} == .empty)
+  check r "encode modParam" (Encode.modParam {} == 1 && Encode.modParam { shift := true, ctrl := true } == 6 &&
+    Encode.modParam { shift := true, alt := true, ctrl := true, cmd := true } == 8)
+  -- DECCKM: unmodified cursor keys are SS3 (decoded by `ss3Key`); modified ones stay CSI
+  let ac : TermModes := { appCursor := true }
+  check r "encode appCursor" ([Key.up, .down, .left, .right, .home, .endKey].all (rt · {} ac) &&
+    Encode.key .up {} ac == "\x1bOA".toUTF8 && Encode.key .up { shift := true } ac == "\x1b[1;2A".toUTF8 &&
+    Encode.key .up {} == "\x1b[A".toUTF8)
+  -- paste: bracketed round trips through the decoder's end-marker search; plain `\n` → `\r`
+  let bp : TermModes := { bracketedPaste := true }
+  check r "encode bracketed paste" (rt (.paste "a\nb ∀") {} bp && rt (.paste "") {} bp &&
+    dec (Encode.paste "x\x1b[201~y" bp) == #[.key (.paste "xy")])
+  check r "encode plain paste" (Encode.paste "a\nb\r\nc" {} == "a\rb\rc".toUTF8 &&
+    Encode.key (.paste "q\n") {} == "q\r".toUTF8)
+  check r "encode unknown" (Encode.key .unknown {} == .empty && Encode.key (.ctrl '!') {} == .empty)
+  check r "decode insert, ctrl-\\ ctrl-^" (dec "\x1b[2~\x1c\x1e".toUTF8 ==
+    #[.key .insert, .key (.ctrl '\\'), .key (.ctrl '^')])
+
+end EncodeT
+
+/-! WP3-T1: `Ideil.Rt.Pty` against real programs. Every spawned child is closed (and reaped). -/
+namespace PtyT
+open Ideil.Rt Ideil.Rt.IO
+
+/-- Read until `done acc`, EOF, or `ms` elapse; returns the text and whether EOF was seen. -/
+partial def collect (p : Pty) (ms : Nat) (done : String → Bool := fun _ => false) :
+    IO (String × Bool) := do
+  let deadline := (← monoMs) + ms
+  let rec go (acc : ByteArray) : IO (String × Bool) := do
+    let s := decodeLossy acc
+    if done s then return (s, false)
+    if (← monoMs) ≥ deadline then return (s, false)
+    p.flush
+    discard <| poll #[(p.master, .input)] 20
+    match ← p.readAvailable with
+    | none => return (s, true)
+    | some b => go (acc ++ b)
+  go .empty
+
+partial def waitExit (p : Pty) (ms : Nat) : IO (Option UInt32) := do
+  let deadline := (← monoMs) + ms
+  let rec go : IO (Option UInt32) := do
+    if let some s ← p.tryWait then return some s
+    if (← monoMs) ≥ deadline then return none
+    IO.sleep 5; go
+  go
+
+def withPty (prog : String) (args : Array String) (cols rows : Nat) (k : Pty → IO Unit) : IO Unit := do
+  let p ← Pty.spawn prog args (← environ) "" cols rows
+  try k p finally discard <| p.close 100
+
+def run (r : IO.Ref Result) : IO Unit := do
+  check r "pty resolveProgram" ((← Pty.resolveProgram "sh") == some "/bin/sh" &&
+    (← Pty.resolveProgram "/bin/cat") == some "/bin/cat" &&
+    (← Pty.resolveProgram "no-such-program-ideil") == none)
+  -- /bin/echo: output with the tty's ONLCR, then EOF, then exit 0
+  withPty "/bin/echo" #["hi"] 80 24 fun p => do
+    let (out, eof) ← collect p 3000
+    let st ← waitExit p 2000
+    IO.println s!"pty echo: {repr out} eof={eof} exit={st}"
+    check r "pty echo hi" (out == "hi\r\n" && eof && st == some 0)
+  -- window size, echo through the line discipline, close reaps
+  let p ← Pty.spawn "/bin/sh" #["-c", "stty size; cat"] (← environ) "" 80 25
+  try
+    let (out, _) ← collect p 3000 (·.contains '\n')
+    p.write "abc\n".toUTF8
+    let (out2, _) ← collect p 3000 fun s => (s.splitOn "abc").length ≥ 3
+    IO.println s!"pty stty: {repr out} then {repr out2}"
+    check r "pty stty size 25 80" (out == "25 80\r\n")
+    check r "pty write echoes" ((out2.splitOn "abc\r\n").length ≥ 3)
+    let p' ← p.resize 100 30
+    check r "pty resize" (p'.cols == 100 && p'.rows == 30)
+  finally
+    let code ← p.close 100
+    let st ← p.tryWait
+    IO.println s!"pty close: {code}"
+    check r "pty close reaps" (st == some code)
+  -- poll with no fds waits the timeout
+  let t0 ← monoMs
+  let rdy ← poll #[] 10
+  let t1 ← monoMs
+  check r "poll #[] 10 ms" (rdy.isEmpty && t1 - t0 ≥ 10)
+  -- a 200 KB write never blocks; the queue drains as `cat` reads
+  withPty "/bin/cat" #[] 80 24 fun p => do
+    let line := String.ofList (List.replicate 99 'x') ++ "\n"
+    let big := (String.join (List.replicate 2000 line)).toUTF8
+    let t0 ← monoMs
+    p.write big
+    let t1 ← monoMs
+    let q0 ← p.pending
+    let deadline := t1 + 20000
+    let mut got := 0
+    let mut lastData := t1
+    repeat
+      p.flush
+      match ← p.readAvailable with
+      | some b => if b.size > 0 then got := got + b.size; lastData ← monoMs
+      | none => break
+      let now ← monoMs
+      -- done once the queue is empty and the echo/output has gone quiet
+      if (← p.pending) == 0 && now ≥ lastData + 300 then break
+      if now ≥ deadline then break
+      discard <| poll #[(p.master, .input)] 5
+    let q1 ← p.pending
+    IO.println s!"pty 200 KB write: returned in {t1 - t0} ms with {q0} pending; drained to {q1}, read {got} bytes in {(← monoMs) - t1} ms"
+    check r "pty big write does not block" (t1 - t0 < 1000 && q0 > 0 && q1 == 0 && got > big.size)
+
+end PtyT
+
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   let s0 : State := {}
@@ -2143,12 +2299,16 @@ def main : IO UInt32 := do
   f1bTests r  -- F1b
   e1bTests r  -- E1b
   VtT.run r  -- WP3-T2
+  EncodeT.run r  -- WP3-T1
 
   -- P3: highlighting and decorations
   let hr ← IO.mkRef ((0, 0) : Nat × Nat)
   HighlightTests.run hr
   let (hp, hf) ← hr.get
   r.modify fun x => { x with passed := x.passed + hp, failed := x.failed + hf }
+  -- WP3-T1, last: fork()ing children leaves the parent's pages copy-on-write for a while, which
+  -- slowed the 50k-line first-frame timing above by ~15 ms
+  PtyT.run r
   let res ← r.get
   IO.println s!"unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1
