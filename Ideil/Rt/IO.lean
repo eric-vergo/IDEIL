@@ -412,4 +412,21 @@ def run (a : SpawnArgs) (timeoutMs? : Option Nat := none) (pollMs : Nat := 10) :
   let err := match ← IO.wait errT with | .ok s => s | .error _ => ""
   return some { exitCode := code, stdout := out, stderr := err }
 
+/-- F (QA6-509): the descendants of process `pid` (`pgrep -P`, children before their own
+children, at most `depth` levels); empty when `pgrep` is missing or fails. -/
+partial def descendants (pid : Nat) (depth : Nat := 6) : IO (Array Nat) := do
+  if depth == 0 then return #[]
+  let o? ← try run { cmd := "pgrep", args := #["-P", toString pid] } (some 2000) catch _ => pure none
+  let some o := o? | return #[]
+  let kids := ((o.stdout.splitOn "\n").filterMap (·.trimAscii.toString.toNat?)).toArray
+  let mut out := kids
+  for k in kids do out := out ++ (← descendants k (depth - 1))
+  return out
+
+/-- F (QA6-509): SIGKILL each of `pids` (collected with `descendants` before a shutdown, so the
+grandchildren a worker leaves behind, `lake` / `git`, are found while still ours). -/
+def killAll (pids : Array Nat) : IO Unit := do
+  for p in pids do
+    try discard <| sysKill p.toUInt64 9 catch _ => pure ()
+
 end Ideil.Rt.IO

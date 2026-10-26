@@ -140,6 +140,18 @@ def run (check : Check) : IO Unit := do
   let g := { State.ofDoc (docAt "/w/a.lean" "def a := 1") 120 40 with isGui := true }
   check "GUI status bar: one cell of padding (QA6-513)" ((statusText g).startsWith " IDEIL" &&
     (statusText { g with isGui := false }).startsWith "IDEIL") (statusText g)
+  -- QA6-509: the quit finds the app's descendants (grandchildren too) and kills them
+  let sh ← Ideil.Rt.IO.spawn { cmd := "sh", args := #["-c", "sleep 30 & wait"], stdout := .null, stderr := .null }
+  IO.sleep 300
+  let ds ← Ideil.Rt.IO.descendants (← IO.Process.getPID).toNat
+  let grand ← Ideil.Rt.IO.descendants sh.pid.toNat
+  check "descendants: the child and its child are found (QA6-509)"
+    (ds.contains sh.pid.toNat && grand.size == 1 && grand.all ds.contains) s!"{ds} {grand}"
+  Ideil.Rt.IO.killAll (grand ++ #[sh.pid.toNat])
+  IO.sleep 200
+  let after ← Ideil.Rt.IO.descendants sh.pid.toNat
+  discard <| sh.wait
+  check "killAll: no child left (QA6-509)" after.isEmpty s!"{after}"
   -- QA6-111: the GUI key reference has the rounded outline, no `+--+` frame
   let gh := { g with mode := .help }
   let hr := helpRect gh.cols gh.rows true
