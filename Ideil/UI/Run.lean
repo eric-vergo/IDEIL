@@ -10,6 +10,7 @@ import Ideil.UI.RunTerminal
 import Ideil.UI.RunBounds
 import Ideil.UI.RunSearch
 import Ideil.UI.RunGit
+import Ideil.UI.RunDiff
 
 /-!
 # `Command.run` (WP2-P1)
@@ -43,6 +44,7 @@ def handlers : List CommandHandler := [
   RunTheme.handle,  -- WP3-U10a: Color Theme…, Save Theme, presets
   RunTerminal.handle,  -- WP3-T3: toggle / kill the terminal panel's shell
   RunSearch.handle,  -- WP3-U5: find / replace in files
+  RunDiff.handle,  -- WP3-U7: diff with HEAD / another file, Comparator audit
   RunCore.handle]
 
 /-- Run command `c`. -/

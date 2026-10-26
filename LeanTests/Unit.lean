@@ -2587,6 +2587,163 @@ def run (r : IO.Ref Result) : IO Unit := do
 
 end GitT
 
+/-! WP3-U7: the line diff, diff tabs, Compare…, Git: Diff with HEAD, the Comparator audit. -/
+namespace DiffT
+
+open Ideil.Edit in
+def kinds (rows : Array DiffRow) : List String :=
+  rows.toList.map fun r => match r.kind with
+    | .equal => "=" | .added => "+" | .removed => "-" | .changed => "~"
+
+def decl (name kind : String) (line : Nat) (ty : String) (sorry_ : Bool := false)
+    (axioms : Array String := #[]) : UIAuditDecl :=
+  { name, kind, line, typeText := ty, hasSorry := sorry_, axioms }
+
+def chal : Array UIAuditDecl := #[decl "double" "definition" 2 "Nat → Nat",
+  decl "double_eq" "theorem" 4 "∀ (n : Nat), double n = 2 * n" true #["sorryAx"],
+  decl "double_even" "theorem" 6 "∀ (n : Nat), double n % 2 = 0" true #["sorryAx"]]
+
+def solOk : Array UIAuditDecl := #[decl "double" "definition" 3 "Nat → Nat",
+  decl "double_eq" "theorem" 5 "∀ (n : Nat), double n = 2 * n" false #["Quot.sound", "propext"],
+  decl "double_even" "theorem" 8 "∀ (n : Nat), double n % 2 = 0" false #["Quot.sound", "propext"]]
+
+open Ideil.Edit in
+def run (r : IO.Ref Result) : IO Unit := do
+  -- diffLines: empty sides, identical, all changed, an insertion, changed pairing, the cap
+  check r "U7: diff of two empty files" ((Diff.diffLines #[] #[]).isEmpty)
+  check r "U7: empty left = all added" (kinds (Diff.diffLines #[] #["a", "b"]) == ["+", "+"])
+  check r "U7: empty right = all removed" (kinds (Diff.diffLines #["a", "b"] #[]) == ["-", "-"])
+  check r "U7: identical" (kinds (Diff.diffLines #["a", "b", "c"] #["a", "b", "c"]) == ["=", "=", "="])
+  check r "U7: all changed" (Diff.diffLines #["a", "b"] #["x", "y"] ==
+    #[⟨some 0, some 0, .changed⟩, ⟨some 1, some 1, .changed⟩])
+  let ins := Diff.diffLines #["a", "b", "c"] #["a", "x", "b", "c", "d"]
+  check r s!"U7: insertions {kinds ins}" (kinds ins == ["=", "+", "=", "=", "+"] &&
+    ins[1]! == ⟨none, some 1, .added⟩ && ins[2]! == ⟨some 1, some 2, .equal⟩)
+  let ch := Diff.diffLines #["a", "b", "c", "d"] #["a", "B", "c", "e", "f"]
+  check r s!"U7: removed+added pair into changed {kinds ch}" (kinds ch == ["=", "~", "=", "~", "+"] &&
+    ch[1]! == ⟨some 1, some 1, .changed⟩ && ch[3]! == ⟨some 3, some 3, .changed⟩ && ch[4]! == ⟨none, some 4, .added⟩)
+  let rem := Diff.diffLines #["a", "x", "y", "b"] #["a", "z", "b"]
+  check r s!"U7: two removed one added {kinds rem}" (kinds rem == ["=", "~", "-", "="])
+  let big := Diff.diffWith #["a", "p", "q", "r", "z"] #["a", "q", "r", "s", "t", "z"] (cap := 4)
+  check r s!"U7: over the cap: positional + truncated {kinds big.rows}" (big.truncated &&
+    kinds big.rows == ["=", "~", "~", "~", "+", "="])
+  check r "U7: under the cap: not truncated" (!(Diff.diffWith #["a", "p"] #["a", "q"]).truncated)
+  check r s!"U7: hunks {repr (Diff.hunks ch)}" (Diff.hunks ch == #[⟨1, 2⟩, ⟨3, 5⟩] && Diff.hunks #[] == #[])
+  -- a diff tab: read-only, the buffer holds the right lines, side by side, Esc closes it
+  let a : EditorDoc := docOf "/r/a.lean" "def a := 1\ndef b := 2\ndef c := 3"
+  let s0 := State.ofDoc a 80 24
+  let (s1, c1) := s0.openDiffDoc (DiffData.make "HEAD" "a.lean" #["def a := 1", "def b := 0", "def c := 3"] a.buf.lines)
+    (State.diffDocPath "/r/a.lean" "HEAD") "a.lean ⇄ HEAD"
+  check r s!"U7: diff tab opened {s1.cur.tabLabel}" (s1.docs.size == 2 && s1.active == 1 && s1.readOnly &&
+    s1.cur.kind.isDiff && c1 == #[.docSwitched] && s1.cur.tabLabel == " a.lean ⇄ HEAD " &&
+    s1.buf.lines == #["def a := 1", "def b := 2", "def c := 3"])
+  let (s1e, _) := s1.updateKey (.char 'x')
+  check r "U7: a diff tab refuses edits" (s1e.buf.lines == s1.buf.lines && !s1e.dirty)
+  let (s1d, _) := s1.updateKey .down
+  check r "U7: Down moves the cursor (Ln 2)" (s1d.buf.cur.line == 1)
+  let f := render s1 80 24
+  let l := layout s1
+  let y := l.text.y + 1
+  let lw := l.text.w / 2
+  check r s!"U7: drawDiffRow: removed left on diffRemovedBg, │, added right on diffAddedBg: {f.rowText y}"
+    ((f.get y l.text.x).style.bg == s1.theme.diffRemovedBg && (f.get y (l.text.x + lw)).ch == '│' &&
+     (f.get y (l.text.x + lw + 1)).style.bg == s1.theme.diffAddedBg &&
+     (f.get (y - 1) l.text.x).style.bg != s1.theme.diffRemovedBg &&
+     ((f.rowText y).splitOn "def b := 0").length == 2 && ((f.rowText y).splitOn "def b := 2").length == 2)
+  check r s!"U7: the gutter shows the right-hand number and ~: {f.rowText y}"
+    ((f.get y (l.gutter.x + l.gutter.w - 1)).ch == '~' && (f.get y (l.gutter.x + l.gutter.w - 3)).ch == '2')
+  let (s2, c2) := s1.updateKey .esc
+  check r "U7: Esc closes a diff tab without a prompt" (s2.docs.size == 1 && s2.mode == .normal &&
+    !s2.cur.kind.isDiff && c2.contains .docSwitched)
+  -- Git: Diff with HEAD: the HEAD text arrives as `gitShown`
+  let sg := { s0 with git := { enabled := true, root? := some "/r" } }
+  let (sg1, cg1) := Command.gitDiffHead.run sg
+  check r "U7: gitDiffHead asks for HEAD" (cg1 == #[.io (.gitShow "/r" "/r/a.lean")])
+  let (sg2, _) := sg1.update (.app (.gitShown "/r/a.lean" (some "def a := 1\ndef b := 0\ndef c := 3\n")))
+  check r s!"U7: gitShown opens the diff {sg2.cur.tabName}" (sg2.cur.kind.isDiff && sg2.cur.tabName == "a.lean ⇄ HEAD" &&
+    ((sg2.cur.kind.diff?.map (·.changedRows)).getD 0) == 1)
+  let (sg3, _) := sg1.update (.app (.gitShown "/r/a.lean" none))
+  check r "U7: no HEAD version" (sg3.message == "No HEAD version of this file" && sg3.docs.size == 1)
+  let (sg4, _) := Command.gitDiffHead.run s0
+  check r s!"U7: not in git: {sg4.message}" (sg4.message.startsWith "Git is off" || sg4.message == "Not in a git repository")
+  -- Compare: Active File with…: quick open, a scanned file is read, then the diff
+  let sc := { s0 with tree := FileTree.ofRoot "/r" "/r", scan := some #["a.lean", "b.lean"] }
+  let (sc1, _) := Command.compareWith.run sc
+  check r "U7: compareWith opens quick open" (sc1.compareFrom? == some "/r/a.lean" &&
+    (match sc1.overlay with | some (.quickPick q) => q.titleOverride?.isSome | _ => false))
+  let (sc2, _) := (sc1.updateKey (.char 'b')).1.updateKey (.char '.') |>.1 |>.updateKey .enter
+  let sc2' := sc2
+  let (sc3, _) := sc2'.update (.app (.fileRead "/r/b.lean" (some "def a := 1\ndef b := 5\n")))
+  check r s!"U7: compare reads the picked file, then diffs {sc3.cur.tabName}" (sc3.cur.tabName == "a.lean ⇄ b.lean" &&
+    sc3.compareFrom? == none && sc3.cur.kind.isDiff)
+  let (sc4, _) := sc1.updateKey .esc
+  check r "U7: Esc in the compare pick clears it" (sc4.compareFrom? == none && sc4.overlay.isNone)
+  -- Comparator verdicts on hand-built data
+  let ok := Comparator.compare chal solOk "/p/Solution.lean"
+  check r s!"U7: audit match: {ok.verdict}" (ok.ok &&
+    ok.verdict == "✓ Solution matches: 3 declarations, 0 sorry, axioms of double_even: Quot.sound, propext" &&
+    ok.rows.size == 4 && ok.rows.all (·.ok) && ok.rows[1]!.pos == some ⟨3, 0⟩)
+  let tyBad := solOk.set! 1 (decl "double_eq" "theorem" 5 "∀ (n : Nat), double n = n + n")
+  let tb := Comparator.compare chal tyBad
+  check r s!"U7: audit type mismatch: {tb.verdict}" (!tb.ok && tb.verdict == "✗ Solution differs: type mismatch: double_eq" &&
+    ((tb.rows[2]!.text.splitOn "✗ type differs").length == 2))
+  let miss := Comparator.compare chal (solOk.extract 0 2)
+  check r s!"U7: audit missing: {miss.verdict}" (!miss.ok && miss.verdict == "✗ Solution differs: missing: double_even")
+  let ren := Comparator.compare chal ((solOk.extract 0 2).push (decl "double_even'" "theorem" 8 "∀ (n : Nat), double n % 2 = 0"))
+  check r s!"U7: audit renamed: {ren.verdict}" (ren.verdict == "✗ Solution differs: missing: double_even (renamed to double_even'?)")
+  let ax := Comparator.compare chal (solOk.set! 2 (decl "double_even" "theorem" 8 "∀ (n : Nat), double n % 2 = 0" false #["propext", "myAxiom"]))
+  check r s!"U7: audit extra axiom: {ax.verdict}" (ax.verdict == "✗ Solution differs: extra axioms: myAxiom (in double_even)")
+  let so := Comparator.compare chal (solOk.set! 2 (decl "double_even" "theorem" 8 "∀ (n : Nat), double n % 2 = 0" true #["sorryAx"]))
+  check r s!"U7: audit sorry: {so.verdict}" (so.verdict == "✗ Solution differs: 1 sorry (double_even)" &&
+    ((so.rows[3]!.text.splitOn "✗ uses sorry").length == 2))
+  let hl := Comparator.compare chal (solOk.push (decl "helper" "theorem" 9 "True" true #["sorryAx"]))
+  check r s!"U7: audit helper with sorry: {hl.verdict}" (hl.verdict == "✗ Solution differs: 1 sorry (helper)")
+  check r "U7: instance names are matched without the file URI"
+    (Comparator.key "«instFoo_external:file:///a/Challenge.lean»" == Comparator.key "«instFoo_external:file:///a/Solution.lean»")
+  -- the audit flow: both tabs asked in turn, the Audit tab and the diff at the end
+  let ch : EditorDoc := docOf "/p/Challenge.lean" "def double (n : Nat) : Nat := n + n\n"
+  let sl : EditorDoc := docOf "/p/Solution.lean" "def double (n : Nat) : Nat := n + n\n-- proof\n"
+  let sa : State := { (State.ofDoc ch 100 30) with docs := #[ch, sl], active := 1, engineLabel := "embedded ✓" }
+  let (sa1, _) := Command.comparatorAudit.run sa
+  let (sa2, ca2) := sa1.update (.tick 1)
+  check r "U7: audit switches to the Challenge and asks" (sa2.active == 0 && ca2.contains .docSwitched &&
+    (sa2.navReq?.map (·.kind)) == some .audit)
+  let id1 := sa2.navReqId
+  let sa3 := sa2.applyEngineUpdate { path := some "/p/Challenge.lean", audit := some (id1, chal) }
+  let (sa4, _) := sa3.update (.tick 2)
+  let (sa5, _) := sa4.update (.tick 3)
+  check r "U7: then the Solution" (sa5.active == 1 && sa5.navReqId != id1 && sa5.auditCache.size == 1)
+  let sa6 := sa5.applyEngineUpdate { path := some "/p/Solution.lean", audit := some (sa5.navReqId, solOk) }
+  let (sa7, _) := sa6.update (.tick 4)
+  let (sa8, _) := sa7.update (.tick 5)
+  check r s!"U7: verdict in the Audit tab, diff opened: {sa8.message}" (sa8.comparator?.isNone &&
+    sa8.panel.tab == .audit && sa8.panel.auditRows.size == 4 && sa8.message.startsWith "✓ Solution matches" &&
+    sa8.cur.tabName == "Challenge.lean ⇄ Solution.lean" && sa8.build.visible)
+  let (sa9, c9) := { sa8 with focus := .panel, panel := sa8.panel.select 3 4 5 }.updateKey .enter
+  check r s!"U7: Enter on a row jumps into the Solution {sa9.doc.path} {repr c9}" (sa9.doc.path == "/p/Solution.lean")
+  -- a second audit with unchanged texts uses the cache (no engine request)
+  let (sb1, _) := Command.comparatorAudit.run { sa8 with active := 1 }
+  let (sb2, _) := sb1.update (.tick 6)
+  check r "U7: cached answers finish at once" (sb2.comparator?.isNone && sb2.message.startsWith "✓")
+  -- the external engine: the message, and the diff still opens
+  let (se1, _) := Command.comparatorAudit.run { sa with engineLabel := "external ✓" }
+  let (se2, _) := se1.update (.tick 1)
+  check r s!"U7: external engine message: {se2.message}" (se2.message == Comparator.needsEngine &&
+    se2.cur.kind.isDiff && se2.comparator?.isNone)
+  -- the pair: the active file's sibling, else the scan
+  let sp0 := State.ofDoc (docOf "/w/x.lean" "") 80 24
+  let sp := { sp0 with tree := FileTree.ofRoot "/w" "/w", scan := some #["x.lean", "C/Challenge.lean", "C/Solution.lean"] }
+  check r s!"U7: pair from the scan {repr sp.comparatorPair?}"
+    (sp.comparatorPair?.map (fun (a, b) => (a.toString, b.toString)) == some ("/w/C/Challenge.lean", "/w/C/Solution.lean"))
+  check r "U7: pair from the active file" (((State.ofDoc (docOf "/q/Solution.lean" "") 80 24).comparatorPair?.map
+    fun (a, b) => (a.toString, b.toString)) == some ("/q/Challenge.lean", "/q/Solution.lean"))
+  check r "U7: palette titles" (Command.gitDiffHead.title == "Git: Diff with HEAD" &&
+    Command.all.contains .comparatorAudit && Command.all.contains .compareWith)
+  check r "U7: theme diff colours" (Theme.dark16.diffAddedBg == Color.green && Theme.dark16.diffRemovedBg == Color.red &&
+    (Theme.ofSpec .dark16 {}).diffRemovedBg == Color.red && (Theme.ofSpec .darkPlus {}).diffAddedBg == Theme.dark.diffAddedBg)
+
+end DiffT
+
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   Ideil.Project.Config.disabled.set true  -- WP3-U9: never the user's ~/.config/ideil/config
@@ -2979,6 +3136,7 @@ def main : IO UInt32 := do
   TermT.run r  -- WP3-T3
   SearchT.run r  -- WP3-U5
   GitT.run r  -- WP3-U6
+  DiffT.run r  -- WP3-U7
 
   -- P3: highlighting and decorations
   let hr ← IO.mkRef ((0, 0) : Nat × Nat)

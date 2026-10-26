@@ -1,6 +1,7 @@
 import Ideil.UI.BuildPanel
 import Ideil.UI.Layout
 import Ideil.UI.Search
+import Ideil.UI.Diff
 
 /-!
 # Bottom panel with tabs (WP2-P4)
@@ -30,6 +31,8 @@ inductive PanelTab | build | problems | references
   | terminal
   /-- WP3-U5: project-wide search results (`Ideil/UI/Search.lean`). -/
   | search
+  /-- WP3-U7: the Comparator audit's verdict and per-declaration rows. -/
+  | audit
 deriving Repr, BEq, Inhabited
 
 /-- A row of the Problems tab. -/
@@ -61,6 +64,10 @@ structure PanelState where
   search : SearchState := {}
   searchSel : Nat := 0
   searchScroll : Nat := 0
+  /-- WP3-U7: the Comparator audit rows (verdict first). -/
+  auditRows : Array AuditRow := #[]
+  auditSel : Nat := 0
+  auditScroll : Nat := 0
 deriving Repr, Inhabited
 
 def severityWord : Severity → String
@@ -85,6 +92,16 @@ def setReferences (p : PanelState) (refs : Array (System.FilePath × Pos × Stri
   { p with tab := .references, refSel := 0, refScroll := 0,
            refs := refs.map fun (path, pos, text) => { path, pos, text } }
 
+/-- WP3-U7: show a list in a list tab (the Audit tab; a generalisation of `setReferences`). -/
+def setList (p : PanelState) (t : PanelTab) (rows : Array AuditRow) : PanelState :=
+  match t with
+  | .audit => { p with tab := .audit, auditRows := rows, auditSel := 0, auditScroll := 0 }
+  | .references => p.setReferences (rows.map fun r => (r.path, r.pos.getD ⟨0, 0⟩, r.text))
+  | _ => p
+
+/-- WP3-U7: an audit was made (or the tab is shown): the header lists the Audit tab. -/
+def auditUsed (p : PanelState) : Bool := p.tab == .audit || !p.auditRows.isEmpty
+
 /-- WP3-U5: a search was made (or the tab is shown): the header lists the Search tab. -/
 def searchUsed (p : PanelState) : Bool :=
   p.tab == .search || !p.search.query.isEmpty
@@ -98,7 +115,8 @@ def tabLabels (p : PanelState) (b : BuildPanel) (problems : Nat) :
     (.references, "References"),
     (.terminal, "Terminal")] ++  -- WP3-T3
     -- WP3-U5: the Search tab shows once a search was made
-    (if p.searchUsed then #[(.search, Search.label p.search)] else #[])
+    (if p.searchUsed then #[(.search, Search.label p.search)] else #[]) ++
+    (if p.auditUsed then #[(.audit, "Audit")] else #[])  -- WP3-U7
   let mut x := 1
   let mut out := #[]
   for (t, n) in names do
@@ -117,6 +135,7 @@ def listPos (p : PanelState) : Option (Nat × Nat) :=
   | .problems => some (p.probSel, p.probScroll)
   | .references => some (p.refSel, p.refScroll)
   | .search => some (p.searchSel, p.searchScroll)  -- WP3-U5
+  | .audit => some (p.auditSel, p.auditScroll)  -- WP3-U7
   | .build | .terminal => none
 
 /-- Move the list tab's selection to `sel` (clamped to `n` rows), keeping it inside a body
@@ -130,6 +149,7 @@ def select (p : PanelState) (sel n body : Nat) : PanelState :=
   | .problems => { p with probSel := sel, probScroll := sc }
   | .references => { p with refSel := sel, refScroll := sc }
   | .search => { p with searchSel := sel, searchScroll := sc }  -- WP3-U5
+  | .audit => { p with auditSel := sel, auditScroll := sc }  -- WP3-U7
   | .build | .terminal => p
 
 end PanelState
@@ -195,6 +215,7 @@ def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Prob
     | .references => "(Enter jumps, Esc hides)"
     | .terminal => "(F6 leaves, Alt-` hides)"  -- WP3-T3
     | .search => "(Enter jumps, Esc hides)"  -- WP3-U5
+    | .audit => "(Enter jumps into the Solution, Esc hides)"  -- WP3-U7
   let kx := rc.x + tabsEnd + 2
   if kx < rc.x + rc.w then
     scr := scr.putStr rc.y kx keys hdr (rc.x + rc.w - kx)
@@ -206,9 +227,13 @@ def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Prob
   if p.tab == .search then return Panel.drawSearch scr p rc th  -- WP3-U5
   let (rows, styles) : Array String × Array Style := match p.tab with
     | .problems => (problems.map (·.row), problems.map fun q => { fg := (th.diag q.severity).fg })
+    -- WP3-U7: ✓ rows in the "added" colour, ✗ rows in the error colour, the verdict bold
+    | .audit => (p.auditRows.map (·.text), p.auditRows.zipIdx.map fun (r, i) =>
+        ({ fg := if r.ok then th.gitAdded.fg else (th.diag .error).fg, bold := i == 0 } : Style))
     | _ => (p.refs.map (·.row), p.refs.map fun _ => {})
   if rows.isEmpty then
     let msg := if p.tab == .problems then " No problems in the open files or the last build"
+      else if p.tab == .audit then " No audit yet (Comparator: Audit Challenge vs Solution)"
       else " No references (Shift-F12 on an identifier lists them here)"
     if body > 0 then scr := scr.putStr (rc.y + 1) rc.x msg th.dim rc.w
     return scr

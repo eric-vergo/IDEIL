@@ -253,6 +253,7 @@ def panelListSize (s : State) : Nat :=
   | .problems => s.problems.size
   | .references => s.panel.refs.size
   | .search => s.panel.search.hits.size  -- WP3-U5
+  | .audit => s.panel.auditRows.size  -- WP3-U7
   | .build | .terminal => 0
 
 /-- F10: show the Problems tab, or hide the panel when it is already showing it. -/
@@ -291,14 +292,41 @@ def searchJump (s : State) (i : Nat) : State × Array Cmd :=
     let (s', cs) := s.pushNav.jumpToLoc ⟨path, h.pos⟩
     ({ s' with message := (Search.row s.panel.search.root h).1 }, cs)
 
+/-- WP3-U7: jump to Audit row `i` (in the Solution). -/
+def auditJump (s : State) (i : Nat) : State × Array Cmd :=
+  match s.panel.auditRows[i]? with
+  | none => (s, #[])
+  | some r =>
+    let s := { s with panel := s.panel.select i s.panel.auditRows.size s.panelBody }
+    match r.pos with
+    | none => ({ s with message := r.text }, #[])
+    | some pos =>
+      let path := ((s.docs.find? fun d => FileTree.absOf s.tree.cwd d.doc.path == r.path).map (·.doc.path)).getD r.path
+      s.pushNav.jumpToLoc ⟨path, pos⟩
+
 /-- Enter on the selected row of the active list tab. -/
 def panelListEnter (s : State) : State × Array Cmd :=
   match s.panel.tab with
   | .problems => s.problemJump s.panel.probSel
   | .references => s.referenceJump s.panel.refSel
   | .search => s.searchJump s.panel.searchSel  -- WP3-U5
+  | .audit => s.auditJump s.panel.auditSel  -- WP3-U7
   | .build => s.panelEnter
   | .terminal => (s, #[])
+
+/-- WP3-U7: the tab after `t` with the Audit tab between Search and Build (`nextTab` skips it
+until an audit was made). -/
+def nextPanelTab' (t : PanelTab) (fwd : Bool) : PanelTab :=
+  match t, fwd with
+  | .search, true => .audit
+  | .audit, true => .build
+  | .build, false => .audit
+  | .audit, false => .search
+  | .build, true => .problems | .problems, true => .references | .references, true => .terminal
+  | .terminal, true => .search
+  | .problems, false => .build | .references, false => .problems
+  | .terminal, false => .references
+  | .search, false => .terminal
 
 def nextPanelTab (t : PanelTab) (fwd : Bool) : PanelTab :=
   match t, fwd with
@@ -308,11 +336,17 @@ def nextPanelTab (t : PanelTab) (fwd : Bool) : PanelTab :=
   | .build, false => .search | .problems, false => .build | .references, false => .problems
   | .terminal, false => .references
   | .search, false => .terminal
+  | .audit, fwd => nextPanelTab' .audit fwd  -- WP3-U7
 
-/-- WP3-U5: the next tab, skipping the Search tab until a search was made. -/
-def _root_.Ideil.UI.PanelState.nextTab (p : PanelState) (fwd : Bool) : PanelTab :=
-  let t := nextPanelTab p.tab fwd
-  if t == .search && p.search.query.isEmpty then nextPanelTab t fwd else t
+/-- WP3-U5: the next tab, skipping the Search tab until a search was made (WP3-U7: and the
+Audit tab until an audit was made). -/
+def _root_.Ideil.UI.PanelState.nextTab (p : PanelState) (fwd : Bool) : PanelTab := Id.run do
+  let skip (t : PanelTab) : Bool :=
+    (t == .search && p.search.query.isEmpty) || (t == .audit && p.auditRows.isEmpty)
+  let mut t := nextPanelTab' p.tab fwd
+  for _ in [0:3] do
+    if skip t then t := nextPanelTab' t fwd
+  return t
 
 /-- Keys while the panel has the focus: Left/Right switch tabs; in the list tabs Up/Down/PgUp/
 PgDn/Home/End select and Enter jumps. `none`: the build panel's own keys (`paneKey`). -/

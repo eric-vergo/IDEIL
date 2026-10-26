@@ -61,7 +61,8 @@ def menus : Array (String × Array MenuEntry) := #[
   ("Go", #[c "Go to Definition" .gotoDefinition, c "Back" .back, c "Forward" .forward, sep,
     c "Go to File…" .quickOpen, c "Go to Line…" .gotoLine, c "Go to Symbol…" .outline, sep,
     c "Next Problem" .nextDiag, c "Previous Problem" .prevDiag, sep,
-    c "Next Tab" .nextTab, c "Previous Tab" .prevTab]),
+    c "Next Tab" .nextTab, c "Previous Tab" .prevTab, sep,
+    c "Git: Diff with HEAD" .gitDiffHead]),  -- WP3-U7
   ("Window", #[nat "Minimize" "performMiniaturize:" "Cmd-M", nat "Zoom" "performZoom:", sep,
     nat "Bring All to Front" "arrangeInFront:"])]
 

@@ -60,6 +60,8 @@ inductive AppMsg where
   | gitShown (path : System.FilePath) (text? : Option String)
   /-- WP3-U6: `git <args>` for `what` (`commit`, `stash`) exited with `code`; its output. -/
   | gitDone (what : String) (code : Nat) (output : String)
+  /-- WP3-U7: the text of `path` (`AppJob.readFile`), `none` when it could not be read. -/
+  | fileRead (path : System.FilePath) (text? : Option String)
 
 deriving Repr, BEq, Inhabited
 

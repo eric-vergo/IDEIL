@@ -42,6 +42,8 @@ inductive Command where
   | findInFiles | replaceInFiles
   /-- WP3-U6: git (palette only). -/
   | gitCommit | gitStash | gitRefresh
+  /-- WP3-U7: the side-by-side diff against HEAD / another file, the Comparator audit. -/
+  | gitDiffHead | compareWith | comparatorAudit
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -65,7 +67,8 @@ def all : Array Command := #[
   infoviewWider, infoviewNarrower,  -- F-1
   toggleErrorLens,  -- WP3-U4
   findInFiles, replaceInFiles,  -- WP3-U5
-  gitCommit, gitStash, gitRefresh]  -- WP3-U6
+  gitCommit, gitStash, gitRefresh,  -- WP3-U6
+  gitDiffHead, compareWith, comparatorAudit]  -- WP3-U7
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -153,6 +156,9 @@ def title : Command → String
   | gitCommit => "Git: Commit…"  -- WP3-U6
   | gitStash => "Git: Stash"
   | gitRefresh => "Git: Refresh"
+  | gitDiffHead => "Git: Diff with HEAD"  -- WP3-U7
+  | compareWith => "Compare: Active File with…"
+  | comparatorAudit => "Comparator: Audit Challenge vs Solution"
 
 
 /-- The message of a command that has no implementation yet (later packages add them). -/

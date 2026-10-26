@@ -214,6 +214,24 @@ else
   sed 's/^/    /' "$out/external-audit.out" "$out/external-audit.err"
 fi
 # WP3-E1b end
+# WP3-U7 begin: the Comparator pair (fixtures/comparator/<b>.audit.expected) under embedded and
+# supervised; the Solution matches the Challenge except for one sorry
+for g in "$fx"/comparator/*.audit.expected; do
+  [ -e "$g" ] || continue
+  b="$(basename "$g" .audit.expected)"
+  for e in embedded supervised; do
+    o="$out/comparator-$b.audit.$e"
+    "$bin" --engine "$e" --timeout 60000 --audit "$fx/comparator/$b.lean" >"$o" 2>"$o.err"; rc=$?
+    if [ $rc -ne 0 ]; then
+      fail=$((fail+1)); echo "FAIL comparator/$b.audit [$e]: exit $rc"; sed 's/^/    /' "$o.err"; continue
+    fi
+    if [ $update = 1 ] && [ "$e" = embedded ]; then cp "$o" "$g"; fi
+    check "comparator/$b.audit [$e]" "$g" "$o"
+  done
+done
+expect_line "comparator: Solution's double_even has sorry" '^double_even'$'\t''theorem'$'\t''9'$'\t''sorry=true' "$out/comparator-Solution.audit.embedded"
+expect_line "comparator: Solution's double_eq has no sorry" '^double_eq'$'\t''theorem'$'\t''6'$'\t''sorry=false' "$out/comparator-Solution.audit.supervised"
+# WP3-U7 end
 for flag in "--hover 3:5" "--def 3:5" "--refs 3:5" "--rename 3:5 x" "--symbols" "--tokens" "--complete 3:5" "--decl-status"; do
   # shellcheck disable=SC2086
   "$bin" --engine external $flag "$fx/ok.lean" >"$out/external-feature.out" 2>"$out/external-feature.err"; rc=$?

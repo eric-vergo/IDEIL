@@ -428,6 +428,12 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
       let (code, out) := (← Ideil.Project.Git.run root args).getD (1, "git did not answer")
       return Event.app (.gitDone what code out)
     sh := { sh with jobs := sh.jobs.push t }
+  -- WP3-U7: a file's text for "Compare: Active File with…"
+  | .io (.readFile p) =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let text? ← try pure (some (← Ideil.Rt.IO.readFile p)) catch _ => pure none
+      return Event.app (.fileRead p text?)
+    sh := { sh with jobs := sh.jobs.push t }
   -- the other jobs' handlers arrive with the features that need them (rename)
 
   | .io _ => pure ()

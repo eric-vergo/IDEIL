@@ -1,0 +1,210 @@
+import Ideil.Edit.Diff
+import Ideil.UI.DeclStatus
+
+/-!
+# Diff documents and the Comparator audit: pure data (WP3-U7)
+
+* `DiffData` is what a side-by-side diff tab shows (`DocKind.diff` on `EditorDoc.kind`); its
+  buffer holds the right-hand line of each row (`DiffData.bufferLines`), so scrolling, the
+  cursor, `Ln N` and the movement keys work as in a text tab.
+* `Comparator.compare` checks a Solution's `UIAuditDecl`s against the Challenge's: every
+  Challenge declaration must be in the Solution under the same name with the same type, no
+  Solution declaration may use `sorry`, and none may use an axiom beyond `propext`,
+  `Classical.choice` and `Quot.sound`. The report is a verdict row plus one row per
+  declaration (`PanelTab.audit`).
+
+See docs/decisions/WP3-U7-diff-audit.md.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core Ideil.Edit
+
+/-- A side-by-side diff: the left and right texts (lines) and their alignment. -/
+structure DiffData where
+  leftTitle : String
+  rightTitle : String
+  left : Array String
+  right : Array String
+  rows : Array DiffRow
+  /-- The middle was too large for the LCS and is aligned line by line. -/
+  truncated : Bool := false
+deriving BEq, Inhabited
+
+/-- What a tab shows: text (every file), a diff (read-only), or the theme editor (WP3-U10b). -/
+inductive DocKind where
+  | text
+  | diff (d : DiffData)
+  | themeEditor
+deriving BEq, Inhabited
+
+namespace DiffData
+
+/-- Diff `left` against `right`. -/
+def make (leftTitle rightTitle : String) (left right : Array String) (cap : Nat := 4_000_000) : DiffData :=
+  let r := Diff.diffWith left right cap
+  { leftTitle, rightTitle, left, right, rows := r.rows, truncated := r.truncated }
+
+/-- The diff tab's buffer: the right-hand line of each row (`""` where the right has none). -/
+def bufferLines (d : DiffData) : Array String :=
+  let ls := d.rows.map fun r => match r.right with | some j => d.right.getD j "" | none => ""
+  if ls.isEmpty then #[""] else ls
+
+/-- Rows that differ. -/
+def changedRows (d : DiffData) : Nat := (d.rows.filter (·.kind != .equal)).size
+
+end DiffData
+
+def DocKind.isDiff : DocKind → Bool
+  | .diff _ => true
+  | _ => false
+
+def DocKind.diff? : DocKind → Option DiffData
+  | .diff d => some d
+  | _ => none
+
+/-! ## Comparator audit -/
+
+/-- A row of the Audit tab; Enter jumps to `pos` in `path` (the Solution). -/
+structure AuditRow where
+  text : String
+  ok : Bool
+  path : System.FilePath := ""
+  pos : Option Pos := none
+deriving Repr, BEq, Inhabited
+
+namespace Comparator
+
+/-- The axioms a Solution may use. -/
+def stdAxioms : Array String := #["propext", "Classical.choice", "Quot.sound"]
+
+/-- The name a declaration is matched by: an auto-generated instance name carries the file's
+URI after `_external:`, which differs between the two files, so it is cut there. -/
+def key (n : String) : String :=
+  let n := if n.startsWith "«" then (n.drop 1).toString else n
+  ((n.splitOn "_external:").headD n)
+
+/-- The axioms of `d` beyond the standard three (and beyond `sorryAx`, reported as a sorry). -/
+def extraAxioms (d : UIAuditDecl) : Array String :=
+  d.axioms.filter fun a => !stdAxioms.contains a && a != "sorryAx"
+
+/-- The main theorem of the Challenge: its last `theorem`, else its last declaration. -/
+def mainOf (chal : Array UIAuditDecl) : Option UIAuditDecl :=
+  (chal.filter (·.kind == "theorem")).back?.orElse fun _ => chal.back?
+
+structure Report where
+  ok : Bool
+  verdict : String
+  /-- The verdict row first, then one row per declaration. -/
+  rows : Array AuditRow
+deriving Repr, Inhabited
+
+private def pad (s : String) (n : Nat) : String :=
+  s ++ String.ofList (List.replicate (n - s.length) ' ')
+
+/-- Compare the Solution's declarations `sol` (in `solPath`) with the Challenge's `chal`. -/
+def compare (chal sol : Array UIAuditDecl) (solPath : System.FilePath := "") : Report := Id.run do
+  let chalKeys := chal.map (key ·.name)
+  let nameW := min 40 ((chal ++ sol).foldl (fun m d => max m d.name.length) 4)
+  let kindW := (chal ++ sol).foldl (fun m d => max m d.kind.length) 4
+  let row (d : UIAuditDecl) (at? : Option UIAuditDecl) (ok : Bool) (why : String) : AuditRow :=
+    let line := (at?.map fun a => toString (a.line + 1)).getD "-"
+    let mark := if ok then "✓" else "✗"
+    { text := s!"{pad d.name nameW}  {pad d.kind kindW}  {pad line 4}  {mark}{if why.isEmpty then "" else " " ++ why}"
+      ok, path := solPath, pos := at?.map fun a => (⟨a.line, 0⟩ : Pos) }
+  let mut rows : Array AuditRow := #[]
+  let mut missing : Array String := #[]
+  let mut mismatched : Array String := #[]
+  let mut sorries : Array String := #[]
+  let mut extra : Array String := #[]
+  let mut used : Array String := #[]
+  for c in chal do
+    match sol.find? (key ·.name == key c.name) with
+    | none =>
+      -- a Solution declaration with the same type that the Challenge does not name: renamed?
+      let ren := sol.find? fun d => d.typeText == c.typeText && d.kind == c.kind &&
+        !chalKeys.contains (key d.name) && !used.contains d.name
+      match ren with
+      | some d =>
+        used := used.push d.name
+        missing := missing.push s!"{c.name} (renamed to {d.name}?)"
+        rows := rows.push (row c (some d) false s!"missing (renamed to {d.name}?)")
+      | none =>
+        missing := missing.push c.name
+        rows := rows.push (row c none false "missing in Solution")
+    | some d =>
+      used := used.push d.name
+      let ax := extraAxioms d
+      if d.typeText != c.typeText then
+        mismatched := mismatched.push c.name
+        rows := rows.push (row c (some d) false s!"type differs: {d.typeText}")
+      else if d.hasSorry then
+        sorries := sorries.push c.name
+        rows := rows.push (row c (some d) false "uses sorry")
+      else if !ax.isEmpty then
+        extra := extra.push s!"{", ".intercalate ax.toList} (in {c.name})"
+        rows := rows.push (row c (some d) false s!"extra axioms: {", ".intercalate ax.toList}")
+      else rows := rows.push (row c (some d) true "")
+  -- the Solution's own helpers: no sorry, no extra axioms
+  for d in sol do
+    if used.contains d.name then continue
+    let ax := extraAxioms d
+    if d.hasSorry then
+      sorries := sorries.push d.name
+      rows := rows.push (row d (some d) false "helper uses sorry")
+    else if !ax.isEmpty then
+      extra := extra.push s!"{", ".intercalate ax.toList} (in {d.name})"
+      rows := rows.push (row d (some d) false s!"helper, extra axioms: {", ".intercalate ax.toList}")
+    else rows := rows.push (row d (some d) true "helper")
+  let main? := mainOf chal
+  let mainSol? := main?.bind fun m => sol.find? (key ·.name == key m.name)
+  let ok := missing.isEmpty && mismatched.isEmpty && sorries.isEmpty && extra.isEmpty
+  let verdict := if ok then
+      let axs := match mainSol? with
+        | some m => if m.axioms.isEmpty then "none" else ", ".intercalate m.axioms.toList
+        | none => "none"
+      let mainName := (main?.map (·.name)).getD "-"
+      s!"✓ Solution matches: {chal.size} declarations, 0 sorry, axioms of {mainName}: {axs}"
+    else
+      let parts := (if missing.isEmpty then #[] else #[s!"missing: {", ".intercalate missing.toList}"]) ++
+        (if mismatched.isEmpty then #[] else #[s!"type mismatch: {", ".intercalate mismatched.toList}"]) ++
+        (if sorries.isEmpty then #[] else
+          #[s!"{sorries.size} sorry ({", ".intercalate sorries.toList})"]) ++
+        (if extra.isEmpty then #[] else #[s!"extra axioms: {"; ".intercalate extra.toList}"])
+      s!"✗ Solution differs: {"; ".intercalate parts.toList}"
+  let vrow : AuditRow := { text := verdict, ok, path := solPath,
+                           pos := mainSol?.map fun m => (⟨m.line, 0⟩ : Pos) }
+  return { ok, verdict, rows := #[vrow] ++ rows }
+
+/-- The message when the engine cannot list declarations (the external engine). -/
+def needsEngine : String :=
+  "Comparator: Audit needs the embedded or supervised engine (project toolchain differs)"
+
+end Comparator
+
+end Ideil.UI
+
+namespace Ideil.UI
+
+/-- WP3-U7: a Comparator audit collecting the two files' declarations (`State.comparator?`). -/
+structure ComparatorRun where
+  challenge : System.FilePath
+  solution : System.FilePath
+  /-- The tab that was active when the audit started (absolute path). -/
+  returnTo : System.FilePath
+  /-- The `NavKind.audit` request in flight: the file it is for and its id. -/
+  req? : Option (System.FilePath × Nat) := none
+  /-- The files that were not open were asked for (`Cmd.openFile`). -/
+  openAsked : Bool := false
+  /-- No engine can list declarations: open the diff only, with this message. -/
+  diffOnly? : Option String := none
+deriving Repr, BEq, Inhabited
+
+/-- WP3-U7: an audit answer kept per file and text version (`hash` of the buffer lines). -/
+structure AuditCacheEntry where
+  path : System.FilePath
+  version : UInt64
+  decls : Array UIAuditDecl
+deriving Repr, BEq, Inhabited
+
+end Ideil.UI

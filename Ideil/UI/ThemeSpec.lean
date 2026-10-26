@@ -416,7 +416,9 @@ def ofSpec (sp : ThemeSpec) (caps : Ansi.Caps := {}) : Theme :=
     accent := g .accent
     gitAdded := g .gitAdded  -- WP3-U6
     gitModified := g .gitModified
-    gitDeleted := g .gitDeleted }
+    gitDeleted := g .gitDeleted
+    diffAddedBg := (g .diffAddedBg).bg  -- WP3-U7
+    diffRemovedBg := (g .diffRemovedBg).bg }
 
 end Theme
 
