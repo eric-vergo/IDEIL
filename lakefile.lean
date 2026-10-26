@@ -39,6 +39,8 @@ lean_exe ideil where
   root := `Main
   supportInterpreter := true
 
+/-- Also the supervised engine's worker (`--serve`, WP3-E4a): the CLI and the editor spawn it. -/
+@[default_target]
 lean_exe «ideil-engine» where
   root := `EngineMain
   supportInterpreter := true

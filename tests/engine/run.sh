@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Engine acceptance tests: runs `ideil-engine` in both engine modes against
+# Engine acceptance tests: runs `ideil-engine` in all three engine modes against
 # tests/engine/fixtures, diffs against *.expected (whitespace-normalised) and
-# diffs embedded vs external output directly.
+# diffs embedded vs supervised/external output directly (E4a: supervised is the
+# embedded engine in an `ideil-engine --serve` worker, so it must agree everywhere).
 #
 #   tests/engine/run.sh            # run (builds ideil-engine first)
 #   tests/engine/run.sh --update   # regenerate *.expected from the embedded engine
@@ -46,33 +47,36 @@ run_one() { # engine kind(diags|goals) pos file outfile
 for f in "$fx"/*.lean; do
   b="$(basename "$f" .lean)"
   # diagnostics
-  for e in embedded external; do
+  for e in embedded supervised external; do
     run_one "$e" diags "" "$f" "$out/$b.diags.$e"
   done
   if [ $update = 1 ]; then cp "$out/$b.diags.embedded" "$fx/$b.diags.expected"; fi
-  for e in embedded external; do
+  for e in embedded supervised external; do
     check "$b.diags [$e]" "$fx/$b.diags.expected" "$out/$b.diags.$e"
   done
+  check "$b.diags [embedded vs supervised]" "$out/$b.diags.embedded" "$out/$b.diags.supervised"
   check "$b.diags [embedded vs external]" "$out/$b.diags.embedded" "$out/$b.diags.external"
   # goals: one expected file per queried position, named <b>.goals.<L>_<C>.expected
   for g in "$fx/$b".goals.*.expected; do
     [ -e "$g" ] || continue
     tag="${g#"$fx/$b".goals.}"; tag="${tag%.expected}"
     pos="${tag/_/:}"
-    for e in embedded external; do
+    for e in embedded supervised external; do
       run_one "$e" goals "$pos" "$f" "$out/$b.goals.$tag.$e"
     done
     if [ $update = 1 ]; then cp "$out/$b.goals.$tag.embedded" "$g"; fi
-    for e in embedded external; do
+    for e in embedded supervised external; do
       check "$b.goals@$pos [$e]" "$g" "$out/$b.goals.$tag.$e"
     done
+    check "$b.goals@$pos [embedded vs supervised]" "$out/$b.goals.$tag.embedded" "$out/$b.goals.$tag.supervised"
     check "$b.goals@$pos [embedded vs external]" "$out/$b.goals.$tag.embedded" "$out/$b.goals.$tag.external"
   done
 done
 
 # WP-E1/E2: editor-feature modes are embedded-only (the external engine prints
 # `unavailable`); one expected file per mode and position,
-# <b>.<mode>.<L>_<C>.expected, compared against the embedded engine only.
+# <b>.<mode>.<L>_<C>.expected, compared against the embedded engine and (E4a) the
+# supervised engine, which must also agree with each other.
 # Rename files are <b>.rename.<L>_<C>_<NEW>.expected (NEW without `_`), the
 # outline is <b>.symbols.expected, semantic tokens <b>.tokens.expected (WP-E3);
 # completion is <b>.complete.<L>_<C>.expected (top 20 items).
@@ -91,56 +95,76 @@ for mode in hover goals2 def refs complete; do
   for g in "$fx"/*."$mode".*.expected; do
     [ -e "$g" ] || continue
     name="$(basename "$g" .expected)"; b="${name%%."$mode".*}"; tag="${name#"$b.$mode".}"
-    pos="${tag/_/:}"; o="$out/$b.$mode.$tag.embedded"
-    "$bin" --engine embedded --timeout 60000 "$flag" "$pos" "$fx/$b.lean" >"$o" 2>"$o.err"; rc=$?
-    if [ $rc -ne 0 ]; then
-      fail=$((fail+1)); echo "FAIL $b.$mode@$pos: exit $rc"; sed 's/^/    /' "$o.err"; continue
-    fi
-    if [ $update = 1 ]; then cp "$o" "$g"; fi
-    check "$b.$mode@$pos [embedded]" "$g" "$o"
+    pos="${tag/_/:}"
+    for e in embedded supervised; do
+      o="$out/$b.$mode.$tag.$e"
+      "$bin" --engine "$e" --timeout 60000 "$flag" "$pos" "$fx/$b.lean" >"$o" 2>"$o.err"; rc=$?
+      if [ $rc -ne 0 ]; then
+        fail=$((fail+1)); echo "FAIL $b.$mode@$pos [$e]: exit $rc"; sed 's/^/    /' "$o.err"; continue
+      fi
+      if [ $update = 1 ] && [ "$e" = embedded ]; then cp "$o" "$g"; fi
+      check "$b.$mode@$pos [$e]" "$g" "$o"
+    done
+    check "$b.$mode@$pos [embedded vs supervised]" "$out/$b.$mode.$tag.embedded" "$out/$b.$mode.$tag.supervised"
   done
 done
 for g in "$fx"/*.rename.*.expected; do
   [ -e "$g" ] || continue
   name="$(basename "$g" .expected)"; b="${name%%.rename.*}"; tag="${name#"$b.rename".}"
-  new="${tag##*_}"; pos="${tag%_*}"; pos="${pos/_/:}"; o="$out/$b.rename.$tag.embedded"
-  "$bin" --engine embedded --timeout 60000 --rename "$pos" "$new" "$fx/$b.lean" >"$o" 2>"$o.err"; rc=$?
-  if [ $rc -ne 0 ]; then
-    fail=$((fail+1)); echo "FAIL $b.rename@$pos: exit $rc"; sed 's/^/    /' "$o.err"; continue
-  fi
-  if [ $update = 1 ]; then cp "$o" "$g"; fi
-  check "$b.rename@$pos->$new [embedded]" "$g" "$o"
+  new="${tag##*_}"; pos="${tag%_*}"; pos="${pos/_/:}"
+  for e in embedded supervised; do
+    o="$out/$b.rename.$tag.$e"
+    "$bin" --engine "$e" --timeout 60000 --rename "$pos" "$new" "$fx/$b.lean" >"$o" 2>"$o.err"; rc=$?
+    if [ $rc -ne 0 ]; then
+      fail=$((fail+1)); echo "FAIL $b.rename@$pos [$e]: exit $rc"; sed 's/^/    /' "$o.err"; continue
+    fi
+    if [ $update = 1 ] && [ "$e" = embedded ]; then cp "$o" "$g"; fi
+    check "$b.rename@$pos->$new [$e]" "$g" "$o"
+  done
+  check "$b.rename@$pos->$new [embedded vs supervised]" "$out/$b.rename.$tag.embedded" "$out/$b.rename.$tag.supervised"
 done
 for g in "$fx"/*.symbols.expected; do
   [ -e "$g" ] || continue
-  b="$(basename "$g" .symbols.expected)"; o="$out/$b.symbols.embedded"
-  "$bin" --engine embedded --timeout 60000 --symbols "$fx/$b.lean" >"$o" 2>"$o.err"; rc=$?
-  if [ $rc -ne 0 ]; then
-    fail=$((fail+1)); echo "FAIL $b.symbols: exit $rc"; sed 's/^/    /' "$o.err"; continue
-  fi
-  if [ $update = 1 ]; then cp "$o" "$g"; fi
-  check "$b.symbols [embedded]" "$g" "$o"
+  b="$(basename "$g" .symbols.expected)"
+  for e in embedded supervised; do
+    o="$out/$b.symbols.$e"
+    "$bin" --engine "$e" --timeout 60000 --symbols "$fx/$b.lean" >"$o" 2>"$o.err"; rc=$?
+    if [ $rc -ne 0 ]; then
+      fail=$((fail+1)); echo "FAIL $b.symbols [$e]: exit $rc"; sed 's/^/    /' "$o.err"; continue
+    fi
+    if [ $update = 1 ] && [ "$e" = embedded ]; then cp "$o" "$g"; fi
+    check "$b.symbols [$e]" "$g" "$o"
+  done
+  check "$b.symbols [embedded vs supervised]" "$out/$b.symbols.embedded" "$out/$b.symbols.supervised"
 done
 for g in "$fx"/*.tokens.expected; do
   [ -e "$g" ] || continue
-  b="$(basename "$g" .tokens.expected)"; o="$out/$b.tokens.embedded"
-  "$bin" --engine embedded --timeout 60000 --tokens "$fx/$b.lean" >"$o" 2>"$o.err"; rc=$?
-  if [ $rc -ne 0 ]; then
-    fail=$((fail+1)); echo "FAIL $b.tokens: exit $rc"; sed 's/^/    /' "$o.err"; continue
-  fi
-  if [ $update = 1 ]; then cp "$o" "$g"; fi
-  check "$b.tokens [embedded]" "$g" "$o"
+  b="$(basename "$g" .tokens.expected)"
+  for e in embedded supervised; do
+    o="$out/$b.tokens.$e"
+    "$bin" --engine "$e" --timeout 60000 --tokens "$fx/$b.lean" >"$o" 2>"$o.err"; rc=$?
+    if [ $rc -ne 0 ]; then
+      fail=$((fail+1)); echo "FAIL $b.tokens [$e]: exit $rc"; sed 's/^/    /' "$o.err"; continue
+    fi
+    if [ $update = 1 ] && [ "$e" = embedded ]; then cp "$o" "$g"; fi
+    check "$b.tokens [$e]" "$g" "$o"
+  done
+  check "$b.tokens [embedded vs supervised]" "$out/$b.tokens.embedded" "$out/$b.tokens.supervised"
 done
 # WP3-E1a: declaration status, <b>.status.expected (embedded only)
 for g in "$fx"/*.status.expected; do
   [ -e "$g" ] || continue
-  b="$(basename "$g" .status.expected)"; o="$out/$b.status.embedded"
-  "$bin" --engine embedded --timeout 60000 --decl-status "$fx/$b.lean" >"$o" 2>"$o.err"; rc=$?
-  if [ $rc -ne 0 ]; then
-    fail=$((fail+1)); echo "FAIL $b.status: exit $rc"; sed 's/^/    /' "$o.err"; continue
-  fi
-  if [ $update = 1 ]; then cp "$o" "$g"; fi
-  check "$b.status [embedded]" "$g" "$o"
+  b="$(basename "$g" .status.expected)"
+  for e in embedded supervised; do
+    o="$out/$b.status.$e"
+    "$bin" --engine "$e" --timeout 60000 --decl-status "$fx/$b.lean" >"$o" 2>"$o.err"; rc=$?
+    if [ $rc -ne 0 ]; then
+      fail=$((fail+1)); echo "FAIL $b.status [$e]: exit $rc"; sed 's/^/    /' "$o.err"; continue
+    fi
+    if [ $update = 1 ] && [ "$e" = embedded ]; then cp "$o" "$g"; fi
+    check "$b.status [$e]" "$g" "$o"
+  done
+  check "$b.status [embedded vs supervised]" "$out/$b.status.embedded" "$out/$b.status.supervised"
 done
 # WP-E3: the fixture has a `sorry` and a `where` helper (Lean's only `function` token)
 expect_line() { # name extended-regex file
@@ -187,12 +211,13 @@ fi
 for sc in "$fx"/*.scenario.expected; do
   [ -e "$sc" ] || continue
   b="$(basename "$sc" .scenario.expected)"
-  for e in embedded external; do
+  for e in embedded supervised external; do
     "$bin" --engine "$e" --scenario "$fx/$b.lean" >"$out/$b.scenario.$e" 2>"$out/$b.scenario.$e.err" \
       || { fail=$((fail+1)); echo "FAIL $b.scenario [$e]: exit $?"; sed 's/^/    /' "$out/$b.scenario.$e.err"; }
   done
   if [ $update = 1 ]; then cp "$out/$b.scenario.embedded" "$sc"; fi
-  for e in embedded external; do check "$b.scenario [$e]" "$sc" "$out/$b.scenario.$e"; done
+  for e in embedded supervised external; do check "$b.scenario [$e]" "$sc" "$out/$b.scenario.$e"; done
+  check "$b.scenario [embedded vs supervised]" "$out/$b.scenario.embedded" "$out/$b.scenario.supervised"
 done
 
 # a server that dies immediately must surface as exit 2 with a lastError
@@ -206,6 +231,25 @@ else
   fail=$((fail+1)); echo "FAIL dead-server handling: exit $rc"; sed 's/^/    /' "$out/crash.err"
 fi
 
+# E4a: a worker that dies mid-request surfaces as exit 2 with its exit code in lastError
+IDEIL_FAULT=worker-exit-on-goals "$bin" --engine supervised --timeout 60000 --goals 3:5 "$fx/ok.lean" \
+  >"$out/worker-crash.out" 2>"$out/worker-crash.err"
+rc=$?
+if [ $rc -eq 2 ] && grep -q "worker exited (exit code 3)" "$out/worker-crash.err"; then
+  pass=$((pass+1))
+else
+  fail=$((fail+1)); echo "FAIL worker crash handling: exit $rc"; sed 's/^/    /' "$out/worker-crash.err"
+fi
+# E4a: a missing worker executable is an engine failure (exit 2), not a hang
+IDEIL_WORKER_EXE="$out/no-such-worker" "$bin" --engine supervised --diags "$fx/ok.lean" \
+  >"$out/worker-missing.out" 2>"$out/worker-missing.err"
+rc=$?
+if [ $rc -eq 2 ]; then
+  pass=$((pass+1))
+else
+  fail=$((fail+1)); echo "FAIL missing worker: exit $rc"; sed 's/^/    /' "$out/worker-missing.err"
+fi
+
 # WP-05: imports of a Lake package resolve in both engines (tests/fixtures/lakeproj).
 # `lake build` exits 1 there on purpose (Lakeproj/Bad.lean), but A and B get built.
 proj="$root/tests/fixtures/lakeproj"
@@ -217,7 +261,7 @@ expect_proj() { # name expected-substring-or-empty actual-file
     fail=$((fail+1)); echo "FAIL $1 (want ${2:-no output})"; sed 's/^/    /' "$3" "$3.err" 2>/dev/null
   fi
 }
-for e in embedded external; do
+for e in embedded supervised external; do
   run_one "$e" diags "" "$proj/Lakeproj/B.lean" "$out/lakeproj-B.diags.$e"
   expect_proj "lakeproj B.diags [$e]" "" "$out/lakeproj-B.diags.$e"
   run_one "$e" goals "8:3" "$proj/Lakeproj/B.lean" "$out/lakeproj-B.goals.$e"
@@ -228,6 +272,9 @@ done
 # WP-E2: go-to-definition across modules of the package (`double_eq` is in A)
 "$bin" --engine embedded --timeout 60000 --def 8:9 "$proj/Lakeproj/B.lean" >"$out/lakeproj-B.def" 2>"$out/lakeproj-B.def.err"
 expect_proj "lakeproj B.def@8:9 [embedded]" '$ROOT/Lakeproj/A.lean 5:1-5:56 sel 5:9-5:18 Lakeproj.A' "$out/lakeproj-B.def"
+# E4a: the worker gets the parent's Lake search path and source roots as arguments
+"$bin" --engine supervised --timeout 60000 --def 8:9 "$proj/Lakeproj/B.lean" >"$out/lakeproj-B.def.sup" 2>"$out/lakeproj-B.def.sup.err"
+check "lakeproj B.def@8:9 [embedded vs supervised]" "$out/lakeproj-B.def" "$out/lakeproj-B.def.sup"
 # optional: a Mathlib target resolves into .lake/packages (scripts/mathlib-check.sh project)
 if [ -n "${IDEIL_MATHLIB_DIR:-}" ] && [ -f "$IDEIL_MATHLIB_DIR/Check/Basic.lean" ]; then
   "$bin" --engine embedded --timeout 180000 --def 13:9 "$IDEIL_MATHLIB_DIR/Check/Basic.lean" \

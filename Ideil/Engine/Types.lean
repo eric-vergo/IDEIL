@@ -40,7 +40,7 @@ namespace Ideil.Engine
 structure Pos where
   line : Nat
   col : Nat
-  deriving BEq, Repr, Inhabited, Ord, DecidableEq
+  deriving BEq, Repr, Inhabited, Ord, DecidableEq, Lean.ToJson, Lean.FromJson
 
 instance : ToString Pos := ⟨fun p => s!"{p.line}:{p.col}"⟩
 
@@ -48,13 +48,13 @@ instance : ToString Pos := ⟨fun p => s!"{p.line}:{p.col}"⟩
 structure Range where
   start : Pos
   stop : Pos
-  deriving BEq, Repr, Inhabited, Ord
+  deriving BEq, Repr, Inhabited, Ord, Lean.ToJson, Lean.FromJson
 
 inductive Severity where
   | error
   | warning
   | info
-  deriving BEq, Repr, Inhabited, Ord
+  deriving BEq, Repr, Inhabited, Ord, Lean.ToJson, Lean.FromJson
 
 instance : ToString Severity where
   toString
@@ -69,7 +69,6 @@ inductive DiagTag where
   | goalsAccomplished | hasSorry | unsolvedGoals | unusedVariable | deprecated
   deriving BEq, Repr, Inhabited, Ord, Lean.ToJson, Lean.FromJson
 
-deriving instance Lean.ToJson, Lean.FromJson for Pos, Range, Severity
 -- E1 end
 
 structure Diagnostic where
@@ -80,7 +79,7 @@ structure Diagnostic where
   message : String
   /-- Lean's tag on the message, if it is one IDEIL cares about (E1). -/
   tag? : Option DiagTag := none
-  deriving BEq, Repr, Inhabited
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 /--
 Goals at a position. `goals = #[]` means "no goals" (proof finished there).
@@ -91,7 +90,7 @@ structure Goals where
   /-- True when no tactic goal was found and this is the expected type of the
   term under the cursor instead (one entry). -/
   isTermGoal : Bool := false
-  deriving BEq, Repr, Inhabited
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 structure EngineStatus where
   /-- Elaboration of the current version is still running. -/
@@ -102,7 +101,9 @@ structure EngineStatus where
   lastError : Option String
   /-- Human-readable engine name, e.g. `embedded` or `lean --server (pid 123)`. -/
   label : String
-  deriving Repr, Inhabited
+  /-- One-shot note for the message line (E4a: `worker restarted at N MB`); cleared once read. -/
+  note? : Option String := none
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 /-! ## Editor-feature data (round 2; embedded engine only) -/
 
@@ -115,7 +116,7 @@ structure HoverInfo where
   doc : String
   /-- Source range of the hovered syntax. -/
   range : Range
-  deriving BEq, Repr, Inhabited
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 structure Location where
   /-- Source file of the target: the open document's path for this file and
@@ -131,11 +132,11 @@ structure Location where
   module? : Option Lean.Name := none
   /-- Produced by the elaborator/parser fallback (`locationLinksDefault`), not by the term. -/
   isFallback : Bool := false
-  deriving BEq, Repr, Inhabited
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 inductive CompletionKind where
   | keyword | function | variable | field | namespace | type | tactic | other
-  deriving BEq, Repr, Inhabited
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 structure CompletionItem where
   label : String
@@ -147,16 +148,16 @@ structure CompletionItem where
   /-- Range of the partial identifier this item replaces (from Lean's `textEdit?`). -/
   replace? : Option Range := none
   sortText? : Option String := none
-  deriving BEq, Repr, Inhabited
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 structure Completions where
   items : Array CompletionItem   -- already sorted (sortText?, then label), truncated to `maxItems`
   isIncomplete : Bool
-  deriving BEq, Repr, Inhabited
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 inductive TokenKind where
   | keyword | variable | property | function | sorryLike | other
-  deriving BEq, Repr, Inhabited
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 /-- One semantic token; `col`/`len` in codepoints, never spanning a newline. -/
 structure Token where
@@ -164,7 +165,7 @@ structure Token where
   col : Nat
   len : Nat
   kind : TokenKind
-  deriving BEq, Repr, Inhabited
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 structure Tokens where
   /-- Sorted by (line, col), non-overlapping. -/
@@ -174,11 +175,11 @@ structure Tokens where
   /-- Tokens cover the file up to (excluding) this line; later lines are not elaborated yet. -/
   coveredThroughLine : Nat
   complete : Bool
-  deriving BEq, Repr, Inhabited
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 inductive SymbolKind where
   | namespace | section | declaration
-  deriving BEq, Repr, Inhabited
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 /-- Outline entry, preorder with nesting depth (flat; the UI draws an indented list). -/
 structure Symbol where
@@ -187,7 +188,7 @@ structure Symbol where
   range : Range
   selection : Range
   depth : Nat
-  deriving BEq, Repr, Inhabited
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 structure Hyp where
   names : Array String
@@ -196,7 +197,7 @@ structure Hyp where
   isInstance : Bool := false
   isInserted : Bool := false   -- not in the previous tactic state
   isRemoved : Bool := false    -- gone in the next tactic state
-  deriving BEq, Repr, Inhabited
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 structure Goal where
   userName? : Option String := none   -- `case foo`
@@ -205,7 +206,7 @@ structure Goal where
   goalPrefix : String := "⊢ "          -- `∣ ` for conv goals
   isInserted : Bool := false
   isRemoved : Bool := false
-  deriving BEq, Repr, Inhabited
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 structure StructuredGoals where
   goals : Array Goal
@@ -215,13 +216,13 @@ structure StructuredGoals where
   /-- E1: `goals` is empty and the enclosing declaration carries Lean's (silent)
   `goalsAccomplished` message. -/
   accomplished : Bool := false
-  deriving BEq, Repr, Inhabited
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 /-- One text replacement; non-overlapping, sorted by range. -/
 structure TextEdit where
   range : Range
   newText : String
-  deriving BEq, Repr, Inhabited
+  deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 -- E1 begin (declaration status; docs/plan3/engine.md §2.1)
 inductive DeclKind where
