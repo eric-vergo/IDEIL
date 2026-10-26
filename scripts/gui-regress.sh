@@ -4,6 +4,8 @@
 #   tests/gui/qa6_a12_ctrl_b.txt  on nav.lean   Ctrl-B leaves no sidebar edge line (QA6-A12)
 #   tests/gui/qa6_a01_glyphs.txt  on wide.lean  CJK / ₖ / Hangul typed and drawn (QA6-A01; the
 #                                               shot is for the eye: exit 0 and the shot written)
+#   tests/gui/infoview_click.txt  on ok.lean    clicks on `▾ Tactic state` collapse it (U11): the
+#                                               goal rows' cells lose their ink
 # PASS: every script exits 0, every shot is written, and the pixel checks hold.
 # Usage: bash scripts/gui-regress.sh [out-dir]   (default /tmp/ideil-gui-regress)
 set -u
@@ -14,9 +16,9 @@ out="${1:-/tmp/ideil-gui-regress}"
 mkdir -p "$out"
 fail=0
 
-run() {  # run <script> <fixture>
+run() {  # run <script> <fixture>   (RUN_ENV: extra "K=V" settings for the app)
   local res code
-  res="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_REGRESS_TIMEOUT:-60}" \
+  res="$(GUI_DRIVE_ENV="${RUN_ENV:-}" GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_REGRESS_TIMEOUT:-60}" \
     bash scripts/gui-drive.sh "tests/gui/$1" "tests/fixtures/$2")"; code=$?
   echo "$res"
   if [ "$code" -ne 0 ]; then echo "FAIL $1: exit code $code"; fail=1; fi
@@ -34,6 +36,16 @@ if [ -f "$out/qa6_a12_start.png" ] && [ -f "$out/qa6_a12_nosidebar.png" ]; then
 fi
 
 run qa6_a01_glyphs.txt wide.lean
+
+# U11: at 100x30 the goal rows are cells 61-99 x 3-11 of the infoview; a click on the Tactic state
+# row (64, 1) collapses them: text there before, none after
+RUN_ENV="IDEIL_INFOVIEW_AUTO=off" run infoview_click.txt ok.lean
+if [ -f "$out/infoview_click_open.png" ] && [ -f "$out/infoview_click_collapsed.png" ]; then
+  before="$(python3 tests/gui/png_probe.py ink "$out/infoview_click_open.png" 100 30 61 3 100 12)"
+  after="$(python3 tests/gui/png_probe.py ink "$out/infoview_click_collapsed.png" 100 30 61 3 100 12)"
+  echo "infoview_click: goal-row ink $before before the click, $after after"
+  if [ "$before" -lt 1000 ] || [ "$after" -gt 50 ]; then echo "FAIL infoview_click: the click did not collapse Tactic state"; fail=1; fi
+fi
 
 if [ $fail -eq 0 ]; then echo "gui-regress: PASS"; else echo "gui-regress: FAIL"; fi
 exit $fail
