@@ -63,3 +63,9 @@ keeps the screen, `exit` shows the exit line and Enter restarts), `62_terminal_r
 isolate the shell: `env IDEIL_SHELL=/bin/zsh`, `env IDEIL_SHELL_ARGS=` (no `-l`), `env HOME=$TMP`,
 `env ZDOTDIR=$TMP` and `write $TMP/.zshrc PS1='$ '\nsetopt no_prompt_sp\nPROMPT_EOL_MARK=\n`
 (for `/bin/sh`: `env ENV=$TMP/shrc`). At 80x24 the panel header is row 14 and the body rows 15..21.
+
+Progress and error lens (WP3-U4): `65_progress_lens` (`env IDEIL_ERROR_LENS=on`, embedded engine:
+the `declaration uses …` warning italic `fg=brown` after a warning line and `unsolved goals` italic
+`fg=brightred` after the error's start line only; F1 "toggle error lens" removes both; then
+`slow.lean`: `embedded ⟳ L<n>` and `▎` `fg=brown` in the marker cell while busy, gone when idle).
+The harness starts every app with `IDEIL_ERROR_LENS=off`, so other scenarios see no lens.

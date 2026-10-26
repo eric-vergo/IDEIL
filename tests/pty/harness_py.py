@@ -129,6 +129,9 @@ class App:
         e.setdefault("IDEIL_RECENT", "off")
         # Nor the user's ~/.config/ideil/theme.conf (WP3-U10a): the built-in Dark+.
         e.setdefault("IDEIL_THEME", "off")
+        # Nor the error lens (WP3-U4): diagnostic text after the line would change most rows
+        # with a diagnostic; scenario 65 turns it on.
+        e.setdefault("IDEIL_ERROR_LENS", "off")
         # pyte reports 256/truecolour SGR as hex; the tests compare colour names (WP2-B)
         e["IDEIL_COLORS"] = "16"
         if env:

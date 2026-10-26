@@ -47,7 +47,13 @@ editor.text = default
   painted with them, so no pane shows the terminal's own background.
 - Slots marked *later* are in the file (and the theme editor) but not drawn yet: `editor.indentGuide`,
   `editor.currentLineBorder`, `chrome.borderActive`, `chrome.commandBar`, `chrome.accent`,
-  `chrome.breadcrumbFg`, `chrome.success`, `infoview.*`, `panel.progress`, `diag.lens*`, `git.*`.
+  `chrome.breadcrumbFg`, `chrome.success`, `infoview.*`, `git.*`.
+- Drawn since WP3-U4: `panel.progress` (the gutter's `▎` from the line elaboration is at down to
+  the end of the file; Dark+ `#E09030`, 16 colours `std:3`, Light+ `#B86E00`) and `diag.lens*`
+  (the error lens text after a line: the whole style is used, italic included; Dark+
+  `#F14C4C`/`#CCA700`/`#3794FF italic`, 16 colours `bright:1`/`std:3`/`std:4 italic`, Light+
+  `#C72E0F`/`#9A6E00`/`#1A85FF italic`). A theme file saved before U4 keeps its (non-italic,
+  blue progress) values for these slots.
 
 `Preferences: Save Theme` writes every slot, so a saved file is the complete theme.
 

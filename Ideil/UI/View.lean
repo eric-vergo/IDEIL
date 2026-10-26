@@ -117,6 +117,22 @@ where
   let p : Pos := ⟨line, col⟩
   decide (a ≤ p) && decide (p < b)
 
+/-- WP3-U4: the error lens of buffer line `line` on screen row `y`: the first line of the most
+severe diagnostic starting on that line, at `x + 2` (`x`: the cell after the drawn text), cut to
+the cells before `right`, in `th.lens sev` over the row's background `bg`. Nothing when the lens
+is off, when fewer than 6 cells remain, or on a row cut on the right (`»`). -/
+def drawLens (scr : Screen) (s : State) (line y x right : Nat) (bg : Ideil.Term.Color)
+    (cut : Bool) : Screen := Id.run do
+  if !s.errorLens || cut then return scr
+  let lx := x + 2
+  if lx + 6 > right then return scr
+  let some d := (s.diagsOnLine line).find? (·.start.line == line) | return scr
+  let msg := (d.message.splitOn "\n").head!.trimAscii.toString
+  if msg.isEmpty then return scr
+  let st := s.theme.lens d.severity
+  let st := if st.bg == .default then { st with bg } else st
+  return scr.putStr y lx (ellipsize msg (right - lx)) st (right - lx)
+
 /-- One editor row `r` (0-based inside the text area): line number and marker in the gutter,
 then the visible slice of the line, styled as a layered pass (`docs/plan2/editor.md` §1, later
 layers win):
@@ -145,6 +161,10 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
     let d := diags[0]
     scr := scr.set y (gx + numW + 1)
       { ch := severityMarker d.severity, style := { fg := (th.diag d.severity).fg, bold := true } }
+  else if s.cur.progressLine.any (· ≤ line) then
+    -- WP3-U4: the elaboration progress bar, from the engine's line down (the leading cell
+    -- stays U8's declaration mark)
+    scr := scr.set y (gx + numW + 1) { ch := '▎', style := th.progress }
   let w := l.text.w
   let lineText := s.buf.getLine line
   let right := l.text.x + w
@@ -246,6 +266,8 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
   -- F1b (QA4-03): `»` in the last column of a line cut on the right, `«` in the first when the
   -- view is scrolled right past the start of a non-empty line
   let mark : Style := { th.dim with bg := base.bg }
+  -- WP3-U4: the error lens after the text (never on a `»` row)
+  scr := drawLens scr s line y x right base.bg (w > 1 && listWidth chars > w)
   if w > 1 && listWidth chars > w then
     scr := scr.set y (right - 1) { ch := '»', style := mark }
   if w > 1 && s.scrollCol > 0 && len > 0 then

@@ -1457,6 +1457,76 @@ def e1bTests (r : IO.Ref Result) : IO Unit := do
   check r "update: audit answer lands in the state" (s4.cur.audit == some (7, #[au]))
   check r "update: audit kept by later updates" ((s4.applyEngineUpdate { path := some "a.lean", progressLine := some (some 1) }).cur.audit == some (7, #[au]))
 
+/-! WP3-U4: the elaboration progress bar in the gutter and the error lens. -/
+
+def u4Tests (r : IO.Ref Result) : IO Unit := do
+  let lines := #["theorem foo : 1 = 1 := by", "  skip", "def x := 1", "def y := 2", "def z := 3"]
+  let base := State.ofDoc (docOf "a.lean" ("\n".intercalate lines.toList ++ "\n")) 80 24
+  let dE : Diag := { start := ⟨1, 2⟩, stop := ⟨1, 6⟩, severity := .error,
+                     message := "unsolved goals\n⊢ 1 = 1" }
+  let dW : Diag := { start := ⟨1, 0⟩, stop := ⟨1, 1⟩, severity := .warning, message := "unused" }
+  let s0 := base.setDiagnostics #[dW, dE]
+  let l0 := layout s0
+  let mk := l0.gutter.x + l0.gutter.w - 1
+  let tx := l0.text.x
+  let fr (s : State) := render s 80 24
+  -- progress: `▎` from the progress line down, the `E` row keeps `E`, `none` clears
+  let s1 := s0.applyEngineUpdate { path := some "a.lean", progressLine := some (some 3) }
+  let f1 := fr s1
+  check r "U4: progress marker on rows ≥ 3" ((f1.get 3 mk).ch == '▎' && (f1.get 4 mk).ch == '▎' &&
+    (f1.get 2 mk).ch == ' ' && (f1.get 0 mk).ch == ' ' && (f1.get 3 mk).style == s1.theme.progress)
+  let f1b := fr (s0.applyEngineUpdate { path := some "a.lean", progressLine := some (some 1) })
+  check r "U4: diagnostic marker beats progress" ((f1b.get 1 mk).ch == 'E' && (f1b.get 2 mk).ch == '▎' &&
+    (f1b.get 0 mk).ch == ' ')
+  let f1c := fr (s1.applyEngineUpdate { path := some "a.lean", progressLine := some none })
+  check r "U4: progress none clears" ((f1c.get 3 mk).ch == ' ' && (f1c.get 4 mk).ch == ' ')
+  check r "U4: progress leaves the leading gutter cell" ((f1.get 3 (mk - 1)).ch == ' ')
+  check r "U4: theme progress colours" (Theme.dark.progress.fg == .rgb 0xE0 0x90 0x30 &&
+    Theme.dark16.progress.fg == .std 3 && (Theme.ofSpec .light {}).progress.fg != .default)
+  -- lens: the most severe diagnostic's first line, at x + 2, italic in the severity colour
+  let f2 := fr s0
+  let row1 := f2.rowText 1
+  let lx := tx + "  skip".length + 2
+  check r "U4: lens shows the first line of the most severe diagnostic" ((row1.splitOn "unsolved goals").length == 2 &&
+    (row1.splitOn "⊢").length == 1 && (row1.splitOn "unused").length == 1)
+  check r "U4: lens at x + 2, italic, severity fg" ((f2.get 1 lx).ch == 'u' && (f2.get 1 (lx - 1)).ch == ' ' &&
+    (f2.get 1 lx).style.italic && (f2.get 1 lx).style.fg == (s0.theme.lens .error).fg &&
+    !(f2.get 1 lx).style.underline)
+  check r "U4: lens only on the diagnostic's start line" ((f2.rowText 0).trimAscii.toString.endsWith "by")
+  let f3 := fr { s0 with errorLens := false }
+  check r "U4: lens absent when off" (((f3.rowText 1).splitOn "unsolved").length == 1)
+  -- ellipsized to the cells before the right edge, absent under 6 cells and on `»` rows
+  let w := l0.text.w
+  let longMsg : Diag := { start := ⟨0, 0⟩, stop := ⟨0, 1⟩, severity := .warning,
+                          message := String.ofList (List.replicate 60 'm') }
+  let sE := (State.ofDoc (docOf "b.lean" (String.ofList (List.replicate (w - 20) 'a') ++ "\n")) 80 24).setDiagnostics #[longMsg]
+  let fE := fr sE
+  let rowE := fE.rowText 0
+  check r "U4: lens ellipsized" ((rowE.splitOn "…").length == 2 && (fE.get 0 (tx + w - 1)).ch == '…' &&
+    (fE.get 0 (tx + w - 2)).ch == 'm' && (fE.get 0 (tx + w - 18)).ch == 'm' && (fE.get 0 (tx + w - 19)).ch == ' ')
+  let sN := (State.ofDoc (docOf "c.lean" (String.ofList (List.replicate (w - 7) 'a') ++ "\n")) 80 24).setDiagnostics #[longMsg]
+  check r "U4: lens absent under 6 cells" ((((fr sN).rowText 0).splitOn "m").length == 1)
+  let sK := (State.ofDoc (docOf "d.lean" (String.ofList (List.replicate (w + 10) 'a') ++ "\n")) 80 24).setDiagnostics #[longMsg]
+  let fK := fr sK
+  check r "U4: lens absent on » rows" ((fK.get 0 (tx + w - 1)).ch == '»' && ((fK.rowText 0).splitOn "m").length == 1)
+  -- never over the selection: the selected line break stays, the lens starts after it
+  let sSel := s0.selectAll
+  let fSel := fr sSel
+  check r "U4: lens after the selected line break" ((fSel.get 1 (lx - 2)).style.bg == s0.theme.selection.bg &&
+    (fSel.get 1 lx).ch == 'u')
+  -- a click on the lens puts the cursor at the line end (the lens is not text)
+  let (sC, _) := update s0 (.mouse { kind := .press, button := .left, col := lx + 3, row := 1 })
+  check r "U4: click on the lens places the cursor at the line end" (sC.buf.cur == ⟨1, 6⟩)
+  -- toggle command
+  let (sT, cT) := Command.run .toggleErrorLens s0
+  check r "U4: toggle flips the lens and redraws" (!sT.errorLens && cT == #[.redraw] &&
+    (((fr sT).rowText 1).splitOn "unsolved").length == 1)
+  check r "U4: toggle back on" ((Command.run .toggleErrorLens sT).1.errorLens)
+  check r "U4: toggle in the palette" (Command.all.contains .toggleErrorLens &&
+    Command.toggleErrorLens.title == "View: Toggle Error Lens")
+  -- status label
+  check r "U4: status shows ⟳ L42" (((statusText { s0 with engineLabel := "supervised ⟳ L42" }).splitOn "supervised ⟳ L42").length == 2)
+
 /-! WP3-T2: the VT emulator (`Ideil.Term.Vt`): fixtures in every chunking, semantics, throughput. -/
 
 namespace VtT
@@ -2011,7 +2081,9 @@ def themeDiff (a b : Theme) : List String :=
     ("panelHeader", a.panelHeader, b.panelHeader), ("panelSel", a.panelSel, b.panelSel),
     ("panelError", a.panelError, b.panelError), ("helpBorder", a.helpBorder, b.helpBorder)] ++
     kinds.map (fun k => (s!"token {repr k}", a.token k, b.token k)) ++
-    sevs.map (fun v => (s!"diag {repr v}", a.diag v, b.diag v))
+    sevs.map (fun v => (s!"diag {repr v}", a.diag v, b.diag v)) ++
+    [("progress", a.progress, b.progress)] ++  -- WP3-U4
+    sevs.map (fun v => (s!"lens {repr v}", a.lens v, b.lens v))
   let co : List (String × Color × Color) := [
     ("currentLineBg", a.currentLineBg, b.currentLineBg), ("trailingWsBg", a.trailingWsBg, b.trailingWsBg),
     ("bracketMatchBg", a.bracketMatchBg, b.bracketMatchBg), ("findMatchBg", a.findMatchBg, b.findMatchBg),
@@ -2646,6 +2718,7 @@ def main : IO UInt32 := do
   p7Tests r
   f1bTests r  -- F1b
   e1bTests r  -- E1b
+  u4Tests r  -- WP3-U4
   VtT.run r  -- WP3-T2
   EncodeT.run r  -- WP3-T1
   -- WP3-U10a: theme data

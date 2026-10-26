@@ -360,6 +360,9 @@ structure State where
   -- end WP3-U10a ----------------------------------------------------------------------------
   /-- WP3-T3: the terminal panel (`Ideil/UI/Terminal.lean`, reducer `RunTerminal.lean`). -/
   term : TerminalState := {}
+  /-- WP3-U4: the error lens (first line of a line's most severe diagnostic after its text);
+  `IDEIL_ERROR_LENS=off` starts with it off, "View: Toggle Error Lens" flips it. -/
+  errorLens : Bool := true
 deriving Inhabited
 
 namespace State

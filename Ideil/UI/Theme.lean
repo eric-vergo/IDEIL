@@ -78,6 +78,18 @@ def token16 : Ideil.Lang.Lex.Kind → Style
   | .ident => {}
   | .text => {}
 
+/-- WP3-U4: the error lens (dimmed diagnostic text after a line): italic, severity colour. -/
+def lensDefault : Severity → Style
+  | .error => { fg := .rgb 0xF1 0x4C 0x4C, italic := true }
+  | .warning => { fg := .rgb 0xCC 0xA7 0x00, italic := true }
+  | .info => { fg := .rgb 0x37 0x94 0xFF, italic := true }
+
+/-- The same for a 16-colour terminal (never plain `red`: the pty tests read it as "diagnostic"). -/
+def lens16 : Severity → Style
+  | .error => { fg := .bright 1, italic := true }
+  | .warning => { fg := .std 3, italic := true }
+  | .info => { fg := .std 4, italic := true }
+
 end Theme
 
 structure Theme where
@@ -135,6 +147,10 @@ structure Theme where
   radiusPx : Nat := 6
   /-- Sidebar background (`default` in the terminal; Dark+ `#252526` in `Theme.gui`). -/
   sidebarBg : Color := .default
+  /-- WP3-U4: the gutter's `▎` from the elaborating line down (`EditorDoc.progressLine`). -/
+  progress : Style := { fg := .rgb 0xE0 0x90 0x30 }
+  /-- WP3-U4: the error lens text after a line with a diagnostic (`State.errorLens`). -/
+  lens : Severity → Style := Theme.lensDefault
 
 namespace Theme
 def dark : Theme := {}
@@ -146,6 +162,8 @@ def dark16 : Theme where
   findMatchBg := Color.std 3
   findCurrentBg := Color.std 6
   abbrevFg := Color.std 4
+  progress := { fg := Color.std 3 }
+  lens := Theme.lens16
 /-- WP3-U1: the GUI's Dark+ chrome (sidebar `#252526`, editor `#1E1E1E`, tabs `#1E1E1E` active /
 `#2D2D2D` inactive, borders `#474747`, accent `#3794FF`); `IdeilGui.run` uses it. -/
 def gui : Theme := { dark with
