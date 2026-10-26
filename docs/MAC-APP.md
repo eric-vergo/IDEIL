@@ -6,6 +6,11 @@ WP-14 raylib editor (`lake exe ideil-gui`). `--test` opens it twice on a copy of
 canvas; `--dmg` adds `dist/IDEIL-<version>-arm64.dmg`; `--install` copies the app to
 `/Applications`. `scripts/mac-smoke.sh` runs the `--test` variant as one of its steps.
 
+The disk image (`--dmg`) is a compressed (UDZO) image of volume `IDEIL` holding only
+`IDEIL.app` (no `Applications` link: drag the app to /Applications by hand); it carries the same ad hoc signature and
+the same elan requirement as the app (below). Round 2's build: see `docs/NIGHT-REPORT-2.md`
+section (e) for the app and dmg sizes.
+
 ## What is inside
 
 | Path | Origin |
@@ -55,7 +60,14 @@ was written (the terminal `ideil` keeps `ideil-stderr-<pid>.log` the same way);
 rules (`Ideil/UI/Launch.lean`: the `#eval`/line-count guard message, no engine for a single
 unreadable file).
 
-## In the window (WP2-P8)
+## In the window (round 2: WP2-P6, P8, F1a, F1b)
+
+- **Default layout.** 140x40 cells (`IDEIL_GUI_SIZE=COLSxROWS` overrides), with the file
+  tree sidebar on (Cmd-B hides it) rooted at the file's Lake workspace (else its folder). Tabs
+  appear once a second file is open (tree click, Cmd-P, go to definition). The infoview opens
+  by itself on a document's first goals when the editor keeps 60 columns (F9 toggles it,
+  `IDEIL_INFOVIEW_AUTO=off` disables auto-show). The palette (F1 or Cmd-Shift-P) lists every
+  command with its GUI keys (`Cmd-…`).
 
 - **HiDPI.** The window is created with `FLAG_WINDOW_HIGHDPI`. The canvas, the cells and the
   mouse coordinates are in physical pixels (`GetRenderWidth/Height`); the font is loaded at
@@ -64,6 +76,8 @@ unreadable file).
   16 pt font is a 32 px atlas and 140x40 cells are 2240x1600 px in a 1120x800 pt window.
 - **Zoom.** Cmd-= (or Cmd-+) / Cmd-- / Cmd-0 change the font by 2 pt between 8 and 40 pt and
   reset it to 16; the grid is recomputed for the same window and everything is repainted.
+  The sidebar and infoview keep their pixel widths, so they lose columns with the editor
+  (QA5-15).
   The palette entries "View: Zoom In/Out/Reset" still answer "Not available yet" (see
   `docs/decisions/WP2-P8-gui.md`).
 - **Title.** `name — IDEIL`, with ` •` after the name while the active tab has unsaved
@@ -72,16 +86,25 @@ unreadable file).
   message line asks first (press Ctrl-Q or close again to quit, Esc to stay).
 - **Recovery.** 2 s after the last edit of an unsaved tab, `<file>.ideil-recover` is written
   next to the file (every dirty tab); saving removes it, and so does quitting normally. It
-  survives a crash or `kill -9`, and the next open of the file mentions it.
+  survives a crash or `kill -9`, and the next open of the file mentions it; the palette
+  command "File: Restore from Recovery Copy" loads it into the buffer as one undoable edit (the
+  copy itself is left for you to delete). Read-only tabs never get one.
   `IDEIL_RECOVERY=off` turns it off (the terminal shares this, plus its signal handler).
 - **Pointer.** An I-beam over text and the find bar, a resize arrow over the sidebar and
-  infoview borders, a hand over the tab bar.
+  infoview borders, a hand over the tab bar (not yet checked by a human).
+- **Mouse.** Click, drag-select, double/triple click, wheel, click on tabs and tree rows,
+  Cmd-click (Ctrl-click) for go to definition; resting the pointer 600 ms on an identifier
+  shows the hover (F1a, not yet checked by a human).
+- **Library sources.** Go to definition into the toolchain, `.lake/packages/…` (Mathlib) or
+  anything outside the workspace opens a read-only tab with no engine.
+- **Glyphs.** SF Mono first, then Apple Symbols and Arial Unicode for missing glyphs; math
+  alphanumerics such as `𝔽` still draw `?`.
 
 ## Limits
 
-- One file per window, and one window per process: a second document starts a second copy
-  (`open -n`). There is no File menu; keys are the terminal's (Cmd acts as Ctrl,
-  `docs/decisions/WP-14-loop-and-canvas.md`).
+- One window per process. Files opened from the window become tabs; a second document from
+  Finder starts a second copy (`open -n`). There is no File menu; keys are the shared key map
+  (Cmd acts as Ctrl, `docs/decisions/WP2-P1-keymap.md`).
 - The dialog path (no document) was exercised by hand only; `--test` covers the document and
   argument paths.
 - `ideil-gui` is 173 MB because the Lean toolchain's runtime, elaborator and kernel are linked

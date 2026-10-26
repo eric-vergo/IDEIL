@@ -52,3 +52,13 @@ The plan's test surface was "container first, Mac when linked". On the Mac itsel
 The night is over: WP-01..WP-16 are merged or ready to merge, and the final regression on the Mac is green (`docs/status/WP-16.md`). Start with `docs/NIGHT-REPORT.md` (verdict per step, every package, measurements, deviations, product decisions to review, open bugs, next steps). To check the build yourself: `source scripts/env.sh && bash scripts/mac-smoke.sh` (exit code = number of FAILs). `/tmp/ideil-preflight-mathlib` is needed for its Mathlib step and is gone after a reboot; `scripts/preflight.sh` recreates it.
 
 The GUI ships as a macOS app: `bash scripts/bundle-app.sh --test --install` builds `dist/IDEIL.app` and copies it to /Applications (docs/MAC-APP.md).
+
+## Round 2 complete (2026-10-25)
+
+Round 2 (`docs/PLAN-2.md`: editor features, infoview, file tree, navigation, GUI polish) is
+merged on the same branch: every feature package, QA round 3 and its fix round, then the final
+regression. Start with `docs/NIGHT-REPORT-2.md` (verdict, feature table per shell, key map,
+packages, measurements, decisions to review, open bugs, next steps); the timeline and merge
+hashes are in `docs/NIGHT-LOG-2.md`, deviations in `docs/decisions/WP2-*.md`. The app in
+/Applications was rebuilt from the final tree (`bash scripts/bundle-app.sh --test --dmg
+--install`; `docs/MAC-APP.md`).
