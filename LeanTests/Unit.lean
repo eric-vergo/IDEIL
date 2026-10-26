@@ -6,6 +6,7 @@ import Ideil.Project.Setup
 import Ideil.Lang.Lex
 import Ideil.Edit.Abbrev
 import Ideil.Project.Tree
+import Ideil.Term.Vt
 
 /-! Reducer, decoder and view unit tests. Run: `lake exe ideil-test`. -/
 
@@ -1453,6 +1454,198 @@ def e1bTests (r : IO.Ref Result) : IO Unit := do
   check r "update: audit answer lands in the state" (s4.cur.audit == some (7, #[au]))
   check r "update: audit kept by later updates" ((s4.applyEngineUpdate { path := some "a.lean", progressLine := some (some 1) }).cur.audit == some (7, #[au]))
 
+/-! WP3-T2: the VT emulator (`Ideil.Term.Vt`): fixtures in every chunking, semantics, throughput. -/
+
+namespace VtT
+open Ideil.Term.Vt
+
+def vfeed (vt : VtScreen) (s : String) : VtScreen := vt.feed s.toUTF8
+
+def chunked (vt : VtScreen) (b : ByteArray) (n : Nat) : VtScreen := Id.run do
+  let mut vt := vt
+  for k in [0:(b.size + n - 1) / n] do vt := vt.feed (b.extract (k * n) (k * n + n))
+  return vt
+
+def texts (vt : VtScreen) : Array String := (Array.range vt.rows).map vt.rowText
+
+def cellAt (vt : VtScreen) (r c : Nat) : Cell := (vt.grid.getD r #[]).getD c {}
+
+def same (a b : VtScreen) : Bool :=
+  a.render 0 == b.render 0 && a.cur == b.cur && a.title == b.title &&
+    a.pendingReplies == b.pendingReplies && a.scrollback == b.scrollback && a.modes == b.modes
+
+def fixtureTests (r : IO.Ref Result) : IO Unit := do
+  let dir : System.FilePath := "tests/fixtures/vt"
+  let entries ← dir.readDir
+  let names := (entries.filterMap fun e =>
+    if e.path.extension == some "bin" then e.path.fileStem else none).qsort (· < ·)
+  check r "vt fixtures present" (names.size ≥ 15)
+  for n in names do
+    let bin ← IO.FS.readBinFile (dir / s!"{n}.bin")
+    let txtP := dir / s!"{n}.txt"
+    let mut cols := 80
+    let mut rows := 24
+    let mut expect : Option (Array String) := none
+    if ← txtP.pathExists then
+      let ls := (← IO.FS.readFile txtP).splitOn "\n"
+      match (ls.headD "").splitOn " " with
+      | [c, rr] => cols := c.toNat!; rows := rr.toNat!
+      | _ => pure ()
+      expect := some ((ls.drop 1).take rows).toArray
+    let base := VtScreen.new cols rows
+    let whole := base.feed bin
+    let mut line := s!"vt fixture {n}:"
+    for k in [1, 7, 64, 4096] do
+      let ok := same (chunked base bin k) whole
+      check r s!"vt {n} chunk {k} == whole" ok
+      line := line ++ s!" {k}:{if ok then "ok" else "FAIL"}"
+    if let some ex := expect then
+      let ok := texts whole == ex
+      check r s!"vt {n} rows" ok
+      line := line ++ s!" rows:{if ok then "ok" else "FAIL"}"
+      if !ok then IO.eprintln s!"  got {repr (texts whole)}\n  want {repr ex}"
+    let repP := dir / s!"{n}.reply"
+    if ← repP.pathExists then
+      let want ← IO.FS.readBinFile repP
+      let ok := (whole.takeReplies).2 == want
+      check r s!"vt {n} replies" ok
+      line := line ++ s!" reply:{if ok then "ok" else "FAIL"}"
+    IO.println line
+
+def semanticTests (r : IO.Ref Result) : IO Unit := do
+  let v0 := VtScreen.new 10 3
+  -- deferred wrap: the last column sets wrapPending; CR and CUP clear it; a printable wraps
+  let a := vfeed v0 "0123456789"
+  check r "vt wrapPending set" (a.cur.wrapPending && a.cur.col == 9 && a.cur.row == 0)
+  check r "vt wrapPending cleared by CR" (!(vfeed a "\r").cur.wrapPending && (vfeed a "\r").cur.col == 0)
+  let b := vfeed a "\x1b[2;2Hx"
+  check r "vt wrapPending cleared by CUP" (b.rowText 1 == " x" && b.cur.row == 1)
+  check r "vt deferred wrap prints on next row" ((vfeed a "X").rowText 1 == "X")
+  check r "vt DECAWM off overwrites last column" ((vfeed v0 "\x1b[?7l0123456789XY").rowText 0 == "012345678Y")
+  -- BCE
+  let e := vfeed v0 "ab\x1b[44m\x1b[2J"
+  check r "vt BCE ED" (e.grid.all fun row => row.all fun c => c.ch == ' ' && c.style.bg == .std 4)
+  let e2 := vfeed v0 "abcdef\x1b[1;3H\x1b[41m\x1b[K"
+  check r "vt BCE EL" (e2.rowText 0 == "ab" && (cellAt e2 0 5).style.bg == .std 1 &&
+    (cellAt e2 0 1).style.bg == .default)
+  -- 1049
+  let m := vfeed v0 "hello\x1b[?1049h"
+  check r "vt 1049 enter" (m.modes.altScreen && m.rowText 0 == "" && m.mainSaved.isSome)
+  let m2 := vfeed m "junk\x1b[?1049l"
+  check r "vt 1049 restore main grid" (!m2.modes.altScreen && m2.rowText 0 == "hello" &&
+    m2.cur.col == 5 && m2.cur.row == 0)
+  let m3 := vfeed v0 "ab\x1b[?47hxy\x1b[?47l"
+  check r "vt 47 keeps cursor" (m3.rowText 0 == "ab" && m3.cur.col == 4)
+  let m4 := vfeed v0 "ab\x1b[?1048h\x1b[3;3H\x1b[?1048lc"
+  check r "vt 1048 save/restore cursor" (m4.rowText 0 == "abc")
+  -- scrollback
+  let big := Id.run do
+    let mut s := ""
+    for i in [0:5000] do s := s ++ s!"line {i}\r\n"
+    return s
+  let sb := vfeed (VtScreen.new 80 24) big
+  check r "vt scrollback cap" (sb.scrollback.size ≤ 2000 + 256 && sb.scrollback.size ≥ 2000 &&
+    sb.maxScroll == sb.scrollback.size)
+  check r "vt render off shows scrollback" ((sb.render 1).size == 24 &&
+    (sb.render 1)[0]! == sb.scrollback.back! && (sb.render 0)[0]! == sb.grid[0]! &&
+    (sb.render 100000).size == 24)
+  let alt := vfeed (VtScreen.new 10 3) "\x1b[?1049h1\r\n2\r\n3\r\n4\r\n5"
+  check r "vt alt screen no scrollback" (alt.scrollback.size == 0 && alt.rowText 2 == "5")
+  let reg := vfeed (VtScreen.new 10 4) "\x1b[1;3r1\r\n2\r\n3\r\n4\r\n5"
+  check r "vt partial region no scrollback" (reg.scrollback.size == 0 && reg.rowText 2 == "5" &&
+    reg.rowText 0 == "3")
+  -- RIS keeps scrollback and title
+  let ris := vfeed (VtScreen.new 10 3) "1\r\n2\r\n3\r\n4\x1b]0;T\x07\x1b[31m\x1b[?25l\x1bc"
+  check r "vt RIS keeps scrollback and title" (ris.scrollback.size == 1 && ris.title == "T" &&
+    ris.rowText 0 == "" && ris.cur == {} && ris.modes == {})
+  -- caps
+  let sat := vfeed (VtScreen.new 10 5) "\x1b[99999999;5Hx"
+  check r "vt params saturate and clamp" (sat.cur.row == 4 && sat.rowText 4 == "    x")
+  let many := vfeed v0 ("\x1b[" ++ String.join (List.replicate 30 "1;"))
+  check r "vt param cap 16" (many.parser.params.size == 16)
+  let p17 := vfeed v0 "\x1b[1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;31mx"
+  check r "vt 17th param dropped" ((cellAt p17 0 0).style.fg == .default && (cellAt p17 0 0).style.bold)
+  let oscBig := vfeed v0 ("\x1b]0;" ++ String.ofList (List.replicate 5000 'a') ++ "\x07z")
+  check r "vt OSC cap" (oscBig.title.length == 4094 && oscBig.rowText 0 == "z")
+  let inter := vfeed v0 "\x1b[1 ! \"mx"
+  check r "vt intermediates cap" (inter.rowText 0 == "x" && (cellAt inter 0 0).style == {})
+  -- DECALN
+  let al := vfeed v0 "\x1b#8"
+  check r "vt DECALN fills E" (al.grid.all fun row => row.all fun c => c.ch == 'E')
+  -- SGR
+  let sg := (VtScreen.new 10 2).feed (← IO.FS.readBinFile "tests/fixtures/vt/sgr_colon_hand.bin")
+  check r "vt SGR colon forms" ((cellAt sg 0 0).style.fg == .rgb 255 0 0 &&
+    (cellAt sg 0 1).style.fg == .idx 208 && (cellAt sg 0 2).style.underline &&
+    (cellAt sg 0 3).style.bg == .rgb 1 2 3 && (cellAt sg 0 4).style == {})
+  let s2 := vfeed v0 "\x1b[38;5;196;48;2;10;20;30;1mX\x1b[0;100;91;7mY\x1b[39;49;22;27;4mZ\x1b[24;3m!"
+  check r "vt SGR semicolon forms" ((cellAt s2 0 0).style == { fg := .idx 196, bg := .rgb 10 20 30, bold := true } &&
+    (cellAt s2 0 1).style == { fg := .bright 1, bg := .idx 8, reverse := true } &&
+    (cellAt s2 0 2).style == { underline := true } && (cellAt s2 0 3).style == { italic := true })
+  -- wide chars
+  let w := vfeed v0 "中x"
+  check r "vt wide char + cont" ((cellAt w 0 0).ch == '中' && (cellAt w 0 1).cont && (cellAt w 0 2).ch == 'x')
+  let w2 := vfeed v0 "中\x1b[1;2Hy"
+  check r "vt overwrite cont half" ((cellAt w2 0 0).ch == ' ' && (cellAt w2 0 1).ch == 'y' && !(cellAt w2 0 1).cont)
+  -- UTF-8
+  let u := v0.feed (ByteArray.mk #[0xff, 0x41, 0xc3, 0x42, 0xe2, 0x82])
+  let u := u.feed (ByteArray.mk #[0xac, 0xed, 0xa0, 0x80])
+  check r "vt UTF-8 invalid and split" (u.rowText 0 == "�A�B€�")
+  -- C0 inside CSI, CAN, DCS, graphics
+  check r "vt C0 inside CSI" ((vfeed v0 "ab\x1b[1\rCx").rowText 0 == "ax")
+  let can := vfeed v0 "\x1b[31\x18m"
+  check r "vt CAN aborts" (can.rowText 0 == "m" && (cellAt can 0 0).style == {})
+  check r "vt DCS/APC consumed" ((vfeed v0 "\x1bPq#0;1\x1b\\o\x1b_x\x07y\x1b\\k").rowText 0 == "ok")
+  check r "vt DEC graphics" ((vfeed v0 "\x1b(0lqkx\x1b(Bq").rowText 0 == "┌─┐│q")
+  check r "vt BEL sets bell" ((vfeed v0 "\x07").bell)
+  -- modes
+  let tm := vfeed v0 "\x1b[?1h\x1b[?2004h\x1b[?1000h\x1b[?1006h\x1b[4 q"
+  check r "vt termModes" (tm.termModes == { appCursor := true, bracketedPaste := true } &&
+    tm.modes.mouse == 1000 && tm.modes.mouseSgr && tm.modes.cursorShape == 4)
+  check r "vt cursorPos?" ((vfeed v0 "ab").cursorPos? 0 == some (0, 2) &&
+    (vfeed v0 "\x1b[?25l").cursorPos? 0 == none && (vfeed v0 "ab").cursorPos? 1 == none)
+  -- tabs, origin, region
+  check r "vt HT and CBT" ((vfeed (VtScreen.new 20 2) "\tx\x1b[2Zy").rowText 0 == "y       x")
+  let org := vfeed (VtScreen.new 10 5) "\x1b[2;4r\x1b[?6h\x1b[1;1Hx\x1b[9;1Hy"
+  check r "vt DECOM" (org.rowText 1 == "x" && org.rowText 3 == "y")
+  check r "vt CUU stops at region top" ((vfeed (VtScreen.new 10 5) "\x1b[2;4r\x1b[3;1H\x1b[9Ax").rowText 1 == "x")
+  check r "vt REP" ((vfeed v0 "a\x1b[3b").rowText 0 == "aaaa")
+  check r "vt LNM" ((vfeed v0 "\x1b[20hab\ncd").rowText 1 == "cd")
+  -- replies
+  let (dsr, rep) := (vfeed v0 "\x1b[5n").takeReplies
+  check r "vt takeReplies" (rep == "\x1b[0n".toUTF8 && dsr.pendingReplies.size == 0)
+  -- resize
+  let rs := (vfeed (VtScreen.new 10 5) "abcdefgh\x1b[2;4r\x1b[5;5H").resize 5 3
+  check r "vt resize anchors top-left" (rs.rowText 0 == "abcde" && rs.rows == 3 && rs.cols == 5 &&
+    rs.cur.row == 2 && rs.cur.col == 4 && rs.scrollTop == 0 && rs.scrollBottom == 2 &&
+    rs.tabStops.size == 5 && rs.grid.all (·.size == 5))
+  let rw := (vfeed (VtScreen.new 10 2) "abcd中").resize 5 2
+  check r "vt resize cuts wide glyph" (rw.rowText 0 == "abcd" && !(cellAt rw 0 4).cont)
+  let ra := ((vfeed (VtScreen.new 10 3) "main\x1b[?1049h").resize 20 4).feed "\x1b[?1049l".toUTF8
+  check r "vt resize on alt keeps main" (ra.rowText 0 == "main" && ra.grid.size == 4 && ra.grid.all (·.size == 20))
+
+def throughput (r : IO.Ref Result) : IO Unit := do
+  let t := (← IO.monoMsNow) % 2   -- keeps the input a runtime value
+  let mut b : ByteArray := .empty
+  let mut i := t
+  while b.size < 1000000 do
+    for j in [0:6] do
+      b := b ++ s!"\x1b[3{(i + j) % 8}m word{j} \x1b[0m".toUTF8
+    b := b ++ "\r\n".toUTF8
+    i := i + 1
+  let t0 ← IO.monoMsNow
+  let vt := (VtScreen.new 80 24).feed b
+  let n := vt.scrollback.size
+  let t1 ← IO.monoMsNow
+  IO.println s!"vt: {b.size} bytes fed in {t1 - t0} ms"
+  check r "vt 1 MB < 500 ms" (t1 - t0 < 500 && n ≥ 2000 && n ≤ 2256)
+
+def run (r : IO.Ref Result) : IO Unit := do
+  fixtureTests r
+  semanticTests r
+  throughput r
+
+end VtT
+
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   let s0 : State := {}
@@ -1834,6 +2027,7 @@ def main : IO UInt32 := do
   p7Tests r
   f1bTests r  -- F1b
   e1bTests r  -- E1b
+  VtT.run r  -- WP3-T2
 
   -- P3: highlighting and decorations
   let hr ← IO.mkRef ((0, 0) : Nat × Nat)

@@ -1,0 +1,25 @@
+80 24
+c484afd (HEAD -> worktree-agent-a83fe2e6d82b3bec6, origin/claude/ideil-research-
+scope-az6yia, origin/HEAD, claude/ideil-research-scope-az6yia) Night log 3: U11
+merged, T2 dispatched
+292ef68 Merge U11: infoview mouse interactions (click toggles, message-row jump,
+ Left/Right, pointing hand)
+631fbe2 U11: GUI click script + pixel check in gui-regress, decision and status
+files
+57f979d U11: infoview mouse: press toggles and jumps, Left/Right, pointer shape,
+ unit/GUI/pty tests
+6d25ce3 (worktree-agent-a520af4e70da816fc) Night log 3: F-A merged, U3 and U11 d
+ispatched
+
+
+
+
+
+
+
+
+
+
+
+
+
