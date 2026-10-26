@@ -58,6 +58,18 @@ def withBar (s : State) (bar chrome : Option String) : State :=
   let (on, n) := barPrefs bar chrome s.isGui
   { s with prefs := { s.prefs with commandBar := on, commandBarMinCols := n } }
 
+/-- WP3-U8: whether the VS Code chrome is on: `IDEIL_CHROME=on|off` forces it, else the UI
+config's `chrome`, else the shell (on in the GUI, off in the terminal). -/
+def chromeOn (env : Option String) (cfg : Option Bool) (gui : Bool) : Bool :=
+  match env with
+  | some "on" => true
+  | some "off" => false
+  | _ => cfg.getD gui
+
+/-- WP3-U8: `prefs.chrome` from `chromeOn` (every part on or off). -/
+def withChrome (s : State) (env : Option String) : State :=
+  { s with prefs := { s.prefs with chrome := ChromePrefs.all (chromeOn env s.configSaved.chrome s.isGui) } }
+
 /-- Milliseconds between the last change and the save. -/
 def configDebounceMs : Nat := 2000
 

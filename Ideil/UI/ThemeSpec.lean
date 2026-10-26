@@ -115,6 +115,8 @@ def themeSlot? (t : Theme) : ThemeSlot → Option Style
   | .lensInfo => t.lens .info
   | .success => t.success  -- E2b
   | .infoStale => t.infoStale  -- E2b
+  | .breadcrumbFg => t.breadcrumbFg  -- WP3-U8
+  | .indentGuide => t.indentGuide
   | _ => none
 
 private def hex (v : Nat) : Color :=
@@ -422,7 +424,9 @@ def ofSpec (sp : ThemeSpec) (caps : Ansi.Caps := {}) : Theme :=
     gitModified := g .gitModified
     gitDeleted := g .gitDeleted
     diffAddedBg := (g .diffAddedBg).bg  -- WP3-U7
-    diffRemovedBg := (g .diffRemovedBg).bg }
+    diffRemovedBg := (g .diffRemovedBg).bg  -- WP3-U7
+    breadcrumbFg := g .breadcrumbFg  -- WP3-U8
+    indentGuide := g .indentGuide }
 
 end Theme
 

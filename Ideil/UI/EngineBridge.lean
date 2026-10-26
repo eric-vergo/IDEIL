@@ -876,7 +876,7 @@ private def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch
           let ss ← eng.symbols
           pure { symbols := some (r.id, ss.map fun x =>
             { name := x.name, kind := symbolKindName x.kind, selection := uiRange x.selection,
-              depth := x.depth }) }
+              depth := x.depth, range := uiRange x.range }) }  -- WP3-U8: range
         | .rename n => do
           let es ← eng.renameAt ep n
           pure { renameEdits := some (r.id, es.map (·.map fun e =>
@@ -1156,8 +1156,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       let b := (← IO.getEnv "IDEIL_INFOVIEW_AUTO") != some "off"
       loc := { loc with autoShow? := some b }
       pure b
-  let wanted := s.showGoals ||
-    (autoShow && !s.cur.info.autoShown && Layout.infoFits s.prefs s.cols)
+  let wanted := (s.showGoals ||
+    (autoShow && !s.cur.info.autoShown && Layout.infoFits s.prefs s.cols)) && s.goalsAllowed  -- WP3-U8: ‖
   if let some eng := eng? then
     if wanted && !busy && err.isNone && loc.goalsKey != some key
         && !(← br.sh.goalsBusy.get) then

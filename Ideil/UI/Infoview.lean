@@ -152,6 +152,9 @@ inductive Toggle where
   | section (s : Section)
   /-- Collapses a goal's hypotheses. -/
   | goal (i : Nat)
+  /-- WP3-U8 (`prefs.chrome.infoButtons`): the title's `⌖` (pin) and `‖` (pause) buttons
+  (`titleButtonAt`) and the bottom `[ Restart File ]` row. -/
+  | pin | pause | restart
 deriving BEq, Repr, Inhabited
 
 structure InfoviewState where
@@ -175,6 +178,12 @@ structure InfoviewState where
   autoShown : Bool := false
   /-- E2b: the span cursor on the selected row (index into its hoverable spans, `rowSpans`). -/
   spanSel : Option Nat := none
+  /-- WP3-U8: the chrome's buttons are shown (`State.infoState` copies
+  `prefs.chrome.infoButtons`), the file name for the title. -/
+  buttons : Bool := false
+  file : String := ""
+  /-- WP3-U8: `‖`: no goal requests while paused (the shown goals stay). -/
+  paused : Bool := false
 deriving Inhabited
 
 /-! ## Styles (local, so `Theme` needs no new fields) -/
@@ -219,12 +228,33 @@ private def arrow (st : InfoviewState) (t : Toggle) : String :=
 private def plural (n : Nat) (one : String) : String :=
   s!"{n} {one}{if n == 1 then "" else "s"}"
 
+/-- WP3-U8: ` File.lean:69:83` (1-based line and column). -/
+def titleBase (st : InfoviewState) : String :=
+  let f := if st.file.isEmpty then "Infoview" else st.file
+  s!" {f}:{st.pos.line + 1}:{st.pos.col + 1}"
+
 /-- The title row: ` Infoview  Ln L, Col C  [pinned]  (updating…)`. -/
 def titleLine (st : InfoviewState) (th : Theme) : Line :=
+  if st.buttons then
+    -- WP3-U8: ` File.lean:69:83  ⌖ ‖`, a button in `accent` while it is on
+    let on (b : Bool) : Style := if b then { th.accent with bold := true } else th.header
+    let stale := if st.stale then #[("  (updating…)", th.dim)] else #[]
+    ln (#[(titleBase st, th.header), ("  ", th.header), ("⌖", on st.pinned.isSome), (" ", th.header),
+      ("‖", on st.paused)] ++ stale)
+  else
   let base := s!" Infoview  Ln {st.pos.line + 1}, Col {st.pos.col + 1}"
   let pin := if st.pinned.isSome then #[("  [pinned]", th.header)] else #[]
   let stale := if st.stale then #[("  (updating…)", th.dim)] else #[]
   ln (#[(base, th.header)] ++ pin ++ stale)
+
+/-- WP3-U8: the button under cell column `c` of the title row (`⌖` pin, `‖` pause; each takes
+its cell and the one after it). -/
+def titleButtonAt (st : InfoviewState) (c : Nat) : Option Toggle :=
+  if !st.buttons then none else
+  let x := Ideil.Term.listWidth (titleBase st).toList + 2
+  if c + 1 ≥ x && c ≤ x then some .pin
+  else if c == x + 2 || c == x + 3 then some .pause
+  else none
 
 /-- E2b: the style of a span of kind `kind` on a row whose default style is `base`: `const` the
 semantic function colour, `local` the semantic variable colour, `keyword`/`sort` the keyword
@@ -345,8 +375,10 @@ def lines (st : InfoviewState) (th : Theme) : Array Line := Id.run do
   let t := Toggle.section sec
   let head := match sec with
     | .expectedType => "Expected type"
-    | _ => if gs.isEmpty then "Tactic state" else s!"Tactic state ({plural gs.size "goal"})"
-  out := out.push (ln #[(" " ++ arrow st t, {}), (head, th.header)] {} (some t))
+    | _ => if gs.isEmpty || st.buttons then "Tactic state" else s!"Tactic state ({plural gs.size "goal"})"
+  -- WP3-U8: `▾ Tactic state  2 goals` with the count in `accent`
+  let count := if st.buttons && !gs.isEmpty && sec != .expectedType then #[("  " ++ plural gs.size "goal", th.accent)] else #[]
+  out := out.push (ln (#[(" " ++ arrow st t, {}), (head, th.header)] ++ count) {} (some t))
   if !isCollapsed st t then
     if gs.isEmpty && st.goals.accomplished && st.goals.note?.isNone then
       out := out.push (ln #[("   Goals accomplished ✓", th.success)])  -- E2b
@@ -369,6 +401,10 @@ def lines (st : InfoviewState) (th : Theme) : Array Line := Id.run do
         out := out.push { ln #[(s!"   L{d.start.line + 1}:C{d.start.col + 1} ", {}),
           (severityWord d.severity ++ ":", severityStyle th d.severity), (" " ++ first, {})] with
           target := some d.start }
+  -- WP3-U8: the restart button
+  if st.buttons then
+    out := out.push (ln #[("", {})])
+    out := out.push (ln #[(" ", {}), ("[ Restart File ]", th.accent)] {} (some .restart))
   return out
 
 /-- Exactly `width` cells from styled characters: wide glyphs take a continuation cell (or a

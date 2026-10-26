@@ -1,0 +1,37 @@
+# WP3-U8: the VS Code chrome in the terminal (`IDEIL_CHROME=on`, 120x40, embedded engine). Row 0
+# is the command bar (U9), row 1 the breadcrumbs `ok.lean › t` once the symbols arrived; the status
+# bar has `⊗ 0 ⚠ 0`. A second tab (quick open) gives ` ok.lean ×  B.lean × ` on row 1 (breadcrumbs
+# row 2); a click on B's `×` closes it. F9: the infoview title ` ok.lean:L:C  ⌖ ‖`; F10: the panel
+# header ends in ` ⤢ ×`; Ctrl-B: the sidebar's OUTLINE section lists `ƒ t` and `ƒ double`.
+env IDEIL_ENGINE=embedded
+env IDEIL_CHROME=on
+env IDEIL_INFOVIEW_AUTO=off
+timeout 60
+write $TMP/proj/B.lean def b := 1\n
+copy $FIXTURES/ok.lean $TMP/proj/ok.lean
+open $TMP/proj/ok.lean 120x40
+expect_row -1 embedded ✓
+expect_row 0 ^ ◀ ▶
+expect_row 1 ^ ok\.lean › t$
+expect_row 2 ^.. 1  theorem t
+expect_row -1 ⊗ 0 ⚠ 0
+key C-p
+expect Go to file
+type B.lean
+expect B\.lean
+key Enter
+expect_row 1 ^ ok\.lean ×  B\.lean ×
+expect_row 2 ^ B\.lean
+expect_row 3 ^   1  def b := 1
+click 20 2
+expect_row 1 ^ ok\.lean › t$
+expect_row 2 ^.. 1  theorem t
+key F9
+expect ok\.lean:1:1  ⌖ ‖
+key F10
+expect ⤢ ×
+key C-b
+expect ▾ OUTLINE
+expect ƒ t
+expect ƒ double
+shot chrome_tui

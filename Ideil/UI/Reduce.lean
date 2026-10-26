@@ -509,7 +509,7 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
     | some .gutter => (s.pressText m l.text.x, #[])
     | some .tabBar =>
       match s.tabAt l.tabBar.x m.col with
-      | some i => s.switchTab i
+      | some (i, close) => if close then s.closeTab i else s.switchTab i  -- WP3-U8: `×`
       | none => (s, #[])
     | some .sidebar => ({ s with focus := .sidebar }, #[])
     | some .sidebarBorder => ({ s with drag := some .sidebarBorder }, #[])

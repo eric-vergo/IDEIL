@@ -107,6 +107,15 @@ editor.text = default
   `Goals accomplished ✓` row. `infoview.goal`/`hyp`/`turnstile`/`case` are still *later*. The
   16-colour terminal quantises these colours through the theme like the editor's tokens.
 
+- Drawn since WP3-U8 (no new slot): `chrome.breadcrumbFg` (the breadcrumbs row's directories and
+  separators; the file name and symbols use `editor.text`; Dark+ `#A9A9A9`, 16 colours grey,
+  Light+ `#616161`), `editor.indentGuide` (the `│` guides; Dark+ `#404040`, 16 colours grey,
+  Light+ `#D3D3D3`), `chrome.success` (also the gutter's `✓` declaration mark, bold; `?`/`!` use
+  `diag.warning`'s and `✗` `diag.error`'s foreground, `⟳` `chrome.dim`), `chrome.accent` (the
+  infoview's `n goals`, its active `⌖ ‖` buttons and `[ Restart File ]`, the current OUTLINE row,
+  the GUI's active panel tab underline). The GUI's Dark+ status bar is now `#CCCCCC` on `#181818`
+  (`chrome.status`, part of the GUI overlay; the terminal keeps reverse video).
+
 `Preferences: Save Theme` writes every slot, so a saved file is the complete theme.
 
 ## Keys

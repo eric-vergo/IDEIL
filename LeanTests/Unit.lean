@@ -1323,7 +1323,7 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
   let row0 := rt.rowText 0
   check r "QA4-02 active tab visible, left marker" ((row0.splitOn " d.lean ").length == 2 && row0.startsWith "‹")
   let dx := ((st.tabBarItems 60).2.2.find? (·.1 == 4)).map (·.2.1)
-  check r "QA4-02 click hits the scrolled tab" (dx.any fun x => st.tabAt 0 (x + 1) == some 4)
+  check r "QA4-02 click hits the scrolled tab" (dx.any fun x => (st.tabAt 0 (x + 1)).map (·.1) == some 4)
   let st0 := { st with active := 0 }
   check r "QA4-02 right marker" (((render st0 60 24).rowText 0).trimAsciiEnd.toString.endsWith "›")
   -- QA4-03: clip markers
@@ -2138,7 +2138,7 @@ def run : IO (Nat × Nat) := do
   let d3 := themeDiff (Theme.ofSpec .dark16 {}) Theme.dark16
   check "ofSpec dark16 == Theme.dark16" d3.isEmpty s!"{d3}"
   check "gui = darkPlus + overlay" (ThemeSpec.darkPlus.overlay ThemeSpec.guiOverlay == ThemeSpec.darkPlusGui &&
-    ThemeSpec.guiOverlay.size == 7) s!"{ThemeSpec.guiOverlay.size}"
+    ThemeSpec.guiOverlay.size == 8) s!"{ThemeSpec.guiOverlay.size}"
   check "state default theme is darkPlus" (themeDiff ({} : State).theme (Theme.ofSpec ({} : State).themeSpec {})).isEmpty
   -- the text format
   let dp := ThemeSpec.darkPlus
@@ -3132,6 +3132,206 @@ def run (r : IO.Ref Result) : IO Unit := do
 end CodeActionsT
 -- E3 end
 
+/-! WP3-U8: VS Code chrome (breadcrumbs, tab ×, status items, outline, indent guides, infoview
+and panel buttons) and the declaration marks in the gutter. -/
+namespace ChromeT
+
+def text : String := "namespace Foo\n\ntheorem fine : 1 + 1 = 2 := by\n  decide\n\ndef plain : Nat :=\n    3\nend Foo\n"
+
+def decl (name : String) (a b : Nat) (status : UIDeclState) (kernel : UIKernelState := .notRun) : UIDeclStatus :=
+  { name, kind := "theorem", start := ⟨a, 0⟩, stop := ⟨b, 5⟩, sel := ⟨a, 8⟩, status, kernel }
+
+def syms : Array UISymbol := #[
+  { name := "Foo", kind := "namespace", selection := (⟨0, 10⟩, ⟨0, 13⟩), depth := 0, range := (⟨0, 0⟩, ⟨7, 7⟩) },
+  { name := "fine", kind := "declaration", selection := (⟨2, 8⟩, ⟨2, 12⟩), depth := 1, range := (⟨2, 0⟩, ⟨3, 8⟩) },
+  { name := "plain", kind := "declaration", selection := (⟨5, 4⟩, ⟨5, 9⟩), depth := 1, range := (⟨5, 0⟩, ⟨6, 5⟩) }]
+
+/-- `text` at `/w/Ideil/UI/Ex.lean` (workspace `/w`), cursor in `fine`'s body, statuses for
+`fine` (accomplished) and `plain` (sorry), the symbols cached; chrome on. -/
+def st0 (chrome := true) (cols := 120) (rows := 30) : State :=
+  let d : EditorDoc := { buf := (Buffer.ofString text).setCursor ⟨3, 2⟩, doc := { path := "/w/Ideil/UI/Ex.lean" } }
+  let decls := #[decl "fine" 2 3 .accomplished, decl "plain" 5 6 .«sorry»]
+  let ds : UIDeclStatuses := { decls, text := (Buffer.ofString text).lines, complete := true }
+  let d := { d with declStatus := some ds, symbols := syms }
+  let s : State := { docs := #[d], cols, rows, tree := { root := "/w", cwd := "/w" } }
+  { s with prefs := { s.prefs with chrome := ChromePrefs.all chrome } }
+
+def press (s : State) (col row : Nat) : State × Array Cmd :=
+  update s (.mouse { kind := .press, button := .left, col, row })
+
+def frame (s : State) : Screen := render s.prepareFrame s.cols s.rows
+
+def run (r : IO.Ref Result) : IO Unit := do
+  -- geometry: every part but the breadcrumbs leaves the layout alone; with the breadcrumbs the
+  -- editor starts one row lower; 80x24 with chrome off is today's
+  let b : BuildPanel := {}
+  let bv : BuildPanel := { visible := true }
+  let mut same := true
+  let mut shifted := true
+  for (cols, rows, n, bp, side, info, bar) in [(80, 24, 1, b, false, false, false), (120, 40, 2, bv, true, true, false),
+      (140, 40, 3, bv, true, true, true), (100, 30, 1, bv, false, true, true), (40, 12, 2, b, true, false, false)] do
+    let p : LayoutPrefs := { sidebar := side, infoview := info, commandBar := bar }
+    let l0 := Layout.compute p cols rows n bp
+    let l1 := Layout.compute { p with chrome := { ChromePrefs.all true with breadcrumbs := false } } cols rows n bp
+    let l2 := Layout.compute { p with chrome := ChromePrefs.all true } cols rows n bp
+    same := same && l0 == l1 && l0.breadcrumbs.isEmpty
+    shifted := shifted && l2.breadcrumbs.h == 1 && l2.breadcrumbs.y == l0.text.y && l2.text.y == l0.text.y + 1 &&
+      l2.text.h + 1 == l0.text.h && l2.breadcrumbs.x == l0.gutter.x && l2.status == l0.status && l2.panel == l0.panel
+  check r "U8 geometry: chrome off (and every part but breadcrumbs) is today's layout" same
+  check r "U8 geometry: breadcrumbs take one row under the tab bar" shifted
+  check r "U8 geometry: 80x24 chrome off text = ⟨6, 0, 74, 22⟩"
+    ((Layout.compute {} 80 24 1 {}).text == ⟨6, 0, 74, 22⟩)
+  check r "U8 hit: the breadcrumbs row" ((Layout.compute { chrome := ChromePrefs.all true } 80 24 1 {}).hit 10 0 == some .breadcrumbs)
+  check r "U8 chromeOn: env wins, then config, then the shell"
+    (State.chromeOn (some "on") (some false) false && !State.chromeOn (some "off") none true &&
+      State.chromeOn none none true && !State.chromeOn none none false && !State.chromeOn none (some false) true)
+  -- breadcrumbs: dirs › file › namespace › declaration (the innermost around the cursor)
+  let s := st0
+  check r "U8 breadcrumbs: Ideil › UI › Ex.lean › Foo › fine"
+    ((Chrome.breadcrumbLayout s).1 == " Ideil › UI › Ex.lean › Foo › fine")
+  let sNs := s.setBuf (s.buf.setCursor ⟨4, 0⟩)
+  check r "U8 breadcrumbs: between declarations only the namespace"
+    ((Chrome.breadcrumbLayout sNs).1 == " Ideil › UI › Ex.lean › Foo")
+  check r "U8 breadcrumbs: the row is drawn" ((frame s).rowText 0 |>.startsWith " Ideil › UI › Ex.lean › Foo › fine")
+  -- a press on `UI` opens quick open with `Ideil/UI/`; on `fine` the outline (`@`)
+  let (sq, _) := press s 10 0
+  check r "U8 breadcrumbs: a press on a directory opens quick open with its prefix"
+    (match sq.overlay with | some (.quickPick q) => q.query == "Ideil/UI/" | _ => false)
+  let (so, _) := press s 31 0
+  check r "U8 breadcrumbs: a press on the symbol opens the outline"
+    (match so.overlay with | some (.quickPick q) => q.query.startsWith "@" | _ => false)
+  -- chrome off: no row, no request
+  check r "U8 breadcrumbs: off by default" ((layout (st0 false)).breadcrumbs.isEmpty)
+  -- tab ×: label ` name × `; a press on `×` closes, on the name switches; a dirty tab asks
+  let d2 : EditorDoc := { buf := Buffer.ofString "x\n", doc := { path := "/w/B.lean" } }
+  let s2 := { s with docs := s.docs.push d2 }
+  check r "U8 tab ×: labels" ((s2.tabBarItems 100).2.2.map (·.2.2) == #[" Ex.lean × ", " B.lean × "])
+  let w0 := " Ex.lean × ".length
+  check r "U8 tabAt: name vs close" (s2.tabAt 0 2 == some (0, false) && s2.tabAt 0 (w0 - 2) == some (0, true) &&
+    s2.tabAt 0 (w0 + 2) == some (1, false) && s2.tabAt 0 (w0 + " B.lean × ".length - 2) == some (1, true))
+  let l2 := layout s2
+  let (sc, _) := press s2 (l2.tabBar.x + w0 + " B.lean × ".length - 2) l2.tabBar.y
+  check r "U8 tab ×: a press on × closes the tab" (sc.docs.size == 1 && sc.cur.tabName == "Ex.lean")
+  let s2d := s2.modifyDoc fun d => { d with doc := { d.doc with dirty := true } }
+  let (sd, _) := press s2d (l2.tabBar.x + w0 - 1) l2.tabBar.y
+  check r "U8 tab ×: a dirty tab asks first" (sd.docs.size == 2 && sd.mode == .confirmClose 0)
+  check r "U8 tab ×: off by default" ((({ s2 with prefs := {} } : State).tabBarItems 100).2.2.map (·.2.2) == #[" Ex.lean ", " B.lean "])
+  -- status items: left counts, right items, dropped Spaces → UTF-8 → LF → {} lean4 before the name
+  let dg : Diag := { start := ⟨0, 0⟩, stop := ⟨0, 1⟩, severity := .error, message := "e" }
+  let sS0 := s.modifyDoc fun d => { d with doc := { d.doc with path := "Ex.lean" }, diagnostics := #[dg] }
+  let sS := { sS0 with git := { sS0.git with branch := "main" } }
+  let stAt (n : Nat) := statusText { sS with cols := n }
+  check r "U8 status: left items" ((stAt 160).startsWith "IDEIL  ⑂ main  ⊗ 1 ⚠ 0  /w/Ideil/UI/Ex.lean")
+  check r "U8 status: right items" ((stAt 160).endsWith "Spaces: 2  UTF-8  LF  {} lean4 | F1 help")
+  let lens := (List.range 60).map fun k => stAt (150 - k)
+  let has (t p : String) : Nat := if (t.splitOn p).length > 1 then 1 else 0
+  let order := lens.map fun t => (has t "Spaces", has t "UTF-8", has t "  LF", has t "{} lean4")
+  check r "U8 status: drop order Spaces, UTF-8, LF, {} lean4"
+    (order.all fun (a, b, c, d) => a ≤ b && b ≤ c && c ≤ d)
+  check r "U8 status: every width fits and keeps the file name while items remain"
+    ((List.range 60).all fun k => let t := stAt (150 - k); t.length ≤ 150 - k &&
+      ((t.splitOn "{} lean4").length == 1 || (t.splitOn "Ex.lean").length > 1))
+  check r "U8 status: off keeps today's text" (statusText { sS with prefs := {} } == statusPlain { sS with prefs := {} })
+  let st := stAt 160
+  let lnCol := ((RunChrome.findSub st "Ln ").getD 0) + 1
+  check r "U8 status: hits" (RunChrome.statusHit { sS with cols := 160 } lnCol == some .gotoLine &&
+    RunChrome.statusHit { sS with cols := 160 } 15 == some .problems && RunChrome.statusHit { sS with cols := 160 } 8 == some .gitRefresh)
+  -- indent guides: columns 2k inside the leading blanks; blank lines take the next line's indent
+  let bI := Buffer.ofString "a\n    b\n\n      c\n  d\n"
+  check r "U8 indent guides: fixture" ((List.range 5).map (Chrome.indentGuideCols bI ·) ==
+    [#[], #[2], #[2, 4], #[2, 4], #[]])
+  let sI := { (State.ofDoc { buf := bI } 80 24) with prefs := { chrome := { indentGuides := true } } }
+  let fI := frame sI
+  check r "U8 indent guides: drawn in the text" ((fI.get 1 (State.textLeft + 2)).ch == '│' && (fI.get 3 (State.textLeft + 4)).ch == '│' &&
+    (fI.get 1 (State.textLeft + 0)).ch == ' ')
+  let sIs := (sI.setBuf (bI.setCursor ⟨1, 4⟩)).setAnchor (some ⟨1, 0⟩)
+  check r "U8 indent guides: never over the selection" (((frame sIs).get 1 (State.textLeft + 2)).ch == ' ')
+  check r "U8 indent guides: off by default" (((frame { sI with prefs := {} }).get 1 (State.textLeft + 2)).ch == ' ')
+  -- declaration marks: precedence, first line only, cleared by an edit in the declaration
+  check r "U8 decl glyphs: precedence" (
+    (Chrome.declGlyph (decl "a" 0 0 .accomplished)).map (·.1) == some "✓" &&
+    (Chrome.declGlyph (decl "a" 0 0 .accomplished .verified)).map (·.1) == some "✓✓" &&
+    (Chrome.declGlyph (decl "a" 0 0 .ok .verified)).map (·.1) == some "✓" &&
+    (Chrome.declGlyph (decl "a" 0 0 .ok)).isNone &&
+    (Chrome.declGlyph (decl "a" 0 0 .«sorry» .verified)).map (·.1) == some "?" &&
+    (Chrome.declGlyph (decl "a" 0 0 .warning)).map (·.1) == some "!" &&
+    (Chrome.declGlyph (decl "a" 0 0 .accomplished .failed)).map (·.1) == some "✗" &&
+    (Chrome.declGlyph (decl "a" 0 0 .error)).map (·.1) == some "✗" &&
+    (Chrome.declGlyph (decl "a" 0 0 .pending)).map (·.1) == some "⟳")
+  let sM := st0 false
+  let fM := frame sM
+  let gx := (layout sM).gutter.x
+  check r "U8 decl marks: ✓ on the theorem's first line only, ? on the sorry one (chrome off too)"
+    ((fM.get 2 gx).ch == '✓' && (fM.get 3 gx).ch == ' ' && (fM.get 5 gx).ch == '?' && (fM.get 0 gx).ch == ' ' &&
+      (fM.get 2 gx).style.fg == sM.theme.success.fg)
+  let sE := (st0 false).setBuf ((Buffer.ofString (text.replace "  decide" "  decide!")).setCursor ⟨3, 2⟩)
+  check r "U8 decl marks: an edit in the body clears the mark until the next status"
+    (((frame sE).get 2 gx).ch == ' ' && ((frame sE).get 5 gx).ch == '?')
+  let sV := (st0 false).modifyDoc fun d => { d with declStatus := d.declStatus.map fun ds =>
+    { ds with decls := ds.decls.modify 0 fun x => { x with kernel := .verified } } }
+  check r "U8 decl marks: ✓✓ when verified and two cells are free"
+    (((frame sV).get 2 gx).ch == '✓' && ((frame sV).get 2 (gx + 1)).ch == '✓')
+  -- outline: rows, the current one, a press jumps (Go Back returns), the header folds
+  let sO := { s with prefs := { s.prefs with sidebar := true } }
+  let lO := layout sO
+  let orc := Chrome.outlineRect sO lO
+  let fO := frame sO
+  check r "U8 outline: header and rows" ((fO.rowText orc.y).startsWith " ▾ OUTLINE" &&
+    (fO.rowText (orc.y + 1)).startsWith "   {} Foo" && (fO.rowText (orc.y + 3)).startsWith "     ƒ plain")
+  check r "U8 outline: the current symbol in accent" ((fO.get (orc.y + 2) 7).style.fg == sO.theme.accent.fg)
+  let (sJ, _) := press sO 8 (orc.y + 3)
+  check r "U8 outline: a press jumps to the symbol" (sJ.buf.cur == ⟨5, 4⟩ && sJ.nav.back.size == sO.nav.back.size + 1)
+  let (sF, _) := press sO 3 orc.y
+  check r "U8 outline: the header folds" (!sF.outlineOpen && Chrome.outlineRows sF (layout sF) == 1)
+  check r "U8 outline: off by default" (Chrome.outlineRows { sO with prefs := { sO.prefs with chrome := {} } } lO == 0)
+  -- symbols: asked once per text version while shown, the answer cached
+  let sK0 := { st0 with docs := st0.docs.modify 0 fun d => { d with symbols := #[] } }
+  let (sK, _) := update sK0 (.tick 1)
+  check r "U8 symbols: asked while the breadcrumbs show" ((sK.navReq?.map (·.kind)) == some .symbols && sK.cur.symbolsAsk.isSome)
+  let (sK2, _) := update sK (.tick 2)
+  check r "U8 symbols: not asked twice" (sK2.navReq?.map (·.id) == sK.navReq?.map (·.id))
+  let id := (sK.navReq?.map (·.id)).getD 0
+  let (sK3, _) := update (sK2.applyEngineUpdate { symbols := some (id, syms) }) (.tick 3)
+  check r "U8 symbols: the answer is cached" (sK3.cur.symbols == syms && sK3.cur.symbolsGot == some 0)
+  check r "U8 symbols: not asked with the chrome off" ((update (st0 false) (.tick 1)).1.navReq?.isNone)
+  -- infoview: title `Ex.lean:4:3  ⌖ ‖`, `n goals`, `[ Restart File ]`
+  let sInf := { s with prefs := { s.prefs with infoview := true } }
+  let sInf := sInf.modifyDoc fun d => { d with info := d.info.apply { goals := #[{ type := "True" }, { type := "False" }] } ⟨3, 2⟩ #[] }
+  let li := layout sInf
+  let rowsI := Infoview.rowStrings (sInf.infoState.render sInf.theme sInf.infoWidth)
+  check r "U8 infoview: title with ⌖ ‖" ((rowsI.getD 0 "") == " Ex.lean:4:3  ⌖ ‖")
+  check r "U8 infoview: n goals after Tactic state" ((rowsI.getD 1 "") == " ▾ Tactic state  2 goals")
+  check r "U8 infoview: [ Restart File ] last" ((rowsI.back?.getD "") == " [ Restart File ]")
+  let px := li.infoview.x + 1 + " Ex.lean:4:3  ".length
+  let (sP, _) := press sInf px li.infoview.y
+  check r "U8 infoview: ⌖ pins" (sP.cur.info.pinned == some ⟨3, 2⟩)
+  let (sPa, _) := press sInf (px + 2) li.infoview.y
+  check r "U8 infoview: ‖ pauses (no goal requests)" (sPa.cur.info.paused && !sPa.goalsAllowed && sInf.goalsAllowed)
+  let (sPb, _) := press sPa (px + 2) li.infoview.y
+  check r "U8 infoview: ‖ again resumes" (sPb.goalsAllowed)
+  let n := rowsI.size
+  let rowR := li.infoview.y + n - 1
+  let (sR, cR) := press sInf (li.infoview.x + 4) rowR
+  check r "U8 infoview: [ Restart File ] emits restartEngine" (cR.contains .restartEngine && sR.cur.info.collapsed == sInf.cur.info.collapsed)
+  let sRk := sInf.setInfo { sInf.infoState with sel := n - 1 }
+  let (_, cRk) := update { sRk with focus := .infoview } (.key .enter {})
+  check r "U8 infoview: Enter on [ Restart File ] emits restartEngine" (cRk.contains .restartEngine)
+  check r "U8 infoview: off keeps today's title" ((Infoview.rowStrings ((st0 false).infoState.render Theme.dark 40)).getD 0 "" |>.startsWith " Infoview  Ln")
+  -- panel: ` ⤢ ×` on the right; ⤢ maximises and restores, × hides
+  let sPn := { s with build := { s.build with visible := true } }
+  let lp := layout sPn
+  check r "U8 panel: ⤢ × in the header" ((frame sPn).rowText lp.panel.y |>.endsWith " ⤢ ×")
+  let (sMx, _) := press sPn (lp.panel.x + lp.panel.w - 3) lp.panel.y
+  check r "U8 panel: ⤢ maximises" (sMx.prefs.panelRows == some 25 && (layout sMx).panel.h == 25)
+  let (sMx2, _) := press sMx (lp.panel.x + lp.panel.w - 3) (layout sMx).panel.y
+  check r "U8 panel: ⤢ again restores" (sMx2.prefs.panelRows == none && layout sMx2 == lp)
+  let (sH, _) := press sPn (lp.panel.x + lp.panel.w - 1) lp.panel.y
+  check r "U8 panel: × hides" (!sH.build.visible)
+  let (sT, _) := press sPn (lp.panel.x + 3) lp.panel.y
+  check r "U8 panel: the tab labels still switch" (sT.panel.tab == .build && sT.build.visible)
+
+end ChromeT
+
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   Ideil.Project.Config.disabled.set true  -- WP3-U9: never the user's ~/.config/ideil/config
@@ -3528,6 +3728,7 @@ def main : IO UInt32 := do
   DiffT.run r  -- WP3-U7
   ThemeEdT.run r  -- WP3-U10b
   CodeActionsT.run r  -- E3
+  ChromeT.run r  -- WP3-U8
 
   -- P3: highlighting and decorations
   let hr ← IO.mkRef ((0, 0) : Nat × Nat)

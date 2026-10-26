@@ -594,6 +594,7 @@ def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String
   let (cols, rows) ← termSize
   let st ← initialState paths startMsg cols rows
   let st := st.withBar (← IO.getEnv "IDEIL_COMMAND_BAR") (← IO.getEnv "IDEIL_CHROME")  -- WP3-U9
+  let st := st.withChrome (← IO.getEnv "IDEIL_CHROME")  -- WP3-U8
   -- P3: hand-picked token colours on a 16-colour terminal (quantised Dark+ is mostly grey);
   -- WP3-U10a: the start theme (`IDEIL_THEME`, theme.conf) quantised for `caps`
   let st := st.initTheme caps

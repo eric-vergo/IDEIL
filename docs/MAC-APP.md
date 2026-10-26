@@ -150,6 +150,21 @@ unreadable file).
   on the hue strip and the saturation / lightness grid, type a hex, toggle bold / italic /
   underline / reverse; changes apply live to every tab. `[Save]` / Ctrl-S writes
   `~/.config/ideil/theme.conf`, `[Reset]` restores Dark+, `[Light+]` applies Light+, Esc closes.
+- **VS Code chrome (WP3-U8).** The app shows a breadcrumbs row under the tabs (`dir › File.lean ›
+  Namespace › decl`; a click on a folder opens quick open with it, on the symbol the outline), `×`
+  on every tab (a click closes it; a dirty tab asks first), an OUTLINE section under the file tree
+  (the file's symbols, the current one highlighted; a click jumps, a click on the header folds it),
+  indent guides, status items (`⑂ main  ⊗ 2 ⚠ 0` on the left: a click on `⑂` refreshes git, on
+  `⊗` opens Problems, on `Ln …` goes to a line; `Spaces: 2  UTF-8  LF  {} lean4` on the right,
+  dropped first when the bar is narrow), `⌖ ‖` in the infoview title (pin; pause the goal
+  requests), `n goals` after `▾ Tactic state`, `[ Restart File ]` at the bottom of the infoview
+  (restarts the engine), and ` ⤢ ×` in the panel header (maximise / restore, hide).
+  `IDEIL_CHROME=off` (or `chrome = off` in `~/.config/ideil/config`) turns all of it off; the
+  terminal has it with `IDEIL_CHROME=on`.
+- **Declaration marks (WP3-U8).** The gutter's first cell marks each declaration's first line:
+  `✓` proved (`Goals accomplished`; `✓✓` when the kernel check also verified it and the cell
+  next to it is free), `?` uses `sorry`, `!` a warning, `✗` an error or a kernel failure, `⟳`
+  still elaborating. An edit inside a declaration clears its mark until the engine's next status.
 
 - **HiDPI.** The window is created with `FLAG_WINDOW_HIGHDPI`. The canvas, the cells and the
   mouse coordinates are in physical pixels (`GetRenderWidth/Height`); the font is loaded at

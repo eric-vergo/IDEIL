@@ -168,6 +168,11 @@ structure Theme where
   lines. -/
   diffAddedBg : Color := .rgb 0x37 0x3D 0x29
   diffRemovedBg : Color := .rgb 0x4B 0x18 0x18
+  /-- WP3-U8: the breadcrumbs row (slot `chrome.breadcrumbFg`) and the indent guides `│`
+  (slot `editor.indentGuide`). The declaration marks use `success` (`✓`), the warning / error
+  diagnostic colours (`?` `!` / `✗`) and `dim` (`⟳`). -/
+  breadcrumbFg : Style := { fg := .rgb 0xA9 0xA9 0xA9 }
+  indentGuide : Style := { fg := .rgb 0x40 0x40 0x40 }
 
 namespace Theme
 def dark : Theme := {}
@@ -190,6 +195,8 @@ def dark16 : Theme where
   gitDeleted := { fg := .bright 1 }
   diffAddedBg := Color.green  -- WP3-U7 (`ThemeSpec.extras16`)
   diffRemovedBg := Color.red
+  breadcrumbFg := { fg := Color.gray }  -- WP3-U8 (`ThemeSpec.extras16`)
+  indentGuide := { fg := Color.gray }
 /-- WP3-U1: the GUI's Dark+ chrome (sidebar `#252526`, editor `#1E1E1E`, tabs `#1E1E1E` active /
 `#2D2D2D` inactive, borders `#474747`, accent `#3794FF`); `IdeilGui.run` uses it. -/
 def gui : Theme := { dark with
@@ -199,7 +206,8 @@ def gui : Theme := { dark with
   border := { fg := dark.borderLine }
   panelHeader := { bg := .rgb 0x25 0x25 0x26, bold := true }
   popup := { bg := .rgb 0x25 0x25 0x26 }
-  sidebarBg := .rgb 0x25 0x25 0x26 }
+  sidebarBg := .rgb 0x25 0x25 0x26
+  status := { fg := .rgb 0xCC 0xCC 0xCC, bg := .rgb 0x18 0x18 0x18 } }  -- WP3-U8: VS Code's status bar
 end Theme
 
 instance : Inhabited Theme := ⟨Theme.dark⟩

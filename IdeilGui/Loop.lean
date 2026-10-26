@@ -59,10 +59,13 @@ def shapeAt (s : State) (col row : Nat) : CursorShape :=
   match s.hitAt col row with
   | some .text | some .findBar => .ibeam
   | some .sidebarBorder | some .infoBorder => .resizeEW
-  | some .panelHeader => .resizeNS
+  | some .panelHeader => if (RunChrome.panelButtonAt s (layout s) col).isSome then .pointingHand else .resizeNS
+  | some .breadcrumbs => .pointingHand  -- WP3-U8
+  | some .status => if (RunChrome.statusHit s col).isSome then .pointingHand else .default  -- WP3-U8
   | some .commandBar => if ((layout s).barHit? col row).isSome then .pointingHand else .default
   | some .tabBar => .pointingHand
-  | some .infoview => if RunInfoview.clickable s col row then .pointingHand else .default
+  | some .infoview => if RunInfoview.clickable s col row || RunChrome.infoClickable s col row then .pointingHand else .default
+  | some .sidebar => if (Chrome.outlineRect s (layout s)).contains col row then .pointingHand else .default  -- WP3-U8
   | _ => .default
 
 /-- The backend's side of the shared loop. The reducer's `Cmd.setTitle` (`State.title`, the
@@ -154,6 +157,7 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {}) (sta
   -- WP3-U9: unless the UI config says otherwise; the command bar on (`IDEIL_COMMAND_BAR=off` drops it)
   let st := { st with cols, rows, isGui := true, prefs := { st.prefs with sidebar := st.configSaved.sidebar.getD true } }
   let st := (st.withBar (← IO.getEnv "IDEIL_COMMAND_BAR") (← IO.getEnv "IDEIL_CHROME")).ensureVisible
+  let st := (st.withChrome (← IO.getEnv "IDEIL_CHROME")).ensureVisible  -- WP3-U8: chrome on in the GUI
   let st := st.initTheme {}  -- WP3-U1/U10a: Dark+ chrome (`darkPlusGui`) unless IDEIL_THEME / theme.conf
   hooks.onOpen st
   try
