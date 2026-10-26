@@ -91,28 +91,29 @@ def ungrave (c : Char) : Option Char :=
   | none => none
 
 /-- F-2 (QA6-206): Alt-` toggles the terminal, but on a US layout it is also the grave dead key,
-which AppKit keeps pending: the next vowel comes composed (`ècho`), the next other letter comes
-after a backtick (`` `clear ``). `since?` is when an Alt-` was last seen (ms). Within 1 s the first
-character after it is undone: a composed vowel becomes the plain one, a backtick followed by
-another character in the same frame is dropped. Returns the new `since?` and the events. -/
+which AppKit keeps pending until the next key: a vowel then comes composed (`ècho`), another
+letter after a backtick (`` `clear ``), a key without text (F9, Enter) as a lone backtick. An
+even number of presses composes a backtick itself (dropped by `decodeEvents`) and leaves
+nothing pending. `since?` is when the dead key became pending (ms). The first character while it
+is pending is undone: a composed vowel becomes the plain one, a backtick is dropped. (A backtick
+typed on purpose right after an odd number of Alt-` is dropped too.) -/
 def undoDeadGrave (since? : Option Nat) (now : Nat) (evs : Array Event) : Option Nat × Array Event := Id.run do
   let mut since? := since?
   let mut out : Array Event := #[]
-  let mut i := 0
-  while i < evs.size do
-    let e := evs[i]!
-    i := i + 1
+  for e in evs do
     match e with
     | .key (.char '`') m =>
-      if m.alt then since? := some now; out := out.push e; continue
-      if since?.any (now ≤ · + 1000) && (match evs[i]? with | some (.key (.char _) _) => true | _ => false) then
-        since? := none; continue
-      since? := none; out := out.push e
+      if m.alt then
+        since? := if since?.isSome then none else some now
+        out := out.push e
+      else if since?.isSome then since? := none
+      else out := out.push e
     | .key (.char c) m =>
-      if since?.any (now ≤ · + 1000) then
-        since? := none
-        if let some v := ungrave c then out := out.push (.key (.char v) m); continue
-      since? := none; out := out.push e
+      let pending := since?.isSome
+      since? := none
+      match (if pending then ungrave c else none) with
+      | some v => out := out.push (.key (.char v) m)
+      | none => out := out.push e
     | _ => out := out.push e
   return (since?, out)
 

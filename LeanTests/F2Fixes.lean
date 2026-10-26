@@ -73,6 +73,20 @@ def run (check : Check) : IO Unit := do
     | _ => []
   check "breadcrumb folder: quick open lists the folder (QA6-204)"
     (shown.length == 2 && shown.all (·.startsWith "Check/")) s!"{shown}"
+  -- QA6-209: `‖` pauses from any focus (the column found in the rendered title row)
+  let iv0 : State := { State.ofDoc { doc := { path := "/w/a.lean" }, buf := Buffer.ofString "theorem t : True := by\n  trivial\n" } 140 40 with isGui := true }
+  let iv0 := ((iv0.withBar none none).withChrome none)
+  let iv0 := { iv0 with prefs := { iv0.prefs with infoview := true } }
+  for (focus, fname) in [(Focus.editor, "editor"), (Focus.infoview, "infoview")] do
+    let s := { iv0 with focus }
+    let li := layout s
+    let row := (render s 140 40).rowText li.infoview.y
+    let col? := (row.toList.zipIdx.find? (·.1 == '‖')).map (·.2)
+    match col? with
+    | none => check s!"‖ drawn ({fname} focus, QA6-209)" false row
+    | some c =>
+      let (sp, _) := update s (.mouse { kind := .press, button := .left, col := c, row := li.infoview.y })
+      check s!"‖ click pauses with {fname} focus (QA6-209)" sp.cur.info.paused s!"col {c} row {row}"
   -- QA6-206: the dead key Alt-` leaves pending is undone on the next character
   let ag : Event := .key (.char '`') { alt := true }
   let ch (c : Char) : Event := .key (.char c) {}
@@ -81,8 +95,11 @@ def run (check : Check) : IO Unit := do
   check "Alt-` then è types e (QA6-206)" (e1 == #[ag] && p1 == some 1000 && e2 == #[ch 'e', ch 'c', ch 'h', ch 'o'] && p2.isNone) s!"{repr e2}"
   let (_, e3) := Keys.undoDeadGrave (some 1000) 1300 #[ch '`', ch 'c', ch 'l']
   check "Alt-` then `c types c (QA6-206)" (e3 == #[ch 'c', ch 'l']) s!"{repr e3}"
-  let (_, e4) := Keys.undoDeadGrave (some 1000) 3000 #[ch 'è']
+  let (p6, _) := Keys.undoDeadGrave none 1000 #[ag, ag]
+  let (_, e4) := Keys.undoDeadGrave p6 3000 #[ch 'è']
   let (_, e5) := Keys.undoDeadGrave none 3000 #[ch 'è', ch '`']
-  check "è typed later or without Alt-` stays (QA6-206)" (e4 == #[ch 'è'] && e5 == #[ch 'è', ch '`']) s!"{repr e4}"
+  let (_, e7) := Keys.undoDeadGrave (some 1000) 9000 #[ch '`']
+  check "è after Alt-` twice or without it stays; a lone backtick (F9 after Alt-`) is dropped (QA6-206)"
+    (p6.isNone && e4 == #[ch 'è'] && e5 == #[ch 'è', ch '`'] && e7.isEmpty) s!"{repr e4} {repr e7}"
 
 end F2Fixes
