@@ -61,6 +61,9 @@ inductive AppJob where
   | ptyKill (id : Nat)
   /-- WP3-U5: search the files under `root` for `q` (answer: `AppMsg.searchDone id`). -/
   | searchFiles (id : Nat) (root : System.FilePath) (q : String)
+  /-- F (QA6-503): count the `.lean` files under `root` (not `exclude`) that mention `name`
+  (answer: `AppMsg.mentions msg name n`; `msg` is the message the count completes). -/
+  | countMentions (root : System.FilePath) (name : String) (exclude : System.FilePath) (msg : String)
   /-- WP3-U5: replace the hits (files not open in a tab) by `r` on disk
   (answer: `AppMsg.replacedOnDisk id`). -/
   | replaceInFiles (id : Nat) (edits : Array SearchHit) (r : String)

@@ -5,6 +5,8 @@
 env IDEIL_ENGINE=embedded
 timeout 60
 copy $FIXTURES/nav.lean $TMP/nav.lean
+# F (QA6-503): another file uses the name; references and rename say so
+write $TMP/other.lean -- uses double 2\n
 open $TMP/nav.lean 100x30
 expect_row -1 embedded ✓
 key C-g
@@ -13,7 +15,7 @@ key Enter
 expect_row -1 Ln 2, Col 6
 key S-F12
 expect References
-expect 5 references \(Enter jumps\)
+expect 5 references in this file \(Enter jumps\); 1 other file mentions double: Find in Files
 expect nav\.lean:2:5 def double
 expect nav\.lean:6:49 theorem quad_eq
 shot references
@@ -21,11 +23,11 @@ key Down Down Enter
 expect_row -1 Ln 4, Col 37
 # rename from a use
 key F2
-expect Rename to
+expect Rename in this file to
 expect > double
 type twice
 key Enter
-expect Renamed 5 occurrences
+expect Renamed 5 occurrences in this file only; 1 other file mentions double: Find in Files
 expect_row 1 def twice \(n : Nat\)
 expect_row 3 def quad \(n : Nat\) : Nat := twice \(twice n\)
 expect_row 5 quad n = twice n \+ twice n

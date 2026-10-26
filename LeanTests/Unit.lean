@@ -1272,7 +1272,7 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
   let edits : Array UITextEdit := #[{ start := ⟨1, 13⟩, stop := ⟨1, 14⟩, newText := "z" },
     { start := ⟨1, 9⟩, stop := ⟨1, 10⟩, newText := "z" }, { start := ⟨0, 4⟩, stop := ⟨0, 5⟩, newText := "z" }]
   let (r3, _) := answer r2 { renameEdits := some (r2.navReqId, some edits) }
-  check r "rename applied" (r3.buf.lines == #["def z := 1", "def b := z + z"] && r3.message == "Renamed 3 occurrences")
+  check r "rename applied" (r3.buf.lines == #["def z := 1", "def b := z + z"] && r3.message == "Renamed 3 occurrences in this file only")
   let (r4, _) := feed r3 [.ctrl 'z']
   check r "rename undone in one step" (r4.buf.lines == sr.buf.lines)
   let (r5, _) := answer r2 { renameEdits := some (r2.navReqId, none) }

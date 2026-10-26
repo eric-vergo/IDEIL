@@ -1,5 +1,6 @@
 import Ideil.UI.RunCore
 import Ideil.UI.RunPanel
+import Ideil.UI.RunNav
 
 /-!
 # Find / Replace in Files: reducer (WP3-U5)
@@ -160,6 +161,8 @@ def replaceInFilesCmd (s : State) : State × Array Cmd :=
 /-- The search and replace jobs' answers; `none` for other messages. Stale ids are dropped. -/
 def searchMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   match m with
+  | .mentions msg name n =>  -- F (QA6-503): completes the references / rename message
+    some (if s.message == msg then { s with message := State.mentionsText msg name n } else s, #[])
   | .searchDone id hits truncated =>
     if s.search.running != some id then some (s, #[]) else
     let st := s.search

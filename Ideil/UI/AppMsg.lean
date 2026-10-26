@@ -50,6 +50,8 @@ inductive AppMsg where
   | ptyBusy (id : Nat) (busy : Bool)
   /-- WP3-U5: the answer of search job `id` (`truncated`: the 2000-hit cap was reached). -/
   | searchDone (id : Nat) (hits : Array SearchHit) (truncated : Bool)
+  /-- F (QA6-503): `files` other `.lean` files mention `name` (for the message `msg`). -/
+  | mentions (msg : String) (name : String) (files : Nat)
   /-- WP3-U5: replace job `id` changed `hits` matches in `files` files on disk. -/
   | replacedOnDisk (id : Nat) (files hits : Nat)
   /-- WP3-U6: the answer of status job `id` (`Ideil/UI/Git.lean`). -/

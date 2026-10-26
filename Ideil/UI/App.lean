@@ -461,6 +461,10 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
       let (hits, cut) ← Ideil.Project.Search.searchFiles root q (live := live)
       return Event.app (.searchDone id hits cut)
     sh := { sh with jobs := sh.jobs.push t }
+  | .io (.countMentions root name excl msg) =>  -- F (QA6-503)
+    let t ← IO.asTask (prio := .dedicated) do
+      return Event.app (.mentions msg name (← Ideil.Project.Search.filesMentioning root name excl))
+    sh := { sh with jobs := sh.jobs.push t }
   | .io (.replaceInFiles id edits r) =>
     let t ← IO.asTask (prio := .dedicated) do
       let (files, hits) ← Ideil.Project.Search.replaceOnDisk edits r
