@@ -175,12 +175,17 @@ def computeBase (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (f
     (lineCount : Nat := 0) : Layout :=
   let gutterCols := gutterColsFor lineCount  -- F1b (QA5-14)
   if rows < 3 || cols < gutterCols + 2 then { tooSmall := true } else
-  let infoW := if p.infoview && infoFits p cols then p.infoWidth else 0
+  -- F-2 (QA6-221): the infoview yields width (down to `minInfoWidth`) before the editor gets
+  -- fewer than 30 columns
+  let infoW := if p.infoview && infoFits p cols then max minInfoWidth (min p.infoWidth (cols - min cols 30)) else 0
   let sideW := if p.sidebar && sidebarFits p cols infoW then sidebarWidthFor p cols else 0
   let tabH := if docCount > 1 then 1 else 0
   let panelH0 := panelHeight p b rows
   let findH := if rows ≥ 2 + panelH0 + findRows + tabH + 2 then findRows else 0
-  let panelH := if panelH0 > 0 && rows - 2 - findH - panelH0 < tabH + 3 then 0 else panelH0
+  -- F-2 (QA6-203): a panel taller than the room left (the tab bar and 3 editor rows; `⤢` with
+  -- 2+ tabs) is cut to that room instead of hidden; hidden only when under 2 rows remain
+  let room := rows - min rows (2 + findH + tabH + 3)
+  let panelH := if panelH0 > 0 && room < 2 then 0 else min panelH0 room
   let paneH := rows - 2 - findH - panelH
   let ex := sideW
   let ew := cols - sideW - infoW

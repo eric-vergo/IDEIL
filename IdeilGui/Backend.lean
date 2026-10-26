@@ -79,6 +79,12 @@ structure Backend where
   buildMenu : Array String → IO Unit := fun _ => pure ()
   /-- WP3-U3: the ids (`IdeilGui.Menu.flat` indices) of the menu items chosen since the last call. -/
   pollMenu : IO (Array Nat) := pure #[]
+  /-- F-2 (QA6-207): `false` lets the loop skip a frame in which nothing changed (raylib); the
+  stub and a running script say `true` (every tick is a frame, as before). -/
+  frameWanted : IO Bool := pure true
+  /-- F-2: wait at most `ms` for input without consuming it; `true` when some arrived (the loop
+  then runs a full frame, which gathers it). -/
+  idle : (ms : Nat) → IO Bool := fun _ => pure false
 
 /-- Whole pixels from metrics × 100 (`fontMetrics`), rounded up so glyphs never overlap. -/
 def cellOf (m : Nat × Nat) : Nat × Nat := (max 1 ((m.1 + 99) / 100), max 1 ((m.2 + 99) / 100))

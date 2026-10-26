@@ -180,12 +180,18 @@ target ideil_gui_cocoa_o pkg : System.FilePath := do
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_cocoa.m"
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc", "-Wno-deprecated-declarations"] "cc"
 
+/-- F-2 (QA6-207): wait for a Cocoa event without taking it, when the GUI skips an idle frame. -/
+target ideil_gui_idle_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_idle.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_idle.m"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
+
 lean_exe «ideil-gui» where
   root := `IdeilGui.Main
   supportInterpreter := true
   moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o, ideil_gui_font_o, ideil_gui_win_o,
     ideil_gui_keys_o, ideil_gui_glyphs_o, ideil_gui_menu_o,
-    ideil_gui_cocoa_o]
+    ideil_gui_cocoa_o, ideil_gui_idle_o]
   -- `-e`: start at the trampoline in c/ideil_gui_main.c (see docs/decisions/WP-14-main-thread.md).
   -- F-A: raylib is linked statically (`libraylib.a`, with the GLFW it bundles) so that
   -- c/ideil_gui_keys.c can call GLFW's public API, which Homebrew's dylib does not export.
@@ -206,7 +212,7 @@ lean_exe «ideil-gui» where
 /-- WP2-P8 GUI layer checks imported by `LeanTests.Gui` (`LeanTests` has no library of its
 own; this one makes Lake build the module for the test). -/
 lean_lib GuiFeatures where
-  roots := #[`LeanTests.GuiFeatures, `LeanTests.FAFixes, `LeanTests.U3Menus, `LeanTests.F1Fixes, `LeanTests.U9Bounds]
+  roots := #[`LeanTests.GuiFeatures, `LeanTests.FAFixes, `LeanTests.U3Menus, `LeanTests.F1Fixes, `LeanTests.U9Bounds, `LeanTests.F2Fixes]
 
 /-- Stub-backend renderer, key-map and loop tests (no raylib). -/
 lean_exe «ideil-gui-test» where

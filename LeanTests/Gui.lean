@@ -7,6 +7,7 @@ import LeanTests.GuiFeatures
 import LeanTests.FAFixes
 import LeanTests.U3Menus
 import LeanTests.F1Fixes
+import LeanTests.F2Fixes
 import LeanTests.U9Bounds
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
@@ -325,6 +326,8 @@ def main : IO UInt32 := do
   F1Fixes.run (fun n ok d => check r n ok d)
   -- WP3-U9: boundaries, command bar, UI config (LeanTests/U9Bounds.lean)
   U9Bounds.run (fun n ok d => check r n ok d)
+  -- F-2: QA-2 fix pass (LeanTests/F2Fixes.lean)
+  F2Fixes.run (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

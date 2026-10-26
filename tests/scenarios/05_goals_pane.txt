@@ -11,7 +11,8 @@ shot goals_pane
 resize 50 20
 expect_row 0 ^   1  theorem t \(p q : Prop\) \(hp : p\) \(hq : q\) : »$
 # (WP-08: the path is shortened first, so more of the labels fit)
-expect_row -1 ^IDEIL  …ok\.lean  Ln 1, Col 1  \| engine: off \| kern$
+# (F-2, QA6-213: the bar is cut between items, never inside a label)
+expect_row -1 ^IDEIL  …ok\.lean  Ln 1, Col 1  \| engine: off *$
 expect_not │ Infoview
 resize 100 30
 expect_row -1 ^IDEIL  tests/fixtures/ok\.lean  Ln 1, Col 1  \| engine: off

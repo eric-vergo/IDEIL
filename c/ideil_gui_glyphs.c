@@ -50,4 +50,8 @@ int ideil_gui_dyn_reload(void) {
   }
   return 1;
 }
+/* F-2: code points were remembered in the last frame: the idle loop draws one more frame. */
+LEAN_EXPORT lean_obj_res ideil_gui_dyn_pending(lean_obj_arg w) {
+  return lean_io_result_mk_ok(lean_box(g_dirty));
+}
 #endif

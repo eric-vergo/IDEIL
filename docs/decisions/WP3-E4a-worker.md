@@ -88,7 +88,9 @@ wait once for the processor hand-off and once for the request). `waitIdle t`: `t
   comment or whitespace edit in the header does not respawn.
 - RSS watchdog: `IDEIL_WORKER_RSS_POLL_MS` (default 3000; `0` disables the task),
   `ps -o rss= -p <pid>` through `Rt.IO.run` (2 s timeout); above `IDEIL_WORKER_MAX_RSS_MB`
-  (default 4096) and idle → respawn with `note? := "worker restarted at N MB"`. All mutations
+  (default 4096) and idle → respawn with `note? := "worker restarted at N MB"`. Superseded by
+  F-2 (`WP3-F2-fixes.md`): growth over a per-worker baseline, never during a request,
+  rate-limited, plus the stuck-worker rule. All mutations
   go through `mutLock`, because the watchdog respawns from its own thread.
 - Worker executable: `IDEIL_WORKER_EXE`, else `ideil-engine` next to `IO.appPath`, else on
   `PATH`; none → `findWorker` throws (and `createSupervised` with it). A spawn failure inside

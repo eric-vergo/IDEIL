@@ -38,7 +38,7 @@ def widthBy (s : State) (d : Int) : State × Array Cmd :=
 def pin (s : State) : State × Array Cmd :=
   let info := s.cur.info.togglePin s.buf.cur
   let message := match info.pinned with
-    | some p => s!"Infoview pinned at Ln {p.line + 1}, Col {p.col + 1} (Ctrl-K Ctrl-P unpins)"
+    | some p => s!"Infoview pinned at Ln {p.line + 1}, Col {p.col + 1} ({s.shellKey "Ctrl-K Ctrl-P"} unpins)"  -- F-2 (QA6-217)
     | none => "Infoview unpinned"
   ({ s.modifyDoc (fun d => { d with info }) with message }, #[])
 

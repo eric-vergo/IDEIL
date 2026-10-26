@@ -59,7 +59,8 @@ buffer), or none: no declaration starts there, or the line changed since the sta
 computed. -/
 def UIDeclStatuses.atLine (d : UIDeclStatuses) (n line : Nat) (cur : String) : Option UIDeclStatus := do
   let j ← StaleLines.index? d.text n line cur
-  d.decls.find? (·.start.line == j)
+  -- F-2 (QA6-211): the keyword line (`sel`), not the docstring the range starts with
+  d.decls.find? (·.sel.line == j)
 
 /-- One constant of the file for the Comparator audit (`EngineUpdate.audit`). -/
 structure UIAuditDecl where

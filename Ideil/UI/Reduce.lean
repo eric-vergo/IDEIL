@@ -509,7 +509,13 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
     | some .gutter => (s.pressText m l.text.x, #[])
     | some .tabBar =>
       match s.tabAt l.tabBar.x m.col with
-      | some (i, close) => if close then s.closeTab i else s.switchTab i  -- WP3-U8: `×`
+      | some (i, close) =>
+        if !close then s.switchTab i else  -- WP3-U8: `×`
+        -- F-2 (QA6-210): the prompt names the click (`mouseEvent` closes on the second one)
+        let (s', c) := s.closeTab i
+        (if s'.mode == .confirmClose i then
+           { s' with message := closePrompt (s.docs[i]?.map (·.tabName) |>.getD "") s!"{s.shellKey "Ctrl-W"} or ×" }
+         else s', c)
       | none => (s, #[])
     | some .sidebar => ({ s with focus := .sidebar }, #[])
     | some .sidebarBorder => ({ s with drag := some .sidebarBorder }, #[])
@@ -524,6 +530,15 @@ text); a press on a border or the panel header starts a resize drag; the wheel s
 pane under the mouse by 3 rows, whichever pane has the focus. A press outside an open popup
 closes it; an open prompt ignores the mouse. Messages are left alone (WP2-A). -/
 def mouseEvent (s : State) (m : Mouse) : State × Array Cmd :=
+  -- F-2 (QA6-210): the close prompt's tab: its `×` again closes it
+  if let .confirmClose i := s.mode then
+    let l := layout s
+    if m.kind == .press && m.button == .left && l.tabBar.contains m.col m.row &&
+        s.tabAt l.tabBar.x m.col == some (i, true) then
+      let (s, c) := s.closeTabNow i
+      ({ s with message := "" }, c)
+    else (s, #[])
+  else
   if s.mode != .normal then (s, #[]) else
   match s.overlay with
   | some (.prompt _) | some (.quickPick _) => (s, #[])

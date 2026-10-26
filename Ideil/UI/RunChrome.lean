@@ -110,8 +110,17 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
   match l.hit m.col m.row s.isGui with
   | some .breadcrumbs =>
     match Chrome.crumbAt s (m.col - l.breadcrumbs.x) with
-    | some (.dir pfx) => some (s.openQuickPick .files true pfx, #[])
-    | some (.symbol _) => some (run .outline s)
+    -- F-2 (QA6-204): quick open with the scan (as Ctrl-P), filtered to that folder
+    | some (.dir pfx) => some (s.openQuickOpen pfx)
+    | some (.symbol _) =>
+      -- F-2 (QA6-222): the cached symbols at once, the current one selected
+      let (s', c) := run .outline s
+      match s'.overlay, Chrome.currentSymbol? s with
+      | some (.quickPick q), some k =>
+        if s.cur.symbols.isEmpty then some (s', c) else
+        let q := { q with symbols := State.symbolItems s.cur.symbols }.refresh
+        some ({ s' with overlay := some (.quickPick (q.moveSel k s.rows)) }, c)
+      | _, _ => some (s', c)
     | _ => some (s, #[])
   | some .sidebar =>
     let rc := Chrome.outlineRect s l

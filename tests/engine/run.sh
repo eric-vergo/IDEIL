@@ -374,5 +374,19 @@ else
   sed 's/^/    /' "$hc.err"
 fi
 
+# F-2 (QA6-215): a stack overflow in the worker is named as such (not by a backtrace frame)
+"$bin" --engine supervised --timeout 60000 --diags "$root/tests/fixtures/faults/deep_recursion.lean" \
+  >"$out/overflow.out" 2>"$out/overflow.err"
+rc=$?
+if [ $rc -eq 2 ] && grep -q "^engine error: worker exited: stack overflow (exit code" "$out/overflow.err"; then
+  pass=$((pass+1))
+else
+  fail=$((fail+1)); echo "FAIL worker stack overflow message: exit $rc"; head -3 "$out/overflow.err" | sed 's/^/    /'
+fi
+
+# F-2: the watchdog (fake RSS growth, runaway #eval deleted)
+# shellcheck source=/dev/null
+source "$here/watchdog.sh"
+
 echo "engine tests: $pass passed, $fail failed"
 [ $fail -eq 0 ]

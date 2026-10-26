@@ -106,6 +106,10 @@ structure Shell where
   lastClick : Option (Nat × Nat × Nat × Nat) := none
   /-- Something may have changed on screen since the last frame. -/
   needFrame : Bool := true
+  /-- F-2 (GUI): until when (ms) idle waits are short (16 ms) after the last frame drawn. -/
+  activeUntil : Nat := 0
+  /-- F-2 (GUI, QA6-206): when Alt-` (the grave dead key) was last pressed (ms). -/
+  deadGraveAt : Option Nat := none
   /-- When `Hooks.poll` last ran (ms). -/
   lastPoll : Nat := 0
   /-- P6: running `Cmd.io` jobs; each answers with one event, fed back by `tickOnce`. -/

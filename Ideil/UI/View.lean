@@ -146,7 +146,28 @@ def statusChrome (s : State) : String := Id.run do
 
 /-- Status bar: `statusPlain`, or with `prefs.chrome.statusItems` `statusChrome`. -/
 def statusText (s : State) : String :=
-  if s.prefs.chrome.statusItems then statusChrome s else statusPlain s
+  fitStatus (if s.prefs.chrome.statusItems then statusChrome s else statusPlain s) s.cols
+where
+  /-- F-2 (QA6-213): a bar still wider than `cols` loses the supervised ` (pid N) rss=NM` tail
+  first, then whole items from the right (cut at the last ` | ` or two-space separator that
+  fits), never a label in the middle. -/
+  fitStatus (t : String) (cols : Nat) : String := Id.run do
+    if t.length ≤ cols then return t
+    let t := match t.splitOn " (pid " with
+      | a :: b :: rest =>
+        let tail := " (pid ".intercalate (b :: rest)
+        let afterPid := (tail.dropWhile (· != ')')).drop 1 |>.toString
+        let afterRss := if afterPid.startsWith " rss=" then
+            ((afterPid.drop 5).dropWhile (fun c => c != ' ')).toString else afterPid
+        a ++ afterRss
+      | _ => t
+    if t.length ≤ cols then return t
+    let cs := t.toList.toArray
+    let mut cut := 0
+    for i in [0:min cols cs.size] do
+      if cs[i]! == ' ' && (cs[i + 1]? == some '|' || cs[i + 1]? == some ' ') then cut := i
+    if cut == 0 then return String.ofList (cs.extract 0 cols).toList
+    return String.ofList (cs.extract 0 cut).toList
 
 /-- Whether `(line, col)` lies in the half-open range `[a, b)`. -/
 @[inline] private def inRange (a b : Pos) (line col : Nat) : Bool :=
@@ -158,11 +179,18 @@ severe diagnostic starting on that line, at `x + 2` (`x`: the cell after the dra
 the cells before `right`, in `th.lens sev` over the row's background `bg`. Nothing when the lens
 is off, when fewer than 6 cells remain, or on a row cut on the right (`»`). -/
 def drawLens (scr : Screen) (s : State) (line y x right : Nat) (bg : Ideil.Term.Color)
-    (cut : Bool) : Screen := Id.run do
+    (cut : Bool) (w : Nat := 0) : Screen := Id.run do
   if !s.errorLens || cut then return scr
   let lx := x + 2
   if lx + 6 > right then return scr
-  let some d := (s.diagsOnLine line).find? (·.start.line == line) | return scr
+  -- F-2 (QA6-219): a diagnostic whose first rows are all cut (`»`) shows its lens on its first
+  -- row that is not
+  let rowCut (l : Nat) : Bool :=
+    w > 1 && Ideil.Term.listWidth ((s.buf.getLine l).toList.drop s.scrollCol) > w
+  let ds := s.diagsOnLine line
+  let some d := ds.find? (·.start.line == line) <|>
+      ds.find? (fun d => d.start.line < line && (List.range (line - d.start.line)).all (fun k => rowCut (d.start.line + k)))
+    | return scr
   let msg := (d.message.splitOn "\n").head!.trimAscii.toString
   if msg.isEmpty then return scr
   let st := s.theme.lens d.severity
@@ -324,7 +352,7 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
       if cell.ch != ' ' then continue
       scr := scr.set y gx { ch := '│', style := { cell.style with fg := th.indentGuide.fg } }
   -- WP3-U4: the error lens after the text (never on a `»` row)
-  scr := drawLens scr s line y x right base.bg (w > 1 && listWidth chars > w)
+  scr := drawLens scr s line y x right base.bg (w > 1 && listWidth chars > w) w
   if w > 1 && listWidth chars > w then
     scr := scr.set y (right - 1) { ch := '»', style := mark }
   if w > 1 && s.scrollCol > 0 && len > 0 then
@@ -491,7 +519,10 @@ where
     let body := rc.h - 1
     let ss := s.cur.symbols
     if ss.isEmpty then
-      if body > 0 then scr := scr.putStr (rc.y + 1) rc.x "   (no symbols yet)" { th.dim with bg := th.sidebarBg } inner
+      -- F-2 (QA6-218): read-only tabs and the external engine never answer with symbols
+      let none := s.readOnly || s.engineLabel.startsWith "external" || s.engineLabel.startsWith "engine: off"
+      let msg := if none then "   (symbols unavailable)" else "   (no symbols yet)"
+      if body > 0 then scr := scr.putStr (rc.y + 1) rc.x msg { th.dim with bg := th.sidebarBg } inner
       return scr
     let cur := Chrome.currentSymbol? s
     let sc := Chrome.outlineScroll s body

@@ -696,7 +696,8 @@ def infoState (s : State) : Infoview.InfoviewState :=
   -- F-1 (QA6-113): a read-only tab has no engine to answer, so its title follows the cursor
   let pos := if s.readOnly then st.pinned.getD s.buf.cur else st.pos
   let st := { st.withDiags s.diagnostics l with focused := s.focus == Focus.infoview, pos }
-  { st with buttons := s.prefs.chrome.infoButtons, file := s.cur.tabName }  -- WP3-U8
+  { st with buttons := s.prefs.chrome.infoButtons, file := s.cur.tabName,  -- WP3-U8
+            restart := !s.readOnly }  -- F-2 (QA6-218)
 
 /-- WP3-U8: goal requests are allowed (not while the infoview is paused with `‖`). -/
 def goalsAllowed (s : State) : Bool := !s.cur.info.paused

@@ -80,6 +80,45 @@ class _Mathlib:
         self.assertIsNone(BAD.search(t), t)
 
 
+HEAVY = os.path.join(MATHLIB_DIR, "Check", "Heavy.lean") if MATHLIB_DIR else ""
+
+
+@unittest.skipIf(SKIP or (not os.path.exists(HEAVY) and "no Check/Heavy.lean"), SKIP or "no Check/Heavy.lean")
+class TestMathlibWatchdog(unittest.TestCase):
+    """QA6-201 (F-2): with `IDEIL_WORKER_MAX_RSS_MB=1500`, below what a Mathlib worker needs
+    after its import, the supervised worker is not respawned in a loop: the cap the baseline
+    already exceeds only allows growth. The worker pid is stable for 20 s after idle, the
+    kernel check runs on it (no `check: n/a (supervised)`)."""
+
+    def setUp(self):
+        signal.signal(signal.SIGALRM, _alarm)
+        signal.alarm(TEST_TIMEOUT)
+        self.a = None
+
+    def tearDown(self):
+        signal.alarm(0)
+        if self.a:
+            self.a.dump("supervised-watchdog")
+            self.a.close()
+
+    def test_heavy_low_cap_no_respawn_loop(self):
+        a = self.a = App(HEAVY, 200, ROWS, env={"IDEIL_ENGINE": None, "IDEIL_WORKER_MAX_RSS_MB": "1500",
+                                                "IDEIL_DEBOUNCE_MS": "0"})
+        a.wait_until(lambda x: "supervised ✓" in x.row(STATUS_ROW), "engine idle", IDLE_TIMEOUT)
+        workers = lambda: sorted(p for p, c in a.descendants() if c == "ideil-engine")
+        first = workers()
+        self.assertEqual(len(first), 1, first)
+        seen = set(first)
+        t0 = time.time()
+        while time.time() - t0 < 20:
+            seen |= set(workers())
+            time.sleep(0.5)
+        log("worker pids over 20 s: %r, status %r" % (sorted(seen), a.row(STATUS_ROW)))
+        self.assertEqual(seen, set(first), "worker respawned: %r" % sorted(seen))
+        self.assertNotIn("worker restarted", a.text())
+        self.assertNotIn("check: n/a", a.row(STATUS_ROW))
+
+
 for _e in ENGINES:
     _cls = type("TestMathlib_" + _e, (_Mathlib, unittest.TestCase), {"ENGINE": _e})
     globals()[_cls.__name__] = _cls

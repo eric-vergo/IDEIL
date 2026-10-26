@@ -122,6 +122,12 @@ def termMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if t.selecting && (m.kind == .drag || m.kind == .release) then
     some (s.setTerm { t with selHead := cell, selecting := m.kind == .drag }, #[])
   else
+  -- F-2 (QA6-205): the blank strip left of the body (under the file tree, no region of its own)
+  -- belongs to the body's rows: a press there starts the selection at the row's first column
+  let leftStrip := m.kind == .press && m.col < b.x && m.row ≥ b.y && m.row < b.y + b.h &&
+    (s.hitAt m.col m.row).isNone
+  let m := if leftStrip then { m with col := b.x } else m
+  let cell : Nat × Nat := if leftStrip then (m.row - b.y, 0) else cell
   if !b.contains m.col m.row then none else
   let wheel (up : Bool) : State × Array Cmd :=
     if t.vt.modes.altScreen then

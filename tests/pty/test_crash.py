@@ -240,6 +240,38 @@ class CrashTest(unittest.TestCase):
         self.assertLess(used, 1.0, "CPU still busy after Ctrl-R")
         self.assertTrue(a.proc.isalive())
 
+    def test_supervised_deleted_runaway_eval_respawns(self):
+        """QA6-208 (F-2): deleting a runaway #eval leaves the old elaboration spinning in the
+        worker (it cannot be cancelled); the supervisor sees the worker idle but CPU-busy after
+        the update and replaces it: `worker restarted (previous elaboration did not stop)`,
+        `supervised ✓`, the CPU goes idle without Ctrl-R."""
+        path = os.path.join(self.tmp, "loop.lean")
+        with open(os.path.join(FIXTURES, "faults", "infinite_loop.lean")) as f:
+            src = f.read().replace("-- #eval loop 0", "#eval loop 0")
+        with open(path, "w") as f:
+            f.write(src)
+        a = self.open(path, {"IDEIL_ENGINE": None, "IDEIL_EVAL_GUARD": None})
+        a.wait_for(r"\| supervised ⟳", timeout=30)
+        deadline = time.time() + 20
+        while not self.workers(a):
+            self.assertLess(time.time(), deadline, "no ideil-engine worker")
+            time.sleep(0.2)
+        old = self.workers(a)
+        time.sleep(2)
+        a.send_keys("<C-End><S-Home><Del>")
+        a.wait_for(r"loop\.lean\*")
+        t0 = time.time()
+        a.wait_for(r"worker restarted \(previous elaboration did not stop\)", timeout=15)
+        a.wait_for(r"\| supervised ✓", timeout=10)
+        sys.stderr.write("\n    [stuck worker replaced %.1f s after the delete]\n" % (time.time() - t0))
+        self.assertLess(time.time() - t0, 12)
+        new = self.workers(a)
+        self.assertTrue(new and not set(new) & set(old), "worker not replaced: %r → %r" % (old, new))
+        time.sleep(1)
+        c0 = self.cpu_seconds(a)
+        time.sleep(3)
+        self.assertLess(self.cpu_seconds(a) - c0, 1.0, "CPU still busy after the respawn")
+
     def test_supervised_stack_overflow_survives(self):
         """QA1-01/QA1-02 (E4b): an overflow (or an OOM kill) under the supervised engine ends
         the worker, not the editor: `supervised ✗`, the exit on the message line, no crash
@@ -249,7 +281,7 @@ class CrashTest(unittest.TestCase):
         a = self.open(path, {"IDEIL_ENGINE": None, "IDEIL_EVAL_GUARD": None})
         a.send_keys("-- mine<Enter>")
         a.wait_for(r"deep\.lean\*")
-        a.wait_for(r"engine error: worker exited", timeout=60)
+        a.wait_for(r"engine error: worker exited: stack overflow", timeout=60)  # F-2 (QA6-215)
         # the bridge restarts once by itself; the replayed document overflows again
         a.wait_for(r"\| supervised ✗", timeout=60)
         time.sleep(3)
