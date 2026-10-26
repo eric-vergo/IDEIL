@@ -102,5 +102,6 @@ Scenario `67_goal_hover` (embedded, 24-bit). GUI script `tests/gui/goal_hover.tx
 - Stretch `HoverInfo.signatureSpans` not done.
 - A hover asked while the goals are stale (the engine re-elaborated after the goals arrived)
   may describe the new goals' term at the same coordinates; the UI does not refuse it.
+- Scenarios 35/36 and `test_engine_ui.test_goals_pane` now expect `Goals accomplished ✓` where they expected `No goals` after the finished proof (same row; external engine still `No goals`).
 - In the GUI, F6 reaches the sidebar before the infoview; the drive script focuses the pane
   with a click on its title.
