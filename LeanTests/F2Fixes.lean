@@ -125,6 +125,23 @@ def run (check : Check) : IO Unit := do
     let tr := (t.trimAsciiEnd.toString)
     check s!"status at {cols} cols (chrome {chrome}) fits and ends on a whole item (QA6-213)"
       (t.length ≤ cols && items.any (tr.endsWith ·) && ((t.splitOn "(pid").length == 1 || t.length < cols)) t
+  -- QA6-222: the breadcrumb symbol pick preselects the symbol at the cursor
+  let txt := String.intercalate "\n" ((List.range 14).map fun i => s!"-- line {i}")
+  let sym (n : String) (a b : Nat) : UISymbol := { name := n, kind := "declaration", selection := (⟨a, 8⟩, ⟨a, 9⟩), depth := 0, range := (⟨a, 0⟩, ⟨b, 5⟩) }
+  let bs0 : State := { State.ofDoc { doc := { path := "/w/Check/Lens.lean" }, buf := (Buffer.ofString txt).setCursor ⟨10, 2⟩ } 140 40 with isGui := true }
+  let bs0 := (bs0.withBar none none).withChrome none
+  let bs := bs0.modifyDoc fun d => { d with symbols := #[sym "long_err" 0 3, sym "other" 4 7, sym "slow_one" 8 12] }
+  let lb := layout bs
+  let ccol := (List.range 140).find? fun c =>
+    c ≥ lb.breadcrumbs.x && (match Chrome.crumbAt bs (c - lb.breadcrumbs.x) with | some (.symbol _) => true | _ => false)
+  match ccol with
+  | none => check "breadcrumb symbol segment found (QA6-222)" false (repr lb.breadcrumbs).pretty
+  | some c =>
+    let (bp, _) := update bs (.mouse { kind := .press, button := .left, col := c, row := lb.breadcrumbs.y })
+    let selLabel := match bp.overlay with
+      | some (.quickPick q) => ((q.selected?).map PickItem.label).getD "-"
+      | _ => "no pick"
+    check "breadcrumb symbol pick selects the current symbol (QA6-222)" (selLabel == "slow_one") selLabel
   -- QA6-206: the dead key Alt-` leaves pending is undone on the next character
   let ag : Event := .key (.char '`') { alt := true }
   let ch (c : Char) : Event := .key (.char c) {}

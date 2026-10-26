@@ -228,8 +228,12 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
     match s.overlay with
     | some (.quickPick q) =>
       if q.effMode != .symbols then (s, #[]) else
-      let q := { q with symbols := symbolItems ss, symbolsLoading := false }.refresh
-      ({ s with overlay := some (.quickPick q) }, #[])
+      let items := symbolItems ss
+      -- F-2 (QA6-222): the same list again keeps the selection (the breadcrumb's preselection)
+      let same := q.symbols.map (·.label) == items.map (·.label)
+      let q' := { q with symbols := items, symbolsLoading := false }.refresh
+      let q' := if same then { q' with sel := q.sel, scroll := q.scroll } else q'
+      ({ s with overlay := some (.quickPick q') }, #[])
     | _ => (s, #[])
 
 /-! ## Mouse (GUI) -/
