@@ -26,8 +26,20 @@ def unreadable (path : String) : IO Bool := do
   if ← p.isDir then return true
   try discard <| Ideil.Rt.IO.readFile p; return false catch _ => return true
 
+/-- E4b: the engine both shells use when neither `--engine` nor `IDEIL_ENGINE` says otherwise:
+the embedded engine in a supervised worker process (docs/decisions/WP3-E4b-supervised-default.md). -/
+def defaultEngine : String := "supervised"
+
+/-- The engine asked for: the flag, else `IDEIL_ENGINE` (an empty value counts as unset), else
+`defaultEngine`. -/
+def requested (flag? : Option String) : IO String := do
+  if let some f := flag? then return f
+  match ← IO.getEnv "IDEIL_ENGINE" with
+  | some e => return if e.isEmpty then defaultEngine else e
+  | none => return defaultEngine
+
 /-- `(engine name for the bridge, start message)` for `requested` (flag, else
-`IDEIL_ENGINE`, else `embedded`) on `paths`. -/
+`IDEIL_ENGINE`, else `defaultEngine`, see `requested`) on `paths`. -/
 def chooseEngine (requested : String) (paths : List String) : IO (String × String) := do
   let path := paths.headD ""
   let (_, startMsg) ← EngineBridge.guardEngine requested path

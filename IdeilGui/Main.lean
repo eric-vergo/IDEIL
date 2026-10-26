@@ -17,7 +17,7 @@ the terminal; the font from `IDEIL_GUI_FONT` (a `.ttf`).
 open Ideil.UI Ideil.Term IdeilGui
 
 def usage : String :=
-  s!"IDEIL {Ideil.version} (GUI)\nusage: ideil-gui [--engine embedded|external|off] <file.lean>...\n\
+  s!"IDEIL {Ideil.version} (GUI)\nusage: ideil-gui [--engine embedded|supervised|external|off] <file.lean>...\n\
      env: IDEIL_ENGINE, IDEIL_KERNEL, IDEIL_CHECKER, IDEIL_DEBOUNCE_MS, \
      IDEIL_EVAL_GUARD (warn|external|off, default warn), IDEIL_EMBEDDED_MAX_LINES (as for ideil), \
      IDEIL_GUI_FONT (.ttf path), IDEIL_GUI_SIZE (COLSxROWS, default 140x40),\n\
@@ -37,7 +37,7 @@ def main (args : List String) : IO UInt32 := do
     | IO.eprintln usage; return 2
   let path := paths.headD ""
   -- the same launch rules as the terminal (`Launch.chooseEngine`, WP2-P8)
-  let (name, startMsg) ← Launch.chooseEngine (engine?.getD ((← IO.getEnv "IDEIL_ENGINE").getD "embedded")) paths
+  let (name, startMsg) ← Launch.chooseEngine (← Launch.requested engine?) paths
   let kernelName := (← IO.getEnv "IDEIL_KERNEL").getD "cpp"
   let checkerName := (← IO.getEnv "IDEIL_CHECKER").getD "con-leche"
   let some kernel := Ideil.Kernel.Route.Mode.parse? kernelName

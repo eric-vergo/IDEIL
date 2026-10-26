@@ -22,11 +22,7 @@ namespace Ideil.Kernel.Verify
 
 open Lean
 
-inductive Checker where
-  | conLeche
-  | leanchecker
-  | off
-deriving BEq, Inhabited, Repr
+-- `Checker`, `Outcome`, `Verdict`: `Ideil/Engine/Types.lean` (E4b, serialised by the worker).
 
 namespace Checker
 
@@ -42,33 +38,6 @@ def parse? : String → Option Checker
   | _ => none
 
 end Checker
-
-inductive Outcome where
-  | accepted
-  | rejected
-  | declined
-  | error
-  | timeout
-  | unavailable
-deriving BEq, Inhabited, Repr
-
-structure Verdict where
-  outcome : Outcome
-  /-- Checker exit code; `none` for a timeout or when no checker ran. -/
-  code : Option UInt32 := none
-  /-- Declarations the checker reports as accepted. -/
-  accepted : Nat := 0
-  /-- Short reason for a decline/reject/error. -/
-  reason : String := ""
-  /-- Export plus checker wall time. -/
-  ms : Nat := 0
-  exportBytes : Nat := 0
-  /-- Of `ms`, the time spent exporting. -/
-  exportMs : Nat := 0
-  checker : Checker := .conLeche
-  /-- E1b: the declaration a reject/decline names (`[at theorem bad, …]`), if any. -/
-  failingDecl? : Option Name := none
-deriving Inhabited, Repr
 
 /-- The constants added after the imports: the file's own declarations
 (including auxiliary ones such as `match_1` and equation lemmas). -/

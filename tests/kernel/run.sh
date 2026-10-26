@@ -9,6 +9,8 @@
 #    con-leche directly must not be accepted.
 # 3. `ideil-engine --checker leanchecker --check` on ok.lean accepts.
 # 4. `ideil-engine --kernel-check` (lean4lean replay) accepts ok.lean.
+#    1, 3 and 4 also run with `--engine supervised` (E4b: `Engine.verify`/`kernelCheck` in the
+#    worker).
 # 5. `ideil-kernel-test`: lean4lean rejects a hand-built ill-typed declaration.
 set -u
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -41,6 +43,10 @@ expect ok-accepted     "$fx/ok.lean"    0   'con-leche: accepted [1-9][0-9]* dec
 expect sorry-declined  "$fx/sorry.lean" 2   'con-leche: declined: .*sorryAx'
 expect axiom-not-acc   "$fx/axiom.lean" '1|2' 'con-leche: (declined|rejected): .*evil'
 expect leanchecker-ok  "$fx/ok.lean"    0   'leanchecker: accepted' --checker leanchecker
+# E4b: the same checks through `Engine.verify` in an `ideil-engine --serve` worker
+expect ok-accepted-sup    "$fx/ok.lean"    0   'con-leche: accepted [1-9][0-9]* declarations' --engine supervised
+expect sorry-declined-sup "$fx/sorry.lean" 2   'con-leche: declined: .*sorryAx' --engine supervised
+expect leanchecker-ok-sup "$fx/ok.lean"    0   'leanchecker: accepted' --engine supervised --checker leanchecker
 
 # corrupted export, straight to con-leche
 "$bin" --export "$fx/ok.lean" >"$out/ok.ndjson" 2>"$out/export.err"
@@ -58,6 +64,12 @@ fi
 "$bin" --kernel-check "$fx/ok.lean" >"$out/l4l.out" 2>&1; rc=$?
 if [ "$rc" -eq 0 ] && grep -q 'kernel: lean4lean ✓ [1-9]' "$out/l4l.out"; then ok "lean4lean-route-ok"
 else ko "lean4lean-route-ok (rc=$rc)" "$out/l4l.out"; fi
+# E4b: `Engine.kernelCheck` in the worker (started with --skip-kernel-tc)
+"$bin" --engine supervised --kernel-check "$fx/ok.lean" >"$out/l4l-sup.out" 2>&1; rc=$?
+if [ "$rc" -eq 0 ] && grep -q 'kernel: lean4lean ✓ [1-9]' "$out/l4l-sup.out" \
+   && [ "$(sed 's/ ([0-9]* commands.*//' "$out/l4l.out")" = "$(sed 's/ ([0-9]* commands.*//' "$out/l4l-sup.out")" ]; then
+  ok "lean4lean-route-ok-sup"
+else ko "lean4lean-route-ok-sup (rc=$rc)" "$out/l4l-sup.out"; fi
 
 # lean4lean on hand-built declarations
 if "$root/.lake/build/bin/ideil-kernel-test" >"$out/unit.out" 2>&1; then ok "kernel-unit ($(tail -1 "$out/unit.out"))"

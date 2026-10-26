@@ -114,6 +114,9 @@ def query (eng : Engine) : Req → IO Resp
   -- `spans` waits for E2a's `Engine.goalsStructuredAt … (spans : Bool)` parameter
   | .goalsStructuredAt pos w _spans => return .structured (← eng.goalsStructuredAt pos w)
   | .declStatus => return .declStatus (← eng.declStatus)
+  | .auditDecls => return .audit (← eng.auditDecls)
+  | .kernelCheck => return .kernel (← eng.kernelCheck)
+  | .verify checker t => return .verdict (← eng.verify checker t)
   | r => return .error s!"not a query: {repr r}"
 
 partial def serve (a : Args) (pid : Nat) (exit : UInt8 → IO Unit) : IO Unit := do
