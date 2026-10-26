@@ -253,11 +253,43 @@ def decodeAll (force : Bool) (bs : List UInt8) : Array Key × List UInt8 :=
 /-- Decoder state held by the main loop. -/
 structure Decoder where
   pending : List UInt8 := []
+  /-- F-A (QA6-A10): inside a bracketed paste whose end marker has not arrived, the bytes after
+  `ESC [ 2 0 0 ~` so far, kept as a `ByteArray` and only the new chunk scanned for the end:
+  re-decoding the whole `List` pending on every chunk made a 2 MB paste quadratic (30 s). -/
+  paste? : Option ByteArray := none
 deriving Inhabited
+
+private def pasteStart : List UInt8 := [0x1b, 0x5b, 0x32, 0x30, 0x30, 0x7e]
+private def pasteEndMark : ByteArray := ⟨#[0x1b, 0x5b, 0x32, 0x30, 0x31, 0x7e]⟩
+
+/-- The first index ≥ `from` where `pasteEndMark` starts in `b`. -/
+private def findMark (b : ByteArray) (start : Nat) : Option Nat := Id.run do
+  let n := pasteEndMark.size
+  if b.size < n then return none
+  for i in [start:b.size - n + 1] do
+    if b[i]! == 0x1b && (List.range n).all (fun j => b[i + j]! == pasteEndMark[j]!) then
+      return some i
+  return none
 
 /-- Feed a chunk read from stdin. An empty chunk means the read timed out,
 which flushes any pending partial sequence (e.g. a bare `Esc`). -/
-def Decoder.feedEvents (d : Decoder) (chunk : ByteArray) : Decoder × Array Event :=
+partial def Decoder.feedEvents (d : Decoder) (chunk : ByteArray) : Decoder × Array Event :=
+  match d.paste? with
+  | some buf =>
+    if chunk.isEmpty then
+      -- as before: a timeout flushes the paste received so far
+      ({}, #[.key (.paste (utf8Lossy buf.toList))])
+    else
+      let start := buf.size - min buf.size (pasteEndMark.size - 1)
+      let buf := buf ++ chunk
+      match findMark buf start with
+      | none => ({ paste? := some buf }, #[])
+      | some i =>
+        let ev : Event := .key (.paste (utf8Lossy (buf.extract 0 i).toList))
+        let rest := buf.extract (i + pasteEndMark.size) buf.size
+        let (d', es) := ({} : Decoder).feedEvents rest
+        (d', #[ev] ++ es)
+  | none =>
   if chunk.isEmpty then
     if d.pending.isEmpty then (d, #[])
     else
@@ -265,7 +297,10 @@ def Decoder.feedEvents (d : Decoder) (chunk : ByteArray) : Decoder × Array Even
       ({ pending := rest }, es)
   else
     let (es, rest) := decodeAllEv false (d.pending ++ chunk.toList)
-    ({ pending := rest }, es)
+    -- an unfinished paste: switch to the `ByteArray` accumulator
+    if rest.take pasteStart.length == pasteStart then
+      ({ paste? := some (ByteArray.mk (rest.drop pasteStart.length).toArray) }, es)
+    else ({ pending := rest }, es)
 
 /-- Key-only `feedEvents`. -/
 def Decoder.feed (d : Decoder) (chunk : ByteArray) : Decoder × Array Key :=
