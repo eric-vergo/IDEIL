@@ -155,3 +155,10 @@ success in the exit code.
   takes about 1 s more; `IDEIL_GUI_QUIT_MS` in an `open --env` kills a QA session at that time,
   so leave it out (or large) for a manual pass. `pgrep` returns nothing in the sandboxed shell:
   the scripts use `ps -axo pid=,comm=`.
+
+## Regression scripts (F-A)
+
+`scripts/gui-regress.sh [out-dir]` runs the `tests/gui/qa6_*.txt` scripts through `gui-drive.sh` and
+checks pixels of their shots with `tests/gui/png_probe.py` (no third-party Python modules).
+`tests/gui/mac_qa6_a04_a08.sh` needs real input (Accessibility) and is run by hand: it types 64
+characters in one burst and presses F12 / Shift-F12 (QA6-A04, QA6-A08).
