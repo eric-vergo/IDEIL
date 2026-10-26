@@ -1,0 +1,52 @@
+import IdeilGui.Stub
+import IdeilGui.Keys
+import IdeilGui.Loop
+import IdeilGui.Menu
+import IdeilGui.Render
+
+/-! F-2 regression checks (QA-2 fix pass, docs/decisions/WP3-F2-fixes.md), run from
+`LeanTests/Gui.lean`'s `main` on pure state and the stub backend. -/
+
+namespace F2Fixes
+
+open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+
+abbrev Check := String → Bool → String → IO Unit
+
+private def evs (s : State) (es : List Event) : State × Array Cmd :=
+  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
+
+def run (check : Check) : IO Unit := do
+  -- QA6-205: the GUI layout (sidebar on): a drag that starts in the blank strip left of the
+  -- terminal body (under the file tree) selects from the row's first column
+  let g0 : State := { State.ofDoc { buf := Buffer.ofString "def a := 1" } 140 40 with isGui := true }
+  let g0 := { g0 with prefs := { g0.prefs with sidebar := true } }
+  let (gs, _) := evs g0 [.key (.char '`') { alt := true }, .app (.ptySpawned 1 true ""),
+    .app (.ptyOutput 1 ⟨"copy-me-456\r\n$ ".toUTF8⟩)]
+  let b := Terminal.bodyRect (layout gs)
+  check "terminal body right of the sidebar (QA6-205 setup)" (b.x > 3 && b.h > 0) s!"{repr b}"
+  let strip := (gs.hitAt (b.x - 3) b.y).isNone
+  let (sd, _) := evs gs [.mouse { kind := .press, button := .left, col := b.x - 3, row := b.y },
+    .mouse { kind := .drag, button := .left, col := b.x + 5, row := b.y },
+    .mouse { kind := .release, button := .left, col := b.x + 10, row := b.y }]
+  check "terminal drag from the strip left of the body selects (QA6-205)"
+    (strip && Terminal.selText sd.term == "copy-me-456") s!"strip={strip} {repr (Terminal.selText sd.term)}"
+  let (si, _) := evs gs [.mouse { kind := .press, button := .left, col := b.x + 2, row := b.y },
+    .mouse { kind := .drag, button := .left, col := b.x + 6, row := b.y },
+    .mouse { kind := .release, button := .left, col := b.x + 6, row := b.y }]
+  check "terminal drag inside the body selects (QA6-205)" (Terminal.selText si.term == "py-me") s!"{repr (Terminal.selText si.term)}"
+  let (_, cc) := update si (.key (.ctrl 'c') { ctrl := true, cmd := true })
+  check "terminal Cmd-C copies the drag (QA6-205)" (cc == #[.setClipboard "py-me"]) s!"{repr cc}"
+  -- QA6-206: the dead key Alt-` leaves pending is undone on the next character
+  let ag : Event := .key (.char '`') { alt := true }
+  let ch (c : Char) : Event := .key (.char c) {}
+  let (p1, e1) := Keys.undoDeadGrave none 1000 #[ag]
+  let (p2, e2) := Keys.undoDeadGrave p1 1200 #[ch 'è', ch 'c', ch 'h', ch 'o']
+  check "Alt-` then è types e (QA6-206)" (e1 == #[ag] && p1 == some 1000 && e2 == #[ch 'e', ch 'c', ch 'h', ch 'o'] && p2.isNone) s!"{repr e2}"
+  let (_, e3) := Keys.undoDeadGrave (some 1000) 1300 #[ch '`', ch 'c', ch 'l']
+  check "Alt-` then `c types c (QA6-206)" (e3 == #[ch 'c', ch 'l']) s!"{repr e3}"
+  let (_, e4) := Keys.undoDeadGrave (some 1000) 3000 #[ch 'è']
+  let (_, e5) := Keys.undoDeadGrave none 3000 #[ch 'è', ch '`']
+  check "è typed later or without Alt-` stays (QA6-206)" (e4 == #[ch 'è'] && e5 == #[ch 'è', ch '`']) s!"{repr e4}"
+
+end F2Fixes

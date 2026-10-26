@@ -84,6 +84,38 @@ def decodeEvents (evs : Array UInt32) : Array Event := Id.run do
       out := out.push (.key k mods)
   return out
 
+/-- F-2 (QA6-206): the vowel a grave dead key composes (`è` → `e`); `none` for other characters. -/
+def ungrave (c : Char) : Option Char :=
+  match "àèìòùÀÈÌÒÙǹǸẁẀỳỲ".toList.idxOf? c with
+  | some i => "aeiouAEIOUnNwWyY".toList[i]?
+  | none => none
+
+/-- F-2 (QA6-206): Alt-` toggles the terminal, but on a US layout it is also the grave dead key,
+which AppKit keeps pending: the next vowel comes composed (`ècho`), the next other letter comes
+after a backtick (`` `clear ``). `since?` is when an Alt-` was last seen (ms). Within 1 s the first
+character after it is undone: a composed vowel becomes the plain one, a backtick followed by
+another character in the same frame is dropped. Returns the new `since?` and the events. -/
+def undoDeadGrave (since? : Option Nat) (now : Nat) (evs : Array Event) : Option Nat × Array Event := Id.run do
+  let mut since? := since?
+  let mut out : Array Event := #[]
+  let mut i := 0
+  while i < evs.size do
+    let e := evs[i]!
+    i := i + 1
+    match e with
+    | .key (.char '`') m =>
+      if m.alt then since? := some now; out := out.push e; continue
+      if since?.any (now ≤ · + 1000) && (match evs[i]? with | some (.key (.char _) _) => true | _ => false) then
+        since? := none; continue
+      since? := none; out := out.push e
+    | .key (.char c) m =>
+      if since?.any (now ≤ · + 1000) then
+        since? := none
+        if let some v := ungrave c then out := out.push (.key (.char v) m); continue
+      since? := none; out := out.push e
+    | _ => out := out.push e
+  return (since?, out)
+
 /-- Key-only view of `decodeEvents`. -/
 def decode (evs : Array UInt32) : Array Key := (decodeEvents evs).filterMap Event.toKey?
 
