@@ -11,6 +11,7 @@ import Ideil.UI.RunBounds
 import Ideil.UI.RunSearch
 import Ideil.UI.RunGit
 import Ideil.UI.RunDiff
+import Ideil.UI.RunChrome
 
 /-!
 # `Command.run` (WP2-P1)

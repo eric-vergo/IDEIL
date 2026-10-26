@@ -1,0 +1,224 @@
+import Ideil.UI.State
+import Ideil.UI.DeclStatus
+import Ideil.UI.FileTree
+
+/-!
+# VS Code chrome: the pure parts (WP3-U8)
+
+`docs/plan3/ui.md` §U8, `docs/decisions/WP3-U8-chrome.md`. Everything here is a function of the
+state; `View` draws it, `RunChrome` reacts to presses on it.
+
+* **Declaration marks** (not gated): `declMark` reads the last `EngineUpdate.declStatus`
+  (`UIDeclStatuses.atLine`, the stale-line index) for the gutter's leading cell.
+* **Breadcrumbs** (`prefs.chrome.breadcrumbs`): `breadcrumbParts`.
+* **Outline section** (`prefs.chrome.outlineSection`): `outlineRows`, `outlineRect`.
+* **Indent guides** (`prefs.chrome.indentGuides`): `indentGuideCols`.
+* **Status items** (`prefs.chrome.statusItems`): `statusLeft`, `statusRightParts`.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core Ideil.Term
+
+namespace Chrome
+
+/-! ## Declaration marks -/
+
+/-- What a gutter mark says (its colour comes from the theme). -/
+inductive MarkKind | proved | sorry | warning | failed | pending
+deriving Repr, BEq, Inhabited
+
+/-- The mark of a declaration, most severe first: `✗` an error or a kernel failure, `?` sorry,
+`!` a warning, `⟳` still elaborating, `✓✓` accomplished and kernel verified, `✓` accomplished
+(or `ok` and verified); nothing for a plain `ok` declaration the kernel did not check. -/
+def declGlyph (d : UIDeclStatus) : Option (String × MarkKind) :=
+  if d.status == .error || d.kernel == .failed then some ("✗", .failed)
+  else if d.status == .sorry then some ("?", .sorry)
+  else if d.status == .warning then some ("!", .warning)
+  else if d.status == .pending then some ("⟳", .pending)
+  else if d.status == .accomplished then
+    some (if d.kernel == .verified then "✓✓" else "✓", .proved)
+  else if d.kernel == .verified then some ("✓", .proved)
+  else none
+
+/-- The declaration the mark of buffer line `line` is for: one starting on that line whose
+lines all still map to the lines the statuses were computed for (an edit inside the
+declaration clears its mark until the next status; only the first 400 lines are compared). -/
+def declAt (ds : UIDeclStatuses) (b : Buffer) (line : Nat) : Option UIDeclStatus := do
+  let n := b.lineCount
+  let d ← ds.atLine n line (b.getLine line)
+  let len := min (d.stop.line - d.start.line) 400
+  for k in [1:len + 1] do
+    let l := line + k
+    if l ≥ n then break
+    if StaleLines.index? ds.text n l (b.getLine l) != some (d.start.line + k) then none
+  return d
+
+/-- The mark of buffer line `line` of the active document. -/
+def declMark (s : State) (line : Nat) : Option (String × MarkKind) := do
+  let ds ← s.cur.declStatus
+  declGlyph (← declAt ds s.buf line)
+
+def markStyle (th : Theme) : MarkKind → Style
+  | .proved => { th.success with bold := true }
+  | .sorry | .warning => { fg := (th.diag .warning).fg, bold := true }
+  | .failed => { fg := (th.diag .error).fg, bold := true }
+  | .pending => th.dim
+
+/-! ## Breadcrumbs -/
+
+/-- What a breadcrumb segment does when pressed. -/
+inductive Crumb where
+  /-- A directory: quick open with this prefix (`Ideil/UI/`). -/
+  | dir (pfx : String)
+  | file
+  /-- A symbol: the outline. -/
+  | symbol (p : Pos)
+deriving Repr, BEq, Inhabited
+
+/-- The separator between segments. -/
+def sep : String := " › "
+
+/-- The symbols around `p`, outermost first: the innermost symbol (preorder: the last one)
+whose range contains `p`, and its ancestors (earlier symbols of smaller depth containing it). -/
+def enclosingSymbols (ss : Array UISymbol) (p : Pos) : Array UISymbol := Id.run do
+  let contains (x : UISymbol) := decide (x.range.1 ≤ p) && decide (p < x.range.2)
+  let mut out : Array UISymbol := #[]
+  let mut depth : Option Nat := none
+  for x in ss.reverse do
+    if !contains x then continue
+    match depth with
+    | none => out := out.push x; depth := some x.depth
+    | some d => if x.depth < d then out := out.push x; depth := some x.depth
+  return out.reverse
+
+/-- The breadcrumb segments of the active document: the directories of its path relative to
+the workspace root, the file name, then the symbols around the cursor. -/
+def breadcrumbParts (s : State) : Array (String × Crumb) := Id.run do
+  let path := s.doc.path
+  let rel := if s.tree.root.toString.isEmpty then s.doc.displayName
+    else FileTree.relTo s.tree.root (FileTree.absOf s.tree.cwd path)
+  let parts := (rel.splitOn "/").filter (!·.isEmpty) |>.toArray
+  let mut out : Array (String × Crumb) := #[]
+  let mut pfx := ""
+  for i in [0:parts.size] do
+    let p := parts[i]!
+    if i + 1 == parts.size then out := out.push (p, .file)
+    else
+      pfx := pfx ++ p ++ "/"
+      out := out.push (p, .dir pfx)
+  if out.isEmpty then out := out.push (s.cur.tabName, .file)
+  for x in enclosingSymbols s.cur.symbols s.buf.cur do
+    out := out.push (x.name, .symbol x.selection.1)
+  return out
+
+/-- The breadcrumbs row as text, with each segment's `[start, stop)` cell range. -/
+def breadcrumbLayout (s : State) : String × Array (Nat × Nat × Crumb) := Id.run do
+  let mut t := " "
+  let mut out := #[]
+  let parts := breadcrumbParts s
+  for i in [0:parts.size] do
+    let (name, c) := parts[i]!
+    if i > 0 then t := t ++ sep
+    let a := listWidth t.toList
+    t := t ++ name
+    out := out.push (a, listWidth t.toList, c)
+  return (t, out)
+
+/-- The segment under cell column `dx` of the breadcrumbs row (relative to its x). -/
+def crumbAt (s : State) (dx : Nat) : Option Crumb :=
+  ((breadcrumbLayout s).2.find? fun (a, b, _) => a ≤ dx && dx < b).map (·.2.2)
+
+/-! ## Outline section -/
+
+/-- Rows the sidebar's OUTLINE section takes (header included; 0 when off or the sidebar is
+too short): folded 1, else the header and one row per symbol, at most half the sidebar. -/
+def outlineRows (s : State) (l : Layout) : Nat :=
+  let h := l.sidebar.h
+  if !s.prefs.chrome.outlineSection || l.sidebar.isEmpty || h < 8 then 0
+  else if !s.outlineOpen then 1
+  else min (1 + max 1 s.cur.symbols.size) (h / 2)
+
+/-- The OUTLINE section's rectangle (bottom of the sidebar, its border column included). -/
+def outlineRect (s : State) (l : Layout) : Rect :=
+  let n := outlineRows s l
+  if n == 0 then {} else ⟨l.sidebar.x, l.sidebar.y + l.sidebar.h - n, l.sidebar.w, n⟩
+
+/-- The symbol the cursor is in (the innermost), as an index into `symbols`. -/
+def currentSymbol? (s : State) : Option Nat :=
+  let p := s.buf.cur
+  let ss := s.cur.symbols
+  match (enclosingSymbols ss p).back? with
+  | some x => ss.findIdx? (· == x)
+  | none => none
+
+/-- The first symbol row shown: the current symbol stays visible. -/
+def outlineScroll (s : State) (body : Nat) : Nat :=
+  match currentSymbol? s with
+  | some i => if i < body then 0 else i + 1 - body
+  | none => 0
+
+/-- The outline row texts (kind glyph + name, indented by depth). -/
+def symbolRow (x : UISymbol) : String :=
+  let g := match x.kind with
+    | "namespace" => "{}"
+    | "section" => "§"
+    | _ => "ƒ"
+  String.ofList (List.replicate (2 * x.depth) ' ') ++ g ++ " " ++ x.name
+
+/-! ## Indent guides -/
+
+/-- Columns of the indent guides of buffer line `line`: `2k` for `k ≥ 1` inside the line's
+leading spaces (`2k < indent`); a blank line takes the indent of the next non-blank line. -/
+def indentGuideCols (b : Buffer) (line : Nat) : Array Nat := Id.run do
+  let lead (t : String) : Nat := (t.toList.takeWhile (· == ' ')).length
+  let t := b.getLine line
+  let indent ← do
+    if t.trimAscii.isEmpty then
+      let mut ind := 0
+      for l in [line + 1:min b.lineCount (line + 200)] do
+        let u := b.getLine l
+        if !u.trimAscii.isEmpty then ind := lead u; break
+      pure ind
+    else pure (lead t)
+  let mut out := #[]
+  let mut c := 2
+  while c < indent do
+    out := out.push c
+    c := c + 2
+  return out
+
+/-! ## Status items -/
+
+/-- Error and warning counts of the Problems list. -/
+def problemCounts (s : State) : Nat × Nat :=
+  s.problems.foldl (init := (0, 0)) fun (e, w) p =>
+    match p.severity with
+    | .error => (e + 1, w)
+    | .warning => (e, w + 1)
+    | .info => (e, w)
+
+/-- The left items: `⑂ main  ⊗ 2 ⚠ 0` (the branch when git knows it). -/
+def statusLeft (s : State) : String :=
+  let (e, w) := problemCounts s
+  let br := if s.git.branch.isEmpty then "" else s!"⑂ {s.git.branch}  "
+  s!"{br}⊗ {e} ⚠ {w}"
+
+/-- The right items in drop order (the first is dropped first): `Spaces: 2`, `UTF-8`, the line
+ending, `{} lean4`. -/
+def statusRightParts (s : State) : Array String :=
+  #["Spaces: 2", "UTF-8", if s.doc.crlf then "CRLF" else "LF", "{} lean4"]
+
+/-- The right items that are kept when `room` cells are free: whole items are dropped in
+order until the rest fits. -/
+def statusRight (s : State) (room : Nat) : String := Id.run do
+  let ps := statusRightParts s
+  for k in [0:ps.size + 1] do
+    let t := "  ".intercalate (ps.extract k ps.size).toList
+    if t.isEmpty then return ""
+    if t.length + 2 ≤ room then return "  " ++ t
+  return ""
+
+end Chrome
+
+end Ideil.UI

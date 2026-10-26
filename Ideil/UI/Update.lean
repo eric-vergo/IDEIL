@@ -35,6 +35,9 @@ def baseKey (s : State) (k : Key) : State × Array Cmd :=
   match s.treeKey k with
   | some r => r
   | none =>
+  match RunChrome.infoKey Command.run s k with  -- WP3-U8: Enter on `[ Restart File ]`
+  | some r => r
+  | none =>
   -- U11: Enter on a message row, Left/Right on a toggle row of the infoview
   match RunInfoview.key s k with
   | some r => r
@@ -268,7 +271,7 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
     if m.kind == .press && m.button == .right && !m.mods.ctrl && s.mode == .normal && s.overlay.isNone then
       ((s.findBlur m).openContextMenu m.col m.row, #[])
     else
-    match RunCore.commandBarMouse Command.run s m <|> s.boundaryMouse m with  -- WP3-U9
+    match RunCore.commandBarMouse Command.run s m <|> RunChrome.mouse Command.run s m <|> s.boundaryMouse m with  -- WP3-U9, U8
     | some r => r
     | none =>
     match s.navMouse m with
@@ -315,6 +318,7 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let (s', cmds) := let (s'', c) := s'.gitKick e cmds; (s'', cmds ++ c)  -- WP3-U6
   let (s', cmds) := let (s'', c) := s'.comparatorKick; (s'', cmds ++ c)  -- WP3-U7
   let s' := s'.codeActionsKick e cmds  -- E3: edit generation, debounced code-action requests
+  let s' := RunChrome.kick s'  -- WP3-U8: the outline's symbols, once per text version
   let (s', cmds) := let (s'', c) := s'.termSync; (s'', cmds ++ c)  -- WP3-T3: pty follows the panel
   let (s', cmds) := let (s'', c) := s'.configKick (cmds.any (· matches .quit)); (s'', c ++ cmds)  -- WP3-U9
   if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)

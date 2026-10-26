@@ -67,6 +67,9 @@ structure UISymbol where
   kind : String
   selection : Pos × Pos
   depth : Nat
+  /-- WP3-U8: the whole declaration / namespace (breadcrumbs: the innermost one around the
+  cursor). -/
+  range : Pos × Pos := (⟨0, 0⟩, ⟨0, 0⟩)
 deriving Repr, BEq, Inhabited
 
 /-- One replacement of a rename. -/

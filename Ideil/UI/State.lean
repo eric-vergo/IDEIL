@@ -335,6 +335,14 @@ structure EditorDoc where
   editGen : Nat := 0
   caTrack : CodeActionTrack := {}
   -- E3 end
+  -- WP3-U8 begin
+  /-- The outline (sidebar section, breadcrumbs) from the last symbol answer for this tab. -/
+  symbols : Array UISymbol := #[]
+  /-- The automatic symbols request: (request id, `editGen` it was asked for). -/
+  symbolsAsk : Option (Nat × Nat) := none
+  /-- The `editGen` the cached `symbols` were answered for. -/
+  symbolsGot : Option Nat := none
+  -- WP3-U8 end
 deriving Inhabited
 
 structure State where
@@ -465,6 +473,10 @@ structure State where
   after `CodeActions.slotTimeoutMs`). -/
   navAnswered : Nat := 0
   navSeenAt : Nat × Nat := (0, 0)
+  /-- WP3-U8: the sidebar's OUTLINE section is unfolded (`prefs.chrome.outlineSection`). -/
+  outlineOpen : Bool := true
+  /-- WP3-U8: the panel's height before `⤢` maximised it. -/
+  panelRowsPrev : Option (Option Nat) := none
 deriving Inhabited
 
 namespace State
@@ -521,17 +533,19 @@ def tabLabelMax : Nat := 24
 
 /-- Tab bar label of a document: ` name ` or ` name* ` when dirty; a long name is cut with `…`
 so the label takes at most `tabLabelMax` cells (F1b, QA4-02). -/
-def _root_.Ideil.UI.EditorDoc.tabLabel (d : EditorDoc) : String :=
+def _root_.Ideil.UI.EditorDoc.tabLabel (d : EditorDoc) (close : Bool := false) : String :=
   let star := if d.doc.dirty then "*" else ""
+  -- WP3-U8: ` name × ` with the close button (`prefs.chrome.tabClose`)
+  let x := if close then "× " else ""
   -- WP3-U7: a diff tab (`A.lean ⇄ B.lean`) may take up to 40 cells
   let mx := if d.kind.isDiff then 40 else Ideil.UI.State.tabLabelMax
-  " " ++ ellipsize d.tabName (mx - 2 - star.length) ++ star ++ " "
+  " " ++ ellipsize d.tabName (mx - 2 - star.length - x.length) ++ star ++ " " ++ x
 
 /-- F1b (QA4-02): what the tab bar shows in `w` cells: whether tabs are hidden on the left
 (`‹`) and on the right (`›`), and the visible tabs as (index, x offset, label). The bar scrolls
 so the active tab is always on it; each marker takes one cell. -/
 def tabBarItems (s : State) (w : Nat) : Bool × Bool × Array (Nat × Nat × String) := Id.run do
-  let labels := s.docs.map (·.tabLabel)
+  let labels := s.docs.map (·.tabLabel s.prefs.chrome.tabClose)
   let ws := labels.map fun l => Ideil.Term.listWidth l.toList
   let n := labels.size
   let total := ws.foldl (· + ·) 0
@@ -594,9 +608,13 @@ namespace State
 
 /-- The tab whose label covers screen column `col` of the tab bar (starting at `x0`), as
 `tabBarItems` lays the bar out (F1b, QA4-02). -/
-def tabAt (s : State) (x0 col : Nat) : Option Nat :=
+def tabAt (s : State) (x0 col : Nat) : Option (Nat × Bool) :=
   let (_, _, items) := s.tabBarItems (layout s).tabBar.w
-  (items.find? fun (_, x, l) => x0 + x ≤ col && col < x0 + x + Ideil.Term.listWidth l.toList).map (·.1)
+  (items.find? fun (_, x, l) => x0 + x ≤ col && col < x0 + x + Ideil.Term.listWidth l.toList).map
+    fun (i, x, l) =>
+      -- WP3-U8: the label's last two cells (`× `) are the close button
+      let w := Ideil.Term.listWidth l.toList
+      (i, s.prefs.chrome.tabClose && x0 + x + w ≤ col + 2)
 
 end State
 
@@ -671,7 +689,11 @@ def infoState (s : State) : Infoview.InfoviewState :=
   let l := (st.pinned.map (·.line)).getD s.buf.cur.line
   -- F-1 (QA6-113): a read-only tab has no engine to answer, so its title follows the cursor
   let pos := if s.readOnly then st.pinned.getD s.buf.cur else st.pos
-  { st.withDiags s.diagnostics l with focused := s.focus == .infoview, pos }
+  let st := { st.withDiags s.diagnostics l with focused := s.focus == Focus.infoview, pos }
+  { st with buttons := s.prefs.chrome.infoButtons, file := s.cur.tabName }  -- WP3-U8
+
+/-- WP3-U8: goal requests are allowed (not while the infoview is paused with `‖`). -/
+def goalsAllowed (s : State) : Bool := !s.cur.info.paused
 
 def setInfo (s : State) (st : Infoview.InfoviewState) : State :=
   s.modifyDoc fun d => { d with info := { st with focused := false } }

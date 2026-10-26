@@ -51,6 +51,24 @@ def Rect.contains (r : Rect) (col row : Nat) : Bool :=
 
 inductive Focus | editor | sidebar | infoview | panel deriving Repr, BEq, Inhabited
 
+/-- WP3-U8: the VS Code chrome, each part on its own (all off: today's look; `IdeilGui.run` turns
+them on, `IDEIL_CHROME=on|off` forces both shells, `UIConfig.chrome` overrides the shell's
+default). The declaration marks in the gutter are not gated. -/
+structure ChromePrefs where
+  breadcrumbs : Bool := false
+  tabClose : Bool := false
+  indentGuides : Bool := false
+  statusItems : Bool := false
+  outlineSection : Bool := false
+  infoButtons : Bool := false
+  panelButtons : Bool := false
+deriving Repr, BEq, Inhabited
+
+/-- WP3-U8: every part on (or off). -/
+def ChromePrefs.all (b : Bool) : ChromePrefs :=
+  { breadcrumbs := b, tabClose := b, indentGuides := b, statusItems := b, outlineSection := b,
+    infoButtons := b, panelButtons := b }
+
 structure LayoutPrefs where
   sidebar : Bool := false
   /-- Includes the sidebar's right border column. -/
@@ -65,6 +83,8 @@ structure LayoutPrefs where
   commandBar : Bool := false
   /-- WP3-U9: the bar is dropped in windows narrower than this (the terminal's 100). -/
   commandBarMinCols : Nat := 0
+  /-- WP3-U8: the VS Code chrome (all off by default). -/
+  chrome : ChromePrefs := {}
 deriving Repr, BEq, Inhabited
 
 structure Layout where
@@ -76,6 +96,8 @@ structure Layout where
   sidebar : Rect := {}
   /-- `h = 0` when hidden (one document). -/
   tabBar : Rect := {}
+  /-- WP3-U8: the breadcrumbs row under the tab bar (`h = 0` when off). -/
+  breadcrumbs : Rect := {}
   /-- Line numbers + marker column. -/
   gutter : Rect := {}
   text : Rect := {}
@@ -97,6 +119,8 @@ inductive Region
   | findBar
   /-- WP3-U9: the command bar. -/
   | commandBar
+  /-- WP3-U8: the breadcrumbs row. -/
+  | breadcrumbs
 deriving Repr, BEq, Inhabited
 
 namespace Layout
@@ -160,11 +184,14 @@ def computeBase (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (f
   let paneH := rows - 2 - findH - panelH
   let ex := sideW
   let ew := cols - sideW - infoW
-  let edRows := paneH - tabH
+  -- WP3-U8: the breadcrumbs row under the tab bar, when the editor keeps 3 rows
+  let bcH := if p.chrome.breadcrumbs && paneH ≥ tabH + 4 then 1 else 0
+  let edRows := paneH - tabH - bcH
   { sidebar := if sideW == 0 then {} else ⟨0, 0, sideW, paneH⟩
     tabBar := ⟨ex, 0, ew, tabH⟩
-    gutter := ⟨ex, tabH, gutterCols, edRows⟩
-    text := ⟨ex + gutterCols, tabH, ew - gutterCols, edRows⟩
+    breadcrumbs := if bcH == 0 then {} else ⟨ex, tabH, ew, 1⟩
+    gutter := ⟨ex, tabH + bcH, gutterCols, edRows⟩
+    text := ⟨ex + gutterCols, tabH + bcH, ew - gutterCols, edRows⟩
     infoview := if infoW == 0 then {} else ⟨cols - infoW, 0, infoW, paneH⟩
     panel := if panelH == 0 then {} else ⟨ex, rows - 2 - findH - panelH, cols - ex, panelH⟩
     find := if findH == 0 then {} else ⟨0, rows - 2 - findH, cols, findH⟩
@@ -189,6 +216,7 @@ def compute (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (findR
     commandBar := ⟨0, 0, cols, 1⟩
     sidebar := Rect.down l.sidebar
     tabBar := Rect.down l.tabBar
+    breadcrumbs := if l.breadcrumbs.isEmpty then {} else Rect.down l.breadcrumbs
     gutter := Rect.down l.gutter
     text := Rect.down l.text
     infoview := Rect.down l.infoview
@@ -225,6 +253,7 @@ def hit (l : Layout) (col row : Nat) (wide : Bool := false) : Option Region :=
   else if l.infoview.contains col row then
     some (if col == l.infoview.x then .infoBorder else .infoview)
   else if l.tabBar.contains col row then some .tabBar
+  else if l.breadcrumbs.contains col row then some .breadcrumbs
   else if l.gutter.contains col row then some .gutter
   else if l.text.contains col row then some .text
   else none

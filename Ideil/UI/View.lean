@@ -2,6 +2,7 @@ import Ideil.UI.State
 import Ideil.UI.KeyMap
 import Ideil.Term.Screen
 import Ideil.UI.CodeActions
+import Ideil.UI.Chrome
 
 /-!
 # View
@@ -78,7 +79,7 @@ def checkShown (s : State) : String :=
 /-- Status bar. The path is shortened (from the left) so the cursor position and
 the engine, kernel and check labels always fit (QA1-08); `F1 help` is appended
 when there is room. -/
-def statusText (s : State) : String :=
+def statusPlain (s : State) : String :=
   -- several tabs: `[2/3]` after the name (WP2-C); one document: today's text. F1b (QA5-05):
   -- the counter goes first when the bar is too narrow (the tab bar shows the tabs anyway)
   let tabs := if s.docs.size > 1 then s!"  [{s.active + 1}/{s.docs.size}]" else ""
@@ -120,6 +121,31 @@ where
       then base ++ gitPart else base
     let help := " | F1 help"
     if base.length + help.length ≤ s.cols then base ++ help else base
+
+/-- WP3-U8: `IDEIL  ⑂ main  ⊗ 2 ⚠ 0  name  Ln …  | engine | …  Spaces: 2  UTF-8  LF  {} lean4`.
+The branch moves to the left; the right items are dropped (Spaces, UTF-8, LF, `{} lean4`)
+before the file name is shortened. -/
+def statusChrome (s : State) : String := Id.run do
+  let left := Chrome.statusLeft s
+  let s0 := { s with git := { s.git with branch := "" } }
+  let ps := Chrome.statusRightParts s
+  let mut best := ""
+  for k in [0:ps.size + 1] do
+    let right := if k == ps.size then "" else "  " ++ "  ".intercalate (ps.extract k ps.size).toList
+    let core := statusPlain { s0 with cols := s.cols - min s.cols (left.length + 2 + right.length) }
+    let core := if core.endsWith " | F1 help" then (core.dropEnd " | F1 help".length).toString else core
+    let t := if core.startsWith "IDEIL  " then
+        "IDEIL  " ++ left ++ "  " ++ (core.drop "IDEIL  ".length).toString ++ right
+      else core ++ right
+    best := t
+    if t.length ≤ s.cols && (t.splitOn s.doc.displayName).length > 1 then break
+  let help := " | F1 help"
+  if best.length + help.length ≤ s.cols then return best ++ help
+  return best
+
+/-- Status bar: `statusPlain`, or with `prefs.chrome.statusItems` `statusChrome`. -/
+def statusText (s : State) : String :=
+  if s.prefs.chrome.statusItems then statusChrome s else statusPlain s
 
 /-- Whether `(line, col)` lies in the half-open range `[a, b)`. -/
 @[inline] private def inRange (a b : Pos) (line col : Nat) : Bool :=
@@ -165,6 +191,11 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
   -- F1b (QA5-14): the number cells follow the gutter's width (`Layout.gutterWidthFor`)
   let numW := l.gutter.w - min l.gutter.w 2
   scr := scr.putStr y gx (padLeft (toString (line + 1)) numW) numStyle numW
+  -- WP3-U8: the declaration mark in the leading cell(s) (`✓✓` only when two cells are blank)
+  if let some (g, k) := Chrome.declMark s line then
+    let free := numW - min numW (toString (line + 1)).length
+    let g := if g.length > free then "✓" else g
+    if free ≥ 1 then scr := scr.putStr y gx g (Chrome.markStyle th k) free
   let diags := s.diagsOnLine line
   if h : 0 < diags.size then
     let d := diags[0]
@@ -280,6 +311,17 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
   -- F1b (QA4-03): `»` in the last column of a line cut on the right, `«` in the first when the
   -- view is scrolled right past the start of a non-empty line
   let mark : Style := { th.dim with bg := base.bg }
+  -- WP3-U8: indent guides in the leading blanks (never over a selected or diagnostic cell)
+  if s.prefs.chrome.indentGuides then
+    for c in Chrome.indentGuideCols s.buf line do
+      if c < s.scrollCol then continue
+      let gx := l.text.x + (c - s.scrollCol)
+      if gx ≥ right then break
+      if selFrom ≤ c && c < selTo then continue
+      if diags.any (·.covers line c) then continue
+      let cell := scr.get y gx
+      if cell.ch != ' ' then continue
+      scr := scr.set y gx { ch := '│', style := { cell.style with fg := th.indentGuide.fg } }
   -- WP3-U4: the error lens after the text (never on a `»` row)
   scr := drawLens scr s line y x right base.bg (w > 1 && listWidth chars > w)
   if w > 1 && listWidth chars > w then
@@ -308,6 +350,25 @@ def drawTabBar (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   if more && r.w > 0 then scr := scr.set r.y (r.x + r.w - 1) { ch := '›', style := mark }
   return scr
 
+
+/-- WP3-U8: the breadcrumbs row: `dir › dir › File.lean › Ns › decl` in `breadcrumbFg`, the
+file and the symbols in the editor's colour (the file bold). -/
+def drawBreadcrumbs (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
+  let r := l.breadcrumbs
+  if r.isEmpty then return scr
+  let th := s.theme
+  let base : Style := { th.breadcrumbFg with bg := th.editor.bg }
+  let mut scr := scr.fill r.y r.x r.w { ch := ' ', style := base }
+  let (t, parts) := Chrome.breadcrumbLayout s
+  scr := scr.putStr r.y r.x (ellipsize t r.w) base r.w
+  for (a, b, c) in parts do
+    match c with
+    | .dir _ => pure ()
+    | _ =>
+      for x in [a:b] do
+        if x < r.w then
+          scr := scr.modifyStyle r.y (r.x + x) fun st => { st with fg := th.editor.fg, bold := c == .file }
+  return scr
 
 /-- WP3-U7: one half of a diff row: `text` from `scrollCol` in `[x0, x0 + w)` on `bg`. -/
 private def drawDiffHalf (scr : Screen) (s : State) (y x0 w : Nat) (text : Option String)
@@ -403,15 +464,50 @@ def drawSidebar (scr : Screen) (s : State) (l : Layout) : Screen :=
   if l.sidebar.isEmpty then scr else
   let abs := fun (p : System.FilePath) => FileTree.absOf s.tree.cwd p
   let dirty := s.docs.filterMap fun d => if d.doc.dirty then some (abs d.doc.path) else none
-  FileTree.draw scr s.tree s.theme l.sidebar dirty (some (abs s.doc.path)) (s.focus == .sidebar)
+  -- WP3-U8: the tree keeps `h - outlineRows` rows, the OUTLINE section the rest
+  let orc := Chrome.outlineRect s l
+  let scr := FileTree.draw scr s.tree s.theme { l.sidebar with h := l.sidebar.h - orc.h } dirty
+    (some (abs s.doc.path)) (s.focus == .sidebar)
     (borderGlyph s) (fun p => (s.git.markOf p).map fun m => (m.glyph, m.style s.theme))  -- WP3-U6
     (s.git.dirs.contains ·)
+  drawOutline scr s orc
+where
+  /-- WP3-U8: `▾ OUTLINE` and one row per symbol (kind glyph + name), the current one in
+  `accent`. -/
+  drawOutline (scr : Screen) (s : State) (rc : Rect) : Screen := Id.run do
+    if rc.isEmpty then return scr
+    let th := s.theme
+    let bg : Style := { bg := th.sidebarBg }
+    let inner := rc.w - 1
+    let mut scr := scr
+    for r in [0:rc.h] do
+      scr := scr.fill (rc.y + r) rc.x inner { ch := ' ', style := bg }
+      scr := scr.set (rc.y + r) (rc.x + rc.w - 1) { ch := borderGlyph s, style := { th.border with bg := th.sidebarBg } }
+    let head := (if s.outlineOpen then " ▾ " else " ▸ ") ++ "OUTLINE"
+    scr := scr.putStr rc.y rc.x head { bg with bold := true } inner
+    if !s.outlineOpen then return scr
+    let body := rc.h - 1
+    let ss := s.cur.symbols
+    if ss.isEmpty then
+      if body > 0 then scr := scr.putStr (rc.y + 1) rc.x "   (no symbols yet)" { th.dim with bg := th.sidebarBg } inner
+      return scr
+    let cur := Chrome.currentSymbol? s
+    let sc := Chrome.outlineScroll s body
+    for i in [0:body] do
+      let k := sc + i
+      if h : k < ss.size then
+        let st : Style := if cur == some k then { th.accent with bg := th.sidebarBg, bold := true } else bg
+        scr := scr.putStr (rc.y + 1 + i) rc.x (ellipsize ("   " ++ Chrome.symbolRow ss[k]) inner) st inner
+    return scr
 
 /-- The bottom panel in its rectangle: Build / Problems / References tabs (P4, `Panel.draw`). -/
 def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=
   if l.panel.isEmpty then scr else
   let scr := Panel.draw scr s.panel s.build s.problems l.panel s.theme
   let scr := if s.panel.tab == .terminal then Terminal.draw scr s.term l.panel s.theme else scr  -- WP3-T3
+  -- WP3-U8: ` ⤢ ×` on the right of the header
+  let scr := if !s.prefs.chrome.panelButtons || l.panel.w < 8 then scr else
+    scr.putStr l.panel.y (l.panel.x + l.panel.w - 4) " ⤢ ×" s.theme.panelHeader 4
   -- WP3-U1: the sidebar's border column ends in `┴` on the header row (terminal only)
   if s.isGui || l.sidebar.isEmpty then scr else
   scr.set l.panel.y (l.sidebar.x + l.sidebar.w - 1) { ch := '┴', style := s.theme.border }
@@ -768,6 +864,10 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
   if !l.panel.isEmpty then
     let (c, t) := if s.drag == some .panelHeader then (th.accent.fg, true) else (th.panelEdge, false)
     out := out.push (.hline l.panel.y l.panel.x l.panel.w .top c t)
+    -- WP3-U8: the active panel tab underlined in accent
+    if s.prefs.chrome.panelButtons then
+      if let some (_, _, a, z) := (s.panel.tabLabels s.build s.problems.size).find? (·.1 == s.panel.tab) then
+        out := out.push (.hline l.panel.y (l.panel.x + a) (z - a) .bottom th.accent.fg)
   if !l.find.isEmpty then
     out := out.push (.hline l.find.y l.find.x l.find.w .top th.findEdge)
   -- WP3-U9: rounded outlines: the command bar's centre box, the hover box, the completion popup
@@ -800,6 +900,7 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   if l.tooSmall then
     return scr.putStr 0 0 "IDEIL: window too small"
   scr := drawTabBar scr s l
+  scr := drawBreadcrumbs scr s l  -- WP3-U8
   scr := drawSidebar scr s l
   scr := drawEditor scr s l
   scr := drawInfoview scr s l

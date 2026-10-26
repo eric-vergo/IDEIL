@@ -91,7 +91,7 @@ def openContextMenu (s : State) (col row : Nat) : State :=
     | none => s.showMenu (ContextMenu.forTreeEmpty s.isGui) col row .sidebar
   | some .tabBar =>
     match s.tabAt l.tabBar.x col with
-    | some i =>
+    | some (i, _) =>
       let items := ContextMenu.forTab i (i == s.active) s.isGui !((s.docs[i]?.map (·.readOnly)).getD false)
       -- WP3-U7: a diff tab's menu is Close only
       let items := if (s.docs[i]?.map (·.kind.isDiff)).getD false then items.extract 0 1 else items
