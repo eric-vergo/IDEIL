@@ -1,5 +1,6 @@
 import Lean
 import Ideil.Engine.Embedded.Status
+import Ideil.Kernel.Verify
 
 /-!
 `ideil-engine-test`: unit tests of the embedded engine's pure helpers that need `Lean.*`
@@ -95,6 +96,15 @@ def tagTests (r : IO.Ref Result) : IO Unit := do
     (tagOf (msg (.tagged `hasSorry (.tagged `goalsAccomplished m!"x"))) == some .goalsAccomplished)
   check r "tagOf: untagged" (tagOf (msg m!"plain")).isNone
 
+/-- WP3-E1b: the declaration a con-leche reject/decline names. -/
+def failingDeclTests (r : IO.Ref Result) : IO Unit := do
+  let p := Ideil.Kernel.Verify.parseFailingDecl?
+  check r "parseFailingDecl?: theorem" (p "con-leche: not implemented yet: use of the sorryAx axiom in value of bad [at theorem bad, fold position 302] (--verified) t=0.1s" == some `bad)
+  check r "parseFailingDecl?: dotted name, def" (p "con-leche: invalid: type mismatch [at def Foo.bar, fold position 3] (--verified)" == some `Foo.bar)
+  check r "parseFailingDecl?: second line" (p "progress 10\ncon-leche: declined: x [at axiom evil, fold position 1]\n" == some `evil)
+  check r "parseFailingDecl?: no tag" (p "con-leche: accepted 26 declarations (--verified)").isNone
+  check r "parseFailingDecl?: malformed tag" (p "error [at , x]").isNone
+
 def main : IO UInt32 := do
   Lean.initSearchPath (← Lean.findSysroot)
   unsafe Lean.enableInitializersExecution
@@ -103,6 +113,7 @@ def main : IO UInt32 := do
   classifyTests r
   declsTests r env
   tagTests r
+  failingDeclTests r
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

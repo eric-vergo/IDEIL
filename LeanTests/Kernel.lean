@@ -53,7 +53,8 @@ def main : IO UInt32 := do
   let cmd2 ← addUnchecked cmd1 (mkDefn `wrong (.const ``Nat []) (.const ``True.intro []))
   let cmd3 ← addUnchecked cmd2 two
   let o ← Route.checkKernelEnvs header #[(0, cmd1), (4, cmd2), (7, cmd3)]
-  let ok := o.errors.size == 1 && (o.errors[0]?.map (·.line)) == some 4 && o.checked == 2
+  let ok := o.errors.size == 1 && (o.errors[0]?.map (·.line)) == some 4 && o.checked == 2 &&
+    o.okLines == #[0, 7]  -- E1b
   report "error located, later commands checked" ok
     s!"errors={(o.errors.map (·.line))} checked={o.checked}"
   if ok then pass := pass + 1 else fail := fail + 1
@@ -64,7 +65,8 @@ def main : IO UInt32 := do
   -- 5. verdict-line parsing
   let ok := Verify.parseAccepted? "con-leche: accepted 26 declarations (--verified)\n" == some 26 &&
     Verify.parseReason "con-leche: not implemented yet: use of the sorryAx axiom in value of bad [at theorem bad, fold position 302] (--verified) t=0.1s" ==
-      "not implemented yet: use of the sorryAx axiom in value of bad"
+      "not implemented yet: use of the sorryAx axiom in value of bad" &&
+    Verify.parseFailingDecl? "con-leche: not implemented yet: use of the sorryAx axiom in value of bad [at theorem bad, fold position 302] (--verified) t=0.1s" == some `bad  -- E1b
   report "verdict parsing" ok ""
   if ok then pass := pass + 1 else fail := fail + 1
   IO.println s!"kernel unit: {pass} passed, {fail} failed"

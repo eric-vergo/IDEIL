@@ -16,6 +16,7 @@ import Ideil.UI.Infoview
 import Ideil.UI.FileTree
 import Ideil.UI.Hover
 import Ideil.UI.Completion
+import Ideil.UI.DeclStatus
 
 /-!
 # Editor state
@@ -131,6 +132,8 @@ deriving Repr, BEq, Inhabited
 inductive NavKind where
   | hover | definition | completion | references | symbols
   | rename (newName : String)
+  /-- E1b: the file's constants for the Comparator audit (`EngineUpdate.audit`). -/
+  | audit
 deriving Repr, BEq, Inhabited
 
 /-- The reducer's latest navigation request. The bridge sees it in `Hooks.poll` (it gets the
@@ -189,6 +192,14 @@ structure EngineUpdate where
   renameEdits : Option (Nat × Option (Array UITextEdit)) := none
   symbols : Option (Nat × Array UISymbol) := none
   -- P7 end
+  -- E1b begin (doc-level)
+  /-- Per-declaration status with the kernel merged in, and the line texts it describes. -/
+  declStatus : Option UIDeclStatuses := none
+  /-- The engine's progress line changed: `some none` when it is idle or does not know. -/
+  progressLine : Option (Option Nat) := none
+  /-- Answer to `NavKind.audit`: request id and the file's constants. -/
+  audit : Option (Nat × Array UIAuditDecl) := none
+  -- E1b end
 deriving Inhabited
 
 /-- One open document (a tab). -/
@@ -222,6 +233,14 @@ structure EditorDoc where
   /-- Infoview state of this document: goals, pin, collapsed sections, scroll (WP2-P5). -/
   info : Infoview.InfoviewState := {}
   -- P5 end
+  -- E1b begin
+  /-- Last declaration statuses (`UIDeclStatuses.atLine` for a buffer line). -/
+  declStatus : Option UIDeclStatuses := none
+  /-- 0-based line elaboration is at while the engine is busy (U4 draws the bar). -/
+  progressLine : Option Nat := none
+  /-- Last audit answer (request id, constants); the Comparator caches it per tab. -/
+  audit : Option (Nat × Array UIAuditDecl) := none
+  -- E1b end
   /-- F1b (QA5-07): the buffer lines as last loaded or saved, recorded by the first edit (or
   undo) after a clean state; an edit, undo or redo that comes back to them clears `dirty`. -/
   savedLines : Option (Array String) := none
@@ -565,7 +584,10 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
   let s := if forActive then
       (s.modifyDoc fun d => { d with diagnostics := u.diagnostics.getD d.diagnostics,
                                      goalsText := u.goalsText.getD d.goalsText,
-                                     semTokens := u.semTokens.orElse fun _ => d.semTokens })
+                                     semTokens := u.semTokens.orElse fun _ => d.semTokens,
+                                     declStatus := u.declStatus.orElse fun _ => d.declStatus,  -- E1b
+                                     progressLine := u.progressLine.getD d.progressLine,  -- E1b
+                                     audit := u.audit.orElse fun _ => d.audit })  -- E1b
       |>.applyInfoUpdate u |>.queueNavAnswers u  -- P7
     else s
   { s with

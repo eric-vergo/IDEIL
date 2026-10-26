@@ -67,6 +67,8 @@ structure Outcome where
   commands : Nat := 0
   errors : Array KernelError := #[]
   ms : Nat := 0
+  /-- E1b: 0-based start lines of the commands whose constants lean4lean accepted (in order). -/
+  okLines : Array Nat := #[]
 deriving Inhabited, Repr
 
 /-- The constants of `env` (stage 2: added after the imports) that `mirror` lacks. -/
@@ -96,7 +98,7 @@ def checkKernelEnvs (header : Kernel.Environment) (cmds : Array (Nat × Kernel.E
     try
       let (n, env') ← replayInto mirror consts
       mirror := env'
-      out := { out with checked := out.checked + n }
+      out := { out with checked := out.checked + n, okLines := out.okLines.push line }
     catch e =>
       let msg := (toString e).replace "\n" " "
       out := { out with errors := out.errors.push { line, message := s!"lean4lean: {msg}" } }

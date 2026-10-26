@@ -1,0 +1,9 @@
+fine	theorem	1	sorry=false	axioms=	1 + 1 = 2
+holed	theorem	2	sorry=true	axioms=sorryAx	2 + 2 = 4
+viaHoled	theorem	3	sorry=true	axioms=sorryAx	2 + 2 = 4 ∧ 1 = 1
+dropsArg	definition	4	sorry=false	axioms=	Nat → Nat → Nat
+broken	theorem	5	sorry=true	axioms=sorryAx	1 = 2
+plain	definition	6	sorry=false	axioms=	Nat
+isEven	definition	10	sorry=false	axioms=	Nat → Bool
+isOdd	definition	11	sorry=false	axioms=	Nat → Bool
+«instInhabitedUnit_external:$URI»	instance	13	sorry=false	axioms=	Inhabited Unit

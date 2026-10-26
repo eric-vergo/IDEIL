@@ -279,4 +279,69 @@ def declStatus (st : State) : IO (Option DeclStatuses) := do
     st.lastError.set (some s!"declStatus: {e}")
     return none
 
+/-! ## Audit (E1b) -/
+
+/-- Audit kind of a constant: from its `ConstantInfo`; instances via `isInstanceCore`,
+`abbrev` via reducibility, structures via `isStructure`. -/
+def auditKindOf (env : Environment) (n : Name) (ci : ConstantInfo) : DeclKind :=
+  if Meta.isInstanceCore env n then .instance else
+  match ci with
+  | .thmInfo _ => .theorem
+  | .defnInfo d =>
+    if d.hints.isAbbrev then .abbrev else .definition
+  | .axiomInfo _ => .axiom
+  | .opaqueInfo _ => .opaque
+  | .inductInfo _ => if isStructure env n then .structure else .inductive
+  | _ => .other
+
+/-- The final environment of `d` once its generation is fully reported, else `none`. -/
+def finalEnvOf (st : State) (d : DocState) : IO (Option Environment) := do
+  let r ← st.report.get
+  unless r.done && r.gen == d.gen do return none
+  let some parsed := d.snap.result? | return none
+  let some hps := parsed.processedSnap.get.result? | return none
+  let mut cur := hps.firstCmdSnap.get
+  repeat
+    match cur.nextCmdSnap? with
+    | some n => cur := n.get
+    | none => break
+  return some cur.elabSnap.resultSnap.get.cmdState.env
+
+/-- The file's own constants (non-internal, with a declaration range) of the fully elaborated
+current version, sorted by line then name. Types print at width 120 with the default
+`Core.Context` (root namespace, no `open`s: names fully qualified). Waits up to the goal
+timeout for elaboration to finish; `none` when it does not. -/
+def auditDecls (st : State) : IO (Option (Array AuditDecl)) := do
+  let _ ← waitTimeout (← st.lastRun.get) st.goalTimeoutMs
+  let deadline := (← IO.monoMsNow) + st.goalTimeoutMs
+  let mut env? : Option Environment := none
+  let mut d? : Option DocState := none
+  repeat
+    let some d ← st.doc.get | return none
+    d? := some d
+    env? ← finalEnvOf st d
+    if env?.isSome || (← IO.monoMsNow) ≥ deadline then break
+    IO.sleep 20
+  let (some env, some d) := (env?, d?) | return none
+  let text := d.dmeta.text
+  let names := sortNames ((env.constants.foldStage2 (fun acc n _ => acc.push n) #[]).filter
+    (isUserConst env))
+  let ctx : Core.Context := { fileName := "<ideil-audit>", fileMap := text }
+  let act : MetaM (Array AuditDecl) := do
+    let mut out := #[]
+    for n in names do
+      let some ci := env.find? n | continue
+      let some rs ← findDeclarationRanges? n | continue
+      let typeText := (← PrettyPrinter.ppExpr ci.type).pretty 120
+      let axioms := sortNames (← collectAxioms n)
+      out := out.push { name := n, kind := auditKindOf env n ci, line := rs.range.pos.line - 1,
+                        typeText, hasSorry := axioms.contains ``sorryAx, axioms }
+    return out
+  try
+    let (ds, _, _) ← act.toIO ctx { env }
+    return some (ds.qsort fun a b => a.line < b.line || (a.line == b.line && a.name.toString < b.name.toString))
+  catch e =>
+    st.lastError.set (some s!"auditDecls: {e}")
+    return none
+
 end Ideil.Engine.Embedded

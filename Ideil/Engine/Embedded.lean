@@ -360,6 +360,7 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
     semanticTokens := semanticTokens st
     completionsAt := fun pos maxItems resolveTop => completionsAt st pos maxItems resolveTop
     declStatus := declStatus st
+    auditDecls := auditDecls st
   }
 
 end Ideil.Engine.Embedded
