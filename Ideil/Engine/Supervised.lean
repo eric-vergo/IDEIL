@@ -377,7 +377,7 @@ def sample (pid : Nat) (fake? : Option String) : IO (Option (Nat × Nat)) := do
   let cpu := (ws[1]?.bind parseCpuTime).getD 0
   let mb ← match fake? with
     | some f => do
-      let t ← try IO.FS.readFile f catch _ => pure ""
+      let t ← try Ideil.Rt.IO.readFile f catch _ => pure ""
       pure (t.trimAscii.toString.toNat?.getD (kb / 1024))
     | none => pure (kb / 1024)
   return some (mb, cpu)
