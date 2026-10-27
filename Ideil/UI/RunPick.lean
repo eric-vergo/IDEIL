@@ -60,7 +60,11 @@ def quickPickMouse (accept : State → QuickPickState → State × Array Cmd)
         if (layout s).barAnchor?.isSome && m.row == g.inputRow then
           some ((s.pickClosed restore q).openMenuWith (ContextMenu.forBar s.isGui) m.col m.row .commandBar, #[])
         else if q.effMode == .commands then
-          some ((s.pickClosed restore q).openMenuWith ContextMenu.forPalette m.col m.row .text, #[])
+          -- round 4 W3: `Forget "<title>"` when the press is on a recently used row
+          let forget? := (q.rowAt g m.col m.row).bind fun (k, _) => (q.filtered[k]?).bind fun (i, _) =>
+            (q.items[i]?).bind fun it => match it.closeAction with
+              | some (.forgetMru key) => some (it.label, key) | _ => none
+          some ((s.pickClosed restore q).openMenuWith (ContextMenu.forPalette forget?) m.col m.row .text, #[])
         else swallow
       else if m.button != .left then swallow else
       match q.rowAt g m.col m.row with

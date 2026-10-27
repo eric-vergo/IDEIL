@@ -64,6 +64,8 @@ inductive AppMsg where
   | gitDone (what : String) (code : Nat) (output : String)
   /-- WP3-U7: the text of `path` (`AppJob.readFile`), `none` when it could not be read. -/
   | fileRead (path : System.FilePath) (text? : Option String)
+  /-- Round 4 W3: `AppJob.saveCommandMru` finished (`false`: not written). -/
+  | commandMruSaved (ok : Bool)
 
 deriving Repr, BEq, Inhabited
 

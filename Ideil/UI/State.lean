@@ -80,6 +80,9 @@ inductive AppJob where
   /-- WP3-U10b: the theme editor's Save: the theme file, or `~/.config/ideil/theme.conf` even
   with `IDEIL_THEME=off` (answer: `AppMsg.themeSaved`). -/
   | saveThemeHome (spec : ThemeSpec)
+  /-- Round 4 W3: write the recently used command keys to `~/.config/ideil/commands`
+  (answer: `AppMsg.commandMruSaved`). -/
+  | saveCommandMru (keys : Array String)
 deriving Repr, BEq, Inhabited
 
 /-- What the reducer asks the IO shell to do. -/
@@ -517,6 +520,11 @@ structure State where
   panelRowsPrev : Option (Option Nat) := none
   /-- Round 4 C1: the "project config changed" notice was shown (once per session). -/
   projectConfigNoticed : Bool := false
+  -- Round 4 W3 (palette MRU; `Ideil/UI/RunMru.lean`) -----------------------------------------
+  /-- The recently used command keys (`Command.key`), newest first, at most 10. -/
+  commandMru : Array String := #[]
+  /-- The MRU is persisted (`~/.config/ideil/commands` in use; off in the tests). -/
+  mruOn : Bool := false
 deriving Inhabited
 
 namespace State

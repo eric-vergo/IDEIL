@@ -530,6 +530,9 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     sh := { sh with jobs := sh.jobs.push t }
   -- the other jobs' handlers arrive with the features that need them (rename)
 
+  -- Round 4 W3: the palette's recently used commands, written at once (tiny; before a quit)
+  | .io (.saveCommandMru keys) =>
+    sh := pushEvent sh (.app (.commandMruSaved (← Ideil.Project.Config.saveCommands keys)))
   | .io _ => pure ()
   return sh
 
@@ -693,6 +696,7 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   if let some m := bad? then message := if message.isEmpty then m else s!"{message}  ({m})"
   return ({ docs, cols, rows, message, tree := FileTree.ofRoot root cwd, recent, themeStart?, themeCustom?, errorLens, git } : State).withConfig (← Ideil.Project.Config.load)  -- WP3-U9
     |>.ensureVisible.initTheme {}
+    |>.withCommandMru (← Ideil.Project.Config.commandsPath).isSome (← Ideil.Project.Config.loadCommands)  -- round 4 W3
 
 /-- Run the editor on `paths` (one tab each) until the user quits. -/
 def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String := "") : IO UInt32 := do

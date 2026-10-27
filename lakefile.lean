@@ -201,6 +201,10 @@ lean_lib C3Tests where
 lean_lib C1Tests where
   roots := #[`LeanTests.C1Lang]
 
+/-- Round 4 W3 checks (`LeanTests/W3Mru.lean`, run by `ideil-gui-test`). -/
+lean_lib W3Tests where
+  roots := #[`LeanTests.W3Mru]
+
 lean_exe «ideil-gui» where
   root := `IdeilGui.Main
   supportInterpreter := true

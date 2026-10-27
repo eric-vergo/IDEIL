@@ -55,6 +55,8 @@ inductive Command where
   /-- Round 4 C1: the language pick (`RunLang`); `setLanguage n` is its accept (the language's
   `Lang.name`; not in the palette). -/
   | changeLanguage | setLanguage (name : String)
+  /-- Round 4 W3: forget the palette's recently used commands (`State.commandMru`). -/
+  | clearCommandMru
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -84,7 +86,8 @@ def all : Array Command := #[
   quickFix,  -- E3
   revertFile,  -- F (QA6-502)
   imageFit, imageActual,  -- round 4 C3
-  changeLanguage]  -- round 4 C1
+  changeLanguage,  -- round 4 C1
+  clearCommandMru]  -- round 4 W3
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -183,7 +186,27 @@ def title : Command → String
   | imageActual => "Image: Actual Size"
   | changeLanguage => "Change Language Mode"  -- round 4 C1
   | setLanguage n => s!"Change Language Mode: {n}"
+  | clearCommandMru => "Palette: Clear Recently Used"  -- round 4 W3
 
+
+/-- Round 4 W3: the command's stable name for `~/.config/ideil/commands`: its constructor name
+(`save`, `openThemeEditor`), from `Repr` (`Ideil.UI.Command.save`); a command with arguments
+(`setLanguage "Lean 4"`) keeps only its name. Unique over `all` (pinned by a unit test). -/
+def key (c : Command) : String :=
+  let r := (repr c).pretty
+  let head := (r.splitOn " ").headD r
+  (head.splitOn ".").getLastD head
+
+/-- Round 4 W3: the command of `key` among `all` (`none`: unknown or not listable). -/
+def ofKey? (k : String) : Option Command := all.find? (·.key == k)
+
+/-- Round 4 W3: commands that never enter the recently used list: the ones that carry an
+argument (`setLanguage`: a pick's accept, not in `all`), `clearCommandMru` itself, and the
+two that would always top the list from the menu bar without being worth repeating (`palette`:
+View ▸ Command Palette…; `quit`). W1's `hidden` commands are excluded too. -/
+def noMru : Command → Bool
+  | setLanguage _ | clearCommandMru | palette | quit => true
+  | _ => false
 
 /-- The message of a command that has no implementation yet (later packages add them). -/
 def notAvailable (c : Command) : String := "Not available yet: " ++ c.title

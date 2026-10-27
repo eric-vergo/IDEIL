@@ -32,6 +32,8 @@ inductive MenuAction where
   | panelClear
   /-- WP4-P1: close the menu, nothing else (the quick pick's `Close`). -/
   | dismiss
+  /-- Round 4 W3: the palette's `Forget "<title>"`: drop `key` from the recently used commands. -/
+  | forgetMru (key : String)
 deriving Repr, BEq, Inhabited
 
 structure MenuItem where
@@ -115,9 +117,14 @@ def forBar (isGui : Bool := false) : Array MenuItem :=
   #[cmdItem isGui .palette "Command Palette…", cmdItem isGui .quickOpen "Go to File…",
     cmdItem isGui .outline "Go to Symbol…", cmdItem isGui .gotoLine "Go to Line…"]
 
-/-- WP4-P1: a right press inside the command palette (W3 adds `Clear recently used` and
-`Forget "<title>"` here). -/
-def forPalette : Array MenuItem :=
+/-- WP4-P1: a right press inside the command palette. Round 4 W3: `Clear recently used` and,
+when the press was on a recently used row (`forget? = some (title, key)`), `Forget "<title>"`;
+both reopen the palette. -/
+def forPalette (forget? : Option (String × String) := none) : Array MenuItem :=
+  #[{ title := "Clear recently used", action := .command .clearCommandMru }] ++
+  (match forget? with
+   | some (t, k) => #[{ title := s!"Forget \"{t}\"", action := .forgetMru k }]
+   | none => #[]) ++
   #[{ title := "Close", keys := "Esc", action := .dismiss }]
 
 /-- Width of the box: a blank, the longest title, two blanks, the longest key, a blank. -/

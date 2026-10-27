@@ -31,7 +31,8 @@ def openQuickPick (s : State) (mode : QuickPick.Mode) (quickOpen : Bool := false
     -- palette follows the shell (QA5-10)
     selectAll := (match mode with | .input _ _ => !query.isEmpty | _ => false), gui := s.isGui,
     mode, quickOpen, query, files := s.openFileItems, lineCount := s.buf.lineCount,
-    curLine := s.buf.cur.line, previewOrigin? := if preview then some s.buf.cur else none }
+    curLine := s.buf.cur.line, previewOrigin? := if preview then some s.buf.cur else none,
+    mru := s.commandMru }  -- round 4 W3
   { s with overlay := some (.quickPick q.refresh), mode := .normal, chord? := none }
 
 /-- Today's goals pane toggle (F9; Ctrl-G before WP2-P1). -/

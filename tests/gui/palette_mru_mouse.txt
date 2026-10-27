@@ -1,0 +1,56 @@
+# Round 4 W3: recently used commands in the palette, by mouse only (scripts/gui-smoke.sh,
+# GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_CONFIG=<work>/config", on a copy of tests/fixtures/ok.lean).
+# Mouse-only: wait move mouse menu resize shot quit. Every cell is pinned by LeanTests/W3Mru.lean
+# (`ScriptCells`, 140x40, chrome on): the palette hangs under the command bar, item k on row 1+k,
+# the `×` of a row at x 97; a right press on row 1 opens the menu with row 0 at y 2.
+resize 140 40
+wait 1500
+# File: Save (row 0) from the palette: recorded
+menu View Command Palette…
+wait 400
+mouse press 70 1
+mouse release 70 1
+wait 400
+# reopened: File: Save first, "recently used", with its ×
+menu View Command Palette…
+wait 400
+move 70 1
+wait 300
+shot palette_mru_recent.png
+# its ×: the pick stays open, the section label gone
+mouse press 97 1
+mouse release 97 1
+wait 400
+shot palette_mru_forgot.png
+# Redraw Screen (row 4) runs and is recorded
+mouse press 70 5
+mouse release 70 5
+wait 400
+# right press on the MRU row: Forget "Redraw Screen" (menu row 1) reopens the palette empty
+menu View Command Palette…
+wait 400
+mouse press 70 1 right
+mouse release 70 1 right
+wait 400
+shot palette_mru_menu.png
+mouse press 72 3
+mouse release 72 3
+wait 400
+# Redraw Screen again, then the right-press menu's Clear recently used (menu row 0)
+mouse press 70 5
+mouse release 70 5
+wait 400
+menu View Command Palette…
+wait 400
+mouse press 70 1 right
+mouse release 70 1 right
+wait 400
+mouse press 72 2
+mouse release 72 2
+wait 400
+shot palette_mru_cleared.png
+# a press outside closes the palette
+mouse press 36 30
+mouse release 36 30
+wait 300
+quit

@@ -142,9 +142,9 @@ def run (check : Check) : IO Unit := do
     let (s1, _) := Command.palette.run s0
     let g := geo s1
     let (s2, _) := evs s1 [press (g.x0 + 3) (g.firstItem + 1) .right]
-    check s!"P1 right press: palette menu ({name})" (isMenu s2 && menuTitles s2 == #["Close"]) s!"{menuTitles s2}"
+    check s!"P1 right press: palette menu ({name})" (isMenu s2 && menuTitles s2 == #["Clear recently used", "Close"]) s!"{menuTitles s2}"  -- round 4 W3: + Clear
     let mr := match s2.overlay with | some (.contextMenu m) => m.rect | _ => {}
-    let (s4, _) := evs s2 (click (mr.x + 1) mr.y)
+    let (s4, _) := evs s2 (click (mr.x + 1) (mr.y + 1))  -- round 4 W3: Close is the second row
     check s!"P1 right press: Close runs, nothing open ({name})" (s4.overlay.isNone && s4.buf.cur == s0.buf.cur) s!"{repr mr}"
     let tp := s0.openThemePick
     let gp := geo tp

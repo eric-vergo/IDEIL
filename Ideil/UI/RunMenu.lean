@@ -1,4 +1,5 @@
 import Ideil.UI.RunCore
+import Ideil.UI.RunMru
 import Ideil.UI.RunTree
 import Ideil.UI.RunNav
 import Ideil.UI.RunPanel
@@ -199,6 +200,7 @@ def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (
     ({ s' with focus := .editor }, cs)
   | .panelClear => s.hidePanel
   | .dismiss => (s, #[])  -- WP4-P1
+  | .forgetMru k => s.forgetMruReopen k  -- round 4 W3
 
 /-- Close the context menu (nothing else changes). -/
 def closeMenu (s : State) : State :=
