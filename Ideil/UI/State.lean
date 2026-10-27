@@ -375,6 +375,9 @@ structure EditorDoc where
   untitled : Bool := false
   /-- Round 4 C3: an image tab's zoom (`kind = .image _`). -/
   img : ImageView := {}
+  /-- Round 4 C1: the tab's language (`EditorDoc.withLang` at open / Save As; `Change Language
+  Mode`): highlighting, engine, abbreviations, outline. -/
+  lang : Ideil.Lang.Lang := .lean
 deriving Inhabited
 
 structure State where
@@ -512,6 +515,8 @@ structure State where
   outlineOpen : Bool := true
   /-- WP3-U8: the panel's height before `⤢` maximised it. -/
   panelRowsPrev : Option (Option Nat) := none
+  /-- Round 4 C1: the "project config changed" notice was shown (once per session). -/
+  projectConfigNoticed : Bool := false
 deriving Inhabited
 
 namespace State
@@ -558,6 +563,10 @@ def selection? (s : State) : Option (Pos × Pos) :=
 
 /-- Any open document has unsaved changes. -/
 def anyDirty (s : State) : Bool := s.docs.any (·.doc.dirty)
+
+/-- Round 4 C1: the tab's language from its path (`Lang.ofPath`). -/
+def _root_.Ideil.UI.EditorDoc.withLang (d : EditorDoc) : EditorDoc :=
+  { d with lang := Ideil.Lang.Lang.ofPath d.doc.path }
 
 /-- Short name of a document for tabs and the title: the file name. -/
 def _root_.Ideil.UI.EditorDoc.tabName (d : EditorDoc) : String :=
@@ -730,7 +739,7 @@ def infoState (s : State) : Infoview.InfoviewState :=
   let pos := if s.readOnly then st.pinned.getD s.buf.cur else st.pos
   let st := { st.withDiags s.diagnostics l with focused := s.focus == Focus.infoview, pos }
   { st with buttons := s.prefs.chrome.infoButtons, file := s.cur.tabName,  -- WP3-U8
-            restart := !s.readOnly }  -- F-2 (QA6-218)
+            restart := !s.readOnly && s.cur.lang.hasEngine }  -- F-2 (QA6-218), C1
 
 /-- WP3-U8: goal requests are allowed (not while the infoview is paused with `‖`). -/
 def goalsAllowed (s : State) : Bool := !s.cur.info.paused
@@ -896,11 +905,15 @@ def findMatches? (s : State) : Option (Array (Pos × Pos)) :=
 def findCurrent? (s : State) : Option (Pos × Pos) :=
   s.find?.bind fun f => if f.forPath != s.doc.path then none else f.currentMatch?
 
+/-- Round 4 C1: unicode abbreviations apply in the active tab (enabled, and its language keeps
+them: Lean, Markdown). The quick pick's abbreviations stay global. -/
+def abbrevOn (s : State) : Bool := s.abbrevEnabled && s.cur.lang.abbrevs
+
 /-- A pending unicode abbreviation: start of the `\` and its length in codepoints (layer 9).
 P2b fills this from `EditorDoc.abbrev?`. -/
 def pendingAbbrev? (s : State) : Option (Pos × Nat) :=
   match s.cur.abbrev? with
-  | some p => if s.abbrevEnabled && p.valid s.buf then some (p.start, p.len) else none
+  | some p => if s.abbrevOn && p.valid s.buf then some (p.start, p.len) else none
   | none => none
 
 /-- Bring the active document's highlight data up to date for the next `render`: lex the
@@ -909,6 +922,8 @@ the semantic overlay, and the matching bracket pair at the cursor. The only plac
 both shells call it right before `render` (`App.tickOnce`). -/
 def prepareFrame (s : State) : State :=
   s.modifyDoc fun d =>
+    -- Round 4 C1: a language change starts the cache over
+    let d := if d.hl.lang != d.lang then { d with hl := HighlightCache.forLang d.lang } else d
     let lines := d.buf.lines
     let n := lines.size
     let h := (layout s).text.h
@@ -919,13 +934,13 @@ def prepareFrame (s : State) : State :=
     let vis := (Array.range (stop - first)).map fun r =>
       let l := first + r
       let text := lines[l]!
-      let sp := (Ideil.Lang.Lex.scanLine (hl.startOf l) text).1
+      let sp := (Ideil.Lang.Scan.scanLine d.lang (hl.startState l) text).1
       match d.semTokens with
-      | some t => Ideil.Lang.Lex.overlay sp (t.forLine n l text)
+      | some t => if d.lang.hasEngine then Ideil.Lang.Lex.overlay sp (t.forLine n l text) else sp
       | none => sp
     let key := some (hl.gen, cur)
     let (bracket?, bracketKey) := if hl.bracketKey == key then (hl.bracket?, key)
-      else (Ideil.Edit.Brackets.matchAt lines hl.startOf cur, key)
+      else (Ideil.Edit.Brackets.matchAt lines hl.startOfLean cur, key)
     { d with hl := { hl with visFrom := first, vis, visGen := hl.gen, bracket?, bracketKey } }
 
 -- P3 end

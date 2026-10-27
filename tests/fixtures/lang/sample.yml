@@ -1,0 +1,19 @@
+# CI workflow
+name: build
+on:
+  push:
+    branches: [main]
+defaults: &defaults
+  shell: "bash"
+jobs:
+  test:
+    <<: *defaults
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          lake build
+          lake test
+      - name: done
+        retries: 3
+        enabled: true
+env: production

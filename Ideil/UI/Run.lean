@@ -15,6 +15,7 @@ import Ideil.UI.ThemeEditor
 import Ideil.UI.RunChrome
 import Ideil.UI.RunDisk
 import Ideil.UI.RunImage
+import Ideil.UI.RunLang
 
 /-!
 # `Command.run` (WP2-P1)
@@ -53,6 +54,7 @@ def handlers : List CommandHandler := [
   RunCodeActions.handle,  -- E3: Quick Fix… (Alt-Enter; GUI Ctrl-. / Cmd-.)
   RunDisk.handle,  -- F (QA6-502): File: Revert File
   RunImage.handle,  -- round 4 C3: image tab zoom (before core's zoom)
+  RunLang.handle,  -- round 4 C1: Change Language Mode
   RunCore.handle]
 
 /-- Run command `c`. -/

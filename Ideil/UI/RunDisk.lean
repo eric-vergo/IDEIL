@@ -102,6 +102,8 @@ def saveUntitled (s : State) : State × Array Cmd :=
       let s := s.modifyDoc fun d =>
         { d with untitled := false,
                  doc := { d.doc with path := p, displayName := p.toString, existed := false, mtime := none } }
+      -- round 4 C1: Save As picks the language of the new name
+      let s := s.modifyDoc fun d => let d' := d.withLang; { d' with hl := HighlightCache.forLang d'.lang }
       (s, #[.save, .docSwitched])
 
 /-- `Revert File`, `New File`, Save of an untitled tab. -/

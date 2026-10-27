@@ -197,6 +197,10 @@ target ideil_gui_image_o pkg : System.FilePath := do
 lean_lib C3Tests where
   roots := #[`LeanTests.C3Image]
 
+/-- Round 4 C1 checks (`LeanTests/C1Lang.lean`, run by `ideil-gui-test`). -/
+lean_lib C1Tests where
+  roots := #[`LeanTests.C1Lang]
+
 lean_exe «ideil-gui» where
   root := `IdeilGui.Main
   supportInterpreter := true

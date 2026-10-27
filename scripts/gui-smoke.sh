@@ -34,5 +34,6 @@ if echo "$res2" | grep -q "^shot missing"; then echo "gui-smoke: FAIL (a quickpi
 res="$res
 $res2"
 r2="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" bash scripts/gui-drive.sh tests/gui/image_mouse.txt tests/fixtures/ok.lean tests/fixtures/img/a.png)" && ! echo "$r2" | grep -q "^shot missing" && res="$res"$'\n'"$r2" || { echo "$r2"; echo "gui-smoke: FAIL (tests/gui/image_mouse.txt)"; exit 1; }  # round 4 C3
+r3="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/lang_mouse.txt tests/fixtures/lang/sample.md)" && ! echo "$r3" | grep -q "^shot missing" && res="$res"$'\n'"$r3" || { echo "$r3"; echo "gui-smoke: FAIL (tests/gui/lang_mouse.txt)"; exit 1; }  # round 4 C1
 echo "gui-smoke: PASS (exit 0; window shots $(echo "$res" | sed -n 's/^shot: //p' | tr '\n' ' '))"
 exit 0

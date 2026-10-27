@@ -4,6 +4,7 @@ import Ideil.UI.RunNav
 import Ideil.UI.CodeActions
 import Ideil.UI.Chrome
 import Ideil.UI.View
+import Ideil.UI.Outline
 
 /-!
 # VS Code chrome: presses and the symbols request (WP3-U8)
@@ -31,10 +32,14 @@ def kick (s : State) : State :=
   let c := s.prefs.chrome
   let l := layout s
   let shown := c.breadcrumbs && !l.breadcrumbs.isEmpty || c.outlineSection && !l.sidebar.isEmpty
-  if !shown || s.readOnly || s.mode != .normal || !(s.cur.kind matches .text) ||
-      s.engineLabel.startsWith "external" then s else
+  if !shown || s.readOnly || s.mode != .normal || !(s.cur.kind matches .text) then s else
   let g := s.cur.editGen
   if s.cur.symbolsGot == some g then s else
+  -- round 4 C1: a language without an engine gets its outline here, purely
+  if !s.cur.lang.hasEngine then
+    s.modifyDoc fun d => { d with symbols := Outline.symbols d.lang d.buf.lines, symbolsGot := some g }
+  else
+  if s.engineLabel.startsWith "external" then s else
   -- asked for this version less than `retryMs` ago: wait (the bridge drops a request made
   -- before it knows the document, and an engine still elaborating answers no symbols, which
   -- are not cached, so the request is repeated)
@@ -57,10 +62,37 @@ def findSub (t pat : String) : Option Nat := Id.run do
 
 /-- What a status item does. -/
 inductive StatusHit | gotoLine | problems | gitRefresh
+  /-- Round 4 C1: the language item (`{} Markdown`, or the plain bar's `| Markdown`). -/
+  | lang
 deriving Repr, BEq, Inhabited
 
-/-- The status item under column `col` (`prefs.chrome.statusItems`). -/
+/-- Last codepoint index of `pat` in `t`. -/
+def findSubLast (t pat : String) : Option Nat := Id.run do
+  let cs := t.toList.toArray
+  let ps := pat.toList.toArray
+  if ps.isEmpty || ps.size > cs.size then return none
+  let mut found := none
+  for i in [0:cs.size + 1 - ps.size] do
+    if (List.range ps.size).all fun j => cs[i + j]! == ps[j]! then found := some i
+  return found
+
+/-- Round 4 C1: the cells (first column, width) of the language item in the status text shown
+(both chrome modes). -/
+def langItemCols (s : State) : Option (Nat × Nat) :=
+  let t := statusText s
+  let name := s.cur.lang.name
+  if s.prefs.chrome.statusItems then
+    let item := "{} " ++ name
+    (findSubLast t item).map fun i => (i, item.length)
+  else
+    let lp := statusLangPart s
+    if lp.isEmpty then none else
+    (findSubLast t lp).map fun i => (i + 3, name.length)
+
+/-- The status item under column `col` (`prefs.chrome.statusItems`; the language item in both
+modes). -/
 def statusHit (s : State) (col : Nat) : Option StatusHit := Id.run do
+  if (langItemCols s).any fun (i, w) => i ≤ col && col < i + w then return some .lang
   if !s.prefs.chrome.statusItems then return none
   let t := statusText s
   let within (pat : String) (len : Nat) : Bool :=
@@ -135,6 +167,7 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
     | some .gotoLine => some (run .gotoLine s)
     | some .problems => some (run .problems s)
     | some .gitRefresh => some (run .gitRefresh s)
+    | some .lang => some (run .changeLanguage s)  -- round 4 C1
     | none => none
   | some .infoview =>
     if !c.infoButtons then none else

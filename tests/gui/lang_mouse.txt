@@ -1,0 +1,17 @@
+# Round 4 C1 mouse-only proof (scripts/gui-smoke.sh, GUI_DRIVE_ENV="IDEIL_CHROME=on", on a copy of
+# tests/fixtures/lang/sample.md). Click the status bar's `{} Markdown` item (row 39 at 140 x 40),
+# shot the language pick, click its `TOML` row, shot the TOML-highlighted file. Only
+# wait/move/mouse/resize/shot/quit steps. The cells are pinned by LeanTests/C1Lang.lean
+# ("C1 script").
+resize 140 40
+wait 1500
+move 132 39
+mouse press 132 39
+mouse release 132 39
+wait 400
+shot lang_mouse_pick.png
+mouse press 70 3
+mouse release 70 3
+wait 600
+shot lang_mouse.png
+quit

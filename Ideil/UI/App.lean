@@ -396,7 +396,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
         let (doc, buf) ← Document.load path
         let extra ← openMessage doc ""
         let st0 := if goto.isNone && !State.isBinaryLoad doc then st.recordNav else st
-        let st := st0.openDoc { buf, doc, readOnly }
+        let st := st0.openDoc ({ buf, doc, readOnly } : EditorDoc).withLang  -- round 4 C1
         let recent ← if sh.recentOn && doc.loadError.isNone then
             Ideil.Project.Tree.addRecent st.recent (FileTree.absOf cwd path) else pure st.recent
         let st := { st with recent }
@@ -676,7 +676,7 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
     if docs.isEmpty then message ← openMessage doc startMsg
     if docs.isEmpty && p.toString.toLower.endsWith ".svg" && doc.loadError.isNone then  -- C3
       message := if message.isEmpty then "SVG preview is not supported" else s!"{message}; SVG preview is not supported"
-    unless docs.any (·.doc.path == doc.path) do docs := docs.push { buf, doc }
+    unless docs.any (·.doc.path == doc.path) do docs := docs.push ({ buf, doc } : EditorDoc).withLang  -- C1
   if docs.isEmpty then docs := #[{}]
   -- P6: the file tree's root (Lake workspace, else the first file's directory), recent files
   let cwd ← IO.currentDir

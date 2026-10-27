@@ -2,6 +2,7 @@ import Ideil.Term.Screen
 import Ideil.Term.Width
 import Ideil.UI.Theme
 import Ideil.UI.Layout
+import Ideil.Lang.Lang
 
 /-!
 # File tree (WP2-P6)
@@ -287,7 +288,7 @@ def draw (scr : Screen) (t : FileTree) (th : Theme) (rc : Rect) (dirty : Array S
       let isActive := !n.isDir && active == some n.path
       let base0 : Style :=
         if n.isDir then (if row.depth == 0 then { bold := true } else {})
-        else if n.name.endsWith ".lean" then { bold := isActive }
+        else if Ideil.Lang.Lang.ofPath n.name != .text then { bold := isActive }  -- round 4 C1: only plain-text rows dim
         else { th.dim with bold := isActive }
       let base := if th.sidebarBg == .default then base0 else { base0 with bg := th.sidebarBg }
       let isSel := focused && i == t.sel

@@ -1,0 +1,21 @@
+# Lake configuration
+name = "rokicki"
+version = "0.1.0"
+defaultTargets = ["Rokicki"]
+released = 1979-05-27T07:32:00Z
+
+[leanOptions]
+pp.unicode.fun = true
+maxHeartbeats = 400000
+
+[[require]]
+name = "mathlib"
+git = 'https://github.com/leanprover-community/mathlib4'
+rev = "v4.35.0"
+
+[[lean_lib]]
+name = "Rokicki"
+notes = """
+multi-line
+text"""
+inline = { a = 1, b = false }

@@ -121,7 +121,7 @@ def run (check : Check) : IO Unit := do
     let st := st.withChrome (if chrome then none else some "off")
     let t := statusText st
     let items := ["supervised ✓", "kernel: cpp", "check: con-leche ✓ 26 (56 ms)", "check: con-leche ✓",
-      "F1 help", "lean4", "LF", "UTF-8", "Spaces: 2", "rss=2168M", "Col 1"]
+      "F1 help", "Lean 4", "LF", "UTF-8", "Spaces: 2", "rss=2168M", "Col 1"]
     let tr := (t.trimAsciiEnd.toString)
     check s!"status at {cols} cols (chrome {chrome}) fits and ends on a whole item (QA6-213)"
       (t.length ≤ cols && items.any (tr.endsWith ·) && ((t.splitOn "(pid").length == 1 || t.length < cols)) t

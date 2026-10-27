@@ -1,0 +1,24 @@
+# Round 4 C1: per-type languages. A Markdown file opens editable with no engine (`engine: -`, no
+# worker child of this ideil), the goals pane says why, the heading is a keyword (blue + bold at 16
+# colours). In lakefile.toml `\alpha ` stays literal (abbreviations are Lean / Markdown only) and
+# the first save of a project config file says to restart the engine.
+timeout 20
+unenv IDEIL_ENGINE
+write $TMP/README.md # Title\n\nSome **bold** text.\n
+open $TMP/README.md 100x30
+expect_row -1 engine: -
+expect_row -1 \| Markdown
+expect_not \[read-only\]
+sleep 1500
+run pgrep -f "ideil.*$TMP/README.md" >/dev/null || exit 2; for p in $(pgrep -f "ideil.*$TMP/README.md"); do if pgrep -P "$p" -f ideil-engine; then exit 1; fi; done; exit 0
+key F9
+expect \(Markdown file; no engine\)
+expect_cell_re 0 #\sTitle fg=blue bold=True
+write $TMP/lakefile.toml name = "x"\n
+open $TMP/lakefile.toml 100x30
+expect_row -1 \| TOML
+expect_cell_re 0 name fg=cyan
+type \alpha<Space>x
+expect \\alpha x
+key C-s
+expect project config changed: Restart Engine \(Ctrl-R\) to reload the search path

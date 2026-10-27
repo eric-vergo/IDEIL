@@ -594,7 +594,7 @@ def cellAt (scr : Screen) (row col : Nat) : Cell := scr.get row (State.textLeft 
 /-- The cache after `ensure` everywhere agrees with a fresh `LexCache.build`. -/
 def cacheExact (s : State) : Bool :=
   let s := s.modifyDoc fun d => { d with hl := d.hl.ensure d.buf.lines d.buf.lineCount }
-  s.cur.hl.lex.starts == (Lex.LexCache.build s.buf.lines).starts && s.cur.hl.valid == s.buf.lineCount
+  s.cur.hl.lex.starts == (Ideil.Lang.Scan.Cache.build .lean s.buf.lines).starts && s.cur.hl.valid == s.buf.lineCount
 
 def typeStr (s : State) (t : String) : State :=
   t.toList.foldl (fun s c => (updateKey s (.char c)).1) s
@@ -3231,21 +3231,21 @@ def run (r : IO.Ref Result) : IO Unit := do
   let (sd, _) := press s2d (l2.tabBar.x + w0 - 1) l2.tabBar.y
   check r "U8 tab ×: a dirty tab asks first" (sd.docs.size == 2 && sd.mode == .confirmClose 0)
   check r "U8 tab ×: off by default" ((({ s2 with prefs := {} } : State).tabBarItems 100).2.2.map (·.2.2) == #[" Ex.lean ", " B.lean "])
-  -- status items: left counts, right items, dropped Spaces → UTF-8 → LF → {} lean4 before the name
+  -- status items: left counts, right items, dropped Spaces → UTF-8 → LF → {} Lean 4 before the name
   let dg : Diag := { start := ⟨0, 0⟩, stop := ⟨0, 1⟩, severity := .error, message := "e" }
   let sS0 := s.modifyDoc fun d => { d with doc := { d.doc with path := "Ex.lean" }, diagnostics := #[dg] }
   let sS := { sS0 with git := { sS0.git with branch := "main" } }
   let stAt (n : Nat) := statusText { sS with cols := n }
   check r "U8 status: left items" ((stAt 160).startsWith "IDEIL  ⑂ main  ⊗ 1 ⚠ 0  /w/Ideil/UI/Ex.lean")
-  check r "U8 status: right items" ((stAt 160).endsWith "Spaces: 2  UTF-8  LF  {} lean4 | F1 help")
+  check r "U8 status: right items" ((stAt 160).endsWith "Spaces: 2  UTF-8  LF  {} Lean 4 | F1 help")
   let lens := (List.range 60).map fun k => stAt (150 - k)
   let has (t p : String) : Nat := if (t.splitOn p).length > 1 then 1 else 0
-  let order := lens.map fun t => (has t "Spaces", has t "UTF-8", has t "  LF", has t "{} lean4")
-  check r "U8 status: drop order Spaces, UTF-8, LF, {} lean4"
+  let order := lens.map fun t => (has t "Spaces", has t "UTF-8", has t "  LF", has t "{} Lean 4")
+  check r "U8 status: drop order Spaces, UTF-8, LF, {} Lean 4"
     (order.all fun (a, b, c, d) => a ≤ b && b ≤ c && c ≤ d)
   check r "U8 status: every width fits and keeps the file name while items remain"
     ((List.range 60).all fun k => let t := stAt (150 - k); t.length ≤ 150 - k &&
-      ((t.splitOn "{} lean4").length == 1 || (t.splitOn "Ex.lean").length > 1))
+      ((t.splitOn "{} Lean 4").length == 1 || (t.splitOn "Ex.lean").length > 1))
   check r "U8 status: off keeps today's text" (statusText { sS with prefs := {} } == statusPlain { sS with prefs := {} })
   let st := stAt 160
   let lnCol := ((RunChrome.findSub st "Ln ").getD 0) + 1

@@ -78,6 +78,11 @@ def checkShown (s : State) : String :=
   else if s.diagnostics.any (·.severity == .error) then l.replace "✓" "partial"
   else l
 
+/-- Round 4 C1: the plain status bar's language part (` | Markdown`): non-Lean tabs only (a Lean
+tab's bar stays as it was; the chrome bar always shows `{} <language>`). -/
+def statusLangPart (s : State) : String :=
+  if s.cur.lang == .lean then "" else " | " ++ s.cur.lang.name
+
 /-- Status bar. The path is shortened (from the left) so the cursor position and
 the engine, kernel and check labels always fit (QA1-08); `F1 help` is appended
 when there is room. -/
@@ -125,6 +130,9 @@ where
     let base := if !gitPart.isEmpty && name == s.doc.displayName && eng == engFull &&
         right == s!"| {eng} | {s.kernelLabel} | {checkShown s}" && base.length + gitPart.length ≤ s.cols
       then base ++ gitPart else base
+    -- round 4 C1: ` | Markdown` for a non-Lean tab when it fits (dropped first)
+    let langPart := statusLangPart s
+    let base := if !langPart.isEmpty && base.length + langPart.length ≤ s.cols then base ++ langPart else base
     let help := " | F1 help"
     if base.length + help.length ≤ s.cols then base ++ help else base
 
@@ -143,16 +151,27 @@ def statusChrome (s : State) : String := Id.run do
     let mut found := false
     for k in [0:ps.size + 1] do
       let right := if k == ps.size then "" else "  " ++ "  ".intercalate (ps.extract k ps.size).toList
-      let core := statusPlain { s0 with cols := s.cols - min s.cols (left.length + 2 + right.length) }
-      let core := if core.endsWith " | F1 help" then (core.dropEnd " | F1 help".length).toString else core
-      let t := if core.startsWith "IDEIL  " then
-          "IDEIL  " ++ left ++ "  " ++ (core.drop "IDEIL  ".length).toString ++ right
-        else core ++ right
-      best := t
-      if t.length ≤ s.cols && (t.splitOn s.doc.displayName).length > 1 &&
-          (!needFix || (t.splitOn fixes).length > 1) then
-        found := true
-        break
+      -- round 4 C1: when the bar is too wide with the supervised engine's ` (pid N) rss=NM`
+      -- tail (which `fitStatus` drops first anyway), try it without the tail
+      let short := match s0.engineLabel.splitOn " (pid " with
+        | a :: _ :: _ => some { s0 with engineLabel := a }
+        | _ => none
+      for s1 in [s0] ++ short.toList do
+        let core := statusPlain { s1 with cols := s.cols - min s.cols (left.length + 2 + right.length) }
+        let core := if core.endsWith " | F1 help" then (core.dropEnd " | F1 help".length).toString else core
+        -- round 4 C1: the right items carry `{} <language>`
+        let lp := statusLangPart s
+        let core := if !lp.isEmpty && core.endsWith lp then (core.dropEnd lp.length).toString else core
+        let t := if core.startsWith "IDEIL  " then
+            "IDEIL  " ++ left ++ "  " ++ (core.drop "IDEIL  ".length).toString ++ right
+          else core ++ right
+        if s1.engineLabel == s0.engineLabel then best := t
+        if t.length ≤ s.cols && (t.splitOn s.doc.displayName).length > 1 &&
+            (!needFix || (t.splitOn fixes).length > 1) then
+          best := t
+          found := true
+          break
+      if found then break
     if found then break
   let help := " | F1 help"
   if best.length + help.length ≤ s.cols then return best ++ help
@@ -586,7 +605,9 @@ where
     if ss.isEmpty then
       -- F-2 (QA6-218): read-only tabs and the external engine never answer with symbols
       let none := s.readOnly || s.engineLabel.startsWith "external" || s.engineLabel.startsWith "engine: off"
-      let msg := if none then "   (symbols unavailable)" else "   (no symbols yet)"
+      let msg := if none then "   (symbols unavailable)"
+        else if !s.cur.lang.hasEngine then "   (no symbols)"  -- round 4 C1: computed, none found
+        else "   (no symbols yet)"
       if body > 0 then scr := scr.putStr (rc.y + 1) rc.x msg { th.dim with bg := th.sidebarBg } inner
       return scr
     let cur := Chrome.currentSymbol? s

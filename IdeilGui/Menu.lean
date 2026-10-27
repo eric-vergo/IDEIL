@@ -58,7 +58,8 @@ def menus : Array (String × Array MenuEntry) := #[
     c "Problems" .problems, c "Build Project" .build, sep,
     c "Command Palette…" .palette, c "Key Reference" .help, sep,
     c "Zoom In" .zoomIn, c "Zoom Out" .zoomOut, c "Reset Zoom" .zoomReset, sep,
-    c "Color Theme Editor" .openThemeEditor]),  -- WP3-U10b
+    c "Color Theme Editor" .openThemeEditor,  -- WP3-U10b
+    c "Change Language Mode…" .changeLanguage]),  -- round 4 C1
   ("Go", #[c "Go to Definition" .gotoDefinition, c "Back" .back, c "Forward" .forward, sep,
     c "Go to File…" .quickOpen, c "Go to Line…" .gotoLine, c "Go to Symbol…" .outline, sep,
     c "Next Problem" .nextDiag, c "Previous Problem" .prevDiag, sep,

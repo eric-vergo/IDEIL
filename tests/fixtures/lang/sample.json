@@ -1,0 +1,8 @@
+{
+  "version": 7,
+  "packagesDir": ".lake/packages",
+  "packages": [
+    {"name": "mathlib", "inherited": false, "scope": null, "rev": -1.5e3}
+  ],
+  "ok": true
+}

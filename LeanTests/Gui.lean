@@ -15,6 +15,7 @@ import LeanTests.FVFixes
 import LeanTests.U9Bounds
 import LeanTests.P1PickMouse
 import LeanTests.C3Image
+import LeanTests.C1Lang
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -348,6 +349,8 @@ def main : IO UInt32 := do
   P1PickMouse.run (fun n ok d => check r n ok d)
   -- round 4 C3: the image viewer (LeanTests/C3Image.lean)
   C3Image.run (fun n ok d => check r n ok d)
+  -- round 4 C1: per-type languages (LeanTests/C1Lang.lean)
+  C1Lang.run (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1
