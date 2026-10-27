@@ -5,6 +5,7 @@ import Ideil.UI.ThemeEditor
 import Ideil.UI.CodeActions
 import Ideil.UI.Chrome
 import Ideil.UI.RunImage
+import Ideil.UI.RunMarkdown
 
 /-!
 # View
@@ -533,10 +534,42 @@ def images (s : State) (l : Layout) : Array ImageDraw :=
   if !s.cur.kind.isImage || r.isEmpty then #[] else
   #[{ path := s.doc.path.toString, x := r.x, y := r.y, w := r.w, h := r.h, scalePct := s.cur.img.scalePct }]
 
+/-- Round 4 C2: a Markdown preview tab. The gutter is blank; the toolbar `Preview: a.md  [Edit
+source] [Open to the side]` on the first row; below it the rendered rows
+(`Infoview.layoutLines md.rows`) from `scrollLine`, the cursor row in the selection colour while
+the editor has the focus. -/
+def drawMarkdown (scr : Screen) (s : State) (l : Layout) (src : System.FilePath) : Screen := Id.run do
+  let th := s.theme
+  let a := RunMarkdown.area l
+  if a.w == 0 || a.h == 0 then return scr
+  let mut scr := scr
+  for r in [0:a.h] do scr := scr.fill (a.y + r) a.x a.w { ch := ' ', style := th.editor }
+  let x0 := l.text.x
+  let w := l.text.w
+  scr := scr.putStr a.y x0 (RunMarkdown.displayName src) { th.dim with bg := th.editor.bg } w
+  for (bx, label, _) in RunMarkdown.buttons src do
+    if bx + label.length ≤ w then
+      scr := scr.putStr a.y (x0 + bx) label { th.accent with bg := th.editor.bg, bold := true }
+  let b := Infoview.layoutLines s.cur.md.rows w
+  for r in [0:a.h - 1] do
+    let i := s.scrollLine + r
+    let some row := b.rows[i]? | break
+    let cur := s.focus == .editor && i == s.buf.cur.line
+    for x in [0:min row.size w] do
+      let c := row[x]!
+      let st := c.style
+      let st := { st with fg := if st.fg == .default then th.editor.fg else st.fg
+                          bg := if st.bg == .default then th.editor.bg else st.bg }
+      let st := if !cur then st else if th.selection.reverse then { st with reverse := true }
+        else { st with bg := th.selection.bg }
+      scr := scr.set (a.y + 1 + r) (x0 + x) { c with style := st }
+  return scr
+
 /-- The editor: gutter and text rows. -/
 def drawEditor (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   if s.cur.kind == .themeEditor then return ThemeEditor.draw scr s l drawEditorRow  -- WP3-U10b
   if let some info := s.cur.kind.image? then return drawImage scr s l info  -- round 4 C3
+  if let some src := s.cur.kind.markdownSrc? then return drawMarkdown scr s l src  -- round 4 C2
   let mut scr := scr
   for r in [0:l.text.h] do
     scr := match s.cur.kind with  -- WP3-U7: a diff tab draws side by side
@@ -765,11 +798,26 @@ def drawHover (scr : Screen) (s : State) (l : Layout) (h : HoverState) : Screen 
   let rc := hoverRect s l h
   if rc.isEmpty then return scr
   let th := s.theme
+  -- round 4 C2: the docstring rows styled by `Markdown.render` (code spans, bold, links) where
+  -- a rich row has the same text as the plain one (else, e.g. the `…` row, the plain row)
+  let w := rc.w - min rc.w 2
+  let rich := if h.doc.isEmpty then {} else Infoview.layoutLines (Markdown.render h.doc w th) w
+  let richText := Infoview.rowStrings rich.rows
   let mut scr := scr
   for i in [0:rc.h] do
     let st : Style := if i < h.sigRows then { th.popup with bold := true } else th.popup
     scr := scr.fill (rc.y + i) rc.x rc.w { ch := ' ', style := th.popup }
-    scr := scr.putStr (rc.y + i) (rc.x + 1) (h.lines.getD i "") st (rc.w - 1)
+    let plain := h.lines.getD i ""
+    match (if i < h.sigRows then none else (rich.rows[i - h.sigRows]?).filter fun _ =>
+        richText[i - h.sigRows]? == some plain) with
+    | some row =>
+      for x in [0:min row.size (rc.w - min rc.w 1)] do
+        let c := row[x]!
+        let cs := c.style
+        scr := scr.set (rc.y + i) (rc.x + 1 + x) { c with style := { cs with
+          fg := if cs.fg == .default then th.popup.fg else cs.fg
+          bg := if cs.bg == .default then th.popup.bg else cs.bg } }
+    | none => scr := scr.putStr (rc.y + i) (rc.x + 1) plain st (rc.w - 1)
   return scr
 
 def drawCompletion (scr : Screen) (s : State) (l : Layout) (c : CompletionState) : Screen := Id.run do
@@ -1013,6 +1061,7 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
     if !r.isEmpty then
       out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
   out := out ++ ThemeEditor.decos s l  -- WP3-U10b: the colour picker's outline
+  out := out ++ RunMarkdown.decos s l  -- round 4 C2: lines under the preview's H1 / H2
   -- F (QA6-111): the key reference's rounded outline over the pane lines
   if s.mode == .help && s.isGui then
     let r := helpRect s.cols s.rows true
@@ -1056,7 +1105,7 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   -- WP3-U7: in a diff tab the cursor is on the right half
   let cursor := if !s.cur.kind.isDiff then cursor else
     cursor.bind fun (y, x) => let x := x + t.w / 2 + 1; if x < t.x + t.w then some (y, x) else none
-  let cursor := if s.cur.kind == .themeEditor || s.cur.kind.isImage then none else cursor  -- WP3-U10b, C3
+  let cursor := if s.cur.kind == .themeEditor || s.cur.kind.isImage || s.cur.kind.isMarkdown then none else cursor  -- WP3-U10b, C3, C2
   -- WP3-T3: the focused terminal shows the shell's cursor (none when DECTCEM hid it)
   let cursor := if s.focus == .panel && s.panel.tab == .terminal then
       Terminal.cursor? s.term (Terminal.bodyRect l) else cursor

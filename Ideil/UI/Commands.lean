@@ -55,6 +55,8 @@ inductive Command where
   /-- Round 4 C1: the language pick (`RunLang`); `setLanguage n` is its accept (the language's
   `Lang.name`; not in the palette). -/
   | changeLanguage | setLanguage (name : String)
+  /-- Round 4 C2: the Markdown preview of the active Markdown tab (`RunMarkdown`). -/
+  | mdPreview | mdPreviewSide
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -84,7 +86,8 @@ def all : Array Command := #[
   quickFix,  -- E3
   revertFile,  -- F (QA6-502)
   imageFit, imageActual,  -- round 4 C3
-  changeLanguage]  -- round 4 C1
+  changeLanguage,  -- round 4 C1
+  mdPreview, mdPreviewSide]  -- round 4 C2
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -183,6 +186,8 @@ def title : Command → String
   | imageActual => "Image: Actual Size"
   | changeLanguage => "Change Language Mode"  -- round 4 C1
   | setLanguage n => s!"Change Language Mode: {n}"
+  | mdPreview => "Markdown: Open Preview"  -- round 4 C2
+  | mdPreviewSide => "Markdown: Open Preview to the Side"
 
 
 /-- The message of a command that has no implementation yet (later packages add them). -/

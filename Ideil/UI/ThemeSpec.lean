@@ -478,7 +478,14 @@ def ofSpec (sp : ThemeSpec) (caps : Ansi.Caps := {}) : Theme :=
     diffAddedBg := (g .diffAddedBg).bg  -- WP3-U7
     diffRemovedBg := (g .diffRemovedBg).bg  -- WP3-U7
     breadcrumbFg := g .breadcrumbFg  -- WP3-U8
-    indentGuide := g .indentGuide }
+    indentGuide := g .indentGuide
+    -- round 4 C2: the Markdown preview's styles, from existing slots
+    mdHeading := { g .tokKeyword with bold := true }
+    mdEmph := { g .tokAttribute with italic := true }
+    mdCode := g .tokString
+    mdLink := { g .accent with underline := true }
+    mdQuote := g .dim
+    mdRule := { fg := (edge .borderLine).fg } }
 
 end Theme
 

@@ -181,7 +181,7 @@ def commandKey (s : State) (k : Key) (m : Mods) : State × Array Cmd :=
     if KeyMap.isChordPrefix e then
       ({ s with chord? := some k, message := "Ctrl-K was pressed; waiting for the second key" }, #[])
     else
-    match s.themeEditorKey k m <|> s.imageKey k m with  -- WP3-U10b: the theme editor tab and its picker; C3: image tab
+    match s.themeEditorKey k m <|> s.imageKey k m <|> s.mdKey k m with  -- WP3-U10b: the theme editor tab and its picker; C3: image tab; C2: preview
     | some r => r
     | none =>
     match KeyMap.lookup s.focus e with
@@ -331,7 +331,7 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
     match RunCore.commandBarMouse Command.run s m <|> RunChrome.mouse Command.run s m <|> s.boundaryMouse m with  -- WP3-U9, U8
     | some r => r
     | none =>
-    match s.themeEditorMouse m <|> s.imageMouse m with  -- WP3-U10b; round 4 C3: image tab
+    match s.themeEditorMouse m <|> s.imageMouse m <|> s.mdMouse m with  -- WP3-U10b; round 4 C3: image tab; C2: preview
     | some r => r
     | none =>
     match s.navMouse m with
@@ -379,6 +379,7 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let (s', cmds) := let (s'', c) := s'.comparatorKick; (s'', cmds ++ c)  -- WP3-U7
   let s' := s'.codeActionsKick e cmds  -- E3: edit generation, debounced code-action requests
   let s' := RunChrome.kick s'  -- WP3-U8: the outline's symbols, once per text version
+  let s' := s'.refreshPreviews  -- round 4 C2: Markdown previews follow their source (300 ms) and the width
   let (s', cmds) := let (s'', c) := s'.termSync; (s'', cmds ++ c)  -- WP3-T3: pty follows the panel
   let (s', cmds) := let (s'', c) := s'.configKick (cmds.any (· matches .quit)); (s'', c ++ cmds)  -- WP3-U9
   if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)

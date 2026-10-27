@@ -32,6 +32,8 @@ inductive MenuAction where
   | panelClear
   /-- WP4-P1: close the menu, nothing else (the quick pick's `Close`). -/
   | dismiss
+  /-- Round 4 C2: the Markdown preview of tab `i` (`side`: to the side). -/
+  | previewTab (i : Nat) (side : Bool)
 deriving Repr, BEq, Inhabited
 
 structure MenuItem where
@@ -63,7 +65,7 @@ def cmdItem (isGui : Bool) (c : Command) (title : String := c.title) : MenuItem 
 /-- The text area: Cut / Copy (with a selection; Cut only when writable), Paste (writable), the
 identifier commands (an identifier under the click, outside comments and strings), Toggle Line
 Comment (writable), Select All. -/
-def forText (hasSel identUnder isGui writable : Bool) (quickFix : Bool := false) : Array MenuItem := Id.run do
+def forText (hasSel identUnder isGui writable : Bool) (quickFix : Bool := false) (markdown : Bool := false) : Array MenuItem := Id.run do
   let c := cmdItem isGui
   let mut out : Array MenuItem := #[]
   if hasSel && writable then out := out.push (c .cut)
@@ -74,6 +76,8 @@ def forText (hasSel identUnder isGui writable : Bool) (quickFix : Bool := false)
     if writable then out := out.push (c .rename)
   if quickFix && writable then out := out.push (c .quickFix)  -- E3: the cursor line has code actions
   if writable then out := out.push (c .toggleComment)
+  -- round 4 C2: a Markdown tab's preview
+  if markdown then out := out ++ #[cmdItem isGui .mdPreview "Open Preview", cmdItem isGui .mdPreviewSide "Open Preview to the Side"]
   return out.push (c .selectAll)
 
 /-- A file tree row. -/
@@ -87,11 +91,15 @@ def forTree (p : System.FilePath) (isDir : Bool) (isGui : Bool := false) : Array
 def forTreeEmpty (isGui : Bool := false) : Array MenuItem := #[cmdItem isGui .refreshTree "Refresh"]
 
 /-- Tab `i` (`active`: it is the active tab, so the Ctrl-W / Ctrl-S keys apply to it). -/
-def forTab (i : Nat) (active : Bool) (isGui : Bool := false) (writable : Bool := true) : Array MenuItem :=
+def forTab (i : Nat) (active : Bool) (isGui : Bool := false) (writable : Bool := true) (markdown : Bool := false) : Array MenuItem :=
   #[{ title := "Close", keys := if active then keyOf isGui .closeTab else "", action := .closeTab i },
     { title := "Close Others", action := .closeOthers i }] ++
   -- F-1 (QA6-113): no Save on a read-only tab
   (if writable then #[{ title := "Save", keys := if active then keyOf isGui .save else "", action := .saveTab i }]
+   else #[]) ++
+  -- round 4 C2: a Markdown tab's preview
+  (if markdown then #[{ title := "Open Preview", keys := if active then keyOf isGui .mdPreview else "", action := .previewTab i false },
+    { title := "Open Preview to the Side", keys := if active then keyOf isGui .mdPreviewSide else "", action := .previewTab i true }]
    else #[])
 
 /-- A panel row `i` (`none`: the header, the Build tab or below the last row). -/
