@@ -94,7 +94,11 @@ WP4-P1: the app always runs with `IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off` too 
 panels, no session file). `GUI_DRIVE_NOFILE=1` launches with no file argument (no
 `scratch.lean`); `GUI_DRIVE_WORK=<dir>` copies the files into (and keeps) that directory instead
 of a fresh temp one, so two runs can share it (session restore); a directory argument is passed
-to the app unchanged (the folder argument), not copied.
+to the app unchanged (the folder argument), not copied. WP4-W1: `GUI_DRIVE_CWD=<dir>` is the app's
+working directory (with `GUI_DRIVE_NOFILE=1`: the Welcome tab's workspace root); because of
+`IDEIL_GUI_NO_DIALOGS=1`, `Open Folder…` / `Open File…` show the path prompt (rows
+`[Open this folder]`, `..`, the entries; a press on a folder row descends), never the native
+panel, so scripts stay deterministic (`tests/gui/welcome_mouse.txt`).
 
 Script syntax (`IdeilGui/Script.lean`), one step per line:
 

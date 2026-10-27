@@ -24,6 +24,12 @@ def run (check : Check) : IO Unit := do
     s!"{bad.map (·.title)}"
   check "menus: App, File, Edit, View, Go, Window"
     (Menu.menus.map (·.1) == #["IDEIL", "File", "Edit", "View", "Go", "Window"]) ""
+  -- WP4-W1: the File menu's layout (Open File / Folder / Recent, Close Folder; Go keeps Go to File…)
+  let fileTitles := ((Menu.menus.find? (·.1 == "File")).map fun (_, es) => es.map (·.title)).getD #[]
+  check "menus: File = New File, Open File…, Open Folder…, Open Recent…, Close Folder, —, Save, …"
+    (fileTitles == #["New File", "Open File…", "Open Folder…", "Open Recent…", "Close Folder", "",
+      "Save", "Save All", "", "Restore from Recovery Copy", "", "Close Tab"] &&
+     (Menu.flatWithMenu.any fun (m, e) => m == "Go" && e.cmd == some .quickOpen)) s!"{fileTitles}"
   check "menus: Quit runs Command.quit (IDEIL's confirmation), not terminate:"
     ((Menu.flat.find? (·.title == "Quit IDEIL")).bind (·.cmd) == some .quit) ""
   -- keySpec: modifier digit (1 Cmd, 2 Shift, 4 Option) then the key equivalent
