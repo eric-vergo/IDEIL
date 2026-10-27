@@ -1,0 +1,35 @@
+# Round 4 W2: session restore per project. IDEIL_SESSION points at $TMP/sessions (the harness
+# default is off). A.lean opens, B.lean comes from Ctrl-P, the cursor goes to line 3 of B, Ctrl-Q
+# saves the session; the relaunch on A restores B's tab (A, the given file, is active) with its
+# cursor; with B deleted the next launch says it was skipped.
+env IDEIL_ENGINE=off
+env IDEIL_SESSION=$TMP/sessions
+write $TMP/proj/A.lean def a := 1\n
+write $TMP/proj/B.lean def b1 := 1\ndef b2 := 2\ndef b3 := 3\ndef b4 := 4\n
+open $TMP/proj/A.lean 100x30
+expect def a := 1
+key C-p
+expect Go to file
+type B.lean
+expect proj/B\.lean|B\.lean
+key Enter
+expect def b3 := 3
+key Down Down
+expect_row -1 Ln 3, Col 1
+key C-q
+wait_exit
+# relaunch on A: B's tab is back, A is active
+open $TMP/proj/A.lean 100x30
+expect_row 0 A\.lean  B\.lean
+expect_row -1 A\.lean  \[1/2\]  Ln 1, Col 1
+key C-PgDn
+expect_row -1 B\.lean  \[2/2\]  Ln 3, Col 1
+key C-q
+wait_exit
+# B deleted: skipped, said once
+run rm proj/B.lean
+open $TMP/proj/A.lean 100x30
+expect Session: 1 file no longer exists, skipped
+expect_not B\.lean
+key C-q
+wait_exit

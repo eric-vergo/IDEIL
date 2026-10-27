@@ -7,6 +7,7 @@ import Ideil.Rt.Pty
 import Ideil.Project.Tree
 import Ideil.Project.ThemeFile
 import Ideil.Project.Config
+import Ideil.Project.Session
 import Ideil.Project.Search
 import Ideil.Project.Git
 
@@ -420,6 +421,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     let st := match goto with
       | some p => (st.setBuf (st.buf.setCursor p)).setAnchor none
       | none => st
+    let st := st.takeSessionScroll (FileTree.absOf cwd path).toString  -- round 4 W2: a restored tab's scroll
     let st := st.ensureVisible
     sh := { sh with st, needFrame := true }
     hooks.onDocSwitched sh.st
@@ -544,7 +546,15 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   -- WP4-W1: the native dialog (synchronous: the window is modal meanwhile), recent projects
   | .io (.pickPath kind dir) =>
     let r ← try pf.pickPath kind dir catch _ => pure .unsupported
-    sh := pushEvent { sh with prev := none, needFrame := true } (.app (.pathPicked kind r))
+    sh := { sh with prev := none, needFrame := true }
+    -- round 4 W2: a file picked with no folder open (a Finder launch) makes its project (or its
+    -- folder) the workspace first, so its session is restored; the file then opens active
+    if let (.file, .picked p) := (kind, r) then
+      if sh.st.tree.root.toString.isEmpty then
+        let abs := FileTree.absOf (← IO.currentDir) p
+        let root ← Ideil.Project.Tree.rootOfDir (abs.parent.getD "/")
+        sh := pushEvent sh (.app (.pathPicked .folder (.picked root)))
+    sh := pushEvent sh (.app (.pathPicked kind r))
   | .io (.recordProject _) =>
     -- the reducer already put `root` first in `recentProjects`; this writes the list
     let ok ← try Ideil.Project.Tree.writeProjects sh.st.recentProjects; pure true catch _ => pure false
@@ -556,6 +566,13 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   -- Round 4 W3: the palette's recently used commands, written at once (tiny; before a quit)
   | .io (.saveCommandMru keys) =>
     sh := pushEvent sh (.app (.commandMruSaved (← Ideil.Project.Config.saveCommands keys)))
+  -- round 4 W2: session files (synchronous: small, and the save before a quit must land)
+  | .io (.loadSession root) =>
+    let (sess?, n) ← try Ideil.Project.Session.loadPruned root catch _ => pure (none, 0)
+    sh := pushEvent sh (.app (.sessionLoaded root sess? n))
+  | .io (.saveSession sess) =>
+    let (ok, f) ← Ideil.Project.Session.save sess
+    sh := pushEvent sh (.app (.sessionSaved ok f))
   | .io _ => pure ()
   return sh
 
@@ -690,6 +707,17 @@ workspace (`Tree.rootOfDir`); with no paths the tab is the Welcome page and the 
 directory, except `/` (a Finder launch: no folder until one is opened). -/
 def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows : Nat)
     (root? : Option System.FilePath := none) : IO State := do
+  -- P6: the file tree's root (Lake workspace, else the first file's directory), recent files
+  let cwd ← IO.currentDir
+  let root : System.FilePath ← match root? with  -- WP4-W1
+    | some d => Ideil.Project.Tree.rootOfDir d
+    | none =>
+      if !paths.isEmpty then Ideil.Project.Tree.rootFor paths[0]?
+      else pure (if cwd.toString == "/" then "" else cwd)
+  -- round 4 W2: the root's session (missing files dropped)
+  let sessionOn := (← Ideil.Project.Session.dir).isSome
+  let (sess?, missing) ← if sessionOn && !root.toString.isEmpty then
+      (try Ideil.Project.Session.loadPruned root catch _ => pure (none, 0)) else pure (none, 0)
   let mut docs : Array EditorDoc := #[]
   let mut message := ""
   for p in paths do
@@ -709,14 +737,30 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
     if docs.isEmpty && p.toString.toLower.endsWith ".svg" && doc.loadError.isNone then  -- C3
       message := if message.isEmpty then "SVG preview is not supported" else s!"{message}; SVG preview is not supported"
     unless docs.any (·.doc.path == doc.path) do docs := docs.push ({ buf, doc } : EditorDoc).withLang  -- C1
+  -- round 4 W2: the session's tabs first (cursor, scroll), then the given files not among them;
+  -- the first given file is active, else the session's active tab
+  let mut active := 0
+  let mut restored : Array EditorDoc := #[]
+  if let some sess := sess? then
+    let mut restoredActive := 0
+    for i in [0:sess.tabs.size] do
+      let t := sess.tabs[i]!
+      let (doc, buf) ← Document.load t.path
+      if doc.loadError.isSome || State.isBinaryLoad doc then continue
+      if i ≤ sess.active then restoredActive := restored.size
+      let buf := buf.setCursor ⟨t.line, t.col⟩
+      restored := restored.push ({ buf, doc, scrollLine := min t.scrollLine (buf.lines.size - 1) } : EditorDoc).withLang
+    let absOf (d : EditorDoc) := FileTree.absOf cwd d.doc.path
+    let given := docs
+    docs := restored ++ given.filter fun g => !restored.any (absOf · == absOf g)
+    active := match given[0]? with
+      | some g => (docs.findIdx? (absOf · == absOf g)).getD 0
+      | none => min restoredActive (docs.size - min docs.size 1)
+    if paths.isEmpty then
+      if let some d := docs[active]? then message ← openMessage d.doc startMsg
+    let m := State.missingMessage missing
+    unless m.isEmpty do message := if message.isEmpty then m else s!"{message}; {m}"
   if docs.isEmpty then docs := #[{}]
-  -- P6: the file tree's root (Lake workspace, else the first file's directory), recent files
-  let cwd ← IO.currentDir
-  let root : System.FilePath ← match root? with  -- WP4-W1
-    | some d => Ideil.Project.Tree.rootOfDir d
-    | none =>
-      if !paths.isEmpty then Ideil.Project.Tree.rootFor paths[0]?
-      else pure (if cwd.toString == "/" then "" else cwd)
   let mut recent ← Ideil.Project.Tree.readRecent
   let mut recentProjects ← Ideil.Project.Tree.readProjects  -- WP4-W1
   unless root.toString.isEmpty || Ideil.Project.Tree.isTempPath (← IO.getEnv "TMPDIR") root do
@@ -732,8 +776,13 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   if let some m := bad? then message := if message.isEmpty then m else s!"{message}  ({m})"
   let tree := if root.toString.isEmpty then ({ cwd } : FileTree) else FileTree.ofRoot root cwd
   let st := ({ docs, cols, rows, message, tree, recent, themeStart?, themeCustom?, errorLens, git, recentProjects } : State).withConfig (← Ideil.Project.Config.load)  -- WP3-U9
+  -- round 4 W2: the session's layout over the UI config's
+  let st := match sess? with
+    | some sess => { st.applySessionPrefs sess with active, sessionSaved := some sess, sessionRestored? := some sess }
+    | none => st
+  let st := { st with sessionOn }
   -- WP4-W1: no file: the Welcome tab, and the folder's tree in the sidebar
-  let st := if !paths.isEmpty then st else
+  let st := if !paths.isEmpty || !restored.isEmpty then st else
     let st := { st with docs := #[Welcome.doc st], active := 0 }
     if root.toString.isEmpty then st else { st with prefs := { st.prefs with sidebar := true } }
   return (st.ensureVisible.initTheme {}).withCommandMru (← Ideil.Project.Config.commandsPath).isSome

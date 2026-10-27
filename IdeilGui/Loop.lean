@@ -190,7 +190,7 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {}) (sta
   -- P6: the GUI starts with the file tree shown (the terminal with it hidden)
   -- F1b: `isGui` picks GUI key names for the palette and hints, and shows GUI-only commands
   -- WP3-U9: unless the UI config says otherwise; the command bar on (`IDEIL_COMMAND_BAR=off` drops it)
-  let st := { st with cols, rows, isGui := true, prefs := { st.prefs with sidebar := st.configSaved.sidebar.getD true } }
+  let st := { st with cols, rows, isGui := true, prefs := { st.prefs with sidebar := (st.sessionSaved.bind (·.sidebar)).getD (st.configSaved.sidebar.getD true) } }  -- round 4 W2: session first
   let st := (st.withBar (← IO.getEnv "IDEIL_COMMAND_BAR") (← IO.getEnv "IDEIL_CHROME")).ensureVisible
   let st := (st.withChrome (← IO.getEnv "IDEIL_CHROME")).ensureVisible  -- WP3-U8: chrome on in the GUI
   let st := st.initTheme {}  -- WP3-U1/U10a: Dark+ chrome (`darkPlusGui`) unless IDEIL_THEME / theme.conf

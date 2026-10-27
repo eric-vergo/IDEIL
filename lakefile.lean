@@ -215,6 +215,10 @@ lean_lib W3Tests where
 lean_lib C2Tests where
   roots := #[`LeanTests.C2Markdown]
 
+/-- Round 4 W2 checks (`LeanTests/W2Session.lean`, run by `ideil-gui-test`). -/
+lean_lib W2Tests where
+  roots := #[`LeanTests.W2Session]
+
 lean_exe «ideil-gui» where
   root := `IdeilGui.Main
   supportInterpreter := true
