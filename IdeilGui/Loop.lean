@@ -55,6 +55,9 @@ def shapeAt (s : State) (col row : Nat) : CursorShape :=
   -- WP3-U2: a hand over an open context menu
   if (match s.overlay with | some (.contextMenu m) => m.rect.contains col row | _ => false) then
     .pointingHand else
+  match s.pickPointer? col row with  -- WP4-P1: a hand over the quick pick's rows
+  | some h => if h then .pointingHand else .default
+  | none =>
   if ThemeEditor.clickable s col row then .pointingHand else  -- WP3-U10b
   -- WP3-U9: the wide border hits, the panel header's resize, the command bar's targets
   match s.hitAt col row with

@@ -1,4 +1,5 @@
 import IdeilGui.Backend
+import IdeilGui.Menu
 
 /-!
 # Scripted GUI runs (QA-0: `IDEIL_GUI_SCRIPT`, `IDEIL_GUI_SHOT`, `IDEIL_GUI_QUIT_MS`)
@@ -12,6 +13,8 @@ key <name>            harness key names: C-s, F9, S-F10, A-Grave, Enter, Esc, <C
 type <text>           the rest of the line, one character event each (`\alpha` stays literal)
 mouse press|release|drag|wheel <col> <row> [left|right|middle] [count]
 move <col> <row>      pointer motion (hover)
+menu <Menu> <Item>    a menu-bar item by its titles (`menu View Command Palette…`): the event the
+                      macOS menu bar sends for a mouse choice (WP4-P1)
 resize <cols> <rows>  resize the window to that many cells
 shot <png>            save this frame as a PNG
 quit                  press the close button (a dirty buffer asks; Ctrl-Q confirms)
@@ -121,6 +124,17 @@ def mouseEvents (kind : String) (col row : Nat) (rest : List String) : Except St
     return Array.replicate count.natAbs (ev k .none)
   | k => throw s!"unknown mouse kind '{k}'"
 
+/-- WP4-P1: the event of menu-bar item `item` of menu `menu` (`IdeilGui.Menu.menus` titles):
+`AppMsg.command`, as a mouse choice in the macOS menu bar. Native items (Hide, Minimize) and
+unknown titles are errors. -/
+def menuEvent (menu item : String) : Except String Event :=
+  match Menu.menus.find? (·.1 == menu) with
+  | none => throw s!"unknown menu '{menu}'"
+  | some (_, es) =>
+    match (es.find? (·.title == item)).bind (·.cmd) with
+    | some c => pure (.app (.command c))
+    | none => throw s!"unknown item '{item}' in menu '{menu}'"
+
 /-- One line; `none` for blank lines and comments. -/
 def parseLine (line : String) : Except String (Option Step) := do
   let t := line.trimAscii.toString
@@ -139,6 +153,9 @@ def parseLine (line : String) : Except String (Option Step) := do
     return some (.input (text.toArray.map fun c => .key (.char c) {}))
   | "mouse" :: kind :: c :: r :: rest => return some (.input (← mouseEvents kind (← nat c) (← nat r) rest))
   | ["move", c, r] => return some (.move (← nat c) (← nat r))
+  | "menu" :: m :: _ :: _ =>
+    let item := ((t.drop 4).trimAscii.toString.drop m.length).trimAscii.toString
+    return some (.input #[← menuEvent m item])
   | ["resize", c, r] => return some (.resize (← nat c) (← nat r))
   | "shot" :: _ :: _ => return some (.shot (String.ofList (t.toList.drop 5)).trimAscii.toString)
   | ["quit"] => return some .quit

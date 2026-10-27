@@ -19,5 +19,19 @@ res="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" \
 echo "$res"
 if [ "$code" -ne 0 ]; then echo "gui-smoke: FAIL (exit code $code)"; exit 1; fi
 if echo "$res" | grep -q "^shot missing"; then echo "gui-smoke: FAIL (a shot is missing)"; exit 1; fi
+# WP4-P1: mouse-only scripts (`*_mouse.txt`) may use only wait move mouse menu resize shot quit
+for m in tests/gui/*_mouse.txt; do
+  [ -e "$m" ] || continue
+  bad="$(grep -nE '^[[:space:]]*(key|type)( |$)' "$m")"
+  if [ -n "$bad" ]; then echo "gui-smoke: FAIL ($m is mouse-only but has: $bad)"; exit 1; fi
+done
+# WP4-P1: the quick pick by mouse (chrome on: the command bar's centre box opens it)
+res2="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on" \
+  bash scripts/gui-drive.sh tests/gui/quickpick_mouse.txt tests/fixtures/ok.lean)"; code=$?
+echo "$res2"
+if [ "$code" -ne 0 ]; then echo "gui-smoke: FAIL (quickpick_mouse exit code $code)"; exit 1; fi
+if echo "$res2" | grep -q "^shot missing"; then echo "gui-smoke: FAIL (a quickpick_mouse shot is missing)"; exit 1; fi
+res="$res
+$res2"
 echo "gui-smoke: PASS (exit 0; window shots $(echo "$res" | sed -n 's/^shot: //p' | tr '\n' ' '))"
 exit 0

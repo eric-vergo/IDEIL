@@ -90,6 +90,11 @@ the app with `IDEIL_GUI_SCRIPT`, `IDEIL_RECOVERY=off`, `IDEIL_RECENT=off`, print
 the script's `shot` steps wrote and exits with the app's code (124 after `GUI_DRIVE_TIMEOUT`,
 default 120 s). Relative shot paths land in `GUI_DRIVE_OUT` (default `/tmp/ideil-gui-drive`;
 the app reads it as `IDEIL_GUI_SHOT_DIR`). `GUI_DRIVE_ENV="K=V ..."` passes more settings.
+WP4-P1: the app always runs with `IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off` too (no native file
+panels, no session file). `GUI_DRIVE_NOFILE=1` launches with no file argument (no
+`scratch.lean`); `GUI_DRIVE_WORK=<dir>` copies the files into (and keeps) that directory instead
+of a fresh temp one, so two runs can share it (session restore); a directory argument is passed
+to the app unchanged (the folder argument), not copied.
 
 Script syntax (`IdeilGui/Script.lean`), one step per line:
 
@@ -105,6 +110,10 @@ mouse press|release|drag|wheel <col> <row> [left|right|middle] [count]
                              cells; press with count n is n presses with releases between (double/
                              triple click); wheel count is signed (+ down, - up, default 1)
 move <col> <row>             pointer motion (hover; also what the pointer-shape code sees)
+menu <Menu> <Item>           a menu-bar item by its titles (`IdeilGui.Menu.menus`), e.g.
+                             `menu View Command Palette…`: the event the macOS menu bar sends for
+                             a mouse choice (`AppMsg.command`); unknown or native items are a
+                             parse error (WP4-P1)
 resize <cols> <rows>         resize the window to that many cells (at the current cell size)
 shot <png>                   PNG of the window content, taken at the end of a frame
 quit                         press the close button; a dirty buffer asks and the driver confirms
@@ -121,7 +130,14 @@ after `IDEIL_GUI_SHOT_MS`, default 6000) and `IDEIL_GUI_QUIT_MS`; `IDEIL_GUI_SHO
 every shot the pre-QA-0 canvas texture (cells only: no pane lines, tab boxes or cursor).
 
 `scripts/gui-smoke.sh [out-dir]` runs `tests/gui/qa_smoke.txt` on `ok.lean` this way and prints
-the shot paths. The stub tests (`LeanTests/GuiFeatures.lean`, sections 8 and 14) run the same
+the shot paths; then (WP4-P1) it lints every `tests/gui/*_mouse.txt` (a mouse-only script may use
+only `wait move mouse menu resize shot quit`: a `key` or `type` line FAILs with the offending
+line) and runs `tests/gui/quickpick_mouse.txt` with `IDEIL_CHROME=on`. Cell coordinates in a
+mouse-only script are pinned by a unit check that computes `layout` for the script's window size
+(`LeanTests/P1PickMouse.lean`, `ScriptCells`).
+
+pty scenarios (`tests/pty/harness_py.py`, WP4-P1): key `<C-Backslash>` sends `\x1c`, and
+`open - 80x24` (a lone `-` path) launches `ideil` with no file argument. The stub tests (`LeanTests/GuiFeatures.lean`, sections 8 and 14) run the same
 parser and wrapper on the recording backend with a fake clock.
 
 ## Reading PNGs with the Read tool

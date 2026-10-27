@@ -1,0 +1,33 @@
+# WP4-P1: the quick pick by mouse in the terminal (80x24, chrome and command bar off: the box is
+# centred). `click <col> <row>` is a 1-based SGR press + release.
+# Row arithmetic (QuickPickState.rect / geometry): w = min 70 (80-4) = 70, x = (80-70)/2 = 5;
+# 12 item rows -> h = 12+4 = 16, y = (24-1-16)/2 = 3 (0-based). Title row y+1 = 4, input row
+# y+2 = 5, items from y+3 = 6 (0-based) = SGR row 7, through row 17 (SGR 18). Columns 5..74
+# (0-based) = SGR 6..75.
+env IDEIL_ENGINE=off
+copy $FIXTURES/ok.lean $TMP/ok.lean
+open $TMP/ok.lean 80x24
+expect_row 0 ^   1  theorem t
+# F1, a query that leaves one row: the box shrinks to h = 1+4 = 5, y = (23-5)/2 = 9, the row is
+# y+3 = 12 (0-based) = SGR row 13; a click on it (SGR 10;13 = 0-based col 9) runs it
+key F1
+expect IDEIL commands
+type Toggle Line Comment
+expect_row 12 \| Toggle Line Comment
+click 10 13
+expect_not IDEIL commands
+expect_row 0 ^   1  -- theorem t
+# a click on the input row (SGR row 6 = 0-based 5) leaves the palette open
+key F1
+expect IDEIL commands
+click 20 6
+expect IDEIL commands
+# the wheel (SGR button 65 = down) over the list: 3 rows down, `Redo` (index 3) on the first row
+expect_row 6 File: Save
+raw \e[<65;10;8M
+expect_row 6 Redo
+# a click outside the box (SGR 10;2 = 0-based col 9, row 1: line 2, text column 9-6 = 3)
+# closes the palette and places the cursor
+click 10 2
+expect_not IDEIL commands
+expect_row -1 Ln 2, Col 4

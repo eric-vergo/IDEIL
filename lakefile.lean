@@ -212,7 +212,7 @@ lean_exe «ideil-gui» where
 /-- WP2-P8 GUI layer checks imported by `LeanTests.Gui` (`LeanTests` has no library of its
 own; this one makes Lake build the module for the test). -/
 lean_lib GuiFeatures where
-  roots := #[`LeanTests.GuiFeatures, `LeanTests.FAFixes, `LeanTests.U3Menus, `LeanTests.F1Fixes, `LeanTests.U9Bounds, `LeanTests.F2Fixes, `LeanTests.F3Fixes, `LeanTests.F4Fixes, `LeanTests.F5Fixes, `LeanTests.FVFixes]
+  roots := #[`LeanTests.GuiFeatures, `LeanTests.FAFixes, `LeanTests.U3Menus, `LeanTests.F1Fixes, `LeanTests.U9Bounds, `LeanTests.F2Fixes, `LeanTests.F3Fixes, `LeanTests.F4Fixes, `LeanTests.F5Fixes, `LeanTests.FVFixes, `LeanTests.P1PickMouse]
 
 /-- Stub-backend renderer, key-map and loop tests (no raylib). -/
 lean_exe «ideil-gui-test» where

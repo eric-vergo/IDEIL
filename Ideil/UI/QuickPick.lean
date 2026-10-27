@@ -65,6 +65,20 @@ structure PickItem where
   /-- Right-aligned, dimmed (the keys of a command, the path of a file). -/
   detail : String := ""
   action : PickAction := .none
+  /-- WP4-P1: a trailing `×` cell on the row; a press there runs this action and keeps the pick
+  open (W3: forget an MRU entry; W1: forget a recent path). `none`: no `×`. -/
+  closeAction : Option PickAction := none
+deriving Repr, BEq, Inhabited
+
+/-- WP4-P1: where a quick pick's rows are on the screen (`QuickPickState.geometry`): the box,
+the input row, the first item row and the number of item rows, the label width and column. -/
+structure PickGeo where
+  box : Rect
+  inputRow : Nat
+  firstItem : Nat
+  nRows : Nat
+  inner : Nat
+  x0 : Nat
 deriving Repr, BEq, Inhabited
 
 structure QuickPickState where
@@ -246,13 +260,74 @@ def anchoredRect (q : QuickPickState) (anchor : Nat × Nat × Nat) (rows : Nat) 
   let (x, y, w) := anchor
   (x, y, w, min (q.itemRows rows + 1 + (q.anchoredTitleRows w).size) (rows - min rows (y + 2)))
 
+/-- WP4-P1: the rows `drawCursor` draws for a `cols × rows` window (`anchor`: the command bar's
+centre box, `Layout.barAnchor?`); `none` when the box is too small to draw. Centred: the title
+on `y + 1`, the input on `y + 2`, items from `y + 3` (`h - 4` rows). Anchored: the input on the
+bar row, the title rows that do not fit there (QA6-504), then `h - 1 - titleRows` item rows. -/
+def geometry (q : QuickPickState) (cols rows : Nat) (anchor : Option (Nat × Nat × Nat) := none) :
+    Option PickGeo :=
+  match anchor with
+  | some a =>
+    let (x, y, w, h) := q.anchoredRect a rows
+    if w < 8 || h < 2 then none else
+    let tn := min (q.anchoredTitleRows w).size (h - 1)
+    some { box := ⟨x, y, w, h⟩, inputRow := y, firstItem := y + 1 + tn, nRows := h - 1 - tn,
+           inner := w - 4, x0 := x + 2 }
+  | none =>
+    let (x, y, w, h) := q.rect cols rows
+    if w < 8 || h < 4 then none else
+    some { box := ⟨x, y, w, h⟩, inputRow := y + 2, firstItem := y + 3, nRows := h - 4,
+           inner := w - 4, x0 := x + 2 }
+
+/-- WP4-P1: the column of a row's `×` cell (`PickItem.closeAction`). -/
+def _root_.Ideil.UI.PickGeo.closeCol (g : PickGeo) : Nat := g.box.x + g.box.w - 3
+
+/-- WP4-P1: the filtered index of the item drawn under screen cell (col, row), and whether the
+cell is the row's `×` (only for an item with a `closeAction`); `none` on the title and input
+rows, an empty row or outside the box. -/
+def rowAt (q : QuickPickState) (g : PickGeo) (col row : Nat) : Option (Nat × Bool) :=
+  if !g.box.contains col row || row < g.firstItem || row ≥ g.firstItem + g.nRows then none else
+  let k := q.scroll + (row - g.firstItem)
+  match q.filtered[k]? with
+  | some (i, _) =>
+    let onClose := (q.items[i]?.bind (·.closeAction)).isSome && col == g.closeCol
+    some (k, onClose)
+  | none => none
+
+/-- WP4-P1: the wheel: move the window of `rows` item rows by `d` (clamped to the list), the
+selection kept inside it. -/
+def scrollBy (q : QuickPickState) (d : Int) (rows : Nat) : QuickPickState :=
+  let n := q.filtered.size
+  let rows := max rows 1
+  if n ≤ rows then q else
+  let scroll := min (n - rows) (Int.toNat (Int.ofNat q.scroll + d))
+  let sel := if q.sel < scroll then scroll else if q.sel ≥ scroll + rows then scroll + rows - 1 else q.sel
+  { q with scroll, sel }
+
+/-- One item row at screen row `y`: the label, the detail right-aligned when it fits (in
+`dst`), and WP4-P1's `×` cell at `PickGeo.closeCol` for an item with a `closeAction` (the
+detail then ends 2 cells earlier; the `×` bold on the selected row). -/
+def drawItem (scr : Screen) (g : PickGeo) (y : Nat) (it : PickItem) (st dst : Style) (sel : Bool := false) : Screen := Id.run do
+  let inner := g.inner
+  let mut scr := scr.putStr y g.x0 it.label st inner
+  let close := it.closeAction.isSome && inner ≥ 4
+  let room := if close then inner - 2 else inner
+  let dw := Ideil.Term.listWidth it.detail.toList
+  let lw := Ideil.Term.listWidth it.label.toList
+  if !it.detail.isEmpty && lw + 2 + dw ≤ room then
+    scr := scr.putStr y (g.x0 + room - dw) it.detail dst dw
+  if close then
+    scr := scr.set y g.closeCol { ch := '×', style := { dst with bold := sel } }
+  return scr
+
 /-- WP3-U9: the quick pick in the command bar: `> query` inside the bar's centre box (the title
 dim on its right when it fits), the items under it at the same width, in popup colours. -/
 def drawAnchored (scr : Screen) (q : QuickPickState) (th : Theme) (rows : Nat)
     (anchor : Nat × Nat × Nat) : Screen × Option (Nat × Nat) := Id.run do
-  let (x, y, w, h) := q.anchoredRect anchor rows
-  if w < 8 || h < 2 then return (scr, none)
-  let inner := w - 4
+  -- WP4-P1: the rows come from `geometry` (the mouse uses the same numbers)
+  let some g := q.geometry 0 rows (some anchor) | return (scr, none)
+  let ⟨x, y, w, h⟩ := g.box
+  let inner := g.inner
   let bar : Style := th.commandBar
   let mut scr := scr.fill y x w { ch := ' ', style := bar }
   let qs := q.query.toList
@@ -267,28 +342,20 @@ def drawAnchored (scr : Screen) (q : QuickPickState) (th : Theme) (rows : Nat)
     scr := scr.fill (y + 1 + r) x w { ch := ' ', style := th.popup }
   -- F (QA6-504): a title that does not fit on the bar row gets its own rows
   let trows := q.anchoredTitleRows w
-  let tn := min trows.size (h - 1)
+  let tn := g.firstItem - (y + 1)
   for r in [0:tn] do
     scr := scr.putStr (y + 1 + r) (x + 2) trows[r]! { th.popup with bold := true } inner
-  let y0 := y
-  let y := y + tn
-  let nRows := h - 1 - tn
-  if q.filtered.isEmpty && nRows > 0 then
-    scr := scr.putStr (y + 1) (x + 2) q.emptyText { th.popup with fg := th.dim.fg } inner
-  for r in [0:nRows] do
+  if q.filtered.isEmpty && g.nRows > 0 then
+    scr := scr.putStr g.firstItem (x + 2) q.emptyText { th.popup with fg := th.dim.fg } inner
+  for r in [0:g.nRows] do
     let k := q.scroll + r
     if let some (i, _) := q.filtered[k]? then
       let it := q.items.getD i default
       let isSel := k == q.sel
       let st := if isSel then th.popupSel else th.popup
-      if isSel then scr := scr.fill (y + 1 + r) x w { ch := ' ', style := st }
-      scr := scr.putStr (y + 1 + r) (x + 2) it.label st inner
-      let dw := Ideil.Term.listWidth it.detail.toList
-      let lw := Ideil.Term.listWidth it.label.toList
-      if !it.detail.isEmpty && lw + 2 + dw ≤ inner then
-        let dst := if isSel then st else { th.popup with fg := th.dim.fg }
-        scr := scr.putStr (y + 1 + r) (x + 2 + inner - dw) it.detail dst dw
-  return (scr, some (y0, x + 4 + qs.length - off))
+      if isSel then scr := scr.fill (g.firstItem + r) x w { ch := ' ', style := st }
+      scr := drawItem scr g (g.firstItem + r) it st (if isSel then st else { th.popup with fg := th.dim.fg }) isSel
+  return (scr, some (g.inputRow, x + 4 + qs.length - off))
 
 /-- Draw the box; also returns the input cursor (row, col). WP3-U9: with `anchor` (the command
 bar's centre box) it is `drawAnchored`; in the GUI the `+--+` border cells are blank (the view
@@ -296,8 +363,9 @@ draws a rounded outline there). -/
 def drawCursor (scr : Screen) (q : QuickPickState) (th : Theme) (cols rows : Nat)
     (anchor : Option (Nat × Nat × Nat) := none) : Screen × Option (Nat × Nat) := Id.run do
   if let some a := anchor then return q.drawAnchored scr th rows a
-  let (x, y, w, h) := q.rect cols rows
-  if w < 8 || h < 4 then return (scr, none)
+  -- WP4-P1: the rows come from `geometry` (the mouse uses the same numbers)
+  let some g := q.geometry cols rows none | return (scr, none)
+  let ⟨x, y, w, h⟩ := g.box
   let mut scr := scr
   for r in [0:h] do
     scr := scr.fill (y + r) x w Cell.blank
@@ -309,33 +377,27 @@ def drawCursor (scr : Screen) (q : QuickPickState) (th : Theme) (cols rows : Nat
   for i in [1:h - 1] do
     scr := scr.set (y + i) x { ch := vert, style := th.promptBorder }
     scr := scr.set (y + i) (x + w - 1) { ch := vert, style := th.promptBorder }
-  let inner := w - 4
+  let inner := g.inner
   scr := scr.putStr (y + 1) (x + 2) q.title { bold := true } inner
   -- the input, scrolled so its end stays inside the box
   let qs := q.query.toList
   let off := if qs.length + 3 > inner then qs.length + 3 - inner else 0
-  scr := scr.putStr (y + 2) (x + 2) "> " {} inner
+  scr := scr.putStr g.inputRow (x + 2) "> " {} inner
   -- F1b (QA5-06): a selected query shows in the selection colours
   let qst : Style := if q.selectAll then { bg := th.selection.bg, reverse := th.selection.reverse } else {}
-  scr := scr.putStr (y + 2) (x + 4) (String.ofList (qs.drop off)) qst (inner - min inner 2)
+  scr := scr.putStr g.inputRow (x + 4) (String.ofList (qs.drop off)) qst (inner - min inner 2)
 
-  let nRows := h - 4
   if q.filtered.isEmpty then
-    scr := scr.putStr (y + 3) (x + 2) q.emptyText th.dim inner
-  for r in [0:nRows] do
+    scr := scr.putStr g.firstItem (x + 2) q.emptyText th.dim inner
+  for r in [0:g.nRows] do
     let k := q.scroll + r
     if let some (i, _) := q.filtered[k]? then
       let it := q.items.getD i default
       let isSel := k == q.sel
       let st := if isSel then th.popupSel else {}
-      if isSel then scr := scr.fill (y + 3 + r) (x + 1) (w - 2) { ch := ' ', style := st }
-      scr := scr.putStr (y + 3 + r) (x + 2) it.label st inner
-      let dw := Ideil.Term.listWidth it.detail.toList
-      let lw := Ideil.Term.listWidth it.label.toList
-      if !it.detail.isEmpty && lw + 2 + dw ≤ inner then
-        let dst := if isSel then st else th.dim
-        scr := scr.putStr (y + 3 + r) (x + 2 + inner - dw) it.detail dst dw
-  return (scr, some (y + 2, x + 4 + qs.length - off))
+      if isSel then scr := scr.fill (g.firstItem + r) (x + 1) (w - 2) { ch := ' ', style := st }
+      scr := drawItem scr g (g.firstItem + r) it st (if isSel then st else th.dim) isSel
+  return (scr, some (g.inputRow, x + 4 + qs.length - off))
 
 end QuickPickState
 

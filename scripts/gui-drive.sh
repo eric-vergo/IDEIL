@@ -7,6 +7,10 @@
 #   GUI_DRIVE_OUT: where relative shot paths land (default /tmp/ideil-gui-drive).
 #   GUI_DRIVE_TIMEOUT: seconds before the app is killed (default 120).
 #   GUI_DRIVE_ENV: extra "K=V K=V" settings for the app (e.g. IDEIL_GUI_SHOT_CANVAS=1).
+#   GUI_DRIVE_NOFILE=1: launch with no file argument (no scratch.lean either).
+#   GUI_DRIVE_WORK=<dir>: copy into (and keep) this work directory instead of a fresh temp one
+#     (two runs on the same files, e.g. session restore).
+#   A directory argument is passed through unchanged (the folder argument), not copied.
 # Exit code: the app's (124 when the timeout killed it).
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,10 +25,13 @@ prefix="$(lean --print-prefix 2>/dev/null)"; [ -n "$prefix" ] && export PATH="$p
 lake build ideil-gui >/dev/null || { echo "gui-drive: FAIL (build)"; exit 1; }
 out="${GUI_DRIVE_OUT:-/tmp/ideil-gui-drive}"
 mkdir -p "$out"
-work="$(mktemp -d /tmp/ideil-gui-drive.XXXXXX)"
+if [ -n "${GUI_DRIVE_WORK:-}" ]; then work="$GUI_DRIVE_WORK"; mkdir -p "$work"; rm -f "$work/timeout"; else work="$(mktemp -d /tmp/ideil-gui-drive.XXXXXX)"; fi
 files=()
-for f in "$@"; do cp "$f" "$work/$(basename "$f")" && files+=("$work/$(basename "$f")"); done
-[ ${#files[@]} -gt 0 ] || { : > "$work/scratch.lean"; files=("$work/scratch.lean"); }
+for f in "$@"; do
+  if [ -d "$f" ]; then files+=("$f"); continue; fi  # WP4-P1: a folder argument as is
+  cp "$f" "$work/$(basename "$f")" && files+=("$work/$(basename "$f")")
+done
+[ ${#files[@]} -gt 0 ] || [ "${GUI_DRIVE_NOFILE:-0}" = 1 ] || { : > "$work/scratch.lean"; files=("$work/scratch.lean"); }
 # the shots the script asks for, absolute
 shots=()
 while read -r kw path; do
@@ -35,8 +42,8 @@ for s in ${shots[@]+"${shots[@]}"}; do rm -f "$s"; done
 log="$work/gui.log"
 # WP3-U8: the VS Code chrome off (row-based probes; GUI_DRIVE_ENV="IDEIL_CHROME=on" turns it on)
 # shellcheck disable=SC2086
-env IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG=off IDEIL_THEME=off IDEIL_GIT=off IDEIL_CHROME=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$script" \
-  IDEIL_GUI_SHOT_DIR="$out" ${GUI_DRIVE_ENV:-} ./.lake/build/bin/ideil-gui "${files[@]}" >"$log" 2>&1 &
+env IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG=off IDEIL_THEME=off IDEIL_GIT=off IDEIL_CHROME=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$script" \
+  IDEIL_GUI_SHOT_DIR="$out" ${GUI_DRIVE_ENV:-} ./.lake/build/bin/ideil-gui ${files[@]+"${files[@]}"} >"$log" 2>&1 &
 pid=$!
 ( sleep "${GUI_DRIVE_TIMEOUT:-120}"; kill "$pid" 2>/dev/null && touch "$work/timeout" ) &
 dog=$!
@@ -51,5 +58,5 @@ if [ "$code" -ne 0 ] || [ "$missing" = 1 ]; then
   echo "gui-drive: app log ($log):"; grep -v Connection "$log" | tail -20
 fi
 echo "gui-drive: exit $code"
-rm -f "$work"/*.lean
+[ -n "${GUI_DRIVE_WORK:-}" ] || rm -f "$work"/*.lean
 exit "$code"

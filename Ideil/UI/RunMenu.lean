@@ -59,6 +59,12 @@ def showMenu (s : State) (items : Array MenuItem) (col row : Nat) (from_ : Regio
   { s with overlay := some (.contextMenu { items := items.extract 0 rc.h, rect := rc, «from» := from_ }),
            hover? := none, completion? := none, mouseRest? := none, chord? := none, drag := none }
 
+/-- WP4-P1: open `items` as a context menu at screen cell (col, row), opened on region `from_`
+(`showMenu`'s placement; the entry point for menus that are not a region's own: the command
+bar box, the quick pick). -/
+def openMenuWith (s : State) (items : Array MenuItem) (col row : Nat) (from_ : Region) : State :=
+  s.showMenu items col row from_
+
 /-- The text menu at buffer position `p` (shown hanging from screen cell (col, row)). -/
 def textMenu (s : State) (p : Option Pos) (col row : Nat) (r : Region) : State :=
   let ident := match p with | some p => s.identAt p | none => false
@@ -112,6 +118,8 @@ def openContextMenu (s : State) (col row : Nat) : State :=
     s.showMenu (if s.panel.tab == .terminal then ContextMenu.forTerminal s.isGui (Terminal.selRange s.term).isSome else ContextMenu.forPanel none)
       col row .panelHeader
   | some .infoview => s.showMenu (ContextMenu.forInfoview s.isGui) col row .infoview
+  -- WP4-P1: the command bar's centre box: Command Palette… / Go to File… / Symbol… / Line…
+  | some .commandBar => if l.barHit? col row == some .centre then s.openMenuWith (ContextMenu.forBar s.isGui) col row .commandBar else s
   | _ => s
 
 /-- Shift-F10: the menu of the focused pane, at the cursor (editor), the selected row (tree,
@@ -190,6 +198,7 @@ def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (
       | .build | .terminal => (s, #[])
     ({ s' with focus := .editor }, cs)
   | .panelClear => s.hidePanel
+  | .dismiss => (s, #[])  -- WP4-P1
 
 /-- Close the context menu (nothing else changes). -/
 def closeMenu (s : State) : State :=

@@ -109,6 +109,8 @@ KEYS.update({
 KEYS["<S-F10>"] = "\x1b[21;2~"
 # F-V (QA6-519): what Terminal.app sends for Shift-F10 (VT220 F20 numbering)
 KEYS["<S-F10-VT>"] = "\x1b[32~"
+# WP4-P1: Ctrl-\ (FS)
+KEYS["<C-Backslash>"] = "\x1c"
 # WP3-U5: Alt-Shift-F (find in files) is ESC F
 KEYS["<A-F>"] = "\x1bF"
 PASTE_START, PASTE_END = "\x1b[200~", "\x1b[201~"
@@ -496,15 +498,16 @@ class Scenario:
 
     def do_open(self, arg):
         """open <path>... [COLSxROWS]  (default 80x24; waits for the status bar; several
-        paths open one tab each)"""
+        paths open one tab each; a lone `-` path: no file argument)"""
         parts = arg.split()
         cols, rows = 80, 24
         if len(parts) > 1 and re.fullmatch(r"\d+[xX]\d+", parts[-1]):
             cols, rows = map(int, parts.pop().lower().split("x"))
         if self.app is not None and self.app.proc.isalive():
             self.app.close()
-        paths = [self.subst(p) for p in parts]
-        self.app = App(paths if len(paths) > 1 else paths[0], cols, rows, env=dict(self.env) or None)
+        # WP4-P1: `open - WxH`: a lone `-` launches with no file argument
+        paths = [] if parts == ["-"] else [self.subst(p) for p in parts]
+        self.app = App(paths if len(paths) != 1 else paths[0], cols, rows, env=dict(self.env) or None)
         self.apps.append(self.app)
         self.app.wait_for(r"IDEIL  ", self.timeout)
 
