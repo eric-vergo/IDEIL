@@ -151,19 +151,27 @@ def statusChrome (s : State) : String := Id.run do
     let mut found := false
     for k in [0:ps.size + 1] do
       let right := if k == ps.size then "" else "  " ++ "  ".intercalate (ps.extract k ps.size).toList
-      let core := statusPlain { s0 with cols := s.cols - min s.cols (left.length + 2 + right.length) }
-      let core := if core.endsWith " | F1 help" then (core.dropEnd " | F1 help".length).toString else core
-      -- round 4 C1: the right items carry `{} <language>`
-      let lp := statusLangPart s
-      let core := if !lp.isEmpty && core.endsWith lp then (core.dropEnd lp.length).toString else core
-      let t := if core.startsWith "IDEIL  " then
-          "IDEIL  " ++ left ++ "  " ++ (core.drop "IDEIL  ".length).toString ++ right
-        else core ++ right
-      best := t
-      if t.length ≤ s.cols && (t.splitOn s.doc.displayName).length > 1 &&
-          (!needFix || (t.splitOn fixes).length > 1) then
-        found := true
-        break
+      -- round 4 C1: when the bar is too wide with the supervised engine's ` (pid N) rss=NM`
+      -- tail (which `fitStatus` drops first anyway), try it without the tail
+      let short := match s0.engineLabel.splitOn " (pid " with
+        | a :: _ :: _ => some { s0 with engineLabel := a }
+        | _ => none
+      for s1 in [s0] ++ short.toList do
+        let core := statusPlain { s1 with cols := s.cols - min s.cols (left.length + 2 + right.length) }
+        let core := if core.endsWith " | F1 help" then (core.dropEnd " | F1 help".length).toString else core
+        -- round 4 C1: the right items carry `{} <language>`
+        let lp := statusLangPart s
+        let core := if !lp.isEmpty && core.endsWith lp then (core.dropEnd lp.length).toString else core
+        let t := if core.startsWith "IDEIL  " then
+            "IDEIL  " ++ left ++ "  " ++ (core.drop "IDEIL  ".length).toString ++ right
+          else core ++ right
+        if s1.engineLabel == s0.engineLabel then best := t
+        if t.length ≤ s.cols && (t.splitOn s.doc.displayName).length > 1 &&
+            (!needFix || (t.splitOn fixes).length > 1) then
+          best := t
+          found := true
+          break
+      if found then break
     if found then break
   let help := " | F1 help"
   if best.length + help.length ≤ s.cols then return best ++ help
