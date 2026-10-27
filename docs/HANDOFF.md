@@ -94,3 +94,4 @@ Files under `~/.config/ideil/` (round 4 additions; each is off in the test mains
 | File | Override | What |
 |---|---|---|
 | `commands` | `IDEIL_CONFIG` (sibling of the config file; `off` disables both) | W3: the palette's recently used command keys (`Command.key`), newest first, ≤ 10 (`Ideil/Project/Config.lean` `loadCommands/saveCommands`) |
+| `sessions/<hex of root hash>` | `IDEIL_SESSION=<dir>\|off` (harness, `gui-drive.sh`, `bundle-app.sh --test`, `mac-menu-check.sh`, daemon: `off`) | W2: one session per workspace root: tabs (path, cursor, scroll), active tab, sidebar/infoview on-off and widths, panel rows/visibility/tab (`Ideil/Project/Session.lean` `load/save/prune`; text grammar `Ideil/UI/SessionText.lean`) |
