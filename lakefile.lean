@@ -215,6 +215,10 @@ lean_lib W3Tests where
 lean_lib C2Tests where
   roots := #[`LeanTests.C2Markdown]
 
+/-- Round 4 C4 checks (`LeanTests/C4Split.lean`, run by `ideil-gui-test`). -/
+lean_lib C4Tests where
+  roots := #[`LeanTests.C4Split]
+
 lean_exe «ideil-gui» where
   root := `IdeilGui.Main
   supportInterpreter := true

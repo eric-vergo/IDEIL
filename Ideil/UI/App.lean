@@ -203,7 +203,7 @@ def clearRecovery (sh : Shell) (all : Bool := false) : IO Shell := do
   if sh.recoverWritten.isEmpty then return sh
   let mut keep := #[]
   for p in sh.recoverWritten do
-    let dirty := sh.st.docs.any fun d => d.doc.dirty && recoveryPath d.doc.path == p
+    let dirty := sh.st.allDocs.any fun d => d.doc.dirty && recoveryPath d.doc.path == p  -- round 4 C4
     if dirty && !all then keep := keep.push p
     else try Ideil.Rt.IO.remove p catch _ => pure ()
   return { sh with recoverWritten := keep }
@@ -216,7 +216,7 @@ def syncRecovery (sh : Shell) (now : Nat) : IO Shell := do
   if now < due then return sh
   let mut sh := { sh with recoverDue := none }
   if (← IO.getEnv "IDEIL_RECOVERY") == some "off" then return sh
-  for d in sh.st.docs do
+  for d in sh.st.allDocs do  -- round 4 C4: both editor groups
     -- F1a (QA5-02): never for a read-only tab (library sources under `.lake/`, outside the root)
     unless d.doc.dirty && !d.readOnly && !d.untitled && !d.doc.path.toString.isEmpty && d.doc.loadError.isNone do continue
     let p := recoveryPath d.doc.path
@@ -317,11 +317,14 @@ def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
   let mut changedActive := false
   let mut notices : Array String := #[]
   let mut reloaded : Array String := #[]
-  for i in [0:st.docs.size] do
+  -- round 4 C4: with `all` the other editor group's tabs too (a second pass on the swapped state)
+  for pass in [0:(if all && st.isSplit then 2 else 1)] do
+   if pass == 1 then st := st.swapped
+   for i in [0:st.docs.size] do
     unless all || i == st.active do continue
     let d := st.docs[i]!
     let now ← try Document.mtimeOf d.doc.path catch _ => pure none
-    match RunDisk.decide d now (force && i == st.active) with
+    match RunDisk.decide d now (force && i == st.active && pass == 0) with
     | .keep => pure ()
     | .notice =>
       notices := notices.push (RunDisk.noticeText d)
@@ -332,8 +335,9 @@ def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
         if doc.loadError.isNone then
           st := { st with docs := st.docs.set! i (RunDisk.reloadDoc d doc buf) }
           reloaded := reloaded.push d.tabName
-          if i == st.active then changedActive := true
+          if i == st.active && pass == 0 then changedActive := true
       catch _ => pure ()
+   if pass == 1 then st := st.swapped
   if !reloaded.isEmpty then
     st := { (st.setGit fun g => { g with want := true }) with
       message := s!"Reloaded from disk: {", ".intercalate reloaded.toList}" }
@@ -364,9 +368,25 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   | .saveAll =>
     -- every dirty, writable tab, with `.save`'s mtime policy (a file changed on disk is skipped)
     let st := sh.st
-    let mut docs := st.docs
     let mut failed : Array String := #[]
     let mut saved := 0
+    -- round 4 C4: the other editor group's tabs too (its group first, then the focused one)
+    let mut other? := st.other?
+    if let some g := st.other? then
+      let mut odocs := g.docs
+      for i in [0:odocs.size] do
+        let d := odocs[i]!
+        unless d.doc.dirty && !d.readOnly do continue
+        if d.untitled then
+          failed := failed.push s!"{d.tabName} (untitled: Save names it)"
+          continue
+        try
+          match ← d.doc.save d.buf with
+          | .saved doc => odocs := odocs.set! i { d with doc, overwriteArmed := false }; saved := saved + 1
+          | .changedOnDisk => failed := failed.push s!"{d.tabName} (changed on disk)"
+        catch e => failed := failed.push s!"{d.tabName} ({e})"
+      other? := some { g with docs := odocs }
+    let mut docs := st.docs
     for i in [0:docs.size] do
       let d := docs[i]!
       unless d.doc.dirty && !d.readOnly do continue
@@ -380,7 +400,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
       catch e => failed := failed.push s!"{d.tabName} ({e})"
     let message := if failed.isEmpty then s!"Saved {saved} file{if saved == 1 then "" else "s"}"
       else s!"Not saved: {", ".intercalate failed.toList}"
-    sh := { sh with st := { st with docs, message } }
+    sh := { sh with st := { st with docs, message, other? } }
     sh ← clearRecovery sh
     if st.dirty && !sh.st.dirty then
       pf.setRecovery "" ""
@@ -393,6 +413,8 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     let cwd ← IO.currentDir
     -- F-4 (QA6-418): opening a file (no `goto`: not a jump, which recorded already) is a
     -- place in the back history
+    -- round 4 C4: a file open in the other editor group focuses that group
+    let st := (st.toGroupWith fun d => FileTree.absOf cwd d.doc.path == FileTree.absOf cwd path).1
     let st ← match st.docs.findIdx? (fun d => FileTree.absOf cwd d.doc.path == FileTree.absOf cwd path) with
       | some i => pure (st.switchTab i (record := goto.isNone)).1
       | none => do
@@ -606,7 +628,7 @@ def applyEvents (hooks : Hooks) (pf : Platform) (sh : Shell) (evs : Array Event)
     | _ => sh := { sh with needFrame := true }
     let (st, cmds) := update sh.st e
     -- round 4 C2: a Markdown preview re-renders on the tick its debounce ends
-    if e matches .tick _ && sh.st.docs.any (·.md.dueAt.isSome) then sh := { sh with needFrame := true }
+    if e matches .tick _ && sh.st.allDocs.any (·.md.dueAt.isSome) then sh := { sh with needFrame := true }
     sh ← runCmds hooks pf { sh with st } cmds
     if sh.quit then break
     -- F (QA6-502): the window came back to the front: every tab is compared with the disk

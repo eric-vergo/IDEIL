@@ -62,6 +62,8 @@ def gitReset (s : State) : State :=
 /-- The runtime workspace switch (module doc). -/
 def setWorkspace (root : System.FilePath) (s : State) : State × Array Cmd := Id.run do
   let root := FileTree.normPath root
+  -- round 4 C4: the other editor group's tabs follow the rule too
+  let s := { s with other? := s.other?.map fun (g : EditorGroup) => { g with docs := g.docs.map fun (d : EditorDoc) => d.underRoot root (s.absPath d.doc.path) } }
   let mut docs := #[]
   let mut ro := 0
   let mut kept := 0

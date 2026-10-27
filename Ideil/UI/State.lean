@@ -144,6 +144,8 @@ inductive Drag where
   | sidebarBorder | infoBorder | panelHeader
   /-- Text selection with the left button (WP2-C). -/
   | select
+  /-- Round 4 C4: the split editor's border; tab `i` of the focused group being dragged. -/
+  | splitBorder | tab (i : Nat)
 deriving Repr, BEq, Inhabited
 
 /-- File-tree sidebar (placeholder until P6 fills it). -/
@@ -404,6 +406,13 @@ structure EditorDoc where
   md : MarkdownView := {}
 deriving Inhabited
 
+/-- Round 4 C4: an editor group that is not focused: its tabs and its active index
+(`State.other?`; `State.docs`/`active` are always the focused group's). -/
+structure EditorGroup where
+  docs : Array EditorDoc := #[{}]
+  active : Nat := 0
+deriving Inhabited
+
 structure State where
   /-- Open documents. Invariant: nonempty (closing the last tab leaves an untitled one). -/
   docs : Array EditorDoc := #[{}]
@@ -550,6 +559,16 @@ structure State where
   commandMru : Array String := #[]
   /-- The MRU is persisted (`~/.config/ideil/commands` in use; off in the tests). -/
   mruOn : Bool := false
+  -- Round 4 C4 (split editor; `Ideil/UI/RunSplit.lean`) ---------------------------------------
+  /-- The editor group that is not focused (`focusGroup` swaps it with `docs`/`active`). -/
+  other? : Option EditorGroup := none
+  /-- 0: the focused group is the left one, 1: the right one. -/
+  activeGroup : Nat := 0
+  /-- This state draws the inactive group (`State.inactiveLook`): `layout` takes the infoview
+  rule from the focused group's tab, so both groups get the same geometry. -/
+  drawingOther : Bool := false
+  /-- A dragged tab (`Drag.tab`) is over the other group (the drop target is highlighted). -/
+  splitDropHover : Bool := false
 deriving Inhabited
 
 namespace State
@@ -594,8 +613,72 @@ def selection? (s : State) : Option (Pos × Pos) :=
     if x == y then none else some (x, y)
   | none => none
 
+/-! ### Round 4 C4: editor groups -/
+
+/-- Two editor groups are open. -/
+def isSplit (s : State) : Bool := s.other?.isSome
+
+/-- Every open tab: the focused group's, then the other group's. -/
+def allDocs (s : State) : Array EditorDoc := s.docs ++ ((s.other?.map (·.docs)).getD #[])
+
+/-- The other group focused, everything else the same (the identity without a split). -/
+def swapped (s : State) : State :=
+  match s.other? with
+  | none => s
+  | some g => { s with docs := g.docs, active := g.active, other? := some { docs := s.docs, active := s.active },
+                       activeGroup := 1 - s.activeGroup }
+
+/-- The other group's active tab. -/
+def otherCur? (s : State) : Option EditorDoc := s.other?.map fun g => g.docs.getD g.active default
+
+/-- The tab of the other group with path `p`. -/
+def otherHas (s : State) (p : System.FilePath) : Option Nat :=
+  s.other?.bind fun g => g.docs.findIdx? (·.doc.path == p)
+
+/-- Focus group `g` (0 left, 1 right): the groups swap, the engine follows (`.docSwitched`). -/
+def focusGroup (s : State) (g : Nat) : State × Array Cmd :=
+  if !s.isSplit || g == s.activeGroup then ({ s with focus := .editor }, #[]) else
+  let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
+  ({ s.swapped with focus := .editor, hover? := none, completion? := none, completionPending? := none },
+   #[.docSwitched])
+
+/-- `f` on every open tab of both groups. -/
+def mapAllDocs (s : State) (f : EditorDoc → EditorDoc) : State :=
+  { s with docs := s.docs.map f, other? := s.other?.map fun g => { g with docs := g.docs.map f } }
+
+/-- When no tab of the focused group satisfies `p` and one of the other group does, focus that
+group with that tab active (the same file is never open in both groups). -/
+def toGroupWith (s : State) (p : EditorDoc → Bool) : State × Array Cmd :=
+  if s.docs.any p then (s, #[]) else
+  match s.other? with
+  | none => (s, #[])
+  | some g =>
+    match g.docs.findIdx? p with
+    | none => (s, #[])
+    | some i =>
+      let (s, c) := s.focusGroup (1 - s.activeGroup)
+      ({ s with active := i }, c)
+
+/-- The other group becomes the only one (the focused group's last tab closed). -/
+def dropFocusedGroup (s : State) : State :=
+  match s.other? with
+  | none => s
+  | some g => { s with docs := g.docs, active := min g.active (g.docs.size - 1), other? := none,
+                       activeGroup := 0, splitDropHover := false }
+
+/-- How the inactive group is drawn: through the real draw functions on the swapped state,
+with nothing that looks focused (no current-line background, no popups, no drag). -/
+def inactiveLook (s : State) : State :=
+  let s := s.swapped
+  { s with theme := { s.theme with currentLineBg := .default }, focus := .sidebar, hover? := none,
+           completion? := none, drag := none, drawingOther := true }
+
+/-- A blank untitled tab (a new split group's placeholder; a file opened there replaces it). -/
+def _root_.Ideil.UI.EditorDoc.isBlank (d : EditorDoc) : Bool :=
+  d.untitled && !d.doc.dirty && d.buf.lineCount == 1 && d.buf.getLine 0 == ""
+
 /-- Any open document has unsaved changes. -/
-def anyDirty (s : State) : Bool := s.docs.any (·.doc.dirty)
+def anyDirty (s : State) : Bool := s.allDocs.any (·.doc.dirty)
 
 /-- Round 4 C1: the tab's language from its path (`Lang.ofPath`). -/
 def _root_.Ideil.UI.EditorDoc.withLang (d : EditorDoc) : EditorDoc :=
@@ -679,9 +762,13 @@ def layout (s : State) : Layout :=
   -- editor's live sample (the preference is kept; other tabs show the infoview again)
   -- F (QA6-511): a diff tab (read-only, no engine) too, so both sides get the width
   -- WP4-W1: the Welcome tab too; round 4 C2: a Markdown preview too
-  let p := if s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind.isDiff || s.cur.kind.isMarkdown then { s.prefs with infoview := false } else s.prefs
+  -- round 4 C4: the inactive group's drawing takes the rule from the focused group's tab
+  let k := if s.drawingOther then (s.otherCur?.map (·.kind)).getD s.cur.kind else s.cur.kind
+  let p := if k == .themeEditor || k == .welcome || k.isDiff || k.isMarkdown then { s.prefs with infoview := false } else s.prefs
   Layout.compute p s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
     s.buf.lineCount  -- F1b (QA5-14): the gutter follows the line count
+    (s.other?.map fun _ => (s.prefs.splitWidth, s.activeGroup == 1))  -- round 4 C4
+    ((s.otherCur?.map (·.buf.lineCount)).getD 0)
 
 /-- WP3-U9: the region under a cell with the GUI's wide border hits (`Layout.hit … wide`). -/
 def State.hitAt (s : State) (col row : Nat) : Option Region := (layout s).hit col row s.isGui
@@ -749,6 +836,11 @@ def goalsMinCols (s : State) : Nat := s.prefs.infoWidth + Layout.infoReserve
 after the window grew is shown from its start (QA1-11). -/
 def resize (s : State) (cols rows : Nat) : State :=
   let s' := ensureVisible ({ s with cols, rows }.setScroll s.scrollLine 0)
+  -- round 4 C4: the "Split needs at least N editor columns" message follows the size too
+  let s' := if !s'.message.startsWith "Split needs at least " then s' else
+    let l := layout s'
+    if s'.isSplit && !l.splitBorder.isEmpty then { s' with message := "" }
+    else { s' with message := s!"Split needs at least {Layout.splitMinCols} editor columns (now {cols - l.sidebar.w - l.infoview.w})" }
   -- F-A (QA6-A13): the "Sidebar needs at least N columns (now M)" message follows the size:
   -- gone once the sidebar fits, else with the new width
   if !s'.message.startsWith "Sidebar needs at least " then s' else
@@ -954,7 +1046,7 @@ def pendingAbbrev? (s : State) : Option (Pos × Nat) :=
 lines up to the last visible row (and the cursor line), compute the visible rows' spans with
 the semantic overlay, and the matching bracket pair at the cursor. The only place that lexes;
 both shells call it right before `render` (`App.tickOnce`). -/
-def prepareFrame (s : State) : State :=
+def prepareFrameGroup (s : State) : State :=
   s.modifyDoc fun d =>
     -- Round 4 C1: a language change starts the cache over
     let d := if d.hl.lang != d.lang then { d with hl := HighlightCache.forLang d.lang } else d
@@ -977,6 +1069,11 @@ def prepareFrame (s : State) : State :=
       else (Ideil.Edit.Brackets.matchAt lines hl.startOfLean cur, key)
     { d with hl := { hl with visFrom := first, vis, visGen := hl.gen, bracket?, bracketKey } }
 
+/-- `prepareFrameGroup` for the focused group and (round 4 C4) the other group's visible tab. -/
+def prepareFrame (s : State) : State :=
+  let s := s.prepareFrameGroup
+  if s.isSplit then s.swapped.prepareFrameGroup.swapped else s
+
 -- P3 end
 
 -- P4 begin: the Problems tab's rows
@@ -993,7 +1090,7 @@ def problemLabel (s : State) (p : System.FilePath) : String :=
 entries about files that are not open. -/
 def problems (s : State) : Array Problem := Id.run do
   let mut out : Array Problem := #[]
-  for d in s.docs do
+  for d in s.allDocs do  -- round 4 C4: both groups
     let ds := d.diagnostics.qsort fun a b => decide (a.start < b.start)
     let label := s.problemLabel d.doc.path  -- F1b (QA5-03)
     for x in ds do
@@ -1002,7 +1099,7 @@ def problems (s : State) : Array Problem := Id.run do
                         pos := x.start, message := x.message }
   for e in s.build.data.entries do
     let isOpen := if e.file.isEmpty then e.inOpenFile
-      else s.docs.any (·.doc.path.toString == e.file)
+      else s.allDocs.any (·.doc.path.toString == e.file)
     if isOpen then continue
     let file := (e.label.splitOn ":").headD e.label
     let line := s.build.data.lines.getD e.outLine ""

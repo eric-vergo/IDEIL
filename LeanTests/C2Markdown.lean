@@ -128,7 +128,9 @@ def run (check : Check) : IO Unit := do
   let sLean : State := { docs := #[{ buf := Buffer.ofString "def x := 1\n", doc := { path := "x.lean" } }] }
   check "mdPreview on a .lean tab → message (C2)" ((Command.run .mdPreview sLean).1.message ==
     "Markdown: Open Preview: the active tab is not a Markdown file" && (Command.run .mdPreview sLean).1.docs.size == 1) ""
-  check "mdPreviewSide opens a second tab (C2)" ((Command.run .mdPreviewSide s0).1.docs.size == 2) ""
+  -- round 4 C4: to the side = the other editor group (a second tab when too narrow to split)
+  check "mdPreviewSide opens the preview in the other group (C2, C4)" ((Command.run .mdPreviewSide s0).1.isSplit &&
+    (Command.run .mdPreviewSide s0).1.cur.kind.isMarkdown && (Command.run .mdPreviewSide { s0 with cols := 60 }).1.docs.size == 2) ""
   check "commands: titles, palette, keys (C2)" (Command.mdPreview.title == "Markdown: Open Preview" &&
     Command.mdPreviewSide.title == "Markdown: Open Preview to the Side" && Command.all.contains .mdPreview &&
     KeyMap.lookup .editor (.key (.ctrl 'v') { shift := true }) == some .mdPreview) ""

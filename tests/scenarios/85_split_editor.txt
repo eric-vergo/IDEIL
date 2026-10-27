@@ -1,0 +1,33 @@
+# Round 4 C4: the split editor in the terminal (120x30, two tabs). Ctrl-\ opens a right group
+# with a blank tab (the `│` border at column 60, the hint, `G2` in the status bar); Ctrl-P opens
+# c.lean there (it replaces the blank tab); Ctrl-K 1 / Ctrl-K 2 move the focus between the
+# groups; Ctrl-W on the right group's last tab closes the group (join: no border, no G marker);
+# Ctrl-K J without a split says so.
+env IDEIL_ENGINE=off
+write $TMP/lakefile.lean import Lake\nopen Lake DSL\npackage p\n
+write $TMP/a.lean def a := 1\n
+write $TMP/b.lean def b := 2\n
+write $TMP/c.lean def c := 3\n
+open $TMP/a.lean $TMP/b.lean 120x30
+expect_row -1 a\.lean.*\[1/2\]
+key C-Backslash
+expect Open a file in this group
+expect_cell 2 60 data=│
+expect_row -1 G2
+key C-p
+expect Go to file
+type clea
+expect c\.lean
+type <Enter>
+expect_row 1 def a := 1.*│.*def c := 3
+expect_row -1 c\.lean.*G2
+type <C-k>1
+expect_row -1 a\.lean.*\[1/2\] G1
+type <C-k>2
+expect_row -1 c\.lean.*G2
+key C-w
+expect_not G[12]
+expect_cell 2 60 data=\s
+expect_row -1 a\.lean.*\[1/2\]
+type <C-k>j
+expect Join Editors: the editor is not split

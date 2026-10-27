@@ -83,9 +83,13 @@ def openImageDoc (s : State) (path : System.FilePath) (info? : Option ImageInfo)
     let info := { info with bytes }
     let message := imageMessage path info
     let s := s.modifyDoc fun x => { x with undo := x.undo.breakGroup }
+    let s := (s.toGroupWith (·.doc.path == path)).1  -- round 4 C4: open in the other group
     match s.docs.findIdx? (·.doc.path == path) with
     | some i => ({ s with active := i, focus := .editor, message }, #[.docSwitched])
     | none =>
+      -- round 4 C4: a split group's blank tab gives its place
+      if s.isSplit && s.docs.size == 1 && s.cur.isBlank then
+        ({ s with docs := #[imageDoc path info displayName], active := 0, focus := .editor, message }, #[.docSwitched]) else
       ({ s with docs := s.docs.push (imageDoc path info displayName), active := s.docs.size,
                 focus := .editor, message }, #[.docSwitched])
 

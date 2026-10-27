@@ -197,8 +197,9 @@ def refreshWelcome (s : State) : State :=
 /-- Open the Welcome tab, or switch to it (`ThemeEditor.openThemeEditor` pattern). -/
 def openWelcome (s : State) : State × Array Cmd :=
   let s := s.refreshWelcome
+  let (s, c0) := s.toGroupWith (·.kind == .welcome)  -- round 4 C4: in the group that has it
   match s.docs.findIdx? (·.kind == .welcome) with
-  | some i => let (s, c) := s.switchTab i; ({ s with focus := .editor }, c)
+  | some i => let (s, c) := s.switchTab i; ({ s with focus := .editor }, c0 ++ c)
   | none =>
     let s := s.modifyDoc fun x => { x with undo := x.undo.breakGroup }
     ({ s with docs := s.docs.push (Welcome.doc s), active := s.docs.size, focus := .editor }, #[.docSwitched])
