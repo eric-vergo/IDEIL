@@ -12,7 +12,7 @@ bin="$root/.lake/build/bin/ideil-gui"
 settle="${1:-15}"
 max="${IDLE_CPU_MAX:-3}"
 tmp="$(mktemp -d)"; cp tests/fixtures/ok.lean "$tmp/ok.lean"
-IDEIL_CONFIG=off IDEIL_RECENT=off IDEIL_RECOVERY=off IDEIL_GIT=off "$bin" "$tmp/ok.lean" >/dev/null 2>&1 &
+IDEIL_CONFIG=off IDEIL_SESSION=off IDEIL_RECENT=off IDEIL_RECOVERY=off IDEIL_GIT=off "$bin" "$tmp/ok.lean" >/dev/null 2>&1 &
 pid=$!
 trap 'kill $pid 2>/dev/null; sleep 0.5; kill -9 $pid 2>/dev/null; rm -rf "$tmp"' EXIT
 sleep "$settle"
