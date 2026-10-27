@@ -11,6 +11,7 @@ import LeanTests.F2Fixes
 import LeanTests.F3Fixes
 import LeanTests.F4Fixes
 import LeanTests.F5Fixes
+import LeanTests.FVFixes
 import LeanTests.U9Bounds
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
@@ -339,6 +340,8 @@ def main : IO UInt32 := do
   F4Fixes.run (fun n ok d => check r n ok d)
   -- F: round-3 final fix round (LeanTests/F5Fixes.lean)
   F5Fixes.run (fun n ok d => check r n ok d)
+  -- F-V: fix pass for the end-of-round verification (LeanTests/FVFixes.lean)
+  FVFixes.run (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

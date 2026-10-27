@@ -808,7 +808,8 @@ def uiCodeActionOf (c : Engine.CodeAction) : UICodeAction :=
   { title := c.title, kind? := c.kind?, isPreferred := c.isPreferred, unavailable? := c.unavailable?
     edits := c.edits.map fun e =>
       { start := ⟨e.range.start.line, e.range.start.col⟩, stop := ⟨e.range.stop.line, e.range.stop.col⟩,
-        newText := e.newText } }
+        newText := e.newText }
+    runAt? := c.runAt?.map fun p => ⟨p.line, p.col⟩ }  -- F-V
 -- E3 end
 
 -- P7 begin: navigation requests (`State.navReq?`, `Ideil/UI/RunNav.lean`)
@@ -931,7 +932,8 @@ private def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch
                     defOf? } : UIGoalTermHover)
           pure { goalHover := some (r.id, h?) }
         | .codeActions line => do  -- E3: the whole line up to the request's position (its end)
-          let cas ← eng.codeActionsAt ⟨⟨line, 0⟩, ep⟩
+          -- F-V (QA6-522): a point request (`Try exact? here` chosen) asks the empty range
+          let cas ← eng.codeActionsAt (if r.point then ⟨ep, ep⟩ else ⟨⟨line, 0⟩, ep⟩)
           pure { codeActions := some (r.id, cas.map uiCodeActionOf) }
       br.sh.navAnswers.modify (·.push (epoch, { u with path := some docPath }))
     catch e =>

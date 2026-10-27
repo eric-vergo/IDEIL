@@ -149,6 +149,7 @@ private def csiEvent (params : String) (final : Char) : Option Event :=
   let p0 := (ps.headD "").toNat?.getD 1
   let mods := modsOfParam ((ps.getD 1 "").toNat?.getD 1)
   let k (key : Key) := some (Event.key key mods)
+  let ks (key : Key) := some (Event.key key { mods with shift := true })
   match final with
   | 'A' => k .up | 'B' => k .down | 'C' => k .right | 'D' => k .left
   | 'H' => k .home | 'F' => k .endKey
@@ -167,6 +168,10 @@ private def csiEvent (params : String) (final : Char) : Option Event :=
     | 11 => k (.fn 1) | 12 => k (.fn 2) | 13 => k (.fn 3) | 14 => k (.fn 4) | 15 => k (.fn 5)
     | 17 => k (.fn 6) | 18 => k (.fn 7) | 19 => k (.fn 8) | 20 => k (.fn 9) | 21 => k (.fn 10)
     | 23 => k (.fn 11) | 24 => k (.fn 12)
+    -- VT220 F13..F20 numbering, which Terminal.app's default profile sends for Shift-F5..F12
+    -- (measured: 25 26 28 29 31 32 33 34; its Shift-F1..F4 send nothing) (QA6-519)
+    | 25 => ks (.fn 5) | 26 => ks (.fn 6) | 28 => ks (.fn 7) | 29 => ks (.fn 8)
+    | 31 => ks (.fn 9) | 32 => ks (.fn 10) | 33 => ks (.fn 11) | 34 => ks (.fn 12)
     | _ => some (.key .unknown)
   | _ => some (.key .unknown)
 

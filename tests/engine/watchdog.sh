@@ -37,6 +37,28 @@ first=$(sed -n '1s/.* pid=\([0-9]*\) .*/\1/p' "$out/wd.rss.out")
 if [ "$pids" -eq 2 ] && [ "$notes" -eq 1 ] && [ -n "$first" ]; then wd_ok
 else wd_fail "watchdog RSS rule: $pids worker pids, $notes notes (want 2, 1)" "$out/wd.rss.out"; fi
 
+# 1b. F-V (QA6-520): growth while the worker elaborates (an `exact?` building its cache) is not
+#     held against it: the first idle poll after the work re-measures; idle growth still kills
+slow="$out/wd-slow.lean"; printf '#eval IO.sleep 2500\ntheorem wd_slow : True := trivial\n' >"$slow"
+echo 500 >"$rss"
+IDEIL_WORKER_RSS_FAKE="$rss" IDEIL_WORKER_RSS_POLL_MS=200 IDEIL_WORKER_GRACE_MS=500 \
+IDEIL_WORKER_RESPAWN_GAP_MS=30000 IDEIL_WORKER_GROWTH_MB=1000 IDEIL_WORKER_MAX_RSS_MB=100000 \
+IDEIL_WATCH_THEN_MS=1500 \
+  "$bin" --engine supervised --timeout 60000 --watch 10 "$fx/ok.lean" --then "$slow" >"$out/wd.work.out" 2>&1 &
+wpid=$!
+for _ in $(seq 1 200); do grep -q 'busy=true' "$out/wd.work.out" 2>/dev/null && break; sleep 0.1; done
+echo 1600 >"$rss"   # grown by 1100 (> 1000) while elaborating: no respawn after it
+for _ in $(seq 1 200); do tail -1 "$out/wd.work.out" | grep -q 'busy=false' && break; sleep 0.1; done
+sleep 1.5
+nb=$(sed -n 's/.* pid=\([0-9]*\) .*/\1/p' "$out/wd.work.out" | sort -u | wc -l | tr -d ' ')
+echo 2700 >"$rss"   # idle growth over the new reference 1600 + 1000: one respawn
+wait $wpid
+pids=$(sed -n 's/.* pid=\([0-9]*\) .*/\1/p' "$out/wd.work.out" | sort -u | wc -l | tr -d ' ')
+early=$(grep -c 'note=worker restarted at 1600' "$out/wd.work.out")
+notes=$(grep -c 'note=worker restarted at 2700 MB (baseline 500 MB)' "$out/wd.work.out")
+if [ "$nb" -eq 1 ] && [ "$early" -eq 0 ] && [ "$pids" -eq 2 ] && [ "$notes" -eq 1 ]; then wd_ok
+else wd_fail "watchdog F-V work rule: $nb pid(s) after the work (want 1), $early early notes, $pids pids, $notes notes (want 2, 1)" "$out/wd.work.out"; fi
+
 # 2. runaway #eval deleted
 loop="$out/wd-loop.lean"; fixed="$out/wd-fixed.lean"
 sed 's/^-- #eval loop 0/#eval loop 0/' "$fx/../../fixtures/faults/infinite_loop.lean" >"$loop"

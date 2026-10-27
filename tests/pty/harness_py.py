@@ -107,6 +107,8 @@ KEYS.update({
 })
 # WP3-U2: Shift-F10 opens the context menu (xterm: CSI 21;2~)
 KEYS["<S-F10>"] = "\x1b[21;2~"
+# F-V (QA6-519): what Terminal.app sends for Shift-F10 (VT220 F20 numbering)
+KEYS["<S-F10-VT>"] = "\x1b[32~"
 # WP3-U5: Alt-Shift-F (find in files) is ESC F
 KEYS["<A-F>"] = "\x1bF"
 PASTE_START, PASTE_END = "\x1b[200~", "\x1b[201~"

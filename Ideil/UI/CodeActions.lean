@@ -34,6 +34,10 @@ def slotTimeoutMs : Nat := 5000
 def lookingMessage : String := "Looking for code actions…"
 def noneMessage : String := "No code actions here"
 def pickTitle : String := "Quick Fix (Enter applies, Esc closes)"
+/-- F-V (QA6-522): the engine's `Try exact? here` action (`Ideil.Engine.Embedded.tryExactTitle`). -/
+def tryExactTitle : String := "Try exact? here"
+/-- F-V (QA6-522): shown while `Try exact? here` runs. -/
+def exactRunningMessage : String := "Running exact?… (the pick opens with its suggestion)"
 
 /-- Where the text of `es` (applied together) ends for the edit that comes first in the
 document: its start plus the extent of its new text. -/
@@ -88,14 +92,16 @@ def fixesStatus (s : State) : String :=
   s!"{n} {if n == 1 then "fix" else "fixes"} ({key})"
 
 /-- Put a code-action request for `line` into the navigation slot. -/
-def requestCodeActions (s : State) (line : Nat) (auto : Bool) : State :=
+def requestCodeActions (s : State) (line : Nat) (auto : Bool) (point? : Option Pos := none) : State :=
   let id := s.navNextId
-  let pos : Pos := ⟨line, (s.buf.getLine line).length⟩
-  let s := { s with navReq? := some { id, kind := .codeActions line, pos, path := s.doc.path, auto },
+  let pos : Pos := point?.getD ⟨line, (s.buf.getLine line).length⟩
+  let s := { s with navReq? := some { id, kind := .codeActions line, pos, path := s.doc.path, auto,
+                                      point := point?.isSome },
                     navNextId := id + 1 }
   let g := s.cur.editGen
   s.modifyDoc fun d =>
-    let t := { d.caTrack with req? := some (id, line, g), asked? := some (line, g), due? := none }
+    let t := { d.caTrack with req? := some (id, line, g), asked? := some (line, g), due? := none,
+                              point? }
     { d with caTrack := t }
 
 /-- The quick pick of the cursor line's code actions. -/
@@ -124,11 +130,26 @@ def codeActionsAnswer (s : State) (id : Nat) (cas : Array UICodeAction) : State 
   | some (rid, l, g) =>
     if rid != id then s else
     let openIt := s.cur.caTrack.openOnAnswer
+    let point? := s.cur.caTrack.point?
+    -- F-V (QA6-522): a point answer (`exact?` ran) goes first; the line's other actions stay
+    -- (not the `Try exact? here` placeholders)
+    let stored := match point?, s.cur.codeActions with
+      | some _, some (l', g', old) =>
+        if l' == l && g' == g then cas ++ old.filter (fun c => c.runAt?.isNone && !cas.contains c) else cas
+      | _, _ => cas
     let s := s.modifyDoc fun d =>
-      let t := { d.caTrack with req? := none, openOnAnswer := false }
-      { d with codeActions := some (l, g, cas), caTrack := t }
-    if !openIt then s else
+      let t := { d.caTrack with req? := none, openOnAnswer := false, point? := none }
+      { d with codeActions := some (l, g, stored), caTrack := t }
     let here := l == s.buf.cur.line && g == s.cur.editGen
+    if point?.isSome then
+      -- `exact?` found nothing (or timed out, or the text changed): the reason, no pick
+      match cas.find? (fun c => c.title == CodeActions.tryExactTitle && c.unavailable?.isSome) with
+      | some c => { s with message := c.unavailable?.getD "" }
+      | none =>
+        if here && !stored.isEmpty && s.overlay.isNone then { s.openQuickFixPick with message := "" }
+        else { s with message := "" }
+    else
+    if !openIt then s else
     if here && !cas.isEmpty && s.overlay.isNone then s.openQuickFixPick
     else if s.message.isEmpty || s.message == CodeActions.lookingMessage then
       { s with message := CodeActions.noneMessage }
@@ -144,6 +165,11 @@ def applyCodeAction (s : State) (i : Nat) : State × Array Cmd :=
     match ca.unavailable? with
     | some why => ({ s with message := s!"Cannot apply \"{ca.title}\": {why}" }, #[])
     | none =>
+      -- F-V (QA6-522): `Try exact? here` asks at the `sorry`, where the engine runs `exact?`
+      if let some p := ca.runAt? then
+        let s := s.requestCodeActions p.line (auto := false) (point? := some p)
+        let s := s.modifyDoc fun d => { d with caTrack := { d.caTrack with openOnAnswer := true } }
+        ({ s with message := CodeActions.exactRunningMessage }, #[]) else
       if ca.edits.isEmpty then ({ s with message := CodeActions.noneMessage }, #[]) else
       let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
       let stop := CodeActions.endOfFirstEdit? ca.edits

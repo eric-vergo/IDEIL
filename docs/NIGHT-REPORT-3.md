@@ -41,7 +41,11 @@ GUI on the Rokicki project was not run on the final build before the end-of-roun
 PLAN-3 Verification items 2 and 3 by hand with real input on the final build (installed app identical to `dist`,
 Rokicki full copy in `/tmp/rok3`, no privacy prompt): 25 of 26 GUI checks and 6 of 7 TUI checks pass; the
 failures are Alt-Enter on a bare `sorry` (no `exact?` action, QA6-522) and Shift-F10 in Terminal.app (QA6-519),
-and V filed QA6-519..523 (2 × P2, 3 × P3, all open), see [VERIFY](qa/round4/VERIFY.md); and the user has checked by hand only U1's look this round (section j).
+and V filed QA6-519..523 (2 × P2, 3 × P3), see [VERIFY](qa/round4/VERIFY.md). **The fix pass F-V fixed all five**
+([WP3-FV-fixes](decisions/WP3-FV-fixes.md)) and re-ran both items with real input on its build: Shift-F10 in
+Terminal.app opens the context menu, and Alt-Enter on a bare `sorry` offers `Try exact? here`, whose `Try this: exact
+Nat.add_comm a b` is inserted with no worker respawn, so **items 2 and 3 now hold in full** (VERIFY addendum F-V). Open
+rows are back to the 6 above; and the user has checked by hand only U1's look this round (section j).
 
 Final regression (R, on `b80fc55`, logs in `/tmp/r3/` and `.lake/qa/`; tails verbatim):
 
@@ -172,6 +176,8 @@ GUI keys: Cmd acts as Ctrl except for keys macOS owns (Cmd-H is Hide, Ctrl-Space
 | "File: New File" (`untitled-N.lean`; Save asks for the path) | `Ideil/UI/RunDisk.lean` | palette "File: New File" | F | `77_new_file`; F5Fixes "New File: untitled-1.lean, modified, active (QA6-507)", "Save of an untitled tab asks for a path (QA6-507)" |
 | References / rename say `in this file` with an other-files count; prompt titles under the command bar input; Git: Commit commits the active file only; quit kills the app's descendants; title bar follows the theme; rounded GUI Key Reference; test executables never touch `HOME` | `Ideil/UI/RunNav.lean`, `Ideil/Project/Search.lean` (`filesMentioning`), `Ideil/UI/QuickPick.lean`, `Ideil/UI/RunGit.lean`, `Ideil/Rt/IO.lean`, `c/ideil_gui_idle.m` (`ideil_gui_set_appearance`), `scripts/home-leak-check.sh` | automatic | F | `42_references_rename` updated; F5Fixes "filesMentioning counts the other .lean files (QA6-503)", "killAll: no child left (QA6-509)", "theme lightness for the title bar (QA6-112)", "GUI Key Reference: rounded box, no ASCII frame (QA6-111)", "tests: no recent file, no theme file, theme Save writes nothing (QA6-506)"; qa.sh `home-leak-check.sh` stage |
 
+| `Try exact? here` code action on every `sorry` (runs `exact?` when chosen, offers its `Try this`; `exact? found nothing` otherwise); Terminal.app's Shift-F5..F12 (`ESC [25~`..`[34~`) understood; the watchdog never counts what a request or an elaboration grew; F5 rescans quick open; hover docstrings without markdown escapes | `Ideil/Engine/Embedded/CodeActions.lean` (`exactActionsAt`), `Ideil/UI/CodeActions.lean`, `Ideil/Term/Input.lean`, `Ideil/Engine/Supervised.lean` (`watchDecide`), `Ideil/UI/RunTree.lean`, `Ideil/UI/Hover.lean` | Alt-Enter (GUI Cmd-.) on a `sorry`, then `Try exact? here`; Shift-F10 in Terminal.app | F-V | `FVFixes` (29), engine-unit `sorryActionTests` and `watch F-V`, fixtures `sorryaction` / `sorryterm`, `watchdog.sh` 1b, scenario `FV_QA6-519_terminal_app_shift_f10` |
+
 ## (c) Key map
 
 Built from `KeyMap.table` and `KeyMap.chords` in `Ideil/UI/KeyMap.lean`, run through the same
@@ -194,7 +200,9 @@ that parses the two tables and applies those rules; nothing was typed in from me
   (`Command.guiOnly`), so the terminal's palette hides them.
 - Editor-scoped bindings (`scope := .editor`) are Toggle Line Comment (all three keys),
   Duplicate Line, Move Line Up/Down, Cursor Word Left/Right, Delete Word Left/Right, Rename
-  Symbol and Trigger Completion. Every other binding works from any pane. F5 is no longer
+  Symbol and Trigger Completion. Every other binding works from any pane. In the TUI, Shift-F5..F12
+  also arrive in Terminal.app's VT220 form (`ESC [25~`..`[34~`, F-V, QA6-519): Shift-F10 works there; the
+  table is unchanged (Terminal.app sends nothing for Shift-F1..F4, none of which is bound). F5 is no longer
   sidebar-only (F-A, QA6-A09), and it also refreshes the git state (`RunGit.handle`).
 
 | Command | TUI | GUI (macOS) |
@@ -756,9 +764,14 @@ State of [`docs/qa/BUGS.md`](qa/BUGS.md) after F (`4584f34`). **No P0 or P1 is o
 | QA3-02 | P3 | The Build panel on a Mathlib project is mostly Lake's module-system warnings | open (no status in the row; Lean/Lake behaviour that IDEIL could filter or fold) |
 | QA6-209 | P3 | Infoview `‖` (pause) does nothing when clicked with the editor focused | not reproduced in QA-3, QA-4 and Q (three times); F-2's test is kept |
 | QA6-518 | P3 | `tests/engine/fixtures/docdecl.diags.expected` missing | fixed (orchestrator, df85acd: empty expected file committed; found by R): `run.sh` prints three `sed: … No such file` lines and compares the `docdecl.diags` outputs against nothing; passes only because the fixture has no diagnostics |
+| QA6-519 | P2 | Shift-F10 does nothing in Terminal.app | fixed (F-V): `ESC [25~`..`[34~` decode as Shift-F5..F12; real Terminal.app window opens the menu |
+| QA6-520 | P2 | The watchdog replaced the worker after the first `exact?` on Mathlib, so it ran twice | fixed (F-V): growth is measured from the first idle poll after any update or request; idle growth, the stuck rule and the hard cap stay. Real GUI: one worker through `exact?` (5559 → 7631 MB) |
+| QA6-521 | P3 | Quick open misses files created after launch, even after F5 | fixed (F-V): F5 / Sidebar: Refresh rescans; a first save joins the list |
+| QA6-522 | P3 | No code action on `sorry` | fixed (F-V): `Try exact? here` (runs `exact?` when chosen, 30 s bound; `exact? found nothing` otherwise) |
+| QA6-523 | P3 | Hover boxes show markdown escapes (`\(`…`\)`) | fixed (F-V): `Hover.unescapeMd` outside code spans |
 | QA6-512 | P3 | A local variable's context menu has no symbol items (GUI) | not reproduced by F (TUI, embedded and supervised, chrome on and off; the GUI uses the same `RunMenu.textMenu`) |
 
-That is **6 open rows** (1 × P2, 5 × P3; QA6-517 and QA6-518 were filed by R and are fixed), **1 partly open** (QA6-503's project-wide part) and **2 not
+That is **6 open rows** (1 × P2, 5 × P3; QA6-517 and QA6-518 were filed by R and are fixed; QA6-519..523 were filed by V and fixed by F-V), **1 partly open** (QA6-503's project-wide part) and **2 not
 reproduced**.
 
 Older rows that the round-2 report listed as open:
@@ -1061,7 +1074,13 @@ full copy of Rokicki (own `.lake`) in `/tmp/rok3`, and the Documents prompt neve
 
 New rows: QA6-519 (P2, Shift-F10 in Terminal.app), QA6-520 (P2, watchdog respawn after `exact?` reruns it),
 QA6-521 (P3, quick open misses new files), QA6-522 (P3, no action on `sorry`), QA6-523 (P3, markdown escapes in
-hovers); all open.
+hovers); all fixed by F-V.
+
+**F-V (2026-10-26 20:00–20:12, fix pass, real input on its build):** Shift-F10 in a Terminal.app window at 120×40
+opens the context menu (`v3_fv_tui_shift_f10`); in `dist/IDEIL.app` on `VTmp.lean` (`import Mathlib`), Alt-Enter on
+`sorry` lists `Try exact? here`, choosing it offers `Try this: exact Nat.add_comm a b` after about 4 s and Enter
+inserts it (`v3_fv_exact_applied`), with one worker (pid 22663, 5559 → 7631 MB) throughout and no respawn. **PLAN-3
+Verification items 2 and 3 now hold in full** (VERIFY addendum F-V).
 
 **Never run, or not covered:**
 

@@ -415,6 +415,42 @@ def watchdogTests (r : IO.Ref Result) : IO Unit := do
   check r "watch: a cap the baseline exceeds only allows growth (IDEIL_WORKER_MAX_RSS_MB=1500)"
     (watchLimit { cfg with hardMb := 1500 } 2080 == 4128 &&
      watchDecide { cfg with hardMb := 1500 } { base with rssMb := 2200, baseline? := some 2080 } == .none)
+  -- F-V (QA6-520): V's trace. `import Mathlib` idles at 5557 MB (baseline); the edit
+  -- `sorry` → `exact?` elaborates to 7630 MB (library-search cache); the first idle poll after
+  -- it re-measures instead of killing; growth while idle still kills, the hard cap still holds
+  let replay (cfg : WatchCfg) (trace : List (Nat × Nat × Bool × Bool × Bool)) : List WatchAct := Id.run do
+    let mut b : Option Nat := none
+    let mut ref : Option Nat := none
+    let mut acts := #[]
+    for (now, rss, idle, inFlight, worked) in trace do
+      let a := watchDecide cfg { nowMs := now, rssMb := rss, idle, inFlight, spawnedMs := 0,
+                                 baseline? := b, ref? := ref, worked }
+      match a with
+      | .setBaseline m => b := some m
+      | .rebase m => ref := some m
+      | _ => pure ()
+      acts := acts.push a
+    return acts.toList
+  let vTrace := [(10000, 5557, true, false, false), (13000, 5557, true, false, false),
+    (16000, 6400, false, false, false), (19000, 7630, false, false, false),
+    (22000, 7630, true, false, true), (25000, 7630, true, false, false),
+    (28000, 7626, true, false, false)]
+  let acts := replay cfg vTrace
+  check r "watch F-V: exact? growth 5557 -> 7630 MB is not killed (QA6-520)"
+    (acts == [.setBaseline 5557, .none, .none, .none, .rebase 7630, .none, .none]) s!"{repr acts}"
+  check r "watch F-V: a request (code actions) that grew the worker rebases after it"
+    (replay cfg [(10000, 5557, true, false, false), (13000, 7700, true, true, false),
+      (16000, 7700, true, false, true), (19000, 7700, true, false, false)] ==
+      [.setBaseline 5557, .none, .rebase 7700, .none])
+  check r "watch F-V: growth while idle (no work) over the new reference still kills"
+    ((replay cfg (vTrace ++ [(31000, 9800, true, false, false)])).getLast? == some (.kill 9800 5557))
+  check r "watch F-V: idle growth below reference + growth is kept"
+    ((replay cfg (vTrace ++ [(31000, 9600, true, false, false)])).getLast? == some .none)
+  check r "watch F-V: the hard cap still applies to the poll after work"
+    (((replay { cfg with hardMb := 7000 } vTrace).take 5).getLast? == some (.kill 7630 5557))
+  check r "watch F-V: work inside the grace or the gap rebases, never kills"
+    (watchDecide cfg { base with rssMb := 9000, worked := true, spawnedMs := 96000 } == .rebase 9000 &&
+     watchDecide cfg { base with rssMb := 15000, worked := true, lastKillMs? := some 50000 } == .rebase 15000)
   -- QA6-208: stuck worker
   check r "stuck: idle, hot twice, 5 s after an update"
     (stuckDecide cfg 10000 (some 4000) true false 2 && !stuckDecide cfg 10000 (some 6000) true false 2 &&
@@ -483,6 +519,32 @@ def codeActionTests (r : IO.Ref Result) : IO Unit := do
 -- E3 end
 
 open Ideil.Engine in
+/-- F-V (QA6-522): `Try exact? here` on the embedded engine: listed for the whole line (no
+search), run for the empty range on the `sorry`; `runAt?` survives the worker's JSON. -/
+def sorryActionTests (r : IO.Ref Result) : IO Unit := do
+  let ca : CodeAction := { title := tryExactTitle, kind? := some "quickfix", runAt? := some ⟨0, 44⟩ }
+  check r "F-V: CodeAction with runAt? JSON round trip"
+    ((fromJson? (toJson ca) : Except String CodeAction).toOption == some ca)
+  check r "F-V: CodeAction without runAt? has no runAt? key and round-trips"
+    (((toJson ({ title := "x" } : CodeAction)).getObjVal? "runAt?" |>.toOption).isNone && ((fromJson? (toJson ({ title := "x" } : CodeAction)) : Except String CodeAction).toOption == some { title := "x" }))
+  let eng ← Embedded.create 5000
+  let text := "theorem t (a b : Nat) : a + b = b + a := by sorry\n"
+  eng.openDoc "/tmp/ideil-fv-sorry.lean" text
+  let _ ← eng.waitIdle 60000
+  let line ← eng.codeActionsAt ⟨⟨0, 0⟩, ⟨0, 49⟩⟩
+  check r "F-V: the whole line lists Try exact? here (runAt? the sorry, no edit)"
+    (line.any fun c => c.title == tryExactTitle && c.runAt? == some ⟨0, 44⟩ && c.edits.isEmpty &&
+      c.unavailable?.isNone) s!"{repr line}"
+  check r "F-V: the line request runs no search (no Try this)" (!line.any (·.title.startsWith "Try this")) ""
+  let pt ← eng.codeActionsAt ⟨⟨0, 46⟩, ⟨0, 46⟩⟩
+  check r "F-V: the empty range on the sorry runs exact? (Try this replaces sorry)"
+    (pt.any fun c => c.title == "Try this: exact Nat.add_comm a b" &&
+      c.edits == #[{ range := ⟨⟨0, 44⟩, ⟨0, 49⟩⟩, newText := "exact Nat.add_comm a b" }]) s!"{repr pt}"
+  let off ← eng.codeActionsAt ⟨⟨0, 3⟩, ⟨0, 3⟩⟩
+  check r "F-V: off the sorry nothing runs" (!off.any (·.title.startsWith "Try")) s!"{repr off}"
+  eng.shutdown
+
+open Ideil.Engine in
 /-- F-4 (QA6-102): a worker that never says `hello` (here: `IDEIL_FAULT=worker-hang-hello`)
 is reported as not responding: the label tag, the note once; a normal worker is not. -/
 def helloTests (r : IO.Ref Result) : IO Unit := do
@@ -526,6 +588,7 @@ def main : IO UInt32 := do
   uiGoalsOfTests r
   codeActionTests r
   watchdogTests r
+  sorryActionTests r
   dependentSorryTests r
   helloTests r
   let res ← r.get

@@ -205,6 +205,9 @@ structure UICodeAction where
   isPreferred : Bool := false
   edits : Array UITextEdit := #[]
   unavailable? : Option String := none
+  /-- F-V (QA6-522): `Try exact? here`: choosing it asks the engine at this position (where it
+  runs `exact?`) instead of applying an edit. -/
+  runAt? : Option Pos := none
 deriving Repr, BEq, Inhabited
 
 /-- The reducer's bookkeeping for the automatic code-action requests of one document. -/
@@ -217,6 +220,8 @@ structure CodeActionTrack where
   req? : Option (Nat × Nat × Nat) := none
   /-- Alt-Enter was pressed before the answer came: open the quick pick when it does. -/
   openOnAnswer : Bool := false
+  /-- F-V (QA6-522): the request in flight runs `exact?` at this position (`Try exact? here`). -/
+  point? : Option Pos := none
 deriving Repr, BEq, Inhabited
 -- E3 end
 
@@ -230,6 +235,9 @@ structure NavRequest where
   path : System.FilePath
   /-- Not asked for by a key (auto completion, mouse hover): no "not available" message. -/
   auto : Bool := false
+  /-- F-V (QA6-522): a code-action request for the empty range at `pos` (not the whole line):
+  the engine runs `exact?` on a `sorry` there. -/
+  point : Bool := false
 deriving Repr, BEq, Inhabited
 
 /-- An answer, queued by `applyEngineUpdate` and handled on the next `.tick` (the reducer

@@ -43,6 +43,29 @@ namespace Hover
 def maxRows : Nat := 8
 def maxCols : Nat := 60
 
+/-- F-V (QA6-523): markdown backslash escapes in a docstring (`\(`, `\)`, `\[`, `\]`, `\*`, …,
+which Lean adds to Verso docstrings) shown as the character itself; inside a code span
+(between backticks) they stay, as markdown keeps them there. -/
+def unescapeMd (t : String) : String := Id.run do
+  let cs := t.toList.toArray
+  let mut out : Array Char := #[]
+  let mut code := false
+  let mut i := 0
+  while i < cs.size do
+    let c := cs[i]!
+    if c == '`' then
+      code := !code
+      out := out.push c
+      i := i + 1
+    else if c == '\\' && !code && i + 1 < cs.size &&
+        "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~".toList.contains cs[i+1]! then
+      out := out.push cs[i+1]!
+      i := i + 2
+    else
+      out := out.push c
+      i := i + 1
+  return String.ofList out.toList
+
 /-- The box rows for `h`, text at most `w` columns wide: the signature lines, then the
 docstring's paragraphs, each wrapped; at most `maxRows` rows (the last one ends in `…` when
 something was cut). Returns the rows and how many belong to the signature. -/
@@ -52,7 +75,7 @@ def layoutLines (h : UIHover) (w : Nat := maxCols - 2) : Array String × Nat :=
     (t.splitOn "\n").toArray.foldl (init := #[]) fun acc l =>
       acc ++ (if l.isEmpty then #[""] else wrapLine w l)
   let sig := if h.signature.trimAscii.isEmpty then #[] else wrap h.signature.trimAscii.toString
-  let doc := if h.doc.trimAscii.isEmpty then #[] else wrap h.doc.trimAscii.toString
+  let doc := if h.doc.trimAscii.isEmpty then #[] else wrap (unescapeMd h.doc.trimAscii.toString)
   let all := sig ++ doc
   if all.size ≤ maxRows then (all, sig.size) else
   let cut := all.extract 0 maxRows
