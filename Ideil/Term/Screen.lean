@@ -77,6 +77,18 @@ inductive Deco where
   | boxFill (x y w h : Nat) (color : Color) (radius : Nat := 0)
 deriving Repr, BEq, Inhabited
 
+/-- GUI-only (round 4, C3): the image file `path` drawn over the cell canvas inside the cell
+rectangle `x y w h`, centred; `scalePct` 0 = fit with the aspect kept, else percent of its pixel
+size. The terminal ignores it. -/
+structure ImageDraw where
+  path : String
+  x : Nat
+  y : Nat
+  w : Nat
+  h : Nat
+  scalePct : Nat := 0
+deriving Repr, BEq, Inhabited
+
 structure Screen where
   cols : Nat
   rows : Nat
@@ -85,6 +97,8 @@ structure Screen where
   cursor : Option (Nat × Nat) := none
   /-- WP3-U1: GUI decorations; `Screen.diff` and `Ansi` ignore them. -/
   decos : Array Deco := #[]
+  /-- Round 4 C3: GUI images, drawn over the cells after the decorations. -/
+  images : Array ImageDraw := #[]
 deriving Inhabited
 
 namespace Screen

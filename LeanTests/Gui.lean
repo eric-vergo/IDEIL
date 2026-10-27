@@ -14,6 +14,7 @@ import LeanTests.F5Fixes
 import LeanTests.FVFixes
 import LeanTests.U9Bounds
 import LeanTests.P1PickMouse
+import LeanTests.C3Image
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -54,7 +55,7 @@ def main : IO UInt32 := do
   frame b none scr
   let log ← Stub.take rec_
   let want := #["begin", "run 0 0 \"abc\" fg=std 1", "run 3 0 \"de\"", "run 5 0 \"     \"",
-    "run 0 1 \"          \"", "deco clear", "end"]  -- F-A (QA6-A12): a full repaint clears decorations
+    "run 0 1 \"          \"", "deco clear", "image clear", "end"]  -- F-A (QA6-A12): a full repaint clears decorations (C3: and images)
   check r "full frame: runs merged per style" (log == want) s!"{log}"
   -- reverse/bold are part of the style key
   let scr2 := (scr.putStr 1 0 "xy" { reverse := true }).putStr 1 2 "z" { reverse := true, bold := true }
@@ -345,6 +346,8 @@ def main : IO UInt32 := do
   FVFixes.run (fun n ok d => check r n ok d)
   -- WP4-P1: the quick pick and the mouse (LeanTests/P1PickMouse.lean)
   P1PickMouse.run (fun n ok d => check r n ok d)
+  -- round 4 C3: the image viewer (LeanTests/C3Image.lean)
+  C3Image.run (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

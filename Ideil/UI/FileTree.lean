@@ -67,9 +67,9 @@ namespace FileTree
 def ignored : List String := [".lake", ".git", "node_modules", ".DS_Store"]
 
 /-- F1b (QA4-01, QA5-12): file suffixes never shown nor scanned: recovery copies, build
-outputs and images (not text an editor opens). -/
+outputs and the app icon. Round 4 C3: `.png .jpg .jpeg .gif` are shown (image tabs). -/
 def hiddenSuffixes : List String :=
-  [".ideil-recover", ".olean", ".ilean", ".o", ".png", ".jpg", ".jpeg", ".gif", ".icns"]
+  [".ideil-recover", ".olean", ".ilean", ".o", ".icns"]
 
 /-- A file name the tree and quick open skip (`ignored`, or a `hiddenSuffixes` file). -/
 def hiddenFile (name : String) : Bool :=

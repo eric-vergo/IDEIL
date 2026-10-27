@@ -1,0 +1,18 @@
+# Round 4 C3: an image opens as a read-only image tab; the terminal shows a centred box with the
+# header's size and format, the toolbar and the status line; keys zoom; Esc closes the tab. An SVG
+# opens as text with a message.
+timeout 15
+open $FIXTURES/img/a.png 80x24
+expect \[image 2×3 PNG\]
+expect_row -1 \[read-only\]
+expect a\.png 2×3 PNG 80 B
+expect \[Fit\] \[1:1\] \[\+\] \[−\]  fit
+type +
+expect \[−\]  100%
+type f
+expect \[−\]  fit
+key Esc
+expect_not \[image 2×3 PNG\]
+open $FIXTURES/img/a.svg 80x24
+expect SVG preview is not supported
+expect <svg

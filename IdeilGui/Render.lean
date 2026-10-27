@@ -21,6 +21,9 @@ inductive Op where
   /-- WP3-U1: forget the stored decorations (always followed by the frame's `deco`s). -/
   | decoClear
   | deco (d : Deco)
+  /-- Round 4 C3: forget the stored images (always followed by the frame's `image`s). -/
+  | imageClear
+  | image (d : ImageDraw)
 deriving Repr, BEq, Inhabited
 
 /-- Split a run of cells starting at `col` into same-style pieces. A wide glyph gets its
@@ -84,6 +87,10 @@ def plan (prev : Option Screen) (scr : Screen) : Array Op := Id.run do
   if (match prev with | some p => p.decos != scr.decos | none => true) then
     out := out.push .decoClear
     for d in scr.decos do out := out.push (.deco d)
+  -- round 4 C3: images likewise (the backend keeps and replays them)
+  if (match prev with | some p => p.images != scr.images | none => true) then
+    out := out.push .imageClear
+    for d in scr.images do out := out.push (.image d)
   if let some (r, c) := scr.cursor then
     out := out.push (.cursor c r)
   return out
@@ -93,12 +100,15 @@ def frame (b : Backend) (prev : Option Screen) (scr : Screen) : IO Unit := do
   let lost ← b.beginFrame
   -- a repaint without decorations still has to drop the ones the backend keeps
   if lost && scr.decos.isEmpty && prev.any (!·.decos.isEmpty) then b.decoClear
+  if lost && scr.images.isEmpty && prev.any (!·.images.isEmpty) then b.imageClear  -- C3
   for op in plan (if lost then none else prev) scr do
     match op with
     | .run c r t st => b.drawRun c r t st
     | .cursor c r => b.drawCursor c r
     | .decoClear => b.decoClear
     | .deco d => b.drawDeco d
+    | .imageClear => b.imageClear
+    | .image d => b.drawImage d
   b.endFrame
 
 end IdeilGui

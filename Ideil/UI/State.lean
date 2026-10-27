@@ -373,6 +373,8 @@ structure EditorDoc where
   diskNoticed : Option (Nat × Nat) := none
   /-- F (QA6-507): a File > New File buffer (`untitled-N.lean`): Save asks for a path first. -/
   untitled : Bool := false
+  /-- Round 4 C3: an image tab's zoom (`kind = .image _`). -/
+  img : ImageView := {}
 deriving Inhabited
 
 structure State where

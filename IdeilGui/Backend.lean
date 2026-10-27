@@ -87,6 +87,10 @@ structure Backend where
   idle : (ms : Nat) → IO Bool := fun _ => pure false
   /-- F (QA6-112): the window's light / dark appearance (the macOS title bar follows the theme). -/
   setAppearance : (light : Bool) → IO Unit := fun _ => pure ()
+  /-- Round 4 C3: forget the stored images. -/
+  imageClear : IO Unit := pure ()
+  /-- Round 4 C3: store one image; the backend draws all stored ones over every frame. -/
+  drawImage : ImageDraw → IO Unit := fun _ => pure ()
 
 /-- Whole pixels from metrics × 100 (`fontMetrics`), rounded up so glyphs never overlap. -/
 def cellOf (m : Nat × Nat) : Nat × Nat := (max 1 ((m.1 + 99) / 100), max 1 ((m.2 + 99) / 100))

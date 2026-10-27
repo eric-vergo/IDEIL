@@ -4,6 +4,7 @@ import Ideil.Term.Screen
 import Ideil.UI.ThemeEditor
 import Ideil.UI.CodeActions
 import Ideil.UI.Chrome
+import Ideil.UI.RunImage
 
 /-!
 # View
@@ -469,9 +470,54 @@ def drawDiffRow (scr : Screen) (s : State) (l : Layout) (d : DiffData) (r : Nat)
   scr := drawDiffHalf scr s y (l.text.x + lw + 1) rw (row.right.map fun j => d.right.getD j "") rbg
   return scr
 
+/-- Round 4 C3: an image tab. The gutter is blank; the toolbar `[Fit] [1:1] [+] [−]` and the
+`fit`/`150%` indicator on the first row, `a.png 2×3 PNG 75 B` on the last; the rows between are
+the editor background, which the GUI covers with the texture (`images`), and the terminal shows
+a centred `[image 2×3 PNG]` box there. -/
+def drawImage (scr : Screen) (s : State) (l : Layout) (info : ImageInfo) : Screen := Id.run do
+  let th := s.theme
+  let a := RunImage.area l
+  if a.w == 0 || a.h == 0 then return scr
+  let bg : Style := th.editor
+  let mut scr := scr
+  for r in [0:a.h] do scr := scr.fill (a.y + r) a.x a.w { ch := ' ', style := bg }
+  let x0 := l.text.x
+  let w := l.text.w
+  for (bx, label, _) in RunImage.buttons do
+    if bx + label.length ≤ w then
+      scr := scr.putStr a.y (x0 + bx) label { th.accent with bg := th.editor.bg, bold := true }
+  let ind := Image.scaleText s.cur.img.scalePct
+  if RunImage.indicatorCol + ind.length ≤ w then
+    scr := scr.putStr a.y (x0 + RunImage.indicatorCol) ind { th.dim with bg := th.editor.bg }
+  if a.h ≥ 2 then
+    scr := scr.putStr (a.y + a.h - 1) x0 (State.imageMessage s.doc.path info) { th.dim with bg := th.editor.bg } w
+  let r := RunImage.imageRect l
+  if s.isGui || r.isEmpty then return scr
+  let label := s!"[image {info.dimText}]"
+  let bw := label.length + 4
+  if bw > r.w || r.h < 3 then
+    return scr.putStr (r.y + r.h / 2) r.x label { th.dim with bg := th.editor.bg } r.w
+  let bx := r.x + (r.w - bw) / 2
+  let by_ := r.y + (r.h - 3) / 2
+  let line (l m r : String) : String := l ++ String.ofList (List.replicate (bw - 2) m.front) ++ r
+  let st : Style := { th.dim with bg := th.editor.bg }
+  scr := scr.putStr by_ bx (line "┌" "─" "┐") st
+  scr := scr.putStr (by_ + 1) bx s!"│ {label} │" st
+  scr := scr.putStr (by_ + 2) bx (line "└" "─" "┘") st
+  return scr
+
+/-- Round 4 C3: the GUI's texture over an image tab's picture rows (`RunImage.imageRect`);
+nothing in the terminal, nor while an overlay or the key reference covers the editor. -/
+def images (s : State) (l : Layout) : Array ImageDraw :=
+  if !s.isGui || l.tooSmall || s.overlay.isSome || s.mode != .normal then #[] else
+  let r := RunImage.imageRect l
+  if !s.cur.kind.isImage || r.isEmpty then #[] else
+  #[{ path := s.doc.path.toString, x := r.x, y := r.y, w := r.w, h := r.h, scalePct := s.cur.img.scalePct }]
+
 /-- The editor: gutter and text rows. -/
 def drawEditor (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   if s.cur.kind == .themeEditor then return ThemeEditor.draw scr s l drawEditorRow  -- WP3-U10b
+  if let some info := s.cur.kind.image? then return drawImage scr s l info  -- round 4 C3
   let mut scr := scr
   for r in [0:l.text.h] do
     scr := match s.cur.kind with  -- WP3-U7: a diff tab draws side by side
@@ -989,7 +1035,7 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   -- WP3-U7: in a diff tab the cursor is on the right half
   let cursor := if !s.cur.kind.isDiff then cursor else
     cursor.bind fun (y, x) => let x := x + t.w / 2 + 1; if x < t.x + t.w then some (y, x) else none
-  let cursor := if s.cur.kind == .themeEditor then none else cursor  -- WP3-U10b
+  let cursor := if s.cur.kind == .themeEditor || s.cur.kind.isImage then none else cursor  -- WP3-U10b, C3
   -- WP3-T3: the focused terminal shows the shell's cursor (none when DECTCEM hid it)
   let cursor := if s.focus == .panel && s.panel.tab == .terminal then
       Terminal.cursor? s.term (Terminal.bodyRect l) else cursor
@@ -1010,6 +1056,6 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
 GUI the screen also carries `decorations` (WP3-U1). -/
 def render (s : State) (cols rows : Nat) : Screen :=
   let s := { s with cols, rows }
-  { (renderCells s cols rows).fillDefaults s.theme.editor with decos := decorations s (layout s) }  -- U10a: light
+  { (renderCells s cols rows).fillDefaults s.theme.editor with decos := decorations s (layout s), images := images s (layout s) }  -- U10a: light; C3
 
 end Ideil.UI

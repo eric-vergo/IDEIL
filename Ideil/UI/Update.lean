@@ -181,7 +181,7 @@ def commandKey (s : State) (k : Key) (m : Mods) : State × Array Cmd :=
     if KeyMap.isChordPrefix e then
       ({ s with chord? := some k, message := "Ctrl-K was pressed; waiting for the second key" }, #[])
     else
-    match s.themeEditorKey k m with  -- WP3-U10b: the theme editor tab and its picker
+    match s.themeEditorKey k m <|> s.imageKey k m with  -- WP3-U10b: the theme editor tab and its picker; C3: image tab
     | some r => r
     | none =>
     match KeyMap.lookup s.focus e with
@@ -331,7 +331,7 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
     match RunCore.commandBarMouse Command.run s m <|> RunChrome.mouse Command.run s m <|> s.boundaryMouse m with  -- WP3-U9, U8
     | some r => r
     | none =>
-    match s.themeEditorMouse m with  -- WP3-U10b
+    match s.themeEditorMouse m <|> s.imageMouse m with  -- WP3-U10b; round 4 C3: image tab
     | some r => r
     | none =>
     match s.navMouse m with
