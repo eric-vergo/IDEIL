@@ -44,7 +44,7 @@ failures are Alt-Enter on a bare `sorry` (no `exact?` action, QA6-522) and Shift
 and V filed QA6-519..523 (2 × P2, 3 × P3), see [VERIFY](qa/round4/VERIFY.md). **The fix pass F-V fixed all five**
 ([WP3-FV-fixes](decisions/WP3-FV-fixes.md)) and re-ran both items with real input on its build: Shift-F10 in
 Terminal.app opens the context menu, and Alt-Enter on a bare `sorry` offers `Try exact? here`, whose `Try this: exact
-Nat.add_comm a b` is inserted with no worker respawn, so **items 2 and 3 now hold in full** (VERIFY addendum F-V). Open
+Nat.add_comm a b` is inserted with no worker respawn, so **items 2 and 3 now hold in full** (VERIFY addendum F-V). Final acceptance on the merged tree `0101f9b` (orchestrator, 20:13-20:31): build OK, unit 1071, GUI stub 409, HOME-leak clean for both test binaries, engine-unit 269, purity PASS, pty 174 OK, engine 278, gui-smoke PASS, gui-regress PASS (idle 0 %), `bundle-app --dmg --install` OK (dmg 109 MB; `/Applications/IDEIL.app` byte-identical to `dist`), mac-menu-check PASS, MAC SMOKE PASS. Open
 rows are back to the 6 above; and the user has checked by hand only U1's look this round (section j).
 
 Final regression (R, on `b80fc55`, logs in `/tmp/r3/` and `.lake/qa/`; tails verbatim):
