@@ -17,6 +17,7 @@ import Ideil.UI.RunDisk
 import Ideil.UI.RunWorkspace
 import Ideil.UI.RunImage
 import Ideil.UI.RunLang
+import Ideil.UI.RunMru
 import Ideil.UI.RunMarkdown
 
 /-!
@@ -58,6 +59,7 @@ def handlers : List CommandHandler := [
   RunWorkspace.handle,  -- WP4-W1: Open Folder / File / Recent, Welcome, Close Folder
   RunImage.handle,  -- round 4 C3: image tab zoom (before core's zoom)
   RunLang.handle,  -- round 4 C1: Change Language Mode
+  RunMru.handle,  -- round 4 W3: Palette: Clear Recently Used
   RunMarkdown.handle,  -- round 4 C2: Markdown: Open Preview (to the Side)
   RunCore.handle]
 

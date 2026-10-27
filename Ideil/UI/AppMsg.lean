@@ -69,6 +69,8 @@ inductive AppMsg where
   | pathPicked (kind : PickKind) (r : PickResult)
   /-- WP4-W1: `AppJob.recordProject` wrote the recent-projects file (`ok`). -/
   | projectRecorded (ok : Bool)
+  /-- Round 4 W3: `AppJob.saveCommandMru` finished (`false`: not written). -/
+  | commandMruSaved (ok : Bool)
 
 deriving Repr, BEq, Inhabited
 

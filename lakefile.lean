@@ -207,6 +207,10 @@ lean_lib C3Tests where
 lean_lib C1Tests where
   roots := #[`LeanTests.C1Lang]
 
+/-- Round 4 W3 checks (`LeanTests/W3Mru.lean`, run by `ideil-gui-test`). -/
+lean_lib W3Tests where
+  roots := #[`LeanTests.W3Mru]
+
 /-- Round 4 C2 checks (`LeanTests/C2Markdown.lean`, run by `ideil-gui-test`). -/
 lean_lib C2Tests where
   roots := #[`LeanTests.C2Markdown]

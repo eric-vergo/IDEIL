@@ -1,5 +1,6 @@
 import Ideil.Rt.IO
 import Ideil.UI.Config
+import Ideil.UI.Commands
 
 /-!
 # UI config file (WP3-U9)
@@ -46,5 +47,53 @@ def save (c : UIConfig) : IO (Bool × String) := do
     Ideil.Rt.IO.writeFile f c.toText
     return (true, f.toString)
   catch _ => return (false, f.toString)
+
+/-! ## Round 4 W3: the palette's recently used commands
+
+`~/.config/ideil/commands`, the sibling of the config file (`IDEIL_CONFIG=<dir>/config` →
+`<dir>/commands`): one `Command.key` per line, newest first, at most 10. Governed by
+`IDEIL_CONFIG` (`off`: neither file) and `disabled` (the test mains); no env var of its own. -/
+
+/-- The commands file beside `config` (`none`: config files off). -/
+def commandsPathFor (config : System.FilePath) : System.FilePath :=
+  match config.parent with
+  | some d => d / "commands"
+  | none => "commands"
+
+def commandsPath : IO (Option System.FilePath) := do
+  return (← path).map commandsPathFor
+
+/-- Parse the file: known keys only, no duplicates, at most 10. -/
+def parseCommands (text : String) : Array String := Id.run do
+  let mut out : Array String := #[]
+  for l in text.splitOn "\n" do
+    let k := l.trimAscii.toString
+    if out.size < 10 && (Ideil.UI.Command.ofKey? k).isSome && !out.contains k then out := out.push k
+  return out
+
+/-- The list saved in `f` (`#[]` when absent or unreadable). -/
+def loadCommandsFrom (f : System.FilePath) : IO (Array String) := do
+  try
+    unless ← Ideil.Rt.IO.fileExists f do return #[]
+    return parseCommands (← Ideil.Rt.IO.readFile f)
+  catch _ => return #[]
+
+/-- Write `keys` to `f`, one per line; `false` when the write failed. -/
+def saveCommandsTo (f : System.FilePath) (keys : Array String) : IO Bool := do
+  try
+    if let some d := f.parent then Ideil.Rt.IO.mkdirAll d
+    Ideil.Rt.IO.writeFile f (String.join (keys.toList.map (· ++ "\n")))
+    return true
+  catch _ => return false
+
+/-- The saved list (`#[]` when off, absent or unreadable). -/
+def loadCommands : IO (Array String) := do
+  let some f ← commandsPath | return #[]
+  loadCommandsFrom f
+
+/-- Write `keys`; `false` when off or the write failed. -/
+def saveCommands (keys : Array String) : IO Bool := do
+  let some f ← commandsPath | return false
+  saveCommandsTo f keys
 
 end Ideil.Project.Config

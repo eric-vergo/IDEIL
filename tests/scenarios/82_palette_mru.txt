@@ -1,0 +1,44 @@
+# Round 4 W3: recently used commands in the palette (80x24, centred box: items from row 6).
+# IDEIL_CONFIG points at $TMP/config, so the MRU lives in $TMP/commands (its sibling).
+env IDEIL_CONFIG=$TMP/config
+copy $FIXTURES/ok.lean $TMP/ok.lean
+open $TMP/ok.lean 80x24
+expect_row 0 ^   1  theorem t
+# with no history the palette starts with File: Save and has no section labels
+key F1
+expect IDEIL commands
+expect_row 6 File: Save
+expect_not recently used
+type View: Toggle Sidebar
+key Enter
+expect_not IDEIL commands
+assert_file $TMP/commands toggleSidebar\n
+# reopened: View: Toggle Sidebar first, marked; the next row starts the other commands
+key F1
+expect IDEIL commands
+expect_row 6 View: Toggle Sidebar.*recently used
+expect_row 7 File: Save.*other commands
+key Esc
+expect_not IDEIL commands
+# a key-driven command is not recorded
+key C-s
+expect Saved
+assert_file $TMP/commands toggleSidebar\n
+# relaunch: the list comes back from the file
+key C-q
+wait_exit
+open $TMP/ok.lean 80x24
+expect_row 0 theorem t
+key F1
+expect_row 6 View: Toggle Sidebar.*recently used
+# Palette: Clear Recently Used empties it and reopens the palette without the labels
+type Palette: Clear Recently
+key Enter
+expect Recently used commands cleared
+expect IDEIL commands
+expect_row 6 File: Save
+expect_not recently used
+assert_file $TMP/commands 
+key Esc
+key C-q
+wait_exit
