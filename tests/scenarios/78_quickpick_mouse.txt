@@ -22,10 +22,12 @@ key F1
 expect IDEIL commands
 click 20 6
 expect IDEIL commands
-# the wheel (SGR button 65 = down) over the list: 3 rows down, `Redo` (index 3) on the first row
-expect_row 6 File: Save
+# the wheel (SGR button 65 = down) over the list: 3 rows down. Round 4 W3: the palette run above
+# put Toggle Line Comment first (recently used), so `Undo` (index 3) is on the first row
+expect_row 6 Toggle Line Comment
+expect_row 7 File: Save
 raw \e[<65;10;8M
-expect_row 6 Redo
+expect_row 6 Undo
 # a click outside the box (SGR 10;2 = 0-based col 9, row 1: line 2, text column 9-6 = 3)
 # closes the palette and places the cursor
 click 10 2
