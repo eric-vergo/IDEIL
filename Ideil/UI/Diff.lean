@@ -41,6 +41,8 @@ inductive DocKind where
   | welcome
   /-- Round 4 C3: an image (read-only; `Ideil.UI.RunImage`). -/
   | image (info : ImageInfo)
+  /-- Round 4 C2: the Markdown preview of `src` (read-only; `Ideil.UI.RunMarkdown`). -/
+  | markdown (src : System.FilePath)
 deriving BEq, Inhabited
 
 namespace DiffData

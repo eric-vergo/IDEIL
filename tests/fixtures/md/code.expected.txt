@@ -1,0 +1,11 @@
+▾ Code
+
+  theorem foo (n : Nat) : n + 0 = n := by
+    simp -- trivial
+
+  lake build
+
+  indented code
+  block
+
+Inline x + y code.

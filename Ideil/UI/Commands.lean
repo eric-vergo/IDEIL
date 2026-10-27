@@ -61,6 +61,8 @@ inductive Command where
   | changeLanguage | setLanguage (name : String)
   /-- Round 4 W3: forget the palette's recently used commands (`State.commandMru`). -/
   | clearCommandMru
+  /-- Round 4 C2: the Markdown preview of the active Markdown tab (`RunMarkdown`). -/
+  | mdPreview | mdPreviewSide
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -92,7 +94,8 @@ def all : Array Command := #[
   openFolder, openFileDialog, openRecent, showWelcome, closeWorkspace, acceptPathPick,  -- WP4-W1
   imageFit, imageActual,  -- round 4 C3
   changeLanguage,  -- round 4 C1
-  clearCommandMru]  -- round 4 W3
+  clearCommandMru,  -- round 4 W3
+  mdPreview, mdPreviewSide]  -- round 4 C2
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -204,6 +207,8 @@ def title : Command → String
   | changeLanguage => "Change Language Mode"  -- round 4 C1
   | setLanguage n => s!"Change Language Mode: {n}"
   | clearCommandMru => "Palette: Clear Recently Used"  -- round 4 W3
+  | mdPreview => "Markdown: Open Preview"  -- round 4 C2
+  | mdPreviewSide => "Markdown: Open Preview to the Side"
 
 
 /-- Round 4 W3: the command's stable name for `~/.config/ideil/commands`: its constructor name

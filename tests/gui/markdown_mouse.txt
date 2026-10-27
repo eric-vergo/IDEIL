@@ -1,0 +1,29 @@
+# Round 4 C2 mouse-only proof (scripts/gui-smoke.sh): gui-drive.sh runs ideil-gui at 100 x 32 on a
+# copy of tests/fixtures/md/basic.md (one tab). View > Markdown: Open Preview opens the preview tab;
+# a click on its H1 row folds the heading; [Edit source] switches back to the source tab; a right
+# press on the source tab and a click on the tab menu's `Open Preview to the Side` brings the
+# preview back. Only wait/move/mouse/menu/resize/shot/quit steps. The cells are pinned by
+# LeanTests/C2Markdown.lean ("script cells").
+resize 100 32
+wait 1500
+menu View Markdown: Open Preview
+wait 600
+shot markdown_mouse_preview.png
+move 40 3
+mouse press 40 3
+mouse release 40 3
+wait 400
+shot markdown_mouse_folded.png
+mouse press 55 2
+mouse release 55 2
+wait 400
+shot markdown_mouse_source.png
+mouse press 33 1 right
+mouse release 33 1 right
+wait 400
+shot markdown_mouse_tabmenu.png
+mouse press 38 6
+mouse release 38 6
+wait 600
+shot markdown_mouse.png
+quit

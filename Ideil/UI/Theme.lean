@@ -173,6 +173,16 @@ structure Theme where
   diagnostic colours (`?` `!` / `✗`) and `dim` (`⟳`). -/
   breadcrumbFg : Style := { fg := .rgb 0xA9 0xA9 0xA9 }
   indentGuide : Style := { fg := .rgb 0x40 0x40 0x40 }
+  /-- Round 4 C2: the Markdown preview's styles (`Ideil.UI.Markdown.render`), derived from the
+  slots above (no `ThemeSlot` of their own; `Theme.ofSpec` maps them the same way): headings,
+  emphasis (italic for the terminal; the GUI ignores italic and the colour carries it), code
+  spans, links (the only underlined style), block quotes, rules and table borders. -/
+  mdHeading : Style := { token .keyword with bold := true }
+  mdEmph : Style := { token .attribute with italic := true }
+  mdCode : Style := token .string
+  mdLink : Style := { accent with underline := true }
+  mdQuote : Style := dim
+  mdRule : Style := { fg := borderLine }
 
 namespace Theme
 def dark : Theme := {}

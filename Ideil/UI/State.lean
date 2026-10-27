@@ -23,6 +23,7 @@ import Ideil.UI.Terminal
 import Ideil.UI.Config
 import Ideil.UI.Diff
 import Ideil.UI.ColorPicker
+import Ideil.UI.MarkdownState
 
 /-!
 # Editor state
@@ -125,6 +126,8 @@ inductive Cmd where
   the active one): an unmodified tab whose file changed is reloaded, a modified one gets the
   notice once. `force`: reload the active tab even when modified (Revert File). -/
   | checkDisk (all : Bool := false) (force : Bool := false)
+  /-- Round 4 C2: open `url` (http(s), mailto) in the system's browser / mail app. -/
+  | openUrl (url : String)
 deriving Repr, BEq, Inhabited
 
 inductive Mode where
@@ -395,6 +398,10 @@ structure EditorDoc where
   /-- Round 4 C1: the tab's language (`EditorDoc.withLang` at open / Save As; `Change Language
   Mode`): highlighting, engine, abbreviations, outline. -/
   lang : Ideil.Lang.Lang := .lean
+  /-- Round 4 C2: a Markdown preview tab's source file (`kind = .markdown src`). -/
+  previewOf : Option System.FilePath := none
+  /-- Round 4 C2: a Markdown preview tab's rendering (`Ideil/UI/RunMarkdown.lean`). -/
+  md : MarkdownView := {}
 deriving Inhabited
 
 structure State where
@@ -671,8 +678,8 @@ def layout (s : State) : Layout :=
   -- F-4 (QA6-401): the Color Theme tab has no engine, so no infoview: its room goes to the
   -- editor's live sample (the preference is kept; other tabs show the infoview again)
   -- F (QA6-511): a diff tab (read-only, no engine) too, so both sides get the width
-  -- WP4-W1: the Welcome tab too
-  let p := if s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind.isDiff then { s.prefs with infoview := false } else s.prefs
+  -- WP4-W1: the Welcome tab too; round 4 C2: a Markdown preview too
+  let p := if s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind.isDiff || s.cur.kind.isMarkdown then { s.prefs with infoview := false } else s.prefs
   Layout.compute p s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
     s.buf.lineCount  -- F1b (QA5-14): the gutter follows the line count
 
@@ -696,7 +703,7 @@ end State
 namespace State
 
 /-- Rows for buffer text (minus message line, status bar, tab bar and build panel). -/
-def editorRows (s : State) : Nat := (layout s).text.h
+def editorRows (s : State) : Nat := (layout s).text.h - (if s.cur.kind.isMarkdown then 1 else 0)  -- C2: toolbar row
 
 /-- Columns of the editor area, including gutter. -/
 def editorCols (s : State) : Nat := let l := layout s; l.gutter.w + l.text.w

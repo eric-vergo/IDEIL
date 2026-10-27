@@ -137,7 +137,8 @@ def table : Array Binding := #[
   { key := .ctrl 'f', mods := cs, cmd := .findInFiles, label := "Ctrl-Shift-F", gui := true },
   { key := .ctrl 'h', mods := cs, cmd := .replaceInFiles, label := "Ctrl-Shift-H", gui := true },
   -- E3: code actions (Alt-Enter above; Cmd-. arrives as Ctrl-.)
-  { key := .char '.', mods := ct, cmd := .quickFix, label := "Ctrl-.", gui := true }]
+  { key := .char '.', mods := ct, cmd := .quickFix, label := "Ctrl-.", gui := true },
+  { key := .ctrl 'v', mods := sh, cmd := .mdPreview, label := "Ctrl-Shift-V", gui := true }]  -- round 4 C2
 
 /-- Second keys after `Ctrl-K` (`Ctrl-I` is the Tab byte in a terminal). -/
 def chords : Array Binding := #[
@@ -146,7 +147,8 @@ def chords : Array Binding := #[
   { key := .ctrl 'i', cmd := .hover, label := "Ctrl-K Ctrl-I", gui := true },
   { key := .ctrl 'c', cmd := .toggleComment, label := "Ctrl-K Ctrl-C", scope := .editor },
   { key := .ctrl 'u', cmd := .toggleComment, label := "Ctrl-K Ctrl-U", scope := .editor },
-  { key := .ctrl 'f', cmd := .findInFiles, label := "Ctrl-K Ctrl-F" }]  -- WP3-U5
+  { key := .ctrl 'f', cmd := .findInFiles, label := "Ctrl-K Ctrl-F" },  -- WP3-U5
+  { key := .char 'v', cmd := .mdPreviewSide, label := "Ctrl-K V" }]  -- round 4 C2
 
 def _root_.Ideil.UI.Scope.allows : Scope → Focus → Bool
   | .any, _ => true
