@@ -1,5 +1,6 @@
 import Ideil.Core.Buffer
 import Ideil.Lang.Lex
+import Ideil.Lang.Scan
 import Ideil.Edit.Brackets
 
 /-!
@@ -60,7 +61,8 @@ def SemLines.forLine (t : SemLines) (n line : Nat) (cur : String) : Array Lex.Se
   | none => #[]
 
 structure HighlightCache where
-  lex : Lex.LexCache := {}
+  /-- Round 4 C1: per-language scanner states (`Ideil.Lang.Scan.Cache`; was `Lex.LexCache`). -/
+  lex : Scan.Cache := {}
   /-- Lines `[0, valid)` have exact end states (`lex.starts[0..valid]` are exact). -/
   valid : Nat := 0
   /-- Convergence is allowed only at a line `≥ dirtyEnd` (the stored chain is consistent
@@ -80,6 +82,9 @@ structure HighlightCache where
   bracketKey : Option (Nat × Pos) := none
   /-- Lines lexed by the last `ensure` (tests, profiling). -/
   lastLexed : Nat := 0
+  /-- Round 4 C1: the language `lex` was scanned with (`State.prepareFrame` resets the cache
+  when the document's language changes). -/
+  lang : Lang := .lean
 deriving Inhabited
 
 namespace HighlightCache
@@ -98,7 +103,7 @@ def invalidateFrom (c : HighlightCache) (new : Array String) : HighlightCache :=
   while k < m - a && old[on - 1 - k]! == new[nn - 1 - k]! do k := k + 1
   let lex := if c.lex.starts.size != on + 1 then
       -- a cache that never described `old` (should not happen): start over
-      ({ starts := #[.normal] } : Lex.LexCache).insertLines 0 nn
+      ({ starts := #[Scan.initState c.lang] } : Scan.Cache).insertLines 0 nn
     else if nn > on then c.lex.insertLines a (nn - on)
     else if nn < on then c.lex.deleteLines a (on - nn)
     else c.lex
@@ -124,7 +129,7 @@ def ensure (c : HighlightCache) (lines : Array String) (upTo : Nat) : HighlightC
   let mut dirtyEnd := c.dirtyEnd
   let mut count := 0
   while i < n do
-    let e := (Lex.scanLine starts[i]! lines[i]!).2
+    let e := (Scan.scanLine c.lang starts[i]! lines[i]!).2
     count := count + 1
     let same := starts[i+1]! == e
     starts := starts.set! (i+1) e
@@ -139,8 +144,20 @@ def ensure (c : HighlightCache) (lines : Array String) (upTo : Nat) : HighlightC
   if i ≥ n then valid := n; dirtyEnd := 0
   return { c with lex := { starts }, valid, dirtyEnd, lastLexed := count }
 
-/-- Start state of line `l` (exact for `l ≤ valid`). -/
-def startOf (c : HighlightCache) (l : Nat) : Lex.State := c.lex.starts.getD l .normal
+/-- Round 4 C1: a fresh cache for `lang`. -/
+def forLang (lang : Lang) : HighlightCache := { lang, lex := { starts := #[Scan.initState lang] } }
+
+/-- Scanner state at the start of line `l` (exact for `l ≤ valid`). -/
+def startState (c : HighlightCache) (l : Nat) : Scan.LineState :=
+  c.lex.starts.getD l (Scan.initState c.lang)
+
+/-- The Lean lexer state at the start of line `l` (`Brackets.matchAt`; a fenced `lean` block's
+inner state in Markdown; `.normal` elsewhere). -/
+def startOfLean (c : HighlightCache) (l : Nat) : Lex.State :=
+  (c.startState l).leanState?.getD .normal
+
+/-- Start state of line `l` as a Lean lexer state (kept for the P3 callers: `startOfLean`). -/
+def startOf (c : HighlightCache) (l : Nat) : Lex.State := c.startOfLean l
 
 /-- Spans of buffer line `l` for drawing, when the frame data is current. -/
 def spansFor? (c : HighlightCache) (l : Nat) : Option (Array Lex.Span) :=

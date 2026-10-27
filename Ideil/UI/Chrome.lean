@@ -212,9 +212,9 @@ def statusLeft (s : State) : String :=
   s!"{br}⊗ {e} ⚠ {w}"
 
 /-- The right items in drop order (the first is dropped first): `Spaces: 2`, `UTF-8`, the line
-ending, `{} lean4`. -/
+ending, `{} <language>` (round 4 C1: `{} Lean 4`, `{} Markdown`, …). -/
 def statusRightParts (s : State) : Array String :=
-  #["Spaces: 2", "UTF-8", if s.doc.crlf then "CRLF" else "LF", "{} lean4"]
+  #["Spaces: 2", "UTF-8", if s.doc.crlf then "CRLF" else "LF", "{} " ++ s.cur.lang.name]
 
 /-- The right items that are kept when `room` cells are free: whole items are dropped in
 order until the rest fits. -/

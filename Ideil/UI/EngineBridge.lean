@@ -489,8 +489,10 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     supervisedFailed := ← IO.mkRef none }
   return { cfg, sh, loc := ← IO.mkRef { path, kind := cfg.kind } }
 
-/-- A tab without an engine: read-only (go-to-definition targets) or unreadable. -/
-def noEngineFor (s : State) : Bool := s.readOnly || s.doc.loadError.isSome
+/-- A tab without an engine: read-only (go-to-definition targets), unreadable, or (round 4 C1)
+a language without one (Markdown, TOML, …: the tab stays editable). -/
+def noEngineFor (s : State) : Bool :=
+  s.readOnly || s.doc.loadError.isSome || !s.cur.lang.hasEngine
 
 /-- E4b: once the supervised engine failed to start, tabs asking for it use the embedded one. -/
 def effKind (br : Bridge) (k : EngineKind) : IO EngineKind := do
@@ -954,13 +956,16 @@ def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdat
       loc := { loc with navSeen := r.id }
       br.loc.set loc
       if !r.auto then
-        nav := #[{ path := some loc.path, message := some "No engine for this file (read-only)",
+        let what := if !s.cur.lang.hasEngine then s!"({s.cur.lang.name})" else "(read-only)"  -- C1
+        nav := #[{ path := some loc.path, message := some s!"No engine for this file {what}",
                    symbols := if r.kind == .symbols then some (r.id, #[]) else none,
                    codeActions := if r.kind.tag == 7 then some (r.id, #[]) else none }]  -- E3
   if loc.noEngineShown then return nav
   br.loc.set { loc with noEngineShown := true }
-  let why := if s.readOnly then "read-only" else "unreadable"
-  return #[{ path := some loc.path, engineLabel := some s!"engine: - ({why})",
+  let why := if !s.cur.lang.hasEngine then s!"{s.cur.lang.name}"  -- round 4 C1
+    else if s.readOnly then "read-only" else "unreadable"
+  let label := if !s.cur.lang.hasEngine then "engine: -" else s!"engine: - ({why})"
+  return #[{ path := some loc.path, engineLabel := some label,
              kernelLabel := some "kernel: -", checkLabel := some "check: -", diagnostics := some #[],
              goalsText := some #[s!"({why} file; no engine)"],
              goals := some ({ note? := some s!"({why} file; no engine)" }, s.buf.cur) }] ++ nav

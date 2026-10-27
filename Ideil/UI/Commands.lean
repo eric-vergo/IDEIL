@@ -52,6 +52,9 @@ inductive Command where
   | revertFile
   /-- Round 4 C3: an image tab's zoom: fit to the area, 1:1. -/
   | imageFit | imageActual
+  /-- Round 4 C1: the language pick (`RunLang`); `setLanguage n` is its accept (the language's
+  `Lang.name`; not in the palette). -/
+  | changeLanguage | setLanguage (name : String)
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -80,7 +83,8 @@ def all : Array Command := #[
   openThemeEditor, resetTheme,  -- WP3-U10b
   quickFix,  -- E3
   revertFile,  -- F (QA6-502)
-  imageFit, imageActual]  -- round 4 C3
+  imageFit, imageActual,  -- round 4 C3
+  changeLanguage]  -- round 4 C1
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -177,6 +181,8 @@ def title : Command → String
   | revertFile => "File: Revert File"  -- F (QA6-502)
   | imageFit => "Image: Fit to Window"  -- round 4 C3
   | imageActual => "Image: Actual Size"
+  | changeLanguage => "Change Language Mode"  -- round 4 C1
+  | setLanguage n => s!"Change Language Mode: {n}"
 
 
 /-- The message of a command that has no implementation yet (later packages add them). -/

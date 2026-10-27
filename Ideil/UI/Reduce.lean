@@ -400,7 +400,7 @@ def setAbbrev (s : State) (p : Option Ideil.Edit.Abbrev.Pending) : State :=
 /-- A key with no pending abbreviation: handled normally; a typed `\` then starts one. -/
 def abbrevFresh (s : State) (k : Key) : State × Array Cmd :=
   let (s', cs) := s.plainKey k
-  if !(s.abbrevEnabled && Ideil.Edit.Abbrev.startsPending k) then (s', cs) else
+  if !(s.abbrevOn && Ideil.Edit.Abbrev.startsPending k) then (s', cs) else
   let c := s'.buf.cur
   if c.col > 0 && (s'.buf.getLine c.line).toList[c.col - 1]? == some '\\' then
     (s'.setAbbrev (some (Ideil.Edit.Abbrev.Pending.begin ⟨c.line, c.col - 1⟩)), cs)
@@ -437,7 +437,7 @@ selection, then the build panel, then the message. -/
 def normalKey (s : State) (k : Key) : State × Array Cmd :=
   match s.cur.abbrev? with
   | some p =>
-    if s.abbrevEnabled && s.selection?.isNone && p.valid s.buf then s.abbrevPending p k
+    if s.abbrevOn && s.selection?.isNone && p.valid s.buf then s.abbrevPending p k
     else (s.setAbbrev none).abbrevFresh k
   | none => s.abbrevFresh k
 
@@ -445,7 +445,7 @@ def normalKey (s : State) (k : Key) : State × Array Cmd :=
 so moving away and back does not revive it). -/
 def dropStaleAbbrev (s : State) : State :=
   match s.cur.abbrev? with
-  | some p => if s.abbrevEnabled && s.selection?.isNone && p.valid s.buf then s else s.setAbbrev none
+  | some p => if s.abbrevOn && s.selection?.isNone && p.valid s.buf then s else s.setAbbrev none
   | none => s
 
 -- P2 end
@@ -605,8 +605,13 @@ def markSaved (s : State) (doc : Document) : State :=
         if ps.contains rel then s else { s with scan := some (ps.push rel) }
       else s
     | none => s
-  { (s.setDoc doc).setOverwriteArmed false with
+  let s := { (s.setDoc doc).setOverwriteArmed false with
     message := s!"Saved {doc.displayName} ({n} line{if n == 1 then "" else "s"})" }
+  -- Round 4 C1: saving lakefile / manifest / toolchain changes the engine's search path
+  if Ideil.Lang.Lang.isProjectConfig doc.path && !s.projectConfigNoticed then
+    { s with projectConfigNoticed := true,
+             message := s!"project config changed: Restart Engine ({s.shellKey "Ctrl-R"}) to reload the search path" }
+  else s
 
 def changedOnDiskMessage (s : State := {}) : String :=
   s!"File changed on disk since it was opened. {s.shellKey "Ctrl-S"} again overwrites it; {s.shellKey "Ctrl-Q"}, then reopen, reloads"
