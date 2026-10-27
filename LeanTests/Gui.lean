@@ -20,6 +20,7 @@ import LeanTests.C1Lang
 import LeanTests.W3Mru
 import LeanTests.C2Markdown
 import LeanTests.C4Split
+import LeanTests.W2Session
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -52,6 +53,7 @@ def main : IO UInt32 := do
   Ideil.Project.Config.disabled.set true  -- WP3-U9: never the user's ~/.config/ideil/config
   Ideil.Project.Tree.recentDisabled.set true  -- F (QA6-506): nor its recent list
   Ideil.Project.ThemeFile.disabled.set true  -- F (QA6-506): nor its theme.conf
+  Ideil.Project.Session.disabled.set true  -- round 4 W2: nor its sessions/
   let red : Style := { fg := Color.red }
   -- 1. runs of equal style are merged; eol fills the rest of the row
   let scr := ((Screen.blank 10 2).putStr 0 0 "abc" red).putStr 0 3 "de"
@@ -363,6 +365,8 @@ def main : IO UInt32 := do
   C2Markdown.run (fun n ok d => check r n ok d)
   -- round 4 C4: the split editor (LeanTests/C4Split.lean)
   C4Split.run (fun n ok d => check r n ok d)
+  -- round 4 W2: session restore per project (LeanTests/W2Session.lean)
+  W2Session.run (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

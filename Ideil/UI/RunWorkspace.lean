@@ -1,4 +1,5 @@
 import Ideil.UI.Welcome
+import Ideil.UI.Session
 
 /-!
 # Open Folder / Open File / Open Recent and the workspace switch (WP4-W1)
@@ -62,6 +63,9 @@ def gitReset (s : State) : State :=
 /-- The runtime workspace switch (module doc). -/
 def setWorkspace (root : System.FilePath) (s : State) : State × Array Cmd := Id.run do
   let root := FileTree.normPath root
+  -- round 4 W2: the old root's session is saved before the switch
+  let (s, saveOld) := s.sessionKick (quitting := true)
+  let s := { s with sessionSaved := none, sessionPending? := none, sessionRestored? := none, sessionScrolls := #[] }
   -- round 4 C4: the other editor group's tabs follow the rule too
   let s := { s with other? := s.other?.map fun (g : EditorGroup) => { g with docs := g.docs.map fun (d : EditorDoc) => d.underRoot root (s.absPath d.doc.path) } }
   let mut docs := #[]
@@ -81,8 +85,9 @@ def setWorkspace (root : System.FilePath) (s : State) : State × Array Cmd := Id
                     prefs := { s.prefs with sidebar := true },
                     message := s!"Workspace: {name}{extra}" }
   let s := s.gitReset.refreshWelcome
-  -- W2 hook: `.io (.loadSession root)` goes here (session restore per project)
-  return (s.ensureVisible, #[.io (.recordProject root), .docSwitched, .redraw])
+  -- round 4 W2: the new root's session (`AppMsg.sessionLoaded` → `sessionLoadedMsg`)
+  let load : Array Cmd := if s.sessionOn then #[.io (.loadSession root)] else #[]
+  return (s.ensureVisible, saveOld ++ #[.io (.recordProject root), .docSwitched, .redraw] ++ load)
 
 /-- `File: Close Folder`: no workspace root; the tabs keep their state; the Welcome tab opens. -/
 def closeWorkspace (s : State) : State × Array Cmd :=
@@ -91,9 +96,12 @@ def closeWorkspace (s : State) : State × Array Cmd :=
     ({ s with message := "No folder is open" }, c)
   else
   let name := s.tree.root.fileName.getD s.tree.root.toString
+  -- round 4 W2: Close Folder saves the session first
+  let (s, saveFirst) := s.sessionKick (quitting := true)
+  let s := { s with sessionSaved := none, sessionPending? := none, sessionRestored? := none, sessionScrolls := #[] }
   let s := { s with tree := { cwd := s.tree.cwd }, scan := none, scanPending := false, scanTruncated := false }
   let (s, c) := s.gitReset.openWelcome
-  ({ s with message := s!"Closed folder {name}" }, c.push .redraw)
+  ({ s with message := s!"Closed folder {name}" }, saveFirst ++ c.push .redraw)
 
 /-- Ask the shell for the native Open Folder dialog. -/
 def openFolderPick (s : State) : State × Array Cmd := (s, #[.io (.pickPath .folder s.pickStartDir)])
@@ -290,6 +298,7 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .showWelcome => some s.openWelcome
   | .closeWorkspace => some s.closeWorkspace
   | .acceptPathPick => some s.acceptTypedPath
+  | .restoreSession => some s.restoreSession  -- round 4 W2
   | _ => none
 
 end RunWorkspace

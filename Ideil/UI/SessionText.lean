@@ -1,0 +1,127 @@
+/-!
+# Session file text (round 4 W2)
+
+A project's session (`~/.config/ideil/sessions/<hash of the root>`, read and written by
+`Ideil/Project/Session.lean`): the open tabs with their cursors and scroll, the active tab, and
+the layout (sidebar / infoview on-off and widths, panel rows / visibility / tab). The grammar is
+`UIConfig`'s: one `key = value` per line (the value is everything after the first `=`, trimmed),
+`#` comments and unknown keys skipped; a tab is `tab = <path>\t<line>\t<col>\t<scroll>`. A file
+of another `version`, or without a `root`, reads as nothing.
+
+```
+version = 1
+root = /Users/me/proj
+active = 1
+sidebar = on
+sidebarWidth = 31
+tab = /Users/me/proj/A.lean	0	0	0
+tab = /Users/me/proj/B.lean	2	4	0
+```
+
+The types live here, below `AppJob` / `AppMsg`; the reducer side (`Session.ofState`,
+`State.applySession`, `State.sessionKick`) is `Ideil/UI/Session.lean`.
+-/
+
+namespace Ideil.UI
+
+structure SessionTab where
+  path : String
+  line : Nat := 0
+  col : Nat := 0
+  scrollLine : Nat := 0
+deriving Repr, BEq, Inhabited
+
+structure Session where
+  version : Nat := 1
+  root : String
+  tabs : Array SessionTab := #[]
+  /-- Index into `tabs`. -/
+  active : Nat := 0
+  sidebar : Option Bool := none
+  infoview : Option Bool := none
+  sidebarWidth : Option Nat := none
+  infoWidth : Option Nat := none
+  /-- `none`: the panel's own rule (`auto` in the file). -/
+  panelRows : Option Nat := none
+  panelVisible : Bool := false
+  /-- `PanelTab` name (`build`, `problems`, …); `""`: unchanged. -/
+  panelTab : String := ""
+  /-- Reserved for the split editor (round 4); kept as read. -/
+  splitWidth : Nat := 0
+deriving Repr, BEq, Inhabited
+
+namespace Session
+
+private def boolStr : Bool → String | true => "on" | false => "off"
+
+private def parseBool? : String → Option Bool
+  | "on" | "true" | "1" => some true
+  | "off" | "false" | "0" => some false
+  | _ => none
+
+def tabLine (t : SessionTab) : String := s!"tab = {t.path}\t{t.line}\t{t.col}\t{t.scrollLine}"
+
+def toLines (s : Session) : Array String :=
+  #[s!"version = {s.version}", s!"root = {s.root}", s!"active = {s.active}"] ++
+  (s.sidebar.map fun b => #[s!"sidebar = {boolStr b}"]).getD #[] ++
+  (s.infoview.map fun b => #[s!"infoview = {boolStr b}"]).getD #[] ++
+  (s.sidebarWidth.map fun n => #[s!"sidebarWidth = {n}"]).getD #[] ++
+  (s.infoWidth.map fun n => #[s!"infoWidth = {n}"]).getD #[] ++
+  #[s!"panelRows = {(s.panelRows.map toString).getD "auto"}", s!"panelVisible = {boolStr s.panelVisible}"] ++
+  (if s.panelTab.isEmpty then #[] else #[s!"panelTab = {s.panelTab}"]) ++
+  (if s.splitWidth == 0 then #[] else #[s!"splitWidth = {s.splitWidth}"]) ++
+  s.tabs.map tabLine
+
+def toText (s : Session) : String := "\n".intercalate s.toLines.toList ++ "\n"
+
+/-- `key = value` split at the first `=` (paths may contain `=`). -/
+def splitKV (l : String) : Option (String × String) :=
+  match l.splitOn "=" with
+  | k :: rest@(_ :: _) => some (k.trimAscii.toString, ("=".intercalate rest).trimAscii.toString)
+  | _ => none
+
+/-- `<path>\t<line>\t<col>\t<scroll>` (missing or bad numbers: 0). -/
+def parseTab? (v : String) : Option SessionTab :=
+  match v.splitOn "\t" with
+  | [] => none
+  | p :: ns =>
+    let p := p.trimAscii.toString
+    if p.isEmpty then none else
+    let n (i : Nat) : Nat := ((ns[i]?).bind (·.trimAscii.toString.toNat?)).getD 0
+    some { path := p, line := n 0, col := n 1, scrollLine := n 2 }
+
+/-- The lines of a session file; `none` without a `root` or with another `version`. -/
+def ofLines (ls : Array String) : Option Session :=
+  let s := ls.foldl (init := ({ root := "", version := 0 } : Session)) fun s l =>
+    let l := l.trimAscii.toString
+    if l.isEmpty || l.startsWith "#" then s else
+    match splitKV l with
+    | none => s
+    | some (k, v) =>
+      match k with
+      | "version" => (v.toNat?.map fun n => { s with version := n }).getD s
+      | "root" => { s with root := v }
+      | "active" => (v.toNat?.map fun n => { s with active := n }).getD s
+      | "sidebar" => { s with sidebar := (parseBool? v).orElse fun _ => s.sidebar }
+      | "infoview" => { s with infoview := (parseBool? v).orElse fun _ => s.infoview }
+      | "sidebarWidth" => (v.toNat?.map fun n => { s with sidebarWidth := some n }).getD s
+      | "infoWidth" => (v.toNat?.map fun n => { s with infoWidth := some n }).getD s
+      | "panelRows" =>
+        if v == "auto" then { s with panelRows := none }
+        else (v.toNat?.map fun n => { s with panelRows := some n }).getD s
+      | "panelVisible" => { s with panelVisible := (parseBool? v).getD s.panelVisible }
+      | "panelTab" => { s with panelTab := v }
+      | "splitWidth" => (v.toNat?.map fun n => { s with splitWidth := n }).getD s
+      | "tab" =>
+        match parseTab? v with
+        | some t => { s with tabs := s.tabs.push t }
+        | none => s
+      | _ => s
+  if s.version != 1 || s.root.isEmpty then none
+  else some { s with active := if s.tabs.isEmpty then 0 else min s.active (s.tabs.size - 1) }
+
+def ofText (t : String) : Option Session := ofLines (t.splitOn "\n").toArray
+
+end Session
+
+end Ideil.UI

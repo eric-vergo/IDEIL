@@ -66,7 +66,8 @@ def menus : Array (String × Array MenuEntry) := #[
     c "Welcome" .showWelcome,  -- WP4-W1
     c "Split Editor Right" .splitEditor,  -- round 4 C4
     c "Join Editors" .joinEditors,
-    c "Focus Other Editor Group" .focusOtherGroup]),
+    c "Focus Other Editor Group" .focusOtherGroup,
+    c "Reopen Session Tabs" .restoreSession]),  -- round 4 W2
   ("Go", #[c "Go to Definition" .gotoDefinition, c "Back" .back, c "Forward" .forward, sep,
     c "Go to File…" .quickOpen, c "Go to Line…" .gotoLine, c "Go to Symbol…" .outline, sep,
     c "Next Problem" .nextDiag, c "Previous Problem" .prevDiag, sep,
