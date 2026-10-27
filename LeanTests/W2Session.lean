@@ -69,15 +69,15 @@ def run (check : Check) : IO Unit := do
       some { root := "/r", tabs := #[{ path := "/r/A.lean" }] }) ""
   check "W2 Session.ofText: another version or no root is none"
     ((Session.ofText "version = 2\nroot = /r\n").isNone && (Session.ofText "version = 1\n").isNone) ""
-  -- 2. ofState: text tabs with a path only; a dirty one by path; untitled/diff/theme/welcome/image out
+  -- 2. ofState: text tabs with a path only; a dirty one by path; untitled/diff/theme/welcome/image/markdown preview out
   let base := gui "/w/proj" #[]
   let dirtyB := { tdoc "/w/proj/B.lean" with doc := { path := "/w/proj/B.lean", dirty := true } }
   let docs : Array EditorDoc := #[tdoc "/w/proj/A.lean", { tdoc "untitled-1.lean" with untitled := true },
     { tdoc "/w/proj/A.lean ↔ HEAD" with kind := .diff default }, { tdoc "Color Theme" with kind := .themeEditor },
-    Welcome.doc base, { tdoc "/w/proj/i.png" with kind := .image default },
+    Welcome.doc base, { tdoc "/w/proj/i.png" with kind := .image default }, { tdoc "/w/proj/R.md" with kind := .markdown "/w/proj/R.md" },
     { tdoc "/w/proj/gone.lean" with doc := { path := "/w/proj/gone.lean", loadError := some "x" } },
     { dirtyB with buf := dirtyB.buf.setCursor ⟨2, 1⟩ }]
-  let st := { base with docs, active := 7 }
+  let st := { base with docs, active := 8 }
   let o := Session.ofState st
   check "W2 ofState: the A and the dirty B tab only (active B, its cursor)"
     ((o.map (·.tabs.map (·.path))) == some #["/w/proj/A.lean", "/w/proj/B.lean"] &&

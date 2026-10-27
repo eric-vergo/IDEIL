@@ -59,5 +59,5 @@
 9. Scripts: run 1 *shows* the infoview (the engine is off, so it starts hidden) rather than hiding
    it; the restored run shows it on. The path prompt (no dialogs) does not set a root for a file
    accepted with no folder open (only the native dialog answer goes through the shell).
-10. The Markdown preview kind (C2) is not in the `ofState` filter test because it is not merged
-   yet; `Session.ofState` keeps only `kind == .text`, so it is excluded anyway.
+10. The Markdown preview kind (C2, merged before acceptance) is in the `ofState` filter test;
+   `Session.ofState` keeps only `kind == .text`, so it is never saved.

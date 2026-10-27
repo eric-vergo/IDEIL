@@ -61,6 +61,8 @@ inductive Command where
   | changeLanguage | setLanguage (name : String)
   /-- Round 4 W3: forget the palette's recently used commands (`State.commandMru`). -/
   | clearCommandMru
+  /-- Round 4 C2: the Markdown preview of the active Markdown tab (`RunMarkdown`). -/
+  | mdPreview | mdPreviewSide
   /-- Round 4 W2: reopen the tabs of the current folder's session (`RunSession`). -/
   | restoreSession
 deriving Repr, BEq, Inhabited
@@ -95,6 +97,7 @@ def all : Array Command := #[
   imageFit, imageActual,  -- round 4 C3
   changeLanguage,  -- round 4 C1
   clearCommandMru,  -- round 4 W3
+  mdPreview, mdPreviewSide,  -- round 4 C2
   restoreSession]  -- round 4 W2
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
@@ -207,6 +210,8 @@ def title : Command → String
   | changeLanguage => "Change Language Mode"  -- round 4 C1
   | setLanguage n => s!"Change Language Mode: {n}"
   | clearCommandMru => "Palette: Clear Recently Used"  -- round 4 W3
+  | mdPreview => "Markdown: Open Preview"  -- round 4 C2
+  | mdPreviewSide => "Markdown: Open Preview to the Side"
   | restoreSession => "View: Reopen Session Tabs"  -- round 4 W2
 
 

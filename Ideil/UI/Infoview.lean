@@ -155,6 +155,8 @@ inductive Toggle where
   /-- WP3-U8 (`prefs.chrome.infoButtons`): the title's `⌖` (pin) and `‖` (pause) buttons
   (`titleButtonAt`) and the bottom `[ Restart File ]` row. -/
   | pin | pause | restart
+  /-- Round 4 C2: a Markdown preview heading (block index `i`; `Ideil.UI.Markdown.render`). -/
+  | mdHeading (i : Nat)
 deriving BEq, Repr, Inhabited
 
 structure InfoviewState where
@@ -467,13 +469,18 @@ structure Built where
   /-- E2b: hoverable spans per row, `[c0, c1)` cell columns. -/
   spans : Array (Array (Nat × Nat × SpanRef)) := #[]
 
-def buildAll (st : InfoviewState) (th : Theme) (width : Nat) : Built :=
-  (lines st th).foldl (init := {}) fun b l =>
+/-- Round 4 C2: the rows of logical lines `ls` wrapped at `width` (the body of `buildAll`;
+the Markdown preview and the hover box lay out `Markdown.render`'s lines with it). -/
+def layoutLines (ls : Array Line) (width : Nat) : Built :=
+  ls.foldl (init := {}) fun b l =>
     let (rows, sps) := wrapLineCellsSpans l width
     { rows := b.rows ++ rows
       toggles := b.toggles ++ (Array.range rows.size).map (fun j => if j == 0 then l.toggle else none)
       targets := b.targets ++ Array.replicate rows.size l.target
       spans := b.spans ++ sps }
+
+def buildAll (st : InfoviewState) (th : Theme) (width : Nat) : Built :=
+  layoutLines (lines st th) width
 
 /-- The outputs of the builder: rows, the toggle of each row (first row of its line) and the
 jump target of each row (every row of its line, U11). -/

@@ -80,6 +80,15 @@ def probeImage (path : System.FilePath) : IO (Option ImageInfo × Nat) := do
     return ((Image.probe? head).map fun (w, h, format) => { w, h, format, bytes := size }, size)
   catch _ => return (none, 0)
 
+/-- Round 4 C2: open `url` with the system's handler (`/usr/bin/open` on macOS, `xdg-open`
+elsewhere) through `Ideil.Rt.IO`; the child is reaped by a task. -/
+def openUrl (url : String) : IO Unit := do
+  try
+    let cmd := if System.Platform.isOSX then "/usr/bin/open" else "xdg-open"
+    let c ← Ideil.Rt.IO.spawn { cmd, args := #[url], stdout := .null, stderr := .null }
+    discard <| IO.asTask (do discard <| c.wait)
+  catch _ => pure ()
+
 /-- Message shown on open: load error, leftover recovery copy, then `extra`. -/
 def openMessage (doc : Document) (extra : String) : IO String := do
   let mut parts : Array String := #[]
@@ -419,6 +428,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     if sh.st.title != before then pf.setTitle sh.st.title
   | .docSwitched => hooks.onDocSwitched sh.st
   | .checkDisk all force => sh ← checkDisk hooks sh all force
+  | .openUrl url => openUrl url  -- round 4 C2: a Markdown preview's http(s)/mailto link
   | .quit => sh := { sh with quit := true }
   | .redraw => sh := { sh with prev := none }
   | .docChanged => sh := { sh with changed := true }
@@ -612,6 +622,8 @@ def applyEvents (hooks : Hooks) (pf : Platform) (sh : Shell) (evs : Array Event)
     | .resize .. => sh := { sh with prev := none, needFrame := true }
     | _ => sh := { sh with needFrame := true }
     let (st, cmds) := update sh.st e
+    -- round 4 C2: a Markdown preview re-renders on the tick its debounce ends
+    if e matches .tick _ && sh.st.docs.any (·.md.dueAt.isSome) then sh := { sh with needFrame := true }
     sh ← runCmds hooks pf { sh with st } cmds
     if sh.quit then break
     -- F (QA6-502): the window came back to the front: every tab is compared with the disk

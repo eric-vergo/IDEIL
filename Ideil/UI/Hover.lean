@@ -1,6 +1,7 @@
 import Ideil.Core.Buffer
 import Ideil.UI.Layout
 import Ideil.UI.Infoview
+import Ideil.UI.Markdown
 
 /-!
 # Hover peek (WP2-P7)
@@ -36,6 +37,9 @@ structure HoverState where
   /-- E2b: a goal-term hover hangs from infoview row `r` (`render` indexing), cell column `c`
   of the pane, instead of `anchor`. -/
   infoAt? : Option (Nat × Nat) := none
+  /-- Round 4 C2: the docstring (Markdown) the rows below `sigRows` were rendered from;
+  `View.drawHover` styles them with `Markdown.render`. -/
+  doc : String := ""
 deriving Repr, BEq, Inhabited
 
 namespace Hover
@@ -75,7 +79,9 @@ def layoutLines (h : UIHover) (w : Nat := maxCols - 2) : Array String × Nat :=
     (t.splitOn "\n").toArray.foldl (init := #[]) fun acc l =>
       acc ++ (if l.isEmpty then #[""] else wrapLine w l)
   let sig := if h.signature.trimAscii.isEmpty then #[] else wrap h.signature.trimAscii.toString
-  let doc := if h.doc.trimAscii.isEmpty then #[] else wrap (unescapeMd h.doc.trimAscii.toString)
+  -- round 4 C2: the docstring as rendered Markdown (code spans without backticks, `**`/`*`
+  -- dropped, bullets, blank rows between blocks); the tokenizer drops backslash escapes
+  let doc := if h.doc.trimAscii.isEmpty then #[] else Markdown.renderPlain h.doc.trimAscii.toString w
   let all := sig ++ doc
   if all.size ≤ maxRows then (all, sig.size) else
   let cut := all.extract 0 maxRows
@@ -87,7 +93,7 @@ def layoutLines (h : UIHover) (w : Nat := maxCols - 2) : Array String × Nat :=
 wrap so the box fits in it instead of being cut at its edge. -/
 def ofAnswer (h : UIHover) (anchor : Pos) (byMouse : Bool := false) (paneW : Nat := maxCols) : HoverState :=
   let (lines, sigRows) := layoutLines h (min maxCols paneW - 2)
-  { lines, sigRows, anchor, byMouse }
+  { lines, sigRows, anchor, byMouse, doc := h.doc.trimAscii.toString }
 
 /-- Where a `w × h` box anchored at screen cell (`ax`, `ay`) goes inside the text area `t`:
 below the anchor's row when it fits there, else above it when that has more room, else below

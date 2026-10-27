@@ -62,6 +62,7 @@ def menus : Array (String × Array MenuEntry) := #[
     c "Zoom In" .zoomIn, c "Zoom Out" .zoomOut, c "Reset Zoom" .zoomReset, sep,
     c "Color Theme Editor" .openThemeEditor,  -- WP3-U10b
     c "Change Language Mode…" .changeLanguage,  -- round 4 C1
+    c "Markdown: Open Preview" .mdPreview, c "Open Preview to the Side" .mdPreviewSide,  -- round 4 C2
     c "Welcome" .showWelcome,  -- WP4-W1
     c "Reopen Session Tabs" .restoreSession]),  -- round 4 W2
   ("Go", #[c "Go to Definition" .gotoDefinition, c "Back" .back, c "Forward" .forward, sep,

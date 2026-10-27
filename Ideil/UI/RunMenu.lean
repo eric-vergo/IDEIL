@@ -72,7 +72,7 @@ def textMenu (s : State) (p : Option Pos) (col row : Nat) (r : Region) : State :
   let ident := match p with | some p => s.identAt p | none => false
   -- F-1 (QA6-113): a read-only tab has no engine, so no identifier commands
   s.showMenu (ContextMenu.forText s.selection?.isSome (ident && !s.readOnly) s.isGui (!s.readOnly)
-    (quickFix := s.hasCodeActions)) col row r  -- E3
+    (quickFix := s.hasCodeActions) (markdown := s.cur.lang == .markdown && !s.cur.kind.isMarkdown)) col row r  -- E3; C2
 
 /-- A right press (or Shift-F10) at screen cell (col, row): the menu for the region there.
 Nothing opens where there is nothing to offer (the status bar, the message line, borders). -/
@@ -100,7 +100,8 @@ def openContextMenu (s : State) (col row : Nat) : State :=
   | some .tabBar =>
     match s.tabAt l.tabBar.x col with
     | some (i, _) =>
-      let items := ContextMenu.forTab i (i == s.active) s.isGui !((s.docs[i]?.map (·.readOnly)).getD false)
+      let items := ContextMenu.forTab i (i == s.active) s.isGui (!((s.docs[i]?.map (·.readOnly)).getD false))
+        (markdown := (s.docs[i]?.map fun d => d.lang == .markdown && !d.kind.isMarkdown).getD false)  -- round 4 C2
       -- WP3-U7: a diff tab's menu is Close only
       let items := if (s.docs[i]?.map (·.kind.isDiff)).getD false then items.extract 0 1 else items
       s.showMenu items col row .tabBar
@@ -200,6 +201,10 @@ def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (
       | .build | .terminal => (s, #[])
     ({ s' with focus := .editor }, cs)
   | .panelClear => s.hidePanel
+  | .previewTab i side =>  -- round 4 C2
+    let (s1, c1) := s.switchTab i
+    let (s2, c2) := run (if side then .mdPreviewSide else .mdPreview) s1
+    (s2, c1 ++ c2)
   | .dismiss => (s, #[])  -- WP4-P1
   | .openFolder p => s.setWorkspace p  -- WP4-W1: the tree's Open as Workspace
   | .forgetMru k => s.forgetMruReopen k  -- round 4 W3

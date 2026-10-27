@@ -1250,7 +1250,7 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
   check r "hover kept inside the text area" (Hover.place t 70 3 30 5 == ⟨46, 4, 30, 5⟩)
   let (lines, sig) := Hover.layoutLines { signature := "double (n : Nat) : Nat", doc := "Doubles a number." }
   check r "hover lines" (lines == #["double (n : Nat) : Nat", "Doubles a number."] && sig == 1)
-  let (lines2, _) := Hover.layoutLines { signature := "x", doc := "\n".intercalate ((List.range 20).map toString) }
+  let (lines2, _) := Hover.layoutLines { signature := "x", doc := "\n\n".intercalate ((List.range 20).map toString) }  -- C2: Markdown paragraphs
   check r "hover at most 8 rows" (lines2.size == 8 && lines2[7]!.endsWith "…")
   let (h1, _) := feed sd [.fn 4]
   let (h2, _) := answer h1 { hover := some (h1.navReqId, some { signature := "a : Nat", doc := "" }) }

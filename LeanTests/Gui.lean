@@ -18,6 +18,7 @@ import LeanTests.W1Welcome
 import LeanTests.C3Image
 import LeanTests.C1Lang
 import LeanTests.W3Mru
+import LeanTests.C2Markdown
 import LeanTests.W2Session
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
@@ -359,6 +360,8 @@ def main : IO UInt32 := do
   C1Lang.run (fun n ok d => check r n ok d)
   -- round 4 W3: recently used commands in the palette (LeanTests/W3Mru.lean)
   W3Mru.run (fun n ok d => check r n ok d)
+  -- round 4 C2: the Markdown preview and hover markdown (LeanTests/C2Markdown.lean)
+  C2Markdown.run (fun n ok d => check r n ok d)
   -- round 4 W2: session restore per project (LeanTests/W2Session.lean)
   W2Session.run (fun n ok d => check r n ok d)
   let res ← r.get
