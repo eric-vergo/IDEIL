@@ -60,6 +60,7 @@ def shapeAt (s : State) (col row : Nat) : CursorShape :=
   | none =>
   if ThemeEditor.clickable s col row then .pointingHand else  -- WP3-U10b
   if Welcome.clickable s col row then .pointingHand else  -- WP4-W1: rows and their ×
+  if let some btn := s.imagePointer? col row then (if btn then .pointingHand else .default) else  -- round 4 C3
   -- WP3-U9: the wide border hits, the panel header's resize, the command bar's targets
   match s.hitAt col row with
   | some .text | some .findBar => .ibeam
@@ -151,7 +152,7 @@ def zoomEvents (pf : Platform) (sh : Shell) (evs : Array Event) : IO (Shell × A
   for e in evs do
     -- WP3-U3: View > Zoom In/Out/Reset from the menu bar too
     let cmd? := match e with | .app (.command c) => some c | _ => KeyMap.lookup sh.st.focus e
-    match cmd?.bind (zoomPx · sh.fontPx) with
+    match (if sh.st.cur.kind.isImage then none else cmd?).bind (zoomPx · sh.fontPx) with  -- C3: image zoom
     | none => out := out.push e
     | some px =>
       if px == sh.fontPx then continue

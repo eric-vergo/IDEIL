@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Round 4 C3: write the image fixtures tests/fixtures/img/{a.png,a.gif,a.bmp,a.jpg,b.jpg,a.svg}.
+
+Standard library only. Every image is 2 x 3 pixels (width 2, height 3). a.png, a.gif and a.bmp
+carry six colours (red green / blue white / black yellow); the JPEGs are a minimal baseline JPEG
+(one grey 8x8 block, DC only); b.jpg has a 4 KB APP1 (Exif) segment before the SOF, which
+Image.probe? has to walk over. The bytes are committed; rerun only to change them.
+Usage: python3 scripts/gen-img-fixtures.py [out-dir]
+"""
+import os
+import struct
+import sys
+import zlib
+
+PIX = [[(255, 0, 0), (0, 160, 0)], [(0, 0, 255), (255, 255, 255)], [(0, 0, 0), (255, 220, 0)]]
+W, H = 2, 3
+
+
+def png():
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+    raw = b"".join(b"\x00" + bytes(c for px in row for c in px) for row in PIX)
+    ihdr = struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 9))
+            + chunk(b"IEND", b""))
+
+
+def gif():
+    colours = [c for row in PIX for c in row] + [(0, 0, 0)] * 2  # 8-entry palette
+    # LZW, minimum code size 3 (clear 8, end 9, 4-bit codes); a clear before every pixel keeps
+    # the code size at 4 bits
+    codes = []
+    for i in range(6):
+        codes += [8, i]
+    codes.append(9)
+    bits, n, out = 0, 0, bytearray()
+    for c in codes:
+        bits |= c << n
+        n += 4
+        while n >= 8:
+            out.append(bits & 0xFF)
+            bits >>= 8
+            n -= 8
+    if n:
+        out.append(bits & 0xFF)
+    data = bytes([len(out)]) + bytes(out) + b"\x00"
+    head = b"GIF89a" + struct.pack("<HHBBB", W, H, 0xF2, 0, 0)  # global table of 8 colours
+    pal = b"".join(bytes(c) for c in colours)
+    desc = b"," + struct.pack("<HHHHB", 0, 0, W, H, 0)
+    return head + pal + desc + b"\x03" + data + b";"
+
+
+def bmp():
+    rows = []
+    for row in reversed(PIX):  # bottom-up
+        r = b"".join(bytes((b, g, r_)) for (r_, g, b) in row)
+        rows.append(r + b"\x00" * ((4 - len(r) % 4) % 4))
+    pixels = b"".join(rows)
+    dib = struct.pack("<IiiHHIIiiII", 40, W, H, 1, 24, 0, len(pixels), 2835, 2835, 0, 0)
+    head = b"BM" + struct.pack("<IHHI", 14 + len(dib) + len(pixels), 0, 0, 14 + len(dib))
+    return head + dib + pixels
+
+
+def jpeg(app1=0):
+    def seg(m, d):
+        return b"\xff" + bytes([m]) + struct.pack(">H", len(d) + 2) + d
+    out = b"\xff\xd8"
+    out += seg(0xE0, b"JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00")
+    if app1:
+        out += seg(0xE1, b"Exif\x00\x00" + b"\x00" * (app1 - 6))
+    out += seg(0xDB, b"\x00" + b"\x01" * 64)  # quantisation table 0, all ones
+    out += seg(0xC0, b"\x08" + struct.pack(">HH", H, W) + b"\x01" + b"\x01\x11\x00")  # SOF0, 1 component
+    # Huffman tables with one 1-bit code each: DC symbol 0 (difference 0), AC symbol 0 (EOB)
+    one = bytes([1] + [0] * 15)
+    out += seg(0xC4, b"\x00" + one + b"\x00")
+    out += seg(0xC4, b"\x10" + one + b"\x00")
+    out += seg(0xDA, b"\x01\x01\x00\x00\x3f\x00")  # SOS
+    out += b"\x3f"  # DC '0', EOB '0', padded with ones
+    return out + b"\xff\xd9"
+
+
+SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="3">'
+       '<rect width="2" height="3" fill="red"/></svg>\n')
+
+
+def main():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, "tests", "fixtures", "img")
+    os.makedirs(out, exist_ok=True)
+    files = {"a.png": png(), "a.gif": gif(), "a.bmp": bmp(), "a.jpg": jpeg(), "b.jpg": jpeg(4096),
+             "a.svg": SVG.encode()}
+    for name, data in files.items():
+        with open(os.path.join(out, name), "wb") as f:
+            f.write(data)
+        print("%s %d bytes" % (os.path.join(out, name), len(data)))
+
+
+if __name__ == "__main__":
+    main()

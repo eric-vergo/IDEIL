@@ -387,6 +387,8 @@ structure EditorDoc where
   tab outside the root became read-only (writable again inside a later root); a modified one
   stays writable until `markSaved` re-applies the rule. -/
   roByWorkspace : Bool := false
+  /-- Round 4 C3: an image tab's zoom (`kind = .image _`). -/
+  img : ImageView := {}
 deriving Inhabited
 
 structure State where

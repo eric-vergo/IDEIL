@@ -63,6 +63,22 @@ def recoveryPath (p : System.FilePath) : System.FilePath := p.toString ++ ".idei
 def diskText (s : State) : String :=
   Document.fromLf s.doc.crlf (Document.serialize s.buf s.doc.finalNewline)
 
+/-- Round 4 C3: an image file's header (`Image.probe?` over its first `Image.probeBytes`) and its
+size on disk; `(none, 0)` when it cannot be read. `Ideil.Rt.IO` only. -/
+def probeImage (path : System.FilePath) : IO (Option ImageInfo × Nat) := do
+  try
+    let size := (← Ideil.Rt.IO.stat path).size
+    let head ← Ideil.Rt.IO.withFd (Ideil.Rt.IO.Fd.openRead path) fun f => do
+      let mut acc := ByteArray.empty
+      for _ in [0:64] do
+        if acc.size ≥ Image.probeBytes then break
+        let chunk ← f.readSome (Image.probeBytes - acc.size)
+        if chunk.isEmpty then break
+        acc := acc ++ chunk
+      return acc
+    return ((Image.probe? head).map fun (w, h, format) => { w, h, format, bytes := size }, size)
+  catch _ => return (none, 0)
+
 /-- Message shown on open: load error, leftover recovery copy, then `extra`. -/
 def openMessage (doc : Document) (extra : String) : IO String := do
   let mut parts : Array String := #[]
@@ -371,6 +387,15 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     let st ← match st.docs.findIdx? (fun d => FileTree.absOf cwd d.doc.path == FileTree.absOf cwd path) with
       | some i => pure (st.switchTab i (record := goto.isNone)).1
       | none => do
+        -- round 4 C3: an image opens as an image tab (header probe, no text load)
+        if Image.isImagePath path then
+          let (info?, bytes) ← probeImage path
+          let st0 := if goto.isNone && info?.isSome then st.recordNav else st
+          let st := (st0.openImageDoc path info? bytes (Document.relativeName cwd path)).1
+          let recent ← if info?.isSome && sh.recentOn then
+            Ideil.Project.Tree.addRecent st.recent (FileTree.absOf cwd path) else pure st.recent
+          pure { st with recent }
+        else
         let (doc, buf) ← Document.load path
         let extra ← openMessage doc ""
         let st0 := if goto.isNone && !State.isBinaryLoad doc then st.recordNav else st
@@ -379,6 +404,9 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
             Ideil.Project.Tree.addRecent st.recent (FileTree.absOf cwd path) else pure st.recent
         let st := { st with recent }
         -- F1b (QA4-01): a binary file got no tab; keep `openDoc`'s message
+        -- round 4 C3: an SVG is text here; no preview
+        let extra := if path.toString.toLower.endsWith ".svg" && doc.loadError.isNone then
+          (if extra.isEmpty then "SVG preview is not supported" else s!"{extra}; SVG preview is not supported") else extra
         pure (if extra.isEmpty || State.isBinaryLoad doc then st else { st with message := extra })
     let st := match goto with
       | some p => (st.setBuf (st.buf.setCursor p)).setAnchor none
@@ -650,8 +678,21 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   let mut docs : Array EditorDoc := #[]
   let mut message := ""
   for p in paths do
+    if Image.isImagePath p then  -- round 4 C3: an image tab (an unreadable header: no tab)
+      let (info?, bytes) ← probeImage p
+      let name := p.fileName.getD p.toString
+      if docs.isEmpty then
+        message := match info? with
+          | some i => State.imageMessage p { i with bytes }
+          | none => s!"Not opened: {name} is not a readable image"
+      if let some i := info? then
+        unless docs.any (·.doc.path == p) do
+          docs := docs.push (State.imageDoc p { i with bytes } (Document.relativeName (← IO.currentDir) p))
+      continue
     let (doc, buf) ← Document.load p
     if docs.isEmpty then message ← openMessage doc startMsg
+    if docs.isEmpty && p.toString.toLower.endsWith ".svg" && doc.loadError.isNone then  -- C3
+      message := if message.isEmpty then "SVG preview is not supported" else s!"{message}; SVG preview is not supported"
     unless docs.any (·.doc.path == doc.path) do docs := docs.push { buf, doc }
   if docs.isEmpty then docs := #[{}]
   -- P6: the file tree's root (Lake workspace, else the first file's directory), recent files

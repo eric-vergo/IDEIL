@@ -93,6 +93,10 @@ structure Backend where
   /-- WP4-W1: native dialogs exist (`false`: the path prompt instead; raylib with
   `IDEIL_GUI_NO_DIALOGS=1`, scripted runs). -/
   hasDialogs : IO Bool := pure false
+  /-- Round 4 C3: forget the stored images. -/
+  imageClear : IO Unit := pure ()
+  /-- Round 4 C3: store one image; the backend draws all stored ones over every frame. -/
+  drawImage : ImageDraw → IO Unit := fun _ => pure ()
 
 /-- Whole pixels from metrics × 100 (`fontMetrics`), rounded up so glyphs never overlap. -/
 def cellOf (m : Nat × Nat) : Nat × Nat := (max 1 ((m.1 + 99) / 100), max 1 ((m.2 + 99) / 100))

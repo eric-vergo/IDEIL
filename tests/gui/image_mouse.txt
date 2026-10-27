@@ -1,0 +1,28 @@
+# Round 4 C3 mouse-only proof (scripts/gui-smoke.sh; syntax in docs/QA-GUI.md): gui-drive.sh runs
+# ideil-gui at 100 x 32 on copies of tests/fixtures/ok.lean and tests/fixtures/img/a.png (two tabs,
+# ok.lean active). Click a.png in the file tree (row 2; row 0 is the command bar), then the image
+# toolbar: [1:1], [+] twice, the wheel up over the image (one more step), a shot at 300 %, [Fit],
+# the final shot. Only wait/move/mouse/shot/quit steps. The cells are pinned by
+# LeanTests/C3Image.lean ("script cells").
+wait 1500
+mouse press 5 2
+mouse release 5 2
+wait 500
+mouse press 41 2
+mouse release 41 2
+wait 200
+mouse press 47 2
+mouse release 47 2
+wait 200
+mouse press 47 2
+mouse release 47 2
+wait 200
+move 60 15
+mouse wheel 60 15 -1
+wait 500
+shot image_mouse_zoom.png
+mouse press 35 2
+mouse release 35 2
+wait 800
+shot image_mouse.png
+quit

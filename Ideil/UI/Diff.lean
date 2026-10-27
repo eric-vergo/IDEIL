@@ -1,5 +1,6 @@
 import Ideil.Edit.Diff
 import Ideil.UI.DeclStatus
+import Ideil.UI.Image
 
 /-!
 # Diff documents and the Comparator audit: pure data (WP3-U7)
@@ -38,6 +39,8 @@ inductive DocKind where
   | themeEditor
   /-- WP4-W1: the Welcome tab (`Ideil/UI/Welcome.lean`). -/
   | welcome
+  /-- Round 4 C3: an image (read-only; `Ideil.UI.RunImage`). -/
+  | image (info : ImageInfo)
 deriving BEq, Inhabited
 
 namespace DiffData
@@ -76,6 +79,13 @@ end DiffData
 def DocKind.isDiff : DocKind → Bool
   | .diff _ => true
   | _ => false
+
+/-- Round 4 C3: the image tab's header info. -/
+def DocKind.image? : DocKind → Option ImageInfo
+  | .image i => some i
+  | _ => none
+
+def DocKind.isImage (k : DocKind) : Bool := k.image?.isSome
 
 def DocKind.diff? : DocKind → Option DiffData
   | .diff d => some d

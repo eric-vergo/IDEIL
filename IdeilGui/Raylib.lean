@@ -69,6 +69,9 @@ render resolution) as a PNG when `endFrame` presents it; `true`: save the canvas
 @[extern "ideil_gui_pick_path"] opaque rlPickPath (folder : Bool) (startDir : @& String) : IO String
 @[extern "ideil_gui_deco"]
 opaque rlDeco (kind a b c d e color flags : UInt32) : IO Unit
+-- c/ideil_gui_image.c (round 4 C3): the image list, replayed by `ideil_gui_end` after the decorations
+@[extern "ideil_gui_image_clear"] opaque rlImageClear : IO Unit
+@[extern "ideil_gui_image"] opaque rlImage (path : @& String) (x y w h scale : UInt32) : IO Unit
 
 /-- Cell size in canvas pixels (from the font metrics), for turning mouse pixels into cells. -/
 initialize cellSize : IO.Ref (Nat × Nat) ← IO.mkRef (10, 20)
@@ -180,6 +183,8 @@ def backend (font : String := "") : Backend where
     let p ← rlPickPath folder dir
     return if p.isEmpty then none else some p
   hasDialogs := return (← IO.getEnv "IDEIL_GUI_NO_DIALOGS") != some "1"
+  imageClear := rlImageClear
+  drawImage d := rlImage d.path d.x.toUInt32 d.y.toUInt32 d.w.toUInt32 d.h.toUInt32 d.scalePct.toUInt32
 
 /-- QA-0: the window geometry for `scripts/mac-drive.sh cell`:
 `cellW cellH cols rows dpi renderW renderH` (cell and render size in pixels, `dpi` in percent;

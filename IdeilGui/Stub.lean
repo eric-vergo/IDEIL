@@ -12,7 +12,7 @@ Clipboard writes log `clip set "…"`, titles log `title …`. WP2-P8: `fontRef`
 size in points (`setFontSize px` logs `font px` and recomputes `size` from the window's pixel
 size `pixRef` and the new cell, 0.6 × 1.25 em × `dpiRef`%), `pointerRef` the cell under the
 mouse, pointer shapes log `cursor-shape ibeam`. WP3-U1: decorations log `deco clear` and `decoStr`. WP3-U3: `menuRef` feeds `pollMenu`, `buildMenu`
-logs `menu build N`.
+logs `menu build N`. Round 4 C3: images log `image clear` and `image <path> <x> <y> <w> <h> s<scale>`.
 -/
 
 namespace IdeilGui.Stub
@@ -123,6 +123,8 @@ def backend (r : Rec) : Backend where
   pickPath folder dir := do
     r.log.modify (·.push s!"pick {if folder then "folder" else "file"} {dir}")
     r.pickRef.get
+  imageClear := r.log.modify (·.push "image clear")
+  drawImage d := r.log.modify (·.push s!"image {d.path} {d.x} {d.y} {d.w} {d.h} s{d.scalePct}")
 
 /-- Return the log and clear it. -/
 def take (r : Rec) : IO (Array String) := r.log.modifyGet fun l => (l, #[])
