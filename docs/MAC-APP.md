@@ -46,13 +46,22 @@ the entry point `ideil_gui_entry`; only when the binary runs from inside a `.app
    `IDEIL.app/Contents/MacOS/IDEIL --engine external f.lean` from a shell) Cocoa is not started
    here.
 2. Otherwise it runs `NSApplication`. An open-document event (`open -a IDEIL f.lean`, Open
-   With, a file dropped on the Dock tile) arrives through `application:openFiles:`. If none
-   has arrived 0.3 s after launch, a dialog offers Open…, New… (an empty `.lean` file is
-   created where you choose) and Quit. Then `[NSApp stop:]` ends that run loop.
+   With, a file dropped on the Dock tile; WP4-W1: a folder too, `public.folder` is a declared
+   document type) arrives through `application:openFiles:` before launching finishes. When
+   `applicationDidFinishLaunching:` comes without one, nothing is asked any more (WP4-W1: the
+   0.3 s Open… / New… / Quit alert is gone): `[NSApp stop:]` ends that run loop.
 3. It puts the toolchain on `PATH` in the order `scripts/env.sh` uses (the real toolchain
-   `bin`, `~/.elan/bin`, Homebrew), changes to the file's directory, and starts the Lean
-   `main` with the file as its argument. raylib's GLFW then finds `NSApplication` already
-   finished launching and keeps it.
+   `bin`, `~/.elan/bin`, Homebrew), changes to the folder (or the file's directory), and starts
+   the Lean `main` with the document as its argument, or with none. raylib's GLFW then finds
+   `NSApplication` already finished launching and keeps it.
+4. WP4-W1, in Lean: no argument → the **Welcome** tab (Open Folder…, Open File…, New File, the
+   recent projects and files); the workspace root is the working directory, except `/` (a
+   Finder launch): no folder until one is opened. A folder argument is the workspace root
+   (`Tree.rootOfDir`: its Lake workspace when it is inside one) with the Welcome tab and the
+   tree. `File > Open Folder…` / `Open File…` show the native `NSOpenPanel`
+   (`c/ideil_gui_open.m`); `File > Open Recent…`, `Close Folder` and `View > Welcome` complete
+   the cycle. Recent projects live in `~/.config/ideil/projects` (`IDEIL_RECENT` governs it
+   too: `off`, or a path whose sibling `projects` is used).
 
 Before U3b, `Contents/MacOS/IDEIL` was a separate launcher that did the same and then
 `exec()`ed `ideil-gui`. A process that had run `NSApplication` and then exec'd had no menu bar
@@ -62,7 +71,8 @@ System Events could see (docs/decisions/WP3-U3-mac-menus.md), so the launcher wa
 
 After the window opens, the app sets the regular activation policy and activates itself, and
 builds the menu bar from `IdeilGui/Menu.lean` (`c/ideil_gui_menu.m`): **IDEIL** (About, Hide
-IDEIL Cmd-H, Hide Others, Show All, Quit IDEIL Cmd-Q), **File** (New File, Open… = Go to File,
+IDEIL Cmd-H, Hide Others, Show All, Quit IDEIL Cmd-Q), **File** (New File, WP4-W1: Open File…, Open
+Folder…, Open Recent…, Close Folder; Go to File… is in Go,
 Save, Save All, Restore from Recovery Copy, Close Tab), **Edit** (Undo, Redo, Cut, Copy, Paste,
 Select All, Find, Replace Cmd-Alt-F, Find Next/Previous, Find in Files… Cmd-Shift-F, Replace in
 Files… Cmd-Shift-H, Toggle Line Comment, Quick Fix… Cmd-.), **View** (Toggle

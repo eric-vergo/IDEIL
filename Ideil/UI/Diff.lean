@@ -37,6 +37,8 @@ inductive DocKind where
   | text
   | diff (d : DiffData)
   | themeEditor
+  /-- WP4-W1: the Welcome tab (`Ideil/UI/Welcome.lean`). -/
+  | welcome
   /-- Round 4 C3: an image (read-only; `Ideil.UI.RunImage`). -/
   | image (info : ImageInfo)
   /-- Round 4 C2: the Markdown preview of `src` (read-only; `Ideil.UI.RunMarkdown`). -/

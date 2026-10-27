@@ -45,7 +45,9 @@ def menus : Array (String × Array MenuEntry) := #[
     nat "Show All" "unhideAllApplications:", sep,
     -- Quit goes through IDEIL's own confirmation (dirty buffers), not `terminate:`
     { title := "Quit IDEIL", cmd := some .quit }]),
-  ("File", #[c "New File" .newFile, c "Open…" .quickOpen, sep,
+  -- WP4-W1: Open File / Folder / Recent, Close Folder (`Open…` = Go to File… stays in Go)
+  ("File", #[c "New File" .newFile, c "Open File…" .openFileDialog, c "Open Folder…" .openFolder,
+    c "Open Recent…" .openRecent, c "Close Folder" .closeWorkspace, sep,
     c "Save" .save, c "Save All" .saveAll, sep,
     c "Restore from Recovery Copy" .restoreRecovery, sep, c "Close Tab" .closeTab]),
   ("Edit", #[c "Undo" .undo, c "Redo" .redo, sep,
@@ -60,7 +62,8 @@ def menus : Array (String × Array MenuEntry) := #[
     c "Zoom In" .zoomIn, c "Zoom Out" .zoomOut, c "Reset Zoom" .zoomReset, sep,
     c "Color Theme Editor" .openThemeEditor,  -- WP3-U10b
     c "Change Language Mode…" .changeLanguage,  -- round 4 C1
-    c "Markdown: Open Preview" .mdPreview, c "Open Preview to the Side" .mdPreviewSide]),  -- round 4 C2
+    c "Markdown: Open Preview" .mdPreview, c "Open Preview to the Side" .mdPreviewSide,  -- round 4 C2
+    c "Welcome" .showWelcome]),  -- WP4-W1
   ("Go", #[c "Go to Definition" .gotoDefinition, c "Back" .back, c "Forward" .forward, sep,
     c "Go to File…" .quickOpen, c "Go to Line…" .gotoLine, c "Go to Symbol…" .outline, sep,
     c "Next Problem" .nextDiag, c "Previous Problem" .prevDiag, sep,

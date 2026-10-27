@@ -59,6 +59,7 @@ def shapeAt (s : State) (col row : Nat) : CursorShape :=
   | some h => if h then .pointingHand else .default
   | none =>
   if ThemeEditor.clickable s col row then .pointingHand else  -- WP3-U10b
+  if Welcome.clickable s col row then .pointingHand else  -- WP4-W1: rows and their ×
   if let some btn := s.imagePointer? col row then (if btn then .pointingHand else .default) else  -- round 4 C3
   if let some h := s.mdPointer? col row then (if h then .pointingHand else .default) else  -- round 4 C2
   -- WP3-U9: the wide border hits, the panel header's resize, the command bar's targets
@@ -82,6 +83,12 @@ def platformOf (b : Backend) : Platform where
   setFontSize px := do
     discard <| b.setFontSize px
     return some (← b.size)
+  -- WP4-W1: the native panel; no dialogs → the reducer's path prompt
+  pickPath k dir := do
+    if !(← b.hasDialogs) then return .unsupported
+    match ← b.pickPath (k == .folder) dir.toString with
+    | some p => return if p.isEmpty then .cancelled else .picked p
+    | none => return .cancelled
 
 /-- One frame's events: a resize when the cell grid changed, keys, mouse, menu-bar commands, close
 button.
@@ -173,8 +180,8 @@ def loop (b : Backend) (hooks : Hooks) (sh : Shell) : IO Unit := do
 
 /-- Run the editor on `paths` (one tab each, the first active) in a window of `b`. -/
 def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String := "")
-    (cols rows cellW cellH : Nat := 0) : IO UInt32 := do
-  let st ← initialState paths startMsg 0 0
+    (cols rows cellW cellH : Nat := 0) (root? : Option System.FilePath := none) : IO UInt32 := do
+  let st ← initialState paths startMsg 0 0 root?  -- WP4-W1: a folder argument
   let cols := if cols == 0 then 100 else cols
   let rows := if rows == 0 then 32 else rows
   b.init cols rows (if cellW == 0 then 10 else cellW) (if cellH == 0 then 20 else cellH) (guiTitle st)

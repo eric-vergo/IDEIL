@@ -512,8 +512,8 @@ class Scenario:
         self.app.wait_for(r"IDEIL  ", self.timeout)
 
     def do_type(self, arg):
-        """type <text with <Enter>-style tokens>"""
-        self.need_app().send_keys(arg)
+        """type <text with <Enter>-style tokens>  (WP4-W1: `$TMP` is substituted, for path prompts)"""
+        self.need_app().send_keys(arg.replace("$TMP", self.tmp))
 
     def do_key(self, arg):
         """key <Name> [<Name>...]"""
