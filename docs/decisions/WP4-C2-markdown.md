@@ -83,7 +83,9 @@ Round 4, package C2 (`docs/PLAN-4.md` "Markdown (C2)", design
   window opened at 140 × 40 on this machine, which moves every cell).
 - **Lists**: a nested list is drawn with `◦` / `▪`; only the top level is numbered (the block
   keeps one `ordered` flag, as pinned). A change of bullet or delimiter starts a new list.
-- **Tables** wider than the pane wrap like paragraphs (no horizontal scroll).
+- **Tables** wider than the pane: the last column is not padded and has no closing border, its
+  cells wrap with continuation rows indented to the column, the separator is cut at the pane
+  width (real-input finding on the Rokicki README; no horizontal scroll).
 - **Theme changes** do not re-render an open preview until its next render (edit, fold,
   resize).
 - **Merge fix**: merging main at `217bac8` showed `Reduce.markSaved` without the `let s :=`

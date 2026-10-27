@@ -453,20 +453,26 @@ def blockLines (th : Theme) (width : Nat) (bi : Nat) (b : Block) (folded : Bool)
     let w (b : LB) : Nat := Ideil.Term.listWidth b.text.toList
     let widths := (Array.range ncols).map fun c =>
       body.foldl (fun m r => max m (w r[c]!)) (w hdr[c]!)
+    -- a table wider than the pane: the last column is not padded and has no closing border, so
+    -- its cells wrap (continuation rows indented to the column) instead of the borders
+    let total := widths.foldl (fun a x => a + x + 3) 1
+    let wide := total > max 8 width
+    let lastX := 2 + (widths.extract 0 (ncols - 1)).foldl (fun a x => a + x + 3) 0
     let row (cells : Array LB) : Infoview.Line := Id.run do
       let mut lb : LB := {}
       for c in [0:ncols] do
         lb := lb.add (if c == 0 then "│ " else " │ ") th.mdRule
         let x := cells[c]!
-        let gap := widths[c]! - w x
+        let gap := if wide && c + 1 == ncols then 0 else widths[c]! - w x
         let (l, r) := match aligns.getD c ' ' with
           | 'r' => (gap, 0) | 'c' => (gap / 2, gap - gap / 2) | _ => (0, gap)
         lb := lb.add (pad l) {}
         lb := { lb with segs := lb.segs ++ x.segs, off := lb.off + x.off,
                         spans := lb.spans ++ x.spans.map fun (a, z, r) => (a + lb.off, z + lb.off, r) }
         lb := lb.add (pad r) {}
-      return lineOf (lb.add " │" th.mdRule)
+      return if wide then lineOf lb lastX else lineOf (lb.add " │" th.mdRule)
     let sep := "├" ++ "┼".intercalate (widths.map fun x => String.ofList (List.replicate (x + 2) '─')).toList ++ "┤"
+    let sep := if wide then String.ofList (sep.toList.take (max 8 width)) else sep
     return #[row hdr, lineOf (LB.add {} sep th.mdRule)] ++ body.map row
 
 /-- The rendered logical lines of `text` (`collapsed`: the block indices of folded headings). -/
