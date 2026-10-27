@@ -1,0 +1,26 @@
+# Round 4 C2: the Markdown preview in the terminal. F1 → `Markdown: Open Preview` opens a
+# read-only `Preview: doc.md` tab (toolbar row, `▾ Title`, the code span in mdCode's colour, the
+# emphasis in italics); an edit of the source shows in the preview after the 300 ms debounce;
+# Enter on a heading row folds it (`▸`); Esc closes the preview.
+env IDEIL_ENGINE=off
+write $TMP/doc.md # Title\n\nsome *text* and `code`\n
+open $TMP/doc.md 100x30
+key F1
+expect IDEIL commands
+type Markdown: Open Preview<Enter>
+expect_row 1 Preview: doc\.md
+expect ▾ Title
+expect_cell_re 4 code fg=brown
+expect_cell_re 4 text italics=True
+type <C-PgUp>
+type <C-End><Enter>## Second<Enter>
+type <C-PgDn>
+expect ▾ Second
+key Down
+key Down
+key Down
+key Down
+key Enter
+expect ▸ Second
+key Esc
+expect_not Preview:

@@ -602,6 +602,8 @@ def applyEvents (hooks : Hooks) (pf : Platform) (sh : Shell) (evs : Array Event)
     | .resize .. => sh := { sh with prev := none, needFrame := true }
     | _ => sh := { sh with needFrame := true }
     let (st, cmds) := update sh.st e
+    -- round 4 C2: a Markdown preview re-renders on the tick its debounce ends
+    if e matches .tick _ && sh.st.docs.any (·.md.dueAt.isSome) then sh := { sh with needFrame := true }
     sh ← runCmds hooks pf { sh with st } cmds
     if sh.quit then break
     -- F (QA6-502): the window came back to the front: every tab is compared with the disk
