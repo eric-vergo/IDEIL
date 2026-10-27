@@ -1,0 +1,37 @@
+# WP4-W1: the Welcome tab in the terminal. No path: the Welcome page (Open Folder…, Open File…,
+# New File, the recent lists); Down Down Enter is New File, which takes the Welcome tab's place.
+env IDEIL_ENGINE=off
+write $TMP/proj/A.lean def a := 1\n
+open - 100x30
+expect IDEIL — an IDE for Lean, in Lean
+expect Open Folder…
+expect Recent projects
+key Down Down Enter
+expect untitled-1.lean
+expect_not Recent projects
+# the palette's File: Open Folder… has no dialog in the terminal: the path prompt. The typed
+# directory is listed; Tab completes `pro` to `proj/` (its listing), Enter opens the folder
+key F1
+type File: Open Folder
+key Enter
+expect Open folder \(a click or Tab descends
+type $TMP/pro
+expect proj/
+sleep 0.5
+key Tab
+expect \[Open this folder\]
+sleep 0.3
+key Enter
+expect Workspace: proj
+expect A\.lean
+# View: Welcome comes back with the project under Recent projects
+key F1
+type View: Welcome
+key Enter
+expect Recent projects
+expect proj .*/proj
+# a folder argument: that folder's tree and the Welcome tab
+open $TMP/proj 100x30
+expect Open Folder…
+expect A\.lean
+expect_row 0 proj

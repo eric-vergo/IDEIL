@@ -62,6 +62,9 @@ def quickPickAccept (s : State) (q : QuickPickState) : State × Array Cmd :=
   match s0.compareAccept? q with  -- WP3-U7: "Compare: Active File with…" picked the other file
   | some r => r
   | none =>
+  match s0.workspacePickAccept? q with  -- WP4-W1: path prompt rows, recent projects, forget
+  | some r => r
+  | none =>
   match q.effMode with
   | .input _ onAccept =>
     match onAccept q.query with
@@ -94,6 +97,9 @@ def quickPickKeyPlain (s : State) (q : QuickPickState) (k : Key) (m : Mods) : St
     ({ s.previewLine q with overlay := some (.quickPick q) }, #[])
   -- F1b (QA5-06): with the query selected, typing / pasting replaces it and Backspace clears it
   let base := if q.selectAll then "" else q.query
+  match s.pathPickKey? q k with  -- WP4-W1: Tab / Right complete in the path prompt
+  | some r => r
+  | none =>
   match k with
   | .esc => ({ s.restorePreview q with overlay := none, compareFrom? := none }, #[])  -- WP3-U7
   | .enter => s.quickPickAccept q
@@ -184,6 +190,9 @@ def commandKey (s : State) (k : Key) (m : Mods) : State × Array Cmd :=
     match s.themeEditorKey k m <|> s.imageKey k m with  -- WP3-U10b: the theme editor tab and its picker; C3: image tab
     | some r => r
     | none =>
+    match s.welcomeKey Command.run k m with  -- WP4-W1: Enter / Esc on the Welcome tab
+    | some r => r
+    | none =>
     match KeyMap.lookup s.focus e with
     | some c => c.run s
     | none =>
@@ -202,7 +211,10 @@ def commandKey (s : State) (k : Key) (m : Mods) : State × Array Cmd :=
 /-- A key with no capturing mode: an open overlay takes it, else `commandKey`. -/
 def dispatchKey (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
   match s.overlay with
-  | some (.quickPick q) => let (s', c) := s.quickPickKey q k m; (s'.kickSymbols, c)  -- P7: `@`
+  | some (.quickPick q) =>
+    let (s', c) := s.quickPickKey q k m
+    let (s', c2) := s'.kickSymbols.pathKick  -- P7: `@`; WP4-W1: a typed directory is listed
+    (s', c ++ c2)
   | some (.prompt p) => s.promptKey p k
   -- WP3-U2: the context menu; a key it does not take closes it and acts as usual
   | some (.contextMenu cm) =>
@@ -334,6 +346,9 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
     match s.themeEditorMouse m <|> s.imageMouse m with  -- WP3-U10b; round 4 C3: image tab
     | some r => r
     | none =>
+    match s.welcomeMouse Command.run m with  -- WP4-W1
+    | some r => r
+    | none =>
     match s.navMouse m with
     | some r => r
     | none =>
@@ -365,6 +380,9 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
     | some r => r
     | none =>
     match s.termMsg m with  -- WP3-T3: shell output, spawn and exit
+    | some r => r
+    | none =>
+    match s.workspaceMsg m with  -- WP4-W1: dialog answers, the path prompt's listings
     | some r => r
     | none => s.appMsg m  -- P6: directory listings, workspace scan
   | .focus _ => (s, #[])

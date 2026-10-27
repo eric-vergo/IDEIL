@@ -1,0 +1,55 @@
+# WP4-W1: the Welcome tab, Open Folder (the path prompt: IDEIL_GUI_NO_DIALOGS=1), the tree's
+# Open as Workspace, Close Folder and a recent project's ×, by mouse only. Run by
+# scripts/gui-smoke.sh with GUI_DRIVE_NOFILE=1, IDEIL_CHROME=on, in a work dir holding start/
+# (the working directory: the first root) and proj/A.lean. Mouse-only: wait move mouse menu
+# resize shot quit. Every cell is pinned by LeanTests/W1Welcome.lean (`ScriptCells`, replayed on
+# the state at 140x40 with the sidebar, the command bar and the chrome on).
+resize 140 40
+wait 1500
+shot welcome_mouse_start.png
+# the hand over a row; New File (row 7) takes the Welcome tab's place
+move 40 6
+wait 300
+mouse press 40 7
+mouse release 40 7
+wait 500
+shot welcome_mouse_newfile.png
+# View > Welcome reopens it (two tabs: the tab bar takes row 2, Open Folder… is row 6)
+menu View Welcome
+wait 500
+mouse press 40 6
+mouse release 40 6
+wait 1000
+shot welcome_mouse_prompt.png
+# the path prompt under the bar box: [Open this folder] row 3, .. row 4; .. lists the work dir
+mouse press 50 4
+mouse release 50 4
+wait 1000
+# proj/ (row 5: [Open this folder], .., proj/, start/)
+mouse press 50 5
+mouse release 50 5
+wait 1000
+mouse press 50 3
+mouse release 50 3
+wait 1500
+shot welcome_mouse_folder.png
+# the tree: A.lean (row 2) opens; a right press on the root row, then Open as Workspace (row 3)
+mouse press 5 2
+mouse release 5 2
+wait 1000
+mouse press 5 1 right
+mouse release 5 1 right
+wait 500
+shot welcome_mouse_treemenu.png
+mouse press 8 3
+mouse release 8 3
+wait 800
+# File > Close Folder: the Welcome tab with proj under Recent projects; its × forgets it
+menu File Close Folder
+wait 800
+shot welcome_mouse_closed.png
+mouse press 105 11
+mouse release 105 11
+wait 500
+shot welcome_mouse_forgot.png
+quit

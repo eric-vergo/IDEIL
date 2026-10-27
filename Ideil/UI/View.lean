@@ -4,6 +4,7 @@ import Ideil.Term.Screen
 import Ideil.UI.ThemeEditor
 import Ideil.UI.CodeActions
 import Ideil.UI.Chrome
+import Ideil.UI.Welcome
 import Ideil.UI.RunImage
 
 /-!
@@ -536,6 +537,7 @@ def images (s : State) (l : Layout) : Array ImageDraw :=
 /-- The editor: gutter and text rows. -/
 def drawEditor (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   if s.cur.kind == .themeEditor then return ThemeEditor.draw scr s l drawEditorRow  -- WP3-U10b
+  if s.cur.kind == .welcome then return Welcome.draw scr s l  -- WP4-W1
   if let some info := s.cur.kind.image? then return drawImage scr s l info  -- round 4 C3
   let mut scr := scr
   for r in [0:l.text.h] do
@@ -1056,7 +1058,7 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   -- WP3-U7: in a diff tab the cursor is on the right half
   let cursor := if !s.cur.kind.isDiff then cursor else
     cursor.bind fun (y, x) => let x := x + t.w / 2 + 1; if x < t.x + t.w then some (y, x) else none
-  let cursor := if s.cur.kind == .themeEditor || s.cur.kind.isImage then none else cursor  -- WP3-U10b, C3
+  let cursor := if s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind.isImage then none else cursor  -- WP3-U10b, WP4-W1, C3
   -- WP3-T3: the focused terminal shows the shell's cursor (none when DECTCEM hid it)
   let cursor := if s.focus == .panel && s.panel.tab == .terminal then
       Terminal.cursor? s.term (Terminal.bodyRect l) else cursor

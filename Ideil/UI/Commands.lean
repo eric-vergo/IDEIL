@@ -50,6 +50,10 @@ inductive Command where
   | quickFix
   /-- F (QA6-502): reload the active file from disk, dropping its changes. -/
   | revertFile
+  /-- WP4-W1: Open Folder / Open File (native dialog, else the path prompt), the recent
+  projects and files, the Welcome tab, close the workspace folder; `acceptPathPick` is the path
+  prompt's Enter (palette-hidden, `hidden`). -/
+  | openFolder | openFileDialog | openRecent | showWelcome | closeWorkspace | acceptPathPick
   /-- Round 4 C3: an image tab's zoom: fit to the area, 1:1. -/
   | imageFit | imageActual
   /-- Round 4 C1: the language pick (`RunLang`); `setLanguage n` is its accept (the language's
@@ -83,6 +87,7 @@ def all : Array Command := #[
   openThemeEditor, resetTheme,  -- WP3-U10b
   quickFix,  -- E3
   revertFile,  -- F (QA6-502)
+  openFolder, openFileDialog, openRecent, showWelcome, closeWorkspace, acceptPathPick,  -- WP4-W1
   imageFit, imageActual,  -- round 4 C3
   changeLanguage]  -- round 4 C1
 
@@ -90,6 +95,11 @@ def all : Array Command := #[
 terminal). -/
 def guiOnly : Command → Bool
   | zoomIn | zoomOut | zoomReset => true
+  | _ => false
+
+/-- WP4-W1: commands the palette never lists (internal steps of a prompt). -/
+def hidden : Command → Bool
+  | acceptPathPick => true
   | _ => false
 
 /-- Palette and key-reference title. -/
@@ -179,6 +189,12 @@ def title : Command → String
   | resetTheme => "Preferences: Reset Theme"
   | quickFix => "Quick Fix…"  -- E3
   | revertFile => "File: Revert File"  -- F (QA6-502)
+  | openFolder => "File: Open Folder…"  -- WP4-W1
+  | openFileDialog => "File: Open File…"
+  | openRecent => "File: Open Recent…"
+  | showWelcome => "View: Welcome"
+  | closeWorkspace => "File: Close Folder"
+  | acceptPathPick => "Open Path"
   | imageFit => "Image: Fit to Window"  -- round 4 C3
   | imageActual => "Image: Actual Size"
   | changeLanguage => "Change Language Mode"  -- round 4 C1

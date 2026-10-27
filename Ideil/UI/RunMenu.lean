@@ -2,6 +2,7 @@ import Ideil.UI.RunCore
 import Ideil.UI.RunTree
 import Ideil.UI.RunNav
 import Ideil.UI.RunPanel
+import Ideil.UI.RunWorkspace
 
 /-!
 # Context menus: the reducer side (WP3-U2)
@@ -199,6 +200,7 @@ def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (
     ({ s' with focus := .editor }, cs)
   | .panelClear => s.hidePanel
   | .dismiss => (s, #[])  -- WP4-P1
+  | .openFolder p => s.setWorkspace p  -- WP4-W1: the tree's Open as Workspace
 
 /-- Close the context menu (nothing else changes). -/
 def closeMenu (s : State) : State :=

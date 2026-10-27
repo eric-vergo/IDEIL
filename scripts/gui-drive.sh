@@ -8,6 +8,8 @@
 #   GUI_DRIVE_TIMEOUT: seconds before the app is killed (default 120).
 #   GUI_DRIVE_ENV: extra "K=V K=V" settings for the app (e.g. IDEIL_GUI_SHOT_CANVAS=1).
 #   GUI_DRIVE_NOFILE=1: launch with no file argument (no scratch.lean either).
+#   GUI_DRIVE_CWD=<dir>: the app's working directory (WP4-W1: with GUI_DRIVE_NOFILE, the Welcome
+#     tab's workspace root; default: the repository)
 #   GUI_DRIVE_WORK=<dir>: copy into (and keep) this work directory instead of a fresh temp one
 #     (two runs on the same files, e.g. session restore).
 #   A directory argument is passed through unchanged (the folder argument), not copied.
@@ -24,6 +26,7 @@ prefix="$(lean --print-prefix 2>/dev/null)"; [ -n "$prefix" ] && export PATH="$p
 [ "$(uname -s)" = "Darwin" ] || { echo "gui-drive: SKIP (not macOS)"; exit 0; }
 lake build ideil-gui >/dev/null || { echo "gui-drive: FAIL (build)"; exit 1; }
 out="${GUI_DRIVE_OUT:-/tmp/ideil-gui-drive}"
+case "$out" in /*) ;; *) out="$root/$out" ;; esac
 mkdir -p "$out"
 if [ -n "${GUI_DRIVE_WORK:-}" ]; then work="$GUI_DRIVE_WORK"; mkdir -p "$work"; rm -f "$work/timeout"; else work="$(mktemp -d /tmp/ideil-gui-drive.XXXXXX)"; fi
 files=()
@@ -40,10 +43,11 @@ while read -r kw path; do
 done < <(sed -e 's/^[[:space:]]*//' "$script")
 for s in ${shots[@]+"${shots[@]}"}; do rm -f "$s"; done
 log="$work/gui.log"
+[ -n "${GUI_DRIVE_CWD:-}" ] && { cd "$GUI_DRIVE_CWD" || exit 2; }  # WP4-W1
 # WP3-U8: the VS Code chrome off (row-based probes; GUI_DRIVE_ENV="IDEIL_CHROME=on" turns it on)
 # shellcheck disable=SC2086
 env IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG=off IDEIL_THEME=off IDEIL_GIT=off IDEIL_CHROME=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$script" \
-  IDEIL_GUI_SHOT_DIR="$out" ${GUI_DRIVE_ENV:-} ./.lake/build/bin/ideil-gui ${files[@]+"${files[@]}"} >"$log" 2>&1 &
+  IDEIL_GUI_SHOT_DIR="$out" ${GUI_DRIVE_ENV:-} "$root/.lake/build/bin/ideil-gui" ${files[@]+"${files[@]}"} >"$log" 2>&1 &
 pid=$!
 ( sleep "${GUI_DRIVE_TIMEOUT:-120}"; kill "$pid" 2>/dev/null && touch "$work/timeout" ) &
 dog=$!

@@ -4,6 +4,7 @@ import Ideil.Term.Width
 import Ideil.UI.Theme
 import Ideil.UI.Fuzzy
 import Ideil.UI.KeyMap
+import Ideil.UI.PickKind
 
 /-!
 # QuickPick (WP2-P1)
@@ -58,6 +59,13 @@ inductive PickAction where
   /-- E3: apply code action `i` of the cursor line (`EditorDoc.codeActions`). -/
   | codeAction (i : Nat)
   | none
+  /-- WP4-W1: make `p` the workspace folder (the path prompt's `[Open this folder]`, a recent
+  project). -/
+  | openFolder (p : System.FilePath)
+  /-- WP4-W1: the path prompt lists directory `p` (a directory row, `..`). -/
+  | descend (p : System.FilePath)
+  /-- WP4-W1: forget a recent project (`project`) or file (a `×` of Open Recent). -/
+  | forgetRecent (p : System.FilePath) (project : Bool)
 deriving Repr, BEq, Inhabited
 
 structure PickItem where
@@ -116,6 +124,13 @@ structure QuickPickState where
   /-- F-3 (QA6-304): a Lean abbreviation is pending in the query: the codepoint index of its
   `\` (the editor's `Ideil.Edit.Abbrev` rules; the query cursor is always at the end). -/
   abbrevAt? : Option Nat := none
+  /-- WP4-W1: an Open Folder / Open File path prompt (`.input` mode) listing this directory
+  (`State.pathPrompt`): its rows are `[Open this folder]` (folder kind), `..`, the entries. -/
+  pathDir? : Option System.FilePath := none
+  /-- WP4-W1: what the path prompt picks. -/
+  pathKind : PickKind := .folder
+  /-- WP4-W1: the listing of `pathDir?` (`(name, isDir)`, sorted), once it arrived. -/
+  pathEntries : Array (String × Bool) := #[]
 deriving Repr, BEq, Inhabited
 
 namespace QuickPick
@@ -128,7 +143,7 @@ def commandsTitle : String := "IDEIL commands (type to filter, Esc closes)"
 /-- Palette items: every command with its keys. F1b (QA5-10): the terminal's keys and no
 GUI-only command (zoom) in the TUI; the GUI's keys (`Cmd-…`) in the GUI. -/
 def commandItems (gui : Bool := false) : Array PickItem :=
-  (Command.all.filter fun c => gui || !c.guiOnly).map fun c =>
+  (Command.all.filter fun c => (gui || !c.guiOnly) && !c.hidden).map fun c =>
     { label := c.title, detail := ", ".intercalate (KeyMap.shellKeysFor gui c).toList, action := .command c }
 
 /-- Parse `N` or `N:C` (1-based) for go to line. -/
@@ -187,8 +202,42 @@ def lineTarget? (q : QuickPickState) : Option Pos :=
     some ⟨min l (q.lineCount - 1), (c.getD 1) - 1⟩
   | none => none
 
+/-- WP4-W1: the path prompt's query split at its last `/`: the directory part (with the `/`)
+and the name typed after it. -/
+def pathSplit (query : String) : String × String :=
+  let cs := query.toList
+  match (List.range cs.length).reverse.find? (fun i => cs[i]! == '/') with
+  | some i => (String.ofList (cs.take (i + 1)), String.ofList (cs.drop (i + 1)))
+  | none => ("", query)
+
+/-- WP4-W1: the path prompt's rows for directory `d`: `[Open this folder]` (folder kind) and
+`..` while no name is typed, then the entries (directories as `name/`; files only for the file
+kind) filtered by the typed name (`Fuzzy.rank`). The first component is the number of fixed
+rows (they stay first, unfiltered). -/
+def pathRows (q : QuickPickState) (d : System.FilePath) : Nat × Array PickItem :=
+  let base := (pathSplit q.query).2
+  let ds := d.toString
+  let fixed : Array PickItem :=
+    if !base.isEmpty then #[] else
+    (if q.pathKind == .folder then #[{ label := "[Open this folder]", detail := ds, action := .openFolder d }] else #[]) ++
+    (if ds == "/" then #[] else
+      #[{ label := "..", detail := "parent folder", action := .descend (d.parent.getD "/") }])
+  let es := q.pathEntries.filter fun (_, isDir) => isDir || q.pathKind == .file
+  let items := es.map fun (n, isDir) =>
+    if isDir then ({ label := n ++ "/", action := .descend (d / n) } : PickItem)
+    else { label := n, action := .openPath (d / n) }
+  (fixed.size, fixed ++ items)
+
 /-- Recompute the items and the filtered list after the query changed. -/
 def refresh (q : QuickPickState) : QuickPickState :=
+  match q.pathDir? with  -- WP4-W1: the path prompt
+  | some d =>
+    let (nf, items) := q.pathRows d
+    let base := (pathSplit q.query).2
+    let ranked := Fuzzy.rank base ((items.extract nf items.size).map (·.label))
+    let filtered := (Array.range nf).map (·, 0) ++ ranked.map fun (i, sc) => (i + nf, sc)
+    { q with items, filtered, sel := 0, scroll := 0 }
+  | none =>
   let items : Array PickItem := match q.effMode with
     | .commands => commandItems q.gui
     | .files => if q.filterText.isEmpty && !q.recent.isEmpty then q.recent else q.files

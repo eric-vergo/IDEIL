@@ -17,7 +17,7 @@ the terminal; the font from `IDEIL_GUI_FONT` (a `.ttf`).
 open Ideil.UI Ideil.Term IdeilGui
 
 def usage : String :=
-  s!"IDEIL {Ideil.version} (GUI)\nusage: ideil-gui [--engine embedded|supervised|external|off] <file.lean>...\n\
+  s!"IDEIL {Ideil.version} (GUI)\nusage: ideil-gui [--engine embedded|supervised|external|off] [folder] [file.lean...]\n\
      env: IDEIL_ENGINE, IDEIL_KERNEL, IDEIL_CHECKER, IDEIL_DEBOUNCE_MS, \
      IDEIL_EVAL_GUARD (warn|external|off, default warn), IDEIL_EMBEDDED_MAX_LINES (as for ideil), \
      IDEIL_GUI_FONT (.ttf path), IDEIL_GUI_SIZE (COLSxROWS, default 140x40),\n\
@@ -26,16 +26,17 @@ def usage : String :=
      IDEIL_GUI_QUIT_MS (close after, default never),\n\
      IDEIL_GUI_STDERR=1 (keep stderr; else $TMPDIR/ideil-gui-stderr-<pid>.log when not a terminal)"
 
-/-- `[--engine e] <path>...`: one tab per path. -/
+/-- `[--engine e] [<folder>] <path>...`: one tab per path; WP4-W1: no path at all is the Welcome
+tab (no usage message). -/
 def parseArgs : List String → Option (Option String × List String)
-  | "--engine" :: e :: paths@(_ :: _) =>
+  | "--engine" :: e :: paths =>
     if paths.any (·.startsWith "--") then none else some (some e, paths)
-  | paths@(_ :: _) => if paths.any (·.startsWith "--") then none else some (none, paths)
-  | [] => none
+  | paths => if paths.any (·.startsWith "--") then none else some (none, paths)
 
 def main (args : List String) : IO UInt32 := do
-  let some (engine?, paths) := parseArgs args
+  let some (engine?, args) := parseArgs args
     | IO.eprintln usage; return 2
+  let (root?, paths) ← Launch.splitArgs args  -- WP4-W1: the first existing folder is the root
   let path := paths.headD ""
   -- the same launch rules as the terminal (`Launch.chooseEngine`, WP2-P8)
   let (name, startMsg) ← Launch.chooseEngine (← Launch.requested engine?) paths
@@ -59,5 +60,5 @@ def main (args : List String) : IO UInt32 := do
   let shotMs ← envNat "IDEIL_GUI_SHOT_MS" 6000
   let b ← Script.wrap (Raylib.backend font) (← Script.fromEnv) (← Raylib.driver)
     ((← IO.getEnv "IDEIL_GUI_SHOT").map (·, shotMs)) (← envNat "IDEIL_GUI_QUIT_MS" 0)
-  let code ← IdeilGui.run b (paths.toArray.map System.FilePath.mk) hooks startMsg cols rows 10 20
+  let code ← IdeilGui.run b (paths.toArray.map System.FilePath.mk) hooks startMsg cols rows 10 20 root?
   IO.Process.exit code.toUInt8

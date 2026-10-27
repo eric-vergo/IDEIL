@@ -7,7 +7,7 @@ open Ideil.UI
 
 def usage : String :=
   s!"IDEIL {Ideil.version}\nusage: ideil [--engine embedded|supervised|external|off] \
-     [--kernel cpp|lean4lean|skip] [--checker con-leche|leanchecker|off] <file.lean>...\n\
+     [--kernel cpp|lean4lean|skip] [--checker con-leche|leanchecker|off] [folder] [file.lean...]\n\
      env: IDEIL_ENGINE (default supervised), IDEIL_KERNEL (default cpp), \
      IDEIL_CHECKER (default con-leche), IDEIL_DEBOUNCE_MS (default 200),\n\
      IDEIL_EVAL_GUARD (warn|external|off, default warn), \
@@ -18,18 +18,19 @@ structure Flags where
   kernel? : Option String := none
   checker? : Option String := none
 
-/-- Flags (in any order), then one or more paths (one tab each); `none` fields mean the
-default. -/
+/-- Flags (in any order), then the paths (one tab each; WP4-W1: none, or a folder first, see
+`Launch.splitArgs`); `none` fields mean the default. -/
 def parseArgs (f : Flags := {}) : List String → Option (Flags × List String)
   | "--engine" :: e :: rest => parseArgs { f with engine? := some e } rest
   | "--kernel" :: k :: rest => parseArgs { f with kernel? := some k } rest
   | "--checker" :: c :: rest => parseArgs { f with checker? := some c } rest
   | paths@(_ :: _) => if paths.any (·.startsWith "--") then none else some (f, paths)
-  | [] => none
+  | [] => some (f, [])  -- WP4-W1: no path: the Welcome tab
 
 def main (args : List String) : IO UInt32 := do
-  let some (flags, paths) := parseArgs {} args
+  let some (flags, args) := parseArgs {} args
     | IO.eprintln usage; return 2
+  let (root?, paths) ← Launch.splitArgs args  -- WP4-W1: the first existing folder is the root
   -- precedence: flag, then environment variable, then default
   let requested ← Launch.requested flags.engine?
   -- shared with ideil-gui (WP2-P8): the first tab's guard message; no engine for a single
@@ -50,7 +51,7 @@ def main (args : List String) : IO UInt32 := do
     | none =>
       IO.eprintln s!"unknown engine '{name}'\n{usage}"
       return 2
-  let code ← run (paths.toArray.map System.FilePath.mk) hooks startMsg
+  let code ← run (paths.toArray.map System.FilePath.mk) hooks startMsg root?
   -- Exit right away: a still-running embedded elaboration task (e.g. a long
   -- `#eval`) would otherwise delay process teardown.
   IO.Process.exit code.toUInt8

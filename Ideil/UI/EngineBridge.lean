@@ -850,10 +850,7 @@ edits) when it is outside the workspace root `root` or below a `.lake` directory
 (Lake dependencies such as Mathlib in `.lake/packages`, build outputs): library sources are
 not the user's code. A plain path test; `uiLocation` also tries the `realPath` spellings. -/
 def readOnlyTarget (root p : System.FilePath) : Bool :=
-  let r := root.toString
-  if p.toString == r then false else
-  if !p.toString.startsWith (r ++ "/") then true else
-  ((p.toString.drop (r.length + 1)).toString.splitOn "/").any (· == ".lake")
+  FileTree.readOnlyUnder root p  -- WP4-W1: one implementation
 
 /-- A definition target for the UI: the document's own path for this file (so the reducer
 compares tab paths directly), read-only when outside the workspace root (`Project.find?`, else

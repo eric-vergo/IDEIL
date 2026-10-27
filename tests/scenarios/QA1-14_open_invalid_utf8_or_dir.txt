@@ -3,6 +3,7 @@
 open $ROOT/tests/fixtures/qa/bad_utf8.lean
 assert_alive
 expect (?i)(utf-?8|encoding|cannot)
+# WP4-W1: a directory argument is the workspace folder now: the Welcome tab and its tree
 open $TMP
 assert_alive
-expect (?i)(directory|cannot)
+expect Open Folder

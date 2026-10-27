@@ -80,6 +80,16 @@ inductive AppJob where
   /-- WP3-U10b: the theme editor's Save: the theme file, or `~/.config/ideil/theme.conf` even
   with `IDEIL_THEME=off` (answer: `AppMsg.themeSaved`). -/
   | saveThemeHome (spec : ThemeSpec)
+  /-- WP4-W1: a native Open Folder / Open File dialog starting in `startDir` (synchronous in the
+  GUI; answer: `AppMsg.pathPicked`). -/
+  | pickPath (kind : PickKind) (startDir : System.FilePath)
+  /-- WP4-W1: write the recent-projects file (`State.recentProjects`, `root` first; answer:
+  `AppMsg.projectRecorded`). -/
+  | recordProject (root : System.FilePath)
+  /-- WP4-W1: write the recent-files list as given (a forgotten entry; no answer). -/
+  | saveRecent (files : Array System.FilePath)
+  /-- WP4-W1: write the recent-projects list as given (a forgotten entry; no answer). -/
+  | saveProjects (dirs : Array System.FilePath)
 deriving Repr, BEq, Inhabited
 
 /-- What the reducer asks the IO shell to do. -/
@@ -373,6 +383,10 @@ structure EditorDoc where
   diskNoticed : Option (Nat × Nat) := none
   /-- F (QA6-507): a File > New File buffer (`untitled-N.lean`): Save asks for a path first. -/
   untitled : Bool := false
+  /-- WP4-W1: the workspace rule governs this tab's `readOnly` (`State.setWorkspace`): a clean
+  tab outside the root became read-only (writable again inside a later root); a modified one
+  stays writable until `markSaved` re-applies the rule. -/
+  roByWorkspace : Bool := false
   /-- Round 4 C3: an image tab's zoom (`kind = .image _`). -/
   img : ImageView := {}
   /-- Round 4 C1: the tab's language (`EditorDoc.withLang` at open / Save As; `Change Language
@@ -517,6 +531,10 @@ structure State where
   panelRowsPrev : Option (Option Nat) := none
   /-- Round 4 C1: the "project config changed" notice was shown (once per session). -/
   projectConfigNoticed : Bool := false
+  /-- WP4-W1: recently opened workspace folders, newest first (`~/.config/ideil/projects`). -/
+  recentProjects : Array System.FilePath := #[]
+  /-- WP4-W1: what the open path prompt picks (`acceptPathPick` reads it). -/
+  pathPickKind : PickKind := .folder
 deriving Inhabited
 
 namespace State
@@ -645,7 +663,8 @@ def layout (s : State) : Layout :=
   -- F-4 (QA6-401): the Color Theme tab has no engine, so no infoview: its room goes to the
   -- editor's live sample (the preference is kept; other tabs show the infoview again)
   -- F (QA6-511): a diff tab (read-only, no engine) too, so both sides get the width
-  let p := if s.cur.kind == .themeEditor || s.cur.kind.isDiff then { s.prefs with infoview := false } else s.prefs
+  -- WP4-W1: the Welcome tab too
+  let p := if s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind.isDiff then { s.prefs with infoview := false } else s.prefs
   Layout.compute p s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
     s.buf.lineCount  -- F1b (QA5-14): the gutter follows the line count
 
