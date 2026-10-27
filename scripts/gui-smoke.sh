@@ -34,5 +34,7 @@ if echo "$res2" | grep -q "^shot missing"; then echo "gui-smoke: FAIL (a quickpi
 res="$res
 $res2"
 r2="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" bash scripts/gui-drive.sh tests/gui/image_mouse.txt tests/fixtures/ok.lean tests/fixtures/img/a.png)" && ! echo "$r2" | grep -q "^shot missing" && res="$res"$'\n'"$r2" || { echo "$r2"; echo "gui-smoke: FAIL (tests/gui/image_mouse.txt)"; exit 1; }  # round 4 C3
+w1="$(mktemp -d /tmp/ideil-welcome.XXXXXX)"; mkdir -p "$w1/start" "$w1/proj"; cp tests/fixtures/ok.lean "$w1/proj/A.lean"  # WP4-W1
+r3="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_NOFILE=1 GUI_DRIVE_WORK="$w1" GUI_DRIVE_CWD="$w1/start" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off" bash scripts/gui-drive.sh tests/gui/welcome_mouse.txt)" && ! echo "$r3" | grep -q "^shot missing" && res="$res"$'\n'"$r3" && rm -rf "$w1" || { echo "$r3"; echo "gui-smoke: FAIL (tests/gui/welcome_mouse.txt)"; exit 1; }
 echo "gui-smoke: PASS (exit 0; window shots $(echo "$res" | sed -n 's/^shot: //p' | tr '\n' ' '))"
 exit 0
