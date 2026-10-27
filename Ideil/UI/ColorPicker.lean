@@ -1,5 +1,6 @@
 import Ideil.UI.ThemeSpec
 import Ideil.Term.Input
+import Ideil.UI.Layout
 
 /-!
 # Colour picker (WP3-U10b), pure
@@ -10,20 +11,25 @@ edit round-trips exactly and a grey keeps its hue. `color` is `hslToRgb hsl`.
 
 The box (`boxW × boxH` cells, placed by `Hover.place` in the slot list) has, by row:
 
-* 0 the title (`token.keyword · fg`),
+* 0 the title (`token.keyword · fg`, cut to 30 cells) and the `[✓][✗]` buttons (W5: OK / Cancel,
+  also in the compact box),
 * 1 a 24-cell hue strip (15° a cell) and the new / old swatches, 2 the `▲` hue cursor,
 * 3-10 a 16 × 8 saturation / lightness grid (2 cells a step; `◆` the selected cell): `s = i·100/15`
   left to right, `l` = 100 85 70 50 35 20 10 0 % top (white) to bottom (black); F-4 (QA6-409): the
   50 % row gives the pure, fully saturated hue at its right end,
-* 11 the fields `R 86  G 156  B 214  #569CD6` (the focused one reversed),
-* 12 the flags `[B]old [I]talic [U]nderline [R]everse`, 13 a hint.
+* 11 the fields `◂R 86 ▸ ◂G 156▸ ◂B 214▸ #569CD6` (the focused one reversed; W5: the `◂ ▸`
+  glyphs nudge the value by ∓1 / ±1, Shift ±16),
+* 12 the flags `[B]old [I]talic [U]nderline [R]everse`, 13 the buttons `[OK]  [Cancel]  [Default]`
+  and a hint (W5).
 
 Keys (`Picker.key`): Tab next field; Left/Right adjust the focused field (hue: one cell, Shift
 1°; grid: one column, Shift 1 %; R/G/B: ±1, Shift ±16; flags: move); Up/Down move in the grid
 (off its top / bottom to the next field) or switch fields; hex digits type a colour (applied at
 6 digits; F-4 (QA6-411): any other character, or a seventh digit, is refused with `invalid hex` on
 the hint row and the field in the error colour; a pasted `#RRGGBB` applies); Backspace; Space toggles the focused flag; Enter applies and closes; Esc restores
-the colour the picker opened with. Mouse: `Picker.press` (relative cell in the box).
+the colour the picker opened with. Mouse: `Picker.press` (relative cell in the box; W5: the
+nudges, the buttons, the title glyphs) and `Picker.wheel` (W5: hue ±15° / Shift 1°, grid one
+lightness row / Shift one saturation column, R/G/B ±1 / Shift ±16; wheel down acts as Right / Down).
 
 See docs/decisions/WP3-U10b-theme-editor.md.
 -/
@@ -146,12 +152,38 @@ def gridS (i : Nat) : Float := i.toFloat * 100 / 15
 /-- F-4 (QA6-409): the rows' lightness, with a 50 % row (pure hues at full saturation). -/
 def gridLs : Array Float := #[100, 85, 70, 50, 35, 20, 10, 0]
 def gridL (j : Nat) : Float := gridLs.getD j 0
-/-- F-4 (QA6-402): the box without the flags and hint rows, when 14 rows do not fit. -/
-def compactH : Nat := fieldRow + 1
+/-- Row of the buttons (W5). -/
+def buttonRow : Nat := flagRow + 1
+/-- F-4 (QA6-402): the box without the hint row, when 14 rows do not fit. W5: the flags row is
+kept (13 rows); only the buttons row goes (Enter / Esc and the title's `✓ ✗` cover it). -/
+def compactH : Nat := flagRow + 1
 def hueOf (i : Nat) : Float := i.toFloat * 15
 
 /-- The fields row: (focus, x, width). -/
-def fieldCells : Array (PickFocus × Nat × Nat) := #[(.r, 1, 5), (.g, 8, 5), (.b, 15, 5), (.hex, 22, 8)]
+def fieldCells : Array (PickFocus × Nat × Nat) := #[(.r, 1, 7), (.g, 9, 7), (.b, 17, 7), (.hex, 25, 8)]
+
+/-- W5: column of the `invalid` hint on the fields row. -/
+def invalidCol : Nat := 33
+
+/-- W5: the picker's buttons. -/
+inductive PickButton | ok | cancel | dflt
+deriving BEq, Repr, Inhabited
+
+/-- W5: the buttons row: (button, x, width, label). -/
+def buttonCells : Array (PickButton × Nat × Nat × String) :=
+  #[(.ok, 1, 4, "[OK]"), (.cancel, 7, 8, "[Cancel]"), (.dflt, 17, 9, "[Default]")]
+
+/-- W5: the title row's glyph buttons `[✓][✗]` (OK, Cancel): (button, x, width, label). -/
+def titleCells : Array (PickButton × Nat × Nat × String) :=
+  #[(.ok, 34, 3, "[✓]"), (.cancel, 37, 3, "[✗]")]
+
+/-- W5: the title's width (it is ellipsized to leave room for `titleCells`). -/
+def titleW : Nat := 30
+
+/-- W5: the R/G/B field and nudge direction at column `rx` of the fields row: `◂` (−1), `▸` (+1). -/
+def nudgeAt (rx : Nat) : Option (PickFocus × Int) :=
+  (fieldCells.find? fun (f, x, w) => f != .hex && (rx == x || rx == x + w - 1)).map fun (f, x, _) =>
+    (f, if rx == x then -1 else 1)
 
 /-- The flags row: (flag index, x, width, label). -/
 def flagCells : Array (Nat × Nat × Nat × String) :=
@@ -193,6 +225,9 @@ structure ThemeEditorState where
   picker : Option Picker := none
   flagsCol : Nat := 0
   dragging : Bool := false
+  /-- W5: the first list row set by the wheel (`ThemeEditor.listTop` honours it); a key or a
+  press that moves the selection, and opening the picker, clear it. -/
+  wheelTop? : Option Nat := none
 deriving Inhabited
 
 namespace Picker
@@ -255,6 +290,15 @@ structure Step where
   flagsCol : Nat
   style? : Option Style := none
 
+/-- W5: what a button does: OK applies and closes (Enter), Cancel restores the colour the picker
+opened with (Esc), Default closes with the edited colour set to the terminal default. -/
+def buttonStep (p : Picker) (fc : Nat) : PickButton → Step
+  | .ok => { picker? := none, flagsCol := fc, style? := some p.current }
+  | .cancel => { picker? := none, flagsCol := fc, style? := some p.orig }
+  | .dflt => { picker? := none, flagsCol := fc, style? := some (match p.field with
+      | .fg => { p.style with fg := .default }
+      | .bg => { p.style with bg := .default }) }
+
 /-- A key; `none` when the picker does not take it (Ctrl chords, function keys). -/
 def key (p : Picker) (fc : Nat) (k : Key) (m : Mods) : Option Step :=
   let keep (q : Picker) (fc := fc) : Option Step := some { picker? := some q, flagsCol := fc }
@@ -309,9 +353,13 @@ def key (p : Picker) (fc : Nat) (k : Key) (m : Mods) : Option Step :=
 
 /-- A press (or a drag, `drag := true`) at cell (`rx`, `ry`) of the box. `none`: outside the
 box's targets (a drag only moves on the grid / hue strip). -/
-def press (p : Picker) (fc : Nat) (rx ry : Nat) (drag : Bool := false) : Option Step :=
+def press (p : Picker) (fc : Nat) (rx ry : Nat) (drag : Bool := false) (shift : Bool := false) : Option Step :=
   let live (q : Picker) (fc := fc) : Option Step := some { picker? := some q, flagsCol := fc, style? := some q.current }
-  if ry == hueRow || ry == hueRow + 1 then
+  let button (b : PickButton) : Option Step := some (p.buttonStep fc b)
+  if ry == 0 then
+    if drag then none else
+    (titleCells.find? fun (_, x, w, _) => x ≤ rx && rx < x + w).bind fun (b, _, _, _) => button b
+  else if ry == hueRow || ry == hueRow + 1 then
     if 1 ≤ rx && rx < 1 + hueCells then live { p.setHue (hueOf (rx - 1)) with focus := .hueStrip } else none
   else if gridRow ≤ ry && ry < gridRow + gridRows then
     if 1 ≤ rx && rx < 1 + 2 * gridCols then
@@ -319,11 +367,36 @@ def press (p : Picker) (fc : Nat) (rx ry : Nat) (drag : Bool := false) : Option 
     else none
   else if drag then none
   else if ry == fieldRow then
+    match nudgeAt rx with
+    | some (f, d) => live ({ p with focus := f, hexInput := "", hexErr := "", hexDone := false }.bumpComp f (d * if shift then 16 else 1))
+    | none =>
     (fieldCells.find? fun (_, x, w) => x ≤ rx && rx < x + w).map fun (f, _, _) =>
       { picker? := some { p with focus := f, hexInput := "" }, flagsCol := fc }
   else if ry == flagRow then
     (flagCells.find? fun (_, x, w, _) => x ≤ rx && rx < x + w).bind fun (i, _, _, _) =>
       live { p with style := toggleFlag p.style i, focus := .flags } (fc := i)
+  else if ry == buttonRow then
+    (buttonCells.find? fun (_, x, w, _) => x ≤ rx && rx < x + w).bind fun (b, _, _, _) => button b
+  else none
+
+/-- W5: the wheel at cell (`rx`, `ry`) of the box (`up`: wheel up; down acts as Right / Down):
+the hue strip ±15° (Shift ±1°), the grid one lightness row (Shift: one saturation column),
+an R/G/B field ±1 (Shift ±16); `none` elsewhere. -/
+def wheel (p : Picker) (fc : Nat) (rx ry : Nat) (up shift : Bool) : Option Step :=
+  let live (q : Picker) : Option Step := some { picker? := some q, flagsCol := fc, style? := some q.current }
+  let dir : Int := if up then -1 else 1
+  let p := { p with hexErr := "", hexDone := false, hexInput := "" }
+  if (ry == hueRow || ry == hueRow + 1) && 1 ≤ rx && rx < 1 + hueCells then
+    live { p.setHue (p.hsl.1 + (if shift then 1 else 15) * Float.ofInt dir) with focus := .hueStrip }
+  else if gridRow ≤ ry && ry < gridRow + gridRows && 1 ≤ rx && rx < 1 + 2 * gridCols then
+    let (gi, gj) := p.gridCell
+    let (_, s, l) := p.hsl
+    let step (i : Nat) (n : Nat) : Nat := min (n - 1) (Int.toNat (max 0 (Int.ofNat i + dir)))
+    if shift then live { p.setSL (gridS (step gi gridCols)) l with focus := .slGrid }
+    else live { p.setSL s (gridL (step gj gridRows)) with focus := .slGrid }
+  else if ry == fieldRow then
+    (fieldCells.find? fun (f, x, w) => f != .hex && x ≤ rx && rx < x + w).bind fun (f, _, _) =>
+      live ({ p with focus := f }.bumpComp f (dir * if shift then 16 else 1))
   else none
 
 /-- Whether a box cell is a click target (the GUI's pointing hand). -/
@@ -331,7 +404,9 @@ def clickable (rx ry : Nat) : Bool :=
   ((ry == hueRow || ry == hueRow + 1) && 1 ≤ rx && rx < 1 + hueCells) ||
   (gridRow ≤ ry && ry < gridRow + gridRows && 1 ≤ rx && rx < 1 + 2 * gridCols) ||
   (ry == fieldRow && fieldCells.any fun (_, x, w) => x ≤ rx && rx < x + w) ||
-  (ry == flagRow && flagCells.any fun (_, x, w, _) => x ≤ rx && rx < x + w)
+  (ry == flagRow && flagCells.any fun (_, x, w, _) => x ≤ rx && rx < x + w) ||
+  (ry == 0 && titleCells.any fun (_, x, w, _) => x ≤ rx && rx < x + w) ||  -- W5
+  (ry == buttonRow && buttonCells.any fun (_, x, w, _) => x ≤ rx && rx < x + w)
 
 /-- Black or white, whichever reads on `rgb`. -/
 def contrast (rgb : Nat × Nat × Nat) : Color :=
@@ -339,7 +414,7 @@ def contrast (rgb : Nat × Nat × Nat) : Color :=
   if r * 299 + g * 587 + b * 114 > 128000 then .rgb 0 0 0 else .rgb 255 255 255
 
 /-- Draw the box at `(x, y)` in theme `th`, cut to `cw × ch` cells (F-4, QA6-402: the content
-never runs past the frame; `ch = compactH` drops the flags and hint rows). -/
+never runs past the frame; `ch = compactH` drops the buttons row, W5). -/
 def draw (p : Picker) (fc : Nat) (dst : Screen) (th : Theme) (x0 y0 : Nat) (cw : Nat := boxW)
     (ch : Nat := boxH) : Screen := Id.run do
   let base := th.popup
@@ -348,7 +423,9 @@ def draw (p : Picker) (fc : Nat) (dst : Screen) (th : Theme) (x0 y0 : Nat) (cw :
   let mut scr := Screen.blank boxW boxH
   for r in [0:boxH] do scr := scr.fill (y + r) x boxW { ch := ' ', style := base }
   let fieldName := match p.field with | .fg => "foreground" | .bg => "background"
-  scr := scr.putStr y (x + 1) s!"{p.slot.key} · {fieldName}" { base with bold := true } (boxW - 2)
+  scr := scr.putStr y (x + 1) (ellipsize s!"{p.slot.key} · {fieldName}" titleW) { base with bold := true } titleW
+  let btnSt : Style := { th.accent with bg := base.bg, bold := true }
+  for (_, bx, bw, label) in titleCells do scr := scr.putStr y (x + bx) label btnSt bw
   -- hue strip, cursor, swatches
   for i in [0:hueCells] do
     scr := scr.set (y + hueRow) (x + 1 + i) { ch := ' ', style := { bg := colorOf (hslToRgb (hueOf i, 100, 50)) } }
@@ -376,23 +453,31 @@ def draw (p : Picker) (fc : Nat) (dst : Screen) (th : Theme) (x0 y0 : Nat) (cw :
   let (r, g, b) := p.rgb
   let hex := if p.hexInput.isEmpty then hexOf (r, g, b) else "#" ++ p.hexInput ++ "_"
   let errSt : Style := { base with fg := th.messageFg .error, bold := true }
+  let nudgeSt : Style := { th.dim with bg := base.bg }
   for (f, fx, fw) in fieldCells do
-    let t := match f with
-      | .r => s!"R {r}" | .g => s!"G {g}" | .b => s!"B {b}" | _ => hex
     let st := if f == .hex && !p.hexErr.isEmpty then { errSt with reverse := true } else foc f base
-    scr := scr.putStr (y + fieldRow) (x + fx) (t ++ "".pushn ' ' (fw - min fw t.length)) st fw
+    let pad (t : String) (w : Nat) := t ++ "".pushn ' ' (w - min w t.length)
+    match f with
+    | .hex => scr := scr.putStr (y + fieldRow) (x + fx) (pad hex fw) st fw
+    | _ =>
+      let t := match f with | .r => s!"R {r}" | .g => s!"G {g}" | _ => s!"B {b}"
+      scr := scr.set (y + fieldRow) (x + fx) { ch := '◂', style := nudgeSt }
+      scr := scr.putStr (y + fieldRow) (x + fx + 1) (pad t (fw - 2)) st (fw - 2)
+      scr := scr.set (y + fieldRow) (x + fx + fw - 1) { ch := '▸', style := nudgeSt }
   -- flags
   for (i, fx, fw, label) in flagCells do
     let on := flagOf p.style i
     let st : Style := if on then { th.accent with bg := base.bg, bold := true } else { th.dim with bg := base.bg }
     let st := if p.focus == .flags && fc == i then { st with reverse := true } else st
     scr := scr.putStr (y + flagRow) (x + fx) label st fw
+  -- W5: the buttons, then the hint (or the hex error) in columns 28..39
+  for (_, bx, bw, label) in buttonCells do scr := scr.putStr (y + buttonRow) (x + bx) label btnSt bw
   if p.hexErr.isEmpty then
-    scr := scr.putStr (y + flagRow + 1) (x + 1) "Tab field ←→ adjust Enter ok Esc undo" { th.dim with bg := base.bg } (boxW - 2)
+    scr := scr.putStr (y + buttonRow) (x + 29) "Tab ←→" { th.dim with bg := base.bg } (boxW - 30)
   else
-    scr := scr.putStr (y + flagRow + 1) (x + 1) p.hexErr errSt (boxW - 2)
-  -- the error also shows next to the fields, so the compact box (no hint row) shows it too
-  if !p.hexErr.isEmpty then scr := scr.putStr (y + fieldRow) (x + 31) "invalid" errSt (boxW - 32)
+    scr := scr.putStr (y + buttonRow) (x + 28) p.hexErr errSt (boxW - 28)
+  -- the error also shows next to the fields, so the compact box (no buttons row) shows it too
+  if !p.hexErr.isEmpty then scr := scr.putStr (y + fieldRow) (x + invalidCol) "invalid" errSt (boxW - invalidCol)
   -- copy the `cw × ch` corner onto the screen
   let mut dst := dst
   for r in [0:min ch boxH] do

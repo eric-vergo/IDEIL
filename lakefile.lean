@@ -219,6 +219,10 @@ lean_lib C2Tests where
 lean_lib W2Tests where
   roots := #[`LeanTests.W2Session]
 
+/-- Round 4 W5 checks (`LeanTests/W5ThemeMouse.lean`, run by `ideil-gui-test`). -/
+lean_lib W5Tests where
+  roots := #[`LeanTests.W5ThemeMouse]
+
 lean_exe «ideil-gui» where
   root := `IdeilGui.Main
   supportInterpreter := true

@@ -501,4 +501,26 @@ def _root_.Ideil.Term.Screen.fillDefaults (scr : Screen) (base : Style) : Screen
           fg := if st.fg == .default then base.fg else st.fg
           bg := if st.bg == .default then base.bg else st.bg } } }
 
+
+/-- W5: the slot a lexer / semantic kind is drawn with: the inverse of `ThemeSpec.themeSlot?`'s
+`t.token kind` rows (unit-checked against `Theme.token`). Exhaustive, no wildcard: a new
+`Lex.Kind` must name its slot here. -/
+def ThemeSlot.ofToken : Ideil.Lang.Lex.Kind → ThemeSlot
+  | .text => .tokText
+  | .comment => .tokComment
+  | .docComment => .tokDocComment
+  | .string => .tokString
+  | .interp => .tokInterp
+  | .char => .tokChar
+  | .number => .tokNumber
+  | .keyword => .tokKeyword
+  | .hashCommand => .tokHashCommand
+  | .attribute => .tokAttribute
+  | .sorry => .tokSorry
+  | .ident => .tokIdent
+  | .symbol => .tokSymbol
+  | .variable => .semVariable
+  | .property => .semProperty
+  | .function => .semFunction
+
 end Ideil.UI

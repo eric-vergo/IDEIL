@@ -20,6 +20,7 @@ import LeanTests.C1Lang
 import LeanTests.W3Mru
 import LeanTests.C2Markdown
 import LeanTests.W2Session
+import LeanTests.W5ThemeMouse
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -364,6 +365,8 @@ def main : IO UInt32 := do
   C2Markdown.run (fun n ok d => check r n ok d)
   -- round 4 W2: session restore per project (LeanTests/W2Session.lean)
   W2Session.run (fun n ok d => check r n ok d)
+  -- round 4 W5: mouse control on the colour theme page (LeanTests/W5ThemeMouse.lean)
+  W5ThemeMouse.run (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1
