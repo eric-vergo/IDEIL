@@ -14,6 +14,7 @@ import LeanTests.F5Fixes
 import LeanTests.FVFixes
 import LeanTests.U9Bounds
 import LeanTests.P1PickMouse
+import LeanTests.W1Welcome
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -345,6 +346,8 @@ def main : IO UInt32 := do
   FVFixes.run (fun n ok d => check r n ok d)
   -- WP4-P1: the quick pick and the mouse (LeanTests/P1PickMouse.lean)
   P1PickMouse.run (fun n ok d => check r n ok d)
+  -- WP4-W1: the Welcome tab, Open Folder / File / Recent, the workspace switch
+  W1Welcome.run (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1
