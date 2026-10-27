@@ -36,6 +36,8 @@ inductive DocKind where
   | text
   | diff (d : DiffData)
   | themeEditor
+  /-- WP4-W1: the Welcome tab (`Ideil/UI/Welcome.lean`). -/
+  | welcome
 deriving BEq, Inhabited
 
 namespace DiffData

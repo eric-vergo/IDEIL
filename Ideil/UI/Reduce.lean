@@ -148,7 +148,10 @@ def openDoc (s : State) (d : EditorDoc) : State :=
   let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
   match s.docs.findIdx? (·.doc.path == d.doc.path) with
   | some i => { s with active := i, focus := .editor }
-  | none => { s with docs := s.docs.push d, active := s.docs.size, focus := .editor }
+  | none =>
+    -- WP4-W1: the active Welcome tab gives its place to the document opened from it
+    if s.cur.kind == .welcome then { s with docs := s.docs.set! s.active d, focus := .editor } else
+    { s with docs := s.docs.push d, active := s.docs.size, focus := .editor }
 
 def closePrompt (name : String) (key : String := "Ctrl-W") : String :=
   s!"Unsaved changes in {name}. {key} again closes, Esc cancels"
@@ -605,6 +608,11 @@ def markSaved (s : State) (doc : Document) : State :=
         if ps.contains rel then s else { s with scan := some (ps.push rel) }
       else s
     | none => s
+  -- WP4-W1: a tab the workspace rule governs follows it once saved (outside the root: read-only)
+  let s := if !s.cur.roByWorkspace || s.tree.root.toString.isEmpty then s else
+    let abs := FileTree.absOf s.tree.cwd doc.path
+    let ro := FileTree.readOnlyUnder s.tree.root abs
+    s.modifyDoc fun d => { d with readOnly := ro, roByWorkspace := ro }
   { (s.setDoc doc).setOverwriteArmed false with
     message := s!"Saved {doc.displayName} ({n} line{if n == 1 then "" else "s"})" }
 

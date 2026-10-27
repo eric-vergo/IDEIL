@@ -106,6 +106,15 @@ def relTo (root p : System.FilePath) : String :=
 
 private def lower (s : String) : String := s.map Char.toLower
 
+/-- WP4-W1: `p` (absolute) is outside the workspace `root` or below a `.lake` directory inside
+it: library sources and other projects' files, opened read-only (`EngineBridge.readOnlyTarget`,
+`State.setWorkspace`). A plain path test. -/
+def readOnlyUnder (root p : System.FilePath) : Bool :=
+  let r := root.toString
+  if p.toString == r then false else
+  if !p.toString.startsWith (r ++ "/") then true else
+  ((p.toString.drop (r.length + 1)).toString.splitOn "/").any (· == ".lake")
+
 /-- Drop the ignored names; directories first, then case-insensitive by name. -/
 def sortEntries (es : Array (String × Bool)) : Array (String × Bool) :=
   -- F1b: hidden files too

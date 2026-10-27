@@ -1,12 +1,12 @@
 /* IDEIL.app start-up (WP3-U3b; was mac/launcher.m), linked only into ideil-gui; ObjC, ARC, see
  * docs/PURITY.md. ideil_gui_entry (c/ideil_gui_main.c) calls ideil_gui_cocoa_prelaunch on the main
  * thread before the Lean thread. Outside a .app: nothing. Inside IDEIL.app: elan check, the Lean
- * toolchain on PATH (as scripts/env.sh), and with no file argument NSApp runs until the document
- * Apple Event comes or the user picks a file (Open… / New… / Quit after 0.3 s); then chdir to its
- * folder and argv for the Lean `main`. GLFW later finds NSApp finished launching and keeps it. */
+ * toolchain on PATH (as scripts/env.sh), and with no argument NSApp runs until launching finished
+ * (a document Apple Event, file or folder, comes first): then chdir to the folder (or the file's
+ * folder) and argv for the Lean `main`; no document: no argument (the Welcome tab, WP4-W1).
+ * GLFW later finds NSApp finished launching and keeps it. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
-#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include <unistd.h>
 
 static NSString *g_lean; static NSArray<NSString *> *g_files;  /* ~/.elan/bin/lean; the document */
@@ -48,29 +48,12 @@ static void __attribute__((noreturn)) noToolchain(void) {
   [self done:@[files.firstObject]];
 }
 - (void)applicationDidFinishLaunching:(NSNotification *)n {  /* openFiles: comes first when a document came */
-  [NSApp activateIgnoringOtherApps:YES]; if (g_files) return;
-  [self performSelector:@selector(ask) withObject:nil afterDelay:0.3];
+  [NSApp activateIgnoringOtherApps:YES]; if (!g_files) [self done:@[]];  /* WP4-W1: the Welcome tab */
 }
 - (void)done:(NSArray<NSString *> *)files {  /* leave [NSApp run]; the Lean thread starts next */
-  if (g_files) return; g_files = files;
-  [NSObject cancelPreviousPerformRequestsWithTarget:self]; [NSApp stop:nil];
+  if (g_files) return; g_files = files; [NSApp stop:nil];
   [NSApp postEvent:[NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint
     modifierFlags:0 timestamp:0 windowNumber:0 context:nil subtype:0 data1:0 data2:0] atStart:YES];
-}
-- (void)ask { if (g_files) return;
-  NSAlert *a = [NSAlert new];
-  a.messageText = @"IDEIL"; a.informativeText = @"Open a Lean file, or start a new one.";
-  [a addButtonWithTitle:@"Open…"]; [a addButtonWithTitle:@"New…"]; [a addButtonWithTitle:@"Quit"];
-  NSModalResponse r = [a runModal];
-  UTType *lean = [UTType typeWithFilenameExtension:@"lean"];
-  NSSavePanel *p = r == NSAlertFirstButtonReturn ? [NSOpenPanel openPanel] : [NSSavePanel savePanel];
-  if (r == NSAlertThirdButtonReturn) exit(0);
-  if (lean) p.allowedContentTypes = @[lean];
-  p.allowsOtherFileTypes = YES; p.nameFieldStringValue = @"Untitled.lean";
-  if ([p runModal] != NSModalResponseOK) exit(0);
-  if (r == NSAlertSecondButtonReturn)
-    [NSFileManager.defaultManager createFileAtPath:p.URL.path contents:[NSData data] attributes:nil];
-  [self done:@[p.URL.path]];
 }
 @end
 
@@ -87,8 +70,9 @@ char **ideil_gui_cocoa_prelaunch(int *argc, char **argv) {
       IdeilLaunch *l = [IdeilLaunch new]; NSApplication.sharedApplication.delegate = l;
       [NSApp run]; [args addObjectsFromArray:g_files];
     }
-    NSString *file = args.lastObject;
-    if (file && ![file hasPrefix:@"-"]) chdir(file.stringByDeletingLastPathComponent.fileSystemRepresentation);
+    NSString *file = args.lastObject; BOOL dir = NO;  /* WP4-W1: a folder is the working directory */
+    if (file && ![file hasPrefix:@"-"] && [NSFileManager.defaultManager fileExistsAtPath:file isDirectory:&dir])
+      chdir((dir ? file : file.stringByDeletingLastPathComponent).fileSystemRepresentation);
     char **out = calloc(args.count + 2, sizeof *out); out[0] = argv[0];
     for (NSUInteger i = 0; i < args.count; i++) out[i + 1] = strdup(args[i].fileSystemRepresentation);
     *argc = (int)args.count + 1;

@@ -41,9 +41,20 @@ def requested (flag? : Option String) : IO String := do
 /-- `(engine name for the bridge, start message)` for `requested` (flag, else
 `IDEIL_ENGINE`, else `defaultEngine`, see `requested`) on `paths`. -/
 def chooseEngine (requested : String) (paths : List String) : IO (String × String) := do
+  if paths.isEmpty then return (requested, "")  -- WP4-W1: the Welcome tab (no file to guard)
   let path := paths.headD ""
   let (_, startMsg) ← EngineBridge.guardEngine requested path
   let name ← if paths.length == 1 && (← unreadable path) then pure "off" else pure requested
   return (name, startMsg)
+
+/-- WP4-W1: the first argument that is an existing directory is the workspace folder (the root,
+`Tree.rootOfDir`); the others are files, one tab each. -/
+def splitArgs (args : List String) : IO (Option System.FilePath × List String) := do
+  let mut root? : Option System.FilePath := none
+  let mut files : Array String := #[]
+  for a in args do
+    if root?.isNone && (← (System.FilePath.mk a).isDir) then root? := some a
+    else files := files.push a
+  return (root?, files.toList)
 
 end Ideil.UI.Launch

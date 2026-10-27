@@ -87,6 +87,12 @@ structure Backend where
   idle : (ms : Nat) → IO Bool := fun _ => pure false
   /-- F (QA6-112): the window's light / dark appearance (the macOS title bar follows the theme). -/
   setAppearance : (light : Bool) → IO Unit := fun _ => pure ()
+  /-- WP4-W1: the native Open Folder (`folder`) / Open File panel starting in `startDir`
+  (modal); the chosen path, `none` when cancelled. -/
+  pickPath : (folder : Bool) → (startDir : String) → IO (Option String) := fun _ _ => pure none
+  /-- WP4-W1: native dialogs exist (`false`: the path prompt instead; raylib with
+  `IDEIL_GUI_NO_DIALOGS=1`, scripted runs). -/
+  hasDialogs : IO Bool := pure false
 
 /-- Whole pixels from metrics × 100 (`fontMetrics`), rounded up so glyphs never overlap. -/
 def cellOf (m : Nat × Nat) : Nat × Nat := (max 1 ((m.1 + 99) / 100), max 1 ((m.2 + 99) / 100))

@@ -186,12 +186,19 @@ target ideil_gui_idle_o pkg : System.FilePath := do
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_idle.m"
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
 
+/-- WP4-W1: the Open Folder / Open File panel (NSOpenPanel on the main thread). -/
+target ideil_gui_open_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_open.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_open.m"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc",
+    "-Wno-deprecated-declarations", "-I", (← getLeanIncludeDir).toString] "cc"
+
 lean_exe «ideil-gui» where
   root := `IdeilGui.Main
   supportInterpreter := true
   moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o, ideil_gui_font_o, ideil_gui_win_o,
     ideil_gui_keys_o, ideil_gui_glyphs_o, ideil_gui_menu_o,
-    ideil_gui_cocoa_o, ideil_gui_idle_o]
+    ideil_gui_cocoa_o, ideil_gui_idle_o, ideil_gui_open_o]
   -- `-e`: start at the trampoline in c/ideil_gui_main.c (see docs/decisions/WP-14-main-thread.md).
   -- F-A: raylib is linked statically (`libraylib.a`, with the GLFW it bundles) so that
   -- c/ideil_gui_keys.c can call GLFW's public API, which Homebrew's dylib does not export.

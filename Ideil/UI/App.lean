@@ -86,6 +86,9 @@ structure Platform where
   /-- GUI only (WP2-P8): reload the font at `px` points; the new grid `(cols, rows)`, `none`
   when the platform has no font (the terminal). -/
   setFontSize : (px : Nat) → IO (Option (Nat × Nat)) := fun _ => pure none
+  /-- WP4-W1: a native Open Folder / Open File dialog starting in the directory; `.unsupported`
+  (the default, the terminal): the reducer shows the path prompt instead. -/
+  pickPath : PickKind → System.FilePath → IO PickResult := fun _ _ => pure .unsupported
 
 /-- WP3-T3: the terminal panel's running shell (`State.term.id` names it). -/
 structure TermConn where
@@ -500,6 +503,16 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
       let text? ← try pure (some (← Ideil.Rt.IO.readFile p)) catch _ => pure none
       return Event.app (.fileRead p text?)
     sh := { sh with jobs := sh.jobs.push t }
+  -- WP4-W1: the native dialog (synchronous: the window is modal meanwhile), recent projects
+  | .io (.pickPath kind dir) =>
+    let r ← try pf.pickPath kind dir catch _ => pure .unsupported
+    sh := pushEvent { sh with prev := none, needFrame := true } (.app (.pathPicked kind r))
+  | .io (.recordProject _) =>
+    -- the reducer already put `root` first in `recentProjects`; this writes the list
+    let ok ← try Ideil.Project.Tree.writeProjects sh.st.recentProjects; pure true catch _ => pure false
+    sh := pushEvent sh (.app (.projectRecorded ok))
+  | .io (.saveRecent files) => Ideil.Project.Tree.writeRecent files
+  | .io (.saveProjects dirs) => Ideil.Project.Tree.writeProjects dirs
   -- the other jobs' handlers arrive with the features that need them (rename)
 
   | .io _ => pure ()
@@ -628,8 +641,12 @@ def tuiPlatform (out : IO.FS.Stream) : Platform where
   setTitle t := Ansi.write out (Ansi.osc2 t)
   setRecovery p t := Raw.setRecovery p t
 
-/-- Load `paths` into tabs (the first one active), with the open message of the first. -/
-def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows : Nat) : IO State := do
+/-- Load `paths` into tabs (the first one active), with the open message of the first.
+WP4-W1: `root?` is a folder argument (`Launch.splitArgs`): the workspace root is its Lake
+workspace (`Tree.rootOfDir`); with no paths the tab is the Welcome page and the root the working
+directory, except `/` (a Finder launch: no folder until one is opened). -/
+def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows : Nat)
+    (root? : Option System.FilePath := none) : IO State := do
   let mut docs : Array EditorDoc := #[]
   let mut message := ""
   for p in paths do
@@ -639,8 +656,15 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   if docs.isEmpty then docs := #[{}]
   -- P6: the file tree's root (Lake workspace, else the first file's directory), recent files
   let cwd ← IO.currentDir
-  let root ← Ideil.Project.Tree.rootFor paths[0]?
+  let root : System.FilePath ← match root? with  -- WP4-W1
+    | some d => Ideil.Project.Tree.rootOfDir d
+    | none =>
+      if !paths.isEmpty then Ideil.Project.Tree.rootFor paths[0]?
+      else pure (if cwd.toString == "/" then "" else cwd)
   let mut recent ← Ideil.Project.Tree.readRecent
+  let mut recentProjects ← Ideil.Project.Tree.readProjects  -- WP4-W1
+  unless root.toString.isEmpty || Ideil.Project.Tree.isTempPath (← IO.getEnv "TMPDIR") root do
+    recentProjects ← Ideil.Project.Tree.addProject recentProjects root
   for d in docs.reverse do
     if paths.isEmpty || d.doc.loadError.isSome then continue
     recent ← Ideil.Project.Tree.addRecent recent (FileTree.absOf cwd d.doc.path)
@@ -650,18 +674,24 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   -- F-4 (QA6-413): a theme file with bad lines says so once
   let bad? ← Ideil.Project.ThemeFile.badLinesReport (← Ideil.Project.ThemeFile.themeEnv) (← IO.getEnv "HOME")
   if let some m := bad? then message := if message.isEmpty then m else s!"{message}  ({m})"
-  return ({ docs, cols, rows, message, tree := FileTree.ofRoot root cwd, recent, themeStart?, themeCustom?, errorLens, git } : State).withConfig (← Ideil.Project.Config.load)  -- WP3-U9
-    |>.ensureVisible.initTheme {}
+  let tree := if root.toString.isEmpty then ({ cwd } : FileTree) else FileTree.ofRoot root cwd
+  let st := ({ docs, cols, rows, message, tree, recent, themeStart?, themeCustom?, errorLens, git, recentProjects } : State).withConfig (← Ideil.Project.Config.load)  -- WP3-U9
+  -- WP4-W1: no file: the Welcome tab, and the folder's tree in the sidebar
+  let st := if !paths.isEmpty then st else
+    let st := { st with docs := #[Welcome.doc st], active := 0 }
+    if root.toString.isEmpty then st else { st with prefs := { st.prefs with sidebar := true } }
+  return st.ensureVisible.initTheme {}
 
 /-- Run the editor on `paths` (one tab each) until the user quits. -/
-def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String := "") : IO UInt32 := do
+def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String := "")
+    (root? : Option System.FilePath := none) : IO UInt32 := do
   let noAlt := (← IO.getEnv "IDEIL_NO_ALT_SCREEN") == some "1"
   let mouse := (← IO.getEnv "IDEIL_NO_MOUSE") != some "1"
   let out ← IO.getStdout
   -- colour depth, once: `IDEIL_COLORS`, `COLORTERM`, `TERM` (truecolour `rgb` is quantised below)
   let caps ← Ansi.Caps.detect
   let (cols, rows) ← termSize
-  let st ← initialState paths startMsg cols rows
+  let st ← initialState paths startMsg cols rows root?
   let st := st.withBar (← IO.getEnv "IDEIL_COMMAND_BAR") (← IO.getEnv "IDEIL_CHROME")  -- WP3-U9
   let st := st.withChrome (← IO.getEnv "IDEIL_CHROME")  -- WP3-U8
   -- P3: hand-picked token colours on a 16-colour terminal (quantised Dark+ is mostly grey);

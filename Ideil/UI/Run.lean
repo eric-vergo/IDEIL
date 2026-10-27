@@ -14,6 +14,7 @@ import Ideil.UI.RunDiff
 import Ideil.UI.ThemeEditor
 import Ideil.UI.RunChrome
 import Ideil.UI.RunDisk
+import Ideil.UI.RunWorkspace
 
 /-!
 # `Command.run` (WP2-P1)
@@ -51,6 +52,7 @@ def handlers : List CommandHandler := [
   RunDiff.handle,  -- WP3-U7: diff with HEAD / another file, Comparator audit
   RunCodeActions.handle,  -- E3: Quick Fix… (Alt-Enter; GUI Ctrl-. / Cmd-.)
   RunDisk.handle,  -- F (QA6-502): File: Revert File
+  RunWorkspace.handle,  -- WP4-W1: Open Folder / File / Recent, Welcome, Close Folder
   RunCore.handle]
 
 /-- Run command `c`. -/

@@ -50,6 +50,10 @@ inductive Command where
   | quickFix
   /-- F (QA6-502): reload the active file from disk, dropping its changes. -/
   | revertFile
+  /-- WP4-W1: Open Folder / Open File (native dialog, else the path prompt), the recent
+  projects and files, the Welcome tab, close the workspace folder; `acceptPathPick` is the path
+  prompt's Enter (palette-hidden, `hidden`). -/
+  | openFolder | openFileDialog | openRecent | showWelcome | closeWorkspace | acceptPathPick
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -77,12 +81,18 @@ def all : Array Command := #[
   gitDiffHead, compareWith, comparatorAudit,  -- WP3-U7
   openThemeEditor, resetTheme,  -- WP3-U10b
   quickFix,  -- E3
-  revertFile]  -- F (QA6-502)
+  revertFile,  -- F (QA6-502)
+  openFolder, openFileDialog, openRecent, showWelcome, closeWorkspace, acceptPathPick]  -- WP4-W1
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
 def guiOnly : Command → Bool
   | zoomIn | zoomOut | zoomReset => true
+  | _ => false
+
+/-- WP4-W1: commands the palette never lists (internal steps of a prompt). -/
+def hidden : Command → Bool
+  | acceptPathPick => true
   | _ => false
 
 /-- Palette and key-reference title. -/
@@ -172,6 +182,12 @@ def title : Command → String
   | resetTheme => "Preferences: Reset Theme"
   | quickFix => "Quick Fix…"  -- E3
   | revertFile => "File: Revert File"  -- F (QA6-502)
+  | openFolder => "File: Open Folder…"  -- WP4-W1
+  | openFileDialog => "File: Open File…"
+  | openRecent => "File: Open Recent…"
+  | showWelcome => "View: Welcome"
+  | closeWorkspace => "File: Close Folder"
+  | acceptPathPick => "Open Path"
 
 
 /-- The message of a command that has no implementation yet (later packages add them). -/
