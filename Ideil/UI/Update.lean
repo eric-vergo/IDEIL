@@ -72,7 +72,8 @@ def quickPickAccept (s : State) (q : QuickPickState) : State × Array Cmd :=
     | none => (s0, #[])
   | _ =>
     match (q.selected?.map (·.action) : Option PickAction) with
-    | some (.command c) => c.run (s0.restorePreview q)
+    | some (.command c) => s0.recordThen c (q.effMode == .commands) fun s => c.run (s.restorePreview q)  -- round 4 W3: MRU
+    | some (.forgetMru k) => s0.forgetMruInPick q k  -- round 4 W3: an MRU row's ×
     | some (.tab i) => (s0.restorePreview q).switchTab i
     | some (.openPath p) => (s0.restorePreview q).openPath p  -- P6
     | some (.codeAction i) => (s0.restorePreview q).applyCodeAction i  -- E3
@@ -291,6 +292,7 @@ def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
 first; then `c` runs as its key would, with the same clean-up as `keyEvent`. The find bar
 stays (Find from the menu refocuses it). -/
 def menuCommand (s : State) (c : Command) : State × Array Cmd :=
+  s.recordThen c true fun s =>  -- round 4 W3: the menu bar records the command (MRU)
   -- F-1 (QA6-101): Quit chosen again while the quit prompt is up quits, as `Ctrl-Q` does there;
   -- Close Tab again while the close prompt is up closes
   match s.mode, c with

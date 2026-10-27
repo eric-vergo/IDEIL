@@ -90,6 +90,9 @@ inductive AppJob where
   | saveRecent (files : Array System.FilePath)
   /-- WP4-W1: write the recent-projects list as given (a forgotten entry; no answer). -/
   | saveProjects (dirs : Array System.FilePath)
+  /-- Round 4 W3: write the recently used command keys to `~/.config/ideil/commands`
+  (answer: `AppMsg.commandMruSaved`). -/
+  | saveCommandMru (keys : Array String)
 deriving Repr, BEq, Inhabited
 
 /-- What the reducer asks the IO shell to do. -/
@@ -535,6 +538,11 @@ structure State where
   recentProjects : Array System.FilePath := #[]
   /-- WP4-W1: what the open path prompt picks (`acceptPathPick` reads it). -/
   pathPickKind : PickKind := .folder
+  -- Round 4 W3 (palette MRU; `Ideil/UI/RunMru.lean`) -----------------------------------------
+  /-- The recently used command keys (`Command.key`), newest first, at most 10. -/
+  commandMru : Array String := #[]
+  /-- The MRU is persisted (`~/.config/ideil/commands` in use; off in the tests). -/
+  mruOn : Bool := false
 deriving Inhabited
 
 namespace State

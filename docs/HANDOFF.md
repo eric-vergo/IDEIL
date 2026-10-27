@@ -88,3 +88,9 @@ decisions to review, open bugs, how to run, what was verified by hand, next step
   QA6-120, QA6-518 and three old P3s. Ranked next steps: NIGHT-REPORT-3 (k).
 - Agents must not leave `~/.config/ideil/` behind: the test executables and the harness switch
   config, theme and recent files off; `scripts/home-leak-check.sh <exe>` checks it.
+
+Files under `~/.config/ideil/` (round 4 additions; each is off in the test mains and the harness):
+
+| File | Override | What |
+|---|---|---|
+| `commands` | `IDEIL_CONFIG` (sibling of the config file; `off` disables both) | W3: the palette's recently used command keys (`Command.key`), newest first, ≤ 10 (`Ideil/Project/Config.lean` `loadCommands/saveCommands`) |

@@ -66,6 +66,8 @@ inductive PickAction where
   | descend (p : System.FilePath)
   /-- WP4-W1: forget a recent project (`project`) or file (a `×` of Open Recent). -/
   | forgetRecent (p : System.FilePath) (project : Bool)
+  /-- Round 4 W3: an MRU row's `×`: drop `key` from the recently used commands. -/
+  | forgetMru (key : String)
 deriving Repr, BEq, Inhabited
 
 structure PickItem where
@@ -131,6 +133,9 @@ structure QuickPickState where
   pathKind : PickKind := .folder
   /-- WP4-W1: the listing of `pathDir?` (`(name, isDir)`, sorted), once it arrived. -/
   pathEntries : Array (String × Bool) := #[]
+  /-- Round 4 W3: the recently used command keys, newest first (`State.commandMru`); the palette
+  lists them first (`commandItems`). -/
+  mru : Array String := #[]
 deriving Repr, BEq, Inhabited
 
 namespace QuickPick
@@ -142,9 +147,20 @@ def commandsTitle : String := "IDEIL commands (type to filter, Esc closes)"
 
 /-- Palette items: every command with its keys. F1b (QA5-10): the terminal's keys and no
 GUI-only command (zoom) in the TUI; the GUI's keys (`Cmd-…`) in the GUI. -/
-def commandItems (gui : Bool := false) : Array PickItem :=
-  (Command.all.filter fun c => (gui || !c.guiOnly) && !c.hidden).map fun c =>
-    { label := c.title, detail := ", ".intercalate (KeyMap.shellKeysFor gui c).toList, action := .command c }
+def commandItems (gui : Bool := false) (mru : Array String := #[]) : Array PickItem :=
+  let shown := fun (c : Command) => (gui || !c.guiOnly) && !c.hidden  -- WP4-W1: hidden
+  let item := fun (c : Command) =>
+    ({ label := c.title, detail := ", ".intercalate (KeyMap.shellKeysFor gui c).toList, action := .command c } : PickItem)
+  -- Round 4 W3: the recently used commands first (newest first), each with a `×`; then the
+  -- others in `Command.all` order. `Fuzzy.rank` keeps this order for equal scores.
+  let recent := (mru.filterMap Command.ofKey?).filter shown
+  if recent.isEmpty then (Command.all.filter shown).map item else
+  let tag := fun (it : PickItem) (t : String) =>
+    { it with detail := if it.detail.isEmpty then t else it.detail ++ "  " ++ t }
+  let firsts := recent.map fun c =>
+    { tag (item c) "recently used" with closeAction := some (.forgetMru c.key) }
+  let others := ((Command.all.filter shown).filter fun c => !recent.contains c).map item
+  firsts ++ others.modify 0 (tag · "other commands")
 
 /-- Parse `N` or `N:C` (1-based) for go to line. -/
 def parseLine (t : String) : Option (Nat × Option Nat) :=
@@ -239,7 +255,7 @@ def refresh (q : QuickPickState) : QuickPickState :=
     { q with items, filtered, sel := 0, scroll := 0 }
   | none =>
   let items : Array PickItem := match q.effMode with
-    | .commands => commandItems q.gui
+    | .commands => commandItems q.gui q.mru  -- round 4 W3
     | .files => if q.filterText.isEmpty && !q.recent.isEmpty then q.recent else q.files
     | .symbols => q.symbols
     | .line =>
