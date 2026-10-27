@@ -891,7 +891,9 @@ def applyInfoUpdate (s : State) (u : EngineUpdate) : State :=
     if info.autoShown then s
     else if s.showGoals then s.modifyDoc fun d => { d with info := { d.info with autoShown := true } }
     -- F1b (QA5-09): only when the editor keeps `Layout.autoInfoMinEditor` columns
-    else if !g.goals.isEmpty && Layout.infoAutoFits s.prefs s.cols then
+    -- round 4 C4: never when it would hide a shown split
+    else if !g.goals.isEmpty && Layout.infoAutoFits s.prefs s.cols &&
+        (!s.isSplit || (layout s).splitBorder.isEmpty || !(layout (s.setShowGoals true)).splitBorder.isEmpty) then
       { (s.setShowGoals true) with infoAuto := true }.modifyDoc fun d => { d with info := { d.info with autoShown := true } }
     else s
 -- P5 end

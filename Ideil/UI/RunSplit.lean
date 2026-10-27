@@ -51,7 +51,8 @@ def blankTab (s : State) : EditorDoc := Id.run do
   let all := s.allDocs
   for _ in [0:all.size + 1] do
     if all.any (·.doc.path.toString == s!"untitled-{k}.lean") then k := k + 1 else break
-  return { doc := { path := s!"untitled-{k}.lean" }, untitled := true }
+  -- plain text: no engine for a placeholder (a file opened there replaces it)
+  return { doc := { path := s!"untitled-{k}.lean" }, untitled := true, lang := .text }
 
 /-- `View: Split Editor Right`: a right group with a blank tab, focused. -/
 def splitEditor (s : State) : State × Array Cmd :=
