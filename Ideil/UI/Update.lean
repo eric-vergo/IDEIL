@@ -317,6 +317,10 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
     match s.menuMouse Command.run m with
     | some r => r
     | none =>
+    match s.quickPickMouse quickPickAccept restorePreview m with  -- WP4-P1: rows, ×, wheel; a press outside closes it and goes on
+    | some r => r
+    | none =>
+    let s := s.quickPickOutside restorePreview m
     let s := if m.kind == .press then s.closeMenu else s
     -- P7: a press closes the popups; Ctrl-click goes to the definition; motion (GUI) rests
     let s := { s.navMouseClose m with centerJump := false }  -- F1b (QA5-08)

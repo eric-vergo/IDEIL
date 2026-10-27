@@ -283,6 +283,12 @@ def barBox (l : Layout) : Rect :=
   let w := min 60 (r.w / 2)
   ⟨r.x + (r.w - w) / 2, r.y, w, 1⟩
 
+/-- WP4-P1 (moved from `View.barAnchor`): the command bar's centre box `(x, y, w)` as the quick
+pick's anchor; `none` when the bar is off (the pick is centred). -/
+def barAnchor? (l : Layout) : Option (Nat × Nat × Nat) :=
+  let b := l.barBox
+  if b.isEmpty then none else some (b.x, b.y, b.w)
+
 /-- Columns of the bar's glyphs: back, forward, sidebar, panel, infoview. -/
 def barCols (l : Layout) : Nat × Nat × Nat × Nat × Nat :=
   let w := l.commandBar.w

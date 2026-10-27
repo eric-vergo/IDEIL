@@ -30,6 +30,8 @@ inductive MenuAction where
   | panelJump (i : Nat)
   /-- Panel: hide it. -/
   | panelClear
+  /-- WP4-P1: close the menu, nothing else (the quick pick's `Close`). -/
+  | dismiss
 deriving Repr, BEq, Inhabited
 
 structure MenuItem where
@@ -106,6 +108,17 @@ def forTerminal (isGui : Bool := false) (hasSel : Bool := false) : Array MenuIte
 /-- The infoview. -/
 def forInfoview (isGui : Bool := false) : Array MenuItem :=
   #[cmdItem isGui .pinInfoview "Pin / Unpin", cmdItem isGui .toggleInfoview "Toggle Infoview"]
+
+/-- WP4-P1: a right press on the command bar's centre box: the quick-pick entry points (a mouse
+path to the palette in the TUI, which has no menu bar). -/
+def forBar (isGui : Bool := false) : Array MenuItem :=
+  #[cmdItem isGui .palette "Command Palette…", cmdItem isGui .quickOpen "Go to File…",
+    cmdItem isGui .outline "Go to Symbol…", cmdItem isGui .gotoLine "Go to Line…"]
+
+/-- WP4-P1: a right press inside the command palette (W3 adds `Clear recently used` and
+`Forget "<title>"` here). -/
+def forPalette : Array MenuItem :=
+  #[{ title := "Close", keys := "Esc", action := .dismiss }]
 
 /-- Width of the box: a blank, the longest title, two blanks, the longest key, a blank. -/
 def width (items : Array MenuItem) : Nat :=

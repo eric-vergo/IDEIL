@@ -823,9 +823,7 @@ def drawStatus (scr : Screen) (s : State) (l : Layout) : Screen :=
 -- WP3-U9 begin: the command bar, the dragged border, the quick pick's box
 
 /-- The command bar's centre box as the quick pick's anchor (`none`: the bar is off). -/
-def barAnchor (l : Layout) : Option (Nat × Nat × Nat) :=
-  let b := l.barBox
-  if b.isEmpty then none else some (b.x, b.y, b.w)
+def barAnchor (l : Layout) : Option (Nat × Nat × Nat) := l.barAnchor?  -- WP4-P1: moved to `Layout`
 
 /-- The quick pick's box: hung under the bar when it is shown, else centred. -/
 def quickPickRect (s : State) (l : Layout) (q : QuickPickState) : Rect :=
