@@ -117,3 +117,24 @@ RokickiConstant/Chi4.lean`. Keystrokes reached the app on the first attempt; the
   finish", V moved both files to the session scratchpad
   (`/private/tmp/claude-501/-Users-eric-Documents-GitHub-IDEIL/c4ceb754-9274-4339-864f-087aedfae501/scratchpad/config-ideil-preexisting/`)
   and removed the empty directory.
+
+## Addendum F-V: items 2 and 3 after the fix pass (2026-10-26 20:00–20:12)
+
+Who: F-V (fix pass), on its worktree branch after `d24f72b` (QA6-519..523 fixed). Same method as above: a
+Terminal.app window F-V created (`do script`, 120×40, every keystroke through a wrapper that raised that window and
+checked it was front) for the TUI; `scripts/mac-drive.sh` with `IDEIL_PID` pinned for the GUI. Shots `v3_fv_*`
+(git-ignored), each read back.
+
+Key measurement first (QA6-519): `cat -v` in a Terminal.app window (default profile), `key code … using shift down`:
+Shift-F1..F4 send nothing; Shift-F5..F12 send `^[[25~ ^[[26~ ^[[28~ ^[[29~ ^[[31~ ^[[32~ ^[[33~ ^[[34~`; F10
+`^[[21~`. The window was closed afterwards.
+
+| # | Check | Action | Result | Shot |
+|---|---|---|---|---|
+| 3.5 | Shift-F10 opens the context menu in Terminal.app | `cd /tmp/rok3 && IDEIL_CONFIG=off IDEIL_RECENT=off IDEIL_THEME=off IDEIL_CHROME=on <worktree>/.lake/build/bin/ideil RokickiConstant/Chi4.lean` at 120×40; at idle (`supervised ✓`, `check: con-leche ✓ 20014 (7088 ms)`) `key code 109 using shift down` | **PASS**: the menu `Paste Ctrl-V / Toggle Line Comment Ctrl-/ / Select All Ctrl-A` at the cursor; Esc, Ctrl-Q quit, window closed | `v3_fv_tui_open`, `v3_fv_tui_shift_f10` |
+| 2.17 | Alt-Enter on a `sorry` offers `exact?`'s suggestion; applying inserts `Nat.add_comm` | `open -n dist/IDEIL.app` (built by `bundle-app.sh --test` from the worktree; `--env IDEIL_CONFIG=off --env IDEIL_RECENT=off --env IDEIL_THEME=off --env IDEIL_RECOVERY=off`), `/tmp/rok3/RokickiConstant/VTmp.lean` (`import Mathlib` + `theorem v_tmp (a b : Nat) : a + b = b + a := by sorry`), pid 22532; at idle Down, End, Left, Alt-Enter | **PASS**: Quick Fix lists `Make implicit: {a b : Nat}` and `Try exact? here  quickfix`; Down, Enter (20:09:53): within about 4 s the pick reopens with `Try this: exact Nat.add_comm a b  quickfix` first; Enter: `theorem v_tmp … := by exact Nat.add_comm a b`, `Applied: Try this: exact Nat.add_comm a b`, `✓` in the gutter, `⊗ 0 ⚠ 0` | `v3_fv_open`, `v3_fv_altenter_sorry`, `v3_fv_exact_running`, `v3_fv_exact_offered`, `v3_fv_exact_applied` |
+| 2.17b | The watchdog does not replace the worker during or after that `exact?` (QA6-520) | `pgrep -f 'ideil-engine --serve'` before, every 3 s for 45 s, and after applying | **PASS**: one worker, pid 22663, throughout; RSS 5559 MB (5 692 672 KB) at idle before, 7631 MB (7 813 824 KB) from 4 s after the choice on, CPU 0 % from then on; no `worker restarted` in the status bar | (text) |
+
+Cmd-Q, Cmd-Q quit the app (no IDEIL or worker process left); `VTmp.lean` removed; `/tmp/rok3` otherwise unchanged.
+`~/.config/ideil/` not touched. With these, PLAN-3 Verification items 2 and 3 hold in full (the notes in
+"Differences from the plan's wording" 2, 3, 5 and 6 stand).
