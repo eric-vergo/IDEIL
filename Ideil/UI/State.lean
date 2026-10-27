@@ -93,6 +93,12 @@ inductive AppJob where
   /-- Round 4 W3: write the recently used command keys to `~/.config/ideil/commands`
   (answer: `AppMsg.commandMruSaved`). -/
   | saveCommandMru (keys : Array String)
+  /-- Round 4 W2: read the session of `root` and drop its missing files (synchronous; answer:
+  `AppMsg.sessionLoaded`). -/
+  | loadSession (root : System.FilePath)
+  /-- Round 4 W2: write the session file of `sess.root` (synchronous, so the save before a
+  quit lands; answer: `AppMsg.sessionSaved`). -/
+  | saveSession (sess : Session)
 deriving Repr, BEq, Inhabited
 
 /-- What the reducer asks the IO shell to do. -/
@@ -543,6 +549,18 @@ structure State where
   commandMru : Array String := #[]
   /-- The MRU is persisted (`~/.config/ideil/commands` in use; off in the tests). -/
   mruOn : Bool := false
+  -- Round 4 W2 (session restore per project; `Ideil/UI/Session.lean`) ----------------------
+  /-- Sessions are persisted (`~/.config/ideil/sessions` in use; off in the tests). -/
+  sessionOn : Bool := false
+  /-- The session last saved or restored for the current root. -/
+  sessionSaved : Option Session := none
+  /-- A changed session and when it was first seen in that shape (the 2 s debounce). -/
+  sessionPending? : Option (Session × Nat) := none
+  /-- The session as restored (or first saved) for this root: `View: Reopen Session Tabs`. -/
+  sessionRestored? : Option Session := none
+  /-- Scroll lines of restored tabs not opened yet (absolute path, line): the shell's `openFile`
+  applies one when it opens that path (`State.takeSessionScroll`). -/
+  sessionScrolls : Array (String × Nat) := #[]
 deriving Inhabited
 
 namespace State

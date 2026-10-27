@@ -98,7 +98,7 @@ async function startApp({ cmd, args = [], cols = 120, rows = 40, env = {}, cwd =
   // Same defaults as tests/pty/harness_py.py: no user state leaks into or out of a test app
   // (WP3-U9 persists widths/panes to ~/.config/ideil/config; the recent list, theme, git marks,
   // chrome and the error lens change rows). A caller's --env overrides any of them.
-  const quiet = { IDEIL_RECOVERY: "off", IDEIL_RECENT: "off", IDEIL_CONFIG: "off", IDEIL_THEME: "off",
+  const quiet = { IDEIL_RECOVERY: "off", IDEIL_RECENT: "off", IDEIL_CONFIG: "off", IDEIL_SESSION: "off", IDEIL_THEME: "off",
     IDEIL_GIT: "off", IDEIL_CHROME: "off", IDEIL_ERROR_LENS: "off", IDEIL_INFOVIEW_AUTO: "off" };
   const fullEnv = { ...process.env, TERM: "xterm-256color", LANG: "C.UTF-8", LC_ALL: "C.UTF-8", ...quiet, ...env };
   for (const k of Object.keys(fullEnv)) if (fullEnv[k] === null) delete fullEnv[k];

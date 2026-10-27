@@ -93,7 +93,7 @@ if [ "$test" = 1 ]; then
   fail=0
   for mode in document argv; do
     shot="$work/$mode.png"; rm -f "$shot"
-    envs=(--env IDEIL_RECOVERY=off --env IDEIL_CONFIG=off --env IDEIL_RECENT=off --env IDEIL_GUI_QUIT_MS="${GUI_SMOKE_QUIT_MS:-8000}" \
+    envs=(--env IDEIL_RECOVERY=off --env IDEIL_CONFIG=off --env IDEIL_SESSION=off --env IDEIL_RECENT=off --env IDEIL_GUI_QUIT_MS="${GUI_SMOKE_QUIT_MS:-8000}" \
           --env IDEIL_GUI_SHOT="$shot" --env IDEIL_GUI_SHOT_MS="${GUI_SMOKE_SHOT_MS:-5000}")
     if [ "$mode" = document ]; then open -W -n "${envs[@]}" -a "$app" "$work/ok.lean"
     else open -W -n "${envs[@]}" "$app" --args "$work/ok.lean"; fi

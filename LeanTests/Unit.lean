@@ -1,5 +1,6 @@
 import Ideil.UI.Update
 import Ideil.Project.Config
+import Ideil.Project.Session
 import Ideil.UI.View
 import Ideil.Term.Ansi
 import Ideil.Project.Build
@@ -3352,6 +3353,7 @@ def main : IO UInt32 := do
   Ideil.Project.Config.disabled.set true  -- WP3-U9: never the user's ~/.config/ideil/config
   Ideil.Project.Tree.recentDisabled.set true  -- F (QA6-506): nor its recent list
   Ideil.Project.ThemeFile.disabled.set true  -- F (QA6-506): nor its theme.conf
+  Ideil.Project.Session.disabled.set true  -- round 4 W2: nor its sessions/
   let s0 : State := {}
   -- typing, newline, backspace, delete
   let s := typeStr s0 "héllo"

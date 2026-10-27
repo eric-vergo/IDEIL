@@ -1,0 +1,91 @@
+import Ideil.Rt.IO
+import Ideil.UI.SessionText
+
+/-!
+# Session files (round 4 W2)
+
+One file per workspace root under `~/.config/ideil/sessions/` (named by the hex of the root
+string's hash), holding a `Session` (`Ideil/UI/SessionText.lean`). `IDEIL_SESSION=<dir>`
+overrides the directory; `IDEIL_SESSION=off` reads and writes nothing (the pty harness, the GUI
+drive script and the test bundle default). The test executables set `disabled`. Read
+synchronously at launch (`initialState`) and by the shell's `AppJob.loadSession`; written by
+`AppJob.saveSession` (synchronous, so the save before a quit lands).
+-/
+
+namespace Ideil.Project.Session
+
+open Ideil.UI
+
+/-- The sessions directory; `none` with `IDEIL_SESSION=off` or no `HOME`. -/
+def dirFor (env home : Option String) : Option System.FilePath :=
+  match env with
+  | some "off" => none
+  | some "" | none => home.map fun h => (h : System.FilePath) / ".config" / "ideil" / "sessions"
+  | some p => some p
+
+/-- Set by the test executables: no session file is read or written. -/
+initialize disabled : IO.Ref Bool ← IO.mkRef false
+
+/-- Set by a test (never by the apps): this directory, even while `disabled`. -/
+initialize testDir : IO.Ref (Option System.FilePath) ← IO.mkRef none
+
+def dir : IO (Option System.FilePath) := do
+  if let some d ← testDir.get then return some d
+  if ← disabled.get then return none
+  return dirFor (← IO.getEnv "IDEIL_SESSION") (← IO.getEnv "HOME")
+
+/-- The file name of `root`'s session: the hex digits of `root.hash` (a `UInt64`). -/
+def fileName (root : String) : String := String.ofList (Nat.toDigits 16 root.hash.toNat)
+
+/-- `root`'s session file in `d`. -/
+def fileIn (d : System.FilePath) (root : String) : System.FilePath := d / fileName root
+
+/-- `root`'s session file (`none`: sessions off). -/
+def fileFor (root : System.FilePath) : IO (Option System.FilePath) := do
+  return (← dir).map (fileIn · root.toString)
+
+/-- The session in `f` for `root` (`none`: absent, unreadable, another version, another root). -/
+def loadFrom (f : System.FilePath) (root : String) : IO (Option Session) := do
+  try
+    unless ← Ideil.Rt.IO.fileExists f do return none
+    let some s := Session.ofText (← Ideil.Rt.IO.readFile f) | return none
+    return if s.root == root then some s else none
+  catch _ => return none
+
+/-- Write `sess` to `f`; `false` when the write failed. -/
+def saveTo (f : System.FilePath) (sess : Session) : IO Bool := do
+  try
+    if let some d := f.parent then Ideil.Rt.IO.mkdirAll d
+    Ideil.Rt.IO.writeFile f sess.toText
+    return true
+  catch _ => return false
+
+def load (root : System.FilePath) : IO (Option Session) := do
+  let some f ← fileFor root | return none
+  loadFrom f root.toString
+
+/-- Write `sess` (`(false, "")` when off; else whether it worked and the file). -/
+def save (sess : Session) : IO (Bool × String) := do
+  let some f ← fileFor sess.root | return (false, "")
+  return (← saveTo f sess, f.toString)
+
+/-- Drop the tabs whose file no longer exists (the active index follows); their count. -/
+def prune (sess : Session) : IO (Session × Nat) := do
+  let mut tabs : Array SessionTab := #[]
+  -- the active tab's new index; when it is gone, the surviving tab before it (or the first)
+  let mut active := 0
+  for i in [0:sess.tabs.size] do
+    let t := sess.tabs[i]!
+    if ← Ideil.Rt.IO.fileExists t.path then
+      if i ≤ sess.active then active := tabs.size
+      tabs := tabs.push t
+  return ({ sess with tabs, active := if tabs.isEmpty then 0 else min active (tabs.size - 1) },
+          sess.tabs.size - tabs.size)
+
+/-- `AppJob.loadSession`: the pruned session and the number of tabs dropped. -/
+def loadPruned (root : System.FilePath) : IO (Option Session × Nat) := do
+  match ← load root with
+  | none => return (none, 0)
+  | some s => let (s, n) ← prune s; return (some s, n)
+
+end Ideil.Project.Session

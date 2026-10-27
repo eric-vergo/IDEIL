@@ -1,0 +1,17 @@
+# Round 4 W2, run 2 of scripts/gui-session-check.sh: the same work dir and sessions, the folder
+# proj/ as the argument. The shot shows the restored session: tabs A.lean and B.lean (B active),
+# the infoview, the 36-column sidebar. A press on B's tab × closes it; View > Reopen Session Tabs
+# brings it back; quit. Mouse-only: wait move mouse menu resize shot quit. Cells pinned by
+# LeanTests/W2Session.lean (`ScriptCells.closeB`).
+resize 140 40
+wait 1500
+shot session_mouse_2_restored.png
+# B's × on the tab bar (row 1, after the 36-column sidebar)
+mouse press 54 1
+mouse release 54 1
+wait 600
+shot session_mouse_2_closed.png
+menu View Reopen Session Tabs
+wait 800
+shot session_mouse_2_reopened.png
+quit

@@ -2,6 +2,7 @@ import Ideil.UI.Commands
 import Ideil.UI.SearchHit
 import Ideil.UI.Git
 import Ideil.UI.PickKind
+import Ideil.UI.SessionText
 
 /-!
 # Async shell answers
@@ -71,6 +72,11 @@ inductive AppMsg where
   | projectRecorded (ok : Bool)
   /-- Round 4 W3: `AppJob.saveCommandMru` finished (`false`: not written). -/
   | commandMruSaved (ok : Bool)
+  /-- Round 4 W2: `AppJob.loadSession root`: the session saved for `root` (`none`: none, or
+  sessions off), with the tabs whose file is gone dropped (`missing` of them). -/
+  | sessionLoaded (root : System.FilePath) (sess? : Option Session) (missing : Nat)
+  /-- Round 4 W2: `AppJob.saveSession` finished (`false`: not written; `path` the file). -/
+  | sessionSaved (ok : Bool) (path : String)
 
 deriving Repr, BEq, Inhabited
 

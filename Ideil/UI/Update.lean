@@ -371,6 +371,8 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
   | .app (.command c) => s.menuCommand c  -- WP3-U3: the macOS menu bar
   | .app (.themeSaved ok f) => s.themeSavedMsg ok f  -- WP3-U10a; F-4 (QA6-407): the path
   | .app (.configSaved ok f) => s.configSavedMsg ok f  -- WP3-U9
+  | .app (.sessionLoaded r ss n) => s.sessionLoadedMsg r ss n  -- round 4 W2
+  | .app (.sessionSaved ok f) => s.sessionSavedMsg ok f  -- round 4 W2
   | .app m =>
     match s.searchMsg m with  -- WP3-U5: search / replace answers (stale ids dropped)
     | some r => r
@@ -401,6 +403,7 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let s' := RunChrome.kick s'  -- WP3-U8: the outline's symbols, once per text version
   let (s', cmds) := let (s'', c) := s'.termSync; (s'', cmds ++ c)  -- WP3-T3: pty follows the panel
   let (s', cmds) := let (s'', c) := s'.configKick (cmds.any (· matches .quit)); (s'', c ++ cmds)  -- WP3-U9
+  let (s', cmds) := let (s'', c) := s'.sessionKick (cmds.any (· matches .quit)); (s'', c ++ cmds)  -- round 4 W2
   if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)
 
 end State
