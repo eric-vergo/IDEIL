@@ -32,6 +32,8 @@ inductive MenuAction where
   | panelClear
   /-- WP4-P1: close the menu, nothing else (the quick pick's `Close`). -/
   | dismiss
+  /-- WP4-W1: make folder `p` the workspace (the tree's `Open as Workspace`). -/
+  | openFolder (p : System.FilePath)
   /-- Round 4 W3: the palette's `Forget "<title>"`: drop `key` from the recently used commands. -/
   | forgetMru (key : String)
 deriving Repr, BEq, Inhabited
@@ -80,8 +82,9 @@ def forText (hasSel identUnder isGui writable : Bool) (quickFix : Bool := false)
 
 /-- A file tree row. -/
 def forTree (p : System.FilePath) (isDir : Bool) (isGui : Bool := false) : Array MenuItem :=
-  #[{ title := if isDir then "Open / Close Folder" else "Open", action := .openPath p },
-    { title := "Reveal in Sidebar", action := .revealPath p },
+  #[{ title := if isDir then "Open / Close Folder" else "Open", action := .openPath p }] ++
+  (if isDir then #[{ title := "Open as Workspace", action := .openFolder p }] else #[]) ++  -- WP4-W1
+  #[{ title := "Reveal in Sidebar", action := .revealPath p },
     { title := "Copy Path", action := .copyPath p },
     cmdItem isGui .refreshTree "Refresh"]
 

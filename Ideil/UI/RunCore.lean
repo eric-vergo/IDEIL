@@ -40,6 +40,8 @@ def toggleInfoview (s : State) : State × Array Cmd :=
   let s' := s.setShowGoals !s.showGoals
   let message := if s'.showGoals && s.cur.kind == .themeEditor then
     "The infoview is hidden on the Color Theme tab (it shows again on file tabs)"
+    else if s'.showGoals && s.cur.kind == .welcome then
+    "The infoview is hidden on the Welcome tab (it shows again on file tabs)"  -- WP4-W1
     else if s'.showGoals && s.cur.kind.isDiff then
     "The infoview is hidden on diff tabs (it shows again on file tabs)"  -- F (QA6-511)
     else if s'.showGoals && !s'.goalsVisible then

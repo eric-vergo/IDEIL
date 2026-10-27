@@ -45,7 +45,7 @@ private def isSaveMru (c : Cmd) : Bool := match c with | .io (.saveCommandMru _)
 
 /-- The palette as it was before W3 (the empty-MRU case must stay byte-identical). -/
 private def oldItems (gui : Bool) : Array PickItem :=
-  (Command.all.filter fun c => gui || !c.guiOnly).map fun c =>
+  (Command.all.filter fun c => (gui || !c.guiOnly) && !c.hidden).map fun c =>
     { label := c.title, detail := ", ".intercalate (KeyMap.shellKeysFor gui c).toList, action := .command c }
 
 /-- The cells `tests/gui/palette_mru_mouse.txt` presses (140×40, chrome on: the palette hangs

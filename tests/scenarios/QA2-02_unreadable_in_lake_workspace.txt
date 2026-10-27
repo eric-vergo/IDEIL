@@ -3,9 +3,10 @@
 # of QA1-14. Unreadable paths now get no engine.
 write $TMP/lakefile.toml name = "ws"\n
 write $TMP/d/x.lean def a := 1\n
+# WP4-W1: a directory argument is the workspace folder now (the Welcome tab), still no engine
 open $TMP/d 100x15
 assert_alive
-expect Cannot open .*is a directory
+expect Open Folder
 expect_row -1 engine: off
 expect_not lake setup-file failed
 copy $ROOT/tests/fixtures/qa/bad_utf8.lean $TMP/bad.lean

@@ -115,14 +115,72 @@ def readRecent : IO (Array System.FilePath) := do
 def pushRecent (xs : Array System.FilePath) (p : System.FilePath) : Array System.FilePath :=
   (#[p] ++ xs.filter (· != p)).extract 0 recentMax
 
+/-- WP4-W1: write a path list (one per line) to `f`; errors are ignored. -/
+def writeList (f : System.FilePath) (xs : Array System.FilePath) : IO Unit := do
+  try
+    if let some d := f.parent then Ideil.Rt.IO.mkdirAll d
+    Ideil.Rt.IO.writeFile f ("\n".intercalate (xs.toList.map (·.toString)) ++ "\n")
+  catch _ => pure ()
+
+/-- WP4-W1: write the recent-files list as given (factored out of `addRecent`; a forgotten
+entry). -/
+def writeRecent (xs : Array System.FilePath) : IO Unit := do
+  if let some f ← recentFile then writeList f xs
+
 /-- Record an opened file (absolute path); returns the new list. Errors are ignored. -/
 def addRecent (xs : Array System.FilePath) (p : System.FilePath) : IO (Array System.FilePath) := do
   let xs := pushRecent xs p
-  if let some f ← recentFile then
-    try
-      if let some d := f.parent then Ideil.Rt.IO.mkdirAll d
-      Ideil.Rt.IO.writeFile f ("\n".intercalate (xs.toList.map (·.toString)) ++ "\n")
-    catch _ => pure ()
+  writeRecent xs
   return xs
+
+/-! ## Recent projects (WP4-W1: `~/.config/ideil/projects`, newest first, 20 folders) -/
+
+/-- The recent-projects file. `IDEIL_RECENT` governs it too: `off` disables it, a path puts it
+next to that file (its sibling `projects`); `recentDisabled` (the test executables) too. -/
+def projectsFile : IO (Option System.FilePath) := do
+  if ← recentDisabled.get then return none
+  match ← IO.getEnv "IDEIL_RECENT" with
+  | some "off" => return none
+  | some p =>
+    if p.isEmpty then return none
+    return some (((p : System.FilePath).parent.getD ".") / "projects")
+  | none =>
+    match ← IO.getEnv "HOME" with
+    | some h => return some ((h : System.FilePath) / ".config" / "ideil" / "projects")
+    | none => return none
+
+/-- The recent projects of earlier sessions: existing directories only, no temporary paths, at
+most `recentMax`. -/
+def readProjects : IO (Array System.FilePath) := do
+  let some f ← projectsFile | return #[]
+  try
+    let t ← Ideil.Rt.IO.readFile f
+    let tmp ← IO.getEnv "TMPDIR"
+    let xs := ((t.splitOn "\n").filter (!·.isEmpty)).toArray.map System.FilePath.mk
+    let xs ← xs.filterM fun p => do
+      if isTempPath tmp p then return false
+      try Ideil.Rt.IO.isDir p catch _ => return false
+    return xs.extract 0 recentMax
+  catch _ => return #[]
+
+/-- Write the recent-projects list as given (temporary paths are left out of the file). -/
+def writeProjects (xs : Array System.FilePath) : IO Unit := do
+  if let some f ← projectsFile then
+    let tmp ← IO.getEnv "TMPDIR"
+    writeList f (xs.filter (!isTempPath tmp ·))
+
+/-- Record a workspace folder (absolute); returns the new list. Errors are ignored. -/
+def addProject (xs : Array System.FilePath) (p : System.FilePath) : IO (Array System.FilePath) := do
+  let xs := pushRecent xs p
+  writeProjects xs
+  return xs
+
+/-- The workspace root for folder `d`: its Lake workspace (`Workspace.find?`, which starts at
+`d` itself), else `d`; absolute and normalised. -/
+def rootOfDir (d : System.FilePath) : IO System.FilePath := do
+  let abs := FileTree.absOf (← IO.currentDir) d
+  match ← (try Ideil.Project.find? abs catch _ => pure none) with
+  | some w => return FileTree.normPath w.root
+  | none => return abs
 
 end Ideil.Project.Tree

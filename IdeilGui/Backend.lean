@@ -87,6 +87,12 @@ structure Backend where
   idle : (ms : Nat) → IO Bool := fun _ => pure false
   /-- F (QA6-112): the window's light / dark appearance (the macOS title bar follows the theme). -/
   setAppearance : (light : Bool) → IO Unit := fun _ => pure ()
+  /-- WP4-W1: the native Open Folder (`folder`) / Open File panel starting in `startDir`
+  (modal); the chosen path, `none` when cancelled. -/
+  pickPath : (folder : Bool) → (startDir : String) → IO (Option String) := fun _ _ => pure none
+  /-- WP4-W1: native dialogs exist (`false`: the path prompt instead; raylib with
+  `IDEIL_GUI_NO_DIALOGS=1`, scripted runs). -/
+  hasDialogs : IO Bool := pure false
   /-- Round 4 C3: forget the stored images. -/
   imageClear : IO Unit := pure ()
   /-- Round 4 C3: store one image; the backend draws all stored ones over every frame. -/

@@ -77,7 +77,7 @@ def parsePackageName (lakefile : System.FilePath) (text : String) : Option Strin
       return some (unq (l.drop 8).toString)
   return none
 
-/-- Nearest enclosing Lake workspace of `file`, or `none`. -/
+/-- Nearest enclosing Lake workspace of `file` (a directory: itself or an ancestor), or `none`. -/
 partial def find? (file : System.FilePath) : IO (Option Workspace) := do
   let abs ← absolutize file
   let rec go (dir : System.FilePath) (fuel : Nat) : IO (Option Workspace) := do
@@ -96,7 +96,9 @@ partial def find? (file : System.FilePath) : IO (Option Workspace) := do
     match dir.parent with
     | some d => if d == dir then return none else go d (fuel - 1)
     | none => return none
-  go (abs.parent.getD (← IO.currentDir)) 64
+  -- WP4-W1: a directory is searched from itself (a folder with its own lakefile is its root)
+  let start ← if (← abs.isDir) then pure abs else pure (abs.parent.getD (← IO.currentDir))
+  go start 64
 
 def elanHome : IO System.FilePath := do
   if let some h ← IO.getEnv "ELAN_HOME" then return h

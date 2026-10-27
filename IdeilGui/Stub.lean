@@ -35,6 +35,10 @@ structure Rec where
   /-- WP3-U3: menu ids `pollMenu` returns (as if chosen in the menu bar); `buildMenu` logs
   `menu build N` (N entries). -/
   menuRef : IO.Ref (Array Nat)
+  /-- WP4-W1: what the Open Folder / Open File panel answers (`none`: cancelled); `pickPath`
+  logs `pick folder <dir>` / `pick file <dir>`. The stub has no dialogs unless a test sets
+  `hasDialogs := pure true` on the backend. -/
+  pickRef : IO.Ref (Option String)
 
 def colorStr : Color → String
   | .default => "default"
@@ -69,7 +73,7 @@ def new (cols rows : Nat) : IO Rec := do
            lostRef := ← IO.mkRef false, closeRef := ← IO.mkRef false, events := ← IO.mkRef #[],
            mouseRef := ← IO.mkRef #[], clipRef := ← IO.mkRef none, fontRef := ← IO.mkRef 16,
            dpiRef := ← IO.mkRef 100, pixRef := ← IO.mkRef (cols * 10, rows * 20),
-           pointerRef := ← IO.mkRef none, menuRef := ← IO.mkRef #[] }
+           pointerRef := ← IO.mkRef none, menuRef := ← IO.mkRef #[], pickRef := ← IO.mkRef none }
 
 /-- The stub's font metrics (× 100 pixels) at `px` points and `dpi`%: 0.6 em wide, 1.25 em high. -/
 def metricsAt (px dpi : Nat) : Nat × Nat := (px * 60 * dpi / 100, px * 125 * dpi / 100)
@@ -116,6 +120,9 @@ def backend (r : Rec) : Backend where
   drawDeco d := r.log.modify (·.push (decoStr d))
   buildMenu items := r.log.modify (·.push s!"menu build {items.size}")
   pollMenu := r.menuRef.modifyGet fun ms => (ms, #[])
+  pickPath folder dir := do
+    r.log.modify (·.push s!"pick {if folder then "folder" else "file"} {dir}")
+    r.pickRef.get
   imageClear := r.log.modify (·.push "image clear")
   drawImage d := r.log.modify (·.push s!"image {d.path} {d.x} {d.y} {d.w} {d.h} s{d.scalePct}")
 

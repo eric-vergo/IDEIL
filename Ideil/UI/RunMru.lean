@@ -7,8 +7,9 @@ import Ideil.UI.RunCore
 palette or the macOS menu bar, newest first, at most `mruMax`. The two choke points call
 `recordThen`: `quickPickAccept`'s `.command` arm (palette mode only: the Color Theme and language
 picks do not count) and `menuCommand`. Keys never count (they do not go through either), and
-neither do context-menu entries (mouse shortcuts for keys). `Command.noMru` commands (an argument,
-`clearCommandMru`, `palette`, `quit`) are never recorded.
+neither do context-menu entries (mouse shortcuts for keys). `Command.hidden` (`acceptPathPick`,
+`setLanguage`) and `Command.noMru` commands (`clearCommandMru`, `palette`, `quit`) are never
+recorded.
 
 The palette lists the MRU first (`QuickPick.commandItems gui mru`); each MRU row has a `×`
 (`PickAction.forgetMru key` → `forgetMruInPick`, the pick stays open). The palette's right-press
@@ -33,7 +34,7 @@ def mruSave (s : State) : Array Cmd :=
 
 /-- Put `c` first in the recently used list (unless `Command.noMru`), with the save job. -/
 def recordCommand (s : State) (c : Command) : State × Array Cmd :=
-  if c.noMru then (s, #[]) else
+  if c.noMru || c.hidden then (s, #[]) else
   let k := c.key
   let mru := (#[k] ++ s.commandMru.filter (· != k)).extract 0 mruMax
   if mru == s.commandMru then (s, #[]) else

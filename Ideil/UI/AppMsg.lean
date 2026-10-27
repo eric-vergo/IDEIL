@@ -1,6 +1,7 @@
 import Ideil.UI.Commands
 import Ideil.UI.SearchHit
 import Ideil.UI.Git
+import Ideil.UI.PickKind
 
 /-!
 # Async shell answers
@@ -64,6 +65,10 @@ inductive AppMsg where
   | gitDone (what : String) (code : Nat) (output : String)
   /-- WP3-U7: the text of `path` (`AppJob.readFile`), `none` when it could not be read. -/
   | fileRead (path : System.FilePath) (text? : Option String)
+  /-- WP4-W1: the answer of `AppJob.pickPath` (a native dialog, or `.unsupported`). -/
+  | pathPicked (kind : PickKind) (r : PickResult)
+  /-- WP4-W1: `AppJob.recordProject` wrote the recent-projects file (`ok`). -/
+  | projectRecorded (ok : Bool)
   /-- Round 4 W3: `AppJob.saveCommandMru` finished (`false`: not written). -/
   | commandMruSaved (ok : Bool)
 

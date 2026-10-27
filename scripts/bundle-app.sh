@@ -5,7 +5,7 @@
 #
 # Contents/MacOS/IDEIL      lake build ideil-gui, renamed: the only executable (CFBundleExecutable).
 #                           WP3-U3b: c/ideil_gui_cocoa.m takes the Finder document (Apple Event)
-#                           or asks for one before the Lean thread starts (docs/MAC-APP.md; the
+#                           (a file or, WP4-W1, a folder; none: the Welcome tab) before the Lean thread starts (docs/MAC-APP.md; the
 #                           mac/launcher.m exec shell is gone). Raylib is linked statically since F-A;
 #                           an older build linked to the dylib is relinked to a bundled copy.
 # Contents/MacOS/ideil-engine  the supervised engine's worker (`ideil-engine --serve`, WP3-E4b)
