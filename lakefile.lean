@@ -207,6 +207,10 @@ lean_lib C3Tests where
 lean_lib C1Tests where
   roots := #[`LeanTests.C1Lang]
 
+/-- Round 4 C2 checks (`LeanTests/C2Markdown.lean`, run by `ideil-gui-test`). -/
+lean_lib C2Tests where
+  roots := #[`LeanTests.C2Markdown]
+
 lean_exe «ideil-gui» where
   root := `IdeilGui.Main
   supportInterpreter := true
