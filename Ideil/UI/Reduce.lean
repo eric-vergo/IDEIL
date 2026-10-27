@@ -613,7 +613,7 @@ def markSaved (s : State) (doc : Document) : State :=
     let abs := FileTree.absOf s.tree.cwd doc.path
     let ro := FileTree.readOnlyUnder s.tree.root abs
     s.modifyDoc fun d => { d with readOnly := ro, roByWorkspace := ro }
-  { (s.setDoc doc).setOverwriteArmed false with
+  let s := { (s.setDoc doc).setOverwriteArmed false with
     message := s!"Saved {doc.displayName} ({n} line{if n == 1 then "" else "s"})" }
   -- Round 4 C1: saving lakefile / manifest / toolchain changes the engine's search path
   if Ideil.Lang.Lang.isProjectConfig doc.path && !s.projectConfigNoticed then
