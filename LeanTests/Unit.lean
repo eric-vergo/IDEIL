@@ -1309,9 +1309,10 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
                                   loadError := some "not valid UTF-8 text" } }
   check r "QA4-01 binary opens no tab" (sb.docs.size == 1 && sb.message.startsWith "Not opened: pic.jpg")
   check r "QA4-01 hidden files" (FileTree.hiddenFile "ok.lean.ideil-recover" && FileTree.hiddenFile "A.olean" &&
-    FileTree.hiddenFile "pic.JPG" && FileTree.hiddenFile "x.ilean" && !FileTree.hiddenFile "A.lean" &&
+    FileTree.hiddenFile "IDEIL.ICNS" && FileTree.hiddenFile "x.ilean" && !FileTree.hiddenFile "A.lean" &&
     !FileTree.hiddenFile "README.md")
-  check r "QA4-01 sortEntries drops them" (FileTree.sortEntries #[("a.png", false), ("b.lean", false),
+  -- round 4 C3: images are shown (image tabs); the app icon stays hidden
+  check r "QA4-01 sortEntries drops them" (FileTree.sortEntries #[("a.icns", false), ("b.lean", false),
     ("img.png", true)] == #[("img.png", true), ("b.lean", false)])
   -- QA4-02: five tabs, one with a 40-character name, at 60 columns: the active (last) tab shows
   let long := "a_rather_long_file_name_for_tab_overflow.lean"

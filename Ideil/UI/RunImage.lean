@@ -1,0 +1,148 @@
+import Ideil.UI.RunCore
+import Ideil.UI.Image
+
+/-!
+# Image tabs: open, zoom, keys and mouse (round 4, C3)
+
+* `openImageDoc` opens a read-only tab of kind `DocKind.image info` (buffer: one empty line, no
+  engine, no git marks); the shells probe the header first (`Image.probe?` over
+  `Ideil.Rt.IO`, `App.lean` `.openFile` and `initialState`). An unknown header opens nothing.
+* The editor area (gutter and text, `area`) has a toolbar on its first row (`buttons`:
+  `[Fit] [1:1] [+] [−]` and the `fit`/`150%` indicator), the status line `a.png 2×3 PNG 75 B`
+  on its last row, and the image in between (`imageRect`; the GUI draws the texture there,
+  `View.images`; the terminal a centred `[image 2×3 PNG]` box, `View.drawImage`).
+* Zoom: `zoomIn`/`zoomOut`/`zoomReset` (Cmd-=/−/0 in the GUI: `IdeilGui.Loop.zoomEvents` leaves
+  them to the reducer on an image tab), `imageFit`, `imageActual`, the toolbar, the wheel over
+  the image, and the keys `+`/`=` `-` `1` `f` (Esc closes the tab). Steps: `Image.steps`.
+
+See docs/decisions/WP4-C3-image.md.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core Ideil.Term
+
+namespace RunImage
+
+/-- The editor area of an image tab: gutter and text. -/
+def area (l : Layout) : Rect := ⟨l.gutter.x, l.text.y, l.gutter.w + l.text.w, l.text.h⟩
+
+/-- Where the image goes: the text columns between the toolbar row and the status row. -/
+def imageRect (l : Layout) : Rect :=
+  if l.text.h < 3 || l.text.w == 0 then {} else ⟨l.text.x, l.text.y + 1, l.text.w, l.text.h - 2⟩
+
+inductive Action | fit | actual | zoomIn | zoomOut
+deriving Repr, BEq, Inhabited
+
+/-- The toolbar: (column offset from `l.text.x`, label, action). -/
+def buttons : Array (Nat × String × Action) :=
+  #[(0, "[Fit]", .fit), (6, "[1:1]", .actual), (12, "[+]", .zoomIn), (16, "[−]", .zoomOut)]
+
+/-- The column offset of the `fit` / `150%` indicator. -/
+def indicatorCol : Nat := 21
+
+/-- The toolbar button under a cell. -/
+def buttonAt (l : Layout) (col row : Nat) : Option Action :=
+  if row != l.text.y || col < l.text.x || l.text.h == 0 then none else
+  (buttons.find? fun (bx, label, _) =>
+    l.text.x + bx ≤ col && col < l.text.x + bx + label.length && bx + label.length ≤ l.text.w).map (·.2.2)
+
+/-- The scale after `a` from `pct`. -/
+def scaleAfter (a : Action) (pct : Nat) : Nat :=
+  match a with
+  | .fit => 0
+  | .actual => 100
+  | .zoomIn => Image.zoomIn pct
+  | .zoomOut => Image.zoomOut pct
+
+end RunImage
+
+namespace State
+
+/-- The active image tab's info, if the active tab is one. -/
+def curImage? (s : State) : Option ImageInfo := s.cur.kind.image?
+
+/-- A read-only image tab for `path` (`displayName`: what the status bar shows). -/
+def imageDoc (path : System.FilePath) (info : ImageInfo) (displayName : String := path.toString) :
+    EditorDoc :=
+  { buf := Buffer.ofLines #[""], doc := { path, displayName, existed := true },
+    readOnly := true, kind := .image info, gitHunks := some #[] }
+
+/-- `a.png 2×3 PNG 75 B`. -/
+def imageMessage (path : System.FilePath) (info : ImageInfo) : String :=
+  s!"{path.fileName.getD path.toString} {info.sizeText}"
+
+/-- Open the image `path` (header `info?`, `bytes` on disk) in a read-only tab, or focus the tab
+that has it; `none` (an unreadable header) opens nothing and says so. -/
+def openImageDoc (s : State) (path : System.FilePath) (info? : Option ImageInfo) (bytes : Nat)
+    (displayName : String := path.toString) : State × Array Cmd :=
+  let name := path.fileName.getD path.toString
+  match info? with
+  | none => ({ s with message := s!"Not opened: {name} is not a readable image" }, #[])
+  | some info =>
+    let info := { info with bytes }
+    let message := imageMessage path info
+    let s := s.modifyDoc fun x => { x with undo := x.undo.breakGroup }
+    match s.docs.findIdx? (·.doc.path == path) with
+    | some i => ({ s with active := i, focus := .editor, message }, #[.docSwitched])
+    | none =>
+      ({ s with docs := s.docs.push (imageDoc path info displayName), active := s.docs.size,
+                focus := .editor, message }, #[.docSwitched])
+
+/-- Set the active image tab's zoom. -/
+def imageAct (s : State) (a : RunImage.Action) : State × Array Cmd :=
+  (s.modifyDoc fun d => { d with img := { d.img with scalePct := RunImage.scaleAfter a d.img.scalePct } }, #[])
+
+/-- Keys on an image tab: `+`/`=` zoom in, `-` out, `1` actual size, `f` fit, Esc closes the
+tab. `none`: not an image tab, or a key left to the usual handling. -/
+def imageKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
+  if s.focus != .editor || !s.cur.kind.isImage || s.overlay.isSome || s.mode != .normal then none else
+  if m.ctrl || m.alt then none else
+  match k with
+  | .esc => some (s.closeTabNow s.active)
+  | .char '+' | .char '=' => some (s.imageAct .zoomIn)
+  | .char '-' => some (s.imageAct .zoomOut)
+  | .char '1' => some (s.imageAct .actual)
+  | .char 'f' => some (s.imageAct .fit)
+  | _ => none
+
+/-- The mouse on an image tab: the toolbar buttons, the wheel over the image (one zoom step);
+any other press, drag or release in the area only focuses the editor. -/
+def imageMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
+  if !s.cur.kind.isImage || s.overlay.isSome || s.mode != .normal then none else
+  let l := layout s
+  if !(RunImage.area l).contains m.col m.row then none else
+  let s := { s with focus := .editor }
+  match m.kind with
+  | .wheelUp => some (if (RunImage.imageRect l).contains m.col m.row then s.imageAct .zoomIn else (s, #[]))
+  | .wheelDown => some (if (RunImage.imageRect l).contains m.col m.row then s.imageAct .zoomOut else (s, #[]))
+  | .press =>
+    match (if m.button == .left then RunImage.buttonAt l m.col m.row else none) with
+    | some a => some (s.imageAct a)
+    | none => some (s, #[])
+  | _ => some (s, #[])
+
+/-- The pointer over an image tab: `some true` over a toolbar button (a hand), `some false`
+elsewhere in its area (the default arrow), `none` outside or on another tab. -/
+def imagePointer? (s : State) (col row : Nat) : Option Bool :=
+  if !s.cur.kind.isImage || s.overlay.isSome || s.mode != .normal then none else
+  let l := layout s
+  if !(RunImage.area l).contains col row then none else
+  some (RunImage.buttonAt l col row).isSome
+
+end State
+
+namespace RunImage
+
+/-- Zoom commands on an image tab; `imageFit`/`imageActual` elsewhere say why nothing happens. -/
+def handle : Command → State → Option (State × Array Cmd)
+  | .zoomIn, s => if s.cur.kind.isImage then some (s.imageAct .zoomIn) else none
+  | .zoomOut, s => if s.cur.kind.isImage then some (s.imageAct .zoomOut) else none
+  | .zoomReset, s => if s.cur.kind.isImage then some (s.imageAct .fit) else none
+  | .imageFit, s => some (if s.cur.kind.isImage then s.imageAct .fit else ({ s with message := "Not an image tab" }, #[]))
+  | .imageActual, s => some (if s.cur.kind.isImage then s.imageAct .actual else ({ s with message := "Not an image tab" }, #[]))
+  | _, _ => none
+
+end RunImage
+
+end Ideil.UI

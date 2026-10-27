@@ -50,6 +50,8 @@ inductive Command where
   | quickFix
   /-- F (QA6-502): reload the active file from disk, dropping its changes. -/
   | revertFile
+  /-- Round 4 C3: an image tab's zoom: fit to the area, 1:1. -/
+  | imageFit | imageActual
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -77,7 +79,8 @@ def all : Array Command := #[
   gitDiffHead, compareWith, comparatorAudit,  -- WP3-U7
   openThemeEditor, resetTheme,  -- WP3-U10b
   quickFix,  -- E3
-  revertFile]  -- F (QA6-502)
+  revertFile,  -- F (QA6-502)
+  imageFit, imageActual]  -- round 4 C3
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -172,6 +175,8 @@ def title : Command → String
   | resetTheme => "Preferences: Reset Theme"
   | quickFix => "Quick Fix…"  -- E3
   | revertFile => "File: Revert File"  -- F (QA6-502)
+  | imageFit => "Image: Fit to Window"  -- round 4 C3
+  | imageActual => "Image: Actual Size"
 
 
 /-- The message of a command that has no implementation yet (later packages add them). -/

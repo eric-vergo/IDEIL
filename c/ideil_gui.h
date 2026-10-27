@@ -17,6 +17,8 @@ extern RenderTexture2D g_canvas;
 extern char g_shot[1024];
 /* c/ideil_gui_win.c (WP3-U1): draw the stored decorations; called inside ideil_gui_end's MAIN. */
 void ideil_gui_replay_decos(float k);
+/* c/ideil_gui_image.c (round 4 C3): draw the stored images (inside ideil_gui_end's MAIN); unload. */
+void ideil_gui_replay_images(float k); void ideil_gui_images_unload(void);
 /* c/ideil_gui_font.c */
 void ideil_gui_load_font(const char *path, int size);
 Font *ideil_gui_font_for(int cp);
