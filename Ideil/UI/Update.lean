@@ -319,7 +319,7 @@ def updateKey (s : State) (k : Key) : State × Array Cmd := s.keyEvent k {}
 (Shift-Tab does nothing); `.closeRequest` is Ctrl-Q (confirm when dirty); `.resize` is
 `State.resize`; `.tick` only records the clock; mouse events go to `mouseEvent`. Focus and
 app messages have no handler yet. -/
-def updateCore (s : State) (e : Event) : State × Array Cmd :=
+def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   match e with
   | .key .tab m => if m.shift && !s.termCaptures then (s, #[]) else s.keyEvent .tab m  -- WP3-T3: CSI Z
   | .key k m => s.keyEvent k m
@@ -338,6 +338,10 @@ def updateCore (s : State) (e : Event) : State × Array Cmd :=
     let s := if m.kind == .press then s.closeMenu else s
     -- P7: a press closes the popups; Ctrl-click goes to the definition; motion (GUI) rests
     let s := { s.navMouseClose m with centerJump := false }  -- F1b (QA5-08)
+    -- round 4 C4: the split editor (border, tab drag); a press / wheel in the other group focuses it and goes again (once)
+    match s.splitMouse m (match fuel with | n + 1 => some fun s' => s'.updateCore (.mouse m) n | 0 => none) with
+    | some r => r
+    | none =>
     -- WP3-U2: a right press opens the context menu of the region under it
     if m.kind == .press && m.button == .right && !m.mods.ctrl && s.mode == .normal && s.overlay.isNone then
       ((s.findBlur m).openContextMenu m.col m.row, #[])

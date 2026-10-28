@@ -66,6 +66,8 @@ def setWorkspace (root : System.FilePath) (s : State) : State × Array Cmd := Id
   -- round 4 W2: the old root's session is saved before the switch
   let (s, saveOld) := s.sessionKick (quitting := true)
   let s := { s with sessionSaved := none, sessionPending? := none, sessionRestored? := none, sessionScrolls := #[] }
+  -- round 4 C4: the other editor group's tabs follow the rule too
+  let s := { s with other? := s.other?.map fun (g : EditorGroup) => { g with docs := g.docs.map fun (d : EditorDoc) => d.underRoot root (s.absPath d.doc.path) } }
   let mut docs := #[]
   let mut ro := 0
   let mut kept := 0

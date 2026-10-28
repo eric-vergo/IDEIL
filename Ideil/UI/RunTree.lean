@@ -40,8 +40,10 @@ def treeKick (s : State) : State × Array Cmd :=
 /-- Open `p` in a tab, or focus the tab that already shows it; the focus goes to the editor. -/
 def openPath (s : State) (p : System.FilePath) : State × Array Cmd :=
   let p := s.absPath p
+  -- round 4 C4: a file open in the other group focuses that group
+  let (s, c0) := s.toGroupWith fun d => s.absPath d.doc.path == p
   match s.docs.findIdx? (fun d => s.absPath d.doc.path == p) with
-  | some i => if i == s.active then ({ s with focus := .editor }, #[]) else s.switchTab i
+  | some i => if i == s.active then ({ s with focus := .editor }, c0) else let (a, b) := s.switchTab i; (a, c0 ++ b)
   | none => (s, #[.openFile p])
 
 /-- Select the active document's row, expanding (and listing) its ancestors. -/
@@ -242,7 +244,8 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
       some (s', cs.push .redraw)
   | .focusNext | .focusPrev =>
     let s' := s.cycleFocus (c == .focusNext)
-    some (if s'.focus == .sidebar && s.focus != .sidebar then s'.revealActive else (s', #[]))
+    let c0 : Array Cmd := if s'.activeGroup != s.activeGroup then #[.docSwitched] else #[]  -- round 4 C4
+    some (if s'.focus == .sidebar && s.focus != .sidebar then let (a, b) := s'.revealActive; (a, c0 ++ b) else (s', c0))
   | .sidebarNarrower => some (s.treeWidthBy (-2) (·.wordLeft))
   | .sidebarWider => some (s.treeWidthBy 2 (·.wordRight))
   | _ => none

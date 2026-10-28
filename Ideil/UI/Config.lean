@@ -29,6 +29,8 @@ structure UIConfig where
   /-- Reserved for the chrome preferences (U8); kept as read. -/
   chrome : Option Bool := none
   version : Nat := 1
+  /-- Round 4 C4: the split editor's right group width (0: half; written only when set). -/
+  splitWidth : Nat := 0
 deriving Repr, BEq, Inhabited
 
 namespace UIConfig
@@ -45,7 +47,8 @@ def toLines (c : UIConfig) : Array String :=
     s!"panelRows = {(c.panelRows.map toString).getD "auto"}"] ++
   (c.sidebar.map fun b => #[s!"sidebar = {boolStr b}"]).getD #[] ++
   (c.infoview.map fun b => #[s!"infoview = {boolStr b}"]).getD #[] ++
-  (c.chrome.map fun b => #[s!"chrome = {boolStr b}"]).getD #[]
+  (c.chrome.map fun b => #[s!"chrome = {boolStr b}"]).getD #[] ++
+  (if c.splitWidth == 0 then #[] else #[s!"splitWidth = {c.splitWidth}"])  -- round 4 C4
 
 def toText (c : UIConfig) : String := "\n".intercalate c.toLines.toList ++ "\n"
 
@@ -69,6 +72,7 @@ def ofLines (ls : Array String) (base : UIConfig := {}) : UIConfig :=
       | "sidebar" => { c with sidebar := (parseBool? v).orElse fun _ => c.sidebar }
       | "infoview" => { c with infoview := (parseBool? v).orElse fun _ => c.infoview }
       | "chrome" => { c with chrome := (parseBool? v).orElse fun _ => c.chrome }
+      | "splitWidth" => (v.toNat?.map fun n => { c with splitWidth := n }).getD c  -- round 4 C4
       | _ => c
     | _ => c
 

@@ -724,7 +724,7 @@ def buildData (s : State) (r : Project.Run) (snap : Project.Snapshot) : IO Build
     let f : System.FilePath := e.file
     let f := if f.isAbsolute then f else r.root / f
     let mut file := f.toString
-    for d in s.docs do
+    for d in s.allDocs do  -- round 4 C4: both editor groups
       if ← sameFile f (← absolutize d.doc.path) then
         file := d.doc.path.toString
         break
