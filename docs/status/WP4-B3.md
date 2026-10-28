@@ -10,7 +10,7 @@ View ▸ Open URL in Web View….
 |---|---|
 | `lake build --wfail` | Build completed successfully |
 | `lake exe ideil-test` | unit: 1071 passed, 0 failed |
-| `lake exe ideil-gui-test` | gui stub: 894 passed, 0 failed (B3Web: 22 checks) |
+| `lake exe ideil-gui-test` | gui stub: 894 passed, 0 failed (B3Web: 32 checks) |
 | `lake exe ideil-engine-test` | engine-unit: 269 passed, 0 failed |
 | `bash scripts/purity-check.sh` | PASS (`c/ideil_gui_web.m` 99 lines, `c/ideil_gui_menu.m` 98) |
 | `bash scripts/home-leak-check.sh` ×3 | exit 0 ×3 |
