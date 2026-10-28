@@ -221,6 +221,21 @@ unreadable file).
   points no loaded font has are loaded on demand from SFNS, Arial Unicode, AppleGothic and STIX
   Two Math (F-A, F-3: math alphanumerics such as `𝔽`, `𝓝` now draw).
 
+## Web window (round 4 B3)
+
+**View ▸ Open URL in Web View…** asks for a URL (prefilled `https://`; a bare host gets `https://`,
+a path `file://`); Enter or a click on the `Open in Web View` row opens a separate window titled
+"Web View" beside the editor window (or where it was last closed: `webFrame = x y w h` in
+`~/.config/ideil/config`). The strip has `◀ ▶ ⟳` (back, forward, reload) and `Lean` (Jump to Lean:
+for now a message naming the page; the blueprint reader wires the jump). Cmd-W or the red button
+closes it (the editor window takes the keys again), **View ▸ Close Web View** too; Cmd-Q quits from
+it. Links that open a new window load in the same one. Other menu keys typed in the web window stay
+there (copy page text with its context menu). The blueprint and documentation commands open their
+pages in the same window. The terminal has none: the same commands open the browser
+("Web view is GUI only; opening in the browser"). WebKit's helper processes
+(`com.apple.WebKit.WebContent` and friends) end with the app. `IDEIL_WEB_TRACE=1` logs the window's
+events with timestamps on stderr. QA: `scripts/mac-drive.sh webwindow` / `webshot <png>`.
+
 ## Privacy prompts and the terminal (F-1, QA6-102)
 
 macOS asks once per app identity before a process reads `~/Documents`, `~/Desktop`,

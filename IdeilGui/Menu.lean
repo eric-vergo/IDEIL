@@ -67,7 +67,8 @@ def menus : Array (String × Array MenuEntry) := #[
     c "Split Editor Right" .splitEditor,  -- round 4 C4
     c "Join Editors" .joinEditors,
     c "Focus Other Editor Group" .focusOtherGroup,
-    c "Reopen Session Tabs" .restoreSession]),  -- round 4 W2
+    c "Reopen Session Tabs" .restoreSession,  -- round 4 W2
+    c "Open URL in Web View…" .openUrlInWebView, c "Close Web View" .closeWebView]),  -- round 4 B3
   ("Go", #[c "Go to Definition" .gotoDefinition, c "Back" .back, c "Forward" .forward, sep,
     c "Go to File…" .quickOpen, c "Go to Line…" .gotoLine, c "Go to Symbol…" .outline, sep,
     c "Next Problem" .nextDiag, c "Previous Problem" .prevDiag, sep,
