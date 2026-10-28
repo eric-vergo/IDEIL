@@ -62,6 +62,7 @@ def shapeAt (s : State) (col row : Nat) : CursorShape :=
   if Welcome.clickable s col row then .pointingHand else  -- WP4-W1: rows and their ×
   if let some btn := s.imagePointer? col row then (if btn then .pointingHand else .default) else  -- round 4 C3
   if let some h := s.mdPointer? col row then (if h then .pointingHand else .default) else  -- round 4 C2
+  if (s.panelButtonAt? col row).isSome then .pointingHand else  -- round 4 B-common: the panel button row
   -- WP3-U9: the wide border hits, the panel header's resize, the command bar's targets
   match s.hitAt col row with
   | some .text | some .findBar => .ibeam

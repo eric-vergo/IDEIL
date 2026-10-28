@@ -1,4 +1,5 @@
 import Lean.Util.Path
+import Ideil.Rt.IO
 
 /-!
 # Lake workspace detection (WP-05)
@@ -120,5 +121,29 @@ def binDir (w? : Option Workspace) : IO System.FilePath := do
   if let some w := w? then
     if let some b ← toolchainBin? w then return b
   return (← Lean.findSysroot) / "bin"
+
+/-! ## Blueprint detection (round 4 B1) -/
+
+/-- A VersoBlueprint project: its root, the generator's main file (or the `blueprint/`
+directory, or the manifest when only the dependency says so) and where `vbp build` writes. -/
+structure BlueprintInfo where
+  root : System.FilePath
+  mainFile : System.FilePath
+  /-- `root/_out/site/html-multi`. -/
+  outDir : System.FilePath
+  deriving Repr, Inhabited, BEq
+
+/-- The workspace builds a blueprint: `BlueprintMain.lean`, `VbpMain.lean` or a `blueprint/`
+directory at the root, or `VersoBlueprint` named in `lake-manifest.json`. Reads through
+`Ideil.Rt.IO` only. -/
+def Workspace.blueprint? (w : Workspace) : IO (Option BlueprintInfo) := do
+  let mk (main : System.FilePath) : BlueprintInfo :=
+    { root := w.root, mainFile := main, outDir := w.root / "_out" / "site" / "html-multi" }
+  for f in ["BlueprintMain.lean", "VbpMain.lean"] do
+    if ← Ideil.Rt.IO.fileExists (w.root / f) then return some (mk (w.root / f))
+  if ← Ideil.Rt.IO.isDir (w.root / "blueprint") then return some (mk (w.root / "blueprint"))
+  let text ← try Ideil.Rt.IO.readFile w.manifest catch _ => pure ""
+  if (text.splitOn "\"VersoBlueprint\"").length > 1 then return some (mk w.manifest)
+  return none
 
 end Ideil.Project

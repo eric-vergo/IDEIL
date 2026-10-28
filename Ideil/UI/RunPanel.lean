@@ -255,7 +255,8 @@ def diagNav (s : State) (fwd : Bool) : State × Array Cmd :=
 /-! ## Bottom panel -/
 
 /-- Body rows of the panel. -/
-def panelBody (s : State) : Nat := (layout s).panel.h - 1
+def panelBody (s : State) : Nat :=
+  (layout s).panel.h - 1 - Panel.buttonRows s.panel.tab s.build.data.running  -- B-common: the button row
 
 /-- Rows of the active list tab. -/
 def panelListSize (s : State) : Nat :=
@@ -395,10 +396,23 @@ def findBlur (s : State) (m : Mouse) : State :=
     else s
   | none => s
 
+/-- B-common: the panel button row's command under the cell (body row 0). -/
+def panelButtonAt? (s : State) (col row : Nat) : Option Command :=
+  let l := layout s
+  if l.panel.h ≥ 2 && row == l.panel.y + 1 && l.panel.contains col row then
+    Panel.buttonAt s.panel.tab (col - l.panel.x) s.build.data.running
+  else none
+
 /-- Mouse on the find bar and on the panel's tabs and list rows; `none`: the usual handling. -/
-def p4Mouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
+def p4Mouse (s : State) (m : Mouse)
+    (run? : Option (Command → State → State × Array Cmd) := none) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome then none else
   let l := layout s
+  -- B-common: the panel's button row (body row 0)
+  let btn := if m.kind == .press && m.button == .left then s.panelButtonAt? m.col m.row else none
+  match btn, run? with
+  | some c, some run => some (run c { s with focus := .panel })
+  | _, _ =>
   match l.hit m.col m.row with
   | some .findBar =>
     match s.find?, m.kind, m.button with
@@ -423,7 +437,7 @@ def p4Mouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
       | .wheelDown => some ({ s with panel := s.panel.select (sel + 3) n body }, #[])
       | .press =>
         if m.button != .left then none else
-        let k := sc + (m.row - l.panel.y - 1)
+        let k := sc + (m.row - l.panel.y - 1 - Panel.buttonRows s.panel.tab s.build.data.running)  -- B-common
         if k ≥ n then some ({ s with focus := .panel }, #[]) else
         let s := { s with panel := s.panel.select k n body, focus := .panel }
         -- WP3-U5: on the Search tab one click jumps

@@ -1,0 +1,35 @@
+# Round 4 B1: blueprint build + serve + stop + cancel with a fake toolchain (no engine). ELAN_HOME
+# points at $TMP/elan, the project's lean-toolchain names v4.35.0, and `binDir` resolves
+# $TMP/elan/toolchains/leanprover--lean4---v4.35.0/bin, where tests/fixtures/blueprint/fake-{lean,lake}
+# are copied: the fake `lake exe vbp build` prints a progress line, an error, the preview URL (with
+# --serve) and keeps a grandchild `sleep 30`. Stop and cancel must leave no process behind
+# (`pgrep -f 'sleep 3[0]'`: the bracket keeps the `run` shell's own command line from matching).
+env ELAN_HOME=$TMP/elan
+write $TMP/proj/lakefile.toml name = "proj"\n
+write $TMP/proj/lean-toolchain leanprover/lean4:v4.35.0\n
+write $TMP/proj/BlueprintMain.lean -- blueprint main\n
+write $TMP/proj/Main.lean def a := 1\n
+run mkdir -p elan/toolchains/leanprover--lean4---v4.35.0/bin && cp $ROOT/tests/fixtures/blueprint/fake-lake elan/toolchains/leanprover--lean4---v4.35.0/bin/lake && cp $ROOT/tests/fixtures/blueprint/fake-lean elan/toolchains/leanprover--lean4---v4.35.0/bin/lean && chmod +x elan/toolchains/leanprover--lean4---v4.35.0/bin/*
+open $TMP/proj/Main.lean 120x30
+# detected: the plain status bar's ` | blueprint`
+expect_row -1 \| blueprint
+type <F1>Blueprint: Build and Serve<Enter>
+expect vbp build
+expect Blueprint/X\.lean:3:1
+expect_row -1 \| blueprint :8123
+shot blueprint_serving
+type <F1>Blueprint: Stop Server<Enter>
+expect_row -1 \| blueprint \| F1 help
+expect cancelled
+run sleep 1; ! pgrep -f 'sleep 3[0]'
+# a build, cancelled while it runs
+type <F1>Blueprint: Build<Enter>
+expect vbp build: running
+type <F1>Build: Cancel<Enter>
+expect cancelled
+expect vbp build: exit 130
+run sleep 1; ! pgrep -f 'sleep 3[0]'
+# cancel with nothing running
+type <F1>Build: Cancel<Enter>
+expect No build running
+shot blueprint_cancelled

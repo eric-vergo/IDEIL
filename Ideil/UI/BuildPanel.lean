@@ -1,6 +1,7 @@
 import Ideil.Core.Buffer
 import Ideil.Term.Screen
 import Ideil.UI.Theme
+import Ideil.Project.BuildKind
 
 /-!
 # Build panel (WP-05)
@@ -49,6 +50,9 @@ structure BuildData where
   running : Bool := false
   /-- Header text, e.g. `running 1.2 s` or `exit 1 in 0.9 s, 1 error`. -/
   summary : String := ""
+  /-- Round 4 B1: what ran (a blueprint run's summary says `vbp build: …`, its progress lines
+  are dimmed). -/
+  kind : Ideil.Project.BuildKind := .lake
   deriving Repr, Inhabited, BEq
 
 structure BuildPanel where
@@ -111,6 +115,7 @@ def draw (scr : Screen) (p : BuildPanel) (x top cols h : Nat) (th : Theme := The
       let style : Style :=
         if selLine? == some li then th.panelSel
         else if errLines.contains li then th.panelError
+        else if p.data.kind != .lake && Ideil.Project.isBlueprintProgress lines[li] then th.dim  -- B1
         else {}
       scr := scr.putStr (top + 1 + i) x lines[li] style cols
   return scr

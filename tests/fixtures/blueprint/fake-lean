@@ -1,0 +1,3 @@
+#!/bin/sh
+# Round 4 B1 test toolchain: a fake `lean` (only its existence matters: `toolchainBin?`).
+echo "Lean (version 4.35.0, fake for the IDEIL blueprint tests)"

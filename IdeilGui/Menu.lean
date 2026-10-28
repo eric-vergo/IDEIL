@@ -67,12 +67,19 @@ def menus : Array (String × Array MenuEntry) := #[
     c "Split Editor Right" .splitEditor,  -- round 4 C4
     c "Join Editors" .joinEditors,
     c "Focus Other Editor Group" .focusOtherGroup,
-    c "Reopen Session Tabs" .restoreSession]),  -- round 4 W2
+    c "Reopen Session Tabs" .restoreSession,  -- round 4 W2
+    c "Cancel Build" .buildCancel]),  -- round 4 B1
   ("Go", #[c "Go to Definition" .gotoDefinition, c "Back" .back, c "Forward" .forward, sep,
     c "Go to File…" .quickOpen, c "Go to Line…" .gotoLine, c "Go to Symbol…" .outline, sep,
     c "Next Problem" .nextDiag, c "Previous Problem" .prevDiag, sep,
     c "Next Tab" .nextTab, c "Previous Tab" .prevTab, sep,
     c "Git: Diff with HEAD" .gitDiffHead]),  -- WP3-U7
+  -- round 4 B1 (B-common): B5 appends Sorry Tracker / Scratchpad
+  ("Blueprint", #[c "Build" .blueprintBuild, c "Build and Serve" .blueprintServe,
+    c "Stop Server" .blueprintStop, sep,
+    c "Open" .blueprintOpen, c "Open in Web View" .blueprintOpenWeb,
+    c "Open in Browser" .blueprintOpenBrowser, sep,
+    c "Work Queue" .blueprintWorkQueue]),
   ("Window", #[nat "Minimize" "performMiniaturize:" "Cmd-M", nat "Zoom" "performZoom:", sep,
     nat "Bring All to Front" "arrangeInFront:"])]
 

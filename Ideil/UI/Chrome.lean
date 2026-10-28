@@ -209,7 +209,8 @@ def problemCounts (s : State) : Nat × Nat :=
 def statusLeft (s : State) : String :=
   let (e, w) := problemCounts s
   let br := if s.git.branch.isEmpty then "" else s!"⑂ {s.git.branch}  "
-  s!"{br}⊗ {e} ⚠ {w}"
+  let bp := s.blueprint.statusItem  -- round 4 B1: `§ blueprint [:port]`
+  s!"{br}⊗ {e} ⚠ {w}" ++ (if bp.isEmpty then "" else "  " ++ bp)
 
 /-- The right items in drop order (the first is dropped first): `Spaces: 2`, `UTF-8`, the line
 ending, `{} <language>` (round 4 C1: `{} Lean 4`, `{} Markdown`, …). -/

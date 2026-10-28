@@ -50,6 +50,9 @@ structure Hooks where
   /-- Called once on quit, in the `finally` after the terminal was restored.
   May block briefly (engine shutdown). -/
   onQuit : IO Unit := pure ()
+  /-- Round 4 B1: blueprint build / serve / stop / cancel the build (`Cmd.blueprint`). Output
+  and state arrive through `poll` (`EngineUpdate.build`, `.blueprint`). -/
+  onBlueprint : State → BlueprintOp → IO Unit := fun _ _ => pure ()
 
 private def termSize : IO (Nat × Nat) := do
   let (c, r) ← Raw.winSize
@@ -456,6 +459,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   | .docChanged => sh := { sh with changed := true }
   | .restartEngine => hooks.onRestart sh.st
   | .build => hooks.onBuild sh.st
+  | .blueprint op => hooks.onBlueprint sh.st op  -- round 4 B1
   | .setClipboard t => pf.setClipboard t
   | .setTitle t => pf.setTitle t
   | .requestPaste => pure ()

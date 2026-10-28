@@ -43,7 +43,8 @@ def main (args : List String) : IO UInt32 := do
   let some checker := Ideil.Kernel.Verify.Checker.parse? checkerName
     | IO.eprintln s!"unknown checker '{checkerName}'\n{usage}"; return 2
   let debounceMs := ((← IO.getEnv "IDEIL_DEBOUNCE_MS").bind String.toNat?).getD 200
-  let hooks ← if name == "off" then pure {} else
+  -- round 4 B1: no engine, but the blueprint runs and their Build tab mirror
+  let hooks ← if name == "off" then pure (EngineBridge.offHooks (← EngineBridge.new { kind := .embedded, debounceMs, kernel, checker } (paths.headD ""))) else
     match EngineKind.parse? name with
     | some kind =>
       let br ← EngineBridge.new { kind, debounceMs, kernel, checker } (paths.headD "")
