@@ -24,7 +24,7 @@ Decision file: `docs/decisions/WP4-W5-theme-mouse.md`. User doc: `docs/THEMES.md
 
 - `lake build --wfail`: Build completed successfully (326 jobs)
 - `lake exe ideil-test`: unit: 1071 passed, 0 failed
-- `lake exe ideil-gui-test`: gui stub: 843 passed, 0 failed (W5: 53 checks in `LeanTests/W5ThemeMouse.lean`)
+- `lake exe ideil-gui-test`: gui stub: 843 passed, 0 failed (W5: about 60 checks in `LeanTests/W5ThemeMouse.lean`)
 - `lake exe ideil-engine-test`: engine-unit: 269 passed, 0 failed
 - `bash scripts/purity-check.sh`: PASS
 - `home-leak-check.sh` ideil-test / ideil-gui-test / ideil-engine-test: nothing written under HOME (exit 0)
