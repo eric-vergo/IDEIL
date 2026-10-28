@@ -1,7 +1,7 @@
 # WP4-B1 status: blueprint build + serve + build cancel (round 4)
 
 Branch `worktree-agent-a496ad3a9f7c0605b`, merged with `claude/ideil-research-scope-az6yia` at
-`7e01fa5` before acceptance. Decision file: `docs/decisions/WP4-B1-blueprint-build.md`.
+`2ea960f` (B3 included) before acceptance. Decision file: `docs/decisions/WP4-B1-blueprint-build.md`.
 
 ## Done
 
@@ -19,7 +19,21 @@ Branch `worktree-agent-a496ad3a9f7c0605b`, merged with `claude/ideil-research-sc
 
 ## Acceptance (merged tree)
 
-ACCEPTANCE_TAILS
+Run 00:22–00:49 on `eea981a` (main `2ea960f` with B3 merged in):
+
+```
+lake build --wfail                       Build completed successfully (334 jobs).
+lake exe ideil-test                      unit: 1071 passed, 0 failed
+lake exe ideil-gui-test                  gui stub: 925 passed, 0 failed   (B1Blueprint: 29 checks)
+lake exe ideil-engine-test               engine-unit: 269 passed, 0 failed
+bash scripts/purity-check.sh             purity-check: PASS
+home-leak-check.sh x3 (3 binaries each)  nothing written under HOME ... (exit 0) x9
+pty suite (IDEIL_MATHLIB_DIR=...)        Ran 186 tests in 400.414s  OK   (incl. 87_blueprint_build)
+bash scripts/gui-smoke.sh                gui-smoke: PASS (r10 gui-blueprint-check: PASS)
+bash scripts/gui-regress.sh              idle-cpu: PASS / gui-regress: PASS
+bash scripts/bundle-app.sh --test        bundle-app: OK .../dist/IDEIL.app (worker: PASS)
+bash scripts/mac-menu-check.sh           mac-menu-check: PASS (bar: Apple, IDEIL, File, Edit, View, Go, Blueprint, Window)
+```
 
 ## Real-input check (dist/IDEIL.app, `/tmp/rok4`, `open -n` with IDEIL_CONFIG=/tmp/b1/config,
 IDEIL_RECENT/THEME/SESSION=off; pid pinned; shots in /tmp/b1/shots, each read)
