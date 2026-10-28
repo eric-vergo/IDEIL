@@ -64,6 +64,8 @@ def findSub (t pat : String) : Option Nat := Id.run do
 inductive StatusHit | gotoLine | problems | gitRefresh
   /-- Round 4 C1: the language item (`{} Markdown`, or the plain bar's `| Markdown`). -/
   | lang
+  /-- Round 4 B1: the blueprint item (`§ blueprint :8123`, or the plain bar's `| blueprint`). -/
+  | blueprint
 deriving Repr, BEq, Inhabited
 
 /-- Last codepoint index of `pat` in `t`. -/
@@ -93,8 +95,14 @@ def langItemCols (s : State) : Option (Nat × Nat) :=
 modes). -/
 def statusHit (s : State) (col : Nat) : Option StatusHit := Id.run do
   if (langItemCols s).any fun (i, w) => i ≤ col && col < i + w then return some .lang
-  if !s.prefs.chrome.statusItems then return none
   let t := statusText s
+  -- round 4 B1: the blueprint item, both modes
+  let bp := if s.prefs.chrome.statusItems then s.blueprint.statusItem else
+    if s.blueprint.statusWord.isEmpty then "" else " | " ++ s.blueprint.statusWord
+  if !bp.isEmpty then
+    let skip := if s.prefs.chrome.statusItems then 0 else 3
+    if (findSubLast t bp).any fun i => i + skip ≤ col && col < i + bp.length then return some .blueprint
+  if !s.prefs.chrome.statusItems then return none
   let within (pat : String) (len : Nat) : Bool :=
     (findSub t pat).any fun i => i ≤ col && col < i + len
   let ln := s!"Ln {s.buf.cur.line + 1}, Col {s.buf.cur.col + 1}"
@@ -168,6 +176,7 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
     | some .problems => some (run .problems s)
     | some .gitRefresh => some (run .gitRefresh s)
     | some .lang => some (run .changeLanguage s)  -- round 4 C1
+    | some .blueprint => some (run .blueprintOpenBrowser s)  -- round 4 B1 (B2: blueprintOpen)
     | none => none
   | some .infoview =>
     if !c.infoButtons then none else

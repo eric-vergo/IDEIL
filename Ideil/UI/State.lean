@@ -24,6 +24,7 @@ import Ideil.UI.Config
 import Ideil.UI.Diff
 import Ideil.UI.ColorPicker
 import Ideil.UI.MarkdownState
+import Ideil.UI.BlueprintState
 
 /-!
 # Editor state
@@ -145,6 +146,10 @@ inductive Cmd where
   | checkDisk (all : Bool := false) (force : Bool := false)
   /-- Round 4 C2: open `url` (http(s), mailto) in the system's browser / mail app. -/
   | openUrl (url : String)
+  -- B1 begin
+  /-- Round 4 B1: blueprint build / serve / stop / cancel (`Hooks.onBlueprint`). -/
+  | blueprint (op : BlueprintOp)
+  -- B1 end
 deriving Repr, BEq, Inhabited
 
 inductive Mode where
@@ -336,6 +341,10 @@ structure EngineUpdate where
   goalHover : Option (Nat × Option UIGoalTermHover) := none
   /-- E3: answer to `NavKind.codeActions` (request id, actions). -/
   codeActions : Option (Nat × Array UICodeAction) := none
+  -- B1 begin
+  /-- Round 4 B1: blueprint detection, server and build state (`BlueprintState.apply`). -/
+  blueprint : Option BlueprintUpdate := none
+  -- B1 end
 deriving Inhabited
 
 /-- One open document (a tab). -/
@@ -611,6 +620,10 @@ structure State where
   /-- Scroll lines of restored tabs not opened yet (absolute path, line): the shell's `openFile`
   applies one when it opens that path (`State.takeSessionScroll`). -/
   sessionScrolls : Array (String × Nat) := #[]
+  -- B1 begin
+  /-- Round 4 B1: the blueprint (`Ideil/UI/RunBlueprint.lean`). -/
+  blueprint : BlueprintState := {}
+  -- B1 end
   -- Round 4 B3 (web window; `Ideil/UI/RunWeb.lean`) -------------------------------------------
   web : WebState := {}
 deriving Inhabited
@@ -995,7 +1008,8 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
         let sel := if d.lines.size < s.build.data.lines.size then none else s.build.sel
         { data := d, visible := true, sel }
       | none => s.build }
-  |> fun s' => if u.build.isSome then s'.ensureVisible else s'
+  |> (fun s' => if u.build.isSome then s'.ensureVisible else s')
+  |> fun s' => match u.blueprint with | some b => { s' with blueprint := s'.blueprint.apply b } | none => s'  -- B1
 
 /-- Largest useful infoview scroll (the body is the infoview minus its title row). -/
 def infoMaxScroll (s : State) : Nat :=

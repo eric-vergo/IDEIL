@@ -363,7 +363,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     match s.termMouse m with  -- WP3-T3: wheel and press on the terminal body
     | some r => r
     | none =>
-    match s.p4Mouse m with
+    match s.p4Mouse m Command.run with  -- B-common: the panel button row runs its command
     | some (s', c) => (s'.dropStaleAbbrev, c)
     | none =>
     match s.treeMouse m with  -- P6: rows and wheel of the file tree
@@ -405,6 +405,7 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let (s', cmds) := let (s'', c) := s'.treeKick; (s'', cmds ++ c)
   let (s', cmds) := let (s'', c) := s'.gitKick e cmds; (s'', cmds ++ c)  -- WP3-U6
   let (s', cmds) := let (s'', c) := s'.comparatorKick; (s'', cmds ++ c)  -- WP3-U7
+  let (s', cmds) := let (s'', c) := s'.blueprintKick; (s'', cmds ++ c)  -- round 4 B1: a pending open
   let s' := s'.codeActionsKick e cmds  -- E3: edit generation, debounced code-action requests
   let s' := RunChrome.kick s'  -- WP3-U8: the outline's symbols, once per text version
   let s' := s'.refreshPreviews  -- round 4 C2: Markdown previews follow their source (300 ms) and the width

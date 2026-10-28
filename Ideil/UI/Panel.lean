@@ -2,6 +2,7 @@ import Ideil.UI.BuildPanel
 import Ideil.UI.Layout
 import Ideil.UI.Search
 import Ideil.UI.Diff
+import Ideil.UI.Commands
 
 /-!
 # Bottom panel with tabs (WP2-P4)
@@ -156,6 +157,49 @@ end PanelState
 
 namespace Panel
 
+/-! ## Panel button row (round 4 B-common) -/
+
+/-- A button of the panel's button row (body row 0): `[label]` runs `cmd`. -/
+structure PanelButton where
+  label : String
+  cmd : Command
+deriving Repr, BEq, Inhabited
+
+/-- The buttons of tab `t` (`buildRunning`: the Build tab's run is in progress). B1: Build →
+`[Cancel]` while running; B5/B6 add `[Refresh]`, `[Run] [Clear] [History]`. -/
+def buttons (t : PanelTab) (buildRunning : Bool := false) : Array PanelButton :=
+  match t with
+  | .build => if buildRunning then #[{ label := "Cancel", cmd := .buildCancel }] else #[]
+  | .problems | .references | .terminal | .search | .audit => #[]
+
+/-- The row's labels with their column ranges (relative to the panel's x): from column 1, two
+spaces between, each `[label]`. -/
+def buttonCols (bs : Array PanelButton) : Array (PanelButton × Nat × Nat) := Id.run do
+  let mut x := 1
+  let mut out := #[]
+  for b in bs do
+    let w := b.label.length + 2
+    out := out.push (b, x, x + w)
+    x := x + w + 2
+  return out
+
+/-- The command of the button under column `col` (relative to the panel's x). -/
+def buttonAt (t : PanelTab) (col : Nat) (buildRunning : Bool := false) : Option Command :=
+  ((buttonCols (buttons t buildRunning)).find? fun (_, a, z) => a ≤ col && col < z).map (·.1.cmd)
+
+/-- Body rows the button row takes (0 or 1). -/
+def buttonRows (t : PanelTab) (buildRunning : Bool := false) : Nat :=
+  min 1 (buttons t buildRunning).size
+
+/-- Draw the button row of `t` on row `y` (accent colour). -/
+def drawButtons (scr : Screen) (bs : Array PanelButton) (rc : Rect) (y : Nat) (th : Theme) :
+    Screen := Id.run do
+  let mut scr := scr.fill y rc.x rc.w Cell.blank
+  for (b, a, _) in buttonCols bs do
+    if a < rc.w then
+      scr := scr.putStr y (rc.x + a) s!"[{b.label}]" th.accent (rc.w - a)
+  return scr
+
 /-- WP3-U5: the Search tab's body: `Searching…`, a placeholder, or the hit rows with the match
 in the find bar's match colour. -/
 def drawSearch (scr : Screen) (p : PanelState) (rc : Rect) (th : Theme) : Screen := Id.run do
@@ -205,8 +249,14 @@ def drawSearch (scr : Screen) (p : PanelState) (rc : Rect) (th : Theme) : Screen
 def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Problem) (rc : Rect)
     (th : Theme) : Screen := Id.run do
   if rc.isEmpty then return scr
-  -- the Build tab's body is today's build panel (its header is replaced below)
-  let mut scr := if p.tab == .build then b.draw scr rc.x rc.y rc.w rc.h th else scr
+  -- the Build tab's body is today's build panel (its header is replaced below); B-common: a
+  -- button row takes body row 0
+  let btns := buttons p.tab b.data.running
+  let off := min 1 btns.size
+  let mut scr := if p.tab == .build then
+      (if off == 1 && rc.h ≥ 2 then drawButtons (b.draw scr rc.x (rc.y + 1) rc.w (rc.h - 1) th) btns rc (rc.y + 1) th
+       else b.draw scr rc.x rc.y rc.w rc.h th)
+    else scr
   let hdr := th.panelHeader
   scr := scr.fill rc.y rc.x rc.w { ch := ' ', style := hdr }
   let mut x := rc.x
@@ -228,9 +278,12 @@ def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Prob
     scr := scr.putStr rc.y kx keys hdr (rc.x + rc.w - kx)
   if p.tab == .build then return scr
   if p.tab == .terminal then return scr  -- WP3-T3: `Terminal.draw` fills the body
-  let body := rc.h - 1
-  for i in [0:body] do
+  for i in [0:rc.h - 1] do
     scr := scr.fill (rc.y + 1 + i) rc.x rc.w Cell.blank
+  if off == 1 && rc.h ≥ 2 then scr := drawButtons scr btns rc (rc.y + 1) th  -- B-common
+  -- list rows start below the button row
+  let rc := if off == 1 && rc.h ≥ 2 then { rc with y := rc.y + 1, h := rc.h - 1 } else rc
+  let body := rc.h - 1
   if p.tab == .search then return Panel.drawSearch scr p rc th  -- WP3-U5
   let (rows, styles) : Array String × Array Style := match p.tab with
     | .problems => (problems.map (·.row), problems.map fun q => { fg := (th.diag q.severity).fg })

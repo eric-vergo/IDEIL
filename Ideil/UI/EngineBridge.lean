@@ -311,6 +311,12 @@ structure Shared where
   /-- E4b: the supervised engine could not be started (`some msg` until `poll` shows it, then
   `some none`); later tabs asking for it get the embedded engine (`effKind`). -/
   supervisedFailed : IO.Ref (Option (Option String))
+  -- B1 begin
+  /-- Round 4 B1: `Workspace.blueprint?` of the workspace last looked at (`none`: not yet). -/
+  blueprintInfo : IO.Ref (Option (Option Project.BlueprintInfo))
+  /-- Round 4 B1: the `lake exe vbp build --serve` run (its own slot; the build slot is `build`). -/
+  serve : IO.Ref (Option Project.Run)
+  -- B1 end
 
 /-- State only touched by the UI thread. -/
 structure Local where
@@ -396,6 +402,12 @@ structure Local where
   /-- Last progress line sent (`none`: nothing sent yet for this document). -/
   lastProgress : Option (Option Nat) := none
   -- E1b end
+  -- B1 begin
+  /-- The path the blueprint was detected for (the tree root, else the active file). -/
+  bpBase : Option System.FilePath := none
+  /-- Last blueprint state sent: serving, URL, building, last exit. -/
+  bpKey : Option (Bool × Option String × Bool × Option UInt32) := none
+  -- B1 end
 
 structure Bridge where
   cfg : Config
@@ -486,7 +498,9 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     declBusy := ← IO.mkRef false
     declAnswer := ← IO.mkRef none
     verdictAnswer := ← IO.mkRef none
-    supervisedFailed := ← IO.mkRef none }
+    supervisedFailed := ← IO.mkRef none
+    blueprintInfo := ← IO.mkRef none  -- B1
+    serve := ← IO.mkRef none }
   return { cfg, sh, loc := ← IO.mkRef { path, kind := cfg.kind } }
 
 /-- A tab without an engine: read-only (go-to-definition targets), unreadable, or (round 4 C1)
@@ -700,7 +714,8 @@ def onBuild (br : Bridge) (s : State) : IO Unit := do
     let r : Project.Run := {
       root := ← Project.fileDir path
       lines := ← IO.mkRef #[s!"{s.doc.displayName} is not in a Lake project (no lakefile.lean/lakefile.toml above it)"]
-      exitCode := ← IO.mkRef (some 1), startMs := ← IO.monoMsNow, endMs := ← IO.mkRef (← IO.monoMsNow) }
+      exitCode := ← IO.mkRef (some 1), startMs := ← IO.monoMsNow, endMs := ← IO.mkRef (← IO.monoMsNow)
+      url := ← IO.mkRef none }
     br.sh.build.set (some r)
   | some ws =>
     let r ← Project.start ws
@@ -743,7 +758,126 @@ def buildData (s : State) (r : Project.Run) (snap : Project.Snapshot) : IO Build
     | some c =>
       let errs := if nErr == 1 then "1 error" else s!"{nErr} errors"
       s!"exit {c} in {secs snap.elapsedMs}, {errs}"
-  return { lines := snap.lines, entries, running := snap.exitCode?.isNone, summary }
+  -- round 4 B1: a blueprint run says so; a server that is up says where
+  let summary := match r.kind, snap.exitCode?, snap.url? with
+    | .lake, _, _ => summary
+    | _, none, some u => s!"vbp build: serving {u}"
+    | _, _, _ => s!"vbp build: {summary}"
+  return { lines := snap.lines, entries, running := snap.exitCode?.isNone, summary, kind := r.kind }
+
+-- B1 begin
+/-- Round 4 B1: where the blueprint is looked for: the tree root, else the active file. -/
+def blueprintBase (s : State) : System.FilePath :=
+  if s.tree.root.toString.isEmpty then s.doc.path else s.tree.root
+
+/-- Round 4 B1: the run the Build tab shows: the server's when it started after the build
+slot's run, else the build slot's. -/
+def displayRun (br : Bridge) : IO (Option Project.Run) := do
+  match ← br.sh.build.get, ← br.sh.serve.get with
+  | some b, some v => return some (if v.startMs ≥ b.startMs then v else b)
+  | some b, none => return some b
+  | none, v => return v
+
+/-- A run that only reports `msg` (no process). -/
+private def messageRun (root : System.FilePath) (msg : String) : IO Project.Run := do
+  return { root, lines := ← IO.mkRef #[msg], exitCode := ← IO.mkRef (some 1),
+           startMs := ← IO.monoMsNow, endMs := ← IO.mkRef (← IO.monoMsNow), url := ← IO.mkRef none,
+           kind := .blueprint }
+
+/-- Round 4 B1 (`Cmd.blueprint`): `lake exe vbp build` in the build slot (single-flight with
+`lake build`), the same with `--serve` in the serve slot, stop the server, cancel the running
+build the Build tab shows. Cancels run in a task (they wait 300 ms between the signals). -/
+def onBlueprint (br : Bridge) (s : State) (op : BlueprintOp) : IO Unit := do
+  let base := blueprintBase s
+  let start (kind : Project.BuildKind) : IO Project.Run := do
+    match ← Project.find? base with
+    | none =>
+      let dir ← Project.fileDir base
+      messageRun dir s!"{base} is not in a Lake project (no lakefile.lean/lakefile.toml above it)"
+    | some ws =>
+      let r ← Project.startWith ws kind (Project.vbpArgs kind)
+      if (← ws.blueprint?).isNone then
+        r.lines.modify (·.push s!"(no blueprint found in {ws.root}: BlueprintMain.lean, VbpMain.lean, blueprint/ or VersoBlueprint)")
+      pure r
+  match op with
+  | .build =>
+    if let some r ← br.sh.build.get then
+      if ← r.running then return
+    br.sh.build.set (some (← start .blueprint))
+    br.loc.modify fun l => { l with buildSent := none }
+  | .serve =>
+    if let some r ← br.sh.serve.get then
+      if ← r.running then return
+    br.sh.serve.set (some (← start .blueprintServe))
+    br.loc.modify fun l => { l with buildSent := none }
+  | .stop =>
+    if let some r ← br.sh.serve.get then
+      discard <| IO.asTask (prio := .dedicated) r.cancel
+  | .cancelBuild =>
+    if let some r ← displayRun br then
+      if ← r.running then discard <| IO.asTask (prio := .dedicated) r.cancel
+
+/-- Round 4 B1, poll step 4c': detect the blueprint once per workspace (and `outDir/index.html`
+then and when a blueprint build finishes), mirror the server and the build into
+`EngineUpdate.blueprint`. With `withBuild` (no engine, or the engine off) the Build tab's run is
+mirrored too (the engine's poll does it otherwise). -/
+def blueprintPoll (br : Bridge) (s : State) (withBuild : Bool) : IO (Array EngineUpdate) := do
+  let mut loc ← br.loc.get
+  let mut out : EngineUpdate := {}
+  let mut u : BlueprintUpdate := {}
+  let mut changed := false
+  let base := blueprintBase s
+  if loc.bpBase != some base then
+    loc := { loc with bpBase := some base }
+    let info? ← match ← (try Project.find? base catch _ => pure none) with
+      | some ws => ws.blueprint?
+      | none => pure none
+    br.sh.blueprintInfo.set (some info?)
+    u := { u with detected? := some info?.isSome, outDir? := some ((info?.map (·.outDir.toString)).getD "") }
+    if let some i := info? then
+      u := { u with outExists? := some (← Ideil.Rt.IO.fileExists (i.outDir / "index.html")) }
+    changed := true
+  let (serving, url?, sExit?, sStart) ← match ← br.sh.serve.get with
+    | some r => do
+      let run ← r.running
+      let url ← r.url.get
+      pure (run, if run then url else none, ← r.exitCode.get, r.startMs)
+    | none => pure (false, none, none, 0)
+  let (building, bExit?, bStart) ← match ← br.sh.build.get with
+    | some r => do
+      if r.kind == .lake then pure (false, none, 0) else
+      pure (← r.running, ← r.exitCode.get, r.startMs)
+    | none => pure (false, none, 0)
+  let lastExit? := if sStart ≥ bStart then sExit? else bExit?
+  let key := (serving, url?, building, lastExit?)
+  if loc.bpKey != some key then
+    let wasBuilding := match loc.bpKey with | some (_, _, b, _) => b | none => false
+    let hadUrl := match loc.bpKey with | some (_, some _, _, _) => true | _ => false
+    loc := { loc with bpKey := some key }
+    u := { u with serving? := some serving, url? := some url?, building? := some building,
+                  exit? := some lastExit? }
+    if wasBuilding && !building then
+      if let some (some i) ← br.sh.blueprintInfo.get then
+        u := { u with outExists? := some (← Ideil.Rt.IO.fileExists (i.outDir / "index.html")) }
+    if let some url := url? then
+      if !hadUrl then out := { out with message := some s!"Blueprint: serving at {url}" }
+    changed := true
+  if withBuild then
+    if let some r ← displayRun br then
+      let snap ← r.snapshot
+      let done := snap.exitCode?.isSome
+      let k := (snap.lines.size, done, if snap.url?.isSome then 0 else snap.elapsedMs / 100)  -- B1: a server that is up is not re-sent every 100 ms
+      if loc.buildSent != some k then
+        let firstDone := done && !((loc.buildSent.map (·.2.1)).getD false)
+        loc := { loc with buildSent := some k }
+        let d ← buildData s r snap
+        out := { out with build := some d }
+        if firstDone && out.message.isNone then out := { out with message := some s!"Build: {d.summary}" }
+  br.loc.set loc
+  if changed then out := { out with blueprint := some u }
+  if out.blueprint.isNone && out.build.isNone && out.message.isNone then return #[]
+  return #[out]
+-- B1 end
 
 def onRestart (br : Bridge) (_s : State) : IO Unit := do
   let now ← IO.monoMsNow
@@ -757,6 +891,9 @@ def onQuit (br : Bridge) : IO Unit := do
   let deadline := (← IO.monoMsNow) + 3000
   while (← br.sh.opBusy.get) && (← IO.monoMsNow) < deadline do
     IO.sleep 10
+  -- round 4 B1: the blueprint server (lake → vbp → python3) and a running build stop first
+  if let some r ← br.sh.serve.get then try r.cancel catch _ => pure ()
+  if let some r ← br.sh.build.get then try r.cancel catch _ => pure ()
   if let some e ← br.sh.engine.get then
     e.shutdown
   Ideil.Rt.IO.killAll kids
@@ -1213,10 +1350,10 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
                         toolchainTag := (info.toolchainTag?.map (" [" ++ · ++ "]")).getD "" }
       if let some w := info.warning? then
         if out.message.isNone then out := { out with message := some s!"project: {w}" }
-  if let some r ← br.sh.build.get then
+  if let some r ← displayRun br then  -- round 4 B1: the server's run when it is the newer one
     let snap ← r.snapshot
     let done := snap.exitCode?.isSome
-    let key := (snap.lines.size, done, snap.elapsedMs / 100)
+    let key := (snap.lines.size, done, if snap.url?.isSome then 0 else snap.elapsedMs / 100)  -- B1: a server that is up is not re-sent every 100 ms
     if loc.buildSent != some key then
       let firstDone := done && !((loc.buildSent.map (·.2.1)).getD false)
       loc := { loc with buildSent := some key }
@@ -1293,12 +1430,24 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
 
 def hooks (br : Bridge) : Hooks where
   onOpen := onOpen br
-  poll := poll br
   onDocChanged := onDocChanged br
   onSaved := onSaved br
   onRestart := onRestart br
   onBuild := onBuild br
   onDocSwitched := onDocSwitched br
+  onQuit := onQuit br
+  -- round 4 B1: blueprint runs; the blueprint mirror after the engine's poll (the Build tab's run
+  -- too when the active tab has no engine: `pollNoEngine` returns before step 4c)
+  onBlueprint := onBlueprint br
+  poll := fun s => do
+    let us ← poll br s
+    return us ++ (← blueprintPoll br s (← br.loc.get).noEngine)
+
+/-- Round 4 B1: `IDEIL_ENGINE=off`: no engine, but the blueprint commands, the Build tab's
+mirror of their runs and the quit cleanup still work (`lake build` stays off, as before). -/
+def offHooks (br : Bridge) : Hooks where
+  onBlueprint := onBlueprint br
+  poll := fun s => blueprintPoll br s true
   onQuit := onQuit br
 
 end EngineBridge

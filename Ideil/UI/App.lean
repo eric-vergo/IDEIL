@@ -50,6 +50,9 @@ structure Hooks where
   /-- Called once on quit, in the `finally` after the terminal was restored.
   May block briefly (engine shutdown). -/
   onQuit : IO Unit := pure ()
+  /-- Round 4 B1: blueprint build / serve / stop / cancel the build (`Cmd.blueprint`). Output
+  and state arrive through `poll` (`EngineUpdate.build`, `.blueprint`). -/
+  onBlueprint : State → BlueprintOp → IO Unit := fun _ _ => pure ()
 
 private def termSize : IO (Nat × Nat) := do
   let (c, r) ← Raw.winSize
@@ -83,6 +86,10 @@ def probeImage (path : System.FilePath) : IO (Option ImageInfo × Nat) := do
 /-- Round 4 C2: open `url` with the system's handler (`/usr/bin/open` on macOS, `xdg-open`
 elsewhere) through `Ideil.Rt.IO`; the child is reaped by a task. -/
 def openUrl (url : String) : IO Unit := do
+  -- round 4 B1: tests log the URL instead of starting a browser
+  if (← IO.getEnv "IDEIL_OPEN_URL") == some "off" then
+    IO.eprintln s!"open-url {url}"
+    return
   try
     let cmd := if System.Platform.isOSX then "/usr/bin/open" else "xdg-open"
     let c ← Ideil.Rt.IO.spawn { cmd, args := #[url], stdout := .null, stderr := .null }
@@ -471,6 +478,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   | .docChanged => sh := { sh with changed := true }
   | .restartEngine => hooks.onRestart sh.st
   | .build => hooks.onBuild sh.st
+  | .blueprint op => hooks.onBlueprint sh.st op  -- round 4 B1
   | .setClipboard t => pf.setClipboard t
   | .setTitle t => pf.setTitle t
   | .requestPaste => pure ()

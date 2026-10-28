@@ -134,6 +134,11 @@ where
     let base := if !gitPart.isEmpty && name == s.doc.displayName && eng == engFull &&
         right == s!"| {eng} | {s.kernelLabel} | {checkShown s}" && base.length + gitPart.length ≤ s.cols
       then base ++ gitPart else base
+    -- round 4 B1: ` | blueprint [:port]` when it fits (dropped before the git part); the chrome
+    -- bar has `§ blueprint` on the left instead
+    let bpPart := if s.prefs.chrome.statusItems || s.blueprint.statusWord.isEmpty then ""
+      else " | " ++ s.blueprint.statusWord
+    let base := if !bpPart.isEmpty && base.length + bpPart.length ≤ s.cols then base ++ bpPart else base
     -- round 4 C1: ` | Markdown` for a non-Lean tab when it fits (dropped first)
     let langPart := statusLangPart s
     let base := if !langPart.isEmpty && base.length + langPart.length ≤ s.cols then base ++ langPart else base

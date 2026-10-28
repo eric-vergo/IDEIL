@@ -425,6 +425,8 @@ class Scenario:
         self.apps = []
         # Scenarios are editor-level and deterministic: no engine unless a scenario sets `env IDEIL_ENGINE ...`.
         self.env = {"IDEIL_ENGINE": "off"}
+        # round 4 B1: a URL the app opens is logged, never handed to a browser
+        self.env["IDEIL_OPEN_URL"] = "off"
         self.timeout = 10.0
         with open(path, encoding="utf-8") as f:
             self.lines = f.read().split("\n")

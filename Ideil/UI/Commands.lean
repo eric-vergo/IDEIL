@@ -68,6 +68,10 @@ inductive Command where
   | splitEditor | joinEditors | focusGroup1 | focusGroup2 | focusOtherGroup | moveTabToOther | openToSide
   /-- Round 4 W2: reopen the tabs of the current folder's session (`RunSession`). -/
   | restoreSession
+  /-- Round 4 B1: blueprint build / serve / stop, the reader (B2 placeholder), the web view (B3),
+  the browser, the work queue (B5 placeholder), cancel the running build (`RunBlueprint`). -/
+  | blueprintBuild | blueprintServe | blueprintStop | blueprintOpen | blueprintOpenWeb
+  | blueprintOpenBrowser | blueprintWorkQueue | buildCancel
   /-- Round 4 B3: the GUI's web window (`RunWeb`): a URL prompt that opens it, close it. -/
   | openUrlInWebView | closeWebView
 deriving Repr, BEq, Inhabited
@@ -105,12 +109,15 @@ def all : Array Command := #[
   mdPreview, mdPreviewSide,  -- round 4 C2
   splitEditor, joinEditors, focusGroup1, focusGroup2, focusOtherGroup, moveTabToOther, openToSide,  -- round 4 C4
   restoreSession,  -- round 4 W2
+  blueprintBuild, blueprintServe, blueprintStop, blueprintOpen, blueprintOpenWeb,  -- round 4 B1
+  blueprintOpenBrowser, blueprintWorkQueue, buildCancel,
   openUrlInWebView, closeWebView]  -- round 4 B3
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
 def guiOnly : Command → Bool
   | zoomIn | zoomOut | zoomReset => true
+  | blueprintOpenWeb => true  -- round 4 B1 (B3's web window)
   | openUrlInWebView | closeWebView => true  -- round 4 B3
   | _ => false
 
@@ -228,6 +235,14 @@ def title : Command → String
   | moveTabToOther => "View: Move Tab to Other Group"
   | openToSide => "View: Open to the Side"
   | restoreSession => "View: Reopen Session Tabs"  -- round 4 W2
+  | blueprintBuild => "Blueprint: Build"  -- round 4 B1
+  | blueprintServe => "Blueprint: Build and Serve"
+  | blueprintStop => "Blueprint: Stop Server"
+  | blueprintOpen => "Blueprint: Open"
+  | blueprintOpenWeb => "Blueprint: Open in Web View"
+  | blueprintOpenBrowser => "Blueprint: Open in Browser"
+  | blueprintWorkQueue => "Blueprint: Work Queue"
+  | buildCancel => "Build: Cancel"
   | openUrlInWebView => "View: Open URL in Web View…"  -- round 4 B3
   | closeWebView => "View: Close Web View"
 

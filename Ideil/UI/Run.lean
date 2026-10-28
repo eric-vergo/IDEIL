@@ -20,6 +20,7 @@ import Ideil.UI.RunLang
 import Ideil.UI.RunMru
 import Ideil.UI.RunMarkdown
 import Ideil.UI.RunSplit
+import Ideil.UI.RunBlueprint
 import Ideil.UI.RunWeb
 
 /-!
@@ -64,6 +65,7 @@ def handlers : List CommandHandler := [
   RunMru.handle,  -- round 4 W3: Palette: Clear Recently Used
   RunMarkdown.handle,  -- round 4 C2: Markdown: Open Preview (to the Side)
   RunSplit.handle,  -- round 4 C4: split editor
+  RunBlueprint.handle,  -- round 4 B1: blueprint build / serve / stop, Build: Cancel
   RunWeb.handle,  -- round 4 B3: Open URL in Web View, Close Web View
   RunCore.handle]
 

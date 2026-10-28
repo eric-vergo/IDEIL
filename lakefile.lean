@@ -236,6 +236,9 @@ lean_lib W5Tests where
 lean_lib F1R4Tests where
   roots := #[`LeanTests.F1Round4]
 
+/-- Round 4 B1 checks (`LeanTests/B1Blueprint.lean`, run by `ideil-gui-test`). -/
+lean_lib B1Tests where
+  roots := #[`LeanTests.B1Blueprint]
 /-- Round 4 B3 checks (`LeanTests/B3Web.lean`, run by `ideil-gui-test`). -/
 lean_lib B3Tests where
   roots := #[`LeanTests.B3Web]
