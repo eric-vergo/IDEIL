@@ -86,6 +86,10 @@ def probeImage (path : System.FilePath) : IO (Option ImageInfo × Nat) := do
 /-- Round 4 C2: open `url` with the system's handler (`/usr/bin/open` on macOS, `xdg-open`
 elsewhere) through `Ideil.Rt.IO`; the child is reaped by a task. -/
 def openUrl (url : String) : IO Unit := do
+  -- round 4 B1: tests log the URL instead of starting a browser
+  if (← IO.getEnv "IDEIL_OPEN_URL") == some "off" then
+    IO.eprintln s!"open-url {url}"
+    return
   try
     let cmd := if System.Platform.isOSX then "/usr/bin/open" else "xdg-open"
     let c ← Ideil.Rt.IO.spawn { cmd, args := #[url], stdout := .null, stderr := .null }
