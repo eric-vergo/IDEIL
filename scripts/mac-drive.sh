@@ -12,6 +12,7 @@
 #   clickcell <col> <row> [n] click a cell centre (cell + click)
 #   drag <x1> <y1> <x2> <y2>  left drag
 #   move <x> <y>              pointer motion (hover)
+#   wheel <x> <y> <n> [shift] n wheel notches at a screen point (positive: down; WP4-W5)
 #   key <key> [cmd] [shift] [alt] [ctrl]
 #                             a named key (Enter Esc Tab Space BS Del Up Down Left Right Home End
 #                             PgUp PgDn F1..F12 Grave) by key code, harness names with C-/S-/A-
@@ -150,6 +151,7 @@ case "$cmd" in
     read -r x y < <(cell "$1" "$2"); jxa click "$x" "$y" left "${3:-1}" >/dev/null; echo "$x $y" ;;
   drag) [ $# -eq 4 ] || die "usage: drag <x1> <y1> <x2> <y2>"; jxa drag "$@" >/dev/null ;;
   move) [ $# -eq 2 ] || die "usage: move <x> <y>"; jxa move "$1" "$2" >/dev/null ;;
+  wheel) [ $# -ge 3 ] || die "usage: wheel <x> <y> <notches> [shift]"; jxa wheel "$@" >/dev/null ;;  # WP4-W5
   key) [ $# -ge 1 ] || die "usage: key <key> [cmd] [shift] [alt] [ctrl]"; key "$@" >/dev/null ;;
   type)
     t="$*"; t="${t//\\/\\\\}"; t="${t//\"/\\\"}"

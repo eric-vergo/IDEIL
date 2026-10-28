@@ -30,6 +30,14 @@ picker), on a flag letter toggles it; in the picker a press on the hue strip / g
 colour and a drag goes on setting it (`ThemeEditorState.dragging`), a press on a field focuses
 it, on a flag toggles it; a press outside the box closes the picker (keeping the colour).
 
+W5 (round 4, docs/decisions/WP4-W5-theme-mouse.md): the wheel scrolls the slot list
+(`ThemeEditorState.wheelTop?`) and, over the picker, adjusts the hue / grid / R G B
+(`Picker.wheel`); the picker has `◂ ▸` nudges, `[OK] [Cancel] [Default]` and title `✓ ✗`; the
+list's last row is the slot action row `[fg…] [fg=dflt] [bg…] [bg=dflt] [B][I][U][R]`
+(`actionCells`; keyboard `D` = background → default); a press on the sample selects the slot
+drawn there (`slotAtSample`, re-derived from the sample's layers), a double press opens its
+foreground picker.
+
 See docs/decisions/WP3-U10b-theme-editor.md.
 -/
 
@@ -147,6 +155,9 @@ def selected (s : State) : Nat := min s.buf.cur.line (ThemeSlot.all.size - 1)
 selected slot's row is in view. -/
 def listTop (s : State) (a : Rect) : Nat :=
   let h := max (listH a) 1
+  match s.cur.themeEd.wheelTop? with
+  | some t => min t (listRows.size - min listRows.size h)  -- W5: the wheel's row
+  | none =>
   let sel := rowOfSlot (selected s)
   let base := rowOfSlot (min s.scrollLine (ThemeSlot.all.size - 1))
   let base := if base > 0 && (listRows[base - 1]? matches some (.header _)) then base - 1 else base
@@ -164,6 +175,36 @@ def flagLetters : Array Char := #['B', 'I', 'U', 'R']
 /-- The buttons of the first row: (x offset, label, command). -/
 def buttons : Array (Nat × String × Command) :=
   #[(1, "[Save]", .saveTheme), (8, "[Reset]", .resetTheme), (16, "[Light+]", .themeLight)]
+
+/-- W5: the controls of the slot action row (the list's last row) for the selected slot. -/
+inductive SlotAction | pickFg | pickBg | dfltFg | dfltBg | flag (j : Nat)
+deriving BEq, Repr, Inhabited
+
+def SlotAction.label : SlotAction → String
+  | .pickFg => "[fg…]" | .pickBg => "[bg…]" | .dfltFg => "[fg=dflt]" | .dfltBg => "[bg=dflt]"
+  | .flag j => s!"[{flagLetters.getD j 'R'}]"
+
+/-- W5: the action row: (x offset from the area's x, width, action); 44 cells. -/
+def actionCells : Array (Nat × Nat × SlotAction) :=
+  #[(1, 5, .pickFg), (7, 9, .dfltFg), (17, 5, .pickBg), (23, 9, .dfltBg),
+    (33, 3, .flag 0), (36, 3, .flag 1), (39, 3, .flag 2), (42, 3, .flag 3)]
+
+/-- W5: the action row's screen row. -/
+def actionRow (a : Rect) : Nat := let la := listRect a; la.y + la.h - 1
+
+/-- W5: the controls that fit in the list's width (a narrow list cuts the row). -/
+def actionCellsFit (a : Rect) : Array (Nat × Nat × SlotAction) :=
+  actionCells.filter fun (x, w, _) => x + w ≤ leftW a
+
+/-- W5 (QA6-410 rule): the foreground controls of a background-only slot are dim and inert. -/
+def actionDim (sl : ThemeSlot) (act : SlotAction) : Bool :=
+  sl.bgOnly && (act == .pickFg || act == .dfltFg)
+
+/-- W5: the action control at screen cell (`col`, `row`) (dim ones included). -/
+def actionAt? (a : Rect) (col row : Nat) : Option SlotAction :=
+  if a.isEmpty || row != actionRow a || col < a.x || listH a == 0 then none else
+  let dx := col - a.x
+  (actionCellsFit a).find? (fun (x, w, _) => x ≤ dx && dx < x + w) |>.map (·.2.2)
 
 def colorText (c : Color) : String :=
   match c with
@@ -213,6 +254,157 @@ def sampleState (s : State) : State :=
   ({ s with docs := #[sampleDoc], active := 0, find? := none, overlay := none, focus := .editor,
             mode := .normal, errorLens := true } : State).prepareFrame
 
+/-- W5: where the sample's parts are (factored out of `draw`; `slotAtSample` and `clickable`
+use it): the sample's cells (`rx ry rw rh`), its lines (`sh` rows, gutter `gw`), the mini
+infoview (`ivH` rows from its `─` row `ivY`; 0: none), the `│` / `─` rule, the status strip. -/
+structure SampleGeo where
+  rx : Nat
+  ry : Nat
+  rw : Nat
+  rh : Nat
+  sh : Nat
+  gw : Nat := 5
+  ivH : Nat
+  ivY : Nat
+  side : Bool
+  rule : Rect
+  status : Rect
+
+def sampleGeo (a : Rect) : Option SampleGeo :=
+  let g := geo a
+  if g.sample.isEmpty then none else
+  let sr := g.sample
+  let (rx, ry, rw, rh) :=
+    if g.side then (sr.x + 1, sr.y, sr.w - 1, sr.h) else (sr.x, sr.y + 1, sr.w, sr.h - 1)
+  -- the sample's lines first; the mini infoview only when all of them fit with it
+  let ivH := if rh ≥ sampleLines.size + 8 then 6 else 0
+  let sh := rh - min rh (ivH + 1)
+  some { rx, ry, rw, rh, sh, ivH, ivY := ry + min sh (sampleLines.size + 1), side := g.side,
+         rule := if g.side then ⟨sr.x, sr.y, 1, sr.h⟩ else ⟨sr.x, sr.y, sr.w, 1⟩,
+         status := if rh > 0 then ⟨rx, ry + rh - 1, rw, 1⟩ else {} }
+
+/-- The mini infoview's state. -/
+def sampleIv : Infoview.InfoviewState :=
+  { goals := sampleGoals, pos := ⟨1, 0⟩, messagesAt := #[sampleDiags[0]!] }
+
+/-- The sample's status strip text. -/
+def sampleStatus : String := " Ln 9, Col 11   Lean 4   engine: ready   kernel: ✓"
+
+private def diagCovers (d : Diag) (line col : Nat) : Bool :=
+  let stop := if d.stop == d.start then { d.start with col := d.start.col + 1 } else d.stop
+  let p : Pos := ⟨line, col⟩
+  decide (d.start ≤ p) && decide (p < stop)
+
+private def sevSlot : Severity → ThemeSlot
+  | .error => .diagError | .warning => .diagWarning | .info => .diagInfo
+
+private def lensSlot : Severity → ThemeSlot
+  | .error => .lensError | .warning => .lensWarning | .info => .lensInfo
+
+/-- W5: the slot of mini-infoview row `r`, cell `x` (`Infoview.render` of `sampleIv`): `⊢` →
+`infoTurnstile`, the text after it → `infoGoal`, a `case` / `goal` header → `infoCase`, a
+hypothesis' names → `infoHyp` (its type → `infoGoal`), a message row → `msgWarning`, a section
+title → `header`. -/
+def infoSlotAt (th : Theme) (rw r x : Nat) : Option ThemeSlot :=
+  let rows := Infoview.render sampleIv th rw
+  match rows[r]? with
+  | none => none
+  | some row =>
+    let cs := (row.map (·.ch)).toList
+    let txt := (String.ofList cs).trimAscii.toString
+    -- the fold glyph of a header row
+    let txt := if txt.startsWith "▾ " || txt.startsWith "▸ " then (txt.drop 2).toString else txt
+    if txt.isEmpty || x ≥ cs.length then none else
+    if (cs.take (x + 1)).all (· == ' ') then none else  -- the indent
+    if cs[x]! == '⊢' then some .infoTurnstile else
+    match cs.idxOf? '⊢' with
+    | some _ => some .infoGoal
+    | none =>
+    if txt.startsWith "case" || txt.startsWith "goal" then some .infoCase else
+    if (txt.splitOn "sorry").length > 1 then some .msgWarning else
+    match (String.ofList cs).splitOn " : " with
+    | pre :: _ :: _ =>
+      if pre.trimAscii.toString.isEmpty then none else
+      some (if x < pre.length then .infoHyp else .infoGoal)
+    | _ => some .header
+
+/-- W5: the slot drawn at screen cell (`col`, `row`) of the sample: **re-derived** from the sample
+state's layers (the same inputs `View.drawEditorRow` paints from), top layer first. Gutter:
+a diagnostic marker → `diag*`, else a git mark → `git*`, the line number → `gutterCurrent` on the
+cursor line else `gutter`. Text: a diagnostic span → `diag*`, the error lens → `lens*`, the
+selection → `selection`, the bracket pair → `bracketMatchBg`, trailing whitespace →
+`trailingWsBg`, a lexer / semantic span → `ThemeSlot.ofToken`, else the cursor line →
+`currentLineBg`, else `editor`. The mini infoview (`infoSlotAt`), the rules → `dim`, the status
+strip → `status`. -/
+def slotAtSample (s : State) (l : Layout) (col row : Nat) : Option ThemeSlot :=
+  let a := area l
+  match sampleGeo a with
+  | none => none
+  | some g =>
+  if g.rule.contains col row then some .dim else
+  if g.status.contains col row then some .status else
+  if col < g.rx || col ≥ g.rx + g.rw || row < g.ry || row ≥ g.ry + g.rh then none else
+  if g.ivH > 0 && row == g.ivY then some .dim else
+  if g.ivH > 0 && row > g.ivY && row < g.ivY + g.ivH then infoSlotAt s.theme g.rw (row - g.ivY - 1) (col - g.rx) else
+  let line := row - g.ry
+  if line ≥ min g.sh sampleLines.size then none else
+  let ss := sampleState s
+  let x := col - g.rx
+  let cur := ss.buf.cur
+  let diags := ss.diagsOnLine line
+  let numW := g.gw - min g.gw 2
+  if x < g.gw then
+    if x == numW + 1 then
+      match diags[0]? with
+      | some d => some (sevSlot d.severity)
+      | none =>
+        match ss.cur.gitHunks.bind (Git.gutterMark · line ss.buf.lineCount) with
+        | some .added => some .gitAdded
+        | some .modified => some .gitModified
+        | some .deleted => some .gitDeleted
+        | none => some .gutter
+    else some (if line == cur.line then .gutterCurrent else .gutter)
+  else
+  let lineText := ss.buf.getLine line
+  let chars := lineText.toList
+  let c := Ideil.Term.listColAtWidth chars (x - g.gw)
+  let len := chars.length
+  let onCur := line == cur.line
+  match diags.find? (diagCovers · line c) with
+  | some d => some (sevSlot d.severity)
+  | none =>
+  let lensD := diags.find? (·.start.line == line)
+  let lensLen := (lensD.map fun d => ((d.message.splitOn "\n").headD "").trimAscii.toString.length).getD 0
+  match lensD with
+  | some d =>
+    if lensLen > 0 && c ≥ len + 2 && c < len + 2 + lensLen then some (lensSlot d.severity)
+    else slotOfText ss line c len onCur
+  | none => slotOfText ss line c len onCur
+where
+  slotOfText (ss : State) (line c len : Nat) (onCur : Bool) : Option ThemeSlot :=
+    let lineBg : ThemeSlot := if onCur then .currentLineBg else .editor
+    let inSel := match ss.selection? with
+      | some (a, b) =>
+        if line < a.line || line > b.line then false else
+        let from_ := if line == a.line then a.col else 0
+        let to_ := if line == b.line then b.col else len + 1
+        from_ ≤ c && c < to_
+      | none => false
+    if inSel then some .selection else
+    if c ≥ len then some lineBg else
+    let br := match ss.cur.hl.bracket? with
+      | some (a, b) => (a.line == line && a.col == c) || (b.line == line && b.col == c)
+      | none => false
+    if br then some .bracketMatchBg else
+    let lineText := ss.buf.getLine line
+    let trail := if onCur then len + 1
+      else len - (lineText.toList.reverse.takeWhile fun ch => ch == ' ' || ch == '\t').length
+    if c ≥ trail then some .trailingWsBg else
+    let spans : Array Ideil.Lang.Lex.Span := (ss.cur.hl.spansFor? line).getD #[]
+    match spans.find? fun sp => sp.start ≤ c && c < sp.stop with
+    | some sp => some (ThemeSlot.ofToken sp.kind)
+    | none => some lineBg
+
 /-- Draw the theme editor tab into the editor's area. `drawRow` is `View.drawEditorRow`. -/
 def draw (scr : Screen) (s : State) (l : Layout) (drawRow : Screen → State → Layout → Nat → Screen) :
     Screen := Id.run do
@@ -253,33 +445,30 @@ def draw (scr : Screen) (s : State) (l : Layout) (drawRow : Screen → State →
           if i == sel then rowSt else { th.dim with bg := rowSt.bg }
         if flX + j < lw then
           scr := scr.set y (a.x + flX + j) { ch := if on then flagLetters[j]! else '·', style := fs }
-  -- hint row
-  let la := listRect a
-  scr := scr.putStr (la.y + la.h - 1) (a.x + 1)
-    "Enter/b pick  i u flags  d default  ^S save" { th.dim with bg := th.editor.bg } (lw - min lw 2)
+  -- W5: the slot action row (the former hint row) for the selected slot
+  if listH a > 0 then
+    let selSl := ThemeSlot.all[sel]!
+    let selSt := s.themeSpec.get selSl
+    for (bx, bw, act) in actionCellsFit a do
+      let st : Style := match act with
+        | .flag j => if ColorPicker.flagOf selSt j then { th.accent with bg := th.editor.bg, bold := true }
+            else { th.dim with bg := th.editor.bg }
+        | _ => if actionDim selSl act then { th.dim with bg := th.editor.bg } else th.editor
+      scr := scr.putStr (actionRow a) (a.x + bx) act.label st bw
   -- the sample: on the right, or under the list (F-4, QA6-401)
-  let g := geo a
-  if !g.sample.isEmpty then
-    let sr := g.sample
+  if let some g := sampleGeo a then
+    let (rx, ry, rw, rh, sh, gw, ivH) := (g.rx, g.ry, g.rw, g.rh, g.sh, g.gw, g.ivH)
     let dimSt : Style := { th.dim with bg := th.editor.bg }
-    let (rx, ry, rw, rh) :=
-      if g.side then (sr.x + 1, sr.y, sr.w - 1, sr.h) else (sr.x, sr.y + 1, sr.w, sr.h - 1)
     if g.side then
-      for r in [0:sr.h] do scr := scr.set (sr.y + r) sr.x { ch := '│', style := dimSt }
-    else scr := scr.fill sr.y sr.x sr.w { ch := '─', style := dimSt }
-    -- the sample's lines first; the mini infoview only when all of them fit with it
-    let ivH := if rh ≥ sampleLines.size + 8 then 6 else 0
-    let sh := rh - min rh (ivH + 1)
+      for r in [0:g.rule.h] do scr := scr.set (g.rule.y + r) g.rule.x { ch := '│', style := dimSt }
+    else scr := scr.fill g.rule.y g.rule.x g.rule.w { ch := '─', style := dimSt }
     let ss := sampleState s
-    let gw := 5
     let sl : Layout := { l with gutter := ⟨rx, ry, gw, sh⟩, text := ⟨rx + gw, ry, rw - min rw gw, sh⟩ }
     for r in [0:min sh sampleLines.size] do scr := drawRow scr ss sl r
     -- mini infoview
     if ivH > 0 then
-      let iv : Infoview.InfoviewState :=
-        { goals := sampleGoals, pos := ⟨1, 0⟩, messagesAt := #[sampleDiags[0]!] }
-      let rows := Infoview.render iv th rw
-      let y0 := ry + min sh (sampleLines.size + 1)
+      let rows := Infoview.render sampleIv th rw
+      let y0 := g.ivY
       scr := scr.fill y0 rx rw { ch := '─', style := dimSt }
       for r in [0:ivH - 1] do
         if let some row := rows[r]? then
@@ -287,9 +476,8 @@ def draw (scr : Screen) (s : State) (l : Layout) (drawRow : Screen → State →
             if x < rw then scr := scr.set (y0 + 1 + r) (rx + x) c
     -- status strip
     if rh > 0 then
-      let stxt := " Ln 9, Col 11   Lean 4   engine: ready   kernel: ✓"
       scr := scr.fill (ry + rh - 1) rx rw { ch := ' ', style := th.status }
-      scr := scr.putStr (ry + rh - 1) rx stxt th.status rw
+      scr := scr.putStr (ry + rh - 1) rx sampleStatus th.status rw
   -- the picker box
   if let (some p, some r) := (s.cur.themeEd.picker, pickerRect s l) then
     scr := p.draw s.cur.themeEd.flagsCol scr th r.x r.y r.w r.h
@@ -302,7 +490,8 @@ def decos (s : State) (l : Layout) : Array Deco :=
   | none => #[]
 
 /-- Whether the cell is a click target of the tab (the GUI's pointing hand): the picker's
-strip / grid / fields / flags, a slot row's swatches and flags, the buttons. -/
+strip / grid / fields / flags / nudges / buttons (W5), a slot row (W5: the whole row), the
+buttons, the action row's live controls and the sample's cells with a slot (W5). -/
 def clickable (s : State) (col row : Nat) : Bool :=
   if s.cur.kind != .themeEditor || s.overlay.isSome then false else
   let l := layout s
@@ -314,10 +503,12 @@ def clickable (s : State) (col row : Nat) : Bool :=
     if !a.contains col row then false else
     let dx := col - a.x
     if row == a.y then buttons.any fun (bx, label, _) => bx ≤ dx && dx < bx + label.length else
-    let (_, fgX, bgX, flX) := slotCols a
+    if dx ≥ leftW a then (slotAtSample s l col row).isSome else
+    match actionAt? a col row with
+    | some act => !actionDim (ThemeSlot.all[selected s]!) act
+    | none =>
     let isSlot := row > a.y && (listRows[listTop s a + (row - a.y - 1)]? matches some (.slot _))
-    isSlot && row - a.y - 1 < listH a &&
-      ((fgX ≤ dx && dx < fgX + 9) || (bgX ≤ dx && dx < bgX + 9) || (flX ≤ dx && dx < flX + 4))
+    isSlot && row - a.y - 1 < listH a
 
 end ThemeEditor
 
@@ -340,8 +531,28 @@ def setSlotStyle (s : State) (sl : ThemeSlot) (st : Style) : State × Array Cmd 
 
 def selectedSlot (s : State) : ThemeSlot := ThemeSlot.all[ThemeEditor.selected s]!
 
+/-- W5: forget the wheel's list row; `scroll`: the buffer's scroll line goes to the slot at
+(or after) it, so the list stays about where the wheel left it. -/
+def clearWheel (s : State) (scroll : Bool := true) : State :=
+  match s.cur.themeEd.wheelTop? with
+  | none => s
+  | some t =>
+    let s := s.setThemeEd { s.cur.themeEd with wheelTop? := none }
+    if !scroll then s else
+    let i := ((listRows.extract t listRows.size).findSome? fun | .slot i => some i | _ => none).getD 0
+    s.setScrollLine i
+
+/-- W5: the selected slot's row is in the list's view. -/
+def selInView (s : State) : Bool :=
+  let a := area (layout s)
+  let top := listTop s a
+  let r := rowOfSlot (selected s)
+  top ≤ r && r < top + listH a
+
 /-- Open the picker on the selected slot's `field`. -/
 def openPicker (s : State) (f : PickField) : State × Array Cmd :=
+  -- W5: the picker hangs from the selected row: a wheel view without it is dropped
+  let s := if s.selInView then s else (s.clearWheel (scroll := false)).setScrollLine (selected s)
   let sl := s.selectedSlot
   -- F-4 (QA6-410): a background-only slot has no foreground to pick
   let f := if sl.bgOnly then .bg else f
@@ -361,6 +572,23 @@ def toggleSlotFlag (s : State) (j : Nat) : State × Array Cmd :=
   let sl := s.selectedSlot
   s.setSlotStyle sl (ColorPicker.toggleFlag (s.themeSpec.get sl) j)
 
+/-- W5: a control of the slot action row on the selected slot. -/
+def slotAction (s : State) (act : SlotAction) : State × Array Cmd :=
+  let sl := s.selectedSlot
+  let st := s.themeSpec.get sl
+  if actionDim sl act then ({ s with message := s!"{sl.key} has no foreground (a background-only slot)" }, #[]) else
+  match act with
+  | .pickFg => s.openPicker .fg
+  | .pickBg => s.openPicker .bg
+  | .dfltFg => s.setSlotStyle sl { st with fg := .default }
+  | .dfltBg => s.setSlotStyle sl { st with bg := .default }
+  | .flag j => s.toggleSlotFlag j
+
+/-- W5: select slot `sl` (the buffer's cursor line). -/
+def selectSlotOf (s : State) (sl : ThemeSlot) : State :=
+  let i := (ThemeSlot.all.findIdx? (· == sl)).getD 0
+  (s.setBuf (s.buf.setCursor ⟨i, 0⟩)).setAnchor none
+
 /-- Save from the editor (`AppJob.saveThemeHome`). -/
 def saveThemeEd (s : State) : State × Array Cmd :=
   ({ s with message := "Saving theme…" }, #[.io (.saveThemeHome s.themeSpec)])
@@ -369,7 +597,7 @@ def saveThemeEd (s : State) : State × Array Cmd :=
 def openThemeEditor (s : State) : State × Array Cmd :=
   let (s, c0) := s.toGroupWith (·.kind == .themeEditor)  -- round 4 C4: in the group that has it
   match s.docs.findIdx? (·.kind == .themeEditor) with
-  | some i => let (s, c) := s.switchTab i; ({ s with focus := .editor }, c0 ++ c)
+  | some i => let (s, c) := s.switchTab i; ({ s.clearWheel with focus := .editor }, c0 ++ c)  -- W5: clearWheel
   | none =>
     let doc : EditorDoc :=
       { buf := Buffer.ofLines (ThemeSlot.all.map (·.key)),
@@ -402,6 +630,10 @@ def themeEditorKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd
         let sl := s.selectedSlot
         some (s.setSlotStyle sl { s.themeSpec.get sl with fg := .default })
       else none
+    | .char 'D' => if plain then some (s.slotAction .dfltBg) else none  -- W5: background → default
+    -- W5: a movement key leaves the wheel's view (the list follows the selection again)
+    | .up | .down | .pageUp | .pageDown | .home | .endKey =>
+      if te.wheelTop?.isSome && !m.ctrl && !m.alt && !m.shift then some (s.clearWheel.normalKey k) else none
     | _ => none
 
 /-- The mouse on the theme editor tab; `none` elsewhere. -/
@@ -411,6 +643,24 @@ def themeEditorMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   let a := area l
   let te := s.cur.themeEd
   match m.kind with
+  | .wheelUp | .wheelDown =>
+    -- W5: over the picker it adjusts the colour; over the list it scrolls it; the sample is fixed
+    if !a.contains m.col m.row then none else
+    let up := m.kind == .wheelUp
+    match te.picker, pickerRect s l with
+    | some p, some r =>
+      if r.contains m.col m.row then
+        some (match p.wheel te.flagsCol (m.col - r.x) (m.row - r.y) up m.mods.shift with
+          | some st => s.pickerStep st
+          | none => (s, #[]))
+      else some (s, #[])  -- the picker hangs from the selected row: the list stays
+    | _, _ =>
+      if m.col - a.x ≥ leftW a || m.row ≤ a.y || m.row ≥ actionRow a then some (s, #[]) else
+      let h := max (listH a) 1
+      let top := listTop s a
+      let maxTop := listRows.size - min listRows.size h
+      let t := if up then top - min top wheelLines else min maxTop (top + wheelLines)
+      some (s.setThemeEd { te with wheelTop? := some t }, #[])
   | .release => if te.dragging then some (s.setThemeEd { te with dragging := false }, #[]) else none
   | .drag =>
     if !te.dragging then none else
@@ -434,7 +684,7 @@ def themeEditorMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
       match te.picker, pickerRect s l with
       | some p, some r =>
         if r.contains m.col m.row then
-          match p.press te.flagsCol (m.col - r.x) (m.row - r.y) with
+          match p.press te.flagsCol (m.col - r.x) (m.row - r.y) (shift := m.mods.shift) with
           | some st =>
             let drag := st.picker?.any fun q => q.focus == .hueStrip || q.focus == .slGrid
             (s, #[], some (s.pickerStep st (dragging := drag)))
@@ -448,7 +698,21 @@ def themeEditorMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     | none =>
     let dx := m.col - a.x
     let lw := leftW a
-    if dx ≥ lw then some (s, pre) else
+    -- W5: a press on the sample selects the slot drawn there; a double press opens its picker
+    if dx ≥ lw then
+      match slotAtSample s l m.col m.row with
+      | some sl =>
+        let s := { (s.clearWheel (scroll := false)).selectSlotOf sl with message := s!"{sl.key} — from the sample" }
+        let (s, c2) := if m.clicks ≥ 2 then s.openPicker .fg else (s, #[])
+        some (s, pre ++ c2)
+      | none => some (s, pre)
+    else
+    -- W5: the slot action row
+    if m.row == actionRow a && listH a > 0 then
+      match actionAt? a m.col m.row with
+      | some act => let (s, c2) := s.slotAction act; some (s, pre ++ c2)
+      | none => some (s, pre)
+    else
     if m.row == a.y then
       match buttons.find? fun (bx, label, _) => bx ≤ dx && dx < bx + label.length with
       | some (_, _, c) => some (match c with
@@ -471,7 +735,6 @@ def themeEditorMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
         else (s, #[])
       some (s, pre ++ c2)
     | _ => some (s, pre)
-  | _ => none
 
 end State
 

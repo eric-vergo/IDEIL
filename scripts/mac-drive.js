@@ -80,5 +80,26 @@ function run(argv) {
     return 'ok';
   }
   if (cmd === 'move') { post($.kCGEventMouseMoved, n[1], n[2], $.kCGMouseButtonLeft, 0); return 'ok'; }
+  if (cmd === 'wheel') {
+    // WP4-W5: n[3] line notches (positive: down), one event each; `shift` holds Shift
+    post($.kCGEventMouseMoved, n[1], n[2], $.kCGMouseButtonLeft, 0); sleepMs(50);
+    var count = Math.abs(n[3] || 1), dir = (n[3] || 1) < 0 ? 1 : -1;
+    var shiftHeld = argv[4] === 'shift';
+    function kev(down) {
+      var k = $.CGEventCreateKeyboardEvent($(), 56, down);
+      $.CGEventSetFlags(k, down ? $.kCGEventFlagMaskShift : 0);
+      $.CGEventPost($.kCGHIDEventTap, k);
+    }
+    if (shiftHeld) { kev(true); sleepMs(60); }
+    for (var w = 0; w < count; w++) {
+      var e = $.CGEventCreateScrollWheelEvent2($(), $.kCGScrollEventUnitLine, 1, dir, 0, 0);
+      $.CGEventSetLocation(e, $.CGPointMake(n[1], n[2]));
+      if (shiftHeld) $.CGEventSetFlags(e, $.kCGEventFlagMaskShift);
+      $.CGEventPost($.kCGHIDEventTap, e);
+      sleepMs(80);
+    }
+    if (shiftHeld) { sleepMs(60); kev(false); }
+    return 'ok';
+  }
   return 'unknown command ' + cmd;
 }
