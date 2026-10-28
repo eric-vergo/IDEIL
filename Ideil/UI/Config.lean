@@ -31,6 +31,8 @@ structure UIConfig where
   version : Nat := 1
   /-- Round 4 C4: the split editor's right group width (0: half; written only when set). -/
   splitWidth : Nat := 0
+  /-- Round 4 B3: the web window's frame `x y w h` (Cocoa points; written only when set). -/
+  webFrame : Option (Nat × Nat × Nat × Nat) := none
 deriving Repr, BEq, Inhabited
 
 namespace UIConfig
@@ -48,7 +50,8 @@ def toLines (c : UIConfig) : Array String :=
   (c.sidebar.map fun b => #[s!"sidebar = {boolStr b}"]).getD #[] ++
   (c.infoview.map fun b => #[s!"infoview = {boolStr b}"]).getD #[] ++
   (c.chrome.map fun b => #[s!"chrome = {boolStr b}"]).getD #[] ++
-  (if c.splitWidth == 0 then #[] else #[s!"splitWidth = {c.splitWidth}"])  -- round 4 C4
+  (if c.splitWidth == 0 then #[] else #[s!"splitWidth = {c.splitWidth}"]) ++  -- round 4 C4
+  (c.webFrame.map fun (x, y, w, h) => #[s!"webFrame = {x} {y} {w} {h}"]).getD #[]  -- round 4 B3
 
 def toText (c : UIConfig) : String := "\n".intercalate c.toLines.toList ++ "\n"
 
@@ -73,6 +76,10 @@ def ofLines (ls : Array String) (base : UIConfig := {}) : UIConfig :=
       | "infoview" => { c with infoview := (parseBool? v).orElse fun _ => c.infoview }
       | "chrome" => { c with chrome := (parseBool? v).orElse fun _ => c.chrome }
       | "splitWidth" => (v.toNat?.map fun n => { c with splitWidth := n }).getD c  -- round 4 C4
+      | "webFrame" =>  -- round 4 B3: four numbers, a positive size
+        match (v.splitOn " ").filter (!·.isEmpty) |>.map String.toNat? with
+        | [some x, some y, some w, some h] => if w > 0 && h > 0 then { c with webFrame := some (x, y, w, h) } else c
+        | _ => c
       | _ => c
     | _ => c
 

@@ -10,14 +10,14 @@
  *   bar pastes into the query); App/Window keep Cmd-H, Cmd-Q (queued: Quit asks first), Cmd-M.
  * - -fire: runs inside glfwPollEvents (main thread) and pushes [sender tag] into a 64-slot ring;
  *   F-1: the delegate does not stop AppKit from firing items on their key equivalents, so -fire:
- *   marks those (bit 16) and Lean turns them back into the key; with a panel key it ignores them;
- *   ideil_gui_menu_poll (Lean thread) drains it. Both under g_mu. */
+ *   marks those (bit 16) and Lean turns them back into the key; with a panel or the web window
+ *   (c/ideil_gui_web.m, B3) key it ignores them but Cmd-W closes it (and Cmd-Q quits from the web
+ *   window); ideil_gui_menu_poll (Lean thread) drains it. Both under g_mu. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #include <lean/lean.h>
 #include <pthread.h>
 void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
-
 #define RING 64
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static unsigned g_ring[RING], g_head = 0, g_tail = 0;
@@ -27,9 +27,10 @@ static unsigned g_ring[RING], g_head = 0, g_tail = 0;
 - (void)fire:(NSMenuItem *)sender {  /* F-1: bit 16 = from a key equivalent (IdeilGui.Menu.eventOf) */
   BOOL key = NSApp.currentEvent.type == NSEventTypeKeyDown;
   NSWindow *kw = NSApp.keyWindow;  /* F-1 (QA6-106): keys typed in a panel (About) stay there */
-  if (key && kw && kw != NSApp.mainWindow) {
+  BOOL web = [kw.identifier isEqualToString:@"ideil.web"];  /* B3: the key web window is main too */
+  if (key && kw && (web || kw != NSApp.mainWindow)) {
     if ([sender.keyEquivalent isEqualToString:@"w"]) [kw performClose:nil];
-    return;
+    if (!web || ![sender.keyEquivalent isEqualToString:@"q"]) return;
   }
   pthread_mutex_lock(&g_mu);
   if (g_tail - g_head < RING) g_ring[g_tail++ % RING] = (unsigned)sender.tag | (key ? 1u << 16 : 0);
@@ -41,7 +42,6 @@ static unsigned g_ring[RING], g_head = 0, g_tail = 0;
 }
 @end
 static IdeilMenuTarget *g_target;
-
 void ideil_gui_cocoa_activate(void) {
   [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
   [NSApp activateIgnoringOtherApps:YES];

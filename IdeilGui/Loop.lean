@@ -93,6 +93,7 @@ def platformOf (b : Backend) : Platform where
     match ← b.pickPath (k == .folder) dir.toString with
     | some p => return if p.isEmpty then .cancelled else .picked p
     | none => return .cancelled
+  web := some { openWin := b.webOpen, load := b.webLoad, close := b.webClose, frame := b.webFrame }  -- round 4 B3
 
 /-- F-1 (QA7-101): documents sent to the running app, each with `true` for a folder. With no
 folder open and none among them, the first file's project (or its folder, `Tree.rootOfDir`)
@@ -106,6 +107,12 @@ def openPathsOf (root : System.FilePath) (ps : Array String) : IO (Array (System
     if let some (f, _) := out[0]? then
       out := #[(← Ideil.Project.Tree.rootOfDir (f.parent.getD "/"), true)] ++ out
   return out
+
+/-- Round 4 B3: a `kind\turl` line of `Backend.webPoll` as its event (split at the first tab). -/
+def webEventOf (l : String) : Event :=
+  match l.splitOn "\t" with
+  | k :: rest => .app (.webEvent k ("\t".intercalate rest))
+  | [] => .app (.webEvent l "")
 
 /-- One frame's events: a resize when the cell grid changed, keys, mouse, menu-bar commands, close
 button.
@@ -126,6 +133,7 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   if !opened.isEmpty then
     let ps ← openPathsOf sh.st.tree.root opened
     if !ps.isEmpty then evs := evs.push (.app (.openPaths ps))
+  evs := evs ++ (← b.webPoll).map webEventOf  -- round 4 B3: the web window
   if ← b.shouldClose then evs := evs.push .closeRequest
   return ({ sh with lastMotion, deadGraveAt }, evs)
 
@@ -146,7 +154,7 @@ whose `endFrame` gathers it (raylib). -/
 def present (b : Backend) (sh : Shell) : IO Shell := do
   let now ← IO.monoMsNow
   if !sh.needFrame && sh.prev.isSome && !(← b.frameWanted) then
-    let woke ← b.idle (if now < sh.activeUntil then 16 else 100)
+    let woke ← b.idle (if now < sh.activeUntil || sh.st.web.isOpen then 16 else 100)  -- B3: WebKit's run loop
     return if woke then { sh with needFrame := true } else sh
   let mut sh := { sh with activeUntil := now + 500 }
   let t := guiTitle sh.st
@@ -215,6 +223,7 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {}) (sta
   let st := { st with cols, rows, isGui := true, prefs := { st.prefs with sidebar := (st.sessionSaved.bind (·.sidebar)).getD (st.configSaved.sidebar.getD true) } }  -- round 4 W2: session first
   let st := (st.withBar (← IO.getEnv "IDEIL_COMMAND_BAR") (← IO.getEnv "IDEIL_CHROME")).ensureVisible
   let st := (st.withChrome (← IO.getEnv "IDEIL_CHROME")).ensureVisible  -- WP3-U8: chrome on in the GUI
+  let st := { st with web := { st.web with testUrl := (← IO.getEnv "IDEIL_WEB_TEST_URL").getD "" } }  -- B3 (tests)
   let st := st.initTheme {}  -- WP3-U1/U10a: Dark+ chrome (`darkPlusGui`) unless IDEIL_THEME / theme.conf
   hooks.onOpen st
   try

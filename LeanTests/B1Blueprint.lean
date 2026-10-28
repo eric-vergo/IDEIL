@@ -130,7 +130,12 @@ def run (check : Check) : IO Unit := do
   check "B1 the pending open opens the URL when it arrives (blueprintKick)"
     (o3.contains (.openUrl "http://127.0.0.1:8123/") && o3s.blueprint.pendingOpen.isNone) s!"{repr o3}"
   let (_, w1c) := Command.blueprintOpenWeb.run s2
-  check "B1 Open in Web View is GUI-only (B3's window)" (Command.guiOnly .blueprintOpenWeb && w1c.isEmpty) ""
+  check "B1 Open in Web View (GUI-only): B3's window on the served URL"
+    (Command.guiOnly .blueprintOpenWeb && w1c == #[.io (.webOpen "http://127.0.0.1:8123/" "Blueprint")]) s!"{repr w1c}"
+  let (w2s, w2c) := Command.blueprintOpenWeb.run s1
+  let (_, w3c) := update (w2s.applyEngineUpdate u1) (.tick 1000)
+  check "B1 Open in Web View while not serving: serve, then the window when the URL arrives"
+    (w2c == #[.blueprint .serve] && w3c.contains (.io (.webOpen "http://127.0.0.1:8123/" "Blueprint"))) s!"{repr w3c}"
   let (op, opc) := Command.blueprintOpen.run s2
   check "B1 Blueprint: Open placeholder names the site and opens the served page"
     ((op.message.splitOn "/w/_out/site/html-multi").length > 1 && opc == #[.openUrl "http://127.0.0.1:8123/"]) op.message

@@ -41,6 +41,9 @@ structure Rec where
   pickRef : IO.Ref (Option String)
   /-- F-1 (QA7-101): the paths `pollOpen` returns (as if sent with `open -a`). -/
   openRef : IO.Ref (Array String)
+  /-- Round 4 B3: the web window's event lines `webPoll` returns (`kind\turl`); `webOpen` logs
+  `web open <url>`, `webLoad` `web load <url>`, `webClose` `web close` (and queues `closed`). -/
+  webRef : IO.Ref (Array String)
 
 def colorStr : Color → String
   | .default => "default"
@@ -76,7 +79,7 @@ def new (cols rows : Nat) : IO Rec := do
            mouseRef := ← IO.mkRef #[], clipRef := ← IO.mkRef none, fontRef := ← IO.mkRef 16,
            dpiRef := ← IO.mkRef 100, pixRef := ← IO.mkRef (cols * 10, rows * 20),
            pointerRef := ← IO.mkRef none, menuRef := ← IO.mkRef #[], pickRef := ← IO.mkRef none,
-           openRef := ← IO.mkRef #[] }
+           openRef := ← IO.mkRef #[], webRef := ← IO.mkRef #[] }
 
 /-- The stub's font metrics (× 100 pixels) at `px` points and `dpi`%: 0.6 em wide, 1.25 em high. -/
 def metricsAt (px dpi : Nat) : Nat × Nat := (px * 60 * dpi / 100, px * 125 * dpi / 100)
@@ -129,6 +132,12 @@ def backend (r : Rec) : Backend where
   pollOpen := r.openRef.modifyGet fun ps => (ps, #[])
   imageClear := r.log.modify (·.push "image clear")
   drawImage d := r.log.modify (·.push s!"image {d.path} {d.x} {d.y} {d.w} {d.h} s{d.scalePct}")
+  webOpen url _ _ := r.log.modify (·.push s!"web open {url}")  -- round 4 B3
+  webLoad url := r.log.modify (·.push s!"web load {url}")
+  webClose := do
+    r.log.modify (·.push "web close")
+    r.webRef.modify (·.push "closed\t")
+  webPoll := r.webRef.modifyGet fun l => (l, #[])
 
 /-- Return the log and clear it. -/
 def take (r : Rec) : IO (Array String) := r.log.modifyGet fun l => (l, #[])

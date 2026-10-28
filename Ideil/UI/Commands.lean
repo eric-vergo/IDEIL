@@ -72,6 +72,8 @@ inductive Command where
   the browser, the work queue (B5 placeholder), cancel the running build (`RunBlueprint`). -/
   | blueprintBuild | blueprintServe | blueprintStop | blueprintOpen | blueprintOpenWeb
   | blueprintOpenBrowser | blueprintWorkQueue | buildCancel
+  /-- Round 4 B3: the GUI's web window (`RunWeb`): a URL prompt that opens it, close it. -/
+  | openUrlInWebView | closeWebView
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -108,13 +110,15 @@ def all : Array Command := #[
   splitEditor, joinEditors, focusGroup1, focusGroup2, focusOtherGroup, moveTabToOther, openToSide,  -- round 4 C4
   restoreSession,  -- round 4 W2
   blueprintBuild, blueprintServe, blueprintStop, blueprintOpen, blueprintOpenWeb,  -- round 4 B1
-  blueprintOpenBrowser, blueprintWorkQueue, buildCancel]
+  blueprintOpenBrowser, blueprintWorkQueue, buildCancel,
+  openUrlInWebView, closeWebView]  -- round 4 B3
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
 def guiOnly : Command → Bool
   | zoomIn | zoomOut | zoomReset => true
   | blueprintOpenWeb => true  -- round 4 B1 (B3's web window)
+  | openUrlInWebView | closeWebView => true  -- round 4 B3
   | _ => false
 
 /-- WP4-W1: commands the palette never lists (internal steps of a prompt). -/
@@ -239,6 +243,8 @@ def title : Command → String
   | blueprintOpenBrowser => "Blueprint: Open in Browser"
   | blueprintWorkQueue => "Blueprint: Work Queue"
   | buildCancel => "Build: Cancel"
+  | openUrlInWebView => "View: Open URL in Web View…"  -- round 4 B3
+  | closeWebView => "View: Close Web View"
 
 
 /-- Round 4 W3: the command's stable name for `~/.config/ideil/commands`: its constructor name

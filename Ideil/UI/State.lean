@@ -105,6 +105,13 @@ inductive AppJob where
   /-- Round 4 W2: write the session file of `sess.root` (synchronous, so the save before a
   quit lands; answer: `AppMsg.sessionSaved`). -/
   | saveSession (sess : Session)
+  /-- Round 4 B3: show `url` in the GUI's web window titled `title` (answer: `AppMsg.webEvent
+  "opened"`; the terminal, which has none: `"unsupported"`, and the reducer opens the browser). -/
+  | webOpen (url title : String)
+  /-- Round 4 B3: load `url` in the open web window (terminal: as `webOpen`). -/
+  | webLoad (url : String)
+  /-- Round 4 B3: order the web window out (answer from the window: `AppMsg.webEvent "closed"`). -/
+  | webClose
 deriving Repr, BEq, Inhabited
 
 /-- What the reducer asks the IO shell to do. -/
@@ -432,6 +439,19 @@ structure EditorGroup where
   active : Nat := 0
 deriving Inhabited
 
+/-- Round 4 B3: the GUI's web window (`c/ideil_gui_web.m`, `Ideil/UI/RunWeb.lean`). -/
+structure WebState where
+  /-- The window is shown (`webEvent "opened"` / `"closed"`). -/
+  isOpen : Bool := false
+  /-- The page it shows (`nav` / `done`). -/
+  url : String := ""
+  /-- Its frame `(x, y, w, h)` in Cocoa points (bottom-left origin) when last closed, or read from
+  the UI config (`webFrame`); the next window opens there. -/
+  frame? : Option (Nat × Nat × Nat × Nat) := none
+  /-- `IDEIL_WEB_TEST_URL` (tests only): what Open URL in Web View's prompt starts with. -/
+  testUrl : String := ""
+deriving Repr, BEq, Inhabited
+
 structure State where
   /-- Open documents. Invariant: nonempty (closing the last tab leaves an untitled one). -/
   docs : Array EditorDoc := #[{}]
@@ -604,6 +624,8 @@ structure State where
   /-- Round 4 B1: the blueprint (`Ideil/UI/RunBlueprint.lean`). -/
   blueprint : BlueprintState := {}
   -- B1 end
+  -- Round 4 B3 (web window; `Ideil/UI/RunWeb.lean`) -------------------------------------------
+  web : WebState := {}
 deriving Inhabited
 
 namespace State

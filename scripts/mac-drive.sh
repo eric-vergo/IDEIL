@@ -6,6 +6,9 @@
 #
 #   activate                  bring IDEIL to the front
 #   window                    "id x y w h" of the IDEIL window (screen points, title bar included)
+#   webwindow                 the same for the web window (round 4 B3: titled Web View, Blueprint
+#                             or Documentation; else the smallest other IDEIL window)
+#   webshot <png>             screencapture of the web window only
 #   cell <col> <row>          "x y": screen point of a cell centre (from the app's geometry file)
 #   click <x> <y> [n]         left click (n = 2/3: double/triple) at a screen point
 #   rightclick <x> <y>        right click
@@ -143,6 +146,13 @@ case "$cmd" in
     fi
     sleep 0.3 ;;
   window) window ;;
+  webwindow)  # round 4 B3
+    need_pid; w="$(jxa webwindow "$pid")"
+    [ "$w" != none ] && [ -n "$w" ] || die "no web window for pid $pid"; echo "$w" ;;
+  webshot)
+    [ $# -eq 1 ] || die "usage: webshot <png>"; need_pid
+    read -r id _ < <(jxa webwindow "$pid"); [ "$id" != none ] || die "no web window for pid $pid"
+    screencapture -x -o -l "$id" "$1" || die "screencapture failed"; echo "$1" ;;
   cell) [ $# -eq 2 ] || die "usage: cell <col> <row>"; cell "$1" "$2" ;;
   click) [ $# -ge 2 ] || die "usage: click <x> <y> [n]"; jxa click "$1" "$2" left "${3:-1}" >/dev/null ;;
   rightclick) [ $# -eq 2 ] || die "usage: rightclick <x> <y>"; jxa click "$1" "$2" right 1 >/dev/null ;;

@@ -33,7 +33,8 @@ def uiConfig (s : State) : UIConfig :=
     panelRows := s.prefs.panelRows, sidebar := some s.prefs.sidebar,
     -- F-4 (QA6-408): an infoview that opened by itself keeps the saved choice
     infoview := if s.infoAuto && s.prefs.infoview then s.configSaved.infoview else some s.prefs.infoview,
-    splitWidth := s.prefs.splitWidth }  -- round 4 C4
+    splitWidth := s.prefs.splitWidth,  -- round 4 C4
+    webFrame := s.web.frame? }  -- round 4 B3
 
 /-- Start from a config read at launch (`none`: `IDEIL_CONFIG=off`, nothing is saved;
 `some none`: no file yet). -/
@@ -50,7 +51,7 @@ def withConfig (s : State) (cfg? : Option (Option UIConfig)) : State :=
       infoWidth := max Layout.minInfoWidth c.infoWidth, panelRows := c.panelRows,
       sidebar := c.sidebar.getD s.prefs.sidebar, infoview := c.infoview.getD s.prefs.infoview,
       splitWidth := c.splitWidth } }  -- round 4 C4
-    { s with configOn := true, configSaved := raw }
+    { s with configOn := true, configSaved := raw, web := { s.web with frame? := raw.webFrame } }  -- B3
 
 /-- `(commandBar, commandBarMinCols)` for `IDEIL_COMMAND_BAR` (`on`/`off` override),
 `IDEIL_CHROME` and the shell: on in the GUI; in the terminal only with `IDEIL_CHROME=on`, in

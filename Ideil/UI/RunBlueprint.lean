@@ -45,9 +45,10 @@ def blueprintStop (s : State) : State × Array Cmd :=
   ({ s with message := "Blueprint: server stopped", blueprint := { s.blueprint with pendingOpen := none } },
    #[.blueprint .stop])
 
-/-- Serve (unless serving) and open the page once the URL arrives (`blueprintKick`). -/
-def serveThenOpen (s : State) : State × Array Cmd :=
-  let s := { s with blueprint := { s.blueprint with pendingOpen := some (false, false) } }
+/-- Serve (unless serving) and open the page once the URL arrives (`blueprintKick`; `web`: in
+B3's web window, else the browser). -/
+def serveThenOpen (s : State) (web : Bool := false) : State × Array Cmd :=
+  let s := { s with blueprint := { s.blueprint with pendingOpen := some (false, web) } }
   if s.blueprint.serving then ({ s with message := "Blueprint: the page opens when the server is up" }, #[])
   else
     let (s, c) := s.blueprintServe
@@ -58,9 +59,11 @@ def blueprintOpenBrowser (s : State) : State × Array Cmd :=
   | some u, true => ({ s with message := s!"Opened {u}" }, #[.openUrl u])
   | _, _ => s.serveThenOpen
 
-/-- B3 hook: `.io (.webOpen url "Blueprint")` once the web window exists. -/
+/-- B3's web window (the terminal's `webOpen` falls back to the browser with a message). -/
 def blueprintOpenWeb (s : State) : State × Array Cmd :=
-  ({ s with message := "Web view not available yet; use Open in Browser" }, #[])
+  match s.blueprint.url?, s.blueprint.serving with
+  | some u, true => ({ s with message := s!"Opening {u}" }, #[.io (.webOpen u "Blueprint")])
+  | _, _ => s.serveThenOpen (web := true)
 
 /-- B2 placeholder: the reader tab. Opens the served contents page in the browser meanwhile. -/
 def blueprintOpen (s : State) : State × Array Cmd :=
@@ -80,8 +83,9 @@ def buildCancel (s : State) : State × Array Cmd :=
 /-- After each event: a pending open whose URL arrived opens it. -/
 def blueprintKick (s : State) : State × Array Cmd :=
   match s.blueprint.pendingOpen, s.blueprint.url?, s.blueprint.serving with
-  | some _, some u, true =>
-    ({ s with blueprint := { s.blueprint with pendingOpen := none }, message := s!"Opened {u}" }, #[.openUrl u])
+  | some (_, web), some u, true =>
+    ({ s with blueprint := { s.blueprint with pendingOpen := none }, message := s!"Opened {u}" },
+     #[if web then .io (.webOpen u "Blueprint") else .openUrl u])
   | _, _, _ => (s, #[])
 
 end State

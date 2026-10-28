@@ -65,10 +65,10 @@ Contract: `docs/PLAN-4.md` "Blueprint and tools", B1 row and B-common; design
 
 ## Hook points for later packages
 
-- **B3** (web window): `State.blueprintOpenWeb` in `Ideil/UI/RunBlueprint.lean` is the one-line hook:
-  replace its body with `#[.io (.webOpen url "Blueprint")]` when serving (else `serveThenOpen` with
-  `pendingOpen := some (false, true)`), and make `blueprintKick` emit the web job when the second
-  flag is set.
+- **B3** (web window, merged before acceptance): `State.blueprintOpenWeb` sends
+  `.io (.webOpen url "Blueprint")` when serving, else `serveThenOpen (web := true)`
+  (`pendingOpen := some (false, true)`), and `blueprintKick` sends the web job when that flag is set
+  (the terminal's `webOpen` falls back to the browser).
 - **B2** (reader tab): `State.blueprintOpen` is the placeholder; `pendingOpen.1` is the "open the tab"
   flag; switch `StatusHit.blueprint` in `RunChrome.mouse` to `.blueprintOpen`; add `page?` to
   `BlueprintState`. `BlueprintUpdate.outExists?` is sent on detection and when a blueprint build

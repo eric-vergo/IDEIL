@@ -378,6 +378,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.sessionLoaded r ss n) => s.sessionLoadedMsg r ss n  -- round 4 W2
   | .app (.sessionIgnored why) => ({ s with message := s!"session file ignored: {why}" }, #[])  -- F-1 (QA7-106)
   | .app (.sessionSaved ok f) => s.sessionSavedMsg ok f  -- round 4 W2
+  | .app (.webEvent k u) => s.webMsg k u  -- round 4 B3: the web window
   | .app m =>
     match s.searchMsg m with  -- WP3-U5: search / replace answers (stale ids dropped)
     | some r => r

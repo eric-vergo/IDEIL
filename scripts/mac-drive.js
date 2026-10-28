@@ -2,6 +2,8 @@
 // Quartz through the Objective-C bridge, because the system Python has no Quartz module and
 // AppleScript cannot right-click or drag. No new C.
 //   window <pid>,<pid>...        -> "id x y w h" of the largest on-screen window of those pids
+//   webwindow <pid>,<pid>...     -> the same for the web window (round 4 B3): the window titled
+//                                   Web View / Blueprint / Documentation, else the smallest other one
 //   click <x> <y> [right] [n]    -> mouse down/up at screen point (n = click count, default 1)
 //   drag <x1> <y1> <x2> <y2>     -> left down at 1, moves in 10 steps, up at 2
 //   move <x> <y>                 -> pointer motion (hover)
@@ -35,6 +37,18 @@ function run(argv) {
     }
     if (!best) return 'none';
     return [best.id, best.b.X, best.b.Y, best.b.Width, best.b.Height].join(' ');
+  }
+  if (cmd === 'webwindow') {  // round 4 B3
+    var pids2 = argv[1].split(',').map(Number);
+    var ws = ObjC.deepUnwrap(ObjC.castRefToObject(
+      $.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, 0)))
+      .filter(function (w) { return pids2.indexOf(w.kCGWindowOwnerPID) >= 0 && w.kCGWindowLayer === 0; })
+      .sort(function (a, b) { return a.kCGWindowBounds.Width * a.kCGWindowBounds.Height - b.kCGWindowBounds.Width * b.kCGWindowBounds.Height; });
+    var named = ws.filter(function (w) { return ['Web View', 'Blueprint', 'Documentation'].indexOf(w.kCGWindowName) >= 0; });
+    var pick = named.length ? named[0] : (ws.length > 1 ? ws[0] : null);
+    if (!pick) return 'none';
+    var wb = pick.kCGWindowBounds;
+    return [pick.kCGWindowNumber, wb.X, wb.Y, wb.Width, wb.Height].join(' ');
   }
   var n = argv.map(Number);
   if (cmd === 'click') {
