@@ -124,3 +124,17 @@ harness starts every app with `IDEIL_CHROME=off`; `64_boundaries` no longer sets
 `IDEIL_CHROME=on` (it would add the breadcrumbs row), `IDEIL_COMMAND_BAR=on` keeps its bar.
 The declaration marks are not gated: scenarios with an engine see `✓`/`?`/`!`/`✗`/`⟳` in column 0
 of the gutter (`^.  1  …` rather than `^   1  …`).
+
+Blueprint build (round 4 B1): `87_blueprint_build` (120x30, no engine) fakes the toolchain instead of
+running `lake`: `env ELAN_HOME=$TMP/elan`, the project's `lean-toolchain` is
+`leanprover/lean4:v4.35.0`, and a `run` step copies `tests/fixtures/blueprint/fake-lake` and
+`fake-lean` to `$TMP/elan/toolchains/leanprover--lean4---v4.35.0/bin/{lake,lean}` (`binDir` resolves
+there once `bin/lean` exists; no `IDEIL_LAKE` knob). The fake `lake exe vbp build` prints
+`Blueprint: starting …`, `error: Blueprint/X.lean:3:1: msg`, `Blueprint: finished … in 12ms`, with
+`--serve` `Preview URL: http://127.0.0.1:8123/`, then keeps a grandchild `sleep 30`. Steps:
+`Blueprint: Build and Serve` → `vbp build`, the status bar's `| blueprint :8123`; `Blueprint: Stop
+Server` → `| blueprint | F1 help`, `cancelled`, and `run sleep 1; ! pgrep -f 'sleep 3[0]'` (the
+bracket keeps the `run` shell itself from matching); `Blueprint: Build` + `Build: Cancel` →
+`vbp build: exit 130`; `Build: Cancel` again → `No build running`. With `IDEIL_ENGINE=off` the app
+still gets the blueprint hooks (`EngineBridge.offHooks`); the harness sets `IDEIL_OPEN_URL=off`
+(an opened URL goes to stderr as `open-url <url>`, never to a browser).
