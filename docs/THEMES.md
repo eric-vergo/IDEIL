@@ -33,8 +33,8 @@ View > Color Theme Editor in the macOS menu bar) opens a read-only `Color Theme`
   error (markers, underlines, error lens), then a mini infoview (a goal with coloured terms) and
   a status strip. Every change shows at once there and in every other tab.
 - **Keys on the list**: Enter opens the colour picker on the foreground, `b` on the background;
-  `i` / `u` toggle italic / underline; `d` sets the foreground to the terminal default;
-  Ctrl-S saves; Esc closes the tab. "Preferences: Reset Theme" (or `[Reset]`) goes back to the
+  `i` / `u` toggle italic / underline; `d` sets the foreground to the terminal default, `D`
+  the background (round 4 W5); Ctrl-S saves; Esc closes the tab. "Preferences: Reset Theme" (or `[Reset]`) goes back to the
   built-in Dark+.
 - **The picker** (a box under the slot): a 24-cell hue strip (`▲` marks the hue), a 16 × 8
   saturation (left → right) / lightness (white on top, black at the bottom) grid (`◆` marks the
@@ -44,6 +44,27 @@ View > Color Theme Editor in the macOS menu bar) opens a read-only `Color Theme`
   typing six hex digits sets the colour; Enter keeps the colour and closes, Esc puts back the
   colour the picker opened with. With the mouse: click or drag on the strip and the grid, click
   a field or a flag; a click outside the box closes it (keeping the colour).
+- **Mouse (round 4 W5)**: everything on the page also works by mouse.
+  - The wheel scrolls the slot list (the selection stays where it is; a movement key brings it
+    back into view). A click anywhere on a slot row selects it; a double click (or a click on a
+    swatch) opens its picker; a click on a `BIUR` letter toggles that flag.
+  - The list's last row is the **slot action row** for the selected slot:
+    `[fg…] [fg=dflt] [bg…] [bg=dflt] [B][I][U][R]` (pick the foreground / background, set it to
+    the terminal default, toggle a flag; lit flags in the accent colour). On a background-only
+    slot the two foreground controls are dim and do nothing. A list narrower than 44 columns
+    shows the controls that fit.
+  - A click on the **sample** selects the slot that paints the cell under the pointer (a keyword
+    → `token.keyword`, `oops` → `diag.error`, the selection → `editor.selection`, the gutter's
+    `W` → `diag.warning`, `⊢` → `infoview.turnstile`, the status strip → `chrome.status`, …;
+    the message says `<slot> — from the sample`); a double click opens its foreground picker.
+    The pointer is a hand over every clickable cell (rows, sample cells, controls) in the GUI.
+  - In the picker: the R / G / B fields read `◂R 86 ▸`: a click on `◂` / `▸` takes 1 off / adds 1
+    (Shift: 16). Row 14 has `[OK]  [Cancel]  [Default]` (apply; put back the colour the picker
+    opened with; set this colour to the terminal default and close). The title row ends in
+    `[✓][✗]` (OK / Cancel), also in the 13-row compact box of a small window, which keeps the
+    flags row and drops the buttons row. The wheel adjusts what is under it: the hue strip by
+    15° (Shift 1°), the grid by one lightness row (Shift: one saturation column), an R / G / B
+    field by 1 (Shift 16); wheel down acts as Right / Down.
 - **Saving**: `[Save]`, Ctrl-S on the tab, or `Preferences: Save Theme` while the tab is active
   write `~/.config/ideil/theme.conf` (the `IDEIL_THEME` path when it is one), even when
   `IDEIL_THEME=off` (only the editor's Save does; elsewhere `off` still writes nothing). Nothing
