@@ -84,6 +84,10 @@ inductive AppMsg where
   | pathMissing (path : System.FilePath)
   /-- F-1 (QA7-106): the session file of the new root was ignored (`reason`) and moved aside. -/
   | sessionIgnored (reason : String)
+  /-- Round 4 B3: the web window (`Backend.webPoll`, `kind\turl` lines) or the shell: `nav`,
+  `done`, `fail` with a URL, `jump` (the `Lean` button or a `lean:` / `ideil:` link), `closed`
+  with the frame `x y w h`, `opened` (the shell showed it), `unsupported` (no web window). -/
+  | webEvent (kind url : String)
 
 deriving Repr, BEq, Inhabited
 

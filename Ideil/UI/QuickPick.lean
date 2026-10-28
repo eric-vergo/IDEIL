@@ -136,6 +136,9 @@ structure QuickPickState where
   /-- Round 4 W3: the recently used command keys, newest first (`State.commandMru`); the palette
   lists them first (`commandItems`). -/
   mru : Array String := #[]
+  /-- Round 4 B3: an input prompt's one item row (this label, the query as its detail): a click
+  on it accepts the query as Enter does (mouse parity). `none`: no row. -/
+  inputRow? : Option String := none
 deriving Repr, BEq, Inhabited
 
 namespace QuickPick
@@ -263,7 +266,7 @@ def refresh (q : QuickPickState) : QuickPickState :=
       | some p => #[{ label := s!"Go to line {p.line + 1}" ++
           (if p.col > 0 then s!", column {p.col + 1}" else ""), action := .jump p }]
       | none => #[{ label := s!"Current line: {q.curLine + 1}. Type a line number between 1 and {q.lineCount}" }]
-    | .input _ _ => #[]
+    | .input _ _ => (q.inputRow?.map fun l => #[({ label := l, detail := q.query } : PickItem)]).getD #[]  -- B3
   let filtered := match q.effMode with
     | .line | .input _ _ => items.zipIdx.map fun (_, i) => (i, 0)
     | m => Fuzzy.rank q.filterText (items.map (·.label)) (path := m == .files)

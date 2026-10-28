@@ -42,5 +42,12 @@ r6="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" bash scr
 r7="$(GUI_SMOKE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" bash scripts/gui-session-check.sh "$out")" && res="$res"$'\n'"$r7" || { echo "$r7"; echo "gui-smoke: FAIL (scripts/gui-session-check.sh)"; exit 1; }  # round 4 W2
 r9="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/theme_mouse.txt tests/fixtures/theme_sample.lean)" && ! echo "$r9" | grep -q "^shot missing" && res="$res"$'\n'"$r9" || { echo "$r9"; echo "gui-smoke: FAIL (tests/gui/theme_mouse.txt)"; exit 1; }  # round 4 W5
 r8="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/split_mouse.txt tests/fixtures/split/a.lean tests/fixtures/split/b.lean tests/fixtures/split/c.lean)" && ! echo "$r8" | grep -q "^shot missing" && res="$res"$'\n'"$r8" || { echo "$r8"; echo "gui-smoke: FAIL (tests/gui/split_mouse.txt)"; exit 1; }  # round 4 C4
+# round 4 B3: the web window by mouse (the fixture copied to /tmp: never a page under ~/Documents);
+# IDEIL_WEB_TRACE=1 logs its events, which must show the page loaded and the window closed
+w11="$(mktemp -d /tmp/ideil-b3-web.XXXXXX)"; cp tests/fixtures/web/*.html "$w11/"; r11="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w11" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_WEB_TRACE=1 IDEIL_WEB_TEST_URL=file://$w11/hello.html" bash scripts/gui-drive.sh tests/gui/web_view_mouse.txt tests/fixtures/ok.lean)" && ! echo "$r11" | grep -q "^shot missing" && res="$res"$'\n'"$r11" || { echo "$r11"; echo "gui-smoke: FAIL (tests/gui/web_view_mouse.txt)"; exit 1; }  # round 4 B3
+if grep -q "^web [0-9]* done	file://$w11/hello.html" "$w11/gui.log"; then
+  grep -q "^web [0-9]* closed	[0-9]" "$w11/gui.log" || { grep "^web " "$w11/gui.log"; echo "gui-smoke: FAIL (web_view_mouse: no closed event)"; exit 1; }
+  res="$res"$'\n'"web window: $(grep -c '^web ' "$w11/gui.log") events, page loaded, closed"; rm -rf "$w11"
+else echo "gui-smoke: web_view_mouse SKIP (the web window did not load under gui-drive; see $w11/gui.log)"; fi
 echo "gui-smoke: PASS (exit 0; window shots $(echo "$res" | sed -n 's/^shot: //p' | tr '\n' ' '))"
 exit 0

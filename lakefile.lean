@@ -192,6 +192,11 @@ target ideil_gui_open_o pkg : System.FilePath := do
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_open.m"
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc",
     "-Wno-deprecated-declarations", "-I", (← getLeanIncludeDir).toString] "cc"
+/-- Round 4 B3: the web window (NSWindow + WKWebView on the main thread). -/
+target ideil_gui_web_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_web.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_web.m"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
 /-- Image tabs: texture cache and replay (round 4 C3). -/
 target ideil_gui_image_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_image.o"
@@ -231,13 +236,18 @@ lean_lib W5Tests where
 lean_lib F1R4Tests where
   roots := #[`LeanTests.F1Round4]
 
+/-- Round 4 B3 checks (`LeanTests/B3Web.lean`, run by `ideil-gui-test`). -/
+lean_lib B3Tests where
+  roots := #[`LeanTests.B3Web]
+
 lean_exe «ideil-gui» where
   root := `IdeilGui.Main
   supportInterpreter := true
   moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o, ideil_gui_font_o, ideil_gui_win_o,
     ideil_gui_keys_o, ideil_gui_glyphs_o, ideil_gui_menu_o,
     ideil_gui_cocoa_o, ideil_gui_idle_o,
-    ideil_gui_image_o, ideil_gui_open_o]  -- round 4 C3
+    ideil_gui_image_o, ideil_gui_open_o,  -- round 4 C3
+    ideil_gui_web_o]  -- round 4 B3
   -- `-e`: start at the trampoline in c/ideil_gui_main.c (see docs/decisions/WP-14-main-thread.md).
   -- F-A: raylib is linked statically (`libraylib.a`, with the GLFW it bundles) so that
   -- c/ideil_gui_keys.c can call GLFW's public API, which Homebrew's dylib does not export.
@@ -249,7 +259,7 @@ lean_exe «ideil-gui» where
       "-framework", "Cocoa", "-framework", "IOKit",
       "-framework", "OpenGL", "-framework", "CoreVideo", "-framework", "QuartzCore",
       "-framework", "CoreGraphics", "-framework", "CoreServices", "-framework", "Foundation",
-      "-framework", "AppKit", "-framework", "UniformTypeIdentifiers", "-lobjc", "-Wl,-e,_ideil_gui_entry",
+      "-framework", "AppKit", "-framework", "UniformTypeIdentifiers", "-framework", "WebKit", "-lobjc", "-Wl,-e,_ideil_gui_entry",
       -- WP3-U3b: the GUI is the bundle's executable; Lean's linker otherwise stamps minos 99.0, which
       -- LaunchServices refuses (-10825). 26.0: what Homebrew's static libraylib.a is built
       -- for (the toolchain's libuv.a: 15.0); also LSMinimumSystemVersion in mac/Info.plist.

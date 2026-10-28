@@ -47,5 +47,10 @@
       </dict>
     </dict>
   </array>
+  <!-- round 4 B3: the web window loads the blueprint from http://127.0.0.1:<port>/ -->
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsLocalNetworking</key> <true/>
+  </dict>
 </dict>
 </plist>
