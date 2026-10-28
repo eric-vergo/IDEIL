@@ -339,7 +339,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     -- P7: a press closes the popups; Ctrl-click goes to the definition; motion (GUI) rests
     let s := { s.navMouseClose m with centerJump := false }  -- F1b (QA5-08)
     -- round 4 C4: the split editor (border, tab drag); a press / wheel in the other group focuses it and goes again (once)
-    match (match fuel with | n + 1 => s.splitMouse m (fun s' => s'.updateCore (.mouse m) n) | 0 => none) with
+    match s.splitMouse m (match fuel with | n + 1 => some fun s' => s'.updateCore (.mouse m) n | 0 => none) with
     | some r => r
     | none =>
     -- WP3-U2: a right press opens the context menu of the region under it

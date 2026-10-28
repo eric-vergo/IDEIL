@@ -169,13 +169,13 @@ private def dropMessage (name : String) : String := s!"Move {name} to the other 
 
 /-- The split editor's mouse (`again` handles the event once more, after a press or the wheel in
 the other group focused it); `none`: not ours. -/
-def splitMouse (s : State) (m : Mouse) (again : State → State × Array Cmd) : Option (State × Array Cmd) :=
+def splitMouse (s : State) (m : Mouse) (again : Option (State → State × Array Cmd)) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome then none else
   let l := layout s
   let other : Bool := match l.hit m.col m.row s.isGui with
     | some .text2 | some .gutter2 | some .tabBar2 | some .breadcrumbs2 => true
     | _ => false
-  let refocus := fun (_ : Unit) =>
+  let refocus := fun (_ : Unit) => again.bind fun again =>
     let (s1, c1) := s.focusGroup (1 - s.activeGroup)
     let (s2, c2) := again s1
     some (s2, c1 ++ c2)

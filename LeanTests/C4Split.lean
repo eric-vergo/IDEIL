@@ -176,6 +176,10 @@ def run (check : Check) : IO Unit := do
   let u1 := mouse (mouse (mouse u0 .press bx 0) .drag 100 10) .release 100 10
   check "tab drag without a split: the right half of the text splits and moves (C4)"
     (u1.isSplit && u1.activeGroup == 1 && u1.cur.tabName == "b.lean" && (u1.other?.map (·.docs.size)) == some 2) ""
+  let v1 := mouse (mouse m1 .press ax 0) .drag 90 10  -- m1: the right group focused; a.lean is in the left one
+  let v2 := mouse v1 .release 90 10
+  check "tab drag from the unfocused group: focus, then drag and move (C4)"
+    (v1.activeGroup == 0 && v1.drag == some (.tab 0) && v2.activeGroup == 1 && (v2.docs.map (·.tabName)) == #["a.lean"]) s!"{v2.docs.map (·.tabName)}"
   check "a text press still starts a selection (C4)" ((mouse m0 .press 70 5).drag == some .select) ""
   -- 10. Markdown to the side, keys, commands
   let md : State := { docs := #[{ buf := Buffer.ofString "# T\n", doc := { path := "/d/a.md" }, lang := .markdown }], cols := 120, rows := 30 }

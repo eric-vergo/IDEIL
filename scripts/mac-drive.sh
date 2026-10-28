@@ -77,7 +77,7 @@ keycode() {
     PgDn) echo 121 ;; Grave) echo 50 ;; F1) echo 122 ;; F2) echo 120 ;; F3) echo 99 ;;
     F4) echo 118 ;; F5) echo 96 ;; F6) echo 97 ;; F7) echo 98 ;; F8) echo 100 ;; F9) echo 101 ;;
     F10) echo 109 ;; F11) echo 103 ;; F12) echo 111 ;; Slash) echo 44 ;; Minus) echo 27 ;;
-    Equal|Plus) echo 24 ;; *) lettercode "$1" ;;
+    Equal|Plus) echo 24 ;; Backslash) echo 42 ;; *) lettercode "$1" ;;
   esac
 }
 
