@@ -761,7 +761,7 @@ def buildData (s : State) (r : Project.Run) (snap : Project.Snapshot) : IO Build
   -- round 4 B1: a blueprint run says so; a server that is up says where
   let summary := match r.kind, snap.exitCode?, snap.url? with
     | .lake, _, _ => summary
-    | _, none, some u => s!"vbp build: serving {u} ({secs snap.elapsedMs})"
+    | _, none, some u => s!"vbp build: serving {u}"
     | _, _, _ => s!"vbp build: {summary}"
   return { lines := snap.lines, entries, running := snap.exitCode?.isNone, summary, kind := r.kind }
 
@@ -866,7 +866,7 @@ def blueprintPoll (br : Bridge) (s : State) (withBuild : Bool) : IO (Array Engin
     if let some r ← displayRun br then
       let snap ← r.snapshot
       let done := snap.exitCode?.isSome
-      let k := (snap.lines.size, done, snap.elapsedMs / 100)
+      let k := (snap.lines.size, done, if snap.url?.isSome then 0 else snap.elapsedMs / 100)  -- B1: a server that is up is not re-sent every 100 ms
       if loc.buildSent != some k then
         let firstDone := done && !((loc.buildSent.map (·.2.1)).getD false)
         loc := { loc with buildSent := some k }
@@ -1353,7 +1353,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   if let some r ← displayRun br then  -- round 4 B1: the server's run when it is the newer one
     let snap ← r.snapshot
     let done := snap.exitCode?.isSome
-    let key := (snap.lines.size, done, snap.elapsedMs / 100)
+    let key := (snap.lines.size, done, if snap.url?.isSome then 0 else snap.elapsedMs / 100)  -- B1: a server that is up is not re-sent every 100 ms
     if loc.buildSent != some key then
       let firstDone := done && !((loc.buildSent.map (·.2.1)).getD false)
       loc := { loc with buildSent := some key }

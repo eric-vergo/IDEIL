@@ -78,6 +78,7 @@ def statusWord (b : BlueprintState) : String :=
   if !b.detected && !b.serving && !b.building then "" else
   match b.serving, b.port? with
   | true, some p => s!"blueprint :{p}"
+  | true, none => "blueprint …"  -- a server still building
   | _, _ => if b.building then "blueprint …" else "blueprint"
 
 def statusItem (b : BlueprintState) : String :=
