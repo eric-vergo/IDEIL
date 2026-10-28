@@ -109,5 +109,10 @@ buttons, whole slot rows, the live action controls and every sample cell with a 
 
 - The mini infoview shows 5 rows, so its message row (`msgWarning`) is mapped but never on screen
   in the sample.
+- When fewer than 13 rows are free on both sides (a very small window: `f4_picker_small.png` at
+  100×24 with the panel open), `placeBox`'s pre-existing last case cuts the box to the area, so
+  the flags row can be cut there; the title's `[✓][✗]` stay.
+- `listTop` (pre-existing) follows the buffer's scroll line, which mouse selection does not move,
+  so after a sample press the list may re-scroll to keep the new selection at its bottom edge.
 - Wheel direction for the picker values follows "down = Right/Down"; a user may expect wheel up
   to increase. Revisit in QA-1 if it reads wrong.
