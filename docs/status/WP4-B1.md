@@ -12,7 +12,7 @@ Branch `worktree-agent-a496ad3a9f7c0605b`, merged with `claude/ideil-research-sc
   placeholder), Build: Cancel), status item (`§ blueprint [:port]` / ` | blueprint`, clickable),
   Build tab `vbp build: …` summary, dimmed progress lines, `[Cancel]` button (B-common panel button
   row), macOS `Blueprint` menu + View > Cancel Build, `IDEIL_OPEN_URL=off` for tests.
-- Tests: `LeanTests/B1Blueprint.lean` (lib `B1Tests`, run by `ideil-gui-test`: 27 checks);
+- Tests: `LeanTests/B1Blueprint.lean` (lib `B1Tests`, run by `ideil-gui-test`: 29 checks);
   `tests/scenarios/87_blueprint_build.txt` (fake toolchain; serve → `:8123`, stop, cancel →
   `exit 130` + `cancelled`, `pgrep` shows no orphan); `tests/gui/blueprint_build_mouse.txt` via
   `scripts/gui-blueprint-check.sh` (`r10` in `gui-smoke.sh`); recipe in `tests/scenarios/README.md`.
@@ -36,7 +36,7 @@ bash scripts/mac-menu-check.sh           mac-menu-check: PASS (bar: Apple, IDEIL
 ```
 
 ## Real-input check (dist/IDEIL.app, `/tmp/rok4`, `open -n` with IDEIL_CONFIG=/tmp/b1/config,
-IDEIL_RECENT/THEME/SESSION=off; pid pinned; shots in /tmp/b1/shots, each read)
+IDEIL_RECENT/THEME/SESSION=off; pid pinned; shots in /tmp/b1/shots, each read; run on `6d77776` before the B3 merge, so Open in Web View was not exercised for real)
 
 | step | result |
 |---|---|
