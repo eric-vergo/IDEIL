@@ -1,0 +1,67 @@
+# WP4-W5: the colour theme page by mouse only (wait move mouse menu resize shot quit). Run by
+# scripts/gui-smoke.sh with IDEIL_CHROME=on on tests/fixtures/theme_sample.lean. Every cell is
+# pinned by LeanTests/W5ThemeMouse.lean (`ScriptCells`, replayed on the state at 140x40 with the
+# sidebar, the command bar and the chrome on).
+resize 140 40
+wait 1500
+menu View Color Theme Editor
+wait 800
+shot tm_open.png
+# the wheel scrolls the list (3 notches = 9 rows); the hand over a slot row
+mouse wheel 40 20 3
+move 35 9
+wait 300
+shot tm_wheel.png
+# token.keyword's row (row 9 after the wheel), then [fg…] on the action row
+mouse press 35 9
+mouse release 35 9
+mouse press 30 37
+mouse release 30 37
+wait 300
+# the picker at (55, 10): hue cell 8 (green), ▸ of B twice, a wheel notch on the grid, [OK]
+mouse press 64 11
+mouse release 64 11
+mouse press 78 21
+mouse release 78 21
+mouse press 78 21
+mouse release 78 21
+mouse wheel 60 15
+wait 300
+shot tm_picker.png
+mouse press 57 23
+mouse release 57 23
+wait 300
+shot tm_ok.png
+# [bg…] then [Cancel]
+mouse press 46 37
+mouse release 46 37
+mouse press 63 23
+mouse release 63 23
+# [fg=dflt], [I]
+mouse press 36 37
+mouse release 36 37
+mouse press 65 37
+mouse release 65 37
+wait 300
+shot tm_actions.png
+# the sample: sorry selects token.sorry; a double press on theorem opens token.keyword's picker
+move 92 15
+mouse press 92 15
+mouse release 92 15
+wait 300
+shot tm_sample.png
+mouse press 98 4 left 2
+mouse release 98 4
+wait 300
+shot tm_sample_picker.png
+# the title's ✗ cancels; [Reset]; the tab's ×
+mouse press 93 19
+mouse release 93 19
+mouse press 37 3
+mouse release 37 3
+wait 300
+mouse press 62 1
+mouse release 62 1
+wait 500
+shot tm_closed.png
+quit
