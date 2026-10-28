@@ -93,8 +93,9 @@ def run (check : Check) : IO Unit := do
   let r := prect p0
   let h0 := (picker p0).map fun p => (ColorPicker.hslNat p.hsl).1
   let ph := evs p0 [wheel (r.x + 1 + 3) (r.y + 1)]
-  check "W5: wheel on a hue cell → hue +15"
-    ((picker ph).map (fun p => (ColorPicker.hslNat p.hsl).1) == h0.map (fun h => (h + 15) % 360)) s!"{h0}"
+  -- F-1 (QA7-110): wheel down lowers a value (wheel up raises it)
+  check "W5: wheel down on a hue cell → hue −15"
+    ((picker ph).map (fun p => (ColorPicker.hslNat p.hsl).1) == h0.map (fun h => (h + 345) % 360)) s!"{h0}"
   let gj0 := ((picker p0).map (·.gridCell.2)).getD 0
   let pg := evs p0 [wheel (r.x + 5) (r.y + ColorPicker.gridRow + 2)]
   check "W5: wheel on the grid → the next lightness row"
@@ -102,8 +103,8 @@ def run (check : Check) : IO Unit := do
   let g0 := (kw p0).fg
   let pG := evs p0 [wheel (r.x + 12) (r.y + ColorPicker.fieldRow)]
   let pGs := evs p0 [wheel (r.x + 12) (r.y + ColorPicker.fieldRow) (up := true) (shift := true)]
-  check "W5: wheel on G +1, Shift-wheel-up −16"
-    (g0 == .rgb 86 156 214 && (kw pG).fg == .rgb 86 157 214 && (kw pGs).fg == .rgb 86 140 214)
+  check "W5: wheel down on G −1, Shift-wheel-up +16 (F-1, QA7-110)"
+    (g0 == .rgb 86 156 214 && (kw pG).fg == .rgb 86 155 214 && (kw pGs).fg == .rgb 86 172 214)
     s!"{repr (kw pG).fg} {repr (kw pGs).fg}"
   let pB := evs p0 (click (r.x + 23) (r.y + ColorPicker.fieldRow))
   check "W5: press ▸ of B → +1" ((kw pB).fg == .rgb 86 156 215 && (picker pB).isSome) s!"{repr (kw pB).fg}"

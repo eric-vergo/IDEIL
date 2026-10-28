@@ -31,6 +31,12 @@ namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
+/-- F-1 (QA7-103): the path the prompt's query names: an absolute path typed after the prefilled
+directory (`/private/tmp//tmp/rok`, a `/` right after a `/`) starts again at `/` (`/tmp/rok`). -/
+def typedPath (q : String) : String :=
+  let parts := q.splitOn "//"
+  if parts.length > 1 then "/" ++ parts.getLast! else q
+
 namespace State
 
 /-- Where a pick starts: the workspace root, else the active file's folder, else the directory
@@ -63,6 +69,9 @@ def gitReset (s : State) : State :=
 /-- The runtime workspace switch (module doc). -/
 def setWorkspace (root : System.FilePath) (s : State) : State × Array Cmd := Id.run do
   let root := FileTree.normPath root
+  -- F-1 (QA7-105): the whole disk is not a workspace (nor a recent project)
+  if root.toString == "/" then
+    return ({ s with message := "Not opening / as a workspace (the whole disk): choose a project folder" }, #[])
   -- round 4 W2: the old root's session is saved before the switch
   let (s, saveOld) := s.sessionKick (quitting := true)
   let s := { s with sessionSaved := none, sessionPending? := none, sessionRestored? := none, sessionScrolls := #[] }
@@ -147,7 +156,7 @@ def pathKick (s : State) : State × Array Cmd :=
   | some (.quickPick q) =>
     match q.pathDir? with
     | some d =>
-      let (dp, _) := QuickPickState.pathSplit q.query
+      let (dp, _) := QuickPickState.pathSplit (typedPath q.query)
       if !dp.startsWith "/" then (s, #[]) else
       let nd := FileTree.normPath dp
       if nd == d then (s, #[]) else
@@ -161,9 +170,26 @@ def pathKick (s : State) : State × Array Cmd :=
 def pathPicked (k : PickKind) (r : PickResult) (s : State) : State × Array Cmd :=
   match r, k with
   | .picked p, .folder => s.setWorkspace (s.absPath p)
-  | .picked p, .file => s.openPath (s.absPath p)
+  -- F-1 (QA7-113): with no folder open, the file's project (or folder) first, as the native panel
+  | .picked p, .file =>
+    if s.tree.root.toString.isEmpty then (s, #[.io (.checkPath .file (s.absPath p))]) else s.openPath (s.absPath p)
   | .cancelled, _ => (s, #[])
   | .unsupported, k => s.pathPrompt k
+
+/-- F-1 (QA7-101): `AppMsg.openPaths`, in order: a folder becomes the workspace, a file opens. -/
+def openPaths (ps : Array (System.FilePath × Bool)) (s : State) : State × Array Cmd :=
+  ps.foldl (init := (s, #[])) fun (s, cs) (p, dir) =>
+    let (s, c) := if dir then s.setWorkspace (s.absPath p) else s.openPath (s.absPath p)
+    (s, cs ++ c)
+
+/-- F-1 (QA7-103): the folder typed in the path prompt does not exist: the prompt again, on its
+parent, with the typed path kept. -/
+def pathMissing (p : System.FilePath) (s : State) : State × Array Cmd :=
+  let (s, c) := s.pathPrompt .folder (some (p.parent.getD "/"))
+  let s := { s with message := s!"No such folder: {p}" }
+  match s.overlay with
+  | some (.quickPick q) => ({ s with overlay := some (.quickPick { q with query := p.toString, selectAll := false }.refresh) }, c)
+  | _ => (s, c)
 
 /-- Open Recent: the projects, then the files; each row's `×` forgets it. -/
 def openRecentPick (s : State) (sel : Nat := 0) : State × Array Cmd :=
@@ -213,15 +239,19 @@ def acceptTypedPath (s : State) : State × Array Cmd :=
   | none => (s, #[])
   | some t =>
     let s := { s with pickAccepted? := none }
-    let t := t.trimAscii.toString
+    let t := typedPath t.trimAscii.toString
     if t.isEmpty then (s, #[]) else
-    s.pathPicked s.pathPickKind (.picked (FileTree.normPath (s.absPath t)))
+    let p := FileTree.normPath (s.absPath t)
+    -- F-1 (QA7-103): a typed folder must exist (`AppJob.checkPath`; `pathMissing` otherwise)
+    if s.pathPickKind == .folder then (s, #[.io (.checkPath .folder p)]) else s.pathPicked .file (.picked p)
 
 /-- WP4-W1's shell answers: the dialog's answer, the projects file written, a listing for the
 path prompt (the tree gets every listing too). -/
 def workspaceMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   match m with
   | .pathPicked k r => some (s.pathPicked k r)
+  | .openPaths ps => some (s.openPaths ps)
+  | .pathMissing p => some (s.pathMissing p)
   | .projectRecorded _ => some (s, #[])
   | .dirLoaded p es =>
     match s.overlay with

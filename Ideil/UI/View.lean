@@ -83,7 +83,7 @@ def checkShown (s : State) : String :=
 /-- Round 4 C1: the plain status bar's language part (` | Markdown`): non-Lean tabs only (a Lean
 tab's bar stays as it was; the chrome bar always shows `{} <language>`). -/
 def statusLangPart (s : State) : String :=
-  if s.cur.lang == .lean then "" else " | " ++ s.cur.lang.name
+  if s.cur.lang == .lean || s.cur.kind != .text then "" else " | " ++ s.cur.lang.name  -- F-1 (QA7-111)
 
 /-- Status bar. The path is shortened (from the left) so the cursor position and
 the engine, kernel and check labels always fit (QA1-08); `F1 help` is appended
@@ -625,6 +625,10 @@ def drawSidebar (scr : Screen) (s : State) (l : Layout) : Screen :=
     (some (abs s.doc.path)) (s.focus == .sidebar)
     (borderGlyph s) (fun p => (s.git.markOf p).map fun m => (m.glyph, m.style s.theme))  -- WP3-U6
     (s.git.dirs.contains ·)
+  -- F-1 (W1 open issue, mouse parity): no folder open: an `[Open Folder…]` button on the first row
+  let scr := if !s.tree.root.toString.isEmpty || l.sidebar.h ≤ orc.h then scr else
+    scr.putStr l.sidebar.y l.sidebar.x (" " ++ FileTree.openFolderButton)
+      { s.theme.accent with bg := s.theme.sidebarBg } (l.sidebar.w - 1)
   drawOutline scr s orc
 where
   /-- WP3-U8: `▾ OUTLINE` and one row per symbol (kind glyph + name), the current one in

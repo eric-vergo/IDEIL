@@ -43,6 +43,20 @@ structure Tok where
   inl : Inline
 deriving Inhabited
 
+/-- F-1 (QA7-108): CommonMark autolink text: `scheme:rest` (a scheme of 2+ letters, digits, `+.-`,
+no spaces or `<`) or an e-mail address `a@b.c`. -/
+def isAutolink (t : String) : Bool :=
+  let cs := t.toList
+  if cs.isEmpty || cs.any (fun c => c == ' ' || c == '<' || c == '>') then false else
+  match t.splitOn ":" with
+  | sch :: _ :: _ =>
+    sch.length ≥ 2 && (sch.toList.headD ' ').isAlpha &&
+      sch.toList.all (fun c => c.isAlphanum || c == '+' || c == '.' || c == '-')
+  | _ =>
+    match t.splitOn "@" with
+    | [a, b] => !a.isEmpty && b.contains '.' && !b.startsWith "." && !b.endsWith "."
+    | _ => false
+
 private def isPunct (c : Char) : Bool :=
   "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~".contains c
 
@@ -153,7 +167,10 @@ def inlineToks (cs : Array Char) (from_ : Nat := 0) : Array Tok := Id.run do
       if d.isAlpha || d == '/' || d == '!' then
         if let some e := findSeq cs (i+1) ">" then
           out := flush out txtStart i txt; txt := ""
-          out := out.push { start := i, stop := e + 1, inl := .html (strOf cs i (e+1)) }
+          -- F-1 (QA7-108): an autolink `<https://…>` / `<a@b.c>` is a link, not HTML
+          let inner := strOf cs (i+1) e
+          out := out.push (if isAutolink inner then { start := i, stop := e + 1, mid := e + 1, inl := .link inner inner }
+            else { start := i, stop := e + 1, inl := .html (strOf cs i (e+1)) })
           i := e + 1; continue
     if txt.isEmpty then txtStart := i
     txt := txt.push c; i := i + 1

@@ -577,6 +577,15 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
         let root ← Ideil.Project.Tree.rootOfDir (abs.parent.getD "/")
         sh := pushEvent sh (.app (.pathPicked .folder (.picked root)))
     sh := pushEvent sh (.app (.pathPicked kind r))
+  -- F-1 (QA7-103/113): a typed folder must exist; a file with no folder open brings its project
+  | .io (.checkPath kind p) =>
+    match kind with
+    | .folder =>
+      let ok ← try p.isDir catch _ => pure false
+      sh := pushEvent sh (.app (if ok then .openPaths #[(p, true)] else .pathMissing p))
+    | .file =>
+      let root ← Ideil.Project.Tree.rootOfDir (p.parent.getD "/")
+      sh := pushEvent sh (.app (.openPaths #[(root, true), (p, false)]))
   | .io (.recordProject _) =>
     -- the reducer already put `root` first in `recentProjects`; this writes the list
     let ok ← try Ideil.Project.Tree.writeProjects sh.st.recentProjects; pure true catch _ => pure false
@@ -591,6 +600,8 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   -- round 4 W2: session files (synchronous: small, and the save before a quit must land)
   | .io (.loadSession root) =>
     let (sess?, n) ← try Ideil.Project.Session.loadPruned root catch _ => pure (none, 0)
+    let why ← Ideil.Project.Session.takeIgnored  -- F-1 (QA7-106)
+    unless why.isEmpty do sh := pushEvent sh (.app (.sessionIgnored why))
     sh := pushEvent sh (.app (.sessionLoaded root sess? n))
   | .io (.saveSession sess) =>
     let (ok, f) ← Ideil.Project.Session.save sess
@@ -783,6 +794,9 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
     let m := State.missingMessage missing
     unless m.isEmpty do message := if message.isEmpty then m else s!"{message}; {m}"
   if docs.isEmpty then docs := #[{}]
+  let why ← Ideil.Project.Session.takeIgnored  -- F-1 (QA7-106)
+  unless why.isEmpty do
+    message := (if message.isEmpty then "" else s!"{message}; ") ++ s!"session file ignored: {why}"
   let mut recent ← Ideil.Project.Tree.readRecent
   let mut recentProjects ← Ideil.Project.Tree.readProjects  -- WP4-W1
   unless root.toString.isEmpty || Ideil.Project.Tree.isTempPath (← IO.getEnv "TMPDIR") root do
@@ -807,7 +821,10 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   let st := if !paths.isEmpty || !restored.isEmpty then st else
     let st := { st with docs := #[Welcome.doc st], active := 0 }
     if root.toString.isEmpty then st else { st with prefs := { st.prefs with sidebar := true } }
-  return (st.ensureVisible.initTheme {}).withCommandMru (← Ideil.Project.Config.commandsPath).isSome
+  -- F-1 (QA7-107): with no size yet (the GUI passes 0 × 0) a one-cell view would scroll a
+  -- restored cursor's column (and line) to the edge; the GUI makes it visible at its real size
+  let st := if cols == 0 then st else st.ensureVisible
+  return (st.initTheme {}).withCommandMru (← Ideil.Project.Config.commandsPath).isSome
     (← Ideil.Project.Config.loadCommands)  -- round 4 W3
 
 /-- Run the editor on `paths` (one tab each) until the user quits. -/

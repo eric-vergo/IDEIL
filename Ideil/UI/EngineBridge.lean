@@ -494,6 +494,11 @@ a language without one (Markdown, TOML, …: the tab stays editable). -/
 def noEngineFor (s : State) : Bool :=
   s.readOnly || s.doc.loadError.isSome || !s.cur.lang.hasEngine
 
+/-- F-1 (QA7-116): some open tab (either group) would use an engine. -/
+def anyEngineTab (s : State) : Bool :=
+  let need (d : EditorDoc) := d.kind == .text && d.lang.hasEngine && !d.readOnly && d.doc.loadError.isNone
+  s.docs.any need || (s.other?.map (·.docs.any need)).getD false
+
 /-- E4b: once the supervised engine failed to start, tabs asking for it use the embedded one. -/
 def effKind (br : Bridge) (k : EngineKind) : IO EngineKind := do
   if k == .supervised && (← br.sh.supervisedFailed.get).isSome then return .embedded
@@ -945,6 +950,13 @@ private def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch
 
 /-- `poll` for a tab without an engine: say so once. -/
 def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdate) := do
+  -- F-1 (QA7-116): no tab needs the engine any more (a tab's language changed away from Lean):
+  -- it is shut down (its worker exits); a Lean tab later creates a new one (`switchOp`)
+  if !anyEngineTab s && !(← br.sh.opBusy.get) && (← br.sh.engine.get).isSome then
+    runOp br fun eng? => do
+      if let some e := eng? then e.shutdown
+      br.sh.engine.set none
+      br.sh.engineTag.set none
   -- P7: a navigation request on a read-only tab gets an answer at once
   let mut loc := loc
   let mut nav : Array EngineUpdate := #[]

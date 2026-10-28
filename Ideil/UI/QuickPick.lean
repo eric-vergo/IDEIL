@@ -377,10 +377,15 @@ def drawItem (scr : Screen) (g : PickGeo) (y : Nat) (it : PickItem) (st dst : St
   let mut scr := scr.putStr y g.x0 it.label st inner
   let close := it.closeAction.isSome && inner ≥ 4
   let room := if close then inner - 2 else inner
-  let dw := Ideil.Term.listWidth it.detail.toList
   let lw := Ideil.Term.listWidth it.label.toList
-  if !it.detail.isEmpty && lw + 2 + dw ≤ room then
-    scr := scr.putStr y (g.x0 + room - dw) it.detail dst dw
+  -- F-1 (QA7-112): a `keys  tag` detail (`recently used`, `other commands`) that does not fit
+  -- keeps its tag: the key hint goes first
+  let fits (d : String) := lw + 2 + Ideil.Term.listWidth d.toList ≤ room
+  let tag := (it.detail.splitOn "  ").getLast?.getD ""
+  let detail := if fits it.detail then it.detail else if fits tag || tag != "recently used" then tag else "recent"
+  let dw := Ideil.Term.listWidth detail.toList
+  if !detail.isEmpty && fits detail then
+    scr := scr.putStr y (g.x0 + room - dw) detail dst dw
   if close then
     scr := scr.set y g.closeCol { ch := '×', style := { dst with bold := sel } }
   return scr

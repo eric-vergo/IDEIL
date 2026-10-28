@@ -93,6 +93,19 @@ def platformOf (b : Backend) : Platform where
     | some p => return if p.isEmpty then .cancelled else .picked p
     | none => return .cancelled
 
+/-- F-1 (QA7-101): documents sent to the running app, each with `true` for a folder. With no
+folder open and none among them, the first file's project (or its folder, `Tree.rootOfDir`)
+becomes the workspace first, as for a file picked in the native panel. -/
+def openPathsOf (root : System.FilePath) (ps : Array String) : IO (Array (System.FilePath × Bool)) := do
+  let mut out : Array (System.FilePath × Bool) := #[]
+  for p in ps do
+    let fp : System.FilePath := p
+    if ← fp.pathExists then out := out.push (fp, ← fp.isDir)
+  if root.toString.isEmpty && !out.any (·.2) then
+    if let some (f, _) := out[0]? then
+      out := #[(← Ideil.Project.Tree.rootOfDir (f.parent.getD "/"), true)] ++ out
+  return out
+
 /-- One frame's events: a resize when the cell grid changed, keys, mouse, menu-bar commands, close
 button.
 Pointer motion reaches the reducer once per new cell (`Mouse.dedupMotion`, QA5-01). -/
@@ -107,6 +120,11 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   -- WP3-U3: menu-bar choices, as `AppMsg.command` (the reducer closes modes first)
   -- F-1: a choice taken from its key equivalent comes back as that key (`Menu.eventOf`)
   evs := evs ++ (← b.pollMenu).filterMap Menu.eventOf
+  -- F-1 (QA7-101): `open -a IDEIL x` while running
+  let opened ← b.pollOpen
+  if !opened.isEmpty then
+    let ps ← openPathsOf sh.st.tree.root opened
+    if !ps.isEmpty then evs := evs.push (.app (.openPaths ps))
   if ← b.shouldClose then evs := evs.push .closeRequest
   return ({ sh with lastMotion, deadGraveAt }, evs)
 

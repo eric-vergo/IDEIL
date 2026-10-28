@@ -557,16 +557,25 @@ def openPicker (s : State) (f : PickField) : State × Array Cmd :=
   -- F-4 (QA6-410): a background-only slot has no foreground to pick
   let f := if sl.bgOnly then .bg else f
   let p := Picker.ofColor sl f (s.themeSpec.get sl) (ThemeEditor.dfltRgb s f)
-  ({ s.setThemeEd { s.cur.themeEd with picker := some p } with
+  ({ s.setThemeEd { s.cur.themeEd with picker := some p, specAtOpen? := some s.themeSpec } with
      message := s!"{sl.key}: pick a colour (Tab next field, Enter applies, Esc restores)" }, #[])
 
 /-- Apply one picker step. -/
 def pickerStep (s : State) (st : Picker.Step) (dragging : Bool := false) : State × Array Cmd :=
   let sl := (s.cur.themeEd.picker.map (·.slot)).getD s.selectedSlot
   let s := s.setThemeEd { s.cur.themeEd with picker := st.picker?, flagsCol := st.flagsCol, dragging }
-  match st.style? with
-  | some style => s.setSlotStyle sl style
-  | none => (s, #[])
+  let (s, c) := match st.style? with
+    | some style => s.setSlotStyle sl style
+    | none => (s, #[])
+  -- F-1 (QA7-109): the picker closed with the styles as they were: the name (and message) too
+  if st.picker?.isSome then (s, c) else
+  match s.cur.themeEd.specAtOpen? with
+  | none => (s, c)
+  | some sp0 =>
+    let s := s.setThemeEd { s.cur.themeEd with specAtOpen? := none }
+    if { s.themeSpec with name := sp0.name } == sp0 && s.themeSpec.name != sp0.name then
+      ({ s.setTheme sp0 with message := s!"{sl.key}: unchanged" }, c.push .redraw)
+    else if s.message.endsWith "Esc restores)" then ({ s with message := "" }, c) else (s, c)
 
 def toggleSlotFlag (s : State) (j : Nat) : State × Array Cmd :=
   let sl := s.selectedSlot

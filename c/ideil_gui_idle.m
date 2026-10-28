@@ -20,6 +20,11 @@ LEAN_EXPORT lean_obj_res ideil_gui_idle(uint32_t ms, lean_obj_arg w) {
   });
   return lean_io_result_mk_ok(lean_box(woke));
 }
+/* F-1 (QA7-101): make a running peek return now (any thread; GLFW ignores the event). */
+void ideil_gui_wake(void) {
+  [NSApp postEvent:[NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint
+    modifierFlags:0 timestamp:0 windowNumber:0 context:nil subtype:0 data1:0 data2:0] atStart:NO];
+}
 /* F (QA6-112): the title bar follows the theme: NSApp's appearance Aqua (light) / DarkAqua. */
 LEAN_EXPORT lean_obj_res ideil_gui_set_appearance(uint8_t light, lean_obj_arg w) {
   ideil_gui_on_main(^{

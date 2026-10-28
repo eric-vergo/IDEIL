@@ -93,7 +93,9 @@ def recentFile : IO (Option System.FilePath) := do
 `/var/folders`): test runs and scratch copies, not worth a "recent" entry. -/
 def isTempPath (tmpdir : Option String) (p : System.FilePath) : Bool :=
   let s := p.toString
-  let under (d : String) := !d.isEmpty && (s.startsWith (if d.endsWith "/" then d else d ++ "/"))
+  -- F-1 (QA7-113): the temporary directory itself too (a launch in `/tmp`)
+  let under (d : String) := !d.isEmpty &&
+    (s.startsWith (if d.endsWith "/" then d else d ++ "/") || s == (if d.endsWith "/" then d.dropEnd 1 else d))
   under "/tmp" || under "/private/tmp" || under "/var/folders" || under "/private/var/folders" ||
     (tmpdir.map under).getD false
 
