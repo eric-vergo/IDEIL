@@ -84,6 +84,10 @@ inductive AppJob where
   /-- WP4-W1: a native Open Folder / Open File dialog starting in `startDir` (synchronous in the
   GUI; answer: `AppMsg.pathPicked`). -/
   | pickPath (kind : PickKind) (startDir : System.FilePath)
+  /-- F-1 (QA7-103/113): a folder typed in the path prompt is checked (answer: `AppMsg.openPaths`
+  when it is a directory, else `AppMsg.pathMissing`); a file opened with no folder open brings
+  its project (or its folder, `Tree.rootOfDir`) first (answer: `AppMsg.openPaths`). -/
+  | checkPath (kind : PickKind) (path : System.FilePath)
   /-- WP4-W1: write the recent-projects file (`State.recentProjects`, `root` first; answer:
   `AppMsg.projectRecorded`). -/
   | recordProject (root : System.FilePath)
@@ -910,10 +914,14 @@ def applyInfoUpdate (s : State) (u : EngineUpdate) : State :=
     else if s.showGoals then s.modifyDoc fun d => { d with info := { d.info with autoShown := true } }
     -- F1b (QA5-09): only when the editor keeps `Layout.autoInfoMinEditor` columns
     -- round 4 C4: never when it would hide a shown split
-    else if !g.goals.isEmpty && Layout.infoAutoFits s.prefs s.cols &&
-        (!s.isSplit || (layout s).splitBorder.isEmpty || !(layout (s.setShowGoals true)).splitBorder.isEmpty) then
-      { (s.setShowGoals true) with infoAuto := true }.modifyDoc fun d => { d with info := { d.info with autoShown := true } }
-    else s
+    -- F-1 (QA7-114): a widened infoview that no longer fits shows narrower (`autoInfoWidth`)
+    else match (if g.goals.isEmpty then none else Layout.autoInfoWidth s.prefs s.cols) with
+    | none => s
+    | some w =>
+      let s' := { s with prefs := { s.prefs with infoWidth := w } }
+      if !s'.isSplit || (layout s').splitBorder.isEmpty || !(layout (s'.setShowGoals true)).splitBorder.isEmpty then
+        { (s'.setShowGoals true) with infoAuto := true }.modifyDoc fun d => { d with info := { d.info with autoShown := true } }
+      else s
 -- P5 end
 
 -- P7 begin

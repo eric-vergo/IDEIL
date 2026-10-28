@@ -178,6 +178,12 @@ def infoAutoFits (p : LayoutPrefs) (cols : Nat) : Bool :=
   infoFits p cols && cols ≥ p.infoWidth + autoInfoMinEditor +
     (if p.sidebar && sidebarMinCols ≤ cols then sidebarWidthFor p cols else 0)
 
+/-- F-1 (QA7-114): the infoview width an auto-show uses in `cols` columns: the preference when
+`infoAutoFits`, else the widest narrower one (down to the default 40) that fits; `none`: none fits. -/
+def autoInfoWidth (p : LayoutPrefs) (cols : Nat) : Option Nat :=
+  let lo := min p.infoWidth ({} : LayoutPrefs).infoWidth
+  ((List.range (p.infoWidth + 1 - lo)).map (p.infoWidth - ·)).find? fun w => infoAutoFits { p with infoWidth := w } cols
+
 /-- Whether the sidebar fits, given the infoview's width. -/
 def sidebarFits (p : LayoutPrefs) (cols infoW : Nat) : Bool :=
   cols ≥ sidebarMinCols && cols ≥ sidebarWidthFor p cols + infoW + gutterCols + 20

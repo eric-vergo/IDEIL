@@ -93,6 +93,9 @@ structure Backend where
   /-- WP4-W1: native dialogs exist (`false`: the path prompt instead; raylib with
   `IDEIL_GUI_NO_DIALOGS=1`, scripted runs). -/
   hasDialogs : IO Bool := pure false
+  /-- F-1 (QA7-101): the paths of the documents sent to the running app since the last call
+  (`open -a`, a Dock / Finder drop: the open-documents Apple Event). -/
+  pollOpen : IO (Array String) := pure #[]
   /-- Round 4 C3: forget the stored images. -/
   imageClear : IO Unit := pure ()
   /-- Round 4 C3: store one image; the backend draws all stored ones over every frame. -/

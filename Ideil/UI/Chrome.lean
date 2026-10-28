@@ -214,6 +214,8 @@ def statusLeft (s : State) : String :=
 /-- The right items in drop order (the first is dropped first): `Spaces: 2`, `UTF-8`, the line
 ending, `{} <language>` (round 4 C1: `{} Lean 4`, `{} Markdown`, …). -/
 def statusRightParts (s : State) : Array String :=
+  -- F-1 (QA7-111): a tab that is not text (Welcome, image, Color Theme, preview, diff) has none
+  if s.cur.kind != .text then #[] else
   #["Spaces: 2", "UTF-8", if s.doc.crlf then "CRLF" else "LF", "{} " ++ s.cur.lang.name]
 
 /-- The right items that are kept when `room` cells are free: whole items are dropped in

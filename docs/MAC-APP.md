@@ -54,6 +54,12 @@ the entry point `ideil_gui_entry`; only when the binary runs from inside a `.app
    `bin`, `~/.elan/bin`, Homebrew), changes to the folder (or the file's directory), and starts
    the Lean `main` with the document as its argument, or with none. raylib's GLFW then finds
    `NSApplication` already finished launching and keeps it.
+   F-1 (QA7-101): from the first frame on, `c/ideil_gui_open.m` is the handler of the
+   open-documents Apple Event, so a document sent to the **running** app (`open -a IDEIL x`, a
+   Dock or Finder drop, Open With) is queued and read each frame (`Backend.pollOpen` →
+   `AppMsg.openPaths`): a folder becomes the workspace, a file opens as a tab (with no folder
+   open, its project or folder first). Before F-1 such an event went to `NSDocumentController`,
+   whose error alert ran modally inside the idle wait and froze the window.
 4. WP4-W1, in Lean: no argument → the **Welcome** tab (Open Folder…, Open File…, New File, the
    recent projects and files); the workspace root is the working directory, except `/` (a
    Finder launch): no folder until one is opened. A folder argument is the workspace root
@@ -252,7 +258,7 @@ were none, so the default stays ad hoc. Keeping projects outside the protected f
 ## Limits
 
 - One window per process. Files opened from the window become tabs; a second document from
-  Finder starts a second copy (`open -n`); a document sent to a running copy is ignored. Keys
+  Finder (or `open -a`) goes to the running copy (F-1: it opens there; `open -n` starts a second copy). Keys
   are the shared key map (Cmd acts as Ctrl, `docs/decisions/WP2-P1-keymap.md`); Replace is
   Cmd-Alt-F, since Cmd-H hides the app.
 - The dialog path (no document) was exercised by hand only; `--test` covers the document and

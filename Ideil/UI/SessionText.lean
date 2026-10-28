@@ -122,6 +122,13 @@ def ofLines (ls : Array String) : Option Session :=
 
 def ofText (t : String) : Option Session := ofLines (t.splitOn "\n").toArray
 
+/-- F-1 (QA7-106): why `ofText t` is `none` (for `session file ignored: <reason>`). -/
+def ignoreReason (t : String) : String :=
+  let kv := (t.splitOn "\n").filterMap fun l => splitKV l.trimAscii.toString
+  match kv.find? (·.1 == "version") with
+  | some (_, v) => if v != "1" then s!"version {v} (this IDEIL reads version 1)" else "unreadable (no root line)"
+  | none => "unreadable (no version line)"
+
 end Session
 
 end Ideil.UI

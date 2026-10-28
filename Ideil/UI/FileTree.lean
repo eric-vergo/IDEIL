@@ -277,6 +277,9 @@ def nextStartingWith (t : FileTree) (c : Char) : Option Nat := Id.run do
     if (rs[i]!.node.name.toList.head?.map Char.toLower) == some c then return some i
   return none
 
+/-- F-1: the empty sidebar's button (no folder open; a press runs Open Folder…). -/
+def openFolderButton : String := "[Open Folder…]"
+
 /-- Draw into the sidebar rect: the rows, then the border column on the right. `dirty` and
 `openPaths` are absolute normalised paths; `active` is the active document. -/
 def draw (scr : Screen) (t : FileTree) (th : Theme) (rc : Rect) (dirty : Array System.FilePath)

@@ -162,8 +162,11 @@ def run (check : Check) : IO Unit := do
   check "W1 [Open this folder] → the root" (t1.tree.root == "/w" && hasJob tc1 (· matches .recordProject _)) ""
   -- a typed path with no row: Enter accepts it (acceptPathPick)
   let (a1, _) := evs p3 ("/q/zz".toList.map (key ∘ .char))
-  let (a2, _) := update a1 (key .enter)
-  check "W1 Enter on a typed path with no row opens it (acceptPathPick)" (a2.tree.root == "/q/zz") a2.tree.root.toString
+  -- F-1 (QA7-103): the typed folder is checked by the shell first (`checkPath`, answer `openPaths`)
+  let (a2, ac2) := update a1 (key .enter)
+  let (a2, _) := update a2 (.app (.openPaths #[("/q/zz", true)]))
+  check "W1 Enter on a typed path with no row opens it (acceptPathPick)"
+    (a2.tree.root == "/q/zz" && hasJob ac2 (· == .checkPath .folder "/q/zz")) a2.tree.root.toString
   check "W1 acceptPathPick is hidden from the palette"
     (!(QuickPick.commandItems true).any (·.action == .command .acceptPathPick) &&
      (QuickPick.commandItems false).any (·.action == .command .openFolder)) ""

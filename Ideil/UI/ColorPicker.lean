@@ -228,6 +228,9 @@ structure ThemeEditorState where
   /-- W5: the first list row set by the wheel (`ThemeEditor.listTop` honours it); a key or a
   press that moves the selection, and opening the picker, clear it. -/
   wheelTop? : Option Nat := none
+  /-- F-1 (QA7-109): the theme when the picker opened: closing it with the styles unchanged
+  (Cancel, Esc, OK on the same colour) gives the theme its name back (no `(edited)`). -/
+  specAtOpen? : Option ThemeSpec := none
 deriving Inhabited
 
 namespace Picker
@@ -379,15 +382,16 @@ def press (p : Picker) (fc : Nat) (rx ry : Nat) (drag : Bool := false) (shift : 
     (buttonCells.find? fun (_, x, w, _) => x ≤ rx && rx < x + w).bind fun (b, _, _, _) => button b
   else none
 
-/-- W5: the wheel at cell (`rx`, `ry`) of the box (`up`: wheel up; down acts as Right / Down):
-the hue strip ±15° (Shift ±1°), the grid one lightness row (Shift: one saturation column),
-an R/G/B field ±1 (Shift ±16); `none` elsewhere. -/
+/-- W5: the wheel at cell (`rx`, `ry`) of the box (`up`: wheel up): the hue strip ±15° (Shift
+±1°), the grid one lightness row (Shift: one saturation column), an R/G/B field ±1 (Shift ±16);
+`none` elsewhere. F-1 (QA7-110): a value goes up with the wheel (a spinner: wheel up raises R/G/B
+and the hue); on the grid the wheel moves the cell the way the list scrolls (up: the row above). -/
 def wheel (p : Picker) (fc : Nat) (rx ry : Nat) (up shift : Bool) : Option Step :=
   let live (q : Picker) : Option Step := some { picker? := some q, flagsCol := fc, style? := some q.current }
   let dir : Int := if up then -1 else 1
   let p := { p with hexErr := "", hexDone := false, hexInput := "" }
   if (ry == hueRow || ry == hueRow + 1) && 1 ≤ rx && rx < 1 + hueCells then
-    live { p.setHue (p.hsl.1 + (if shift then 1 else 15) * Float.ofInt dir) with focus := .hueStrip }
+    live { p.setHue (p.hsl.1 - (if shift then 1 else 15) * Float.ofInt dir) with focus := .hueStrip }
   else if gridRow ≤ ry && ry < gridRow + gridRows && 1 ≤ rx && rx < 1 + 2 * gridCols then
     let (gi, gj) := p.gridCell
     let (_, s, l) := p.hsl
@@ -396,7 +400,7 @@ def wheel (p : Picker) (fc : Nat) (rx ry : Nat) (up shift : Bool) : Option Step 
     else live { p.setSL s (gridL (step gj gridRows)) with focus := .slGrid }
   else if ry == fieldRow then
     (fieldCells.find? fun (f, x, w) => f != .hex && x ≤ rx && rx < x + w).bind fun (f, _, _) =>
-      live ({ p with focus := f }.bumpComp f (dir * if shift then 16 else 1))
+      live ({ p with focus := f }.bumpComp f (-dir * if shift then 16 else 1))
   else none
 
 /-- Whether a box cell is a click target (the GUI's pointing hand). -/

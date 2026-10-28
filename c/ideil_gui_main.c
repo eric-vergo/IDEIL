@@ -38,10 +38,13 @@ static pthread_cond_t g_cv = PTHREAD_COND_INITIALIZER;
 static void (^g_job)(void) = NULL;
 static unsigned long g_done = 0;
 static void *run_lean_main(void *unused) { (void)unused; exit(main(g_argc, g_argv)); }
-/* Run `b` on the main thread and wait for it. Callers are serialised. */
+void ideil_gui_wake(void);  /* c/ideil_gui_idle.m (F-1, QA7-101) */
+/* Run `b` on the main thread and wait for it. Callers are serialised; F-1: a busy main thread
+ * (the idle peek) is woken at once instead of after its timeout. */
 void ideil_gui_on_main(void (^b)(void)) {
   if (pthread_main_np()) { b(); return; }
   pthread_mutex_lock(&g_mu);
+  if (g_job != NULL) ideil_gui_wake();
   while (g_job != NULL) pthread_cond_wait(&g_cv, &g_mu);
   g_job = b; unsigned long ticket = g_done;
   pthread_cond_broadcast(&g_cv);

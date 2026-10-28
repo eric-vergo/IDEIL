@@ -44,11 +44,23 @@ def fileIn (d : System.FilePath) (root : String) : System.FilePath := d / fileNa
 def fileFor (root : System.FilePath) : IO (Option System.FilePath) := do
   return (← dir).map (fileIn · root.toString)
 
-/-- The session in `f` for `root` (`none`: absent, unreadable, another version, another root). -/
+/-- F-1 (QA7-106): why the last load ignored a session file (`""`: it did not); `takeIgnored`
+reads and clears it. -/
+initialize lastIgnored : IO.Ref String ← IO.mkRef ""
+
+def takeIgnored : IO String := lastIgnored.modifyGet fun r => (r, "")
+
+/-- The session in `f` for `root` (`none`: absent, unreadable, another version, another root).
+F-1 (QA7-106): an unreadable file or another version is moved aside to `<file>.bad` (so the next
+save does not overwrite it and the message comes once) and its reason kept in `lastIgnored`. -/
 def loadFrom (f : System.FilePath) (root : String) : IO (Option Session) := do
   try
     unless ← Ideil.Rt.IO.fileExists f do return none
-    let some s := Session.ofText (← Ideil.Rt.IO.readFile f) | return none
+    let t ← try Ideil.Rt.IO.readFile f catch _ => pure "\x00"
+    let some s := Session.ofText t | do
+      try Ideil.Rt.IO.rename f (f.toString ++ ".bad") catch _ => pure ()
+      lastIgnored.set s!"{Session.ignoreReason t} (kept as {f.fileName.getD ""}.bad)"
+      return none
     return if s.root == root then some s else none
   catch _ => return none
 

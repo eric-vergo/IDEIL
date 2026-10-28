@@ -67,6 +67,8 @@ render resolution) as a PNG when `endFrame` presents it; `true`: save the canvas
 @[extern "ideil_gui_menu_poll"] opaque rlMenuPoll : IO (Array Nat)
 /-- WP4-W1 (`c/ideil_gui_open.m`): the NSOpenPanel; `""` when cancelled. -/
 @[extern "ideil_gui_pick_path"] opaque rlPickPath (folder : Bool) (startDir : @& String) : IO String
+/-- F-1 (QA7-101, `c/ideil_gui_open.m`): the open-documents Apple Events' paths since the last call. -/
+@[extern "ideil_gui_open_poll"] opaque rlOpenPoll : IO (Array String)
 @[extern "ideil_gui_deco"]
 opaque rlDeco (kind a b c d e color flags : UInt32) : IO Unit
 -- c/ideil_gui_image.c (round 4 C3): the image list, replayed by `ideil_gui_end` after the decorations
@@ -183,6 +185,7 @@ def backend (font : String := "") : Backend where
     let p ← rlPickPath folder dir
     return if p.isEmpty then none else some p
   hasDialogs := return (← IO.getEnv "IDEIL_GUI_NO_DIALOGS") != some "1"
+  pollOpen := rlOpenPoll
   imageClear := rlImageClear
   drawImage d := rlImage d.path d.x.toUInt32 d.y.toUInt32 d.w.toUInt32 d.h.toUInt32 d.scalePct.toUInt32
 
