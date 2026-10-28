@@ -58,6 +58,8 @@ where
     | 45 => some (.char '-')   -- KEY_MINUS
     | 61 => some (.char '=')   -- KEY_EQUAL
     | 48 => some (.char '0')   -- KEY_ZERO
+    | 49 => some (.char '1')   -- KEY_ONE (round 4 C4: Cmd-1 focuses the first editor group)
+    | 50 => some (.char '2')   -- KEY_TWO
     | 46 => some (.char '.')   -- KEY_PERIOD (E3: Ctrl-. / Cmd-. quick fix)
     | _ => none
 

@@ -50,8 +50,9 @@ def Session.ofState (s : State) : Option Session :=
   if root.isEmpty then none else Id.run do
   let mut tabs : Array SessionTab := #[]
   let mut active := 0
-  for i in [0:s.docs.size] do
-    let d := s.docs[i]!
+  -- round 4 C4: both editor groups' tabs (focused group first; restored as one group)
+  for i in [0:s.allDocs.size] do
+    let d := s.allDocs[i]!
     unless State.sessionKeeps d do continue
     if i == s.active then active := tabs.size
     let c := d.buf.cursor
@@ -64,7 +65,7 @@ def Session.ofState (s : State) : Option Session :=
   return some { root, tabs, active, sidebar := some s.prefs.sidebar, infoview,
                 sidebarWidth := some s.prefs.sidebarWidth, infoWidth := some s.prefs.infoWidth,
                 panelRows := s.prefs.panelRows, panelVisible := s.build.visible,
-                panelTab := panelTabName s.panel.tab }
+                panelTab := panelTabName s.panel.tab, splitWidth := s.prefs.splitWidth }  -- C4
 
 namespace State
 
@@ -78,7 +79,8 @@ def applySessionPrefs (s : State) (sess : Session) : State :=
     sidebar := sess.sidebar.getD p.sidebar, infoview := sess.infoview.getD p.infoview,
     sidebarWidth := (sess.sidebarWidth.map fun n => max Layout.minSidebarWidth (clampTo UIConfig.sidebarRange n)).getD p.sidebarWidth,
     infoWidth := (sess.infoWidth.map fun n => max Layout.minInfoWidth (clampTo UIConfig.infoRange n)).getD p.infoWidth,
-    panelRows := sess.panelRows.map (clampTo UIConfig.panelRange) }
+    panelRows := sess.panelRows.map (clampTo UIConfig.panelRange),
+    splitWidth := sess.splitWidth }  -- round 4 C4
   let s := { s with prefs := p, build := { s.build with visible := sess.panelVisible },
                     panel := { s.panel with tab := (panelTabOf? sess.panelTab).getD s.panel.tab } }
   if sess.infoview.isSome then { s with infoAuto := false } else s

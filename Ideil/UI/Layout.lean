@@ -85,6 +85,8 @@ structure LayoutPrefs where
   commandBarMinCols : Nat := 0
   /-- WP3-U8: the VS Code chrome (all off by default). -/
   chrome : ChromePrefs := {}
+  /-- Round 4 C4: the split editor's right group width including its border column (0: half). -/
+  splitWidth : Nat := 0
 deriving Repr, BEq, Inhabited
 
 structure Layout where
@@ -110,6 +112,15 @@ structure Layout where
   /-- One row; long messages still wrap upward over `text` (WP-08). -/
   message : Rect := {}
   status : Rect := {}
+  /-- Round 4 C4: the split editor's other (not focused) group; the focused group's rectangles
+  are `gutter`/`text`/`tabBar`/`breadcrumbs` whichever side it is on. Empty without a split
+  (or when the editor is narrower than `splitMinCols`). -/
+  gutter2 : Rect := {}
+  text2 : Rect := {}
+  tabBar2 : Rect := {}
+  breadcrumbs2 : Rect := {}
+  /-- The column between the groups (`x`), the editor's rows. -/
+  splitBorder : Rect := {}
 deriving Repr, BEq, Inhabited
 
 inductive Region
@@ -121,6 +132,8 @@ inductive Region
   | commandBar
   /-- WP3-U8: the breadcrumbs row. -/
   | breadcrumbs
+  /-- Round 4 C4: the other editor group's parts and the border between the groups. -/
+  | gutter2 | text2 | tabBar2 | breadcrumbs2 | splitBorder
 deriving Repr, BEq, Inhabited
 
 namespace Layout
@@ -144,6 +157,15 @@ def minSidebarWidth : Nat := 16
 def sidebarWidthFor (p : LayoutPrefs) (cols : Nat) : Nat :=
   max minSidebarWidth (min p.sidebarWidth (cols / 2))
 def minInfoWidth : Nat := 20
+/-- Round 4 C4: the split editor needs this many editor columns (without sidebar and infoview). -/
+def splitMinCols : Nat := 80
+/-- Round 4 C4: each group keeps at least this many columns. -/
+def splitMinGroup : Nat := 30
+
+/-- Round 4 C4: the right group's width (border column included) in an editor `ew` wide for the
+preference `want` (0: half), clamped to `[30, ew - 30]`. -/
+def splitRightWidth (want ew : Nat) : Nat :=
+  if want == 0 then ew / 2 else max splitMinGroup (min want (ew - min ew splitMinGroup))
 
 /-- Whether the infoview fits next to the editor in `cols` columns. -/
 def infoFits (p : LayoutPrefs) (cols : Nat) : Bool := cols ≥ p.infoWidth + infoReserve
@@ -178,14 +200,16 @@ def panelHeight (p : LayoutPrefs) (b : BuildPanel) (rows : Nat) : Nat :=
 the rows right above the message line, and is dropped when the editor would keep fewer than
 2 rows. -/
 def computeBase (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (findRows : Nat := 0)
-    (lineCount : Nat := 0) : Layout :=
+    (lineCount : Nat := 0) (split : Option (Nat × Bool) := none) (lineCount2 : Nat := 0) : Layout :=
   let gutterCols := gutterColsFor lineCount  -- F1b (QA5-14)
   if rows < 3 || cols < gutterCols + 2 then { tooSmall := true } else
   -- F-2 (QA6-221): the infoview yields width (down to `minInfoWidth`) before the editor gets
   -- fewer than 30 columns
   let infoW := if p.infoview && infoFits p cols then max minInfoWidth (min p.infoWidth (cols - min cols 30)) else 0
   let sideW := if p.sidebar && sidebarFits p cols infoW then sidebarWidthFor p cols else 0
-  let tabH := if docCount > 1 then 1 else 0
+  -- round 4 C4: a split shows both tab bars (dropped below `splitMinCols` editor columns)
+  let split := split.filter fun _ => cols - sideW - infoW ≥ splitMinCols
+  let tabH := if docCount > 1 || split.isSome then 1 else 0
   let panelH0 := panelHeight p b rows
   let findH := if rows ≥ 2 + panelH0 + findRows + tabH + 2 then findRows else 0
   -- F-2 (QA6-203): a panel taller than the room left (the tab bar and 3 editor rows; `⤢` with
@@ -198,7 +222,8 @@ def computeBase (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (f
   -- WP3-U8: the breadcrumbs row under the tab bar, when the editor keeps 3 rows
   let bcH := if p.chrome.breadcrumbs && paneH ≥ tabH + 4 then 1 else 0
   let edRows := paneH - tabH - bcH
-  { sidebar := if sideW == 0 then {} else ⟨0, 0, sideW, paneH⟩
+  let base : Layout := {
+    sidebar := if sideW == 0 then {} else ⟨0, 0, sideW, paneH⟩
     tabBar := ⟨ex, 0, ew, tabH⟩
     breadcrumbs := if bcH == 0 then {} else ⟨ex, tabH, ew, 1⟩
     gutter := ⟨ex, tabH + bcH, gutterCols, edRows⟩
@@ -208,6 +233,22 @@ def computeBase (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (f
     find := if findH == 0 then {} else ⟨0, rows - 2 - findH, cols, findH⟩
     message := ⟨0, rows - 2, cols, 1⟩
     status := ⟨0, rows - 1, cols, 1⟩ }
+  match split with
+  | none => base
+  | some (want, activeRight) =>
+    -- round 4 C4: left group | border column | right group
+    let rw := splitRightWidth want ew
+    let bx := ex + ew - rw
+    let side (x w gc : Nat) : Rect × Rect × Rect × Rect :=
+      (⟨x, 0, w, tabH⟩, (if bcH == 0 then {} else ⟨x, tabH, w, 1⟩),
+       ⟨x, tabH + bcH, gc, edRows⟩, ⟨x + gc, tabH + bcH, w - gc, edRows⟩)
+    let gc2 := gutterColsFor lineCount2
+    let ((t1, b1, g1, x1), (t2, b2, g2, x2)) :=
+      if activeRight then (side (bx + 1) (rw - 1) gutterCols, side ex (ew - rw) gc2)
+      else (side ex (ew - rw) gutterCols, side (bx + 1) (rw - 1) gc2)
+    { base with tabBar := t1, breadcrumbs := b1, gutter := g1, text := x1,
+                tabBar2 := t2, breadcrumbs2 := b2, gutter2 := g2, text2 := x2,
+                splitBorder := ⟨bx, 0, 1, paneH⟩ }
 
 /-- WP3-U9: `r` one row lower. -/
 def _root_.Ideil.UI.Rect.down (r : Rect) : Rect := { r with y := r.y + 1 }
@@ -219,9 +260,9 @@ def barShown (p : LayoutPrefs) (cols rows : Nat) : Bool :=
 /-- `computeBase`, and (WP3-U9) with the command bar shown: the bar on row 0 and every other
 rectangle of the `rows - 1` layout one row lower. -/
 def compute (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (findRows : Nat := 0)
-    (lineCount : Nat := 0) : Layout :=
-  if !barShown p cols rows then computeBase p cols rows docCount b findRows lineCount else
-  let l := computeBase p cols (rows - 1) docCount b findRows lineCount
+    (lineCount : Nat := 0) (split : Option (Nat × Bool) := none) (lineCount2 : Nat := 0) : Layout :=
+  if !barShown p cols rows then computeBase p cols rows docCount b findRows lineCount split lineCount2 else
+  let l := computeBase p cols (rows - 1) docCount b findRows lineCount split lineCount2
   if l.tooSmall then l else
   { l with
     commandBar := ⟨0, 0, cols, 1⟩
@@ -234,7 +275,13 @@ def compute (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (findR
     panel := Rect.down l.panel
     find := Rect.down l.find
     message := Rect.down l.message
-    status := Rect.down l.status }
+    status := Rect.down l.status
+    -- round 4 C4
+    gutter2 := if l.gutter2.isEmpty then {} else Rect.down l.gutter2
+    text2 := if l.text2.isEmpty then {} else Rect.down l.text2
+    tabBar2 := if l.tabBar2.isEmpty then {} else Rect.down l.tabBar2
+    breadcrumbs2 := if l.breadcrumbs2.isEmpty then {} else Rect.down l.breadcrumbs2
+    splitBorder := if l.splitBorder.isEmpty then {} else Rect.down l.splitBorder }
 
 /-- WP3-U9: the GUI's wide border hits: the sidebar's border from two cells left of it to one
 cell right, the infoview's from one cell left to one right (rows of the pane only). -/
@@ -245,7 +292,11 @@ def wideBorder? (l : Layout) (col row : Nat) : Option Region :=
     some .sidebarBorder
   else if !i.isEmpty && i.y ≤ row && row < i.y + i.h && i.x ≤ col + 1 && col ≤ i.x + 1 then
     some .infoBorder
-  else none
+  else
+    -- round 4 C4: the split border ±1
+    let b := l.splitBorder
+    if !b.isEmpty && b.y ≤ row && row < b.y + b.h && b.x ≤ col + 1 && col ≤ b.x + 1 then some .splitBorder
+    else none
 
 /-- The region under a screen cell. Borders are the sidebar's last column, the infoview's first
 column and the panel's first row; with `wide` (the GUI's pointer and presses, WP3-U9) the
@@ -263,10 +314,15 @@ def hit (l : Layout) (col row : Nat) (wide : Bool := false) : Option Region :=
     some (if col + 1 == l.sidebar.x + l.sidebar.w then .sidebarBorder else .sidebar)
   else if l.infoview.contains col row then
     some (if col == l.infoview.x then .infoBorder else .infoview)
+  else if l.splitBorder.contains col row then some .splitBorder  -- round 4 C4
   else if l.tabBar.contains col row then some .tabBar
   else if l.breadcrumbs.contains col row then some .breadcrumbs
   else if l.gutter.contains col row then some .gutter
   else if l.text.contains col row then some .text
+  else if l.tabBar2.contains col row then some .tabBar2  -- round 4 C4
+  else if l.breadcrumbs2.contains col row then some .breadcrumbs2
+  else if l.gutter2.contains col row then some .gutter2
+  else if l.text2.contains col row then some .text2
   else none
 
 /-! WP3-U9: the command bar's parts. Row 0: ` ◀ ▶` on the left, the centre box (width

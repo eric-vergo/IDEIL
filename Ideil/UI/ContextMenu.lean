@@ -38,6 +38,8 @@ inductive MenuAction where
   | forgetMru (key : String)
   /-- Round 4 C2: the Markdown preview of tab `i` (`side`: to the side). -/
   | previewTab (i : Nat) (side : Bool)
+  /-- Round 4 C4: tab `i` to the other editor group (`Open to the Side`, `Move to Other Group`). -/
+  | openToSide (i : Nat) | moveTabToOther (i : Nat)
 deriving Repr, BEq, Inhabited
 
 structure MenuItem where
@@ -105,7 +107,10 @@ def forTab (i : Nat) (active : Bool) (isGui : Bool := false) (writable : Bool :=
   -- round 4 C2: a Markdown tab's preview
   (if markdown then #[{ title := "Open Preview", keys := if active then keyOf isGui .mdPreview else "", action := .previewTab i false },
     { title := "Open Preview to the Side", keys := if active then keyOf isGui .mdPreviewSide else "", action := .previewTab i true }]
-   else #[])
+   else #[]) ++
+  -- round 4 C4: the split editor
+  #[{ title := "Open to the Side", action := .openToSide i },
+    { title := "Move to Other Group", action := .moveTabToOther i }]
 
 /-- A panel row `i` (`none`: the header, the Build tab or below the last row). -/
 def forPanel (i : Option Nat) : Array MenuItem :=

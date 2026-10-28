@@ -96,8 +96,9 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   -- P4 replaces this with diagnostics by position; today: the next build error
   | .nextDiag => some s.nextBuildError
   | .toggleSidebar => some s.toggleSidebar
-  | .focusNext => some (s.cycleFocus true, #[])
-  | .focusPrev => some (s.cycleFocus false, #[])
+  | .focusNext | .focusPrev =>  -- round 4 C4: a group change tells the engine
+    let s' := s.cycleFocus (c == .focusNext)
+    some (s', if s'.activeGroup != s.activeGroup then #[.docSwitched] else #[])
   | .toggleInfoview => some s.toggleInfoview
   | .closeTab => some (s.closeTab s.active)
   | .nextTab => some s.nextTab

@@ -63,6 +63,9 @@ inductive Command where
   | clearCommandMru
   /-- Round 4 C2: the Markdown preview of the active Markdown tab (`RunMarkdown`). -/
   | mdPreview | mdPreviewSide
+  /-- Round 4 C4: the split editor (`RunSplit`): split right, join, focus a group, move the
+  active tab to the other group, open the active tab to the side. -/
+  | splitEditor | joinEditors | focusGroup1 | focusGroup2 | focusOtherGroup | moveTabToOther | openToSide
   /-- Round 4 W2: reopen the tabs of the current folder's session (`RunSession`). -/
   | restoreSession
 deriving Repr, BEq, Inhabited
@@ -98,6 +101,7 @@ def all : Array Command := #[
   changeLanguage,  -- round 4 C1
   clearCommandMru,  -- round 4 W3
   mdPreview, mdPreviewSide,  -- round 4 C2
+  splitEditor, joinEditors, focusGroup1, focusGroup2, focusOtherGroup, moveTabToOther, openToSide,  -- round 4 C4
   restoreSession]  -- round 4 W2
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
@@ -212,6 +216,13 @@ def title : Command → String
   | clearCommandMru => "Palette: Clear Recently Used"  -- round 4 W3
   | mdPreview => "Markdown: Open Preview"  -- round 4 C2
   | mdPreviewSide => "Markdown: Open Preview to the Side"
+  | splitEditor => "View: Split Editor Right"  -- round 4 C4
+  | joinEditors => "View: Join Editors"
+  | focusGroup1 => "View: Focus First Editor Group"
+  | focusGroup2 => "View: Focus Second Editor Group"
+  | focusOtherGroup => "View: Focus Other Editor Group"
+  | moveTabToOther => "View: Move Tab to Other Group"
+  | openToSide => "View: Open to the Side"
   | restoreSession => "View: Reopen Session Tabs"  -- round 4 W2
 
 

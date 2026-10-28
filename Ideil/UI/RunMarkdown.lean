@@ -1,5 +1,6 @@
 import Ideil.UI.RunCore
 import Ideil.UI.Markdown
+import Ideil.UI.RunSplit
 
 /-!
 # Markdown preview tabs: open, live refresh, keys and mouse (round 4 C2)
@@ -131,7 +132,7 @@ def _root_.Ideil.UI.EditorDoc.text (d : EditorDoc) : String := "\n".intercalate 
 
 /-- Update hook (after `RunChrome.kick`): every preview follows its source tab (300 ms after
 the last edit) and the width of the text area. -/
-def refreshPreviews (s : State) : State := Id.run do
+def refreshPreviewsGroup (s : State) : State := Id.run do
   if !s.docs.any (·.kind.isMarkdown) then return s
   let mut s := s
   for i in [0:s.docs.size] do
@@ -140,8 +141,8 @@ def refreshPreviews (s : State) : State := Id.run do
     let w := s.mdWidth i
     let mut d' := d
     let mut redo := d.md.width != w
-    if let some j := s.mdSourceIdx? src then
-      let sd := s.docs[j]!
+    -- round 4 C4: the source tab may be in the other editor group
+    if let some sd := s.allDocs.find? (fun d => !d.kind.isMarkdown && d.doc.path == src) then
       if d.md.srcGen != some sd.editGen then
         let due := d.md.dueAt.getD (s.nowMs + RunMarkdown.debounceMs)
         if d.md.srcGen.isNone || s.nowMs ≥ due then
@@ -151,6 +152,11 @@ def refreshPreviews (s : State) : State := Id.run do
     if redo then d' := mdRender s.theme d' w
     if redo || d'.md.dueAt != d.md.dueAt then s := { s with docs := s.docs.set! i d' }
   return s
+
+/-- `refreshPreviewsGroup` for both editor groups (round 4 C4). -/
+def refreshPreviews (s : State) : State :=
+  let s := s.refreshPreviewsGroup
+  if s.isSplit then s.swapped.refreshPreviewsGroup.swapped else s
 
 /-- Open the preview of the active Markdown tab (or focus and refresh the one it has). `side`:
 the other editor group once the split editor (C4) exists; a second tab until then. -/
@@ -162,18 +168,26 @@ def openPreview (s : State) (side : Bool) : State × Array Cmd :=
   let d := s.cur
   let src := d.doc.path
   let md : MarkdownView := { text := d.text, srcGen := some d.editGen }
-  -- C4 hook: `if side then s.openInOtherGroup doc` (the split editor); until then a second tab
-  let _ := side
+  let newDoc : EditorDoc :=
+    { doc := { path := RunMarkdown.previewPath src, displayName := RunMarkdown.displayName src, existed := true },
+      readOnly := true, kind := .markdown src, previewOf := some src, gitHunks := some #[],
+      lang := .text, md }
+  -- round 4 C4: to the side = in the other editor group (moved / focused there when it exists);
+  -- a window too narrow for a split gets a tab in this group
+  if side && (s.isSplit || s.splitRefused?.isNone) then
+    let (s, c) := s.openInOtherGroup ((s.allDocs.find? (·.kind == .markdown src)).getD newDoc)
+    if s.cur.kind != .markdown src then (s, c) else
+    let s := s.modifyDoc fun x => { x with md := { x.md with text := md.text, srcGen := md.srcGen } }
+    (s.modifyDoc fun x => mdRender s.theme x (layout s).text.w, c)
+  else
+  let (s, c0) := s.toGroupWith (·.kind == .markdown src)  -- round 4 C4: a preview in the other group
   match s.docs.findIdx? (·.kind == .markdown src) with
   | some i =>
     let (s, c) := s.switchTab i
     let s := s.modifyDoc fun x => { x with md := { x.md with text := md.text, srcGen := md.srcGen } }
-    (s.modifyDoc fun x => mdRender s.theme x (layout s).text.w, c)
+    (s.modifyDoc fun x => mdRender s.theme x (layout s).text.w, c0 ++ c)
   | none =>
-    let doc : EditorDoc :=
-      { doc := { path := RunMarkdown.previewPath src, displayName := RunMarkdown.displayName src, existed := true },
-        readOnly := true, kind := .markdown src, previewOf := some src, gitHunks := some #[],
-        lang := .text, md }
+    let doc := newDoc
     let s := s.modifyDoc fun x => { x with undo := x.undo.breakGroup }
     let s := { s with docs := s.docs.push doc, active := s.docs.size, focus := .editor,
                       message := RunMarkdown.displayName src }
@@ -234,7 +248,7 @@ def mdKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
 it in the other group once the split editor (C4) exists, a tab until then. -/
 def mdButton (s : State) (src : System.FilePath) : RunMarkdown.Action → State × Array Cmd
   | .editSource => (s, #[.openFile src])
-  | .openSide => (s, #[.openFile src])  -- C4 hook: the source in the other editor group
+  | .openSide => s.openFileInOther src  -- round 4 C4: the source in the other editor group
 
 /-- The mouse on a preview tab: toolbar buttons; a left press on a body row puts the cursor
 there and folds a heading / opens a link under it; the wheel and the right button are left to

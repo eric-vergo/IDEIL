@@ -47,6 +47,7 @@ def openDiffDoc (s : State) (d : DiffData) (path : System.FilePath) (title : Str
   let doc : EditorDoc := { buf := Buffer.ofLines d.bufferLines, doc := { path, displayName := title },
                            readOnly := true, kind := .diff d, gitHunks := some #[] }
   let s := s.modifyDoc fun x => { x with undo := x.undo.breakGroup }
+  let s := (s.toGroupWith (·.doc.path == path)).1  -- round 4 C4: refreshed in the group that has it
   let s := match s.docs.findIdx? (·.doc.path == path) with
     | some i => { s with docs := s.docs.set! i doc, active := i }
     | none => { s with docs := s.docs.push doc, active := s.docs.size }
@@ -77,7 +78,7 @@ def compareWith (s : State) : State × Array Cmd :=
 def compareDiff (s : State) (fromPath : System.FilePath) (right : Array String) (rightName : String)
     (rightPath : System.FilePath) : State × Array Cmd :=
   let s := { s with compareFrom? := none }
-  match s.docs.find? (fun d => s.absPath d.doc.path == fromPath) with
+  match s.allDocs.find? (fun d => s.absPath d.doc.path == fromPath) with  -- round 4 C4
   | none => ({ s with message := "Compare: the first file is no longer open" }, #[])
   | some a =>
     let title := s!"{a.tabName} ⇄ {rightName}"
@@ -129,7 +130,7 @@ def auditUnavailable? (s : State) : Option String :=
 /-- F-3 (QA6-303): whether file `p` exists as far as the state knows: an open tab loaded from
 disk (or edited), else the workspace scan; `none` when neither can tell. -/
 def knownFile? (s : State) (p : System.FilePath) : Option Bool :=
-  match s.docs.find? (fun d => s.absPath d.doc.path == p) with
+  match s.allDocs.find? (fun d => s.absPath d.doc.path == p) with  -- round 4 C4
   | some d => some (d.doc.existed || d.doc.dirty || !d.buf.lines.all (·.isEmpty))
   | none =>
     let root := s.tree.root.toString
@@ -168,7 +169,7 @@ def auditVersion (d : EditorDoc) : UInt64 := hash d.buf.lines
 def comparatorFinish (s : State) (r : ComparatorRun)
     (res : Option (AuditCacheEntry × AuditCacheEntry)) : State × Array Cmd :=
   let s := { s with comparator? := none }
-  let doc? (p : System.FilePath) := s.docs.find? fun d => s.absPath d.doc.path == p
+  let doc? (p : System.FilePath) := s.allDocs.find? fun d => s.absPath d.doc.path == p  -- round 4 C4
   let lines (p : System.FilePath) := ((doc? p).map (·.buf.lines)).getD #[]
   let back (s : State) : State := match s.docs.findIdx? (fun d => s.absPath d.doc.path == r.returnTo) with
     | some i => { s with active := i }
@@ -284,7 +285,7 @@ def comparatorKick (s : State) : State × Array Cmd := Id.run do
 def diffMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   match m with
   | .gitShown p text? =>
-    match s.docs.find? (fun d => s.absPath d.doc.path == p) with
+    match s.allDocs.find? (fun d => s.absPath d.doc.path == p) with  -- round 4 C4
     | none => some (s, #[])
     | some d =>
       match text? with

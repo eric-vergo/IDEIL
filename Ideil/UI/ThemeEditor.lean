@@ -367,8 +367,9 @@ def saveThemeEd (s : State) : State × Array Cmd :=
 
 /-- Open the theme editor tab (or switch to it). -/
 def openThemeEditor (s : State) : State × Array Cmd :=
+  let (s, c0) := s.toGroupWith (·.kind == .themeEditor)  -- round 4 C4: in the group that has it
   match s.docs.findIdx? (·.kind == .themeEditor) with
-  | some i => let (s, c) := s.switchTab i; ({ s with focus := .editor }, c)
+  | some i => let (s, c) := s.switchTab i; ({ s with focus := .editor }, c0 ++ c)
   | none =>
     let doc : EditorDoc :=
       { buf := Buffer.ofLines (ThemeSlot.all.map (·.key)),

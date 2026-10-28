@@ -64,8 +64,8 @@ def reloadDoc (d : EditorDoc) (doc : Document) (buf : Buffer) : EditorDoc :=
 /-- `untitled-N.lean` with the smallest `N ≥ 1` no open tab uses. -/
 def untitledName (s : State) : String := Id.run do
   let mut k := 1
-  for _ in [0:s.docs.size + 1] do
-    if s.docs.any (·.doc.path.toString == s!"untitled-{k}.lean") then k := k + 1 else break
+  for _ in [0:s.allDocs.size + 1] do  -- round 4 C4: both editor groups
+    if s.allDocs.any (·.doc.path.toString == s!"untitled-{k}.lean") then k := k + 1 else break
   return s!"untitled-{k}.lean"
 
 /-- A new empty tab, modified, in Lean mode; nothing is written until Save names it. -/
@@ -96,7 +96,7 @@ def saveUntitled (s : State) : State × Array Cmd :=
     let s := { s with pickAccepted? := none }
     if ans.trimAscii.isEmpty then ({ s with message := "Save cancelled: empty path" }, #[]) else
     let p := saveAsPath s ans
-    if s.docs.any (fun d => s.absPath d.doc.path == p) then
+    if s.allDocs.any (fun d => s.absPath d.doc.path == p) then  -- round 4 C4
       ({ s with message := s!"{p} is open in another tab" }, #[])
     else
       let s := s.modifyDoc fun d =>

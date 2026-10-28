@@ -92,6 +92,8 @@ def statusPlain (s : State) : String :=
   -- several tabs: `[2/3]` after the name (WP2-C); one document: today's text. F1b (QA5-05):
   -- the counter goes first when the bar is too narrow (the tab bar shows the tabs anyway)
   let tabs := if s.docs.size > 1 then s!"  [{s.active + 1}/{s.docs.size}]" else ""
+  -- round 4 C4: the focused group (` G1` / ` G2`) after the counter while split
+  let tabs := if s.isSplit then (if tabs.isEmpty then "  " else tabs ++ " ") ++ s!"G{s.activeGroup + 1}" else tabs
   let full := statusTextWith s tabs
   if tabs.isEmpty || full.length ≤ s.cols then full else statusTextWith s ""
 where
@@ -535,6 +537,10 @@ def images (s : State) (l : Layout) : Array ImageDraw :=
   if !s.cur.kind.isImage || r.isEmpty then #[] else
   #[{ path := s.doc.path.toString, x := r.x, y := r.y, w := r.w, h := r.h, scalePct := s.cur.img.scalePct }]
 
+/-- Round 4 C4: the other editor group's image tab. -/
+def splitImages (s : State) (l : Layout) : Array ImageDraw :=
+  if l.splitBorder.isEmpty then #[] else let s2 := s.inactiveLook; images s2 (layout s2)
+
 /-- Round 4 C2: a Markdown preview tab. The gutter is blank; the toolbar `Preview: a.md  [Edit
 source] [Open to the side]` on the first row; below it the rendered rows
 (`Infoview.layoutLines md.rows`) from `scrollLine`, the cursor row in the selection colour while
@@ -612,7 +618,7 @@ open files get a `●`, the active one is bold, the selection shows while the pa
 def drawSidebar (scr : Screen) (s : State) (l : Layout) : Screen :=
   if l.sidebar.isEmpty then scr else
   let abs := fun (p : System.FilePath) => FileTree.absOf s.tree.cwd p
-  let dirty := s.docs.filterMap fun d => if d.doc.dirty then some (abs d.doc.path) else none
+  let dirty := s.allDocs.filterMap fun d => if d.doc.dirty then some (abs d.doc.path) else none  -- round 4 C4
   -- WP3-U8: the tree keeps `h - outlineRows` rows, the OUTLINE section the rest
   let orc := Chrome.outlineRect s l
   let scr := FileTree.draw scr s.tree s.theme { l.sidebar with h := l.sidebar.h - orc.h } dirty
@@ -993,9 +999,53 @@ def drawDragHighlight (scr : Screen) (s : State) (l : Layout) : Screen := Id.run
   | some .panelHeader =>
     for i in [0:l.panel.w] do
       scr := scr.modifyStyle l.panel.y (l.panel.x + i) fun c => { c with fg := st.fg }
+  | some .splitBorder =>  -- round 4 C4
+    for i in [0:l.splitBorder.h] do
+      scr := scr.modifyStyle (l.splitBorder.y + i) l.splitBorder.x fun _ => st
+  | some (.tab _) =>  -- round 4 C4: the drop target's tab bar
+    if s.splitDropHover then
+      let r := if l.tabBar2.isEmpty then l.tabBar else l.tabBar2
+      for i in [0:r.w] do
+        scr := scr.modifyStyle r.y (r.x + i) fun c => { c with fg := st.fg, bold := true }
   | _ => pure ()
   return scr
+
+/-- Round 4 C4: the split editor's other group, drawn by the real functions on the swapped state
+(`State.inactiveLook`: nothing looks focused), and the `│` border column between the groups
+(blank in the GUI, where `decorations` draws the line). -/
+def drawSplit (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
+  if l.splitBorder.isEmpty then return scr
+  let s2 := s.inactiveLook
+  let l2 := layout s2
+  let mut scr := drawEditor (drawBreadcrumbs (drawTabBar scr s2 l2) s2 l2) s2 l2
+  let b := l.splitBorder
+  for i in [0:b.h] do
+    scr := scr.set (b.y + i) b.x { ch := borderGlyph s, style := s.theme.border }
+  return scr
 -- WP3-U9 end
+
+/-- WP3-U1: the tab bar `r`'s lines: its bottom line split around the active tab, which is lifted
+(a box with rounded top corners and an accent line on top). Round 4 C4: factored out of
+`decorations` so the split editor's other group gets its own. -/
+def tabDecos (s : State) (r : Rect) : Array Deco := Id.run do
+  let th := s.theme
+  let mut out : Array Deco := #[]
+  if !r.isEmpty then
+    let (_, more, items) := s.tabBarItems r.w
+    -- F-1 (QA6-119): the `›` marker's cell is outside the active tab's box
+    let edge := r.x + r.w - (if more then 1 else 0)
+    let act := (items.find? (·.1 == s.active)).map fun (_, dx, label) =>
+      let x := r.x + dx
+      (x, min (Ideil.Term.listWidth label.toList) (edge - min edge x))
+    match act with
+    | some (x, w) =>
+      if x > r.x then out := out.push (.hline r.y r.x (x - r.x) .bottom th.borderLine)
+      if x + w < r.x + r.w then out := out.push (.hline r.y (x + w) (r.x + r.w - x - w) .bottom th.borderLine)
+      if w > 0 then
+        out := out.push (.box x r.y w r.h th.borderLine th.radiusPx .top)
+        out := out.push (.hline r.y x w .top th.tabUnderline)
+    | none => out := out.push (.hline r.y r.x r.w .bottom th.borderLine)
+  return out
 
 /-- WP3-U1: the GUI's decorations for `l` (the terminal gets none): the sidebar's and the
 infoview's border lines, the tab bar's bottom line split around the active tab, which is lifted
@@ -1020,22 +1070,17 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
   if !l.infoview.isEmpty then
     let (c, t) := line .infoBorder
     out := out.push (.vline l.infoview.x l.infoview.y l.infoview.h .left c t)
-  let r := l.tabBar
-  if !r.isEmpty then
-    let (_, more, items) := s.tabBarItems r.w
-    -- F-1 (QA6-119): the `›` marker's cell is outside the active tab's box
-    let edge := r.x + r.w - (if more then 1 else 0)
-    let act := (items.find? (·.1 == s.active)).map fun (_, dx, label) =>
-      let x := r.x + dx
-      (x, min (Ideil.Term.listWidth label.toList) (edge - min edge x))
-    match act with
-    | some (x, w) =>
-      if x > r.x then out := out.push (.hline r.y r.x (x - r.x) .bottom th.borderLine)
-      if x + w < r.x + r.w then out := out.push (.hline r.y (x + w) (r.x + r.w - x - w) .bottom th.borderLine)
-      if w > 0 then
-        out := out.push (.box x r.y w r.h th.borderLine th.radiusPx .top)
-        out := out.push (.hline r.y x w .top th.tabUnderline)
-    | none => out := out.push (.hline r.y r.x r.w .bottom th.borderLine)
+  out := out ++ tabDecos s l.tabBar
+  -- round 4 C4: the other group's tab bar, the border between the groups (thick accent while
+  -- dragged), a dragged tab's drop target (a thick accent line on that tab bar)
+  if !l.splitBorder.isEmpty then
+    let s2 := s.inactiveLook
+    out := out ++ tabDecos s2 (layout s2).tabBar
+    let (c, t) := line .splitBorder
+    out := out.push (.vline l.splitBorder.x l.splitBorder.y l.splitBorder.h .left c t)
+  if s.splitDropHover then
+    let r := if l.tabBar2.isEmpty then l.tabBar else l.tabBar2
+    if !r.isEmpty then out := out.push (.hline r.y r.x r.w .bottom th.accent.fg true)
   if !l.panel.isEmpty then
     let (c, t) := if s.drag == some .panelHeader then (th.accent.fg, true) else (th.panelEdge, false)
     out := out.push (.hline l.panel.y l.panel.x l.panel.w .top c t)
@@ -1085,6 +1130,7 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   scr := drawBreadcrumbs scr s l  -- WP3-U8
   scr := drawSidebar scr s l
   scr := drawEditor scr s l
+  scr := drawSplit scr s l  -- round 4 C4
   scr := drawInfoview scr s l
   scr := drawPanel scr s l
   let (scrF, findCursor) := drawFind scr s l
@@ -1128,6 +1174,8 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
 GUI the screen also carries `decorations` (WP3-U1). -/
 def render (s : State) (cols rows : Nat) : Screen :=
   let s := { s with cols, rows }
-  { (renderCells s cols rows).fillDefaults s.theme.editor with decos := decorations s (layout s), images := images s (layout s) }  -- U10a: light; C3
+  let l := layout s
+  { (renderCells s cols rows).fillDefaults s.theme.editor with
+    decos := decorations s l, images := images s l ++ splitImages s l }  -- U10a: light; C3; C4
 
 end Ideil.UI

@@ -29,9 +29,9 @@ def gitWant (s : State) : State := s.setGit fun g => { g with want := true }
 /-- The documents' hunks after a status: files git has a diff for are asked again (`none`), the
 others have none. -/
 def gitResetHunks (s : State) : State :=
-  { s with docs := s.docs.map fun d =>
+  s.mapAllDocs fun d =>  -- round 4 C4: both editor groups
       let m := s.git.markOf (s.absPath d.doc.path)
-      { d with gitHunks := if m.any (·.diffable) then none else some #[] } }
+      { d with gitHunks := if m.any (·.diffable) then none else some #[] }
 
 /-- The status / diff jobs this state asks for; run after every event. -/
 def gitKick (s : State) (e : Event) (cmds : Array Cmd) : State × Array Cmd := Id.run do
@@ -98,8 +98,7 @@ def gitMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   | .gitDiff id p hunks =>
     if (s.git.diffPending.map (·.1)) != some id then some (s, #[]) else
     let s := s.setGit fun g => { g with diffPending := none }
-    let docs := s.docs.map fun d => if s.absPath d.doc.path == p then { d with gitHunks := some hunks } else d
-    some ({ s with docs }, #[])
+    some (s.mapAllDocs fun d => if s.absPath d.doc.path == p then { d with gitHunks := some hunks } else d, #[])  -- round 4 C4
   | .gitDone what code out =>
     let line := firstLine out
     -- F (QA6-508): the `add` of the one-file commit answered: now the commit of that file

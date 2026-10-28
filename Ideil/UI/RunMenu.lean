@@ -208,6 +208,10 @@ def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (
   | .dismiss => (s, #[])  -- WP4-P1
   | .openFolder p => s.setWorkspace p  -- WP4-W1: the tree's Open as Workspace
   | .forgetMru k => s.forgetMruReopen k  -- round 4 W3
+  | .openToSide i | .moveTabToOther i =>  -- round 4 C4: the tab first, then the command
+    let (s1, c1) := s.switchTab i
+    let (s2, c2) := run (if a == .openToSide i then .openToSide else .moveTabToOther) s1
+    (s2, c1 ++ c2)
 
 /-- Close the context menu (nothing else changes). -/
 def closeMenu (s : State) : State :=

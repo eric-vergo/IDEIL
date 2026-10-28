@@ -86,8 +86,14 @@ def replacePlan (s : State) : Array (Nat × Array SearchHit) × Array SearchHit 
     if (s.docs[i]?.map (·.readOnly)).getD true then none else
     let (hs, _) := Search.inLines p lines st.query Find.cap
     if hs.isEmpty then none else some (i, hs)
-  let disk := st.hits.filter fun h => !docs.any (·.1 == h.path)
+  -- round 4 C4: a file open in the other editor group is replaced in its buffer (`otherPlan`)
+  let others := ((s.other?.map (·.docs)).getD #[]).map fun d => FileTree.absOf s.tree.cwd d.doc.path
+  let disk := st.hits.filter fun h => !docs.any (·.1 == h.path) && !others.contains h.path
   (bufs, disk)
+
+/-- Round 4 C4: the other editor group's buffer hits (its tab indices). -/
+def otherPlan (s : State) : Array (Nat × Array SearchHit) :=
+  if s.isSplit then s.swapped.replacePlan.1 else #[]
 
 def plural (n : Nat) (one many : String) : String := s!"{n} {if n == 1 then one else many}"
 
@@ -95,21 +101,49 @@ def plural (n : Nat) (one many : String) : String := s!"{n} {if n == 1 then one 
 def replaceConfirmText (s : State) : Except String String :=
   if s.search.running.isSome then .error "The search is still running; try again when it is done" else
   let (bufs, disk) := s.replacePlan
+  let bufs := bufs ++ s.otherPlan  -- round 4 C4
   let n := bufs.foldl (· + ·.2.size) 0 + disk.size
   let m := bufs.size + Search.fileCount disk
   if n == 0 then .error s!"No matches for {s.search.query} to replace" else
   -- F-3 (QA6-310 note): the confirmation names the query and the replacement
   .ok s!"Replace \"{s.search.query}\" → \"{s.search.replacement}\": {plural n "match" "matches"} in {plural m "file" "files"}? (Enter confirms, Esc cancels)"
 
-/-- Replace in the open documents (one undo step each) and send the rest to the shell. -/
-def doReplace (s : State) : State × Array Cmd := Id.run do
-  let r := s.search.replacement
-  let (bufs, disk) := s.replacePlan
+/-- The buffer part of a replace: tabs `bufs` of the focused group (one undo step each). -/
+def replaceInBufs (s : State) (bufs : Array (Nat × Array SearchHit)) (r : String) :
+    State × Array Cmd × Nat × Nat := Id.run do
   let active := s.active
   let mut s := s
   let mut cmds : Array Cmd := #[]
   let mut nb := 0
   let mut fb := 0
+  for (i, hs) in bufs do
+    s := { s with active := i }
+    s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
+    let (s', cs) := s.edit (fun b =>
+      let (lines, _) := Search.replaceHits b.lines hs r
+      let b' := { b with lines }
+      b'.setCursor (b'.clamp b.cur)) .other
+    let (_, k) := Search.replaceHits s.buf.lines hs r
+    s := s'.modifyDoc fun d => { d with undo := d.undo.breakGroup }
+    if i == active then cmds := cmds ++ cs
+    nb := nb + k
+    fb := fb + 1
+  return ({ s with active }, cmds, nb, fb)
+
+/-- Replace in the open documents (one undo step each) and send the rest to the shell. -/
+def doReplace (s : State) : State × Array Cmd := Id.run do
+  let r := s.search.replacement
+  let (bufs, disk) := s.replacePlan
+  -- round 4 C4: the other editor group's open files first, in their buffers
+  let other := s.otherPlan
+  let (s, nb0, fb0) := if other.isEmpty then (s, 0, 0) else
+    let (s2, _, n, f) := s.swapped.replaceInBufs other r
+    (s2.swapped, n, f)
+  let active := s.active
+  let mut s := s
+  let mut cmds : Array Cmd := #[]
+  let mut nb := nb0
+  let mut fb := fb0
   for (i, hs) in bufs do
     s := { s with active := i }
     s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }

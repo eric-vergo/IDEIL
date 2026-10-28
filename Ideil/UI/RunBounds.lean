@@ -32,7 +32,8 @@ def uiConfig (s : State) : UIConfig :=
     sidebarWidth := s.prefs.sidebarWidth, infoWidth := s.prefs.infoWidth,
     panelRows := s.prefs.panelRows, sidebar := some s.prefs.sidebar,
     -- F-4 (QA6-408): an infoview that opened by itself keeps the saved choice
-    infoview := if s.infoAuto && s.prefs.infoview then s.configSaved.infoview else some s.prefs.infoview }
+    infoview := if s.infoAuto && s.prefs.infoview then s.configSaved.infoview else some s.prefs.infoview,
+    splitWidth := s.prefs.splitWidth }  -- round 4 C4
 
 /-- Start from a config read at launch (`none`: `IDEIL_CONFIG=off`, nothing is saved;
 `some none`: no file yet). -/
@@ -47,7 +48,8 @@ def withConfig (s : State) (cfg? : Option (Option UIConfig)) : State :=
     let s := { s with prefs := { s.prefs with
       sidebarWidth := max Layout.minSidebarWidth c.sidebarWidth,
       infoWidth := max Layout.minInfoWidth c.infoWidth, panelRows := c.panelRows,
-      sidebar := c.sidebar.getD s.prefs.sidebar, infoview := c.infoview.getD s.prefs.infoview } }
+      sidebar := c.sidebar.getD s.prefs.sidebar, infoview := c.infoview.getD s.prefs.infoview,
+      splitWidth := c.splitWidth } }  -- round 4 C4
     { s with configOn := true, configSaved := raw }
 
 /-- `(commandBar, commandBarMinCols)` for `IDEIL_COMMAND_BAR` (`on`/`off` override),

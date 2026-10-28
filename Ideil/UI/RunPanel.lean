@@ -37,10 +37,11 @@ def setCursorAt (s : State) (p : Pos) : State :=
 /-- Go to a place: its tab when open, else the shell opens the file there. -/
 def jumpToLoc (s : State) (l : NavLoc) : State × Array Cmd :=
   let s := { s with centerJump := true }  -- F1b (QA5-08): back / forward centre too
+  let (s, c0) := s.toGroupWith (·.doc.path == l.path)  -- round 4 C4: in the group that has it
   match s.docs.findIdx? (·.doc.path == l.path) with
   | some j =>
     let (s', cs) := s.switchTab j (record := false)  -- the caller recorded (or is back / forward)
-    ({ (s'.setCursorAt l.pos) with focus := .editor }, cs)
+    ({ (s'.setCursorAt l.pos) with focus := .editor }, c0 ++ cs)
   | none => ({ s with focus := .editor }, #[.openFile l.path false (some l.pos)])
 
 def navBack (s : State) : State × Array Cmd :=
@@ -297,7 +298,7 @@ def searchJump (s : State) (i : Nat) : State × Array Cmd :=
   | none => (s, #[])
   | some h =>
     let s := { s with panel := s.panel.select i s.panel.search.hits.size s.panelBody }
-    let path := ((s.docs.find? fun d => FileTree.absOf s.tree.cwd d.doc.path == h.path).map (·.doc.path)).getD h.path
+    let path := ((s.allDocs.find? fun d => FileTree.absOf s.tree.cwd d.doc.path == h.path).map (·.doc.path)).getD h.path
     let (s', cs) := s.pushNav.jumpToLoc ⟨path, h.pos⟩
     ({ s' with message := (Search.row s.panel.search.root h).1 }, cs)
 
@@ -310,7 +311,7 @@ def auditJump (s : State) (i : Nat) : State × Array Cmd :=
     match r.pos with
     | none => ({ s with message := r.text }, #[])
     | some pos =>
-      let path := ((s.docs.find? fun d => FileTree.absOf s.tree.cwd d.doc.path == r.path).map (·.doc.path)).getD r.path
+      let path := ((s.allDocs.find? fun d => FileTree.absOf s.tree.cwd d.doc.path == r.path).map (·.doc.path)).getD r.path
       s.pushNav.jumpToLoc ⟨path, pos⟩
 
 /-- Enter on the selected row of the active list tab. -/

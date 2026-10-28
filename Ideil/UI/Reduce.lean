@@ -26,7 +26,7 @@ def State.shellKey (s : State) (l : String) : String :=
 /-- F-A (QA6-A14): the quit confirmation names the unsaved files (two, then a count) and offers
 Save All (`Ctrl-S` while it is shown). -/
 def State.quitPromptFor (s : State) : String :=
-  let names := (s.docs.filter fun d => d.doc.dirty && !d.readOnly).map (·.tabName)
+  let names := (s.allDocs.filter fun d => d.doc.dirty && !d.readOnly).map (·.tabName)  -- round 4 C4
   let shown := ", ".intercalate (names.toList.take 2)
   let more := if names.size > 2 then s!" (+{names.size - 2})" else ""
   -- F-1 (QA6-121): a command running in the terminal panel is named too (quitting ends it)
@@ -146,11 +146,15 @@ def openDoc (s : State) (d : EditorDoc) : State :=
   -- F1b (QA4-01): a file that is not UTF-8 text (an image, an `.olean`) gets no tab
   if isBinaryLoad d.doc then { s with message := binaryMessage d.doc } else
   let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
+  -- round 4 C4: a file open in the other group focuses that group (never open twice)
+  let s := (s.toGroupWith (·.doc.path == d.doc.path)).1
   match s.docs.findIdx? (·.doc.path == d.doc.path) with
   | some i => { s with active := i, focus := .editor }
   | none =>
     -- WP4-W1: the active Welcome tab gives its place to the document opened from it
-    if s.cur.kind == .welcome then { s with docs := s.docs.set! s.active d, focus := .editor } else
+    -- round 4 C4: so does a split group's only, blank tab
+    if s.cur.kind == .welcome || (s.isSplit && s.docs.size == 1 && s.cur.isBlank) then
+      { s with docs := s.docs.set! s.active d, focus := .editor } else
     { s with docs := s.docs.push d, active := s.docs.size, focus := .editor }
 
 def closePrompt (name : String) (key : String := "Ctrl-W") : String :=
@@ -159,6 +163,8 @@ def closePrompt (name : String) (key : String := "Ctrl-W") : String :=
 /-- Close tab `i` without asking. The last tab is replaced by an empty untitled document. -/
 def closeTabNow (s : State) (i : Nat) : State × Array Cmd :=
   if i ≥ s.docs.size then (s, #[]) else
+  -- round 4 C4: the last tab of a group closes the group (the other one is the only one left)
+  if s.docs.size == 1 && s.isSplit then ({ s.dropFocusedGroup with mode := .normal }, #[.docSwitched]) else
   let docs := s.docs.extract 0 i ++ s.docs.extract (i + 1) s.docs.size
   let (docs, active) :=
     if docs.isEmpty then (#[({} : EditorDoc)], 0)
@@ -214,6 +220,7 @@ def jumpToBuildEntry (s : State) (i : Nat) : State × Array Cmd :=
       else ({ s with message := s!"{msg} (not the open file)" }, #[])
     else
       -- WP2-C: an open tab is switched to; another file is opened in a new tab
+      let s := (s.toGroupWith (·.doc.path.toString == e.file)).1  -- round 4 C4 (the switch tells the engine)
       match s.docs.findIdx? (·.doc.path.toString == e.file) with
       | some j =>
         let (s', cs) := s.switchTab j
@@ -241,11 +248,16 @@ def visiblePanes (s : State) : Array Focus :=
 
 /-- F6 (`forward`) / Shift-F6. -/
 def cycleFocus (s : State) (forward : Bool) : State :=
-  let ps := s.visiblePanes
+  -- round 4 C4: with a visible split both groups are stops (left, right), the group as the
+  -- second component; the callers emit `.docSwitched` when the group changed
+  let ed : Array (Focus × Nat) := if s.isSplit && !(layout s).splitBorder.isEmpty
+    then #[(.editor, 0), (.editor, 1)] else #[(.editor, s.activeGroup)]
+  let ps := ed ++ (s.visiblePanes.filter (· != .editor)).map ((·, s.activeGroup))
   let n := ps.size
-  let i := (ps.findIdx? (· == s.focus)).getD 0
+  let i := (ps.findIdx? (fun (f, g) => f == s.focus && (f != .editor || g == s.activeGroup))).getD 0
   let j := if forward then (i + 1) % n else (i + n - 1) % n
-  { s with focus := ps.getD j .editor }
+  let (f, g) := ps.getD j (.editor, s.activeGroup)
+  if f == .editor && g != s.activeGroup then (s.focusGroup g).1 else { s with focus := f }
 
 /-- A focused pane that got hidden (F9, Esc on the panel, a resize) gives the focus back. -/
 def normalizeFocus (s : State) : State :=
@@ -507,7 +519,7 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
     | some .select =>
       let a := s.anchor.getD s.buf.cur
       (((s.placeCursor (max m.col l.text.x) m.row).setAnchor (some a)).ensureVisible, #[])
-    | none => (s, #[])
+    | _ => (s, #[])  -- round 4 C4: `splitBorder` / `tab` are `RunSplit.splitMouse`'s
   | .wheelUp | .wheelDown =>
     let d : Int := if m.kind == .wheelUp then -(Int.ofNat wheelLines) else Int.ofNat wheelLines
     let pane? : Option Focus := match region with
