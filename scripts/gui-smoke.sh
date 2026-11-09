@@ -86,5 +86,18 @@ r16="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w16/proj" GUI_DRIVE_TIMEOUT="${GUI_
 if pgrep -f "$tag16" >/dev/null; then pkill -f "$tag16"; echo "gui-smoke: FAIL (blueprint_reader_mouse: a fake process outlived the app)"; exit 1; fi
 grep -q "Test Blueprint" "$w16/proj/_out/site/html-multi/index.html" || { echo "gui-smoke: FAIL (blueprint_reader_mouse: the rebuild replaced the fixture site)"; exit 1; }
 rm -rf "$w16"
+# round 4 B5: the work queue by mouse (the fake toolchain with the fixture site: Blueprint ▸ Work Queue lists the
+# incomplete node, a click on its row jumps to A.lean, [Refresh] re-reads) and the sorry tracker by mouse (two files
+# with three sorry, engine off: Blueprint ▸ Sorry Tracker, a click on the third row jumps into B.lean, [Refresh], the
+# status item `? 3 sorries`)
+w17="$(mktemp -d /tmp/ideil-b5-wq.XXXXXX)"; bash tests/fixtures/blueprint/mkproj.sh "$w17" >/dev/null; rm -f "$w17/proj/.slow"; cp -R tests/fixtures/blueprint/_out "$w17/proj/_out"; tag17="ideil-b1-$(basename "$w17")"
+r17="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w17/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$w17/elan IDEIL_OPEN_URL=$w17/open.sh IDEIL_B1_TAG=$tag17" bash scripts/gui-drive.sh tests/gui/work_queue_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$r17" | grep -q "^shot missing" && res="$res"$'\n'"$r17" || { echo "$r17"; echo "gui-smoke: FAIL (tests/gui/work_queue_mouse.txt)"; pkill -f "$tag17" 2>/dev/null; exit 1; }
+if pgrep -f "$tag17" >/dev/null; then pkill -f "$tag17"; echo "gui-smoke: FAIL (work_queue_mouse: a fake process outlived the app)"; exit 1; fi
+rm -rf "$w17"
+w18="$(mktemp -d /tmp/ideil-b5-sorry.XXXXXX)"; mkdir -p "$w18/src" "$w18/proj"  # the sources outside the scanned work dir
+printf 'theorem a1 : True := by\n  sorry\n-- sorry in a comment\ndef a2 : Nat := sorry\n' >"$w18/src/A.lean"
+printf '/- sorry in a block -/\ntheorem b1 : 1 = 1 := sorry\n' >"$w18/src/B.lean"
+r18="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w18/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off" bash scripts/gui-drive.sh tests/gui/sorry_tracker_mouse.txt "$w18/src/A.lean" "$w18/src/B.lean")" && ! echo "$r18" | grep -q "^shot missing" && res="$res"$'\n'"$r18" || { echo "$r18"; echo "gui-smoke: FAIL (tests/gui/sorry_tracker_mouse.txt)"; exit 1; }
+rm -rf "$w18"
 echo "gui-smoke: PASS (exit 0; window shots $(echo "$res" | sed -n 's/^shot: //p' | tr '\n' ' '))"
 exit 0

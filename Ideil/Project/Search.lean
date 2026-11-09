@@ -2,6 +2,7 @@ import Ideil.Rt.IO
 import Ideil.Core.Document
 import Ideil.Project.Tree
 import Ideil.UI.Search
+import Ideil.UI.Sorries  -- round 4 B5
 
 /-!
 # Project-wide search and replace: the file system side (WP3-U5)
@@ -167,5 +168,28 @@ def findDecl (root : System.FilePath) (name : String) (maxBytes : Nat := 2_000_0
       -- `_root_.X` and partial matches on the last component are the weak fallback
       if weak.isNone && (d == last || d.endsWith ("." ++ last)) then weak := some (p, i)
   return weak
+
+end Ideil.Project.Search
+
+namespace Ideil.Project.Search
+
+/-! ## Round 4 B5: every `sorry` of the workspace (the panel's Sorries tab) -/
+
+open Ideil.UI in
+/-- The `sorry` hits of the `.lean` files under `root` (`Tree.walk`: `.lake`, `.git`, hidden
+files skipped), scanned with `Sorries.scanLines` (comments and strings skipped); each hit carries
+its enclosing declaration's name. Sorted by path; at most `cap` hits. -/
+def sorryHits (root : System.FilePath) (cap : Nat := 5000) (maxBytes : Nat := 2_000_000) : IO (Array SorryHit) := do
+  let files ← Ideil.Project.Tree.walk root
+  let files := files.qsort (· < ·)
+  let mut out : Array SorryHit := #[]
+  for rel in files do
+    unless rel.endsWith ".lean" do continue
+    if out.size ≥ cap then break
+    let p := root / rel
+    let some lines ← textLines? p maxBytes | continue
+    for (l, c) in Sorries.scanLines lines do
+      out := out.push { path := p, line := l, col := c, text := lines.getD l "", decl := Sorries.declBefore lines l }
+  return out
 
 end Ideil.Project.Search

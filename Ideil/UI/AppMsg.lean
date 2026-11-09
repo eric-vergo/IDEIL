@@ -101,6 +101,11 @@ inductive AppMsg where
   /-- Round 4 B2: `AppJob.findDecl`: where declaration `name` is (`(path, 0-based line)`). -/
   | declFound (name : String) (loc? : Option (System.FilePath × Nat))
   -- B2 end
+  -- B5 begin
+  /-- Round 4 B5: `AppJob.scanSorries root`: every `sorry` on disk under `root` (an answer for
+  another root is stale and dropped). -/
+  | sorriesScanned (root : System.FilePath) (hits : Array SorryHit)
+  -- B5 end
 
 deriving Repr, BEq, Inhabited
 

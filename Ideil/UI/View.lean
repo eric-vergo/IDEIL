@@ -136,6 +136,9 @@ where
     let base := if !gitPart.isEmpty && name == s.doc.displayName && eng == engFull &&
         right == s!"| {eng} | {s.kernelLabel} | {checkShown s}" && base.length + gitPart.length ≤ s.cols
       then base ++ gitPart else base
+    -- round 4 B5: ` | ? N sorries` after the git part when it fits (dropped before git)
+    let soPart := let t := Chrome.sorryItem s.sorries; if t.isEmpty || s.prefs.chrome.statusItems then "" else " | " ++ t
+    let base := if !soPart.isEmpty && base.length + soPart.length ≤ s.cols then base ++ soPart else base
     -- round 4 C1: ` | Markdown` for a non-Lean tab when it fits (dropped first)
     let langPart := statusLangPart s
     let base := if !langPart.isEmpty && base.length + langPart.length ≤ s.cols then base ++ langPart else base

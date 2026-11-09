@@ -66,6 +66,8 @@ inductive StatusHit | gotoLine | problems | gitRefresh
   | lang
   /-- Round 4 B1: the blueprint item (`▤ blueprint [:port]`, or the plain bar's `| blueprint`). -/
   | blueprint
+  /-- Round 4 B5: the sorry tracker's item (`? N sorries`, or the plain bar's `| ? N sorries`). -/
+  | sorries
 deriving Repr, BEq, Inhabited
 
 /-- Last codepoint index of `pat` in `t`. -/
@@ -99,6 +101,15 @@ def blueprintItemCols (s : State) : Option (Nat × Nat) :=
   if item.trimAscii.isEmpty then none else
   (findSubLast t item).map fun i => if s.prefs.chrome.statusItems then (i, item.length) else (i + 3, item.length - 3)
 
+/-- Round 4 B5: the cells (first codepoint index, width) of the sorry item in the status text
+shown (both chrome modes; `none` when the bar has none). -/
+def sorryItemCols (s : State) : Option (Nat × Nat) :=
+  let t := statusText s
+  let item := Chrome.sorryItem s.sorries
+  if item.isEmpty then none else
+  let pat := if s.prefs.chrome.statusItems then item else " | " ++ item
+  (findSubLast t pat).map fun i => if s.prefs.chrome.statusItems then (i, item.length) else (i + 3, item.length)
+
 /-- The status item under column `col` (`prefs.chrome.statusItems`; the language and blueprint
 items in both modes). -/
 def statusHit (s : State) (col : Nat) : Option StatusHit := Id.run do
@@ -109,6 +120,9 @@ def statusHit (s : State) (col : Nat) : Option StatusHit := Id.run do
   -- round 4 B1: `▤ blueprint` (chrome) / `| blueprint` (plain): the item, both modes
   if let some (i, w) := RunChrome.blueprintItemCols s then
     if i ≤ col && col < i + w then return some .blueprint
+  -- round 4 B5: `? N sorries` (chrome) / `| ? N sorries` (plain): the item, both modes
+  if let some (i, w) := RunChrome.sorryItemCols s then
+    if i ≤ col && col < i + w then return some .sorries
   if !s.prefs.chrome.statusItems then return none
   let within (pat : String) (len : Nat) : Bool :=
     (findSub t pat).any fun i => i ≤ col && col < i + len
@@ -184,6 +198,7 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
     | some .gitRefresh => some (run .gitRefresh s)
     | some .lang => some (run .changeLanguage s)  -- round 4 C1
     | some .blueprint => some (run .blueprintOpen s)  -- round 4 B1
+    | some .sorries => some (run .sorryTracker s)  -- round 4 B5
     | none => none
   | some .infoview =>
     if !c.infoButtons then none else

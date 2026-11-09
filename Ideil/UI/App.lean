@@ -592,6 +592,12 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
       let text? ← try pure (some (← Ideil.Rt.IO.readFile p)) catch _ => pure none
       return Event.app (.fileRead p text?)
     sh := { sh with jobs := sh.jobs.push t }
+  -- round 4 B5: the sorry scan (a job thread; `.lake` skipped by `Tree.walk`)
+  | .io (.scanSorries root) =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let hits ← try Ideil.Project.Search.sorryHits root catch _ => pure #[]
+      return Event.app (.sorriesScanned root hits)
+    sh := { sh with jobs := sh.jobs.push t }
   -- round 4 B2: the blueprint reader's site, a `Lean:` link's declaration
   | .io (.readBlueprint root outDir) =>
     let t ← IO.asTask (prio := .dedicated) do

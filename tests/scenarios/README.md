@@ -143,3 +143,11 @@ Blueprint reader (round 4 B2): `88_blueprint_reader` (160x40, embedded engine, t
 site (`AppJob.readBlueprint`) into the `Blueprint` tab: the contents page, Enter on `▸ Chapter A`, the cards
 with `│` edges and `▸ Proof` folded, Left / Right fold and unfold, Ctrl-F to `Test.thm_a` then Enter jumps to
 `Ln 3` of `A.lean`, Esc closes the reader. The fake `lake exe vbp build` keeps a site that is already there.
+
+Work queue and sorry tracker (round 4 B5): `89_sorry_tracker` (140x40, no engine; `$TMP/proj` with three
+files and four real `sorry`, plus one in a line comment, one in a block comment and one in a string):
+`Lean: Sorry Tracker` shows `[Sorries (4)]` with the `[Refresh]` row and `? <file>:<line>:<col>  <decl>` rows,
+the plain bar gets `| ? 4 sorries` once the scan answered, Down Down Enter jumps to `B.lean` Ln 2 Col 23, typing
+`trivial -- ` before the sorry and Ctrl-S recounts to `(3)`. `90_work_queue` (160x40, embedded engine, the fake
+toolchain with the fixture `_out`): `Blueprint: Work Queue` reads the manifest into `[Work Queue (1)]` (no
+reader tab) with the row `? proof lemma lem_b — Lemma 1.2`; Enter jumps to `A.lean` Ln 6.

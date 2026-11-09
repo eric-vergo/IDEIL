@@ -1,0 +1,25 @@
+# Round 4 B5 mouse-only proof (scripts/gui-smoke.sh r18): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
+# IDEIL_ENGINE=off) on two files with three `sorry` (A.lean: a `by sorry` and a term sorry, plus one in a
+# comment; B.lean: one, plus one in a block comment), copied into the work directory, which is the tree root.
+# Blueprint ▸ Sorry Tracker shows the panel's `[Sorries (3)]` tab with the `[Refresh]` row and the rows
+# `? A.lean:2:3  a1`, `? A.lean:4:17  a2`, `? B.lean:2:23  b1`; a click on the third row jumps to B.lean's
+# sorry (Ln 2, Col 23); a click on `[Refresh]` scans again; a click on the status item `? 3 sorries` opens
+# the tracker (focus in the panel). Mouse-only: wait/move/mouse/menu/resize/shot/quit steps; the cells are
+# pinned by LeanTests/B5Sorries.lean (`ScriptCells`: `soRefresh`, `soRow2`, `soStatus`).
+resize 140 40
+wait 2000
+menu Blueprint Sorry Tracker
+wait 1500
+shot sorry_tracker_open.png
+mouse press 32 32
+mouse release 32 32
+wait 800
+shot sorry_tracker_jumped.png
+mouse press 31 29
+mouse release 31 29
+wait 1000
+mouse press 19 39
+mouse release 19 39
+wait 500
+shot sorry_tracker_status.png
+quit
