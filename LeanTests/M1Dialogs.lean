@@ -297,7 +297,7 @@ def run (check : Check) : IO Unit := do
   let (u1, _) := evs up0 [mouse .press (lb.text.x + 2) (lb.text.y + 2), mouse .drag (lb.text.x + 2) (lb.text.y - min lb.text.y 1), .tick 100]
   check "M1 drag: past the top edge scrolls up" (u1.scrollLine == 49 || (lb.text.y == 0 && u1.scrollLine == 50)) s!"{u1.scrollLine} {lb.text.y}"
   -- 13. the horizontal wheel: decoders, the reducer, Shift-wheel, the script step
-  let wide : State := State.ofDoc { buf := Buffer.ofString (String.mk (List.replicate 200 'w') ++ "\nshort"), doc := { path := "/w/wide.lean" } } 80 24
+  let wide : State := State.ofDoc { buf := Buffer.ofString (String.ofList (List.replicate 200 'w') ++ "\nshort"), doc := { path := "/w/wide.lean" } } 80 24
   let lw := layout wide
   let (hw1s, _) := evs wide [mouse .wheelRight (lw.text.x + 5) lw.text.y .none]
   let (hw2s, _) := evs hw1s [mouse .wheelRight (lw.text.x + 5) lw.text.y .none, mouse .wheelLeft (lw.text.x + 5) lw.text.y .none]
