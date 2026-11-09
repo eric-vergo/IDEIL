@@ -2,6 +2,7 @@ import Ideil.UI.BuildPanel
 import Ideil.UI.Layout
 import Ideil.UI.Search
 import Ideil.UI.Diff
+import Ideil.UI.Commands
 
 /-!
 # Bottom panel with tabs (WP2-P4)
@@ -156,6 +157,42 @@ end PanelState
 
 namespace Panel
 
+/-! ## Round 4 B-common: the panel button row
+
+A tab may show a row of buttons as its first body row (`[Cancel]` on the Build tab while a run
+is in progress; B5/B6 add `[Refresh]` and `[Run] [Clear] [History]` for their tabs). The labels
+start at column 1 with two spaces between them; `buttonAt` maps a column to the button's
+command, `p4Mouse` / `RunChrome.mouse` run it on a left press and the GUI shows a hand over it.
+-/
+
+structure PanelButton where
+  label : String
+  cmd : Command
+deriving Repr, BEq, Inhabited
+
+/-- The buttons of a tab; `running`: the Build tab's run is in progress. -/
+def buttons (t : PanelTab) (running : Bool := false) : Array PanelButton :=
+  match t with
+  | .build => if running then #[{ label := "Cancel", cmd := .buildCancel }] else #[]
+  | _ => #[]
+
+/-- Body rows the button row takes (0 or 1). -/
+def buttonRows (t : PanelTab) (running : Bool := false) : Nat := min (buttons t running).size 1
+
+/-- The button row's text and each button's `(first column, width)`. -/
+def buttonCells (t : PanelTab) (running : Bool := false) : String × Array (Nat × Nat × Command) := Id.run do
+  let mut text := " "
+  let mut cells := #[]
+  for b in buttons t running do
+    let label := s!"[{b.label}]"
+    cells := cells.push (text.length, label.length, b.cmd)
+    text := text ++ label ++ "  "
+  return (text, cells)
+
+/-- The button under column `col` (relative to the panel's x) of the button row. -/
+def buttonAt (t : PanelTab) (running : Bool) (col : Nat) : Option Command :=
+  ((buttonCells t running).2.find? fun (a, w, _) => a ≤ col && col < a + w).map (·.2.2)
+
 /-- WP3-U5: the Search tab's body: `Searching…`, a placeholder, or the hit rows with the match
 in the find bar's match colour. -/
 def drawSearch (scr : Screen) (p : PanelState) (rc : Rect) (th : Theme) : Screen := Id.run do
@@ -205,8 +242,13 @@ def drawSearch (scr : Screen) (p : PanelState) (rc : Rect) (th : Theme) : Screen
 def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Problem) (rc : Rect)
     (th : Theme) : Screen := Id.run do
   if rc.isEmpty then return scr
+  -- round 4 B1: the button row (`[Cancel]` while a run is in progress) takes body row 0
+  let bRows := buttonRows p.tab b.data.running
   -- the Build tab's body is today's build panel (its header is replaced below)
-  let mut scr := if p.tab == .build then b.draw scr rc.x rc.y rc.w rc.h th else scr
+  let mut scr := if p.tab == .build then b.draw scr rc.x (rc.y + bRows) rc.w (rc.h - bRows) th else scr
+  if bRows > 0 && rc.h > 1 then
+    scr := scr.fill (rc.y + 1) rc.x rc.w Cell.blank
+    scr := scr.putStr (rc.y + 1) rc.x (buttonCells p.tab b.data.running).1 { th.accent with bold := true } rc.w
   let hdr := th.panelHeader
   scr := scr.fill rc.y rc.x rc.w { ch := ' ', style := hdr }
   let mut x := rc.x
@@ -216,7 +258,7 @@ def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Prob
   let tabsEnd := ((p.tabLabels b problems.size).back?.map (·.2.2.2)).getD 0
   let nErr := (b.data.entries.filter (·.isError)).size
   let keys := match p.tab with
-    | .build => if b.data.running then "(Esc hides)"
+    | .build => if b.data.running then "([Cancel] stops, Esc hides)"  -- round 4 B1
       else if nErr > 0 then "(F8 next, Esc hides)" else "(F7 rebuild, Esc hides)"
     | .problems => "(Enter jumps, Esc hides)"
     | .references => "(Enter jumps, Esc hides)"

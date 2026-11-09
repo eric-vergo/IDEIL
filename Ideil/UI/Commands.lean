@@ -70,6 +70,11 @@ inductive Command where
   | restoreSession
   /-- Round 4 B3: the GUI's web window (`RunWeb`): a URL prompt that opens it, close it. -/
   | openUrlInWebView | closeWebView
+  /-- Round 4 B1: the Verso blueprint (`RunBlueprint`): build, build and serve, stop the server,
+  open (the reader tab, B2), open the served site in the web window (B3) or the browser; cancel
+  the running build. -/
+  | blueprintBuild | blueprintServe | blueprintStop | blueprintOpen | blueprintOpenWeb
+  | blueprintOpenBrowser | buildCancel
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -105,13 +110,15 @@ def all : Array Command := #[
   mdPreview, mdPreviewSide,  -- round 4 C2
   splitEditor, joinEditors, focusGroup1, focusGroup2, focusOtherGroup, moveTabToOther, openToSide,  -- round 4 C4
   restoreSession,  -- round 4 W2
-  openUrlInWebView, closeWebView]  -- round 4 B3
+  openUrlInWebView, closeWebView,  -- round 4 B3
+  blueprintBuild, blueprintServe, blueprintStop, blueprintOpen, blueprintOpenWeb, blueprintOpenBrowser, buildCancel]  -- round 4 B1
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
 def guiOnly : Command → Bool
   | zoomIn | zoomOut | zoomReset => true
   | openUrlInWebView | closeWebView => true  -- round 4 B3
+  | blueprintOpenWeb => true  -- round 4 B1
   | _ => false
 
 /-- WP4-W1: commands the palette never lists (internal steps of a prompt). -/
@@ -230,6 +237,13 @@ def title : Command → String
   | restoreSession => "View: Reopen Session Tabs"  -- round 4 W2
   | openUrlInWebView => "View: Open URL in Web View…"  -- round 4 B3
   | closeWebView => "View: Close Web View"
+  | blueprintBuild => "Blueprint: Build"  -- round 4 B1
+  | blueprintServe => "Blueprint: Build and Serve"
+  | blueprintStop => "Blueprint: Stop Server"
+  | blueprintOpen => "Blueprint: Open"
+  | blueprintOpenWeb => "Blueprint: Open in Web View"
+  | blueprintOpenBrowser => "Blueprint: Open in Browser"
+  | buildCancel => "Build: Cancel"
 
 
 /-- Round 4 W3: the command's stable name for `~/.config/ideil/commands`: its constructor name

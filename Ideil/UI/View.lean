@@ -137,6 +137,9 @@ where
     -- round 4 C1: ` | Markdown` for a non-Lean tab when it fits (dropped first)
     let langPart := statusLangPart s
     let base := if !langPart.isEmpty && base.length + langPart.length ≤ s.cols then base ++ langPart else base
+    -- round 4 B1: ` | blueprint [:port]` when the workspace has one and it fits (dropped before git)
+    let bpPart := let b := Chrome.blueprintPlain s.blueprint; if b.isEmpty || s.prefs.chrome.statusItems then "" else " | " ++ b
+    let base := if !bpPart.isEmpty && base.length + bpPart.length ≤ s.cols then base ++ bpPart else base
     let help := " | F1 help"
     if base.length + help.length ≤ s.cols then base ++ help else base
 
@@ -170,7 +173,7 @@ def statusChrome (s : State) : String := Id.run do
             "IDEIL  " ++ left ++ "  " ++ (core.drop "IDEIL  ".length).toString ++ right
           else core ++ right
         if s1.engineLabel == s0.engineLabel then best := t
-        if t.length ≤ s.cols && (t.splitOn s.doc.displayName).length > 1 &&
+        if Ideil.Term.listWidth t.toList ≤ s.cols && (t.splitOn s.doc.displayName).length > 1 &&
             (!needFix || (t.splitOn fixes).length > 1) then
           best := t
           found := true
@@ -178,7 +181,7 @@ def statusChrome (s : State) : String := Id.run do
       if found then break
     if found then break
   let help := " | F1 help"
-  if best.length + help.length ≤ s.cols then return best ++ help
+  if Ideil.Term.listWidth best.toList + help.length ≤ s.cols then return best ++ help
   return best
 
 /-- Status bar: `statusPlain`, or with `prefs.chrome.statusItems` `statusChrome`. -/
@@ -192,7 +195,7 @@ where
   first, then whole items from the right (cut at the last ` | ` or two-space separator that
   fits), never a label in the middle. -/
   fitStatus (t : String) (cols : Nat) : String := Id.run do
-    if t.length ≤ cols then return t
+    if Ideil.Term.listWidth t.toList ≤ cols then return t  -- round 4 B1: cells (`▤` is wide)
     let t := match t.splitOn " (pid " with
       | a :: b :: rest =>
         let tail := " (pid ".intercalate (b :: rest)
@@ -201,7 +204,7 @@ where
             ((afterPid.drop 5).dropWhile (fun c => c != ' ')).toString else afterPid
         a ++ afterRss
       | _ => t
-    if t.length ≤ cols then return t
+    if Ideil.Term.listWidth t.toList ≤ cols then return t
     let cs := t.toList.toArray
     let mut cut := 0
     for i in [0:min cols cs.size] do

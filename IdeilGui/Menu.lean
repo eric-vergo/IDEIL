@@ -57,7 +57,7 @@ def menus : Array (String × Array MenuEntry) := #[
     c "Replace in Files…" .replaceInFiles, sep,
     c "Toggle Line Comment" .toggleComment, c "Quick Fix…" .quickFix]),  -- E3
   ("View", #[c "Toggle Sidebar" .toggleSidebar, c "Toggle Infoview" .toggleInfoview,
-    c "Problems" .problems, c "Build Project" .build, sep,
+    c "Problems" .problems, c "Build Project" .build, c "Cancel Build" .buildCancel, sep,  -- round 4 B1: Cancel Build
     c "Command Palette…" .palette, c "Key Reference" .help, sep,
     c "Zoom In" .zoomIn, c "Zoom Out" .zoomOut, c "Reset Zoom" .zoomReset, sep,
     c "Color Theme Editor" .openThemeEditor,  -- WP3-U10b
@@ -74,6 +74,9 @@ def menus : Array (String × Array MenuEntry) := #[
     c "Next Problem" .nextDiag, c "Previous Problem" .prevDiag, sep,
     c "Next Tab" .nextTab, c "Previous Tab" .prevTab, sep,
     c "Git: Diff with HEAD" .gitDiffHead]),  -- WP3-U7
+  -- round 4 B1 (B-common): the Blueprint menu; B5/B6 append Work Queue, Sorry Tracker, Scratchpad
+  ("Blueprint", #[c "Build" .blueprintBuild, c "Build and Serve" .blueprintServe, c "Stop Server" .blueprintStop, sep,
+    c "Open" .blueprintOpen, c "Open in Web View" .blueprintOpenWeb, c "Open in Browser" .blueprintOpenBrowser]),
   ("Window", #[nat "Minimize" "performMiniaturize:" "Cmd-M", nat "Zoom" "performZoom:", sep,
     nat "Bring All to Front" "arrangeInFront:"])]
 

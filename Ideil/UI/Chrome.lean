@@ -205,11 +205,28 @@ def problemCounts (s : State) : Nat × Nat :=
     | .warning => (e, w + 1)
     | .info => (e, w)
 
-/-- The left items: `⑂ main  ⊗ 2 ⚠ 0` (the branch when git knows it). -/
+/-- Round 4 B1: the blueprint item of the chrome bar: `▤ blueprint`, `▤ blueprint :8123` while
+served; empty when the workspace has none. -/
+def blueprintItem (b : BlueprintState) : String :=
+  if !b.detected && !b.serving then "" else
+  match b.port? with
+  | some p => s!"▤ blueprint :{p}"
+  | none => if b.serving then "▤ blueprint :…" else if b.building then "▤ blueprint ⟳" else "▤ blueprint"
+
+/-- Round 4 B1: the plain (terminal) bar's item: `blueprint` / `blueprint :8123`; empty when none. -/
+def blueprintPlain (b : BlueprintState) : String :=
+  if !b.detected && !b.serving then "" else
+  match b.port? with
+  | some p => s!"blueprint :{p}"
+  | none => if b.serving then "blueprint :…" else if b.building then "blueprint ⟳" else "blueprint"
+
+/-- The left items: `⑂ main  ⊗ 2 ⚠ 0` (the branch when git knows it); round 4 B1: then
+`▤ blueprint [:port]` when the workspace has a blueprint. -/
 def statusLeft (s : State) : String :=
   let (e, w) := problemCounts s
   let br := if s.git.branch.isEmpty then "" else s!"⑂ {s.git.branch}  "
-  s!"{br}⊗ {e} ⚠ {w}"
+  let bp := blueprintItem s.blueprint
+  s!"{br}⊗ {e} ⚠ {w}" ++ (if bp.isEmpty then "" else "  " ++ bp)
 
 /-- The right items in drop order (the first is dropped first): `Spaces: 2`, `UTF-8`, the line
 ending, `{} <language>` (round 4 C1: `{} Lean 4`, `{} Markdown`, …). -/

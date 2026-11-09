@@ -254,8 +254,8 @@ def diagNav (s : State) (fwd : Bool) : State × Array Cmd :=
 
 /-! ## Bottom panel -/
 
-/-- Body rows of the panel. -/
-def panelBody (s : State) : Nat := (layout s).panel.h - 1
+/-- Body rows of the panel (round 4 B1: minus the button row). -/
+def panelBody (s : State) : Nat := (layout s).panel.h - 1 - Panel.buttonRows s.panel.tab s.build.data.running
 
 /-- Rows of the active list tab. -/
 def panelListSize (s : State) : Nat :=

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Round 4 B1: a fake Lake project with a blueprint and a fake elan toolchain for the B1 tests.
+# Usage: bash tests/fixtures/blueprint/mkproj.sh <dir>
+#   <dir>/proj: lakefile.toml, lean-toolchain (v4.35.0), BlueprintMain.lean, blueprint/, A.lean, `.slow`
+#               (the first `vbp build` sleeps until cancelled; see fake-lake.sh)
+#   <dir>/elan/toolchains/leanprover--lean4---v4.35.0/bin/{lean,lake}: `lake` is fake-lake.sh
+#   <dir>/open.sh: an `IDEIL_OPEN_URL` opener appending its argument to <dir>/opened.txt
+# Run the app with ELAN_HOME=<dir>/elan IDEIL_OPEN_URL=<dir>/open.sh (IDEIL_B1_TAG tags the fake server).
+set -eu
+here="$(cd "$(dirname "$0")" && pwd)"
+dir="${1:?usage: mkproj.sh <dir>}"
+mkdir -p "$dir/proj/blueprint" "$dir/elan/toolchains/leanprover--lean4---v4.35.0/bin"
+printf 'name = "bpproj"\ndefaultTargets = ["Bpproj"]\n\n[[lean_lib]]\nname = "Bpproj"\nroots = ["A"]\n' > "$dir/proj/lakefile.toml"
+printf 'leanprover/lean4:v4.35.0\n' > "$dir/proj/lean-toolchain"
+printf 'def main : IO Unit := pure ()\n' > "$dir/proj/BlueprintMain.lean"
+printf 'def chapter := 1\n' > "$dir/proj/blueprint/Chapter.lean"
+cp "$here/A.lean" "$dir/proj/A.lean"
+: > "$dir/proj/.slow"
+cp "$here/fake-lake.sh" "$dir/elan/toolchains/leanprover--lean4---v4.35.0/bin/lake"
+printf '#!/bin/sh\nexit 1\n' > "$dir/elan/toolchains/leanprover--lean4---v4.35.0/bin/lean"
+printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$dir" > "$dir/open.sh"
+chmod +x "$dir/elan/toolchains/leanprover--lean4---v4.35.0/bin/lake" "$dir/elan/toolchains/leanprover--lean4---v4.35.0/bin/lean" "$dir/open.sh"
+echo "$dir/proj"

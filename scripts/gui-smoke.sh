@@ -49,5 +49,14 @@ if grep -q "^web [0-9]* done	file://$w11/hello.html" "$w11/gui.log"; then
   grep -q "^web [0-9]* closed	[0-9]" "$w11/gui.log" || { grep "^web " "$w11/gui.log"; echo "gui-smoke: FAIL (web_view_mouse: no closed event)"; exit 1; }
   res="$res"$'\n'"web window: $(grep -c '^web ' "$w11/gui.log") events, page loaded, closed"; rm -rf "$w11"
 else echo "gui-smoke: web_view_mouse SKIP (the web window did not load under gui-drive; see $w11/gui.log)"; fi
+# round 4 B1: blueprint build / cancel / serve / open / stop by mouse on a fake toolchain (tests/fixtures/blueprint/mkproj.sh:
+# ELAN_HOME points at a fake `lake`; IDEIL_OPEN_URL logs the browser URL; IDEIL_B1_TAG tags the fake preview server)
+w12="$(mktemp -d /tmp/ideil-b1-bp.XXXXXX)"; bash tests/fixtures/blueprint/mkproj.sh "$w12" >/dev/null; tag12="ideil-b1-$(basename "$w12")"
+r12="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w12/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$w12/elan IDEIL_OPEN_URL=$w12/open.sh IDEIL_B1_TAG=$tag12 IDEIL_WEB_TRACE=1" bash scripts/gui-drive.sh tests/gui/blueprint_build_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$r12" | grep -q "^shot missing" && res="$res"$'\n'"$r12" || { echo "$r12"; echo "gui-smoke: FAIL (tests/gui/blueprint_build_mouse.txt)"; pkill -f "$tag12" 2>/dev/null; exit 1; }
+grep -q "http://127.0.0.1:8123/" "$w12/opened.txt" 2>/dev/null || { echo "gui-smoke: FAIL (blueprint_build_mouse: Open in Browser did not reach IDEIL_OPEN_URL)"; pkill -f "$tag12" 2>/dev/null; exit 1; }
+if pgrep -f "$tag12" >/dev/null; then pkill -f "$tag12"; echo "gui-smoke: FAIL (blueprint_build_mouse: the fake preview server outlived the app)"; exit 1; fi
+if grep -qE "^web [0-9]+ (nav|fail|done)	http://127.0.0.1:8123/" "$w12/proj/gui.log"; then res="$res"$'\n'"blueprint web view: the served URL reached the web window"; else echo "gui-smoke: blueprint_build_mouse web view SKIP (no web event for the served URL in $w12/proj/gui.log)"; fi
+[ -e "$w12/proj/.slow" ] && { echo "gui-smoke: FAIL (blueprint_build_mouse: the first vbp build never ran)"; exit 1; }
+rm -rf "$w12"
 echo "gui-smoke: PASS (exit 0; window shots $(echo "$res" | sed -n 's/^shot: //p' | tr '\n' ' '))"
 exit 0

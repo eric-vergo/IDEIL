@@ -1,0 +1,39 @@
+# Round 4 B1 mouse-only proof (scripts/gui-smoke.sh r12): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
+# IDEIL_ENGINE=embedded) on tests/fixtures/blueprint/A.lean copied into the fake project made by
+# tests/fixtures/blueprint/mkproj.sh, whose fake `lake` (ELAN_HOME) prints progress and an error, sleeps on the
+# first build (`.slow`), serves at http://127.0.0.1:8123/ with `--serve`. Blueprint ▸ Build shows the Build tab
+# with `vbp build: running` and the `[Cancel]` row; the click on `[Cancel]` ends it (`cancelled`); Build and Serve
+# puts `▤ blueprint :8123` in the status bar; Open in Browser goes to IDEIL_OPEN_URL (gui-smoke reads the URL);
+# Open in Web View opens the web window on the served URL (closed again); a click on the status item is
+# Blueprint: Open (the site exists: `blueprint built: …`); Stop Server; View ▸ Cancel Build with nothing running.
+# Mouse-only: wait/move/mouse/menu/resize/shot/quit steps; the cells are pinned by LeanTests/B1Blueprint.lean
+# (`cancelCell`, `statusCell`).
+resize 140 40
+wait 2500
+menu Blueprint Build
+wait 1500
+shot blueprint_build_running.png
+mouse press 30 29
+mouse release 30 29
+wait 1500
+shot blueprint_build_cancelled.png
+menu Blueprint Build and Serve
+wait 2000
+shot blueprint_build_serving.png
+menu Blueprint Open in Browser
+wait 600
+menu Blueprint Open in Web View
+wait 2500
+shot blueprint_build_web.png
+menu View Close Web View
+wait 600
+mouse press 22 39
+mouse release 22 39
+wait 1000
+shot blueprint_build_open.png
+menu Blueprint Stop Server
+wait 1500
+shot blueprint_build_stopped.png
+menu View Cancel Build
+wait 400
+quit

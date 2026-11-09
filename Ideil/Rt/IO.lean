@@ -424,9 +424,10 @@ partial def descendants (pid : Nat) (depth : Nat := 6) : IO (Array Nat) := do
   return out
 
 /-- F (QA6-509): SIGKILL each of `pids` (collected with `descendants` before a shutdown, so the
-grandchildren a worker leaves behind, `lake` / `git`, are found while still ours). -/
-def killAll (pids : Array Nat) : IO Unit := do
+grandchildren a worker leaves behind, `lake` / `git`, are found while still ours). Round 4 B1:
+`sig` (default 9) for a SIGTERM (15) first pass. -/
+def killAll (pids : Array Nat) (sig : UInt32 := 9) : IO Unit := do
   for p in pids do
-    try discard <| sysKill p.toUInt64 9 catch _ => pure ()
+    try discard <| sysKill p.toUInt64 sig catch _ => pure ()
 
 end Ideil.Rt.IO

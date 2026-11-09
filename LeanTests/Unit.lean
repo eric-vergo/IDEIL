@@ -3518,6 +3518,13 @@ def main : IO UInt32 := do
   check r "setup-file json" ((Ideil.Project.parseSetupFile sf).toOption.map (·.searchPath) ==
     some #[("/p/.lake/build/lib/lean" : System.FilePath)])
   check r "F7 builds" ((feed s0 [.fn 7]).2 == #[Cmd.build])
+  -- round 4 B1: the blueprint's `lake exe vbp build` output
+  check r "B1 vbpArgs" (Ideil.Project.vbpArgs .blueprintServe == #["exe", "vbp", "build", "--verbose", "--serve"] &&
+    Ideil.Project.vbpArgs .blueprint == #["exe", "vbp", "build", "--verbose"])
+  check r "B1 preview url" (Ideil.Project.parsePreviewUrl? "Preview URL: http://127.0.0.1:8123/" == some "http://127.0.0.1:8123/" &&
+    Ideil.Project.previewPort? "http://127.0.0.1:8123/" == some 8123 && Ideil.Project.parsePreviewUrl? "Blueprint: finished x in 3ms" == none)
+  check r "B1 progress / vbp error" (Ideil.Project.isBlueprintProgress "Blueprint: starting html-multi build" &&
+    (pl "error: blueprint/Chapter.lean:3:1: unknown label").map (fun e => (e.file, e.line, e.isError)) == some ("blueprint/Chapter.lean", 3, true))
   let ent : BuildEntry := { label := "B.lean:2:1", line := 2, col := 1, isError := true,
                             inOpenFile := true, outLine := 1 }
   let sb := ({ typeStr s0 "a" with rows := 24 } : State).applyEngineUpdate

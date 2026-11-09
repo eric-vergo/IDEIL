@@ -240,6 +240,10 @@ lean_lib F1R4Tests where
 lean_lib B3Tests where
   roots := #[`LeanTests.B3Web]
 
+/-- Round 4 B1 checks (`LeanTests/B1Blueprint.lean`, run by `ideil-gui-test`). -/
+lean_lib B1Tests where
+  roots := #[`LeanTests.B1Blueprint]
+
 /-- The macOS SDK the GUI links against: `xcrun --show-sdk-path` (honours `SDKROOT`), unless that
 SDK's TAPI stubs name a target Lean 4.35's bundled `ld64.lld` rejects (`arm64e.x1-macos` since
 Command Line Tools 27: "could not load TAPI file ... unknown target"); then the newest sibling

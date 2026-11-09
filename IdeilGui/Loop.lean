@@ -75,6 +75,7 @@ def shapeAt (s : State) (col row : Nat) : CursorShape :=
   | some .text2 => .ibeam
   | some .tabBar2 | some .breadcrumbs2 => .pointingHand
   | some .infoview => if RunInfoview.clickable s col row || RunChrome.infoClickable s col row then .pointingHand else .default
+  | some .panel => if RunChrome.panelRowButton s col row then .pointingHand else .default  -- round 4 B1: the button row
   | some .sidebar => if (Chrome.outlineRect s (layout s)).contains col row then .pointingHand else .default  -- WP3-U8
   | _ => .default
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # WP3-U3 verification (built on QA-0's mac-drive.sh): launch IDEIL.app on a copy of ok.lean, then
-#   1. menus:   the menu bar (System Events) is exactly `Apple, IDEIL, File, Edit, View, Go, Window`
+#   1. menus:   the menu bar (System Events) is exactly `Apple, IDEIL, File, Edit, View, Go, Blueprint, Window`
 #               and IDEIL is the frontmost process;
 #   2. sidebar: View > Toggle Sidebar clicked through the real menu bar changes the window
 #               (before/after window shots, printed; read them to see the sidebar go);
@@ -35,7 +35,7 @@ menus="$(bash "$here/mac-drive.sh" menus)"
 echo "menu bar of pid $pid ($app):"
 if [ -n "$menus" ]; then echo "$menus" | sed 's/^/  /'; else echo "  (none: the process has no menu bar)"; fi
 got="$(echo "$menus" | paste -sd, - | sed 's/,/, /g')"
-want="Apple, IDEIL, File, Edit, View, Go, Window"
+want="Apple, IDEIL, File, Edit, View, Go, Blueprint, Window"  # round 4 B1: the Blueprint menu
 if [ "$got" = "$want" ]; then step menus PASS "$got"; else step menus FAIL "want: $want"; fi
 if [ "$front" = "$pid" ]; then step frontmost PASS; else step frontmost FAIL "frontmost pid $front"; fi
 

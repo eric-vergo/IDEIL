@@ -43,13 +43,25 @@ structure BuildEntry where
   file : String := ""
   deriving Repr, Inhabited, BEq
 
+/-- Round 4 B1: what the panel's run is (the UI mirror of `Ideil.Project.BuildKind`): `lake
+build`, `lake exe vbp build`, or the blueprint's build-and-serve. -/
+inductive BuildKind | lake | blueprint | blueprintServe
+  deriving Repr, BEq, Inhabited
+
 structure BuildData where
   lines : Array String := #[]
   entries : Array BuildEntry := #[]
   running : Bool := false
   /-- Header text, e.g. `running 1.2 s` or `exit 1 in 0.9 s, 1 error`. -/
   summary : String := ""
+  /-- Round 4 B1: the run's kind (the summary starts with `vbp build:` / `vbp serve:`). -/
+  kind : BuildKind := .lake
   deriving Repr, Inhabited, BEq
+
+/-- Round 4 B1: a `vbp build --verbose` progress line (`Blueprint: starting …`, `Blueprint:
+finished … in Nms`), drawn dimmed. -/
+def BuildData.isProgress (d : BuildData) (l : String) : Bool :=
+  d.kind != .lake && l.trimAscii.toString.startsWith "Blueprint: "
 
 structure BuildPanel where
   data : BuildData := {}
@@ -111,6 +123,7 @@ def draw (scr : Screen) (p : BuildPanel) (x top cols h : Nat) (th : Theme := The
       let style : Style :=
         if selLine? == some li then th.panelSel
         else if errLines.contains li then th.panelError
+        else if p.data.isProgress lines[li] then th.dim  -- round 4 B1
         else {}
       scr := scr.putStr (top + 1 + i) x lines[li] style cols
   return scr

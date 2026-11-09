@@ -124,3 +124,16 @@ harness starts every app with `IDEIL_CHROME=off`; `64_boundaries` no longer sets
 `IDEIL_CHROME=on` (it would add the breadcrumbs row), `IDEIL_COMMAND_BAR=on` keeps its bar.
 The declaration marks are not gated: scenarios with an engine see `✓`/`?`/`!`/`✗`/`⟳` in column 0
 of the gutter (`^.  1  …` rather than `^   1  …`).
+
+Blueprint build / serve / cancel (round 4 B1): `tests/pty/test_b1.py` (a Python test, not a scenario: it
+checks processes). It fakes the toolchain: `tests/fixtures/blueprint/mkproj.sh <dir>` writes a Lake project
+with `BlueprintMain.lean` whose `lean-toolchain` is `leanprover/lean4:v4.35.0` and a fake elan tree
+`<dir>/elan/toolchains/leanprover--lean4---v4.35.0/bin/{lean,lake}`; the app runs with
+`ELAN_HOME=<dir>/elan` (so `Ideil.Project.binDir` resolves the fake `lake`, `tests/fixtures/blueprint/fake-lake.sh`:
+progress lines, an `error: file:l:c:` line, a tagged python3 grandchild that sleeps on the first build, the
+`Preview URL: http://127.0.0.1:8123/` and a tagged server grandchild with `--serve`), `IDEIL_ENGINE=embedded`
+(the build hooks live in the engine bridge; with `IDEIL_ENGINE=off` there are none) and
+`IDEIL_OPEN_URL=<dir>/open.sh` (the browser opener, logging the URL to `<dir>/opened.txt`). The same fixture
+drives `tests/gui/blueprint_build_mouse.txt` in `scripts/gui-smoke.sh`. A scenario can do the same with
+`env ELAN_HOME=$TMP/elan`, `env IDEIL_ENGINE=embedded` and a `run bash $ROOT/tests/fixtures/blueprint/mkproj.sh $TMP`
+step before `open $TMP/proj/A.lean 160x40` (160 columns: the check label leaves room for `| blueprint :8123`).

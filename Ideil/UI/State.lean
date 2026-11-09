@@ -113,6 +113,10 @@ inductive AppJob where
   | webClose
 deriving Repr, BEq, Inhabited
 
+/-- Round 4 B1: what `Cmd.blueprint` asks the engine bridge to do. -/
+inductive BlueprintOp | build | serve | stop | cancelBuild
+deriving Repr, BEq, Inhabited
+
 /-- What the reducer asks the IO shell to do. -/
 inductive Cmd where
   | save
@@ -145,6 +149,9 @@ inductive Cmd where
   | checkDisk (all : Bool := false) (force : Bool := false)
   /-- Round 4 C2: open `url` (http(s), mailto) in the system's browser / mail app. -/
   | openUrl (url : String)
+  /-- Round 4 B1: a blueprint operation for the engine bridge (`Hooks.onBlueprint`): `vbp build`,
+  `vbp build --serve`, stop the server, cancel the running build. -/
+  | blueprint (op : BlueprintOp)
 deriving Repr, BEq, Inhabited
 
 inductive Mode where
@@ -289,6 +296,65 @@ inductive NavAnswer where
 deriving Repr, BEq, Inhabited
 -- P7 end
 
+/-- Round 4 B1: what the engine bridge mirrors about the blueprint (`EngineUpdate.blueprint`);
+`none` fields are left unchanged. `url?` / `exit?` are `some none` to clear. -/
+structure BlueprintUpdate where
+  /-- The workspace has a Verso blueprint (`Workspace.blueprint?`). -/
+  detected? : Option Bool := none
+  /-- Its `_out/site/html-multi` directory (empty when none). -/
+  outDir? : Option String := none
+  /-- The preview server's URL while it runs. -/
+  url? : Option (Option String) := none
+  /-- `vbp build --serve` runs (building or serving). -/
+  serving? : Option Bool := none
+  /-- A `vbp build` runs (also the serve run's build phase, until its URL is printed). -/
+  building? : Option Bool := none
+  /-- Exit code of the last finished blueprint build. -/
+  exit? : Option (Option UInt32) := none
+  /-- `<outDir>/index.html` exists. -/
+  outExists? : Option Bool := none
+deriving Repr, BEq, Inhabited
+
+/-- Round 4 B1: what `Blueprint: Open…` waits for once its build / serve lands
+(`RunBlueprint.firePending`): the reader tab (B2), the web window (B3), the browser. -/
+structure BlueprintPending where
+  tab : Bool := false
+  web : Bool := false
+  browser : Bool := false
+deriving Repr, BEq, Inhabited
+
+/-- Round 4 B1: the blueprint as the reducer sees it (`State.blueprint`, mirrored by
+`BlueprintUpdate`; the reader page `page?` is B2's). -/
+structure BlueprintState where
+  detected : Bool := false
+  outDir : String := ""
+  url? : Option String := none
+  serving : Bool := false
+  building : Bool := false
+  lastExit? : Option UInt32 := none
+  outExists : Bool := false
+  pendingOpen : Option BlueprintPending := none
+deriving Repr, BEq, Inhabited
+
+namespace BlueprintState
+
+/-- Apply a mirror update. -/
+def apply (b : BlueprintState) (u : BlueprintUpdate) : BlueprintState :=
+  { b with detected := u.detected?.getD b.detected, outDir := u.outDir?.getD b.outDir,
+           url? := u.url?.getD b.url?, serving := u.serving?.getD b.serving,
+           building := u.building?.getD b.building, lastExit? := u.exit?.getD b.lastExit?,
+           outExists := u.outExists?.getD b.outExists }
+
+/-- The server's port (`:8123`) from its URL. -/
+def port? (b : BlueprintState) : Option Nat := b.url?.bind fun u =>
+  match u.splitOn "://" with
+  | [_, rest] => match ((rest.splitOn "/").headD "").splitOn ":" with
+    | [_, p] => p.toNat?
+    | _ => none
+  | _ => none
+
+end BlueprintState
+
 /-- Partial update from the engine; `none` fields are left unchanged. -/
 structure EngineUpdate where
   /-- The document the doc-level fields (`diagnostics`, `goalsText`) are for; they are dropped
@@ -336,6 +402,8 @@ structure EngineUpdate where
   goalHover : Option (Nat × Option UIGoalTermHover) := none
   /-- E3: answer to `NavKind.codeActions` (request id, actions). -/
   codeActions : Option (Nat × Array UICodeAction) := none
+  /-- Round 4 B1: the blueprint's detection / server / build state changed (not doc-level). -/
+  blueprint : Option BlueprintUpdate := none
 deriving Inhabited
 
 /-- One open document (a tab). -/
@@ -613,6 +681,8 @@ structure State where
   sessionScrolls : Array (String × Nat) := #[]
   -- Round 4 B3 (web window; `Ideil/UI/RunWeb.lean`) -------------------------------------------
   web : WebState := {}
+  -- Round 4 B1 (blueprint build / serve; `Ideil/UI/RunBlueprint.lean`) -------------------------
+  blueprint : BlueprintState := {}
 deriving Inhabited
 
 namespace State
@@ -994,7 +1064,8 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
         -- a new run (fewer lines than before) clears the jump selection
         let sel := if d.lines.size < s.build.data.lines.size then none else s.build.sel
         { data := d, visible := true, sel }
-      | none => s.build }
+      | none => s.build
+    blueprint := match u.blueprint with | some b => s.blueprint.apply b | none => s.blueprint }  -- round 4 B1
   |> fun s' => if u.build.isSome then s'.ensureVisible else s'
 
 /-- Largest useful infoview scroll (the body is the infoview minus its title row). -/

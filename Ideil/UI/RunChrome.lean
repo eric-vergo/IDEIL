@@ -64,6 +64,8 @@ def findSub (t pat : String) : Option Nat := Id.run do
 inductive StatusHit | gotoLine | problems | gitRefresh
   /-- Round 4 C1: the language item (`{} Markdown`, or the plain bar's `| Markdown`). -/
   | lang
+  /-- Round 4 B1: the blueprint item (`▤ blueprint [:port]`, or the plain bar's `| blueprint`). -/
+  | blueprint
 deriving Repr, BEq, Inhabited
 
 /-- Last codepoint index of `pat` in `t`. -/
@@ -89,12 +91,25 @@ def langItemCols (s : State) : Option (Nat × Nat) :=
     if lp.isEmpty then none else
     (findSubLast t lp).map fun i => (i + 3, name.length)
 
-/-- The status item under column `col` (`prefs.chrome.statusItems`; the language item in both
-modes). -/
-def statusHit (s : State) (col : Nat) : Option StatusHit := Id.run do
-  if (langItemCols s).any fun (i, w) => i ≤ col && col < i + w then return some .lang
-  if !s.prefs.chrome.statusItems then return none
+/-- Round 4 B1: the cells (first codepoint index, width) of the blueprint item in the status text
+shown (both chrome modes; `none` when the bar has none). -/
+def blueprintItemCols (s : State) : Option (Nat × Nat) :=
   let t := statusText s
+  let item := if s.prefs.chrome.statusItems then Chrome.blueprintItem s.blueprint else " | " ++ Chrome.blueprintPlain s.blueprint
+  if item.trimAscii.isEmpty then none else
+  (findSubLast t item).map fun i => if s.prefs.chrome.statusItems then (i, item.length) else (i + 3, item.length - 3)
+
+/-- The status item under column `col` (`prefs.chrome.statusItems`; the language and blueprint
+items in both modes). -/
+def statusHit (s : State) (col : Nat) : Option StatusHit := Id.run do
+  let t := statusText s
+  -- round 4 B1: the bar may hold a wide glyph (`▤`): the cell becomes a codepoint index
+  let col := Ideil.Term.listColAtWidth t.toList col
+  if (langItemCols s).any fun (i, w) => i ≤ col && col < i + w then return some .lang
+  -- round 4 B1: `▤ blueprint` (chrome) / `| blueprint` (plain): the item, both modes
+  if let some (i, w) := RunChrome.blueprintItemCols s then
+    if i ≤ col && col < i + w then return some .blueprint
+  if !s.prefs.chrome.statusItems then return none
   let within (pat : String) (len : Nat) : Bool :=
     (findSub t pat).any fun i => i ≤ col && col < i + len
   let ln := s!"Ln {s.buf.cur.line + 1}, Col {s.buf.cur.col + 1}"
@@ -168,6 +183,7 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
     | some .problems => some (run .problems s)
     | some .gitRefresh => some (run .gitRefresh s)
     | some .lang => some (run .changeLanguage s)  -- round 4 C1
+    | some .blueprint => some (run .blueprintOpen s)  -- round 4 B1
     | none => none
   | some .infoview =>
     if !c.infoButtons then none else
@@ -187,7 +203,18 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
     | some true => some (toggleMaxPanel s, #[.redraw])
     | some false => some (s.hidePanel)
     | none => none
+  -- round 4 B1 (B-common): the panel's button row (`[Cancel]` on a running build)
+  | some .panel =>
+    if m.row == l.panel.y + 1 then
+      (Panel.buttonAt s.panel.tab s.build.data.running (m.col - l.panel.x)).map (run · s)
+    else none
   | _ => none
+
+/-- Round 4 B1 (B-common): the GUI pointer is a hand over a panel button. -/
+def panelRowButton (s : State) (col row : Nat) : Bool :=
+  let l := layout s
+  !l.panel.isEmpty && row == l.panel.y + 1 && col ≥ l.panel.x &&
+    (Panel.buttonAt s.panel.tab s.build.data.running (col - l.panel.x)).isSome
 
 /-- The GUI pointer: a hand over the infoview's `⌖ ‖` and `[ Restart File ]`. -/
 def infoClickable (s : State) (col row : Nat) : Bool :=

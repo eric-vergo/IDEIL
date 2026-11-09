@@ -265,7 +265,7 @@ def normalizeFocus (s : State) : State :=
 
 /-- The build panel's body rows and its first shown line. -/
 private def panelView (s : State) : Nat × Nat :=
-  let body := (layout s).panel.h - 1
+  let body := (layout s).panel.h - 1 - Panel.buttonRows s.panel.tab s.build.data.running  -- round 4 B1
   (body, s.build.firstLine body)
 
 /-- Scroll pane `p` with `f cur max` giving the new first row. -/

@@ -45,6 +45,10 @@ structure Hooks where
   onRestart : State → IO Unit := fun _ => pure ()
   /-- Ctrl-B: start `lake build` (WP-05). Output arrives through `poll`. -/
   onBuild : State → IO Unit := fun _ => pure ()
+  /-- Round 4 B1: a blueprint operation (`Cmd.blueprint`): `vbp build` into the build slot,
+  `vbp build --serve`, stop the server, cancel the running build. State comes back through
+  `poll` (`EngineUpdate.build` / `.blueprint`). -/
+  onBlueprint : State → BlueprintOp → IO Unit := fun _ _ => pure ()
   /-- The active document changed (multi-document, WP-C). -/
   onDocSwitched : State → IO Unit := fun _ => pure ()
   /-- Called once on quit, in the `finally` after the terminal was restored.
@@ -84,7 +88,10 @@ def probeImage (path : System.FilePath) : IO (Option ImageInfo × Nat) := do
 elsewhere) through `Ideil.Rt.IO`; the child is reaped by a task. -/
 def openUrl (url : String) : IO Unit := do
   try
-    let cmd := if System.Platform.isOSX then "/usr/bin/open" else "xdg-open"
+    -- round 4 B1 (tests): `IDEIL_OPEN_URL=<program>` receives the URL instead of the system opener
+    let cmd ← match ← IO.getEnv "IDEIL_OPEN_URL" with
+      | some c => if c.isEmpty then pure (if System.Platform.isOSX then "/usr/bin/open" else "xdg-open") else pure c
+      | none => pure (if System.Platform.isOSX then "/usr/bin/open" else "xdg-open")
     let c ← Ideil.Rt.IO.spawn { cmd, args := #[url], stdout := .null, stderr := .null }
     discard <| IO.asTask (do discard <| c.wait)
   catch _ => pure ()
@@ -471,6 +478,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   | .docChanged => sh := { sh with changed := true }
   | .restartEngine => hooks.onRestart sh.st
   | .build => hooks.onBuild sh.st
+  | .blueprint op => hooks.onBlueprint sh.st op  -- round 4 B1
   | .setClipboard t => pf.setClipboard t
   | .setTitle t => pf.setTitle t
   | .requestPaste => pure ()

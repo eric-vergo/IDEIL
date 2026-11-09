@@ -311,6 +311,14 @@ structure Shared where
   /-- E4b: the supervised engine could not be started (`some msg` until `poll` shows it, then
   `some none`); later tabs asking for it get the embedded engine (`effKind`). -/
   supervisedFailed : IO.Ref (Option (Option String))
+  -- round 4 B1 begin
+  /-- The blueprint detected for `blueprintRoot` (`none`: not looked up yet; `some none`: none). -/
+  blueprintInfo : IO.Ref (Option (Option Project.BlueprintInfo))
+  /-- The workspace root `blueprintInfo` was computed for (a root switch re-detects). -/
+  blueprintRoot : IO.Ref (Option String)
+  /-- The running (or last) `vbp build --serve`; it also sits in `build` while nothing else builds. -/
+  serve : IO.Ref (Option Project.Run)
+  -- round 4 B1 end
 
 /-- State only touched by the UI thread. -/
 structure Local where
@@ -396,6 +404,14 @@ structure Local where
   /-- Last progress line sent (`none`: nothing sent yet for this document). -/
   lastProgress : Option (Option Nat) := none
   -- E1b end
+  -- round 4 B1 begin
+  /-- The last blueprint mirror sent: (detected, outDir, url?, serving, building, exit?, outExists). -/
+  bpSent : Option (Bool × String × Option String × Bool × Bool × Option UInt32 × Bool) := none
+  /-- `<outDir>/index.html` exists (checked on detection and when a blueprint run ends). -/
+  bpOutExists : Bool := false
+  /-- The build slot's blueprint run was seen building (to refresh `bpOutExists` when it ends). -/
+  bpWasBuilding : Bool := false
+  -- round 4 B1 end
 
 structure Bridge where
   cfg : Config
@@ -486,7 +502,8 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     declBusy := ← IO.mkRef false
     declAnswer := ← IO.mkRef none
     verdictAnswer := ← IO.mkRef none
-    supervisedFailed := ← IO.mkRef none }
+    supervisedFailed := ← IO.mkRef none
+    blueprintInfo := ← IO.mkRef none, blueprintRoot := ← IO.mkRef none, serve := ← IO.mkRef none }  -- round 4 B1
   return { cfg, sh, loc := ← IO.mkRef { path, kind := cfg.kind } }
 
 /-- A tab without an engine: read-only (go-to-definition targets), unreadable, or (round 4 C1)
@@ -697,16 +714,58 @@ def onBuild (br : Bridge) (s : State) : IO Unit := do
     br.sh.build.set none
     br.loc.modify fun l => { l with buildSent := none }
     -- a one-line explanation through the panel itself
-    let r : Project.Run := {
-      root := ← Project.fileDir path
-      lines := ← IO.mkRef #[s!"{s.doc.displayName} is not in a Lake project (no lakefile.lean/lakefile.toml above it)"]
-      exitCode := ← IO.mkRef (some 1), startMs := ← IO.monoMsNow, endMs := ← IO.mkRef (← IO.monoMsNow) }
+    let r ← Project.Run.message (← Project.fileDir path)
+      #[s!"{s.doc.displayName} is not in a Lake project (no lakefile.lean/lakefile.toml above it)"]
     br.sh.build.set (some r)
   | some ws =>
     let r ← Project.start ws
     if s.dirty then r.lines.modify (·.push "(unsaved changes in the editor are not built; Ctrl-S first)")
     br.sh.build.set (some r)
     br.loc.modify fun l => { l with buildSent := none }
+
+/-- Round 4 B1: the Lake workspace a blueprint operation runs in: the open folder's, else the
+active document's. -/
+def blueprintWs (s : State) : IO (Option Project.Workspace) := do
+  if !s.tree.root.toString.isEmpty then
+    if let some ws ← Project.find? s.tree.root then return some ws
+  Project.find? s.doc.path
+
+/-- Round 4 B1: `Cmd.blueprint op`. A build takes the lake build slot (single-flight with `lake
+build`; a serve run sitting in the slot is replaced, it keeps running in `serve`); a serve run
+has its own slot and also shows in the Build panel while nothing else builds; stop cancels the
+server, cancel the build slot's run (descendants included, `Project.Run.cancel`). -/
+def onBlueprint (br : Bridge) (s : State) (op : BlueprintOp) : IO Unit := do
+  let noProject (kind : Project.BuildKind) : IO Unit := do
+    let r ← Project.Run.message (← Project.fileDir s.doc.path)
+      #["no Lake project: open a folder with a lakefile (and a BlueprintMain.lean / blueprint/)"] kind
+    br.sh.build.set (some r)
+    br.loc.modify fun l => { l with buildSent := none }
+  match op with
+  | .build =>
+    if let some r ← br.sh.build.get then
+      if (← r.running) && r.kind != .blueprintServe then return
+    match ← blueprintWs s with
+    | none => noProject .blueprint
+    | some ws =>
+      let r ← Project.startWith ws .blueprint (Project.vbpArgs .blueprint)
+      br.sh.build.set (some r)
+      br.loc.modify fun l => { l with buildSent := none }
+  | .serve =>
+    if let some r ← br.sh.serve.get then
+      if ← r.running then return
+    match ← blueprintWs s with
+    | none => noProject .blueprintServe
+    | some ws =>
+      let r ← Project.startWith ws .blueprintServe (Project.vbpArgs .blueprintServe)
+      br.sh.serve.set (some r)
+      let free ← match ← br.sh.build.get with
+        | some b => do pure !(← b.running)
+        | none => pure true
+      if free then
+        br.sh.build.set (some r)
+        br.loc.modify fun l => { l with buildSent := none }
+  | .stop => if let some r ← br.sh.serve.get then r.cancel
+  | .cancelBuild => if let some r ← br.sh.build.get then r.cancel
 
 /-- `realPath`, or the path itself when that fails. -/
 private def realOr (p : System.FilePath) : IO System.FilePath :=
@@ -738,12 +797,74 @@ def buildData (s : State) (r : Project.Run) (snap : Project.Snapshot) : IO Build
       isError := e.isError, inOpenFile := ← sameFile f me, outLine := e.outLine, file : BuildEntry }
   let secs (ms : Nat) : String := s!"{ms / 1000}.{(ms % 1000) / 100} s"
   let nErr := (entries.filter (·.isError)).size
+  -- round 4 B1: `vbp build: …` / `vbp serve: …`; a serving run says `serving :<port>`
+  let (kind, pfx) : BuildKind × String := match r.kind with
+    | .lake => (.lake, "") | .blueprint => (.blueprint, "vbp build: ") | .blueprintServe => (.blueprintServe, "vbp serve: ")
   let summary := match snap.exitCode? with
-    | none => s!"running {secs snap.elapsedMs}"
+    | none => match r.kind, snap.url? with
+      | .blueprintServe, some u => s!"{pfx}serving :{(Project.previewPort? u).getD 0}"
+      | _, _ => s!"{pfx}running {secs snap.elapsedMs}"
     | some c =>
       let errs := if nErr == 1 then "1 error" else s!"{nErr} errors"
-      s!"exit {c} in {secs snap.elapsedMs}, {errs}"
-  return { lines := snap.lines, entries, running := snap.exitCode?.isNone, summary }
+      s!"{pfx}exit {c} in {secs snap.elapsedMs}, {errs}"
+  return { lines := snap.lines, entries, running := snap.exitCode?.isNone, summary, kind }
+
+/-- Round 4 B1: the build slot's output as panel data when it changed since the last poll
+(`buildSent`); `firstDone` on the poll that sees the run end. A serving run with its URL known
+no longer changes with the clock (no repaint every tick). -/
+def pollBuild (br : Bridge) (s : State) (loc : Local) : IO (Local × Option BuildData × Bool) := do
+  let some r ← br.sh.build.get | return (loc, none, false)
+  let snap ← r.snapshot
+  let done := snap.exitCode?.isSome
+  let clock := if r.kind == .blueprintServe && snap.url?.isSome then 0 else snap.elapsedMs / 100
+  let key := (snap.lines.size, done, clock)
+  if loc.buildSent == some key then return (loc, none, false)
+  let firstDone := done && !((loc.buildSent.map (·.2.1)).getD false)
+  let d ← buildData s r snap
+  return ({ loc with buildSent := some key }, some d, firstDone)
+
+/-- Round 4 B1: the blueprint mirror (`EngineUpdate.blueprint`): detection once per workspace
+root (`Workspace.blueprint?`), the serve run's URL and life, the build slot's blueprint run,
+the site's existence; sent when anything changed. -/
+def pollBlueprint (br : Bridge) (s : State) (loc : Local) : IO (Local × Option BlueprintUpdate) := do
+  let mut loc := loc
+  let rootKey := if s.tree.root.toString.isEmpty then none else some s.tree.root.toString
+  if (← br.sh.blueprintRoot.get) != rootKey || (← br.sh.blueprintInfo.get).isNone then
+    br.sh.blueprintRoot.set rootKey
+    let info? ← match rootKey with
+      | some r => do
+        match ← (try Project.find? (System.FilePath.mk r) catch _ => pure none) with
+        | some ws => try ws.blueprint? catch _ => pure none
+        | none => pure none
+      | none => pure none
+    br.sh.blueprintInfo.set (some info?)
+    loc := { loc with bpOutExists := ← match info? with
+      | some i => Ideil.Rt.IO.fileExists (i.outDir / "index.html")
+      | none => pure false }
+  let info? := (← br.sh.blueprintInfo.get).getD none
+  let (serving, url?) ← match ← br.sh.serve.get with
+    | some r => do
+      let snap ← r.snapshot
+      pure (if snap.exitCode?.isNone then (true, snap.url?) else (false, none))
+    | none => pure (false, none)
+  let (building, exit?) ← match ← br.sh.build.get with
+    | some r =>
+      if r.kind == .lake then pure (false, none) else do
+        let snap ← r.snapshot
+        pure (match snap.exitCode? with
+          | none => (r.kind == .blueprint || snap.url?.isNone, none)
+          | some c => (false, some c))
+    | none => pure (false, none)
+  -- the site may have appeared: a build ended, or the server printed its URL
+  if (loc.bpWasBuilding && !building) || (url?.isSome && (loc.bpSent.map (·.2.2.1)).getD none != url?) then
+    if let some i := info? then loc := { loc with bpOutExists := ← Ideil.Rt.IO.fileExists (i.outDir / "index.html") }
+  loc := { loc with bpWasBuilding := building }
+  let outDir := (info?.map (·.outDir.toString)).getD ""
+  let key := (info?.isSome, outDir, url?, serving, building, exit?, loc.bpOutExists)
+  if loc.bpSent == some key then return (loc, none)
+  loc := { loc with bpSent := some key }
+  return (loc, some { detected? := some info?.isSome, outDir? := some outDir, url? := some url?, serving? := some serving,
+                      building? := some building, exit? := some exit?, outExists? := some loc.bpOutExists })
 
 def onRestart (br : Bridge) (_s : State) : IO Unit := do
   let now ← IO.monoMsNow
@@ -753,6 +874,9 @@ def onQuit (br : Bridge) : IO Unit := do
   -- F (QA6-509): every process the app started (the worker and the `lake` / `git` it runs),
   -- found now, while they are still our descendants, and killed after the shutdown
   let kids ← try Ideil.Rt.IO.descendants (← IO.Process.getPID).toNat catch _ => pure #[]
+  -- round 4 B1: the blueprint server and a running build end first (SIGTERM; SIGKILL below)
+  if let some r ← br.sh.serve.get then try r.cancel catch _ => pure ()
+  if let some r ← br.sh.build.get then try r.cancel catch _ => pure ()
   -- let an in-flight op (usually a quick `update`) finish, but not forever
   let deadline := (← IO.monoMsNow) + 3000
   while (← br.sh.opBusy.get) && (← IO.monoMsNow) < deadline do
@@ -1006,7 +1130,16 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let now ← IO.monoMsNow
   let cfg := br.cfg
   let mut loc ← br.loc.get
-  if loc.noEngine then return ← pollNoEngine br s loc
+  if loc.noEngine then
+    let base ← pollNoEngine br s loc
+    -- round 4 B1: the Build panel and the blueprint mirror also for tabs without an engine
+    let loc0 ← br.loc.get
+    let (loc1, d?, firstDone) ← pollBuild br s loc0
+    let (loc2, bp?) ← pollBlueprint br s loc1
+    br.loc.set loc2
+    if firstDone then if let some r ← br.sh.build.get then Project.invalidate r.root
+    let msg? := if firstDone then d?.map fun d => s!"Build: {d.summary}" else none
+    return base ++ (if d?.isSome || bp?.isSome then #[{ build := d?, blueprint := bp?, message := msg? }] else #[])
   let mut out : EngineUpdate := {}
   -- F1a (QA5-17): too many imports in this process; move this tab to the external engine
   if loc.kind == .embedded && !loc.switchWanted then
@@ -1214,13 +1347,9 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       if let some w := info.warning? then
         if out.message.isNone then out := { out with message := some s!"project: {w}" }
   if let some r ← br.sh.build.get then
-    let snap ← r.snapshot
-    let done := snap.exitCode?.isSome
-    let key := (snap.lines.size, done, snap.elapsedMs / 100)
-    if loc.buildSent != some key then
-      let firstDone := done && !((loc.buildSent.map (·.2.1)).getD false)
-      loc := { loc with buildSent := some key }
-      let d ← buildData s r snap
+    let (loc', d?, firstDone) ← pollBuild br s loc  -- round 4 B1: shared with the no-engine path
+    loc := loc'
+    if let some d := d? then
       out := { out with build := some d }
       if firstDone then
         if out.message.isNone then out := { out with message := some s!"Build: {d.summary}" }
@@ -1228,6 +1357,10 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         let importErr := loc.lastDiags.any fun d => d.severity == .error && d.range.start.line == 0
         if (loc.projectWarning || importErr) && eng?.isSome && loc.restartAt.isNone then
           loc := { loc with projectWarning := false, restartAt := some now }
+  -- round 4 B1: the blueprint mirror
+  let (loc', bp?) ← pollBlueprint br s loc
+  loc := loc'
+  if bp?.isSome then out := { out with blueprint := bp? }
   -- 5. goals (P5): accept a fresh answer, then ask again if the key moved. The position is
   -- the pinned one when the infoview is pinned; the width is the infoview's hypothesis width.
   -- While the pane is hidden goals are still asked for until the document's auto-show fired.
@@ -1287,7 +1420,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     out.goals.isNone && out.infoStale.isNone &&
     out.message.isNone && out.kernelLabel.isNone && out.checkLabel.isNone && out.build.isNone &&
     out.semTokens.isNone && out.symbols.isNone &&
-    out.declStatus.isNone && out.progressLine.isNone && out.audit.isNone  -- E1b
+    out.declStatus.isNone && out.progressLine.isNone && out.audit.isNone &&  -- E1b
+    out.blueprint.isNone  -- round 4 B1
   -- the document these answers are for: the reducer drops doc-level fields for another tab
   return (if empty then #[] else #[{ out with path := some loc.path }]) ++ navOut
 
@@ -1298,6 +1432,7 @@ def hooks (br : Bridge) : Hooks where
   onSaved := onSaved br
   onRestart := onRestart br
   onBuild := onBuild br
+  onBlueprint := onBlueprint br  -- round 4 B1
   onDocSwitched := onDocSwitched br
   onQuit := onQuit br
 

@@ -325,7 +325,10 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .key k m => s.keyEvent k m
   | .closeRequest => s.updateKey (.ctrl 'q')
   | .resize cols rows => (s.closeMenu.resize cols rows, #[.redraw])  -- WP3-U2: the menu closes
-  | .tick now => { s with nowMs := now }.navTick  -- P7: engine answers, mouse-rest hover
+  | .tick now =>
+    let (s, cs) := { s with nowMs := now }.navTick  -- P7: engine answers, mouse-rest hover
+    -- round 4 B1: a `Blueprint: Open…` waiting for its build / serve fires once the mirror landed
+    if RunBlueprint.pendingReady s then let (s', cs') := RunBlueprint.firePending s; (s', cs ++ cs') else (s, cs)
   | .mouse m =>
     -- WP3-U2: an open context menu takes the mouse; a press outside closes it and goes on
     match s.menuMouse Command.run m with
