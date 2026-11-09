@@ -241,7 +241,7 @@ def part3 (check : Check) : IO Unit := do
     RunChrome.statusHit plain (pidx "kernel: -") == some .kernel && RunChrome.statusHit plain (pidx "F1 help") == some .help &&
     RunChrome.statusHit plain (pidx "Main.lean") == some .file && RunChrome.statusHit plain (pidx "Ln 1") == none) tp
   let row := (layout st).status.y
-  let (s1, c1) := evs st (click (idx "engine" + 1) row)
+  let (_s1, c1) := evs st (click (idx "engine" + 1) row)
   check "M2 status: the engine item restarts the engine" (c1.contains .restartEngine) s!"{repr c1}"
   let (s2, _) := evs st (click (idx "F1 help") row)
   check "M2 status: F1 help opens the key reference" (s2.mode == .help) ""
@@ -372,7 +372,7 @@ def part5 (check : Check) : IO Unit := do
   -- the accept row by mouse (the GUI script's path) and the empty / bad names
   let g2 := (pickQ gW2).get!
   let geo := (g2.geometry gW2.cols gW2.rows (layout gW2).barAnchor?).get!
-  let (gW6, cW6) := evs gW2 (click (geo.x0 + 1) geo.firstItem)
+  let (_gW6, cW6) := evs gW2 (click (geo.x0 + 1) geo.firstItem)
   check "M2 tree: a press on [Create] creates with the default name" (cW6 == #[.io (.createDir "/w/new-folder")]) s!"{repr cW6} {repr geo}"
   let isErr (e : Except String String) (m : String) : Bool := match e with | .error e => e == m | .ok _ => false
   let isOk (e : Except String String) (v : String) : Bool := match e with | .ok x => x == v | .error _ => false
