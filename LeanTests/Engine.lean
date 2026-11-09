@@ -700,6 +700,42 @@ def scratchRssCapTests (r : IO.Ref Result) : IO Unit := do
   -- the environment rule
   check r "QA7-311: IDEIL_SCRATCH_RSS_MB default" ((← Supervised.scratchRssCapFromEnv) == some 8192 || (← IO.getEnv "IDEIL_SCRATCH_RSS_MB").isSome) ""
 
+open Ideil.Engine in
+/-- FV (QA7-502): the app's embedded engine (`EngineBridge.createEngine .embedded`) refuses a
+scratch command that runs code at once (V's runaway grew the app ≈ 5 GB/s and nothing in the
+process can stop it), and still answers `#check` / `#reduce`; the engine CLI's embedded engine
+(`Project.createEmbedded`, a short-lived process) keeps `#eval`. -/
+def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
+  check r "QA7-502: scratchRunsCode" (scratchRunsCode "#eval 1" && scratchRunsCode "  #eval! (List.range 9).length" &&
+    scratchRunsCode "#check 1\n#eval 2" && scratchRunsCode "#guard_msgs in\n#eval 1" && scratchRunsCode "run_cmd pure ()" &&
+    scratchRunsCode "run_elab pure ()" && scratchRunsCode "run_meta pure ()" && scratchRunsCode "#guard 1 = 1" &&
+    scratchRunsCode "(#eval 1)" &&
+    !scratchRunsCode "#check Nat.add_comm" && !scratchRunsCode "#print axioms Nat.add_comm" && !scratchRunsCode "#reduce 2 + 2" &&
+    !scratchRunsCode "#check evaluate -- #eval later" && !scratchRunsCode "#guard_msgs in #check 1" && !scratchRunsCode "") ""
+  let f := "/tmp/ideil-fv-embedded-guard.lean"
+  IO.FS.writeFile f "def two := 2\n"
+  let (eng, _) ← Ideil.UI.EngineBridge.createEngine {} .embedded f
+  eng.openDoc f "def two := 2\n"
+  let _ ← eng.waitIdle 60000
+  let t0 ← IO.monoMsNow
+  let ds ← eng.evalScratch "#eval (List.range 100000000000).length"
+  let dt := (← IO.monoMsNow) - t0
+  check r "QA7-502: the app's embedded engine refuses a runaway #eval at once"
+    (ds.size == 1 && ds[0]!.message == embeddedEvalRefusedMsg && ds[0]!.severity == .error && dt < 500) s!"{repr ds} in {dt} ms"
+  check r "QA7-502: the message" (embeddedEvalRefusedMsg ==
+    "#eval is not available with the embedded engine (use the default supervised engine); #check/#print/#reduce work") ""
+  let ds2 ← eng.evalScratch "#check two\n#reduce two + two"
+  check r "QA7-502: #check and #reduce still answer in the file's context"
+    (ds2.any (fun d => d.message.startsWith "two : Nat") && ds2.any (fun d => d.message.trimAscii == "4")) s!"{repr ds2}"
+  eng.shutdown
+  let (cli, _) ← Ideil.Project.createEmbedded f
+  cli.openDoc f "def two := 2\n"
+  let _ ← cli.waitIdle 60000
+  let ds3 ← cli.evalScratch "#eval two + two"
+  check r "QA7-502: the engine CLI's embedded engine keeps #eval" (ds3.any fun d => d.message.trimAscii == "4") s!"{repr ds3}"
+  cli.shutdown
+  IO.FS.removeFile f
+
 def main : IO UInt32 := do
   Lean.initSearchPath (← Lean.findSysroot)
   unsafe Lean.enableInitializersExecution
@@ -722,6 +758,7 @@ def main : IO UInt32 := do
   helloTests r
   scratchRunawayTests r  -- F-2 (QA7-202)
   scratchRssCapTests r  -- F-3 (QA7-311)
+  embeddedScratchGuardTests r  -- FV (QA7-502)
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

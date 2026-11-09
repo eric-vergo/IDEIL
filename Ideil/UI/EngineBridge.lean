@@ -185,7 +185,10 @@ def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
   | .embedded =>
     -- WP-11: show `#eval` results computed by `Ideil.Rt.Interp` (IDEIL_INTERP=off disables)
     Engine.Embedded.interpDisplay.set true
-    Project.createEmbedded path (skipKernelTC := cfg.kernel.skipsCpp)
+    let (eng, info) ← Project.createEmbedded path (skipKernelTC := cfg.kernel.skipsCpp)
+    -- FV (QA7-502): this engine runs in the app's process: the scratchpad refuses `#eval`
+    -- (a runaway one would grow the app without a cap; `ideil-engine --engine embedded` keeps it)
+    return ({ eng with evalScratch := Engine.guardEmbeddedScratch eng.evalScratch }, info)
   | .external => Project.createExternal path
   -- E4b: the worker shows `#eval` results the same way (`--interp`; it inherits IDEIL_INTERP)
   | .supervised => Project.createSupervised path (skipKernelTC := cfg.kernel.skipsCpp) (interp := true)

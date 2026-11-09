@@ -1,5 +1,5 @@
 # Round 4 B6 mouse-only proof (scripts/gui-smoke.sh r14): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
-# the embedded engine) on a copy of tests/fixtures/ok.lean with IDEIL_SCRATCH_HISTORY pointing at a seeded
+# the supervised engine; FV, QA7-502: the embedded one refuses `#eval` here) on a copy of tests/fixtures/ok.lean with IDEIL_SCRATCH_HISTORY pointing at a seeded
 # history file (`#check Nat.add_comm`, then `#eval 2 + 2` as the newest entry). Lean ▸ Scratchpad shows the
 # panel's Scratchpad tab with the `[Run] [Clear] [History]` row and the `λ>` input; the click on `[History]`
 # opens the history pick (newest first); the click on its first row puts `#eval 2 + 2` in the input; the click

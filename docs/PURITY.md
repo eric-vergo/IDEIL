@@ -58,6 +58,7 @@ Non-Lean components we depend on but did not write (accepted tradeoffs, see docs
 | `Ideil/UI/EngineBridge.lean` | 2 | `IO.FS.realPath` (same-file check for build errors) | `realpath(3)` is not in the shim; adding it would put `c/ideil_sys.c` over 100 lines. Follow-up: a second shim file or a Lean symlink resolver over `readlink`. |
 | `Ideil/Engine/Types.lean` | 1 | `IO.FS.realPath` (file URI) | Same as above. |
 | `Ideil/Project/Blueprint.lean` | 1 | `IO.FS.realPath` of the workspace root in `readSite` (F-2, QA7-201: the manifest spells declaration paths under the real path) | Same as above. |
+| `Ideil/Project/Session.lean` | 1 | `IO.FS.realPath` of the workspace root in `canonical` (FV, QA7-501: one session per folder whatever its spelling, `/tmp/…` vs `/private/tmp/…`, symlinks) | Same as `EngineBridge.lean` above (`realpath(3)` is not in the shim). |
 | `Ideil/Project/Workspace.lean` | 2 | `IO.FS.readFile` of the lakefile and `lean-toolchain` (also `FilePath.pathExists`) | Outside WP-09's edit scope (WP-05 file); a mechanical swap to `Ideil.Rt.IO.readFile`/`fileExists`. |
 | `Ideil/Kernel/Verify.lean` | 1 | `IO.FS.withIsolatedStreams` around `LeanExport.dumpConstants` | The reused exporter prints with `IO.println`; capturing it means redirecting the runtime's thread-local stdout, which only the runtime can do. File and process IO here is on `Ideil.Rt.IO`. |
 | `Ideil/Kernel/Route.lean` | 1 | `IO.FS.withIsolatedStreams` around lean4lean's replay | Same: silences library output on the runtime's stdout/stderr. |

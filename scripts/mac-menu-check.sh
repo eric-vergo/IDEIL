@@ -40,11 +40,21 @@ if [ "$got" = "$want" ]; then step menus PASS "$got"; else step menus FAIL "want
 if [ "$front" = "$pid" ]; then step frontmost PASS; else step frontmost FAIL "frontmost pid $front"; fi
 
 bash "$here/mac-drive.sh" activate
-bash "$here/mac-drive.sh" shot "$shots/sidebar-before.png" >/dev/null
+# QA7-504: a missing or empty shot proves nothing (`cmp -s` of two missing files is non-zero, which
+# used to read as "changed"): stale shots are removed first and an absent / empty one is a SKIP that
+# names the file (Screen Recording not granted), never a PASS. A failed menu click stays a FAIL.
+rm -f "$shots/sidebar-before.png" "$shots/sidebar-after.png"
+bash "$here/mac-drive.sh" shot "$shots/sidebar-before.png" >/dev/null 2>&1
 if bash "$here/mac-drive.sh" menu View "Toggle Sidebar"; then
   sleep 0.8
-  bash "$here/mac-drive.sh" shot "$shots/sidebar-after.png" >/dev/null
-  if cmp -s "$shots/sidebar-before.png" "$shots/sidebar-after.png"; then step sidebar FAIL "window unchanged"
+  bash "$here/mac-drive.sh" shot "$shots/sidebar-after.png" >/dev/null 2>&1
+  missing=""
+  for f in "$shots/sidebar-before.png" "$shots/sidebar-after.png"; do
+    [ -s "$f" ] || missing="${missing:+$missing, }$f"
+  done
+  if [ -n "$missing" ]; then
+    echo "  sidebar: SKIP (menu click ok, but no window shot: $missing missing or empty; grant Screen Recording to prove the change)"
+  elif cmp -s "$shots/sidebar-before.png" "$shots/sidebar-after.png"; then step sidebar FAIL "window unchanged"
   else step sidebar PASS "$shots/sidebar-before.png -> $shots/sidebar-after.png"; fi
 else step sidebar FAIL "mac-drive.sh menu View \"Toggle Sidebar\" failed"; fi
 

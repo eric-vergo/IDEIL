@@ -169,12 +169,13 @@ def run (check : Check) : IO Unit := do
   let fsess : Session :=
     { root := rs, active := 1, sidebarWidth := some 36, infoview := some true,
       tabs := #[{ path := (root / "A.lean").toString }, { path := (root / "B.lean").toString, line := 2 }] }
-  let f := Ideil.Project.Session.fileIn sdir rs
+  -- FV (QA7-501): the app keys the file on the real path (`/var/folders` → `/private/var/folders`)
+  let f := Ideil.Project.Session.fileIn sdir (← Ideil.Project.Session.canonical rs)
   let ok ← Ideil.Project.Session.saveTo f fsess
   let back ← Ideil.Project.Session.loadFrom f rs
   check "W2 saveTo / loadFrom round trip" (ok && back == some fsess) s!"{ok} {repr back}"
   check "W2 fileIn: stable for a root, another for another root"
-    (Ideil.Project.Session.fileIn sdir rs == f && Ideil.Project.Session.fileIn sdir (rs ++ "x") != f) f.toString
+    (Ideil.Project.Session.fileIn sdir (← Ideil.Project.Session.canonical rs) == f && Ideil.Project.Session.fileIn sdir (rs ++ "x") != f) f.toString
   check "W2 loadFrom: another root's file is not ours" ((← Ideil.Project.Session.loadFrom f "/elsewhere").isNone) ""
   IO.FS.writeFile (proj / "C.lean") "def c := 1\n"
   let three := { fsess with tabs := fsess.tabs.push { path := (root / "C.lean").toString }, active := 2 }

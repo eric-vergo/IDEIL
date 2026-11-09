@@ -560,9 +560,29 @@ def scratchRssRestartedMsg (rss cap : Nat) : String :=
 def isScratchRssRestart (d : Diagnostic) : Bool :=
   d.message.startsWith "scratch evaluation stopped: the worker exceeded"
 
+/-- FV (QA7-502): the in-process (embedded) engine's answer to a scratch command that runs code. -/
+def embeddedEvalRefusedMsg : String :=
+  "#eval is not available with the embedded engine (use the default supervised engine); #check/#print/#reduce work"
+
+/-- FV (QA7-502): `text` holds a command that runs compiled or interpreted code in the engine's
+process: a word starting with `#eval` (`#eval`, `#eval!`), or `run_cmd` / `run_elab` / `run_meta` /
+`#guard` (the same evaluation under another name). Words are split at whitespace and brackets;
+`--` comments are skipped; a string literal holding such a word counts too (refused: harmless). -/
+def scratchRunsCode (text : String) : Bool :=
+  let code := "\n".intercalate (text.splitOn "\n" |>.map fun l => (l.splitOn "--").headD "")
+  let words := (code.map fun c => if c.isWhitespace || "()[]{},;".contains c then ' ' else c).splitOn " "
+  words.any fun w => w.startsWith "#eval" || w == "run_cmd" || w == "run_elab" || w == "run_meta" || w == "#guard"
+
 /-- An error diagnostic at the start of the scratch text (`scratchNotReadyMsg` and friends). -/
 def scratchError (msg : String) : Diagnostic :=
   { range := ⟨⟨0, 0⟩, ⟨0, 0⟩⟩, severity := .error, message := msg }
+
+/-- FV (QA7-502): the embedded engine's scratchpad in the app: a command that runs code is refused
+up front (`embeddedEvalRefusedMsg`), the others go to `eval`. A runaway `#eval` in the app's own
+process cannot be stopped (no thread kill; Ctrl-R measured: the growth went on) and grew the app by
+≈ 5 GB/s. -/
+def guardEmbeddedScratch (eval : String → IO (Array Diagnostic)) (text : String) : IO (Array Diagnostic) :=
+  if scratchRunsCode text then return #[scratchError embeddedEvalRefusedMsg] else eval text
 -- B6 end
 
 /-! ## Shared helpers -/

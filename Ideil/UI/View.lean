@@ -91,16 +91,21 @@ def statusLangPart (s : State) : String :=
 /-- Status bar. The path is shortened (from the left) so the cursor position and
 the engine, kernel and check labels always fit (QA1-08); `F1 help` is appended
 when there is room. -/
-def statusPlain (s : State) : String :=
+def statusPlain (s : State) (slot? : Option (Nat × Bool) := none) : String :=
   -- several tabs: `[2/3]` after the name (WP2-C); one document: today's text. F1b (QA5-05):
   -- the counter goes first when the bar is too narrow (the tab bar shows the tabs anyway)
   let tabs := if s.docs.size > 1 then s!"  [{s.active + 1}/{s.docs.size}]" else ""
   -- round 4 C4: the focused group (` G1` / ` G2`) after the counter while split
   let tabs := if s.isSplit then (if tabs.isEmpty then "  " else tabs ++ " ") ++ s!"G{s.activeGroup + 1}" else tabs
-  let full := statusTextWith s tabs
-  if tabs.isEmpty || full.length ≤ s.cols then full else statusTextWith s ""
+  let nameW? := slot?.map (·.1)
+  -- FV (QA7-505): the chrome bar's slot also says whether the counter is kept
+  match slot? with
+  | some (_, keep) => statusTextWith s (if keep then tabs else "") nameW?
+  | none =>
+  let full := statusTextWith s tabs nameW?
+  if tabs.isEmpty || full.length ≤ s.cols then full else statusTextWith s "" nameW?
 where
-  statusTextWith (s : State) (tabs : String) : String :=
+  statusTextWith (s : State) (tabs : String) (nameW? : Option Nat) : String :=
     let p := s.buf.cur
     let dirty := if s.dirty then "*" else ""
     let ro := if s.readOnly then " [read-only]" else ""
@@ -127,7 +132,9 @@ where
     let fixed := "IDEIL  ".length + dirty.length + mid.length + right.length
     -- keep up to 15 characters of the file name; a too-narrow window cuts the labels instead
     let base := (System.FilePath.mk s.doc.displayName).fileName.getD s.doc.displayName
-    let name := shortenPath s.doc.displayName (max (s.cols - fixed) (min (base.length + 1) 16))
+    -- FV (QA7-505): the chrome bar passes the file label's slot (`nameW?`), so the name does not
+    -- change with the engine text
+    let name := shortenPath s.doc.displayName (nameW?.getD (max (s.cols - fixed) (min (base.length + 1) 16)))
     let base := s!"IDEIL  {name}{dirty}{mid}{right}"
     -- E3: ` | 1 fix (Alt-Enter)` when it fits (before the git part and the help hint)
     let fixPart := if s.fixesStatus.isEmpty then "" else s!" | {s.fixesStatus}"
@@ -149,6 +156,28 @@ where
     let help := " | F1 help"
     if base.length + help.length ≤ s.cols then base ++ help else base
 
+/-- FV (QA7-505): the engine label's room when the chrome bar's file label slot is decided: the
+longest label seen in practice (`external ◦ L1 [v4.34.1] (updating…)` is 35). -/
+def chromeEngineReserve : Nat := 36
+
+/-- FV (QA7-505): the width of the chrome bar's file label slot (`left`: `Chrome.statusLeft`):
+the name (and whether the tab counter is kept) as `statusPlain` shows them with every right
+item dropped and the engine label (without its ` (pid N) rss=NM` tail) given `chromeEngineReserve` cells. It depends on the window width,
+the left items, the tab counter, the cursor item and the kernel / check labels, not on the engine
+text, so the label (`…/Defs.lean` or `RokickiConstant/Defs.lean`) stays put across engine updates. -/
+def chromeNameSlot (s : State) (left : String) : Nat × Bool :=
+  let dn := s.doc.displayName
+  let eng := match s.engineLabel.splitOn " (pid " with | a :: _ :: _ => a | _ => s.engineLabel
+  let eng := eng ++ String.ofList (List.replicate (chromeEngineReserve - min chromeEngineReserve eng.length) ' ')
+  let r := { s with git := { s.git with branch := "" }, engineLabel := eng,
+                    cols := s.cols - min s.cols (left.length + 2) }
+  let t := statusPlain r
+  -- the widest `shortenPath dn w` that the reference bar shows right after `IDEIL  `, and whether
+  -- it kept the tab counter (`  [i/n]`, dropped first when the bar is narrow)
+  let w := ((List.range (dn.length + 1)).reverse.find? fun w =>
+    (t.splitOn ("IDEIL  " ++ shortenPath dn w)).length > 1).getD dn.length
+  (w, s.docs.size ≤ 1 || (t.splitOn s!"  [{s.active + 1}/{s.docs.size}]").length > 1)
+
 /-- WP3-U8: `IDEIL  ⑂ main  ⊗ 2 ⚠ 0  name  Ln …  | engine | …  Spaces: 2  UTF-8  LF  {} lean4`.
 The branch moves to the left; the right items are dropped (Spaces, UTF-8, LF, `{} lean4`)
 before the file name is shortened. -/
@@ -160,30 +189,39 @@ def statusChrome (s : State) : String := Id.run do
   -- F-3 (QA6-305): the `N fixes` part is dropped last: first look for a bar that keeps it
   -- (dropping Spaces / UTF-8 / LF / `{} lean4` as needed), then for one without it
   let fixes := s.fixesStatus
-  for needFix in (if fixes.isEmpty then [false] else [true, false]) do
-    let mut found := false
-    for k in [0:ps.size + 1] do
-      let right := if k == ps.size then "" else "  " ++ "  ".intercalate (ps.extract k ps.size).toList
-      -- round 4 C1: when the bar is too wide with the supervised engine's ` (pid N) rss=NM`
-      -- tail (which `fitStatus` drops first anyway), try it without the tail
-      let short := match s0.engineLabel.splitOn " (pid " with
-        | a :: _ :: _ => some { s0 with engineLabel := a }
-        | _ => none
-      for s1 in [s0] ++ short.toList do
-        let core := statusPlain { s1 with cols := s.cols - min s.cols (left.length + 2 + right.length) }
-        let core := if core.endsWith " | F1 help" then (core.dropEnd " | F1 help".length).toString else core
-        -- round 4 C1: the right items carry `{} <language>`
-        let lp := statusLangPart s
-        let core := if !lp.isEmpty && core.endsWith lp then (core.dropEnd lp.length).toString else core
-        let t := if core.startsWith "IDEIL  " then
-            "IDEIL  " ++ left ++ "  " ++ (core.drop "IDEIL  ".length).toString ++ right
-          else core ++ right
-        if s1.engineLabel == s0.engineLabel then best := t
-        if Ideil.Term.listWidth t.toList ≤ s.cols && (t.splitOn s.doc.displayName).length > 1 &&
-            (!needFix || (t.splitOn fixes).length > 1) then
-          best := t
-          found := true
-          break
+  -- FV (QA7-505): the file label's slot is fixed per layout (`chromeNameSlot`): the bars below keep
+  -- it, so the label and the items after it up to the engine label do not move as the engine text
+  -- changes length; only a bar that does not fit with it at all shortens the name further (`slot?`
+  -- none: the pre-FV rule)
+  let slot := chromeNameSlot s left
+  let mut found := false
+  for slot? in [some slot, none] do
+    let shown := match slot? with | some (w, _) => shortenPath s.doc.displayName w | none => s.doc.displayName
+    for needFix in (if fixes.isEmpty then [false] else [true, false]) do
+      found := false
+      for k in [0:ps.size + 1] do
+        let right := if k == ps.size then "" else "  " ++ "  ".intercalate (ps.extract k ps.size).toList
+        -- round 4 C1: when the bar is too wide with the supervised engine's ` (pid N) rss=NM`
+        -- tail (which `fitStatus` drops first anyway), try it without the tail
+        let short := match s0.engineLabel.splitOn " (pid " with
+          | a :: _ :: _ => some { s0 with engineLabel := a }
+          | _ => none
+        for s1 in [s0] ++ short.toList do
+          let core := statusPlain { s1 with cols := s.cols - min s.cols (left.length + 2 + right.length) } slot?
+          let core := if core.endsWith " | F1 help" then (core.dropEnd " | F1 help".length).toString else core
+          -- round 4 C1: the right items carry `{} <language>`
+          let lp := statusLangPart s
+          let core := if !lp.isEmpty && core.endsWith lp then (core.dropEnd lp.length).toString else core
+          let t := if core.startsWith "IDEIL  " then
+              "IDEIL  " ++ left ++ "  " ++ (core.drop "IDEIL  ".length).toString ++ right
+            else core ++ right
+          if s1.engineLabel == s0.engineLabel then best := t
+          if Ideil.Term.listWidth t.toList ≤ s.cols && (t.splitOn shown).length > 1 &&
+              (!needFix || (t.splitOn fixes).length > 1) then
+            best := t
+            found := true
+            break
+        if found then break
       if found then break
     if found then break
   let help := " | F1 help"

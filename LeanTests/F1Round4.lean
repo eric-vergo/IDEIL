@@ -118,7 +118,7 @@ def run (check : Check) : IO Unit := do
   let root ← Ideil.Project.Tree.rootOfDir proj
   let sdir := tmp / "sessions"
   let sess : Session := { root := root.toString, tabs := #[{ path := (root / "A.lean").toString, line := 0, col := 60 }] }
-  discard <| Ideil.Project.Session.saveTo (Ideil.Project.Session.fileIn sdir root.toString) sess
+  discard <| Ideil.Project.Session.saveTo (Ideil.Project.Session.fileIn sdir (← Ideil.Project.Session.canonical root.toString)) sess
   Ideil.Project.Session.testDir.set (some sdir)
   try
     let st ← initialState #[] "" 0 0 (root? := some proj)

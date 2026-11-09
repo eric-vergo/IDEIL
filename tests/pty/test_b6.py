@@ -7,9 +7,10 @@ On a copy of tests/fixtures/ok.lean: `Lean: Scratchpad` from the palette shows t
 Scratchpad tab; `#eval 2+2` → `✓ 4`; `#check Nat.add_comm` → its signature; `#eval double 21`
 uses the file's own `double` (42); an unknown identifier is a `✗` row; Up recalls the last command;
 Ctrl-L clears; Esc gives the keys back to the editor; the history lands in the file named by
-IDEIL_SCRATCH_HISTORY (newest last) and is read again by a second instance; a runaway `#eval` is
-reported after the budget and Ctrl-R (passed through) restarts the engine. With
-`IDEIL_ENGINE=off` the run is refused with a message.
+IDEIL_SCRATCH_HISTORY (newest last) and is read again by a second instance (these rows run on the
+supervised engine: FV, QA7-502). With the embedded engine (in the app's process) a runaway `#eval` is
+refused at once, the app does not grow, `#check` / `#reduce` still answer and Ctrl-R (passed
+through) restarts the engine. With `IDEIL_ENGINE=off` the run is refused with a message.
 """
 
 import os
@@ -41,8 +42,8 @@ class B6ScratchTest(unittest.TestCase):
             a.close()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def open(self, env=None):
-        e = {"IDEIL_ENGINE": "embedded", "IDEIL_SCRATCH_HISTORY": self.hist}
+    def open(self, env=None, engine="embedded"):
+        e = {"IDEIL_ENGINE": engine, "IDEIL_SCRATCH_HISTORY": self.hist}
         if env:
             e.update(env)
         a = App(self.path, COLS, ROWS, env=e)
@@ -50,8 +51,8 @@ class B6ScratchTest(unittest.TestCase):
         a.wait_for(r"Ln 1, Col 1")
         return a
 
-    def idle(self, a, timeout=30):
-        a.wait_until(lambda x: "embedded ✓" in x.row(STATUS_ROW), "engine idle", timeout)
+    def idle(self, a, timeout=30, engine="embedded"):
+        a.wait_until(lambda x: (engine + " ✓") in x.row(STATUS_ROW), "engine idle", timeout)
 
     def palette(self, a, title):
         a.send_keys("<F1>")
@@ -62,8 +63,9 @@ class B6ScratchTest(unittest.TestCase):
         a.send_keys("<Enter>")
 
     def test_eval_check_history_clear_esc(self):
-        a = self.open()
-        self.idle(a)
+        # FV (QA7-502): `#eval` runs on the supervised engine (the embedded one refuses it)
+        a = self.open(engine="supervised")
+        self.idle(a, engine="supervised")
         self.palette(a, "Lean: Scratchpad")
         a.wait_for(r"\[Scratchpad\]")
         a.wait_for(r"\[Run\]  \[Clear\]  \[History\]")
@@ -103,8 +105,8 @@ class B6ScratchTest(unittest.TestCase):
         # 5. a second instance reads the history: Lean: Scratchpad, Up shows the newest entry
         a.send_keys("<C-q>")
         a.wait_exit(10)
-        b = self.open()
-        self.idle(b)
+        b = self.open(engine="supervised")
+        self.idle(b, engine="supervised")
         self.palette(b, "Lean: Scratchpad")
         b.wait_for(r"λ> ")
         time.sleep(0.5)  # the history file is read by a job on the first open (one tick later)
@@ -112,20 +114,30 @@ class B6ScratchTest(unittest.TestCase):
         b.wait_for(r"λ> #eval nosuch")
         b.send_keys("<Esc>")
 
-    def test_runaway_eval_then_restart(self):
+    def test_runaway_eval_refused_embedded_then_restart(self):
+        """FV (QA7-502): the embedded engine runs in the app's process, where a runaway `#eval`
+        cannot be stopped (V: 1.7 -> 17 GB in 3 s): the scratchpad refuses `#eval` at once, the
+        app's RSS stays put, `#check` and `#reduce` still answer, Ctrl-R still restarts."""
         a = self.open()
         self.idle(a)
         self.palette(a, "Lean: Scratchpad")
         a.wait_for(r"λ> ")
-        # the editor's goal timeout is 5 s: the scratch budget is 10 s
+        rss0 = a.proc_rss()
         a.send_keys("#eval (List.range 100000000000).length<Enter>")
-        a.wait_for(r"evaluating…")
-        a.wait_for(r"✗ scratch evaluation did not finish in 10000 ms", timeout=40)
+        a.wait_for(r"✗ #eval is not available with the embedded engine \(use the default supervised engine\); "
+                   r"#check/#print/#reduce work", timeout=10)
+        time.sleep(2)
+        rss1 = a.proc_rss()
+        sys.stderr.write("    [embedded #eval refused: RSS %s -> %s kB]\n" % (rss0, rss1))
+        self.assertLess(rss1, rss0 + 200 * 1024, "the app grew after the refused #eval")
+        self.assertNotIn("evaluating…", a.text())
+        a.send_keys("#check Nat.add_comm<Enter>")
+        a.wait_for(r"✓ Nat.add_comm \(n m : Nat\) : n \+ m = m \+ n", timeout=30)
         # Ctrl-R passes through the scratchpad: the engine restarts and answers again
         a.send_keys("<C-r>")
         self.idle(a, timeout=60)
-        a.send_keys("#eval 1+1<Enter>")
-        a.wait_for(r"✓ 2", timeout=30)
+        a.send_keys("#reduce 2+2<Enter>")
+        a.wait_for(r"✓ 4", timeout=30)
 
     def test_engine_off_is_refused(self):
         a = self.open(env={"IDEIL_ENGINE": "off"})

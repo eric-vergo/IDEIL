@@ -40,9 +40,17 @@ def fileName (root : String) : String := String.ofList (Nat.toDigits 16 root.has
 /-- `root`'s session file in `d`. -/
 def fileIn (d : System.FilePath) (root : String) : System.FilePath := d / fileName root
 
-/-- `root`'s session file (`none`: sessions off). -/
+/-- FV (QA7-501): the spelling a session is keyed on: `root`'s real path (`realpath(3)`, so
+`/tmp/rok4` and `/private/tmp/rok4`, or a symlinked folder and its target, name one session), or
+`root` as given when that fails (a folder that is gone). Sessions written before this under a
+non-canonical spelling are not migrated (their file is keyed on that spelling). -/
+def canonical (root : String) : IO String := do
+  try return (← IO.FS.realPath root).toString catch _ => return root
+
+/-- `root`'s session file (`none`: sessions off), keyed on `canonical root`. -/
 def fileFor (root : System.FilePath) : IO (Option System.FilePath) := do
-  return (← dir).map (fileIn · root.toString)
+  let some d ← dir | return none
+  return some (fileIn d (← canonical root.toString))
 
 /-- F-1 (QA7-106): why the last load ignored a session file (`""`: it did not); `takeIgnored`
 reads and clears it. -/
@@ -50,7 +58,8 @@ initialize lastIgnored : IO.Ref String ← IO.mkRef ""
 
 def takeIgnored : IO String := lastIgnored.modifyGet fun r => (r, "")
 
-/-- The session in `f` for `root` (`none`: absent, unreadable, another version, another root).
+/-- The session in `f` for `root` (`none`: absent, unreadable, another version, another root;
+the same folder spelled another way is the same root, `canonical`).
 F-1 (QA7-106): an unreadable file or another version is moved aside to `<file>.bad` (so the next
 save does not overwrite it and the message comes once) and its reason kept in `lastIgnored`. -/
 def loadFrom (f : System.FilePath) (root : String) : IO (Option Session) := do
@@ -61,7 +70,9 @@ def loadFrom (f : System.FilePath) (root : String) : IO (Option Session) := do
       try Ideil.Rt.IO.rename f (f.toString ++ ".bad") catch _ => pure ()
       lastIgnored.set s!"{Session.ignoreReason t} (kept as {f.fileName.getD ""}.bad)"
       return none
-    return if s.root == root then some s else none
+    if s.root == root then return some s
+    -- FV (QA7-501): the file was saved under another spelling of the same folder
+    return if (← canonical s.root) == (← canonical root) then some s else none
   catch _ => return none
 
 /-- Write `sess` to `f`; `false` when the write failed. -/
