@@ -400,7 +400,8 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.sessionIgnored why) => ({ s with message := s!"session file ignored: {why}" }, #[])  -- F-1 (QA7-106)
   | .app (.sessionSaved ok f) => s.sessionSavedMsg ok f  -- round 4 W2
   | .app (.webEvent k u) => s.webMsgB2 k u  -- round 4 B3: the web window; B2: `jump` → the Lean declaration
-  | .app (.blueprintRead r) => s.blueprintReadMsg r  -- round 4 B2: the reader tab
+  | .app (.blueprintRead r) => s.blueprintReadMsgB5 r  -- round 4 B2: the reader tab; B5: or the work queue's read
+  | .app (.sorriesScanned root hits) => s.sorriesMsg root hits  -- round 4 B5: the sorry scan's answer
   | .app (.declFound n l) => s.declFoundMsg n l  -- round 4 B2: a `Lean:` link's declaration
   | .app m =>
     match s.searchMsg m with  -- WP3-U5: search / replace answers (stale ids dropped)
@@ -431,6 +432,7 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let (s', cmds) := let (s'', c) := s'.treeKick; (s'', cmds ++ c)
   let (s', cmds) := let (s'', c) := s'.gitKick e cmds; (s'', cmds ++ c)  -- WP3-U6
   let (s', cmds) := let (s'', c) := s'.comparatorKick; (s'', cmds ++ c)  -- WP3-U7
+  let (s', cmds) := let (s'', c) := s'.b5Kick e cmds; (s'', cmds ++ c)  -- round 4 B5: re-scan on save / F5, the work queue after a build, a card jump
   let s' := s'.codeActionsKick e cmds  -- E3: edit generation, debounced code-action requests
   let s' := RunChrome.kick s'  -- WP3-U8: the outline's symbols, once per text version
   let s' := s'.refreshPreviews  -- round 4 C2: Markdown previews follow their source (300 ms) and the width

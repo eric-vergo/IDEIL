@@ -22,3 +22,19 @@ structure SearchHit where
 deriving Repr, BEq, Inhabited
 
 end Ideil.UI
+
+namespace Ideil.UI
+
+/-- Round 4 B5: a `sorry` found on disk (`Ideil.Project.Search.sorryHits`): the file (absolute),
+its 0-based line and codepoint column, the line's text, and the enclosing declaration's name
+(`Sorries.declBefore`; `""` when none). The tracker's rows re-scan an open buffer instead, so a
+stale disk hit is never shown. -/
+structure SorryHit where
+  path : System.FilePath
+  line : Nat
+  col : Nat
+  text : String
+  decl : String := ""
+deriving Repr, BEq, Inhabited
+
+end Ideil.UI

@@ -89,6 +89,12 @@ inductive Command where
   /-- Round 4 M1: the find bar's `[Aa]` (match case on / off / smart; Alt-C in the bar). -/
   | findToggleCase
   -- M1 end
+  -- B5 begin
+  /-- Round 4 B5: the blueprint work queue (the panel's Work Queue tab; `workQueueRefresh` is its
+  `[Refresh]`: read the site again) and the project-wide sorry tracker (the Sorries tab; the
+  command re-scans, so it is also its `[Refresh]`). -/
+  | blueprintWorkQueue | workQueueRefresh | sorryTracker
+  -- B5 end
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -128,7 +134,8 @@ def all : Array Command := #[
   blueprintBuild, blueprintServe, blueprintStop, blueprintOpen, blueprintOpenWeb, blueprintOpenBrowser, buildCancel,  -- round 4 B1
   openDocs,  -- round 4 B4
   scratchpad, scratchRun, scratchClear, scratchHistory,  -- round 4 B6
-  findToggleCase]  -- round 4 M1
+  findToggleCase,  -- round 4 M1
+  blueprintWorkQueue, workQueueRefresh, sorryTracker]  -- round 4 B5
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -269,6 +276,9 @@ def title : Command → String
   | scratchHistory => "Scratchpad: History…"
   | scratchFill t => s!"Scratchpad: Use {t}"
   | findToggleCase => "Find: Toggle Match Case"  -- round 4 M1
+  | blueprintWorkQueue => "Blueprint: Work Queue"  -- round 4 B5
+  | workQueueRefresh => "Blueprint: Refresh Work Queue"
+  | sorryTracker => "Lean: Sorry Tracker"
 
 
 /-- Round 4 W3: the command's stable name for `~/.config/ideil/commands`: its constructor name
@@ -289,6 +299,7 @@ View ▸ Command Palette…; `quit`). W1's `hidden` commands are excluded too. -
 def noMru : Command → Bool
   | setLanguage _ | clearCommandMru | palette | quit => true
   | scratchFill _ | scratchRun | scratchClear | scratchHistory => true  -- round 4 B6: panel buttons, a pick's accept
+  | workQueueRefresh => true  -- round 4 B5: a panel button
   | _ => false
 
 /-- The message of a command that has no implementation yet (later packages add them). -/

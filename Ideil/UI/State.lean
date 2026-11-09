@@ -128,6 +128,11 @@ inductive AppJob where
   (`Project.Search.findDecl`; answer: `AppMsg.declFound`). -/
   | findDecl (root : System.FilePath) (name : String)
   -- B2 end
+  -- B5 begin
+  /-- Round 4 B5: scan the `.lean` files under `root` for `sorry` (`Project.Search.sorryHits`;
+  answer: `AppMsg.sorriesScanned root`). -/
+  | scanSorries (root : System.FilePath)
+  -- B5 end
 deriving Repr, BEq, Inhabited
 
 /-- Round 4 B1: what `Cmd.blueprint` asks the engine bridge to do. -/
@@ -545,6 +550,36 @@ structure WebState where
   testUrl : String := ""
 deriving Repr, BEq, Inhabited
 
+-- B5 begin
+/-- Round 4 B5: the sorry tracker (`Ideil/UI/Sorries.lean`, `Ideil/UI/RunSorries.lean`). -/
+structure SorryState where
+  /-- The rows shown (disk hits merged with the open buffers; `Sorries.mergeSorries`). -/
+  rows : Array AuditRow := #[]
+  /-- A scan answered at least once (the status item shows `? 0 sorries` only then). -/
+  scanned : Bool := false
+  /-- A scan job is in flight. -/
+  pending : Bool := false
+  /-- The tracker was opened: saves and F5 re-scan, the rows follow the buffers. -/
+  wanted : Bool := false
+  /-- The last scan's disk hits (merged again with the buffers on every save). -/
+  disk : Array SorryHit := #[]
+  /-- The root the disk hits are for. -/
+  root : String := ""
+deriving Repr, Inhabited
+
+/-- Round 4 B5: the blueprint work queue (`Ideil/UI/WorkQueue.lean`, `Ideil/UI/RunSorries.lean`). -/
+structure WorkQueueState where
+  /-- The queue was opened: a finished blueprint build re-reads the site and refreshes it. -/
+  wanted : Bool := false
+  /-- The next `AppMsg.blueprintRead` is for the queue (no reader tab opens for it). -/
+  pendingRead : Bool := false
+  /-- `blueprint.building` as last seen (to notice a build ending). -/
+  wasBuilding : Bool := false
+  /-- A row without a located declaration was activated: open its card in the reader. -/
+  gotoLabel? : Option String := none
+deriving Repr, BEq, Inhabited
+-- B5 end
+
 structure State where
   /-- Open documents. Invariant: nonempty (closing the last tab leaves an untitled one). -/
   docs : Array EditorDoc := #[{}]
@@ -728,6 +763,10 @@ structure State where
   /-- The cell of the last `Drag.select` motion (drag-select auto-scroll on the tick). -/
   dragAt? : Option (Nat × Nat) := none
   -- M1 end
+  -- B5 begin (work queue + sorry tracker; `Ideil/UI/RunSorries.lean`) --------------------------
+  sorries : SorryState := {}
+  workQueue : WorkQueueState := {}
+  -- B5 end
 deriving Inhabited
 
 namespace State

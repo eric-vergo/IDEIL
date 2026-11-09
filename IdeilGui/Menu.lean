@@ -79,7 +79,8 @@ def menus : Array (String × Array MenuEntry) := #[
   -- round 4 B1 (B-common): the Blueprint menu; B5/B6 append Work Queue, Sorry Tracker, Scratchpad
   ("Blueprint", #[c "Build" .blueprintBuild, c "Build and Serve" .blueprintServe, c "Stop Server" .blueprintStop, sep,
     c "Open" .blueprintOpen, c "Open in Web View" .blueprintOpenWeb, c "Open in Browser" .blueprintOpenBrowser, sep,
-    c "Scratchpad" .scratchpad]),  -- round 4 B6 (B5 adds Work Queue, Sorry Tracker before it)
+    c "Work Queue" .blueprintWorkQueue, c "Sorry Tracker" .sorryTracker,  -- round 4 B5
+    c "Scratchpad" .scratchpad]),  -- round 4 B6
   ("Window", #[nat "Minimize" "performMiniaturize:" "Cmd-M", nat "Zoom" "performZoom:", sep,
     nat "Bring All to Front" "arrangeInFront:"])]
 
