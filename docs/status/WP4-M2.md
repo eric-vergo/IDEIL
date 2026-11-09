@@ -51,7 +51,7 @@ Decision file: `docs/decisions/WP4-M2-mouse-targets.md`.
   line; `Update.lean` two named hook lines (`m2Mouse` before `splitMouse`, `m2Msg` first in `.app`);
   `View.lean` one import, `drawPanelHeaderButtons` + one call line, one `decorations` line;
   `IdeilGui/Loop.lean` `shapeAt` one line; `lakefile.lean` `M2Tests`; `Gui.lean` import + run line;
-  `gui-smoke.sh` the r16 block; `RunDialog.lean` the `deletePath` arm. Feature code in
+  `gui-smoke.sh` the r19 block; `RunDialog.lean` the `deletePath` arm. Feature code in
   `Scrollbar.lean`, `RunMouse.lean`, `RunTreeOps.lean`, `ContextMenu.lean`, `RunMenu.lean`,
   `RunChrome.lean`, `RunPanel.lean`, `RunSplit.lean`, `Chrome.lean`, `Panel.lean`, `Git.lean`,
   `Layout.lean`, `App.lean` (four job arms). No new C, `docs/PURITY.md` unchanged (the jobs use
