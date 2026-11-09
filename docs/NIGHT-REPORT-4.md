@@ -1208,11 +1208,11 @@ input.
 | QA3-02 | P3 | The Build panel on a Mathlib project is mostly Lake's module-system warnings | open (no status in the row) |
 | QA6-209 | P3 | Infoview `‖` does nothing when clicked with the editor focused | not reproduced (three times in round 3; not re-run in round 4) |
 | QA6-512 | P3 | A local variable's context menu has no symbol items (GUI) | not reproduced (round 3 F; not re-run) |
-| QA5-10, QA5-14 | P3 | Palette / engine messages per shell; GUI dot pixels and 4-digit gutter | the row text still says only the UI half was fixed (F1b, round 2) and leaves the GUI half to F1a. Neither the round-2 nor the round-3 report lists them as open, so the rows are probably stale. Worth a check |
+| QA5-10, QA5-14 | P3 | Palette / engine messages per shell; GUI dot pixels and 4-digit gutter | checked after the report (15:10): both **fixed**, the row text was stale. QA5-10: F1b `9f47342` + F1a `962f926` (`isGui := true` in `IdeilGui/Loop.lean`, external F2 refuses before the prompt); QA5-14: F1a `d24d5bf` (atlas) + F1b `9f47342` (gutter). Unit `QA5-10 *` / `QA5-14 *` and the GUI stub rename check pass on `7210719`; BUGS rows rewritten |
 
 That is **5 open rows** (QA6-102 at P2; QA6-120, QA2-09, QA3-01 and QA3-02 at P3), **1
 deferred** (QA6-514), **1 partly open** (QA6-503's project-wide part) and **2 not reproduced**
-(QA6-209, QA6-512). Two more rows carry stale half-fixed text (QA5-10, QA5-14). The same set was
+(QA6-209, QA6-512). Two more rows carried stale half-fixed text (QA5-10, QA5-14); both are fixed (checked after the report). The same set was
 open after round 3, and round 4 added no open row.
 
 Items V could not run for want of Screen Recording (hand pointers; the web window's content; a real
