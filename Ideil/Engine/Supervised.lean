@@ -665,6 +665,7 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
     -- next scratch command runs in the new worker.
     evalScratch := fun t => do
       let restart (why : String) : IO Unit := do
+        if ← st.stopped.get then return  -- a scratch pending at shutdown must not spawn a worker
         st.mutLock.atomically (m := IO) (respawn st)
         st.note.set (some s!"worker restarted ({why})")
       match ← call st (.evalScratch t) (q + 2 * st.goalTimeoutMs) with
