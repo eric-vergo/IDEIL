@@ -53,6 +53,22 @@ The night is over: WP-01..WP-16 are merged or ready to merge, and the final regr
 
 The GUI ships as a macOS app: `bash scripts/bundle-app.sh --test --install` builds `dist/IDEIL.app` and copies it to /Applications (docs/MAC-APP.md).
 
+## Round 4 in progress (2026-10-27 → ; resume point `docs/NIGHT-LOG-4.md`)
+
+Round 4 (`docs/PLAN-4.md`: opening experience, blueprint, viewers, split editor, mouse parity)
+is partly merged on the same branch: P1, C1, C3, W1, W3, C2, W2, C4, W5, QA-1, F-1 and B3 (last
+merge `f11c112`, accepted). B1 (blueprint build/serve) and B4 (Mathlib docs lookup) were
+dispatched on the old machine and never pushed; everything from B1/B2/B4/B5/B6 on in the
+package table is still open. Status files `docs/status/WP4-*.md`, decisions `docs/decisions/WP4-*.md`,
+QA pass 1 `docs/qa/round5/PASS-1.md`, bugs `QA7-*` in `docs/qa/BUGS.md`.
+
+**New machine (2026-11-08)**: Apple M2 Ultra, macOS 26.6, Command Line Tools 27. Bootstrap needed
+only raylib, pexpect/pyte, the harness `npm install`, Playwright and `vendor/lean4lean`. Two
+machine differences: (1) the GUI link against the CLT 27 SDK fails in Lean's bundled lld
+(fixed by `macSdkPath` in `lakefile.lean`, `docs/decisions/mac-sdk-tapi.md`); (2) the timing
+check `50k first frame < 100 ms` (LeanTests/Unit.lean) measures 118–126 ms here vs 85 ms on the
+M4 Pro, so `qa.sh` reports `unit=FAIL(1)` on an otherwise green tree until it is re-baselined.
+
 ## Round 2 complete (2026-10-25)
 
 Round 2 (`docs/PLAN-2.md`: editor features, infoview, file tree, navigation, GUI polish) is

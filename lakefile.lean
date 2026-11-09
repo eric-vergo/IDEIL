@@ -240,6 +240,26 @@ lean_lib F1R4Tests where
 lean_lib B3Tests where
   roots := #[`LeanTests.B3Web]
 
+/-- The macOS SDK the GUI links against: `xcrun --show-sdk-path` (honours `SDKROOT`), unless that
+SDK's TAPI stubs name a target Lean 4.35's bundled `ld64.lld` rejects (`arm64e.x1-macos` since
+Command Line Tools 27: "could not load TAPI file ... unknown target"); then the newest sibling
+`MacOSX*.sdk` whose stubs it can read (CLT 27 keeps the 26.5 SDK installed next to 27.0). See
+`docs/decisions/mac-sdk-tapi.md`. -/
+def macSdkPath : IO String := do
+  let sdk := (← IO.Process.output { cmd := "xcrun", args := #["--show-sdk-path"] }).stdout.trimAscii.toString
+  let unreadable (s : String) : IO Bool := do
+    let tbd : System.FilePath := s ++ "/System/Library/Frameworks/Cocoa.framework/Cocoa.tbd"
+    unless ← tbd.pathExists do return false
+    return ((← IO.FS.readFile tbd).splitOn "arm64e.x1").length > 1
+  unless ← unreadable sdk do return sdk
+  let dir := (System.FilePath.mk sdk).parent.getD "/Library/Developer/CommandLineTools/SDKs"
+  let mut best := sdk
+  for e in (← dir.readDir).qsort (·.fileName < ·.fileName) do
+    let n := e.fileName
+    if n.startsWith "MacOSX" && n.endsWith ".sdk" && (n.drop 6).front.isDigit then
+      unless ← unreadable e.path.toString do best := e.path.toString
+  return best
+
 lean_exe «ideil-gui» where
   root := `IdeilGui.Main
   supportInterpreter := true
@@ -253,8 +273,8 @@ lean_exe «ideil-gui» where
   -- c/ideil_gui_keys.c can call GLFW's public API, which Homebrew's dylib does not export.
   moreLinkArgs := run_io do
     let rl ← raylibPrefix
-    -- Lean's bundled clang/lld has no macOS SDK search path for frameworks: ask xcrun.
-    let sdk := (← IO.Process.output { cmd := "xcrun", args := #["--show-sdk-path"] }).stdout.trimAscii.toString
+    -- Lean's bundled clang/lld has no macOS SDK search path for frameworks: ask xcrun (via macSdkPath).
+    let sdk ← macSdkPath
     return #[rl ++ "/lib/libraylib.a", "-F" ++ sdk ++ "/System/Library/Frameworks", "-L" ++ sdk ++ "/usr/lib",
       "-framework", "Cocoa", "-framework", "IOKit",
       "-framework", "OpenGL", "-framework", "CoreVideo", "-framework", "QuartzCore",

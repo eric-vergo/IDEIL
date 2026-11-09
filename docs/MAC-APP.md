@@ -280,6 +280,10 @@ were none, so the default stays ad hoc. Keeping projects outside the protected f
   argument paths.
 - macOS 26 or later (`LSMinimumSystemVersion`): Homebrew's static `libraylib.a` is built for
   26.0, and the binary is linked with `-mmacosx-version-min=26.0` (WP3-U3b).
+- The link uses Lean 4.35's bundled `ld64.lld`, which cannot read the TAPI stubs of the macOS 27
+  SDK (Command Line Tools 27, target `arm64e.x1-macos`). `macSdkPath` in `lakefile.lean` then
+  links against the newest older `MacOSX*.sdk` installed beside it (26.5 on CLT 27); an
+  explicit `SDKROOT` is honoured first (`docs/decisions/mac-sdk-tapi.md`).
 - `Contents/MacOS/IDEIL` (190 MB) and `ideil-engine` (181 MB) each link the Lean toolchain's
   runtime, elaborator and kernel statically. Stripping was not attempted.
 - Apple Silicon only (`LSArchitecturePriority`), as is the rest of the Mac build.
