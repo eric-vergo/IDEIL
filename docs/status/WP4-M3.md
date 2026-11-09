@@ -111,20 +111,20 @@ menu, the panel menu), `docs/decisions/WP4-M3-command-bar-default.md` (the produ
   `newTerminal` (Terminal), `searchAgain` (Edit), `findToggleCase` (Edit) all have entries;
   `treeOpAccept` exempt (hidden).
 
-## Acceptance (on `wt-m3`; `git merge claude/ideil-research-scope-az6yia` = already up to date at e649ce0)
+## Acceptance (on `wt-m3` after `git merge claude/ideil-research-scope-az6yia`: 192d7c1 (M2's `--wfail` fix) merged as 25bb7cd; the suites below ran on cd67927 = e649ce0 + M3, then the build / unit / stub / engine / purity / home-leak set again on 25bb7cd with the same tails)
 
 | Check | Tail |
 |---|---|
-| `lake build --wfail` | TAIL_BUILD |
-| `lake exe ideil-test` | TAIL_UNIT |
-| `lake exe ideil-gui-test` | TAIL_GUI |
-| `lake exe ideil-engine-test` | TAIL_ENGINE |
-| `bash scripts/purity-check.sh` | TAIL_PURITY |
-| `home-leak-check.sh` ideil-test / ideil-gui-test / ideil-engine-test | TAIL_LEAK |
-| pty suite (`IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib`) | TAIL_PTY |
-| `bash scripts/gui-smoke.sh` | TAIL_SMOKE |
-| `bash scripts/gui-regress.sh` | TAIL_REGRESS |
-| `bash scripts/bundle-app.sh --test` | TAIL_BUNDLE |
+| `lake build --wfail` | Build completed successfully (368 jobs); `lake build --wfail ideil-test ideil-gui-test ideil-engine-test`: Build completed successfully (438 jobs), no warnings |
+| `lake exe ideil-test` | unit: 1073 passed, 0 failed |
+| `lake exe ideil-gui-test` | gui stub: 1587 passed, 0 failed (M3: 92 checks in `LeanTests/M3Menus.lean`) |
+| `lake exe ideil-engine-test` | engine-unit: 283 passed, 0 failed |
+| `bash scripts/purity-check.sh` | purity-check: PASS (no new C) |
+| `home-leak-check.sh` ideil-test / ideil-gui-test / ideil-engine-test | nothing written under HOME (exit 0) ×3 |
+| pty suite (`IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib`) | Ran 196 tests in 402.8 s, OK (skipped=3) (incl. `94_tui_menus`; 64 / 73 / 93 keep their bar through the harness rule) |
+| `bash scripts/gui-smoke.sh` | gui-smoke: PASS (exit 0; r20 = `tests/gui/menus_mouse.txt`, 7 shots `menus_*.png`; the three scripts with moved `menu` steps pass) |
+| `bash scripts/gui-regress.sh` | gui-regress: PASS (idle-cpu 30 ms in 10 s, 0 %) |
+| `bash scripts/bundle-app.sh --test` | bundle-app: OK dist/IDEIL.app (worker PASS) |
 | `mac-menu-check.sh`, real-input `mac-drive.sh` | blocked: macOS Automation permission pending (`timeout 8 osascript … System Events` exit 124; deferred to QA-3). The bar list in the script is updated; `U3Menus` / `M3Menus` pin the layout. |
 
 ## Real check
