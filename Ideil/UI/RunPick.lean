@@ -40,7 +40,7 @@ def pickGeo? (s : State) : Option (QuickPickState × PickGeo) :=
 /-- Esc's state: the go-to-line preview undone (`restore` is `State.restorePreview`), the pick
 and a pending Compare With closed. -/
 def pickClosed (restore : State → QuickPickState → State) (s : State) (q : QuickPickState) : State :=
-  { restore s q with overlay := none, compareFrom? := none }
+  { (restore s q).clearCloseAfterSave with overlay := none, compareFrom? := none }  -- F-3 (QA7-305)
 
 /-- The mouse while a quick pick is open (see the module doc); `none`: no pick, a press outside
 its box, or a mode that captures the input. `accept` is `State.quickPickAccept`, `restore`

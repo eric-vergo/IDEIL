@@ -309,7 +309,7 @@ def toggleProblems (s : State) : State × Array Cmd :=
     ({ s with build := { s.build with visible := false } }.normalizeFocus, #[])
   else
     let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .problems } }
-    let message := if (layout s).panel.h == 0 then s!"The panel needs at least 12 rows (now {s.rows})" else ""
+    let message := if (layout s).panel.h == 0 then s.panelTooSmallMsg else ""  -- F-3 (QA7-307)
     ({ s with message }, #[])
 
 /-- Jump to Problems row `i` (records the place for Go Back). -/

@@ -50,7 +50,7 @@ rows) only a message; `termSync` starts it once the panel appears. -/
 def spawnTerminal (s : State) : State × Array Cmd :=
   let b := Terminal.bodyRect (layout s)
   if b.h == 0 || b.w == 0 then
-    ({ s with message := s!"The panel needs at least 12 rows (now {s.rows})" }, #[])
+    ({ s with message := s.panelTooSmallMsg }, #[])
   else
     let t := s.term
     let cwd := s.termCwd
@@ -66,7 +66,7 @@ def toggleTerminal (s : State) : State × Array Cmd :=
   else
     let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .terminal } }
     if (layout s).panel.h ≤ 1 then
-      ({ s with message := s!"The panel needs at least 12 rows (now {s.rows})" }, #[])
+      ({ s with message := s.panelTooSmallMsg }, #[])
     else
     let s := { s with focus := .panel }
     if s.term.alive || s.term.spawnRequested then (s, #[]) else s.spawnTerminal

@@ -308,7 +308,7 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .newTerminal =>
     let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .terminal } }
-    if (layout s).panel.h ≤ 1 then some ({ s with message := s!"The panel needs at least 12 rows (now {s.rows})" }, #[]) else
+    if (layout s).panel.h ≤ 1 then some ({ s with message := s.panelTooSmallMsg }, #[]) else
     let s := { s with focus := .panel }
     if s.term.alive || s.term.spawnRequested then
       let (s, c1) := s.killTerminal

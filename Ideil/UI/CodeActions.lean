@@ -32,6 +32,9 @@ def debounceMs : Nat := 300
 /-- A navigation request with no answer stops holding the slot after this long. -/
 def slotTimeoutMs : Nat := 5000
 def lookingMessage : String := "Looking for code actions…"
+/-- F-3 (QA7-309): the engine is off (`engine: off`), or the tab has none (`engine: -`). -/
+def engineOffMessage : String := "No code actions (engine off)"
+def noEngineTabMessage : String := "No code actions (no engine for this tab)"
 def noneMessage : String := "No code actions here"
 def pickTitle : String := "Quick Fix (Enter applies, Esc closes)"
 /-- F-V (QA6-522): the engine's `Try exact? here` action (`Ideil.Engine.Embedded.tryExactTitle`). -/
@@ -122,6 +125,10 @@ def quickFixCmd (s : State) : State × Array Cmd :=
     | some (l, g, _) => l == c.line && g == s.cur.editGen
     | none => false
   if fresh then (s.openQuickFixPick, #[]) else
+  -- F-3 (QA7-309): no engine will answer: say so now instead of `Looking…` for ever
+  if s.readOnly || s.cur.kind != .text || !s.cur.lang.hasEngine || s.doc.loadError.isSome then
+    ({ s with message := CodeActions.noEngineTabMessage }, #[]) else
+  if s.engineLabel.startsWith "engine:" then ({ s with message := CodeActions.engineOffMessage }, #[]) else
   let s := s.requestCodeActions c.line (auto := false)
   let s := s.modifyDoc fun d => { d with caTrack := { d.caTrack with openOnAnswer := true } }
   ({ s with message := CodeActions.lookingMessage }, #[])

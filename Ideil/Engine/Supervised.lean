@@ -21,7 +21,10 @@ RSS watchdog (`IDEIL_WORKER_RSS_POLL_MS`, default 3000, `0` disables; F-2 rule i
 below: growth over the post-import baseline or the hard cap, idle and no request in flight →
 respawn with `status.note?`). A respawn replays the current document (`openDoc`, then
 `update` to the current version). The same poll replaces a worker that stays CPU-busy while
-idle after an update (an uncancellable `#eval` loop, QA6-208).
+idle after an update (an uncancellable `#eval` loop, QA6-208). F-3 (QA7-311): while a scratch
+evaluation is pending, `evalScratch` samples the worker's RSS every `IDEIL_SCRATCH_RSS_POLL_MS`
+(500) and replaces it once it grew by more than `IDEIL_SCRATCH_RSS_MB` (8192; `off` disables)
+over its RSS at the start, with the row `scratchRssRestartedMsg`.
 
 A worker that dies is reported once in `status.lastError` (`worker exited (exit code N): <stderr
 tail>`); pending requests answer their defaults; `restart` starts a new one.
@@ -94,6 +97,12 @@ structure State where
   env : Array (String × Option String) := #[]
   /-- F-4: the not-responding note was given for the current worker. -/
   helloWarned : IO.Ref Bool
+  /-- F-3 (QA7-311): the RSS growth (MB) a scratch evaluation may add to the worker before it
+  is replaced (`IDEIL_SCRATCH_RSS_MB`, default 8192; `off` / `0`: `none`, no cap). -/
+  scratchRssCapMb : Option Nat := some 8192
+  /-- F-3 (QA7-311): how often (ms) the worker's RSS is sampled while a scratch evaluation is
+  pending (`IDEIL_SCRATCH_RSS_POLL_MS`, default 500). -/
+  scratchPollMs : Nat := 500
 
 /-- F-4 (QA6-102): appended to the status label while the worker has not said `hello`. -/
 def noAnswerTag : String := " [no answer]"
@@ -496,15 +505,30 @@ def findWorker : IO String := do
     if ← fileExists p then return p.toString
   throw <| .userError "ideil-engine (the engine worker) not found: build it or set IDEIL_WORKER_EXE"
 
+/-- F-3 (QA7-311): `IDEIL_SCRATCH_RSS_MB`: the growth cap of a scratch evaluation in MB
+(default 8192); `off` or `0` disables it. -/
+def scratchRssCapFromEnv : IO (Option Nat) := do
+  match (← IO.getEnv "IDEIL_SCRATCH_RSS_MB").map (·.trimAscii.toString) with
+  | some "off" | some "0" => return none
+  | some v => return some (v.toNat?.getD 8192)
+  | none => return some 8192
+
 /-- `args`: the worker's command line after the executable (`Worker.Args.toList`, starting
 with `--serve`). Spawns the worker now; throws when it cannot be started. -/
 def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat := 5000)
-    (env : Array (String × Option String) := #[]) (helloMs? : Option Nat := none) : IO Engine := do
+    (env : Array (String × Option String) := #[]) (helloMs? : Option Nat := none)
+    (scratchRssCapMb? : Option (Option Nat) := none) : IO Engine := do
   let helloMs ← match helloMs? with
     | some n => pure n
     | none => envNat "IDEIL_WORKER_HELLO_MS" 10000
+  -- F-3 (QA7-311): the scratch memory cap (tests pass theirs)
+  let scratchRssCapMb ← match scratchRssCapMb? with
+    | some c => pure c
+    | none => scratchRssCapFromEnv
+  let scratchPollMs ← envNat "IDEIL_SCRATCH_RSS_POLL_MS" 500
   let st : State := {
     helloMs, env, helloWarned := ← IO.mkRef false
+    scratchRssCapMb, scratchPollMs := max 50 scratchPollMs
     exe := exe.toString, workerArgs := args, goalTimeoutMs
     respawnOnHeader := (← IO.getEnv "IDEIL_WORKER_RESPAWN_ON_HEADER") != some "0"
     conn := ← IO.mkRef none
@@ -663,20 +687,45 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
     -- F-2 (QA7-202): a timed-out evaluation keeps spinning in the worker (interpreted code is
     -- not cancellable), so the worker is replaced at once (`respawn` replays the document); the
     -- next scratch command runs in the new worker.
+    -- F-3 (QA7-311): while the answer is pending the worker's RSS is sampled every
+    -- `scratchPollMs`; growth beyond `scratchRssCapMb` over the RSS at the start replaces the
+    -- worker at once (QA saw 44 GB inside the 10 s window), with its own row.
     evalScratch := fun t => do
       let restart (why : String) : IO Unit := do
         if ← st.stopped.get then return  -- a scratch pending at shutdown must not spawn a worker
         st.mutLock.atomically (m := IO) (respawn st)
         st.note.set (some s!"worker restarted ({why})")
-      match ← call st (.evalScratch t) (q + 2 * st.goalTimeoutMs) with
-      | some (.scratch ds) =>
+      let (id, p) ← request st (.evalScratch t)
+      let pid? ← (← st.conn.get).mapM fun c => pure c.child.pid.toNat
+      let startMb? ← match st.scratchRssCapMb, pid? with
+        | some _, some pid => pure ((← sample pid none).map (·.1))
+        | _, _ => pure none
+      let deadline := (← IO.monoMsNow) + q + 2 * st.goalTimeoutMs
+      let mut answer : Option (Option (Except String Resp)) := none  -- `some none`: timed out
+      let mut exceeded? : Option (Nat × Nat) := none  -- (RSS now, cap)
+      repeat
+        match ← waitTimeout p.result? st.scratchPollMs with
+        | some (some r) => answer := some (some r); break
+        | some none => answer := some (some (.error "request dropped")); break
+        | none => pure ()
+        if (← IO.monoMsNow) ≥ deadline then answer := some none; break
+        if let (some cap, some start, some pid) := (st.scratchRssCapMb, startMb?, pid?) then
+          if let some (mb, _) ← sample pid none then
+            if mb > start + cap then exceeded? := some (mb, cap); break
+      if let some (mb, cap) := exceeded? then
+        st.pending.modify (·.erase id)
+        restart s!"a scratch evaluation exceeded {cap} MB of growth"
+        return #[scratchError (scratchRssRestartedMsg mb cap)]
+      match answer with
+      | some (some (.ok (.scratch ds))) =>
         if ds.any isScratchTimeout then
           restart "a scratch evaluation did not stop"
           return ds.map fun d => if isScratchTimeout d then
             { d with message := scratchTimeoutRestartedMsg (2 * st.goalTimeoutMs) } else d
         return ds
-      | some (.error e) => return #[scratchError s!"scratch: {e}"]
+      | some (some (.ok (.error e))) => return #[scratchError s!"scratch: {e}"]
       | _ =>
+        st.pending.modify (·.erase id)
         restart "no answer to a scratch evaluation"
         return #[scratchError "scratch: no answer from the worker; the worker was restarted"]
   }

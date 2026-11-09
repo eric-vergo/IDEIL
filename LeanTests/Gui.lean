@@ -31,6 +31,7 @@ import LeanTests.B6Scratch
 import LeanTests.M1Dialogs
 import LeanTests.M2Mouse
 import LeanTests.M3Menus
+import LeanTests.F3Round4
 import LeanTests.B2Blueprint
 import LeanTests.B5Sorries
 
@@ -386,6 +387,8 @@ def main : IO UInt32 := do
   F1Round4.run (fun n ok d => check r n ok d)
   -- round 4 F-2: the QA-2 fixes (LeanTests/F2Round4.lean)
   F2Round4.run (fun n ok d => check r n ok d)
+  -- round 4 F-3: the QA-3 fixes (LeanTests/F3Round4.lean)
+  F3Round4.run (fun n ok d => check r n ok d)
   -- round 4 B3: the web window (LeanTests/B3Web.lean)
   B3Web.run (fun n ok d => check r n ok d)
   -- round 4 B1: blueprint build / serve / cancel, the panel button row (LeanTests/B1Blueprint.lean)

@@ -61,7 +61,8 @@ def showMenu (s : State) (items : Array MenuItem) (col row : Nat) (from_ : Regio
   if items.isEmpty then s else
   let rc := Hover.place ⟨0, 0, s.cols, s.rows⟩ col row (ContextMenu.width items) items.size
   if rc.isEmpty then s else
-  { s with overlay := some (.contextMenu { items := items.extract 0 rc.h, rect := rc, «from» := from_ }),
+  -- F-3 (QA7-302): every item is kept; a box shorter than the items scrolls (`ContextMenu.scroll`)
+  { s with overlay := some (.contextMenu { items, rect := rc, «from» := from_ }),
            hover? := none, completion? := none, mouseRest? := none, chord? := none, drag := none }
 
 /-- WP4-P1: open `items` as a context menu at screen cell (col, row), opened on region `from_`
@@ -129,7 +130,8 @@ def openContextMenu (s : State) (col row : Nat) : State :=
   -- WP4-P1: the command bar's centre box: Command Palette… / Go to File… / Symbol… / Line…
   | some .commandBar => if l.barHit? col row == some .centre then s.openMenuWith (ContextMenu.forBar s.isGui) col row .commandBar else s
   -- round 4 M3: the status bar: the panel's tabs and the key reference
-  | some .status => s.showMenu (ContextMenu.forStatusPanel s.isGui) col row .status
+  -- F-3 (QA7-303): with the bar (and its `≡`) hidden, the menu's first row opens the menu tree
+  | some .status => s.showMenu (ContextMenu.forStatusPanel s.isGui (if l.commandBar.isEmpty then some (col, row) else none)) col row .status
   | _ => s
 
 /-- Shift-F10: the menu of the focused pane, at the cursor (editor), the selected row (tree,
@@ -229,7 +231,8 @@ def openSubmenu (s : State) (m : ContextMenu) (i : Nat) (name : String) : State 
   let rc := s.submenuRect parentM.rect i items
   if rc.isEmpty then s else
   let parent : MenuParent := { items := parentM.items, rect := parentM.rect, sel := i }
-  let sub : ContextMenu := { items := items.extract 0 rc.h, rect := rc, «from» := m.«from», parent? := some parent }
+  -- F-3 (QA7-302): every item is kept; a box shorter than the items scrolls
+  let sub : ContextMenu := { items, rect := rc, «from» := m.«from», parent? := some parent }
   { s with overlay := some (.contextMenu sub) }
 
 /-- Round 4 M3: back from a submenu to its parent level (`none`: a one-level menu). -/
@@ -259,7 +262,7 @@ def showPanelTab (run : Command → State → State × Array Cmd) (s : State) (t
   | .problems => run .problems s
   | _ =>
     let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := t } }
-    if (layout s).panel.h ≤ 1 then ({ s with message := s!"The panel needs at least 12 rows (now {s.rows})" }, #[])
+    if (layout s).panel.h ≤ 1 then ({ s with message := s.panelTooSmallMsg }, #[])
     else ({ s with focus := .panel }, #[])
 
 -- M3 end
@@ -317,6 +320,8 @@ def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (
   -- round 4 M3
   | .submenu _ => (s, #[])  -- opened by `menuKey` / `menuMouse` while the menu is still up
   | .panelTab t => s.showPanelTab run t
+  -- F-3 (QA7-303): the status menu's `Menu ▸`: the `≡` menu tree hanging from the pressed cell
+  | .menuTree c r => (s.openMenuBar c r, #[])
 
 
 /-- Close the context menu (nothing else changes). -/
@@ -336,8 +341,8 @@ def menuKey (run : Command → State → State × Array Cmd) (s : State) (m : Co
   match k with
   | .up => put (m.move (-1))
   | .down => put (m.move 1)
-  | .home | .pageUp => put { m with sel := 0 }
-  | .endKey | .pageDown => put { m with sel := m.items.size - 1 }
+  | .home | .pageUp => put (m.select 0)
+  | .endKey | .pageDown => put (m.select (m.items.size - 1))  -- F-3: the window follows
   | .esc => some ({ s with overlay := none }, #[])
   | .enter =>
     match sub? with
@@ -373,11 +378,14 @@ def menuMouse (run : Command → State → State × Array Cmd) (s : State) (ms :
     -- rows opens that row's submenu; the `≡` button closes its own menu
     let prow? := m.parentRowAt ms.col ms.row
     let onBar := m.«from» == .commandBar && (layout s).barHit? ms.col ms.row == some .menu
+    let put (m : ContextMenu) : Option (State × Array Cmd) := some ({ s with overlay := some (.contextMenu m) }, #[])
     match ms.kind with
     | .press =>
       if onBar then some ({ s with overlay := none }, #[]) else
       if let some j := prow? then some (s.menuSibling m (Int.ofNat j), #[]) else
       if !inside then none else
+      -- F-3 (QA7-302): a press on the `▲` / `▼` row of a scrolling menu scrolls it by one
+      if let some down := m.indicatorAt ms.col ms.row then put (m.scrollBy (if down then 1 else -1)) else
       match row? with
       | some i =>
         if ms.button == .left then
@@ -394,6 +402,9 @@ def menuMouse (run : Command → State → State × Array Cmd) (s : State) (ms :
       | some i, _ => some ({ s with overlay := some (.contextMenu { m with sel := i }) }, #[])
       | none, some j => if (m.parent?.map (·.sel)) == some j then some (s, #[]) else some (s.menuSibling m (Int.ofNat j), #[])
       | none, none => some (s, #[])
+    -- F-3 (QA7-302): the wheel scrolls a menu taller than its box
+    | .wheelUp => if inside then put (m.scrollBy (-1)) else some (s, #[])
+    | .wheelDown => if inside then put (m.scrollBy 1) else some (s, #[])
     | _ => some (s, #[])
   | _ => none
 

@@ -102,7 +102,7 @@ def quickPickKeyPlain (s : State) (q : QuickPickState) (k : Key) (m : Mods) : St
   | some r => r
   | none =>
   match k with
-  | .esc => ({ s.restorePreview q with overlay := none, compareFrom? := none }, #[])  -- WP3-U7
+  | .esc => ({ (s.restorePreview q).clearCloseAfterSave with overlay := none, compareFrom? := none }, #[])  -- WP3-U7; F-3 (QA7-305)
   | .enter => s.quickPickAccept q
   | .char c => if m.alt || m.ctrl then (s, #[]) else edit (base.push c)
   | .paste t =>

@@ -647,6 +647,59 @@ def scratchRunawayTests (r : IO.Ref Result) : IO Unit := do
   check r "QA7-202: messages" ((scratchTimeoutRestartedMsg 3000).endsWith "the worker was restarted" &&
     isScratchTimeout (scratchError (scratchTimeoutMsg 3000)) && !isScratchTimeout (scratchError scratchNotReadyMsg)) ""
 
+open Ideil.Engine in
+/-- F-3 (QA7-311): a scratch evaluation whose worker grows by more than the cap (here 64 MB
+over its RSS at the start; `IDEIL_SCRATCH_RSS_MB`) is stopped well before the time budget: the
+worker is replaced (new pid, the old process gone), the row names the cap and the RSS, the
+note says so, and the next command runs in the new worker. A cap of `none` keeps F-2's
+time-based rule only. -/
+def scratchRssCapTests (r : IO.Ref Result) : IO Unit := do
+  let exe? ← try some <$> Supervised.findWorker catch _ => pure none
+  let some exe := exe? | check r "QA7-311: ideil-engine worker found" false; return
+  let pidOf (label : String) : Option Nat :=
+    match label.splitOn " (pid " with
+    | _ :: rest :: _ => ((rest.splitOn ")").headD "").toNat?
+    | _ => none
+  let gt := 5000
+  check r "QA7-311: the cap's message and its test" (isScratchRssRestart (scratchError (scratchRssRestartedMsg 900 64)) &&
+    (scratchRssRestartedMsg 900 64).endsWith "exceeded 64 MB of growth (RSS 900 MB) and was restarted" &&
+    !isScratchRssRestart (scratchError (scratchTimeoutRestartedMsg 3000))) ""
+  let eng ← Supervised.create exe ({ goalTimeoutMs := gt } : Worker.Args).toList gt (scratchRssCapMb? := some (some 64))
+  eng.openDoc "/tmp/ideil-f3-rss.lean" "def two := 2\n"
+  let _ ← eng.waitIdle 60000
+  let st0 ← eng.status
+  let some pid0 := pidOf st0.label | check r "QA7-311: the worker's pid in the label" false st0.label; eng.shutdown; return
+  let t0 ← IO.monoMsNow
+  -- a list of 10^9 boxed naturals: gigabytes if it ran to the end (QA's 44 GB spike)
+  let ds ← eng.evalScratch "#eval (List.range 1000000000).length"
+  let dt := (← IO.monoMsNow) - t0
+  check r "QA7-311: the runaway is stopped by the memory cap, long before the 10 s budget"
+    (ds.any isScratchRssRestart && dt < 2 * gt) s!"{repr ds} in {dt} ms"
+  check r "QA7-311: the row names the cap" (ds.any fun d => (d.message.splitOn "exceeded 64 MB of growth (RSS ").length > 1) s!"{repr ds}"
+  let st1 ← eng.status
+  check r "QA7-311: a new worker (pid changed), the note names the cap"
+    (pidOf st1.label != some pid0 && (pidOf st1.label).isSome && st1.note? == some "worker restarted (a scratch evaluation exceeded 64 MB of growth)")
+    s!"{st0.label} → {st1.label} {st1.note?}"
+  let mut gone := false
+  for _ in [0:50] do
+    if (← Supervised.sample pid0 none).isNone then gone := true; break
+    IO.sleep 100
+  check r "QA7-311: the previous worker process has exited (its memory released)" gone s!"pid {pid0} still listed"
+  let ds2 ← eng.evalScratch "#eval two + 2"
+  check r "QA7-311: the next scratch command answers in the new worker" (ds2.any fun d => d.message.trimAscii == "4") s!"{repr ds2}"
+  let st2 ← eng.status
+  check r "QA7-311: a small evaluation keeps the worker" (pidOf st2.label == pidOf st1.label) s!"{st1.label} {st2.label}"
+  eng.shutdown
+  -- the cap off: a modest allocation (tens of MB) passes
+  let eng2 ← Supervised.create exe ({ goalTimeoutMs := gt } : Worker.Args).toList gt (scratchRssCapMb? := some none)
+  eng2.openDoc "/tmp/ideil-f3-rss2.lean" "def two := 2\n"
+  let _ ← eng2.waitIdle 60000
+  let ds3 ← eng2.evalScratch "#eval (List.range 2000000).length"
+  check r "QA7-311: with the cap off a 2-million list evaluates" (ds3.any fun d => d.message.trimAscii == "2000000") s!"{repr ds3}"
+  eng2.shutdown
+  -- the environment rule
+  check r "QA7-311: IDEIL_SCRATCH_RSS_MB default" ((← Supervised.scratchRssCapFromEnv) == some 8192 || (← IO.getEnv "IDEIL_SCRATCH_RSS_MB").isSome) ""
+
 def main : IO UInt32 := do
   Lean.initSearchPath (← Lean.findSysroot)
   unsafe Lean.enableInitializersExecution
@@ -668,6 +721,7 @@ def main : IO UInt32 := do
   dependentSorryTests r
   helloTests r
   scratchRunawayTests r  -- F-2 (QA7-202)
+  scratchRssCapTests r  -- F-3 (QA7-311)
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

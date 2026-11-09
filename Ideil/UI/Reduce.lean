@@ -644,6 +644,16 @@ def modKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
     | .pageDown, false, true => some (s.moveSel true (·.pageDown page))
     | _, _, _ => none
 
+/-- F-3 (QA7-305): the active tab's `closeAfterSave` is dropped (a save that did not happen:
+the Save As prompt or the overwrite dialog cancelled, a revert). -/
+def clearCloseAfterSave (s : State) : State :=
+  if s.cur.closeAfterSave then s.modifyDoc fun d => { d with closeAfterSave := false } else s
+
+/-- F-3 (QA7-305): after the shell saved the active tab (`markSaved`): the Close Tab dialog's
+`[Save]` asked for the tab to close once saved. -/
+def closeAfterSaved (s : State) : State × Array Cmd :=
+  if s.cur.closeAfterSave && !s.doc.dirty then s.closeTabNow s.active else (s, #[])
+
 /-- Called by the shell after a successful save. -/
 def markSaved (s : State) (doc : Document) : State :=
   let n := s.buf.lineCount

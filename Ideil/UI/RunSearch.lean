@@ -44,7 +44,7 @@ def openSearchDocs (s : State) (root : System.FilePath) : Array (System.FilePath
 /-- Show the panel's Search tab. -/
 def showSearchTab (s : State) : State :=
   let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .search } }
-  if (layout s).panel.h == 0 then { s with message := s!"The panel needs at least 12 rows (now {s.rows})" }
+  if (layout s).panel.h == 0 then { s with message := s.panelTooSmallMsg }
   else { s with focus := .panel }
 
 /-- Start a search for `q` (the previous one's answer will be dropped). -/
@@ -69,7 +69,8 @@ def openSearchQuery (s : State) (thenReplace : Bool) : State :=
   let q := sel.getD (if s.search.query.isEmpty then s.findLast else s.search.query)
   let s := s.setSearch fun st => { st with phase := .askQuery thenReplace }
   let c := if thenReplace then Command.replaceInFiles else .findInFiles
-  s.openQuickPick (.input (if thenReplace then replaceInFilesPrompt else findInFilesPrompt) fun _ => some c) (query := q)
+  (s.openQuickPick (.input (if thenReplace then replaceInFilesPrompt else findInFilesPrompt) fun _ => some c) (query := q)).withInputRow
+    (if thenReplace then "[Replace]" else "[Search]")  -- F-3 (QA7-304)
 
 /-- Alt-Shift-F: ask for the query; on Enter, search. -/
 def findInFilesCmd (s : State) : State × Array Cmd :=
@@ -180,8 +181,8 @@ def replaceInFilesCmd (s : State) : State × Array Cmd :=
       let (s, cs) := if t == s.search.query && s.search.running.isNone && !s.search.query.isEmpty
         then (s, #[]) else s.startSearch t
       let s := s.setSearch fun st => { st with phase := .askReplacement }
-      (s.openQuickPick (.input s!"Replace {t} in files with (Enter continues, Esc cancels)"
-        fun _ => some .replaceInFiles) (query := s.search.replacement), cs)
+      ((s.openQuickPick (.input s!"Replace {t} in files with (Enter continues, Esc cancels)"
+        fun _ => some .replaceInFiles) (query := s.search.replacement)).withInputRow "[Replace]", cs)  -- F-3 (QA7-304)
     | .askReplacement | .idle =>
       let s := s.setSearch fun st => { st with replacement := t }
       match s.replaceConfirmText with

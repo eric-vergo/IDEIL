@@ -91,10 +91,10 @@ def saveAsPath (s : State) (answer : String) : System.FilePath :=
 existing file is not overwritten). -/
 def saveUntitled (s : State) : State × Array Cmd :=
   match s.pickAccepted? with
-  | none => (s.openQuickPick (.input (saveAsPrompt s.cur.tabName) fun _ => some .save), #[])
+  | none => ((s.openQuickPick (.input (saveAsPrompt s.cur.tabName) fun _ => some .save)).withInputRow "[Save]", #[])  -- F-3 (QA7-304)
   | some ans =>
     let s := { s with pickAccepted? := none }
-    if ans.trimAscii.isEmpty then ({ s with message := "Save cancelled: empty path" }, #[]) else
+    if ans.trimAscii.isEmpty then ({ s.clearCloseAfterSave with message := "Save cancelled: empty path" }, #[]) else  -- F-3 (QA7-305)
     let p := saveAsPath s ans
     if s.allDocs.any (fun d => s.absPath d.doc.path == p) then  -- round 4 C4
       ({ s with message := s!"{p} is open in another tab" }, #[])

@@ -32,6 +32,7 @@ def dialogRun (run : Command → State → State × Array Cmd) (s : State) (a : 
   | .cancel =>
     -- an overwrite dialog's Cancel disarms the second Ctrl-S; a replace one goes idle
     let s0 := s0.setOverwriteArmed false
+    let s0 := s0.clearCloseAfterSave  -- F-3 (QA7-305): a cancelled save keeps the tab
     let s0 := match s.search.phase with | .confirm => s0.setSearch fun st => { st with phase := .idle } | _ => s0
     (s0, #[])
   | .saveAll => (s0, #[Cmd.saveAll])
@@ -43,10 +44,13 @@ def dialogRun (run : Command → State → State × Array Cmd) (s : State) (a : 
     match mode with
     | .confirmClose i =>
       let (s1, c) := s0.switchTab i
-      if s1.readOnly then ({ s1 with message := State.readOnlyMessage }, c) else (s1, c.push .save)
+      if s1.readOnly then ({ s1 with message := State.readOnlyMessage }, c) else
+      -- F-3 (QA7-305): the dialog is titled Close Tab: the tab closes once the save completed
+      -- (`State.closeAfterSaved` on the shell's save answer)
+      (s1.modifyDoc fun d => { d with closeAfterSave := true }, c.push .save)
     | _ => (s0, #[.save])
   | .overwrite => (s0.setOverwriteArmed true, #[.save])
-  | .revert => (s0.setOverwriteArmed false, #[.checkDisk false true])
+  | .revert => (s0.setOverwriteArmed false |>.clearCloseAfterSave, #[.checkDisk false true])  -- F-3: the revert keeps the tab
   | .replaceAll => (s0.setSearch fun st => { st with phase := .idle }).doReplace
   | .run c => run c s0
   | .deletePath p => ({ s0 with message := s!"Deleting {p.fileName.getD p.toString}…" }, #[.io (.deletePath p)])  -- M2: the shell deletes, `treeMsg` answers

@@ -44,12 +44,13 @@ IDEIL was started in (`/` from Finder). -/
 def pickStartDir (s : State) : System.FilePath :=
   if !s.tree.root.toString.isEmpty then s.tree.root else
   let p := s.doc.path
-  if s.cur.kind == .text && !s.cur.untitled && p.isAbsolute then (p.parent.getD "/") else
+  if s.cur.kind == .text && !s.cur.isUntitled && p.isAbsolute then (p.parent.getD "/") else  -- F-3 (QA7-310)
   if s.tree.cwd.toString.isEmpty then "/" else s.tree.cwd
 
 /-- The workspace rule for one tab and root `root` (`""`: no root, nothing changes). -/
 def _root_.Ideil.UI.EditorDoc.underRoot (d : EditorDoc) (root abs : System.FilePath) : EditorDoc :=
-  if root.toString.isEmpty || d.kind != .text || d.untitled || d.doc.path.toString.isEmpty then d else
+  -- F-3 (QA7-301): the Close Tab placeholder (`untitled.lean`, never on disk) is no tab "outside"
+  if root.toString.isEmpty || d.kind != .text || d.isUntitled || d.doc.path.toString.isEmpty then d else
   if FileTree.readOnlyUnder root abs then
     if d.readOnly && !d.roByWorkspace then d  -- P7: a definition target stays as it was
     else if d.doc.dirty then { d with roByWorkspace := true }  -- edits are never lost

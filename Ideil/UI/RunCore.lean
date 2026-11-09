@@ -35,6 +35,14 @@ def openQuickPick (s : State) (mode : QuickPick.Mode) (quickOpen : Bool := false
     mru := s.commandMru }  -- round 4 W3
   { s with overlay := some (.quickPick q.refresh), mode := .normal, chord? := none }
 
+/-- F-3 (QA7-304): give the open `.input` prompt its clickable accept row (`[Search]`,
+`[Replace]`, `[Rename]`, `[Commit]`, `[Save]`: a press on it accepts the query as Enter does,
+`QuickPickState.inputRow?`), as the Explorer prompts' `[Create]` / `[Rename]` rows. -/
+def withInputRow (s : State) (label : String) : State :=
+  match s.overlay with
+  | some (.quickPick q) => { s with overlay := some (.quickPick { q with inputRow? := some label }.refresh) }
+  | _ => s
+
 /-- Today's goals pane toggle (F9; Ctrl-G before WP2-P1). -/
 def toggleInfoview (s : State) : State × Array Cmd :=
   let s' := s.setShowGoals !s.showGoals

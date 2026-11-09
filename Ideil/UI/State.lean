@@ -540,7 +540,17 @@ structure EditorDoc where
   previewOf : Option System.FilePath := none
   /-- Round 4 C2: a Markdown preview tab's rendering (`Ideil/UI/RunMarkdown.lean`). -/
   md : MarkdownView := {}
+  /-- F-3 (QA7-305): the Close Tab dialog's `[Save]`: close this tab once its save completed
+  (`State.closeAfterSaved`); cleared when the save is cancelled (`State.clearCloseAfterSave`). -/
+  closeAfterSave : Bool := false
 deriving Inhabited
+
+/-- F-3 (QA7-301/306): a tab with no file behind it: File > New File's `untitled-N.lean`
+(`untitled`), or the placeholder `untitled.lean` left when the last tab closes (the default
+`EditorDoc`, never loaded from disk). Such a tab has no directory: it is not resolved against
+the process's cwd (breadcrumbs, the pick start) and the workspace rule leaves it writable. -/
+def EditorDoc.isUntitled (d : EditorDoc) : Bool :=
+  d.untitled || (d.kind == .text && !d.doc.existed && d.doc.path.toString == "untitled.lean")
 
 /-- Round 4 C4: an editor group that is not focused: its tabs and its active index
 (`State.other?`; `State.docs`/`active` are always the focused group's). -/
@@ -1012,6 +1022,12 @@ def layout (s : State) : Layout :=
     s.buf.lineCount  -- F1b (QA5-14): the gutter follows the line count
     (s.other?.map fun _ => (s.prefs.splitWidth, s.activeGroup == 1))  -- round 4 C4
     ((s.otherCur?.map (·.buf.lineCount)).getD 0)
+
+/-- F-3 (QA7-307): the message of a panel that cannot show: `Layout.panelHeight` needs 12 rows
+under the command bar, so with the bar shown the window needs 13. -/
+def State.panelTooSmallMsg (s : State) : String :=
+  let need := if (layout s).commandBar.isEmpty then 12 else 13
+  s!"The panel needs at least {need} rows (now {s.rows})"
 
 /-- WP3-U9: the region under a cell with the GUI's wide border hits (`Layout.hit … wide`). -/
 def State.hitAt (s : State) (col row : Nat) : Option Region := (layout s).hit col row s.isGui

@@ -551,6 +551,15 @@ def scratchTimeoutRestartedMsg (ms : Nat) : String :=
 /-- F-2 (QA7-202): `d` is a scratch timeout answer (either wording). -/
 def isScratchTimeout (d : Diagnostic) : Bool := d.message.startsWith scratchTimeoutPrefix
 
+/-- F-3 (QA7-311): the supervised engine's answer when the worker's memory grew by more than
+`cap` MB (`IDEIL_SCRATCH_RSS_MB`) during a scratch evaluation: it was replaced at `rss` MB. -/
+def scratchRssRestartedMsg (rss cap : Nat) : String :=
+  s!"scratch evaluation stopped: the worker exceeded {cap} MB of growth (RSS {rss} MB) and was restarted"
+
+/-- F-3 (QA7-311): `d` is a memory-cap answer. -/
+def isScratchRssRestart (d : Diagnostic) : Bool :=
+  d.message.startsWith "scratch evaluation stopped: the worker exceeded"
+
 /-- An error diagnostic at the start of the scratch text (`scratchNotReadyMsg` and friends). -/
 def scratchError (msg : String) : Diagnostic :=
   { range := ⟨⟨0, 0⟩, ⟨0, 0⟩⟩, severity := .error, message := msg }

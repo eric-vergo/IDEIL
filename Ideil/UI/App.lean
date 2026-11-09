@@ -396,6 +396,10 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
         sh ← clearRecovery sh
         for u in ← hooks.onSaved sh.st do
           sh := { sh with st := sh.st.applyEngineUpdate u }
+        -- F-3 (QA7-305): the Close Tab dialog's `[Save]` closes the tab once saved
+        let (st, cs) := sh.st.closeAfterSaved
+        sh := { sh with st }
+        if cs.contains .docSwitched then hooks.onDocSwitched sh.st
       | .changedOnDisk =>
         -- M1: `[Overwrite] [Revert] [Cancel]`
         let st := ({ sh.st with message := State.changedOnDiskMessage sh.st }.setOverwriteArmed true)

@@ -866,14 +866,27 @@ partial def drawContextMenu (scr : Screen) (s : State) (m : ContextMenu) : Scree
   if rc.isEmpty then return scr
   let th := s.theme
   let mut scr := scr
+  -- F-3 (QA7-302): a menu taller than its box scrolls: its first and last row are the `▲` / `▼`
+  -- indicators (dim when nothing is that way), the rows between show `scroll` onwards
+  let ov := m.overflow
   for i in [0:rc.h] do
-    let it := m.items.getD i default
-    let st := if i == m.sel then th.popupSel else th.popup
+    if ov && (i == 0 || i + 1 == rc.h) then
+      let down := i != 0
+      let on := if down then m.canScrollDown else m.canScrollUp
+      let st : Style := if on then th.popup else { th.popup with fg := th.dim.fg }
+      scr := scr.fill (rc.y + i) rc.x rc.w { ch := ' ', style := st }
+      let t := if down then s!"▼ {m.items.size - m.scroll - m.bodyRows} more" else s!"▲ {m.scroll} more"
+      let t := if on then t else (if down then "▼" else "▲")
+      scr := scr.putStr (rc.y + i) (rc.x + 1) t st (rc.w - min rc.w 1)
+      continue
+    let k := if ov then m.scroll + i - 1 else i
+    let it := m.items.getD k default
+    let st := if k == m.sel then th.popupSel else th.popup
     scr := scr.fill (rc.y + i) rc.x rc.w { ch := ' ', style := st }
     scr := scr.putStr (rc.y + i) (rc.x + 1) it.title st (rc.w - min rc.w 1)
     let kw := listWidth it.keys.toList
     if kw > 0 && kw + 2 ≤ rc.w then
-      let dst : Style := if i == m.sel then st else { th.popup with fg := th.dim.fg }
+      let dst : Style := if k == m.sel then st else { th.popup with fg := th.dim.fg }
       scr := scr.putStr (rc.y + i) (rc.x + rc.w - 1 - kw) it.keys dst kw
   return scr
 

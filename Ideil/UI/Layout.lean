@@ -379,8 +379,9 @@ def barHit? (l : Layout) (col row : Nat) : Option BarHit :=
 
 /-! Round 4 M2: the scrollbar tracks (`Ideil/UI/Scrollbar.lean` does the thumb geometry). -/
 
-/-- The panes that have a scrollbar (the terminal shares the panel's track). -/
-inductive ScrollPane | editor | tree | infoview | panel
+/-- The panes that have a scrollbar (the terminal shares the panel's track). F-3 (QA7-311
+follow-up, M2 deviation 5): `editor2` is the split's other (unfocused) group. -/
+inductive ScrollPane | editor | tree | infoview | panel | editor2
 deriving Repr, BEq, Inhabited
 
 /-- The 1-cell tracks at the right edge of the editor's text, the tree (the column left of the
@@ -390,6 +391,8 @@ button row. -/
 def scrollbars (l : Layout) : Array (ScrollPane × Rect) := Id.run do
   let mut out := #[]
   if !l.text.isEmpty && l.text.w ≥ 2 then out := out.push (ScrollPane.editor, (⟨l.text.x + l.text.w - 1, l.text.y, 1, l.text.h⟩ : Rect))
+  -- F-3: the other group's text too (round 4 C4 `text2`)
+  if !l.text2.isEmpty && l.text2.w ≥ 2 then out := out.push (ScrollPane.editor2, (⟨l.text2.x + l.text2.w - 1, l.text2.y, 1, l.text2.h⟩ : Rect))
   if !l.sidebar.isEmpty && l.sidebar.w ≥ 3 then out := out.push (.tree, ⟨l.sidebar.x + l.sidebar.w - 2, l.sidebar.y, 1, l.sidebar.h⟩)
   if !l.infoview.isEmpty && l.infoview.w ≥ 3 && l.infoview.h ≥ 2 then
     out := out.push (.infoview, ⟨l.infoview.x + l.infoview.w - 1, l.infoview.y + 1, 1, l.infoview.h - 1⟩)

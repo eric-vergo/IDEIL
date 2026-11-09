@@ -63,10 +63,12 @@ def scratchCaptures (s : State) : Bool :=
 
 /-- Why a run is refused (`none`: the engine holds the active Lean file). -/
 def scratchBlocked? (s : State) : Option String :=
-  if s.engineLabel.startsWith "engine:" then some RunScratch.engineOffMsg
-  else if s.engineLabel.startsWith "external" then some RunScratch.needsEngineMsg
-  else if s.readOnly || s.cur.kind != .text || !s.cur.lang.hasEngine || s.doc.loadError.isSome then
+  -- F-3 (QA7-308): a tab without an engine (TOML, Markdown, read-only…) shows `engine: -`
+  -- although the project's worker may be alive: the hint is to switch tabs, not "engine off"
+  if s.readOnly || s.cur.kind != .text || !s.cur.lang.hasEngine || s.doc.loadError.isSome then
     some RunScratch.needsLeanTabMsg
+  else if s.engineLabel.startsWith "engine:" then some RunScratch.engineOffMsg
+  else if s.engineLabel.startsWith "external" then some RunScratch.needsEngineMsg
   else none
 
 /-- Show the Scratchpad tab and give it the focus; the history file is read the first time. -/
@@ -75,7 +77,7 @@ def showScratch (s : State) : State × Array Cmd :=
                     panel := { s.panel with tab := .scratch, scratchUsed := true } }
   let load : Array Cmd := if s.scratch.on && !s.scratch.loaded then #[.io .loadScratchHistory] else #[]
   if (layout s).panel.h ≤ 1 then
-    ({ s with message := s!"The panel needs at least 12 rows (now {s.rows})" }, load)
+    ({ s with message := s.panelTooSmallMsg }, load)
   else ({ s with focus := .panel }, load)
 
 /-- `Lean: Scratchpad`: show and focus the tab; hide the panel when it already has the keys. -/

@@ -3135,8 +3135,9 @@ def run (r : IO.Ref Result) : IO Unit := do
   let (fr2, _) := update { fr with find? := fr.find?.map ({ · with focused := false }) } (.key .enter { alt := true })
   check r "E3: Alt-Enter with the replace row open is Replace All" (match fr2.overlay with
     | some (.quickPick _) => false | _ => true)
-  -- Alt-Enter before the answer: asks now, opens the pick when the answer comes
-  let w := (st0 #[]).modifyDoc fun d => { d with codeActions := none }
+  -- Alt-Enter before the answer: asks now, opens the pick when the answer comes (F-3, QA7-309:
+  -- with an engine; the default label `engine: off` answers at once)
+  let w := { (st0 #[]).modifyDoc (fun d => { d with codeActions := none }) with engineLabel := "embedded ✓" }
   let (w1, _) := update w (.key .enter { alt := true })
   check r "E3: Alt-Enter without an answer asks" (navKind? w1 == some (.codeActions 1) && !(w1.navReq?.any (·.auto)) &&
     w1.message == CodeActions.lookingMessage)

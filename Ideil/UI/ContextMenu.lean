@@ -61,6 +61,10 @@ inductive MenuAction where
   scratchpad through their commands, so a shell is spawned / the history loaded. -/
   | panelTab (t : PanelTab)
   -- M3 end
+  /-- F-3 (QA7-303): open the menu tree (`RunMenu.openMenuBar`) hanging from screen cell
+  (col, row): the status bar's panel menu's `Menu ▸` row when the command bar (and its `≡`) is
+  not shown, so the tree is reachable by mouse at any width. -/
+  | menuTree (col row : Nat)
 deriving Repr, BEq, Inhabited
 
 structure MenuItem where
@@ -87,6 +91,9 @@ structure ContextMenu where
   «from» : Region
   /-- Round 4 M3: the parent level of a submenu (`none`: a one-level menu). -/
   parent? : Option MenuParent := none
+  /-- F-3 (QA7-302): the first item shown when the items outnumber the box's rows (the box then
+  spends its first and last row on the `▲` / `▼` indicator rows; `bodyRows` items in between). -/
+  scroll : Nat := 0
 deriving Repr, BEq, Inhabited
 
 namespace ContextMenu
@@ -233,7 +240,11 @@ def forCrumbFile (p : System.FilePath) (siblings : Array System.FilePath) (isGui
 /-- Round 4 M3: a right press on the status bar: the panel's tabs (Problems / Build / Terminal /
 Search / Audit / Work Queue / Sorries / Scratchpad) and the key reference (both shells; the
 terminal's mouse path to the panel without the command bar). -/
-def forStatusPanel (isGui : Bool := false) : Array MenuItem :=
+def forStatusPanel (isGui : Bool := false) (menuAt? : Option (Nat × Nat) := none) : Array MenuItem :=
+  -- F-3 (QA7-303): without the command bar (and its `≡`) a first row opens the menu tree
+  (match menuAt? with
+   | some (c, r) => #[{ title := "Menu", keys := "▸", action := .menuTree c r }]
+   | none => #[]) ++
   #[{ title := "Problems", keys := keyOf isGui .problems, action := .panelTab .problems },
     { title := "Build", action := .panelTab .build },
     { title := "Terminal", keys := keyOf isGui .toggleTerminal, action := .panelTab .terminal },
@@ -256,13 +267,69 @@ def width (items : Array MenuItem) : Nat :=
 /-- The selected item. -/
 def selected? (m : ContextMenu) : Option MenuItem := m.items[m.sel]?
 
-/-- Move the selection by `d`, clamped to the items. -/
-def move (m : ContextMenu) (d : Int) : ContextMenu :=
-  { m with sel := min (m.items.size - 1) (Int.toNat (max 0 (Int.ofNat m.sel + d))) }
+-- F-3 (QA7-302) begin: a menu taller than its box scrolls (the View menu on a 24-row terminal)
 
-/-- The item row under screen cell (col, row), if any. -/
+/-- The items outnumber the box's rows: the box scrolls. -/
+def overflow (m : ContextMenu) : Bool := m.items.size > m.rect.h
+
+/-- Item rows of the box: all of them, or (overflowing) all but the two indicator rows. -/
+def bodyRows (m : ContextMenu) : Nat :=
+  if m.overflow then m.rect.h - min m.rect.h 2 else m.rect.h
+
+/-- The screen row of the first item shown. -/
+def bodyY (m : ContextMenu) : Nat := if m.overflow then m.rect.y + 1 else m.rect.y
+
+/-- The scroll clamped so that the window is full, with the selection kept inside it. -/
+def normScroll (m : ContextMenu) : ContextMenu :=
+  let rows := max 1 m.bodyRows
+  let maxScroll := m.items.size - min m.items.size rows
+  let scroll := min m.scroll maxScroll
+  let scroll := if m.sel < scroll then m.sel else if m.sel ≥ scroll + rows then m.sel + 1 - rows else scroll
+  { m with scroll := min scroll maxScroll }
+
+/-- Select item `i` (clamped), scrolling it into the window. -/
+def select (m : ContextMenu) (i : Nat) : ContextMenu :=
+  { m with sel := min (m.items.size - 1) i }.normScroll
+
+/-- Scroll by `d` rows (a wheel notch, the indicator rows); the selection follows into the
+window, as `QuickPickState.scrollBy`. -/
+def scrollBy (m : ContextMenu) (d : Int) : ContextMenu :=
+  if !m.overflow then m else
+  let rows := max 1 m.bodyRows
+  let maxScroll := m.items.size - min m.items.size rows
+  let scroll := min maxScroll (Int.toNat (max 0 (Int.ofNat m.scroll + d)))
+  let sel := if m.sel < scroll then scroll else if m.sel ≥ scroll + rows then scroll + rows - 1 else m.sel
+  { m with scroll, sel }
+
+/-- The indicator row under screen cell (col, row): `some false` the `▲` row, `some true` the
+`▼` row; `none` elsewhere (or a menu that does not scroll). -/
+def indicatorAt (m : ContextMenu) (col row : Nat) : Option Bool :=
+  if !m.overflow || !m.rect.contains col row then none
+  else if row == m.rect.y then some false
+  else if row + 1 == m.rect.y + m.rect.h then some true
+  else none
+
+/-- More items above / below the window (the indicator rows are dim when not). -/
+def canScrollUp (m : ContextMenu) : Bool := m.overflow && m.scroll > 0
+def canScrollDown (m : ContextMenu) : Bool := m.overflow && m.scroll + m.bodyRows < m.items.size
+
+/-- The item shown on the `i`-th row of the body. -/
+def itemAtBodyRow (m : ContextMenu) (i : Nat) : Option MenuItem := m.items[m.scroll + i]?
+
+-- F-3 end
+
+/-- Move the selection by `d`, clamped to the items (F-3: the window follows). -/
+def move (m : ContextMenu) (d : Int) : ContextMenu :=
+  m.select (Int.toNat (max 0 (Int.ofNat m.sel + d)))
+
+/-- The item (index into `items`) under screen cell (col, row), if any (F-3: through the
+scroll; the indicator rows are no item). -/
 def rowAt (m : ContextMenu) (col row : Nat) : Option Nat :=
-  if m.rect.contains col row && row - m.rect.y < m.items.size then some (row - m.rect.y) else none
+  if !m.rect.contains col row then none else
+  let y := m.bodyY
+  if row < y || row - y ≥ m.bodyRows then none else
+  let i := m.scroll + (row - y)
+  if i < m.items.size then some i else none
 
 /-- Round 4 M3: the parent level's row under screen cell (col, row), if any. -/
 def parentRowAt (m : ContextMenu) (col row : Nat) : Option Nat :=

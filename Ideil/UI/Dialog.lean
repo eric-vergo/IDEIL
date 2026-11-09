@@ -32,7 +32,8 @@ inductive DialogAction where
   | saveAll
   /-- Quit without saving / close the tab without saving. -/
   | discard
-  /-- Close prompt: switch to the tab and `Cmd.save` it (the tab stays open, clean). -/
+  /-- Close prompt: switch to the tab and `Cmd.save` it; F-3 (QA7-305): the tab closes once the
+  save completed (`EditorDoc.closeAfterSave`), as Ctrl-S then Ctrl-W would. -/
   | save
   /-- Overwrite the file that changed on disk. -/
   | overwrite

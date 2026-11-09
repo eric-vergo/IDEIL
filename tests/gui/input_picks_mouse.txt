@@ -1,0 +1,23 @@
+# Round 4 F-3 mouse-only proof (scripts/gui-smoke.sh r21, QA7-304): gui-drive.sh runs ideil-gui at 140 x 40
+# (chrome on, the embedded engine) on a copy of tests/fixtures/ok.lean. The `.input` prompts have a clickable
+# accept row: Lean ▸ Rename Symbol opens the rename prompt prefilled with the word under the cursor and its
+# `[Rename]` row is pressed (the prompt closes, the engine is asked); Edit ▸ Find in Files… opens the search
+# prompt and its `[Search]` row is pressed (an empty query: `Nothing to search for`, the prompt closes).
+# Mouse-only: wait/move/mouse/menu/resize/shot/quit steps; the cells are pinned by LeanTests/F3Round4.lean.
+resize 140 40
+wait 2500
+menu Lean Rename Symbol
+wait 400
+shot input_picks_rename.png
+mouse press 42 2
+mouse release 42 2
+wait 600
+shot input_picks_renamed.png
+menu Edit Find in Files…
+wait 400
+shot input_picks_search.png
+mouse press 42 1
+mouse release 42 1
+wait 400
+shot input_picks_searched.png
+quit

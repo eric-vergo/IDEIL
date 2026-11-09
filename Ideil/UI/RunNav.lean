@@ -134,7 +134,7 @@ def renameCmd (s : State) : State × Array Cmd :=
     let w := s.buf.textRange ⟨p.line, a⟩ ⟨p.line, b⟩
     if w.isEmpty || !w.all Completion.isIdChar then
       ({ s with message := "Nothing to rename at the cursor" }, #[])
-    else (s.openQuickPick (.input renamePrompt fun _ => some .rename) (query := w), #[])
+    else ((s.openQuickPick (.input renamePrompt fun _ => some .rename) (query := w)).withInputRow "[Rename]", #[])  -- F-3 (QA7-304)
 
 /-! ## Answers -/
 

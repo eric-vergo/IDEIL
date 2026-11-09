@@ -104,8 +104,9 @@ def breadcrumbParts (s : State) : Array (String × Crumb) := Id.run do
   -- F-4 (QA6-415): the Color Theme tab's path is a pseudo path too
   if s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind.isBlueprint then return #[(s.doc.displayName, .file)]  -- WP4-W1; B2
   -- F-2 (QA7-207): an untitled tab (`untitled-N.lean`, no file yet) has no directory: its
-  -- relative name must not be resolved against the process's cwd
-  if s.cur.untitled then return #[(s.cur.tabName, .file)]
+  -- relative name must not be resolved against the process's cwd. F-3 (QA7-306): the Close Tab
+  -- placeholder `untitled.lean` too (`EditorDoc.isUntitled`)
+  if s.cur.isUntitled then return #[(s.cur.tabName, .file)]
   let path := s.doc.path
   let rel := if s.tree.root.toString.isEmpty then s.doc.displayName
     else FileTree.relTo s.tree.root (FileTree.absOf s.tree.cwd path)

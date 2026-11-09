@@ -153,7 +153,7 @@ def gitCommitCmd (s : State) : State × Array Cmd :=
     | none =>
       match s.commitFile? with
       | none => ({ s with message := "Git: Commit: the active tab is not a file on disk" }, #[])
-      | some _ => (s.openQuickPick (.input (gitCommitPrompt s.cur.tabName) fun _ => some .gitCommit), #[])
+      | some _ => ((s.openQuickPick (.input (gitCommitPrompt s.cur.tabName) fun _ => some .gitCommit)).withInputRow "[Commit]", #[])  -- F-3 (QA7-304)
 
 end State
 

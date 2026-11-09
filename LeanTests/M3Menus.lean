@@ -232,8 +232,9 @@ def part2 (check : Check) : IO Unit := do
   let small := tui 120 12
   let (s1, _) := evs small (click 6 0)
   let (s2, _) := evs s1 (click (menuCell s1 "View").1 (menuCell s1 "View").2)
-  check "M3 120×12: the View submenu is clipped to the screen (12 rows from row 0)" ((menuRect s2) == ⟨17, 0, (menuRect s2).w, 12⟩ && (menuTitles s2).length == 12 &&
-    (tuiTitles "View").size > 12) s!"{repr (menuRect s2)}"
+  -- F-3 (QA7-302): the box is clipped to the screen but keeps every item: it scrolls
+  check "M3 120×12: the View submenu is clipped to the screen (12 rows from row 0) and scrolls (F-3)" ((menuRect s2) == ⟨17, 0, (menuRect s2).w, 12⟩ &&
+    (menuTitles s2).length == (tuiTitles "View").size && (tuiTitles "View").size > 12 && ((menu? s2).map (·.overflow)) == some true) s!"{repr (menuRect s2)}"
   -- the GUI: the pointer is a hand over `≡`; the GUI rows keep Zoom
   let g := gui
   check "M3 GUI pointer: a hand over ≡" (shapeAt g 6 0 == .pointingHand && shapeAt g 9 0 == .default) ""
@@ -280,7 +281,8 @@ def part3 (check : Check) : IO Unit := do
   let small := tui 80 24
   let (r1, _) := evs small (click 10 23 .right)
   let (r2, _) := evs r1 (click (menuCell r1 "Problems").1 (menuCell r1 "Problems").2)
-  check "M3 80×24 (no bar): the status menu is the mouse path to the panel" (menuTitles r1 == menuTitles p1 && r2.build.visible && r2.panel.tab == .problems) ""
+  -- F-3 (QA7-303): without the bar the menu gains a first row `Menu ▸` (the menu tree)
+  check "M3 80×24 (no bar): the status menu is the mouse path to the panel" (menuTitles r1 == "Menu" :: menuTitles p1 && r2.build.visible && r2.panel.tab == .problems) s!"{menuTitles r1}"
   -- a status item's left press is unchanged (the file item's own menu)
   let (u1, _) := evs g (click 60 39)
   check "M3 a left press on the chrome bar's items keeps its own meaning" (menuTitles u1 != menuTitles p1) ""
