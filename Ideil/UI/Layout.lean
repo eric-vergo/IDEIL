@@ -339,7 +339,12 @@ def hit (l : Layout) (col row : Nat) (wide : Bool := false) : Option Region :=
 `cols - 6`, `cols - 4`, `cols - 2`. -/
 
 inductive BarHit | back | forward | centre | sidebar | panel | infoview
+  /-- Round 4 M3: the `≡` button (the menu tree as a two-level context menu). -/
+  | menu
 deriving Repr, BEq, Inhabited
+
+/-- Round 4 M3: the column of the bar's `≡` button (after ` ◀ ▶`; its hit takes 5..7). -/
+def barMenuCol : Nat := 6
 
 /-- The centre box of the command bar (empty when the bar is off). -/
 def barBox (l : Layout) : Rect :=
@@ -365,6 +370,7 @@ def barHit? (l : Layout) (col row : Nat) : Option BarHit :=
   let (_, _, cs, cp, ci) := l.barCols
   if col ≤ 2 then some .back
   else if col ≤ 4 then some .forward
+  else if col ≤ barMenuCol + 1 && col + 1 ≥ barMenuCol && col < l.barBox.x then some .menu  -- round 4 M3
   else if l.barBox.contains col row then some .centre
   else if cs ≤ col + 1 && col ≤ cs then some .sidebar
   else if cp ≤ col + 1 && col ≤ cp then some .panel

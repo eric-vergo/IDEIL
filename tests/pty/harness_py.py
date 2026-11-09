@@ -151,10 +151,18 @@ class App:
         e.setdefault("IDEIL_CHROME", "off")
         # pyte reports 256/truecolour SGR as hex; the tests compare colour names (WP2-B)
         e["IDEIL_COLORS"] = "16"
+        removed = set()
         if env:
             e.update(env)
             for k in [k for k, v in e.items() if v is None]:
                 del e[k]
+                removed.add(k)
+        # Round 4 M3: the command bar is on by default in the terminal at 100+ columns. The harness
+        # keeps the pre-M3 rule (the bar only with IDEIL_CHROME=on), since 44 scenarios at 100+
+        # columns pin row numbers without it; `unenv IDEIL_COMMAND_BAR` (scenario 94) sees the
+        # real default. docs/decisions/WP4-M3-command-bar-default.md.
+        if "IDEIL_COMMAND_BAR" not in e and "IDEIL_COMMAND_BAR" not in removed:
+            e["IDEIL_COMMAND_BAR"] = "on" if e.get("IDEIL_CHROME") == "on" else "off"
         self.screen = pyte.Screen(cols, rows)
         self.stream = pyte.ByteStream(self.screen)
         paths = list(path) if isinstance(path, (list, tuple)) else [path]

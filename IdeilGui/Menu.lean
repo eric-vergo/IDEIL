@@ -1,4 +1,5 @@
 import Ideil.UI.KeyMap
+import Ideil.UI.MenuTree  -- round 4 M3: the command menus come from the shared tree
 
 /-!
 # macOS menu bar (WP3-U3)
@@ -34,55 +35,32 @@ structure MenuEntry where
   native : String := ""
 deriving Repr, Inhabited
 
-private def c (title : String) (cmd : Command) : MenuEntry := { title, cmd := some cmd }
 private def nat (title native : String) (key : String := "") : MenuEntry := { title, native, key }
 private def sep : MenuEntry := { title := "" }
 
-/-- The menu bar, left to right (the first menu is the application menu). -/
-def menus : Array (String × Array MenuEntry) := #[
+/-- The application menu (native items; Quit goes through IDEIL's own confirmation, not
+`terminate:`). -/
+def appMenu : String × Array MenuEntry :=
   ("IDEIL", #[nat "About IDEIL" "orderFrontStandardAboutPanel:", sep,
     nat "Hide IDEIL" "hide:" "Cmd-H", nat "Hide Others" "hideOtherApplications:" "Cmd-Alt-H",
     nat "Show All" "unhideAllApplications:", sep,
-    -- Quit goes through IDEIL's own confirmation (dirty buffers), not `terminate:`
-    { title := "Quit IDEIL", cmd := some .quit }]),
-  -- WP4-W1: Open File / Folder / Recent, Close Folder (`Open…` = Go to File… stays in Go)
-  ("File", #[c "New File" .newFile, c "Open File…" .openFileDialog, c "Open Folder…" .openFolder,
-    c "Open Recent…" .openRecent, c "Close Folder" .closeWorkspace, sep,
-    c "Save" .save, c "Save All" .saveAll, sep,
-    c "Restore from Recovery Copy" .restoreRecovery, sep, c "Close Tab" .closeTab]),
-  ("Edit", #[c "Undo" .undo, c "Redo" .redo, sep,
-    c "Cut" .cut, c "Copy" .copy, c "Paste" .paste, c "Select All" .selectAll, sep,
-    c "Find" .find, c "Replace" .findReplace, c "Find Next" .findNext, c "Find Previous" .findPrev, sep,
-    c "Find in Files…" .findInFiles,  -- WP3-U5
-    c "Replace in Files…" .replaceInFiles, sep,
-    c "Toggle Line Comment" .toggleComment, c "Quick Fix…" .quickFix]),  -- E3
-  ("View", #[c "Toggle Sidebar" .toggleSidebar, c "Toggle Infoview" .toggleInfoview,
-    c "Problems" .problems, c "Build Project" .build, c "Cancel Build" .buildCancel, sep,  -- round 4 B1: Cancel Build
-    c "Command Palette…" .palette, c "Key Reference" .help, sep,
-    c "Zoom In" .zoomIn, c "Zoom Out" .zoomOut, c "Reset Zoom" .zoomReset, sep,
-    c "Color Theme Editor" .openThemeEditor,  -- WP3-U10b
-    c "Change Language Mode…" .changeLanguage,  -- round 4 C1
-    c "Markdown: Open Preview" .mdPreview, c "Open Preview to the Side" .mdPreviewSide,  -- round 4 C2
-    c "Welcome" .showWelcome,  -- WP4-W1
-    c "Split Editor Right" .splitEditor,  -- round 4 C4
-    c "Join Editors" .joinEditors,
-    c "Focus Other Editor Group" .focusOtherGroup,
-    c "Reopen Session Tabs" .restoreSession,  -- round 4 W2
-    c "Open URL in Web View…" .openUrlInWebView, c "Close Web View" .closeWebView]),  -- round 4 B3
-  ("Go", #[c "Go to Definition" .gotoDefinition,
-    c "Open Documentation" .openDocs,  -- round 4 B4
-    c "Back" .back, c "Forward" .forward, sep,
-    c "Go to File…" .quickOpen, c "Go to Line…" .gotoLine, c "Go to Symbol…" .outline, sep,
-    c "Next Problem" .nextDiag, c "Previous Problem" .prevDiag, sep,
-    c "Next Tab" .nextTab, c "Previous Tab" .prevTab, sep,
-    c "Git: Diff with HEAD" .gitDiffHead]),  -- WP3-U7
-  -- round 4 B1 (B-common): the Blueprint menu; B5/B6 append Work Queue, Sorry Tracker, Scratchpad
-  ("Blueprint", #[c "Build" .blueprintBuild, c "Build and Serve" .blueprintServe, c "Stop Server" .blueprintStop, sep,
-    c "Open" .blueprintOpen, c "Open in Web View" .blueprintOpenWeb, c "Open in Browser" .blueprintOpenBrowser, sep,
-    c "Work Queue" .blueprintWorkQueue, c "Sorry Tracker" .sorryTracker,  -- round 4 B5
-    c "Scratchpad" .scratchpad]),  -- round 4 B6
+    { title := "Quit IDEIL", cmd := some .quit }])
+
+/-- The Window menu (native items). -/
+def windowMenu : String × Array MenuEntry :=
   ("Window", #[nat "Minimize" "performMiniaturize:" "Cmd-M", nat "Zoom" "performZoom:", sep,
-    nat "Bring All to Front" "arrangeInFront:"])]
+    nat "Bring All to Front" "arrangeInFront:"])
+
+/-- Round 4 M3: a command menu of the shared tree (`Ideil.UI.MenuTree.menus`) as menu-bar
+entries: the `tuiOnly` entries (Quit, Redraw Screen) left out, separators kept. -/
+def ofTree (name : String) : String × Array MenuEntry :=
+  (name, (MenuTree.guiEntries name).map fun e => { title := e.title, cmd := e.cmd })
+
+/-- The menu bar, left to right (the first menu is the application menu): `IDEIL`, then the
+command menus of `Ideil.UI.MenuTree` (File, Edit, View, Go, Lean, Git, Blueprint, Terminal;
+round 4 M3), then `Window`. -/
+def menus : Array (String × Array MenuEntry) :=
+  #[appMenu] ++ MenuTree.names.map ofTree ++ #[windowMenu]
 
 /-- Every entry with its menu, in menu-bar order; an entry's id is its index here. -/
 def flatWithMenu : Array (String × MenuEntry) :=

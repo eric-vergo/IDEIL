@@ -564,7 +564,7 @@ def part6 (check : Check) : IO Unit := do
     let w := (ln.trimAscii.toString.splitOn " ").head!
     w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot", "quit"].contains w)
     (match Script.parse script with | .ok st => s!"{st.size} steps" | .error e => e)
-  check "M2 script: the menu items" (["menu View Problems", "menu View Build Project"].all fun m => (script.splitOn m).length > 1) ""
+  check "M2 script: the menu items" (["menu View Problems", "menu Lean Build Project"].all fun m => (script.splitOn m).length > 1) ""
 
 def part7 (check : Check) : IO Unit := do
   -- 13. the pty scenario `tests/scenarios/93_mouse_targets.txt`: the cells it clicks (120×40, chrome on)

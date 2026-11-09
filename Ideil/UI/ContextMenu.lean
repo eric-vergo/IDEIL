@@ -1,6 +1,7 @@
 import Ideil.UI.Commands
 import Ideil.UI.Layout
 import Ideil.UI.KeyMap
+import Ideil.UI.Panel  -- round 4 M3: `MenuAction.panelTab`
 
 /-!
 # Context menus (WP3-U2)
@@ -52,6 +53,14 @@ inductive MenuAction where
   it (the HEAD text is fetched first). -/
   | hunkShow (line : Nat) | hunkRevert (line : Nat)
   -- M2 end
+  -- M3 begin
+  /-- Round 4 M3: open menu `name` of the menu tree (`MenuTree.items`) as a submenu beside this
+  row (the `≡` menu's top level). -/
+  | submenu (name : String)
+  /-- Round 4 M3: show panel tab `t` (the status bar's panel menu); the terminal and the
+  scratchpad through their commands, so a shell is spawned / the history loaded. -/
+  | panelTab (t : PanelTab)
+  -- M3 end
 deriving Repr, BEq, Inhabited
 
 structure MenuItem where
@@ -61,6 +70,14 @@ structure MenuItem where
   action : MenuAction
 deriving Repr, BEq, Inhabited
 
+/-- Round 4 M3: the level a submenu hangs from (the `≡` menu's top level), kept drawn beside it
+with its row selected; Left (or a press on another of its rows) goes back to it. -/
+structure MenuParent where
+  items : Array MenuItem
+  rect : Rect := {}
+  sel : Nat := 0
+deriving Repr, BEq, Inhabited
+
 structure ContextMenu where
   items : Array MenuItem
   sel : Nat := 0
@@ -68,6 +85,8 @@ structure ContextMenu where
   rect : Rect := {}
   /-- The region the menu was opened on. -/
   «from» : Region
+  /-- Round 4 M3: the parent level of a submenu (`none`: a one-level menu). -/
+  parent? : Option MenuParent := none
 deriving Repr, BEq, Inhabited
 
 namespace ContextMenu
@@ -209,6 +228,24 @@ def forCrumbFile (p : System.FilePath) (siblings : Array System.FilePath) (isGui
 
 -- M2 end
 
+-- M3 begin: the status bar's panel menu
+
+/-- Round 4 M3: a right press on the status bar: the panel's tabs (Problems / Build / Terminal /
+Search / Audit / Work Queue / Sorries / Scratchpad) and the key reference (both shells; the
+terminal's mouse path to the panel without the command bar). -/
+def forStatusPanel (isGui : Bool := false) : Array MenuItem :=
+  #[{ title := "Problems", keys := keyOf isGui .problems, action := .panelTab .problems },
+    { title := "Build", action := .panelTab .build },
+    { title := "Terminal", keys := keyOf isGui .toggleTerminal, action := .panelTab .terminal },
+    { title := "Search", keys := keyOf isGui .findInFiles, action := .panelTab .search },
+    { title := "Audit", action := .panelTab .audit },
+    { title := "Work Queue", action := .panelTab .workQueue },
+    { title := "Sorries", action := .panelTab .sorries },
+    { title := "Scratchpad", action := .panelTab .scratch },
+    cmdItem isGui .help "Key Reference"]
+
+-- M3 end
+
 /-- Width of the box: a blank, the longest title, two blanks, the longest key, a blank. -/
 def width (items : Array MenuItem) : Nat :=
   let w (t : String) := Ideil.Term.listWidth t.toList
@@ -226,6 +263,19 @@ def move (m : ContextMenu) (d : Int) : ContextMenu :=
 /-- The item row under screen cell (col, row), if any. -/
 def rowAt (m : ContextMenu) (col row : Nat) : Option Nat :=
   if m.rect.contains col row && row - m.rect.y < m.items.size then some (row - m.rect.y) else none
+
+/-- Round 4 M3: the parent level's row under screen cell (col, row), if any. -/
+def parentRowAt (m : ContextMenu) (col row : Nat) : Option Nat :=
+  match m.parent? with
+  | some p => if p.rect.contains col row && row - p.rect.y < p.items.size then some (row - p.rect.y) else none
+  | none => none
+
+/-- Round 4 M3: the parent level's box (empty for a one-level menu). -/
+def parentRect (m : ContextMenu) : Rect := (m.parent?.map (·.rect)).getD {}
+
+/-- Round 4 M3: the parent level as a menu of its own (Left / Esc in a submenu go back to it). -/
+def toParent? (m : ContextMenu) : Option ContextMenu :=
+  m.parent?.map fun p => { items := p.items, sel := p.sel, rect := p.rect, «from» := m.«from» }
 
 end ContextMenu
 

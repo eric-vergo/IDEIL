@@ -343,9 +343,9 @@ def run (check : Check) : IO Unit := do
     Command.all.contains .workQueueRefresh && Command.workQueueRefresh.noMru && !Command.sorryTracker.noMru && !Command.blueprintWorkQueue.guiOnly &&
     Command.sorryTracker.key == "sorryTracker") ""
   let bp : Option (Array (String × Option Command)) := (Menu.menus.find? (·.1 == "Blueprint")).map fun (_, es) => es.map fun e => (e.title, e.cmd)
-  let bpTail : Option (Array (String × Option Command)) := bp.map fun ts => ts.extract (ts.size - 4) ts.size
-  let want : Array (String × Option Command) := #[("", none), ("Work Queue", some .blueprintWorkQueue), ("Sorry Tracker", some .sorryTracker), ("Scratchpad", some .scratchpad)]
-  check "B5 Blueprint menu's last group: Work Queue, Sorry Tracker, Scratchpad" (bpTail == some want) s!"{repr bp}"
+  let bpTail : Option (Array (String × Option Command)) := bp.map fun ts => ts.extract (ts.size - 3) ts.size
+  let want : Array (String × Option Command) := #[("", none), ("Work Queue", some .blueprintWorkQueue), ("Sorry Tracker", some .sorryTracker)]  -- round 4 M3: Scratchpad in Lean
+  check "B5 Blueprint menu's last group: Work Queue, Sorry Tracker" (bpTail == some want) s!"{repr bp}"
   check "B5 Script.parse: menu Blueprint Work Queue / Sorry Tracker" ((Script.parse "menu Blueprint Work Queue\nmenu Blueprint Sorry Tracker\n").toOption.any (·.size == 2)) ""
   -- the stub: the menu's Sorry Tracker opens the tab
   let r ← Stub.new 140 40

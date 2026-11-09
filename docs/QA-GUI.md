@@ -139,7 +139,11 @@ the shot paths; then (WP4-P1) it lints every `tests/gui/*_mouse.txt` (a mouse-on
 only `wait move mouse menu resize shot quit`: a `key` or `type` line FAILs with the offending
 line) and runs `tests/gui/quickpick_mouse.txt` with `IDEIL_CHROME=on`. Cell coordinates in a
 mouse-only script are pinned by a unit check that computes `layout` for the script's window size
-(`LeanTests/P1PickMouse.lean`, `ScriptCells`).
+(`LeanTests/P1PickMouse.lean`, `ScriptCells`). Round 4 M3: the command bar's `≡` (cell 6,0) opens
+the whole menu tree as a two-level menu (the names on rows 1..8 at x 6, a row's items beside it), so a
+mouse-only script can reach any menu command without the `menu` step too; a right press on the status
+bar opens the panel menu (Problems … Scratchpad, Key Reference). `tests/gui/menus_mouse.txt`, cells
+pinned by `LeanTests/M3Menus.lean`.
 
 pty scenarios (`tests/pty/harness_py.py`, WP4-P1): key `<C-Backslash>` sends `\x1c`, and
 `open - 80x24` (a lone `-` path) launches `ideil` with no file argument. The stub tests (`LeanTests/GuiFeatures.lean`, sections 8 and 14) run the same

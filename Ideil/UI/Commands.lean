@@ -103,6 +103,10 @@ inductive Command where
   command re-scans, so it is also its `[Refresh]`). -/
   | blueprintWorkQueue | workQueueRefresh | sorryTracker
   -- B5 end
+  -- M3 begin
+  /-- Round 4 M3: show / hide the GUI scrollbars (`ChromePrefs.scrollbars`; View menu). -/
+  | toggleScrollbars
+  -- M3 end
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -144,7 +148,8 @@ def all : Array Command := #[
   scratchpad, scratchRun, scratchClear, scratchHistory,  -- round 4 B6
   findToggleCase,  -- round 4 M1
   treeNewFile, treeNewFolder, treeRename, treeDelete, treeOpAccept, newTerminal, searchAgain,  -- round 4 M2
-  blueprintWorkQueue, workQueueRefresh, sorryTracker]  -- round 4 B5
+  blueprintWorkQueue, workQueueRefresh, sorryTracker,  -- round 4 B5
+  toggleScrollbars]  -- round 4 M3
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -152,6 +157,7 @@ def guiOnly : Command → Bool
   | zoomIn | zoomOut | zoomReset => true
   | openUrlInWebView | closeWebView => true  -- round 4 B3
   | blueprintOpenWeb => true  -- round 4 B1
+  | toggleScrollbars => true  -- round 4 M3: the terminal draws no scrollbars
   | _ => false
 
 /-- WP4-W1: commands the palette never lists (internal steps of a prompt). -/
@@ -296,6 +302,7 @@ def title : Command → String
   | blueprintWorkQueue => "Blueprint: Work Queue"  -- round 4 B5
   | workQueueRefresh => "Blueprint: Refresh Work Queue"
   | sorryTracker => "Lean: Sorry Tracker"
+  | toggleScrollbars => "View: Toggle Scrollbars"  -- round 4 M3
 
 
 /-- Round 4 W3: the command's stable name for `~/.config/ideil/commands`: its constructor name

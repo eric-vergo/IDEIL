@@ -6,7 +6,7 @@
 # name opens its menu (Reveal in Sidebar); the breadcrumbs' file segment opens the file menu and a sibling row
 # switches tabs; the tab strip is wheeled and `‹` scrolls it back, type_error.lean is dragged onto the first
 # tab (reordered) and ok.lean is closed by a middle press; View ▸ Problems and one click on the row jumps,
-# the header's Terminal label then [+] starts a fresh shell, View ▸ Build Project then the header's [⟳] builds
+# the header's Terminal label then [+] starts a fresh shell, Lean ▸ Build Project then the header's [⟳] builds
 # again, the header's × hides the panel; a right press on ok.lean's tree row → New Folder… → the prompt's [Create] row makes `new-folder`,
 # a right press on it → Delete… → the dialog's [Cancel], then again → [Delete]. Mouse-only:
 # wait/move/mouse/menu/resize/shot/quit steps; the cells are pinned by LeanTests/M2Mouse.lean (section 12,
@@ -72,7 +72,7 @@ mouse press 134 28
 mouse release 134 28
 wait 800
 shot targets_terminal_new.png
-menu View Build Project
+menu Lean Build Project
 wait 1500
 mouse press 134 28
 mouse release 134 28

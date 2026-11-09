@@ -53,14 +53,15 @@ def withConfig (s : State) (cfg? : Option (Option UIConfig)) : State :=
       splitWidth := c.splitWidth } }  -- round 4 C4
     { s with configOn := true, configSaved := raw, web := { s.web with frame? := raw.webFrame } }  -- B3
 
-/-- `(commandBar, commandBarMinCols)` for `IDEIL_COMMAND_BAR` (`on`/`off` override),
-`IDEIL_CHROME` and the shell: on in the GUI; in the terminal only with `IDEIL_CHROME=on`, in
-windows of 100 columns or more. -/
-def barPrefs (bar chrome : Option String) (gui : Bool) : Bool × Nat :=
+/-- `(commandBar, commandBarMinCols)` for `IDEIL_COMMAND_BAR` (`on`/`off` override) and the
+shell: on in the GUI; in the terminal on in windows of 100 columns or more (round 4 M3,
+`docs/decisions/WP4-M3-command-bar-default.md`; before M3 the terminal needed `IDEIL_CHROME=on`
+too, which no longer matters here). -/
+def barPrefs (bar _chrome : Option String) (gui : Bool) : Bool × Nat :=
   match bar with
   | some "on" => (true, 0)
   | some "off" => (false, 0)
-  | _ => if gui then (true, 0) else if chrome == some "on" then (true, 100) else (false, 0)
+  | _ => if gui then (true, 0) else (true, 100)
 
 def withBar (s : State) (bar chrome : Option String) : State :=
   let (on, n) := barPrefs bar chrome s.isGui
@@ -154,6 +155,7 @@ def commandBarMouse (run : Command → State → State × Array Cmd) (s : State)
       | .back => run .back s
       | .forward => run .forward s
       | .centre => run .quickOpen s
+      | .menu => (s.openMenuBar m.col m.row, #[])  -- round 4 M3: the `≡` menu
       | .sidebar =>
         if s.prefs.sidebar && l.sidebar.isEmpty then
           tight s!"Sidebar hidden: it needs a window at least {Layout.sidebarMinCols} columns wide with room for the editor (now {s.cols})"

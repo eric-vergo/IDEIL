@@ -114,7 +114,10 @@ unreadable file).
   forward, dim when there is nowhere to go), a centred box `file — workspace` that opens quick
   open (Cmd-P) and holds its input while it is open, and `▯ ▭ ▯` on the right toggling the
   sidebar, the panel and the infoview (shown ones in the accent colour). `IDEIL_COMMAND_BAR=off`
-  hides it. The sidebar and infoview borders can be dragged (the pointer turns into a
+  hides it. Round 4 M3: the bar also has `≡` after the arrows, which opens the whole menu tree
+  (the same menus as the macOS bar, minus the native IDEIL / Window ones) as a two-level menu, and
+  the terminal shows the bar by default at 100+ columns too (`docs/decisions/WP4-M3-command-bar-default.md`);
+  a right press on the status bar opens the panel menu (Problems … Scratchpad, Key Reference). The sidebar and infoview borders can be dragged (the pointer turns into a
   left-right arrow a cell either side of the line; the line turns thick blue while dragging),
   the panel by its header row (up-down arrow); a double click on a border resets it (sidebar
   28, infoview 40 columns, panel automatic). Widths, the panel height and which panes are shown

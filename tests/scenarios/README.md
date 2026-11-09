@@ -74,7 +74,13 @@ Boundaries and the command bar (WP3-U9): `64_boundaries` (120x40, `env IDEIL_CHR
 `env IDEIL_COMMAND_BAR=on`: row 0 is the bar ` ◀ ▶ … Main.lean — proj … ▯ ▭ ▯` and every pane is one
 row lower; a raw SGR press / drag / release on the sidebar border moves its `│`, a double click
 resets it to column 27, Ctrl-P puts `> ` on row 0). The harness sets `IDEIL_CONFIG=off`, so no
-scenario reads or writes `~/.config/ideil/config`, and leaves the bar off.
+scenario reads or writes `~/.config/ideil/config`. Round 4 M3 made the bar the terminal's default at
+100+ columns (`docs/decisions/WP4-M3-command-bar-default.md`); the harness keeps the pre-M3 rule
+(`IDEIL_COMMAND_BAR` = `on` iff `IDEIL_CHROME=on`, else `off`) so the scenarios above keep their rows;
+`unenv IDEIL_COMMAND_BAR` sees the real default. Menus by mouse (round 4 M3): `94_tui_menus` (120x40 at
+the defaults: row 0 is ` ◀ ▶  ≡ …`; `click 7 1` on `≡` lists the menus on rows 1..8 at x 6, a row opens
+its items beside it (Lean at x 17 from row 5), Down/Right/Enter work too; `click 10 40 right` on the
+status bar opens the panel menu above it, rows 30..38: Problems … Scratchpad, Key Reference).
 
 Find / replace in files (WP3-U5): `66_find_in_files` (100x30, `$TMP/proj` without a lakefile, so
 the root is the file's directory; key `<A-F>` = `ESC F`: the query box, `[Search (6)]` with rows

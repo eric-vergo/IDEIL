@@ -854,7 +854,11 @@ def contextMenuRect (s : State) (m : ContextMenu) : Rect :=
 
 /-- The completion popup's style: `popup` rows, the selected one in `popupSel`, the title on
 the left, the key dim on the right. -/
-def drawContextMenu (scr : Screen) (s : State) (m : ContextMenu) : Screen := Id.run do
+partial def drawContextMenu (scr : Screen) (s : State) (m : ContextMenu) : Screen := Id.run do
+  -- round 4 M3: a submenu's parent level first (its row selected), then the submenu over it
+  let scr := match m.toParent? with
+    | some p => drawContextMenu scr s p
+    | none => scr
   let rc := contextMenuRect s m
   if rc.isEmpty then return scr
   let th := s.theme
@@ -968,6 +972,11 @@ def drawCommandBar (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   scr := scr.set r.y cb { ch := '◀', style := arrow !s.nav.back.isEmpty }
   scr := scr.set r.y cf { ch := '▶', style := arrow !s.nav.fwd.isEmpty }
   let b := l.barBox
+  -- round 4 M3: the `≡` button (the menu tree); in `accent` while its menu is open
+  let menuOpen : Bool := match s.overlay with
+    | some (.contextMenu m) => m.«from» == .commandBar && (m.parent?.isSome || m.items.any fun it => match it.action with | .submenu _ => true | _ => false)
+    | _ => false
+  if Layout.barMenuCol < b.x then scr := scr.set r.y Layout.barMenuCol { ch := '≡', style := if menuOpen then on true else base }
   if b.w ≥ 4 then
     scr := scr.fill b.y b.x b.w { ch := ' ', style := th.commandBar }
     let ws := s.tree.root.fileName.getD ""
@@ -1120,6 +1129,10 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
     if !r.isEmpty then
       out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
   if let some m := menu? then
+    -- round 4 M3: a submenu's parent box too
+    if let some p := m.toParent? then
+      let r := contextMenuRect s p
+      if !r.isEmpty then out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
     let r := contextMenuRect s m
     if !r.isEmpty then
       out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
@@ -1173,7 +1186,8 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   | none => return { drawNavPopups scr s l with cursor := findCursor.orElse fun _ => cursor }  -- P7
   | some (.contextMenu m) =>  -- WP3-U2: over the panes; the cursor is hidden under the box
     let rc := contextMenuRect s m
-    let cursor := cursor.filter fun (r, c) => !rc.contains c r
+    let pr := m.parentRect  -- round 4 M3: and under a submenu's parent box
+    let cursor := cursor.filter fun (r, c) => !rc.contains c r && !pr.contains c r
     return { drawContextMenu (drawNavPopups scr s l) s m with cursor }
 
 /-- Draw the whole UI for a terminal of `cols × rows`; every cell is placed by `layout`; in the

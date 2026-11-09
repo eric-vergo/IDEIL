@@ -85,6 +85,9 @@ for i in 1 2 3; do echo "def l$i := $i" >"$w19/very_long_tab_name_number_$i.lean
 r19="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w19/work" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/targets_mouse.txt "$w19/scroll.lean" tests/fixtures/type_error.lean tests/fixtures/ok.lean "$w19/very_long_tab_name_number_1.lean" "$w19/very_long_tab_name_number_2.lean" "$w19/very_long_tab_name_number_3.lean")" && ! echo "$r19" | grep -q "^shot missing" && res="$res"$'\n'"$r19" || { echo "$r19"; echo "gui-smoke: FAIL (tests/gui/targets_mouse.txt)"; exit 1; }  # round 4 M2
 [ -e "$w19/work/new-folder" ] && { echo "gui-smoke: FAIL (targets_mouse: new-folder was not deleted)"; exit 1; }
 res="$res"$'\n'"targets: new-folder created and deleted by mouse"; rm -rf "$w19"
+# round 4 M3: the menus by mouse (the bar's `≡` two-level menu → Lean ▸ Restart Engine, the menu-bar steps Git ▸ Refresh and
+# Terminal ▸ New Shell, the status bar's right-press panel menu → Build; embedded engine so Restart Engine restarts one)
+r20="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/menus_mouse.txt tests/fixtures/ok.lean)" && ! echo "$r20" | grep -q "^shot missing" && res="$res"$'\n'"$r20" || { echo "$r20"; echo "gui-smoke: FAIL (tests/gui/menus_mouse.txt)"; exit 1; }  # round 4 M3
 # round 4 B2: the blueprint reader by mouse on the fake toolchain with the fixture site copied in (the fake `vbp build`
 # keeps it); the status item opens the reader, a chapter row, the fold arrow, a `uses:` link, the wheel, `◀ Contents`,
 # `[Rebuild]` (re-read into the same tab: the last shot shows the contents again)

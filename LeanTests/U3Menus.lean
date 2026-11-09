@@ -22,13 +22,15 @@ def run (check : Check) : IO Unit := do
       !(e.label.contains ' ') && !(System.Platform.isOSX && e.label.startsWith "Ctrl-"))
   check "menus: every entry has a title and an action, every key resolves" bad.isEmpty
     s!"{bad.map (·.title)}"
-  check "menus: App, File, Edit, View, Go, Blueprint, Window"  -- round 4 B1: Blueprint between Go and Window
-    (Menu.menus.map (·.1) == #["IDEIL", "File", "Edit", "View", "Go", "Blueprint", "Window"]) ""
-  -- WP4-W1: the File menu's layout (Open File / Folder / Recent, Close Folder; Go keeps Go to File…)
+  check "menus: App, File, Edit, View, Go, Lean, Git, Blueprint, Terminal, Window"  -- round 4 B1: Blueprint; M3: Lean, Git, Terminal
+    (Menu.menus.map (·.1) == #["IDEIL", "File", "Edit", "View", "Go", "Lean", "Git", "Blueprint", "Terminal", "Window"]) ""
+  -- WP4-W1: the File menu's layout (Open File / Folder / Recent, Close Folder; Go keeps Go to File…); round 4 M3:
+  -- Revert File, the Explorer group, Copy Path / Reveal in Sidebar, Close Other Tabs (Quit is the TUI's only)
   let fileTitles := ((Menu.menus.find? (·.1 == "File")).map fun (_, es) => es.map (·.title)).getD #[]
   check "menus: File = New File, Open File…, Open Folder…, Open Recent…, Close Folder, —, Save, …"
     (fileTitles == #["New File", "Open File…", "Open Folder…", "Open Recent…", "Close Folder", "",
-      "Save", "Save All", "", "Restore from Recovery Copy", "", "Close Tab"] &&
+      "Save", "Save All", "Revert File", "", "Explorer: New File…", "Explorer: New Folder…", "Explorer: Rename…", "Explorer: Delete…", "Explorer: Refresh", "",
+      "Copy Path", "Reveal in Sidebar", "", "Restore from Recovery Copy", "", "Close Tab", "Close Other Tabs"] &&
      (Menu.flatWithMenu.any fun (m, e) => m == "Go" && e.cmd == some .quickOpen)) s!"{fileTitles}"
   check "menus: Quit runs Command.quit (IDEIL's confirmation), not terminate:"
     ((Menu.flat.find? (·.title == "Quit IDEIL")).bind (·.cmd) == some .quit) ""

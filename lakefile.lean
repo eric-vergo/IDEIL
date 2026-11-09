@@ -261,6 +261,9 @@ lean_lib M1Tests where
 /-- Round 4 M2 checks (`LeanTests/M2Mouse.lean`, run by `ideil-gui-test`). -/
 lean_lib M2Tests where
   roots := #[`LeanTests.M2Mouse]
+/-- Round 4 M3 checks (`LeanTests/M3Menus.lean`, run by `ideil-gui-test`). -/
+lean_lib M3Tests where
+  roots := #[`LeanTests.M3Menus]
 /-- Round 4 B5 checks (`LeanTests/B5Sorries.lean`, run by `ideil-gui-test`). -/
 lean_lib B5Tests where
   roots := #[`LeanTests.B5Sorries]

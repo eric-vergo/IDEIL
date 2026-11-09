@@ -208,9 +208,9 @@ def run (check : Check) : IO Unit := do
     Command.buildCancel.title == "Build: Cancel" && Command.blueprintOpenWeb.guiOnly && !Command.blueprintOpenBrowser.guiOnly &&
     Command.all.contains .buildCancel && Command.all.contains .blueprintOpen) ""
   let bp := (Menu.menus.find? (·.1 == "Blueprint")).map fun (_, es) => es.map (·.title)
-  check "B1 Blueprint menu between Go and Window" (bp == some #["Build", "Build and Serve", "Stop Server", "", "Open", "Open in Web View", "Open in Browser", "", "Work Queue", "Sorry Tracker", "Scratchpad"] &&  -- round 4 B5 / B6: the last group
-    (Menu.menus.map (·.1)) == #["IDEIL", "File", "Edit", "View", "Go", "Blueprint", "Window"]) s!"{repr bp}"
-  check "B1 View menu: Cancel Build" ((Menu.menus.find? (·.1 == "View")).any fun (_, its) => its.any (·.title == "Cancel Build")) ""
+  check "B1 Blueprint menu between Git and Terminal" (bp == some #["Build", "Build and Serve", "Stop Server", "", "Open", "Open in Web View", "Open in Browser", "", "Work Queue", "Sorry Tracker"] &&  -- round 4 B5: the last group (M3: Scratchpad moved to Lean)
+    (Menu.menus.map (·.1)) == #["IDEIL", "File", "Edit", "View", "Go", "Lean", "Git", "Blueprint", "Terminal", "Window"]) s!"{repr bp}"  -- round 4 M3: the bar
+  check "B1 Lean menu: Cancel Build" ((Menu.menus.find? (·.1 == "Lean")).any fun (_, its) => its.any (·.title == "Cancel Build")) ""  -- round 4 M3: moved from View
   check "B1 Script.parse: menu Blueprint Build and Serve" ((Script.parse "menu Blueprint Build and Serve\n").toOption.any (·.size == 1)) ""
   -- 9. the hook through the stub: the menu's command reaches Hooks.onBlueprint
   let ops ← IO.mkRef (#[] : Array BlueprintOp)
@@ -235,7 +235,7 @@ def run (check : Check) : IO Unit := do
     w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot", "quit"].contains w) ""
   check "B1 script: clicks the pinned [Cancel] and status cells" ((script.splitOn s!"mouse press {cc.1} {cc.2}").length > 1 &&
     (script.splitOn s!"mouse press {sc.1} {sc.2}").length > 1) s!"cancel {cc} status {sc}"
-  check "B1 script: every Blueprint menu item and View ▸ Cancel Build" (["menu Blueprint Build\n", "menu Blueprint Build and Serve", "menu Blueprint Stop Server",
-    "menu Blueprint Open in Web View", "menu Blueprint Open in Browser", "menu View Cancel Build", "menu View Close Web View"].all fun m => (script.splitOn m).length > 1) ""
+  check "B1 script: every Blueprint menu item and Lean ▸ Cancel Build" (["menu Blueprint Build\n", "menu Blueprint Build and Serve", "menu Blueprint Stop Server",
+    "menu Blueprint Open in Web View", "menu Blueprint Open in Browser", "menu Lean Cancel Build", "menu View Close Web View"].all fun m => (script.splitOn m).length > 1) ""  -- round 4 M3: Lean menu
 
 end B1Blueprint

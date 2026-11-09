@@ -1,0 +1,52 @@
+# Round 4 M3: the menus in the terminal by mouse (120x40 at the defaults: `unenv IDEIL_COMMAND_BAR`, so the
+# command bar is on at 100+ columns as M3 made it; the harness otherwise keeps it off). Row 0 is the bar
+# ` ◀ ▶  ≡ … Main.lean — p …`; a click on `≡` (0-based 6,0; `click` is 1-based) opens the menu names on rows
+# 1..8 at x 6..16 (File, Edit, View, Go, Lean, Git, Blueprint, Terminal); the Lean row (8,5) opens its items
+# beside it at x 17 from row 5 (Build Project … Scratchpad on row 13); Scratchpad shows the scratch panel.
+# The keyboard works too: `≡`, Down Down, Right opens View, Enter runs Toggle Sidebar. A right press on the
+# status bar opens the panel menu above it (x 9, rows 30..38: Problems … Scratchpad, Key Reference); Problems
+# shows the Problems tab. Geometry pinned by LeanTests/M3Menus.lean (part 8).
+env IDEIL_ENGINE=off
+unenv IDEIL_COMMAND_BAR
+write $TMP/p/lakefile.lean import Lake\nopen Lake DSL\npackage p\n
+write $TMP/p/Main.lean def main : IO Unit := pure ()\n
+open $TMP/p/Main.lean 120x40
+expect_row 0 ^ ◀ ▶  ≡ .*Main\.lean — p
+expect_row 1 ^   1  def main : IO Unit := pure \(\)
+# the ≡ button: the menu names; a second click closes it
+click 7 1
+expect_row 1 ^   1   File +IO Unit := pure \(\)$
+expect_row 5 ^ {7}Lean$
+expect_row 8 ^ {7}Terminal$
+click 7 1
+expect_row 1 ^   1  def main : IO Unit := pure \(\)
+# ≡ → Lean → Scratchpad: the submenu beside the parent, then the scratch panel
+click 7 1
+expect_row 5 ^ {7}Lean$
+click 9 6
+expect_row 5 ^ {7}Lean +Build Project
+expect Restart Engine
+expect_row 13 ^ {18}Scratchpad
+click 20 14
+expect_not Build Project
+expect \[Run\]
+expect Scratchpad
+# the keyboard: ≡, Down Down (View), Right opens it, Enter runs its first row (Toggle Sidebar)
+click 7 1
+key Down Down Right
+expect Toggle Sidebar
+expect Error Lens
+key Enter
+expect_not Toggle Sidebar
+expect_row 1 ^ ▾ p +│   1  def main
+# a right press on the status bar: the panel menu; Problems shows the Problems tab
+click 10 40 right
+expect_row 30 ^ {9} Problems
+expect_row 38 ^ {9} Key Reference
+click 12 31
+expect_not Key Reference
+expect Problems \(0\)
+# leave by the keyboard (the editor has the focus after a click in the text)
+click 60 4
+key C-q
+wait_exit 0

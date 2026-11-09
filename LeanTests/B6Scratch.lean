@@ -270,8 +270,11 @@ def run (check : Check) : IO Unit := do
     (Command.scratchFill "x").hidden && (Command.scratchFill "x").noMru && Command.scratchRun.noMru && !Command.scratchpad.noMru &&
     !Command.scratchpad.guiOnly && Command.scratchpad.key == "scratchpad" && KeyMap.tuiKeysFor .scratchpad == #[]) ""
   let bp : Option (Array String) := (Menu.menus.find? (·.1 == "Blueprint")).map fun (_, es) => es.map (·.title)
-  check "B6 Blueprint menu ends with | Work Queue, Sorry Tracker, Scratchpad" (bp.any fun (ts : Array String) => ts.back? == some "Scratchpad" && ts[ts.size - 4]? == some "" &&  -- round 4 B5: two items before it
-    ((Menu.menus.find? (·.1 == "Blueprint")).any fun (_, es) => es.any fun e => e.title == "Scratchpad" && e.cmd == some .scratchpad)) s!"{repr bp}"
+  -- round 4 M3: Scratchpad moved to the Lean menu's last group (docs/decisions/WP4-M3-menus.md)
+  let ln : Option (Array String) := (Menu.menus.find? (·.1 == "Lean")).map fun (_, es) => es.map (·.title)
+  check "B6 Lean menu ends with | Scratchpad (M3); Blueprint ends with Work Queue, Sorry Tracker" (ln.any fun (ts : Array String) => ts.back? == some "Scratchpad" && ts[ts.size - 2]? == some "" &&
+    ((Menu.menus.find? (·.1 == "Lean")).any fun (_, es) => es.any fun e => e.title == "Scratchpad" && e.cmd == some .scratchpad) &&
+    bp.any fun (ts : Array String) => ts.back? == some "Sorry Tracker") s!"{repr bp} {repr ln}"
   let p0 : PanelState := {}
   check "B6 nextTab skips the Scratchpad tab until it was used; then Audit → Scratchpad → Build"
     ((({ p0 with tab := .audit, auditRows := #[{ text := "x", ok := true, path := "", pos := none }] }).nextTab true) == .build &&
@@ -294,7 +297,7 @@ def run (check : Check) : IO Unit := do
   check "B6 script: mouse-only steps" (steps.size > 6 && (script.splitOn "\n").all fun ln =>
     let w := (ln.trimAscii.toString.splitOn " ").head!
     w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot", "quit"].contains w) ""
-  check "B6 script: the menu item and the pinned cells" ((script.splitOn "menu Blueprint Scratchpad").length > 1 &&
+  check "B6 script: the menu item and the pinned cells" ((script.splitOn "menu Lean Scratchpad").length > 1 &&
     [sc.run, sc.clear, sc.history, sc.histRow].all fun (c, rw) => (script.splitOn s!"mouse press {c} {rw}").length > 1) ""
 
 end B6Scratch
