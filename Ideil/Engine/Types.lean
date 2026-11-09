@@ -533,12 +533,23 @@ structure Engine where
   -- B6 end
 
 -- B6 begin
+/-- The start of both scratch timeout answers (`isScratchTimeout`). -/
+def scratchTimeoutPrefix : String := "scratch evaluation did not finish in"
+
 /-- The scratch answer while the current version is still elaborating. -/
 def scratchNotReadyMsg : String := "file still elaborating, try again"
 
-/-- The scratch answer when the commands did not finish in `ms`. -/
+/-- The scratch answer when the commands did not finish in `ms` (the embedded engine: the task
+keeps running until Ctrl-R). -/
 def scratchTimeoutMsg (ms : Nat) : String :=
-  s!"scratch evaluation did not finish in {ms} ms (a runaway #eval? Ctrl-R restarts the engine)"
+  s!"{scratchTimeoutPrefix} {ms} ms (a runaway #eval? Ctrl-R restarts the engine)"
+
+/-- F-2 (QA7-202): the supervised engine's answer: the worker that ran the runaway was replaced. -/
+def scratchTimeoutRestartedMsg (ms : Nat) : String :=
+  s!"{scratchTimeoutPrefix} {ms} ms (a runaway #eval?); the worker was restarted"
+
+/-- F-2 (QA7-202): `d` is a scratch timeout answer (either wording). -/
+def isScratchTimeout (d : Diagnostic) : Bool := d.message.startsWith scratchTimeoutPrefix
 
 /-- An error diagnostic at the start of the scratch text (`scratchNotReadyMsg` and friends). -/
 def scratchError (msg : String) : Diagnostic :=

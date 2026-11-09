@@ -241,6 +241,20 @@ partial def readChapterBlocks (outDir : System.FilePath) (dir : String) (depth :
       blocks := blocks ++ (← readChapterBlocks outDir (dir ++ "/" ++ e) (depth - 1))
   return blocks
 
+/-- F-2 (QA7-201): the manifest writes declaration paths under the project's *real* path
+(`/private/tmp/rok4/…` for a workspace opened as `/tmp/rok4`); a location under `realRoot` is
+respelled under `root`, so the tab it opens is the one the tree and quick open would open. -/
+def respellUnder (root realRoot : System.FilePath) (p : String) : String :=
+  let r := realRoot.toString
+  if r.isEmpty || r == root.toString || r == "/" then p
+  else if p == r then root.toString
+  else if p.startsWith (r ++ "/") then (root / (p.drop (r.length + 1)).toString).toString
+  else p
+
+/-- `respellUnder` over every declaration of every node. -/
+def respellNodes (root realRoot : System.FilePath) (nodes : Array BpNode) : Array BpNode :=
+  nodes.map fun n => { n with decls := n.decls.map fun d => { d with path? := d.path?.map (respellUnder root realRoot) } }
+
 /-- Read the site under `info.outDir`. -/
 def readSite (info : BlueprintInfo) : IO (Except String UIBlueprintSite) := do
   let outDir := info.outDir
@@ -257,7 +271,8 @@ def readSite (info : BlueprintInfo) : IO (Except String UIBlueprintSite) := do
     | .ok c => (arr c "entries").filterMap fun e => let k := str e "key"; if k.isEmpty then none else some (k, str e "html")
     | .error _ => #[]
   let index ← try Ideil.Rt.IO.readFile (outDir / "index.html") catch _ => pure ""
-  let nodes := nodesOf manifest cache
+  let realRoot ← try IO.FS.realPath info.root catch _ => pure info.root
+  let nodes := respellNodes info.root realRoot (nodesOf manifest cache)  -- F-2 (QA7-201)
   -- chapters: the index's TOC, top-level directories only; the node chapters not listed come last
   let toc := (Html.tocLinks index).filter fun (d, _) => !d.contains '/'
   let mut dirs : Array (String × String) := toc

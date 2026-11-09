@@ -370,6 +370,19 @@ def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
   if changedActive then hooks.onDocChanged sh.st
   return sh
 
+/-- F-2 (QA7-201): the predicate "tab `d` shows `path`": the normalised spellings agree, or
+their real paths do (`/tmp/x` and `/private/tmp/x`; a symlinked folder). The real paths are
+computed once here (IO), so the reducer's predicate stays pure. -/
+def sameOpenFile (cwd : System.FilePath) (st : State) (path : System.FilePath) : IO (EditorDoc → Bool) := do
+  let abs := FileTree.absOf cwd path
+  let realOr (p : System.FilePath) : IO System.FilePath := try IO.FS.realPath p catch _ => pure p
+  let rp ← realOr abs
+  let mut aliases : Array System.FilePath := #[]
+  for d in st.allDocs do
+    let a := FileTree.absOf cwd d.doc.path
+    if a != abs && (← realOr a) == rp then aliases := aliases.push d.doc.path
+  return fun d => FileTree.absOf cwd d.doc.path == abs || aliases.contains d.doc.path
+
 /-- Run one command, except `requestPaste` (see `runCmds`). -/
 private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO Shell := do
   let mut sh := sh
@@ -437,9 +450,12 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     let cwd ← IO.currentDir
     -- F-4 (QA6-418): opening a file (no `goto`: not a jump, which recorded already) is a
     -- place in the back history
+    -- F-2 (QA7-201): a tab may hold the same file under another spelling (`/tmp` vs
+    -- `/private/tmp`, a symlinked folder): compare real paths when the normalised ones differ
+    let same ← sameOpenFile cwd st path
     -- round 4 C4: a file open in the other editor group focuses that group
-    let st := (st.toGroupWith fun d => FileTree.absOf cwd d.doc.path == FileTree.absOf cwd path).1
-    let st ← match st.docs.findIdx? (fun d => FileTree.absOf cwd d.doc.path == FileTree.absOf cwd path) with
+    let st := (st.toGroupWith same).1
+    let st ← match st.docs.findIdx? same with
       | some i => pure (st.switchTab i (record := goto.isNone)).1
       | none => do
         -- round 4 C3: an image opens as an image tab (header probe, no text load)

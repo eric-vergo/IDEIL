@@ -719,7 +719,10 @@ def drawPanelHeaderButtons (scr : Screen) (s : State) (l : Layout) : Screen :=
 /-- The bottom panel in its rectangle: Build / Problems / References tabs (P4, `Panel.draw`). -/
 def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=
   if l.panel.isEmpty then scr else
-  let scr := Panel.draw scr s.panel s.build s.problems l.panel s.theme
+  -- F-2 (QA7-205): the header's right-hand cells (` ⤢ ×`, ` [⟳]` / ` [+]`) are reserved
+  let reserve := if !s.prefs.chrome.panelButtons || l.panel.w < 8 then 0
+    else 4 + Ideil.Term.listWidth (Panel.headerButtonCells s.panel.tab s.build.data.running l.panel.w).1.toList
+  let scr := Panel.draw scr s.panel s.build s.problems l.panel s.theme reserve
   let scr := if s.panel.tab == .terminal then Terminal.draw scr s.term l.panel s.theme else scr  -- WP3-T3
   let scr := if s.panel.tab == .scratch then s.scratch.draw scr l.panel s.theme (Panel.buttonRows .scratch) else scr  -- round 4 B6
   -- WP3-U8: ` ⤢ ×` on the right of the header

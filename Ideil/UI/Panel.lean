@@ -323,9 +323,19 @@ def glyphStyle (th : Theme) (text : String) : Style :=
   else if text.startsWith "✓" then { fg := th.gitAdded.fg }
   else {}
 
-/-- Draw the panel into `rc` (header row, then the active tab's body). -/
+/-- F-2 (QA7-205): the fewest cells a header hint is drawn in (else it is dropped). -/
+def minHintCells : Nat := 8
+
+/-- F-2 (QA7-205): the header hint `keys` in `room` cells: whole, cut to `…`, or `""` when the
+room is under `minHintCells`. -/
+def fitHint (keys : String) (room : Nat) : String :=
+  if room < minHintCells then "" else ellipsize keys room
+
+/-- Draw the panel into `rc` (header row, then the active tab's body). `reserveRight` (F-2,
+QA7-205): header cells on the right the shell draws over afterwards (` ⤢ ×` and the ` [⟳]` /
+` [+]` buttons): the key hint stops before them. -/
 def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Problem) (rc : Rect)
-    (th : Theme) : Screen := Id.run do
+    (th : Theme) (reserveRight : Nat := 0) : Screen := Id.run do
   if rc.isEmpty then return scr
   -- round 4 B1: the button row (`[Cancel]` while a run is in progress) takes body row 0
   let bRows := buttonRows p.tab b.data.running
@@ -354,8 +364,10 @@ def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Prob
     | .workQueue => "(Enter jumps, [Refresh] re-reads, Esc hides)"  -- round 4 B5
     | .sorries => "(Enter jumps, [Refresh] / F5 re-scan, Esc hides)"
   let kx := rc.x + tabsEnd + 2
-  if kx < rc.x + rc.w then
-    scr := scr.putStr rc.y kx keys hdr (rc.x + rc.w - kx)
+  if kx + reserveRight < rc.x + rc.w then  -- F-2 (QA7-205): never under the right-hand buttons
+    let room := rc.x + rc.w - reserveRight - kx
+    let hint := fitHint keys room
+    unless hint.isEmpty do scr := scr.putStr rc.y kx hint hdr room
   if p.tab == .build then return scr
   if p.tab == .terminal then return scr  -- WP3-T3: `Terminal.draw` fills the body
   if p.tab == .scratch then return scr  -- round 4 B6: `ScratchState.draw` fills the body

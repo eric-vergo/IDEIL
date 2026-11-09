@@ -659,12 +659,25 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
       match ← call st (.codeActionsAt r) t with
       | some (.codeActions cas) => return cas
       | _ => return #[]
-    -- B6: the worker waits a goal timeout for the file and bounds the commands by two more
+    -- B6: the worker waits a goal timeout for the file and bounds the commands by two more.
+    -- F-2 (QA7-202): a timed-out evaluation keeps spinning in the worker (interpreted code is
+    -- not cancellable), so the worker is replaced at once (`respawn` replays the document); the
+    -- next scratch command runs in the new worker.
     evalScratch := fun t => do
+      let restart (why : String) : IO Unit := do
+        st.mutLock.atomically (m := IO) (respawn st)
+        st.note.set (some s!"worker restarted ({why})")
       match ← call st (.evalScratch t) (q + 2 * st.goalTimeoutMs) with
-      | some (.scratch ds) => return ds
+      | some (.scratch ds) =>
+        if ds.any isScratchTimeout then
+          restart "a scratch evaluation did not stop"
+          return ds.map fun d => if isScratchTimeout d then
+            { d with message := scratchTimeoutRestartedMsg (2 * st.goalTimeoutMs) } else d
+        return ds
       | some (.error e) => return #[scratchError s!"scratch: {e}"]
-      | _ => return #[scratchError "scratch: no answer from the worker (it may have exited; Ctrl-R restarts it)"]
+      | _ =>
+        restart "no answer to a scratch evaluation"
+        return #[scratchError "scratch: no answer from the worker; the worker was restarted"]
   }
 
 end Ideil.Engine.Supervised

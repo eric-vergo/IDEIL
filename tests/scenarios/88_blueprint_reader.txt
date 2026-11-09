@@ -18,7 +18,8 @@ key F1
 expect IDEIL commands
 type Blueprint: Open<Enter>
 expect Test Blueprint
-expect \[Rebuild\]  \[Open in Web View\]  \[Open in Browser\]
+expect \[Rebuild\]  \[Open in Browser\]
+expect_not Open in Web View
 expect ▸ Chapter A  \(2 nodes, ✓ 1 \? 1 ○ 0\)
 key Down
 key Down

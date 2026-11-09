@@ -121,6 +121,12 @@ def isBlueprintProgress (line : String) : Bool :=
   l.startsWith "Blueprint: starting" || l.startsWith "Blueprint: finished" ||
     l.startsWith "Blueprint: building" || l.startsWith "Blueprint: writing" || l.startsWith "Blueprint: skipping"
 
+/-- F-2 (QA7-203): `parseOutput` for a run of `kind`: a blueprint run's progress lines
+(`isBlueprintProgress`) are never diagnostics, whatever they mention. -/
+def parseOutputFor (kind : BuildKind) (lines : Array String) : Array BuildError :=
+  if kind == .lake then parseOutput lines
+  else (parseOutput lines).filter fun e => !isBlueprintProgress (lines.getD e.outLine "")
+
 structure Snapshot where
   lines : Array String
   /-- Exit code once finished. -/

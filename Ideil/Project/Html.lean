@@ -324,6 +324,12 @@ def boxKind (classes : List String) : String :=
   (classes.findSome? fun c =>
     if c.startsWith "bp_kind_" && c.endsWith "_wrapper" then some ((c.drop 8).dropEnd 8).toString else none).getD ""
 
+/-- F-2 (QA7-208): form controls and labels render as their own boxes in a browser, so their
+text never runs into a neighbour's even without whitespace in the source
+(`<label>View</label><select><option>Full Graph</option>…` is `View Full Graph`). -/
+def isAtomTag (t : String) : Bool :=
+  ["label", "select", "option", "optgroup", "button", "input", "textarea", "output"].contains t
+
 /-- Inline content of a node (the inlines of a paragraph-like element). -/
 partial def inlinesOf (ns : Array Node) : Array HInline := Id.run do
   let mut out : Array HInline := #[]
@@ -332,6 +338,11 @@ partial def inlinesOf (ns : Array Node) : Array HInline := Id.run do
     | .text s => out := out.push (.text s)
     | .elem t _ cs =>
       if droppedNode n then continue
+      if isAtomTag t then
+        -- a space on each side; `tidyInlines` collapses doubles and trims the ends
+        out := (out.push (.text " ")) ++ inlinesOf cs
+        out := out.push (.text " ")
+        continue
       if n.hasClass "bp_math" || n.hasClass "math" || t == "math" then
         let display := n.hasClass "display" || (n.attr? "display") == some "block"
         out := out.push (.math display (Node.textOf n).trimAscii.toString)

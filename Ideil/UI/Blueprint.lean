@@ -70,6 +70,9 @@ structure BlueprintPage where
   width : Nat := 80
   rows : Array BpRow := #[]
   query : String := ""
+  /-- F-2 (QA7-204): the contents page shows `[Open in Web View]` (the GUI; the terminal has no
+  web window and hides the row's button, as the `≡` menu hides the command). -/
+  webView : Bool := true
 deriving Inhabited
 
 instance : Repr BlueprintPage where
@@ -456,7 +459,7 @@ partial def chapterLines (th : Theme) (site : UIBlueprintSite) (ci : Nat) (width
 /-! ## Pages -/
 
 /-- The table of contents. -/
-def tocLines (th : Theme) (site : UIBlueprintSite) : Array LLine := Id.run do
+def tocLines (th : Theme) (site : UIBlueprintSite) (webView : Bool := true) : Array LLine := Id.run do
   let mut out : Array LLine := #[]
   let blank : LLine := { indent := 0 }
   out := out.push ({ indent := 0 : LLine }.add (if site.title.isEmpty then "Blueprint" else site.title) th.mdHeading)
@@ -468,8 +471,9 @@ def tocLines (th : Theme) (site : UIBlueprintSite) : Array LLine := Id.run do
   let mut b : LLine := { indent := 0 }
   b := b.addAct "[Rebuild]" (buttonStyle th) .rebuild
   b := b.add "  " {}
-  b := b.addAct "[Open in Web View]" (buttonStyle th) .openWeb
-  b := b.add "  " {}
+  if webView then  -- F-2 (QA7-204): GUI only
+    b := b.addAct "[Open in Web View]" (buttonStyle th) .openWeb
+    b := b.add "  " {}
   b := b.addAct "[Open in Browser]" (buttonStyle th) .openBrowser
   out := out.push b
   out := out.push blank
@@ -548,7 +552,7 @@ open Blueprint
 /-- Lay the page out at `width`. -/
 def layout (p : BlueprintPage) (th : Theme) (width : Nat) : BlueprintPage :=
   let ls := match p.chapter? with
-    | none => tocLines th p.site
+    | none => tocLines th p.site p.webView
     | some ci => chapterPageLines th p.site ci width p.collapsed
   { p with width, rows := wrapLines ls width }
 

@@ -785,9 +785,13 @@ says it is the active tab. -/
 def buildData (s : State) (r : Project.Run) (snap : Project.Snapshot) : IO BuildData := do
   let me ← absolutize s.doc.path
   let mut entries := #[]
-  for e in Project.parseOutput snap.lines do
+  for e in Project.parseOutputFor r.kind snap.lines do  -- F-2 (QA7-203): no progress lines
     let f : System.FilePath := e.file
     let f := if f.isAbsolute then f else r.root / f
+    -- F-2 (QA7-203): `lake exe vbp` replays the lint warnings of the Lake packages it builds
+    -- (`src/VersoBlueprint/Data.lean:443:0`, a path relative to that package, twice per run):
+    -- not this project's problems. A blueprint run only reports files that exist under the root.
+    if r.kind != .lake && !(← Ideil.Rt.IO.fileExists f) then continue
     let mut file := f.toString
     for d in s.allDocs do  -- round 4 C4: both editor groups
       if ← sameFile f (← absolutize d.doc.path) then

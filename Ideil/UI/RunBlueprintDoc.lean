@@ -96,7 +96,8 @@ def setBpPage (s : State) (p : BlueprintPage) : State :=
 
 /-- Lay `p` out for the text area and install it. -/
 def bpRelayout (s : State) (p : BlueprintPage) : State :=
-  setBpPage s (p.layout s.theme (max (layout s).text.w 8))
+  -- F-2 (QA7-204): the terminal has no web window: no `[Open in Web View]` button
+  setBpPage s ({ p with webView := s.isGui }.layout s.theme (max (layout s).text.w 8))
 
 /-- Show `site` in the reader tab: a new tab, or the existing one refreshed (its chapter and
 folds kept when it is the same site). -/

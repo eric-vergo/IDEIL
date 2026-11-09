@@ -605,6 +605,48 @@ def helloTests (r : IO.Ref Result) : IO Unit := do
   hung.shutdown
   ok.shutdown
 
+open Ideil.Engine in
+/-- F-2 (QA7-202): a scratch evaluation that does not finish within its budget (two goal
+timeouts) is answered with the "restarted" wording, the supervised worker that ran it is
+replaced at once (new pid, the old process gone, so its memory is released) with a note, and
+the next scratch command runs in the new worker without a manual restart. -/
+def scratchRunawayTests (r : IO.Ref Result) : IO Unit := do
+  let exe? ← try some <$> Supervised.findWorker catch _ => pure none
+  let some exe := exe? | check r "QA7-202: ideil-engine worker found" false; return
+  let pidOf (label : String) : Option Nat :=
+    match label.splitOn " (pid " with
+    | _ :: rest :: _ => ((rest.splitOn ")").headD "").toNat?
+    | _ => none
+  let gt := 1500
+  let eng ← Supervised.create exe ({ goalTimeoutMs := gt } : Worker.Args).toList gt
+  eng.openDoc "/tmp/ideil-f2-runaway.lean" "def two := 2\n"
+  let _ ← eng.waitIdle 60000
+  let st0 ← eng.status
+  let some pid0 := pidOf st0.label | check r "QA7-202: the worker's pid in the label" false st0.label; eng.shutdown; return
+  let t0 ← IO.monoMsNow
+  let ds ← eng.evalScratch "#eval Id.run do\n  let mut i := 0\n  while i < 10 ^ 18 do\n    i := i + 1\n  pure i"
+  let dt := (← IO.monoMsNow) - t0
+  check r "QA7-202: the runaway is answered with the restarted wording within the call's bound"
+    (ds.any (·.message == scratchTimeoutRestartedMsg (2 * gt)) && ds.all isScratchTimeout && dt < 4 * gt + 4000) s!"{repr ds} in {dt} ms"
+  let st1 ← eng.status
+  check r "QA7-202: a new worker (pid changed), the note says so"
+    (pidOf st1.label != some pid0 && (pidOf st1.label).isSome && st1.note? == some "worker restarted (a scratch evaluation did not stop)")
+    s!"{st0.label} → {st1.label} {st1.note?}"
+  -- the old process is gone (no `ps` row): its memory is released
+  let mut gone := false
+  for _ in [0:30] do
+    if (← Supervised.sample pid0 none).isNone then gone := true; break
+    IO.sleep 100
+  check r "QA7-202: the previous worker process has exited" gone s!"pid {pid0} still listed"
+  -- the next command runs in the new worker (the document was replayed), no Ctrl-R needed
+  let ds2 ← eng.evalScratch "#eval two + 2"
+  check r "QA7-202: the next scratch command answers in the new worker" (ds2.any fun d => d.message.trimAscii == "4") s!"{repr ds2}"
+  let st2 ← eng.status
+  check r "QA7-202: the worker is kept after a good answer" (pidOf st2.label == pidOf st1.label) s!"{st1.label} {st2.label}"
+  eng.shutdown
+  check r "QA7-202: messages" ((scratchTimeoutRestartedMsg 3000).endsWith "the worker was restarted" &&
+    isScratchTimeout (scratchError (scratchTimeoutMsg 3000)) && !isScratchTimeout (scratchError scratchNotReadyMsg)) ""
+
 def main : IO UInt32 := do
   Lean.initSearchPath (← Lean.findSysroot)
   unsafe Lean.enableInitializersExecution
@@ -625,6 +667,7 @@ def main : IO UInt32 := do
   scratchTests r  -- B6
   dependentSorryTests r
   helloTests r
+  scratchRunawayTests r  -- F-2 (QA7-202)
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1
