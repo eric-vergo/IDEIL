@@ -107,7 +107,7 @@ def openContextMenu (s : State) (col row : Nat) : State :=
         -- round 4 M2: the file rows for a tab with a file
         (path := s.docs[i]?.bind fun d => if d.kind == .text && !d.untitled && !d.doc.path.toString.isEmpty then some (s.absPath d.doc.path) else none)
       -- WP3-U7: a diff tab's menu is Close only
-      let items := if (s.docs[i]?.map (·.kind.isDiff)).getD false then items.extract 0 1 else items
+      let items := if (s.docs[i]?.map fun d => d.kind.isDiff || d.kind.isBlueprint).getD false then items.extract 0 1 else items  -- B2: the reader too
       s.showMenu items col row .tabBar
     | none => s
   | some .panel =>
@@ -225,6 +225,7 @@ def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (
       | .references => s.referenceJump i
       | .search => s.searchJump i  -- WP3-U5
       | .audit => s.auditJump i  -- WP3-U7
+      | .workQueue => s.wqJump i | .sorries => s.sorryJump i  -- round 4 B5
       | .build | .terminal | .scratch => (s, #[])  -- round 4 B6
     ({ s' with focus := .editor }, cs)
   | .panelClear => s.hidePanel

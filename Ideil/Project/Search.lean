@@ -2,6 +2,7 @@ import Ideil.Rt.IO
 import Ideil.Core.Document
 import Ideil.Project.Tree
 import Ideil.UI.Search
+import Ideil.UI.Sorries  -- round 4 B5
 
 /-!
 # Project-wide search and replace: the file system side (WP3-U5)
@@ -88,5 +89,107 @@ def replaceOnDisk (edits : Array SearchHit) (r : String) : IO (Nat × Nat) := do
       | .changedOnDisk => pure ()
     catch _ => pure ()
   return (files, hits)
+
+end Ideil.Project.Search
+
+namespace Ideil.Project.Search
+
+/-! ## Round 4 B2: where is declaration `name`? (the blueprint reader's `Lean:` links) -/
+
+/-- The declaration keywords a line may start with (after `private` / `protected` /
+`noncomputable` / `@[…]` / `partial` / `unsafe` / `scoped`). -/
+private def declKeywords : List String :=
+  ["theorem", "lemma", "def", "abbrev", "instance", "structure", "inductive", "class", "opaque", "axiom",
+   "example", "irreducible_def"]
+
+/-- The identifier declared by `line` (`theorem foo.bar ...` → `foo.bar`), if it declares one. -/
+def declaredName? (line : String) : Option String := Id.run do
+  let mut ws := (line.trimAscii.toString.splitOn " ").filter (!·.isEmpty)
+  -- attributes and modifiers
+  while true do
+    match ws with
+    | w :: rest =>
+      if w.startsWith "@[" then
+        -- drop up to the closing `]`
+        let mut r := rest
+        if !w.endsWith "]" then
+          while true do
+            match r with
+            | x :: xs => r := xs; if x.endsWith "]" then break
+            | [] => break
+        ws := r
+      else if ["private", "protected", "noncomputable", "partial", "unsafe", "scoped", "nonrec", "public", "@[simp]"].contains w then ws := rest
+      else break
+    | [] => break
+  match ws with
+  | kw :: name :: _ =>
+    if !declKeywords.contains kw then return none
+    -- `instance : Foo` has no name; `theorem foo.{u} (x` → `foo`
+    let name := (name.splitOn ".{").headD name
+    let name := (name.splitOn "(").headD name |>.splitOn ":" |>.headD name |>.splitOn "{" |>.headD name
+    let name := name.trimAscii.toString
+    if name.isEmpty || name == ":" || name.startsWith "(" || name.startsWith "[" || name.startsWith "{" then return none
+    return some name
+  | _ => return none
+
+/-- The namespace a `namespace X` / `end X` / `section` line opens or closes. -/
+private def nsChange (line : String) : Option (Bool × String) :=
+  let ws := (line.trimAscii.toString.splitOn " ").filter (!·.isEmpty)
+  match ws with
+  | ["namespace", n] => some (true, n)
+  | ["end", n] => some (false, n)
+  | _ => none
+
+/-- Find the declaration `name` (fully qualified, as the manifest writes it) in the `.lean` files
+under `root`: a line declaring `name` itself, or the last components of `name` inside the matching
+`namespace` nesting; failing that, a line declaring its last component anywhere. `(path, 0-based
+line)`. -/
+def findDecl (root : System.FilePath) (name : String) (maxBytes : Nat := 2_000_000) : IO (Option (System.FilePath × Nat)) := do
+  if name.isEmpty then return none
+  let files ← Ideil.Project.Tree.walk root
+  let files := files.qsort (· < ·)
+  let last := (name.splitOn ".").getLast!
+  let mut weak : Option (System.FilePath × Nat) := none
+  for rel in files do
+    unless rel.endsWith ".lean" do continue
+    let p := root / rel
+    let some lines ← textLines? p maxBytes | continue
+    let mut ns : List String := []
+    for (ln, i) in lines.zipIdx do
+      if let some (opens, n) := nsChange ln then
+        if opens then ns := n :: ns
+        else ns := match ns with | top :: rest => if top == n then rest else ns | [] => ns
+        continue
+      let some d := declaredName? ln | continue
+      if d == name then return some (p, i)
+      let full := if ns.isEmpty then d else ".".intercalate (ns.reverse) ++ "." ++ d
+      if full == name then return some (p, i)
+      -- `theorem foo` inside `namespace A.B` when the manifest says `A.B.foo` is covered above;
+      -- `_root_.X` and partial matches on the last component are the weak fallback
+      if weak.isNone && (d == last || d.endsWith ("." ++ last)) then weak := some (p, i)
+  return weak
+
+end Ideil.Project.Search
+
+namespace Ideil.Project.Search
+
+/-! ## Round 4 B5: every `sorry` of the workspace (the panel's Sorries tab) -/
+
+open Ideil.UI in
+/-- The `sorry` hits of the `.lean` files under `root` (`Tree.walk`: `.lake`, `.git`, hidden
+files skipped), scanned with `Sorries.scanLines` (comments and strings skipped); each hit carries
+its enclosing declaration's name. Sorted by path; at most `cap` hits. -/
+def sorryHits (root : System.FilePath) (cap : Nat := 5000) (maxBytes : Nat := 2_000_000) : IO (Array SorryHit) := do
+  let files ← Ideil.Project.Tree.walk root
+  let files := files.qsort (· < ·)
+  let mut out : Array SorryHit := #[]
+  for rel in files do
+    unless rel.endsWith ".lean" do continue
+    if out.size ≥ cap then break
+    let p := root / rel
+    let some lines ← textLines? p maxBytes | continue
+    for (l, c) in Sorries.scanLines lines do
+      out := out.push { path := p, line := l, col := c, text := lines.getD l "", decl := Sorries.declBefore lines l }
+  return out
 
 end Ideil.Project.Search

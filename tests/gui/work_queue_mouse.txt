@@ -1,0 +1,22 @@
+# Round 4 B5 mouse-only proof (scripts/gui-smoke.sh r17): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
+# IDEIL_ENGINE=embedded) on tests/fixtures/blueprint/A.lean copied into the fake project made by
+# tests/fixtures/blueprint/mkproj.sh (its `.slow` removed) with the built site tests/fixtures/blueprint/_out
+# copied in. Blueprint ▸ Work Queue reads the manifest (no reader tab) and shows the panel's `[Work Queue (1)]`
+# tab with the `[Refresh]` row and the row `? proof lemma lem_b — Lemma 1.2`; a click on the row jumps to
+# `Test.lem_b` (A.lean, Ln 6); a click on `[Refresh]` reads the site again (the same row). Mouse-only:
+# wait/move/mouse/menu/resize/shot/quit steps; the cells are pinned by LeanTests/B5Sorries.lean (`ScriptCells`:
+# `wqRefresh`, `wqRow0`).
+resize 140 40
+wait 2500
+menu Blueprint Work Queue
+wait 1500
+shot work_queue_open.png
+mouse press 32 30
+mouse release 32 30
+wait 600
+shot work_queue_jumped.png
+mouse press 31 29
+mouse release 31 29
+wait 1500
+shot work_queue_refreshed.png
+quit

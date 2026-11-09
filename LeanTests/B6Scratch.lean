@@ -270,7 +270,7 @@ def run (check : Check) : IO Unit := do
     (Command.scratchFill "x").hidden && (Command.scratchFill "x").noMru && Command.scratchRun.noMru && !Command.scratchpad.noMru &&
     !Command.scratchpad.guiOnly && Command.scratchpad.key == "scratchpad" && KeyMap.tuiKeysFor .scratchpad == #[]) ""
   let bp : Option (Array String) := (Menu.menus.find? (·.1 == "Blueprint")).map fun (_, es) => es.map (·.title)
-  check "B6 Blueprint menu ends with | Scratchpad" (bp.any fun (ts : Array String) => ts.back? == some "Scratchpad" && ts[ts.size - 2]? == some "" &&
+  check "B6 Blueprint menu ends with | Work Queue, Sorry Tracker, Scratchpad" (bp.any fun (ts : Array String) => ts.back? == some "Scratchpad" && ts[ts.size - 4]? == some "" &&  -- round 4 B5: two items before it
     ((Menu.menus.find? (·.1 == "Blueprint")).any fun (_, es) => es.any fun e => e.title == "Scratchpad" && e.cmd == some .scratchpad)) s!"{repr bp}"
   let p0 : PanelState := {}
   check "B6 nextTab skips the Scratchpad tab until it was used; then Audit → Scratchpad → Build"

@@ -1,6 +1,7 @@
 import Ideil.Edit.Diff
 import Ideil.UI.DeclStatus
 import Ideil.UI.Image
+import Ideil.UI.Blueprint
 
 /-!
 # Diff documents and the Comparator audit: pure data (WP3-U7)
@@ -43,6 +44,8 @@ inductive DocKind where
   | image (info : ImageInfo)
   /-- Round 4 C2: the Markdown preview of `src` (read-only; `Ideil.UI.RunMarkdown`). -/
   | markdown (src : System.FilePath)
+  /-- Round 4 B2: the blueprint reader (read-only; `Ideil.UI.RunBlueprintDoc`). -/
+  | blueprint (page : BlueprintPage)
 deriving BEq, Inhabited
 
 namespace DiffData
@@ -275,5 +278,12 @@ def incomplete? (chal sol : AuditCacheEntry) : Option String :=
 def incompleteVerdict (why : String) : String := s!"✗ Audit incomplete: {why}"
 
 end Comparator
+
+/-- Round 4 B2: the blueprint reader's page. -/
+def DocKind.blueprint? : DocKind → Option BlueprintPage
+  | .blueprint p => some p
+  | _ => none
+
+def DocKind.isBlueprint (k : DocKind) : Bool := k.blueprint?.isSome
 
 end Ideil.UI

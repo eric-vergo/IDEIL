@@ -1,0 +1,31 @@
+# Round 4 B5: the project-wide sorry tracker in the terminal. $TMP/proj has no lakefile, so the tree root is
+# the file's directory; three files hold four real `sorry` (one in a line comment, one in a block comment
+# and one in a string are not counted). `Lean: Sorry Tracker` shows the panel's `[Sorries (4)]` tab with the
+# `[Refresh]` row and the rows `? <file>:<line>:<col>  <decl>`, and the plain status bar gets `| ? 4 sorries`
+# once the scan answered; Down Down Enter jumps to B.lean's sorry (Ln 2, Col 23); typing `trivial -- ` before
+# it and Ctrl-S recounts: `[Sorries (3)]`, `| ? 3 sorries`.
+write $TMP/proj/A.lean theorem a1 : True := by\n  sorry\n-- sorry in a comment\ndef a2 : Nat := sorry\n
+write $TMP/proj/B.lean /- sorry in a block -/\ntheorem b1 : 1 = 1 := sorry\ndef s := "sorry in a string"\n
+write $TMP/proj/C.lean theorem c1 : 2 = 2 := by\n  trivial\n  sorry\n
+open $TMP/proj/A.lean 140x40
+key F1
+expect IDEIL commands
+type Lean: Sorry Tracker<Enter>
+expect \[Sorries \(4\)\]
+expect \[Refresh\]
+expect \? A\.lean:2:3  a1
+expect \? A\.lean:4:17  a2
+expect \? B\.lean:2:23  b1
+expect \? C\.lean:3:3  c1
+expect \| \? 4 sorries
+expect 4 sorries in the project
+key Down
+key Down
+key Enter
+expect_row -1 Ln 2, Col 23
+expect theorem b1 : 1 = 1 := sorry
+type trivial -- 
+key C-s
+expect \[Sorries \(3\)\]
+expect \| \? 3 sorries
+expect_not \? B\.lean:2:23

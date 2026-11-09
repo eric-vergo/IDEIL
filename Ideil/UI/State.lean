@@ -130,6 +130,19 @@ inductive AppJob where
   /-- Round 4 M2: delete a file or a directory tree (answer: `AppMsg.pathDeleted`). -/
   | deletePath (path : System.FilePath)
   -- M2 end
+  -- B2 begin
+  /-- Round 4 B2: read the built blueprint site under `outDir` (`Project.Blueprint.readSite`;
+  answer: `AppMsg.blueprintRead`). -/
+  | readBlueprint (root outDir : System.FilePath)
+  /-- Round 4 B2: find declaration `name` in the `.lean` files under `root`
+  (`Project.Search.findDecl`; answer: `AppMsg.declFound`). -/
+  | findDecl (root : System.FilePath) (name : String)
+  -- B2 end
+  -- B5 begin
+  /-- Round 4 B5: scan the `.lean` files under `root` for `sorry` (`Project.Search.sorryHits`;
+  answer: `AppMsg.sorriesScanned root`). -/
+  | scanSorries (root : System.FilePath)
+  -- B5 end
 deriving Repr, BEq, Inhabited
 
 /-- Round 4 B1: what `Cmd.blueprint` asks the engine bridge to do. -/
@@ -359,6 +372,11 @@ structure BlueprintState where
   lastExit? : Option UInt32 := none
   outExists : Bool := false
   pendingOpen : Option BlueprintPending := none
+  -- B2 begin
+  /-- Round 4 B2: the page as last read (the reader tab's live copy is in its `DocKind`); B5's
+  work queue reads the site from here. -/
+  page? : Option BlueprintPage := none
+  -- B2 end
 deriving Repr, BEq, Inhabited
 
 namespace BlueprintState
@@ -553,6 +571,35 @@ structure TreeOp where
   kind : TreeOpKind
   path : System.FilePath
 deriving Repr, BEq, Inhabited
+-- B5 begin
+/-- Round 4 B5: the sorry tracker (`Ideil/UI/Sorries.lean`, `Ideil/UI/RunSorries.lean`). -/
+structure SorryState where
+  /-- The rows shown (disk hits merged with the open buffers; `Sorries.mergeSorries`). -/
+  rows : Array AuditRow := #[]
+  /-- A scan answered at least once (the status item shows `? 0 sorries` only then). -/
+  scanned : Bool := false
+  /-- A scan job is in flight. -/
+  pending : Bool := false
+  /-- The tracker was opened: saves and F5 re-scan, the rows follow the buffers. -/
+  wanted : Bool := false
+  /-- The last scan's disk hits (merged again with the buffers on every save). -/
+  disk : Array SorryHit := #[]
+  /-- The root the disk hits are for. -/
+  root : String := ""
+deriving Repr, Inhabited
+
+/-- Round 4 B5: the blueprint work queue (`Ideil/UI/WorkQueue.lean`, `Ideil/UI/RunSorries.lean`). -/
+structure WorkQueueState where
+  /-- The queue was opened: a finished blueprint build re-reads the site and refreshes it. -/
+  wanted : Bool := false
+  /-- The next `AppMsg.blueprintRead` is for the queue (no reader tab opens for it). -/
+  pendingRead : Bool := false
+  /-- `blueprint.building` as last seen (to notice a build ending). -/
+  wasBuilding : Bool := false
+  /-- A row without a located declaration was activated: open its card in the reader. -/
+  gotoLabel? : Option String := none
+deriving Repr, BEq, Inhabited
+-- B5 end
 
 structure State where
   /-- Open documents. Invariant: nonempty (closing the last tab leaves an untitled one). -/
@@ -751,6 +798,10 @@ structure State where
   0-based buffer line of the hunk. -/
   revertHunk? : Option (System.FilePath × Nat) := none
   -- M2 end
+  -- B5 begin (work queue + sorry tracker; `Ideil/UI/RunSorries.lean`) --------------------------
+  sorries : SorryState := {}
+  workQueue : WorkQueueState := {}
+  -- B5 end
 deriving Inhabited
 
 namespace State
@@ -956,7 +1007,7 @@ def layout (s : State) : Layout :=
   -- WP4-W1: the Welcome tab too; round 4 C2: a Markdown preview too
   -- round 4 C4: the inactive group's drawing takes the rule from the focused group's tab
   let k := if s.drawingOther then (s.otherCur?.map (·.kind)).getD s.cur.kind else s.cur.kind
-  let p := if k == .themeEditor || k == .welcome || k.isDiff || k.isMarkdown then { s.prefs with infoview := false } else s.prefs
+  let p := if k == .themeEditor || k == .welcome || k.isDiff || k.isMarkdown || k.isBlueprint then { s.prefs with infoview := false } else s.prefs  -- B2: the reader too
   Layout.compute p s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
     s.buf.lineCount  -- F1b (QA5-14): the gutter follows the line count
     (s.other?.map fun _ => (s.prefs.splitWidth, s.activeGroup == 1))  -- round 4 C4

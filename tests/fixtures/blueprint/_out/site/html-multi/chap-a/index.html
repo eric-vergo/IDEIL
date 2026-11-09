@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Chapter A — Test Blueprint</title><base href="./../"></head>
+<body>
+<header><h1>Test Blueprint</h1></header>
+<nav id="toc"><a href="chap-a/#chapter-a">1. Chapter A</a></nav>
+<main><div class="content-wrapper">
+<nav class="prev-next-buttons"><a class="local-button" href="./#test-blueprint" rel="prev">← Test Blueprint</a></nav>
+<section id="chapter-a">
+<h1>Chapter A<span class="permalink-widget inline"><a href="find/?name=chapter-a" title="Permalink">🔗</a></span></h1>
+<p>Let <code class="bp_math inline">\alpha \in \mathbb{N}</code> be a natural number with <em>two</em> properties and a <strong>bold</strong> remark; see <a href="https://example.org/doc">the notes</a>.</p>
+<ul><li>first item with <code>code</code></li><li>second item<ul><li>nested item</li></ul></li></ul>
+<div class="bp_wrapper bp_kind_theorem_wrapper theorem_thmwrapper theorem-style-plain bp_kind_theorem bp_style_plain" title="thm_a" id="--informal-preview-thm_a--statement">
+  <div class="bp_heading bp_kind_theorem_heading theorem_thmheading">
+    <div class="bp_heading_title_row bp_heading_title_row_statement"><span class="bp_caption bp_kind_theorem_caption theorem_thmcaption" title="thm_a">Theorem</span><span class="bp_label bp_kind_theorem_label theorem_thmlabel">1.1</span></div>
+    <div class="bp_extras thm_header_extras bp_extras_with_uses bp_extras_with_code"><span class="bp_extra_slot bp_extra_slot_uses"><span class="bp_relation_chip bp_relation_chip_empty" title="No declared statement dependencies">uses 0</span></span><span class="bp_extra_slot bp_extra_slot_used_by"><div class="bp_relation_wrap"><button type="button" class="bp_relation_chip" aria-expanded="false">used by 1</button><div class="bp_relation_panel"><div class="bp_relation_panel_title">Used by 1</div><ul class="bp_relation_list"><script type="application/json" class="bp-relation-entries">[["Lemma 1.2","lem_b--statement","lem_b","chap-a/#--informal-preview-lem_b--statement",["s"],true]]</script></ul><div class="bp_relation_preview_message">Loading preview</div></div></div></span></div>
+  </div>
+  <div class="bp_content bp_kind_theorem_content theorem_thmcontent">
+    <p>For every <code class="bp_math inline">n</code>, <code class="bp_math inline">n + 0 = n</code>.</p>
+    <p><code class="bp_math display">\sum_{k=0}^{n} k = \frac{n(n+1)}{2}</code></p>
+  </div>
+</div>
+<div class="bp_wrapper bp_code_panel_wrapper"><details class="bp_code_block bp_code_panel" open="open"><summary class="bp_heading"><span class="bp_heading_title_row"><span class="bp_caption">Lean code for Theorem</span><span class="bp_label">1.1</span></span></summary><ul class="bp_code_hover_list bp_external_decl_list"><li class="bp_external_decl_item"><pre class="bp_external_decl_signature">theorem Test.thm_a (n : Nat) : n + 0 = n</pre></li></ul></details></div>
+<details class="bp_wrapper bp_kind_proof_wrapper proof_thmwrapper proof_wrapper bp_kind_proof bp_style_proof" title="thm_a" id="--informal-preview-thm_a--proof">
+  <summary class="bp_heading bp_kind_proof_heading proof_heading"><div class="bp_heading_title_row"><span class="bp_caption bp_kind_proof_caption proof_caption" title="thm_a">Proof for Theorem 1.1</span></div></summary>
+  <div class="bp_content bp_kind_proof_content proof_content"><p>By <code>rfl</code>, since <code class="bp_math inline">0</code> is the right identity.</p></div>
+</details>
+<div class="bp_wrapper bp_kind_lemma_wrapper lemma_thmwrapper theorem-style-plain bp_kind_lemma bp_style_plain" title="lem_b" id="--informal-preview-lem_b--statement">
+  <div class="bp_heading bp_kind_lemma_heading lemma_thmheading">
+    <div class="bp_heading_title_row bp_heading_title_row_statement"><span class="bp_caption bp_kind_lemma_caption lemma_thmcaption" title="lem_b">Lemma</span><span class="bp_label bp_kind_lemma_label lemma_thmlabel">1.2</span></div>
+    <div class="bp_extras thm_header_extras bp_extras_with_uses"><span class="bp_extra_slot bp_extra_slot_uses"><a class="bp_relation_chip bp_code_link" href="chap-a/#--informal-preview-thm_a--statement" title="Statement dependency: Theorem 1.1">uses 1</a></span></div>
+  </div>
+  <div class="bp_content bp_kind_lemma_content lemma_thmcontent"><p>Every <code class="bp_math inline">n \le n^2</code> for <code class="bp_math inline">n \ge 1</code>; this one still has a <code>sorry</code>.</p></div>
+</div>
+<div class="bp_wrapper bp_kind_proof_wrapper proof_thmwrapper proof_wrapper bp_kind_proof bp_style_proof" title="lem_b" id="--informal-preview-lem_b--proof">
+  <div class="bp_heading bp_kind_proof_heading proof_heading"><div class="bp_heading_title_row"><span class="bp_caption bp_kind_proof_caption proof_caption" title="lem_b">Proof for Lemma 1.2</span></div></div>
+  <div class="bp_content bp_kind_proof_content proof_content"><p>Follows from <a href="chap-a/#--informal-preview-thm_a--statement">Theorem 1.1</a> and induction.</p></div>
+</div>
+<table><tr><th>Label</th><th>Status</th></tr><tr><td>thm_a</td><td>proved</td></tr><tr><td>lem_b</td><td>sorry</td></tr></table>
+<hr>
+<pre>theorem Test.thm_a (n : Nat) : n + 0 = n := rfl</pre>
+</section></div></main>
+<footer>Built with Verso</footer>
+<svg width="10" height="10"><circle r="4"/></svg>
+</body></html>

@@ -15,8 +15,9 @@ Commands (palette, the macOS `Blueprint` menu, the clickable status item `▤ bl
 / `| blueprint`, the Build tab's `[Cancel]` button):
 
 * `blueprintBuild` / `blueprintServe` / `blueprintStop` / `buildCancel`.
-* `blueprintOpen`: B2 opens the reader tab; until then a message `blueprint built: <outDir>`.
-  With no `_out` yet the build starts and the open waits (`pendingOpen.tab`).
+* `blueprintOpen`: reads the built site (`AppJob.readBlueprint`) and B2's reader tab shows it
+  (`Ideil/UI/RunBlueprintDoc.lean`). With no `_out` yet the build starts and the open waits
+  (`pendingOpen.tab`).
 * `blueprintOpenWeb` / `blueprintOpenBrowser`: the served site in B3's web window (the terminal
   falls back to the browser) or in the browser; when nothing is served, serve first and open
   once the URL is printed (`pendingOpen.web` / `.browser`, fired by `firePending` on a tick).
@@ -48,11 +49,21 @@ def startServe (s : State) : State × Array Cmd :=
   let s := showBuild s "Building and serving the blueprint (lake exe vbp build --serve)"
   ({ s with blueprint := { s.blueprint with serving := true, building := true, url? := none } }, #[.blueprint .serve])
 
-/-- `Blueprint: Open`: the built site (B2: the reader tab), else build first and open then. -/
+/-- The root the blueprint belongs to (the open folder, else above `_out/site/html-multi`). -/
+def rootOf (s : State) : System.FilePath :=
+  if !s.tree.root.toString.isEmpty then s.tree.root else
+  let out : System.FilePath := s.blueprint.outDir
+  ((out.parent.bind (·.parent)).bind (·.parent)).getD out
+
+/-- B2: read the built site on a job; `AppMsg.blueprintRead` opens the reader tab
+(`State.openBlueprintDoc`, `Ideil/UI/RunBlueprintDoc.lean`). -/
+def readSite (s : State) : State × Array Cmd :=
+  ({ s with message := "Reading the blueprint…" }, #[.io (.readBlueprint (rootOf s) s.blueprint.outDir)])
+
+/-- `Blueprint: Open`: the built site in the reader tab (B2), else build first and open then. -/
 def openBlueprint (s : State) : State × Array Cmd :=
   let b := s.blueprint
-  if b.outExists && !b.building then
-    ({ s with message := s!"blueprint built: {b.outDir}" }, #[])  -- B2 replaces this with the reader tab
+  if b.outExists && !b.building then readSite s
   else if b.building then
     ({ addPending s fun p => { p with tab := true } with message := "Opening the blueprint when the build finishes" }, #[])
   else
@@ -108,7 +119,9 @@ def firePending (s : State) : State × Array Cmd := Id.run do
   let mut cs : Array Cmd := #[.redraw]
   if p.tab && !b.building then
     if b.lastExit? == some 0 || (b.lastExit?.isNone && b.outExists) then
-      s := { s with message := s!"blueprint built: {b.outDir}" }  -- B2: open the reader tab here
+      let (s', cs') := readSite s  -- B2: the reader tab, once the site is read
+      s := s'
+      cs := cs ++ cs'
     else
       s := { s with message := s!"Blueprint build failed (exit {b.lastExit?.getD 1}); see the Build panel" }
   if p.web || p.browser then

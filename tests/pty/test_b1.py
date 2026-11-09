@@ -97,9 +97,9 @@ class B1BlueprintTest(unittest.TestCase):
         opened = os.path.join(self.tmp, "opened.txt")
         a.wait_until(lambda x: os.path.exists(opened) and "http://127.0.0.1:8123/" in open(opened).read(), "opened.txt")
         # (Open in Web View is `guiOnly`: not in the terminal palette; its browser fallback is a stub test)
-        # 4. Open: the site exists (written by the serve run) → the B1 message (B2: the reader tab)
+        # 4. Open: the site exists (written by the serve run) → B2 reads it (no manifest in the fake)
         self.palette(a, "Blueprint: Open")
-        a.wait_for(r"blueprint built: .*_out/site/html-multi")
+        a.wait_for(r"Blueprint: No blueprint manifest at .*_out/site/html-multi")
         # 5. Stop Server: the item loses its port, the grandchild is gone, the panel says cancelled
         self.palette(a, "Blueprint: Stop Server")
         a.wait_for_not(r"\| blueprint :8123", timeout=15)  # (the panel keeps its `Preview URL` line)
@@ -117,10 +117,11 @@ class B1BlueprintTest(unittest.TestCase):
         a = self.open()
         a.wait_for(r"\| blueprint", timeout=15)
         os.remove(os.path.join(self.proj, ".slow"))  # a fast build this time
-        # Open with no site: the build runs first, then the message
+        # Open with no site: the build runs first, then B2 reads the site (the fake one has no
+        # manifest: the reader says so instead of opening)
         self.palette(a, "Blueprint: Open")
         a.wait_for(r"vbp build")
-        a.wait_for(r"blueprint built: .*_out/site/html-multi", timeout=20)
+        a.wait_for(r"Blueprint: No blueprint manifest at .*_out/site/html-multi", timeout=20)
         self.assertTrue(os.path.exists(os.path.join(self.proj, "_out", "site", "html-multi", "index.html")))
         # serve, then quit with the server up: onQuit cancels it (no orphan python3 / lake)
         self.palette(a, "Blueprint: Build and Serve")

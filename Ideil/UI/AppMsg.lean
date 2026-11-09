@@ -3,6 +3,7 @@ import Ideil.UI.SearchHit
 import Ideil.UI.Git
 import Ideil.UI.PickKind
 import Ideil.UI.SessionText
+import Ideil.UI.BlueprintSite
 
 /-!
 # Async shell answers
@@ -102,6 +103,18 @@ inductive AppMsg where
   /-- Round 4 M2: `AppJob.deletePath` finished. -/
   | pathDeleted (path : System.FilePath) (ok : Bool) (err : String := "")
   -- M2 end
+  -- B2 begin
+  /-- Round 4 B2: `AppJob.readBlueprint`: the site, or why it could not be read. -/
+  | blueprintRead (res : Except String UIBlueprintSite)
+  /-- Round 4 B2: `AppJob.findDecl`: where declaration `name` is (`(path, 0-based line)`). -/
+  | declFound (name : String) (loc? : Option (System.FilePath × Nat))
+  -- B2 end
+  -- B5 begin
+  /-- Round 4 B5: `AppJob.scanSorries root`: every `sorry` on disk under `root` (an answer for
+  another root is stale and dropped). -/
+  | sorriesScanned (root : System.FilePath) (hits : Array SorryHit)
+  -- B5 end
+
 deriving Repr, BEq, Inhabited
 
 end Ideil.UI

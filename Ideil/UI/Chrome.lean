@@ -1,6 +1,7 @@
 import Ideil.UI.State
 import Ideil.UI.DeclStatus
 import Ideil.UI.FileTree
+import Ideil.UI.Sorries  -- round 4 B5
 
 /-!
 # VS Code chrome: the pure parts (WP3-U8)
@@ -101,7 +102,7 @@ def breadcrumbParts (s : State) : Array (String × Crumb) := Id.run do
   -- is the tab's title (`A.lean ⇄ B.lean`, left first)
   if s.cur.kind.isDiff then return #[(s.doc.displayName, .file)]
   -- F-4 (QA6-415): the Color Theme tab's path is a pseudo path too
-  if s.cur.kind == .themeEditor || s.cur.kind == .welcome then return #[(s.doc.displayName, .file)]  -- WP4-W1
+  if s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind.isBlueprint then return #[(s.doc.displayName, .file)]  -- WP4-W1; B2
   let path := s.doc.path
   let rel := if s.tree.root.toString.isEmpty then s.doc.displayName
     else FileTree.relTo s.tree.root (FileTree.absOf s.tree.cwd path)
@@ -224,13 +225,18 @@ def blueprintPlain (b : BlueprintState) : String :=
   | some p => s!"blueprint :{p}"
   | none => if b.serving then "blueprint :…" else if b.building then "blueprint ⟳" else "blueprint"
 
+/-- Round 4 B5: the sorry tracker's item: `? 4 sorries` (`? 1 sorry`); empty until a scan ran
+when nothing was found. The plain bar shows the same text after ` | `. -/
+def sorryItem (st : SorryState) : String := Sorries.statusItem st.rows st.scanned
+
 /-- The left items: `⑂ main  ⊗ 2 ⚠ 0` (the branch when git knows it); round 4 B1: then
-`▤ blueprint [:port]` when the workspace has a blueprint. -/
+`▤ blueprint [:port]` when the workspace has a blueprint; round 4 B5: then `? N sorries`. -/
 def statusLeft (s : State) : String :=
   let (e, w) := problemCounts s
   let br := if s.git.branch.isEmpty then "" else s!"⑂ {s.git.branch}  "
   let bp := blueprintItem s.blueprint
-  s!"{br}⊗ {e} ⚠ {w}" ++ (if bp.isEmpty then "" else "  " ++ bp)
+  let so := sorryItem s.sorries  -- round 4 B5
+  s!"{br}⊗ {e} ⚠ {w}" ++ (if bp.isEmpty then "" else "  " ++ bp) ++ (if so.isEmpty then "" else "  " ++ so)
 
 /-- The right items in drop order (the first is dropped first): `Spaces: 2`, `UTF-8`, the line
 ending, `{} <language>` (round 4 C1: `{} Lean 4`, `{} Markdown`, …). -/

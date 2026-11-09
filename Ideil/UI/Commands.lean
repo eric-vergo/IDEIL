@@ -97,6 +97,12 @@ inductive Command where
   search again). -/
   | newTerminal | searchAgain
   -- M2 end
+  -- B5 begin
+  /-- Round 4 B5: the blueprint work queue (the panel's Work Queue tab; `workQueueRefresh` is its
+  `[Refresh]`: read the site again) and the project-wide sorry tracker (the Sorries tab; the
+  command re-scans, so it is also its `[Refresh]`). -/
+  | blueprintWorkQueue | workQueueRefresh | sorryTracker
+  -- B5 end
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -137,7 +143,8 @@ def all : Array Command := #[
   openDocs,  -- round 4 B4
   scratchpad, scratchRun, scratchClear, scratchHistory,  -- round 4 B6
   findToggleCase,  -- round 4 M1
-  treeNewFile, treeNewFolder, treeRename, treeDelete, treeOpAccept, newTerminal, searchAgain]  -- round 4 M2
+  treeNewFile, treeNewFolder, treeRename, treeDelete, treeOpAccept, newTerminal, searchAgain,  -- round 4 M2
+  blueprintWorkQueue, workQueueRefresh, sorryTracker]  -- round 4 B5
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -286,6 +293,9 @@ def title : Command → String
   | treeOpAccept => "Explorer: Accept Name"
   | newTerminal => "Terminal: New Shell"
   | searchAgain => "Search: Run Last Search Again"
+  | blueprintWorkQueue => "Blueprint: Work Queue"  -- round 4 B5
+  | workQueueRefresh => "Blueprint: Refresh Work Queue"
+  | sorryTracker => "Lean: Sorry Tracker"
 
 
 /-- Round 4 W3: the command's stable name for `~/.config/ideil/commands`: its constructor name
@@ -307,6 +317,7 @@ def noMru : Command → Bool
   | setLanguage _ | clearCommandMru | palette | quit => true
   | scratchFill _ | scratchRun | scratchClear | scratchHistory => true  -- round 4 B6: panel buttons, a pick's accept
   | treeOpAccept => true  -- round 4 M2
+  | workQueueRefresh => true  -- round 4 B5: a panel button
   | _ => false
 
 /-- The message of a command that has no implementation yet (later packages add them). -/
