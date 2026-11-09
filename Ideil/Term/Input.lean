@@ -48,6 +48,8 @@ inductive MouseButton | left | middle | right | none deriving Repr, BEq, Inhabit
 
 inductive MouseKind
   | press | release | drag | wheelUp | wheelDown
+  /-- Round 4 M1: the horizontal wheel (GUI: GLFW's x-offset; terminal: SGR buttons 66 / 67). -/
+  | wheelLeft | wheelRight
 deriving Repr, BEq, Inhabited
 
 structure Mouse where
@@ -133,7 +135,8 @@ def sgrMouse (params : String) (final : Char) : Option Mouse :=
     let button : MouseButton := match b &&& 3 with
       | 0 => .left | 1 => .middle | 2 => .right | _ => .none
     let kind : MouseKind :=
-      if b &&& 64 != 0 then (if b &&& 1 == 0 then .wheelUp else .wheelDown)
+      if b &&& 64 != 0 then
+        (match b &&& 3 with | 0 => .wheelUp | 1 => .wheelDown | 2 => .wheelLeft | _ => .wheelRight)  -- M1: 66 / 67
       else if final == 'm' then .release
       else if b &&& 32 != 0 then .drag
       else .press

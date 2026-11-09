@@ -176,7 +176,8 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
     match h, req with
     | some h, some r =>
       if !r.auto && s.buf.cur != r.pos then (s, #[]) else
-      ({ s with hover? := some (Hover.ofAnswer h r.pos r.auto (layout s).text.w) }, #[])  -- F-4 (QA6-417)
+      -- M1: `gotoAnchor`: the box's `Go to Definition` row asks for the definition at `r.pos`
+      ({ s with hover? := some { Hover.ofAnswer h r.pos r.auto (layout s).text.w with gotoAnchor := true } }, #[])  -- F-4 (QA6-417)
     | _, _ => (if auto then s else { s with message := "No hover information" }, #[])
   | .definitions id ls =>
     if !latest id then (s, #[]) else
@@ -244,7 +245,8 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
         | none => ({ s with message := s!"No definition for {h.name?.getD h.kind}" }, #[])
       else
         let hs := Hover.ofAnswer (goalTermHoverText h) s.buf.cur auto
-        ({ s with hover? := some { hs with infoAt? := s.goalHoverAnchor? } }, #[])
+        -- M1: a known location gives the box its `Go to Definition` row
+        ({ s with hover? := some { hs with infoAt? := s.goalHoverAnchor?, defOf? := h.defOf? } }, #[])
   | .codeActions id cas => (s.codeActionsAnswer id cas, #[])  -- E3 (its own staleness rule)
   | .docs id loc? name => if !latest id then (s, #[]) else s.docsAnswer loc? name  -- B4
   | .scratch id ds => s.scratchAnswer id ds  -- B6 (its own id rule: `ScratchState.pending?`)
@@ -281,6 +283,111 @@ def bufPosAt (s : State) (col row : Nat) : Option Pos :=
   let cs := (s.buf.getLine line).toList.drop s.scrollCol
   let c := s.scrollCol + Ideil.Term.listColAtWidth cs (col - l.text.x)
   if c ≥ (s.buf.getLine line).length then none else some ⟨line, c⟩
+
+-- M1 begin: the popups' rectangles (were in `View.lean`) and their mouse
+
+/-- Screen cell of buffer position `p` in the text area, when it is visible. -/
+def _root_.Ideil.UI.cellOf (s : State) (l : Layout) (p : Pos) : Option (Nat × Nat) :=
+  if p.line < s.scrollLine || p.line ≥ s.scrollLine + l.text.h || p.col < s.scrollCol then none else
+  let seg := ((s.buf.getLine p.line).toList.drop s.scrollCol).take (p.col - s.scrollCol)
+  let cx := listWidth seg + (p.col - s.scrollCol - seg.length)
+  if cx ≥ l.text.w then none else some (l.text.x + cx, l.text.y + p.line - s.scrollLine)
+
+/-- The hover box's rectangle (empty when its anchor is not visible); M1: one more row for the
+`Go to Definition` link when there is one. -/
+def _root_.Ideil.UI.hoverRect (s : State) (l : Layout) (h : HoverState) : Rect :=
+  let rows := max h.lines.size 1 + (if h.hasLink then 1 else 0)
+  -- the link row needs its width
+  let bw := if h.hasLink then min Hover.maxCols (max (Hover.boxWidth h.lines) (HoverState.linkText.length + 2)) else Hover.boxWidth h.lines
+  match h.infoAt? with
+  | some (i, c) =>
+    -- E2b: a goal-term hover hangs from its infoview row (hidden when the row scrolled away),
+    -- inside the infoview and the text area to its left
+    let rc := l.infoview
+    if rc.isEmpty || rc.h < 2 then {} else
+    let st := s.infoState
+    let first := 1 + min st.scroll (st.maxScroll s.infoWidth (rc.h - 1))
+    if i < first || i ≥ first + (rc.h - 1) then {} else
+    let y := rc.y + 1 + (i - first)
+    let left := min l.text.x rc.x
+    let area : Rect := ⟨left, rc.y, rc.x + rc.w - left, rc.h⟩
+    Hover.place area (rc.x + 1 + c) y bw rows
+  | none =>
+  match cellOf s l h.anchor with
+  | some (x, y) => Hover.place l.text x y bw rows
+  | none => {}
+
+/-- The completion popup's rectangle: anchored at the start of the word being completed. -/
+def _root_.Ideil.UI.completionRect (s : State) (l : Layout) (c : CompletionState) : Rect :=
+  match cellOf s l c.prefixStart with
+  | some (x, y) => Hover.place l.text x y Completion.width (max c.rows 1)
+  | none => {}
+
+/-- M1: the hover box's link row runs: a known location is jumped to, else the definition of
+the identifier at the anchor is asked for. -/
+def hoverLinkRun (s : State) (h : HoverState) : State × Array Cmd :=
+  let s := { s with hover? := none, mouseRest? := none }
+  match h.defOf? with
+  | some l => s.gotoLocation l
+  | none => ({ (s.setCursorAt h.anchor).navRequest .definition with focus := .editor }.ensureVisible, #[])
+
+/-- M1: accept completion row `k` (the row's item is selected first), as Tab does. -/
+def completionAcceptRow (s : State) (c : CompletionState) (k : Nat) : State × Array Cmd :=
+  let c := { c with sel := min k (c.filtered.size - min c.filtered.size 1), navigated := true }
+  match c.accept s.buf with
+  | some b => { s with completion? := none }.edit (fun _ => b) .other
+  | none => ({ s with completion? := none }, #[])
+
+/-- M1: the mouse on the completion popup (a left press on a row accepts it, the wheel scrolls)
+and on the hover box (the wheel scrolls long docs, a press on `Go to Definition` runs it; other
+presses inside are swallowed); `none` elsewhere. Hooked before `navMouseClose`. -/
+def popupMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
+  if s.mode != .normal || s.overlay.isSome then none else
+  let l := layout s
+  let wheel (k : MouseKind) : Option Int := match k with
+    | .wheelUp => some (-1) | .wheelDown => some 1 | _ => none
+  match s.completion? with
+  | some c =>
+    let r := completionRect s l c
+    if r.isEmpty || !r.contains m.col m.row then none else
+    match m.kind, wheel m.kind with
+    | .press, _ => if m.button == .left then some (s.completionAcceptRow c (c.scroll + (m.row - r.y))) else some (s, #[])
+    | _, some d =>
+      let n := c.filtered.size
+      let rows := max c.rows 1
+      let scroll := min (n - min n rows) (Int.toNat (Int.ofNat c.scroll + d))
+      let sel := min (max c.sel scroll) (scroll + rows - 1)
+      some ({ s with completion? := some { c with scroll, sel } }, #[])
+    | _, _ => some (s, #[])
+  | none =>
+  match s.hover? with
+  | some h =>
+    let r := hoverRect s l h
+    if r.isEmpty || !r.contains m.col m.row then none else
+    match m.kind, wheel m.kind with
+    | .press, _ =>
+      if m.button == .left && h.hasLink && m.row == r.y + r.h - 1 then some (s.hoverLinkRun h)
+      else some (s, #[])
+    | _, some d => some ({ s with hover? := some (h.scrollBy d) }, #[])
+    | .drag, _ => if m.button == .none then some (s, #[]) else none  -- the pointer may rest on the box
+    | _, _ => some (s, #[])
+  | none => none
+
+/-- M1: the GUI pointer over the popups: `some true` (a hand) over a completion row or the hover
+link, `some false` elsewhere inside a box, `none` outside. -/
+def popupPointer? (s : State) (col row : Nat) : Option Bool :=
+  if s.mode != .normal || s.overlay.isSome then none else
+  let l := layout s
+  match s.completion? with
+  | some c => let r := completionRect s l c; if r.contains col row then some true else none
+  | none =>
+  match s.hover? with
+  | some h =>
+    let r := hoverRect s l h
+    if !r.contains col row then none else some (h.hasLink && row == r.y + r.h - 1)
+  | none => none
+
+-- M1 end
 
 /-- Every press closes the popups. -/
 def navMouseClose (s : State) (m : Mouse) : State :=

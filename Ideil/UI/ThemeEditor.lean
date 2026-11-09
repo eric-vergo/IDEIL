@@ -671,6 +671,7 @@ def themeEditorMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
       let t := if up then top - min top wheelLines else min maxTop (top + wheelLines)
       some (s.setThemeEd { te with wheelTop? := some t }, #[])
   | .release => if te.dragging then some (s.setThemeEd { te with dragging := false }, #[]) else none
+  | .wheelLeft | .wheelRight => if a.contains m.col m.row then some (s, #[]) else none  -- round 4 M1
   | .drag =>
     if !te.dragging then none else
     match te.picker, pickerRect s l with

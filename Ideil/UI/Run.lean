@@ -24,6 +24,7 @@ import Ideil.UI.RunWeb
 import Ideil.UI.RunBlueprint
 import Ideil.UI.RunDocs  -- B4
 import Ideil.UI.RunScratch  -- B6
+import Ideil.UI.RunDialog  -- M1
 
 /-!
 # `Command.run` (WP2-P1)

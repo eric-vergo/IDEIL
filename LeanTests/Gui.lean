@@ -27,6 +27,7 @@ import LeanTests.B3Web
 import LeanTests.B1Blueprint
 import LeanTests.B4Docs
 import LeanTests.B6Scratch
+import LeanTests.M1Dialogs
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -223,7 +224,7 @@ def main : IO UInt32 := do
   -- WP2-P8: the GUI titles the window itself (`guiTitle`), the terminal-format command is dropped
   check r "title command dropped, clipboard in log" (log == #["clip set \"x y\""]) s!"{log}"
   mr.clipRef.set (some "pasted")
-  let sh ← runCmds {} (platformOf mb) { sh with st := { sh.st with mode := .normal } } #[.requestPaste]
+  let sh ← runCmds {} (platformOf mb) { sh with st := { sh.st with mode := .normal, overlay := none } } #[.requestPaste]  -- M1: the quit dialog closed
   check r "requestPaste inserts clipboard" (sh.st.buf.lines == #["abpasted"] && sh.changed)
     s!"{sh.st.buf.lines}"
   -- WP2-C: `.openFile` from the loop opens a tab; the tab bar takes row 0
@@ -386,6 +387,8 @@ def main : IO UInt32 := do
   B4Docs.run (fun n ok d => check r n ok d)
   -- round 4 B6: the scratchpad (LeanTests/B6Scratch.lean)
   B6Scratch.run (fun n ok d => check r n ok d)
+  -- round 4 M1: dialogs, popups, find bar (LeanTests/M1Dialogs.lean)
+  M1Dialogs.run (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

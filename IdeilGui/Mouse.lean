@@ -6,7 +6,8 @@ import Ideil.Term.Input
 `c/ideil_gui_input.c` (`ideil_gui_mouse`) packs each mouse event into three `UInt32`s:
 - `hdr`: bits 0-2 kind (0 press, 1 release, 2 drag, 3 wheel up, 4 wheel down, 5 pointer
   moved: delivered as `.drag` with button `.none`, the reducer's motion event (WP2-P7 §11,
-  F1a: QA5-01), unless a button drag is in the same batch), bits 3-4
+  F1a: QA5-01), unless a button drag is in the same batch; round 4 M1: 6 wheel left, 7 wheel
+  right from the wheel's x-offset), bits 3-4
   button (raylib numbering: 0 left, 1 right, 2 middle, 3 none), bit 5 Shift, bit 6
   Ctrl or Cmd, bit 7 Alt (Option);
 - `x`, `y`: the pointer in canvas pixels (HiDPI: physical pixels, as the cells).
@@ -22,6 +23,7 @@ open Ideil.Term
 def kindOf : UInt32 → Option MouseKind
   | 0 => some .press | 1 => some .release | 2 => some .drag
   | 3 => some .wheelUp | 4 => some .wheelDown | 5 => some .drag
+  | 6 => some .wheelLeft | 7 => some .wheelRight  -- round 4 M1: GLFW's x-offset
   | _ => none
 
 def buttonOf : UInt32 → MouseButton

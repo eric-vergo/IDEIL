@@ -2,6 +2,7 @@ import Ideil.Core.Buffer
 import Ideil.UI.Layout
 import Ideil.UI.Infoview
 import Ideil.UI.Markdown
+import Ideil.UI.Nav  -- M1: `UILocation`
 
 /-!
 # Hover peek (WP2-P7)
@@ -40,7 +41,39 @@ structure HoverState where
   /-- Round 4 C2: the docstring (Markdown) the rows below `sigRows` were rendered from;
   `View.drawHover` styles them with `Markdown.render`. -/
   doc : String := ""
+  -- M1 begin
+  /-- Round 4 M1: every row (not cut to `Hover.maxRows`); the wheel scrolls `scroll` through them
+  (`HoverState.visible`). -/
+  all : Array String := #[]
+  scroll : Nat := 0
+  /-- Round 4 M1: the `Go to Definition` link row: a known location (goal-term hovers), or the
+  identifier at `anchor` of this file (`gotoAnchor`: the definition request runs there). -/
+  defOf? : Option UILocation := none
+  gotoAnchor : Bool := false
+  -- M1 end
 deriving Repr, BEq, Inhabited
+
+namespace HoverState
+
+/-- M1: the link row is shown. -/
+def hasLink (h : HoverState) : Bool := h.defOf?.isSome || h.gotoAnchor
+
+/-- M1: the rows shown: `lines` (with its `…`) unscrolled, else the window of `all` at `scroll`. -/
+def visible (h : HoverState) : Array String :=
+  if h.scroll == 0 || h.all.size ≤ h.lines.size then h.lines
+  else h.all.extract h.scroll (h.scroll + h.lines.size)
+
+/-- M1: the largest useful scroll. -/
+def maxScroll (h : HoverState) : Nat := h.all.size - min h.all.size h.lines.size
+
+/-- M1: scroll by `d` rows (the wheel), clamped. -/
+def scrollBy (h : HoverState) (d : Int) : HoverState :=
+  { h with scroll := min h.maxScroll (Int.toNat (Int.ofNat h.scroll + d)) }
+
+/-- M1: the text of the link row. -/
+def linkText : String := "Go to Definition"
+
+end HoverState
 
 namespace Hover
 
@@ -73,7 +106,7 @@ def unescapeMd (t : String) : String := Id.run do
 /-- The box rows for `h`, text at most `w` columns wide: the signature lines, then the
 docstring's paragraphs, each wrapped; at most `maxRows` rows (the last one ends in `…` when
 something was cut). Returns the rows and how many belong to the signature. -/
-def layoutLines (h : UIHover) (w : Nat := maxCols - 2) : Array String × Nat :=
+def layoutAll (h : UIHover) (w : Nat := maxCols - 2) : Array String × Nat :=
   let w := max w 4
   let wrap (t : String) : Array String :=
     (t.splitOn "\n").toArray.foldl (init := #[]) fun acc l =>
@@ -82,18 +115,23 @@ def layoutLines (h : UIHover) (w : Nat := maxCols - 2) : Array String × Nat :=
   -- round 4 C2: the docstring as rendered Markdown (code spans without backticks, `**`/`*`
   -- dropped, bullets, blank rows between blocks); the tokenizer drops backslash escapes
   let doc := if h.doc.trimAscii.isEmpty then #[] else Markdown.renderPlain h.doc.trimAscii.toString w
-  let all := sig ++ doc
-  if all.size ≤ maxRows then (all, sig.size) else
+  (sig ++ doc, sig.size)
+
+def layoutLines (h : UIHover) (w : Nat := maxCols - 2) : Array String × Nat :=
+  let w := max w 4
+  let (all, nsig) := layoutAll h w
+  if all.size ≤ maxRows then (all, nsig) else
   let cut := all.extract 0 maxRows
   let last := cut[maxRows - 1]!
   let last := if last.length + 1 > w then String.ofList (last.toList.take (w - 1)) else last
-  (cut.set! (maxRows - 1) (last ++ "…"), min sig.size maxRows)
+  (cut.set! (maxRows - 1) (last ++ "…"), min nsig maxRows)
 
 /-- F-4 (QA6-417): `paneW` is the width of the pane the box goes in (the text area): the rows
 wrap so the box fits in it instead of being cut at its edge. -/
 def ofAnswer (h : UIHover) (anchor : Pos) (byMouse : Bool := false) (paneW : Nat := maxCols) : HoverState :=
   let (lines, sigRows) := layoutLines h (min maxCols paneW - 2)
-  { lines, sigRows, anchor, byMouse, doc := h.doc.trimAscii.toString }
+  let (all, _) := layoutAll h (min maxCols paneW - 2)  -- M1: the wheel scrolls through them
+  { lines, sigRows, anchor, byMouse, doc := h.doc.trimAscii.toString, all }
 
 /-- Where a `w × h` box anchored at screen cell (`ax`, `ay`) goes inside the text area `t`:
 below the anchor's row when it fits there, else above it when that has more room, else below

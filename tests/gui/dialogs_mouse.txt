@@ -1,0 +1,60 @@
+# Round 4 M1 mouse-only proof (scripts/gui-smoke.sh r15): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
+# the embedded engine) on a copy of tests/fixtures/ok.lean. A click on line 8 then Edit ▸ Toggle Line Comment
+# makes the tab dirty; IDEIL ▸ Quit IDEIL shows the quit dialog `[Save All] [Discard] [Cancel]` (a click on
+# [Cancel] keeps the app); File ▸ Close Tab shows the close dialog `[Save] [Discard] [Cancel]` ([Cancel]); a
+# double click selects `p` and Edit ▸ Find opens the bar on it: `[↓]` next, `[Aa]` match case, `[×]` closes;
+# View ▸ Key Reference: the wheel scrolls it, `[×]` closes it; the pointer resting on `hp` shows the hover box
+# (embedded engine) and a click on its `Go to Definition` row jumps to the binder. Mouse-only:
+# wait/move/mouse/menu/resize/shot/quit steps; the cells are pinned by LeanTests/M1Dialogs.lean
+# (`ScriptCells`: the dialogs' `Dialog.rect`/`buttonCells`, `FindState.buttonCells`, `KeyMap.helpCloseCells`,
+# `cellOf` + `hoverRect`). The final `quit` presses the close button: the quit dialog comes up and the driver
+# confirms it with Ctrl-Q, as a user would.
+resize 140 40
+wait 3000
+mouse press 40 9
+mouse release 40 9
+menu Edit Toggle Line Comment
+wait 300
+menu IDEIL Quit IDEIL
+wait 400
+shot dialogs_quit.png
+mouse press 77 19
+mouse release 77 19
+wait 300
+menu File Close Tab
+wait 400
+shot dialogs_close.png
+mouse press 76 19
+mouse release 76 19
+wait 300
+mouse press 45 2 left 2
+mouse release 45 2
+wait 200
+menu Edit Find
+wait 400
+mouse press 128 37
+mouse release 128 37
+wait 200
+mouse press 132 37
+mouse release 132 37
+wait 300
+shot dialogs_find.png
+mouse press 137 37
+mouse release 137 37
+wait 300
+menu View Key Reference
+wait 400
+mouse wheel 70 10 2
+wait 200
+shot dialogs_help.png
+mouse press 98 1
+mouse release 98 1
+wait 300
+move 58 2
+wait 2500
+shot dialogs_hover.png
+mouse press 59 4
+mouse release 59 4
+wait 600
+shot dialogs_hover_jump.png
+quit

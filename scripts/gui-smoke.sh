@@ -75,5 +75,8 @@ w14="$(mktemp -d /tmp/ideil-b6-scratch.XXXXXX)"; printf '#check Nat.add_comm\n#e
 r14="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w14" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded IDEIL_SCRATCH_HISTORY=$w14/scratch" bash scripts/gui-drive.sh tests/gui/scratchpad_mouse.txt tests/fixtures/ok.lean)" && ! echo "$r14" | grep -q "^shot missing" && res="$res"$'\n'"$r14" || { echo "$r14"; echo "gui-smoke: FAIL (tests/gui/scratchpad_mouse.txt)"; exit 1; }  # round 4 B6
 grep -qx '#eval 2 + 2' "$w14/scratch" || { echo "gui-smoke: FAIL (scratchpad_mouse: the history file lost '#eval 2 + 2')"; cat "$w14/scratch"; exit 1; }
 res="$res"$'\n'"scratchpad: history file kept $(wc -l <"$w14/scratch" | tr -d ' ') commands"; rm -rf "$w14"
+# round 4 M1: dialogs, the find bar's buttons, the key reference's [×], the hover box's link by mouse (embedded
+# engine for the hover; the final close button brings the quit dialog, confirmed by the driver's Ctrl-Q)
+r15="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded" bash scripts/gui-drive.sh tests/gui/dialogs_mouse.txt tests/fixtures/ok.lean)" && ! echo "$r15" | grep -q "^shot missing" && res="$res"$'\n'"$r15" || { echo "$r15"; echo "gui-smoke: FAIL (tests/gui/dialogs_mouse.txt)"; exit 1; }  # round 4 M1
 echo "gui-smoke: PASS (exit 0; window shots $(echo "$res" | sed -n 's/^shot: //p' | tr '\n' ' '))"
 exit 0

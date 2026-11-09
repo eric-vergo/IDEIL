@@ -9,11 +9,11 @@ static lean_object *push3(lean_object *a, uint32_t hdr, uint32_t x, uint32_t y) 
   return lean_array_push(a, lean_box_uint32(y));
 }
 /* Events since the last frame, 3 words each as in IdeilGui.Mouse: hdr (bits 0-2 kind:
- * 0 press, 1 release, 2 drag, 3 wheel up, 4 wheel down, 5 moved; bits 3-4 button; bit 5
+ * 0 press, 1 release, 2 drag, 3 wheel up, 4 wheel down, 5 moved, 6/7 wheel left/right (M1); bits 3-4 button; bit 5
  * shift, 6 ctrl/cmd, 7 alt), x px, y px in canvas pixels (HiDPI: the window's points x scale). */
 LEAN_EXPORT lean_obj_res ideil_gui_mouse(lean_obj_arg w) {
   __block lean_object *a = lean_mk_empty_array();
-  MAIN(Vector2 p = GetMousePosition(), d = GetMouseDelta(); float wh = GetMouseWheelMove();
+  MAIN(Vector2 p = GetMousePosition(), d = GetMouseDelta(), wv = GetMouseWheelMoveV(); float wh = wv.y;
     uint32_t m = (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT) ? 32u : 0) |
       (IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL) ||
        IsKeyDown(KEY_LEFT_SUPER) || IsKeyDown(KEY_RIGHT_SUPER) ? 64u : 0) |
@@ -28,6 +28,8 @@ LEAN_EXPORT lean_obj_res ideil_gui_mouse(lean_obj_arg w) {
     }
     if (wh > 0) a = push3(a, 3 | 3u << 3 | m, x, y);
     if (wh < 0) a = push3(a, 4 | 3u << 3 | m, x, y);
+    if (wv.x > 0) a = push3(a, 6 | 3u << 3 | m, x, y); /* round 4 M1: horizontal wheel (Shift-wheel on macOS) */
+    if (wv.x < 0) a = push3(a, 7 | 3u << 3 | m, x, y);
     if (moved) a = push3(a, 5 | 3u << 3 | m, x, y););
   return lean_io_result_mk_ok(a);
 }

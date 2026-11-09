@@ -182,6 +182,41 @@ def replaceAllMatches (s : State) : State × Array Cmd :=
     ({ (s2.setFind { f with navigated := true }) with
        message := s!"Replaced {n} occurrence{if n == 1 then "" else "s"}{more}" }, cs)
 
+-- M1 begin: the bar's buttons `[↑] [↓] [Aa] [×]` / `[Replace] [All]`
+
+/-- Round 4 M1: `[Aa]` / Alt-C / `Find: Toggle Match Case`: smart → on → off → smart. With the
+bar closed it opens it first. -/
+def findToggleCase (s : State) : State :=
+  let s := if s.find?.isNone then { (s.findOpen false) with message := "" } else s
+  match s.find? with
+  | none => s
+  | some f =>
+    let mc : Option Bool := match f.matchCase with
+      | none => some true | some true => some false | some false => none
+    let f := { f with matchCase := mc }
+    let f := f.recompute s.doc.path s.buf.lines f.origin
+    let s := s.findShow f (keep := true)
+    { s with message := match mc with
+      | some true => "Match case: on" | some false => "Match case: off" | none => "Match case: smart (a capital letter matches case)" }
+
+/-- Round 4 M1: a bar button. -/
+def findButtonRun (s : State) (b : FindButton) : State × Array Cmd :=
+  match b with
+  | .prev => s.findStep false
+  | .next => s.findStep true
+  | .matchCase => (s.findToggleCase, #[])
+  | .close => (s.findClose, #[])
+  | .replaceOne => s.replaceCurrent
+  | .replaceAll => s.replaceAllMatches
+
+/-- Round 4 M1: the bar button under a cell (the GUI pointer is a hand there). -/
+def findButtonAt (s : State) (col row : Nat) : Option FindButton :=
+  match s.find? with
+  | some f => let l := layout s; if l.find.isEmpty then none else f.buttonAt l.find col row
+  | none => none
+
+-- M1 end
+
 /-- Text-field keys of the find bar; `fallback` for the others. -/
 def findEdit (s : State) (f : FindState) (k : Key) (m : Mods)
     (fallback : State → Key → Mods → State × Array Cmd) : State × Array Cmd :=
@@ -213,6 +248,7 @@ def findKey (fallback : State → Key → Mods → State × Array Cmd) (s : Stat
     (s.setFind { f with cursor := f.text.length }, #[])
   | .ctrl 'f' => if m.shift then fallback s k m else (s.findOpen false, #[])  -- WP3-U5: Ctrl-Shift-F
   | .ctrl 'h' => if m.shift then fallback s k m else (s.findOpen true, #[])
+  | .char 'c' => if m.alt && !m.ctrl then (s.findToggleCase, #[]) else if m.alt || m.ctrl then fallback s k m else s.findEdit f k m fallback  -- M1: Alt-C
   | .char _ => if m.alt || m.ctrl then fallback s k m else s.findEdit f k m fallback
   | _ => s.findEdit f k m fallback
 
@@ -407,6 +443,10 @@ def p4Mouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   | some .findBar =>
     match s.find?, m.kind, m.button with
     | some f, .press, .left =>
+      -- M1: the buttons first
+      match f.buttonAt l.find m.col m.row with
+      | some b => some (s.findButtonRun b)
+      | none =>
       let field := if m.row == l.find.y || !f.showReplace then FindField.find else .replace
       let f := { f with focused := true, field }
       some (s.setFind { f with cursor := f.text.length }, #[])
@@ -449,6 +489,7 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .findPrev => some (s.findStep false)
   | .replaceOne => some s.replaceCurrent
   | .replaceAll => some s.replaceAllMatches
+  | .findToggleCase => some (s.findToggleCase, #[])  -- round 4 M1
   | .nextDiag => some (s.diagNav true)
   | .prevDiag => some (s.diagNav false)
   | .problems => some s.toggleProblems

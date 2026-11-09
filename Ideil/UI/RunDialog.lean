@@ -1,0 +1,131 @@
+import Ideil.UI.RunSearch
+
+/-!
+# Dialogs, the key reference and the popups by mouse (round 4 M1)
+
+The reducer side of `Ideil/UI/Dialog.lean`: `dialogKey` / `dialogMouse` run the buttons of the
+open `Overlay.prompt` (`dialogRun`), hooked in `Update.keyEvent` / `updateCore` before the
+`mode == .normal` checks, so a dialog takes every key and every mouse event while it is up.
+The former message-line prompts keep their keys through `Dialog.keys` (Ctrl-Q, Ctrl-S, Ctrl-W);
+the message line keeps showing the prompt text (the pty tests and the TUI read it).
+
+Also here: `helpMouse` (the key reference's `[×]`, the wheel, a press outside closes it) and the
+pointer helpers the GUI's `shapeAt` uses (`m1Pointer?`).
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core Ideil.Term
+
+namespace State
+
+/-- Close the dialog: the overlay, the mode and the message line prompt go. -/
+def dialogClose (s : State) : State :=
+  { s with overlay := none, mode := .normal, message := "" }
+
+/-- Run `a` on the open dialog (`run` is `Command.run`, passed in as the menu does). -/
+def dialogRun (run : Command → State → State × Array Cmd) (s : State) (a : DialogAction) :
+    State × Array Cmd :=
+  let mode := s.mode
+  let s0 := s.dialogClose
+  match a with
+  | .cancel =>
+    -- an overwrite dialog's Cancel disarms the second Ctrl-S; a replace one goes idle
+    let s0 := s0.setOverwriteArmed false
+    let s0 := match s.search.phase with | .confirm => s0.setSearch fun st => { st with phase := .idle } | _ => s0
+    (s0, #[])
+  | .saveAll => (s0, #[Cmd.saveAll])
+  | .discard =>
+    match mode with
+    | .confirmClose i => s0.closeTabNow i
+    | _ => ({ s with overlay := none }, #[Cmd.quit])  -- the quit prompt's state stays (the app ends)
+  | .save =>
+    match mode with
+    | .confirmClose i =>
+      let (s1, c) := s0.switchTab i
+      if s1.readOnly then ({ s1 with message := State.readOnlyMessage }, c) else (s1, c.push .save)
+    | _ => (s0, #[.save])
+  | .overwrite => (s0.setOverwriteArmed true, #[.save])
+  | .revert => (s0.setOverwriteArmed false, #[.checkDisk false true])
+  | .replaceAll => (s0.setSearch fun st => { st with phase := .idle }).doReplace
+  | .run c => run c s0
+  | .deletePath p => ({ s0 with message := s!"Delete {p}: not wired yet (M2)" }, #[])
+
+/-- Keys while a dialog is up: Left / Right / Tab (Shift-Tab) move the selection, Enter runs the
+selected button, Esc the cancel one, the dialog's own keys their button; everything else is
+swallowed (the dialog is modal). -/
+def dialogKey (run : Command → State → State × Array Cmd) (s : State) (d : Dialog) (k : Key)
+    (m : Mods) : State × Array Cmd :=
+  let put (d : Dialog) : State × Array Cmd := (s.openDialog d, #[])
+  match d.keyButton? k with
+  | some i => s.dialogRun run ((d.buttons[i]?.map (·.2)).getD .cancel)
+  | none =>
+  match k with
+  | .left | .up => put (d.moveSel (-1))
+  | .right | .down => put (d.moveSel 1)
+  | .tab => put (d.moveSel (if m.shift then -1 else 1))
+  | .enter | .char ' ' => s.dialogRun run d.selected
+  | .esc => s.dialogRun run .cancel
+  | _ => (s, #[])
+
+/-- The mouse while a dialog is up: a left press on a button runs it; everything else is
+swallowed, except (F-2, QA6-210) a press on the `×` of the very tab a close dialog is about,
+which closes it. Motion inside moves the selection to the button under the pointer. -/
+def dialogMouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) :
+    Option (State × Array Cmd) :=
+  match s.dialog? with
+  | none => none
+  | some d =>
+    let rc := d.rect s.cols s.rows
+    match m.kind with
+    | .press =>
+      if m.button != .left then some (s, #[]) else
+      match d.buttonAt rc m.col m.row with
+      | some i => some (s.dialogRun run ((d.buttons[i]?.map (·.2)).getD .cancel))
+      | none =>
+        if let .confirmClose i := s.mode then
+          let l := layout s
+          if l.tabBar.contains m.col m.row && s.tabAt l.tabBar.x m.col == some (i, true) then
+            some (s.dialogClose.closeTabNow i)
+          else some (s, #[])
+        else some (s, #[])
+    | .drag =>
+      match d.buttonAt rc m.col m.row with
+      | some i => some (s.openDialog { d with sel := i }, #[])
+      | none => some (s, #[])
+    | _ => some (s, #[])
+
+/-- The GUI pointer over a dialog: a hand on its buttons, default elsewhere; `none` without one. -/
+def dialogPointer? (s : State) (col row : Nat) : Option Bool :=
+  s.dialog?.map fun d => (d.buttonAt (d.rect s.cols s.rows) col row).isSome
+
+/-- The key reference by mouse (`Mode.help`): a left press on `[×]` or outside the box closes it,
+the wheel scrolls it; everything else is swallowed. -/
+def helpMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
+  if s.mode != .help then none else
+  let r := KeyMap.helpRect s.cols s.rows s.isGui
+  let scrollTo (n : Nat) : State × Array Cmd :=
+    ({ s with helpScroll := min n (KeyMap.helpMaxScroll s.rows s.isGui) }, #[])
+  match m.kind with
+  | .press =>
+    if m.button != .left then some (s, #[]) else
+    if KeyMap.helpCloseAt s.cols s.rows s.isGui m.col m.row || !r.contains m.col m.row then
+      some ({ s with mode := .normal, helpScroll := 0 }, #[])
+    else some (s, #[])
+  | .wheelUp => some (scrollTo (s.helpScroll - min s.helpScroll wheelLines))
+  | .wheelDown => some (scrollTo (s.helpScroll + wheelLines))
+  | _ => some (s, #[])
+
+/-- The GUI pointer over the key reference: a hand on `[×]`. -/
+def helpPointer? (s : State) (col row : Nat) : Option Bool :=
+  if s.mode != .help then none else some (KeyMap.helpCloseAt s.cols s.rows s.isGui col row)
+
+/-- M1's pointer rule for `IdeilGui.Loop.shapeAt`: the dialog, the key reference, the popups, the
+find bar's buttons (`some true` = hand). -/
+def m1Pointer? (s : State) (col row : Nat) : Option Bool :=
+  s.dialogPointer? col row <|> s.helpPointer? col row <|> s.popupPointer? col row <|>
+    (if (s.findButtonAt col row).isSome then some true else none)
+
+end State
+
+end Ideil.UI

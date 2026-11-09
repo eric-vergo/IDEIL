@@ -1,0 +1,146 @@
+import Ideil.UI.Commands
+import Ideil.UI.Layout
+import Ideil.UI.Theme
+import Ideil.Term.Input
+
+/-!
+# Shared dialog (round 4 M1)
+
+`Overlay.prompt` carries a `Dialog`: a title, body lines and a row of buttons, drawn centred over
+the panes (`Dialog.draw`: a box-drawing frame in the terminal, blank frame cells plus a rounded
+`Deco.box` in the GUI, `View.decorations`). The confirmations that used to be message-line prompts
+(quit with unsaved tabs, close a dirty tab, overwrite a file changed on disk, Replace in Files) open
+one; M2's tree `Delete…` uses `DialogAction.deletePath`.
+
+Keys (`State.dialogKey`, `Ideil/UI/RunDialog.lean`): Left / Right / Tab move `sel`, Enter runs the
+selected button, Esc the cancel button, and every key in `keys` its button (today's prompt keys:
+Ctrl-Q discards, Ctrl-S saves all, Ctrl-W closes, …). Mouse: a left press on a button runs it, a
+press elsewhere does nothing (the dialog is modal); the GUI pointer is a hand over the buttons.
+
+This file is pure geometry and drawing; it has no `State`.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Term
+
+/-- What a dialog button does (`State.dialogRun`). `discard` and `save` act on the tab / quit the
+dialog's `Mode` names (`confirmQuit` → quit without saving, `confirmClose i` → tab `i`). -/
+inductive DialogAction where
+  | cancel
+  /-- Quit: `Cmd.saveAll` (the app stays open; quit again when clean). -/
+  | saveAll
+  /-- Quit without saving / close the tab without saving. -/
+  | discard
+  /-- Close prompt: switch to the tab and `Cmd.save` it (the tab stays open, clean). -/
+  | save
+  /-- Overwrite the file that changed on disk. -/
+  | overwrite
+  /-- Reload the tab from disk, dropping the edits (`Cmd.checkDisk false true`). -/
+  | revert
+  /-- Replace in Files: run the planned replace. -/
+  | replaceAll
+  /-- Run a command (the dialog closes first). -/
+  | run (c : Command)
+  /-- M2: delete `p` from the tree (M2 wires it). -/
+  | deletePath (p : System.FilePath)
+deriving Repr, BEq, Inhabited
+
+/-- A modal dialog: title, body lines, buttons `(label, action)`, the selected button. -/
+structure Dialog where
+  title : String
+  body : Array String := #[]
+  buttons : Array (String × DialogAction)
+  sel : Nat := 0
+  /-- Extra keys: `(key, button index)` (today's prompt keys, so they keep working). -/
+  keys : Array (Key × Nat) := #[]
+deriving Repr, BEq, Inhabited
+
+namespace Dialog
+
+/-- The buttons row as drawn: `[Save All] [Discard] [Cancel]`. -/
+def buttonLabels (d : Dialog) : Array String := d.buttons.map fun (l, _) => s!"[{l}]"
+
+/-- Width of the buttons row (one space between buttons). -/
+def buttonsWidth (d : Dialog) : Nat :=
+  let ls := d.buttonLabels
+  ls.foldl (fun n l => n + listWidth l.toList) 0 + (ls.size - min ls.size 1)
+
+/-- The box: wide enough for the title, the widest body line and the buttons (2 cells of padding
+each side, the frame), at most `cols - 2`; `body.size + 3` rows (frame, body, buttons, frame),
+centred in the rows above the status bar. -/
+def rect (d : Dialog) (cols rows : Nat) : Rect :=
+  let inner := max (max (listWidth d.title.toList + 2) d.buttonsWidth)
+    (d.body.foldl (fun m l => max m (listWidth l.toList)) 0)
+  let w := min (max (inner + 4) 20) (cols - min cols 2)
+  let rows := rows - min rows 1
+  let h := min (d.body.size + 3) rows
+  ⟨(cols - w) / 2, (rows - h) / 2, w, h⟩
+
+/-- The buttons' cells on the last inner row, right-aligned: `(index, x, width)`. -/
+def buttonCells (d : Dialog) (rc : Rect) : Array (Nat × Nat × Nat) := Id.run do
+  let ls := d.buttonLabels
+  let total := d.buttonsWidth
+  let mut x := rc.x + rc.w - 2 - min (rc.w - min rc.w 4) total
+  let mut out := #[]
+  for i in [0:ls.size] do
+    let w := listWidth ls[i]!.toList
+    out := out.push (i, x, w)
+    x := x + w + 1
+  return out
+
+/-- Row of the buttons. -/
+def buttonRow (rc : Rect) : Nat := rc.y + rc.h - 2
+
+/-- The button under a cell. -/
+def buttonAt (d : Dialog) (rc : Rect) (col row : Nat) : Option Nat :=
+  if row != buttonRow rc then none else
+  (d.buttonCells rc).findSome? fun (i, x, w) => if x ≤ col && col < x + w then some i else none
+
+/-- Index of the cancel button (the last `cancel`, else the last button). -/
+def cancelIdx (d : Dialog) : Nat :=
+  match d.buttons.findIdx? (·.2 == .cancel) with
+  | some i => i
+  | none => d.buttons.size - min d.buttons.size 1
+
+/-- Move the selection by `delta`, wrapping. -/
+def moveSel (d : Dialog) (delta : Int) : Dialog :=
+  let n := d.buttons.size
+  if n == 0 then d else
+  { d with sel := Int.toNat (((Int.ofNat d.sel + delta) % Int.ofNat n + Int.ofNat n) % Int.ofNat n) }
+
+/-- The action of the selected button. -/
+def selected (d : Dialog) : DialogAction := (d.buttons[d.sel]?.map (·.2)).getD .cancel
+
+/-- The button a key runs: one of `keys`, else none. -/
+def keyButton? (d : Dialog) (k : Key) : Option Nat :=
+  (d.keys.find? (·.1 == k)).map (·.2)
+
+/-- Draw the dialog into `rc`: the frame (`┌─┐│└┘` in the terminal; blank in the GUI, whose
+rounded outline is a `Deco.box`), the title on the top edge, the body, the buttons (the selected
+one in `popupSel`, the others in `accent`). -/
+def draw (scr : Screen) (d : Dialog) (rc : Rect) (th : Theme) (gui : Bool) : Screen := Id.run do
+  if rc.w < 6 || rc.h < 3 then return scr
+  let mut scr := scr
+  for r in [0:rc.h] do
+    scr := scr.fill (rc.y + r) rc.x rc.w { ch := ' ', style := th.popup }
+  let border : Style := { th.promptBorder with bg := th.popup.bg }
+  if !gui then
+    let horiz (l r : Char) := l.toString ++ String.ofList (List.replicate (rc.w - 2) '─') ++ r.toString
+    scr := scr.putStr rc.y rc.x (horiz '┌' '┐') border
+    scr := scr.putStr (rc.y + rc.h - 1) rc.x (horiz '└' '┘') border
+    for i in [1:rc.h - 1] do
+      scr := scr.set (rc.y + i) rc.x { ch := '│', style := border }
+      scr := scr.set (rc.y + i) (rc.x + rc.w - 1) { ch := '│', style := border }
+  scr := scr.putStr rc.y (rc.x + 2) s!" {d.title} " border (rc.w - 4)
+  for i in [0:rc.h - 3] do
+    scr := scr.putStr (rc.y + 1 + i) (rc.x + 2) (d.body.getD i "") th.popup (rc.w - 4)
+  let ls := d.buttonLabels
+  for (i, x, w) in d.buttonCells rc do
+    let st : Style := if i == d.sel then th.popupSel else { th.accent with bg := th.popup.bg, bold := true }
+    scr := scr.putStr (buttonRow rc) x (ls.getD i "") st w
+  return scr
+
+end Dialog
+
+end Ideil.UI
