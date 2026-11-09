@@ -4,6 +4,8 @@ import Ideil.UI.RunTree
 import Ideil.UI.RunNav
 import Ideil.UI.RunPanel
 import Ideil.UI.RunWorkspace
+import Ideil.UI.RunTreeOps  -- round 4 M2
+import Ideil.UI.RunGit  -- round 4 M2: the gutter's Revert hunk
 
 /-!
 # Context menus: the reducer side (WP3-U2)
@@ -96,12 +98,14 @@ def openContextMenu (s : State) (col row : Nat) : State :=
     match s.tree.rows[i]? with
     | some tr => { s with tree := { s.tree with sel := i } }.showMenu
         (ContextMenu.forTree tr.path tr.node.isDir s.isGui) col row .sidebar
-    | none => s.showMenu (ContextMenu.forTreeEmpty s.isGui) col row .sidebar
+    | none => s.showMenu (ContextMenu.forTreeEmpty s.isGui s.tree.root) col row .sidebar  -- round 4 M2: New File… / New Folder…
   | some .tabBar =>
     match s.tabAt l.tabBar.x col with
     | some (i, _) =>
       let items := ContextMenu.forTab i (i == s.active) s.isGui (!((s.docs[i]?.map (·.readOnly)).getD false))
         (markdown := (s.docs[i]?.map fun d => d.lang == .markdown && !d.kind.isMarkdown).getD false)  -- round 4 C2
+        -- round 4 M2: the file rows for a tab with a file
+        (path := s.docs[i]?.bind fun d => if d.kind == .text && !d.untitled && !d.doc.path.toString.isEmpty then some (s.absPath d.doc.path) else none)
       -- WP3-U7: a diff tab's menu is Close only
       let items := if (s.docs[i]?.map fun d => d.kind.isDiff || d.kind.isBlueprint).getD false then items.extract 0 1 else items  -- B2: the reader too
       s.showMenu items col row .tabBar
@@ -173,6 +177,29 @@ def closeOthers (s : State) (i : Nat) : State × Array Cmd :=
 def hidePanel (s : State) : State × Array Cmd :=
   ({ s with build := { s.build with visible := false } }.normalizeFocus, #[])
 
+-- M2 begin: the gutter's hunk menu (the apply step is `RunMouse.m2Msg`)
+
+/-- Round 4 M2: `Show diff` on buffer `line`: the hunk's summary. -/
+def hunkShowMsg (s : State) (line : Nat) : State :=
+  match s.cur.gitHunks with
+  | some hs =>
+    match Git.hunkAt hs line s.buf.lineCount with
+    | some i => { s with message := Git.hunkSummary hs i }
+    | none => { s with message := "No git hunk on this line" }
+  | none => { s with message := "No git information for this file yet" }
+
+/-- Round 4 M2: `Revert hunk` on buffer `line`: ask for the HEAD text; the marks are for the saved
+text, so a dirty tab is refused. -/
+def hunkRevertAsk (s : State) (line : Nat) : State × Array Cmd :=
+  if s.dirty then ({ s with message := "Revert hunk: save the file first (the marks are for the saved text)" }, #[]) else
+  match s.gitRoot? with
+  | .error e => ({ s with message := e }, #[])
+  | .ok root =>
+    let p := s.absPath s.doc.path
+    ({ s with revertHunk? := some (p, line), message := "Reading HEAD…" }, #[.io (.gitShow root p)])
+
+-- M2 end
+
 /-- Run a menu row's action (`run` is `Command.run`). -/
 def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (a : MenuAction) :
     State × Array Cmd :=
@@ -213,6 +240,17 @@ def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (
     let (s1, c1) := s.switchTab i
     let (s2, c2) := run (if a == .openToSide i then .openToSide else .moveTabToOther) s1
     (s2, c1 ++ c2)
+  -- round 4 M2
+  | .tabThen i c =>
+    let (s1, c1) := s.switchTab i
+    let (s2, c2) := run c s1
+    (s2, c1 ++ c2)
+  | .treeNew dir isDir => (s.treeNewPrompt dir isDir, #[])
+  | .treeRename p => (s.treeRenamePrompt p, #[])
+  | .treeDelete p => (s.treeDeleteDialog p ((s.tree.node? p).map (·.isDir) |>.getD false), #[])
+  | .hunkShow line => (s.hunkShowMsg line, #[])
+  | .hunkRevert line => s.hunkRevertAsk line
+
 
 /-- Close the context menu (nothing else changes). -/
 def closeMenu (s : State) : State :=

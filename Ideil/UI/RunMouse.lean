@@ -1,0 +1,325 @@
+import Ideil.UI.RunChrome
+import Ideil.UI.RunSplit
+import Ideil.UI.RunDiff
+import Ideil.UI.RunDialog
+import Ideil.UI.RunTreeOps
+import Ideil.UI.Scrollbar
+
+/-!
+# Mouse parity: scrollbars, gutter, tab strip, breadcrumbs, panel, outline (round 4 M2)
+
+`State.m2Mouse` is hooked in `Update.updateCore`'s mouse chain before the split editor's handler:
+
+* **scrollbars** (`Ideil/UI/Scrollbar.lean`): a press on a thumb starts `Drag.scrollbar`, a drag
+  moves the pane (`Scrollbar.topFor`), a press in the track above / below pages;
+* **gutter**: a left press on the marker cell: a diagnostic mark shows its message (and the Quick
+  Fix list when the line has fixes), the lightbulb runs Quick Fix…, a git bar opens the hunk menu
+  (`Show diff / Revert hunk / Diff with HEAD`); on a declaration mark: its status in the message
+  line, and the Problems tab on its row for `✗ ? !`;
+* **tab strip**: the wheel scrolls it, a middle press closes the tab, `‹` / `›` scroll it;
+* **breadcrumbs**: the file segment opens a menu with Reveal in Sidebar / Copy Path and the files
+  next to it;
+* **panel**: the header's `[+]` / `[⟳]` (`Panel.headerButtons`), a press on a Build row with an
+  entry jumps to it;
+* **outline**: the wheel scrolls the OUTLINE section (`State.outlineScroll?`).
+
+`State.m2Msg` (the `.app` chain) applies `Revert hunk` once the HEAD text arrived and takes the
+tree operations' answers (`RunTreeOps.treeMsg`). `State.m2Pointer?` is the GUI pointer rule
+(`IdeilGui.Loop.shapeAt`), `State.scrollbarDecos` the thumbs (`View.decorations`).
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core Ideil.Term
+
+namespace State
+
+/-! ## Scrollbars -/
+
+/-- The scrollbar drag in progress, if any. -/
+def sbDrag? (s : State) : Option Layout.ScrollPane :=
+  match s.drag with | some (.scrollbar p) => some p | _ => none
+
+/-- Scrollbar presses and drags; `none`: not on a scrollbar. -/
+def scrollbarMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
+  if s.mode != .normal || s.overlay.isSome || !s.scrollbarsOn then none else
+  match m.kind, s.sbDrag? with
+  | .drag, some p =>
+    match s.scrollTrack? p, s.scrollInfo p with
+    | some r, some i =>
+      let row := min (m.row - min m.row r.y) (r.h - 1)
+      let off := row - min row (s.sbGrab?.getD 0)
+      some (s.setScrollTop p (Scrollbar.topFor i.total i.visible r.h off), #[])
+    | _, _ => some (s, #[])
+  | .release, some _ => some ({ s with drag := none, sbGrab? := none }, #[])
+  | .press, _ =>
+    if m.button != .left then none else
+    match s.scrollbarAt m.col m.row with
+    | some (p, _, .thumb grab) => some ({ s with drag := some (.scrollbar p), sbGrab? := some grab }, #[])
+    | some (p, _, h) =>
+      match s.scrollInfo p with
+      | some i => some (s.setScrollTop p (Scrollbar.page i.total i.visible i.top (h == .above)), #[])
+      | none => none
+    | none => none
+  | _, _ => none
+
+/-- The thumbs (`View.decorations` draws them: `scrollbarDecosView`). -/
+def scrollbarDecos (s : State) : Array Ideil.Term.Deco := s.scrollbarDecosView
+
+/-! ## Gutter -/
+
+/-- What the gutter's marker cell of buffer `line` shows (the precedence of `View.drawEditorRow`). -/
+inductive GutterMarker | diag (d : Diag) | bulb | progress | git
+deriving Repr, BEq, Inhabited
+
+def gutterMarker? (s : State) (line : Nat) : Option GutterMarker :=
+  let diags := s.diagsOnLine line
+  let bulb := s.lightbulbLine? == some line
+  let strong := diags.any (·.severity != .info)
+  match diags[0]? with
+  | some d => if strong || !bulb then some (.diag d) else some .bulb
+  | none =>
+    if bulb then some .bulb
+    else if s.cur.progressLine.any (· ≤ line) then some .progress
+    else if (s.cur.gitHunks.bind (Git.gutterMark · line s.buf.lineCount)).isSome then some .git
+    else none
+
+/-- The gutter cell under (col, row): `(line, onMarker, onDeclMark)`; `none` off the gutter or
+below the text. -/
+def gutterCell? (s : State) (col row : Nat) : Option (Nat × Bool × Bool) :=
+  let l := layout s
+  if l.gutter.isEmpty || !l.gutter.contains col row || s.cur.kind != .text then none else
+  let line := s.scrollLine + (row - l.gutter.y)
+  if line ≥ s.buf.lineCount then none else
+  let numW := l.gutter.w - min l.gutter.w 2
+  let free := numW - min numW (toString (line + 1)).length
+  let onMarker := col == l.gutter.x + numW + 1
+  let onDecl := col < l.gutter.x + free && (Chrome.declMark s line).isSome
+  some (line, onMarker, onDecl)
+
+/-- Whether a press at (col, row) in the gutter does something (the GUI pointer is a hand there). -/
+def gutterClickable (s : State) (col row : Nat) : Bool :=
+  match s.gutterCell? col row with
+  | some (line, onMarker, onDecl) =>
+    onDecl || (onMarker && match s.gutterMarker? line with | some .progress => false | some _ => true | none => false)
+  | none => false
+
+/-- The words of a declaration's status for the message line. -/
+def declStatusText (d : UIDeclStatus) : String :=
+  let st := match d.status with
+    | .pending => "elaborating" | .error => "error" | .sorry => "contains sorry" | .warning => "warning"
+    | .accomplished => "goals accomplished" | .ok => "ok"
+  let k := match d.kernel with
+    | .verified => ", kernel verified" | .failed => ", kernel check failed" | .pending => ", kernel check pending" | .notRun => ""
+  s!"{d.kind} {d.name}: {st}{k}"
+
+/-- A press on a declaration mark: its status; for `✗ ? !` also the Problems tab on its row. -/
+def declMarkPress (s : State) (line : Nat) : State × Array Cmd :=
+  match s.cur.declStatus.bind fun ds => Chrome.declAt ds s.buf line with
+  | none => (s, #[])
+  | some d =>
+    let s := { s with message := declStatusText d }
+    if d.status == .error || d.status == .sorry || d.status == .warning || d.kernel == .failed then
+      let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .problems } }
+      let ps := s.problems
+      let path := s.absPath s.doc.path
+      match ps.findIdx? (fun p => s.absPath p.path == path && d.sel.line ≤ p.pos.line && p.pos.line ≤ d.stop.line) with
+      | some k => ({ s with panel := s.panel.select k ps.size s.panelBody }, #[])
+      | none => (s, #[])
+    else (s, #[])
+
+/-- Left presses on the gutter's marks; `none`: a plain gutter press (the cursor goes there). -/
+def gutterMouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) : Option (State × Array Cmd) :=
+  if s.mode != .normal || s.overlay.isSome || m.kind != .press || m.button != .left || m.mods.ctrl || m.mods.shift then none else
+  match s.gutterCell? m.col m.row with
+  | none => none
+  | some (line, onMarker, onDecl) =>
+    if onMarker then
+      match s.gutterMarker? line with
+      | some (.diag d) =>
+        let msg := d.message.map fun c => if c == '\n' then ' ' else c
+        let s := { s.setCursorAt d.start with focus := .editor, message := s!"{severityWord d.severity}: {msg}" }
+        -- the fixes of the line, when the engine has them for this text
+        if s.hasCodeActions then some (s.openQuickFixPick, #[]) else some (s, #[])
+      | some .bulb =>
+        let s := { s.setCursorAt ⟨line, s.buf.cur.col⟩ with focus := .editor }
+        some (run .quickFix s)
+      | some .git => some (s.showMenu (ContextMenu.forGitHunk line s.isGui) m.col m.row .gutter, #[])
+      | some .progress | none => none
+    else if onDecl then some (s.declMarkPress line)
+    else none
+
+/-! ## Tab strip -/
+
+/-- The first tab the strip shows. -/
+def tabFirstShown (s : State) : Nat :=
+  let (_, _, items) := s.tabBarItems (layout s).tabBar.w
+  (items[0]?.map (·.1)).getD 0
+
+/-- Scroll the strip by `d` tabs (the active tab may leave the view). -/
+def tabStripScroll (s : State) (d : Int) : State :=
+  let n := s.docs.size
+  if n ≤ 1 then s else
+  let f := Int.toNat (max 0 (min (Int.ofNat (n - 1)) (Int.ofNat s.tabFirstShown + d)))
+  { s with tabFirst? := some (f, s.active) }
+
+/-- The strip's `‹` / `›` cells under column `col` (`some true`: `‹`). -/
+def tabArrowAt (s : State) (col row : Nat) : Option Bool :=
+  let r := (layout s).tabBar
+  if r.isEmpty || row != r.y then none else
+  let (left, more, _) := s.tabBarItems r.w
+  if left && col == r.x then some true
+  else if more && col + 1 == r.x + r.w then some false
+  else none
+
+/-- Move tab `i` to position `j` in the focused group (`RunSplit.reorderTabRaw`; the drag's release does it). -/
+def reorderTab (s : State) (i j : Nat) : State := s.reorderTabRaw i j
+
+/-- The wheel, a middle press and `‹` / `›` on the focused group's tab strip. -/
+def tabStripMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
+  if s.mode != .normal || s.overlay.isSome then none else
+  let l := layout s
+  if l.tabBar.isEmpty || !l.tabBar.contains m.col m.row then none else
+  match m.kind with
+  | .wheelUp | .wheelLeft => some (s.tabStripScroll (-1), #[])
+  | .wheelDown | .wheelRight => some (s.tabStripScroll 1, #[])
+  | .press =>
+    if m.button == .middle then
+      match s.tabAt l.tabBar.x m.col with
+      | some (i, _) => some (s.closeTab i)
+      | none => some (s, #[])
+    else if m.button == .left && !m.mods.ctrl && !m.mods.shift then
+      match s.tabArrowAt m.col m.row with
+      | some left => some (s.tabStripScroll (if left then -1 else 1), #[])
+      | none => none
+    else none
+  | _ => none
+
+/-! ## Breadcrumbs -/
+
+/-- The files next to `p` in the tree's listing of its directory (`none`: not listed yet). -/
+def siblingFiles? (s : State) (p : System.FilePath) : Option (Array System.FilePath) :=
+  (p.parent.bind fun d => s.tree.node? (FileTree.normPath d)).bind fun n =>
+    n.children.map fun cs => (cs.filter (!·.isDir)).map (·.path)
+
+/-- A left press on the breadcrumbs' file segment: the file menu. -/
+def crumbMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
+  if s.mode != .normal || s.overlay.isSome || m.kind != .press || m.button != .left || m.mods.ctrl || m.mods.shift then none else
+  let l := layout s
+  if l.breadcrumbs.isEmpty || !l.breadcrumbs.contains m.col m.row then none else
+  if Chrome.crumbAt s (m.col - l.breadcrumbs.x) != some .file then none else
+  if s.cur.kind != .text || s.cur.untitled || s.doc.path.toString.isEmpty then none else
+  let p := s.absPath s.doc.path
+  match s.siblingFiles? p with
+  | some sibs => some (s.showMenu (ContextMenu.forCrumbFile p sibs s.isGui) m.col m.row .breadcrumbs, #[])
+  | none =>
+    -- not listed yet: the two file rows now, the listing for the next time
+    let d := p.parent.getD p
+    let (s, c) := s.showMenu (ContextMenu.forCrumbFile p #[] s.isGui) m.col m.row .breadcrumbs |>.withTree (s.tree.request (FileTree.normPath d))
+    some (s, c)
+
+/-! ## Panel -/
+
+/-- The header's `[+]` / `[⟳]` under column `col` (with the chrome's panel buttons). -/
+def panelHeaderButtonAt (s : State) (col row : Nat) : Option Command :=
+  let l := layout s
+  if !s.prefs.chrome.panelButtons || l.panel.isEmpty || row != l.panel.y || col < l.panel.x then none else
+  Panel.headerButtonAt s.panel.tab s.build.data.running l.panel.w (col - l.panel.x)
+
+/-- The header buttons, and a press on a Build row that has an entry. -/
+def panelM2Mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) : Option (State × Array Cmd) :=
+  if s.mode != .normal || s.overlay.isSome || m.kind != .press || m.button != .left then none else
+  let l := layout s
+  match s.panelHeaderButtonAt m.col m.row with
+  | some c => some (run c s)
+  | none =>
+  if l.panel.isEmpty || !l.panel.contains m.col m.row || m.row == l.panel.y || s.panel.tab != .build then none else
+  let b := Panel.buttonRows .build s.build.data.running
+  if m.row < l.panel.y + 1 + b then none else
+  let body := s.panelBody
+  let li := s.build.firstLine body + (m.row - l.panel.y - 1 - b)
+  match s.build.data.entries.findIdx? (·.outLine == li) with
+  | some i => let (s', c) := s.jumpToBuildEntry i; some ({ s' with focus := .editor }, c)
+  | none => none
+
+/-! ## Outline -/
+
+/-- The wheel over the OUTLINE section scrolls it. -/
+def outlineMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
+  if s.mode != .normal || s.overlay.isSome then none else
+  let l := layout s
+  let rc := Chrome.outlineRect s l
+  if rc.isEmpty || !rc.contains m.col m.row || !s.outlineOpen then none else
+  match m.kind with
+  | .wheelUp | .wheelDown =>
+    let body := rc.h - 1
+    let n := s.cur.symbols.size
+    let mx := n - min n body
+    let cur := Chrome.outlineScroll s body
+    let d : Int := if m.kind == .wheelUp then -3 else 3
+    some ({ s with outlineScroll? := some (stepBy d cur mx) }, #[])
+  | _ => none
+
+/-! ## The hooks -/
+
+/-- Round 4 M2's mouse handler (`Update.updateCore`, before the split editor's). -/
+def m2Mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) : Option (State × Array Cmd) :=
+  s.scrollbarMouse m <|> s.tabStripMouse m <|> s.gutterMouse run m <|> s.crumbMouse m <|>
+    s.panelM2Mouse run m <|> s.outlineMouse m
+
+/-- Round 4 M2's shell answers: the HEAD text of a pending `Revert hunk`, the tree operations. -/
+def m2Msg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
+  match m, s.revertHunk? with
+  | .gitShown p t?, some (q, line) =>
+    if p != q then none else
+    -- `hunkRevertApply` reads the line through `hunkAt`; hand it the hunk's line
+    let s := { s with revertHunk? := none }
+    match s.cur.gitHunks with
+    | none => some ({ s with message := "Revert hunk: no git information for this file" }, #[])
+    | some hs =>
+      match t? with
+      | none => some ({ s with message := "Revert hunk: no HEAD version of this file" }, #[])
+      | some text =>
+        let head := (Document.parse (Document.toLf s.doc.crlf text)).1.lines
+        match Git.hunkAt hs line s.buf.lineCount >>= fun i => Git.revertHunk hs i head s.buf.lines with
+        | none => some ({ s with message := "Revert hunk: the hunk could not be matched" }, #[])
+        | some (lines, cur) =>
+          let (s', cs) := s.edit (fun _ => (Buffer.ofLines lines).setCursor ⟨cur, 0⟩) .other
+          some ({ s' with message := s!"Hunk reverted ({s.shellKey "Ctrl-S"} saves, {s.shellKey "Ctrl-Z"} undoes)" }, cs)
+  | _, _ => s.treeMsg m
+
+/-- Round 4 M2's GUI pointer rule: a hand over a thumb, a gutter mark, `‹` / `›`, a panel header
+button (`some true`); `none`: not ours. -/
+def m2Pointer? (s : State) (col row : Nat) : Option Bool :=
+  if s.mode != .normal || s.overlay.isSome then none else
+  match s.scrollbarAt col row with
+  | some (_, _, .thumb _) => some true
+  | some _ => some false
+  | none =>
+    if s.gutterClickable col row || (s.tabArrowAt col row).isSome || (s.panelHeaderButtonAt col row).isSome then some true
+    else none
+
+end State
+
+namespace RunM2
+
+/-- Round 4 M2's commands: `Terminal: New Shell`, `Search: Run Last Search Again`. -/
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c with
+  | .newTerminal =>
+    let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .terminal } }
+    if (layout s).panel.h ≤ 1 then some ({ s with message := s!"The panel needs at least 12 rows (now {s.rows})" }, #[]) else
+    let s := { s with focus := .panel }
+    if s.term.alive || s.term.spawnRequested then
+      let (s, c1) := s.killTerminal
+      let (s, c2) := (s.setTerm { s.term with id := s.term.id + 1 }).spawnTerminal
+      some ({ s with message := "New shell" }, c1 ++ c2)
+    else some s.spawnTerminal
+  | .searchAgain =>
+    if s.panel.search.query.isEmpty then some ({ s with message := "No search to run again (Find in Files first)" }, #[])
+    else some (s.startSearch s.panel.search.query)
+  | _ => none
+
+end RunM2
+
+end Ideil.UI

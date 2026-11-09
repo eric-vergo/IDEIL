@@ -49,7 +49,7 @@ def dialogRun (run : Command → State → State × Array Cmd) (s : State) (a : 
   | .revert => (s0.setOverwriteArmed false, #[.checkDisk false true])
   | .replaceAll => (s0.setSearch fun st => { st with phase := .idle }).doReplace
   | .run c => run c s0
-  | .deletePath p => ({ s0 with message := s!"Delete {p}: not wired yet (M2)" }, #[])
+  | .deletePath p => ({ s0 with message := s!"Deleting {p.fileName.getD p.toString}…" }, #[.io (.deletePath p)])  -- M2: the shell deletes, `treeMsg` answers
 
 /-- Keys while a dialog is up: Left / Right / Tab (Shift-Tab) move the selection, Enter runs the
 selected button, Esc the cancel one, the dialog's own keys their button; everything else is

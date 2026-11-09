@@ -59,6 +59,7 @@ def shapeAt (s : State) (col row : Nat) : CursorShape :=
   | some h => if h then .pointingHand else .default
   | none =>
   if let some h := s.m1Pointer? col row then (if h then .pointingHand else .default) else  -- round 4 M1: dialog buttons, [×], popups, find bar buttons
+  if let some h := s.m2Pointer? col row then (if h then .pointingHand else .default) else  -- round 4 M2: scrollbar thumbs, gutter marks, ‹ ›, panel header buttons
   if ThemeEditor.clickable s col row then .pointingHand else  -- WP3-U10b
   if Welcome.clickable s col row then .pointingHand else  -- WP4-W1: rows and their ×
   if let some btn := s.imagePointer? col row then (if btn then .pointingHand else .default) else  -- round 4 C3

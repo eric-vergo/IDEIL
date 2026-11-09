@@ -89,6 +89,14 @@ inductive Command where
   /-- Round 4 M1: the find bar's `[Aa]` (match case on / off / smart; Alt-C in the bar). -/
   | findToggleCase
   -- M1 end
+  -- M2 begin
+  /-- Round 4 M2: the Explorer's New File… / New Folder… / Rename… / Delete… (the selected tree row,
+  else the active file; `RunTreeOps`); `treeOpAccept` is the name prompt's Enter (hidden). -/
+  | treeNewFile | treeNewFolder | treeRename | treeDelete | treeOpAccept
+  /-- Round 4 M2: the panel header's `[+]` (a fresh shell) and `[⟳]` on the Search tab (the last
+  search again). -/
+  | newTerminal | searchAgain
+  -- M2 end
   -- B5 begin
   /-- Round 4 B5: the blueprint work queue (the panel's Work Queue tab; `workQueueRefresh` is its
   `[Refresh]`: read the site again) and the project-wide sorry tracker (the Sorries tab; the
@@ -135,6 +143,7 @@ def all : Array Command := #[
   openDocs,  -- round 4 B4
   scratchpad, scratchRun, scratchClear, scratchHistory,  -- round 4 B6
   findToggleCase,  -- round 4 M1
+  treeNewFile, treeNewFolder, treeRename, treeDelete, treeOpAccept, newTerminal, searchAgain,  -- round 4 M2
   blueprintWorkQueue, workQueueRefresh, sorryTracker]  -- round 4 B5
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
@@ -150,6 +159,7 @@ def hidden : Command → Bool
   | acceptPathPick => true
   | setLanguage _ => true  -- round 4 W3: a pick's accept (C1), never in the palette or its MRU
   | scratchFill _ => true  -- round 4 B6: the history pick's accept
+  | treeOpAccept => true  -- round 4 M2: the name prompt's accept
   | _ => false
 
 /-- Palette and key-reference title. -/
@@ -276,6 +286,13 @@ def title : Command → String
   | scratchHistory => "Scratchpad: History…"
   | scratchFill t => s!"Scratchpad: Use {t}"
   | findToggleCase => "Find: Toggle Match Case"  -- round 4 M1
+  | treeNewFile => "Explorer: New File…"  -- round 4 M2
+  | treeNewFolder => "Explorer: New Folder…"
+  | treeRename => "Explorer: Rename…"
+  | treeDelete => "Explorer: Delete…"
+  | treeOpAccept => "Explorer: Accept Name"
+  | newTerminal => "Terminal: New Shell"
+  | searchAgain => "Search: Run Last Search Again"
   | blueprintWorkQueue => "Blueprint: Work Queue"  -- round 4 B5
   | workQueueRefresh => "Blueprint: Refresh Work Queue"
   | sorryTracker => "Lean: Sorry Tracker"
@@ -299,6 +316,7 @@ View ▸ Command Palette…; `quit`). W1's `hidden` commands are excluded too. -
 def noMru : Command → Bool
   | setLanguage _ | clearCommandMru | palette | quit => true
   | scratchFill _ | scratchRun | scratchClear | scratchHistory => true  -- round 4 B6: panel buttons, a pick's accept
+  | treeOpAccept => true  -- round 4 M2
   | workQueueRefresh => true  -- round 4 B5: a panel button
   | _ => false
 

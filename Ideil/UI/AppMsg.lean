@@ -95,6 +95,14 @@ inductive AppMsg where
   /-- Round 4 B6: `AppJob.saveScratchHistory` finished (`false`: not written). -/
   | scratchHistorySaved (ok : Bool)
   -- B6 end
+  -- M2 begin
+  /-- Round 4 M2: `AppJob.createFile` / `createDir` finished (`err` when not `ok`). -/
+  | pathCreated (path : System.FilePath) (isDir ok : Bool) (err : String := "")
+  /-- Round 4 M2: `AppJob.renamePath` finished. -/
+  | pathRenamed (src dst : System.FilePath) (ok : Bool) (err : String := "")
+  /-- Round 4 M2: `AppJob.deletePath` finished. -/
+  | pathDeleted (path : System.FilePath) (ok : Bool) (err : String := "")
+  -- M2 end
   -- B2 begin
   /-- Round 4 B2: `AppJob.readBlueprint`: the site, or why it could not be read. -/
   | blueprintRead (res : Except String UIBlueprintSite)

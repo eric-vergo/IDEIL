@@ -28,6 +28,7 @@ import LeanTests.B1Blueprint
 import LeanTests.B4Docs
 import LeanTests.B6Scratch
 import LeanTests.M1Dialogs
+import LeanTests.M2Mouse
 import LeanTests.B2Blueprint
 import LeanTests.B5Sorries
 
@@ -391,6 +392,8 @@ def main : IO UInt32 := do
   B6Scratch.run (fun n ok d => check r n ok d)
   -- round 4 M1: dialogs, popups, find bar (LeanTests/M1Dialogs.lean)
   M1Dialogs.run (fun n ok d => check r n ok d)
+  -- round 4 M2: scrollbars, gutter, status, tabs, panel, tree (LeanTests/M2Mouse.lean)
+  M2Mouse.run (fun n ok d => check r n ok d)
   -- round 4 B2: the blueprint reader tab (LeanTests/B2Blueprint.lean)
   B2Blueprint.run (fun n ok d => check r n ok d)
   -- round 4 B5: the work queue and the sorry tracker (LeanTests/B5Sorries.lean)

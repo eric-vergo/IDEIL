@@ -78,6 +78,13 @@ res="$res"$'\n'"scratchpad: history file kept $(wc -l <"$w14/scratch" | tr -d ' 
 # round 4 M1: dialogs, the find bar's buttons, the key reference's [×], the hover box's link by mouse (embedded
 # engine for the hover; the final close button brings the quit dialog, confirmed by the driver's Ctrl-Q)
 r15="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded" bash scripts/gui-drive.sh tests/gui/dialogs_mouse.txt tests/fixtures/ok.lean)" && ! echo "$r15" | grep -q "^shot missing" && res="$res"$'\n'"$r15" || { echo "$r15"; echo "gui-smoke: FAIL (tests/gui/dialogs_mouse.txt)"; exit 1; }  # round 4 M1
+# round 4 M2: scrollbars, gutter, status items, tab strip, breadcrumbs, panel buttons, tree New/Delete by mouse (embedded
+# engine for the E mark; IDEIL_INFOVIEW_AUTO=off keeps the layout fixed; a work dir with scroll.lean = 200 defs + fixtures + long names)
+w19="$(mktemp -d /tmp/ideil-m2-targets.XXXXXX)"; for i in $(seq 1 200); do echo "def x$i : Nat := $i"; done >"$w19/scroll.lean"
+for i in 1 2 3; do echo "def l$i := $i" >"$w19/very_long_tab_name_number_$i.lean"; done
+r19="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w19/work" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/targets_mouse.txt "$w19/scroll.lean" tests/fixtures/type_error.lean tests/fixtures/ok.lean "$w19/very_long_tab_name_number_1.lean" "$w19/very_long_tab_name_number_2.lean" "$w19/very_long_tab_name_number_3.lean")" && ! echo "$r19" | grep -q "^shot missing" && res="$res"$'\n'"$r19" || { echo "$r19"; echo "gui-smoke: FAIL (tests/gui/targets_mouse.txt)"; exit 1; }  # round 4 M2
+[ -e "$w19/work/new-folder" ] && { echo "gui-smoke: FAIL (targets_mouse: new-folder was not deleted)"; exit 1; }
+res="$res"$'\n'"targets: new-folder created and deleted by mouse"; rm -rf "$w19"
 # round 4 B2: the blueprint reader by mouse on the fake toolchain with the fixture site copied in (the fake `vbp build`
 # keeps it); the status item opens the reader, a chapter row, the fold arrow, a `uses:` link, the wheel, `◀ Contents`,
 # `[Rebuild]` (re-read into the same tab: the last shot shows the contents again)

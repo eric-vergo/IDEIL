@@ -66,6 +66,12 @@ inductive StatusHit | gotoLine | problems | gitRefresh
   | lang
   /-- Round 4 B1: the blueprint item (`▤ blueprint [:port]`, or the plain bar's `| blueprint`). -/
   | blueprint
+  -- M2 begin
+  /-- Round 4 M2: the engine label (→ Restart Engine), the kernel / check labels (→ their menu),
+  `N fixes` (→ Quick Fix…), `F1 help` (→ the key reference), the file name (→ its menu); the
+  branch (`gitRefresh`) opens the git menu. Both bars. -/
+  | engine | kernel | check | fixes | help | file
+  -- M2 end
   /-- Round 4 B5: the sorry tracker's item (`? N sorries`, or the plain bar's `| ? N sorries`). -/
   | sorries
 deriving Repr, BEq, Inhabited
@@ -123,9 +129,11 @@ def statusHit (s : State) (col : Nat) : Option StatusHit := Id.run do
   -- round 4 B5: `? N sorries` (chrome) / `| ? N sorries` (plain): the item, both modes
   if let some (i, w) := RunChrome.sorryItemCols s then
     if i ≤ col && col < i + w then return some .sorries
-  if !s.prefs.chrome.statusItems then return none
   let within (pat : String) (len : Nat) : Bool :=
     (findSub t pat).any fun i => i ≤ col && col < i + len
+  -- round 4 M2: the labels both bars carry (`| engine ✓ | kernel: … | check: …`, `N fixes`, `F1 help`)
+  if let some h := m2StatusHit s t col then return some h
+  if !s.prefs.chrome.statusItems then return none
   let ln := s!"Ln {s.buf.cur.line + 1}, Col {s.buf.cur.col + 1}"
   if within ln ln.length then return some .gotoLine
   let (e, w) := Chrome.problemCounts s
@@ -135,6 +143,30 @@ def statusHit (s : State) (col : Nat) : Option StatusHit := Id.run do
     let br := s!"⑂ {s.git.branch}"
     if within br br.length then return some .gitRefresh
   return none
+where
+  /-- Round 4 M2: the engine / kernel / check / fixes / help / file items of the status text `t`
+  (codepoint index `col`). -/
+  m2StatusHit (s : State) (t : String) (col : Nat) : Option StatusHit := Id.run do
+    let within (pat : String) : Bool :=
+      !pat.isEmpty && (findSub t pat).any fun i => i ≤ col && col < i + pat.length
+    let engShort := match s.engineLabel.splitOn " (pid " with | a :: _ :: _ => a | _ => s.engineLabel
+    if within ("| " ++ s.engineLabel ++ " |") || within ("| " ++ engShort ++ " |") then return some .engine
+    if within s.kernelLabel then return some .kernel
+    if within (checkShown s) || within (compactCheck (checkShown s)) then return some .check
+    if within s.fixesStatus then return some .fixes
+    if within "F1 help" then return some .help
+    -- the file name: the whole shown path (it may be shortened to `…/dir/File.lean`), from the
+    -- double-space boundary before its last component to that component's end, before the `Ln` item
+    if s.cur.kind == .text && !s.cur.untitled then
+      let base := (System.FilePath.mk s.doc.displayName).fileName.getD s.doc.displayName
+      let lnAt := (findSub t "Ln ").getD t.length
+      if let some i := findSub t base then
+        if i < lnAt then
+          let cs := t.toList.toArray
+          let mut start := i
+          while start > 0 && !(start ≥ 2 && cs[start - 1]! == ' ' && cs[start - 2]! == ' ') do start := start - 1
+          if start ≤ col && col < i + base.length then return some .file
+    return none
 
 /-- The panel header's button under column `col`: `⤢` (maximise) or `×` (hide). -/
 def panelButtonAt (s : State) (l : Layout) (col : Nat) : Option Bool :=
@@ -195,9 +227,17 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
     match statusHit s m.col with
     | some .gotoLine => some (run .gotoLine s)
     | some .problems => some (run .problems s)
-    | some .gitRefresh => some (run .gitRefresh s)
+    | some .gitRefresh => some (s.showMenu (ContextMenu.forStatusBranch s.isGui) m.col m.row .status, #[])  -- round 4 M2: the git menu
     | some .lang => some (run .changeLanguage s)  -- round 4 C1
     | some .blueprint => some (run .blueprintOpen s)  -- round 4 B1
+    -- round 4 M2: every item
+    | some .engine => some (run .restartEngine s)
+    | some .kernel | some .check =>
+      some (s.showMenu (ContextMenu.forStatusKernel s.kernelLabel s.checkLabel s.isGui) m.col m.row .status, #[])
+    | some .fixes => some (run .quickFix s)
+    | some .help => some (run .help s)
+    | some .file =>
+      some (s.showMenu (ContextMenu.forStatusFile s.active (s.absPath s.doc.path) s.isGui (!s.readOnly)) m.col m.row .status, #[])
     | some .sorries => some (run .sorryTracker s)  -- round 4 B5
     | none => none
   | some .infoview =>
