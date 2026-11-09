@@ -308,6 +308,62 @@ Found by V (PLAN-3 Verification items 2 and 3) on `4806b39`, `/Applications/IDEI
 | QA6-522 | P3 | fixed (F-V, `LeanTests/Engine.lean` `sorryActionTests`, fixtures `sorryaction` / `sorryterm`, `LeanTests/FVFixes.lean` QA6-522 rows). No code action on `sorry` (PLAN-3: "Alt-Enter on a `sorry` theorem offers `exact?`'s suggestion") | `theorem v_tmp (a b : Nat) : a + b = b + a := by sorry`, cursor on `sorry`, Alt-Enter | an action that runs `exact?` (or offers its suggestion) in place of `sorry` | only `Make implicit: {a b : Nat}`; the user has to type `exact?` first, after which Alt-Enter offers `Try this: exact Nat.add_comm a b` and applies it | `v3_altenter`, `v3_altenter_exact` |
 | QA6-523 | P3 | fixed (F-V, `LeanTests/FVFixes.lean` QA6-523 rows). Hover boxes show markdown escapes from Verso docstrings | Rokicki `Chi4.lean` (`set_option doc.verso true`), hover `rokickiDigit` in a goal (mouse rest or F4) | `The k-th binary digit (indexed from k = 0) of …` | `The \`k\`-th binary digit \(indexed from \`k = 0\`\) of … \(that is, …\)`: the markdown is shown raw, including the `\(` `\)` escapes Lean adds | `v3_goal_hover_mouse`, `v3_goal_hover_f4` |
 
+## Round 4: consolidated QA7 status (Q, build `4ab3900`)
+
+Final status of every round-4 row as of the final QA round (`docs/qa/round5/FINDINGS.md` §8), plus the QA6 rows
+that were still not `fixed` going into round 4. "Q holds" = re-verified on `4ab3900` in scripted-GUI / harness-TUI
+mode; "not re-run" = status taken from the fix pass; "deferred" = needs real input (Automation not granted).
+
+| ID | Pri | final status | note |
+|---|---|---|---|
+| QA7-101 | P1 | fixed | `open -a` into a running instance: deferred re-check (real app only) |
+| QA7-102 | P2 | fixed | focus after the native panel: deferred re-check (real app only) |
+| QA7-103 | P2 | fixed | not re-run in Q (QA-3 held); the typed-*relative*-path case is new → QA7-404 |
+| QA7-104 | P2 | not reproduced | 1Password's Cmd-\ hotkey; Cmd-\ itself deferred (real keys) |
+| QA7-105 | P3 | fixed | not re-run in Q (QA-3 held) |
+| QA7-106 | P3 | fixed | not re-run in Q |
+| QA7-107 | P3 | fixed | Q holds: restored `a2.lean` at Ln 60 shows from column 1 (`q4_s3_A_restored`) |
+| QA7-108 | P3 | fixed | not re-run in Q (unit test stands) |
+| QA7-109 | P3 | fixed | not re-run in Q (theme_mouse shots show `(edited)` only after OK) |
+| QA7-110 | P3 | fixed | not re-run separately (theme_mouse wheel shot as intended) |
+| QA7-111 | P3 | fixed | Q holds: Welcome / image tabs show no `{} Lean 4` / Spaces |
+| QA7-112 | P3 | fixed | not re-run in Q |
+| QA7-113 | P3 | fixed | not re-run in Q |
+| QA7-114 | P3 | fixed | Q holds: infoview auto-shows at 140 cols (preflight GUI runs) |
+| QA7-115 | P3 | not reproduced | split focus click: split_mouse `focus_left` shot as intended |
+| QA7-116 | P3 | fixed | Q holds: Lean 4 → worker 380 MB, back to Python → no child (TUI T11) |
+| QA7-201 | P2 | fixed | Q holds both shells: `Lean:` jump opens `/tmp/rok4/…`, no duplicate tab (T24, R8) |
+| QA7-202 | P2 | fixed | Q holds: runaway `#eval` stopped (by the F-3 cap at 11.5 GB, 28 s) and `#eval 1+1` → `✓ 2` (soak min 10) |
+| QA7-203 | P3 | fixed | Q holds: `Problems (0)` after Build / Build and Serve on rok4 (R3) |
+| QA7-204 | P3 | fixed | Q holds: TUI TOC `[Rebuild]  [Open in Browser]` (T22) |
+| QA7-205 | P3 | fixed | Q holds: panel hints end in `…` before `⤢ ×` / `[⟳]` |
+| QA7-206 | P3 | not reproduced | — |
+| QA7-207 | P3 | fixed | Q holds: split placeholder shows bare `untitled-1.lean`; but the engine still gets `<cwd>/untitled-1.lean` → QA7-406 |
+| QA7-208 | P3 | fixed | Q holds: `View Full Graph`; the Summary page has the same gluing → QA7-402 |
+| QA7-301 | P3 | fixed | Q holds: placeholder stays editable after Open Folder (TUI) |
+| QA7-302 | P3 | fixed | Q holds: View submenu scrolls at 24 rows (TUI) and 30 rows (GUI `q4_m1_view30`) |
+| QA7-303 | P3 | fixed | Q holds: 80×24 status right press → `Menu ▸` |
+| QA7-304 | P3 | fixed | Q holds: `[Create]` / `[Rename]` / `[Search]` rows by mouse (TUI tree, input_picks_mouse) |
+| QA7-305 | P3 | fixed | Q holds: Close Tab `[Save]` → `Saved … (8 lines)`, tab closed (TUI) |
+| QA7-306 | P3 | fixed | Q holds in the TUI (`untitled.lean` bare); GUI not re-run |
+| QA7-307 | P3 | fixed | Q holds: `The panel needs at least 13 rows (now 12)` at 40×12 (`q4_m1_40x12`) |
+| QA7-308 | P3 | fixed | Q holds: TOML tab → `… open a writable .lean tab first` (TUI, supervised) |
+| QA7-309 | P3 | fixed | Q holds: `No code actions (engine off)` |
+| QA7-310 | P3 | not reproduced | Q: prompt starts at the root `/tmp/q/proj/Proj/` (TUI) |
+| QA7-311 | P3 | fixed | Q holds: cap tripped at 11534 MB RSS in the soak; G2 has its own scrollbar (`q4_m1_split_long`) |
+| QA7-401 | P3 | open | new in Q: ≡ menu picks not recorded in the palette MRU |
+| QA7-402 | P3 | open | new in Q: Blueprint Summary page glues label/value spans |
+| QA7-403 | P2 | open | new in Q: GUI draws U+1D00–1DBF modifier letters (`ᵏ ᵢ ᵀ ᵒᵈ ᵐᵒᵖ`) as `?` |
+| QA7-404 | P3 | open | new in Q: Open Folder prompt ignores a typed relative path |
+| QA7-405 | P3 | open | new in Q: Lean → Markdown → Lean tab switch replaces the supervised worker |
+| QA7-406 | P2 | open | new in Q: split placeholder is checked as `<cwd>/untitled-1.lean` → `lake setup-file` in the app's cwd |
+| QA7-407 | P3 | open | new in Q: Rename Symbol on a keyword offers to rename `theorem` |
+| QA6-102 | P2 | open | macOS Documents privacy prompt: not retested (rule: never a Documents path) |
+| QA6-120 | P3 | open | Ctrl-Cmd-F opens the find bar: deferred (real keys) |
+| QA6-209 | P3 | not reproduced | not re-run |
+| QA6-512 | P3 | not reproduced | not re-run |
+| QA6-514 | P3 | deferred | per-tab worker by design; QA7-405 is the non-Lean-tab case of it |
+
 ## Round 4: QA pass 1 (QA7-1)
 
 Found by QA-1 (`docs/qa/round5/PASS-1.md`) on `37ed060`, `/Applications/IDEIL.app` installed from it. `D` =
@@ -367,3 +423,20 @@ Build `cf8a404` (F-2 landed), 2026-11-09; `docs/qa/round5/PASS-3.md`; evidence `
 | QA7-309 | P3 | fixed (F-3 on fbdaaa2: `quickFixCmd` answers at once — `No code actions (engine off)` on `engine: …`, `No code actions (no engine for this tab)` for a tab without one; `F3Round4` part 5). `Lean ▸ Quick Fix…` with the engine off never resolves | GUI, `IDEIL_ENGINE=off`, `menu Lean Quick Fix…` | `No fixes` / `engine off` message | `Looking for code actions…` stays in the message line | `q3_ma_quick_fix` |
 | QA7-310 | P3 | not reproduced (F-3 on fbdaaa2: the prompt starts at the root for a folder and a file argument through the menu and the palette (pty harness, cwd = this repo); the cwd is only reached with **no root** and a non-text active tab (the F-1 rule) — or the Close Tab placeholder, now untitled for `pickStartDir`; pinned by `F3Round4` part 1 and `test_f3r4.test_qa7_301…`; analysis in `docs/decisions/WP4-F3-fixes.md`). TUI `Open Folder…` prompt starts at the process cwd, not the workspace | `cd ~/Github/IDEIL; ideil /tmp/rok4`; `≡ ▸ File ▸ Open Folder…` | `> /tmp/rok4/` (the workspace, as the GUI's prompt on a folder) | `> /Users/eric/Github/IDEIL/` | rok4 session dump (QA7-103 step in PASS-3 §8) |
 | QA7-311 | P3 | fixed (F-3 on fbdaaa2: `Supervised.evalScratch` samples the worker's RSS every 500 ms (`IDEIL_SCRATCH_RSS_POLL_MS`) while the answer is pending and replaces it when it grew by more than `IDEIL_SCRATCH_RSS_MB` (8192; `off` disables) over its RSS at the start: `✗ scratch evaluation stopped: the worker exceeded N MB of growth (RSS M MB) and was restarted`; real check on the preflight project with a 2048 MB cap: tripped at 3.5 GB RSS 0.8 s after `[Run]` (idle 815 MB), new worker 813 MB, `#eval 1+1` → `✓ 2`; `scratchRssCapTests` (64 MB cap). Follow-up: the split's other group has its own scrollbar track (`ScrollPane.editor2`; `F3Round4` part 6)). Runaway `#eval` still allocates 44 GB inside the 10 s window before the F-2 restart; follow-up: a long file moved into the split's other group has no scrollbar | preflight project, `Lean ▸ Scratchpad`, `#eval (List.range 100000000000).length`, `[Run]`; `H proc` every 2 s. Split: `resize 300 80`, scroll.lean dragged into G2 | a memory cap (or a smaller timeout once RSS runs away) so a 16 GB machine does not swap; a thumb in G2 | worker RSS 11.4 / 22.4 / 33.5 / 44.4 GB at 2 / 4 / 6 / 8 s, restarted at 10 s (QA7-202 fixed as specified); no thumb in G2 (M2 deviation 5) | `p13_runaway`, `q3_sb_300x80_split_moved` |
+
+## Round 4: final QA round (Q)
+
+Build `4ab3900` (F-3 landed), 2026-11-09; `docs/qa/round5/FINDINGS.md`; evidence `docs/qa/round5/shots/q4_*.png`
+(git-ignored; `q4_smoke_*` = the 21 `tests/gui/*_mouse.txt` scripts' shots from `scripts/gui-smoke.sh`). Scripted-GUI
+mode (`docs/decisions/WP4-Q-mode.md`): `G` = a `scripts/gui-drive.sh` script step on the real `ideil-gui`, `H` =
+`node tests/harness/cli.mjs`, `click c r` = SGR press + release at 0-based cell (c, r).
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA7-401 | P3 | open. Commands picked from the `≡` menu tree are not recorded in the palette's recently used list (the macOS menu bar's are) | GUI 140×40 chrome on, `long.lean` + `ok.lean`: `G menu View Split Editor Right`, `G menu View Move Tab to Other Group`, `G menu View Join Editors`, then `G mouse press 6 0` (`≡`), `7 3` (View), `25 3` (Toggle Sidebar: the sidebar hides), `G menu View Command Palette…`. TUI 120×40: `≡ ▸ View ▸ Split Editor Right`, `≡ ▸ View ▸ Change Language Mode…`, then F1 | the `≡` tree is the TUI's (and the bar's) menu bar: its picks count as menu commands (`Update.menuCommand` records) | GUI palette: `Join Editors / Move Tab to Other Group / Split Editor Right … recently used`, no `Toggle Sidebar`; TUI: only the palette-run `Toggle Sidebar` is listed. Cause: `RunMenu.runMenuAction` `.command c => run c s` bypasses `recordThen` | `q4_m1_eq_view`, `q4_m1_mru`; TUI T17 |
+| QA7-402 | P3 | open. Blueprint Summary reader page glues label, value and status spans (`Total entries58completed: 58; …`) | TUI on `/tmp/rok4` (site built), status `blueprint` → TOC → `▸ Blueprint Summary` | `Total entries  58  completed: 58; deps incomplete: 0; …` (the inline `<span class="bp_summary_label/value/status">` separated, as F-2 did for QA7-208's `ViewFull`) | `Total entries58completed: 58; deps incomplete: 0; sorries: 0; no proof: 0`, `Ready now0Entries with an actionable…`, `Fully closed58Local code…`, `Actionable priorities0Entries ready now…` | TUI T25 dump; HTML `…bp_summary_label">Total entries</span><span class="bp_summary_value">58</span>…` |
+| QA7-403 | P2 | open. The GUI draws the U+1D00–1DBF modifier letters as `?`: `ᵏ ᵢ ᵀ ᵒᵈ ᵐᵒᵖ` in the editor and in the blueprint reader (`2ᵏ⁺¹` → `2?⁺¹`) | `G` on a file with `-- αᵒᵈ xᵢ Aᵀ 2ᵏ⁺¹ dₖ fᵐᵒᵖ`; and `/tmp/rok4` reader → Chapter 2 (Definition 2.5, Lemma 2.7, Definition 2.8) | the glyphs (the TUI shows them; Mathlib writes `αᵒᵈ`, `Mᵐᵒᵖ`, `xᵢ`, `Aᵀ` everywhere) | `α?? x? A? 2?⁺¹ dₖ f???`; reader `ρ = ∑_(k ≥ 0) (dₖ)/(2?⁺¹)`, `2⁻⁽?⁺¹⁾`, `2ⁿ⁻¹⁻?`. `c/ideil_gui_font.c` ranges cover 0x2070–0x209f and the math alphanumerics but not 0x1d00–0x1dbf | `q4_glyph`, `q4_r3_ch2`, `q4_r5_wheel` |
+| QA7-404 | P3 | open. The Open Folder… prompt ignores a typed relative path: Enter opens the listed folder instead | GUI on `/tmp/q/sA`: `G menu File Open Folder…`, `type ../sB/`, `key Enter`; TUI on `Proj/Basic.lean`: `≡ ▸ File ▸ Open Folder…`, type `../docs/`, Enter | the typed path resolved against the listed folder (`/tmp/q/sB`), or `No such folder: …` as for a typed absolute path (QA7-103) | `Workspace: sA` / `Workspace: Proj` (the `[Open this folder]` row was still selected; the rows list only `..`); a typed absolute `/tmp/q/sB/` works | `q4_s4_prompt` (earlier run), TUI dump |
+| QA7-405 | P3 | open. Switching from a Lean tab to a Markdown (non-Lean) tab and back replaces the supervised worker, so the file is re-elaborated with its imports | TUI 120×40 in `/tmp/ideil-preflight-mathlib`: `ideil QaDocs.lean QaSoak.md`, wait `supervised ✓`, `pgrep -P <app>`; Ctrl-PgDn (the `.md` tab), Ctrl-PgUp | the worker kept (the active Lean document did not change; QA7-116 only stops it when no tab needs it) | pid 55592 kept while on the `.md` tab, replaced by 55649 on returning; the soak's Markdown visit every 4 min replaced the worker each time (pids 47714 → 50375 → 52362 → … at 270 / 511 / 751 / 991 s). The non-Lean-tab case of QA6-514 | soak table (FINDINGS §3), TUI pgrep output |
+| QA7-406 | P2 | open. The split editor's untitled placeholder is checked as `<cwd>/untitled-1.lean`: the supervised engine runs `lake setup-file` in the app's working directory | `bash scripts/gui-smoke.sh` (split_mouse: `View ▸ Split Editor Right` on `tests/fixtures/split/*.lean`, cwd = this repo); or any GUI launched from a directory that holds a Lake project | the placeholder has no path (QA7-207/301 made it untitled for the tree, crumbs and workspace rule) and gets no project lookup | message `project: lake setup-file failed (1): Some required targets logged failures:; – setup-file /Users/eric/Github/IDEIL/untitled-1.lean; Failed to build module dependencies.` (Lake tried to build the IDEIL repo's modules for it); status `supervised ○` for the placeholder | `q4_smoke_split_mouse_side.png`, `…_focus_left.png`, `…_border.png` |
+| QA7-407 | P3 | open. `Lean ▸ Rename Symbol` with the cursor on a keyword offers to rename the keyword | `tests/gui/input_picks_mouse.txt` (gui-smoke): ok.lean at Ln 1, Col 1 (`theorem`), `Lean ▸ Rename Symbol`, `[Rename]` | `No symbol at the cursor` (as the context menu hides symbol items on keywords since QA6-115) | the prompt `> theorem` `Rename in this file to`, then `Cannot rename: defined in another file`; the script's `[Rename]` row works, but its picture is a keyword rename | `q4_smoke_input_picks_rename.png`, `…_renamed.png` |
