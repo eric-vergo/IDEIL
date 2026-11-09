@@ -222,7 +222,13 @@ unreadable file).
   anything outside the workspace opens a read-only tab with no engine.
 - **Glyphs.** SF Mono first, then Apple Symbols and Arial Unicode for missing glyphs; code
   points no loaded font has are loaded on demand from SFNS, Arial Unicode, AppleGothic and STIX
-  Two Math (F-A, F-3: math alphanumerics such as `𝔽`, `𝓝` now draw).
+  Two Math (F-A, F-3: math alphanumerics such as `𝔽`, `𝓝` now draw), then Courier New (final fix
+  round, QA7-403: the U+1D00–1DBF modifier letters `ᵏ ᵢ ᵀ ᵒᵈ ᵐᵒᵖ`, which none of the others has).
+- **Untitled tabs** (File > New File, the split's placeholder, the Close Tab placeholder) get no
+  engine until Save As names them (final fix round, QA7-406: status `engine: - (untitled)`); before,
+  they were checked as `<cwd>/untitled-N.lean`, which ran `lake setup-file` in the app's working
+  directory. Switching from a Lean tab to a non-Lean one and back keeps the engine's document and
+  the supervised worker (QA7-405).
 
 ## Web window (round 4 B3)
 
