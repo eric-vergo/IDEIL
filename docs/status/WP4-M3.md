@@ -158,6 +158,8 @@ menu, the panel menu), `docs/decisions/WP4-M3-command-bar-default.md` (the produ
   `Alt-Up` …) are display-only as before (decision U3-1).
 - A long submenu on a short window: View (30 rows TUI / 36 GUI) is clipped below 40 rows (moved to
   row 0, the tail dropped); a scrolling menu or a split View menu if QA-3 finds it in the way.
+  **F-3 (QA7-302):** menus taller than their box scroll (`▲` / `▼` rows, wheel, keys). **F-3
+  (QA7-303):** below 100 columns the status bar's panel menu gains `Menu ▸` opening the `≡` tree.
 - The GUI pointer resting on a parent row switches the submenu (as the stub shows); check the feel
   with a real pointer (a diagonal move from a parent row to its submenu crosses the rows below it).
 - `View ▸ Scrollbars` is a session toggle (not in the UI config), as the other chrome parts.

@@ -70,6 +70,8 @@
 3. **`DialogAction.save` added** (the close dialog's `[Save]`): it switches to the tab and emits
    `Cmd.save`; the tab stays open (clean) because the save is asynchronous in the shell. VS Code closes
    after saving; a `saveAndClose` command would need a shell round trip and is left for a fix pass.
+   **Superseded by F-3 (QA7-305, `docs/decisions/WP4-F3-fixes.md`):** the tab carries
+   `closeAfterSave` and the shell's save answer closes it (`State.closeAfterSaved`).
 4. **Discard on the quit dialog keeps the mode** (`overlay := none` only, `Cmd.quit` emitted), so the
    F1Fixes check "Ctrl-Q again quits (mode stays confirmQuit)" holds unchanged.
 5. **`DialogAction.deletePath` is an arm only**: it closes the dialog with the message `Delete <p>: not

@@ -80,6 +80,8 @@ Scratchpad, Key Reference.
    top level's rows, box and selected row; `MenuAction.submenu name` names a tree menu. `View`
    (30 rows in the terminal, 36 in the GUI) needs a 40-row window to show whole; at fewer rows the
    submenu is moved up to row 0 and clipped (120×12: 12 rows). A scrolling menu is left for QA-3.
+   **F-3 (QA7-302):** the box keeps every item and scrolls (`ContextMenu.scroll`,
+   `docs/decisions/WP4-F3-fixes.md`).
 6. **`≡` toggles.** A press on `≡` while its menu is open closes it (and is swallowed), rather than
    closing and reopening it as a press outside the box would.
 7. **The panel menu shows, never hides.** `panelTab t` on a tab that is already shown focuses the

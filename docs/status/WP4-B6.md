@@ -108,6 +108,12 @@ history across a relaunch (without the `off`).
   timeout row (or no answer comes), `Supervised.evalScratch` replaces the worker at once and the row
   reads `… (a runaway #eval?); the worker was restarted`; the next command runs in the new worker.
   The embedded engine keeps the behaviour above (`docs/decisions/WP4-F2-fixes.md`).
+  **F-3 (QA7-311):** the supervised engine also caps the memory a scratch evaluation may take: the
+  worker's RSS is sampled every 500 ms while the answer is pending and the worker is replaced once it
+  grew by more than `IDEIL_SCRATCH_RSS_MB` (8192 MB; `off` disables) over its RSS at the start
+  (`✗ scratch evaluation stopped: the worker exceeded N MB of growth (RSS M MB) and was restarted`);
+  QA-3 had measured 44 GB inside the 10 s window. The scratchpad's refusal on a non-Lean tab now reads
+  `… open a writable .lean tab first` instead of "engine off" (QA7-308). `docs/decisions/WP4-F3-fixes.md`.
 
 ## Open items for QA-2
 

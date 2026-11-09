@@ -107,5 +107,5 @@ reference with `[×]`, the hover box `hp : p / Go to Definition`, and the cursor
 
 - Real GUI input (trackpad horizontal scroll → `GetMouseWheelMoveV().x` sign and Shift-wheel on macOS),
   dialog buttons and the hover link with a real mouse; `mac-menu-check.sh` (Automation permission).
-- `[Save]` on the close dialog saves but leaves the tab open (decision 3).
+- `[Save]` on the close dialog saves but leaves the tab open (decision 3). **F-3 (QA7-305):** it now closes the tab once the save completed (`docs/decisions/WP4-F3-fixes.md`).
 - The completion popup by mouse in the real app (click a row while typing).

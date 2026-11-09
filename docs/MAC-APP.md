@@ -275,6 +275,11 @@ were none, so the default stays ad hoc. Keeping projects outside the protected f
   (`IDEIL_SCRATCH_HISTORY=<path>|off`). A scratch `#eval` that does not finish in two goal timeouts (10 s) is
   reported as `✗ … the worker was restarted`: the supervised worker that ran it is replaced at once
   (F-2, QA7-202); with `IDEIL_ENGINE=embedded` the row says `Ctrl-R restarts the engine` instead.
+  F-3 (QA7-311): while a scratch evaluation is pending the supervised engine samples the worker's RSS
+  every 500 ms (`IDEIL_SCRATCH_RSS_POLL_MS`) and replaces it as soon as it has grown by more than
+  `IDEIL_SCRATCH_RSS_MB` (default 8192; `off` disables) over its RSS at the start, with the row
+  `✗ scratch evaluation stopped: the worker exceeded N MB of growth (RSS M MB) and was restarted`,
+  so a runaway `#eval` no longer swaps the machine inside the time budget.
 - The test executables and the pty harness switch all of these off, so tests never write under
   `~/.config` (F, QA6-506; `scripts/home-leak-check.sh`).
 

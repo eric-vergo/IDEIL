@@ -23,6 +23,10 @@ plan, each with its reason.
    **Superseded for the supervised engine by F-2 (QA7-202, `docs/decisions/WP4-F2-fixes.md`):** the
    worker that ran a timed-out evaluation is replaced at once (`respawn`), the row says so
    (`scratchTimeoutRestartedMsg`), and a "no answer" also restarts it. Embedded: unchanged.
+   **F-3 (QA7-311, `docs/decisions/WP4-F3-fixes.md`):** a memory cap too — the worker's RSS is
+   sampled every 500 ms during a scratch evaluation and the worker is replaced when it grew by
+   more than `IDEIL_SCRATCH_RSS_MB` (8192; `off`) over its RSS at the start
+   (`scratchRssRestartedMsg`).
 3. **The answer is matched by the scratchpad's pending id, not `navReq?`.** `RunNav.handleAnswer`'s
    other arms drop an answer whose id is not the latest request's; the scratchpad keeps
    `ScratchState.pending? = (id, cmd)` and `ScratchState.answer` matches that, so a mouse-rest hover

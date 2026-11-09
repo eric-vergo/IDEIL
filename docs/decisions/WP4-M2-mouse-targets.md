@@ -80,7 +80,8 @@
 5. **Scrollbars: GUI only, the focused group only, no Scratchpad thumb.** The terminal draws no
    track (the thumb is a `Deco`; the wheel and keys scroll there); the split editor's other group
    keeps its text's last column (its own thumb would need the inactive state's geometry: M3 / a fix
-   pass); the Scratchpad's rows scroll from the bottom and B6 owns them. The editor's thumb covers
+   pass — **done by F-3**, QA7-311 follow-up: `ScrollPane.editor2` on `text2`, scrolled in place);
+   the Scratchpad's rows scroll from the bottom and B6 owns them. The editor's thumb covers
    the last text column (the `»` clip marker's cell) as an overlay, like VS Code's.
 6. **The editor's scrollbar does not overscroll**: `total = lineCount` (the thumb reaches the
    bottom when the last line is the last shown), while the wheel still scrolls until the last line is
