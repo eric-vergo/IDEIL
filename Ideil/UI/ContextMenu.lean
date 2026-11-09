@@ -40,6 +40,18 @@ inductive MenuAction where
   | previewTab (i : Nat) (side : Bool)
   /-- Round 4 C4: tab `i` to the other editor group (`Open to the Side`, `Move to Other Group`). -/
   | openToSide (i : Nat) | moveTabToOther (i : Nat)
+  -- M2 begin
+  /-- Round 4 M2: switch to tab `i`, then run `c` (the tab menu's Revert / Diff with HEAD / Compare
+  With…; the status bar's file menu uses the active tab). -/
+  | tabThen (i : Nat) (c : Command)
+  /-- Round 4 M2: the tree's New File… / New Folder… in directory `dir` (a name prompt). -/
+  | treeNew (dir : System.FilePath) (isDir : Bool)
+  /-- Round 4 M2: the tree's Rename… (a name prompt) and Delete… (a dialog) of `p`. -/
+  | treeRename (p : System.FilePath) | treeDelete (p : System.FilePath)
+  /-- Round 4 M2: the gutter's git bar menu on 0-based buffer `line`: the hunk's summary, revert
+  it (the HEAD text is fetched first). -/
+  | hunkShow (line : Nat) | hunkRevert (line : Nat)
+  -- M2 end
 deriving Repr, BEq, Inhabited
 
 structure MenuItem where
@@ -87,19 +99,33 @@ def forText (hasSel identUnder isGui writable : Bool) (quickFix : Bool := false)
   if markdown then out := out ++ #[cmdItem isGui .mdPreview "Open Preview", cmdItem isGui .mdPreviewSide "Open Preview to the Side"]
   return out.push (c .selectAll)
 
-/-- A file tree row. -/
+/-- Round 4 M2: the tree's New File… / New Folder… / Rename… / Delete… rows for `p` (`dir`: the
+directory a new entry goes into: `p` itself for a directory row, its parent for a file). -/
+def treeOps (p : System.FilePath) (isDir : Bool) : Array MenuItem :=
+  let dir := if isDir then p else p.parent.getD p
+  #[{ title := "New File…", action := .treeNew dir false },
+    { title := "New Folder…", action := .treeNew dir true },
+    { title := "Rename…", action := .treeRename p },
+    { title := "Delete…", action := .treeDelete p }]
+
+/-- A file tree row (round 4 M2: with New File… / New Folder… / Rename… / Delete…). -/
 def forTree (p : System.FilePath) (isDir : Bool) (isGui : Bool := false) : Array MenuItem :=
   #[{ title := if isDir then "Open / Close Folder" else "Open", action := .openPath p }] ++
   (if isDir then #[{ title := "Open as Workspace", action := .openFolder p }] else #[]) ++  -- WP4-W1
+  treeOps p isDir ++
   #[{ title := "Reveal in Sidebar", action := .revealPath p },
     { title := "Copy Path", action := .copyPath p },
     cmdItem isGui .refreshTree "Refresh"]
 
-/-- The sidebar below its last row. -/
-def forTreeEmpty (isGui : Bool := false) : Array MenuItem := #[cmdItem isGui .refreshTree "Refresh"]
+/-- The sidebar below its last row (round 4 M2: New File… / New Folder… in `root` when there is one). -/
+def forTreeEmpty (isGui : Bool := false) (root : System.FilePath := "") : Array MenuItem :=
+  (if root.toString.isEmpty then #[] else
+    #[{ title := "New File…", action := .treeNew root false }, { title := "New Folder…", action := .treeNew root true }]) ++
+  #[cmdItem isGui .refreshTree "Refresh"]
 
 /-- Tab `i` (`active`: it is the active tab, so the Ctrl-W / Ctrl-S keys apply to it). -/
-def forTab (i : Nat) (active : Bool) (isGui : Bool := false) (writable : Bool := true) (markdown : Bool := false) : Array MenuItem :=
+def forTab (i : Nat) (active : Bool) (isGui : Bool := false) (writable : Bool := true) (markdown : Bool := false)
+    (path : Option System.FilePath := none) : Array MenuItem :=
   #[{ title := "Close", keys := if active then keyOf isGui .closeTab else "", action := .closeTab i },
     { title := "Close Others", action := .closeOthers i }] ++
   -- F-1 (QA6-113): no Save on a read-only tab
@@ -111,7 +137,14 @@ def forTab (i : Nat) (active : Bool) (isGui : Bool := false) (writable : Bool :=
    else #[]) ++
   -- round 4 C4: the split editor
   #[{ title := "Open to the Side", action := .openToSide i },
-    { title := "Move to Other Group", action := .moveTabToOther i }]
+    { title := "Move to Other Group", action := .moveTabToOther i }] ++
+  -- round 4 M2: the file commands (a tab without a file on disk: `path = none`)
+  (match path with
+   | some p => #[{ title := "Copy Path", action := .copyPath p }, { title := "Reveal in Sidebar", action := .revealPath p }]
+   | none => #[]) ++
+  (if writable then #[{ title := "Revert", action := .tabThen i .revertFile }] else #[]) ++
+  #[{ title := "Diff with HEAD", action := .tabThen i .gitDiffHead },
+    { title := "Compare With…", action := .tabThen i .compareWith }]
 
 /-- A panel row `i` (`none`: the header, the Build tab or below the last row). -/
 def forPanel (i : Option Nat) : Array MenuItem :=
@@ -143,6 +176,38 @@ def forPalette (forget? : Option (String × String) := none) : Array MenuItem :=
    | some (t, k) => #[{ title := s!"Forget \"{t}\"", action := .forgetMru k }]
    | none => #[]) ++
   #[{ title := "Close", keys := "Esc", action := .dismiss }]
+
+-- M2 begin: the status bar's, the gutter's and the breadcrumbs' menus
+
+/-- Round 4 M2: the status bar's file name: Reveal in Sidebar / Copy Path / Revert (the active tab). -/
+def forStatusFile (i : Nat) (p : System.FilePath) (isGui writable : Bool) : Array MenuItem :=
+  #[{ title := "Reveal in Sidebar", keys := keyOf isGui .revealInSidebar, action := .revealPath p },
+    { title := "Copy Path", keys := keyOf isGui .copyPath, action := .copyPath p }] ++
+  (if writable then #[{ title := "Revert", action := .tabThen i .revertFile }] else #[])
+
+/-- Round 4 M2: the status bar's `⑂ branch`: Commit… / Stash / Diff with HEAD / Refresh. -/
+def forStatusBranch (isGui : Bool := false) : Array MenuItem :=
+  #[cmdItem isGui .gitCommit "Commit…", cmdItem isGui .gitStash "Stash",
+    cmdItem isGui .gitDiffHead "Diff with HEAD", cmdItem isGui .gitRefresh "Refresh"]
+
+/-- Round 4 M2: the status bar's kernel / check items: the labels in full, Restart Engine, Build. -/
+def forStatusKernel (kernel check : String) (isGui : Bool := false) : Array MenuItem :=
+  #[{ title := kernel, action := .dismiss }, { title := check, action := .dismiss },
+    cmdItem isGui .restartEngine "Restart Engine", cmdItem isGui .build "Build Project"]
+
+/-- Round 4 M2: the gutter's git bar on 0-based `line`: Show diff / Revert hunk / Diff with HEAD. -/
+def forGitHunk (line : Nat) (isGui : Bool := false) : Array MenuItem :=
+  #[{ title := "Show diff", action := .hunkShow line }, { title := "Revert hunk", action := .hunkRevert line },
+    cmdItem isGui .gitDiffHead "Diff with HEAD"]
+
+/-- Round 4 M2: the breadcrumbs' file segment: Reveal in Sidebar / Copy Path, then the files next to
+it in its directory (`siblings`, the file itself left out; at most 12). -/
+def forCrumbFile (p : System.FilePath) (siblings : Array System.FilePath) (isGui : Bool := false) : Array MenuItem :=
+  #[{ title := "Reveal in Sidebar", keys := keyOf isGui .revealInSidebar, action := .revealPath p },
+    { title := "Copy Path", keys := keyOf isGui .copyPath, action := .copyPath p }] ++
+  ((siblings.filter (· != p)).extract 0 12).map fun q => { title := q.fileName.getD q.toString, action := .openPath q }
+
+-- M2 end
 
 /-- Width of the box: a blank, the longest title, two blanks, the longest key, a blank. -/
 def width (items : Array MenuItem) : Nat :=

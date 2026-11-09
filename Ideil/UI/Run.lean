@@ -25,6 +25,7 @@ import Ideil.UI.RunBlueprint
 import Ideil.UI.RunDocs  -- B4
 import Ideil.UI.RunScratch  -- B6
 import Ideil.UI.RunDialog  -- M1
+import Ideil.UI.RunMouse  -- M2
 
 /-!
 # `Command.run` (WP2-P1)
@@ -72,6 +73,7 @@ def handlers : List CommandHandler := [
   RunBlueprint.handle,  -- round 4 B1: Blueprint: Build / Build and Serve / Stop / Open…, Build: Cancel
   RunDocs.handle,  -- round 4 B4: Go: Open Documentation
   RunScratch.handle,  -- round 4 B6: Lean: Scratchpad, the panel's Run / Clear / History
+  RunTreeOps.handle, RunM2.handle,  -- round 4 M2: Explorer: New File… / New Folder… / Rename… / Delete…, Terminal: New Shell, Search: Run Last Search Again
   RunCore.handle]
 
 /-- Run command `c`. -/

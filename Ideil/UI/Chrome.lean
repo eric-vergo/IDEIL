@@ -161,6 +161,10 @@ def currentSymbol? (s : State) : Option Nat :=
 
 /-- The first symbol row shown: the current symbol stays visible. -/
 def outlineScroll (s : State) (body : Nat) : Nat :=
+  -- round 4 M2: the wheel's position wins while set (clamped)
+  match s.outlineScroll? with
+  | some k => let n := s.cur.symbols.size; min k (n - min n body)
+  | none =>
   match currentSymbol? s with
   | some i => if i < body then 0 else i + 1 - body
   | none => 0

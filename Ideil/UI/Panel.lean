@@ -201,6 +201,41 @@ def buttonCells (t : PanelTab) (running : Bool := false) : String × Array (Nat 
 def buttonAt (t : PanelTab) (running : Bool) (col : Nat) : Option Command :=
   ((buttonCells t running).2.find? fun (a, w, _) => a ≤ col && col < a + w).map (·.2.2)
 
+-- M2 begin: the header's buttons
+
+/-- Round 4 M2: the header's buttons, drawn right-aligned before ` ⤢ ×` (`prefs.chrome.panelButtons`):
+`[+]` on the Terminal tab (a fresh shell), `[⟳]` on the Build tab (build again, not while running),
+the Search tab (the last search again) and the Audit tab (audit again). -/
+def headerButtons (t : PanelTab) (running : Bool := false) : Array PanelButton :=
+  match t with
+  | .terminal => #[{ label := "+", cmd := .newTerminal }]
+  | .build => if running then #[] else #[{ label := "⟳", cmd := .build }]
+  | .search => #[{ label := "⟳", cmd := .searchAgain }]
+  | .audit => #[{ label := "⟳", cmd := .comparatorAudit }]
+  | _ => #[]
+
+/-- Round 4 M2: the header buttons' text (` [+]`), ending 4 cells before the panel's right edge
+(the ` ⤢ ×` cells), and each button's `(first column, width, command)` relative to the panel's x. -/
+def headerButtonCells (t : PanelTab) (running : Bool) (panelW : Nat) : String × Array (Nat × Nat × Command) := Id.run do
+  let bs := headerButtons t running
+  if bs.isEmpty || panelW < 12 then return ("", #[])
+  let mut text := ""
+  let mut cells := #[]
+  let total := bs.foldl (fun n b => n + Ideil.Term.listWidth b.label.toList + 3) 0
+  let mut x := panelW - 4 - total
+  for b in bs do
+    let label := s!" [{b.label}]"
+    cells := cells.push (x + 1, Ideil.Term.listWidth label.toList - 1, b.cmd)
+    text := text ++ label
+    x := x + Ideil.Term.listWidth label.toList
+  return (text, cells)
+
+/-- Round 4 M2: the header button under column `col` (relative to the panel's x). -/
+def headerButtonAt (t : PanelTab) (running : Bool) (panelW col : Nat) : Option Command :=
+  ((headerButtonCells t running panelW).2.find? fun (a, w, _) => a ≤ col && col < a + w).map (·.2.2)
+
+-- M2 end
+
 /-- WP3-U5: the Search tab's body: `Searching…`, a placeholder, or the hit rows with the match
 in the find bar's match colour. -/
 def drawSearch (scr : Screen) (p : PanelState) (rc : Rect) (th : Theme) : Screen := Id.run do

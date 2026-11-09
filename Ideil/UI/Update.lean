@@ -356,6 +356,11 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     let s := if m.kind == .press then s.closeMenu else s
     -- P7: a press closes the popups; Ctrl-click goes to the definition; motion (GUI) rests
     let s := { s.navMouseClose m with centerJump := false }  -- F1b (QA5-08)
+    -- round 4 M2: scrollbars, the gutter's marks, the tab strip's wheel / middle press / ‹ ›, the
+    -- breadcrumbs' file menu, the panel header's buttons and Build rows, the outline's wheel
+    match s.m2Mouse Command.run m with
+    | some r => r
+    | none =>
     -- round 4 C4: the split editor (border, tab drag); a press / wheel in the other group focuses it and goes again (once)
     match s.splitMouse m (match fuel with | n + 1 => some fun s' => s'.updateCore (.mouse m) n | 0 => none) with
     | some r => r
@@ -401,6 +406,9 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.sessionSaved ok f) => s.sessionSavedMsg ok f  -- round 4 W2
   | .app (.webEvent k u) => s.webMsg k u  -- round 4 B3: the web window
   | .app m =>
+    match s.m2Msg m with  -- round 4 M2: a pending Revert hunk's HEAD text, the tree operations' answers
+    | some r => r
+    | none =>
     match s.searchMsg m with  -- WP3-U5: search / replace answers (stale ids dropped)
     | some r => r
     | none =>

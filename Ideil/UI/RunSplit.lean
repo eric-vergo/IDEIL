@@ -155,6 +155,18 @@ def openFileInOther (s : State) (p : System.FilePath) : State × Array Cmd :=
 
 /-! ## Mouse -/
 
+/-- Round 4 M2: move tab `i` to position `j` in the focused group (the active tab follows). -/
+def reorderTabRaw (s : State) (i j : Nat) : State :=
+  if i == j || i ≥ s.docs.size || j ≥ s.docs.size then s else
+  let d := s.docs[i]!
+  let rest := s.docs.extract 0 i ++ s.docs.extract (i + 1) s.docs.size
+  let docs := rest.extract 0 j ++ #[d] ++ rest.extract j rest.size
+  let active := if s.active == i then j
+    else if i < s.active && s.active ≤ j then s.active - 1
+    else if j ≤ s.active && s.active < i then s.active + 1
+    else s.active
+  { s with docs, active, tabFirst? := none, message := s!"Moved {d.tabName} to position {j + 1}" }
+
 /-- The cell is over the other group (or, without a split, the right half of the text area: a tab
 dropped there splits the editor). -/
 def overDropTarget (s : State) (col row : Nat) : Bool :=
@@ -216,8 +228,13 @@ def splitMouse (s : State) (m : Mouse) (again : Option (State → State × Array
       let over := s.overDropTarget m.col m.row
       let s := { s with drag := none, splitDropHover := false,
                         message := if s.message == dropMessage name then "" else s.message }
-      some (if over then s.moveTabToOther i else (s, #[]))
+      if over then some (s.moveTabToOther i) else
+      -- round 4 M2: released over another tab of its own strip: reordered there
+      match (if l.tabBar.contains m.col m.row then s.tabAt l.tabBar.x m.col else none) with
+      | some (j, _) => if j != i then some (s.reorderTabRaw i j, #[]) else some (s, #[])
+      | none => some (s, #[])
     | _ => none
+
 
 end State
 

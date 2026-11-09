@@ -120,6 +120,16 @@ inductive AppJob where
   /-- Round 4 B6: read the scratchpad history (answer: `AppMsg.scratchHistoryLoaded`). -/
   | loadScratchHistory
   -- B6 end
+  -- M2 begin (tree New / Rename / Delete; `Ideil/UI/RunTreeOps.lean`)
+  /-- Round 4 M2: create an empty file (fails when it exists; answer: `AppMsg.pathCreated`). -/
+  | createFile (path : System.FilePath)
+  /-- Round 4 M2: create a directory (answer: `AppMsg.pathCreated`). -/
+  | createDir (path : System.FilePath)
+  /-- Round 4 M2: rename / move `src` to `dst` (fails when `dst` exists; answer: `AppMsg.pathRenamed`). -/
+  | renamePath (src dst : System.FilePath)
+  /-- Round 4 M2: delete a file or a directory tree (answer: `AppMsg.pathDeleted`). -/
+  | deletePath (path : System.FilePath)
+  -- M2 end
 deriving Repr, BEq, Inhabited
 
 /-- Round 4 B1: what `Cmd.blueprint` asks the engine bridge to do. -/
@@ -179,6 +189,8 @@ inductive Drag where
   | select
   /-- Round 4 C4: the split editor's border; tab `i` of the focused group being dragged. -/
   | splitBorder | tab (i : Nat)
+  /-- Round 4 M2: a scrollbar thumb being dragged (`State.sbGrab?` holds the grab offset). -/
+  | scrollbar (p : Layout.ScrollPane)
 deriving Repr, BEq, Inhabited
 
 /-- File-tree sidebar (placeholder until P6 fills it). -/
@@ -532,6 +544,16 @@ structure WebState where
   testUrl : String := ""
 deriving Repr, BEq, Inhabited
 
+/-- Round 4 M2: a tree operation that asks for a name first (`Explorer: New File… / New Folder… /
+Rename…`): what it is and the directory (new) or the path (rename) it acts on. -/
+inductive TreeOpKind | newFile | newFolder | rename
+deriving Repr, BEq, Inhabited
+
+structure TreeOp where
+  kind : TreeOpKind
+  path : System.FilePath
+deriving Repr, BEq, Inhabited
+
 structure State where
   /-- Open documents. Invariant: nonempty (closing the last tab leaves an untitled one). -/
   docs : Array EditorDoc := #[{}]
@@ -715,6 +737,20 @@ structure State where
   /-- The cell of the last `Drag.select` motion (drag-select auto-scroll on the tick). -/
   dragAt? : Option (Nat × Nat) := none
   -- M1 end
+  -- M2 begin (scrollbars, gutter, status, tabs, panel, tree; `Ideil/UI/RunMouse.lean`, `RunTreeOps.lean`)
+  /-- The row offset inside the thumb where a scrollbar drag grabbed it. -/
+  sbGrab? : Option Nat := none
+  /-- The tab strip scrolled by the wheel / `‹ ›`: (first tab shown, the active tab when set);
+  ignored once the active tab changed. -/
+  tabFirst? : Option (Nat × Nat) := none
+  /-- The OUTLINE section scrolled by the wheel (first symbol row); `none`: follows the cursor. -/
+  outlineScroll? : Option Nat := none
+  /-- The tree operation whose name prompt is open (`treeOpAccept` reads it). -/
+  treeOp? : Option TreeOp := none
+  /-- A `Revert hunk` waiting for the file's HEAD text (`AppMsg.gitShown`): the file and the
+  0-based buffer line of the hunk. -/
+  revertHunk? : Option (System.FilePath × Nat) := none
+  -- M2 end
 deriving Inhabited
 
 namespace State
@@ -872,6 +908,10 @@ def tabBarItems (s : State) (w : Nat) : Bool × Bool × Array (Nat × Nat × Str
     while first < act &&
         (if first > 0 then 1 else 0) + sumW first (act + 1) + (if act + 1 < n then 1 else 0) > w do
       first := first + 1
+    -- round 4 M2: the wheel / `‹ ›` scrolled the strip (while the active tab is the one it was
+    -- scrolled for; the active tab may then be out of view)
+    if let some (f, a) := s.tabFirst? then
+      if a == s.active then first := min f (n - 1)
   let left := first > 0
   let mut x := if left then 1 else 0
   let mut out : Array (Nat × Nat × String) := #[]

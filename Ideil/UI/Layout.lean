@@ -62,12 +62,15 @@ structure ChromePrefs where
   outlineSection : Bool := false
   infoButtons : Bool := false
   panelButtons : Bool := false
+  /-- Round 4 M2: the GUI scrollbars (a 1-cell track at the right edge of the editor, the tree,
+  the infoview and the panel; `Ideil/UI/Scrollbar.lean`). The terminal draws none. -/
+  scrollbars : Bool := false
 deriving Repr, BEq, Inhabited
 
 /-- WP3-U8: every part on (or off). -/
 def ChromePrefs.all (b : Bool) : ChromePrefs :=
   { breadcrumbs := b, tabClose := b, indentGuides := b, statusItems := b, outlineSection := b,
-    infoButtons := b, panelButtons := b }
+    infoButtons := b, panelButtons := b, scrollbars := b }
 
 structure LayoutPrefs where
   sidebar : Bool := false
@@ -367,6 +370,26 @@ def barHit? (l : Layout) (col row : Nat) : Option BarHit :=
   else if cp ≤ col + 1 && col ≤ cp then some .panel
   else if ci ≤ col + 1 then some .infoview
   else none
+
+/-! Round 4 M2: the scrollbar tracks (`Ideil/UI/Scrollbar.lean` does the thumb geometry). -/
+
+/-- The panes that have a scrollbar (the terminal shares the panel's track). -/
+inductive ScrollPane | editor | tree | infoview | panel
+deriving Repr, BEq, Inhabited
+
+/-- The 1-cell tracks at the right edge of the editor's text, the tree (the column left of the
+sidebar's border), the infoview's body and the panel's body; the empty panes are left out.
+`State.scrollTracks` trims the tree's track above the OUTLINE section and the panel's under its
+button row. -/
+def scrollbars (l : Layout) : Array (ScrollPane × Rect) := Id.run do
+  let mut out := #[]
+  if !l.text.isEmpty && l.text.w ≥ 2 then out := out.push (ScrollPane.editor, (⟨l.text.x + l.text.w - 1, l.text.y, 1, l.text.h⟩ : Rect))
+  if !l.sidebar.isEmpty && l.sidebar.w ≥ 3 then out := out.push (.tree, ⟨l.sidebar.x + l.sidebar.w - 2, l.sidebar.y, 1, l.sidebar.h⟩)
+  if !l.infoview.isEmpty && l.infoview.w ≥ 3 && l.infoview.h ≥ 2 then
+    out := out.push (.infoview, ⟨l.infoview.x + l.infoview.w - 1, l.infoview.y + 1, 1, l.infoview.h - 1⟩)
+  if !l.panel.isEmpty && l.panel.w ≥ 2 && l.panel.h ≥ 2 then
+    out := out.push (.panel, ⟨l.panel.x + l.panel.w - 1, l.panel.y + 1, 1, l.panel.h - 1⟩)
+  return out
 
 end Layout
 

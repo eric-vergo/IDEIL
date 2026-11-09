@@ -616,6 +616,36 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     -- the reducer already put `root` first in `recentProjects`; this writes the list
     let ok ← try Ideil.Project.Tree.writeProjects sh.st.recentProjects; pure true catch _ => pure false
     sh := pushEvent sh (.app (.projectRecorded ok))
+  -- round 4 M2: the Explorer's file operations (`RunTreeOps`), through `Ideil.Rt.IO`, as tasks
+  | .io (.createFile p) =>
+    let t ← IO.asTask do
+      let r ← try
+          if ← Ideil.Rt.IO.fileExists p then pure (false, "it exists already")
+          else do Ideil.Rt.IO.writeFile p ""; pure (true, "")
+        catch e => pure (false, toString e)
+      return Event.app (.pathCreated p false r.1 r.2)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .io (.createDir p) =>
+    let t ← IO.asTask do
+      let r ← try
+          if ← Ideil.Rt.IO.fileExists p then pure (false, "it exists already")
+          else do Ideil.Rt.IO.mkdir p; pure (true, "")
+        catch e => pure (false, toString e)
+      return Event.app (.pathCreated p true r.1 r.2)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .io (.renamePath src dst) =>
+    let t ← IO.asTask do
+      let r ← try
+          if ← Ideil.Rt.IO.fileExists dst then pure (false, s!"{dst.fileName.getD dst.toString} exists already")
+          else do Ideil.Rt.IO.rename src dst; pure (true, "")
+        catch e => pure (false, toString e)
+      return Event.app (.pathRenamed src dst r.1 r.2)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .io (.deletePath p) =>
+    let t ← IO.asTask do
+      let r ← try Ideil.Rt.IO.removeAll p; pure (true, "") catch e => pure (false, toString e)
+      return Event.app (.pathDeleted p r.1 r.2)
+    sh := { sh with jobs := sh.jobs.push t }
   | .io (.saveRecent files) => Ideil.Project.Tree.writeRecent files
   | .io (.saveProjects dirs) => Ideil.Project.Tree.writeProjects dirs
   -- the other jobs' handlers arrive with the features that need them (rename)

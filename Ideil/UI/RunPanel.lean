@@ -470,9 +470,8 @@ def p4Mouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
         let k := sc + (m.row - l.panel.y - 1)
         if k ≥ n then some ({ s with focus := .panel }, #[]) else
         let s := { s with panel := s.panel.select k n body, focus := .panel }
-        -- WP3-U5: on the Search tab one click jumps
-        if m.clicks ≥ 2 || s.panel.tab == .search then some (let (s', c) := s.panelListEnter; ({ s' with focus := .editor }, c))
-        else some (s, #[])
+        -- WP3-U5: on the Search tab one click jumps; round 4 M2: on every list tab
+        some (let (s', c) := s.panelListEnter; ({ s' with focus := .editor }, c))
       | _ => none
   | _ => none
 

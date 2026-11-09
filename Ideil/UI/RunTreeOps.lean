@@ -1,0 +1,199 @@
+import Ideil.UI.RunTree
+
+/-!
+# Explorer: New File… / New Folder… / Rename… / Delete… (round 4 M2)
+
+The tree's context menu rows (`ContextMenu.treeOps`) and the commands `Explorer: New File…` /
+`New Folder…` / `Rename…` / `Delete…` (on the selected tree row, else the active file). The name
+comes from a quick-pick input prompt with a clickable accept row (`[Create]` / `[Rename]`, as the
+path prompt's rows and B3's URL prompt), whose Enter is the hidden command `treeOpAccept`
+(`State.treeOp?` remembers what it is for). Delete asks with M1's dialog `[Delete] [Cancel]`
+(`DialogAction.deletePath`, wired in `RunDialog.dialogRun`).
+
+The file system work is the shell's (`AppJob.createFile` / `createDir` / `renamePath` /
+`deletePath`, `Ideil/UI/App.lean`, through `Ideil.Rt.IO`); the answers (`AppMsg.pathCreated` /
+`pathRenamed` / `pathDeleted`, `treeMsg`) list the directory again, reveal the new entry, open a
+created file, re-point the tabs of a renamed file (or of files under a renamed folder) and close
+the tabs of a deleted one.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core
+
+namespace State
+
+/-- What the Explorer commands act on: the selected tree row (when the tree has rows), else the
+active file; `none` for an untitled tab with no tree. -/
+def treeTarget? (s : State) : Option (System.FilePath × Bool) :=
+  match (if s.tree.root.toString.isEmpty then none else s.tree.rows[s.tree.sel]?) with
+  | some r => some (r.path, r.node.isDir)
+  | none =>
+    if s.cur.kind != .text || s.cur.untitled || !s.doc.existed || s.doc.path.toString.isEmpty then none
+    else some (s.absPath s.doc.path, false)
+
+/-- The directory a new entry goes into for target `(p, isDir)`. -/
+def treeDirOf (p : System.FilePath) (isDir : Bool) : System.FilePath :=
+  if isDir then p else p.parent.getD p
+
+/-- A name typed in the prompt: `none` with its reason when it is empty or has a `/`. -/
+def treeNameCheck (name : String) : Except String String :=
+  let n := name.trimAscii.toString
+  if n.isEmpty then .error "No name given"
+  else if n.contains '/' then .error "A name cannot contain `/`"
+  else if n == "." || n == ".." then .error "Not a valid name"
+  else .ok n
+
+/-- The accept row's label of a prompt. -/
+def treeOpLabel : TreeOpKind → String
+  | .newFile => "[Create]" | .newFolder => "[Create]" | .rename => "[Rename]"
+
+/-- Open the name prompt for `op` (a quick-pick input with the accept row; the query starts as
+`query`, selected when non-empty so typing replaces it). -/
+def treeOpPrompt (s : State) (op : TreeOp) (query : String := "") : State :=
+  -- a fixed title (the box's rows must not depend on the path's length: the GUI script pins the
+  -- accept row's cell); the place goes to the message line
+  let title := match op.kind with
+    | .newFile => "New file (Enter creates, Esc cancels)"
+    | .newFolder => "New folder (Enter creates, Esc cancels)"
+    | .rename => "Rename (Enter renames, Esc cancels)"
+  let rel := FileTree.relTo s.tree.root op.path
+  let place := if rel.isEmpty then op.path.toString else rel
+  let message := match op.kind with
+    | .newFile => s!"New file in {place}/"
+    | .newFolder => s!"New folder in {place}/"
+    | .rename => s!"Rename {place}"
+  let s := { s.openQuickPick (.input title fun _ => some .treeOpAccept) (query := query) with treeOp? := some op, message }
+  match s.overlay with
+  | some (.quickPick q) => { s with overlay := some (.quickPick { q with inputRow? := some (treeOpLabel op.kind) }.refresh) }
+  | _ => s
+
+/-- The name a New File… / New Folder… prompt starts with (selected, so typing replaces it; the
+accept row with it is the mouse-only path). -/
+def treeNewDefault (isDir : Bool) : String := if isDir then "new-folder" else "new-file.lean"
+
+/-- `New File…` / `New Folder…` in `dir`. -/
+def treeNewPrompt (s : State) (dir : System.FilePath) (isDir : Bool) : State :=
+  s.treeOpPrompt { kind := if isDir then .newFolder else .newFile, path := dir } (treeNewDefault isDir)
+
+/-- `Rename…` of `p` (the prompt starts with its name). -/
+def treeRenamePrompt (s : State) (p : System.FilePath) : State :=
+  s.treeOpPrompt { kind := .rename, path := p } (p.fileName.getD "")
+
+/-- `Delete…` of `p`: M1's dialog, `[Delete] [Cancel]` with Cancel selected. -/
+def treeDeleteDialog (s : State) (p : System.FilePath) (isDir : Bool) : State :=
+  let name := p.fileName.getD p.toString
+  s.openDialog { title := "Delete", body := #[s!"Delete {name}{if isDir then " and everything in it" else ""}?", "This cannot be undone."],
+                 buttons := #[("Delete", .deletePath p), ("Cancel", .cancel)], sel := 1 }
+
+/-- Enter (or the accept row) in the name prompt: the job for the shell. -/
+def treeOpAccept (s : State) : State × Array Cmd :=
+  match s.treeOp?, s.pickAccepted? with
+  | some op, some text =>
+    let s := { s with treeOp? := none, pickAccepted? := none }
+    match treeNameCheck text with
+    | .error e => ({ s with message := e }, #[])
+    | .ok name =>
+      match op.kind with
+      | .newFile => ({ s with message := s!"Creating {name}…" }, #[.io (.createFile (op.path / name))])
+      | .newFolder => ({ s with message := s!"Creating {name}/…" }, #[.io (.createDir (op.path / name))])
+      | .rename =>
+        if some name == op.path.fileName then ({ s with message := "Same name: nothing renamed" }, #[]) else
+        let dst := (op.path.parent.getD "/") / name
+        ({ s with message := s!"Renaming to {name}…" }, #[.io (.renamePath op.path dst)])
+  | _, _ => ({ s with treeOp? := none, pickAccepted? := none }, #[])
+
+/-- List `dir` again (and its parent, so a new sibling shows), revealing `reveal?` once the
+listing arrives. -/
+def treeRelist (s : State) (dir : System.FilePath) (reveal? : Option System.FilePath) : State × Array Cmd :=
+  if s.tree.root.toString.isEmpty then (s, #[]) else
+  let dir := FileTree.normPath dir
+  let (t, ls) := s.tree.request dir
+  let (t, ls) := if (t.node? dir).isSome then (t, ls) else
+    -- not listed yet (a folder never expanded): its parent is
+    match dir.parent with
+    | some pd => let (t2, l2) := t.request (FileTree.normPath pd); (t2, ls ++ l2)
+    | none => (t, ls)
+  let t := { t with revealing := reveal? <|> t.revealing }
+  let (s, c) := { s with tree := t }.withTree (t, ls)
+  -- quick open's list follows (a file created / gone)
+  let (s, c2) := if s.scan.isSome then s.requestScan (force := true) else (s, #[])
+  (s, c ++ c2)
+
+/-- Whether `p` is `under` or below it. -/
+def pathUnder (under p : System.FilePath) : Bool :=
+  p == under || p.toString.startsWith (under.toString ++ "/")
+
+/-- The shell's answers: a created entry (listed, revealed, a file opened), a renamed one (tabs
+re-pointed), a deleted one (its tabs closed). -/
+def treeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
+  match m with
+  | .pathCreated p isDir ok err =>
+    if !ok then some ({ s with message := s!"Could not create {p.fileName.getD p.toString}: {err}" }, #[]) else
+    let (s, c) := s.treeRelist (p.parent.getD p) (some p)
+    let name := p.fileName.getD p.toString
+    if isDir then some ({ s with message := s!"Created folder {name}" }, c)
+    else some ({ s with message := s!"Created {name}" }, c.push (.openFile p))
+  | .pathRenamed src dst ok err =>
+    if !ok then some ({ s with message := s!"Could not rename {src.fileName.getD src.toString}: {err}" }, #[]) else
+    let cwd := s.tree.cwd
+    -- every tab of the file, or under the folder, in both groups
+    let s := s.mapAllDocs fun d =>
+      let a := FileTree.absOf cwd d.doc.path
+      if !pathUnder src a then d else
+      let np : System.FilePath := if a == src then dst else dst / ((a.toString.drop (src.toString.length + 1)).toString)
+      { d with doc := { d.doc with path := np, displayName := Document.relativeName cwd np } }
+    let (s, c) := s.treeRelist (src.parent.getD src) none
+    let (s, c2) := if dst.parent == src.parent then (s, #[]) else s.treeRelist (dst.parent.getD dst) none
+    let s := { s with tree := { s.tree with revealing := some dst } }
+    some ({ s with message := s!"Renamed to {dst.fileName.getD dst.toString}" }, c ++ c2 ++ #[.docSwitched])
+  | .pathDeleted p ok err =>
+    if !ok then some ({ s with message := s!"Could not delete {p.fileName.getD p.toString}: {err}" }, #[]) else
+    let cwd := s.tree.cwd
+    -- the focused group's tabs of the path (one by one; the last tab leaves an untitled one)
+    let rec closeAll (s : State) (cs : Array Cmd) (fuel : Nat) : State × Array Cmd :=
+      match fuel with
+      | 0 => (s, cs)
+      | n + 1 =>
+        match s.docs.findIdx? fun d => d.doc.existed && pathUnder p (FileTree.absOf cwd d.doc.path) with
+        | some i => let (s', c) := s.closeTabNow i; closeAll s' (cs ++ c) n
+        | none => (s, cs)
+    let (s, c0) := closeAll s #[] (s.docs.size + 1)
+    -- the other group's tabs too (a group left empty keeps an untitled tab)
+    let s := match s.other? with
+      | some g =>
+        let kept := g.docs.filter fun (d : EditorDoc) => !(d.doc.existed && pathUnder p (FileTree.absOf cwd d.doc.path))
+        let kept := if kept.isEmpty then #[({} : EditorDoc)] else kept
+        { s with other? := some { docs := kept, active := min g.active (kept.size - 1) } }
+      | none => s
+    let (s, c) := s.treeRelist (p.parent.getD p) none
+    some ({ s with message := s!"Deleted {p.fileName.getD p.toString}" }, c0 ++ c)
+  | _ => none
+
+end State
+
+namespace RunTreeOps
+
+/-- The Explorer commands; `none` for the rest. -/
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  let target := s.treeTarget?
+  let noTarget : State × Array Cmd := ({ s with message := "No file or folder selected (open a folder, or a file)" }, #[])
+  match c with
+  | .treeNewFile => some (match target with
+      | some (p, d) => (s.treeNewPrompt (State.treeDirOf p d) false, #[])
+      | none => if s.tree.root.toString.isEmpty then noTarget else (s.treeNewPrompt s.tree.root false, #[]))
+  | .treeNewFolder => some (match target with
+      | some (p, d) => (s.treeNewPrompt (State.treeDirOf p d) true, #[])
+      | none => if s.tree.root.toString.isEmpty then noTarget else (s.treeNewPrompt s.tree.root true, #[]))
+  | .treeRename => some (match target with
+      | some (p, _) => if p == s.tree.root then ({ s with message := "The workspace folder cannot be renamed here" }, #[]) else (s.treeRenamePrompt p, #[])
+      | none => noTarget)
+  | .treeDelete => some (match target with
+      | some (p, d) => if p == s.tree.root then ({ s with message := "The workspace folder cannot be deleted here" }, #[]) else (s.treeDeleteDialog p d, #[])
+      | none => noTarget)
+  | .treeOpAccept => some s.treeOpAccept
+  | _ => none
+
+end RunTreeOps
+
+end Ideil.UI

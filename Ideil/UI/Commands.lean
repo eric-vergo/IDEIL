@@ -89,6 +89,14 @@ inductive Command where
   /-- Round 4 M1: the find bar's `[Aa]` (match case on / off / smart; Alt-C in the bar). -/
   | findToggleCase
   -- M1 end
+  -- M2 begin
+  /-- Round 4 M2: the Explorer's New File… / New Folder… / Rename… / Delete… (the selected tree row,
+  else the active file; `RunTreeOps`); `treeOpAccept` is the name prompt's Enter (hidden). -/
+  | treeNewFile | treeNewFolder | treeRename | treeDelete | treeOpAccept
+  /-- Round 4 M2: the panel header's `[+]` (a fresh shell) and `[⟳]` on the Search tab (the last
+  search again). -/
+  | newTerminal | searchAgain
+  -- M2 end
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -128,7 +136,8 @@ def all : Array Command := #[
   blueprintBuild, blueprintServe, blueprintStop, blueprintOpen, blueprintOpenWeb, blueprintOpenBrowser, buildCancel,  -- round 4 B1
   openDocs,  -- round 4 B4
   scratchpad, scratchRun, scratchClear, scratchHistory,  -- round 4 B6
-  findToggleCase]  -- round 4 M1
+  findToggleCase,  -- round 4 M1
+  treeNewFile, treeNewFolder, treeRename, treeDelete, treeOpAccept, newTerminal, searchAgain]  -- round 4 M2
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -143,6 +152,7 @@ def hidden : Command → Bool
   | acceptPathPick => true
   | setLanguage _ => true  -- round 4 W3: a pick's accept (C1), never in the palette or its MRU
   | scratchFill _ => true  -- round 4 B6: the history pick's accept
+  | treeOpAccept => true  -- round 4 M2: the name prompt's accept
   | _ => false
 
 /-- Palette and key-reference title. -/
@@ -269,6 +279,13 @@ def title : Command → String
   | scratchHistory => "Scratchpad: History…"
   | scratchFill t => s!"Scratchpad: Use {t}"
   | findToggleCase => "Find: Toggle Match Case"  -- round 4 M1
+  | treeNewFile => "Explorer: New File…"  -- round 4 M2
+  | treeNewFolder => "Explorer: New Folder…"
+  | treeRename => "Explorer: Rename…"
+  | treeDelete => "Explorer: Delete…"
+  | treeOpAccept => "Explorer: Accept Name"
+  | newTerminal => "Terminal: New Shell"
+  | searchAgain => "Search: Run Last Search Again"
 
 
 /-- Round 4 W3: the command's stable name for `~/.config/ideil/commands`: its constructor name
@@ -289,6 +306,7 @@ View ▸ Command Palette…; `quit`). W1's `hidden` commands are excluded too. -
 def noMru : Command → Bool
   | setLanguage _ | clearCommandMru | palette | quit => true
   | scratchFill _ | scratchRun | scratchClear | scratchHistory => true  -- round 4 B6: panel buttons, a pick's accept
+  | treeOpAccept => true  -- round 4 M2
   | _ => false
 
 /-- The message of a command that has no implementation yet (later packages add them). -/

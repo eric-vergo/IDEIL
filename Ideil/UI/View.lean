@@ -8,6 +8,7 @@ import Ideil.UI.Welcome
 import Ideil.UI.RunImage
 import Ideil.UI.RunMarkdown
 import Ideil.UI.RunDialog  -- M1: the dialog, the popups' rectangles
+import Ideil.UI.Scrollbar  -- M2: the scrollbar thumbs
 
 /-!
 # View
@@ -668,6 +669,15 @@ where
         scr := scr.putStr (rc.y + 1 + i) rc.x (ellipsize ("   " ++ Chrome.symbolRow ss[k]) inner) st inner
     return scr
 
+/-- Round 4 M2: the panel header's ` [+]` / ` [⟳]` (`Panel.headerButtonCells`), in accent, right
+before ` ⤢ ×` (with the chrome's panel buttons). -/
+def drawPanelHeaderButtons (scr : Screen) (s : State) (l : Layout) : Screen :=
+  if !s.prefs.chrome.panelButtons || l.panel.isEmpty then scr else
+  let (text, cells) := Panel.headerButtonCells s.panel.tab s.build.data.running l.panel.w
+  match cells[0]? with
+  | none => scr
+  | some (x, _, _) => scr.putStr l.panel.y (l.panel.x + x - 1) text { s.theme.accent with bg := s.theme.panelHeader.bg, bold := true } (text.length + 2)
+
 /-- The bottom panel in its rectangle: Build / Problems / References tabs (P4, `Panel.draw`). -/
 def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=
   if l.panel.isEmpty then scr else
@@ -677,6 +687,7 @@ def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=
   -- WP3-U8: ` ⤢ ×` on the right of the header
   let scr := if !s.prefs.chrome.panelButtons || l.panel.w < 8 then scr else
     scr.putStr l.panel.y (l.panel.x + l.panel.w - 4) " ⤢ ×" s.theme.panelHeader 4
+  let scr := drawPanelHeaderButtons scr s l  -- round 4 M2: ` [+]` / ` [⟳]` before them
   -- WP3-U1: the sidebar's border column ends in `┴` on the header row (terminal only)
   if s.isGui || l.sidebar.isEmpty then scr else
   scr.set l.panel.y (l.sidebar.x + l.sidebar.w - 1) { ch := '┴', style := s.theme.border }
@@ -1063,6 +1074,7 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
       out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
   out := out ++ ThemeEditor.decos s l  -- WP3-U10b: the colour picker's outline
   out := out ++ RunMarkdown.decos s l  -- round 4 C2: lines under the preview's H1 / H2
+  out := out ++ s.scrollbarDecosView  -- round 4 M2: the scrollbar thumbs
   -- F (QA6-111): the key reference's rounded outline over the pane lines
   if s.mode == .help && s.isGui then
     let r := helpRect s.cols s.rows true

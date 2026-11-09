@@ -28,6 +28,7 @@ import LeanTests.B1Blueprint
 import LeanTests.B4Docs
 import LeanTests.B6Scratch
 import LeanTests.M1Dialogs
+import LeanTests.M2Mouse
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -389,6 +390,8 @@ def main : IO UInt32 := do
   B6Scratch.run (fun n ok d => check r n ok d)
   -- round 4 M1: dialogs, popups, find bar (LeanTests/M1Dialogs.lean)
   M1Dialogs.run (fun n ok d => check r n ok d)
+  -- round 4 M2: scrollbars, gutter, status, tabs, panel, tree (LeanTests/M2Mouse.lean)
+  M2Mouse.run (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

@@ -151,6 +151,56 @@ def gutterMark (hunks : Array Hunk) (line : Nat) (lines : Nat := 0) : Option Gut
       some .deleted
     else none
 
+-- M2 begin: the gutter's hunk menu
+
+/-- Round 4 M2: the index of the hunk whose gutter mark 0-based `line` carries (`gutterMark`'s
+rule: inside the hunk's new lines; a pure deletion on line `newStart`, or on the last line when
+it was at the end of the file). -/
+def hunkAt (hunks : Array Hunk) (line : Nat) (lines : Nat := 0) : Option Nat :=
+  match hunks.findIdx? (fun h => h.newCount > 0 && h.newStart ≤ line + 1 && line + 1 < h.newStart + h.newCount) with
+  | some i => some i
+  | none => hunks.findIdx? fun h => h.newCount == 0 &&
+      (h.newStart == line || (lines > 0 && line + 1 == lines && h.newStart ≥ lines))
+
+/-- Round 4 M2: the 1-based start of hunk `i`'s old lines at HEAD: its new start minus the net
+lines the hunks before it added (`-U0` hunks come in file order); a pure deletion sits after new
+line `newStart`, so its old lines start one later. -/
+def oldStart (hunks : Array Hunk) (i : Nat) : Nat := Id.run do
+  let mut delta : Int := 0
+  for j in [0:min i hunks.size] do
+    let h := hunks[j]!
+    delta := delta + Int.ofNat h.newCount - Int.ofNat h.oldCount
+  let h := hunks.getD i default
+  let ns := if h.newCount == 0 then h.newStart + 1 else h.newStart
+  Int.toNat (Int.ofNat ns - delta)
+
+/-- Round 4 M2: `Show diff`'s one-line summary of hunk `i`. -/
+def hunkSummary (hunks : Array Hunk) (i : Nat) : String :=
+  let h := hunks.getD i default
+  let plural (n : Nat) := if n == 1 then "" else "s"
+  if h.oldCount == 0 then s!"Hunk: {h.newCount} line{plural h.newCount} added at {h.newStart} (not at HEAD)"
+  else if h.newCount == 0 then s!"Hunk: {h.oldCount} line{plural h.oldCount} deleted after line {h.newStart} (HEAD lines {oldStart hunks i}–{oldStart hunks i + h.oldCount - 1})"
+  else s!"Hunk: lines {h.newStart}–{h.newStart + h.newCount - 1} changed (HEAD lines {oldStart hunks i}–{oldStart hunks i + h.oldCount - 1}, {h.oldCount} line{plural h.oldCount})"
+
+/-- Round 4 M2: `Revert hunk`: the buffer lines after putting hunk `i`'s HEAD lines (from `head`,
+the file at HEAD) back in place of its new lines in `buf` (the saved text the hunks describe), and
+the 0-based line to put the cursor on; `none` when the hunk is out of range. -/
+def revertHunk (hunks : Array Hunk) (i : Nat) (head buf : Array String) : Option (Array String × Nat) := do
+  let h ← hunks[i]?
+  let os := oldStart hunks i
+  if os == 0 then none
+  let old := (head.extract (os - 1) (os - 1 + h.oldCount))
+  if old.size != h.oldCount then none
+  -- the new lines: [newStart - 1, newStart - 1 + newCount) 0-based; a deletion inserts after line newStart
+  let from_ := if h.newCount == 0 then h.newStart else h.newStart - 1
+  if from_ > buf.size then none
+  let after := buf.extract (from_ + h.newCount) buf.size
+  let lines := buf.extract 0 from_ ++ old ++ after
+  let lines := if lines.isEmpty then #[""] else lines
+  return (lines, min from_ (lines.size - 1))
+
+-- M2 end
+
 /-- `path` relative to `root` (both absolute), `none` when it is not below `root`. -/
 def relTo (root path : System.FilePath) : Option String :=
   let r := root.toString
