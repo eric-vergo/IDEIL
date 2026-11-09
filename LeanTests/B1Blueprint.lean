@@ -143,7 +143,8 @@ def run (check : Check) : IO Unit := do
   let lnIdx := (RunChrome.findSub t s!"Ln 1, Col 1").getD 0
   check "B1 statusHit: Ln, Col after the wide glyph (cells, not codepoints)" (RunChrome.statusHit m1 (Ideil.Term.prefixWidth t lnIdx + 1) == some .gotoLine) s!"{lnIdx}"
   let (o1, oc) := evs (running m1) [press sc.1 sc.2]
-  check "B1 a click on the status item runs Blueprint: Open (served, built → message)" (o1.message.startsWith "blueprint built: /w/_out/site/html-multi" && (ops oc).isEmpty) o1.message
+  check "B1 a click on the status item runs Blueprint: Open (served, built → B2 reads the site)" (o1.message == "Reading the blueprint…" && (ops oc).isEmpty &&
+    hasJob oc (fun | .readBlueprint _ o => o.toString == "/w/_out/site/html-multi" | _ => false)) o1.message
   check "B1 shapeAt: hand over the status item" (IdeilGui.shapeAt (running m1) sc.1 sc.2 == .pointingHand) ""
   let plainHit := { plain with prefs := { plain.prefs with chrome := { plain.prefs.chrome with statusItems := false } } }
   let pt := statusText plainHit
@@ -157,7 +158,8 @@ def run (check : Check) : IO Unit := do
   let p2 := p1.applyEngineUpdate { blueprint := some { building? := some false, exit? := some (some 0), outExists? := some true } }
   check "B1 pendingReady: once the build ended" (RunBlueprint.pendingReady p2) ""
   let (p3, p3c) := evs p2 [.tick 5]
-  check "B1 tick fires the pending open: message (B2: the reader tab), cleared" (p3.message == "blueprint built: /w/_out/site/html-multi" &&
+  check "B1 tick fires the pending open: B2 reads the site, cleared" (p3.message == "Reading the blueprint…" &&
+    hasJob p3c (fun | .readBlueprint _ o => o.toString == "/w/_out/site/html-multi" | _ => false) &&
     p3.blueprint.pendingOpen.isNone && p3c.contains .redraw) p3.message
   let p4 := p1.applyEngineUpdate { blueprint := some { building? := some false, exit? := some (some 1) } }
   let (p5, _) := evs p4 [.tick 6]

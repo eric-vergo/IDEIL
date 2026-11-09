@@ -78,5 +78,13 @@ res="$res"$'\n'"scratchpad: history file kept $(wc -l <"$w14/scratch" | tr -d ' 
 # round 4 M1: dialogs, the find bar's buttons, the key reference's [×], the hover box's link by mouse (embedded
 # engine for the hover; the final close button brings the quit dialog, confirmed by the driver's Ctrl-Q)
 r15="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded" bash scripts/gui-drive.sh tests/gui/dialogs_mouse.txt tests/fixtures/ok.lean)" && ! echo "$r15" | grep -q "^shot missing" && res="$res"$'\n'"$r15" || { echo "$r15"; echo "gui-smoke: FAIL (tests/gui/dialogs_mouse.txt)"; exit 1; }  # round 4 M1
+# round 4 B2: the blueprint reader by mouse on the fake toolchain with the fixture site copied in (the fake `vbp build`
+# keeps it); the status item opens the reader, a chapter row, the fold arrow, a `uses:` link, the wheel, `◀ Contents`,
+# `[Rebuild]` (re-read into the same tab: the last shot shows the contents again)
+w16="$(mktemp -d /tmp/ideil-b2-bp.XXXXXX)"; bash tests/fixtures/blueprint/mkproj.sh "$w16" >/dev/null; rm -f "$w16/proj/.slow"; cp -R tests/fixtures/blueprint/_out "$w16/proj/_out"; tag16="ideil-b1-$(basename "$w16")"
+r16="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w16/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$w16/elan IDEIL_OPEN_URL=$w16/open.sh IDEIL_B1_TAG=$tag16" bash scripts/gui-drive.sh tests/gui/blueprint_reader_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$r16" | grep -q "^shot missing" && res="$res"$'\n'"$r16" || { echo "$r16"; echo "gui-smoke: FAIL (tests/gui/blueprint_reader_mouse.txt)"; pkill -f "$tag16" 2>/dev/null; exit 1; }
+if pgrep -f "$tag16" >/dev/null; then pkill -f "$tag16"; echo "gui-smoke: FAIL (blueprint_reader_mouse: a fake process outlived the app)"; exit 1; fi
+grep -q "Test Blueprint" "$w16/proj/_out/site/html-multi/index.html" || { echo "gui-smoke: FAIL (blueprint_reader_mouse: the rebuild replaced the fixture site)"; exit 1; }
+rm -rf "$w16"
 echo "gui-smoke: PASS (exit 0; window shots $(echo "$res" | sed -n 's/^shot: //p' | tr '\n' ' '))"
 exit 0

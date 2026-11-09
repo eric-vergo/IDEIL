@@ -3,6 +3,7 @@ import Ideil.UI.SearchHit
 import Ideil.UI.Git
 import Ideil.UI.PickKind
 import Ideil.UI.SessionText
+import Ideil.UI.BlueprintSite
 
 /-!
 # Async shell answers
@@ -94,6 +95,13 @@ inductive AppMsg where
   /-- Round 4 B6: `AppJob.saveScratchHistory` finished (`false`: not written). -/
   | scratchHistorySaved (ok : Bool)
   -- B6 end
+  -- B2 begin
+  /-- Round 4 B2: `AppJob.readBlueprint`: the site, or why it could not be read. -/
+  | blueprintRead (res : Except String UIBlueprintSite)
+  /-- Round 4 B2: `AppJob.findDecl`: where declaration `name` is (`(path, 0-based line)`). -/
+  | declFound (name : String) (loc? : Option (System.FilePath × Nat))
+  -- B2 end
+
 deriving Repr, BEq, Inhabited
 
 end Ideil.UI

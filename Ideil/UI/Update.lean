@@ -188,7 +188,7 @@ def commandKey (s : State) (k : Key) (m : Mods) : State × Array Cmd :=
     if KeyMap.isChordPrefix e then
       ({ s with chord? := some k, message := "Ctrl-K was pressed; waiting for the second key" }, #[])
     else
-    match s.themeEditorKey k m <|> s.imageKey k m <|> s.mdKey k m with  -- WP3-U10b: the theme editor tab and its picker; C3: image tab; C2: preview
+    match s.themeEditorKey k m <|> s.imageKey k m <|> s.mdKey k m <|> s.bpKey k m with  -- WP3-U10b: the theme editor tab and its picker; C3: image tab; C2: preview; B2: blueprint reader
     | some r => r
     | none =>
     match s.welcomeKey Command.run k m with  -- WP4-W1: Enter / Esc on the Welcome tab
@@ -367,7 +367,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     match RunCore.commandBarMouse Command.run s m <|> RunChrome.mouse Command.run s m <|> s.boundaryMouse m with  -- WP3-U9, U8
     | some r => r
     | none =>
-    match s.themeEditorMouse m <|> s.imageMouse m <|> s.mdMouse m with  -- WP3-U10b; round 4 C3: image tab; C2: preview
+    match s.themeEditorMouse m <|> s.imageMouse m <|> s.mdMouse m <|> s.bpMouse m with  -- WP3-U10b; round 4 C3: image tab; C2: preview; B2: blueprint reader
     | some r => r
     | none =>
     match s.welcomeMouse Command.run m with  -- WP4-W1
@@ -399,7 +399,9 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.sessionLoaded r ss n) => s.sessionLoadedMsg r ss n  -- round 4 W2
   | .app (.sessionIgnored why) => ({ s with message := s!"session file ignored: {why}" }, #[])  -- F-1 (QA7-106)
   | .app (.sessionSaved ok f) => s.sessionSavedMsg ok f  -- round 4 W2
-  | .app (.webEvent k u) => s.webMsg k u  -- round 4 B3: the web window
+  | .app (.webEvent k u) => s.webMsgB2 k u  -- round 4 B3: the web window; B2: `jump` → the Lean declaration
+  | .app (.blueprintRead r) => s.blueprintReadMsg r  -- round 4 B2: the reader tab
+  | .app (.declFound n l) => s.declFoundMsg n l  -- round 4 B2: a `Lean:` link's declaration
   | .app m =>
     match s.searchMsg m with  -- WP3-U5: search / replace answers (stale ids dropped)
     | some r => r
@@ -432,6 +434,7 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let s' := s'.codeActionsKick e cmds  -- E3: edit generation, debounced code-action requests
   let s' := RunChrome.kick s'  -- WP3-U8: the outline's symbols, once per text version
   let s' := s'.refreshPreviews  -- round 4 C2: Markdown previews follow their source (300 ms) and the width
+  let s' := s'.blueprintKick  -- round 4 B2: the reader re-lays out when the text area's width changed
   let (s', cmds) := let (s'', c) := s'.termSync; (s'', cmds ++ c)  -- WP3-T3: pty follows the panel
   let (s', cmds) := let (s'', c) := s'.configKick (cmds.any (· matches .quit)); (s'', c ++ cmds)  -- WP3-U9
   let (s', cmds) := let (s'', c) := s'.sessionKick (cmds.any (· matches .quit)); (s'', c ++ cmds)  -- round 4 W2

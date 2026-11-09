@@ -8,6 +8,7 @@ import Ideil.UI.Welcome
 import Ideil.UI.RunImage
 import Ideil.UI.RunMarkdown
 import Ideil.UI.RunDialog  -- M1: the dialog, the popups' rectangles
+import Ideil.UI.RunBlueprintDoc
 
 /-!
 # View
@@ -576,12 +577,46 @@ def drawMarkdown (scr : Screen) (s : State) (l : Layout) (src : System.FilePath)
       scr := scr.set (a.y + 1 + r) (x0 + x) { c with style := st }
   return scr
 
+/-- Round 4 B2: the blueprint reader tab. The gutter is blank; the page's rows from
+`scrollLine`, the cursor row in the selection colour while the editor has the focus; in the
+terminal the rows of a node card get a `│` in their first column (the GUI outlines the card,
+`RunBlueprintDoc.decos`). -/
+def drawBlueprint (scr : Screen) (s : State) (l : Layout) (page : BlueprintPage) : Screen := Id.run do
+  let th := s.theme
+  let a := RunBlueprintDoc.area l
+  if a.w == 0 || a.h == 0 then return scr
+  let mut scr := scr
+  for r in [0:a.h] do scr := scr.fill (a.y + r) a.x a.w { ch := ' ', style := th.editor }
+  let x0 := l.text.x
+  let w := l.text.w
+  for r in [0:a.h] do
+    let i := s.scrollLine + r
+    let some row := page.rows[i]? | break
+    let cur := s.focus == .editor && i == s.buf.cur.line
+    let y := a.y + r
+    let mut x := 0
+    for (t, st) in row.segs do
+      let st := { st with fg := if st.fg == .default then th.editor.fg else st.fg
+                          bg := if st.bg == .default then th.editor.bg else st.bg }
+      scr := scr.putStr y (x0 + x) t st (w - min w x)
+      x := x + listWidth t.toList
+    -- the terminal's card edge
+    if !s.isGui && row.box.isSome && w > 0 then
+      scr := scr.set y x0 { ch := '│', style := { fg := th.borderLine, bg := th.editor.bg } }
+    if cur then
+      for c in [0:w] do
+        let cell := scr.get y (x0 + c)
+        let st := if th.selection.reverse then { cell.style with reverse := true } else { cell.style with bg := th.selection.bg }
+        scr := scr.set y (x0 + c) { cell with style := st }
+  return scr
+
 /-- The editor: gutter and text rows. -/
 def drawEditor (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   if s.cur.kind == .themeEditor then return ThemeEditor.draw scr s l drawEditorRow  -- WP3-U10b
   if s.cur.kind == .welcome then return Welcome.draw scr s l  -- WP4-W1
   if let some info := s.cur.kind.image? then return drawImage scr s l info  -- round 4 C3
   if let some src := s.cur.kind.markdownSrc? then return drawMarkdown scr s l src  -- round 4 C2
+  if let some page := s.cur.kind.blueprint? then return drawBlueprint scr s l page  -- round 4 B2
   let mut scr := scr
   for r in [0:l.text.h] do
     scr := match s.cur.kind with  -- WP3-U7: a diff tab draws side by side
@@ -1063,6 +1098,7 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
       out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
   out := out ++ ThemeEditor.decos s l  -- WP3-U10b: the colour picker's outline
   out := out ++ RunMarkdown.decos s l  -- round 4 C2: lines under the preview's H1 / H2
+  out := out ++ RunBlueprintDoc.decos s l  -- round 4 B2: the reader's node cards
   -- F (QA6-111): the key reference's rounded outline over the pane lines
   if s.mode == .help && s.isGui then
     let r := helpRect s.cols s.rows true
@@ -1107,7 +1143,7 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   -- WP3-U7: in a diff tab the cursor is on the right half
   let cursor := if !s.cur.kind.isDiff then cursor else
     cursor.bind fun (y, x) => let x := x + t.w / 2 + 1; if x < t.x + t.w then some (y, x) else none
-  let cursor := if s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind.isImage || s.cur.kind.isMarkdown then none else cursor  -- WP3-U10b, WP4-W1, C3, C2
+  let cursor := if s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind.isImage || s.cur.kind.isMarkdown || s.cur.kind.isBlueprint then none else cursor  -- WP3-U10b, WP4-W1, C3, C2, B2
   -- WP3-T3: the focused terminal shows the shell's cursor (none when DECTCEM hid it)
   let cursor := if s.focus == .panel && s.panel.tab == .terminal then
       Terminal.cursor? s.term (Terminal.bodyRect l) else cursor

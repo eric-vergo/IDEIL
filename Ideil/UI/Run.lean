@@ -22,6 +22,7 @@ import Ideil.UI.RunMarkdown
 import Ideil.UI.RunSplit
 import Ideil.UI.RunWeb
 import Ideil.UI.RunBlueprint
+import Ideil.UI.RunBlueprintDoc  -- round 4 B2
 import Ideil.UI.RunDocs  -- B4
 import Ideil.UI.RunScratch  -- B6
 import Ideil.UI.RunDialog  -- M1
