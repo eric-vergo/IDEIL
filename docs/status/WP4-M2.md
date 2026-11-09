@@ -1,6 +1,6 @@
 # WP4-M2 status: scrollbars, gutter, status bar, tabs, panel, tree, outline (mouse parity)
 
-Done (worktree branch `wt-m2`, on `claude/ideil-research-scope-az6yia` at 1408f7c: B1, B4, B6, M1 merged).
+Done (worktree branch `wt-m2`, from `claude/ideil-research-scope-az6yia` at 1408f7c (B1, B4, B6, M1); `0557b70` (B2, B5, the M1 `String.ofList` fix) merged before the acceptance, keep-both in the hot spots `AppMsg` / `Commands` / `Run` / `RunChrome` / `State` / `View` / `Gui.lean` / `lakefile` / `gui-smoke.sh`; `RunPanel.p4Mouse` takes M2's rule (every list tab jumps on one click, which covers B5's Work Queue / Sorries)).
 Decision file: `docs/decisions/WP4-M2-mouse-targets.md`.
 
 ## What landed
@@ -69,7 +69,7 @@ Decision file: `docs/decisions/WP4-M2-mouse-targets.md`.
   pty scenario's cells); `LeanTests/Unit.lean` U2 tab / tree menu expectations extended;
   `LeanTests/M1Dialogs.lean` the `deletePath` arm check; `tests/scenarios/93_mouse_targets.txt`
   (SGR: the status file item → Copy Path, a middle press closes a tab, tree New File… by the mouse +
-  the prompt, Delete → `[Cancel]` / `[Delete]`); `tests/gui/targets_mouse.txt` (r16 in
+  the prompt, Delete → `[Cancel]` / `[Delete]`); `tests/gui/targets_mouse.txt` (r19 in
   `scripts/gui-smoke.sh`, 15 shots: thumb drag + paging, the E mark, the status file menu →
   Reveal, the crumb menu → a sibling, tab wheel / `‹` / reorder drag / middle press, Problems
   row, the header's Terminal label → `[+]`, Build → `[⟳]`, `×`, tree New Folder… → `[Create]`,
@@ -102,9 +102,24 @@ Decision file: `docs/decisions/WP4-M2-mouse-targets.md`.
   (closed); the tab strip scrolls with the wheel (closed); the theme-editor list was W5's, the
   quick pick P1's, the key reference / hover / completion M1's.
 
-## Acceptance (on `wt-m2` after `git merge claude/ideil-research-scope-az6yia`: ACCEPT_MERGE)
+## Acceptance (on `wt-m2` after `git merge claude/ideil-research-scope-az6yia`: 0557b70 merged, commit 0f985de)
 
-ACCEPT_TABLE
+| Check | Tail |
+|---|---|
+| `lake build --wfail` | Build completed successfully (366 jobs) |
+| `lake exe ideil-test` | unit: 1073 passed, 0 failed |
+| `lake exe ideil-gui-test` | gui stub: 1495 passed, 0 failed (M2: 165 checks in `LeanTests/M2Mouse.lean`) |
+| `lake exe ideil-engine-test` | engine-unit: 283 passed, 0 failed |
+| `bash scripts/purity-check.sh` | purity-check: PASS (no new C; the jobs use `Ideil.Rt.IO`) |
+| `home-leak-check.sh` ideil-test / ideil-gui-test / ideil-engine-test | nothing written under HOME (exit 0) ×3 |
+| pty suite (`IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib`) | Ran 195 tests in 402.0 s, OK (skipped=3) (incl. `93_mouse_targets`) |
+| `bash scripts/gui-smoke.sh` | gui-smoke: PASS (exit 0; r19 = `tests/gui/targets_mouse.txt`, 15 shots `targets_*.png`, "new-folder created and deleted by mouse") |
+| `bash scripts/gui-regress.sh` | gui-regress: PASS (idle-cpu 20 ms in 10 s, 0 %) |
+| `bash scripts/bundle-app.sh --test` | bundle-app: OK dist/IDEIL.app (document / argv / worker PASS) |
+| `mac-menu-check.sh`, real-input `mac-drive.sh` | blocked: macOS Automation permission pending (`timeout 8 osascript … System Events` exit 124; deferred to QA-3) |
+
+Before the merge the same suites ran green on 5ba48fe (unit 1073, stub 1319, engine 283, pty 192 OK, gui-smoke PASS,
+purity PASS, home-leak ×3).
 
 ## Real check
 
