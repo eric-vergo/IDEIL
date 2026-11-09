@@ -56,7 +56,7 @@ def run (check : Check) : IO Unit := do
   check "B3 webRef nav: web.url" (sh.st.web.url == "http://x/" && sh.st.web.isOpen) s!"{sh.st.web.url}"
   r.webRef.set #["jump\thttp://x/#a"]
   let some sh ← step b {} sh | check "B3 step 4" false ""; return
-  check "B3 webRef jump: the message (until B2's jumpHook)" (sh.st.message == "Jump to Lean: http://x/#a") sh.st.message
+  check "B3 webRef jump: the message (B2's jump finds no node for the URL)" (sh.st.message.startsWith "Jump to Lean: http://x/#a") sh.st.message
   check "B3 webEventOf: split at the first tab" (webEventOf "done\ta\tb" == .app (.webEvent "done" "a\tb") &&
     webEventOf "closed" == .app (.webEvent "closed" "")) ""
   -- 3. Close Web View: `web close`, the stub queues `closed`

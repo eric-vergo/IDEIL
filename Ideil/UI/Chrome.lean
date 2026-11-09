@@ -101,7 +101,7 @@ def breadcrumbParts (s : State) : Array (String × Crumb) := Id.run do
   -- is the tab's title (`A.lean ⇄ B.lean`, left first)
   if s.cur.kind.isDiff then return #[(s.doc.displayName, .file)]
   -- F-4 (QA6-415): the Color Theme tab's path is a pseudo path too
-  if s.cur.kind == .themeEditor || s.cur.kind == .welcome then return #[(s.doc.displayName, .file)]  -- WP4-W1
+  if s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind.isBlueprint then return #[(s.doc.displayName, .file)]  -- WP4-W1; B2
   let path := s.doc.path
   let rel := if s.tree.root.toString.isEmpty then s.doc.displayName
     else FileTree.relTo s.tree.root (FileTree.absOf s.tree.cwd path)

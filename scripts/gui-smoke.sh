@@ -68,5 +68,13 @@ if grep -q "^web [0-9]* \(nav\|done\)	file://$w13/docs/Init/Prelude.html#Nat" "$
   grep -q "^web [0-9]* closed	[0-9]" "$w13/gui.log" || { grep "^web " "$w13/gui.log"; echo "gui-smoke: FAIL (open_docs_mouse: no closed event)"; exit 1; }
   res="$res"$'\n'"open docs: Init/Prelude.html#Nat requested ($(grep -c '^web ' "$w13/gui.log") web events), closed"; rm -rf "$w13"
 else grep "^web " "$w13/gui.log"; echo "gui-smoke: FAIL (open_docs_mouse: the docs page was not requested; see $w13/gui.log)"; exit 1; fi
+# round 4 B2: the blueprint reader by mouse on the fake toolchain with the fixture site copied in (the fake `vbp build`
+# keeps it); the status item opens the reader, a chapter row, the fold arrow, a `uses:` link, the wheel, `◀ Contents`,
+# `[Rebuild]` (re-read into the same tab: the last shot shows the contents again)
+w14="$(mktemp -d /tmp/ideil-b2-bp.XXXXXX)"; bash tests/fixtures/blueprint/mkproj.sh "$w14" >/dev/null; rm -f "$w14/proj/.slow"; cp -R tests/fixtures/blueprint/_out "$w14/proj/_out"; tag14="ideil-b1-$(basename "$w14")"
+r14="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w14/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$w14/elan IDEIL_OPEN_URL=$w14/open.sh IDEIL_B1_TAG=$tag14" bash scripts/gui-drive.sh tests/gui/blueprint_reader_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$r14" | grep -q "^shot missing" && res="$res"$'\n'"$r14" || { echo "$r14"; echo "gui-smoke: FAIL (tests/gui/blueprint_reader_mouse.txt)"; pkill -f "$tag14" 2>/dev/null; exit 1; }
+if pgrep -f "$tag14" >/dev/null; then pkill -f "$tag14"; echo "gui-smoke: FAIL (blueprint_reader_mouse: a fake process outlived the app)"; exit 1; fi
+grep -q "Test Blueprint" "$w14/proj/_out/site/html-multi/index.html" || { echo "gui-smoke: FAIL (blueprint_reader_mouse: the rebuild replaced the fixture site)"; exit 1; }
+rm -rf "$w14"
 echo "gui-smoke: PASS (exit 0; window shots $(echo "$res" | sed -n 's/^shot: //p' | tr '\n' ' '))"
 exit 0

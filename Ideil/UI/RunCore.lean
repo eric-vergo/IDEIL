@@ -44,6 +44,8 @@ def toggleInfoview (s : State) : State × Array Cmd :=
     "The infoview is hidden on the Welcome tab (it shows again on file tabs)"  -- WP4-W1
     else if s'.showGoals && s.cur.kind.isDiff then
     "The infoview is hidden on diff tabs (it shows again on file tabs)"  -- F (QA6-511)
+    else if s'.showGoals && s.cur.kind.isBlueprint then
+    "The infoview is hidden on the Blueprint tab (it shows again on file tabs)"  -- round 4 B2
     else if s'.showGoals && !s'.goalsVisible then
     s!"Goals pane needs a window at least {s'.goalsMinCols} columns wide (now {s.cols})"
     else ""

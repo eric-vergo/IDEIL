@@ -22,7 +22,9 @@ case "$1" in
       wait $!
       exit 0
     fi
-    mkdir -p _out/site/html-multi && printf '<html><body>fake blueprint</body></html>\n' > _out/site/html-multi/index.html
+    # round 4 B2: a site copied in beforehand (tests/fixtures/blueprint/_out) is kept, so a rebuild re-reads the same pages
+    mkdir -p _out/site/html-multi
+    [ -e _out/site/html-multi/index.html ] || printf '<html><body>fake blueprint</body></html>\n' > _out/site/html-multi/index.html
     case "$*" in
       *--serve*)
         echo "Preview URL: http://127.0.0.1:8123/"

@@ -26,6 +26,7 @@ import LeanTests.F1Round4
 import LeanTests.B3Web
 import LeanTests.B1Blueprint
 import LeanTests.B4Docs
+import LeanTests.B2Blueprint
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -382,6 +383,8 @@ def main : IO UInt32 := do
   B1Blueprint.run (fun n ok d => check r n ok d)
   -- round 4 B4: Mathlib docs lookup (LeanTests/B4Docs.lean)
   B4Docs.run (fun n ok d => check r n ok d)
+  -- round 4 B2: the blueprint reader tab (LeanTests/B2Blueprint.lean)
+  B2Blueprint.run (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

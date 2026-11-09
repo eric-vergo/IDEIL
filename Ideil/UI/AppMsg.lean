@@ -3,6 +3,7 @@ import Ideil.UI.SearchHit
 import Ideil.UI.Git
 import Ideil.UI.PickKind
 import Ideil.UI.SessionText
+import Ideil.UI.BlueprintSite
 
 /-!
 # Async shell answers
@@ -88,6 +89,12 @@ inductive AppMsg where
   `done`, `fail` with a URL, `jump` (the `Lean` button or a `lean:` / `ideil:` link), `closed`
   with the frame `x y w h`, `opened` (the shell showed it), `unsupported` (no web window). -/
   | webEvent (kind url : String)
+  -- B2 begin
+  /-- Round 4 B2: `AppJob.readBlueprint`: the site, or why it could not be read. -/
+  | blueprintRead (res : Except String UIBlueprintSite)
+  /-- Round 4 B2: `AppJob.findDecl`: where declaration `name` is (`(path, 0-based line)`). -/
+  | declFound (name : String) (loc? : Option (System.FilePath × Nat))
+  -- B2 end
 
 deriving Repr, BEq, Inhabited
 

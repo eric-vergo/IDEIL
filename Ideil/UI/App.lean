@@ -9,6 +9,7 @@ import Ideil.Project.ThemeFile
 import Ideil.Project.Config
 import Ideil.Project.Session
 import Ideil.Project.Search
+import Ideil.Project.Blueprint  -- round 4 B2
 import Ideil.Project.Git
 
 /-!
@@ -587,6 +588,17 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     let t ← IO.asTask (prio := .dedicated) do
       let text? ← try pure (some (← Ideil.Rt.IO.readFile p)) catch _ => pure none
       return Event.app (.fileRead p text?)
+    sh := { sh with jobs := sh.jobs.push t }
+  -- round 4 B2: the blueprint reader's site, a `Lean:` link's declaration
+  | .io (.readBlueprint root outDir) =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let r ← try Ideil.Project.Blueprint.readSite { root, mainFile := root, outDir } catch e => pure (.error s!"{e}")
+      return Event.app (.blueprintRead r)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .io (.findDecl root name) =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let loc? ← try Ideil.Project.Search.findDecl root name catch _ => pure none
+      return Event.app (.declFound name loc?)
     sh := { sh with jobs := sh.jobs.push t }
   -- WP4-W1: the native dialog (synchronous: the window is modal meanwhile), recent projects
   | .io (.pickPath kind dir) =>

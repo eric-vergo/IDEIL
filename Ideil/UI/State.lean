@@ -111,6 +111,14 @@ inductive AppJob where
   | webLoad (url : String)
   /-- Round 4 B3: order the web window out (answer from the window: `AppMsg.webEvent "closed"`). -/
   | webClose
+  -- B2 begin
+  /-- Round 4 B2: read the built blueprint site under `outDir` (`Project.Blueprint.readSite`;
+  answer: `AppMsg.blueprintRead`). -/
+  | readBlueprint (root outDir : System.FilePath)
+  /-- Round 4 B2: find declaration `name` in the `.lean` files under `root`
+  (`Project.Search.findDecl`; answer: `AppMsg.declFound`). -/
+  | findDecl (root : System.FilePath) (name : String)
+  -- B2 end
 deriving Repr, BEq, Inhabited
 
 /-- Round 4 B1: what `Cmd.blueprint` asks the engine bridge to do. -/
@@ -344,6 +352,11 @@ structure BlueprintState where
   lastExit? : Option UInt32 := none
   outExists : Bool := false
   pendingOpen : Option BlueprintPending := none
+  -- B2 begin
+  /-- Round 4 B2: the page as last read (the reader tab's live copy is in its `DocKind`); B5's
+  work queue reads the site from here. -/
+  page? : Option BlueprintPage := none
+  -- B2 end
 deriving Repr, BEq, Inhabited
 
 namespace BlueprintState
@@ -896,7 +909,7 @@ def layout (s : State) : Layout :=
   -- WP4-W1: the Welcome tab too; round 4 C2: a Markdown preview too
   -- round 4 C4: the inactive group's drawing takes the rule from the focused group's tab
   let k := if s.drawingOther then (s.otherCur?.map (·.kind)).getD s.cur.kind else s.cur.kind
-  let p := if k == .themeEditor || k == .welcome || k.isDiff || k.isMarkdown then { s.prefs with infoview := false } else s.prefs
+  let p := if k == .themeEditor || k == .welcome || k.isDiff || k.isMarkdown || k.isBlueprint then { s.prefs with infoview := false } else s.prefs  -- B2: the reader too
   Layout.compute p s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
     s.buf.lineCount  -- F1b (QA5-14): the gutter follows the line count
     (s.other?.map fun _ => (s.prefs.splitWidth, s.activeGroup == 1))  -- round 4 C4

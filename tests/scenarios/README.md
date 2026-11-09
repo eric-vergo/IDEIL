@@ -137,3 +137,9 @@ progress lines, an `error: file:l:c:` line, a tagged python3 grandchild that sle
 drives `tests/gui/blueprint_build_mouse.txt` in `scripts/gui-smoke.sh`. A scenario can do the same with
 `env ELAN_HOME=$TMP/elan`, `env IDEIL_ENGINE=embedded` and a `run bash $ROOT/tests/fixtures/blueprint/mkproj.sh $TMP`
 step before `open $TMP/proj/A.lean 160x40` (160 columns: the check label leaves room for `| blueprint :8123`).
+
+Blueprint reader (round 4 B2): `88_blueprint_reader` (160x40, embedded engine, the fake toolchain of
+`mkproj.sh` with `tests/fixtures/blueprint/_out` copied into `$TMP/proj/_out`): `Blueprint: Open` reads the
+site (`AppJob.readBlueprint`) into the `Blueprint` tab: the contents page, Enter on `▸ Chapter A`, the cards
+with `│` edges and `▸ Proof` folded, Left / Right fold and unfold, Ctrl-F to `Test.thm_a` then Enter jumps to
+`Ln 3` of `A.lean`, Esc closes the reader. The fake `lake exe vbp build` keeps a site that is already there.

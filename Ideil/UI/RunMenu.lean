@@ -103,7 +103,7 @@ def openContextMenu (s : State) (col row : Nat) : State :=
       let items := ContextMenu.forTab i (i == s.active) s.isGui (!((s.docs[i]?.map (·.readOnly)).getD false))
         (markdown := (s.docs[i]?.map fun d => d.lang == .markdown && !d.kind.isMarkdown).getD false)  -- round 4 C2
       -- WP3-U7: a diff tab's menu is Close only
-      let items := if (s.docs[i]?.map (·.kind.isDiff)).getD false then items.extract 0 1 else items
+      let items := if (s.docs[i]?.map fun d => d.kind.isDiff || d.kind.isBlueprint).getD false then items.extract 0 1 else items  -- B2: the reader too
       s.showMenu items col row .tabBar
     | none => s
   | some .panel =>
