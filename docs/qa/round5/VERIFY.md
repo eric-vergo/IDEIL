@@ -78,7 +78,7 @@ Projects: `/tmp/rok4` (Lean 4.34.1 → external engine; `git status` clean befor
 | 6e | Middle-click a tab | `mclick` on G1's `Defs.lean` tab (G2 focused), then on G2's `Chi4.lean` | closes the tab | unfocused group's tab: **nothing** (QA7-503); focused group's tab: closed, the split joined | `q5_r6_mclick_unfocused_group`, `q5_r6_mclick_focused_group` | **partial** (QA7-503) |
 | 6f | Click a tab's `×` | Quartz click on `Chi4.lean ×` | closed | closed; `Defs.lean` alone | `q5_r6_tab_close_x` | **pass** |
 | 6g | Tab reorder | drag `Chi4.lean` left of `Defs.lean` | reordered | `Moved Chi4.lean to position 1`, strip `Chi4.lean × Defs.lean ×` | `q5_r12_tab_reorder_menu` | **pass** |
-| 6h | Hand pointer rows | — | — | cursor shape not observable without a screen picture | — | **deferred (needs Screen Recording)** |
+| 6h | Hand pointer rows | R addendum: pointer moved by Quartz onto each target, `screencapture -C -R` of the area | pointing hand on clickable targets, arrow / I-beam elsewhere | see §Addendum (R) | `r_h_*.png`, `r_m1.png` | **pass (R addendum)** |
 | 7a | Engine status item → Restart | click `external ✓` | restart | `Restarting engine`, `external ◦ L1`, `(updating…)` | `q5_r7_engine_click_restart` | **pass** |
 | 7b | Branch item → menu | click `⑂ main` | Git menu | `Commit… / Stash / Diff with HEAD / Refresh` popup above the item | `q5_r7_branch_menu` | **pass** |
 | 7c | `▤ blueprint` → reader | click | reader | `Blueprint` tab: `Rokicki's constant is irrational`, `9 chapters · 58 nodes · ✓ 58 ? 0 ○ 0`, chapters 1–7 | `q5_r7_blueprint_reader` | **pass** |
@@ -94,7 +94,7 @@ Projects: `/tmp/rok4` (Lean 4.34.1 → external engine; `git status` clean befor
 | 11b | QA6-102 Documents prompt | no Documents path used | no prompt | no UserNotificationCenter window at any point | AX | **not hit** (status unchanged: open) |
 | 12a | ≡ menu: submenu switching by hover | click `≡`, hover rows, click `Git`, hover `Lean` | items beside the row; hover switches once open | first hover only highlights (`Git`), a click opens `Commit… / Stash / Refresh / Diff with HEAD`, hover then switches to Lean's items (`Build Project Cmd-Shift-B … Scratchpad`) | `q5_r12_menu_click_git`, `q5_r12_menu_hover_lean` | **pass** |
 | 12b | Real pointer on the macOS menu bar | Quartz click on `View` (209,15), then on `Toggle Sidebar` (item frame 180,36 293×24 by AX) | toggles | `sidebar = off` → `on` in `/tmp/v/config` (no-clock instance). Observation: while an NSMenu is open the app draws no frames (the clock stopped from the click until Esc / the pick), so a build log or goal pane does not update under an open menu | config | **pass** (note) |
-| 12c | KaTeX math, d3 graph in the web window | AX walk of the AXWebArea (`Dependency-Graph`) | — | page loads (`done` 344 ms) but the AX walk did not finish in 120 s (AX is slow under the clock); content check needs a picture | trace | **deferred (needs Screen Recording)** |
+| 12c | KaTeX math, d3 graph in the web window | R addendum: real clicks in the web content, `mac-drive.sh webshot` | typeset math; the graph drawn | KaTeX on `Rokickis-constant/`, d3 graph on `Dependency-Graph/`, see §Addendum (R) | `r_w1_index.png`, `r_w2_chapter.png`, `r_w3_graph.png` | **pass (R addendum)** |
 | 12d | Drag-select auto-scroll, Markdown preview to the side, `N fixes` item | — | — | not run (time) | — | **not run** |
 
 ## Notes (no bug filed)
@@ -119,7 +119,7 @@ Projects: `/tmp/rok4` (Lean 4.34.1 → external engine; `git status` clean befor
 | fail / partial | 3 (4a QA7-501, 9 QA7-502, 6e QA7-503) |
 | still open (old row reproduces) | 1 (QA6-120) |
 | not hit / not concluded / not run | 3 (11b QA6-102, 7d, 12d) |
-| deferred (needs Screen Recording) | 2 (6h, 12c) |
+| deferred (needs Screen Recording) | 2 (6h, 12c) → both **pass** in R's addendum below |
 
 New bugs: **QA7-501..505** (0 × P1, 1 × P2, 4 × P3). Resolved deferred rows: QA7-101, QA7-102 (pass on real input),
 QA7-104 (Ctrl-\ splits; Cmd-\ is 1Password's hotkey), QA6-120 (reproduces: stays open).
@@ -138,3 +138,68 @@ all ended, none left (`ps`: no `IDEIL`, `ideil-engine`, `lean`, `lake`, `vbp`; n
 2026-11-08). `/tmp/rok4`: `git status --short` empty (the hunk test was restored with `git checkout`). Preflight:
 `VStd.lean` removed. `~/.config/ideil/` untouched (`config` 00:23, `scratch` 10:26, as before). `/tmp/v` kept
 (config, sessions, clock shots).
+
+## Addendum (R): Screen Recording granted
+
+Who / when: R (Opus, solo, main checkout), 2026-11-09 14:50–14:55, on `274ecb4` + R's docs commits (no product
+change). Screen Recording was granted to VS Code by the user's full quit and relaunch (≈ 13:40); probe
+`screencapture -x /tmp/r/probe.png` → exit 0 (13:45, and again at 14:50 before this section). App: `dist/IDEIL.app` from
+`mac-smoke.sh`'s `bundle-app --test` on the same tree, launched with `open -n --env IDEIL_CONFIG=/tmp/r/config/config
+--env IDEIL_RECENT=off --env IDEIL_THEME=off --env IDEIL_SESSION=off --env IDEIL_SCRATCH_HISTORY=off --env
+IDEIL_RECOVERY=off --env IDEIL_WEB_TRACE=1 dist/IDEIL.app --args /tmp/rok4/RokickiConstant/Defs.lean` (pid 52788,
+`IDEIL_PID` pinned), real input only (`scripts/mac-drive.sh` `move` / `click` / `clickcell` / `menu` / `key`), pictures
+with `screencapture` (cursor included with `-C`). Evidence `docs/qa/round5/shots/r_*.png` (git-ignored).
+
+**1. Hand pointer (row 6h).** The pointer was moved onto each target and a 120×60 pt area around it captured with the
+cursor (`screencapture -C -x -R`):
+
+| Target (cell) | Pointer | Expected (`IdeilGui/Loop.lean` `shapeAt`) | Shot |
+|---|---|---|---|
+| `≡` in the command bar (6,0) | pointing hand | hand | `r_h_menu` |
+| breadcrumbs `RokickiConstant` (36,1) | pointing hand | hand | `r_h_crumb` |
+| tab label `Defs.lean` (30,1) and its `×` (39,1) | pointing hand | hand | `r_h_tab`, `r_h_tabx` |
+| editor scrollbar thumb (139,4) | pointing hand | hand (M2) | `r_h_thumb` |
+| panel scrollbar thumb (139,37) | pointing hand | hand (M2) | `r_h_pthumb` |
+| status items `⑂ main` (10,39) and `external ✓` (70,39) | pointing hand | hand (`statusHit`) | `r_h_branch`, `r_h_engine` |
+| reader tab button `[Open in Web View]` (53,6) and a chapter row (40,9) | pointing hand | hand (B2 `bpPointer?`) | `r_h_rbutton`, `r_h_chapter` |
+| Build panel `[Cancel]` (32,29) | pointing hand | hand (B1 button row) | `r_h_cancel` |
+| editor text (80,20) | I-beam | I-beam | `r_h_text` |
+| file-tree row `Chi4.lean` (12,9) | arrow | default (only OUTLINE rows are hands in the sidebar, as VS Code) | `r_h_tree` |
+| empty reader area (60,25) | arrow | default | `r_h_readerblank` |
+| a link inside the web window (`Dependency Graph`) | pointing hand | WebKit's own | `r_h_weblink` |
+
+Verdict: **pass** (every clickable target shows the hand, non-targets do not).
+
+**2. Web window content (row 12c, and QA-2 / Q's "content deferred").**
+
+- Blueprint ▸ Build and Serve by a real menu click → `http://127.0.0.1:8000/` answered 200 after **18 s**
+  (cached `_out`), Build panel `[Build: vbp serve: serving :8000]` with `[Cancel]` and `Preview URL`, status
+  `▤ blueprint :8000` (`r_a2_reader`).
+- Blueprint ▸ Open → reader tab: `Built … · 9 chapters · 58 nodes · ✓ 58 ? 0 ○ 0`, chapter rows with counts,
+  `[Rebuild] [Open in Web View] [Open in Browser]` (`r_a2_reader`).
+- A real click on `[Open in Web View]` → the native `Blueprint` window (frame 1708,256 840×832, the saved
+  `webFrame`) with the `◀ ▶ ⟳ Lean` strip and the site's index (title, compile info, Lean v4.34.1, contents)
+  (`r_w1_index`).
+- A real click on `2. Rokicki's constant` in the page → the chapter with **KaTeX-typeset math** (`q_k = p_{k+2}`,
+  `k ≥ 0`, `q_0 = 3`, `k ↦ q_k`), Definition / Lemma boxes `✓ L∃∀N`, `uses` / `used by`, the Lean code blocks
+  (`r_w2_chapter`).
+- A real click on `Dependency Graph` → the **d3 graph** drawn (58 green nodes with edges; `Legend`,
+  `View  Full Graph` correctly spaced (QA7-208), `Graph options`) (`r_w3_graph`).
+- A real click on `◀` → back to the chapter page (`r_w4_back`).
+- Known cosmetic, not IDEIL: at 840 pt the site's own header clips its title behind the search field
+  (`Rokicki's` / `Search…`): the site's CSS at that width, not IDEIL's drawing.
+
+Verdict: **pass**.
+
+**3. `scripts/mac-menu-check.sh` sidebar step (QA7-504).** In R's regression (14:49, `dist/IDEIL.app`):
+`sidebar: PASS (/tmp/ideil-menu-shots/sidebar-before.png -> /tmp/ideil-menu-shots/sidebar-after.png)`; both files are
+real window captures with the title bar (`r_sidebar-before`, `r_sidebar-after`: the second has no sidebar). Verdict:
+**pass** (the SKIP path of F-V is no longer taken).
+
+**Cleanup.** View ▸ Close Web View, Blueprint ▸ Stop Server, Cmd-Q: no `IDEIL`, `vbp`, `http.server`, `lean`
+process left (the two `ideil-engine` processes then running belonged to R's own engine test run), port 8000 closed,
+`/tmp/rok4` `git status --short` empty. `~/.config/ideil/` untouched.
+
+**Rows now:** 6h and 12c pass; nothing in V is deferred for want of a permission. Still not concluded / not run
+(unchanged): 11b QA6-102 (by rule), 7d, 12d.
+

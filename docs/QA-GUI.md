@@ -18,6 +18,28 @@ Terminal (the app the agent's shell runs in) has **Screen Recording** and **Acce
 (verified 2026-10-25: `screencapture -x` and System Events menu queries work). Any other terminal
 app needs the same two grants, then a restart of that app.
 
+Round 4 (Apple M2 Ultra, from 2026-11-08): the agents' shell runs inside VS Code, so the grants go to
+VS Code. Automation (System Events) and Accessibility were granted on 2026-11-09 at 10:20 / 10:40,
+Screen Recording at ≈ 13:40 after a full VS Code quit and relaunch. Until then QA ran in two reduced
+modes, both still usable when a grant is missing:
+
+- **Scripted-GUI mode** (no Automation / Accessibility; QA-2, QA-3, Q:
+  `docs/decisions/WP4-QA2-mode.md`): `IDEIL_GUI_SCRIPT` step scripts through `gui-drive.sh`, incl.
+  `menu <Menu> <Item>` and `mouse …` steps, which feed the same `AppMsg` path as real events; the
+  real WKWebView; the real TUI through the pty harness. No native panels, no real pointer.
+- **Real input without Screen Recording** (V, `docs/qa/round5/VERIFY.md`): `mac-drive.sh` input plus
+  an in-app *shot clock* (`IDEIL_GUI_SCRIPT` = `wait 1500` / `shot NNNN.png` repeated, with
+  `IDEIL_GUI_SHOT_DIR`): the app writes its own window content every 1.5 s with no permission (no
+  title bar, native panels, menus or web window; those are checked by AX queries, `IDEIL_WEB_TRACE=1`,
+  config/session files and `ps`). AX menu queries are slow (4–29 s) in clock-driven instances only.
+  `mac-menu-check.sh` reports its sidebar step as `SKIP (… grant Screen Recording …)` here (F-V,
+  QA7-504).
+
+Probe each at the start of a pass: `osascript -e 'tell application "System Events" to name of first
+process whose frontmost is true'` (Automation), `osascript -e 'tell application "System Events" to key
+code 63'` (Accessibility), `screencapture -x /tmp/probe.png` (Screen Recording: `could not create
+image from display` when missing).
+
 ## Real input: `scripts/mac-drive.sh`
 
 ```

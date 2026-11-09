@@ -53,22 +53,6 @@ The night is over: WP-01..WP-16 are merged or ready to merge, and the final regr
 
 The GUI ships as a macOS app: `bash scripts/bundle-app.sh --test --install` builds `dist/IDEIL.app` and copies it to /Applications (docs/MAC-APP.md).
 
-## Round 4 in progress (2026-10-27 → ; resume point `docs/NIGHT-LOG-4.md`)
-
-Round 4 (`docs/PLAN-4.md`: opening experience, blueprint, viewers, split editor, mouse parity)
-is partly merged on the same branch: P1, C1, C3, W1, W3, C2, W2, C4, W5, QA-1, F-1 and B3 (last
-merge `f11c112`, accepted). B1 (blueprint build/serve) and B4 (Mathlib docs lookup) were
-dispatched on the old machine and never pushed; everything from B1/B2/B4/B5/B6 on in the
-package table is still open. Status files `docs/status/WP4-*.md`, decisions `docs/decisions/WP4-*.md`,
-QA pass 1 `docs/qa/round5/PASS-1.md`, bugs `QA7-*` in `docs/qa/BUGS.md`.
-
-**New machine (2026-11-08)**: Apple M2 Ultra, macOS 26.6, Command Line Tools 27. Bootstrap needed
-only raylib, pexpect/pyte, the harness `npm install`, Playwright and `vendor/lean4lean`. Two
-machine differences: (1) the GUI link against the CLT 27 SDK fails in Lean's bundled lld
-(fixed by `macSdkPath` in `lakefile.lean`, `docs/decisions/mac-sdk-tapi.md`); (2) the timing
-check `50k first frame < 100 ms` (LeanTests/Unit.lean) measures 118–126 ms here vs 85 ms on the
-M4 Pro, so `qa.sh` reports `unit=FAIL(1)` on an otherwise green tree until it is re-baselined.
-
 ## Round 2 complete (2026-10-25)
 
 Round 2 (`docs/PLAN-2.md`: editor features, infoview, file tree, navigation, GUI polish) is
@@ -105,9 +89,48 @@ decisions to review, open bugs, how to run, what was verified by hand, next step
 - Agents must not leave `~/.config/ideil/` behind: the test executables and the harness switch
   config, theme and recent files off; `scripts/home-leak-check.sh <exe>` checks it.
 
-Files under `~/.config/ideil/` (round 4 additions; each is off in the test mains and the harness):
+## Round 4 complete (2026-11-09)
+
+Round 4 (`docs/PLAN-4.md`: opening experience, session restore, palette MRU, languages, Markdown
+preview, image tabs, split editor, the blueprint (build / serve, reader tab, native web window),
+Mathlib docs lookup, work queue and sorry tracker, the scratchpad, dialogs, mouse parity and menus
+everywhere) is merged on the same branch: 18 feature packages (P1 W1 W2 W3 W5 C1 C2 C3 C4 B1–B6
+M1–M3), four QA passes (QA-1, QA-2, QA-3, Q) with their fix passes (F-1, F-2, F-3, F), the real-input
+verification V and its fix pass F-V, then R's final regression, all green. Start with
+`docs/NIGHT-REPORT-4.md` (verdict with every regression tail, machine and model notes, feature
+tables, the complete key map and menus, the mouse-parity table, packages, measurements, decisions
+to review, open bugs, how to run, what was verified with real input, next steps).
+
+- Timeline, merge hashes and acceptance tails: `docs/NIGHT-LOG-4.md`. Designs: `docs/plan4/`
+  (incl. `mouse-inventory.md`). Deviations: `docs/decisions/WP4-*.md` (+ `WP4-agent-model.md`,
+  `mac-sdk-tapi.md`, `mac-m2-ultra-timing.md`). Package status: `docs/status/WP4-*.md`. QA:
+  `docs/qa/round5/` (`PASS-1..3.md`, `FINDINGS.md` for Q, `VERIFY.md` for V and R's capture
+  addendum), bugs `QA7-*` in `docs/qa/BUGS.md` (consolidated table: 0 open QA7 rows).
+- Machine: Apple M2 Ultra, 64 GB, macOS 26.6.2, Command Line Tools 27 since 2026-11-08 (the GUI
+  links against the 26.5 SDK through `macSdkPath`; the `50k first frame` threshold is 150 ms here).
+  Automation, Accessibility and Screen Recording are granted to VS Code (the last one on
+  2026-11-09 ≈ 13:40, after a VS Code relaunch).
+- To resume: `source scripts/env.sh && bash scripts/qa.sh` (~7 min), `bash tests/engine/run.sh`,
+  `bash scripts/gui-smoke.sh` (~25 min: every `tests/gui/*_mouse.txt`), `bash scripts/gui-regress.sh`,
+  `bash scripts/mac-smoke.sh`, `bash scripts/mac-menu-check.sh`; the app is rebuilt and installed with
+  `bash scripts/bundle-app.sh --dmg --install` (`docs/MAC-APP.md`). `/tmp/ideil-preflight-mathlib`
+  (supervised-engine Mathlib project, `scripts/preflight.sh`) and `/tmp/rok4` (the Rokicki copy at
+  Lean 4.34.1: run Lake there only as `~/.elan/bin/lake`; blueprint site built) are gone after a
+  reboot.
+- Open: no P0/P1, no open QA7 row. Older rows: QA6-102, QA6-503 (project-wide part), QA6-514,
+  QA6-120 and the round-1/2 P3s; ranked next steps in NIGHT-REPORT-4 (k).
+- For the user: `~/.config/ideil/scratch` was written by one Q session (a dropped `=off`); remove it
+  if you like. Cmd-\ is 1Password 7's global hotkey on this Mac (Split Editor Right: Ctrl-\ or View).
+
+Files under `~/.config/ideil/` (each is off in the test mains and the harness; agents launch with
+`IDEIL_CONFIG=/tmp/... IDEIL_RECENT=off IDEIL_THEME=off IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off`):
 
 | File | Override | What |
 |---|---|---|
-| `commands` | `IDEIL_CONFIG` (sibling of the config file; `off` disables both) | W3: the palette's recently used command keys (`Command.key`), newest first, ≤ 10 (`Ideil/Project/Config.lean` `loadCommands/saveCommands`) |
-| `sessions/<hex of root hash>` | `IDEIL_SESSION=<dir>\|off` (harness, `gui-drive.sh`, `bundle-app.sh --test`, `mac-menu-check.sh`, daemon: `off`) | W2: one session per workspace root: tabs (path, cursor, scroll), active tab, sidebar/infoview on-off and widths, panel rows/visibility/tab (`Ideil/Project/Session.lean` `load/save/prune`; text grammar `Ideil/UI/SessionText.lean`) |
+| `config` | `IDEIL_CONFIG=<path>\|off` | layout (widths, panel rows, panes), `chrome`, round 4: `splitWidth`, `webFrame` |
+| `recent` | `IDEIL_RECENT=<path>\|off` | recent files for quick open and the Welcome tab |
+| `projects` | `IDEIL_RECENT` (sibling `projects`; `off` disables) | W1: recent project folders (Welcome tab, File ▸ Open Recent); `/` and temp dirs are never recorded (F-1) |
+| `theme.conf` | `IDEIL_THEME=<preset>\|<path>\|off` | the colour theme (`docs/THEMES.md`) |
+| `commands` | `IDEIL_CONFIG` (sibling of the config file; `off` disables both) | W3: the palette's recently used command keys (`Command.key`), newest first, ≤ 10; `≡` menu picks count since F (QA7-401) |
+| `sessions/<hex of root hash>` | `IDEIL_SESSION=<dir>\|off` (harness, `gui-drive.sh`, `bundle-app.sh --test`, `mac-menu-check.sh`, daemon: `off`) | W2: one session per workspace root: tabs (path, cursor, scroll), active tab, sidebar/infoview on-off and widths, panel rows/visibility/tab, split width (`Ideil/Project/Session.lean`; text grammar `Ideil/UI/SessionText.lean`). Keyed on the root's **realpath** since F-V (QA7-501: `/tmp/x` and `/private/tmp/x` share one file; other spellings still load, no migration); a corrupt file is moved aside with a message (F-1) |
+| `scratch` | `IDEIL_SCRATCH_HISTORY=<path>\|off` | B6: the scratchpad's history, one command per line, last 200 |

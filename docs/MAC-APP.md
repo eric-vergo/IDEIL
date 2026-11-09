@@ -276,6 +276,13 @@ were none, so the default stays ad hoc. Keeping projects outside the protected f
 - `~/.config/ideil/theme.conf`: the colour theme, written by the theme editor's Save; read at
   launch unless `IDEIL_THEME` names a preset, another file or `off` (`docs/THEMES.md`).
 - `~/.config/ideil/recent`: recent files for quick open (`IDEIL_RECENT=<path>|off`).
+- `~/.config/ideil/projects`: recent project folders (round 4 W1; `IDEIL_RECENT` governs it).
+- `~/.config/ideil/commands`: the palette's recently used commands, newest first, at most 10 (round 4
+  W3; a sibling of the config file, so `IDEIL_CONFIG=off` disables it too).
+- `~/.config/ideil/sessions/<hash>`: one session per project folder (round 4 W2: tabs with cursor and
+  scroll, the active tab, pane widths and visibility, the split width), saved 2 s after a change and
+  before quit, restored when the folder opens; keyed on the folder's realpath since F-V (QA7-501), a
+  corrupt file is moved aside with a message (`IDEIL_SESSION=<dir>|off`).
 - `~/.config/ideil/scratch`: the scratchpad's command history (round 4 B6; one command per line,
   oldest first, last 200), read when the Scratchpad tab first opens and written after every run
   (`IDEIL_SCRATCH_HISTORY=<path>|off`). A scratch `#eval` that does not finish in two goal timeouts (10 s) is
