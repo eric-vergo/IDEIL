@@ -218,6 +218,11 @@ inductive NavKind where
   | goalHover (goalIdx : Nat) (part : UIGoalPart) (line col : Nat) (jump : Bool := false)
   /-- E3: the code actions of buffer line `line` (`EngineUpdate.codeActions`). -/
   | codeActions (line : Nat)
+  -- B4 begin
+  /-- Round 4 B4: the definition location and full name of the identifier at the position, for
+  its hosted documentation page (`EngineUpdate.docs`, `Ideil/UI/RunDocs.lean`); tag 9. -/
+  | docs
+  -- B4 end
 deriving Repr, BEq, Inhabited
 
 -- E2b begin
@@ -286,6 +291,11 @@ inductive NavAnswer where
   | symbols (id : Nat) (ss : Array UISymbol)
   | goalHover (id : Nat) (h : Option UIGoalTermHover)  -- E2b
   | codeActions (id : Nat) (cas : Array UICodeAction)  -- E3
+  -- B4 begin
+  /-- Round 4 B4: where the identifier is defined (`none`: no definition) and its full name
+  (`""`: no hover signature). -/
+  | docs (id : Nat) (loc? : Option UILocation) (name : String)
+  -- B4 end
 deriving Repr, BEq, Inhabited
 -- P7 end
 
@@ -336,6 +346,10 @@ structure EngineUpdate where
   goalHover : Option (Nat × Option UIGoalTermHover) := none
   /-- E3: answer to `NavKind.codeActions` (request id, actions). -/
   codeActions : Option (Nat × Array UICodeAction) := none
+  -- B4 begin
+  /-- Round 4 B4: answer to `NavKind.docs` (request id, definition location, full name). -/
+  docs : Option (Nat × Option UILocation × String) := none
+  -- B4 end
 deriving Inhabited
 
 /-- One open document (a tab). -/
@@ -613,6 +627,10 @@ structure State where
   sessionScrolls : Array (String × Nat) := #[]
   -- Round 4 B3 (web window; `Ideil/UI/RunWeb.lean`) -------------------------------------------
   web : WebState := {}
+  -- B4 begin (Mathlib docs lookup; `Ideil/UI/RunDocs.lean`) -----------------------------------
+  /-- The documentation site (`""`: `DocsUrl.docsBase`); `IDEIL_DOCS_BASE` (tests) overrides. -/
+  docsBase : String := ""
+  -- B4 end
 deriving Inhabited
 
 namespace State
@@ -957,7 +975,8 @@ def queueNavAnswers (s : State) (u : EngineUpdate) : State :=
     (u.renameEdits.map fun (i, e) => NavAnswer.renameEdits i e).toArray ++
     (u.symbols.map fun (i, x) => NavAnswer.symbols i x).toArray ++
     (u.goalHover.map fun (i, h) => NavAnswer.goalHover i h).toArray ++  -- E2b
-    (u.codeActions.map fun (i, c) => NavAnswer.codeActions i c).toArray  -- E3
+    (u.codeActions.map fun (i, c) => NavAnswer.codeActions i c).toArray ++  -- E3
+    (u.docs.map fun (i, l, n) => NavAnswer.docs i l n).toArray  -- B4
   if a.isEmpty then s else { s with navInbox := s.navInbox ++ a }
 -- P7 end
 

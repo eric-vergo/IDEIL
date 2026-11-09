@@ -223,6 +223,7 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {}) (sta
   let st := (st.withBar (← IO.getEnv "IDEIL_COMMAND_BAR") (← IO.getEnv "IDEIL_CHROME")).ensureVisible
   let st := (st.withChrome (← IO.getEnv "IDEIL_CHROME")).ensureVisible  -- WP3-U8: chrome on in the GUI
   let st := { st with web := { st.web with testUrl := (← IO.getEnv "IDEIL_WEB_TEST_URL").getD "" } }  -- B3 (tests)
+  let st := { st with docsBase := (← IO.getEnv "IDEIL_DOCS_BASE").getD "" }  -- B4 (tests: a local docs site)
   let st := st.initTheme {}  -- WP3-U1/U10a: Dark+ chrome (`darkPlusGui`) unless IDEIL_THEME / theme.conf
   hooks.onOpen st
   try

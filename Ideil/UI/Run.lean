@@ -21,6 +21,7 @@ import Ideil.UI.RunMru
 import Ideil.UI.RunMarkdown
 import Ideil.UI.RunSplit
 import Ideil.UI.RunWeb
+import Ideil.UI.RunDocs  -- B4
 
 /-!
 # `Command.run` (WP2-P1)
@@ -65,6 +66,7 @@ def handlers : List CommandHandler := [
   RunMarkdown.handle,  -- round 4 C2: Markdown: Open Preview (to the Side)
   RunSplit.handle,  -- round 4 C4: split editor
   RunWeb.handle,  -- round 4 B3: Open URL in Web View, Close Web View
+  RunDocs.handle,  -- round 4 B4: Go: Open Documentation
   RunCore.handle]
 
 /-- Run command `c`. -/

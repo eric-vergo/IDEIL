@@ -4,6 +4,7 @@ import Ideil.Kernel.Verify
 import Ideil.Kernel.Route
 import Ideil.Project.Engines
 import Ideil.Project.Build
+import Ideil.UI.DocsUrl  -- B4
 
 /-!
 # Engine bridge
@@ -827,6 +828,7 @@ def _root_.Ideil.UI.NavKind.tag : NavKind → Nat
   | .audit => 8  -- E1b (6, 7: E2b goal hover, E3 code actions)
   | .goalHover .. => 6  -- E2b
   | .codeActions _ => 7  -- E3
+  | .docs => 9  -- B4 (10: B6 scratch)
 
 def uiPos (p : Engine.Pos) : Pos := ⟨p.line, p.col⟩
 def uiRange (r : Engine.Range) : Pos × Pos := (uiPos r.start, uiPos r.stop)
@@ -901,6 +903,7 @@ private def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch
       | .audit => { audit := some (r.id, #[]), auditReady := some false }  -- F-3
       | .goalHover .. => { goalHover := some (r.id, none) }  -- E2b
       | .codeActions _ => { codeActions := some (r.id, #[]) }  -- E3
+      | .docs => { docs := some (r.id, none, "") }  -- B4
     try
       let ep : Engine.Pos := ⟨r.pos.line, r.pos.col⟩
       let u : EngineUpdate ← match r.kind with
@@ -939,6 +942,11 @@ private def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch
           -- F-V (QA6-522): a point request (`Try exact? here` chosen) asks the empty range
           let cas ← eng.codeActionsAt (if r.point then ⟨ep, ep⟩ else ⟨⟨line, 0⟩, ep⟩)
           pure { codeActions := some (r.id, cas.map uiCodeActionOf) }
+        | .docs => do  -- B4: the definition's file (its module page) and the hover's full name
+          let ls ← eng.definitionAt ep
+          let loc? ← ls[0]?.mapM (uiLocation docPath)
+          let h? ← eng.hoverAt ep
+          pure { docs := some (r.id, loc?, (h?.map fun h => DocsUrl.fullNameOfSignature h.signature).getD "") }
       br.sh.navAnswers.modify (·.push (epoch, { u with path := some docPath }))
     catch e =>
       let msg := s!"engine error: {e}"

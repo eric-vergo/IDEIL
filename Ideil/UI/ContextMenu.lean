@@ -80,6 +80,7 @@ def forText (hasSel identUnder isGui writable : Bool) (quickFix : Bool := false)
   if identUnder then
     out := out ++ #[c .gotoDefinition, c .hover, c .references]
     if writable then out := out.push (c .rename)
+    out := out.push (cmdItem isGui .openDocs "Open Documentation")  -- round 4 B4
   if quickFix && writable then out := out.push (c .quickFix)  -- E3: the cursor line has code actions
   if writable then out := out.push (c .toggleComment)
   -- round 4 C2: a Markdown tab's preview

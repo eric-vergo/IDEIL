@@ -70,6 +70,10 @@ inductive Command where
   | restoreSession
   /-- Round 4 B3: the GUI's web window (`RunWeb`): a URL prompt that opens it, close it. -/
   | openUrlInWebView | closeWebView
+  -- B4 begin
+  /-- Round 4 B4: the hosted documentation page of the identifier at the cursor (`RunDocs`). -/
+  | openDocs
+  -- B4 end
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -105,7 +109,8 @@ def all : Array Command := #[
   mdPreview, mdPreviewSide,  -- round 4 C2
   splitEditor, joinEditors, focusGroup1, focusGroup2, focusOtherGroup, moveTabToOther, openToSide,  -- round 4 C4
   restoreSession,  -- round 4 W2
-  openUrlInWebView, closeWebView]  -- round 4 B3
+  openUrlInWebView, closeWebView,  -- round 4 B3
+  openDocs]  -- round 4 B4
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -230,6 +235,7 @@ def title : Command → String
   | restoreSession => "View: Reopen Session Tabs"  -- round 4 W2
   | openUrlInWebView => "View: Open URL in Web View…"  -- round 4 B3
   | closeWebView => "View: Close Web View"
+  | openDocs => "Go: Open Documentation"  -- round 4 B4
 
 
 /-- Round 4 W3: the command's stable name for `~/.config/ideil/commands`: its constructor name
