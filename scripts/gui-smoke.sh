@@ -58,5 +58,15 @@ if pgrep -f "$tag12" >/dev/null; then pkill -f "$tag12"; echo "gui-smoke: FAIL (
 if grep -qE "^web [0-9]+ (nav|fail|done)	http://127.0.0.1:8123/" "$w12/proj/gui.log"; then res="$res"$'\n'"blueprint web view: the served URL reached the web window"; else echo "gui-smoke: blueprint_build_mouse web view SKIP (no web event for the served URL in $w12/proj/gui.log)"; fi
 [ -e "$w12/proj/.slow" ] && { echo "gui-smoke: FAIL (blueprint_build_mouse: the first vbp build never ran)"; exit 1; }
 rm -rf "$w12"
+# round 4 B4: Open Documentation by mouse (right press on `Nat` → the text menu's row); the docs site is
+# replaced by a local copy (IDEIL_DOCS_BASE, a page per module the script reaches), so no network is
+# needed; the trace must show the page Init/Prelude.html#Nat requested (the engine resolved `Nat` to the
+# toolchain's Init/Prelude.lean) and the window closed
+w13="$(mktemp -d /tmp/ideil-b4-docs.XXXXXX)"; mkdir -p "$w13/docs/Init"; cp tests/fixtures/web/hello.html "$w13/docs/Init/Prelude.html"
+r13="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w13" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_WEB_TRACE=1 IDEIL_DOCS_BASE=file://$w13/docs/" bash scripts/gui-drive.sh tests/gui/open_docs_mouse.txt tests/fixtures/ok.lean)" && ! echo "$r13" | grep -q "^shot missing" && res="$res"$'\n'"$r13" || { echo "$r13"; echo "gui-smoke: FAIL (tests/gui/open_docs_mouse.txt)"; exit 1; }  # round 4 B4
+if grep -q "^web [0-9]* \(nav\|done\)	file://$w13/docs/Init/Prelude.html#Nat" "$w13/gui.log"; then
+  grep -q "^web [0-9]* closed	[0-9]" "$w13/gui.log" || { grep "^web " "$w13/gui.log"; echo "gui-smoke: FAIL (open_docs_mouse: no closed event)"; exit 1; }
+  res="$res"$'\n'"open docs: Init/Prelude.html#Nat requested ($(grep -c '^web ' "$w13/gui.log") web events), closed"; rm -rf "$w13"
+else grep "^web " "$w13/gui.log"; echo "gui-smoke: FAIL (open_docs_mouse: the docs page was not requested; see $w13/gui.log)"; exit 1; fi
 echo "gui-smoke: PASS (exit 0; window shots $(echo "$res" | sed -n 's/^shot: //p' | tr '\n' ' '))"
 exit 0

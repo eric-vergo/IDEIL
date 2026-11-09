@@ -1770,12 +1770,12 @@ def run (r : IO.Ref Result) : IO Unit := do
   -- items per context
   check r "U2 text items: selection, identifier, writable" (titles (ContextMenu.forText true true false true) ==
     ["Cut", "Copy", "Paste", "Go to Definition", "Show Hover", "Find All References", "Rename Symbol",
-     "Toggle Line Comment", "Select All"])
+     "Open Documentation", "Toggle Line Comment", "Select All"])  -- round 4 B4: Open Documentation
   check r "U2 text items: no selection, no identifier, writable" (titles (ContextMenu.forText false false false true) ==
     ["Paste", "Toggle Line Comment", "Select All"])
   check r "U2 text items: read-only with a selection and an identifier"
     (titles (ContextMenu.forText true true false false) ==
-      ["Copy", "Go to Definition", "Show Hover", "Find All References", "Select All"])
+      ["Copy", "Go to Definition", "Show Hover", "Find All References", "Open Documentation", "Select All"])  -- round 4 B4
   check r "U2 text items: keys from the key map (TUI)"
     (((ContextMenu.forText true true false true).find? (·.title == "Copy")).map (·.keys) == some "Ctrl-C" &&
      ((ContextMenu.forText true true false true).find? (·.title == "Go to Definition")).map (·.keys) == some "F12")
@@ -1796,8 +1796,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "U2 right press outside the selection moves the cursor" (o1.buf.cur == ⟨2, 2⟩ && o1.anchor.isNone &&
     c1.isEmpty && o1.drag.isNone)
   check r "U2 identifier menu" ((m1.map (titles ·.items)) == some
-    ["Paste", "Go to Definition", "Show Hover", "Find All References", "Rename Symbol", "Toggle Line Comment",
-     "Select All"] && (m1.map (·.«from»)) == some .text && (m1.map (·.rect.y)) == some 3)
+    ["Paste", "Go to Definition", "Show Hover", "Find All References", "Rename Symbol", "Open Documentation",
+     "Toggle Line Comment", "Select All"] && (m1.map (·.«from»)) == some .text && (m1.map (·.rect.y)) == some 3)  -- round 4 B4
   -- in a comment: no identifier commands
   let (oc, _) := rpress s0 (x0 + 4) 1
   check r "U2 no identifier commands in a comment" ((menu? oc).map (titles ·.items) ==
@@ -1824,7 +1824,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "U2 right press outside the selection clears it" (i4.anchor.isNone && i4.buf.cur == ⟨2, 1⟩)
   -- a left press on a row runs it; a press outside closes the menu and acts as usual
   let some m1' := m1 | check r "U2 menu opened" false; return
-  let selAllRow := m1'.rect.y + 6
+  let selAllRow := m1'.rect.y + 7  -- round 4 B4: one more row
   let (l1, _) := update o1 (.mouse { kind := .press, button := .left, col := m1'.rect.x + 1, row := selAllRow })
   check r "U2 left press on a row runs it (Select All)" (l1.overlay.isNone && l1.anchor == some ⟨0, 0⟩)
   let (l2, _) := update o1 (.mouse { kind := .press, button := .left, col := x0 + 1, row := 0 })

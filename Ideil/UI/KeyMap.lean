@@ -141,7 +141,8 @@ def table : Array Binding := #[
   { key := .ctrl 'v', mods := sh, cmd := .mdPreview, label := "Ctrl-Shift-V", gui := true },  -- round 4 C2
   { key := .ctrl '\\', cmd := .splitEditor, label := "Ctrl-\\" },  -- round 4 C4 (0x1c in a terminal)
   { key := .char '1', mods := ct, cmd := .focusGroup1, label := "Ctrl-1", gui := true },
-  { key := .char '2', mods := ct, cmd := .focusGroup2, label := "Ctrl-2", gui := true }]
+  { key := .char '2', mods := ct, cmd := .focusGroup2, label := "Ctrl-2", gui := true },
+  { key := .ctrl 'd', mods := sh, cmd := .openDocs, label := "Ctrl-Shift-D", gui := true }]  -- round 4 B4
 
 /-- Second keys after `Ctrl-K` (`Ctrl-I` is the Tab byte in a terminal). -/
 def chords : Array Binding := #[

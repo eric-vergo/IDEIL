@@ -69,7 +69,9 @@ def menus : Array (String × Array MenuEntry) := #[
     c "Focus Other Editor Group" .focusOtherGroup,
     c "Reopen Session Tabs" .restoreSession,  -- round 4 W2
     c "Open URL in Web View…" .openUrlInWebView, c "Close Web View" .closeWebView]),  -- round 4 B3
-  ("Go", #[c "Go to Definition" .gotoDefinition, c "Back" .back, c "Forward" .forward, sep,
+  ("Go", #[c "Go to Definition" .gotoDefinition,
+    c "Open Documentation" .openDocs,  -- round 4 B4
+    c "Back" .back, c "Forward" .forward, sep,
     c "Go to File…" .quickOpen, c "Go to Line…" .gotoLine, c "Go to Symbol…" .outline, sep,
     c "Next Problem" .nextDiag, c "Previous Problem" .prevDiag, sep,
     c "Next Tab" .nextTab, c "Previous Tab" .prevTab, sep,

@@ -1,0 +1,161 @@
+import IdeilGui.Stub
+import IdeilGui.Loop
+import IdeilGui.Menu
+import IdeilGui.Script
+import Ideil.UI.EngineBridge
+
+/-! Round 4 B4: Mathlib docs lookup (`Ideil/UI/DocsUrl.lean`, `Ideil/UI/RunDocs.lean`), run from
+`LeanTests/Gui.lean`'s `main`: the path → module page table (8 cases: Mathlib, Batteries, Init,
+Std, Lean, Lake, project-local, a realpath-prefixed root), `fullNameOfSignature`, the reducer on
+`EngineUpdate.docs` (GUI → `webOpen`, terminal → `openUrl`, project-local → message), the
+command, key, palette title, Go menu and context-menu entries, the stub backend's `web open
+https://…#Nat.add_comm`, and the cells of `tests/gui/open_docs_mouse.txt`. -/
+
+namespace B4Docs
+
+open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+
+abbrev Check := String → Bool → String → IO Unit
+
+private def hasJob (cs : Array Cmd) (f : AppJob → Bool) : Bool :=
+  cs.any fun | .io j => f j | _ => false
+private def evs (s : State) (es : List Event) : State × Array Cmd :=
+  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
+private def press (col row : Nat) (b : MouseButton := .left) : List Event :=
+  [.mouse { kind := .press, button := b, col, row }, .mouse { kind := .release, button := b, col, row }]
+
+/-- The GUI state of the script (140×40, sidebar, command bar and chrome on) on `text`. -/
+def gui (text : String) (cols := 140) (rows := 40) : State :=
+  let s : State := { docs := #[{ doc := { path := "/w/a.lean" }, buf := Buffer.ofString text }], cols, rows, isGui := true }
+  let s := { s with tree := FileTree.ofRoot "/w" "/", prefs := { s.prefs with sidebar := true } }.initTheme {}
+  ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+
+/-- The terminal state on `text` (80×24). -/
+def tui (text : String) : State :=
+  { docs := #[{ doc := { path := "/w/a.lean" }, buf := Buffer.ofString text }], cols := 80, rows := 24,
+    tree := FileTree.ofRoot "/w" "/" }
+
+/-- The cells `tests/gui/open_docs_mouse.txt` presses (140×40, chrome on, `tests/fixtures/ok.lean`):
+`Nat` on line 5 (`def double (n : Nat) …`, column 16) and the `Open Documentation` row of the text
+menu that a right press there opens. -/
+structure ScriptCells where
+  nat : Nat × Nat := (50, 7)
+  docsRow : Nat × Nat := (52, 13)
+
+def mathlibSrc : String := "/w/.lake/packages/mathlib/Mathlib/Data/Nat/Defs.lean"
+def initSrc : String := "/Users/u/.elan/toolchains/leanprover--lean4---v4.35.0/src/lean/Init/Data/Nat/Basic.lean"
+def natAddComm : String := "https://leanprover-community.github.io/mathlib4_docs/Init/Data/Nat/Basic.html#Nat.add_comm"
+
+def run (check : Check) : IO Unit := do
+  -- 1. the path → module page table
+  let cases : Array (String × String × Option String) := #[
+    ("/w", mathlibSrc, some "Mathlib/Data/Nat/Defs"),
+    ("/w", "/w/.lake/packages/batteries/Batteries/Data/List/Basic.lean", some "Batteries/Data/List/Basic"),
+    ("/w", "/Users/u/.elan/toolchains/leanprover--lean4---v4.35.0/src/lean/Init/Prelude.lean", some "Init/Prelude"),
+    ("/w", "/opt/lean/src/lean/Std/Data/HashMap/Basic.lean", some "Std/Data/HashMap/Basic"),
+    ("/w", "/opt/lean/src/lean/Lean/Elab/Command.lean", some "Lean/Elab/Command"),
+    ("/w", "/opt/lean/src/lean/lake/Lake/Config/Package.lean", some "Lake/Config/Package"),
+    ("/w", "/w/Foo/Bar.lean", none),
+    ("/tmp/p", "/private/tmp/p/.lake/packages/mathlib/Mathlib/Order/Basic.lean", some "Mathlib/Order/Basic")]
+  let wrong := cases.filter fun (r, p, w) => DocsUrl.moduleOfPath r p != w
+  check "B4 moduleOfPath: the 8 cases" wrong.isEmpty s!"{wrong.map fun (r, p, _) => (p, DocsUrl.moduleOfPath r p)}"
+  check "B4 moduleOfPath: the other hosted packages; ImportGraph and a relative project file are none"
+    (DocsUrl.moduleOfPath "/w" "/w/.lake/packages/aesop/Aesop/Frontend/Command.lean" == some "Aesop/Frontend/Command" &&
+     DocsUrl.moduleOfPath "/w" "/w/.lake/packages/plausible/Plausible/Random.lean" == some "Plausible/Random" &&
+     DocsUrl.moduleOfPath "/w" "/w/.lake/packages/proofwidgets/ProofWidgets/Component/Basic.lean" == some "ProofWidgets/Component/Basic" &&
+     DocsUrl.moduleOfPath "/w" "/w/.lake/packages/Qq/Qq/Macro.lean" == some "Qq/Macro" &&
+     DocsUrl.moduleOfPath "/w" "/w/.lake/packages/importGraph/ImportGraph/Imports.lean" == none &&
+     DocsUrl.moduleOfPath "/w" "Foo/Bar.lean" == none && DocsUrl.moduleOfPath "/w" "/w/.lake/packages/mathlib/README.md" == none) ""
+  check "B4 docsUrl?, moduleOfName?" (DocsUrl.docsUrl? "/w" initSrc "Nat.add_comm" == some natAddComm &&
+    DocsUrl.docsUrl? "/w" "/w/A.lean" "A.x" == none && DocsUrl.moduleOfName? "Init.Prelude" == some "Init/Prelude" &&
+    DocsUrl.moduleOfName? "MyProj.A" == none) s!"{DocsUrl.docsUrl? "/w" initSrc "Nat.add_comm"}"
+  -- 2. the hover signature's full name
+  check "B4 fullNameOfSignature: plain, attribute + keyword, «», universes, anonymous instance"
+    (DocsUrl.fullNameOfSignature "Nat.add_comm (n m : Nat) : n + m = m + n" == "Nat.add_comm" &&
+     DocsUrl.fullNameOfSignature "@[simp] theorem Nat.add_zero (n : Nat) : n + 0 = n" == "Nat.add_zero" &&
+     DocsUrl.fullNameOfSignature "protected theorem «weird name».foo : True" == "«weird name».foo" &&
+     DocsUrl.fullNameOfSignature "def List.map.{u, v} {α : Type u} {β : Type v} (f : α → β) : List α → List β" == "List.map" &&
+     DocsUrl.fullNameOfSignature "\ninstance : Foo" == "" && DocsUrl.fullNameOfSignature "x : Nat" == "x")
+    s!"{DocsUrl.fullNameOfSignature "def List.map.{u, v} (f : α → β) : List α → List β"}"
+  -- 3. the command: a request of kind docs; messages otherwise
+  let text ← IO.FS.readFile "tests/fixtures/ok.lean"
+  let g0 := (gui text).setCursorAt ⟨5, 17⟩
+  let (g1, _) := evs g0 [.app (.command .openDocs)]
+  check "B4 openDocs: a docs request at the cursor" (g1.navReq?.any fun r => r.kind == .docs && r.pos == ⟨5, 17⟩ && !r.auto)
+    s!"{repr g1.navReq?}"
+  let (b1, _) := evs ((gui text).setCursorAt ⟨4, 0⟩) [.app (.command .openDocs)]
+  check "B4 openDocs on a blank line: no docs request, a message" (!(b1.navReq?.any (·.kind == .docs)) && b1.message == RunDocs.noIdentMsg) b1.message
+  let ro := (gui text).modifyDoc fun d => { d with readOnly := true }
+  let (r1, _) := evs (ro.setCursorAt ⟨5, 17⟩) [.app (.command .openDocs)]
+  check "B4 openDocs on a read-only tab: no docs request" (!(r1.navReq?.any (·.kind == .docs)) && r1.message.startsWith "No engine") r1.message
+  -- 4. the answers: GUI → web window, terminal → browser, project-local / unknown → messages
+  let id := g1.navReqId
+  let mathlibLoc : UILocation := { path := mathlibSrc, selection := (⟨3, 0⟩, ⟨3, 5⟩), module? := some "Mathlib.Data.Nat.Defs", readOnly := true }
+  let (a1, c1) := g1.handleAnswer (.docs id (some mathlibLoc) "Nat.foo")
+  let url := "https://leanprover-community.github.io/mathlib4_docs/Mathlib/Data/Nat/Defs.html#Nat.foo"
+  check "B4 answer (GUI): webOpen of the module page with the anchor, titled Documentation"
+    (hasJob c1 (· == .webOpen url "Documentation") && a1.message == "Documentation: Nat.foo") s!"{repr c1} {a1.message}"
+  let (t0, _) := evs ((tui text).setCursorAt ⟨5, 17⟩) [.app (.command .openDocs)]
+  let (t1, tc) := t0.handleAnswer (.docs t0.navReqId (some mathlibLoc) "Nat.foo")
+  check "B4 answer (terminal): Cmd.openUrl" (tc.contains (.openUrl url) && t1.message == s!"Opening {url}") s!"{repr tc}"
+  let (a2, c2) := g1.handleAnswer (.docs id (some { path := "/w/A.lean", selection := (⟨0, 0⟩, ⟨0, 1⟩) }) "A.x")
+  check "B4 answer: project-local → message, no job" (c2.isEmpty && a2.message == "No hosted docs for A.x (project-local)") a2.message
+  let (a3, c3) := g1.handleAnswer (.docs id none "")
+  check "B4 answer: no definition → message" (c3.isEmpty && a3.message == "No definition found for Nat") a3.message
+  let (_, c4) := g1.handleAnswer (.docs id (some { path := "", selection := (⟨0, 0⟩, ⟨0, 0⟩), module? := some "Init.Prelude" }) "")
+  check "B4 answer: source not found → the module name's page; the name from the cursor word"
+    (hasJob c4 (· == .webOpen "https://leanprover-community.github.io/mathlib4_docs/Init/Prelude.html#Nat" "Documentation")) s!"{repr c4}"
+  let (_, c5) := g1.handleAnswer (.docs (id + 7) (some mathlibLoc) "Nat.foo")
+  check "B4 answer: a stale id is dropped" c5.isEmpty ""
+  let (_, c6) := ({ g1 with docsBase := "file:///tmp/docs" }).handleAnswer (.docs id (some mathlibLoc) "Nat.foo")
+  check "B4 docsBase (IDEIL_DOCS_BASE) replaces the site" (hasJob c6 (· == .webOpen "file:///tmp/docs/Mathlib/Data/Nat/Defs.html#Nat.foo" "Documentation")) s!"{repr c6}"
+  -- 5. through the reducer and the stub: EngineUpdate.docs → navInbox → tick → `web open …`
+  let r ← Stub.new 140 40
+  let b := Stub.backend r
+  let initLoc : UILocation := { path := initSrc, selection := (⟨157, 18⟩, ⟨157, 26⟩), module? := some "Init.Data.Nat.Basic", readOnly := true }
+  let st := g1.applyEngineUpdate { path := some "/w/a.lean", docs := some (id, some initLoc, "Nat.add_comm") }
+  check "B4 applyEngineUpdate: the answer is queued" (st.navInbox == #[.docs id (some initLoc) "Nat.add_comm"]) s!"{repr st.navInbox}"
+  let some sh ← step b {} { st } | check "B4 step" false ""; return
+  let log ← Stub.take r
+  check "B4 stub: web open https://…/Init/Data/Nat/Basic.html#Nat.add_comm" (log.contains s!"web open {natAddComm}")
+    s!"{log.filter (·.startsWith "web")}"
+  let some sh ← step b {} sh | check "B4 step 2" false ""; return
+  check "B4 opened: web.isOpen with the docs URL" (sh.st.web.isOpen && sh.st.web.url == natAddComm) sh.st.web.url
+  -- 6. command table, key, menus
+  check "B4 Command: in all, title, not guiOnly, key" (Command.all.contains .openDocs && Command.openDocs.title == "Go: Open Documentation" &&
+    !Command.openDocs.guiOnly && Command.openDocs.key == "openDocs") ""
+  check "B4 KeyMap: Ctrl-Shift-D (GUI) → openDocs; Ctrl-D stays Duplicate Line"
+    (KeyMap.lookup .editor (.key (.ctrl 'd') { ctrl := true, shift := true }) == some .openDocs &&
+     KeyMap.lookup .editor (.key (.ctrl 'd') { ctrl := true }) == some .duplicateLine &&
+     (KeyMap.guiKeysFor .openDocs).contains (if System.Platform.isOSX then "Cmd-Shift-D" else "Ctrl-Shift-D") &&
+     KeyMap.tuiKeysFor .openDocs == #[]) s!"{KeyMap.guiKeysFor .openDocs}"
+  let (k1, _) := evs g0 [.key (.ctrl 'd') { ctrl := true, shift := true }]
+  check "B4 the key makes the request" (k1.navReq?.any (·.kind == .docs)) ""
+  check "B4 Go menu: Open Documentation" ((Menu.menus.find? (·.1 == "Go")).any fun (_, its) => its.any fun e => e.title == "Open Documentation" && e.cmd == some .openDocs) ""
+  check "B4 context menu: Open Documentation over an identifier only"
+    ((ContextMenu.forText false true true true).any (·.title == "Open Documentation") &&
+     !(ContextMenu.forText false false true true).any (·.title == "Open Documentation") &&
+     ((ContextMenu.forText false true true true).find? (·.title == "Open Documentation")).any (·.action == .command .openDocs)) ""
+  -- 7. the GUI script's cells (tests/gui/open_docs_mouse.txt), pinned here
+  let sc : ScriptCells := {}
+  let gs := gui text
+  let l := layout gs
+  let natCell := (l.text.x + 16 - gs.scrollCol, l.text.y + 5 - gs.scrollLine)
+  check "B4 script: the Nat cell" (natCell == sc.nat && gs.bufPosAt sc.nat.1 sc.nat.2 == some ⟨5, 16⟩) s!"{natCell} {repr (gs.bufPosAt sc.nat.1 sc.nat.2)}"
+  let (m1, _) := evs gs (press sc.nat.1 sc.nat.2 .right)
+  let menu? := match m1.overlay with | some (.contextMenu m) => some m | _ => none
+  let docsIdx := (menu?.bind fun m => m.items.findIdx? (·.title == "Open Documentation")).getD 99
+  let docsCell := ((menu?.map (·.rect.x)).getD 0 + 2, (menu?.map (·.rect.y)).getD 0 + docsIdx)
+  check "B4 script: the right press opens the text menu with Open Documentation; its row is pinned"
+    (menu?.isSome && docsIdx < 99 && docsCell == sc.docsRow && m1.buf.cur == ⟨5, 16⟩) s!"{docsCell} {repr (menu?.map (·.rect))} {docsIdx}"
+  let (m2, _) := evs m1 (press sc.docsRow.1 sc.docsRow.2)
+  check "B4 script: the row makes the docs request" (m2.overlay.isNone && m2.navReq?.any (·.kind == .docs)) s!"{repr m2.navReq?}"
+  let script ← IO.FS.readFile "tests/gui/open_docs_mouse.txt"
+  let steps := (Script.parse script).toOption.getD #[]
+  check "B4 script: mouse-only steps" (steps.size > 4 && (script.splitOn "\n").all fun ln =>
+    let w := (ln.trimAscii.toString.splitOn " ").head!
+    w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot", "quit"].contains w) ""
+  check "B4 script: presses at the pinned cells" ((script.splitOn s!"mouse press {sc.nat.1} {sc.nat.2} right").length > 1 &&
+    (script.splitOn s!"mouse press {sc.docsRow.1} {sc.docsRow.2}").length > 1) ""
+
+end B4Docs
