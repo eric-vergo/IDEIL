@@ -73,6 +73,11 @@ on screen.
 The history file held the seven commands in order (newest last). The embedded row is the documented
 limitation (interpreted code cannot be cancelled, WP-08): the supervised engine, the editor's default, frees
 the runaway with the worker.
+**F-V (QA7-502):** the app's embedded engine now refuses scratch commands that run code (`#eval`,
+`run_cmd`/`run_elab`/`run_meta`, `#guard`) up front (`Engine.guardEmbeddedScratch`, wired in
+`EngineBridge.createEngine .embedded`); the engine CLI (`ideil-engine --engine embedded --scratch`) keeps
+them. The embedded rows of the table above (`#eval …` → `✓ …`, the runaway row) therefore now read
+`✗ #eval is not available with the embedded engine …`. `docs/decisions/WP4-FV-fixes.md`.
 
 ## Real input (dist/IDEIL.app)
 

@@ -280,7 +280,11 @@ were none, so the default stays ad hoc. Keeping projects outside the protected f
   oldest first, last 200), read when the Scratchpad tab first opens and written after every run
   (`IDEIL_SCRATCH_HISTORY=<path>|off`). A scratch `#eval` that does not finish in two goal timeouts (10 s) is
   reported as `✗ … the worker was restarted`: the supervised worker that ran it is replaced at once
-  (F-2, QA7-202); with `IDEIL_ENGINE=embedded` the row says `Ctrl-R restarts the engine` instead.
+  (F-2, QA7-202). With `IDEIL_ENGINE=embedded` (the engine runs inside the app, where a runaway
+  cannot be stopped: V measured ≈ 5 GB/s of app growth, and Ctrl-R does not stop it) the scratchpad
+  refuses code-running commands at once (F-V, QA7-502: `#eval`, `#eval!`, `run_cmd`, `run_elab`,
+  `run_meta`, `#guard`) with `✗ #eval is not available with the embedded engine (use the default
+  supervised engine); #check/#print/#reduce work`; `#check`, `#print`, `#reduce` run as before.
   F-3 (QA7-311): while a scratch evaluation is pending the supervised engine samples the worker's RSS
   every 500 ms (`IDEIL_SCRATCH_RSS_POLL_MS`) and replaces it as soon as it has grown by more than
   `IDEIL_SCRATCH_RSS_MB` (default 8192; `off` disables) over its RSS at the start, with the row

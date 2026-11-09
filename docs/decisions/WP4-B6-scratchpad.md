@@ -27,6 +27,9 @@ plan, each with its reason.
    sampled every 500 ms during a scratch evaluation and the worker is replaced when it grew by
    more than `IDEIL_SCRATCH_RSS_MB` (8192; `off`) over its RSS at the start
    (`scratchRssRestartedMsg`).
+   **F-V (QA7-502, `docs/decisions/WP4-FV-fixes.md`):** embedded in the app: code-running scratch
+   commands are refused up front (`embeddedEvalRefusedMsg`); the 2 × goal budget now only bounds
+   `#check` / `#print` / `#reduce`.
 3. **The answer is matched by the scratchpad's pending id, not `navReq?`.** `RunNav.handleAnswer`'s
    other arms drop an answer whose id is not the latest request's; the scratchpad keeps
    `ScratchState.pending? = (id, cmd)` and `ScratchState.answer` matches that, so a mouse-rest hover
