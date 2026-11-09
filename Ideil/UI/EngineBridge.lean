@@ -263,6 +263,9 @@ structure Shared where
   /-- Kind and Lake workspace root the current engine was created for (WP2-C): a tab switch
   re-points it with `openDoc` when both match, else recreates it. -/
   engineTag : IO.Ref (Option (EngineKind × Option System.FilePath))
+  /-- Final fix round (QA7-405): the absolute path of the document the current engine has open
+  (its last `openDoc`); `none` with no engine. -/
+  engineDoc : IO.Ref (Option System.FilePath)
   opBusy : IO.Ref Bool
   /-- F-4 (QA6-102): when the op in flight started (ms). -/
   opSinceMs : IO.Ref Nat
@@ -457,7 +460,18 @@ def openOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : St
       br.sh.engine.set (some e)
       br.sh.engineTag.set (some (kind, (← Project.find? path).map (·.root)))
       pure e
-  eng.openDoc (← absolutize path) text
+  let abs ← absolutize path
+  eng.openDoc abs text
+  br.sh.engineDoc.set (some abs)  -- final fix round (QA7-405)
+
+/-- Final fix round (QA7-405): a tab switch back to the document the engine (same kind, same
+Lake workspace) already has open — Lean → Markdown → Lean — re-sends its text as an `update`
+instead of `openDoc`: `openDoc` is a fresh elaboration with its imports, and the supervised
+engine starts a new worker for every `openDoc` after the first. -/
+def switchKeepsDoc (tag : Option (EngineKind × Option System.FilePath))
+    (engineDoc : Option System.FilePath) (kind : EngineKind) (root : Option System.FilePath)
+    (abs : System.FilePath) : Bool :=
+  tag == some (kind, root) && engineDoc == some abs
 
 /-- The tab switch op (WP2-C): the same engine kind in the same Lake workspace is re-pointed
 at `path` (`openDoc`, a fresh elaboration); otherwise the old engine is shut down and a new
@@ -465,9 +479,13 @@ one created (`Lean.initSearchPath` is process-global, so one engine follows the 
 def switchOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : String) :
     Option Engine.Engine → IO Unit := fun eng? => do
   let root := (← Project.find? path).map (·.root)
+  let abs ← absolutize path
   match eng?, ← br.sh.engineTag.get with
   | some e, some (k, r) =>
-    if k == kind && r == root then e.openDoc (← absolutize path) text
+    if switchKeepsDoc (some (k, r)) (← br.sh.engineDoc.get) kind root abs then e.update 0 text
+    else if k == kind && r == root then
+      e.openDoc abs text
+      br.sh.engineDoc.set (some abs)
     else
       e.shutdown
       br.sh.engine.set none
@@ -482,6 +500,7 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
   let sh : Shared := {
     engine := ← IO.mkRef none
     engineTag := ← IO.mkRef none
+    engineDoc := ← IO.mkRef none
     opBusy := ← IO.mkRef false
     opSinceMs := ← IO.mkRef 0
     opError := ← IO.mkRef none
@@ -510,11 +529,12 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
 /-- A tab without an engine: read-only (go-to-definition targets), unreadable, or (round 4 C1)
 a language without one (Markdown, TOML, …: the tab stays editable). -/
 def noEngineFor (s : State) : Bool :=
-  s.readOnly || s.doc.loadError.isSome || !s.cur.lang.hasEngine
+  s.readOnly || s.doc.loadError.isSome || !s.cur.lang.hasEngine || s.cur.isUntitled  -- F (QA7-406)
 
 /-- F-1 (QA7-116): some open tab (either group) would use an engine. -/
 def anyEngineTab (s : State) : Bool :=
-  let need (d : EditorDoc) := d.kind == .text && d.lang.hasEngine && !d.readOnly && d.doc.loadError.isNone
+  let need (d : EditorDoc) := d.kind == .text && d.lang.hasEngine && !d.readOnly && d.doc.loadError.isNone &&
+    !d.isUntitled  -- final fix round (QA7-406): an untitled tab gets its engine once saved
   s.docs.any need || (s.other?.map (·.docs.any need)).getD false
 
 /-- E4b: once the supervised engine failed to start, tabs asking for it use the embedded one. -/
@@ -1099,6 +1119,7 @@ def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdat
       if let some e := eng? then e.shutdown
       br.sh.engine.set none
       br.sh.engineTag.set none
+      br.sh.engineDoc.set none
   -- P7: a navigation request on a read-only tab gets an answer at once
   let mut loc := loc
   let mut nav : Array EngineUpdate := #[]
@@ -1107,13 +1128,15 @@ def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdat
       loc := { loc with navSeen := r.id }
       br.loc.set loc
       if !r.auto then
-        let what := if !s.cur.lang.hasEngine then s!"({s.cur.lang.name})" else "(read-only)"  -- C1
+        let what := if !s.cur.lang.hasEngine then s!"({s.cur.lang.name})"  -- C1
+          else if s.cur.isUntitled then "(untitled: save it first)" else "(read-only)"  -- F (QA7-406)
         nav := #[{ path := some loc.path, message := some s!"No engine for this file {what}",
                    symbols := if r.kind == .symbols then some (r.id, #[]) else none,
                    codeActions := if r.kind.tag == 7 then some (r.id, #[]) else none }]  -- E3
   if loc.noEngineShown then return nav
   br.loc.set { loc with noEngineShown := true }
   let why := if !s.cur.lang.hasEngine then s!"{s.cur.lang.name}"  -- round 4 C1
+    else if s.cur.isUntitled then "untitled" -- final fix round (QA7-406): attached once saved
     else if s.readOnly then "read-only" else "unreadable"
   let label := if !s.cur.lang.hasEngine then "engine: -" else s!"engine: - ({why})"
   return #[{ path := some loc.path, engineLabel := some label,

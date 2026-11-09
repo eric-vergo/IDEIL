@@ -10,14 +10,16 @@
 #include "ideil_gui.h"
 #define MAXMISS 4096
 static int g_miss[MAXMISS], g_nmiss = 0, g_dirty = 0;
-static Font g_dyn[4]; static int g_ndyn = 0;
+static Font g_dyn[5]; static int g_ndyn = 0;
 /* .ttf/.otf files only (stb_truetype reads the first font of a .ttc as offset 0, which fails):
  * SF (ₖ ₘ ...), Arial Unicode (CJK, kana, Hangul, most of the BMP), AppleGothic (Hangul, CJK),
- * STIX Two Math (math alphanumerics, symbols). */
+ * STIX Two Math (math alphanumerics, symbols), Courier New (final fix round, QA7-403: the
+ * U+1D00-1DBF modifier letters ᵏ ᵢ ᵀ ᵒᵈ ᵐᵒᵖ, all 192, monospace; none of the others has them). */
 static const char *FILES[] = {"/System/Library/Fonts/SFNS.ttf", "/Library/Fonts/Arial Unicode.ttf",
   "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
   "/System/Library/Fonts/Supplemental/AppleGothic.ttf",
-  "/System/Library/Fonts/Supplemental/STIXTwoMath.otf"};
+  "/System/Library/Fonts/Supplemental/STIXTwoMath.otf",
+  "/System/Library/Fonts/Supplemental/Courier New.ttf"};
 static int has(Font *f, int cp) {
   return f->glyphCount > 0 && f->glyphs[GetGlyphIndex(*f, cp)].value == cp;
 }
@@ -61,7 +63,7 @@ int ideil_gui_dyn_reload(void) {
   g_ndyn = 0;
   int atlas = g_fs < 24 ? g_fs * 2 : g_fs;  /* as ideil_gui_load_font */
   int nf = sizeof FILES / sizeof FILES[0];
-  for (int i = 0; i < nf && g_ndyn < 4; i++) {
+  for (int i = 0; i < nf && g_ndyn < 5; i++) {
     if (!FileExists(FILES[i])) continue;
     if (i == 2 && FileExists(FILES[1])) continue;  /* one Arial Unicode */
     Font f = ideil_gui_load_cps(FILES[i], atlas, g_miss, g_nmiss);

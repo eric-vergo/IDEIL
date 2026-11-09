@@ -330,6 +330,19 @@ text never runs into a neighbour's even without whitespace in the source
 def isAtomTag (t : String) : Bool :=
   ["label", "select", "option", "optgroup", "button", "input", "textarea", "output"].contains t
 
+/-- Final fix round (QA7-402): the Blueprint Summary card's parts. The blueprint stylesheet lays
+`.bp_summary_card` out as a flex column, so its label, value and status spans are separate boxes
+in a browser, though the source has no whitespace between them
+(`<span class="bp_summary_label">Total entries</span><span class="bp_summary_value">58</span>…`).
+A class rule, not every adjacent `span` (Verso splits code into glued spans). -/
+def atomClasses : List String := ["bp_summary_label", "bp_summary_value", "bp_summary_status"]
+
+/-- An element whose text is its own box (`isAtomTag`, `atomClasses`). -/
+def Node.isAtom (n : Node) : Bool :=
+  match n with
+  | .elem t _ _ => isAtomTag t || atomClasses.any n.hasClass
+  | .text _ => false
+
 /-- Inline content of a node (the inlines of a paragraph-like element). -/
 partial def inlinesOf (ns : Array Node) : Array HInline := Id.run do
   let mut out : Array HInline := #[]
@@ -338,7 +351,7 @@ partial def inlinesOf (ns : Array Node) : Array HInline := Id.run do
     | .text s => out := out.push (.text s)
     | .elem t _ cs =>
       if droppedNode n then continue
-      if isAtomTag t then
+      if n.isAtom then  -- final fix round (QA7-402): `Node.isAtom`
         -- a space on each side; `tidyInlines` collapses doubles and trims the ends
         out := (out.push (.text " ")) ++ inlinesOf cs
         out := out.push (.text " ")

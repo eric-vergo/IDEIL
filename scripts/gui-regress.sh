@@ -5,6 +5,7 @@
 #   tests/gui/qa6_a01_glyphs.txt  on wide.lean  CJK / ₖ / Hangul typed and drawn (QA6-A01; the
 #                                               shot is for the eye: exit 0 and the shot written)
 #   tests/gui/qa6_214_nhds.txt    on wide.lean  𝓝 𝔽 𝕜 𝒜 typed and drawn (QA6-214; shot for the eye)
+#   tests/gui/qa7_403_modifiers.txt on wide.lean ᵏ ᵢ ᵀ ᵒᵈ ᵐᵒᵖ (U+1D00-1DBF) drawn (QA7-403; shot for the eye)
 #   tests/gui/infoview_click.txt  on ok.lean    clicks on `▾ Tactic state` collapse it (U11): the
 #                                               goal rows' cells lose their ink
 # PASS: every script exits 0, every shot is written, and the pixel checks hold.
@@ -39,6 +40,8 @@ fi
 run qa6_a01_glyphs.txt wide.lean
 # F-3 (QA6-214): 𝓝 and the other math alphanumerics from STIX Two Math (shot for the eye)
 run qa6_214_nhds.txt wide.lean
+# final fix round (QA7-403): the modifier letters from Courier New (shot for the eye)
+run qa7_403_modifiers.txt wide.lean
 
 # U11: at 100x30 the goal rows are cells 61-99 x 4-12 of the infoview (WP3-U9: one row below the
 # command bar); a click on the Tactic state row (64, 2) collapses them: text there before, none after

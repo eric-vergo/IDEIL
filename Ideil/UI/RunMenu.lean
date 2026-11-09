@@ -33,26 +33,7 @@ open Ideil.Core Ideil.Term
 
 namespace State
 
-/-- The identifier under `p`: a word of identifier characters that does not start with a
-digit, outside comments, docstrings and strings. -/
-def identAt (s : State) (p : Pos) : Bool :=
-  let (a, b) := s.buf.wordAt p
-  let text := s.buf.getLine p.line
-  let cs := (text.toList.drop a).take (b - a)
-  a < b && cs.all Completion.isIdChar && !(cs.headD '0').isDigit &&
-    !s.inCommentOrString ⟨p.line, a + 1⟩ && !keywordAt s p.line a text
-
-where
-  /-- F-1 (QA6-115): a keyword (`def`, `by`) or, with the engine's semantic tokens, a tactic
-  (`constructor`, `exact`) is not a symbol: no Go to Definition / Hover / Rename for it. -/
-  keywordAt (s : State) (line col : Nat) (text : String) : Bool :=
-    let hl := s.cur.hl.ensure s.buf.lines line
-    let sp := (Ideil.Lang.Lex.scanLine (hl.startOf line) text).1
-    let sp := match s.cur.semTokens with
-      | some t => Ideil.Lang.Lex.overlay sp (t.forLine s.buf.lines.size line text)
-      | none => sp
-    let k := Ideil.Lang.Lex.kindAt sp col
-    k == .keyword || k == .sorry
+-- `identAt` moved to `RunNav.lean` (final fix round, QA7-407: `renameCmd` uses it)
 
 /-- Open `items` as a menu hanging from screen cell (col, row) (below the row when there is
 room, else above; moved left to stay on the screen; rows that do not fit are dropped). The
@@ -330,6 +311,16 @@ def closeMenu (s : State) : State :=
   | some (.contextMenu _) => { s with overlay := none }
   | _ => s
 
+/-- Final fix round (QA7-401): run the action of a row of the open menu `m`. A command picked
+in the `≡` menu tree (a submenu: only `MenuTree` menus have a parent level) is recorded in the
+palette's recently used list, as the macOS menu bar's `menuCommand` does; context-menu rows are
+not (W3). `recordCommand` skips `Command.noMru` (palette, quit) itself. -/
+def runMenuItem (run : Command → State → State × Array Cmd) (s : State) (m : ContextMenu)
+    (a : MenuAction) : State × Array Cmd :=
+  match a with
+  | .command c => if m.parent?.isSome then s.recordThen c true (run c) else run c s
+  | a => s.runMenuAction run a
+
 /-- Keys while the menu `m` is open; `none`: the key closes the menu and acts as usual. -/
 def menuKey (run : Command → State → State × Array Cmd) (s : State) (m : ContextMenu) (k : Key)
     (mods : Mods) : Option (State × Array Cmd) :=
@@ -350,7 +341,7 @@ def menuKey (run : Command → State → State × Array Cmd) (s : State) (m : Co
     | none =>
     let s := { s with overlay := none }
     match m.selected? with
-    | some it => some (s.runMenuAction run it.action)
+    | some it => some (s.runMenuItem run m it.action)
     | none => some (s, #[])
   -- round 4 M3: Right opens the row's submenu, or the next menu of the bar; Left goes back to the
   -- parent level (the previous menu from a submenu's parent row); both are swallowed on the `≡` menu
@@ -393,7 +384,7 @@ def menuMouse (run : Command → State → State × Array Cmd) (s : State) (ms :
           | some it =>
             match it.action with
             | .submenu n => some (s.openSubmenu m i n, #[])  -- round 4 M3
-            | a => some ({ s with overlay := none }.runMenuAction run a)
+            | a => some ({ s with overlay := none }.runMenuItem run m a)
           | none => some (s, #[])
         else some ({ s with overlay := some (.contextMenu { m with sel := i }) }, #[])
       | none => some (s, #[])

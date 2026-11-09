@@ -752,6 +752,8 @@ structure State where
   recentProjects : Array System.FilePath := #[]
   /-- WP4-W1: what the open path prompt picks (`acceptPathPick` reads it). -/
   pathPickKind : PickKind := .folder
+  /-- Final fix round (QA7-404): `$HOME` at launch, for a `~` typed in the path prompt (`""`: none). -/
+  homeDir : System.FilePath := ""
   -- Round 4 W3 (palette MRU; `Ideil/UI/RunMru.lean`) -----------------------------------------
   /-- The recently used command keys (`Command.key`), newest first, at most 10. -/
   commandMru : Array String := #[]

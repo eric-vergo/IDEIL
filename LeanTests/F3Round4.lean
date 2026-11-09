@@ -359,8 +359,9 @@ def part7 (check : Check) : IO Unit := do
     let lbl ← q.inputRow?
     let k ← q.filtered.findIdx? fun (i, _) => (q.items[i]?.map (·.label)) == some lbl
     pure (g.box.x + 2, g.firstItem + k)
-  let (r1, _) := Command.rename.run g
-  check "F3 script: Rename Symbol opens the prompt with `[Rename]`" (((pick? r1).bind (·.inputRow?)) == some "[Rename]" && ((pick? r1).map (·.query)) == some "theorem") s!"{(pick? r1).map (·.query)}"
+  -- final fix round (QA7-407): the script first presses `t` (Rename Symbol refuses `theorem`)
+  let (r1, _) := Command.rename.run (g.setBuf (g.buf.setCursor ⟨0, 8⟩))
+  check "F3 script: Rename Symbol opens the prompt with `[Rename]`" (((pick? r1).bind (·.inputRow?)) == some "[Rename]" && ((pick? r1).map (·.query)) == some "t") s!"{(pick? r1).map (·.query)}"
   let some (rc, rr) := rowOf r1 | check "F3 script: the [Rename] cell" false ""
   check "F3 script: the [Rename] press cell is pinned" (hasL s!"mouse press {rc} {rr}") s!"expected `mouse press {rc} {rr}`"
   let (r2, _) := evs r1 (click rc rr)

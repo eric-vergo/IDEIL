@@ -931,7 +931,7 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   let st := match sess? with
     | some sess => { st.applySessionPrefs sess with active, sessionSaved := some sess, sessionRestored? := some sess }
     | none => st
-  let st := { st with sessionOn }
+  let st := { st with sessionOn, homeDir := (← IO.getEnv "HOME").getD "" }  -- F (QA7-404)
   -- WP4-W1: no file: the Welcome tab, and the folder's tree in the sidebar
   let st := if !paths.isEmpty || !restored.isEmpty then st else
     let st := { st with docs := #[Welcome.doc st], active := 0 }

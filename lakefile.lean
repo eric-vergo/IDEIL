@@ -244,6 +244,10 @@ lean_lib F2R4Tests where
 lean_lib F3R4Tests where
   roots := #[`LeanTests.F3Round4]
 
+/-- Round 4 final fix round checks (`LeanTests/FRound4.lean`, run by `ideil-gui-test`). -/
+lean_lib FR4Tests where
+  roots := #[`LeanTests.FRound4]
+
 /-- Round 4 B3 checks (`LeanTests/B3Web.lean`, run by `ideil-gui-test`). -/
 lean_lib B3Tests where
   roots := #[`LeanTests.B3Web]

@@ -4,8 +4,13 @@
 # `[Rename]` row is pressed (the prompt closes, the engine is asked); Edit ▸ Find in Files… opens the search
 # prompt and its `[Search]` row is pressed (an empty query: `Nothing to search for`, the prompt closes).
 # Mouse-only: wait/move/mouse/menu/resize/shot/quit steps; the cells are pinned by LeanTests/F3Round4.lean.
+# Final fix round (QA7-407): the first press puts the cursor on `t` (cell 42 2, pinned by LeanTests/FRound4.lean):
+# Rename Symbol refuses the keyword `theorem` at Ln 1, Col 1.
 resize 140 40
 wait 2500
+mouse press 42 2
+mouse release 42 2
+wait 200
 menu Lean Rename Symbol
 wait 400
 shot input_picks_rename.png

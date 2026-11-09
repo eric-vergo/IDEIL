@@ -55,6 +55,27 @@ def inCommentOrString (s : State) (p : Pos) : Bool :=
   sp.any fun x => x.start ≤ c && c < x.stop &&
     (x.kind == .comment || x.kind == .docComment || x.kind == .string || x.kind == .char)
 
+/-- The identifier under `p`: a word of identifier characters that does not start with a
+digit, outside comments, docstrings and strings. -/
+def identAt (s : State) (p : Pos) : Bool :=
+  let (a, b) := s.buf.wordAt p
+  let text := s.buf.getLine p.line
+  let cs := (text.toList.drop a).take (b - a)
+  a < b && cs.all Completion.isIdChar && !(cs.headD '0').isDigit &&
+    !s.inCommentOrString ⟨p.line, a + 1⟩ && !keywordAt s p.line a text
+
+where
+  /-- F-1 (QA6-115): a keyword (`def`, `by`) or, with the engine's semantic tokens, a tactic
+  (`constructor`, `exact`) is not a symbol: no Go to Definition / Hover / Rename for it. -/
+  keywordAt (s : State) (line col : Nat) (text : String) : Bool :=
+    let hl := s.cur.hl.ensure s.buf.lines line
+    let sp := (Ideil.Lang.Lex.scanLine (hl.startOf line) text).1
+    let sp := match s.cur.semTokens with
+      | some t => Ideil.Lang.Lex.overlay sp (t.forLine s.buf.lines.size line text)
+      | none => sp
+    let k := Ideil.Lang.Lex.kindAt sp col
+    k == .keyword || k == .sorry
+
 /-- Auto completion is allowed: an embedded engine, a writable file, not in a comment/string. -/
 def autoCompleteOk (s : State) : Bool :=
   !s.engineLabel.startsWith "external" && !s.readOnly && !s.inCommentOrString s.buf.cur
@@ -99,6 +120,9 @@ def symbolItems (ss : Array UISymbol) : Array PickItem :=
 /-- F (QA6-503): rename only edits this file, and says so. -/
 def renamePrompt : String := "Rename in this file to (Enter renames, Esc cancels)"
 
+/-- Final fix round (QA7-407): Rename Symbol on a keyword, a number, a comment or a string. -/
+def renameNothingMsg : String := "Nothing to rename here"
+
 /-- F (QA6-503): the tail of a references / rename message while the other files are counted. -/
 def mentionsPending : String := "other files: counting…"
 
@@ -133,7 +157,10 @@ def renameCmd (s : State) : State × Array Cmd :=
     let (a, b) := s.buf.wordAt p
     let w := s.buf.textRange ⟨p.line, a⟩ ⟨p.line, b⟩
     if w.isEmpty || !w.all Completion.isIdChar then
-      ({ s with message := "Nothing to rename at the cursor" }, #[])
+      ({ s with message := "Nothing to rename at the cursor" }, #[]) else
+    -- final fix round (QA7-407): a keyword (`theorem`, `by`), a tactic (semantic tokens), a
+    -- number, a word in a comment or string is not a symbol (the context menu's `identAt` rule)
+    if !s.identAt p then ({ s with message := renameNothingMsg }, #[])
     else ((s.openQuickPick (.input renamePrompt fun _ => some .rename) (query := w)).withInputRow "[Rename]", #[])  -- F-3 (QA7-304)
 
 /-! ## Answers -/

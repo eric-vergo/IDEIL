@@ -1,0 +1,11 @@
+# QA7-403 (final fix round): the U+1D00-1DBF modifier letters (ᵏ ᵢ ᵀ ᵒᵈ ᵐᵒᵖ) are drawn, not `?`
+# (Courier New among the on-demand fallback fonts, c/ideil_gui_glyphs.c), next to the U+2070-209F
+# super/subscripts and a math alphanumeric. Run by scripts/gui-regress.sh on tests/fixtures/wide.lean
+# (shot for the eye: exit 0 and the shot written).
+wait 1500
+key C-End
+key Enter
+type -- 2ᵏ⁺¹ αᵒᵈ xᵢ Aᵀ fᵐᵒᵖ dₖ 2⁻⁽ᵏ⁺¹⁾ 𝓝 ᴬᴮᶜ
+wait 800
+shot qa7_403_modifiers.png
+quit

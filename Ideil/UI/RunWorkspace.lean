@@ -151,16 +151,33 @@ def pathDescend (s : State) (q : QuickPickState) (d : System.FilePath) : State �
   let d := FileTree.normPath d
   s.pathShow q d (dirText d)
 
-/-- After a key in the path prompt: a typed directory part that is not the listed one is listed. -/
+/-- Final fix round (QA7-404): the typed directory part `dp` of the path prompt listing `d`, as
+an absolute directory: `~` / `~/…` under `home`, a relative one (`../sB/`, `sub/`) under `d`;
+`none` when there is no directory part (or `~` with no home). -/
+def resolveTypedDir (d home : System.FilePath) (dp : String) : Option System.FilePath :=
+  if dp.isEmpty then none else
+  if dp.startsWith "/" then some (FileTree.normPath dp) else
+  if dp == "~/" || dp.startsWith "~/" then
+    if home.toString.isEmpty then none else some (FileTree.normPath (home.toString ++ "/" ++ (dp.drop 2).toString))
+  else some (FileTree.normPath (d / dp))
+
+/-- After a key in the path prompt: a typed directory part that is not the listed one is listed.
+Final fix round (QA7-404): a relative or `~` directory part is resolved (`resolveTypedDir`) and the
+query rewritten to the absolute directory (the typed name kept), so the rows, Tab and Enter
+follow it and the next key resolves against nothing stale. -/
 def pathKick (s : State) : State × Array Cmd :=
   match s.overlay with
   | some (.quickPick q) =>
     match q.pathDir? with
     | some d =>
-      let (dp, _) := QuickPickState.pathSplit (typedPath q.query)
-      if !dp.startsWith "/" then (s, #[]) else
-      let nd := FileTree.normPath dp
-      if nd == d then (s, #[]) else
+      let (dp, name) := QuickPickState.pathSplit (typedPath q.query)
+      match resolveTypedDir d s.homeDir dp with
+      | none => (s, #[])
+      | some nd =>
+      let q := if dp.startsWith "/" then q else { q with query := dirText nd ++ name, selectAll := false }
+      if nd == d then
+        if dp.startsWith "/" then (s, #[]) else ({ s with overlay := some (.quickPick q.refresh) }, #[])
+      else
       ({ s with overlay := some (.quickPick { q with pathDir? := some nd, pathEntries := #[] }.refresh) },
        #[.io (.listDir nd)])
     | none => (s, #[])
