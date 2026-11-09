@@ -1,0 +1,21 @@
+# Night log, round 5 (resume point)
+
+Plan: `docs/PLAN-5.md` (== `~/.claude/plans/federated-baking-widget.md`, made executable by P0).
+Protocol: Fable is the overseer only; packages run by Opus agents (explicit `model: "opus"`) in worktrees
+(`git worktree add -b wt-<pkg>`, symlinks `vendor/lean4lean` and `tests/harness/node_modules`, never added),
+each may use one Sonnet subagent at a time; acceptance on the merged tree, push after every merge; decision
+files `docs/decisions/WP5-*.md`, status files `docs/status/WP5-*.md`; QA and fix passes solo. Agents launch
+IDEIL with `IDEIL_CONFIG=/tmp/... IDEIL_RECENT=off IDEIL_THEME=off IDEIL_SESSION=off
+IDEIL_SCRATCH_HISTORY=off` and never touch `~/.config/ideil/`, the Rokicki checkouts, or processes they did
+not start. Forks: `/Users/eric/Github/{verso,subverso,verso-blueprint}` (`docs/decisions/WP5-forks.md`).
+
+- 2026-11-09  Round 5 plan approved by Eric (federated-baking-widget). Forks of verso, subverso and
+  verso-blueprint created under `eric-vergo` and cloned to `/Users/eric/Github/` (`origin` = fork,
+  `upstream` = leanprover). P0 dispatched as Opus in worktree `/Users/eric/Github/IDEIL-wt-p0` (`wt-p0`).
+- 2026-11-09 18:55  P0 done on `wt-p0`: integration branch `sbs` created and pushed in all three forks
+  (verso-blueprint `4943d33` = `upstream/v4.35.0`, verso `304b856` = `v4.35.0`, subverso `892d6dc` =
+  `verso-v4.35.0`); `docs/decisions/WP5-forks.md` (branch scheme `feat/<slug>` + `sbs`: `sbs/<feature>` is
+  impossible next to `sbs`; root-level requires override verso-blueprint's own, verified; upstreaming rules;
+  verso-blueprint has no LICENSE file); Noperthedron cloned to `/tmp/noper5` (Lean 4.35.0), builds as-is
+  (cache 131 s, build 189 s, site 14 s) and on the forks (update 19 s, build 72 s, site 14 s); `docs/PLAN-5.md`
+  (per-package specs, Dark 2026 colour table, metrics, order); HANDOFF pointer. Next: R0 (slot A).

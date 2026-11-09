@@ -134,3 +134,14 @@ Files under `~/.config/ideil/` (each is off in the test mains and the harness; a
 | `commands` | `IDEIL_CONFIG` (sibling of the config file; `off` disables both) | W3: the palette's recently used command keys (`Command.key`), newest first, ≤ 10; `≡` menu picks count since F (QA7-401) |
 | `sessions/<hex of root hash>` | `IDEIL_SESSION=<dir>\|off` (harness, `gui-drive.sh`, `bundle-app.sh --test`, `mac-menu-check.sh`, daemon: `off`) | W2: one session per workspace root: tabs (path, cursor, scroll), active tab, sidebar/infoview on-off and widths, panel rows/visibility/tab, split width (`Ideil/Project/Session.lean`; text grammar `Ideil/UI/SessionText.lean`). Keyed on the root's **realpath** since F-V (QA7-501: `/tmp/x` and `/private/tmp/x` share one file; other spellings still load, no migration); a corrupt file is moved aside with a message (F-1) |
 | `scratch` | `IDEIL_SCRATCH_HISTORY=<path>\|off` | B6: the scratchpad's history, one command per line, last 200 |
+
+## Round 5 in progress (from 2026-11-09)
+
+Plan: `docs/PLAN-5.md` (approved 2026-11-09: Lean outline under the external engine, side-by-side
+Verso blueprint in forks of verso / subverso / verso-blueprint, in-app web viewer tab, blueprint
+freshness tracking, VS Code "Dark 2026" look with pixel chrome, feature-coverage matrix). Resume point:
+`docs/NIGHT-LOG-5.md`; package status `docs/status/WP5-*.md`; deviations `docs/decisions/WP5-*.md` (start
+with `WP5-forks.md`: fork clones at `/Users/eric/Github/{verso,subverso,verso-blueprint}`, integration
+branch `sbs` on each `eric-vergo` fork, how test projects require the forks). Test projects:
+`/tmp/noper5` (Noperthedron, on the forks) and `/tmp/rok5` (Rokicki clone for the 4.35.0 bump, R0);
+both are gone after a reboot (recipes in PLAN-5 "Test projects").
