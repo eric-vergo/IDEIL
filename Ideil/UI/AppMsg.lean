@@ -88,7 +88,12 @@ inductive AppMsg where
   `done`, `fail` with a URL, `jump` (the `Lean` button or a `lean:` / `ideil:` link), `closed`
   with the frame `x y w h`, `opened` (the shell showed it), `unsupported` (no web window). -/
   | webEvent (kind url : String)
-
+  -- B6 begin
+  /-- Round 4 B6: `AppJob.loadScratchHistory`: the saved scratchpad history (oldest first). -/
+  | scratchHistoryLoaded (lines : Array String)
+  /-- Round 4 B6: `AppJob.saveScratchHistory` finished (`false`: not written). -/
+  | scratchHistorySaved (ok : Bool)
+  -- B6 end
 deriving Repr, BEq, Inhabited
 
 end Ideil.UI

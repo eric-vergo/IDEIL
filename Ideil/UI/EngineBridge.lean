@@ -952,7 +952,8 @@ def _root_.Ideil.UI.NavKind.tag : NavKind → Nat
   | .audit => 8  -- E1b (6, 7: E2b goal hover, E3 code actions)
   | .goalHover .. => 6  -- E2b
   | .codeActions _ => 7  -- E3
-  | .docs => 9  -- B4 (10: B6 scratch)
+  | .docs => 9  -- B4
+  | .scratch _ => 10  -- B6
 
 def uiPos (p : Engine.Pos) : Pos := ⟨p.line, p.col⟩
 def uiRange (r : Engine.Range) : Pos × Pos := (uiPos r.start, uiPos r.stop)
@@ -1007,7 +1008,8 @@ def unavailableAnswer (r : NavRequest) : EngineUpdate :=
     symbols := if r.kind == .symbols then some (r.id, #[]) else none
     audit := if r.kind == .audit then some (r.id, #[]) else none
     goalHover := if r.kind.tag == 6 then some (r.id, none) else none  -- E2b
-    codeActions := if r.kind.tag == 7 then some (r.id, #[]) else none }  -- E3
+    codeActions := if r.kind.tag == 7 then some (r.id, #[]) else none  -- E3
+    scratch := if r.kind.tag == 10 then some (r.id, #[convertDiag (Engine.scratchError "Scratchpad needs the embedded or supervised engine")]) else none }  -- B6
 
 /-- Run request `r` on the engine in a background task (single-flight per kind); the answer
 goes to `navAnswers` with the op epoch it was asked at. -/
@@ -1028,6 +1030,7 @@ private def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch
       | .goalHover .. => { goalHover := some (r.id, none) }  -- E2b
       | .codeActions _ => { codeActions := some (r.id, #[]) }  -- E3
       | .docs => { docs := some (r.id, none, "") }  -- B4
+      | .scratch _ => { scratch := some (r.id, #[]) }  -- B6
     try
       let ep : Engine.Pos := ⟨r.pos.line, r.pos.col⟩
       let u : EngineUpdate ← match r.kind with
@@ -1071,9 +1074,12 @@ private def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch
           let loc? ← ls[0]?.mapM (uiLocation docPath)
           let h? ← eng.hoverAt ep
           pure { docs := some (r.id, loc?, (h?.map fun h => DocsUrl.fullNameOfSignature h.signature).getD "") }
+        | .scratch t => do  -- B6: the commands after the file's last command
+          pure { scratch := some (r.id, (← eng.evalScratch t).map convertDiag) }
       br.sh.navAnswers.modify (·.push (epoch, { u with path := some docPath }))
     catch e =>
       let msg := s!"engine error: {e}"
+      let empty := if r.kind.tag == 10 then { empty with scratch := some (r.id, #[convertDiag (Engine.scratchError msg)]) } else empty  -- B6
       let u : EngineUpdate := { empty with path := some docPath, message := some msg }
       br.sh.navAnswers.modify (·.push (epoch, u))
     finally
@@ -1406,6 +1412,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
                           audit := u.audit }
         if u.goalHover.isSome then navOut0 := navOut0.push { goalHover := u.goalHover }  -- E2b
         if u.codeActions.isSome then navOut0 := navOut0.push { codeActions := u.codeActions }  -- E3
+        if u.scratch.isSome then navOut0 := navOut0.push { scratch := u.scratch }  -- B6
       else
         let first := match loc.navFirstSeen with
           | some (i, t) => if i == r.id then t else now

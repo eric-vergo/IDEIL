@@ -20,6 +20,7 @@ import Ideil.Engine.Embedded.Status
     ideil-engine [--engine embedded|external] [--timeout MS] --decl-status FILE
     ideil-engine [--engine embedded|external] [--timeout MS] --audit FILE
     ideil-engine [--engine embedded|supervised|external] [--timeout MS] --code-actions L:C FILE
+    ideil-engine [--engine embedded|supervised|external] [--timeout MS] --scratch TEXT FILE
     ideil-engine [--engine embedded|supervised] [--checker con-leche|leanchecker] --check FILE
     ideil-engine [--engine embedded|supervised] --kernel-check FILE
     ideil-engine [--engine embedded|supervised|external] --header-cycles N FILE
@@ -82,6 +83,9 @@ line per declaration (`kernel=` only when it ran), then `covered=<line> complete
 per constant of the file (1-based line, type newlines as `⏎`).
 `--code-actions` (E3) prints `title<TAB>kind<TAB>preferred=<bool>[<TAB>unavailable: why]` per
 action at the cursor, then `  L:C-L:C -> text` per edit (descending), or `none`.
+`--scratch TEXT` (round 4 B6) elaborates TEXT (`#eval`, `#check`, … ; real newlines separate the
+commands) after FILE's last command (`Engine.evalScratch`) and prints one `L:C severity: message`
+line per message (1-based positions in TEXT, newlines in the message as `⏎`), or `none`.
 All of these are embedded-only features: with
 `--engine external` they print `unavailable` and exit 0.
 
@@ -126,11 +130,13 @@ structure Args where
   hoverGoal? : Option (Pos × Nat × GoalPart × Nat × Nat) := none
   -- E3: `--code-actions L:C`
   codeActions? : Option Pos := none
+  -- B6: `--scratch TEXT`
+  scratch? : Option String := none
 
 def usage : String :=
   "usage: ideil-engine [--engine embedded|supervised|external] [--timeout MS] [--verbose] \
    (--diags FILE | --goals L:C FILE | --hover L:C FILE | --goals-structured L:C FILE [--width W] [--spans] | \
-   --def L:C FILE | --refs L:C FILE | --rename L:C NEW FILE | --symbols FILE | --tokens FILE | --complete L:C FILE [--top N] | --decl-status FILE | --audit FILE | --hover-goal L:C G t|h<i>|v<i> LINE:COL FILE | --code-actions L:C FILE | --scenario FILE | --check FILE | --kernel-check FILE | --header-cycles N FILE) \
+   --def L:C FILE | --refs L:C FILE | --rename L:C NEW FILE | --symbols FILE | --tokens FILE | --complete L:C FILE [--top N] | --decl-status FILE | --audit FILE | --hover-goal L:C G t|h<i>|v<i> LINE:COL FILE | --code-actions L:C FILE | --scratch TEXT FILE | --scenario FILE | --check FILE | --kernel-check FILE | --header-cycles N FILE) \
    [--checker con-leche|leanchecker]"
 
 def parsePos (s : String) : Option Pos := do
@@ -230,6 +236,7 @@ partial def parseArgs (a : Args) : List String → Except String Args
     match parsePos p with
     | some pos => parseArgs { a with codeActions? := some pos, file? := some f } rest
     | none => .error s!"bad position '{p}' (expected L:C, 1-based)"
+  | "--scratch" :: t :: f :: rest => parseArgs { a with scratch? := some t, file? := some f } rest  -- B6
   | "--width" :: w :: rest =>
     match w.toNat? with
     | some n => if n ≥ 10 then parseArgs { a with width := n } rest else .error s!"bad width '{w}'"
@@ -487,7 +494,7 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   -- editor features are embedded-only (PLAN-2): the external engine has none
   let feature := a.hover?.isSome || a.goals2?.isSome || a.def?.isSome || a.refs?.isSome ||
     a.rename?.isSome || a.symbols || a.tokens || a.complete?.isSome || a.declStatus || a.audit ||
-    a.hoverGoal?.isSome || a.codeActions?.isSome
+    a.hoverGoal?.isSome || a.codeActions?.isSome || a.scratch?.isSome  -- B6
   if a.engine == "external" && feature then
     IO.println "unavailable"
     return 0
@@ -645,6 +652,11 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
       IO.println s!"{ca.title}\t{ca.kind?.getD "-"}\tpreferred={ca.isPreferred}{un}"
       for e in ca.edits do IO.println s!"  {fmtRange e.range} -> {e.newText.replace "\n" "⏎"}"
   -- E3 end
+  -- B6 begin
+  if let some t := a.scratch? then
+    let ds ← eng.evalScratch t
+    printLines (ds.map fun d => s!"{fmtPos d.range.start} {d.severity}: {d.message.replace "\n" "⏎"}")
+  -- B6 end
   if feature then
     if let some e := (← eng.status).lastError then
       IO.eprintln s!"engine error: {e}"

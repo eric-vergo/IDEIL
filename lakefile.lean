@@ -243,6 +243,10 @@ lean_lib B3Tests where
 /-- Round 4 B1 checks (`LeanTests/B1Blueprint.lean`, run by `ideil-gui-test`). -/
 lean_lib B1Tests where
   roots := #[`LeanTests.B1Blueprint]
+/-- Round 4 B6 checks (`LeanTests/B6Scratch.lean`, run by `ideil-gui-test`). -/
+lean_lib B6Tests where
+  roots := #[`LeanTests.B6Scratch]
+
 /-- Round 4 B4 checks (`LeanTests/B4Docs.lean`, run by `ideil-gui-test`). -/
 lean_lib B4Tests where
   roots := #[`LeanTests.B4Docs]

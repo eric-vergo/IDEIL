@@ -198,7 +198,7 @@ def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (
       | .references => s.referenceJump i
       | .search => s.searchJump i  -- WP3-U5
       | .audit => s.auditJump i  -- WP3-U7
-      | .build | .terminal => (s, #[])
+      | .build | .terminal | .scratch => (s, #[])  -- round 4 B6
     ({ s' with focus := .editor }, cs)
   | .panelClear => s.hidePanel
   | .previewTab i side =>  -- round 4 C2

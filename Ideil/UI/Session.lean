@@ -29,10 +29,12 @@ open Ideil.Core
 def panelTabName : PanelTab → String
   | .build => "build" | .problems => "problems" | .references => "references"
   | .terminal => "terminal" | .search => "search" | .audit => "audit"
+  | .scratch => "scratch"  -- round 4 B6
 
 def panelTabOf? : String → Option PanelTab
   | "build" => some .build | "problems" => some .problems | "references" => some .references
   | "terminal" => some .terminal | "search" => some .search | "audit" => some .audit
+  | "scratch" => some .scratch  -- round 4 B6
   | _ => none
 
 namespace State

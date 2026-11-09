@@ -264,7 +264,7 @@ def panelListSize (s : State) : Nat :=
   | .references => s.panel.refs.size
   | .search => s.panel.search.hits.size + (if s.panel.search.truncated then 1 else 0)  -- WP3-U5; F-3: the truncation row
   | .audit => s.panel.auditRows.size  -- WP3-U7
-  | .build | .terminal => 0
+  | .build | .terminal | .scratch => 0  -- round 4 B6
 
 /-- F10: show the Problems tab, or hide the panel when it is already showing it. -/
 def toggleProblems (s : State) : State × Array Cmd :=
@@ -322,15 +322,17 @@ def panelListEnter (s : State) : State × Array Cmd :=
   | .search => s.searchJump s.panel.searchSel  -- WP3-U5
   | .audit => s.auditJump s.panel.auditSel  -- WP3-U7
   | .build => s.panelEnter
-  | .terminal => (s, #[])
+  | .terminal | .scratch => (s, #[])  -- round 4 B6: `scratchKey` takes Enter first
 
 /-- WP3-U7: the tab after `t` with the Audit tab between Search and Build (`nextTab` skips it
 until an audit was made). -/
 def nextPanelTab' (t : PanelTab) (fwd : Bool) : PanelTab :=
   match t, fwd with
   | .search, true => .audit
-  | .audit, true => .build
-  | .build, false => .audit
+  | .audit, true => .scratch  -- round 4 B6: the Scratchpad tab after Audit
+  | .scratch, true => .build
+  | .build, false => .scratch
+  | .scratch, false => .audit
   | .audit, false => .search
   | .build, true => .problems | .problems, true => .references | .references, true => .terminal
   | .terminal, true => .search
@@ -347,14 +349,16 @@ def nextPanelTab (t : PanelTab) (fwd : Bool) : PanelTab :=
   | .terminal, false => .references
   | .search, false => .terminal
   | .audit, fwd => nextPanelTab' .audit fwd  -- WP3-U7
+  | .scratch, fwd => nextPanelTab' .scratch fwd  -- round 4 B6
 
 /-- WP3-U5: the next tab, skipping the Search tab until a search was made (WP3-U7: and the
 Audit tab until an audit was made). -/
 def _root_.Ideil.UI.PanelState.nextTab (p : PanelState) (fwd : Bool) : PanelTab := Id.run do
   let skip (t : PanelTab) : Bool :=
-    (t == .search && p.search.query.isEmpty) || (t == .audit && p.auditRows.isEmpty)
+    (t == .search && p.search.query.isEmpty) || (t == .audit && p.auditRows.isEmpty) ||
+    (t == .scratch && !p.scratchUsed)  -- round 4 B6
   let mut t := nextPanelTab' p.tab fwd
-  for _ in [0:3] do
+  for _ in [0:4] do
     if skip t then t := nextPanelTab' t fwd
   return t
 

@@ -2,7 +2,8 @@ import Ideil.UI.RunCore
 import Ideil.UI.RunPanel
 import Ideil.UI.RunInfoview
 import Ideil.UI.CodeActions
-import Ideil.UI.RunDocs  -- B4
+import Ideil.UI.RunDocs
+import Ideil.UI.RunScratch  -- B6  -- B4
 
 /-!
 # Engine-backed navigation (WP2-P7)
@@ -246,6 +247,7 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
         ({ s with hover? := some { hs with infoAt? := s.goalHoverAnchor? } }, #[])
   | .codeActions id cas => (s.codeActionsAnswer id cas, #[])  -- E3 (its own staleness rule)
   | .docs id loc? name => if !latest id then (s, #[]) else s.docsAnswer loc? name  -- B4
+  | .scratch id ds => s.scratchAnswer id ds  -- B6 (its own id rule: `ScratchState.pending?`)
   | .symbols id ss =>
     -- WP3-U8: cache for the outline section and the breadcrumbs
     let s := if latest id || s.cur.symbolsAsk.any (·.1 == id) then

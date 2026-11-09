@@ -7,6 +7,7 @@ import Ideil.Rt.Pty
 import Ideil.Project.Tree
 import Ideil.Project.ThemeFile
 import Ideil.Project.Config
+import Ideil.Project.ScratchFile  -- round 4 B6
 import Ideil.Project.Session
 import Ideil.Project.Search
 import Ideil.Project.Git
@@ -620,6 +621,11 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   -- Round 4 W3: the palette's recently used commands, written at once (tiny; before a quit)
   | .io (.saveCommandMru keys) =>
     sh := pushEvent sh (.app (.commandMruSaved (← Ideil.Project.Config.saveCommands keys)))
+  -- round 4 B6: the scratchpad history (tiny; synchronous)
+  | .io (.saveScratchHistory lines) =>
+    sh := pushEvent sh (.app (.scratchHistorySaved (← Ideil.Project.ScratchFile.save lines)))
+  | .io .loadScratchHistory =>
+    sh := pushEvent sh (.app (.scratchHistoryLoaded (← Ideil.Project.ScratchFile.load)))
   -- round 4 W2: session files (synchronous: small, and the save before a quit must land)
   | .io (.loadSession root) =>
     let (sess?, n) ← try Ideil.Project.Session.loadPruned root catch _ => pure (none, 0)
@@ -863,6 +869,7 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   -- F-1 (QA7-107): with no size yet (the GUI passes 0 × 0) a one-cell view would scroll a
   -- restored cursor's column (and line) to the edge; the GUI makes it visible at its real size
   let st := if cols == 0 then st else st.ensureVisible
+  let st := { st with scratch := { st.scratch with on := (← Ideil.Project.ScratchFile.path).isSome } }  -- round 4 B6
   return (st.initTheme {}).withCommandMru (← Ideil.Project.Config.commandsPath).isSome
     (← Ideil.Project.Config.loadCommands)  -- round 4 W3
 

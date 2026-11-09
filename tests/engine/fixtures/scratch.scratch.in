@@ -1,0 +1,3 @@
+#eval two + two
+#check Nat.add_comm
+#eval (1 : Nat) / 0

@@ -1,0 +1,31 @@
+# Round 4 B6 mouse-only proof (scripts/gui-smoke.sh r14): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
+# the embedded engine) on a copy of tests/fixtures/ok.lean with IDEIL_SCRATCH_HISTORY pointing at a seeded
+# history file (`#check Nat.add_comm`, then `#eval 2 + 2` as the newest entry). Blueprint ▸ Scratchpad shows the
+# panel's Scratchpad tab with the `[Run] [Clear] [History]` row and the `λ>` input; the click on `[History]`
+# opens the history pick (newest first); the click on its first row puts `#eval 2 + 2` in the input; the click
+# on `[Run]` evaluates it in the file's context (`› #eval 2 + 2` then `✓ 4`); the click on `[Clear]` empties
+# the rows. Mouse-only: wait/move/mouse/menu/resize/shot/quit steps; the cells are pinned by
+# LeanTests/B6Scratch.lean (`ScriptCells`: the button row is body row 0 of the panel, the pick row from
+# `pickGeo?`).
+resize 140 40
+wait 3000
+menu Blueprint Scratchpad
+wait 800
+shot scratchpad_open.png
+mouse press 47 29
+mouse release 47 29
+wait 600
+shot scratchpad_history.png
+mouse press 45 2
+mouse release 45 2
+wait 400
+shot scratchpad_filled.png
+mouse press 31 29
+mouse release 31 29
+wait 4000
+shot scratchpad_result.png
+mouse press 38 29
+mouse release 38 29
+wait 400
+shot scratchpad_cleared.png
+quit

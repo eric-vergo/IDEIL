@@ -672,6 +672,7 @@ def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=
   if l.panel.isEmpty then scr else
   let scr := Panel.draw scr s.panel s.build s.problems l.panel s.theme
   let scr := if s.panel.tab == .terminal then Terminal.draw scr s.term l.panel s.theme else scr  -- WP3-T3
+  let scr := if s.panel.tab == .scratch then s.scratch.draw scr l.panel s.theme (Panel.buttonRows .scratch) else scr  -- round 4 B6
   -- WP3-U8: ` ⤢ ×` on the right of the header
   let scr := if !s.prefs.chrome.panelButtons || l.panel.w < 8 then scr else
     scr.putStr l.panel.y (l.panel.x + l.panel.w - 4) " ⤢ ×" s.theme.panelHeader 4
@@ -1164,6 +1165,9 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   -- WP3-T3: the focused terminal shows the shell's cursor (none when DECTCEM hid it)
   let cursor := if s.focus == .panel && s.panel.tab == .terminal then
       Terminal.cursor? s.term (Terminal.bodyRect l) else cursor
+  -- round 4 B6: the focused scratchpad shows its cursor in the input line
+  let cursor := if s.focus == .panel && s.panel.tab == .scratch then
+      s.scratch.cursor? l.panel (Panel.buttonRows .scratch) else cursor
   match s.overlay with
   | some (.prompt pr) =>
     let (scr', c) := drawPrompt scr s pr

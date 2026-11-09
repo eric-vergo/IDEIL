@@ -280,6 +280,57 @@ def elabResult (st : State) : IO (Option ElabResult) := do
     | none => break
   return some { headerEnv := hps.cmdState.env, commands := cmds }
 
+/-! ## Scratchpad (round 4 B6)
+
+`evalScratch` elaborates the scratch text with `Elab.IO.processCommands` (as `elabAux` does for
+the `#eval` display) in the command state after the last command of the current version, so
+the file's `open`s, namespaces, variables and definitions are in scope; the header state when
+the file has no command. Lean's messages are converted exactly like the file's (`convertMessages`)
+with positions in the scratch text. `#eval` runs in this process (the worker when supervised):
+the run is bounded by two goal timeouts, after which `scratchTimeoutMsg` is answered while the
+task keeps running until the engine restarts (the supervised watchdog's stuck rule, Ctrl-R). -/
+
+/-- The command state after the last command of the current, fully reported version (the header
+state when the file has no command); `none` while elaborating or without a document. -/
+def lastCmdState (st : State) : IO (Option Elab.Command.State) := do
+  let some d ← st.doc.get | return none
+  let r ← st.report.get
+  unless r.done && r.gen == d.gen do return none
+  let some parsed := d.snap.result? | return none
+  let some hps := parsed.processedSnap.get.result? | return none
+  let mut cs := hps.cmdState
+  let mut cur := hps.firstCmdSnap.get
+  repeat
+    cs := cur.elabSnap.resultSnap.get.cmdState
+    match cur.nextCmdSnap? with
+    | some n => cur := n.get
+    | none => break
+  return some cs
+
+def evalScratch (st : State) (text : String) : IO (Array Diagnostic) := do
+  -- the latest `update` reaches the processor, then the version finishes (one goal timeout)
+  let _ ← waitTimeout (← st.lastRun.get) st.goalTimeoutMs
+  let deadline := (← IO.monoMsNow) + st.goalTimeoutMs
+  let mut cs? ← lastCmdState st
+  while cs?.isNone && (← IO.monoMsNow) < deadline do
+    IO.sleep 20
+    cs? ← lastCmdState st
+  let some cs := cs? | return #[scratchError scratchNotReadyMsg]
+  let text := text.crlfToLf
+  let inputCtx := Parser.mkInputContext text "<scratch>"
+  let cs := { cs with
+    messages := {}
+    scopes := cs.scopes.map fun sc => { sc with opts := Elab.async.set sc.opts false } }
+  let budget := 2 * st.goalTimeoutMs
+  let task ← IO.asTask (prio := .dedicated) do
+    let s ← Elab.IO.processCommands inputCtx {} cs
+    let (ds, _) ← convertMessages text.toFileMap s.commandState.messages
+    pure ds
+  match ← waitTimeout task budget with
+  | some (.ok ds) => return sortDiagnostics ds
+  | some (.error e) => return #[scratchError s!"scratch: {e}"]
+  | none => return #[scratchError (scratchTimeoutMsg budget)]
+
 /-- Cancel all outstanding elaboration of `d` (in the background: `cancelRec`
 walks the tree). Cancellation is cooperative: it stops elaboration at its next
 `checkInterrupted`, but not interpreted `#eval` code that never returns to the
@@ -376,6 +427,8 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
     hoverGoalTerm := fun pos g part line col width => hoverGoalTerm st pos g part line col width
     -- E3
     codeActionsAt := codeActionsAt st
+    -- B6
+    evalScratch := evalScratch st
   }
 
 end Ideil.Engine.Embedded

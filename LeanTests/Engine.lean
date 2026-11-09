@@ -128,7 +128,8 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
     .update 7 "x\r\ny", .goalsAt p, .waitIdle 60000, .restart, .shutdown, .hoverAt p,
     .definitionAt p, .completionsAt p 200 20, .semanticTokens, .symbols, .referencesAt p,
     .renameAt p "y'", .goalsStructuredAt p 80 true, .declStatus,
-    .auditDecls, .kernelCheck, .verify .conLeche 30000, .verify .leanchecker 0, .verify .off 5]
+    .auditDecls, .kernelCheck, .verify .conLeche 30000, .verify .leanchecker 0, .verify .off 5,
+    .evalScratch "#eval two + two\n#check Nat.add_comm"]  -- B6
   for q in reqs do
     check r s!"Req round trip: {repr q}" (roundTrip q) (encodeLine q)
     check r s!"ReqMsg round trip: {repr q}" (roundTrip ({ id := 42, req := q } : ReqMsg))
@@ -170,7 +171,9 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
     .audit none, .audit (some #[]), .audit (some #[audit, { audit with hasSorry := false, axioms := #[] }]),
     .kernel none, .kernel (some {}), .kernel (some route),
     .verdict none, .verdict (some { outcome := .accepted, code := some 0, accepted := 26, ms := 12 }),
-    .verdict (some verdict), .verdict (some { verdict with outcome := .timeout, code := none, checker := .leanchecker })]
+    .verdict (some verdict), .verdict (some { verdict with outcome := .timeout, code := none, checker := .leanchecker }),
+    -- B6
+    .scratch #[], .scratch #[diag, Ideil.Engine.scratchError Ideil.Engine.scratchNotReadyMsg]]
   for x in resps do
     check r s!"Resp round trip: {repr x}" (roundTrip x) (encodeLine x)
     check r s!"Msg.resp round trip: {repr x}" (roundTrip (Msg.resp 9 x))
@@ -545,6 +548,36 @@ def sorryActionTests (r : IO.Ref Result) : IO Unit := do
   eng.shutdown
 
 open Ideil.Engine in
+/-- Round 4 B6: `Engine.evalScratch` on the embedded engine: the file's definitions are in scope,
+`#check` prints the signature, an unknown identifier is an error positioned in the scratch text,
+the header state serves an empty file, and the external engine's default answers `#[]`. -/
+def scratchTests (r : IO.Ref Result) : IO Unit := do
+  let eng ← Embedded.create 5000
+  eng.openDoc "/tmp/ideil-b6-scratch.lean" "def two := 2\n"
+  let ds ← eng.evalScratch "#eval two + two\n#check Nat.add_comm\n#eval foo"
+  check r "B6 evalScratch: #eval two + two is 4 at 0:0" (ds.any fun d => d.severity == .info && d.message.trimAscii == "4" && d.range.start == ⟨0, 0⟩) s!"{repr ds}"
+  check r "B6 evalScratch: #check Nat.add_comm on line 1" (ds.any fun d => d.severity == .info && d.message.startsWith "Nat.add_comm" && d.range.start.line == 1) s!"{repr ds}"
+  check r "B6 evalScratch: unknown identifier is an error on line 2" (ds.any fun d => d.severity == .error && d.range.start == ⟨2, 6⟩ && (d.message.splitOn "foo").length > 1) s!"{repr ds}"
+  check r "B6 evalScratch: sorted by position" (ds.size == 3 && ds[0]!.range.start.line == 0 && ds[2]!.range.start.line == 2) ""
+  eng.update 1 ""
+  let ds2 ← eng.evalScratch "#eval 1 + 1"
+  check r "B6 evalScratch on an empty file: the header state" (ds2.any fun d => d.message.trimAscii == "2") s!"{repr ds2}"
+  check r "B6 evalScratch: no message → #[]" ((← eng.evalScratch "def x := 1").isEmpty) ""
+  eng.shutdown
+  let ext : Engine := {
+    openDoc := (fun _ _ => pure ())
+    update := (fun _ _ => pure ())
+    status := pure default
+    diagnostics := pure #[]
+    goalsAt := (fun _ => pure none)
+    waitIdle := (fun _ => pure true)
+    restart := pure ()
+    shutdown := pure () }
+  check r "B6 Engine.evalScratch default: #[]" ((← ext.evalScratch "#eval 1").isEmpty) ""
+  check r "B6 scratchError / messages" ((scratchError "m").severity == .error && (scratchError "m").range.start == ⟨0, 0⟩ &&
+    (scratchTimeoutMsg 3000).startsWith "scratch evaluation did not finish in 3000 ms") ""
+
+open Ideil.Engine in
 /-- F-4 (QA6-102): a worker that never says `hello` (here: `IDEIL_FAULT=worker-hang-hello`)
 is reported as not responding: the label tag, the note once; a normal worker is not. -/
 def helloTests (r : IO.Ref Result) : IO Unit := do
@@ -589,6 +622,7 @@ def main : IO UInt32 := do
   codeActionTests r
   watchdogTests r
   sorryActionTests r
+  scratchTests r  -- B6
   dependentSorryTests r
   helloTests r
   let res ← r.get

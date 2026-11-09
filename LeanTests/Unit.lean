@@ -12,6 +12,7 @@ import Ideil.Term.Vt
 import Ideil.Term.Encode
 import Ideil.Rt.Pty
 import Ideil.Project.ThemeFile
+import Ideil.Project.ScratchFile  -- round 4 B6
 import Ideil.Project.Search
 import Ideil.Project.Git
 
@@ -3355,6 +3356,7 @@ def main : IO UInt32 := do
   Ideil.Project.Tree.recentDisabled.set true  -- F (QA6-506): nor its recent list
   Ideil.Project.ThemeFile.disabled.set true  -- F (QA6-506): nor its theme.conf
   Ideil.Project.Session.disabled.set true  -- round 4 W2: nor its sessions/
+  Ideil.Project.ScratchFile.disabled.set true  -- round 4 B6: nor its scratch history
   let s0 : State := {}
   -- typing, newline, backspace, delete
   let s := typeStr s0 "héllo"

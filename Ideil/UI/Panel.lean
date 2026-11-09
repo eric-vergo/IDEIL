@@ -34,6 +34,8 @@ inductive PanelTab | build | problems | references
   | search
   /-- WP3-U7: the Comparator audit's verdict and per-declaration rows. -/
   | audit
+  /-- Round 4 B6: the scratchpad (`Ideil/UI/Scratch.lean` draws its body). -/
+  | scratch
 deriving Repr, BEq, Inhabited
 
 /-- A row of the Problems tab. -/
@@ -69,6 +71,8 @@ structure PanelState where
   auditRows : Array AuditRow := #[]
   auditSel : Nat := 0
   auditScroll : Nat := 0
+  /-- Round 4 B6: the scratchpad was opened (the header lists its tab from then on). -/
+  scratchUsed : Bool := false
 deriving Repr, Inhabited
 
 def severityWord : Severity → String
@@ -117,7 +121,8 @@ def tabLabels (p : PanelState) (b : BuildPanel) (problems : Nat) :
     (.terminal, "Terminal")] ++  -- WP3-T3
     -- WP3-U5: the Search tab shows once a search was made
     (if p.searchUsed then #[(.search, Search.label p.search)] else #[]) ++
-    (if p.auditUsed then #[(.audit, "Audit")] else #[])  -- WP3-U7
+    (if p.auditUsed then #[(.audit, "Audit")] else #[]) ++  -- WP3-U7
+    (if p.scratchUsed || p.tab == .scratch then #[(.scratch, "Scratchpad")] else #[])  -- round 4 B6
   let mut x := 1
   let mut out := #[]
   for (t, n) in names do
@@ -137,7 +142,7 @@ def listPos (p : PanelState) : Option (Nat × Nat) :=
   | .references => some (p.refSel, p.refScroll)
   | .search => some (p.searchSel, p.searchScroll)  -- WP3-U5
   | .audit => some (p.auditSel, p.auditScroll)  -- WP3-U7
-  | .build | .terminal => none
+  | .build | .terminal | .scratch => none  -- round 4 B6: the scratchpad has no list
 
 /-- Move the list tab's selection to `sel` (clamped to `n` rows), keeping it inside a body
 of `body` rows. -/
@@ -151,7 +156,7 @@ def select (p : PanelState) (sel n body : Nat) : PanelState :=
   | .references => { p with refSel := sel, refScroll := sc }
   | .search => { p with searchSel := sel, searchScroll := sc }  -- WP3-U5
   | .audit => { p with auditSel := sel, auditScroll := sc }  -- WP3-U7
-  | .build | .terminal => p
+  | .build | .terminal | .scratch => p
 
 end PanelState
 
@@ -174,6 +179,9 @@ deriving Repr, BEq, Inhabited
 def buttons (t : PanelTab) (running : Bool := false) : Array PanelButton :=
   match t with
   | .build => if running then #[{ label := "Cancel", cmd := .buildCancel }] else #[]
+  -- round 4 B6: the scratchpad's buttons (`RunScratch`)
+  | .scratch => #[{ label := "Run", cmd := .scratchRun }, { label := "Clear", cmd := .scratchClear },
+      { label := "History", cmd := .scratchHistory }]
   | _ => #[]
 
 /-- Body rows the button row takes (0 or 1). -/
@@ -265,11 +273,13 @@ def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Prob
     | .terminal => "(F6 leaves, Alt-` hides)"  -- WP3-T3
     | .search => "(Enter jumps, Esc hides)"  -- WP3-U5
     | .audit => "(Enter jumps into the Solution, Esc hides)"  -- WP3-U7
+    | .scratch => "(Enter runs, Up/Down history, Ctrl-L clears, Esc leaves)"  -- round 4 B6
   let kx := rc.x + tabsEnd + 2
   if kx < rc.x + rc.w then
     scr := scr.putStr rc.y kx keys hdr (rc.x + rc.w - kx)
   if p.tab == .build then return scr
   if p.tab == .terminal then return scr  -- WP3-T3: `Terminal.draw` fills the body
+  if p.tab == .scratch then return scr  -- round 4 B6: `ScratchState.draw` fills the body
   let body := rc.h - 1
   for i in [0:body] do
     scr := scr.fill (rc.y + 1 + i) rc.x rc.w Cell.blank

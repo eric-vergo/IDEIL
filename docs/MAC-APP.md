@@ -267,7 +267,10 @@ were none, so the default stays ad hoc. Keeping projects outside the protected f
 - `~/.config/ideil/theme.conf`: the colour theme, written by the theme editor's Save; read at
   launch unless `IDEIL_THEME` names a preset, another file or `off` (`docs/THEMES.md`).
 - `~/.config/ideil/recent`: recent files for quick open (`IDEIL_RECENT=<path>|off`).
-- The test executables and the pty harness switch all three off, so tests never write under
+- `~/.config/ideil/scratch`: the scratchpad's command history (round 4 B6; one command per line,
+  oldest first, last 200), read when the Scratchpad tab first opens and written after every run
+  (`IDEIL_SCRATCH_HISTORY=<path>|off`).
+- The test executables and the pty harness switch all of these off, so tests never write under
   `~/.config` (F, QA6-506; `scripts/home-leak-check.sh`).
 
 ## Limits

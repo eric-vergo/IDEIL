@@ -235,6 +235,9 @@ def dispatchKey (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
     match s.termKey k m with
     | some r => r
     | none =>
+    match s.scratchKey k m with  -- round 4 B6: the focused scratchpad's input
+    | some r => r
+    | none =>
     -- P7: the completion popup and the hover box come first in the Esc stack
     match s.navPopupKey k m with
     | some r => r
@@ -366,6 +369,9 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     match s.termMouse m with  -- WP3-T3: wheel and press on the terminal body
     | some r => r
     | none =>
+    match s.scratchMouse m with  -- round 4 B6: wheel, input row, output rows of the scratchpad
+    | some r => r
+    | none =>
     match s.p4Mouse m with
     | some (s', c) => (s'.dropStaleAbbrev, c)
     | none =>
@@ -393,6 +399,9 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     | some r => r
     | none =>
     match s.termMsg m with  -- WP3-T3: shell output, spawn and exit
+    | some r => r
+    | none =>
+    match s.scratchMsg m with  -- round 4 B6: the scratchpad history file
     | some r => r
     | none =>
     match s.workspaceMsg m with  -- WP4-W1: dialog answers, the path prompt's listings

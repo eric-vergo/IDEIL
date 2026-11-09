@@ -24,6 +24,7 @@ import Ideil.UI.Config
 import Ideil.UI.Diff
 import Ideil.UI.ColorPicker
 import Ideil.UI.MarkdownState
+import Ideil.UI.Scratch  -- round 4 B6
 
 /-!
 # Editor state
@@ -111,6 +112,13 @@ inductive AppJob where
   | webLoad (url : String)
   /-- Round 4 B3: order the web window out (answer from the window: `AppMsg.webEvent "closed"`). -/
   | webClose
+  -- B6 begin
+  /-- Round 4 B6: write the scratchpad history (`~/.config/ideil/scratch`; answer:
+  `AppMsg.scratchHistorySaved`). -/
+  | saveScratchHistory (lines : Array String)
+  /-- Round 4 B6: read the scratchpad history (answer: `AppMsg.scratchHistoryLoaded`). -/
+  | loadScratchHistory
+  -- B6 end
 deriving Repr, BEq, Inhabited
 
 /-- Round 4 B1: what `Cmd.blueprint` asks the engine bridge to do. -/
@@ -230,6 +238,11 @@ inductive NavKind where
   its hosted documentation page (`EngineUpdate.docs`, `Ideil/UI/RunDocs.lean`); tag 9. -/
   | docs
   -- B4 end
+  -- B6 begin
+  /-- Round 4 B6: evaluate `text` (`#eval`, `#check`, …) after the file's last command
+  (`EngineUpdate.scratch`, `Ideil/UI/RunScratch.lean`); tag 10. -/
+  | scratch (text : String)
+  -- B6 end
 deriving Repr, BEq, Inhabited
 
 -- E2b begin
@@ -303,6 +316,10 @@ inductive NavAnswer where
   (`""`: no hover signature). -/
   | docs (id : Nat) (loc? : Option UILocation) (name : String)
   -- B4 end
+  -- B6 begin
+  /-- Round 4 B6: the messages of the scratch commands (positions in the scratch text). -/
+  | scratch (id : Nat) (diags : Array Diag)
+  -- B6 end
 deriving Repr, BEq, Inhabited
 -- P7 end
 
@@ -418,6 +435,10 @@ structure EngineUpdate where
   /-- Round 4 B4: answer to `NavKind.docs` (request id, definition location, full name). -/
   docs : Option (Nat × Option UILocation × String) := none
   -- B4 end
+  -- B6 begin
+  /-- Round 4 B6: answer to `NavKind.scratch` (request id, the messages as diagnostics). -/
+  scratch : Option (Nat × Array Diag) := none
+  -- B6 end
 deriving Inhabited
 
 /-- One open document (a tab). -/
@@ -701,6 +722,9 @@ structure State where
   /-- The documentation site (`""`: `DocsUrl.docsBase`); `IDEIL_DOCS_BASE` (tests) overrides. -/
   docsBase : String := ""
   -- B4 end
+  -- B6 begin (scratchpad; `Ideil/UI/Scratch.lean`, `Ideil/UI/RunScratch.lean`) ----------------
+  scratch : ScratchState := {}
+  -- B6 end
 deriving Inhabited
 
 namespace State
@@ -1046,7 +1070,8 @@ def queueNavAnswers (s : State) (u : EngineUpdate) : State :=
     (u.symbols.map fun (i, x) => NavAnswer.symbols i x).toArray ++
     (u.goalHover.map fun (i, h) => NavAnswer.goalHover i h).toArray ++  -- E2b
     (u.codeActions.map fun (i, c) => NavAnswer.codeActions i c).toArray ++  -- E3
-    (u.docs.map fun (i, l, n) => NavAnswer.docs i l n).toArray  -- B4
+    (u.docs.map fun (i, l, n) => NavAnswer.docs i l n).toArray ++  -- B4
+    (u.scratch.map fun (i, d) => NavAnswer.scratch i d).toArray  -- B6
   if a.isEmpty then s else { s with navInbox := s.navInbox ++ a }
 -- P7 end
 

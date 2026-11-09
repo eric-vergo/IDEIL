@@ -26,6 +26,7 @@ import LeanTests.F1Round4
 import LeanTests.B3Web
 import LeanTests.B1Blueprint
 import LeanTests.B4Docs
+import LeanTests.B6Scratch
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -59,6 +60,7 @@ def main : IO UInt32 := do
   Ideil.Project.Tree.recentDisabled.set true  -- F (QA6-506): nor its recent list
   Ideil.Project.ThemeFile.disabled.set true  -- F (QA6-506): nor its theme.conf
   Ideil.Project.Session.disabled.set true  -- round 4 W2: nor its sessions/
+  Ideil.Project.ScratchFile.disabled.set true  -- round 4 B6: nor its scratch history
   let red : Style := { fg := Color.red }
   -- 1. runs of equal style are merged; eol fills the rest of the row
   let scr := ((Screen.blank 10 2).putStr 0 0 "abc" red).putStr 0 3 "de"
@@ -382,6 +384,8 @@ def main : IO UInt32 := do
   B1Blueprint.run (fun n ok d => check r n ok d)
   -- round 4 B4: Mathlib docs lookup (LeanTests/B4Docs.lean)
   B4Docs.run (fun n ok d => check r n ok d)
+  -- round 4 B6: the scratchpad (LeanTests/B6Scratch.lean)
+  B6Scratch.run (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

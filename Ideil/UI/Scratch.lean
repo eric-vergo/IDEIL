@@ -1,0 +1,278 @@
+import Ideil.Term.Screen
+import Ideil.Term.Width
+import Ideil.UI.Theme
+import Ideil.UI.Layout
+import Ideil.UI.Infoview
+
+/-!
+# Scratchpad (round 4 B6): the pure state and its drawing
+
+The scratchpad is a panel tab (`PanelTab.scratch`) that evaluates `#eval` / `#check` commands in
+the active Lean file's context: the engine elaborates the typed text after the file's last
+command (`Engine.evalScratch`, the bridge's `NavKind.scratch` request, tag 10) and the messages
+come back as `Diag`s. The body shows, under the `[Run] [Clear] [History]` button row, the output
+rows oldest first (`›` before a command, `✓` before its results, `✗` before an error, following
+lines of a message indented) and the input line `λ> …` last, with the screen cursor in it while
+the panel has the focus. `scroll` counts rows scrolled up from the bottom (0: the newest rows).
+
+The reducer (keys, mouse, the request / answer flow, the history file) is
+`Ideil/UI/RunScratch.lean`; the history itself is kept here (`pushHistory`, `histUp` / `histDown`
+with the typed draft restored past the newest entry), capped at `histMax` entries.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Term
+
+inductive ScratchKind
+  /-- A command as typed (`›`). -/
+  | cmd
+  /-- An info message (`✓`): the value of an `#eval`, the type of a `#check`. -/
+  | ok
+  /-- An error (`✗`). -/
+  | err
+  /-- A warning or a note (`!`). -/
+  | info
+deriving Repr, BEq, Inhabited
+
+structure ScratchRow where
+  text : String
+  kind : ScratchKind
+deriving Repr, BEq, Inhabited
+
+/-- The number of history entries kept (`Ideil.Project.ScratchFile.histMax` agrees). -/
+def Scratch.histMax : Nat := 200
+
+structure ScratchState where
+  input : String := ""
+  /-- Codepoint index into `input`. -/
+  cursor : Nat := 0
+  /-- Commands run, oldest first, no duplicates, at most `Scratch.histMax`. -/
+  history : Array String := #[]
+  /-- Browsing the history with Up / Down: the entry shown (`none`: the draft). -/
+  histIdx : Option Nat := none
+  /-- The input as typed before Up was pressed (Down past the newest entry restores it). -/
+  draft : String := ""
+  rows : Array ScratchRow := #[]
+  /-- The command in flight: its request id and text. -/
+  pending? : Option (Nat × String) := none
+  /-- Rows scrolled up from the bottom. -/
+  scroll : Nat := 0
+  /-- The history file is in use (`IDEIL_SCRATCH_HISTORY` not `off`; off in the tests). -/
+  on : Bool := false
+  /-- The history file was read (`AppJob.loadScratchHistory` answered). -/
+  loaded : Bool := false
+deriving Repr, BEq, Inhabited
+
+namespace ScratchState
+
+/-- The input line's prompt. -/
+def prompt : String := "λ> "
+
+/-! ## Editing the input -/
+
+def setInput (st : ScratchState) (t : String) : ScratchState :=
+  { st with input := t, cursor := t.length, histIdx := none }
+
+def insert (st : ScratchState) (c : Char) : ScratchState :=
+  let cs := st.input.toList
+  let t := String.ofList (cs.take st.cursor ++ [c] ++ cs.drop st.cursor)
+  { st with input := t, cursor := st.cursor + 1, histIdx := none }
+
+def backspace (st : ScratchState) : ScratchState :=
+  if st.cursor == 0 then st else
+  let cs := st.input.toList
+  { st with input := String.ofList (cs.take (st.cursor - 1) ++ cs.drop st.cursor), cursor := st.cursor - 1, histIdx := none }
+
+def delete (st : ScratchState) : ScratchState :=
+  let cs := st.input.toList
+  if st.cursor ≥ cs.length then st else
+  { st with input := String.ofList (cs.take st.cursor ++ cs.drop (st.cursor + 1)), histIdx := none }
+
+def left (st : ScratchState) : ScratchState := { st with cursor := st.cursor - min st.cursor 1 }
+def right (st : ScratchState) : ScratchState := { st with cursor := min (st.cursor + 1) st.input.length }
+def home (st : ScratchState) : ScratchState := { st with cursor := 0 }
+def «end» (st : ScratchState) : ScratchState := { st with cursor := st.input.length }
+
+/-- Delete the word before the cursor (Ctrl-W / Alt-Backspace). -/
+def deleteWordLeft (st : ScratchState) : ScratchState :=
+  let cs := st.input.toList
+  let before := cs.take st.cursor
+  let trimmed := before.reverse.dropWhile (· == ' ')
+  let rest := trimmed.dropWhile (fun c => c != ' ')
+  let keep := rest.reverse
+  { st with input := String.ofList (keep ++ cs.drop st.cursor), cursor := keep.length, histIdx := none }
+
+/-! ## History -/
+
+/-- Record `cmd` as the newest entry (an older equal entry is dropped; `histMax` kept). -/
+def pushHistory (st : ScratchState) (cmd : String) : ScratchState :=
+  let c := cmd.trimAscii.toString
+  if c.isEmpty then st else
+  let h := (st.history.filter (· != c)).push c
+  { st with history := h.extract (h.size - min h.size Scratch.histMax) h.size }
+
+/-- Replace the history (the file was read): the file's entries first, then what this session ran. -/
+def mergeHistory (st : ScratchState) (lines : Array String) : ScratchState :=
+  let merged := lines.foldl (fun (acc : ScratchState) l => acc.pushHistory l) { st with history := #[] }
+  let merged := st.history.foldl (fun acc l => acc.pushHistory l) merged
+  { merged with loaded := true }
+
+/-- Up: the previous (older) entry; from the draft, the newest. -/
+def histUp (st : ScratchState) : ScratchState :=
+  if st.history.isEmpty then st else
+  match st.histIdx with
+  | none =>
+    let i := st.history.size - 1
+    { st with draft := st.input, histIdx := some i, input := st.history[i]!, cursor := st.history[i]!.length }
+  | some 0 => st
+  | some i =>
+    let i := i - 1
+    { st with histIdx := some i, input := st.history[i]!, cursor := st.history[i]!.length }
+
+/-- Down: the next (newer) entry; past the newest, the draft again. -/
+def histDown (st : ScratchState) : ScratchState :=
+  match st.histIdx with
+  | none => st
+  | some i =>
+    if i + 1 < st.history.size then
+      { st with histIdx := some (i + 1), input := st.history[i + 1]!, cursor := st.history[i + 1]!.length }
+    else { st with histIdx := none, input := st.draft, cursor := st.draft.length }
+
+/-! ## Running and answers -/
+
+/-- Enter / `[Run]`: the command row, the request in flight, the input cleared, the history
+updated, the view at the bottom. -/
+def submit (st : ScratchState) (id : Nat) : ScratchState :=
+  let cmd := st.input.trimAscii.toString
+  -- a run while another is in flight supersedes it (its answer is dropped by the id)
+  let rows := match st.pending? with
+    | some _ => st.rows.push { text := "superseded", kind := .err }
+    | none => st.rows
+  { (st.pushHistory cmd) with
+    rows := rows.push { text := cmd, kind := .cmd }, pending? := some (id, cmd),
+    input := "", cursor := 0, histIdx := none, draft := "", scroll := 0 }
+
+/-- The rows of one message: the first line with the mark's kind, the rest as plain lines. -/
+def rowsOfDiag (d : Diag) : Array ScratchRow :=
+  let kind := match d.severity with
+    | .error => ScratchKind.err
+    | .warning => .info
+    | .info => .ok
+  let ls := (d.message.splitOn "\n").toArray
+  let ls := if ls.isEmpty then #[""] else ls
+  ls.mapIdx fun i l => { text := l, kind := if i == 0 then kind else .info }
+
+/-- The engine's answer to request `id` (another id: dropped). No message: `✓ (no output)`. -/
+def answer (st : ScratchState) (id : Nat) (ds : Array Diag) : ScratchState :=
+  match st.pending? with
+  | some (pid, _) =>
+    if pid != id then st else
+    let rows := if ds.isEmpty then #[({ text := "(no output)", kind := .ok } : ScratchRow)]
+      else ds.foldl (fun acc d => acc ++ rowsOfDiag d) #[]
+    { st with rows := st.rows ++ rows, pending? := none, scroll := 0 }
+  | none => st
+
+/-- Ctrl-L / `[Clear]`. -/
+def clear (st : ScratchState) : ScratchState := { st with rows := #[], scroll := 0 }
+
+/-- The command of output row `i` (the nearest `›` row at or above it), for a click. -/
+def commandAt (st : ScratchState) (i : Nat) : Option String := Id.run do
+  let mut k := min i (st.rows.size - min st.rows.size 1)
+  while k < st.rows.size do
+    if st.rows[k]!.kind == .cmd then return some st.rows[k]!.text
+    if k == 0 then break
+    k := k - 1
+  return none
+
+/-! ## Layout -/
+
+/-- The mark before a row and its style. -/
+def mark (th : Theme) : ScratchKind → String × Style
+  | .cmd => ("› ", { th.accent with bold := true })
+  | .ok => ("✓ ", { fg := th.gitAdded.fg })
+  | .err => ("✗ ", { fg := (th.diag .error).fg })
+  | .info => ("  ", {})
+
+/-- The rows drawn (oldest first) in a body of `n` output rows: the newest `n` unless scrolled
+up; a pending command adds an `evaluating…` row at the end. -/
+def visibleRows (st : ScratchState) (n : Nat) : Array ScratchRow :=
+  let all := match st.pending? with
+    | some _ => st.rows.push { text := "evaluating…", kind := .info }
+    | none => st.rows
+  let endIdx := all.size - min all.size st.scroll
+  let startIdx := endIdx - min endIdx n
+  all.extract startIdx endIdx
+
+/-- The largest useful `scroll` for a body of `n` output rows. -/
+def maxScroll (st : ScratchState) (n : Nat) : Nat :=
+  let total := st.rows.size + (if st.pending?.isSome then 1 else 0)
+  total - min total n
+
+def scrollBy (st : ScratchState) (d : Int) (n : Nat) : ScratchState :=
+  let s := Int.toNat (max 0 (Int.ofNat st.scroll + d))
+  { st with scroll := min s (st.maxScroll n) }
+
+/-- Columns the input is scrolled by so that the cursor fits in `w` columns after the prompt. -/
+def inputScroll (st : ScratchState) (w : Nat) : Nat :=
+  let avail := w - min w (prompt.length + 1)
+  if avail == 0 then st.cursor else
+  if st.cursor < avail then 0 else st.cursor + 1 - avail
+
+/-- The body rectangle under the header and the button row (`bRows`). -/
+def bodyRect (rc : Rect) (bRows : Nat) : Rect :=
+  let top := 1 + bRows
+  ⟨rc.x, rc.y + top, rc.w, rc.h - min rc.h top⟩
+
+/-- Draw the scratchpad into the panel rectangle `rc` (its header and button row were drawn by
+`Panel.draw`): the output rows, then the input line. -/
+def draw (scr : Screen) (st : ScratchState) (rc : Rect) (th : Theme) (bRows : Nat) : Screen := Id.run do
+  let b := bodyRect rc bRows
+  if b.h == 0 || b.w == 0 then return scr
+  let mut scr := scr
+  for i in [0:b.h] do
+    scr := scr.fill (b.y + i) b.x b.w Cell.blank
+  let n := b.h - 1
+  let rows := st.visibleRows n
+  if rows.isEmpty && n > 0 then
+    scr := scr.putStr b.y b.x " Type a command (#eval, #check, …) and press Enter; Up/Down recall, Ctrl-L clears" th.dim b.w
+  for i in [0:rows.size] do
+    let r := rows[i]!
+    let (m, mst) := mark th r.kind
+    scr := scr.putStr (b.y + i) b.x m mst b.w
+    let w := b.w - min b.w 2
+    let txtStyle : Style := if r.kind == .err then { fg := (th.diag .error).fg } else if r.kind == .cmd then { bold := true } else {}
+    scr := scr.putStr (b.y + i) (b.x + 2) (ellipsize r.text w) txtStyle w
+  -- the input line, last
+  let y := b.y + n
+  scr := scr.putStr y b.x prompt { th.accent with bold := true } b.w
+  let sc := st.inputScroll b.w
+  let shown := String.ofList (st.input.toList.drop sc)
+  let w := b.w - min b.w prompt.length
+  scr := scr.putStr y (b.x + prompt.length) (ellipsize shown w) {} w
+  return scr
+
+/-- The screen cursor (row, col) in the input line. -/
+def cursor? (st : ScratchState) (rc : Rect) (bRows : Nat) : Option (Nat × Nat) :=
+  let b := bodyRect rc bRows
+  if b.h == 0 || b.w == 0 then none else
+  let sc := st.inputScroll b.w
+  let cx := prompt.length + listWidth (st.input.toList.drop sc |>.take (st.cursor - min st.cursor sc))
+  if cx < b.w then some (b.y + b.h - 1, b.x + cx) else none
+
+/-- What screen row `row` of the body is: `some (some i)` the output row with absolute index `i`
+(into `rows`, the pending row excluded), `some none` the input line, `none` outside. -/
+def rowAt (st : ScratchState) (rc : Rect) (bRows : Nat) (row : Nat) : Option (Option Nat) :=
+  let b := bodyRect rc bRows
+  if b.h == 0 || row < b.y || row ≥ b.y + b.h then none else
+  if row == b.y + b.h - 1 then some none else
+  let n := b.h - 1
+  let all := st.rows.size + (if st.pending?.isSome then 1 else 0)
+  let endIdx := all - min all st.scroll
+  let startIdx := endIdx - min endIdx n
+  let k := startIdx + (row - b.y)
+  if k < endIdx && k < st.rows.size then some (some k) else none
+
+end ScratchState
+
+end Ideil.UI

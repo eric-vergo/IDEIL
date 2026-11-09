@@ -120,6 +120,7 @@ def query (eng : Engine) : Req → IO Resp
   | .verify checker t => return .verdict (← eng.verify checker t)
   | .hoverGoalTerm pos g part line col w => return .goalHover (← eng.hoverGoalTerm pos g part line col w)
   | .codeActionsAt r => return .codeActions (← eng.codeActionsAt r)
+  | .evalScratch t => return .scratch (← eng.evalScratch t)  -- B6
   | r => return .error s!"not a query: {repr r}"
 
 partial def serve (a : Args) (pid : Nat) (exit : UInt8 → IO Unit) : IO Unit := do

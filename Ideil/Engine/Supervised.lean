@@ -659,6 +659,12 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
       match ← call st (.codeActionsAt r) t with
       | some (.codeActions cas) => return cas
       | _ => return #[]
+    -- B6: the worker waits a goal timeout for the file and bounds the commands by two more
+    evalScratch := fun t => do
+      match ← call st (.evalScratch t) (q + 2 * st.goalTimeoutMs) with
+      | some (.scratch ds) => return ds
+      | some (.error e) => return #[scratchError s!"scratch: {e}"]
+      | _ => return #[scratchError "scratch: no answer from the worker (it may have exited; Ctrl-R restarts it)"]
   }
 
 end Ideil.Engine.Supervised

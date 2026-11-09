@@ -1,0 +1,140 @@
+"""Round 4 B6: the scratchpad in the terminal with the embedded engine (scenario `91_scratchpad`
+as a Python test: the engine's timing needs waits the scenario grammar does not have).
+
+    python3 -m unittest discover -s tests/pty -p test_b6.py -v
+
+On a copy of tests/fixtures/ok.lean: `Lean: Scratchpad` from the palette shows the panel's
+Scratchpad tab; `#eval 2+2` → `✓ 4`; `#check Nat.add_comm` → its signature; `#eval double 21`
+uses the file's own `double` (42); an unknown identifier is a `✗` row; Up recalls the last command;
+Ctrl-L clears; Esc gives the keys back to the editor; the history lands in the file named by
+IDEIL_SCRATCH_HISTORY (newest last) and is read again by a second instance; a runaway `#eval` is
+reported after the budget and Ctrl-R (passed through) restarts the engine. With
+`IDEIL_ENGINE=off` the run is refused with a message.
+"""
+
+import os
+import shutil
+import sys
+import tempfile
+import time
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from harness_py import App, ROOT  # noqa: E402
+
+FIXTURES = os.path.join(ROOT, "tests", "fixtures")
+COLS, ROWS = 120, 36
+STATUS_ROW = ROWS - 1
+
+
+class B6ScratchTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="ideil-b6-")
+        self.apps = []
+        self.path = os.path.join(self.tmp, "ok.lean")
+        shutil.copy(os.path.join(FIXTURES, "ok.lean"), self.path)
+        self.hist = os.path.join(self.tmp, "scratch")
+
+    def tearDown(self):
+        for a in self.apps:
+            a.dump("b6-%s" % self.id().split(".")[-1])
+            a.close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def open(self, env=None):
+        e = {"IDEIL_ENGINE": "embedded", "IDEIL_SCRATCH_HISTORY": self.hist}
+        if env:
+            e.update(env)
+        a = App(self.path, COLS, ROWS, env=e)
+        self.apps.append(a)
+        a.wait_for(r"Ln 1, Col 1")
+        return a
+
+    def idle(self, a, timeout=30):
+        a.wait_until(lambda x: "embedded ✓" in x.row(STATUS_ROW), "engine idle", timeout)
+
+    def palette(self, a, title):
+        a.send_keys("<F1>")
+        a.wait_for(r"IDEIL commands")
+        a.send_keys(title)
+        a.wait_for(title.replace("(", r"\(").replace(")", r"\)").replace("…", "."))
+        time.sleep(0.15)
+        a.send_keys("<Enter>")
+
+    def test_eval_check_history_clear_esc(self):
+        a = self.open()
+        self.idle(a)
+        self.palette(a, "Lean: Scratchpad")
+        a.wait_for(r"\[Scratchpad\]")
+        a.wait_for(r"\[Run\]  \[Clear\]  \[History\]")
+        a.wait_for(r"λ> ")
+        # 1. #eval 2+2 → ✓ 4 (the file's context: `double` from ok.lean too)
+        t0 = time.time()
+        a.send_keys("#eval 2+2<Enter>")
+        a.wait_for(r"› #eval 2\+2")
+        a.wait_for(r"✓ 4", timeout=30)
+        sys.stderr.write("    [scratch #eval 2+2: %.2f s]\n" % (time.time() - t0))
+        self.assertNotIn("#eval 2+2", a.row(0))  # the buffer is untouched
+        a.send_keys("#check Nat.add_comm<Enter>")
+        a.wait_for(r"✓ Nat.add_comm \(n m : Nat\) : n \+ m = m \+ n", timeout=30)
+        a.send_keys("#eval double 21<Enter>")
+        a.wait_for(r"✓ 42", timeout=30)
+        a.send_keys("#eval nosuch<Enter>")
+        a.wait_for(r"✗ Unknown identifier", timeout=30)
+        # 2. Up recalls the last command; Ctrl-L clears the rows, not the input
+        a.send_keys("<Up>")
+        a.wait_for(r"λ> #eval nosuch")
+        a.send_keys("<C-l>")
+        a.wait_for_not(r"✓ 42")
+        self.assertIn("λ> #eval nosuch", a.text())
+        a.send_keys("<Up><Up>")
+        a.wait_for(r"λ> #check Nat.add_comm")
+        # 3. the history file: newest last, no duplicates
+        a.wait_until(lambda x: os.path.exists(self.hist) and open(self.hist).read().strip().endswith("#eval nosuch"), "history file")
+        lines = open(self.hist).read().splitlines()
+        self.assertEqual(lines, ["#eval 2+2", "#check Nat.add_comm", "#eval double 21", "#eval nosuch"])
+        # 4. Esc leaves the panel: typing edits the buffer again (and the tab stays)
+        a.send_keys("<Esc>")
+        time.sleep(0.2)
+        a.send_keys("x")
+        a.wait_for(r"xtheorem t")
+        self.assertIn("[Scratchpad]", a.text())
+        a.send_keys("<C-z>")
+        # 5. a second instance reads the history: Lean: Scratchpad, Up shows the newest entry
+        a.send_keys("<C-q>")
+        a.wait_exit(10)
+        b = self.open()
+        self.idle(b)
+        self.palette(b, "Lean: Scratchpad")
+        b.wait_for(r"λ> ")
+        time.sleep(0.5)  # the history file is read by a job on the first open (one tick later)
+        b.send_keys("<Up>")
+        b.wait_for(r"λ> #eval nosuch")
+        b.send_keys("<Esc>")
+
+    def test_runaway_eval_then_restart(self):
+        a = self.open()
+        self.idle(a)
+        self.palette(a, "Lean: Scratchpad")
+        a.wait_for(r"λ> ")
+        # the editor's goal timeout is 5 s: the scratch budget is 10 s
+        a.send_keys("#eval (List.range 100000000000).length<Enter>")
+        a.wait_for(r"evaluating…")
+        a.wait_for(r"✗ scratch evaluation did not finish in 10000 ms", timeout=40)
+        # Ctrl-R passes through the scratchpad: the engine restarts and answers again
+        a.send_keys("<C-r>")
+        self.idle(a, timeout=60)
+        a.send_keys("#eval 1+1<Enter>")
+        a.wait_for(r"✓ 2", timeout=30)
+
+    def test_engine_off_is_refused(self):
+        a = self.open(env={"IDEIL_ENGINE": "off"})
+        self.palette(a, "Lean: Scratchpad")
+        a.wait_for(r"λ> ")
+        a.send_keys("#eval 1<Enter>")
+        a.wait_for(r"The engine is off: the scratchpad needs the embedded or supervised engine")
+        self.assertFalse(os.path.exists(self.hist))
+
+
+if __name__ == "__main__":
+    unittest.main()

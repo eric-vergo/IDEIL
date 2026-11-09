@@ -79,6 +79,12 @@ inductive Command where
   /-- Round 4 B4: the hosted documentation page of the identifier at the cursor (`RunDocs`). -/
   | openDocs
   -- B4 end
+  -- B6 begin
+  /-- Round 4 B6: the scratchpad panel (`RunScratch`): show it, run / clear / pick from the history
+  (the panel's `[Run] [Clear] [History]` buttons); `scratchFill t` is the history pick's accept
+  (puts `t` in the input; not in the palette). -/
+  | scratchpad | scratchRun | scratchClear | scratchHistory | scratchFill (text : String)
+  -- B6 end
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -116,7 +122,8 @@ def all : Array Command := #[
   restoreSession,  -- round 4 W2
   openUrlInWebView, closeWebView,  -- round 4 B3
   blueprintBuild, blueprintServe, blueprintStop, blueprintOpen, blueprintOpenWeb, blueprintOpenBrowser, buildCancel,  -- round 4 B1
-  openDocs]  -- round 4 B4
+  openDocs,  -- round 4 B4
+  scratchpad, scratchRun, scratchClear, scratchHistory]  -- round 4 B6
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -130,6 +137,7 @@ def guiOnly : Command → Bool
 def hidden : Command → Bool
   | acceptPathPick => true
   | setLanguage _ => true  -- round 4 W3: a pick's accept (C1), never in the palette or its MRU
+  | scratchFill _ => true  -- round 4 B6: the history pick's accept
   | _ => false
 
 /-- Palette and key-reference title. -/
@@ -250,6 +258,11 @@ def title : Command → String
   | blueprintOpenBrowser => "Blueprint: Open in Browser"
   | buildCancel => "Build: Cancel"
   | openDocs => "Go: Open Documentation"  -- round 4 B4
+  | scratchpad => "Lean: Scratchpad"  -- round 4 B6
+  | scratchRun => "Scratchpad: Run"
+  | scratchClear => "Scratchpad: Clear"
+  | scratchHistory => "Scratchpad: History…"
+  | scratchFill t => s!"Scratchpad: Use {t}"
 
 
 /-- Round 4 W3: the command's stable name for `~/.config/ideil/commands`: its constructor name
@@ -269,6 +282,7 @@ two that would always top the list from the menu bar without being worth repeati
 View ▸ Command Palette…; `quit`). W1's `hidden` commands are excluded too. -/
 def noMru : Command → Bool
   | setLanguage _ | clearCommandMru | palette | quit => true
+  | scratchFill _ | scratchRun | scratchClear | scratchHistory => true  -- round 4 B6: panel buttons, a pick's accept
   | _ => false
 
 /-- The message of a command that has no implementation yet (later packages add them). -/

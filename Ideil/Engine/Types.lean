@@ -520,6 +520,30 @@ structure Engine where
   /-- E3. Code actions whose range intersects `range` (embedded and supervised; `#[]` for the
   external engine). Blocks ≤ the goal timeout (`exact?` may take seconds). -/
   codeActionsAt : Range → IO (Array CodeAction) := fun _ => pure #[]
+  -- B6 begin
+  /-- Round 4 B6 (the scratchpad). Elaborate `text` (commands such as `#eval`, `#check`) in the
+  command state after the current document's last command (the header state when the file has
+  none) and return Lean's messages as diagnostics positioned in `text`. Embedded and supervised;
+  `#[]` for the external engine. Waits up to the goal timeout for the file to finish
+  elaborating, then answers `scratchNotReadyMsg` (an error at 0:0). Blocks while the commands
+  run: `#eval` runs in-process (in the worker when supervised); a runaway one is bounded by two
+  goal timeouts and reported (`scratchTimeoutMsg`); its task keeps running until the engine is
+  restarted (Ctrl-R) or the supervised worker's stuck rule replaces the worker. LAST field. -/
+  evalScratch : (text : String) → IO (Array Diagnostic) := fun _ => pure #[]
+  -- B6 end
+
+-- B6 begin
+/-- The scratch answer while the current version is still elaborating. -/
+def scratchNotReadyMsg : String := "file still elaborating, try again"
+
+/-- The scratch answer when the commands did not finish in `ms`. -/
+def scratchTimeoutMsg (ms : Nat) : String :=
+  s!"scratch evaluation did not finish in {ms} ms (a runaway #eval? Ctrl-R restarts the engine)"
+
+/-- An error diagnostic at the start of the scratch text (`scratchNotReadyMsg` and friends). -/
+def scratchError (msg : String) : Diagnostic :=
+  { range := ⟨⟨0, 0⟩, ⟨0, 0⟩⟩, severity := .error, message := msg }
+-- B6 end
 
 /-! ## Shared helpers -/
 

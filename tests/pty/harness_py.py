@@ -142,6 +142,7 @@ class App:
         # Nor the user's ~/.config/ideil/config (WP3-U9): default widths, nothing saved.
         e.setdefault("IDEIL_CONFIG", "off")
         e.setdefault("IDEIL_SESSION", "off")  # round 4 W2
+        e.setdefault("IDEIL_SCRATCH_HISTORY", "off")  # round 4 B6: nor ~/.config/ideil/scratch
         # Nor git marks (WP3-U6): the repo's own status would show in the tree / status bar;
         # scenario 68 turns them on in a temp repository.
         e.setdefault("IDEIL_GIT", "off")

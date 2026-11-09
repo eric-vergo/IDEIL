@@ -51,6 +51,8 @@ inductive Req where
   | hoverGoalTerm (pos : Pos) (goalIdx : Nat) (part : GoalPart) (line col width : Nat)
   -- E3
   | codeActionsAt (range : Range)
+  -- B6
+  | evalScratch (text : String)
   deriving BEq, Repr, Inhabited, ToJson, FromJson
 
 /-- Semantic tokens flattened to `[line, col, len, kindIdx]*` (a `Token` object per entry is
@@ -102,6 +104,8 @@ inductive Resp where
   | goalHover (h : Option GoalTermHover)
   -- E3
   | codeActions (cas : Array CodeAction)
+  -- B6
+  | scratch (ds : Array Diagnostic)
   deriving BEq, Repr, Inhabited, ToJson, FromJson
 
 inductive Notify where

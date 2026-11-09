@@ -23,6 +23,7 @@ import Ideil.UI.RunSplit
 import Ideil.UI.RunWeb
 import Ideil.UI.RunBlueprint
 import Ideil.UI.RunDocs  -- B4
+import Ideil.UI.RunScratch  -- B6
 
 /-!
 # `Command.run` (WP2-P1)
@@ -69,6 +70,7 @@ def handlers : List CommandHandler := [
   RunWeb.handle,  -- round 4 B3: Open URL in Web View, Close Web View
   RunBlueprint.handle,  -- round 4 B1: Blueprint: Build / Build and Serve / Stop / Open…, Build: Cancel
   RunDocs.handle,  -- round 4 B4: Go: Open Documentation
+  RunScratch.handle,  -- round 4 B6: Lean: Scratchpad, the panel's Run / Clear / History
   RunCore.handle]
 
 /-- Run command `c`. -/

@@ -190,6 +190,30 @@ for g in "$fx"/*.status.expected; do
   done
   check "$b.status [embedded vs supervised]" "$out/$b.status.embedded" "$out/$b.status.supervised"
 done
+# round 4 B6: the scratchpad. <b>.scratch.in holds the commands evaluated after <b>.lean's last
+# command (`--scratch "$(cat in)"`), <b>.scratch.expected the `L:C severity: message` lines; the
+# embedded and supervised engines must agree, the external engine prints `unavailable`.
+for g in "$fx"/*.scratch.in; do
+  [ -e "$g" ] || continue
+  b="$(basename "$g" .scratch.in)"; exp="$fx/$b.scratch.expected"
+  for e in embedded supervised; do
+    o="$out/$b.scratch.$e"
+    "$bin" --engine "$e" --timeout 60000 --scratch "$(cat "$g")" "$fx/$b.lean" >"$o" 2>"$o.err"; rc=$?
+    if [ $rc -ne 0 ]; then
+      fail=$((fail+1)); echo "FAIL $b.scratch [$e]: exit $rc"; sed 's/^/    /' "$o.err"; continue
+    fi
+    if [ $update = 1 ] && [ "$e" = embedded ]; then cp "$o" "$exp"; fi
+    check "$b.scratch [$e]" "$exp" "$o"
+  done
+  check "$b.scratch [embedded vs supervised]" "$out/$b.scratch.embedded" "$out/$b.scratch.supervised"
+done
+"$bin" --engine external --scratch "#eval 1" "$fx/scratch.lean" >"$out/external-scratch.out" 2>"$out/external-scratch.err"; rc=$?
+if [ $rc -eq 0 ] && [ "$(cat "$out/external-scratch.out")" = "unavailable" ]; then
+  pass=$((pass+1))
+else
+  fail=$((fail+1)); echo "FAIL external --scratch prints unavailable: exit $rc"
+  sed 's/^/    /' "$out/external-scratch.out" "$out/external-scratch.err"
+fi
 # WP-E3: the fixture has a `sorry` and a `where` helper (Lean's only `function` token)
 expect_line() { # name extended-regex file
   if grep -Eq -- "$2" "$3" 2>/dev/null; then
@@ -216,6 +240,10 @@ expect_line "actions@3:17 inserts _" "^  3:17-3:17 -> _$" "$out/actions.actions.
 # F-V (QA6-522): `Try exact? here` on the sorry runs exact? and offers its suggestion
 expect_line "sorryaction@1:46 offers Try this: exact Nat.add_comm a b" "^Try this: exact Nat.add_comm a b"$'\t' "$out/sorryaction.actions.1_46.supervised"
 expect_line "sorryterm@3:3 says exact? found nothing" "unavailable: exact\\? found nothing$" "$out/sorryterm.actions.3_3.embedded"
+# round 4 B6: the file's `two` is in scope; `#check` prints the signature; `(1 : Nat) / 0` is 0
+expect_line "scratch: #eval two + two is 4" '^1:1 info: 4$' "$out/scratch.scratch.embedded"
+expect_line "scratch: #check Nat.add_comm" '^2:1 info: Nat.add_comm' "$out/scratch.scratch.supervised"
+expect_line "scratch: #eval (1 : Nat) / 0" '^3:1 info: 0$' "$out/scratch.scratch.embedded"
 expect_line "features.hovergoal@18:24 n m : Nat is a const defined in Init/Prelude.lean" \
   '^def \$SYSROOT/src/lean/Init/Prelude\.lean ' "$out/features.hovergoal.18_24_0_h1_0_0.embedded"
 # WP3-E1b begin: Comparator audit, <b>.audit.expected (embedded only; external prints unavailable)
