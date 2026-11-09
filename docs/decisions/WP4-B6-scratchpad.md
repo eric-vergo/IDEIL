@@ -20,6 +20,9 @@ plan, each with its reason.
    only after an `update`, so Ctrl-R is the documented way out, as the plan says. The supervised
    `call` waits `queryTimeout + 2 × goal` so the worker's own answer arrives first; a dead worker
    gives a "no answer" row.
+   **Superseded for the supervised engine by F-2 (QA7-202, `docs/decisions/WP4-F2-fixes.md`):** the
+   worker that ran a timed-out evaluation is replaced at once (`respawn`), the row says so
+   (`scratchTimeoutRestartedMsg`), and a "no answer" also restarts it. Embedded: unchanged.
 3. **The answer is matched by the scratchpad's pending id, not `navReq?`.** `RunNav.handleAnswer`'s
    other arms drop an answer whose id is not the latest request's; the scratchpad keeps
    `ScratchState.pending? = (id, cmd)` and `ScratchState.answer` matches that, so a mouse-rest hover

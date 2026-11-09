@@ -272,7 +272,9 @@ were none, so the default stays ad hoc. Keeping projects outside the protected f
 - `~/.config/ideil/recent`: recent files for quick open (`IDEIL_RECENT=<path>|off`).
 - `~/.config/ideil/scratch`: the scratchpad's command history (round 4 B6; one command per line,
   oldest first, last 200), read when the Scratchpad tab first opens and written after every run
-  (`IDEIL_SCRATCH_HISTORY=<path>|off`).
+  (`IDEIL_SCRATCH_HISTORY=<path>|off`). A scratch `#eval` that does not finish in two goal timeouts (10 s) is
+  reported as `✗ … the worker was restarted`: the supervised worker that ran it is replaced at once
+  (F-2, QA7-202); with `IDEIL_ENGINE=embedded` the row says `Ctrl-R restarts the engine` instead.
 - The test executables and the pty harness switch all of these off, so tests never write under
   `~/.config` (F, QA6-506; `scripts/home-leak-check.sh`).
 

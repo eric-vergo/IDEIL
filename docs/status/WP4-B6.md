@@ -104,6 +104,10 @@ history across a relaunch (without the `off`).
   spinning; Ctrl-R passes through the scratchpad and restarts the engine (embedded: a fresh processor,
   the old task is orphaned in-process until exit; supervised: a new worker). The watchdog's stuck rule
   needs an `update` first, so Ctrl-R is the remedy, as the plan says.
+  **F-2 (QA7-202):** the supervised engine no longer waits for Ctrl-R: when the worker's answer is the
+  timeout row (or no answer comes), `Supervised.evalScratch` replaces the worker at once and the row
+  reads `… (a runaway #eval?); the worker was restarted`; the next command runs in the new worker.
+  The embedded engine keeps the behaviour above (`docs/decisions/WP4-F2-fixes.md`).
 
 ## Open items for QA-2
 
