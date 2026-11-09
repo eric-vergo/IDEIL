@@ -308,7 +308,7 @@ Found by V (PLAN-3 Verification items 2 and 3) on `4806b39`, `/Applications/IDEI
 | QA6-522 | P3 | fixed (F-V, `LeanTests/Engine.lean` `sorryActionTests`, fixtures `sorryaction` / `sorryterm`, `LeanTests/FVFixes.lean` QA6-522 rows). No code action on `sorry` (PLAN-3: "Alt-Enter on a `sorry` theorem offers `exact?`'s suggestion") | `theorem v_tmp (a b : Nat) : a + b = b + a := by sorry`, cursor on `sorry`, Alt-Enter | an action that runs `exact?` (or offers its suggestion) in place of `sorry` | only `Make implicit: {a b : Nat}`; the user has to type `exact?` first, after which Alt-Enter offers `Try this: exact Nat.add_comm a b` and applies it | `v3_altenter`, `v3_altenter_exact` |
 | QA6-523 | P3 | fixed (F-V, `LeanTests/FVFixes.lean` QA6-523 rows). Hover boxes show markdown escapes from Verso docstrings | Rokicki `Chi4.lean` (`set_option doc.verso true`), hover `rokickiDigit` in a goal (mouse rest or F4) | `The k-th binary digit (indexed from k = 0) of …` | `The \`k\`-th binary digit \(indexed from \`k = 0\`\) of … \(that is, …\)`: the markdown is shown raw, including the `\(` `\)` escapes Lean adds | `v3_goal_hover_mouse`, `v3_goal_hover_f4` |
 
-## Round 4: consolidated QA7 status (Q, build `4ab3900`)
+## Round 4: consolidated QA7 status (Q, build `4ab3900`; V updates on `18557b2`)
 
 Final status of every round-4 row as of the final QA round (`docs/qa/round5/FINDINGS.md` §8), plus the QA6 rows
 that were still not `fixed` going into round 4. "Q holds" = re-verified on `4ab3900` in scripted-GUI / harness-TUI
@@ -316,10 +316,10 @@ mode; "not re-run" = status taken from the fix pass; "deferred" = needs real inp
 
 | ID | Pri | final status | note |
 |---|---|---|---|
-| QA7-101 | P1 | fixed | `open -a` into a running instance: deferred re-check (real app only) |
-| QA7-102 | P2 | fixed | focus after the native panel: deferred re-check (real app only) |
+| QA7-101 | P1 | fixed | V holds (real input, `18557b2`): `open -a IDEIL.app Defs.lean` into the running instance opened it in ≤ 3 s, no freeze; folders via `open -a` switch the workspace; Cmd-Q clean |
+| QA7-102 | P2 | fixed | V holds: native NSOpenPanel (`AXDialog`) driven by keys; `Down` right after it moved the Welcome selection |
 | QA7-103 | P2 | fixed | not re-run in Q (QA-3 held); the typed-*relative*-path case is new → QA7-404 |
-| QA7-104 | P2 | not reproduced | 1Password's Cmd-\ hotkey; Cmd-\ itself deferred (real keys) |
+| QA7-104 | P2 | not reproduced | V: real Ctrl-\ splits (`engine: - (untitled)`); real Cmd-\ opens 1Password's fill overlay, which eats the next keys until Esc (machine hotkey, not IDEIL) |
 | QA7-105 | P3 | fixed | not re-run in Q (QA-3 held) |
 | QA7-106 | P3 | fixed | not re-run in Q |
 | QA7-107 | P3 | fixed | Q holds: restored `a2.lean` at Ln 60 shows from column 1 (`q4_s3_A_restored`) |
@@ -358,11 +358,16 @@ mode; "not re-run" = status taken from the fix pass; "deferred" = needs real inp
 | QA7-405 | P3 | fixed (F on b30ded6): worker kept (`switchKeepsDoc`) | new in Q: Lean → Markdown → Lean tab switch replaces the supervised worker |
 | QA7-406 | P2 | fixed (F on b30ded6): untitled tabs have no engine until saved | new in Q: split placeholder is checked as `<cwd>/untitled-1.lean` → `lake setup-file` in the app's cwd |
 | QA7-407 | P3 | fixed (F on b30ded6): keyword refused | new in Q: Rename Symbol on a keyword offers to rename `theorem` |
-| QA6-102 | P2 | open | macOS Documents privacy prompt: not retested (rule: never a Documents path) |
-| QA6-120 | P3 | open | Ctrl-Cmd-F opens the find bar: deferred (real keys) |
+| QA6-102 | P2 | open | macOS Documents privacy prompt: not retested (rule: never a Documents path); V: no prompt in any run |
+| QA6-120 | P3 | open | V reproduces with real keys: Ctrl-Cmd-F opens `Find:`, AXFullScreen stays false |
 | QA6-209 | P3 | not reproduced | not re-run |
 | QA6-512 | P3 | not reproduced | not re-run |
-| QA6-514 | P3 | deferred | per-tab worker by design; QA7-405 is the non-Lean-tab case of it |
+| QA6-514 | P3 | deferred | per-tab worker by design; QA7-405 is the non-Lean-tab case of it; V: still seen (Defs re-elaborated from L1 after joining the split) |
+| QA7-501 | P3 | open | new in V: session missed when the root is spelled `/tmp/…` vs `/private/tmp/…` |
+| QA7-502 | P2 | open | new in V: embedded-engine runaway scratch `#eval` grows the app ≈ 5 GB/s, no cap |
+| QA7-503 | P3 | open | new in V: middle-click on an unfocused group's tab does nothing |
+| QA7-504 | P3 | open | new in V (tooling): `mac-menu-check.sh` sidebar step passes with no shots |
+| QA7-505 | P3 | open | new in V: status items shift as the file label flips `…/Defs.lean` ↔ `RokickiConstant/Defs.lean` |
 
 ## Round 4: QA pass 1 (QA7-1)
 
@@ -440,3 +445,17 @@ mode (`docs/decisions/WP4-Q-mode.md`): `G` = a `scripts/gui-drive.sh` script ste
 | QA7-405 | P3 | fixed (F on b30ded6: cause was `switchOp`'s `openDoc` on the way back (the supervised engine respawns on every `openDoc` after the first), not the QA7-116 shutdown; `Shared.engineDoc` + `switchKeepsDoc`: back to the engine's own document sends `update 0`; `FRound4` part 3, `test_fr4.test_qa7_405…` (worker pid unchanged over two Lean → Markdown → Lean round trips, plain file and `/tmp/ideil-preflight-mathlib/PreflightMathlib.lean`; fails with the fix disabled); decision `docs/decisions/WP4-F-fixes.md`). Switching from a Lean tab to a Markdown (non-Lean) tab and back replaces the supervised worker, so the file is re-elaborated with its imports | TUI 120×40 in `/tmp/ideil-preflight-mathlib`: `ideil QaDocs.lean QaSoak.md`, wait `supervised ✓`, `pgrep -P <app>`; Ctrl-PgDn (the `.md` tab), Ctrl-PgUp | the worker kept (the active Lean document did not change; QA7-116 only stops it when no tab needs it) | pid 55592 kept while on the `.md` tab, replaced by 55649 on returning; the soak's Markdown visit every 4 min replaced the worker each time (pids 47714 → 50375 → 52362 → … at 270 / 511 / 751 / 991 s). The non-Lean-tab case of QA6-514 | soak table (FINDINGS §3), TUI pgrep output |
 | QA7-406 | P2 | fixed (F on b30ded6, decision: untitled tabs — New File, the split placeholder, the Close Tab placeholder — get no engine until Save As names them (`noEngineFor`/`anyEngineTab` use `isUntitled`; status `engine: - (untitled)`); `FRound4` part 3; split_mouse shots: `engine: - (untitled)`, no `lake setup-file` message). The split editor's untitled placeholder is checked as `<cwd>/untitled-1.lean`: the supervised engine runs `lake setup-file` in the app's working directory | `bash scripts/gui-smoke.sh` (split_mouse: `View ▸ Split Editor Right` on `tests/fixtures/split/*.lean`, cwd = this repo); or any GUI launched from a directory that holds a Lake project | the placeholder has no path (QA7-207/301 made it untitled for the tree, crumbs and workspace rule) and gets no project lookup | message `project: lake setup-file failed (1): Some required targets logged failures:; – setup-file /Users/eric/Github/IDEIL/untitled-1.lean; Failed to build module dependencies.` (Lake tried to build the IDEIL repo's modules for it); status `supervised ○` for the placeholder | `q4_smoke_split_mouse_side.png`, `…_focus_left.png`, `…_border.png` |
 | QA7-407 | P3 | fixed (F on b30ded6: `renameCmd` requires `identAt` (no keyword, tactic, number, comment or string): `Nothing to rename here`; `tests/gui/input_picks_mouse.txt` now presses `t` first (the script was wrong), the rename shot shows `> t`; `FRound4` parts 3–4, F3 part 7 pin updated, `test_fr4.test_qa7_407…`). `Lean ▸ Rename Symbol` with the cursor on a keyword offers to rename the keyword | `tests/gui/input_picks_mouse.txt` (gui-smoke): ok.lean at Ln 1, Col 1 (`theorem`), `Lean ▸ Rename Symbol`, `[Rename]` | `No symbol at the cursor` (as the context menu hides symbol items on keywords since QA6-115) | the prompt `> theorem` `Rename in this file to`, then `Cannot rename: defined in another file`; the script's `[Rename]` row works, but its picture is a keyword rename | `q4_smoke_input_picks_rename.png`, `…_renamed.png` |
+
+## Round 4: real-input verification (V)
+
+Build `18557b2` (F landed), 2026-11-09; `docs/qa/round5/VERIFY.md`; evidence `docs/qa/round5/shots/q5_*.png`
+(git-ignored; in-app window captures from an `IDEIL_GUI_SCRIPT` shot clock, since Screen Recording is not granted).
+`D` = `scripts/mac-drive.sh` with `IDEIL_PID` pinned; launches as in VERIFY.md (`IDEIL_CONFIG/RECENT/SESSION=/tmp/v/…`).
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA7-501 | P3 | open. Session restore misses when the same folder is reached by another spelling (`/tmp/rok4` vs `/private/tmp/rok4`): the session key and `root` use the path as given, not its real path | `open -n …` on nothing; File ▸ Open Folder… (native panel) `/tmp/rok4` → the root is recorded as `/private/tmp/rok4`; open `Defs.lean`, `Chi4.lean`; Cmd-Q; relaunch with `--args /tmp/rok4` | both tabs back (same folder) | Welcome only; a second, empty session `root = /tmp/rok4` is created next to the full one (`root = /private/tmp/rok4`); View ▸ Reopen Session Tabs says `Every session tab is open`. Relaunch with `--args /private/tmp/rok4` restores both tabs and the infoview width. Any symlinked project path (`/tmp`, `/var`, a symlinked `~/src`) splits its session the same way | `q5_r4_tmp_spelling_not_restored`, `q5_r4_private_restored`, `/tmp/v/sessions/{b71f2cb68597a62,5c52bdbb708bb648}` |
+| QA7-502 | P2 | open. `IDEIL_ENGINE=embedded`: a runaway scratch `#eval` grows the **app** process without any cap (F-3's RSS cap is supervised-only), about 5 GB/s | `--env IDEIL_ENGINE=embedded`, `/tmp/ideil-preflight-mathlib/<file>.lean` at idle; Lean ▸ Scratchpad; `#eval (List.range 100000000000).length` Enter; `ps -o rss= -p <app>` each second | the run is stopped (or reported at 10 s with `Ctrl-R restarts the engine`) before it threatens the machine | app RSS 1.73 GB → 6.5 → 11.9 → 17.3 GB within 3 s of Enter (`evaluating…`); my guard killed the app at > 16 GB. At that rate the documented 10 s row would come at ≈ 50 GB of a 64 GB machine, and the orphaned task keeps the memory until exit (B6). Unsaved work in the app is at risk | `q5_r9_embedded_evaluating`, `/tmp/v/rss_embedded.txt` |
+| QA7-503 | P3 | open. Middle-click on a tab of the **unfocused** editor group does nothing (`tabStripMouse` handles only the focused group's strip) | View ▸ Split Editor Right (or Ctrl-\), drag a tab into G2 (G2 focused); middle-click G1's `Defs.lean` tab (Quartz other-mouse button 2) | the tab closes (VS Code closes any group's tab) | nothing; a middle-click on G2's tab closes it | `q5_r6_mclick_unfocused_group`, `q5_r6_mclick_focused_group` |
+| QA7-504 | P3 | open (QA tooling). `scripts/mac-menu-check.sh` reports `sidebar: PASS` when both window shots failed | Screen Recording not granted; `bash scripts/mac-menu-check.sh` | `sidebar: FAIL (no shot)` or `SKIP` | `could not create image from window` ×2, then `sidebar: PASS (/tmp/ideil-menu-shots/sidebar-before.png -> …-after.png)`: `cmp -s` of two missing files is non-zero, read as "changed"; the directory is empty | `ls /tmp/ideil-menu-shots` (empty) |
+| QA7-505 | P3 | open. Status bar items move horizontally as the engine text changes length: the file label flips between `…/Defs.lean` and `RokickiConstant/Defs.lean` | rok4, `Defs.lean`, external engine; watch the status bar across an engine restart (click `external ✓`) | items at stable positions (or the label shortened consistently) | `RokickiConstant/Defs.lean … external ✓` ↔ `…/Defs.lean … external ◦ L1`: the items right of the label shift by about 10 columns between frames, so a click aimed from one frame lands on another item (my first click on `external ✓` hit `Ln 129, Col 1`) | `q5_r7_status_layout_a`, `q5_r7_engine_click_restart` |
