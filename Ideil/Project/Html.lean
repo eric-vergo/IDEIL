@@ -301,12 +301,17 @@ private def isBlockTag (t : String) : Bool :=
    "details", "summary", "blockquote", "hr", "main", "aside", "figure", "figcaption", "body", "html", "dl",
    "dt", "dd", "form", "fieldset", "address", "center"].contains t
 
+/-- HTML whitespace, including the no-break and typographic spaces Verso writes between a
+number and a title (`1.&nbsp;Introduction`). -/
+def isSpace (c : Char) : Bool :=
+  c.isWhitespace || c == '\u00A0' || ('\u2000' ≤ c && c ≤ '\u200B') || c == '\u202F' || c == '\u3000' || c == '\uFEFF'
+
 /-- Whitespace runs collapsed to one space (HTML text). -/
 def collapseWs (s : String) : String := Id.run do
   let mut out := ""
   let mut sp := false
   for c in s.toList do
-    if c.isWhitespace then
+    if isSpace c then
       if !sp then out := out.push ' '
       sp := true
     else

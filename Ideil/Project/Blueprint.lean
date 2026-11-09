@@ -183,15 +183,12 @@ def mainOf (html : String) : String :=
   | _ :: rest@(_ :: _) => "<main" ++ "<main".intercalate rest
   | _ => html
 
-/-- The chapter's title: its first `<h1>` without a leading `N. ` number, else the TOC text. -/
+/-- The chapter's title: its first `<h1>` (with Verso's `N. ` number, which the reader turns into
+`Chapter N`; `Blueprint.chapterHeading`), else the TOC text. -/
 def chapterTitle (page : String) (fallback : String) : String :=
   match Html.findTag? (Html.build (Html.tokenize (mainOf page))) "h1" with
   | some h =>
     let h := (h.splitOn "🔗").headD h |>.trimAscii.toString
-    let parts := h.splitOn " "
-    let h := match parts with
-      | num :: rest => if !num.isEmpty && num.endsWith "." && (num.dropEnd 1).toString.all (fun c => c.isDigit || c == '.') then " ".intercalate rest else h
-      | _ => h
     if h.isEmpty then fallback else h
   | none => fallback
 
