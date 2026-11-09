@@ -11,7 +11,7 @@ A script is one step per line (`docs/QA-GUI.md`):
 wait <ms>
 key <name>            harness key names: C-s, F9, S-F10, A-Grave, Enter, Esc, <C-b>, C-=
 type <text>           the rest of the line, one character event each (`\alpha` stays literal)
-mouse press|release|drag|wheel <col> <row> [left|right|middle] [count]
+mouse press|release|drag|wheel|hwheel <col> <row> [left|right|middle] [count]
 move <col> <row>      pointer motion (hover)
 menu <Menu> <Item>    a menu-bar item by its titles (`menu View Command Palette…`): the event the
                       macOS menu bar sends for a mouse choice (WP4-P1)
@@ -121,6 +121,9 @@ def mouseEvents (kind : String) (col row : Nat) (rest : List String) : Except St
   | "drag" => return #[ev .drag b]
   | "wheel" =>
     let k := if count < 0 then MouseKind.wheelUp else .wheelDown
+    return Array.replicate count.natAbs (ev k .none)
+  | "hwheel" =>  -- round 4 M1: the horizontal wheel (positive: right, negative: left)
+    let k := if count < 0 then MouseKind.wheelLeft else .wheelRight
     return Array.replicate count.natAbs (ev k .none)
   | k => throw s!"unknown mouse kind '{k}'"
 

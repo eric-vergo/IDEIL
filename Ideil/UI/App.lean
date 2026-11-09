@@ -383,7 +383,9 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
         for u in ← hooks.onSaved sh.st do
           sh := { sh with st := sh.st.applyEngineUpdate u }
       | .changedOnDisk =>
-        sh := { sh with st := { sh.st with message := State.changedOnDiskMessage sh.st }.setOverwriteArmed true }
+        -- M1: `[Overwrite] [Revert] [Cancel]`
+        let st := ({ sh.st with message := State.changedOnDiskMessage sh.st }.setOverwriteArmed true)
+        sh := { sh with st := st.openDialog (State.overwriteDialog sh.st.cur.tabName) }
     catch e =>
       sh := { sh with st := { sh.st with message := s!"Save failed: {e}" } }
   | .saveAll =>

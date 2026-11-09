@@ -17,6 +17,7 @@ import Ideil.UI.Infoview
 import Ideil.UI.FileTree
 import Ideil.UI.Hover
 import Ideil.UI.Completion
+import Ideil.UI.Dialog  -- M1
 import Ideil.UI.DeclStatus
 import Ideil.UI.ContextMenu
 import Ideil.UI.Terminal
@@ -186,22 +187,6 @@ structure SidebarState where
   sel : Nat := 0
 deriving Repr, BEq, Inhabited
 
-inductive PromptKind | palette | quickOpen | find | replace | gotoLine | openPath
-deriving Repr, BEq, Inhabited
-
-/-- A one-line input with a filtered candidate list, drawn as a centred box. -/
-structure Prompt where
-  kind : PromptKind
-  title : String
-  input : String := ""
-  /-- Codepoint index into `input`. -/
-  cursor : Nat := 0
-  /-- Filtered candidates. -/
-  items : Array String := #[]
-  sel : Nat := 0
-  scroll : Nat := 0
-deriving Repr, BEq, Inhabited
-
 /-- A list or text anchored at a buffer position (completion list, hover text). -/
 structure Popup where
   anchor : Pos
@@ -211,7 +196,8 @@ structure Popup where
 deriving Repr, BEq, Inhabited
 
 inductive Overlay where
-  | prompt (p : Prompt)
+  /-- Round 4 M1: the shared dialog (`Ideil/UI/Dialog.lean`, `Ideil/UI/RunDialog.lean`). -/
+  | prompt (d : Dialog)
   | popup (p : Popup)
   /-- Palette, quick open, outline, go to line, input prompts (WP2-P1). -/
   | quickPick (q : QuickPickState)
@@ -725,9 +711,19 @@ structure State where
   -- B6 begin (scratchpad; `Ideil/UI/Scratch.lean`, `Ideil/UI/RunScratch.lean`) ----------------
   scratch : ScratchState := {}
   -- B6 end
+  -- M1 begin (dialogs, popups, find bar; `Ideil/UI/RunDialog.lean`) ---------------------------
+  /-- The cell of the last `Drag.select` motion (drag-select auto-scroll on the tick). -/
+  dragAt? : Option (Nat × Nat) := none
+  -- M1 end
 deriving Inhabited
 
 namespace State
+
+/-- Round 4 M1: show a dialog (`Overlay.prompt`). -/
+def openDialog (s : State) (d : Dialog) : State := { s with overlay := some (.prompt d) }
+
+/-- Round 4 M1: the open dialog, if any. -/
+def dialog? (s : State) : Option Dialog := match s.overlay with | some (.prompt d) => some d | _ => none
 
 /-! ## Documents (WP2-C) -/
 
@@ -1131,15 +1127,6 @@ def popupRect (s : State) (p : Popup) : Rect :=
   let above := ay - t.y
   if want ≤ below || below ≥ above then ⟨x, ay + 1, w, min want below⟩
   else ⟨x, ay - min want above, w, min want above⟩
-
-/-- Rows of candidates a prompt shows. -/
-def promptItemRows (s : State) (p : Prompt) : Nat := min p.items.size (s.rows / 2)
-
-/-- Centred prompt box: border, title, input row, items. -/
-def promptRect (s : State) (p : Prompt) : Rect :=
-  let w := min 60 (s.cols - 4)
-  let h := min (s.promptItemRows p + 3) (s.rows - 1)
-  ⟨(s.cols - w) / 2, (s.rows - 1 - h) / 2, w, h⟩
 
 /-- Last line a diagnostic visibly touches: a range ending at column 0 of a
 later line does not cover that line. -/

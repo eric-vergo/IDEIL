@@ -193,7 +193,7 @@ def splitMouse (s : State) (m : Mouse) (again : Option (State → State × Array
       | some (i, false) => let (s1, c1) := s.switchTab i; some ({ s1 with drag := some (.tab i) }, c1)
       | _ => none
     | _ => if other then refocus () else none
-  | .wheelUp | .wheelDown => if other then refocus () else none
+  | .wheelUp | .wheelDown | .wheelLeft | .wheelRight => if other then refocus () else none  -- M1: the horizontal wheel too
   | .drag =>
     match s.drag with
     | some .splitBorder =>

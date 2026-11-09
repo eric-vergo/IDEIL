@@ -147,6 +147,7 @@ def termMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     else none
   -- motion and release go on (a header drag may pass over the body)
   | .drag | .release => none
+  | .wheelLeft | .wheelRight => none  -- round 4 M1
 
 /-- After every update: the pty follows the body size; a shown terminal tab without a shell
 (clicked in the header, the panel grew past 12 rows) starts one, unless the last one ended

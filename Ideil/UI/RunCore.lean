@@ -73,7 +73,9 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .save => some (if s.readOnly then ({ s with message := State.readOnlyMessage }, #[]) else (s, #[.save]))
   | .saveAll => some (s, #[.saveAll])
   | .quit =>
-    some (if s.anyDirty || (s.term.busy && s.term.alive) then ({ s with mode := .confirmQuit, message := s.quitPromptFor }, #[]) else (s, #[.quit]))
+    some (if s.anyDirty || (s.term.busy && s.term.alive) then
+      ({ s with mode := .confirmQuit, message := s.quitPromptFor }.openDialog s.quitDialog, #[])  -- M1: with the dialog
+    else (s, #[.quit]))
   | .undo => some s.doUndo
   | .redo => some s.doRedo
   | .redraw => some (s, #[.redraw])

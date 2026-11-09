@@ -258,7 +258,7 @@ def run (check : Check) : IO Unit := do
   check "demo: title shows dirty" (seen.contains "title ok.lean • — IDEIL") s!"{seen.filter (·.startsWith "title")}"
   check "demo: α typed, infoview and sidebar shown, palette closed" (
     (dsh.st.buf.lines.any fun l => (l.splitOn "GUI: α").length > 1) && dsh.st.showGoals &&
-    dsh.st.prefs.sidebar && dsh.st.overlay.isNone) s!"{dsh.st.buf.lines}"
+    dsh.st.prefs.sidebar && (dsh.st.overlay.isNone || dsh.st.dialog?.isSome)) s!"{dsh.st.buf.lines}"  -- M1: the quit dialog may be up
   -- 14. QA-0 script driver: every step kind parses; on the stub the wrapper injects the events,
   -- honours `wait`, resizes, logs the shot, and the quit becomes the close button
   let src := "# all step kinds\nwait 300\nkey C-s\nkey <F9>\nkey S-F10\nkey A-Grave\nkey Enter\nkey Esc\n\

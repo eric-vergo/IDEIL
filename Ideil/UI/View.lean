@@ -7,6 +7,7 @@ import Ideil.UI.Chrome
 import Ideil.UI.Welcome
 import Ideil.UI.RunImage
 import Ideil.UI.RunMarkdown
+import Ideil.UI.RunDialog  -- M1: the dialog, the popups' rectangles
 
 /-!
 # View
@@ -689,14 +690,8 @@ def drawFind (scr : Screen) (s : State) (l : Layout) : Screen × Option (Nat × 
 
   | none => (scr, none)
 
-/-- The key reference box (status bar kept visible). -/
-def helpRect (cols rows : Nat) (gui : Bool) : Rect :=
-  let rows := rows - 1
-  let helpLines := KeyMap.helpLines gui
-  let inner := helpLines.foldl (fun m l => max m (listWidth l.toList)) 0 + 2
-  let w := min (inner + 2) cols
-  let h := min (helpLines.size + 2) rows
-  ⟨(cols - w) / 2, (rows - h) / 2, w, h⟩
+/-- The key reference box (status bar kept visible); M1: `KeyMap.helpRect`. -/
+def helpRect (cols rows : Nat) (gui : Bool) : Rect := KeyMap.helpRect cols rows gui
 
 /-- The key reference box: the title row stays, the body scrolls by `scroll` rows. F (QA6-111):
 in the GUI the `+--+` cells are blank and `decorations` draws the rounded outline, as for the
@@ -721,46 +716,16 @@ private def drawHelp (scr : Screen) (th : Theme) (cols rows scroll : Nat) (gui :
     scr := scr.set (top + 1 + i) (left + w - 1) { ch := vert, style := border }
     let line := if i == 0 then helpLines.getD 0 "" else helpLines.getD (i + scroll) ""
     let st : Style := if i == 0 then { bold := true } else {}
-    scr := scr.putStr (top + 1 + i) (left + 2) line st (w - 4)
+    scr := scr.putStr (top + 1 + i) (left + 2) line st (w - 4 - (if i == 0 then 4 else 0))
+  -- M1: the `[×]` close button at the right of the title row (`KeyMap.helpCloseCells`)
+  let (cx, cw) := KeyMap.helpCloseCells ⟨left, top, w, h⟩
+  scr := scr.putStr (top + 1) cx "[×]" { th.accent with bold := true } cw
   return scr
 
-/-- A box with a `+--+` border, cleared inside. -/
-private def drawBox (scr : Screen) (rc : Rect) (border : Style) : Screen := Id.run do
-  if rc.w < 2 || rc.h < 2 then return scr
-  let mut scr := scr
-  for r in [0:rc.h] do
-    scr := scr.fill (rc.y + r) rc.x rc.w Cell.blank
-  let horiz := "+" ++ String.ofList (List.replicate (rc.w - 2) '-') ++ "+"
-  scr := scr.putStr rc.y rc.x horiz border
-  scr := scr.putStr (rc.y + rc.h - 1) rc.x horiz border
-  for i in [1:rc.h - 1] do
-    scr := scr.set (rc.y + i) rc.x { ch := '|', style := border }
-    scr := scr.set (rc.y + i) (rc.x + rc.w - 1) { ch := '|', style := border }
-  return scr
-
-/-- A prompt: a centred box (width `min 60 (cols - 4)`) with the title in the top border, the
-input row (`> text`) and up to `rows / 2` items, the selected one in `popupSel`. Returns the
-screen and the cursor position in the input. -/
-def drawPrompt (scr : Screen) (s : State) (p : Prompt) : Screen × Option (Nat × Nat) := Id.run do
-  let rc := s.promptRect p
-  if rc.w < 6 || rc.h < 3 then return (scr, none)
-  let th := s.theme
-  let mut scr := drawBox scr rc th.promptBorder
-  scr := scr.putStr rc.y (rc.x + 2) s!" {p.title} " th.promptBorder (rc.w - 4)
-  let inner := rc.w - 4
-  -- the input, scrolled so the cursor stays inside the box
-  let cur := min p.cursor p.input.length
-  let off := if cur + 1 > inner - 2 then cur + 3 - inner else 0
-  let shown := String.ofList ((p.input.toList.drop off).take (inner - 2))
-  scr := scr.putStr (rc.y + 1) (rc.x + 2) ("> " ++ shown) {} inner
-  let rows := rc.h - 3
-  for i in [0:rows] do
-    let k := p.scroll + i
-    if h : k < p.items.size then
-      let st := if k == p.sel then th.popupSel else {}
-      if k == p.sel then scr := scr.fill (rc.y + 2 + i) (rc.x + 1) (rc.w - 2) { ch := ' ', style := st }
-      scr := scr.putStr (rc.y + 2 + i) (rc.x + 2) p.items[k] st inner
-  return (scr, some (rc.y + 1, rc.x + 4 + cur - off))
+/-- Round 4 M1: the shared dialog (`Overlay.prompt`), centred (`Dialog.rect`); in the GUI the
+frame cells are blank and `decorations` draws the rounded outline. -/
+def drawDialog (scr : Screen) (s : State) (d : Dialog) : Screen :=
+  d.draw scr (d.rect s.cols s.rows) s.theme s.isGui
 
 /-- A popup anchored in the text (below the anchor when there is room, else above), clipped
 to the text area. -/
@@ -777,38 +742,7 @@ def drawPopup (scr : Screen) (s : State) (p : Popup) : Screen := Id.run do
 
 -- P7 begin: hover box and completion popup (`Ideil/UI/Hover.lean`, `Ideil/UI/Completion.lean`)
 
-/-- Screen cell of buffer position `p` in the text area, when it is visible. -/
-def cellOf (s : State) (l : Layout) (p : Pos) : Option (Nat × Nat) :=
-  if p.line < s.scrollLine || p.line ≥ s.scrollLine + l.text.h || p.col < s.scrollCol then none else
-  let seg := ((s.buf.getLine p.line).toList.drop s.scrollCol).take (p.col - s.scrollCol)
-  let cx := listWidth seg + (p.col - s.scrollCol - seg.length)
-  if cx ≥ l.text.w then none else some (l.text.x + cx, l.text.y + p.line - s.scrollLine)
-
-/-- The hover box's rectangle (empty when its anchor is not visible). -/
-def hoverRect (s : State) (l : Layout) (h : HoverState) : Rect :=
-  match h.infoAt? with
-  | some (i, c) =>
-    -- E2b: a goal-term hover hangs from its infoview row (hidden when the row scrolled away),
-    -- inside the infoview and the text area to its left
-    let rc := l.infoview
-    if rc.isEmpty || rc.h < 2 then {} else
-    let st := s.infoState
-    let first := 1 + min st.scroll (st.maxScroll s.infoWidth (rc.h - 1))
-    if i < first || i ≥ first + (rc.h - 1) then {} else
-    let y := rc.y + 1 + (i - first)
-    let left := min l.text.x rc.x
-    let area : Rect := ⟨left, rc.y, rc.x + rc.w - left, rc.h⟩
-    Hover.place area (rc.x + 1 + c) y (Hover.boxWidth h.lines) (max h.lines.size 1)
-  | none =>
-  match cellOf s l h.anchor with
-  | some (x, y) => Hover.place l.text x y (Hover.boxWidth h.lines) (max h.lines.size 1)
-  | none => {}
-
-/-- The completion popup's rectangle: anchored at the start of the word being completed. -/
-def completionRect (s : State) (l : Layout) (c : CompletionState) : Rect :=
-  match cellOf s l c.prefixStart with
-  | some (x, y) => Hover.place l.text x y Completion.width (max c.rows 1)
-  | none => {}
+-- M1: `cellOf`, `hoverRect` and `completionRect` live in `Ideil/UI/RunNav.lean` (the mouse needs them)
 
 def drawHover (scr : Screen) (s : State) (l : Layout) (h : HoverState) : Screen := Id.run do
   let rc := hoverRect s l h
@@ -820,12 +754,15 @@ def drawHover (scr : Screen) (s : State) (l : Layout) (h : HoverState) : Screen 
   let rich := if h.doc.isEmpty then {} else Infoview.layoutLines (Markdown.render h.doc w th) w
   let richText := Infoview.rowStrings rich.rows
   let mut scr := scr
-  for i in [0:rc.h] do
-    let st : Style := if i < h.sigRows then { th.popup with bold := true } else th.popup
+  let vis := h.visible  -- M1: the wheel's window into `all`
+  let textRows := rc.h - (if h.hasLink then min rc.h 1 else 0)
+  for i in [0:textRows] do
+    let k := i + h.scroll  -- M1: the row's index in `all` (the signature rows are its first ones)
+    let st : Style := if k < h.sigRows then { th.popup with bold := true } else th.popup
     scr := scr.fill (rc.y + i) rc.x rc.w { ch := ' ', style := th.popup }
-    let plain := h.lines.getD i ""
-    match (if i < h.sigRows then none else (rich.rows[i - h.sigRows]?).filter fun _ =>
-        richText[i - h.sigRows]? == some plain) with
+    let plain := vis.getD i ""
+    match (if k < h.sigRows then none else (rich.rows[k - h.sigRows]?).filter fun _ =>
+        richText[k - h.sigRows]? == some plain) with
     | some row =>
       for x in [0:min row.size (rc.w - min rc.w 1)] do
         let c := row[x]!
@@ -834,6 +771,10 @@ def drawHover (scr : Screen) (s : State) (l : Layout) (h : HoverState) : Screen 
           fg := if cs.fg == .default then th.popup.fg else cs.fg
           bg := if cs.bg == .default then th.popup.bg else cs.bg } }
     | none => scr := scr.putStr (rc.y + i) (rc.x + 1) plain st (rc.w - 1)
+  -- M1: the `Go to Definition` link row (a hand in the GUI; a click runs it)
+  if h.hasLink && textRows < rc.h then
+    scr := scr.fill (rc.y + textRows) rc.x rc.w { ch := ' ', style := th.popup }
+    scr := scr.putStr (rc.y + textRows) (rc.x + 1) HoverState.linkText { th.accent with bg := th.popup.bg, underline := true } (rc.w - 1)
   return scr
 
 def drawCompletion (scr : Screen) (s : State) (l : Layout) (c : CompletionState) : Screen := Id.run do
@@ -1066,8 +1007,9 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
   let menu? := match s.overlay with | some (.contextMenu m) => some m | _ => none
   -- WP3-U9: the quick pick is a box over the panes too (rounded outline, lines cut out under it)
   let pick? := match s.overlay with | some (.quickPick q) => some q | _ => none
+  let dialog? := s.dialog?  -- M1: the dialog is a rounded box over the panes too
   -- F (QA6-111): the key reference keeps the pane lines (clipped under its rounded box)
-  if !s.isGui || l.tooSmall || (s.overlay.isSome && menu?.isNone && pick?.isNone) then return #[]
+  if !s.isGui || l.tooSmall || (s.overlay.isSome && menu?.isNone && pick?.isNone && dialog?.isNone) then return #[]
   let th := s.theme
   let mut out : Array Deco := #[]
   -- WP3-U9: the border being dragged is a thick accent line
@@ -1113,6 +1055,10 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
       if !r.isEmpty then out := out.push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
   if let some q := pick? then
     let r := quickPickRect s l q
+    if !r.isEmpty then
+      out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
+  if let some d := dialog? then  -- M1
+    let r := d.rect s.cols s.rows
     if !r.isEmpty then
       out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
   out := out ++ ThemeEditor.decos s l  -- WP3-U10b: the colour picker's outline
@@ -1169,9 +1115,7 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   let cursor := if s.focus == .panel && s.panel.tab == .scratch then
       s.scratch.cursor? l.panel (Panel.buttonRows .scratch) else cursor
   match s.overlay with
-  | some (.prompt pr) =>
-    let (scr', c) := drawPrompt scr s pr
-    return { scr' with cursor := c }
+  | some (.prompt d) => return { drawDialog scr s d with cursor := none }  -- M1: modal, no text cursor
   | some (.popup pp) => return { drawPopup scr s pp with cursor }
   -- P1: the quick pick overlay hook
   | some (.quickPick q) => let (scr', c) := q.drawCursor scr s.theme cols rows (barAnchor l); return { scr' with cursor := c }

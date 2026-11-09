@@ -216,7 +216,7 @@ def dispatchKey (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
     let (s', c) := s.quickPickKey q k m
     let (s', c2) := s'.kickSymbols.pathKick  -- P7: `@`; WP4-W1: a typed directory is listed
     (s', c ++ c2)
-  | some (.prompt p) => s.promptKey p k
+  | some (.prompt d) => s.dialogKey Command.run d k m  -- M1 (normally taken in `keyEvent` first)
   -- WP3-U2: the context menu; a key it does not take closes it and acts as usual
   | some (.contextMenu cm) =>
     match s.menuKey Command.run cm k m with
@@ -269,6 +269,12 @@ def helpKey (s : State) (k : Key) : State × Array Cmd :=
 /-- The key reducer with modifiers. Clears the transient message on every key, then
 dispatches on mode. -/
 def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
+  -- M1: an open dialog takes every key (its own keys, Enter / Esc / arrows), before the modes
+  match s.dialog? with
+  | some d =>
+    let (s', cmds) := { s with centerJump := false }.dialogKey Command.run d k m
+    (s'.normalizeFocus.findRefresh.ensureVisible.dropStaleAbbrev, cmds)
+  | none =>
   -- a pending "overwrite?" only survives an immediate second Ctrl-S
   let s := if k == .ctrl 's' then s else s.setOverwriteArmed false
   let s := { s with centerJump := false }  -- F1b (QA5-08): only the jump's own key centres
@@ -329,10 +335,16 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .closeRequest => s.updateKey (.ctrl 'q')
   | .resize cols rows => (s.closeMenu.resize cols rows, #[.redraw])  -- WP3-U2: the menu closes
   | .tick now =>
+    let s := s.dragAutoScroll  -- M1: a selection drag held past the text's edge keeps scrolling
     let (s, cs) := { s with nowMs := now }.navTick  -- P7: engine answers, mouse-rest hover
     -- round 4 B1: a `Blueprint: Open…` waiting for its build / serve fires once the mirror landed
     if RunBlueprint.pendingReady s then let (s', cs') := RunBlueprint.firePending s; (s', cs ++ cs') else (s, cs)
   | .mouse m =>
+    -- M1: a dialog takes the mouse (buttons), the key reference ([×], wheel, outside closes), the
+    -- completion popup / hover box (rows, wheel, link) before everything else
+    match s.dialogMouse Command.run m <|> s.helpMouse m <|> s.popupMouse m with
+    | some r => r
+    | none =>
     -- WP3-U2: an open context menu takes the mouse; a press outside closes it and goes on
     match s.menuMouse Command.run m with
     | some r => r

@@ -34,6 +34,39 @@ def State.quitPromptFor (s : State) : String :=
   if names.isEmpty then s!"{term}{s.shellKey "Ctrl-Q"} again quits and ends it, Esc cancels" else
   s!"{term}Unsaved changes in {shown}{more}. {s.shellKey "Ctrl-Q"} again discards, {s.shellKey "Ctrl-S"} saves all, Esc cancels"
 
+-- M1 begin: the confirmations as dialogs (`Ideil/UI/Dialog.lean`, `Ideil/UI/RunDialog.lean`)
+
+/-- Round 4 M1: the quit dialog shown with `Mode.confirmQuit`: `[Save All] [Discard] [Cancel]`
+(`[Quit] [Cancel]` when only the terminal's command is in the way); Ctrl-Q discards and Ctrl-S
+saves all, as the message-line prompt's keys did. -/
+def State.quitDialog (s : State) : Dialog :=
+  let names := (s.allDocs.filter fun d => d.doc.dirty && !d.readOnly).map (·.tabName)
+  let shown := ", ".intercalate (names.toList.take 2)
+  let more := if names.size > 2 then s!" (+{names.size - 2})" else ""
+  let term := if s.term.busy && s.term.alive then #["A command is running in the terminal; quitting ends it."] else #[]
+  if names.isEmpty then
+    { title := "Quit", body := term, buttons := #[("Quit", .discard), ("Cancel", .cancel)], sel := 1,
+      keys := #[(.ctrl 'q', 0)] }
+  else
+    { title := "Quit", body := #[s!"Unsaved changes in {shown}{more}."] ++ term,
+      buttons := #[("Save All", .saveAll), ("Discard", .discard), ("Cancel", .cancel)],
+      keys := #[(.ctrl 's', 0), (.ctrl 'q', 1)] }
+
+/-- Round 4 M1: the close dialog of a dirty tab (`Mode.confirmClose i`): `[Save] [Discard]
+[Cancel]`; Ctrl-W discards (closes), as before. -/
+def State.closeDialogFor (name : String) : Dialog :=
+  { title := "Close Tab", body := #[s!"Unsaved changes in {name}."],
+    buttons := #[("Save", .save), ("Discard", .discard), ("Cancel", .cancel)], keys := #[(.ctrl 'w', 1)] }
+
+/-- Round 4 M1: the dialog of a save that found the file changed on disk: `[Overwrite] [Revert]
+[Cancel]`, Cancel selected; Ctrl-S overwrites, as before. -/
+def State.overwriteDialog (name : String) : Dialog :=
+  { title := "File Changed on Disk", body := #[s!"{name} changed on disk since it was opened."],
+    buttons := #[("Overwrite", .overwrite), ("Revert", .revert), ("Cancel", .cancel)], sel := 2,
+    keys := #[(.ctrl 's', 0)] }
+
+-- M1 end
+
 namespace State
 
 def readOnlyMessage : String := "Read-only file: edits are disabled"
@@ -178,7 +211,8 @@ def closeTab (s : State) (i : Nat) : State × Array Cmd :=
   | none => (s, #[])
   | some d =>
     if d.doc.dirty && !d.readOnly then
-      ({ s with mode := .confirmClose i, message := closePrompt d.tabName (s.shellKey "Ctrl-W") }, #[])
+      ({ s with mode := .confirmClose i, message := closePrompt d.tabName (s.shellKey "Ctrl-W") }.openDialog
+        (State.closeDialogFor d.tabName), #[])  -- M1: with the dialog
     else s.closeTabNow i
 
 /-- Normalise pasted line endings to `\n`. -/
@@ -331,46 +365,7 @@ def paneKey (normalKey : State → Key → State × Array Cmd) (s : State) (k : 
 
 /-! ## Overlays -/
 
-/-- Enter in a prompt. The feature packages (palette, quick open, find, go to line, ...)
-add their cases; for now every kind just closes the prompt. -/
-def _root_.Ideil.UI.Prompt.accept (_k : PromptKind) (s : State) : State × Array Cmd :=
-  ({ s with overlay := none }, #[])
-
-/-- Keep the selected item inside the visible window of `rows` items. -/
-def _root_.Ideil.UI.Prompt.fixScroll (p : Prompt) (rows : Nat) : Prompt :=
-  let rows := max rows 1
-  let sel := min p.sel (p.items.size - 1)
-  let scroll := if sel < p.scroll then sel else if sel ≥ p.scroll + rows then sel + 1 - rows else p.scroll
-  { p with sel, scroll }
-
-/-- Generic text-field editing for prompts: characters, Backspace/Delete, Left/Right/Home/End
-move in the input; Up/Down/PgUp/PgDn move the selection; Esc closes; Enter accepts. -/
-def promptKey (s : State) (p : Prompt) (k : Key) : State × Array Cmd :=
-  let page := max 1 (s.rows / 2)
-  let cs := p.input.toList
-  let cur := min p.cursor cs.length
-  let put (p : Prompt) : State × Array Cmd :=
-    ({ s with overlay := some (.prompt (p.fixScroll (s.promptItemRows p))) }, #[])
-  let edit (cs' : List Char) (cur' : Nat) : State × Array Cmd :=
-    put { p with input := String.ofList cs', cursor := cur', sel := 0, scroll := 0 }
-  match k with
-  | .esc => ({ s with overlay := none }, #[])
-  | .enter => Prompt.accept p.kind s
-  | .char c => edit (cs.take cur ++ [c] ++ cs.drop cur) (cur + 1)
-  | .paste t =>
-    let ins := t.toList.map fun c => if c == '\n' || c == '\r' || c == '\t' then ' ' else c
-    edit (cs.take cur ++ ins ++ cs.drop cur) (cur + ins.length)
-  | .backspace => if cur == 0 then (s, #[]) else edit (cs.take (cur - 1) ++ cs.drop cur) (cur - 1)
-  | .delete => if cur ≥ cs.length then (s, #[]) else edit (cs.take cur ++ cs.drop (cur + 1)) cur
-  | .left => put { p with cursor := cur - 1 }
-  | .right => put { p with cursor := min (cur + 1) cs.length }
-  | .home => put { p with cursor := 0 }
-  | .endKey => put { p with cursor := cs.length }
-  | .up => put { p with sel := p.sel - 1 }
-  | .down => put { p with sel := p.sel + 1 }
-  | .pageUp => put { p with sel := p.sel - page }
-  | .pageDown => put { p with sel := p.sel + page }
-  | _ => (s, #[])
+-- M1: `Overlay.prompt` is the shared dialog now (`Ideil/UI/RunDialog.lean`); the old text prompt is gone.
 
 /-- Show or hide the sidebar (bound by P6). Below 100 columns it stays hidden, with a message. -/
 def toggleSidebar (s : State) : State × Array Cmd :=
@@ -499,11 +494,44 @@ def pressText (s : State) (m : Mouse) (col : Nat) : State :=
 /-- Wheel scroll step. -/
 def wheelLines : Nat := 3
 
+-- M1 begin: horizontal wheel, drag-select auto-scroll
+
+/-- Columns one horizontal wheel step scrolls. -/
+def hwheelCols : Nat := 4
+
+/-- Scroll the editor sideways by `d` columns, clamped to the widest line in view (the next
+key's `ensureVisible` pulls the cursor back into view, as after the vertical wheel). -/
+def hscrollBy (s : State) (d : Int) : State :=
+  let h := max s.editorRows 1
+  let mx := (List.range h).foldl (fun m i => max m (s.buf.getLine (s.scrollLine + i)).length) 0
+  let mx := mx - min mx 1
+  s.setScroll s.scrollLine (min mx (Int.toNat (Int.ofNat s.scrollCol + d)))
+
+/-- On every tick: a selection drag held past the text's top / bottom edge scrolls one line and
+extends the selection to the edge row. -/
+def dragAutoScroll (s : State) : State :=
+  match s.drag, s.dragAt? with
+  | some .select, some (col, row) =>
+    let t := (layout s).text
+    if t.isEmpty then s else
+    let a := s.anchor.getD s.buf.cur
+    let col := max col t.x
+    if row < t.y then
+      if s.scrollLine == 0 then s else
+      ((s.setScrollLine (s.scrollLine - 1)).placeCursor col t.y).setAnchor (some a)
+    else if row ≥ t.y + t.h then
+      if s.scrollLine + t.h ≥ s.buf.lineCount then s else
+      ((s.setScrollLine (s.scrollLine + 1)).placeCursor col (t.y + t.h - 1)).setAnchor (some a)
+    else s
+  | _, _ => s
+
+-- M1 end
+
 private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
   let l := layout s
   let region := l.hit m.col m.row
   match m.kind with
-  | .release => ({ s with drag := none }, #[])
+  | .release => ({ s with drag := none, dragAt? := none }, #[])  -- M1: auto-scroll ends
   | .drag =>
     match s.drag with
     | some .sidebarBorder =>
@@ -518,9 +546,18 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
       ({ s with prefs := { s.prefs with panelRows := some (s.rows - 2 - m.row) } }.ensureVisible, #[])
     | some .select =>
       let a := s.anchor.getD s.buf.cur
-      (((s.placeCursor (max m.col l.text.x) m.row).setAnchor (some a)).ensureVisible, #[])
+      -- M1: the cell is kept; past the text's edge the tick keeps scrolling (`dragAutoScroll`)
+      ({ ((s.placeCursor (max m.col l.text.x) m.row).setAnchor (some a)).ensureVisible with
+         dragAt? := some (m.col, m.row) }, #[])
     | _ => (s, #[])  -- round 4 C4: `splitBorder` / `tab` are `RunSplit.splitMouse`'s
+  -- M1: the horizontal wheel (GUI x-offset; SGR 66/67) and Shift-wheel scroll the editor sideways
+  | .wheelLeft | .wheelRight =>
+    match region with
+    | some .text | some .gutter => (s.hscrollBy (if m.kind == .wheelLeft then -(Int.ofNat hwheelCols) else Int.ofNat hwheelCols), #[])
+    | _ => (s, #[])
   | .wheelUp | .wheelDown =>
+    if m.mods.shift && (region == some .text || region == some .gutter) then
+      (s.hscrollBy (if m.kind == .wheelUp then -(Int.ofNat hwheelCols) else Int.ofNat hwheelCols), #[]) else
     let d : Int := if m.kind == .wheelUp then -(Int.ofNat wheelLines) else Int.ofNat wheelLines
     let pane? : Option Focus := match region with
       | some .text | some .gutter => some .editor

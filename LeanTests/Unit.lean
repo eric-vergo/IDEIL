@@ -2675,8 +2675,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r s!"U5: Enter on c.lean opens it {repr cO}" (cO.contains (.openFile "/r/c.lean" false (some ⟨0, 0⟩)))
   -- replace: prompt, confirm text, then edits (open docs) + a job (c.lean)
   let (s, _) := evs s [.key (.ctrl 'h') { ctrl := true, shift := true }, enter, k 'y', enter]  -- F-3: the query step first (pre-filled)
-  check r s!"U5: confirm prompt {s.message}" (match s.overlay with
-    | some (.quickPick q) => q.title == "Replace \"x\" → \"y\": 5 matches in 3 files? (Enter confirms, Esc cancels)" | _ => false)
+  check r s!"U5: confirm prompt {s.message}" (match s.overlay with  -- round 4 M1: a dialog
+    | some (.prompt d) => d.body == #["Replace \"x\" → \"y\": 5 matches in 3 files?"] && d.buttons.map (·.1) == #["Replace 5", "Cancel"] | _ => false)
   let undo0 := s.docs.map (·.undo.past.length)
   let (s, cR) := evs s [enter]
   check r s!"U5: buffers replaced {repr (s.docs.map (·.buf.lines))}" (s.docs[0]!.buf.lines == #["y one", "y"] && s.docs[1]!.buf.lines == #["two y"] && s.active == 1)
@@ -3671,21 +3671,21 @@ def main : IO UInt32 := do
   let (sPn3, _) := feed sPn1 [.pageUp]
   check r "panel scroll" (sPn.build.firstLine 7 == 23 && sPn3.build.scroll == some 17 &&
     (feed sPn3 [.endKey]).1.build.scroll == none)
-  -- WP2-B: overlays
-  let pr : Prompt := { kind := .gotoLine, title := "Go to line", items := #["a", "b", "c"] }
-  let sO := { sB with overlay := some (.prompt pr) }
-  let (sO1, _) := feed sO [.char 'a', .char 'b', .left, .char 'c']
-  let inputOf (s : State) : String := match s.overlay with | some (.prompt p) => p.input | _ => "<none>"
-  check r "prompt edits" (inputOf sO1 == "acb" && inputOf (feed sO1 [.backspace]).1 == "ab" &&
-    inputOf (feed sO1 [.home, .delete]).1 == "cb" && sO1.buf.lines == lines10)
-  let selOf (s : State) : Nat := match s.overlay with | some (.prompt p) => p.sel | _ => 99
-  check r "prompt selection" (selOf (feed sO [.down, .down, .down]).1 == 2 && selOf (feed sO [.up]).1 == 0)
-  check r "prompt esc closes" ((feed sO1 [.esc]).1.overlay.isNone && (feed sO1 [.enter]).1.overlay.isNone &&
-    (feed sO1 [.esc]).1.buf.lines == lines10)
-  let rP := render sO1 80 24
-  check r "prompt drawn" (((rP.rowText 8).splitOn "Go to line").length == 2 &&
-    ((rP.rowText 9).splitOn "> acb").length == 2 && rP.cursor == some (9, 16) &&
-    ((rP.rowText 10).splitOn "| a").length == 2 && (rP.get 10 12).style == Theme.dark.popupSel)
+  -- WP2-B: overlays (round 4 M1: `Overlay.prompt` is the shared dialog; LeanTests/M1Dialogs.lean
+  -- has the full dialog checks)
+  let dg : Dialog := { title := "Go", body := #["Body line"], buttons := #[("A", .cancel), ("B", .cancel), ("C", .cancel)] }
+  let sO := sB.openDialog dg
+  let selOf (s : State) : Nat := match s.overlay with | some (.prompt d) => d.sel | _ => 99
+  check r "dialog selection" (selOf (feed sO [.right, .right]).1 == 2 && selOf (feed sO [.left]).1 == 2 &&
+    selOf (feed sO [.tab, .tab, .tab]).1 == 0)
+  check r "dialog esc closes" ((feed sO [.esc]).1.overlay.isNone && (feed sO [.enter]).1.overlay.isNone &&
+    (feed sO [.esc]).1.buf.lines == lines10 && (feed sO [.char 'x']).1.buf.lines == lines10)
+  let rP := render sO 80 24
+  let rc := dg.rect 80 24
+  check r "dialog drawn" (((rP.rowText rc.y).splitOn " Go ").length == 2 &&
+    ((rP.rowText (rc.y + 1)).splitOn "Body line").length == 2 && rP.cursor == none &&
+    ((rP.rowText (Dialog.buttonRow rc)).splitOn "[A] [B] [C]").length == 2 &&
+    (rP.get (Dialog.buttonRow rc) ((dg.buttonCells rc)[0]!.2.1)).style == Theme.dark.popupSel)
   let pp : Popup := { anchor := ⟨2, 3⟩, lines := #["one", "two"], width := 10 }
   let rPp := render { sB with overlay := some (.popup pp) } 80 24
   check r "popup below anchor" (((rPp.rowText 3).drop 9).startsWith "one" && (rPp.get 3 9).style == Theme.dark.popup)

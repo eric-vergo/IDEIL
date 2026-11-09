@@ -98,7 +98,7 @@ def otherPlan (s : State) : Array (Nat × Array SearchHit) :=
 def plural (n : Nat) (one many : String) : String := s!"{n} {if n == 1 then one else many}"
 
 /-- The confirmation prompt (`none`: nothing to replace, with the reason). -/
-def replaceConfirmText (s : State) : Except String String :=
+def replaceConfirmText (s : State) : Except String (String × Nat) :=
   if s.search.running.isSome then .error "The search is still running; try again when it is done" else
   let (bufs, disk) := s.replacePlan
   let bufs := bufs ++ s.otherPlan  -- round 4 C4
@@ -106,7 +106,7 @@ def replaceConfirmText (s : State) : Except String String :=
   let m := bufs.size + Search.fileCount disk
   if n == 0 then .error s!"No matches for {s.search.query} to replace" else
   -- F-3 (QA6-310 note): the confirmation names the query and the replacement
-  .ok s!"Replace \"{s.search.query}\" → \"{s.search.replacement}\": {plural n "match" "matches"} in {plural m "file" "files"}? (Enter confirms, Esc cancels)"
+  .ok (s!"Replace \"{s.search.query}\" → \"{s.search.replacement}\": {plural n "match" "matches"} in {plural m "file" "files"}?", n)
 
 /-- The buffer part of a replace: tabs `bufs` of the focused group (one undo step each). -/
 def replaceInBufs (s : State) (bufs : Array (Nat × Array SearchHit)) (r : String) :
@@ -186,9 +186,11 @@ def replaceInFilesCmd (s : State) : State × Array Cmd :=
       let s := s.setSearch fun st => { st with replacement := t }
       match s.replaceConfirmText with
       | .error e => ({ (s.setSearch fun st => { st with phase := .idle }) with message := e }, #[])
-      | .ok prompt =>
+      | .ok (prompt, n) =>
+        -- M1: a dialog with `[Replace N] [Cancel]` (Enter confirms, Esc cancels, as the input did)
         let s := s.setSearch fun st => { st with phase := .confirm }
-        (s.openQuickPick (.input prompt fun _ => some .replaceInFiles), #[])
+        (s.openDialog { title := "Replace in Files", body := #[prompt],
+                        buttons := #[(s!"Replace {n}", .replaceAll), ("Cancel", .cancel)] }, #[])
     | .confirm =>
       (s.setSearch fun st => { st with phase := .idle }).doReplace
 
