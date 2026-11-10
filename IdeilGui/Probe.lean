@@ -104,9 +104,9 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["overlay"] => overlayText s
   | ["message"] => s.message
   | ["clipboard"] => s.clipboard
-  | ["panel"] => match s.prefs.panelRows with
-    | none => "hidden"
-    | some n => s!"{(reprStr s.panel.tab).replace "Ideil.UI.PanelTab." ""} {n}"
+  | ["panel"] =>
+    if !s.build.visible then "hidden" else
+    s!"{(reprStr s.panel.tab).replace "Ideil.UI.PanelTab." ""} {(layout s).panel.h}"
   | ["sidebar"] => b2s s.prefs.sidebar
   | ["infoview"] => b2s s.prefs.infoview
   | ["prefs"] => reprStr s.prefs

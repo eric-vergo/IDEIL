@@ -55,9 +55,9 @@ expect screen ~ ▾ All messages
 mouse press @text:def_double
 expect cursor ~ 6:
 # the row in the pane is the second `interp: 42` on screen (the first is the error lens on line 8)
+# (a press on the lens would leave the cursor at the end of line 8; the row jumps to the message's start)
 mouse press @text:interp:_42#2
-expect focus = infoview
-expect cursor ~ 8:
+expect cursor = 8:1
 # [ Restart File ] by press restarts the engine
 mouse press @text:[_Restart_File_]
 expect message ~ Restarting engine

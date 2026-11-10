@@ -451,6 +451,8 @@ def main : IO UInt32 := do
   F12Round5.run (fun n ok d => check r n ok d)
   -- WP5-T1b: the scripted-GUI assertion harness (LeanTests/T1bHarness.lean)
   T1bHarness.run (fun n ok d => check r n ok d)
+  T1bHarness.statusProblems (fun n ok d => check r n ok d)
+  T1bHarness.sessionWeb (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

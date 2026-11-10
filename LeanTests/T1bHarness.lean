@@ -1,4 +1,5 @@
 import LeanTests.V3Chrome
+import LeanTests.W2Session
 import IdeilGui.Script
 import IdeilGui.Probe
 import IdeilGui.WebTest
@@ -116,5 +117,35 @@ def run (check : Check) : IO Unit := do
   check "T1b log: true once a web line contains the text"
     ((← Probe.probe ask2 "log nav\t7") == "true" && (← Probe.probe ask2 "log never-seen") == "false") ""
   check "T1b page: an unknown query says so" ((← Probe.probe ask2 "page 7 fly").startsWith "(unknown page query") ""
+
+/-- WP5-T1b: the status bar's problems item by its named target through the stub shell (the press the
+`⊗ N ⚠ N` row of docs/FEATURES.md needs; no test pressed it before). -/
+def statusProblems (check : Check) : IO Unit := do
+  let (r, b) ← V3Chrome.pxShell 1440 900
+  let st := { (V3Chrome.guiDocs 1440 900 #["/w/a.lean"]) with pxGeom := none }
+  let some sh ← IdeilGui.step b {} { st } | check "T1b status shell" false ""; return
+  r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := "status:problems" },
+    .mouse { kind := .release, button := .left, col := 0, row := 0, target := "status:problems" }]
+  let some sh ← IdeilGui.step b {} sh | check "T1b status shell 2" false ""; return
+  check "T1b status: a press on @status:problems opens the Problems panel"
+    (sh.st.build.visible && sh.st.panel.tab == .problems && (← Probe.probe (fun _ _ _ => pure ()) "panel").startsWith "problems")
+    (let c := (PxTargets.find? sh.st "status:problems").map (·.centre)
+     let col := c.bind fun (x, y) => PxChrome.statusCol? sh.st x y
+     s!"centre {c} col {col} hit {repr (c.bind fun p => RunChrome.statusHitM sh.st { kind := .press, button := .left, col := 0, row := 0, pt := some p })} {repr (col.bind (RunChrome.statusHit sh.st))}")
+
+/-- WP5-T1b: session restore around web tabs: a web tab (a blueprint page, documentation) is not part of
+the session (`State.sessionKeeps`: text tabs only, by design: its server is gone at the next start), the
+text tabs beside it are, and the active web tab leaves the active index on a text tab. -/
+def sessionWeb (check : Check) : IO Unit := do
+  let w : WebTab := { id := 1, url := "http://127.0.0.1:1/Chapter-One/", title := "Chapter One" }
+  let a : EditorDoc := { doc := { path := "/w/proj/A.lean" }, buf := Buffer.ofString "def a := 1\n" }
+  let b : EditorDoc := { doc := { path := "/w/proj/B.lean" }, buf := Buffer.ofString "def b := 2\n" }
+  let st := { (W2Session.gui "/w/proj" #[a, RunWebTab.docOf w, b]) with webTabs := #[w], active := 1 }
+  let o := Session.ofState st
+  check "T1b session: the web tab is left out, the text tabs beside it kept in order, active on a text tab"
+    ((o.map (·.tabs.map (·.path))) == some #["/w/proj/A.lean", "/w/proj/B.lean"] && (o.map (·.active)).any (· < 2)) s!"{repr (o.map (·.tabs.map (·.path)))}"
+  let (s2, _) := (W2Session.gui "/w/proj" #[]).applySession o.get! true
+  check "T1b session: restoring it opens the text tabs (no web tab, no error message)"
+    (s2.webTabs.isEmpty && !(s2.message.contains "rror")) s2.message
 
 end T1bHarness

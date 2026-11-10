@@ -104,4 +104,11 @@ mouse press @find.toggle
 expect targets ~ find.replaceAll
 mouse press @find.close
 expect targets !~ find.close
+# keyboard-only: F6 / Shift-F6 move the focus between the editor and the side bar (and back)
+mouse press @tab:b.lean
+expect focus = editor
+key F6
+expect focus = sidebar
+key S-F6
+expect focus = editor
 quit
