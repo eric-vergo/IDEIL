@@ -114,6 +114,11 @@ inductive Command where
   now opens the web tab). -/
   | webDetach | webDock | blueprintReveal | blueprintOpenReader
   -- B8 end
+  -- V2 begin
+  /-- Round 5 V2: the other VS Code presets (`resetThemeDark` is the built-in default: Dark 2026
+  in the GUI and on a truecolour terminal). -/
+  | themeDarkPlus | themeDarkModern | themeLight2026
+  -- V2 end
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -157,7 +162,8 @@ def all : Array Command := #[
   treeNewFile, treeNewFolder, treeRename, treeDelete, treeOpAccept, newTerminal, searchAgain,  -- round 4 M2
   blueprintWorkQueue, workQueueRefresh, sorryTracker,  -- round 4 B5
   toggleScrollbars,  -- round 4 M3
-  webDetach, webDock, blueprintReveal, blueprintOpenReader]  -- round 5 B8
+  webDetach, webDock, blueprintReveal, blueprintOpenReader,  -- round 5 B8
+  themeDarkPlus, themeDarkModern, themeLight2026]  -- round 5 V2
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -243,7 +249,7 @@ def title : Command → String
   | copyPath => "File: Copy Path"
   | colorTheme => "Preferences: Color Theme…"
   | saveTheme => "Preferences: Save Theme"
-  | resetThemeDark => "Preferences: Dark+ Theme (Reset)"
+  | resetThemeDark => "Preferences: Dark 2026 Theme (Reset)"  -- round 5 V2: the new default
   | themeLight => "Preferences: Light Theme"
   | themeDark16 => "Preferences: Dark 16-Colour Theme"
   | themeCustom => "Preferences: Custom Theme (theme.conf)"
@@ -313,6 +319,9 @@ def title : Command → String
   | sorryTracker => "Lean: Sorry Tracker"
   | toggleScrollbars => "View: Toggle Scrollbars"  -- round 4 M3
   | webDetach => "View: Move Web Page to New Window"  -- round 5 B8
+  | themeDarkPlus => "Preferences: Dark+ Theme"  -- round 5 V2
+  | themeDarkModern => "Preferences: Dark Modern Theme"
+  | themeLight2026 => "Preferences: Light 2026 Theme"
   | webDock => "View: Dock Web Page"
   | blueprintReveal => "Blueprint: Reveal in Blueprint"
   | blueprintOpenReader => "Blueprint: Open Reader"

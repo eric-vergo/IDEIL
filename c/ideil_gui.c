@@ -6,7 +6,6 @@
 #include "ideil_gui.h"
 #include <rlgl.h>
 static int g_cx = -1, g_cy = -1;
-static const Color BG = {30, 30, 30, 255};
 /* Window of cols x rows cells of cw x ch points; the font at fs points x the DPI scale.
  * Lean then reads the metrics and sets the real cell size (c/ideil_gui_win.c). */
 LEAN_EXPORT lean_obj_res ideil_gui_init(uint32_t cols, uint32_t rows, uint32_t cw, uint32_t ch,
@@ -29,7 +28,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_begin(lean_obj_arg w) {
       if (g_w) UnloadRenderTexture(g_canvas);
       g_canvas = LoadRenderTexture(sw, sh); g_w = sw; g_h = sh; lost = 1;
     }
-    BeginTextureMode(g_canvas); if (lost) ClearBackground(BG););
+    BeginTextureMode(g_canvas); if (lost) ClearBackground(g_clear););
   g_cx = g_cy = -1;
   return lean_io_result_mk_ok(lean_box(lost));
 }
@@ -53,7 +52,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_cursor(uint32_t col, uint32_t row, lean_obj_a
   g_cx = col; g_cy = row; return lean_io_result_mk_ok(lean_box(0));
 }
 LEAN_EXPORT lean_obj_res ideil_gui_end(lean_obj_arg w) {
-  MAIN(EndTextureMode(); BeginDrawing(); ClearBackground(BG);
+  MAIN(EndTextureMode(); BeginDrawing(); ClearBackground(g_clear);
     float k = g_w ? (float)GetScreenWidth() / g_w : 1;  /* canvas pixels -> window points */
     DrawTexturePro(g_canvas.texture, (Rectangle){0, 0, (float)g_w, (float)-g_h},
       (Rectangle){0, 0, g_w * k, g_h * k}, (Vector2){0, 0}, 0, WHITE);
@@ -61,7 +60,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_end(lean_obj_arg w) {
     ideil_gui_replay_images(k);  /* round 4 C3: image tabs (c/ideil_gui_image.c) */
     ideil_gui_replay_px(k);  /* round 5 V1: pixel chrome (c/ideil_gui_px.c) */
     if (g_cx >= 0) DrawRectangleV((Vector2){g_cx * g_cw * k, g_cy * g_ch * k},
-      (Vector2){k < 1 ? 1 : 2, g_ch * k}, (Color){255, 200, 0, 255});
+      (Vector2){k < 1 ? 1 : 2, g_ch * k}, g_cursor);
     if (g_shot[0]) {  /* QA-0: the whole window as drawn, before the swap */
       rlDrawRenderBatchActive(); Image im = LoadImageFromScreen();
       ExportImage(im, g_shot); UnloadImage(im); g_shot[0] = 0; }

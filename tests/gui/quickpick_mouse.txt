@@ -32,12 +32,12 @@ shot quickpick_mouse_palette.png
 mouse press 70 9
 mouse release 70 9
 wait 400
-# the Color Theme pick: Dark+, Dark (16 colours), Light+ (row 3)
-mouse press 70 3
-mouse release 70 3
+# the Color Theme pick: Dark 2026, Dark Modern, Dark+, Dark (16 colours), Light+ (row 5; round 5 V2)
+mouse press 70 5
+mouse release 70 5
 wait 600
 shot quickpick_mouse_light.png
-# back to Dark+: bar menu → palette → wheel → `Preferences: Dark+ Theme (Reset)` (index 64, row 11)
+# back to the default: bar menu → palette → wheel → `Preferences: Dark 2026 Theme (Reset)` (index 64, row 11)
 mouse press 70 0 right
 mouse release 70 0 right
 wait 400

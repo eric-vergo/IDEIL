@@ -189,6 +189,8 @@ structure Shell where
   diskCheckFor : Nat × String := (0, "")
   /-- Round 5 B8 (GUI): what the native web views were last told (`IdeilGui.WebSync`). -/
   webSync : WebSync := {}
+  /-- Round 5 V2 (GUI): the palette last given to the backend (`IdeilGui.Palette.ofTheme`). -/
+  shownPalette : Array UInt32 := #[]
 
 /-- `w` columns at `fromPx` points, in columns at `toPx` (same pixel width, rounded). -/
 def scaleCols (w fromPx toPx : Nat) : Nat := (2 * w * fromPx + toPx) / (2 * max toPx 1)

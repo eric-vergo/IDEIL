@@ -51,6 +51,9 @@ structure Rec where
   `ui clip <x> <y> <w> <h>`, `ui unclip` (colours as 8 hex digits). -/
   ptRef : IO.Ref (Option (Nat × Nat))
   bandRef : IO.Ref Nat
+  /-- Round 5 V2: every palette `setPalette` was given (not logged, so the draw logs stay as they
+  were; `IdeilGui.Palette` layout). -/
+  palRef : IO.Ref (Array (Array UInt32))
 
 def colorStr : Color → String
   | .default => "default"
@@ -86,7 +89,8 @@ def new (cols rows : Nat) : IO Rec := do
            mouseRef := ← IO.mkRef #[], clipRef := ← IO.mkRef none, fontRef := ← IO.mkRef editorFontPt,
            dpiRef := ← IO.mkRef 100, pixRef := ← IO.mkRef (cols * 8, rows * 15),  -- V1: 12 pt cells
            pointerRef := ← IO.mkRef none, menuRef := ← IO.mkRef #[], pickRef := ← IO.mkRef none,
-           openRef := ← IO.mkRef #[], wvRef := ← IO.mkRef #[], ptRef := ← IO.mkRef none, bandRef := ← IO.mkRef 0 }
+           openRef := ← IO.mkRef #[], wvRef := ← IO.mkRef #[], ptRef := ← IO.mkRef none, bandRef := ← IO.mkRef 0,
+           palRef := ← IO.mkRef #[] }
 
 /-- Round 5 V1: `0xRRGGBBAA` as 8 hex digits. -/
 def hex8 (c : UInt32) : String :=
@@ -170,6 +174,7 @@ def backend (r : Rec) : Backend where
     return (w * 100 / d, h * 100 / d)
   setStatusBand pt := do r.bandRef.set pt; r.log.modify (·.push s!"ui band {pt}")
   pointerPt := r.ptRef.get
+  setPalette p := r.palRef.modify (·.push p)  -- round 5 V2
 
 /-- Return the log and clear it. -/
 def take (r : Rec) : IO (Array String) := r.log.modifyGet fun l => (l, #[])

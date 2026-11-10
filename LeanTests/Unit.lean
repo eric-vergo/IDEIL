@@ -2126,7 +2126,7 @@ def run : IO (Nat × Nat) := do
       IO.eprintln s!"FAIL: {name}{if detail.isEmpty then "" else "\n  " ++ detail}"
   -- slots: keys unique and parseable
   let keys := ThemeSlot.all.map (·.key)
-  check "theme slot count" (ThemeSlot.all.size == 74) s!"{ThemeSlot.all.size}"
+  check "theme slot count" (ThemeSlot.all.size == 188) s!"{ThemeSlot.all.size}"
   check "theme slot keys unique" (keys.toList.eraseDups.length == keys.size)
   check "theme slot ofKey? inverts key" (ThemeSlot.all.all fun sl => ThemeSlot.ofKey? sl.key == some sl)
   check "theme slot keys" (ThemeSlot.tokKeyword.key == "token.keyword" &&
@@ -2196,9 +2196,11 @@ def run : IO (Nat × Nat) := do
   let sd := (stOf sample).initTheme {}
   let scrD := frame sd
   check "dark leaves default cells" ((scrD.get 0 (State.textLeft + 8)).style == {} &&
-    (scrD.get 0 State.textLeft).style.fg == .rgb 0x56 0x9C 0xD6)
+    (scrD.get 0 State.textLeft).style.fg == .rgb 0xFF 0x7B 0x72)  -- round 5 V2: Dark 2026's keyword
   check "16-colour start is dark16" (((stOf sample).initTheme Ansi.Caps.c16).themeSpec == .dark16 &&
-    ({ stOf sample with isGui := true }.initTheme {}).themeSpec == .darkPlusGui)
+    ({ stOf sample with isGui := true }.initTheme {}).themeSpec == .dark2026 &&  -- round 5 V2
+    ((stOf sample).initTheme {}).themeSpec == .dark2026Term &&
+    ((stOf sample).initTheme Ansi.Caps.c256).themeSpec == .darkPlus)
   -- the theme file: write, read back
   let dir ← Ideil.Rt.IO.createTempDir
   let f := dir / "theme.conf"
@@ -2213,18 +2215,22 @@ def run : IO (Nat × Nat) := do
   check "themeLight applies + full repaint" (s1.themeSpec == .light && c1 == #[.redraw] &&
     (s1.theme.token .keyword).fg == .rgb 0 0 255)
   let (s2, c2) := Command.run .resetThemeDark s1
-  check "resetThemeDark" (s2.themeSpec == .darkPlus && c2 == #[.redraw] && (themeDiff s2.theme Theme.dark).isEmpty)
+  check "resetThemeDark" (s2.themeSpec == .dark2026Term && c2 == #[.redraw] &&  -- round 5 V2
+    (themeDiff s2.theme (Theme.ofSpec .dark2026Term {})).isEmpty)
+  let (s2p, _) := Command.run .themeDarkPlus s1
+  check "themeDarkPlus" (s2p.themeSpec == .darkPlus && (themeDiff s2p.theme Theme.dark).isEmpty)
   let (s3, _) := Command.run .colorTheme s0
   check "color theme pick" (match s3.overlay with
-    | some (.quickPick q) => q.items.size == 4 && q.title.startsWith "Color Theme" &&
-        q.items[0]!.detail == "current"
+    | some (.quickPick q) => q.items.size == 7 && q.title.startsWith "Color Theme" &&
+        q.items[0]!.label == "Dark 2026" && q.items[2]!.label == "Dark+" &&
+        q.items[2]!.detail == "current"  -- round 5 V2: `stOf` keeps State's darkPlus
     | _ => false)
   let (s4, _) := Command.run .colorTheme { s0 with themeCustom? := some .light }
   check "color theme pick custom" (match s4.overlay with
-    | some (.quickPick q) => q.items.size == 5 && q.items[3]!.label == "Custom (theme.conf)" &&
-        q.items[4]!.label == "Edit theme…" | _ => false)
+    | some (.quickPick q) => q.items.size == 8 && q.items[6]!.label == "Custom (theme.conf)" &&
+        q.items[7]!.label == "Edit theme…" | _ => false)
   -- Enter on "Light+" in the pick
-  let (s5, c5) := feedKeys s3 [.down, .down, .enter]
+  let (s5, c5) := feedKeys s3 [.down, .down, .enter]  -- round 5 V2: from Dark+ (current, 3rd) to Light+ (5th)
   check "pick Light+ applies" (s5.themeSpec == .light && c5.contains .redraw && s5.overlay.isNone)
   let (s6, c6) := Command.run .saveTheme s1
   check "saveTheme job" (c6 == #[.io (.saveTheme .light)])
@@ -2264,7 +2270,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   let s := opened
   check r "U10b: theme tab opened" (s.cur.kind == .themeEditor && s.cur.readOnly && s.docs.size == 2 &&
     s.cur.tabName == "Color Theme" && s.cur.buf.lineCount == ThemeSlot.all.size)
-  check r "U10b: every slot listed" (ThemeSlot.all.size == 74 &&
+  check r "U10b: every slot listed" (ThemeSlot.all.size == 188 &&
     (List.range ThemeSlot.all.size).all (fun i => ThemeEditor.listRows.contains (.slot i)) &&
     s.cur.buf.lines == ThemeSlot.all.map (·.key))
   let scr := frame s
@@ -2274,7 +2280,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   let (s2, _) := Command.run .openThemeEditor { s with active := 0 }
   check r "U10b: open again switches" (s2.docs.size == 2 && s2.active == 1)
   -- Down to token.keyword, Enter, ff0000, Enter
-  let (s, _) := keys s (List.replicate 12 .down)
+  let (s, _) := keys s (List.replicate ThemeSlot.tokKeyword.index .down)  -- round 5 V2: 24
   check r "U10b: cursor on token.keyword" (s.selectedSlot == .tokKeyword)
   let (s, _) := keys s [.enter]
   check r "U10b: Enter opens the fg picker" (s.cur.themeEd.picker.any fun p => p.slot == .tokKeyword && p.field == .fg)
@@ -2283,7 +2289,7 @@ def run (r : IO.Ref Result) : IO Unit := do
     s.cur.themeEd.picker.isSome && (s.theme.token .keyword).fg == .rgb 255 0 0)
   let (s, _) := keys s [.enter]
   check r "U10b: Enter closes the picker" (s.cur.themeEd.picker.isNone && (s.themeSpec.get .tokKeyword).fg == .rgb 255 0 0 &&
-    (s.themeSpec.get .tokKeyword).bold)
+    (s.themeSpec.get .tokKeyword).bold == (ThemeSpec.dark2026Term.get .tokKeyword).bold)
   let scr := frame s
   check r "U10b: sample theorem is red" ((cellOf? scr 2 "theorem" 60).any fun c => c.style.fg == .rgb 255 0 0)
   -- Esc restores

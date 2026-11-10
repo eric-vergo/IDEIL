@@ -1,4 +1,5 @@
 import Ideil.UI.ThemeSlot
+import Ideil.UI.ThemeVsCode
 import Ideil.UI.Theme
 import Ideil.Term.Ansi
 
@@ -14,6 +15,16 @@ Presets: `darkPlus` (the terminal default; it is *projected* from `Theme.dark` b
 `Theme.ofSpec .darkPlus {}` equals `Theme.dark` field for field), `darkPlusGui` (`Theme.gui`,
 the GUI's Dark+ chrome = `darkPlus` plus `guiOverlay`), `dark16` (`Theme.dark16`), `light`
 (VS Code Light+). Slots `Theme` has no field for take their dark values from `darkExtras`.
+
+Round 5 V2: `dark2026` (VS Code's **Dark 2026**, the GUI default), `darkModern` and `light2026`
+are built from the generated VS Code tables (`Ideil/UI/ThemeVsCode.lean`, `ofRows`): every slot
+has the colour VS Code shows for that role, alpha colours pre-blended onto the slot's base
+(`ThemeVsCode.blend`). `dark2026Term` is the terminal's variant (truecolour default): Dark 2026's
+token, semantic and editor-overlay colours on `darkPlus`'s structure (the terminal's own editor
+colours, reverse-video bars, the 16 ANSI colours for diagnostics). The V2 slots of the older
+presets come from VS Code's Dark+ / Light+ (`darkPlusVsRows` / `lightPlusVsRows`), except
+`editor.cursor` and `terminal.ansi*`, which keep the GUI's former constants (so Dark+, Light+ and
+the 16-colour theme draw as before).
 
 Text format (`toLines` / `ofLines`, `docs/THEMES.md`): one `key = value` per line, `#` starts a
 comment line; `name = Dark+`, `radius = 6`, and per slot a style:
@@ -117,10 +128,96 @@ def themeSlot? (t : Theme) : ThemeSlot → Option Style
   | .infoStale => t.infoStale  -- E2b
   | .breadcrumbFg => t.breadcrumbFg  -- WP3-U8
   | .indentGuide => t.indentGuide
-  | _ => none
+  | sl => t.slots[sl.index]?  -- round 5 V2 (and the slots of the hand-built themes: none)
 
 private def hex (v : Nat) : Color :=
   .rgb (v / 65536 % 256).toUInt8 (v / 256 % 256).toUInt8 (v % 256).toUInt8
+
+-- Round 5 V2: VS Code tables -> styles --------------------------------------------------------
+
+private def hexNibble? (c : Char) : Option Nat :=
+  if '0' ≤ c && c ≤ '9' then some (c.toNat - '0'.toNat)
+  else if 'a' ≤ c && c ≤ 'f' then some (c.toNat - 'a'.toNat + 10)
+  else if 'A' ≤ c && c ≤ 'F' then some (c.toNat - 'A'.toNat + 10)
+  else none
+
+/-- The bytes of `#RRGGBB` / `#RRGGBBAA` (`none` otherwise). -/
+def hexBytes? (t : String) : Option (Array Nat) :=
+  match t.toList with
+  | '#' :: cs =>
+    if cs.length != 6 && cs.length != 8 then none else
+    let rec go : List Char → Option (List Nat)
+      | a :: b :: rest => do return ((← hexNibble? a) * 16 + (← hexNibble? b)) :: (← go rest)
+      | [] => some []
+      | _ => none
+    (go cs).map (·.toArray)
+  | _ => none
+
+private def hexDigitsU : Array Char := "0123456789ABCDEF".toList.toArray
+
+private def hexByte (v : Nat) : String :=
+  String.ofList [hexDigitsU[v / 16 % 16]!, hexDigitsU[v % 16]!]
+
+/-- Round 5 V2: a VS Code colour pre-blended onto `base` (`#RRGGBB`): with the alpha byte `a`,
+each channel is `(c·a + b·(255 − a) + 127) / 255`; an opaque colour is returned unchanged
+(upper case). The same function as `scripts/gen-theme-vscode.py`'s `blend_hex` (the generated
+`fgOut`/`bgOut` are unit-checked against it). -/
+def _root_.Ideil.UI.ThemeVsCode.blend (c base : String) : String :=
+  match hexBytes? c, hexBytes? base with
+  | some #[r, g, b, a], some bs =>
+    let ch (x k : Nat) := hexByte ((x * a + k * (255 - a) + 127) / 255)
+    "#" ++ ch r (bs.getD 0 0) ++ ch g (bs.getD 1 0) ++ ch b (bs.getD 2 0)
+  | some #[r, g, b], _ => "#" ++ hexByte r ++ hexByte g ++ hexByte b
+  | _, _ => c
+
+/-- A row's style: the blended colours (`""`: the default) and the flags. -/
+def _root_.Ideil.UI.ThemeVsCode.Row.style (r : ThemeVsCode.Row) : Style :=
+  let col (h : String) : Color := match hexBytes? h with
+    | some #[x, y, z] => .rgb x.toUInt8 y.toUInt8 z.toUInt8
+    | _ => .default
+  let fl := r.flags.splitOn " "
+  { fg := col r.fgOut, bg := col r.bgOut, bold := fl.contains "bold", italic := fl.contains "italic",
+    underline := fl.contains "underline" }
+
+/-- The row of a slot. -/
+def _root_.Ideil.UI.ThemeVsCode.rowOf? (rows : Array ThemeVsCode.Row) (sl : ThemeSlot) : Option ThemeVsCode.Row :=
+  rows.find? (·.slot == sl)
+
+/-- Round 5 V2: one colour of a table row for the docs: `—` (none), `#RRGGBB`, or `#RRGGBBAA →
+#RRGGBB` (the blended value the preset uses). -/
+def _root_.Ideil.UI.ThemeVsCode.colorCell (raw out : String) : String :=
+  if raw.isEmpty then "—" else if raw.length == 9 then s!"`{raw}` → `{out}`" else s!"`{raw}`"
+
+/-- Round 5 V2: `docs/THEMES.md`'s table of a preset (one row per slot: key, VS Code keys,
+values, sources, flags); the docs hold it between `<!-- <name> table begin/end -->` markers and a
+unit test compares them, so the docs cannot drift from the presets. -/
+def _root_.Ideil.UI.ThemeVsCode.markdown (rows : Array ThemeVsCode.Row) : String :=
+  let k (s : String) := if s.isEmpty then "—" else s!"`{s}`"
+  let src (a b : String) := if a.isEmpty && b.isEmpty then "—" else
+    (if a.isEmpty then "—" else a) ++ " / " ++ (if b.isEmpty then "—" else b)
+  let head := "| key | VS Code fg / bg | fg | bg | flags | from (fg / bg) |\n|---|---|---|---|---|---|\n"
+  head ++ String.join (rows.toList.map fun r =>
+    s!"| `{r.slot.key}`{if r.new then " (V2)" else ""} | {k r.fgKey} / {k r.bgKey} | " ++
+    s!"{ThemeVsCode.colorCell r.fg r.fgOut} | {ThemeVsCode.colorCell r.bg r.bgOut} | " ++
+    s!"{if r.flags.isEmpty then "—" else r.flags} | {src r.fgSrc r.bgSrc} |\n")
+
+/-- Round 5 V2: the GUI's former constants, kept by the older presets for the V2 slots the
+backend reads: the yellow cursor and the xterm-like palette (`IdeilGui.Raylib`'s table). -/
+def legacyGui : ThemeSlot → Option Style
+  | .cursor => some { fg := hex 0xFFC800 }
+  | .ansiBlack => some { fg := hex 0x1E1E1E } | .ansiRed => some { fg := hex 0xCD3131 }
+  | .ansiGreen => some { fg := hex 0x0DBC79 } | .ansiYellow => some { fg := hex 0xE5E510 }
+  | .ansiBlue => some { fg := hex 0x2472C8 } | .ansiMagenta => some { fg := hex 0xBC3FBC }
+  | .ansiCyan => some { fg := hex 0x11A8CD } | .ansiWhite => some { fg := hex 0xE5E5E5 }
+  | .ansiBrightBlack => some { fg := hex 0x767676 } | .ansiBrightRed => some { fg := hex 0xF14C4C }
+  | .ansiBrightGreen => some { fg := hex 0x23D18B } | .ansiBrightYellow => some { fg := hex 0xF5F543 }
+  | .ansiBrightBlue => some { fg := hex 0x3B8EEA } | .ansiBrightMagenta => some { fg := hex 0xD670D6 }
+  | .ansiBrightCyan => some { fg := hex 0x29B8DB } | .ansiBrightWhite => some { fg := hex 0xFFFFFF }
+  | _ => none
+
+/-- The V2 slots of an older preset: `legacyGui`, else VS Code's row. -/
+def v2Extras (rows : Array ThemeVsCode.Row) (sl : ThemeSlot) : Style :=
+  (legacyGui sl).getD ((ThemeVsCode.rowOf? rows sl).map (·.style) |>.getD {})
 
 /-- Dark values of the slots `Theme` does not read yet (later packages). -/
 def darkExtras : ThemeSlot → Style
@@ -140,7 +237,7 @@ def darkExtras : ThemeSlot → Style
   | .gitDeleted => { fg := hex 0xC74E39 }
   | .diffAddedBg => { bg := hex 0x373D29 }
   | .diffRemovedBg => { bg := hex 0x4B1818 }
-  | _ => {}
+  | sl => v2Extras ThemeVsCode.darkPlusVsRows sl  -- round 5 V2
 
 /-- The same for a 16-colour terminal. -/
 def extras16 : ThemeSlot → Style
@@ -246,10 +343,42 @@ def light : ThemeSpec := { (darkPlus.overlay #[
     (.gitModified, { fg := hex 0x895503 }),
     (.gitDeleted, { fg := hex 0xAD0707 }),
     (.diffAddedBg, { bg := hex 0xE6F2CA }),
-    (.diffRemovedBg, { bg := hex 0xFFCCCC })]) with name := "Light+" }
+    (.diffRemovedBg, { bg := hex 0xFFCCCC })] |>.overlay
+    -- round 5 V2: the new slots from VS Code's Light+
+    (ThemeSlot.all.filter (fun sl => ThemeVsCode.lightPlusVsRows.any fun r => r.slot == sl && r.new)
+      |>.map fun sl => (sl, v2Extras ThemeVsCode.lightPlusVsRows sl))) with name := "Light+" }
 
-/-- The built-in presets (the Color Theme quick pick). -/
-def presets : Array ThemeSpec := #[darkPlus, dark16, light]
+/-- Round 5 V2: a complete spec from a generated VS Code table (a slot without a row: `{}`). -/
+def ofRows (name : String) (rows : Array ThemeVsCode.Row) : ThemeSpec :=
+  { name, radiusPx := 6,
+    styles := ThemeSlot.all.map fun sl => (sl, ((ThemeVsCode.rowOf? rows sl).map (·.style)).getD {}) }
+
+/-- Round 5 V2: VS Code's Dark 2026 (`2026-dark.json`), the GUI default. -/
+def dark2026 : ThemeSpec := ofRows "Dark 2026" ThemeVsCode.dark2026Rows
+
+/-- Round 5 V2: VS Code's Dark Modern (`dark_modern.json`). -/
+def darkModern : ThemeSpec := ofRows "Dark Modern" ThemeVsCode.darkModernRows
+
+/-- Round 5 V2: VS Code's Light 2026 (`2026-light.json`). -/
+def light2026 : ThemeSpec := ofRows "Light 2026" ThemeVsCode.light2026Rows
+
+/-- Round 5 V2: the slots the terminal's Dark 2026 takes from `dark2026` (colours that sit on
+the editor text; the bars, borders, popups and diagnostics keep `darkPlus`'s terminal styles). -/
+def termOverlaySlots : Array ThemeSlot := #[
+  .selection, .trailingWsBg, .bracketMatchBg, .findMatchBg, .findCurrentBg, .abbrevFg, .indentGuide,
+  .tokKeyword, .tokHashCommand, .tokComment, .tokDocComment, .tokString, .tokInterp, .tokChar,
+  .tokNumber, .tokAttribute, .tokSorry, .tokSymbol, .tokIdent, .tokText,
+  .semFunction, .semVariable, .semProperty,
+  .accent, .borderActive, .breadcrumbFg, .success, .progress, .lensError, .lensWarning, .lensInfo,
+  .gitAdded, .gitModified, .gitDeleted, .diffAddedBg, .diffRemovedBg]
+
+/-- Round 5 V2: the terminal's Dark 2026 (the truecolour default, `State.darkPreset`). -/
+def dark2026Term : ThemeSpec :=
+  { darkPlus.overlay (termOverlaySlots.map fun sl => (sl, dark2026.get? sl |>.getD {})) with
+    name := "Dark 2026" }
+
+/-- The built-in presets (round 5 V2: Dark 2026 first). -/
+def presets : Array ThemeSpec := #[dark2026, darkModern, darkPlusGui, dark16, light, light2026]
 
 /-- The slot's style; `darkPlus`'s when the spec has none. -/
 def get (sp : ThemeSpec) (sl : ThemeSlot) : Style :=
@@ -485,7 +614,8 @@ def ofSpec (sp : ThemeSpec) (caps : Ansi.Caps := {}) : Theme :=
     mdCode := g .tokString
     mdLink := { g .accent with underline := true }
     mdQuote := g .dim
-    mdRule := { fg := (edge .borderLine).fg } }
+    mdRule := { fg := (edge .borderLine).fg }
+    slots := ThemeSlot.all.map g }  -- round 5 V2
 
 end Theme
 

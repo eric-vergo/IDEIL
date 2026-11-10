@@ -6,6 +6,7 @@ import IdeilGui.Menu
 import IdeilGui.Keys
 import IdeilGui.WebSync  -- round 5 B8
 import Ideil.UI.PxChrome  -- round 5 V1
+import IdeilGui.Palette  -- round 5 V2
 
 /-!
 # GUI main loop
@@ -196,6 +197,11 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   if sh.shownLight != some light then
     b.setAppearance light
     sh := { sh with shownLight := some light }
+  -- round 5 V2: the backend's palette (clear colour, cursor, default colours, ANSI) from the theme
+  let pal := Palette.ofTheme sh.st.theme
+  if sh.shownPalette != pal then
+    b.setPalette pal
+    sh := { sh with shownPalette := pal }
   if let some (c, r) ← b.pointer then
     let shape := shapeAt sh.st c r (← b.pointerPt)  -- round 5 V1
     if shape.code.toNat != sh.pointerShape then
@@ -257,7 +263,7 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {}) (sta
   let st := (st.withChrome (← IO.getEnv "IDEIL_CHROME")).ensureVisible  -- WP3-U8: chrome on in the GUI
   let st := { st with web := { st.web with testUrl := (← IO.getEnv "IDEIL_WEB_TEST_URL").getD "" } }  -- B3 (tests)
   let st := { st with docsBase := (← IO.getEnv "IDEIL_DOCS_BASE").getD "" }  -- B4 (tests: a local docs site)
-  let st := st.initTheme {}  -- WP3-U1/U10a: Dark+ chrome (`darkPlusGui`) unless IDEIL_THEME / theme.conf
+  let st := st.initTheme {}  -- WP3-U1/U10a, round 5 V2: Dark 2026 (`dark2026`) unless IDEIL_THEME / theme.conf
   hooks.onOpen st
   try
     loop b hooks { st, recentOn := true, shownTitle := guiTitle st }

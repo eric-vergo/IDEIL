@@ -358,7 +358,10 @@ def run (check : Check) : IO Unit := do
   -- 16. WP3-U10a: the GUI's start theme is `Theme.ofSpec darkPlusGui` (darkPlus + the GUI
   -- overlay); its frame and the stub's draw log are the ones `Theme.gui` gave
   let gs := { stateOf "theorem t : True := trivial -- c\n#check t\n" 100 30 with isGui := true }
-  let gNew := gs.initTheme {}
+  -- round 5 V2: the GUI starts in Dark 2026; Dark+ (`darkPlusGui`) still draws as `Theme.gui` did
+  let g26 := gs.initTheme {}
+  check "theme: GUI start spec is Dark 2026 (V2)" (g26.themeSpec == .dark2026) ""
+  let gNew := gs.setTheme .darkPlusGui
   let gOld := { gs with theme := Theme.gui }
   check "theme: GUI start spec = darkPlus + gui overlay (U10a)" (gNew.themeSpec == .darkPlusGui &&
     ThemeSpec.darkPlus.overlay ThemeSpec.guiOverlay == .darkPlusGui) ""
@@ -370,6 +373,24 @@ def run (check : Check) : IO Unit := do
     let some _ ← step (Stub.backend tr) {} { st := s } | return #["step failed"]
     Stub.take tr
   check "theme: GUI draw log identical to Theme.gui's (U10a)" ((← logOf gNew) == (← logOf gOld)) ""
+  -- round 5 V2: the backend's palette from the theme (stub: `palRef`): Dark 2026's clear colour
+  -- #121314, text #BBBEBF, cursor #BBBEBF, line #2A2B2C, ANSI black #000000; Dark+ the former constants
+  let palOf (s : State) : IO (Array (Array UInt32)) := do
+    let tr ← Stub.new 100 30
+    let some _ ← step (Stub.backend tr) {} { st := s } | return #[]
+    tr.palRef.get
+  let p26 ← palOf g26
+  check "palette: Dark 2026 clear / text / cursor / line / ANSI from the theme (V2)"
+    (p26.size == 1 && (p26[0]!.map Palette.hexOf).extract 0 5 == #["#BBBEBF", "#121314", "#BBBEBF", "#2A2B2C", "#000000"] &&
+      p26[0]!.size == 20) s!"{p26.map (·.map Palette.hexOf)}"
+  check "palette: Dark+ keeps the former constants (V2)"
+    ((← palOf gNew) == #[Palette.legacy] && (← palOf gOld) == #[Palette.legacy]) ""
+  let (g26l, _) := Command.run .themeLight g26
+  let tpl ← Stub.new 100 30
+  let some sh26 ← step (Stub.backend tpl) {} { st := g26 } | check "palette step" false ""; return
+  let some _ ← step (Stub.backend tpl) {} { sh26 with st := g26l } | check "palette step 2" false ""; return
+  check "palette: a theme change sends the new palette once (V2)"
+    ((← tpl.palRef.get).map (·.getD 1 0 |> Palette.hexOf) == #["#121314", "#FFFFFF"]) s!"{(← tpl.palRef.get).map (·.map Palette.hexOf)}"
   -- live apply in the GUI: the light theme repaints everything (`Cmd.redraw` = `prev := none`)
   let (gl, gc) := Command.run .themeLight gNew
   check "theme: light in the GUI, full repaint (U10a)" (gc == #[.redraw] &&
@@ -462,9 +483,9 @@ def run (check : Check) : IO Unit := do
   -- hue cell 8 (120°) turns #569CD6 green (86 214 86) in the swatch run; the picker has a rounded deco box
   let tr ← Stub.new 120 40
   let tb := Stub.backend tr
-  let ts0 := { stateOf "theorem t : True := trivial\n" 120 40 with isGui := true }.initTheme {}
+  let ts0 := ({ stateOf "theorem t : True := trivial\n" 120 40 with isGui := true }.initTheme {}).setTheme .darkPlusGui  -- V2: pinned Dark+
   let ts := (Command.run .openThemeEditor ts0).1
-  let ts := (List.replicate 12 Key.down).foldl (fun s k => (updateKey s k).1) ts
+  let ts := (List.replicate ThemeSlot.tokKeyword.index Key.down).foldl (fun s k => (updateKey s k).1) ts
   let ts := (updateKey ts .enter).1
   match ThemeEditor.pickerRect ts (layout ts) with
   | none => check "theme editor: picker open (U10b)" false ""

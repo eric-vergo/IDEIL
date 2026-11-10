@@ -1,5 +1,6 @@
 import Ideil.Term.Screen
 import Ideil.Lang.Lex
+import Ideil.UI.ThemeSlot
 
 /-!
 # Theme
@@ -183,6 +184,10 @@ structure Theme where
   mdLink : Style := { accent with underline := true }
   mdQuote : Style := dim
   mdRule : Style := { fg := borderLine }
+  /-- Round 5 V2: every slot's style (`ThemeSlot.all` order, quantised for the terminal), so code
+  can name any slot (`Theme.get`), also the V2 slots without a field (V3's chrome, the GUI
+  backend's palette); empty for the hand-built themes (`dark`, `gui`, `dark16`). -/
+  slots : Array Style := #[]
 
 namespace Theme
 def dark : Theme := {}
@@ -221,5 +226,8 @@ def gui : Theme := { dark with
 end Theme
 
 instance : Inhabited Theme := ⟨Theme.dark⟩
+
+/-- Round 5 V2: a slot's style (`{}` when the theme was not built from a spec). -/
+def Theme.get (t : Theme) (sl : ThemeSlot) : Style := t.slots.getD sl.index {}
 
 end Ideil.UI

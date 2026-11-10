@@ -7,21 +7,28 @@ import Ideil.UI.RunCore
 (one `Theme` for every tab and pane). The commands that change the theme also emit
 `Cmd.redraw`, so both shells repaint the whole frame (`Shell.prev := none`).
 
-`State.darkPreset` is the shell's built-in Dark+: `darkPlusGui` in the GUI, `dark16` on a
-16-colour terminal, `darkPlus` otherwise. `initTheme caps` is what the shells call once at
+`State.darkPreset` is the shell's built-in default: round 5 V2: `dark2026` (VS Code's Dark 2026)
+in the GUI, `dark2026Term` on a truecolour terminal, `darkPlus` on 256 colours, `dark16` on 16;
+`darkPlusPreset` is the shell's Dark+ (`darkPlusGui` / `darkPlus` / `dark16`). `initTheme caps` is what the shells call once at
 launch, after `initialState` read `IDEIL_THEME` / `theme.conf` (`themeStart?`).
 
 Commands: `colorTheme` (a quick pick of the presets, plus "Custom (theme.conf)" when the file
 was read), `saveTheme` (`Cmd.io (.saveTheme spec)`, answered by `AppMsg.themeSaved`),
-`resetThemeDark`, `themeLight`, `themeDark16`, `themeCustom`.
+`resetThemeDark`, `themeLight`, `themeDark16`, `themeCustom`; round 5 V2: `themeDarkPlus`,
+`themeDarkModern`, `themeLight2026`.
 -/
 
 namespace Ideil.UI
 
 namespace State
 
-/-- The shell's built-in Dark+. -/
+/-- The shell's built-in default (round 5 V2: Dark 2026 in the GUI and on truecolour). -/
 def darkPreset (s : State) : ThemeSpec :=
+  if s.isGui then .dark2026 else if s.caps.full then .dark2026Term
+  else if s.caps.has256 then .darkPlus else .dark16
+
+/-- Round 5 V2: the shell's Dark+ (the default before V2). -/
+def darkPlusPreset (s : State) : ThemeSpec :=
   if s.isGui then .darkPlusGui else if s.caps.has256 then .darkPlus else .dark16
 
 /-- Make `sp` the theme of every tab and pane. -/
@@ -43,12 +50,17 @@ def themePickItems (s : State) : Array PickItem :=
   let cur (sp : ThemeSpec) := if sp == s.themeSpec then "current" else ""
   let dark := s.darkPreset
   -- F-4 (QA6-412): an edited theme (no preset, not the file) is listed first, as current
-  let listed := [dark, .dark16, .light] ++ s.themeCustom?.toList
+  let dplus := s.darkPlusPreset
+  let listed := [dark, .darkModern, dplus, .dark16, .light, .light2026] ++ s.themeCustom?.toList
   (if listed.contains s.themeSpec then #[] else
     #[{ label := s.themeSpec.name, detail := "current", action := .none }]) ++
-  #[{ label := "Dark+", detail := cur dark, action := .command .resetThemeDark },
+  -- round 5 V2: Dark 2026 (the default) first, then Dark Modern, Dark+, …, Light 2026
+  #[{ label := "Dark 2026", detail := cur dark, action := .command .resetThemeDark },
+    { label := "Dark Modern", detail := cur .darkModern, action := .command .themeDarkModern },
+    { label := "Dark+", detail := cur dplus, action := .command .themeDarkPlus },
     { label := "Dark (16 colours)", detail := cur .dark16, action := .command .themeDark16 },
-    { label := "Light+", detail := cur .light, action := .command .themeLight }] ++
+    { label := "Light+", detail := cur .light, action := .command .themeLight },
+    { label := "Light 2026", detail := cur .light2026, action := .command .themeLight2026 }] ++
   (match s.themeCustom? with
    | some sp => #[{ label := "Custom (theme.conf)", detail := cur sp, action := .command .themeCustom }]
    | none => #[]) ++
@@ -81,6 +93,9 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .resetThemeDark => some (s.applyTheme s.darkPreset)
   | .themeLight => some (s.applyTheme .light)
   | .themeDark16 => some (s.applyTheme .dark16)
+  | .themeDarkPlus => some (s.applyTheme s.darkPlusPreset)  -- round 5 V2
+  | .themeDarkModern => some (s.applyTheme .darkModern)
+  | .themeLight2026 => some (s.applyTheme .light2026)
   | .themeCustom =>
     some (match s.themeCustom? with
       | some sp => s.applyTheme sp
