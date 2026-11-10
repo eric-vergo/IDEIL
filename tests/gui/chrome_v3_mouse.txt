@@ -37,8 +37,8 @@ mouse press @tabs.split
 mouse release @tabs.split
 wait 600
 shot chrome_v3_split.png
-mouse press @tab.close:c.lean
-mouse release @tab.close:c.lean
+mouse press @tab.close:2:c.lean
+mouse release @tab.close:2:c.lean
 wait 400
 menu Edit Find
 wait 300
