@@ -77,6 +77,7 @@ word motions and deletions: typing's own), `focus` (a click on a pane), `drag` (
 `mouse` (the right button itself), `hidden` (a prompt's accept, `Command.hidden`), `button` (a
 panel's or the theme editor's own button). docs/decisions/WP4-M3-menus.md. -/
 def exempt : Array (Command × String) := #[
+  (.manageMenu, "the activity bar gear's menu itself (round 5 F-3, QA8-304)"),
   (.wordLeft, "cursor"), (.wordRight, "cursor"), (.deleteWordLeft, "editing"), (.deleteWordRight, "editing"),
   (.focusNext, "focus"), (.focusPrev, "focus"),
   (.sidebarNarrower, "drag"), (.sidebarWider, "drag"), (.infoviewWider, "drag"), (.infoviewNarrower, "drag"),

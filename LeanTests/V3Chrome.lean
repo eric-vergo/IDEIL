@@ -165,9 +165,9 @@ def side (check : Check) : IO Unit := do
   let sg := { s with git := { s.git with marks := #[("/w/a.lean", .modified), ("/w/README.md", .untracked)] } }
   check "V3 activity: the Source Control badge counts the changed files"
     ((PxSide.activityOps sg p).any (· matches .text _ _ "2" 9 _ 600 _)) ""
-  check "V3 activity: Explorer toggles the side bar, Search is Find in Files, the gear the ≡ menu"
+  check "V3 activity: Explorer toggles the side bar, Search is Find in Files, the gear the Manage menu (F-3 QA8-304)"
     (PxSide.actionAt? s 20 50 none == some (.cmd .toggleSidebar) && PxSide.actionAt? s 20 95 none == some (.cmd .findInFiles) &&
-     PxSide.actionAt? s 20 (its[4]!.2.y + 5) none == some (.pressCell Layout.barMenuCol l.commandBar.y)) ""
+     PxSide.actionAt? s 20 (its[4]!.2.y + 5) none == some (.cmd .manageMenu)) ""
   -- the side bar: 22 point rows under the 35 title, each the cell of its row
   check "V3 side bar: the reducer's rows cut to the 22 point rows of the card"
     (l.sidebar.h == Layout.sidebarRowsPx l p.geom || l.sidebar.h < Layout.sidebarRowsPx l p.geom) s!"{l.sidebar.h}"

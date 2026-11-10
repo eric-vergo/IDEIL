@@ -330,9 +330,7 @@ def actionAt? (s : State) (x y : Nat) (gitPt : Option (Nat × Nat)) : Option Act
   | .search => return .cmd .findInFiles
   | .blueprint => return .cmd .blueprintOpenWeb
   | .scm => return match gitPt with | some (gx, gy) => .pressPt gx gy | none => .cmd .gitRefresh
-  | .settings =>
-    if l.commandBar.isEmpty then return .cmd .palette
-    return .pressCell Layout.barMenuCol l.commandBar.y
+  | .settings => return .cmd .manageMenu  -- F-3 (QA8-304): a Manage menu beside the gear
 
 /-- The named targets: `activity:<explorer|search|scm|blueprint|settings>`, `side.title`,
 `side.action:<newFile|newFolder|refresh>`, `tree:<row label>` (the shown rows; the root header as

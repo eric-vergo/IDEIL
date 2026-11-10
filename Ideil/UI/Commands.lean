@@ -40,6 +40,8 @@ inductive Command where
   | toggleErrorLens
   /-- Round 5 F-3 (QA8-319): View: Toggle Panel (VS Code's Cmd-J): hide the panel, or show it on its tab. -/
   | togglePanel
+  /-- Round 5 F-3 (QA8-304): the activity bar gear's Manage menu, beside the gear (VS Code's). -/
+  | manageMenu
   /-- WP3-U5: project-wide search and replace (the panel's Search tab). -/
   | findInFiles | replaceInFiles
   /-- WP3-U6: git (palette only). -/
@@ -147,7 +149,7 @@ def all : Array Command := #[
   toggleTerminal, killTerminal,  -- WP3-T3
   infoviewWider, infoviewNarrower,  -- F-1
   toggleErrorLens,  -- WP3-U4
-  togglePanel,  -- round 5 F-3
+  togglePanel, manageMenu,  -- round 5 F-3
   findInFiles, replaceInFiles,  -- WP3-U5
   gitCommit, gitStash, gitRefresh,  -- WP3-U6
   gitDiffHead, compareWith, comparatorAudit,  -- WP3-U7
@@ -181,6 +183,7 @@ def guiOnly : Command → Bool
   | blueprintOpenWeb => true  -- round 4 B1
   | toggleScrollbars => true  -- round 4 M3: the terminal draws no scrollbars
   | webDetach | webDock => true  -- round 5 B8: web tabs are GUI only
+  | manageMenu => true  -- round 5 F-3: the activity bar's gear
   | _ => false
 
 /-- WP4-W1: commands the palette never lists (internal steps of a prompt). -/
@@ -267,6 +270,7 @@ def title : Command → String
   | infoviewNarrower => "Infoview: Narrower"
   | toggleErrorLens => "View: Toggle Error Lens"  -- WP3-U4
   | togglePanel => "View: Toggle Panel"  -- round 5 F-3
+  | manageMenu => "Manage…"  -- round 5 F-3
   | findInFiles => "Search: Find in Files…"  -- WP3-U5
   | replaceInFiles => "Search: Replace in Files…"
   | gitCommit => "Git: Commit…"  -- WP3-U6

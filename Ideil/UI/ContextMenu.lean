@@ -180,6 +180,14 @@ def forTab (i : Nat) (active : Bool) (isGui : Bool := false) (writable : Bool :=
     { title := "Close to the Right", action := .closeRight i }, { title := "Close Saved", action := .closeSaved },
     { title := "Close All", action := .closeAll }]
 
+/-- Round 5 F-3 (QA8-304): the activity bar gear's Manage menu (VS Code's: Command Palette,
+Settings, Keyboard Shortcuts, Themes; IDEIL's equivalents). -/
+def forManage (isGui : Bool) : Array MenuItem :=
+  #[{ title := "Command Palette…", keys := keyOf isGui .palette, action := .command .palette },
+    { title := "Keyboard Shortcuts", keys := keyOf isGui .help, action := .command .help },
+    { title := "Color Theme…", keys := keyOf isGui .colorTheme, action := .command .colorTheme },
+    { title := "Color Theme Editor", action := .command .openThemeEditor }]
+
 /-- F-12 (QA8-108): a web tab's menu: the tab rows and Move Web Page to New Window, none of the
 file rows (Save, Revert, Diff with HEAD, Compare With…: a page has no file; Open in Browser is
 on its toolbar). -/

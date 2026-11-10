@@ -429,6 +429,10 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
     let s' := s.openContextMenuAtCursor
     some (if s'.overlay.isSome then s' else { s' with message := "No context menu here" }, #[])
   | .closeOtherTabs => some (s.closeOthers s.active)
+  -- F-3 (QA8-304): beside the gear (the activity bar's bottom-left), opening upwards
+  | .manageMenu =>
+    let l := layout s
+    some (s.openMenuWith (ContextMenu.forManage s.isGui) 0 (l.message.y - min l.message.y 1) .sidebar, #[])
   | .copyPath =>
     some (if s.doc.path.toString.isEmpty then ({ s with message := "No file path" }, #[])
       else s.copyPathText s.doc.path)

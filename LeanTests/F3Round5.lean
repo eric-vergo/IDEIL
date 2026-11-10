@@ -279,7 +279,17 @@ def quickOpenIgnore (check : Check) : IO Unit := do
      !qo.any (·.endsWith ".html") && !qo.contains "R/x.log" && !qo.contains "blue/_out/k.lean") s!"{qo}"
   IO.FS.removeDirAll tmp
 
+/-- QA8-304: the gear opens a Manage menu beside it (bottom-left), not the ≡ menu at the top. -/
+def gearMenu (check : Check) : IO Unit := do
+  let s := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
+  let s1 := (Command.run .manageMenu s).1
+  let boxes := PxMenu.boxes s1
+  check "QA8-304 the gear's Manage menu: Command Palette… first, its box in the window's lower-left"
+    ((match s1.overlay with | some (.contextMenu m) => (m.items[0]?.map (·.title)) == some "Command Palette…" | _ => false) &&
+     (boxes[0]?.any fun b => b.box.x < 400 && b.box.y > 900 / 2)) s!"{boxes.map fun b => (b.box.x, b.box.y)}"
+
 def run (check : Check) : IO Unit := do
+  gearMenu check
   quickOpenIgnore check
   sessionGroups check
   parity check
