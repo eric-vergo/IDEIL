@@ -164,6 +164,18 @@ class Tests:
             if fn.endswith(".lean"):
                 self.lean[fn[:-5]] = read(os.path.join(d, fn))
         self.engine = read(os.path.join(ROOT, "tests", "engine", "run.sh"))
+        # WP5-T1b: what runs the gui scripts, and their text (for the stricter checks)
+        self.runners = ""
+        for f in ["scripts/gui-smoke.sh", "scripts/gui-regress.sh", "scripts/v3-shots.sh", "scripts/gui-session-check.sh",
+                  "scripts/mac-smoke.sh", "scripts/mac-menu-check.sh"] + [os.path.join("tests", "gui", n) for n in os.listdir(os.path.join(ROOT, "tests", "gui")) if n.endswith(".sh")]:
+            fp = os.path.join(ROOT, f)
+            if os.path.exists(fp):
+                self.runners += read(fp) + "\n"
+        self.guitext = {}
+        gd = os.path.join(ROOT, "tests", "gui")
+        for fn in os.listdir(gd):
+            if fn.endswith(".txt"):
+                self.guitext[fn[:-4]] = read(os.path.join(gd, fn))
         self.pyfiles = {}
         pd = os.path.join(ROOT, "tests", "pty")
         for fn in os.listdir(pd):
@@ -202,6 +214,9 @@ class Tests:
         if layer == "gui script":
             for p in [("tests", "gui", ref + ".txt"), ("tests", "gui", ref + ".sh"), ("scripts", ref + ".sh")]:
                 if os.path.exists(os.path.join(ROOT, *p)):
+                    # WP5-T1b: a step script nothing runs tests nothing
+                    if p[-1].endswith(".txt") and ref not in self.runners:
+                        return f"tests/gui/{ref}.txt is run by no runner (gui-smoke, gui-regress, tests/gui/*.sh)"
                     return None
             return f"no tests/gui/{ref}.txt|.sh or scripts/{ref}.sh"
         if layer == "real QA":
@@ -214,9 +229,34 @@ class Tests:
 PLAIN = re.compile(r"none|n\.a\.( \(.*\))?|pending \(.*\)")
 
 
-def check_cells(tests, kind, n, cells, errors):
+def asserting(tests, ref):
+    """WP5-T1b: a gui step script asserts when it has `expect` steps or its runner checks something after it
+    (a trace grep / png probe / file check naming the script's shots or the script)."""
+    t = tests.guitext.get(ref)
+    if t is None:
+        return True  # a .sh runner: its own checks
+    if re.search(r"^\s*expect\b", t, re.M):
+        return True
+    shots = re.findall(r"^\s*shot\s+(\S+?)(?:\.png)?\s*$", t, re.M)
+    return any(re.search(re.escape(sh) + r"\.png", tests.runners) and "png_probe" in tests.runners for sh in shots) or \
+        bool(re.search(r"FAIL \(" + re.escape(ref) + r"[:)]", tests.runners))
+
+
+WEAK = []
+
+
+def check_cells(tests, kind, n, cells, errors, ids=()):
     """-> 'covered' | 'pending' | 'none', per-layer bools."""
     has = {}
+    # WP5-T1b: a backticked `@name` in the feature's text must be addressed by a cited gui step script
+    want = [w for w in re.findall(r"`@([^`\s]+)`", " ".join(ids)) if w != "name"]
+    scripts = [strip_code(t) for t in split_refs(cells[3]) if t.startswith("`") and strip_code(t) in tests.guitext]
+    for w in want:  # some cited step script must press / move at that target
+        if not any("@" + w in tests.guitext[r] for r in scripts):
+            errors.append(f"FEATURES.md:{n}: gui script: no cited step script addresses @{w} ({', '.join(scripts) or 'none cited'})")
+    for ref in scripts:
+        if not asserting(tests, ref):
+            WEAK.append((n, ref))
     pending = False
     for layer, cell in zip(LAYERS, cells):
         refs = 0
@@ -236,7 +276,9 @@ def check_cells(tests, kind, n, cells, errors):
                 errors.append(f"FEATURES.md:{n}: {layer}: bad cell token {tok!r} (refs go in backticks)")
         has[layer] = refs > 0
     covered = any(has[l] for l in LAYERS[:4])
-    return ("covered" if covered else "pending" if pending else "none"), has
+    # WP5-T1b: a row whose four test cells all say `n.a.` has a written reason (not a gap)
+    na = all(c.strip().startswith("n.a.") for c in cells[:4])
+    return ("covered" if covered else "pending" if pending else "na" if na else "none"), has
 
 
 def check_matrix(reg, rows):
@@ -281,9 +323,9 @@ def check_matrix(reg, rows):
     # tests
     stats = OrderedDict()
     for kind, rs in rows.items():
-        st = {"rows": 0, "covered": 0, "none": 0, "pending": 0, **{l: 0 for l in LAYERS}}
+        st = {"rows": 0, "covered": 0, "none": 0, "na": 0, "pending": 0, **{l: 0 for l in LAYERS}}
         for n, ids, cells in rs:
-            status, has = check_cells(tests, kind, n, cells, errors)
+            status, has = check_cells(tests, kind, n, cells, errors, ids)
             st["rows"] += 1
             st[status] += 1
             for l in LAYERS:
@@ -477,14 +519,20 @@ def main():
     errors, stats = check_matrix(reg, rows)
     tot = defaultdict(int)
     for kind, st in stats.items():
-        print(f"{kind:8} rows {st['rows']:4}  covered {st['covered']:4}  none {st['none']:4}  pending {st['pending']:3}  "
+        print(f"{kind:8} rows {st['rows']:4}  covered {st['covered']:4}  none {st['none']:4}  n.a. {st['na']:3}  pending {st['pending']:3}  "
               + "  ".join(f"{l} {st[l]}" for l in LAYERS))
         for k, v in st.items():
             tot[k] += v
-    print(f"{'total':8} rows {tot['rows']:4}  covered {tot['covered']:4}  none {tot['none']:4}  pending {tot['pending']:3}  "
+    print(f"{'total':8} rows {tot['rows']:4}  covered {tot['covered']:4}  none {tot['none']:4}  n.a. {tot['na']:3}  pending {tot['pending']:3}  "
           + "  ".join(f"{l} {tot[l]}" for l in LAYERS))
     print(f"registry: {len(reg['command'])} commands, {len(reg['menu'])} menu entries, {len(reg['key'])} key bindings, "
           f"{len(reg['config'])} config keys, {len(reg['env'])} env vars")
+    weak_rows = sorted(set(n for n, _ in WEAK))
+    print(f"gui refs without an assertion (shots only; WP5-T1b): {len(WEAK)} refs on {len(weak_rows)} rows"
+          + (" (--weak lists them)" if WEAK and "--weak" not in sys.argv else ""))
+    if "--weak" in sys.argv:
+        for n, r in WEAK:
+            print(f"WEAK FEATURES.md:{n}: {r}")
     for e in errors:
         print("ERROR " + e)
     if errors:

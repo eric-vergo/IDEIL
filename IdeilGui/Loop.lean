@@ -9,6 +9,7 @@ import Ideil.UI.PxChrome  -- round 5 V1
 import IdeilGui.Palette  -- round 5 V2
 import Ideil.UI.PxFrame  -- round 5 V3
 import Ideil.UI.PxTargets
+import IdeilGui.Probe  -- WP5-T1b
 
 /-!
 # GUI main loop
@@ -204,7 +205,8 @@ def resolveTargets (st : State) (evs : Array Event) (anchoredShifted : Bool := f
       | some r =>
         let m := remapMouse st { m with pt := some r.centre }
         (out.push ((pixelAction st m).getD (.mouse m)), bad)
-      | none => (out, bad.push m.target)
+      -- WP5-T1b: a release whose target went with the press (a tab's close button) is dropped
+      | none => if m.kind == .release then (out, bad) else (out, bad.push m.target)
     | _ => (out.push e, bad)
 
 /-- Round 5 V6: the pointer events the GUI shell handles in points (the tab strip's scrollbar thumb,
@@ -218,6 +220,39 @@ def pxSame (a b : State) : Bool :=
   a.tabThumbDrag? == b.tabThumbDrag? && a.tabScrollPx? == b.tabScrollPx? &&
   (a.other?.map (·.tabScrollPx?)) == (b.other?.map (·.tabScrollPx?)) && a.message == b.message &&
   a.toastStack.size == b.toastStack.size
+-- WP5-T1b begin
+/-- WP5-T1b: scripted mouse events at `@text:<s>` (a cell showing `s` in the last frame: `Probe.findText?`)
+or `@chrome:<s>` (a pixel chrome label: `Probe.findChrome?`) get that cell and, with pixel chrome, its
+point (so the cell is not shifted as a round-4 cell); not found: the target is kept, and
+`resolveTargets` reports it. -/
+def textTargets (st : State) (evs : Array Event) : IO (Array Event) := do
+  if !(evs.any fun e => match e with | .mouse m => m.target.startsWith "text:" || m.target.startsWith "chrome:" | _ => false) then
+    return evs
+  let some scr ← Probe.lastScreen.get | return evs
+  return evs.map fun e => match e with
+    | .mouse m =>
+      if m.target.startsWith "text:" then
+        -- `text:<s>@<target>`: only cells whose point lies in that named target (e.g. `@tile:infoview`)
+        let within (r : PxRect) (cr : Nat × Nat) : Bool := match (layout st).px with
+          | some (p : PxLayout) => let (x, y) := p.cellPt (PxFrame.tiles st) cr.1 cr.2; r.contains (x + 1) (y + 1)
+          | none => true
+        let (t, inside) : String × Option (Nat × Nat → Bool) := match ((m.target.drop 5).toString.splitOn "@") with
+          | [t, n] => (t, (PxTargets.find? st n).map within)
+          | _ => ((m.target.drop 5).toString, none)
+        match Probe.findText? scr t (inside.getD fun _ => true) with
+        | some (c, r) =>
+          let pt := (layout st).px.map fun (p : PxLayout) =>
+            let (x, y) := p.cellPt (PxFrame.tiles st) c r
+            (x + p.geom.cellW / 200, y + p.geom.cellH / 200)
+          .mouse { m with target := "", col := c, row := r, pt }
+        | none => e
+      else if m.target.startsWith "chrome:" then
+        match Probe.findChrome? scr (m.target.drop 7).toString with
+        | some (x, y) => .mouse (remapMouse st { m with target := "", pt := some (x, y) })
+        | none => e
+      else e
+    | _ => e
+-- WP5-T1b end
 
 /-- One frame's events: a resize when the cell grid changed, keys, mouse, menu-bar commands, close
 button.
@@ -252,6 +287,7 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   let sh := { sh with st := keys.foldl (init := sh.st) fun st (e : Ideil.Term.Event) => match e with
     | .mouse m => if m.target.startsWith "tab" then st.revealTabTarget m.target else st
     | _ => st }
+  let keys ← textTargets sh.st keys  -- WP5-T1b: `@text:` / `@chrome:`
   let (keys, named) := resolveTargets sh.st keys anch
   -- round 5 V6: a scripted press / drag / release at `@tabs.thumb` (points) drags the thumb too
   let (st2, keys) := if sh.st.pxGeom.isNone then (sh.st, keys) else
@@ -270,7 +306,9 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   -- round 5 V3: the pointer for the pixel chrome's hover states (a frame only when the chrome
   -- changes); a scripted move to a target moves it too, and it stays when the backend has none
   let movedTo := keys.foldl (init := none) fun a e => match e with
-    | .mouse m => if m.kind == .drag && m.button == .none && !m.target.isEmpty then m.pt else a
+    -- WP5-T1b (T5-02): a scripted press / release at a point hovers there first, as a real pointer
+    -- does (the pixel widgets read the hover point: a press without it was lost on the panel's pills)
+    | .mouse m => if m.pt.isSome && (!m.target.isEmpty || m.kind == .press || m.kind == .release) then m.pt else a
     | _ => a
   let sh ← if sh.st.pxGeom.isNone then pure sh else do
     let pt := (movedTo.orElse fun _ => none) <|> (← b.pointerPt) <|> sh.st.hoverPt
@@ -368,6 +406,7 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     let (fc, fr) := PxFrame.fitGrid sh.st g
     b.setGridExtra (g.winW - min g.winW (fc * g.cellW / 100)) (g.winH - min g.winH (fr * g.cellH / 100))
   frame b sh.prev scr
+  Probe.record sh.st scr  -- WP5-T1b: what a script's `expect` / `probe` steps read
   let webSync ← webSync b sh.st scr sh.webSync (if sh.st.pxGeom.isSome then PxFrame.webRect sh.st else fun _ => none)
     ((PxChrome.overlayRects sh.st).flatMap fun r => #[r.x, r.y, r.w, r.h]) sh.st.overlay.isSome  -- round 5 V4: holes for the overlays  -- round 5 B8: the native web views follow
   -- round 5 V5 (VIS-025): frames while a slider fades out; none once every fade has ended

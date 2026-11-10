@@ -47,6 +47,7 @@ import LeanTests.B9Fresh  -- round 5 B9
 import LeanTests.F12Round5  -- round 5 F-12
 import LeanTests.O1Outline
 import LeanTests.T1Coverage  -- WP5-T1
+import LeanTests.T1bHarness  -- WP5-T1b
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -454,6 +455,16 @@ def main : IO UInt32 := do
   T1Coverage.run (fun n ok d => check r n ok d)
   -- round 5 F-12: the QA-1 + QA-2 fixes (LeanTests/F12Round5.lean)
   F12Round5.run (fun n ok d => check r n ok d)
+  -- WP5-T1b: the scripted-GUI assertion harness (LeanTests/T1bHarness.lean)
+  T1bHarness.run (fun n ok d => check r n ok d)
+  T1bHarness.statusProblems (fun n ok d => check r n ok d)
+  T1bHarness.sessionWeb (fun n ok d => check r n ok d)
+  T1bHarness.statusLang (fun n ok d => check r n ok d)
+  T1bHarness.statusLang (fun n ok d => check r n ok d) 1280 800
+  T1bHarness.statusLang (fun n ok d => check r n ok d) 1280 800 true
+  T1bHarness.panelPills (fun n ok d => check r n ok d)
+  T1bHarness.panelPills (fun n ok d => check r n ok d) 1440 900
+  T1bHarness.findClose (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

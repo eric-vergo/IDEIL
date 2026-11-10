@@ -11,11 +11,14 @@
 #   tests/gui/v2_dark2026_mouse.txt on theme_sample.lean  Dark 2026's key roles in the editor, sidebar,
 #                                               status band, palette and panel (round 5 V2)
 # PASS: every script exits 0, every shot is written, and the pixel checks hold.
-# Usage: bash scripts/gui-regress.sh [out-dir]   (default /tmp/ideil-gui-regress)
+# Usage: bash scripts/gui-regress.sh [out-dir] [--update-goldens]   (default /tmp/ideil-gui-regress)
+#   --update-goldens: rewrite tests/gui/golden/*.png from this run (WP5-T1b; review them before committing)
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "gui-regress: SKIP (not macOS)"; exit 0; }
+[ "${1:-}" = --update-goldens ] && { GUI_REGRESS_UPDATE_GOLDENS=1; shift; }
+[ "${2:-}" = --update-goldens ] && GUI_REGRESS_UPDATE_GOLDENS=1
 out="${1:-/tmp/ideil-gui-regress}"
 mkdir -p "$out"
 fail=0
@@ -89,6 +92,9 @@ fi
 
 # F-2 (QA6-207): the idle GUI sleeps (< 3 % CPU over 10 s on ok.lean)
 if ! bash tests/gui/idle_cpu.sh 2>/dev/null; then echo "FAIL idle_cpu"; fail=1; fi
+
+# WP5-T1b: the golden images of the chrome's stable states (tests/gui/golden.sh; `--update-goldens` rewrites them)
+if ! bash tests/gui/golden.sh "$out/golden" ${GUI_REGRESS_UPDATE_GOLDENS:+--update-goldens}; then echo "FAIL golden images"; fail=1; fi
 
 if [ $fail -eq 0 ]; then echo "gui-regress: PASS"; else echo "gui-regress: FAIL"; fi
 exit $fail

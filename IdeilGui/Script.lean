@@ -1,5 +1,6 @@
 import IdeilGui.Backend
 import IdeilGui.Menu
+import IdeilGui.WebTest  -- WP5-T1b
 
 /-!
 # Scripted GUI runs (QA-0: `IDEIL_GUI_SCRIPT`, `IDEIL_GUI_SHOT`, `IDEIL_GUI_QUIT_MS`)
@@ -21,6 +22,12 @@ resize <cols> <rows>  resize the window to that many cells
 resize <w> <h> pt     resize the window to w × h points (round 5 V3)
 shot <png>            save this frame as a PNG
 quit                  press the close button (a dirty buffer asks; Ctrl-Q confirms)
+expect [ms] <key…> <op> <pattern>   WP5-T1b: wait until probe <key> (IdeilGui.Probe) satisfies
+                      <op> (`~` contains, `!~` does not, `=` equals, `!=`) <pattern> (the rest of
+                      the line), at most ms (default 10000); else the app exits with an error
+probe <key…>          WP5-T1b: print `probe <key>\t<value>` on stderr
+web <id> <verb> [arg] WP5-T1b: act inside web tab <id>'s page (IdeilGui.WebTest: click, clicktext,
+                      type, key, scroll, eval, find, button, close)
 ```
 
 `parse` is pure. `wrap` is a `Backend` wrapper that injects the steps' events at the right frames
@@ -43,7 +50,27 @@ inductive Step
   | resizePt (w h : Nat)
   | shot (path : String)
   | quit
+  -- WP5-T1b begin (docs/decisions/WP5-T1b-harness.md)
+  /-- Wait at most `ms` until probe `key` satisfies `op pat` (`holds`); the run fails otherwise. -/
+  | expect (ms : Nat) (key op pat : String)
+  /-- Print probe `key`'s value on stderr. -/
+  | probe (key : String)
+  /-- Run `js` (`WebTest.action`; `label` is the step's text) in web tab `id`'s page. -/
+  | web (id : Nat) (js label : String)
+  -- WP5-T1b end
 deriving Repr, BEq, Inhabited
+
+/-- WP5-T1b: `expect`'s operators: `~` contains, `!~` does not contain, `=` / `!=` (both sides
+trimmed). -/
+def holds (op value pat : String) : Bool :=
+  match op with
+  | "~" => value.contains pat
+  | "!~" => !value.contains pat
+  | "=" => value.trimAscii.toString == pat.trimAscii.toString
+  | "!=" => value.trimAscii.toString != pat.trimAscii.toString
+  | _ => false
+
+def expectOps : List String := ["~", "!~", "=", "!="]
 
 /-- Key names without modifiers: the `tests/pty/harness_py.py` `KEYS` names (without `<>`). -/
 def baseKey : String → Option Key
@@ -176,6 +203,23 @@ def parseLine (line : String) : Except String (Option Step) := do
   | ["resize", w, h, "pt"] => return some (.resizePt (← nat w) (← nat h))  -- round 5 V3
   | "shot" :: _ :: _ => return some (.shot (String.ofList (t.toList.drop 5)).trimAscii.toString)
   | ["quit"] => return some .quit
+  -- WP5-T1b: expect / probe / web
+  | "expect" :: rest =>
+    let (ms, rest) := match rest with
+      | w :: r => match w.toNat? with | some n => (n, r) | none => (10000, rest)
+      | [] => (10000, rest)
+    let key := rest.takeWhile (!expectOps.contains ·)
+    match rest.drop key.length with
+    | op :: pat =>
+      if key.isEmpty then throw s!"bad step '{t}' (no probe key)"
+      return some (.expect ms (" ".intercalate key) op (" ".intercalate pat))
+    | [] => throw s!"bad step '{t}' (no operator: ~ !~ = !=)"
+  | "probe" :: key@(_ :: _) => return some (.probe (" ".intercalate key))
+  | "web" :: id :: verb :: arg =>
+    let some n := id.toNat? | throw s!"bad web tab id '{id}'"
+    match WebTest.action verb (" ".intercalate arg) with
+    | some js => return some (.web n js t)
+    | none => throw s!"unknown web verb '{verb}'"
   | _ => throw s!"bad step '{t}'"
 
 /-- A whole script; errors name the 1-based line. -/
@@ -185,6 +229,12 @@ def parse (text : String) : Except String (Array Step) := do
   for line in text.splitOn "\n" do
     n := n + 1
     match parseLine line with
+    | .ok (some s@(.input #[.mouse m])) =>
+      -- WP5-T1b (T5-02): a press at a named target hovers there a frame first, as a real pointer does
+      -- (V4's pixel widgets act on the hovered item: a press with no hover before was lost)
+      if m.kind == .press && !m.target.isEmpty then
+        out := out ++ #[.input #[.mouse { m with kind := .drag, button := .none }], .wait 50]
+      out := out.push s
     | .ok (some s) => out := out.push s
     | .ok none => pure ()
     | .error e => throw s!"line {n}: {e}"
@@ -205,6 +255,14 @@ structure Driver where
   /-- `(path, line)`: write `line` to `path` whenever it changes (the geometry file for
   `scripts/mac-drive.sh cell`); the file is removed at shutdown. -/
   geometry : Option (String × IO String) := none
+  /-- WP5-T1b: a probe's value (`IdeilGui.Probe.probe`). -/
+  probe : String → IO String := fun _ => pure ""
+  /-- WP5-T1b: run a page action (`WebTest.action`) in web tab `id`, its answer tagged `tag`. -/
+  web : (id : Nat) → (tag js : String) → IO Unit := fun _ _ _ => pure ()
+  /-- WP5-T1b: a failed `expect` exits the process (code 3) instead of throwing (the real app). -/
+  exitOnFail : Bool := false
+  /-- WP5-T1b: a new `expect` step or a page action begins (page answers asked before are stale). -/
+  stepBegins : IO Unit := pure ()
 
 /-- Wrap `b`: run `steps`; also, as before QA-0, `shotEnv = some (png, ms)` takes one shot after
 `ms`, and `quitMs > 0` presses the close button after `quitMs`. A close the script or the timer
@@ -222,6 +280,8 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {}) (shotEnv : Option
   let closedAt ← IO.mkRef (none : Option Nat)
   let ptr ← IO.mkRef (none : Option (Nat × Nat))
   let lastGeo ← IO.mkRef ""
+  let expectSince ← IO.mkRef (none : Option Nat)  -- WP5-T1b
+  let expectStarted ← IO.mkRef (none : Option Nat)
   let takeShot (p : String) : IO Unit := do
     if d.shotBeforeEnd then d.shot p else pending.set (some p)
   return { b with
@@ -251,6 +311,35 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {}) (shotEnv : Option
           if injected then break
           takeShot p; pc.set (i + 1); break
         | .quit => quitReq.set true; pc.set (i + 1); break
+        -- WP5-T1b: the state of the last frame, i.e. after the events of the steps before
+        | .expect ms key op pat =>
+          if injected then break
+          if (← expectSince.get).isNone && (← expectStarted.get) != some i then
+            expectStarted.set (some i); d.stepBegins
+          let v ← d.probe key
+          -- a page query not answered yet satisfies nothing (not even `!~`)
+          if v != "(pending)" && holds op v pat then
+            IO.eprintln s!"expect ok: {key} {op} {pat}"
+            expectSince.set none; pc.set (i + 1)
+          else
+            let since ← match ← expectSince.get with
+              | some t => pure t
+              | none => do expectSince.set (some now); pure now
+            if now ≥ since + ms then
+              let msg := s!"ideil-gui script: expect failed (step {i + 1}, {ms} ms): {key} {op} {pat}; got: {((v.replace "\n" " ⏎ ").take 600).toString}"
+              -- logged first: the run ends here, exit 3 (the shell's shutdown is skipped, as for a crash)
+              IO.eprintln msg; (← IO.getStderr).flush
+              if d.exitOnFail then IO.Process.exit 3
+              throw (IO.userError msg)
+            break
+        | .probe key =>
+          if injected then break
+          IO.eprintln s!"probe {key}\t{(← d.probe key).replace "\n" " ⏎ "}"
+          pc.set (i + 1)
+        | .web id js label =>
+          IO.eprintln s!"web step: {label}"
+          d.stepBegins
+          d.web id s!"a{i + 1}" js; pc.set (i + 1)
       return evs ++ real
     endFrame := do
       if let some (p, ms) := shotEnv then

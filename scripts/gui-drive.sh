@@ -49,10 +49,12 @@ log="$work/gui.log"
 env IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG=off IDEIL_THEME=off IDEIL_GIT=off IDEIL_CHROME=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off IDEIL_BLUEPRINT_CACHE=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$script" \
   IDEIL_GUI_SHOT_DIR="$out" ${GUI_DRIVE_ENV:-} "$root/.lake/build/bin/ideil-gui" ${files[@]+"${files[@]}"} >"$log" 2>&1 &
 pid=$!
-( sleep "${GUI_DRIVE_TIMEOUT:-120}"; kill "$pid" 2>/dev/null && touch "$work/timeout" ) &
+# WP5-T1b: the watchdog's output away from ours (a caller's `$(…)` would wait for its `sleep` to end: every run
+# took GUI_DRIVE_TIMEOUT seconds), and its sleep killed with it
+( sleep "${GUI_DRIVE_TIMEOUT:-120}"; kill "$pid" 2>/dev/null && touch "$work/timeout" ) </dev/null >/dev/null 2>&1 &
 dog=$!
 wait "$pid"; code=$?
-kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
+pkill -P "$dog" 2>/dev/null; kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
 [ -e "$work/timeout" ] && { echo "gui-drive: timeout, killed"; code=124; }
 missing=0
 for s in ${shots[@]+"${shots[@]}"}; do

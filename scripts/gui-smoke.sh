@@ -187,5 +187,14 @@ done
 rV6="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/v6_infoview.txt tests/fixtures/v6/Goals.lean)" && ! echo "$rV6" | grep -q "^shot missing" && res="$res"$'\n'"$rV6" || { echo "$rV6"; echo "gui-smoke: FAIL (tests/gui/v6_infoview.txt)"; exit 1; }
 nV6="$(python3 tests/gui/png_probe.py nearpt "$out/v6_infoview.png" 1440 1150 60 1440 860 41 122 160 3)"
 [ "${nV6:-0}" -ge 5 ] || { echo "gui-smoke: FAIL (v6_infoview: no Restart File button, $nV6 per mille near #297AA0)"; exit 1; }
+# round 5 V6: 1x rendering (IDEIL_GUI_SCALE=1): the shot at one pixel per point, ink in the tree
+r1x="$(V3_SHOTS_ENV="IDEIL_GUI_SCALE=1" V3_SHOTS_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" bash scripts/v3-shots.sh tests/gui/v6_1x.txt "$out")" && ! echo "$r1x" | grep -q "^shot missing\|no target\|timeout" && res="$res"$'\n'"$r1x" || { echo "$r1x"; echo "gui-smoke: FAIL (tests/gui/v6_1x.txt)"; exit 1; }
+w1x="$(python3 -c 'import struct,sys; d=open(sys.argv[1],"rb").read(24); print(struct.unpack(">I",d[16:20])[0])' "$out/v6_1x.png")"
+[ "$w1x" = 1440 ] || { echo "gui-smoke: FAIL (v6_1x: the shot is $w1x pixels wide, want 1440 at 1x)"; exit 1; }
+i1x="$(python3 tests/gui/png_probe.py inkpt "$out/v6_1x.png" 1440 60 90 230 300)"
+[ "${i1x:-0}" -ge 200 ] || { echo "gui-smoke: FAIL (v6_1x: no ink in the tree, $i1x)"; exit 1; }
+# WP5-T1b: the behaviour-asserting flows (tests/gui/t1b.sh: the viewer on the fixture site and, when built, on
+# /tmp/noper5; freshness; the infoview checklist; every chrome target; search): each check is an `expect` step
+rT1b="$(bash tests/gui/t1b.sh "$out")" && res="$res"$'\n'"$(echo "$rT1b" | tail -1)" || { echo "$rT1b" | tail -20; echo "gui-smoke: FAIL (tests/gui/t1b.sh)"; exit 1; }
 echo "gui-smoke: PASS (exit 0; window shots $(echo "$res" | sed -n 's/^shot: //p' | tr '\n' ' '))"
 exit 0
