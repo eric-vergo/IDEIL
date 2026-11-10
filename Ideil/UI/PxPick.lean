@@ -76,10 +76,24 @@ def matchIdx (query cand : String) : Array Nat := Id.run do
 
 /-- `Ctrl-Shift-P` → the caps `⌃ ⇧ P` (macOS's modifier glyphs, as VS Code labels keys). -/
 def caps (keys : String) : Array String :=
-  ((keys.splitOn "-").filter (!·.isEmpty)).toArray.map fun k =>
+  -- the first of the alternatives (`Cmd-Shift-M, F10`), its parts
+  let first := ((keys.splitOn ", ").head?.getD keys).trimAscii.toString
+  ((first.splitOn "-").filter (!·.isEmpty)).toArray.map fun k =>
     match k with
     | "Ctrl" => "⌃" | "Cmd" => "⌘" | "Shift" => "⇧" | "Alt" | "Opt" | "Option" => "⌥"
     | k => k
+
+/-- A detail that is key names (`Cmd-P`, `F7`, `Cmd-Shift-Z, Cmd-Y`) rather than a tag. -/
+def isKeys (d : String) : Bool :=
+  (d.splitOn ", ").all fun k => let k := k.trimAscii.toString
+    !k.isEmpty && !k.contains ' ' && (k.contains '-' || (k.startsWith "F" && (k.drop 1).toString.toNat?.isSome) || k.length == 1)
+
+/-- Key names as macOS shows them in menus: `Cmd-Shift-P` → `⇧⌘P` (the first alternative). -/
+def macKeys (keys : String) : String :=
+  if keys.isEmpty || !isKeys keys then keys else
+  let cs := caps keys
+  let mods := ["⌃", "⌥", "⇧", "⌘"].filter cs.contains
+  String.join mods ++ String.join (cs.toList.filter (!mods.contains ·))
 
 /-- Text runs: the label split into (text, highlighted) pieces at the matched indices. -/
 def runs (label : String) (hl : Array Nat) : Array (String × Bool) := Id.run do
@@ -160,7 +174,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
     let parts := it.detail.splitOn "  "
     let (keys, tag) := match parts with
       | [k, t] => (k, t)
-      | [k] => if k.contains '-' && !k.contains ' ' then (k, "") else ("", k)
+      | [k] => if isKeys k then (k, "") else ("", k)
       | _ => ("", it.detail)
     if !tag.isEmpty then
       let tw := m.widthPt 12 400 tag

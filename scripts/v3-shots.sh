@@ -18,7 +18,7 @@ export PATH="$HOME/.elan/bin:$PATH"
 lake build ideil-gui >/dev/null || { echo "v3-shots: FAIL (build)"; exit 1; }
 work="$(mktemp -d /tmp/ideil-v3-review.XXXXXX)"
 cp -R tests/fixtures/v3review "$work/review"
-cfg="$work/config"; mkdir -p "$cfg"
+cfg="$work/ui.conf"
 # shellcheck disable=SC2086
 env IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG="$cfg" IDEIL_THEME=off IDEIL_GIT=off IDEIL_CHROME=on \
   IDEIL_ENGINE=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off IDEIL_GUI_STDERR=1 \

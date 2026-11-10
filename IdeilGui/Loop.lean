@@ -202,7 +202,8 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   -- F-2 (QA6-206): undo the dead key Alt-` leaves pending (`Keys.undoDeadGrave`)
   let (deadGraveAt, keys) := Keys.undoDeadGrave sh.deadGraveAt (← IO.monoMsNow) (← b.pollInput)
   let (keys, named) := resolveTargets sh.st keys  -- round 5 V3: scripted `@name` steps
-  for n in named do IO.eprintln s!"ideil-gui script: no target '{n}'"
+  -- a script naming a target the frame does not have fails (gui-drive then reports its exit code)
+  if let some n := named[0]? then throw (IO.userError s!"ideil-gui script: no target '{n}'")
   -- round 5 V3: the pointer for the pixel chrome's hover states (a frame only when the chrome
   -- changes); a scripted move to a target moves it too, and it stays when the backend has none
   let movedTo := keys.foldl (init := none) fun a e => match e with

@@ -189,10 +189,7 @@ def side (check : Check) : IO Unit := do
     ((PxTargets.find? s "tree:a.lean") == some (PxSide.rowRect p 2) && (PxTargets.find? s "activity:explorer").isSome &&
      (PxTargets.find? s "side.action:newFile").isSome) ""
   -- the shell: @activity:explorer hides the side bar
-  let (_, b) ← pxShell 1440 900
-  let (r, _) ← pxShell 1440 900
-  let b := { Stub.backend r with pixelChrome := true, iconsAvailable := pure true }
-  let _ := b
+  let (r, b) ← pxShell 1440 900
   let st0 := { s with pxGeom := none }
   let some sh ← IdeilGui.step b {} { st := st0 } | check "V3 side shell" false ""; return
   r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := "activity:explorer" }]
@@ -271,8 +268,11 @@ def scroll (check : Check) : IO Unit := do
       ((c.bind fun (col, row) => s.scrollbarAt col row).any (·.2.2 matches .thumb _)) s!"{c}"
     let hops := PxScroll.ops { s with hoverPt := some (sl.thumb.x + 2, sl.thumb.y + 3) }
     check "V3 scroll: the hover colour under the pointer, the active one while dragged"
-      (hops.any (· == .rect sl.thumb.x sl.thumb.y 14 sl.thumb.h (s.theme.get .scrollbarSliderHoverBg).bg) &&
-       (PxScroll.ops { s with drag := some (.scrollbar .editor) }).any (· == .rect sl.thumb.x sl.thumb.y 14 sl.thumb.h (s.theme.get .scrollbarSliderActiveBg).bg)) ""
+      (hops.any (· == .rect sl.thumb.x sl.thumb.y 14 sl.thumb.h (PxScroll.unblend (s.theme.get .scrollbarSliderHoverBg).bg s.theme.editor.bg) 0 133) &&
+       (PxScroll.ops { s with drag := some (.scrollbar .editor) }).any (· == .rect sl.thumb.x sl.thumb.y 14 sl.thumb.h (PxScroll.unblend (s.theme.get .scrollbarSliderActiveBg).bg s.theme.editor.bg) 0 133) &&
+       !(PxScroll.ops { s with hoverPt := some (5, 5) }).any (· matches .rect _ _ 14 _ _ _ _)) ""
+    check "V3 scroll: the slider shows only while the pointer is over its pane (VS Code's auto visibility)"
+      ((PxScroll.ops { s with hoverPt := some (sl.band.x - 300, sl.band.y + 40) }).any (· matches .rect _ _ 14 _ _ _ 133)) ""
   -- the side bar's sash: the gap → the border cell (a wide-border hit); highlighted while dragged
   let ss := PxScroll.sideSash p
   check "V3 sash: the side bar's 4 point gap → its border, the sash colour while dragged"
@@ -295,6 +295,8 @@ def pick (check : Check) : IO Unit := do
        ops.any (· == .stroke G.input.x G.input.y G.input.w 26 (s.theme.get .focusBorder).fg 1 6) &&
        ops.any (· == .rect G.rows[0]!.x G.rows[0]!.y G.rows[0]!.w 22 (s.theme.get .popupSel).bg 3)) ""
     check "V3 pick: key caps on the rows (11 point text in a 1 point box)" (ops.any (· matches .stroke _ _ _ 18 _ 1 3 _)) ""
+    check "V3 pick: the first alternative's caps; menus show macOS glyphs"
+      (PxPick.caps "Cmd-Shift-M, F10" == #["⌘", "⇧", "M"] && PxPick.macKeys "Cmd-Shift-P" == "⇧⌘P" && PxPick.isKeys "Cmd-Shift-Z, Cmd-Y" && !PxPick.isKeys "recently used") ""
     let c := PxFrame.toCell s1 (G.rows[2]!.x + 30) (G.rows[2]!.y + 5) true
     check "V3 pick: a point on row 2 → the cell of item row 2 (`rowAt`)"
       ((c.bind fun (col, row) => G.q.rowAt G.g col row) == some (G.q.scroll + 2, false)) s!"{c}"

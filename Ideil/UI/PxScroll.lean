@@ -64,6 +64,17 @@ def sliders (s : State) : Array Slider := Id.run do
 def sideSash (p : PxLayout) : PxRect :=
   if p.sidebar.isEmpty then {} else ⟨p.sidebar.x + p.sidebar.w, p.sidebar.y, p.editor.x - min p.editor.x (p.sidebar.x + p.sidebar.w), p.sidebar.h⟩
 
+/-- A slider colour V2 blended onto the editor background at VS Code's alpha (`#A8A9AA85`: 133)
+back to its raw colour, so it is drawn translucent over the text (alpha 133). -/
+def unblend (c bg : Color) : Color :=
+  match c, bg with
+  | .rgb r g b, .rgb r0 g0 b0 =>
+    let f (v v0 : UInt8) : UInt8 :=
+      let x : Int := v0.toNat + ((v.toNat : Int) - v0.toNat) * 255 / 133
+      (max 0 (min 255 x)).toNat.toUInt8
+    .rgb (f r r0) (f g g0) (f b b0)
+  | c, _ => c
+
 def ops (s : State) : Array ChromeOp := Id.run do
   let l := layout s
   let some p := l.px | return #[]
@@ -71,9 +82,17 @@ def ops (s : State) : Array ChromeOp := Id.run do
   for sl in sliders s do
     let dragging := s.drag == some (.scrollbar sl.pane)
     let hov := s.hoverPt.any fun (x, y) => sl.band.contains x y
+    -- VS Code's `auto` visibility: the slider shows while the pointer is over its pane (or it is
+    -- dragged); the pane: the band's rows across the card (the editor's text, the side bar …)
+    let pane : PxRect := match sl.pane with
+      | .tree => p.sidebar
+      | .panel => p.panel
+      | _ => ⟨sl.band.x - min sl.band.x 2000, sl.band.y, 2000 + sl.band.w, sl.band.h⟩
+    let near := s.hoverPt.any fun (x, y) => pane.contains x y && x + 1200 ≥ sl.band.x
+    if !(dragging || hov || near) then continue
     let c := if dragging then bgOf s .scrollbarSliderActiveBg s.theme.dim.fg
       else if hov then bgOf s .scrollbarSliderHoverBg s.theme.dim.fg else bgOf s .scrollbarSliderBg s.theme.dim.fg
-    out := out.push (.rect sl.thumb.x sl.thumb.y sl.thumb.w sl.thumb.h c)
+    out := out.push (.rect sl.thumb.x sl.thumb.y sl.thumb.w sl.thumb.h (unblend c s.theme.editor.bg) 0 133)
   -- the side bar's sash while dragged or hovered
   let ss := sideSash p
   let line := fgOf s .sashHover s.theme.accent.fg

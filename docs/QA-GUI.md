@@ -219,3 +219,20 @@ cannot click inside a page (they feed IDEIL's own events, not WebKit's); toolbar
 tabs work. `tests/gui/png_probe.py near` measures how much of a cell rect is near a colour (gui-smoke
 checks the fixture page's white). Real clicks in pages: `scripts/mac-drive.sh click` (Accessibility).
 
+
+## Pixel chrome: named targets and the composed layout (round 5 V3)
+
+The GUI's chrome is drawn in window points between VS Code's floating cards
+(`docs/decisions/WP5-V3-chrome.md`); cells are no longer at `col × cellW`. To click chrome:
+
+- in a step script: `mouse press @tab:ok.lean`, `mouse press @status:gotoLine right`, `move @tree:a.lean`
+  (the names: the decision file's "Named targets"; a missing name makes the app exit with an error);
+  `resize 1440 900 pt` sizes the window in points (`resize <cols> <rows>` still gives that grid);
+- with real input: `scripts/mac-drive.sh targets` lists the names, `target <name>` prints the
+  screen point, `clicktarget <name> [n]` clicks it; `cell <col> <row>` maps through the tile that
+  shows the cell (the targets file `$TMPDIR/ideil-gui-targets-<pid>.txt`);
+- the reference state for shots / goldens: `bash scripts/v3-shots.sh` (tests/fixtures/v3review,
+  1440 × 900 points, Dark 2026, engine off, `tests/gui/v3_reference_mouse.txt`).
+
+`IDEIL_PX_CHROME=off` keeps V1's fallback: the whole cell grid at the window's origin, every chrome
+element in cells.

@@ -20,13 +20,14 @@ mouse release @tree:Measure_theory_intro.lean
 mouse press @tree:README.md
 mouse release @tree:README.md
 wait 400
+mouse press @tree:Basic.lean
+mouse release @tree:Basic.lean
+wait 300
 menu Edit Duplicate Line
-mouse press @tab:Basic.lean
-mouse release @tab:Basic.lean
 wait 400
 menu View Split Editor Right
 wait 800
-move @tab:Order.lean
+move @tabs.split
 wait 300
 shot v3_2_split_tabs.png
 menu View Problems
@@ -38,8 +39,8 @@ shot v3_4_palette.png
 mouse press @card:status
 mouse release @card:status
 wait 300
-mouse press @tab:Basic.lean right
-mouse release @tab:Basic.lean right
+mouse press @tabs.more
+mouse release @tabs.more
 wait 400
 shot v3_5_tab_menu.png
 mouse press @card:status

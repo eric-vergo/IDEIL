@@ -10,16 +10,15 @@
 static uint32_t g_tiles[NTILES][6];
 static int g_ntiles = -1;  /* -1: no tiles, the whole canvas at (0, 0) */
 static float g_cpx = -1, g_cpy = -1;
-/* `a`: 6 words per tile: src col, row, cols, rows (cells), dst x, y (points); empty = none. */
+/* `a`: 6 words per tile: src col, row, cols, rows (cells), dst x, y (points); empty = none.
+ * Written on the Lean thread: the store is only read by ideil_gui_end, which that thread runs via
+ * MAIN (synchronously), so no draw is in progress here. */
 LEAN_EXPORT lean_obj_res ideil_gui_tiles(b_lean_obj_arg a, lean_obj_arg w) {
   size_t n = lean_array_size(a) / 6;
   if (n > NTILES) n = NTILES;
-  __block uint32_t t[NTILES][6];
   for (size_t i = 0; i < n; i++)
-    for (int j = 0; j < 6; j++) t[i][j] = lean_unbox_uint32(lean_array_get_core(a, i * 6 + j));
-  __block int m = lean_array_size(a) == 0 ? -1 : (int)n;
-  MAIN(for (int i = 0; i < m; i++) for (int j = 0; j < 6; j++) g_tiles[i][j] = t[i][j];
-    g_ntiles = m;);
+    for (int j = 0; j < 6; j++) g_tiles[i][j] = lean_unbox_uint32(lean_array_get_core(a, i * 6 + j));
+  g_ntiles = lean_array_size(a) == 0 ? -1 : (int)n;
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* Draw the canvas (k = points per canvas pixel). The render texture is stored bottom up: a tile's

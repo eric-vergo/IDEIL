@@ -38,27 +38,15 @@ def fgOr (s : State) (x : ThemeSlot) (d : Color) : Color :=
 def rowInked (scr : Screen) (r : Nat) : Bool :=
   (scr.cells.getD r #[]).any (·.ch != ' ')
 
-/-- The overlays still drawn in cells, each as a tile over the panes (top-left cell at its band's
-point): the find bar and the message row at the editor card's bottom, the quick pick, the context
-menu (and a submenu's parent), the dialog, the key reference. -/
-def overlayTiles (s : State) (l : Layout) (p : PxLayout) (msgInk : Bool := true) : Array PxTile := Id.run do
-  let ch := p.geom.cellH
+/-- The overlays still drawn in cells, each as a tile over the panes (its top-left cell at its
+band's point): the key reference. (V3 drew the quick pick, the menus, the dialogs, the find bar and
+the message row this way until each got its pixel widget.) -/
+def overlayTiles (s : State) (_l : Layout) (p : PxLayout) (_msgInk : Bool := true) : Array PxTile := Id.run do
   let mut out : Array PxTile := #[]
-  let bottom := p.editor.y + p.editor.h - min (p.editor.y + p.editor.h) 1
-  let msgY := bottom - min bottom (ch / 100)
-  let x0 := VsM.actX + VsM.actW
-  -- the find bar: `PxFind`
-  -- the message row: the toast (`PxDialog`)
-  let _ := (msgY, x0, msgInk)
   let over (r : Rect) (n : String) : Array PxTile :=
     if r.isEmpty then #[] else
     let (x, y) := (p.colX r.x, (p.rowBand r.y).1)
     #[{ src := r, x, y, name := n }]
-  match s.overlay with
-  | some (.quickPick _) => pure ()  -- round 5 V3: `PxPick`
-  | some (.contextMenu _) => pure ()  -- round 5 V3: `PxMenu`
-  | some (.prompt _) => pure ()  -- `PxDialog`
-  | _ => pure ()
   if s.mode == .help then out := out ++ over (helpRect s.cols s.rows true) "help"
   return out
 

@@ -1,5 +1,6 @@
 import Ideil.UI.View
 import Ideil.UI.Codicon
+import Ideil.UI.PxPick
 
 /-!
 # Context menus in pixels (round 5 V3)
@@ -39,7 +40,7 @@ deriving Inhabited
 def widthOf (s : State) (m : ContextMenu) : Nat :=
   let mm := s.uiMetrics
   let tw := m.items.foldl (fun a it => max a (mm.widthPt font 400 it.title)) 0
-  let kw := m.items.foldl (fun a it => max a (mm.widthPt 12 400 it.keys)) 0
+  let kw := m.items.foldl (fun a it => max a (mm.widthPt 12 400 (PxPick.macKeys it.keys))) 0
   max 160 (2 * pad + 24 + tw + (if kw > 0 then 32 + kw else 0) + 24)
 
 /-- A level's box in points from its anchor point, kept inside the window above the status area. -/
@@ -106,8 +107,9 @@ def levelOps (s : State) (b : Box) (selected : Bool) : Array ChromeOp := Id.run 
     let rowFg := if isSel || hov then fgOf s .menuSel fg else fg
     out := out.push (.text (r.x + 20) ty (mm.ellipsize font 400 it.title (r.w - min r.w 44)) font rowFg)
     if !it.keys.isEmpty then
-      let kw := mm.widthPt 12 400 it.keys
-      out := out.push (.text (r.x + r.w - min (r.x + r.w) (20 + kw)) (r.y + (rowH - min rowH (mm.lineBox 12)) / 2) it.keys 12 dim)
+      let k := PxPick.macKeys it.keys  -- macOS's glyphs (VS Code's menus: `⌘W`)
+      let kw := mm.widthPt 12 400 k
+      out := out.push (.text (r.x + r.w - min (r.x + r.w) (20 + kw)) (r.y + (rowH - min rowH (mm.lineBox 12)) / 2) k 12 dim)
     if (match it.action with | .submenu _ => true | _ => false) && mm.icons then
       out := out.push (.icon (Codicon.cp "chevron-right") (r.x + r.w - min (r.x + r.w) 20) (r.y + 4) 16 rowFg)
   return out
