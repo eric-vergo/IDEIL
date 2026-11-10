@@ -149,9 +149,11 @@ def sessionWeb (check : Check) : IO Unit := do
     (s2.webTabs.isEmpty && !(s2.message.contains "rror")) s2.message
 
 /-- WP5-T1b: the status bar's language item by its named target: the language picker. -/
-def statusLang (check : Check) (w : Nat := 1440) (h : Nat := 900) : IO Unit := do
+def statusLang (check : Check) (w : Nat := 1440) (h : Nat := 900) (diags : Bool := false) : IO Unit := do
   let (r, b) ← V3Chrome.pxShell w h
   let st := { (V3Chrome.guiDocs w h #["/w/a.lean"]) with pxGeom := none }
+  let d : Diag := { start := ⟨0, 0⟩, stop := ⟨0, 1⟩, severity := .error, message := "Type mismatch" }
+  let st := if diags then { st with docs := st.docs.modify 0 fun x => { x with diagnostics := #[d, { d with start := ⟨1, 0⟩, stop := ⟨1, 1⟩ }] } } else st
   let some sh ← IdeilGui.step b {} { st } | check "T1b lang shell" false ""; return
   r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := "status:lang" },
     .mouse { kind := .release, button := .left, col := 0, row := 0, target := "status:lang" }]
@@ -159,14 +161,47 @@ def statusLang (check : Check) (w : Nat := 1440) (h : Nat := 900) : IO Unit := d
   check s!"T1b status: a press on @status:lang opens the language picker ({w}x{h})"
     (match sh.st.overlay with | some (.quickPick q) => (q.titleOverride?.getD "").startsWith "Select Language Mode" | _ => false)
     (Probe.overlayText sh.st)
-  -- with the Problems panel open (the GUI flow's order)
-  let some sh ← IdeilGui.step b {} { sh with st := (update { sh.st with overlay := none } (.app (.command .problems))).1 } | return
+  -- with the Problems panel opened by its status item (the GUI flow's order)
+  let some sh ← IdeilGui.step b {} { sh with st := { sh.st with overlay := none } } | return
+  r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := "status:problems" },
+    .mouse { kind := .release, button := .left, col := 0, row := 0, target := "status:problems" }]
+  let some sh ← IdeilGui.step b {} sh | return
+  let some sh ← IdeilGui.step b {} sh | return
   r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := "status:lang" },
     .mouse { kind := .release, button := .left, col := 0, row := 0, target := "status:lang" }]
   let some sh ← IdeilGui.step b {} sh | check "T1b lang shell 3" false ""; return
-  check s!"T1b status: with the Problems panel open, @status:lang still opens the language picker ({w}x{h})"
+  check s!"T1b status: with the Problems panel open, @status:lang still opens the language picker ({w}x{h}{if diags then ", 2 problems" else ""})"
     (sh.st.build.visible && sh.st.overlay.isSome)
     (let c := (PxTargets.find? sh.st "status:lang").map (·.centre)
-     s!"centre {c} hit {repr (c.bind fun p => RunChrome.statusHitM sh.st { kind := .press, button := .left, col := 0, row := 0, pt := some p })} msg {sh.st.message}")
+     s!"centre {c} hit {repr (c.bind fun p => RunChrome.statusHitM sh.st { kind := .press, button := .left, col := 0, row := 0, pt := some p })} cell {c.bind fun (x, y) => PxFrame.toCell sh.st x y true} status row {sh.st.rows - 1} focus {repr sh.st.focus} {Probe.overlayText sh.st}")
+
+/-- WP5-T1b: the panel's pills by their named targets (T5-02: lost in the scripted GUI). -/
+def panelPills (check : Check) (w : Nat := 1280) (h : Nat := 800) : IO Unit := do
+  let (r, b) ← V3Chrome.pxShell w h
+  let st := { (V3Chrome.guiDocs w h #["/w/a.lean"]) with pxGeom := none }
+  let some sh ← IdeilGui.step b {} { st } | return
+  let some sh ← IdeilGui.step b {} { sh with st := (update sh.st (.app (.command .problems))).1 } | return
+  let some sh ← IdeilGui.step b {} sh | return
+  r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := "panel.tab:Terminal" },
+    .mouse { kind := .release, button := .left, col := 0, row := 0, target := "panel.tab:Terminal" }]
+  let some sh ← IdeilGui.step b {} sh | return
+  check s!"T1b panel: a press on @panel.tab:Terminal switches the panel to the terminal ({w}x{h})"
+    (sh.st.build.visible && sh.st.panel.tab == .terminal)
+    (let c := (PxTargets.find? sh.st "panel.tab:Terminal").map (·.centre)
+     s!"centre {c} cell {c.bind fun (x, y) => PxFrame.toCell sh.st x y true} panel {repr (layout sh.st).panel} tab {repr sh.st.panel.tab} {sh.st.message}")
+
+/-- WP5-T1b: the find widget's close button by its named target. -/
+def findClose (check : Check) : IO Unit := do
+  let (r, b) ← V3Chrome.pxShell 1280 800
+  let st := { (V3Chrome.guiDocs 1280 800 #["/w/a.lean"]) with pxGeom := none }
+  let some sh ← IdeilGui.step b {} { st } | return
+  let some sh ← IdeilGui.step b {} { sh with st := (update sh.st (.app (.command .find))).1 } | return
+  let some sh ← IdeilGui.step b {} sh | return
+  let had := (PxTargets.find? sh.st "find.close").isSome
+  r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := "find.close" },
+    .mouse { kind := .release, button := .left, col := 0, row := 0, target := "find.close" }]
+  let some sh ← IdeilGui.step b {} sh | return
+  check "T1b find: a press on @find.close closes the find widget"
+    (had && sh.st.find?.isNone && (PxTargets.find? sh.st "find.close").isNone) s!"had {had} open {sh.st.find?.isSome}"
 
 end T1bHarness

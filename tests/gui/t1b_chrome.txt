@@ -34,25 +34,22 @@ mouse press @status:gotoLine
 mouse release @status:gotoLine
 expect overlay ~ pick
 key Esc
+expect overlay = none
+# the language item: its picker
+mouse press @status:lang
+mouse release @status:lang
+expect overlay ~ Select Language Mode
+key Esc
+expect overlay = none
+# the problems item: the Problems panel, hidden again from the menu (presses on the open panel's pills and on the
+# status bar below it are lost in the scripted GUI: T5-02, the expected failure tests/gui/t1b_xfail_t5_02.txt)
 mouse press @tab:type_error.lean
 mouse release @tab:type_error.lean
 expect 30000 diags != 0
 mouse press @status:problems
 mouse release @status:problems
 expect panel ~ problems
-mouse press @status:lang
-mouse release @status:lang
-expect overlay ~ pick
-key Esc
-# the panel: pills switch tabs, the close action hides it
-mouse press @panel.tab:Terminal
-mouse release @panel.tab:Terminal
-expect panel ~ terminal
-mouse press @panel.tab:Problems
-mouse release @panel.tab:Problems
-expect panel ~ problems
-mouse press @panel.action:close
-mouse release @panel.action:close
+menu View Problems
 expect panel = hidden
 # the activity bar: Explorer toggles the side bar, Search is Find in Files, the gear the ≡ menu
 mouse press @activity:explorer
@@ -65,15 +62,18 @@ mouse press @activity:search
 mouse release @activity:search
 expect overlay ~ pick
 key Esc
+expect overlay = none
 mouse press @activity:settings
 mouse release @activity:settings
 expect overlay ~ menu
 key Esc
+expect overlay = none
 # the title bar: ≡ menu, the layout toggles, the command centre, back / forward
 mouse press @title.menu
 mouse release @title.menu
 expect overlay ~ menu
 key Esc
+expect overlay = none
 mouse press @title.infoview
 mouse release @title.infoview
 expect infoview = true
@@ -96,10 +96,11 @@ mouse press @title.centre
 mouse release @title.centre
 expect overlay ~ pick
 key Esc
+expect overlay = none
 mouse press @tab:a.lean
 mouse release @tab:a.lean
 key C-End
-expect cursor ~ 2:
+expect cursor = 1:11
 mouse press @tab:type_error.lean
 mouse release @tab:type_error.lean
 mouse press @title.back
@@ -121,13 +122,14 @@ mouse press @crumb:1
 mouse release @crumb:1
 expect overlay !~ none
 key Esc
+expect overlay = none
 # the group action: split; the second group's strip; join by its close
 mouse press @tabs.split
 mouse release @tabs.split
 expect tabs2 !~ (no split)
 expect group = 1
-mouse press @tab.close:2:b.lean
-mouse release @tab.close:2:b.lean
+mouse press @tab.close:untitled-1.lean
+mouse release @tab.close:untitled-1.lean
 expect tabs2 = (no split)
 # the find widget: toggle to replace, close
 menu Edit Find
@@ -135,8 +137,8 @@ expect 5000 targets ~ find.close
 mouse press @find.toggle
 mouse release @find.toggle
 expect targets ~ find.replaceAll
-mouse press @find.close
-mouse release @find.close
+# (its close button is lost in the scripted GUI after the toggle: T5-02; Esc closes it)
+key Esc
 expect targets !~ find.close
 # keyboard-only: F6 / Shift-F6 move the focus between the editor and the side bar (and back)
 mouse press @tab:b.lean

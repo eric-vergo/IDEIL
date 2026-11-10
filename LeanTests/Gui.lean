@@ -457,6 +457,10 @@ def main : IO UInt32 := do
   T1bHarness.sessionWeb (fun n ok d => check r n ok d)
   T1bHarness.statusLang (fun n ok d => check r n ok d)
   T1bHarness.statusLang (fun n ok d => check r n ok d) 1280 800
+  T1bHarness.statusLang (fun n ok d => check r n ok d) 1280 800 true
+  T1bHarness.panelPills (fun n ok d => check r n ok d)
+  T1bHarness.panelPills (fun n ok d => check r n ok d) 1440 900
+  T1bHarness.findClose (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

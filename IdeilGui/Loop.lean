@@ -205,7 +205,8 @@ def resolveTargets (st : State) (evs : Array Event) (anchoredShifted : Bool := f
       | some r =>
         let m := remapMouse st { m with pt := some r.centre }
         (out.push ((pixelAction st m).getD (.mouse m)), bad)
-      | none => (out, bad.push m.target)
+      -- WP5-T1b: a release whose target went with the press (a tab's close button) is dropped
+      | none => if m.kind == .release then (out, bad) else (out, bad.push m.target)
     | _ => (out.push e, bad)
 
 -- WP5-T1b begin

@@ -2,13 +2,13 @@
 # WP5-T1b: scripted GUI flows that assert on behaviour (docs/decisions/WP5-T1b-harness.md): every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. Hold the GUI lock (gui-smoke does).
-# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web noper fresh infoview chrome search outline (default: all)
+# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web noper fresh infoview chrome search outline xfail (default: all)
 set -u
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web noper fresh infoview chrome search outline}"
+flows="${*:-web noper fresh infoview chrome search outline xfail}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -59,6 +59,13 @@ for f in $flows; do
         w="$(mktemp -d /tmp/ideil-t1b-outline.XXXXXX)"
         run t1b_outline "$w" "IDEIL_ENGINE=$eng IDEIL_INFOVIEW_AUTO=off" tests/fixtures/nav.lean && rm -rf "$w"
       done ;;
+    xfail)  # expected failures (docs/qa/BUGS.md T5-*): PASS while the bug is there
+      w="$(mktemp -d /tmp/ideil-t1b-xfail.XXXXXX)"
+      GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w" GUI_DRIVE_TIMEOUT=90 GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" \
+        bash scripts/gui-drive.sh tests/gui/t1b_xfail_t5_02.txt tests/fixtures/split/a.lean tests/fixtures/type_error.lean >/dev/null; c=$?
+      if [ "$c" = 3 ] && grep -q "expect failed (step 8" "$w/gui.log"; then summary="$summary t1b_xfail_t5_02:xfail"; rm -rf "$w"
+      elif [ "$c" = 0 ]; then echo "t1b: FAIL (t1b_xfail_t5_02 passed: T5-02 is fixed, move its steps into t1b_chrome)"; fail=1
+      else grep "expect failed" "$w/gui.log"; echo "t1b: FAIL (t1b_xfail_t5_02: exit $c before the expected failure)"; fail=1; fi ;;
     *) echo "t1b: unknown flow $f"; fail=1 ;;
   esac
 done
