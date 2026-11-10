@@ -169,13 +169,19 @@ def pixelAction (st : State) (m : Ideil.Term.Mouse) : Option Event := do
   | .pressCell c r => return .mouse { m with col := c, row := r }
   | .pressPt a b => return .mouse (remapMouse st { m with pt := some (a, b) })
 
+/-- Round 5 V3: a shifted scripted right press opened the open overlay (`legacyCell`). -/
+initialize legacyAnchor : IO.Ref Bool ← IO.mkRef false
+
 /-- Round 5 V3: a scripted cell (no point, no target) names a cell of the round-4 layout, which had no
 tab strip with one document: with the strip always shown (`LayoutPrefs.tabsAlways`) the editor
 column's rows under it are one lower, so such a cell moves down one row (the scripts and the cell
 tests that pin them stay valid). -/
-def legacyCell (st : State) (m : Ideil.Term.Mouse) : Ideil.Term.Mouse :=
-  -- overlays (pick, menus, dialogs) and other modes keep their own cells
-  if st.pxGeom.isNone || m.pt.isSome || !m.target.isEmpty || st.overlay.isSome || st.mode != .normal then m else
+def legacyCell (st : State) (m : Ideil.Term.Mouse) (anchoredShifted : Bool := false) : Ideil.Term.Mouse :=
+  if st.pxGeom.isNone || m.pt.isSome || !m.target.isEmpty then m else
+  -- an overlay a shifted press opened (a context menu at that cell) is one row lower too; other
+  -- overlays (the pick under the bar, dialogs) and modes keep their own cells
+  if st.overlay.isSome || st.mode != .normal then
+    if anchoredShifted then { m with row := m.row + 1 } else m else
   let l := layout st
   let legacy := layout { st with pxGeom := none }
   if !legacy.tabBar.isEmpty || l.tabBar.isEmpty then m else
@@ -188,11 +194,11 @@ def legacyCell (st : State) (m : Ideil.Term.Mouse) : Ideil.Term.Mouse :=
 /-- Round 5 V3: scripted mouse events at a named target (`Mouse.target`, `PxTargets`) get the
 target's centre as their point and the cell it stands for; the names not found are returned (their
 events dropped). Motion to a target also moves `hoverPt`. -/
-def resolveTargets (st : State) (evs : Array Event) : Array Event × Array String :=
+def resolveTargets (st : State) (evs : Array Event) (anchoredShifted : Bool := false) : Array Event × Array String :=
   evs.foldl (init := (#[], #[])) fun (out, bad) e =>
     match e with
     | .mouse m =>
-      if m.target.isEmpty then (out.push (.mouse (legacyCell st m)), bad) else
+      if m.target.isEmpty then (out.push (.mouse (legacyCell st m anchoredShifted)), bad) else
       match PxTargets.find? st m.target with
       | some r =>
         let m := remapMouse st { m with pt := some r.centre }
@@ -221,7 +227,15 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
     match pixelAction sh.st m with | some e => (a.push e, k) | none => (a, k.push m)
   -- F-2 (QA6-206): undo the dead key Alt-` leaves pending (`Keys.undoDeadGrave`)
   let (deadGraveAt, keys) := Keys.undoDeadGrave sh.deadGraveAt (← IO.monoMsNow) (← b.pollInput)
-  let (keys, named) := resolveTargets sh.st keys  -- round 5 V3: scripted `@name` steps
+  -- round 5 V3: scripted `@name` steps; round-4 cells (`legacyCell`): a shifted right press that
+  -- opened a menu keeps shifting the menu's cells while it is open
+  if sh.st.overlay.isNone then legacyAnchor.set false
+  let anch ← legacyAnchor.get
+  let (keys, named) := resolveTargets sh.st keys anch
+  if sh.st.overlay.isNone && keys.any (fun e => match e with
+      | .mouse m => m.kind == .press && m.button == .right && m.pt.isNone && m.target.isEmpty &&
+          (legacyCell sh.st m).row != m.row
+      | _ => false) then legacyAnchor.set true
   -- a script naming a target the frame does not have fails (gui-drive then reports its exit code)
   if let some n := named[0]? then throw (IO.userError s!"ideil-gui script: no target '{n}'")
   -- round 5 V3: the pointer for the pixel chrome's hover states (a frame only when the chrome
