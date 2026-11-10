@@ -174,7 +174,8 @@ tab strip with one document: with the strip always shown (`LayoutPrefs.tabsAlway
 column's rows under it are one lower, so such a cell moves down one row (the scripts and the cell
 tests that pin them stay valid). -/
 def legacyCell (st : State) (m : Ideil.Term.Mouse) : Ideil.Term.Mouse :=
-  if st.pxGeom.isNone || m.pt.isSome || !m.target.isEmpty then m else
+  -- overlays (pick, menus, dialogs) and other modes keep their own cells
+  if st.pxGeom.isNone || m.pt.isSome || !m.target.isEmpty || st.overlay.isSome || st.mode != .normal then m else
   let l := layout st
   let legacy := layout { st with pxGeom := none }
   if !legacy.tabBar.isEmpty || l.tabBar.isEmpty then m else
