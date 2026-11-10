@@ -246,9 +246,25 @@ def sidebarOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
     let rightW := if r.right.isEmpty then 0 else m.widthPt 12 400 r.right + 12
     let room := rr.x + rr.w - min (rr.x + rr.w) (x2 + rightW + 8)
     let ty := rr.y + (rr.h - min rr.h (m.lineBox r.size)) / 2
-    let lab := m.ellipsize r.size r.weight r.label room
     let lfg := if r.selected && focused then fgOf s .listActiveSel fg else r.fg
-    out := out.push (.text x2 ty lab r.size lfg r.weight)
+    -- round 5 V4: a message row (no icon, no twistie) wraps onto the empty row under it, as VS
+    -- Code's view messages wrap (VIS-022)
+    let msg := r.icon.isNone && r.twistie.isNone && !r.header && m.widthPt r.size r.weight r.label > room &&
+      (rs[k + 1]?.any (·.label.isEmpty))
+    if msg then
+      let ws := r.label.splitOn " "
+      let mut first := ""
+      let mut n := 0
+      for w in ws do
+        let t := if first.isEmpty then w else first ++ " " ++ w
+        if m.widthPt r.size r.weight t > room && !first.isEmpty then break
+        first := t
+        n := n + 1
+      let rest := " ".intercalate (ws.drop n)
+      out := out.push (.text x2 ty first r.size lfg r.weight)
+      out := out.push (.text x2 (ty + VsM.rowH) (m.ellipsize r.size r.weight rest room) r.size lfg r.weight)
+    else
+      out := out.push (.text x2 ty (m.ellipsize r.size r.weight r.label room) r.size lfg r.weight)
     if !r.right.isEmpty then
       out := out.push (.text (rr.x + rr.w - rightW) (rr.y + (rr.h - min rr.h (m.lineBox 12)) / 2) r.right 12 r.rightFg)
   -- no folder: VS Code's Open Folder button

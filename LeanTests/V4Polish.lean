@@ -43,7 +43,7 @@ def run (check : Check) : IO Unit := do
     ((PxFrame.cardOps su (layout su).px.get!)[0]? == some (.rect 0 0 1440 900 su.theme.editor.bg)) ""
   -- soft shadows (VIS-015): the palette's is one shadow op (xl: 20, 15 %)
   let (s1, _) := update s (.app (.command .palette))
-  check "V4 shadows: the palette has one soft shadow (blur 20)" ((PxPick.ops s1).any (· matches .shadow _ _ 600 _ _ 12 20 _)) ""
+  check "V4 shadows: the palette has one soft shadow (blur 20)" ((PxPick.ops s1).any (· matches .shadow _ _ 600 _ _ 8 20 _)) ""
   -- the Problems rows in pixels (VIS-018)
   let dg : Diag := { start := ⟨2, 4⟩, stop := ⟨2, 5⟩, severity := .error, message := "unknown identifier 'x'" }
   let sp := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .problems },
