@@ -1061,6 +1061,7 @@ def layout (s : State) : Layout :=
   -- round 4 C4: the inactive group's drawing takes the rule from the focused group's tab
   let k := if s.drawingOther then (s.otherCur?.map (·.kind)).getD s.cur.kind else s.cur.kind
   let p := if k == .themeEditor || k == .welcome || k.isDiff || k.isMarkdown || k.isWeb then { s.prefs with infoview := false } else s.prefs  -- round 5 B7: a web tab too
+  let p := if s.pxGeom.isSome then { p with tabsAlways := true } else p  -- round 5 V3: VS Code's strip, always shown
   Layout.compute p s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
     s.buf.lineCount  -- F1b (QA5-14): the gutter follows the line count
     (s.other?.map fun _ => (s.prefs.splitWidth, s.activeGroup == 1))  -- round 4 C4

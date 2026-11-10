@@ -45,10 +45,13 @@ static Rectangle meet(Rectangle a, Rectangle b) {
 static void scissor(Rectangle r) {
   BeginScissorMode((int)r.x, (int)r.y, (int)r.width, (int)r.height);
 }
-/* Replay in window points; `k` = points per canvas pixel (as for the decorations). */
-void ideil_gui_replay_px(float k) {
+/* Replay ops [from, to) in window points; `k` = points per canvas pixel (as for the decorations).
+ * Round 5 V3: an op of kind 7 marks where the canvas tiles go: the ops before it are drawn under the
+ * tiles (ideil_gui_replay_px_under), the rest over them (all of them without a marker). */
+static int marker(void) { for (int i = 0; i < g_nops; i++) if (g_ops[i].kind == 7) return i; return -1; }
+static void replay(float k, int from, int to) {
   Rectangle stack[8]; int depth = 0; float kp = k > 0 ? 1 / k : 1;
-  for (int i = 0; i < g_nops; i++) {
+  for (int i = from; i < to; i++) {
     Op *p = &g_ops[i]; Color col = GetColor(p->color);
     Rectangle r = {p->a, p->b, p->c, p->d};
     switch (p->kind) {
@@ -67,4 +70,6 @@ void ideil_gui_replay_px(float k) {
   }
   if (depth > 0) EndScissorMode();
 }
+void ideil_gui_replay_px_under(float k) { int m = marker(); if (m > 0) replay(k, 0, m); }
+void ideil_gui_replay_px(float k) { replay(k, marker() + 1, g_nops); }
 #endif

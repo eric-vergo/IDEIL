@@ -1,0 +1,58 @@
+/* IDEIL GUI composed window (round 5 V3, docs/decisions/WP5-V3-chrome.md), linked only into
+ * ideil-gui. Under 100 lines; see docs/PURITY.md. The canvas holds the reducer's uniform cell grid;
+ * the window shows it tile by tile: each tile is a block of cells (canvas pixels) drawn at a point
+ * of the window (Lean's `PxLayout.tiles`, placed between VS Code's cards). Without tiles (pixel
+ * chrome off) the whole canvas is drawn at the origin, as before. Also: the text cursor at a point,
+ * and the window resized to a size in points (the script `resize` of the composed layout). */
+#ifdef __APPLE__
+#include "ideil_gui.h"
+#define NTILES 64
+static uint32_t g_tiles[NTILES][6];
+static int g_ntiles = -1;  /* -1: no tiles, the whole canvas at (0, 0) */
+static float g_cpx = -1, g_cpy = -1;
+/* `a`: 6 words per tile: src col, row, cols, rows (cells), dst x, y (points); empty = none. */
+LEAN_EXPORT lean_obj_res ideil_gui_tiles(b_lean_obj_arg a, lean_obj_arg w) {
+  size_t n = lean_array_size(a) / 6;
+  if (n > NTILES) n = NTILES;
+  __block uint32_t t[NTILES][6];
+  for (size_t i = 0; i < n; i++)
+    for (int j = 0; j < 6; j++) t[i][j] = lean_unbox_uint32(lean_array_get_core(a, i * 6 + j));
+  __block int m = lean_array_size(a) == 0 ? -1 : (int)n;
+  MAIN(for (int i = 0; i < m; i++) for (int j = 0; j < 6; j++) g_tiles[i][j] = t[i][j];
+    g_ntiles = m;);
+  return lean_io_result_mk_ok(lean_box(0));
+}
+/* Draw the canvas (k = points per canvas pixel). The render texture is stored bottom up: a tile's
+ * source rows start at g_h - (row + rows) * ch, its height negative to flip it. */
+void ideil_gui_blit(float k) {
+  if (g_ntiles < 0) {
+    DrawTexturePro(g_canvas.texture, (Rectangle){0, 0, (float)g_w, (float)-g_h},
+      (Rectangle){0, 0, g_w * k, g_h * k}, (Vector2){0, 0}, 0, WHITE);
+    return;
+  }
+  for (int i = 0; i < g_ntiles; i++) {
+    uint32_t *t = g_tiles[i];
+    float sx = (float)(t[0] * g_cw), sw = (float)(t[2] * g_cw), sh = (float)(t[3] * g_ch);
+    float sy = (float)g_h - (float)(t[1] * g_ch) - sh;
+    if (sx + sw > g_w) sw = g_w - sx;
+    if (sw <= 0 || sh <= 0 || sy < 0) continue;
+    DrawTexturePro(g_canvas.texture, (Rectangle){sx, sy, sw, -sh},
+      (Rectangle){(float)t[4], (float)t[5], sw * k, sh * k}, (Vector2){0, 0}, 0, WHITE);
+  }
+}
+LEAN_EXPORT lean_obj_res ideil_gui_cursor_pt(uint32_t x, uint32_t y, lean_obj_arg w) {
+  MAIN(g_cpx = (float)x; g_cpy = (float)y;); return lean_io_result_mk_ok(lean_box(0));
+}
+/* The cursor set this frame in points: 2 points wide (VS Code's 2 CSS px), then forgotten. */
+void ideil_gui_cursor_px(float k) {
+  if (g_cpx < 0) return;
+  DrawRectangleV((Vector2){g_cpx, g_cpy}, (Vector2){2, g_ch * k}, g_cursor);
+  g_cpx = g_cpy = -1;
+}
+/* Resize the window to w x h points; the canvas is cleared (the caller repaints everything). */
+LEAN_EXPORT lean_obj_res ideil_gui_set_window(uint32_t ww, uint32_t wh, lean_obj_arg w) {
+  MAIN(SetWindowSize((int)ww, (int)wh);
+    if (g_w) { BeginTextureMode(g_canvas); ClearBackground(g_clear); EndTextureMode(); });
+  return lean_io_result_mk_ok(lean_box(0));
+}
+#endif

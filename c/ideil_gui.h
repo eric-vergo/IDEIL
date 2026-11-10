@@ -43,5 +43,7 @@ Font ideil_gui_load_face(const char *path, int face, float size, int em, const i
 float ideil_gui_ui_text(const char *s, float x, float y, int size, int bold, Color c, int draw, float kp);
 void ideil_gui_replay_px(float k); void ideil_gui_ui_unload(void); void ideil_gui_icons_unload(void);
 int ideil_gui_icon_draw(int cp, float x, float y, int size, Color c, float kp);
+/* Round 5 V3: c/ideil_gui_tiles.c (the canvas tile by tile, the cursor at a point); _px.c's under layer */
+void ideil_gui_blit(float k); void ideil_gui_cursor_px(float k); void ideil_gui_replay_px_under(float k);
 #endif
 #endif

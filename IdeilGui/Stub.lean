@@ -175,6 +175,10 @@ def backend (r : Rec) : Backend where
   setStatusBand pt := do r.bandRef.set pt; r.log.modify (·.push s!"ui band {pt}")
   pointerPt := r.ptRef.get
   setPalette p := r.palRef.modify (·.push p)  -- round 5 V2
+  -- round 5 V3: the composed window
+  chromeTilesMark := r.log.modify (·.push "ui tiles-here")
+  setTiles ts := r.log.modify (·.push s!"tiles {ts.size / 6}")
+  drawCursorPt x y := r.log.modify (·.push s!"cursor-pt {x} {y}")
 
 /-- Return the log and clear it. -/
 def take (r : Rec) : IO (Array String) := r.log.modifyGet fun l => (l, #[])

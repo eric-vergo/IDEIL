@@ -87,6 +87,8 @@ structure ImageDraw where
   w : Nat
   h : Nat
   scalePct : Nat := 0
+  /-- Round 5 V3: `x y w h` are window points (the composed layout), not cells. -/
+  pt : Bool := false
 deriving Repr, BEq, Inhabited
 
 /-- GUI-only (round 5 B8): web tab `id`'s native page covers the cell rectangle `x y w h` this
@@ -120,6 +122,9 @@ inductive ChromeOp where
   /-- Clip the following ops to this rectangle (intersected with the clip in force) until `unclip`. -/
   | clip (x y w h : Nat)
   | unclip
+  /-- Round 5 V3: the cell tiles (`Screen.tiles`) are drawn here: the ops before it go under them
+  (the cards' backgrounds), the ops after it over them. Without it every op is over the cells. -/
+  | tiles
 deriving Repr, BEq, Inhabited
 
 structure Screen where
@@ -136,6 +141,11 @@ structure Screen where
   webs : Array WebDraw := #[]
   /-- Round 5 V1: the pixel chrome (GUI), drawn over everything but the cursor. -/
   chrome : Array ChromeOp := #[]
+  /-- Round 5 V3 (GUI): the canvas drawn tile by tile, 6 numbers each: the source cells (col, row,
+  cols, rows) and the window point of their top-left corner; empty: the whole canvas at the origin. -/
+  tiles : Array Nat := #[]
+  /-- Round 5 V3 (GUI): the cursor at a window point (top-left), replacing `cursor`'s cell. -/
+  cursorPt : Option (Nat × Nat) := none
 deriving Inhabited
 
 namespace Screen

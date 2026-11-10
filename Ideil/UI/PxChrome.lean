@@ -162,11 +162,10 @@ def statusOps (s : State) : Array ChromeOp := Id.run do
   if l.status.isEmpty then return #[]
   let st := s.theme.status
   let (fg, bg) := if st.reverse then (st.bg, st.fg) else (st.fg, st.bg)
+  let _ := bg  -- round 5 V3: the status area is on the shell (VS Code's floating panels)
   let mut out : Array ChromeOp := #[]
-  if !p.slack.isEmpty then out := out.push (.rect p.slack.x p.slack.y p.slack.w p.slack.h s.theme.editor.bg)
-  out := out.push (.rect p.status.x p.status.y p.status.w p.status.h bg)
-  for g in segments s.uiMetrics (statusText s) p.status p.geom.cellW placement do
-    out := out ++ segOps s.uiMetrics g p.status fg placement
+  for g in segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW placement do
+    out := out ++ segOps s.uiMetrics g p.statusItems fg placement
   return out
 
 /-- The cell column of the status item under the point `(x, y)`, `none` when the point is not on
@@ -175,7 +174,7 @@ def statusCol? (s : State) (x y : Nat) : Option Nat := do
   let l := layout s
   let p ← l.px
   if !p.status.contains x y then none
-  hitCol (segments s.uiMetrics (statusText s) p.status p.geom.cellW placement) placement p.geom.cellW p.status.x x
+  hitCol (segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW placement) placement p.geom.cellW p.statusItems.x x
 
 /-- Every pixel chrome op of the frame (V1: the status bar). -/
 def ops (s : State) : Array ChromeOp := statusOps s

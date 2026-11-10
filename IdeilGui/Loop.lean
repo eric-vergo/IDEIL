@@ -7,6 +7,7 @@ import IdeilGui.Keys
 import IdeilGui.WebSync  -- round 5 B8
 import Ideil.UI.PxChrome  -- round 5 V1
 import IdeilGui.Palette  -- round 5 V2
+import Ideil.UI.PxFrame  -- round 5 V3
 
 /-!
 # GUI main loop
@@ -143,14 +144,30 @@ def pxSync (b : Backend) (sh : Shell) : IO Shell := do
   let um ← if sh.st.pxGeom.map (·.dpi) == some dpi && !sh.st.uiMetrics.faces.isEmpty then pure sh.st.uiMetrics else uiMetricsOf b
   return { sh with st := { sh.st with pxGeom := some g, uiMetrics := um }, needFrame := true }
 
+/-- Round 5 V3: a mouse event in window points as the grid cell it stands for in the composed
+layout (`PxFrame.toCell`; a press in a gap between the cards lands outside the grid). Events without
+a point (scripted cells, the terminal) are kept. -/
+def remapMouse (st : State) (m : Ideil.Term.Mouse) : Ideil.Term.Mouse :=
+  match m.pt, st.pxGeom with
+  | some (x, y), some _ =>
+    match PxFrame.toCell st x y (m.kind == .press || m.kind == .wheelUp || m.kind == .wheelDown) with
+    | some (c, r) => { m with col := c, row := r }
+    | none => { m with col := st.cols, row := st.rows }
+  | _, _ => m
+
 /-- One frame's events: a resize when the cell grid changed, keys, mouse, menu-bar commands, close
 button.
 Pointer motion reaches the reducer once per new cell (`Mouse.dedupMotion`, QA5-01). -/
 def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
-  let (cols, rows) ← b.size
+  let sh ← pxSync b sh  -- round 5 V1 (V3: first, the grid follows from it)
+  -- round 5 V3: with pixel chrome the grid is the one the composed layout fits in the window
+  let (cols, rows) ← match sh.st.pxGeom with
+    | some g => pure (PxFrame.fitGrid sh.st g)
+    | none => b.size
   let mut evs : Array Event := #[]
   if cols != sh.st.cols || rows != sh.st.rows then evs := evs.push (.resize cols rows)
   let (ms, lastMotion) := IdeilGui.Mouse.dedupMotion sh.lastMotion (← b.pollMouse)
+  let ms := ms.map (remapMouse sh.st)  -- round 5 V3
   -- F-2 (QA6-206): undo the dead key Alt-` leaves pending (`Keys.undoDeadGrave`)
   let (deadGraveAt, keys) := Keys.undoDeadGrave sh.deadGraveAt (← IO.monoMsNow) (← b.pollInput)
   evs := evs ++ keys ++ ms.map Event.mouse
@@ -164,7 +181,6 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
     if !ps.isEmpty then evs := evs.push (.app (.openPaths ps))
   evs := evs ++ (← b.webViewPoll).flatMap webTabEventsOf  -- round 5 B8: web tabs
   if ← b.shouldClose then evs := evs.push .closeRequest
-  let sh ← pxSync b sh  -- round 5 V1
   return ({ sh with lastMotion, deadGraveAt }, evs)
 
 
@@ -201,15 +217,21 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   if sh.shownPalette != pal then
     b.setPalette pal
     sh := { sh with shownPalette := pal }
-  if let some (c, r) ← b.pointer then
+  let ptr ← match sh.st.pxGeom, ← b.pointerPt with  -- round 5 V3: the cell under the point
+    | some _, some (x, y) => pure ((PxFrame.toCell sh.st x y true).getD (sh.st.cols, sh.st.rows) |> some)
+    | _, _ => b.pointer
+  if let some (c, r) := ptr then
     let shape := shapeAt sh.st c r (← b.pointerPt)  -- round 5 V1
     if shape.code.toNat != sh.pointerShape then
       b.setCursorShape shape
       sh := { sh with pointerShape := shape.code.toNat }
   let scr := render sh.st sh.st.cols sh.st.rows
-  let scr := if sh.st.pxGeom.isSome then { scr with chrome := PxChrome.ops sh.st } else scr  -- round 5 V1
+  -- round 5 V1, V3: the composed frame (tiles, cards, pixel chrome, everything at its points)
+  let scr := if sh.st.pxGeom.isSome then PxFrame.screen sh.st scr else scr
+  if let some g := sh.st.pxGeom then
+    b.setGridExtra (g.winW - min g.winW (sh.st.cols * g.cellW / 100)) (g.winH - min g.winH (sh.st.rows * g.cellH / 100))
   frame b sh.prev scr
-  let webSync ← webSync b sh.st scr sh.webSync  -- round 5 B8: the native web views follow
+  let webSync ← webSync b sh.st scr sh.webSync (if sh.st.pxGeom.isSome then PxFrame.webRect sh.st else fun _ => none)  -- round 5 B8: the native web views follow
   return { sh with prev := some scr, needFrame := false, webSync }
 
 /-- Take the zoom keys out of `evs` (the GUI owns its font): each one reloads the font
