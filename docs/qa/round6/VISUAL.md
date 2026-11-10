@@ -20,6 +20,9 @@ side-by-side images `docs/qa/round6/v5/`.
 Counts (round 5, V6): 74 rows — VIS-060…079 added (18 fixed, 2 notes); no open row. V6's status:
 `docs/status/WP5-V6.md`; images `docs/qa/round6/v6/`.
 
+Counts (round 5, V7): 82 rows — VIS-080…087 added (6 fixed, 2 fixed with a part not done and its reason: VIS-083 the
+infoview's margins, VIS-085 the output's word wrap); no open row. V7's status: `docs/status/WP5-V7.md`; images `docs/qa/round6/v7/`.
+
 Severity: **S1** glaring, **S2** noticeable side by side, **S3** subtle. Status: `fixed (round)`,
 `open`, `accepted` (with the reason).
 
