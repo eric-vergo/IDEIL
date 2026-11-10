@@ -1,5 +1,5 @@
 /-! WP5-O1: the syntactic outline shows while the engine is busy (the `#eval` sleeps); the engine's
-answer then replaces it (Lean's server lists no declarations inside `mutual`). -/
+answer then replaces it, keeping `even`/`odd` that the server omits inside `mutual` (WP5-O1b). -/
 namespace Slow
 
 mutual

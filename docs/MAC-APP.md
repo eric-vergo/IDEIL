@@ -181,7 +181,8 @@ unreadable file).
   (the file's symbols, the current one highlighted; a click jumps, a click on the header folds it;
   WP5-O1: for Lean a syntactic outline shows at once, also on read-only tabs, with the engine off
   and under the external engine, e.g. for a project on another toolchain, and the engine's answer
-  replaces it when it arrives; Ctrl-T lists the same),
+  replaces it when it arrives, keeping the declarations Lean's server omits (inside `mutual`,
+  Mathlib's `lemma`; WP5-O1b); Ctrl-T lists the same),
   indent guides, status items (`⑂ main  ⊗ 2 ⚠ 0` on the left: a click on `⑂` refreshes git, on
   `⊗` opens Problems, on `Ln …` goes to a line; `Spaces: 2  UTF-8  LF  {} lean4` on the right,
   dropped first when the bar is narrow), `⌖ ‖` in the infoview title (pin; pause the goal

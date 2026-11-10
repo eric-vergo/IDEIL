@@ -68,4 +68,5 @@ audit / scratchpad: large, need `$/lean/rpc` or have no LSP equivalent).
 - Lean's server lists no declarations inside `mutual` and not Mathlib's `lemma`; the scanner
   does, so they vanish when the engine answer replaces the syntactic outline (pre-existing engine
   gap, now visible). Merging scanner-only declarations into the engine answer would fix it;
-  left for the overseer to decide (the spec says "replaced").
+  left for the overseer to decide (the spec says "replaced"). **Done in WP5-O1b** (overseer:
+  merge): `docs/status/WP5-O1b.md`, decision 9 of `docs/decisions/WP5-O1-outline.md`.

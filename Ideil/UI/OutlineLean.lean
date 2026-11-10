@@ -432,6 +432,44 @@ def leanSymbols (lines : Array String) : Array UISymbol := Id.run do
     if let some x := en.idx then out := out.modify x fun y => { y with range := (y.range.1, eof) }
   return out
 
+-- WP5-O1b begin
+/-- WP5-O1b: the engine's outline `eng` plus the declarations only the scanner found in `syn`
+(`leanSymbols` of the current text). Lean's server lists nothing inside `mutual … end` and not
+Mathlib's `lemma`, so without this those rows would vanish when the answer arrives.
+
+A scanner declaration counts as listed when an engine declaration has its name line (`selection`
+start line), or its name and start line. With `byLine := false` (the answer is for an older text,
+so lines may have moved) it counts as listed when an engine declaration has its name.
+Added rows go in source order: a merge of two position-sorted lists, the engine's preorder and
+the scanner's. Each gets depth one more than the innermost engine namespace / section that
+contains it (0 outside all). Scanner namespaces and sections are never added: the server lists
+all of them, and adding them would duplicate the `end B` after `namespace A.B` case. -/
+def mergeLean (eng syn : Array UISymbol) (byLine : Bool := true) : Array UISymbol := Id.run do
+  let decls := eng.filter (·.kind == "declaration")
+  let listed (x : UISymbol) : Bool := decls.any fun e =>
+    if byLine then
+      e.selection.1.line == x.selection.1.line || (e.name == x.name && e.range.1.line == x.range.1.line)
+    else e.name == x.name
+  let extra := syn.filter fun x => x.kind == "declaration" && !listed x
+  if extra.isEmpty then return eng
+  let depthOf (x : UISymbol) : Nat := eng.foldl (init := 0) fun d e =>
+    if e.kind != "declaration" && e.range.1 ≤ x.selection.1 && x.selection.1 < e.range.2 then
+      max d (e.depth + 1) else d
+  let mut out : Array UISymbol := Array.mkEmpty (eng.size + extra.size)
+  let mut j := 0
+  for e in eng do
+    while h : j < extra.size do
+      let x := extra[j]
+      if x.range.1 < e.range.1 then
+        out := out.push { x with depth := depthOf x }
+        j := j + 1
+      else break
+    out := out.push e
+  for x in extra.extract j extra.size do
+    out := out.push { x with depth := depthOf x }
+  return out
+-- WP5-O1b end
+
 end Outline
 
 end Ideil.UI

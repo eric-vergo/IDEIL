@@ -51,8 +51,8 @@ instant syntactic outline for Lean in all cases that the engine's answer then re
    for a Lean tab whose shown symbols are empty or syntactic, the scanner runs once per
    `editGen` (above 10000 lines at most every 250 ms), *without* touching `symbolsGot` /
    `symbolsAsk`, so the engine request still goes out. Read-only tabs and `engine: off` get it too
-   (they make no request). A non-empty engine answer replaces it (`RunNav`, `symbolsSyn := false`);
-   an empty answer keeps it. Once the engine has answered, later edits keep the engine's (stale)
+   (they make no request). A non-empty engine answer replaces it (`RunNav`, `symbolsSyn := false`),
+   merged with the scanner's declarations since WP5-O1b (decision 9); an empty answer keeps it. Once the engine has answered, later edits keep the engine's (stale)
    outline until its next answer, as before WP5-O1: going back to the syntactic one and then to
    the engine's again on every edit would flicker. An equivalent answer leaves the rows
    unchanged (names, kinds, depths match; only range ends may differ).
@@ -66,14 +66,37 @@ instant syntactic outline for Lean in all cases that the engine's answer then re
    symbols for the escaped URI, and `lake setup-file` builds an import of the package there. No
    fix needed; `tests/engine/run.sh` and the GUI script now run in such a folder.
 
+9. **Merge (WP5-O1b, 2026-11-09, overseer decision).** Lean's server lists only
+   `Lean.Parser.Command.declaration` commands: nothing inside `mutual … end`, and not Mathlib's
+   `lemma` (its own syntax kind). Checked on Lean 4.35.0 with Mathlib v4.35.0
+   (`textDocument/documentSymbol` of a file importing `Mathlib.Tactic.Lemma` sent to `lake serve`):
+   `theorem` and `def` rows are listed, `lemma` (also with a doc comment and `@[simp]`) and both
+   declarations of a `mutual` block are not. The scanner lists them, so under WP5-O1 they
+   disappeared when the answer arrived. Now a non-empty answer for a Lean tab is merged
+   (`Outline.mergeLean`, called from `RunNav.engineOutline`):
+   - the engine's rows are kept as they are;
+   - a scanner *declaration* is added when no engine declaration has its name line (`selection`
+     start line), or its name and start line. Matching on the name line as well as the overseer's
+     "name and start line" means an engine row whose name is printed differently (an
+     `instance` signature) or whose range starts earlier (`open … in`, doc comment) is never
+     duplicated. Scanner namespaces and sections are never added: the server lists all of them,
+     and the `end B` after `namespace A.B` difference below would duplicate them;
+   - added rows go in source order (one merge pass over the two position-sorted lists), with
+     depth one more than the innermost engine namespace / section row containing them (0 at the
+     top level);
+   - the scanner rows are the shown syntactic outline when it was computed for the current
+     `editGen`, otherwise a fresh scan of the current text (once per answer);
+   - an answer to a request made for an older `editGen` (`symbolsAsk`; lines may have moved) adds
+     only declarations whose *name* the answer lacks, so moved lines cannot duplicate rows;
+   - Ctrl-T lists the merged outline.
+   Effect: the rows the user saw in the syntactic outline stay when the answer arrives (no
+   flicker: `mutual` / `lemma` rows keep their place and depth), and the engine's names, kinds
+   and ranges win where both have a row. Languages other than Lean are unchanged (no engine).
+
 ## Known differences between the syntactic and the engine outline
 
-- Lean's server lists only `Lean.Parser.Command.declaration` commands: nothing inside `mutual …
-  end`, and not Mathlib's `lemma` (its own syntax kind). The scanner lists both, so they
-  disappear when the engine's answer replaces the syntactic outline. Scenario
-  `95_outline_external` and `tests/gui/outline_external_mouse.txt` use exactly this to show the
-  replacement. A merge (keep scanner-only declarations next to the engine's) is an open
-  question for the overseer.
+- Inside `mutual` and for `lemma`: merged since WP5-O1b (decision 9). The rows come from the
+  scanner, so their ranges are the scanner's.
 - `end B` after `namespace A.B` (closing fewer components than opened): the server splits the
   entry, the scanner just shortens it.
 - `open X in` + declaration: the server's range starts at `open`, the scanner's at the keyword.
@@ -104,3 +127,7 @@ Lean's server answers these per snapshot (no whole-file wait), so they would fol
 - New: `LeanTests/O1Outline.lean` (`ideil-gui-test`), `tests/fixtures/oldtc` (pinned to
   4.34.1; `run.sh` and `gui-smoke.sh` skip it when that toolchain is not installed), scenario
   `95_outline_external`, GUI script `tests/gui/outline_external_mouse.txt` in `gui-smoke.sh`.
+- WP5-O1b: `Outline.mergeLean` (`Ideil/UI/OutlineLean.lean`), `RunNav.engineOutline`; checks
+  `O1b *` in `LeanTests/O1Outline.lean` (merge, state, Ctrl-T); scenario `95_outline_external`
+  and `tests/gui/outline_external_mouse.txt` now expect `even`/`odd` to stay after the answer.
+  Status: `docs/status/WP5-O1b.md`.

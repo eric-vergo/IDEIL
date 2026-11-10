@@ -13,7 +13,10 @@ import Ideil.Engine.External
   hierarchical and flat);
 * the state: the syntactic outline at once (also read-only and under the external engine), the
   engine request still made, replaced by a non-empty engine answer, kept on an empty one, no
-  change on an equivalent one, Ctrl-T listing it before the answer, the OUTLINE texts.
+  change on an equivalent one, Ctrl-T listing it before the answer, the OUTLINE texts;
+* WP5-O1b: the merge (`Outline.mergeLean`): declarations only the scanner finds (inside
+  `mutual`, Mathlib's `lemma`) stay when the engine's answer arrives, in source order, at the
+  depth of the enclosing engine namespace / section, without duplicates; in the state and Ctrl-T.
 
 See docs/decisions/WP5-O1-outline.md. -/
 
@@ -32,6 +35,11 @@ def syms (txt : String) : Array UISymbol := Outline.symbols .lean (linesOf txt)
 /-- `name kind depth` per symbol. -/
 def shape (ss : Array UISymbol) : List (String × String × Nat) :=
   ss.toList.map fun x => (x.name, x.kind, x.depth)
+
+/-- WP5-O1b: the symbol `k` lines further down (an engine answer for an older text). -/
+def shiftLines (k : Nat) (x : UISymbol) : UISymbol :=
+  let mv (p : Pos) : Pos := ⟨p.line + k, p.col⟩
+  { x with selection := (mv x.selection.1, mv x.selection.2), range := (mv x.range.1, mv x.range.2) }
 
 /-- 1-based `L:C-L:C`, as `ideil-engine --symbols` prints ranges. -/
 def fmtRange (r : Pos × Pos) : String :=
@@ -93,12 +101,51 @@ def run (check : Check) : IO Unit := do
   check "O1 scanner: mutual blocks list their declarations; their `end` does not close the namespace"
     (shape mu == [("M", "namespace", 0), ("even", "declaration", 1), ("odd", "declaration", 1), ("after", "declaration", 1)] &&
      (mu[0]!).range.2 == ⟨10, 5⟩ && (mu[1]!).range.2 == ⟨4, 18⟩) s!"{shape mu} {mu.map (fmtRange ·.range)}"
+  -- 5b. WP5-O1b: merging the scanner's declarations into the engine's answer
+  -- (the server lists nothing inside `mutual` and not Mathlib's `lemma`; the engine rows below
+  -- are what Lean 4.35's server answers for these texts)
+  let muEng := mu.filter fun x => x.name != "even" && x.name != "odd"
+  let muM := Outline.mergeLean muEng mu
+  check "O1b merge: `mutual` declarations kept, in source order, depth from the enclosing namespace"
+    (shape muM == shape mu && muM[1]! == mu[1]! && muM[2]! == mu[2]!) s!"{shape muM}"
+  let lt := syms "namespace N\nlemma l1 : True := trivial\ntheorem t : True := trivial\nsection\n@[simp] lemma l2 : 1 = 1 := rfl\nend\nend N\nlemma top : True := trivial\n"
+  let ltEng := lt.filter (·.name != "l1") |>.filter (·.name != "l2") |>.filter (·.name != "top")
+  let ltM := Outline.mergeLean ltEng lt
+  check "O1b merge: `lemma`s kept (inside a namespace, an anonymous section, and at the top level)"
+    (shape ltEng == [("N", "namespace", 0), ("t", "declaration", 1), ("<section>", "section", 1)] &&
+     shape ltM == [("N", "namespace", 0), ("l1", "declaration", 1), ("t", "declaration", 1), ("<section>", "section", 1),
+      ("l2", "declaration", 2), ("top", "declaration", 0)]) s!"{shape ltM}"
+  -- depth comes from the engine rows, not the scanner's: an engine namespace one level deeper
+  let deeper := ltEng.map fun x => if x.name == "N" then x else { x with depth := x.depth + 1 }
+  let deeper := #[{ (ltEng[0]!) with name := "Outer", range := (⟨0, 0⟩, ⟨8, 0⟩) }] ++ deeper.map fun x => if x.name == "N" then { x with depth := 1 } else x
+  check "O1b merge: an added row's depth is one more than the innermost engine namespace / section"
+    ((Outline.mergeLean deeper lt).toList.map (fun x => (x.name, x.depth)) ==
+      [("Outer", 0), ("N", 1), ("l1", 2), ("t", 2), ("<section>", 2), ("l2", 3), ("top", 1)])
+    s!"{(Outline.mergeLean deeper lt).toList.map (fun x => (x.name, x.depth))}"
+  -- no duplicates: the same outline, an engine name printed differently on the same line, and a
+  -- range that starts earlier (`open … in`, doc comments) all count as listed
+  check "O1b merge: an engine answer listing everything is kept as is" (Outline.mergeLean lt lt == lt) ""
+  let renamed := mods.map fun x => if x.name.startsWith "instance" then { x with name := "instance : Inhabited Bool" } else x
+  check "O1b merge: a declaration on the same name line is not added twice (instance names)"
+    (Outline.mergeLean renamed mods == renamed) ""
+  -- an answer for an older text: lines moved by one, matched by name only
+  let shifted := lt.map (shiftLines 1)
+  check "O1b merge: an answer for an older text is matched by name (no duplicates when lines moved)"
+    (Outline.mergeLean shifted lt (byLine := false) == shifted &&
+     (Outline.mergeLean (shifted.filter (·.name != "l1")) lt (byLine := false)).size == lt.size) ""
+  check "O1b merge: an empty scanner outline or no extra rows leave the engine's rows unchanged"
+    (Outline.mergeLean ltEng #[] == ltEng &&
+     shape (Outline.mergeLean #[] lt) == [("l1", "declaration", 0), ("t", "declaration", 0), ("l2", "declaration", 0), ("top", "declaration", 0)])
+    s!"{shape (Outline.mergeLean #[] lt)}"
   -- 6. columns are codepoints; `open … in`, `#check` end a declaration; a tactic `open` does not
   let uc := syms "/-- α β γ -/ theorem t₁.α' : (0 : Nat) = 0 := rfl\nopen Nat in\ntheorem u : True := by\n  open Nat in trivial\n#check u\n"
   check "O1 scanner: codepoint columns, dotted unicode names, other commands end a declaration"
     (uc.map (·.name) == #["t₁.α'", "u"] && (uc[0]!).selection == (⟨0, 21⟩, ⟨0, 26⟩) &&
      (uc[0]!).range.2 == ⟨0, 49⟩ && (uc[1]!).range.2 == ⟨3, 21⟩) s!"{repr uc}"
   check "O1 scanner: empty input, no commands" ((syms "").isEmpty && (syms "-- only a comment\n  x + y\n").isEmpty) ""
+  -- WP5-O1b: the server's range of `u` starts at `open Nat in`
+  let earlier := uc.map fun x => if x.name == "u" then { x with range := (⟨1, 0⟩, x.range.2) } else x
+  check "O1b merge: an engine range starting at `open … in` still matches" (Outline.mergeLean earlier uc == earlier) ""
   -- 7. timing: 50k lines (the template of `50k first frame` in LeanTests/Unit.lean)
   let t := (← IO.monoMsNow) % 2
   let tmpl : Array String := #[
@@ -155,12 +202,28 @@ def run (check : Check) : IO Unit := do
      (List.range 40).all fun r => (render s3 140 40).rowText r == (render s2 140 40).rowText r) ""
   let other : Array UISymbol := #[{ name := "fromEngine", kind := "declaration", selection := (⟨2, 4⟩, ⟨2, 7⟩), depth := 0, range := (⟨2, 0⟩, ⟨2, 18⟩) }]
   let (s3b, _) := update (s2.applyEngineUpdate { symbols := some (id, other) }) (.tick 3)
-  check "O1 state: a different engine answer replaces the syntactic outline"
-    (s3b.cur.symbols == other && has s3b "ƒ fromEngine" && !has s3b "ƒ one_eq") ""
+  -- WP5-O1b: the engine's rows win (`fromEngine` on `one`'s line), scanner-only declarations stay
+  let otherM := other.push { (s1.cur.symbols[2]!) with depth := 0 }
+  check "O1b state: a different engine answer: its rows plus the declarations only the scanner found"
+    (s3b.cur.symbols == otherM && !s3b.cur.symbolsSyn && has s3b "ƒ fromEngine" && has s3b "ƒ one_eq")
+    s!"{shape s3b.cur.symbols}"
   -- an edit after the engine answered: the engine's (stale) outline stays until the next answer
   let (s4, _) := update (s3b.modifyDoc fun d => { d with editGen := d.editGen + 1 }) (.tick 4)
   check "O1 state: after an edit the engine's outline stays (no syntactic flicker)"
-    (s4.cur.symbols == other && !s4.cur.symbolsSyn) ""
+    (s4.cur.symbols == otherM && !s4.cur.symbolsSyn) ""
+  -- WP5-O1b: an answer without a declaration the scanner lists (a `lemma`, one inside `mutual`)
+  -- keeps that row at the depth of the engine's namespace: the screen does not change
+  let noLemma := eng.filter (·.name != "one_eq")
+  let (s5, _) := update (s2.applyEngineUpdate { symbols := some (id, noLemma) }) (.tick 3)
+  check "O1b state: a declaration missing from the engine answer stays, nothing flickers"
+    (shape s5.cur.symbols == shape s1.cur.symbols && !s5.cur.symbolsSyn &&
+     (List.range 40).all fun r => (render s5 140 40).rowText r == (render s2 140 40).rowText r) s!"{shape s5.cur.symbols}"
+  -- an answer to a request for an older text (lines moved): matched by name, no duplicate rows
+  let moved := noLemma.map (shiftLines 3)
+  let s2old := s2.modifyDoc fun d => { d with symbolsAsk := some (id, d.editGen + 7, 0) }
+  let (s6, _) := update (s2old.applyEngineUpdate { symbols := some (id, moved) }) (.tick 3)
+  check "O1b state: an answer for an older text adds only names it lacks"
+    ((s6.cur.symbols.map (·.name)).qsort (· < ·) == #["Demo", "one", "one_eq"]) s!"{shape s6.cur.symbols}"
   -- read-only and engine off: the syntactic outline, no request
   let ro := base.modifyDoc fun d => { d with readOnly := true }
   check "O1 state: read-only before the scan says (symbols unavailable)" (has ro "(symbols unavailable)") ""
@@ -183,6 +246,9 @@ def run (check : Check) : IO Unit := do
   let ctId := (ct.navReq?.map (·.id)).getD 0
   let (ct2, _) := update (ct.applyEngineUpdate { symbols := some (ctId, #[]) }) (.tick 2)
   check "O1 state: Ctrl-T keeps it on an empty answer" (labels ct2 == ["Demo", "  one", "  one_eq"]) s!"{labels ct2}"
+  let (ct3, _) := update (ct2.applyEngineUpdate { symbols := some (ctId, noLemma) }) (.tick 3)
+  check "O1b state: Ctrl-T lists the merged outline (a declaration the engine omits stays)"
+    (labels ct3 == ["Demo", "  one", "  one_eq"]) s!"{labels ct3}"
   -- a large file is re-scanned at most every `synThrottleMs`
   let bigTxt := "\n".intercalate ((List.range 12000).map fun i => s!"def d{i} := {i}")
   let bigS : State := { State.ofDoc { doc := { path := "/w/Big.lean" }, buf := Buffer.ofString bigTxt } 140 40 with isGui := true, nowMs := 1000 }

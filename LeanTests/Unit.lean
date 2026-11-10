@@ -1285,8 +1285,10 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
   let (o2, _) := answer o1 { symbols := some (o1.navReqId, #[
     { name := "Foo", kind := "namespace", selection := (⟨0, 0⟩, ⟨0, 3⟩), depth := 0 },
     { name := "bar", kind := "declaration", selection := (⟨1, 4⟩, ⟨1, 5⟩), depth := 1 }]) }
+  -- WP5-O1b: `def a` (line 0) is in the text but not in this made-up answer, so it is merged in
+  -- after the engine's rows (their ranges are empty: no enclosing namespace, depth 0)
   check r "outline lists symbols indented" (match o2.overlay with
-    | some (.quickPick q) => (q.items.map (·.label)) == #["Foo", "  bar"] | _ => false)
+    | some (.quickPick q) => (q.items.map (·.label)) == #["Foo", "  bar", "a"] | _ => false)
   let (o3, _) := feed o2 [.char 'b', .enter]
   check r "outline jumps" (o3.buf.cur == ⟨1, 4⟩ && o3.nav.back.size == 1 && o3.overlay.isNone)
   -- Ctrl-click asks for the definition of what is under the mouse

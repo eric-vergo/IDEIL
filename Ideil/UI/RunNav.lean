@@ -4,6 +4,7 @@ import Ideil.UI.RunInfoview
 import Ideil.UI.CodeActions
 import Ideil.UI.RunDocs
 import Ideil.UI.RunScratch  -- B6  -- B4
+import Ideil.UI.Outline  -- WP5-O1b
 
 /-!
 # Engine-backed navigation (WP2-P7)
@@ -102,6 +103,22 @@ def symbolItems (ss : Array UISymbol) : Array PickItem :=
   ss.map fun x =>
     { label := String.ofList (List.replicate (2 * x.depth) ' ') ++ x.name,
       detail := if x.kind == "declaration" then "" else x.kind, action := .jump x.selection.1 }
+
+-- WP5-O1b begin
+/-- WP5-O1b: what a tab shows for a non-empty engine outline `ss` (answer `id`). For a Lean tab,
+the engine's rows plus the declarations only the syntactic scanner finds (`Outline.mergeLean`:
+inside `mutual`, Mathlib's `lemma`), so nothing the user already saw disappears. The scanner
+rows are the shown syntactic outline when it is for the current text, otherwise a fresh scan.
+An answer to a request for an older text (`symbolsAsk`) is matched by name only. -/
+def engineOutline (d : EditorDoc) (id : Nat) (ss : Array UISymbol) : Array UISymbol :=
+  if d.lang != .lean then ss else
+  let syn := if d.symbolsSyn && (d.symbolsSynAt.map (·.1)) == some d.editGen then d.symbols
+    else Outline.symbols .lean d.buf.lines
+  let current := match d.symbolsAsk with
+    | some (i, g, _) => i != id || g == d.editGen
+    | none => true
+  Outline.mergeLean ss syn (byLine := current)
+-- WP5-O1b end
 
 /-- The open quick pick shows symbols that were not asked for yet: ask. -/
 def kickSymbols (s : State) : State :=
@@ -282,13 +299,14 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
   | .symbols id ss =>
     -- WP3-U8: cache for the outline section and the breadcrumbs
     let s := if latest id || s.cur.symbolsAsk.any (·.1 == id) then
-        s.modifyDoc fun d => if ss.isEmpty then d else { d with symbols := ss, symbolsGot := some d.editGen, symbolsSyn := false } else s  -- none yet (elaborating): asked again; WP5-O1: replaces the syntactic outline
+        s.modifyDoc fun d => if ss.isEmpty then d else { d with symbols := engineOutline d id ss, symbolsGot := some d.editGen, symbolsSyn := false } else s  -- none yet (elaborating): asked again; WP5-O1: replaces the syntactic outline (WP5-O1b: merged with it)
     if !latest id then (s, #[]) else
     match s.overlay with
     | some (.quickPick q) =>
       if q.effMode != .symbols then (s, #[]) else
       -- WP5-O1: an empty answer keeps the syntactic outline the box opened with
-      let items := if ss.isEmpty && !q.symbols.isEmpty then q.symbols else symbolItems ss
+      -- WP5-O1b: a non-empty one lists the merged outline stored just above
+      let items := if ss.isEmpty && !q.symbols.isEmpty then q.symbols else symbolItems (if ss.isEmpty then ss else s.cur.symbols)
       -- F-2 (QA6-222): the same list again keeps the selection (the breadcrumb's preselection)
       let same := q.symbols.map (·.label) == items.map (·.label)
       let q' := { q with symbols := items, symbolsLoading := false }.refresh
