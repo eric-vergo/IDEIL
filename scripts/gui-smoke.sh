@@ -175,8 +175,8 @@ for f in v5_hover v5_completion; do
   [ "${n:-0}" -ge 5 ] || { echo "gui-smoke: FAIL ($f: no popup box drawn, $n per mille near #202122)"; exit 1; }
 done
 for t in v5_tabs_mouse v5_zoom_mouse v5_pages_mouse; do
-  wV5="$(mktemp -d /tmp/ideil-v5-smoke.XXXXXX)"; cp -R tests/fixtures/v3review "$wV5/review"
-  rT="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off" bash scripts/gui-drive.sh "tests/gui/$t.txt" "$wV5/review" "$wV5/review/Review/Basic.lean")" && ! echo "$rT" | grep -q "^shot missing" && res="$res"$'\n'"$rT" && rm -rf "$wV5" || { echo "$rT"; echo "gui-smoke: FAIL (tests/gui/$t.txt)"; exit 1; }
+  # the reference state's folder and file (scripts/v3-shots.sh: a fresh copy of tests/fixtures/v3review)
+  rT="$(V3_SHOTS_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" bash scripts/v3-shots.sh "tests/gui/$t.txt" "$out")" && ! echo "$rT" | grep -q "^shot missing\|no target\|timeout" && res="$res"$'\n'"$rT" || { echo "$rT"; echo "gui-smoke: FAIL (tests/gui/$t.txt)"; exit 1; }
 done
 z0="$(python3 tests/gui/png_probe.py nearpt "$out/v5_zoom_0.png" 1440 240 600 246 840 42 43 44 3)"
 for z in v5_zoom_p3 v5_zoom_m2; do
