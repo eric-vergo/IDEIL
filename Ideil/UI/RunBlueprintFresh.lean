@@ -103,7 +103,7 @@ def bannerText (fr : Freshness) (a : BpAuto) : Option (String × String) :=
     match a.failedExit? with
     | some c => some ("failed", s!"Blueprint rebuild failed (exit {c}): this is the last good build")
     | none => some ("stale", s!"Blueprint out of date ({staleLabel cs a.allStale 3}): rebuilding soon")
-  | .building => some ("building", s!"⟳ Rebuilding the blueprint ({if a.stale.isEmpty && !a.allStale then "changes" else staleLabel a.stale a.allStale 3}): this page reloads when it is done")
+  | .building => some ("building", s!"⟳ Rebuilding the blueprint ({if a.stale.isEmpty && !a.allStale then "changes" else staleLabel a.stale a.allStale 3}): changed pages reload when it is done")
   | _ => none
 
 end RunBlueprintFresh
