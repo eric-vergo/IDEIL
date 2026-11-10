@@ -44,7 +44,7 @@ for f in $flows; do
       w="$(bpproj)"; sleep 1
       printf 'import A\ndef chapter := 9\n' > "$w/proj/blueprint/Chapter.lean"; echo 5 > "$w/proj/.sleep"
       echo Chapter-One/index.html > "$w/proj/.change"; echo index.html > "$w/proj/.change2"
-      run t1b_fresh_flow "$w/proj" "$(bpenv "$w") IDEIL_FAKE_LAKE_LOG=$w/lake.log IDEIL_BLUEPRINT_TRACE=$w/trace.txt" tests/fixtures/blueprint/A.lean && rm -rf "$w"
+      run t1b_fresh_flow "$w/proj" "$(bpenv "$w") IDEIL_FAKE_LAKE_LOG=$w/lake.log IDEIL_BLUEPRINT_TRACE=$w/trace.txt T1B_LOG=$w/proj/gui.log" tests/fixtures/blueprint/A.lean && rm -rf "$w"
       pkill -f "ideil-b1-$(basename "$w")" 2>/dev/null ;;
     infoview)  # the PLAN-3 infoview checklist (embedded engine, ok.lean)
       w="$(mktemp -d /tmp/ideil-t1b-info.XXXXXX)"; run t1b_infoview "$w" "IDEIL_ENGINE=embedded" tests/fixtures/ok.lean && rm -rf "$w" ;;

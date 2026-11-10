@@ -29,12 +29,18 @@ expect 10000 filecount $IDEIL_BLUEPRINT_TRACE check fresh != 0
 expect freshness = fresh
 wait 1500
 expect filecount $IDEIL_FAKE_LAKE_LOG exe vbp build = 1
-# 4. Rebuild (force) while fresh: a build; it changes another page, so this one keeps its state (no reload)
+# 4. Rebuild (force) while fresh: a build; it changes the home page; the tab shows the chapter (Open went home),
+# so it keeps its state (no reload)
+web 1 clicktext Chapter One
+expect page 1 title = Chapter One
 web 1 eval (window.__t1b = 'kept', 1)
 menu Blueprint Rebuild (force)
 expect 10000 filecount $IDEIL_FAKE_LAKE_LOG exe vbp build = 2
 expect 10000 freshness ~ building
 expect 20000 freshness = fresh
+# only the changed page's tab reloads: one keep-reload in the trace (the first build's), none for this one
+wait 1500
+expect filecount $T1B_LOG keep-reload = 1
 expect page 1 js window.__t1b = kept
 expect page 1 count #ideil-bp-banner = 0
 # 5. rebuild on save: a save of a blueprint file schedules a check 2 s later; the source says FAIL, so the

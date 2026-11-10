@@ -10,7 +10,9 @@ A mask is `x,y,w,h` in window points (the shots are Retina: 2 pixels per point) 
 `@prefix*` of a named target whose rectangle the run printed (`--targets FILE`: the `probe
 targetrects` line of the run's log, `name x y w h; …`); `cursor` masks the text cursor (`--cursor x,y`).
 Masked pixels are ignored. Two pixels match when every channel is within ±8 (PLAN-5: per-channel ±8);
-the shot passes when at most 0.5 % of the unmasked pixels differ and the sizes are equal. On failure the
+the shot passes when at most 0.5 % of the unmasked pixels differ, in the whole image and in every 64 × 64
+point tile (so a change confined to one small region, e.g. the tab labels' size, is not diluted by the rest of
+the window; a tile needs 20 differing pixels to fail), and the sizes are equal. On failure the
 diff PNG shows the actual shot darkened with the differing pixels in magenta and the masks in blue.
 Prints `golden <name>: <differing> / <compared> px (<per mille>‰) PASS|FAIL`; exit 1 on FAIL.
 Pure Python (zlib), as png_probe.py.
@@ -26,6 +28,8 @@ from png_probe import read_png  # noqa: E402
 
 TOL = 8
 MAX_FRAC = 0.005
+TILE = 64
+TILE_MIN = 20
 
 
 def write_png(path, w, h, rows):
@@ -118,6 +122,7 @@ def main(argv):
             for xx in range(max(0, x * k), min(gw, (x + w) * k)):
                 row[xx] = 1
     bad = compared = 0
+    tiles = {}
     out = []
     for y in range(gh):
         gr, ar, mr = g[y], a[y], masked[y]
@@ -128,17 +133,24 @@ def main(argv):
                 orow[3 * x:3 * x + 3] = bytes((q[0] // 4, q[1] // 4, min(255, q[2] // 4 + 120)))
                 continue
             compared += 1
+            t = tiles.setdefault((x // TILE, y // TILE), [0, 0])
+            t[0] += 1
             if abs(p[0] - q[0]) > TOL or abs(p[1] - q[1]) > TOL or abs(p[2] - q[2]) > TOL:
                 bad += 1
+                t[1] += 1
                 orow[3 * x:3 * x + 3] = b"\xff\x00\xff"
             else:
                 orow[3 * x:3 * x + 3] = bytes((q[0] // 3, q[1] // 3, q[2] // 3))
         out.append(orow)
     frac = bad / max(compared, 1)
-    ok = frac <= MAX_FRAC
+    worst = max(tiles.items(), key=lambda kv: kv[1][1] / max(kv[1][0], 1), default=((0, 0), [1, 0]))
+    (tx, ty), (tc, tb) = worst
+    tile_frac = tb / max(tc, 1)
+    ok = frac <= MAX_FRAC and not (tile_frac > MAX_FRAC and tb >= TILE_MIN)
     if not ok:
         write_png(diff, gw, gh, out)
-    print(f"golden {name}: {bad} / {compared} px ({frac * 1000:.1f}‰) {'PASS' if ok else 'FAIL (diff ' + diff + ')'}")
+    print(f"golden {name}: {bad} / {compared} px ({frac * 1000:.1f}‰; worst tile at {tx * TILE},{ty * TILE} pt: "
+          f"{tb} / {tc}, {tile_frac * 1000:.1f}‰) {'PASS' if ok else 'FAIL (diff ' + diff + ')'}")
     return 0 if ok else 1
 
 
