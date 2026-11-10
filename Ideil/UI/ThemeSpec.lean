@@ -348,6 +348,7 @@ private def trim (s : String) : String := s.trimAscii.toString
 /-- Parse the file's lines over `base` (complete): unknown keys and malformed values are
 ignored, missing slots keep `base`'s style. -/
 def ofLines (ls : Array String) (base : ThemeSpec := darkPlus) : ThemeSpec :=
+  let ls := ls.modify 0 fun l => if l.startsWith "\uFEFF" then (l.drop 1).toString else l  -- round 5 B7 (T5-01): a UTF-8 BOM
   ls.foldl (init := base.complete) fun sp l =>
     let l := trim l
     if l.isEmpty || l.startsWith "#" then sp else
@@ -367,6 +368,7 @@ def ofLines (ls : Array String) (base : ThemeSpec := darkPlus) : ThemeSpec :=
 no `=`, an unknown key, a bad `radius`, a style with an unknown word or a bad colour (that slot
 keeps `base`'s style). -/
 def ofLinesReport (ls : Array String) (base : ThemeSpec := darkPlus) : ThemeSpec × Array Nat :=
+  let ls := ls.modify 0 fun l => if l.startsWith "\uFEFF" then (l.drop 1).toString else l  -- round 5 B7 (T5-01): a UTF-8 BOM
   ls.zipIdx.foldl (init := (base.complete, #[])) fun (sp, bad) (l, i) =>
     let l := trim l
     if l.isEmpty || l.startsWith "#" then (sp, bad) else
