@@ -6,6 +6,7 @@
 # Usage: bash scripts/v3-shots.sh [script] [out-dir]
 #   script: default tests/gui/v3_reference_mouse.txt; out-dir: default /tmp/ideil-v3-shots
 #   V3_SHOTS_ENV: extra "K=V ..." settings (e.g. IDEIL_WEB_TEST_URL=file://...).
+#   V3_SHOTS_EMPTY=1: no folder and no file (the empty window: the Welcome tab).
 # Take the GUI lock first (docs/PLAN-5.md): until mkdir /tmp/ideil-gui.lock ...; rmdir after.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -19,11 +20,13 @@ lake build ideil-gui >/dev/null || { echo "v3-shots: FAIL (build)"; exit 1; }
 work="$(mktemp -d /tmp/ideil-v3-review.XXXXXX)"
 cp -R tests/fixtures/v3review "$work/review"
 cfg="$work/ui.conf"
+args=("$work/review" "$work/review/Review/Basic.lean")
+[ "${V3_SHOTS_EMPTY:-0}" = 1 ] && args=()
 # shellcheck disable=SC2086
-env IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG="$cfg" IDEIL_THEME=off IDEIL_GIT=off IDEIL_CHROME=on \
+(cd "$work" && env IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG="$cfg" IDEIL_THEME=off IDEIL_GIT=off IDEIL_CHROME=on \
   IDEIL_ENGINE=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off IDEIL_GUI_STDERR=1 \
   IDEIL_GUI_SCRIPT="$script" IDEIL_GUI_SHOT_DIR="$out" ${V3_SHOTS_ENV:-} \
-  "$root/.lake/build/bin/ideil-gui" "$work/review" "$work/review/Review/Basic.lean" >"$work/gui.log" 2>&1 &
+  "$root/.lake/build/bin/ideil-gui" ${args[@]+"${args[@]}"} >"$work/gui.log" 2>&1) &
 pid=$!
 ( sleep "${V3_SHOTS_TIMEOUT:-120}"; kill "$pid" 2>/dev/null && echo "v3-shots: timeout, killed" ) &
 dog=$!

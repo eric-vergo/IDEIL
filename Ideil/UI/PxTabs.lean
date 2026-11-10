@@ -95,6 +95,16 @@ def hovered (s : State) (r : PxRect) : Bool := s.hoverPt.any fun (x, y) => r.con
 def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
 def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
 
+/-- A rectangle filled with its top corners rounded where it meets the card's (`left`, `right`):
+the card's radius less its border (the strips sit in the card's top corners). -/
+def topRounded (r : PxRect) (c : Color) (left right : Bool) : Array ChromeOp :=
+  if !left && !right then #[.rect r.x r.y r.w r.h c] else
+  let rad := VsM.radius - 1
+  let half := r.h / 2
+  #[.rect r.x r.y r.w r.h c rad, .rect r.x (r.y + half) r.w (r.h - half) c] ++
+    (if left then #[] else #[.rect r.x r.y rad half c]) ++
+    (if right then #[] else #[.rect (r.x + r.w - min (r.x + r.w) rad) r.y rad half c])
+
 /-- The ops of one strip. -/
 def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
   let th := s.theme
@@ -106,7 +116,10 @@ def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
   let edBg := th.editor.bg
   let fgA := fgOf s .tabActive th.editor.fg
   let fgI := fgOf s .tabInactiveFg th.dim.fg
-  let mut out : Array ChromeOp := #[.rect r.x r.y r.w r.h barBg, .rect r.x (r.y + r.h - 1) r.w 1 line]
+  let card := ((layout s).px.map (·.editor)).getD {}
+  let atLeft := r.x ≤ card.x + 1
+  let atRight := r.x + r.w + 2 ≥ card.x + card.w
+  let mut out : Array ChromeOp := topRounded r barBg atLeft atRight ++ #[.rect r.x (r.y + r.h - 1) r.w 1 line]
   let lb := m.lineBox font
   let ty := r.y + (r.h - min r.h lb) / 2
   let iy := r.y + (r.h - min r.h 16) / 2
@@ -115,7 +128,8 @@ def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
     let t := st.tabs[k]!
     let hov := hovered s ⟨t.x, r.y, t.w, r.h⟩
     if t.active then
-      out := out ++ #[.rect t.x r.y t.w r.h edBg, .rect t.x r.y 1 r.h line, .rect (t.x + t.w - 1) r.y 1 r.h line]
+      out := out ++ topRounded ⟨t.x, r.y, t.w, r.h⟩ edBg (atLeft && t.x ≤ r.x) false ++
+        #[.rect t.x r.y 1 r.h line, .rect (t.x + t.w - 1) r.y 1 r.h line]
     else
       if hov then out := out.push (.rect t.x r.y t.w (r.h - 1) (bgOf s .tabHover edBg))
       -- a divider between two inactive tabs
@@ -136,9 +150,11 @@ def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
     out := out.push (.text lx ty (m.ellipsize font 400 t.label room) font fg)
     -- the actions slot: × on the active / hovered tab, ● on a dirty one (× while hovered)
     let cb := closeBox t r
-    let overClose := hovered s cb
+    let overClose := hovered s cb && s.prefs.chrome.tabClose
     if overClose then out := out.push (.rect cb.x cb.y cb.w cb.h (bgOf s .toolbarHoverBg barBg) VsM.radiusSmall)
-    let icon? := if t.dirty && !hov then some cpDirty else if t.active || hov then some cpClose else none
+    -- `chrome.tabClose` off: no close button (the dirty dot stays)
+    let closeOn := s.prefs.chrome.tabClose
+    let icon? := if t.dirty && !(hov && closeOn) then some cpDirty else if closeOn && (t.active || hov) then some cpClose else none
     if let some c := icon? then
       if m.icons then out := out.push (.icon c (cb.x + 2) (cb.y + 2) 16 (if t.active then fgA else fgI))
   -- `‹ ›`: the strip scrolled (the cell strip's markers)

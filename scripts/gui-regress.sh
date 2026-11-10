@@ -46,37 +46,43 @@ run qa6_214_nhds.txt wide.lean
 # final fix round (QA7-403): the modifier letters from Courier New (shot for the eye)
 run qa7_403_modifiers.txt wide.lean
 
-# U11: at 100x30 the goal rows are cells 61-99 x 4-12 of the infoview (WP3-U9: one row below the
-# command bar); a click on the Tactic state row (64, 2) collapses them: text there before, none after
+# U11: at 100x30 cells the goal rows are cells 61-99 x 4-12 of the infoview (WP3-U9: one row below the
+# command bar); a click on the Tactic state row (64, 2) collapses them: text there before, none after.
+# Round 5 V3: the composed layout puts the infoview's body (cells 60-99 from row 2) in its tile at
+# x 486, y 65 (points; the side bar 28 cells, the editor card from 252): the probe is the points
+# 490-770 x 101-281 (rows 4-13)
 RUN_ENV="IDEIL_INFOVIEW_AUTO=off" run infoview_click.txt ok.lean
 if [ -f "$out/infoview_click_open.png" ] && [ -f "$out/infoview_click_collapsed.png" ]; then
-  before="$(python3 tests/gui/png_probe.py ink "$out/infoview_click_open.png" 100 30 61 4 100 13)"
-  after="$(python3 tests/gui/png_probe.py ink "$out/infoview_click_collapsed.png" 100 30 61 4 100 13)"
+  before="$(python3 tests/gui/png_probe.py inkpt "$out/infoview_click_open.png" 0 490 101 770 281)"
+  after="$(python3 tests/gui/png_probe.py inkpt "$out/infoview_click_collapsed.png" 0 490 101 770 281)"
   echo "infoview_click: goal-row ink $before before the click, $after after"
   if [ "$before" -lt 1000 ] || [ "$after" -gt 50 ]; then echo "FAIL infoview_click: the click did not collapse Tactic state"; fail=1; fi
 fi
 
-# Round 5 V2: Dark 2026, the GUI default, at 120x34 with the chrome on (tests/gui/v2_dark2026_mouse.txt
-# on theme_sample.lean): per mille of the pixels near a role's colour in a cell rect (`near`). The
-# editor background #121314 and the sidebar #191A1B fill their empty areas, the status band is
-# #191A1B, line 6's `def` has keyword #FF7B72 ink and no Dark+ #569CD6, the palette's rows are
-# #202122 with the selected row #297AA0, the panel's top edge (panelTitle.activeBorder) #3994BC
+# Round 5 V2: Dark 2026, the GUI default (tests/gui/v2_dark2026_mouse.txt on theme_sample.lean, chrome
+# on): per mille of the pixels near a role's colour (`nearpt`). Round 5 V3: the window is 1200 x 800
+# points and the rectangles are points of the composed layout: the editor background #121314 right
+# of the text, the side bar card #191A1B under the tree, the status area (the shell #191A1B), line 6's
+# `def` (text x 291, row 6 at y 177: keyword #FF7B72 ink, no Dark+ #569CD6), the palette's rows
+# #202122 under its selected first row #297AA0 (the widget at x 300-900, its rows from y 68), the
+# Problems tab's pill #2C2D2E (`list.inactiveSelectionBackground`) in the panel header (V3 dropped
+# V2's `panel-edge`: VS Code 1.145.2's panel has no accent edge)
 RUN_ENV="IDEIL_CHROME=on" run v2_dark2026_mouse.txt theme_sample.lean
 if [ -f "$out/v2_editor.png" ] && [ -f "$out/v2_palette.png" ]; then
-  v2near() { python3 tests/gui/png_probe.py near "$@"; }
+  v2near() { python3 tests/gui/png_probe.py nearpt "$@"; }
   v2fail=0
   v2check() {  # v2check <name> <value> <op> <limit>
     echo "v2_dark2026: $1 = $2 (want $3 $4)"
     if ! [ "$2" "-$3" "$4" ]; then v2fail=1; fi
   }
-  v2check editor-bg "$(v2near "$out/v2_editor.png" 120 34 60 20 118 30 18 19 20 2)" ge 900
-  v2check sidebar-bg "$(v2near "$out/v2_editor.png" 120 34 2 5 25 20 25 26 27 2)" ge 900
-  v2check status-band "$(v2near "$out/v2_editor.png" 120 34 0 33 120 34 25 26 27 2)" ge 700
-  v2check keyword-ink "$(v2near "$out/v2_editor.png" 120 34 34 7 37 8 255 123 114 24)" ge 30
-  v2check darkplus-keyword "$(v2near "$out/v2_editor.png" 120 34 34 7 37 8 86 156 214 24)" le 5
-  v2check palette-bg "$(v2near "$out/v2_palette.png" 120 34 31 3 89 12 32 33 34 2)" ge 800
-  v2check palette-sel "$(v2near "$out/v2_palette.png" 120 34 31 1 89 2 41 122 160 2)" ge 700
-  v2check panel-edge "$(v2near "$out/v2_palette.png" 120 34 30 22 119 23 57 148 188 30)" ge 30
+  v2check editor-bg "$(v2near "$out/v2_editor.png" 1200 800 420 1150 700 18 19 20 2)" ge 900
+  v2check sidebar-bg "$(v2near "$out/v2_editor.png" 1200 60 560 230 620 25 26 27 2)" ge 900
+  v2check status-band "$(v2near "$out/v2_editor.png" 1200 0 774 1200 800 25 26 27 2)" ge 700
+  v2check keyword-ink "$(v2near "$out/v2_editor.png" 1200 290 177 314 195 255 123 114 24)" ge 30
+  v2check darkplus-keyword "$(v2near "$out/v2_editor.png" 1200 290 177 314 195 86 156 214 24)" le 5
+  v2check palette-bg "$(v2near "$out/v2_palette.png" 1200 320 96 880 300 32 33 34 2)" ge 800
+  v2check palette-sel "$(v2near "$out/v2_palette.png" 1200 320 70 880 88 41 122 160 2)" ge 700
+  v2check panel-pill "$(v2near "$out/v2_panel.png" 1200 250 380 800 790 44 45 46 2)" ge 3
   if [ $v2fail -ne 0 ]; then echo "FAIL v2_dark2026: a Dark 2026 role has the wrong colour"; fail=1; fi
 fi
 

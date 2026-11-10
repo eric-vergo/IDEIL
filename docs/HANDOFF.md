@@ -156,3 +156,12 @@ both are gone after a reboot (recipes in PLAN-5 "Test projects").
   **Blueprint ▸ Ready to Prove** opens the fork's "Ready to Prove" page in the web tab (a message when
   the site has none); Reveal's manifest fallback is `Project/BlueprintManifest.lean`. Status
   `docs/status/WP5-B7.md`, decision `docs/decisions/WP5-B7-removal.md`.
+
+## Round 5 V3 (the GUI chrome rebuilt on the pixel layer)
+
+The GUI window is composed of VS Code 1.145.2's floating cards; the reducer still runs on a uniform
+cell grid, drawn tile by tile (`Ideil.UI.Layout.compose`, `Ideil/UI/PxFrame.lean`); every chrome
+element is a `Ideil/UI/Px*.lean` module (ops, the point → cell mapping, named targets). Start at
+`docs/decisions/WP5-V3-chrome.md` and `docs/status/WP5-V3.md`. Tests address chrome by name
+(`mouse press @tab:ok.lean`, `scripts/mac-drive.sh clicktarget <name>`); the reference state for
+shots is `scripts/v3-shots.sh`.

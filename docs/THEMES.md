@@ -619,3 +619,17 @@ the colour-registry default; an arrow the blended value the preset uses:
 | `terminal.brightMagenta` | `ansiBrightMagenta` (V2) |
 | `terminal.brightCyan` | `ansiBrightCyan` (V2) |
 | `terminal.brightWhite` | `ansiBrightWhite` (V2) |
+
+## Where the pixel chrome takes its colours (round 5 V3)
+
+`docs/decisions/WP5-V3-chrome.md` draws VS Code's chrome from the V2 slots: the window (shell) is
+`chrome.titleBar`'s background, the cards `chrome.activityBar`, `chrome.sidebar`, `editor.text` and
+`panel.body`, their borders `chrome.activityBorder`, `chrome.editorGroupBorder`, `panel.border`; the tab
+strip `chrome.widget` (VS Code's `editorGroupHeader.connectedTabsBackground`, which has no slot: in
+Dark 2026 it is `#202122`, the same as `editorWidget.background`), the tabs `chrome.tabActive`,
+`chrome.tabInactiveFg`, `chrome.tabHover`, `chrome.tabBorder`; lists `chrome.listActiveSel`,
+`chrome.listInactiveSel`, `chrome.listHover`, `chrome.listFocusOutline`, `chrome.listHighlight`; the
+scrollbar sliders `chrome.slider*` (drawn at VS Code's alpha 133 over the text); menus `chrome.menu*`;
+the quick pick `chrome.popup`, `chrome.popupSel`, `chrome.input`, `chrome.focusBorder`; toasts
+`chrome.notification*`; buttons `chrome.button*`; the status items `chrome.status`,
+`chrome.statusHoverBg`. A theme that leaves a slot `default` falls back to the round-4 role.

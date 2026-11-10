@@ -122,6 +122,9 @@ no pixel chrome yet, V1's band rule). -/
 initialize gridExtra : IO.Ref (Option (Nat × Nat)) ← IO.mkRef none
 /-- Round 5 V3: the targets file's last lines (written when they change). -/
 initialize targetsRef : IO.Ref (Array String) ← IO.mkRef #[]
+/-- Round 5 V3: a scripted `resize <cols> <rows>` before the first composed frame (the extras are
+not known yet): applied when they are. -/
+initialize pendingResize : IO.Ref (Option (Nat × Nat)) ← IO.mkRef none
 
 /-- Round 5 V3: `$TMPDIR/ideil-gui-targets-<pid>.txt` (`scripts/mac-drive.sh target`). -/
 def targetsPath : IO String := do
@@ -195,6 +198,17 @@ def cellFor (pt : Nat) (m : UInt32 × UInt32) : IO (Nat × Nat) := do
 /-- Round 5 V1: `rows` (the reducer's, with the status row) as the window's cell rows. -/
 def gridRowsOf (rows : Nat) : IO Nat := do
   return if (← bandPt.get) > 0 then rows - min rows 1 else rows
+
+/-- QA-0: resize the window to `cols × rows` cells at the current cell size. -/
+def resizeCells (cols rows : Nat) : IO Unit := do
+  let (cw, ch) ← cellSize.get
+  match ← gridExtra.get with
+  | some (ew, eh) =>  -- round 5 V3: the composed layout's window for that grid
+    let k := max 1 (← rlDpiScale).toNat
+    rlSetWindow (cols * cw * 100 / k + ew).toUInt32 (rows * ch * 100 / k + eh).toUInt32
+  | none =>
+    if (← bandPt.get) > 0 then pendingResize.set (some (cols, rows))  -- pixel chrome: wait for the extras
+    else rlSetCell cw.toUInt32 ch.toUInt32 cols.toUInt32 (← gridRowsOf rows).toUInt32 (← bandPt.get).toUInt32
 
 /-- The raylib backend. `font` is a `.ttf`/`.ttc` path; empty means Menlo (round 5 V1), then the
 built-in fallback list. `chrome`: pixel chrome (round 5 V1; `IDEIL_PX_CHROME=off` turns it off). -/
@@ -324,7 +338,9 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     let p ← paletteRef.get
     return (rgba p c (if fg then defaultFg p else defaultBg p) &&& 0xFFFFFF00) ||| (min a 255).toUInt32
   chromeTilesMark := rlPxOp 7 0 0 0 0 0 0 0 0  -- round 5 V3
-  setGridExtra w h := gridExtra.set (some (w, h))
+  setGridExtra w h := do
+    gridExtra.set (some (w, h))
+    if let some (c, r) ← pendingResize.modifyGet (·, none) then resizeCells c r
   setTargets ls := do
     if ls == (← targetsRef.get) then return
     targetsRef.set ls
@@ -346,15 +362,6 @@ def geometryLine : IO String := do
   let bandPx := band * (← rlDpiScale).toNat / 100
   let rows := if band > 0 then (h.toNat - min h.toNat bandPx) / max ch 1 + 1 else h.toNat / max ch 1
   return s!"{cw} {ch} {w.toNat / max cw 1} {rows} {(← rlDpiScale).toNat} {w} {h} {band}"
-
-/-- QA-0: resize the window to `cols × rows` cells at the current cell size. -/
-def resizeCells (cols rows : Nat) : IO Unit := do
-  let (cw, ch) ← cellSize.get
-  match ← gridExtra.get with
-  | some (ew, eh) =>  -- round 5 V3: the composed layout's window for that grid
-    let k := max 1 (← rlDpiScale).toNat
-    rlSetWindow (cols * cw * 100 / k + ew).toUInt32 (rows * ch * 100 / k + eh).toUInt32
-  | none => rlSetCell cw.toUInt32 ch.toUInt32 cols.toUInt32 (← gridRowsOf rows).toUInt32 (← bandPt.get).toUInt32
 
 /-- QA-0: the `IdeilGui.Script` driver of the real window: full-window PNGs (or the canvas with
 `IDEIL_GUI_SHOT_CANVAS=1`; a relative path is taken in `IDEIL_GUI_SHOT_DIR` when set), `resize` in cells, and the geometry file
