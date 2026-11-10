@@ -64,6 +64,16 @@ def geo? (s : State) : Option Geo := do
 character in order, case-insensitive): what the list highlights. -/
 def matchIdx (query cand : String) : Array Nat := Id.run do
   let q := query.toList.map Char.toLower
+  -- round 5 V4: a contiguous occurrence first (VS Code's `matchesContiguousSubString`: `theme` in
+  -- `Light Theme` is the word, not `t…heme`), one at a word start preferred
+  let c := cand.toList.map Char.toLower
+  let n := q.length
+  if n > 0 && n ≤ c.length then
+    let starts := (List.range (c.length + 1 - n)).filter fun i => (c.drop i).take n == q
+    let wordStart (i : Nat) : Bool := i == 0 || !(c.getD (i - 1) ' ').isAlphanum
+    match starts.find? wordStart |>.orElse fun _ => starts.head? with
+    | some i => return (List.range n).toArray.map (· + i)
+    | none => pure ()
   let mut out := #[]
   let mut rest := q
   let mut i := 0

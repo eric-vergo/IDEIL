@@ -267,7 +267,7 @@ the colour-registry default; an arrow the blended value the preset uses:
 | `chrome.activityBorder` (V2) | `activityBar.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
 | `chrome.badge` (V2) | `activityBarBadge.foreground` / `activityBarBadge.background` | `#FFFFFF` | `#307E9F` | — | 2026-dark / 2026-dark |
 | `chrome.tabBorder` (V2) | `tab.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
-| `chrome.tabBarBorder` (V2) | `editorGroupHeader.tabsBorder` / — | `#2A2B2C` | — | — | 2026-dark / — |
+| `chrome.tabBarBorder` (V2) | `editorGroupHeader.tabsBorder` / `editorGroupHeader.connectedTabsBackground` | `#2A2B2C` | `#202122` | — | 2026-dark / 2026-dark |
 | `chrome.tabHover` (V2) | `tab.hoverForeground` / `tab.hoverBackground` | `#BFBFBF` | `#121314` | — | 2026-dark / 2026-dark |
 | `chrome.tabInactiveFg` (V2) | `tab.inactiveForeground` / — | `#8C8C8C` | — | — | 2026-dark / — |
 | `chrome.tabUnfocusedFg` (V2) | `tab.unfocusedActiveForeground` / — | `#8C8C8C` | — | — | 2026-dark / — |

@@ -162,8 +162,9 @@ def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
   let r := st.rect
   let m := s.uiMetrics
   let line := fgOf s .tabBorder th.borderLine
-  -- `editorGroupHeader.connectedTabsBackground` (#202122 in Dark 2026: `editorWidget.background`)
-  let barBg := bgOf s .widget th.tabInactiveBg
+  -- `editorGroupHeader.connectedTabsBackground` (round 5 V4: the `tabBarBorder` slot's background;
+  -- #202122 in Dark 2026, #EAEAEA in Light 2026)
+  let barBg := bgOf s .tabBarBorder (bgOf s .widget th.tabInactiveBg)
   let edBg := th.editor.bg
   -- round 5 V4: modern UI's active tab label is `modernTab.activeForeground` = `list.inactiveSelectionForeground`
   -- (#EDEDED), in the unfocused group too (`--modern-ui-editor-tab-unfocused-active-foreground`)
