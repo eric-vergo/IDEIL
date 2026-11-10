@@ -578,7 +578,7 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
     tiles := tiles.push { src := ⟨inf.x, inf.y, inf.w, 1⟩, x := x inf.x, y := tabTop + mid VsM.tabH, name := "infoview.title" }
     if inf.h > 1 then tiles := tiles.push { src := ⟨inf.x, inf.y + 1, inf.w, inf.h - 1⟩, x := x inf.x, y := tabTop + VsM.tabH, name := "infoview" }
   -- the chrome rows still drawn in cells, centred in their bands
-  for (r, n) in [(l.tabBar, "tabs"), (l.tabBar2, "tabs2"), (l.breadcrumbs, "breadcrumbs"), (l.breadcrumbs2, "breadcrumbs2")] do
+  for (r, n) in [(l.breadcrumbs, "breadcrumbs"), (l.breadcrumbs2, "breadcrumbs2")] do  -- the tab strips: `PxTabs`
     if !r.isEmpty then
       let (by0, bh) := p0.rowBand r.y
       tiles := tiles.push { src := r, x := x r.x, y := by0 + mid bh, name := n }

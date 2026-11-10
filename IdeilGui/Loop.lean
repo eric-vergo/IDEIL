@@ -156,6 +156,15 @@ def remapMouse (st : State) (m : Ideil.Term.Mouse) : Ideil.Term.Mouse :=
     | none => { m with col := st.cols, row := st.rows }
   | _, _ => m
 
+/-- Round 5 V3: a left press on a pixel action as its event: the group actions of the tab strips
+(`PxTabs.actionAt?`: split / join, or the active tab's menu as a right press on its cell). -/
+def pixelAction (st : State) (m : Ideil.Term.Mouse) : Option Event := do
+  if m.kind != .press || m.button != .left then none
+  let (x, y) ← m.pt
+  match ← PxTabs.actionAt? st x y with
+  | .inl c => return .app (.command c)
+  | .inr (c, r) => return .mouse { m with button := .right, col := c, row := r }
+
 /-- Round 5 V3: scripted mouse events at a named target (`Mouse.target`, `PxTargets`) get the
 target's centre as their point and the cell it stands for; the names not found are returned (their
 events dropped). Motion to a target also moves `hoverPt`. -/
@@ -165,7 +174,9 @@ def resolveTargets (st : State) (evs : Array Event) : Array Event × Array Strin
     | .mouse m =>
       if m.target.isEmpty then (out.push e, bad) else
       match PxTargets.find? st m.target with
-      | some r => (out.push (.mouse (remapMouse st { m with pt := some r.centre })), bad)
+      | some r =>
+        let m := remapMouse st { m with pt := some r.centre }
+        (out.push ((pixelAction st m).getD (.mouse m)), bad)
       | none => (out, bad.push m.target)
     | _ => (out.push e, bad)
 
@@ -182,6 +193,9 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   if cols != sh.st.cols || rows != sh.st.rows then evs := evs.push (.resize cols rows)
   let (ms, lastMotion) := IdeilGui.Mouse.dedupMotion sh.lastMotion (← b.pollMouse)
   let ms := ms.map (remapMouse sh.st)  -- round 5 V3
+  -- round 5 V3: a press on a pixel action (the tab strips' split / more) is its command
+  let (actEvs, ms) := ms.foldl (init := (#[], #[])) fun (a, k) m =>
+    match pixelAction sh.st m with | some e => (a.push e, k) | none => (a, k.push m)
   -- F-2 (QA6-206): undo the dead key Alt-` leaves pending (`Keys.undoDeadGrave`)
   let (deadGraveAt, keys) := Keys.undoDeadGrave sh.deadGraveAt (← IO.monoMsNow) (← b.pollInput)
   let (keys, named) := resolveTargets sh.st keys  -- round 5 V3: scripted `@name` steps
@@ -196,7 +210,7 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
     if pt == sh.st.hoverPt then pure sh else
     let st' := { sh.st with hoverPt := pt }
     pure { sh with st := st', needFrame := sh.needFrame || PxChrome.ops st' != PxChrome.ops sh.st }
-  evs := evs ++ keys ++ ms.map Event.mouse
+  evs := evs ++ keys ++ ms.map Event.mouse ++ actEvs
   -- WP3-U3: menu-bar choices, as `AppMsg.command` (the reducer closes modes first)
   -- F-1: a choice taken from its key equivalent comes back as that key (`Menu.eventOf`)
   evs := evs ++ (← b.pollMenu).filterMap Menu.eventOf

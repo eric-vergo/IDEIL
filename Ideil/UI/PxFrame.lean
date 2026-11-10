@@ -85,7 +85,12 @@ def toCell (s : State) (x y : Nat) (strict : Bool := false) : Option (Nat × Nat
   let p ← l.px
   if p.status.contains x y && !l.status.isEmpty then
     return (min (l.status.w - min l.status.w 1) (x * 100 / max p.geom.cellW 1), l.status.y)
-  p.cellAt? (tiles s) x y strict
+  if let some c := PxTabs.cellAt? s x y then return c  -- round 5 V3: a tab's close button
+  -- strict: a gap between the cards (and the activity bar) is no cell; inside a card the tiles,
+  -- else the bands (the chrome rows drawn in pixels stand for their cells)
+  let inCard := [p.title, p.sidebar, p.editor, p.panel].any (·.contains x y)
+  if strict && !inCard then none
+  p.cellAt? (tiles s) x y false
 
 /-- The grid (cols, rows) whose composed layout fits the window `g`: the most rows that fit (at
 least 3). -/
@@ -157,8 +162,8 @@ def screen (s : State) (scr : Screen) : Screen := Id.run do
   let msgInk := !l.message.isEmpty && rowInked scr l.message.y
   let ts := tiles s msgInk
   let tileNums := ts.foldl (init := #[]) fun a t => a ++ #[t.src.x, t.src.y, t.src.w, t.src.h, t.x, t.y]
-  let chrome := cardOps s p ++ #[ChromeOp.tiles] ++ borderOps s p ++ PxChrome.ops s ++
-    scr.decos.flatMap (decoOps s p ts)
+  let chrome := cardOps s p ++ #[ChromeOp.tiles] ++ PxChrome.ops s ++
+    scr.decos.flatMap (decoOps s p ts) ++ borderOps s p
   let images := scr.images.map fun d =>
     let q := rectPt p ts ⟨d.x, d.y, d.w, d.h⟩
     { d with x := q.x, y := q.y, w := q.w, h := q.h, pt := true }

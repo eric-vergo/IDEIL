@@ -1,5 +1,6 @@
 import Ideil.UI.View
 import Ideil.UI.Codicon
+import Ideil.UI.PxTabs  -- round 5 V3
 
 /-!
 # Pixel chrome (round 5 V1)
@@ -208,7 +209,7 @@ def statusCol? (s : State) (x y : Nat) : Option Nat := do
   if !p.status.contains x y then none
   hitCol (segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW placement) placement p.geom.cellW p.statusItems.x x
 
-/-- Every pixel chrome op of the frame (V1: the status bar). -/
-def ops (s : State) : Array ChromeOp := statusOps s
+/-- Every pixel chrome op of the frame (V1: the status bar; V3: the tab strips). -/
+def ops (s : State) : Array ChromeOp := PxTabs.ops s ++ statusOps s
 
 end Ideil.UI.PxChrome

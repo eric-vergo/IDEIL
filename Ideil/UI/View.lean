@@ -1102,12 +1102,14 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
   if !l.infoview.isEmpty then
     let (c, t) := line .infoBorder
     out := out.push (.vline l.infoview.x l.infoview.y l.infoview.h .left c t)
-  out := out ++ tabDecos s l.tabBar
+  -- round 5 V3: with pixel chrome the tab strips are `PxTabs`'
+  let px := s.pxGeom.isSome
+  if !px then out := out ++ tabDecos s l.tabBar
   -- round 4 C4: the other group's tab bar, the border between the groups (thick accent while
   -- dragged), a dragged tab's drop target (a thick accent line on that tab bar)
   if !l.splitBorder.isEmpty then
     let s2 := s.inactiveLook
-    out := out ++ tabDecos s2 (layout s2).tabBar
+    if !px then out := out ++ tabDecos s2 (layout s2).tabBar
     let (c, t) := line .splitBorder
     out := out.push (.vline l.splitBorder.x l.splitBorder.y l.splitBorder.h .left c t)
   if s.splitDropHover then

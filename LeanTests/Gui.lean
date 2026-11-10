@@ -410,6 +410,7 @@ def main : IO UInt32 := do
   V1Pixel.timing (fun n ok d => check r n ok d)
   -- round 5 V3: the chrome rebuild (LeanTests/V3Chrome.lean)
   V3Chrome.run (fun n ok d => check r n ok d)
+  V3Chrome.tabs (fun n ok d => check r n ok d)
   -- round 5 V2: Dark 2026 (LeanTests/V2Theme.lean)
   V2Theme.run (fun n ok d => check r n ok d)
   -- round 4 B1: blueprint build / serve / cancel, the panel button row (LeanTests/B1Blueprint.lean)
