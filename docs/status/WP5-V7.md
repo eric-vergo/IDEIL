@@ -43,3 +43,28 @@ after its 1 point border, its strip reaching the card's edge): `v3_2_split_tabs`
 5. Menus opened by a press show the first item selected and the hovered one (VS Code: only the hover).
 6. The image's transparent pixels blend with black at the edges under bilinear fit (texture filter of
    non-premultiplied alpha).
+
+## Timings (`ideil-gui-test`, 3 runs each, the V6 build (`39a9e0a`) side by side under the same load)
+
+| Measure | V6 | V7 |
+|---|---|---|
+| 50k-line frame, first | 322 ms (543 ops) | 312–324 ms (543 ops) |
+| keystroke frame | 9 ms (163 ops, chrome 93) | 9 ms (after `31a648a`; 12 ms before it: the inline input's caret computed the layout on every frame) |
+| chrome ops (87) | 2.7–2.8 ms | 2.8–2.9 ms |
+| idle CPU (`tests/gui/idle_cpu.sh`) | 0 % (V6) | 40 ms in 10 s, 0 % |
+
+## Acceptance (worktree `wt-v7` with main `46b955f` merged at `7d4526d`; rerun from the start after the 16:28 shutdown)
+
+| Check | Result |
+|---|---|
+| `lake build --wfail` (default + test exes) | Build completed successfully (437 + 553 jobs) |
+| `bash scripts/qa.sh` | QA PASS (full, 485 s): unit 1074, gui stub 2247 passed 0 failed, engine-unit 303; purity, abbrev-sync, theme-sync ok; feature-coverage PASS; pty Ran 222, OK (skipped=4) |
+| `bash tests/engine/run.sh` | engine tests: 298 passed, 0 failed (a run concurrent with `scripts/preflight.sh`'s own engine run had 1 failure: the two runs share fixtures; alone: 0) |
+| `bash scripts/home-leak-check.sh` ×3 | nothing written under HOME ×3 |
+| `bash scripts/gui-smoke.sh` | PASS (755 s, complete: the V7 section and the t1b flows; `t1b_web_noper` skipped by its guard: no `/tmp/noper5`) |
+| `bash scripts/gui-regress.sh` | PASS (goldens PASS, idle-cpu 0 %) |
+| `bash scripts/bundle-app.sh --test` | OK (worker PASS) |
+| `bash scripts/mac-menu-check.sh` | PASS |
+| `bash scripts/mac-smoke.sh` | MAC SMOKE PASS: gui-smoke PASS (655 s), bundle-app --test OK, the bundle ships ideil-engine, mathlib-check PASS (`/tmp/ideil-preflight-mathlib` recreated by `scripts/preflight.sh`), rt-test, native-test |
+| fallbacks (before the shutdown, on `31a648a`) | `IDEIL_UI_TEXT=stb`, `IDEIL_TITLEBAR=native`, `IDEIL_GUI_SCALE=1`: `v7_tree`, `v7_image` exit 0; `IDEIL_PX_CHROME=off`: `image_mouse`, `input_picks_mouse` exit 0 (the quick input as before) |
+| C files | `c/ideil_gui_image.c` 69, `c/ideil_gui_webfind.m` 77 lines; purity-check PASS (rows updated) |
