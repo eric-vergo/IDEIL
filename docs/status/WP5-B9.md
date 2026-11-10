@@ -16,9 +16,21 @@ overseer's brief: Eric's requirement, the fork-side fix list). Decision: `docs/d
 | 5 | decision, MAC-APP / HANDOFF; quiet background panel; banner wording | `e82872d`, `686d369`, `3a704b8` | done |
 | 6 | fork fixes (verso-blueprint), real-project checks, acceptance | this file | done (below) |
 
-## Acceptance (tails)
+## Acceptance (tails), on `3a704b8`/`eb8ec0e` (GUI suites under `/tmp/ideil-gui.lock`)
 
-(filled at the end)
+| Check | Result |
+|---|---|
+| `lake build --wfail` (default targets; + ideil-test, ideil-gui-test, ideil-engine-test, ideil-gui, ideil-features) | Build completed successfully (385 / 509 jobs) |
+| `scripts/qa.sh` (full) | QA PASS (590 s): unit 1073, gui stub 1909 (B9Fresh 86 checks; 1910 after `686d369`), engine-unit 303, feature-coverage PASS (582 rows), pty `Ran 216 tests … OK (skipped=4)` (incl. `97_blueprint_fresh`) |
+| `tests/engine/run.sh` | engine tests: 292 passed, 0 failed |
+| `scripts/home-leak-check.sh` × ideil-test / ideil-gui-test / ideil-engine-test | nothing written under HOME ×3 |
+| `scripts/purity-check.sh` | PASS (`c/ideil_gui_webeval.m` 22 lines, ledger row) |
+| `scripts/gui-smoke.sh` | PASS, 120 shots; rB9 `blueprint_fresh_mouse`: banner, keep-reload, restore-scroll in the trace, one `vbp`, second Open fresh |
+| `scripts/gui-regress.sh` | PASS |
+| `scripts/bundle-app.sh --test` | OK (document, argv, worker PASS) |
+| `scripts/mac-menu-check.sh` | PASS |
+| `scripts/mac-smoke.sh` | MAC SMOKE PASS (every row) |
+| fork `sbs` `bd847a90`: `lake test`; test blueprints + browser | exit 0; panel OK, `6 failed, 89 passed, 91 skipped` = S4 baseline failures, +3 new passing |
 
 ## Real projects (M2 Ultra, APFS clones `/tmp/b9-noper`, `/tmp/b9-rok` on fork `sbs` `bd847a90`; isolated env, cache `/tmp/b9-cache`)
 
