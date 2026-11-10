@@ -92,6 +92,14 @@ structure LayoutPrefs where
   splitWidth : Nat := 0
   /-- Round 5 V3: the tab strip is shown with one document too (the GUI's pixel chrome, VS Code). -/
   tabsAlways : Bool := false
+  /-- Round 5 V5 (VIS-046, the GUI's pixel chrome): the pane sizes in points, the truth the cell
+  sizes above follow (`State.syncPanePts`: a zoom changes the cells, not the points; a change of
+  the cells by the reducer's rules sets the points); 0: not known yet. `panelPt` is the panel
+  card's height (its border, the 35 point header and the body). -/
+  sidebarPt : Nat := 0
+  infoPt : Nat := 0
+  panelPt : Nat := 0
+  splitPt : Nat := 0
 deriving Repr, BEq, Inhabited
 
 -- round 5 V1 begin: pixel layout (docs/decisions/WP5-V1-pixel-chrome.md)
@@ -124,6 +132,9 @@ structure PxGeom where
   titleInset : Nat := 0
   /-- Round 5 V4: the window is the key window. -/
   focused : Bool := true
+  /-- Round 5 V5: the editor font's em in points (Menlo 12; zoom changes it): the pixel popups'
+  code is drawn in it (`ChromeOp.text` with `PxHover.mono`). -/
+  fontPt : Nat := 12
 deriving Repr, BEq, Inhabited
 
 /-! Round 5 V3: VS Code 1.145.2's floating-panels ("modern UI") metrics in points, measured on the
@@ -308,6 +319,10 @@ structure Layout where
   splitBorder : Rect := {}
   /-- Round 5 V1: the regions in window points (GUI with pixel chrome; `none` in the terminal). -/
   px : Option PxLayout := none
+  /-- Round 5 V5: the side bar card's width and the panel card's height in points when they are the
+  preference's (`LayoutPrefs.sidebarPt` / `panelPt`; 0: from the cells), for `compose`. -/
+  sidePt : Nat := 0
+  panelPt : Nat := 0
 deriving Repr, BEq, Inhabited
 
 inductive Region
@@ -531,7 +546,8 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   let statusTop := H - min H VsM.statusAreaH
   let bottom := statusTop - min statusTop VsM.gap
   let sideW := l.sidebar.w
-  let sw := sideW * cw / 100
+  -- round 5 V5: the card's width in points when it is the preference's (zoom keeps it)
+  let sw := if sideW > 0 && l.sidePt > 0 then l.sidePt else sideW * cw / 100
   let actRight := VsM.actX + VsM.actW
   let ex := actRight + (if sideW > 0 then sw + VsM.gap else VsM.gap)
   let edX := ex + 1
@@ -554,7 +570,8 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
     rowY := rowY.set! (l.gutter.y + i) (y0, textTop + (i + 1) * ch / 100 - y0)
   -- the panel card from the bottom: its border, the 35 point header, the body rows
   let pH := l.panel.h
-  let pTop := if pH > 0 then bottom - min bottom (2 + VsM.paneTitleH + (pH - 1) * ch / 100) else bottom
+  -- round 5 V5: the card's height in points when it is the preference's (its rows fit in it)
+  let pTop := if pH > 0 then bottom - min bottom (if l.panelPt > 0 then max l.panelPt (2 + VsM.paneTitleH + (pH - 1) * ch / 100) else 2 + VsM.paneTitleH + (pH - 1) * ch / 100) else bottom
   if pH > 0 then
     rowY := rowY.set! l.panel.y (pTop + 1, VsM.paneTitleH)
     let bTop := pTop + 1 + VsM.paneTitleH

@@ -935,6 +935,7 @@ def clipDecos (ds : Array Deco) (r : Rect) : Array Deco :=
 
 /-- The editor's popups, hover under completion. -/
 def drawNavPopups (scr : Screen) (s : State) (l : Layout) : Screen :=
+  if s.pxGeom.isSome then scr else  -- round 5 V5: `PxHover` draws them
   let scr := match s.hover? with | some h => drawHover scr s l h | none => scr
   match s.completion? with | some c => drawCompletion scr s l c | none => scr
 -- P7 end
@@ -1146,7 +1147,7 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
   -- WP3-U9: rounded outlines: the command bar's centre box, the hover box, the completion popup
   let b := l.barBox
   if !b.isEmpty && pick?.isNone && !px then out := out.push (.box b.x b.y b.w b.h th.borderLine th.radiusPx .all)
-  if s.overlay.isNone then
+  if s.overlay.isNone && !px then  -- round 5 V5: `PxHover` in pixels
     if let some h := s.hover? then
       let r := hoverRect s l h
       -- E2b: a goal-term hover can cross the infoview border: clip the pane lines under it
@@ -1168,7 +1169,7 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
   out := out ++ RunMarkdown.decos s l  -- round 4 C2: lines under the preview's H1 / H2
   if !px then out := out ++ s.scrollbarDecosView  -- round 4 M2: the scrollbar thumbs (V3: `PxScroll`)
   -- F (QA6-111): the key reference's rounded outline over the pane lines
-  if s.mode == .help && s.isGui then
+  if s.mode == .help && s.isGui && !px then  -- round 5 V5: `PxHelp` in pixels
     let r := helpRect s.cols s.rows true
     if !r.isEmpty then
       out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
@@ -1247,7 +1248,7 @@ def render (s : State) (cols rows : Nat) : Screen :=
   let c := renderCells s cols rows
   -- round 5 V4: the cells' own decorations (the pixel indent guides) first, none under the hover
   -- or the completion list (they are cells over the text)
-  let pops : Array Rect := (s.hover?.map (hoverRect s l)).toArray ++ (s.completion?.map (completionRect s l)).toArray
+  let pops : Array Rect := if s.pxGeom.isSome then #[] else (s.hover?.map (hoverRect s l)).toArray ++ (s.completion?.map (completionRect s l)).toArray  -- V5: pixel popups are over the guides
   let own := c.decos.filter fun | .vline x y _ _ _ _ => !pops.any (·.contains x y) | _ => true
   { c.fillDefaults s.theme.editor with
     decos := own ++ decorations s l, images := images s l ++ splitImages s l,  -- U10a: light; C3; C4

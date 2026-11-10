@@ -40,14 +40,16 @@ def rowInked (scr : Screen) (r : Nat) : Bool :=
 
 /-- The overlays still drawn in cells, each as a tile over the panes (its top-left cell at its
 band's point): the key reference. (V3 drew the quick pick, the menus, the dialogs, the find bar and
-the message row this way until each got its pixel widget.) -/
-def overlayTiles (s : State) (_l : Layout) (p : PxLayout) (_msgInk : Bool := true) : Array PxTile := Id.run do
+the message row this way until each got its pixel widget; round 5 V5: the key reference too, none
+left.) -/
+def overlayTiles (_s : State) (_l : Layout) (p : PxLayout) (_msgInk : Bool := true) : Array PxTile := Id.run do
   let mut out : Array PxTile := #[]
   let over (r : Rect) (n : String) : Array PxTile :=
     if r.isEmpty then #[] else
     let (x, y) := (p.colX r.x, (p.rowBand r.y).1)
     #[{ src := r, x, y, name := n }]
-  if s.mode == .help then out := out ++ over (helpRect s.cols s.rows true) "help"
+  -- round 5 V5: the key reference is `PxHelp`'s
+  let _ := over
   return out
 
 /-- Every tile of the frame, bottom to top. -/
@@ -71,6 +73,7 @@ def toCell (s : State) (x y : Nat) (strict : Bool := false) : Option (Nat × Nat
   if p.status.contains x y && !l.status.isEmpty then
     return (min (l.status.w - min l.status.w 1) (x * 100 / max p.geom.cellW 1), l.status.y)
   if let some c := PxDialog.cellAt? s x y then return c  -- round 5 V3: a dialog is modal
+  if let some c := PxHelp.cellAt? s x y then return c  -- round 5 V5: the key reference is modal
   if let some c := PxTitle.cellAt? s x y then return c  -- the title bar
   if !(PxMenu.boxes s).isEmpty then  -- an open menu first
     let inCard := [p.title, p.sidebar, p.editor, p.panel].any (·.contains x y)
@@ -79,11 +82,14 @@ def toCell (s : State) (x y : Nat) (strict : Bool := false) : Option (Nat × Nat
     let inCard := [p.title, p.sidebar, p.editor, p.panel].any (·.contains x y)
     return ← PxPick.cellAt? s x y (if strict && !inCard then none else p.cellAt? (tiles s) x y false)
   if let some c := PxFind.cellAt? s x y then return c  -- the find widget
+  -- round 5 V5: the hover and the suggest widget (over the editor's cells)
+  if let some c := PxHover.cellAt? s x y (p.cellAt? (tiles s) x y false) then return c
   if let some c := PxScroll.cellAt? s x y then return c  -- a slider, the side bar's sash
   if let some c := PxTabs.cellAt? s x y then return c  -- a tab's close button
   if let some c := PxSide.cellAt? s x y then return c  -- the side bar's 22 point rows
   if let some c := PxCrumbs.cellAt? s x y then return c  -- a breadcrumb segment
   if let some c := PxWelcome.cellAt? s x y then return c  -- round 5 V4: the Welcome page's rows
+  if let some c := PxThemeEd.cellAt? s x y then return c  -- round 5 V5: the theme editor's list
   if let some c := PxInfo.cellAt? s x y then return c  -- the infoview's strip
   if let some c := PxPanel.cellAt? s x y then return c  -- the panel header and its sash
   -- strict: a gap between the cards (and the activity bar) is no cell; inside a card the tiles,
@@ -98,7 +104,14 @@ def toCell (s : State) (x y : Nat) (strict : Bool := false) : Option (Nat × Nat
 /-- The grid (cols, rows) whose composed layout fits the window `g`: the most rows that fit (at
 least 3). -/
 def fitGrid (s : State) (g : PxGeom) : Nat × Nat := Id.run do
-  let cols := g.composedCols
+  -- round 5 V5 (VIS-046): a side bar card in points: its cells plus the editor's columns in the rest
+  let cols0 := g.composedCols
+  let cols := Id.run do
+    let l0 := layout { s with cols := cols0, rows := max s.rows 12, pxGeom := some g }
+    if l0.sidePt == 0 then return cols0
+    let c1 := l0.sidebar.w + (g.winW - min g.winW (58 + l0.sidePt)) * 100 / max g.cellW 1
+    let l1 := layout { s with cols := c1, rows := max s.rows 12, pxGeom := some g }
+    return if l1.sidebar.w == l0.sidebar.w && l1.sidePt == l0.sidePt then c1 else cols0
   let hi := g.winH * 100 / max g.cellH 1 + 1
   for i in [0:hi] do
     let rows := hi - i
@@ -179,12 +192,14 @@ def screen (s : State) (scr : Screen) : Screen := Id.run do
   let msgInk := !l.message.isEmpty && rowInked scr l.message.y
   let ts := tiles s msgInk
   let tileNums := ts.foldl (init := #[]) fun a t => a ++ #[t.src.x, t.src.y, t.src.w, t.src.h, t.x, t.y]
-  let chrome := cardOps s p ++ #[ChromeOp.tiles] ++ PxChrome.ops s ++ popupShadows s l p ts ++
-    scr.decos.flatMap (decoOps s p ts) ++ borderOps s p ++ PxChrome.overlayOps s
+  let _ := popupShadows  -- round 5 V5: the popups are `PxHover`'s (their shadows with them)
+  let chrome := cardOps s p ++ #[ChromeOp.tiles] ++ PxChrome.ops s ++
+    scr.decos.flatMap (decoOps s p ts) ++ borderOps s p ++ PxChrome.overlayOps s ++ PxChrome.caretOps s
   let images := scr.images.map fun d =>
     let q := rectPt p ts ⟨d.x, d.y, d.w, d.h⟩
     { d with x := q.x, y := q.y, w := q.w, h := q.h, pt := true }
-  let cursorPt := (PxChrome.cursor? s).orElse fun _ => scr.cursor.map fun (r, c) => p.cellPt ts c r
+  -- round 5 V5: a UI input's caret is a chrome op (1 point, `caretOps`); the editor's the 2 point cursor
+  let cursorPt := if (PxChrome.cursor? s).isSome then none else scr.cursor.map fun (r, c) => p.cellPt ts c r
   -- no text cursor over an open menu's boxes
   let cursorPt := cursorPt.filter fun (x, y) => !(PxMenu.boxes s).any (·.box.contains x y)
   return { scr with tiles := tileNums, chrome, decos := #[], images, cursorPt }

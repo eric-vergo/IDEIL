@@ -67,24 +67,28 @@ IdeilGlyph *ideil_gui_glyph(int cp, int size, float k, int weight, int fid) {
 /* As ideil_gui_ui_text (c/ideil_gui_ui.c): draw (`draw`) or measure UTF-8 `s`, its line box's top-left
  * at (x, y) points, em `size` points, `kp` device pixels per point; the width in points. Characters
  * no font has advance by nothing. */
-static void metrics(int size, int weight, float *box, float *asc) {
+static void metrics(int size, int weight, float *box, float *asc) {  /* weight >= 1000: font 1 (V5) */
   static int ks[8], kw[8], n = 0; static float kb[8], ka[8];
   for (int i = 0; i < n; i++) if (ks[i] == size && kw[i] == weight) { *box = kb[i]; *asc = ka[i]; return; }
-  ideil_ct_metrics((float)size, weight, 0, box, asc);
+  ideil_ct_metrics((float)size, weight % 1000, weight >= 1000, box, asc);
   int i = n < 8 ? n++ : (size + weight) % 8; ks[i] = size; kw[i] = weight; kb[i] = *box; ka[i] = *asc;
 }
 float ideil_gui_uitext(const char *s, float x, float y, int size, int weight, Color c, int draw, float kp) {
   float box, asc; metrics(size, weight, &box, &asc);
-  int px = (int)(size * kp + 0.5f); float x0 = x, base = y + asc; int sz;
+  /* round 5 V5: weight + 1000 is the editor font (font 1) on a fixed advance (its `M`), the line
+   * box centred in a line of round(1.5 em) from y, as in the editor's cells */
+  int fid = weight >= 1000, wt = weight % 1000, px = (int)(size * kp + 0.5f); int sz;
+  float x0 = x, base = fid ? y + ((int)(size * 1.5f + 0.5f) - box) / 2 + asc : y + asc;
+  float m = fid ? ideil_gui_glyph('M', px, 1, wt, 1)->adv / kp : 0;  /* font 1's entries: the cells' (k 1) */
   for (; *s; s += sz) {
-    int cp = GetCodepointNext(s, &sz); Ent *e = ideil_gui_glyph(cp, px, kp, weight, 0);
-    if (e->adv < 0) continue;
+    int cp = GetCodepointNext(s, &sz); Ent *e = ideil_gui_glyph(cp, px, fid ? 1 : kp, wt, fid);
+    if (e->adv < 0) { x += m; continue; }
     if (draw && e->page >= 0) {
-      float gx = (float)(int)(x * kp + 0.5f) + e->ox, gy = (float)(int)(base * kp + 0.5f) - e->oy;
+      float gx = (float)(int)((x + (fid ? (m - e->adv / kp) / 2 : 0)) * kp + 0.5f) + e->ox, gy = (float)(int)(base * kp + 0.5f) - e->oy;
       DrawTexturePro(g_page[e->page], (Rectangle){e->x, e->y, e->w, e->h},
         (Rectangle){gx / kp, gy / kp, e->w / kp, e->h / kp}, (Vector2){0, 0}, 0, c);
     }
-    x += e->adv;
+    x += fid ? m : e->adv;
   }
   return x - x0;
 }

@@ -30,6 +30,8 @@ def completionKindOf (i : Lsp.ResolvableCompletionItem) : CompletionKind :=
   | some .field | some .property => .field
   | some .module => .namespace
   | some .class | some .struct | some .interface | some .enum | some .typeParameter => .type
+  | some .event => .theorem  -- round 5 V5: Lean's theorems
+  | some .constant => .constant
   | _ => .other
 
 def toLspItem (i : Lsp.ResolvableCompletionItem) : Lsp.CompletionItem :=

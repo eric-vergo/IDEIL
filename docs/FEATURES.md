@@ -546,6 +546,11 @@ and the command row says whether the behaviour is tested.
 | 14 Visual polish (V4) | Unified title bar | one 32 pt title row with the traffic lights; presses off the controls drag the window, a double press zooms | none | `V4Polish: V4 title: the traffic lights' inset moves ≡ ← →` | n.a. (GUI only) | `chrome_v3_mouse` | pending (QA-3) |
 | 14 Visual polish (V4) | Pixel Problems rows | 22 pt rows with severity codicons; a point on a row → its cell row | none | `V4Polish: V4 problems: the row's message and place in the UI font, the error codicon`; `V4Polish: V4 problems: a point on row 0 → the cell of the list's first row` | n.a. (GUI only) | none | pending (QA-3) |
 | 14 Visual polish (V4) | Pixel Welcome page | title, Start / Recent headings, actions as links; a point on a row → its cell row | none | `V4Polish: V4 welcome: the title, the Start heading and the actions as links in the UI font`; `V4Polish: V4 welcome: a point on New File → its cell row` | n.a. (GUI only) | `v3_empty_mouse` | pending (QA-3) |
+| 15 Polish (V5) | Pixel hover (signature, docstring, Go to Definition) | the hover box in the UI / editor fonts; a point on the link row → the link cell | none | `V5Polish: V5 hover: a pixel box in the editor card`; `V5Polish: V5 hover: the Go to Definition status row` | n.a. (GUI only) | `v5_popups` | pending (QA-3) |
+| 15 Polish (V5) | Pixel suggest widget (`suggest`, `suggest.row:<k>`, `suggest.item:<label>`) | a point on a row → the reducer's row (press accepts, wheel scrolls) | none | `V5Polish: V5 suggest: a point on row 1 is the reducer's row 1`; `V5Polish: V5 suggest: kind codicons` | n.a. (GUI only) | `v5_popups` | pending (QA-3) |
+| 15 Polish (V5) | Tab strip scrolling by points (wheel, reveal, `@tab:` scroll into view) | the wheel over a strip scrolls it; activation reveals the tab | none | `V5Polish: V5 tabs: the wheel scrolls by points`; `V5Polish: V5 tabs: activating a tab reveals it whole` | n.a. (GUI only) | `v5_tabs_mouse` | pending (QA-3) |
+| 15 Polish (V5) | Key reference in pixels (`help`, `help.close`) | press on close closes; outside closes; wheel scrolls | none | none | n.a. (GUI only) | `v5_pages_mouse` | pending (QA-3) |
+| 15 Polish (V5) | Theme editor list in pixels (`theme.list`, `theme.slot:<key>`, `theme.button:<label>`, `theme.action:<label>`) | a point on a row / chip / flag / button → its cell | none | none | n.a. (GUI only) | `v5_pages_mouse` | pending (QA-3) |
 
 ## Settings and environment
 
@@ -560,6 +565,10 @@ and the command row says whether the behaviour is tested.
 | `chrome` | config | `Unit: U8 chromeOn: env wins, then config, then the shell` | none | none | none | none |
 | `splitWidth` | config | none | `C4Split: uiConfig.splitWidth round trip (C4)`; `T1Coverage: T1 session text: a split session round-trips (splitWidth line kept)` | none | none | none |
 | `blueprintAutoRebuild` | config | none | `B9Fresh: B9 config: blueprintAutoRebuild written once toggled, read back`; `B9Fresh: B9 save of a .lean file while the site is served: the check is due 2 s later` | none | none | none |
+| `sidebarWidthPt` | config | none | `V5Polish: V5 panes: the config keeps the points and the cells at Menlo 12`; `V5Polish: V5 panes: after a zoom the side bar card keeps its points` | none | `v5_zoom_mouse` | none |
+| `infoWidthPt` | config | none | `V5Polish: V5 panes: the config keeps the points` | none | none | none |
+| `panelHeightPt` | config | none | `V5Polish: V5 panes: the panel card keeps its height across a zoom` | none | `v5_zoom_mouse` | none |
+| `splitWidthPt` | config | none | `V5Polish: V5 panes: the config keeps the points` | none | none | none |
 | `webFrame` | config | none | `B3Web: B3 UIConfig: webFrame line and round trip`; `B3Web: B3 withConfig: webFrame kept as read` | none | none | none |
 | `IDEIL_BUILD_TRACE` | env | none | none | none | none | debug trace |
 | `IDEIL_CHECKER` | env | none | none | none | none | none |

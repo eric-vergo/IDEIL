@@ -136,6 +136,8 @@ structure Location where
 
 inductive CompletionKind where
   | keyword | function | variable | field | namespace | type | tactic | other
+  /-- Round 5 V5: Lean's `event` (a theorem) and `constant` items (VS Code's kind icons). -/
+  | theorem | constant
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 structure CompletionItem where
