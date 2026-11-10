@@ -24,13 +24,13 @@ this file updated, so an interrupted run resumes from the table below.
 | QA8-306 | P4 | quick open's workspace scan skips what the root's `.gitignore` / `.git/info/exclude` ignore (`Ideil.Project.Ignore`: comments, `!`, trailing `/`, anchored and any-depth names, `*` `?`, leading `**/`) plus VS Code's / Lean's defaults (`_out/`, `.lake/`, `build/`, `.git/`, `node_modules/`); `IDEIL_QUICKOPEN_IGNORED=show` lists everything (the setting); the Explorer and Find in Files unchanged | `af0f41b` | `F3Round5` "QA8-306 …" (2) |
 | QA8-304 | P4 | the gear runs the new command `manageMenu` (GUI only): a Manage menu beside the gear in the lower-left (Command Palette…, Keyboard Shortcuts, Color Theme…, Color Theme Editor), not the ≡ menu at the top | `3922a17` | `F3Round5` "QA8-304 …"; `V3Chrome` gear check updated |
 | QA8-318 | P3 | (1) the breadcrumbs' / outline section's enclosing symbols are cached per frame in the tab (`EditorDoc.encCache`, keyed by the cursor and a fingerprint of the symbols; `prepareFrame` refreshes it; the scan walks backwards without copying and stops at the outermost symbol) — `enclosingSymbols` was the top Lean frame of the sample; (2) frames wanted only by background work (no input for 300 ms, no fade) come at most every 200 ms (5 Hz progress), and the idle waits are short only while input is recent. Measured on a 50 000-line file elaborating (same machine, same setup, `top`): **before 28–30 %, after 15–17 %** while the worker elaborates, falling as it finishes; idle 0 %. The < 10 % target is **not reached**: what remains is the main thread's drawing at 5 Hz (`ideil_gui_shape`, the rounded-rect shader), the external engine's JSON reading and the tick work; not traced further in this package | `a788b78` | `F3Round5` stub suite unchanged (2255); measurement above |
-| QA8-314 | P4 | the targets file is written to `<file>.tmp` and renamed over the old one (`Raylib.setTargets`); a partly scrolled tab's `tab:` rectangle is cut to the strip's tab area (`PxTabs.targets`) | `see log` | `F3Round5` "QA8-314 …" |
-| V7 note | — | a menu under the pointer highlights the hovered row only (`PxMenu.levelOps`), not also its first / selected row | `see log` | `F3Round5` "QA8-304 / V7 note …" |
-| QA8-316 | P4 | defined: Git: Commit… must leave the index as it was when the commit fails. A tracked file is committed with `git commit --only -m <msg> -- <file>` (no `git add`: git stages it only for the commit and restores the index on failure); only an untracked file is added first, and IDEIL unstages it again (`git reset -q -- <file>`, `GitState.stagedForCommit`) when its commit fails | (next) | `Unit` "U6: a tracked file: commit --only …", "U6: a failed commit of a file IDEIL staged: unstaged again …" |
-| QA8-319 (Trash) | P4 | Explorer delete moves to the Trash (`Project.Tree.moveToTrash`: `/usr/bin/trash`, or `IDEIL_TRASH=<dir>`; `off`: deleted for good as before) with VS Code's wording and [Move to Trash]; the harnesses set `IDEIL_TRASH=off`. Split-adds-untitled and last-close-untitled kept and recorded (`docs/decisions/WP5-F3-trash.md`) | (next) | `F3Round5` "QA8-319 the Delete dialog with a Trash …", "QA8-319 moveToTrash …" |
-| QA8-310 | P3 | the window's minimum is 640 × 420 points (`SetWindowMinSize`; VS Code's is 400 × 270, IDEIL chose larger: at QA's 423 × 323 the chrome could not fit); at the minimum, with the panel and two tabs, nothing overlaps (the panel's actions yield first) | (next) | `tests/gui/f3_min_window_mouse.txt` (`docs/qa/round6/f3/f3_min_window.png`, looked at) |
-| QA8-315 | P3 | not reproduced; one cause found by reading: a press that hit-tests to the page's host view itself (the page's frame not covering it) was swallowed by the host's empty `mouseDown:` — the QA trace's "focus only, no navigation". Such a press now goes to the page (frame re-synced), and the trace hook names the view (`focus <id> host|page` in `IDEIL_WEB_TRACE`) | (next) | trace hook; gui-smoke's web scripts |
-| V-4 / V-5 / V-7 | S3 | Go Forward lit only with somewhere to go, no hover pill on a dimmed arrow; quick open's file rows: name, then the folder dimmed; side bar minimum 170 points. The stale hover pill after the window moved under a still pointer: not fixed (no pointer-left / window-moved event reaches the loop; recorded) | (next) | `F3Round5` "V-4 …", "V-5 …", "V-7 …" |
+| QA8-314 | P4 | the targets file is written to `<file>.tmp` and renamed over the old one (`Raylib.setTargets`); a partly scrolled tab's `tab:` rectangle is cut to the strip's tab area (`PxTabs.targets`) | `9c18edf` | `F3Round5` "QA8-314 …" |
+| V7 note | — | a menu under the pointer highlights the hovered row only (`PxMenu.levelOps`), not also its first / selected row | `5073e6d` | `F3Round5` "QA8-304 / V7 note …" |
+| QA8-316 | P4 | defined: Git: Commit… must leave the index as it was when the commit fails. A tracked file is committed with `git commit --only -m <msg> -- <file>` (no `git add`: git stages it only for the commit and restores the index on failure); only an untracked file is added first, and IDEIL unstages it again (`git reset -q -- <file>`, `GitState.stagedForCommit`) when its commit fails | `b1c99f0` | `Unit` "U6: a tracked file: commit --only …", "U6: a failed commit of a file IDEIL staged: unstaged again …" |
+| QA8-319 (Trash) | P4 | Explorer delete moves to the Trash (`Project.Tree.moveToTrash`: `/usr/bin/trash`, or `IDEIL_TRASH=<dir>`; `off`: deleted for good as before) with VS Code's wording and [Move to Trash]; the harnesses set `IDEIL_TRASH=off`. Split-adds-untitled and last-close-untitled kept and recorded (`docs/decisions/WP5-F3-trash.md`) | `e0e2069` | `F3Round5` "QA8-319 the Delete dialog with a Trash …", "QA8-319 moveToTrash …" |
+| QA8-310 | P3 | the window's minimum is 640 × 420 points (`SetWindowMinSize`; VS Code's is 400 × 270, IDEIL chose larger: at QA's 423 × 323 the chrome could not fit); at the minimum, with the panel and two tabs, nothing overlaps (the panel's actions yield first) | `219f96a` | `tests/gui/f3_min_window_mouse.txt` (`docs/qa/round6/f3/f3_min_window.png`, looked at) |
+| QA8-315 | P3 | not reproduced; one cause found by reading: a press that hit-tests to the page's host view itself (the page's frame not covering it) was swallowed by the host's empty `mouseDown:` — the QA trace's "focus only, no navigation". Such a press now goes to the page (frame re-synced), and the trace hook names the view (`focus <id> host|page` in `IDEIL_WEB_TRACE`) | `35ee3a0` | trace hook; gui-smoke's web scripts |
+| V-4 / V-5 / V-7 | S3 | Go Forward lit only with somewhere to go, no hover pill on a dimmed arrow; quick open's file rows: name, then the folder dimmed; side bar minimum 170 points. The stale hover pill after the window moved under a still pointer: not fixed (no pointer-left / window-moved event reaches the loop; recorded) | `dd477fe`, `1dd1f0e` | `F3Round5` "V-4 …", "V-5 …", "V-7 …" |
 
 ## Real-project journey (QA8-301)
 
@@ -47,3 +47,49 @@ exit 0); keys to the pinned pid, no pointer input needed:
 | undo | `Goals accomplished ✓`, 0 errors | `f3_journey_rok_04.png` |
 | Noperthedron `Noperthedron/Noperthedron/Basic.lean` (the path package), line 30 | `supervised ✓`, 0 / 0, `1 goal` | `f3_journey_noper_01.png` |
 
+
+## Not fixed
+
+- QA8-308 (live resize stretches the last frame): not attempted (drawing from AppKit's live-resize run loop).
+- QA8-318: partly (28–30 % → 15–17 %); < 10 % not reached.
+- QA8-303: likely fixed by the press's own point, not verified (needs another app frontmost = global input).
+- QA8-319: split opens `untitled-N.lean`, the last close leaves `untitled.lean`, whole word / regex find, > 2 groups:
+  recorded (`docs/decisions/WP5-F3-trash.md`).
+- V-4's stale hover pill after the window moved under a still pointer.
+
+## Shutdown incident (16:28) and the guard
+
+`docs/decisions/WP5-F3-shutdown-incident.md`; the guard in `scripts/mac-drive.{sh,js}` (`selftest` PASS) and
+`docs/QA-GUI.md` "Safety". After the restart: no global-tap input; pointer input in-process (`IDEIL_GUI_INJECT`),
+keys to the pinned pid, AX on the pinned pid only, test instances under the Apple Event guard (`c/ideil_aeguard.c`).
+Slip: one tap-check run at 17:29 started without the lock (V7 held it) and its `rmdir` removed V7's lock; recreated
+at 17:30:10 (recorded in the incident file).
+
+## Merge
+
+`claude/ideil-research-scope-az6yia` merged at `83083f7` (V7 862ad7c + the report draft 667db7d); conflict only in
+`docs/NIGHT-LOG-5.md` (main's copy kept). Reconciled: F2 in the tree opens V7's inline rename (check added); the
+session restore keeps V7's point split (`splitPt` through the V5 pane points); V7's note "a menu opened by a press
+shows the first item and the hovered one" fixed (`5073e6d`).
+
+## Acceptance (worktree, on the merged state)
+
+| Check | Result |
+|---|---|
+| `lake build --wfail` (default targets) + `ideil-test` `ideil-gui-test` `ideil-engine-test` `ideil-gui` `ideil-engine` | OK, no warnings (C / ObjC with `-Werror`) |
+| `scripts/qa.sh` | QA PASS (495 s): unit 1076, stub 2307, engine-unit 303, purity PASS, feature-coverage PASS (140 commands, 128 menu, 95 keys, 75 env vars), pty 222 OK (4 skipped) |
+| `tests/engine/run.sh` (`IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib`) | 301 passed, 0 failed (incl. the 2 guarded "rok" checks and the 6 nestedpkg checks) |
+| `scripts/home-leak-check.sh` × ideil-test / ideil-gui-test / ideil-engine-test | nothing written under HOME ×3 |
+| `scripts/gui-regress.sh` | first run: 4 goldens differ, all intended (QA8-311's full-height side bar moves the Outline section in v3_3 / v3_4 / v3_6; QA8-319's three new tab-menu rows in v3_5); two runs identical → those 4 regenerated (`ed0f4c7`); rerun: **PASS** (7 goldens 0 px, idle CPU 0 %) |
+| `tests/gui/mac_tap_check.sh` (1 / 8 / 16 / 30 ms × 20 × 3 targets) | 240 of 240 |
+| `tests/gui/mac_lights_check.sh` | 9 of 9 PASS |
+| `scripts/mac-drive.sh selftest` | PASS |
+| `scripts/gui-smoke.sh` (complete, inside mac-smoke) | PASS (656 s) |
+| `scripts/bundle-app.sh --test` (inside mac-smoke) | PASS |
+| `scripts/mac-smoke.sh` | MAC SMOKE PASS (environment, build, TUI, native-test 20/20, rt-test identical, gui-smoke, bundle --test, lights-check, bundle ships ideil-engine, mathlib-check) |
+| `scripts/mac-menu-check.sh` | PASS (menus, sidebar, save, quit) |
+
+Sites: `/tmp/rok5`, `/tmp/noper5` recreated after the restart (clones, the manifests of
+`tests/fixtures/manifests/`, Noperthedron's lakefile on the forks, `lake exe cache get`, `lake build` exit 0), the
+S3 / S4 local test edits restored (side by side, sidebar links, `{blueprint_work_queue}`) and both sites rebuilt
+(`_out/site`, exit 0; Ready-to-Prove pages present).
