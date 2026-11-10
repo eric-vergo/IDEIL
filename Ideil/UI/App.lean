@@ -490,7 +490,10 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   | .docSwitched => hooks.onDocSwitched sh.st
   | .checkDisk all force => sh ← checkDisk hooks sh all force
   | .openUrl url => openUrl url  -- round 4 C2: a Markdown preview's http(s)/mailto link
-  | .quit => sh := { sh with quit := true }
+  | .quit =>  -- round 5 B8: the terminal's viewer window and the site server go with the editor
+    Ideil.Project.Viewer.stop
+    Ideil.Project.Serve.stopCurrent
+    sh := { sh with quit := true }
   | .redraw => sh := { sh with prev := none }
   | .docChanged => sh := { sh with changed := true }
   | .restartEngine => hooks.onRestart sh.st
