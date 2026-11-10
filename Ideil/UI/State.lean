@@ -603,6 +603,8 @@ def EditorDoc.isUntitled (d : EditorDoc) : Bool :=
 structure EditorGroup where
   docs : Array EditorDoc := #[{}]
   active : Nat := 0
+  /-- Round 5 V5: the group's pixel tab strip scroll (`State.tabScrollPx?`). -/
+  tabScrollPx? : Option (Nat × Nat) := none
 deriving Inhabited
 
 /-- Round 4 B3: Open URL in Web View's state (the round-4 window is gone since round 5 B8: pages
@@ -889,6 +891,17 @@ structure State where
   /-- Round 5 B9: rebuild on save, the build queue, reload bookkeeping. -/
   bpAuto : BpAuto := {}
   -- B9 end
+  -- V5 begin (polish; docs/decisions/WP5-V5-tabs.md) -------------------------------------------
+  /-- Round 5 V5 (pixel chrome): the focused group's tab strip scrolled by this many points, and the
+  active tab it was scrolled for (another active tab is revealed from there: `pxTabScroll`). -/
+  tabScrollPx? : Option (Nat × Nat) := none
+  /-- Round 5 V5 (VIS-046): the cell size (points × 100) the pane sizes were last synced at
+  (`syncPanePts`; 0: never). -/
+  paneCell : Nat × Nat := (0, 0)
+  /-- Round 5 V5 (VIS-025): scrollbar sliders fading out (VS Code's 800 ms `fade`): the pane and when
+  its slider stopped being shown (`State.nowMs` clock); dropped when the fade ends. -/
+  sliderFades : Array (Layout.ScrollPane × Nat) := #[]
+  -- V5 end
 deriving Inhabited
 
 namespace State
@@ -951,8 +964,8 @@ def allDocs (s : State) : Array EditorDoc := s.docs ++ ((s.other?.map (·.docs))
 def swapped (s : State) : State :=
   match s.other? with
   | none => s
-  | some g => { s with docs := g.docs, active := g.active, other? := some { docs := s.docs, active := s.active },
-                       activeGroup := 1 - s.activeGroup }
+  | some g => { s with docs := g.docs, active := g.active, other? := some { docs := s.docs, active := s.active, tabScrollPx? := s.tabScrollPx? },
+                       activeGroup := 1 - s.activeGroup, tabScrollPx? := g.tabScrollPx? }
 
 /-- The other group's active tab. -/
 def otherCur? (s : State) : Option EditorDoc := s.other?.map fun g => g.docs.getD g.active default
@@ -1063,6 +1076,27 @@ def fitCells (l : String) (n : Nat) : String :=
   else if l.endsWith "× " && n ≥ 3 then ellipsize (l.dropEnd 2).toString (n - 2) ++ "× " else ellipsize l n
 -- round 5 V3 end
 
+/-- Round 5 V5: the pixel strip's room for tabs in a strip of `w` cells (points): the strip less the
+group actions pinned at its right (the tabs are clipped under them). -/
+def pxTabRoom (g : PxGeom) (w : Nat) : Nat := w * g.cellW / 100 - min (w * g.cellW / 100) pxGroupActionsW
+
+/-- Round 5 V5: the pixel strip's scroll (points) in a room `room` wide: the stored offset while
+the active tab is the one it was set for (the user scrolled; the active tab may be out of view),
+else the least change of it that shows the active tab whole (VS Code reveals the active tab);
+clamped to the strip's overflow. -/
+def pxTabScroll (s : State) (room : Nat) : Nat := Id.run do
+  let ws := s.docs.map (pxTabWidth s.uiMetrics)
+  let total := ws.foldl (· + ·) 0
+  if total ≤ room then return 0
+  let (off, a) := match s.tabScrollPx? with | some (o, a) => (o, some a) | none => (0, none)
+  let mut off := min off (total - room)
+  if a != some s.active then
+    let x := (ws.extract 0 (min s.active ws.size)).foldl (· + ·) 0
+    let w := ws.getD s.active 0
+    if x < off then off := x
+    else if x + w > off + room then off := x + w - min (x + w) room
+  return min off (total - room)
+
 /-- F1b (QA4-02): what the tab bar shows in `w` cells: whether tabs are hidden on the left
 (`‹`) and on the right (`›`), and the visible tabs as (index, x offset, label). The bar scrolls
 so the active tab is always on it; each marker takes one cell. -/
@@ -1070,6 +1104,27 @@ def tabBarItems (s : State) (w : Nat) : Bool × Bool × Array (Nat × Nat × Str
   let labels := s.docs.map (·.tabLabel s.prefs.chrome.tabClose)
   -- round 5 V3: with pixel chrome each tab takes the cells its pixel tab needs (`pxTabCells`), its
   -- label padded / cut to them, and the group actions keep their cells at the right
+  -- round 5 V5: the pixel strip scrolls by points (`pxTabScroll`): the tabs from the first one in
+  -- view (a cell per point's worth, rounded down, so every tab in view has its cells), no `‹ ›`
+  if let some g := s.pxGeom then
+    let ws := s.docs.map (pxTabWidth s.uiMetrics)
+    let room := pxTabRoom g w
+    let off := s.pxTabScroll room
+    let wc := w - min w (pxActionCells g)
+    let mut x := 0
+    let mut cx := 0
+    let mut out : Array (Nat × Nat × String) := #[]
+    for i in [0:ws.size] do
+      let wi := ws[i]!
+      if x + wi > off && x < off + room then
+        -- the cells of the part in view (a tab cut by either end of the room has fewer)
+        let vis := min (x + wi) (off + room) - max x off
+        let n := max 3 (vis * 100 / max g.cellW 1)
+        if cx + n > wc && !out.isEmpty then break
+        out := out.push (i, cx, fitCells (labels.getD i "") n)
+        cx := cx + n
+      x := x + wi
+    return (false, false, out)
   let (labels, w) := match s.pxGeom with
     | none => (labels, w)
     | some g => ((s.docs.zip labels).map fun (d, l) => fitCells l (pxTabCells s.uiMetrics g d), w - min w (pxActionCells g))
@@ -1137,6 +1192,17 @@ def layout (s : State) : Layout :=
   let k := if s.drawingOther then (s.otherCur?.map (·.kind)).getD s.cur.kind else s.cur.kind
   let p := if k == .themeEditor || k == .welcome || k.isDiff || k.isMarkdown || k.isWeb then { s.prefs with infoview := false } else s.prefs  -- round 5 B7: a web tab too
   let p := if s.pxGeom.isSome then { p with tabsAlways := true } else p  -- round 5 V3: VS Code's strip, always shown
+  -- round 5 V5: VS Code's Welcome page has no breadcrumbs (no resource); the terminal keeps its row
+  let p := if s.pxGeom.isSome && k == .welcome then { p with chrome := { p.chrome with breadcrumbs := false } } else p
+  -- round 5 V5 (VIS-046): the automatic panel height in points (a third of the window at the
+  -- default editor font's 18 point rows, at most 10 rows: `BuildPanel.height`), so a zoom keeps it
+  let p := match s.pxGeom with
+    | some g => if p.panelRows.isNone && s.build.visible then
+        let head := 2 + VsM.paneTitleH
+        let auto := head + (min 10 (g.winH / 18 / 3) - 1) * 18
+        { p with panelRows := some (max 2 (1 + (auto - head) * 100 / max g.cellH 1)), panelPt := auto }
+      else p
+    | none => p
   let go (p : LayoutPrefs) := Layout.compute p s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
     s.buf.lineCount  -- F1b (QA5-14): the gutter follows the line count
     (s.other?.map fun _ => (s.prefs.splitWidth, s.activeGroup == 1))  -- round 4 C4
@@ -1148,8 +1214,70 @@ def layout (s : State) : Layout :=
       let l' := go { p with infoview := false }
       if l'.splitBorder.isEmpty then l else l'
     else l
+  -- round 5 V5 (VIS-046): the side bar's and the panel's cards in points when the cells shown are
+  -- the preference's (not clamped by the window)
+  let l := match s.pxGeom with
+    | none => l
+    | some g =>
+      let sidePt := if l.sidebar.w > 0 && p.sidebarPt > 0 && l.sidebar.w == Layout.sidebarWidthFor p s.cols then p.sidebarPt else 0
+      let panelPt := if l.panel.h > 0 && p.panelPt > 0 && p.panelRows == some l.panel.h &&
+          p.panelPt ≥ 2 + VsM.paneTitleH + (l.panel.h - 1) * g.cellH / 100 then p.panelPt else 0
+      { l with sidePt, panelPt }
   l.pxSidebar s.pxGeom  -- round 5 V3: 22 point tree rows
     |>.withPx s.pxGeom  -- round 5 V1
+
+/-- Round 5 V5 (VIS-046): the pane sizes made the points' (GUI with pixel chrome). After a zoom (the
+cell size changed since the last sync) the cells follow the points; otherwise a change of the cells
+(a key, a drag, a double click, the config, the session) sets the points (`n` cells: `n × cell`), and
+points not known yet (an old config) come from the cells. -/
+def State.syncPanePts (s : State) : State := Id.run do
+  let some g := s.pxGeom | return s
+  let cw := max g.cellW 1
+  let ch := max g.cellH 1
+  let cellsOf (pt : Nat) : Nat := (pt * 100 + cw / 2) / cw
+  let ptOf (c : Nat) : Nat := c * cw / 100
+  let head := 2 + VsM.paneTitleH
+  let rowsOf (pt : Nat) : Nat := 1 + (pt - min pt head) * 100 / ch
+  let ptOfRows (r : Nat) : Nat := head + (r - min r 1) * ch / 100
+  let zoom := s.paneCell != (0, 0) && s.paneCell != (g.cellW, g.cellH)
+  let mut p := s.prefs
+  if zoom then
+    if p.sidebarPt > 0 then p := { p with sidebarWidth := max Layout.minSidebarWidth (cellsOf p.sidebarPt) }
+    if p.infoPt > 0 then p := { p with infoWidth := max Layout.minInfoWidth (cellsOf p.infoPt) }
+    if p.splitPt > 0 && p.splitWidth > 0 then p := { p with splitWidth := max 1 (cellsOf p.splitPt) }
+    if p.panelPt > 0 && p.panelRows.isSome then p := { p with panelRows := some (max 2 (rowsOf p.panelPt)) }
+  else
+    if p.sidebarPt == 0 || cellsOf p.sidebarPt != p.sidebarWidth then p := { p with sidebarPt := ptOf p.sidebarWidth }
+    if p.infoPt == 0 || cellsOf p.infoPt != p.infoWidth then p := { p with infoPt := ptOf p.infoWidth }
+    if p.splitWidth == 0 then p := { p with splitPt := 0 }
+    else if p.splitPt == 0 || cellsOf p.splitPt != p.splitWidth then p := { p with splitPt := ptOf p.splitWidth }
+    match p.panelRows with
+    | none => p := { p with panelPt := 0 }
+    | some r => if p.panelPt == 0 || rowsOf p.panelPt != r then p := { p with panelPt := ptOfRows r }
+  if p == s.prefs && s.paneCell == (g.cellW, g.cellH) then return s
+  return { s with prefs := p, paneCell := (g.cellW, g.cellH) }
+
+/-- Round 5 V5: the pane sizes to save: the points, and the cells at the default editor font
+(Menlo 12: what a terminal or an older build reads), so the cells written do not depend on the zoom
+in force. -/
+def State.savedPanes (s : State) : LayoutPrefs × PanePts :=
+  let p := s.prefs
+  match s.pxGeom with
+  | none => (p, { sidebar := (some p.sidebarPt).filter (· > 0), info := (some p.infoPt).filter (· > 0),
+                  panel := (some p.panelPt).filter (· > 0), split := (some p.splitPt).filter (· > 0) })
+  | some g =>
+    -- the cell size at 12 points (Menlo's advance and line height scale with the size)
+    let cw := max 1 (g.cellW * 12 / max g.fontPt 1)
+    let ch := max 1 (g.cellH * 12 / max g.fontPt 1)
+    let cellsOf (pt : Nat) : Nat := (pt * 100 + cw / 2) / cw
+    let head := 2 + VsM.paneTitleH
+    let p := { p with
+      sidebarWidth := if p.sidebarPt > 0 then max Layout.minSidebarWidth (cellsOf p.sidebarPt) else p.sidebarWidth
+      infoWidth := if p.infoPt > 0 then max Layout.minInfoWidth (cellsOf p.infoPt) else p.infoWidth
+      splitWidth := if p.splitPt > 0 && p.splitWidth > 0 then cellsOf p.splitPt else p.splitWidth
+      panelRows := if p.panelPt > 0 then p.panelRows.map fun _ => max 2 (1 + (p.panelPt - min p.panelPt head) * 100 / ch) else p.panelRows }
+    (p, { sidebar := (some p.sidebarPt).filter (· > 0), info := (some p.infoPt).filter (· > 0),
+          panel := (some p.panelPt).filter (· > 0), split := (some p.splitPt).filter (· > 0) })
 
 /-- F-3 (QA7-307): the message of a panel that cannot show: `Layout.panelHeight` needs 12 rows
 under the command bar, so with the bar shown the window needs 13. -/

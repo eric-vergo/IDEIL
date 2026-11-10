@@ -2,6 +2,7 @@
  * Mouse, pointer shape, clipboard, window title and DPI scale. Every raylib call runs on the main thread via
  * ideil_gui_on_main (c/ideil_gui_main.c), like c/ideil_gui.c. Decoding is Lean (IdeilGui.Mouse). */
 #ifdef __APPLE__
+#include <math.h>
 #include "ideil_gui.h"
 static lean_object *push3(lean_object *a, uint32_t hdr, uint32_t x, uint32_t y) {
   a = lean_array_push(a, lean_box_uint32(hdr));
@@ -26,10 +27,12 @@ LEAN_EXPORT lean_obj_res ideil_gui_mouse(lean_obj_arg w) {
         (IsMouseButtonDown(b) && moved) ? 2 : 7;
       if (k != 7) a = push3(a, k | b << 3 | m, x, y);
     }
-    if (wh > 0) a = push3(a, 3 | 3u << 3 | m, x, y);
-    if (wh < 0) a = push3(a, 4 | 3u << 3 | m, x, y);
-    if (wv.x > 0) a = push3(a, 6 | 3u << 3 | m, x, y); /* round 4 M1: horizontal wheel (Shift-wheel on macOS) */
-    if (wv.x < 0) a = push3(a, 7 | 3u << 3 | m, x, y);
+    /* round 5 V5: the size in hundredths of a step in bits 8-23 (a trackpad's precise deltas) */
+    uint32_t ay = (uint32_t)(fminf(fabsf(wh), 655.f) * 100) << 8, ax = (uint32_t)(fminf(fabsf(wv.x), 655.f) * 100) << 8;
+    if (wh > 0) a = push3(a, 3 | 3u << 3 | m | ay, x, y);
+    if (wh < 0) a = push3(a, 4 | 3u << 3 | m | ay, x, y);
+    if (wv.x > 0) a = push3(a, 6 | 3u << 3 | m | ax, x, y); /* round 4 M1: horizontal wheel (Shift-wheel on macOS) */
+    if (wv.x < 0) a = push3(a, 7 | 3u << 3 | m | ax, x, y);
     if (moved) a = push3(a, 5 | 3u << 3 | m, x, y););
   return lean_io_result_mk_ok(a);
 }

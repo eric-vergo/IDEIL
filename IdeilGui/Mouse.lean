@@ -44,7 +44,9 @@ def decode (cellW cellH : Nat) (words : Array UInt32) : Array Mouse := Id.run do
     if let some kind := kindOf (hdr &&& 7) then
       let mods : Mods := { shift := hdr &&& 32 != 0, ctrl := hdr &&& 64 != 0, alt := hdr &&& 128 != 0 }
       let button := if hdr &&& 7 == 5 then .none else buttonOf ((hdr >>> 3) &&& 3)
-      out := out.push { kind, button, col := x / cw, row := y / ch, mods }
+      -- round 5 V5: a wheel event's size (bits 8-23, hundredths of a step)
+      let amount := if hdr &&& 7 == 3 || hdr &&& 7 == 4 || hdr &&& 7 == 6 || hdr &&& 7 == 7 then (hdr >>> 8).toNat else 0
+      out := out.push { kind, button, col := x / cw, row := y / ch, mods, amount }
   return out
 
 /-- Motion events (`.drag`, button `.none`) only when the pointer reached a new cell since

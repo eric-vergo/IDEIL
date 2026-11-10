@@ -41,6 +41,9 @@ structure Tab where
   /-- Its cells in the strip (first column offset, width). -/
   cx : Nat := 0
   cn : Nat := 0
+  /-- Round 5 V5: the part in view (the strip scrolls by points; its cells stand for this part). -/
+  vx : Nat := 0
+  vw : Nat := 0
 deriving Repr, BEq, Inhabited
 
 /-- One group's strip: its state (the other group: `State.inactiveLook`), its rect, its tabs, the
@@ -67,12 +70,20 @@ def strips (s : State) : Array Strip := Id.run do
     let (left, more, items) := st.tabBarItems r.w
     -- round 5 V4: the tabs packed at their natural widths (`pxTabWidth`), not their cells' (whole
     -- cells added up to 7 points to each); a point over a tab maps to its cells (`cellAt?`)
-    let x0 := rect.x + ((items[0]?.map (·.2.1)).getD 0) * cw / 100
-    let (tabs, _) := items.foldl (init := (#[], x0)) fun (acc, x) (i, dx, lab) =>
+    -- round 5 V5: placed by points from the strip's scroll (`State.pxTabScroll`); a tab partly left
+    -- of the strip keeps its right end
+    let ws := st.docs.map (State.pxTabWidth st.uiMetrics)
+    let off := st.pxTabScroll (State.pxTabRoom p.geom r.w)
+    let tabs := items.map fun (i, dx, lab) =>
       let d := st.docs.getD i default
       let wc := Ideil.Term.listWidth lab.toList
-      let w := min (wc * cw / 100) (State.pxTabWidth st.uiMetrics d)
-      (acc.push { i, x, w, label := d.pxTabName, active := i == st.active, dirty := d.doc.dirty, cx := dx, cn := wc : Tab }, x + w)
+      let w := ws.getD i 0
+      let x := rect.x + (ws.extract 0 i).foldl (· + ·) 0
+      let (x, w) := if x ≥ off then (x - off, w) else (0, w - min w (off - x))
+      let room := State.pxTabRoom p.geom r.w
+      let vx := max x rect.x
+      let vw := min (x + w) (rect.x + room) - min (min (x + w) (rect.x + room)) vx
+      { i, x, w, label := d.pxTabName, active := i == st.active, dirty := d.doc.dirty, cx := dx, cn := wc, vx, vw : Tab }
     some { st, cells := r, rect, tabs, left, more, focused }
   let mut out := #[]
   if let some t := one s l.tabBar true then out := out.push t
@@ -80,6 +91,29 @@ def strips (s : State) : Array Strip := Id.run do
     let s2 := s.inactiveLook
     if let some t := one s2 (layout s2).tabBar false then out := out.push t
   return out
+
+/-- Round 5 V5: the strip's room for tabs (points; the group actions' 56 at the right). -/
+def roomOf (st : Strip) : Nat := st.rect.w - min st.rect.w State.pxGroupActionsW
+
+/-- Round 5 V5: the overlay scrollbar's thumb `(x, w)` of an overflowing strip. -/
+def scrollThumb (st : Strip) : Option (Nat × Nat) := do
+  let ws := st.st.docs.map (State.pxTabWidth st.st.uiMetrics)
+  let total := ws.foldl (· + ·) 0
+  let room := roomOf st
+  if total ≤ room || room == 0 then none
+  let off := st.st.pxTabScroll room
+  let w := max 20 (room * room / total)
+  return (st.rect.x + (room - min room w) * off / max 1 (total - room), w)
+
+/-- `PxScroll.unblend` (a slider colour back to its raw colour over `bg`, drawn at alpha 133). -/
+def PxScrollUnblend (c bg : Color) : Color :=
+  match c, bg with
+  | .rgb r g b, .rgb r0 g0 b0 =>
+    let f (v v0 : UInt8) : UInt8 :=
+      let x : Int := v0.toNat + ((v.toNat : Int) - v0.toNat) * 255 / 133
+      (max 0 (min 255 x)).toNat.toUInt8
+    .rgb (f r r0) (f g g0) (f b b0)
+  | c, _ => c
 
 /-- A tab's close button box (20 points square: the 16 point icon and its padding 2). -/
 def closeBox (t : Tab) (strip : PxRect) : PxRect :=
@@ -178,7 +212,9 @@ def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
   let ty := r.y + (r.h - min r.h lb) / 2
   let iy := r.y + (r.h - min r.h 16) / 2
   -- round 5 V4: the inactive tabs' hover pills, the dividers, then the active tab's connected shape
-  out := out.push (.clip r.x r.y r.w r.h)
+  -- round 5 V5: the tabs clipped to their room (the group actions stay pinned at the right)
+  let room := roomOf st
+  out := out.push (.clip r.x r.y room r.h)
   for k in [0:st.tabs.size] do
     let t := st.tabs[k]!
     if t.active then continue
@@ -196,9 +232,11 @@ def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
       | none => barBg
     -- the first tab of any group has no left side (`.tab.active:first-child`): the card's or the
     -- groups' border is its edge
+    out := out.push (.clip r.x (r.y - min r.y 1) room (r.h + 1))
     out := out ++ activeShape r t barBg edBg line (t.x ≤ r.x) (atRight && t.x + t.w + 2 ≥ r.x + r.w)
       (nb (if k == 0 then none else some (k - 1))) (nb (some (k + 1))) atLeft atRight
-  out := out.push (.clip r.x r.y r.w r.h)
+    out := out.push .unclip
+  out := out.push (.clip r.x r.y room r.h)
   for k in [0:st.tabs.size] do
     let t := st.tabs[k]!
     let hov := hovered s ⟨t.x, r.y, t.w, r.h⟩
@@ -226,13 +264,13 @@ def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
     let icon? := if t.dirty && !(hov && closeOn) then some cpDirty else if closeOn && (t.active || hov) then some cpClose else none
     if let some c := icon? then
       if m.icons then out := out.push (.icon c (cb.x + 2) (cb.y + 2) 16 (if t.active then fgA else fgI))
-  -- `‹ ›`: the strip scrolled (the cell strip's markers)
-  let cw := (layout s).px.map (·.geom.cellW) |>.getD 700
-  if st.left && m.icons then out := out.push (.icon cpLeft r.x iy 16 fgI)
-  if st.more && m.icons then
-    let mx := r.x + (st.cells.w - min st.cells.w (1 + State.pxActionCells (((layout s).px.map (·.geom)).getD default))) * cw / 100
-    out := out.push (.icon cpRight mx iy 16 fgI)
   out := out.push .unclip
+  -- round 5 V5: no `‹ ›` (VS Code's strip scrolls): a 3 point overlay scrollbar along the strip's
+  -- bottom while the pointer is over an overflowing strip (`workbench.editor.titleScrollbarSizing`)
+  if let some (x, w) := scrollThumb st then
+    if hovered s r then
+      let c := bgOf s .scrollbarSliderBg th.dim.fg
+      out := out.push (.rect x (r.y + r.h - min (r.y + r.h) 3) w 3 (PxScrollUnblend c th.editor.bg) 0 133)
   -- the group actions
   for (cp, b) in actionBoxes st do
     if hovered s b then out := out.push (.rect b.x b.y b.w b.h (bgOf s .toolbarHoverBg barBg) VsM.radiusSmall)
@@ -246,11 +284,13 @@ def ops (s : State) : Array ChromeOp := (strips s).flatMap (stripOps s)
 last cells but one); elsewhere `none` (the tile / band mapping applies: the tabs are the cells'). -/
 def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
   let st ← (strips s).find? (·.rect.contains x y)
+  -- round 5 V5: under the group actions the tabs are clipped away
+  if x ≥ st.rect.x + roomOf st then none
   if let some t := st.tabs.find? fun t => (closeBox t st.rect).contains x y then
     return (st.cells.x + t.cx + t.cn - min t.cn 2, st.cells.y)
   -- round 5 V4: elsewhere on a (packed) tab: a cell of its label, proportionally (never its `×`)
-  if let some t := st.tabs.find? fun t => t.x ≤ x && x < t.x + t.w then
-    let k := (x - t.x) * t.cn / max t.w 1
+  if let some t := st.tabs.find? fun t => t.vx ≤ x && x < t.vx + t.vw then
+    let k := (x - t.vx) * t.cn / max t.vw 1
     return (st.cells.x + t.cx + min k (t.cn - min t.cn 3), st.cells.y)
   -- between the last tab's end and its cells' end: the strip's empty part (no cell)
   let last ← st.tabs.back?

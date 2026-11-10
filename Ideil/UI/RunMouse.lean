@@ -181,8 +181,8 @@ def tabStripMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   let l := layout s
   if l.tabBar.isEmpty || !l.tabBar.contains m.col m.row then none else
   match m.kind with
-  | .wheelUp | .wheelLeft => some (s.tabStripScroll (-1), #[])
-  | .wheelDown | .wheelRight => some (s.tabStripScroll 1, #[])
+  | .wheelUp | .wheelLeft => some (if s.pxGeom.isSome then s.tabStripScrollPx (-(wheelPts m : Int)) else s.tabStripScroll (-1), #[])  -- round 5 V5
+  | .wheelDown | .wheelRight => some (if s.pxGeom.isSome then s.tabStripScrollPx (wheelPts m) else s.tabStripScroll 1, #[])
   | .press =>
     if m.button == .middle then
       match s.tabAt l.tabBar.x m.col with
