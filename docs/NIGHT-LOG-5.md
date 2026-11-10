@@ -79,3 +79,7 @@ not start. Forks: `/Users/eric/Github/{verso,subverso,verso-blueprint}` (`docs/d
 - 2026-11-10 12:36  V6 (Opus) dispatched (worktree `/Users/eric/Github/IDEIL-wt-v6`, branch `wt-v6` from `f8e67fd`:
   the remaining cell-drawn GUI surfaces to the pixel layer, hover above-first, point-exact infoview/split widths,
   draggable fading tab-strip scrollbar, completeness sweep, 1x rendering check).
+- 2026-11-10 15:50  QA-3 done, merged `46b955f` (125 items: 95 pass, 21 fail, 4 partial; 20 findings: 1 P1, real
+  projects' imports broken by F-12's dependency check; 4 P2, traffic lights dead, short clicks lost, side bar
+  tree cut under a tall panel; 9 P3, 6 P4; 30-minute input storm: no crash, no hang, no orphans).
+- 2026-11-10 15:53  F-3 (Opus) dispatched.
