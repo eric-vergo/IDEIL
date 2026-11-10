@@ -120,6 +120,10 @@ structure PxGeom where
   cellH : Nat
   dpi : Nat := 100
   statusH : Nat := 22
+  /-- Round 5 V4: the traffic lights' inset at the title row's left (unified title bar; 0: none). -/
+  titleInset : Nat := 0
+  /-- Round 5 V4: the window is the key window. -/
+  focused : Bool := true
 deriving Repr, BEq, Inhabited
 
 /-! Round 5 V3: VS Code 1.145.2's floating-panels ("modern UI") metrics in points, measured on the
@@ -522,7 +526,8 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   let W := g.winW
   let H := g.winH
   let cmd := !l.commandBar.isEmpty
-  let top := if cmd then VsM.titleH else VsM.gap
+  -- round 5 V4: under a unified title bar the row is always there (the traffic lights are on it)
+  let top := if cmd || g.titleInset > 0 then VsM.titleH else VsM.gap
   let statusTop := H - min H VsM.statusAreaH
   let bottom := statusTop - min statusTop VsM.gap
   let sideW := l.sidebar.w
@@ -626,9 +631,10 @@ def hitPt (l : Layout) (x y : Nat) (wide : Bool := true) : Option Region :=
 /-- Round 5 V3: the side bar's rows in the composed layout: under its 35 point title, as many 22
 point rows (VS Code's list rows) as its card holds; the reducer's sidebar rectangle is cut to them. -/
 def sidebarRowsPx (l : Layout) (g : PxGeom) : Nat :=
-  let top := if l.commandBar.isEmpty then VsM.gap else VsM.titleH
+  let top := if l.commandBar.isEmpty && g.titleInset == 0 then VsM.gap else VsM.titleH
   let bottom := g.winH - min g.winH (VsM.statusAreaH + VsM.gap)
-  (bottom - min bottom (top + 2 + VsM.paneTitleH)) / VsM.rowH
+  -- round 5 V4: room for two 28 point section headers (the folder's, OUTLINE's; `PxSide.headerH`)
+  (bottom - min bottom (top + 2 + VsM.paneTitleH + 12)) / VsM.rowH
 
 def pxSidebar (l : Layout) (g? : Option PxGeom) : Layout :=
   match g? with

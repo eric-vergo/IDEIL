@@ -26,6 +26,7 @@ Font ideil_gui_load_cps(const char *path, int size, const int *cps, int n) {
  * into stb's ascender-to-descender pixel height). Small sizes get a 2x atlas (sharper). */
 void ideil_gui_load_font(const char *path, int size) {
   if (path != g_path) { strncpy(g_path, path, sizeof g_path - 1); g_path[sizeof g_path - 1] = 0; }
+  ideil_gui_mono_font(g_path, size);  /* round 5 V4: CoreText glyphs (c/ideil_gui_monotext.c) */
   size = (int)(size * ideil_gui_ttf_ratio(g_path[0] && FileExists(g_path) ? g_path : "/System/Library/Fonts/SFNSMono.ttf") + 0.5f);
   int n = 0, k = 0; size_t nr = sizeof RANGES / sizeof RANGES[0];
   for (size_t i = 0; i < nr; i++) n += RANGES[i][1] - RANGES[i][0] + 1;

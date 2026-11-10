@@ -1,10 +1,9 @@
 /* IDEIL GUI UI font (round 5 V1, docs/decisions/WP5-V1-pixel-chrome.md), linked only into
- * ideil-gui. Under 100 lines; see docs/PURITY.md. The proportional UI font (SF Pro, `SFNS.ttf`;
- * bold: Helvetica Neue Bold, face 1 of `HelveticaNeue.ttc`) at an em size in points, loaded at
- * points x the DPI scale (1:1 texels on Retina), glyphs it lacks from the editor's fallback chain;
- * text drawn and measured with the same advances, so Lean's width table (`UiMetrics`) is exact.
- * Also the TrueType helpers: a `.ttc` face selected for stb_truetype (which only reads offset 0)
- * and the em ratio (ascender - descender) / unitsPerEm. Main thread only (inside MAIN blocks). */
+ * ideil-gui. Under 100 lines; see docs/PURITY.md. Round 5 V4: the UI text is CoreText's
+ * (c/ideil_gui_uitext.c) unless IDEIL_UI_TEXT=stb; then V1's stb path here: SF Pro (`SFNS.ttf`;
+ * bold Helvetica Neue Bold) at points x the DPI scale, glyphs it lacks from the editor's chain;
+ * drawn and measured with the same advances (Lean's `UiMetrics` is exact). Also the TrueType
+ * helpers: a `.ttc` face for stb_truetype and the (ascender - descender) / unitsPerEm ratio. */
 #ifdef __APPLE__
 #include <stdlib.h>
 #include <string.h>
@@ -66,8 +65,9 @@ static Font *ui_font(int px, int bold) {
 }
 /* Draw (`draw`) or only measure UTF-8 `s` with its line box's top-left at (x, y) points, em `size`
  * points, `kp` canvas pixels per point; returns the width in points. */
-float ideil_gui_ui_text(const char *s, float x, float y, int size, int bold, Color c, int draw, float kp) {
-  Font *u = ui_font((int)(size * kp + 0.5f), bold); if (!u) return 0;
+float ideil_gui_ui_text(const char *s, float x, float y, int size, int weight, Color c, int draw, float kp) {
+  if (ideil_gui_uitext_on()) return ideil_gui_uitext(s, x, y, size, weight, c, draw, kp);  /* V4: CoreText */
+  int bold = weight >= 600; Font *u = ui_font((int)(size * kp + 0.5f), bold); if (!u) return 0;
   float fs = u->baseSize / kp, x0 = x; int sz;
   for (; *s; s += sz) {
     int cp = GetCodepointNext(s, &sz); Font *f = u; int gi = GetGlyphIndex(*f, cp);
@@ -82,17 +82,18 @@ static float kpt(void) { float k = GetWindowScaleDPI().x; return k > 0 ? k : 1; 
 /* Width of `text` (points x 100). */
 LEAN_EXPORT lean_obj_res ideil_gui_ui_measure(b_lean_obj_arg text, uint32_t size, uint32_t weight, lean_obj_arg w) {
   __block float r = 0;
-  MAIN(r = ideil_gui_ui_text(lean_string_cstr(text), 0, 0, size, weight >= 600, WHITE, 0, kpt()););
+  MAIN(r = ideil_gui_ui_text(lean_string_cstr(text), 0, 0, size, weight, WHITE, 0, kpt()););
   return lean_io_result_mk_ok(lean_box_uint32((uint32_t)(r * 100 + 0.5f)));
 }
 /* For `UiMetrics`: the line box height, then each character's advance (points x 100). */
 LEAN_EXPORT lean_obj_res ideil_gui_ui_advances(b_lean_obj_arg text, uint32_t size, uint32_t weight, lean_obj_arg w) {
   __block lean_object *a = lean_mk_empty_array(); __block const char *s = lean_string_cstr(text);
-  MAIN(float k = kpt(); Font *u = ui_font((int)(size * k + 0.5f), weight >= 600);
-    a = lean_array_push(a, lean_box_uint32(u ? (uint32_t)(u->baseSize / k * 100 + 0.5f) : size * 120)); int sz;
+  MAIN(float k = kpt(); Font *u = ideil_gui_uitext_on() ? NULL : ui_font((int)(size * k + 0.5f), weight >= 600);
+    float box = ideil_gui_uitext_on() ? ideil_gui_uitext_box(size, weight) : u ? u->baseSize / k : size * 1.2f;
+    a = lean_array_push(a, lean_box_uint32((uint32_t)(box * 100 + 0.5f))); int sz;
     for (; *s; s += sz) { char b[8] = {0}; GetCodepointNext(s, &sz); memcpy(b, s, sz);
-      a = lean_array_push(a, lean_box_uint32((uint32_t)(ideil_gui_ui_text(b, 0, 0, size, weight >= 600, WHITE, 0, k) * 100 + 0.5f))); });
+      a = lean_array_push(a, lean_box_uint32((uint32_t)(ideil_gui_ui_text(b, 0, 0, size, weight, WHITE, 0, k) * 100 + 0.5f))); });
   return lean_io_result_mk_ok(a);
 }
-void ideil_gui_ui_unload(void) { for (int i = 0; i < g_nui; i++) UnloadFont(g_ui[i].f); g_nui = 0; }
+void ideil_gui_ui_unload(void) { for (int i = 0; i < g_nui; i++) UnloadFont(g_ui[i].f); g_nui = 0; ideil_gui_uitext_unload(); }
 #endif

@@ -241,6 +241,20 @@ target ideil_gui_px_o pkg : System.FilePath := guiObj pkg "ideil_gui_px"
 target ideil_gui_icons_o pkg : System.FilePath := guiObj pkg "ideil_gui_icons"
 /-- Round 5 V3 (docs/decisions/WP5-V3-chrome.md): the canvas tile by tile, the cursor at a point. -/
 target ideil_gui_tiles_o pkg : System.FilePath := guiObj pkg "ideil_gui_tiles"
+/-- Round 5 V4 (docs/decisions/WP5-V4-rendering.md): anti-aliased rounded rectangles. -/
+target ideil_gui_shape_o pkg : System.FilePath := guiObj pkg "ideil_gui_shape"
+/-- Round 5 V4 (docs/decisions/WP5-V4-text.md): UI text from CoreText glyphs (atlas in C, raster in ObjC). -/
+target ideil_gui_uitext_o pkg : System.FilePath := guiObj pkg "ideil_gui_uitext"
+target ideil_gui_monotext_o pkg : System.FilePath := guiObj pkg "ideil_gui_monotext"
+/-- Round 5 V4 (docs/decisions/WP5-V4-titlebar.md): the unified title bar. -/
+target ideil_gui_titlebar_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_titlebar.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_titlebar.m"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
+target ideil_gui_ct_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_ct.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_ct.m"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc"] "cc"
 
 /-- Round 4 C3 checks (`LeanTests/C3Image.lean`, run by `ideil-gui-test`). -/
 lean_lib C3Tests where
@@ -297,6 +311,10 @@ lean_lib V1Tests where
 /-- Round 5 V3 checks (`LeanTests/V3Chrome.lean`, run by `ideil-gui-test`). -/
 lean_lib V3Tests where
   roots := #[`LeanTests.V3Chrome]
+
+/-- Round 5 V4 checks (`LeanTests/V4Polish.lean`, run by `ideil-gui-test`). -/
+lean_lib V4Tests where
+  roots := #[`LeanTests.V4Polish]
 
 -- V2 begin
 /-- Round 5 V2 checks (`LeanTests/V2Theme.lean`, run by `ideil-gui-test`). -/
@@ -379,7 +397,8 @@ lean_exe «ideil-gui» where
     ideil_gui_webfind_o,  -- round 5 B7
     ideil_gui_webeval_o,  -- round 5 B9
     ideil_gui_ui_o, ideil_gui_px_o, ideil_gui_icons_o,  -- round 5 V1
-    ideil_gui_tiles_o]  -- round 5 V3
+    ideil_gui_tiles_o,  -- round 5 V3
+    ideil_gui_shape_o, ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o, ideil_gui_titlebar_o]  -- round 5 V4
   -- `-e`: start at the trampoline in c/ideil_gui_main.c (see docs/decisions/WP-14-main-thread.md).
   -- F-A: raylib is linked statically (`libraylib.a`, with the GLFW it bundles) so that
   -- c/ideil_gui_keys.c can call GLFW's public API, which Homebrew's dylib does not export.
@@ -390,7 +409,7 @@ lean_exe «ideil-gui» where
     return #[rl ++ "/lib/libraylib.a", "-F" ++ sdk ++ "/System/Library/Frameworks", "-L" ++ sdk ++ "/usr/lib",
       "-framework", "Cocoa", "-framework", "IOKit",
       "-framework", "OpenGL", "-framework", "CoreVideo", "-framework", "QuartzCore",
-      "-framework", "CoreGraphics", "-framework", "CoreServices", "-framework", "Foundation",
+      "-framework", "CoreGraphics", "-framework", "CoreText", "-framework", "CoreServices", "-framework", "Foundation",
       "-framework", "AppKit", "-framework", "UniformTypeIdentifiers", "-framework", "WebKit", "-lobjc", "-Wl,-e,_ideil_gui_entry",
       -- WP3-U3b: the GUI is the bundle's executable; Lean's linker otherwise stamps minos 99.0, which
       -- LaunchServices refuses (-10825). 26.0: what Homebrew's static libraylib.a is built

@@ -141,7 +141,8 @@ def pxSync (b : Backend) (sh : Shell) : IO Shell := do
   let (w, h) ← b.windowPt
   let (cw, ch) := cellOf (← b.fontMetrics)
   let dpi := max 1 (← b.dpiScale)
-  let g : PxGeom := { winW := w, winH := h, cellW := cw * 10000 / dpi, cellH := ch * 10000 / dpi, dpi, statusH := statusBarPt }
+  let g : PxGeom := { winW := w, winH := h, cellW := cw * 10000 / dpi, cellH := ch * 10000 / dpi, dpi, statusH := statusBarPt,
+                      titleInset := ← b.titleInset, focused := ← b.windowFocused }
   if sh.st.pxGeom == some g then return sh
   let um ← if sh.st.pxGeom.map (·.dpi) == some dpi && !sh.st.uiMetrics.faces.isEmpty then pure sh.st.uiMetrics else uiMetricsOf b
   return { sh with st := { sh.st with pxGeom := some g, uiMetrics := um }, needFrame := true }
@@ -308,6 +309,7 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   let scr := if sh.st.pxGeom.isSome then PxFrame.screen sh.st scr else scr
   if let some g := sh.st.pxGeom then
     b.setTargets (PxTargets.lines sh.st)
+    b.setTitleNoDrag (PxTitle.noDrag sh.st)  -- round 5 V4: the unified title bar
     -- the extras of the grid this window fits (not the state's: a resize may still be on its way)
     let (fc, fr) := PxFrame.fitGrid sh.st g
     b.setGridExtra (g.winW - min g.winW (fc * g.cellW / 100)) (g.winH - min g.winH (fr * g.cellH / 100))

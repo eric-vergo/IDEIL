@@ -37,13 +37,23 @@ int ideil_gui_hook_keys(void);
 lean_object *ideil_gui_drain_keys(lean_object *a, uint32_t mods);
 /* c/ideil_gui_menu.m (WP3-U3): regular activation policy + activate, after InitWindow. */
 void ideil_gui_cocoa_activate(void);
+int ideil_gui_title_unify(void);  /* round 5 V4: c/ideil_gui_titlebar.m */
 /* Round 5 V1 (pixel chrome): c/ideil_gui_ui.c (UI font, TrueType helpers), _px.c, _icons.c */
 float ideil_gui_ttf_prep(unsigned char *d, int sz, int face); float ideil_gui_ttf_ratio(const char *path);
 Font ideil_gui_load_face(const char *path, int face, float size, int em, const int *cps, int n);
-float ideil_gui_ui_text(const char *s, float x, float y, int size, int bold, Color c, int draw, float kp);
+float ideil_gui_ui_text(const char *s, float x, float y, int size, int weight, Color c, int draw, float kp);
 void ideil_gui_replay_px(float k); void ideil_gui_ui_unload(void); void ideil_gui_icons_unload(void);
 int ideil_gui_icon_draw(int cp, float x, float y, int size, Color c, float kp);
 /* Round 5 V3: c/ideil_gui_tiles.c (the canvas tile by tile, the cursor at a point); _px.c's under layer */
 void ideil_gui_blit(float k); void ideil_gui_cursor_px(float k); void ideil_gui_replay_px_under(float k);
+/* Round 5 V4: c/ideil_gui_shape.c (anti-aliased rounded rectangles) */
+void ideil_gui_shape(Rectangle r, float rad, float thick, Color c, float kp); void ideil_gui_shape_unload(void);
+/* Round 5 V4: c/ideil_gui_uitext.c (UI text from CoreText glyphs, c/ideil_gui_ct.m) */
+int ideil_gui_uitext_on(void); float ideil_gui_uitext_box(int size, int weight); void ideil_gui_uitext_unload(void);
+float ideil_gui_uitext(const char *s, float x, float y, int size, int weight, Color c, int draw, float kp);
+typedef struct { int cp, key, page, x, y, w, h, ox, oy; float adv; } IdeilGlyph;  /* an atlas entry */
+IdeilGlyph *ideil_gui_glyph(int cp, int size, float k, int weight, int fid); Texture2D ideil_gui_glyph_page(int page);
+int ideil_gui_mono_draw(int cp, float x, float y, Color c, int cells, int bold);  /* c/ideil_gui_monotext.c */
+void ideil_gui_mono_font(const char *path, int em);
 #endif
 #endif

@@ -1,0 +1,94 @@
+/* IDEIL GUI UI text from CoreText glyphs (round 5 V4, docs/decisions/WP5-V4-text.md), linked only
+ * into ideil-gui. Under 100 lines; see docs/PURITY.md. Glyphs come from c/ideil_gui_ct.m (one
+ * coverage mask per code point, size and weight) and are packed into 1024 x 1024 white-with-alpha
+ * atlas pages (shelf packing; when the pages are full they are all dropped and refilled); text is
+ * drawn glyph by glyph, each glyph's origin on a whole device pixel, advancing by the glyph's
+ * advance in points (measurement uses the same advances, so Lean's `UiMetrics` widths are exact).
+ * `IDEIL_UI_TEXT=stb` keeps V1's stb_truetype path (c/ideil_gui_ui.c). Main thread only. */
+#ifdef __APPLE__
+#include <stdlib.h>
+#include <string.h>
+#include "ideil_gui.h"
+#include <rlgl.h>
+typedef struct { float adv, asc, desc; int w, h, ox, oy; unsigned char *mask; } IdeilCtGlyph;
+int ideil_ct_glyph(int cp, float pt, float k, int weight, int fid, IdeilCtGlyph *g);
+void ideil_ct_metrics(float pt, int weight, int fid, float *box, float *asc);
+typedef IdeilGlyph Ent;
+#define NENT 8192
+#define NPAGE 4
+#define PW 1024
+static Ent g_ent[NENT]; static int g_used[NENT];
+static Texture2D g_page[NPAGE]; static int g_npage = 0, g_sx = 0, g_sy = 0, g_sh = 0, g_mode = -1;
+int ideil_gui_uitext_on(void) {
+  if (g_mode < 0) { const char *e = getenv("IDEIL_UI_TEXT"); g_mode = !(e && strcmp(e, "stb") == 0); }
+  return g_mode;
+}
+static void reset(void) {
+  rlDrawRenderBatchActive();  /* glyphs already queued use the pages */
+  for (int i = 0; i < g_npage; i++) UnloadTexture(g_page[i]);
+  g_npage = 0; g_sx = g_sy = g_sh = 0; memset(g_used, 0, sizeof g_used);
+}
+static int newpage(void) {
+  if (g_npage == NPAGE) return 0;
+  Image im = GenImageColor(PW, PW, BLANK); ImageFormat(&im, PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA);
+  g_page[g_npage] = LoadTextureFromImage(im); UnloadImage(im);
+  SetTextureFilter(g_page[g_npage], TEXTURE_FILTER_POINT);
+  g_npage++; g_sx = g_sy = g_sh = 0; return 1;
+}
+/* The entry of `cp` in font `fid` (0 the UI font, 1 the editor's, 2 the Codicons) at `size` device pixels per em
+ * (`k` per point) and `weight`, rasterised on first use. */
+IdeilGlyph *ideil_gui_glyph(int cp, int size, float k, int weight, int fid) {
+  int key = (size * 4 + (weight >= 650 ? 2 : weight >= 500 ? 1 : 0)) * 3 + fid;
+  unsigned hsh = ((unsigned)cp * 2654435761u ^ (unsigned)key * 40503u) % NENT;
+  for (int i = 0; i < NENT; i++, hsh = (hsh + 1) % NENT) {
+    if (!g_used[hsh]) break;
+    if (g_ent[hsh].cp == cp && g_ent[hsh].key == key) return &g_ent[hsh];
+  }
+  if (g_used[hsh]) { reset(); return ideil_gui_glyph(cp, size, k, weight, fid); }
+  IdeilCtGlyph c; Ent e = {cp, key, -1, 0, 0, 0, 0, 0, 0, 0};
+  if (!ideil_ct_glyph(cp, size / k, k, weight, fid, &c)) e.adv = -1;
+  else {
+    e.adv = c.adv; e.w = c.w; e.h = c.h; e.ox = c.ox; e.oy = c.oy;
+    if (c.mask && c.w < PW && c.h < PW) {
+      if (g_sx + c.w > PW) { g_sx = 0; g_sy += g_sh; g_sh = 0; }
+      if ((g_npage == 0 || g_sy + c.h > PW) && !newpage()) { free(c.mask); reset(); return ideil_gui_glyph(cp, size, k, weight, fid); }
+      unsigned char *ga = malloc((size_t)c.w * c.h * 2);
+      if (ga) {
+        for (int i = 0; i < c.w * c.h; i++) { ga[2 * i] = 255; ga[2 * i + 1] = c.mask[i]; }
+        UpdateTextureRec(g_page[g_npage - 1], (Rectangle){g_sx, g_sy, c.w, c.h}, ga); free(ga);
+        e.page = g_npage - 1; e.x = g_sx; e.y = g_sy;
+      }
+      g_sx += c.w + 1; if (c.h + 1 > g_sh) g_sh = c.h + 1;
+    }
+    free(c.mask);
+  }
+  g_ent[hsh] = e; g_used[hsh] = 1; return &g_ent[hsh];
+}
+/* As ideil_gui_ui_text (c/ideil_gui_ui.c): draw (`draw`) or measure UTF-8 `s`, its line box's top-left
+ * at (x, y) points, em `size` points, `kp` device pixels per point; the width in points. Characters
+ * no font has advance by nothing. */
+static void metrics(int size, int weight, float *box, float *asc) {
+  static int ks[8], kw[8], n = 0; static float kb[8], ka[8];
+  for (int i = 0; i < n; i++) if (ks[i] == size && kw[i] == weight) { *box = kb[i]; *asc = ka[i]; return; }
+  ideil_ct_metrics((float)size, weight, 0, box, asc);
+  int i = n < 8 ? n++ : (size + weight) % 8; ks[i] = size; kw[i] = weight; kb[i] = *box; ka[i] = *asc;
+}
+float ideil_gui_uitext(const char *s, float x, float y, int size, int weight, Color c, int draw, float kp) {
+  float box, asc; metrics(size, weight, &box, &asc);
+  int px = (int)(size * kp + 0.5f); float x0 = x, base = y + asc; int sz;
+  for (; *s; s += sz) {
+    int cp = GetCodepointNext(s, &sz); Ent *e = ideil_gui_glyph(cp, px, kp, weight, 0);
+    if (e->adv < 0) continue;
+    if (draw && e->page >= 0) {
+      float gx = (float)(int)(x * kp + 0.5f) + e->ox, gy = (float)(int)(base * kp + 0.5f) - e->oy;
+      DrawTexturePro(g_page[e->page], (Rectangle){e->x, e->y, e->w, e->h},
+        (Rectangle){gx / kp, gy / kp, e->w / kp, e->h / kp}, (Vector2){0, 0}, 0, c);
+    }
+    x += e->adv;
+  }
+  return x - x0;
+}
+float ideil_gui_uitext_box(int size, int weight) { float box, asc; metrics(size, weight, &box, &asc); return box; }
+void ideil_gui_uitext_unload(void) { reset(); }
+Texture2D ideil_gui_glyph_page(int page) { return g_page[page]; }
+#endif

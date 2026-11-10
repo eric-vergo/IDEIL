@@ -4,13 +4,14 @@
  * (c/ideil_gui_ui.c), Codicons (c/ideil_gui_icons.c), clip rectangles (a stack, each intersected
  * with the one below). Like the decorations (c/ideil_gui_win.c) the store is replaced when Lean's
  * ops change and replayed every frame inside ideil_gui_end's MAIN, after the cells, decorations
- * and images, before the cursor. Colours are 0xRRGGBBAA: alpha blends. */
+ * and images, before the cursor. Colours are 0xRRGGBBAA: alpha blends. Round 5 V4: rounded shapes
+ * are anti-aliased (c/ideil_gui_shape.c). */
 #ifdef __APPLE__
 #include <string.h>
 #include "ideil_gui.h"
 /* kind 0 fill (a x, b y, c w, d h, e radius), 1 stroke (+ f thickness), 2 line (a b -> c d, e
  * thickness), 3 text (a x, b y, c size, d weight, s pool offset), 4 icon (a x, b y, c size, s code
- * point), 5 clip (a b c d), 6 unclip. */
+ * point), 5 clip (a b c d), 6 unclip, 7 the tiles' place, 8 a shadow (a b c d, e radius, f blur). */
 typedef struct { uint8_t kind; uint16_t a, b, c, d, e, f; uint32_t color, s; } Op;
 #define NOPS 4096
 #define NPOOL 65536
@@ -32,10 +33,6 @@ LEAN_EXPORT lean_obj_res ideil_gui_px_text(uint32_t x, uint32_t y, b_lean_obj_ar
       g_ops[g_nops++] = (Op){3, x, y, size, weight, 0, 0, color, (uint32_t)g_npool}; g_npool += (int)n + 1; });
   return lean_io_result_mk_ok(lean_box(0));
 }
-static float roundness(Rectangle r, float rad) {
-  float m = r.width < r.height ? r.width : r.height, v = m > 0 ? 2.0f * rad / m : 0;
-  return v > 1 ? 1 : v;
-}
 static Rectangle meet(Rectangle a, Rectangle b) {
   float x0 = a.x > b.x ? a.x : b.x, y0 = a.y > b.y ? a.y : b.y;
   float x1 = a.x + a.width < b.x + b.width ? a.x + a.width : b.x + b.width;
@@ -55,15 +52,15 @@ static void replay(float k, int from, int to) {
     Op *p = &g_ops[i]; Color col = GetColor(p->color);
     Rectangle r = {p->a, p->b, p->c, p->d};
     switch (p->kind) {
-    case 0: if (p->e) DrawRectangleRounded(r, roundness(r, p->e), 8, col); else DrawRectangleRec(r, col); break;
-    case 1: if (p->e) DrawRectangleRoundedLinesEx(r, roundness(r, p->e), 8, p->f, col);
-            else DrawRectangleLinesEx(r, p->f, col); break;
+    case 0: if (p->e) ideil_gui_shape(r, p->e, 0, col, kp); else DrawRectangleRec(r, col); break;
+    case 1: if (p->e) ideil_gui_shape(r, p->e, p->f, col, kp); else DrawRectangleLinesEx(r, p->f, col); break;
     case 2: DrawLineEx((Vector2){p->a, p->b}, (Vector2){p->c, p->d}, p->e ? p->e : 1, col); break;
-    case 3: ideil_gui_ui_text(g_pool + p->s, p->a, p->b, p->c, p->d >= 600, col, 1, kp); break;
+    case 3: ideil_gui_ui_text(g_pool + p->s, p->a, p->b, p->c, p->d, col, 1, kp); break;
     case 4: ideil_gui_icon_draw((int)p->s, p->a, p->b, p->c, col, kp); break;
     case 5: if (depth > 0) r = meet(r, stack[depth - 1]);
             if (depth < 8) stack[depth++] = r;
             scissor(r); break;
+    case 8: ideil_gui_shape(r, p->e, -(float)p->f, col, kp); break;  /* V4: a shadow, blur f */
     case 6: if (depth > 0) depth--;
             if (depth > 0) scissor(stack[depth - 1]); else EndScissorMode(); break;
     }
