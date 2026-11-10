@@ -334,6 +334,10 @@ lean_lib V5Tests where
 lean_lib V6Tests where
   roots := #[`LeanTests.V6Pages]
 
+/-- Round 5 V7 checks (`LeanTests/V7Polish.lean`, run by `ideil-gui-test`). -/
+lean_lib V7Tests where
+  roots := #[`LeanTests.V7Polish]
+
 -- V2 begin
 /-- Round 5 V2 checks (`LeanTests/V2Theme.lean`, run by `ideil-gui-test`). -/
 lean_lib V2Tests where

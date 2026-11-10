@@ -23,6 +23,8 @@ docs/qa/**/*.png
 !docs/qa/round6/v5/*.png
 # V6 comparisons, before / after (WP5-V6)
 !docs/qa/round6/v6/*.png
+# V7 comparisons, before / after, and the contact sheets (WP5-V7)
+!docs/qa/round6/v7/*.png
 *.ndjson
 __pycache__/
 .claude/

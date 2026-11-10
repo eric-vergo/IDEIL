@@ -1,4 +1,5 @@
 import Ideil.UI.RunTree
+import Ideil.UI.Chrome  -- round 5 V7: the OUTLINE section's rows (the inline input's place)
 
 /-!
 # Explorer: New File… / New Folder… / Rename… / Delete… (round 4 M2)
@@ -44,6 +45,103 @@ def treeNameCheck (name : String) : Except String String :=
   else if n == "." || n == ".." then .error "Not a valid name"
   else .ok n
 
+/-! ## Round 5 V7: the inline name input (VS Code's explorer edit box)
+
+With pixel chrome and the side bar shown, the name prompt is drawn in the tree (`PxSide`) instead of
+the centred quick input: on the renamed row, or on a row inserted in the folder (a new folder right
+under the folder's row, a new file after its sub-folders: where VS Code's empty placeholder sorts).
+The prompt stays the reducer's quick-pick input (its keys, Enter, Esc); only the presentation and
+the mouse differ (`treeInlineMouse`). The terminal and `IDEIL_PX_CHROME=off` keep the quick input. -/
+
+/-- Where the inline input is: `row` the side bar row (0: the reducer's `sidebar.y`), `inserted` a
+row added under the folder (the tree's rows below it move down one), `depth` its tree depth. -/
+structure TreeInline where
+  op : TreeOp
+  row : Nat
+  inserted : Bool
+  depth : Nat
+  isDir : Bool
+deriving Repr, BEq, Inhabited
+
+/-- The inline input's place for `op`, if the tree shows its row (else the quick input stays). -/
+def treeInlineAt? (s : State) (op : TreeOp) : Option TreeInline := do
+  let l := layout s
+  if l.px.isNone || l.sidebar.isEmpty || s.tree.root.toString.isEmpty then none
+  let treeH := l.sidebar.h - min l.sidebar.h (Chrome.outlineRect s l).h
+  let rs := s.tree.rows
+  let p := FileTree.normPath op.path
+  let i ← rs.findIdx? fun r => FileTree.normPath r.path == p
+  let sc := s.tree.scroll
+  if i < sc then none
+  match op.kind with
+  | .rename =>
+    if i - sc ≥ treeH then none
+    let r := rs[i]!
+    return { op, row := i - sc, inserted := false, depth := r.depth, isDir := r.node.isDir }
+  | k =>
+    let d := rs[i]!.depth
+    -- a new file goes after the folder's sub-folders (and their open contents)
+    let rec skip (j fuel : Nat) : Nat :=
+      match fuel with
+      | 0 => j
+      | f + 1 =>
+        match rs[j]? with
+        | some r => if r.depth > d + 1 || (r.depth == d + 1 && r.node.isDir) then skip (j + 1) f else j
+        | none => j
+    let j := if k == .newFolder then i + 1 else skip (i + 1) rs.size
+    if j - sc ≥ treeH then none
+    return { op, row := j - sc, inserted := true, depth := d + 1, isDir := k == .newFolder }
+
+/-- The open inline input (the name prompt open, the tree showing its place). -/
+def treeInline? (s : State) : Option TreeInline :=
+  match s.overlay, s.treeOp? with
+  | some (.quickPick q), some op =>
+    match q.effMode with
+    | .input _ _ => if q.inputRow?.isSome then s.treeInlineAt? op else none
+    | _ => none
+  | _, _ => none
+
+/-- VS Code's `validateFileName` for a typed name (its messages): `(message, isError)`; a warning
+does not stop Enter. IDEIL also refuses a `/` inside (VS Code creates the folders on the way). -/
+def treeInlineMessage? (s : State) (op : TreeOp) (text : String) : Option (String × Bool) :=
+  let n := (text.dropWhile (· == '\t')).toString
+  if n.trimAscii.isEmpty then some ("A file or folder name must be provided.", true)
+  else if n.startsWith "/" then some ("A file or folder name cannot start with a slash.", true)
+  else if n.contains '/' then some ("A name cannot contain `/`.", true)
+  else
+    let t := n.trimAscii.toString
+    let dir := if op.kind == .rename then op.path.parent.getD op.path else op.path
+    let siblings := ((s.tree.node? (FileTree.normPath dir)).bind (·.children)).getD #[]
+    let same := op.kind == .rename && some t == op.path.fileName
+    if t == "." || t == ".." then some (s!"The name **{t}** is not valid as a file or folder name. Please choose a different name.", true)
+    else if !same && siblings.any (·.name == t) then
+      some (s!"A file or folder **{t}** already exists at this location. Please choose a different name.", true)
+    else if n.trimAscii.toString != n then some ("Leading or trailing whitespace detected in file or folder name.", false)
+    else none
+
+/-- The inline input's message for its current text. -/
+def treeInlineMsg? (s : State) : Option (String × Bool) := do
+  let ti ← s.treeInline?
+  let some (.quickPick q) := s.overlay | none
+  s.treeInlineMessage? ti.op q.query
+
+/-- A press while the inline input is open: on the input (kept), or elsewhere (VS Code's blur:
+commit when the name is valid, else cancel; then the press acts, its row the tree's row it shows). -/
+inductive InlinePress where
+  | inside
+  | blur (commit : Bool) (m : Ideil.Term.Mouse)
+
+def treeInlineMouse? (s : State) (m : Ideil.Term.Mouse) : Option (QuickPickState × InlinePress) := do
+  let ti ← s.treeInline?
+  let some (.quickPick q) := s.overlay | none
+  if m.kind != .press then none
+  let sb := (layout s).sidebar
+  let inSide := sb.x ≤ m.col && m.col < sb.x + sb.w && sb.y ≤ m.row && m.row < sb.y + sb.h
+  if inSide && m.row == sb.y + ti.row then return (q, .inside)
+  let commit := !(s.treeInlineMessage? ti.op q.query).any (·.2)
+  let row := if ti.inserted && inSide && m.row > sb.y + ti.row then m.row - 1 else m.row
+  return (q, .blur commit { m with row })
+
 /-- The accept row's label of a prompt. -/
 def treeOpLabel : TreeOpKind → String
   | .newFile => "[Create]" | .newFolder => "[Create]" | .rename => "[Rename]"
@@ -63,6 +161,8 @@ def treeOpPrompt (s : State) (op : TreeOp) (query : String := "") : State :=
     | .newFile => s!"New file in {place}/"
     | .newFolder => s!"New folder in {place}/"
     | .rename => s!"Rename {place}"
+  -- round 5 V7: no message for the inline input (the tree shows where)
+  let message := if (s.treeInlineAt? op).isSome then s.message else message
   let s := { s.openQuickPick (.input title fun _ => some .treeOpAccept) (query := query) with treeOp? := some op, message }
   match s.overlay with
   | some (.quickPick q) => { s with overlay := some (.quickPick { q with inputRow? := some (treeOpLabel op.kind) }.refresh) }
@@ -90,6 +190,15 @@ def treeDeleteDialog (s : State) (p : System.FilePath) (isDir : Bool) : State :=
 def treeOpAccept (s : State) : State × Array Cmd :=
   match s.treeOp?, s.pickAccepted? with
   | some op, some text =>
+    -- round 5 V7: in the inline input an invalid name keeps the input open (VS Code's Enter
+    -- validates first); its message shows under it
+    let invalid := (s.treeInlineAt? op).isSome && (s.treeInlineMessage? op text).any (·.2)
+    if invalid then
+      let s := s.treeOpPrompt op text
+      match s.overlay with
+      | some (.quickPick q) => ({ s with overlay := some (.quickPick { q with selectAll := false }), pickAccepted? := none }, #[])
+      | _ => (s, #[])
+    else
     let s := { s with treeOp? := none, pickAccepted? := none }
     match treeNameCheck text with
     | .error e => ({ s with message := e }, #[])

@@ -1,6 +1,7 @@
 import Ideil.UI.View
 import Ideil.UI.IconGap  -- round 5 V5
 import Ideil.UI.PxIcons
+import Ideil.UI.RunTreeOps  -- round 5 V7: the inline name input
 
 /-!
 # The activity bar and the side bar in pixels (round 5 V3)
@@ -123,6 +124,8 @@ structure Row where
   header : Bool := false
   selected : Bool := false
   active : Bool := false
+  /-- Round 5 V7: the inline name input (`label` its text). -/
+  input : Bool := false
 deriving Inhabited
 
 /-- The rows the reducer's side bar shows (`FileTree.draw`'s rows and the OUTLINE section). -/
@@ -137,8 +140,17 @@ def rows (s : State) (l : Layout) : Array Row := Id.run do
   let activeP := abs s.doc.path
   let mut out : Array Row := #[]
   let rs := t.rows
+  -- round 5 V7: the inline name input (on its row, or a row inserted under its folder)
+  let ti? := s.treeInline?
+  let query := match s.overlay with | some (.quickPick q) => q.query | _ => ""
   for r in [0:treeH] do
-    let i := t.scroll + r
+    let i := t.scroll + r - (match ti? with | some ti => if ti.inserted && r > ti.row then 1 else 0 | none => 0)
+    if let some ti := ti? then
+      if r == ti.row then
+        let (ic, tw) := if ti.isDir then ((PxIcons.folder false, fgOf s .iconFg th.dim.fg), some false) else (PxIcons.ofName (if query.isEmpty then "file" else query), none)
+        out := out.push { depth := ti.depth - min ti.depth 1, twistie := tw, icon := some ic, label := query, fg, input := true,
+                          selected := false }
+        continue
     match rs[i]? with
     | none =>
       if r == 0 && t.root.toString.isEmpty then out := out.push { depth := 0, label := "You have not yet opened a folder.", fg := th.dim.fg }
@@ -200,6 +212,97 @@ def headerFlags (s : State) : Array Bool := (rows s (layout s)).map (·.header)
 /-- The rectangle of row `k` in the frame (the headers 28 high). -/
 def rowRectS (s : State) (p : PxLayout) (k : Nat) : PxRect := rowRectH p (headerFlags s) k
 
+/-- Round 5 V7: the label's x of a row (the icon's gap after it). -/
+def inputX (m : UiMetrics) (r : Row) (rr : PxRect) : Nat :=
+  let x0 := rr.x + IconGap.treeIndent r.depth
+  IconGap.labelX m .label (x0 + IconGap.twistieBox)
+
+/-- Round 5 V7: the inline input's box in row `rr` from the label's x. -/
+def inputRect (rr : PxRect) (x : Nat) : PxRect := ⟨x, rr.y + 1, rr.x + rr.w - min (rr.x + rr.w) (x + 4), VsM.rowH - 2⟩
+
+/-- Round 5 V7: VS Code's input validation colours (`inputValidation.*`, Dark 2026 / Light 2026):
+background, border, foreground for an error (`true`) or a warning. -/
+def validationColors (s : State) (err : Bool) : Color × Color × Color :=
+  let light := match s.theme.editor.bg with | .rgb r g b => r.toNat + g.toNat + b.toNat > 384 | _ => false
+  if !light then
+    if err then (.rgb 0x3A 0x1D 0x1D, .rgb 0xBE 0x11 0x00, .rgb 0xBF 0xBF 0xBF)
+    else (.rgb 0x35 0x2A 0x05, .rgb 0xB8 0x95 0x00, .rgb 0xBF 0xBF 0xBF)
+  else if err then (.rgb 0xFD 0xED 0xED, .rgb 0xAD 0x07 0x07, .rgb 0x20 0x20 0x20)
+  else (.rgb 0xFD 0xF6 0xE3, .rgb 0xB6 0x95 0x00, .rgb 0x20 0x20 0x20)
+
+/-- Round 5 V7: the inline input: the box (its border the message's when there is one), the text
+(selected while `selectAll`), clipped to the box. -/
+def inputOps (s : State) (b : PxRect) (text : String) : Array ChromeOp := Id.run do
+  let m := s.uiMetrics
+  let th := s.theme
+  let fg := fgOf s .input th.editor.fg
+  let border := match s.treeInlineMsg? with
+    | some (_, err) => (validationColors s err).2.1
+    | none => fgOf s .focusBorder th.accent.fg
+  let mut out : Array ChromeOp := #[.rect b.x b.y b.w b.h (bgOf s .input th.editor.bg) 4, .stroke b.x b.y b.w b.h border 1 4]
+  let ty := b.y + (b.h - min b.h (m.lineBox 13)) / 2
+  let tw := m.widthPt 13 400 text
+  let sx := if tw + 8 > b.w then b.x + b.w - min (b.x + b.w) (tw + 4) else b.x + 2
+  let sel := match s.overlay with | some (.quickPick q) => q.selectAll | _ => false
+  out := out.push (.clip (b.x + 1) b.y (b.w - min b.w 2) b.h)
+  if sel && !text.isEmpty then out := out.push (.rect sx (b.y + 2) tw (b.h - 4) th.selection.bg)
+  out := out.push (.text sx ty text 13 fg)
+  out := out.push .unclip
+  return out
+
+/-- Round 5 V7: the input's caret (the point `PxChrome.caretOps` centres its line in). -/
+def inputCursor? (s : State) : Option (Nat × Nat) := do
+  let p ← (layout s).px
+  let rs := rows s (layout s)
+  let k ← rs.findIdx? (·.input)
+  let rr := rowRectH p (rs.map (·.header)) k
+  let b := inputRect rr (inputX s.uiMetrics rs[k]! rr)
+  let tw := s.uiMetrics.widthPt 13 400 rs[k]!.label
+  let x := if tw + 8 > b.w then b.x + b.w - min (b.x + b.w) 4 else b.x + 2 + tw
+  return (x, b.y + (b.h - min b.h 18) / 2)
+
+/-- Round 5 V7: the message box under the input (VS Code's `.monaco-inputbox-message`: the input's
+width, 12 points on 17, padding 5, wrapped; `**name**` bold). -/
+def messageOps (s : State) (b : PxRect) : Array ChromeOp := Id.run do
+  let some (msg, err) := s.treeInlineMsg? | return #[]
+  let m := s.uiMetrics
+  let (bg, bd, fg) := validationColors s err
+  -- words with their weight (`**…**` bold)
+  let parts := (msg.splitOn "**").toArray
+  let mut words : Array (String × Nat) := #[]
+  for j in [0:parts.size] do
+    for w in parts[j]!.splitOn " " do
+      if !w.isEmpty then words := words.push (w, if j % 2 == 1 then 700 else 400)
+  let room := b.w - min b.w 10
+  let sp := m.widthPt 12 400 " "
+  let mut lines : Array (Array (String × Nat × Nat)) := #[#[]]
+  let mut x := 0
+  for (w, wt) in words do
+    let ww := m.widthPt 12 wt w
+    if x > 0 && x + sp + ww > room then
+      lines := lines.push #[]
+      x := 0
+    let x0 := if x == 0 then 0 else x + sp
+    lines := lines.modify (lines.size - 1) (·.push (w, wt, x0))
+    x := x0 + ww
+  let h := lines.size * 17 + 10
+  let y := b.y + b.h
+  let mut out : Array ChromeOp := #[.rect b.x y b.w h bg, .stroke b.x y b.w h bd 1]
+  for li in [0:lines.size] do
+    -- one text op per run of one weight (the probes read whole phrases)
+    let ly := y + 5 + li * 17 + (17 - min 17 (m.lineBox 12)) / 2
+    let mut run : Option (String × Nat × Nat) := none
+    for (w, wt, wx) in lines[li]! do
+      match run with
+      | some (rt, rw, rx) =>
+        if rw == wt then run := some (rt ++ " " ++ w, rw, rx)
+        else
+          out := out.push (.text (b.x + 5 + rx) ly rt 12 fg rw)
+          run := some (w, wt, wx)
+      | none => run := some (w, wt, wx)
+    if let some (rt, rw, rx) := run then out := out.push (.text (b.x + 5 + rx) ly rt 12 fg rw)
+  return out
+
 def sidebarOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   let l := layout s
   if p.sidebar.isEmpty then return #[]
@@ -252,6 +355,11 @@ def sidebarOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
     let room := rr.x + rr.w - min (rr.x + rr.w) (x2 + rightW + 8)
     let ty := rr.y + (rr.h - min rr.h (m.lineBox r.size)) / 2
     let lfg := if r.selected && focused then fgOf s .listActiveSel fg else r.fg
+    -- round 5 V7: the inline input (VS Code's explorer edit box: 20 high in the 22 row, the label's
+    -- x to the row's end, `input.background`, a 1 point `focusBorder` outline, radius 4)
+    if r.input then
+      out := out ++ inputOps s (inputRect rr x2) r.label
+      continue
     -- round 5 V4: a message row (no icon, no twistie) wraps onto the empty row under it, as VS
     -- Code's view messages wrap (VIS-022)
     let msg := r.icon.isNone && r.twistie.isNone && !r.header && m.widthPt r.size r.weight r.label > room &&
@@ -272,6 +380,10 @@ def sidebarOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
       out := out.push (.text x2 ty (m.ellipsize r.size r.weight r.label room) r.size lfg r.weight)
     if !r.right.isEmpty then
       out := out.push (.text (rr.x + rr.w - rightW) (rr.y + (rr.h - min rr.h (m.lineBox 12)) / 2) r.right 12 r.rightFg)
+  -- round 5 V7: the input's validation message over the rows under it
+  if let some k := rs.findIdx? (·.input) then
+    let rr := rowRectH p hdr k
+    out := out ++ messageOps s (inputRect rr (inputX m rs[k]! rr))
   -- no folder: VS Code's Open Folder button
   if s.tree.root.toString.isEmpty then
     let b := openButton p
@@ -352,6 +464,11 @@ def targets (s : State) : Array (String × PxRect) := Id.run do
   let treeH := l.sidebar.h - orc.h
   for k in [0:rs.size] do
     let r := rs[k]!
+    -- round 5 V7: the inline name input
+    if r.input then
+      let rr := rowRectH p hdr k
+      out := out.push ("tree.input", inputRect rr (inputX s.uiMetrics r rr))
+      continue
     if r.label.isEmpty then continue
     let n := r.label.map fun c => if c == ' ' then '_' else c
     let kind := if k < treeH then "tree" else if r.header then "section" else "outline"

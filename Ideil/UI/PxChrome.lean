@@ -248,7 +248,7 @@ def overlayRects (s : State) : Array PxRect :=
 def overlayOps (s : State) : Array ChromeOp := PxHover.ops s ++ PxFind.ops s ++ PxDialog.toastOps s ++ PxPick.ops s ++ PxMenu.ops s ++ PxDialog.dialogOps s ++ PxHelp.ops s
 
 /-- Round 5 V3: the text cursor of a pixel overlay (the quick pick's input), if one has it. -/
-def cursor? (s : State) : Option (Nat × Nat) := (PxPick.cursor? s).orElse fun _ => PxFind.cursor? s
+def cursor? (s : State) : Option (Nat × Nat) := ((PxPick.cursor? s).orElse fun _ => PxSide.inputCursor? s).orElse fun _ => PxFind.cursor? s  -- V7: the tree's inline input
 
 /-- Round 5 V5: a UI input's caret is 1 point wide (the browser's, in `input.foreground`; the
 editor's stays 2: `editor.cursorWidth`), as high as the 13 point line box, at `cursor?`'s point

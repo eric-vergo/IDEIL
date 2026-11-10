@@ -349,6 +349,15 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     match s.menuMouse Command.run m with
     | some r => r
     | none =>
+    -- round 5 V7: the Explorer's inline name input: a press elsewhere commits (or cancels) it first
+    match s.treeInlineMouse? m with
+    | some (_, .inside) => (s, #[])
+    | some (q, .blur commit m') =>
+      let (s1, c1) := if commit then quickPickAccept s q else (s.pickClosed restorePreview q, #[])
+      match fuel with
+      | n + 1 => let (s2, c2) := s1.updateCore (.mouse m') n; (s2, c1 ++ c2)
+      | 0 => (s1, c1)
+    | none =>
     match s.quickPickMouse quickPickAccept restorePreview m with  -- WP4-P1: rows, ×, wheel; a press outside closes it and goes on
     | some r => r
     | none =>
