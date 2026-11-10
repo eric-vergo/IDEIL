@@ -431,7 +431,18 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
   -- view is scrolled right past the start of a non-empty line
   let mark : Style := { th.dim with bg := base.bg }
   -- WP3-U8: indent guides in the leading blanks (never over a selected or diagnostic cell)
-  if s.prefs.chrome.indentGuides then
+  -- round 5 V4: with pixel chrome VS Code's guides: a 1 point line at the left edge of every indent
+  -- level (columns 0, 2, 4 … inside the indentation), decorations in points
+  if s.prefs.chrome.indentGuides && s.pxGeom.isSome && s.mode != .help then
+    let ind := Chrome.indentOf s.buf line
+    let mut c := 0
+    while c < ind do
+      if c ≥ s.scrollCol then
+        let gx := l.text.x + (c - s.scrollCol)
+        if gx ≥ right then break
+        scr := { scr with decos := scr.decos.push (.vline gx y 1 .left th.indentGuide.fg) }
+      c := c + 2
+  else if s.prefs.chrome.indentGuides then
     for c in Chrome.indentGuideCols s.buf line do
       if c < s.scrollCol then continue
       let gx := l.text.x + (c - s.scrollCol)
@@ -1226,8 +1237,13 @@ GUI the screen also carries `decorations` (WP3-U1). -/
 def render (s : State) (cols rows : Nat) : Screen :=
   let s := { s with cols, rows }
   let l := layout s
-  { (renderCells s cols rows).fillDefaults s.theme.editor with
-    decos := decorations s l, images := images s l ++ splitImages s l,  -- U10a: light; C3; C4
+  let c := renderCells s cols rows
+  -- round 5 V4: the cells' own decorations (the pixel indent guides) first, none under the hover
+  -- or the completion list (they are cells over the text)
+  let pops : Array Rect := (s.hover?.map (hoverRect s l)).toArray ++ (s.completion?.map (completionRect s l)).toArray
+  let own := c.decos.filter fun | .vline x y _ _ _ _ => !pops.any (·.contains x y) | _ => true
+  { c.fillDefaults s.theme.editor with
+    decos := own ++ decorations s l, images := images s l ++ splitImages s l,  -- U10a: light; C3; C4
     webs := s.webDrawsGroup l ++ (if l.splitBorder.isEmpty then #[] else let s2 := s.inactiveLook; s2.webDrawsGroup (layout s2)) }  -- B8
 
 end Ideil.UI
