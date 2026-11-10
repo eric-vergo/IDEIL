@@ -191,7 +191,10 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   let sh ← pxSync b sh  -- round 5 V1 (V3: first, the grid follows from it)
   -- round 5 V3: with pixel chrome the grid is the one the composed layout fits in the window
   let (cols, rows) ← match sh.st.pxGeom with
-    | some g => pure (PxFrame.fitGrid sh.st g)
+    | some g =>
+      match ← b.scriptGrid with
+      | some (c, r, w, h) => pure (if g.winW == w && g.winH == h then (c, r) else PxFrame.fitGrid sh.st g)
+      | none => pure (PxFrame.fitGrid sh.st g)
     | none => b.size
   let mut evs : Array Event := #[]
   if cols != sh.st.cols || rows != sh.st.rows then evs := evs.push (.resize cols rows)
@@ -275,7 +278,9 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   let scr := if sh.st.pxGeom.isSome then PxFrame.screen sh.st scr else scr
   if let some g := sh.st.pxGeom then
     b.setTargets (PxTargets.lines sh.st)
-    b.setGridExtra (g.winW - min g.winW (sh.st.cols * g.cellW / 100)) (g.winH - min g.winH (sh.st.rows * g.cellH / 100))
+    -- the extras of the grid this window fits (not the state's: a resize may still be on its way)
+    let (fc, fr) := PxFrame.fitGrid sh.st g
+    b.setGridExtra (g.winW - min g.winW (fc * g.cellW / 100)) (g.winH - min g.winH (fr * g.cellH / 100))
   frame b sh.prev scr
   let webSync ← webSync b sh.st scr sh.webSync (if sh.st.pxGeom.isSome then PxFrame.webRect sh.st else fun _ => none)  -- round 5 B8: the native web views follow
   return { sh with prev := some scr, needFrame := false, webSync }

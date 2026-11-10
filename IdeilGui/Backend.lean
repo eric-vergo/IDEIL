@@ -182,6 +182,10 @@ structure Backend where
   setGridExtra : (w h : Nat) → IO Unit := fun _ _ => pure ()
   /-- The named targets' lines (`Ideil.UI.PxTargets.lines`), for `scripts/mac-drive.sh target`. -/
   setTargets : Array String → IO Unit := fun _ => pure ()
+  /-- A scripted `resize <cols> <rows>`: that grid and the window (points) it was sized to; the shell
+  keeps that grid while the window keeps that size (a panel opened later then squeezes the editor
+  instead of taking rows away from the script's cells). -/
+  scriptGrid : IO (Option (Nat × Nat × Nat × Nat)) := pure none
   -- round 5 V3 end
   /-- Round 5 V2: the theme's palette (`IdeilGui.Palette`, `0xRRGGBBAA` words: default text, default
   background = the clear colour, cursor, decoration line, then the 16 ANSI colours), set before a

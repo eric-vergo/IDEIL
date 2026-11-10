@@ -198,6 +198,8 @@ structure PxLayout where
   textTop : Nat := 0
   rowY : Array (Nat × Nat) := #[]
   tiles : Array PxTile := #[]
+  /-- Round 5 V3: the grid did not fit; the tiles were cut to their cards. -/
+  overflow : Bool := false
 deriving Repr, BEq, Inhabited
 
 namespace PxLayout
@@ -580,7 +582,16 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   if pH > 0 then
     let pr := l.panel
     if pH > 1 then tiles := tiles.push { src := ⟨pr.x, pr.y + 1, pr.w, pH - 1⟩, x := x pr.x, y := pTop + 1 + VsM.paneTitleH, name := "panel" }
+  -- a grid that does not fit (a script's fixed grid with a panel opened later): the tiles are cut
+  -- to their cards (the rows under the card's edge are not drawn)
+  let cut (t : PxTile) : PxTile :=
+    let bot := if t.name.startsWith "panel" then bottom - min bottom 1 else edBottom - min edBottom 1
+    let room := (bot - min bot t.y) * 100 / max ch 1
+    if t.src.h ≤ room then t else { t with src := { t.src with h := room } }
+  let cutAny := tiles.any fun t => cut t != t
+  tiles := tiles.map cut
   return { p0 with
+    overflow := cutAny
     title := if cmd then ⟨0, 0, W, VsM.titleH⟩ else {}
     activity := ⟨VsM.actX, top, VsM.actW, bottom - min bottom top⟩
     sidebar := if sideW > 0 then ⟨actRight, top, sw, bottom - min bottom top⟩ else {}
@@ -598,7 +609,7 @@ def _root_.Ideil.UI.PxLayout.fits (p : PxLayout) : Bool :=
     let card := if t.name == "sidebar" then p.sidebar else if t.name.startsWith "panel" then p.panel
       else if t.name == "title" then p.title else p.editor
     r.y + r.h ≤ card.y + card.h
-  p.tiles.all inside && p.editor.h > 0 && p.colX (p.rowY.size) ≤ p.window.w
+  !p.overflow && p.tiles.all inside && p.editor.h > 0 && p.colX (p.rowY.size) ≤ p.window.w
 
 /-- Round 5 V1: the region under a window point (the GUI's pixel chrome): the status area is the
 status row, a cell of a tile its region (`hit`), elsewhere the nearest band's cell; `none` without

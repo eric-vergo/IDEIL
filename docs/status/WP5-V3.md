@@ -20,7 +20,42 @@ below that is not `done`.
 | 9 | Context menus and the `≡` tree: rounded box, shadow, 24 point rows, selection, key hints, submenu chevrons, the submenu beside its parent | done | rows 24 with 4 margins r6, padding 4, container radius 8 (`.monaco-menu` styles in the bundle) | 7887248 |
 | 10 | Find / replace widget: top-right overlay, chevron, inputs with the focus border, the case toggle inside, count, ↑ ↓ × and Replace / Replace All as icons | done | 419 × 33 (66), 14 in from the right, input 24, buttons 20 (VS Code's `findWidget` CSS / constants; the 2026 radius 4) | 4556005 |
 | 11 | Title bar (≡, ← →, command center, layout toggles), dialogs (icon, title, body, primary / secondary buttons), the message line as a toast | done | title 32, command center 22 r6 ≤ 38 % / 600 (CSS `.command-center`), dialog 480 r8, buttons 26 ≥ 80, toast 450 at 7 from the right (CSS `.notification-toast`) | 0360562 |
-| 12 | Infoview header: a 32 point strip with the `Lean InfoView` tab, the position, pin / pause as icon actions | done | tab strip 32 (the infoview is an editor group in VS Code) | (this commit) |
+| 12 | Infoview header: a 32 point strip with the `Lean InfoView` tab, the position, pin / pause as icon actions | done | tab strip 32 (the infoview is an editor group in VS Code) | 67132df |
+
+## Test hook and scripts
+
+- Named targets: `Ideil/UI/PxTargets.lean` (the names: the decision file's "Named targets"); script steps
+  `mouse <kind> @<name>`, `move @<name>`, `resize <w> <h> pt`; the targets file and
+  `scripts/mac-drive.sh targets | target <name> | clicktarget <name> [n]`; `mac-drive.sh cell` through the tiles.
+- New scripts: `tests/gui/chrome_v3_mouse.txt` (gui-smoke; every press by name), the reference state
+  `scripts/v3-shots.sh` with `tests/gui/v3_reference_mouse.txt`, `v3_empty_mouse.txt`, `v3_web_mouse.txt`
+  on `tests/fixtures/v3review`.
+- The existing `*_mouse.txt` scripts keep their cell steps (scripted cells are grid cells; the scripts'
+  `resize <cols> <rows>` gives exactly that grid; before the first composed frame it waits for the
+  layout's extras).
+- Unit / stub: `LeanTests/V3Chrome.lean` (blocks `run tabs side crumbs panel scroll pick menus find
+  overlays`), `LeanTests/V1Pixel.lean` §2 / §5 / §6 / §9 rewritten for the composed layout.
+
+## Probe changes (`scripts/gui-regress.sh`, `tests/gui/png_probe.py`)
+
+- `png_probe.py inkpt / nearpt`: rectangles in window points (0 = a Retina shot); the composed layout
+  has no uniform cell grid.
+- `infoview_click`: the goal rows at points 490–770 × 101–281 (the infoview's tile), thresholds unchanged.
+- `v2_dark2026`: the script sizes the window 1200 × 800 points; the probes are point rectangles of the
+  same roles; V2's `panel-edge` (#3994BC top line) became `panel-pill` (#2C2D2E, the active tab's pill):
+  VS Code 1.145.2's panel has no accent edge.
+- `qa6_a12`: unchanged (the side bar card's border column carries #2A2B2C and is gone after Ctrl-B).
+
+## Self-review (shots in `docs/qa/round6/v3/`, 1440 × 900 @2x)
+
+Round 1 (`*_round1.png`) against the reference capture and the CSS: the slider was opaque and always
+shown (VS Code: translucent, only while the pointer is over the pane) → alpha 133, shown on hover;
+multi-key details (`Cmd-Shift-M, F10`) became broken caps → the first alternative's caps; menu key
+hints were `Cmd-W` → `⌘W`; the strips' square corners poked out of the card's rounded corners →
+`PxTabs.topRounded`; a wrong `IDEIL_CONFIG` in the runner showed a toast. Round 2 (`*_round2.png`):
+the eight states (empty window, project + tree + outline, split with an overflowing strip and a dirty
+tab, Problems, palette, tab menu, find widget, web tab) match the reference's structure; the remaining
+differences are listed in the report / the decision file's deviations.
 
 ## Notes
 

@@ -1,7 +1,7 @@
 """Pixel probes for scripts/gui-regress.sh (F-A).
 
     python3 tests/gui/png_probe.py count <png> <x> <r> <g> <b>   pixels of that colour in column x
-    python3 tests/gui/png_probe.py maxcol <png> <r> <g> <b>      "x count" of the column with most
+    python3 tests/gui/png_probe.py maxcol <png> <r> <g> <b> [x0] "x count" of the column with most (from x0)
     python3 tests/gui/png_probe.py ink <png> <cols> <rows> <c0> <r0> <c1> <r1>
         pixels in cells [c0, c1) x [r0, r1) of a <cols> x <rows> grid that differ from the most
         common colour there (text "ink"; U11)
@@ -105,7 +105,8 @@ def main():
         print(column_count(rows, bpp, x, (r, g, b)))
     else:
         rgb = tuple(map(int, sys.argv[3:6]))
-        best = max(range(w), key=lambda x: column_count(rows, bpp, x, rgb))
+        x0 = int(sys.argv[6]) if len(sys.argv) > 6 else 0  # round 5 V3: from this pixel column
+        best = max(range(x0, w), key=lambda x: column_count(rows, bpp, x, rgb))
         print(best, column_count(rows, bpp, best, rgb))
 
 

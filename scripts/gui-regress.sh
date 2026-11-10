@@ -34,7 +34,8 @@ run() {  # run <script> <fixture>   (RUN_ENV: extra "K=V" settings for the app)
 # carry the line any more
 run qa6_a12_ctrl_b.txt nav.lean
 if [ -f "$out/qa6_a12_start.png" ] && [ -f "$out/qa6_a12_nosidebar.png" ]; then
-  read -r ex en <<<"$(python3 tests/gui/png_probe.py maxcol "$out/qa6_a12_start.png" 42 43 44)"
+  # round 5 V3: right of the activity bar card (its own border is the same colour): from x 112 px
+  read -r ex en <<<"$(python3 tests/gui/png_probe.py maxcol "$out/qa6_a12_start.png" 42 43 44 112)"
   after="$(python3 tests/gui/png_probe.py count "$out/qa6_a12_nosidebar.png" "$ex" 42 43 44)"
   echo "qa6_a12: edge column x=$ex had $en line pixels, after Ctrl-B $after"
   if [ "$en" -lt 200 ] || [ "$after" -gt 40 ]; then echo "FAIL qa6_a12: sidebar line left after Ctrl-B"; fail=1; fi

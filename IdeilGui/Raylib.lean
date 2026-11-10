@@ -126,6 +126,8 @@ initialize targetsRef : IO.Ref (Array String) ← IO.mkRef #[]
 /-- Round 5 V3: a scripted `resize <cols> <rows>` before the first composed frame (the extras are
 not known yet): applied when they are. -/
 initialize pendingResize : IO.Ref (Option (Nat × Nat)) ← IO.mkRef none
+/-- Round 5 V3: the last scripted grid and its window (`Backend.scriptGrid`). -/
+initialize scriptGridRef : IO.Ref (Option (Nat × Nat × Nat × Nat)) ← IO.mkRef none
 
 /-- Round 5 V3: `$TMPDIR/ideil-gui-targets-<pid>.txt` (`scripts/mac-drive.sh target`). -/
 def targetsPath : IO String := do
@@ -206,7 +208,9 @@ def resizeCells (cols rows : Nat) : IO Unit := do
   match ← gridExtra.get with
   | some (ew, eh) =>  -- round 5 V3: the composed layout's window for that grid
     let k := max 1 (← rlDpiScale).toNat
-    rlSetWindow (cols * cw * 100 / k + ew).toUInt32 (rows * ch * 100 / k + eh).toUInt32
+    let (w, h) := (cols * cw * 100 / k + ew, rows * ch * 100 / k + eh)
+    scriptGridRef.set (some (cols, rows, w, h))
+    rlSetWindow w.toUInt32 h.toUInt32
   | none =>
     if (← bandPt.get) > 0 then pendingResize.set (some (cols, rows))  -- pixel chrome: wait for the extras
     else rlSetCell cw.toUInt32 ch.toUInt32 cols.toUInt32 (← gridRowsOf rows).toUInt32 (← bandPt.get).toUInt32
@@ -340,6 +344,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     let p ← paletteRef.get
     return (rgba p c (if fg then defaultFg p else defaultBg p) &&& 0xFFFFFF00) ||| (min a 255).toUInt32
   chromeTilesMark := rlPxOp 7 0 0 0 0 0 0 0 0  -- round 5 V3
+  scriptGrid := scriptGridRef.get
   setGridExtra w h := do
     gridExtra.set (some (w, h))
     if let some (c, r) ← pendingResize.modifyGet (·, none) then resizeCells c r
