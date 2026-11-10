@@ -73,3 +73,9 @@ not start. Forks: `/Users/eric/Github/{verso,subverso,verso-blueprint}` (`docs/d
 - 2026-11-10 10:03  V4 done and merged `b29b139` (47 VISUAL rows, no open S1/S2; CoreText text, shader shapes and
   shadows, unified title row, connected tabs at natural widths; stub 2093, FEATURES 613 rows).
 - 2026-11-10 10:06  V5 (Opus) dispatched.
+- 2026-11-10 12:33  V5 done and merged `f8e67fd` (hover/suggest widgets in pixels, pane sizes in points, tab strip
+  pixel scrolling, icon gaps, key reference and theme slot list as pixel pages; VISUAL 54 rows, none open; stub 2124,
+  FEATURES 622 rows; full gui-smoke on the merged state delegated to T1 part 2's acceptance).
+- 2026-11-10 12:36  V6 (Opus) dispatched (worktree `/Users/eric/Github/IDEIL-wt-v6`, branch `wt-v6` from `f8e67fd`:
+  the remaining cell-drawn GUI surfaces to the pixel layer, hover above-first, point-exact infoview/split widths,
+  draggable fading tab-strip scrollbar, completeness sweep, 1x rendering check).
