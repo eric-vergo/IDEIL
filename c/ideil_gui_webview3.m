@@ -51,7 +51,12 @@ static uint32_t packed(NSEvent *e) {
   NSPoint q = [self convertPoint:p fromView:self.superview];
   for (NSValue *r in self.holes) if (NSPointInRect(q, r.rectValue)) return nil;
   NSView *h = [super hitTest:p];
-  if (h && NSApp.currentEvent.type == NSEventTypeLeftMouseDown) ideil_webview_push(@"focus", self.tab, @"");
+  /* F-3 (QA8-315): a press that lands on the host itself (the page view's frame not covering it)
+   * was swallowed by mouseDown {} below: only "focus", no navigation. It goes to the page now, and
+   * the trace says which view took the press ("focus <id> host|page"). */
+  BOOL host = h == self && self.subviews.count > 0;
+  if (host) { NSView *w = self.subviews.firstObject; w.frame = self.bounds; h = [w hitTest:q] ?: w; }
+  if (h && NSApp.currentEvent.type == NSEventTypeLeftMouseDown) ideil_webview_push(@"focus", self.tab, host ? @"host" : @"page");
   return h;
 }
 @end
