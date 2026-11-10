@@ -27,6 +27,8 @@ def prompt : String := "URL to open in the web view (Enter or the row opens it, 
 
 /-- What the shells answer when there is no web window. -/
 def unsupportedMsg : String := "No window server for the viewer; opening in the browser"
+/-- F-12 (QA8-105): the viewer turned off by the environment. -/
+def viewerOffMsg : String := "Viewer disabled (IDEIL_VIEWER=off); opening in the browser"
 
 /-- A typed URL as WebKit takes it: a path becomes `file://`, a bare host gets `https://`;
 `none` when nothing was typed. -/

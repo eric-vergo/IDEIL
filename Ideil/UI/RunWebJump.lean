@@ -266,6 +266,7 @@ def webTabEvent (s : State) (kind : String) (id : Nat) (arg : String) : State ×
     match kind with
     | "viewerOpened" => ({ s with message := s!"Blueprint viewer open: {arg}" }, next)
     | "viewerEnded" => (s, #[])
+    | "viewerOff" => ({ s with message := RunWeb.viewerOffMsg }, #[.openUrl arg])  -- F-12 (QA8-105)
     | "viewer-jump" => let (s, c) := s.webJump arg; (s, c ++ next)
     | "viewer-closed" => ({ s with message := "Blueprint viewer closed" }, next)
     | _ => (s, next)

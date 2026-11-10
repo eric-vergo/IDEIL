@@ -719,7 +719,9 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
       return Event.app (.readyPageFound r)
     sh := { sh with jobs := sh.jobs.push t }
   | .io (.viewerOpen url) =>
-    if (← Ideil.Project.Viewer.available) && (← Ideil.Project.Viewer.launch url) then
+    if (← IO.getEnv "IDEIL_VIEWER") == some "off" then  -- F-12 (QA8-105): name the real reason
+      sh := pushEvent sh (.app (.webEvent "viewerOff" 0 url))
+    else if (← Ideil.Project.Viewer.available) && (← Ideil.Project.Viewer.launch url) then
       sh := pushEvent sh (.app (.webEvent "viewerOpened" 0 url))
     else sh := pushEvent sh (.app (.webEvent "unsupported" 0 url))
   | .io .viewerNext =>
