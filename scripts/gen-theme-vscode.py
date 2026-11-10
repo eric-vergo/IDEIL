@@ -706,6 +706,9 @@ def lum(h):
 
 
 def main():
+    if "--check" in sys.argv and not os.path.exists(BUNDLE):
+        print("gen-theme-vscode: SKIP (no VS Code at " + APP + ")")
+        return
     reg = Registry(BUNDLE)
     if "--check" in sys.argv:
         new = emit(reg)
