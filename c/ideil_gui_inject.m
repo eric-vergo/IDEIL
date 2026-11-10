@@ -29,17 +29,25 @@ int ideil_gui_event_point(double *x, double *y) {
   *x = p.x; *y = v.isFlipped ? p.y : v.bounds.size.height - p.y;
   return 1;
 }
-static void post1(NSEventType t, double x, double y, NSInteger clicks) {
+/* the window's number and the event's window point, read on the main thread before a tap (the
+ * posts below run on this thread: a press on a control starts AppKit's tracking loop on the main
+ * thread, which only the posted release ends; postEvent: may be called from any thread) */
+static void post1(NSEventType t, NSInteger win, NSPoint p) {
+  NSEvent *e = [NSEvent mouseEventWithType:t location:p modifierFlags:0
+    timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:win context:nil eventNumber:0
+    clickCount:1 pressure:(t == NSEventTypeLeftMouseUp || t == NSEventTypeRightMouseUp) ? 0 : 1];
+  [NSApp postEvent:e atStart:NO];
+}
+static int where(double x, double y, NSInteger *win, NSPoint *p) {
+  __block int ok = 0;
   ideil_gui_on_main(^{
     NSWindow *w = (__bridge NSWindow *)GetWindowHandle();
     if (!w) return;
     NSView *v = w.contentView;
-    NSPoint p = [v convertPoint:NSMakePoint(x, v.isFlipped ? y : v.bounds.size.height - y) toView:nil];
-    NSEvent *e = [NSEvent mouseEventWithType:t location:p modifierFlags:0
-      timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.windowNumber context:nil
-      eventNumber:0 clickCount:clicks pressure:(t == NSEventTypeLeftMouseUp || t == NSEventTypeRightMouseUp) ? 0 : 1];
-    [NSApp postEvent:e atStart:NO];
+    *p = [v convertPoint:NSMakePoint(x, v.isFlipped ? y : v.bounds.size.height - y) toView:nil];
+    *win = w.windowNumber; ok = 1;
   });
+  return ok;
 }
 static void *follow(void *arg) {
   const char *path = arg; long off = 0; char line[256];
@@ -52,11 +60,11 @@ static void *follow(void *arg) {
         off = ftell(f);
         double x, y; int ms = 8, n = 1; char right[8] = "";
         if (sscanf(line, "tap %lf %lf %d %d %7s", &x, &y, &ms, &n, right) >= 2) {
-          BOOL r = strcmp(right, "right") == 0;
-          for (int i = 1; i <= n && i <= 50; i++) {
-            post1(r ? NSEventTypeRightMouseDown : NSEventTypeLeftMouseDown, x, y, 1);
+          BOOL r = strcmp(right, "right") == 0; NSInteger win = 0; NSPoint p;
+          for (int i = 1; i <= n && i <= 50 && where(x, y, &win, &p); i++) {
+            post1(r ? NSEventTypeRightMouseDown : NSEventTypeLeftMouseDown, win, p);
             usleep((useconds_t)(ms > 0 ? ms : 0) * 1000);
-            post1(r ? NSEventTypeRightMouseUp : NSEventTypeLeftMouseUp, x, y, 1);
+            post1(r ? NSEventTypeRightMouseUp : NSEventTypeLeftMouseUp, win, p);
             usleep(700 * 1000);  /* apart: never a double click */
           }
         }

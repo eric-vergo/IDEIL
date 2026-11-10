@@ -176,7 +176,7 @@ key() {
   elif [ ${#mods[@]} -gt 0 ]; then
     die "no key code for '$k' with modifiers"
   else
-    ev type "$k"  # F-3: Unicode key events to the pinned pid (no System Events keystroke)
+    bash "$0" type "$k"  # F-3: key events to the pinned pid (no System Events keystroke)
   fi
 }
 
@@ -220,7 +220,14 @@ case "$cmd" in
   move) [ $# -eq 2 ] || die "usage: move <x> <y>"; ev move "$1" "$2" >/dev/null ;;
   wheel) [ $# -ge 3 ] || die "usage: wheel <x> <y> <notches> [shift]"; ev wheel "$@" >/dev/null ;;  # WP4-W5
   key) [ $# -ge 1 ] || die "usage: key <key> [cmd] [shift] [alt] [ctrl]"; key "$@" >/dev/null ;;
-  type) ev type "$*" >/dev/null ;;  # F-3: Unicode key events to the pinned pid
+  type)  # F-3: key events to the pinned pid: US-layout key codes where there is one, else Unicode
+    t="$*"
+    for ((i = 0; i < ${#t}; i++)); do
+      ch="${t:i:1}"
+      if code="$(lettercode "$ch")"; then
+        if [[ "$ch" =~ [A-Z] ]]; then ev key "$code" shift >/dev/null; else ev key "$code" >/dev/null; fi
+      else ev type "$ch" >/dev/null; fi
+    done ;;
   menu)
     [ $# -eq 2 ] || die "usage: menu <Menu> <Item>"; need_pid
     # F-3 SAFETY: IDEIL's own named menus only, never the Apple menu or a power / session item
