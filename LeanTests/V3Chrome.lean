@@ -279,4 +279,40 @@ def scroll (check : Check) : IO Unit := do
     (ss.w == 4 && ((PxFrame.toCell s (ss.x + 1) 300 true).bind fun (c, r) => l.hit c r true) == some .sidebarBorder &&
      (PxScroll.ops { s with drag := some .sidebarBorder }).any (· == .rect ss.x ss.y ss.w ss.h (s.theme.get .sashHover).fg)) s!"{repr ss}"
 
+/-- The quick pick (element 8). -/
+def pick (check : Check) : IO Unit := do
+  let s := guiDocs 1440 900 #["/w/a.lean"]
+  let (s1, _) := update s (.app (.command .palette))
+  match PxPick.geo? s1 with
+  | none => check "V3 pick: the palette open has a pixel widget" false s!"{s1.overlay.isSome}"
+  | some G =>
+    check "V3 pick: 600 wide, centred, under the title bar, the input 26, rows 22"
+      (G.box.w == 600 && G.box.x == 420 && G.box.y == 32 && G.input.h == 26 && G.rows.size == G.g.nRows &&
+       G.rows.all (·.h == 22) && G.rows[0]!.y == G.input.y + 30) s!"{repr G.box}"
+    let ops := PxPick.ops s1
+    check "V3 pick: radius 12, the input with the focus border, the focused row on quickInputList.focusBackground"
+      (ops.any (· == .rect 420 32 600 G.box.h (s.theme.get .popup).bg 12) &&
+       ops.any (· == .stroke G.input.x G.input.y G.input.w 26 (s.theme.get .focusBorder).fg 1 6) &&
+       ops.any (· == .rect G.rows[0]!.x G.rows[0]!.y G.rows[0]!.w 22 (s.theme.get .popupSel).bg 3)) ""
+    check "V3 pick: key caps on the rows (11 point text in a 1 point box)" (ops.any (· matches .stroke _ _ _ 18 _ 1 3 _)) ""
+    let c := PxFrame.toCell s1 (G.rows[2]!.x + 30) (G.rows[2]!.y + 5) true
+    check "V3 pick: a point on row 2 → the cell of item row 2 (`rowAt`)"
+      ((c.bind fun (col, row) => G.q.rowAt G.g col row) == some (G.q.scroll + 2, false)) s!"{c}"
+    check "V3 pick: the cursor in the input" ((PxFrame.screen s1 (render s1 s1.cols s1.rows)).cursorPt == PxPick.cursor? s1 && (PxPick.cursor? s1).isSome) ""
+    let (s2, _) := update s1 (.key (.char 's') {})
+    let (s2, _) := update s2 (.key (.char 'a') {})
+    let ops2 := PxPick.ops s2
+    check "V3 pick: the matched characters bold in list.highlightForeground"
+      (PxPick.matchIdx "sa" "File: Save" == #[6, 7] && ops2.any (· matches .text _ _ _ 13 _ 700 _)) ""
+  -- the shell: press @pick.row:0 runs the first command, the pick closes
+  let (r, b) ← pxShell 1440 900
+  let st0 := { s1 with pxGeom := none }
+  let some sh ← IdeilGui.step b {} { st := st0 } | check "V3 pick shell" false ""; return
+  r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := "pick.input" }]
+  let some sh ← IdeilGui.step b {} sh | check "V3 pick shell 2" false ""; return
+  check "V3 pick shell: a press on the input keeps the pick open" (sh.st.overlay.isSome) ""
+  r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := "card:status" }]
+  let some sh ← IdeilGui.step b {} sh | check "V3 pick shell 3" false ""; return
+  check "V3 pick shell: a press outside the widget closes it" (sh.st.overlay.isNone) ""
+
 end V3Chrome

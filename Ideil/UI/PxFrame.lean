@@ -56,7 +56,7 @@ def overlayTiles (s : State) (l : Layout) (p : PxLayout) (msgInk : Bool := true)
     let (x, y) := (p.colX r.x, (p.rowBand r.y).1)
     #[{ src := r, x, y, name := n }]
   match s.overlay with
-  | some (.quickPick q) => out := out ++ over (quickPickRect s l q) "quickpick"
+  | some (.quickPick _) => pure ()  -- round 5 V3: `PxPick`
   | some (.contextMenu m) =>
     if let some pm := m.toParent? then out := out ++ over (contextMenuRect s pm) "menu.parent"
     out := out ++ over (contextMenuRect s m) "menu"
@@ -85,7 +85,10 @@ def toCell (s : State) (x y : Nat) (strict : Bool := false) : Option (Nat × Nat
   let p ← l.px
   if p.status.contains x y && !l.status.isEmpty then
     return (min (l.status.w - min l.status.w 1) (x * 100 / max p.geom.cellW 1), l.status.y)
-  if let some c := PxScroll.cellAt? s x y then return c  -- round 5 V3: a slider, the side bar's sash
+  if (PxPick.geo? s).isSome then  -- round 5 V3: the quick pick first
+    let inCard := [p.title, p.sidebar, p.editor, p.panel].any (·.contains x y)
+    return ← PxPick.cellAt? s x y (if strict && !inCard then none else p.cellAt? (tiles s) x y false)
+  if let some c := PxScroll.cellAt? s x y then return c  -- a slider, the side bar's sash
   if let some c := PxTabs.cellAt? s x y then return c  -- a tab's close button
   if let some c := PxSide.cellAt? s x y then return c  -- the side bar's 22 point rows
   if let some c := PxCrumbs.cellAt? s x y then return c  -- a breadcrumb segment
@@ -93,8 +96,11 @@ def toCell (s : State) (x y : Nat) (strict : Bool := false) : Option (Nat × Nat
   -- strict: a gap between the cards (and the activity bar) is no cell; inside a card the tiles,
   -- else the bands (the chrome rows drawn in pixels stand for their cells)
   let inCard := [p.title, p.sidebar, p.editor, p.panel].any (·.contains x y)
-  if strict && !inCard then none
-  p.cellAt? (tiles s) x y false
+  let plain := if strict && !inCard then none else p.cellAt? (tiles s) x y false
+  -- the quick pick open: its rows; outside it a cell that is not under its cell box
+  match PxPick.cellAt? s x y plain with
+  | some c => return c
+  | none => plain
 
 /-- The grid (cols, rows) whose composed layout fits the window `g`: the most rows that fit (at
 least 3). -/
@@ -167,11 +173,11 @@ def screen (s : State) (scr : Screen) : Screen := Id.run do
   let ts := tiles s msgInk
   let tileNums := ts.foldl (init := #[]) fun a t => a ++ #[t.src.x, t.src.y, t.src.w, t.src.h, t.x, t.y]
   let chrome := cardOps s p ++ #[ChromeOp.tiles] ++ PxChrome.ops s ++
-    scr.decos.flatMap (decoOps s p ts) ++ borderOps s p
+    scr.decos.flatMap (decoOps s p ts) ++ borderOps s p ++ PxChrome.overlayOps s
   let images := scr.images.map fun d =>
     let q := rectPt p ts ⟨d.x, d.y, d.w, d.h⟩
     { d with x := q.x, y := q.y, w := q.w, h := q.h, pt := true }
-  let cursorPt := scr.cursor.map fun (r, c) => p.cellPt ts c r
+  let cursorPt := (PxChrome.cursor? s).orElse fun _ => scr.cursor.map fun (r, c) => p.cellPt ts c r
   return { scr with tiles := tileNums, chrome, decos := #[], images, cursorPt }
 
 /-- A web view's rectangle in points (the tile showing its top-left cell). -/

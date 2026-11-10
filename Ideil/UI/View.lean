@@ -1127,7 +1127,7 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
     out := out.push (.hline l.find.y l.find.x l.find.w .top th.findEdge)
   -- WP3-U9: rounded outlines: the command bar's centre box, the hover box, the completion popup
   let b := l.barBox
-  if !b.isEmpty && pick?.isNone then out := out.push (.box b.x b.y b.w b.h th.borderLine th.radiusPx .all)
+  if !b.isEmpty && pick?.isNone && !px then out := out.push (.box b.x b.y b.w b.h th.borderLine th.radiusPx .all)
   if s.overlay.isNone then
     if let some h := s.hover? then
       let r := hoverRect s l h
@@ -1138,7 +1138,7 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
     if let some c := s.completion? then
       let r := completionRect s l c
       if !r.isEmpty then out := out.push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
-  if let some q := pick? then
+  if let some q := pick?.filter (fun _ => !px) then
     let r := quickPickRect s l q
     if !r.isEmpty then
       out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
@@ -1208,7 +1208,9 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   | some (.prompt d) => return { drawDialog scr s d with cursor := none }  -- M1: modal, no text cursor
   | some (.popup pp) => return { drawPopup scr s pp with cursor }
   -- P1: the quick pick overlay hook
-  | some (.quickPick q) => let (scr', c) := q.drawCursor scr s.theme cols rows (barAnchor l); return { scr' with cursor := c }
+  | some (.quickPick q) =>
+    if s.pxGeom.isSome then return { scr with cursor := none }  -- round 5 V3: `PxPick` draws it
+    let (scr', c) := q.drawCursor scr s.theme cols rows (barAnchor l); return { scr' with cursor := c }
   | none => return { drawNavPopups scr s l with cursor := findCursor.orElse fun _ => cursor }  -- P7
   | some (.contextMenu m) =>  -- WP3-U2: over the panes; the cursor is hidden under the box
     let rc := contextMenuRect s m
