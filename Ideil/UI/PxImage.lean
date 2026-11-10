@@ -52,15 +52,12 @@ def ops (s : State) : Array ChromeOp := Id.run do
     if s.hoverPt.any fun (x, y) => b.contains x y then out := out.push (.rect b.x b.y b.w b.h (PxThemeEd.bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
     if cp == 0 then out := out.push (.text (b.x + 5) (b.y + (b.h - min b.h (m.lineBox 12 600)) / 2) t 12 fg 600)
     else if m.icons then out := out.push (.icon cp (b.x + 3) (b.y + (b.h - min b.h 16) / 2) 16 fg)
-  let lastX := ((cs.back?.map fun (_, _, _, b, _) => b.x + b.w)).getD x0
-  out := out.push (.text (lastX + 10) (y0 + (ch - min ch (m.lineBox 12)) / 2) (Image.scaleText s.cur.img.scalePct) 12 th.dim.fg)
-  -- the info row (the last row of the area)
+  -- round 5 V7: the scale and the file's facts are status bar items now (VS Code's image preview
+  -- entries: `Chrome.statusRightParts`); the info row's cells are covered (the picture's area)
   let a := RunImage.area l
   if a.h ≥ 2 then
     let (_, yb) := p.cellPt p.tiles l.text.x (a.y + a.h - 1)
-    if let .image info := s.cur.kind then
-      out := out ++ #[.rect x0 yb (x1 - min x1 x0) ch bg,
-        .text x0 (yb + (ch - min ch (m.lineBox 12)) / 2) (m.ellipsize 12 400 (State.imageMessage s.doc.path info) (x1 - min x1 x0)) 12 th.dim.fg]
+    out := out.push (.rect x0 yb (x1 - min x1 x0) ch bg)
   return out
 
 /-- The cell a point on a control stands for (its label's middle cell). -/
