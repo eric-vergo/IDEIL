@@ -18,6 +18,7 @@ move @<name>          pointer motion to a named target (round 5 V3)
 menu <Menu> <Item>    a menu-bar item by its titles (`menu View Command Palette…`): the event the
                       macOS menu bar sends for a mouse choice (WP4-P1)
 resize <cols> <rows>  resize the window to that many cells
+resize <w> <h> pt     resize the window to w × h points (round 5 V3)
 shot <png>            save this frame as a PNG
 quit                  press the close button (a dirty buffer asks; Ctrl-Q confirms)
 ```
@@ -38,6 +39,8 @@ inductive Step
   | input (evs : Array Event)
   | move (col row : Nat)
   | resize (cols rows : Nat)
+  /-- Round 5 V3: `resize <w> <h> pt`: the window in points (the reference state's 1440 × 900). -/
+  | resizePt (w h : Nat)
   | shot (path : String)
   | quit
 deriving Repr, BEq, Inhabited
@@ -170,6 +173,7 @@ def parseLine (line : String) : Except String (Option Step) := do
     let item := ((t.drop 4).trimAscii.toString.drop m.length).trimAscii.toString
     return some (.input #[← menuEvent m item])
   | ["resize", c, r] => return some (.resize (← nat c) (← nat r))
+  | ["resize", w, h, "pt"] => return some (.resizePt (← nat w) (← nat h))  -- round 5 V3
   | "shot" :: _ :: _ => return some (.shot (String.ofList (t.toList.drop 5)).trimAscii.toString)
   | ["quit"] => return some .quit
   | _ => throw s!"bad step '{t}'"
@@ -194,6 +198,8 @@ structure Driver where
   in `endFrame`); `false`: after it (the canvas shot). -/
   shotBeforeEnd : Bool := true
   resize : Nat → Nat → IO Unit := fun _ _ => pure ()
+  /-- Round 5 V3: the window to `w × h` points. -/
+  resizePt : Nat → Nat → IO Unit := fun _ _ => pure ()
   /-- The clock for `wait` and the env timers (tests pass a fake one). -/
   now : IO Nat := IO.monoMsNow
   /-- `(path, line)`: write `line` to `path` whenever it changes (the geometry file for
@@ -240,6 +246,7 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {}) (shotEnv : Option
           evs := evs.push (.mouse { kind := .drag, button := .none, col := c, row := r })
           ptr.set (some (c, r)); injected := true; pc.set (i + 1)
         | .resize c r => d.resize c r; pc.set (i + 1); break
+        | .resizePt w h => d.resizePt w h; pc.set (i + 1); break
         | .shot p =>
           if injected then break
           takeShot p; pc.set (i + 1); break

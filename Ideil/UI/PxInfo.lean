@@ -1,0 +1,89 @@
+import Ideil.UI.PxTabs
+
+/-!
+# The infoview's header in pixels (round 5 V3)
+
+In VS Code the Lean infoview is a webview in an editor group of its own: a tab strip with one tab
+(`Lean InfoView`). IDEIL's infoview (`docs/decisions/WP5-V3-chrome.md`, "Infoview") gets the same
+32 point strip over its columns, its one active tab, the title's position (`File.lean:L:C`, dim)
+after it, `(updating…)` while stale, and the title's pin / pause buttons as icon actions at the
+right (`pin` / `pinned`, `debug-pause`; on while set). The body keeps its cells (the tile under the
+strip); the buttons stand for their title cells (`Infoview.titleButtonAt`).
+-/
+
+namespace Ideil.UI.PxInfo
+
+open Ideil.Term
+
+def cpPin : Nat := Codicon.cp "pin"
+def cpPinned : Nat := Codicon.cp "pinned"
+def cpPause : Nat := Codicon.cp "debug-pause"
+def cpPreview : Nat := Codicon.cp "open-preview"
+
+def label : String := "Lean InfoView"
+
+/-- The strip over the infoview, its tab, and the buttons (icon, box, title cell). -/
+def geo? (s : State) : Option (PxRect × PxRect × Array (Nat × PxRect × Nat × Nat)) := do
+  let l := layout s
+  let p ← l.px
+  let inf := l.infoview
+  if inf.isEmpty then none
+  let (y, h) := p.rowBand l.tabBar.y
+  if h == 0 then none
+  let x0 := p.colX inf.x + 1
+  let w := (inf.x + inf.w - min (inf.x + inf.w) (inf.x + 1)) * p.geom.cellW / 100
+  let strip : PxRect := ⟨x0, y, w, h⟩
+  let tw := 8 + 16 + 6 + s.uiMetrics.widthPt 13 400 label + 12
+  let tab : PxRect := ⟨x0, y, tw, h⟩
+  let st := s.infoState
+  let mut bs := #[]
+  if st.buttons then
+    let bx := Ideil.Term.listWidth (Infoview.titleBase st).toList + 2
+    let by0 := y + (h - min h 22) / 2
+    let r := x0 + w
+    bs := #[((if st.pinned.isSome then cpPinned else cpPin), (⟨r - min r 56, by0, 22, 22⟩ : PxRect), inf.x + 1 + bx, inf.y),
+            (cpPause, (⟨r - min r 30, by0, 22, 22⟩ : PxRect), inf.x + 1 + bx + 2, inf.y)]
+  return (strip, tab, bs)
+
+def ops (s : State) : Array ChromeOp := Id.run do
+  let some (strip, tab, bs) := geo? s | return #[]
+  let m := s.uiMetrics
+  let th := s.theme
+  let line := PxTabs.fgOf s .tabBorder th.borderLine
+  let st := s.infoState
+  let focused := s.focus == .infoview
+  let mut out : Array ChromeOp := #[.rect strip.x strip.y strip.w strip.h (PxTabs.bgOf s .widget th.tabInactiveBg),
+    .rect strip.x (strip.y + strip.h - 1) strip.w 1 line,
+    .rect tab.x tab.y tab.w tab.h th.editor.bg, .rect (tab.x + tab.w - 1) tab.y 1 tab.h line]
+  let iy := strip.y + (strip.h - 16) / 2
+  if m.icons then out := out.push (.icon cpPreview (tab.x + 8) iy 16 PxIcons.blue)
+  let ty := strip.y + (strip.h - min strip.h (m.lineBox 13)) / 2
+  let fg := if focused then PxTabs.fgOf s .tabActive th.editor.fg else PxTabs.fgOf s .tabUnfocusedActiveFg th.editor.fg
+  out := out.push (.text (tab.x + 30) ty label 13 fg)
+  let info := (Infoview.titleBase st).trimAscii.toString ++ (if st.stale then "  (updating…)" else "")
+  let room := strip.w - min strip.w (tab.w + 12 + 64)
+  out := out.push (.text (tab.x + tab.w + 10) (strip.y + (strip.h - min strip.h (m.lineBox 12)) / 2) (m.ellipsize 12 400 info room) 12 th.dim.fg)
+  if m.icons then
+    for (cp, b, _, _) in bs do
+      let on := (cp == cpPinned) || (cp == cpPause && st.paused)
+      if on then out := out.push (.rect b.x b.y b.w b.h (PxTabs.bgOf s .activityBarActiveBg th.tabActiveBg) VsM.radiusSmall)
+      else if PxTabs.hovered s b then out := out.push (.rect b.x b.y b.w b.h (PxTabs.bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+      out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (PxTabs.fgOf s .iconFg th.dim.fg))
+  return out
+
+/-- The cell a point on the strip stands for: a button's title cell; elsewhere the title row's
+first cell (a press focuses the infoview). -/
+def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
+  let (strip, _, bs) ← geo? s
+  if !strip.contains x y then none
+  if let some (_, _, c, r) := bs.find? (·.2.1.contains x y) then return (c, r)
+  let l := layout s
+  return (l.infoview.x + 1, l.infoview.y)
+
+def targets (s : State) : Array (String × PxRect) := Id.run do
+  let some (strip, tab, bs) := geo? s | return #[]
+  let mut out := #[("infoview.strip", strip), ("infoview.tab", tab)]
+  for (cp, b, _, _) in bs do out := out.push ((if cp == cpPause then "infoview.pause" else "infoview.pin"), b)
+  return out
+
+end Ideil.UI.PxInfo

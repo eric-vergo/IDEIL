@@ -1,0 +1,51 @@
+# Round 5 V3: the reference state of the chrome (docs/decisions/WP5-V3-chrome.md, "Reference state";
+# T1 part 2's goldens): scripts/v3-shots.sh runs it on a copy of tests/fixtures/v3review at 1440 x 900
+# points, Dark 2026, engine off. Mouse-only (wait move mouse menu resize shot quit); every chrome item
+# by its named target (Ideil/UI/PxTargets.lean). The shots: the project with the tree and the outline,
+# tabs from the tree (one dirty), the split with an overflowing strip, the Problems panel, the palette,
+# a tab's context menu, the find widget.
+resize 1440 900 pt
+wait 2500
+shot v3_1_project.png
+mouse press @tree:Algebra.lean
+mouse release @tree:Algebra.lean
+mouse press @tree:Order.lean
+mouse release @tree:Order.lean
+mouse press @tree:Topology_and_metric_spaces.lean
+mouse release @tree:Topology_and_metric_spaces.lean
+mouse press @tree:Category_theory_basics.lean
+mouse release @tree:Category_theory_basics.lean
+mouse press @tree:Measure_theory_intro.lean
+mouse release @tree:Measure_theory_intro.lean
+mouse press @tree:README.md
+mouse release @tree:README.md
+wait 400
+menu Edit Duplicate Line
+mouse press @tab:Basic.lean
+mouse release @tab:Basic.lean
+wait 400
+menu View Split Editor Right
+wait 800
+move @tab:Order.lean
+wait 300
+shot v3_2_split_tabs.png
+menu View Problems
+wait 600
+shot v3_3_problems.png
+menu View Command Palette…
+wait 600
+shot v3_4_palette.png
+mouse press @card:status
+mouse release @card:status
+wait 300
+mouse press @tab:Basic.lean right
+mouse release @tab:Basic.lean right
+wait 400
+shot v3_5_tab_menu.png
+mouse press @card:status
+mouse release @card:status
+wait 300
+menu Edit Find
+wait 500
+shot v3_6_find.png
+quit

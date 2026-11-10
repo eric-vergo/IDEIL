@@ -173,7 +173,7 @@ def timing (check : Check) : IO Unit := do
   let s0 := (s0.setCursorAt ⟨49999, 0⟩).ensureVisible
   let frameOf (s : State) (prev : Option Screen) : Screen × Nat :=
     let scr := render s s.cols s.rows
-    let scr := { scr with chrome := PxChrome.ops s }
+    let scr := PxFrame.screen s scr  -- round 5 V3: the composed frame
     (scr, (IdeilGui.plan prev scr).size)
   let t0 ← IO.monoMsNow
   let s1 := s0.prepareFrame
@@ -190,8 +190,8 @@ def timing (check : Check) : IO Unit := do
   for i in [0:100] do
     k := k + (PxChrome.ops { s2 with message := toString i }).size
   let t5 ← IO.monoNanosNow
-  IO.println s!"V1 pixel status bar ops: {(t5 - t4) / 100000} µs per frame ({k / 100} ops)"
-  IO.println s!"V1 GUI frame (pixel status bar), 50k lines: first frame {t1 - t0} ms ({n1} ops), keystroke frame {t3 - t2} ms ({n2} ops, chrome {scr1.chrome.size})"
+  IO.println s!"V3 pixel chrome ops: {(t5 - t4) / 100000} µs per frame ({k / 100} ops)"
+  IO.println s!"V3 GUI frame (composed, all chrome in pixels), 50k lines: first frame {t1 - t0} ms ({n1} ops), keystroke frame {t3 - t2} ms ({n2} ops, chrome {scr1.chrome.size})"
   check "V1 timing: 50k keystroke frame with the pixel status bar < 100 ms" (t3 - t2 < 100 && n2 > 0 && scr1.chrome.size > 5) s!"{t3 - t2} ms"
 
 end V1Pixel

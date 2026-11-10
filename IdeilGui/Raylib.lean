@@ -370,6 +370,7 @@ def driver : IO Script.Driver := do
     rlShot p canvas
     unless canvas do shotPending.set (some p)  -- round 5 B8: web pages composited after endFrame
   return { shot := fun p => shot (place p), shotBeforeEnd := !canvas, resize := resizeCells,
+           resizePt := fun w h => rlSetWindow w.toUInt32 h.toUInt32,  -- round 5 V3
            geometry := some (s!"{dir}ideil-gui-geometry-{← IO.Process.getPID}.txt", geometryLine) }
 
 end IdeilGui.Raylib

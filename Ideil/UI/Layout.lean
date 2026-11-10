@@ -517,7 +517,6 @@ def hit (l : Layout) (col row : Nat) (wide : Bool := false) : Option Region :=
 def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   let cw := g.cellW
   let ch := g.cellH
-  let cellH := ch / 100
   let W := g.winW
   let H := g.winH
   let cmd := !l.commandBar.isEmpty
@@ -562,7 +561,6 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   if !l.status.isEmpty then rowY := rowY.set! l.status.y (statusTop, H - statusTop)
   let p0 : PxLayout := { geom := g, window := ⟨0, 0, W, H⟩, sideW, edX, textTop, rowY }
   let x (c : Nat) := p0.colX c
-  let mid (band : Nat) := (band - min band cellH) / 2
   let mut tiles : Array PxTile := #[]
   -- the side bar (cells, 22 point rows come with its pixel drawing)
   -- the side bar: pixels (`PxSide`)
@@ -575,7 +573,6 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   -- the infoview: its title row in the tab band, the body under it
   let inf := l.infoview
   if !inf.isEmpty then
-    tiles := tiles.push { src := ⟨inf.x, inf.y, inf.w, 1⟩, x := x inf.x, y := tabTop + mid VsM.tabH, name := "infoview.title" }
     if inf.h > 1 then tiles := tiles.push { src := ⟨inf.x, inf.y + 1, inf.w, inf.h - 1⟩, x := x inf.x, y := tabTop + VsM.tabH, name := "infoview" }
   -- the chrome rows still drawn in cells, centred in their bands
   -- the tab strips and the breadcrumbs: pixels (`PxTabs`, `PxCrumbs`)
