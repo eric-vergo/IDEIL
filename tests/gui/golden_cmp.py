@@ -1,6 +1,10 @@
 """WP5-T1b: golden-image comparison for scripts/gui-regress.sh (docs/QA-GUI.md "Golden images").
 
     python3 tests/gui/golden_cmp.py <golden.png> <actual.png> <diff.png> [mask …]
+    python3 tests/gui/golden_cmp.py --half <actual.png> <golden.png>   (write a golden: 2×2 averaged)
+
+Goldens are stored at point resolution (the Retina shot averaged over 2×2 pixels: a quarter of the size,
+and less sensitive to text antialiasing); an actual shot twice the golden's size is averaged the same way.
 
 A mask is `x,y,w,h` in window points (the shots are Retina: 2 pixels per point) or `@name` /
 `@prefix*` of a named target whose rectangle the run printed (`--targets FILE`: the `probe
@@ -35,6 +39,21 @@ def write_png(path, w, h, rows):
                 + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
 
 
+def half(w, h, bpp, rows):
+    """2×2 average -> (w/2, h/2, rows of RGB bytearrays)."""
+    W, H = w // 2, h // 2
+    out = []
+    for y in range(H):
+        r0, r1 = rows[2 * y], rows[2 * y + 1]
+        o = bytearray(W * 3)
+        for x in range(W):
+            i, j = 2 * x * bpp, (2 * x + 1) * bpp
+            for c in range(3):
+                o[3 * x + c] = (r0[i + c] + r0[j + c] + r1[i + c] + r1[j + c] + 2) // 4
+        out.append(o)
+    return W, H, 3, out
+
+
 def parse_masks(args, targets, cursor):
     out = []
     for a in args:
@@ -67,6 +86,11 @@ def load_targets(path):
 
 
 def main(argv):
+    if argv[:1] == ["--half"]:
+        W, H, _, rows = half(*read_png(argv[1]))
+        write_png(argv[2], W, H, rows)
+        print(f"golden {os.path.basename(argv[2])}: written {W}x{H} ({os.path.getsize(argv[2]) // 1024} KB)")
+        return 0
     targets_file, cursor = None, None
     args = []
     i = 0
@@ -80,11 +104,13 @@ def main(argv):
     masks = parse_masks(args[3:], load_targets(targets_file), cursor)
     gw, gh, gb, g = read_png(golden)
     aw, ah, ab, a = read_png(actual)
+    if (aw, ah) == (2 * gw, 2 * gh):
+        aw, ah, ab, a = half(aw, ah, ab, a)
     name = os.path.basename(golden)
     if (gw, gh) != (aw, ah):
         print(f"golden {name}: size {aw}x{ah} != {gw}x{gh} FAIL")
         return 1
-    k = 2  # Retina: 2 px per point (gui-regress skips non-2x displays)
+    k = 1  # goldens are at point resolution (masks are in points)
     masked = [bytearray(gw) for _ in range(gh)]
     for (x, y, w, h) in masks:
         for yy in range(max(0, y * k), min(gh, (y + h) * k)):
