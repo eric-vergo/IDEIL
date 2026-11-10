@@ -855,6 +855,11 @@ structure State where
   /-- Round 5 V1: the UI font's width table (`Backend.uiAdvances`, filled by the GUI shell). -/
   uiMetrics : UiMetrics := {}
   -- V1 end
+  -- V3 begin (chrome rebuild; docs/decisions/WP5-V3-chrome.md) ---------------------------------
+  /-- Round 5 V3: the pointer in window points (the GUI shell sets it; `none` outside the window,
+  in the terminal), for the pixel chrome's hover states. -/
+  hoverPt : Option (Nat × Nat) := none
+  -- V3 end
 deriving Inhabited
 
 namespace State

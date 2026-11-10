@@ -120,6 +120,14 @@ initialize bandPt : IO.Ref Nat ← IO.mkRef 0
 /-- Round 5 V3: the points the composed layout adds to the grid (`Backend.setGridExtra`; `none`:
 no pixel chrome yet, V1's band rule). -/
 initialize gridExtra : IO.Ref (Option (Nat × Nat)) ← IO.mkRef none
+/-- Round 5 V3: the targets file's last lines (written when they change). -/
+initialize targetsRef : IO.Ref (Array String) ← IO.mkRef #[]
+
+/-- Round 5 V3: `$TMPDIR/ideil-gui-targets-<pid>.txt` (`scripts/mac-drive.sh target`). -/
+def targetsPath : IO String := do
+  let dir := (← IO.getEnv "TMPDIR").getD "/tmp"
+  let dir := if dir.endsWith "/" then dir else dir ++ "/"
+  return s!"{dir}ideil-gui-targets-{← IO.Process.getPID}.txt"
 /-- Round 5 V1: the editor font's em in points (zoom changes it; the line height follows). -/
 initialize fontPt : IO.Ref Nat ← IO.mkRef editorFontPt
 /-- Round 5 V2: the theme's palette (`IdeilGui.Palette.ofTheme`; `legacy` until the loop sets it). -/
@@ -228,7 +236,9 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     let (cw, ch) ← cellSize.get
     let band := (← bandPt.get) * (← rlDpiScale).toNat / 100  -- round 5 V1: the status band
     return (w.toNat / max cw 1, if band > 0 then (h.toNat - min h.toNat band) / max ch 1 + 1 else h.toNat / max ch 1)
-  shutdown := rlClose
+  shutdown := do
+    rlClose
+    try IO.FS.removeFile (← targetsPath) catch _ => pure ()  -- round 5 V3
   pollInput := return Keys.decodeEvents (← rlPoll)
   pollMouse := do
     let (cw, ch) ← cellSize.get
@@ -315,6 +325,10 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     return (rgba p c (if fg then defaultFg p else defaultBg p) &&& 0xFFFFFF00) ||| (min a 255).toUInt32
   chromeTilesMark := rlPxOp 7 0 0 0 0 0 0 0 0  -- round 5 V3
   setGridExtra w h := gridExtra.set (some (w, h))
+  setTargets ls := do
+    if ls == (← targetsRef.get) then return
+    targetsRef.set ls
+    try IO.FS.writeFile (← targetsPath) ("\n".intercalate ls.toList ++ "\n") catch _ => pure ()
   setTiles ts := rlTiles (ts.map (·.toUInt32))
   drawCursorPt x y := rlCursorPt x.toUInt32 y.toUInt32
   setPalette p := do  -- round 5 V2

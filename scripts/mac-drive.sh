@@ -9,7 +9,12 @@
 #   webwindow                 the same for the web window (round 4 B3: titled Web View, Blueprint
 #                             or Documentation; else the smallest other IDEIL window)
 #   webshot <png>             screencapture of the web window only
-#   cell <col> <row>          "x y": screen point of a cell centre (from the app's geometry file)
+#   cell <col> <row>          "x y": screen point of a cell centre (from the app's geometry file;
+#                             round 5 V3: through the tile showing that cell, from the targets file)
+#   target <name>             "x y": screen point of a named chrome target's centre (round 5 V3,
+#                             Ideil/UI/PxTargets.lean: status:gotoLine, tab:ok.lean, ...)
+#   clicktarget <name> [n]    click a named target (target + click)
+#   targets                   the named targets of the current frame, one per line
 #   click <x> <y> [n]         left click (n = 2/3: double/triple) at a screen point
 #   rightclick <x> <y>        right click
 #   clickcell <col> <row> [n] click a cell centre (cell + click)
@@ -62,11 +67,40 @@ geometry_file() {
   die "no geometry file ideil-gui-geometry-$pid.txt (is the app new enough? QA-0)"
 }
 
+# Round 5 V3: the targets file (`name x y w h` in window points, `#tile col row cols rows x y`,
+# `#cell cw ch cols rows` with the cell in hundredths of a point) next to the geometry file.
+targets_file() {
+  local g; g="$(geometry_file)"; local t="${g/ideil-gui-geometry-/ideil-gui-targets-}"
+  [ -f "$t" ] || die "no targets file $(basename "$t") (pixel chrome off?)"
+  echo "$t"
+}
+# the content's top-left on screen: window bounds + the render height (geometry fields 5, 7)
+content_origin() {
+  local w g; w="$(window)"; g="$(cat "$(geometry_file)")"
+  awk -v w="$w" -v g="$g" 'BEGIN { split(w, W, " "); split(g, G, " "); k = G[5] / 100
+    printf "%d %d\n", W[2], W[3] + W[5] - G[7] / k }'
+}
+target() {
+  need_pid
+  local o t; o="$(content_origin)"; t="$(targets_file)"
+  awk -v o="$o" -v n="$1" 'BEGIN { split(o, O, " ") } $1 == n { x = O[1] + $2 + $4 / 2; y = O[2] + $3 + $5 / 2; f = 1 }
+    END { if (!f) exit 1; printf "%d %d\n", x, y }' "$t" || die "no target $1"
+}
+# cell centre through its tile (the last tile holding it), else the old uniform rule
+cell_tiles() {
+  local o t; o="$(content_origin)"; t="$(targets_file 2>/dev/null)" || return 1
+  awk -v o="$o" -v c="$1" -v r="$2" 'BEGIN { split(o, O, " ") }
+    $1 == "#cell" { cw = $2 / 100; ch = $3 / 100 }
+    $1 == "#tile" && c >= $2 && c < $2 + $4 && r >= $3 && r < $3 + $5 { x = $6 + (c - $2 + 0.5) * cw; y = $7 + (r - $3 + 0.5) * ch; f = 1 }
+    END { if (!f) exit 1; printf "%d %d\n", O[1] + x, O[2] + y }' "$t"
+}
+
 # cell centre: window bounds (points, title bar included) + geometry (pixels, dpi%); the content
 # area is the bottom renderH/scale points of the window. Round 5 V1: geometry field 8 is the pixel
 # status band's height in points (0/absent: none); the last row (the status row) is its centre.
 cell() {
   need_pid
+  cell_tiles "$1" "$2" && return 0
   local w g; w="$(window)"; g="$(cat "$(geometry_file)")"
   awk -v w="$w" -v g="$g" -v c="$1" -v r="$2" 'BEGIN {
     split(w, W, " "); split(g, G, " "); k = G[5] / 100
@@ -157,6 +191,11 @@ case "$cmd" in
     read -r id _ < <(jxa webwindow "$pid"); [ "$id" != none ] || die "no web window for pid $pid"
     screencapture -x -o -l "$id" "$1" || die "screencapture failed"; echo "$1" ;;
   cell) [ $# -eq 2 ] || die "usage: cell <col> <row>"; cell "$1" "$2" ;;
+  target) [ $# -eq 1 ] || die "usage: target <name>"; target "$1" ;;  # round 5 V3
+  clicktarget)
+    [ $# -ge 1 ] || die "usage: clicktarget <name> [n]"
+    read -r x y < <(target "$1"); jxa click "$x" "$y" left "${2:-1}" >/dev/null; echo "$x $y" ;;
+  targets) need_pid; grep -v '^#' "$(targets_file)" ;;
   click) [ $# -ge 2 ] || die "usage: click <x> <y> [n]"; jxa click "$1" "$2" left "${3:-1}" >/dev/null ;;
   rightclick) [ $# -eq 2 ] || die "usage: rightclick <x> <y>"; jxa click "$1" "$2" right 1 >/dev/null ;;
   clickcell)

@@ -64,6 +64,9 @@ structure Mouse where
   /-- Round 5 V1 (GUI): the pointer in window points, for the pixel chrome's hit tests; `none`
   from the terminal and from scripted cell events (those keep the cell rules). -/
   pt : Option (Nat × Nat) := none
+  /-- Round 5 V3 (GUI scripts): a named chrome target (`Ideil.UI.PxTargets`); the GUI shell sends
+  the event at that target's centre (`pt`, and the cell it stands for). Empty: none. -/
+  target : String := ""
 deriving Repr, BEq, Inhabited
 
 inductive Event where

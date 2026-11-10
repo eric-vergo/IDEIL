@@ -8,7 +8,9 @@ below that is not `done`.
 
 | # | Element | Status | Metric (source) | Commit |
 |---|---|---|---|---|
-| 0 | Composed layout: canvas tiles, cards, grid fit, points ↔ cells, cursor / images / web views at their tiles | done | cards 4 apart, title 32, activity 44 at x 4 (reference capture) | (this commit) |
+| 0 | Composed layout: canvas tiles, cards, grid fit, points ↔ cells, cursor / images / web views at their tiles | done | cards 4 apart, title 32, activity 44 at x 4 (reference capture) | b261695 |
+| 1 | Named targets (`Ideil/UI/PxTargets.lean`), script `@name` steps, targets file, `mac-drive.sh target/clicktarget/targets`, tile-aware `mac-drive.sh cell` | done | — | (this commit) |
+| 2 | Status bar: `.packed`, left / right groups, hover background | done | items 22 in a 28 area, label margin 3 + padding 5, side padding 12, text 12, codicons 16, `statusBarItem.hoverBackground` (CSS `.statusbar-item-label`) | (this commit) |
 
 ## Notes
 

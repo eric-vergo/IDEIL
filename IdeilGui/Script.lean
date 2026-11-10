@@ -12,7 +12,9 @@ wait <ms>
 key <name>            harness key names: C-s, F9, S-F10, A-Grave, Enter, Esc, <C-b>, C-=
 type <text>           the rest of the line, one character event each (`\alpha` stays literal)
 mouse press|release|drag|wheel|hwheel <col> <row> [left|right|middle] [count]
+mouse <kind> @<name> [button] [count]   round 5 V3: at a named chrome target's centre (points)
 move <col> <row>      pointer motion (hover)
+move @<name>          pointer motion to a named target (round 5 V3)
 menu <Menu> <Item>    a menu-bar item by its titles (`menu View Command Palette…`): the event the
                       macOS menu bar sends for a mouse choice (WP4-P1)
 resize <cols> <rows>  resize the window to that many cells
@@ -103,14 +105,14 @@ def int? (s : String) : Option Int :=
 /-- `mouse <kind> <col> <row> [button] [count]`: `press` with count `n` is `n` presses with
 releases between (a double/triple click: the shell counts clicks by time and cell); `wheel`'s
 count is signed (positive: down, negative: up, default 1). -/
-def mouseEvents (kind : String) (col row : Nat) (rest : List String) : Except String (Array Event) := do
+def mouseEvents (kind : String) (col row : Nat) (rest : List String) (target : String := "") : Except String (Array Event) := do
   let mut button : Option MouseButton := none
   let mut count : Int := 1
   for a in rest do
     if let some b := buttonOf? a then button := some b
     else if let some n := int? a then count := n
     else throw s!"bad mouse argument '{a}'"
-  let ev (k : MouseKind) (b : MouseButton) : Event := .mouse { kind := k, button := b, col, row }
+  let ev (k : MouseKind) (b : MouseButton) : Event := .mouse { kind := k, button := b, col, row, target }
   let b := button.getD .left
   match kind with
   | "press" =>
@@ -154,7 +156,15 @@ def parseLine (line : String) : Except String (Option Step) := do
   | "type" :: _ =>
     let text := (line.trimAsciiStart.toString.toList.drop 5).reverse.dropWhile (· == '\r') |>.reverse
     return some (.input (text.toArray.map fun c => .key (.char c) {}))
-  | "mouse" :: kind :: c :: r :: rest => return some (.input (← mouseEvents kind (← nat c) (← nat r) rest))
+  -- round 5 V3: `@name` instead of `col row`: a named chrome target (`Ideil.UI.PxTargets`)
+  | "mouse" :: kind :: t :: rest =>
+    if t.startsWith "@" then return some (.input (← mouseEvents kind 0 0 rest (t.drop 1).toString))
+    match rest with
+    | r :: rest => return some (.input (← mouseEvents kind (← nat t) (← nat r) rest))
+    | [] => throw s!"bad step '{t}'"
+  | ["move", t] =>
+    if t.startsWith "@" then return some (.input #[.mouse { kind := .drag, button := .none, col := 0, row := 0, target := (t.drop 1).toString }])
+    else throw s!"bad step 'move {t}'"
   | ["move", c, r] => return some (.move (← nat c) (← nat r))
   | "menu" :: m :: _ :: _ =>
     let item := ((t.drop 4).trimAscii.toString.drop m.length).trimAscii.toString

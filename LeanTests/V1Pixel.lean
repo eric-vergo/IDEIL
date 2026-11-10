@@ -99,19 +99,19 @@ def run (check : Check) : IO Unit := do
   check "V1 status ops: 12 pt text inside the item band (V3: 874..896), icons for ⊗ ⚠"
     (band == ⟨0, 874, 1440, 22⟩ &&
      sops.all (fun | .text _ y _ 12 _ _ _ => 874 ≤ y && y + 15 ≤ 896 | .text .. => false | _ => true) &&
-     sops.any (fun | .icon cp _ _ 14 _ _ => cp == Codicon.error | _ => false) &&
+     sops.any (fun | .icon cp _ _ 16 _ _ => cp == Codicon.error | _ => false) &&
      sops.any (fun | .text _ _ t _ _ _ _ => (t.splitOn "Ln ").length > 1 | _ => false)) s!"{repr sops}"
   let sNo := { s with uiMetrics := {} }
   check "V1 status ops: no Codicons → the glyphs stay text" (!(PxChrome.statusOps sNo).any (· matches .icon ..)) ""
   check "V1 status ops: none without pixel geometry" (PxChrome.ops { s with pxGeom := none } |>.isEmpty) ""
   -- 6. hit targets: a point on an item hits what a cell click on that column hits; the reducer acts
   let p := (layout s).px.get!
-  let segs := PxChrome.segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW
+  let segs := PxChrome.segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW .packed
   let same := segs.all fun g =>
     let x := g.x + g.w / 2
-    RunChrome.statusHitM s { kind := .press, col := 0, row := s.rows - 1, pt := some (x, 890) } ==
-      RunChrome.statusHit s (x * 100 / 722)
-  check "V1 status hit: every piece in points = its cells" (same && segs.size ≥ 5) s!"{segs.size}"
+    RunChrome.statusHitM s { kind := .press, col := 0, row := s.rows - 1, pt := some (x, 885) } ==
+      RunChrome.statusHit s g.col
+  check "V3 status hit (packed): every item's centre in points = its first cell" (same && segs.size ≥ 5) s!"{segs.size}"
   match segs.find? (·.text.startsWith "Ln ") with
   | none => check "V1 status: the Ln item" false (statusText s)
   | some g =>
@@ -123,9 +123,18 @@ def run (check : Check) : IO Unit := do
   check "V1 pointer shape: a hand over an item in points" (shapeAt s 0 (s.rows - 1) (some ((segs.find? (·.text.startsWith "Ln ")).get!.x + 2, 890)) == .pointingHand) ""
   -- packed placement (V3): increasing, measured, hit → the item's first column
   let pk := PxChrome.segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW .packed
-  check "V1 packed: pieces side by side, widths measured"
-    (pk.size == segs.size && (List.range (pk.size - 1)).all (fun i => pk[i]!.x + pk[i]!.w == pk[i + 1]!.x) &&
-     pk.all (fun g => PxChrome.hitCol pk .packed 722 0 (g.x + 1) == some g.col)) ""
+  let (lg, rg) := PxChrome.groups (PxChrome.pieces (statusText s))
+  check "V3 packed: left group from x 15, 6 apart (label margins), the right group ends 15 from the edge, no `|`"
+    (pk.size == lg.size + rg.size && pk[0]!.x == 15 && !pk.any (·.text == "|") &&
+     (List.range (lg.size - min lg.size 1)).all (fun i => pk[i]!.x + pk[i]!.w + 6 == pk[i + 1]!.x) &&
+     (pk.back?.any fun g => g.x + g.w + 15 == 1440) && (rg[0]?.any (·.2.2.startsWith "Ln ")) &&
+     pk.all (fun g => PxChrome.hitCol pk .packed 722 0 (g.x + 1) == some g.col)) s!"{repr pk}"
+  -- round 5 V3: the hovered item gets `statusBarItem.hoverBackground` behind its label box
+  let g0 := pk[1]!
+  let hovOps := PxChrome.statusOps { s with hoverPt := some (g0.x + 2, 885) }
+  let hov := (s.theme.get .statusItemHoverBg).bg
+  check "V3 status hover: the item under the pointer has the hover background, the others none"
+    (hovOps.any (· == .rect g0.x 874 g0.w 22 hov) && !(PxChrome.statusOps s).any (· matches .rect _ 874 _ 22 _ _ _)) ""
   -- 7. UiMetrics: tables, widths, ellipsis
   let f : UiFace := { size := 12, lineBox := 1413, adv := UiMetrics.chars.map fun c => if c == 'W' then 1100 else 650 }
   let um : UiMetrics := { faces := #[f] }

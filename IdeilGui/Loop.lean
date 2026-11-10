@@ -8,6 +8,7 @@ import IdeilGui.WebSync  -- round 5 B8
 import Ideil.UI.PxChrome  -- round 5 V1
 import IdeilGui.Palette  -- round 5 V2
 import Ideil.UI.PxFrame  -- round 5 V3
+import Ideil.UI.PxTargets
 
 /-!
 # GUI main loop
@@ -155,6 +156,19 @@ def remapMouse (st : State) (m : Ideil.Term.Mouse) : Ideil.Term.Mouse :=
     | none => { m with col := st.cols, row := st.rows }
   | _, _ => m
 
+/-- Round 5 V3: scripted mouse events at a named target (`Mouse.target`, `PxTargets`) get the
+target's centre as their point and the cell it stands for; the names not found are returned (their
+events dropped). Motion to a target also moves `hoverPt`. -/
+def resolveTargets (st : State) (evs : Array Event) : Array Event × Array String :=
+  evs.foldl (init := (#[], #[])) fun (out, bad) e =>
+    match e with
+    | .mouse m =>
+      if m.target.isEmpty then (out.push e, bad) else
+      match PxTargets.find? st m.target with
+      | some r => (out.push (.mouse (remapMouse st { m with pt := some r.centre })), bad)
+      | none => (out, bad.push m.target)
+    | _ => (out.push e, bad)
+
 /-- One frame's events: a resize when the cell grid changed, keys, mouse, menu-bar commands, close
 button.
 Pointer motion reaches the reducer once per new cell (`Mouse.dedupMotion`, QA5-01). -/
@@ -170,6 +184,18 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   let ms := ms.map (remapMouse sh.st)  -- round 5 V3
   -- F-2 (QA6-206): undo the dead key Alt-` leaves pending (`Keys.undoDeadGrave`)
   let (deadGraveAt, keys) := Keys.undoDeadGrave sh.deadGraveAt (← IO.monoMsNow) (← b.pollInput)
+  let (keys, named) := resolveTargets sh.st keys  -- round 5 V3: scripted `@name` steps
+  for n in named do IO.eprintln s!"ideil-gui script: no target '{n}'"
+  -- round 5 V3: the pointer for the pixel chrome's hover states (a frame only when the chrome
+  -- changes); a scripted move to a target moves it too, and it stays when the backend has none
+  let movedTo := keys.foldl (init := none) fun a e => match e with
+    | .mouse m => if m.kind == .drag && m.button == .none && !m.target.isEmpty then m.pt else a
+    | _ => a
+  let sh ← if sh.st.pxGeom.isNone then pure sh else do
+    let pt := (movedTo.orElse fun _ => none) <|> (← b.pointerPt) <|> sh.st.hoverPt
+    if pt == sh.st.hoverPt then pure sh else
+    let st' := { sh.st with hoverPt := pt }
+    pure { sh with st := st', needFrame := sh.needFrame || PxChrome.ops st' != PxChrome.ops sh.st }
   evs := evs ++ keys ++ ms.map Event.mouse
   -- WP3-U3: menu-bar choices, as `AppMsg.command` (the reducer closes modes first)
   -- F-1: a choice taken from its key equivalent comes back as that key (`Menu.eventOf`)
@@ -229,6 +255,7 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   -- round 5 V1, V3: the composed frame (tiles, cards, pixel chrome, everything at its points)
   let scr := if sh.st.pxGeom.isSome then PxFrame.screen sh.st scr else scr
   if let some g := sh.st.pxGeom then
+    b.setTargets (PxTargets.lines sh.st)
     b.setGridExtra (g.winW - min g.winW (sh.st.cols * g.cellW / 100)) (g.winH - min g.winH (sh.st.rows * g.cellH / 100))
   frame b sh.prev scr
   let webSync ← webSync b sh.st scr sh.webSync (if sh.st.pxGeom.isSome then PxFrame.webRect sh.st else fun _ => none)  -- round 5 B8: the native web views follow

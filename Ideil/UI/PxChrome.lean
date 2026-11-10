@@ -83,11 +83,26 @@ def runs (m : UiMetrics) (t : String) : Array (Sum String Nat) := Id.run do
   if !cur.isEmpty then out := out.push (.inl cur)
   return out
 
-/-- Width of a piece in points (icons `statusIcon` wide). -/
-def pieceWidth (m : UiMetrics) (t : String) : Nat :=
+/-- Round 5 V3: VS Code's status bar codicons (16, the codicon font size) in the packed placement. -/
+def packedIcon : Nat := 16
+/-- Round 5 V3: the floating status bar's side padding (`padding-left: spacing.size120`), an item's
+label margin (3 each side) and padding (5 each side). -/
+def sidePad : Nat := 12
+def labelMargin : Nat := 3
+
+/-- Width of a piece in points (icons `icon` wide). -/
+def pieceWidth (m : UiMetrics) (t : String) (icon : Nat := statusIcon) : Nat :=
   (runs m t).foldl (init := 0) fun acc r => acc + match r with
     | .inl s => m.widthPt statusFont 400 s
-    | .inr _ => statusIcon
+    | .inr _ => icon
+
+/-- Round 5 V3: the packed placement's groups: the pieces before the `Ln` item on the left (product,
+branch, problems, file), the rest on the right (VS Code's left / right status groups); the `|`
+separators are dropped. -/
+def groups (ps : Array (Nat × Nat × String)) : Array (Nat × Nat × String) × Array (Nat × Nat × String) :=
+  let ps := ps.filter (·.2.2 != "|")
+  let i := (ps.findIdx? (·.2.2.startsWith "Ln ")).getD ps.size
+  (ps.extract 0 i, ps.extract i ps.size)
 
 /-- A placed piece: its cell column and width (the cell rules' item), its text, its rectangle in
 the band (`x`, `w`: the hit target), and the room its drawing may take (`room`). -/
@@ -104,7 +119,6 @@ deriving Repr, BEq, Inhabited
 def segments (m : UiMetrics) (t : String) (band : PxRect) (cellW : Nat) (pl : Placement := .cells) : Array Seg := Id.run do
   let ps := pieces t
   let mut out : Array Seg := #[]
-  let mut x := band.x + edgePad
   for i in [0:ps.size] do
     let (col, cells, text) := ps[i]!
     match pl with
@@ -115,10 +129,23 @@ def segments (m : UiMetrics) (t : String) (band : PxRect) (cellW : Nat) (pl : Pl
         | some (c, _, _) => band.x + c * cellW / 100
         | none => band.x + band.w
       out := out.push { col, cells, text, x := x0, w := x1 - min x1 x0, room := next - min next x0 }
-    | .packed =>
-      let w := pieceWidth m text + 2 * itemPad
-      out := out.push { col, cells, text, x, w, room := w }
-      x := x + w
+    | .packed => pure ()
+  if pl == .packed then
+    -- round 5 V3: left group from the padding, right group packed against the right padding
+    let (left, right) := groups ps
+    let mut lx := band.x + sidePad + labelMargin
+    for (col, cells, text) in left do
+      let w := pieceWidth m text packedIcon + 2 * itemPad
+      out := out.push { col, cells, text, x := lx, w, room := w }
+      lx := lx + w + 2 * labelMargin
+    let ws := right.map fun (_, _, t) => pieceWidth m t packedIcon + 2 * itemPad
+    let total := ws.foldl (· + ·) 0 + 2 * labelMargin * right.size
+    let mut rx := band.x + band.w - min (band.x + band.w) (sidePad + total) + labelMargin
+    rx := max rx lx
+    for i in [0:right.size] do
+      let (col, cells, text) := right[i]!
+      out := out.push { col, cells, text, x := rx, w := ws[i]!, room := ws[i]! }
+      rx := rx + ws[i]! + 2 * labelMargin
   return out
 
 /-- The cell column a point of the band stands for (`none`: between the items): the column under
@@ -131,13 +158,16 @@ def hitCol (segs : Array Seg) (pl : Placement) (cellW : Nat) (bandX x : Nat) : O
 
 /-- The ops of one piece: text runs and icons from `x`, vertically centred in `band`, clipped to its
 room when it does not fit. -/
-def segOps (m : UiMetrics) (g : Seg) (band : PxRect) (fg : Color) (pl : Placement) : Array ChromeOp := Id.run do
+def segOps (m : UiMetrics) (g : Seg) (band : PxRect) (fg : Color) (pl : Placement)
+    (hoverBg : Option Color := none) : Array ChromeOp := Id.run do
+  let icon := if pl == .packed then packedIcon else statusIcon
   let lb := m.lineBox statusFont
   let ty := band.y + (band.h - min band.h lb) / 2
-  let iy := band.y + (band.h - min band.h statusIcon) / 2
-  let fits := pieceWidth m g.text ≤ g.room
+  let iy := band.y + (band.h - min band.h icon) / 2
+  let fits := pieceWidth m g.text icon ≤ g.room
   let mut x := g.x + (if pl == .packed then itemPad else 0)
   let mut out : Array ChromeOp := #[]
+  if let some c := hoverBg then out := out.push (.rect g.x band.y g.w band.h c)  -- round 5 V3: the hover
   if !fits then out := out.push (.clip g.x band.y g.room band.h)
   for r in runs m g.text do
     match r with
@@ -146,13 +176,13 @@ def segOps (m : UiMetrics) (g : Seg) (band : PxRect) (fg : Color) (pl : Placemen
       out := out.push (.text x ty s statusFont fg)
       x := x + m.widthPt statusFont 400 s
     | .inr cp =>
-      out := out.push (.icon cp x iy statusIcon fg)
-      x := x + statusIcon
+      out := out.push (.icon cp x iy icon fg)
+      x := x + icon
   if !fits then out := out.push .unclip
   return out
 
-/-- The placement the GUI uses (V1: `cells`). -/
-def placement : Placement := .cells
+/-- The placement the GUI uses (V1: `cells`; round 5 V3: `packed`, VS Code's groups). -/
+def placement : Placement := .packed
 
 /-- The status bar as pixel chrome: the band's background, the slack strip above it (the message
 row's background), the pieces. Empty without `State.pxGeom`. -/
@@ -164,8 +194,10 @@ def statusOps (s : State) : Array ChromeOp := Id.run do
   let (fg, bg) := if st.reverse then (st.bg, st.fg) else (st.fg, st.bg)
   let _ := bg  -- round 5 V3: the status area is on the shell (VS Code's floating panels)
   let mut out : Array ChromeOp := #[]
+  let hov := match (s.theme.get .statusItemHoverBg).bg with | .default => st.fg | c => c
   for g in segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW placement do
-    out := out ++ segOps s.uiMetrics g p.statusItems fg placement
+    let over := s.hoverPt.any fun (x, y) => p.statusItems.contains x y && g.x ≤ x && x < g.x + g.w
+    out := out ++ segOps s.uiMetrics g p.statusItems fg placement (if over then some hov else none)
   return out
 
 /-- The cell column of the status item under the point `(x, y)`, `none` when the point is not on

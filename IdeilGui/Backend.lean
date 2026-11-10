@@ -177,6 +177,8 @@ structure Backend where
   /-- The points the composed layout adds to the grid (window minus `cols × rows` cells), for the
   scripted `resize` in cells. -/
   setGridExtra : (w h : Nat) → IO Unit := fun _ _ => pure ()
+  /-- The named targets' lines (`Ideil.UI.PxTargets.lines`), for `scripts/mac-drive.sh target`. -/
+  setTargets : Array String → IO Unit := fun _ => pure ()
   -- round 5 V3 end
   /-- Round 5 V2: the theme's palette (`IdeilGui.Palette`, `0xRRGGBBAA` words: default text, default
   background = the clear colour, cursor, decoration line, then the 16 ANSI colours), set before a

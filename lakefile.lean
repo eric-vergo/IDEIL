@@ -289,6 +289,10 @@ lean_lib FVR4Tests where
 lean_lib V1Tests where
   roots := #[`LeanTests.V1Pixel]
 
+/-- Round 5 V3 checks (`LeanTests/V3Chrome.lean`, run by `ideil-gui-test`). -/
+lean_lib V3Tests where
+  roots := #[`LeanTests.V3Chrome]
+
 -- V2 begin
 /-- Round 5 V2 checks (`LeanTests/V2Theme.lean`, run by `ideil-gui-test`). -/
 lean_lib V2Tests where
