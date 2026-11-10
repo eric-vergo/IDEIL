@@ -1,0 +1,23 @@
+# Round 5 B7: Blueprint: Ready to Prove (the round-4 Work Queue's entry point) in the terminal. The fake project of
+# tests/fixtures/blueprint/mkproj.sh with the built site of tests/fixtures/blueprint/_out copied in; that site has
+# a "Ready to Prove" page (`Ready-to-Prove/index.html`, the verso-blueprint fork's `{blueprint_work_queue}`
+# markup). With no window server (`IDEIL_VIEWER=off`, the harness default) the page is served in process and
+# handed to the browser (IDEIL_OPEN_URL, a fake opener writing $TMP/opened.txt). Without the page: a message.
+env IDEIL_ENGINE=embedded
+env ELAN_HOME=$TMP/elan
+env IDEIL_OPEN_URL=$TMP/open.sh
+run bash $ROOT/tests/fixtures/blueprint/mkproj.sh $TMP
+run rm -f $TMP/proj/.slow
+run cp -R $FIXTURES/blueprint/_out $TMP/proj/_out
+open $TMP/proj/A.lean 160x40
+expect \| blueprint
+key F1
+expect IDEIL commands
+type Blueprint: Ready to Prove<Enter>
+expect \| blueprint :[0-9]+
+run for i in 1 2 3 4 5 6 7 8 9 10; do grep -q '^http://127.0.0.1:[0-9]*/Ready-to-Prove/$' $TMP/opened.txt 2>/dev/null && exit 0; sleep 0.3; done; exit 1
+run rm -rf $TMP/proj/_out/site/html-multi/Ready-to-Prove
+key F1
+expect IDEIL commands
+type Blueprint: Ready to Prove<Enter>
+expect has no Ready to Prove page

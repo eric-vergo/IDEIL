@@ -144,22 +144,17 @@ drives `tests/gui/blueprint_build_mouse.txt` in `scripts/gui-smoke.sh`. A scenar
 `env ELAN_HOME=$TMP/elan`, `env IDEIL_ENGINE=embedded` and a `run bash $ROOT/tests/fixtures/blueprint/mkproj.sh $TMP`
 step before `open $TMP/proj/A.lean 160x40` (160 columns: the check label leaves room for `| blueprint :8123`).
 
-Blueprint reader (round 4 B2): `88_blueprint_reader` (160x40, embedded engine, the fake toolchain of
-`mkproj.sh` with `tests/fixtures/blueprint/_out` copied into `$TMP/proj/_out`): `Blueprint: Open Reader` (round 5
-B8: `Blueprint: Open` is the web viewer) reads the
-site (`AppJob.readBlueprint`) into the `Blueprint` tab: the contents page, Enter on `▸ Chapter A`, the cards
-with `│` edges and `▸ Proof` folded, Left / Right fold and unfold, Ctrl-F to `Test.thm_a` then Enter jumps to
-`Ln 3` of `A.lean`, Esc closes the reader. The fake `lake exe vbp build` keeps a site that is already there.
-
 Blueprint viewer in the terminal (round 5 B8): `96_blueprint_viewer_tui` (the same project, 160x40): with no
 window server (`IDEIL_VIEWER=off`, the harness default) `Blueprint: Open` serves the site in process (`|
 blueprint :<port>`), falls back to the browser (the URL reaches `IDEIL_OPEN_URL`), Stop Server takes the port
 away. The viewer itself with a fake `IDEIL_GUI_BIN` and the jump back: `tests/pty/test_b8.py`.
 
-Work queue and sorry tracker (round 4 B5): `89_sorry_tracker` (140x40, no engine; `$TMP/proj` with three
+Sorry tracker (round 4 B5): `89_sorry_tracker` (140x40, no engine; `$TMP/proj` with three
 files and four real `sorry`, plus one in a line comment, one in a block comment and one in a string):
 `Lean: Sorry Tracker` shows `[Sorries (4)]` with the `[Refresh]` row and `? <file>:<line>:<col>  <decl>` rows,
 the plain bar gets `| ? 4 sorries` once the scan answered, Down Down Enter jumps to `B.lean` Ln 2 Col 23, typing
-`trivial -- ` before the sorry and Ctrl-S recounts to `(3)`. `90_work_queue` (160x40, embedded engine, the fake
-toolchain with the fixture `_out`): `Blueprint: Work Queue` reads the manifest into `[Work Queue (1)]` (no
-reader tab) with the row `? proof lemma lem_b — Lemma 1.2`; Enter jumps to `A.lean` Ln 6.
+`trivial -- ` before the sorry and Ctrl-S recounts to `(3)`. Ready to Prove (round 5 B7; the round-4 work queue and its `90_work_queue`, like
+the reader and `88_blueprint_reader`, went with B7): `98_ready_to_prove` (160x40, the fake toolchain with the
+fixture `_out`, which has a `Ready-to-Prove/index.html` in the fork's markup): `Blueprint: Ready to Prove` serves
+the site and hands `http://127.0.0.1:<port>/Ready-to-Prove/` to the browser fallback; with the page removed, the
+message says the site has none.

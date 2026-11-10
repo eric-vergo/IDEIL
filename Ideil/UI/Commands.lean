@@ -98,10 +98,10 @@ inductive Command where
   | newTerminal | searchAgain
   -- M2 end
   -- B5 begin
-  /-- Round 4 B5: the blueprint work queue (the panel's Work Queue tab; `workQueueRefresh` is its
-  `[Refresh]`: read the site again) and the project-wide sorry tracker (the Sorries tab; the
-  command re-scans, so it is also its `[Refresh]`). -/
-  | blueprintWorkQueue | workQueueRefresh | sorryTracker
+  /-- Round 4 B5: `blueprintWorkQueue` (round 5 B7: "Blueprint: Ready to Prove", the site's own
+  page in the web tab; round 4's panel queue is gone) and the project-wide sorry tracker (the
+  Sorries tab; the command re-scans, so it is also its `[Refresh]`). -/
+  | blueprintWorkQueue | sorryTracker
   -- B5 end
   -- M3 begin
   /-- Round 4 M3: show / hide the GUI scrollbars (`ChromePrefs.scrollbars`; View menu). -/
@@ -110,9 +110,8 @@ inductive Command where
   -- B8 begin
   /-- Round 5 B8: web tabs (`RunWebTab`): move the active web page into its own window / dock the
   last one back; `blueprintReveal`: the blueprint node of the declaration at the cursor
-  (`RunWebJump`); `blueprintOpenReader`: B2's reader tab (until B7 removes it; `blueprintOpen`
-  now opens the web tab). -/
-  | webDetach | webDock | blueprintReveal | blueprintOpenReader
+  (`RunWebJump`). -/
+  | webDetach | webDock | blueprintReveal
   -- B8 end
 deriving Repr, BEq, Inhabited
 
@@ -155,9 +154,9 @@ def all : Array Command := #[
   scratchpad, scratchRun, scratchClear, scratchHistory,  -- round 4 B6
   findToggleCase,  -- round 4 M1
   treeNewFile, treeNewFolder, treeRename, treeDelete, treeOpAccept, newTerminal, searchAgain,  -- round 4 M2
-  blueprintWorkQueue, workQueueRefresh, sorryTracker,  -- round 4 B5
+  blueprintWorkQueue, sorryTracker,  -- round 4 B5
   toggleScrollbars,  -- round 4 M3
-  webDetach, webDock, blueprintReveal, blueprintOpenReader]  -- round 5 B8
+  webDetach, webDock, blueprintReveal]  -- round 5 B8
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -308,14 +307,12 @@ def title : Command → String
   | treeOpAccept => "Explorer: Accept Name"
   | newTerminal => "Terminal: New Shell"
   | searchAgain => "Search: Run Last Search Again"
-  | blueprintWorkQueue => "Blueprint: Work Queue"  -- round 4 B5
-  | workQueueRefresh => "Blueprint: Refresh Work Queue"
+  | blueprintWorkQueue => "Blueprint: Ready to Prove"  -- round 4 B5; round 5 B7: the site's page
   | sorryTracker => "Lean: Sorry Tracker"
   | toggleScrollbars => "View: Toggle Scrollbars"  -- round 4 M3
   | webDetach => "View: Move Web Page to New Window"  -- round 5 B8
   | webDock => "View: Dock Web Page"
   | blueprintReveal => "Blueprint: Reveal in Blueprint"
-  | blueprintOpenReader => "Blueprint: Open Reader"
 
 
 /-- Round 4 W3: the command's stable name for `~/.config/ideil/commands`: its constructor name
@@ -337,7 +334,6 @@ def noMru : Command → Bool
   | setLanguage _ | clearCommandMru | palette | quit => true
   | scratchFill _ | scratchRun | scratchClear | scratchHistory => true  -- round 4 B6: panel buttons, a pick's accept
   | treeOpAccept => true  -- round 4 M2
-  | workQueueRefresh => true  -- round 4 B5: a panel button
   | _ => false
 
 /-- The message of a command that has no implementation yet (later packages add them). -/

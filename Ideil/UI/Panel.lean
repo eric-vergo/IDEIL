@@ -36,9 +36,9 @@ inductive PanelTab | build | problems | references
   | audit
   /-- Round 4 B6: the scratchpad (`Ideil/UI/Scratch.lean` draws its body). -/
   | scratch
-  /-- Round 4 B5: the blueprint work queue (`Ideil/UI/WorkQueue.lean`) and the project-wide
-  sorry tracker (`Ideil/UI/Sorries.lean`); both `AuditRow` lists with a `[Refresh]` button. -/
-  | workQueue | sorries
+  /-- Round 4 B5: the project-wide sorry tracker (`Ideil/UI/Sorries.lean`): an `AuditRow` list
+  with a `[Refresh]` button. (Its sibling, the blueprint work queue, went with B7.) -/
+  | sorries
 deriving Repr, BEq, Inhabited
 
 /-- A row of the Problems tab. -/
@@ -77,15 +77,8 @@ structure PanelState where
   /-- Round 4 B6: the scratchpad was opened (the header lists its tab from then on). -/
   scratchUsed : Bool := false
   -- B5 begin
-  /-- Round 4 B5: the Work Queue rows, the node label of each row (the jump of a row without a
-  located declaration opens that card in the reader), selection and scroll; `wqUsed`: the tab
-  was opened (listed in the header from then on). -/
-  wqRows : Array AuditRow := #[]
-  wqLabels : Array String := #[]
-  wqSel : Nat := 0
-  wqScroll : Nat := 0
-  wqUsed : Bool := false
-  /-- Round 4 B5: the Sorries rows, selection and scroll; `sorriesUsed` as `wqUsed`. -/
+  /-- Round 4 B5: the Sorries rows, selection and scroll; `sorriesUsed`: the tab was opened
+  (listed in the header from then on). -/
   sorryRows : Array AuditRow := #[]
   sorrySel : Nat := 0
   sorryScroll : Nat := 0
@@ -120,14 +113,9 @@ def setList (p : PanelState) (t : PanelTab) (rows : Array AuditRow) : PanelState
   match t with
   | .audit => { p with tab := .audit, auditRows := rows, auditSel := 0, auditScroll := 0 }
   | .references => p.setReferences (rows.map fun r => (r.path, r.pos.getD ⟨0, 0⟩, r.text))
-  -- round 4 B5: the Work Queue (labels through `setWorkQueue`) and Sorries tabs
-  | .workQueue => { p with tab := .workQueue, wqRows := rows, wqSel := min p.wqSel (rows.size - 1), wqScroll := 0, wqUsed := true }
+  -- round 4 B5: the Sorries tab
   | .sorries => { p with tab := .sorries, sorryRows := rows, sorrySel := min p.sorrySel (rows.size - 1), sorryScroll := 0, sorriesUsed := true }
   | _ => p
-
-/-- Round 4 B5: show the Work Queue rows with their node labels (`WorkQueue.rows` / `labels`). -/
-def setWorkQueue (p : PanelState) (rows : Array AuditRow) (labels : Array String) : PanelState :=
-  { p.setList .workQueue rows with wqLabels := labels }
 
 /-- WP3-U7: an audit was made (or the tab is shown): the header lists the Audit tab. -/
 def auditUsed (p : PanelState) : Bool := p.tab == .audit || !p.auditRows.isEmpty
@@ -147,8 +135,7 @@ def tabLabels (p : PanelState) (b : BuildPanel) (problems : Nat) :
     -- WP3-U5: the Search tab shows once a search was made
     (if p.searchUsed then #[(.search, Search.label p.search)] else #[]) ++
     (if p.auditUsed then #[(.audit, "Audit")] else #[]) ++  -- WP3-U7
-    -- round 4 B5: the Work Queue and Sorries tabs once opened, with their counts
-    (if p.wqUsed || p.tab == .workQueue then #[(.workQueue, s!"Work Queue ({p.wqRows.size})")] else #[]) ++
+    -- round 4 B5: the Sorries tab once opened, with its count
     (if p.sorriesUsed || p.tab == .sorries then #[(.sorries, s!"Sorries ({p.sorryRows.size})")] else #[]) ++
     (if p.scratchUsed || p.tab == .scratch then #[(.scratch, "Scratchpad")] else #[])  -- round 4 B6
   let mut x := 1
@@ -170,7 +157,7 @@ def listPos (p : PanelState) : Option (Nat × Nat) :=
   | .references => some (p.refSel, p.refScroll)
   | .search => some (p.searchSel, p.searchScroll)  -- WP3-U5
   | .audit => some (p.auditSel, p.auditScroll)  -- WP3-U7
-  | .workQueue => some (p.wqSel, p.wqScroll) | .sorries => some (p.sorrySel, p.sorryScroll)  -- round 4 B5
+  | .sorries => some (p.sorrySel, p.sorryScroll)  -- round 4 B5
   | .build | .terminal | .scratch => none  -- round 4 B6: the scratchpad has no list
 
 /-- Move the list tab's selection to `sel` (clamped to `n` rows), keeping it inside a body
@@ -185,8 +172,7 @@ def select (p : PanelState) (sel n body : Nat) : PanelState :=
   | .references => { p with refSel := sel, refScroll := sc }
   | .search => { p with searchSel := sel, searchScroll := sc }  -- WP3-U5
   | .audit => { p with auditSel := sel, auditScroll := sc }  -- WP3-U7
-  | .workQueue => { p with wqSel := sel, wqScroll := sc }  -- round 4 B5
-  | .sorries => { p with sorrySel := sel, sorryScroll := sc }
+  | .sorries => { p with sorrySel := sel, sorryScroll := sc }  -- round 4 B5
   | .build | .terminal | .scratch => p
 
 end PanelState
@@ -213,8 +199,7 @@ def buttons (t : PanelTab) (running : Bool := false) : Array PanelButton :=
   -- round 4 B6: the scratchpad's buttons (`RunScratch`)
   | .scratch => #[{ label := "Run", cmd := .scratchRun }, { label := "Clear", cmd := .scratchClear },
       { label := "History", cmd := .scratchHistory }]
-  -- round 4 B5: `[Refresh]` re-reads the site / re-scans the project
-  | .workQueue => #[{ label := "Refresh", cmd := .workQueueRefresh }]
+  -- round 4 B5: `[Refresh]` re-scans the project
   | .sorries => #[{ label := "Refresh", cmd := .sorryTracker }]
   | _ => #[]
 
@@ -315,7 +300,7 @@ def drawSearch (scr : Screen) (p : PanelState) (rc : Rect) (th : Theme) : Screen
             scr := scr.set y (rc.x + 1 + c) { cell with style := { cell.style with bold := true, underline := true } }
   return scr
 
-/-- Round 4 B5: the style of a Work Queue / Sorries row by its leading glyph: `?` (a sorry) in
+/-- Round 4 B5: the style of a Sorries row by its leading glyph: `?` (a sorry) in
 the warning colour, `○` (not started) dim, `✓` in the "added" colour. -/
 def glyphStyle (th : Theme) (text : String) : Style :=
   if text.startsWith "?" then { fg := (th.diag .warning).fg }
@@ -361,8 +346,7 @@ def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Prob
     | .search => "(Enter jumps, Esc hides)"  -- WP3-U5
     | .audit => "(Enter jumps into the Solution, Esc hides)"  -- WP3-U7
     | .scratch => "(Enter runs, Up/Down history, Ctrl-L clears, Esc leaves)"  -- round 4 B6
-    | .workQueue => "(Enter jumps, [Refresh] re-reads, Esc hides)"  -- round 4 B5
-    | .sorries => "(Enter jumps, [Refresh] / F5 re-scan, Esc hides)"
+    | .sorries => "(Enter jumps, [Refresh] / F5 re-scan, Esc hides)"  -- round 4 B5
   let kx := rc.x + tabsEnd + 2
   if kx + reserveRight < rc.x + rc.w then  -- F-2 (QA7-205): never under the right-hand buttons
     let room := rc.x + rc.w - reserveRight - kx
@@ -371,7 +355,7 @@ def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Prob
   if p.tab == .build then return scr
   if p.tab == .terminal then return scr  -- WP3-T3: `Terminal.draw` fills the body
   if p.tab == .scratch then return scr  -- round 4 B6: `ScratchState.draw` fills the body
-  -- round 4 B5: a list tab with a button row (Work Queue, Sorries) lists below it
+  -- round 4 B5: a list tab with a button row (Sorries) lists below it
   let top := rc.y + 1 + bRows
   let body := rc.h - 1 - bRows
   for i in [0:body] do
@@ -383,13 +367,11 @@ def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Prob
     | .audit => (p.auditRows.map (·.text), p.auditRows.zipIdx.map fun (r, i) =>
         ({ fg := if r.ok then th.gitAdded.fg else (th.diag .error).fg, bold := i == 0 } : Style))
     -- round 4 B5: `?` rows (a sorry) in the warning colour, `○` rows (not started) dim, `✓` added
-    | .workQueue => (p.wqRows.map (·.text), p.wqRows.map fun r => Panel.glyphStyle th r.text)
     | .sorries => (p.sorryRows.map (·.text), p.sorryRows.map fun r => Panel.glyphStyle th r.text)
     | _ => (p.refs.map (·.row), p.refs.map fun _ => {})
   if rows.isEmpty then
     let msg := if p.tab == .problems then " No problems in the open files or the last build"
       else if p.tab == .audit then " No audit yet (Comparator: Audit Challenge vs Solution)"
-      else if p.tab == .workQueue then " Nothing to do: every blueprint node is formalized ([Refresh] re-reads the site)"  -- round 4 B5
       else if p.tab == .sorries then " No sorry in the project's .lean files ([Refresh] / F5 re-scan)"
       else " No references (Shift-F12 on an identifier lists them here)"
     if body > 0 then scr := scr.putStr top rc.x msg th.dim rc.w

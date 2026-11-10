@@ -1,0 +1,67 @@
+import Lean.Data.Json
+import Ideil.Rt.IO
+
+/-!
+# The blueprint manifest, for Reveal's fallback (round 5 B7)
+
+What is left of round 4's site reader (`Project.Blueprint`, removed with the reader tab by B7):
+the node of a declaration in `-verso-data/blueprint-manifest.json`, for sites built with upstream
+verso-blueprint, whose pages carry no `data-lean-decls` anchors (`BlueprintAnchors.findNode`).
+
+A node is a `previews[]` entry with `facet = "statement"` and a `kind`; its declarations are the
+`codeData.externalDecls[].canonical` (else `written`) names and the
+`codeData.literateDeclarations.{definedDefs, definedTheorems}[].name`; its place is `href =
+"<chapter>/<sub>/#<anchor>"` (the node is on that page). Every field is read tolerantly (schema 9 and 10).
+-/
+
+namespace Ideil.Project.BlueprintManifest
+
+open Lean (Json)
+
+private def field? (j : Json) (k : String) : Option Json :=
+  match j.getObjVal? k with
+  | .ok v => if v.isNull then none else some v
+  | .error _ => none
+
+private def str (j : Json) (k : String) (d : String := "") : String :=
+  match field? j k with
+  | some (.str s) => s
+  | _ => d
+
+private def arr (j : Json) (k : String) : Array Json :=
+  match field? j k with
+  | some (.arr a) => a
+  | _ => #[]
+
+/-- The declaration names of a statement entry. -/
+def declNames (entry : Json) : Array String := Id.run do
+  let some cd := field? entry "codeData" | return #[]
+  let mut out := (arr cd "externalDecls").map fun e => str e "canonical" (str e "written")
+  if let some lit := field? cd "literateDeclarations" then
+    out := out ++ (arr lit "definedDefs" ++ arr lit "definedTheorems").map (str · "name")
+  return out.filter (!·.isEmpty)
+
+/-- `(page, anchor)` of an href `A/B/#frag`: the page relative to the site (`A/B/index.html`,
+`index.html` for the root). -/
+def splitHref (href : String) : String × String :=
+  let parts := href.splitOn "#"
+  let path := parts.headD ""
+  let anchor := if parts.length > 1 then "#".intercalate (parts.drop 1) else ""
+  let path := if path.startsWith "./" then (path.drop 2).toString else path
+  let path := if path.startsWith "/" then (path.drop 1).toString else path
+  (if path.isEmpty then "index.html" else if path.endsWith "/" then path ++ "index.html" else path, anchor)
+
+/-- `(page, anchor)` of the node declaring `name` in a manifest's text. -/
+def nodeOf (manifest : String) (name : String) : Option (String × String) := do
+  let j ← (Json.parse manifest).toOption
+  let e ← (arr j "previews").find? fun e =>
+    str e "facet" == "statement" && !(str e "kind").isEmpty && (declNames e).contains name
+  return splitHref (str e "href")
+
+/-- `nodeOf` on the manifest of the site `dir` (`none` when it has none). -/
+def findNode (dir : System.FilePath) (name : String) : IO (Option (String × String)) := do
+  let p := dir / "-verso-data" / "blueprint-manifest.json"
+  unless ← Ideil.Rt.IO.fileExists p do return none
+  return nodeOf (← Ideil.Rt.IO.readFile p) name
+
+end Ideil.Project.BlueprintManifest

@@ -241,7 +241,7 @@ def forCrumbFile (p : System.FilePath) (siblings : Array System.FilePath) (isGui
 -- M3 begin: the status bar's panel menu
 
 /-- Round 4 M3: a right press on the status bar: the panel's tabs (Problems / Build / Terminal /
-Search / Audit / Work Queue / Sorries / Scratchpad) and the key reference (both shells; the
+Search / Audit / Sorries / Scratchpad) and the key reference (both shells; the
 terminal's mouse path to the panel without the command bar). -/
 def forStatusPanel (isGui : Bool := false) (menuAt? : Option (Nat × Nat) := none) : Array MenuItem :=
   -- F-3 (QA7-303): without the command bar (and its `≡`) a first row opens the menu tree
@@ -253,7 +253,6 @@ def forStatusPanel (isGui : Bool := false) (menuAt? : Option (Nat × Nat) := non
     { title := "Terminal", keys := keyOf isGui .toggleTerminal, action := .panelTab .terminal },
     { title := "Search", keys := keyOf isGui .findInFiles, action := .panelTab .search },
     { title := "Audit", action := .panelTab .audit },
-    { title := "Work Queue", action := .panelTab .workQueue },
     { title := "Sorries", action := .panelTab .sorries },
     { title := "Scratchpad", action := .panelTab .scratch },
     cmdItem isGui .help "Key Reference"]

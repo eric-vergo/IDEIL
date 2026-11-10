@@ -188,7 +188,7 @@ def commandKey (s : State) (k : Key) (m : Mods) : State × Array Cmd :=
     if KeyMap.isChordPrefix e then
       ({ s with chord? := some k, message := "Ctrl-K was pressed; waiting for the second key" }, #[])
     else
-    match s.themeEditorKey k m <|> s.imageKey k m <|> s.mdKey k m <|> s.bpKey k m with  -- WP3-U10b: the theme editor tab and its picker; C3: image tab; C2: preview; B2: blueprint reader
+    match s.themeEditorKey k m <|> s.imageKey k m <|> s.mdKey k m with  -- WP3-U10b: the theme editor tab and its picker; C3: image tab; C2: preview
     | some r => r
     | none =>
     match s.welcomeKey Command.run k m with  -- WP4-W1: Enter / Esc on the Welcome tab
@@ -372,7 +372,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     match RunCore.commandBarMouse Command.run s m <|> RunChrome.mouse Command.run s m <|> s.boundaryMouse m with  -- WP3-U9, U8
     | some r => r
     | none =>
-    match s.themeEditorMouse m <|> s.imageMouse m <|> s.mdMouse m <|> s.bpMouse m <|> s.webMouse m with  -- B8: web tab toolbar  -- WP3-U10b; round 4 C3: image tab; C2: preview; B2: blueprint reader
+    match s.themeEditorMouse m <|> s.imageMouse m <|> s.mdMouse m <|> s.webMouse m with  -- B8: web tab toolbar  -- WP3-U10b; round 4 C3: image tab; C2: preview
     | some r => r
     | none =>
     match s.welcomeMouse Command.run m with  -- WP4-W1
@@ -405,12 +405,12 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.sessionIgnored why) => ({ s with message := s!"session file ignored: {why}" }, #[])  -- F-1 (QA7-106)
   | .app (.sessionSaved ok f) => s.sessionSavedMsg ok f  -- round 4 W2
   | .app (.webEvent k i u) =>  -- round 5 B8: web tabs (id > 0) and the terminal's viewer
-    if i > 0 || k.startsWith "viewer" then s.webTabEvent k i u else s.webMsgB2 k u  -- round 4 B3: the web window; B2: `jump` → the Lean declaration
+    if i > 0 || k.startsWith "viewer" || k == "jump" then s.webTabEvent k i u else s.webMsg k u  -- round 5 B7: a `jump` with no tab is a page jump too
   | .app (.siteServed d u e) => s.siteServedMsg d u e  -- round 5 B8: the in-process site server
   | .app (.revealFound n l) => s.revealFoundMsg n l  -- round 5 B8: Reveal in Blueprint  -- round 4 B3: the web window; B2: `jump` → the Lean declaration
-  | .app (.blueprintRead r) => s.blueprintReadMsgB5 r  -- round 4 B2: the reader tab; B5: or the work queue's read
+  | .app (.readyPageFound p) => s.readyPageFoundMsg p  -- round 5 B7: Blueprint: Ready to Prove
   | .app (.sorriesScanned root hits) => s.sorriesMsg root hits  -- round 4 B5: the sorry scan's answer
-  | .app (.declFound n l) => s.declFoundMsg n l  -- round 4 B2: a `Lean:` link's declaration
+  | .app (.declFound n l) => s.declFoundMsg n l  -- round 4 B2 / round 5 B8: a jump's declaration
   | .app m =>
     match s.m2Msg m with  -- round 4 M2: a pending Revert hunk's HEAD text, the tree operations' answers
     | some r => r
@@ -443,11 +443,10 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let (s', cmds) := let (s'', c) := s'.treeKick; (s'', cmds ++ c)
   let (s', cmds) := let (s'', c) := s'.gitKick e cmds; (s'', cmds ++ c)  -- WP3-U6
   let (s', cmds) := let (s'', c) := s'.comparatorKick; (s'', cmds ++ c)  -- WP3-U7
-  let (s', cmds) := let (s'', c) := s'.b5Kick e cmds; (s'', cmds ++ c)  -- round 4 B5: re-scan on save / F5, the work queue after a build, a card jump
+  let (s', cmds) := let (s'', c) := s'.b5Kick e cmds; (s'', cmds ++ c)  -- round 4 B5: re-scan on save / F5
   let s' := s'.codeActionsKick e cmds  -- E3: edit generation, debounced code-action requests
   let s' := RunChrome.kick s'  -- WP3-U8: the outline's symbols, once per text version
   let s' := s'.refreshPreviews  -- round 4 C2: Markdown previews follow their source (300 ms) and the width
-  let s' := s'.blueprintKick  -- round 4 B2: the reader re-lays out when the text area's width changed
   let (s', cmds) := let (s'', c) := s'.termSync; (s'', cmds ++ c)  -- WP3-T3: pty follows the panel
   let s' := s'.pruneWebTabs  -- round 5 B8: closed web tabs leave `webTabs` (the GUI closes their views)
   let (s', cmds) := let (s'', c) := s'.siteKick; (s'', cmds ++ c)  -- round 5 B8: a blueprint open after its build

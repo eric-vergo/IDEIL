@@ -10,7 +10,6 @@ import Ideil.Project.Config
 import Ideil.Project.ScratchFile  -- round 4 B6
 import Ideil.Project.Session
 import Ideil.Project.Search
-import Ideil.Project.Blueprint  -- round 4 B2
 import Ideil.Project.Serve  -- round 5 B8
 import Ideil.Project.BlueprintAnchors  -- round 5 B8
 import Ideil.Project.Viewer  -- round 5 B8
@@ -614,12 +613,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
       let hits ← try Ideil.Project.Search.sorryHits root catch _ => pure #[]
       return Event.app (.sorriesScanned root hits)
     sh := { sh with jobs := sh.jobs.push t }
-  -- round 4 B2: the blueprint reader's site, a `Lean:` link's declaration
-  | .io (.readBlueprint root outDir) =>
-    let t ← IO.asTask (prio := .dedicated) do
-      let r ← try Ideil.Project.Blueprint.readSite { root, mainFile := root, outDir } catch e => pure (.error s!"{e}")
-      return Event.app (.blueprintRead r)
-    sh := { sh with jobs := sh.jobs.push t }
+  -- round 4 B2: a jump's declaration
   | .io (.findDecl root name) =>
     let t ← IO.asTask (prio := .dedicated) do
       let loc? ← try Ideil.Project.Search.findDecl root name catch _ => pure none
@@ -713,6 +707,11 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     let t ← IO.asTask (prio := .dedicated) do
       let r ← try Ideil.Project.BlueprintAnchors.findNode root dir name catch _ => pure none
       return Event.app (.revealFound name r)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .io (.findReadyPage dir) =>  -- round 5 B7: Blueprint: Ready to Prove
+    let t ← IO.asTask (prio := .dedicated) do
+      let r ← try Ideil.Project.BlueprintAnchors.readyPage dir catch _ => pure none
+      return Event.app (.readyPageFound r)
     sh := { sh with jobs := sh.jobs.push t }
   | .io (.viewerOpen url) =>
     if (← Ideil.Project.Viewer.available) && (← Ideil.Project.Viewer.launch url) then

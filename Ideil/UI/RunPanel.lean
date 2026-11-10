@@ -300,7 +300,7 @@ def panelListSize (s : State) : Nat :=
   | .references => s.panel.refs.size
   | .search => s.panel.search.hits.size + (if s.panel.search.truncated then 1 else 0)  -- WP3-U5; F-3: the truncation row
   | .audit => s.panel.auditRows.size  -- WP3-U7
-  | .workQueue => s.panel.wqRows.size | .sorries => s.panel.sorryRows.size  -- round 4 B5
+  | .sorries => s.panel.sorryRows.size  -- round 4 B5
   | .build | .terminal | .scratch => 0  -- round 4 B6
 
 /-- F10: show the Problems tab, or hide the panel when it is already showing it. -/
@@ -368,17 +368,6 @@ def sorryJump (s : State) (i : Nat) : State × Array Cmd :=
     | none => ({ s with message := r.text }, #[])
     | some pos => let (s', cs) := s.jumpAbs r.path pos; ({ s' with message := r.text }, cs)
 
-/-- Round 4 B5: jump to Work Queue row `i`: its located declaration, else the node's card in the
-reader (`workQueue.gotoLabel?`, which `RunSorries.b5Kick` opens, since the reader is a later module). -/
-def wqJump (s : State) (i : Nat) : State × Array Cmd :=
-  match s.panel.wqRows[i]? with
-  | none => (s, #[])
-  | some r =>
-    let s := { s with panel := s.panel.select i s.panel.wqRows.size s.panelBody }
-    match r.pos with
-    | some pos => if r.path.toString.isEmpty then ({ s with message := r.text }, #[]) else
-      let (s', cs) := s.jumpAbs r.path pos; ({ s' with message := r.text }, cs)
-    | none => ({ s with workQueue := { s.workQueue with gotoLabel? := s.panel.wqLabels[i]? }, message := r.text }, #[])
 -- B5 end
 
 /-- Enter on the selected row of the active list tab. -/
@@ -388,7 +377,7 @@ def panelListEnter (s : State) : State × Array Cmd :=
   | .references => s.referenceJump s.panel.refSel
   | .search => s.searchJump s.panel.searchSel  -- WP3-U5
   | .audit => s.auditJump s.panel.auditSel  -- WP3-U7
-  | .workQueue => s.wqJump s.panel.wqSel | .sorries => s.sorryJump s.panel.sorrySel  -- round 4 B5
+  | .sorries => s.sorryJump s.panel.sorrySel  -- round 4 B5
   | .build => s.panelEnter
   | .terminal | .scratch => (s, #[])  -- round 4 B6: `scratchKey` takes Enter first
 
@@ -397,14 +386,12 @@ until an audit was made). -/
 def nextPanelTab' (t : PanelTab) (fwd : Bool) : PanelTab :=
   match t, fwd with
   | .search, true => .audit
-  | .audit, true => .workQueue  -- round 4 B5: Work Queue, Sorries between Audit and the Scratchpad
-  | .workQueue, true => .sorries
+  | .audit, true => .sorries  -- round 4 B5: Sorries between Audit and the Scratchpad
   | .sorries, true => .scratch
   | .scratch, true => .build
   | .build, false => .scratch
   | .scratch, false => .sorries
-  | .sorries, false => .workQueue
-  | .workQueue, false => .audit
+  | .sorries, false => .audit
   | .audit, false => .search
   | .build, true => .problems | .problems, true => .references | .references, true => .terminal
   | .terminal, true => .search
@@ -422,8 +409,7 @@ def nextPanelTab (t : PanelTab) (fwd : Bool) : PanelTab :=
   | .search, false => .terminal
   | .audit, fwd => nextPanelTab' .audit fwd  -- WP3-U7
   | .scratch, fwd => nextPanelTab' .scratch fwd  -- round 4 B6
-  | .workQueue, fwd => nextPanelTab' .workQueue fwd  -- round 4 B5
-  | .sorries, fwd => nextPanelTab' .sorries fwd
+  | .sorries, fwd => nextPanelTab' .sorries fwd  -- round 4 B5
 
 /-- WP3-U5: the next tab, skipping the Search tab until a search was made (WP3-U7: and the
 Audit tab until an audit was made). -/
@@ -431,7 +417,7 @@ def _root_.Ideil.UI.PanelState.nextTab (p : PanelState) (fwd : Bool) : PanelTab 
   let skip (t : PanelTab) : Bool :=
     (t == .search && p.search.query.isEmpty) || (t == .audit && p.auditRows.isEmpty) ||
     (t == .scratch && !p.scratchUsed) ||  -- round 4 B6
-    (t == .workQueue && !p.wqUsed) || (t == .sorries && !p.sorriesUsed)  -- round 4 B5
+    (t == .sorries && !p.sorriesUsed)  -- round 4 B5
   let mut t := nextPanelTab' p.tab fwd
   for _ in [0:6] do
     if skip t then t := nextPanelTab' t fwd

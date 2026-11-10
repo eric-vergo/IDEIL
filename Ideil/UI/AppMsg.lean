@@ -3,7 +3,6 @@ import Ideil.UI.SearchHit
 import Ideil.UI.Git
 import Ideil.UI.PickKind
 import Ideil.UI.SessionText
-import Ideil.UI.BlueprintSite
 
 /-!
 # Async shell answers
@@ -97,6 +96,10 @@ inductive AppMsg where
   /-- Round 5 B8: `AppJob.findNode`: the node's page (relative to the site) and anchor. -/
   | revealFound (name : String) (loc? : Option (String × String))
   -- B8 end
+  -- B7 begin
+  /-- Round 5 B7: `AppJob.findReadyPage`: the site's "Ready to Prove" page (relative), if any. -/
+  | readyPageFound (page? : Option String)
+  -- B7 end
   -- B6 begin
   /-- Round 4 B6: `AppJob.loadScratchHistory`: the saved scratchpad history (oldest first). -/
   | scratchHistoryLoaded (lines : Array String)
@@ -112,8 +115,6 @@ inductive AppMsg where
   | pathDeleted (path : System.FilePath) (ok : Bool) (err : String := "")
   -- M2 end
   -- B2 begin
-  /-- Round 4 B2: `AppJob.readBlueprint`: the site, or why it could not be read. -/
-  | blueprintRead (res : Except String UIBlueprintSite)
   /-- Round 4 B2: `AppJob.findDecl`: where declaration `name` is (`(path, 0-based line)`). -/
   | declFound (name : String) (loc? : Option (System.FilePath × Nat))
   -- B2 end

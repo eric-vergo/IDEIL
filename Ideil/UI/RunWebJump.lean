@@ -1,5 +1,7 @@
 import Ideil.UI.RunWebTab
-import Ideil.UI.RunBlueprintDoc
+import Ideil.UI.RunNav
+import Ideil.UI.RunBlueprint
+import Ideil.UI.RunWeb
 import Ideil.UI.Chrome
 
 /-!
@@ -9,8 +11,8 @@ import Ideil.UI.Chrome
   `AppJob.findDecl` and goes there; `lean:source/<path>:<line>:<col>` asks `AppJob.findSource`
   (the path is module-relative: under the root, a package directory beside it or
   `.lake/packages/*`); a round-4 style `lean:Name` is a `decl`; any other URL (the toolbar's
-  `Lean` on a page) goes to B2's anchor lookup (`jumpFromUrl`, the manifest) when the reader has
-  read the site. With two editor groups and the web tab focused, the file opens in the other group.
+  `Lean` on a page) only says to use a node's Lean link (round 4's manifest lookup went with the
+  reader tab, B7). With two editor groups and the web tab focused, the file opens in the other group.
   The links come from the verso-blueprint fork (`docs/decisions/WP5-S3-anchors.md`); every page
   gets `<html data-lean-links>` from the native side so they are shown.
 * **Blueprint: Open** (`openSite`): the built site in a web tab, served by the in-process server
@@ -22,6 +24,10 @@ import Ideil.UI.Chrome
   declaration with its namespaces, else the identifier there) → `AppJob.findNode` (the
   `data-lean-decls` anchors, else the manifest) → the node's page and anchor in the blueprint tab
   (reused, it loads the node).
+* **Blueprint: Ready to Prove** (`openReady`, round 5 B7; the round-4 Work Queue's entry point):
+  `AppJob.findReadyPage` looks for the fork's "Ready to Prove" page (`{blueprint_work_queue}`) in
+  the built site; found → the site opens there (as Reveal does), else a message says the site has
+  none. Not built yet → a message (Blueprint: Build).
 * The viewer's events (terminal): `viewer-jump` jumps, each event asks for the next line.
 -/
 
@@ -71,6 +77,10 @@ def parse? (url : String) : Option Jump :=
     let n := pctDecode rest |>.trimAscii |>.toString
     if n.isEmpty then none else some (.decl n)
 
+/-- Round 5 B7: Ready to Prove on a site without the page. -/
+def noReadyMsg : String :=
+  "This blueprint has no Ready to Prove page (sites built with the verso-blueprint fork have one when the blueprint uses {blueprint_work_queue})"
+
 /-- The node URL on site `base` (`http://127.0.0.1:p/`): `page#anchor`, `index.html` dropped. -/
 def nodeUrl (base page anchor : String) : String :=
   let page := if page == "index.html" then "" else if page.endsWith "/index.html" then (page.dropEnd 10).toString else page
@@ -80,6 +90,19 @@ def nodeUrl (base page anchor : String) : String :=
 end RunWebJump
 
 namespace State
+
+/-- The workspace root the blueprint belongs to: the open folder, else three levels above the
+output directory (`<root>/_out/site/html-multi`). -/
+def bpRoot (s : State) : System.FilePath :=
+  if !s.tree.root.toString.isEmpty then s.tree.root else
+  let out : System.FilePath := s.blueprint.outDir
+  ((out.parent.bind (·.parent)).bind (·.parent)).getD out
+
+/-- `AppMsg.declFound`. -/
+def declFoundMsg (s : State) (name : String) (loc? : Option (System.FilePath × Nat)) : State × Array Cmd :=
+  match loc? with
+  | some (p, ln) => s.gotoLocation { path := p, selection := (⟨ln, 0⟩, ⟨ln, 0⟩) }
+  | none => ({ s with message := s!"{name} was not found in the project's .lean files (Mathlib? use Go to Definition from a use)" }, #[])
 
 /-- With two groups and a web tab focused, the other group gets the focus (a jump opens there). -/
 def toOtherGroupForJump (s : State) : State × Array Cmd :=
@@ -94,10 +117,7 @@ def webJump (s : State) (url : String) : State × Array Cmd :=
   | some (.source p l _) =>
     let (s, c) := s.toOtherGroupForJump
     ({ s with message := s!"Opening {p}:{l}…" }, c.push (.io (.findSource s.bpRoot p l)))
-  | none =>
-    match s.jumpFromUrl url with
-    | some r => r
-    | none => ({ s with message := "No Lean declaration for this page: click a node's Lean link (lean:decl/…) instead" }, #[])
+  | none => ({ s with message := "No Lean declaration for this page: click a node's Lean link (lean:decl/…) instead" }, #[])
 
 /-- Open the site at `base` (`page#anchor` when revealing): a web tab (reused when one shows
 this site), the terminal's viewer, or the browser. -/
@@ -198,6 +218,19 @@ def revealFoundMsg (s : State) (name : String) (loc? : Option (String × String)
   | some l => s.openSite { reveal? := some l }
   | none => ({ s with message := s!"{name} is not in the blueprint (no node names it)" }, #[])
 
+/-- Round 5 B7: Blueprint: Ready to Prove (see the module doc). -/
+def openReady (s : State) : State × Array Cmd :=
+  let b := s.blueprint
+  if !b.detected && b.outDir.isEmpty then ({ s with message := "No Verso blueprint in this workspace" }, #[]) else
+  if !b.outExists then ({ s with message := "No built blueprint yet (Blueprint: Build)" }, #[]) else
+  ({ s with message := "Looking for the blueprint's Ready to Prove page…" }, #[.io (.findReadyPage b.outDir)])
+
+/-- `AppMsg.readyPageFound`. -/
+def readyPageFoundMsg (s : State) (page? : Option String) : State × Array Cmd :=
+  match page? with
+  | some p => s.openSite { reveal? := some (p, "") }
+  | none => ({ s with message := RunWebJump.noReadyMsg }, #[])
+
 /-- A click on a web tab's toolbar (the page itself is the native view's). -/
 def webMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if !s.cur.kind.isWeb || s.overlay.isSome || s.mode != .normal then none else
@@ -241,7 +274,7 @@ def handle : Command → State → Option (State × Array Cmd)
   | .blueprintOpen, s => some (s.openSite {})
   | .blueprintOpenWeb, s => some (s.openSite {})
   | .blueprintOpenBrowser, s => some (s.openSite { browser := true })
-  | .blueprintOpenReader, s => some (RunBlueprint.openBlueprint s)
+  | .blueprintWorkQueue, s => some s.openReady  -- round 5 B7
   | _, _ => none
 
 end RunWebJump

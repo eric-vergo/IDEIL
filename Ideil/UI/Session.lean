@@ -30,13 +30,13 @@ def panelTabName : PanelTab → String
   | .build => "build" | .problems => "problems" | .references => "references"
   | .terminal => "terminal" | .search => "search" | .audit => "audit"
   | .scratch => "scratch"  -- round 4 B6
-  | .workQueue => "workQueue" | .sorries => "sorries"  -- round 4 B5
+  | .sorries => "sorries"  -- round 4 B5
 
 def panelTabOf? : String → Option PanelTab
   | "build" => some .build | "problems" => some .problems | "references" => some .references
   | "terminal" => some .terminal | "search" => some .search | "audit" => some .audit
   | "scratch" => some .scratch  -- round 4 B6
-  | "workQueue" => some .workQueue | "sorries" => some .sorries  -- round 4 B5
+  | "sorries" => some .sorries  -- round 4 B5
   | _ => none
 
 namespace State

@@ -35,8 +35,8 @@ import LeanTests.M3Menus
 import LeanTests.F3Round4
 import LeanTests.FRound4
 import LeanTests.FVRound4
-import LeanTests.B2Blueprint
 import LeanTests.B5Sorries
+import LeanTests.B7Ready
 import LeanTests.O1Outline
 import LeanTests.T1Coverage  -- WP5-T1
 
@@ -414,10 +414,10 @@ def main : IO UInt32 := do
   M2Mouse.run (fun n ok d => check r n ok d)
   -- round 4 M3: menus everywhere (LeanTests/M3Menus.lean)
   M3Menus.run (fun n ok d => check r n ok d)
-  -- round 4 B2: the blueprint reader tab (LeanTests/B2Blueprint.lean)
-  B2Blueprint.run (fun n ok d => check r n ok d)
-  -- round 4 B5: the work queue and the sorry tracker (LeanTests/B5Sorries.lean)
+  -- round 4 B5: the sorry tracker (LeanTests/B5Sorries.lean; the work queue went with B7)
   B5Sorries.run (fun n ok d => check r n ok d)
+  -- round 5 B7: Ready to Prove, the manifest fallback, nothing left of the reader (LeanTests/B7Ready.lean)
+  B7Ready.run (fun n ok d => check r n ok d)
   -- WP5-O1: the Lean outline everywhere (LeanTests/O1Outline.lean)
   O1Outline.run (fun n ok d => check r n ok d)
   -- WP5-T1: the feature matrix's gap tests (LeanTests/T1Coverage.lean)

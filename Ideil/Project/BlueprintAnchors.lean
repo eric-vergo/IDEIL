@@ -1,4 +1,4 @@
-import Ideil.Project.Blueprint
+import Ideil.Project.BlueprintManifest
 
 /-!
 # Blueprint node of a declaration (round 5 B8, "Reveal in Blueprint")
@@ -9,8 +9,7 @@ node's `id`. `findNode root dir name` scans the site's `.html` pages for the fir
 naming `name` and returns the page (relative to the site, `/`-separated) and the `id`.
 
 Fallback for sites built with upstream verso-blueprint (no page has the attribute): the manifest
-(`Project.Blueprint.readSite`, `codeData.externalDecls`), whose node knows its chapter directory
-and anchor.
+(`Project.BlueprintManifest`, `codeData.externalDecls`), whose node knows its page and anchor.
 -/
 
 namespace Ideil.Project.BlueprintAnchors
@@ -73,7 +72,7 @@ def hasAnchors (dir : System.FilePath) (ps : Array String) : IO Bool := do
   return false
 
 /-- `(page, id)` of the node of declaration `name` in the site `dir` (see the module doc). -/
-def findNode (root dir : System.FilePath) (name : String) : IO (Option (String × String)) := do
+def findNode (_root dir : System.FilePath) (name : String) : IO (Option (String × String)) := do
   let ps ← pages dir
   for r in ps do
     let html ← try readFile (dir / r) catch _ => pure ""
@@ -81,12 +80,24 @@ def findNode (root dir : System.FilePath) (name : String) : IO (Option (String �
       return some (r, id)
   if ← hasAnchors dir ps then return none
   -- upstream sites: the manifest
-  match ← (try Ideil.Project.Blueprint.readSite { root, mainFile := root, outDir := dir } catch e => pure (.error s!"{e}")) with
-  | .ok site =>
-    match site.nodes.find? (·.decls.any (·.name == name)) with
-    | some n => return some (if n.chapter.isEmpty then "index.html" else n.chapter ++ "/index.html", n.anchor)
-    | none => return none
-  | .error _ => return none
+  try Ideil.Project.BlueprintManifest.findNode dir name catch _ => pure none
+
+/-- Whether a page is the fork's "Ready to Prove" page (`{blueprint_work_queue}`: its list is a
+`class="bp_work_queue"` element; every page has the class in its inline CSS, never as an attribute). -/
+def isReadyPage (html : String) : Bool :=
+  (html.splitOn "class=\"bp_work_queue\"").length > 1 || (html.splitOn "class=\"bp_work_queue ").length > 1
+
+/-- Round 5 B7: the site's "Ready to Prove" page (relative, `/`-separated): `Ready-to-Prove/index.html`
+when it is that page (the fork's default title), else the first page that is. `none`: the site has
+none (upstream verso-blueprint, or a blueprint without `{blueprint_work_queue}`). -/
+def readyPage (dir : System.FilePath) : IO (Option String) := do
+  let guess := "Ready-to-Prove/index.html"
+  if ← fileExists (dir / guess) then
+    if isReadyPage (← readFile (dir / guess)) then return some guess
+  for r in ← pages dir do
+    let html ← try readFile (dir / r) catch _ => pure ""
+    if isReadyPage html then return some r
+  return none
 
 /-- The file of a source anchor's module-relative path `rel` (`Cayley/Soundness/X.lean`): under
 `root`, under one of its top-level directories (a package checked out beside the root, such as
