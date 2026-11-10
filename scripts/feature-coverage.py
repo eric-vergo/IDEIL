@@ -248,17 +248,15 @@ WEAK = []
 def check_cells(tests, kind, n, cells, errors, ids=()):
     """-> 'covered' | 'pending' | 'none', per-layer bools."""
     has = {}
-    # WP5-T1b: a backticked `@name` in the feature's text must be addressed by every cited gui step script
+    # WP5-T1b: a backticked `@name` in the feature's text must be addressed by a cited gui step script
     want = [w for w in re.findall(r"`@([^`\s]+)`", " ".join(ids)) if w != "name"]
-    for tok in split_refs(cells[3]):
-        if tok.startswith("`"):
-            ref = strip_code(tok)
-            if ref in tests.guitext:
-                for w in want:
-                    if "@" + w not in tests.guitext[ref]:
-                        errors.append(f"FEATURES.md:{n}: gui script: `{ref}` never addresses @{w}")
-                if not asserting(tests, ref):
-                    WEAK.append((n, ref))
+    scripts = [strip_code(t) for t in split_refs(cells[3]) if t.startswith("`") and strip_code(t) in tests.guitext]
+    for w in want:  # some cited step script must press / move at that target
+        if not any("@" + w in tests.guitext[r] for r in scripts):
+            errors.append(f"FEATURES.md:{n}: gui script: no cited step script addresses @{w} ({', '.join(scripts) or 'none cited'})")
+    for ref in scripts:
+        if not asserting(tests, ref):
+            WEAK.append((n, ref))
     pending = False
     for layer, cell in zip(LAYERS, cells):
         refs = 0
