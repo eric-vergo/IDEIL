@@ -369,7 +369,10 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   setTargets ls := do
     if ls == (← targetsRef.get) then return
     targetsRef.set ls
-    try IO.FS.writeFile (← targetsPath) ("\n".intercalate ls.toList ++ "\n") catch _ => pure ()
+    -- F-3 (QA8-314): written whole, then renamed over the old file (a reader never sees half of it)
+    let p ← targetsPath
+    let tmp := p ++ ".tmp"
+    try IO.FS.writeFile tmp ("\n".intercalate ls.toList ++ "\n"); IO.FS.rename tmp p catch _ => pure ()
   setTiles ts := rlTiles (ts.map (·.toUInt32))
   drawCursorPt x y := rlCursorPt x.toUInt32 y.toUInt32
   setPalette p := do  -- round 5 V2

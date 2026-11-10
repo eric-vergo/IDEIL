@@ -378,9 +378,16 @@ def targets (s : State) : Array (String × PxRect) := Id.run do
   for k in [0:ss.size] do
     let st := ss[k]!
     let pre := if k == 0 then "" else "2:"
+    -- F-3 (QA8-314): a tab partly scrolled out has its rectangle cut to the strip's tab area
+    let lo := st.rect.x
+    let hi := st.rect.x + st.rect.w - min (st.rect.x + st.rect.w) (((actionBoxes st).map (·.2.w + 4)).foldl (· + ·) 0)
+    let clip (r : PxRect) : PxRect :=
+      let x0 := max r.x lo
+      let x1 := min (r.x + r.w) hi
+      if x1 ≤ x0 then r else { r with x := x0, w := x1 - x0 }
     for t in st.tabs do
       let n := t.label.map fun c => if c == ' ' then '_' else c
-      out := out.push (s!"tab:{pre}{n}", (⟨t.x, st.rect.y, t.w, st.rect.h⟩ : PxRect))
+      out := out.push (s!"tab:{pre}{n}", clip (⟨t.x, st.rect.y, t.w, st.rect.h⟩ : PxRect))
       out := out.push (s!"tab.close:{pre}{n}", closeBox t st.rect)
     let bs := actionBoxes st
     if let some (_, b) := bs[0]? then out := out.push (s!"tabs.split{if k == 0 then "" else "2"}", b)

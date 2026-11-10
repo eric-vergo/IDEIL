@@ -297,7 +297,19 @@ def gearMenu (check : Check) : IO Unit := do
     ((match s1.overlay with | some (.contextMenu m) => (m.items[0]?.map (·.title)) == some "Command Palette…" | _ => false) &&
      (boxes[0]?.any fun b => b.box.x < 400 && b.box.y > 900 / 2)) s!"{boxes.map fun b => (b.box.x, b.box.y)}"
 
+/-- QA8-314: a scrolled tab's target is cut to the strip (it never reaches under the side bar). -/
+def tabClip (check : Check) : IO Unit := do
+  let names := (List.range 30).toArray.map fun i => s!"/w/File_{i}.lean"
+  let s := V3Chrome.guiDocs 1000 700 names
+  let s := { s with active := 29 }
+  let s := s.syncTabScroll
+  let some st := (PxTabs.strips s)[0]? | check "QA8-314 strip" false ""; return
+  let ts := (PxTabs.targets s).filter (·.1.startsWith "tab:")
+  check "QA8-314 every tab: target inside the strip's horizontal extent (or wholly scrolled out)"
+    (ts.all fun (_, r) => r.x ≥ st.rect.x || r.x + r.w ≤ st.rect.x) s!"{ts.map fun (n, r) => (n, r.x, r.w)} strip {st.rect.x}"
+
 def run (check : Check) : IO Unit := do
+  tabClip check
   gearMenu check
   quickOpenIgnore check
   sessionGroups check
