@@ -19,3 +19,16 @@ not start. Forks: `/Users/eric/Github/{verso,subverso,verso-blueprint}` (`docs/d
   verso-blueprint has no LICENSE file); Noperthedron cloned to `/tmp/noper5` (Lean 4.35.0), builds as-is
   (cache 131 s, build 189 s, site 14 s) and on the forks (update 19 s, build 72 s, site 14 s); `docs/PLAN-5.md`
   (per-package specs, Dark 2026 colour table, metrics, order); HANDOFF pointer. Next: R0 (slot A).
+- 2026-11-09 18:55  O1 (Opus) and S1+R0 (Opus) dispatched.
+- 2026-11-09 ~19:35  S1 done: subverso `feat/declaration-source` `d94447b` merged to `sbs` `7202fb6`
+  (`Module.findDecl?`). R0 done: Rokicki PR #1 `lean-4.35` opened, docs merged `efd2964`.
+- 2026-11-09 19:40  S3 (Opus) dispatched.
+- 2026-11-09 ~19:45  O1 done and merged `7069e5f` (external-engine documentSymbol, syntactic Lean outline;
+  qa unit 1073, stub 1791, engine-unit 303, pty 209; engine 292; gui-smoke 110 shots). Eric asked for the
+  Rokicki module-system port.
+- 2026-11-09 19:47  R0b+O1b (Opus) dispatched.
+- 2026-11-09 20:00  Eric hands-off overnight from 20:00.
+- 2026-11-09 20:57  R0b done: port `f160ed7` pushed to PR #1 (12 -> 0 warnings, 58 blueprint nodes unchanged,
+  `lake comparator` not run: needs the no-sandbox flag, blocked). O1b merged `5efef23` (engine outline merged
+  with scanner-only declarations; stub 1802).
+- 2026-11-09 21:00  B8 (Opus) dispatched.
