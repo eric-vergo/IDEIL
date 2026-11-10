@@ -6,7 +6,7 @@ import Ideil.UI.Codicon
 
 VS Code's find widget (`docs/decisions/WP5-V3-chrome.md`, "Find widget"): an overlay at the top
 right of the editor (14 points in from the right: the scrollbar), 419 wide, 33 high (66 with the
-replace row), `editorWidget.background`, the widget shadow, radius 4 at the bottom; the replace
+replace row), `editorWidget.background`, the widget shadow, radius 8 (round 5 V4: 4 below the editor's top, 34 high, `.find-widget`); the replace
 chevron (18 wide) at the left, the find input (24 high, `input.background`, the focus border on the
 focused field) with the match-case toggle inside it, the match count (`1/3`), then ↑ ↓ × as 20
 point icon buttons; the replace row: its input, Replace and Replace All. The reducer's find bar
@@ -52,9 +52,10 @@ def geo? (s : State) : Option Geo := do
   let ed := p.tiles.find? (·.name == "editor") |>.map p.tileRect |>.getD p.editor
   let w := min 419 (ed.w - min ed.w 20)
   let x := ed.x + ed.w - min (ed.x + ed.w) (14 + w)
-  let y := ed.y
+  -- round 5 V4: 4 below the editor's top (`.find-widget` `margin-top: 4px`), 34 high, radius 8
+  let y := ed.y + 4
   let rows := if f.showReplace && l.find.h ≥ 2 then 2 else 1
-  let h := 33 * rows
+  let h := if rows == 2 then 64 else 34
   let input : PxRect := ⟨x + 22, y + 5, 240, 24⟩
   let count : PxRect := ⟨input.x + input.w + 4, y + 5, 64, 24⟩
   let bx := count.x + count.w
@@ -78,10 +79,10 @@ def ops (s : State) : Array ChromeOp := Id.run do
   let fg := th.editor.fg
   let shadow := fgOf s .widgetShadow (.rgb 0 0 0)
   let mut out : Array ChromeOp := #[]
-  for k in [1:4] do
-    out := out.push (.rect (b.x - min b.x k) b.y (b.w + 2 * k) (b.h + k) shadow (4 + k) (36 - 9 * k))
-  out := out.push (.rect b.x b.y b.w b.h bg 4)
-  out := out.push (.stroke b.x b.y b.w b.h (fgOf s .widgetBorder th.borderLine) 1 4)
+  -- round 5 V4: `box-shadow: var(--vscode-shadow-lg)` (`0 0 12px`, black at 14 %)
+  out := out.push (.shadow b.x b.y b.w b.h shadow VsM.radius 12 36)
+  out := out.push (.rect b.x b.y b.w b.h bg VsM.radius)
+  out := out.push (.stroke b.x b.y b.w b.h (fgOf s .widgetBorder th.borderLine) 1 VsM.radius)
   if m.icons then
     out := out.push (.icon (if f.showReplace then cpChevD else cpChevR) (G.toggle.x + 1) (G.toggle.y + (G.toggle.h - 16) / 2) 16 fg)
   let field (r : PxRect) (text : String) (active : Bool) : Array ChromeOp := Id.run do
