@@ -21,6 +21,8 @@ docs/qa/**/*.png
 !docs/qa/round6/v4/*.png
 # V5 comparisons, before / after / VS Code (WP5-V5)
 !docs/qa/round6/v5/*.png
+# QA-3 key captures (round 5 QA8-3)
+!docs/qa/round6/qa3/*.png
 *.ndjson
 __pycache__/
 .claude/
