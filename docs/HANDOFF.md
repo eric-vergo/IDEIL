@@ -162,3 +162,12 @@ both are gone after a reboot (recipes in PLAN-5 "Test projects").
   rebuilt in the background with a status item / in-page banner and reloads of changed pages only;
   rebuild on save (`blueprintAutoRebuild`), Blueprint: Rebuild (force), `ideil --blueprint-status`. Decision
   `docs/decisions/WP5-B9-freshness.md`, status `docs/status/WP5-B9.md`.
+
+## Round 5 V3 (the GUI chrome rebuilt on the pixel layer)
+
+The GUI window is composed of VS Code 1.145.2's floating cards; the reducer still runs on a uniform
+cell grid, drawn tile by tile (`Ideil.UI.Layout.compose`, `Ideil/UI/PxFrame.lean`); every chrome
+element is a `Ideil/UI/Px*.lean` module (ops, the point → cell mapping, named targets). Start at
+`docs/decisions/WP5-V3-chrome.md` and `docs/status/WP5-V3.md`. Tests address chrome by name
+(`mouse press @tab:ok.lean`, `scripts/mac-drive.sh clicktarget <name>`); the reference state for
+shots is `scripts/v3-shots.sh`.

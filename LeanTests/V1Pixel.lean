@@ -2,6 +2,7 @@ import IdeilGui.Stub
 import IdeilGui.Loop
 import IdeilGui.Render
 import IdeilGui.WebSync
+import Ideil.UI.PxFrame
 
 /-! Round 5 V1 checks (pixel chrome foundation, `docs/decisions/WP5-V1-pixel-chrome.md`), run from
 `LeanTests/Gui.lean`'s `main`: the stub's log line for every primitive, `PxLayout` invariants at
@@ -22,7 +23,10 @@ def guiPx (w h : Nat) (dpi : Nat := 200) (m : UiMetrics := {}) : State :=
                      cols := g.cols, rows := g.rows, isGui := true }
   let s := { s with tree := FileTree.ofRoot "/w" "/", prefs := { s.prefs with sidebar := true } }.initTheme {}
   let s := ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
-  { s with pxGeom := some g, uiMetrics := m }
+  let s := { s with pxGeom := some g, uiMetrics := m }
+  -- round 5 V3: the grid the composed layout fits in the window
+  let (cols, rows) := PxFrame.fitGrid s g
+  { s with cols, rows }
 
 /-- Areas of rectangles that must tile the window. -/
 def area (r : PxRect) : Nat := r.w * r.h
@@ -53,28 +57,28 @@ def run (check : Check) : IO Unit := do
   -- the measuring defaults (stub, terminal): the fixed rule
   check "V1 stub: measureUiText / uiAdvances default rule"
     ((← b.measureUiText "ab" 12 400) == 1320 && (← b.uiAdvances "a" 12 400) == #[1440, 660]) ""
-  -- 2. PxLayout: the regions tile the window, the grid holds whole cells, the band is 22 at the bottom
+  -- 2. the composed layout (round 5 V3): the cards inside the window and apart, each tile inside
+  -- its card, the status area the bottom 28 points, the grid fitted
   for (w, h, dpi) in [(1280, 800, 100), (1920, 1200, 100), (1280, 800, 200), (1440, 900, 200)] do
-    let g : PxGeom := { winW := w, winH := h, cellW := 722, cellH := 1800, dpi }
-    let p := PxLayout.of g
-    let parts := [p.grid, p.status, p.slack, p.right]
-    let disjoint := parts.all fun a => parts.all fun b => a == b || !overlap a b
-    check s!"V1 PxLayout {w}x{h} @{dpi}%: grid, band, slack, right tile the window"
-      (disjoint && parts.all (inside · p.window) &&
-       (parts.map area).foldl (· + ·) 0 == w * h && p.status == ⟨0, h - 22, w, 22⟩ &&
-       p.grid.h == g.gridRows * 18 && p.grid.w == g.cols * 722 / 100 && p.slack.h < 18 && p.right.w < 8)
-      s!"{repr p}"
-    -- the reducer's layout inside it: every cell region inside the grid, the status row on the band
     let s := guiPx w h dpi
     let l := layout s
-    let regions := [l.sidebar, l.tabBar, l.breadcrumbs, l.gutter, l.text, l.infoview, l.message, l.commandBar]
-    check s!"V1 layout {w}x{h} @{dpi}%: cell regions inside the grid, status row = band"
-      (l.px.isSome && regions.all (fun rc => rc.isEmpty || inside ((l.pxOf rc).getD {}) p.grid) &&
-       l.pxOf l.status == some p.status && s.rows == g.gridRows + 1 && l.status.y == s.rows - 1)
-      s!"{repr l.status} {s.rows}"
-    check s!"V1 hitPt {w}x{h}: band → status, slack → message, grid → cells"
-      (l.hitPt 5 (h - 3) == some .status && (p.slack.isEmpty || l.hitPt 5 p.slack.y == some .message) &&
-       l.hitPt (l.text.x * 722 / 100 + 20) (l.text.y * 18 + 5) == some .text && l.hitPt w h == none) ""
+    let some p := l.px | check s!"V3 compose {w}x{h}: px" false ""
+    let cards := [p.title, p.activity, p.sidebar, p.editor, p.panel, p.status]
+    let disjoint := cards.all fun a => cards.all fun b => a == b || !overlap a b
+    check s!"V3 compose {w}x{h} @{dpi}%: cards inside the window and apart, tiles in their cards, fitted"
+      (disjoint && cards.all (fun c => c.isEmpty || inside c p.window) && p.fits &&
+       p.status == ⟨0, h - 28, w, 28⟩ && p.activity.x == 4 && p.activity.w == 44 &&
+       p.tiles.all (fun t => inside (p.tileRect t) p.window) &&
+       !(PxFrame.fitGrid { s with rows := s.rows + 1 } p.geom == (s.cols, s.rows + 1)) &&
+       (layout { s with rows := s.rows + 1 }).px.any (!·.fits))
+      s!"{repr p.editor} {repr p.status} {s.cols}x{s.rows}"
+    check s!"V3 compose {w}x{h}: tab strip 32 under the 32 title, breadcrumbs 22, text from the tile"
+      (p.rowBand l.tabBar.y == (33, 32) && p.rowBand l.breadcrumbs.y == (65, 22) && p.textTop == 87 &&
+       p.cellPt p.tiles l.text.x l.text.y == (p.colX l.text.x, 87)) s!"{p.rowBand l.tabBar.y} {p.textTop}"
+    check s!"V1 hitPt {w}x{h}: status area → status, text point → text, gaps → none"
+      (l.hitPt 5 (h - 3) == some .status &&
+       l.hitPt (p.colX l.text.x + 20) (p.textTop + 5) == some .text &&
+       PxFrame.toCell s 2 200 true == none) ""
   -- window size for cols × rows: the band added under the grid rows
   check "V1 windowFor: cells plus the band" (({ winW := 0, winH := 0, cellW := 722, cellH := 1800 } : PxGeom).windowFor 100 31 == (722, 562)) ""
   -- 3. the mouse in points: at 200 % pixels halve; the band is the status row, the slack the row above
@@ -91,23 +95,23 @@ def run (check : Check) : IO Unit := do
   -- 5. the status bar ops: the band, text in it, icons when the font is there
   let s := guiPx 1440 900 200 { icons := true }
   let sops := PxChrome.statusOps s
-  let band := ((layout s).px.map (·.status)).getD {}
-  check "V1 status ops: band background, 12 pt text inside the band, icons for ⊗ ⚠"
-    (band == ⟨0, 878, 1440, 22⟩ && sops.any (· matches .rect 0 878 1440 22 _ 0 255) &&
-     sops.all (fun | .text _ y _ 12 _ _ _ => 878 ≤ y && y + 15 ≤ 900 | .text .. => false | _ => true) &&
-     sops.any (fun | .icon cp _ _ 14 _ _ => cp == Codicon.error | _ => false) &&
+  let band := ((layout s).px.map (·.statusItems)).getD {}
+  check "V1 status ops: 12 pt text inside the item band (V3: 874..896), icons for ⊗ ⚠"
+    (band == ⟨0, 874, 1440, 22⟩ &&
+     sops.all (fun | .text _ y _ 12 _ _ _ => 874 ≤ y && y + 15 ≤ 896 | .text .. => false | _ => true) &&
+     sops.any (fun | .icon cp _ _ 16 _ _ => cp == Codicon.error | _ => false) &&
      sops.any (fun | .text _ _ t _ _ _ _ => (t.splitOn "Ln ").length > 1 | _ => false)) s!"{repr sops}"
   let sNo := { s with uiMetrics := {} }
   check "V1 status ops: no Codicons → the glyphs stay text" (!(PxChrome.statusOps sNo).any (· matches .icon ..)) ""
   check "V1 status ops: none without pixel geometry" (PxChrome.ops { s with pxGeom := none } |>.isEmpty) ""
   -- 6. hit targets: a point on an item hits what a cell click on that column hits; the reducer acts
   let p := (layout s).px.get!
-  let segs := PxChrome.segments s.uiMetrics (statusText s) p.status p.geom.cellW
+  let segs := PxChrome.segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW .packed
   let same := segs.all fun g =>
     let x := g.x + g.w / 2
-    RunChrome.statusHitM s { kind := .press, col := 0, row := s.rows - 1, pt := some (x, 890) } ==
-      RunChrome.statusHit s (x * 100 / 722)
-  check "V1 status hit: every piece in points = its cells" (same && segs.size ≥ 5) s!"{segs.size}"
+    RunChrome.statusHitM s { kind := .press, col := 0, row := s.rows - 1, pt := some (x, 885) } ==
+      RunChrome.statusHit s g.col
+  check "V3 status hit (packed): every item's centre in points = its first cell" (same && segs.size ≥ 5) s!"{segs.size}"
   match segs.find? (·.text.startsWith "Ln ") with
   | none => check "V1 status: the Ln item" false (statusText s)
   | some g =>
@@ -118,10 +122,19 @@ def run (check : Check) : IO Unit := do
   check "V1 status click between items: nothing" (RunChrome.statusHitM s mOff).isNone ""
   check "V1 pointer shape: a hand over an item in points" (shapeAt s 0 (s.rows - 1) (some ((segs.find? (·.text.startsWith "Ln ")).get!.x + 2, 890)) == .pointingHand) ""
   -- packed placement (V3): increasing, measured, hit → the item's first column
-  let pk := PxChrome.segments s.uiMetrics (statusText s) p.status p.geom.cellW .packed
-  check "V1 packed: pieces side by side, widths measured"
-    (pk.size == segs.size && (List.range (pk.size - 1)).all (fun i => pk[i]!.x + pk[i]!.w == pk[i + 1]!.x) &&
-     pk.all (fun g => PxChrome.hitCol pk .packed 722 0 (g.x + 1) == some g.col)) ""
+  let pk := PxChrome.segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW .packed
+  let (lg, rg) := PxChrome.groups (PxChrome.pieces (statusText s))
+  check "V3 packed: left group from x 15, 6 apart (label margins), the right group ends 15 from the edge, no `|`"
+    (pk.size == lg.size + rg.size && pk[0]!.x == 15 && !pk.any (·.text == "|") &&
+     (List.range (lg.size - min lg.size 1)).all (fun i => pk[i]!.x + pk[i]!.w + 6 == pk[i + 1]!.x) &&
+     (pk.back?.any fun g => g.x + g.w + 15 == 1440) && (rg[0]?.any (·.2.2.startsWith "Ln ")) &&
+     pk.all (fun g => PxChrome.hitCol pk .packed 722 0 (g.x + 1) == some g.col)) s!"{repr pk}"
+  -- round 5 V3: the hovered item gets `statusBarItem.hoverBackground` behind its label box
+  let g0 := pk[1]!
+  let hovOps := PxChrome.statusOps { s with hoverPt := some (g0.x + 2, 885) }
+  let hov := (s.theme.get .statusItemHoverBg).bg
+  check "V3 status hover: the item under the pointer has the hover background, the others none"
+    (hovOps.any (· == .rect g0.x 874 g0.w 22 hov) && !(PxChrome.statusOps s).any (· matches .rect _ 874 _ 22 _ _ _)) ""
   -- 7. UiMetrics: tables, widths, ellipsis
   let f : UiFace := { size := 12, lineBox := 1413, adv := UiMetrics.chars.map fun c => if c == 'W' then 1100 else 650 }
   let um : UiMetrics := { faces := #[f] }
@@ -140,12 +153,14 @@ def run (check : Check) : IO Unit := do
   let log ← Stub.take r
   check "V1 shell: pxGeom and the width table set, the status band drawn"
     (sh.st.pxGeom.any (fun g => g.winW == 720 && g.winH == 600 && g.dpi == 200) && sh.st.uiMetrics.faces.size == 6 &&
-     log.any (·.startsWith "ui rect 0 578 720 22") && log.any (·.startsWith "ui text")) s!"{log.filter (·.startsWith "ui")}"
-  -- 9. web view rects: the cell → point conversion agrees with PxLayout
-  let g : PxGeom := { winW := 1440, winH := 900, cellW := 700, cellH := 1800, dpi := 200 }
-  let d : WebDraw := { id := 1, url := "u", x := 30, y := 4, w := 80, h := 30 }
-  let (_, x, y, w, h) := webPoints 14 36 200 d
-  check "V1 web view rect = PxLayout.ofCells" ((PxLayout.of g).ofCells ⟨30, 4, 80, 30⟩ == ⟨x, y, w, h⟩) s!"{x} {y} {w} {h}"
+     log.any (· == "ui tiles-here") && log.any (·.startsWith "tiles ") && log.any (·.startsWith "ui text")) s!"{log.filter (·.startsWith "ui")}"
+  -- 9. web view rects: the cell → point conversion follows the tile (V3)
+  let sw := guiPx 1440 900 200
+  let lw := layout sw
+  let pw := lw.px.get!
+  let d : WebDraw := { id := 1, url := "u", x := lw.text.x, y := lw.text.y, w := 20, h := 5 }
+  check "V3 web view rect = the text tile's points"
+    (PxFrame.webRect sw d == some (pw.colX lw.text.x, pw.textTop, 20 * 722 / 100, 5 * 18)) s!"{PxFrame.webRect sw d}"
 
 /-- The GUI frame cost with the pixel status bar on a 50,000-line Lean buffer: render + chrome ops +
 the backend plan, first frame and the frame after a keystroke (as `LeanTests/Unit.lean`'s 50k check,
@@ -158,7 +173,7 @@ def timing (check : Check) : IO Unit := do
   let s0 := (s0.setCursorAt ⟨49999, 0⟩).ensureVisible
   let frameOf (s : State) (prev : Option Screen) : Screen × Nat :=
     let scr := render s s.cols s.rows
-    let scr := { scr with chrome := PxChrome.ops s }
+    let scr := PxFrame.screen s scr  -- round 5 V3: the composed frame
     (scr, (IdeilGui.plan prev scr).size)
   let t0 ← IO.monoMsNow
   let s1 := s0.prepareFrame
@@ -175,8 +190,8 @@ def timing (check : Check) : IO Unit := do
   for i in [0:100] do
     k := k + (PxChrome.ops { s2 with message := toString i }).size
   let t5 ← IO.monoNanosNow
-  IO.println s!"V1 pixel status bar ops: {(t5 - t4) / 100000} µs per frame ({k / 100} ops)"
-  IO.println s!"V1 GUI frame (pixel status bar), 50k lines: first frame {t1 - t0} ms ({n1} ops), keystroke frame {t3 - t2} ms ({n2} ops, chrome {scr1.chrome.size})"
+  IO.println s!"V3 pixel chrome ops: {(t5 - t4) / 100000} µs per frame ({k / 100} ops)"
+  IO.println s!"V3 GUI frame (composed, all chrome in pixels), 50k lines: first frame {t1 - t0} ms ({n1} ops), keystroke frame {t3 - t2} ms ({n2} ops, chrome {scr1.chrome.size})"
   check "V1 timing: 50k keystroke frame with the pixel status bar < 100 ms" (t3 - t2 < 100 && n2 > 0 && scr1.chrome.size > 5) s!"{t3 - t2} ms"
 
 end V1Pixel

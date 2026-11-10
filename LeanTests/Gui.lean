@@ -27,6 +27,7 @@ import LeanTests.F2Round4
 import LeanTests.B3Web
 import LeanTests.B8Web  -- round 5 B8
 import LeanTests.V1Pixel  -- round 5 V1
+import LeanTests.V3Chrome  -- round 5 V3
 import LeanTests.V2Theme  -- round 5 V2
 import LeanTests.B1Blueprint
 import LeanTests.B4Docs
@@ -409,6 +410,17 @@ def main : IO UInt32 := do
   -- round 5 V1: pixel chrome foundation (LeanTests/V1Pixel.lean)
   V1Pixel.run (fun n ok d => check r n ok d)
   V1Pixel.timing (fun n ok d => check r n ok d)
+  -- round 5 V3: the chrome rebuild (LeanTests/V3Chrome.lean)
+  V3Chrome.run (fun n ok d => check r n ok d)
+  V3Chrome.tabs (fun n ok d => check r n ok d)
+  V3Chrome.side (fun n ok d => check r n ok d)
+  V3Chrome.crumbs (fun n ok d => check r n ok d)
+  V3Chrome.panel (fun n ok d => check r n ok d)
+  V3Chrome.scroll (fun n ok d => check r n ok d)
+  V3Chrome.pick (fun n ok d => check r n ok d)
+  V3Chrome.menus (fun n ok d => check r n ok d)
+  V3Chrome.find (fun n ok d => check r n ok d)
+  V3Chrome.overlays (fun n ok d => check r n ok d)
   -- round 5 V2: Dark 2026 (LeanTests/V2Theme.lean)
   V2Theme.run (fun n ok d => check r n ok d)
   -- round 4 B1: blueprint build / serve / cancel, the panel button row (LeanTests/B1Blueprint.lean)

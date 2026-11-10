@@ -168,6 +168,25 @@ structure Backend where
     | .rgb r g b => (r.toUInt32 <<< 24) ||| (g.toUInt32 <<< 16) ||| (b.toUInt32 <<< 8) ||| (min a 255).toUInt32
     | _ => (min a 255).toUInt32
   -- round 5 V1 end
+  -- round 5 V3 begin (docs/decisions/WP5-V3-chrome.md)
+  /-- Where the cell tiles go among the chrome ops (`ChromeOp.tiles`): the ops before it are drawn
+  under the tiles. -/
+  chromeTilesMark : IO Unit := pure ()
+  /-- The canvas tile by tile (`Screen.tiles`: 6 numbers per tile; empty: the whole canvas at the
+  origin), kept until the next call. -/
+  setTiles : Array Nat → IO Unit := fun _ => pure ()
+  /-- The text cursor at a window point this frame (instead of `drawCursor`'s cell). -/
+  drawCursorPt : (x y : Nat) → IO Unit := fun _ _ => pure ()
+  /-- The points the composed layout adds to the grid (window minus `cols × rows` cells), for the
+  scripted `resize` in cells. -/
+  setGridExtra : (w h : Nat) → IO Unit := fun _ _ => pure ()
+  /-- The named targets' lines (`Ideil.UI.PxTargets.lines`), for `scripts/mac-drive.sh target`. -/
+  setTargets : Array String → IO Unit := fun _ => pure ()
+  /-- A scripted `resize <cols> <rows>`: that grid and the window (points) it was sized to; the shell
+  keeps that grid while the window keeps that size (a panel opened later then squeezes the editor
+  instead of taking rows away from the script's cells). -/
+  scriptGrid : IO (Option (Nat × Nat × Nat × Nat)) := pure none
+  -- round 5 V3 end
   /-- Round 5 V2: the theme's palette (`IdeilGui.Palette`, `0xRRGGBBAA` words: default text, default
   background = the clear colour, cursor, decoration line, then the 16 ANSI colours), set before a
   frame when it changed. -/

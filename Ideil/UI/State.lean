@@ -875,6 +875,11 @@ structure State where
   /-- Round 5 V1: the UI font's width table (`Backend.uiAdvances`, filled by the GUI shell). -/
   uiMetrics : UiMetrics := {}
   -- V1 end
+  -- V3 begin (chrome rebuild; docs/decisions/WP5-V3-chrome.md) ---------------------------------
+  /-- Round 5 V3: the pointer in window points (the GUI shell sets it; `none` outside the window,
+  in the terminal), for the pixel chrome's hover states. -/
+  hoverPt : Option (Nat × Nat) := none
+  -- V3 end
   -- B9 begin (blueprint freshness; `Ideil/UI/RunBlueprintFresh.lean`) -------------------------
   /-- Round 5 B9: rebuild on save, the build queue, reload bookkeeping. -/
   bpAuto : BpAuto := {}
@@ -1017,11 +1022,52 @@ def _root_.Ideil.UI.EditorDoc.tabLabel (d : EditorDoc) (close : Bool := false) :
   let mx := if d.kind.isDiff then 40 else Ideil.UI.State.tabLabelMax
   " " ++ ellipsize d.tabName (mx - 2 - star.length - x.length) ++ star ++ " " ++ x
 
+-- round 5 V3 begin: the pixel tab strip's widths (`Ideil/UI/PxTabs.lean` draws it)
+/-- VS Code's tab (connected tabs, `sizing-fit`, measured on the reference capture): padding 8, the
+file icon 16 and 6, the label (13 points, at most `pxTabLabelMax`), the actions slot 28. -/
+def pxTabPadL : Nat := 8
+def pxTabIcon : Nat := 16
+def pxTabIconGap : Nat := 6
+def pxTabActions : Nat := 28
+def pxTabLabelMax : Nat := 220
+def pxTabMin : Nat := 80
+/-- The group actions (split, more) at the right of each strip: 2 × 26 points and 4. -/
+def pxGroupActionsW : Nat := 56
+
+/-- A document's tab label in the pixel strip: its name (a diff tab's `A ⇄ B`). -/
+def _root_.Ideil.UI.EditorDoc.pxTabName (d : EditorDoc) : String := d.tabName
+
+/-- The natural width in points of a document's pixel tab. -/
+def pxTabWidth (m : UiMetrics) (d : EditorDoc) : Nat :=
+  max pxTabMin (pxTabPadL + pxTabIcon + pxTabIconGap + min pxTabLabelMax (m.widthPt 13 400 d.pxTabName) + pxTabActions)
+
+/-- The cells a pixel tab takes (its width rounded up to whole cells). -/
+def pxTabCells (m : UiMetrics) (g : PxGeom) (d : EditorDoc) : Nat :=
+  (pxTabWidth m d * 100 + g.cellW - 1) / max g.cellW 1
+
+/-- The cells the group actions take. -/
+def pxActionCells (g : PxGeom) : Nat := (pxGroupActionsW * 100 + g.cellW - 1) / max g.cellW 1
+
+/-- `l` padded with blanks or cut (with `…`) to exactly `n` cells, its last two cells `× ` when it
+had them (the close button's cells). -/
+def fitCells (l : String) (n : Nat) : String :=
+  let w := Ideil.Term.listWidth l.toList
+  if w == n then l else if w < n then
+    (if l.endsWith "× " then (l.dropEnd 2).toString ++ String.ofList (List.replicate (n - w) ' ') ++ "× "
+     else l ++ String.ofList (List.replicate (n - w) ' '))
+  else if l.endsWith "× " && n ≥ 3 then ellipsize (l.dropEnd 2).toString (n - 2) ++ "× " else ellipsize l n
+-- round 5 V3 end
+
 /-- F1b (QA4-02): what the tab bar shows in `w` cells: whether tabs are hidden on the left
 (`‹`) and on the right (`›`), and the visible tabs as (index, x offset, label). The bar scrolls
 so the active tab is always on it; each marker takes one cell. -/
 def tabBarItems (s : State) (w : Nat) : Bool × Bool × Array (Nat × Nat × String) := Id.run do
   let labels := s.docs.map (·.tabLabel s.prefs.chrome.tabClose)
+  -- round 5 V3: with pixel chrome each tab takes the cells its pixel tab needs (`pxTabCells`), its
+  -- label padded / cut to them, and the group actions keep their cells at the right
+  let (labels, w) := match s.pxGeom with
+    | none => (labels, w)
+    | some g => ((s.docs.zip labels).map fun (d, l) => fitCells l (pxTabCells s.uiMetrics g d), w - min w (pxActionCells g))
   let ws := labels.map fun l => Ideil.Term.listWidth l.toList
   let n := labels.size
   let total := ws.foldl (· + ·) 0
@@ -1085,10 +1131,12 @@ def layout (s : State) : Layout :=
   -- round 4 C4: the inactive group's drawing takes the rule from the focused group's tab
   let k := if s.drawingOther then (s.otherCur?.map (·.kind)).getD s.cur.kind else s.cur.kind
   let p := if k == .themeEditor || k == .welcome || k.isDiff || k.isMarkdown || k.isWeb then { s.prefs with infoview := false } else s.prefs  -- round 5 B7: a web tab too
+  let p := if s.pxGeom.isSome then { p with tabsAlways := true } else p  -- round 5 V3: VS Code's strip, always shown
   Layout.compute p s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
     s.buf.lineCount  -- F1b (QA5-14): the gutter follows the line count
     (s.other?.map fun _ => (s.prefs.splitWidth, s.activeGroup == 1))  -- round 4 C4
     ((s.otherCur?.map (·.buf.lineCount)).getD 0)
+    |>.pxSidebar s.pxGeom  -- round 5 V3: 22 point tree rows
     |>.withPx s.pxGeom  -- round 5 V1
 
 /-- F-3 (QA7-307): the message of a panel that cannot show: `Layout.panelHeight` needs 12 rows

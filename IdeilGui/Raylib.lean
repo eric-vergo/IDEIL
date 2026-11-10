@@ -71,6 +71,10 @@ render resolution) as a PNG when `endFrame` presents it; `true`: save the canvas
 @[extern "ideil_gui_ui_measure"] opaque rlUiMeasure (text : @& String) (size weight : UInt32) : IO UInt32
 @[extern "ideil_gui_ui_advances"] opaque rlUiAdvances (text : @& String) (size weight : UInt32) : IO (Array UInt32)
 @[extern "ideil_gui_icons_load"] opaque rlIconsLoad (path : @& String) : IO Bool
+-- round 5 V3 (c/ideil_gui_tiles.c): the canvas tile by tile, the cursor at a point, the window in points
+@[extern "ideil_gui_tiles"] opaque rlTiles (ts : @& Array UInt32) : IO Unit
+@[extern "ideil_gui_cursor_pt"] opaque rlCursorPt (x y : UInt32) : IO Unit
+@[extern "ideil_gui_set_window"] opaque rlSetWindow (w h : UInt32) : IO Unit
 -- c/ideil_gui_win.c (WP3-U1): the decoration store, replayed by `ideil_gui_end` after the blit
 @[extern "ideil_gui_deco_clear"] opaque rlDecoClear : IO Unit
 -- WP3-U3: the macOS menu bar (c/ideil_gui_menu.m)
@@ -114,6 +118,22 @@ initialize pointerCell : IO.Ref (Option (Nat × Nat)) ← IO.mkRef none
 initialize pointerPoint : IO.Ref (Option (Nat × Nat)) ← IO.mkRef none
 /-- Round 5 V1: the status band's height in points (0: the status bar is the last cell row). -/
 initialize bandPt : IO.Ref Nat ← IO.mkRef 0
+/-- Round 5 V3: the points the composed layout adds to the grid (`Backend.setGridExtra`; `none`:
+no pixel chrome yet, V1's band rule). -/
+initialize gridExtra : IO.Ref (Option (Nat × Nat)) ← IO.mkRef none
+/-- Round 5 V3: the targets file's last lines (written when they change). -/
+initialize targetsRef : IO.Ref (Array String) ← IO.mkRef #[]
+/-- Round 5 V3: a scripted `resize <cols> <rows>` before the first composed frame (the extras are
+not known yet): applied when they are. -/
+initialize pendingResize : IO.Ref (Option (Nat × Nat)) ← IO.mkRef none
+/-- Round 5 V3: the last scripted grid and its window (`Backend.scriptGrid`). -/
+initialize scriptGridRef : IO.Ref (Option (Nat × Nat × Nat × Nat)) ← IO.mkRef none
+
+/-- Round 5 V3: `$TMPDIR/ideil-gui-targets-<pid>.txt` (`scripts/mac-drive.sh target`). -/
+def targetsPath : IO String := do
+  let dir := (← IO.getEnv "TMPDIR").getD "/tmp"
+  let dir := if dir.endsWith "/" then dir else dir ++ "/"
+  return s!"{dir}ideil-gui-targets-{← IO.Process.getPID}.txt"
 /-- Round 5 V1: the editor font's em in points (zoom changes it; the line height follows). -/
 initialize fontPt : IO.Ref Nat ← IO.mkRef editorFontPt
 /-- Round 5 V2: the theme's palette (`IdeilGui.Palette.ofTheme`; `legacy` until the loop sets it). -/
@@ -182,6 +202,19 @@ def cellFor (pt : Nat) (m : UInt32 × UInt32) : IO (Nat × Nat) := do
 def gridRowsOf (rows : Nat) : IO Nat := do
   return if (← bandPt.get) > 0 then rows - min rows 1 else rows
 
+/-- QA-0: resize the window to `cols × rows` cells at the current cell size. -/
+def resizeCells (cols rows : Nat) : IO Unit := do
+  let (cw, ch) ← cellSize.get
+  match ← gridExtra.get with
+  | some (ew, eh) =>  -- round 5 V3: the composed layout's window for that grid
+    let k := max 1 (← rlDpiScale).toNat
+    let (w, h) := (cols * cw * 100 / k + ew, rows * ch * 100 / k + eh)
+    scriptGridRef.set (some (cols, rows, w, h))
+    rlSetWindow w.toUInt32 h.toUInt32
+  | none =>
+    if (← bandPt.get) > 0 then pendingResize.set (some (cols, rows))  -- pixel chrome: wait for the extras
+    else rlSetCell cw.toUInt32 ch.toUInt32 cols.toUInt32 (← gridRowsOf rows).toUInt32 (← bandPt.get).toUInt32
+
 /-- The raylib backend. `font` is a `.ttf`/`.ttc` path; empty means Menlo (round 5 V1), then the
 built-in fallback list. `chrome`: pixel chrome (round 5 V1; `IDEIL_PX_CHROME=off` turns it off). -/
 def backend (font : String := "") (chrome : Bool := true) : Backend where
@@ -222,7 +255,9 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     let (cw, ch) ← cellSize.get
     let band := (← bandPt.get) * (← rlDpiScale).toNat / 100  -- round 5 V1: the status band
     return (w.toNat / max cw 1, if band > 0 then (h.toNat - min h.toNat band) / max ch 1 + 1 else h.toNat / max ch 1)
-  shutdown := rlClose
+  shutdown := do
+    rlClose
+    try IO.FS.removeFile (← targetsPath) catch _ => pure ()  -- round 5 V3
   pollInput := return Keys.decodeEvents (← rlPoll)
   pollMouse := do
     let (cw, ch) ← cellSize.get
@@ -266,7 +301,8 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   hasDialogs := return (← IO.getEnv "IDEIL_GUI_NO_DIALOGS") != some "1"
   pollOpen := rlOpenPoll
   imageClear := rlImageClear
-  drawImage d := rlImage d.path d.x.toUInt32 d.y.toUInt32 d.w.toUInt32 d.h.toUInt32 d.scalePct.toUInt32
+  drawImage d := rlImage d.path d.x.toUInt32 d.y.toUInt32 d.w.toUInt32 d.h.toUInt32
+    (d.scalePct.toUInt32 ||| if d.pt then 0x8000 else 0)  -- round 5 V3: bit 15, points
   -- round 5 B8: web tabs
   webViewShow i url x y w h := do
     webTrace s!"show\t{i}\t{url}\t{x} {y} {w} {h}"
@@ -307,6 +343,17 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   resolveColor c a fg := do  -- round 5 V2: `default` and the 16 colours from the theme's palette
     let p ← paletteRef.get
     return (rgba p c (if fg then defaultFg p else defaultBg p) &&& 0xFFFFFF00) ||| (min a 255).toUInt32
+  chromeTilesMark := rlPxOp 7 0 0 0 0 0 0 0 0  -- round 5 V3
+  scriptGrid := scriptGridRef.get
+  setGridExtra w h := do
+    gridExtra.set (some (w, h))
+    if let some (c, r) ← pendingResize.modifyGet (·, none) then resizeCells c r
+  setTargets ls := do
+    if ls == (← targetsRef.get) then return
+    targetsRef.set ls
+    try IO.FS.writeFile (← targetsPath) ("\n".intercalate ls.toList ++ "\n") catch _ => pure ()
+  setTiles ts := rlTiles (ts.map (·.toUInt32))
+  drawCursorPt x y := rlCursorPt x.toUInt32 y.toUInt32
   setPalette p := do  -- round 5 V2
     paletteRef.set p
     rlSetColors (defaultBg p) (p.getD 2 (Palette.legacy.getD 2 0))
@@ -323,11 +370,6 @@ def geometryLine : IO String := do
   let rows := if band > 0 then (h.toNat - min h.toNat bandPx) / max ch 1 + 1 else h.toNat / max ch 1
   return s!"{cw} {ch} {w.toNat / max cw 1} {rows} {(← rlDpiScale).toNat} {w} {h} {band}"
 
-/-- QA-0: resize the window to `cols × rows` cells at the current cell size. -/
-def resizeCells (cols rows : Nat) : IO Unit := do
-  let (cw, ch) ← cellSize.get
-  rlSetCell cw.toUInt32 ch.toUInt32 cols.toUInt32 (← gridRowsOf rows).toUInt32 (← bandPt.get).toUInt32
-
 /-- QA-0: the `IdeilGui.Script` driver of the real window: full-window PNGs (or the canvas with
 `IDEIL_GUI_SHOT_CANVAS=1`; a relative path is taken in `IDEIL_GUI_SHOT_DIR` when set), `resize` in cells, and the geometry file
 `$TMPDIR/ideil-gui-geometry-<pid>.txt` (`geometryLine`). -/
@@ -342,6 +384,7 @@ def driver : IO Script.Driver := do
     rlShot p canvas
     unless canvas do shotPending.set (some p)  -- round 5 B8: web pages composited after endFrame
   return { shot := fun p => shot (place p), shotBeforeEnd := !canvas, resize := resizeCells,
+           resizePt := fun w h => rlSetWindow w.toUInt32 h.toUInt32,  -- round 5 V3
            geometry := some (s!"{dir}ideil-gui-geometry-{← IO.Process.getPID}.txt", geometryLine) }
 
 end IdeilGui.Raylib

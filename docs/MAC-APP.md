@@ -210,6 +210,16 @@ unreadable file).
   glyphs as Codicons. Its items and click targets are the same as before (each item starts at the
   column its text had). `IDEIL_PX_CHROME=off` brings back the cell status bar. The other chrome
   moves to pixels in round 5's V3 (`docs/decisions/WP5-V1-pixel-chrome.md`).
+- **VS Code's chrome (round 5 V3).** The window is composed like VS Code 1.145.2's floating
+  panels: a 32 pt title bar row (the command bar: ≡, ← →, the command center, the layout toggles),
+  the activity bar card (Explorer, Search, Source Control with its badge, Blueprint, the gear), the
+  side bar card (EXPLORER, 22 pt tree rows, OUTLINE), the editor card (32 pt tab strips with icons,
+  close and dirty dots, 22 pt breadcrumbs, the text in Menlo cells, the infoview with its own tab),
+  the panel card (title-case tab pills, icon actions), the status bar on the window colour, overlay
+  scrollbars, the quick pick, menus, dialogs, the find widget and message toasts in pixels. The grid
+  of cells the editor uses is fitted to the window (fewer rows than the window would hold in plain
+  cells). `IDEIL_PX_CHROME=off` gives the round-4 cell chrome back
+  (`docs/decisions/WP5-V3-chrome.md`).
 - **Zoom.** Cmd-= (or Cmd-+) / Cmd-- / Cmd-0, or View > Zoom In/Out/Reset Zoom, change the font
   by 1 pt between 6 and 40 pt and reset it to 12 (round 5 V1; was 2 pt steps from 16); the line height follows (`round(size × 1.5)`); the grid is recomputed for the same window and everything is repainted.
   The sidebar and infoview keep their pixel widths, so they lose columns with the editor

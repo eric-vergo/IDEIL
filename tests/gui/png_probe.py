@@ -1,13 +1,17 @@
 """Pixel probes for scripts/gui-regress.sh (F-A).
 
     python3 tests/gui/png_probe.py count <png> <x> <r> <g> <b>   pixels of that colour in column x
-    python3 tests/gui/png_probe.py maxcol <png> <r> <g> <b>      "x count" of the column with most
+    python3 tests/gui/png_probe.py maxcol <png> <r> <g> <b> [x0] "x count" of the column with most (from x0)
     python3 tests/gui/png_probe.py ink <png> <cols> <rows> <c0> <r0> <c1> <r1>
         pixels in cells [c0, c1) x [r0, r1) of a <cols> x <rows> grid that differ from the most
         common colour there (text "ink"; U11)
     python3 tests/gui/png_probe.py near <png> <cols> <rows> <c0> <r0> <c1> <r1> <r> <g> <b> <tol>
         per mille of the pixels in those cells within <tol> of the colour on each channel (round 5
         B8: a web page composited into a shot is white where the editor is dark)
+    python3 tests/gui/png_probe.py inkpt <png> <winW> <x0> <y0> <x1> <y1>
+    python3 tests/gui/png_probe.py nearpt <png> <winW> <x0> <y0> <x1> <y1> <r> <g> <b> <tol>
+        round 5 V3: `ink` / `near` over a rectangle in window points (the window <winW> points
+        wide; the composed layout has no uniform cell grid)
 
 Prints the result. Reads the 8-bit RGB/RGBA non-interlaced PNGs raylib's ExportImage writes
 (no third-party modules: zlib + the five PNG row filters).
@@ -81,12 +85,28 @@ def main():
               for x in range(c0 * cw, c1 * cw)]
         ok = sum(1 for p in px if abs(p[0] - r) <= tol and abs(p[1] - g) <= tol and abs(p[2] - b) <= tol)
         print(ok * 1000 // max(1, len(px)))
+    elif mode in ("inkpt", "nearpt"):
+        win, x0, y0, x1, y1 = map(int, sys.argv[3:8])
+        k = w / win if win > 0 else 2  # 0: a Retina shot (2 pixels per point)
+        px = [tuple(rows[y][x * bpp:x * bpp + 3]) for y in range(int(y0 * k), min(len(rows), int(y1 * k)))
+              for x in range(int(x0 * k), min(w, int(x1 * k)))]
+        if mode == "inkpt":
+            counts = {}
+            for p in px:
+                counts[p] = counts.get(p, 0) + 1
+            bg = max(counts, key=counts.get)
+            print(len(px) - counts[bg])
+        else:
+            r, g, b, tol = map(int, sys.argv[8:12])
+            ok = sum(1 for p in px if abs(p[0] - r) <= tol and abs(p[1] - g) <= tol and abs(p[2] - b) <= tol)
+            print(ok * 1000 // max(1, len(px)))
     elif mode == "count":
         x, r, g, b = map(int, sys.argv[3:7])
         print(column_count(rows, bpp, x, (r, g, b)))
     else:
         rgb = tuple(map(int, sys.argv[3:6]))
-        best = max(range(w), key=lambda x: column_count(rows, bpp, x, rgb))
+        x0 = int(sys.argv[6]) if len(sys.argv) > 6 else 0  # round 5 V3: from this pixel column
+        best = max(range(x0, w), key=lambda x: column_count(rows, bpp, x, rgb))
         print(best, column_count(rows, bpp, best, rgb))
 
 

@@ -27,7 +27,8 @@ def webPoints (cw ch dpi : Nat) (d : WebDraw) : Nat × Nat × Nat × Nat × Nat 
   (d.id, d.x * cw * 100 / k, d.y * ch * 100 / k, d.w * cw * 100 / k, d.h * ch * 100 / k)
 
 /-- Bring the native views in line with `st` and the frame `scr` (see the module doc). -/
-def webSync (b : Backend) (st : State) (scr : Screen) (prev : WebSync) : IO WebSync := do
+def webSync (b : Backend) (st : State) (scr : Screen) (prev : WebSync)
+    (toPt : WebDraw → Option (Nat × Nat × Nat × Nat) := fun _ => none) : IO WebSync := do
   if st.webTabs.isEmpty && prev.live.isEmpty && scr.webs.isEmpty && prev.shown.isEmpty then return prev
   let live := st.webTabs.map fun w => (w.id, w.detached, w.loadSeq)
   for (id, _, _) in prev.live do
@@ -41,7 +42,10 @@ def webSync (b : Backend) (st : State) (scr : Screen) (prev : WebSync) : IO WebS
     | none => if w.detached then b.webViewDetach w.id (RunWebTab.labelOf w) w.url
   let (cw, ch) := cellOf (← b.fontMetrics)
   let dpi ← b.dpiScale
-  let shown := scr.webs.map (webPoints cw ch dpi)
+  -- round 5 V3: in the composed layout the page's rect comes from its tile (`toPt`)
+  let shown := scr.webs.map fun d => match toPt d with
+    | some (x, y, w, h) => (d.id, x, y, w, h)
+    | none => webPoints cw ch dpi d
   for (d, p) in scr.webs.zip shown do
     unless prev.shown.contains p do
       let (_, x, y, w, h) := p
