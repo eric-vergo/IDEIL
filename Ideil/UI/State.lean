@@ -543,6 +543,13 @@ structure EditorDoc where
   /-- F-3 (QA7-305): the Close Tab dialog's `[Save]`: close this tab once its save completed
   (`State.closeAfterSaved`); cleared when the save is cancelled (`State.clearCloseAfterSave`). -/
   closeAfterSave : Bool := false
+  -- WP5-O1 begin
+  /-- `symbols` is the syntactic outline (`Outline.symbols .lean`, `RunChrome.kick`), shown
+  until a non-empty engine answer replaces it (`RunNav`). -/
+  symbolsSyn : Bool := false
+  /-- The `editGen` the syntactic outline was computed for, and when (ms). -/
+  symbolsSynAt : Option (Nat × Nat) := none
+  -- WP5-O1 end
 deriving Inhabited
 
 /-- F-3 (QA7-301/306): a tab with no file behind it: File > New File's `untitled-N.lean`

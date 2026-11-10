@@ -1,4 +1,5 @@
-# WP2-P7: the navigation features need the embedded engine; with the external one each says so.
+# WP2-P7: the navigation features need the embedded engine; with the external one each says so
+# (WP5-O1: except the outline, Ctrl-T).
 env IDEIL_ENGINE=external
 timeout 60
 copy $FIXTURES/nav.lean $TMP/nav.lean
@@ -19,9 +20,11 @@ expect Not available with the external engine
 key Esc
 key C-Space
 expect Not available with the external engine
+# WP5-O1: Ctrl-T lists the outline (syntactic at once, then the server's documentSymbol answer)
 key C-t
-expect No symbols
-expect Not available with the external engine
+expect quad_eq
+expect_not No symbols
+expect_not Not available
 key Esc
 # typing does not auto-trigger anything
 key C-End Enter

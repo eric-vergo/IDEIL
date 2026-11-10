@@ -86,8 +86,9 @@ action at the cursor, then `  L:C-L:C -> text` per edit (descending), or `none`.
 `--scratch TEXT` (round 4 B6) elaborates TEXT (`#eval`, `#check`, … ; real newlines separate the
 commands) after FILE's last command (`Engine.evalScratch`) and prints one `L:C severity: message`
 line per message (1-based positions in TEXT, newlines in the message as `⏎`), or `none`.
-All of these are embedded-only features: with
-`--engine external` they print `unavailable` and exit 0.
+All of these but `--symbols` are embedded-only features: with
+`--engine external` they print `unavailable` and exit 0 (`--symbols` asks the server for
+`textDocument/documentSymbol`, WP5-O1).
 
 Positions are 1-based (line and codepoint column) on the command line and in
 the output. Exit codes: 0 success, 1 usage error, 2 engine failure/timeout.
@@ -491,9 +492,10 @@ def headerCycles (eng : Engine) (a : Args) (n : Nat) (text : String) : IO UInt32
 
 def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   if a.check || a.kernelCheck || a.exportOnly then return ← runKernel a file
-  -- editor features are embedded-only (PLAN-2): the external engine has none
+  -- editor features are embedded-only (PLAN-2): the external engine has none but `--symbols`
+  -- (WP5-O1: `textDocument/documentSymbol`)
   let feature := a.hover?.isSome || a.goals2?.isSome || a.def?.isSome || a.refs?.isSome ||
-    a.rename?.isSome || a.symbols || a.tokens || a.complete?.isSome || a.declStatus || a.audit ||
+    a.rename?.isSome || a.tokens || a.complete?.isSome || a.declStatus || a.audit ||
     a.hoverGoal?.isSome || a.codeActions?.isSome || a.scratch?.isSome  -- B6
   if a.engine == "external" && feature then
     IO.println "unavailable"

@@ -27,19 +27,42 @@ namespace RunChrome
 /-- An unanswered symbols request is repeated after this many milliseconds. -/
 def retryMs : Nat := 3000
 
+-- WP5-O1 begin
+/-- Above this many lines the syntactic outline is recomputed at most every `synThrottleMs`. -/
+def synBigLines : Nat := 10000
+def synThrottleMs : Nat := 250
+
+/-- WP5-O1: the syntactic Lean outline for the current text, while no engine answer is shown
+(the tab's symbols are empty or syntactic). It does not touch `symbolsGot`/`symbolsAsk`, so the
+engine request below still goes out; a non-empty answer replaces it (`RunNav`). -/
+def synKick (s : State) (g : Nat) : State :=
+  let d := s.cur
+  if d.lang != .lean || !(d.symbols.isEmpty || d.symbolsSyn) then s else
+  let due := match d.symbolsSynAt with
+    | some (sg, t) => sg != g && (d.buf.lines.size ≤ synBigLines || s.nowMs ≥ t + synThrottleMs)
+    | none => true
+  if !due then s else
+  s.modifyDoc fun d =>
+    { d with symbols := Outline.symbols .lean d.buf.lines, symbolsSyn := true, symbolsSynAt := some (g, s.nowMs) }
+-- WP5-O1 end
+
 /-- Ask for the symbols when they are shown and older than the text. -/
 def kick (s : State) : State :=
   let c := s.prefs.chrome
   let l := layout s
   let shown := c.breadcrumbs && !l.breadcrumbs.isEmpty || c.outlineSection && !l.sidebar.isEmpty
-  if !shown || s.readOnly || s.mode != .normal || !(s.cur.kind matches .text) then s else
+  -- WP5-O1: read-only tabs get the pure outlines too (no engine request below)
+  if !shown || s.mode != .normal || !(s.cur.kind matches .text) then s else
   let g := s.cur.editGen
   if s.cur.symbolsGot == some g then s else
   -- round 4 C1: a language without an engine gets its outline here, purely
   if !s.cur.lang.hasEngine then
     s.modifyDoc fun d => { d with symbols := Outline.symbols d.lang d.buf.lines, symbolsGot := some g }
   else
-  if s.engineLabel.startsWith "external" then s else
+  -- WP5-O1: Lean shows its syntactic outline at once; the engine's answer replaces it (also the
+  -- external engine's, `textDocument/documentSymbol`: no bail-out for it any more)
+  let s := synKick s g
+  if s.readOnly then s else
   -- asked for this version less than `retryMs` ago: wait (the bridge drops a request made
   -- before it knows the document, and an engine still elaborating answers no symbols, which
   -- are not cached, so the request is repeated)

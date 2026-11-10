@@ -36,6 +36,7 @@ import LeanTests.FRound4
 import LeanTests.FVRound4
 import LeanTests.B2Blueprint
 import LeanTests.B5Sorries
+import LeanTests.O1Outline
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -413,6 +414,8 @@ def main : IO UInt32 := do
   B2Blueprint.run (fun n ok d => check r n ok d)
   -- round 4 B5: the work queue and the sorry tracker (LeanTests/B5Sorries.lean)
   B5Sorries.run (fun n ok d => check r n ok d)
+  -- WP5-O1: the Lean outline everywhere (LeanTests/O1Outline.lean)
+  O1Outline.run (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

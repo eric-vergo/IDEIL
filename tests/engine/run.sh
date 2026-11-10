@@ -160,6 +160,13 @@ for g in "$fx"/*.symbols.expected; do
     check "$b.symbols [$e]" "$g" "$o"
   done
   check "$b.symbols [embedded vs supervised]" "$out/$b.symbols.embedded" "$out/$b.symbols.supervised"
+  # WP5-O1: the external engine answers `textDocument/documentSymbol` with the same outline
+  o="$out/$b.symbols.external"
+  if "$bin" --engine external --timeout 60000 --symbols "$fx/$b.lean" >"$o" 2>"$o.err"; then
+    check "$b.symbols [external]" "$g" "$o"
+  else
+    fail=$((fail+1)); echo "FAIL $b.symbols [external]: exit $?"; sed 's/^/    /' "$o.err"
+  fi
 done
 for g in "$fx"/*.tokens.expected; do
   [ -e "$g" ] || continue
@@ -285,7 +292,8 @@ done
 expect_line "comparator: Solution's double_even has sorry" '^double_even'$'\t''theorem'$'\t''9'$'\t''sorry=true' "$out/comparator-Solution.audit.embedded"
 expect_line "comparator: Solution's double_eq has no sorry" '^double_eq'$'\t''theorem'$'\t''6'$'\t''sorry=false' "$out/comparator-Solution.audit.supervised"
 # WP3-U7 end
-for flag in "--hover 3:5" "--def 3:5" "--refs 3:5" "--rename 3:5 x" "--symbols" "--tokens" "--complete 3:5" "--decl-status"; do
+# (WP5-O1: `--symbols` works with the external engine, checked above and below)
+for flag in "--hover 3:5" "--def 3:5" "--refs 3:5" "--rename 3:5 x" "--tokens" "--complete 3:5" "--decl-status"; do
   # shellcheck disable=SC2086
   "$bin" --engine external $flag "$fx/ok.lean" >"$out/external-feature.out" 2>"$out/external-feature.err"; rc=$?
   if [ $rc -eq 0 ] && [ "$(cat "$out/external-feature.out")" = "unavailable" ]; then
@@ -381,6 +389,20 @@ if [ -n "${IDEIL_MATHLIB_DIR:-}" ] && [ -f "$IDEIL_MATHLIB_DIR/Check/Basic.lean"
     '$ROOT/.lake/packages/mathlib/Mathlib/Order/Defs/PartialOrder.lean' "$out/mathlib.def"
 else
   echo "SKIP mathlib --def (IDEIL_MATHLIB_DIR not set)"
+fi
+# WP5-O1: a project on another toolchain (tests/fixtures/oldtc, pinned to 4.34.1: the editor uses
+# the external engine there) copied to a path with a space and an apostrophe: symbols, diagnostics
+# and an import of the package through that toolchain's `lean --server` / `lake setup-file`
+if elan toolchain list 2>/dev/null | grep -q 'v4.34.1'; then
+  odir="$out/ideil o1's proj"; rm -rf "$odir"; cp -R "$root/tests/fixtures/oldtc" "$odir"
+  printf 'import Oldtc.Outline\n\ndef q : Oldtc.Pair := default\n#check (q.fst : Nat)\n' >"$odir/Oldtc/Imp.lean"
+  "$bin" --engine external --verbose --timeout 180000 --symbols "$odir/Oldtc/Outline.lean" >"$out/oldtc.symbols" 2>"$out/oldtc.symbols.err"
+  check "oldtc Outline.symbols [external, 4.34.1, path with space and apostrophe]" "$root/tests/fixtures/oldtc/Outline.symbols.expected" "$out/oldtc.symbols"
+  expect_proj "oldtc runs its own toolchain" "toolchain=leanprover/lean4:v4.34.1" "$out/oldtc.symbols.err"
+  "$bin" --engine external --timeout 180000 --diags "$odir/Oldtc/Imp.lean" >"$out/oldtc-imp.diags" 2>"$out/oldtc-imp.diags.err"
+  expect_proj "oldtc Imp.diags imports Oldtc.Outline [external, 4.34.1]" "4:1-4:7 info: q.fst : Nat" "$out/oldtc-imp.diags"
+else
+  echo "SKIP oldtc (leanprover/lean4:v4.34.1 not installed)"
 fi
 # control: the same file outside the package cannot import Lakeproj.A
 mkdir -p "$out/noproj"; cp "$proj/Lakeproj/B.lean" "$out/noproj/B.lean"

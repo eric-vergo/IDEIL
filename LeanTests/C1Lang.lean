@@ -186,7 +186,11 @@ def run (check : Check) : IO Unit := do
     ((Outline.symbols .python py).map (fun x => (x.name, x.depth)) == #[("Point", 0), ("norm", 1), ("main", 0)] &&
      (Outline.symbols .shell sh).map (·.name) == #["greet", "cleanup"] &&
      (Outline.symbols .yaml ym).map (·.name) == #["name", "on", "defaults", "jobs", "env"] &&
-     (Outline.symbols .json js).isEmpty && (Outline.symbols .lean md).isEmpty) ""
+     (Outline.symbols .json js).isEmpty) ""
+  -- WP5-O1: Lean has a syntactic outline too (details in LeanTests/O1Outline.lean)
+  check "C1 outline lean: syntactic (WP5-O1)"
+    ((Outline.symbols .lean #["namespace N", "def a := 1", "end N"]).map (fun x => (x.name, x.kind, x.depth)) ==
+      #[("N", "namespace", 0), ("a", "declaration", 1)]) ""
   -- 5. states: engine, abbreviations, status, frame
   let mk (p : String) (txt : String) : State :=
     (State.ofDoc ({ buf := Buffer.ofString txt, doc := { path := p } } : EditorDoc).withLang 100 30).ensureVisible

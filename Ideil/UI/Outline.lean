@@ -1,5 +1,6 @@
 import Ideil.UI.Nav
 import Ideil.Lang.Scan
+import Ideil.UI.OutlineLean
 
 /-!
 # Outline of a file without an engine (round 4 C1)
@@ -14,7 +15,10 @@ that have no engine (`RunChrome.kick` fills `EditorDoc.symbols` with them):
 * Shell: `name()` and `function name` (`kind := "function"`);
 * YAML: top-level keys (`kind := "key"`).
 
-JSON, plain text and Lean (the engine answers) give `#[]`.
+* Lean (WP5-O1, `Ideil/UI/OutlineLean.lean`): namespaces, sections and declarations, shown until
+  the engine's answer replaces them.
+
+JSON and plain text give `#[]`.
 -/
 
 namespace Ideil.UI
@@ -168,7 +172,7 @@ private def yaml (lines : Array String) : Array UISymbol := Id.run do
     | none => pure ()
   return closeRanges lines out fun _ _ => true
 
-/-- The outline of `lines` in `lang` (`#[]` for Lean, JSON and plain text). -/
+/-- The outline of `lines` in `lang` (`#[]` for JSON and plain text). -/
 def symbols (lang : Lang) (lines : Array String) : Array UISymbol :=
   match lang with
   | .markdown => markdown lines
@@ -176,6 +180,7 @@ def symbols (lang : Lang) (lines : Array String) : Array UISymbol :=
   | .python => python lines
   | .shell => shell lines
   | .yaml => yaml lines
+  | .lean => leanSymbols lines  -- WP5-O1
   | _ => #[]
 
 end Outline
