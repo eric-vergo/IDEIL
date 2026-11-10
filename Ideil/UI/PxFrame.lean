@@ -85,7 +85,8 @@ def toCell (s : State) (x y : Nat) (strict : Bool := false) : Option (Nat × Nat
   let p ← l.px
   if p.status.contains x y && !l.status.isEmpty then
     return (min (l.status.w - min l.status.w 1) (x * 100 / max p.geom.cellW 1), l.status.y)
-  if let some c := PxTabs.cellAt? s x y then return c  -- round 5 V3: a tab's close button
+  if let some c := PxScroll.cellAt? s x y then return c  -- round 5 V3: a slider, the side bar's sash
+  if let some c := PxTabs.cellAt? s x y then return c  -- a tab's close button
   if let some c := PxSide.cellAt? s x y then return c  -- the side bar's 22 point rows
   if let some c := PxCrumbs.cellAt? s x y then return c  -- a breadcrumb segment
   if let some c := PxPanel.cellAt? s x y then return c  -- the panel header and its sash

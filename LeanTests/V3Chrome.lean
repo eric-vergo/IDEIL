@@ -251,4 +251,32 @@ def panel (check : Check) : IO Unit := do
      (PxFrame.toCell s (p.panel.x + 300) (p.panel.y - 2) true).any (fun (c, r) => r == l.panel.y && (s.panel.tabAt s.build s.problems.size (c - l.panel.x)).isNone)) ""
   check "V3 panel targets" ((PxTargets.find? s "panel.tab:Problems").isSome && (PxTargets.find? s "panel.action:close").isSome && (PxTargets.find? s "panel.sash").isSome) ""
 
+/-- Scrollbars and sashes (element 7). -/
+def scroll (check : Check) : IO Unit := do
+  let s := guiDocs 1440 900 #["/w/a.lean"]
+  let text := "\n".intercalate ((List.range 300).map fun i => s!"def x{i} := {i}")
+  let s := { s with docs := s.docs.modify 0 fun d => { d with buf := Buffer.ofString text } }
+  let l := layout s
+  let p := l.px.get!
+  let sls := PxScroll.sliders s
+  match sls.find? (·.pane == .editor) with
+  | none => check "V3 scroll: an editor slider" false s!"{s.scrollThumbs.size}"
+  | some sl =>
+    let txt := (p.tiles.find? (·.name == "editor")).get!
+    let right := (p.tileRect txt).x + (p.tileRect txt).w
+    check "V3 scroll: the editor's slider 14 wide at the text tile's right edge, from its top"
+      (sl.thumb.w == 14 && sl.thumb.x + 14 == right && sl.band.y == p.textTop && sl.thumb.h ≥ 10) s!"{repr sl.thumb} {right}"
+    let c := PxFrame.toCell s (sl.thumb.x + 2) (sl.thumb.y + 3) true
+    check "V3 scroll: a point on the slider → the track's cell (`scrollbarAt` finds the thumb)"
+      ((c.bind fun (col, row) => s.scrollbarAt col row).any (·.2.2 matches .thumb _)) s!"{c}"
+    let hops := PxScroll.ops { s with hoverPt := some (sl.thumb.x + 2, sl.thumb.y + 3) }
+    check "V3 scroll: the hover colour under the pointer, the active one while dragged"
+      (hops.any (· == .rect sl.thumb.x sl.thumb.y 14 sl.thumb.h (s.theme.get .scrollbarSliderHoverBg).bg) &&
+       (PxScroll.ops { s with drag := some (.scrollbar .editor) }).any (· == .rect sl.thumb.x sl.thumb.y 14 sl.thumb.h (s.theme.get .scrollbarSliderActiveBg).bg)) ""
+  -- the side bar's sash: the gap → the border cell (a wide-border hit); highlighted while dragged
+  let ss := PxScroll.sideSash p
+  check "V3 sash: the side bar's 4 point gap → its border, the sash colour while dragged"
+    (ss.w == 4 && ((PxFrame.toCell s (ss.x + 1) 300 true).bind fun (c, r) => l.hit c r true) == some .sidebarBorder &&
+     (PxScroll.ops { s with drag := some .sidebarBorder }).any (· == .rect ss.x ss.y ss.w ss.h (s.theme.get .sashHover).fg)) s!"{repr ss}"
+
 end V3Chrome
