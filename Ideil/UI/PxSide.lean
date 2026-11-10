@@ -252,8 +252,10 @@ def inputOps (s : State) (b : PxRect) (text : String) : Array ChromeOp := Id.run
 
 /-- Round 5 V7: the input's caret (the point `PxChrome.caretOps` centres its line in). -/
 def inputCursor? (s : State) : Option (Nat × Nat) := do
-  let p ← (layout s).px
-  let rs := rows s (layout s)
+  let _ ← s.treeInline?  -- no layout work on frames without the input
+  let l := layout s
+  let p ← l.px
+  let rs := rows s l
   let k ← rs.findIdx? (·.input)
   let rr := rowRectH p (rs.map (·.header)) k
   let b := inputRect rr (inputX s.uiMetrics rs[k]! rr)
