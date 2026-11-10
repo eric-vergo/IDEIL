@@ -340,3 +340,16 @@ lean_lib GuiFeatures where
 /-- Stub-backend renderer, key-map and loop tests (no raylib). -/
 lean_exe «ideil-gui-test» where
   root := `LeanTests.Gui
+
+-- WP5-T1 begin
+/-- WP5-T1: the feature registry dump (commands, menu entries, key bindings, config keys) that
+`scripts/feature-coverage.sh` checks `docs/FEATURES.md` against. Not a default target. -/
+lean_exe «ideil-features» where
+  root := `LeanTests.FeatureDump
+-- WP5-T1 end
+
+-- WP5-T1 begin (2)
+/-- WP5-T1 gap-filling checks (`LeanTests/T1Coverage.lean`, run by `ideil-gui-test`). -/
+lean_lib T1Tests where
+  roots := #[`LeanTests.T1Coverage]
+-- WP5-T1 end (2)

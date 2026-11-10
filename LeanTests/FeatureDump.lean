@@ -1,0 +1,56 @@
+import IdeilGui.Menu
+import Ideil.UI.Config
+
+/-! WP5-T1: the feature registry as data, for `scripts/feature-coverage.sh` (`lake exe
+ideil-features`). One tab-separated line per registered feature, read straight from the tables
+that dispatch them, so the coverage matrix (`docs/FEATURES.md`) cannot drift from the code:
+
+* `command <key> <title> <flags>`: every `Command.all` entry (`Command.key`, the palette title;
+  flags `gui` = `Command.guiOnly`, `hidden` = `Command.hidden`, `-` otherwise);
+* `menu <Menu> <Title> <target> <shell>`: every entry of the macOS menu bar
+  (`IdeilGui.Menu.flatWithMenu`: the native `IDEIL` / `Window` menus and the shared tree) and the
+  terminal-only rows of `Ideil.UI.MenuTree` (`tuiOnly`); `target` is the command key or
+  `native:<selector>`, `shell` `gui`, `tui` or `both`;
+* `key <label> <command> <scope> <shell>`: every binding of `KeyMap.table` and of `KeyMap.chords`
+  (chord labels already carry the `Ctrl-K` prefix), deduplicated on label and command;
+* `config <key>`: every key `UIConfig.toLines` writes for a config with every optional field set.
+
+Not a default target (only the coverage script builds it). -/
+
+open Ideil.UI
+
+def scopeName : Scope → String
+  | .any => "any" | .editor => "editor" | .sidebar => "sidebar"
+
+def main : IO Unit := do
+  for c in Command.all do
+    let flags := if c.hidden then "hidden" else if c.guiOnly then "gui" else "-"
+    IO.println s!"command\t{c.key}\t{c.title}\t{flags}"
+  -- the macOS menu bar (separators skipped); an entry of the shared tree that the terminal's
+  -- menu also lists (not GUI-only) is `both`
+  for (m, e) in IdeilGui.Menu.flatWithMenu do
+    if e.title.isEmpty then continue
+    let target := match e.cmd with
+      | some c => c.key
+      | none => s!"native:{e.native}"
+    let inTree := (MenuTree.entries m).any fun d => d.title == e.title
+    let shell := match e.cmd with
+      | some c => if inTree && !c.guiOnly then "both" else "gui"
+      | none => "gui"
+    IO.println s!"menu\t{m}\t{e.title}\t{target}\t{shell}"
+  for (m, es) in MenuTree.menus do
+    for d in es do
+      if d.tuiOnly && !d.title.isEmpty then
+        IO.println s!"menu\t{m}\t{d.title}\t{(d.cmd.map Command.key).getD "-"}\ttui"
+  let mut seen : Array (String × String) := #[]
+  for b in KeyMap.table ++ KeyMap.chords do
+    let label := b.label
+    if seen.contains (label, b.cmd.key) then continue
+    seen := seen.push (label, b.cmd.key)
+    IO.println s!"key\t{label}\t{b.cmd.key}\t{scopeName b.scope}\t{if b.gui then "gui" else "both"}"
+  let base : UIConfig := {}
+  let full : UIConfig := { base with panelRows := some 1, sidebar := some true, infoview := some true }
+  let full : UIConfig := { full with chrome := some true, splitWidth := 1 }
+  let full : UIConfig := { full with webFrame := some (0, 0, 1, 1) }
+  for l in full.toLines do
+    IO.println s!"config\t{((l.splitOn " = ").headD l)}"

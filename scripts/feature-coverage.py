@@ -1,0 +1,498 @@
+#!/usr/bin/env python3
+"""WP5-T1: keep docs/FEATURES.md (the feature x test-layer matrix) complete and honest.
+
+Input: the registry dump of `lake exe ideil-features` (LeanTests/FeatureDump.lean: commands,
+menu entries, key bindings, UI config keys) on stdin or `--dump FILE`, plus the `IDEIL_*`
+environment variables grepped from the sources. Checks:
+
+  1. every registered command / menu entry / key binding / config key / env var has a row in its
+     section of docs/FEATURES.md, and every row of those sections names a registered feature
+     (a removed command must lose its row);
+  2. every test a row names exists:
+       unit / stub   `File: name prefix`  a string literal starting with the prefix in
+                     LeanTests/File.lean (unit: the files ideil-test / ideil-engine-test run;
+                     stub: the ones ideil-gui-test runs), or `engine: text` (unit only) found in
+                     tests/engine/run.sh;
+       pty           `NAME` = tests/scenarios/NAME.txt, or `test_x.py::[Class.]test_name`;
+       gui script    `NAME` = tests/gui/NAME.txt or .sh, or scripts/NAME.sh;
+       real QA       free text (only backticked `scripts/*.sh` / `docs/*` paths are checked);
+  3. a cell is a `; `-separated list of backticked refs, or `none`, `n.a.` / `n.a. (why)`,
+     `pending (who)`; anything else is a format error.
+
+Prints the counts (rows, covered, none, pending, per layer) and exits 1 on any error.
+`--suggest` instead prints matrix rows for every registered feature with heuristically found
+tests (the bootstrap of the matrix; review before pasting). `--missing` prints skeleton rows for
+the registered features that have no row yet.
+"""
+import os
+import re
+import sys
+from collections import OrderedDict, defaultdict
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FEATURES = os.path.join(ROOT, "docs", "FEATURES.md")
+LAYERS = ["unit", "stub", "pty", "gui script", "real QA"]
+UNIT_FILES = {"Unit", "Engine", "Kernel", "Rt", "Interp"}
+SECTIONS = OrderedDict([
+    ("Commands", "command"), ("Menu items", "menu"), ("Key bindings", "key"),
+    ("Mouse targets", "mouse"), ("Settings and environment", "setting"), ("Pending", "pending"),
+])
+
+
+def read(p):
+    with open(p, encoding="utf-8") as f:
+        return f.read()
+
+
+# ---------------------------------------------------------------- registry
+
+def load_registry(dump_text):
+    reg = {"command": OrderedDict(), "menu": OrderedDict(), "key": OrderedDict(), "config": [], "env": []}
+    for line in dump_text.splitlines():
+        f = line.split("\t")
+        if f[0] == "command":
+            reg["command"][f[1]] = {"title": f[2], "flags": f[3]}
+        elif f[0] == "menu":
+            reg["menu"][f"{f[1]} > {f[2]}"] = {"target": f[3], "shell": f[4]}
+        elif f[0] == "key":
+            reg["key"][(f[1], f[2])] = {"scope": f[3], "shell": f[4]}
+        elif f[0] == "config":
+            reg["config"].append(f[1])
+    env = set()
+    for d in ["Ideil", "IdeilGui", "c"]:
+        for dp, _, fs in os.walk(os.path.join(ROOT, d)):
+            for fn in fs:
+                if fn.endswith((".lean", ".c", ".m", ".h")):
+                    env.update(re.findall(r'"(IDEIL_[A-Z0-9_]+)"', read(os.path.join(dp, fn))))
+    for fn in ["Main.lean", "EngineMain.lean"]:
+        p = os.path.join(ROOT, fn)
+        if os.path.exists(p):
+            env.update(re.findall(r'"(IDEIL_[A-Z0-9_]+)"', read(p)))
+    reg["env"] = sorted(env)
+    return reg
+
+
+# ---------------------------------------------------------------- matrix
+
+def strip_code(s):
+    s = s.strip()
+    m = re.fullmatch(r"(`+)\s?(.*?)\s?\1", s)
+    return m.group(2) if m else s
+
+
+def split_row(line):
+    # cells split on `|` outside code spans
+    cells, cur, tick = [], "", 0
+    i = 0
+    body = line.strip()
+    if body.startswith("|"):
+        body = body[1:]
+    if body.endswith("|"):
+        body = body[:-1]
+    while i < len(body):
+        ch = body[i]
+        if ch == "`":
+            j = i
+            while j < len(body) and body[j] == "`":
+                j += 1
+            n = j - i
+            if tick == 0:
+                tick = n
+            elif tick == n:
+                tick = 0
+            cur += body[i:j]
+            i = j
+            continue
+        if ch == "|" and tick == 0:
+            cells.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+        i += 1
+    cells.append(cur.strip())
+    return cells
+
+
+def load_matrix(path):
+    rows = defaultdict(list)  # section kind -> [(lineno, id cells, layer cells)]
+    kind = None
+    for n, line in enumerate(read(path).splitlines(), 1):
+        if line.startswith("## "):
+            title = line[3:].strip()
+            kind = next((k for s, k in SECTIONS.items() if title.startswith(s)), None)
+            continue
+        if kind is None or not line.startswith("|"):
+            continue
+        cells = split_row(line)
+        if len(cells) < 6 or set(cells[0]) <= set("-: ") or cells[-5:] == LAYERS:
+            continue
+        rows[kind].append((n, cells[:-5], cells[-5:]))
+    return rows
+
+
+def split_refs(cell):
+    """`; `-separated tokens, code spans kept whole."""
+    toks, cur, tick = [], "", 0
+    i = 0
+    while i < len(cell):
+        ch = cell[i]
+        if ch == "`":
+            j = i
+            while j < len(cell) and cell[j] == "`":
+                j += 1
+            n = j - i
+            tick = n if tick == 0 else (0 if tick == n else tick)
+            cur += cell[i:j]
+            i = j
+            continue
+        if ch == ";" and tick == 0:
+            toks.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+        i += 1
+    if cur.strip():
+        toks.append(cur.strip())
+    return toks
+
+
+class Tests:
+    def __init__(self):
+        self.lean = {}
+        d = os.path.join(ROOT, "LeanTests")
+        for fn in os.listdir(d):
+            if fn.endswith(".lean"):
+                self.lean[fn[:-5]] = read(os.path.join(d, fn))
+        self.engine = read(os.path.join(ROOT, "tests", "engine", "run.sh"))
+        self.pyfiles = {}
+        pd = os.path.join(ROOT, "tests", "pty")
+        for fn in os.listdir(pd):
+            if fn.startswith("test_") and fn.endswith(".py"):
+                self.pyfiles[fn] = read(os.path.join(pd, fn))
+
+    def lean_ok(self, ref, layer):
+        m = re.fullmatch(r"([A-Za-z0-9]+): (.+)", ref)
+        if not m:
+            return f"not `File: name prefix`: {ref}"
+        f, prefix = m.group(1), m.group(2)
+        if f not in self.lean:
+            return f"no LeanTests/{f}.lean"
+        if layer == "unit" and f not in UNIT_FILES:
+            return f"LeanTests/{f}.lean is not run by ideil-test / ideil-engine-test (put it under stub)"
+        if layer == "stub" and f in UNIT_FILES:
+            return f"LeanTests/{f}.lean is run by ideil-test (put it under unit)"
+        if ('"' + prefix) not in self.lean[f]:
+            return f"no check named `{prefix}…` in LeanTests/{f}.lean"
+        return None
+
+    def check(self, layer, ref):
+        if layer in ("unit", "stub"):
+            if layer == "unit" and ref.startswith("engine: "):
+                return None if ref[8:] in self.engine else f"`{ref[8:]}` not in tests/engine/run.sh"
+            return self.lean_ok(ref, layer)
+        if layer == "pty":
+            if "::" in ref:
+                f, t = ref.split("::", 1)
+                if f not in self.pyfiles:
+                    return f"no tests/pty/{f}"
+                meth = t.split(".")[-1]
+                return None if re.search(rf"def {re.escape(meth)}\(", self.pyfiles[f]) else f"no {meth} in tests/pty/{f}"
+            return None if os.path.exists(os.path.join(ROOT, "tests", "scenarios", ref + ".txt")) \
+                else f"no tests/scenarios/{ref}.txt"
+        if layer == "gui script":
+            for p in [("tests", "gui", ref + ".txt"), ("tests", "gui", ref + ".sh"), ("scripts", ref + ".sh")]:
+                if os.path.exists(os.path.join(ROOT, *p)):
+                    return None
+            return f"no tests/gui/{ref}.txt|.sh or scripts/{ref}.sh"
+        if layer == "real QA":
+            if re.fullmatch(r"(scripts|docs|tests)/\S+", ref):
+                return None if os.path.exists(os.path.join(ROOT, ref)) else f"no {ref}"
+            return None
+        return "unknown layer"
+
+
+PLAIN = re.compile(r"none|n\.a\.( \(.*\))?|pending \(.*\)")
+
+
+def check_cells(tests, kind, n, cells, errors):
+    """-> 'covered' | 'pending' | 'none', per-layer bools."""
+    has = {}
+    pending = False
+    for layer, cell in zip(LAYERS, cells):
+        refs = 0
+        for tok in split_refs(cell):
+            if tok.startswith("`"):
+                ref = strip_code(tok)
+                err = tests.check(layer, ref)
+                if err:
+                    errors.append(f"FEATURES.md:{n}: {layer}: {err}")
+                else:
+                    refs += 1
+            elif PLAIN.fullmatch(tok):
+                pending = pending or tok.startswith("pending")
+            elif layer == "real QA":
+                pass
+            else:
+                errors.append(f"FEATURES.md:{n}: {layer}: bad cell token {tok!r} (refs go in backticks)")
+        has[layer] = refs > 0
+    covered = any(has[l] for l in LAYERS[:4])
+    return ("covered" if covered else "pending" if pending else "none"), has
+
+
+def check_matrix(reg, rows):
+    tests = Tests()
+    errors = []
+    # completeness, both ways
+    want = {
+        "command": set(reg["command"]),
+        "menu": set(reg["menu"]),
+        "key": set(reg["key"]),
+        "setting": set(f"config:{k}" for k in reg["config"]) | set(f"env:{e}" for e in reg["env"]),
+    }
+    got = defaultdict(dict)
+    for kind, rs in rows.items():
+        for n, ids, _ in rs:
+            if kind == "command":
+                key = strip_code(ids[0])
+            elif kind == "menu":
+                key = strip_code(ids[0])
+                cmd = strip_code(ids[1]) if len(ids) > 1 else ""
+                tgt = reg["menu"].get(key, {}).get("target")
+                if tgt is not None and cmd != tgt:
+                    errors.append(f"FEATURES.md:{n}: menu row {key!r} names `{cmd}`, the menu runs `{tgt}`")
+            elif kind == "key":
+                key = (strip_code(ids[0]), strip_code(ids[1]) if len(ids) > 1 else "")
+            elif kind == "setting":
+                key = f"{strip_code(ids[1]) if len(ids) > 1 else ''}:{strip_code(ids[0])}"
+            else:
+                key = (n,)
+            if key in got[kind]:
+                errors.append(f"FEATURES.md:{n}: duplicate row {key!r} (also line {got[kind][key]})")
+            got[kind][key] = n
+    for kind, keys in want.items():
+        for k in sorted(keys, key=str):
+            if k not in got[kind]:
+                errors.append(f"missing row in FEATURES.md ({kind}): {k!r}")
+        for k, n in got[kind].items():
+            if kind == "setting" and not (k.startswith("config:") or k.startswith("env:")):
+                continue  # config files and other documented settings
+            if k not in keys:
+                errors.append(f"FEATURES.md:{n}: row {k!r} names no registered {kind}")
+    # tests
+    stats = OrderedDict()
+    for kind, rs in rows.items():
+        st = {"rows": 0, "covered": 0, "none": 0, "pending": 0, **{l: 0 for l in LAYERS}}
+        for n, ids, cells in rs:
+            status, has = check_cells(tests, kind, n, cells, errors)
+            st["rows"] += 1
+            st[status] += 1
+            for l in LAYERS:
+                st[l] += has[l]
+        stats[kind] = st
+    return errors, stats
+
+
+# ---------------------------------------------------------------- suggest
+
+def harness_tokens(label):
+    """Key label -> the tests/pty harness / gui script key names it is typed as (a sequence)."""
+    special = {"Esc b": ["A-b"], "Esc f": ["A-f"], "Alt-Shift-F": ["A-F"], "Alt-D": ["A-d"]}
+    if label in special:
+        return special[label]
+    seq = []
+    for part in label.split(" "):
+        mods, key = part.split("-")[:-1], part.split("-")[-1]
+        if part.endswith("--"):
+            mods, key = part[:-2].split("-"), "Minus"
+        pre = ""
+        for m in mods:
+            pre += {"Ctrl": "C-", "Shift": "S-", "Alt": "A-"}.get(m, "")
+        key = {"Backspace": "BS", "Delete": "Del", "`": "Grave", "/": "Slash", "\\": "Backslash",
+               "=": "Equal", "0": "0"}.get(key, key)
+        if pre.startswith("C-") and len(key) == 1 and key.isalpha() and "S-" not in pre:
+            key = key.lower()
+        seq.append(pre + key)
+    return seq
+
+
+def scan_lean_checks(tests):
+    """[(file, prefix, block text)] in source order."""
+    out = []
+    pat = re.compile(r'\b(?:check|chk|ck)\w*\s+(?:r\s+)?(?:s!)?"([^"\n]*)"?')
+    for f, txt in tests.lean.items():
+        last = 0
+        for m in pat.finditer(txt):
+            name = m.group(1).split("{")[0].rstrip(" (:,`")
+            if "`" in name:
+                name = name.split("`")[0].rstrip(" (:,")
+            if len(name) < 6 or "|" in name:
+                last = m.end()
+                continue
+            out.append((f, name, txt[last:m.end()]))
+            last = m.end()
+    return out
+
+
+CMD_PATS = [re.compile(p) for p in [
+    r"Command\.(?:run\s+)?\(?\.?([a-zA-Z][a-zA-Z0-9]*)\b", r"\.command\s+\.([a-zA-Z][a-zA-Z0-9]*)\b",
+    r"\bcmd\s+[a-z0-9_']+\s+\.([a-zA-Z][a-zA-Z0-9]*)\b", r"\(\.([a-zA-Z][a-zA-Z0-9]*)\s*:\s*Command\)",
+    r"\bmenuId\s+\.([a-zA-Z][a-zA-Z0-9]*)\b", r"\bidOf\s+\.([a-zA-Z][a-zA-Z0-9]*)\b"]]
+
+
+def cmd_refs_in(block, keys):
+    found = set()
+    # only the last 40 lines before the check (arrange, act, assert)
+    for line in block.splitlines()[-40:]:
+        for p in CMD_PATS:
+            for k in p.findall(line):
+                if k in keys and k not in ("run", "all", "title", "key", "ofKey"):
+                    found.add(k)
+    return found
+
+
+def suggest(reg):
+    tests = Tests()
+    checks = scan_lean_checks(tests)
+    keys = set(reg["command"])
+    by_cmd = defaultdict(lambda: {"unit": [], "stub": []})
+    for f, name, block in checks:
+        layer = "unit" if f in UNIT_FILES else "stub"
+        hits = cmd_refs_in(block, keys)
+        for k, info in reg["command"].items():
+            if info["title"] in name and len(info["title"]) > 5:
+                hits.add(k)
+        for k in hits:
+            lst = by_cmd[k][layer]
+            ref = f"{f}: {name}"
+            if ref not in lst:
+                lst.append(ref)
+    # scenarios / gui scripts
+    scen = {}
+    sd = os.path.join(ROOT, "tests", "scenarios")
+    for fn in sorted(os.listdir(sd)):
+        if fn.endswith(".txt"):
+            scen[fn[:-4]] = read(os.path.join(sd, fn))
+    guis = {}
+    gd = os.path.join(ROOT, "tests", "gui")
+    for fn in sorted(os.listdir(gd)):
+        if fn.endswith(".txt"):
+            guis[fn[:-4]] = read(os.path.join(gd, fn))
+
+    def typed(text, seq):
+        steps = []
+        for line in text.splitlines():
+            if line.startswith("key "):
+                steps += line[4:].split()
+            elif line.startswith("type "):
+                steps += [t for t in re.findall(r"<([^<>]+)>|(.)", line[5:]) for t in [t[0] or t[1]]]
+        for i in range(len(steps) - len(seq) + 1):
+            if steps[i:i + len(seq)] == seq:
+                return True
+        return False
+
+    key_pty, key_gui = defaultdict(list), defaultdict(list)
+    for (label, cmd) in reg["key"]:
+        seq = harness_tokens(label)
+        for n, t in scen.items():
+            if typed(t, seq):
+                key_pty[(label, cmd)].append(n)
+        for n, t in guis.items():
+            if not n.endswith("_mouse") and typed(t, seq):
+                key_gui[(label, cmd)].append(n)
+    menu_gui = defaultdict(list)
+    for n, t in guis.items():
+        for line in t.splitlines():
+            m = re.match(r"menu (\S+) (.+)$", line.strip())
+            if m:
+                k = f"{m.group(1)} > {m.group(2).strip()}"
+                if n not in menu_gui[k]:
+                    menu_gui[k].append(n)
+    cmd_pty, cmd_gui = defaultdict(list), defaultdict(list)
+    for (label, cmd), ns in key_pty.items():
+        for n in ns:
+            if n not in cmd_pty[cmd]:
+                cmd_pty[cmd].append(n)
+    for (label, cmd), ns in key_gui.items():
+        for n in ns:
+            if n not in cmd_gui[cmd]:
+                cmd_gui[cmd].append(n)
+    for k, ns in menu_gui.items():
+        tgt = reg["menu"].get(k, {}).get("target")
+        if tgt:
+            for n in ns:
+                if n not in cmd_gui[tgt]:
+                    cmd_gui[tgt].append(n)
+    for cmd, info in reg["command"].items():
+        t = info["title"]
+        for n, txt in scen.items():
+            if re.search(r"^type .*" + re.escape(t[:max(8, len(t) // 2)].lower()), txt, re.M | re.I):
+                if n not in cmd_pty[cmd]:
+                    cmd_pty[cmd].append(n)
+
+    def cell(refs, k=3):
+        return "; ".join(f"`{r}`" for r in refs[:k]) if refs else "none"
+
+    print("## Commands\n")
+    print("| Command | Title | " + " | ".join(LAYERS) + " |")
+    print("|---|---|---|---|---|---|---|")
+    for k, info in reg["command"].items():
+        print(f"| `{k}` | {info['title']} | {cell(by_cmd[k]['unit'], 2)} | {cell(by_cmd[k]['stub'])} | "
+              f"{cell(cmd_pty[k])} | {cell(cmd_gui[k])} | none |")
+    print("\n## Menu items\n")
+    print("| Menu item | Command | " + " | ".join(LAYERS) + " |")
+    print("|---|---|---|---|---|---|---|")
+    for k, info in reg["menu"].items():
+        print(f"| {k} | `{info['target']}` | none | none | none | {cell(menu_gui[k])} | none |")
+    print("\n## Key bindings\n")
+    print("| Key | Command | " + " | ".join(LAYERS) + " |")
+    print("|---|---|---|---|---|---|---|")
+    for (label, cmd), info in reg["key"].items():
+        lab = f"`` {label} ``" if "`" in label else f"`{label}`"
+        print(f"| {lab} | `{cmd}` | none | none | {cell(key_pty[(label, cmd)])} | "
+              f"{cell(key_gui[(label, cmd)])} | none |")
+
+
+def missing(reg, rows):
+    errors, _ = check_matrix(reg, rows)
+    for e in errors:
+        if e.startswith("missing row"):
+            print(e)
+
+
+def main():
+    args = sys.argv[1:]
+    dump = None
+    if "--dump" in args:
+        dump = read(args[args.index("--dump") + 1])
+    else:
+        dump = sys.stdin.read()
+    reg = load_registry(dump)
+    if "--suggest" in args:
+        suggest(reg)
+        return 0
+    rows = load_matrix(FEATURES)
+    if "--missing" in args:
+        missing(reg, rows)
+        return 0
+    errors, stats = check_matrix(reg, rows)
+    tot = defaultdict(int)
+    for kind, st in stats.items():
+        print(f"{kind:8} rows {st['rows']:4}  covered {st['covered']:4}  none {st['none']:4}  pending {st['pending']:3}  "
+              + "  ".join(f"{l} {st[l]}" for l in LAYERS))
+        for k, v in st.items():
+            tot[k] += v
+    print(f"{'total':8} rows {tot['rows']:4}  covered {tot['covered']:4}  none {tot['none']:4}  pending {tot['pending']:3}  "
+          + "  ".join(f"{l} {tot[l]}" for l in LAYERS))
+    print(f"registry: {len(reg['command'])} commands, {len(reg['menu'])} menu entries, {len(reg['key'])} key bindings, "
+          f"{len(reg['config'])} config keys, {len(reg['env'])} env vars")
+    for e in errors:
+        print("ERROR " + e)
+    if errors:
+        print(f"feature-coverage: FAIL ({len(errors)} errors)")
+        return 1
+    print("feature-coverage: PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
