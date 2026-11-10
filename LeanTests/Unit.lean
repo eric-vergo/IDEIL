@@ -2237,7 +2237,9 @@ def run : IO (Nat × Nat) := do
   check "saveTheme job" (c6 == #[.io (.saveTheme .light)])
   let (s7, _) := update s6 (.app (.themeSaved true))
   check "themeSaved" (s7.themeCustom? == some .light && s7.message.startsWith "Theme saved")
-  check "themeCustom without file" ((Command.run .themeCustom s0).1.message.startsWith "No theme.conf")
+  -- F-12 (QA8-110): the command reads the file again; its answer without a file says so
+  check "themeCustom without file" ((Command.run .themeCustom s0).2 == #[.io .readThemeFile] &&
+    (update s0 (.app (.themeRead none "/x/theme.conf"))).1.message.startsWith "No theme.conf")
   check "theme commands in palette" ([Command.colorTheme, .saveTheme, .resetThemeDark, .themeLight].all
     fun c => Command.all.contains c && !c.guiOnly)
   r.get

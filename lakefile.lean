@@ -213,6 +213,11 @@ target ideil_gui_webfind_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_webfind.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webfind.m"
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc"] "cc"
+/-- Round 5 F-12: the web views' data store, the failed-load page, the main window to the front. -/
+target ideil_gui_webview4_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_webview4.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webview4.m"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc"] "cc"
 /-- Round 5 B9: a script in a tab's page (the blueprint freshness banner, the reload keeping the scroll). -/
 target ideil_gui_webeval_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_webeval.o"
@@ -349,6 +354,10 @@ lean_lib B7Tests where
 lean_lib B9Tests where
   roots := #[`LeanTests.B9Fresh]
 
+/-- Round 5 F-12 checks (`LeanTests/F12Round5.lean`, run by `ideil-gui-test`). -/
+lean_lib F12Tests where
+  roots := #[`LeanTests.F12Round5]
+
 /-- Round 4 M1 checks (`LeanTests/M1Dialogs.lean`, run by `ideil-gui-test`). -/
 lean_lib M1Tests where
   roots := #[`LeanTests.M1Dialogs]
@@ -396,6 +405,7 @@ lean_exe «ideil-gui» where
     ideil_gui_webview_o, ideil_gui_webview2_o, ideil_gui_webview3_o,  -- round 5 B8
     ideil_gui_webfind_o,  -- round 5 B7
     ideil_gui_webeval_o,  -- round 5 B9
+    ideil_gui_webview4_o,  -- round 5 F-12
     ideil_gui_ui_o, ideil_gui_px_o, ideil_gui_icons_o,  -- round 5 V1
     ideil_gui_tiles_o,  -- round 5 V3
     ideil_gui_shape_o, ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o, ideil_gui_titlebar_o]  -- round 5 V4

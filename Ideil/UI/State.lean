@@ -172,6 +172,11 @@ inductive AppJob where
   answer; nothing in the terminal). -/
   | webTabEval (id : Nat) (tag : String) (js : String)
   -- B9 end
+  -- F12 begin
+  /-- Round 5 F-12 (QA8-110): read the theme file again (`ThemeFile.path`; answer:
+  `AppMsg.themeRead`), so View ▸ Custom Theme applies an edit made outside IDEIL. -/
+  | readThemeFile
+  -- F12 end
 deriving Repr, BEq, Inhabited
 
 /-- Round 4 B1: what `Cmd.blueprint` asks the engine bridge to do. -/
@@ -1132,11 +1137,18 @@ def layout (s : State) : Layout :=
   let k := if s.drawingOther then (s.otherCur?.map (·.kind)).getD s.cur.kind else s.cur.kind
   let p := if k == .themeEditor || k == .welcome || k.isDiff || k.isMarkdown || k.isWeb then { s.prefs with infoview := false } else s.prefs  -- round 5 B7: a web tab too
   let p := if s.pxGeom.isSome then { p with tabsAlways := true } else p  -- round 5 V3: VS Code's strip, always shown
-  Layout.compute p s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
+  let go (p : LayoutPrefs) := Layout.compute p s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
     s.buf.lineCount  -- F1b (QA5-14): the gutter follows the line count
     (s.other?.map fun _ => (s.prefs.splitWidth, s.activeGroup == 1))  -- round 4 C4
     ((s.otherCur?.map (·.buf.lineCount)).getD 0)
-    |>.pxSidebar s.pxGeom  -- round 5 V3: 22 point tree rows
+  let l := go p
+  -- F-12 (QA8-103): the infoview yields to a split that would not fit beside it (the user's
+  -- groups stay; the preference is kept, so the infoview shows again once both fit)
+  let l := if s.other?.isSome && p.infoview && l.splitBorder.isEmpty then
+      let l' := go { p with infoview := false }
+      if l'.splitBorder.isEmpty then l else l'
+    else l
+  l.pxSidebar s.pxGeom  -- round 5 V3: 22 point tree rows
     |>.withPx s.pxGeom  -- round 5 V1
 
 /-- F-3 (QA7-307): the message of a panel that cannot show: `Layout.panelHeight` needs 12 rows
@@ -1272,7 +1284,9 @@ def applyInfoUpdate (s : State) (u : EngineUpdate) : State :=
     | none => s
     | some w =>
       let s' := { s with prefs := { s.prefs with infoWidth := w } }
-      if !s'.isSplit || (layout s').splitBorder.isEmpty || !(layout (s'.setShowGoals true)).splitBorder.isEmpty then
+      -- F-12 (QA8-103): nor when it would not show (it yields to the split): it fires later
+      let l' := layout (s'.setShowGoals true)
+      if (!s'.isSplit || (layout s').splitBorder.isEmpty || !l'.splitBorder.isEmpty) && l'.infoview.w > 0 then
         { (s'.setShowGoals true) with infoAuto := true }.modifyDoc fun d => { d with info := { d.info with autoShown := true } }
       else s
 -- P5 end
@@ -1304,6 +1318,8 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
         ["check: declined", "check: rejected", "check: invalid"].any (fun (p : String) => l.startsWith p) then some l else none
     | none => none
   let s := match verdict with | some l => { s with message := l } | none => s
+  -- F-12 (stale message): "Restarting engine" goes once the engine reports itself idle and fine (`✓`)
+  let s := if s.message == "Restarting engine" && u.engineLabel.any (·.contains '✓') then { s with message := "" } else s
   -- doc-level fields only for the document they were computed for: a late answer for a tab
   -- that is no longer active is dropped (WP2-C)
   let forActive := match u.path with | some p => p == s.doc.path | none => true
@@ -1488,6 +1504,20 @@ def problems (s : State) : Array Problem := Id.run do
   return out
 
 -- P4 end
+
+-- F12 begin
+/-- Round 5 F-12 (QA8-102): what the sidebar's OUTLINE says when the tab has no symbols: nothing
+on a tab that is not text (web page, Welcome, theme editor, diff, image: no outline to have);
+`(symbols unavailable)` only before a text tab's first outline (no engine request); otherwise
+`(no symbols)` / `(no symbols yet)`. -/
+def outlineEmptyText (s : State) : Option String :=
+  if !(s.cur.kind matches .text) then none else
+  let noEngine := s.readOnly || s.engineLabel.startsWith "engine: off"
+  let computed := s.cur.symbolsGot.isSome || s.cur.symbolsSynAt.isSome
+  some (if noEngine && !computed then "   (symbols unavailable)"
+    else if !s.cur.lang.hasEngine || noEngine then "   (no symbols)"  -- round 4 C1: computed, none found
+    else "   (no symbols yet)")
+-- F12 end
 
 end State
 

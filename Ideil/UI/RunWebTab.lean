@@ -181,7 +181,8 @@ def focusWebTab (s : State) (id : Nat) : State × Array Cmd :=
 def webAction (s : State) (w : WebTab) : RunWebTab.Action → State × Array Cmd
   | .back => (s, #[.io (.webTabGo w.id "back")])
   | .forward => (s, #[.io (.webTabGo w.id "forward")])
-  | .reload => (s, #[.io (.webTabGo w.id "reload")])
+  -- F-12 (QA8-107): after a failed load the view holds the error page: load the URL again
+  | .reload => if w.failed then (s.loadWebTab w.id w.url, #[]) else (s, #[.io (.webTabGo w.id "reload")])
   | .browser => ({ s with message := s!"Opening {w.url} in the browser" }, #[.openUrl w.url])
   | .detach => s.detachWebTab w.id
   | .lean => (s, #[])
@@ -189,9 +190,25 @@ def webAction (s : State) (w : WebTab) : RunWebTab.Action → State × Array Cmd
 /-- `AppMsg.webEvent kind id arg` of a web tab (`id > 0`), except `jump` (`RunWebJump`). -/
 def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × Array Cmd :=
   match kind, s.webTab? id with
-  | "done", some w => (s.setWebTab { w with url := arg }, #[])
-  | "title", some w => if arg.trimAscii.isEmpty then (s, #[]) else (s.setWebTab { w with title := arg }, #[])
-  | "fail", _ => ({ s with message := s!"Web view: could not load {arg}" }, #[])
+  -- F-12 (QA8-107): the error page after a failed load (`about:blank`) keeps the URL and the title
+  | "done", some w =>
+    if w.failed && arg == "about:blank" then (s, #[]) else
+    -- WebKit answers a URL it refuses (a restricted port such as 9) with an empty page, no failure
+    if arg == "about:blank" && w.url != "about:blank" && !w.url.isEmpty then
+      ({ s.setWebTab { w with failed := true } with
+          message := s!"Cannot load {w.url}: WebKit refused it or got no page (⟳ tries again)" }, #[]) else
+    -- the loaded page answers the message that announced it (stale message rough edge)
+    let s := if s.message.startsWith "Opening http" || s.message.startsWith "Opening file:" ||
+        (w.failed && s.message.startsWith "Cannot load ") then { s with message := "" } else s
+    (s.setWebTab { w with url := arg, failed := false }, #[])
+  | "title", some w => if arg.trimAscii.isEmpty || w.failed then (s, #[]) else (s.setWebTab { w with title := arg }, #[])
+  | "fail", some w =>
+    let (u, why) := match arg.splitOn "\t" with
+      | u :: r => (if u.isEmpty then w.url else u, "\t".intercalate r)
+      | [] => (w.url, "")
+    let why := if why.isEmpty then "" else s!": {why}"
+    ({ s.setWebTab { w with url := u, failed := true } with message := s!"Cannot load {u}{why} (⟳ tries again)" }, #[])
+  | "fail", none => ({ s with message := s!"Web view: could not load {arg}" }, #[])
   | "focus", _ => s.focusWebTab id
   | "dock", _ => s.dockWebTab id
   | "closed", some w =>  -- its window closed: the tab is gone

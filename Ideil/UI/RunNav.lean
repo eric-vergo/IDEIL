@@ -117,7 +117,8 @@ def engineOutline (d : EditorDoc) (id : Nat) (ss : Array UISymbol) : Array UISym
   let current := match d.symbolsAsk with
     | some (i, g, _) => i != id || g == d.editGen
     | none => true
-  Outline.mergeLean ss syn (byLine := current)
+  -- F-12 (QA8-101): an answer for an older text keeps only rows the current text still has
+  if current then Outline.mergeLean ss syn else Outline.reanchorLean ss syn d.buf.lines
 -- WP5-O1b end
 
 /-- The open quick pick shows symbols that were not asked for yet: ask. -/

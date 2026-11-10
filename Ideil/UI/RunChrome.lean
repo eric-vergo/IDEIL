@@ -39,7 +39,16 @@ def synThrottleMs : Nat := 250
 engine request below still goes out; a non-empty answer replaces it (`RunNav`). -/
 def synKick (s : State) (g : Nat) : State :=
   let d := s.cur
-  if d.lang != .lean || !(d.symbols.isEmpty || d.symbolsSyn) then s else
+  if d.lang != .lean then s else
+  -- F-12 (QA8-101): engine rows for an older text follow the current one at once (deleted or
+  -- undone declarations go, moved ones re-anchor), until the next answer replaces them
+  if !(d.symbols.isEmpty || d.symbolsSyn) then
+    if d.symbolsGot.isNone || d.symbolsGot == some g || (d.symbolsSynAt.map (·.1)) == some g then s else
+    if d.buf.lines.size > synBigLines && (d.symbolsSynAt.any fun (_, t) => s.nowMs < t + synThrottleMs) then s else
+    s.modifyDoc fun d =>
+      { d with symbols := Outline.reanchorLean d.symbols (Outline.symbols .lean d.buf.lines) d.buf.lines,
+               symbolsSynAt := some (g, s.nowMs) }
+  else
   let due := match d.symbolsSynAt with
     | some (sg, t) => sg != g && (d.buf.lines.size ≤ synBigLines || s.nowMs ≥ t + synThrottleMs)
     | none => true

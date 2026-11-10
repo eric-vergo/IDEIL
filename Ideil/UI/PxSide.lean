@@ -167,7 +167,8 @@ def rows (s : State) (l : Layout) : Array Row := Id.run do
       let ss := s.cur.symbols
       let body := orc.h - 1
       if ss.isEmpty then
-        out := out.push { depth := 0, label := "No symbols found in this document.", fg := th.dim.fg }
+        -- F-12 (QA8-102): nothing on a tab that is not text (`State.outlineEmptyText`)
+        out := out.push { depth := 0, label := if s.outlineEmptyText.isNone then "" else "No symbols found in this document.", fg := th.dim.fg }
         for _ in [1:body] do out := out.push { depth := 0, label := "", fg }
       else
         let cur := Chrome.currentSymbol? s

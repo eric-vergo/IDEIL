@@ -390,6 +390,41 @@ if [ -n "${IDEIL_MATHLIB_DIR:-}" ] && [ -f "$IDEIL_MATHLIB_DIR/Check/Basic.lean"
 else
   echo "SKIP mathlib --def (IDEIL_MATHLIB_DIR not set)"
 fi
+# F-12 (QA8-112): a file of a path package (tests/fixtures/nestedpkg/Sub, its own lakefile, required by the root
+# like Noperthedron's `Noperthedron/`) uses the ROOT workspace: Lake runs in the root, never with the nested cwd
+# (which would resolve the package's own manifest and download into Sub/.lake/packages). `Other/` is a nested project
+# the root does not require whose manifest names a package never downloaded: no Lake runs at all (the "dependencies
+# not downloaded" warning instead of a fetch; external: its server's `lake` runs from `/`, outside any workspace). Every `lake` is a logging wrapper: ELAN_HOME's toolchain bin (embedded,
+# supervised: `Project.binDir`) and LAKE (the external server's `lake setup-file`).
+np="$(cd "$(mktemp -d /tmp/ideil-f12-nested.XXXXXX)" && pwd -P)"; cp -R "$root/tests/fixtures/nestedpkg/." "$np/proj"
+(cd "$np/proj" && lake build >"$out/nestedpkg-build.log" 2>&1)
+realbin="$(lean --print-prefix)/bin"; tcb="$np/elan/toolchains/leanprover--lean4---v4.35.0/bin"; mkdir -p "$tcb"
+ln -s "$realbin/lean" "$tcb/lean"
+printf '#!/bin/sh\necho "$PWD|$*" >>"%s/lake.log"\nexec "%s/lake" "$@"\n' "$np" "$realbin" >"$tcb/lake"; chmod +x "$tcb/lake"
+for e in embedded supervised external; do
+  : >"$np/lake.log"
+  ELAN_HOME="$np/elan" LAKE="$tcb/lake" "$bin" --engine "$e" --timeout 60000 --diags "$np/proj/Sub/Sub/B.lean" \
+    >"$out/nestedpkg-B.diags.$e" 2>"$out/nestedpkg-B.diags.$e.err"
+  if [ ! -s "$out/nestedpkg-B.diags.$e" ] && grep -q "^$np/proj|" "$np/lake.log" && ! grep -q "^$np/proj/Sub|" "$np/lake.log" \
+      && [ ! -e "$np/proj/Sub/.lake/packages" ]; then
+    pass=$((pass+1))
+  else
+    fail=$((fail+1)); echo "FAIL nestedpkg Sub/B.lean [$e]: want no diagnostics and Lake only in the root"
+    sed 's/^/    /' "$out/nestedpkg-B.diags.$e" "$out/nestedpkg-B.diags.$e.err" "$np/lake.log"
+  fi
+  : >"$np/lake.log"
+  ELAN_HOME="$np/elan" LAKE="$tcb/lake" "$bin" --engine "$e" --timeout 60000 --diags "$np/proj/Other/Other.lean" \
+    >"$out/nestedpkg-Other.diags.$e" 2>"$out/nestedpkg-Other.diags.$e.err"
+  # (the external server still runs `lake setup-file` from `/`, where no lakefile is: Lake exits 2, nothing fetched)
+  if ! grep -qv "^/|" "$np/lake.log" && grep -q "dependencies not downloaded in Other (ghost)" "$out/nestedpkg-Other.diags.$e.err" \
+      && [ ! -e "$np/proj/Other/.lake/packages" ]; then
+    pass=$((pass+1))
+  else
+    fail=$((fail+1)); echo "FAIL nestedpkg Other/Other.lean [$e]: want no Lake run and the not-downloaded warning"
+    sed 's/^/    /' "$out/nestedpkg-Other.diags.$e.err" "$np/lake.log"
+  fi
+done
+rm -rf "$np"
 # WP5-O1: a project on another toolchain (tests/fixtures/oldtc, pinned to 4.34.1: the editor uses
 # the external engine there) copied to a path with a space and an apostrophe: symbols, diagnostics
 # and an import of the package through that toolchain's `lean --server` / `lake setup-file`

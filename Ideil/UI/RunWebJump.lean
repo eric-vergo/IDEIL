@@ -101,7 +101,11 @@ def bpRoot (s : State) : System.FilePath :=
 /-- `AppMsg.declFound`. -/
 def declFoundMsg (s : State) (name : String) (loc? : Option (System.FilePath × Nat)) : State × Array Cmd :=
   match loc? with
-  | some (p, ln) => s.gotoLocation { path := p, selection := (⟨ln, 0⟩, ⟨ln, 0⟩) }
+  | some (p, ln) =>
+    -- F-12 (stale message): the jump's "Looking for … / Opening …:…" is answered by the file
+    let s := if s.message.startsWith "Looking for " || (s.message.startsWith "Opening " && s.message.endsWith "…")
+      then { s with message := "" } else s
+    s.gotoLocation { path := p, selection := (⟨ln, 0⟩, ⟨ln, 0⟩) }
   | none => ({ s with message := s!"{name} was not found in the project's .lean files (Mathlib? use Go to Definition from a use)" }, #[])
 
 /-- With two groups and a web tab focused, the other group gets the focus (a jump opens there). -/
@@ -199,6 +203,9 @@ def declAtCursor (s : State) : String :=
 
 /-- Blueprint: Reveal in Blueprint. -/
 def reveal (s : State) : State × Array Cmd :=
+  -- F-12 (QA8-111): only a Lean file's text has declarations (the Welcome tab's word is none)
+  if !(s.cur.kind matches .text) || s.cur.lang != .lean then
+    ({ s with message := "Reveal in Blueprint needs a Lean declaration: put the cursor on one in a Lean file" }, #[]) else
   let name := s.declAtCursor
   if name.isEmpty then ({ s with message := "No declaration at the cursor" }, #[]) else
   if !s.blueprint.outExists then ({ s with message := "No built blueprint yet (Blueprint: Build)" }, #[]) else
@@ -266,10 +273,14 @@ def webTabEvent (s : State) (kind : String) (id : Nat) (arg : String) : State ×
     match kind with
     | "viewerOpened" => ({ s with message := s!"Blueprint viewer open: {arg}" }, next)
     | "viewerEnded" => (s, #[])
+    | "viewerOff" => ({ s with message := RunWeb.viewerOffMsg }, #[.openUrl arg])  -- F-12 (QA8-105)
     | "viewer-jump" => let (s, c) := s.webJump arg; (s, c ++ next)
     | "viewer-closed" => ({ s with message := "Blueprint viewer closed" }, next)
     | _ => (s, next)
-  else if kind == "jump" then s.webJump arg
+  else if kind == "jump" then
+    -- F-12 (QA8-104): a jump from a detached page's window brings the main window to the front
+    let (s', c) := s.webJump arg
+    if (s.webTab? id).any (·.detached) then (s', c.push (.io (.webTabGo id "main"))) else (s', c)
   else s.webTabMsg kind id arg
 
 end State

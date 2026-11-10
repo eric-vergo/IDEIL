@@ -92,6 +92,7 @@ def openContextMenu (s : State) (col row : Nat) : State :=
         (path := s.docs[i]?.bind fun d => if d.kind == .text && !d.untitled && !d.doc.path.toString.isEmpty then some (s.absPath d.doc.path) else none)
       -- WP3-U7: a diff tab's menu is Close only
       let items := if (s.docs[i]?.map fun d => d.kind.isDiff).getD false then items.extract 0 1 else items
+      let items := if (s.docs[i]?.map (·.kind.isWeb)).getD false then ContextMenu.forWebTab i (i == s.active) s.isGui else items  -- F-12 (QA8-108)
       s.showMenu items col row .tabBar
     | none => s
   | some .panel =>

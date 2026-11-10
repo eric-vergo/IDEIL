@@ -175,6 +175,16 @@ def forTab (i : Nat) (active : Bool) (isGui : Bool := false) (writable : Bool :=
   #[{ title := "Diff with HEAD", action := .tabThen i .gitDiffHead },
     { title := "Compare With…", action := .tabThen i .compareWith }]
 
+/-- F-12 (QA8-108): a web tab's menu: the tab rows and Move Web Page to New Window, none of the
+file rows (Save, Revert, Diff with HEAD, Compare With…: a page has no file; Open in Browser is
+on its toolbar). -/
+def forWebTab (i : Nat) (active : Bool) (isGui : Bool := false) : Array MenuItem :=
+  #[{ title := "Close", keys := if active then keyOf isGui .closeTab else "", action := .closeTab i },
+    { title := "Close Others", action := .closeOthers i },
+    { title := "Open to the Side", action := .openToSide i },
+    { title := "Move to Other Group", action := .moveTabToOther i },
+    { title := "Move to New Window", action := .tabThen i .webDetach }]
+
 /-- A panel row `i` (`none`: the header, the Build tab or below the last row). -/
 def forPanel (i : Option Nat) : Array MenuItem :=
   (match i with | some i => #[{ title := "Jump", keys := "Enter", action := .panelJump i }] | none => #[]) ++

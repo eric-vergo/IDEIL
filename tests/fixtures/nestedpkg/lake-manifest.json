@@ -1,0 +1,13 @@
+{"version": "1.3.0",
+ "packagesDir": ".lake/packages",
+ "packages":
+ [{"type": "path",
+   "scope": "",
+   "name": "Sub",
+   "manifestFile": "lake-manifest.json",
+   "inherited": false,
+   "dir": "./Sub",
+   "configFile": "lakefile.toml"}],
+ "name": "nestroot",
+ "lakeDir": ".lake",
+ "fixedToolchain": false}

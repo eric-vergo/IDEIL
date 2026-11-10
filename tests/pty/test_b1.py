@@ -106,7 +106,7 @@ class B1BlueprintTest(unittest.TestCase):
         self.assertIn("fake blueprint", body)
         # 4. Open: the viewer (off here: no window server) → the browser
         self.palette(a, "Blueprint: Open")
-        a.wait_for(r"No window server for the viewer; opening in the browser")
+        a.wait_for(r"Viewer disabled \(IDEIL_VIEWER=off\); opening in the browser")
         # 5. Stop Server: the item loses its port, the server stops answering
         self.palette(a, "Blueprint: Stop Server")
         a.wait_for_not(r"\| blueprint :%s" % port, timeout=15)
@@ -130,7 +130,7 @@ class B1BlueprintTest(unittest.TestCase):
         # (off here) falls back to the browser
         self.palette(a, "Blueprint: Open")
         a.wait_for(r"vbp build")
-        a.wait_for(r"No window server for the viewer; opening in the browser", timeout=20)
+        a.wait_for(r"Viewer disabled \(IDEIL_VIEWER=off\); opening in the browser", timeout=20)
         self.assertTrue(os.path.exists(os.path.join(self.proj, "_out", "site", "html-multi", "index.html")))
         opened = os.path.join(self.tmp, "opened.txt")
         a.wait_until(lambda x: os.path.exists(opened) and "http://127.0.0.1:" in open(opened).read(), "opened.txt")

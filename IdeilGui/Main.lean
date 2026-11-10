@@ -71,7 +71,8 @@ def main (args : List String) : IO UInt32 := do
   let some checker := Ideil.Kernel.Verify.Checker.parse? checkerName
     | IO.eprintln s!"unknown checker '{checkerName}'"; return 2
   let debounceMs := ((← IO.getEnv "IDEIL_DEBOUNCE_MS").bind String.toNat?).getD 200
-  let hooks ← if name == "off" then pure {} else
+  -- F-12 (QA8-106): `off` keeps the bridge's build and blueprint parts (`offHooks`)
+  let hooks ← if name == "off" then pure (EngineBridge.offHooks (← EngineBridge.new { debounceMs, kernel, checker } path)) else
     match EngineKind.parse? name with
     | some kind => pure (EngineBridge.hooks (← EngineBridge.new { kind, debounceMs, kernel, checker } path))
     | none => IO.eprintln s!"unknown engine '{name}'\n{usage}"; return 2

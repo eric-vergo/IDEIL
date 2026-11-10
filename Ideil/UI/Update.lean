@@ -410,6 +410,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.revealFound n l) => s.revealFoundMsg n l  -- round 5 B8: Reveal in Blueprint  -- round 4 B3: the web window; B2: `jump` → the Lean declaration
   | .app (.readyPageFound p) => s.readyPageFoundMsg p  -- round 5 B7: Blueprint: Ready to Prove
   | .app (.blueprintChecked why v) => s.bpCheckedMsg why v  -- round 5 B9: the site against its sources
+  | .app (.themeRead sp? p) => s.themeReadMsg sp? p  -- round 5 F-12 (QA8-110): Custom Theme re-reads the file
   | .app (.sorriesScanned root hits) => s.sorriesMsg root hits  -- round 4 B5: the sorry scan's answer
   | .app (.declFound n l) => s.declFoundMsg n l  -- round 4 B2 / round 5 B8: a jump's declaration
   | .app m =>

@@ -42,8 +42,10 @@ def editorWidth (s : State) : Nat :=
 
 /-- `some message` when the window has no room for two groups. -/
 def splitRefused? (s : State) : Option String :=
-  if s.editorWidth ≥ Layout.splitMinCols then none
-  else some s!"Split needs at least {Layout.splitMinCols} editor columns (now {s.editorWidth})"
+  -- F-12 (QA8-103): the infoview yields to a split (`layout`), so only the sidebar counts
+  let w := editorWidth (s.setShowGoals false)
+  if w ≥ Layout.splitMinCols then none
+  else some s!"Split needs at least {Layout.splitMinCols} editor columns (now {w})"
 
 /-- A blank untitled tab named like File > New File's (`untitled-N.lean`, over both groups). -/
 def blankTab (s : State) : EditorDoc := Id.run do

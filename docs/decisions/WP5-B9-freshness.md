@@ -83,6 +83,16 @@ mtime **and** a site adopted in between (adoption trusts mtimes); non-Lean asset
 (images, `.bib` files read at run time; Noperthedron's and Rokicki's are Lean modules). Touching a file without
 changing it is not a change (it is re-read once: same hash).
 
+F-12 (QA8-206, known limit): **a same-size edit whose mtime is restored** is not seen, even with no adoption in
+between: the prefilter skips a file whose size and mtime (s, ns) both match the record, so its hash is never
+recomputed. Tools that preserve times produce exactly this: `cp -p`, `rsync -t` / `-a`, `touch -r <old> <file>`,
+`git stash` / checkout of a file whose recorded time happens to match, an editor that restores the time. Checked
+by QA-2 on Rokicki (one letter's case changed, `touch -r` back: `ideil --blueprint-status` said `fresh`). The
+remedy is **Blueprint: Rebuild (force)** (palette, Blueprint menu, the status item's menu), which builds without
+consulting the fingerprint and records fresh hashes. Not changed in code: comparing the inode change time
+(`ctime`, which no user tool can restore) would close the hole, but `Ideil.Rt.IO.stat` exposes no ctime today
+and adding it to the C stat shim for this case alone is not worth the risk this round; noted for a later round.
+
 ## Behaviour
 
 - (a) **Up to date**: Blueprint: Open serves and shows the existing site at once and asks for a check; the

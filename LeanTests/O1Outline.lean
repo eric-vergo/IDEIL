@@ -207,10 +207,11 @@ def run (check : Check) : IO Unit := do
   check "O1b state: a different engine answer: its rows plus the declarations only the scanner found"
     (s3b.cur.symbols == otherM && !s3b.cur.symbolsSyn && has s3b "ƒ fromEngine" && has s3b "ƒ one_eq")
     s!"{shape s3b.cur.symbols}"
-  -- an edit after the engine answered: the engine's (stale) outline stays until the next answer
-  let (s4, _) := update (s3b.modifyDoc fun d => { d with editGen := d.editGen + 1 }) (.tick 4)
+  -- an edit after the engine answered: the engine's outline stays until the next answer (F-12,
+  -- QA8-101: as far as the current text still has its rows; `fromEngine` above would go)
+  let (s4, _) := update (s3.modifyDoc fun d => { d with editGen := d.editGen + 1 }) (.tick 4)
   check "O1 state: after an edit the engine's outline stays (no syntactic flicker)"
-    (s4.cur.symbols == otherM && !s4.cur.symbolsSyn) ""
+    (s4.cur.symbols == eng && !s4.cur.symbolsSyn) s!"{shape s4.cur.symbols}"
   -- WP5-O1b: an answer without a declaration the scanner lists (a `lemma`, one inside `mutual`)
   -- keeps that row at the depth of the engine's namespace: the screen does not change
   let noLemma := eng.filter (·.name != "one_eq")

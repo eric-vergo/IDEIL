@@ -4,6 +4,7 @@ import Ideil.UI.Git
 import Ideil.UI.PickKind
 import Ideil.UI.SessionText
 import Ideil.UI.BlueprintFresh  -- round 5 B9
+import Ideil.UI.ThemeSpec  -- round 5 F-12
 
 /-!
 # Async shell answers
@@ -128,6 +129,11 @@ inductive AppMsg where
   /-- Round 5 B9: `AppJob.blueprintCheck root why`: the site against its sources. -/
   | blueprintChecked (why : CheckWhy) (v : BlueprintVerdict)
   -- B9 end
+  -- F12 begin
+  /-- Round 5 F-12 (QA8-110): `AppJob.readThemeFile`: the theme file's spec (`none`: no file, or
+  `IDEIL_THEME=off`) and its path (empty with no theme file). -/
+  | themeRead (spec? : Option ThemeSpec) (path : String)
+  -- F12 end
 
 deriving Repr, BEq, Inhabited
 
