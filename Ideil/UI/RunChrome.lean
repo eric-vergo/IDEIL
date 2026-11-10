@@ -6,6 +6,7 @@ import Ideil.UI.Chrome
 import Ideil.UI.View
 import Ideil.UI.PxChrome  -- round 5 V1
 import Ideil.UI.Outline
+import Ideil.UI.RunBlueprintFresh  -- round 5 B9
 
 /-!
 # VS Code chrome: presses and the symbols request (WP3-U8)
@@ -261,7 +262,7 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
     | some .problems => some (run .problems s)
     | some .gitRefresh => some (s.showMenu (ContextMenu.forStatusBranch s.isGui) m.col m.row .status, #[])  -- round 4 M2: the git menu
     | some .lang => some (run .changeLanguage s)  -- round 4 C1
-    | some .blueprint => some (run .blueprintOpen s)  -- round 4 B1
+    | some .blueprint => some ((s.bpStatusClick? m.col m.row).map (·, #[]) |>.getD (run .blueprintOpen s))  -- round 4 B1; round 5 B9: the stale menu
     -- round 4 M2: every item
     | some .engine => some (run .restartEngine s)
     | some .kernel | some .check =>

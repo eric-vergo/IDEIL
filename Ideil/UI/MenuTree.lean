@@ -95,7 +95,7 @@ def menus : Array (String × Array MenuDef) := #[
   ("Git", #[c "Commit…" .gitCommit, c "Stash" .gitStash, c "Refresh" .gitRefresh, sep,
     c "Diff with HEAD" .gitDiffHead]),
   -- round 4 B1 (B-common): the Blueprint menu; B5 appended Work Queue (round 5 B7: Ready to Prove), Sorry Tracker (B6's Scratchpad: Lean)
-  ("Blueprint", #[c "Build" .blueprintBuild, c "Build and Serve" .blueprintServe, c "Stop Server" .blueprintStop, sep,
+  ("Blueprint", #[c "Build" .blueprintBuild, c "Rebuild (force)" .blueprintRebuildForce, c "Build and Serve" .blueprintServe, c "Stop Server" .blueprintStop, sep,
     c "Open" .blueprintOpen, c "Open in Web View" .blueprintOpenWeb, c "Open in Browser" .blueprintOpenBrowser,
     c "Reveal in Blueprint" .blueprintReveal, sep,  -- round 5 B8
     c "Ready to Prove" .blueprintWorkQueue, c "Sorry Tracker" .sorryTracker]),

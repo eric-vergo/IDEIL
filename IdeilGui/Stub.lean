@@ -158,6 +158,7 @@ def backend (r : Rec) : Backend where
   webViewDock i := r.log.modify (·.push s!"webview dock {i}")
   webViewSnapshot i p := do r.log.modify (·.push s!"webview snapshot {i} {p}"); return false
   webViewPoll := r.wvRef.modifyGet fun l => (l, #[])
+  webViewEval i tag _ := r.log.modify (·.push s!"webview eval {i} {tag}")  -- round 5 B9
   -- round 5 V1: pixel chrome (`pixelChrome` stays false: a test turns it on)
   chromeClear := r.log.modify (·.push "ui clear")
   drawUiText x y t size col wt := r.log.modify (·.push s!"ui text {x} {y} {size} {wt} {hex8 col} {repr t}")

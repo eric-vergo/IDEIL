@@ -127,6 +127,23 @@ twoB8="$(python3 tests/gui/png_probe.py near "$out/web_tab_two.png" 140 40 100 8
 [ "$twoB8" -gt 500 ] || { echo "gui-smoke: FAIL (web_tab_two.png: the right page is not in the shot, white $twoB8/1000)"; exit 1; }
 if pgrep -f "$tagB8" >/dev/null; then pkill -f "$tagB8"; echo "gui-smoke: FAIL (web_tab_mouse: a fake process outlived the app)"; exit 1; fi
 res="$res"$'\n'"web tabs: $(grep -c '^web ' "$logB8") web events; page white $pageB8/1000 in web_tab_open.png, $twoB8/1000 right in web_tab_two.png"
+# round 5 B9: blueprint freshness by mouse (tests/gui/blueprint_fresh_mouse.txt): the B8 fixture site, then the chapter
+# edited (the site is stale); Blueprint ▸ Open shows it at once, rebuilds in the background (one `vbp`), banner, reload
+# keeping the scroll, banner gone; a second Open runs no `vbp`.
+wB9="$(mktemp -d /tmp/ideil-b9-fresh.XXXXXX)"; bash tests/fixtures/blueprint/mkproj.sh "$wB9" >/dev/null; rm -f "$wB9/proj/.slow"
+mkdir -p "$wB9/proj/_out/site"; cp -R tests/fixtures/web-site "$wB9/proj/_out/site/html-multi"; sleep 1
+printf 'import A\ndef chapter := 9\n' > "$wB9/proj/blueprint/Chapter.lean"; echo 4 > "$wB9/proj/.sleep"; echo index.html > "$wB9/proj/.change"
+tagB9="ideil-b1-$(basename "$wB9")"
+rB9="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wB9/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$wB9/elan IDEIL_OPEN_URL=$wB9/open.sh IDEIL_B1_TAG=$tagB9 IDEIL_WEB_TRACE=1 IDEIL_FAKE_LAKE_LOG=$wB9/lake.log IDEIL_BLUEPRINT_TRACE=$wB9/trace.txt" bash scripts/gui-drive.sh tests/gui/blueprint_fresh_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$rB9" | grep -q "^shot missing" && res="$res"$'\n'"$rB9" || { echo "$rB9"; echo "gui-smoke: FAIL (tests/gui/blueprint_fresh_mouse.txt)"; exit 1; }
+logB9="$wB9/proj/gui.log"
+for patB9 in "eval	1	banner-building" "eval	1	keep-reload" "eval	1	restore-scroll"; do
+  grep -q "^web [0-9]* $patB9" "$logB9" || { grep "^web " "$logB9"; cat "$wB9/trace.txt"; echo "gui-smoke: FAIL (blueprint_fresh_mouse: no '$patB9' in the trace)"; exit 1; }
+done
+nB9="$(grep -c 'exe vbp build' "$wB9/lake.log" 2>/dev/null)"
+[ "$nB9" = 1 ] || { cat "$wB9/trace.txt"; echo "gui-smoke: FAIL (blueprint_fresh_mouse: $nB9 vbp builds, want 1: the second Open must run none)"; exit 1; }
+grep -q '^check fresh' "$wB9/trace.txt" || { cat "$wB9/trace.txt"; echo "gui-smoke: FAIL (blueprint_fresh_mouse: the second Open was not fresh)"; exit 1; }
+res="$res"$'\n'"blueprint freshness: 1 vbp build, banner + keep-reload + restore-scroll in the trace"
+rm -rf "$wB9"
 rm -rf "$wB8"
 echo "gui-smoke: PASS (exit 0; window shots $(echo "$res" | sed -n 's/^shot: //p' | tr '\n' ' '))"
 exit 0

@@ -278,6 +278,18 @@ While a quick pick, the palette, a menu drawn in the window or a dialog is open 
   runs first. **Build and Serve** builds and serves in process (`▤ blueprint :<port>`); **Stop
   Server** stops it; **Open in Browser** opens the same URL in the browser. (Round 4's text reader
   and the native work queue are gone since round 5 B7: the site is the blueprint UI.)
+- **Freshness** (round 5 B9, `docs/decisions/WP5-B9-freshness.md`): IDEIL keeps a fingerprint of
+  everything the site is built from (generator, document, chapters and the workspace Lean modules they
+  import, toolchain, `lake-manifest.json`, lakefiles, flags) per project in
+  `~/Library/Caches/ideil/blueprint/` (`IDEIL_BLUEPRINT_CACHE=<dir>|off`). **Open** shows the built site at
+  once and checks it (1 ms when nothing changed): up to date → no `vbp`, no `lake`; out of date → the status
+  item says `· rebuilding: Cayley, Main`, the page shows a small banner, the site rebuilds in the
+  background and only the tabs whose page changed reload, at the same place. **Build** skips `vbp` when the
+  site is up to date (the Build panel says so); **Rebuild (force)** always builds. Saving a `.lean` or Lake
+  file while the site is served rebuilds it 2 s later (one build at a time; **Blueprint: Toggle Rebuild on
+  Save**, config key `blueprintAutoRebuild`). Clicking the status item while stale lists the stale
+  chapters and the rebuild commands. `ideil --blueprint-status <folder>` prints the fingerprint, the record
+  and the verdict; `IDEIL_BLUEPRINT_TRACE=<file>` logs every check and build.
 - **Blueprint ▸ Ready to Prove** (also the palette, and the terminal through its viewer / browser):
   the site's "Ready to Prove" page, which sites built with the verso-blueprint fork have when the
   blueprint uses `{blueprint_work_queue}`; for a site without one a message says so. The site must be
@@ -358,6 +370,9 @@ were none, so the default stays ad hoc. Keeping projects outside the protected f
   `IDEIL_SCRATCH_RSS_MB` (default 8192; `off` disables) over its RSS at the start, with the row
   `✗ scratch evaluation stopped: the worker exceeded N MB of growth (RSS M MB) and was restarted`,
   so a runaway `#eval` no longer swaps the machine inside the time budget.
+- `~/Library/Caches/ideil/blueprint/<hash>.json`: the blueprint fingerprint record per project (round 5
+  B9; `IDEIL_BLUEPRINT_CACHE=<dir>|off`; with `IDEIL_CONFIG=<file>` it is `<that directory>/blueprint-cache/`,
+  with `IDEIL_CONFIG=off` memory only).
 - The test executables and the pty harness switch all of these off, so tests never write under
   `~/.config` (F, QA6-506; `scripts/home-leak-check.sh`).
 

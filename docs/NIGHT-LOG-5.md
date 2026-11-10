@@ -46,3 +46,11 @@ not start. Forks: `/Users/eric/Github/{verso,subverso,verso-blueprint}` (`docs/d
 - 2026-11-09 23:10  T1 part 1 merged `82733e3` (FEATURES.md 566 rows, feature-coverage qa stage, stub +34,
   5 scenarios, bug T5-01).
 - 2026-11-09 23:12  B7 (Opus) dispatched.
+- 2026-11-10 00:55  V1 done and merged `1bc6af5` (pixel chrome ops, SF Pro UI font, Codicons, Menlo 12/18, status
+  bar as a 22 pt band; stub 1906, pty 211, gui-smoke 117 shots). One gui-smoke failure was caused by another
+  agent's keystrokes, which led to the GUI-input lock rule (`/tmp/ideil-gui.lock`) being introduced.
+- 2026-11-10 01:00  V2 (Opus) dispatched.
+- 2026-11-10 02:10  B7 done and merged `e4a55b5` (net -2209 lines of product code; Ready to Prove entry point;
+  viewer verified on the real Rokicki and Noperthedron sites; find bar, stable server port, Reveal
+  section-name fix; T5-01 fixed; FEATURES 575 rows; qa stub 1824, pty 215).
+- 2026-11-10 02:12  B9 (Opus) dispatched.

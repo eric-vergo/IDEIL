@@ -46,7 +46,7 @@ log="$work/gui.log"
 [ -n "${GUI_DRIVE_CWD:-}" ] && { cd "$GUI_DRIVE_CWD" || exit 2; }  # WP4-W1
 # WP3-U8: the VS Code chrome off (row-based probes; GUI_DRIVE_ENV="IDEIL_CHROME=on" turns it on)
 # shellcheck disable=SC2086
-env IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG=off IDEIL_THEME=off IDEIL_GIT=off IDEIL_CHROME=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$script" \
+env IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG=off IDEIL_THEME=off IDEIL_GIT=off IDEIL_CHROME=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off IDEIL_BLUEPRINT_CACHE=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$script" \
   IDEIL_GUI_SHOT_DIR="$out" ${GUI_DRIVE_ENV:-} "$root/.lake/build/bin/ideil-gui" ${files[@]+"${files[@]}"} >"$log" 2>&1 &
 pid=$!
 ( sleep "${GUI_DRIVE_TIMEOUT:-120}"; kill "$pid" 2>/dev/null && touch "$work/timeout" ) &

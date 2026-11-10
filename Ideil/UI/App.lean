@@ -13,6 +13,7 @@ import Ideil.Project.Search
 import Ideil.Project.Serve  -- round 5 B8
 import Ideil.Project.BlueprintAnchors  -- round 5 B8
 import Ideil.Project.Viewer  -- round 5 B8
+import Ideil.Project.BlueprintCache  -- round 5 B9
 import Ideil.Project.Git
 
 /-!
@@ -129,6 +130,8 @@ structure Platform where
   /-- Round 5 B8: web tab `id`: `back` / `forward` / `reload` / `front` (`AppJob.webTabGo`); the
   terminal has none. -/
   webTabGo : Option (Nat → String → IO Unit) := none
+  /-- Round 5 B9: run a script in a web tab's page (id, tag, script); none in the terminal. -/
+  webTabEval : Option (Nat → String → String → IO Unit) := none
 
 /-- WP3-T3: the terminal panel's running shell (`State.term.id` names it). -/
 structure TermConn where
@@ -735,6 +738,21 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
       return Event.app (.declFound rel (p?.map (·, line - min line 1)))
     sh := { sh with jobs := sh.jobs.push t }
   -- B8 end
+  -- B9 begin (round 5: blueprint freshness)
+  | .io (.blueprintCheck root why) =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let v ← try
+          match ← Ideil.Project.find? root with
+          | none => pure (.failed "not in a Lake project")
+          | some ws =>
+            match ← ws.blueprint? with
+            | none => pure (.failed "no Verso blueprint")
+            | some info => Ideil.Project.BlueprintCache.check ws info (← Ideil.Project.BlueprintCache.generatorFlags ws)
+        catch e => pure (BlueprintVerdict.failed s!"{e}")
+      return Event.app (.blueprintChecked why v)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .io (.webTabEval id tag js) => if let some ev := pf.webTabEval then ev id tag js
+  -- B9 end
   | .io _ => pure ()
   return sh
 

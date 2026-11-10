@@ -407,5 +407,14 @@ def overlays (check : Check) : IO Unit := do
       (b.w == 450 && b.x + b.w + 7 == 1440 && b.y + b.h + 7 == p.status.y && ls == #["Saved /w/a.lean"] &&
        (PxDialog.toastOps st).any (· matches .icon _ _ _ 16 _ _)) s!"{repr b}"
   check "V3 toast: errors get the error icon" (PxDialog.severityOf "Error: build failed" == .error) ""
+  -- round 5 B9's blueprint item in the packed status bar: one item; a press on it opens its menu
+  let sb := { s with blueprint := { s.blueprint with detected := true, freshness := .building, freshLabel := "rebuilding: Main" } }
+  match PxTargets.find? sb "status:blueprint" with
+  | none => check "V3 status: the B9 blueprint item is a packed item" false (statusText sb)
+  | some r =>
+    let (sb1, _) := update sb (.mouse { kind := .press, button := .left, col := 0, row := sb.rows - 1, pt := some r.centre })
+    check "V3 status: a press on the B9 item (· rebuilding: …) opens its menu, drawn as a pixel menu above the status bar"
+      ((match sb1.overlay with | some (.contextMenu _) => true | _ => false) &&
+       (PxMenu.boxes sb1).all (fun b => b.box.y + b.box.h ≤ (layout sb1).px.get!.status.y)) s!"{repr r}"
 
 end V3Chrome

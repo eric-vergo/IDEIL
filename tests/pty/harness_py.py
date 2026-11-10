@@ -143,6 +143,7 @@ class App:
         e.setdefault("IDEIL_CONFIG", "off")
         e.setdefault("IDEIL_SESSION", "off")  # round 4 W2
         e.setdefault("IDEIL_SCRATCH_HISTORY", "off")  # round 4 B6: nor ~/.config/ideil/scratch
+        e.setdefault("IDEIL_BLUEPRINT_CACHE", "off")  # round 5 B9: nor ~/Library/Caches/ideil/blueprint
         # Nor a real viewer window (round 5 B8: Blueprint: Open in the terminal starts `ideil-gui
         # --viewer` when a window server is there); test_b8 turns it on with a fake viewer.
         e.setdefault("IDEIL_VIEWER", "off")

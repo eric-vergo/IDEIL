@@ -52,5 +52,6 @@ def main : IO Unit := do
   let full : UIConfig := { base with panelRows := some 1, sidebar := some true, infoview := some true }
   let full : UIConfig := { full with chrome := some true, splitWidth := 1 }
   let full : UIConfig := { full with webFrame := some (0, 0, 1, 1) }
+  let full : UIConfig := { full with blueprintAutoRebuild := some true }  -- round 5 B9
   for l in full.toLines do
     IO.println s!"config\t{((l.splitOn " = ").headD l)}"

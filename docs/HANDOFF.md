@@ -156,6 +156,12 @@ both are gone after a reboot (recipes in PLAN-5 "Test projects").
   **Blueprint ▸ Ready to Prove** opens the fork's "Ready to Prove" page in the web tab (a message when
   the site has none); Reveal's manifest fallback is `Project/BlueprintManifest.lean`. Status
   `docs/status/WP5-B7.md`, decision `docs/decisions/WP5-B7-removal.md`.
+- B9 (blueprint freshness): `Ideil/Project/BlueprintCache.lean` fingerprints the blueprint's inputs (source
+  hashes behind an mtime + size prefilter; records per project in `~/Library/Caches/ideil/blueprint/`,
+  `IDEIL_BLUEPRINT_CACHE`); Open of an up-to-date site runs no `vbp`; a stale site is shown at once and
+  rebuilt in the background with a status item / in-page banner and reloads of changed pages only;
+  rebuild on save (`blueprintAutoRebuild`), Blueprint: Rebuild (force), `ideil --blueprint-status`. Decision
+  `docs/decisions/WP5-B9-freshness.md`, status `docs/status/WP5-B9.md`.
 
 ## Round 5 V3 (the GUI chrome rebuilt on the pixel layer)
 

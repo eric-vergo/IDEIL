@@ -27,6 +27,7 @@ import Ideil.UI.ColorPicker
 import Ideil.UI.MarkdownState
 import Ideil.UI.Scratch  -- round 4 B6
 import Ideil.UI.UiText  -- round 5 V1
+import Ideil.UI.BlueprintFresh  -- round 5 B9
 
 /-!
 # Editor state
@@ -163,10 +164,20 @@ inductive AppJob where
   answer: `AppMsg.readyPageFound`). -/
   | findReadyPage (dir : System.FilePath)
   -- B7 end
+  -- B9 begin
+  /-- Round 5 B9: is the blueprint site of the workspace at `root` up to date with its sources
+  (`Project.BlueprintCache.check`; answer: `AppMsg.blueprintChecked why`)? -/
+  | blueprintCheck (root : System.FilePath) (why : CheckWhy)
+  /-- Round 5 B9: run script `js` in web tab `id`'s page (`tag` names it in the stub log; no
+  answer; nothing in the terminal). -/
+  | webTabEval (id : Nat) (tag : String) (js : String)
+  -- B9 end
 deriving Repr, BEq, Inhabited
 
 /-- Round 4 B1: what `Cmd.blueprint` asks the engine bridge to do. -/
 inductive BlueprintOp | build | serve | stop | cancelBuild
+  /-- Round 5 B9: `build` whatever the fingerprint says (Blueprint: Rebuild (force)). -/
+  | buildForce
 deriving Repr, BEq, Inhabited
 
 /-- What the reducer asks the IO shell to do. -/
@@ -371,6 +382,8 @@ structure BlueprintUpdate where
   exit? : Option (Option UInt32) := none
   /-- `<outDir>/index.html` exists. -/
   outExists? : Option Bool := none
+  /-- Round 5 B9: a blueprint build finished (once per run: its `seq`). -/
+  finished? : Option BlueprintFinished := none
 deriving Repr, BEq, Inhabited
 
 /-- Round 4 B1: what `Blueprint: Open…` waits for once its build / serve lands
@@ -391,6 +404,12 @@ structure BlueprintState where
   lastExit? : Option UInt32 := none
   outExists : Bool := false
   pendingOpen : Option BlueprintPending := none
+  /-- Round 5 B9: whether the site is up to date with its sources (`RunBlueprintFresh`). -/
+  freshness : Freshness := .unknown
+  /-- Round 5 B9: the last finished build the bridge reported (the reducer acts on a new `seq`). -/
+  finished? : Option BlueprintFinished := none
+  /-- Round 5 B9: the status item's freshness suffix (`stale: Cayley, Main`, `rebuilding`, …). -/
+  freshLabel : String := ""
 deriving Repr, BEq, Inhabited
 
 namespace BlueprintState
@@ -400,7 +419,8 @@ def apply (b : BlueprintState) (u : BlueprintUpdate) : BlueprintState :=
   { b with detected := u.detected?.getD b.detected, outDir := u.outDir?.getD b.outDir,
            url? := u.url?.getD b.url?, serving := u.serving?.getD b.serving,
            building := u.building?.getD b.building, lastExit? := u.exit?.getD b.lastExit?,
-           outExists := u.outExists?.getD b.outExists }
+           outExists := u.outExists?.getD b.outExists,
+           finished? := u.finished?.orElse fun _ => b.finished? }  -- round 5 B9
 
 /-- The server's port (`:8123`) from its URL. -/
 def port? (b : BlueprintState) : Option Nat := b.url?.bind fun u =>
@@ -860,6 +880,10 @@ structure State where
   in the terminal), for the pixel chrome's hover states. -/
   hoverPt : Option (Nat × Nat) := none
   -- V3 end
+  -- B9 begin (blueprint freshness; `Ideil/UI/RunBlueprintFresh.lean`) -------------------------
+  /-- Round 5 B9: rebuild on save, the build queue, reload bookkeeping. -/
+  bpAuto : BpAuto := {}
+  -- B9 end
 deriving Inhabited
 
 namespace State
@@ -1302,7 +1326,8 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
       | some d =>
         -- a new run (fewer lines than before) clears the jump selection
         let sel := if d.lines.size < s.build.data.lines.size then none else s.build.sel
-        { data := d, visible := true, sel }
+        -- round 5 B9: a background blueprint rebuild leaves the panel as it was
+        { data := d, visible := s.build.visible || !s.bpAuto.background, sel }
       | none => s.build
     blueprint := match u.blueprint with | some b => s.blueprint.apply b | none => s.blueprint }  -- round 4 B1
   |> fun s' => if u.build.isSome then s'.ensureVisible else s'

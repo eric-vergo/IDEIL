@@ -40,6 +40,7 @@ import LeanTests.FRound4
 import LeanTests.FVRound4
 import LeanTests.B5Sorries
 import LeanTests.B7Ready
+import LeanTests.B9Fresh  -- round 5 B9
 import LeanTests.O1Outline
 import LeanTests.T1Coverage  -- WP5-T1
 
@@ -76,6 +77,7 @@ def main : IO UInt32 := do
   Ideil.Project.ThemeFile.disabled.set true  -- F (QA6-506): nor its theme.conf
   Ideil.Project.Session.disabled.set true  -- round 4 W2: nor its sessions/
   Ideil.Project.ScratchFile.disabled.set true  -- round 4 B6: nor its scratch history
+  Ideil.Project.BlueprintCache.disabled.set true  -- round 5 B9: nor blueprint fingerprint records
   let red : Style := { fg := Color.red }
   -- 1. runs of equal style are merged; eol fills the rest of the row
   let scr := ((Screen.blank 10 2).putStr 0 0 "abc" red).putStr 0 3 "de"
@@ -437,6 +439,8 @@ def main : IO UInt32 := do
   B5Sorries.run (fun n ok d => check r n ok d)
   -- round 5 B7: Ready to Prove, the manifest fallback, nothing left of the reader (LeanTests/B7Ready.lean)
   B7Ready.run (fun n ok d => check r n ok d)
+  -- round 5 B9: blueprint freshness (LeanTests/B9Fresh.lean)
+  B9Fresh.run (fun n ok d => check r n ok d)
   -- WP5-O1: the Lean outline everywhere (LeanTests/O1Outline.lean)
   O1Outline.run (fun n ok d => check r n ok d)
   -- WP5-T1: the feature matrix's gap tests (LeanTests/T1Coverage.lean)

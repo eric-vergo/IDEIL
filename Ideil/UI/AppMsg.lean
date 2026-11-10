@@ -3,6 +3,7 @@ import Ideil.UI.SearchHit
 import Ideil.UI.Git
 import Ideil.UI.PickKind
 import Ideil.UI.SessionText
+import Ideil.UI.BlueprintFresh  -- round 5 B9
 
 /-!
 # Async shell answers
@@ -123,6 +124,10 @@ inductive AppMsg where
   another root is stale and dropped). -/
   | sorriesScanned (root : System.FilePath) (hits : Array SorryHit)
   -- B5 end
+  -- B9 begin
+  /-- Round 5 B9: `AppJob.blueprintCheck root why`: the site against its sources. -/
+  | blueprintChecked (why : CheckWhy) (v : BlueprintVerdict)
+  -- B9 end
 
 deriving Repr, BEq, Inhabited
 

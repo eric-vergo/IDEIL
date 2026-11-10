@@ -219,19 +219,22 @@ def bpOf (s : State) : BlueprintState :=
   { s.blueprint with url? := s.site.url?.orElse fun _ => s.blueprint.url?, serving := s.blueprint.serving || s.site.url?.isSome }
 
 /-- Round 4 B1: the blueprint item of the chrome bar: `▤ blueprint`, `▤ blueprint :8123` while
-served; empty when the workspace has none. -/
+served; empty when the workspace has none. Round 5 B9: then ` · stale: Cayley, Main` /
+` · rebuilding` (`BlueprintState.freshLabel`). -/
 def blueprintItem (b : BlueprintState) : String :=
   if !b.detected && !b.serving then "" else
+  let fr := if b.freshLabel.isEmpty then "" else s!" · {b.freshLabel}"  -- round 5 B9
   match b.port? with
-  | some p => s!"▤ blueprint :{p}"
-  | none => if b.serving then "▤ blueprint :…" else if b.building then "▤ blueprint ⟳" else "▤ blueprint"
+  | some p => s!"▤ blueprint :{p}{fr}"
+  | none => (if b.serving then "▤ blueprint :…" else if b.building then "▤ blueprint ⟳" else "▤ blueprint") ++ fr
 
 /-- Round 4 B1: the plain (terminal) bar's item: `blueprint` / `blueprint :8123`; empty when none. -/
 def blueprintPlain (b : BlueprintState) : String :=
   if !b.detected && !b.serving then "" else
+  let fr := if b.freshLabel.isEmpty then "" else s!" · {b.freshLabel}"  -- round 5 B9
   match b.port? with
-  | some p => s!"blueprint :{p}"
-  | none => if b.serving then "blueprint :…" else if b.building then "blueprint ⟳" else "blueprint"
+  | some p => s!"blueprint :{p}{fr}"
+  | none => (if b.serving then "blueprint :…" else if b.building then "blueprint ⟳" else "blueprint") ++ fr
 
 /-- Round 4 B5: the sorry tracker's item: `? 4 sorries` (`? 1 sorry`); empty until a scan ran
 when nothing was found. The plain bar shows the same text after ` | `. -/

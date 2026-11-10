@@ -1,0 +1,561 @@
+import Std.Data.HashMap
+import Lean.Data.Json
+import Ideil.Rt.IO
+import Ideil.Project.Workspace
+import Ideil.Project.Session
+import Ideil.UI.BlueprintFresh
+
+/-!
+# Blueprint freshness: the fingerprint and its cache (round 5 B9)
+
+A **fingerprint** of everything that decides what `lake exe vbp build` writes, so that opening an
+up-to-date blueprint runs no `vbp` (and no `lake`) at all. Definition (precisely, also in
+`docs/decisions/WP5-B9-freshness.md`):
+
+* **Global inputs**: `lean-toolchain`, `lake-manifest.json` (every package revision, so the
+  generator packages VersoBlueprint / verso / subverso too), `.lake/package-overrides.json` when
+  present, the root lakefile and the lakefile of each `path` package of the manifest, the
+  generator flags IDEIL passes (`flags`), and a format tag (`formatTag`).
+* **Sources**: the generator file (vbp's own discovery: `<Package>Main.lean`, `Main.lean`,
+  `BlueprintMain.lean` that mention `blueprintMain` / `PreviewManifest`, else a root `.lean` file with
+  `def main` that does; else IDEIL's detected `BlueprintMain.lean` / `VbpMain.lean`) and every
+  module in the transitive closure of its `import`s that resolves to a file **inside the
+  workspace**: under the root, a `srcDir` of the root lakefile, or a `path` package directory (and
+  its `srcDir`s). Modules of git packages (Mathlib, Verso, …) are covered by their manifest
+  revision instead of their files.
+* Each file contributes `(path relative to the root, 64-bit content hash, ByteArray.hash, the
+  hash Lake's own traces use)`. `total` = the hash of the format tag, the flags and every
+  `(path, hash)` sorted by path. `chapters`: one hash per **chapter module** (the workspace imports
+  of the document module named by the generator's `%doc X`, else the generator's own workspace
+  imports) over the files of that module's closure. `global` = the global inputs alone.
+* **mtime + size prefilter**: a file whose size and modification time (ns) are those of the last
+  computation is not read; its hash and imports are reused. The common case (nothing changed)
+  reads no file: one `stat` per input.
+
+The **record** is the fingerprint the site was built from (taken when the build started, saved
+when it exited 0) plus the **site stamp** (size and mtime of `-verso-data/blueprint-manifest.json`,
+else `index.html`). `check`: no site → `missing`; same `total` and same stamp → `fresh`; the site
+changed since the record (or there is none) and is newer than every input → `fresh (adopted)`;
+otherwise `stale` with the chapters whose hash differs (`all` when a global input or the generator
+/ document module changed, or there is no record).
+
+Storage: JSON per project in the cache directory, keyed on the project's realpath
+(`Session.canonical`): `IDEIL_BLUEPRINT_CACHE=<dir>` or `off` (memory only); unset:
+`IDEIL_CONFIG=off` → off, `IDEIL_CONFIG=<file>` → `<its directory>/blueprint-cache/`, else
+`~/Library/Caches/ideil/blueprint/` (macOS) / `$XDG_CACHE_HOME/ideil/blueprint/` /
+`~/.cache/ideil/blueprint/`. The test executables set `disabled` (memory only). Records live in
+memory as well, so a process with the cache off still knows its own builds.
+
+`IDEIL_BLUEPRINT_TRACE=<file>` appends one line per check / build start / commit (verdict,
+milliseconds, files read; ` @<monotonic ms>` at the end, the clock of `IDEIL_WEB_TRACE`): what the
+tests and the real-project checks assert on.
+-/
+
+namespace Ideil.Project.BlueprintCache
+
+open Lean (Json ToJson FromJson)
+open Ideil.UI (BlueprintVerdict)
+
+/-- Changes when the fingerprint's definition changes (old records then count as stale). -/
+def formatTag : String := "ideil-b9-fingerprint-1"
+
+/-! ## Lean headers -/
+
+/-- `text` with `--` line comments and (nested) `/- … -/` block comments blanked. -/
+def stripComments (text : String) : String := Id.run do
+  let cs := text.toList.toArray
+  let mut out : Array Char := Array.mkEmpty cs.size
+  let mut depth := 0
+  let mut i := 0
+  let mut line := false
+  while i < cs.size do
+    let c := cs[i]!
+    let n := cs[i+1]?.getD ' '
+    if line then
+      if c == '\n' then line := false; out := out.push '\n'
+      i := i + 1
+    else if c == '/' && n == '-' then depth := depth + 1; out := out.push ' '; i := i + 2
+    else if depth > 0 && c == '-' && n == '/' then depth := depth - 1; out := out.push ' '; i := i + 2
+    else if depth > 0 then out := out.push (if c == '\n' then '\n' else ' '); i := i + 1
+    else if c == '-' && n == '-' then line := true; i := i + 2
+    else out := out.push c; i := i + 1
+  return String.ofList out.toList
+
+/-- The modules a Lean file imports: its header's `import M` (with `public` / `private` / `meta`
+before and `all` after `import`), after an optional `module` / `prelude`; the header ends at the
+first other token. `«»` are dropped from the names. -/
+def parseImports (text : String) : Array String := Id.run do
+  let toks := ((stripComments text).split (fun c => c == ' ' || c == '\n' || c == '\t' || c == '\r')).filter
+    (!·.isEmpty) |>.map (·.toString)
+  let mut out := #[]
+  let mut want := false  -- the next token is the module of an `import`
+  for t in toks do
+    if want then
+      if t == "all" || t == "runtime" then continue
+      out := out.push ((t.replace "«" "").replace "»" "")
+      want := false
+    else if t == "import" then want := true
+    else if t == "module" || t == "prelude" || t == "public" || t == "private" || t == "meta" then continue
+    else break
+  return out
+
+/-- The `X` of `%doc X` in a generator file (as `lake exe vbp` finds the document module). -/
+def docModule? (text : String) : Option String :=
+  (text.splitOn "\n").findSome? fun l =>
+    match l.splitOn "%doc " with
+    | _ :: after :: _ =>
+      ((after.replace ")" " ").trimAscii.toString.splitOn " ").head?.filter (!·.isEmpty)
+    | _ => none
+
+/-- `A.B.C` → `A/B/C.lean`. -/
+def moduleRel (m : String) : System.FilePath :=
+  let parts := m.splitOn "."
+  (System.mkFilePath parts).addExtension "lean"
+
+/-- The `srcDir` values of a lakefile (`srcDir = "x"` in TOML, `srcDir := "x"` in Lean). -/
+def srcDirs (lakefile : String) : Array String := Id.run do
+  let mut out := #[]
+  for l in lakefile.splitOn "\n" do
+    let l := l.trimAscii.toString
+    if !l.startsWith "srcDir" then continue
+    match l.splitOn "\"" with
+    | _ :: v :: _ => if !v.isEmpty && !out.contains v then out := out.push v
+    | _ => pure ()
+  return out
+
+/-- The `dir` of every `"type": "path"` package in a `lake-manifest.json`. -/
+def pathPackages (manifest : String) : Array String := Id.run do
+  let some j := (Json.parse manifest).toOption | return #[]
+  let some ps := (j.getObjVal? "packages").toOption.bind (·.getArr?.toOption) | return #[]
+  let mut out := #[]
+  for p in ps do
+    if (p.getObjValAs? String "type").toOption == some "path" then
+      if let some d := (p.getObjValAs? String "dir").toOption then out := out.push d
+  return out
+
+/-! ## Files -/
+
+/-- One input file as last seen. -/
+structure FileEntry where
+  /-- Relative to the workspace root (absolute when outside it). -/
+  path : String
+  size : Nat
+  sec : Nat
+  nsec : Nat
+  hash : UInt64
+  /-- `.lean` files: the modules of its header. -/
+  imports : Array String := #[]
+deriving Repr, BEq, Inhabited, ToJson, FromJson
+
+/-- `ByteArray.hash` as 16 hex digits. -/
+def hex (h : UInt64) : String :=
+  let s := String.ofList (Nat.toDigits 16 h.toNat)
+  "".pushn '0' (16 - s.length) ++ s
+
+/-- Mix `(key, hash)` pairs, in the given order, into one hash. -/
+def combine (pairs : Array (String × UInt64)) : UInt64 :=
+  pairs.foldl (init := hash formatTag) fun acc (k, h) => mixHash (mixHash acc (hash k)) h
+
+/-- Counters of one computation. -/
+structure Stats where
+  stats : Nat := 0
+  reads : Nat := 0
+deriving Repr, Inhabited
+
+/-- Stat `root / rel`; reuse `old` when size and mtime match, else read and hash it. -/
+def entryFor (root : System.FilePath) (rel : String) (old : Std.HashMap String FileEntry)
+    (st : IO.Ref Stats) : IO (Option FileEntry) := do
+  let p : System.FilePath := if rel.startsWith "/" then rel else root / rel
+  st.modify fun s => { s with stats := s.stats + 1 }
+  let some info ← (try some <$> Ideil.Rt.IO.stat p catch _ => pure none) | return none
+  if info.kind != .file then return none
+  if let some e := old[rel]? then
+    if e.size == info.size && e.sec == info.mtimeSec && e.nsec == info.mtimeNsec then return some e
+  let bytes ← Ideil.Rt.IO.readBytes p
+  st.modify fun s => { s with reads := s.reads + 1 }
+  let imports := if rel.endsWith ".lean" then
+      parseImports ((String.fromUTF8? bytes).getD "") else #[]
+  return some { path := rel, size := info.size, sec := info.mtimeSec, nsec := info.mtimeNsec, hash := bytes.hash, imports }
+
+/-! ## The fingerprint -/
+
+structure Fingerprint where
+  total : String
+  chapters : Array (String × String)
+  /-- The global inputs alone (toolchain, manifest, lakefiles, flags). -/
+  global : String
+  /-- Generator + document module (a change there is `all`). -/
+  top : String
+  /-- Every file hashed (global inputs and sources), sorted by path. -/
+  files : Array FileEntry
+  /-- The generator file (relative) and the document module. -/
+  generator : String := ""
+  docModule : String := ""
+  /-- The newest input's mtime (s, ns). -/
+  newest : Nat × Nat := (0, 0)
+  stats : Nat := 0
+  reads : Nat := 0
+  ms : Nat := 0
+deriving Repr, Inhabited
+
+private def looksLikeGenerator (text : String) : Bool :=
+  (text.splitOn "def main").length > 1 &&
+    ((text.splitOn "blueprintMain").length > 1 || (text.splitOn "PreviewManifest").length > 1)
+
+/-- The generator file `lake exe vbp build` runs (relative to the root), as vbp finds it. -/
+def findGenerator (ws : Workspace) (info : BlueprintInfo) : IO (Option String) := do
+  let read (f : String) : IO String := try Ideil.Rt.IO.readFile (ws.root / f) catch _ => pure ""
+  let conv := #[s!"{ws.name}Main.lean", "Main.lean", "BlueprintMain.lean"]
+  for f in conv do
+    if looksLikeGenerator (← read f) then return some f
+  let roots := ((← try Ideil.Rt.IO.listDir ws.root catch _ => pure #[]).filter fun n =>
+    n.endsWith ".lean" && n != "lakefile.lean")
+  for f in roots do
+    if looksLikeGenerator (← read f) then return some f
+  -- IDEIL's own detection (a project whose generator does not look like one, e.g. a fixture)
+  let m := info.mainFile
+  if m.extension == some "lean" then
+    if let some n := m.fileName then return some n
+  for f in conv do
+    if ← Ideil.Rt.IO.fileExists (ws.root / f) then return some f
+  return none
+
+/-- The directories modules are looked up in (relative to the root; `""` is the root): the
+root, its lakefile's `srcDir`s, each path package and its `srcDir`s. Also the global input
+files (lakefiles, manifest, toolchain, overrides). -/
+def layout (ws : Workspace) : IO (Array String × Array String) := do
+  let readOr (p : System.FilePath) : IO String := try Ideil.Rt.IO.readFile p catch _ => pure ""
+  let lfName := ws.lakefile.fileName.getD "lakefile.lean"
+  let mut dirs : Array String := #[""]
+  let mut globals : Array String := #["lean-toolchain", "lake-manifest.json", lfName, ".lake/package-overrides.json"]
+  for d in srcDirs (← readOr ws.lakefile) do
+    let d := if d == "." then "" else d
+    if !dirs.contains d then dirs := dirs.push d
+  for d in pathPackages (← readOr ws.manifest) do
+    let d := if d.startsWith "./" then (d.drop 2).toString else d
+    if d.isEmpty || d == "." then continue
+    if !dirs.contains d then dirs := dirs.push d
+    for lf in ["lakefile.lean", "lakefile.toml"] do
+      let rel := s!"{d}/{lf}"
+      let p : System.FilePath := if d.startsWith "/" then rel else ws.root / rel
+      if ← Ideil.Rt.IO.fileExists p then
+        globals := globals.push rel
+        for s in srcDirs (← readOr p) do
+          let s := if s == "." then d else s!"{d}/{s}"
+          if !dirs.contains s then dirs := dirs.push s
+  return (dirs, globals)
+
+/-- The stat cache of the last computation per root (memory). -/
+initialize lastFiles : IO.Ref (Std.HashMap String (Std.HashMap String FileEntry)) ← IO.mkRef {}
+
+/-- Compute the fingerprint of `ws`'s blueprint with generator flags `flags`. -/
+partial def compute (ws : Workspace) (info : BlueprintInfo) (flags : Array String := #[])
+    (seed : Array FileEntry := #[]) : IO Fingerprint := do
+  let t0 ← Ideil.Rt.IO.monoMs
+  let key := ws.root.toString
+  -- the stat cache: this process's last computation, else the record's files (a restart)
+  let old := ((← lastFiles.get)[key]?).getD (seed.foldl (init := {}) fun m e => m.insert e.path e)
+  let st ← IO.mkRef ({} : Stats)
+  let (dirs, globals) ← layout ws
+  let mut files : Std.HashMap String FileEntry := {}
+  let mut globalPairs : Array (String × UInt64) := #[("flags", hash (" ".intercalate flags.toList))]
+  for g in globals do
+    if let some e ← entryFor ws.root g old st then
+      files := files.insert g e
+      globalPairs := globalPairs.push (g, e.hash)
+  -- the module → file resolution, memoised per computation
+  let resolved ← IO.mkRef ({} : Std.HashMap String (Option String))
+  let fileRef ← IO.mkRef files
+  let resolve (m : String) : IO (Option FileEntry) := do
+    match (← resolved.get)[m]? with
+    | some (some rel) => return (← fileRef.get)[rel]?
+    | some none => return none
+    | none =>
+      let r := (moduleRel m).toString
+      for d in dirs do
+        let rel := if d.isEmpty then r else s!"{d}/{r}"
+        if let some e ← entryFor ws.root rel old st then
+          resolved.modify (·.insert m (some rel))
+          fileRef.modify (·.insert rel e)
+          return some e
+      resolved.modify (·.insert m none)
+      return none
+  -- the closure of a file: the workspace files it reaches through imports (itself included)
+  let rec close (todo : List FileEntry) (seen : Std.HashMap String FileEntry) : IO (Std.HashMap String FileEntry) := do
+    match todo with
+    | [] => return seen
+    | e :: rest =>
+      if seen.contains e.path then close rest seen else
+      let seen := seen.insert e.path e
+      let mut next := rest
+      for m in e.imports do
+        if let some f ← resolve m then
+          unless seen.contains f.path do next := f :: next
+      close next seen
+  let gen? ← findGenerator ws info
+  let genE? ← match gen? with
+    | some g => entryFor ws.root g old st
+    | none => pure none
+  let mut sources : Std.HashMap String FileEntry := {}
+  let mut chapters : Array (String × String) := #[]
+  let mut topPairs : Array (String × UInt64) := #[]
+  let mut docMod := ""
+  if let some ge := genE? then
+    fileRef.modify (·.insert ge.path ge)
+    sources ← close [ge] {}
+    topPairs := topPairs.push (ge.path, ge.hash)
+    let genText ← try Ideil.Rt.IO.readFile (ws.root / ge.path) catch _ => pure ""
+    -- the document module: `%doc X`, else the generator itself
+    let doc? ← match docModule? genText with
+      | some d => do pure ((← resolve d).map (d, ·))
+      | none => pure none
+    docMod := (doc?.map (·.1)).getD ""
+    let chapterRoots : Array String := match doc? with
+      | some (_, de) => de.imports
+      | none => ge.imports
+    if let some (_, de) := doc? then topPairs := topPairs.push (de.path, de.hash)
+    for c in chapterRoots do
+      if let some ce ← resolve c then
+        let cl ← close [ce] {}
+        let pairs := (cl.toArray.map fun (p, e) => (p, e.hash)).qsort (·.1 < ·.1)
+        chapters := chapters.push (c, hex (combine pairs))
+  let all := sources.fold (init := (← fileRef.get).filter fun k _ => globals.contains k) fun m k v => m.insert k v
+  let sorted := (all.toArray.map (·.2)).qsort (·.path < ·.path)
+  let srcPairs := ((sources.toArray.map fun (p, e) => (p, e.hash)).qsort (·.1 < ·.1))
+  let globalH := combine globalPairs
+  let total := hex (mixHash globalH (combine srcPairs))
+  let newest := sorted.foldl (init := (0, 0)) fun (s, n) e =>
+    if e.sec > s || (e.sec == s && e.nsec > n) then (e.sec, e.nsec) else (s, n)
+  lastFiles.modify (·.insert key (sorted.foldl (init := {}) fun m e => m.insert e.path e))
+  let stats ← st.get
+  return { total, chapters, global := hex globalH, top := hex (combine topPairs), files := sorted,
+           generator := gen?.getD "", docModule := docMod, newest, stats := stats.stats, reads := stats.reads,
+           ms := (← Ideil.Rt.IO.monoMs) - t0 }
+
+/-! ## Records -/
+
+/-- What was recorded when a build from these inputs succeeded. -/
+structure Record where
+  total : String
+  global : String
+  top : String
+  chapters : Array (String × String)
+  /-- The site stamp right after that build: size, mtime s, mtime ns. -/
+  site : Nat × Nat × Nat
+  flags : Array String := #[]
+  files : Array FileEntry := #[]
+deriving Repr, Inhabited, ToJson, FromJson
+
+/-- The site stamp: `-verso-data/blueprint-manifest.json` (written by every build), else
+`index.html`; `none` without a built site. -/
+def siteStamp (outDir : System.FilePath) : IO (Option (Nat × Nat × Nat)) := do
+  unless ← Ideil.Rt.IO.fileExists (outDir / "index.html") do return none
+  for f in [outDir / "-verso-data" / "blueprint-manifest.json", outDir / "index.html"] do
+    if let some s ← (try some <$> Ideil.Rt.IO.stat f catch _ => pure none) then
+      return some (s.size, s.mtimeSec, s.mtimeNsec)
+  return none
+
+/-- Set by the test executables: records stay in memory, no file is read or written. -/
+initialize disabled : IO.Ref Bool ← IO.mkRef false
+
+/-- The cache directory (`none`: memory only); see the module doc. -/
+def dirFor (env config home xdg : Option String) (mac : Bool) : Option System.FilePath :=
+  match env with
+  | some "off" => none
+  | some d => if d.isEmpty then fallback else some d
+  | none => fallback
+where
+  fallback : Option System.FilePath :=
+    match config with
+    | some "off" => none
+    | some c => if c.isEmpty then platform else some (((c : System.FilePath).parent.getD ".") / "blueprint-cache")
+    | none => platform
+  platform : Option System.FilePath :=
+    if mac then home.map fun h => (h : System.FilePath) / "Library" / "Caches" / "ideil" / "blueprint"
+    else match xdg with
+      | some x => if x.isEmpty then home.map fun h => (h : System.FilePath) / ".cache" / "ideil" / "blueprint"
+                  else some ((x : System.FilePath) / "ideil" / "blueprint")
+      | none => home.map fun h => (h : System.FilePath) / ".cache" / "ideil" / "blueprint"
+
+def dir : IO (Option System.FilePath) := do
+  if ← disabled.get then return none
+  return dirFor (← IO.getEnv "IDEIL_BLUEPRINT_CACHE") (← IO.getEnv "IDEIL_CONFIG") (← IO.getEnv "HOME")
+    (← IO.getEnv "XDG_CACHE_HOME") System.Platform.isOSX
+
+/-- The record file of a (canonical) root in `d`. -/
+def fileIn (d : System.FilePath) (canon : String) : System.FilePath :=
+  d / (hex (hash canon) ++ ".json")
+
+/-- Records of this process, by canonical root (also when the cache directory is off). -/
+initialize memory : IO.Ref (Std.HashMap String Record) ← IO.mkRef {}
+
+/-- `root`'s record: this process's, else the one in cache directory `d?` (`none`: memory only). -/
+def loadIn (d? : Option System.FilePath) (root : System.FilePath) : IO (Option Record) := do
+  let canon ← Session.canonical root.toString
+  if let some r := (← memory.get)[canon]? then return some r
+  let some d := d? | return none
+  try
+    let f := fileIn d canon
+    unless ← Ideil.Rt.IO.fileExists f do return none
+    let j ← IO.ofExcept (Json.parse (← Ideil.Rt.IO.readFile f))
+    if (j.getObjValAs? String "format").toOption != some formatTag then return none
+    let some rj := (j.getObjVal? "record").toOption | return none
+    let r ← IO.ofExcept (FromJson.fromJson? rj : Except String Record)
+    memory.modify (·.insert canon r)
+    return some r
+  catch _ => return none
+
+def load (root : System.FilePath) : IO (Option Record) := do loadIn (← dir) root
+
+/-- Keep `r` for `root` (memory, and the file in `d?` when on; written to a temporary name and
+renamed, so a reader never sees half a file). -/
+def saveIn (d? : Option System.FilePath) (root : System.FilePath) (r : Record) : IO Unit := do
+  let canon ← Session.canonical root.toString
+  memory.modify (·.insert canon r)
+  let some d := d? | return
+  try
+    Ideil.Rt.IO.mkdirAll d
+    let f := fileIn d canon
+    let tmp : System.FilePath := f.toString ++ ".tmp"
+    let j := Json.mkObj [("format", formatTag), ("root", canon), ("record", ToJson.toJson r)]
+    Ideil.Rt.IO.writeFile tmp j.compress
+    Ideil.Rt.IO.rename tmp f
+  catch _ => pure ()
+
+def save (root : System.FilePath) (r : Record) : IO Unit := do saveIn (← dir) root r
+
+/-- Forget `root`'s record and stat cache in this process (tests: a restart). -/
+def forget (root : System.FilePath) : IO Unit := do
+  let canon ← Session.canonical root.toString
+  memory.modify (·.erase canon)
+  lastFiles.modify (·.erase root.toString)
+
+/-! ## Checking -/
+
+/-- The chapters whose hash differs between a record and a fingerprint (new ones included). -/
+def staleChapters (old new : Array (String × String)) : Array String :=
+  new.filterMap fun (c, h) => if old.any (· == (c, h)) then none else some c
+
+/-- `a` is strictly newer than `b` (s, ns). -/
+def newer (a b : Nat × Nat) : Bool := a.1 > b.1 || (a.1 == b.1 && a.2 > b.2)
+
+/-- The verdict for fingerprint `fp`, site stamp `stamp` and record `rec?` (pure). -/
+def verdict (fp : Fingerprint) (stamp? : Option (Nat × Nat × Nat)) (rec? : Option Record) : BlueprintVerdict :=
+  match stamp? with
+  | none => .missing
+  | some stamp =>
+    let siteNewer := newer (stamp.2.1, stamp.2.2) fp.newest
+    match rec? with
+    | none => if siteNewer then .fresh true else .stale #[] true "no record of the last build"
+    | some r =>
+      if r.total == fp.total && r.site == stamp then .fresh false
+      else if r.site != stamp && siteNewer then .fresh true
+      else if r.total == fp.total then .stale #[] true "the site changed outside IDEIL"
+      else if r.global != fp.global then .stale #[] true "toolchain, packages, lakefile or flags changed"
+      else if r.top != fp.top then .stale #[] true "the generator or the document module changed"
+      else
+        let cs := staleChapters r.chapters fp.chapters
+        if cs.isEmpty then .stale #[] true "an input outside the chapters changed"
+        else .stale cs false s!"{cs.size} chapter{if cs.size == 1 then "" else "s"} changed"
+
+/-- `IDEIL_BLUEPRINT_TRACE=<file>`: append `line`. -/
+def trace (line : String) : IO Unit := do
+  let some f ← IO.getEnv "IDEIL_BLUEPRINT_TRACE" | return
+  if f.isEmpty || f == "off" then return
+  try
+    let prev ← try Ideil.Rt.IO.readFile f catch _ => pure ""
+    -- the monotonic clock of `IDEIL_WEB_TRACE`'s lines, so a load can be timed against a check
+    Ideil.Rt.IO.writeFile f (prev ++ line ++ s!" @{← IO.monoMsNow}\n")
+  catch _ => pure ()
+
+def verdictText : BlueprintVerdict → String
+  | .missing => "missing"
+  | .fresh a => if a then "fresh (adopted)" else "fresh"
+  | .stale cs all why => s!"stale [{if all then "all" else ", ".intercalate cs.toList}] ({why})"
+  | .failed e => s!"failed ({e})"
+
+/-- Check `ws`'s blueprint site against its sources. An adopted site is recorded at once. -/
+def check (ws : Workspace) (info : BlueprintInfo) (flags : Array String := #[]) : IO BlueprintVerdict := do
+  let rec? ← load ws.root
+  let fp ← compute ws info flags ((rec?.map (·.files)).getD #[])
+  let stamp? ← siteStamp info.outDir
+  let v := verdict fp stamp? rec?
+  -- fresh but files were read (touched, same bytes): refresh the record's stat cache
+  if let (.fresh false, some r) := (v, rec?) then
+    if fp.reads > 0 then save ws.root { r with files := fp.files }
+  if let (.fresh true, some stamp) := (v, stamp?) then
+    save ws.root { total := fp.total, global := fp.global, top := fp.top, chapters := fp.chapters, site := stamp,
+                   flags, files := fp.files }
+  trace s!"check {verdictText v} in {fp.ms} ms: {fp.files.size} files, {fp.stats} stat, {fp.reads} read"
+  return v
+
+/-- A build from fingerprint `fp` exited 0: record it with the site as it is now. -/
+def commit (ws : Workspace) (info : BlueprintInfo) (fp : Fingerprint) (flags : Array String) : IO Bool := do
+  let some stamp ← siteStamp info.outDir | return false
+  save ws.root { total := fp.total, global := fp.global, top := fp.top, chapters := fp.chapters, site := stamp,
+                 flags, files := fp.files }
+  trace s!"commit {fp.total}"
+  return true
+
+/-! ## Site pages (what a rebuild changed) -/
+
+/-- Every `.html` file under `outDir` (relative paths) with its content hash. -/
+partial def pageHashes (outDir : System.FilePath) : IO (Array (String × UInt64)) := do
+  let out ← IO.mkRef #[]
+  let rec walk (rel : String) : IO Unit := do
+    let d : System.FilePath := if rel.isEmpty then outDir else outDir / rel
+    for n in ← (try Ideil.Rt.IO.listDir d catch _ => pure #[]) do
+      let r := if rel.isEmpty then n else s!"{rel}/{n}"
+      let p := outDir / r
+      if ← Ideil.Rt.IO.isDir p then walk r
+      else if n.endsWith ".html" then
+        if let some b ← (try some <$> Ideil.Rt.IO.readBytes p catch _ => pure none) then
+          out.modify (·.push (r, b.hash))
+  walk ""
+  return (← out.get).qsort (·.1 < ·.1)
+
+/-- Pages whose hash differs, or that are only in one of the two lists. -/
+def changedPages (before after : Array (String × UInt64)) : Array String :=
+  let changed := after.filterMap fun (p, h) =>
+    match before.find? (·.1 == p) with
+    | some (_, h0) => if h0 == h then none else some p
+    | none => some p
+  changed ++ (before.filterMap fun (p, _) => if after.any (·.1 == p) then none else some p)
+
+/-! ## Generator flags -/
+
+/-- The generic `vbp build` flags IDEIL adds: `--reproducible` when the project's VersoBlueprint
+has it (the eric-vergo fork's `feat/reproducible-output`: no build time, no Git metadata, relative
+source paths, so an unchanged page is byte-identical after a rebuild); upstream verso-blueprint
+has none, so nothing is added there. `IDEIL_BLUEPRINT_REPRODUCIBLE=off` never adds it. -/
+def generatorFlags (ws : Workspace) : IO (Array String) := do
+  if (← IO.getEnv "IDEIL_BLUEPRINT_REPRODUCIBLE") == some "off" then return #[]
+  let manifest ← try Ideil.Rt.IO.readFile ws.manifest catch _ => pure ""
+  let pkgDirs := #[ws.root / ".lake" / "packages" / "VersoBlueprint"] ++
+    (pathPackages manifest).map fun d => if d.startsWith "/" then (d : System.FilePath) else ws.root / d
+  for d in pkgDirs do
+    let f := d / "src" / "VersoBlueprint" / "VbpMain.lean"
+    if ← Ideil.Rt.IO.fileExists f then
+      let text ← try Ideil.Rt.IO.readFile f catch _ => pure ""
+      if (text.splitOn "\"--reproducible\"").length > 1 then return #["--reproducible"]
+  return #[]
+
+/-- `ideil --blueprint-status <folder>`: the fingerprint, the record and the verdict, as text
+(and the exit code: 0 fresh, 1 stale or missing, 2 no blueprint). Reads only; an adopted site is
+recorded like `check` does. -/
+def statusReport (folder : System.FilePath) : IO (String × UInt32) := do
+  let some ws ← find? folder | return (s!"{folder}: not in a Lake project", 2)
+  let some info ← ws.blueprint? | return (s!"{ws.root}: no Verso blueprint", 2)
+  let flags ← generatorFlags ws
+  let rec? ← load ws.root
+  let fp ← compute ws info flags ((rec?.map (·.files)).getD #[])
+  let v ← check ws info flags
+  let d ← dir
+  let lines := #[s!"project   {ws.root}", s!"generator {fp.generator}  document {fp.docModule}",
+    s!"flags     {" ".intercalate flags.toList}", s!"files     {fp.files.size} ({fp.stats} stat, {fp.reads} read) in {fp.ms} ms",
+    s!"total     {fp.total}  global {fp.global}",
+    s!"record    {(rec?.map (·.total)).getD "none"}  (cache {(d.map toString).getD "off (memory only)"})"] ++
+    fp.chapters.map (fun (c, h) => s!"chapter   {c} {h}") ++ #[s!"verdict   {verdictText v}"]
+  return ("\n".intercalate lines.toList, match v with | .fresh _ => 0 | _ => 1)
+
+end Ideil.Project.BlueprintCache
