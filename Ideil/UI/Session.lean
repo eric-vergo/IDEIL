@@ -143,6 +143,19 @@ def applySession (s : State) (sess : Session) (keepActive : Bool) (prefs : Bool 
   let last := if keepActive && opens.isEmpty then #[] else last
   (s, opens ++ last)
 
+/-- Round 5 F-3 (QA8-317): at startup, the restored tabs in `right` (their paths) form the right
+editor group (both groups non-empty, else one group as before); the active tab's group is focused. -/
+def splitRestored (s : State) (right : Array System.FilePath) : State :=
+  if right.isEmpty || s.isSplit then s else
+  let isR (d : EditorDoc) := right.contains d.doc.path
+  let l := s.docs.filter (!isR ·)
+  let r := s.docs.filter isR
+  if l.isEmpty || r.isEmpty then s else
+  let cur := s.cur
+  let idx (ds : Array EditorDoc) := (ds.findIdx? (·.doc.path == cur.doc.path)).getD 0
+  if isR cur then { s with docs := r, active := idx r, other? := some { docs := l, active := 0 }, activeGroup := 1 }
+  else { s with docs := l, active := idx l, other? := some { docs := r, active := 0 }, activeGroup := 0 }
+
 /-- Round 5 F-3 (QA8-317): the shell opened `p` (absolute, now the active tab): the first restored
 right-group tab to arrive moves to a new right group (focused, so the rest open there). -/
 def takeSessionGroup (s : State) (p : String) : State :=

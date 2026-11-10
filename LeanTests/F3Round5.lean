@@ -249,6 +249,11 @@ def sessionGroups (check : Check) : IO Unit := do
   check "QA8-317 restore: the window size asked for, the right group's tab after the left ones"
     (r.windowWant == some (1300, 850) && r.sessionRight.contains "/w/c.lean" &&
      (opened.idxOf? "/w/c.lean").any (fun i => (opened.idxOf? "/w/a.lean").any (· < i))) s!"{opened} {r.sessionRight}"
+  let st0 := { (V3Chrome.guiDocs 900 600 #["/w/a.lean", "/w/b.lean", "/w/c.lean"]) with active := 2 }
+  let st1 := st0.splitRestored #["/w/c.lean"]
+  check "QA8-317 startup restore: c.lean's right group again, focused (it was the active tab)"
+    (st1.isSplit && st1.activeGroup == 1 && st1.docs.size == 1 && st1.cur.doc.path.toString == "/w/c.lean" &&
+     ((st1.other?.map (·.docs.size)).getD 0) == 2) ""
   let arrive (s : State) (p : String) : State :=
     (s.openDoc { doc := { path := (System.FilePath.mk p) }, buf := Buffer.ofString "x\n" }).takeSessionGroup p
   let r1 := arrive (arrive (arrive r "/w/a.lean") "/w/b.lean") "/w/c.lean"

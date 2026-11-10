@@ -934,6 +934,7 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   -- the first given file is active, else the session's active tab
   let mut active := 0
   let mut restored : Array EditorDoc := #[]
+  let mut rightPaths : Array System.FilePath := #[]  -- F-3 (QA8-317): the right group's tabs
   if let some sess := sess? then
     let mut restoredActive := 0
     for i in [0:sess.tabs.size] do
@@ -943,6 +944,7 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
       if i ≤ sess.active then restoredActive := restored.size
       let buf := buf.setCursor ⟨t.line, t.col⟩
       restored := restored.push ({ buf, doc, scrollLine := min t.scrollLine (buf.lines.size - 1) } : EditorDoc).withLang
+      if t.group == 1 then rightPaths := rightPaths.push doc.path
     let absOf (d : EditorDoc) := FileTree.absOf cwd d.doc.path
     let given := docs
     docs := restored ++ given.filter fun g => !restored.any (absOf · == absOf g)
@@ -977,6 +979,8 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
     | some sess => { st.applySessionPrefs sess with active, sessionSaved := some sess, sessionRestored? := some sess }
     | none => st
   let st := { st with sessionOn, homeDir := (← IO.getEnv "HOME").getD "" }  -- F (QA7-404)
+  -- F-3 (QA8-317): the session's right group again (the active tab's group focused)
+  let st := State.splitRestored st rightPaths
   -- WP4-W1: no file: the Welcome tab, and the folder's tree in the sidebar
   let st := if !paths.isEmpty || !restored.isEmpty then st else
     let st := { st with docs := #[Welcome.doc st], active := 0 }
