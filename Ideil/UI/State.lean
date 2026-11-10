@@ -837,6 +837,11 @@ structure State where
   /-- Scroll lines of restored tabs not opened yet (absolute path, line): the shell's `openFile`
   applies one when it opens that path (`State.takeSessionScroll`). -/
   sessionScrolls : Array (String × Nat) := #[]
+  /-- Round 5 F-3 (QA8-317): restored tabs of the right editor group still to arrive (absolute
+  paths, in order); the first one that arrives splits the editor (`takeSessionGroup`). -/
+  sessionRight : Array String := #[]
+  /-- Round 5 F-3 (QA8-317): a window size (points) the GUI shell applies once (session restore). -/
+  windowWant : Option (Nat × Nat) := none
   -- Round 4 B3 (web window; `Ideil/UI/RunWeb.lean`) -------------------------------------------
   web : WebState := {}
   -- Round 4 B1 (blueprint build / serve; `Ideil/UI/RunBlueprint.lean`) -------------------------

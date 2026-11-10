@@ -200,6 +200,8 @@ structure Backend where
   setTitleNoDrag : Array Nat → IO Unit := fun _ => pure ()
   /-- The window is the key window (VS Code's shell turns `titleBar.inactiveBackground` when not). -/
   windowFocused : IO Bool := pure true
+  /-- Round 5 F-3 (QA8-317): size the window to `w × h` points (a restored session's window). -/
+  setWindowPt : Nat → Nat → IO Unit := fun _ _ => pure ()
   /-- A soft shadow (`ChromeOp.shadow`): rect, corner radius, blur (points), colour `0xRRGGBBAA`. -/
   shadowPx : (x y w h radius blur : Nat) → (color : UInt32) → IO Unit := fun _ _ _ _ _ _ _ => pure ()
   -- round 5 V4 end

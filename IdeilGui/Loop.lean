@@ -453,6 +453,10 @@ def zoomEvents (pf : Platform) (sh : Shell) (evs : Array Event) : IO (Shell × A
 quits. -/
 def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (Option Shell) := do
   let pf := platformOf b
+  -- F-3 (QA8-317): a restored session's window size, once
+  let sh ← match sh.st.windowWant with
+    | some (w, h) => do b.setWindowPt w h; pure { sh with st := { sh.st with windowWant := none } }
+    | none => pure sh
   let (sh, evs) ← readInput b sh
   let (sh, evs) ← zoomEvents pf sh evs
   tickOnce hooks pf (fun _ => pure evs) (present b) pollMs sh

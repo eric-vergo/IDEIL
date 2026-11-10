@@ -487,6 +487,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
       | some p => (st.setBuf (st.buf.setCursor p)).setAnchor none
       | none => st
     let st := st.takeSessionScroll (FileTree.absOf cwd path).toString  -- round 4 W2: a restored tab's scroll
+    let st := st.takeSessionGroup (FileTree.absOf cwd path).toString  -- F-3 (QA8-317): its editor group
     -- F-3 (QA8-313): opened by a single press on its Explorer row: the focus stays in the tree
     let st := if st.treeFocusFor == some (FileTree.absOf cwd path) then { st with focus := .sidebar, treeFocusFor := none }
       else { st with treeFocusFor := none }

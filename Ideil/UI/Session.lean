@@ -1,4 +1,5 @@
 import Ideil.UI.RunTree
+import Ideil.UI.RunSplit  -- F-3 (QA8-317)
 
 /-!
 # Session restore per project (round 4 W2), the reducer side
@@ -55,13 +56,15 @@ def Session.ofState (s : State) : Option Session :=
   let mut tabs : Array SessionTab := #[]
   let mut active := 0
   -- round 4 C4: both editor groups' tabs (focused group first; restored as one group)
+  -- F-3 (QA8-317): each tab's group (the focused group is `activeGroup`'s side)
   for i in [0:s.allDocs.size] do
     let d := s.allDocs[i]!
     unless State.sessionKeeps d do continue
     if i == s.active then active := tabs.size
     let c := d.buf.cursor
+    let group := if !s.isSplit then 0 else if i < s.docs.size then s.activeGroup else 1 - s.activeGroup
     tabs := tabs.push { path := (s.absPath d.doc.path).toString, line := c.line, col := c.col,
-                        scrollLine := d.scrollLine }
+                        scrollLine := d.scrollLine, group }
   -- F-4 (QA6-408)'s rule: an infoview that opened by itself keeps the saved choice
   let infoview := if s.infoAuto && s.prefs.infoview then
       (s.sessionSaved.bind (·.infoview)).orElse fun _ => s.configSaved.infoview
@@ -70,7 +73,8 @@ def Session.ofState (s : State) : Option Session :=
   return some { root, tabs, active, sidebar := some s.prefs.sidebar, infoview,
                 sidebarWidth := some sp.sidebarWidth, infoWidth := some sp.infoWidth,
                 panelRows := sp.panelRows, panelVisible := s.build.visible,
-                panelTab := panelTabName s.panel.tab, splitWidth := sp.splitWidth, panePts := pts }  -- C4
+                panelTab := panelTabName s.panel.tab, splitWidth := sp.splitWidth, panePts := pts,  -- C4
+                window := s.pxGeom.map fun g => (g.winW, g.winH) }  -- F-3 (QA8-317)
 
 namespace State
 
@@ -92,6 +96,7 @@ def applySessionPrefs (s : State) (sess : Session) : State :=
     panelPt := sess.panePts.clamp.panel.getD 0, splitPt := sess.panePts.clamp.split.getD 0 }
   let s := { s with prefs := p, build := { s.build with visible := sess.panelVisible },
                     panel := { s.panel with tab := (panelTabOf? sess.panelTab).getD s.panel.tab } }
+  let s := { s with windowWant := sess.window }  -- F-3 (QA8-317): the GUI shell sizes the window
   if sess.infoview.isSome then { s with infoAuto := false } else s
 
 /-- The index of the open tab showing `p` (absolute). -/
@@ -108,9 +113,14 @@ def applySession (s : State) (sess : Session) (keepActive : Bool) (prefs : Bool 
   -- (`keepActive`: the session's active tab opens in its place; the current tab is re-selected)
   let rest := (sess.tabs.toList.zipIdx.filter fun (_, i) => keepActive || i != sess.active).map (·.1)
   let fresh := (rest.filter fun t => (s.tabOfPath? t.path).isNone).toArray
+  -- F-3 (QA8-317): the left group's tabs first, then the right group's (the first of them to
+  -- arrive splits the editor, the rest open in that focused group)
+  let fresh := fresh.filter (·.group == 0) ++ fresh.filter (·.group == 1)
+  let right := (fresh.filter (·.group == 1)).map (·.path) ++
+    ((act.filter fun t => t.group == 1 && (s.tabOfPath? t.path).isNone && !keepActive).map (·.path)).toArray
   let scrolls := (fresh ++ (act.filter fun t => (s.tabOfPath? t.path).isNone).toArray).filterMap fun t =>
     if t.scrollLine == 0 then none else some (t.path, t.scrollLine)
-  let s := { s with sessionScrolls := scrolls }
+  let s := { s with sessionScrolls := scrolls, sessionRight := if s.isSplit then #[] else right }
   let opens : Array Cmd := fresh.map fun t => .openFile ⟨t.path⟩ (goto := goto t)
   -- the Welcome tab gives way to the session's tabs (an inactive one is closed here; the active
   -- one is replaced by the first open, `openDoc`)
@@ -132,6 +142,13 @@ def applySession (s : State) (sess : Session) (keepActive : Bool) (prefs : Bool 
   -- `keepActive` with nothing to re-select (a Welcome tab): no extra open
   let last := if keepActive && opens.isEmpty then #[] else last
   (s, opens ++ last)
+
+/-- Round 5 F-3 (QA8-317): the shell opened `p` (absolute, now the active tab): the first restored
+right-group tab to arrive moves to a new right group (focused, so the rest open there). -/
+def takeSessionGroup (s : State) (p : String) : State :=
+  if s.sessionRight.isEmpty || !s.sessionRight.contains p then s else
+  let s := { s with sessionRight := s.sessionRight.erase p }
+  if s.isSplit then s else (s.moveTabToOther s.active).1
 
 /-- The shell's `openFile` of `p` (absolute) consumes a restored tab's scroll line. -/
 def takeSessionScroll (s : State) (p : String) : State :=

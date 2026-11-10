@@ -228,7 +228,34 @@ def parity (check : Check) : IO Unit := do
   let a := (gd.runMenuAction Command.run .closeAll).1
   check "QA8-319 Close All keeps only the unsaved tab" (a.docs.map (·.doc.path.toString) == #["/w/d.lean"]) s!"{a.docs.map (·.doc.path)}"
 
+/-- QA8-317: the session keeps each tab's editor group and the window size; a restore splits the
+editor again (the first right-group tab to arrive) and asks for the window size. -/
+def sessionGroups (check : Check) : IO Unit := do
+  let g := V3Chrome.guiDocs 1300 850 #["/w/a.lean", "/w/b.lean", "/w/c.lean"]
+  let g := { g with tree := FileTree.ofRoot "/w" "/w" }
+  let sp := (g.moveTabToOther 2).1  -- c.lean to a right group (focused)
+  let some sess := Session.ofState sp | check "QA8-317 session" false ""; return
+  let grp := sess.tabs.map fun t => (t.path, t.group)
+  check "QA8-317 the session: each tab's group, the window size"
+    (grp.contains ("/w/c.lean", 1) && grp.contains ("/w/a.lean", 0) && grp.contains ("/w/b.lean", 0) && sess.window == some (1300, 850)) s!"{grp} {sess.window}"
+  let txt := sess.toText
+  check "QA8-317 the session file round-trips the groups and the window"
+    ((Session.ofText txt).map (fun x => (x.tabs.map (·.group), x.window)) == some (sess.tabs.map (·.group), sess.window)) txt
+  -- restore into a fresh state: the opens come left first; the right one splits on arrival
+  let fresh := { (V3Chrome.guiDocs 900 600 #["/w/x.lean"]) with tree := FileTree.ofRoot "/w" "/w" }
+  let (r, cmds) := fresh.applySession sess false
+  let opened := cmds.filterMap fun c => match c with | .openFile p .. => some p.toString | _ => none
+  check "QA8-317 restore: the window size asked for, the right group's tab after the left ones"
+    (r.windowWant == some (1300, 850) && r.sessionRight.contains "/w/c.lean" &&
+     (opened.idxOf? "/w/c.lean").any (fun i => (opened.idxOf? "/w/a.lean").any (· < i))) s!"{opened} {r.sessionRight}"
+  let arrive (s : State) (p : String) : State :=
+    (s.openDoc { doc := { path := (System.FilePath.mk p) }, buf := Buffer.ofString "x\n" }).takeSessionGroup p
+  let r1 := arrive (arrive (arrive r "/w/a.lean") "/w/b.lean") "/w/c.lean"
+  check "QA8-317 restore: c.lean arrives in a right group, a.lean and b.lean stay left"
+    (r1.isSplit && r1.cur.doc.path.toString == "/w/c.lean" && ((r1.other?.map (·.docs.map (·.doc.path.toString))).getD #[]).contains "/w/a.lean") ""
+
 def run (check : Check) : IO Unit := do
+  sessionGroups check
   parity check
   macKeys check
   terminalOutline check

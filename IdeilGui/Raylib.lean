@@ -356,6 +356,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   chromeTilesMark := rlPxOp 7 0 0 0 0 0 0 0 0  -- round 5 V3
   titleInset := return (← rlTitleInset).toNat  -- round 5 V4
   windowFocused := rlWindowFocused
+  setWindowPt w h := rlSetWindow w.toUInt32 h.toUInt32  -- F-3 (QA8-317)
   shadowPx x y w h r bl col := rlPxOp 8 x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 r.toUInt32 bl.toUInt32 col 0
   setTitleNoDrag rs := do
     if rs == (← noDragRef.get) then return

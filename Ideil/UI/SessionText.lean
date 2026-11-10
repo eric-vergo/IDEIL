@@ -31,6 +31,8 @@ structure SessionTab where
   line : Nat := 0
   col : Nat := 0
   scrollLine : Nat := 0
+  /-- Round 5 F-3 (QA8-317): the editor group, 0 left, 1 right (a fifth tab field; absent: 0). -/
+  group : Nat := 0
 deriving Repr, BEq, Inhabited
 
 structure Session where
@@ -52,6 +54,8 @@ structure Session where
   splitWidth : Nat := 0
   /-- Round 5 V5: the pane sizes in points (`UIConfig.panePts`' keys). -/
   panePts : PanePts := {}
+  /-- Round 5 F-3 (QA8-317): the GUI window's size in points (`window = <w> <h>`). -/
+  window : Option (Nat × Nat) := none
 deriving Repr, BEq, Inhabited
 
 namespace Session
@@ -63,7 +67,8 @@ private def parseBool? : String → Option Bool
   | "off" | "false" | "0" => some false
   | _ => none
 
-def tabLine (t : SessionTab) : String := s!"tab = {t.path}\t{t.line}\t{t.col}\t{t.scrollLine}"
+def tabLine (t : SessionTab) : String :=
+  s!"tab = {t.path}\t{t.line}\t{t.col}\t{t.scrollLine}" ++ (if t.group == 0 then "" else s!"\t{t.group}")
 
 def toLines (s : Session) : Array String :=
   #[s!"version = {s.version}", s!"root = {s.root}", s!"active = {s.active}"] ++
@@ -75,6 +80,7 @@ def toLines (s : Session) : Array String :=
   (if s.panelTab.isEmpty then #[] else #[s!"panelTab = {s.panelTab}"]) ++
   (if s.splitWidth == 0 then #[] else #[s!"splitWidth = {s.splitWidth}"]) ++
   s.panePts.toLines ++  -- round 5 V5
+  (s.window.map fun (w, h) => #[s!"window = {w} {h}"]).getD #[] ++  -- F-3 (QA8-317)
   s.tabs.map tabLine
 
 def toText (s : Session) : String := "\n".intercalate s.toLines.toList ++ "\n"
@@ -93,7 +99,7 @@ def parseTab? (v : String) : Option SessionTab :=
     let p := p.trimAscii.toString
     if p.isEmpty then none else
     let n (i : Nat) : Nat := ((ns[i]?).bind (·.trimAscii.toString.toNat?)).getD 0
-    some { path := p, line := n 0, col := n 1, scrollLine := n 2 }
+    some { path := p, line := n 0, col := n 1, scrollLine := n 2, group := min 1 (n 3) }
 
 /-- The lines of a session file; `none` without a `root` or with another `version`. -/
 def ofLines (ls : Array String) : Option Session :=
@@ -118,6 +124,10 @@ def ofLines (ls : Array String) : Option Session :=
       | "panelVisible" => { s with panelVisible := (parseBool? v).getD s.panelVisible }
       | "panelTab" => { s with panelTab := v }
       | "splitWidth" => (v.toNat?.map fun n => { s with splitWidth := n }).getD s
+      | "window" =>  -- F-3 (QA8-317)
+        match (v.splitOn " ").filter (!·.isEmpty) |>.map String.toNat? with
+        | [some w, some h] => if w ≥ 100 && h ≥ 100 then { s with window := some (w, h) } else s
+        | _ => s
       | "sidebarWidthPt" | "infoWidthPt" | "panelHeightPt" | "splitWidthPt" =>  -- round 5 V5
         match s.panePts.read? k v with | some pp => { s with panePts := pp } | none => s
       | "tab" =>
