@@ -64,13 +64,28 @@ counts 159 gui refs on 137 rows that assert nothing.
 
 ## Mutation checks (each test must fail on the broken feature)
 
+Each mutant was applied to the source, built, run against the named test(s), then reverted (scratch drivers; the
+GUI ones in rounds of four, one per flow).
+
 | # | mutant | test | result |
 |---|---|---|---|
-| M1 | `expect`'s `~` always true (`Script.holds`) | `ideil-gui-test` | killed |
+| M1 | `expect`'s `~` always true (`Script.holds`) | `ideil-gui-test` | killed (2 checks) |
 | M4 | the `[ Restart File ]` row press does nothing (`RunChrome`) | scenario 100 | killed |
 | M12 | a press on a panel list row only selects (`RunPanel`) | scenario 99 | killed (a first mutant in `RunMenu.panelJump` survived: that is the context menu's path, not the press: mutant moved) |
 | M15 | `IDEIL_NO_MOUSE` ignored (`App.lean`) | `test_t1b.py` | killed |
-| G1 | the stb text path (`GOLDEN_ENV=IDEIL_UI_TEXT=stb`) | `golden.sh` | (see below) |
+| M5 | Reveal in Blueprint's answer ignored (`RunWebJump.revealFoundMsg`) | `t1b_web_flow` | killed (step 21: `kind = web 1`, got `text`) |
+| M6 | `lean:decl` jump to line 0 (`declFoundMsg`) | `t1b_web_flow` | killed (step 17: `cursor ~ 3:`, got `1:1`) |
+| M7 | the find bar's Enter does not advance (`webfind.m`) | `t1b_web_flow` | killed (`findcount = 2 of 2`, got `1 of 2`) |
+| M2 | the strip's pin button does nothing (`RunChrome`) | `t1b_infoview` | killed (`pinned = true`) |
+| M3 | the strip's pause button does nothing | `t1b_infoview` | killed (`paused = true`) |
+| M17 | a press on a toggle row does not collapse (`RunInfoview.press`) | `t1b_infoview` | killed (`screen ~ ▸ Tactic state`) |
+| M13 | the status problems item does nothing | `t1b_chrome` | killed (`panel ~ problems`, got `hidden`) |
+| M14 | Go Back (title bar ←) does nothing | `t1b_chrome` | killed (`tab = a.lean`) |
+| M16 | a middle press on a tab does not close it (`RunMouse`) | `t1b_chrome` | killed (step 9, `tabs`) |
+| M9 | every blueprint tab reloads after a build, changed or not | `t1b_fresh_flow` | first run: survived (the marker check raced the reload); test fixed (counts `keep-reload` in the trace after the build, and goes back to the chapter after Open, which loads the home page): see below |
+| M11 | the rebuild-on-save debounce 2 s → 0 | `t1b_fresh_flow` | see below |
+| G1 | the stb text path (`GOLDEN_ENV=IDEIL_UI_TEXT=stb`) | `golden.sh` | killed (5 of 7 states, up to 31 ‰) |
+| G2 | the tab label size 13 → 12 (`PxTabs.font`) | `golden.sh` | first run: survived (1.5 ‰ of the window, under the 5 ‰ bound); comparer made per-tile (64 × 64 pt, 5 ‰ each): killed (worst tile 115 ‰) |
 
 ## Suite times and flakes
 
