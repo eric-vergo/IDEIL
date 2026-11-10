@@ -1,0 +1,163 @@
+import Ideil.UI.State
+import Ideil.UI.PxTargets
+import IdeilGui.WebTest
+
+/-!
+# Scripted GUI assertions: what `expect` and `probe` read (WP5-T1b)
+
+`docs/decisions/WP5-T1b-harness.md`. The GUI shell (`IdeilGui.Loop.present`) leaves the state and the
+composed screen of every presented frame here (`lastState`, `lastScreen`: two `IO.Ref` writes, no
+work); a script's `expect <key> … <op> <pattern>` / `probe <key>` steps (`IdeilGui.Script`) read them
+through `value`, so a real raylib run can assert on behaviour (the active tab, the cursor, the
+overlay, the text on screen, the named targets) instead of on pixels. Keys:
+
+| key | value |
+|---|---|
+| `tab`, `title`, `file`, `kind` | the active tab's name, the window title (`name • — IDEIL`), its path, its kind |
+| `cursor`, `line`, `lines` | `line:col` (1-based), the cursor line's text, the line count |
+| `dirty`, `readonly`, `diags` | `true` / `false`, the diagnostics count |
+| `tabs`, `tabs2`, `group`, `docs` | the focused group's tab names (`*` = dirty) joined by ` | `, the other group's, the focused group's index, the tab count |
+| `focus`, `mode`, `overlay` | `editor` / `sidebar` / …; the mode; `none`, `pick <mode> <query>`, `menu <rows>`, `dialog <title> [<buttons>]`, `popup` |
+| `message`, `clipboard` | the message (the toast's text), the internal clipboard |
+| `panel`, `sidebar`, `infoview`, `prefs` | the panel's tab and height (`hidden`), the side bar / infoview shown |
+| `pinned`, `paused`, `goals` | the infoview's pin and pause, the goal lines |
+| `webtabs` | `id url [detached] [failed]` of each web tab, `; `-joined |
+| `screen`, `chrome` | the frame's cell text (rows joined by newlines) plus its pixel chrome's texts; only the chrome's texts |
+| `targets`, `target <name>` | every named target (`Ideil.UI.PxTargets`), or one's `x y w h` (`none`) |
+| `page <id> <query>` | the page's answer (`IdeilGui.WebTest.query`; asked again every 150 ms while an `expect` waits) |
+| `freshness` | the blueprint's freshness (`fresh`, `stale [chapters]`, `building`, `unknown`), its status label, ` building` while a build runs |
+| `filecount <path> <text…>` | how many lines of the file contain the text (`$NAME` paths from the environment; `0` when missing) |
+| `log <text>` | `true` once a `web …` trace line containing `text` was seen (the event queue's lines) |
+-/
+
+namespace IdeilGui.Probe
+
+open Ideil.Core Ideil.Term Ideil.UI
+
+initialize lastState : IO.Ref (Option State) ← IO.mkRef none
+initialize lastScreen : IO.Ref (Option Screen) ← IO.mkRef none
+/-- Page answers by query tag: (answer, ms the query was last sent; 0: never). -/
+initialize pageAnswers : IO.Ref (Array (String × String × Nat)) ← IO.mkRef #[]
+/-- The web event lines seen (`webViewPoll`), for `log`; the last 400. -/
+initialize webLines : IO.Ref (Array String) ← IO.mkRef #[]
+
+/-- A frame was presented (`Loop.present`). -/
+def record (st : State) (scr : Screen) : IO Unit := do
+  lastState.set (some st)
+  lastScreen.set (some scr)
+
+/-- `evalr` lines are answers (`c/ideil_gui_webtest.m`): kept; the rest of the web lines too. -/
+def noteWebLine (l : String) : IO Unit := do
+  webLines.modify fun a => (if a.size ≥ 400 then a.extract 1 a.size else a).push l
+  match l.splitOn "\t" with
+  | "evalr" :: _ :: tag :: rest =>
+    let ans := "\t".intercalate rest
+    pageAnswers.modify fun a => match a.findIdx? (·.1 == tag) with
+      | some i => a.modify i fun (t, _, ms) => (t, ans, ms)
+      | none => a.push (tag, ans, 0)
+  | _ => pure ()
+
+def screenText (scr : Screen) : String :=
+  let rows := scr.cells.map fun r => String.ofList (r.toList.filterMap fun c => if c.cont then none else some c.ch)
+  "\n".intercalate rows.toList
+
+def chromeText (scr : Screen) : String :=
+  " | ".intercalate (scr.chrome.toList.filterMap fun | .text _ _ t .. => some t | _ => none)
+
+private def b2s (b : Bool) : String := if b then "true" else "false"
+
+def tabList (ds : Array EditorDoc) : String :=
+  " | ".intercalate (ds.toList.map fun d => d.tabName ++ (if d.doc.dirty then "*" else ""))
+
+def overlayText (s : State) : String :=
+  match s.overlay with
+  | none => "none"
+  | some (.prompt d) => s!"dialog {d.title} [{", ".intercalate (d.buttons.toList.map (·.1))}]"
+  | some (.popup _) => "popup"
+  | some (.quickPick q) => s!"pick {reprStr q.mode} {q.query}"
+  | some (.contextMenu m) => s!"menu {", ".intercalate (m.items.toList.map (·.title))}"
+
+/-- The value of probe `key` (see the module doc) on a frame; page queries are `pageValue`'s. -/
+def value (s : State) (scr : Screen) (key : String) : String :=
+  let cur := s.cur.buf.cursor
+  match key.splitOn " " with
+  | ["tab"] => s.cur.tabName
+  | ["title"] => s!"{s.cur.tabName}{if s.doc.dirty then " •" else ""} — IDEIL"
+  | ["file"] => s.doc.path.toString
+  | ["kind"] => match s.cur.kind with
+    | .text => "text" | .diff _ => "diff" | .themeEditor => "themeEditor" | .welcome => "welcome"
+    | .image _ => "image" | .markdown _ => "markdown" | .web w => s!"web {w.id}"
+  | ["cursor"] => s!"{cur.line + 1}:{cur.col + 1}"
+  | ["line"] => s.cur.buf.lines.getD cur.line ""
+  | ["lines"] => toString s.cur.buf.lines.size
+  | ["dirty"] => b2s s.doc.dirty
+  | ["readonly"] => b2s s.readOnly
+  | ["diags"] => toString s.diagnostics.size
+  | ["tabs"] => tabList s.docs
+  | ["tabs2"] => (s.other?.map (tabList ·.docs)).getD "(no split)"
+  | ["group"] => toString s.activeGroup
+  | ["docs"] => toString s.docs.size
+  | ["focus"] => (reprStr s.focus).replace "Ideil.UI.Focus." ""
+  | ["mode"] => (reprStr s.mode).replace "Ideil.UI.Mode." ""
+  | ["overlay"] => overlayText s
+  | ["message"] => s.message
+  | ["clipboard"] => s.clipboard
+  | ["panel"] => match s.prefs.panelRows with
+    | none => "hidden"
+    | some n => s!"{(reprStr s.panel.tab).replace "Ideil.UI.PanelTab." ""} {n}"
+  | ["sidebar"] => b2s s.prefs.sidebar
+  | ["infoview"] => b2s s.prefs.infoview
+  | ["prefs"] => reprStr s.prefs
+  | ["pinned"] => b2s s.infoState.pinned.isSome
+  | ["paused"] => b2s s.infoState.paused
+  | ["goals"] => " / ".intercalate s.cur.goalsText.toList
+  | ["webtabs"] => "; ".intercalate (s.webTabs.toList.map fun w =>
+      s!"{w.id} {w.url}{if w.detached then " detached" else ""}{if w.failed then " failed" else ""}")
+  | ["freshness"] =>
+    let f := match s.blueprint.freshness with
+      | .unknown => "unknown" | .fresh => "fresh" | .building => "building"
+      | .stale cs => s!"stale [{", ".intercalate cs.toList}]"
+    s!"{f}{if s.blueprint.freshLabel.isEmpty then "" else s!" ({s.blueprint.freshLabel})"}{if s.blueprint.building then " building" else ""}"
+  | ["screen"] => screenText scr ++ "\n" ++ chromeText scr
+  | ["chrome"] => chromeText scr
+  | ["targets"] => " ".intercalate ((PxTargets.lines s).toList.filter (!·.startsWith "#") |>.map fun l => (l.splitOn " ").headD "")
+  | ["target", n] => match PxTargets.find? s n with
+    | some r => s!"{r.x} {r.y} {r.w} {r.h}"
+    | none => "none"
+  | _ => s!"(unknown probe '{key}')"
+
+/-- `page <id> <query…>`: the last answer to that query (`(pending)` before the first), asking the
+page again (`ask id tag js`) when the last question is older than 150 ms. -/
+def pageValue (id : Nat) (words : List String) (ask : Nat → String → String → IO Unit) : IO String := do
+  let some js := WebTest.query words | return s!"(unknown page query '{" ".intercalate words}')"
+  let tag := s!"q{id}:{" ".intercalate words}"
+  let now ← IO.monoMsNow
+  let a ← pageAnswers.get
+  let (ans, sent) := match a.find? (·.1 == tag) with
+    | some (_, ans, ms) => (ans, ms)
+    | none => ("(pending)", 0)
+  if sent == 0 || now ≥ sent + 150 then
+    pageAnswers.modify fun a => match a.findIdx? (·.1 == tag) with
+      | some i => a.modify i fun (t, x, _) => (t, x, now)
+      | none => a.push (tag, ans, now)
+    ask id tag js
+  return ans
+
+/-- A probe on the last presented frame (`(no frame)` before the first). -/
+def probe (ask : Nat → String → String → IO Unit) (key : String) : IO String := do
+  match key.splitOn " " with
+  | "page" :: id :: words => pageValue (id.toNat?.getD 0) words ask
+  | "filecount" :: path :: words =>
+    -- lines of `path` (`$NAME` from the environment) that contain the text; 0 when it is missing
+    let path ← if path.startsWith "$" then pure ((← IO.getEnv (path.drop 1).toString).getD "") else pure path
+    let t := " ".intercalate words
+    let text ← try IO.FS.readFile path catch _ => pure ""
+    return toString ((text.splitOn "\n").filter (·.contains t)).length
+  | "log" :: words =>
+    let t := " ".intercalate words
+    return b2s ((← webLines.get).any (·.contains t))
+  | _ =>
+    let (some st, some scr) := (← lastState.get, ← lastScreen.get) | return "(no frame)"
+    return value st scr key
+
+end IdeilGui.Probe

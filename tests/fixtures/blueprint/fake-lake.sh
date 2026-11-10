@@ -14,7 +14,8 @@
 # Round 5 B9: every invocation is appended to $IDEIL_FAKE_LAKE_LOG when set (`lake <args>`: "no vbp ran" is
 # asserted on it); a `.sleep` file in the project root makes `vbp build` sleep that many seconds first (a build
 # long enough to see `rebuilding`); a `.change` file names a site page (`Two/index.html`) the build rewrites with
-# new bytes (a page a rebuild changed), then is removed.
+# new bytes (a page a rebuild changed), then is removed. WP5-T1b: `.change2` becomes `.change` for the build after;
+# a `FAIL` in a blueprint/*.lean file makes `vbp build` print an error and exit 1.
 [ -n "${IDEIL_FAKE_LAKE_LOG:-}" ] && echo "lake $*" >> "$IDEIL_FAKE_LAKE_LOG"
 case "$1" in
   exe)
@@ -28,12 +29,15 @@ case "$1" in
       exit 0
     fi
     if [ -e .sleep ]; then sleep "$(cat .sleep)"; fi
+    # WP5-T1b: a chapter whose text says FAIL makes the build fail (the rebuild-failed banner)
+    if grep -q FAIL blueprint/*.lean 2>/dev/null; then echo "error: blueprint/Chapter.lean:2:1: FAIL"; exit 1; fi
     # round 4 B2: a site copied in beforehand (tests/fixtures/blueprint/_out) is kept, so a rebuild re-reads the same pages
     mkdir -p _out/site/html-multi/-verso-data
     [ -e _out/site/html-multi/index.html ] || printf '<html><body>fake blueprint</body></html>\n' > _out/site/html-multi/index.html
     # round 5 B9: every build rewrites the manifest (the site stamp), a `.change` page gets new bytes
     printf '{"built": "%s"}\n' "$(date +%s)" > _out/site/html-multi/-verso-data/blueprint-manifest.json
     if [ -e .change ]; then p="_out/site/html-multi/$(cat .change)"; mkdir -p "$(dirname "$p")"; echo "<!-- rebuilt $(date +%s%N) -->" >> "$p"; rm -f .change; fi
+    [ -e .change2 ] && mv .change2 .change  # WP5-T1b: the next build's changed page
     case "$*" in
       *--serve*)
         echo "Preview URL: http://127.0.0.1:8123/"

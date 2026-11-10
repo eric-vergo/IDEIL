@@ -47,13 +47,18 @@ static WKWebView *focusedPage(void) {
   return nil;
 }
 
+/* The find bar in page `w` (also the scripted GUI's `web <id> find`, c/ideil_gui_webtest.m). */
+void ideil_webview_find_on(WKWebView *w) {
+  [w evaluateJavaScript:kFind completionHandler:^(id r, NSError *e) {
+    if (e && getenv("IDEIL_WEB_TRACE")) NSLog(@"ideil web find: %@", e);
+  }];
+}
+
 /* Cmd-F on a focused page: show (or focus) the find bar. NO when no page has the keys. */
 BOOL ideil_webview_find(void) {
   WKWebView *w = focusedPage();
   if (!w) return NO;
-  [w evaluateJavaScript:kFind completionHandler:^(id r, NSError *e) {
-    if (e && getenv("IDEIL_WEB_TRACE")) NSLog(@"ideil web find: %@", e);
-  }];
+  ideil_webview_find_on(w);
   return YES;
 }
 #endif

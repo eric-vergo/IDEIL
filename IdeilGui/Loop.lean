@@ -9,6 +9,7 @@ import Ideil.UI.PxChrome  -- round 5 V1
 import IdeilGui.Palette  -- round 5 V2
 import Ideil.UI.PxFrame  -- round 5 V3
 import Ideil.UI.PxTargets
+import IdeilGui.Probe  -- WP5-T1b
 
 /-!
 # GUI main loop
@@ -312,6 +313,7 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     let (fc, fr) := PxFrame.fitGrid sh.st g
     b.setGridExtra (g.winW - min g.winW (fc * g.cellW / 100)) (g.winH - min g.winH (fr * g.cellH / 100))
   frame b sh.prev scr
+  Probe.record sh.st scr  -- WP5-T1b: what a script's `expect` / `probe` steps read
   let webSync ← webSync b sh.st scr sh.webSync (if sh.st.pxGeom.isSome then PxFrame.webRect sh.st else fun _ => none)  -- round 5 B8: the native web views follow
   return { sh with prev := some scr, needFrame := false, webSync }
 

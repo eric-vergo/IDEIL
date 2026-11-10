@@ -4,6 +4,7 @@ import IdeilGui.Mouse
 import IdeilGui.Script
 import Ideil.Term.Ansi
 import IdeilGui.Palette
+import IdeilGui.Probe  -- WP5-T1b
 
 /-!
 # raylib backend
@@ -91,6 +92,8 @@ render resolution) as a PNG when `endFrame` presents it; `true`: save the canvas
 @[extern "ideil_gui_webview_load"] opaque rlWvLoad (id : UInt32) (url : @& String) : IO Unit
 @[extern "ideil_gui_webview_go"] opaque rlWvGo (id : UInt32) (verb : @& String) : IO Unit
 @[extern "ideil_gui_webview_eval"] opaque rlWvEval (id : UInt32) (js : @& String) : IO Unit  -- round 5 B9
+/-- WP5-T1b (`c/ideil_gui_webtest.m`): a scripted page query; the answer comes back as an `evalr` event. -/
+@[extern "ideil_gui_webview_query"] opaque rlWvQuery (id : UInt32) (tag js : @& String) : IO Unit
 @[extern "ideil_gui_webview_detach"] opaque rlWvDetach (id : UInt32) (title url : @& String) : IO Unit
 @[extern "ideil_gui_webview_dock"] opaque rlWvDock (id : UInt32) : IO Unit
 @[extern "ideil_gui_webview_snapshot"] opaque rlWvSnapshot (id : UInt32) (path : @& String) : IO Bool
@@ -318,8 +321,8 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   webViewSnapshot i p := rlWvSnapshot i.toUInt32 p
   webViewPoll := do
     let ls ← rlWvPoll
-    for l in ls do webTrace l
-    return ls
+    for l in ls do webTrace l; Probe.noteWebLine l  -- WP5-T1b
+    return ls.filter (!·.startsWith "evalr\t")  -- WP5-T1b: the scripts' answers stay in the shell
   -- round 5 V1: pixel chrome
   pixelChrome := chrome
   chromeClear := rlPxClear
@@ -385,6 +388,9 @@ def driver : IO Script.Driver := do
     unless canvas do shotPending.set (some p)  -- round 5 B8: web pages composited after endFrame
   return { shot := fun p => shot (place p), shotBeforeEnd := !canvas, resize := resizeCells,
            resizePt := fun w h => rlSetWindow w.toUInt32 h.toUInt32,  -- round 5 V3
-           geometry := some (s!"{dir}ideil-gui-geometry-{← IO.Process.getPID}.txt", geometryLine) }
+           geometry := some (s!"{dir}ideil-gui-geometry-{← IO.Process.getPID}.txt", geometryLine),
+           -- WP5-T1b: `expect` / `probe` / `web` steps
+           probe := Probe.probe fun i tag js => rlWvQuery i.toUInt32 tag js,
+           web := fun i tag js => rlWvQuery i.toUInt32 tag js, exitOnFail := true }
 
 end IdeilGui.Raylib

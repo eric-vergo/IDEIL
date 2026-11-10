@@ -223,6 +223,11 @@ target ideil_gui_webeval_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_webeval.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webeval.m"
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
+/-- WP5-T1b: the scripted GUI's page queries (`web` / `expect page` steps; a test hook). -/
+target ideil_gui_webtest_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_webtest.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webtest.m"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
 target ideil_gui_webview2_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_webview2.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webview2.m"
@@ -388,6 +393,7 @@ lean_exe «ideil-gui» where
     ideil_gui_webfind_o,  -- round 5 B7
     ideil_gui_webeval_o,  -- round 5 B9
     ideil_gui_webview4_o,  -- round 5 F-12
+    ideil_gui_webtest_o,  -- WP5-T1b
     ideil_gui_ui_o, ideil_gui_px_o, ideil_gui_icons_o,  -- round 5 V1
     ideil_gui_tiles_o]  -- round 5 V3
   -- `-e`: start at the trampoline in c/ideil_gui_main.c (see docs/decisions/WP-14-main-thread.md).
@@ -428,3 +434,9 @@ lean_exe «ideil-features» where
 lean_lib T1Tests where
   roots := #[`LeanTests.T1Coverage]
 -- WP5-T1 end (2)
+
+-- WP5-T1b begin
+/-- WP5-T1b: the scripted-GUI assertion harness (`LeanTests/T1bHarness.lean`, run by `ideil-gui-test`). -/
+lean_lib T1bTests where
+  roots := #[`LeanTests.T1bHarness]
+-- WP5-T1b end
