@@ -57,9 +57,7 @@ def overlayTiles (s : State) (l : Layout) (p : PxLayout) (msgInk : Bool := true)
     #[{ src := r, x, y, name := n }]
   match s.overlay with
   | some (.quickPick _) => pure ()  -- round 5 V3: `PxPick`
-  | some (.contextMenu m) =>
-    if let some pm := m.toParent? then out := out ++ over (contextMenuRect s pm) "menu.parent"
-    out := out ++ over (contextMenuRect s m) "menu"
+  | some (.contextMenu _) => pure ()  -- round 5 V3: `PxMenu`
   | some (.prompt d) => out := out ++ over (d.rect s.cols s.rows) "dialog"
   | _ => pure ()
   if s.mode == .help then out := out ++ over (helpRect s.cols s.rows true) "help"
@@ -85,7 +83,10 @@ def toCell (s : State) (x y : Nat) (strict : Bool := false) : Option (Nat × Nat
   let p ← l.px
   if p.status.contains x y && !l.status.isEmpty then
     return (min (l.status.w - min l.status.w 1) (x * 100 / max p.geom.cellW 1), l.status.y)
-  if (PxPick.geo? s).isSome then  -- round 5 V3: the quick pick first
+  if !(PxMenu.boxes s).isEmpty then  -- round 5 V3: an open menu first
+    let inCard := [p.title, p.sidebar, p.editor, p.panel].any (·.contains x y)
+    return ← PxMenu.cellAt? s x y (if strict && !inCard then none else p.cellAt? (tiles s) x y false)
+  if (PxPick.geo? s).isSome then  -- the quick pick
     let inCard := [p.title, p.sidebar, p.editor, p.panel].any (·.contains x y)
     return ← PxPick.cellAt? s x y (if strict && !inCard then none else p.cellAt? (tiles s) x y false)
   if let some c := PxScroll.cellAt? s x y then return c  -- a slider, the side bar's sash
@@ -178,6 +179,8 @@ def screen (s : State) (scr : Screen) : Screen := Id.run do
     let q := rectPt p ts ⟨d.x, d.y, d.w, d.h⟩
     { d with x := q.x, y := q.y, w := q.w, h := q.h, pt := true }
   let cursorPt := (PxChrome.cursor? s).orElse fun _ => scr.cursor.map fun (r, c) => p.cellPt ts c r
+  -- no text cursor over an open menu's boxes
+  let cursorPt := cursorPt.filter fun (x, y) => !(PxMenu.boxes s).any (·.box.contains x y)
   return { scr with tiles := tileNums, chrome, decos := #[], images, cursorPt }
 
 /-- A web view's rectangle in points (the tile showing its top-left cell). -/

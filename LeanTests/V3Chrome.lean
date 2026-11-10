@@ -315,4 +315,33 @@ def pick (check : Check) : IO Unit := do
   let some sh ← IdeilGui.step b {} sh | check "V3 pick shell 3" false ""; return
   check "V3 pick shell: a press outside the widget closes it" (sh.st.overlay.isNone) ""
 
+/-- Context menus (element 9). -/
+def menus (check : Check) : IO Unit := do
+  let s := guiDocs 1440 900 #["/w/a.lean", "/w/b.lean"]
+  let l := layout s
+  -- a right press on the first tab: its menu
+  let (s1, _) := update s (.mouse { kind := .press, button := .right, col := l.tabBar.x + 2, row := l.tabBar.y })
+  let bs := PxMenu.boxes s1
+  match bs[0]?, s1.overlay with
+  | some b, some (.contextMenu m) =>
+    check "V3 menu: one box at the press's point, rows 24, padding 4, at least 160 wide, inside the window"
+      (bs.size == 1 && b.box.h == 8 + b.cells.h * 24 && b.box.w ≥ 160 && b.box.x + b.box.w ≤ 1440 &&
+       b.box.y + b.box.h ≤ (layout s1).px.get!.status.y) s!"{repr b.box}"
+    let r1 := PxMenu.rowRect b 1
+    let c := PxFrame.toCell s1 (r1.x + 30) (r1.y + 5) true
+    check "V3 menu: a point on row 1 → the cell of item 1 (`rowAt`)" ((c.bind fun (col, row) => m.rowAt col row) == some 1) s!"{c}"
+    let ops := PxMenu.ops s1
+    check "V3 menu: radius 8, the selected row on menu.selectionBackground (radius 6), 13 point titles"
+      (ops.any (· == .rect b.box.x b.box.y b.box.w b.box.h (s.theme.get .menu).bg 8) &&
+       ops.any (· == .rect (PxMenu.rowRect b 0).x (PxMenu.rowRect b 0).y (PxMenu.rowRect b 0).w 24 (s.theme.get .menuSel).bg 6) &&
+       ops.any (· matches .text _ _ _ 13 _ _ _)) ""
+    check "V3 menu targets: menu.item:<title>" ((PxTargets.targets s1).any (·.1.startsWith "menu.item:")) ""
+  | _, _ => check "V3 menu: the tab menu opens" false ""
+  -- the ≡ menu: a submenu beside its parent
+  let (s2, _) := update s (.mouse { kind := .press, button := .left, col := Layout.barMenuCol, row := l.commandBar.y })
+  let (s3, _) := update s2 (.key .right {})
+  let bs3 := PxMenu.boxes s3
+  check "V3 menu: the ≡ tree's submenu beside its parent (overlapping by 4)"
+    (bs3.size == 2 && bs3[1]!.box.x + 4 == bs3[0]!.box.x + bs3[0]!.box.w) s!"{bs3.size} {bs3.map (·.box.x)}"
+
 end V3Chrome

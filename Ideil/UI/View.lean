@@ -1154,7 +1154,7 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
     let r := helpRect s.cols s.rows true
     if !r.isEmpty then
       out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
-  if let some m := menu? then
+  if let some m := menu?.filter (fun _ => !px) then
     -- round 4 M3: a submenu's parent box too
     if let some p := m.toParent? then
       let r := contextMenuRect s p
@@ -1216,6 +1216,7 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
     let rc := contextMenuRect s m
     let pr := m.parentRect  -- round 4 M3: and under a submenu's parent box
     let cursor := cursor.filter fun (r, c) => !rc.contains c r && !pr.contains c r
+    if s.pxGeom.isSome then return { drawNavPopups scr s l with cursor }  -- round 5 V3: `PxMenu` draws it
     return { drawContextMenu (drawNavPopups scr s l) s m with cursor }
 
 /-- Draw the whole UI for a terminal of `cols × rows`; every cell is placed by `layout`; in the

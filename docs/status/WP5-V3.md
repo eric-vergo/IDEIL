@@ -16,7 +16,8 @@ below that is not `done`.
 | 5 | Breadcrumbs: segments with icons (file, symbols), chevron separators, hover colour, per group | done | 22 (`BreadcrumbsControl.HEIGHT`), 20 in, icon 16 + 3, text 13, separators 16 (capture) | 63ec96f |
 | 6 | Panel header: title-case tabs on pills, count badges, the tab's buttons / Maximize / Close as icons, the sash between the cards | done | header 35 (`HEADER_HEIGHT`), pills 24 r4 from 5 in, 4 apart, padding 8, text 13 (capture; the classic uppercase 11 is not what 1.145.2 draws) | 2534f31 |
 | 7 | Overlay scrollbars (editor 14, lists 10; hover / active colours) and sashes (side bar gap, panel gap; highlight while hovered / dragged) | done | `editor.scrollbar.verticalScrollbarSize` 14, list sliders 10, `--vscode-sash-size` 4 = the card gap (CSS `.monaco-sash`, floating panels) | 203c755 |
-| 8 | Quick pick / palette: centred widget, input box with the focus border, 22 rows, matched characters, key caps, tags, shadow, radius | done | width 600 (`MAX_WIDTH`), radius 12 (`cornerRadius.xLarge`), header padding 6 6 4, input 26 r6, rows 22 r3 padding 4, caps 11 pt r3 padding 5 (CSS `.quick-input-*`, `.monaco-keybinding-key`) | (this commit) |
+| 8 | Quick pick / palette: centred widget, input box with the focus border, 22 rows, matched characters, key caps, tags, shadow, radius | done | width 600 (`MAX_WIDTH`), radius 12 (`cornerRadius.xLarge`), header padding 6 6 4, input 26 r6, rows 22 r3 padding 4, caps 11 pt r3 padding 5 (CSS `.quick-input-*`, `.monaco-keybinding-key`) | f6f5ef9 |
+| 9 | Context menus and the `≡` tree: rounded box, shadow, 24 point rows, selection, key hints, submenu chevrons, the submenu beside its parent | done | rows 24 with 4 margins r6, padding 4, container radius 8 (`.monaco-menu` styles in the bundle) | (this commit) |
 
 ## Notes
 
