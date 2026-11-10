@@ -26,6 +26,7 @@ import LeanTests.F1Round4
 import LeanTests.F2Round4
 import LeanTests.B3Web
 import LeanTests.B8Web  -- round 5 B8
+import LeanTests.V1Pixel  -- round 5 V1
 import LeanTests.B1Blueprint
 import LeanTests.B4Docs
 import LeanTests.B6Scratch
@@ -401,6 +402,9 @@ def main : IO UInt32 := do
   B3Web.run (fun n ok d => check r n ok d)
   -- round 5 B8: web tabs, jumps, Reveal, the site server (LeanTests/B8Web.lean)
   B8Web.run (fun n ok d => check r n ok d)
+  -- round 5 V1: pixel chrome foundation (LeanTests/V1Pixel.lean)
+  V1Pixel.run (fun n ok d => check r n ok d)
+  V1Pixel.timing (fun n ok d => check r n ok d)
   -- round 4 B1: blueprint build / serve / cancel, the panel button row (LeanTests/B1Blueprint.lean)
   B1Blueprint.run (fun n ok d => check r n ok d)
   -- round 4 B4: Mathlib docs lookup (LeanTests/B4Docs.lean)
