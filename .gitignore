@@ -13,6 +13,8 @@ docs/qa/**/*.png
 !docs/qa/round6/v1/*.png
 # V2 before/after shots of Dark 2026 (WP5-V2)
 !docs/qa/round6/v2/*.png
+# V3 review shots of the chrome rebuild (WP5-V3)
+!docs/qa/round6/v3/*.png
 *.ndjson
 __pycache__/
 .claude/
