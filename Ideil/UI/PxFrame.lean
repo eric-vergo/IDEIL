@@ -126,6 +126,7 @@ def fitGrid (s : State) (g : PxGeom) : Nat × Nat := Id.run do
     return if l2.infoview.w == l1.infoview.w && l2.infoPt == l1.infoPt && l2.sidebar.w == l1.sidebar.w then c2 else cols
   -- round 5 V7: a point-exact split: each group the columns that fit in its points
   let cols := Id.run do
+    if s.other?.isNone then return cols
     let l3 := layout { s with cols, rows := max s.rows 12, pxGeom := some g }
     let some p3 := l3.px | return cols
     if p3.splitCol == 0 then return cols

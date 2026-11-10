@@ -213,13 +213,15 @@ def resolveTargets (st : State) (evs : Array Event) (anchoredShifted : Bool := f
 the toasts' close buttons): taken from the events, their effect on the state. -/
 def pxEvents (st : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil.Term.Mouse :=
   let (st, ms) := PxTabs.thumbEvents st ms
+  let (st, ms) := PxPanelList.twistieEvents st ms  -- round 5 V7: the search tree's twisties
   PxDialog.toastEvents st ms
 
 /-- Round 5 V6: `pxEvents` changed nothing drawn. -/
 def pxSame (a b : State) : Bool :=
   a.tabThumbDrag? == b.tabThumbDrag? && a.tabScrollPx? == b.tabScrollPx? &&
   (a.other?.map (·.tabScrollPx?)) == (b.other?.map (·.tabScrollPx?)) && a.message == b.message &&
-  a.toastStack.size == b.toastStack.size
+  a.toastStack.size == b.toastStack.size && a.listCollapsed == b.listCollapsed &&
+  a.panel.searchScroll == b.panel.searchScroll && a.panel.refScroll == b.panel.refScroll
 -- WP5-T1b begin
 /-- WP5-T1b: scripted mouse events at `@text:<s>` (a cell showing `s` in the last frame: `Probe.findText?`)
 or `@chrome:<s>` (a pixel chrome label: `Probe.findChrome?`) get that cell and, with pixel chrome, its
