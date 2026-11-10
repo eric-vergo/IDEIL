@@ -18,7 +18,8 @@ below that is not `done`.
 | 7 | Overlay scrollbars (editor 14, lists 10; hover / active colours) and sashes (side bar gap, panel gap; highlight while hovered / dragged) | done | `editor.scrollbar.verticalScrollbarSize` 14, list sliders 10, `--vscode-sash-size` 4 = the card gap (CSS `.monaco-sash`, floating panels) | 203c755 |
 | 8 | Quick pick / palette: centred widget, input box with the focus border, 22 rows, matched characters, key caps, tags, shadow, radius | done | width 600 (`MAX_WIDTH`), radius 12 (`cornerRadius.xLarge`), header padding 6 6 4, input 26 r6, rows 22 r3 padding 4, caps 11 pt r3 padding 5 (CSS `.quick-input-*`, `.monaco-keybinding-key`) | f6f5ef9 |
 | 9 | Context menus and the `≡` tree: rounded box, shadow, 24 point rows, selection, key hints, submenu chevrons, the submenu beside its parent | done | rows 24 with 4 margins r6, padding 4, container radius 8 (`.monaco-menu` styles in the bundle) | 7887248 |
-| 10 | Find / replace widget: top-right overlay, chevron, inputs with the focus border, the case toggle inside, count, ↑ ↓ × and Replace / Replace All as icons | done | 419 × 33 (66), 14 in from the right, input 24, buttons 20 (VS Code's `findWidget` CSS / constants; the 2026 radius 4) | (this commit) |
+| 10 | Find / replace widget: top-right overlay, chevron, inputs with the focus border, the case toggle inside, count, ↑ ↓ × and Replace / Replace All as icons | done | 419 × 33 (66), 14 in from the right, input 24, buttons 20 (VS Code's `findWidget` CSS / constants; the 2026 radius 4) | 4556005 |
+| 11 | Title bar (≡, ← →, command center, layout toggles), dialogs (icon, title, body, primary / secondary buttons), the message line as a toast | done | title 32, command center 22 r6 ≤ 38 % / 600 (CSS `.command-center`), dialog 480 r8, buttons 26 ≥ 80, toast 450 at 7 from the right (CSS `.notification-toast`) | (this commit) |
 
 ## Notes
 

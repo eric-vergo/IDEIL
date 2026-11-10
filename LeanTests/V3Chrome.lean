@@ -369,4 +369,41 @@ def find (check : Check) : IO Unit := do
   check "V3 find: the replace row: 66 high, its input and buttons"
     ((PxFind.geo? s2).any fun G => G.box.h == 66 && G.replace.isSome && G.buttons.any (·.2.2 == .replaceAll)) ""
 
+/-- The title bar, dialogs, the toast (element 11). -/
+def overlays (check : Check) : IO Unit := do
+  let s := guiDocs 1440 900 #["/w/a.lean"]
+  let l := layout s
+  let its := PxTitle.items s
+  let ok := its.all fun (k, _, b, _) =>
+    let hit := (PxFrame.toCell s (b.x + 5) (b.y + 5) true).bind fun (c, r) => l.barHit? c r
+    match k with
+    | "title.back" => hit == some .back | "title.forward" => hit == some .forward | "title.menu" => hit == some .menu
+    | "title.sidebar" => hit == some .sidebar | "title.panel" => hit == some .panel | "title.infoview" => hit == some .infoview
+    | _ => false
+  check "V3 title: every item's point → its bar cell (`barHit?`), the command center → quick open's box"
+    (ok && its.size == 6 && ((PxTitle.centre s).bind fun c => (PxFrame.toCell s (c.x + 10) (c.y + 5) true).bind fun (cc, r) => l.barHit? cc r) == some .centre) s!"{its.map (·.1)}"
+  -- a dialog: close a dirty tab
+  let sd := { s with docs := s.docs.modify 0 fun d => { d with doc := { d.doc with dirty := true } } }
+  let (s1, _) := update sd (.app (.command .closeTab))
+  match PxDialog.geo? s1 with
+  | none => check "V3 dialog: the close prompt is a pixel dialog" false s!"{s1.overlay.isSome}"
+  | some G =>
+    check "V3 dialog: 480 wide, centred, buttons 26 high at the bottom right, the selected one primary"
+      (G.box.w == 480 && G.box.x == 480 && G.buttons.all (·.2.h == 26) &&
+       (PxDialog.dialogOps s1).any (· matches .rect _ _ _ 26 _ 4 _)) s!"{repr G.box}"
+    let ok := G.buttons.all fun (i, r) =>
+      ((PxFrame.toCell s1 (r.x + 5) (r.y + 5) true).bind fun (c, rw) => G.d.buttonAt G.cells c rw) == some i
+    check "V3 dialog: each button's point → its cell (`Dialog.buttonAt`); elsewhere no cell"
+      (ok && PxFrame.toCell s1 5 5 true == some (s1.cols, s1.rows)) ""
+  -- the toast
+  let st := { s with message := "Saved /w/a.lean" }
+  match PxDialog.toast? st with
+  | none => check "V3 toast" false ""
+  | some (b, ls) =>
+    let p := l.px.get!
+    check "V3 toast: 450 wide at the bottom right above the status bar, the message, an info icon"
+      (b.w == 450 && b.x + b.w + 7 == 1440 && b.y + b.h + 7 == p.status.y && ls == #["Saved /w/a.lean"] &&
+       (PxDialog.toastOps st).any (· matches .icon _ _ _ 16 _ _)) s!"{repr b}"
+  check "V3 toast: errors get the error icon" (PxDialog.severityOf "Error: build failed" == .error) ""
+
 end V3Chrome

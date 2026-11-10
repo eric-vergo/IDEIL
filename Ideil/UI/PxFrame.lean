@@ -48,7 +48,8 @@ def overlayTiles (s : State) (l : Layout) (p : PxLayout) (msgInk : Bool := true)
   let msgY := bottom - min bottom (ch / 100)
   let x0 := VsM.actX + VsM.actW
   -- the find bar: `PxFind`
-  if !l.message.isEmpty && msgInk then out := out.push { src := l.message, x := x0, y := msgY, name := "message" }
+  -- the message row: the toast (`PxDialog`)
+  let _ := (msgY, x0, msgInk)
   let over (r : Rect) (n : String) : Array PxTile :=
     if r.isEmpty then #[] else
     let (x, y) := (p.colX r.x, (p.rowBand r.y).1)
@@ -56,7 +57,7 @@ def overlayTiles (s : State) (l : Layout) (p : PxLayout) (msgInk : Bool := true)
   match s.overlay with
   | some (.quickPick _) => pure ()  -- round 5 V3: `PxPick`
   | some (.contextMenu _) => pure ()  -- round 5 V3: `PxMenu`
-  | some (.prompt d) => out := out ++ over (d.rect s.cols s.rows) "dialog"
+  | some (.prompt _) => pure ()  -- `PxDialog`
   | _ => pure ()
   if s.mode == .help then out := out ++ over (helpRect s.cols s.rows true) "help"
   return out
@@ -81,7 +82,9 @@ def toCell (s : State) (x y : Nat) (strict : Bool := false) : Option (Nat × Nat
   let p ← l.px
   if p.status.contains x y && !l.status.isEmpty then
     return (min (l.status.w - min l.status.w 1) (x * 100 / max p.geom.cellW 1), l.status.y)
-  if !(PxMenu.boxes s).isEmpty then  -- round 5 V3: an open menu first
+  if let some c := PxDialog.cellAt? s x y then return c  -- round 5 V3: a dialog is modal
+  if let some c := PxTitle.cellAt? s x y then return c  -- the title bar
+  if !(PxMenu.boxes s).isEmpty then  -- an open menu first
     let inCard := [p.title, p.sidebar, p.editor, p.panel].any (·.contains x y)
     return ← PxMenu.cellAt? s x y (if strict && !inCard then none else p.cellAt? (tiles s) x y false)
   if (PxPick.geo? s).isSome then  -- the quick pick

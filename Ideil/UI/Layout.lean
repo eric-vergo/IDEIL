@@ -579,7 +579,7 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
     if inf.h > 1 then tiles := tiles.push { src := ⟨inf.x, inf.y + 1, inf.w, inf.h - 1⟩, x := x inf.x, y := tabTop + VsM.tabH, name := "infoview" }
   -- the chrome rows still drawn in cells, centred in their bands
   -- the tab strips and the breadcrumbs: pixels (`PxTabs`, `PxCrumbs`)
-  if cmd then tiles := tiles.push { src := l.commandBar, x := 0, y := mid VsM.titleH, name := "title" }
+  -- the title bar: pixels (`PxTitle`)
   if pH > 0 then
     let pr := l.panel
     if pH > 1 then tiles := tiles.push { src := ⟨pr.x, pr.y + 1, pr.w, pH - 1⟩, x := x pr.x, y := pTop + 1 + VsM.paneTitleH, name := "panel" }

@@ -418,6 +418,7 @@ def main : IO UInt32 := do
   V3Chrome.pick (fun n ok d => check r n ok d)
   V3Chrome.menus (fun n ok d => check r n ok d)
   V3Chrome.find (fun n ok d => check r n ok d)
+  V3Chrome.overlays (fun n ok d => check r n ok d)
   -- round 5 V2: Dark 2026 (LeanTests/V2Theme.lean)
   V2Theme.run (fun n ok d => check r n ok d)
   -- round 4 B1: blueprint build / serve / cancel, the panel button row (LeanTests/B1Blueprint.lean)

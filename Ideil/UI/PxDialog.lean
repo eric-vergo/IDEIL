@@ -1,0 +1,162 @@
+import Ideil.UI.View
+import Ideil.UI.Codicon
+
+/-!
+# Dialogs and the message toast in pixels (round 5 V3)
+
+`docs/decisions/WP5-V3-chrome.md`, "Dialogs" and "Messages".
+
+**Dialogs** (VS Code's custom dialog box): 480 points wide, centred, a third down the window;
+`editorWidget.background`, the widget border and shadow, `cornerRadius.large` 8; a 32 point icon
+(warning in `notificationsWarningIcon.foreground` when a button discards, else info), the title
+bold 13, the body lines 13, the buttons at the bottom right (26 high, at least 80 wide, 8 apart):
+the selected one `button.background` with the focus border, the others the secondary button. Each
+button stands for its cell (`Dialog.buttonCells`).
+
+**Messages**: the reducer's message line (`State.message`) becomes a notification toast at the
+bottom right (VS Code's toasts: 450 wide, 7 in from the right above the status bar,
+`notifications.background`, its border, radius 8, the shadow): the severity icon and the text,
+wrapped to 3 lines. The message row has no band; a diagnostic at the cursor is not repeated there
+(the error lens and the Problems panel show it, as in VS Code).
+-/
+
+namespace Ideil.UI.PxDialog
+
+open Ideil.Term
+
+def font : Nat := 13
+
+def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
+def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
+
+def shadowOps (s : State) (b : PxRect) (r : Nat) : Array ChromeOp :=
+  let shadow := fgOf s .widgetShadow (.rgb 0 0 0)
+  (Array.range 4).map fun k => let k := k + 1
+    .rect (b.x - min b.x k) (b.y + k) (b.w + 2 * k) (b.h + k) shadow (r + k) (40 - 9 * k)
+
+/-- The open dialog's box and its buttons' boxes (with their indices). -/
+structure Geo where
+  d : Dialog
+  cells : Rect
+  box : PxRect
+  buttons : Array (Nat × PxRect)
+deriving Inhabited
+
+def geo? (s : State) : Option Geo := do
+  let d ← s.dialog?
+  let p ← (layout s).px
+  let m := s.uiMetrics
+  let W := p.window.w
+  let w := min 480 (W - min W 40)
+  let h := 20 + 18 + d.body.size * 18 + 20 + 26 + 20
+  let x := (W - min W w) / 2
+  let y := (p.window.h - min p.window.h h) / 3
+  let ws := d.buttons.map fun (l, _) => max 80 (m.widthPt font 400 l + 24)
+  let total := ws.foldl (· + ·) 0 + 8 * (ws.size - min ws.size 1)
+  let mut bx := x + w - min (x + w) (20 + total)
+  let mut bs := #[]
+  for i in [0:ws.size] do
+    bs := bs.push (i, (⟨bx, y + h - 20 - 26, ws[i]!, 26⟩ : PxRect))
+    bx := bx + ws[i]! + 8
+  return { d, cells := d.rect s.cols s.rows, box := ⟨x, y, w, h⟩, buttons := bs }
+
+def dialogOps (s : State) : Array ChromeOp := Id.run do
+  let some G := geo? s | return #[]
+  let m := s.uiMetrics
+  let th := s.theme
+  let b := G.box
+  let mut out := shadowOps s b VsM.radius
+  out := out.push (.rect b.x b.y b.w b.h (bgOf s .widget th.tabActiveBg) VsM.radius)
+  out := out.push (.stroke b.x b.y b.w b.h (fgOf s .widgetBorder th.borderLine) 1 VsM.radius)
+  let warn := G.d.buttons.any fun (_, a) => a == .discard || (match a with | .deletePath _ => true | _ => false)
+  if m.icons then
+    out := out.push (.icon (if warn then Codicon.warning else Codicon.cp "info") (b.x + 20) (b.y + 20) 32
+      (if warn then fgOf s .msgWarning (.rgb 0xCC 0xA7 0) else fgOf s .msgInfo th.accent.fg))
+  let tx := b.x + 20 + 32 + 12
+  let tw := b.w - min b.w (20 + 32 + 12 + 20)
+  out := out.push (.text tx (b.y + 20) (m.ellipsize font 700 G.d.title tw) font th.editor.fg 700)
+  for i in [0:G.d.body.size] do
+    out := out.push (.text tx (b.y + 20 + 18 + i * 18) (m.ellipsize font 400 G.d.body[i]! tw) font (fgOf s .popup th.editor.fg))
+  for (i, r) in G.buttons do
+    let sel := i == G.d.sel
+    let hov := s.hoverPt.any fun (x, y) => r.contains x y
+    let bg := if sel then bgOf s .button th.accent.fg else bgOf s .buttonSecondary th.tabActiveBg
+    let bg := if hov && !sel then bgOf s .buttonHoverBg bg else bg
+    out := out.push (.rect r.x r.y r.w r.h bg 4)
+    if sel then out := out.push (.stroke (r.x - min r.x 2) (r.y - min r.y 2) (r.w + 4) (r.h + 4) (fgOf s .focusBorder th.accent.fg) 1 6)
+    else out := out.push (.stroke r.x r.y r.w r.h (fgOf s .buttonBorder th.borderLine) 1 4)
+    let l := (G.d.buttons[i]!).1
+    let lw := m.widthPt font 400 l
+    out := out.push (.text (r.x + (r.w - min r.w lw) / 2) (r.y + (26 - min 26 (m.lineBox font)) / 2) l font
+      (if sel then fgOf s .button (.rgb 255 255 255) else fgOf s .buttonSecondary th.editor.fg))
+  return out
+
+/-- The cell a point stands for while a dialog is open: a button's cell, else no cell. -/
+def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
+  let G ← geo? s
+  let rc := G.cells
+  match G.buttons.find? (·.2.contains x y) with
+  | some (i, _) =>
+    let (_, cx, _) ← (G.d.buttonCells rc).find? (·.1 == i)
+    return (cx, Dialog.buttonRow rc)
+  | none => return (s.cols, s.rows)
+
+/-! ## The message toast -/
+
+/-- The severity of a message by its words (`error`, `warning`), else info. -/
+def severityOf (msg : String) : Severity :=
+  let t := msg.toLower
+  if t.startsWith "error" || (t.splitOn "failed").length > 1 then .error
+  else if t.startsWith "warning" then .warning else .info
+
+/-- The toast's box and lines (`none`: no message). -/
+def toast? (s : State) : Option (PxRect × Array String) := do
+  if s.message.isEmpty || s.dialog?.isSome then none
+  let p ← (layout s).px
+  let m := s.uiMetrics
+  let w := min 450 (p.window.w - min p.window.w 20)
+  let tw := w - 36 - 16
+  -- greedy wrap by measured width, 3 lines at most
+  let words := (s.message.map fun c => if c == '\n' then ' ' else c).splitOn " "
+  let mut lines : Array String := #[]
+  let mut cur := ""
+  for wd in words do
+    let t := if cur.isEmpty then wd else cur ++ " " ++ wd
+    if m.widthPt font 400 t ≤ tw || cur.isEmpty then cur := t
+    else
+      lines := lines.push cur
+      cur := wd
+  lines := lines.push cur
+  let shown := if lines.size > 3 then (lines.extract 0 2).push (m.ellipsize font 400 (" ".intercalate (lines.extract 2 lines.size).toList) tw) else lines
+  let h := max 42 (22 + shown.size * 20)
+  let bottom := p.status.y - min p.status.y 7
+  return (⟨p.window.w - min p.window.w (w + 7), bottom - min bottom h, w, h⟩, shown)
+
+def toastOps (s : State) : Array ChromeOp := Id.run do
+  let some (b, lines) := toast? s | return #[]
+  let m := s.uiMetrics
+  let th := s.theme
+  let mut out := shadowOps s b VsM.radius
+  out := out.push (.rect b.x b.y b.w b.h (bgOf s .notification th.tabActiveBg) VsM.radius)
+  out := out.push (.stroke b.x b.y b.w b.h (fgOf s .notificationBorder th.borderLine) 1 VsM.radius)
+  let sev := severityOf s.message
+  if m.icons then
+    let (cp, c) := match sev with
+      | .error => (Codicon.error, fgOf s .msgError (.rgb 0xF4 0x87 0x71))
+      | .warning => (Codicon.warning, fgOf s .msgWarning (.rgb 0xCC 0xA7 0))
+      | _ => (Codicon.cp "info", fgOf s .msgInfo th.accent.fg)
+    out := out.push (.icon cp (b.x + 12) (b.y + 13) 16 c)
+  for i in [0:lines.size] do
+    out := out.push (.text (b.x + 36) (b.y + 11 + i * 20 + (20 - min 20 (m.lineBox font)) / 2) lines[i]! font (fgOf s .notification th.editor.fg))
+  return out
+
+def targets (s : State) : Array (String × PxRect) := Id.run do
+  let mut out := #[]
+  if let some G := geo? s then
+    out := out.push ("dialog", G.box)
+    for (i, r) in G.buttons do
+      out := out.push (s!"dialog.button:{(G.d.buttons[i]!).1.map fun c => if c == ' ' then '_' else c}", r)
+  if let some (b, _) := toast? s then out := out.push ("toast", b)
+  return out
+
+end Ideil.UI.PxDialog

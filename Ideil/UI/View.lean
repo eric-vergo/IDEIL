@@ -1142,7 +1142,7 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
     let r := quickPickRect s l q
     if !r.isEmpty then
       out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
-  if let some d := dialog? then  -- M1
+  if let some d := dialog?.filter (fun _ => !px) then  -- M1
     let r := d.rect s.cols s.rows
     if !r.isEmpty then
       out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
@@ -1205,7 +1205,9 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   let cursor := if s.focus == .panel && s.panel.tab == .scratch then
       s.scratch.cursor? l.panel (Panel.buttonRows .scratch) else cursor
   match s.overlay with
-  | some (.prompt d) => return { drawDialog scr s d with cursor := none }  -- M1: modal, no text cursor
+  | some (.prompt d) =>
+    if s.pxGeom.isSome then return { scr with cursor := none }  -- round 5 V3: `PxDialog` draws it
+    return { drawDialog scr s d with cursor := none }  -- M1: modal, no text cursor
   | some (.popup pp) => return { drawPopup scr s pp with cursor }
   -- P1: the quick pick overlay hook
   | some (.quickPick q) =>
