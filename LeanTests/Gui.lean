@@ -25,6 +25,7 @@ import LeanTests.W5ThemeMouse
 import LeanTests.F1Round4
 import LeanTests.F2Round4
 import LeanTests.B3Web
+import LeanTests.B8Web  -- round 5 B8
 import LeanTests.B1Blueprint
 import LeanTests.B4Docs
 import LeanTests.B6Scratch
@@ -398,6 +399,8 @@ def main : IO UInt32 := do
   FVRound4.run (fun n ok d => check r n ok d)
   -- round 4 B3: the web window (LeanTests/B3Web.lean)
   B3Web.run (fun n ok d => check r n ok d)
+  -- round 5 B8: web tabs, jumps, Reveal, the site server (LeanTests/B8Web.lean)
+  B8Web.run (fun n ok d => check r n ok d)
   -- round 4 B1: blueprint build / serve / cancel, the panel button row (LeanTests/B1Blueprint.lean)
   B1Blueprint.run (fun n ok d => check r n ok d)
   -- round 4 B4: Mathlib docs lookup (LeanTests/B4Docs.lean)

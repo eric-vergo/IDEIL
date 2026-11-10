@@ -35,6 +35,16 @@ LEAN_EXPORT lean_obj_res ideil_gui_shot(b_lean_obj_arg path, uint8_t canvas, lea
       ExportImage(im, lean_string_cstr(path)); UnloadImage(im); });
   return lean_io_result_mk_ok(lean_box(0));
 }
+/* Round 5 B8: draw the PNG `over` into the PNG `base` at the pixel rect x y w h (scaled), saved in
+ * place: a web tab's page snapshot over a window shot (CPU images only, any thread). 1 = done. */
+LEAN_EXPORT lean_obj_res ideil_gui_shot_overlay(b_lean_obj_arg base, b_lean_obj_arg over, uint32_t x,
+    uint32_t y, uint32_t w, uint32_t h, lean_obj_arg wo) {
+  Image b = LoadImage(lean_string_cstr(base)), o = LoadImage(lean_string_cstr(over)); int ok = b.data && o.data;
+  if (ok) { ImageDrawImagePro(&b, o, (Rectangle){0, 0, o.width, o.height}, (Rectangle){x, y, w, h}, (Vector2){0, 0}, 0, WHITE);
+    ok = ExportImage(b, lean_string_cstr(base)); }
+  if (b.data) UnloadImage(b); if (o.data) UnloadImage(o);
+  return lean_io_result_mk_ok(lean_box(ok));
+}
 /* WP3-U1 decorations (IdeilGui.Raylib packs `Deco`): kind 0 hline (a row, b col, c len, d edge),
  * 1 vline (a col, b row, c len, d edge), 2 box, 3 filled box (a x, b y, c w, d h, e radius in
  * points); edge 0 top 1 bottom 2 left 3 right; flags bit 0 thick, bit 1 top corners only. */

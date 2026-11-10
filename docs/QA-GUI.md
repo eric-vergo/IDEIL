@@ -30,7 +30,7 @@ modes, both still usable when a grant is missing:
 - **Real input without Screen Recording** (V, `docs/qa/round5/VERIFY.md`): `mac-drive.sh` input plus
   an in-app *shot clock* (`IDEIL_GUI_SCRIPT` = `wait 1500` / `shot NNNN.png` repeated, with
   `IDEIL_GUI_SHOT_DIR`): the app writes its own window content every 1.5 s with no permission (no
-  title bar, native panels, menus or web window; those are checked by AX queries, `IDEIL_WEB_TRACE=1`,
+  title bar, native panels, menus or a detached web page's window; those are checked by AX queries, `IDEIL_WEB_TRACE=1`,
   config/session files and `ps`). AX menu queries are slow (4–29 s) in clock-driven instances only.
   `mac-menu-check.sh` reports its sidebar step as `SKIP (… grant Screen Recording …)` here (F-V,
   QA7-504).
@@ -209,3 +209,13 @@ success in the exit code.
 checks pixels of their shots with `tests/gui/png_probe.py` (no third-party Python modules).
 `tests/gui/mac_qa6_a04_a08.sh` needs real input (Accessibility) and is run by hand: it types 64
 characters in one burst and presses F12 / Shift-F12 (QA6-A04, QA6-A08).
+
+## Web tabs in scripted shots (round 5 B8)
+
+The GL framebuffer has no native views, so a scripted `shot` (`IDEIL_GUI_SHOT`, `gui-drive.sh`) takes
+each shown web tab's page with `takeSnapshotWithConfiguration` after the frame and draws it into the
+PNG at the tab's rect (`IdeilGui.Raylib` `endFrame`, `ideil_gui_shot_overlay`). The script steps
+cannot click inside a page (they feed IDEIL's own events, not WebKit's); toolbar buttons, menus and
+tabs work. `tests/gui/png_probe.py near` measures how much of a cell rect is near a colour (gui-smoke
+checks the fixture page's white). Real clicks in pages: `scripts/mac-drive.sh click` (Accessibility).
+

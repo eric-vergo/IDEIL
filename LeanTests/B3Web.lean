@@ -4,11 +4,12 @@ import IdeilGui.Menu
 import IdeilGui.Script
 import Ideil.UI.EngineBridge
 
-/-! Round 4 B3: the GUI's web window (`Ideil/UI/RunWeb.lean`, `c/ideil_gui_web.m`), run from
-`LeanTests/Gui.lean`'s `main`: Open URL in Web View through the stub (`web open`), the web
-window's events (`webRef` lines `closed` / `nav` / `jump`), Close Web View (`web close`), the UI
-config's `webFrame`, the terminal's browser fallback, the prompt's clickable row, the menu
-entries and the mouse-only script. docs/decisions/WP4-B3-web-window.md. -/
+/-! Round 4 B3, updated by round 5 B8: Open URL in Web View now opens a web tab (the round-4 window,
+`c/ideil_gui_web.m`, is gone). Run from `LeanTests/Gui.lean`'s `main`: the prompt, the tab through the
+stub (`webview show 1 https://example.org/ …`), Close Web View (the tab closes, `webview close 1`), the
+UI config's `webFrame` kept as read, the terminal's browser fallback, the prompt's clickable row, the
+menu entries and the mouse-only script. docs/decisions/WP4-B3-web-window.md,
+docs/decisions/WP5-B8-webview-embed.md. -/
 
 namespace B3Web
 
@@ -17,8 +18,6 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 abbrev Check := String → Bool → String → IO Unit
 
 private def key (k : Key) (m : Mods := {}) : Event := .key k m
-private def hasJob (cs : Array Cmd) (f : AppJob → Bool) : Bool :=
-  cs.any fun | .io j => f j | _ => false
 private def evs (s : State) (es : List Event) : State × Array Cmd :=
   es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
 
@@ -46,36 +45,25 @@ def run (check : Check) : IO Unit := do
   r.events.set #[.app (.command .openUrlInWebView), key .enter]
   let some sh ← step b {} { st := s0 } | check "B3 step" false ""; return
   let log ← Stub.take r
-  check "B3 stub: Open URL in Web View → web open https://example.org/" (log.contains "web open https://example.org/")
-    s!"{log.filter (·.startsWith "web")}"
-  let some sh ← step b {} sh | check "B3 step 2" false ""; return
-  check "B3 opened: web.isOpen, web.url" (sh.st.web.isOpen && sh.st.web.url == "https://example.org/") s!"{repr sh.st.web}"
-  -- 2. the window's events through webPoll
-  r.webRef.set #["nav\thttp://x/"]
+  check "B3 stub: Open URL in Web View → a web tab, its view shown (webview show 1 https://example.org/ …)"
+    (log.any (·.startsWith "webview show 1 https://example.org/ ")) s!"{log.filter (·.startsWith "webview")}"
+  check "B3 opened: the active tab is web tab 1 at the URL" ((sh.st.curWeb?.map (·.url)) == some "https://example.org/" &&
+    sh.st.webTabs.size == 1) s!"{repr sh.st.webTabs}"
+  -- 2. the tab's events through webViewPoll (`kind\tid\targ`)
+  r.wvRef.set #["done\t1\thttp://x/", "title\t1\tPage X"]
   let some sh ← step b {} sh | check "B3 step 3" false ""; return
-  check "B3 webRef nav: web.url" (sh.st.web.url == "http://x/" && sh.st.web.isOpen) s!"{sh.st.web.url}"
-  r.webRef.set #["jump\thttp://x/#a"]
-  let some sh ← step b {} sh | check "B3 step 4" false ""; return
-  check "B3 webRef jump: the message (B2's jump finds no node for the URL)" (sh.st.message.startsWith "Jump to Lean: http://x/#a") sh.st.message
-  check "B3 webEventOf: split at the first tab" (webEventOf "done\ta\tb" == .app (.webEvent "done" "a\tb") &&
-    webEventOf "closed" == .app (.webEvent "closed" "")) ""
-  -- 3. Close Web View: `web close`, the stub queues `closed`
+  check "B3 wvRef done/title: url and tab name" ((sh.st.curWeb?.map (·.url)) == some "http://x/" && sh.st.cur.tabName == "Page X")
+    s!"{repr sh.st.curWeb?} {sh.st.cur.tabName}"
+  check "B8 webTabEventsOf: split, key lines decoded" (webTabEventsOf "done\t1\ta\tb" == #[.app (.webEvent "done" 1 "a\tb")] &&
+    webTabEventsOf s!"key\t1\t{0x1000000 + 0x8000000 + 80}" == #[.key (.ctrl 'p') { ctrl := true, cmd := true }]) s!"{repr (webTabEventsOf s!"key\t1\t{0x1000000 + 0x8000000 + 80}")}"
+  -- 3. Close Web View: the tab closes, its view goes
   r.events.set #[.app (.command .closeWebView)]
   let some sh ← step b {} sh | check "B3 step 5" false ""; return
   let log ← Stub.take r
-  check "B3 stub: Close Web View → web close" (log.contains "web close") s!"{log.filter (·.startsWith "web")}"
-  let some sh ← step b {} sh | check "B3 step 6" false ""; return
-  check "B3 closed (stub): web.isOpen cleared" (!sh.st.web.isOpen) ""
-  -- a `closed` line with the frame: kept for the next window and the config
-  r.webRef.set #["opened\thttp://y/", "closed\t10 20 640 480"]
-  let some sh ← step b {} sh | check "B3 step 7" false ""; return
-  check "B3 webRef closed: web.isOpen cleared, frame kept" (!sh.st.web.isOpen && sh.st.web.frame? == some (10, 20, 640, 480))
-    s!"{repr sh.st.web}"
-  check "B3 uiConfig: webFrame from the state" (sh.st.uiConfig.webFrame == some (10, 20, 640, 480)) ""
-  let (c1, _) := sh.st.webMsg "closed" ""
-  check "B3 closed with no frame keeps the old one" (c1.web.frame? == some (10, 20, 640, 480)) ""
-  let (_, cw) := evs sh.st [.app (.command .closeWebView)]
-  check "B3 Close Web View with none open: no job" (!hasJob cw (· matches .webClose)) ""
+  check "B3 stub: Close Web View → the tab closes, webview close 1" (log.contains "webview close 1" && sh.st.webTabs.isEmpty &&
+    !sh.st.cur.kind.isWeb) s!"{log.filter (·.startsWith "webview")}"
+  let (c1, _) := evs sh.st [.app (.command .closeWebView)]
+  check "B3 Close Web View with no web tab: a message" (c1.message == "The active tab is not a web page") c1.message
   -- 4. UI config round trip
   let cfg : UIConfig := { webFrame := some (1, 2, 800, 600) }
   check "B3 UIConfig: webFrame line and round trip" (cfg.toLines.contains "webFrame = 1 2 800 600" &&
@@ -83,21 +71,21 @@ def run (check : Check) : IO Unit := do
   check "B3 UIConfig: no webFrame line when unset; bad values skipped" (!(({} : UIConfig).toLines.any (·.startsWith "webFrame")) &&
     (UIConfig.ofText "webFrame = 1 2 0 5\n").webFrame == none && (UIConfig.ofText "webFrame = a b c d\n").webFrame == none) ""
   let s1 := gui.withConfig (some (some cfg))
-  check "B3 withConfig: the frame for the next window" (s1.web.frame? == some (1, 2, 800, 600)) ""
-  -- 5. the terminal: no Platform.web → unsupported → message + the browser
-  let tsh ← runCmds {} {} { st := gui } #[.io (.webOpen "https://example.org/" "Web View")]
-  let tev ← tsh.jobs.mapM fun t => IO.wait t
-  check "B3 terminal: webOpen answers unsupported" (tev.any fun | .ok (.app (.webEvent "unsupported" u)) => u == "https://example.org/" | _ => false) ""
-  let (t1, tc) := update gui (.app (.webEvent "unsupported" "https://example.org/"))
-  check "B3 terminal: the browser fallback message + openUrl" (t1.message == "Web view is GUI only; opening in the browser" &&
+  check "B3 withConfig: webFrame kept as read (written back unchanged)" (s1.web.frame? == some (1, 2, 800, 600) &&
+    s1.uiConfig.webFrame == some (1, 2, 800, 600)) ""
+  -- 5. the terminal: no web tab, the browser
+  let (t0, tc0) := ({ gui with isGui := false } : State).openWebTab "https://example.org/" "Web View"
+  check "B3 terminal: a web page → the browser (no tab)" (tc0.contains (.openUrl "https://example.org/") && t0.webTabs.isEmpty) s!"{repr tc0}"
+  let (t1, tc) := update gui (.app (.webEvent "unsupported" 0 "https://example.org/"))
+  check "B3 terminal: the browser fallback message + openUrl" (t1.message == RunWeb.unsupportedMsg &&
     tc.contains (.openUrl "https://example.org/")) t1.message
   -- 6. URL normalisation, the prompt's row by mouse, menu and script
   check "B3 normalize" (RunWeb.normalize "example.org" == some "https://example.org" &&
     RunWeb.normalize "/tmp/a.html" == some "file:///tmp/a.html" && RunWeb.normalize "https://" == none &&
     RunWeb.normalize " http://127.0.0.1:8000/ " == some "http://127.0.0.1:8000/") ""
   let (m1, mc) := evs p [.mouse { kind := .press, button := .left, col := scriptRow.1, row := scriptRow.2 }]
-  check "B3 a click on the prompt's row opens the window" (m1.overlay.isNone &&
-    hasJob mc (· == .webOpen "https://example.org/" "Web View")) s!"{repr (p.pickGeo?.map (·.2))}"
+  check "B3 a click on the prompt's row opens a web tab" (m1.overlay.isNone && mc.contains .docSwitched &&
+    (m1.curWeb?.map (·.url)) == some "https://example.org/") s!"{repr (p.pickGeo?.map (·.2))}"
   check "B3 guiOnly, titles" (Command.openUrlInWebView.guiOnly && Command.closeWebView.guiOnly &&
     Command.closeWebView.title == "View: Close Web View" && Command.all.contains .openUrlInWebView) ""
   check "B3 View menu: Open URL in Web View…, Close Web View" ((Menu.menus.find? (·.1 == "View")).any fun (_, its) =>

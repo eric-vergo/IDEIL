@@ -279,7 +279,7 @@ def run (check : Check) : IO Unit := do
     !r2.workQueue.pendingRead && r2.blueprint.page?.isSome && r2.message.startsWith "Work queue: 1 item") s!"{r2.docs.size} {r2.message}"
   let (r2e, _) := evs r1 [.app (.blueprintRead (.error "boom"))]
   check "B5 a failed read for the queue: message, flag cleared" (r2e.message == "Blueprint: boom" && !r2e.workQueue.pendingRead) ""
-  let (r3, _) := evs r2 [.app (.command .blueprintOpen), .app (.blueprintRead (.ok site))]
+  let (r3, _) := evs r2 [.app (.command .blueprintOpenReader), .app (.blueprintRead (.ok site))]  -- round 5 B8
   check "B5 Blueprint: Open afterwards still opens the reader (and keeps the queue's rows)" (r3.cur.kind.isBlueprint && r3.panel.wqRows.size == 1) ""
   -- no _out: build first; the build ending re-reads for the queue
   let nb : State := { guiWq froot with blueprint := { detected := true, outDir := froot ++ "/_out/site/html-multi", outExists := false } }

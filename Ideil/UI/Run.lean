@@ -23,6 +23,7 @@ import Ideil.UI.RunSplit
 import Ideil.UI.RunWeb
 import Ideil.UI.RunBlueprint
 import Ideil.UI.RunBlueprintDoc  -- round 4 B2
+import Ideil.UI.RunWebJump  -- round 5 B8
 import Ideil.UI.RunDocs  -- B4
 import Ideil.UI.RunScratch  -- B6
 import Ideil.UI.RunDialog  -- M1
@@ -72,6 +73,7 @@ def handlers : List CommandHandler := [
   RunMarkdown.handle,  -- round 4 C2: Markdown: Open Preview (to the Side)
   RunSplit.handle,  -- round 4 C4: split editor
   RunWeb.handle,  -- round 4 B3: Open URL in Web View, Close Web View
+  RunWebTab.handle, RunWebJump.handle,  -- round 5 B8: web tabs; Blueprint: Open (web tab), Reveal
   RunBlueprint.handle,  -- round 4 B1: Blueprint: Build / Build and Serve / Stop / Open…, Build: Cancel
   RunDocs.handle,  -- round 4 B4: Go: Open Documentation
   RunScratch.handle,  -- round 4 B6: Lean: Scratchpad, the panel's Run / Clear / History

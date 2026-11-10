@@ -1,0 +1,81 @@
+"""Round 5 B8: the terminal's blueprint viewer with a fake viewer binary.
+
+`IDEIL_VIEWER=force` (tests only) skips the window-server checks and `IDEIL_GUI_BIN` names a fake
+`ideil-gui` (a shell script) that records its arguments, prints a `jump` line for `lean:decl/Test.thm_a`
+the way `ideil-gui --viewer` reports a click on a node's Lean link, then `closed`, and exits. The
+terminal must start it with `--viewer <served URL>`, read the line and jump to the declaration
+(A.lean line 3), and say the viewer closed.
+
+    python3 -m unittest discover -s tests/pty -p test_b8.py -v
+"""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from harness_py import App, ROOT  # noqa: E402
+
+MKPROJ = os.path.join(ROOT, "tests", "fixtures", "blueprint", "mkproj.sh")
+
+FAKE_VIEWER = """#!/bin/sh
+echo "$@" > "%s/viewer-args.txt"
+sleep 0.5
+printf 'jump\\t1\\tlean:decl/Test.thm_a\\n'
+sleep 0.5
+printf 'closed\\t1\\t\\n'
+"""
+
+
+class B8ViewerTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-b8-"))
+        subprocess.run(["bash", MKPROJ, self.tmp], check=True, capture_output=True)
+        self.proj = os.path.join(self.tmp, "proj")
+        os.remove(os.path.join(self.proj, ".slow"))
+        shutil.copytree(os.path.join(ROOT, "tests", "fixtures", "blueprint", "_out"), os.path.join(self.proj, "_out"))
+        self.viewer = os.path.join(self.tmp, "fake-viewer.sh")
+        with open(self.viewer, "w") as f:
+            f.write(FAKE_VIEWER % self.tmp)
+        os.chmod(self.viewer, 0o755)
+        self.apps = []
+
+    def tearDown(self):
+        for a in self.apps:
+            a.close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_viewer_jump_back(self):
+        prefix = subprocess.run(["lean", "--print-prefix"], capture_output=True, text=True).stdout.strip()
+        env = {"IDEIL_ENGINE": "embedded", "ELAN_HOME": os.path.join(self.tmp, "elan"),
+               "IDEIL_OPEN_URL": os.path.join(self.tmp, "open.sh"), "IDEIL_VIEWER": "force",
+               "IDEIL_GUI_BIN": self.viewer}
+        if prefix:
+            env["PATH"] = os.path.join(prefix, "bin") + os.pathsep + os.environ.get("PATH", "")
+        a = App(os.path.join(self.proj, "A.lean"), 160, 40, env=env)
+        self.apps.append(a)
+        a.wait_for(r"Ln 1, Col 1")
+        a.wait_for(r"\| blueprint", timeout=15)
+        a.send_keys("<F1>")
+        a.wait_for(r"IDEIL commands")
+        a.send_keys("Blueprint: Open")
+        a.wait_for(r"Blueprint: Open")
+        time.sleep(0.15)
+        a.send_keys("<Enter>")
+        a.wait_for(r"Blueprint viewer open: http://127\.0\.0\.1:\d+/", timeout=15)
+        args = os.path.join(self.tmp, "viewer-args.txt")
+        a.wait_until(lambda x: os.path.exists(args), "the fake viewer ran")
+        self.assertRegex(open(args).read(), r"^--viewer http://127\.0\.0\.1:\d+/\s*$")
+        # the jump line: the declaration's file and line
+        a.wait_for(r"Ln 3, Col 1", timeout=15)
+        a.wait_for(r"theorem thm_a")
+        a.wait_for(r"Blueprint viewer closed", timeout=10)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "opened.txt")), "no browser fallback")
+
+
+if __name__ == "__main__":
+    unittest.main()

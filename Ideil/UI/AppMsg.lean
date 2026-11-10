@@ -87,8 +87,16 @@ inductive AppMsg where
   | sessionIgnored (reason : String)
   /-- Round 4 B3: the web window (`Backend.webPoll`, `kind\turl` lines) or the shell: `nav`,
   `done`, `fail` with a URL, `jump` (the `Lean` button or a `lean:` / `ideil:` link), `closed`
-  with the frame `x y w h`, `opened` (the shell showed it), `unsupported` (no web window). -/
-  | webEvent (kind url : String)
+  with the frame `x y w h`, `opened` (the shell showed it), `unsupported` (no web window).
+  Round 5 B8: `id` is the web tab (`Backend.webViewPoll`, `kind\tid\targ` lines: `nav`, `done`,
+  `title`, `fail`, `jump`, `focus`, `dock`, `closed`); 0 is the round-4 web window. -/
+  | webEvent (kind : String) (id : Nat) (arg : String)
+  -- B8 begin
+  /-- Round 5 B8: `AppJob.serveSite`: the site's URL (`none`: the server could not start, `err`). -/
+  | siteServed (dir : System.FilePath) (url? : Option String) (err : String)
+  /-- Round 5 B8: `AppJob.findNode`: the node's page (relative to the site) and anchor. -/
+  | revealFound (name : String) (loc? : Option (String × String))
+  -- B8 end
   -- B6 begin
   /-- Round 4 B6: `AppJob.loadScratchHistory`: the saved scratchpad history (oldest first). -/
   | scratchHistoryLoaded (lines : Array String)

@@ -234,20 +234,50 @@ unreadable file).
   directory. Switching from a Lean tab to a non-Lean one and back keeps the engine's document and
   the supervised worker (QA7-405).
 
-## Web window (round 4 B3)
+## Web tabs and the blueprint viewer (round 5 B8; was the round-4 web window)
 
-**View ▸ Open URL in Web View…** asks for a URL (prefilled `https://`; a bare host gets `https://`,
-a path `file://`); Enter or a click on the `Open in Web View` row opens a separate window titled
-"Web View" beside the editor window (or where it was last closed: `webFrame = x y w h` in
-`~/.config/ideil/config`). The strip has `◀ ▶ ⟳` (back, forward, reload) and `Lean` (Jump to Lean:
-for now a message naming the page; the blueprint reader wires the jump). Cmd-W or the red button
-closes it (the editor window takes the keys again), **View ▸ Close Web View** too; Cmd-Q quits from
-it. Links that open a new window load in the same one. Other menu keys typed in the web window stay
-there (copy page text with its context menu). The blueprint and documentation commands open their
-pages in the same window. The terminal has none: the same commands open the browser
-("Web view is GUI only; opening in the browser"). WebKit's helper processes
-(`com.apple.WebKit.WebContent` and friends) end with the app. `IDEIL_WEB_TRACE=1` logs the window's
-events with timestamps on stderr. QA: `scripts/mac-drive.sh webwindow` / `webshot <png>`.
+Web pages open in **tabs of the main window** (`docs/decisions/WP5-B8-webview-embed.md`): a native
+`WKWebView` covers the tab's page area under a toolbar row `◀ ▶ ⟳ │ url │ Lean │ Open in Browser │
+⧉ Detach`. They behave like other tabs: one per editor group is shown (two pages side by side in a
+split), they follow window resizes, Cmd-W / the tab's `×` / **View ▸ Close Web View** close them.
+While a quick pick, the palette, a menu drawn in the window or a dialog is open the page is hidden
+(the overlay is drawn where it was).
+
+- **Keys with the page focused** (after a click in it): Cmd-C/V/X/A/Z/Shift-Z/F act on the page
+  (copy page text, select all, find); Cmd-W, Cmd-P, Cmd-Shift-P, Cmd-B and the other IDEIL keys work
+  as in the editor; Cmd-Q, Cmd-H, Cmd-M, Cmd-, go to the menu bar. A click on the editor gives the keys
+  back to it.
+- **Move to its own window** (`⧉ Detach`, **View ▸ Move Web Page to New Window**): the same page (its
+  history and scroll) moves into a window with `◀ ▶ ⟳ Lean Dock`; **Dock** (or **View ▸ Dock Web
+  Page**) brings it back as a tab; closing that window (red button, Cmd-W) closes the page.
+- **Blueprint ▸ Open** (also the status item `▤ blueprint`, **Open in Web View**): the built site
+  (`_out/site/html-multi`) served by IDEIL itself on `http://127.0.0.1:<free port>/` (no `vbp
+  --serve`, no python process) in a web tab, reused when one shows the site; no site yet: the build
+  runs first. **Build and Serve** builds and serves in process (`▤ blueprint :<port>`); **Stop
+  Server** stops it; **Open in Browser** opens the same URL in the browser. **Open Reader** is round
+  4's text reader (until B7 removes it).
+- **Jumps**: the verso-blueprint fork's `Lean` links (`lean:decl/<Name>`) and source links
+  (`lean:source/<path>:<line>:<col>`) open the declaration in the editor (in the other group when the
+  window is split); IDEIL marks every page `<html data-lean-links>` so the fork shows them. Pages
+  built with upstream verso-blueprint have no such links: the toolbar's `Lean` uses the manifest.
+- **Reveal in Blueprint** (Blueprint menu, the editor's context menu on a Lean file, the palette): the
+  node of the declaration at the cursor (the fork's `data-lean-decls` anchors, else the manifest) in
+  the blueprint tab.
+- **Documentation** (Go ▸ Open Documentation) and **View ▸ Open URL in Web View…** open web tabs too
+  (the documentation tab is reused).
+- **The terminal `ideil`**: Blueprint: Open shows the site in a standalone viewer window
+  (`ideil-gui --viewer <url>`: one page, `◀ ▶ ⟳ Lean`, Quit and Close in its menu bar) when a window
+  server is there (`launchctl managername` is `Aqua`, not over ssh); its `Lean` links jump in the
+  terminal. Otherwise (or with `IDEIL_VIEWER=off`) the browser opens and the message says so.
+  `IDEIL_GUI_BIN` names the viewer binary (default: `ideil-gui` beside `ideil`, else
+  `/Applications/IDEIL.app`).
+
+WebKit's helper processes end with the app. `IDEIL_WEB_TRACE=1` logs every view call and page event
+with timestamps on stderr (`web <ms> show 1 <url> x y w h`, `done 1 <url>`, `jump 1 lean:decl/…`).
+Load time (fixture site, M2 Ultra): `show` → `done` 190 ms for the first page (in-process server,
+cold WebKit); a page change ~0–100 ms. QA: scripted shots composite the page snapshot at the tab's
+rect (`ideil_gui_shot_overlay`), so `IDEIL_GUI_SHOT` / `gui-drive.sh` shots show page content;
+`scripts/mac-drive.sh webwindow` / `webshot` find a detached page's window or the viewer.
 
 ## Privacy prompts and the terminal (F-1, QA6-102)
 

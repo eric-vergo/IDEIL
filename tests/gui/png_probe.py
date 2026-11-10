@@ -5,6 +5,9 @@
     python3 tests/gui/png_probe.py ink <png> <cols> <rows> <c0> <r0> <c1> <r1>
         pixels in cells [c0, c1) x [r0, r1) of a <cols> x <rows> grid that differ from the most
         common colour there (text "ink"; U11)
+    python3 tests/gui/png_probe.py near <png> <cols> <rows> <c0> <r0> <c1> <r1> <r> <g> <b> <tol>
+        per mille of the pixels in those cells within <tol> of the colour on each channel (round 5
+        B8: a web page composited into a shot is white where the editor is dark)
 
 Prints the result. Reads the 8-bit RGB/RGBA non-interlaced PNGs raylib's ExportImage writes
 (no third-party modules: zlib + the five PNG row filters).
@@ -71,6 +74,13 @@ def main():
             counts[p] = counts.get(p, 0) + 1
         bg = max(counts, key=counts.get)
         print(len(px) - counts[bg])
+    elif mode == "near":
+        cols, nrows, c0, r0, c1, r1, r, g, b, tol = map(int, sys.argv[3:13])
+        cw, chh = w // cols, len(rows) // nrows
+        px = [tuple(rows[y][x * bpp:x * bpp + 3]) for y in range(r0 * chh, r1 * chh)
+              for x in range(c0 * cw, c1 * cw)]
+        ok = sum(1 for p in px if abs(p[0] - r) <= tol and abs(p[1] - g) <= tol and abs(p[2] - b) <= tol)
+        print(ok * 1000 // max(1, len(px)))
     elif mode == "count":
         x, r, g, b = map(int, sys.argv[3:7])
         print(column_count(rows, bpp, x, (r, g, b)))

@@ -247,7 +247,7 @@ def run (check : Check) : IO Unit := do
   check "B2 [Open in Browser] with no server → serve first" (cOb.contains (.blueprint .serve)) s!"{repr cOb}"
   -- open with no `_out`: build, then the mirror lands, the tick fires the read
   let s0 : State := { (tui rootS) with blueprint := { detected := true, outDir := rootS ++ "/_out/site/html-multi", outExists := false } }
-  let (sO, cO) := cmd s0 .blueprintOpen
+  let (sO, cO) := cmd s0 .blueprintOpenReader  -- round 5 B8: Open is the web tab
   check "B2 Open without _out → build + pendingOpen.tab" (cO.contains (.blueprint .build) && (sO.blueprint.pendingOpen.map (·.tab)) == some true) s!"{repr cO}"
   let sO := sO.applyEngineUpdate { blueprint := some { building? := some false, exit? := some (some 0), outExists? := some true } }
   let (sO2, cO2) := update sO (.tick 1000)
@@ -257,7 +257,7 @@ def run (check : Check) : IO Unit := do
   check "B2 blueprintRead opens the tab" (sO3.cur.kind.isBlueprint && sO3.message.startsWith "Blueprint: Test Blueprint") sO3.message
   check "B2 blueprintRead error → message" ((update sO2 (.app (.blueprintRead (.error "boom")))).1.message == "Blueprint: boom") ""
   -- Open with the site built: the read job at once
-  let (_, cO4) := cmd (tui rootS) .blueprintOpen
+  let (_, cO4) := cmd (tui rootS) .blueprintOpenReader
   check "B2 Open with _out → readBlueprint job" (hasJob cO4 fun | .readBlueprint .. => true | _ => false) s!"{repr cO4}"
   -- re-open keeps the chapter
   let (sRe, _) := s1.openBlueprintDoc site
@@ -345,14 +345,15 @@ def run (check : Check) : IO Unit := do
   let foldCell := (scl.text.x + 1, scl.text.y + (rowOf p2 "▾ Theorem 1.1").getD 0)
   let usesCell := (scl.text.x + ((actCols p2 ((rowOf p2 "▾ Lemma 1.2").getD 0) (· == .gotoLabel "thm_a")).getD (0, 0)).1 + 1, scl.text.y + (rowOf p2 "▾ Lemma 1.2").getD 0)
   let backCell := (scl.text.x + 2, scl.text.y)
-  let pins := [statusCell, chapterCell, foldCell, usesCell, backCell, rebuildCell]
+  let pins := [chapterCell, foldCell, usesCell, backCell, rebuildCell]  -- round 5 B8: the script opens the reader from the menu
   let script ← IO.FS.readFile "tests/gui/blueprint_reader_mouse.txt"
   check "B2 script: clicks at the pinned cells" (pins.all fun (c, r) => (script.splitOn s!"mouse press {c} {r}").length > 1)
     s!"status {statusCell} chapter {chapterCell} fold {foldCell} uses {usesCell} back {backCell} rebuild {rebuildCell}"
   check "B2 script: mouse-only steps" ((script.splitOn "\n").all fun ln =>
     let w := (ln.trimAscii.toString.splitOn " ").head!
     w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot", "quit"].contains w) ""
-  check "B2 script: the status cell is the blueprint item" (RunChrome.statusHit sc statusCell.1 == some .blueprint) s!"{statusCell}"
+  check "B2 script: Blueprint ▸ Open Reader opens the reader (round 5 B8: the status item opens the web tab)"
+    ((script.splitOn "menu Blueprint Open Reader").length > 1 && RunChrome.statusHit sc statusCell.1 == some .blueprint) s!"{statusCell}"
   check "B2 script: the cells hit what they should" (pc.actionAt ((rowOf pc "Chapter A").getD 0) (some 3) == some (.chapter 0) &&
     p2.actionAt ((rowOf p2 "▾ Theorem 1.1").getD 0) (some 1) == some (.fold (Blueprint.cardId 0)) &&
     (p2.actionAt ((rowOf p2 "▾ Lemma 1.2").getD 0) (some (usesCell.1 - scl.text.x))) == some (.gotoLabel "thm_a") &&

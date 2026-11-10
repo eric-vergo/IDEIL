@@ -1,0 +1,40 @@
+# Round 5 B8 mouse-only proof (scripts/gui-smoke.sh rB8): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
+# IDEIL_ENGINE=embedded, the fake toolchain of tests/fixtures/blueprint/mkproj.sh) on A.lean of a fake blueprint
+# project whose site is tests/fixtures/web-site (copied to _out/site/html-multi, so no build runs). Blueprint ▸ Open
+# serves it in process and opens a web tab (the shot composites the page snapshot: gui-smoke checks the page is
+# white there); the toolbar's ⟳ (cell 35 3, pinned by LeanTests/B8Web.lean `reloadCell`) reloads; Move Tab to Other
+# Group puts the blueprint on the right; Open URL in Web View (prompt prefilled by IDEIL_WEB_TEST_URL with the
+# Chapter One page, its row clicked) opens a second web tab there, moved left: two pages side by side; Move Web
+# Page to New Window detaches it (its own window, not in the shot), Dock Web Page brings it back, Close Web View
+# closes it, Join Editors. Mouse-only: wait/move/mouse/menu/resize/shot/quit steps.
+resize 140 40
+wait 3000
+menu Blueprint Open
+wait 3000
+shot web_tab_open.png
+mouse press 35 3
+mouse release 35 3
+wait 1500
+menu View Move Tab to Other Group
+wait 1500
+shot web_tab_right.png
+menu View Open URL in Web View…
+wait 400
+mouse press 70 3
+mouse release 70 3
+wait 1500
+menu View Move Tab to Other Group
+wait 2000
+shot web_tab_two.png
+menu View Move Web Page to New Window
+wait 1500
+shot web_tab_detached.png
+menu View Dock Web Page
+wait 1500
+shot web_tab_docked.png
+menu View Close Web View
+wait 800
+menu View Join Editors
+wait 800
+shot web_tab_joined.png
+quit

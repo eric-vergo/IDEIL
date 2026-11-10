@@ -102,7 +102,7 @@ def breadcrumbParts (s : State) : Array (String × Crumb) := Id.run do
   -- is the tab's title (`A.lean ⇄ B.lean`, left first)
   if s.cur.kind.isDiff then return #[(s.doc.displayName, .file)]
   -- F-4 (QA6-415): the Color Theme tab's path is a pseudo path too
-  if s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind.isBlueprint then return #[(s.doc.displayName, .file)]  -- WP4-W1; B2
+  if s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind.isBlueprint || s.cur.kind.isWeb then return #[(s.doc.displayName, .file)]  -- WP4-W1; B2; B8
   -- F-2 (QA7-207): an untitled tab (`untitled-N.lean`, no file yet) has no directory: its
   -- relative name must not be resolved against the process's cwd. F-3 (QA7-306): the Close Tab
   -- placeholder `untitled.lean` too (`EditorDoc.isUntitled`)
@@ -214,6 +214,10 @@ def problemCounts (s : State) : Nat × Nat :=
     | .warning => (e, w + 1)
     | .info => (e, w)
 
+/-- Round 5 B8: the blueprint state the status item shows: the in-process server's URL when it serves. -/
+def bpOf (s : State) : BlueprintState :=
+  { s.blueprint with url? := s.site.url?.orElse fun _ => s.blueprint.url?, serving := s.blueprint.serving || s.site.url?.isSome }
+
 /-- Round 4 B1: the blueprint item of the chrome bar: `▤ blueprint`, `▤ blueprint :8123` while
 served; empty when the workspace has none. -/
 def blueprintItem (b : BlueprintState) : String :=
@@ -238,7 +242,7 @@ def sorryItem (st : SorryState) : String := Sorries.statusItem st.rows st.scanne
 def statusLeft (s : State) : String :=
   let (e, w) := problemCounts s
   let br := if s.git.branch.isEmpty then "" else s!"⑂ {s.git.branch}  "
-  let bp := blueprintItem s.blueprint
+  let bp := blueprintItem (bpOf s)  -- B8
   let so := sorryItem s.sorries  -- round 4 B5
   s!"{br}⊗ {e} ⚠ {w}" ++ (if bp.isEmpty then "" else "  " ++ bp) ++ (if so.isEmpty then "" else "  " ++ so)
 

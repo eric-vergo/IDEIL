@@ -34,7 +34,7 @@ def uiConfig (s : State) : UIConfig :=
     -- F-4 (QA6-408): an infoview that opened by itself keeps the saved choice
     infoview := if s.infoAuto && s.prefs.infoview then s.configSaved.infoview else some s.prefs.infoview,
     splitWidth := s.prefs.splitWidth,  -- round 4 C4
-    webFrame := s.web.frame? }  -- round 4 B3
+    webFrame := s.web.frame? }  -- round 4 B3 (kept as read; round 5 B8 has no web window)
 
 /-- Start from a config read at launch (`none`: `IDEIL_CONFIG=off`, nothing is saved;
 `some none`: no file yet). -/

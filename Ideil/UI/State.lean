@@ -106,13 +106,6 @@ inductive AppJob where
   /-- Round 4 W2: write the session file of `sess.root` (synchronous, so the save before a
   quit lands; answer: `AppMsg.sessionSaved`). -/
   | saveSession (sess : Session)
-  /-- Round 4 B3: show `url` in the GUI's web window titled `title` (answer: `AppMsg.webEvent
-  "opened"`; the terminal, which has none: `"unsupported"`, and the reducer opens the browser). -/
-  | webOpen (url title : String)
-  /-- Round 4 B3: load `url` in the open web window (terminal: as `webOpen`). -/
-  | webLoad (url : String)
-  /-- Round 4 B3: order the web window out (answer from the window: `AppMsg.webEvent "closed"`). -/
-  | webClose
   -- B6 begin
   /-- Round 4 B6: write the scratchpad history (`~/.config/ideil/scratch`; answer:
   `AppMsg.scratchHistorySaved`). -/
@@ -143,6 +136,30 @@ inductive AppJob where
   answer: `AppMsg.sorriesScanned root`). -/
   | scanSorries (root : System.FilePath)
   -- B5 end
+  -- B8 begin
+  /-- Round 5 B8: web tab `id`: `back`, `forward`, `reload`, `front` (raise its window), `focus`
+  (no answer; nothing in the terminal). -/
+  | webTabGo (id : Nat) (verb : String)
+  /-- Round 5 B8: serve the built site `dir` in process (`Project.Serve`; one server, reused for
+  the same directory; answer: `AppMsg.siteServed`). -/
+  | serveSite (dir : System.FilePath)
+  /-- Round 5 B8: the blueprint node of declaration `name` in the site `dir` (`data-lean-decls`
+  anchors, else the manifest; answer: `AppMsg.revealFound`). -/
+  | findNode (root dir : System.FilePath) (name : String)
+  /-- Round 5 B8 (terminal): show `url` in the standalone viewer (`ideil-gui --viewer`) when a
+  window server is there, else answer `webEvent "unsupported"` (the browser). Its jump events come
+  back through `viewerNext`. -/
+  | viewerOpen (url : String)
+  /-- Round 5 B8 (terminal): the viewer's next event line (answer: `AppMsg.webEvent`, or
+  `"viewerEnded"` when it exits). -/
+  | viewerNext
+  /-- Round 5 B8: the file of a `lean:source/<rel>:<line>:<col>` link: `<rel>` under `root`, a
+  top-level directory of it (a package such as `Noperthedron/`) or `.lake/packages/*`; answer:
+  `AppMsg.declFound rel (file, line - 1)`. -/
+  | findSource (root : System.FilePath) (rel : String) (line : Nat)
+  /-- Round 5 B8: stop the in-process site server (no answer). -/
+  | stopSite
+  -- B8 end
 deriving Repr, BEq, Inhabited
 
 /-- Round 4 B1: what `Cmd.blueprint` asks the engine bridge to do. -/
@@ -566,17 +583,33 @@ structure EditorGroup where
   active : Nat := 0
 deriving Inhabited
 
-/-- Round 4 B3: the GUI's web window (`c/ideil_gui_web.m`, `Ideil/UI/RunWeb.lean`). -/
+/-- Round 4 B3: Open URL in Web View's state (the round-4 window is gone since round 5 B8: pages
+open in web tabs, `State.webTabs`). -/
 structure WebState where
-  /-- The window is shown (`webEvent "opened"` / `"closed"`). -/
-  isOpen : Bool := false
-  /-- The page it shows (`nav` / `done`). -/
-  url : String := ""
-  /-- Its frame `(x, y, w, h)` in Cocoa points (bottom-left origin) when last closed, or read from
-  the UI config (`webFrame`); the next window opens there. -/
+  /-- The UI config's `webFrame` (the round-4 window's frame), kept as read so it is written back. -/
   frame? : Option (Nat × Nat × Nat × Nat) := none
   /-- `IDEIL_WEB_TEST_URL` (tests only): what Open URL in Web View's prompt starts with. -/
   testUrl : String := ""
+deriving Repr, BEq, Inhabited
+
+/-- Round 5 B8: what a blueprint open waits for (the build, then the site server). -/
+structure SiteOpen where
+  /-- Open in the browser instead of a web tab. -/
+  browser : Bool := false
+  /-- The node to show: (page relative to the site, anchor). -/
+  reveal? : Option (String × String) := none
+  /-- `AppJob.serveSite` was sent. -/
+  serveAsked : Bool := false
+  /-- Build and Serve: serve only, open nothing. -/
+  serveOnly : Bool := false
+deriving Repr, BEq, Inhabited
+
+/-- Round 5 B8: the in-process site server (`Project.Serve`, `AppMsg.siteServed`). -/
+structure SiteState where
+  /-- The directory served and its URL. -/
+  dir : String := ""
+  url? : Option String := none
+  pending? : Option SiteOpen := none
 deriving Repr, BEq, Inhabited
 
 /-- Round 4 M2: a tree operation that asks for a name first (`Explorer: New File… / New Folder… /
@@ -821,6 +854,15 @@ structure State where
   sorries : SorryState := {}
   workQueue : WorkQueueState := {}
   -- B5 end
+  -- B8 begin (web tabs; `Ideil/UI/RunWebTab.lean`) --------------------------------------------
+  /-- Round 5 B8: the in-process site server and a blueprint open waiting for it
+  (`Ideil/UI/RunWebJump.lean`). -/
+  site : SiteState := {}
+  /-- Every live web tab, docked (a `DocKind.web` tab in a group) or detached (its own window). -/
+  webTabs : Array WebTab := #[]
+  /-- The next web tab id (ids are never reused within a run). -/
+  webNext : Nat := 1
+  -- B8 end
 deriving Inhabited
 
 namespace State

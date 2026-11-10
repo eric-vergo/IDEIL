@@ -33,7 +33,31 @@ def parseArgs : List String → Option (Option String × List String)
     if paths.any (·.startsWith "--") then none else some (some e, paths)
   | paths => if paths.any (·.startsWith "--") then none else some (none, paths)
 
+/-- Round 5 B8: `ideil-gui --viewer <url>`: the terminal `ideil`'s blueprint viewer. No editor and no
+raylib window: one native window with the page (`webViewDetach` of tab 1, the same window a
+detached web tab gets: `◀ ▶ ⟳ Lean`), a menu bar with Quit and Close. Its events go to stdout as
+`kind\tid\targ` lines (`jump` from a `lean:` link or the `Lean` button, `closed`), read by the
+terminal (`Project.Viewer`); it exits when its window closes. -/
+def viewerMain (url : String) : IO UInt32 := do
+  Raylib.rlWvPump 0  -- NSApp, a regular app
+  Raylib.rlMenuBuild #["IDEIL Viewer\tQuit IDEIL Viewer\t1q\tterminate:",
+    "Window\tClose Window\t1w\tperformClose:", "Window\tMinimize\t1m\tperformMiniaturize:"]
+  Raylib.rlWvDetach 1 "Blueprint" url
+  let out ← IO.getStdout
+  repeat
+    Raylib.rlWvPump 50
+    let mut closed := false
+    for l in ← Raylib.rlWvPoll do
+      let k := (l.splitOn "\t").headD ""
+      if k == "jump" || k == "closed" then
+        out.putStrLn l
+        out.flush
+      if k == "closed" then closed := true
+    if closed then break
+  return 0
+
 def main (args : List String) : IO UInt32 := do
+  if let "--viewer" :: url :: _ := args then return ← viewerMain url  -- round 5 B8
   let some (engine?, args) := parseArgs args
     | IO.eprintln usage; return 2
   let (root?, paths) ← Launch.splitArgs args  -- WP4-W1: the first existing folder is the root

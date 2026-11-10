@@ -10,24 +10,25 @@
  *   bar pastes into the query); App/Window keep Cmd-H, Cmd-Q (queued: Quit asks first), Cmd-M.
  * - -fire: runs inside glfwPollEvents (main thread) and pushes [sender tag] into a 64-slot ring;
  *   F-1: the delegate does not stop AppKit from firing items on their key equivalents, so -fire:
- *   marks those (bit 16) and Lean turns them back into the key; with a panel or the web window
- *   (c/ideil_gui_web.m, B3) key it ignores them but Cmd-W closes it (and Cmd-Q quits from the web
- *   window); ideil_gui_menu_poll (Lean thread) drains it. Both under g_mu. */
+ *   marks those (bit 16) and Lean turns them back into the key; with a panel or a web window
+ *   (B3, B8 "ideil.web*") key it ignores them but Cmd-W closes it (and Cmd-Q quits from a web
+ *   window); B8: a focused page takes its edit keys; ideil_gui_menu_poll drains (g_mu). */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #include <lean/lean.h>
 #include <pthread.h>
 void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
+BOOL ideil_webview_key(NSMenuItem *it);   /* c/ideil_gui_webview3.m */
 #define RING 64
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static unsigned g_ring[RING], g_head = 0, g_tail = 0;
-
 @interface IdeilMenuTarget : NSObject <NSMenuDelegate> @end
 @implementation IdeilMenuTarget
 - (void)fire:(NSMenuItem *)sender {  /* F-1: bit 16 = from a key equivalent (IdeilGui.Menu.eventOf) */
   BOOL key = NSApp.currentEvent.type == NSEventTypeKeyDown;
+  if (key && ideil_webview_key(sender)) return;  /* B8: Cmd-C/V/X/A/Z/F in a focused page */
   NSWindow *kw = NSApp.keyWindow;  /* F-1 (QA6-106): keys typed in a panel (About) stay there */
-  BOOL web = [kw.identifier isEqualToString:@"ideil.web"];  /* B3: the key web window is main too */
+  BOOL web = [kw.identifier hasPrefix:@"ideil.web"];  /* B3/B8: a key web window is main too */
   if (key && kw && (web || kw != NSApp.mainWindow)) {
     if ([sender.keyEquivalent isEqualToString:@"w"]) [kw performClose:nil];
     if (!web || ![sender.keyEquivalent isEqualToString:@"q"]) return;
@@ -46,7 +47,6 @@ void ideil_gui_cocoa_activate(void) {
   [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
   [NSApp activateIgnoringOtherApps:YES];
 }
-
 static NSMenuItem *item(NSArray<NSString *> *f) {
   NSString *k = f[2];
   NSMenuItem *it = [[NSMenuItem alloc] initWithTitle:f[1] action:NULL

@@ -145,3 +145,8 @@ with `WP5-forks.md`: fork clones at `/Users/eric/Github/{verso,subverso,verso-bl
 branch `sbs` on each `eric-vergo` fork, how test projects require the forks). Test projects:
 `/tmp/noper5` (Noperthedron, on the forks) and `/tmp/rok5` (Rokicki clone for the 4.35.0 bump, R0);
 both are gone after a reboot (recipes in PLAN-5 "Test projects").
+- B8 (in-app web viewer): web pages are tabs of the main window (`DocKind.web`, `c/ideil_gui_webview*.m`,
+  `IdeilGui/WebSync.lean`); the round-4 web window (`c/ideil_gui_web.m`) is gone; the blueprint is
+  served in process (`Ideil/Project/Serve.lean`, `c/ideil_net.c`); the terminal opens `ideil-gui
+  --viewer` (`IDEIL_VIEWER=off|force`, `IDEIL_GUI_BIN`). Status `docs/status/WP5-B8.md`, user doc
+  `docs/MAC-APP.md` "Web tabs and the blueprint viewer".

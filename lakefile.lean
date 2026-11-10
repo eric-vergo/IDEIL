@@ -30,12 +30,19 @@ target ideil_pty_o pkg : System.FilePath := do
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_pty.c"
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString] "cc"
 
+/-- Round 5 B8: loopback TCP listen/accept for the in-process site server (`Ideil.Rt.Net`). -/
+target ideil_net_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_net.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_net.c"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString] "cc"
+
 extern_lib libideil_c pkg := do
   let name := nameToStaticLib "ideil_c"
   let o ← ideil_term_o.fetch
   let o2 ← ideil_sys_o.fetch
   let o3 ← ideil_pty_o.fetch
-  buildStaticLib (pkg.staticLibDir / name) #[o, o2, o3]
+  let o4 ← ideil_net_o.fetch  -- round 5 B8
+  buildStaticLib (pkg.staticLibDir / name) #[o, o2, o3, o4]
 
 @[default_target]
 lean_lib Ideil where
@@ -192,10 +199,18 @@ target ideil_gui_open_o pkg : System.FilePath := do
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_open.m"
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc",
     "-Wno-deprecated-declarations", "-I", (← getLeanIncludeDir).toString] "cc"
-/-- Round 4 B3: the web window (NSWindow + WKWebView on the main thread). -/
-target ideil_gui_web_o pkg : System.FilePath := do
-  let oFile := pkg.buildDir / "c" / "ideil_gui_web.o"
-  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_web.m"
+/-- Round 5 B8: web tabs (a WKWebView per tab in the main window; detached windows, snapshot). -/
+target ideil_gui_webview_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_webview.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webview.m"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
+target ideil_gui_webview3_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_webview3.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webview3.m"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc"] "cc"
+target ideil_gui_webview2_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_webview2.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webview2.m"
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
 /-- Image tabs: texture cache and replay (round 4 C3). -/
 target ideil_gui_image_o pkg : System.FilePath := do
@@ -251,6 +266,10 @@ lean_lib FR4Tests where
 /-- Round 4 F-V checks (`LeanTests/FVRound4.lean`, run by `ideil-gui-test`). -/
 lean_lib FVR4Tests where
   roots := #[`LeanTests.FVRound4]
+
+/-- Round 5 B8 checks (`LeanTests/B8Web.lean`, run by `ideil-gui-test`). -/
+lean_lib B8Tests where
+  roots := #[`LeanTests.B8Web]
 
 /-- Round 4 B3 checks (`LeanTests/B3Web.lean`, run by `ideil-gui-test`). -/
 lean_lib B3Tests where
@@ -314,7 +333,7 @@ lean_exe «ideil-gui» where
     ideil_gui_keys_o, ideil_gui_glyphs_o, ideil_gui_menu_o,
     ideil_gui_cocoa_o, ideil_gui_idle_o,
     ideil_gui_image_o, ideil_gui_open_o,  -- round 4 C3
-    ideil_gui_web_o]  -- round 4 B3
+    ideil_gui_webview_o, ideil_gui_webview2_o, ideil_gui_webview3_o]  -- round 5 B8
   -- `-e`: start at the trampoline in c/ideil_gui_main.c (see docs/decisions/WP-14-main-thread.md).
   -- F-A: raylib is linked statically (`libraylib.a`, with the GLFW it bundles) so that
   -- c/ideil_gui_keys.c can call GLFW's public API, which Homebrew's dylib does not export.

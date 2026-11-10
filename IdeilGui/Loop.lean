@@ -4,6 +4,7 @@ import IdeilGui.Render
 import IdeilGui.Mouse
 import IdeilGui.Menu
 import IdeilGui.Keys
+import IdeilGui.WebSync  -- round 5 B8
 
 /-!
 # GUI main loop
@@ -96,7 +97,8 @@ def platformOf (b : Backend) : Platform where
     match ← b.pickPath (k == .folder) dir.toString with
     | some p => return if p.isEmpty then .cancelled else .picked p
     | none => return .cancelled
-  web := some { openWin := b.webOpen, load := b.webLoad, close := b.webClose, frame := b.webFrame }  -- round 4 B3
+  -- round 5 B8: web tabs (`front` raises a detached tab's window)
+  webTabGo := some fun id v => if v == "front" then b.webViewDetach id "" "" else b.webViewGo id v
 
 /-- F-1 (QA7-101): documents sent to the running app, each with `true` for a folder. With no
 folder open and none among them, the first file's project (or its folder, `Tree.rootOfDir`)
@@ -111,11 +113,13 @@ def openPathsOf (root : System.FilePath) (ps : Array String) : IO (Array (System
       out := #[(← Ideil.Project.Tree.rootOfDir (f.parent.getD "/"), true)] ++ out
   return out
 
-/-- Round 4 B3: a `kind\turl` line of `Backend.webPoll` as its event (split at the first tab). -/
-def webEventOf (l : String) : Event :=
+/-- Round 5 B8: a `kind\tid\targ` line of `Backend.webViewPoll`: `key` (an IDEIL key the focused
+page left: `IdeilGui.Keys` packing) becomes that key, the rest `AppMsg.webEvent kind id arg`. -/
+def webTabEventsOf (l : String) : Array Event :=
   match l.splitOn "\t" with
-  | k :: rest => .app (.webEvent k ("\t".intercalate rest))
-  | [] => .app (.webEvent l "")
+  | ["key", _, n] => Keys.decodeEvents #[(n.toNat?.getD 0).toUInt32]
+  | k :: i :: rest => #[.app (.webEvent k (i.toNat?.getD 0) ("\t".intercalate rest))]
+  | _ => #[]
 
 /-- One frame's events: a resize when the cell grid changed, keys, mouse, menu-bar commands, close
 button.
@@ -136,7 +140,7 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   if !opened.isEmpty then
     let ps ← openPathsOf sh.st.tree.root opened
     if !ps.isEmpty then evs := evs.push (.app (.openPaths ps))
-  evs := evs ++ (← b.webPoll).map webEventOf  -- round 4 B3: the web window
+  evs := evs ++ (← b.webViewPoll).flatMap webTabEventsOf  -- round 5 B8: web tabs
   if ← b.shouldClose then evs := evs.push .closeRequest
   return ({ sh with lastMotion, deadGraveAt }, evs)
 
@@ -157,7 +161,7 @@ whose `endFrame` gathers it (raylib). -/
 def present (b : Backend) (sh : Shell) : IO Shell := do
   let now ← IO.monoMsNow
   if !sh.needFrame && sh.prev.isSome && !(← b.frameWanted) then
-    let woke ← b.idle (if now < sh.activeUntil || sh.st.web.isOpen then 16 else 100)  -- B3: WebKit's run loop
+    let woke ← b.idle (if now < sh.activeUntil || !sh.st.webTabs.isEmpty then 16 else 100)  -- B8: WebKit's run loop
     return if woke then { sh with needFrame := true } else sh
   let mut sh := { sh with activeUntil := now + 500 }
   let t := guiTitle sh.st
@@ -176,7 +180,8 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
       sh := { sh with pointerShape := shape.code.toNat }
   let scr := render sh.st sh.st.cols sh.st.rows
   frame b sh.prev scr
-  return { sh with prev := some scr, needFrame := false }
+  let webSync ← webSync b sh.st scr sh.webSync  -- round 5 B8: the native web views follow
+  return { sh with prev := some scr, needFrame := false, webSync }
 
 /-- Take the zoom keys out of `evs` (the GUI owns its font): each one reloads the font
 (`Platform.setFontSize`) and becomes `.app (.fontChanged cols rows)` plus the resize. -/

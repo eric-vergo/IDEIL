@@ -89,6 +89,18 @@ structure ImageDraw where
   scalePct : Nat := 0
 deriving Repr, BEq, Inhabited
 
+/-- GUI-only (round 5 B8): web tab `id`'s native page covers the cell rectangle `x y w h` this
+frame (the shell turns it into window points); `url` is what a new view loads. The terminal
+ignores it. -/
+structure WebDraw where
+  id : Nat
+  url : String
+  x : Nat
+  y : Nat
+  w : Nat
+  h : Nat
+deriving Repr, BEq, Inhabited
+
 structure Screen where
   cols : Nat
   rows : Nat
@@ -99,6 +111,8 @@ structure Screen where
   decos : Array Deco := #[]
   /-- Round 4 C3: GUI images, drawn over the cells after the decorations. -/
   images : Array ImageDraw := #[]
+  /-- Round 5 B8: the web tabs shown this frame (native views over the cells). -/
+  webs : Array WebDraw := #[]
 deriving Inhabited
 
 namespace Screen

@@ -145,10 +145,16 @@ drives `tests/gui/blueprint_build_mouse.txt` in `scripts/gui-smoke.sh`. A scenar
 step before `open $TMP/proj/A.lean 160x40` (160 columns: the check label leaves room for `| blueprint :8123`).
 
 Blueprint reader (round 4 B2): `88_blueprint_reader` (160x40, embedded engine, the fake toolchain of
-`mkproj.sh` with `tests/fixtures/blueprint/_out` copied into `$TMP/proj/_out`): `Blueprint: Open` reads the
+`mkproj.sh` with `tests/fixtures/blueprint/_out` copied into `$TMP/proj/_out`): `Blueprint: Open Reader` (round 5
+B8: `Blueprint: Open` is the web viewer) reads the
 site (`AppJob.readBlueprint`) into the `Blueprint` tab: the contents page, Enter on `▸ Chapter A`, the cards
 with `│` edges and `▸ Proof` folded, Left / Right fold and unfold, Ctrl-F to `Test.thm_a` then Enter jumps to
 `Ln 3` of `A.lean`, Esc closes the reader. The fake `lake exe vbp build` keeps a site that is already there.
+
+Blueprint viewer in the terminal (round 5 B8): `96_blueprint_viewer_tui` (the same project, 160x40): with no
+window server (`IDEIL_VIEWER=off`, the harness default) `Blueprint: Open` serves the site in process (`|
+blueprint :<port>`), falls back to the browser (the URL reaches `IDEIL_OPEN_URL`), Stop Server takes the port
+away. The viewer itself with a fake `IDEIL_GUI_BIN` and the jump back: `tests/pty/test_b8.py`.
 
 Work queue and sorry tracker (round 4 B5): `89_sorry_tracker` (140x40, no engine; `$TMP/proj` with three
 files and four real `sorry`, plus one in a line comment, one in a block comment and one in a string):

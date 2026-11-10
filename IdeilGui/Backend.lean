@@ -100,18 +100,27 @@ structure Backend where
   imageClear : IO Unit := pure ()
   /-- Round 4 C3: store one image; the backend draws all stored ones over every frame. -/
   drawImage : ImageDraw → IO Unit := fun _ => pure ()
-  /-- Round 4 B3 (`c/ideil_gui_web.m`): show `url` in the web window titled `title` (a new window
-  at the frame `(x, y, w, h)` in Cocoa points, else beside the main window). -/
-  webOpen : (url title : String) → Option (Nat × Nat × Nat × Nat) → IO Unit := fun _ _ _ => pure ()
-  /-- Round 4 B3: load another URL in the web window. -/
-  webLoad : String → IO Unit := fun _ => pure ()
-  /-- Round 4 B3: order the web window out (it reports `closed`). -/
-  webClose : IO Unit := pure ()
-  /-- Round 4 B3: the web window's events since the last call, `kind\turl` lines (`nav`, `done`,
-  `fail`, `jump`, `closed`). -/
-  webPoll : IO (Array String) := pure #[]
-  /-- Round 4 B3: the web window's frame, `none` when there is none. -/
-  webFrame : IO (Option (Nat × Nat × Nat × Nat)) := pure none
+  -- round 5 B8: web tabs (`c/ideil_gui_webview.m`, `_webview2.m`); rects in window points
+  /-- Show tab `id`'s web view over the rect `x y w h` (window points, top-left origin); the first
+  call creates it and loads `url`, later calls only move it (navigation: `webViewLoad`). -/
+  webViewShow : (id : Nat) → (url : String) → (x y w h : Nat) → IO Unit := fun _ _ _ _ _ _ => pure ()
+  /-- Hide tab `id`'s web view (its tab is not shown, or an overlay covers it). -/
+  webViewHide : (id : Nat) → IO Unit := fun _ => pure ()
+  /-- Destroy tab `id`'s web view (and its window when detached). -/
+  webViewClose : (id : Nat) → IO Unit := fun _ => pure ()
+  /-- Load `url` in tab `id`'s web view. -/
+  webViewLoad : (id : Nat) → (url : String) → IO Unit := fun _ _ => pure ()
+  /-- `back`, `forward`, `reload`, `focus` (the page takes the keys), `blur`. -/
+  webViewGo : (id : Nat) → (verb : String) → IO Unit := fun _ _ => pure ()
+  /-- Move tab `id`'s web view into its own window titled `title` (created with `url` if new). -/
+  webViewDetach : (id : Nat) → (title url : String) → IO Unit := fun _ _ _ => pure ()
+  /-- Take tab `id`'s web view out of its window (the next `webViewShow` puts it in the main one). -/
+  webViewDock : (id : Nat) → IO Unit := fun _ => pure ()
+  /-- Write the page of tab `id` as a PNG at `path` (`false`: none, hidden or failed). -/
+  webViewSnapshot : (id : Nat) → (path : String) → IO Bool := fun _ _ => pure false
+  /-- The web tabs' events since the last call, `kind\tid\targ` lines (`nav`, `done`, `title`,
+  `fail`, `jump`, `dock`, `closed`). -/
+  webViewPoll : IO (Array String) := pure #[]
 
 /-- Whole pixels from metrics × 100 (`fontMetrics`), rounded up so glyphs never overlap. -/
 def cellOf (m : Nat × Nat) : Nat × Nat := (max 1 ((m.1 + 99) / 100), max 1 ((m.2 + 99) / 100))

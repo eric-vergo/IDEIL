@@ -126,7 +126,7 @@ def langItemCols (s : State) : Option (Nat × Nat) :=
 shown (both chrome modes; `none` when the bar has none). -/
 def blueprintItemCols (s : State) : Option (Nat × Nat) :=
   let t := statusText s
-  let item := if s.prefs.chrome.statusItems then Chrome.blueprintItem s.blueprint else " | " ++ Chrome.blueprintPlain s.blueprint
+  let item := if s.prefs.chrome.statusItems then Chrome.blueprintItem (Chrome.bpOf s) else " | " ++ Chrome.blueprintPlain (Chrome.bpOf s)
   if item.trimAscii.isEmpty then none else
   (findSubLast t item).map fun i => if s.prefs.chrome.statusItems then (i, item.length) else (i + 3, item.length - 3)
 

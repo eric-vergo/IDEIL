@@ -93,8 +93,8 @@ def run (check : Check) : IO Unit := do
   let mathlibLoc : UILocation := { path := mathlibSrc, selection := (⟨3, 0⟩, ⟨3, 5⟩), module? := some "Mathlib.Data.Nat.Defs", readOnly := true }
   let (a1, c1) := g1.handleAnswer (.docs id (some mathlibLoc) "Nat.foo")
   let url := "https://leanprover-community.github.io/mathlib4_docs/Mathlib/Data/Nat/Defs.html#Nat.foo"
-  check "B4 answer (GUI): webOpen of the module page with the anchor, titled Documentation"
-    (hasJob c1 (· == .webOpen url "Documentation") && a1.message == "Documentation: Nat.foo") s!"{repr c1} {a1.message}"
+  check "B4 answer (GUI, round 5 B8): a web tab at the module page with the anchor, titled Documentation"
+    ((a1.curWeb?.map fun w => (w.url, w.title)) == some (url, "Documentation") && c1.contains .docSwitched && a1.message == "Documentation: Nat.foo") s!"{repr c1} {a1.message}"
   let (t0, _) := evs ((tui text).setCursorAt ⟨5, 17⟩) [.app (.command .openDocs)]
   let (t1, tc) := t0.handleAnswer (.docs t0.navReqId (some mathlibLoc) "Nat.foo")
   check "B4 answer (terminal): Cmd.openUrl" (tc.contains (.openUrl url) && t1.message == s!"Opening {url}") s!"{repr tc}"
@@ -102,13 +102,16 @@ def run (check : Check) : IO Unit := do
   check "B4 answer: project-local → message, no job" (c2.isEmpty && a2.message == "No hosted docs for A.x (project-local)") a2.message
   let (a3, c3) := g1.handleAnswer (.docs id none "")
   check "B4 answer: no definition → message" (c3.isEmpty && a3.message == "No definition found for Nat") a3.message
-  let (_, c4) := g1.handleAnswer (.docs id (some { path := "", selection := (⟨0, 0⟩, ⟨0, 0⟩), module? := some "Init.Prelude" }) "")
+  let (a4, c4) := g1.handleAnswer (.docs id (some { path := "", selection := (⟨0, 0⟩, ⟨0, 0⟩), module? := some "Init.Prelude" }) "")
   check "B4 answer: source not found → the module name's page; the name from the cursor word"
-    (hasJob c4 (· == .webOpen "https://leanprover-community.github.io/mathlib4_docs/Init/Prelude.html#Nat" "Documentation")) s!"{repr c4}"
+    ((a4.curWeb?.map (·.url)) == some "https://leanprover-community.github.io/mathlib4_docs/Init/Prelude.html#Nat") s!"{repr c4}"
+  let (a4b, c4b) := a1.handleAnswer (.docs a1.navReqId (some mathlibLoc) "Nat.bar")
+  check "B4 a second lookup reuses the documentation tab (loads the page)" (a4b.webTabs.size == 1 &&
+    (a4b.curWeb?.map (·.loadSeq)) == some 1 && !c4b.contains .docSwitched) s!"{repr a4b.webTabs}"
   let (_, c5) := g1.handleAnswer (.docs (id + 7) (some mathlibLoc) "Nat.foo")
   check "B4 answer: a stale id is dropped" c5.isEmpty ""
-  let (_, c6) := ({ g1 with docsBase := "file:///tmp/docs" }).handleAnswer (.docs id (some mathlibLoc) "Nat.foo")
-  check "B4 docsBase (IDEIL_DOCS_BASE) replaces the site" (hasJob c6 (· == .webOpen "file:///tmp/docs/Mathlib/Data/Nat/Defs.html#Nat.foo" "Documentation")) s!"{repr c6}"
+  let (a6, c6) := ({ g1 with docsBase := "file:///tmp/docs" }).handleAnswer (.docs id (some mathlibLoc) "Nat.foo")
+  check "B4 docsBase (IDEIL_DOCS_BASE) replaces the site" ((a6.curWeb?.map (·.url)) == some "file:///tmp/docs/Mathlib/Data/Nat/Defs.html#Nat.foo") s!"{repr c6}"
   -- 5. through the reducer and the stub: EngineUpdate.docs → navInbox → tick → `web open …`
   let r ← Stub.new 140 40
   let b := Stub.backend r
@@ -117,10 +120,9 @@ def run (check : Check) : IO Unit := do
   check "B4 applyEngineUpdate: the answer is queued" (st.navInbox == #[.docs id (some initLoc) "Nat.add_comm"]) s!"{repr st.navInbox}"
   let some sh ← step b {} { st } | check "B4 step" false ""; return
   let log ← Stub.take r
-  check "B4 stub: web open https://…/Init/Data/Nat/Basic.html#Nat.add_comm" (log.contains s!"web open {natAddComm}")
-    s!"{log.filter (·.startsWith "web")}"
-  let some sh ← step b {} sh | check "B4 step 2" false ""; return
-  check "B4 opened: web.isOpen with the docs URL" (sh.st.web.isOpen && sh.st.web.url == natAddComm) sh.st.web.url
+  check "B4 stub: webview show 1 https://…/Init/Data/Nat/Basic.html#Nat.add_comm" (log.any (·.startsWith s!"webview show 1 {natAddComm} "))
+    s!"{log.filter (·.startsWith "webview")}"
+  check "B4 opened: the documentation tab with the docs URL" ((sh.st.curWeb?.map (·.url)) == some natAddComm) s!"{repr sh.st.curWeb?}"
   -- 6. command table, key, menus
   check "B4 Command: in all, title, not guiOnly, key" (Command.all.contains .openDocs && Command.openDocs.title == "Go: Open Documentation" &&
     !Command.openDocs.guiOnly && Command.openDocs.key == "openDocs") ""

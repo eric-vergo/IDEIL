@@ -11,6 +11,9 @@ import Ideil.Project.ScratchFile  -- round 4 B6
 import Ideil.Project.Session
 import Ideil.Project.Search
 import Ideil.Project.Blueprint  -- round 4 B2
+import Ideil.Project.Serve  -- round 5 B8
+import Ideil.Project.BlueprintAnchors  -- round 5 B8
+import Ideil.Project.Viewer  -- round 5 B8
 import Ideil.Project.Git
 
 /-!
@@ -109,16 +112,6 @@ def openMessage (doc : Document) (extra : String) : IO String := do
   unless extra.isEmpty do parts := parts.push extra
   return "; ".intercalate parts.toList
 
-/-- Round 4 B3: the GUI's web window (`IdeilGui.Backend` web ops over `c/ideil_gui_web.m`). -/
-structure WebOps where
-  /-- Show `url` in the window titled `title`; a new window opens at the frame, else beside the
-  main window. -/
-  openWin : (url title : String) → Option (Nat × Nat × Nat × Nat) → IO Unit
-  load : String → IO Unit
-  close : IO Unit
-  /-- The window's frame `(x, y, w, h)`, `none` when there is none. -/
-  frame : IO (Option (Nat × Nat × Nat × Nat))
-
 /-- Effects the two shells implement differently (terminal: OSC sequences and the
 crash-recovery shim; GUI: the window system). Defaults do nothing. -/
 structure Platform where
@@ -134,8 +127,9 @@ structure Platform where
   /-- WP4-W1: a native Open Folder / Open File dialog starting in the directory; `.unsupported`
   (the default, the terminal): the reducer shows the path prompt instead. -/
   pickPath : PickKind → System.FilePath → IO PickResult := fun _ _ => pure .unsupported
-  /-- Round 4 B3: the GUI's web window; `none` (the terminal): `AppJob.webOpen` opens the browser. -/
-  web : Option WebOps := none
+  /-- Round 5 B8: web tab `id`: `back` / `forward` / `reload` / `front` (`AppJob.webTabGo`); the
+  terminal has none. -/
+  webTabGo : Option (Nat → String → IO Unit) := none
 
 /-- WP3-T3: the terminal panel's running shell (`State.term.id` names it). -/
 structure TermConn where
@@ -193,6 +187,8 @@ structure Shell where
   (index, path) that was. -/
   diskCheckAt : Nat := 0
   diskCheckFor : Nat × String := (0, "")
+  /-- Round 5 B8 (GUI): what the native web views were last told (`IdeilGui.WebSync`). -/
+  webSync : WebSync := {}
 
 /-- `w` columns at `fromPx` points, in columns at `toPx` (same pixel width, rounded). -/
 def scaleCols (w fromPx toPx : Nat) : Nat := (2 * w * fromPx + toPx) / (2 * max toPx 1)
@@ -494,9 +490,9 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   | .docSwitched => hooks.onDocSwitched sh.st
   | .checkDisk all force => sh ← checkDisk hooks sh all force
   | .openUrl url => openUrl url  -- round 4 C2: a Markdown preview's http(s)/mailto link
-  | .quit =>  -- round 4 B3: an open web window's frame lands in the UI config (`webFrame`)
-    if let (some w, true, true) := (pf.web, sh.st.web.isOpen, sh.st.configOn) then
-      if let some f ← w.frame then discard <| Ideil.Project.Config.save { sh.st.uiConfig with webFrame := some f }
+  | .quit =>  -- round 5 B8: the terminal's viewer window and the site server go with the editor
+    Ideil.Project.Viewer.stop
+    Ideil.Project.Serve.stopCurrent
     sh := { sh with quit := true }
   | .redraw => sh := { sh with prev := none }
   | .docChanged => sh := { sh with changed := true }
@@ -705,22 +701,39 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   | .io (.saveSession sess) =>
     let (ok, f) ← Ideil.Project.Session.save sess
     sh := pushEvent sh (.app (.sessionSaved ok f))
-  -- round 4 B3: the web window (GUI); the terminal answers `unsupported` (the reducer opens the browser)
-  | .io (.webOpen url title) =>
-    match pf.web with
-    | some w =>
-      let ok ← try w.openWin url title sh.st.web.frame?; pure true catch _ => pure false
-      sh := pushEvent sh (.app (.webEvent (if ok then "opened" else "unsupported") url))
-    | none => sh := pushEvent sh (.app (.webEvent "unsupported" url))
-  | .io (.webLoad url) =>
-    match pf.web with
-    | some w =>  -- no window open: open one
-      if sh.st.web.isOpen then w.load url
-      else
-        w.openWin url "Web View" sh.st.web.frame?
-        sh := pushEvent sh (.app (.webEvent "opened" url))
-    | none => sh := pushEvent sh (.app (.webEvent "unsupported" url))
-  | .io .webClose => if let some w := pf.web then w.close
+  -- B8 begin (round 5: web tabs, the site server, Reveal in Blueprint, the terminal's viewer)
+  | .io (.webTabGo id verb) => if let some go := pf.webTabGo then go id verb
+  | .io (.serveSite dir) =>
+    let ev ← try
+        let srv ← Ideil.Project.Serve.ensure dir
+        pure (Event.app (.siteServed dir (some srv.url) ""))
+      catch e => pure (Event.app (.siteServed dir none s!"{e}"))
+    sh := pushEvent sh ev
+  | .io (.findNode root dir name) =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let r ← try Ideil.Project.BlueprintAnchors.findNode root dir name catch _ => pure none
+      return Event.app (.revealFound name r)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .io (.viewerOpen url) =>
+    if (← Ideil.Project.Viewer.available) && (← Ideil.Project.Viewer.launch url) then
+      sh := pushEvent sh (.app (.webEvent "viewerOpened" 0 url))
+    else sh := pushEvent sh (.app (.webEvent "unsupported" 0 url))
+  | .io .viewerNext =>
+    let t ← IO.asTask (prio := .dedicated) do
+      match ← Ideil.Project.Viewer.next with
+      | some l =>
+        match l.splitOn "\t" with
+        | k :: i :: rest => return Event.app (.webEvent ("viewer-" ++ k) (i.toNat?.getD 1) ("\t".intercalate rest))
+        | _ => return Event.app (.webEvent "viewer-other" 1 l)
+      | none => return Event.app (.webEvent "viewerEnded" 0 "")
+    sh := { sh with jobs := sh.jobs.push t }
+  | .io .stopSite => Ideil.Project.Serve.stopCurrent
+  | .io (.findSource root rel line) =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let p? ← try Ideil.Project.BlueprintAnchors.resolveSource root rel catch _ => pure none
+      return Event.app (.declFound rel (p?.map (·, line - min line 1)))
+    sh := { sh with jobs := sh.jobs.push t }
+  -- B8 end
   | .io _ => pure ()
   return sh
 
