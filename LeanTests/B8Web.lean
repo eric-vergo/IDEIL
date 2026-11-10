@@ -201,7 +201,7 @@ def bpPart (check : Check) : IO Unit := do
   check "B8 commands: titles, guiOnly, in all" (Command.webDetach.title == "View: Move Web Page to New Window" &&
     Command.webDock.title == "View: Dock Web Page" && Command.blueprintReveal.title == "Blueprint: Reveal in Blueprint" &&
     Command.webDetach.guiOnly && Command.webDock.guiOnly && !Command.blueprintReveal.guiOnly &&
-    Command.all.contains .webDock && Command.all.contains .blueprintOpenReader) ""
+    Command.all.contains .webDock) ""
   check "B8 View menu: Move Web Page to New Window, Dock Web Page" ((Menu.menus.find? (·.1 == "View")).any fun (_, its) =>
     its.any (·.title == "Move Web Page to New Window") && its.any (·.title == "Dock Web Page")) ""
   let (d1, _) := evs gui [.app (.command .webDetach)]
@@ -231,11 +231,12 @@ def anchorsPart (check : Check) : IO Unit := do
   let n3 ← findNode root root "B8.nothing"
   check "B8 findNode: an unknown name on an anchored site → none (no manifest fallback)" n3.isNone ""
   let bp : System.FilePath := "tests/fixtures/blueprint"
-  let site ← Ideil.Project.Blueprint.readSite { root := bp, mainFile := bp, outDir := bp / "_out/site/html-multi" }
-  let some decl := (match site with | .ok (s : UIBlueprintSite) => s.nodes.findSome? (fun (n : BpNode) => n.decls[0]?.map (·.name)) | .error _ => none)
-    | check "B8 manifest fixture has a declaration" false ""
+  let mtext ← IO.FS.readFile (bp / "_out/site/html-multi/-verso-data/blueprint-manifest.json")
+  let want : Option (String × String) := some ("chap-a/index.html", "--informal-preview-thm_a--statement")
+  let decl := "Test.thm_a"
+  check "B8 manifest fixture has a declaration" (Ideil.Project.BlueprintManifest.nodeOf mtext decl == want) s!"{Ideil.Project.BlueprintManifest.nodeOf mtext decl}"
   let n4 ← findNode bp (bp / "_out/site/html-multi") decl
-  check "B8 findNode on a site without anchors: the manifest's node" (n4.any fun ((p, a) : String × String) => p.endsWith "index.html" && !a.isEmpty) s!"{decl} {n4}"
+  check "B8 findNode on a site without anchors: the manifest's node" (n4 == want) s!"{decl} {n4}"
   let src ← resolveSource root "B8/Alpha.lean"
   check "B8 resolveSource: under the root" (src == some (root / "B8/Alpha.lean")) s!"{src}"
   let src2 ← resolveSource ("tests/fixtures" : System.FilePath) "B8/Alpha.lean"

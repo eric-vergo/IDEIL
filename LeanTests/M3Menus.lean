@@ -82,7 +82,7 @@ def exempt : Array (Command × String) := #[
   (.sidebarNarrower, "drag"), (.sidebarWider, "drag"), (.infoviewWider, "drag"), (.infoviewNarrower, "drag"),
   (.contextMenu, "mouse"),
   (.acceptPathPick, "hidden"), (.treeOpAccept, "hidden"),
-  (.scratchRun, "button"), (.scratchClear, "button"), (.scratchHistory, "button"), (.workQueueRefresh, "button"),
+  (.scratchRun, "button"), (.scratchClear, "button"), (.scratchHistory, "button"),
   (.resetTheme, "button")]
 
 def part1 (check : Check) : IO Unit := do
@@ -95,8 +95,8 @@ def part1 (check : Check) : IO Unit := do
       "Comparator: Audit", "Compare With…", "", "Scratchpad"]) s!"{titlesOf "Lean"}"
   check "M3 Git = Commit…, Stash, Refresh | Diff with HEAD" (titlesOf "Git" == #["Commit…", "Stash", "Refresh", "", "Diff with HEAD"]) s!"{titlesOf "Git"}"
   check "M3 Terminal = New Shell, Kill Shell, Toggle Terminal" (titlesOf "Terminal" == #["New Shell", "Kill Shell", "Toggle Terminal"]) ""
-  check "M3 Blueprint = Build, Build and Serve, Stop Server | Open, Open in Web View, Open in Browser, Reveal in Blueprint, Open Reader (B8) | Work Queue, Sorry Tracker"
-    (titlesOf "Blueprint" == #["Build", "Build and Serve", "Stop Server", "", "Open", "Open in Web View", "Open in Browser", "Reveal in Blueprint", "Open Reader", "", "Work Queue", "Sorry Tracker"]) ""
+  check "M3 Blueprint = Build, Build and Serve, Stop Server | Open, Open in Web View, Open in Browser, Reveal in Blueprint | Ready to Prove, Sorry Tracker"
+    (titlesOf "Blueprint" == #["Build", "Build and Serve", "Stop Server", "", "Open", "Open in Web View", "Open in Browser", "Reveal in Blueprint", "", "Ready to Prove", "Sorry Tracker"]) ""
   let edit := titlesOf "Edit"
   check "M3 Edit: Replace One / All, Toggle Match Case, Run Last Search Again, Duplicate / Move Line, Trigger Completion; no Quick Fix"
     (["Replace One", "Replace All", "Find: Toggle Match Case", "Run Last Search Again", "Duplicate Line", "Move Line Up", "Move Line Down", "Trigger Completion"].all edit.contains &&
@@ -246,12 +246,12 @@ def part3 (check : Check) : IO Unit := do
   -- 6. the status bar's right press: the panel menu, both bars
   let t := tui
   let (p1, _) := evs t (click 9 39 .right)
-  check "M3 status right press (TUI, plain bar, at 9): Problems / Build / Terminal / Search / Audit / Work Queue / Sorries / Scratchpad / Key Reference above the bar"
-    (menuTitles p1 == ["Problems", "Build", "Terminal", "Search", "Audit", "Work Queue", "Sorries", "Scratchpad", "Key Reference"] &&
-     menuRect p1 == ⟨9, 30, (menuRect p1).w, 9⟩ && ((menu? p1).map (·.«from»)) == some .status) s!"{repr (menuRect p1)} {menuTitles p1}"
+  check "M3 status right press (TUI, plain bar, at 9): Problems / Build / Terminal / Search / Audit / Sorries / Scratchpad / Key Reference above the bar"
+    (menuTitles p1 == ["Problems", "Build", "Terminal", "Search", "Audit", "Sorries", "Scratchpad", "Key Reference"] &&
+     menuRect p1 == ⟨9, 31, (menuRect p1).w, 8⟩ && ((menu? p1).map (·.«from»)) == some .status) s!"{repr (menuRect p1)} {menuTitles p1}"
   let scrP := render p1 120 40
-  check "M3 draw: the panel menu's rows above the bar (`Problems` on row 30, `Key Reference` on row 38)"
-    ((scrP.rowText 30).startsWith "          Problems" && (scrP.rowText 38).startsWith "          Key Reference") (scrP.rowText 30)
+  check "M3 draw: the panel menu's rows above the bar (`Problems` on row 31, `Key Reference` on row 38)"
+    ((scrP.rowText 31).startsWith "          Problems" && (scrP.rowText 38).startsWith "          Key Reference") (scrP.rowText 31)
   let (p2, _) := evs p1 (click (menuCell p1 "Problems").1 (menuCell p1 "Problems").2)
   check "M3 panel menu: Problems shows the panel on its tab" (p2.overlay.isNone && p2.build.visible && p2.panel.tab == .problems && !(layout p2).panel.isEmpty) ""
   let (p2b, _) := evs p2 (click 10 39 .right)
@@ -269,15 +269,14 @@ def part3 (check : Check) : IO Unit := do
   check "M3 panel menu: Search shows the Search tab" (p7.build.visible && p7.panel.tab == .search) ""
   let (p8, _) := evs p1 (click (menuCell p1 "Sorries").1 (menuCell p1 "Sorries").2)
   check "M3 panel menu: Sorries shows the Sorries tab" (p8.build.visible && p8.panel.tab == .sorries) ""
-  let (p9, _) := evs p1 (click (menuCell p1 "Work Queue").1 (menuCell p1 "Work Queue").2)
   let (p10, _) := evs p1 (click (menuCell p1 "Audit").1 (menuCell p1 "Audit").2)
-  check "M3 panel menu: Work Queue / Audit show their tabs" (p9.panel.tab == .workQueue && p10.panel.tab == .audit && p9.build.visible && p10.build.visible) ""
+  check "M3 panel menu: Audit shows its tab" (p10.panel.tab == .audit && p10.build.visible) ""
   let (p11, _) := evs p1 [.key .esc {}]
   check "M3 panel menu: Esc closes it" (p11.overlay.isNone) ""
   -- the chrome bar (GUI) and the small terminal (80×24, no bar)
   let g := gui
   let (q1, _) := evs g (click 60 39 .right)
-  check "M3 status right press (GUI, chrome bar) at (60, 39): the same menu, rows 30..38 at x 60" (menuTitles q1 == menuTitles p1 && menuRect q1 == ⟨60, 30, (menuRect q1).w, 9⟩) s!"{repr (menuRect q1)}"
+  check "M3 status right press (GUI, chrome bar) at (60, 39): the same menu, rows 31..38 at x 60" (menuTitles q1 == menuTitles p1 && menuRect q1 == ⟨60, 31, (menuRect q1).w, 8⟩) s!"{repr (menuRect q1)}"
   let small := tui 80 24
   let (r1, _) := evs small (click 10 23 .right)
   let (r2, _) := evs r1 (click (menuCell r1 "Problems").1 (menuCell r1 "Problems").2)

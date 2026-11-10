@@ -1,7 +1,7 @@
 """Round 4 F-2 (QA-2 fix pass) regressions in the terminal: the untitled tab of a new split
 group has no directory in its breadcrumbs (QA7-207), and the panel header hint at 80 columns
-stops before ` ⤢ ×` (QA7-205). The reader's `[Open in Web View]` row (QA7-204) is pinned by
-scenario 88.
+stops before ` ⤢ ×` (QA7-205). (The reader's `[Open in Web View]` row, QA7-204, went with the
+reader in round 5 B7.)
 
     python3 -m unittest discover -s tests/pty -p test_f2r4.py -v
 """

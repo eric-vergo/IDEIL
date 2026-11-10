@@ -29,8 +29,8 @@ mouse press 60 39 right
 mouse release 60 39 right
 wait 300
 shot menus_status_menu.png
-mouse press 62 31
-mouse release 62 31
+mouse press 62 32
+mouse release 62 32
 wait 400
 shot menus_status_build.png
 quit

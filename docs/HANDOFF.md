@@ -150,3 +150,9 @@ both are gone after a reboot (recipes in PLAN-5 "Test projects").
   served in process (`Ideil/Project/Serve.lean`, `c/ideil_net.c`); the terminal opens `ideil-gui
   --viewer` (`IDEIL_VIEWER=off|force`, `IDEIL_GUI_BIN`). Status `docs/status/WP5-B8.md`, user doc
   `docs/MAC-APP.md` "Web tabs and the blueprint viewer".
+- B7 (non-HTML blueprint removed): round 4's reader tab (`DocKind.blueprint`, `Project.Html`,
+  `Project.Blueprint`, `UI/Blueprint*.lean`, `RunBlueprintDoc`) and native work queue
+  (`UI/WorkQueue.lean`, the Work Queue panel tab) are gone; the site is the only blueprint UI.
+  **Blueprint ▸ Ready to Prove** opens the fork's "Ready to Prove" page in the web tab (a message when
+  the site has none); Reveal's manifest fallback is `Project/BlueprintManifest.lean`. Status
+  `docs/status/WP5-B7.md`, decision `docs/decisions/WP5-B7-removal.md`.

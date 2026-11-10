@@ -41,9 +41,9 @@ expect_not Toggle Sidebar
 expect_row 1 ^ ▾ p +│   1  def main
 # a right press on the status bar: the panel menu; Problems shows the Problems tab
 click 10 40 right
-expect_row 30 ^ {9} Problems
+expect_row 31 ^ {9} Problems
 expect_row 38 ^ {9} Key Reference
-click 12 31
+click 12 32
 expect_not Key Reference
 expect Problems \(0\)
 # leave by the keyboard (the editor has the focus after a click in the text)

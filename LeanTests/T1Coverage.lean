@@ -141,10 +141,14 @@ def part3 (check : Check) : IO Unit := do
   let (l, _) := ThemeSpec.ofTextReport "token.keyword = #FF0000\n" ThemeSpec.light
   check "T1 theme.conf: missing slots come from the given base (Light+)"
     (l.get .tokKeyword == { fg := .rgb 255 0 0 } && l.get .tokComment == ThemeSpec.light.get .tokComment) ""
-  -- a file saved by an editor that writes a byte-order mark: its first line is refused today (T5-01)
+  -- a file saved by an editor that writes a byte-order mark: the BOM is skipped (T5-01, fixed by B7)
   let (m, mb) := ThemeSpec.ofTextReport "\uFEFFname = Bom\ntoken.keyword = #FF0000\n"
-  check "T1 XFAIL (T5-01) theme.conf: a UTF-8 BOM makes the first line unreadable"
-    (m.name != "Bom" && mb == #[1]) s!"{m.name} {mb}"
+  check "T1 theme.conf: a UTF-8 BOM is skipped, the first line is read (T5-01)"
+    (m.name == "Bom" && mb.isEmpty && (ThemeSpec.ofText "\uFEFFname = Bom\n").name == "Bom") s!"{m.name} {mb}"
+  check "T1 session / UI config: a UTF-8 BOM is skipped too (T5-01)"
+    ((Session.ofText "\uFEFFversion = 1\nroot = /w\n").isSome &&
+     Session.ignoreReason "\uFEFFversion = 2\n" == "version 2 (this IDEIL reads version 1)" &&
+     (UIConfig.ofText "\uFEFFsidebarWidth = 33\n").sidebarWidth == 33) ""
 
 /-- Part 4: commands with no behaviour check elsewhere. The GUI zoom from the menu (smaller,
 then back to the default, clamped at the minimum: directions, not step sizes, which V1 changes);

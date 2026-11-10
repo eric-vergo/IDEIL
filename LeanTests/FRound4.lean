@@ -2,11 +2,9 @@ import IdeilGui.Stub
 import IdeilGui.Loop
 import IdeilGui.Menu
 import Ideil.UI.EngineBridge
-import Ideil.Project.Html
 
 /-! The final fix round of round 4 (pass F, `docs/qa/BUGS.md` QA7-401..407), run from
-`LeanTests/Gui.lean`'s `main`: `≡` menu picks in the palette MRU (401), the Blueprint Summary
-card's spans (402), the modifier-letter fallback font (403), relative and `~` paths in the path
+`LeanTests/Gui.lean`'s `main`: `≡` menu picks in the palette MRU (401), the modifier-letter fallback font (403), relative and `~` paths in the path
 prompt (404), a Lean → Markdown → Lean switch keeps the engine's document (405), untitled tabs
 get no engine (406), Rename Symbol on a keyword (407). docs/decisions/WP4-F-fixes.md. -/
 
@@ -81,16 +79,6 @@ def part1 (check : Check) : IO Unit := do
     let (k2, _) := evs k1 (click (menuCell k1 r).1 (menuCell k1 r).2)
     check s!"F QA7-401 a context-menu row ({r}) is not recorded" (k2.commandMru.isEmpty) s!"{k2.commandMru}"
   | none => check "F QA7-401 the text context menu opened" false s!"{rows}"
-
-  -- QA7-402: the Blueprint Summary card (the real snippet of /tmp/rok4's Blueprint-Summary page)
-  let card := "<div class=\"bp_summary_card\">\n                    <span class=\"bp_summary_label\">Total entries</span><span class=\"bp_summary_value\">58</span><span class=\"bp_summary_status\">completed: 58; deps incomplete: 0; sorries: 0; no proof: 0</span></div>"
-  check "F QA7-402 Html.parse: label, value and status are separate words"
-    (Html.parse card == #[Html.HBlock.para #[.text "Total entries 58 completed: 58; deps incomplete: 0; sorries: 0; no proof: 0"]]) s!"{repr (Html.parse card)}"
-  let grid := "<details class=\"bp_summary_section\" open=\"open\"><summary>Overview</summary><div class=\"bp_summary_grid\"><div class=\"bp_summary_card\"><span class=\"bp_summary_label\">Ready now</span><span class=\"bp_summary_value\">0</span><span class=\"bp_summary_status\">Entries with an actionable next formalization step.</span></div></div></details>"
-  let txt := toString (repr (Html.parse grid))
-  check "F QA7-402 …inside the section's details: `Ready now 0 Entries …`" (has txt "Ready now 0 Entries with") txt
-  check "F QA7-402 plain adjacent spans still join (Verso's code tokens)"
-    (Html.parse "<p><span>a</span><span>b</span> c</p>" == #[Html.HBlock.para #[.text "ab c"]]) ""
 
 def part2 (check : Check) : IO Unit := do
   -- QA7-403: the fallback list (the C file is the table; read it as the script pins are)

@@ -208,6 +208,11 @@ target ideil_gui_webview3_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_webview3.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webview3.m"
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc"] "cc"
+/-- Round 5 B7: find in page (Cmd-F on a focused web page). -/
+target ideil_gui_webfind_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_webfind.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webfind.m"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc"] "cc"
 target ideil_gui_webview2_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_webview2.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webview2.m"
@@ -306,9 +311,10 @@ lean_lib B6Tests where
 /-- Round 4 B4 checks (`LeanTests/B4Docs.lean`, run by `ideil-gui-test`). -/
 lean_lib B4Tests where
   roots := #[`LeanTests.B4Docs]
-/-- Round 4 B2 checks (`LeanTests/B2Blueprint.lean`, run by `ideil-gui-test`). -/
-lean_lib B2Tests where
-  roots := #[`LeanTests.B2Blueprint]
+
+/-- Round 5 B7 checks (`LeanTests/B7Ready.lean`, run by `ideil-gui-test`). -/
+lean_lib B7Tests where
+  roots := #[`LeanTests.B7Ready]
 
 /-- Round 4 M1 checks (`LeanTests/M1Dialogs.lean`, run by `ideil-gui-test`). -/
 lean_lib M1Tests where
@@ -355,6 +361,7 @@ lean_exe «ideil-gui» where
     ideil_gui_cocoa_o, ideil_gui_idle_o,
     ideil_gui_image_o, ideil_gui_open_o,  -- round 4 C3
     ideil_gui_webview_o, ideil_gui_webview2_o, ideil_gui_webview3_o,  -- round 5 B8
+    ideil_gui_webfind_o,  -- round 5 B7
     ideil_gui_ui_o, ideil_gui_px_o, ideil_gui_icons_o]  -- round 5 V1
   -- `-e`: start at the trampoline in c/ideil_gui_main.c (see docs/decisions/WP-14-main-thread.md).
   -- F-A: raylib is linked statically (`libraylib.a`, with the GLFW it bundles) so that

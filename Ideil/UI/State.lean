@@ -125,9 +125,6 @@ inductive AppJob where
   | deletePath (path : System.FilePath)
   -- M2 end
   -- B2 begin
-  /-- Round 4 B2: read the built blueprint site under `outDir` (`Project.Blueprint.readSite`;
-  answer: `AppMsg.blueprintRead`). -/
-  | readBlueprint (root outDir : System.FilePath)
   /-- Round 4 B2: find declaration `name` in the `.lean` files under `root`
   (`Project.Search.findDecl`; answer: `AppMsg.declFound`). -/
   | findDecl (root : System.FilePath) (name : String)
@@ -161,6 +158,11 @@ inductive AppJob where
   /-- Round 5 B8: stop the in-process site server (no answer). -/
   | stopSite
   -- B8 end
+  -- B7 begin
+  /-- Round 5 B7: the "Ready to Prove" page of the site `dir` (`BlueprintAnchors.readyPage`;
+  answer: `AppMsg.readyPageFound`). -/
+  | findReadyPage (dir : System.FilePath)
+  -- B7 end
 deriving Repr, BEq, Inhabited
 
 /-- Round 4 B1: what `Cmd.blueprint` asks the engine bridge to do. -/
@@ -372,15 +374,14 @@ structure BlueprintUpdate where
 deriving Repr, BEq, Inhabited
 
 /-- Round 4 B1: what `Blueprint: Open…` waits for once its build / serve lands
-(`RunBlueprint.firePending`): the reader tab (B2), the web window (B3), the browser. -/
+(`RunBlueprint.firePending`): the web tab (B3/B8), the browser. -/
 structure BlueprintPending where
-  tab : Bool := false
   web : Bool := false
   browser : Bool := false
 deriving Repr, BEq, Inhabited
 
 /-- Round 4 B1: the blueprint as the reducer sees it (`State.blueprint`, mirrored by
-`BlueprintUpdate`; the reader page `page?` is B2's). -/
+`BlueprintUpdate`). -/
 structure BlueprintState where
   detected : Bool := false
   outDir : String := ""
@@ -390,11 +391,6 @@ structure BlueprintState where
   lastExit? : Option UInt32 := none
   outExists : Bool := false
   pendingOpen : Option BlueprintPending := none
-  -- B2 begin
-  /-- Round 4 B2: the page as last read (the reader tab's live copy is in its `DocKind`); B5's
-  work queue reads the site from here. -/
-  page? : Option BlueprintPage := none
-  -- B2 end
 deriving Repr, BEq, Inhabited
 
 namespace BlueprintState
@@ -639,17 +635,6 @@ structure SorryState where
   root : String := ""
 deriving Repr, Inhabited
 
-/-- Round 4 B5: the blueprint work queue (`Ideil/UI/WorkQueue.lean`, `Ideil/UI/RunSorries.lean`). -/
-structure WorkQueueState where
-  /-- The queue was opened: a finished blueprint build re-reads the site and refreshes it. -/
-  wanted : Bool := false
-  /-- The next `AppMsg.blueprintRead` is for the queue (no reader tab opens for it). -/
-  pendingRead : Bool := false
-  /-- `blueprint.building` as last seen (to notice a build ending). -/
-  wasBuilding : Bool := false
-  /-- A row without a located declaration was activated: open its card in the reader. -/
-  gotoLabel? : Option String := none
-deriving Repr, BEq, Inhabited
 -- B5 end
 
 structure State where
@@ -851,9 +836,8 @@ structure State where
   0-based buffer line of the hunk. -/
   revertHunk? : Option (System.FilePath × Nat) := none
   -- M2 end
-  -- B5 begin (work queue + sorry tracker; `Ideil/UI/RunSorries.lean`) --------------------------
+  -- B5 begin (sorry tracker; `Ideil/UI/RunSorries.lean`) ---------------------------------------
   sorries : SorryState := {}
-  workQueue : WorkQueueState := {}
   -- B5 end
   -- B8 begin (web tabs; `Ideil/UI/RunWebTab.lean`) --------------------------------------------
   /-- Round 5 B8: the in-process site server and a blueprint open waiting for it
@@ -1076,7 +1060,7 @@ def layout (s : State) : Layout :=
   -- WP4-W1: the Welcome tab too; round 4 C2: a Markdown preview too
   -- round 4 C4: the inactive group's drawing takes the rule from the focused group's tab
   let k := if s.drawingOther then (s.otherCur?.map (·.kind)).getD s.cur.kind else s.cur.kind
-  let p := if k == .themeEditor || k == .welcome || k.isDiff || k.isMarkdown || k.isBlueprint then { s.prefs with infoview := false } else s.prefs  -- B2: the reader too
+  let p := if k == .themeEditor || k == .welcome || k.isDiff || k.isMarkdown || k.isWeb then { s.prefs with infoview := false } else s.prefs  -- round 5 B7: a web tab too
   Layout.compute p s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
     s.buf.lineCount  -- F1b (QA5-14): the gutter follows the line count
     (s.other?.map fun _ => (s.prefs.splitWidth, s.activeGroup == 1))  -- round 4 C4

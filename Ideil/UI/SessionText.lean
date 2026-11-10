@@ -92,6 +92,7 @@ def parseTab? (v : String) : Option SessionTab :=
 
 /-- The lines of a session file; `none` without a `root` or with another `version`. -/
 def ofLines (ls : Array String) : Option Session :=
+  let ls := ls.modify 0 fun l => if l.startsWith "\uFEFF" then (l.drop 1).toString else l  -- round 5 B7 (T5-01): a UTF-8 BOM
   let s := ls.foldl (init := ({ root := "", version := 0 } : Session)) fun s l =>
     let l := l.trimAscii.toString
     if l.isEmpty || l.startsWith "#" then s else
@@ -124,7 +125,7 @@ def ofText (t : String) : Option Session := ofLines (t.splitOn "\n").toArray
 
 /-- F-1 (QA7-106): why `ofText t` is `none` (for `session file ignored: <reason>`). -/
 def ignoreReason (t : String) : String :=
-  let kv := (t.splitOn "\n").filterMap fun l => splitKV l.trimAscii.toString
+  let kv := ((t.splitOn "\n").toArray.modify 0 fun l => if l.startsWith "\uFEFF" then (l.drop 1).toString else l).toList.filterMap fun l => splitKV l.trimAscii.toString  -- B7 (T5-01)
   match kv.find? (·.1 == "version") with
   | some (_, v) => if v != "1" then s!"version {v} (this IDEIL reads version 1)" else "unreadable (no root line)"
   | none => "unreadable (no version line)"

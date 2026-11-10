@@ -22,7 +22,6 @@ import Ideil.UI.RunMarkdown
 import Ideil.UI.RunSplit
 import Ideil.UI.RunWeb
 import Ideil.UI.RunBlueprint
-import Ideil.UI.RunBlueprintDoc  -- round 4 B2
 import Ideil.UI.RunWebJump  -- round 5 B8
 import Ideil.UI.RunDocs  -- B4
 import Ideil.UI.RunScratch  -- B6
@@ -78,7 +77,7 @@ def handlers : List CommandHandler := [
   RunDocs.handle,  -- round 4 B4: Go: Open Documentation
   RunScratch.handle,  -- round 4 B6: Lean: Scratchpad, the panel's Run / Clear / History
   RunTreeOps.handle, RunM2.handle,  -- round 4 M2: Explorer: New File… / New Folder… / Rename… / Delete…, Terminal: New Shell, Search: Run Last Search Again
-  RunSorries.handle,  -- round 4 B5: Blueprint: Work Queue (+ Refresh), Lean: Sorry Tracker
+  RunSorries.handle,  -- round 4 B5: Lean: Sorry Tracker
   RunCore.handle]
 
 /-- Run command `c`. -/

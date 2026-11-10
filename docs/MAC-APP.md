@@ -253,23 +253,30 @@ split), they follow window resizes, Cmd-W / the tab's `×` / **View ▸ Close We
 While a quick pick, the palette, a menu drawn in the window or a dialog is open the page is hidden
 (the overlay is drawn where it was).
 
-- **Keys with the page focused** (after a click in it): Cmd-C/V/X/A/Z/Shift-Z/F act on the page
-  (copy page text, select all, find); Cmd-W, Cmd-P, Cmd-Shift-P, Cmd-B and the other IDEIL keys work
+- **Keys with the page focused** (after a click in it): Cmd-C/V/X/A/Z/Shift-Z act on the page
+  (copy page text, select all); **Cmd-F** opens a find bar at the page's top right (type to mark every
+  match, Enter / Shift-Enter for the next / previous one, Esc closes it; folded proofs are not searched); Cmd-W, Cmd-P, Cmd-Shift-P, Cmd-B and the other IDEIL keys work
   as in the editor; Cmd-Q, Cmd-H, Cmd-M, Cmd-, go to the menu bar. A click on the editor gives the keys
   back to it.
 - **Move to its own window** (`⧉ Detach`, **View ▸ Move Web Page to New Window**): the same page (its
   history and scroll) moves into a window with `◀ ▶ ⟳ Lean Dock`; **Dock** (or **View ▸ Dock Web
   Page**) brings it back as a tab; closing that window (red button, Cmd-W) closes the page.
 - **Blueprint ▸ Open** (also the status item `▤ blueprint`, **Open in Web View**): the built site
-  (`_out/site/html-multi`) served by IDEIL itself on `http://127.0.0.1:<free port>/` (no `vbp
+  (`_out/site/html-multi`) served by IDEIL itself on `http://127.0.0.1:<port>/` (the same port for the
+  same site in every run when it is free, so the page's own settings such as light / dark stay; no `vbp
   --serve`, no python process) in a web tab, reused when one shows the site; no site yet: the build
   runs first. **Build and Serve** builds and serves in process (`▤ blueprint :<port>`); **Stop
-  Server** stops it; **Open in Browser** opens the same URL in the browser. **Open Reader** is round
-  4's text reader (until B7 removes it).
+  Server** stops it; **Open in Browser** opens the same URL in the browser. (Round 4's text reader
+  and the native work queue are gone since round 5 B7: the site is the blueprint UI.)
+- **Blueprint ▸ Ready to Prove** (also the palette, and the terminal through its viewer / browser):
+  the site's "Ready to Prove" page, which sites built with the verso-blueprint fork have when the
+  blueprint uses `{blueprint_work_queue}`; for a site without one a message says so. The site must be
+  built (Blueprint ▸ Build) first.
 - **Jumps**: the verso-blueprint fork's `Lean` links (`lean:decl/<Name>`) and source links
   (`lean:source/<path>:<line>:<col>`) open the declaration in the editor (in the other group when the
   window is split); IDEIL marks every page `<html data-lean-links>` so the fork shows them. Pages
-  built with upstream verso-blueprint have no such links: the toolbar's `Lean` uses the manifest.
+  built with upstream verso-blueprint have no such links (the toolbar's `Lean` then only says so;
+  round 4's manifest lookup went with the reader).
 - **Reveal in Blueprint** (Blueprint menu, the editor's context menu on a Lean file, the palette): the
   node of the declaration at the cursor (the fork's `data-lean-decls` anchors, else the manifest) in
   the blueprint tab.

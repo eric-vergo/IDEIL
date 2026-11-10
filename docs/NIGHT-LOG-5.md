@@ -32,3 +32,17 @@ not start. Forks: `/Users/eric/Github/{verso,subverso,verso-blueprint}` (`docs/d
   `lake comparator` not run: needs the no-sandbox flag, blocked). O1b merged `5efef23` (engine outline merged
   with scanner-only declarations; stub 1802).
 - 2026-11-09 21:00  B8 (Opus) dispatched.
+- 2026-11-09 ~21:15  S3 done: verso-blueprint fork `sbs` `38d19b5d` with six feature branches (anchors,
+  reproducible output, side-by-side nodes, dark theme, sidebar, work-queue page), docs merged `d25ce61`.
+- 2026-11-09 21:20  S4 (Opus) dispatched. Eric: proofs stay folded behind the toggle; Noperthedron links must
+  match production.
+- 2026-11-09 ~22:05  S4 done: `sbs` `2e8337b9` (typography, sidebar, header, chips, legend, contrast tests,
+  fork-URL test fix), 17 shots in `docs/qa/round6/blueprint`, merged `34129a3`. Overseer decision: S2 (verso
+  dark mode) skipped; everything achieved inside verso-blueprint, verso fork untouched.
+- 2026-11-09 22:08  T1 part 1 (Opus) dispatched.
+- 2026-11-09 22:57  B8 done and merged `4a879bb` (web tabs, detach/dock, in-process server, jumps, Reveal,
+  terminal viewer; stub 1874, pty 211, gui-smoke 116 shots).
+- 2026-11-09 23:00  V1 (Opus) dispatched.
+- 2026-11-09 23:10  T1 part 1 merged `82733e3` (FEATURES.md 566 rows, feature-coverage qa stage, stub +34,
+  5 scenarios, bug T5-01).
+- 2026-11-09 23:12  B7 (Opus) dispatched.

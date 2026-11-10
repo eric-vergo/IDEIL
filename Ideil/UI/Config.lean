@@ -58,6 +58,7 @@ def toText (c : UIConfig) : String := "\n".intercalate c.toLines.toList ++ "\n"
 /-- The lines of a config file over `base`; `#` comments, blank lines, unknown keys and bad
 values are skipped. -/
 def ofLines (ls : Array String) (base : UIConfig := {}) : UIConfig :=
+  let ls := ls.modify 0 fun l => if l.startsWith "\uFEFF" then (l.drop 1).toString else l  -- round 5 B7 (T5-01): a UTF-8 BOM
   ls.foldl (init := base) fun c l =>
     let l := l.trimAscii.toString
     if l.isEmpty || l.startsWith "#" then c else

@@ -93,22 +93,9 @@ r20="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRI
 # round 4 F-3 (QA7-304): the `.input` prompts' accept rows by mouse (Lean ▸ Rename Symbol → `[Rename]`, Edit ▸ Find in
 # Files… → `[Search]`; embedded engine for the rename request; the cells are pinned by LeanTests/F3Round4.lean part 7)
 r21="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/input_picks_mouse.txt tests/fixtures/ok.lean)" && ! echo "$r21" | grep -q "^shot missing" && res="$res"$'\n'"$r21" || { echo "$r21"; echo "gui-smoke: FAIL (tests/gui/input_picks_mouse.txt)"; exit 1; }  # round 4 F-3
-# round 4 B2: the blueprint reader by mouse on the fake toolchain with the fixture site copied in (the fake `vbp build`
-# keeps it); the status item opens the reader, a chapter row, the fold arrow, a `uses:` link, the wheel, `◀ Contents`,
-# `[Rebuild]` (re-read into the same tab: the last shot shows the contents again)
-w16="$(mktemp -d /tmp/ideil-b2-bp.XXXXXX)"; bash tests/fixtures/blueprint/mkproj.sh "$w16" >/dev/null; rm -f "$w16/proj/.slow"; cp -R tests/fixtures/blueprint/_out "$w16/proj/_out"; tag16="ideil-b1-$(basename "$w16")"
-r16="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w16/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$w16/elan IDEIL_OPEN_URL=$w16/open.sh IDEIL_B1_TAG=$tag16" bash scripts/gui-drive.sh tests/gui/blueprint_reader_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$r16" | grep -q "^shot missing" && res="$res"$'\n'"$r16" || { echo "$r16"; echo "gui-smoke: FAIL (tests/gui/blueprint_reader_mouse.txt)"; pkill -f "$tag16" 2>/dev/null; exit 1; }
-if pgrep -f "$tag16" >/dev/null; then pkill -f "$tag16"; echo "gui-smoke: FAIL (blueprint_reader_mouse: a fake process outlived the app)"; exit 1; fi
-grep -q "Test Blueprint" "$w16/proj/_out/site/html-multi/index.html" || { echo "gui-smoke: FAIL (blueprint_reader_mouse: the rebuild replaced the fixture site)"; exit 1; }
-rm -rf "$w16"
-# round 4 B5: the work queue by mouse (the fake toolchain with the fixture site: Blueprint ▸ Work Queue lists the
-# incomplete node, a click on its row jumps to A.lean, [Refresh] re-reads) and the sorry tracker by mouse (two files
-# with three sorry, engine off: Blueprint ▸ Sorry Tracker, a click on the third row jumps into B.lean, [Refresh], the
-# status item `? 3 sorries`)
-w17="$(mktemp -d /tmp/ideil-b5-wq.XXXXXX)"; bash tests/fixtures/blueprint/mkproj.sh "$w17" >/dev/null; rm -f "$w17/proj/.slow"; cp -R tests/fixtures/blueprint/_out "$w17/proj/_out"; tag17="ideil-b1-$(basename "$w17")"
-r17="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w17/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$w17/elan IDEIL_OPEN_URL=$w17/open.sh IDEIL_B1_TAG=$tag17" bash scripts/gui-drive.sh tests/gui/work_queue_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$r17" | grep -q "^shot missing" && res="$res"$'\n'"$r17" || { echo "$r17"; echo "gui-smoke: FAIL (tests/gui/work_queue_mouse.txt)"; pkill -f "$tag17" 2>/dev/null; exit 1; }
-if pgrep -f "$tag17" >/dev/null; then pkill -f "$tag17"; echo "gui-smoke: FAIL (work_queue_mouse: a fake process outlived the app)"; exit 1; fi
-rm -rf "$w17"
+# round 4 B5: the sorry tracker by mouse (two files with three sorry, engine off: Blueprint ▸ Sorry Tracker, a
+# click on the third row jumps into B.lean, [Refresh], the status item `? 3 sorries`). (Round 4 B2's reader and B5's
+# work queue scripts went with B7.)
 w18="$(mktemp -d /tmp/ideil-b5-sorry.XXXXXX)"; mkdir -p "$w18/src" "$w18/proj"  # the sources outside the scanned work dir
 printf 'theorem a1 : True := by\n  sorry\n-- sorry in a comment\ndef a2 : Nat := sorry\n' >"$w18/src/A.lean"
 printf '/- sorry in a block -/\ntheorem b1 : 1 = 1 := sorry\n' >"$w18/src/B.lean"

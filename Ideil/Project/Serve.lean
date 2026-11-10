@@ -232,12 +232,18 @@ def Server.stop (s : Server) : IO Unit := s.stopRef.set true
 /-- The process's site server (one at a time: a new root replaces it). -/
 initialize current : IO.Ref (Option Server) ← IO.mkRef none
 
-/-- The server for `root`: the running one when it serves `root`, else a new one (the old stops). -/
+/-- Round 5 B7: the port tried first for `root`, the same in every run (41000–48999, below macOS's
+ephemeral range): a page's origin, and so its `localStorage` (the blueprint's light / dark choice,
+its sidebar state), stays the same across restarts. -/
+def preferredPort (root : System.FilePath) : Nat := 41000 + (hash root.toString).toNat % 8000
+
+/-- The server for `root`: the running one when it serves `root`, else a new one (the old stops) on
+`preferredPort root`, or on a free port when that one is taken. -/
 def ensure (root : System.FilePath) : IO Server := do
   if let some s ← current.get then
     if s.root == root && !(← s.stopRef.get) then return s
     s.stop
-  let s ← start root
+  let s ← try start root (some (preferredPort root)) catch _ => start root
   current.set (some s)
   return s
 

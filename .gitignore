@@ -8,6 +8,7 @@ tests/harness/shots/
 docs/qa/**/*.png
 # curated, downscaled blueprint review shots (WP5-S4) are committed
 !docs/qa/round6/blueprint/*.png
+!docs/qa/round6/viewer/*.png
 # V1 before/after shots of the pixel chrome foundation (WP5-V1)
 !docs/qa/round6/v1/*.png
 # V2 before/after shots of Dark 2026 (WP5-V2)
