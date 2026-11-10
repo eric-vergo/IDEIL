@@ -1568,6 +1568,24 @@ def hooks (br : Bridge) : Hooks where
   onDocSwitched := onDocSwitched br
   onQuit := onQuit br
 
+/-- F-12 (QA8-106): `IDEIL_ENGINE=off` / `--engine off`: no engine, but the workspace features
+that never needed one still run: the blueprint's detection, build, serve and freshness, and
+`lake build` (the Build panel). `poll` only mirrors the build slot and the blueprint. -/
+def pollOff (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
+  let loc0 ← br.loc.get
+  let (loc1, d?, firstDone) ← pollBuild br s loc0
+  let (loc2, bp?) ← pollBlueprint br s loc1
+  br.loc.set loc2
+  if firstDone then if let some r ← br.sh.build.get then Project.invalidate r.root
+  let msg? := if firstDone then d?.map fun d => s!"Build: {d.summary}" else none
+  return if d?.isSome || bp?.isSome then #[{ build := d?, blueprint := bp?, message := msg? }] else #[]
+
+def offHooks (br : Bridge) : Hooks where
+  poll := pollOff br
+  onBuild := onBuild br
+  onBlueprint := onBlueprint br
+  onQuit := onQuit br
+
 end EngineBridge
 
 end Ideil.UI
