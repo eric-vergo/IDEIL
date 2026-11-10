@@ -79,3 +79,12 @@ not start. Forks: `/Users/eric/Github/{verso,subverso,verso-blueprint}` (`docs/d
 - 2026-11-10 12:36  V6 (Opus) dispatched (worktree `/Users/eric/Github/IDEIL-wt-v6`, branch `wt-v6` from `f8e67fd`:
   the remaining cell-drawn GUI surfaces to the pixel layer, hover above-first, point-exact infoview/split widths,
   draggable fading tab-strip scrollbar, completeness sweep, 1x rendering check).
+- 2026-11-10 13:28  T1 part 2 done and merged `c72a60b` (FEATURES 622 rows: 591 covered, 0 none, 31 n.a.; citation
+  audit 7.1 % wrong refs dropped; `expect`/`probe`/`web` script steps; 9 GUI flows with 209 expects; 7 golden states;
+  17/17 mutants killed; gui-smoke 1458 s -> ~550 s; full acceptance on the V5-merged tree green; T5-02 closed as a
+  harness limit).
+- 2026-11-10 13:30  QA-3 (Opus) dispatched.
+- 2026-11-10 14:31  V6 done and merged `39a9e0a` (infoview body, search/references trees, panel header buttons, toasts
+  with close and stacking, tooltips, hover above-first, tab scrollbar drag/fade, `IDEIL_GUI_SCALE=1`; 29 surfaces
+  swept, 17 changed; VISUAL 74 rows none open; stub 2207, pty 222).
+- 2026-11-10 14:33  V7 (Opus) dispatched.
