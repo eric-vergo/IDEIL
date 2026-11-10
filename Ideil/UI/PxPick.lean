@@ -117,7 +117,13 @@ def keyCapOps (s : State) (keys : String) (right y : Nat) (sel : Bool) : Array C
   if keys.isEmpty then return (out, rx)
   let rfg := (s.theme.get .popup).fg
   let light : Bool := match s.theme.tabActiveBg with | .rgb r g b => decide (r.toNat * 299 + g.toNat * 587 + b.toNat * 114 > 128000) | _ => false
-  for c in (caps keys).reverse do
+  -- a chord (`Cmd-K Cmd-P`): each part's caps, 8 apart
+  let first := ((keys.splitOn ", ").head?.getD keys).trimAscii.toString
+  let parts := (first.splitOn " ").filter (!·.isEmpty) |>.toArray
+  let cs : Array String := parts.reverse.foldl (init := #[]) fun acc part =>
+    (if acc.isEmpty then acc else acc.push "") ++ (caps part).reverse
+  for c in cs do
+    if c.isEmpty then rx := rx - min rx 4; continue
     let cw := max 12 (m.widthPt 11 400 c) + 10
     rx := rx - min rx cw
     let (kb, kbA, kl, kbot, klA) := if light then (Color.rgb 221 221 221, 102, Color.rgb 204 204 204, Color.rgb 187 187 187, 102)

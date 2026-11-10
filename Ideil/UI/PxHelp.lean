@@ -40,7 +40,7 @@ structure Geo where
   view : PxRect
   close : PxRect
   /-- The body's lines (the title line dropped) and the scroll in points. -/
-  lines : Array String
+  lines : Array (String × String)
   off : Nat
   cells : Rect
 deriving Inhabited
@@ -49,7 +49,14 @@ def geo? (s : State) : Option Geo := do
   if s.mode != .help then none
   let p ← (layout s).px
   let cells := KeyMap.helpRect s.cols s.rows true
-  let lines := (KeyMap.helpLines true).extract 1 (KeyMap.helpLines true).size
+  -- the commands' (keys, title) from the key map itself (the text lines lose the split when the
+  -- keys are longer than their 22 columns), then the legend lines
+  let refs := Command.all.filterMap fun c =>
+    let ks := ", ".intercalate (KeyMap.shellKeysFor true c).toList
+    if ks.isEmpty then none else some (ks, c.title)
+  let all := KeyMap.helpLines true
+  let legend := (all.extract (1 + refs.size) all.size).map split
+  let lines := refs ++ legend
   let top := p.title.y + p.title.h + 8
   let bottom := p.status.y - min p.status.y 8
   let room := bottom - min bottom top
@@ -90,7 +97,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
     if y + rowH < v.y + G.off || y > v.y + G.off + v.h then continue
     let y := y - min y G.off
     let r : PxRect := ⟨v.x + 4, y, v.w - min v.w 8, rowH⟩
-    let (keys, title) := split G.lines[i]!
+    let (keys, title) := G.lines[i]!
     if keys.isEmpty && title.isEmpty then continue
     let isLegend := i + legend ≥ G.lines.size
     if s.hoverPt.any (fun (x, yy) => r.contains x yy) && !isLegend then

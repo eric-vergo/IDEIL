@@ -317,12 +317,15 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
   -- `Try this:`); errors and warnings keep the cell
   let bulb := s.lightbulbLine? == some line
   let strong := diags.any (·.severity != .info)
+  -- round 5 V5 (VIS-053): with pixel chrome the severity and the lightbulb are codicons drawn by
+  -- `PxGutter` over the blank cell (the sample of the theme editor, its own layout, keeps letters)
+  let pxMarks := s.pxGeom.isSome && l.gutter == (layout s).gutter
   if h : 0 < diags.size ∧ (strong || !bulb) then
     let d := diags[0]
     scr := scr.set y (gx + numW + 1)
-      { ch := severityMarker d.severity, style := { fg := (th.diag d.severity).fg, bold := true } }
+      { ch := if pxMarks then ' ' else severityMarker d.severity, style := { fg := (th.diag d.severity).fg, bold := true } }
   else if bulb && !strong then
-    scr := scr.set y (gx + numW + 1) { ch := if s.isGui then '✦' else '*', style := { th.accent with bold := true } }
+    scr := scr.set y (gx + numW + 1) { ch := if pxMarks then ' ' else if s.isGui then '✦' else '*', style := { th.accent with bold := true } }
   else if s.cur.progressLine.any (· ≤ line) then
     -- WP3-U4: the elaboration progress bar, from the engine's line down (the leading cell
     -- stays U8's declaration mark)
