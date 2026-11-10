@@ -325,6 +325,10 @@ lean_lib B7Tests where
 lean_lib B9Tests where
   roots := #[`LeanTests.B9Fresh]
 
+/-- Round 5 F-12 checks (`LeanTests/F12Round5.lean`, run by `ideil-gui-test`). -/
+lean_lib F12Tests where
+  roots := #[`LeanTests.F12Round5]
+
 /-- Round 4 M1 checks (`LeanTests/M1Dialogs.lean`, run by `ideil-gui-test`). -/
 lean_lib M1Tests where
   roots := #[`LeanTests.M1Dialogs]

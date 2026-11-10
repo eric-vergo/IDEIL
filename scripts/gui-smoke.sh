@@ -126,6 +126,17 @@ twoB8="$(python3 tests/gui/png_probe.py near "$out/web_tab_two.png" 140 40 100 8
 [ "$twoB8" -gt 500 ] || { echo "gui-smoke: FAIL (web_tab_two.png: the right page is not in the shot, white $twoB8/1000)"; exit 1; }
 if pgrep -f "$tagB8" >/dev/null; then pkill -f "$tagB8"; echo "gui-smoke: FAIL (web_tab_mouse: a fake process outlived the app)"; exit 1; fi
 res="$res"$'\n'"web tabs: $(grep -c '^web ' "$logB8") web events; page white $pageB8/1000 in web_tab_open.png, $twoB8/1000 right in web_tab_two.png"
+# round 5 F-12 (QA8-103): the page beside the code by mouse (tests/gui/split_blueprint_mouse.txt): infoview on, the page
+# moved to the right group, a click into the Lean group: the page must stay (white right half, its last view event a show)
+wF12="$(mktemp -d /tmp/ideil-f12-split.XXXXXX)"; bash tests/fixtures/blueprint/mkproj.sh "$wF12" >/dev/null; rm -f "$wF12/proj/.slow"
+mkdir -p "$wF12/proj/_out/site"; cp -R tests/fixtures/web-site "$wF12/proj/_out/site/html-multi"; tagF12="ideil-b1-$(basename "$wF12")"
+rF12="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wF12/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$wF12/elan IDEIL_OPEN_URL=$wF12/open.sh IDEIL_B1_TAG=$tagF12 IDEIL_WEB_TRACE=1" bash scripts/gui-drive.sh tests/gui/split_blueprint_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$rF12" | grep -q "^shot missing" && res="$res"$'\n'"$rF12" || { echo "$rF12"; echo "gui-smoke: FAIL (tests/gui/split_blueprint_mouse.txt)"; pkill -f "$tagF12" 2>/dev/null; exit 1; }
+lastF12="$(grep -E "^web [0-9]+ (show|hide)	1" "$wF12/proj/gui.log" | tail -1 | cut -d' ' -f3 | cut -f1)"
+[ "$lastF12" = "show" ] || { grep "^web " "$wF12/proj/gui.log"; echo "gui-smoke: FAIL (split_blueprint_mouse: the page's last view event is '$lastF12', not show)"; exit 1; }
+pageF12="$(python3 tests/gui/png_probe.py near "$out/split_blueprint_g1.png" 140 40 100 8 135 30 255 255 255 8)"
+[ "$pageF12" -gt 500 ] || { echo "gui-smoke: FAIL (split_blueprint_g1.png: the page's group is gone after the click into the Lean group, white $pageF12/1000)"; exit 1; }
+if pgrep -f "$tagF12" >/dev/null; then pkill -f "$tagF12"; echo "gui-smoke: FAIL (split_blueprint_mouse: a fake process outlived the app)"; exit 1; fi
+res="$res"$'\n'"split + infoview: the page stays beside the focused Lean group (white $pageF12/1000)"; rm -rf "$wF12"
 # round 5 B9: blueprint freshness by mouse (tests/gui/blueprint_fresh_mouse.txt): the B8 fixture site, then the chapter
 # edited (the site is stale); Blueprint ▸ Open shows it at once, rebuilds in the background (one `vbp`), banner, reload
 # keeping the scroll, banner gone; a second Open runs no `vbp`.

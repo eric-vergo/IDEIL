@@ -1085,11 +1085,18 @@ def layout (s : State) : Layout :=
   -- round 4 C4: the inactive group's drawing takes the rule from the focused group's tab
   let k := if s.drawingOther then (s.otherCur?.map (·.kind)).getD s.cur.kind else s.cur.kind
   let p := if k == .themeEditor || k == .welcome || k.isDiff || k.isMarkdown || k.isWeb then { s.prefs with infoview := false } else s.prefs  -- round 5 B7: a web tab too
-  Layout.compute p s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
+  let go (p : LayoutPrefs) := Layout.compute p s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
     s.buf.lineCount  -- F1b (QA5-14): the gutter follows the line count
     (s.other?.map fun _ => (s.prefs.splitWidth, s.activeGroup == 1))  -- round 4 C4
     ((s.otherCur?.map (·.buf.lineCount)).getD 0)
-    |>.withPx s.pxGeom  -- round 5 V1
+  let l := go p
+  -- F-12 (QA8-103): the infoview yields to a split that would not fit beside it (the user's
+  -- groups stay; the preference is kept, so the infoview shows again once both fit)
+  let l := if s.other?.isSome && p.infoview && l.splitBorder.isEmpty then
+      let l' := go { p with infoview := false }
+      if l'.splitBorder.isEmpty then l else l'
+    else l
+  l.withPx s.pxGeom  -- round 5 V1
 
 /-- F-3 (QA7-307): the message of a panel that cannot show: `Layout.panelHeight` needs 12 rows
 under the command bar, so with the bar shown the window needs 13. -/
@@ -1224,7 +1231,9 @@ def applyInfoUpdate (s : State) (u : EngineUpdate) : State :=
     | none => s
     | some w =>
       let s' := { s with prefs := { s.prefs with infoWidth := w } }
-      if !s'.isSplit || (layout s').splitBorder.isEmpty || !(layout (s'.setShowGoals true)).splitBorder.isEmpty then
+      -- F-12 (QA8-103): nor when it would not show (it yields to the split): it fires later
+      let l' := layout (s'.setShowGoals true)
+      if (!s'.isSplit || (layout s').splitBorder.isEmpty || !l'.splitBorder.isEmpty) && l'.infoview.w > 0 then
         { (s'.setShowGoals true) with infoAuto := true }.modifyDoc fun d => { d with info := { d.info with autoShown := true } }
       else s
 -- P5 end

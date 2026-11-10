@@ -40,6 +40,7 @@ import LeanTests.FVRound4
 import LeanTests.B5Sorries
 import LeanTests.B7Ready
 import LeanTests.B9Fresh  -- round 5 B9
+import LeanTests.F12Round5  -- round 5 F-12
 import LeanTests.O1Outline
 import LeanTests.T1Coverage  -- WP5-T1
 
@@ -433,6 +434,8 @@ def main : IO UInt32 := do
   O1Outline.run (fun n ok d => check r n ok d)
   -- WP5-T1: the feature matrix's gap tests (LeanTests/T1Coverage.lean)
   T1Coverage.run (fun n ok d => check r n ok d)
+  -- round 5 F-12: the QA-1 + QA-2 fixes (LeanTests/F12Round5.lean)
+  F12Round5.run (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

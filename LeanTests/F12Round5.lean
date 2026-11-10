@@ -1,0 +1,82 @@
+import IdeilGui.Stub
+import IdeilGui.Loop
+import IdeilGui.Menu
+import IdeilGui.Script
+import Ideil.UI.EngineBridge
+
+/-! Round 5 F-12: the fixes of the QA-1 + QA-2 pass (`docs/qa/round6/FINDINGS-12.md`, the
+`QA8-1xx` / `QA8-2xx` rows of `docs/qa/BUGS.md`), run from `LeanTests/Gui.lean`'s `main`.
+Status: `docs/status/WP5-F12.md`. -/
+
+namespace F12Round5
+
+open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+
+abbrev Check := String → Bool → String → IO Unit
+
+private def evs (s : State) (es : List Event) : State × Array Cmd :=
+  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
+private def cmd (s : State) (c : Command) : State := (Command.run c s).1
+
+/-- The GUI state (140×40, sidebar, command bar and chrome on), as B8's tests. -/
+def gui (cols := 140) (rows := 40) (infoview := true) : State :=
+  let s : State := { docs := #[{ doc := { path := "/w/a.lean" }, buf := Buffer.ofString "theorem t : True := by\n  trivial\n" }], cols, rows, isGui := true }
+  let s := { s with tree := FileTree.ofRoot "/w" "/", prefs := { s.prefs with sidebar := true, infoview } }.initTheme {}
+  ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+
+/-- QA8-103: the blueprint page beside the code survives focus on the Lean side. -/
+def splitInfoview (check : Check) : IO Unit := do
+  -- the QA repro: 140 × 40, sidebar on, the infoview on, the page in the other group
+  let (s1, _) := (gui).openWebTab "http://127.0.0.1:9/" "Blueprint" (side := true)
+  check "QA8-103 setup: the page in the focused right group, split shown" (s1.isSplit && s1.cur.kind.isWeb &&
+    !(layout s1).splitBorder.isEmpty) s!"split={s1.isSplit} web={s1.cur.kind.isWeb} border={repr (layout s1).splitBorder} side={(layout s1).sidebar.w} info={(layout s1).infoview.w} cols={s1.cols}"
+  -- focus the Lean group (a click into G1 / Focus Other Group)
+  let s2 := cmd s1 .focusOtherGroup
+  let l2 := layout s2
+  check "QA8-103 focus on the Lean group: the split stays, the infoview yields (pref kept)"
+    (!s2.cur.kind.isWeb && !l2.splitBorder.isEmpty && l2.infoview.w == 0 && s2.prefs.infoview &&
+     ((s2.otherCur?.map (·.kind.isWeb)).getD false)) s!"{repr l2.splitBorder} {l2.infoview.w}"
+  -- the page's `open in editor` link (a jump from the page): same
+  let (s3, _) := evs s1 [.app (.webEvent "jump" 1 "lean:decl/t")]
+  let l3 := layout s3
+  check "QA8-103 open in editor from the page: the Lean group focused, the page's group still shown"
+    (!s3.cur.kind.isWeb && !l3.splitBorder.isEmpty && !l3.text2.isEmpty) s!"{repr l3.splitBorder}"
+  -- the stub: no `webview hide 1` when the Lean group gets the focus
+  let r ← Stub.new 140 40
+  let b := Stub.backend r
+  let some sh ← step b {} { st := s1 } | check "QA8-103 step" false ""; return
+  discard <| Stub.take r
+  let some _ ← step b {} { sh with st := s2 } | check "QA8-103 step 2" false ""; return
+  let ls := (← Stub.take r).filter (·.startsWith "webview")
+  check "QA8-103 stub: the page is not hidden when the Lean group is focused" (!ls.contains "webview hide 1") s!"{ls}"
+  -- wide enough for both: the infoview shows beside the split
+  let w := { s2 with cols := 220 }
+  let lw := layout w
+  check "QA8-103 220 columns: split and infoview both shown" (!lw.splitBorder.isEmpty && lw.infoview.w > 0) ""
+  -- too narrow for the split at all: dropped, and restored when the window grows again
+  let n := s2.resize 70 40
+  let n2 := n.resize 140 40
+  check "QA8-103 a window too narrow for any split drops it (state kept) and a wider one restores it"
+    ((layout n).splitBorder.isEmpty && n.isSplit && !(layout n2).splitBorder.isEmpty) ""
+  -- F9 in the narrow split: the pref turns on, the infoview stays hidden, the message says why
+  let f0 := { s2 with prefs := { s2.prefs with infoview := false } }
+  let (f1, _) := Command.run .toggleInfoview f0
+  check "QA8-103 F9 beside a split that leaves no room: pref on, split kept, a message"
+    (f1.prefs.infoview && !(layout f1).splitBorder.isEmpty && (layout f1).infoview.w == 0 &&
+     f1.message.startsWith "The infoview does not fit beside the split") f1.message
+  -- the auto-show (first goals) does not fire while it would not show; it fires once there is room
+  let goals : UIGoals := { goals := #[{ type := "True" }] }
+  let a1 := f0.applyEngineUpdate { path := some f0.doc.path, goals := some (goals, ⟨0, 0⟩) }
+  check "QA8-103 auto-show beside a narrow split: not fired (pref off, autoShown false)"
+    (!a1.prefs.infoview && !a1.cur.info.autoShown && !(layout a1).splitBorder.isEmpty) ""
+  let a2 := { f0 with cols := 220 }.applyEngineUpdate { path := some f0.doc.path, goals := some (goals, ⟨0, 0⟩) }
+  check "QA8-103 auto-show with room for both: fired, split kept"
+    (a2.prefs.infoview && (layout a2).infoview.w > 0 && !(layout a2).splitBorder.isEmpty) ""
+  -- no split: the infoview as before
+  let g := cmd (gui) .toggleInfoview |> (cmd · .toggleInfoview)
+  check "QA8-103 no split: the infoview shows as before" ((layout g).infoview.w > 0) ""
+
+def run (check : Check) : IO Unit := do
+  splitInfoview check
+
+end F12Round5
