@@ -13,7 +13,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_init(uint32_t cols, uint32_t rows, uint32_t c
   const char *sc = getenv("IDEIL_GUI_SCALE"); int hi = !(sc && sc[0] == '1' && !sc[1]);  /* round 5 V6 */
   MAIN(SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT | (hi ? FLAG_WINDOW_HIGHDPI : 0));
     SetTraceLogLevel(LOG_ERROR); InitWindow(cols * cw, rows * ch, lean_string_cstr(title));
-    SetTargetFPS(60); SetExitKey(KEY_NULL); ideil_gui_hook_keys();
+    SetTargetFPS(60); SetExitKey(KEY_NULL); ideil_gui_hook_keys(); SetWindowMinSize(640, 420);  /* F-3 (QA8-310) */
     ideil_gui_cocoa_activate();  /* WP3-U3: Dock app, frontmost (c/ideil_gui_menu.m) */
     ideil_gui_title_unify();  /* round 5 V4: one title row (c/ideil_gui_titlebar.m) */
     float k = ideil_gui_dpi();
