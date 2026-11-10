@@ -16,6 +16,7 @@ mouse press|release|drag|wheel|hwheel <col> <row> [left|right|middle] [count]
 mouse <kind> @<name> [button] [count]   round 5 V3: at a named chrome target's centre (points)
 move <col> <row>      pointer motion (hover)
 move @<name>          pointer motion to a named target (round 5 V3)
+mouse <kind> @!<name>  round 5 V6: at the target without the hover a press otherwise gets first
 menu <Menu> <Item>    a menu-bar item by its titles (`menu View Command Palette…`): the event the
                       macOS menu bar sends for a mouse choice (WP4-P1)
 resize <cols> <rows>  resize the window to that many cells
