@@ -590,16 +590,26 @@ def helloTests (r : IO.Ref Result) : IO Unit := do
   let exe? ← try some <$> Supervised.findWorker catch _ => pure none
   let some exe := exe? | check r "QA6-102: ideil-engine worker found" false; return
   let args := ({} : Worker.Args).toList
-  let hung ← Supervised.create exe args 5000
-    (env := #[("IDEIL_FAULT", some "worker-hang-hello"), ("IDEIL_FAULT_HANG_MS", some "4000")]) (helloMs? := some 400)
+  -- F-12 (flake under load): the normal worker first, the hung one's fresh status right after its
+  -- creation, then poll for the report (no fixed sleep); the normal worker proves its hello by
+  -- answering a document before its status is read
   let ok ← Supervised.create exe args 5000 (helloMs? := some 400)
+  let hung ← Supervised.create exe args 5000
+    (env := #[("IDEIL_FAULT", some "worker-hang-hello"), ("IDEIL_FAULT_HANG_MS", some "6000")]) (helloMs? := some 400)
   let h0 ← hung.status
   check r "QA6-102: a fresh worker is not reported at once" (!h0.label.endsWith tag && h0.note?.isNone) h0.label
-  IO.sleep 2500
-  let h1 ← hung.status
+  let mut h1 ← hung.status
+  let mut notes : Array (Option String) := if h1.note?.isSome then #[h1.note?] else #[]
+  let deadline := (← IO.monoMsNow) + 5000
+  while !h1.label.endsWith tag && (← IO.monoMsNow) < deadline do
+    IO.sleep 100
+    h1 ← hung.status
+    if h1.note?.isSome then notes := notes.push h1.note?
   let h2 ← hung.status
   check r "QA6-102: a worker without hello is reported (label)" (h1.label.endsWith tag) h1.label
-  check r "QA6-102: …with the note once" (h1.note? == some Supervised.stalledNote && h2.note?.isNone) s!"{h1.note?} {h2.note?}"
+  check r "QA6-102: …with the note once" (notes == #[some Supervised.stalledNote] && h2.note?.isNone) s!"{notes} {h2.note?}"
+  ok.openDoc "/tmp/ideil-qa6-102-ok.lean" "def one := 1\n"
+  let _ ← ok.waitIdle 60000
   let o1 ← ok.status
   check r "QA6-102: a worker that said hello is not reported" (!o1.label.endsWith tag && o1.note?.isNone) o1.label
   hung.shutdown
@@ -638,7 +648,9 @@ def scratchRunawayTests (r : IO.Ref Result) : IO Unit := do
     if (← Supervised.sample pid0 none).isNone then gone := true; break
     IO.sleep 100
   check r "QA7-202: the previous worker process has exited" gone s!"pid {pid0} still listed"
-  -- the next command runs in the new worker (the document was replayed), no Ctrl-R needed
+  -- the next command runs in the new worker (the document was replayed), no Ctrl-R needed;
+  -- F-12 (flake under load): once the replayed document is elaborated, not after a fixed delay
+  let _ ← eng.waitIdle 60000
   let ds2 ← eng.evalScratch "#eval two + 2"
   check r "QA7-202: the next scratch command answers in the new worker" (ds2.any fun d => d.message.trimAscii == "4") s!"{repr ds2}"
   let st2 ← eng.status
