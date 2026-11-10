@@ -336,6 +336,9 @@ def completionKindName : CompletionKind → String
   | .type => "type"
   | .tactic => "tactic"
   | .other => "other"
+  -- round 5 V5: Lean's theorems / constants are their own kinds for the UI's icons; this tool's
+  -- output (tests/engine) keeps calling them `other`
+  | .theorem | .constant => "other"
 
 def fmtCompletion (c : CompletionItem) : String :=
   s!"{c.label}\t{completionKindName c.kind}\t{(c.detail?.getD "").replace "\n" "⏎"}"
