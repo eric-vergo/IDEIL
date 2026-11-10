@@ -103,6 +103,20 @@ def nestedWorkspace (check : Check) : IO Unit := do
     check "QA8-112 computeSearchPath with missing dependencies: no Lake, the not-downloaded warning"
       (r.source == "none" && r.warning? == some "dependencies not downloaded in Other (ghost): Build (F7) fetches them") s!"{repr r.warning?}"
   | _, _ => check "QA8-112 workspaces found" false ""
+  -- a project copied somewhere under another workspace's `.lake` (a test copy, build output) is
+  -- not one of its packages: only `.lake/packages` is
+  let tmp ← IO.FS.createTempDir
+  IO.FS.writeFile (tmp / "lakefile.toml") "name = \"outer\"\n"
+  IO.FS.createDirAll (tmp / ".lake" / "out" / "p")
+  IO.FS.writeFile (tmp / ".lake" / "out" / "p" / "lakefile.toml") "name = \"p\"\n"
+  IO.FS.createDirAll (tmp / ".lake" / "packages" / "q")
+  IO.FS.writeFile (tmp / ".lake" / "packages" / "q" / "lakefile.toml") "name = \"q\"\n"
+  let wp ← Ideil.Project.engineWorkspace? (tmp / ".lake" / "out" / "p" / "P.lean")
+  let wq ← Ideil.Project.engineWorkspace? (tmp / ".lake" / "packages" / "q" / "Q.lean")
+  check "QA8-112 under .lake: a package of .lake/packages uses the root, another project keeps its own"
+    ((wp.map (·.root)) == some (tmp / ".lake" / "out" / "p") && (wq.map (·.root)) == some tmp)
+    s!"{repr (wp.map (·.root))} {repr (wq.map (·.root))}"
+  IO.FS.removeDirAll tmp
 
 /-- QA8-101: rows of an engine answer for an older text follow the current text at once. -/
 def outlineStale (check : Check) : IO Unit := do
@@ -153,6 +167,12 @@ def webFail (check : Check) : IO Unit := do
   let (s5, _) := evs s4 [.app (.webEvent "done" 1 "http://127.0.0.1:9/ok")]
   check "QA8-107 a later load clears the failure; F-12: the `Opening` message goes with the load"
     (((s5.webTab? 1).map (·.failed)) == some false && s5.message.isEmpty) s5.message
+  -- the QA case: WebKit answers a refused URL (port 9) with an empty page and no failure
+  let (b1, _) := (gui).openWebTab "http://127.0.0.1:9/nothing" "Web View"
+  let (b2, _) := evs b1 [.app (.webEvent "nav" 1 "http://127.0.0.1:9/nothing"), .app (.webEvent "done" 1 "about:blank")]
+  check "QA8-107 a refused URL answered by about:blank: URL kept, failed, message"
+    (((b2.webTab? 1).map (·.url)) == some "http://127.0.0.1:9/nothing" && ((b2.webTab? 1).map (·.failed)) == some true &&
+     b2.message.startsWith "Cannot load http://127.0.0.1:9/nothing") b2.message
   let (_, c6) := s5.webAction ((s5.webTab? 1).getD w3) .reload
   check "QA8-107 ⟳ on a loaded page is a reload" (c6.any fun | .io (.webTabGo 1 "reload") => true | _ => false) ""
   -- QA8-104: the detached page's jump

@@ -176,10 +176,13 @@ def lakefilePathRequires (root : System.FilePath) (text : String) : Array System
   return out
 
 /-- Whether the workspace `outer` already includes the package rooted at `inner`: a path
-package of its manifest or lakefile, or a package under its `.lake` (its `packagesDir`). -/
+package of its manifest or lakefile, or a package under its `packagesDir` (`.lake/packages`). -/
 def includesPackage (outer : Workspace) (inner : System.FilePath) : IO Bool := do
-  if isUnder inner (outer.root / ".lake") then return true
   let manifest ← try Ideil.Rt.IO.readFile outer.manifest catch _ => pure ""
+  -- the packages directory only (`.lake/packages`), not all of `.lake` (build output, test copies)
+  let pkgDir : System.FilePath := match Json.parse manifest >>= (·.getObjValAs? String "packagesDir") with
+    | .ok d => d | .error _ => ".lake/packages"
+  if isUnder inner (outer.root / pkgDir) then return true
   let lakefile ← try Ideil.Rt.IO.readFile outer.lakefile catch _ => pure ""
   let dirs := manifestPackageDirs outer.root manifest ++ lakefilePathRequires outer.root lakefile
   return dirs.any fun d => normPath d == normPath inner
@@ -187,7 +190,7 @@ def includesPackage (outer : Workspace) (inner : System.FilePath) : IO Bool := d
 /-- The Lake workspace the engine (and `lake build`) uses for `file`: the nearest enclosing
 workspace (`find?`), replaced by an enclosing one as long as that one includes it
 (`includesPackage`: a path dependency such as Noperthedron's `Noperthedron/`, or a package under
-its `.lake`). This is the workspace `lake env` / the Lean server use from the root, so the
+its `.lake/packages`). This is the workspace `lake env` / the Lean server use from the root, so the
 nested package's own manifest is never resolved (no second `.lake/packages`). A nested project
 the enclosing one does not include keeps its own workspace. -/
 partial def engineWorkspace? (file : System.FilePath) : IO (Option Workspace) := do
