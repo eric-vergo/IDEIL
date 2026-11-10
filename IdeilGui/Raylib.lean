@@ -58,8 +58,16 @@ render resolution) as a PNG when `endFrame` presents it; `true`: save the canvas
 -- c/ideil_gui_font.c: (cell width, line height) × 100 in canvas pixels
 @[extern "ideil_gui_font_metrics"] opaque rlFontMetrics : IO (UInt32 × UInt32)
 @[extern "ideil_gui_set_font_size"] opaque rlSetFontSize (px : UInt32) : IO (UInt32 × UInt32)
--- c/ideil_gui_win.c: cell size in canvas pixels; `cols > 0` also resizes the window
-@[extern "ideil_gui_set_cell"] opaque rlSetCell (cw ch cols rows : UInt32) : IO Unit
+-- c/ideil_gui_win.c: cell size in canvas pixels; `cols > 0` also resizes the window (round 5 V1: to
+-- `cols × rows` cells plus `band` points: the status band under them)
+@[extern "ideil_gui_set_cell"] opaque rlSetCell (cw ch cols rows band : UInt32) : IO Unit
+-- round 5 V1 (c/ideil_gui_px.c, _ui.c, _icons.c): the pixel chrome store, the UI font, Codicons
+@[extern "ideil_gui_px_clear"] opaque rlPxClear : IO Unit
+@[extern "ideil_gui_px_op"] opaque rlPxOp (kind a b c d e f color s : UInt32) : IO Unit
+@[extern "ideil_gui_px_text"] opaque rlPxText (x y : UInt32) (text : @& String) (size weight color : UInt32) : IO Unit
+@[extern "ideil_gui_ui_measure"] opaque rlUiMeasure (text : @& String) (size weight : UInt32) : IO UInt32
+@[extern "ideil_gui_ui_advances"] opaque rlUiAdvances (text : @& String) (size weight : UInt32) : IO (Array UInt32)
+@[extern "ideil_gui_icons_load"] opaque rlIconsLoad (path : @& String) : IO Bool
 -- c/ideil_gui_win.c (WP3-U1): the decoration store, replayed by `ideil_gui_end` after the blit
 @[extern "ideil_gui_deco_clear"] opaque rlDecoClear : IO Unit
 -- WP3-U3: the macOS menu bar (c/ideil_gui_menu.m)
@@ -98,6 +106,23 @@ initialize shotPending : IO.Ref (Option String) ← IO.mkRef none
 initialize cellSize : IO.Ref (Nat × Nat) ← IO.mkRef (10, 20)
 /-- The cell under the pointer, from the last mouse batch. -/
 initialize pointerCell : IO.Ref (Option (Nat × Nat)) ← IO.mkRef none
+/-- Round 5 V1: the pointer in window points, from the last mouse batch. -/
+initialize pointerPoint : IO.Ref (Option (Nat × Nat)) ← IO.mkRef none
+/-- Round 5 V1: the status band's height in points (0: the status bar is the last cell row). -/
+initialize bandPt : IO.Ref Nat ← IO.mkRef 0
+/-- Round 5 V1: the editor font's em in points (zoom changes it; the line height follows). -/
+initialize fontPt : IO.Ref Nat ← IO.mkRef editorFontPt
+
+/-- Round 5 V1: the bundled Codicons font: `IDEIL_CODICONS` (`off`: none), else next to the app
+(`IDEIL.app/Contents/Resources/codicon.ttf`) or in the source tree (`vendor/codicons/codicon.ttf`
+from `.lake/build/bin`). -/
+def codiconPath : IO String := do
+  if let some p ← IO.getEnv "IDEIL_CODICONS" then return if p == "off" then "" else p
+  let exe ← IO.appPath
+  let dir := exe.parent.getD "."
+  for c in [dir / ".." / "Resources" / "codicon.ttf", dir / ".." / ".." / ".." / "vendor" / "codicons" / "codicon.ttf"] do
+    if ← c.pathExists then return c.toString
+  return ""
 
 /-- Round 4 B3 / round 5 B8: with `IDEIL_WEB_TRACE=1`, each web view call and event on stderr as
 `web <monotonic ms> <kind>\t<arg>` (gui-smoke's check, the load time in QA). -/
@@ -151,13 +176,28 @@ def packDeco : Deco → UInt32 × UInt32 × UInt32 × UInt32 × UInt32 × UInt32
   | .boxFill x y w h col rad => (3, x.toUInt32, y.toUInt32, w.toUInt32, h.toUInt32, rad.toUInt32,
       rgba col defaultBg, 0)
 
-/-- The raylib backend. `font` is a `.ttf` path; empty means the built-in fallback list. -/
-def backend (font : String := "") : Backend where
+/-- Round 5 V1: the cell for the editor font at `pt` points: the advance from the font's metrics, the
+line height `lineHeightPt pt` (× the DPI scale). -/
+def cellFor (pt : Nat) (m : UInt32 × UInt32) : IO (Nat × Nat) := do
+  let k := (← rlDpiScale).toNat
+  let (w, _) := cellOf (natPair m)
+  return (w, max 1 (lineHeightPt pt * k / 100))
+
+/-- Round 5 V1: `rows` (the reducer's, with the status row) as the window's cell rows. -/
+def gridRowsOf (rows : Nat) : IO Nat := do
+  return if (← bandPt.get) > 0 then rows - min rows 1 else rows
+
+/-- The raylib backend. `font` is a `.ttf`/`.ttc` path; empty means Menlo (round 5 V1), then the
+built-in fallback list. `chrome`: pixel chrome (round 5 V1; `IDEIL_PX_CHROME=off` turns it off). -/
+def backend (font : String := "") (chrome : Bool := true) : Backend where
   init cols rows cw ch title := do
-    rlInit cols.toUInt32 rows.toUInt32 cw.toUInt32 ch.toUInt32 (ch * 4 / 5).toUInt32 title font
-    let (w, h) := cellOf (natPair (← rlFontMetrics))
+    let font := if font.isEmpty then "/System/Library/Fonts/Menlo.ttc" else font  -- round 5 V1
+    rlInit cols.toUInt32 rows.toUInt32 cw.toUInt32 ch.toUInt32 editorFontPt.toUInt32 title font
+    let (w, h) ← cellFor editorFontPt (← rlFontMetrics)
     cellSize.set (w, h)
-    rlSetCell w.toUInt32 h.toUInt32 cols.toUInt32 rows.toUInt32
+    if chrome then bandPt.set statusBarPt  -- round 5 V1
+    discard <| rlIconsLoad (← codiconPath)
+    rlSetCell w.toUInt32 h.toUInt32 cols.toUInt32 (← gridRowsOf rows).toUInt32 (← bandPt.get).toUInt32
   beginFrame := rlBegin
   drawRun c r t st :=
     let (fg, bg, fl) := resolve st
@@ -185,14 +225,24 @@ def backend (font : String := "") : Backend where
   size := do
     let (w, h) ← rlRenderSize
     let (cw, ch) ← cellSize.get
-    return (w.toNat / max cw 1, h.toNat / max ch 1)
+    let band := (← bandPt.get) * (← rlDpiScale).toNat / 100  -- round 5 V1: the status band
+    return (w.toNat / max cw 1, if band > 0 then (h.toNat - min h.toNat band) / max ch 1 + 1 else h.toNat / max ch 1)
   shutdown := rlClose
   pollInput := return Keys.decodeEvents (← rlPoll)
   pollMouse := do
     let (cw, ch) ← cellSize.get
     let words ← rlMouse
-    if let some p := Mouse.pointerOf cw ch words then pointerCell.set (some p)
-    return Mouse.decode cw ch words
+    -- round 5 V1: points for the pixel chrome; the band is the status row
+    let k := (← rlDpiScale).toNat
+    let (_, rh) ← rlRenderSize
+    let band := (← bandPt.get) * k / 100
+    let rows := if band > 0 then (rh.toNat - min rh.toNat band) / max ch 1 + 1 else rh.toNat / max ch 1
+    let ms := Mouse.decodePt cw ch k (if band > 0 then some (rh.toNat - min rh.toNat band, rows - 1) else none) words
+    if let some m := ms.back? then
+      pointerCell.set (some (m.col, m.row))
+      pointerPoint.set m.pt
+    else if let some p := Mouse.pointerOf cw ch words then pointerCell.set (some p)
+    return ms
   getClipboard := do
     let t ← rlClipboardGet
     return if t.isEmpty then none else some t
@@ -200,14 +250,14 @@ def backend (font : String := "") : Backend where
   setTitle t := rlSetTitle t
   setCursorShape c := rlSetCursor c.code
   pointer := pointerCell.get
-  fontMetrics := return natPair (← rlFontMetrics)
+  fontMetrics := do let (w, h) ← cellSize.get; return (w * 100, h * 100)  -- round 5 V1: the cell in use
   setFontSize px := do
     let k := (← rlDpiScale).toNat
-    let m := natPair (← rlSetFontSize (px * k / 100).toUInt32)
-    let (w, h) := cellOf m
+    let (w, h) ← cellFor px (← rlSetFontSize (px * k / 100).toUInt32)  -- round 5 V1: px is the em in points
+    fontPt.set px
     cellSize.set (w, h)
-    rlSetCell w.toUInt32 h.toUInt32 0 0
-    return m
+    rlSetCell w.toUInt32 h.toUInt32 0 0 0
+    return (w * 100, h * 100)
   dpiScale := return (← rlDpiScale).toNat
   decoClear := rlDecoClear
   drawDeco d :=
@@ -238,6 +288,27 @@ def backend (font : String := "") : Backend where
     let ls ← rlWvPoll
     for l in ls do webTrace l
     return ls
+  -- round 5 V1: pixel chrome
+  pixelChrome := chrome
+  chromeClear := rlPxClear
+  drawUiText x y t size col wt := rlPxText x.toUInt32 y.toUInt32 t size.toUInt32 wt.toUInt32 col
+  measureUiText t size wt := return (← rlUiMeasure t size.toUInt32 wt.toUInt32).toNat
+  uiAdvances cs size wt := return (← rlUiAdvances cs size.toUInt32 wt.toUInt32).map (·.toNat)
+  drawRectPx x y w h col := rlPxOp 0 x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 0 0 col 0
+  drawRoundRectPx x y w h r col := rlPxOp 0 x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 r.toUInt32 0 col 0
+  strokeRectPx x y w h r t col := rlPxOp 1 x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 r.toUInt32 t.toUInt32 col 0
+  drawLinePx x0 y0 x1 y1 t col := rlPxOp 2 x0.toUInt32 y0.toUInt32 x1.toUInt32 y1.toUInt32 t.toUInt32 0 col 0
+  drawIcon cp x y size col := rlPxOp 4 x.toUInt32 y.toUInt32 size.toUInt32 0 0 0 col cp.toUInt32
+  clipPx x y w h := rlPxOp 5 x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 0 0 0 0
+  unclipPx := rlPxOp 6 0 0 0 0 0 0 0 0
+  iconsAvailable := return !(← codiconPath).isEmpty
+  windowPt := do
+    let (w, h) ← rlRenderSize
+    let k := max 1 (← rlDpiScale).toNat
+    return (w.toNat * 100 / k, h.toNat * 100 / k)
+  setStatusBand pt := bandPt.set pt
+  pointerPt := pointerPoint.get
+  resolveColor c a fg := (rgba c (if fg then defaultFg else defaultBg) &&& 0xFFFFFF00) ||| (min a 255).toUInt32
 
 /-- QA-0: the window geometry for `scripts/mac-drive.sh cell`:
 `cellW cellH cols rows dpi renderW renderH` (cell and render size in pixels, `dpi` in percent;
@@ -245,12 +316,16 @@ points = pixels × 100 / dpi). -/
 def geometryLine : IO String := do
   let (cw, ch) ← cellSize.get
   let (w, h) ← rlRenderSize
-  return s!"{cw} {ch} {w.toNat / max cw 1} {h.toNat / max ch 1} {(← rlDpiScale).toNat} {w} {h}"
+  -- round 5 V1: an 8th field, the status band's height in points (its row is the last; 0: none)
+  let band := (← bandPt.get)
+  let bandPx := band * (← rlDpiScale).toNat / 100
+  let rows := if band > 0 then (h.toNat - min h.toNat bandPx) / max ch 1 + 1 else h.toNat / max ch 1
+  return s!"{cw} {ch} {w.toNat / max cw 1} {rows} {(← rlDpiScale).toNat} {w} {h} {band}"
 
 /-- QA-0: resize the window to `cols × rows` cells at the current cell size. -/
 def resizeCells (cols rows : Nat) : IO Unit := do
   let (cw, ch) ← cellSize.get
-  rlSetCell cw.toUInt32 ch.toUInt32 cols.toUInt32 rows.toUInt32
+  rlSetCell cw.toUInt32 ch.toUInt32 cols.toUInt32 (← gridRowsOf rows).toUInt32 (← bandPt.get).toUInt32
 
 /-- QA-0: the `IdeilGui.Script` driver of the real window: full-window PNGs (or the canvas with
 `IDEIL_GUI_SHOT_CANVAS=1`; a relative path is taken in `IDEIL_GUI_SHOT_DIR` when set), `resize` in cells, and the geometry file

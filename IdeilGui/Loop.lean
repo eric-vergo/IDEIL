@@ -5,6 +5,7 @@ import IdeilGui.Mouse
 import IdeilGui.Menu
 import IdeilGui.Keys
 import IdeilGui.WebSync  -- round 5 B8
+import Ideil.UI.PxChrome  -- round 5 V1
 
 /-!
 # GUI main loop
@@ -33,15 +34,16 @@ namespace IdeilGui
 open Ideil.Core Ideil.Term Ideil.UI
 
 /-- Font sizes (points): the default, and the zoom range. -/
-def defaultFontPx : Nat := 16
-def minFontPx : Nat := 8
+-- round 5 V1: VS Code's Menlo 12 (line height 18), zoom in steps of 1 point
+def defaultFontPx : Nat := editorFontPt
+def minFontPx : Nat := 6
 def maxFontPx : Nat := 40
 
 /-- The font size after zoom command `c` at `px`; `none` for other commands. -/
 def zoomPx (c : Command) (px : Nat) : Option Nat :=
   match c with
-  | .zoomIn => some (min maxFontPx (px + 2))
-  | .zoomOut => some (max minFontPx (px - 2))
+  | .zoomIn => some (min maxFontPx (px + 1))
+  | .zoomOut => some (max minFontPx (px - 1))
   | .zoomReset => some defaultFontPx
   | _ => none
 
@@ -52,7 +54,7 @@ def guiTitle (s : State) : String :=
 /-- The pointer shape over a screen cell: I-beam over text, resize over the pane borders, a
 hand over the tab bar, (U11) over the infoview's toggle and message rows and (U2) over a
 context menu. -/
-def shapeAt (s : State) (col row : Nat) : CursorShape :=
+def shapeAt (s : State) (col row : Nat) (pt? : Option (Nat × Nat) := none) : CursorShape :=
   -- WP3-U2: a hand over an open context menu
   if (match s.overlay with | some (.contextMenu m) => m.rect.contains col row | _ => false) then
     .pointingHand else
@@ -71,7 +73,7 @@ def shapeAt (s : State) (col row : Nat) : CursorShape :=
   | some .sidebarBorder | some .infoBorder => .resizeEW
   | some .panelHeader => if (RunChrome.panelButtonAt s (layout s) col).isSome then .pointingHand else .resizeNS
   | some .breadcrumbs => .pointingHand  -- WP3-U8
-  | some .status => if (RunChrome.statusHit s col).isSome then .pointingHand else .default  -- WP3-U8
+  | some .status => if (RunChrome.statusHitM s { kind := .drag, col, row, pt := pt? }).isSome then .pointingHand else .default  -- WP3-U8; V1: points
   | some .commandBar => if ((layout s).barHit? col row).isSome then .pointingHand else .default
   | some .tabBar => .pointingHand
   | some .splitBorder => .resizeEW  -- round 4 C4: the split editor
@@ -120,6 +122,26 @@ def webTabEventsOf (l : String) : Array Event :=
   | k :: i :: rest => #[.app (.webEvent k (i.toNat?.getD 0) ("\t".intercalate rest))]
   | _ => #[]
 
+/-- Round 5 V1: the UI font's width table from the backend (`UiMetrics.faceKeys`). -/
+def uiMetricsOf (b : Backend) : IO UiMetrics := do
+  let cs := String.ofList UiMetrics.chars.toList
+  let mut faces := #[]
+  for (size, wt) in UiMetrics.faceKeys do
+    faces := faces.push (UiMetrics.faceOf size wt (← b.uiAdvances cs size wt))
+  return { faces, icons := ← b.iconsAvailable }
+
+/-- Round 5 V1: with pixel chrome, `State.pxGeom` follows the window (points), the cell and the DPI
+scale (the width table is measured again when the scale changes). -/
+def pxSync (b : Backend) (sh : Shell) : IO Shell := do
+  if !b.pixelChrome then return sh
+  let (w, h) ← b.windowPt
+  let (cw, ch) := cellOf (← b.fontMetrics)
+  let dpi := max 1 (← b.dpiScale)
+  let g : PxGeom := { winW := w, winH := h, cellW := cw * 10000 / dpi, cellH := ch * 10000 / dpi, dpi, statusH := statusBarPt }
+  if sh.st.pxGeom == some g then return sh
+  let um ← if sh.st.pxGeom.map (·.dpi) == some dpi && !sh.st.uiMetrics.faces.isEmpty then pure sh.st.uiMetrics else uiMetricsOf b
+  return { sh with st := { sh.st with pxGeom := some g, uiMetrics := um }, needFrame := true }
+
 /-- One frame's events: a resize when the cell grid changed, keys, mouse, menu-bar commands, close
 button.
 Pointer motion reaches the reducer once per new cell (`Mouse.dedupMotion`, QA5-01). -/
@@ -141,6 +163,7 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
     if !ps.isEmpty then evs := evs.push (.app (.openPaths ps))
   evs := evs ++ (← b.webViewPoll).flatMap webTabEventsOf  -- round 5 B8: web tabs
   if ← b.shouldClose then evs := evs.push .closeRequest
+  let sh ← pxSync b sh  -- round 5 V1
   return ({ sh with lastMotion, deadGraveAt }, evs)
 
 
@@ -173,11 +196,12 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     b.setAppearance light
     sh := { sh with shownLight := some light }
   if let some (c, r) ← b.pointer then
-    let shape := shapeAt sh.st c r
+    let shape := shapeAt sh.st c r (← b.pointerPt)  -- round 5 V1
     if shape.code.toNat != sh.pointerShape then
       b.setCursorShape shape
       sh := { sh with pointerShape := shape.code.toNat }
   let scr := render sh.st sh.st.cols sh.st.rows
+  let scr := if sh.st.pxGeom.isSome then { scr with chrome := PxChrome.ops sh.st } else scr  -- round 5 V1
   frame b sh.prev scr
   let webSync ← webSync b sh.st scr sh.webSync  -- round 5 B8: the native web views follow
   return { sh with prev := some scr, needFrame := false, webSync }

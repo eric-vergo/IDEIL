@@ -8,13 +8,14 @@
 RenderTexture2D g_canvas;
 int g_cw = 10, g_ch = 20, g_fs = 16, g_w = 0, g_h = 0;
 /* Set the cell size (canvas pixels). With cols > 0 the window is resized to cols x rows cells
- * (converted to window points); the canvas is cleared, the caller repaints everything. */
+ * (converted to window points) plus `band` points (round 5 V1: the pixel status bar under the cells);
+ * the canvas is cleared, the caller repaints everything. */
 LEAN_EXPORT lean_obj_res ideil_gui_set_cell(uint32_t cw, uint32_t ch, uint32_t cols, uint32_t rows,
-    lean_obj_arg w) {
+    uint32_t band, lean_obj_arg w) {
   g_cw = cw > 0 ? (int)cw : 1; g_ch = ch > 0 ? (int)ch : 1;
   MAIN(if (cols > 0) {
       Vector2 s = GetWindowScaleDPI(); float k = s.x > 0 ? s.x : 1.0f;
-      SetWindowSize((int)(cols * g_cw / k + 0.5f), (int)(rows * g_ch / k + 0.5f));
+      SetWindowSize((int)(cols * g_cw / k + 0.5f), (int)(rows * g_ch / k + band + 0.5f));
     }
     if (g_w) { BeginTextureMode(g_canvas); ClearBackground((Color){30, 30, 30, 255}); EndTextureMode(); });
   return lean_io_result_mk_ok(lean_box(0));

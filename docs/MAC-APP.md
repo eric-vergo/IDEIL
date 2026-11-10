@@ -20,6 +20,8 @@ the same elan requirement as the app (below). Round 3's final build (R, 2026-10-
 | `Contents/MacOS/ideil-engine` | `lake build ideil-engine` (WP3-E4b): the worker of the supervised engine, the default (`ideil-engine --serve`; `Engine.Supervised.findWorker` looks next to the running program first). Without it the editor falls back to the embedded engine and says so. `bundle-app.sh --test` runs it once (`--engine supervised --goals`), `mac-smoke.sh` checks it is there |
 | (no `Contents/Frameworks/`) | raylib 6.2 is linked statically into `ideil-gui` since F-A (Homebrew's `libraylib.a`; its other dependencies are system frameworks) |
 | `Contents/Resources/IDEIL.icns` | `mac/IDEIL.icns`, drawn by `scripts/mac-icon.py` |
+| `Contents/Resources/codicon.ttf` | round 5 V1: `vendor/codicons/codicon.ttf` (Codicons 0.0.46-24, © Microsoft, CC BY 4.0), the pixel chrome's icons; `IdeilGui.Raylib.codiconPath` finds it next to the executable (`IDEIL_CODICONS=<file>\|off` overrides; without it the status bar shows its text glyphs) |
+| `Contents/Resources/Credits.html` | round 5 V1: `mac/Credits.html`, the credits About IDEIL shows (the Codicons attribution) |
 | `Contents/Info.plist` | `mac/Info.plist` with the version from `Ideil/Core/Version.lean`; declares the `.lean` document type so the app appears under Open With |
 
 The app is signed ad hoc (`CODESIGN_IDENTITY` for a real identity). It runs on the Mac that
@@ -198,10 +200,18 @@ unreadable file).
 - **HiDPI.** The window is created with `FLAG_WINDOW_HIGHDPI`. The canvas, the cells and the
   mouse coordinates are in physical pixels (`GetRenderWidth/Height`); the font is loaded at
   its point size × the window's DPI scale and the cell size comes from its metrics
-  (`MeasureTextEx` of `M`, line height 1.25 em, rounded up). On a Retina display the default
-  16 pt font is a 32 px atlas and 140x40 cells are 2240x1600 px in a 1120x800 pt window.
+  (`MeasureTextEx` of `M`, rounded up). Round 5 V1: the editor font is VS Code's macOS default,
+  **Menlo 12** (`/System/Library/Fonts/Menlo.ttc` face 0; the size is the em, as in CSS) with a
+  line height of **18** (`round(size × 1.5)`); on a Retina display a cell is 14 × 36 px (7 × 18
+  pt; VS Code advances 7.22 pt, IDEIL cells are whole pixels) and 140x40 cells are 980 × 724 pt
+  (39 rows of cells + the 22 pt status bar).
+- **Pixel chrome (round 5 V1).** The status bar is drawn in window points, not cells: VS Code's 22 pt
+  band at the bottom, its text in the system UI font (SF Pro 12), the branch / error / warning
+  glyphs as Codicons. Its items and click targets are the same as before (each item starts at the
+  column its text had). `IDEIL_PX_CHROME=off` brings back the cell status bar. The other chrome
+  moves to pixels in round 5's V3 (`docs/decisions/WP5-V1-pixel-chrome.md`).
 - **Zoom.** Cmd-= (or Cmd-+) / Cmd-- / Cmd-0, or View > Zoom In/Out/Reset Zoom, change the font
-  by 2 pt between 8 and 40 pt and reset it to 16; the grid is recomputed for the same window and everything is repainted.
+  by 1 pt between 6 and 40 pt and reset it to 12 (round 5 V1; was 2 pt steps from 16); the line height follows (`round(size × 1.5)`); the grid is recomputed for the same window and everything is repainted.
   The sidebar and infoview keep their pixel widths, so they lose columns with the editor
   (QA5-15).
   The palette entries "View: Zoom In/Out/Reset" still answer "Not available yet" (see

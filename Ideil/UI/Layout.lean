@@ -92,6 +92,83 @@ structure LayoutPrefs where
   splitWidth : Nat := 0
 deriving Repr, BEq, Inhabited
 
+-- round 5 V1 begin: pixel layout (docs/decisions/WP5-V1-pixel-chrome.md)
+
+/-- A rectangle in window points (top-left origin). -/
+structure PxRect where
+  x : Nat := 0
+  y : Nat := 0
+  w : Nat := 0
+  h : Nat := 0
+deriving Repr, BEq, Inhabited
+
+def PxRect.isEmpty (r : PxRect) : Bool := r.w == 0 || r.h == 0
+def PxRect.contains (r : PxRect) (x y : Nat) : Bool := r.x ≤ x && x < r.x + r.w && r.y ≤ y && y < r.y + r.h
+
+/-- What the GUI shell measures each frame: the window in points, the editor cell in hundredths of
+a point (Menlo 12: about 722 × 1800), the DPI scale (percent), and the pixel chrome's metrics
+(VS Code's: the status bar 22 points). -/
+structure PxGeom where
+  winW : Nat
+  winH : Nat
+  cellW : Nat
+  cellH : Nat
+  dpi : Nat := 100
+  statusH : Nat := 22
+deriving Repr, BEq, Inhabited
+
+namespace PxGeom
+/-- Cell columns across the window. -/
+def cols (g : PxGeom) : Nat := g.winW * 100 / max g.cellW 1
+/-- Cell rows above the status band. -/
+def gridRows (g : PxGeom) : Nat := (g.winH - min g.winH g.statusH) * 100 / max g.cellH 1
+/-- The reducer's rows: the grid rows plus the status row, which the band shows in pixels. -/
+def rows (g : PxGeom) : Nat := g.gridRows + 1
+/-- The window size in points of `cols × gridRows` cells plus the band. -/
+def windowFor (g : PxGeom) (cols rows : Nat) : Nat × Nat :=
+  ((cols * g.cellW + 99) / 100, ((rows - min rows 1) * g.cellH + 99) / 100 + g.statusH)
+end PxGeom
+
+/-- Every region in window points. The cell grid starts at the window's top-left corner and holds
+`rows - 1` rows of cells; the reducer's last row (`Layout.status`) is the status band at the
+window's bottom, `statusH` points high and full width (pixel chrome). Between the grid and the band
+lies the `slack` strip (under one cell high; it belongs to the message row for hits), right of the
+grid the `right` strip (under one cell wide). Together they tile the window. -/
+structure PxLayout where
+  geom : PxGeom
+  window : PxRect
+  grid : PxRect
+  status : PxRect
+  slack : PxRect
+  right : PxRect
+deriving Repr, BEq, Inhabited
+
+namespace PxLayout
+
+def of (g : PxGeom) : PxLayout :=
+  let cols := g.cols
+  let gw := cols * g.cellW / 100
+  let gh := g.gridRows * g.cellH / 100
+  let bandY := g.winH - min g.winH g.statusH
+  { geom := g, window := ⟨0, 0, g.winW, g.winH⟩, grid := ⟨0, 0, gw, gh⟩,
+    status := ⟨0, bandY, g.winW, g.winH - bandY⟩, slack := ⟨0, gh, g.winW, bandY - min bandY gh⟩,
+    right := ⟨gw, 0, g.winW - min g.winW gw, gh⟩ }
+
+/-- The points of a cell rectangle of the grid (cell edges rounded down, so neighbours meet). -/
+def ofCells (p : PxLayout) (r : Rect) : PxRect :=
+  let g := p.geom
+  let x0 := r.x * g.cellW / 100
+  let y0 := r.y * g.cellH / 100
+  ⟨x0, y0, (r.x + r.w) * g.cellW / 100 - x0, (r.y + r.h) * g.cellH / 100 - y0⟩
+
+/-- The cell under a point of the grid (`none`: outside the grid). -/
+def cellAt (p : PxLayout) (x y : Nat) : Option (Nat × Nat) :=
+  if p.grid.contains x y then some (x * 100 / max p.geom.cellW 1, y * 100 / max p.geom.cellH 1) else none
+
+end PxLayout
+
+-- round 5 V1 end
+
 structure Layout where
   tooSmall : Bool := false
   /-- WP3-U9: the command bar (row 0, full width; `h = 0` when off). Every other pane is one
@@ -124,6 +201,8 @@ structure Layout where
   breadcrumbs2 : Rect := {}
   /-- The column between the groups (`x`), the editor's rows. -/
   splitBorder : Rect := {}
+  /-- Round 5 V1: the regions in window points (GUI with pixel chrome; `none` in the terminal). -/
+  px : Option PxLayout := none
 deriving Repr, BEq, Inhabited
 
 inductive Region
@@ -333,6 +412,28 @@ def hit (l : Layout) (col row : Nat) (wide : Bool := false) : Option Region :=
   else if l.gutter2.contains col row then some .gutter2
   else if l.text2.contains col row then some .text2
   else none
+
+/-- Round 5 V1: the region under a window point (the GUI's pixel chrome): the status band is the
+status row, the slack strip the message row, the grid as `hit`; `none` without `px`. -/
+def hitPt (l : Layout) (x y : Nat) (wide : Bool := true) : Option Region :=
+  match l.px with
+  | none => none
+  | some p =>
+    if p.status.contains x y then (if l.status.isEmpty then none else some .status)
+    else if p.slack.contains x y then (if l.message.isEmpty then none else some .message)
+    else match p.cellAt x y with
+      | some (c, r) => l.hit c r wide
+      | none => none
+
+/-- Round 5 V1: `l` with its pixel regions for the window geometry `g?`. -/
+def withPx (l : Layout) (g? : Option PxGeom) : Layout :=
+  match g? with
+  | some g => if l.tooSmall then l else { l with px := some (PxLayout.of g) }
+  | none => l
+
+/-- Round 5 V1: a region's rectangle in window points (the status row is the band). -/
+def pxOf (l : Layout) (r : Rect) : Option PxRect :=
+  l.px.map fun p => if r == l.status && !r.isEmpty then p.status else p.ofCells r
 
 /-! WP3-U9: the command bar's parts. Row 0: ` ◀ ▶` on the left, the centre box (width
 `min 60 (cols / 2)`, centred), the layout glyphs `▯ ▭ ▯` (sidebar, panel, infoview) at

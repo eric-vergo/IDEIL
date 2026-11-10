@@ -139,6 +139,11 @@ editor.text = default
   infoview's `n goals`, its active `⌖ ‖` buttons and `[ Restart File ]`, the current OUTLINE row,
   the GUI's active panel tab underline). The GUI's Dark+ status bar is now `#CCCCCC` on `#181818`
   (`chrome.status`, part of the GUI overlay; the terminal keeps reverse video).
+- Round 5 V1 (pixel chrome): the GUI's status bar is drawn in points (`Ideil/UI/PxChrome.lean`) with
+  the same slot: `chrome.status` gives the band's background and the text and icon colour
+  (`reverse` swaps them, as in cells); the strip between the last cell row and the band takes
+  `editor.text`'s background. The pixel primitives take an alpha (`ChromeOp`, 0–255), so a VS Code
+  `#RRGGBBAA` colour can be drawn as is there (V2); cell colours stay opaque.
 
 `Preferences: Save Theme` writes every slot, so a saved file is the complete theme.
 

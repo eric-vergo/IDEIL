@@ -546,6 +546,7 @@ and the command row says whether the behaviour is tested.
 | `IDEIL_FAULT` | env | `Engine: QA6-102: a worker without hello is reported (label)` | none | none | none | test hook |
 | `IDEIL_FAULT_HANG_MS` | env | `Engine: QA6-102: a worker without hello is reported (label)` | none | none | none | test hook |
 | `IDEIL_GIT` | env | `Unit: U6: disabled (IDEIL_GIT=off) -> no git jobs` | none | `68_git_marks`; `T1_git_stash_refresh` | none | none |
+| `IDEIL_CODICONS` | env | none | `V1Pixel: V1 status ops: no Codicons → the glyphs stay text`; `V1Pixel: V1 status ops: band background, 12 pt text inside the band, icons for ⊗ ⚠` | n.a. (GUI only) | none | `scripts/bundle-app.sh` (ships `codicon.ttf`; WP5-V1) |
 | `IDEIL_GUI_BIN` | env | none | none | `test_b8.py::test_viewer_jump_back` | none | test hook (the fake viewer) |
 | `IDEIL_GUI_DEMO` | env | none | `GuiFeatures: demo: quits through close + confirm`; `GuiFeatures: demo: zoom in and out reload the font` | none | none | test hook |
 | `IDEIL_GUI_FONT` | env | none | none | none | none | none |
@@ -576,6 +577,7 @@ and the command row says whether the behaviour is tested.
 | `IDEIL_SPANS_CHECK` | env | none | none | none | none | none |
 | `IDEIL_THEME` | env | `Unit: IDEIL_THEME=light start`; `Unit: IDEIL_THEME=off built-in` | `F4Fixes: QA6-407: theme save names IDEIL_THEME's path` | `62_theme_light` | none | none |
 | `IDEIL_TOOLCHAIN` | env | none | none | none | none | none |
+| `IDEIL_PX_CHROME` | env | none | `V1Pixel: V1 status ops: none without pixel geometry` | n.a. (GUI only) | none | `docs/decisions/WP5-V1-pixel-chrome.md` |
 | `IDEIL_VIEWER` | env | none | none | `test_b8.py::test_viewer_jump_back`; `96_blueprint_viewer_tui` | none | `docs/status/WP5-B8.md` (real-input table: terminal viewer) |
 | `IDEIL_WATCH_THEN_MS` | env | none | none | none | none | none |
 | `IDEIL_WEB_TEST_URL` | env | none | `B3Web: B3 prompt: prefilled from IDEIL_WEB_TEST_URL, one row` | none | `web_view_mouse` | test hook |

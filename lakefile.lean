@@ -224,6 +224,17 @@ target ideil_gui_image_o pkg : System.FilePath := do
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString,
     "-I", (← raylibPrefix) ++ "/include"] "cc"
 
+/-- Round 5 V1 (docs/decisions/WP5-V1-pixel-chrome.md): the UI font, the pixel chrome store, the
+Codicons; same build flags as `ideil_gui_o`. -/
+def guiObj (pkg : Package) (name : String) : FetchM (Job System.FilePath) := do
+  let oFile := pkg.buildDir / "c" / (name ++ ".o")
+  let srcJob ← inputTextFile <| pkg.dir / "c" / (name ++ ".c")
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString,
+    "-I", (← raylibPrefix) ++ "/include"] "cc"
+target ideil_gui_ui_o pkg : System.FilePath := guiObj pkg "ideil_gui_ui"
+target ideil_gui_px_o pkg : System.FilePath := guiObj pkg "ideil_gui_px"
+target ideil_gui_icons_o pkg : System.FilePath := guiObj pkg "ideil_gui_icons"
+
 /-- Round 4 C3 checks (`LeanTests/C3Image.lean`, run by `ideil-gui-test`). -/
 lean_lib C3Tests where
   roots := #[`LeanTests.C3Image]
@@ -271,6 +282,10 @@ lean_lib FR4Tests where
 /-- Round 4 F-V checks (`LeanTests/FVRound4.lean`, run by `ideil-gui-test`). -/
 lean_lib FVR4Tests where
   roots := #[`LeanTests.FVRound4]
+
+/-- Round 5 V1 checks (`LeanTests/V1Pixel.lean`, run by `ideil-gui-test`). -/
+lean_lib V1Tests where
+  roots := #[`LeanTests.V1Pixel]
 
 /-- Round 5 B8 checks (`LeanTests/B8Web.lean`, run by `ideil-gui-test`). -/
 lean_lib B8Tests where
@@ -340,7 +355,8 @@ lean_exe «ideil-gui» where
     ideil_gui_cocoa_o, ideil_gui_idle_o,
     ideil_gui_image_o, ideil_gui_open_o,  -- round 4 C3
     ideil_gui_webview_o, ideil_gui_webview2_o, ideil_gui_webview3_o,  -- round 5 B8
-    ideil_gui_webfind_o]  -- round 5 B7
+    ideil_gui_webfind_o,  -- round 5 B7
+    ideil_gui_ui_o, ideil_gui_px_o, ideil_gui_icons_o]  -- round 5 V1
   -- `-e`: start at the trampoline in c/ideil_gui_main.c (see docs/decisions/WP-14-main-thread.md).
   -- F-A: raylib is linked statically (`libraylib.a`, with the GLFW it bundles) so that
   -- c/ideil_gui_keys.c can call GLFW's public API, which Homebrew's dylib does not export.

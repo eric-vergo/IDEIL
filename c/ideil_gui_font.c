@@ -20,19 +20,13 @@ static const int RANGES[][2] = {{0x20, 0x7e}, {0xa0, 0xff}, {0x192, 0x192}, {0x3
 /* LoadFontEx with skyline packing (F1a, QA5-14): its row packing lets glyphs taller than the
  * size (●, ⦃, ∫) run into the next row, and their pixels show next to other glyphs. */
 Font ideil_gui_load_cps(const char *path, int size, const int *cps, int n) {
-  Font f = {0}; int sz = 0; unsigned char *d = LoadFileData(path, &sz);
-  if (!d) return f;
-  f.baseSize = size; f.glyphPadding = 4;
-  f.glyphs = LoadFontData(d, sz, size, cps, n, FONT_DEFAULT, &f.glyphCount);
-  UnloadFileData(d);
-  if (!f.glyphs || f.glyphCount == 0) { f.glyphCount = 0; return f; }
-  Image im = GenImageFontAtlas(f.glyphs, &f.recs, f.glyphCount, size, 4, 1);
-  f.texture = LoadTextureFromImage(im); UnloadImage(im);
-  return f;
+  return ideil_gui_load_face(path, 0, size, 0, cps, n);  /* round 5 V1: c/ideil_gui_ui.c (.ttc face 0) */
 }
-/* `size` is in canvas pixels (HiDPI: physical). Small sizes get a 2x atlas (sharper). */
+/* `size` is the em in canvas pixels (HiDPI: physical; round 5 V1: the primary font's em, turned
+ * into stb's ascender-to-descender pixel height). Small sizes get a 2x atlas (sharper). */
 void ideil_gui_load_font(const char *path, int size) {
   if (path != g_path) { strncpy(g_path, path, sizeof g_path - 1); g_path[sizeof g_path - 1] = 0; }
+  size = (int)(size * ideil_gui_ttf_ratio(g_path[0] && FileExists(g_path) ? g_path : "/System/Library/Fonts/SFNSMono.ttf") + 0.5f);
   int n = 0, k = 0; size_t nr = sizeof RANGES / sizeof RANGES[0];
   for (size_t i = 0; i < nr; i++) n += RANGES[i][1] - RANGES[i][0] + 1;
   int *cps = malloc(sizeof(int) * n);
