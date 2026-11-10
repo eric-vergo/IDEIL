@@ -183,7 +183,48 @@ def themeReread (check : Check) : IO Unit := do
   check "QA8-110 a missing file says so" (s3.message == "No gone.conf (Preferences: Save Theme writes one)" && s3.themeCustom?.isNone) s3.message
   IO.FS.removeDirAll dir
 
+/-- QA8-102 / QA8-108 / QA8-111 and the stale-message rough edges. -/
+def smallOnes (check : Check) : IO Unit := do
+  let (w, _) := (gui).openWebTab "http://127.0.0.1:9/" "Blueprint"
+  check "QA8-102 OUTLINE on a web tab: nothing (no `(symbols unavailable)`)" (w.outlineEmptyText.isNone) ""
+  check "QA8-102 OUTLINE on a text tab still has its wording" ((gui).outlineEmptyText.isSome) ""
+  let scr := render w 140 40
+  check "QA8-102 the drawn sidebar says no `unavailable` on the web tab"
+    (!(List.range 40).any fun r => ((scr.rowText r).splitOn "symbols unavailable").length > 1) ""
+  let titles := (ContextMenu.forWebTab 1 true true).map (·.title)
+  check "QA8-108 the web tab menu: tab rows and Move to New Window, no file rows"
+    (titles == #["Close", "Close Others", "Open to the Side", "Move to Other Group", "Move to New Window"]) s!"{titles}"
+  -- the tab bar's right press on the web tab uses it
+  let l := layout w
+  let some (i, _) := (List.range l.tabBar.w).findSome? fun c => (w.tabAt l.tabBar.x (l.tabBar.x + c)).filter (·.1 == w.active)
+    | check "QA8-108 web tab cell" false ""; return
+  let col := (List.range l.tabBar.w).find? (fun c => ((w.tabAt l.tabBar.x (l.tabBar.x + c)).map (·.1)) == some i) |>.getD 0
+  let (m, _) := update w (.mouse { kind := .press, button := .right, col := l.tabBar.x + col, row := l.tabBar.y })
+  let shown := match m.overlay with
+    | some (.contextMenu mm) => mm.items.map (fun (x : MenuItem) => x.title)
+    | _ => #[]
+  check "QA8-108 right press on the web tab: no Diff with HEAD / Compare With…"
+    (!shown.isEmpty && !shown.contains "Diff with HEAD" && !shown.contains "Compare With…" && shown.contains "Move to New Window") s!"{shown}"
+  -- QA8-111: Reveal on a non-Lean tab
+  let (r1, c1) := w.reveal
+  check "QA8-111 Reveal in Blueprint on a non-Lean tab: says it needs a Lean declaration, looks nothing up"
+    (r1.message.startsWith "Reveal in Blueprint needs a Lean declaration" && c1.isEmpty) r1.message
+  let md : State := { (gui) with docs := #[{ doc := { path := "/w/README.md" }, buf := Buffer.ofString "New file\n", lang := .markdown }] }
+  let (r2, _) := md.reveal
+  check "QA8-111 …and on a Markdown file" (r2.message.startsWith "Reveal in Blueprint needs a Lean declaration") r2.message
+  -- stale messages: the jump's "Looking for …" goes when the file opens; "Restarting engine" when the engine is back
+  let (j, _) := evs w [.app (.webEvent "jump" 1 "lean:decl/t")]
+  check "F-12 stale: `Looking for t in the project…` while the jump runs" (j.message.startsWith "Looking for t") j.message
+  let (j2, _) := j.declFoundMsg "t" (some ("/w/a.lean", 0))
+  check "F-12 stale: the found declaration answers it" (!j2.message.startsWith "Looking for") j2.message
+  let (r, _) := Command.run .restartEngine (gui)
+  let r2 := r.applyEngineUpdate { path := some r.doc.path, engineLabel := some "embedded ◐" }
+  let r3 := r2.applyEngineUpdate { path := some r.doc.path, engineLabel := some "embedded ✓" }
+  check "F-12 stale: `Restarting engine` stays while busy, goes once the engine is idle (✓)"
+    (r.message == "Restarting engine" && r2.message == "Restarting engine" && r3.message.isEmpty) r3.message
+
 def run (check : Check) : IO Unit := do
+  smallOnes check
   themeReread check
   webFail check
   outlineStale check

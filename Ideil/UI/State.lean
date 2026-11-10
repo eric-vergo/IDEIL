@@ -1270,6 +1270,8 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
         ["check: declined", "check: rejected", "check: invalid"].any (fun (p : String) => l.startsWith p) then some l else none
     | none => none
   let s := match verdict with | some l => { s with message := l } | none => s
+  -- F-12 (stale message): "Restarting engine" goes once the engine reports itself idle and fine (`✓`)
+  let s := if s.message == "Restarting engine" && u.engineLabel.any (·.contains '✓') then { s with message := "" } else s
   -- doc-level fields only for the document they were computed for: a late answer for a tab
   -- that is no longer active is dropped (WP2-C)
   let forActive := match u.path with | some p => p == s.doc.path | none => true
@@ -1454,6 +1456,20 @@ def problems (s : State) : Array Problem := Id.run do
   return out
 
 -- P4 end
+
+-- F12 begin
+/-- Round 5 F-12 (QA8-102): what the sidebar's OUTLINE says when the tab has no symbols: nothing
+on a tab that is not text (web page, Welcome, theme editor, diff, image: no outline to have);
+`(symbols unavailable)` only before a text tab's first outline (no engine request); otherwise
+`(no symbols)` / `(no symbols yet)`. -/
+def outlineEmptyText (s : State) : Option String :=
+  if !(s.cur.kind matches .text) then none else
+  let noEngine := s.readOnly || s.engineLabel.startsWith "engine: off"
+  let computed := s.cur.symbolsGot.isSome || s.cur.symbolsSynAt.isSome
+  some (if noEngine && !computed then "   (symbols unavailable)"
+    else if !s.cur.lang.hasEngine || noEngine then "   (no symbols)"  -- round 4 C1: computed, none found
+    else "   (no symbols yet)")
+-- F12 end
 
 end State
 
