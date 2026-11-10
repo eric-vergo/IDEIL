@@ -16,7 +16,8 @@ expect page 1 attr aria-checked .bp_theme_switch = true
 web 1 clicktext The Noperthedron
 expect 20000 page 1 title = The Noperthedron
 expect page 1 attr data-theme html = dark
-web 1 eval location.reload()
+web 1 eval (window.__t1b = 'old', location.reload(), 1)
+expect 20000 page 1 js typeof window.__t1b = undefined
 expect 20000 page 1 count .bp_theme_switch = 1
 expect page 1 attr data-theme html = dark
 web 1 click .bp_theme_switch

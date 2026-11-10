@@ -109,10 +109,14 @@ def run (check : Check) : IO Unit := do
   let ask2 : Nat → String → String → IO Unit := fun _ _ _ => n.modify (· + 1)
   let v0 ← Probe.probe ask2 "page 7 title"
   let v1 ← Probe.probe ask2 "page 7 title"
-  Probe.noteWebLine "evalr\t7\tq7:title\tChapter One"
+  Probe.noteWebLine s!"evalr\t7\tq7.{← Probe.epoch.get}:title\tChapter One"
   let v2 ← Probe.probe ask2 "page 7 title"
   check "T1b page: (pending) before the answer, the evalr line's answer after; asked once within 150 ms"
     (v0 == "(pending)" && v1 == "(pending)" && v2 == "Chapter One" && (← n.get) == 1) s!"{v0} {v2} {← n.get}"
+  Probe.bump
+  let v3 ← Probe.probe ask2 "page 7 title"
+  check "T1b page: after a new step (a page action, the next expect) the earlier answer is stale: asked again"
+    (v3 == "(pending)" && (← n.get) == 2) s!"{v3} {← n.get}"
   Probe.noteWebLine "nav\t7\thttp://x/"
   check "T1b log: true once a web line contains the text"
     ((← Probe.probe ask2 "log nav\t7") == "true" && (← Probe.probe ask2 "log never-seen") == "false") ""

@@ -40,6 +40,12 @@ initialize lastState : IO.Ref (Option State) ← IO.mkRef none
 initialize lastScreen : IO.Ref (Option Screen) ← IO.mkRef none
 /-- Page answers by query tag: (answer, ms the query was last sent; 0: never). -/
 initialize pageAnswers : IO.Ref (Array (String × String × Nat)) ← IO.mkRef #[]
+/-- The current `expect` / `web` step (`bump`), part of every query's tag: an answer counts only for the
+step that asked (a page may have changed since an earlier step's answer). -/
+initialize epoch : IO.Ref Nat ← IO.mkRef 0
+
+/-- A new `expect` step or a page action begins. -/
+def bump : IO Unit := epoch.modify (· + 1)
 /-- The web event lines seen (`webViewPoll`), for `log`; the last 400. -/
 initialize webLines : IO.Ref (Array String) ← IO.mkRef #[]
 
@@ -163,7 +169,7 @@ def findChrome? (scr : Screen) (t : String) : Option (Nat × Nat) :=
 page again (`ask id tag js`) when the last question is older than 150 ms. -/
 def pageValue (id : Nat) (words : List String) (ask : Nat → String → String → IO Unit) : IO String := do
   let some js := WebTest.query words | return s!"(unknown page query '{" ".intercalate words}')"
-  let tag := s!"q{id}:{" ".intercalate words}"
+  let tag := s!"q{id}.{← epoch.get}:{" ".intercalate words}"
   let now ← IO.monoMsNow
   let a ← pageAnswers.get
   let (ans, sent) := match a.find? (·.1 == tag) with

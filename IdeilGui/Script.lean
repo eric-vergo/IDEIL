@@ -255,6 +255,8 @@ structure Driver where
   web : (id : Nat) → (tag js : String) → IO Unit := fun _ _ _ => pure ()
   /-- WP5-T1b: a failed `expect` exits the process (code 3) instead of throwing (the real app). -/
   exitOnFail : Bool := false
+  /-- WP5-T1b: a new `expect` step or a page action begins (page answers asked before are stale). -/
+  stepBegins : IO Unit := pure ()
 
 /-- Wrap `b`: run `steps`; also, as before QA-0, `shotEnv = some (png, ms)` takes one shot after
 `ms`, and `quitMs > 0` presses the close button after `quitMs`. A close the script or the timer
@@ -273,6 +275,7 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {}) (shotEnv : Option
   let ptr ← IO.mkRef (none : Option (Nat × Nat))
   let lastGeo ← IO.mkRef ""
   let expectSince ← IO.mkRef (none : Option Nat)  -- WP5-T1b
+  let expectStarted ← IO.mkRef (none : Option Nat)
   let takeShot (p : String) : IO Unit := do
     if d.shotBeforeEnd then d.shot p else pending.set (some p)
   return { b with
@@ -305,8 +308,11 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {}) (shotEnv : Option
         -- WP5-T1b: the state of the last frame, i.e. after the events of the steps before
         | .expect ms key op pat =>
           if injected then break
+          if (← expectSince.get).isNone && (← expectStarted.get) != some i then
+            expectStarted.set (some i); d.stepBegins
           let v ← d.probe key
-          if holds op v pat then
+          -- a page query not answered yet satisfies nothing (not even `!~`)
+          if v != "(pending)" && holds op v pat then
             IO.eprintln s!"expect ok: {key} {op} {pat}"
             expectSince.set none; pc.set (i + 1)
           else
@@ -326,6 +332,7 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {}) (shotEnv : Option
           pc.set (i + 1)
         | .web id js label =>
           IO.eprintln s!"web step: {label}"
+          d.stepBegins
           d.web id s!"a{i + 1}" js; pc.set (i + 1)
       return evs ++ real
     endFrame := do

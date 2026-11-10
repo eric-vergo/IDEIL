@@ -405,6 +405,6 @@ def driver : IO Script.Driver := do
            geometry := some (s!"{dir}ideil-gui-geometry-{← IO.Process.getPID}.txt", geometryLine),
            -- WP5-T1b: `expect` / `probe` / `web` steps
            probe := Probe.probe fun i tag js => rlWvQuery i.toUInt32 tag js,
-           web := fun i tag js => rlWvQuery i.toUInt32 tag js, exitOnFail := true }
+           web := fun i tag js => rlWvQuery i.toUInt32 tag js, exitOnFail := true, stepBegins := Probe.bump }
 
 end IdeilGui.Raylib

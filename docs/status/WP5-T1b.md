@@ -89,7 +89,21 @@ GUI ones in rounds of four, one per flow).
 
 ## Suite times and flakes
 
-(to fill)
+| Suite | Before | After |
+|---|---|---|
+| `scripts/qa.sh` (full) | 503–508 s (V3 / T1 part 1) | 517 s, 485 s (pty 222 tests) |
+| pty suite alone | 216 tests | 222 tests: 513, 518, 510, 515 s (four runs, all OK, skipped = 4) |
+| `tests/engine/run.sh` | 292 passed | 298 passed, 243–255 s |
+| `scripts/gui-smoke.sh` | 1458 s (V3's, inside mac-smoke); the 8 new flows alone took 1207 s before the fix below | 334 s **with** the 8 flows (gui-drive's watchdog fix: every scripted run waited out its own timeout, 60–150 s, through the caller's `$(…)` pipe) |
+| `scripts/gui-regress.sh` | — | 131 s with the goldens |
+
+Flakes: the pty suite four times (once before the V4 merge, three times after): no failure. The GUI flows: every
+intermittent failure found was in the tests, fixed: (1) a page query's cached answer from an earlier step satisfied
+a later `expect` before the page had navigated (the freshness flow's marker check; fixed by tagging each query with
+its step, `Probe.epoch`); (2) presses without a release left a drag pending, so the next press was lost (every
+named press now has its release; a release whose target went with the press is dropped); (3) a marker check that
+raced the reload it was meant to see (now the trace's `keep-reload` count after the build). T5-02 is deterministic,
+not a flake (four runs).
 
 ## Acceptance (merged tree)
 
