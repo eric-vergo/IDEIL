@@ -18,11 +18,31 @@ Opus agent, 2026-11-09/10, worktree `/Users/eric/Github/IDEIL-wt-t1` (branch `wt
 
 ## Counts
 
-(filled at the end of the part; see the table below)
+Matrix (`bash scripts/feature-coverage.sh`): 566 rows, 502 covered, 35 none, 29 pending.
 
-## Acceptance
+| Section | Rows | Covered | None | Pending |
+|---|---|---|---|---|
+| Commands | 131 | 131 | 0 | 0 |
+| Menu items | 120 | 120 | 0 | 0 |
+| Key bindings | 93 | 93 | 0 | 0 |
+| Mouse targets | 117 | 107 | 9 (7 of them n.a. with a reason) | 1 |
+| Settings and environment | 77 | 51 | 26 (tuning knobs, harness hooks) | 0 |
+| Pending (B7/B8/B9/V1–V3) | 28 | 0 | 0 | 28 |
 
-(filled at the end of the part)
+Tests before → after: `ideil-gui-test` 1802 → 1836 checks (+34, `T1Coverage` parts 1–4);
+`ideil-test` 1073 and `ideil-engine-test` 303 unchanged; pty scenarios 106 → 111 (+5
+`T1_*`; the pty suite runs 214 tests); gui scripts 34 unchanged.
+
+## Acceptance (worktree, after the last commit)
+
+| Suite | Result |
+|---|---|
+| `lake build --wfail` (+ test exes, `ideil-features`) | ok |
+| `scripts/qa.sh` (full) | QA PASS (508 s): unit 1073, gui stub 1836, engine-unit 303, feature-coverage ok, pty 214 tests OK |
+| `scripts/home-leak-check.sh` (ideil-test, ideil-gui-test, ideil-engine-test) | nothing written under HOME |
+| `scripts/gui-smoke.sh` | PASS |
+| `scripts/gui-regress.sh` | PASS |
+| `tests/engine/run.sh` | 292 passed, 0 failed |
 
 ## Open / for part 2
 
