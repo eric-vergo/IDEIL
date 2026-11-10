@@ -113,5 +113,13 @@ printf 'theorem a1 : True := by\n  sorry\n-- sorry in a comment\ndef a2 : Nat :=
 printf '/- sorry in a block -/\ntheorem b1 : 1 = 1 := sorry\n' >"$w18/src/B.lean"
 r18="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w18/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off" bash scripts/gui-drive.sh tests/gui/sorry_tracker_mouse.txt "$w18/src/A.lean" "$w18/src/B.lean")" && ! echo "$r18" | grep -q "^shot missing" && res="$res"$'\n'"$r18" || { echo "$r18"; echo "gui-smoke: FAIL (tests/gui/sorry_tracker_mouse.txt)"; exit 1; }
 rm -rf "$w18"
+# WP5-O1: the OUTLINE under the external engine (tests/fixtures/oldtc, pinned to 4.34.1, copied to a path with a space
+# and an apostrophe; the default engine falls back to external): the syntactic outline while the server is busy, then the
+# server's documentSymbol answer (shots outline_external_syntactic.png / outline_external_engine.png)
+if elan toolchain list 2>/dev/null | grep -q 'v4.34.1'; then
+  wO1="$(mktemp -d /tmp/ideil-o1-outline.XXXXXX)"; pO1="$wO1/ideil o1's proj"; cp -R tests/fixtures/oldtc "$pO1"; rm -rf "$pO1/.lake" "$pO1/Oldtc/Slow.lean"
+  rO1="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$pO1/Oldtc" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/outline_external_mouse.txt tests/fixtures/oldtc/Oldtc/Slow.lean)" && ! echo "$rO1" | grep -q "^shot missing" && res="$res"$'\n'"$rO1" || { echo "$rO1"; echo "gui-smoke: FAIL (tests/gui/outline_external_mouse.txt)"; exit 1; }  # WP5-O1
+  rm -rf "$wO1"
+else echo "gui-smoke: outline_external_mouse SKIP (leanprover/lean4:v4.34.1 not installed)"; fi
 echo "gui-smoke: PASS (exit 0; window shots $(echo "$res" | sed -n 's/^shot: //p' | tr '\n' ' '))"
 exit 0

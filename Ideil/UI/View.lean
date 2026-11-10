@@ -729,10 +729,13 @@ where
     let body := rc.h - 1
     let ss := s.cur.symbols
     if ss.isEmpty then
-      -- F-2 (QA6-218): read-only tabs and the external engine never answer with symbols
-      let none := s.readOnly || s.engineLabel.startsWith "external" || s.engineLabel.startsWith "engine: off"
-      let msg := if none then "   (symbols unavailable)"
-        else if !s.cur.lang.hasEngine then "   (no symbols)"  -- round 4 C1: computed, none found
+      -- F-2 (QA6-218), WP5-O1: without an engine request (read-only tab, `engine: off`) the
+      -- outline is the computed one (syntactic for Lean): "unavailable" only before it ran; the
+      -- external engine answers like the others
+      let noEngine := s.readOnly || s.engineLabel.startsWith "engine: off"
+      let computed := s.cur.symbolsGot.isSome || s.cur.symbolsSynAt.isSome
+      let msg := if noEngine && !computed then "   (symbols unavailable)"
+        else if !s.cur.lang.hasEngine || noEngine then "   (no symbols)"  -- round 4 C1: computed, none found
         else "   (no symbols yet)"
       if body > 0 then scr := scr.putStr (rc.y + 1) rc.x msg { th.dim with bg := th.sidebarBg } inner
       return scr

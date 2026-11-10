@@ -1,0 +1,35 @@
+# WP5-O1: the OUTLINE of a file from a project on another toolchain (tests/fixtures/oldtc, pinned
+# to 4.34.1: the default engine falls back to the external one). The syntactic outline shows at
+# once, while the server is still busy (`#eval IO.sleep 6000`), listing `even`/`odd` inside
+# `mutual`; once idle the server's `textDocument/documentSymbol` answer replaces it (Lean's server
+# lists no declarations inside `mutual`), so `ƒ even` goes and `ƒ after` stays. Never
+# `(symbols unavailable)`. Then Outline.lean: the server's outline, and Ctrl-T lists it.
+unenv IDEIL_ENGINE
+env IDEIL_CHROME=on
+env IDEIL_INFOVIEW_AUTO=off
+timeout 90
+run cp -R "$FIXTURES/oldtc" "$TMP/oldtc" && rm -rf "$TMP/oldtc/.lake"
+open $TMP/oldtc/Oldtc/Slow.lean 120x40
+key C-b
+expect ▾ OUTLINE
+expect_row -1 external ⟳
+expect \{\} Slow
+expect ƒ even
+expect ƒ odd
+expect ƒ after
+expect_not symbols unavailable
+expect_row -1 external ✓
+expect_not ƒ even
+expect ƒ after
+expect_not symbols unavailable
+shot outline_external
+key C-p
+type Outline.lean
+expect Outline\.lean
+key Enter
+expect ƒ pair_fst
+expect § |\{\} Lemmas
+key C-t
+expect helper
+expect instance : Inhabited Pair
+key Esc

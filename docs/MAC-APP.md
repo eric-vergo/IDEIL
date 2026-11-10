@@ -178,7 +178,10 @@ unreadable file).
 - **VS Code chrome (WP3-U8).** The app shows a breadcrumbs row under the tabs (`dir › File.lean ›
   Namespace › decl`; a click on a folder opens quick open with it, on the symbol the outline), `×`
   on every tab (a click closes it; a dirty tab asks first), an OUTLINE section under the file tree
-  (the file's symbols, the current one highlighted; a click jumps, a click on the header folds it),
+  (the file's symbols, the current one highlighted; a click jumps, a click on the header folds it;
+  WP5-O1: for Lean a syntactic outline shows at once, also on read-only tabs, with the engine off
+  and under the external engine, e.g. for a project on another toolchain, and the engine's answer
+  replaces it when it arrives; Ctrl-T lists the same),
   indent guides, status items (`⑂ main  ⊗ 2 ⚠ 0` on the left: a click on `⑂` refreshes git, on
   `⊗` opens Problems, on `Ln …` goes to a line; `Spaces: 2  UTF-8  LF  {} lean4` on the right,
   dropped first when the bar is narrow), `⌖ ‖` in the infoview title (pin; pause the goal

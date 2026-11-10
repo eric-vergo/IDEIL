@@ -148,8 +148,10 @@ def run (check : Check) : IO Unit := do
   let ext := { roBase with engineLabel := "external ✓" }
   let scrText (s : State) : String := "\n".intercalate ((List.range 40).map (render s 140 40).rowText)
   let has (s : State) (t : String) : Bool := ((scrText s).splitOn t).length > 1
-  check "OUTLINE on read-only / external tabs: symbols unavailable (QA6-218)"
-    (has ro "(symbols unavailable)" && has ext "(symbols unavailable)" && has roBase "(no symbols yet)") s!"{has ro "(symbols unavailable)"} {has ext "(symbols unavailable)"} {has roBase "(no symbols yet)"} {has roBase "OUTLINE"}"
+  -- WP5-O1: the external engine answers symbols (`(no symbols yet)` until then); a read-only tab
+  -- says "unavailable" only before its syntactic outline ran (`O1Outline` checks it after)
+  check "OUTLINE: read-only tab before the scan unavailable, external tab waits for symbols (QA6-218, WP5-O1)"
+    (has ro "(symbols unavailable)" && has ext "(no symbols yet)" && !has ext "(symbols unavailable)" && has roBase "(no symbols yet)") s!"{has ro "(symbols unavailable)"} {has ext "(no symbols yet)"} {has roBase "(no symbols yet)"} {has roBase "OUTLINE"}"
   check "no [ Restart File ] on a read-only tab (QA6-218)"
     (!has ro "[ Restart File ]" && has roBase "[ Restart File ]") ""
   -- QA6-220: the selected infoview row has one background (spans keep their fg)

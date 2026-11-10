@@ -13,7 +13,8 @@ on the pipe:
 * `textDocument/didOpen` / full-text `textDocument/didChange`,
 * `textDocument/publishDiagnostics` and `$/lean/fileProgress` are folded into refs,
 * `textDocument/waitForDiagnostics` implements `waitIdle`,
-* `$/lean/plainGoal` (falling back to `$/lean/plainTermGoal`) implements `goalsAt`.
+* `$/lean/plainGoal` (falling back to `$/lean/plainTermGoal`) implements `goalsAt`,
+* `textDocument/documentSymbol` implements `symbols` (WP5-O1).
 
 A dead child is reported through `status.lastError`; `restart` respawns it.
 -/
@@ -249,6 +250,68 @@ def goalsAt (st : State) (pos : Pos) : IO (Option Goals) := do
     return some { goals := #[g.goal], isTermGoal := true }
   return none
 
+-- WP5-O1 begin
+/-- The engine's symbol kind for an LSP one, as `Embedded.flattenSymbols` maps it: Lean reports
+namespaces and sections as `namespace` (an anonymous section is named `<section>`), every
+declaration as `method`. -/
+def symbolKindOf (name : String) (k : Lsp.SymbolKind) : SymbolKind :=
+  match k with
+  | .namespace => if name == "<section>" then .section else .namespace
+  | _ => .declaration
+
+/-- A hierarchical `DocumentSymbol[]`, preorder with the nesting depth. -/
+partial def hierarchicalSymbols (text : FileMap) (depth : Nat) (arr : Array Json)
+    (acc : Array Symbol) : Array Symbol :=
+  arr.foldl (init := acc) fun acc x =>
+    match x.getObjValAs? String "name", x.getObjValAs? Lsp.SymbolKind "kind",
+        x.getObjValAs? Lsp.Range "range" with
+    | .ok name, .ok k, .ok r =>
+      let sel := (x.getObjValAs? Lsp.Range "selectionRange").toOption.getD r
+      let acc := acc.push { name, kind := symbolKindOf name k, range := Range.ofLsp text r,
+                            selection := Range.ofLsp text sel, depth }
+      let children := (x.getObjValAs? (Array Json) "children").toOption.getD #[]
+      hierarchicalSymbols text (depth + 1) children acc
+    | _, _, _ => acc
+
+/-- A flat `SymbolInformation[]`: sorted by position, the depth is the number of earlier symbols
+whose range contains the symbol's (the selection is the whole range: there is none). -/
+def flatSymbols (text : FileMap) (arr : Array Json) : Array Symbol := Id.run do
+  let xs := arr.filterMap fun x =>
+    match x.getObjValAs? String "name", x.getObjValAs? Lsp.SymbolKind "kind",
+        (x.getObjVal? "location").bind (·.getObjValAs? Lsp.Range "range") with
+    | .ok name, .ok k, .ok r => some (name, symbolKindOf name k, Range.ofLsp text r)
+    | _, _, _ => none
+  let xs := xs.qsort fun (_, _, a) (_, _, b) =>
+    compare a.start b.start == .lt || (a.start == b.start && compare a.stop b.stop == .gt)
+  let mut stack : Array Range := #[]
+  let mut out : Array Symbol := #[]
+  for (name, kind, r) in xs do
+    while stack.size > 0 && !(compare stack.back!.start r.start != .gt &&
+        compare r.stop stack.back!.stop != .gt) do
+      stack := stack.pop
+    out := out.push { name, kind, range := r, selection := r, depth := stack.size }
+    stack := stack.push r
+  return out
+
+/-- The outline from a `textDocument/documentSymbol` answer: `DocumentSymbol[]` (what Lean's
+server sends) or `SymbolInformation[]` (entries with a `location`); anything else is empty. -/
+def symbolsOfJson (text : FileMap) (j : Json) : Array Symbol :=
+  match j.getArr? with
+  | .error _ => #[]
+  | .ok arr =>
+    if arr.any fun x => (x.getObjVal? "location").isOk then flatSymbols text arr
+    else hierarchicalSymbols text 0 arr #[]
+
+/-- `textDocument/documentSymbol`. Lean's server answers once the whole file is elaborated (its
+handler waits for every command), so the bridge asks only while the server is idle. -/
+def symbols (st : State) : IO (Array Symbol) := do
+  let some d ← st.doc.get | return #[]
+  let (id, p) ← request st "textDocument/documentSymbol"
+    ({ textDocument := { uri := d.uri } } : DocumentSymbolParams)
+  let some (.ok j) ← await st id p st.goalTimeoutMs | return #[]
+  return symbolsOfJson d.text j
+-- WP5-O1 end
+
 def waitIdle (st : State) (timeoutMs : Nat) : IO Bool := do
   let some d ← st.doc.get | return true
   let (id, p) ← request st "textDocument/waitForDiagnostics"
@@ -332,6 +395,7 @@ def create (cwd : Option System.FilePath := none) (serverArgs : Array String := 
                lastError := ← st.lastError.get, label := s!"lean --server{pid}" }
     diagnostics := st.diags.get
     goalsAt := goalsAt st
+    symbols := symbols st  -- WP5-O1
     waitIdle := waitIdle st
     restart := do
       st.lastError.set none

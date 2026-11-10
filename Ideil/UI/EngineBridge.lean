@@ -1028,8 +1028,9 @@ def uiLocation (docPath : System.FilePath) (l : Engine.Location) : IO UILocation
   let ro := readOnlyTarget root l.path && readOnlyTarget (← realOr root) (← realOr l.path)
   return { path := l.path, selection, module?, readOnly := ro }
 
-/-- The answer when the engine cannot run the request (external engine): only the outline
-needs one (its box says "Loading symbols…" until then). -/
+/-- The answer when the engine cannot run the request (external engine). WP5-O1: the external
+engine answers the outline (`textDocument/documentSymbol`), so `.symbols` no longer comes here;
+its branch stays for a caller that refuses it. -/
 def unavailableAnswer (r : NavRequest) : EngineUpdate :=
   { message := if r.auto then none else some "Not available with the external engine",
     symbols := if r.kind == .symbols then some (r.id, #[]) else none
@@ -1073,7 +1074,10 @@ private def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch
         | .references => do
           pure { references := some (r.id, (← eng.referencesAt ep).map uiRange) }
         | .symbols => do
-          let ss ← eng.symbols
+          -- WP5-O1: while the engine elaborates its outline is partial (embedded: the finished
+          -- prefix) or not there (external: the server waits for the whole file); answer
+          -- "none yet" (asked again in `RunChrome.retryMs`) and keep the syntactic outline
+          let ss ← if (← eng.status).busy then pure #[] else eng.symbols
           pure { symbols := some (r.id, ss.map fun x =>
             { name := x.name, kind := symbolKindName x.kind, selection := uiRange x.selection,
               depth := x.depth, range := uiRange x.range }) }  -- WP3-U8: range
@@ -1435,7 +1439,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if r.id != loc.navSeen then
       if r.path != loc.path || switching then
         if r.path != loc.path then loc := { loc with navSeen := r.id }
-      else if loc.kind == .external then
+      else if loc.kind == .external && r.kind != .symbols then  -- WP5-O1: symbols run below
         loc := { loc with navSeen := r.id }
         let u := unavailableAnswer r
         out := { out with message := u.message.orElse fun _ => out.message, symbols := u.symbols,

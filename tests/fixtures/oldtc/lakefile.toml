@@ -1,0 +1,8 @@
+name = "oldtc"
+defaultTargets = ["Oldtc"]
+
+# WP5-O1 fixture: pinned to a toolchain other than IDEIL's (4.34.1 vs 4.35.0), so the editor opens
+# its files with the external engine (`guardEngine`); no dependencies, nothing to build first.
+[[lean_lib]]
+name = "Oldtc"
+roots = ["Oldtc.Outline"]

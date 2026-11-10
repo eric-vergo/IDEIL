@@ -98,22 +98,24 @@ def autoTrigger (s : State) (ch : Char) : State :=
 
 /-! ## Outline -/
 
+def symbolItems (ss : Array UISymbol) : Array PickItem :=
+  ss.map fun x =>
+    { label := String.ofList (List.replicate (2 * x.depth) ' ') ++ x.name,
+      detail := if x.kind == "declaration" then "" else x.kind, action := .jump x.selection.1 }
+
 /-- The open quick pick shows symbols that were not asked for yet: ask. -/
 def kickSymbols (s : State) : State :=
   match s.overlay with
   | some (.quickPick q) =>
     if q.effMode == .symbols && q.symbols.isEmpty && !q.symbolsLoading then
-      { s.navRequest .symbols with overlay := some (.quickPick { q with symbolsLoading := true }) }
+      -- WP5-O1: the tab's outline (the syntactic one until the engine answered) shows at once
+      { s.navRequest .symbols with
+          overlay := some (.quickPick { q with symbolsLoading := true, symbols := symbolItems s.cur.symbols }.refresh) }
     else s
   | _ => s
 
 /-- Ctrl-T: quick open in `@` mode, symbols requested. -/
 def openOutline (s : State) : State := (s.openQuickPick .files true "@").kickSymbols
-
-def symbolItems (ss : Array UISymbol) : Array PickItem :=
-  ss.map fun x =>
-    { label := String.ofList (List.replicate (2 * x.depth) ' ') ++ x.name,
-      detail := if x.kind == "declaration" then "" else x.kind, action := .jump x.selection.1 }
 
 /-! ## Rename -/
 
@@ -280,12 +282,13 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
   | .symbols id ss =>
     -- WP3-U8: cache for the outline section and the breadcrumbs
     let s := if latest id || s.cur.symbolsAsk.any (·.1 == id) then
-        s.modifyDoc fun d => if ss.isEmpty then d else { d with symbols := ss, symbolsGot := some d.editGen } else s  -- none yet (elaborating): asked again
+        s.modifyDoc fun d => if ss.isEmpty then d else { d with symbols := ss, symbolsGot := some d.editGen, symbolsSyn := false } else s  -- none yet (elaborating): asked again; WP5-O1: replaces the syntactic outline
     if !latest id then (s, #[]) else
     match s.overlay with
     | some (.quickPick q) =>
       if q.effMode != .symbols then (s, #[]) else
-      let items := symbolItems ss
+      -- WP5-O1: an empty answer keeps the syntactic outline the box opened with
+      let items := if ss.isEmpty && !q.symbols.isEmpty then q.symbols else symbolItems ss
       -- F-2 (QA6-222): the same list again keeps the selection (the breadcrumb's preselection)
       let same := q.symbols.map (·.label) == items.map (·.label)
       let q' := { q with symbols := items, symbolsLoading := false }.refresh
