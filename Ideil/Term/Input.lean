@@ -70,6 +70,9 @@ structure Mouse where
   /-- Round 5 V5 (GUI): a wheel event's size in hundredths of a wheel step as the OS delivered it
   (a trackpad's precise deltas, momentum included); 0: unknown (one step). -/
   amount : Nat := 0
+  /-- Round 5 F-3 (QA8-305, GUI): where the pointer is inside its cell, in hundredths of the cell's
+  width (0 from the terminal and scripted cells): a text press rounds to the nearest glyph boundary. -/
+  frac : Nat := 0
 deriving Repr, BEq, Inhabited
 
 inductive Event where

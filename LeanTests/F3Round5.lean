@@ -116,7 +116,33 @@ def sidebarBesidePanel (check : Check) : IO Unit := do
     check s!"QA8-311 panel {n} rows: the Outline section still shown; the panel card right of the side bar card"
       ((PxSide.rows s l).any (·.label == "Outline") && p.panel.x ≥ p.sidebar.x + p.sidebar.w && p.sidebar.y + p.sidebar.h ≥ p.panel.y + p.panel.h) ""
 
+/-- QA8-305: a press on the right half of a glyph puts the caret after it (nearest boundary), for
+wide glyphs and combining marks too. -/
+def caretRounding (check : Check) : IO Unit := do
+  let n := Ideil.Term.listColNearest
+  check "QA8-305 listColNearest: halves of a narrow glyph"
+    (n "def".toList 125 == 1 && n "def".toList 175 == 2 && n "def".toList 0 == 0 && n "def".toList 350 == 3 && n "def".toList 520 == 5) ""
+  check "QA8-305 listColNearest: a wide glyph (two cells) rounds at its middle"
+    (n "中x".toList 60 == 0 && n "中x".toList 99 == 0 && n "中x".toList 110 == 1 && n "中x".toList 160 == 1 && n "中x".toList 260 == 2) ""
+  check "QA8-305 listColNearest: a combining mark stays with its base"
+    (n "e\u0301x".toList 75 == 2 && n "e\u0301x".toList 25 == 0) ""
+  -- end to end: a press at 75 % of the `e` of `def a := 1` (the editor's tile, its point) → after it
+  let s := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
+  let l := layout s
+  let p := l.px.get!
+  let some t := PxLayout.tileOf? (PxFrame.tiles s) (l.text.x + 1) l.text.y | check "QA8-305 tile" false ""; return
+  let cw := p.geom.cellW
+  let at_ (pct : Nat) : Nat × Nat := ((t.x * 100 + (l.text.x + 1 - t.src.x) * cw + pct * cw / 100 + 50) / 100, p.textTop + 4)
+  let press (xy : Nat × Nat) : State :=
+    let m := IdeilGui.remapMouse s { kind := .press, button := .left, col := 0, row := 0, pt := some xy }
+    (update (update s (.mouse m)).1 (.mouse { m with kind := .release })).1
+  let s75 := press (at_ 80)
+  let s25 := press (at_ 20)
+  check "QA8-305 a press at 80 % of `e` → caret after it (Col 3); at 20 % → before it (Col 2)"
+    (s75.buf.cursor.col == 2 && s25.buf.cursor.col == 1) s!"{s75.buf.cursor.col} {s25.buf.cursor.col}"
+
 def run (check : Check) : IO Unit := do
+  caretRounding check
   packageDirs check
   tapTargets check
   sidebarBesidePanel check

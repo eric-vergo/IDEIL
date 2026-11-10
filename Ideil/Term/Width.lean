@@ -53,6 +53,26 @@ def listColAtWidth (cs : List Char) (x : Nat) : Nat := Id.run do
     i := i + 1
   return i + (x - acc)
 
+/-- Round 5 F-3 (QA8-305): the caret index nearest to cell position `x100` (hundredths of a cell):
+the glyph under it (wide glyphs: both cells), or the one after it when the position is on the
+glyph's right half, past its zero-width marks (combining marks stay with their base). -/
+def listColNearest (cs : List Char) (x100 : Nat) : Nat := Id.run do
+  let mut acc := 0
+  let mut i := 0
+  let mut after := false
+  for c in cs do
+    let w := charWidth c
+    if after then
+      if w == 0 then i := i + 1 else return i
+    else if (acc + w) * 100 > x100 then
+      if 2 * (x100 - acc * 100) < w * 100 then return i
+      after := true; i := i + 1
+    else
+      acc := acc + w
+      i := i + 1
+  if after then return i
+  return i + (x100 / 100 - min (x100 / 100) acc)
+
 /-- Cells of the whole string. -/
 def _root_.String.displayWidth (s : String) : Nat := listWidth s.toList
 

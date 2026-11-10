@@ -148,6 +148,18 @@ def pxSync (b : Backend) (sh : Shell) : IO Shell := do
   let um ← if sh.st.pxGeom.map (·.dpi) == some dpi && !sh.st.uiMetrics.faces.isEmpty then pure sh.st.uiMetrics else uiMetricsOf b
   return { sh with st := { sh.st with pxGeom := some g, uiMetrics := um }, needFrame := true }
 
+/-- Round 5 F-3 (QA8-305): where point `x` lies inside text cell (`c`, `r`), in hundredths of the
+cell's width (1..99; 0 outside the editor text, where the cell rules stay). -/
+def cellFrac (st : State) (x c r : Nat) : Nat := Id.run do
+  let l := layout st
+  let some p := l.px | return 0
+  if !(l.text.contains c r || l.text2.contains c r) then return 0
+  let some t := PxLayout.tileOf? (PxFrame.tiles st) c r | return 0
+  let cw := max p.geom.cellW 1
+  let x0 := t.x * 100 + (c - min c t.src.x) * cw
+  if x * 100 < x0 then return 0
+  return max 1 (min 99 ((x * 100 - x0) * 100 / cw))
+
 /-- Round 5 V3: a mouse event in window points as the grid cell it stands for in the composed
 layout (`PxFrame.toCell`; a press in a gap between the cards lands outside the grid). Events without
 a point (scripted cells, the terminal) are kept. -/
@@ -155,7 +167,7 @@ def remapMouse (st : State) (m : Ideil.Term.Mouse) : Ideil.Term.Mouse :=
   match m.pt, st.pxGeom with
   | some (x, y), some _ =>
     match PxFrame.toCell st x y (m.kind == .press || m.kind == .wheelUp || m.kind == .wheelDown) with
-    | some (c, r) => { m with col := c, row := r }
+    | some (c, r) => { m with col := c, row := r, frac := cellFrac st x c r }
     | none => { m with col := st.cols, row := st.rows }
   | _, _ => m
 

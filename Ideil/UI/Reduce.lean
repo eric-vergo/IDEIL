@@ -463,12 +463,14 @@ def dropStaleAbbrev (s : State) : State :=
 /-! ## Mouse -/
 
 /-- Put the cursor on the buffer cell under screen cell (col, row) of the text area. -/
-def placeCursor (s : State) (col row : Nat) : State :=
+def placeCursor (s : State) (col row : Nat) (frac : Nat := 0) : State :=
   let t := (layout s).text
   let line := min (s.scrollLine + (row - t.y)) (s.buf.lineCount - 1)
-  -- screen cells to a codepoint index: a click on either half of a wide glyph lands on it (WP2-D)
-  let c := s.scrollCol +
-    Ideil.Term.listColAtWidth ((s.buf.getLine line).toList.drop s.scrollCol) (col - t.x)
+  -- screen cells to a codepoint index: a click on either half of a wide glyph lands on it (WP2-D);
+  -- F-3 (QA8-305): with the point inside the cell (GUI), the nearest glyph boundary
+  let cs := (s.buf.getLine line).toList.drop s.scrollCol
+  let c := s.scrollCol + (if frac == 0 then Ideil.Term.listColAtWidth cs (col - t.x)
+    else Ideil.Term.listColNearest cs ((col - t.x) * 100 + min frac 99))
   { s.setBuf (s.buf.setCursor ⟨line, c⟩) with focus := .editor }
 
 /-- A left press in the text: 1 click places the cursor and starts a selection drag (Shift
@@ -477,9 +479,9 @@ def pressText (s : State) (m : Mouse) (col : Nat) : State :=
   let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
   if m.mods.shift then
     let a := s.anchor.getD s.buf.cur
-    (s.placeCursor col m.row).setAnchor (some a)
+    (s.placeCursor col m.row m.frac).setAnchor (some a)
   else
-  let s := (s.placeCursor col m.row).setAnchor none
+  let s := (s.placeCursor col m.row m.frac).setAnchor none
   let p := s.buf.cur
   match m.clicks with
   | 1 => { s with drag := some .select }
@@ -563,7 +565,7 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
     | some .select =>
       let a := s.anchor.getD s.buf.cur
       -- M1: the cell is kept; past the text's edge the tick keeps scrolling (`dragAutoScroll`)
-      ({ ((s.placeCursor (max m.col l.text.x) m.row).setAnchor (some a)).ensureVisible with
+      ({ ((s.placeCursor (max m.col l.text.x) m.row (if m.col < l.text.x then 0 else m.frac)).setAnchor (some a)).ensureVisible with
          dragAt? := some (m.col, m.row) }, #[])
     | _ => (s, #[])  -- round 4 C4: `splitBorder` / `tab` are `RunSplit.splitMouse`'s
   -- M1: the horizontal wheel (GUI x-offset; SGR 66/67) and Shift-wheel scroll the editor sideways
