@@ -109,7 +109,8 @@ def cmdItem (isGui : Bool) (c : Command) (title : String := c.title) : MenuItem 
 /-- The text area: Cut / Copy (with a selection; Cut only when writable), Paste (writable), the
 identifier commands (an identifier under the click, outside comments and strings), Toggle Line
 Comment (writable), Select All. -/
-def forText (hasSel identUnder isGui writable : Bool) (quickFix : Bool := false) (markdown : Bool := false) : Array MenuItem := Id.run do
+def forText (hasSel identUnder isGui writable : Bool) (quickFix : Bool := false) (markdown : Bool := false)
+    (reveal : Bool := false) : Array MenuItem := Id.run do
   let c := cmdItem isGui
   let mut out : Array MenuItem := #[]
   if hasSel && writable then out := out.push (c .cut)
@@ -123,6 +124,8 @@ def forText (hasSel identUnder isGui writable : Bool) (quickFix : Bool := false)
   if writable then out := out.push (c .toggleComment)
   -- round 4 C2: a Markdown tab's preview
   if markdown then out := out ++ #[cmdItem isGui .mdPreview "Open Preview", cmdItem isGui .mdPreviewSide "Open Preview to the Side"]
+  -- round 5 B8: a Lean file in a workspace with a blueprint
+  if reveal then out := out.push (cmdItem isGui .blueprintReveal "Reveal in Blueprint")
   return out.push (c .selectAll)
 
 /-- Round 4 M2: the tree's New File… / New Folder… / Rename… / Delete… rows for `p` (`dir`: the

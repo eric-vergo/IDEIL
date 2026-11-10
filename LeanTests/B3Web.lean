@@ -57,8 +57,8 @@ def run (check : Check) : IO Unit := do
   r.webRef.set #["jump\thttp://x/#a"]
   let some sh ← step b {} sh | check "B3 step 4" false ""; return
   check "B3 webRef jump: the message (B2's jump finds no node for the URL)" (sh.st.message.startsWith "Jump to Lean: http://x/#a") sh.st.message
-  check "B3 webEventOf: split at the first tab" (webEventOf "done\ta\tb" == .app (.webEvent "done" "a\tb") &&
-    webEventOf "closed" == .app (.webEvent "closed" "")) ""
+  check "B3 webEventOf: split at the first tab" (webEventOf "done\ta\tb" == .app (.webEvent "done" 0 "a\tb") &&
+    webEventOf "closed" == .app (.webEvent "closed" 0 "")) ""
   -- 3. Close Web View: `web close`, the stub queues `closed`
   r.events.set #[.app (.command .closeWebView)]
   let some sh ← step b {} sh | check "B3 step 5" false ""; return
@@ -87,8 +87,8 @@ def run (check : Check) : IO Unit := do
   -- 5. the terminal: no Platform.web → unsupported → message + the browser
   let tsh ← runCmds {} {} { st := gui } #[.io (.webOpen "https://example.org/" "Web View")]
   let tev ← tsh.jobs.mapM fun t => IO.wait t
-  check "B3 terminal: webOpen answers unsupported" (tev.any fun | .ok (.app (.webEvent "unsupported" u)) => u == "https://example.org/" | _ => false) ""
-  let (t1, tc) := update gui (.app (.webEvent "unsupported" "https://example.org/"))
+  check "B3 terminal: webOpen answers unsupported" (tev.any fun | .ok (.app (.webEvent "unsupported" 0 u)) => u == "https://example.org/" | _ => false) ""
+  let (t1, tc) := update gui (.app (.webEvent "unsupported" 0 "https://example.org/"))
   check "B3 terminal: the browser fallback message + openUrl" (t1.message == "Web view is GUI only; opening in the browser" &&
     tc.contains (.openUrl "https://example.org/")) t1.message
   -- 6. URL normalisation, the prompt's row by mouse, menu and script

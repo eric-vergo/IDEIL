@@ -1,0 +1,228 @@
+import Ideil.UI.RunWebTab
+import Ideil.UI.RunBlueprintDoc
+import Ideil.UI.Chrome
+
+/-!
+# Web tab jumps, the blueprint in a web tab, Reveal in Blueprint (round 5 B8)
+
+* **Jumps** (`webJump`): a `lean:decl/<Name>` link (percent-decoded) asks
+  `AppJob.findDecl` and goes there; `lean:source/<path>:<line>:<col>` asks `AppJob.findSource`
+  (the path is module-relative: under the root, a package directory beside it or
+  `.lake/packages/*`); a round-4 style `lean:Name` is a `decl`; any other URL (the toolbar's
+  `Lean` on a page) goes to B2's anchor lookup (`jumpFromUrl`, the manifest) when the reader has
+  read the site. With two editor groups and the web tab focused, the file opens in the other group.
+  The links come from the verso-blueprint fork (`docs/decisions/WP5-S3-anchors.md`); every page
+  gets `<html data-lean-links>` from the native side so they are shown.
+* **Blueprint: Open** (`openSite`): the built site in a web tab, served by the in-process server
+  (`AppJob.serveSite`, `Project.Serve`; one per process, reused). No site yet: build first; the
+  open waits in `State.site.pending?` and `siteKick` (an update hook) sends the serve request once
+  the build ended and the site exists. The terminal shows it in the standalone viewer
+  (`AppJob.viewerOpen`, `ideil-gui --viewer`), else the browser.
+* **Reveal in Blueprint** (`reveal`): the declaration at the cursor (the innermost outline
+  declaration with its namespaces, else the identifier there) → `AppJob.findNode` (the
+  `data-lean-decls` anchors, else the manifest) → the node's page and anchor in the blueprint tab
+  (reused, it loads the node).
+* The viewer's events (terminal): `viewer-jump` jumps, each event asks for the next line.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core Ideil.Term
+
+namespace RunWebJump
+
+/-- A jump URL. -/
+inductive Jump where
+  | decl (name : String)
+  | source (path : String) (line col : Nat)
+deriving Repr, BEq, Inhabited
+
+/-- Percent-decoding (UTF-8); the text unchanged when malformed. -/
+def pctDecode (s : String) : String := Id.run do
+  let hex (c : Char) : Option Nat :=
+    if '0' ≤ c && c ≤ '9' then some (c.toNat - 48) else if 'a' ≤ c && c ≤ 'f' then some (c.toNat - 87)
+    else if 'A' ≤ c && c ≤ 'F' then some (c.toNat - 55) else none
+  let cs := s.toList.toArray
+  let mut out : ByteArray := .empty
+  let mut i := 0
+  while i < cs.size do
+    match (if cs[i]! == '%' then (cs[i+1]?.bind hex).bind fun a => (cs[i+2]?.bind hex).map (a * 16 + ·) else none) with
+    | some b => out := out.push b.toUInt8; i := i + 3
+    | none => out := out ++ (String.singleton cs[i]!).toUTF8; i := i + 1
+  return (String.fromUTF8? out).getD s
+
+/-- `lean:decl/<Name>`, `lean:source/<path>:<line>:<col>`, `lean:<Name>` (round 4); `none` for
+any other URL. -/
+def parse? (url : String) : Option Jump :=
+  if !url.toLower.startsWith "lean:" then none else
+  let rest := (url.drop 5).toString
+  let rest := if rest.startsWith "//" then (rest.drop 2).toString else rest
+  if rest.startsWith "decl/" then
+    let n := pctDecode (rest.drop 5).toString
+    if n.isEmpty then none else some (.decl n)
+  else if rest.startsWith "source/" then
+    let parts := (pctDecode (rest.drop 7).toString).splitOn ":"
+    match parts.reverse with
+    | c :: l :: p => match l.toNat?, (c.splitOn "-").headD c |>.toNat? with
+      | some l, some c => some (.source (":".intercalate p.reverse) l c)
+      | _, _ => none
+    | _ => none
+  else
+    let n := pctDecode rest |>.trimAscii |>.toString
+    if n.isEmpty then none else some (.decl n)
+
+/-- The node URL on site `base` (`http://127.0.0.1:p/`): `page#anchor`, `index.html` dropped. -/
+def nodeUrl (base page anchor : String) : String :=
+  let page := if page == "index.html" then "" else if page.endsWith "/index.html" then (page.dropEnd 10).toString else page
+  let base := if base.endsWith "/" then base else base ++ "/"
+  base ++ page ++ (if anchor.isEmpty then "" else "#" ++ anchor)
+
+end RunWebJump
+
+namespace State
+
+/-- With two groups and a web tab focused, the other group gets the focus (a jump opens there). -/
+def toOtherGroupForJump (s : State) : State × Array Cmd :=
+  if s.isSplit && s.cur.kind.isWeb then s.focusGroup (1 - s.activeGroup) else (s, #[])
+
+/-- A jump from web tab `id` (or the viewer) to `url` (see the module doc). -/
+def webJump (s : State) (url : String) : State × Array Cmd :=
+  match RunWebJump.parse? url with
+  | some (.decl n) =>
+    let (s, c) := s.toOtherGroupForJump
+    ({ s with message := s!"Looking for {n} in the project…" }, c.push (.io (.findDecl s.bpRoot n)))
+  | some (.source p l _) =>
+    let (s, c) := s.toOtherGroupForJump
+    ({ s with message := s!"Opening {p}:{l}…" }, c.push (.io (.findSource s.bpRoot p l)))
+  | none =>
+    match s.jumpFromUrl url with
+    | some r => r
+    | none => ({ s with message := "No Lean declaration for this page: click a node's Lean link (lean:decl/…) instead" }, #[])
+
+/-- Open the site at `base` (`page#anchor` when revealing): a web tab (reused when one shows
+this site), the terminal's viewer, or the browser. -/
+def openSiteAt (s : State) (base : String) (o : SiteOpen) : State × Array Cmd :=
+  let url := match o.reveal? with
+    | some (p, a) => RunWebJump.nodeUrl base p a
+    | none => base
+  if o.browser then ({ s with message := s!"Opening {url} in the browser" }, #[.openUrl url]) else
+  if s.isGui then s.openWebTab url "Blueprint" (reuse := (·.url.startsWith base))
+  else ({ s with message := s!"Opening the blueprint viewer: {url}" }, #[.io (.viewerOpen url)])
+
+/-- Serve the built site (or build it first) and open it then. -/
+def askSite (s : State) (o : SiteOpen) : State × Array Cmd :=
+  let b := s.blueprint
+  if b.building then
+    ({ s with site := { s.site with pending? := some o }, message := "Opening the blueprint when the build finishes" }, #[])
+  else if b.outExists then
+    ({ s with site := { s.site with pending? := some { o with serveAsked := true } }, message := "Serving the blueprint…" },
+     #[.io (.serveSite b.outDir)])
+  else
+    let (s, cs) := RunBlueprint.startBuild s
+    ({ s with site := { s.site with pending? := some o } }, cs)
+
+/-- Blueprint: Open (and Open in Web View / in Browser, Reveal): the site served, else served
+first, else built first. -/
+def openSite (s : State) (o : SiteOpen := {}) : State × Array Cmd :=
+  let b := s.blueprint
+  if !b.detected && b.outDir.isEmpty then ({ s with message := "No Verso blueprint in this workspace" }, #[]) else
+  match s.site.url? with
+  | some base => if s.site.dir == b.outDir && b.outExists then s.openSiteAt base o else s.askSite o
+  | none => s.askSite o
+
+/-- `AppMsg.siteServed`. -/
+def siteServedMsg (s : State) (dir : System.FilePath) (url? : Option String) (err : String) : State × Array Cmd :=
+  match url? with
+  | some u =>
+    let s := { s with site := { s.site with dir := dir.toString, url? := some u } }
+    match s.site.pending? with
+    | some o => { s with site := { s.site with pending? := none } }.openSiteAt u o
+    | none => ({ s with message := s!"Blueprint served at {u}" }, #[])
+  | none => ({ s with site := { s.site with pending? := none }, message := s!"Could not serve the blueprint: {err}" }, #[])
+
+/-- Update hook: a blueprint open waiting for a build asks for the server once the build ended. -/
+def siteKick (s : State) : State × Array Cmd :=
+  match s.site.pending? with
+  | none => (s, #[])
+  | some o =>
+    let b := s.blueprint
+    if o.serveAsked || b.building then (s, #[]) else
+    if b.outExists then
+      ({ s with site := { s.site with pending? := some { o with serveAsked := true } } }, #[.io (.serveSite b.outDir)])
+    else if let some c := b.lastExit? then
+      ({ s with site := { s.site with pending? := none },
+                message := s!"Blueprint build failed (exit {c}); see the Build panel" }, #[])
+    else (s, #[])
+
+/-- The full name of the declaration at the cursor (the outline's innermost declaration with its
+namespaces), else the identifier there. -/
+def declAtCursor (s : State) : String :=
+  let enc := Chrome.enclosingSymbols s.cur.symbols s.buf.cur
+  let decl? := enc.reverse.find? fun x => x.kind != "namespace" && x.kind != "section"
+  match decl? with
+  | some d =>
+    let ns := (enc.filter (·.kind == "namespace")).map (·.name)
+    let ns := ns.filter fun n => !d.name.startsWith (n ++ ".")
+    ".".intercalate (ns.toList ++ [d.name])
+  | none => RunDocs.wordAt s s.buf.cur
+
+/-- Blueprint: Reveal in Blueprint. -/
+def reveal (s : State) : State × Array Cmd :=
+  let name := s.declAtCursor
+  if name.isEmpty then ({ s with message := "No declaration at the cursor" }, #[]) else
+  if !s.blueprint.outExists then ({ s with message := "No built blueprint yet (Blueprint: Build)" }, #[]) else
+  ({ s with message := s!"Looking for {name} in the blueprint…" }, #[.io (.findNode s.bpRoot s.blueprint.outDir name)])
+
+/-- `AppMsg.revealFound`. -/
+def revealFoundMsg (s : State) (name : String) (loc? : Option (String × String)) : State × Array Cmd :=
+  match loc? with
+  | some l => s.openSite { reveal? := some l }
+  | none => ({ s with message := s!"{name} is not in the blueprint (no node names it)" }, #[])
+
+/-- A click on a web tab's toolbar (the page itself is the native view's). -/
+def webMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
+  if !s.cur.kind.isWeb || s.overlay.isSome || s.mode != .normal then none else
+  match s.curWeb? with
+  | none => none
+  | some w =>
+  let l := layout s
+  if !(RunWebTab.area l).contains m.col m.row then none else
+  match m.kind with
+  | .press =>
+    if m.button != .left then none else
+    let s := { s with focus := .editor }
+    match RunWebTab.buttonAt l m.col m.row with
+    | some .lean => some (s.webJump w.url)
+    | some a => some (s.webAction w a)
+    | none => some (s, #[])
+  | .drag | .release => some (s, #[])
+  | _ => none
+
+/-- `AppMsg.webEvent kind id arg` for web tabs (`id > 0`) and the terminal's viewer. -/
+def webTabEvent (s : State) (kind : String) (id : Nat) (arg : String) : State × Array Cmd :=
+  if kind.startsWith "viewer" then
+    let next : Array Cmd := #[.io .viewerNext]
+    match kind with
+    | "viewerOpened" => ({ s with message := s!"Blueprint viewer open: {arg}" }, next)
+    | "viewerEnded" => (s, #[])
+    | "viewer-jump" => let (s, c) := s.webJump arg; (s, c ++ next)
+    | "viewer-closed" => ({ s with message := "Blueprint viewer closed" }, next)
+    | _ => (s, next)
+  else if kind == "jump" then s.webJump arg
+  else s.webTabMsg kind id arg
+
+end State
+
+namespace RunWebJump
+
+def handle : Command → State → Option (State × Array Cmd)
+  | .blueprintReveal, s => some s.reveal
+  | .blueprintOpen, s => some (s.openSite {})
+  | .blueprintOpenWeb, s => some (s.openSite {})
+  | .blueprintOpenBrowser, s => some (s.openSite { browser := true })
+  | .blueprintOpenReader, s => some (RunBlueprint.openBlueprint s)
+  | _, _ => none
+
+end RunWebJump
+
+end Ideil.UI

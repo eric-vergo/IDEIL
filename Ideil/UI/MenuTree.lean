@@ -75,6 +75,7 @@ def menus : Array (String × Array MenuDef) := #[
     c "Join Editors" .joinEditors, c "Focus First Editor Group" .focusGroup1, c "Focus Second Editor Group" .focusGroup2,
     c "Focus Other Editor Group" .focusOtherGroup, c "Move Tab to Other Group" .moveTabToOther, c "Open to the Side" .openToSide, sep,
     c "Open URL in Web View…" .openUrlInWebView, c "Close Web View" .closeWebView,  -- round 4 B3
+    c "Move Web Page to New Window" .webDetach, c "Dock Web Page" .webDock,  -- round 5 B8
     tuiSep, tui "Redraw Screen" .redraw]),
   -- M3: Find All References; Git: Diff with HEAD moved to Git
   ("Go", #[c "Go to Definition" .gotoDefinition,
@@ -94,7 +95,8 @@ def menus : Array (String × Array MenuDef) := #[
     c "Diff with HEAD" .gitDiffHead]),
   -- round 4 B1 (B-common): the Blueprint menu; B5 appended Work Queue, Sorry Tracker (B6's Scratchpad: Lean)
   ("Blueprint", #[c "Build" .blueprintBuild, c "Build and Serve" .blueprintServe, c "Stop Server" .blueprintStop, sep,
-    c "Open" .blueprintOpen, c "Open in Web View" .blueprintOpenWeb, c "Open in Browser" .blueprintOpenBrowser, sep,
+    c "Open" .blueprintOpen, c "Open in Web View" .blueprintOpenWeb, c "Open in Browser" .blueprintOpenBrowser,
+    c "Reveal in Blueprint" .blueprintReveal, sep,  -- round 5 B8
     c "Work Queue" .blueprintWorkQueue, c "Sorry Tracker" .sorryTracker]),
   -- M3: the Terminal menu
   ("Terminal", #[c "New Shell" .newTerminal, c "Kill Shell" .killTerminal, c "Toggle Terminal" .toggleTerminal])]

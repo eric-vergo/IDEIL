@@ -1,0 +1,28 @@
+import Ideil.Rt.Pty
+
+/-!
+# `Ideil.Rt.Net`: loopback TCP listen / accept (round 5 B8)
+
+`c/ideil_net.c` wraps `socket`/`bind`/`listen`/`getsockname` (127.0.0.1 only) and `accept`; a
+connection is an `Rt.IO.Fd` read and written with `c/ideil_sys.c`, readiness is `Rt.poll`. The
+HTTP server on top is `Ideil.Project.Serve`.
+-/
+
+namespace Ideil.Rt.Net
+
+open Ideil.Rt.IO
+
+@[extern "ideil_net_listen"] opaque netListen (port : UInt32) : IO UInt64
+@[extern "ideil_net_accept"] opaque netAccept (fd : UInt64) : IO UInt64
+
+/-- A socket listening on `127.0.0.1:port` (`0`: a free port) and the port it got. -/
+def listen (port : Nat := 0) : IO (Fd × Nat) := do
+  let v ← netListen port.toUInt32
+  return (⟨v &&& 0xFFFFFFFF⟩, (v >>> 32).toNat)
+
+/-- A pending connection, `none` when there is none. -/
+def accept (l : Fd) : IO (Option Fd) := do
+  let c ← netAccept l.fd
+  return if c == UInt64.ofNat (2 ^ 64 - 1) then none else some ⟨c⟩
+
+end Ideil.Rt.Net

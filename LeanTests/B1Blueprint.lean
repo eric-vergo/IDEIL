@@ -226,7 +226,7 @@ def run (check : Check) : IO Unit := do
   -- terminal: Open in Web View falls back to the browser (B3's unsupported path)
   let tsh ← runCmds {} {} { st := m1 } #[.io (.webOpen "http://127.0.0.1:8123/" "Blueprint")]
   let tev ← tsh.jobs.mapM fun t => IO.wait t
-  check "B1 terminal: webOpen answers unsupported (browser fallback)" (tev.any fun | .ok (.app (.webEvent "unsupported" u)) => u == "http://127.0.0.1:8123/" | _ => false) ""
+  check "B1 terminal: webOpen answers unsupported (browser fallback)" (tev.any fun | .ok (.app (.webEvent "unsupported" 0 u)) => u == "http://127.0.0.1:8123/" | _ => false) ""
   -- 10. the mouse-only script and its pinned cells
   let script ← IO.FS.readFile "tests/gui/blueprint_build_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]

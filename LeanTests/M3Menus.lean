@@ -83,7 +83,8 @@ def exempt : Array (Command × String) := #[
   (.contextMenu, "mouse"),
   (.acceptPathPick, "hidden"), (.treeOpAccept, "hidden"),
   (.scratchRun, "button"), (.scratchClear, "button"), (.scratchHistory, "button"), (.workQueueRefresh, "button"),
-  (.resetTheme, "button")]
+  (.resetTheme, "button"),
+  (.blueprintOpenReader, "palette only: B2's reader until B7 removes it")]  -- round 5 B8
 
 def part1 (check : Check) : IO Unit := do
   -- 1. the bar and the tree

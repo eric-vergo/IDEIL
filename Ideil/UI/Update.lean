@@ -372,7 +372,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     match RunCore.commandBarMouse Command.run s m <|> RunChrome.mouse Command.run s m <|> s.boundaryMouse m with  -- WP3-U9, U8
     | some r => r
     | none =>
-    match s.themeEditorMouse m <|> s.imageMouse m <|> s.mdMouse m <|> s.bpMouse m with  -- WP3-U10b; round 4 C3: image tab; C2: preview; B2: blueprint reader
+    match s.themeEditorMouse m <|> s.imageMouse m <|> s.mdMouse m <|> s.bpMouse m <|> s.webMouse m with  -- B8: web tab toolbar  -- WP3-U10b; round 4 C3: image tab; C2: preview; B2: blueprint reader
     | some r => r
     | none =>
     match s.welcomeMouse Command.run m with  -- WP4-W1
@@ -404,7 +404,10 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.sessionLoaded r ss n) => s.sessionLoadedMsg r ss n  -- round 4 W2
   | .app (.sessionIgnored why) => ({ s with message := s!"session file ignored: {why}" }, #[])  -- F-1 (QA7-106)
   | .app (.sessionSaved ok f) => s.sessionSavedMsg ok f  -- round 4 W2
-  | .app (.webEvent k u) => s.webMsgB2 k u  -- round 4 B3: the web window; B2: `jump` → the Lean declaration
+  | .app (.webEvent k i u) =>  -- round 5 B8: web tabs (id > 0) and the terminal's viewer
+    if i > 0 || k.startsWith "viewer" then s.webTabEvent k i u else s.webMsgB2 k u  -- round 4 B3: the web window; B2: `jump` → the Lean declaration
+  | .app (.siteServed d u e) => s.siteServedMsg d u e  -- round 5 B8: the in-process site server
+  | .app (.revealFound n l) => s.revealFoundMsg n l  -- round 5 B8: Reveal in Blueprint  -- round 4 B3: the web window; B2: `jump` → the Lean declaration
   | .app (.blueprintRead r) => s.blueprintReadMsgB5 r  -- round 4 B2: the reader tab; B5: or the work queue's read
   | .app (.sorriesScanned root hits) => s.sorriesMsg root hits  -- round 4 B5: the sorry scan's answer
   | .app (.declFound n l) => s.declFoundMsg n l  -- round 4 B2: a `Lean:` link's declaration
@@ -446,6 +449,8 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let s' := s'.refreshPreviews  -- round 4 C2: Markdown previews follow their source (300 ms) and the width
   let s' := s'.blueprintKick  -- round 4 B2: the reader re-lays out when the text area's width changed
   let (s', cmds) := let (s'', c) := s'.termSync; (s'', cmds ++ c)  -- WP3-T3: pty follows the panel
+  let s' := s'.pruneWebTabs  -- round 5 B8: closed web tabs leave `webTabs` (the GUI closes their views)
+  let (s', cmds) := let (s'', c) := s'.siteKick; (s'', cmds ++ c)  -- round 5 B8: a blueprint open after its build
   let (s', cmds) := let (s'', c) := s'.configKick (cmds.any (· matches .quit)); (s'', c ++ cmds)  -- WP3-U9
   let (s', cmds) := let (s'', c) := s'.sessionKick (cmds.any (· matches .quit)); (s'', c ++ cmds)  -- round 4 W2
   if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)

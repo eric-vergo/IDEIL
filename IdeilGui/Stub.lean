@@ -44,6 +44,9 @@ structure Rec where
   /-- Round 4 B3: the web window's event lines `webPoll` returns (`kind\turl`); `webOpen` logs
   `web open <url>`, `webLoad` `web load <url>`, `webClose` `web close` (and queues `closed`). -/
   webRef : IO.Ref (Array String)
+  /-- Round 5 B8: the web tabs' event lines `webViewPoll` returns (`kind\tid\targ`); the
+  `webView*` calls log `webview show <id> <url> <x> <y> <w> <h>`, `webview hide <id>`, … -/
+  wvRef : IO.Ref (Array String)
 
 def colorStr : Color → String
   | .default => "default"
@@ -79,7 +82,7 @@ def new (cols rows : Nat) : IO Rec := do
            mouseRef := ← IO.mkRef #[], clipRef := ← IO.mkRef none, fontRef := ← IO.mkRef 16,
            dpiRef := ← IO.mkRef 100, pixRef := ← IO.mkRef (cols * 10, rows * 20),
            pointerRef := ← IO.mkRef none, menuRef := ← IO.mkRef #[], pickRef := ← IO.mkRef none,
-           openRef := ← IO.mkRef #[], webRef := ← IO.mkRef #[] }
+           openRef := ← IO.mkRef #[], webRef := ← IO.mkRef #[], wvRef := ← IO.mkRef #[] }
 
 /-- The stub's font metrics (× 100 pixels) at `px` points and `dpi`%: 0.6 em wide, 1.25 em high. -/
 def metricsAt (px dpi : Nat) : Nat × Nat := (px * 60 * dpi / 100, px * 125 * dpi / 100)
@@ -138,6 +141,16 @@ def backend (r : Rec) : Backend where
     r.log.modify (·.push "web close")
     r.webRef.modify (·.push "closed\t")
   webPoll := r.webRef.modifyGet fun l => (l, #[])
+  -- round 5 B8: web tabs (`wvRef` feeds `webViewPoll`)
+  webViewShow i url x y w h := r.log.modify (·.push s!"webview show {i} {url} {x} {y} {w} {h}")
+  webViewHide i := r.log.modify (·.push s!"webview hide {i}")
+  webViewClose i := r.log.modify (·.push s!"webview close {i}")
+  webViewLoad i url := r.log.modify (·.push s!"webview load {i} {url}")
+  webViewGo i v := r.log.modify (·.push s!"webview go {i} {v}")
+  webViewDetach i t _ := r.log.modify (·.push s!"webview detach {i} {t}")
+  webViewDock i := r.log.modify (·.push s!"webview dock {i}")
+  webViewSnapshot i p := do r.log.modify (·.push s!"webview snapshot {i} {p}"); return false
+  webViewPoll := r.wvRef.modifyGet fun l => (l, #[])
 
 /-- Return the log and clear it. -/
 def take (r : Rec) : IO (Array String) := r.log.modifyGet fun l => (l, #[])

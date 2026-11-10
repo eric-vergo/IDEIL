@@ -1,4 +1,4 @@
-import Ideil.UI.RunCore
+import Ideil.UI.RunWebTab
 import Ideil.UI.Completion
 import Ideil.UI.DocsUrl
 
@@ -79,7 +79,10 @@ def docsAnswer (s : State) (loc? : Option UILocation) (name : String) : State ×
   | some loc =>
     match RunDocs.urlFor s loc name with
     | some url =>
-      if s.isGui then ({ s with message := s!"Documentation: {name}" }, #[.io (.webOpen url RunDocs.title)])
+      if s.isGui then  -- round 5 B8: a web tab (the documentation tab reused)
+        let base := RunDocs.baseOf s
+        let (s, c) := s.openWebTab url RunDocs.title (reuse := (·.url.startsWith base))
+        ({ s with message := s!"Documentation: {name}" }, c)
       else ({ s with message := s!"Opening {url}" }, #[.openUrl url])
     | none => ({ s with message := RunDocs.noDocsMsg name }, #[])
 

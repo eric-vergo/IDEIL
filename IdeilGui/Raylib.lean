@@ -75,11 +75,30 @@ render resolution) as a PNG when `endFrame` presents it; `true`: save the canvas
 @[extern "ideil_gui_web_close"] opaque rlWebClose : IO Unit
 @[extern "ideil_gui_web_poll"] opaque rlWebPoll : IO (Array String)
 @[extern "ideil_gui_web_frame"] opaque rlWebFrame : IO (Array UInt32)
+/-- Round 5 B8 (`c/ideil_gui_webview.m`, `_webview2.m`): web tabs. -/
+@[extern "ideil_gui_webview_show"] opaque rlWvShow (id : UInt32) (url : @& String) (x y w h : UInt32) : IO Unit
+@[extern "ideil_gui_webview_hide"] opaque rlWvHide (id : UInt32) : IO Unit
+@[extern "ideil_gui_webview_close"] opaque rlWvClose (id : UInt32) : IO Unit
+@[extern "ideil_gui_webview_load"] opaque rlWvLoad (id : UInt32) (url : @& String) : IO Unit
+@[extern "ideil_gui_webview_go"] opaque rlWvGo (id : UInt32) (verb : @& String) : IO Unit
+@[extern "ideil_gui_webview_detach"] opaque rlWvDetach (id : UInt32) (title url : @& String) : IO Unit
+@[extern "ideil_gui_webview_dock"] opaque rlWvDock (id : UInt32) : IO Unit
+@[extern "ideil_gui_webview_snapshot"] opaque rlWvSnapshot (id : UInt32) (path : @& String) : IO Bool
+@[extern "ideil_gui_webview_poll"] opaque rlWvPoll : IO (Array String)
+@[extern "ideil_gui_webview_pump"] opaque rlWvPump (ms : UInt32) : IO Unit
+/-- Round 5 B8 (`c/ideil_gui_win.c`): draw PNG `over` into PNG `base` at a pixel rect. -/
+@[extern "ideil_gui_shot_overlay"] opaque rlShotOverlay (base over : @& String) (x y w h : UInt32) : IO Bool
 @[extern "ideil_gui_deco"]
 opaque rlDeco (kind a b c d e color flags : UInt32) : IO Unit
 -- c/ideil_gui_image.c (round 4 C3): the image list, replayed by `ideil_gui_end` after the decorations
 @[extern "ideil_gui_image_clear"] opaque rlImageClear : IO Unit
 @[extern "ideil_gui_image"] opaque rlImage (path : @& String) (x y w h scale : UInt32) : IO Unit
+
+/-- Round 5 B8: the web tab views shown in the main window (id, rect in window points), for the
+scripted shots' composite. -/
+initialize webShown : IO.Ref (Array (Nat × Nat × Nat × Nat × Nat)) ← IO.mkRef #[]
+/-- Round 5 B8: a full-window shot requested this frame (composited after `endFrame`). -/
+initialize shotPending : IO.Ref (Option String) ← IO.mkRef none
 
 /-- Cell size in canvas pixels (from the font metrics), for turning mouse pixels into cells. -/
 initialize cellSize : IO.Ref (Nat × Nat) ← IO.mkRef (10, 20)
@@ -153,7 +172,17 @@ def backend (font : String := "") : Backend where
     let wide := match t.toList with | [ch] => Ideil.Term.charWidth ch == 2 | _ => false
     rlRun c.toUInt32 r.toUInt32 t fg bg (fl ||| if wide then 8 else 0)
   drawCursor c r := rlCursor c.toUInt32 r.toUInt32
-  endFrame := rlEnd
+  endFrame := do
+    rlEnd
+    -- round 5 B8: a window shot gets each shown web page's snapshot at its rect (the GL
+    -- framebuffer has no native views)
+    if let some p ← shotPending.modifyGet (·, none) then
+      let k := (← rlDpiScale).toNat
+      for (i, x, y, w, h) in ← webShown.get do
+        let tmp := s!"{p}.web{i}.png"
+        if ← rlWvSnapshot i.toUInt32 tmp then
+          discard <| rlShotOverlay p tmp (x * k / 100).toUInt32 (y * k / 100).toUInt32 (w * k / 100).toUInt32 (h * k / 100).toUInt32
+          try IO.FS.removeFile tmp catch _ => pure ()
   frameWanted := rlDynPending
   idle ms := rlIdle ms.toUInt32
   setAppearance := rlSetAppearance
@@ -213,6 +242,22 @@ def backend (font : String := "") : Backend where
     match (← rlWebFrame).toList.map (·.toNat) with
     | [x, y, w, h] => return if w == 0 then none else some (x, y, w, h)
     | _ => return none
+  -- round 5 B8: web tabs
+  webViewShow i url x y w h := do
+    webTrace s!"show\t{i}\t{url}\t{x} {y} {w} {h}"
+    webShown.modify fun a => (a.filter (·.1 != i)).push (i, x, y, w, h)
+    rlWvShow i.toUInt32 url x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32
+  webViewHide i := do webTrace s!"hide\t{i}"; webShown.modify (·.filter (·.1 != i)); rlWvHide i.toUInt32
+  webViewClose i := do webTrace s!"close\t{i}"; webShown.modify (·.filter (·.1 != i)); rlWvClose i.toUInt32
+  webViewLoad i url := do webTrace s!"load\t{i}\t{url}"; rlWvLoad i.toUInt32 url
+  webViewGo i v := do webTrace s!"go\t{i}\t{v}"; rlWvGo i.toUInt32 v
+  webViewDetach i t url := do webTrace s!"detach\t{i}"; webShown.modify (·.filter (·.1 != i)); rlWvDetach i.toUInt32 t url
+  webViewDock i := do webTrace s!"dock\t{i}"; rlWvDock i.toUInt32
+  webViewSnapshot i p := rlWvSnapshot i.toUInt32 p
+  webViewPoll := do
+    let ls ← rlWvPoll
+    for l in ls do webTrace l
+    return ls
 
 /-- QA-0: the window geometry for `scripts/mac-drive.sh cell`:
 `cellW cellH cols rows dpi renderW renderH` (cell and render size in pixels, `dpi` in percent;
@@ -237,7 +282,10 @@ def driver : IO Script.Driver := do
   let shotDir := (← IO.getEnv "IDEIL_GUI_SHOT_DIR").getD ""
   let place (p : String) : String :=
     if shotDir.isEmpty || p.startsWith "/" then p else (System.FilePath.mk shotDir / p).toString
-  return { shot := fun p => rlShot (place p) canvas, shotBeforeEnd := !canvas, resize := resizeCells,
+  let shot (p : String) : IO Unit := do
+    rlShot p canvas
+    unless canvas do shotPending.set (some p)  -- round 5 B8: web pages composited after endFrame
+  return { shot := fun p => shot (place p), shotBeforeEnd := !canvas, resize := resizeCells,
            geometry := some (s!"{dir}ideil-gui-geometry-{← IO.Process.getPID}.txt", geometryLine) }
 
 end IdeilGui.Raylib

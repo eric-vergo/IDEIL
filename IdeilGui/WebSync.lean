@@ -1,0 +1,54 @@
+import IdeilGui.Backend
+import Ideil.UI.RunWebTab
+
+/-!
+# Web tabs → native views (round 5 B8)
+
+The reducer keeps the web tabs as data (`State.webTabs`, `Screen.webs`); after each presented
+frame `sync` tells the backend what changed since the last call (`Shell.webSync`):
+
+1. a tab no longer live: `webViewClose`;
+2. a tab newly `detached`: `webViewDetach` (the same view moves into its window); docked again:
+   `webViewDock`; a new `loadSeq`: `webViewLoad`;
+3. each shown page (`Screen.webs`, cells → window points with the font metrics and the DPI
+   scale): `webViewShow` when it is new or its rect moved (the first one creates the view);
+   a page shown before and not now (tab switch, an overlay, the group closed): `webViewHide`.
+
+Every call is one stub log line, so the order above is what the tests pin.
+-/
+
+namespace IdeilGui
+
+open Ideil.Term Ideil.UI
+
+/-- Cell rect → window points (cell size in canvas pixels from `fontMetrics`, `dpi` percent). -/
+def webPoints (cw ch dpi : Nat) (d : WebDraw) : Nat × Nat × Nat × Nat × Nat :=
+  let k := max dpi 1
+  (d.id, d.x * cw * 100 / k, d.y * ch * 100 / k, d.w * cw * 100 / k, d.h * ch * 100 / k)
+
+/-- Bring the native views in line with `st` and the frame `scr` (see the module doc). -/
+def webSync (b : Backend) (st : State) (scr : Screen) (prev : WebSync) : IO WebSync := do
+  if st.webTabs.isEmpty && prev.live.isEmpty && scr.webs.isEmpty && prev.shown.isEmpty then return prev
+  let live := st.webTabs.map fun w => (w.id, w.detached, w.loadSeq)
+  for (id, _, _) in prev.live do
+    unless live.any (·.1 == id) do b.webViewClose id
+  for w in st.webTabs do
+    match prev.live.find? (·.1 == w.id) with
+    | some (_, det, seq) =>
+      if w.detached && !det then b.webViewDetach w.id (RunWebTab.labelOf w) w.url
+      if !w.detached && det then b.webViewDock w.id
+      if w.loadSeq != seq then b.webViewLoad w.id w.url
+    | none => if w.detached then b.webViewDetach w.id (RunWebTab.labelOf w) w.url
+  let (cw, ch) := cellOf (← b.fontMetrics)
+  let dpi ← b.dpiScale
+  let shown := scr.webs.map (webPoints cw ch dpi)
+  for (d, p) in scr.webs.zip shown do
+    unless prev.shown.contains p do
+      let (_, x, y, w, h) := p
+      b.webViewShow d.id d.url x y w h
+  for p in prev.shown do
+    let id := p.1
+    if !shown.any (·.1 == id) && live.any (fun (i, det, _) => i == id && !det) then b.webViewHide id
+  return { live, shown }
+
+end IdeilGui

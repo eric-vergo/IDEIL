@@ -1,4 +1,4 @@
-import Ideil.UI.RunCore
+import Ideil.UI.RunWebTab
 
 /-!
 # The web window (round 4 B3)
@@ -62,7 +62,7 @@ def openPrompt (s : State) : State × Array Cmd :=
   | some typed =>
     let s := { s with pickAccepted? := none }
     match normalize typed with
-    | some url => ({ s with message := s!"Opening {url}" }, #[.io (.webOpen url "Web View")])
+    | some url => s.openWebTab url "Web View"  -- round 5 B8: a web tab (was the round-4 window)
     | none => ({ s with message := "No URL to open" }, #[])
   | none =>
     let q0 := if s.web.testUrl.isEmpty then "https://" else s.web.testUrl

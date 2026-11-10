@@ -33,6 +33,26 @@ structure DiffData where
   truncated : Bool := false
 deriving BEq, Inhabited
 
+/-- Round 5 B8: a web tab (`DocKind.web`; `Ideil/UI/RunWebTab.lean`). `id` names its native view
+(`State.webTabs` holds the live copy: the doc's is refreshed on every change); `url` is the page
+shown (followed on `done`), `title` the page's, `detached` while it lives in its own window. A load
+the reducer asks for bumps `loadSeq` with the new `url` (the shell then calls `webViewLoad`). -/
+structure WebTab where
+  id : Nat
+  url : String
+  title : String := ""
+  detached : Bool := false
+  loadSeq : Nat := 0
+deriving Repr, BEq, Inhabited
+
+/-- Round 5 B8: what the GUI shell last told the native web views (`IdeilGui.WebSync`). -/
+structure WebSync where
+  /-- Live tabs: (id, detached, loadSeq). -/
+  live : Array (Nat × Bool × Nat) := #[]
+  /-- Shown this frame: id and rect in window points. -/
+  shown : Array (Nat × Nat × Nat × Nat × Nat) := #[]
+deriving Repr, BEq, Inhabited
+
 /-- What a tab shows: text (every file), a diff (read-only), or the theme editor (WP3-U10b). -/
 inductive DocKind where
   | text
@@ -46,6 +66,8 @@ inductive DocKind where
   | markdown (src : System.FilePath)
   /-- Round 4 B2: the blueprint reader (read-only; `Ideil.UI.RunBlueprintDoc`). -/
   | blueprint (page : BlueprintPage)
+  /-- Round 5 B8: a web page (read-only; `Ideil.UI.RunWebTab`, the native view in the GUI). -/
+  | web (w : WebTab)
 deriving BEq, Inhabited
 
 namespace DiffData
@@ -91,6 +113,13 @@ def DocKind.image? : DocKind → Option ImageInfo
   | _ => none
 
 def DocKind.isImage (k : DocKind) : Bool := k.image?.isSome
+
+/-- Round 5 B8: the web tab's data. -/
+def DocKind.web? : DocKind → Option WebTab
+  | .web w => some w
+  | _ => none
+
+def DocKind.isWeb (k : DocKind) : Bool := k.web?.isSome
 
 def DocKind.diff? : DocKind → Option DiffData
   | .diff d => some d

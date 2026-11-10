@@ -107,6 +107,13 @@ inductive Command where
   /-- Round 4 M3: show / hide the GUI scrollbars (`ChromePrefs.scrollbars`; View menu). -/
   | toggleScrollbars
   -- M3 end
+  -- B8 begin
+  /-- Round 5 B8: web tabs (`RunWebTab`): move the active web page into its own window / dock the
+  last one back; `blueprintReveal`: the blueprint node of the declaration at the cursor
+  (`RunWebJump`); `blueprintOpenReader`: B2's reader tab (until B7 removes it; `blueprintOpen`
+  now opens the web tab). -/
+  | webDetach | webDock | blueprintReveal | blueprintOpenReader
+  -- B8 end
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -149,7 +156,8 @@ def all : Array Command := #[
   findToggleCase,  -- round 4 M1
   treeNewFile, treeNewFolder, treeRename, treeDelete, treeOpAccept, newTerminal, searchAgain,  -- round 4 M2
   blueprintWorkQueue, workQueueRefresh, sorryTracker,  -- round 4 B5
-  toggleScrollbars]  -- round 4 M3
+  toggleScrollbars,  -- round 4 M3
+  webDetach, webDock, blueprintReveal, blueprintOpenReader]  -- round 5 B8
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -158,6 +166,7 @@ def guiOnly : Command → Bool
   | openUrlInWebView | closeWebView => true  -- round 4 B3
   | blueprintOpenWeb => true  -- round 4 B1
   | toggleScrollbars => true  -- round 4 M3: the terminal draws no scrollbars
+  | webDetach | webDock => true  -- round 5 B8: web tabs are GUI only
   | _ => false
 
 /-- WP4-W1: commands the palette never lists (internal steps of a prompt). -/
@@ -303,6 +312,10 @@ def title : Command → String
   | workQueueRefresh => "Blueprint: Refresh Work Queue"
   | sorryTracker => "Lean: Sorry Tracker"
   | toggleScrollbars => "View: Toggle Scrollbars"  -- round 4 M3
+  | webDetach => "View: Move Web Page to New Window"  -- round 5 B8
+  | webDock => "View: Dock Web Page"
+  | blueprintReveal => "Blueprint: Reveal in Blueprint"
+  | blueprintOpenReader => "Blueprint: Open Reader"
 
 
 /-- Round 4 W3: the command's stable name for `~/.config/ideil/commands`: its constructor name
