@@ -1,6 +1,6 @@
 # WP4-W5: the theme editor by mouse in the terminal (SGR 1006). The wheel scrolls the slot list
-# (three notches: 9 rows, `editor.text` leaves the view), a press on a slot row selects it
-# (token.keyword, Ln 13), a press on its fg swatch opens the picker, [Cancel] closes it, a press
+# (seven notches: 21 rows, `editor.text` leaves the view; round 5 V2: three before the 12 new
+# Editor slots), a press on a slot row selects it (token.keyword, Ln 25), a press on its fg swatch opens the picker, [Cancel] closes it, a press
 # on the sample's `theorem` selects the slot drawn there. Cells pinned at 120x40 (tab bar on
 # row 1, the list from row 2; 1-based).
 env IDEIL_COLORS=24
@@ -14,15 +14,19 @@ expect \[fg…\] \[fg=dflt\] \[bg…\] \[bg=dflt\] \[B\]\[I\]\[U\]\[R\]
 raw \e[<65;10;20M
 raw \e[<65;10;20M
 raw \e[<65;10;20M
+raw \e[<65;10;20M
+raw \e[<65;10;20M
+raw \e[<65;10;20M
+raw \e[<65;10;20M
 expect_not editor\.text
-expect_cell_re 2 editor\.findCurrentBg fg=default
+expect_cell_re 2 editor\.ruler fg=default
 shot theme_mouse_wheel
 click 6 8
-expect Ln 13,
+expect Ln 25,
 click 28 8
 expect token\.keyword · foreground
 expect \[OK\]\s\s\[Cancel\]\s\s\[Default\]
-expect ◂R 86 ▸
+expect ◂R 255▸
 click 36 22
 expect_not foreground
 click 75 3

@@ -163,11 +163,15 @@ structure Backend where
   /-- The pointer in window points, last known. -/
   pointerPt : IO (Option (Nat × Nat)) := pure none
   /-- A `Color` with `alpha` as `0xRRGGBBAA` (`fg`: a text colour, else a fill, for `.default`). -/
-  resolveColor : (c : Color) → (alpha : Nat) → (fg : Bool) → UInt32 := fun c a _ =>
-    match c with
+  resolveColor : (c : Color) → (alpha : Nat) → (fg : Bool) → IO UInt32 := fun c a _ =>
+    pure <| match c with  -- round 5 V2: in `IO` (raylib reads the theme's palette)
     | .rgb r g b => (r.toUInt32 <<< 24) ||| (g.toUInt32 <<< 16) ||| (b.toUInt32 <<< 8) ||| (min a 255).toUInt32
     | _ => (min a 255).toUInt32
   -- round 5 V1 end
+  /-- Round 5 V2: the theme's palette (`IdeilGui.Palette`, `0xRRGGBBAA` words: default text, default
+  background = the clear colour, cursor, decoration line, then the 16 ANSI colours), set before a
+  frame when it changed. -/
+  setPalette : Array UInt32 → IO Unit := fun _ => pure ()
 
 /-- Round 5 V1: the editor font's default em size in points (VS Code on macOS: Menlo 12). -/
 def editorFontPt : Nat := 12

@@ -7,6 +7,11 @@
 #include <stdio.h>
 RenderTexture2D g_canvas;
 int g_cw = 10, g_ch = 20, g_fs = 16, g_w = 0, g_h = 0;
+/* Round 5 V2: the clear colour (the theme's editor background) and the text cursor's colour. */
+Color g_clear, g_cursor;  /* set by Lean (IdeilGui.Palette) before the first frame */
+LEAN_EXPORT lean_obj_res ideil_gui_set_colors(uint32_t clear, uint32_t cursor, lean_obj_arg w) {
+  MAIN(g_clear = GetColor(clear); g_cursor = GetColor(cursor);); return lean_io_result_mk_ok(lean_box(0));
+}
 /* Set the cell size (canvas pixels). With cols > 0 the window is resized to cols x rows cells
  * (converted to window points) plus `band` points (round 5 V1: the pixel status bar under the cells);
  * the canvas is cleared, the caller repaints everything. */
@@ -17,7 +22,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_set_cell(uint32_t cw, uint32_t ch, uint32_t c
       Vector2 s = GetWindowScaleDPI(); float k = s.x > 0 ? s.x : 1.0f;
       SetWindowSize((int)(cols * g_cw / k + 0.5f), (int)(rows * g_ch / k + band + 0.5f));
     }
-    if (g_w) { BeginTextureMode(g_canvas); ClearBackground((Color){30, 30, 30, 255}); EndTextureMode(); });
+    if (g_w) { BeginTextureMode(g_canvas); ClearBackground(g_clear); EndTextureMode(); });
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* The render size in pixels (HiDPI: physical pixels); Lean divides by the cell size (QA-0). */

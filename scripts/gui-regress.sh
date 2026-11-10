@@ -8,6 +8,8 @@
 #   tests/gui/qa7_403_modifiers.txt on wide.lean ᵏ ᵢ ᵀ ᵒᵈ ᵐᵒᵖ (U+1D00-1DBF) drawn (QA7-403; shot for the eye)
 #   tests/gui/infoview_click.txt  on ok.lean    clicks on `▾ Tactic state` collapse it (U11): the
 #                                               goal rows' cells lose their ink
+#   tests/gui/v2_dark2026_mouse.txt on theme_sample.lean  Dark 2026's key roles in the editor, sidebar,
+#                                               status band, palette and panel (round 5 V2)
 # PASS: every script exits 0, every shot is written, and the pixel checks hold.
 # Usage: bash scripts/gui-regress.sh [out-dir]   (default /tmp/ideil-gui-regress)
 set -u
@@ -27,12 +29,13 @@ run() {  # run <script> <fixture>   (RUN_ENV: extra "K=V" settings for the app)
   if echo "$res" | grep -q "^shot missing"; then echo "FAIL $1: a shot is missing"; fail=1; fi
 }
 
-# QA6-A12: the sidebar's edge (Dark+ #474747) is the column with the most such pixels before
-# Ctrl-B; afterwards that column must not carry the line any more
+# QA6-A12: the sidebar's edge (`chrome.borderLine`: round 5 V2 Dark 2026 #2A2B2C, Dark+ #474747
+# before) is the column with the most such pixels before Ctrl-B; afterwards that column must not
+# carry the line any more
 run qa6_a12_ctrl_b.txt nav.lean
 if [ -f "$out/qa6_a12_start.png" ] && [ -f "$out/qa6_a12_nosidebar.png" ]; then
-  read -r ex en <<<"$(python3 tests/gui/png_probe.py maxcol "$out/qa6_a12_start.png" 71 71 71)"
-  after="$(python3 tests/gui/png_probe.py count "$out/qa6_a12_nosidebar.png" "$ex" 71 71 71)"
+  read -r ex en <<<"$(python3 tests/gui/png_probe.py maxcol "$out/qa6_a12_start.png" 42 43 44)"
+  after="$(python3 tests/gui/png_probe.py count "$out/qa6_a12_nosidebar.png" "$ex" 42 43 44)"
   echo "qa6_a12: edge column x=$ex had $en line pixels, after Ctrl-B $after"
   if [ "$en" -lt 200 ] || [ "$after" -gt 40 ]; then echo "FAIL qa6_a12: sidebar line left after Ctrl-B"; fail=1; fi
 fi
@@ -51,6 +54,30 @@ if [ -f "$out/infoview_click_open.png" ] && [ -f "$out/infoview_click_collapsed.
   after="$(python3 tests/gui/png_probe.py ink "$out/infoview_click_collapsed.png" 100 30 61 4 100 13)"
   echo "infoview_click: goal-row ink $before before the click, $after after"
   if [ "$before" -lt 1000 ] || [ "$after" -gt 50 ]; then echo "FAIL infoview_click: the click did not collapse Tactic state"; fail=1; fi
+fi
+
+# Round 5 V2: Dark 2026, the GUI default, at 120x34 with the chrome on (tests/gui/v2_dark2026_mouse.txt
+# on theme_sample.lean): per mille of the pixels near a role's colour in a cell rect (`near`). The
+# editor background #121314 and the sidebar #191A1B fill their empty areas, the status band is
+# #191A1B, line 6's `def` has keyword #FF7B72 ink and no Dark+ #569CD6, the palette's rows are
+# #202122 with the selected row #297AA0, the panel's top edge (panelTitle.activeBorder) #3994BC
+RUN_ENV="IDEIL_CHROME=on" run v2_dark2026_mouse.txt theme_sample.lean
+if [ -f "$out/v2_editor.png" ] && [ -f "$out/v2_palette.png" ]; then
+  v2near() { python3 tests/gui/png_probe.py near "$@"; }
+  v2fail=0
+  v2check() {  # v2check <name> <value> <op> <limit>
+    echo "v2_dark2026: $1 = $2 (want $3 $4)"
+    if ! [ "$2" "-$3" "$4" ]; then v2fail=1; fi
+  }
+  v2check editor-bg "$(v2near "$out/v2_editor.png" 120 34 60 20 118 30 18 19 20 2)" ge 900
+  v2check sidebar-bg "$(v2near "$out/v2_editor.png" 120 34 2 5 25 20 25 26 27 2)" ge 900
+  v2check status-band "$(v2near "$out/v2_editor.png" 120 34 0 33 120 34 25 26 27 2)" ge 700
+  v2check keyword-ink "$(v2near "$out/v2_editor.png" 120 34 34 7 37 8 255 123 114 24)" ge 30
+  v2check darkplus-keyword "$(v2near "$out/v2_editor.png" 120 34 34 7 37 8 86 156 214 24)" le 5
+  v2check palette-bg "$(v2near "$out/v2_palette.png" 120 34 31 3 89 12 32 33 34 2)" ge 800
+  v2check palette-sel "$(v2near "$out/v2_palette.png" 120 34 31 1 89 2 41 122 160 2)" ge 700
+  v2check panel-edge "$(v2near "$out/v2_palette.png" 120 34 30 22 119 23 57 148 188 30)" ge 30
+  if [ $v2fail -ne 0 ]; then echo "FAIL v2_dark2026: a Dark 2026 role has the wrong colour"; fail=1; fi
 fi
 
 # F-2 (QA6-207): the idle GUI sleeps (< 3 % CPU over 10 s on ok.lean)

@@ -64,8 +64,9 @@ def menus : Array (String × Array MenuDef) := #[
     c "Zoom In" .zoomIn, c "Zoom Out" .zoomOut, c "Reset Zoom" .zoomReset, sep,
     c "Error Lens" .toggleErrorLens, c "Unicode Abbreviations" .toggleAbbrev, c "Scrollbars" .toggleScrollbars, sep,
     c "Color Theme…" .colorTheme, c "Color Theme Editor" .openThemeEditor,  -- WP3-U10a/b
-    c "Save Theme" .saveTheme, c "Dark+ Theme" .resetThemeDark, c "Dark Theme (16 Colours)" .themeDark16,
-    c "Light+ Theme" .themeLight, c "Custom Theme (theme.conf)" .themeCustom, sep,
+    c "Save Theme" .saveTheme, c "Dark 2026 Theme" .resetThemeDark,  -- round 5 V2
+    c "Dark Modern Theme" .themeDarkModern, c "Dark+ Theme" .themeDarkPlus, c "Dark Theme (16 Colours)" .themeDark16,
+    c "Light+ Theme" .themeLight, c "Light 2026 Theme" .themeLight2026, c "Custom Theme (theme.conf)" .themeCustom, sep,
     c "Change Language Mode…" .changeLanguage,  -- round 4 C1
     c "Markdown: Open Preview" .mdPreview, c "Open Preview to the Side" .mdPreviewSide,  -- round 4 C2
     c "Image: Fit to Window" .imageFit, c "Image: Actual Size" .imageActual, sep,  -- round 4 C3

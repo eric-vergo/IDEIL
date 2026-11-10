@@ -63,7 +63,7 @@ structure ScriptCells where
   paletteWheel : Nat × Nat := (70, 6)
   paletteWheelCount : Nat := 18
   colorThemeRow : Nat × Nat := (70, 9)
-  lightRow : Nat × Nat := (70, 3)
+  lightRow : Nat × Nat := (70, 5)  -- round 5 V2: Light+ is the 5th preset
   darkResetRow : Nat × Nat := (70, 11)
 
 def run (check : Check) : IO Unit := do
@@ -243,8 +243,8 @@ def run (check : Check) : IO Unit := do
   let (d3, _) := evs d2 wheel
   let gd := geo d3
   let qd := (pick? d3).getD default
-  check "P1 script: Preferences: Dark+ Theme (Reset) under its cell"
-    (labelAt qd gd sc.darkResetRow == "Preferences: Dark+ Theme (Reset)") (labelAt qd gd sc.darkResetRow)
+  check "P1 script: Preferences: Dark 2026 Theme (Reset) under its cell"
+    (labelAt qd gd sc.darkResetRow == "Preferences: Dark 2026 Theme (Reset)") (labelAt qd gd sc.darkResetRow)
   let (d4, _) := evs d3 (click sc.darkResetRow.1 sc.darkResetRow.2)
   check "P1 script: Dark+ back" (d4.themeSpec == d4.darkPreset && d4.overlay.isNone) d4.themeSpec.name
   -- 12. Script.parse: the `menu` step

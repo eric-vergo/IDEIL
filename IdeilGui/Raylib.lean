@@ -3,6 +3,7 @@ import IdeilGui.Keys
 import IdeilGui.Mouse
 import IdeilGui.Script
 import Ideil.Term.Ansi
+import IdeilGui.Palette
 
 /-!
 # raylib backend
@@ -13,7 +14,9 @@ mouse are in physical pixels; the font is loaded at points × the DPI scale and 
 comes from its metrics. The C side draws into an
 off-screen render texture (the persistent canvas the renderer's diff assumes) and
 presents it plus the cursor in `endFrame`. Colours are resolved here, in Lean:
-the terminal's 16-colour palette, `reverse` swapped, as `0xRRGGBBAA`.
+the terminal's 16-colour palette, `reverse` swapped, as `0xRRGGBBAA`. Round 5 V2: every colour that
+used to be a constant here or in C (default text / background, the clear colour, the cursor, the
+decoration line, the 16 ANSI colours) comes from the theme (`IdeilGui.Palette`, `setPalette`).
 
 Linking these needs raylib: only the `ideil-gui` executable references them.
 -/
@@ -113,6 +116,10 @@ initialize pointerPoint : IO.Ref (Option (Nat × Nat)) ← IO.mkRef none
 initialize bandPt : IO.Ref Nat ← IO.mkRef 0
 /-- Round 5 V1: the editor font's em in points (zoom changes it; the line height follows). -/
 initialize fontPt : IO.Ref Nat ← IO.mkRef editorFontPt
+/-- Round 5 V2: the theme's palette (`IdeilGui.Palette.ofTheme`; `legacy` until the loop sets it). -/
+initialize paletteRef : IO.Ref (Array UInt32) ← IO.mkRef Palette.legacy
+/-- Round 5 V2: the clear colour (the editor background) and the cursor's (`c/ideil_gui_win.c`). -/
+@[extern "ideil_gui_set_colors"] opaque rlSetColors (clear cursor : UInt32) : IO Unit
 
 /-- Round 5 V1: the bundled Codicons font: `IDEIL_CODICONS` (`off`: none), else next to the app
 (`IDEIL.app/Contents/Resources/codicon.ttf`) or in the source tree (`vendor/codicons/codicon.ttf`
@@ -132,50 +139,37 @@ def webTrace (l : String) : IO Unit := do
 
 private def natPair (p : UInt32 × UInt32) : Nat × Nat := (p.1.toNat, p.2.toNat)
 
-def defaultFg : UInt32 := 0xD4D4D4FF
-def defaultBg : UInt32 := 0x1E1E1EFF
+/-- Round 5 V2: the palette's roles (`IdeilGui.Palette` layout). -/
+def defaultFg (p : Array UInt32) : UInt32 := p.getD 0 (Palette.legacy.getD 0 0)
+def defaultBg (p : Array UInt32) : UInt32 := p.getD 1 (Palette.legacy.getD 1 0)
 
-/-- xterm-like palette: normal, then bright. -/
-def palette : Array UInt32 := #[
-  0x1E1E1EFF, 0xCD3131FF, 0x0DBC79FF, 0xE5E510FF, 0x2472C8FF, 0xBC3FBCFF, 0x11A8CDFF, 0xE5E5E5FF,
-  0x767676FF, 0xF14C4CFF, 0x23D18BFF, 0xF5F543FF, 0x3B8EEAFF, 0xD670D6FF, 0x29B8DBFF, 0xFFFFFFFF]
-
-private def packRgb (r g b : Nat) : UInt32 :=
-  (r.toUInt32 <<< 24) ||| (g.toUInt32 <<< 16) ||| (b.toUInt32 <<< 8) ||| 0xFF
-
-/-- `idx`: the 16 palette entries, then the xterm 6x6x6 cube and grey ramp; `rgb` as is. -/
-def rgba (c : Color) (dflt : UInt32) : UInt32 :=
-  match c with
-  | .default => dflt
-  | .std n => palette.getD (n % 8) dflt
-  | .bright n => palette.getD (8 + n % 8) dflt
-  | .idx n =>
-    if n < 16 then palette.getD n dflt
-    else let (r, g, b) := Ansi.idxRgb (n % 256); packRgb r g b
-  | .rgb r g b => packRgb r.toNat g.toNat b.toNat
+/-- `idx`: the theme's 16 ANSI colours, then the xterm 6x6x6 cube and grey ramp; `rgb` as is. -/
+def rgba (p : Array UInt32) (c : Color) (dflt : UInt32) : UInt32 :=
+  Palette.word (p.extract 4 20) c dflt
 
 /-- `(fg, bg, flags)` for the C side; flags bit 0 bold, bit 1 underline (bit 2 is reserved for
 italic, which the GUI ignores for now). -/
-def resolve (s : Style) : UInt32 × UInt32 × UInt32 :=
-  let fg := rgba s.fg defaultFg
-  let bg := rgba s.bg defaultBg
+def resolve (p : Array UInt32) (s : Style) : UInt32 × UInt32 × UInt32 :=
+  let fg := rgba p s.fg (defaultFg p)
+  let bg := rgba p s.bg (defaultBg p)
   let (fg, bg) := if s.reverse then (bg, fg) else (fg, bg)
   (fg, bg, (if s.bold then 1 else 0) ||| (if s.underline then 2 else 0))
 
 def edgeCode : Edge → UInt32
   | .top => 0 | .bottom => 1 | .left => 2 | .right => 3
 
-/-- The decoration line colour when a `Deco` says `default`: Dark+ `#474747`. -/
-def decoDefault : UInt32 := 0x474747FF
+/-- The decoration line colour when a `Deco` says `default`: the theme's `chrome.borderLine`
+(round 5 V2; Dark+ `#474747`). -/
+def decoDefault (p : Array UInt32) : UInt32 := p.getD 3 (Palette.legacy.getD 3 0)
 
 /-- `Deco` as the C side's `(kind a b c d e color flags)` (see `c/ideil_gui_win.c`). -/
-def packDeco : Deco → UInt32 × UInt32 × UInt32 × UInt32 × UInt32 × UInt32 × UInt32 × UInt32
-  | .hline r c n e col t => (0, r.toUInt32, c.toUInt32, n.toUInt32, edgeCode e, 0, rgba col decoDefault, if t then 1 else 0)
-  | .vline c r n e col t => (1, c.toUInt32, r.toUInt32, n.toUInt32, edgeCode e, 0, rgba col decoDefault, if t then 1 else 0)
+def packDeco (p : Array UInt32) : Deco → UInt32 × UInt32 × UInt32 × UInt32 × UInt32 × UInt32 × UInt32 × UInt32
+  | .hline r c n e col t => (0, r.toUInt32, c.toUInt32, n.toUInt32, edgeCode e, 0, rgba p col (decoDefault p), if t then 1 else 0)
+  | .vline c r n e col t => (1, c.toUInt32, r.toUInt32, n.toUInt32, edgeCode e, 0, rgba p col (decoDefault p), if t then 1 else 0)
   | .box x y w h col rad cs => (2, x.toUInt32, y.toUInt32, w.toUInt32, h.toUInt32, rad.toUInt32,
-      rgba col decoDefault, if cs == .top then 2 else 0)
+      rgba p col (decoDefault p), if cs == .top then 2 else 0)
   | .boxFill x y w h col rad => (3, x.toUInt32, y.toUInt32, w.toUInt32, h.toUInt32, rad.toUInt32,
-      rgba col defaultBg, 0)
+      rgba p col (defaultBg p), 0)
 
 /-- Round 5 V1: the cell for the editor font at `pt` points: the advance from the font's metrics, the
 line height `lineHeightPt pt` (× the DPI scale). -/
@@ -200,8 +194,8 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     discard <| rlIconsLoad (← codiconPath)
     rlSetCell w.toUInt32 h.toUInt32 cols.toUInt32 (← gridRowsOf rows).toUInt32 (← bandPt.get).toUInt32
   beginFrame := rlBegin
-  drawRun c r t st :=
-    let (fg, bg, fl) := resolve st
+  drawRun c r t st := do
+    let (fg, bg, fl) := resolve (← paletteRef.get) st
     -- F-A (QA6-A01): flags bit 3: a lone double-width character (CJK; `Render.splitRun` sends
     -- each as its own run), drawn across two cells
     let wide := match t.toList with | [ch] => Ideil.Term.charWidth ch == 2 | _ => false
@@ -261,8 +255,8 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     return (w * 100, h * 100)
   dpiScale := return (← rlDpiScale).toNat
   decoClear := rlDecoClear
-  drawDeco d :=
-    let (k, a, b, c, e4, e5, col, fl) := packDeco d
+  drawDeco d := do
+    let (k, a, b, c, e4, e5, col, fl) := packDeco (← paletteRef.get) d
     rlDeco k a b c e4 e5 col fl
   buildMenu items := rlMenuBuild items
   pollMenu := rlMenuPoll
@@ -310,7 +304,12 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     return (w.toNat * 100 / k, h.toNat * 100 / k)
   setStatusBand pt := bandPt.set pt
   pointerPt := pointerPoint.get
-  resolveColor c a fg := (rgba c (if fg then defaultFg else defaultBg) &&& 0xFFFFFF00) ||| (min a 255).toUInt32
+  resolveColor c a fg := do  -- round 5 V2: `default` and the 16 colours from the theme's palette
+    let p ← paletteRef.get
+    return (rgba p c (if fg then defaultFg p else defaultBg p) &&& 0xFFFFFF00) ||| (min a 255).toUInt32
+  setPalette p := do  -- round 5 V2
+    paletteRef.set p
+    rlSetColors (defaultBg p) (p.getD 2 (Palette.legacy.getD 2 0))
 
 /-- QA-0: the window geometry for `scripts/mac-drive.sh cell`:
 `cellW cellH cols rows dpi renderW renderH` (cell and render size in pixels, `dpi` in percent;

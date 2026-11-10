@@ -62,6 +62,7 @@ if [ $FAILED -eq 0 ]; then
   stage engine-unit-build 600 lake build --wfail ideil-engine-test
   stage engine-unit 120 ./.lake/build/bin/ideil-engine-test
   stage abbrev-sync 30 python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Edit/AbbrevTable.lean
+  stage theme-sync 60 python3 -I scripts/gen-theme-vscode.py --check  # round 5 V2 (SKIP without VS Code)
   # WP5-T1: docs/FEATURES.md names a row for every command / menu entry / key / setting, and only tests that exist
   stage feature-coverage 600 bash scripts/feature-coverage.sh
   # 15-minute budget for the whole PTY suite

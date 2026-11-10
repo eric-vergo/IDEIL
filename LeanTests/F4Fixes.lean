@@ -19,7 +19,7 @@ def guiState (cols : Nat := 140) (rows : Nat := 40) : State :=
   let s := { (State.ofDoc (docAt "/p/goalhover.lean" "theorem t : True := trivial\n") cols rows) with isGui := true }
   let s := (s.withBar none none).withChrome none
   let s := { s with prefs := { s.prefs with sidebar := true, infoview := true } }
-  s.initTheme {}
+  (s.initTheme {}).setTheme .darkPlusGui  -- round 5 V2: these checks pin Dark+ (the pre-V2 default)
 
 def frame (s : State) : Screen := render s.prepareFrame s.cols s.rows
 def rows (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
@@ -81,14 +81,14 @@ def themeTests (check : Check) : IO Unit := do
   -- 100 × 24: the compact box
   let small := keys (selectSlot (withPanel (openTE (guiState 100 24))) 3) [.enter]
   check "QA6-402: 100×24 + panel: picker fits (compact)" (pickerFits small) (pickerDesc small)
-  let sm2 := keys (selectSlot (openTE (guiState 100 24)) 12) [.enter]
+  let sm2 := keys (selectSlot (openTE (guiState 100 24)) ThemeSlot.tokKeyword.index) [.enter]
   check "QA6-402: 100×24: picker fits" (pickerFits sm2) (pickerDesc sm2)
   let fs := frame sm2
   check "QA6-402: 100×24: the hex field shows" (has fs "#569CD6") s!"{rows fs}"
   -- QA6-410: Enter on a background-only slot picks the background
   check "QA6-410: Enter on editor.trailingWsBg → background"
     ((p1.cur.themeEd.picker.map (·.field)) == some .bg) ""
-  let pk := keys (selectSlot t 12) [.enter]
+  let pk := keys (selectSlot t ThemeSlot.tokKeyword.index) [.enter]
   check "QA6-410: Enter on token.keyword → foreground" ((pk.cur.themeEd.picker.map (·.field)) == some .fg) ""
   check "QA6-410: bgOnly" (ThemeSlot.trailingWsBg.bgOnly && ThemeSlot.sidebar.bgOnly && ThemeSlot.tabActiveBg.bgOnly &&
     !ThemeSlot.tokKeyword.bgOnly && !ThemeSlot.borderLine.bgOnly) ""

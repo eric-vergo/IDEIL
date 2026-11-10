@@ -7,8 +7,8 @@ wait 1500
 menu View Color Theme Editor
 wait 800
 shot tm_open.png
-# the wheel scrolls the list (3 notches = 9 rows); the hand over a slot row
-mouse wheel 40 20 3
+# the wheel scrolls the list (7 notches = 21 rows; round 5 V2: 12 more Editor slots); the hand over a slot row
+mouse wheel 40 20 7
 move 35 9
 wait 300
 shot tm_wheel.png
@@ -55,8 +55,8 @@ mouse release 98 4
 wait 300
 shot tm_sample_picker.png
 # the title's ✗ cancels; [Reset]; the tab's ×
-mouse press 93 19
-mouse release 93 19
+mouse press 93 16
+mouse release 93 16
 mouse press 37 3
 mouse release 37 3
 wait 300

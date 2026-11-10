@@ -135,9 +135,9 @@ def part2 (check : Check) : IO Unit := do
   let (m8, _) := evs m7 (click 20 23)
   check "F3 QA7-302 a press on `▼` scrolls by one (nothing runs, the menu stays)" (menuScroll m8 == 3 && (menu? m8).isSome) ""
   -- the hidden tail is reachable: wheel to the end, click Redraw Screen's row
-  let (m9, _) := evs m2 (List.replicate 10 (mouse .wheelDown 20 10))
+  let (m9, _) := evs m2 (List.replicate (n - 22 + 2) (mouse .wheelDown 20 10))  -- round 5 V2: 3 more theme items
   let rc := menuCell m9 "Redraw Screen"
-  check "F3 QA7-302 after 10 notches `Redraw Screen` is on the last body row" (menuScroll m9 == n - 22 && rc.2 == 22 && has ((render m9 120 24).rowText 22) "Redraw Screen") s!"{rc}"
+  check "F3 QA7-302 after enough notches `Redraw Screen` is on the last body row" (menuScroll m9 == n - 22 && rc.2 == 22 && has ((render m9 120 24).rowText 22) "Redraw Screen") s!"{rc}"
   let (m10, cs10) := evs m9 (click rc.1 rc.2)
   check "F3 QA7-302 …and a click runs it (the menu closes, a redraw is asked)" (m10.overlay.isNone && cs10.contains .redraw) ""
   -- a row's cell maps through the scroll (`rowAt`), the indicator rows are no item

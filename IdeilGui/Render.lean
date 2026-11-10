@@ -104,12 +104,13 @@ def plan (prev : Option Screen) (scr : Screen) : Array Op := Id.run do
 
 /-- Round 5 V1: one chrome op as backend calls. -/
 def drawChrome (b : Backend) : ChromeOp → IO Unit
-  | .rect x y w h col r a =>
-    if r == 0 then b.drawRectPx x y w h (b.resolveColor col a false) else b.drawRoundRectPx x y w h r (b.resolveColor col a false)
-  | .stroke x y w h col t r a => b.strokeRectPx x y w h r t (b.resolveColor col a false)
-  | .line x0 y0 x1 y1 col t a => b.drawLinePx x0 y0 x1 y1 t (b.resolveColor col a false)
-  | .text x y t size col wt a => b.drawUiText x y t size (b.resolveColor col a true) wt
-  | .icon cp x y size col a => b.drawIcon cp x y size (b.resolveColor col a true)
+  | .rect x y w h col r a => do
+    let c ← b.resolveColor col a false
+    if r == 0 then b.drawRectPx x y w h c else b.drawRoundRectPx x y w h r c
+  | .stroke x y w h col t r a => do b.strokeRectPx x y w h r t (← b.resolveColor col a false)
+  | .line x0 y0 x1 y1 col t a => do b.drawLinePx x0 y0 x1 y1 t (← b.resolveColor col a false)
+  | .text x y t size col wt a => do b.drawUiText x y t size (← b.resolveColor col a true) wt
+  | .icon cp x y size col a => do b.drawIcon cp x y size (← b.resolveColor col a true)
   | .clip x y w h => b.clipPx x y w h
   | .unclip => b.unclipPx
 

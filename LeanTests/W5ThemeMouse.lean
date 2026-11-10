@@ -42,7 +42,8 @@ def kw (s : State) : Style := s.themeSpec.get .tokKeyword
 
 /-- The cells `tests/gui/theme_mouse.txt` uses (140×40). -/
 structure ScriptCells where
-  /-- A list cell for the wheel (×3: the list's first row goes 0 → 9). -/
+  /-- A list cell for the wheel (×7: the list's first row goes 0 → 21; round 5 V2: ×3 → 9 before
+  the 12 new Editor slots). -/
   listWheel : Nat × Nat := (40, 20)
   /-- `token.keyword`'s key cell after the wheel. -/
   kwRow : Nat × Nat := (35, 9)
@@ -62,7 +63,7 @@ structure ScriptCells where
   sorry_ : Nat × Nat := (92, 15)
   theorem_ : Nat × Nat := (98, 4)
   /-- The title's `✗` of the picker opened from the sample (`token.keyword` back in view). -/
-  titleX : Nat × Nat := (93, 19)
+  titleX : Nat × Nat := (93, 16)  -- round 5 V2: token.keyword sits 3 rows higher once back in view
   /-- `[Reset]`, the theme tab's `×`. -/
   reset : Nat × Nat := (37, 3)
   tabClose : Nat × Nat := (62, 1)
@@ -104,19 +105,19 @@ def run (check : Check) : IO Unit := do
   let pG := evs p0 [wheel (r.x + 12) (r.y + ColorPicker.fieldRow)]
   let pGs := evs p0 [wheel (r.x + 12) (r.y + ColorPicker.fieldRow) (up := true) (shift := true)]
   check "W5: wheel down on G −1, Shift-wheel-up +16 (F-1, QA7-110)"
-    (g0 == .rgb 86 156 214 && (kw pG).fg == .rgb 86 155 214 && (kw pGs).fg == .rgb 86 172 214)
+    (g0 == .rgb 255 123 114 && (kw pG).fg == .rgb 255 122 114 && (kw pGs).fg == .rgb 255 139 114)  -- V2: Dark 2026 #FF7B72
     s!"{repr (kw pG).fg} {repr (kw pGs).fg}"
   let pB := evs p0 (click (r.x + 23) (r.y + ColorPicker.fieldRow))
-  check "W5: press ▸ of B → +1" ((kw pB).fg == .rgb 86 156 215 && (picker pB).isSome) s!"{repr (kw pB).fg}"
+  check "W5: press ▸ of B → +1" ((kw pB).fg == .rgb 255 123 115 && (picker pB).isSome) s!"{repr (kw pB).fg}"
   let pR := evs p0 (click (r.x + 1) (r.y + ColorPicker.fieldRow))
-  check "W5: press ◂ of R → −1" ((kw pR).fg == .rgb 85 156 214) s!"{repr (kw pR).fg}"
+  check "W5: press ◂ of R → −1" ((kw pR).fg == .rgb 254 123 114) s!"{repr (kw pR).fg}"
   let pH := evs p0 (click (r.x + 1 + 8) (r.y + 1))  -- green
   let pc := evs pH (click (r.x + 8) (r.y + ColorPicker.buttonRow))
   check "W5: [Cancel] → orig restored, closed" ((kw pH).fg != g0 && (kw pc).fg == g0 && (picker pc).isNone) ""
   let pk := evs pH (click (r.x + 2) (r.y + ColorPicker.buttonRow))
   check "W5: [OK] → kept, closed" ((kw pk).fg == (kw pH).fg && (picker pk).isNone) ""
   let pd := evs pH (click (r.x + 20) (r.y + ColorPicker.buttonRow))
-  check "W5: [Default] → fg default, closed" ((kw pd).fg == .default && (kw pd).bold && (picker pd).isNone) ""
+  check "W5: [Default] → fg default, closed" ((kw pd).fg == .default && (kw pd).bold == (kw p0).bold && (picker pd).isNone) ""
   let pt := evs pH (click (r.x + 35) r.y)
   check "W5: title ✓ applies" ((kw pt).fg == (kw pH).fg && (picker pt).isNone) ""
   check "W5: clickable on nudges, buttons, title glyphs"
@@ -201,8 +202,8 @@ def run (check : Check) : IO Unit := do
       (ThemeEditor.infoSlotAt s0.theme 60 6 6 == some .msgWarning) ""
     -- a press on theorem selects token.keyword; a double press opens its picker
     let sp := evs s0 (click (g.rx + g.gw + 8) (g.ry + 1))
-    check "W5: press on theorem selects token.keyword (Ln 13)"
-      (sp.selectedSlot == .tokKeyword && sp.buf.cur.line + 1 == 13 && sp.message == "token.keyword — from the sample") sp.message
+    check "W5: press on theorem selects token.keyword (Ln 25)"  -- round 5 V2: 12 more Editor slots
+      (sp.selectedSlot == .tokKeyword && sp.buf.cur.line + 1 == 25 && sp.message == "token.keyword — from the sample") sp.message
     let dp := evs s0 [press (g.rx + g.gw + 8) (g.ry + 1), mouse .release (g.rx + g.gw + 8) (g.ry + 1),
       press (g.rx + g.gw + 8) (g.ry + 1) (clicks := 2)]
     check "W5: double press opens its fg picker" ((picker dp).any fun p => p.slot == .tokKeyword && p.field == .fg) ""
@@ -220,9 +221,9 @@ def run (check : Check) : IO Unit := do
   let pt (p : Nat × Nat) (n : Nat := 1) : Event := press p.1 p.2 (clicks := n)
   let rel (p : Nat × Nat) : Event := mouse .release p.1 p.2
   let tap (p : Nat × Nat) : List Event := [pt p, rel p]
-  let t1 := evs s0 [wheel c.listWheel.1 c.listWheel.2, wheel c.listWheel.1 c.listWheel.2, wheel c.listWheel.1 c.listWheel.2]
+  let t1 := evs s0 (List.replicate 7 (wheel c.listWheel.1 c.listWheel.2))
   let t2 := evs t1 (tap c.kwRow)
-  check "script: the wheel ×3 then token.keyword's row" (ThemeEditor.listTop t1 a == 9 && t2.selectedSlot == .tokKeyword)
+  check "script: the wheel ×7 then token.keyword's row" (ThemeEditor.listTop t1 a == 21 && t2.selectedSlot == .tokKeyword)
     s!"{ThemeEditor.listTop t1 a} {repr t2.selectedSlot}"
   let t3 := evs t2 (tap c.actFg)
   let r3 := prect t3
@@ -232,7 +233,7 @@ def run (check : Check) : IO Unit := do
   let t5 := evs t4 (tap c.bNudge ++ tap c.bNudge)
   let t6 := evs t5 [wheel c.grid.1 c.grid.2]
   check "script: hue 8 green, ▸ B ×2, the grid wheel"
-    ((kw t4).fg == .rgb 86 214 86 && (kw t5).fg == .rgb 86 214 88 && (kw t6).fg != (kw t5).fg) s!"{repr (kw t5).fg}"
+    ((kw t4).fg == .rgb 114 255 114 && (kw t5).fg == .rgb 114 255 116 && (kw t6).fg != (kw t5).fg) s!"{repr (kw t5).fg}"
   let t7 := evs t6 (tap c.ok)
   check "script: [OK] keeps it" ((picker t7).isNone && (kw t7).fg == (kw t6).fg) ""
   let t8 := evs t7 (tap c.actBg)
@@ -278,8 +279,8 @@ def run (check : Check) : IO Unit := do
   let some sh2 ← step tb {} { sh with st := sp } | check "W5 stub: cancel step" false ""; return
   let some sh2 ← step tb {} sh2 | check "W5 stub: cancel step 2" false ""; return
   let _ ← Stub.take tr
-  check "W5 stub: [Cancel] restores #569CD6" ((sh2.st.themeSpec.get sh2.st.selectedSlot).fg == (sp.themeSpec.get sp.selectedSlot).fg &&
-    (sp.themeSpec.get sp.selectedSlot).fg == .rgb 0x56 0x9C 0xD6 && (picker sh2.st).isNone)
+  check "W5 stub: [Cancel] restores #FF7B72" ((sh2.st.themeSpec.get sh2.st.selectedSlot).fg == (sp.themeSpec.get sp.selectedSlot).fg &&
+    (sp.themeSpec.get sp.selectedSlot).fg == .rgb 0xFF 0x7B 0x72 && (picker sh2.st).isNone)
     s!"{repr sh2.st.selectedSlot} {repr (sh2.st.themeSpec.get sh2.st.selectedSlot).fg}"
 
 end W5ThemeMouse

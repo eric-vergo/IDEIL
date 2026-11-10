@@ -201,7 +201,8 @@ def run (check : Check) : IO Unit := do
   check "B1 no button when nothing runs: the click does nothing special" (!kc2.contains (.blueprint .cancelBuild)) ""
   -- a dimmed progress line in the Build panel
   let cell := scr.get (l.panel.y + 3) l.panel.x
-  check "B1 progress line dimmed" ((rowAt (l.panel.y + 3)).startsWith "Blueprint: starting" && cell.style == rs.theme.dim) s!"{rowAt (l.panel.y + 3)} {repr cell.style}"
+  check "B1 progress line dimmed" ((rowAt (l.panel.y + 3)).startsWith "Blueprint: starting" && cell.style.fg == rs.theme.dim.fg &&  -- round 5 V2: Dark 2026 paints default backgrounds
+    (cell.style.bg == rs.theme.dim.bg || rs.theme.dim.bg == .default)) s!"{rowAt (l.panel.y + 3)} {repr cell.style}"
   -- 8. commands, menus, script
   check "B1 titles / guiOnly / all" (Command.blueprintBuild.title == "Blueprint: Build" && Command.blueprintServe.title == "Blueprint: Build and Serve" &&
     Command.blueprintStop.title == "Blueprint: Stop Server" && Command.blueprintOpen.title == "Blueprint: Open" &&
