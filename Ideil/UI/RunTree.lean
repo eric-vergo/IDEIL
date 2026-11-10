@@ -123,7 +123,14 @@ def treeMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
         -- (as `openFolderPick`, starting in the folder IDEIL was started in)
         some (s, #[.io (.pickPath .folder (if s.tree.cwd.toString.isEmpty then "/" else s.tree.cwd))]) else
       if i < s.tree.rows.size then
-        some ({ s with tree := { s.tree with sel := i } }.treeActivate)
+        let (s', cs) := { s with tree := { s.tree with sel := i } }.treeActivate
+        -- F-3 (QA8-313): a single press on a file opens it with the focus kept in the tree (VS
+        -- Code); a double press (its second press) moves the focus to the editor
+        match s.tree.rows[i]? with
+        | some r =>
+          if r.node.isDir || m.clicks != 1 then some ({ s' with treeFocusFor := none }, cs) else
+          some ({ s' with focus := .sidebar, treeFocusFor := if cs.isEmpty then none else some (s.absPath r.path) }, cs)
+        | none => some (s', cs)
       else some (s, #[])
     | .wheelUp | .wheelDown =>
       let n := s.tree.rows.size

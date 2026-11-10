@@ -114,6 +114,8 @@ def table : Array Binding := #[
   { key := .fn 4, cmd := .hover, label := "F4" },
   { key := .fn 12, mods := sh, cmd := .references, label := "Shift-F12" },
   { key := .fn 2, cmd := .rename, label := "F2", scope := .editor },
+  -- F-3 (QA8-313): F2 in the Explorer renames its selected file (VS Code's `renameFile`)
+  { key := .fn 2, cmd := .treeRename, label := "F2", scope := .sidebar },
   { key := .ctrl ' ', cmd := .completion, label := "Ctrl-Space", scope := .editor },
   { key := .ctrl 'w', cmd := .closeTab, label := "Ctrl-W" },
   { key := .pageDown, mods := ct, cmd := .nextTab, label := "Ctrl-PgDn" },

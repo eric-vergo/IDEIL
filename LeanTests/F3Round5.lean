@@ -141,7 +141,30 @@ def caretRounding (check : Check) : IO Unit := do
   check "QA8-305 a press at 80 % of `e` → caret after it (Col 3); at 20 % → before it (Col 2)"
     (s75.buf.cursor.col == 2 && s25.buf.cursor.col == 1) s!"{s75.buf.cursor.col} {s25.buf.cursor.col}"
 
+/-- QA8-313: a single press on a file in the Explorer opens it and keeps the keyboard focus in the
+tree (F2 then renames the file); a double press moves the focus to the editor. -/
+def treeFocus (check : Check) : IO Unit := do
+  let tmp ← IO.FS.createTempDir
+  IO.FS.writeFile (tmp / "a.lean") "def a := 1\n"
+  IO.FS.writeFile (tmp / "b.lean") "def b := 2\n"
+  let s0 := V3Chrome.guiDocs 1440 900 #[(tmp / "a.lean").toString]
+  let s0 := { s0 with tree := ((FileTree.ofRoot tmp tmp).setChildren tmp #[("a.lean", false), ("b.lean", false)]).1 }
+  let (r, b) ← V3Chrome.pxShell 1440 900
+  let some sh ← IdeilGui.step b {} { st := { s0 with pxGeom := none } } | check "QA8-313 shell" false ""; return
+  r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := "tree:b.lean" },
+    .mouse { kind := .release, button := .left, col := 0, row := 0, target := "tree:b.lean" }]
+  let some sh ← IdeilGui.step b {} sh | check "QA8-313 shell 2" false ""; return
+  let some sh ← IdeilGui.step b {} sh | check "QA8-313 shell 3" false ""; return
+  check "QA8-313 a single press on b.lean: it opens, the focus stays in the tree"
+    (sh.st.cur.doc.path.toString.endsWith "b.lean" && sh.st.focus == .sidebar) s!"{sh.st.cur.doc.path} {repr sh.st.focus}"
+  r.events.set #[.key (.fn 2) {}]
+  let some sh2 ← IdeilGui.step b {} sh | check "QA8-313 shell 4" false ""; return
+  check "QA8-313 F2 in the tree: Explorer rename of b.lean (not Rename Symbol)"
+    ((sh2.st.treeOp?.map (·.path.fileName)) == some (some "b.lean") && sh2.st.buf.lines == sh.st.buf.lines) sh2.st.message
+  IO.FS.removeDirAll tmp
+
 def run (check : Check) : IO Unit := do
+  treeFocus check
   caretRounding check
   packageDirs check
   tapTargets check
