@@ -1116,7 +1116,7 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
   if s.splitDropHover then
     let r := if l.tabBar2.isEmpty then l.tabBar else l.tabBar2
     if !r.isEmpty then out := out.push (.hline r.y r.x r.w .bottom th.accent.fg true)
-  if !l.panel.isEmpty then
+  if !l.panel.isEmpty && !px then  -- round 5 V3: the panel card and `PxPanel` in pixels
     let (c, t) := if s.drag == some .panelHeader then (th.accent.fg, true) else (th.panelEdge, false)
     out := out.push (.hline l.panel.y l.panel.x l.panel.w .top c t)
     -- WP3-U8: the active panel tab underlined in accent

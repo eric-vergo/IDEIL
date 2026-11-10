@@ -3,6 +3,7 @@ import Ideil.UI.Codicon
 import Ideil.UI.PxTabs  -- round 5 V3
 import Ideil.UI.PxSide
 import Ideil.UI.PxCrumbs
+import Ideil.UI.PxPanel
 
 /-!
 # Pixel chrome (round 5 V1)
@@ -212,6 +213,6 @@ def statusCol? (s : State) (x y : Nat) : Option Nat := do
   hitCol (segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW placement) placement p.geom.cellW p.statusItems.x x
 
 /-- Every pixel chrome op of the frame (V1: the status bar; V3: the tab strips). -/
-def ops (s : State) : Array ChromeOp := PxSide.ops s ++ PxTabs.ops s ++ PxCrumbs.ops s ++ statusOps s
+def ops (s : State) : Array ChromeOp := PxSide.ops s ++ PxTabs.ops s ++ PxCrumbs.ops s ++ PxPanel.ops s ++ statusOps s
 
 end Ideil.UI.PxChrome

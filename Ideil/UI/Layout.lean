@@ -582,7 +582,6 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   if cmd then tiles := tiles.push { src := l.commandBar, x := 0, y := mid VsM.titleH, name := "title" }
   if pH > 0 then
     let pr := l.panel
-    tiles := tiles.push { src := ⟨pr.x, pr.y, pr.w, 1⟩, x := x pr.x, y := pTop + 1 + mid VsM.paneTitleH, name := "panel.header" }
     if pH > 1 then tiles := tiles.push { src := ⟨pr.x, pr.y + 1, pr.w, pH - 1⟩, x := x pr.x, y := pTop + 1 + VsM.paneTitleH, name := "panel" }
   return { p0 with
     title := if cmd then ⟨0, 0, W, VsM.titleH⟩ else {}

@@ -219,4 +219,36 @@ def crumbs (check : Check) : IO Unit := do
      ops.any (fun | .icon c _ _ 16 _ _ => c == PxIcons.cpFileCode | _ => false) && ops.any (· matches .text _ _ "a.lean" 13 _ _ _)) ""
   check "V3 crumbs targets" ((PxTargets.find? s "crumb:0").isSome) ""
 
+/-- The panel header (element 6). -/
+def panel (check : Check) : IO Unit := do
+  let s := guiDocs 1440 900 #["/w/a.lean"]
+  let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .problems } }
+  let l := layout s
+  let p := l.px.get!
+  let ps := PxPanel.pills s p
+  let h := PxPanel.header p
+  check "V3 panel: the card under the editor card 4 apart, the 35 header, the body tile under it"
+    (!p.panel.isEmpty && p.panel.y == p.editor.y + p.editor.h + 4 && h.h == 35 &&
+     p.tiles.any (fun t => t.name == "panel" && t.y == p.panel.y + 36)) s!"{repr p.panel} {repr p.editor}"
+  check "V3 panel: pills from 5 in, 24 high, 4 apart, title case labels"
+    (ps.size ≥ 4 && ps[0]!.box.x == h.x + 5 && ps[0]!.box.h == 24 &&
+     (List.range (ps.size - 1)).all (fun i => ps[i]!.box.x + ps[i]!.box.w + 4 == ps[i + 1]!.box.x) &&
+     ps.any (·.label == "Problems") && ps.any (·.label == "Terminal")) s!"{ps.map (·.label)}"
+  let ok := ps.all fun pl =>
+    match PxFrame.toCell s (pl.box.x + 2) (pl.box.y + 5) true with
+    | some (c, r) => r == l.panel.y && s.panel.tabAt s.build s.problems.size (c - l.panel.x) == some pl.tab
+    | none => false
+  check "V3 panel: a pill's point → its tab's cell (`Panel.tabAt`)" ok ""
+  let ops := PxPanel.ops s
+  let act := ps.find? (·.tab == .problems) |>.get!
+  check "V3 panel: the active tab on its pill (list.inactiveSelectionBackground, radius 4), the close / maximize icons"
+    (ops.any (· == .rect act.box.x act.box.y act.box.w 24 (s.theme.get .listInactiveSel).bg 4) &&
+     ops.any (fun | .icon c _ _ 16 _ _ => c == PxPanel.cpClose | _ => false) &&
+     ops.any (fun | .icon c _ _ 16 _ _ => c == PxPanel.cpMax | _ => false)) ""
+  let (_, cb, _) := (PxPanel.actions s p)[0]!
+  check "V3 panel: the close icon → the × cell (`panelButtonAt` false), the sash → a free header cell"
+    ((PxFrame.toCell s (cb.x + 5) (cb.y + 5) true).bind (fun (c, _) => RunChrome.panelButtonAt s l c) == some false &&
+     (PxFrame.toCell s (p.panel.x + 300) (p.panel.y - 2) true).any (fun (c, r) => r == l.panel.y && (s.panel.tabAt s.build s.problems.size (c - l.panel.x)).isNone)) ""
+  check "V3 panel targets" ((PxTargets.find? s "panel.tab:Problems").isSome && (PxTargets.find? s "panel.action:close").isSome && (PxTargets.find? s "panel.sash").isSome) ""
+
 end V3Chrome

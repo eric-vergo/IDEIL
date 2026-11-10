@@ -13,7 +13,8 @@ below that is not `done`.
 | 2 | Status bar: `.packed`, left / right groups, hover background | done | items 22 in a 28 area, label margin 3 + padding 5, side padding 12, text 12, codicons 16, `statusBarItem.hoverBackground` (CSS `.statusbar-item-label`) | 6add415 |
 | 3 | Tab strip: connected tabs, always shown, file icons, close on active / hover, dirty dot ↔ ×, dividers, overflow `‹ ›` (by tab, the cell strip's), split / more group actions, per-group strips, web tabs' globe | done | strip 32 (`EDITOR_TAB_HEIGHT.modernUI`), padding 8, icon 16 + 6, label 13, actions 28 (close 16 + 2 padding), tab widths rounded up to whole cells (≤ 7 pt), min 80, label ≤ 220 (capture) | b607cbf |
 | 4 | Activity bar (Explorer, Search, Source Control + badge, Blueprint, gear) and side bar (EXPLORER title + hover actions, the root as a section header, 22 point rows, twisties, file / folder icons, git letters, OUTLINE section, selection focused / unfocused, hover, indent guides on hover, Open Folder button) | done | activity card 44, items 44, icons 24 at x 12, active square 32 r4 (capture); title 35, rows 22, indent 8, twistie 16, icon 16 + 6, label 13, header 11 bold (JS `ITEM_HEIGHT`, CSS `.monaco-icon-label:before`) | 2e4ebec |
-| 5 | Breadcrumbs: segments with icons (file, symbols), chevron separators, hover colour, per group | done | 22 (`BreadcrumbsControl.HEIGHT`), 20 in, icon 16 + 3, text 13, separators 16 (capture) | (this commit) |
+| 5 | Breadcrumbs: segments with icons (file, symbols), chevron separators, hover colour, per group | done | 22 (`BreadcrumbsControl.HEIGHT`), 20 in, icon 16 + 3, text 13, separators 16 (capture) | 63ec96f |
+| 6 | Panel header: title-case tabs on pills, count badges, the tab's buttons / Maximize / Close as icons, the sash between the cards | done | header 35 (`HEADER_HEIGHT`), pills 24 r4 from 5 in, 4 apart, padding 8, text 13 (capture; the classic uppercase 11 is not what 1.145.2 draws) | (this commit) |
 
 ## Notes
 
