@@ -1193,7 +1193,8 @@ def layout (s : State) : Layout :=
   let p := if k == .themeEditor || k == .welcome || k.isDiff || k.isMarkdown || k.isWeb then { s.prefs with infoview := false } else s.prefs  -- round 5 B7: a web tab too
   let p := if s.pxGeom.isSome then { p with tabsAlways := true } else p  -- round 5 V3: VS Code's strip, always shown
   -- round 5 V5: VS Code's Welcome page has no breadcrumbs (no resource); the terminal keeps its row
-  let p := if s.pxGeom.isSome && k == .welcome then { p with chrome := { p.chrome with breadcrumbs := false } } else p
+  -- round 5 V6: nor the Color Theme editor (no resource: VS Code's settings-like pages have none)
+  let p := if s.pxGeom.isSome && (k == .welcome || k == .themeEditor) then { p with chrome := { p.chrome with breadcrumbs := false } } else p
   -- round 5 V5 (VIS-046): the automatic panel height in points (a third of the window at the
   -- default editor font's 18 point rows, at most 10 rows: `BuildPanel.height`), so a zoom keeps it
   let p := match s.pxGeom with
@@ -1380,7 +1381,8 @@ def infoState (s : State) : Infoview.InfoviewState :=
   let pos := if s.readOnly then st.pinned.getD s.buf.cur else st.pos
   let st := { st.withDiags s.diagnostics l with focused := s.focus == Focus.infoview, pos }
   { st with buttons := s.prefs.chrome.infoButtons, file := s.cur.tabName,  -- WP3-U8
-            restart := !s.readOnly && s.cur.lang.hasEngine }  -- F-2 (QA6-218), C1
+            restart := !s.readOnly && s.cur.lang.hasEngine,  -- F-2 (QA6-218), C1
+            gui := s.pxGeom.isSome }  -- round 5 V6: the pixel GUI's infoview colours
 
 /-- WP3-U8: goal requests are allowed (not while the infoview is paused with `‖`). -/
 def goalsAllowed (s : State) : Bool := !s.cur.info.paused

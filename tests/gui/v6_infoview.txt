@@ -1,0 +1,25 @@
+# Round 5 V6: the infoview body on the pixel layer (VIS-055): section heads in the UI font with
+# twisties, goal heads with twisties, the Lean 4 extension's colours (names #FFCC00, turnstile
+# #569CD6, case labels #A1DF90), message severity icons, Restart File as a primary button. Run by
+# scripts/gui-smoke.sh on tests/fixtures/v6/Goals.lean (IDEIL_ENGINE=embedded, IDEIL_INFOVIEW_AUTO=off);
+# the probe: the button's #297AA0 in the infoview column.
+resize 1440 900 pt
+wait 8000
+key F9
+key Down
+key Down
+key Down
+key End
+wait 3000
+shot v6_infoview.png
+mouse press @infoview.section:All_Messages
+mouse release @infoview.section:All_Messages
+wait 400
+mouse press @infoview.goal:1
+mouse release @infoview.goal:1
+wait 400
+shot v6_infoview_toggled.png
+move @infoview.restart
+wait 300
+shot v6_infoview_restart.png
+quit

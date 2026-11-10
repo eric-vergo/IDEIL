@@ -30,6 +30,7 @@ import LeanTests.V1Pixel  -- round 5 V1
 import LeanTests.V3Chrome  -- round 5 V3
 import LeanTests.V4Polish  -- round 5 V4
 import LeanTests.V5Polish  -- round 5 V5
+import LeanTests.V6Pages  -- round 5 V6
 import LeanTests.V2Theme  -- round 5 V2
 import LeanTests.B1Blueprint
 import LeanTests.B4Docs
@@ -426,6 +427,7 @@ def main : IO UInt32 := do
   V3Chrome.find (fun n ok d => check r n ok d)
   V3Chrome.overlays (fun n ok d => check r n ok d)
   V5Polish.run (fun n ok d => check r n ok d)  -- round 5 V5 (LeanTests/V5Polish.lean)
+  V6Pages.run (fun n ok d => check r n ok d)  -- round 5 V6 (LeanTests/V6Pages.lean)
   -- round 5 V2: Dark 2026 (LeanTests/V2Theme.lean)
   V2Theme.run (fun n ok d => check r n ok d)
   -- round 4 B1: blueprint build / serve / cancel, the panel button row (LeanTests/B1Blueprint.lean)

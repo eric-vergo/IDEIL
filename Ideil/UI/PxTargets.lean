@@ -52,6 +52,7 @@ def targets (s : State) : Array (String × PxRect) := Id.run do
   out := out ++ PxTabs.targets s
   out := out ++ PxCrumbs.targets s
   out := out ++ PxInfo.targets s
+  out := out ++ PxInfoBody.targets s  -- round 5 V6
   out := out ++ PxPanel.targets s
   out := out ++ PxScroll.targets s
   out := out ++ PxPick.targets s

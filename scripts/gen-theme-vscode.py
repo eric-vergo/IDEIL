@@ -538,10 +538,12 @@ SLOTS = [
     ("pickerGroup", "pickerGroup.foreground", "", "", QI, True),
     ("pickerGroupBorder", "pickerGroup.border", "", "", QI, True),
     # Infoview (the Lean infoview is drawn with the editor's colours)
+    # round 5 V6: the names, the turnstile and the case labels in the Lean 4 extension's colours
+    # (`lean4.infoView.*`, the infoview's `.goal-hyp` / `.goal-vdash` / `.goal-case` CSS)
     ("infoGoal", "editor.foreground", "", "", E, False),
-    ("infoHyp", "tm:variable.other.readwrite", "", "", E, False),
-    ("infoTurnstile", "tm:keyword.other.lean4", "", "", E, False),
-    ("infoCase", "descriptionForeground", "", "", E, False),
+    ("infoHyp", "lean4:lean4.infoView.hypothesisName", "", "", E, False),
+    ("infoTurnstile", "lean4:lean4.infoView.turnstile", "", "", E, False),
+    ("infoCase", "lean4:lean4.infoView.caseLabel", "", "", E, False),
     ("infoStale", "disabledForeground", "", "", E, False),
     # Panel
     ("panelHeader", "panelTitle.activeForeground", "panel.background", "", P, False),
@@ -613,6 +615,20 @@ def resolve(th, key):
             c, src = th.get("editor.foreground")
             return c.css(), "editor.foreground (" + src + ")"
         return Col.hex(fg[0]).css(), "tm " + fg[1]
+    if key.startswith("lean4:"):
+        # round 5 V6: a colour the Lean 4 extension contributes (`contributes.colors`, its
+        # `dark` / `light` default; a default naming another key is that key's colour)
+        ext = sorted(d for d in os.listdir(os.path.expanduser("~/.vscode/extensions"))
+                     if d.startswith("leanprover.lean4-"))
+        pkg = json.load(open(os.path.join(os.path.expanduser("~/.vscode/extensions"), ext[-1], "package.json")))
+        for c in pkg["contributes"].get("colors", []):
+            if c["id"] == key[6:]:
+                v = c["defaults"]["light" if th.kind == "light" else "dark"]
+                if v.startswith("#"):
+                    return v.upper(), "lean4 " + key[6:]
+                h, s2 = resolve(th, v)
+                return h, f"lean4 {key[6:]} -> {v}: {s2}"
+        return "", "null"
     if key.startswith("alpha:"):
         _, k, aa = key.split(":")
         c, src = th.get(k)

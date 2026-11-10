@@ -63,7 +63,9 @@ disabled text; Dark Modern's line numbers `#6E7681`, disabled text, the registry
 def contrastExceptions : List (String × List ThemeSlot) :=
   [("dark2026", [.statusItemProminent, .inputPlaceholder, .infoStale]),
    ("darkModern", [.gutter, .infoStale, .gitTreeDeleted]),
-   ("light2026", [.statusItemProminent, .inputPlaceholder, .infoStale, .lensWarning, .diagWarning, .gitTreeIgnored])]
+   -- round 5 V6: the Lean 4 extension's light infoview colours (`lean4.infoView.hypothesisName` #CC7A00,
+   -- `turnstile` #367CB6) are its own
+   ("light2026", [.statusItemProminent, .inputPlaceholder, .infoHyp, .infoTurnstile, .infoStale, .lensWarning, .diagWarning, .gitTreeIgnored])]
 
 /-- The text between `<!-- <tag> begin -->` and `<!-- <tag> end -->` lines. -/
 def between (doc tag : String) : Option String :=

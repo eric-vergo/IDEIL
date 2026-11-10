@@ -551,6 +551,7 @@ and the command row says whether the behaviour is tested.
 | 15 Polish (V5) | Tab strip scrolling by points (wheel, reveal, `@tab:` scroll into view) | the wheel over a strip scrolls it; activation reveals the tab | none | `V5Polish: V5 tabs: the wheel scrolls by points`; `V5Polish: V5 tabs: activating a tab reveals it whole` | n.a. (GUI only) | `v5_tabs_mouse` | pending (QA-3) |
 | 15 Polish (V5) | Key reference in pixels (`help`, `help.close`) | press on close closes; outside closes; wheel scrolls | none | none | n.a. (GUI only) | `v5_pages_mouse` | pending (QA-3) |
 | 15 Polish (V5) | Theme editor list in pixels (`theme.list`, `theme.slot:<key>`, `theme.button:<label>`, `theme.action:<label>`) | a point on a row / chip / flag / button → its cell | none | none | n.a. (GUI only) | `v5_pages_mouse` | pending (QA-3) |
+| 16 Pages (V6) | Infoview body in pixels (`infoview.section:<name>`, `infoview.goal:<n>`, `infoview.restart`) | a press on a section / goal head toggles it; Restart File restarts the file (the button's whole box) | none | `V6Pages: V6 infoview: a press on the button's top edge is the restart row`; `V6Pages: V6 infoview: targets infoview.section:Tactic_state` | n.a. (GUI only) | `v6_infoview` | pending (QA-3) |
 
 ## Settings and environment
 

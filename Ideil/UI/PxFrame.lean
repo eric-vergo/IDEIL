@@ -91,6 +91,7 @@ def toCell (s : State) (x y : Nat) (strict : Bool := false) : Option (Nat × Nat
   if let some c := PxWelcome.cellAt? s x y then return c  -- round 5 V4: the Welcome page's rows
   if let some c := PxThemeEd.cellAt? s x y then return c  -- round 5 V5: the theme editor's list
   if let some c := PxInfo.cellAt? s x y then return c  -- the infoview's strip
+  if let some c := PxInfoBody.cellAt? s x y then return c  -- round 5 V6: the restart button
   if let some c := PxPanel.cellAt? s x y then return c  -- the panel header and its sash
   -- strict: a gap between the cards (and the activity bar) is no cell; inside a card the tiles,
   -- else the bands (the chrome rows drawn in pixels stand for their cells)

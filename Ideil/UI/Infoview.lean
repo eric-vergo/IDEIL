@@ -188,6 +188,10 @@ structure InfoviewState where
   file : String := ""
   /-- WP3-U8: `‖`: no goal requests while paused (the shown goals stay). -/
   paused : Bool := false
+  /-- Round 5 V6: drawn by the pixel GUI (`PxInfoBody`): hypothesis names, the turnstile and case
+  labels in the theme's infoview slots (the Lean 4 extension's `lean4.infoView.*` colours), the
+  goal text in `infoview.goal`; the terminal keeps its styles (`false`). -/
+  gui : Bool := false
 deriving Inhabited
 
 /-! ## Styles (local, so `Theme` needs no new fields) -/
@@ -204,7 +208,23 @@ def severityStyle (th : Theme) (s : Severity) : Style := { fg := th.messageFg s,
 def severityWord : Severity → String
   | .error => "error" | .warning => "warning" | .info => "info"
 
+/-- Round 5 V6 (the pixel GUI, `InfoviewState.gui`): the Lean 4 extension's infoview colours from the
+theme's slots: `.goal-hyp` names, `.goal-vdash` (bold, `<strong>`), `.goal-case`, the goal text in
+the editor's foreground. -/
+def slotFg (th : Theme) (sl : ThemeSlot) (d : Style) : Style :=
+  match (th.get sl).fg with | .default => d | c => { fg := c }
+def hypStyle (th : Theme) : Style := slotFg th .infoHyp {}
+def turnstileStyle (th : Theme) : Style := { slotFg th .infoTurnstile targetStyle with bold := true }
+def caseStyle (th : Theme) : Style := { slotFg th .infoCase th.header with bold := true }
+def goalStyle (th : Theme) : Style := slotFg th .infoGoal {}
+
 /-! ## The row builder -/
+
+/-- Round 5 V6: a line's part in the infoview (the pixel GUI draws section heads in the UI font with a
+twistie, goal heads with a twistie, message heads with their severity icon, the restart row as a
+button). -/
+inductive LineRole | plain | section | goalHead | message (sev : Severity) | restart
+deriving BEq, Repr, Inhabited
 
 /-- One logical line before wrapping: styled segments, the fill style for the rest of the
 row, the toggle on its first row, and (U11) the diagnostic start a click or Enter on any of
@@ -219,6 +239,8 @@ structure Line where
   indent : Nat := 4
   /-- E2b: hoverable spans as `[start, stop)` codepoint offsets into the concatenated `segs`. -/
   spans : Array (Nat × Nat × SpanRef) := #[]
+  /-- Round 5 V6: what the line is, for the pixel GUI's drawing of it (`PxInfoBody`). -/
+  role : LineRole := .plain
 deriving Inhabited
 
 private def ln (segs : Array (String × Style)) (fill : Style := {}) (toggle : Option Toggle := none) :
@@ -324,18 +346,20 @@ def goalLines (st : InfoviewState) (th : Theme) (i : Nat) (g : UIGoal) (single :
   let mut out := #[]
   -- a lone unnamed plain goal needs no header (external engine text)
   if !(single && g.userName?.isNone && g.goalPrefix.isEmpty) then
-    out := out.push (ln #[("   " ++ arrow st t, {}), (name, th.header)] {} (some t))
+    out := out.push { ln #[("   " ++ arrow st t, {}), (name, if st.gui then caseStyle th else th.header)] {} (some t) with role := .goalHead }
   let mark (ins rem : Bool) : String × Style :=
     if ins then ("   + ", insertedStyle) else if rem then ("   - ", removedStyle) else ("     ", {})
   if !isCollapsed st t then
     for hi in [0:g.hyps.size] do
       let h := g.hyps[hi]!
       let st' := if h.isInstance then th.dim else {}
+      -- round 5 V6: the names in `infoview.hyp` (the infoview's `.goal-hyp`) in the pixel GUI
+      let nameSt := if st.gui && !h.isInstance then hypStyle th else st'
       let names := " ".intercalate h.names.toList
       let tl := (h.type.splitOn "\n").toArray
       for j in [0:tl.size] do
         let lead : Array (String × Style) :=
-          if j == 0 then #[mark h.isInserted h.isRemoved, (names ++ " : ", st')]
+          if j == 0 then #[mark h.isInserted h.isRemoved, (names, nameSt), (" : ", st')]
           else #[("     ", {}), (String.ofList (List.replicate (names.length + 3) ' '), st')]
         let (ts, trefs) := lineSegs th st' h.type h.typeSpans j i (.hyp hi) (segsLen lead)
         let mut segs := lead ++ ts
@@ -349,16 +373,19 @@ def goalLines (st : InfoviewState) (th : Theme) (i : Nat) (g : UIGoal) (single :
             refs := refs ++ vrefs
         out := out.push { ln segs with spans := refs }
   let tl := (g.type.splitOn "\n").toArray
+  let tgt := if st.gui then goalStyle th else targetStyle
   if g.goalPrefix.isEmpty then
     for r in tl do
-      let sty := if r.startsWith "⊢" then targetStyle else {}
-      out := out.push { ln #[("     ", {}), (r, sty)] with indent := if r.startsWith "⊢ " then 7 else 4 }
+      let sty := if r.startsWith "⊢" then tgt else {}
+      let segs := if st.gui && r.startsWith "⊢" then #[("     ", {}), ("⊢", turnstileStyle th), ((r.drop 1).toString, tgt)]
+        else #[("     ", {}), (r, sty)]
+      out := out.push { ln segs with indent := if r.startsWith "⊢ " then 7 else 4 }
   else
     let pad := String.ofList (List.replicate g.goalPrefix.length ' ')
     for j in [0:tl.size] do
       let m := if j == 0 then mark g.isInserted g.isRemoved else ("     ", {})
-      let lead := #[m, ((if j == 0 then g.goalPrefix else pad), targetStyle)]
-      let (ts, refs) := lineSegs th targetStyle g.type g.typeSpans j i .target (segsLen lead)
+      let lead := #[m, ((if j == 0 then g.goalPrefix else pad), if st.gui then turnstileStyle th else targetStyle)]
+      let (ts, refs) := lineSegs th tgt g.type g.typeSpans j i .target (segsLen lead)
       out := out.push { ln (lead ++ ts) with indent := 5 + g.goalPrefix.length, spans := refs }
   return out
 
@@ -366,10 +393,10 @@ def goalLines (st : InfoviewState) (th : Theme) (i : Nat) (g : UIGoal) (single :
 line jumps to the diagnostic's start (U11). -/
 def messageLines (th : Theme) (d : Diag) : Array Line :=
   let ls := (d.message.splitOn "\n").toArray
-  (#[ln #[("   " ++ severityWord d.severity ++ ":", severityStyle th d.severity),
-         (" " ++ ls.getD 0 "", {})]] ++
+  (#[{ ln #[("   " ++ severityWord d.severity ++ ":", severityStyle th d.severity),
+         (" " ++ ls.getD 0 "", {})] with role := .message d.severity }] ++
     (ls.extract 1 ls.size).map fun l => ln #[("     " ++ l, {})]).map
-    fun l => { l with target := some d.start }
+    fun (l : Line) => { l with target := some d.start }
 
 /-- Every logical line, title first. -/
 def lines (st : InfoviewState) (th : Theme) : Array Line := Id.run do
@@ -382,7 +409,7 @@ def lines (st : InfoviewState) (th : Theme) : Array Line := Id.run do
     | _ => if gs.isEmpty || st.buttons then "Tactic state" else s!"Tactic state ({plural gs.size "goal"})"
   -- WP3-U8: `▾ Tactic state  2 goals` with the count in `accent`
   let count := if st.buttons && !gs.isEmpty && sec != .expectedType then #[("  " ++ plural gs.size "goal", th.accent)] else #[]
-  out := out.push (ln (#[(" " ++ arrow st t, {}), (head, th.header)] ++ count) {} (some t))
+  out := out.push { ln (#[(" " ++ arrow st t, {}), (head, th.header)] ++ count) {} (some t) with role := .section }
   if !isCollapsed st t then
     if gs.isEmpty && st.goals.accomplished && st.goals.note?.isNone then
       out := out.push (ln #[("   Goals accomplished ✓", th.success)])  -- E2b
@@ -393,22 +420,22 @@ def lines (st : InfoviewState) (th : Theme) : Array Line := Id.run do
         out := out ++ goalLines st th i gs[i]! (gs.size == 1)
   if !st.messagesAt.isEmpty then
     let t := Toggle.section .messages
-    out := out.push (ln #[(" " ++ arrow st t, {}), (s!"Messages ({st.messagesAt.size})", th.header)] {} (some t))
+    out := out.push { ln #[(" " ++ arrow st t, {}), (s!"Messages ({st.messagesAt.size})", th.header)] {} (some t) with role := .section }
     if !isCollapsed st t then
       for d in st.messagesAt do out := out ++ messageLines th d
   if !st.allMessages.isEmpty then
     let t := Toggle.section .allMessages
-    out := out.push (ln #[(" " ++ arrow st t, {}), (s!"All messages ({st.allMessages.size})", th.header)] {} (some t))
+    out := out.push { ln #[(" " ++ arrow st t, {}), (s!"All messages ({st.allMessages.size})", th.header)] {} (some t) with role := .section }
     if !isCollapsed st t then
       for d in st.allMessages do
         let first := (d.message.splitOn "\n").headD ""
         out := out.push { ln #[(s!"   L{d.start.line + 1}:C{d.start.col + 1} ", {}),
           (severityWord d.severity ++ ":", severityStyle th d.severity), (" " ++ first, {})] with
-          target := some d.start }
+          target := some d.start, role := .message d.severity }
   -- WP3-U8: the restart button
   if st.buttons && st.restart then
     out := out.push (ln #[("", {})])
-    out := out.push (ln #[(" ", {}), ("[ Restart File ]", th.accent)] {} (some .restart))
+    out := out.push { ln #[(" ", {}), ("[ Restart File ]", th.accent)] {} (some .restart) with role := .restart }
   return out
 
 /-- Exactly `width` cells from styled characters: wide glyphs take a continuation cell (or a
@@ -468,6 +495,8 @@ structure Built where
   targets : Array (Option Pos) := #[]
   /-- E2b: hoverable spans per row, `[c0, c1)` cell columns. -/
   spans : Array (Array (Nat × Nat × SpanRef)) := #[]
+  /-- Round 5 V6: each row's line role (`LineRole`; every row of the line). -/
+  roles : Array LineRole := #[]
 
 /-- Round 4 C2: the rows of logical lines `ls` wrapped at `width` (the body of `buildAll`;
 the Markdown preview and the hover box lay out `Markdown.render`'s lines with it). -/
@@ -477,7 +506,8 @@ def layoutLines (ls : Array Line) (width : Nat) : Built :=
     { rows := b.rows ++ rows
       toggles := b.toggles ++ (Array.range rows.size).map (fun j => if j == 0 then l.toggle else none)
       targets := b.targets ++ Array.replicate rows.size l.target
-      spans := b.spans ++ sps }
+      spans := b.spans ++ sps
+      roles := b.roles ++ Array.replicate rows.size l.role }
 
 def buildAll (st : InfoviewState) (th : Theme) (width : Nat) : Built :=
   layoutLines (lines st th) width

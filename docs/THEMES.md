@@ -328,9 +328,9 @@ the colour-registry default; an arrow the blended value the preset uses:
 | `chrome.pickerGroup` (V2) | `pickerGroup.foreground` / — | `#BFBFBF` | — | — | 2026-dark / — |
 | `chrome.pickerGroupBorder` (V2) | `pickerGroup.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
 | `infoview.goal` | `editor.foreground` / — | `#BBBEBF` | — | — | 2026-dark / — |
-| `infoview.hyp` | `tm:variable.other.readwrite` / — | `#C9D1D9` | — | — | tm 2026-dark `variable.other` / — |
-| `infoview.turnstile` | `tm:keyword.other.lean4` / — | `#FF7B72` | — | — | tm 2026-dark `keyword` / — |
-| `infoview.case` | `descriptionForeground` / — | `#8C8C8C` | — | — | 2026-dark / — |
+| `infoview.hyp` | `lean4:lean4.infoView.hypothesisName` / — | `#FFCC00` | — | — | lean4 lean4.infoView.hypothesisName / — |
+| `infoview.turnstile` | `lean4:lean4.infoView.turnstile` / — | `#569CD6` | — | — | lean4 lean4.infoView.turnstile / — |
+| `infoview.case` | `lean4:lean4.infoView.caseLabel` / — | `#A1DF90` | — | — | lean4 lean4.infoView.caseLabel / — |
 | `infoview.stale` | `disabledForeground` / — | `#555555` | — | — | 2026-dark / — |
 | `panel.header` | `panelTitle.activeForeground` / `panel.background` | `#BFBFBF` | `#191A1B` | — | 2026-dark / 2026-dark |
 | `panel.selection` | `list.activeSelectionForeground` / `list.activeSelectionBackground` | `#EDEDED` | `#FFFFFF22` → `#383939` | — | 2026-dark / 2026-dark |

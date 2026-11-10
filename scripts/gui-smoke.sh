@@ -183,5 +183,9 @@ for z in v5_zoom_p3 v5_zoom_m2; do
   zn="$(python3 tests/gui/png_probe.py nearpt "$out/$z.png" 1440 240 600 246 840 42 43 44 3)"
   [ "$zn" = "$z0" ] || { echo "gui-smoke: FAIL ($z: the side bar's edge moved with the zoom: $zn vs $z0)"; exit 1; }
 done
+# round 5 V6: the cell pages on the pixel layer (docs/status/WP5-V6.md); probes per surface
+rV6="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/v6_infoview.txt tests/fixtures/v6/Goals.lean)" && ! echo "$rV6" | grep -q "^shot missing" && res="$res"$'\n'"$rV6" || { echo "$rV6"; echo "gui-smoke: FAIL (tests/gui/v6_infoview.txt)"; exit 1; }
+nV6="$(python3 tests/gui/png_probe.py nearpt "$out/v6_infoview.png" 1440 1150 60 1440 860 41 122 160 3)"
+[ "${nV6:-0}" -ge 5 ] || { echo "gui-smoke: FAIL (v6_infoview: no Restart File button, $nV6 per mille near #297AA0)"; exit 1; }
 echo "gui-smoke: PASS (exit 0; window shots $(echo "$res" | sed -n 's/^shot: //p' | tr '\n' ' '))"
 exit 0

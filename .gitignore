@@ -21,6 +21,8 @@ docs/qa/**/*.png
 !docs/qa/round6/v4/*.png
 # V5 comparisons, before / after / VS Code (WP5-V5)
 !docs/qa/round6/v5/*.png
+# V6 comparisons, before / after (WP5-V6)
+!docs/qa/round6/v6/*.png
 *.ndjson
 __pycache__/
 .claude/
