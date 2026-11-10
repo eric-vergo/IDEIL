@@ -11,6 +11,7 @@ import Ideil.UI.PxFind
 import Ideil.UI.PxTitle
 import Ideil.UI.PxDialog
 import Ideil.UI.PxInfo
+import Ideil.UI.PxWelcome  -- round 5 V4
 
 /-!
 # Pixel chrome (round 5 V1)
@@ -220,7 +221,7 @@ def statusCol? (s : State) (x y : Nat) : Option Nat := do
   hitCol (segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW placement) placement p.geom.cellW p.statusItems.x x
 
 /-- Every pixel chrome op of the frame (V1: the status bar; V3: the tab strips). -/
-def ops (s : State) : Array ChromeOp := PxTitle.ops s ++ PxSide.ops s ++ PxTabs.ops s ++ PxInfo.ops s ++ PxCrumbs.ops s ++ PxPanel.ops s ++ PxScroll.ops s ++ statusOps s
+def ops (s : State) : Array ChromeOp := PxWelcome.ops s ++ PxTitle.ops s ++ PxSide.ops s ++ PxTabs.ops s ++ PxInfo.ops s ++ PxCrumbs.ops s ++ PxPanel.ops s ++ PxScroll.ops s ++ statusOps s
 
 /-- Round 5 V3: the overlays in pixels (over everything): the quick pick, the context menus. -/
 def overlayOps (s : State) : Array ChromeOp := PxFind.ops s ++ PxDialog.toastOps s ++ PxPick.ops s ++ PxMenu.ops s ++ PxDialog.dialogOps s

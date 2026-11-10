@@ -84,6 +84,84 @@ def actions (s : State) (p : PxLayout) : Array (Nat × PxRect × Nat) := Id.run 
       x := x - 26
   return out
 
+/-- Round 5 V4: an empty list tab's message (the cell body's first row) in the UI font, 22 high and
+20 in (`.markers-panel .message-box-container`), as VS Code shows "No problems have been detected…",
+over the monospace cell text. -/
+def emptyOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
+  let pn := s.panel
+  let empty := match pn.tab with
+    | .problems => s.problems.isEmpty | .references => pn.refs.isEmpty
+    | .audit => pn.auditRows.isEmpty | .sorries => pn.sorryRows.isEmpty | _ => false
+  if !empty || pn.tab == .sorries then return #[]  -- Sorries has a button row above its list
+  let msg := match pn.tab with
+    | .problems => "No problems in the open files or the last build"
+    | .audit => "No audit yet (Comparator: Audit Challenge vs Solution)"
+    | _ => "No references (Shift-F12 on an identifier lists them here)"
+  let h := header p
+  let y := h.y + h.h
+  let bot := p.panel.y + p.panel.h
+  if y + 24 > bot then return #[]
+  let m := s.uiMetrics
+  let bg := bgOf s .panel s.theme.editor.bg
+  #[.rect h.x y h.w 24 bg, .text (h.x + 20) (y + (22 - min 22 (m.lineBox font)) / 2) (m.ellipsize font 400 msg (h.w - min h.w 28)) font
+    (fgOf s .panel s.theme.editor.fg)]
+
+/-- Round 5 V4: the body under the header (points). -/
+def bodyRect (p : PxLayout) : PxRect :=
+  let h := header p
+  let y := h.y + h.h
+  let bot := p.panel.y + p.panel.h - min (p.panel.y + p.panel.h) 1
+  ⟨h.x, y, h.w, bot - min bot y⟩
+
+/-- Round 5 V4: the Problems list's rows in pixels: (first problem shown, rows that fit). The cell
+list keeps the selection inside its 18 point rows; the 22 point rows show a window that holds it. -/
+def problemWindow (s : State) (p : PxLayout) : Nat × Nat :=
+  let n := (bodyRect p).h / VsM.rowH
+  let (sel, sc) := s.panel.listPos.getD (0, 0)
+  let start := max sc (sel + 1 - min (sel + 1) n)
+  (start, n)
+
+/-- Round 5 V4: the Problems tab's rows as VS Code's markers list: 22 high, the severity codicon
+(16, `editorError/Warning/Info.foreground`), the message (13), then dim the file and `[Ln, Col]`;
+the selection `list.activeSelectionBackground` while the panel has the focus (else the inactive
+one), a hovered row `list.hoverBackground`. Over the monospace cell rows. -/
+def problemOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
+  if s.panel.tab != .problems then return #[]
+  let probs := s.problems
+  if probs.isEmpty then return #[]
+  let m := s.uiMetrics
+  let th := s.theme
+  let b := bodyRect p
+  if b.h < VsM.rowH then return #[]
+  let bg := bgOf s .panel th.editor.bg
+  let mut out : Array ChromeOp := #[.rect b.x b.y b.w (b.h / 2) bg, .rect b.x b.y b.w b.h bg (VsM.radius - 1)]
+  let (start, n) := problemWindow s p
+  let (sel, _) := s.panel.listPos.getD (0, 0)
+  let focused := s.focus == Focus.panel
+  out := out.push (.clip b.x b.y b.w b.h)
+  for i in [0:n] do
+    let some q := probs[start + i]? | break
+    let r : PxRect := ⟨b.x, b.y + i * VsM.rowH, b.w, VsM.rowH⟩
+    let hov := hovered s r
+    if start + i == sel then
+      out := out.push (.rect r.x r.y r.w r.h (bgOf s (if focused then .listActiveSel else .listInactiveSel) th.tabActiveBg))
+      if focused then out := out.push (.stroke r.x r.y r.w r.h (fgOf s .listFocusOutline th.accent.fg) 1)
+    else if hov then out := out.push (.rect r.x r.y r.w r.h (bgOf s .listHover th.tabActiveBg))
+    let cp := Codicon.cp (match q.severity with | .error => "error" | .warning => "warning" | .info => "info")
+    if m.icons then out := out.push (.icon cp (r.x + 12) (r.y + 3) 16 (th.diag q.severity).fg)
+    let ty := r.y + (r.h - min r.h (m.lineBox font)) / 2
+    let msg := ((q.message.splitOn "\n").headD "").trimAscii.toString
+    let place := s!"{q.label}  [Ln {q.pos.line + 1}, Col {q.pos.col + 1}]"
+    let pw := m.widthPt font 400 place
+    let x0 := r.x + 34
+    let room := r.w - min r.w (34 + 12)
+    let msgShown := m.ellipsize font 400 msg (if pw + 80 < room then room - pw - 8 else room)
+    out := out.push (.text x0 ty msgShown font th.editor.fg)
+    let mw := m.widthPt font 400 msgShown
+    if mw + 8 + pw ≤ room then out := out.push (.text (x0 + mw + 8) ty place font th.dim.fg)
+  out := out.push .unclip
+  return out
+
 def ops (s : State) : Array ChromeOp := Id.run do
   let l := layout s
   let some p := l.px | return #[]
@@ -100,7 +178,8 @@ def ops (s : State) : Array ChromeOp := Id.run do
     if act then out := out.push (.rect pl.box.x pl.box.y pl.box.w pl.box.h (bgOf s .listInactiveSel th.tabActiveBg) VsM.radiusSmall)
     else if hov then out := out.push (.rect pl.box.x pl.box.y pl.box.w pl.box.h (bgOf s .listHover th.tabActiveBg) VsM.radiusSmall)
     let ty := pl.box.y + (24 - min 24 (m.lineBox font)) / 2
-    out := out.push (.text (pl.box.x + 8) ty pl.label font (if act || hov then fgA else fgI))
+    -- round 5 V4: the active pill's label `modernTab.activeForeground` (#EDEDED), a hovered one `list.hoverForeground`
+    out := out.push (.text (pl.box.x + 8) ty pl.label font (if act then fgOf s .listInactiveSel fgA else if hov then fgOf s .listHover fgA else fgI))
     if !pl.badge.isEmpty then
       let bx := pl.box.x + 8 + m.widthPt font 400 pl.label + 6
       let bw := m.widthPt 11 600 pl.badge + 8
@@ -110,6 +189,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
     for (cp, b, _) in actions s p do
       if hovered s b then out := out.push (.rect b.x b.y b.w b.h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
       out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (fgOf s .iconFg fgI))
+  out := out ++ emptyOps s p ++ problemOps s p
   let _ := h
   return out
 
@@ -128,6 +208,14 @@ def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
   let h := header p
   let sash : PxRect := ⟨p.panel.x, p.editor.y + p.editor.h, p.panel.w, p.panel.y - min p.panel.y (p.editor.y + p.editor.h)⟩
   if sash.contains x y || (p.panel.contains x y && y < p.panel.y + 1) then return (freeCell s).getD (s.cols, s.rows)
+  -- round 5 V4: a Problems row in pixels → its cell row
+  let b := bodyRect p
+  if s.panel.tab == .problems && !s.problems.isEmpty && b.contains x y then
+    let (start, n) := problemWindow s p
+    let i := (y - b.y) / VsM.rowH
+    let (_, sc) := s.panel.listPos.getD (0, 0)
+    if i < n && start + i < s.problems.size then return (l.panel.x + 2, l.panel.y + 1 + (start + i - sc))
+    return (s.cols, s.rows)
   if !h.contains x y then none
   if let some pl := (pills s p).find? (·.box.contains x y) then return (l.panel.x + pl.a + 1, l.panel.y)
   if let some (_, _, c) := (actions s p).find? (·.2.1.contains x y) then return (l.panel.x + c, l.panel.y)

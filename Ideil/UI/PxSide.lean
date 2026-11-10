@@ -70,15 +70,18 @@ def activityOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   if !m.icons then return #[]
   let fgA := fgOf s .activityBar s.theme.editor.fg
   let fgI := fgOf s .activityBarInactiveFg s.theme.dim.fg
-  let actBg := bgOf s .activityBarActiveBg s.theme.tabActiveBg
+  -- round 5 V4: modern UI's items: active `modernActivityBarItem.activeBackground` = `list.inactiveSelectionBackground`
+  -- with its foreground (#EDEDED), hovered `list.hoverBackground` / `list.hoverForeground`; the 24 point icon
+  -- centred in the 36 point action of the 44 card (x 14: lane 4 + (36 − 24) / 2), the indicator 32 r4
+  let actBg := bgOf s .listInactiveSel (bgOf s .activityBarActiveBg s.theme.tabActiveBg)
   let mut out := #[]
   for (it, r) in items p do
     let active := it == .explorer && !p.sidebar.isEmpty
     let hov := hovered s r
-    let (ix, iy) := (r.x + 8, r.y + (r.h - 24) / 2)  -- the capture: the icon 8 in from the card
+    let (ix, iy) := (r.x + 10, r.y + (r.h - 24) / 2)
     if active || hov then
       out := out.push (.rect (ix - 4) (iy - 4) 32 32 (if active then actBg else bgOf s .listHover actBg) VsM.radiusSmall)
-    out := out.push (.icon it.icon ix iy 24 (if active || hov then fgA else fgI))
+    out := out.push (.icon it.icon ix iy 24 (if active then fgOf s .listInactiveSel fgA else if hov then fgOf s .listHover fgA else fgI))
     if it == .scm && scmCount s > 0 then
       let t := toString (scmCount s)
       let tw := m.widthPt 9 600 t
@@ -148,7 +151,9 @@ def rows (s : State) (l : Layout) : Array Row := Id.run do
       let right := if !n.isDir && dirty.contains n.path then (if right.isEmpty then "●" else right ++ " ●") else right
       let lfg := match gm with | some g => (g.style th).fg | none => fg
       if row.depth == 0 && n.isDir then
-        out := out.push { depth := 0, twistie := some n.expanded, label := n.name.toUpper, fg, weight := 700, size := 11,
+        -- round 5 V4: modern UI's pane headers: 12 point semibold, not uppercase (the workspace
+        -- folder's name as it is: `.preserve-workspace-name-case`)
+        out := out.push { depth := 0, twistie := some n.expanded, label := n.name, fg, weight := 600, size := 12,
                           header := true, selected := s.focus == Focus.sidebar && i == t.sel }
       else
         out := out.push { depth := row.depth - min row.depth 1, twistie := if n.isDir then some n.expanded else none,
@@ -157,7 +162,7 @@ def rows (s : State) (l : Layout) : Array Row := Id.run do
                           selected := s.focus == Focus.sidebar && i == t.sel, active := !n.isDir && n.path == activeP }
   -- the OUTLINE section
   if !orc.isEmpty then
-    out := out.push { depth := 0, twistie := some s.outlineOpen, label := "OUTLINE", fg, weight := 700, size := 11, header := true }
+    out := out.push { depth := 0, twistie := some s.outlineOpen, label := "Outline", fg, weight := 600, size := 12, header := true }
     if s.outlineOpen then
       let ss := s.cur.symbols
       let body := orc.h - 1
@@ -178,6 +183,21 @@ def rows (s : State) (l : Layout) : Array Row := Id.run do
           | none => out := out.push { depth := 0, label := "", fg }
   return out
 
+/-- Round 5 V4: modern UI's pane headers are 28 high (`applyPaneHeaderSize`), list rows 22. -/
+def headerH : Nat := 28
+
+/-- Round 5 V4: the point rectangle of row `k` given the rows' header flags (a header 28 high). -/
+def rowRectH (p : PxLayout) (hdr : Array Bool) (k : Nat) : PxRect := Id.run do
+  let mut y := p.sidebar.y + 1 + VsM.paneTitleH
+  for j in [0:k] do y := y + (if hdr.getD j false then headerH else VsM.rowH)
+  return ⟨p.sidebar.x + 1, y, p.sidebar.w - min p.sidebar.w 2, if hdr.getD k false then headerH else VsM.rowH⟩
+
+/-- The rows' header flags of the frame. -/
+def headerFlags (s : State) : Array Bool := (rows s (layout s)).map (·.header)
+
+/-- The rectangle of row `k` in the frame (the headers 28 high). -/
+def rowRectS (s : State) (p : PxLayout) (k : Nat) : PxRect := rowRectH p (headerFlags s) k
+
 def sidebarOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   let l := layout s
   if p.sidebar.isEmpty then return #[]
@@ -187,25 +207,29 @@ def sidebarOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   let tr := titleRect p
   let mut out : Array ChromeOp := #[]
   -- the title: EXPLORER, the actions while the pointer is over the side bar
-  out := out.push (.text (tr.x + 20) (tr.y + (tr.h - min tr.h (m.lineBox 11)) / 2) "EXPLORER" 11 (fgOf s .sidebarTitle fg))
+  -- round 5 V4: modern UI's part title: 12 point semibold, capitalised, 8 in (`.title-label h2`)
+  out := out.push (.text (tr.x + 8) (tr.y + (tr.h - min tr.h (m.lineBox 12)) / 2) "Explorer" 12 (fgOf s .sidebarTitle fg) 600)
   let overSide := hovered s p.sidebar
   if overSide && m.icons then
     for (_, cp, b) in titleActions p do
       if hovered s b then out := out.push (.rect b.x b.y b.w b.h (bgOf s .toolbarHoverBg th.sidebarBg) VsM.radiusSmall)
       out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (fgOf s .iconFg th.dim.fg))
   let rs := rows s l
+  let hdr := rs.map (·.header)
   let focused := s.focus == Focus.sidebar
   let selBg := if focused then bgOf s .listActiveSel th.tabActiveBg else bgOf s .listInactiveSel th.tabActiveBg
   out := out.push (.clip p.sidebar.x (tr.y + tr.h) p.sidebar.w (p.sidebar.h - min p.sidebar.h (tr.h + 2)))
   for k in [0:rs.size] do
     let r := rs[k]!
-    let rr := rowRect p k
+    let rr := rowRectH p hdr k
     let rowHov := hovered s rr && !r.label.isEmpty
-    if r.header && k > 0 then out := out.push (.rect rr.x rr.y rr.w 1 (fgOf s .sectionHeaderBorder th.borderLine))
+    -- round 5 V4: a header's top line inset 4 each side (`.pane-header:before`), its hover r4
+    if r.header && k > 0 then out := out.push (.rect (rr.x + 4) rr.y (rr.w - min rr.w 8) 1 (fgOf s .sectionHeaderBorder th.borderLine))
     if r.selected then
       out := out.push (.rect rr.x rr.y rr.w rr.h selBg)
       if focused then out := out.push (.stroke rr.x rr.y rr.w rr.h (fgOf s .listFocusOutline th.accent.fg) 1)
     else if r.active && !focused && !r.header then out := out.push (.rect rr.x rr.y rr.w rr.h (bgOf s .listInactiveSel th.tabActiveBg))
+    else if rowHov && r.header then out := out.push (.rect (rr.x + 4) (rr.y + 2) (rr.w - min rr.w 8) (rr.h - 4) (bgOf s .listHover th.tabActiveBg) VsM.radiusSmall)
     else if rowHov then out := out.push (.rect rr.x rr.y rr.w rr.h (bgOf s .listHover th.tabActiveBg))
     let x0 := rr.x + (if r.header then 2 else 8) + r.depth * 8
     -- indent guides (VS Code's `onHover`)
@@ -256,7 +280,15 @@ def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
   if s.tree.root.toString.isEmpty && (sidebarOps.openButton p).contains x y then return (l.sidebar.x + 2, l.sidebar.y)
   let top := p.sidebar.y + 1 + VsM.paneTitleH
   if y < top then return nowhere
-  let k := (y - top) / VsM.rowH
+  -- round 5 V4: the rows' heights (headers 28)
+  let hdr := headerFlags s
+  let mut k := 0
+  let mut y0 := top
+  while k < l.sidebar.h do
+    let h := if hdr.getD k false then headerH else VsM.rowH
+    if y < y0 + h then break
+    y0 := y0 + h
+    k := k + 1
   if k ≥ l.sidebar.h then return nowhere
   let col := min (l.sidebar.x + l.sidebar.w - min (l.sidebar.x + l.sidebar.w) 3) ((x - min x (p.sidebar.x + 1)) * 100 / max p.geom.cellW 1 + l.sidebar.x)
   return (col, l.sidebar.y + k)
@@ -294,6 +326,7 @@ def targets (s : State) : Array (String × PxRect) := Id.run do
     let k := match c with | .treeNewFile => "newFile" | .treeNewFolder => "newFolder" | _ => "refresh"
     out := out.push (s!"side.action:{k}", b)
   let rs := rows s l
+  let hdr := rs.map (·.header)
   let orc := Chrome.outlineRect s l
   let treeH := l.sidebar.h - orc.h
   for k in [0:rs.size] do
@@ -301,7 +334,7 @@ def targets (s : State) : Array (String × PxRect) := Id.run do
     if r.label.isEmpty then continue
     let n := r.label.map fun c => if c == ' ' then '_' else c
     let kind := if k < treeH then "tree" else if r.header then "section" else "outline"
-    out := out.push (if kind == "section" then ("section:outline", rowRect p k) else (s!"{kind}:{n}", rowRect p k))
+    out := out.push (if kind == "section" then ("section:outline", rowRectH p hdr k) else (s!"{kind}:{n}", rowRectH p hdr k))
   if s.tree.root.toString.isEmpty then out := out.push ("side.openFolder", sidebarOps.openButton p)
   return out
 

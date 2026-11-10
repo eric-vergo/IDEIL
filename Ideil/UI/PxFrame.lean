@@ -83,6 +83,7 @@ def toCell (s : State) (x y : Nat) (strict : Bool := false) : Option (Nat × Nat
   if let some c := PxTabs.cellAt? s x y then return c  -- a tab's close button
   if let some c := PxSide.cellAt? s x y then return c  -- the side bar's 22 point rows
   if let some c := PxCrumbs.cellAt? s x y then return c  -- a breadcrumb segment
+  if let some c := PxWelcome.cellAt? s x y then return c  -- round 5 V4: the Welcome page's rows
   if let some c := PxInfo.cellAt? s x y then return c  -- the infoview's strip
   if let some c := PxPanel.cellAt? s x y then return c  -- the panel header and its sash
   -- strict: a gap between the cards (and the activity bar) is no cell; inside a card the tiles,
@@ -133,7 +134,10 @@ def decoOps (s : State) (p : PxLayout) (ts : Array PxTile) (d : Deco) : Array Ch
 /-- The cards under the tiles: the shell (VS Code's `modernUI.shellBackground` = the title bar's
 background), the activity bar, the side bar, the editor and the panel cards. -/
 def cardOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
-  let shell := bgOr s .titleBar s.theme.editor.bg
+  -- round 5 V4: an inactive window's shell is `titleBar.inactiveBackground`: in the dark presets the
+  -- editor background (Dark 2026 #121314, Dark Modern #1F1F1F), in the light ones the active colour
+  let dark := match s.theme.editor.bg with | .rgb r g b => r.toNat + g.toNat + b.toNat ≤ 384 | _ => true
+  let shell := if !p.geom.focused && dark then s.theme.editor.bg else bgOr s .titleBar s.theme.editor.bg
   let mut out : Array ChromeOp := #[.rect 0 0 p.window.w p.window.h shell]
   let card (r : PxRect) (bg : Color) : Array ChromeOp :=
     if r.isEmpty then #[] else #[.rect r.x r.y r.w r.h bg VsM.radius]
@@ -155,6 +159,17 @@ def borderOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   out := out ++ st p.panel (fgOr s .panelBorder line)
   return out
 
+/-- Round 5 V4: the hover's and the completion list's shadows (`--vscode-shadow-lg`: their boxes are
+cells of the editor tile, so the shadow is drawn over the tiles, outside the box only). -/
+def popupShadows (s : State) (l : Layout) (p : PxLayout) (ts : Array PxTile) : Array ChromeOp := Id.run do
+  if s.overlay.isSome then return #[]
+  let mut rs : Array Rect := #[]
+  if let some h := s.hover? then rs := rs.push (hoverRect s l h)
+  if let some c := s.completion? then rs := rs.push (completionRect s l c)
+  return rs.filter (!·.isEmpty) |>.map fun r =>
+    let q := rectPt p ts r
+    .shadow q.x q.y q.w q.h (.rgb 0 0 0) s.theme.radiusPx 12 36
+
 /-- The composed frame of `scr` (`render s`): tiles, chrome (cards, `.tiles`, borders, the pixel
 elements, the decorations in points), images and the cursor at their points. `scr` unchanged
 without pixel geometry. -/
@@ -164,7 +179,7 @@ def screen (s : State) (scr : Screen) : Screen := Id.run do
   let msgInk := !l.message.isEmpty && rowInked scr l.message.y
   let ts := tiles s msgInk
   let tileNums := ts.foldl (init := #[]) fun a t => a ++ #[t.src.x, t.src.y, t.src.w, t.src.h, t.x, t.y]
-  let chrome := cardOps s p ++ #[ChromeOp.tiles] ++ PxChrome.ops s ++
+  let chrome := cardOps s p ++ #[ChromeOp.tiles] ++ PxChrome.ops s ++ popupShadows s l p ts ++
     scr.decos.flatMap (decoOps s p ts) ++ borderOps s p ++ PxChrome.overlayOps s
   let images := scr.images.map fun d =>
     let q := rectPt p ts ⟨d.x, d.y, d.w, d.h⟩
