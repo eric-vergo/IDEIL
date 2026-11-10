@@ -692,7 +692,8 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     sh := { sh with jobs := sh.jobs.push t }
   | .io (.deletePath p) =>
     let t ← IO.asTask do
-      let r ← try Ideil.Rt.IO.removeAll p; pure (true, "") catch e => pure (false, toString e)
+      -- F-3 (QA8-319): to the Trash (`Project.moveToTrash`)
+      let r ← try (if ← Ideil.Project.Tree.moveToTrash p then pure (true, "trash") else pure (true, "")) catch e => pure (false, toString e)
       return Event.app (.pathDeleted p r.1 r.2)
     sh := { sh with jobs := sh.jobs.push t }
   | .io (.saveRecent files) => Ideil.Project.Tree.writeRecent files
@@ -983,7 +984,7 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   let st := match sess? with
     | some sess => { st.applySessionPrefs sess with active, sessionSaved := some sess, sessionRestored? := some sess }
     | none => st
-  let st := { st with sessionOn, homeDir := (← IO.getEnv "HOME").getD "" }  -- F (QA7-404)
+  let st := { st with sessionOn, homeDir := (← IO.getEnv "HOME").getD "", trashOn := ← Ideil.Project.Tree.trashAvailable }  -- F (QA7-404); F-3
   -- F-3 (QA8-317): the session's right group again (the active tab's group focused)
   let st := State.splitRestored st rightPaths
   -- WP4-W1: no file: the Welcome tab, and the folder's tree in the sidebar

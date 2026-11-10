@@ -804,6 +804,8 @@ structure State where
   /-- Round 5 F-3 (QA8-313): a single press on this file's Explorer row opened it: when it arrives the
   keyboard focus stays in the tree (VS Code), so F2 renames the file and the arrows move in the tree. -/
   treeFocusFor : Option System.FilePath := none
+  /-- Round 5 F-3 (QA8-319): Explorer deletes go to the Trash (`Project.Tree.trashAvailable`). -/
+  trashOn : Bool := false
   /-- WP3-U8: the panel's height before `⤢` maximised it. -/
   panelRowsPrev : Option (Option Nat) := none
   /-- Round 4 C1: the "project config changed" notice was shown (once per session). -/

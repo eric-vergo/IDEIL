@@ -183,6 +183,13 @@ def treeRenamePrompt (s : State) (p : System.FilePath) : State :=
 /-- `Delete…` of `p`: M1's dialog, `[Delete] [Cancel]` with Cancel selected. -/
 def treeDeleteDialog (s : State) (p : System.FilePath) (isDir : Bool) : State :=
   let name := p.fileName.getD p.toString
+  -- F-3 (QA8-319): with a Trash (`trashOn`), VS Code's wording and the item goes there
+  -- (`Project.Tree.moveToTrash`); without one, deleted for good as before
+  if s.trashOn then
+    s.openDialog { title := "Delete", body := #[s!"Are you sure you want to delete '{name}'{if isDir then " and its contents" else ""}?",
+                     s!"You can restore this {if isDir then "folder" else "file"} from the Trash."],
+                   buttons := #[("Move to Trash", .deletePath p), ("Cancel", .cancel)], sel := 1 }
+  else
   s.openDialog { title := "Delete", body := #[s!"Delete {name}{if isDir then " and everything in it" else ""}?", "This cannot be undone."],
                  buttons := #[("Delete", .deletePath p), ("Cancel", .cancel)], sel := 1 }
 
@@ -276,7 +283,8 @@ def treeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
         { s with other? := some { docs := kept, active := min g.active (kept.size - 1) } }
       | none => s
     let (s, c) := s.treeRelist (p.parent.getD p) none
-    some ({ s with message := s!"Deleted {p.fileName.getD p.toString}" }, c0 ++ c)
+    let name := p.fileName.getD p.toString
+    some ({ s with message := if err == "trash" then s!"Moved {name} to the Trash" else s!"Deleted {name}" }, c0 ++ c)
   | _ => none
 
 end State

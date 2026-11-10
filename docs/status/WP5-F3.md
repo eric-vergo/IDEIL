@@ -27,6 +27,7 @@ this file updated, so an interrupted run resumes from the table below.
 | QA8-314 | P4 | the targets file is written to `<file>.tmp` and renamed over the old one (`Raylib.setTargets`); a partly scrolled tab's `tab:` rectangle is cut to the strip's tab area (`PxTabs.targets`) | `see log` | `F3Round5` "QA8-314 …" |
 | V7 note | — | a menu under the pointer highlights the hovered row only (`PxMenu.levelOps`), not also its first / selected row | `see log` | `F3Round5` "QA8-304 / V7 note …" |
 | QA8-316 | P4 | defined: Git: Commit… must leave the index as it was when the commit fails. A tracked file is committed with `git commit --only -m <msg> -- <file>` (no `git add`: git stages it only for the commit and restores the index on failure); only an untracked file is added first, and IDEIL unstages it again (`git reset -q -- <file>`, `GitState.stagedForCommit`) when its commit fails | (next) | `Unit` "U6: a tracked file: commit --only …", "U6: a failed commit of a file IDEIL staged: unstaged again …" |
+| QA8-319 (Trash) | P4 | Explorer delete moves to the Trash (`Project.Tree.moveToTrash`: `/usr/bin/trash`, or `IDEIL_TRASH=<dir>`; `off`: deleted for good as before) with VS Code's wording and [Move to Trash]; the harnesses set `IDEIL_TRASH=off`. Split-adds-untitled and last-close-untitled kept and recorded (`docs/decisions/WP5-F3-trash.md`) | (next) | `F3Round5` "QA8-319 the Delete dialog with a Trash …", "QA8-319 moveToTrash …" |
 
 ## Real-project journey (QA8-301)
 

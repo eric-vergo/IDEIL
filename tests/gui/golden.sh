@@ -27,7 +27,7 @@ base=/tmp/ideil-golden
 run() {
   local script="$1" log="$2"; shift 2
   (cd "$base" && env IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG="$base/ui.conf" IDEIL_THEME=off IDEIL_GIT=off \
-    IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off \
+    IDEIL_TRASH=off IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off \
     IDEIL_BLUEPRINT_CACHE=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$root/tests/gui/$script" IDEIL_GUI_SHOT_DIR="$out" \
     ${GOLDEN_ENV:-} "$root/.lake/build/bin/ideil-gui" "$@" >"$log" 2>&1) &
   local pid=$!

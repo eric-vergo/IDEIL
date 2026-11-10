@@ -628,6 +628,7 @@ and the command row says whether the behaviour is tested.
 | `IDEIL_NO_MOUSE` | env | none | none | `test_t1b.py::T1bRawOutputTest.test_mouse_default_and_off` | none | none |
 | `IDEIL_OPEN_URL` | env | none | none | `test_b1.py::test_build_cancel_serve_open_stop` | `blueprint_build_mouse` | test hook |
 | `IDEIL_RECENT` | env | n.a. (test hook: the harnesses themselves set it) | n.a. | n.a. | n.a. | test hook (the harnesses set it to off) |
+| `IDEIL_TRASH` | env | none | `F3Round5: QA8-319 moveToTrash: into the Trash (restorable); IDEIL_TRASH=off deletes as before` | none | none | test hook too (the harnesses set it to off) |
 | `IDEIL_AEGUARD_LOG` | env | n.a. (test hook: the Apple Event guard's log, `c/ideil_aeguard.c`) | n.a. | n.a. | n.a. | `docs/decisions/WP5-F3-shutdown-incident.md` |
 | `IDEIL_GUI_INJECT` | env | n.a. (test hook: in-process taps for `tests/gui/mac_tap_check.sh`) | n.a. | n.a. | n.a. | `docs/QA-GUI.md` "Safety" (`tests/gui/mac_tap_check.sh`) |
 | `IDEIL_QUICKOPEN_IGNORED` | env | none | `F3Round5: QA8-306 quick open's scan: the sources, no _out (gitignored, and a default) nor *.log` | none | none | none |

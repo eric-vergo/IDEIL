@@ -308,7 +308,26 @@ def tabClip (check : Check) : IO Unit := do
   check "QA8-314 every tab: target inside the strip's horizontal extent (or wholly scrolled out)"
     (ts.all fun (_, r) => r.x ≥ st.rect.x || r.x + r.w ≤ st.rect.x) s!"{ts.map fun (n, r) => (n, r.x, r.w)} strip {st.rect.x}"
 
+/-- QA8-319: Explorer delete moves to the Trash (`IDEIL_TRASH=<dir>` here), with VS Code's wording. -/
+def trash (check : Check) : IO Unit := do
+  let s := { (V3Chrome.guiDocs 1440 900 #["/w/a.lean"]) with trashOn := true }
+  let d := s.treeDeleteDialog "/w/a.lean" false
+  check "QA8-319 the Delete dialog with a Trash: VS Code's wording, Move to Trash"
+    ((d.dialog?.map (·.body)) == some #["Are you sure you want to delete 'a.lean'?", "You can restore this file from the Trash."] &&
+     ((d.dialog?.map (·.buttons.map (·.1))) == some #["Move to Trash", "Cancel"])) ""
+  let tmp ← IO.FS.createTempDir
+  IO.FS.createDirAll (tmp / "trash")
+  IO.FS.writeFile (tmp / "x.lean") "x"
+  IO.FS.writeFile (tmp / "y.lean") "y"
+  let t1 ← Ideil.Project.Tree.moveToTrashWith (some (tmp / "trash").toString) (tmp / "x.lean")
+  let t2 ← Ideil.Project.Tree.moveToTrashWith (some "off") (tmp / "y.lean")
+  check "QA8-319 moveToTrash: into the Trash (restorable); IDEIL_TRASH=off deletes as before"
+    (t1 && (← (tmp / "trash" / "x.lean").pathExists) && !(← (tmp / "x.lean").pathExists) &&
+     !t2 && !(← (tmp / "y.lean").pathExists)) ""
+  IO.FS.removeDirAll tmp
+
 def run (check : Check) : IO Unit := do
+  trash check
   tabClip check
   gearMenu check
   quickOpenIgnore check

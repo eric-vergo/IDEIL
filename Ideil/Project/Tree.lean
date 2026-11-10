@@ -196,4 +196,29 @@ def rootOfDir (d : System.FilePath) : IO System.FilePath := do
   | some w => return FileTree.normPath w.root
   | none => return abs
 
+/-- Round 5 F-3 (QA8-319): where an Explorer delete goes: `IDEIL_TRASH=<dir>` (tests) that directory,
+`IDEIL_TRASH=off` (the test harnesses: the user's Trash is under HOME) nowhere (deleted for good, as
+before), else macOS's `/usr/bin/trash` when there is one. `true`: to a Trash. -/
+def trashAvailableWith (t : Option String) : IO Bool := do
+  match t with
+  | some "off" => return false
+  | some d => if d.isEmpty then System.FilePath.pathExists "/usr/bin/trash" else return true
+  | none => System.FilePath.pathExists "/usr/bin/trash"
+
+def trashAvailable : IO Bool := do trashAvailableWith (← IO.getEnv "IDEIL_TRASH")
+
+/-- Move `p` to the Trash (`trashAvailable`; `t`: the `IDEIL_TRASH` value), else delete it for good.
+`true`: it went to a Trash. -/
+def moveToTrashWith (t : Option String) (p : System.FilePath) : IO Bool := do
+  if !(← trashAvailableWith t) then Ideil.Rt.IO.removeAll p; return false
+  if let some d := t.filter (!·.isEmpty) then
+    Ideil.Rt.IO.rename p ((d : System.FilePath) / (p.fileName.getD "item"))
+    return true
+  let some o ← Ideil.Rt.IO.run { cmd := "/usr/bin/trash", args := #[p.toString], stdin := .null } (timeoutMs? := some 30000) (pollMs := 20)
+    | throw (IO.userError "trash timed out")
+  if o.exitCode != 0 then throw (IO.userError s!"trash: {(o.stdout ++ o.stderr).trimAscii}")
+  return true
+
+def moveToTrash (p : System.FilePath) : IO Bool := do moveToTrashWith (← IO.getEnv "IDEIL_TRASH") p
+
 end Ideil.Project.Tree
