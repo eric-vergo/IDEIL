@@ -339,7 +339,18 @@ def visualS3 (check : Check) : IO Unit := do
   check "V-4 Go Forward without forward history: no hover pill under the pointer"
     (!ops.any fun | .rect x y w h _ _ => x == b.x && y == b.y && w == b.w && h == b.h | _ => false) ""
 
+/-- FINDINGS-3 V-5: quick open's file rows show the file name first, its folder dimmed after it. -/
+def quickOpenRows (check : Check) : IO Unit := do
+  let s := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
+  let s := { s with tree := FileTree.ofRoot "/w" "/w", scan := some #["Review/Basic.lean"] }
+  let s := (Command.run .quickOpen s).1
+  let ops := PxPick.ops s
+  let texts := ops.filterMap fun | .text _ _ t _ _ _ _ => some t | _ => none
+  check "V-5 quick open: `Basic.lean` then a dim `Review`, not `Review/Basic.lean`"
+    (texts.contains "Basic.lean" && texts.contains "Review" && !texts.contains "Review/Basic.lean") s!"{texts}"
+
 def run (check : Check) : IO Unit := do
+  quickOpenRows check
   visualS3 check
   trash check
   tabClip check

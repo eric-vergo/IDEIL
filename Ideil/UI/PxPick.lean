@@ -256,12 +256,19 @@ def ops (s : State) : Array ChromeOp := Id.run do
     -- the label with the matched characters highlighted
     let room := rx - min rx (r.x + 4 + 8)
     let lab0 := if isInput && it.label.startsWith "[" && it.label.endsWith "]" then ((it.label.drop 1).dropEnd 1).toString else it.label
+    -- F-3 (FINDINGS-3 V-5): a file row of quick open as VS Code's: the file name, then its
+    -- folder dimmed (`label-description`)
+    let isFile := q.quickOpen && (match it.action with | .openPath _ | .tab _ => true | _ => false)
+    let parts := lab0.splitOn "/"
+    let (lab0, dir) := if isFile && parts.length > 1 then (parts.getLast!, "/".intercalate parts.dropLast) else (lab0, "")
     let lab := m.ellipsize font 400 lab0 room
     let hl := if q.filterText.isEmpty then #[] else matchIdx q.filterText lab
     let mut x := r.x + 4
     for (t, h) in runs lab hl do
       out := out.push (.text x ly t font (if h && !isSel then hlFg else rfg) (if h then 700 else 400))
       x := x + m.widthPt font (if h then 700 else 400) t
+    if !dir.isEmpty && x + 6 < rx then
+      out := out.push (.text (x + 6) ly (m.ellipsize font 400 dir (rx - (x + 6))) font (if isSel then rfg else dim))
   return out
 
 /-- The input's text cursor (its point), the pick open. -/
