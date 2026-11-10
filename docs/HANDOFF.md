@@ -229,7 +229,7 @@ clones (`cp -c -R /tmp/rok5 /tmp/<pkg>-rok`). `[R]`: `/tmp/rok5` and `/tmp/noper
 | File / variable | Override | What |
 |---|---|---|
 | `~/.config/ideil/config` | `IDEIL_CONFIG=<path>\|off` | as round 4, **new keys** `blueprintAutoRebuild` (rebuild on save, default on), `sidebarWidthPt`, `infoWidthPt`, `panelHeightPt`, `splitWidthPt` (pane sizes in points; the old cell keys still read) |
-| `~/.config/ideil/sessions/<hash>` | `IDEIL_SESSION=<dir>\|off` | as round 4, + the `*Pt` pane keys; web tabs are not saved; F-3: a tab's group and `window = W H` `[R]` |
+| `~/.config/ideil/sessions/<hash>` | `IDEIL_SESSION=<dir>\|off` | as round 4, + the `*Pt` pane keys; web tabs are not saved; **F-3**: a tab's editor group (a fifth `tab =` field, `1` = right) and the GUI window size `window = W H` (points), both restored |
 | `~/.config/ideil/theme.conf` | `IDEIL_THEME=<preset>\|<path>\|off` | 188 keys now (74 before; old files load); a leading BOM is skipped (T5-01) |
 | **`~/Library/Caches/ideil/blueprint/<hash>.json`** | `IDEIL_BLUEPRINT_CACHE=<dir>\|off` (with `IDEIL_CONFIG=<file>`: `<dir>/blueprint-cache/`; `IDEIL_CONFIG=off`: memory) | B9 fingerprint record per project |
 | WebKit store `~/Library/WebKit/<bundle id>/`, `~/Library/Caches/<bundle id>/` | non-persistent whenever `IDEIL_CONFIG` is set | web tabs' localStorage, cookies, cache (QA8-109) |
@@ -242,11 +242,23 @@ clones (`cp -c -R /tmp/rok5 /tmp/<pkg>-rok`). `[R]`: `/tmp/rok5` and `/tmp/noper
 | **`IDEIL_CODICONS`** | — | without Codicons the glyphs stay text |
 | **`IDEIL_GUI_SCALE=1`** | — | 1x backing store on a Retina display (tests) |
 | **`IDEIL_GUI_UNFOCUSED`**, **`IDEIL_FAKE_LAKE_LOG`** | — | test hooks (inactive-window look; the fake lake logs its runs) |
-| F-3: `IDEIL_GUI_INJECT=<file>`, `IDEIL_DRIVE_POST`, `IDEIL_QUICKOPEN_IGNORED=show`, `IDEIL_AEGUARD_LOG` | — | `[R]` in-process test input; mac-drive post mode; quick open lists ignored files; Apple Event guard log |
+| **F-3** `IDEIL_GUI_INJECT=<file>` | — | test hook: in-process presses (`scripts/mac-drive.sh itap`, `c/ideil_gui_inject.m`; nothing posted to the system) |
+| **F-3** `IDEIL_DRIVE_PID`, `IDEIL_DRIVE_POST=hid`, `IDEIL_DRIVE_DRYRUN` | — | `mac-drive.js`: the pinned pid (set by `mac-drive.sh`); the global-tap override (not to be used: `docs/decisions/WP5-F3-shutdown-incident.md`); `selftest`'s dry run |
+| **F-3** `IDEIL_QUICKOPEN_IGNORED=show` | — | quick open lists `.gitignore`d files and `_out` / `.lake` again |
+| **F-3** `IDEIL_TRASH=<dir>\|off` | — | Explorer delete: into that directory / deleted for good (the harnesses); unset: macOS's Trash |
+| **F-3** `IDEIL_AEGUARD_LOG` | — | `c/ideil_aeguard.c` (test launches only): every Apple Event the instance tries is logged and refused |
 | `$TMPDIR/ideil-gui-targets-<pid>.txt` | — | named targets of the last frame (for `mac-drive.sh target`) |
 
 - To resume: `source scripts/env.sh && bash scripts/qa.sh` (~8 min), `bash tests/engine/run.sh`, then under the GUI
   lock `bash scripts/gui-smoke.sh` (~9–13 min), `bash scripts/gui-regress.sh`, `bash scripts/mac-smoke.sh`,
   `bash scripts/mac-menu-check.sh`; app: `bash scripts/bundle-app.sh --dmg --install` `[R: installed from the final
   tree]`.
-- Open `[R]`: see NIGHT-REPORT-5 (l); on `862ad7c` the QA8-3xx rows are open (F-3 fixes most).
+- **F-3 keys / commands / C**: Cmd-J View: Toggle Panel (`togglePanel`), the gear's Manage… menu (`manageMenu`), F2 in
+  the Explorer renames the file, the macOS text keys in the GUI editor (Cmd-arrows, Option-arrows, Cmd-Backspace /
+  Delete, Ctrl-- / Ctrl-Shift-- back / forward; `docs/decisions/WP5-F3-mac-keys.md`), tab menu Close to the Right /
+  Close Saved / Close All, script step `mouse click` (press + release in one frame); new C `c/ideil_gui_mbtn.c`,
+  `c/ideil_gui_inject.m`, `c/ideil_aeguard.c` (test tool); all project C / Objective-C builds with `-Werror`.
+- **Safety (F-3)**: real input only through `scripts/mac-drive.sh` (pinned pid, frontmost, inside its windows, key
+  allow-list, `selftest`) — `docs/QA-GUI.md` "Safety"; the machine must never be shut down, restarted, logged out or put
+  to sleep.
+- Open `[R]`: see NIGHT-REPORT-5 (l); on `862ad7c` the QA8-3xx rows are open (F-3 fixes most; `docs/status/WP5-F3.md`).
