@@ -88,3 +88,20 @@ not start. Forks: `/Users/eric/Github/{verso,subverso,verso-blueprint}` (`docs/d
   with close and stacking, tooltips, hover above-first, tab scrollbar drag/fade, `IDEIL_GUI_SCALE=1`; 29 surfaces
   swept, 17 changed; VISUAL 74 rows none open; stub 2207, pty 222).
 - 2026-11-10 14:33  V7 (Opus) dispatched.
+- 2026-11-10 15:50  QA-3 done, merged `46b955f` (125 items: 95 pass, 21 fail, 4 partial; 20 findings: 1 P1, real
+  projects' imports broken by F-12's dependency check; 4 P2, traffic lights dead, short clicks lost, side bar
+  tree cut under a tall panel; 9 P3, 6 P4; 30-minute input storm: no crash, no hang, no orphans).
+- 2026-11-10 15:53  F-3 (Opus) dispatched (worktree `/Users/eric/Github/IDEIL-wt-f3`, branch `wt-f3` from `46b955f`).
+- 2026-11-10 16:28  The Mac shut down (orderly; `kAEShowShutdownDialog` sent from inside the F-3 test instance
+  during a synthetic Cmd-Q posted through the global HID tap, the dialog's 60 s countdown expired; analysis in
+  `docs/decisions/WP5-F3-shutdown-incident.md`, on `wt-f3`). `/tmp` wiped: test projects, logs, QA bundles, the lock.
+- 2026-11-10 16:59  Eric restarted the Mac.
+- 2026-11-10 ~17:05  Agents resumed (V7, F-3) under Eric's new constraint: no command may restart, shut down, log
+  out or sleep the machine; no global-tap synthetic input. `/tmp/rok5`, `/tmp/noper5` recreated 17:06–17:07.
+- 2026-11-10 17:41  V7 done and merged `862ad7c` (fast-forward; main merged into `wt-v7` at `7d4526d`): the
+  Explorer's inline name input, the split's border at a point, the image tab's checkerboard, search / references
+  twisties, the theme sample on the pixel layer, the web tab's find bar as the editor's find widget, 29-surface
+  sweep (VISUAL 82 rows, none open; stub 2247, pty 222, engine 298; acceptance rerun from the start after the
+  restart).
+- 2026-11-10 17:44  R-draft (Opus) dispatched (worktree `/Users/eric/Github/IDEIL-wt-r`, branch `wt-r` from
+  `862ad7c`): the draft of `docs/NIGHT-REPORT-5.md` and the HANDOFF round-5 section, docs only.
