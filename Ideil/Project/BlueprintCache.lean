@@ -47,7 +47,8 @@ Storage: JSON per project in the cache directory, keyed on the project's realpat
 memory as well, so a process with the cache off still knows its own builds.
 
 `IDEIL_BLUEPRINT_TRACE=<file>` appends one line per check / build start / commit (verdict,
-milliseconds, files read): what the tests and the real-project checks assert on.
+milliseconds, files read; ` @<monotonic ms>` at the end, the clock of `IDEIL_WEB_TRACE`): what the
+tests and the real-project checks assert on.
 -/
 
 namespace Ideil.Project.BlueprintCache
@@ -463,7 +464,8 @@ def trace (line : String) : IO Unit := do
   if f.isEmpty || f == "off" then return
   try
     let prev ← try Ideil.Rt.IO.readFile f catch _ => pure ""
-    Ideil.Rt.IO.writeFile f (prev ++ line ++ "\n")
+    -- the monotonic clock of `IDEIL_WEB_TRACE`'s lines, so a load can be timed against a check
+    Ideil.Rt.IO.writeFile f (prev ++ line ++ s!" @{← IO.monoMsNow}\n")
   catch _ => pure ()
 
 def verdictText : BlueprintVerdict → String
