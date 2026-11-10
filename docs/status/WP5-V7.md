@@ -16,9 +16,30 @@ Decisions: `docs/decisions/WP5-V7-*.md`. Stub checks: `LeanTests/V7Polish.lean`.
 | 5 | Theme sample on the pixel layer | done (VIS-084, `WP5-V7-sample.md`, `v7/05_theme_sample.png`; `v7_theme.txt`): the mini infoview is the pane's drawing (`PxInfoBody.rowOps`, the GUI styles), rules as 1 point lines, the status strip in the UI font |
 | 6 | Build / scratchpad output | partial (VIS-085, `WP5-V7-output.md`): `file:line:col` links in the link colour, underlined under the pointer; padding was V6's; no ANSI (Lake runs `--no-ansi`); no lock-scroll / clear features exist (not invented); word wrap not done (the rows are the reducer's) |
 | 7 | Web tab find bar | done (VIS-086, `WP5-V7-output.md`, `v7/06_webfind.png`: old / new, dark / light, rendered headless): the editor find widget's look, previous / next / close buttons, theme colours; 77 lines |
+| 8 | Consistency pass | done: `tests/gui/v7_sweep.sh` (29 surfaces: V6's list, each after an `expect`) at 1440 × 900 and 1024 × 700 at 2x and 1440 × 900 at 1x, Dark 2026 and Light 2026: 174 shots; one fix (VIS-087: two focus rings while the inline input is open); the rest consistent (22 point rows in the tree / lists / picks / menus, the 1 point borders, UI font 13 / 12, 16 point icons, focus outlines on the focused list only). Sheets `v7/contact-dark.png`, `contact-light.png` (+ `-1024`, `-1x`), shots `v7/sweep-dark/`, `v7/sweep-light/` (1440 wide, each ≤ 144 KB) |
 
 ## Tests changed
 - `LeanTests/V6Pages.lean` "V6 image": the scale and the info row are status items now (item 3); the check reads `Chrome.statusRightParts`.
 - `scripts/gui-smoke.sh`: the V7 section (v7_tree, v7_split, v7_image with a grid probe, v7_theme).
 
 - `tests/gui/targets_mouse.txt`: comment only (its press after New Folder… now commits the inline input by blur; the steps are unchanged and pass).
+
+## Goldens
+
+`tests/gui/golden.sh` twice on this state: the two runs pixel-identical (0 px differ in all 7 states).
+Changed against the goldens, all by item 2 (the split's border at its point, the right group right
+after its 1 point border, its strip reaching the card's edge): `v3_2_split_tabs`, `v3_3_problems`,
+`v3_4_palette`, `v3_5_tab_menu`, `v3_6_find` (each a split state); regenerated with
+`--update-goldens`. `v3_0_empty`, `v3_1_project` pixel-identical (unchanged).
+
+## Remaining differences from VS Code (most noticeable first)
+
+1. The infoview's body rows are uniform 18 point cell rows: no `<summary>` / goal margins (8 / 16 px),
+   long hypothesis types wrap with IDEIL's hanging indent (VS Code: plain `pre-wrap`).
+2. Build output lines are cut at the panel's edge (VS Code's Output view wraps).
+3. Rename preselects the whole name (VS Code: the base name before the extension); a new file's
+   input starts with `new-file.lean` selected (VS Code: empty) — the mouse-only path.
+4. The gear opens IDEIL's `≡` menu at the top (VS Code's Manage menu pops up above the gear).
+5. Menus opened by a press show the first item selected and the hovered one (VS Code: only the hover).
+6. The image's transparent pixels blend with black at the edges under bilinear fit (texture filter of
+   non-premultiplied alpha).
