@@ -53,6 +53,10 @@ structure WebSync where
   live : Array (Nat × Bool × Nat) := #[]
   /-- Shown this frame: id and rect in window points. -/
   shown : Array (Nat × Nat × Nat × Nat × Nat) := #[]
+  /-- Round 5 V4: the holes each shown view has (overlay boxes in window points, flattened). -/
+  holes : Array (Nat × Array Nat) := #[]
+  /-- Round 5 V4: a modal overlay (menu, quick pick, dialog) was open. -/
+  modal : Bool := false
 deriving Repr, BEq, Inhabited
 
 /-- What a tab shows: text (every file), a diff (read-only), or the theme editor (WP3-U10b). -/

@@ -75,4 +75,23 @@ def run (check : Check) : IO Unit := do
       ((c.bind fun (_, r) => Welcome.rowAt sw lw r) == some 2) s!"{c}"
   | none => check "V4 welcome: the page is shown" false ""
 
+  -- F-12's hand-overs: overlays over a web page get holes, a failed page shows, the infoview yielding
+  let (sweb, _) := (V3Chrome.guiDocs 1440 900 #["/w/a.lean"]).openWebTab "http://127.0.0.1:9/" "Page"
+  let lweb := layout sweb
+  let (spal, _) := update sweb (.app (.command .palette))
+  check "V4 web: the quick pick no longer hides the page; its box is an overlay hole"
+    (!(spal.webDrawsGroup (layout spal)).isEmpty && (PxChrome.overlayRects spal).any (fun r => some r == (PxPick.geo? spal).map (·.box))) ""
+  let stoast := { sweb with message := "Cannot load http://127.0.0.1:9/" }
+  check "V4 web: the toast's box is an overlay hole (VIS-034)"
+    ((PxChrome.overlayRects stoast).any fun r => some r == ((PxDialog.toast? stoast).map (·.1))) s!"{lweb.text.w}"
+  let sfail := match sweb.curWeb? with
+    | some w => sweb.setWebTab { w with failed := true }
+    | none => sweb
+  check "V4 web: a failed page: the warning codicon on its tab (VIS-035)"
+    ((PxTabs.ops sfail).any fun | .icon c _ _ 16 _ _ => c == Codicon.cp "warning" | _ => false) ""
+  let tb := render sfail sfail.cols sfail.rows
+  let a := RunWebTab.area (layout sfail)
+  let row := String.ofList ((tb.cells.getD a.y #[]).toList.map (·.ch))
+  check "V4 web: a failed page: `⚠ Cannot load` in its toolbar (VIS-035)" (row.contains '⚠') row
+
 end V4Polish

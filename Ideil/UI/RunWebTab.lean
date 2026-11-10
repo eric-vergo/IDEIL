@@ -217,7 +217,10 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
 
 /-- The GUI's native page of the active web tab, when it is shown (no overlay, a normal mode). -/
 def webDrawsGroup (s : State) (l : Layout) : Array WebDraw :=
-  if !s.isGui || l.tooSmall || s.overlay.isSome || s.mode != .normal then #[] else
+  -- round 5 V4: with pixel chrome a pixel overlay (quick pick, menu, dialog) no longer hides the page:
+  -- the native view gets a hole under it (`PxChrome.overlayRects`); a cell popup still hides it
+  let ovHides := match s.overlay with | none => false | some (.popup _) => true | some _ => s.pxGeom.isNone
+  if !s.isGui || l.tooSmall || ovHides || s.mode != .normal then #[] else
   match s.curWeb? with
   | some w =>
     let r := RunWebTab.pageRect l
@@ -244,7 +247,15 @@ def draw (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let (ux, uw) := urlSpan a.w
   if uw > 2 then
     scr := scr.putStr a.y (a.x + ux - 2) "│" { bar with fg := th.borderLine } 1
-    scr := scr.putStr a.y (a.x + ux) w.url { bar with fg := th.dim.fg } uw
+    -- round 5 V4 (F-12): a failed load shows in the toolbar: `⚠ Cannot load` before the URL, in the
+    -- error colour
+    if w.failed then
+      let pre := "⚠ Cannot load  "
+      scr := scr.putStr a.y (a.x + ux) pre { bar with fg := (th.diag .error).fg, bold := true } uw
+      let pw := min uw (Ideil.Term.listWidth pre.toList)
+      scr := scr.putStr a.y (a.x + ux + pw) w.url { bar with fg := (th.diag .error).fg } (uw - pw)
+    else
+      scr := scr.putStr a.y (a.x + ux) w.url { bar with fg := th.dim.fg } uw
   if a.h > 2 then
     let msg := if w.detached then "This page is in its own window" else w.url
     scr := scr.putStr (a.y + 2) (a.x + 2) msg { th.dim with bg := th.editor.bg } (a.w - min a.w 4)

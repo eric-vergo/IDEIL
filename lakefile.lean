@@ -217,7 +217,7 @@ target ideil_gui_webfind_o pkg : System.FilePath := do
 target ideil_gui_webview4_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_webview4.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webview4.m"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc"] "cc"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
 /-- Round 5 B9: a script in a tab's page (the blueprint freshness banner, the reload keeping the scroll). -/
 target ideil_gui_webeval_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_webeval.o"

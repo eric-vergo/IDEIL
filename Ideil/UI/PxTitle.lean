@@ -26,6 +26,10 @@ def cpSide : Nat := Codicon.cp "layout-sidebar-left"
 def cpPanel : Nat := Codicon.cp "layout-panel"
 def cpInfo : Nat := Codicon.cp "layout-sidebar-right"
 
+def offOf (cp : Nat) : Nat :=
+  if cp == cpSide then Codicon.cp "layout-sidebar-left-off" else if cp == cpPanel then Codicon.cp "layout-panel-off"
+  else if cp == cpInfo then Codicon.cp "layout-sidebar-right-off" else cp
+
 def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
 def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
 
@@ -86,7 +90,13 @@ def ops (s : State) : Array ChromeOp := Id.run do
         | _ => true
       let hov := s.hoverPt.any fun (x, y) => b.contains x y
       if hov then out := out.push (.rect b.x b.y b.w b.h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
-      out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (if on then fgOn else fg))
+      -- round 5 V4: VS Code's layout toggles: the filled icon while the part is shown, its `-off`
+      -- outline while hidden; the infoview on but yielding to a split (F-12, QA8-103): filled, dim
+      let yields := k == "title.infoview" && !on && s.prefs.infoview && s.other?.isSome &&
+        !(layout { s with other? := none }).infoview.isEmpty
+      let toggle := k == "title.sidebar" || k == "title.panel" || k == "title.infoview"
+      let cp := if toggle && !on && !yields then offOf cp else cp
+      out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (if on || (toggle && !yields) then fgOn else fg))
   return out
 
 /-- The cell a point on the title bar stands for: an item's, the command center's (its first

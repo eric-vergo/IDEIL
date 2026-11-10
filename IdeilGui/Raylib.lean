@@ -87,6 +87,7 @@ render resolution) as a PNG when `endFrame` presents it; `true`: save the canvas
 /-- Round 5 B8 (`c/ideil_gui_webview.m`, `_webview2.m`): web tabs. -/
 @[extern "ideil_gui_webview_show"] opaque rlWvShow (id : UInt32) (url : @& String) (x y w h : UInt32) : IO Unit
 @[extern "ideil_gui_webview_hide"] opaque rlWvHide (id : UInt32) : IO Unit
+@[extern "ideil_gui_webview_holes"] opaque rlWvHoles (id : UInt32) (rects : @& Array Nat) (modal : UInt32) : IO Unit  -- round 5 V4
 @[extern "ideil_gui_webview_close"] opaque rlWvClose (id : UInt32) : IO Unit
 @[extern "ideil_gui_webview_load"] opaque rlWvLoad (id : UInt32) (url : @& String) : IO Unit
 @[extern "ideil_gui_webview_go"] opaque rlWvGo (id : UInt32) (verb : @& String) : IO Unit
@@ -314,6 +315,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     webShown.modify fun a => (a.filter (·.1 != i)).push (i, x, y, w, h)
     rlWvShow i.toUInt32 url x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32
   webViewHide i := do webTrace s!"hide\t{i}"; webShown.modify (·.filter (·.1 != i)); rlWvHide i.toUInt32
+  webViewHoles i hs m := rlWvHoles i.toUInt32 hs (if m then 1 else 0)  -- round 5 V4
   webViewClose i := do webTrace s!"close\t{i}"; webShown.modify (·.filter (·.1 != i)); rlWvClose i.toUInt32
   webViewLoad i url := do webTrace s!"load\t{i}\t{url}"; rlWvLoad i.toUInt32 url
   webViewGo i v := do webTrace s!"go\t{i}\t{v}"; rlWvGo i.toUInt32 v

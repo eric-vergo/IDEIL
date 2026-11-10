@@ -151,6 +151,7 @@ def backend (r : Rec) : Backend where
   -- round 5 B8: web tabs (`wvRef` feeds `webViewPoll`)
   webViewShow i url x y w h := r.log.modify (·.push s!"webview show {i} {url} {x} {y} {w} {h}")
   webViewHide i := r.log.modify (·.push s!"webview hide {i}")
+  webViewHoles i hs m := r.log.modify (·.push s!"webview holes {i} {hs} {m}")  -- round 5 V4
   webViewClose i := r.log.modify (·.push s!"webview close {i}")
   webViewLoad i url := r.log.modify (·.push s!"webview load {i} {url}")
   webViewGo i v := r.log.modify (·.push s!"webview go {i} {v}")

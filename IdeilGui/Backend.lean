@@ -107,6 +107,10 @@ structure Backend where
   webViewShow : (id : Nat) → (url : String) → (x y w h : Nat) → IO Unit := fun _ _ _ _ _ _ => pure ()
   /-- Hide tab `id`'s web view (its tab is not shown, or an overlay covers it). -/
   webViewHide : (id : Nat) → IO Unit := fun _ => pure ()
+  /-- Round 5 V4: the holes in tab `id`'s web view (rects in window points, flattened): the pixel
+  overlays there show through (`PxChrome.overlayRects`); `modal` (a menu, the quick pick, a dialog): the
+  page also gives up the keyboard. -/
+  webViewHoles : (id : Nat) → (rects : Array Nat) → (modal : Bool) → IO Unit := fun _ _ _ => pure ()
   /-- Destroy tab `id`'s web view (and its window when detached). -/
   webViewClose : (id : Nat) → IO Unit := fun _ => pure ()
   /-- Load `url` in tab `id`'s web view. -/

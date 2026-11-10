@@ -314,7 +314,8 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     let (fc, fr) := PxFrame.fitGrid sh.st g
     b.setGridExtra (g.winW - min g.winW (fc * g.cellW / 100)) (g.winH - min g.winH (fr * g.cellH / 100))
   frame b sh.prev scr
-  let webSync ← webSync b sh.st scr sh.webSync (if sh.st.pxGeom.isSome then PxFrame.webRect sh.st else fun _ => none)  -- round 5 B8: the native web views follow
+  let webSync ← webSync b sh.st scr sh.webSync (if sh.st.pxGeom.isSome then PxFrame.webRect sh.st else fun _ => none)
+    ((PxChrome.overlayRects sh.st).flatMap fun r => #[r.x, r.y, r.w, r.h]) sh.st.overlay.isSome  -- round 5 V4: holes for the overlays  -- round 5 B8: the native web views follow
   return { sh with prev := some scr, needFrame := false, webSync }
 
 /-- Take the zoom keys out of `evs` (the GUI owns its font): each one reloads the font

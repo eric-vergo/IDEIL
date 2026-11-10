@@ -28,7 +28,8 @@ def webPoints (cw ch dpi : Nat) (d : WebDraw) : Nat × Nat × Nat × Nat × Nat 
 
 /-- Bring the native views in line with `st` and the frame `scr` (see the module doc). -/
 def webSync (b : Backend) (st : State) (scr : Screen) (prev : WebSync)
-    (toPt : WebDraw → Option (Nat × Nat × Nat × Nat) := fun _ => none) : IO WebSync := do
+    (toPt : WebDraw → Option (Nat × Nat × Nat × Nat) := fun _ => none) (overlays : Array Nat := #[])
+    (modal : Bool := false) : IO WebSync := do
   if st.webTabs.isEmpty && prev.live.isEmpty && scr.webs.isEmpty && prev.shown.isEmpty then return prev
   let live := st.webTabs.map fun w => (w.id, w.detached, w.loadSeq)
   for (id, _, _) in prev.live do
@@ -53,6 +54,16 @@ def webSync (b : Backend) (st : State) (scr : Screen) (prev : WebSync)
   for p in prev.shown do
     let id := p.1
     if !shown.any (·.1 == id) && live.any (fun (i, det, _) => i == id && !det) then b.webViewHide id
-  return { live, shown }
+  -- round 5 V4: holes where the pixel overlays are (each view: the boxes that meet it)
+  let mut holes := #[]
+  for (id, x, y, w, h) in shown do
+    let mut hs : Array Nat := #[]
+    for k in [0:overlays.size / 4] do
+      let (ox, oy, ow, oh) := (overlays[4 * k]!, overlays[4 * k + 1]!, overlays[4 * k + 2]!, overlays[4 * k + 3]!)
+      if ox < x + w && x < ox + ow && oy < y + h && y < oy + oh then hs := hs ++ #[ox, oy, ow, oh]
+    holes := holes.push (id, hs)
+    let was := ((prev.holes.find? (·.1 == id)).map (·.2)).getD #[]
+    if hs != was || (!hs.isEmpty && !prev.shown.contains (id, x, y, w, h)) || (modal && !prev.modal) then b.webViewHoles id hs modal
+  return { live, shown, holes, modal }
 
 end IdeilGui

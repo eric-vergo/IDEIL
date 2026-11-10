@@ -26,7 +26,7 @@ static void place(void) {  /* the traffic lights centred in the 32 point row */
   for (int i = 0; i < 3; i++) if (b[i]) {
     NSRect f = b[i].frame; CGFloat y = H - ROW / 2 - f.size.height / 2;
     if (bar.isFlipped) y = ROW / 2 - f.size.height / 2;
-    [b[i] setFrameOrigin:NSMakePoint(12 + i * (f.size.width + 6) + 2, y)];
+    [b[i] setFrameOrigin:NSMakePoint(17 + 23 * i - f.size.width / 2, y)];  /* centres 17, 40, 63 (VS Code) */
   }
 }
 static int nodrag(NSPoint p) {  /* p: top-left origin points */

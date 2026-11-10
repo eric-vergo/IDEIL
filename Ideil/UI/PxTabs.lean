@@ -127,7 +127,7 @@ background, its top corners rounded by `capR` under the card's top border, 1 poi
 into the side with the same radius. At the card's left (right) edge there is no side, cap or
 shoulder there (`.tab.active:first-child`: the card's border is the edge). `r` is the strip. -/
 def activeShape (r : PxRect) (t : Tab) (barBg edBg line : Color) (first last : Bool)
-    (leftBg rightBg : Color := barBg) : Array ChromeOp := Id.run do
+    (leftBg rightBg : Color := barBg) (cardL cardR : Bool := true) : Array ChromeOp := Id.run do
   let R := capR
   let bot := r.y + r.h
   let tall := r.h + 1 + R + 2
@@ -135,7 +135,7 @@ def activeShape (r : PxRect) (t : Tab) (barBg edBg line : Color) (first last : B
   -- the body: clipped to the strip and the card's top border row above it
   out := out.push (.clip r.x (r.y - min r.y 1) r.w (r.h + 1))
   if first || last then
-    out := out ++ topRounded ⟨t.x, r.y, t.w, r.h⟩ edBg first last
+    out := out ++ topRounded ⟨t.x, r.y, t.w, r.h⟩ edBg (first && cardL) (last && cardR)
   out := out.push (.rect t.x (r.y - min r.y 1) t.w tall edBg (if first || last then 0 else R))
   -- the outline: only the half that has a side (a tab at the card's edge uses the card's border)
   let half := t.w / 2
@@ -193,14 +193,18 @@ def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
     let nb (j : Option Nat) : Color := match j.bind (st.tabs[·]?) with
       | some u => if hovered s ⟨u.x, r.y, u.w, r.h⟩ then hoverBg s barBg else barBg
       | none => barBg
-    out := out ++ activeShape r t barBg edBg line (atLeft && t.x ≤ r.x) (atRight && t.x + t.w + 2 ≥ r.x + r.w)
-      (nb (if k == 0 then none else some (k - 1))) (nb (some (k + 1)))
+    -- the first tab of any group has no left side (`.tab.active:first-child`): the card's or the
+    -- groups' border is its edge
+    out := out ++ activeShape r t barBg edBg line (t.x ≤ r.x) (atRight && t.x + t.w + 2 ≥ r.x + r.w)
+      (nb (if k == 0 then none else some (k - 1))) (nb (some (k + 1))) atLeft atRight
   out := out.push (.clip r.x r.y r.w r.h)
   for k in [0:st.tabs.size] do
     let t := st.tabs[k]!
     let hov := hovered s ⟨t.x, r.y, t.w, r.h⟩
     let (cp, ic) := match (st.st.docs.getD t.i default).kind with
-      | .web _ => (PxIcons.cpGlobe, fgOf s .iconFg th.dim.fg)
+      -- round 5 V4 (F-12): a page that failed to load: the warning codicon in the error colour
+      | .web w => if ((st.st.webTabs.find? (·.id == w.id)).getD w).failed then (Codicon.cp "warning", (th.diag .error).fg)
+          else (PxIcons.cpGlobe, fgOf s .iconFg th.dim.fg)
       | .diff _ => (PxIcons.cpDiff, PxIcons.orange)
       | .themeEditor => (PxIcons.cpPaint, PxIcons.purple)
       | .welcome => (PxIcons.cpHome, PxIcons.blue)
