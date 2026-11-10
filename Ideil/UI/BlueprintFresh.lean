@@ -1,0 +1,136 @@
+/-!
+# Blueprint freshness: the reducer's data (round 5 B9)
+
+What the pure reducer keeps about whether the built blueprint site is up to date. The
+fingerprint itself (hashing the sources, the cache file) is `Ideil/Project/BlueprintCache.lean`;
+the reducer only asks (`AppJob.blueprintCheck`) and hears a `BlueprintVerdict` back
+(`AppMsg.blueprintChecked`), and the engine bridge reports each finished blueprint build
+(`BlueprintFinished`: exit code, the pages whose bytes changed). The behaviour is in
+`Ideil/UI/RunBlueprintFresh.lean`; this file holds the types and the pure debounce / queue rules
+(time injected: the reducer's `nowMs`), so `State` can hold them and the tests can drive them.
+Design: `docs/decisions/WP5-B9-freshness.md`.
+-/
+
+namespace Ideil.UI
+
+/-- What a freshness check found (`Project.BlueprintCache.check`). -/
+inductive BlueprintVerdict where
+  /-- No built site (`<outDir>/index.html` missing). -/
+  | missing
+  /-- The site was built from the current inputs. `adopted`: there was no record of IDEIL's
+  own build, but the site is newer than every input (built outside IDEIL), so it was taken. -/
+  | fresh (adopted : Bool)
+  /-- Inputs changed since the site was built: the chapter modules affected (`all`: a global
+  input changed, or nothing is known about the build), and why in a few words. -/
+  | stale (chapters : Array String) (all : Bool) (why : String)
+  /-- The check itself failed (no workspace, unreadable files): treated as unknown. -/
+  | failed (err : String)
+deriving Repr, BEq, Inhabited
+
+/-- Why a check was asked: what its verdict leads to (`RunBlueprintFresh.checkedMsg`). -/
+inductive CheckWhy where
+  /-- Blueprint: Open (and the other site opens): the site is already being shown; stale →
+  a background rebuild. -/
+  | opened
+  /-- Blueprint: Build / Build and Serve: fresh → nothing to do (a message); else build. -/
+  | build
+  /-- Rebuild on save (debounced) or after a build that had a save queued: stale → rebuild. -/
+  | auto
+deriving Repr, BEq, Inhabited
+
+/-- `BlueprintState.freshness` (PLAN-5 interface contract). -/
+inductive Freshness where
+  | unknown
+  | fresh
+  | stale (chapters : Array String)
+  /-- A rebuild runs (the last stale chapters stay in `BpAuto.stale`). -/
+  | building
+deriving Repr, BEq, Inhabited
+
+/-- A finished blueprint build as the engine bridge saw it (`BlueprintUpdate.finished?`). -/
+structure BlueprintFinished where
+  /-- Counts the bridge's blueprint runs (the reducer acts once per run). -/
+  seq : Nat
+  exit : UInt32
+  /-- Site pages (relative to the site directory, `Ch/index.html`) whose bytes changed, or that
+  were added or removed, between the build's start and its end. -/
+  pages : Array String := #[]
+  /-- The fingerprint taken at the build's start was recorded as the site's (exit 0). -/
+  committed : Bool := false
+deriving Repr, BEq, Inhabited
+
+/-- Rebuild-on-save and build-queue bookkeeping (pure). -/
+structure BpAuto where
+  /-- The `blueprintAutoRebuild` setting (UI config; default on). -/
+  enabled : Bool := true
+  /-- A save was seen: check (and rebuild when stale) at this `nowMs` (2 s after the last save). -/
+  due? : Option Nat := none
+  /-- A check was wanted while a build ran: check again when it ends (one queued, never two). -/
+  queued : Bool := false
+  /-- Rebuild (force) while a build ran: build again when it ends. -/
+  queuedForce : Bool := false
+  /-- A check is out (its verdict not back yet). -/
+  checking : Bool := false
+  /-- The last `BlueprintFinished.seq` acted on. -/
+  seenSeq : Nat := 0
+  /-- The chapters of the last stale verdict (shown while rebuilding), `allStale`: every one. -/
+  stale : Array String := #[]
+  allStale : Bool := false
+  /-- The last rebuild failed with this exit code (the site shown is older than the sources). -/
+  failedExit? : Option UInt32 := none
+  /-- The current build was started by B9 in the background (no Build panel pop-up). -/
+  background : Bool := false
+  /-- Web tabs reloaded after a build whose scroll position is restored on their next load. -/
+  restore : Array Nat := #[]
+deriving Repr, BEq, Inhabited
+
+namespace BpAuto
+
+/-- The rebuild-on-save debounce. -/
+def debounceMs : Nat := 2000
+
+/-- A save happened at `now` (`relevant`: a file that can feed the blueprint, `.lean` or a Lake
+file): the check is (re)scheduled `debounceMs` later. Off: nothing. -/
+def noteSave (a : BpAuto) (now : Nat) (relevant : Bool) : BpAuto :=
+  if a.enabled && relevant then { a with due? := some (now + debounceMs) } else a
+
+/-- The tick at `now`: `true` when the debounced check fires now. While a build runs (or a check
+is out) the due check becomes the queued one (`queued`), run when the build ends. -/
+def tick (a : BpAuto) (now : Nat) (building : Bool) : BpAuto × Bool :=
+  match a.due? with
+  | none => (a, false)
+  | some t =>
+    if now < t then (a, false)
+    else if building || a.checking then ({ a with due? := none, queued := true }, false)
+    else ({ a with due? := none, checking := true }, true)
+
+/-- What to do when a build ended. -/
+inductive AfterBuild where
+  | nothing
+  /-- A save came in during the build: check again (and rebuild when stale). -/
+  | check
+  /-- Rebuild (force) was asked during the build. -/
+  | force
+deriving Repr, BEq, Inhabited
+
+/-- The build ended (`cancelled`: by Build: Cancel, which also drops the queue). -/
+def buildEnded (a : BpAuto) (cancelled : Bool) : BpAuto × AfterBuild :=
+  let a' := { a with queued := false, queuedForce := false, background := false }
+  if cancelled then (a', .nothing)
+  else if a.queuedForce then (a', .force)
+  else if a.queued then ({ a' with checking := true }, .check)
+  else (a', .nothing)
+
+end BpAuto
+
+/-- The short name of a chapter module (`Chapters.Cayley` → `Cayley`). -/
+def chapterShort (m : String) : String := (m.splitOn ".").getLastD m
+
+/-- `Cayley, Main`, at most `n` names then `+k`; `all` when every chapter is affected. -/
+def staleLabel (chapters : Array String) (all : Bool) (n : Nat := 2) : String :=
+  if all || chapters.isEmpty then "all" else
+  let names := chapters.map chapterShort
+  let shown := ", ".intercalate (names.extract 0 n).toList
+  if names.size > n then s!"{shown} +{names.size - n}" else shown
+
+end Ideil.UI

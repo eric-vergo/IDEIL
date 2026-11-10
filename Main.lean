@@ -2,6 +2,7 @@ import Ideil
 import Ideil.UI.App
 import Ideil.UI.EngineBridge
 import Ideil.UI.Launch
+import Ideil.Project.BlueprintCache  -- round 5 B9: --blueprint-status
 
 open Ideil.UI
 
@@ -28,6 +29,11 @@ def parseArgs (f : Flags := {}) : List String → Option (Flags × List String)
   | [] => some (f, [])  -- WP4-W1: no path: the Welcome tab
 
 def main (args : List String) : IO UInt32 := do
+  -- round 5 B9: the blueprint's freshness (fingerprint, record, verdict) without the editor
+  if let ["--blueprint-status", dir] := args then
+    let (text, code) ← Ideil.Project.BlueprintCache.statusReport dir
+    IO.println text
+    return code
   let some (flags, args) := parseArgs {} args
     | IO.eprintln usage; return 2
   let (root?, paths) ← Launch.splitArgs args  -- WP4-W1: the first existing folder is the root
