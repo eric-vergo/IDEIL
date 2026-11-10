@@ -282,6 +282,16 @@ def splitMouse (s : State) (m : Mouse) (again : Option (State → State × Array
       let right := s.cols - l.infoview.w
       let ew := s.editorWidth
       let w := max Layout.splitMinGroup (min (right - min right m.col) (ew - min ew Layout.splitMinGroup))
+      -- round 5 V7: with a point-exact split the border follows the pointer by points
+      match s.pxGeom, m.pt, l.px with
+      | some g, some (x, _), some p =>
+        if p.splitCol == 0 then some ({ s with prefs := { s.prefs with splitWidth := w } }.ensureVisible, #[]) else
+        let cw := max g.cellW 1
+        let gr := p.splitX + p.splitRightPt
+        let lo := Layout.splitMinGroup * cw / 100
+        let pt := max lo (min (gr - min gr x) (p.splitRoom - min p.splitRoom lo))
+        some ({ s with prefs := { s.prefs with splitPt := pt, splitWidth := max Layout.splitMinGroup (Layout.splitCellsOf pt cw) } }.ensureVisible, #[])
+      | _, _, _ =>
       some ({ s with prefs := { s.prefs with splitWidth := w } }.ensureVisible, #[])
     | some (.tab i) =>
       let s := s.tabDragAutoScroll m  -- round 5 V5: the strip scrolls at its ends

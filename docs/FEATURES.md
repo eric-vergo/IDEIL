@@ -560,6 +560,7 @@ and the command row says whether the behaviour is tested.
 | 16 Pages (V6) | Colour picker in pixels (`picker`, `picker.button:<OK\|Cancel\|Default>`, `picker.hue`, `picker.grid`) | every part over its cells (presses, wheel, grid drag unchanged) | none | `V6Pages: V6 picker: a widget` | n.a. (GUI only) | `v6_pages` | pending (QA-3) |
 | 16 Pages (V6) | Tooltips on icon-only controls (activity bar, title toggles, tab / panel / infoview actions) | the title after 1500 ms of rest; a key or press hides it | none | `V6Pages: V6 tooltips: none before VS Code's 1500 ms delay` | n.a. (GUI only) | `v6_pages` | pending (QA-3) |
 | 17 Polish (V7) | Explorer inline name input (`tree.input`) | New File / New Folder / Rename edit in the tree (the GUI's pixel chrome): Enter commits (an invalid name stays, its message under the input), Esc cancels, a press elsewhere commits a valid name (else cancels) and then acts | none | `V7Polish: V7 tree: a press on another row commits a valid name`; `V7Polish: V7 tree: Enter on an invalid name keeps the input open` | n.a. (GUI only) | `v7_tree` | pending (QA-3) |
+| 17 Polish (V7) | Split editor sash at a point (`split.sash`) | the border stays at its point across zooms (even split: half the groups' room); a drag moves it by points; a double click evens the groups | none | `V7Polish: V7 split: after a zoom the even split's border keeps its point`; `V7Polish: V7 split: a double click on the sash evens the groups` | n.a. (GUI only) | `v7_split` | pending (QA-3) |
 
 ## Settings and environment
 

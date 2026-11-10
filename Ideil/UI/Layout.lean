@@ -217,6 +217,14 @@ structure PxLayout where
   tiles : Array PxTile := #[]
   /-- Round 5 V3: the grid did not fit; the tiles were cut to their cards. -/
   overflow : Bool := false
+  /-- Round 5 V7: a point-exact split: the border column (`0`: none, or placed by cells), its x,
+  the two groups' room and the right group's width (its border column included) in points. -/
+  splitCol : Nat := 0
+  splitX : Nat := 0
+  splitRoom : Nat := 0
+  splitRightPt : Nat := 0
+  /-- Round 5 V7: the column after the right group (the infoview's, else the grid's width). -/
+  splitEnd : Nat := 0
 deriving Repr, BEq, Inhabited
 
 namespace PxLayout
@@ -225,7 +233,24 @@ namespace PxLayout
 editor area's from the editor card's inner left edge). -/
 def colX (p : PxLayout) (c : Nat) : Nat :=
   let cw := p.geom.cellW
-  if c < p.sideW then VsM.actX + VsM.actW + c * cw / 100 else p.edX + (c - p.sideW) * cw / 100
+  if c < p.sideW then VsM.actX + VsM.actW + c * cw / 100
+  -- round 5 V7: the right group's columns from the split's point
+  -- (the border column is the 1 point border: the right group's cells start right after it)
+  else if p.splitCol > 0 && c ≥ p.splitCol then (if c == p.splitCol then p.splitX else p.splitX + 1 + (c - p.splitCol - 1) * cw / 100)
+  else p.edX + (c - p.sideW) * cw / 100
+
+/-- Round 5 V7: the right group's cells (its border column included) in `pt` points: the border
+is one point, the columns after it whole cells. -/
+def _root_.Ideil.UI.Layout.splitCellsOf (pt cw : Nat) : Nat := 1 + (pt - min pt 1) * 100 / max cw 1
+/-- Round 5 V7: the points `splitCellsOf` gives back `w` cells for (rounded up). -/
+def _root_.Ideil.UI.Layout.splitPtOf (w cw : Nat) : Nat := 1 + ((w - min w 1) * cw + 99) / 100
+
+/-- Round 5 V7: the width in points of `w` columns from `c`; a left group's (ending at the split's
+border column) reaches the split's point. -/
+def spanW (p : PxLayout) (c w : Nat) : Nat :=
+  if p.splitCol > 0 && c < p.splitCol && c + w == p.splitCol then p.splitX - min p.splitX (p.colX c)
+  else if p.splitCol > 0 && c > p.splitCol && c + w == p.splitEnd then p.splitX + p.splitRightPt - min (p.splitX + p.splitRightPt) (p.colX c)
+  else w * p.geom.cellW / 100
 
 /-- The band of row `r` (`(0, 0)` past the grid). -/
 def rowBand (p : PxLayout) (r : Nat) : Nat × Nat := p.rowY.getD r (0, 0)
@@ -263,6 +288,7 @@ def bandCell (p : PxLayout) (x y : Nat) : Nat × Nat := Id.run do
   let cw := max p.geom.cellW 1
   let edgeS := VsM.actX + VsM.actW
   let col := if p.sideW > 0 && x < p.edX - min p.edX VsM.gap then min (p.sideW - 1) ((x - min x edgeS) * 100 / cw)
+    else if p.splitCol > 0 && x ≥ p.splitX then (if x == p.splitX then p.splitCol else p.splitCol + 1 + (x - p.splitX - 1) * 100 / cw)  -- round 5 V7
     else p.sideW + (x - min x p.edX) * 100 / cw
   let mut row := 0
   let mut best := 1000000
@@ -329,6 +355,11 @@ structure Layout where
   preference's (`LayoutPrefs.infoPt`; 0: from the cells): `compose` puts its tile that far from
   the editor card's right edge, the cells inside take what fits. -/
   infoPt : Nat := 0
+  /-- Round 5 V7: the split's right group in points (its border column included) when its cells are
+  the preference's (`LayoutPrefs.splitPt`), or `splitEven` (no preference: half the groups' room):
+  `compose` puts the border at that point. Both unset: by cells. -/
+  splitPt : Nat := 0
+  splitEven : Bool := false
 deriving Repr, BEq, Inhabited
 
 inductive Region
@@ -589,7 +620,19 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   for i in [0:l.find.h] do rowY := rowY.set! (l.find.y + i) (edBottom, 0)
   if !l.message.isEmpty then rowY := rowY.set! l.message.y (statusTop, 0)
   if !l.status.isEmpty then rowY := rowY.set! l.status.y (statusTop, H - statusTop)
-  let p0 : PxLayout := { geom := g, window := ⟨0, 0, W, H⟩, sideW, edX, textTop, rowY }
+  let p00 : PxLayout := { geom := g, window := ⟨0, 0, W, H⟩, sideW, edX, textTop, rowY }
+  let inf := l.infoview
+  -- round 5 V6: point-exact (`infoPt`): the tile `infoPt` from the card's right edge (the editor's
+  -- columns end before it; the slack is the editor's right padding)
+  let ix := if l.infoPt > 0 && l.infoPt + ex < right then max (p00.colX inf.x) (right - l.infoPt) else p00.colX inf.x
+  -- round 5 V7: a point-exact split: the right group `splitPt` (or half the room) from the groups'
+  -- right edge (the infoview's tile, else the card's inner edge)
+  let p0 := if l.splitBorder.isEmpty || (l.splitPt == 0 && !l.splitEven) then p00 else
+    let gr := if inf.isEmpty then right - min right 1 else ix
+    let room := gr - min gr edX
+    let rp := if l.splitEven then room / 2 else min l.splitPt room
+    { p00 with splitCol := l.splitBorder.x, splitX := gr - rp, splitRoom := room, splitRightPt := rp,
+               splitEnd := if inf.isEmpty then l.status.w else inf.x }
   let x (c : Nat) := p0.colX c
   let mut tiles : Array PxTile := #[]
   -- the side bar (cells, 22 point rows come with its pixel drawing)
@@ -601,11 +644,7 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   if let some t := grp l.gutter l.text "editor" then tiles := tiles.push t
   if let some t := grp l.gutter2 l.text2 "editor2" then tiles := tiles.push t
   -- the infoview: its title row in the tab band, the body under it
-  let inf := l.infoview
   if !inf.isEmpty then
-    -- round 5 V6: point-exact (`infoPt`): the tile `infoPt` from the card's right edge (the editor's
-    -- columns end before it; the slack is the editor's right padding)
-    let ix := if l.infoPt > 0 && l.infoPt + ex < right then max (x inf.x) (right - l.infoPt) else x inf.x
     if inf.h > 1 then tiles := tiles.push { src := ⟨inf.x, inf.y + 1, inf.w, inf.h - 1⟩, x := ix, y := tabTop + VsM.tabH, name := "infoview" }
   -- the chrome rows still drawn in cells, centred in their bands
   -- the tab strips and the breadcrumbs: pixels (`PxTabs`, `PxCrumbs`)

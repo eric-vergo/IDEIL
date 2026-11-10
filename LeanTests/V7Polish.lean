@@ -84,7 +84,43 @@ def tree (check : Check) : IO Unit := do
   let (stn, _) := cmd st .treeNewFile
   check "V7 tree: without pixel chrome the prompt stays the quick input" (stn.treeInline?.isNone && stn.pickGeo?.isSome) ""
 
+/-- Item 2: the split's border at a point. -/
+def split (check : Check) : IO Unit := do
+  let s0 := guiDocs 1440 900 #["/w/a.lean", "/w/b.lean"]
+  let (s, _) := cmd s0 .splitEditor
+  let fit (s : State) : State := let (c, r) := PxFrame.fitGrid s s.pxGeom.get!; { s with cols := c, rows := r }
+  let s := fit s.syncPanePts
+  let some p := (layout s).px | check "V7 split: px" false ""; return
+  check "V7 split: the even split is point-exact: the border half the groups' room from their right edge"
+    (p.splitCol > 0 && p.splitRightPt == p.splitRoom / 2 && p.splitX + p.splitRightPt == p.splitX + p.splitRoom / 2) s!"{p.splitCol} {p.splitX} {p.splitRoom}"
+  let ts := PxFrame.tiles s
+  let t2 := ts.find? (·.name == "editor2")
+  let t1 := ts.find? (·.name == "editor")
+  let tl := match t1, t2 with | some a, some b => if a.x < b.x then some (a, b) else some (b, a) | _, _ => none
+  check "V7 split: the left group's cells end before the border, the right group's start one point after it"
+    (tl.any fun (a, b) => a.x + a.src.w * p.geom.cellW / 100 ≤ p.splitX && b.x == p.splitX + 1) s!"{repr (ts.map fun t => (t.name, t.x, t.src.x, t.src.w))} {p.splitX} {p.geom.cellW} {p.splitRoom} {s.cols} {repr (layout s).splitBorder}"
+  check "V7 split: the sash target is at the border" ((PxTargets.find? s "split.sash").map (·.x) == some (p.splitX - 2)) ""
+  -- zoom: a bigger cell, the border stays
+  let g := s.pxGeom.get!
+  let g2 := { g with cellW := g.cellW * 15 / 12, cellH := g.cellH * 15 / 12, fontPt := 15 }
+  let s2 := fit { s with pxGeom := some g2 }.syncPanePts
+  check "V7 split: after a zoom the even split's border keeps its point"
+    ((layout s2).px.any fun q => q.splitX == p.splitX && q.fits) s!"{((layout s2).px.map (·.splitX))} {p.splitX}"
+  -- a dragged ratio (points) survives a zoom too
+  let sd := fit { s with prefs := { s.prefs with splitPt := 400, splitWidth := Layout.splitCellsOf 400 g.cellW } }.syncPanePts
+  let x0 := ((layout sd).px.map (·.splitX)).getD 0
+  let sd2 := fit { sd with pxGeom := some g2 }.syncPanePts
+  check "V7 split: a set split (400 points) keeps its border across a zoom"
+    ((layout sd).px.any (·.splitRightPt == 400) && ((layout sd2).px.map (·.splitX)) == some x0) s!"{x0} {((layout sd2).px.map (·.splitX))}"
+  check "V7 split: the cells of the right group round-trip through its points"
+    ((List.range 60).all fun w => Layout.splitCellsOf (Layout.splitPtOf (w + 1) g.cellW) g.cellW == w + 1) ""
+  -- a double click on the border evens the groups (VS Code's reset)
+  let l := layout sd
+  let bx := l.splitBorder.x
+  let (se, _) := sd.update (.mouse { kind := .press, button := .left, col := bx, row := 5, clicks := 2 })
+  check "V7 split: a double click on the sash evens the groups" (se.prefs.splitWidth == 0) s!"{se.prefs.splitWidth}"
+
 def run (check : Check) : IO Unit := do
-  tree check
+  tree check; split check
 
 end V7Polish

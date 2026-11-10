@@ -196,6 +196,7 @@ i1x="$(python3 tests/gui/png_probe.py inkpt "$out/v6_1x.png" 1440 60 90 230 300)
 [ "${i1x:-0}" -ge 200 ] || { echo "gui-smoke: FAIL (v6_1x: no ink in the tree, $i1x)"; exit 1; }
 # round 5 V7: the last leftovers (docs/status/WP5-V7.md): each surface asserted by its named targets (expect)
 rV7t="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/v7_tree.txt tests/fixtures/nav.lean tests/fixtures/ok.lean)" && ! echo "$rV7t" | grep -q "^shot missing" && res="$res"$'\n'"$rV7t" || { echo "$rV7t"; echo "gui-smoke: FAIL (tests/gui/v7_tree.txt)"; exit 1; }
+rV7s="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/v7_split.txt tests/fixtures/nav.lean tests/fixtures/ok.lean)" && ! echo "$rV7s" | grep -q "^shot missing" && res="$res"$'\n'"$rV7s" || { echo "$rV7s"; echo "gui-smoke: FAIL (tests/gui/v7_split.txt)"; exit 1; }
 # WP5-T1b: the behaviour-asserting flows (tests/gui/t1b.sh: the viewer on the fixture site and, when built, on
 # /tmp/noper5; freshness; the infoview checklist; every chrome target; search): each check is an `expect` step
 rT1b="$(bash tests/gui/t1b.sh "$out")" && res="$res"$'\n'"$(echo "$rT1b" | tail -1)" || { echo "$rT1b" | tail -20; echo "gui-smoke: FAIL (tests/gui/t1b.sh)"; exit 1; }

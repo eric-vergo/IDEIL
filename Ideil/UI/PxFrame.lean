@@ -124,6 +124,23 @@ def fitGrid (s : State) (g : PxGeom) : Nat × Nat := Id.run do
     let c2 := l1.sidebar.w + room * 100 / max g.cellW 1 + l1.infoview.w
     let l2 := layout { s with cols := c2, rows := max s.rows 12, pxGeom := some g }
     return if l2.infoview.w == l1.infoview.w && l2.infoPt == l1.infoPt && l2.sidebar.w == l1.sidebar.w then c2 else cols
+  -- round 5 V7: a point-exact split: each group the columns that fit in its points
+  let cols := Id.run do
+    let l3 := layout { s with cols, rows := max s.rows 12, pxGeom := some g }
+    let some p3 := l3.px | return cols
+    if p3.splitCol == 0 then return cols
+    let cw := max g.cellW 1
+    let ew := cols - min cols (l3.sidebar.w + l3.infoview.w)
+    let a := (p3.splitRoom - min p3.splitRoom p3.splitRightPt) * 100 / cw
+    let b := Layout.splitCellsOf p3.splitRightPt cw
+    -- the even split's cells: the right group `ew / 2` (border included), the left the rest
+    let want := if l3.splitEven then min (2 * a) (2 * b + 1) else a + b
+    let c3 := cols - ew + want
+    if c3 == cols then return cols
+    let l4 := layout { s with cols := c3, rows := max s.rows 12, pxGeom := some g }
+    let ok := l4.px.any fun p4 => p4.splitCol > 0 && p4.splitRightPt == p3.splitRightPt && p4.splitRoom == p3.splitRoom &&
+      l4.sidebar.w == l3.sidebar.w && l4.infoview.w == l3.infoview.w
+    return if ok then c3 else cols
   let hi := g.winH * 100 / max g.cellH 1 + 1
   for i in [0:hi] do
     let rows := hi - i

@@ -921,6 +921,11 @@ structure State where
   hoverSince : Nat := 0
   tooltipShown : Bool := false
   -- V6 end
+  -- V7 begin
+  /-- Round 5 V7: the Search / References files collapsed in the panel's tree (the GUI's pixel
+  chrome; the cell list keeps every row). -/
+  listCollapsed : Array System.FilePath := #[]
+  -- V7 end
 deriving Inhabited
 
 namespace State
@@ -1244,7 +1249,12 @@ def layout (s : State) : Layout :=
           p.panelPt ≥ 2 + VsM.paneTitleH + (l.panel.h - 1) * g.cellH / 100 then p.panelPt else 0
       -- round 5 V6: the infoview's width in points when its cells are the preference's
       let infoPt := if l.infoview.w > 0 && p.infoPt > 0 && l.infoview.w == p.infoWidth then p.infoPt else 0
-      { l with sidePt, panelPt, infoPt }
+      -- round 5 V7: the split in points when its cells are the preference's (or the even split)
+      let edEnd := if l.infoview.w > 0 then l.infoview.x else s.cols
+      let rw := edEnd - min edEnd l.splitBorder.x
+      let splitPt := if l.splitBorder.isEmpty || p.splitWidth == 0 || p.splitPt == 0 || rw != p.splitWidth then 0 else p.splitPt
+      let splitEven := !l.splitBorder.isEmpty && p.splitWidth == 0
+      { l with sidePt, panelPt, infoPt, splitPt, splitEven }
   l.pxSidebar s.pxGeom  -- round 5 V3: 22 point tree rows
     |>.withPx s.pxGeom  -- round 5 V1
 
@@ -1267,13 +1277,14 @@ def State.syncPanePts (s : State) : State := Id.run do
     if p.sidebarPt > 0 then p := { p with sidebarWidth := max Layout.minSidebarWidth (cellsOf p.sidebarPt) }
     -- round 5 V6: the infoview's cells are those that fit in its points (floor; its tile is point-exact)
     if p.infoPt > 0 then p := { p with infoWidth := max Layout.minInfoWidth (p.infoPt * 100 / cw) }
-    if p.splitPt > 0 && p.splitWidth > 0 then p := { p with splitWidth := max 1 (cellsOf p.splitPt) }
+    -- round 5 V7: the split's cells are those that fit in its points (floor; the border is point-exact)
+    if p.splitPt > 0 && p.splitWidth > 0 then p := { p with splitWidth := Layout.splitCellsOf p.splitPt cw }
     if p.panelPt > 0 && p.panelRows.isSome then p := { p with panelRows := some (max 2 (rowsOf p.panelPt)) }
   else
     if p.sidebarPt == 0 || cellsOf p.sidebarPt != p.sidebarWidth then p := { p with sidebarPt := ptOf p.sidebarWidth }
     if p.infoPt == 0 || p.infoPt * 100 / cw != p.infoWidth then p := { p with infoPt := (p.infoWidth * cw + 99) / 100 }
     if p.splitWidth == 0 then p := { p with splitPt := 0 }
-    else if p.splitPt == 0 || cellsOf p.splitPt != p.splitWidth then p := { p with splitPt := ptOf p.splitWidth }
+    else if p.splitPt == 0 || Layout.splitCellsOf p.splitPt cw != p.splitWidth then p := { p with splitPt := Layout.splitPtOf p.splitWidth cw }  -- V7
     match p.panelRows with
     | none => p := { p with panelPt := 0 }
     | some r => if p.panelPt == 0 || rowsOf p.panelPt != r then p := { p with panelPt := ptOfRows r }

@@ -10,6 +10,7 @@ Decisions: `docs/decisions/WP5-V7-*.md`. Stub checks: `LeanTests/V7Polish.lean`.
 | # | Item | State |
 |---|---|---|
 | 1 | Inline tree input | done (VIS-080, `WP5-V7-tree.md`, `v7/01_tree_input.png`; `v7_tree.txt`) |
+| 2 | Split point-exact | done (VIS-081, `WP5-V7-split.md`, `v7/02_split_zoom.png`; `v7_split.txt`: the sash at 840 pt at zoom 0, +2, −1, a drag survives a zoom, a double click evens; IDEIL has two groups, no three-way split) |
 
 ## Tests changed
 
