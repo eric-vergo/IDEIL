@@ -27,6 +27,7 @@ overlay, the text on screen, the named targets) instead of on pixels. Keys:
 | `page <id> <query>` | the page's answer (`IdeilGui.WebTest.query`; asked again every 150 ms while an `expect` waits) |
 | `freshness` | the blueprint's freshness (`fresh`, `stale [chapters]`, `building`, `unknown`), its status label, ` building` while a build runs |
 | `filecount <path> <text…>` | how many lines of the file contain the text (`$NAME` paths from the environment; `0` when missing) |
+| (targets) | `mouse <kind> @text:<s>` / `@chrome:<s>`: the first cell showing `s` / the first chrome label containing it (`_` = space), `Loop.textTargets` |
 | `log <text>` | `true` once a `web …` trace line containing `text` was seen (the event queue's lines) |
 -/
 
@@ -125,6 +126,33 @@ def value (s : State) (scr : Screen) (key : String) : String :=
     | some r => s!"{r.x} {r.y} {r.w} {r.h}"
     | none => "none"
   | _ => s!"(unknown probe '{key}')"
+
+/-- `@text:<s>` script targets (`Loop.textTargets`): the first cell where `s` starts (`_` stands for a
+space), rows top to bottom; `<s>#<n>` the n-th occurrence; `(col, row)`. -/
+def findText? (scr : Screen) (t : String) : Option (Nat × Nat) := Id.run do
+  -- `<s>#<n>`: the n-th occurrence (1-based), in reading order
+  let (t, nth) := match t.splitOn "#" with
+    | [a, n] => match n.toNat? with | some k => (a, max k 1) | none => (t, 1)
+    | _ => (t, 1)
+  let want := (t.replace "_" " ").toList
+  if want.isEmpty then return none
+  let mut seen := 0
+  for r in [0:scr.cells.size] do
+    let cs := (scr.cells[r]!.toList.zipIdx).filter (!·.1.cont)
+    let chars := cs.map (·.1.ch)
+    for i in [0:cs.length] do
+      if (chars.drop i).take want.length == want then
+        seen := seen + 1
+        if seen == nth then return some ((cs[i]!).2, r)
+  return none
+
+/-- `@chrome:<s>` targets: the first pixel chrome text op containing `s` (`_` = space): a point inside
+it (left part of its line box). -/
+def findChrome? (scr : Screen) (t : String) : Option (Nat × Nat) :=
+  let want := t.replace "_" " "
+  scr.chrome.findSome? fun
+    | .text x y txt size .. => if txt.contains want then some (x + 3, y + size / 2 + 1) else none
+    | _ => none
 
 /-- `page <id> <query…>`: the last answer to that query (`(pending)` before the first), asking the
 page again (`ask id tag js`) when the last question is older than 150 ms. -/

@@ -314,7 +314,7 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {}) (shotEnv : Option
               | some t => pure t
               | none => do expectSince.set (some now); pure now
             if now ≥ since + ms then
-              let msg := s!"ideil-gui script: expect failed (step {i + 1}, {ms} ms): {key} {op} {pat}; got: {(v.take 400).toString}"
+              let msg := s!"ideil-gui script: expect failed (step {i + 1}, {ms} ms): {key} {op} {pat}; got: {((v.replace "\n" " ⏎ ").take 600).toString}"
               -- logged first: the run ends here, exit 3 (the shell's shutdown is skipped, as for a crash)
               IO.eprintln msg; (← IO.getStderr).flush
               if d.exitOnFail then IO.Process.exit 3
@@ -322,7 +322,7 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {}) (shotEnv : Option
             break
         | .probe key =>
           if injected then break
-          IO.eprintln s!"probe {key}\t{← d.probe key}"
+          IO.eprintln s!"probe {key}\t{(← d.probe key).replace "\n" " ⏎ "}"
           pc.set (i + 1)
         | .web id js label =>
           IO.eprintln s!"web step: {label}"

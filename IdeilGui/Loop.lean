@@ -207,6 +207,33 @@ def resolveTargets (st : State) (evs : Array Event) (anchoredShifted : Bool := f
       | none => (out, bad.push m.target)
     | _ => (out.push e, bad)
 
+-- WP5-T1b begin
+/-- WP5-T1b: scripted mouse events at `@text:<s>` (a cell showing `s` in the last frame: `Probe.findText?`)
+or `@chrome:<s>` (a pixel chrome label: `Probe.findChrome?`) get that cell and, with pixel chrome, its
+point (so the cell is not shifted as a round-4 cell); not found: the target is kept, and
+`resolveTargets` reports it. -/
+def textTargets (st : State) (evs : Array Event) : IO (Array Event) := do
+  if !(evs.any fun e => match e with | .mouse m => m.target.startsWith "text:" || m.target.startsWith "chrome:" | _ => false) then
+    return evs
+  let some scr ← Probe.lastScreen.get | return evs
+  return evs.map fun e => match e with
+    | .mouse m =>
+      if m.target.startsWith "text:" then
+        match Probe.findText? scr (m.target.drop 5).toString with
+        | some (c, r) =>
+          let pt := (layout st).px.map fun p =>
+            let (x, y) := p.cellPt (PxFrame.tiles st) c r
+            (x + p.geom.cellW / 200, y + p.geom.cellH / 200)
+          .mouse { m with target := "", col := c, row := r, pt }
+        | none => e
+      else if m.target.startsWith "chrome:" then
+        match Probe.findChrome? scr (m.target.drop 7).toString with
+        | some (x, y) => .mouse (remapMouse st { m with target := "", pt := some (x, y) })
+        | none => e
+      else e
+    | _ => e
+-- WP5-T1b end
+
 /-- One frame's events: a resize when the cell grid changed, keys, mouse, menu-bar commands, close
 button.
 Pointer motion reaches the reducer once per new cell (`Mouse.dedupMotion`, QA5-01). -/
@@ -232,6 +259,7 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   -- opened a menu keeps shifting the menu's cells while it is open
   if sh.st.overlay.isNone then legacyAnchor.set false
   let anch ← legacyAnchor.get
+  let keys ← textTargets sh.st keys  -- WP5-T1b: `@text:` / `@chrome:`
   let (keys, named) := resolveTargets sh.st keys anch
   if sh.st.overlay.isNone && keys.any (fun e => match e with
       | .mouse m => m.kind == .press && m.button == .right && m.pt.isNone && m.target.isEmpty &&

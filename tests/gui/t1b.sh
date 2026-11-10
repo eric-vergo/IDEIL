@@ -2,13 +2,13 @@
 # WP5-T1b: scripted GUI flows that assert on behaviour (docs/decisions/WP5-T1b-harness.md): every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. Hold the GUI lock (gui-smoke does).
-# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web noper fresh (default: all)
+# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web noper fresh infoview chrome search (default: all)
 set -u
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web noper fresh}"
+flows="${*:-web noper fresh infoview chrome search}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -46,6 +46,14 @@ for f in $flows; do
       echo Chapter-One/index.html > "$w/proj/.change"; echo index.html > "$w/proj/.change2"
       run t1b_fresh_flow "$w/proj" "$(bpenv "$w") IDEIL_FAKE_LAKE_LOG=$w/lake.log IDEIL_BLUEPRINT_TRACE=$w/trace.txt" tests/fixtures/blueprint/A.lean && rm -rf "$w"
       pkill -f "ideil-b1-$(basename "$w")" 2>/dev/null ;;
+    infoview)  # the PLAN-3 infoview checklist (embedded engine, ok.lean)
+      w="$(mktemp -d /tmp/ideil-t1b-info.XXXXXX)"; run t1b_infoview "$w" "IDEIL_ENGINE=embedded" tests/fixtures/ok.lean && rm -rf "$w" ;;
+    chrome)  # every chrome target by name with its effect
+      w="$(mktemp -d /tmp/ideil-t1b-chrome.XXXXXX)"
+      run t1b_chrome "$w" "IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" tests/fixtures/split/a.lean tests/fixtures/split/b.lean tests/fixtures/split/c.lean tests/fixtures/type_error.lean && rm -rf "$w" ;;
+    search)  # Find in Files, a press on a result row, Replace in Files
+      w="$(mktemp -d /tmp/ideil-t1b-search.XXXXXX)"
+      run t1b_search "$w" "IDEIL_ENGINE=off" tests/fixtures/split/a.lean tests/fixtures/split/b.lean && rm -rf "$w" ;;
     *) echo "t1b: unknown flow $f"; fail=1 ;;
   esac
 done
