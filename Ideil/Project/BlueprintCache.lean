@@ -478,6 +478,9 @@ def check (ws : Workspace) (info : BlueprintInfo) (flags : Array String := #[]) 
   let fp ← compute ws info flags ((rec?.map (·.files)).getD #[])
   let stamp? ← siteStamp info.outDir
   let v := verdict fp stamp? rec?
+  -- fresh but files were read (touched, same bytes): refresh the record's stat cache
+  if let (.fresh false, some r) := (v, rec?) then
+    if fp.reads > 0 then save ws.root { r with files := fp.files }
   if let (.fresh true, some stamp) := (v, stamp?) then
     save ws.root { total := fp.total, global := fp.global, top := fp.top, chapters := fp.chapters, site := stamp,
                    flags, files := fp.files }

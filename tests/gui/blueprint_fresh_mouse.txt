@@ -1,0 +1,18 @@
+# Round 5 B9 mouse-only proof (scripts/gui-smoke.sh rB9): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
+# IDEIL_ENGINE=embedded, the fake toolchain of tests/fixtures/blueprint/mkproj.sh, IDEIL_FAKE_LAKE_LOG counting the
+# `lake` runs) on a fake blueprint project whose site is tests/fixtures/web-site, built before its chapter was edited:
+# Blueprint ▸ Open shows that site at once and finds it stale; a background rebuild (4 s, `.sleep`) starts, the status
+# item says `rebuilding: all` (no record of that build) and the page gets the viewer's banner (shot 1); the rebuild rewrites the home page
+# (`.change`), so its tab reloads keeping its scroll position and the banner goes (shot 2); Blueprint ▸ Open again:
+# the site is up to date, no `vbp` runs (gui-smoke checks one `exe vbp build` in the log). Mouse-only steps.
+resize 140 40
+wait 3000
+menu Blueprint Open
+wait 1800
+shot bp_fresh_stale.png
+wait 6000
+shot bp_fresh_reloaded.png
+menu Blueprint Open
+wait 2500
+shot bp_fresh_again.png
+quit
