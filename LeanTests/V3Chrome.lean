@@ -68,6 +68,11 @@ def run (check : Check) : IO Unit := do
   let pm := lm.px.get!
   let m : Mouse := { kind := .press, button := .left, col := 0, row := 0, pt := some (pm.colX lm.text.x + 3, pm.textTop + 20) }
   let m' := remapMouse sh.st m
+  let s1 := guiDocs 1440 900 #["/w/a.lean"]
+  let l1 := layout s1
+  let lm1 := (legacyCell s1 { kind := .press, button := .left, col := l1.text.x + 2, row := l1.text.y }).row
+  check "V3 legacy cells: a scripted round-4 cell in the editor (no strip with one document) moves one row down; the status row stays"
+    (lm1 == l1.text.y + 1 && (legacyCell s1 { kind := .press, col := 3, row := s1.rows - 1 }).row == s1.rows - 1) s!"{lm1}"
   check "V3 remap: a press in the text tile → its cell; in a gap → outside the grid"
     (m'.col == lm.text.x && m'.row == lm.text.y + 1 &&
      (remapMouse sh.st { m with pt := some (2, 300) }).col == sh.st.cols) s!"{m'.col} {m'.row}"

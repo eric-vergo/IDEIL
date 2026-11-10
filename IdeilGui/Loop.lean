@@ -169,6 +169,21 @@ def pixelAction (st : State) (m : Ideil.Term.Mouse) : Option Event := do
   | .pressCell c r => return .mouse { m with col := c, row := r }
   | .pressPt a b => return .mouse (remapMouse st { m with pt := some (a, b) })
 
+/-- Round 5 V3: a scripted cell (no point, no target) names a cell of the round-4 layout, which had no
+tab strip with one document: with the strip always shown (`LayoutPrefs.tabsAlways`) the editor
+column's rows under it are one lower, so such a cell moves down one row (the scripts and the cell
+tests that pin them stay valid). -/
+def legacyCell (st : State) (m : Ideil.Term.Mouse) : Ideil.Term.Mouse :=
+  if st.pxGeom.isNone || m.pt.isSome || !m.target.isEmpty then m else
+  let l := layout st
+  let legacy := layout { st with pxGeom := none }
+  if !legacy.tabBar.isEmpty || l.tabBar.isEmpty then m else
+  let x0 := l.tabBar.x
+  let x1 := l.tabBar.x + l.tabBar.w
+  let y0 := l.tabBar.y
+  let y1 := legacy.gutter.y + legacy.gutter.h
+  if x0 ≤ m.col && m.col < x1 && y0 ≤ m.row && m.row < y1 then { m with row := m.row + 1 } else m
+
 /-- Round 5 V3: scripted mouse events at a named target (`Mouse.target`, `PxTargets`) get the
 target's centre as their point and the cell it stands for; the names not found are returned (their
 events dropped). Motion to a target also moves `hoverPt`. -/
@@ -176,7 +191,7 @@ def resolveTargets (st : State) (evs : Array Event) : Array Event × Array Strin
   evs.foldl (init := (#[], #[])) fun (out, bad) e =>
     match e with
     | .mouse m =>
-      if m.target.isEmpty then (out.push e, bad) else
+      if m.target.isEmpty then (out.push (.mouse (legacyCell st m)), bad) else
       match PxTargets.find? st m.target with
       | some r =>
         let m := remapMouse st { m with pt := some r.centre }

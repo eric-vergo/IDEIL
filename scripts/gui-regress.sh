@@ -51,11 +51,11 @@ run qa7_403_modifiers.txt wide.lean
 # command bar); a click on the Tactic state row (64, 2) collapses them: text there before, none after.
 # Round 5 V3: the composed layout puts the infoview's body (cells 60-99 from row 2) in its tile at
 # x 486, y 65 (points; the side bar 28 cells, the editor card from 252): the probe is the points
-# 490-770 x 101-281 (rows 4-13)
+# 490-740 x 103-281 (rows 4-13, inside the card's border)
 RUN_ENV="IDEIL_INFOVIEW_AUTO=off" run infoview_click.txt ok.lean
 if [ -f "$out/infoview_click_open.png" ] && [ -f "$out/infoview_click_collapsed.png" ]; then
-  before="$(python3 tests/gui/png_probe.py inkpt "$out/infoview_click_open.png" 0 490 101 770 281)"
-  after="$(python3 tests/gui/png_probe.py inkpt "$out/infoview_click_collapsed.png" 0 490 101 770 281)"
+  before="$(python3 tests/gui/png_probe.py inkpt "$out/infoview_click_open.png" 0 490 103 740 281)"
+  after="$(python3 tests/gui/png_probe.py inkpt "$out/infoview_click_collapsed.png" 0 490 103 740 281)"
   echo "infoview_click: goal-row ink $before before the click, $after after"
   if [ "$before" -lt 1000 ] || [ "$after" -gt 50 ]; then echo "FAIL infoview_click: the click did not collapse Tactic state"; fail=1; fi
 fi
