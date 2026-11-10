@@ -190,7 +190,7 @@ def webAction (s : State) (w : WebTab) : RunWebTab.Action → State × Array Cmd
 def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × Array Cmd :=
   match kind, s.webTab? id with
   | "done", some w => (s.setWebTab { w with url := arg }, #[])
-  | "title", some w => (s.setWebTab { w with title := arg }, #[])
+  | "title", some w => if arg.trimAscii.isEmpty then (s, #[]) else (s.setWebTab { w with title := arg }, #[])
   | "fail", _ => ({ s with message := s!"Web view: could not load {arg}" }, #[])
   | "focus", _ => s.focusWebTab id
   | "dock", _ => s.dockWebTab id

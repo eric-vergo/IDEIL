@@ -122,5 +122,23 @@ if elan toolchain list 2>/dev/null | grep -q 'v4.34.1'; then
   rO1="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$pO1/Oldtc" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/outline_external_mouse.txt tests/fixtures/oldtc/Oldtc/Slow.lean)" && ! echo "$rO1" | grep -q "^shot missing" && res="$res"$'\n'"$rO1" || { echo "$rO1"; echo "gui-smoke: FAIL (tests/gui/outline_external_mouse.txt)"; exit 1; }  # WP5-O1
   rm -rf "$wO1"
 else echo "gui-smoke: outline_external_mouse SKIP (leanprover/lean4:v4.34.1 not installed)"; fi
+# round 5 B8: web tabs by mouse (tests/gui/web_tab_mouse.txt): the fake blueprint project with the B8 fixture site as its
+# built site; Blueprint ▸ Open serves it in process into a web tab, the toolbar's ⟳, two pages in a split, detach,
+# dock, close. The shots composite the page snapshot: the page area must be white (the editor is dark). The trace
+# must show both views shown, the reload, the detach / dock / close of tab 2, and no server process.
+wB8="$(mktemp -d /tmp/ideil-b8-web.XXXXXX)"; bash tests/fixtures/blueprint/mkproj.sh "$wB8" >/dev/null; rm -f "$wB8/proj/.slow"
+mkdir -p "$wB8/proj/_out/site"; cp -R tests/fixtures/web-site "$wB8/proj/_out/site/html-multi"; tagB8="ideil-b1-$(basename "$wB8")"
+rB8="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wB8/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$wB8/elan IDEIL_OPEN_URL=$wB8/open.sh IDEIL_B1_TAG=$tagB8 IDEIL_WEB_TRACE=1 IDEIL_WEB_TEST_URL=file://$wB8/proj/_out/site/html-multi/Chapter-One/index.html" bash scripts/gui-drive.sh tests/gui/web_tab_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$rB8" | grep -q "^shot missing" && res="$res"$'\n'"$rB8" || { echo "$rB8"; echo "gui-smoke: FAIL (tests/gui/web_tab_mouse.txt)"; pkill -f "$tagB8" 2>/dev/null; exit 1; }
+logB8="$wB8/proj/gui.log"
+for patB8 in "show	1	http://127.0.0.1:[0-9]*/	" "done	1	http://127.0.0.1:[0-9]*/" "go	1	reload" "show	2	file://" "detach	2" "dock	2" "close	2"; do
+  grep -q "^web [0-9]* $patB8" "$logB8" || { grep "^web " "$logB8"; echo "gui-smoke: FAIL (web_tab_mouse: no '$patB8' in the trace)"; exit 1; }
+done
+pageB8="$(python3 tests/gui/png_probe.py near "$out/web_tab_open.png" 140 40 40 8 120 30 255 255 255 8)"
+[ "$pageB8" -gt 500 ] || { echo "gui-smoke: FAIL (web_tab_open.png: the page is not in the shot, white $pageB8/1000)"; exit 1; }
+twoB8="$(python3 tests/gui/png_probe.py near "$out/web_tab_two.png" 140 40 100 8 135 30 255 255 255 8)"
+[ "$twoB8" -gt 500 ] || { echo "gui-smoke: FAIL (web_tab_two.png: the right page is not in the shot, white $twoB8/1000)"; exit 1; }
+if pgrep -f "$tagB8" >/dev/null; then pkill -f "$tagB8"; echo "gui-smoke: FAIL (web_tab_mouse: a fake process outlived the app)"; exit 1; fi
+res="$res"$'\n'"web tabs: $(grep -c '^web ' "$logB8") web events; page white $pageB8/1000 in web_tab_open.png, $twoB8/1000 right in web_tab_two.png"
+rm -rf "$wB8"
 echo "gui-smoke: PASS (exit 0; window shots $(echo "$res" | sed -n 's/^shot: //p' | tr '\n' ' '))"
 exit 0

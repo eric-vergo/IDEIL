@@ -32,7 +32,9 @@ WKWebView *ideil_webview_get(long i) { return g_views[@(i)]; }
   h(ours ? WKNavigationActionPolicyCancel : WKNavigationActionPolicyAllow);
 }
 - (void)webView:(WKWebView *)v didFinishNavigation:(WKNavigation *)n {
-  ideil_webview_push(@"done", idOf(v), v.URL.absoluteString); ideil_webview_push(@"title", idOf(v), v.title); }
+  long i = idOf(v); ideil_webview_push(@"done", i, v.URL.absoluteString);  /* the title once the DOM has it */
+  [v evaluateJavaScript:@"document.title" completionHandler:^(id t, NSError *e) {
+    if ([t isKindOfClass:NSString.class] && [t length]) ideil_webview_push(@"title", i, t); }]; }
 - (void)webView:(WKWebView *)v didFailProvisionalNavigation:(WKNavigation *)n withError:(NSError *)e {
   if (e.code != NSURLErrorCancelled) ideil_webview_push(@"fail", idOf(v), [e.userInfo[NSURLErrorFailingURLErrorKey] absoluteString]); }
 - (WKWebView *)webView:(WKWebView *)v createWebViewWithConfiguration:(WKWebViewConfiguration *)c  /* target=_blank */
