@@ -18,6 +18,10 @@ import Ideil.UI.PxHelp
 import Ideil.UI.PxThemeEd
 import Ideil.UI.PxGutter
 import Ideil.UI.PxInfoBody  -- round 5 V6
+import Ideil.UI.PxPanelList
+import Ideil.UI.PxImage
+import Ideil.UI.PxPicker
+import Ideil.UI.PxDiff
 
 /-!
 # Pixel chrome (round 5 V1)
@@ -230,12 +234,12 @@ def statusCol? (s : State) (x y : Nat) : Option Nat := do
   hitCol (segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW placement) placement p.geom.cellW p.statusItems.x x
 
 /-- Every pixel chrome op of the frame (V1: the status bar; V3: the tab strips). -/
-def ops (s : State) : Array ChromeOp := PxWelcome.ops s ++ PxThemeEd.ops s ++ PxGutter.ops s ++ PxWeb.ops s ++ PxTitle.ops s ++ PxSide.ops s ++ PxTabs.ops s ++ PxInfo.ops s ++ PxInfoBody.ops s ++ PxCrumbs.ops s ++ PxPanel.ops s ++ PxScroll.ops s ++ statusOps s
+def ops (s : State) : Array ChromeOp := PxWelcome.ops s ++ PxThemeEd.ops s ++ PxPicker.ops s ++ PxGutter.ops s ++ PxWeb.ops s ++ PxTitle.ops s ++ PxSide.ops s ++ PxTabs.ops s ++ PxInfo.ops s ++ PxInfoBody.ops s ++ PxCrumbs.ops s ++ PxPanel.ops s ++ PxPanelList.allOps s ++ PxImage.ops s ++ PxDiff.ops s ++ PxScroll.ops s ++ statusOps s
 
 /-- Round 5 V4: the pixel overlays' boxes (find widget, toast, quick pick, menus, dialog): a native web
 view gets a hole there (`Backend.webViewHoles`), so no overlay is ever hidden under a page. -/
 def overlayRects (s : State) : Array PxRect :=
-  (PxFind.geo? s).toArray.map (·.box) ++ ((PxDialog.toast? s).map (·.1)).toArray ++
+  (PxFind.geo? s).toArray.map (·.box) ++ (PxDialog.toasts s).map (·.1) ++
   (PxPick.geo? s).toArray.map (·.box) ++ (PxMenu.boxes s).map (·.box) ++ (PxDialog.geo? s).toArray.map (·.box) ++
   PxHover.boxes s ++ (PxHelp.geo? s).toArray.map (·.box)  -- round 5 V5
 

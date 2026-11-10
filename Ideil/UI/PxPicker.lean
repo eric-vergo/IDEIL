@@ -1,0 +1,150 @@
+import Ideil.UI.PxThemeEd
+
+/-!
+# The theme editor's colour picker in pixels (round 5 V6)
+
+`docs/decisions/WP5-V6-theme.md`. The picker (`ColorPicker.draw`, a `boxW × boxH` cell box over the
+slot list) drawn as a VS Code widget over its cells: the widget background with its border, r6 and
+`shadow-lg`; the title in the UI font (13 semibold) with OK / Cancel as `check` / `close` icon
+actions; the hue strip as one continuous band with a ring marking the hue; the new / old swatches
+as rounded chips; the saturation / lightness grid as square swatches with the selection ringed; the
+R / G / B fields and the hex as VS Code inputs (`input.background`, `input.border`, the focused one
+`focusBorder`) with `chevron-left / right` nudges; the flags as toggle buttons; OK primary, Cancel /
+Default secondary. Every part is drawn over the cells it stands for, so the picker's cell rules
+(`Picker.press`, the wheel, the drag on the grid) take the points unchanged.
+-/
+
+namespace Ideil.UI.PxPicker
+
+open Ideil.Term ColorPicker
+
+structure Geo where
+  /-- The box in points, a cell's size, the picker and its cell box. -/
+  box : PxRect
+  cw : Nat
+  ch : Nat
+  p : Picker
+  cells : Rect
+deriving Inhabited
+
+def geo? (s : State) : Option Geo := do
+  if s.cur.kind != .themeEditor then none
+  let p ← s.cur.themeEd.picker
+  let l := layout s
+  let px ← l.px
+  let r ← ThemeEditor.pickerRect s l
+  if r.isEmpty then none
+  let (x, y) := px.cellPt px.tiles r.x r.y
+  let cw := px.geom.cellW / 100
+  let ch := px.geom.cellH / 100
+  return { box := ⟨x, y, r.w * px.geom.cellW / 100, r.h * px.geom.cellH / 100⟩, cw, ch, p, cells := r }
+
+/-- Cells `[c, c + n)` of row `r` of the box, in points. -/
+def cellsAt (G : Geo) (c r n : Nat) : PxRect :=
+  ⟨G.box.x + c * G.box.w / boxW, G.box.y + r * G.ch, (c + n) * G.box.w / boxW - c * G.box.w / boxW, G.ch⟩
+
+def ops (s : State) : Array ChromeOp := Id.run do
+  let some G := geo? s | return #[]
+  let th := s.theme
+  let m := s.uiMetrics
+  let b := G.box
+  let p := G.p
+  let wbg := PxThemeEd.bgOf s .widget th.tabActiveBg
+  let line := PxThemeEd.fgOf s .widgetBorder th.borderLine
+  let fg := th.editor.fg
+  let rows := G.cells.h
+  let mut out : Array ChromeOp := #[.shadow b.x b.y b.w b.h (.rgb 0 0 0) 6 12 36, .rect b.x b.y b.w b.h wbg 6, .stroke b.x b.y b.w b.h line 1 6]
+  let mid (r : PxRect) (sz : Nat) (wt : Nat := 400) : Nat := r.y + (r.h - min r.h (m.lineBox sz wt)) / 2
+  -- the title and its OK / Cancel actions
+  let t0 := cellsAt G 1 0 titleW
+  let fieldName := match p.field with | .fg => "foreground" | .bg => "background"
+  out := out.push (.text t0.x (mid t0 13 600) (m.ellipsize 13 600 s!"{p.slot.key} · {fieldName}" t0.w) 13 fg 600)
+  if m.icons then
+    for (bt, bx, bw, _) in titleCells do
+      let r := cellsAt G bx 0 bw
+      if s.hoverPt.any (fun (x, y) => r.contains x y) then out := out.push (.rect r.x r.y r.w r.h (PxThemeEd.bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+      out := out.push (.icon (Codicon.cp (if bt == .ok then "check" else "close")) (r.x + (r.w - min r.w 16) / 2) (r.y + (r.h - min r.h 16) / 2) 16 (PxThemeEd.fgOf s .iconFg fg))
+  -- the hue strip (row 1) and its marker (row 2)
+  let strip := cellsAt G 1 hueRow hueCells
+  out := out.push (.rect strip.x strip.y strip.w (2 * G.ch) wbg)
+  for i in [0:hueCells] do
+    let r := cellsAt G (1 + i) hueRow 1
+    out := out.push (.rect r.x (r.y + 3) r.w (r.h - min r.h 6) (colorOf (hslToRgb (hueOf i, 100, 50))))
+  let hc := cellsAt G (1 + p.hueCell) hueRow 1
+  out := out.push (.stroke (hc.x - min hc.x 1) (hc.y + 1) (hc.w + 2) (hc.h - min hc.h 2) (if p.focus == .hueStrip then PxThemeEd.fgOf s .focusBorder th.accent.fg else .rgb 255 255 255) 2 2)
+  -- new / old swatches
+  let old := match p.field with | .fg => p.orig.fg | .bg => p.orig.bg
+  for (x, c, lab) in #[(27, p.color, "new"), (33, old, "old")] do
+    let r := cellsAt G x hueRow 5
+    if c == .default then out := out ++ #[.stroke r.x (r.y + 2) r.w (r.h - min r.h 4) th.dim.fg 1 3, .line (r.x + 2) (r.y + r.h - 3) (r.x + r.w - 2) (r.y + 3) th.dim.fg]
+    else out := out ++ #[.rect r.x (r.y + 2) r.w (r.h - min r.h 4) c 3, .stroke r.x (r.y + 2) r.w (r.h - min r.h 4) line 1 3]
+    let lr := cellsAt G x (hueRow + 1) 5
+    out := out ++ #[.rect lr.x lr.y lr.w lr.h wbg, .text (lr.x + (lr.w - min lr.w (m.widthPt 11 400 lab)) / 2) (mid lr 11) lab 11 th.dim.fg]
+  -- the grid (rows 3-10)
+  let (h, _, _) := p.hsl
+  let (gi, gj) := p.gridCell
+  for j in [0:gridRows] do
+    if gridRow + j ≥ rows then break
+    for i in [0:gridCols] do
+      let r := cellsAt G (1 + 2 * i) (gridRow + j) 2
+      out := out.push (.rect r.x r.y r.w r.h (colorOf (hslToRgb (h, gridS i, gridL j))))
+  if gridRow + gj < rows then
+    let r := cellsAt G (1 + 2 * gi) (gridRow + gj) 2
+    out := out ++ #[.stroke (r.x + 1) (r.y + 1) (r.w - min r.w 2) (r.h - min r.h 2) (.rgb 255 255 255) 2 3,
+      .stroke r.x r.y r.w r.h (.rgb 0 0 0) 1 3]
+  -- the fields (row 11)
+  if fieldRow < rows then
+    let fr := cellsAt G 0 fieldRow boxW
+    out := out.push (.rect (fr.x + 1) fr.y (fr.w - min fr.w 2) fr.h wbg)
+    let (cr, cg, cb) := p.rgb
+    let ibg := PxThemeEd.bgOf s .input th.editor.bg
+    for (f, fx, fw) in fieldCells do
+      let isHex := f == .hex
+      let r := if isHex then cellsAt G fx fieldRow fw else cellsAt G (fx + 1) fieldRow (fw - 2)
+      let err := isHex && !p.hexErr.isEmpty
+      let bd := if err then (th.diag .error).fg else if p.focus == f then PxThemeEd.fgOf s .focusBorder th.accent.fg else PxThemeEd.fgOf s .inputBorder th.borderLine
+      out := out ++ #[.rect r.x r.y r.w r.h ibg 2, .stroke r.x r.y r.w r.h bd 1 2]
+      let t := match f with
+        | .r => s!"R {cr}" | .g => s!"G {cg}" | .b => s!"B {cb}"
+        | _ => if p.hexInput.isEmpty then hexOf (cr, cg, cb) else "#" ++ p.hexInput
+      out := out.push (.text (r.x + 4) (mid r 12) t 12 fg)
+      if !isHex && m.icons then
+        for (dx, nm) in #[(fx, "chevron-left"), (fx + fw - 1, "chevron-right")] do
+          let nr := cellsAt G dx fieldRow 1
+          out := out.push (.icon (Codicon.cp nm) (nr.x + (nr.w - min nr.w 12) / 2) (nr.y + (nr.h - min nr.h 12) / 2) 12 th.dim.fg)
+    if !p.hexErr.isEmpty then
+      let er := cellsAt G invalidCol fieldRow (boxW - invalidCol)
+      out := out.push (.text (er.x + 2) (mid er 12) "invalid" 12 (th.diag .error).fg)
+  -- the flags (row 12)
+  if flagRow < rows then
+    let fr := cellsAt G 0 flagRow boxW
+    out := out.push (.rect (fr.x + 1) fr.y (fr.w - min fr.w 2) fr.h wbg)
+    for (i, fx, fw, _) in flagCells do
+      let r := cellsAt G fx flagRow fw
+      let on := flagOf p.style i
+      let lab := match i with | 0 => "Bold" | 1 => "Italic" | 2 => "Underline" | _ => "Reverse"
+      out := out ++ PxThemeEd.button s ⟨r.x, r.y + 1, r.w, r.h - min r.h 2⟩ lab false 12 false (on || (p.focus == .flags && s.cur.themeEd.flagsCol == i))
+  -- the buttons (row 13)
+  if buttonRow < rows then
+    let br := cellsAt G 0 buttonRow boxW
+    out := out.push (.rect (br.x + 1) br.y (br.w - min br.w 2) (br.h - min br.h 1) wbg)
+    for (bt, bx, bw, _) in buttonCells do
+      let r := cellsAt G bx buttonRow bw
+      let lab := match bt with | .ok => "OK" | .cancel => "Cancel" | .dflt => "Default"
+      let w := max r.w (m.widthPt 12 400 lab + 16)
+      out := out ++ PxThemeEd.button s ⟨r.x, r.y + 1, w, r.h - min r.h 2⟩ lab (bt == .ok) 12
+    if p.hexErr.isEmpty then
+      let hr := cellsAt G 29 buttonRow (boxW - 30)
+      out := out.push (.text hr.x (mid hr 11) "Tab: next field" 11 th.dim.fg)
+  return out
+
+def targets (s : State) : Array (String × PxRect) := Id.run do
+  let some G := geo? s | return #[]
+  let mut out := #[("picker", G.box)]
+  for (bt, bx, bw, _) in buttonCells do
+    out := out.push (s!"picker.button:{match bt with | .ok => "OK" | .cancel => "Cancel" | .dflt => "Default"}", cellsAt G bx buttonRow bw)
+  out := out.push ("picker.hue", cellsAt G 1 hueRow hueCells)
+  out := out.push ("picker.grid", ⟨G.box.x + G.box.w / boxW, G.box.y + gridRow * G.ch, 2 * gridCols * G.box.w / boxW, gridRows * G.ch⟩)
+  return out
+
+end Ideil.UI.PxPicker

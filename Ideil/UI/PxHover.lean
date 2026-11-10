@@ -282,13 +282,15 @@ def area (p : PxLayout) : PxRect :=
 
 /-- A `w × h` box for an anchor line at `(ax, ay)` (its height `lh`) inside `a`: below the line
 when it fits there or has the more room, else above; moved left to stay inside; the height cut to
-the room. -/
-def place (a : PxRect) (ax ay lh w h : Nat) : PxRect :=
+the room. Round 5 V6: `preferAbove` (the hover: VS Code's `editor.hover.above`, default on) tries
+above first, and goes below when it does not fit above and below has the more room. -/
+def place (a : PxRect) (ax ay lh w h : Nat) (preferAbove : Bool := false) : PxRect :=
   let w := min w a.w
   let x := max a.x (min ax (a.x + a.w - w))
   let below := a.y + a.h - min (a.y + a.h) (ay + lh)
   let above := ay - min ay a.y
-  if h ≤ below || below ≥ above then ⟨x, ay + lh, w, min h below⟩
+  let goBelow := if preferAbove then !(h ≤ above || above ≥ below) else (h ≤ below || below ≥ above)
+  if goBelow then ⟨x, ay + lh, w, min h below⟩
   else ⟨x, ay - min ay (min h above), w, min h above⟩
 
 structure HoverGeo where
@@ -324,7 +326,7 @@ def hoverGeo? (s : State) : Option HoverGeo := do
   let cap := max 250 (a.h / 2)
   let w := max 80 (f.w + 2 * padX + 2)
   let w := if h.hasLink then max w (s.uiMetrics.widthPt 12 400 HoverState.linkText + 2 * padX + 18) else w
-  let box := place a (ax - min ax padX) ay (lineH g) w (min natH cap)
+  let box := place a (ax - min ax padX) ay (lineH g) w (min natH cap) (preferAbove := true)
   let viewH := box.h - min box.h (2 + 2 * padY + statusH)
   let view : PxRect := ⟨box.x + 1 + padX, box.y + 1 + padY, box.w - min box.w (2 + 2 * padX), viewH⟩
   let maxOff := f.y - min f.y viewH

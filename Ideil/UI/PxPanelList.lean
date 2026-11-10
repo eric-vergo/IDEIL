@@ -1,0 +1,294 @@
+import Ideil.UI.PxPanel
+
+/-!
+# The panel's list tabs in pixels (round 5 V6)
+
+`docs/decisions/WP5-V6-panel.md`. Problems was V4's (`PxPanel.problemOps`); this module draws the
+other list tabs with the same 22 point row component (`list.*` colours, selection with the focus
+outline, hover):
+- Search and References as VS Code's search view / references tree: a file row (chevron, the
+  file's icon, its name, the folder dim, the match count as a badge at the right) above its match
+  rows (indented, the line's text in the UI font with the match on
+  `editor.findMatchHighlightBackground`); the line number dim at the right.
+- Sorries and Audit as flat rows: the leading glyph (`?` `○` `✓` `✗`) as a codicon (warning,
+  circle-large-outline, check, error), the text, the place dim.
+- The empty / running messages in the UI font (V4's `emptyOps` style).
+
+The cell list stays the truth (selection, scroll, Enter, a press on a row): the 22 point rows show a
+window that holds the selection; a point on a match row stands for its cell row, a file row for its
+first match's (a press jumps there); a point on a row whose cell is not in the cell body's window
+stands for no cell.
+-/
+
+namespace Ideil.UI.PxPanelList
+
+open Ideil.Term PxPanel
+
+def font : Nat := 13
+
+/-- A drawn row: a file head (path, its matches) or an item (its index in the tab's list). -/
+inductive DRow | file (path : System.FilePath) (n first : Nat) | item (i : Nat) | more (n : Nat)
+deriving Inhabited, BEq
+
+/-- The tab's items as display rows (files grouped for Search / References). -/
+def drows (s : State) : Array DRow := Id.run do
+  let pn := s.panel
+  let paths : Array System.FilePath := match pn.tab with
+    | .search => pn.search.hits.map (·.path)
+    | .references => pn.refs.map (·.path)
+    | .sorries => pn.sorryRows.map fun _ => ""
+    | .audit => pn.auditRows.map fun _ => ""
+    | _ => #[]
+  let grouped := pn.tab == .search || pn.tab == .references
+  let mut out := #[]
+  for i in [0:paths.size] do
+    if grouped && (i == 0 || paths[i - 1]! != paths[i]!) then
+      let n := ((paths.extract i paths.size).toList.takeWhile (· == paths[i]!)).length
+      out := out.push (.file paths[i]! n i)
+    out := out.push (.item i)
+  if pn.tab == .search && pn.search.truncated then out := out.push (.more paths.size)
+  return out
+
+def itemCount (s : State) : Nat := match s.panel.tab with
+  | .search => s.panel.search.hits.size + (if s.panel.search.truncated then 1 else 0)
+  | .references => s.panel.refs.size | .sorries => s.panel.sorryRows.size | .audit => s.panel.auditRows.size
+  | _ => 0
+
+def isList (s : State) : Bool :=
+  [PanelTab.search, .references, .sorries, .audit].contains s.panel.tab &&
+    !(s.panel.tab == .search && s.panel.search.running.isSome)
+
+/-- The item a display row stands for. -/
+def DRow.item? : DRow → Option Nat
+  | .file _ _ f => some f | .item i => some i | .more n => some n
+
+/-- The window: (first display row, rows that fit). It starts at the cell scroll's item (its file
+row when it is the file's first) and moves on to hold the selection. -/
+def window (s : State) (p : PxLayout) (ds : Array DRow) : Nat × Nat :=
+  let n := (bodyRect p).h / VsM.rowH
+  let (sel, sc) := s.panel.listPos.getD (0, 0)
+  let at_ (i : Nat) : Nat := (ds.findIdx? (· == .item i)).getD ((ds.findIdx? (· == .more i)).getD 0)
+  let st0 := at_ sc
+  let st0 := if st0 > 0 && (ds[st0 - 1]? matches some (.file ..)) then st0 - 1 else st0
+  let sd := at_ sel
+  (if sd ≥ st0 + n then sd + 1 - n else st0, n)
+
+/-- The cell row a list item stands for (`none`: outside the cell body's window). -/
+def cellRow? (s : State) (i : Nat) : Option Nat :=
+  let l := layout s
+  let bRows := Panel.buttonRows s.panel.tab s.build.data.running
+  let body := l.panel.h - min l.panel.h (1 + bRows)
+  let (_, sc) := s.panel.listPos.getD (0, 0)
+  let rows := itemCount s
+  let sc := min sc (rows - min body rows)
+  if sc ≤ i && i < sc + body then some (l.panel.y + 1 + bRows + (i - sc)) else none
+
+/-- The identifier at `col` of `line` (a reference's match: its length). -/
+def identLen (line : String) (col : Nat) : Nat :=
+  ((line.toList.drop col).takeWhile Search.isIdentChar).length
+
+/-- A sorry / audit row's glyph as a codicon and colour, and the text without it. -/
+def glyphIcon (s : State) (t : String) : Option (Nat × Color) × String :=
+  let th := s.theme
+  let rest := (t.drop 1).trimAsciiStart.toString
+  if t.startsWith "?" then (some (Codicon.cp "warning", (th.diag .warning).fg), rest)
+  else if t.startsWith "○" then (some (Codicon.cp "circle-large-outline", th.dim.fg), rest)
+  else if t.startsWith "✓" then (some (Codicon.cp "check", th.gitAdded.fg), rest)
+  else if t.startsWith "✗" then (some (Codicon.cp "error", (th.diag .error).fg), rest)
+  else (none, t)
+
+/-- A point's row in the window: its display row. -/
+def rowAt? (s : State) (p : PxLayout) (x y : Nat) : Option DRow := do
+  let b := bodyRect p
+  if !b.contains x y then none
+  let ds := drows s
+  let (start, n) := window s p ds
+  let i := (y - b.y) / VsM.rowH
+  if i ≥ n then none
+  ds[start + i]?
+
+def ops (s : State) : Array ChromeOp := Id.run do
+  let l := layout s
+  let some p := l.px | return #[]
+  if p.panel.isEmpty || !isList s || itemCount s == 0 then return #[]
+  let th := s.theme
+  let m := s.uiMetrics
+  let b := bodyRect p
+  if b.h < VsM.rowH then return #[]
+  let bg := bgOf s .panel th.editor.bg
+  let mut out : Array ChromeOp := #[.rect b.x b.y b.w (b.h / 2) bg, .rect b.x b.y b.w b.h bg (VsM.radius - 1), .clip b.x b.y b.w b.h]
+  let ds := drows s
+  let (start, n) := window s p ds
+  let (sel, _) := s.panel.listPos.getD (0, 0)
+  let focused := s.focus == Focus.panel
+  let pn := s.panel
+  let root := pn.search.root
+  for k in [0:n] do
+    let some d := ds[start + k]? | break
+    let r : PxRect := ⟨b.x, b.y + k * VsM.rowH, b.w, VsM.rowH⟩
+    let ty := r.y + (r.h - min r.h (m.lineBox font)) / 2
+    let isSel := d == .item sel || d == .more sel
+    if isSel then
+      out := out.push (.rect r.x r.y r.w r.h (bgOf s (if focused then .listActiveSel else .listInactiveSel) th.tabActiveBg))
+      if focused then out := out.push (.stroke r.x r.y r.w r.h (fgOf s .listFocusOutline th.accent.fg) 1)
+    else if hovered s r then out := out.push (.rect r.x r.y r.w r.h (bgOf s .listHover th.tabActiveBg))
+    let fg := if isSel && focused then fgOf s .listActiveSel th.editor.fg else th.editor.fg
+    match d with
+    | .file path cnt _ =>
+      let rel := FileTree.relTo (if pn.tab == .search then root else s.tree.cwd) path
+      let name := (System.FilePath.mk rel).fileName.getD rel
+      let dir := ((System.FilePath.mk rel).parent.map (·.toString)).getD ""
+      if m.icons then
+        out := out.push (.icon (Codicon.cp "chevron-down") (r.x + 8) (r.y + 3) 16 (fgOf s .iconFg th.editor.fg))
+        let (cp, col) := PxIcons.ofName name
+        out := out.push (.icon cp (r.x + 26) (r.y + 3) 16 col)
+      out := out.push (.text (r.x + 48) ty name font fg)
+      let nw := m.widthPt font 400 name
+      let badge := toString cnt
+      let bw := m.widthPt 11 600 badge + 10
+      let bx := r.x + r.w - min (r.x + r.w) (12 + bw)
+      if !dir.isEmpty && dir != "." then
+        out := out.push (.text (r.x + 48 + nw + 8) ty (m.ellipsize 12 400 dir (bx - min bx (r.x + 56 + nw + 8))) 12 th.dim.fg)
+      out := out.push (.rect bx (r.y + 3) bw 16 (bgOf s .badge th.accent.fg) 8)
+      out := out.push (.text (bx + 5) (r.y + 3 + (16 - min 16 (m.lineBox 11)) / 2) badge 11 (fgOf s .badge (.rgb 255 255 255)) 600)
+    | .more cnt =>
+      out := out.push (.text (r.x + 48) ty (m.ellipsize font 400 s!"{cnt}+ matches: the search was cut (refine the query)" (r.w - min r.w 60)) font th.dim.fg)
+    | .item i =>
+      match pn.tab with
+      | .search | .references =>
+        let (line, col, len, ln) := match pn.tab with
+          | .search => let h := pn.search.hits[i]!; (h.text, h.pos.col, h.len, h.pos.line)
+          | _ => let e := pn.refs[i]!; (e.text, e.pos.col, identLen e.text e.pos.col, e.pos.line)
+        let cs := line.toList
+        let lead := min col ((cs.takeWhile fun c => c == ' ' || c == '\t').length)
+        let skip := if col - lead > 40 then col - 30 else lead
+        let pre := String.ofList ((cs.drop skip).take (col - skip))
+        let pre := if skip > lead then "…" ++ pre else pre
+        let mt := String.ofList ((cs.drop col).take len)
+        let post := String.ofList (cs.drop (col + len))
+        let x0 := r.x + 48
+        let lnText := s!"{ln + 1}"
+        let lw := m.widthPt 12 400 lnText
+        let room := r.w - min r.w (48 + lw + 24)
+        out := out.push (.clip r.x r.y (48 + room) r.h)
+        out := out.push (.text x0 ty pre font fg)
+        let mx := x0 + m.widthPt font 400 pre
+        let mw := m.widthPt font 400 mt
+        out := out.push (.rect mx (r.y + 3) mw 16 th.findMatchBg 2)
+        out := out.push (.text mx ty mt font fg)
+        out := out.push (.text (mx + mw) ty post font fg)
+        out := out.push .unclip
+        out := out.push (.text (r.x + r.w - min (r.x + r.w) (12 + lw)) (r.y + (r.h - min r.h (m.lineBox 12)) / 2) lnText 12 th.dim.fg)
+      | _ =>
+        let t := match pn.tab with | .sorries => (pn.sorryRows[i]!).text | _ => (pn.auditRows[i]!).text
+        let (ic, rest) := glyphIcon s t
+        let (main, place) := match rest.splitOn "  " with
+          | a :: bs@(_ :: _) => (("  ".intercalate bs).trimAscii.toString, a)
+          | _ => (rest, "")
+        let (main, place) := if pn.tab == .audit then (rest, "") else (main, place)
+        if let some (cp, col) := ic then
+          if m.icons then out := out.push (.icon cp (r.x + 12) (r.y + 3) 16 col)
+        let x0 := r.x + 34
+        let w0 := if pn.tab == .audit && i == 0 then 600 else 400
+        let ms := m.ellipsize font w0 main (r.w - min r.w (34 + 12 + (if place.isEmpty then 0 else 80)))
+        out := out.push (.text x0 ty ms font fg w0)
+        if !place.isEmpty then
+          let mw := m.widthPt font w0 ms
+          out := out.push (.text (x0 + mw + 8) ty (m.ellipsize font 400 place (r.w - min r.w (34 + mw + 20))) font th.dim.fg)
+  out := out.push .unclip
+  return out
+
+/-- Round 5 V6: the Search tab's messages and the Sorries' empty message in the UI font. -/
+def messageOps (s : State) : Array ChromeOp := Id.run do
+  let l := layout s
+  let some p := l.px | return #[]
+  if p.panel.isEmpty then return #[]
+  let pn := s.panel
+  let msg := match pn.tab with
+    | .search =>
+      if let some _ := pn.search.running then s!"Searching… ({pn.search.query})"
+      else if pn.search.hits.isEmpty then
+        (if pn.search.query.isEmpty then "No search yet (Find in Files: Alt-Shift-F or Ctrl-K Ctrl-F)" else s!"No results found for '{pn.search.query}'")
+      else ""
+    | .sorries => if pn.sorryRows.isEmpty then "No sorry in the project's .lean files (Refresh or F5 scans again)" else ""
+    | _ => ""
+  if msg.isEmpty then return #[]
+  let b := bodyRect p
+  if b.h < 24 then return #[]
+  let m := s.uiMetrics
+  let bg := bgOf s .panel s.theme.editor.bg
+  #[.rect b.x b.y b.w (min b.h 48) bg, .text (b.x + 20) (b.y + (22 - min 22 (m.lineBox font)) / 2) (m.ellipsize font 400 msg (b.w - min b.w 28)) font
+    (fgOf s .panel s.theme.editor.fg)]
+
+/-- Round 5 V6: the Scratchpad's chrome over its cells (VS Code's Debug Console as the model): the
+hint in the UI font, the rows' marks (`›` `✓` `✗`) as codicons (`chevron-right`, `check`, `error`),
+the input line under a 1 point rule with a `chevron-right` in place of `λ>`. The text stays cells
+(the editor font). -/
+def scratchOps (s : State) : Array ChromeOp := Id.run do
+  let l := layout s
+  let some p := l.px | return #[]
+  if p.panel.isEmpty || s.panel.tab != .scratch then return #[]
+  let th := s.theme
+  let m := s.uiMetrics
+  let bg := bgOf s .panel th.editor.bg
+  let b := ScratchState.bodyRect l.panel (Panel.buttonRows .scratch)
+  if b.h == 0 || b.w < 4 then return #[]
+  let cw := p.geom.cellW / 100
+  let ch := p.geom.cellH / 100
+  let pt (c r : Nat) := p.cellPt p.tiles c r
+  let x1 := p.colX (b.x + b.w)
+  let mut out := #[]
+  let n := b.h - 1
+  let rows := s.scratch.visibleRows n
+  if rows.isEmpty && n > 0 then
+    let (x, y) := pt b.x b.y
+    out := out ++ #[.rect x y (x1 - min x1 x) ch bg, .text (x + 20) (y + (ch - min ch (m.lineBox font)) / 2)
+      (m.ellipsize font 400 "Type a command (#eval, #check, …) and press Enter; Up / Down recall, Ctrl-L clears" (x1 - min x1 (x + 28))) font th.dim.fg]
+  if m.icons then
+    for i in [0:rows.size] do
+      let (x, y) := pt b.x (b.y + i)
+      let ic := match rows[i]!.kind with
+        | .cmd => some ("chevron-right", th.accent.fg) | .ok => some ("check", th.gitAdded.fg)
+        | .err => some ("error", (th.diag .error).fg) | .info => none
+      if let some (nm, col) := ic then
+        out := out ++ #[.rect x y (2 * cw) ch bg, .icon (Codicon.cp nm) (x + 1) (y + (ch - min ch 14) / 2) 14 col]
+  let (x, y) := pt b.x (b.y + n)
+  out := out.push (.rect x (y - min y 1) (x1 - min x1 x) 1 (fgOf s .panelBorder th.borderLine))
+  if m.icons then
+    out := out ++ #[.rect x y (3 * cw) ch bg, .icon (Codicon.cp "chevron-right") (x + 2) (y + (ch - min ch 16) / 2) 16 th.accent.fg]
+  return out
+
+def allOps (s : State) : Array ChromeOp := ops s ++ messageOps s ++ scratchOps s
+
+/-- The cell a point on a list row stands for. -/
+def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
+  let l := layout s
+  let p ← l.px
+  if p.panel.isEmpty || !isList s || itemCount s == 0 then none
+  if !(bodyRect p).contains x y then none
+  match rowAt? s p x y with
+  | some d =>
+    match d.item? >>= cellRow? s with
+    | some r => return (l.panel.x + 2, r)
+    | none => return (s.cols, s.rows)
+  | none => return (s.cols, s.rows)
+
+/-- Named targets: `panel.row:<n>` (the n-th list item, 0-based), `panel.file:<name>` (a file row). -/
+def targets (s : State) : Array (String × PxRect) := Id.run do
+  let l := layout s
+  let some p := l.px | return #[]
+  if p.panel.isEmpty || !isList s || itemCount s == 0 then return #[]
+  let b := bodyRect p
+  let ds := drows s
+  let (start, n) := window s p ds
+  let mut out := #[]
+  for k in [0:n] do
+    let some d := ds[start + k]? | break
+    let r : PxRect := ⟨b.x, b.y + k * VsM.rowH, b.w, VsM.rowH⟩
+    match d with
+    | .item i => out := out.push (s!"panel.row:{i}", r)
+    | .file path _ _ => out := out.push (s!"panel.file:{(path.fileName).getD ""}", r)
+    | .more _ => pure ()
+  return out
+
+end Ideil.UI.PxPanelList

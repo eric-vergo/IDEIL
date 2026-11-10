@@ -224,7 +224,10 @@ def ops (s : State) : Array ChromeOp := Id.run do
     -- round 5 V4: the row's action (×) only on the focused or hovered row (`.quick-input-list-entry-action-bar`)
     if close && m.icons && (isSel || hov) then
       out := out.push (.icon (Codicon.cp "close") (r.x + r.w - 20) (r.y + 3) 16 rfg)
-    let (keys, tag) := splitDetail it.detail
+    -- round 5 V6: an input prompt's accept row (`[Search]`, `[Create]` …, its detail the query) is
+    -- VS Code's input box message: the action's name and the hint, no bracket text, no key caps
+    let isInput := match q.effMode with | .input _ _ => true | _ => false
+    let (keys, tag) := if isInput then ("", "Press 'Enter' to confirm or 'Escape' to cancel") else splitDetail it.detail
     -- round 5 V4: a group's label only on its first row; a line above every group but the first
     -- (`.quick-input-list-separator`, `.quick-input-list-separator-border`)
     let prevTag := if fi == 0 then none else (q.filtered[fi - 1]?).map fun (j, _) => (splitDetail (q.items.getD j default).detail).2
@@ -252,7 +255,8 @@ def ops (s : State) : Array ChromeOp := Id.run do
         rx := rx - min rx 4
     -- the label with the matched characters highlighted
     let room := rx - min rx (r.x + 4 + 8)
-    let lab := m.ellipsize font 400 it.label room
+    let lab0 := if isInput && it.label.startsWith "[" && it.label.endsWith "]" then ((it.label.drop 1).dropEnd 1).toString else it.label
+    let lab := m.ellipsize font 400 lab0 room
     let hl := if q.filterText.isEmpty then #[] else matchIdx q.filterText lab
     let mut x := r.x + 4
     for (t, h) in runs lab hl do

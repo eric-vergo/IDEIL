@@ -19,7 +19,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_set_cell(uint32_t cw, uint32_t ch, uint32_t c
     uint32_t band, lean_obj_arg w) {
   g_cw = cw > 0 ? (int)cw : 1; g_ch = ch > 0 ? (int)ch : 1;
   MAIN(if (cols > 0) {
-      Vector2 s = GetWindowScaleDPI(); float k = s.x > 0 ? s.x : 1.0f;
+      float k = ideil_gui_dpi();
       SetWindowSize((int)(cols * g_cw / k + 0.5f), (int)(rows * g_ch / k + band + 0.5f));
     }
     if (g_w) { BeginTextureMode(g_canvas); ClearBackground(g_clear); EndTextureMode(); });

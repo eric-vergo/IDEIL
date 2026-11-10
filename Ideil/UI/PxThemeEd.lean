@@ -43,7 +43,8 @@ structure Geo where
 deriving Inhabited
 
 def geo? (s : State) : Option Geo := do
-  if s.cur.kind != .themeEditor || s.overlay.isSome then none
+  -- round 5 V6: also under an overlay (the quick pick is drawn over it; V5 left the cell page showing)
+  if s.cur.kind != .themeEditor then none
   let l := layout s
   let p ← l.px
   let a := area l

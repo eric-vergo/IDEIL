@@ -902,6 +902,23 @@ structure State where
   its slider stopped being shown (`State.nowMs` clock); dropped when the fade ends. -/
   sliderFades : Array (Layout.ScrollPane × Nat) := #[]
   -- V5 end
+  -- V6 begin
+  /-- Round 5 V6: the tab strip's scrollbar thumb is dragged (the GUI shell's, `PxTabs.thumbDrag`):
+  the strip (0 the focused group's, 1 the other), the pointer's x and the strip's offset at the press. -/
+  tabThumbDrag? : Option (Nat × Nat × Nat) := none
+  /-- Round 5 V6: a tab strip's scrollbar fading out (VS Code's 800 ms `fade`): the strip and when the
+  pointer left it. -/
+  tabBarFade? : Option (Nat × Nat) := none
+  /-- Round 5 V6: older messages still shown as toasts above the current one (VS Code stacks its
+  notifications): the text and when it was replaced (`nowMs`); `PxDialog.noteMessage` keeps it. -/
+  toastStack : Array (String × Nat) := #[]
+  /-- Round 5 V6: the message the toasts last saw (`PxDialog.noteMessage`). -/
+  toastSeen : String := ""
+  /-- Round 5 V6: when the pointer last moved (`nowMs`; the tooltips' hover delay) and whether the
+  tooltip for that rest was drawn. -/
+  hoverSince : Nat := 0
+  tooltipShown : Bool := false
+  -- V6 end
 deriving Inhabited
 
 namespace State
@@ -1223,7 +1240,9 @@ def layout (s : State) : Layout :=
       let sidePt := if l.sidebar.w > 0 && p.sidebarPt > 0 && l.sidebar.w == Layout.sidebarWidthFor p s.cols then p.sidebarPt else 0
       let panelPt := if l.panel.h > 0 && p.panelPt > 0 && p.panelRows == some l.panel.h &&
           p.panelPt ≥ 2 + VsM.paneTitleH + (l.panel.h - 1) * g.cellH / 100 then p.panelPt else 0
-      { l with sidePt, panelPt }
+      -- round 5 V6: the infoview's width in points when its cells are the preference's
+      let infoPt := if l.infoview.w > 0 && p.infoPt > 0 && l.infoview.w == p.infoWidth then p.infoPt else 0
+      { l with sidePt, panelPt, infoPt }
   l.pxSidebar s.pxGeom  -- round 5 V3: 22 point tree rows
     |>.withPx s.pxGeom  -- round 5 V1
 
@@ -1244,12 +1263,13 @@ def State.syncPanePts (s : State) : State := Id.run do
   let mut p := s.prefs
   if zoom then
     if p.sidebarPt > 0 then p := { p with sidebarWidth := max Layout.minSidebarWidth (cellsOf p.sidebarPt) }
-    if p.infoPt > 0 then p := { p with infoWidth := max Layout.minInfoWidth (cellsOf p.infoPt) }
+    -- round 5 V6: the infoview's cells are those that fit in its points (floor; its tile is point-exact)
+    if p.infoPt > 0 then p := { p with infoWidth := max Layout.minInfoWidth (p.infoPt * 100 / cw) }
     if p.splitPt > 0 && p.splitWidth > 0 then p := { p with splitWidth := max 1 (cellsOf p.splitPt) }
     if p.panelPt > 0 && p.panelRows.isSome then p := { p with panelRows := some (max 2 (rowsOf p.panelPt)) }
   else
     if p.sidebarPt == 0 || cellsOf p.sidebarPt != p.sidebarWidth then p := { p with sidebarPt := ptOf p.sidebarWidth }
-    if p.infoPt == 0 || cellsOf p.infoPt != p.infoWidth then p := { p with infoPt := ptOf p.infoWidth }
+    if p.infoPt == 0 || p.infoPt * 100 / cw != p.infoWidth then p := { p with infoPt := (p.infoWidth * cw + 99) / 100 }
     if p.splitWidth == 0 then p := { p with splitPt := 0 }
     else if p.splitPt == 0 || cellsOf p.splitPt != p.splitWidth then p := { p with splitPt := ptOf p.splitWidth }
     match p.panelRows with

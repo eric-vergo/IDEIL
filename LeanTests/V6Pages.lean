@@ -54,7 +54,199 @@ def infoview (check : Check) : IO Unit := do
     ((PxInfoBody.ops s2).any (fun | .icon cp _ _ 16 _ _ => cp == Codicon.cp "chevron-right" | _ => false) &&
      (PxTargets.find? s2 "infoview.goal:1").isNone) ""
 
+def panel (check : Check) : IO Unit := do
+  let s := guiDocs 1440 900 #["/w/a.lean"]
+  let hits : Array SearchHit := #[{ path := "/w/A.lean", pos := ⟨1, 4⟩, len := 5, text := "    exact foo" },
+    { path := "/w/A.lean", pos := ⟨7, 2⟩, len := 5, text := "  exact bar" }, { path := "/w/sub/B.lean", pos := ⟨0, 0⟩, len := 5, text := "exact" }]
+  let ss := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .search, search := { query := "exact", hits, root := "/w" }, searchSel := 1 } }
+  let ops := PxPanelList.ops ss
+  check "V6 search: file rows with the file's name, the folder dim and the count as a badge"
+    (ops.any (· matches .text _ _ "A.lean" 13 _ _ _) && ops.any (· matches .text _ _ "B.lean" 13 _ _ _) &&
+     ops.any (· matches .text _ _ "sub" 12 _ _ _) && ops.any (· matches .text _ _ "2" 11 _ 600 _)) ""
+  check "V6 search: the match on the find-match background, the line number at the right"
+    (ops.any (fun | .rect _ _ _ 16 c 2 => c == ss.theme.findMatchBg | _ => false) &&
+     ops.any (· matches .text _ _ "exact" 13 _ _ _) && ops.any (· matches .text _ _ "8" 12 _ _ _)) ""
+  let some r1 := PxTargets.find? ss "panel.row:1" | check "V6 search: row target" false ""; return
+  let some f0 := PxTargets.find? ss "panel.file:A.lean" | check "V6 search: file target" false ""; return
+  let l := layout ss
+  check "V6 search: a match row stands for its cell row, a file row for its first match's"
+    (PxFrame.toCell ss (r1.x + 30) (r1.y + 5) true == some (l.panel.x + 2, l.panel.y + 2) &&
+     PxFrame.toCell ss (f0.x + 30) (f0.y + 5) true == some (l.panel.x + 2, l.panel.y + 1) && f0.y < r1.y) ""
+  -- sorries: the glyph as a codicon, the place dim
+  let rows : Array AuditRow := #[{ text := "? A.lean:2:3  a1", ok := false }, { text := "✓ B.lean:1:1  b1", ok := true }]
+  let sr := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .sorries, sorryRows := rows, sorriesUsed := true } }
+  let ops := PxPanelList.ops sr
+  check "V6 sorries: warning / check codicons, the name then the place dim; no `?` text"
+    (ops.any (fun | .icon c _ _ 16 _ _ => c == Codicon.cp "warning" | _ => false) &&
+     ops.any (fun | .icon c _ _ 16 _ _ => c == Codicon.cp "check" | _ => false) &&
+     ops.any (· matches .text _ _ "a1" 13 _ _ _) && ops.any (· matches .text _ _ "A.lean:2:3" 13 _ _ _) &&
+     !ops.any (fun | .text _ _ t _ _ _ _ => t.startsWith "?" | _ => false)) ""
+  let some rb := PxTargets.find? sr "panel.button:Refresh" | check "V6 sorries: refresh target" false ""; return
+  let lo := layout sr
+  check "V6 panel buttons: Refresh is a header icon action standing for the [Refresh] cell"
+    ((PxPanel.ops sr).any (fun | .icon c x _ 16 _ _ => c == Codicon.cp "refresh" && x == rb.x + 3 | _ => false) &&
+     PxFrame.toCell sr (rb.x + 5) (rb.y + 5) true == some (lo.panel.x + 2, lo.panel.y + 1)) ""
+  -- the build's Cancel as a secondary button; the scratchpad's icons
+  let sb := { s with build := { s.build with visible := true, data := { s.build.data with running := true } }, panel := { s.panel with tab := .build } }
+  check "V6 panel buttons: Cancel is a text button in the header (no bracket text drawn)"
+    ((PxTargets.find? sb "panel.button:Cancel").isSome && (PxPanel.ops sb).any (· matches .text _ _ "Cancel" 12 _ _ _)) ""
+  let sc := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .scratch, scratchUsed := true } }
+  check "V6 scratchpad: Run / Clear / History as play / clear-all / history icons; the input's chevron"
+    ((PxTargets.find? sc "panel.button:Run").isSome && (PxTargets.find? sc "panel.button:History").isSome &&
+     (PxPanel.ops sc).any (fun | .icon c _ _ 16 _ _ => c == Codicon.cp "clear-all" | _ => false) &&
+     (PxPanelList.scratchOps sc).any (fun | .icon c _ _ 16 _ _ => c == Codicon.cp "chevron-right" | _ => false)) ""
+  check "V6 panel: the body's cells 12 points in from the card (the terminal's columns leave them)"
+    (let p := (layout sc).px.get!
+     (p.tiles.find? (·.name == "panel")).any (·.x == p.colX (layout sc).panel.x + VsM.panelPad) &&
+     (Terminal.bodyRect (layout sc)).w + 2 == (layout sc).panel.w) ""
+
+def hoverAbove (check : Check) : IO Unit := do
+  let s := guiDocs 1440 900 #["/w/a.lean"]
+  let s := s.setBuf (Buffer.ofString (String.intercalate "\n" ((List.range 40).map fun i => s!"def a{i} := {i}")))
+  let s := V5Polish.withHover s
+  -- anchored on line 20: room above, so above (VS Code's `editor.hover.above`)
+  let s20 := { s with hover? := s.hover?.map fun h => { h with anchor := ⟨20, 4⟩ } }
+  let s0 := { s with hover? := s.hover?.map fun h => { h with anchor := ⟨0, 4⟩ } }
+  match PxHover.hoverGeo? s20, PxHover.hoverGeo? s0 with
+  | some g20, some g0 =>
+    let p := (layout s).px.get!
+    let (_, ay) := p.cellPt p.tiles 0 ((layout s).text.y + 20)
+    check "V6 hover: above the line when it fits (editor.hover.above), below on the first line"
+      (g20.box.y + g20.box.h ≤ ay && g0.box.y > p.textTop) s!"{repr g20.box} {ay} {repr g0.box}"
+  | _, _ => check "V6 hover: geometry" false ""
+  -- the suggest widget stays below-first
+  check "V6 suggest: place keeps below-first by default"
+    ((PxHover.place ⟨0, 0, 800, 600⟩ 10 300 18 100 100).y == 318 && (PxHover.place ⟨0, 0, 800, 600⟩ 10 300 18 100 100 true).y == 200) ""
+
+def tabThumb (check : Check) : IO Unit := do
+  let names := (List.range 12).toArray.map fun i => s!"/w/a_rather_long_file_name_{i}.lean"
+  let s := guiDocs 1000 700 names
+  let some tb := PxTargets.find? s "tabs.thumb" | check "V6 tab thumb: target" false ""; return
+  let (cx, cy) := tb.centre
+  let press : Mouse := { kind := .press, button := .left, col := 0, row := 0, pt := some (cx, cy) }
+  let (s1, kept) := PxTabs.thumbEvents s #[press]
+  check "V6 tab thumb: a press on the thumb starts the drag (the event is taken)" (s1.tabThumbDrag?.isSome && kept.isEmpty) ""
+  let (s2, _) := PxTabs.thumbEvents s1 #[{ press with kind := .drag, pt := some (cx + 100, cy) }]
+  let off2 := s2.pxTabScroll (PxTabs.roomOf (PxTabs.strips s2)[0]!)
+  check "V6 tab thumb: dragging right scrolls the strip right (more than the pointer moved)"
+    (off2 > 100 && s2.tabThumbDrag?.isSome) s!"{off2}"
+  let (s3, _) := PxTabs.thumbEvents s2 #[{ press with kind := .release, pt := some (cx + 100, cy) }]
+  check "V6 tab thumb: the release ends the drag; the offset stays"
+    (s3.tabThumbDrag?.isNone && s3.pxTabScroll (PxTabs.roomOf (PxTabs.strips s3)[0]!) == off2) ""
+  let (_, kept) := PxTabs.thumbEvents s #[{ press with pt := some (cx, cy - 20) }]
+  check "V6 tab thumb: a press on a tab passes" (kept.size == 1) ""
+  -- the fade: shown (alpha 133) while hovered, falling after the pointer left, none after 800 ms
+  let r := ((PxTabs.strips s)[0]!).rect
+  let away := { s with hoverPt := some (r.x + 20, r.y + 200), nowMs := 10_400, tabBarFade? := some (0, 10_000) }
+  let alpha (st : State) := (PxTabs.ops st).filterMap fun | .rect _ _ _ 3 _ 0 a => some a | _ => none
+  check "V6 tab thumb: the scrollbar fades out over 800 ms after the pointer left"
+    (alpha away == #[66] && alpha { away with nowMs := 10_900 } == #[] &&
+     PxTabs.barShown { s with hoverPt := some (r.x + 20, r.y + 10) } == some 0) s!"{alpha away}"
+
+/-- The infoview tile's x after syncing the panes and fitting the grid at cell size `g`. -/
+def infoX (s : State) (g : PxGeom) : State × Nat :=
+  let s := { s with pxGeom := some g }.syncPanePts
+  let (c, r) := PxFrame.fitGrid s g
+  let s := { s with cols := c, rows := r }
+  (s, (((layout s).px.get!.tiles.find? (·.name == "infoview")).map (·.x)).getD 0)
+
+def infoExact (check : Check) : IO Unit := do
+  let s := withGoals (guiDocs 1440 900 #["/w/a.lean"])
+  let s := { s with prefs := { s.prefs with infoWidth := 41 } }.syncPanePts
+  let g := s.pxGeom.get!
+  let (s0, x0) := infoX s g
+  let ed0 := (layout s0).px.get!.editor
+  let mut xs := #[x0]
+  let mut ok : Bool := (layout s0).infoPt > 0
+  for k in [13, 15, 10, 17] do
+    let gk := { g with cellW := g.cellW * k / 12, cellH := g.cellH * k / 12, fontPt := k }
+    let (sk, xk) := infoX s0 gk
+    xs := xs.push xk
+    let lk := layout sk
+    let pk := lk.px.get!
+    -- the editor's last column ends before the infoview tile; its cells inside the card
+    ok := ok && pk.colX lk.infoview.x ≤ xk && xk + lk.infoview.w * gk.cellW / 100 ≤ pk.editor.x + pk.editor.w
+  check "V6 infoview: point-exact at zoom 10, 12, 13, 15, 17 (the tile at the same x; the cells inside)"
+    (ok && xs.all (· == x0) && x0 + s0.prefs.infoPt == ed0.x + ed0.w - VsM.gap + VsM.gap) s!"{xs} {s0.prefs.infoPt} {repr ed0}"
+
+def toasts (check : Check) : IO Unit := do
+  let s := guiDocs 1440 900 #["/w/a.lean"]
+  let s1 := PxDialog.noteMessage { s with message := "First message", nowMs := 1000 }
+  let s2 := PxDialog.noteMessage { s1 with message := "Error: second", nowMs := 2000 }
+  let ts := PxDialog.toasts s2
+  check "V6 toasts: a replaced message stays as a toast above the new one (stacked 8 apart)"
+    (ts.size == 2 && ts[0]!.2.2.2.isNone && ts[1]!.2.2.1 == "First message" &&
+     ts[1]!.1.y + ts[1]!.1.h + 8 == ts[0]!.1.y) s!"{ts.size}"
+  check "V6 toasts: each has a close codicon and targets toast.close / toast.close:0"
+    (((PxDialog.toastOps s2).filter fun | .icon c _ _ 16 _ _ => c == Codicon.cp "close" | _ => false).size == 2 &&
+     (PxTargets.find? s2 "toast.close").isSome && (PxTargets.find? s2 "toast.close:0").isSome) ""
+  let cb := PxDialog.closeBox ts[0]!.1
+  let (s3, kept) := PxDialog.toastEvents s2 #[{ kind := .press, button := .left, col := 0, row := 0, pt := some cb.centre }]
+  let s3 := PxDialog.noteMessage s3
+  check "V6 toasts: closing the current one clears the message; the older stays"
+    (kept.isEmpty && s3.message.isEmpty && (PxDialog.toasts s3).size == 1) ""
+  let s4 := PxDialog.noteMessage { s3 with nowMs := 2000 + PxDialog.stackMs + 1 }
+  check "V6 toasts: an older toast goes after 10 s (the shell draws one frame then)"
+    (PxDialog.toastExpired s3 (2000 + PxDialog.stackMs) && (PxDialog.toasts s4).isEmpty && s4.toastStack.isEmpty) ""
+  let s5 := PxDialog.noteMessage { s2 with message := "" }
+  check "V6 toasts: the reducer clearing its message clears the stack (the old behaviour)" ((PxDialog.toasts s5).isEmpty) ""
+
+def tooltips (check : Check) : IO Unit := do
+  let s := guiDocs 1440 900 #["/w/a.lean"]
+  let some r := PxTargets.find? s "activity:search" | check "V6 tooltips: target" false ""; return
+  let at_ := { s with hoverPt := some r.centre, hoverSince := 5000 }
+  check "V6 tooltips: none before VS Code's 1500 ms delay, the action's title after it (right of the activity bar)"
+    ((PxTargets.tooltipOps { at_ with nowMs := 6000 }).isEmpty &&
+     (PxTargets.tooltipOps { at_ with nowMs := 6600 }).any (fun | .text x _ "Search" 13 _ _ _ => x > r.x + r.w | _ => false)) ""
+  let some sp := PxTargets.find? s "tabs.split" | check "V6 tooltips: split target" false ""; return
+  check "V6 tooltips: a tab strip action's tooltip under it; a labelled control has none"
+    ((PxTargets.tooltipOps { s with hoverPt := some sp.centre, hoverSince := 0, nowMs := 2000 }).any
+       (fun | .text _ y "Split Editor Right" _ _ _ _ => y > sp.y + sp.h | _ => false) &&
+     (PxTargets.tooltipText "tab:a.lean").isNone && (PxTargets.tooltipText "tab.close:a.lean") == some "Close") ""
+
+def image (check : Check) : IO Unit := do
+  let s := guiDocs 1440 900 #["/w/a.lean"]
+  let info : ImageInfo := { w := 2, h := 3, format := "PNG", bytes := 80 }
+  let s := s.modifyDoc fun d => { d with kind := .image info, doc := { d.doc with path := "/w/d.png" } }
+  let ops := PxImage.ops s
+  check "V6 image: Fit / Zoom In / Zoom Out as codicons, 1:1 as a text action, the scale and the info row in the UI font"
+    (ops.any (fun | .icon c _ _ 16 _ _ => c == Codicon.cp "screen-full" | _ => false) &&
+     ops.any (fun | .icon c _ _ 16 _ _ => c == Codicon.cp "zoom-in" | _ => false) &&
+     ops.any (· matches .text _ _ "1:1" 12 _ 600 _) && ops.any (· matches .text _ _ "fit" 12 _ _ _) &&
+     ops.any (fun | .text _ _ t 12 _ _ _ => t.startsWith "d.png" | _ => false)) ""
+  let some zi := PxTargets.find? s "image.zoomIn" | check "V6 image: zoom target" false ""; return
+  let l := layout s
+  check "V6 image: a control stands for its [+] cells"
+    ((PxFrame.toCell s zi.centre.1 zi.centre.2 true).any fun (c, r) => RunImage.buttonAt l c r == some .zoomIn) ""
+
+def themeAndDiff (check : Check) : IO Unit := do
+  let s := guiDocs 1440 900 #["/w/a.lean"]
+  let te := (Command.run .openThemeEditor s).1
+  let (tp, _) := te.openPicker .fg
+  let some G := PxPicker.geo? tp | check "V6 picker: geometry" false ""; return
+  let ops := PxPicker.ops tp
+  check "V6 picker: a widget (r6, shadow), the title in the UI font, OK primary / Cancel / Default, check / close icons"
+    (ops.any (fun | .rect x y _ _ _ 6 _ => x == G.box.x && y == G.box.y | _ => false) && ops.any (· matches .shadow ..) &&
+     ops.any (fun | .text _ _ t 13 _ 600 _ => t.startsWith "editor.text" | _ => false) &&
+     ops.any (· matches .text _ _ "OK" 12 _ _ _) && ops.any (· matches .text _ _ "Default" 12 _ _ _) &&
+     ops.any (fun | .icon c _ _ 16 _ _ => c == Codicon.cp "check" | _ => false)) ""
+  check "V6 picker: the hue strip as 24 swatches, the grid as 128, the inputs and the nudges"
+    ((ops.filter fun (o : ChromeOp) => match o with | .rect _ _ _ _ (.rgb ..) 0 _ => true | _ => false).size ≥ 24 + 128 &&
+     ops.any (fun | .icon c _ _ 12 _ _ => c == Codicon.cp "chevron-left" | _ => false) &&
+     (PxTargets.find? tp "picker.button:OK").isSome) ""
+  check "V6 theme editor: no breadcrumbs row; the slot list drawn under an overlay too"
+    ((layout te).breadcrumbs.isEmpty && (PxThemeEd.geo? (Command.run .palette te).1).isSome) ""
+  -- the diff
+  let dd := DiffData.make "a" "b" #["x", "y", "z"] #["x", "Y", "z", "w"]
+  let sd := s.modifyDoc fun d => { d with kind := .diff dd }
+  let ops := PxDiff.ops sd
+  check "V6 diff: the split as a 1 point line, the gutter's + / − / modified as codicons, an overview ruler"
+    (ops.any (fun | .rect _ _ 1 _ _ _ _ => true | _ => false) &&
+     ops.any (fun | .icon c _ _ 12 _ _ => c == Codicon.cp "add" || c == Codicon.cp "diff-modified" | _ => false) &&
+     ops.any (fun | .rect _ _ 6 _ _ 0 160 => true | _ => false)) ""
+
 def run (check : Check) : IO Unit := do
-  infoview check
+  infoview check; panel check; hoverAbove check; tabThumb check; infoExact check; toasts check; tooltips check; image check
+  themeAndDiff check
 
 end V6Pages

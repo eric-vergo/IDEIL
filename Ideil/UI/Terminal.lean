@@ -52,7 +52,13 @@ namespace Terminal
 
 /-- The panel body (everything under the header row). -/
 def bodyRect (l : Layout) : Rect :=
-  if l.panel.h == 0 then {} else ⟨l.panel.x, l.panel.y + 1, l.panel.w, l.panel.h - 1⟩
+  if l.panel.h == 0 then {} else
+  -- round 5 V6: in the pixel GUI the panel's cells start `VsM.panelPad` points in: the shell's
+  -- columns leave the cells that pad takes (the TUI keeps the whole width)
+  let pad := match l.px with
+    | some p => (VsM.panelPad * 100 + p.geom.cellW - 1) / max p.geom.cellW 1
+    | none => 0
+  ⟨l.panel.x, l.panel.y + 1, l.panel.w - min l.panel.w pad, l.panel.h - 1⟩
 
 /-- The bytes for a key, with the emulator's modes (DECCKM, bracketed paste). Cmd never reaches
 the shell. -/

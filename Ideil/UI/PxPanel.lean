@@ -84,6 +84,32 @@ def actions (s : State) (p : PxLayout) : Array (Nat × PxRect × Nat) := Id.run 
       x := x - 26
   return out
 
+/-- Round 5 V6: the tab's body buttons (`Panel.buttons`: the Build tab's `[Cancel]`, the Sorries tab's
+`[Refresh]`, the Scratchpad's `[Run] [Clear] [History]`) in the header, left of the actions: Cancel as
+a secondary button, the others as icon actions (VS Code keeps a view's actions in its title bar:
+`refresh`, `play`, `clear-all`, `history`). Each stands for its button's cell on body row 0:
+(icon or 0 for a text button, label, box, cell column relative to the panel's x). -/
+def bodyButtons (s : State) (p : PxLayout) : Array (Nat × String × PxRect × Nat) := Id.run do
+  let h := header p
+  let acts := actions s p
+  let mut x := (acts.back?.map (·.2.1.x)).getD (h.x + h.w - min (h.x + h.w) 8)
+  let mut out := #[]
+  let cells := (Panel.buttonCells s.panel.tab s.build.data.running).2
+  for (a, _, c) in cells.reverse do
+    let label := match c with
+      | .buildCancel => "Cancel" | .scratchRun => "Run" | .scratchClear => "Clear"
+      | .scratchHistory => "History" | .sorryTracker => "Refresh" | _ => "?"
+    if c == .buildCancel then
+      let w := s.uiMetrics.widthPt 12 400 label + 2 * 10
+      x := x - min x (w + 6)
+      out := out.push (0, label, (⟨x, h.y + (h.h - min h.h 22) / 2, w, 22⟩ : PxRect), a)
+    else
+      let cp := Codicon.cp (match c with
+        | .scratchRun => "play" | .scratchClear => "clear-all" | .scratchHistory => "history" | _ => "refresh")
+      x := x - min x 26
+      out := out.push (cp, label, (⟨x, h.y + (h.h - min h.h 22) / 2, 22, 22⟩ : PxRect), a)
+  return out
+
 /-- Round 5 V4: an empty list tab's message (the cell body's first row) in the UI font, 22 high and
 20 in (`.markers-panel .message-box-container`), as VS Code shows "No problems have been detected…",
 over the monospace cell text. -/
@@ -189,6 +215,20 @@ def ops (s : State) : Array ChromeOp := Id.run do
     for (cp, b, _) in actions s p do
       if hovered s b then out := out.push (.rect b.x b.y b.w b.h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
       out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (fgOf s .iconFg fgI))
+  -- round 5 V6: the body buttons in the header; body row 0 (their cells) is blank
+  let bb := bodyButtons s p
+  if !bb.isEmpty then
+    let b := bodyRect p
+    out := out.push (.rect b.x b.y b.w (min b.h (p.geom.cellH / 100 + 1)) (bgOf s .panel th.editor.bg))
+  for (cp, label, b, _) in bb do
+    if cp == 0 then
+      let hov := hovered s b
+      out := out ++ #[.rect b.x b.y b.w b.h (if hov then bgOf s .toolbarHoverBg th.tabActiveBg else bgOf s .buttonSecondary th.tabActiveBg) 4,
+        .stroke b.x b.y b.w b.h (fgOf s .buttonBorder th.borderLine) 1 4,
+        .text (b.x + 10) (b.y + (b.h - min b.h (m.lineBox 12)) / 2) label 12 (fgOf s .buttonSecondary th.editor.fg)]
+    else if m.icons then
+      if hovered s b then out := out.push (.rect b.x b.y b.w b.h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+      out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (fgOf s .iconFg fgI))
   out := out ++ emptyOps s p ++ problemOps s p
   let _ := h
   return out
@@ -219,6 +259,7 @@ def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
   if !h.contains x y then none
   if let some pl := (pills s p).find? (·.box.contains x y) then return (l.panel.x + pl.a + 1, l.panel.y)
   if let some (_, _, c) := (actions s p).find? (·.2.1.contains x y) then return (l.panel.x + c, l.panel.y)
+  if let some (_, _, _, a) := (bodyButtons s p).find? (·.2.2.1.contains x y) then return (l.panel.x + a + 1, l.panel.y + 1)
   return (freeCell s).getD (s.cols, s.rows)
 
 /-- The named targets: `panel.tab:<label>` (`panel.tab:Problems`), `panel.action:<close|max|add|refresh>`,
@@ -234,6 +275,7 @@ def targets (s : State) : Array (String × PxRect) := Id.run do
   for (cp, b, _) in actions s p do
     let k := if cp == cpClose then "close" else if cp == cpMax || cp == cpRestore then "max" else if cp == cpAdd then "add" else "refresh"
     out := out.push (s!"panel.action:{k}", b)
+  for (_, label, b, _) in bodyButtons s p do out := out.push (s!"panel.button:{label}", b)  -- round 5 V6
   out := out.push ("panel.sash", ⟨p.panel.x, p.editor.y + p.editor.h, p.panel.w, p.panel.y - min p.panel.y (p.editor.y + p.editor.h)⟩)
   return out
 

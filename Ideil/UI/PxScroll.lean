@@ -52,6 +52,8 @@ def sliders (s : State) : Array Slider := Id.run do
     let w := if pane == .editor || pane == .editor2 then 14 else 8
     let right := match pane with
       | .tree => p.sidebar.x + p.sidebar.w - min (p.sidebar.x + p.sidebar.w) 1
+      -- round 5 V6: the point-exact infoview's slider at the card's edge (its cells may end before it)
+      | .infoview => if l.infoPt > 0 then p.editor.x + p.editor.w - min (p.editor.x + p.editor.w) 1 else (p.cellPt ts r.x r.y).1 + p.geom.cellW / 100
       | _ => (p.cellPt ts r.x r.y).1 + p.geom.cellW / 100
     let rh := if pane == .tree then VsM.rowH else p.geom.cellH / 100
     let hdr := if pane == .tree then PxSide.headerFlags s else #[]  -- round 5 V4: headers 28

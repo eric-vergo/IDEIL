@@ -78,7 +78,7 @@ float ideil_gui_ui_text(const char *s, float x, float y, int size, int weight, C
   }
   return x - x0;
 }
-static float kpt(void) { float k = GetWindowScaleDPI().x; return k > 0 ? k : 1; }
+static float kpt(void) { return ideil_gui_dpi(); }
 /* Width of `text` (points x 100). */
 LEAN_EXPORT lean_obj_res ideil_gui_ui_measure(b_lean_obj_arg text, uint32_t size, uint32_t weight, lean_obj_arg w) {
   __block float r = 0;

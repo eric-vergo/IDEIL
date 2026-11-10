@@ -47,7 +47,7 @@ def rows? (s : State) : Option (InfoviewState × Array Row) := do
   let b := buildAll st s.theme w
   let body := b.rows.size - min b.rows.size 1
   let first := 1 + min st.scroll (body - min body (rc.h - 1))
-  let x1 := p.colX (rc.x + rc.w)
+  let x1 := if l.infoPt > 0 then p.editor.x + p.editor.w - min (p.editor.x + p.editor.w) 1 else p.colX (rc.x + rc.w)
   let mut out := #[]
   for i in [0:rc.h - 1] do
     let k := first + i

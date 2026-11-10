@@ -92,6 +92,8 @@ def toCell (s : State) (x y : Nat) (strict : Bool := false) : Option (Nat × Nat
   if let some c := PxThemeEd.cellAt? s x y then return c  -- round 5 V5: the theme editor's list
   if let some c := PxInfo.cellAt? s x y then return c  -- the infoview's strip
   if let some c := PxInfoBody.cellAt? s x y then return c  -- round 5 V6: the restart button
+  if let some c := PxPanelList.cellAt? s x y then return c  -- round 5 V6: the list tabs' rows
+  if let some c := PxImage.cellAt? s x y then return c  -- round 5 V6: the image tab's controls
   if let some c := PxPanel.cellAt? s x y then return c  -- the panel header and its sash
   -- strict: a gap between the cards (and the activity bar) is no cell; inside a card the tiles,
   -- else the bands (the chrome rows drawn in pixels stand for their cells)
@@ -113,6 +115,15 @@ def fitGrid (s : State) (g : PxGeom) : Nat × Nat := Id.run do
     let c1 := l0.sidebar.w + (g.winW - min g.winW (58 + l0.sidePt)) * 100 / max g.cellW 1
     let l1 := layout { s with cols := c1, rows := max s.rows 12, pxGeom := some g }
     return if l1.sidebar.w == l0.sidebar.w && l1.sidePt == l0.sidePt then c1 else cols0
+  -- round 5 V6: a point-exact infoview: the editor's columns in the room it leaves, then its cells
+  let cols := Id.run do
+    let l1 := layout { s with cols, rows := max s.rows 12, pxGeom := some g }
+    if l1.infoPt == 0 || l1.infoview.w == 0 then return cols
+    let side := if l1.sidebar.w > 0 then (if l1.sidePt > 0 then l1.sidePt else l1.sidebar.w * g.cellW / 100) else 0
+    let room := g.winW - min g.winW (58 + side + l1.infoPt)
+    let c2 := l1.sidebar.w + room * 100 / max g.cellW 1 + l1.infoview.w
+    let l2 := layout { s with cols := c2, rows := max s.rows 12, pxGeom := some g }
+    return if l2.infoview.w == l1.infoview.w && l2.infoPt == l1.infoPt && l2.sidebar.w == l1.sidebar.w then c2 else cols
   let hi := g.winH * 100 / max g.cellH 1 + 1
   for i in [0:hi] do
     let rows := hi - i

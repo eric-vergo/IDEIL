@@ -158,6 +158,8 @@ def bcH : Nat := 22
 def paneTitleH : Nat := 35
 /-- List and tree rows (`ITEM_HEIGHT`), section headers. -/
 def rowH : Nat := 22
+/-- Round 5 V6: the panel body's left padding (VS Code's terminal / output views). -/
+def panelPad : Nat := 12
 /-- The status area at the bottom: 2 top padding, the 22 item band, the floating bottom padding. -/
 def statusAreaH : Nat := 28
 def statusItemH : Nat := 22
@@ -323,6 +325,10 @@ structure Layout where
   preference's (`LayoutPrefs.sidebarPt` / `panelPt`; 0: from the cells), for `compose`. -/
   sidePt : Nat := 0
   panelPt : Nat := 0
+  /-- Round 5 V6: the infoview's width in points (its border column included) when it is the
+  preference's (`LayoutPrefs.infoPt`; 0: from the cells): `compose` puts its tile that far from
+  the editor card's right edge, the cells inside take what fits. -/
+  infoPt : Nat := 0
 deriving Repr, BEq, Inhabited
 
 inductive Region
@@ -597,13 +603,18 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   -- the infoview: its title row in the tab band, the body under it
   let inf := l.infoview
   if !inf.isEmpty then
-    if inf.h > 1 then tiles := tiles.push { src := ⟨inf.x, inf.y + 1, inf.w, inf.h - 1⟩, x := x inf.x, y := tabTop + VsM.tabH, name := "infoview" }
+    -- round 5 V6: point-exact (`infoPt`): the tile `infoPt` from the card's right edge (the editor's
+    -- columns end before it; the slack is the editor's right padding)
+    let ix := if l.infoPt > 0 && l.infoPt + ex < right then max (x inf.x) (right - l.infoPt) else x inf.x
+    if inf.h > 1 then tiles := tiles.push { src := ⟨inf.x, inf.y + 1, inf.w, inf.h - 1⟩, x := ix, y := tabTop + VsM.tabH, name := "infoview" }
   -- the chrome rows still drawn in cells, centred in their bands
   -- the tab strips and the breadcrumbs: pixels (`PxTabs`, `PxCrumbs`)
   -- the title bar: pixels (`PxTitle`)
   if pH > 0 then
     let pr := l.panel
-    if pH > 1 then tiles := tiles.push { src := ⟨pr.x, pr.y + 1, pr.w, pH - 1⟩, x := x pr.x, y := pTop + 1 + VsM.paneTitleH, name := "panel" }
+    -- round 5 V6: the body's text 12 points in from the card's edge (VS Code's terminal and output
+    -- views are padded; the panel's cells take what fits, the last column's slack at the right)
+    if pH > 1 then tiles := tiles.push { src := ⟨pr.x, pr.y + 1, pr.w, pH - 1⟩, x := x pr.x + VsM.panelPad, y := pTop + 1 + VsM.paneTitleH, name := "panel" }
   -- a grid that does not fit (a script's fixed grid with a panel opened later): the tiles are cut
   -- to their cards (the rows under the card's edge are not drawn)
   let cut (t : PxTile) : PxTile :=

@@ -111,15 +111,10 @@ def severityOf (msg : String) : Severity :=
   if t.startsWith "error" || (t.splitOn "failed").length > 1 then .error
   else if t.startsWith "warning" then .warning else .info
 
-/-- The toast's box and lines (`none`: no message). -/
-def toast? (s : State) : Option (PxRect × Array String) := do
-  if s.message.isEmpty || s.dialog?.isSome then none
-  let p ← (layout s).px
+/-- The lines of a toast's message (greedy wrap by measured width, 3 lines at most). -/
+def toastLines (s : State) (msg : String) (tw : Nat) : Array String := Id.run do
   let m := s.uiMetrics
-  let w := min 450 (p.window.w - min p.window.w 20)
-  let tw := w - 36 - 16
-  -- greedy wrap by measured width, 3 lines at most
-  let words := (s.message.map fun c => if c == '\n' then ' ' else c).splitOn " "
+  let words := (msg.map fun c => if c == '\n' then ' ' else c).splitOn " "
   let mut lines : Array String := #[]
   let mut cur := ""
   for wd in words do
@@ -129,28 +124,89 @@ def toast? (s : State) : Option (PxRect × Array String) := do
       lines := lines.push cur
       cur := wd
   lines := lines.push cur
-  let shown := if lines.size > 3 then (lines.extract 0 2).push (m.ellipsize font 400 (" ".intercalate (lines.extract 2 lines.size).toList) tw) else lines
-  let h := max 42 (22 + shown.size * 20)
-  let bottom := p.status.y - min p.status.y 7
-  return (⟨p.window.w - min p.window.w (w + 7), bottom - min bottom h, w, h⟩, shown)
+  return if lines.size > 3 then (lines.extract 0 2).push (m.ellipsize font 400 (" ".intercalate (lines.extract 2 lines.size).toList) tw) else lines
+
+/-- Round 5 V6: how long an older (stacked) toast stays (VS Code purges toasts after a while). -/
+def stackMs : Nat := 10_000
+/-- Round 5 V6: at most this many older toasts. -/
+def stackMax : Nat := 3
+
+/-- Every toast, bottom up: the current message's (`none`) and the stacked older ones (`some i`, the
+newest first), each with its box, lines and message. Round 5 V6: 8 points apart, a close button each. -/
+def toasts (s : State) : Array (PxRect × Array String × String × Option Nat) := Id.run do
+  if s.dialog?.isSome then return #[]
+  let some p := (layout s).px | return #[]
+  let w := min 450 (p.window.w - min p.window.w 20)
+  let tw := w - 36 - 16 - 26
+  let mut bottom := p.status.y - min p.status.y 7
+  let mut out := #[]
+  let mut items : Array (String × Option Nat) := if s.message.isEmpty then #[] else #[(s.message, none)]
+  for k in [0:s.toastStack.size] do
+    let i := s.toastStack.size - 1 - k
+    let (msg, t0) := s.toastStack[i]!
+    if s.nowMs < t0 + stackMs then items := items.push (msg, some i)
+  for (msg, i) in items do
+    let lines := toastLines s msg tw
+    let h := max 42 (22 + lines.size * 20)
+    if bottom < h + 40 then break
+    out := out.push ((⟨p.window.w - min p.window.w (w + 7), bottom - h, w, h⟩ : PxRect), lines, msg, i)
+    bottom := bottom - h - 8
+  return out
+
+/-- The current message's toast: its box and lines (`none`: no message). -/
+def toast? (s : State) : Option (PxRect × Array String) :=
+  ((toasts s).find? (·.2.2.2.isNone)).map fun (b, ls, _, _) => (b, ls)
+
+/-- Round 5 V6: a toast's close button (VS Code's toolbar at the top right: `codicon-close` 16 in a
+22 point action). -/
+def closeBox (b : PxRect) : PxRect := ⟨b.x + b.w - min (b.x + b.w) 30, b.y + 10, 22, 22⟩
 
 def toastOps (s : State) : Array ChromeOp := Id.run do
-  let some (b, lines) := toast? s | return #[]
   let m := s.uiMetrics
   let th := s.theme
-  let mut out := shadowOps s b VsM.radius 12
-  out := out.push (.rect b.x b.y b.w b.h (bgOf s .notification th.tabActiveBg) VsM.radius)
-  out := out.push (.stroke b.x b.y b.w b.h (fgOf s .notificationBorder th.borderLine) 1 VsM.radius)
-  let sev := severityOf s.message
-  if m.icons then
-    let (cp, c) := match sev with
-      | .error => (Codicon.error, fgOf s .msgError (.rgb 0xF4 0x87 0x71))
-      | .warning => (Codicon.warning, fgOf s .msgWarning (.rgb 0xCC 0xA7 0))
-      | _ => (Codicon.cp "info", fgOf s .msgInfo th.accent.fg)
-    out := out.push (.icon cp (b.x + 12) (b.y + 13) 16 c)
-  for i in [0:lines.size] do
-    out := out.push (.text (b.x + 36) (b.y + 11 + i * 20 + (20 - min 20 (m.lineBox font)) / 2) lines[i]! font (fgOf s .notification th.editor.fg))
+  let mut out := #[]
+  for (b, lines, msg, _) in toasts s do
+    out := out ++ shadowOps s b VsM.radius 12
+    out := out.push (.rect b.x b.y b.w b.h (bgOf s .notification th.tabActiveBg) VsM.radius)
+    out := out.push (.stroke b.x b.y b.w b.h (fgOf s .notificationBorder th.borderLine) 1 VsM.radius)
+    let sev := severityOf msg
+    if m.icons then
+      let (cp, c) := match sev with
+        | .error => (Codicon.error, fgOf s .msgError (.rgb 0xF4 0x87 0x71))
+        | .warning => (Codicon.warning, fgOf s .msgWarning (.rgb 0xCC 0xA7 0))
+        | _ => (Codicon.cp "info", fgOf s .msgInfo th.accent.fg)
+      out := out.push (.icon cp (b.x + 12) (b.y + 13) 16 c)
+      let cb := closeBox b
+      if s.hoverPt.any fun (x, y) => cb.contains x y then out := out.push (.rect cb.x cb.y cb.w cb.h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+      out := out.push (.icon (Codicon.cp "close") (cb.x + 3) (cb.y + 3) 16 (fgOf s .iconFg th.dim.fg))
+    for i in [0:lines.size] do
+      out := out.push (.text (b.x + 36) (b.y + 11 + i * 20 + (20 - min 20 (m.lineBox font)) / 2) lines[i]! font (fgOf s .notification th.editor.fg))
   return out
+
+/-- Round 5 V6 (the GUI shell, each frame): a message replaced by another goes onto the stack; a
+cleared message clears the stack; stacked toasts older than `stackMs` go. -/
+def noteMessage (s : State) : State :=
+  let st := s.toastStack.filter fun (_, t0) => s.nowMs < t0 + stackMs
+  if s.message == s.toastSeen then (if st.size == s.toastStack.size then s else { s with toastStack := st }) else
+  if s.message.isEmpty then { s with toastStack := #[], toastSeen := "" } else
+  let st := if s.toastSeen.isEmpty then st else st.push (s.toastSeen, s.nowMs)
+  { s with toastStack := st.extract (st.size - min st.size stackMax) st.size, toastSeen := s.message }
+
+/-- Round 5 V6: a stacked toast will have expired by `now` (the shell then draws one frame). -/
+def toastExpired (s : State) (now : Nat) : Bool := s.toastStack.any fun (_, t0) => now ≥ t0 + stackMs
+
+/-- Round 5 V6: a left press on a toast's close button closes it (the current one clears the message,
+the stack stays); the press is taken. -/
+def toastEvents (s : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil.Term.Mouse :=
+  ms.foldl (init := (s, #[])) fun (s, out) m =>
+    match m.pt with
+    | some (x, y) =>
+      if m.kind != .press || m.button != .left then (s, out.push m) else
+      match (toasts s).find? fun (b, _, _, _) => (closeBox b).contains x y with
+      | some (_, _, _, none) => ({ s with message := "", toastSeen := "" }, out)
+      | some (_, _, _, some i) => ({ s with toastStack := s.toastStack.eraseIdx! i }, out)
+      | none => (s, out.push m)
+    | none => (s, out.push m)
 
 def targets (s : State) : Array (String × PxRect) := Id.run do
   let mut out := #[]
@@ -158,7 +214,10 @@ def targets (s : State) : Array (String × PxRect) := Id.run do
     out := out.push ("dialog", G.box)
     for (i, r) in G.buttons do
       out := out.push (s!"dialog.button:{(G.d.buttons[i]!).1.map fun c => if c == ' ' then '_' else c}", r)
-  if let some (b, _) := toast? s then out := out.push ("toast", b)
+  for (b, _, _, i) in toasts s do
+    let k := match i with | none => "" | some i => s!":{i}"
+    out := out.push (s!"toast{k}", b)
+    out := out.push (s!"toast.close{k}", closeBox b)
   return out
 
 end Ideil.UI.PxDialog

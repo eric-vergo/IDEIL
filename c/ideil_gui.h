@@ -1,5 +1,5 @@
 /* IDEIL GUI shared declarations (WP2-P8), included by the raylib shims c/ideil_gui*.c.
- * Under 100 lines; see docs/PURITY.md. No code: the main-thread macro and the globals that
+ * Under 100 lines; see docs/PURITY.md. No code but `ideil_gui_dpi`: the main-thread macro and the globals that
  * c/ideil_gui.c (drawing), c/ideil_gui_win.c (cells, size), c/ideil_gui_font.c and
  * c/ideil_gui_input.c (mouse in canvas pixels) share. */
 #ifndef IDEIL_GUI_H
@@ -7,6 +7,7 @@
 #ifdef __APPLE__
 #include <lean/lean.h>
 #include <raylib.h>
+#include <stdlib.h>
 void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
 #define MAIN(...) ideil_gui_on_main(^{ __VA_ARGS__ })
 /* Cell width/height and font size in canvas pixels (HiDPI: physical pixels), defined in
@@ -55,5 +56,9 @@ typedef struct { int cp, key, page, x, y, w, h, ox, oy; float adv; } IdeilGlyph;
 IdeilGlyph *ideil_gui_glyph(int cp, int size, float k, int weight, int fid); Texture2D ideil_gui_glyph_page(int page);
 int ideil_gui_mono_draw(int cp, float x, float y, Color c, int cells, int bold);  /* c/ideil_gui_monotext.c */
 void ideil_gui_mono_font(const char *path, int em);
+/* Round 5 V6: the backing scale (points -> pixels); IDEIL_GUI_SCALE=1 forces a 1x backing store
+ * (no FLAG_WINDOW_HIGHDPI) so 1x rendering can be captured on a Retina display. */
+static inline float ideil_gui_dpi(void) { const char *e = getenv("IDEIL_GUI_SCALE"); if (e && e[0] == '1' && !e[1]) return 1.0f;
+  float k = GetWindowScaleDPI().x; return k > 0 ? k : 1.0f; }
 #endif
 #endif

@@ -60,7 +60,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_set_cursor(uint32_t kind, lean_obj_arg w) {
 /* Window DPI scale in percent (100 = 1x, 200 = Retina). */
 LEAN_EXPORT lean_obj_res ideil_gui_dpi_scale(lean_obj_arg w) {
   __block uint32_t pct = 100;
-  MAIN(Vector2 s = GetWindowScaleDPI(); pct = (uint32_t)(s.x * 100.0f + 0.5f););
+  MAIN(pct = (uint32_t)(ideil_gui_dpi() * 100.0f + 0.5f););
   return lean_io_result_mk_ok(lean_box_uint32(pct));
 }
 #endif

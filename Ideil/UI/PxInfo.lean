@@ -30,8 +30,11 @@ def geo? (s : State) : Option (PxRect × PxRect × Array (Nat × PxRect × Nat �
   if inf.isEmpty then none
   let (y, h) := p.rowBand l.tabBar.y
   if h == 0 then none
-  let x0 := p.colX inf.x + 1
-  let w := (inf.x + inf.w - min (inf.x + inf.w) (inf.x + 1)) * p.geom.cellW / 100
+  -- round 5 V6: from the infoview tile's left (point-exact) to the editor card's right border
+  let tx := ((p.tiles.find? (·.name == "infoview")).map (·.x)).getD (p.colX inf.x)
+  let x0 := tx + 1
+  let ed1 := p.editor.x + p.editor.w - min (p.editor.x + p.editor.w) 1
+  let w := if l.infoPt > 0 then ed1 - min ed1 x0 else (inf.x + inf.w - min (inf.x + inf.w) (inf.x + 1)) * p.geom.cellW / 100
   let strip : PxRect := ⟨x0, y, w, h⟩
   let tw := 8 + 16 + 6 + s.uiMetrics.widthPt 13 400 label + 12
   let tab : PxRect := ⟨x0, y, tw, h⟩

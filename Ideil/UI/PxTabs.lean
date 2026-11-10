@@ -105,6 +105,14 @@ def scrollThumb (st : Strip) : Option (Nat × Nat) := do
   let w := max 20 (room * room / total)
   return (st.rect.x + (room - min room w) * off / max 1 (total - room), w)
 
+/-- Round 5 V6: the thumb's hit band: the bottom 4 points of the strip under the thumb. -/
+def thumbBand (st : Strip) (x w : Nat) : PxRect :=
+  let r := st.rect
+  ⟨x, r.y + r.h - min (r.y + r.h) 4, w, 4⟩
+
+/-- Round 5 V6: the sliders' fade-out (`PxScroll.fadeMs`). -/
+def fadeMs : Nat := 800
+
 /-- `PxScroll.unblend` (a slider colour back to its raw colour over `bg`, drawn at alpha 133). -/
 def PxScrollUnblend (c bg : Color) : Color :=
   match c, bg with
@@ -267,10 +275,19 @@ def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
   out := out.push .unclip
   -- round 5 V5: no `‹ ›` (VS Code's strip scrolls): a 3 point overlay scrollbar along the strip's
   -- bottom while the pointer is over an overflowing strip (`workbench.editor.titleScrollbarSizing`)
+  -- round 5 V6: draggable (`thumbBand`, the shell's `State.tabThumbDrag?`) and fading out like the
+  -- other sliders (800 ms after the pointer left the strip, `State.tabBarFade?`)
   if let some (x, w) := scrollThumb st then
-    if hovered s r then
-      let c := bgOf s .scrollbarSliderBg th.dim.fg
-      out := out.push (.rect x (r.y + r.h - min (r.y + r.h) 3) w 3 (PxScrollUnblend c th.editor.bg) 0 133)
+    let k := if st.focused then 0 else 1
+    let dragging := s.tabThumbDrag?.any (·.1 == k)
+    let alpha := if hovered s r || dragging then 133 else
+      match s.tabBarFade? with
+      | some (k', t0) => if k' == k && s.nowMs < t0 + fadeMs then 133 * (t0 + fadeMs - s.nowMs) / fadeMs else 0
+      | none => 0
+    if alpha > 0 then
+      let c := if dragging then bgOf s .scrollbarSliderActiveBg th.dim.fg
+        else if hovered s (thumbBand st x w) then bgOf s .scrollbarSliderHoverBg th.dim.fg else bgOf s .scrollbarSliderBg th.dim.fg
+      out := out.push (.rect x (r.y + r.h - min (r.y + r.h) 3) w 3 (PxScrollUnblend c th.editor.bg) 0 alpha)
   -- the group actions
   for (cp, b) in actionBoxes st do
     if hovered s b then out := out.push (.rect b.x b.y b.w b.h (bgOf s .toolbarHoverBg barBg) VsM.radiusSmall)
@@ -279,6 +296,51 @@ def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
 
 /-- Every strip's ops. -/
 def ops (s : State) : Array ChromeOp := (strips s).flatMap (stripOps s)
+
+/-- Round 5 V6: the strip (0 focused, 1 the other) whose scrollbar thumb is under the point, with the
+strip's scroll offset. -/
+def thumbAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
+  let st ← (strips s).find? fun st => (scrollThumb st).any fun (tx, w) => (thumbBand st tx w).contains x y
+  return (if st.focused then 0 else 1, st.st.pxTabScroll (roomOf st))
+
+/-- Round 5 V6: the pointer dragged the thumb to `x`: the strip's offset follows (the thumb moves with
+the pointer; the offset is stored for the active tab, so it is not revealed back). -/
+def thumbDragTo (s : State) (x : Nat) : State := Id.run do
+  let some (k, x0, off0) := s.tabThumbDrag? | return s
+  let some st := (strips s).find? (fun st => (if st.focused then 0 else 1) == k) | return s
+  let ws := st.st.docs.map (State.pxTabWidth st.st.uiMetrics)
+  let total := ws.foldl (· + ·) 0
+  let room := roomOf st
+  if total ≤ room then return s
+  let w := max 20 (room * room / total)
+  let track := room - min room w
+  let d : Int := (x : Int) - x0
+  let off : Int := off0 + d * (total - room) / max 1 track
+  let off := (max 0 (min off (total - room))).toNat
+  if k == 0 then return { s with tabScrollPx? := some (off, s.active) }
+  return { s with other? := s.other?.map fun g => { g with tabScrollPx? := some (off, g.active) } }
+
+/-- Round 5 V6: the GUI shell's thumb drag: a left press on a strip's thumb starts it, motion with the
+button down moves the strip, the release ends it; those events are taken (no cell event: the
+reducer never sees the 4 point band). Other events pass. -/
+def thumbEvents (s : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil.Term.Mouse :=
+  ms.foldl (init := (s, #[])) fun (s, out) m =>
+    match m.pt, s.tabThumbDrag? with
+    | some (x, _), some _ =>
+      if m.kind == .drag then (thumbDragTo s x, out)
+      else if m.kind == .release then ({ s with tabThumbDrag? := none }, out)
+      else (s, out.push m)
+    | some (x, y), none =>
+      if m.kind == .press && m.button == .left then
+        match thumbAt? s x y with
+        | some (k, off) => ({ s with tabThumbDrag? := some (k, x, off) }, out)
+        | none => (s, out.push m)
+      else (s, out.push m)
+    | none, _ => (s, out.push m)
+
+/-- Round 5 V6: whether the strip `k` overflows and is hovered (its scrollbar shown). -/
+def barShown (s : State) : Option Nat :=
+  ((strips s).find? fun st => (scrollThumb st).isSome && hovered s st.rect).map fun st => if st.focused then 0 else 1
 
 /-- The cell a point over a strip stands for: over a close button, that tab's `×` cell (its label's
 last cells but one); elsewhere `none` (the tile / band mapping applies: the tabs are the cells'). -/
@@ -322,6 +384,8 @@ def targets (s : State) : Array (String × PxRect) := Id.run do
     let bs := actionBoxes st
     if let some (_, b) := bs[0]? then out := out.push (s!"tabs.split{if k == 0 then "" else "2"}", b)
     if let some (_, b) := bs[1]? then out := out.push (s!"tabs.more{if k == 0 then "" else "2"}", b)
+    -- round 5 V6: the scrollbar's thumb of an overflowing strip
+    if let some (x, w) := scrollThumb st then out := out.push (s!"tabs.thumb{if k == 0 then "" else "2"}", thumbBand st x w)
   return out
 
 end Ideil.UI.PxTabs

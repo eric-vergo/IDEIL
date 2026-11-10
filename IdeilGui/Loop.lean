@@ -207,6 +207,18 @@ def resolveTargets (st : State) (evs : Array Event) (anchoredShifted : Bool := f
       | none => (out, bad.push m.target)
     | _ => (out.push e, bad)
 
+/-- Round 5 V6: the pointer events the GUI shell handles in points (the tab strip's scrollbar thumb,
+the toasts' close buttons): taken from the events, their effect on the state. -/
+def pxEvents (st : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil.Term.Mouse :=
+  let (st, ms) := PxTabs.thumbEvents st ms
+  PxDialog.toastEvents st ms
+
+/-- Round 5 V6: `pxEvents` changed nothing drawn. -/
+def pxSame (a b : State) : Bool :=
+  a.tabThumbDrag? == b.tabThumbDrag? && a.tabScrollPx? == b.tabScrollPx? &&
+  (a.other?.map (·.tabScrollPx?)) == (b.other?.map (·.tabScrollPx?)) && a.message == b.message &&
+  a.toastStack.size == b.toastStack.size
+
 /-- One frame's events: a resize when the cell grid changed, keys, mouse, menu-bar commands, close
 button.
 Pointer motion reaches the reducer once per new cell (`Mouse.dedupMotion`, QA5-01). -/
@@ -222,6 +234,10 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   let mut evs : Array Event := #[]
   if cols != sh.st.cols || rows != sh.st.rows then evs := evs.push (.resize cols rows)
   let (ms, lastMotion) := IdeilGui.Mouse.dedupMotion sh.lastMotion (← b.pollMouse)
+  -- round 5 V6: the tab strip's scrollbar thumb, dragged in points (its events never reach the reducer)
+  -- round 5 V6: and the toasts' close buttons
+  let (st1, ms) := if sh.st.pxGeom.isSome then pxEvents sh.st ms else (sh.st, ms)
+  let sh := if pxSame st1 sh.st then sh else { sh with st := st1, needFrame := true }
   let ms := ms.map (remapMouse sh.st)  -- round 5 V3
   -- round 5 V3: a press on a pixel action (the tab strips' split / more) is its command
   let (actEvs, ms) := ms.foldl (init := (#[], #[])) fun (a, k) m =>
@@ -237,6 +253,14 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
     | .mouse m => if m.target.startsWith "tab" then st.revealTabTarget m.target else st
     | _ => st }
   let (keys, named) := resolveTargets sh.st keys anch
+  -- round 5 V6: a scripted press / drag / release at `@tabs.thumb` (points) drags the thumb too
+  let (st2, keys) := if sh.st.pxGeom.isNone then (sh.st, keys) else
+    keys.foldl (init := (sh.st, #[])) fun (st, out) e => match e with
+      | .mouse m => if m.pt.isNone then (st, out.push e) else
+        let (st', kept) := pxEvents st #[m]
+        (st', out ++ kept.map Event.mouse)
+      | e => (st, out.push e)
+  let sh := if pxSame st2 sh.st then sh else { sh with st := st2, needFrame := true }
   if sh.st.overlay.isNone && keys.any (fun e => match e with
       | .mouse m => m.kind == .press && m.button == .right && m.pt.isNone && m.target.isEmpty &&
           (legacyCell sh.st m).row != m.row
@@ -251,14 +275,24 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   let sh ← if sh.st.pxGeom.isNone then pure sh else do
     let pt := (movedTo.orElse fun _ => none) <|> (← b.pointerPt) <|> sh.st.hoverPt
     if pt == sh.st.hoverPt then pure sh else
-    let st' := { sh.st with hoverPt := pt }
+    -- round 5 V6: a move restarts the tooltips' hover delay
+    let st' := { sh.st with hoverPt := pt, hoverSince := sh.st.nowMs, tooltipShown := false }
     -- round 5 V5 (VIS-025): a slider no longer shown starts fading out
     let now := sh.st.nowMs
     let shownNow := PxScroll.shownPanes st'
     let gone := (PxScroll.shownPanes sh.st).filter (!shownNow.contains ·)
     let st' := { st' with sliderFades := (st'.sliderFades.filter fun (q, _) => !shownNow.contains q && !gone.contains q) ++ gone.map (·, now) }
+    -- round 5 V6: the tab strip's scrollbar fades out too
+    let st' := match PxTabs.barShown sh.st, PxTabs.barShown st' with
+      | some k, none => { st' with tabBarFade? := some (k, now) }
+      | _, some _ => { st' with tabBarFade? := none }
+      | _, _ => st'
     pure { sh with st := st', needFrame := sh.needFrame || PxChrome.ops st' != PxChrome.ops sh.st }
   evs := evs ++ keys ++ ms.map Event.mouse ++ actEvs
+  -- round 5 V6: a key or a press hides the tooltip until the pointer moves again (VS Code's hovers)
+  let active := (keys ++ ms.map Event.mouse ++ actEvs).any fun e => match e with
+    | .mouse m => m.kind == .press | .key .. => true | .app _ => true | _ => false
+  let sh := if active && sh.st.pxGeom.isSome then { sh with st := { sh.st with hoverSince := sh.st.nowMs + 1_000_000_000, tooltipShown := true } } else sh
   -- WP3-U3: menu-bar choices, as `AppMsg.command` (the reducer closes modes first)
   -- F-1: a choice taken from its key equivalent comes back as that key (`Menu.eventOf`)
   evs := evs ++ (← b.pollMenu).filterMap Menu.eventOf
@@ -287,12 +321,18 @@ frame, for terminal output and engine answers); input that arrives makes the nex
 whose `endFrame` gathers it (raylib). -/
 def present (b : Backend) (sh : Shell) : IO Shell := do
   let now ← IO.monoMsNow
-  if !sh.needFrame && sh.prev.isSome && !(← b.frameWanted) then
+  -- round 5 V6: a stacked toast that expired takes one frame (a check per tick, no frame otherwise)
+  let expired := sh.st.pxGeom.isSome && PxDialog.toastExpired sh.st sh.st.nowMs
+  -- round 5 V6: the pointer rested for the tooltip delay: one frame (the tooltip, if a control is there)
+  let expired := expired || (sh.st.pxGeom.isSome && sh.st.hoverPt.isSome && !sh.st.tooltipShown &&
+    sh.st.nowMs ≥ sh.st.hoverSince + PxTargets.tooltipDelay)
+  if !sh.needFrame && !expired && sh.prev.isSome && !(← b.frameWanted) then
     let woke ← b.idle (if now < sh.activeUntil || !sh.st.webTabs.isEmpty then 16 else 100)  -- B8: WebKit's run loop
     return if woke then { sh with needFrame := true } else sh
   let mut sh := { sh with activeUntil := now + 500 }
   -- round 5 V5: the pixel tab strips' scroll as shown (the active tab revealed from there)
   if sh.st.pxGeom.isSome then sh := { sh with st := sh.st.syncTabScroll.syncPanePts }  -- V5: VIS-046
+  if sh.st.pxGeom.isSome then sh := { sh with st := PxDialog.noteMessage sh.st }  -- round 5 V6: stacked toasts
   let t := guiTitle sh.st
   if t != sh.shownTitle then
     b.setTitle t
@@ -318,6 +358,9 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   let scr := render sh.st sh.st.cols sh.st.rows
   -- round 5 V1, V3: the composed frame (tiles, cards, pixel chrome, everything at its points)
   let scr := if sh.st.pxGeom.isSome then PxFrame.screen sh.st scr else scr
+  -- round 5 V6: the tooltip over everything, once the pointer rested
+  let scr := if sh.st.pxGeom.isSome && sh.st.nowMs ≥ sh.st.hoverSince + PxTargets.tooltipDelay then { scr with chrome := scr.chrome ++ PxTargets.tooltipOps sh.st } else scr
+  if sh.st.pxGeom.isSome && sh.st.nowMs ≥ sh.st.hoverSince + PxTargets.tooltipDelay then sh := { sh with st := { sh.st with tooltipShown := true } }
   if let some g := sh.st.pxGeom then
     b.setTargets (PxTargets.lines sh.st)
     b.setTitleNoDrag (PxTitle.noDrag sh.st)  -- round 5 V4: the unified title bar
@@ -331,6 +374,10 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   let now := sh.st.nowMs
   let fading := sh.st.sliderFades.any fun (_, t0) => now < t0 + PxScroll.fadeMs
   let st := if fading || sh.st.sliderFades.isEmpty then sh.st else { sh.st with sliderFades := #[] }
+  -- round 5 V6: and while the tab strip's scrollbar fades out
+  let tabFading := st.tabBarFade?.any fun (_, t0) => now < t0 + PxTabs.fadeMs
+  let st := if tabFading || st.tabBarFade?.isNone then st else { st with tabBarFade? := none }
+  let fading := fading || tabFading
   return { sh with st, prev := some scr, needFrame := fading, webSync }
 
 /-- Take the zoom keys out of `evs` (the GUI owns its font): each one reloads the font

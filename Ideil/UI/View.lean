@@ -308,10 +308,12 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
   let numW := l.gutter.w - min l.gutter.w 2
   scr := scr.putStr y gx (padLeft (toString (line + 1)) numW) numStyle numW
   -- WP3-U8: the declaration mark in the leading cell(s) (`✓✓` only when two cells are blank)
+  -- round 5 V6: with pixel chrome the mark is a codicon (`PxGutter.declOps`) over the blank cells
   if let some (g, k) := Chrome.declMark s line then
     let free := numW - min numW (toString (line + 1)).length
     let g := if g.length > free then "✓" else g
-    if free ≥ 1 then scr := scr.putStr y gx g (Chrome.markStyle th k) free
+    let pxDecl := s.pxGeom.isSome && l.gutter == (layout s).gutter && s.uiMetrics.icons
+    if free ≥ 1 && !pxDecl then scr := scr.putStr y gx g (Chrome.markStyle th k) free
   let diags := s.diagsOnLine line
   -- F-3 (QA6-305): the code-action mark on the cursor line wins over an info marker (`I`, e.g.
   -- `Try this:`); errors and warnings keep the cell
