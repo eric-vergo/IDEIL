@@ -278,7 +278,9 @@ def check_cells(tests, kind, n, cells, errors, ids=()):
                 errors.append(f"FEATURES.md:{n}: {layer}: bad cell token {tok!r} (refs go in backticks)")
         has[layer] = refs > 0
     covered = any(has[l] for l in LAYERS[:4])
-    return ("covered" if covered else "pending" if pending else "none"), has
+    # WP5-T1b: a row whose four test cells all say `n.a.` has a written reason (not a gap)
+    na = all(c.strip().startswith("n.a.") for c in cells[:4])
+    return ("covered" if covered else "pending" if pending else "na" if na else "none"), has
 
 
 def check_matrix(reg, rows):
@@ -323,7 +325,7 @@ def check_matrix(reg, rows):
     # tests
     stats = OrderedDict()
     for kind, rs in rows.items():
-        st = {"rows": 0, "covered": 0, "none": 0, "pending": 0, **{l: 0 for l in LAYERS}}
+        st = {"rows": 0, "covered": 0, "none": 0, "na": 0, "pending": 0, **{l: 0 for l in LAYERS}}
         for n, ids, cells in rs:
             status, has = check_cells(tests, kind, n, cells, errors, ids)
             st["rows"] += 1
@@ -519,11 +521,11 @@ def main():
     errors, stats = check_matrix(reg, rows)
     tot = defaultdict(int)
     for kind, st in stats.items():
-        print(f"{kind:8} rows {st['rows']:4}  covered {st['covered']:4}  none {st['none']:4}  pending {st['pending']:3}  "
+        print(f"{kind:8} rows {st['rows']:4}  covered {st['covered']:4}  none {st['none']:4}  n.a. {st['na']:3}  pending {st['pending']:3}  "
               + "  ".join(f"{l} {st[l]}" for l in LAYERS))
         for k, v in st.items():
             tot[k] += v
-    print(f"{'total':8} rows {tot['rows']:4}  covered {tot['covered']:4}  none {tot['none']:4}  pending {tot['pending']:3}  "
+    print(f"{'total':8} rows {tot['rows']:4}  covered {tot['covered']:4}  none {tot['none']:4}  n.a. {tot['na']:3}  pending {tot['pending']:3}  "
           + "  ".join(f"{l} {tot[l]}" for l in LAYERS))
     print(f"registry: {len(reg['command'])} commands, {len(reg['menu'])} menu entries, {len(reg['key'])} key bindings, "
           f"{len(reg['config'])} config keys, {len(reg['env'])} env vars")
