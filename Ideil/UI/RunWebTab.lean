@@ -193,6 +193,10 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
   -- F-12 (QA8-107): the error page after a failed load (`about:blank`) keeps the URL and the title
   | "done", some w =>
     if w.failed && arg == "about:blank" then (s, #[]) else
+    -- WebKit answers a URL it refuses (a restricted port such as 9) with an empty page, no failure
+    if arg == "about:blank" && w.url != "about:blank" && !w.url.isEmpty then
+      ({ s.setWebTab { w with failed := true } with
+          message := s!"Cannot load {w.url}: WebKit refused it or got no page (⟳ tries again)" }, #[]) else
     -- the loaded page answers the message that announced it (stale message rough edge)
     let s := if s.message.startsWith "Opening http" || s.message.startsWith "Opening file:" ||
         (w.failed && s.message.startsWith "Cannot load ") then { s with message := "" } else s

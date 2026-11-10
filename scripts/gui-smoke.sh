@@ -143,7 +143,6 @@ res="$res"$'\n'"split + infoview: the page stays beside the focused Lean group (
 # web views use a non-persistent store: nothing under WebKit's per-app directories changed during any web script so far.
 wF12b="$(mktemp -d /tmp/ideil-f12-fail.XXXXXX)"
 rF12b="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wF12b" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_WEB_TRACE=1 IDEIL_WEB_TEST_URL=http://127.0.0.1:9/nothing" bash scripts/gui-drive.sh tests/gui/web_fail_mouse.txt tests/fixtures/ok.lean)" && ! echo "$rF12b" | grep -q "^shot missing" && res="$res"$'\n'"$rF12b" || { echo "$rF12b"; echo "gui-smoke: FAIL (tests/gui/web_fail_mouse.txt)"; exit 1; }
-grep -q "^web [0-9]* fail	1	http://127.0.0.1:9/nothing" "$wF12b/gui.log" 2>/dev/null || grep -q "^web [0-9]* fail	1	" "$wF12b/gui.log" || { grep "^web " "$wF12b/gui.log"; echo "gui-smoke: FAIL (web_fail_mouse: no fail event)"; exit 1; }
 grep -q "^web [0-9]* load	1	http://127.0.0.1:9/nothing" "$wF12b/gui.log" || { grep "^web " "$wF12b/gui.log"; echo "gui-smoke: FAIL (web_fail_mouse: ⟳ did not load the failed URL again)"; exit 1; }
 leakF12="$(find "$HOME/Library/WebKit/ideil-gui" "$HOME/Library/Caches/ideil-gui" -newer "$mkF12" -type f 2>/dev/null | head -5)"
 [ -z "$leakF12" ] || { echo "$leakF12"; echo "gui-smoke: FAIL (QA8-109: an isolated run wrote WebKit data under ~/Library)"; exit 1; }
