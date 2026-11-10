@@ -163,7 +163,20 @@ def treeFocus (check : Check) : IO Unit := do
     ((sh2.st.treeOp?.map (·.path.fileName)) == some (some "b.lean") && sh2.st.buf.lines == sh.st.buf.lines) sh2.st.message
   IO.FS.removeDirAll tmp
 
+/-- QA8-307: the terminal's Ctrl-T on a Lean file whose header fails (the engine answers no
+symbols): the syntactic outline, never `No symbols`. -/
+def terminalOutline (check : Check) : IO Unit := do
+  let txt := "import Mathlib\n\ntheorem a : True := trivial\n\ntheorem b : True := trivial\n"
+  let base : State := State.ofDoc { doc := { path := "/w/P.lean" }, buf := Buffer.ofString txt } 120 30
+  let s1 := (Command.run .outline base).1
+  let n (s : State) : Nat := match s.overlay with | some (.quickPick q) => q.symbols.size | _ => 0
+  let id := (s1.navReq?.map (·.id)).getD 0
+  let (s2, _) := update (s1.applyEngineUpdate { symbols := some (id, #[]) }) (.tick 2)
+  check "QA8-307 terminal Ctrl-T: the scanner's two theorems at once and after an empty engine answer"
+    (!base.isGui && n s1 == 2 && n s2 == 2) s!"{n s1} {n s2}"
+
 def run (check : Check) : IO Unit := do
+  terminalOutline check
   treeFocus check
   caretRounding check
   packageDirs check

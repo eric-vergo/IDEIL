@@ -126,6 +126,13 @@ def kickSymbols (s : State) : State :=
   match s.overlay with
   | some (.quickPick q) =>
     if q.effMode == .symbols && q.symbols.isEmpty && !q.symbolsLoading then
+      -- F-3 (QA8-307): a Lean tab whose outline was never shown (the terminal without the side bar
+      -- or breadcrumbs) gets the syntactic scan now, so an engine whose header failed (an empty
+      -- answer) still leaves the scanner's symbols in the box
+      let now := s.nowMs
+      let syn (d : EditorDoc) : EditorDoc :=
+        { d with symbols := Outline.symbols .lean d.buf.lines, symbolsSyn := true, symbolsSynAt := some (d.editGen, now) }
+      let s := if s.cur.lang == .lean && s.cur.symbols.isEmpty then s.modifyDoc syn else s
       -- WP5-O1: the tab's outline (the syntactic one until the engine answered) shows at once
       { s.navRequest .symbols with
           overlay := some (.quickPick { q with symbolsLoading := true, symbols := symbolItems s.cur.symbols }.refresh) }
