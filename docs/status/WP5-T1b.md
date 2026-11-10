@@ -1,7 +1,7 @@
 # WP5-T1b status: feature coverage, part 2
 
 Opus agent, 2026-11-10, worktree `/Users/eric/Github/IDEIL-wt-t2` (branch `wt-t2`, cut from main `c366083`; main
-`b29b139` (V4) merged in `a620683`). One Sonnet helper (the first pass of the citation audit, reviewed: the doubtful
+`b29b139` (V4) merged in `a620683`, V5 merged in `212b9b0`). One Sonnet helper (the first pass of the citation audit, reviewed: the doubtful
 rows re-checked by hand). Decision: `docs/decisions/WP5-T1b-harness.md`. Resume: read "Open" at the end first.
 
 ## Harness extensions
@@ -30,20 +30,21 @@ rows re-checked by hand). Decision: `docs/decisions/WP5-T1b-harness.md`. Resume:
 
 | Layer | Before (`c366083`) | After | What |
 |---|---|---|---|
-| stub (`ideil-gui-test`) | 2078 | 2121 (incl. V4's) | `LeanTests/T1bHarness.lean` (26): parsing, `holds`, the page scripts, `expect` on a fake clock, probes on a stub shell frame, page answers; the status bar's problems and language items by their targets (1440 × 900 and 1280 × 800, with the panel open); session restore around web tabs |
+| stub (`ideil-gui-test`) | 2078 | 2158 (incl. V4's and V5's; T1b's own: 31) | `LeanTests/T1bHarness.lean` (26): parsing, `holds`, the page scripts, `expect` on a fake clock, probes on a stub shell frame, page answers; the status bar's problems and language items by their targets (1440 × 900 and 1280 × 800, with the panel open); session restore around web tabs |
 | pty scenarios | 111 | 113 | `99_t1b_search_press` (a single press on a Search row), `100_t1b_infoview_buttons` (⌖ ‖ and `[ Restart File ]` by mouse) |
 | pty Python | 216 tests | 222 | `test_t1b.py`: `IDEIL_NO_ALT_SCREEN`, `IDEIL_NO_MOUSE` on the raw output stream, `IDEIL_CHECKER=off` |
-| gui flows asserting with `expect` | 0 | 8 flows (`tests/gui/t1b.sh`, in gui-smoke) | below |
+| gui flows asserting with `expect` | 0 | 9 flows, 209 expects, 56 s (`tests/gui/t1b.sh`, in gui-smoke) | below |
 | golden images | 0 | 7 (`tests/gui/golden/`, 43–117 KB each) | `v3_0_empty` … `v3_6_find` |
 
 | Flow | expects | what fails it |
 |---|---|---|
 | `t1b_web_flow` | 36 | Blueprint ▸ Open, an in-page link, `lean:decl` → file + line, Reveal in Blueprint, history, the find bar (n of m, next, previous, Esc, no results), detach (window `ideil.webtab`), its Dock button, its close button |
-| `t1b_web_noper` | 19 | the real site (`/tmp/noper5`, guarded): the light / dark switch and its persistence across a page change and a reload, `lean:decl` → `Vertices/Exact.lean:41`, Reveal, Ready to Prove, the dependency graph |
-| `t1b_fresh_flow` | 28 | stale → building → banner; the changed page reloads at its scroll; fresh → no build; Rebuild (force) and an unchanged page keeps its state; rebuild on save after the 2 s debounce; the failed rebuild's banner |
-| `t1b_infoview` | 30 | auto-show, goals, collapse / expand by press, pin (goals stay) / unpin, Ctrl-K Ctrl-P, pause, the right-press menu → Toggle Infoview, F9, All messages → jump to the message, `[ Restart File ]` |
-| `t1b_chrome` | (see Open) | tabs (press, middle press, close, dirty close → Cancel), status items, panel pills / close, activity bar, title bar items and back / forward, a tree row, a side action, a crumb, split / the second group's close, the find widget, F6 / Shift-F6 |
-| `t1b_search` | 9 | Find in Files, a single press on a result, Replace in Files |
+| `t1b_web_noper` | 20 | the real site (`/tmp/noper5`, guarded): the light / dark switch and its persistence across a page change and a reload, `lean:decl` → `Vertices/Exact.lean:41`, Reveal, Ready to Prove, the dependency graph |
+| `t1b_fresh_flow` | 30 | stale → building → banner; the changed page reloads at its scroll; fresh → no build; Rebuild (force) and an unchanged page keeps its state; rebuild on save after the 2 s debounce; the failed rebuild's banner |
+| `t1b_infoview` | 28 | auto-show, goals, collapse / expand by press, pin (goals stay) / unpin, Ctrl-K Ctrl-P, pause, the right-press menu → Toggle Infoview, F9, All messages → jump to the message, `[ Restart File ]` |
+| `t1b_chrome` | 54 | tabs (press, middle press, close, dirty close → Cancel), status items, panel pills / close, activity bar, title bar items and back / forward, a tree row, a side action, a crumb, split / the second group's close, the find widget, F6 / Shift-F6 |
+| `t1b_search` | 11 | Find in Files, a single press on a result, Replace in Files |
+| `t1b_v5` | 10 | V5's pixel pages and popups: the key reference page and its close button, the suggest widget (a press on a row inserts it), the hover box's signature |
 | `t1b_outline` × 2 | 10 each | embedded and supervised: outline rows as targets, a press jumps, a typed / undone declaration, rapid edits |
 
 ## Matrix (`scripts/feature-coverage.sh`)
@@ -51,7 +52,7 @@ rows re-checked by hand). Decision: `docs/decisions/WP5-T1b-harness.md`. Resume:
 | | rows | covered | none | n.a. | pending |
 |---|---|---|---|---|---|
 | before (`c366083`) | 606 | 564 | 37 (7 of them `n.a.` text) | — | 5 |
-| after (merged with V4: 613 rows) | 613 | 582 | 0 | 31 (each with its reason) | 0 |
+| after (merged with V4 and V5: 622 rows) | 622 | 591 | 0 | 31 (each with its reason) | 0 |
 
 Citation audit: 73 rows (64 sampled across the six sections + the doubtful rows part 1 listed), 211 refs: 144 OK,
 52 WEAK (touch the feature, assert nothing about its effect: mostly shot-only gui scripts, hit-table-only checks,
@@ -82,8 +83,8 @@ GUI ones in rounds of four, one per flow).
 | M13 | the status problems item does nothing | `t1b_chrome` | killed (`panel ~ problems`, got `hidden`) |
 | M14 | Go Back (title bar ←) does nothing | `t1b_chrome` | killed (`tab = a.lean`) |
 | M16 | a middle press on a tab does not close it (`RunMouse`) | `t1b_chrome` | killed (step 9, `tabs`) |
-| M9 | every blueprint tab reloads after a build, changed or not | `t1b_fresh_flow` | first run: survived (the marker check raced the reload); test fixed (counts `keep-reload` in the trace after the build, and goes back to the chapter after Open, which loads the home page): see below |
-| M11 | the rebuild-on-save debounce 2 s → 0 | `t1b_fresh_flow` | see below |
+| M9 | every blueprint tab reloads after a build, changed or not | `t1b_fresh_flow` | killed (`keep-reload = 1`, got 2) after the test was fixed: the first run survived (the marker check raced the reload; Open had also moved the tab to the home page) |
+| M11 | the rebuild-on-save debounce 2 s → 0 | `t1b_fresh_flow` | killed (1.2 s after the save: 3 builds, want 2) |
 | G1 | the stb text path (`GOLDEN_ENV=IDEIL_UI_TEXT=stb`) | `golden.sh` | killed (5 of 7 states, up to 31 ‰) |
 | G2 | the tab label size 13 → 12 (`PxTabs.font`) | `golden.sh` | first run: survived (1.5 ‰ of the window, under the 5 ‰ bound); comparer made per-tile (64 × 64 pt, 5 ‰ each): killed (worst tile 115 ‰) |
 
@@ -109,6 +110,21 @@ not a flake (four runs).
 
 (to fill)
 
+## T5-02: a harness limit, not a product bug
+
+In the scripted GUI (V4 tree on), once the bottom panel was open a press at `@panel.tab:Terminal`, at `@status:lang`
+and (after the replace toggle) at `@find.close` did nothing. Real input on the same build and state
+(`scripts/mac-drive.sh clicktarget panel.tab:Terminal`, `clicktarget status:lang`) works. A `move @target` one
+frame before the press made the scripted one work too: V4's pixel widgets act on the hovered item, and a scripted
+press had no pointer motion before it. Fixed in the harness (`Script.parse`: a press at a named target is preceded
+by a hover there and a 50 ms wait; a step number in an `expect failed` message counts those inserted steps).
+BUGS.md T5-02 records it with the real-input check; possible product note for QA-3: a press without prior motion.
+
 ## Open
 
-(to fill)
+- What remains untestable automatically: key routing into a focused web page (Cmd-F / Cmd-C / Cmd-W reaching the
+  page or IDEIL: native `webview3.m`, real input only); the terminal viewer window (`ideil-gui --viewer`) beyond the
+  pty fake viewer; real HiDPI-off displays (the goldens skip); drag gestures of sashes and scrollbars in points (the
+  stub pins the point → cell mapping, no scripted drag in points is asserted); sessions restoring web tabs (by
+  design they are not saved: stub-checked).
+- 155 gui refs on 135 rows remain shot-only (`feature-coverage.sh --weak`): they are counted, not failed.
