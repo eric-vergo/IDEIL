@@ -87,6 +87,9 @@ def levelOps (s : State) (b : Box) (selected : Bool) : Array ChromeOp := Id.run 
   out := out.push (.rect bx.x bx.y bx.w bx.h bg VsM.radius)
   out := out.push (.stroke bx.x bx.y bx.w bx.h (fgOf s .menuBorder th.borderLine) 1 VsM.radius)
   let ov := m.overflow
+  -- F-3 (V7's note): with the pointer on one of the rows, that row alone is highlighted (a menu
+  -- opened by a press showed its first item selected and the hovered one)
+  let onRow := s.hoverPt.any fun (x, y) => (List.range b.cells.h).any fun i => (rowRect b i).contains x y
   for i in [0:b.cells.h] do
     let r := rowRect b i
     let ty := r.y + (rowH - min rowH (mm.lineBox font)) / 2
@@ -98,7 +101,7 @@ def levelOps (s : State) (b : Box) (selected : Bool) : Array ChromeOp := Id.run 
       continue
     let k := if ov then m.scroll + i - 1 else i
     let some it := m.items[k]? | continue
-    let isSel := k == m.sel && selected
+    let isSel := k == m.sel && selected && !onRow
     let hov := s.hoverPt.any fun (x, y) => r.contains x y
     if isSel || hov then
       out := out.push (.rect r.x r.y r.w r.h (bgOf s .menuSel th.accent.fg) 6)

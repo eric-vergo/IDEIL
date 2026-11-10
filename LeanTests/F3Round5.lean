@@ -286,6 +286,13 @@ def gearMenu (check : Check) : IO Unit := do
   let s := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
   let s1 := (Command.run .manageMenu s).1
   let boxes := PxMenu.boxes s1
+  -- V7's note: the pointer on the second row: only that row highlighted
+  if let some b := boxes[0]? then
+    let r2 := PxMenu.rowRect b 1
+    let ops := PxMenu.ops { s1 with hoverPt := some (r2.x + 5, r2.y + 5) }
+    let selBg := PxMenu.bgOf s1 .menuSel s1.theme.accent.fg
+    let hl := ops.filter fun | .rect _ _ _ _ c 6 => c == selBg | _ => false
+    check "QA8-304 / V7 note: a menu under the pointer highlights the hovered row only" (hl.size == 1) s!"{hl.size}"
   check "QA8-304 the gear's Manage menu: Command Palette… first, its box in the window's lower-left"
     ((match s1.overlay with | some (.contextMenu m) => (m.items[0]?.map (·.title)) == some "Command Palette…" | _ => false) &&
      (boxes[0]?.any fun b => b.box.x < 400 && b.box.y > 900 / 2)) s!"{boxes.map fun b => (b.box.x, b.box.y)}"
