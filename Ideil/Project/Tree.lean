@@ -1,6 +1,7 @@
 import Ideil.Rt.IO
 import Ideil.Project.Workspace
 import Ideil.UI.FileTree
+import Ideil.Project.Ignore
 
 /-!
 # File system side of the file tree and quick open (WP2-P6)
@@ -31,7 +32,7 @@ def listEntries (dir : System.FilePath) : IO (Array (String × Bool)) := do
 `ignore` names; at most `cap` files and `depthCap` directory levels (symlink loops end
 there). The second component says whether the cap was hit. -/
 partial def walkCapped (root : System.FilePath) (ignore : List String := FileTree.ignored)
-    (cap : Nat := 20000) (depthCap : Nat := 12) : IO (Array String × Bool) := do
+    (cap : Nat := 20000) (depthCap : Nat := 12) (rules : Array Ignore.Rule := #[]) : IO (Array String × Bool) := do
   let acc ← IO.mkRef (#[] : Array String)
   let truncated ← IO.mkRef false
   let rec go (dir : System.FilePath) (rel : String) (depth : Nat) : IO Unit := do
@@ -41,7 +42,9 @@ partial def walkCapped (root : System.FilePath) (ignore : List String := FileTre
     for n in names do
       if ignore.contains n then continue
       let r := if rel.isEmpty then n else rel ++ "/" ++ n
-      if ← Ideil.Rt.IO.isDir (dir / n) then dirs := dirs.push n
+      let isDir ← Ideil.Rt.IO.isDir (dir / n)
+      if !rules.isEmpty && Ignore.ignored rules r isDir then continue  -- F-3 (QA8-306)
+      if isDir then dirs := dirs.push n
       else if FileTree.hiddenFile n then continue  -- F1b (QA4-01): quick open skips them too
       else
         if (← acc.get).size ≥ cap then
@@ -55,8 +58,16 @@ partial def walkCapped (root : System.FilePath) (ignore : List String := FileTre
 
 /-- `walkCapped` without the truncation flag. -/
 def walk (root : System.FilePath) (ignore : List String := FileTree.ignored) (cap : Nat := 20000)
-    (depthCap : Nat := 12) : IO (Array String) :=
-  return (← walkCapped root ignore cap depthCap).1
+    (depthCap : Nat := 12) (rules : Array Ignore.Rule := #[]) : IO (Array String) :=
+  return (← walkCapped root ignore cap depthCap rules).1
+
+/-- Round 5 F-3 (QA8-306): quick open's rules for `root`: `Ignore.defaults`, then the root's
+`.gitignore` and `.git/info/exclude` (VS Code's `search.useIgnoreFiles`); `IDEIL_QUICKOPEN_IGNORED=show`
+lists everything as before. -/
+def quickOpenRules (root : System.FilePath) : IO (Array Ignore.Rule) := do
+  if (← IO.getEnv "IDEIL_QUICKOPEN_IGNORED") == some "show" then return #[]
+  let rd (f : System.FilePath) : IO String := try Ideil.Rt.IO.readFile f catch _ => pure ""
+  return Ignore.defaults ++ Ignore.parse (← rd (root / ".gitignore")) ++ Ignore.parse (← rd (root / ".git" / "info" / "exclude"))
 
 /-- The tree root for `file`: its Lake workspace root, else its directory (absolute). Without
 a file: the working directory. -/

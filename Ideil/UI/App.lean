@@ -517,7 +517,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     sh := { sh with jobs := sh.jobs.push t }
   | .io (.scanWorkspace root) =>
     let t ← IO.asTask (prio := .dedicated) do
-      return Event.app (.treeScanned (← Ideil.Project.Tree.walk root))
+      return Event.app (.treeScanned (← Ideil.Project.Tree.walk root (rules := ← Ideil.Project.Tree.quickOpenRules root)))  -- F-3 (QA8-306)
     sh := { sh with jobs := sh.jobs.push t }
   -- WP2-P8: zoom; the answer is a resize on the next frame plus `.fontChanged`
   | .io (.setFontSize px) =>

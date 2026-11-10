@@ -5,6 +5,7 @@ import IdeilGui.Script
 import Ideil.UI.EngineBridge
 import Ideil.Project.Setup
 import LeanTests.V3Chrome
+import Ideil.Project.Tree
 
 /-! Round 5 F-3: the fixes of the QA-3 real-input pass (`docs/qa/round6/FINDINGS-3.md`, the
 `QA8-3xx` rows of `docs/qa/BUGS.md`), run from `LeanTests/Gui.lean`'s `main`.
@@ -254,7 +255,27 @@ def sessionGroups (check : Check) : IO Unit := do
   check "QA8-317 restore: c.lean arrives in a right group, a.lean and b.lean stay left"
     (r1.isSplit && r1.cur.doc.path.toString == "/w/c.lean" && ((r1.other?.map (·.docs.map (·.doc.path.toString))).getD #[]).contains "/w/a.lean") ""
 
+/-- QA8-306: quick open leaves out what the root's `.gitignore` ignores, and `_out` / `.lake`. -/
+def quickOpenIgnore (check : Check) : IO Unit := do
+  let gi := ".lake/\n/build/\n*.olean\n/_out/\n.vscode/*\n!.vscode/extensions.json\ndocs/**/tmp\n"
+  let rs := Ideil.Project.Ignore.parse gi
+  let ig := Ideil.Project.Ignore.ignored rs
+  check "QA8-306 gitignore rules: anchored dirs, names at any depth, globs, negation"
+    (ig "_out" true && !ig "src/_out" true && ig "build" true && !ig "a/build" true && ig "A/B.olean" false &&
+     ig ".vscode/settings.json" false && !ig ".vscode/extensions.json" false && !ig "_out" false && !ig "A/B.lean" false) ""
+  let tmp ← IO.FS.createTempDir
+  IO.FS.writeFile (tmp / ".gitignore") "/_out/\n*.log\n"
+  for d in ["_out/html", "R", "blue/_out"] do IO.FS.createDirAll (tmp / d)
+  for f in ["_out/html/PartialSums.html", "R/PartialSums.lean", "R/x.log", "blue/_out/k.lean", "top.lean"] do IO.FS.writeFile (tmp / f) ""
+  let all ← Ideil.Project.Tree.walk tmp
+  let qo ← Ideil.Project.Tree.walk tmp (rules := ← Ideil.Project.Tree.quickOpenRules tmp)
+  check "QA8-306 quick open's scan: the sources, no _out (gitignored, and a default) nor *.log"
+    (all.contains "_out/html/PartialSums.html" && qo.contains "R/PartialSums.lean" && qo.contains "top.lean" &&
+     !qo.any (·.endsWith ".html") && !qo.contains "R/x.log" && !qo.contains "blue/_out/k.lean") s!"{qo}"
+  IO.FS.removeDirAll tmp
+
 def run (check : Check) : IO Unit := do
+  quickOpenIgnore check
   sessionGroups check
   parity check
   macKeys check
