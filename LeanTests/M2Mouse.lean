@@ -292,7 +292,8 @@ def part3 (check : Check) : IO Unit := do
   -- the tab menu's new rows
   let (gT7, _) := evs gT (click teX lT.tabBar.y .right)
   check "M2 tabs: the tab menu gains Copy Path / Reveal in Sidebar / Revert / Diff with HEAD / Compare With…" (menuTitles gT7 ==
-    some ["Close", "Close Others", "Save", "Open to the Side", "Move to Other Group", "Copy Path", "Reveal in Sidebar", "Revert", "Diff with HEAD", "Compare With…"]) s!"{menuTitles gT7}"
+    some ["Close", "Close Others", "Save", "Open to the Side", "Move to Other Group", "Copy Path", "Reveal in Sidebar", "Revert", "Diff with HEAD", "Compare With…",
+      "Close to the Right", "Close Saved", "Close All"]) s!"{menuTitles gT7}"  -- F-3 (QA8-319): the three last
   let (gT8, cT8) := evs gT7 (click (menuCell gT7 "Diff with HEAD").1 (menuCell gT7 "Diff with HEAD").2)
   check "M2 tabs: Diff with HEAD from the menu acts on that tab" (gT8.active == 1 && (gT8.message.startsWith "Not in a git repository" || cT8.any (fun c => match c with | .io (.gitShow ..) => true | _ => false) || gT8.message.startsWith "Git is off")) gT8.message
   -- 8. the breadcrumbs' file segment

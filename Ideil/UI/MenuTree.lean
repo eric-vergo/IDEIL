@@ -58,7 +58,7 @@ def menus : Array (String × Array MenuDef) := #[
     c "Trigger Completion" .completion]),
   -- M3: Pin / Unpin Infoview, Error Lens, Unicode Abbreviations, Scrollbars, the theme group, the image
   -- commands, the split group in full, Redraw Screen (TUI); Build / Cancel Build moved to Lean
-  ("View", #[c "Toggle Sidebar" .toggleSidebar, c "Toggle Infoview" .toggleInfoview,
+  ("View", #[c "Toggle Sidebar" .toggleSidebar, c "Toggle Infoview" .toggleInfoview, c "Toggle Panel" .togglePanel,
     c "Pin / Unpin Infoview" .pinInfoview, c "Problems" .problems, sep,
     c "Command Palette…" .palette, c "Key Reference" .help, sep,
     c "Zoom In" .zoomIn, c "Zoom Out" .zoomOut, c "Reset Zoom" .zoomReset, sep,

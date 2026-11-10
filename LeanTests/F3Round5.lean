@@ -200,7 +200,29 @@ def macKeys (check : Check) : IO Unit := do
   check "QA8-312 the terminal keeps Alt-Left (Go Back, not word left)"
     (p (k t .left { alt := true }) == (1, 8)) s!"{p (k t .left { alt := true })}"
 
+/-- QA8-319: Cmd-J toggles the panel (its tab kept); the tab menu's Close to the Right / Close
+Saved / Close All (unsaved tabs stay). -/
+def parity (check : Check) : IO Unit := do
+  let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean", "/w/b.lean", "/w/c.lean", "/w/d.lean"]
+  let k (s : State) : State := (update s (.key (.ctrl 'j') { ctrl := true, cmd := true })).1
+  let g1 := { g with panel := { g.panel with tab := .problems } }
+  let s1 := k g1
+  let s2 := k s1
+  check "QA8-319 Cmd-J shows the panel on its tab, again hides it"
+    (s1.build.visible && s1.panel.tab == .problems && !s2.build.visible) ""
+  let items := ContextMenu.forTab 1 true true
+  check "QA8-319 the tab menu: Close to the Right, Close Saved, Close All"
+    (["Close to the Right", "Close Saved", "Close All"].all fun t => items.any (·.title == t)) ""
+  let dirty := g.docs.modify 3 fun d => { d with doc := { d.doc with dirty := true } }
+  let gd := { g with docs := dirty, active := 1 }
+  let r := (gd.runMenuAction Command.run (.closeRight 1)).1
+  check "QA8-319 Close to the Right of b.lean: c.lean closes, the unsaved d.lean stays"
+    (r.docs.map (·.doc.path.toString) == #["/w/a.lean", "/w/b.lean", "/w/d.lean"] && r.cur.doc.path.toString == "/w/b.lean") s!"{r.docs.map (·.doc.path)}"
+  let a := (gd.runMenuAction Command.run .closeAll).1
+  check "QA8-319 Close All keeps only the unsaved tab" (a.docs.map (·.doc.path.toString) == #["/w/d.lean"]) s!"{a.docs.map (·.doc.path)}"
+
 def run (check : Check) : IO Unit := do
+  parity check
   macKeys check
   terminalOutline check
   treeFocus check

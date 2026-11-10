@@ -520,6 +520,12 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .nextDiag => some (s.diagNav true)
   | .prevDiag => some (s.diagNav false)
   | .problems => some s.toggleProblems
+  -- round 5 F-3 (QA8-319): VS Code's Toggle Panel keeps the panel's tab
+  | .togglePanel =>
+    if s.build.visible then some ({ s with build := { s.build with visible := false } }.normalizeFocus, #[])
+    else
+      let s := { s with build := { s.build with visible := true } }
+      some ({ s with message := if (layout s).panel.h == 0 then s.panelTooSmallMsg else "" }, #[])
   | .back => some s.navBack
   | .forward => some s.navForward
   -- a new build shows its output in the Build tab

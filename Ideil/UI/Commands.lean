@@ -38,6 +38,8 @@ inductive Command where
   | infoviewWider | infoviewNarrower
   /-- WP3-U4: show / hide the error lens (palette only). -/
   | toggleErrorLens
+  /-- Round 5 F-3 (QA8-319): View: Toggle Panel (VS Code's Cmd-J): hide the panel, or show it on its tab. -/
+  | togglePanel
   /-- WP3-U5: project-wide search and replace (the panel's Search tab). -/
   | findInFiles | replaceInFiles
   /-- WP3-U6: git (palette only). -/
@@ -145,6 +147,7 @@ def all : Array Command := #[
   toggleTerminal, killTerminal,  -- WP3-T3
   infoviewWider, infoviewNarrower,  -- F-1
   toggleErrorLens,  -- WP3-U4
+  togglePanel,  -- round 5 F-3
   findInFiles, replaceInFiles,  -- WP3-U5
   gitCommit, gitStash, gitRefresh,  -- WP3-U6
   gitDiffHead, compareWith, comparatorAudit,  -- WP3-U7
@@ -263,6 +266,7 @@ def title : Command → String
   | infoviewWider => "Infoview: Wider"
   | infoviewNarrower => "Infoview: Narrower"
   | toggleErrorLens => "View: Toggle Error Lens"  -- WP3-U4
+  | togglePanel => "View: Toggle Panel"  -- round 5 F-3
   | findInFiles => "Search: Find in Files…"  -- WP3-U5
   | replaceInFiles => "Search: Replace in Files…"
   | gitCommit => "Git: Commit…"  -- WP3-U6

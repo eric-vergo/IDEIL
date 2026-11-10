@@ -110,6 +110,7 @@ and the command row says whether the behaviour is tested.
 | `infoviewWider` | Infoview: Wider | none | `T1Coverage: T1 widths: Ctrl-Alt-Left / Right widen and narrow the infoview by 2`; `T1Coverage: T1 widths: the infoview keys refuse while it is hidden`; `F1Fixes: infoview wider / narrower by 2 (QA6-110)`; `F4Fixes: QA6-404: Ctrl-Alt-Left keeps the tree` | none | none | none |
 | `infoviewNarrower` | Infoview: Narrower | none | `T1Coverage: T1 widths: Ctrl-Alt-Left / Right widen and narrow the infoview by 2`; `F1Fixes: infoview wider / narrower by 2 (QA6-110)` | none | none | none |
 | `toggleErrorLens` | View: Toggle Error Lens | `Unit: U4: toggle flips the lens and redraws`; `Unit: U4: toggle back on` | none | none | none | none |
+| `togglePanel` | View: Toggle Panel | none | `F3Round5: QA8-319 Cmd-J shows the panel on its tab, again hides it` | none | none | none |
 | `findInFiles` | Search: Find in Files… | `Unit: U5: Alt-Shift-F opens the query box`; `Unit: U5: Enter emits the search job, Search tab` | `F3Round4: F3 QA7-304 Find in Files… shows` | `66_find_in_files` | `input_picks_mouse` | `docs/qa/round6/PASS-3.md` D.4 (QA8-3) |
 | `replaceInFiles` | Search: Replace in Files… | `Unit: U5: GUI Ctrl-Shift-H` | `F4Fixes: QA-4 note: Replace in Files box title`; `M1Dialogs: M1 replace: Enter replaces (buffers edited, disk job)` | `66_find_in_files` | none | `docs/qa/round6/PASS-3.md` D.4 (QA8-3) |
 | `gitCommit` | Git: Commit… | `Unit: U6: commit asks for the message`; `Unit: U6: commit adds the active file only (QA6-508)` | `F3Round4: F3 QA7-304 Git: Commit…` | none | none | `docs/qa/round6/PASS-3.md` D.4 (QA8-316) (QA8-3) |
@@ -223,6 +224,7 @@ and the command row says whether the behaviour is tested.
 | Edit > Trigger Completion | `completion` | none | `T1Coverage: T1 menus: every menu-bar entry's id round-trips to its command`; `T1Coverage: T1 ≡ menu (TUI): every row runs its entry's command`; `M3Menus: M3 Edit: Replace One / All, Toggle Match Case, Run Last Search Again, Duplicate / Move Line, Trigger Completion` | none | none | none |
 | View > Toggle Sidebar | `toggleSidebar` | none | `T1Coverage: T1 menus: every menu-bar entry's id round-trips to its command`; `T1Coverage: T1 ≡ menu (TUI): every row runs its entry's command`; `M3Menus: M3 View: Pin / Unpin Infoview, Error Lens, Unicode Abbreviations, Scrollbars, the theme group, the image commands, the split group` | `94_tui_menus` | none | `scripts/mac-menu-check.sh` (clicked through the real menu bar); VERIFY V 12b |
 | View > Toggle Infoview | `toggleInfoview` | none | `T1Coverage: T1 menus: every menu-bar entry's id round-trips to its command`; `T1Coverage: T1 ≡ menu (TUI): every row runs its entry's command`; `M3Menus: M3 View: Pin / Unpin Infoview, Error Lens, Unicode Abbreviations, Scrollbars, the theme group, the image commands, the split group` | none | none | none |
+| View > Toggle Panel | `togglePanel` | none | `T1Coverage: T1 menus: every menu-bar entry's id round-trips to its command`; `F3Round5: QA8-319 Cmd-J shows the panel on its tab, again hides it` | none | none | none |
 | View > Pin / Unpin Infoview | `pinInfoview` | none | `T1Coverage: T1 menus: every menu-bar entry's id round-trips to its command`; `T1Coverage: T1 ≡ menu (TUI): every row runs its entry's command`; `M3Menus: M3 View: Pin / Unpin Infoview, Error Lens, Unicode Abbreviations, Scrollbars, the theme group, the image commands, the split group` | none | none | none |
 | View > Problems | `problems` | none | `T1Coverage: T1 menus: every menu-bar entry's id round-trips to its command`; `T1Coverage: T1 ≡ menu (TUI): every row runs its entry's command`; `M3Menus: M3 View: Pin / Unpin Infoview, Error Lens, Unicode Abbreviations, Scrollbars, the theme group, the image commands, the split group` | none | `targets_mouse` | none |
 | View > Command Palette… | `palette` | none | `T1Coverage: T1 menus: every menu-bar entry's id round-trips to its command`; `T1Coverage: T1 ≡ menu (TUI): every row runs its entry's command`; `M3Menus: M3 View: Pin / Unpin Infoview, Error Lens, Unicode Abbreviations, Scrollbars, the theme group, the image commands, the split group` | none | `quickpick_mouse`; `palette_mru_mouse` | none |
@@ -358,6 +360,7 @@ and the command row says whether the behaviour is tested.
 | `F6` | `focusNext` | `Unit: lookup round trip`; `Unit: F6 focus, Down, Enter opens` | `C4Split: F6 visits both groups: G2 → infoview → G1 → G2 (C4)` | `10_focus_cycle`; `35_infoview_sections` | none | none |
 | `Shift-F6` | `focusPrev` | `Unit: lookup round trip` | `T1Coverage: T1 focus: Shift-F6 undoes F6` | `T1_config_panes` | none | none |
 | `F9` | `toggleInfoview` | `Unit: lookup round trip`; `Unit: auto-show does not come back` | none | `05_goals_pane`; `35_infoview_sections` | `chrome`; `infoview_click` | none |
+| `Ctrl-J` | `togglePanel` | none | `F3Round5: QA8-319 Cmd-J shows the panel on its tab, again hides it` | none | none | none |
 | `Ctrl-Shift-Enter` | `toggleInfoview` | `Unit: lookup round trip` | none | n.a. (GUI only) | none | none |
 | `F12` | `gotoDefinition` | `Unit: lookup round trip`; `Unit: F12 asks for the definition` | none | `40_goto_definition`; `45_nav_external` | none | none |
 | `Ctrl-]` | `gotoDefinition` | `Unit: lookup round trip` | none | `40_goto_definition` | none | none |
@@ -367,6 +370,7 @@ and the command row says whether the behaviour is tested.
 | `F4` | `hover` | `Unit: lookup round trip`; `Unit: hover shown` | none | `41_hover_peek`; `67_goal_hover` | none | none |
 | `Shift-F12` | `references` | `Unit: lookup round trip`; `Unit: references fill the panel` | none | `42_references_rename` | none | none |
 | `F2` | `rename` | `Unit: lookup round trip`; `Unit: F2 opens the rename box pre-filled` | none | `42_references_rename` | none | none |
+| `F2` | `treeRename` | none | `F3Round5: QA8-313 F2 in the tree: Explorer rename of b.lean (not Rename Symbol)` | none | none | none |
 | `Ctrl-Space` | `completion` | `Unit: lookup round trip` | none | `43_completion_popup` | none | none |
 | `Ctrl-W` | `closeTab` | `Unit: lookup round trip`; `Unit: close dirty asks`; `Unit: second ctrl-w closes` | none | `12_tabs`; `85_split_editor` | none | `docs/qa/round6/PASS-1.md` 7.3 (QA8: web tab) |
 | `Ctrl-PgDn` | `nextTab` | `Unit: lookup round trip` | none | `12_tabs`; `T1_editing_commands` | none | none |

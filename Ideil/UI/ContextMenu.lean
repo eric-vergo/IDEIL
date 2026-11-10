@@ -27,6 +27,8 @@ inductive MenuAction where
   | copyPath (p : System.FilePath)
   /-- Tab bar: close / close the others / save tab `i`. -/
   | closeTab (i : Nat) | closeOthers (i : Nat) | saveTab (i : Nat)
+  /-- Round 5 F-3 (QA8-319): VS Code's Close to the Right / Close Saved / Close All (unsaved tabs stay). -/
+  | closeRight (i : Nat) | closeSaved | closeAll
   /-- Panel: jump to row `i` of the list tab. -/
   | panelJump (i : Nat)
   /-- Panel: hide it. -/
@@ -173,7 +175,10 @@ def forTab (i : Nat) (active : Bool) (isGui : Bool := false) (writable : Bool :=
    | none => #[]) ++
   (if writable then #[{ title := "Revert", action := .tabThen i .revertFile }] else #[]) ++
   #[{ title := "Diff with HEAD", action := .tabThen i .gitDiffHead },
-    { title := "Compare With…", action := .tabThen i .compareWith }]
+    { title := "Compare With…", action := .tabThen i .compareWith },
+    -- F-3 (QA8-319): VS Code's other close rows (last, so the rows above keep their places)
+    { title := "Close to the Right", action := .closeRight i }, { title := "Close Saved", action := .closeSaved },
+    { title := "Close All", action := .closeAll }]
 
 /-- F-12 (QA8-108): a web tab's menu: the tab rows and Move Web Page to New Window, none of the
 file rows (Save, Revert, Diff with HEAD, Compare With…: a page has no file; Open in Browser is

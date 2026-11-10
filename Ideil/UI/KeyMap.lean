@@ -105,6 +105,8 @@ def table : Array Binding := #[
   { key := .fn 6, cmd := .focusNext, label := "F6" },
   { key := .fn 6, mods := sh, cmd := .focusPrev, label := "Shift-F6" },
   { key := .fn 9, cmd := .toggleInfoview, label := "F9" },
+  -- round 5 F-3 (QA8-319): VS Code's Toggle Panel (Cmd-J in the GUI; Ctrl-J is Enter in a terminal)
+  { key := .ctrl 'j', cmd := .togglePanel, label := "Ctrl-J", gui := true },
   { key := .enter, mods := cs, cmd := .toggleInfoview, label := "Ctrl-Shift-Enter", gui := true },
   { key := .fn 12, cmd := .gotoDefinition, label := "F12" },
   { key := .ctrl ']', cmd := .gotoDefinition, label := "Ctrl-]" },

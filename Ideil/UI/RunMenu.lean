@@ -161,6 +161,20 @@ def closeOthers (s : State) (i : Nat) : State × Array Cmd :=
   let s' := { s with docs := keep.map (·.1), active, mode := .normal, message, focus := .editor }
   (s', if i != s.active then #[.docSwitched] else #[])
 
+/-- Round 5 F-3 (QA8-319): close the tabs `drop` selects except the unsaved ones (kept, with a
+message as `closeOthers`); the active tab stays active when kept, else the nearest kept one. -/
+def closeWhere (s : State) (drop : Nat → EditorDoc → Bool) : State × Array Cmd :=
+  let keep := s.docs.zipIdx.filter fun (d, j) => !drop j d || (d.doc.dirty && !d.readOnly)
+  if keep.size == s.docs.size then (s, #[]) else
+  -- everything closed: as closing the last tab (`closeTabNow`)
+  if keep.isEmpty then { s with docs := #[s.cur], active := 0, mode := .normal }.closeTabNow 0 else
+  let active := (keep.findIdx? (·.2 == s.active)).getD ((keep.findIdx? (·.2 > s.active)).getD (keep.size - 1))
+  let kept := (keep.filter fun (d, j) => drop j d).size
+  let message := if kept == 0 then "" else
+    s!"{kept} tab{if kept == 1 then "" else "s"} with unsaved changes kept open"
+  let switched := keep[active]?.map (·.2) != some s.active
+  ({ s with docs := keep.map (·.1), active, mode := .normal, message }, if switched then #[.docSwitched] else #[])
+
 /-- Hide the bottom panel. -/
 def hidePanel (s : State) : State × Array Cmd :=
   ({ s with build := { s.build with visible := false } }.normalizeFocus, #[])
@@ -265,6 +279,9 @@ def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (
   | .copyPath p => s.copyPathText p
   | .closeTab i => s.closeTab i
   | .closeOthers i => s.closeOthers i
+  | .closeRight i => s.closeWhere fun j _ => j > i  -- F-3 (QA8-319)
+  | .closeSaved => s.closeWhere fun _ d => !d.doc.dirty
+  | .closeAll => s.closeWhere fun _ _ => true
   | .saveTab i =>
     let (s1, c1) := s.switchTab i
     let (s2, c2) := run .save s1

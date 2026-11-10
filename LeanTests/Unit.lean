@@ -1788,7 +1788,7 @@ def run (r : IO.Ref Result) : IO Unit := do
     (ContextMenu.forTree "/w/a.lean" false)[6]!.action == .copyPath "/w/a.lean" &&
     (ContextMenu.forTree "/w/a.lean" false)[1]!.action == .treeNew "/w" false)
   check r "U2 tab items" (titles (ContextMenu.forTab 2 false) == ["Close", "Close Others", "Save", "Open to the Side", "Move to Other Group",
-      "Revert", "Diff with HEAD", "Compare With…"] &&  -- round 4 C4, M2
+      "Revert", "Diff with HEAD", "Compare With…", "Close to the Right", "Close Saved", "Close All"] &&  -- round 4 C4, M2; F-3
     (ContextMenu.forTab 2 false)[1]!.action == .closeOthers 2 && (ContextMenu.forTab 0 true)[0]!.keys == "Ctrl-W")
   check r "U2 panel and infoview items" (titles (ContextMenu.forPanel (some 3)) == ["Jump", "Hide Panel"] &&
     titles (ContextMenu.forPanel none) == ["Hide Panel"] && (ContextMenu.forInfoview).size == 2)
@@ -1863,8 +1863,8 @@ def run (r : IO.Ref Result) : IO Unit := do
     ((menu? tac).map (fun m => (titles m.items).contains "Go to Definition") == some false)
   -- F-1 (QA6-113): no Save on a read-only tab
   check r "tab menu: no Save on a read-only tab (QA6-113)"
-    ((ContextMenu.forTab 0 true false false).map (·.title) == #["Close", "Close Others", "Open to the Side", "Move to Other Group", "Diff with HEAD", "Compare With…"] &&  -- round 4 C4, M2
-     (ContextMenu.forTab 0 true).size == 8)
+    ((ContextMenu.forTab 0 true false false).map (·.title) == #["Close", "Close Others", "Open to the Side", "Move to Other Group", "Diff with HEAD", "Compare With…", "Close to the Right", "Close Saved", "Close All"] &&  -- round 4 C4, M2; F-3
+     (ContextMenu.forTab 0 true).size == 11)
   -- tabs: Close Others leaves one tab
   let dA : EditorDoc := { buf := Buffer.ofLines #["a"], doc := { path := "/w/a.lean" } }
   let dB : EditorDoc := { buf := Buffer.ofLines #["b"], doc := { path := "/w/b.lean" } }
@@ -1872,7 +1872,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   let sT : State := { docs := #[dA, dB, dC], cols := 100, rows := 30 }
   let (t1, _) := rpress sT 18 0
   check r "U2 right press on a tab" ((menu? t1).map (titles ·.items) == some ["Close", "Close Others", "Save", "Open to the Side", "Move to Other Group",
-      "Copy Path", "Reveal in Sidebar", "Revert", "Diff with HEAD", "Compare With…"] &&  -- round 4 C4, M2
+      "Copy Path", "Reveal in Sidebar", "Revert", "Diff with HEAD", "Compare With…", "Close to the Right", "Close Saved", "Close All"] &&  -- round 4 C4, M2; F-3
     (menu? t1).map (·.«from») == some .tabBar)
   let (t2, _) := updateKey t1 .down
   let (t3, tc) := updateKey t2 .enter
