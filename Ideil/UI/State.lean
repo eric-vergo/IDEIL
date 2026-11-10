@@ -26,6 +26,7 @@ import Ideil.UI.Diff
 import Ideil.UI.ColorPicker
 import Ideil.UI.MarkdownState
 import Ideil.UI.Scratch  -- round 4 B6
+import Ideil.UI.UiText  -- round 5 V1
 
 /-!
 # Editor state
@@ -863,6 +864,13 @@ structure State where
   /-- The next web tab id (ids are never reused within a run). -/
   webNext : Nat := 1
   -- B8 end
+  -- V1 begin (pixel chrome; docs/decisions/WP5-V1-pixel-chrome.md) -----------------------------
+  /-- Round 5 V1: the window's pixel geometry (the GUI shell sets it every frame); `none`: cells
+  only (the terminal, the stub tests that do not ask for pixel chrome). -/
+  pxGeom : Option PxGeom := none
+  /-- Round 5 V1: the UI font's width table (`Backend.uiAdvances`, filled by the GUI shell). -/
+  uiMetrics : UiMetrics := {}
+  -- V1 end
 deriving Inhabited
 
 namespace State
@@ -1073,6 +1081,7 @@ def layout (s : State) : Layout :=
     s.buf.lineCount  -- F1b (QA5-14): the gutter follows the line count
     (s.other?.map fun _ => (s.prefs.splitWidth, s.activeGroup == 1))  -- round 4 C4
     ((s.otherCur?.map (·.buf.lineCount)).getD 0)
+    |>.withPx s.pxGeom  -- round 5 V1
 
 /-- F-3 (QA7-307): the message of a panel that cannot show: `Layout.panelHeight` needs 12 rows
 under the command bar, so with the bar shown the window needs 13. -/

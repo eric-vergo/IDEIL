@@ -168,7 +168,7 @@ structure Shell where
   recoverWritten : Array System.FilePath := #[]
   /-- WP2-P8, GUI: font size in points (`Platform.setFontSize`), window title shown, pointer
   shape code shown. -/
-  fontPx : Nat := 16
+  fontPx : Nat := 12  -- round 5 V1: Menlo 12 (`IdeilGui.Backend.editorFontPt`)
   shownTitle : String := ""
   /-- F (QA6-112), GUI: the window appearance last set (`some true`: light). -/
   shownLight : Option Bool := none

@@ -20,7 +20,7 @@ def usage : String :=
   s!"IDEIL {Ideil.version} (GUI)\nusage: ideil-gui [--engine embedded|supervised|external|off] [folder] [file.lean...]\n\
      env: IDEIL_ENGINE, IDEIL_KERNEL, IDEIL_CHECKER, IDEIL_DEBOUNCE_MS, \
      IDEIL_EVAL_GUARD (warn|external|off, default warn), IDEIL_EMBEDDED_MAX_LINES (as for ideil), \
-     IDEIL_GUI_FONT (.ttf path), IDEIL_GUI_SIZE (COLSxROWS, default 140x40),\n\
+     IDEIL_GUI_FONT (.ttf/.ttc path, default Menlo), IDEIL_PX_CHROME=off (cell status bar), IDEIL_CODICONS (icon font or off), IDEIL_GUI_SIZE (COLSxROWS, default 140x40),\n\
      IDEIL_GUI_SCRIPT (step file, docs/QA-GUI.md), IDEIL_GUI_DEMO=1 (built-in script), IDEIL_GUI_SHOT (window PNG; \
      IDEIL_GUI_SHOT_CANVAS=1: cells only), IDEIL_GUI_SHOT_MS (default 6000), \
      IDEIL_GUI_QUIT_MS (close after, default never),\n\
@@ -82,7 +82,7 @@ def main (args : List String) : IO UInt32 := do
   let envNat (k : String) (d : Nat) : IO Nat := return ((← IO.getEnv k).bind String.toNat?).getD d
   -- QA-0 (`IdeilGui.Script`): IDEIL_GUI_SCRIPT / IDEIL_GUI_DEMO steps, window PNGs, close + confirm
   let shotMs ← envNat "IDEIL_GUI_SHOT_MS" 6000
-  let b ← Script.wrap (Raylib.backend font) (← Script.fromEnv) (← Raylib.driver)
+  let b ← Script.wrap (Raylib.backend font ((← IO.getEnv "IDEIL_PX_CHROME") != some "off")) (← Script.fromEnv) (← Raylib.driver)  -- V1: IDEIL_PX_CHROME
     ((← IO.getEnv "IDEIL_GUI_SHOT").map (·, shotMs)) (← envNat "IDEIL_GUI_QUIT_MS" 0)
   let code ← IdeilGui.run b (paths.toArray.map System.FilePath.mk) hooks startMsg cols rows 10 20 root?
   IO.Process.exit code.toUInt8

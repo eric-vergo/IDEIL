@@ -1,0 +1,101 @@
+import Ideil.Term.Width
+
+/-!
+# UI font metrics (round 5 V1)
+
+The pixel chrome lays out text in the proportional UI font (`docs/decisions/WP5-V1-pixel-chrome.md`).
+Layout and hit-testing are pure (the reducer runs them), so the widths come from a table the GUI
+shell asks the backend for once (`Backend.uiAdvances`, per size and weight): the line box height and
+the advance of every character of `UiMetrics.chars`, in hundredths of a point. The real backend
+draws text with exactly these advances (no kerning), so a width computed here is the drawn width.
+A character outside the table, or a face not in the table (the terminal, the stub, the tests), gets
+the fixed rule `defaultAdvance` (0.55 em, a wide character 1 em) and a line box of 1.2 em.
+-/
+
+namespace Ideil.UI
+
+/-- One size and weight of the UI font. -/
+structure UiFace where
+  size : Nat
+  weight : Nat := 400
+  /-- Line box height (ascender to descender), points × 100. -/
+  lineBox : Nat
+  /-- Advances of `UiMetrics.chars`, points × 100. -/
+  adv : Array Nat
+deriving Repr, BEq, Inhabited
+
+structure UiMetrics where
+  faces : Array UiFace := #[]
+  /-- The Codicons font is available (else the chrome draws its text stand-ins). -/
+  icons : Bool := false
+deriving Repr, BEq, Inhabited
+
+namespace UiMetrics
+
+/-- The sizes and weights the shell measures: VS Code's 11 (section headers, bold), 12 (status bar),
+13 (tabs, lists). -/
+def faceKeys : Array (Nat × Nat) := #[(11, 400), (11, 700), (12, 400), (12, 700), (13, 400), (13, 700)]
+
+/-- Symbols the chrome shows besides ASCII and Latin-1. -/
+def extraChars : String := "…•·⑂⊗⚠▤✓✗◦×‹›↑↓←→▸▾▴◂⟳⤢‖⌖⊢∀∃λ→↦≤≥≠∧∨¬ℕℤℝ⟨⟩▶◀▯▭─│"
+
+/-- The characters measured, in table order: ASCII 32..126, Latin-1 160..255, `extraChars`. -/
+def chars : Array Char :=
+  ((List.range 95).map (fun i => Char.ofNat (32 + i)) ++ (List.range 96).map (fun i => Char.ofNat (160 + i)) ++
+    extraChars.toList).toArray
+
+/-- Index of `c` in `chars`. -/
+def indexOf (c : Char) : Option Nat :=
+  let n := c.toNat
+  if 32 ≤ n && n ≤ 126 then some (n - 32)
+  else if 160 ≤ n && n ≤ 255 then some (95 + n - 160)
+  else (extraChars.toList.idxOf? c).map (191 + ·)
+
+/-- The width rule without a table: 0.55 em, a wide character 1 em (points × 100). -/
+def defaultAdvance (size : Nat) (c : Char) : Nat :=
+  if Ideil.Term.charWidth c == 2 then size * 100 else size * 55
+
+def face? (m : UiMetrics) (size weight : Nat) : Option UiFace :=
+  m.faces.find? fun f => f.size == size && (f.weight ≥ 600) == (weight ≥ 600)
+
+/-- Advance of `c`, points × 100. -/
+def advance (m : UiMetrics) (size weight : Nat) (c : Char) : Nat :=
+  match m.face? size weight, indexOf c with
+  | some f, some i => f.adv.getD i (defaultAdvance size c)
+  | _, _ => defaultAdvance size c
+
+/-- Width of `s`, points × 100. -/
+def width (m : UiMetrics) (size weight : Nat) (s : String) : Nat :=
+  let f := m.face? size weight
+  s.foldl (init := 0) fun acc c => acc + match f, indexOf c with
+    | some f, some i => f.adv.getD i (defaultAdvance size c)
+    | _, _ => defaultAdvance size c
+
+/-- Width of `s` in whole points (rounded up). -/
+def widthPt (m : UiMetrics) (size weight : Nat) (s : String) : Nat := (m.width size weight s + 99) / 100
+
+/-- Line box height in whole points (rounded). -/
+def lineBox (m : UiMetrics) (size weight : Nat := 400) : Nat :=
+  ((m.face? size weight).map (·.lineBox)).getD (size * 120) / 100 +
+    (if ((m.face? size weight).map (·.lineBox)).getD (size * 120) % 100 ≥ 50 then 1 else 0)
+
+/-- `s` cut to at most `w` points; a cut text ends in `…`. -/
+def ellipsize (m : UiMetrics) (size weight : Nat) (s : String) (w : Nat) : String := Id.run do
+  if m.width size weight s ≤ w * 100 then return s
+  let budget := w * 100 - min (w * 100) (m.advance size weight '…')
+  let mut out : List Char := []
+  let mut used := 0
+  for c in s.toList do
+    let a := m.advance size weight c
+    if used + a > budget then break
+    out := c :: out
+    used := used + a
+  return if out.isEmpty && budget == 0 then "" else String.ofList out.reverse ++ "…"
+
+/-- A table from `Backend.uiAdvances`' answer for one face (line box first, then `chars`). -/
+def faceOf (size weight : Nat) (ans : Array Nat) : UiFace :=
+  { size, weight, lineBox := ans.getD 0 (size * 120), adv := ans.extract 1 ans.size }
+
+end UiMetrics
+
+end Ideil.UI

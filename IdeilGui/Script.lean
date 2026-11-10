@@ -266,6 +266,8 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {}) (shotEnv : Option
       match ← ptr.get with
       | some p => return some p
       | none => b.pointer
+    -- round 5 V1: a scripted `move` is a cell: no point (the cell rules apply)
+    pointerPt := do if (← ptr.get).isSome then return none else b.pointerPt
     shutdown := do
       if let some (path, _) := d.geometry then
         try IO.FS.removeFile path catch _ => pure ()

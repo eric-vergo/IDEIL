@@ -59,6 +59,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_end(lean_obj_arg w) {
       (Rectangle){0, 0, g_w * k, g_h * k}, (Vector2){0, 0}, 0, WHITE);
     ideil_gui_replay_decos(k);  /* WP3-U1: pane edges, tab boxes over the cells */
     ideil_gui_replay_images(k);  /* round 4 C3: image tabs (c/ideil_gui_image.c) */
+    ideil_gui_replay_px(k);  /* round 5 V1: pixel chrome (c/ideil_gui_px.c) */
     if (g_cx >= 0) DrawRectangleV((Vector2){g_cx * g_cw * k, g_cy * g_ch * k},
       (Vector2){k < 1 ? 1 : 2, g_ch * k}, (Color){255, 200, 0, 255});
     if (g_shot[0]) {  /* QA-0: the whole window as drawn, before the swap */
@@ -88,7 +89,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_should_close(lean_obj_arg w) {
 }
 LEAN_EXPORT lean_obj_res ideil_gui_close(lean_obj_arg w) {
   MAIN(if (g_w) UnloadRenderTexture(g_canvas); ideil_gui_unload_fonts();
-    ideil_gui_images_unload(); CloseWindow(););  /* C3: the image textures */
+    ideil_gui_images_unload(); ideil_gui_ui_unload(); ideil_gui_icons_unload(); CloseWindow(););  /* C3, V1 */
   return lean_io_result_mk_ok(lean_box(0));
 }
 #endif
