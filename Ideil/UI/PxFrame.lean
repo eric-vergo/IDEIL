@@ -86,6 +86,7 @@ def toCell (s : State) (x y : Nat) (strict : Bool := false) : Option (Nat × Nat
   if p.status.contains x y && !l.status.isEmpty then
     return (min (l.status.w - min l.status.w 1) (x * 100 / max p.geom.cellW 1), l.status.y)
   if let some c := PxTabs.cellAt? s x y then return c  -- round 5 V3: a tab's close button
+  if let some c := PxSide.cellAt? s x y then return c  -- the side bar's 22 point rows
   -- strict: a gap between the cards (and the activity bar) is no cell; inside a card the tiles,
   -- else the bands (the chrome rows drawn in pixels stand for their cells)
   let inCard := [p.title, p.sidebar, p.editor, p.panel].any (·.contains x y)
@@ -175,5 +176,21 @@ def webRect (s : State) (d : WebDraw) : Option (Nat × Nat × Nat × Nat) :=
   (layout s).px.map fun p =>
     let q := rectPt p (tiles s) ⟨d.x, d.y, d.w, d.h⟩
     (q.x, q.y, q.w, q.h)
+
+/-- Round 5 V3: what a left press at a point does when it is a pixel action rather than a cell:
+a command, a right press on a cell (the tab strip's `…`: the active tab's menu), a press at another
+point (Source Control: the status bar's branch), a press on a cell (the gear: the `≡` button). -/
+inductive Action | cmd (c : Command) | rightCell (col row : Nat) | pressPt (x y : Nat) | pressCell (col row : Nat)
+deriving Repr, BEq, Inhabited
+
+def actionAt? (s : State) (x y : Nat) (gitPt : Option (Nat × Nat)) : Option Action :=
+  match PxTabs.actionAt? s x y with
+  | some (.inl c) => some (.cmd c)
+  | some (.inr (c, r)) => some (.rightCell c r)
+  | none =>
+    (PxSide.actionAt? s x y gitPt).map fun
+      | .cmd c => .cmd c
+      | .pressPt a b => .pressPt a b
+      | .pressCell c r => .pressCell c r
 
 end Ideil.UI.PxFrame

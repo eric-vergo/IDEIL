@@ -1096,7 +1096,8 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
   let mut out : Array Deco := #[]
   -- WP3-U9: the border being dragged is a thick accent line
   let line (d : Drag) : Color × Bool := if s.drag == some d then (th.accent.fg, true) else (th.borderLine, false)
-  if !l.sidebar.isEmpty then
+  -- round 5 V3: with pixel chrome the side bar is a card (`PxSide`, the sashes `PxFrame`)
+  if !l.sidebar.isEmpty && s.pxGeom.isNone then
     let (c, t) := line .sidebarBorder
     out := out.push (.vline (l.sidebar.x + l.sidebar.w - 1) l.sidebar.y l.sidebar.h .right c t)
   if !l.infoview.isEmpty then

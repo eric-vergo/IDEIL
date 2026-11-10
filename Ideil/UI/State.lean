@@ -1112,6 +1112,7 @@ def layout (s : State) : Layout :=
     s.buf.lineCount  -- F1b (QA5-14): the gutter follows the line count
     (s.other?.map fun _ => (s.prefs.splitWidth, s.activeGroup == 1))  -- round 4 C4
     ((s.otherCur?.map (·.buf.lineCount)).getD 0)
+    |>.pxSidebar s.pxGeom  -- round 5 V3: 22 point tree rows
     |>.withPx s.pxGeom  -- round 5 V1
 
 /-- F-3 (QA7-307): the message of a panel that cannot show: `Layout.panelHeight` needs 12 rows

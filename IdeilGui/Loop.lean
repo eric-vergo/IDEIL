@@ -161,9 +161,12 @@ def remapMouse (st : State) (m : Ideil.Term.Mouse) : Ideil.Term.Mouse :=
 def pixelAction (st : State) (m : Ideil.Term.Mouse) : Option Event := do
   if m.kind != .press || m.button != .left then none
   let (x, y) ← m.pt
-  match ← PxTabs.actionAt? st x y with
-  | .inl c => return .app (.command c)
-  | .inr (c, r) => return .mouse { m with button := .right, col := c, row := r }
+  let gitPt := (PxTargets.find? st "status:gitRefresh").map (·.centre)
+  match ← PxFrame.actionAt? st x y gitPt with
+  | .cmd c => return .app (.command c)
+  | .rightCell c r => return .mouse { m with button := .right, col := c, row := r }
+  | .pressCell c r => return .mouse { m with col := c, row := r }
+  | .pressPt a b => return .mouse (remapMouse st { m with pt := some (a, b) })
 
 /-- Round 5 V3: scripted mouse events at a named target (`Mouse.target`, `PxTargets`) get the
 target's centre as their point and the cell it stands for; the names not found are returned (their

@@ -141,4 +141,62 @@ def tabs (check : Check) : IO Unit := do
   let some sh ← IdeilGui.step b {} sh | check "V3 tabs shell 3" false ""; return
   check "V3 tabs shell: @tabs.split splits the editor" ((layout sh.st).splitBorder.isEmpty == false || sh.st.other?.isSome) ""
 
+/-- The activity bar and the side bar (element 4). -/
+def side (check : Check) : IO Unit := do
+  let s := guiDocs 1440 900 #["/w/a.lean"]
+  let s := { s with tree := (s.tree.setChildren "/w" #[("src", true), ("a.lean", false), ("README.md", false)]).1 }
+  let l := layout s
+  let p := l.px.get!
+  let its := PxSide.items p
+  check "V3 activity: 5 items 44 apart from the card's top, the gear at the bottom"
+    (its.size == 5 && its[0]!.2 == ⟨4, 32, 44, 44⟩ && its[1]!.2.y == 76 && its[4]!.2.y + 44 == p.activity.y + p.activity.h) ""
+  let aops := PxSide.activityOps s p
+  check "V3 activity: Explorer active (side bar shown): its rounded background, 24 point icons"
+    (aops.any (· == .rect 8 38 32 32 (s.theme.get .activityBarActiveBg).bg 4) && aops.any (· matches .icon _ _ _ 24 _ _)) s!"{repr (aops.extract 0 3)}"
+  let sg := { s with git := { s.git with marks := #[("/w/a.lean", .modified), ("/w/README.md", .untracked)] } }
+  check "V3 activity: the Source Control badge counts the changed files"
+    ((PxSide.activityOps sg p).any (· matches .text _ _ "2" 9 _ 600 _)) ""
+  check "V3 activity: Explorer toggles the side bar, Search is Find in Files, the gear the ≡ menu"
+    (PxSide.actionAt? s 20 50 none == some (.cmd .toggleSidebar) && PxSide.actionAt? s 20 95 none == some (.cmd .findInFiles) &&
+     PxSide.actionAt? s 20 (its[4]!.2.y + 5) none == some (.pressCell Layout.barMenuCol l.commandBar.y)) ""
+  -- the side bar: 22 point rows under the 35 title, each the cell of its row
+  check "V3 side bar: the reducer's rows cut to the 22 point rows of the card"
+    (l.sidebar.h == Layout.sidebarRowsPx l p.geom || l.sidebar.h < Layout.sidebarRowsPx l p.geom) s!"{l.sidebar.h}"
+  let r1 := PxSide.rowRect p 1
+  check "V3 side bar: row 1 at 32 + 1 + 35 + 22, its point → the cell of row sidebar.y + 1; the title → no cell"
+    (r1.y == 90 && PxFrame.toCell s (r1.x + 30) (r1.y + 5) true == some (l.sidebar.x + (r1.x + 30 - r1.x) * 100 / 722, l.sidebar.y + 1) &&
+     PxFrame.toCell s (r1.x + 30) 50 true == some (s.cols, s.rows)) s!"{PxFrame.toCell s (r1.x + 30) (r1.y + 5) true}"
+  let rows := PxSide.rows s l
+  check "V3 side bar: the root as an 11 point bold header, folders with twisties and folder icons, files with their icons"
+    (rows[0]!.header && rows[0]!.label == "W" && rows[1]!.twistie == some false && rows[1]!.icon.map (·.1) == some PxIcons.cpFolder &&
+     rows[2]!.icon.map (·.1) == some PxIcons.cpFileCode && rows[3]!.icon.map (·.1) == some PxIcons.cpMarkdown) s!"{rows.map (·.label)}"
+  let rg := PxSide.rows sg l
+  check "V3 side bar: git letters coloured (M, U for untracked)" (rg[2]!.right == "M" && rg[3]!.right == "U") s!"{rg.map (·.right)}"
+  let sops := PxSide.sidebarOps s p
+  check "V3 side bar: EXPLORER title at 11 points, rows' labels at 13, the active file's row in the inactive selection"
+    (sops.any (· matches .text _ _ "EXPLORER" 11 _ _ _) && sops.any (· matches .text _ _ "a.lean" 13 _ _ _) &&
+     sops.any (· == .rect r1.x (r1.y + 22) r1.w 22 (s.theme.get .listInactiveSel).bg)) ""
+  let sf := { s with focus := .sidebar, tree := { s.tree with sel := 2 } }
+  let fops := PxSide.sidebarOps sf p
+  check "V3 side bar: focused: the selected row in the active selection with the focus outline"
+    (fops.any (· == .rect r1.x (r1.y + 22) r1.w 22 (s.theme.get .listActiveSel).bg) &&
+     fops.any (fun | .stroke x y _ 22 _ 1 0 _ => x == r1.x && y == r1.y + 22 | _ => false)) ""
+  let sh := { s with hoverPt := some (r1.x + 10, r1.y + 22 + 30) }
+  check "V3 side bar: hover background on the row under the pointer, the title actions while over the side bar"
+    ((PxSide.sidebarOps sh p).any (· == .rect r1.x (r1.y + 44) r1.w 22 (s.theme.get .listHover).bg) &&
+     (PxSide.sidebarOps sh p).any (fun | .icon c _ _ 16 _ _ => c == PxSide.cpNewFile | _ => false)) ""
+  check "V3 side bar targets: tree:<label>, activity:explorer, side.action:newFile"
+    ((PxTargets.find? s "tree:a.lean") == some (PxSide.rowRect p 2) && (PxTargets.find? s "activity:explorer").isSome &&
+     (PxTargets.find? s "side.action:newFile").isSome) ""
+  -- the shell: @activity:explorer hides the side bar
+  let (_, b) ← pxShell 1440 900
+  let (r, _) ← pxShell 1440 900
+  let b := { Stub.backend r with pixelChrome := true, iconsAvailable := pure true }
+  let _ := b
+  let st0 := { s with pxGeom := none }
+  let some sh ← IdeilGui.step b {} { st := st0 } | check "V3 side shell" false ""; return
+  r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := "activity:explorer" }]
+  let some sh ← IdeilGui.step b {} sh | check "V3 side shell 2" false ""; return
+  check "V3 side shell: a press on @activity:explorer hides the side bar" (!sh.st.prefs.sidebar) ""
+
 end V3Chrome

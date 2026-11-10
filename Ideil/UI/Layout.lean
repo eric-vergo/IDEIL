@@ -565,7 +565,7 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   let mid (band : Nat) := (band - min band cellH) / 2
   let mut tiles : Array PxTile := #[]
   -- the side bar (cells, 22 point rows come with its pixel drawing)
-  if sideW > 0 then tiles := tiles.push { src := l.sidebar, x := actRight, y := top + 1, name := "sidebar" }
+  -- the side bar: pixels (`PxSide`)
   -- each editor group: gutter and text together
   let grp (gut txt : Rect) (n : String) : Option PxTile :=
     if gut.isEmpty && txt.isEmpty then none else
@@ -618,6 +618,18 @@ def hitPt (l : Layout) (x y : Nat) (wide : Bool := true) : Option Region :=
     else match p.cellAt? p.tiles x y with
       | some (c, r) => l.hit c r wide
       | none => none
+
+/-- Round 5 V3: the side bar's rows in the composed layout: under its 35 point title, as many 22
+point rows (VS Code's list rows) as its card holds; the reducer's sidebar rectangle is cut to them. -/
+def sidebarRowsPx (l : Layout) (g : PxGeom) : Nat :=
+  let top := if l.commandBar.isEmpty then VsM.gap else VsM.titleH
+  let bottom := g.winH - min g.winH (VsM.statusAreaH + VsM.gap)
+  (bottom - min bottom (top + 2 + VsM.paneTitleH)) / VsM.rowH
+
+def pxSidebar (l : Layout) (g? : Option PxGeom) : Layout :=
+  match g? with
+  | some g => if l.sidebar.isEmpty then l else { l with sidebar := { l.sidebar with h := min l.sidebar.h (sidebarRowsPx l g) } }
+  | none => l
 
 /-- Round 5 V1: `l` with its pixel regions for the window geometry `g?` (V3: composed). -/
 def withPx (l : Layout) (g? : Option PxGeom) : Layout :=
