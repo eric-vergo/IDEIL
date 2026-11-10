@@ -113,27 +113,45 @@ def printenvSrcPath (ws : Workspace) (lake : System.FilePath) (timeoutMs : Nat) 
   let ps := (out.trimAscii.toString.splitOn System.SearchPath.separator.toString).filter (!·.isEmpty)
   return ps.toArray.map (·: String → System.FilePath)
 
-/-- F-3 (QA6-302): the package directories of `lake-manifest.json` (`packagesDir`/name for a
-remote package, plus its `subDir`; `dir` for a path package), relative to the workspace `root`. -/
-def manifestPackageDirs (root : System.FilePath) (manifest : String) : Array System.FilePath :=
+/-- F-3 round 5 (QA8-301): the directory name Lake gives a manifest package: the manifest stores
+the package's `Name` escaped (`«verso-slides»`), Lake clones it to `packagesDir / name.toString
+(escape := false)` (`verso-slides`). A name that does not parse as a `Name` is kept as written. -/
+def lakePackageDirName (name : String) : String :=
+  match name.toName with
+  | .anonymous => name
+  | n => n.toString (escape := false)
+
+/-- One manifest entry's directory candidates, Lake's first (`dir` when the entry has one; else
+`packagesDir / <unescaped name> / subDir?`), then the name as written; `none` for an entry the
+check does not understand (no name and no `dir`). -/
+def manifestEntryDirs (root pkgDir : System.FilePath) (p : Json) : Option (Array System.FilePath) :=
+  let abs (p : System.FilePath) : System.FilePath := if p.isAbsolute then p else root / p
+  let sub (b : System.FilePath) : System.FilePath := match (p.getObjValAs? String "subDir").toOption with
+    | some sd => b / sd
+    | none => b
+  match (p.getObjValAs? String "dir").toOption, (p.getObjValAs? String "name").toOption with
+  | some d, _ => some #[abs d]
+  | none, some n =>
+    let lk := lakePackageDirName n
+    some (if lk == n then #[sub (abs (pkgDir / n))] else #[sub (abs (pkgDir / lk)), sub (abs (pkgDir / n))])
+  | none, none => none
+
+/-- The manifest's `packagesDir` (default `.lake/packages`) and its entries' candidate lists. -/
+def manifestEntries (root : System.FilePath) (manifest : String) : Array (Array System.FilePath) :=
   match Json.parse manifest with
   | .error _ => #[]
   | .ok j =>
     let pkgDir : System.FilePath := match j.getObjValAs? String "packagesDir" with
       | .ok d => d | .error _ => ".lake/packages"
-    let abs (p : System.FilePath) : System.FilePath := if p.isAbsolute then p else root / p
     match j.getObjVal? "packages" with
-    | .ok (.arr ps) => ps.filterMap fun p =>
-      let name := (p.getObjValAs? String "name").toOption
-      match (p.getObjValAs? String "type").toOption, name with
-      | some "path", _ => (p.getObjValAs? String "dir").toOption.map fun d => abs d
-      | _, some n =>
-        let base := abs (pkgDir / n)
-        some (match (p.getObjValAs? String "subDir").toOption with
-          | some sd => base / sd
-          | none => base)
-      | _, none => none
+    | .ok (.arr ps) => ps.filterMap (manifestEntryDirs root pkgDir)
     | _ => #[]
+
+/-- F-3 (QA6-302): the package directories of `lake-manifest.json` (`packagesDir`/name for a
+remote package, plus its `subDir`; `dir` for a path package), relative to the workspace `root`.
+QA8-301: the directory Lake uses (the unescaped name). -/
+def manifestPackageDirs (root : System.FilePath) (manifest : String) : Array System.FilePath :=
+  (manifestEntries root manifest).filterMap (·[0]?)
 
 /-! ## F-12 (QA8-112): the engine's workspace, and no implicit fetch -/
 
@@ -216,10 +234,11 @@ def missingDeps (ws : Workspace) : IO (Array String) := do
       l.startsWith "require " || l.startsWith "[[require]]"
     return if reqs then #["lake-manifest.json"] else #[]
   | some m =>
-    let dirs := manifestPackageDirs ws.root m
-    dirs.filterMapM fun d => do
-      if ← Ideil.Rt.IO.isDir d then return none
-      return some ((d.fileName.getD d.toString))
+    -- QA8-301: missing only when no candidate directory exists (Lake's unescaped name, or the
+    -- name as written); an entry the check does not understand never blocks the engine
+    (manifestEntries ws.root m).filterMapM fun ds => do
+      if ← ds.anyM Ideil.Rt.IO.isDir then return none
+      return ds[0]?.map fun d => d.fileName.getD d.toString
 
 /-- The message for `missingDeps` (the "not built" message path): nothing is fetched implicitly. -/
 def missingDepsMessage (ws : Workspace) (miss : Array String) : String :=

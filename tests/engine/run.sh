@@ -425,6 +425,24 @@ for e in embedded supervised external; do
   fi
 done
 rm -rf "$np"
+# F-3 round 5 (QA8-301): a real project whose manifest names a package with guillemets (`«verso-slides»`, Lake's
+# directory `verso-slides`): the supervised engine opens a Rokicki file with ZERO diagnostics (no `unknown module
+# prefix`), and a scratch file in the project gets Mathlib's `norm_num` answer. On an APFS clone of /tmp/rok5 (never
+# the original); skipped when /tmp/rok5 is absent.
+if [ -f /tmp/rok5/lake-manifest.json ] && [ -d /tmp/rok5/.lake/packages/verso-slides ]; then
+  rk="$(cd "$(mktemp -d /tmp/ideil-f3-rok.XXXXXX)" && pwd -P)"
+  cp -c -R /tmp/rok5 "$rk/rok" 2>/dev/null || cp -R /tmp/rok5 "$rk/rok"
+  "$bin" --engine supervised --timeout 300000 --diags "$rk/rok/RokickiConstant/Defs.lean" >"$out/rok-defs.diags" 2>"$out/rok-defs.diags.err"
+  if [ ! -s "$out/rok-defs.diags" ] && ! grep -q "not downloaded" "$out/rok-defs.diags.err"; then pass=$((pass+1)); else
+    fail=$((fail+1)); echo "FAIL rok Defs.lean [supervised]: want zero diagnostics"; sed 's/^/    /' "$out/rok-defs.diags" "$out/rok-defs.diags.err" | head -20; fi
+  printf 'import Mathlib.Tactic.NormNum\nimport RokickiConstant.Defs\n\nexample : (2 : Nat) + 2 = 5 := by norm_num\n' >"$rk/rok/RokickiConstant/F3Scratch.lean"
+  "$bin" --engine supervised --timeout 300000 --diags "$rk/rok/RokickiConstant/F3Scratch.lean" >"$out/rok-scratch.diags" 2>"$out/rok-scratch.diags.err"
+  if grep -q "^4:" "$out/rok-scratch.diags" && ! grep -qi "unknown module\|import" "$out/rok-scratch.diags"; then pass=$((pass+1)); else
+    fail=$((fail+1)); echo "FAIL rok scratch [supervised]: want norm_num's error on line 4 and no import error"; sed 's/^/    /' "$out/rok-scratch.diags" "$out/rok-scratch.diags.err" | head -20; fi
+  rm -rf "$rk"
+else
+  echo "SKIP rok (QA8-301 real project: /tmp/rok5 absent)"
+fi
 # WP5-O1: a project on another toolchain (tests/fixtures/oldtc, pinned to 4.34.1: the editor uses
 # the external engine there) copied to a path with a space and an apostrophe: symbols, diagnostics
 # and an import of the package through that toolchain's `lean --server` / `lake setup-file`
