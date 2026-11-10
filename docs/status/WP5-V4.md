@@ -44,6 +44,34 @@ such state on the reference capture): `11_window_v4`, `12_welcome_v4`, `13_probl
 | idle CPU (gui-regress) | 30 ms / 10 s | see Acceptance |
 | glyph rasterisation (CoreText, first frame) | — (stb atlases at load) | ≈ 150 glyphs once; nothing on a keystroke frame |
 
-## Acceptance
+## Acceptance (on the state merged with main `c366083` (F-12), 2026-11-10)
 
-(filled in)
+| Check | Result |
+|---|---|
+| `lake build --wfail` (+ test exes, `ideil-gui`) | Build completed successfully |
+| `bash scripts/qa.sh` | QA PASS (full, 486 s): unit 1074, gui stub 2093, engine-unit 303 passed 0 failed; purity, abbrev-sync, theme-sync ok; feature-coverage PASS; pty Ran 217, OK (skipped=4). (First run: all stages ok but `unit` 1 timing check, `50k first frame < 150 ms` at 169 ms under other agents' load; `ideil-test` alone right after: 122 ms) |
+| `bash tests/engine/run.sh` | engine tests: 298 passed, 0 failed |
+| `bash scripts/home-leak-check.sh` ×3 | nothing written under HOME ×3 |
+| `bash scripts/gui-regress.sh` | PASS: v2_dark2026 editor-bg 1000‰, sidebar-bg 962‰, status-band 895‰, keyword-ink 96‰, darkplus-keyword 0‰, palette-bg 920‰, palette-sel 822‰, panel-pill 60‰; idle-cpu 20 ms in 10 s (0 %) |
+| `bash scripts/mac-menu-check.sh` | PASS |
+| `bash scripts/mac-smoke.sh` | MAC SMOKE PASS (gui-smoke PASS in 1584 s, bundle-app --test OK, bundle ships ideil-engine, mathlib-check PASS) |
+| `bash scripts/purity-check.sh` | PASS (new: `c/ideil_gui_shape.c` 61, `_uitext.c` 94, `_monotext.c` 41, `_ct.m` 91, `_titlebar.m` 94; `_ui.c` 99, `_webview3.m` 86, `_webview4.m` 61) |
+| feature coverage | PASS (613 rows) |
+| theme-sync | OK (the generated `ThemeVsCode.lean` matches VS Code) |
+
+## Reference states for T1 part 2 (golden images)
+
+`bash scripts/v3-shots.sh` (unchanged script and states) on this branch. Stable from run to run (two runs on the final binary compared pixel by pixel, the table below):
+`v3_1_project`, `v3_2_split_tabs`, `v3_3_problems`,
+`v3_4_palette`, `v3_5_tab_menu`, `v3_6_find`, **except** two regions that carry the run's temporary folder
+name (`/tmp/ideil-v3-review.XXXXXX`): the status bar's file path (left group, after the problem counts) and,
+in `v3_0_empty`, the side bar's root header and the command center (`Welcome — ideil-v3-review.XXXXXX`):
+mask them (or compare the tab strip, title row, side bar tree, panel, overlays only). The window counts as
+focused in scripted runs (`ideil_gui_window_focused`), so the shell colour does not depend on what else is
+on screen; the text cursor is drawn without blinking. The framebuffer shots do not contain the traffic
+lights (native buttons): only window captures do.
+
+| Shot (two runs, final binary) | pixels differing (> 8 per channel) | where (points) |
+|---|---|---|
+| `v3_1_project` | 3993 | 258–452 × 880–891: the status bar's file path (the temporary folder) |
+| `v3_2_split_tabs`, `v3_3_problems`, `v3_4_palette`, `v3_5_tab_menu`, `v3_6_find` | 0 | — |

@@ -9,6 +9,10 @@ files (`Contents/Resources/app/out/vs/workbench/workbench.desktop.main.{css,js}`
 `docs/qa/round6/v4/` (IDEIL left / top, VS Code right / bottom). Measurements in points unless
 marked px (device pixels).
 
+Counts (end of round 4): 47 rows — S1 7 (7 fixed), S2 21 (20 fixed, 1 partly fixed with a reason: VIS-033),
+S3 19 (13 fixed, 4 accepted with a reason, 2 open: VIS-023, VIS-046).
+No open S1 or S2 row.
+
 Severity: **S1** glaring, **S2** noticeable side by side, **S3** subtle. Status: `fixed (round)`,
 `open`, `accepted` (with the reason).
 
@@ -23,7 +27,7 @@ Severity: **S1** glaring, **S2** noticeable side by side, **S3** subtle. Status:
 | VIS-007 | Text | UI text lighter and differently spaced (stb, SFNS default instance, no smoothing) | thinner stems; Helvetica Neue for bold | CoreText, SF Pro Text at 13, font smoothing; SF Semibold / Bold | S1 | fixed (1): CoreText atlas, `WP5-V4-text.md` |
 | VIS-008 | Text | Editor text (Menlo) lighter; bold drawn twice 1 px apart | thin; fake bold | CoreText Menlo with smoothing; Menlo Bold | S2 | fixed (1) |
 | VIS-009 | Icons | Codicons rasterised by stb | thinner strokes | CoreText-rasterised font glyphs | S3 | fixed (1) |
-| VIS-010 | Title bar | Two title rows: the native 28 pt bar above IDEIL's 32 pt row | 60 pt of title | one 32 pt row with the traffic lights inset | S1 | in progress (1) |
+| VIS-010 | Title bar | Two title rows: the native 28 pt bar above IDEIL's 32 pt row | 60 pt of title | one 32 pt row with the traffic lights inset | S1 | fixed (1): full-size content view, transparent title bar, the lights centred in the row, drags / double presses off the controls (`WP5-V4-titlebar.md`); `IDEIL_TITLEBAR=native` keeps V3's |
 | VIS-011 | Quick pick | Modifier order in key caps | ⌘ ⇧ M | ⇧ ⌘ M (macOS's ⌃ ⌥ ⇧ ⌘) | S2 | fixed (1) |
 | VIS-012 | Quick pick | Group label (`recently used`, `other commands`) on every row | every row | first row of the group only, a 1 pt `pickerGroup.border` line above each group but the first | S2 | fixed (1) |
 | VIS-013 | Quick pick | The row's × (remove from recent) on every recent row | always | only on the focused / hovered row | S2 | fixed (1) |
@@ -33,9 +37,9 @@ Severity: **S1** glaring, **S2** noticeable side by side, **S3** subtle. Status:
 | VIS-017 | Dialogs | Dialog radius | 8 | 12 (`.monaco-dialog-box`: `cornerRadius.xLarge`), `shadow-xl` | S3 | fixed (1) |
 | VIS-018 | Panel | An empty Problems / References tab: the message in the monospace cell font at the body's left edge | Menlo 12, x + 1 cell | UI font 13, 22 high, 20 in (`.message-box-container`) | S2 | fixed (1) |
 | VIS-019 | Side bar | Part title `EXPLORER` 11 regular at 20 | 11 / 400 uppercase | modern UI: `Explorer`, 12 semibold, 8 in (`.modern-ui .part>.title>.title-label h2`; `modernUIUppercaseViewHeaders` defaults to false) | S2 | fixed (1) |
-| VIS-020 | Side bar | Section headers (`REVIEW`, `OUTLINE`) 11 bold uppercase | 11 / 700 uppercase | modern UI: 12 semibold, capitalised (`Outline`; the folder's name as it is), 28 high (`applyPaneHeaderSize`: 28), no border, a 4 inset top line, r4, hover `list.hoverBackground` | S2 | partly fixed (1): type; height 28 open |
+| VIS-020 | Side bar | Section headers (`REVIEW`, `OUTLINE`) 11 bold uppercase | 11 / 700 uppercase | modern UI: 12 semibold, capitalised (`Outline`; the folder's name as it is), 28 high (`applyPaneHeaderSize`: 28), no border, a 4 inset top line, r4, hover `list.hoverBackground` | S2 | fixed (1): type, 28 point headers (row hit testing by the rows' heights) |
 | VIS-021 | Window | The shell does not follow the window's focus | always `titleBar.activeBackground` #191A1B | an inactive window's shell is `titleBar.inactiveBackground` #121314 (seen on the capture) | S2 | fixed (1) (scripted shots stay "focused"; `IDEIL_GUI_UNFOCUSED=1` for the inactive look) |
-| VIS-022 | Side bar | Empty OUTLINE: `No symbols found in this docu…` cut | ellipsised | VS Code wraps the message | S3 | open |
+| VIS-022 | Side bar | Empty OUTLINE: `No symbols found in this docu…` cut | ellipsised | VS Code wraps the message | S3 | fixed (1): wraps onto the empty row below |
 | VIS-023 | Status bar | `{}Lean 4`: the braces icon touches the label | 0 gap | the language status `{ }` codicon, 4 gap | S3 | open |
 | VIS-024 | Tabs | Overflow by whole tabs with `‹ ›` | chevrons at the strip's ends | a 3 pt horizontal scrollbar on hover, no chevrons | S3 | accepted: the chevrons are the cell strip's markers (click targets, keyboard-free scrolling); VS Code's needs a trackpad / wheel scroll the strip does not have |
 | VIS-025 | Animations | No fades (scrollbar fade-out, menu fade-in, find widget slide) | instant | 0.2 s transitions | S3 | accepted: IDEIL draws only when something changes (idle CPU 0 %); timers for fades would cost that |
