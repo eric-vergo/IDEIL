@@ -22,12 +22,14 @@ mouse press @text:▸_case_right
 expect screen ~ ▾ case right
 # the strip's pin: the goals stay while the cursor moves away; unpin follows the cursor again
 mouse press @infoview.pin
+mouse release @infoview.pin
 expect pinned = true
 mouse press @text:#eval_double
 expect focus = editor
 expect cursor ~ 8:
 expect screen ~ ▾ case left
 mouse press @infoview.pin
+mouse release @infoview.pin
 expect pinned = false
 expect 15000 screen !~ ▾ case left
 # Ctrl-K Ctrl-P pins and unpins too
@@ -39,13 +41,17 @@ key C-p
 expect pinned = false
 # the strip's pause and resume
 mouse press @infoview.pause
+mouse release @infoview.pause
 expect paused = true
 mouse press @infoview.pause
+mouse release @infoview.pause
 expect paused = false
 # a right press in the pane: Pin / Unpin, Toggle Infoview; Toggle Infoview hides it, F9 shows it again
 mouse press @tile:infoview right
+mouse release @tile:infoview right
 expect overlay = menu Pin / Unpin, Toggle Infoview
 mouse press @menu.item:Toggle_Infoview
+mouse release @menu.item:Toggle_Infoview
 expect infoview = false
 key F9
 expect infoview = true
@@ -54,9 +60,9 @@ mouse press @text:▸_All_messages
 expect screen ~ ▾ All messages
 mouse press @text:def_double
 expect cursor ~ 6:
-# the row in the pane is the second `interp: 42` on screen (the first is the error lens on line 8)
-# (a press on the lens would leave the cursor at the end of line 8; the row jumps to the message's start)
-mouse press @text:interp:_42#2
+# the message row inside the pane (`@tile:infoview`; the error lens on line 8 shows the same text): a press on
+# the lens would leave the cursor at the end of line 8, the row jumps to the message's start
+mouse press @text:interp:_42@tile:infoview
 expect cursor = 8:1
 # [ Restart File ] by press restarts the engine
 mouse press @text:[_Restart_File_]

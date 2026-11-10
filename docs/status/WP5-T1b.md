@@ -1,75 +1,85 @@
 # WP5-T1b status: feature coverage, part 2
 
-Opus agent, 2026-11-10, worktree `/Users/eric/Github/IDEIL-wt-t2` (branch `wt-t2`, cut from main `c366083`). One
-Sonnet helper (the first pass of the citation audit, reviewed). Decisions: `docs/decisions/WP5-T1b-harness.md`.
-Resume: read "Open" at the end first.
+Opus agent, 2026-11-10, worktree `/Users/eric/Github/IDEIL-wt-t2` (branch `wt-t2`, cut from main `c366083`; main
+`b29b139` (V4) merged in `a620683`). One Sonnet helper (the first pass of the citation audit, reviewed: the doubtful
+rows re-checked by hand). Decision: `docs/decisions/WP5-T1b-harness.md`. Resume: read "Open" at the end first.
 
 ## Harness extensions
 
-- Script steps (`IdeilGui/Script.lean`): `expect [ms] <key…> <op> <pattern>` (waits; fails the run with exit 3 and
-  the value seen), `probe <key…>`, `web <id> <verb> [arg]`; targets `@text:<s>[#n]` (a cell showing `s`) and
-  `@chrome:<s>` (a pixel chrome label) besides V3's named targets (`IdeilGui/Loop.lean` `textTargets`).
-- Probes (`IdeilGui/Probe.lean`): state, the composed screen's text, the named targets, files, web event lines and
-  page answers; `IdeilGui/WebTest.lean`: the page actions / queries as JavaScript.
-- Native: `c/ideil_gui_webtest.m` (72 lines, PURITY row): `ideil_gui_webview_query` (a query in a tab's page, the
-  answer as an `evalr` event; `@win` window state of a docked / detached view, `@find`, `@button:<title>`,
-  `@close`); `c/ideil_gui_webfind.m` exposes `ideil_webview_find_on`.
+- Script steps (`IdeilGui/Script.lean`): `expect [ms] <key…> <op> <pattern>` (waits for the state; on failure the app
+  logs the step and the value it saw and exits 3), `probe <key…>`, `web <id> <verb> [arg]`; targets `@text:<s>[#n]`
+  and `@text:<s>@<target>` (a cell showing `s`, optionally inside a named target's rectangle) and `@chrome:<s>` (a pixel
+  chrome label), besides V3's named targets (`IdeilGui/Loop.lean` `textTargets`).
+- Probes (`IdeilGui/Probe.lean`): the state of the last presented frame (tab, cursor, overlay incl. a picker's title,
+  panel, focus, infoview pin / pause / goals, web tabs, freshness, …), the composed screen's text (`screen`, `chrome`),
+  the named targets and their rectangles, files (`filecount`), web event lines (`log`), page answers (`page <id> …`).
+  `IdeilGui/WebTest.lean`: the page actions and queries as JavaScript.
+- Native: `c/ideil_gui_webtest.m` (72 lines, PURITY row): `ideil_gui_webview_query` (a query in a tab's page; the answer
+  as an `evalr` event; `@win` (a docked / detached view's window), `@find`, `@button:<title>` (a detached window's strip
+  buttons), `@close`); `c/ideil_gui_webfind.m` exposes `ideil_webview_find_on`.
 - Fixture: `tests/fixtures/blueprint/fake-lake.sh` learns `.change2` (the next build's changed page) and `FAIL` in a
   chapter (the build fails).
-- Gate (`scripts/feature-coverage.py`): a cited step script must be run by some runner; a backticked `` `@target` ``
-  in a row must be addressed by its cited scripts; rows whose four test cells all say `n.a.` count as `n.a.`, not
-  `none`; gui refs that assert nothing (no `expect`, no probe / trace check in a runner) are counted (`--weak`).
+- `scripts/gui-drive.sh`: the watchdog no longer holds the caller's pipe (every `$(gui-drive …)` waited for the
+  watchdog's `sleep`: each scripted run took its full timeout, 60–150 s, whatever its length; see "Suite times").
+- Gate (`scripts/feature-coverage.py`): a cited step script must be run by some runner; a backticked `` `@target` `` in
+  a row must be addressed by its cited scripts; rows whose four test cells all say `n.a.` count as `n.a.`; gui refs
+  that assert nothing (no `expect`, no probe / trace check in a runner) are counted (`--weak` lists them).
+- Golden images: `tests/gui/golden.sh` + `tests/gui/golden_cmp.py` (pure Python), run by `gui-regress.sh`.
 
 ## Tests added
 
-| Layer | Before | After | What |
+| Layer | Before (`c366083`) | After | What |
 |---|---|---|---|
-| stub (`ideil-gui-test`) | 2078 | (see acceptance) | `LeanTests/T1bHarness.lean`: parsing, `holds`, the page scripts, `expect` waiting / failing on a fake clock, probes on a stub shell frame, page answers |
-| pty scenarios | 111 | 113 | `99_t1b_search_press`, `100_t1b_infoview_buttons` |
-| pty Python | — | +3 | `test_t1b.py`: `IDEIL_NO_ALT_SCREEN`, `IDEIL_NO_MOUSE` on the raw stream, `IDEIL_CHECKER=off` |
-| gui flows with `expect` | 0 | 8 (see table) | `tests/gui/t1b.sh` |
+| stub (`ideil-gui-test`) | 2078 | 2121 (incl. V4's) | `LeanTests/T1bHarness.lean` (26): parsing, `holds`, the page scripts, `expect` on a fake clock, probes on a stub shell frame, page answers; the status bar's problems and language items by their targets (1440 × 900 and 1280 × 800, with the panel open); session restore around web tabs |
+| pty scenarios | 111 | 113 | `99_t1b_search_press` (a single press on a Search row), `100_t1b_infoview_buttons` (⌖ ‖ and `[ Restart File ]` by mouse) |
+| pty Python | 216 tests | 222 | `test_t1b.py`: `IDEIL_NO_ALT_SCREEN`, `IDEIL_NO_MOUSE` on the raw output stream, `IDEIL_CHECKER=off` |
+| gui flows asserting with `expect` | 0 | 8 flows (`tests/gui/t1b.sh`, in gui-smoke) | below |
+| golden images | 0 | 7 (`tests/gui/golden/`, 43–117 KB each) | `v3_0_empty` … `v3_6_find` |
 
 | Flow | expects | what fails it |
 |---|---|---|
-| `t1b_web_flow` | 36 | Blueprint ▸ Open, in-page link, `lean:decl` → file + line, Reveal, history, find bar n of m / next / previous / Esc / no results, detach (window `ideil.webtab`), Dock button, close button |
-| `t1b_web_noper` | 19 | the real site: light / dark switch and its persistence across a page change and a reload, `lean:decl` → `Vertices/Exact.lean:41`, Reveal, Ready to Prove, the dependency graph |
-| `t1b_fresh_flow` | 28 | stale → building → banner, the changed page reloads at its scroll (marker gone), fresh → no build, force builds and an unchanged page keeps its state, rebuild on save after the 2 s debounce, failed rebuild banner |
-| `t1b_infoview` | 27 | auto-show, goals, collapse / expand by press, pin (goals stay) / unpin, Ctrl-K Ctrl-P, pause, right-press menu → Toggle Infoview, F9, All messages → jump, `[ Restart File ]` |
-| `t1b_chrome` | | tabs (press, middle press, close, dirty close → Cancel), status items, panel pills / close, activity bar, title bar items and back / forward, tree row, side action, crumb, split / second group close, find widget |
-| `t1b_search` | | Find in Files, a single press on a result, Replace in Files |
-| `t1b_outline` ×2 | | outline rows as targets (embedded, supervised), press jumps, typed / undone declaration, rapid edits |
+| `t1b_web_flow` | 36 | Blueprint ▸ Open, an in-page link, `lean:decl` → file + line, Reveal in Blueprint, history, the find bar (n of m, next, previous, Esc, no results), detach (window `ideil.webtab`), its Dock button, its close button |
+| `t1b_web_noper` | 19 | the real site (`/tmp/noper5`, guarded): the light / dark switch and its persistence across a page change and a reload, `lean:decl` → `Vertices/Exact.lean:41`, Reveal, Ready to Prove, the dependency graph |
+| `t1b_fresh_flow` | 28 | stale → building → banner; the changed page reloads at its scroll; fresh → no build; Rebuild (force) and an unchanged page keeps its state; rebuild on save after the 2 s debounce; the failed rebuild's banner |
+| `t1b_infoview` | 30 | auto-show, goals, collapse / expand by press, pin (goals stay) / unpin, Ctrl-K Ctrl-P, pause, the right-press menu → Toggle Infoview, F9, All messages → jump to the message, `[ Restart File ]` |
+| `t1b_chrome` | (see Open) | tabs (press, middle press, close, dirty close → Cancel), status items, panel pills / close, activity bar, title bar items and back / forward, a tree row, a side action, a crumb, split / the second group's close, the find widget, F6 / Shift-F6 |
+| `t1b_search` | 9 | Find in Files, a single press on a result, Replace in Files |
+| `t1b_outline` × 2 | 10 each | embedded and supervised: outline rows as targets, a press jumps, a typed / undone declaration, rapid edits |
 
-## Matrix
+## Matrix (`scripts/feature-coverage.sh`)
 
-| | covered | none | n.a. | pending |
-|---|---|---|---|---|
-| before (part 1 end, main `c366083`) | 564 | 37 (7 of them `n.a.` text) | — | 5 |
-| after | 574 | 0 | 31 (each with its reason) | 1 (goldens) |
+| | rows | covered | none | n.a. | pending |
+|---|---|---|---|---|---|
+| before (`c366083`) | 606 | 564 | 37 (7 of them `n.a.` text) | — | 5 |
+| after (merged with V4: 613 rows) | 613 | 582 | 0 | 31 (each with its reason) | 0 |
 
-Citation audit: 73 rows (64 sampled across the sections + the doubtful rows part 1 listed), 211 refs: 144 OK,
-52 WEAK (touch the feature, assert nothing about its effect: mostly shot-only gui scripts and hit-table-only
-checks), 15 WRONG (7.1 %: dropped). 9 of 73 rows (12 %) had no OK ref (`⊗ N ⚠ N`, web content, tree empty-area menu,
-`IDEIL_DEBOUNCE_MS`, `IDEIL_FAULT_HANG_MS`, `IDEIL_CODICONS`, `IDEIL_GUI_NO_DIALOGS`, `IDEIL_GUI_SIZE`,
-`IDEIL_WEB_TEST_URL`). The stricter gate found two more cited scripts no runner runs (`goal_hover`, `f4_theme`,
-11 refs, dropped). Gate count after: 159 gui refs on 137 rows assert nothing (shot-only).
+Citation audit: 73 rows (64 sampled across the six sections + the doubtful rows part 1 listed), 211 refs: 144 OK,
+52 WEAK (touch the feature, assert nothing about its effect: mostly shot-only gui scripts, hit-table-only checks,
+env rows that only show a harness sets the variable), 15 WRONG = **7.1 %** of refs (dropped: `◀ ▶` / layout toggles /
+`‹ ›` / `⊗ N ⚠ N` / bar and status menus citing `chrome_v3_mouse` or `targets_mouse`, which never press them;
+`83_markdown_preview` for the Side variant; C4Split for `focusGroup2`; M3Menus for two View items; an
+`outline_external_mouse` that sends no input; `targets_mouse` for `IDEIL_GUI_SIZE`). 9 of 73 rows (12 %) had no OK
+ref; the stricter gate then found two cited scripts no runner runs (`goal_hover`, `f4_theme`: 11 refs, dropped) and
+counts 159 gui refs on 137 rows that assert nothing.
 
-## Mutation checks
+## Mutation checks (each test must fail on the broken feature)
 
 | # | mutant | test | result |
 |---|---|---|---|
-| M1 | `expect`'s `~` always true (`Script.holds`) | `ideil-gui-test` (T1b holds) | killed |
+| M1 | `expect`'s `~` always true (`Script.holds`) | `ideil-gui-test` | killed |
 | M4 | the `[ Restart File ]` row press does nothing (`RunChrome`) | scenario 100 | killed |
-| M12 | a press on a panel list row only selects (`RunPanel`, single-press jump) | scenario 99 | killed (a first mutant in `RunMenu.panelJump` survived: that is the context menu's path, not the press) |
+| M12 | a press on a panel list row only selects (`RunPanel`) | scenario 99 | killed (a first mutant in `RunMenu.panelJump` survived: that is the context menu's path, not the press: mutant moved) |
 | M15 | `IDEIL_NO_MOUSE` ignored (`App.lean`) | `test_t1b.py` | killed |
+| G1 | the stb text path (`GOLDEN_ENV=IDEIL_UI_TEXT=stb`) | `golden.sh` | (see below) |
 
 ## Suite times and flakes
 
 (to fill)
 
-## Acceptance
+## Acceptance (merged tree)
 
 (to fill)
 
 ## Open
 
-- Golden images (deliverable 4) wait for V4's merge.
+(to fill)

@@ -220,9 +220,16 @@ def textTargets (st : State) (evs : Array Event) : IO (Array Event) := do
   return evs.map fun e => match e with
     | .mouse m =>
       if m.target.startsWith "text:" then
-        match Probe.findText? scr (m.target.drop 5).toString with
+        -- `text:<s>@<target>`: only cells whose point lies in that named target (e.g. `@tile:infoview`)
+        let within (r : PxRect) (cr : Nat × Nat) : Bool := match (layout st).px with
+          | some (p : PxLayout) => let (x, y) := p.cellPt (PxFrame.tiles st) cr.1 cr.2; r.contains (x + 1) (y + 1)
+          | none => true
+        let (t, inside) : String × Option (Nat × Nat → Bool) := match ((m.target.drop 5).toString.splitOn "@") with
+          | [t, n] => (t, (PxTargets.find? st n).map within)
+          | _ => ((m.target.drop 5).toString, none)
+        match Probe.findText? scr t (inside.getD fun _ => true) with
         | some (c, r) =>
-          let pt := (layout st).px.map fun p =>
+          let pt := (layout st).px.map fun (p : PxLayout) =>
             let (x, y) := p.cellPt (PxFrame.tiles st) c r
             (x + p.geom.cellW / 200, y + p.geom.cellH / 200)
           .mouse { m with target := "", col := c, row := r, pt }

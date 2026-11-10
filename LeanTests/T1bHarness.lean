@@ -148,4 +148,25 @@ def sessionWeb (check : Check) : IO Unit := do
   check "T1b session: restoring it opens the text tabs (no web tab, no error message)"
     (s2.webTabs.isEmpty && !(s2.message.contains "rror")) s2.message
 
+/-- WP5-T1b: the status bar's language item by its named target: the language picker. -/
+def statusLang (check : Check) (w : Nat := 1440) (h : Nat := 900) : IO Unit := do
+  let (r, b) ← V3Chrome.pxShell w h
+  let st := { (V3Chrome.guiDocs w h #["/w/a.lean"]) with pxGeom := none }
+  let some sh ← IdeilGui.step b {} { st } | check "T1b lang shell" false ""; return
+  r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := "status:lang" },
+    .mouse { kind := .release, button := .left, col := 0, row := 0, target := "status:lang" }]
+  let some sh ← IdeilGui.step b {} sh | check "T1b lang shell 2" false ""; return
+  check s!"T1b status: a press on @status:lang opens the language picker ({w}x{h})"
+    (match sh.st.overlay with | some (.quickPick q) => (q.titleOverride?.getD "").startsWith "Select Language Mode" | _ => false)
+    (Probe.overlayText sh.st)
+  -- with the Problems panel open (the GUI flow's order)
+  let some sh ← IdeilGui.step b {} { sh with st := (update { sh.st with overlay := none } (.app (.command .problems))).1 } | return
+  r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := "status:lang" },
+    .mouse { kind := .release, button := .left, col := 0, row := 0, target := "status:lang" }]
+  let some sh ← IdeilGui.step b {} sh | check "T1b lang shell 3" false ""; return
+  check s!"T1b status: with the Problems panel open, @status:lang still opens the language picker ({w}x{h})"
+    (sh.st.build.visible && sh.st.overlay.isSome)
+    (let c := (PxTargets.find? sh.st "status:lang").map (·.centre)
+     s!"centre {c} hit {repr (c.bind fun p => RunChrome.statusHitM sh.st { kind := .press, button := .left, col := 0, row := 0, pt := some p })} msg {sh.st.message}")
+
 end T1bHarness

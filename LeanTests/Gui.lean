@@ -455,6 +455,8 @@ def main : IO UInt32 := do
   T1bHarness.run (fun n ok d => check r n ok d)
   T1bHarness.statusProblems (fun n ok d => check r n ok d)
   T1bHarness.sessionWeb (fun n ok d => check r n ok d)
+  T1bHarness.statusLang (fun n ok d => check r n ok d)
+  T1bHarness.statusLang (fun n ok d => check r n ok d) 1280 800
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

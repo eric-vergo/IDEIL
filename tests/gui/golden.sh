@@ -31,10 +31,10 @@ run() {
     IDEIL_BLUEPRINT_CACHE=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$root/tests/gui/$script" IDEIL_GUI_SHOT_DIR="$out" \
     ${GOLDEN_ENV:-} "$root/.lake/build/bin/ideil-gui" "$@" >"$log" 2>&1) &
   local pid=$!
-  ( sleep "${GOLDEN_TIMEOUT:-120}"; kill "$pid" 2>/dev/null ) &
+  ( sleep "${GOLDEN_TIMEOUT:-120}"; kill "$pid" 2>/dev/null ) </dev/null >/dev/null 2>&1 &
   local dog=$!
   wait "$pid"; local code=$?
-  kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
+  pkill -P "$dog" 2>/dev/null; kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
   [ "$code" -eq 0 ] || { grep -E "expect failed|no target|error" "$log" | head -3; echo "golden: FAIL ($script: exit $code)"; return 1; }
 }
 rm -rf "$base"; mkdir -p "$base"; cp -R tests/fixtures/v3review "$base/review"

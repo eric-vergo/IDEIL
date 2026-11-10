@@ -8,17 +8,21 @@ expect tab = a.lean
 expect tabs = a.lean | b.lean | c.lean | type_error.lean
 # tabs: a press activates, the close button closes, a middle press closes
 mouse press @tab:b.lean
+mouse release @tab:b.lean
 expect tab = b.lean
 mouse press @tab:c.lean middle
 expect tabs = a.lean | b.lean | type_error.lean
 mouse press @tab.close:b.lean
+mouse release @tab.close:b.lean
 expect tabs = a.lean | type_error.lean
 # a dirty tab: the strip shows it, its close asks (Cancel keeps it)
 mouse press @tab:a.lean
+mouse release @tab:a.lean
 type -- dirty
 expect dirty = true
 expect tabs ~ a.lean*
 mouse press @tab.close:a.lean
+mouse release @tab.close:a.lean
 expect overlay ~ dialog
 mouse press @chrome:Cancel
 expect overlay = none
@@ -27,85 +31,116 @@ key C-z
 expect dirty = false
 # status items: Ln/Col → Go to Line, the problems item → the Problems panel, the language → its picker
 mouse press @status:gotoLine
+mouse release @status:gotoLine
 expect overlay ~ pick
 key Esc
 mouse press @tab:type_error.lean
+mouse release @tab:type_error.lean
 expect 30000 diags != 0
 mouse press @status:problems
+mouse release @status:problems
 expect panel ~ problems
 mouse press @status:lang
+mouse release @status:lang
 expect overlay ~ pick
 key Esc
 # the panel: pills switch tabs, the close action hides it
 mouse press @panel.tab:Terminal
+mouse release @panel.tab:Terminal
 expect panel ~ terminal
 mouse press @panel.tab:Problems
+mouse release @panel.tab:Problems
 expect panel ~ problems
 mouse press @panel.action:close
+mouse release @panel.action:close
 expect panel = hidden
 # the activity bar: Explorer toggles the side bar, Search is Find in Files, the gear the ≡ menu
 mouse press @activity:explorer
+mouse release @activity:explorer
 expect sidebar = false
 mouse press @activity:explorer
+mouse release @activity:explorer
 expect sidebar = true
 mouse press @activity:search
+mouse release @activity:search
 expect overlay ~ pick
 key Esc
 mouse press @activity:settings
+mouse release @activity:settings
 expect overlay ~ menu
 key Esc
 # the title bar: ≡ menu, the layout toggles, the command centre, back / forward
 mouse press @title.menu
+mouse release @title.menu
 expect overlay ~ menu
 key Esc
 mouse press @title.infoview
+mouse release @title.infoview
 expect infoview = true
 mouse press @title.infoview
+mouse release @title.infoview
 expect infoview = false
 mouse press @title.panel
+mouse release @title.panel
 expect panel !~ hidden
 mouse press @title.panel
+mouse release @title.panel
 expect panel = hidden
 mouse press @title.sidebar
+mouse release @title.sidebar
 expect sidebar = false
 mouse press @title.sidebar
+mouse release @title.sidebar
 expect sidebar = true
 mouse press @title.centre
+mouse release @title.centre
 expect overlay ~ pick
 key Esc
 mouse press @tab:a.lean
+mouse release @tab:a.lean
 key C-End
 expect cursor ~ 2:
 mouse press @tab:type_error.lean
+mouse release @tab:type_error.lean
 mouse press @title.back
+mouse release @title.back
 expect tab = a.lean
 mouse press @title.forward
+mouse release @title.forward
 expect tab = type_error.lean
 # the explorer: a tree row opens its file, the title's refresh action
 mouse press @tree:b.lean
+mouse release @tree:b.lean
 expect tab = b.lean
 move @side.title
 mouse press @side.action:refresh
+mouse release @side.action:refresh
 expect tab = b.lean
 # breadcrumbs: a press on a segment opens its picker
 mouse press @crumb:1
+mouse release @crumb:1
 expect overlay !~ none
 key Esc
 # the group action: split; the second group's strip; join by its close
 mouse press @tabs.split
+mouse release @tabs.split
 expect tabs2 !~ (no split)
 expect group = 1
 mouse press @tab.close:2:b.lean
+mouse release @tab.close:2:b.lean
 expect tabs2 = (no split)
 # the find widget: toggle to replace, close
 menu Edit Find
 expect 5000 targets ~ find.close
 mouse press @find.toggle
+mouse release @find.toggle
 expect targets ~ find.replaceAll
 mouse press @find.close
+mouse release @find.close
 expect targets !~ find.close
 # keyboard-only: F6 / Shift-F6 move the focus between the editor and the side bar (and back)
 mouse press @tab:b.lean
+mouse release @tab:b.lean
 expect focus = editor
 key F6
 expect focus = sidebar

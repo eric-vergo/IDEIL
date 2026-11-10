@@ -17,6 +17,7 @@ expect 5000 tab = b.lean
 expect line ~ def
 # Replace in Files: query, replacement, confirm
 mouse press @tab:a.lean
+mouse release @tab:a.lean
 key C-S-h
 expect overlay ~ pick
 key Enter

@@ -76,7 +76,7 @@ def overlayText (s : State) : String :=
   | none => "none"
   | some (.prompt d) => s!"dialog {d.title} [{", ".intercalate (d.buttons.toList.map (·.1))}]"
   | some (.popup _) => "popup"
-  | some (.quickPick q) => s!"pick {reprStr q.mode} {q.query}"
+  | some (.quickPick q) => s!"pick {reprStr q.mode} {q.query}{(q.titleOverride?.map (" | " ++ ·)).getD ""}"
   | some (.contextMenu m) => s!"menu {", ".intercalate (m.items.toList.map (·.title))}"
 
 /-- The value of probe `key` (see the module doc) on a frame; page queries are `pageValue`'s. -/
@@ -133,8 +133,8 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | _ => s!"(unknown probe '{key}')"
 
 /-- `@text:<s>` script targets (`Loop.textTargets`): the first cell where `s` starts (`_` stands for a
-space), rows top to bottom; `<s>#<n>` the n-th occurrence; `(col, row)`. -/
-def findText? (scr : Screen) (t : String) : Option (Nat × Nat) := Id.run do
+space), rows top to bottom; `<s>#<n>` the n-th occurrence; `ok` filters the cells (`text:<s>@<target>`); `(col, row)`. -/
+def findText? (scr : Screen) (t : String) (ok : Nat × Nat → Bool := fun _ => true) : Option (Nat × Nat) := Id.run do
   -- `<s>#<n>`: the n-th occurrence (1-based), in reading order
   let (t, nth) := match t.splitOn "#" with
     | [a, n] => match n.toNat? with | some k => (a, max k 1) | none => (t, 1)
@@ -146,7 +146,7 @@ def findText? (scr : Screen) (t : String) : Option (Nat × Nat) := Id.run do
     let cs := (scr.cells[r]!.toList.zipIdx).filter (!·.1.cont)
     let chars := cs.map (·.1.ch)
     for i in [0:cs.length] do
-      if (chars.drop i).take want.length == want then
+      if (chars.drop i).take want.length == want && ok ((cs[i]!).2, r) then
         seen := seen + 1
         if seen == nth then return some ((cs[i]!).2, r)
   return none
