@@ -87,6 +87,7 @@ def toCell (s : State) (x y : Nat) (strict : Bool := false) : Option (Nat × Nat
     return (min (l.status.w - min l.status.w 1) (x * 100 / max p.geom.cellW 1), l.status.y)
   if let some c := PxTabs.cellAt? s x y then return c  -- round 5 V3: a tab's close button
   if let some c := PxSide.cellAt? s x y then return c  -- the side bar's 22 point rows
+  if let some c := PxCrumbs.cellAt? s x y then return c  -- a breadcrumb segment
   -- strict: a gap between the cards (and the activity bar) is no cell; inside a card the tiles,
   -- else the bands (the chrome rows drawn in pixels stand for their cells)
   let inCard := [p.title, p.sidebar, p.editor, p.panel].any (·.contains x y)

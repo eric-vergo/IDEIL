@@ -50,6 +50,7 @@ def targets (s : State) : Array (String × PxRect) := Id.run do
     if !t.name.isEmpty then out := out.push (s!"tile:{t.name}", p.tileRect t)
   out := out ++ PxSide.targets s
   out := out ++ PxTabs.targets s
+  out := out ++ PxCrumbs.targets s
   out := out ++ statusTargets s p
   return out
 

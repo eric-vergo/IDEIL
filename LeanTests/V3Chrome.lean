@@ -199,4 +199,24 @@ def side (check : Check) : IO Unit := do
   let some sh ← IdeilGui.step b {} sh | check "V3 side shell 2" false ""; return
   check "V3 side shell: a press on @activity:explorer hides the side bar" (!sh.st.prefs.sidebar) ""
 
+/-- The breadcrumbs (element 5). -/
+def crumbs (check : Check) : IO Unit := do
+  let s := guiDocs 1440 900 #["/w/src/a.lean"]
+  let l := layout s
+  let p := l.px.get!
+  let b := (PxCrumbs.bars s)[0]!
+  check "V3 crumbs: the 22 point row under the tab strip, segments from 20 in, 16 point separators"
+    (b.rect == ⟨p.edX, 65, l.breadcrumbs.w * 722 / 100, 22⟩ && b.segs.size ≥ 2 && b.segs[0]!.x == p.edX + 20 &&
+     (List.range (b.segs.size - 1)).all (fun i => b.segs[i]!.x + b.segs[i]!.w + 16 == b.segs[i + 1]!.x)) s!"{b.segs.map (·.text)}"
+  let ok := b.segs.all fun g =>
+    match PxFrame.toCell s (g.x + 1) 70 true with
+    | some (c, _) => Chrome.crumbAt s (c - l.breadcrumbs.x) == some g.crumb
+    | none => false
+  check "V3 crumbs: a point on a segment → its first cell (`crumbAt` agrees)" ok ""
+  let ops := PxCrumbs.ops s
+  check "V3 crumbs: the file with its icon, chevrons between, 13 point text"
+    (ops.any (fun | .icon c _ _ 16 _ _ => c == PxCrumbs.cpSep | _ => false) &&
+     ops.any (fun | .icon c _ _ 16 _ _ => c == PxIcons.cpFileCode | _ => false) && ops.any (· matches .text _ _ "a.lean" 13 _ _ _)) ""
+  check "V3 crumbs targets" ((PxTargets.find? s "crumb:0").isSome) ""
+
 end V3Chrome
