@@ -120,7 +120,71 @@ def split (check : Check) : IO Unit := do
   let (se, _) := sd.update (.mouse { kind := .press, button := .left, col := bx, row := 5, clicks := 2 })
   check "V7 split: a double click on the sash evens the groups" (se.prefs.splitWidth == 0) s!"{se.prefs.splitWidth}"
 
+/-- Item 3: the image tab's status items. -/
+def image (check : Check) : IO Unit := do
+  let s := guiDocs 1440 900 #["/w/a.lean"]
+  let info : ImageInfo := { w := 64, h := 48, format := "PNG", bytes := 191 }
+  let s := s.modifyDoc fun d => { d with kind := .image info, doc := { d.doc with path := "/w/alpha.png" } }
+  check "V7 image: VS Code's status entries: Whole Image, 64x48, 191B" (Chrome.statusRightParts s == #["Whole Image", "64x48", "191B"]) s!"{Chrome.statusRightParts s}"
+  let s4 := s.modifyDoc fun d => { d with img := { d.img with scalePct := 400 } }
+  check "V7 image: a zoom shows its percent" ((Chrome.statusRightParts s4)[0]? == some "400%") ""
+  check "V7 image: VS Code's file sizes (B, KB / MB with two decimals)"
+    (Chrome.vsFileSize 191 == "191B" && Chrome.vsFileSize 1536 == "1.50KB" && Chrome.vsFileSize (5 * 1048576 + 52429) == "5.05MB") s!"{Chrome.vsFileSize 1536}"
+  check "V7 image: no scale text or info row over the picture (they are status items)"
+    (!(PxImage.ops s).any fun | .text _ _ t _ _ _ _ => t == "fit" || t.startsWith "alpha.png" | _ => false) ""
+  check "V7 image: the terminal keeps no right items on an image tab" (Chrome.statusRightParts { s with pxGeom := none } == #[]) ""
+
+/-- Item 4: the search results' tree. -/
+def search (check : Check) : IO Unit := do
+  let s := guiDocs 1440 900 #["/w/a.lean"]
+  let hits : Array SearchHit := #[{ path := "/w/A.lean", pos := ⟨1, 4⟩, len := 5, text := "    exact foo" },
+    { path := "/w/A.lean", pos := ⟨7, 2⟩, len := 5, text := "  exact bar" }, { path := "/w/sub/B.lean", pos := ⟨0, 0⟩, len := 5, text := "exact" }]
+  let ss := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .search, search := { query := "exact", hits, root := "/w" }, searchSel := 2 } }
+  let ops := PxPanelList.ops ss
+  check "V7 search: match rows without line numbers (the selected row keeps its number)"
+    (!ops.any (· matches .text _ _ "2" 12 _ _ _) && !ops.any (· matches .text _ _ "8" 12 _ _ _) && ops.any (· matches .text _ _ "1" 12 _ _ _)) ""
+  let some tw := PxTargets.find? ss "panel.twistie:A.lean" | check "V7 search: twistie target" false ""; return
+  let (sc, rest) := PxPanelList.twistieEvents ss #[{ kind := .press, button := .left, col := 0, row := 0, pt := some tw.centre }]
+  check "V7 search: a press on a file's twistie collapses it (its rows go, chevron-right), the press taken"
+    (rest.isEmpty && sc.listCollapsed.size == 1 && (PxPanelList.drows sc).size == 3 &&
+     (PxPanelList.ops sc).any (fun | .icon c _ _ 16 _ _ => c == Codicon.cp "chevron-right" | _ => false)) s!"{(PxPanelList.drows sc).size}"
+  let (so, _) := PxPanelList.twistieEvents sc #[{ kind := .press, button := .left, col := 0, row := 0, pt := some tw.centre }]
+  check "V7 search: a second press expands it" (so.listCollapsed.isEmpty && (PxPanelList.drows so).size == 5) ""
+  let sel := { sc with panel := { sc.panel with searchSel := 0 } }
+  check "V7 search: the selection's file stays open" ((PxPanelList.drows sel).size == 5) ""
+
+/-- Item 5: the theme editor's live sample on the pixel layer. -/
+def sample (check : Check) : IO Unit := do
+  let s := guiDocs 1440 900 #["/w/a.lean"]
+  let te := (Command.run .openThemeEditor s).1
+  let ops := PxThemeSample.ops te
+  check "V7 sample: the mini infoview's section head is the pane's (UI font 13, chevron, the goal count bold)"
+    (ops.any (· matches .text _ _ "Tactic state" 13 _ 400 _) && ops.any (· matches .text _ _ "1 goal" 13 _ 600 _) &&
+     ops.any (fun | .icon c _ _ 16 _ _ => c == Codicon.cp "chevron-down" | _ => false)) s!"{ops.size}"
+  check "V7 sample: the status strip in the UI font (12)" (ops.any (· matches .text _ _ "Ln 9, Col 11" 12 _ _ _)) ""
+  check "V7 sample: the same ops as the pane's drawing for the same rows (one function)"
+    (let st : Infoview.InfoviewState := { ThemeEditor.sampleIv with gui := true }
+     (PxInfoBody.rowOps te st #[]).isEmpty) ""
+  check "V7 sample: nothing under an open picker or on another tab" ((PxThemeSample.ops s).isEmpty) ""
+
+/-- Item 6: the Build output's links. -/
+def output (check : Check) : IO Unit := do
+  let s := guiDocs 1440 900 #["/w/a.lean"]
+  let lines := #["✖ [4/5] Building P.Bad", "error: P/Bad.lean:6:8: Unknown identifier 'x'", "done"]
+  let e : BuildEntry := { label := "P/Bad.lean:6:8", line := 6, col := 8, isError := true, inOpenFile := false, outLine := 1 }
+  let sb := { s with build := { s.build with visible := true, data := { lines, entries := #[e], summary := "exit 1" } }, panel := { s.panel with tab := .build } }
+  let ls := PxPanelList.buildLinks sb
+  check "V7 output: the entry's file:line:col is a link over its cells" (ls.size == 1 && ls[0]!.2.1 == "P/Bad.lean:6:8") s!"{ls.size}"
+  check "V7 output: nothing drawn until the pointer is over it" (PxPanelList.linkOps sb).isEmpty ""
+  let some (r, _, _) := ls[0]? | return
+  let sh := { sb with hoverPt := some (r.x + 4, r.y + 4) }
+  let ops := PxPanelList.linkOps sh
+  let c := (sh.theme.get .linkActive).fg
+  check "V7 output: under the pointer: the label in editorLink.activeForeground (the editor font), underlined"
+    (ops.any (fun | .text _ _ "P/Bad.lean:6:8" _ c' 1400 _ => c' == c | _ => false) &&
+     ops.any (fun | .rect _ _ w 1 c' _ _ => w == r.w && c' == c | _ => false)) ""
+
 def run (check : Check) : IO Unit := do
-  tree check; split check
+  tree check; split check; image check; search check; sample check; output check
 
 end V7Polish
