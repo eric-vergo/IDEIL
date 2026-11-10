@@ -117,6 +117,9 @@ TAIL=3 KEY='^native: ' step "native-test (arm64 Mach-O)" "$LOG/native.log" bash 
 TAIL=10 KEY='diff verdict' step "rt-test (Lean allocator)" "$LOG/rt.log" bash rt-test/run.sh
 TAIL=1 KEY='^gui-smoke' step "gui-smoke (raylib window)" "$LOG/gui.log" bash scripts/gui-smoke.sh
 TAIL=4 KEY='^bundle-app' step "bundle-app --test (IDEIL.app)" "$LOG/bundle.log" bash scripts/bundle-app.sh --test
+# round 5 F-3 (QA8-309, QA8-302): the traffic lights (in-process presses + AXPress on the pinned pid) and short
+# presses through AppKit (in-process, nothing posted to the system: docs/QA-GUI.md "Safety")
+TAIL=2 KEY='^lights-check' step "lights-check (traffic lights, AX)" "$LOG/lights.log" bash tests/gui/mac_lights_check.sh tests/fixtures/ok.lean
 # E4b: the supervised engine (the default) needs its worker inside the bundle
 section "bundle ships ideil-engine"
 if [ -x dist/IDEIL.app/Contents/MacOS/ideil-engine ] && grep -q 'worker: PASS' "$LOG/bundle.log"; then
