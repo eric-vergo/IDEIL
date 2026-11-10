@@ -106,13 +106,6 @@ inductive AppJob where
   /-- Round 4 W2: write the session file of `sess.root` (synchronous, so the save before a
   quit lands; answer: `AppMsg.sessionSaved`). -/
   | saveSession (sess : Session)
-  /-- Round 4 B3: show `url` in the GUI's web window titled `title` (answer: `AppMsg.webEvent
-  "opened"`; the terminal, which has none: `"unsupported"`, and the reducer opens the browser). -/
-  | webOpen (url title : String)
-  /-- Round 4 B3: load `url` in the open web window (terminal: as `webOpen`). -/
-  | webLoad (url : String)
-  /-- Round 4 B3: order the web window out (answer from the window: `AppMsg.webEvent "closed"`). -/
-  | webClose
   -- B6 begin
   /-- Round 4 B6: write the scratchpad history (`~/.config/ideil/scratch`; answer:
   `AppMsg.scratchHistorySaved`). -/
@@ -588,14 +581,10 @@ structure EditorGroup where
   active : Nat := 0
 deriving Inhabited
 
-/-- Round 4 B3: the GUI's web window (`c/ideil_gui_web.m`, `Ideil/UI/RunWeb.lean`). -/
+/-- Round 4 B3: Open URL in Web View's state (the round-4 window is gone since round 5 B8: pages
+open in web tabs, `State.webTabs`). -/
 structure WebState where
-  /-- The window is shown (`webEvent "opened"` / `"closed"`). -/
-  isOpen : Bool := false
-  /-- The page it shows (`nav` / `done`). -/
-  url : String := ""
-  /-- Its frame `(x, y, w, h)` in Cocoa points (bottom-left origin) when last closed, or read from
-  the UI config (`webFrame`); the next window opens there. -/
+  /-- The UI config's `webFrame` (the round-4 window's frame), kept as read so it is written back. -/
   frame? : Option (Nat × Nat × Nat × Nat) := none
   /-- `IDEIL_WEB_TEST_URL` (tests only): what Open URL in Web View's prompt starts with. -/
   testUrl : String := ""

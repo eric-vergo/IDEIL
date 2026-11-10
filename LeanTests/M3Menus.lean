@@ -96,8 +96,8 @@ def part1 (check : Check) : IO Unit := do
       "Comparator: Audit", "Compare With…", "", "Scratchpad"]) s!"{titlesOf "Lean"}"
   check "M3 Git = Commit…, Stash, Refresh | Diff with HEAD" (titlesOf "Git" == #["Commit…", "Stash", "Refresh", "", "Diff with HEAD"]) s!"{titlesOf "Git"}"
   check "M3 Terminal = New Shell, Kill Shell, Toggle Terminal" (titlesOf "Terminal" == #["New Shell", "Kill Shell", "Toggle Terminal"]) ""
-  check "M3 Blueprint = Build, Build and Serve, Stop Server | Open, Open in Web View, Open in Browser | Work Queue, Sorry Tracker"
-    (titlesOf "Blueprint" == #["Build", "Build and Serve", "Stop Server", "", "Open", "Open in Web View", "Open in Browser", "", "Work Queue", "Sorry Tracker"]) ""
+  check "M3 Blueprint = Build, Build and Serve, Stop Server | Open, Open in Web View, Open in Browser, Reveal in Blueprint (B8) | Work Queue, Sorry Tracker"
+    (titlesOf "Blueprint" == #["Build", "Build and Serve", "Stop Server", "", "Open", "Open in Web View", "Open in Browser", "Reveal in Blueprint", "", "Work Queue", "Sorry Tracker"]) ""
   let edit := titlesOf "Edit"
   check "M3 Edit: Replace One / All, Toggle Match Case, Run Last Search Again, Duplicate / Move Line, Trigger Completion; no Quick Fix"
     (["Replace One", "Replace All", "Find: Toggle Match Case", "Run Last Search Again", "Duplicate Line", "Move Line Up", "Move Line Down", "Trigger Completion"].all edit.contains &&

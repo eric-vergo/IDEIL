@@ -247,7 +247,7 @@ def run (check : Check) : IO Unit := do
   check "B2 [Open in Browser] with no server → serve first" (cOb.contains (.blueprint .serve)) s!"{repr cOb}"
   -- open with no `_out`: build, then the mirror lands, the tick fires the read
   let s0 : State := { (tui rootS) with blueprint := { detected := true, outDir := rootS ++ "/_out/site/html-multi", outExists := false } }
-  let (sO, cO) := cmd s0 .blueprintOpen
+  let (sO, cO) := cmd s0 .blueprintOpenReader  -- round 5 B8: Open is the web tab
   check "B2 Open without _out → build + pendingOpen.tab" (cO.contains (.blueprint .build) && (sO.blueprint.pendingOpen.map (·.tab)) == some true) s!"{repr cO}"
   let sO := sO.applyEngineUpdate { blueprint := some { building? := some false, exit? := some (some 0), outExists? := some true } }
   let (sO2, cO2) := update sO (.tick 1000)
@@ -257,7 +257,7 @@ def run (check : Check) : IO Unit := do
   check "B2 blueprintRead opens the tab" (sO3.cur.kind.isBlueprint && sO3.message.startsWith "Blueprint: Test Blueprint") sO3.message
   check "B2 blueprintRead error → message" ((update sO2 (.app (.blueprintRead (.error "boom")))).1.message == "Blueprint: boom") ""
   -- Open with the site built: the read job at once
-  let (_, cO4) := cmd (tui rootS) .blueprintOpen
+  let (_, cO4) := cmd (tui rootS) .blueprintOpenReader
   check "B2 Open with _out → readBlueprint job" (hasJob cO4 fun | .readBlueprint .. => true | _ => false) s!"{repr cO4}"
   -- re-open keeps the chapter
   let (sRe, _) := s1.openBlueprintDoc site

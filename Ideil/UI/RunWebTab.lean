@@ -158,12 +158,14 @@ def dockWebTab (s : State) (id : Nat) : State × Array Cmd :=
   | none => (s, #[])
 
 /-- Update hook: web tabs whose tab is gone (closed by any path) leave `webTabs` (the shell then
-closes their views). -/
+closes their views); a web tab with no entry (a reopened tab) gets one back. -/
 def pruneWebTabs (s : State) : State :=
-  if s.webTabs.isEmpty then s else
-  let ids := s.allDocs.filterMap fun d => d.kind.web?.map (·.id)
-  let keep := s.webTabs.filter fun w => w.detached || ids.contains w.id
-  if keep.size == s.webTabs.size then s else { s with webTabs := keep }
+  let docs := s.allDocs.filterMap (·.kind.web?)
+  if s.webTabs.isEmpty && docs.isEmpty then s else
+  let keep := s.webTabs.filter fun w => w.detached || docs.any (·.id == w.id)
+  let added := docs.filter fun w => !keep.any (·.id == w.id)
+  if keep.size == s.webTabs.size && added.isEmpty then s
+  else { s with webTabs := keep ++ added, webNext := max s.webNext (1 + (added.map (·.id)).foldl max 0) }
 
 /-- A click in web tab `id`'s page: its group and tab become the focused ones. -/
 def focusWebTab (s : State) (id : Nat) : State × Array Cmd :=

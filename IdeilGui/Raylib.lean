@@ -69,12 +69,6 @@ render resolution) as a PNG when `endFrame` presents it; `true`: save the canvas
 @[extern "ideil_gui_pick_path"] opaque rlPickPath (folder : Bool) (startDir : @& String) : IO String
 /-- F-1 (QA7-101, `c/ideil_gui_open.m`): the open-documents Apple Events' paths since the last call. -/
 @[extern "ideil_gui_open_poll"] opaque rlOpenPoll : IO (Array String)
-/-- Round 4 B3 (`c/ideil_gui_web.m`): the web window. -/
-@[extern "ideil_gui_web_open"] opaque rlWebOpen (url title : @& String) (x y w h : UInt32) : IO Unit
-@[extern "ideil_gui_web_load"] opaque rlWebLoad (url : @& String) : IO Unit
-@[extern "ideil_gui_web_close"] opaque rlWebClose : IO Unit
-@[extern "ideil_gui_web_poll"] opaque rlWebPoll : IO (Array String)
-@[extern "ideil_gui_web_frame"] opaque rlWebFrame : IO (Array UInt32)
 /-- Round 5 B8 (`c/ideil_gui_webview.m`, `_webview2.m`): web tabs. -/
 @[extern "ideil_gui_webview_show"] opaque rlWvShow (id : UInt32) (url : @& String) (x y w h : UInt32) : IO Unit
 @[extern "ideil_gui_webview_hide"] opaque rlWvHide (id : UInt32) : IO Unit
@@ -105,7 +99,7 @@ initialize cellSize : IO.Ref (Nat × Nat) ← IO.mkRef (10, 20)
 /-- The cell under the pointer, from the last mouse batch. -/
 initialize pointerCell : IO.Ref (Option (Nat × Nat)) ← IO.mkRef none
 
-/-- Round 4 B3: with `IDEIL_WEB_TRACE=1`, each web window call and event on stderr as
+/-- Round 4 B3 / round 5 B8: with `IDEIL_WEB_TRACE=1`, each web view call and event on stderr as
 `web <monotonic ms> <kind>\t<arg>` (gui-smoke's check, the load time in QA). -/
 def webTrace (l : String) : IO Unit := do
   if (← IO.getEnv "IDEIL_WEB_TRACE") == some "1" then IO.eprintln s!"web {← IO.monoMsNow} {l}"
@@ -228,20 +222,6 @@ def backend (font : String := "") : Backend where
   pollOpen := rlOpenPoll
   imageClear := rlImageClear
   drawImage d := rlImage d.path d.x.toUInt32 d.y.toUInt32 d.w.toUInt32 d.h.toUInt32 d.scalePct.toUInt32
-  webOpen url title fr := do  -- round 4 B3
-    let (x, y, w, h) := fr.getD (0, 0, 0, 0)
-    webTrace s!"open\t{url}"
-    rlWebOpen url title x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32
-  webLoad url := do webTrace s!"load\t{url}"; rlWebLoad url
-  webClose := rlWebClose
-  webPoll := do
-    let ls ← rlWebPoll
-    for l in ls do webTrace l
-    return ls
-  webFrame := do
-    match (← rlWebFrame).toList.map (·.toNat) with
-    | [x, y, w, h] => return if w == 0 then none else some (x, y, w, h)
-    | _ => return none
   -- round 5 B8: web tabs
   webViewShow i url x y w h := do
     webTrace s!"show\t{i}\t{url}\t{x} {y} {w} {h}"

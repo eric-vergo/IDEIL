@@ -1,4 +1,4 @@
-import Ideil.UI.RunCore
+import Ideil.UI.RunWebTab
 
 /-!
 # Blueprint build, serve and cancel (round 4 B1)
@@ -75,7 +75,7 @@ def openServed (s : State) (web : Bool) : State × Array Cmd :=
   let b := s.blueprint
   match b.url? with
   | some url =>
-    if web then ({ s with message := s!"Opening {url} in the web view" }, #[.io (.webOpen url "Blueprint")])
+    if web then s.openWebTab url "Blueprint" (reuse := (·.url.startsWith url))  -- round 5 B8: a web tab
     else ({ s with message := s!"Opening {url} in the browser" }, #[.openUrl url])
   | none =>
     let mark (s : State) := addPending s fun p => if web then { p with web := true } else { p with browser := true }
@@ -128,8 +128,9 @@ def firePending (s : State) : State × Array Cmd := Id.run do
     match b.url? with
     | some url =>
       if p.web then
-        s := { s with message := s!"Opening {url} in the web view" }
-        cs := cs.push (.io (.webOpen url "Blueprint"))
+        let (s', c') := s.openWebTab url "Blueprint" (reuse := (·.url.startsWith url))  -- round 5 B8
+        s := s'
+        cs := cs ++ c'
       if p.browser then
         s := { s with message := s!"Opening {url} in the browser" }
         cs := cs.push (.openUrl url)

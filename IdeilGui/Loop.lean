@@ -97,7 +97,6 @@ def platformOf (b : Backend) : Platform where
     match ← b.pickPath (k == .folder) dir.toString with
     | some p => return if p.isEmpty then .cancelled else .picked p
     | none => return .cancelled
-  web := some { openWin := b.webOpen, load := b.webLoad, close := b.webClose, frame := b.webFrame }  -- round 4 B3
   -- round 5 B8: web tabs (`front` raises a detached tab's window)
   webTabGo := some fun id v => if v == "front" then b.webViewDetach id "" "" else b.webViewGo id v
 
@@ -113,12 +112,6 @@ def openPathsOf (root : System.FilePath) (ps : Array String) : IO (Array (System
     if let some (f, _) := out[0]? then
       out := #[(← Ideil.Project.Tree.rootOfDir (f.parent.getD "/"), true)] ++ out
   return out
-
-/-- Round 4 B3: a `kind\turl` line of `Backend.webPoll` as its event (split at the first tab). -/
-def webEventOf (l : String) : Event :=
-  match l.splitOn "\t" with
-  | k :: rest => .app (.webEvent k 0 ("\t".intercalate rest))
-  | [] => .app (.webEvent l 0 "")
 
 /-- Round 5 B8: a `kind\tid\targ` line of `Backend.webViewPoll`: `key` (an IDEIL key the focused
 page left: `IdeilGui.Keys` packing) becomes that key, the rest `AppMsg.webEvent kind id arg`. -/
@@ -147,7 +140,6 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   if !opened.isEmpty then
     let ps ← openPathsOf sh.st.tree.root opened
     if !ps.isEmpty then evs := evs.push (.app (.openPaths ps))
-  evs := evs ++ (← b.webPoll).map webEventOf  -- round 4 B3: the web window
   evs := evs ++ (← b.webViewPoll).flatMap webTabEventsOf  -- round 5 B8: web tabs
   if ← b.shouldClose then evs := evs.push .closeRequest
   return ({ sh with lastMotion, deadGraveAt }, evs)
@@ -169,7 +161,7 @@ whose `endFrame` gathers it (raylib). -/
 def present (b : Backend) (sh : Shell) : IO Shell := do
   let now ← IO.monoMsNow
   if !sh.needFrame && sh.prev.isSome && !(← b.frameWanted) then
-    let woke ← b.idle (if now < sh.activeUntil || sh.st.web.isOpen || !sh.st.webTabs.isEmpty then 16 else 100)  -- B3, B8: WebKit's run loop
+    let woke ← b.idle (if now < sh.activeUntil || !sh.st.webTabs.isEmpty then 16 else 100)  -- B8: WebKit's run loop
     return if woke then { sh with needFrame := true } else sh
   let mut sh := { sh with activeUntil := now + 500 }
   let t := guiTitle sh.st

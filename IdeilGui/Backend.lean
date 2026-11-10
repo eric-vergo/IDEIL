@@ -100,18 +100,6 @@ structure Backend where
   imageClear : IO Unit := pure ()
   /-- Round 4 C3: store one image; the backend draws all stored ones over every frame. -/
   drawImage : ImageDraw → IO Unit := fun _ => pure ()
-  /-- Round 4 B3 (`c/ideil_gui_web.m`): show `url` in the web window titled `title` (a new window
-  at the frame `(x, y, w, h)` in Cocoa points, else beside the main window). -/
-  webOpen : (url title : String) → Option (Nat × Nat × Nat × Nat) → IO Unit := fun _ _ _ => pure ()
-  /-- Round 4 B3: load another URL in the web window. -/
-  webLoad : String → IO Unit := fun _ => pure ()
-  /-- Round 4 B3: order the web window out (it reports `closed`). -/
-  webClose : IO Unit := pure ()
-  /-- Round 4 B3: the web window's events since the last call, `kind\turl` lines (`nav`, `done`,
-  `fail`, `jump`, `closed`). -/
-  webPoll : IO (Array String) := pure #[]
-  /-- Round 4 B3: the web window's frame, `none` when there is none. -/
-  webFrame : IO (Option (Nat × Nat × Nat × Nat)) := pure none
   -- round 5 B8: web tabs (`c/ideil_gui_webview.m`, `_webview2.m`); rects in window points
   /-- Show tab `id`'s web view over the rect `x y w h` (window points, top-left origin); the first
   call creates it and loads `url`, later calls only move it (navigation: `webViewLoad`). -/

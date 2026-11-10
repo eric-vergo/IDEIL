@@ -21,6 +21,22 @@ open Ideil.Rt.IO
 def unescape (s : String) : String :=
   ((((s.replace "&quot;" "\"").replace "&#39;" "'").replace "&lt;" "<").replace "&gt;" ">").replace "&amp;" "&"
 
+/-- The names of a `data-lean-decls` value: space separated, a `«…»` part (Lean's escaping) may
+contain spaces. -/
+def splitNames (v : String) : Array String := Id.run do
+  let mut out : Array String := #[]
+  let mut cur := ""
+  let mut depth := 0
+  for c in v.toList do
+    if c == '«' then depth := depth + 1
+    if c == '»' && depth > 0 then depth := depth - 1
+    if c == ' ' && depth == 0 then
+      if !cur.isEmpty then out := out.push cur
+      cur := ""
+    else cur := cur.push c
+  if !cur.isEmpty then out := out.push cur
+  return out
+
 /-- The `id` of the element whose start tag contains `data-lean-decls` naming `name`, in one
 page's text (the first in document order). -/
 def idInPage (html name : String) : Option String := Id.run do
@@ -28,7 +44,7 @@ def idInPage (html name : String) : Option String := Id.run do
   let mut before := parts.headD ""
   for p in parts.drop 1 do
     let value := (p.splitOn "\"").headD ""
-    let names := ((unescape value).splitOn " ").filter (!·.isEmpty)
+    let names := splitNames (unescape value)
     if names.contains name then
       -- the start tag: from the last `<` before the attribute to the next `>` after it
       let tagStart := (before.splitOn "<").getLastD ""
