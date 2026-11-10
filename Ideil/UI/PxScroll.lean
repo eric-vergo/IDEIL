@@ -78,6 +78,28 @@ def unblend (c bg : Color) : Color :=
     .rgb (f r r0) (f g g0) (f b b0)
   | c, _ => c
 
+/-- VS Code's `auto` visibility: the slider shows while the pointer is over its pane (or it is
+dragged); the pane: the band's rows across the card (the editor's text, the side bar …). -/
+def shown (s : State) (p : PxLayout) (sl : Slider) : Bool :=
+  let dragging := s.drag == some (.scrollbar sl.pane)
+  let hov := s.hoverPt.any fun (x, y) => sl.band.contains x y
+  let pane : PxRect := match sl.pane with
+    | .tree => p.sidebar
+    | .panel => p.panel
+    | _ => ⟨sl.band.x - min sl.band.x 2000, sl.band.y, 2000 + sl.band.w, sl.band.h⟩
+  let near := s.hoverPt.any fun (x, y) => pane.contains x y && x + 1200 ≥ sl.band.x
+  dragging || hov || near
+
+/-- Round 5 V5: the panes whose slider is shown. -/
+def shownPanes (s : State) : Array Layout.ScrollPane :=
+  match (layout s).px with
+  | some p => (sliders s).filter (shown s p) |>.map (·.pane)
+  | none => #[]
+
+/-- Round 5 V5 (VIS-025): VS Code's slider fade-out (`.monaco-scrollable-element > .invisible.fade
+{ transition: opacity .8s linear }`). -/
+def fadeMs : Nat := 800
+
 def ops (s : State) : Array ChromeOp := Id.run do
   let l := layout s
   let some p := l.px | return #[]
@@ -85,18 +107,16 @@ def ops (s : State) : Array ChromeOp := Id.run do
   for sl in sliders s do
     let dragging := s.drag == some (.scrollbar sl.pane)
     let hov := s.hoverPt.any fun (x, y) => sl.band.contains x y
-    -- VS Code's `auto` visibility: the slider shows while the pointer is over its pane (or it is
-    -- dragged); the pane: the band's rows across the card (the editor's text, the side bar …)
-    let pane : PxRect := match sl.pane with
-      | .tree => p.sidebar
-      | .panel => p.panel
-      | _ => ⟨sl.band.x - min sl.band.x 2000, sl.band.y, 2000 + sl.band.w, sl.band.h⟩
-    let near := s.hoverPt.any fun (x, y) => pane.contains x y && x + 1200 ≥ sl.band.x
-    if !(dragging || hov || near) then continue
+    -- round 5 V5: a slider that stopped being shown fades out (its alpha down to 0 in 800 ms)
+    let alpha := if shown s p sl then 133 else
+      match s.sliderFades.find? (·.1 == sl.pane) with
+      | some (_, t0) => if s.nowMs < t0 + fadeMs then 133 * (t0 + fadeMs - s.nowMs) / fadeMs else 0
+      | none => 0
+    if alpha == 0 then continue
     let c := if dragging then bgOf s .scrollbarSliderActiveBg s.theme.dim.fg
       else if hov then bgOf s .scrollbarSliderHoverBg s.theme.dim.fg else bgOf s .scrollbarSliderBg s.theme.dim.fg
     -- round 5 V4: `.modern-ui .scrollbar>.slider` r4 (`cornerRadius.small`)
-    out := out.push (.rect sl.thumb.x sl.thumb.y sl.thumb.w sl.thumb.h (unblend c s.theme.editor.bg) VsM.radiusSmall 133)
+    out := out.push (.rect sl.thumb.x sl.thumb.y sl.thumb.w sl.thumb.h (unblend c s.theme.editor.bg) VsM.radiusSmall alpha)
   -- the side bar's sash while dragged or hovered
   let ss := sideSash p
   let line := fgOf s .sashHover s.theme.accent.fg
