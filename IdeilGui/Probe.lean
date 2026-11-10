@@ -23,6 +23,7 @@ overlay, the text on screen, the named targets) instead of on pixels. Keys:
 | `pinned`, `paused`, `goals` | the infoview's pin and pause, the goal lines |
 | `webtabs` | `id url [detached] [failed]` of each web tab, `; `-joined |
 | `screen`, `chrome` | the frame's cell text (rows joined by newlines) plus its pixel chrome's texts; only the chrome's texts |
+| `targetrects`, `cursorpt` | every target as `name x y w h` (`; `-joined; the golden masks), the text cursor's point |
 | `targets`, `target <name>` | every named target (`Ideil.UI.PxTargets`), or one's `x y w h` (`none`) |
 | `page <id> <query>` | the page's answer (`IdeilGui.WebTest.query`; asked again every 150 ms while an `expect` waits) |
 | `freshness` | the blueprint's freshness (`fresh`, `stale [chapters]`, `building`, `unknown`), its status label, ` building` while a build runs |
@@ -122,6 +123,10 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["screen"] => screenText scr ++ "\n" ++ chromeText scr
   | ["chrome"] => chromeText scr
   | ["targets"] => " ".intercalate ((PxTargets.lines s).toList.filter (!·.startsWith "#") |>.map fun l => (l.splitOn " ").headD "")
+  | ["targetrects"] => "; ".intercalate ((PxTargets.lines s).toList.filter (!·.startsWith "#"))
+  | ["cursorpt"] => match scr.cursorPt with
+    | some (x, y) => s!"{x} {y}"
+    | none => "none"
   | ["target", n] => match PxTargets.find? s n with
     | some r => s!"{r.x} {r.y} {r.w} {r.h}"
     | none => "none"

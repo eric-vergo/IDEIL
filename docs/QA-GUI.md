@@ -236,3 +236,41 @@ The GUI's chrome is drawn in window points between VS Code's floating cards
 
 `IDEIL_PX_CHROME=off` keeps V1's fallback: the whole cell grid at the window's origin, every chrome
 element in cells.
+
+## Assertions in scripts: `expect`, `probe`, `web` (WP5-T1b)
+
+`docs/decisions/WP5-T1b-harness.md`. A scripted run can now check behaviour itself; prefer this to shots
+whenever the effect is state or text:
+
+```
+expect [ms] <key…> <op> <pattern>   wait (default 10000 ms) until probe <key> satisfies <op>:
+                                    ~ contains, !~ does not, = equals, != (both trimmed);
+                                    else the app logs `ideil-gui script: expect failed (step n, ms):
+                                    <key> <op> <pattern>; got: <value>` and exits 3
+probe <key…>                        print `probe <key>\t<value>` (newlines as ⏎) on stderr
+web <id> <verb> [arg]               act in web tab <id>'s page: click <css>, clicktext <text>,
+                                    type <text>, key Enter|S-Enter|Esc, scroll <y>, eval <js>,
+                                    find (the in-page find bar), button <title> / close (the
+                                    detached window's strip buttons / close button)
+mouse <kind> @text:<s>[#n]          press where the frame's cells show <s> (`_` = space; #n the
+                                    n-th occurrence in reading order)
+mouse <kind> @chrome:<s>            press on the first pixel chrome label containing <s>
+```
+
+Probe keys (`IdeilGui/Probe.lean`): `tab title file kind cursor line lines dirty readonly diags tabs
+tabs2 group docs focus mode overlay message clipboard panel sidebar infoview prefs pinned paused
+goals webtabs freshness screen chrome targets`, `target <name>`, `filecount <path|$VAR> <text>`,
+`log <text>` (a web event line seen), `page <id> url|title|scrolly|win|findcount`, `page <id> text
+<css>`, `count <css>`, `attr <name> <css>`, `js <expr>`. `expect` reads the frame after the steps
+before it (it waits for a frame without injected events), so most `wait` guesses can go: write
+`menu Blueprint Open` then `expect 20000 page 1 title = …`.
+
+The flows (`tests/gui/t1b.sh [out] [web noper fresh infoview chrome search]`, run by `gui-smoke.sh`):
+`t1b_web_flow` (viewer: open, links, `lean:decl` → file and line, Reveal, history, find bar, detach /
+dock / close), `t1b_web_noper` (the real Noperthedron site when `/tmp/noper5/_out/site` exists: the
+light / dark switch across pages and a reload, `lean:decl`, Reveal, Ready to Prove, the graph),
+`t1b_fresh_flow` (stale → banner → rebuild → the changed page reloads at its scroll, fresh → no
+build, force, rebuild on save with its 2 s debounce, a failed rebuild's banner), `t1b_infoview` (the
+PLAN-3 infoview checklist), `t1b_chrome` (every chrome target by name with its effect), `t1b_search`.
+Limits: patterns lose repeated spaces (`2 goals` for `Tactic state  2 goals`); key routing into a
+focused page (Cmd-F, Cmd-C) is native and stays real-input QA.
