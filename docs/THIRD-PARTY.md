@@ -202,3 +202,22 @@ and update the commit and date above.
    END OF TERMS AND CONDITIONS
 
 ```
+
+## Codicons (VS Code icon font)
+
+- Files: `vendor/codicons/codicon.ttf` and `vendor/codicons/codicon.css` (unchanged copies), converted by
+  `scripts/gen-codicons.py` into `Ideil/UI/Codicon.lean` (name to code point table).
+- Source: npm `@vscode/codicons` 0.0.46-24 (fontVersion 1.15), <https://github.com/microsoft/vscode-codicons>,
+  downloaded 2026-11-09. sha256 of `codicon.ttf`:
+  `3819e4ae4b87350e7c37a5d8f24e71ada2f1f2ee58f7ce5ebc1f88e3c8c38c80`.
+- Copyright: Microsoft Corporation.
+- Licence: the icons and the font are CC BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>); the code and CSS
+  are MIT. The texts are in `vendor/codicons/LICENSE` and `vendor/codicons/LICENSE-CODE`.
+- Required attribution: "Codicons © Microsoft Corporation, CC BY 4.0, https://github.com/microsoft/vscode-codicons".
+- Modifications: none. The font and CSS are unchanged copies; the Lean table is a format conversion.
+- Ships in: the GUI app bundle as `IDEIL.app/Contents/Resources/codicon.ttf`, with the attribution in
+  `Contents/Resources/Credits.html` (source `mac/Credits.html`), shown by About IDEIL.
+
+To update: see `vendor/codicons/README.md` (`npm pack @vscode/codicons@<ver>`, copy the `dist` files, run
+`python3 -I scripts/gen-codicons.py vendor/codicons/codicon.css > Ideil/UI/Codicon.lean`), and update the version,
+date and sha256 above.

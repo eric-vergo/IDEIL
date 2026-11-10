@@ -2,6 +2,7 @@
 vendor/*/
 !vendor/README.md
 !vendor/patches/
+!vendor/codicons/
 tests/harness/node_modules/
 tests/harness/shots/
 docs/qa/**/*.png
