@@ -297,7 +297,12 @@ While a quick pick, the palette, a menu drawn in the window or a dialog is open 
 - **The terminal `ideil`**: Blueprint: Open shows the site in a standalone viewer window
   (`ideil-gui --viewer <url>`: one page, `◀ ▶ ⟳ Lean`, Quit and Close in its menu bar) when a window
   server is there (`launchctl managername` is `Aqua`, not over ssh); its `Lean` links jump in the
-  terminal. Otherwise (or with `IDEIL_VIEWER=off`) the browser opens and the message says so.
+  terminal. Otherwise (or with `IDEIL_VIEWER=off`) the browser opens and the message says why
+  (F-12, QA8-105: `Viewer disabled (IDEIL_VIEWER=off); …` or `No window server for the viewer; …`).
+- A page that cannot load (F-12, QA8-107): the tab keeps its URL, the message says
+  `Cannot load <url>: <reason> (⟳ tries again)`, the view shows an error page (WebKit answers a refused
+  port such as 9 with an empty page instead) and ⟳ loads the URL again. A `Lean` / `open in editor` link
+  in a detached page's window brings the main window to the front (QA8-104).
   `IDEIL_GUI_BIN` names the viewer binary (default: `ideil-gui` beside `ideil`, else
   `/Applications/IDEIL.app`).
 
@@ -363,6 +368,14 @@ were none, so the default stays ad hoc. Keeping projects outside the protected f
 - `~/Library/Caches/ideil/blueprint/<hash>.json`: the blueprint fingerprint record per project (round 5
   B9; `IDEIL_BLUEPRINT_CACHE=<dir>|off`; with `IDEIL_CONFIG=<file>` it is `<that directory>/blueprint-cache/`,
   with `IDEIL_CONFIG=off` memory only).
+- The web tabs' website data (localStorage — e.g. a blueprint site's light/dark choice —, cookies, the
+  HTTP cache): WebKit's default persistent store, `~/Library/WebKit/<bundle id>/` and
+  `~/Library/Caches/<bundle id>/` (`io.github.eric-vergo.ideil` for the app, `ideil-gui` for the bare
+  binary). F-12 (QA8-109): a run with `IDEIL_CONFIG` set (`off` or a file: QA, tests, `gui-drive.sh`) uses
+  a non-persistent store instead, so nothing of an isolated run lands there and its choices are not the
+  user's; WebKit offers no public API for a store in a chosen directory on macOS, so there is no store
+  beside the config file (`c/ideil_gui_webview4.m`). `scripts/gui-smoke.sh` fails if any web script changed
+  a file under those two `ideil-gui` directories.
 - The test executables and the pty harness switch all of these off, so tests never write under
   `~/.config` (F, QA6-506; `scripts/home-leak-check.sh`).
 

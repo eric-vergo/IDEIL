@@ -54,3 +54,13 @@ not start. Forks: `/Users/eric/Github/{verso,subverso,verso-blueprint}` (`docs/d
   viewer verified on the real Rokicki and Noperthedron sites; find bar, stable server port, Reveal
   section-name fix; T5-01 fixed; FEATURES 575 rows; qa stub 1824, pty 215).
 - 2026-11-10 02:12  B9 (Opus) dispatched.
+- 2026-11-10 03:23  V2 done and merged `51a798f` (Dark 2026 default generated from the installed VS Code 1.145.2,
+  188 slots, six presets, theme-sync qa stage; stub 1875, pty 215).
+- 2026-11-10 03:25  V3 (Opus) dispatched.
+- 2026-11-10 04:38  B9 done and merged `716f7d7` (fingerprint 1 ms, an up-to-date Open runs no vbp/lake,
+  background rebuild with in-place reload, rebuild on save; fork fixes -> `sbs` `bd847a90`; stub 1961, pty 216,
+  FEATURES 588 rows; the merge conflict in Commands.lean resolved keep-both by a Sonnet agent).
+- 2026-11-10 04:42  QA-1+QA-2 (Opus) dispatched.
+- 2026-11-10 05:40  QA-1+QA-2 done, merged `4d85c02` (103 items: 88 pass, 12 fail, 2 partial; 13 findings: 0 P1,
+  2 P2, 6 P3, 5 P4; 4 fork defects).
+- 2026-11-10 05:42  F-12 (Opus) dispatched.
