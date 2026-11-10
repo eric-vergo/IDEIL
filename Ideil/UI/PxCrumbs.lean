@@ -1,4 +1,5 @@
 import Ideil.UI.View
+import Ideil.UI.IconGap  -- round 5 V5
 import Ideil.UI.PxIcons
 
 /-!
@@ -55,7 +56,9 @@ def place (st : State) (x0 : Nat) : Array Seg := Id.run do
       | .symbol _ => some (cpSymbol, PxIcons.purple)
       | .dir _ => none
     if i > 0 then x := x + 16
-    let w := (if icon.isSome && m.icons then 19 else 0) + m.widthPt font 400 name
+    -- round 5 V5 (VIS-023): `IconGap`'s gaps (the file icon 16 + 6, a symbol's 1 + 16 + 6)
+    let site := match c with | .symbol _ => IconGap.Site.symbolCrumb | _ => .label
+    let w := (if icon.isSome && m.icons then IconGap.lead m site else 0) + m.widthPt font 400 name
     out := out.push { a, b, crumb := c, text := name, icon, x, w }
     x := x + w
   return out
@@ -97,8 +100,9 @@ def ops (s : State) : Array ChromeOp := Id.run do
       let mut x := g.x
       if let some (cp, ic) := g.icon then
         if m.icons then
-          out := out.push (.icon cp x iy 16 ic)
-          x := x + 19
+          let site := match g.crumb with | .symbol _ => IconGap.Site.symbolCrumb | _ => .label
+          out := out.push (.icon cp (x + IconGap.before site) iy 16 ic)
+          x := IconGap.labelX m site x
       out := out.push (.text x ty g.text font c)
     out := out.push .unclip
   return out
