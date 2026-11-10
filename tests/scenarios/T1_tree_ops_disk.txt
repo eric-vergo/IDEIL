@@ -1,0 +1,55 @@
+# WP5-T1: the Explorer's file operations on the real disk, from the palette (the stub checks in
+# LeanTests/M2Mouse.lean pin the reducer side; this runs the shell's jobs): Rename… renames the
+# active file on disk and the tab follows; New Folder… at the root creates the directory and
+# selects it; New File… inside it creates and opens the file; Delete… (dialog, Cancel selected,
+# Left picks Delete) removes it and closes its tab.
+env IDEIL_ENGINE=off
+write $TMP/proj/lakefile.lean import Lake\nopen Lake DSL\npackage proj\n
+write $TMP/proj/Main.lean def main : IO Unit := pure ()\n
+write $TMP/proj/Old.lean def o := 1\n
+open $TMP/proj/Old.lean 120x40
+expect_row -1 Old\.lean
+key C-b
+expect_row 0 ^ ▾ proj
+key F6
+key C-p
+type >Explorer: Rename
+key Enter
+expect Old\.lean
+type New.lean
+key Enter
+assert_file $TMP/proj/New.lean def o := 1\n
+assert_no_file $TMP/proj/Old.lean
+expect_row -1 New\.lean
+expect_not Old\.lean
+# New Folder… with the root row selected
+key F6
+key Home
+key C-p
+type >Explorer: New Folder
+key Enter
+type sub
+key Enter
+expect ▸ sub|▾ sub
+run test -d proj/sub
+# New File… goes into the selected (new) folder and opens the file
+key C-p
+type >Explorer: New File
+key Enter
+type T.lean
+key Enter
+expect_row -1 T\.lean
+run test -f proj/sub/T.lean
+# Delete… on the active file: the dialog, Cancel selected; Left selects Delete, Enter runs it
+key F6
+key C-p
+type >Explorer: Delete
+key Enter
+expect Delete
+key Left
+key Enter
+expect Deleted T\.lean
+assert_no_file $TMP/proj/sub/T.lean
+expect_row -1 New\.lean  Ln 1
+expect_row 2 ^     lakefile\.lean
+assert_file $TMP/proj/New.lean def o := 1\n
