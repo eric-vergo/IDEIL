@@ -745,6 +745,16 @@ def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=
   let scr := if !s.prefs.chrome.panelButtons || l.panel.w < 8 then scr else
     scr.putStr l.panel.y (l.panel.x + l.panel.w - 4) " ⤢ ×" s.theme.panelHeader 4
   let scr := drawPanelHeaderButtons scr s l  -- round 4 M2: ` [+]` / ` [⟳]` before them
+  -- round 5 V4: with pixel chrome the body is on `panel.background` (VS Code's #191A1B), not the
+  -- editor's: the default-background cells of the body take it
+  let scr := if s.pxGeom.isNone then scr else Id.run do
+    let pbg := s.theme.panelHeader.bg
+    let mut scr := scr
+    for r in [l.panel.y + 1:l.panel.y + l.panel.h] do
+      for c in [l.panel.x:l.panel.x + l.panel.w] do
+        let cell := scr.get r c
+        if cell.style.bg == .default then scr := scr.set r c { cell with style := { cell.style with bg := pbg } }
+    return scr
   -- WP3-U1: the sidebar's border column ends in `┴` on the header row (terminal only)
   if s.isGui || l.sidebar.isEmpty then scr else
   scr.set l.panel.y (l.sidebar.x + l.sidebar.w - 1) { ch := '┴', style := s.theme.border }

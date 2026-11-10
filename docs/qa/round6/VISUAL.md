@@ -53,3 +53,8 @@ Severity: **S1** glaring, **S2** noticeable side by side, **S3** subtle. Status:
 | VIS-037 | Title bar | The layout toggles' icons | always the filled icons, dim when off | the filled icon while shown, the `layout-*-off` outline while hidden (both in the title bar's foreground) | S3 | fixed (1) |
 | VIS-038 | Title bar | The traffic lights' spacing | centres 21, 41, 61 | 17, 40, 63 (the capture) | S3 | fixed (1) |
 | VIS-039 | Tabs | The first tab of the second group, active: a left cap and side next to the groups' border | cap + side | no left side or cap (`.tab.active:first-child` in every group) | S3 | fixed (1) |
+| VIS-040 | Web tabs | The toolbar is a monospace cell row (`◀ ▶ ⟳`, bold accent labels) | Menlo cells | Simple Browser's bar: codicon buttons, the URL in an input box, labelled actions | S2 | fixed (2): `PxWeb` (each item inside its own cells; presses keep the cell rules) |
+| VIS-041 | Panel | The panel's body on the editor background | #121314 | `panel.background` #191A1B (the capture: the terminal's body) | S2 | fixed (2) |
+| VIS-042 | Quick pick | Match highlights scattered (`Ligh**t** **Theme**`) | first occurrence of each character | a contiguous occurrence, a word start preferred (`matchesContiguousSubString`) | S2 | fixed (2) |
+| VIS-043 | Tabs (light) | The connected strip in Light 2026 | `editorWidget.background` #FAFAFD (strip and active tab nearly the same) | `editorGroupHeader.connectedTabsBackground` #EAEAEA | S2 | fixed (2): the `tabBarBorder` slot's bg (generated) |
+| VIS-044 | Dialogs | Secondary buttons' border | `button.border` (accent) | `button.secondaryBorder` #333536 | S3 | fixed (2) |

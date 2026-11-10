@@ -53,7 +53,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_webview_holes(uint32_t i, b_lean_obj_arg a, u
     CGMutablePathRef p = CGPathCreateMutable(); CGPathAddRect(p, NULL, o.bounds); NSMutableArray *hs = [NSMutableArray array];
     for (NSValue *r in rs) { NSRect q = r.rectValue;
       if (!cv.isFlipped) q.origin.y = cv.bounds.size.height - q.origin.y - q.size.height;
-      q = [o convertRect:q fromView:cv]; CGPathAddRect(p, NULL, q); [hs addObject:[NSValue valueWithRect:q]]; }
+      q = [o convertRect:q fromView:cv]; CGPathAddRoundedRect(p, NULL, q, 8, 8);  /* the boxes' r8 */ [hs addObject:[NSValue valueWithRect:q]]; }
     [o setValue:hs forKey:@"holes"];  /* IdeilWebHost's hitTest: presses there reach the GL view */
     CAShapeLayer *m = [CAShapeLayer layer]; m.frame = o.bounds; m.path = p; m.fillRule = kCAFillRuleEvenOdd;
     CGPathRelease(p); o.layer.mask = m; });
