@@ -100,6 +100,7 @@ def platformOf (b : Backend) : Platform where
     | none => return .cancelled
   -- round 5 B8: web tabs (`front` raises a detached tab's window)
   webTabGo := some fun id v => if v == "front" then b.webViewDetach id "" "" else b.webViewGo id v
+  webTabEval := some fun id tag js => b.webViewEval id tag js  -- round 5 B9
 
 /-- F-1 (QA7-101): documents sent to the running app, each with `true` for a folder. With no
 folder open and none among them, the first file's project (or its folder, `Tree.rootOfDir`)

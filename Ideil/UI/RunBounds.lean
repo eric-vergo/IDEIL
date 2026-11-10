@@ -34,7 +34,10 @@ def uiConfig (s : State) : UIConfig :=
     -- F-4 (QA6-408): an infoview that opened by itself keeps the saved choice
     infoview := if s.infoAuto && s.prefs.infoview then s.configSaved.infoview else some s.prefs.infoview,
     splitWidth := s.prefs.splitWidth,  -- round 4 C4
-    webFrame := s.web.frame? }  -- round 4 B3 (kept as read; round 5 B8 has no web window)
+    webFrame := s.web.frame?,  -- round 4 B3 (kept as read; round 5 B8 has no web window)
+    -- round 5 B9: written once toggled away from what the file said (default on)
+    blueprintAutoRebuild := if s.bpAuto.enabled == s.configSaved.blueprintAutoRebuild.getD true
+      then s.configSaved.blueprintAutoRebuild else some s.bpAuto.enabled }
 
 /-- Start from a config read at launch (`none`: `IDEIL_CONFIG=off`, nothing is saved;
 `some none`: no file yet). -/
@@ -51,7 +54,8 @@ def withConfig (s : State) (cfg? : Option (Option UIConfig)) : State :=
       infoWidth := max Layout.minInfoWidth c.infoWidth, panelRows := c.panelRows,
       sidebar := c.sidebar.getD s.prefs.sidebar, infoview := c.infoview.getD s.prefs.infoview,
       splitWidth := c.splitWidth } }  -- round 4 C4
-    { s with configOn := true, configSaved := raw, web := { s.web with frame? := raw.webFrame } }  -- B3
+    { s with configOn := true, configSaved := raw, web := { s.web with frame? := raw.webFrame },  -- B3
+             bpAuto := { s.bpAuto with enabled := raw.blueprintAutoRebuild.getD true } }  -- round 5 B9
 
 /-- `(commandBar, commandBarMinCols)` for `IDEIL_COMMAND_BAR` (`on`/`off` override) and the
 shell: on in the GUI; in the terminal on in windows of 100 columns or more (round 4 M3,

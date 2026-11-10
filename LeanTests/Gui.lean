@@ -74,6 +74,7 @@ def main : IO UInt32 := do
   Ideil.Project.ThemeFile.disabled.set true  -- F (QA6-506): nor its theme.conf
   Ideil.Project.Session.disabled.set true  -- round 4 W2: nor its sessions/
   Ideil.Project.ScratchFile.disabled.set true  -- round 4 B6: nor its scratch history
+  Ideil.Project.BlueprintCache.disabled.set true  -- round 5 B9: nor blueprint fingerprint records
   let red : Style := { fg := Color.red }
   -- 1. runs of equal style are merged; eol fills the rest of the row
   let scr := ((Screen.blank 10 2).putStr 0 0 "abc" red).putStr 0 3 "de"

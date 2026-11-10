@@ -83,6 +83,7 @@ render resolution) as a PNG when `endFrame` presents it; `true`: save the canvas
 @[extern "ideil_gui_webview_close"] opaque rlWvClose (id : UInt32) : IO Unit
 @[extern "ideil_gui_webview_load"] opaque rlWvLoad (id : UInt32) (url : @& String) : IO Unit
 @[extern "ideil_gui_webview_go"] opaque rlWvGo (id : UInt32) (verb : @& String) : IO Unit
+@[extern "ideil_gui_webview_eval"] opaque rlWvEval (id : UInt32) (js : @& String) : IO Unit  -- round 5 B9
 @[extern "ideil_gui_webview_detach"] opaque rlWvDetach (id : UInt32) (title url : @& String) : IO Unit
 @[extern "ideil_gui_webview_dock"] opaque rlWvDock (id : UInt32) : IO Unit
 @[extern "ideil_gui_webview_snapshot"] opaque rlWvSnapshot (id : UInt32) (path : @& String) : IO Bool
@@ -283,6 +284,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   webViewGo i v := do webTrace s!"go\t{i}\t{v}"; rlWvGo i.toUInt32 v
   webViewDetach i t url := do webTrace s!"detach\t{i}"; webShown.modify (·.filter (·.1 != i)); rlWvDetach i.toUInt32 t url
   webViewDock i := do webTrace s!"dock\t{i}"; rlWvDock i.toUInt32
+  webViewEval i tag js := do webTrace s!"eval\t{i}\t{tag}"; rlWvEval i.toUInt32 js  -- round 5 B9
   webViewSnapshot i p := rlWvSnapshot i.toUInt32 p
   webViewPoll := do
     let ls ← rlWvPoll

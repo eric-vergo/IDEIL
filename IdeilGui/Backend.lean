@@ -122,6 +122,9 @@ structure Backend where
   /-- The web tabs' events since the last call, `kind\tid\targ` lines (`nav`, `done`, `title`,
   `fail`, `jump`, `dock`, `closed`). -/
   webViewPoll : IO (Array String) := pure #[]
+  /-- Round 5 B9: run script `js` in tab `id`'s page (`tag` names it in the stub log; the
+  blueprint freshness banner and the reload that keeps the scroll, `RunBlueprintFresh`). -/
+  webViewEval : (id : Nat) → (tag js : String) → IO Unit := fun _ _ _ => pure ()
   -- round 5 V1 begin: pixel chrome (docs/decisions/WP5-V1-pixel-chrome.md; `c/ideil_gui_ui.c`,
   -- `_px.c`, `_icons.c`). Coordinates and sizes in window points (HiDPI scaling is the backend's),
   -- colours `0xRRGGBBAA` (alpha blends). The draw calls are stored like the decorations and replayed

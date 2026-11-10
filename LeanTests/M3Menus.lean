@@ -83,7 +83,8 @@ def exempt : Array (Command × String) := #[
   (.contextMenu, "mouse"),
   (.acceptPathPick, "hidden"), (.treeOpAccept, "hidden"),
   (.scratchRun, "button"), (.scratchClear, "button"), (.scratchHistory, "button"),
-  (.resetTheme, "button")]
+  (.resetTheme, "button"),
+  (.blueprintAutoRebuildToggle, "palette; the blueprint status item's menu while stale")]  -- round 5 B9
 
 def part1 (check : Check) : IO Unit := do
   -- 1. the bar and the tree
@@ -96,7 +97,7 @@ def part1 (check : Check) : IO Unit := do
   check "M3 Git = Commit…, Stash, Refresh | Diff with HEAD" (titlesOf "Git" == #["Commit…", "Stash", "Refresh", "", "Diff with HEAD"]) s!"{titlesOf "Git"}"
   check "M3 Terminal = New Shell, Kill Shell, Toggle Terminal" (titlesOf "Terminal" == #["New Shell", "Kill Shell", "Toggle Terminal"]) ""
   check "M3 Blueprint = Build, Build and Serve, Stop Server | Open, Open in Web View, Open in Browser, Reveal in Blueprint | Ready to Prove, Sorry Tracker"
-    (titlesOf "Blueprint" == #["Build", "Build and Serve", "Stop Server", "", "Open", "Open in Web View", "Open in Browser", "Reveal in Blueprint", "", "Ready to Prove", "Sorry Tracker"]) ""
+    (titlesOf "Blueprint" == #["Build", "Rebuild (force)", "Build and Serve", "Stop Server", "", "Open", "Open in Web View", "Open in Browser", "Reveal in Blueprint", "", "Ready to Prove", "Sorry Tracker"]) ""
   let edit := titlesOf "Edit"
   check "M3 Edit: Replace One / All, Toggle Match Case, Run Last Search Again, Duplicate / Move Line, Trigger Completion; no Quick Fix"
     (["Replace One", "Replace All", "Find: Toggle Match Case", "Run Last Search Again", "Duplicate Line", "Move Line Up", "Move Line Down", "Trigger Completion"].all edit.contains &&

@@ -409,6 +409,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.siteServed d u e) => s.siteServedMsg d u e  -- round 5 B8: the in-process site server
   | .app (.revealFound n l) => s.revealFoundMsg n l  -- round 5 B8: Reveal in Blueprint  -- round 4 B3: the web window; B2: `jump` → the Lean declaration
   | .app (.readyPageFound p) => s.readyPageFoundMsg p  -- round 5 B7: Blueprint: Ready to Prove
+  | .app (.blueprintChecked why v) => s.bpCheckedMsg why v  -- round 5 B9: the site against its sources
   | .app (.sorriesScanned root hits) => s.sorriesMsg root hits  -- round 4 B5: the sorry scan's answer
   | .app (.declFound n l) => s.declFoundMsg n l  -- round 4 B2 / round 5 B8: a jump's declaration
   | .app m =>
@@ -450,6 +451,7 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let (s', cmds) := let (s'', c) := s'.termSync; (s'', cmds ++ c)  -- WP3-T3: pty follows the panel
   let s' := s'.pruneWebTabs  -- round 5 B8: closed web tabs leave `webTabs` (the GUI closes their views)
   let (s', cmds) := let (s'', c) := s'.siteKick; (s'', cmds ++ c)  -- round 5 B8: a blueprint open after its build
+  let (s', cmds) := let (s'', c) := s'.bpKick e cmds; (s'', cmds ++ c)  -- round 5 B9: build end, rebuild on save, page loads
   let (s', cmds) := let (s'', c) := s'.configKick (cmds.any (· matches .quit)); (s'', c ++ cmds)  -- WP3-U9
   let (s', cmds) := let (s'', c) := s'.sessionKick (cmds.any (· matches .quit)); (s'', c ++ cmds)  -- round 4 W2
   if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)

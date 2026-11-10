@@ -32,8 +32,6 @@ inductive CheckWhy where
   /-- Blueprint: Open (and the other site opens): the site is already being shown; stale →
   a background rebuild. -/
   | opened
-  /-- Blueprint: Build / Build and Serve: fresh → nothing to do (a message); else build. -/
-  | build
   /-- Rebuild on save (debounced) or after a build that had a save queued: stale → rebuild. -/
   | auto
 deriving Repr, BEq, Inhabited
@@ -57,6 +55,8 @@ structure BlueprintFinished where
   pages : Array String := #[]
   /-- The fingerprint taken at the build's start was recorded as the site's (exit 0). -/
   committed : Bool := false
+  /-- No `vbp` ran: Blueprint: Build found the site up to date (the fingerprint matched). -/
+  skipped : Bool := false
 deriving Repr, BEq, Inhabited
 
 /-- Rebuild-on-save and build-queue bookkeeping (pure). -/

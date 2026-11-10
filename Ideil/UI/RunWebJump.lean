@@ -146,9 +146,13 @@ first, else built first. -/
 def openSite (s : State) (o : SiteOpen := {}) : State × Array Cmd :=
   let b := s.blueprint
   if !b.detected && b.outDir.isEmpty then ({ s with message := "No Verso blueprint in this workspace" }, #[]) else
-  match s.site.url? with
-  | some base => if s.site.dir == b.outDir && b.outExists then s.openSiteAt base o else s.askSite o
-  | none => s.askSite o
+  let (s, cs) := match s.site.url? with
+    | some base => if s.site.dir == b.outDir && b.outExists then s.openSiteAt base o else s.askSite o
+    | none => s.askSite o
+  -- round 5 B9: the site is shown as it is; is it up to date? (`RunBlueprintFresh.bpCheckedMsg`)
+  if b.outExists && !b.building && !s.bpAuto.checking then
+    ({ s with bpAuto := { s.bpAuto with checking := true } }, cs.push (.io (.blueprintCheck s.bpRoot .opened)))
+  else (s, cs)
 
 /-- `AppMsg.siteServed`. -/
 def siteServedMsg (s : State) (dir : System.FilePath) (url? : Option String) (err : String) : State × Array Cmd :=

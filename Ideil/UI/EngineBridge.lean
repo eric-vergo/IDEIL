@@ -5,6 +5,7 @@ import Ideil.Kernel.Route
 import Ideil.Project.Engines
 import Ideil.Project.Build
 import Ideil.UI.DocsUrl  -- B4
+import Ideil.Project.BlueprintCache  -- round 5 B9
 
 /-!
 # Engine bridge
@@ -260,6 +261,22 @@ private def firstLine (s : String) : String :=
   | l :: _ => l
   | [] => s
 
+/-- Round 5 B9: a blueprint build as the bridge started it: the fingerprint of the inputs it
+builds from (recorded when it exits 0) and the site's page hashes before it (to report the pages
+it changed). `run? = none`: no `vbp` ran (Blueprint: Build found the site up to date). -/
+structure BpRun where
+  seq : Nat
+  run? : Option Project.Run
+  ws : Project.Workspace
+  info? : Option Project.BlueprintInfo
+  fp? : Option Project.BlueprintCache.Fingerprint
+  flags : Array String
+  pages : Array (String × UInt64)
+  /-- Reported to the reducer (`BlueprintUpdate.finished?`). -/
+  reported : Bool := false
+  /-- The report, once made. -/
+  finished? : Option BlueprintFinished := none
+
 /-- Refs written by background tasks (and read by the UI thread). -/
 structure Shared where
   engine : IO.Ref (Option Engine.Engine)
@@ -326,6 +343,12 @@ structure Shared where
   /-- The running (or last) `vbp build --serve`; it also sits in `build` while nothing else builds. -/
   serve : IO.Ref (Option Project.Run)
   -- round 4 B1 end
+  -- round 5 B9 begin
+  /-- The blueprint builds started (`BlueprintFinished.seq` counts them). -/
+  bpSeq : IO.Ref Nat
+  /-- The last blueprint build: what was known when it started (`BpRun`). -/
+  bpRun : IO.Ref (Option BpRun)
+  -- round 5 B9 end
 
 /-- State only touched by the UI thread. -/
 structure Local where
@@ -419,6 +442,8 @@ structure Local where
   /-- The build slot's blueprint run was seen building (to refresh `bpOutExists` when it ends). -/
   bpWasBuilding : Bool := false
   -- round 4 B1 end
+  /-- Round 5 B9: the `seq` of the last finished blueprint build sent. -/
+  bpFinSent : Nat := 0
 
 structure Bridge where
   cfg : Config
@@ -526,7 +551,8 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     declAnswer := ← IO.mkRef none
     verdictAnswer := ← IO.mkRef none
     supervisedFailed := ← IO.mkRef none
-    blueprintInfo := ← IO.mkRef none, blueprintRoot := ← IO.mkRef none, serve := ← IO.mkRef none }  -- round 4 B1
+    blueprintInfo := ← IO.mkRef none, blueprintRoot := ← IO.mkRef none, serve := ← IO.mkRef none  -- round 4 B1
+    bpSeq := ← IO.mkRef 0, bpRun := ← IO.mkRef none }  -- round 5 B9
   return { cfg, sh, loc := ← IO.mkRef { path, kind := cfg.kind } }
 
 /-- A tab without an engine: read-only (go-to-definition targets), unreadable, or (round 4 C1)
@@ -754,6 +780,63 @@ def blueprintWs (s : State) : IO (Option Project.Workspace) := do
     if let some ws ← Project.find? s.tree.root then return some ws
   Project.find? s.doc.path
 
+/-- Round 5 B9: start a blueprint build in the build slot. The fingerprint of the inputs is
+taken first (`BlueprintCache.compute`, a few ms: an mtime + size prefilter, nothing read when
+nothing changed); when the site is up to date with it and `force` is off, no `vbp` runs: the
+Build panel says so (a finished run, exit 0, `skipped`). Otherwise `lake exe vbp build --verbose`
+(+ the generic `--reproducible` when the project's VersoBlueprint has it) runs; the fingerprint
+and the site's page hashes are kept in `bpRun` for `pollBlueprint`. -/
+def startBlueprintBuild (br : Bridge) (ws : Project.Workspace) (force : Bool) : IO Unit := do
+  let t0 ← Ideil.Rt.IO.monoMs
+  let info? ← try ws.blueprint? catch _ => pure none
+  let flags ← try Project.BlueprintCache.generatorFlags ws catch _ => pure #[]
+  let rec? ← try Project.BlueprintCache.load ws.root catch _ => pure none
+  let fp? ← match info? with
+    | some info => try some <$> Project.BlueprintCache.compute ws info flags ((rec?.map (·.files)).getD #[]) catch _ => pure none
+    | none => pure none
+  let stamp? ← match info? with
+    | some info => Project.BlueprintCache.siteStamp info.outDir
+    | none => pure none
+  let seq ← br.sh.bpSeq.modifyGet fun n => (n + 1, n + 1)
+  let fresh := match fp?.map (Project.BlueprintCache.verdict · stamp? rec?) with
+    | some (.fresh _) => true
+    | _ => false
+  if fresh && !force then
+    let r ← Project.Run.message ws.root #[s!"$ lake {" ".intercalate (Project.vbpArgs .blueprint ++ flags).toList}",
+      s!"The blueprint is up to date: its sources, packages and flags are those of the last build (fingerprint {(fp?.map (·.total)).getD ""}); nothing to build.",
+      "Blueprint: Rebuild (force) builds anyway."] .blueprint 0
+    br.sh.build.set (some r)
+    br.sh.bpRun.set (some { seq, run? := none, ws, info?, fp?, flags, pages := #[] })
+    Project.BlueprintCache.trace s!"build {seq} skipped: fresh (no vbp) in {(← Ideil.Rt.IO.monoMs) - t0} ms"
+  else
+    let pages ← match info? with
+      | some info => try Project.BlueprintCache.pageHashes info.outDir catch _ => pure #[]
+      | none => pure #[]
+    let r ← Project.startWith ws .blueprint (Project.vbpArgs .blueprint ++ flags)
+    br.sh.build.set (some r)
+    br.sh.bpRun.set (some { seq, run? := some r, ws, info?, fp?, flags, pages })
+    Project.BlueprintCache.trace s!"build {seq} start{if force then " (force)" else ""}: lake {" ".intercalate (Project.vbpArgs .blueprint ++ flags).toList} ({(← Ideil.Rt.IO.monoMs) - t0} ms before the spawn, {pages.size} pages)"
+  br.loc.modify fun l => { l with buildSent := none }
+
+/-- Round 5 B9: the last blueprint build's report once it ended (computed once: the commit of its
+fingerprint on exit 0, the pages whose bytes changed). -/
+def bpFinished (br : Bridge) : IO (Option BlueprintFinished) := do
+  let some b ← br.sh.bpRun.get | return none
+  if let some f := b.finished? then return some f
+  let exit? ← match b.run? with
+    | none => pure (some 0)
+    | some r => r.exitCode.get
+  let some code := exit? | return none
+  let mut f : BlueprintFinished := { seq := b.seq, exit := code, skipped := b.run?.isNone }
+  if b.run?.isSome && code == 0 then
+    if let (some info, some fp) := (b.info?, b.fp?) then
+      let committed ← try Project.BlueprintCache.commit b.ws info fp b.flags catch _ => pure false
+      let after ← try Project.BlueprintCache.pageHashes info.outDir catch _ => pure #[]
+      f := { f with committed, pages := Project.BlueprintCache.changedPages b.pages after }
+  Project.BlueprintCache.trace s!"build {b.seq} ended: exit {code}, {f.pages.size} pages changed{if f.committed then ", recorded" else ""}"
+  br.sh.bpRun.set (some { b with finished? := some f })
+  return some f
+
 /-- Round 4 B1: `Cmd.blueprint op`. A build takes the lake build slot (single-flight with `lake
 build`; a serve run sitting in the slot is replaced, it keeps running in `serve`); a serve run
 has its own slot and also shows in the Build panel while nothing else builds; stop cancels the
@@ -765,15 +848,12 @@ def onBlueprint (br : Bridge) (s : State) (op : BlueprintOp) : IO Unit := do
     br.sh.build.set (some r)
     br.loc.modify fun l => { l with buildSent := none }
   match op with
-  | .build =>
+  | .build | .buildForce =>
     if let some r ← br.sh.build.get then
       if (← r.running) && r.kind != .blueprintServe then return
     match ← blueprintWs s with
     | none => noProject .blueprint
-    | some ws =>
-      let r ← Project.startWith ws .blueprint (Project.vbpArgs .blueprint)
-      br.sh.build.set (some r)
-      br.loc.modify fun l => { l with buildSent := none }
+    | some ws => startBlueprintBuild br ws (force := op == .buildForce)
   | .serve =>
     if let some r ← br.sh.serve.get then
       if ← r.running then return
@@ -888,11 +968,14 @@ def pollBlueprint (br : Bridge) (s : State) (loc : Local) : IO (Local × Option 
     if let some i := info? then loc := { loc with bpOutExists := ← Ideil.Rt.IO.fileExists (i.outDir / "index.html") }
   loc := { loc with bpWasBuilding := building }
   let outDir := (info?.map (·.outDir.toString)).getD ""
+  let fin? ← if building then pure none else bpFinished br  -- round 5 B9
   let key := (info?.isSome, outDir, url?, serving, building, exit?, loc.bpOutExists)
-  if loc.bpSent == some key then return (loc, none)
-  loc := { loc with bpSent := some key }
+  let finSeq := (fin?.map (·.seq)).getD 0
+  if loc.bpSent == some key && loc.bpFinSent == finSeq then return (loc, none)
+  loc := { loc with bpSent := some key, bpFinSent := finSeq }
   return (loc, some { detected? := some info?.isSome, outDir? := some outDir, url? := some url?, serving? := some serving,
-                      building? := some building, exit? := some exit?, outExists? := some loc.bpOutExists })
+                      building? := some building, exit? := some exit?, outExists? := some loc.bpOutExists,
+                      finished? := fin? })
 
 def onRestart (br : Bridge) (_s : State) : IO Unit := do
   let now ← IO.monoMsNow

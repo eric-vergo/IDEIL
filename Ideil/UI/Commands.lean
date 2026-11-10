@@ -113,6 +113,11 @@ inductive Command where
   (`RunWebJump`). -/
   | webDetach | webDock | blueprintReveal
   -- B8 end
+  -- B9 begin
+  /-- Round 5 B9: build the blueprint whatever its fingerprint says (`RunBlueprintFresh`);
+  turn rebuild-on-save (the `blueprintAutoRebuild` setting) on or off. -/
+  | blueprintRebuildForce | blueprintAutoRebuildToggle
+  -- B9 end
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -156,7 +161,8 @@ def all : Array Command := #[
   treeNewFile, treeNewFolder, treeRename, treeDelete, treeOpAccept, newTerminal, searchAgain,  -- round 4 M2
   blueprintWorkQueue, sorryTracker,  -- round 4 B5
   toggleScrollbars,  -- round 4 M3
-  webDetach, webDock, blueprintReveal]  -- round 5 B8
+  webDetach, webDock, blueprintReveal,  -- round 5 B8
+  blueprintRebuildForce, blueprintAutoRebuildToggle]  -- round 5 B9
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -313,6 +319,8 @@ def title : Command → String
   | webDetach => "View: Move Web Page to New Window"  -- round 5 B8
   | webDock => "View: Dock Web Page"
   | blueprintReveal => "Blueprint: Reveal in Blueprint"
+  | blueprintRebuildForce => "Blueprint: Rebuild (force)"  -- round 5 B9
+  | blueprintAutoRebuildToggle => "Blueprint: Toggle Rebuild on Save"
 
 
 /-- Round 4 W3: the command's stable name for `~/.config/ideil/commands`: its constructor name
