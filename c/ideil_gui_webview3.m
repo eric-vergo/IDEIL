@@ -2,7 +2,7 @@
  * The host view of each tab's WKWebView in the main window (c/ideil_gui_webview.m): it keeps the keys,
  * clicks and scrolls the page leaves from the GLFW view (its next responder: letters would type into the
  * editor), reports a click in the page ("focus id") and, with the page holding the keys, sends Cmd-C/V/X/
- * A/Z/Shift-Z/F to the page, leaves Cmd-Q/H/M/, to the menu bar and queues the other Cmd/Ctrl/F-keys for
+ * A/Z/Shift-Z to the page (Cmd-F: the find bar of c/ideil_gui_webfind.m), leaves Cmd-Q/H/M/, to the menu bar and queues the other Cmd/Ctrl/F-keys for
  * IDEIL ("key id <packed>": WebKit would keep them, GLFW never sees the modifiers). ideil_webview_key:
  * the same edit keys for c/ideil_gui_menu.m's -fire: (a detached window's page). */
 #ifdef __APPLE__
@@ -11,6 +11,7 @@
 #include <stdint.h>
 void ideil_webview_push(NSString *kind, long i, NSString *arg);
 BOOL ideil_webview_edit(NSString *key, NSEventModifierFlags m);
+BOOL ideil_webview_find(void);  /* c/ideil_gui_webfind.m (round 5 B7) */
 /* A key the page left, packed as IdeilGui.Keys (ASCII = GLFW/raylib key code for printable keys; bit 24
  * Ctrl or Cmd, 25 Shift, 26 Alt, 27 Cmd), pushed as "key id <n>"; 0 when it is not one for IDEIL. */
 static uint32_t packed(NSEvent *e) {
@@ -72,10 +73,7 @@ BOOL ideil_webview_edit(NSString *key, NSEventModifierFlags m) {
   if (!ideil_webview_focused() || !(m & NSEventModifierFlagCommand) || (m & (NSEventModifierFlagOption | NSEventModifierFlagControl))) return NO;
   BOOL sh = (m & NSEventModifierFlagShift) != 0;
   NSString *k = key.lowercaseString;
-  if ([k isEqualToString:@"f"] && !sh) {
-    NSMenuItem *t = [NSMenuItem new]; t.tag = NSTextFinderActionShowFindInterface;
-    [NSApp sendAction:@selector(performTextFinderAction:) to:nil from:t]; return YES;
-  }
+  if ([k isEqualToString:@"f"] && !sh) return ideil_webview_find();  /* B7: the page's find bar */
   NSDictionary<NSString *, NSString *> *sel = sh ? @{@"z": @"redo:"}
     : @{@"c": @"copy:", @"v": @"paste:", @"x": @"cut:", @"a": @"selectAll:", @"z": @"undo:"};
   NSString *s = sel[k];

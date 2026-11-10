@@ -183,7 +183,12 @@ def declAtCursor (s : State) : String :=
   let decl? := enc.reverse.find? fun x => x.kind != "namespace" && x.kind != "section"
   match decl? with
   | some d =>
-    let ns := (enc.filter (·.kind == "namespace")).map (·.name)
+    -- round 5 B7: Lean's document symbols give a `section` the namespace kind too; only a line
+    -- that says `namespace` adds to the name (Rokicki's `section Bounded` made `….Bounded.norm_…`)
+    let isNs (x : UISymbol) : Bool := x.kind == "namespace" &&
+      !((s.buf.getLine x.range.1.line).trimAscii.toString.startsWith "section" ||
+        (s.buf.getLine x.selection.1.line).trimAscii.toString.startsWith "section")
+    let ns := (enc.filter isNs).map (·.name)
     let ns := ns.filter fun n => !d.name.startsWith (n ++ ".")
     ".".intercalate (ns.toList ++ [d.name])
   | none => RunDocs.wordAt s s.buf.cur

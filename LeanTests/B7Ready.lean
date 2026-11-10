@@ -4,6 +4,7 @@ import IdeilGui.Menu
 import IdeilGui.Script
 import Ideil.UI.EngineBridge
 import Ideil.Project.BlueprintAnchors
+import Ideil.Project.Serve
 
 /-! Round 5 B7: what is left of the non-HTML blueprint, run from `LeanTests/Gui.lean`'s `main`.
 1. Blueprint: Ready to Prove (the round-4 Work Queue's entry point): the `findReadyPage` job, the
@@ -15,6 +16,8 @@ import Ideil.Project.BlueprintAnchors
 3. `BlueprintManifest` (Reveal's fallback): `splitHref`, `nodeOf` (literate declarations, unknown
    names, bad JSON).
 4. Nothing of the reader / work queue is left: no such menu rows, commands or panel tab.
+5. The site server's stable port (`Serve.preferredPort`: the page's origin, and so its stored light /
+   dark choice, survives a restart).
 docs/decisions/WP5-B7-removal.md. -/
 
 namespace B7Ready
@@ -62,6 +65,16 @@ def run (check : Check) : IO Unit := do
   let (_, tc) := evs t [.app (.readyPageFound (some "Ready-to-Prove/index.html"))]
   check "B7 terminal: the page in the viewer" (hasJob tc (· == .viewerOpen "http://127.0.0.1:9/Ready-to-Prove/")) s!"{repr tc}"
   check "B7 command title" (Command.blueprintWorkQueue.title == "Blueprint: Ready to Prove") ""
+  -- the declaration at the cursor: a `section` (namespace kind in Lean's symbols) adds nothing
+  let syms : Array UISymbol := #[
+    { name := "RC", kind := "namespace", selection := (⟨0, 10⟩, ⟨0, 12⟩), depth := 0, range := (⟨0, 0⟩, ⟨6, 0⟩) },
+    { name := "Bounded", kind := "namespace", selection := (⟨1, 8⟩, ⟨1, 15⟩), depth := 1, range := (⟨1, 0⟩, ⟨5, 0⟩) },
+    { name := "t", kind := "theorem", selection := (⟨2, 8⟩, ⟨2, 9⟩), depth := 2, range := (⟨2, 0⟩, ⟨3, 4⟩) }]
+  let sd := (g.modifyDoc fun d => { d with buf := Buffer.ofString "namespace RC\nsection Bounded\ntheorem t : True := by\n  trivial\nend Bounded\nend RC\n", symbols := syms }).setCursorAt ⟨3, 2⟩
+  check "B7 declAtCursor: a section is not part of the name" (sd.declAtCursor == "RC.t") sd.declAtCursor
+  -- a web tab has no infoview (it had one beside the page: "Plain Text file; no engine")
+  let gi := { g2 with prefs := { g2.prefs with infoview := true } }
+  check "B7 a web tab: no infoview, the page gets the width" ((layout gi).infoview.w == 0 && gi.cur.kind.isWeb) s!"{(layout gi).infoview.w}"
   -- 2. finding the page
   let fx : System.FilePath := "tests/fixtures/blueprint/_out/site/html-multi"
   let p1 ← Ideil.Project.BlueprintAnchors.readyPage fx
@@ -90,6 +103,15 @@ def run (check : Check) : IO Unit := do
   check "B7 nodeOf: statement entries only, `written` when no `canonical`" (nodeOf m "X.t" == some ("Ch/index.html", "t")) s!"{nodeOf m "X.t"}"
   check "B7 nodeOf: literate declarations, sub-pages" (nodeOf m "X.d" == some ("Ch/Sub/index.html", "d")) ""
   check "B7 nodeOf: unknown name, bad JSON" (nodeOf m "X.none" == none && nodeOf "{" "X.t" == none) ""
+  -- 5. the stable port
+  let pp := Ideil.Project.Serve.preferredPort "tests/fixtures/web-site"
+  check "B7 preferredPort: the same for the same root, in 41000..48999"
+    (pp == Ideil.Project.Serve.preferredPort "tests/fixtures/web-site" && 41000 ≤ pp && pp < 49000) s!"{pp}"
+  -- the port may be taken by another process: then any free port is fine
+  let busy ← (try (do let (fd, _) ← Ideil.Rt.Net.listen pp; fd.close; pure false) catch _ => pure true)
+  let srv ← Ideil.Project.Serve.ensure "tests/fixtures/web-site"
+  check "B7 ensure: on the preferred port (when it was free)" (srv.port == pp || !busy) s!"{srv.port} {pp}"
+  Ideil.Project.Serve.stopCurrent
   -- 4. nothing left of the reader and the queue
   let titles := Command.all.map (·.title)
   check "B7 no reader / work-queue command" (!titles.any (fun t => t == "Blueprint: Open Reader" || t == "Blueprint: Work Queue" ||

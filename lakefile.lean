@@ -208,6 +208,11 @@ target ideil_gui_webview3_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_webview3.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webview3.m"
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc"] "cc"
+/-- Round 5 B7: find in page (Cmd-F on a focused web page). -/
+target ideil_gui_webfind_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_webfind.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webfind.m"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc"] "cc"
 target ideil_gui_webview2_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_webview2.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webview2.m"
@@ -334,7 +339,8 @@ lean_exe «ideil-gui» where
     ideil_gui_keys_o, ideil_gui_glyphs_o, ideil_gui_menu_o,
     ideil_gui_cocoa_o, ideil_gui_idle_o,
     ideil_gui_image_o, ideil_gui_open_o,  -- round 4 C3
-    ideil_gui_webview_o, ideil_gui_webview2_o, ideil_gui_webview3_o]  -- round 5 B8
+    ideil_gui_webview_o, ideil_gui_webview2_o, ideil_gui_webview3_o,  -- round 5 B8
+    ideil_gui_webfind_o]  -- round 5 B7
   -- `-e`: start at the trampoline in c/ideil_gui_main.c (see docs/decisions/WP-14-main-thread.md).
   -- F-A: raylib is linked statically (`libraylib.a`, with the GLFW it bundles) so that
   -- c/ideil_gui_keys.c can call GLFW's public API, which Homebrew's dylib does not export.
