@@ -17,8 +17,8 @@ void ideil_webview_push(NSString *kind, long i, NSString *arg) {
   @synchronized (g_evs) { if (g_evs.count < 64) [g_evs addObject:[NSString stringWithFormat:@"%@\t%ld\t%@", kind, i, arg ?: @""]]; }
   ideil_gui_wake(); }
 static long idOf(WKWebView *v) { return [g_views allKeysForObject:v].firstObject.longValue; }
-NSView *ideil_webview_host(long i);  /* c/ideil_gui_webview3.m */
-void ideil_webview_host_drop(long i);
+NSView *ideil_webview_host(long i);  /* c/ideil_gui_webview3.m */ WKWebsiteDataStore *ideil_webview_store(void);
+void ideil_webview_host_drop(long i); void ideil_webview_failed(WKWebView *v, long i, NSError *e); void ideil_webview_raise_main(void);
 NSWindow *ideil_webview_main(void) {  /* the raylib (GLFW) window */
   for (NSWindow *w in NSApp.windows) if ([NSStringFromClass(w.contentView.class) hasPrefix:@"GLFW"]) return w;
   return nil; }
@@ -36,7 +36,7 @@ WKWebView *ideil_webview_get(long i) { return g_views[@(i)]; }
   [v evaluateJavaScript:@"document.title" completionHandler:^(id t, NSError *e) {
     if ([t isKindOfClass:NSString.class] && [t length]) ideil_webview_push(@"title", i, t); }]; }
 - (void)webView:(WKWebView *)v didFailProvisionalNavigation:(WKNavigation *)n withError:(NSError *)e {
-  if (e.code != NSURLErrorCancelled) ideil_webview_push(@"fail", idOf(v), [e.userInfo[NSURLErrorFailingURLErrorKey] absoluteString]); }
+  if (e.code != NSURLErrorCancelled) ideil_webview_failed(v, idOf(v), e); }  /* F-12 (QA8-107): c/ideil_gui_webview4.m */
 - (WKWebView *)webView:(WKWebView *)v createWebViewWithConfiguration:(WKWebViewConfiguration *)c  /* target=_blank */
     forNavigationAction:(WKNavigationAction *)a windowFeatures:(WKWindowFeatures *)f { [v loadRequest:a.request]; return nil; }
 @end
@@ -47,7 +47,7 @@ void ideil_webview_load(WKWebView *v, NSString *u) { NSURL *url = [NSURL URLWith
 WKWebView *ideil_webview_make(long i, NSString *u) {  /* main thread */
   if (!g_evs) { g_evs = [NSMutableArray array]; g_views = [NSMutableDictionary dictionary]; g_del = [IdeilTabDelegate new]; }
   WKWebView *v = g_views[@(i)]; if (v) return v;
-  WKWebViewConfiguration *c = [WKWebViewConfiguration new];
+  WKWebViewConfiguration *c = [WKWebViewConfiguration new]; c.websiteDataStore = ideil_webview_store();  /* QA8-109 */
   [c.userContentController addUserScript:[[WKUserScript alloc] initWithSource:
     @"document.documentElement.setAttribute('data-lean-links','')" injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:NO]];
   NSView *o = ideil_webview_host(i);  /* the view lives in its host for good (moved by show / detach) */
@@ -81,13 +81,13 @@ LEAN_EXPORT lean_obj_res ideil_gui_webview_load(uint32_t i, b_lean_obj_arg url, 
   ideil_gui_on_main(^{ @autoreleasepool { WKWebView *v = g_views[@(i)]; if (v) ideil_webview_load(v, u); }});
   return lean_io_result_mk_ok(lean_box(0));
 }
-/* back / forward / reload / focus / blur (the toolbar row Lean draws, and the tab's focus). */
+/* back / forward / reload / focus / blur (the toolbar row Lean draws, and the tab's focus); main (F-12, QA8-104). */
 LEAN_EXPORT lean_obj_res ideil_gui_webview_go(uint32_t i, b_lean_obj_arg verb, lean_obj_arg wo) {
   NSString *s = @(lean_string_cstr(verb));
   ideil_gui_on_main(^{ WKWebView *v = g_views[@(i)]; if (!v) return;
     if ([s isEqualToString:@"back"]) [v goBack]; else if ([s isEqualToString:@"forward"]) [v goForward];
     else if ([s isEqualToString:@"reload"]) [v reload]; else if ([s isEqualToString:@"blur"]) unfocus(v);
-    else if ([s isEqualToString:@"focus"] && !v.hidden) [v.window makeFirstResponder:v]; });
+    else if ([s isEqualToString:@"focus"] && !v.hidden) [v.window makeFirstResponder:v]; else if ([s isEqualToString:@"main"]) ideil_webview_raise_main(); });
   return lean_io_result_mk_ok(lean_box(0));
 }
 LEAN_EXPORT lean_obj_res ideil_gui_webview_poll(lean_obj_arg wo) {

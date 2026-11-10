@@ -42,6 +42,9 @@ structure WebTab where
   title : String := ""
   detached : Bool := false
   loadSeq : Nat := 0
+  /-- F-12 (QA8-107): the last load of `url` failed (the view shows an error page; ⟳ loads `url`
+  again instead of reloading that page). -/
+  failed : Bool := false
 deriving Repr, BEq, Inhabited
 
 /-- Round 5 B8: what the GUI shell last told the native web views (`IdeilGui.WebSync`). -/

@@ -270,7 +270,10 @@ def webTabEvent (s : State) (kind : String) (id : Nat) (arg : String) : State ×
     | "viewer-jump" => let (s, c) := s.webJump arg; (s, c ++ next)
     | "viewer-closed" => ({ s with message := "Blueprint viewer closed" }, next)
     | _ => (s, next)
-  else if kind == "jump" then s.webJump arg
+  else if kind == "jump" then
+    -- F-12 (QA8-104): a jump from a detached page's window brings the main window to the front
+    let (s', c) := s.webJump arg
+    if (s.webTab? id).any (·.detached) then (s', c.push (.io (.webTabGo id "main"))) else (s', c)
   else s.webTabMsg kind id arg
 
 end State
