@@ -5,6 +5,8 @@ vendor/*/
 tests/harness/node_modules/
 tests/harness/shots/
 docs/qa/**/*.png
+# curated, downscaled blueprint review shots (WP5-S4) are committed
+!docs/qa/round6/blueprint/*.png
 *.ndjson
 __pycache__/
 .claude/
