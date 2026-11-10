@@ -392,6 +392,12 @@ def sidebarMinCols : Nat := 100
 /-- Text columns the editor keeps next to the infoview (today's 57-column rule for width 40). -/
 def infoReserve : Nat := gutterCols + 11
 def minSidebarWidth : Nat := 16
+
+/-- Round 5 F-3 (FINDINGS-3 V-7): the side bar's minimum in the GUI, VS Code's 170 points. -/
+def minSidebarPt : Nat := 170
+
+/-- The cells of `minSidebarPt` at a cell `cw` hundredths of a point wide (at least `minSidebarWidth`). -/
+def minSidebarCellsFor (cw : Nat) : Nat := max minSidebarWidth ((minSidebarPt * 100 + max cw 1 - 1) / max cw 1)
 /-- P6: the sidebar width actually used: `prefs.sidebarWidth` clamped to `[16, cols / 2]`. -/
 def sidebarWidthFor (p : LayoutPrefs) (cols : Nat) : Nat :=
   max minSidebarWidth (min p.sidebarWidth (cols / 2))

@@ -543,7 +543,7 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
       match s.pxGeom, m.pt with
       | some g, some (x, _) =>
         let cw := max g.cellW 1
-        let pt := max (Layout.minSidebarWidth * cw / 100) (min (x - min x (VsM.actX + VsM.actW)) (hi * cw / 100))
+        let pt := max Layout.minSidebarPt (min (x - min x (VsM.actX + VsM.actW)) (hi * cw / 100))  -- F-3: VS Code's 170
         ({ s with prefs := { s.prefs with sidebarPt := pt, sidebarWidth := max Layout.minSidebarWidth ((pt * 100 + cw / 2) / cw) } }.ensureVisible, #[])
       | _, _ =>
       ({ s with prefs := { s.prefs with sidebarWidth := w } }.ensureVisible, #[])

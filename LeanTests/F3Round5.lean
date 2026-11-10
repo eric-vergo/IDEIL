@@ -326,7 +326,21 @@ def trash (check : Check) : IO Unit := do
      !t2 && !(← (tmp / "y.lean").pathExists)) ""
   IO.FS.removeDirAll tmp
 
+/-- FINDINGS-3 visual: the side bar's minimum is 170 points (a drag far left stops there); Go Forward
+is dimmed and takes no hover pill without a place to go. -/
+def visualS3 (check : Check) : IO Unit := do
+  let s := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
+  let l := layout s
+  let d := { s with drag := some .sidebarBorder }
+  let (d1, _) := update d (.mouse { kind := .drag, button := .left, col := l.sidebar.x + 1, row := 5, pt := some (60, 300) })
+  check "V-7 the side bar's minimum: 170 points" (d1.prefs.sidebarPt == 170) s!"{d1.prefs.sidebarPt}"
+  let some (_, _, b, _) := (PxTitle.items s).find? (·.1 == "title.forward") | check "V-4 forward" false ""; return
+  let ops := PxTitle.ops { s with hoverPt := some (b.x + 3, b.y + 3) }
+  check "V-4 Go Forward without forward history: no hover pill under the pointer"
+    (!ops.any fun | .rect x y w h _ _ => x == b.x && y == b.y && w == b.w && h == b.h | _ => false) ""
+
 def run (check : Check) : IO Unit := do
+  visualS3 check
   trash check
   tabClip check
   gearMenu check

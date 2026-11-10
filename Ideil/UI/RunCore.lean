@@ -66,7 +66,9 @@ def sidebarWidthBy (s : State) (d : Int) (word : Buffer → Buffer) : State × A
   if (layout s).sidebar.w == 0 then
     if s.focus == .editor then s.moveSel true word else (s, #[])
   else
-    let w := max Layout.minSidebarWidth (Int.toNat (Int.ofNat s.prefs.sidebarWidth + d))
+    -- F-3 (FINDINGS-3 V-7): the GUI keeps VS Code's 170 points
+    let lo := match s.pxGeom with | some g => Layout.minSidebarCellsFor g.cellW | none => Layout.minSidebarWidth
+    let w := max lo (Int.toNat (Int.ofNat s.prefs.sidebarWidth + d))
     ({ s with prefs := { s.prefs with sidebarWidth := w } }, #[.redraw])
 
 /-- Delete from the cursor to the word boundary `f` gives (Alt-Backspace / Alt-D), or the

@@ -84,11 +84,15 @@ def ops (s : State) : Array ChromeOp := Id.run do
     out := out.push (.text (x0 + (if m.icons then 20 else 0)) (c.y + (22 - min 22 (m.lineBox 12)) / 2) txt 12 (fgOf s .commandBar fgOn))
   if m.icons then
     for (k, cp, b, _) in items s do
+      -- F-3 (FINDINGS-3 V-4): Go Forward is lit only with a place to go to other than here (a
+      -- forward entry equal to the current place goes nowhere), and a dimmed arrow takes no hover
+      let here := s.navHere?
       let on := match k with
-        | "title.back" => !s.nav.back.isEmpty | "title.forward" => !s.nav.fwd.isEmpty
+        | "title.back" => !s.nav.back.isEmpty | "title.forward" => s.nav.fwd.any (some · != here)
         | "title.sidebar" => !l.sidebar.isEmpty | "title.panel" => !l.panel.isEmpty | "title.infoview" => !l.infoview.isEmpty
         | _ => true
-      let hov := s.hoverPt.any fun (x, y) => b.contains x y
+      let nav := k == "title.back" || k == "title.forward"
+      let hov := (on || !nav) && s.hoverPt.any fun (x, y) => b.contains x y
       if hov then out := out.push (.rect b.x b.y b.w b.h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
       -- round 5 V4: VS Code's layout toggles: the filled icon while the part is shown, its `-off`
       -- outline while hidden; the infoview on but yielding to a split (F-12, QA8-103): filled, dim
