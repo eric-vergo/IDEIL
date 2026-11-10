@@ -11,6 +11,11 @@
 #     - else: the site is written and the build exits 0.
 #   lake build                               one line, exit 0.
 #   anything else (`--no-build setup-file`, `env printenv`): exit 1 (the embedded engine runs without a search path).
+# Round 5 B9: every invocation is appended to $IDEIL_FAKE_LAKE_LOG when set (`lake <args>`: "no vbp ran" is
+# asserted on it); a `.sleep` file in the project root makes `vbp build` sleep that many seconds first (a build
+# long enough to see `rebuilding`); a `.change` file names a site page (`Two/index.html`) the build rewrites with
+# new bytes (a page a rebuild changed), then is removed.
+[ -n "${IDEIL_FAKE_LAKE_LOG:-}" ] && echo "lake $*" >> "$IDEIL_FAKE_LAKE_LOG"
 case "$1" in
   exe)
     echo "Blueprint: starting html-multi build"
@@ -22,9 +27,13 @@ case "$1" in
       wait $!
       exit 0
     fi
+    if [ -e .sleep ]; then sleep "$(cat .sleep)"; fi
     # round 4 B2: a site copied in beforehand (tests/fixtures/blueprint/_out) is kept, so a rebuild re-reads the same pages
-    mkdir -p _out/site/html-multi
+    mkdir -p _out/site/html-multi/-verso-data
     [ -e _out/site/html-multi/index.html ] || printf '<html><body>fake blueprint</body></html>\n' > _out/site/html-multi/index.html
+    # round 5 B9: every build rewrites the manifest (the site stamp), a `.change` page gets new bytes
+    printf '{"built": "%s"}\n' "$(date +%s)" > _out/site/html-multi/-verso-data/blueprint-manifest.json
+    if [ -e .change ]; then p="_out/site/html-multi/$(cat .change)"; mkdir -p "$(dirname "$p")"; echo "<!-- rebuilt $(date +%s%N) -->" >> "$p"; rm -f .change; fi
     case "$*" in
       *--serve*)
         echo "Preview URL: http://127.0.0.1:8123/"

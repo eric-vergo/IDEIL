@@ -1,0 +1,73 @@
+# Round 5 B9: blueprint freshness in the terminal. The fake project of tests/fixtures/blueprint/mkproj.sh (fake
+# `lake` through ELAN_HOME; it appends every invocation to IDEIL_FAKE_LAKE_LOG, so "no vbp ran" is a count),
+# fingerprint records in $TMP/cache (IDEIL_BLUEPRINT_CACHE), the check / build lines in IDEIL_BLUEPRINT_TRACE.
+# With no window server the site goes to the browser (IDEIL_OPEN_URL, a fake opener writing $TMP/opened.txt).
+# 1. no site: Open builds once, then opens; 2. Open again: fresh, no vbp; 3. Build with nothing changed: no
+# vbp, "up to date"; 4. an unrelated file changed: still no vbp; 5. a chapter edited: Open shows the old site
+# at once, "out of date (Chapter)", `rebuilding: Chapter` in the status bar, one background vbp; 6. a restart
+# keeps the record: Open runs no vbp; 7. Rebuild (force) builds although nothing changed.
+env IDEIL_ENGINE=embedded
+env ELAN_HOME=$TMP/elan
+env IDEIL_OPEN_URL=$TMP/open.sh
+env IDEIL_FAKE_LAKE_LOG=$TMP/lake.log
+env IDEIL_BLUEPRINT_CACHE=$TMP/cache
+env IDEIL_BLUEPRINT_TRACE=$TMP/trace.txt
+timeout 20
+run bash $ROOT/tests/fixtures/blueprint/mkproj.sh $TMP
+run rm -f $TMP/proj/.slow
+open $TMP/proj/A.lean 160x40
+expect \| blueprint
+# 1. no site yet: Open builds first (one vbp), then serves and opens it; the build is recorded
+key F1
+expect IDEIL commands
+type Blueprint: Open<Enter>
+expect \| blueprint :[0-9]+
+run for i in $(seq 1 50); do grep -q '^http://127.0.0.1:[0-9]*/$' $TMP/opened.txt 2>/dev/null && exit 0; sleep 0.2; done; exit 1
+run test "$(grep -c 'exe vbp build' $TMP/lake.log)" = 1
+run for i in $(seq 1 50); do ls $TMP/cache/*.json >/dev/null 2>&1 && exit 0; sleep 0.2; done; exit 1
+# 2. up to date: Open again runs no vbp (the check says fresh)
+key F1
+expect IDEIL commands
+type Blueprint: Open<Enter>
+run for i in $(seq 1 50); do grep -q '^check fresh' $TMP/trace.txt && exit 0; sleep 0.2; done; exit 1
+run sleep 1; test "$(grep -c 'exe vbp build' $TMP/lake.log)" = 1
+# 3. Blueprint: Build with nothing changed: no vbp, the Build panel says so
+key F1
+expect IDEIL commands
+type Blueprint: Build<Enter>
+expect up to date
+run grep -q 'skipped: fresh (no vbp)' $TMP/trace.txt
+run test "$(grep -c 'exe vbp build' $TMP/lake.log)" = 1
+# 4. a file outside the blueprint's imports changed: still fresh
+run printf 'def other := 2\n' > $TMP/proj/Other.lean
+key F1
+expect IDEIL commands
+type Blueprint: Open<Enter>
+run for i in $(seq 1 50); do test "$(grep -c '^check fresh' $TMP/trace.txt)" -ge 2 && exit 0; sleep 0.2; done; exit 1
+run sleep 1; test "$(grep -c 'exe vbp build' $TMP/lake.log)" = 1
+# 5. a chapter edited: Open shows the old site at once and rebuilds in the background (2 s build)
+run printf 'import A\ndef chapter := 2\n' > $TMP/proj/blueprint/Chapter.lean
+run echo 2 > $TMP/proj/.sleep
+key F1
+expect IDEIL commands
+type Blueprint: Open<Enter>
+expect out of date \(Chapter\)
+expect_row -1 rebuilding: Chapter
+run grep -q '^check stale \[Chapter\]' $TMP/trace.txt
+run for i in $(seq 1 50); do test "$(grep -c 'exe vbp build' $TMP/lake.log)" = 2 && exit 0; sleep 0.2; done; exit 1
+expect_not rebuilding
+run rm -f $TMP/proj/.sleep
+# 6. a restart keeps the record (the cache directory): Open runs no vbp
+open $TMP/proj/A.lean 160x40
+expect \| blueprint
+key F1
+expect IDEIL commands
+type Blueprint: Open<Enter>
+run for i in $(seq 1 50); do test "$(grep -c '^check fresh' $TMP/trace.txt)" -ge 3 && exit 0; sleep 0.2; done; exit 1
+run sleep 1; test "$(grep -c 'exe vbp build' $TMP/lake.log)" = 2
+# 7. Rebuild (force): one more vbp although nothing changed
+key F1
+expect IDEIL commands
+type Blueprint: Rebuild (force)<Enter>
+run for i in $(seq 1 50); do test "$(grep -c 'exe vbp build' $TMP/lake.log)" = 3 && exit 0; sleep 0.2; done; exit 1
+run grep -q 'start (force)' $TMP/trace.txt

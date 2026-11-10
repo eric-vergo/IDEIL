@@ -38,6 +38,11 @@ class B8ViewerTest(unittest.TestCase):
         self.proj = os.path.join(self.tmp, "proj")
         os.remove(os.path.join(self.proj, ".slow"))
         shutil.copytree(os.path.join(ROOT, "tests", "fixtures", "blueprint", "_out"), os.path.join(self.proj, "_out"))
+        # round 5 B9: a site built after its sources (copytree keeps the fixture's old mtimes, which
+        # would make it stale and start a background rebuild whose message replaces the viewer's)
+        for d, _, fs in os.walk(os.path.join(self.proj, "_out")):
+            for f in fs:
+                os.utime(os.path.join(d, f))
         self.viewer = os.path.join(self.tmp, "fake-viewer.sh")
         with open(self.viewer, "w") as f:
             f.write(FAKE_VIEWER % self.tmp)

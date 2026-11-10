@@ -249,6 +249,7 @@ def bpPageLoaded (s : State) (id : Nat) : State × Array Cmd :=
 
 /-- The update hook (`Update.update`): a finished build, the save debounce, page loads. -/
 def bpKick (s : State) (e : Event) (cmds : Array Cmd) : State × Array Cmd := Id.run do
+  let before := (s.blueprint.freshLabel, s.message)
   let mut s := s.bpSaveSeen cmds
   let mut out : Array Cmd := #[]
   if let some f := s.blueprint.finished? then
@@ -269,6 +270,8 @@ def bpKick (s : State) (e : Event) (cmds : Array Cmd) : State × Array Cmd := Id
     let (s', c) := s.bpPageLoaded id
     s := s'
     out := out ++ c
+  -- a build that ended on a tick changes the status bar with no input event: draw it
+  if e matches .tick _ && (s.blueprint.freshLabel, s.message) != before then out := out.push .redraw
   return (s, out)
 
 /-- The status item's menu while the site is stale or rebuilding. -/

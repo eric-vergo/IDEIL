@@ -388,10 +388,11 @@ def fileIn (d : System.FilePath) (canon : String) : System.FilePath :=
 /-- Records of this process, by canonical root (also when the cache directory is off). -/
 initialize memory : IO.Ref (Std.HashMap String Record) ← IO.mkRef {}
 
-def load (root : System.FilePath) : IO (Option Record) := do
+/-- `root`'s record: this process's, else the one in cache directory `d?` (`none`: memory only). -/
+def loadIn (d? : Option System.FilePath) (root : System.FilePath) : IO (Option Record) := do
   let canon ← Session.canonical root.toString
   if let some r := (← memory.get)[canon]? then return some r
-  let some d ← dir | return none
+  let some d := d? | return none
   try
     let f := fileIn d canon
     unless ← Ideil.Rt.IO.fileExists f do return none
@@ -403,12 +404,14 @@ def load (root : System.FilePath) : IO (Option Record) := do
     return some r
   catch _ => return none
 
-/-- Keep `r` for `root` (memory, and the cache file when on; written to a temporary name and
+def load (root : System.FilePath) : IO (Option Record) := do loadIn (← dir) root
+
+/-- Keep `r` for `root` (memory, and the file in `d?` when on; written to a temporary name and
 renamed, so a reader never sees half a file). -/
-def save (root : System.FilePath) (r : Record) : IO Unit := do
+def saveIn (d? : Option System.FilePath) (root : System.FilePath) (r : Record) : IO Unit := do
   let canon ← Session.canonical root.toString
   memory.modify (·.insert canon r)
-  let some d ← dir | return
+  let some d := d? | return
   try
     Ideil.Rt.IO.mkdirAll d
     let f := fileIn d canon
@@ -418,10 +421,13 @@ def save (root : System.FilePath) (r : Record) : IO Unit := do
     Ideil.Rt.IO.rename tmp f
   catch _ => pure ()
 
-/-- Forget `root`'s record (tests; Rebuild (force) does not need it). -/
+def save (root : System.FilePath) (r : Record) : IO Unit := do saveIn (← dir) root r
+
+/-- Forget `root`'s record and stat cache in this process (tests: a restart). -/
 def forget (root : System.FilePath) : IO Unit := do
   let canon ← Session.canonical root.toString
   memory.modify (·.erase canon)
+  lastFiles.modify (·.erase root.toString)
 
 /-! ## Checking -/
 
