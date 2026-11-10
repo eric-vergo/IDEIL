@@ -174,6 +174,33 @@ def keyName : Key → String
   | .tab => "Ctrl-I"
   | k => (repr k).pretty
 
+/-- Round 5 F-3 (QA8-312): the macOS text-navigation keys in the GUI editor, as VS Code's defaults on
+macOS (they come before the key map, whose Ctrl-Shift-Left / Alt-Left mean other things): Cmd-Left /
+Right line start (first non-blank, toggling, `cursorHome`) / end, Cmd-Up / Down the file's top /
+bottom, Option-Left / Right by word, each with Shift selecting; Cmd-Backspace / Cmd-Delete delete to
+the line's start / end (`deleteAllLeft` / `deleteAllRight`). `none`: not one of them. -/
+def macTextKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
+  if !s.isGui || s.mode != .normal || s.overlay.isSome then none else
+  -- VS Code on macOS: Go Back / Go Forward are Ctrl-- / Ctrl-Shift-- (the Control key, not Cmd)
+  if m.ctrl && !m.cmd && !m.alt && k == .char '-' then some (Command.run (if m.shift then .forward else .back) s) else
+  if s.focus != .editor then none else
+  let sh := m.shift
+  if m.cmd && !m.alt then
+    match k with
+    | .left => some (s.moveSel sh Ideil.Edit.LineOps.homeToggle)
+    | .right => some (s.moveSel sh (·.moveEnd))
+    | .up => some (s.moveSel sh (·.moveDocStart))
+    | .down => some (s.moveSel sh (·.moveDocEnd))
+    | .backspace => if sh then none else some (s.deleteWord (·.moveHome))
+    | .delete => if sh then none else some (s.deleteWord (·.moveEnd))
+    | _ => none
+  else if m.alt && !m.ctrl then
+    match k with
+    | .left => some (s.moveSel sh (·.wordLeft))
+    | .right => some (s.moveSel sh (·.wordRight))
+    | _ => none
+  else none
+
 /-- Steps 3-5 of the dispatch (no overlay open). -/
 def commandKey (s : State) (k : Key) (m : Mods) : State × Array Cmd :=
   let e := Event.key k m
@@ -192,6 +219,9 @@ def commandKey (s : State) (k : Key) (m : Mods) : State × Array Cmd :=
     | some r => r
     | none =>
     match s.welcomeKey Command.run k m with  -- WP4-W1: Enter / Esc on the Welcome tab
+    | some r => r
+    | none =>
+    match s.macTextKey k m with  -- F-3 (QA8-312)
     | some r => r
     | none =>
     match KeyMap.lookup s.focus e with

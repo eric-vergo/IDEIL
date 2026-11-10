@@ -175,7 +175,33 @@ def terminalOutline (check : Check) : IO Unit := do
   check "QA8-307 terminal Ctrl-T: the scanner's two theorems at once and after an empty engine answer"
     (!base.isGui && n s1 == 2 && n s2 == 2) s!"{n s1} {n s2}"
 
+/-- QA8-312: the macOS text-navigation keys in the GUI editor (VS Code's defaults on macOS); the
+terminal keeps its keys. -/
+def macKeys (check : Check) : IO Unit := do
+  let txt := "def a := 1\n  def bb := 22\ndef c := 3\n"
+  let g : State := { State.ofDoc { doc := { path := "/w/a.lean" }, buf := Buffer.ofString txt } 120 30 with isGui := true }
+  let at_ (s : State) (l c : Nat) : State := s.setBuf (s.buf.setCursor ⟨l, c⟩)
+  let k (s : State) (key : Key) (m : Mods) : State := (update s (.key key m)).1
+  let cmd : Mods := { ctrl := true, cmd := true }
+  let s0 := at_ g 1 8
+  let p (s : State) := (s.buf.cursor.line, s.buf.cursor.col)
+  check "QA8-312 Cmd-Up / Cmd-Down: the file's top / bottom"
+    (p (k s0 .up cmd) == (0, 0) && p (k s0 .down cmd) == (3, 0)) s!"{p (k s0 .up cmd)} {p (k s0 .down cmd)}"
+  check "QA8-312 Cmd-Left: the first non-blank, again: column 0; Cmd-Right: the line's end"
+    (p (k s0 .left cmd) == (1, 2) && p (k (k s0 .left cmd) .left cmd) == (1, 0) && p (k s0 .right cmd) == (1, 14)) s!"{p (k s0 .left cmd)}"
+  check "QA8-312 Option-Left / Option-Right: by word"
+    (p (k s0 .left { alt := true }) == (1, 6) && p (k s0 .right { alt := true }) == (1, 11)) s!"{p (k s0 .left { alt := true })} {p (k s0 .right { alt := true })}"
+  let sel := k s0 .up { cmd with shift := true }
+  check "QA8-312 Shift variants select (Cmd-Shift-Up: to the top, the anchor kept)"
+    (p sel == (0, 0) && sel.anchor == some ⟨1, 8⟩) ""
+  let del := k s0 .backspace cmd
+  check "QA8-312 Cmd-Backspace deletes to the line's start" (del.buf.getLine 1 == " := 22") (del.buf.getLine 1)
+  let t : State := at_ (State.ofDoc { doc := { path := "/w/a.lean" }, buf := Buffer.ofString txt } 120 30) 1 8
+  check "QA8-312 the terminal keeps Alt-Left (Go Back, not word left)"
+    (p (k t .left { alt := true }) == (1, 8)) s!"{p (k t .left { alt := true })}"
+
 def run (check : Check) : IO Unit := do
+  macKeys check
   terminalOutline check
   treeFocus check
   caretRounding check
