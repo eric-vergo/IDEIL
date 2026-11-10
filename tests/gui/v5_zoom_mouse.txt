@@ -1,0 +1,20 @@
+# Round 5 V5: editor zoom changes only the editor grid (VIS-046): the side bar, the panel keep their
+# points at zoom +3 and -2 (View > Zoom In / Out). Mouse-only; run by scripts/v3-shots.sh.
+resize 1440 900 pt
+wait 2500
+menu View Problems
+wait 500
+shot v5_zoom_0.png
+menu View Zoom In
+menu View Zoom In
+menu View Zoom In
+wait 800
+shot v5_zoom_p3.png
+menu View Zoom Out
+menu View Zoom Out
+menu View Zoom Out
+menu View Zoom Out
+menu View Zoom Out
+wait 800
+shot v5_zoom_m2.png
+quit

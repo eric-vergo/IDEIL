@@ -66,10 +66,11 @@ def Session.ofState (s : State) : Option Session :=
   let infoview := if s.infoAuto && s.prefs.infoview then
       (s.sessionSaved.bind (·.infoview)).orElse fun _ => s.configSaved.infoview
     else some s.prefs.infoview
+  let (sp, pts) := s.savedPanes  -- round 5 V5
   return some { root, tabs, active, sidebar := some s.prefs.sidebar, infoview,
-                sidebarWidth := some s.prefs.sidebarWidth, infoWidth := some s.prefs.infoWidth,
-                panelRows := s.prefs.panelRows, panelVisible := s.build.visible,
-                panelTab := panelTabName s.panel.tab, splitWidth := s.prefs.splitWidth }  -- C4
+                sidebarWidth := some sp.sidebarWidth, infoWidth := some sp.infoWidth,
+                panelRows := sp.panelRows, panelVisible := s.build.visible,
+                panelTab := panelTabName s.panel.tab, splitWidth := sp.splitWidth, panePts := pts }  -- C4
 
 namespace State
 
@@ -84,7 +85,11 @@ def applySessionPrefs (s : State) (sess : Session) : State :=
     sidebarWidth := (sess.sidebarWidth.map fun n => max Layout.minSidebarWidth (clampTo UIConfig.sidebarRange n)).getD p.sidebarWidth,
     infoWidth := (sess.infoWidth.map fun n => max Layout.minInfoWidth (clampTo UIConfig.infoRange n)).getD p.infoWidth,
     panelRows := sess.panelRows.map (clampTo UIConfig.panelRange),
-    splitWidth := sess.splitWidth }  -- round 4 C4
+    splitWidth := sess.splitWidth,  -- round 4 C4
+    -- round 5 V5: the session's points (none: the points follow its cells at the next sync)
+    sidebarPt := (sess.panePts.clamp.sidebar.orElse fun _ => sess.sidebarWidth.map fun _ => 0).getD p.sidebarPt,
+    infoPt := (sess.panePts.clamp.info.orElse fun _ => sess.infoWidth.map fun _ => 0).getD p.infoPt,
+    panelPt := sess.panePts.clamp.panel.getD 0, splitPt := sess.panePts.clamp.split.getD 0 }
   let s := { s with prefs := p, build := { s.build with visible := sess.panelVisible },
                     panel := { s.panel with tab := (panelTabOf? sess.panelTab).getD s.panel.tab } }
   if sess.infoview.isSome then { s with infoAuto := false } else s
