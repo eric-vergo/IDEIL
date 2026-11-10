@@ -65,11 +65,14 @@ def strips (s : State) : Array Strip := Id.run do
     let (y, h) := p.rowBand r.y
     let rect : PxRect := ⟨p.colX r.x, y, r.w * cw / 100, h⟩
     let (left, more, items) := st.tabBarItems r.w
-    let tabs := items.map fun (i, dx, lab) =>
+    -- round 5 V4: the tabs packed at their natural widths (`pxTabWidth`), not their cells' (whole
+    -- cells added up to 7 points to each); a point over a tab maps to its cells (`cellAt?`)
+    let x0 := rect.x + ((items[0]?.map (·.2.1)).getD 0) * cw / 100
+    let (tabs, _) := items.foldl (init := (#[], x0)) fun (acc, x) (i, dx, lab) =>
       let d := st.docs.getD i default
       let wc := Ideil.Term.listWidth lab.toList
-      { i, x := rect.x + dx * cw / 100, w := wc * cw / 100, label := d.pxTabName, active := i == st.active,
-        dirty := d.doc.dirty, cx := dx, cn := wc : Tab }
+      let w := min (wc * cw / 100) (State.pxTabWidth st.uiMetrics d)
+      (acc.push { i, x, w, label := d.pxTabName, active := i == st.active, dirty := d.doc.dirty, cx := dx, cn := wc : Tab }, x + w)
     some { st, cells := r, rect, tabs, left, more, focused }
   let mut out := #[]
   if let some t := one s l.tabBar true then out := out.push t
@@ -105,6 +108,54 @@ def topRounded (r : PxRect) (c : Color) (left right : Bool) : Array ChromeOp :=
     (if left then #[] else #[.rect r.x r.y rad half c]) ++
     (if right then #[] else #[.rect (r.x + r.w - min (r.x + r.w) rad) r.y rad half c])
 
+/-- `color-mix(in srgb, foreground 6%, strip)`: the connected strip's hover pill
+(`--modern-ui-editor-tab-hover-background`). -/
+def hoverBg (s : State) (strip : Color) : Color :=
+  match s.theme.editor.fg, strip with
+  | .rgb a b c, .rgb x y z =>
+    let mix (f g : UInt8) : UInt8 := ((f.toNat * 6 + g.toNat * 94 + 50) / 100).toUInt8
+    .rgb (mix a x) (mix b y) (mix c z)
+  | _, _ => bgOf s .tabHover strip
+
+/-- The connected tab's caps and shoulders (`--modern-ui-connected-tab-radius`, `cornerRadius.medium`
+6, + the 1 point stroke). -/
+def capR : Nat := 7
+
+/-- Round 5 V4: the active tab joined to the editor (VS Code's connected tabs): on the editor
+background, its top corners rounded by `capR` under the card's top border, 1 point sides in
+`tab.border`, no bottom border, and at each foot a shoulder: the strip's bottom border bends up
+into the side with the same radius. At the card's left (right) edge there is no side, cap or
+shoulder there (`.tab.active:first-child`: the card's border is the edge). `r` is the strip. -/
+def activeShape (r : PxRect) (t : Tab) (barBg edBg line : Color) (first last : Bool)
+    (leftBg rightBg : Color := barBg) : Array ChromeOp := Id.run do
+  let R := capR
+  let bot := r.y + r.h
+  let tall := r.h + 1 + R + 2
+  let mut out : Array ChromeOp := #[]
+  -- the body: clipped to the strip and the card's top border row above it
+  out := out.push (.clip r.x (r.y - min r.y 1) r.w (r.h + 1))
+  if first || last then
+    out := out ++ topRounded ⟨t.x, r.y, t.w, r.h⟩ edBg first last
+  out := out.push (.rect t.x (r.y - min r.y 1) t.w tall edBg (if first || last then 0 else R))
+  -- the outline: only the half that has a side (a tab at the card's edge uses the card's border)
+  let half := t.w / 2
+  if first && !last then out := out.push (.clip (t.x + half) (r.y - min r.y 1) (t.w - half) (r.h + 1))
+  if last && !first then out := out.push (.clip t.x (r.y - min r.y 1) half (r.h + 1))
+  if !(first && last) then
+    let (sx, sw) := if first then (t.x - min t.x 20, t.w + 20) else if last then (t.x, t.w + 20) else (t.x, t.w)
+    out := out.push (.stroke sx (r.y - min r.y 1) sw tall line 1 R)
+  if first != last then out := out.push .unclip
+  out := out.push .unclip
+  -- the shoulders: the strip's corner (fill and border) inside an R × R square at each foot
+  let foot (sx : Nat) (ax : Nat) (bg : Color) : Array ChromeOp :=
+    #[.clip sx (bot - R) R R, .rect sx (bot - R) R R edBg,
+      .rect ax (bot - 3 * R) (2 * R) (3 * R) bg R, .stroke ax (bot - 3 * R) (2 * R) (3 * R) line 1 R, .unclip]
+  out := out.push (.clip r.x r.y r.w r.h)
+  if !first && t.x + 1 ≥ R then out := out ++ foot (t.x + 1 - R) (t.x + 1 - 2 * R) leftBg
+  if !last then out := out ++ foot (t.x + t.w - 1) (t.x + t.w - 1) rightBg
+  out := out.push .unclip
+  return out
+
 /-- The ops of one strip. -/
 def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
   let th := s.theme
@@ -114,7 +165,9 @@ def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
   -- `editorGroupHeader.connectedTabsBackground` (#202122 in Dark 2026: `editorWidget.background`)
   let barBg := bgOf s .widget th.tabInactiveBg
   let edBg := th.editor.bg
-  let fgA := fgOf s .tabActive th.editor.fg
+  -- round 5 V4: modern UI's active tab label is `modernTab.activeForeground` = `list.inactiveSelectionForeground`
+  -- (#EDEDED), in the unfocused group too (`--modern-ui-editor-tab-unfocused-active-foreground`)
+  let fgA := fgOf s .listInactiveSel (fgOf s .tabActive th.editor.fg)
   let fgI := fgOf s .tabInactiveFg th.dim.fg
   let card := ((layout s).px.map (·.editor)).getD {}
   let atLeft := r.x ≤ card.x + 1
@@ -123,18 +176,29 @@ def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
   let lb := m.lineBox font
   let ty := r.y + (r.h - min r.h lb) / 2
   let iy := r.y + (r.h - min r.h 16) / 2
+  -- round 5 V4: the inactive tabs' hover pills, the dividers, then the active tab's connected shape
+  out := out.push (.clip r.x r.y r.w r.h)
+  for k in [0:st.tabs.size] do
+    let t := st.tabs[k]!
+    if t.active then continue
+    if hovered s ⟨t.x, r.y, t.w, r.h⟩ then
+      out := out.push (.rect (t.x + 2) r.y (t.w - min t.w 4) r.h (hoverBg s barBg) VsM.radiusSmall)
+    -- a divider between two inactive tabs (`.tab-divider`: `tab.border`, 1 × 16)
+    let prevActive := k > 0 && st.tabs[k - 1]!.active
+    if k > 0 && !prevActive then out := out.push (.rect t.x (r.y + (r.h - min r.h 16) / 2) 1 16 line)
+  out := out.push .unclip
+  if let some k := st.tabs.findIdx? (·.active) then
+    let t := st.tabs[k]!
+    -- a hovered neighbour's pill shows behind the shoulder's curve
+    let nb (j : Option Nat) : Color := match j.bind (st.tabs[·]?) with
+      | some u => if hovered s ⟨u.x, r.y, u.w, r.h⟩ then hoverBg s barBg else barBg
+      | none => barBg
+    out := out ++ activeShape r t barBg edBg line (atLeft && t.x ≤ r.x) (atRight && t.x + t.w + 2 ≥ r.x + r.w)
+      (nb (if k == 0 then none else some (k - 1))) (nb (some (k + 1)))
   out := out.push (.clip r.x r.y r.w r.h)
   for k in [0:st.tabs.size] do
     let t := st.tabs[k]!
     let hov := hovered s ⟨t.x, r.y, t.w, r.h⟩
-    if t.active then
-      out := out ++ topRounded ⟨t.x, r.y, t.w, r.h⟩ edBg (atLeft && t.x ≤ r.x) false ++
-        #[.rect t.x r.y 1 r.h line, .rect (t.x + t.w - 1) r.y 1 r.h line]
-    else
-      if hov then out := out.push (.rect t.x r.y t.w (r.h - 1) (bgOf s .tabHover edBg))
-      -- a divider between two inactive tabs
-      let prevActive := k > 0 && st.tabs[k - 1]!.active
-      if k > 0 && !prevActive then out := out.push (.rect t.x (r.y + (r.h - min r.h 16) / 2) 1 16 line)
     let (cp, ic) := match (st.st.docs.getD t.i default).kind with
       | .web _ => (PxIcons.cpGlobe, fgOf s .iconFg th.dim.fg)
       | .diff _ => (PxIcons.cpDiff, PxIcons.orange)
@@ -146,7 +210,7 @@ def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
     if m.icons then out := out.push (.icon cp x0 iy 16 ic)
     let lx := x0 + State.pxTabIcon + State.pxTabIconGap
     let room := t.w - min t.w (lx - t.x + State.pxTabActions)
-    let fg := if t.active && st.focused then fgA else if t.active then fgOf s .tabUnfocusedActiveFg fgA else fgI
+    let fg := if t.active then fgA else if hov then fgOf s .listHover (fgOf s .tabHover fgA) else fgI
     out := out.push (.text lx ty (m.ellipsize font 400 t.label room) font fg)
     -- the actions slot: × on the active / hovered tab, ● on a dirty one (× while hovered)
     let cb := closeBox t r
@@ -177,8 +241,17 @@ def ops (s : State) : Array ChromeOp := (strips s).flatMap (stripOps s)
 last cells but one); elsewhere `none` (the tile / band mapping applies: the tabs are the cells'). -/
 def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
   let st ← (strips s).find? (·.rect.contains x y)
-  let t ← st.tabs.find? fun t => (closeBox t st.rect).contains x y
-  return (st.cells.x + t.cx + t.cn - min t.cn 2, st.cells.y)
+  if let some t := st.tabs.find? fun t => (closeBox t st.rect).contains x y then
+    return (st.cells.x + t.cx + t.cn - min t.cn 2, st.cells.y)
+  -- round 5 V4: elsewhere on a (packed) tab: a cell of its label, proportionally (never its `×`)
+  if let some t := st.tabs.find? fun t => t.x ≤ x && x < t.x + t.w then
+    let k := (x - t.x) * t.cn / max t.w 1
+    return (st.cells.x + t.cx + min k (t.cn - min t.cn 3), st.cells.y)
+  -- between the last tab's end and its cells' end: the strip's empty part (no cell)
+  let last ← st.tabs.back?
+  if x ≥ last.x + last.w && x < st.rect.x + (last.cx + last.cn) * (((layout s).px.map (·.geom.cellW)).getD 700) / 100 then
+    return (s.cols, s.rows)
+  none
 
 /-- The command a press on a group action stands for (`splitEditor`; `more`: the tab menu of the
 group's active tab, as the shell's right press on its cell). -/
