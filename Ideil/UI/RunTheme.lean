@@ -73,6 +73,17 @@ def openThemePick (s : State) : State :=
   let q := { q with sel := (q.filtered.findIdx? fun (i, _) => (q.items[i]?.map (·.detail)) == some "current").getD 0 }
   { s with overlay := some (.quickPick q) }
 
+/-- F-12 (QA8-110): `AppMsg.themeRead`: apply the theme file as it is now. -/
+def themeReadMsg (s : State) (spec? : Option ThemeSpec) (path : String) : State × Array Cmd :=
+  match spec? with
+  | some sp =>
+    let (s, c) := { s with themeCustom? := some sp }.applyTheme sp
+    (s, c)
+  | none =>
+    let s := { s with themeCustom? := none }
+    if path.isEmpty then ({ s with message := "No theme file (IDEIL_THEME=off)" }, #[])
+    else ({ s with message := s!"No {(System.FilePath.mk path).fileName.getD path} (Preferences: Save Theme writes one)" }, #[])
+
 /-- `AppMsg.themeSaved`. -/
 def themeSavedMsg (s : State) (ok : Bool) (path : String := "theme.conf") : State × Array Cmd :=
   if ok then
@@ -96,10 +107,8 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .themeDarkPlus => some (s.applyTheme s.darkPlusPreset)  -- round 5 V2
   | .themeDarkModern => some (s.applyTheme .darkModern)
   | .themeLight2026 => some (s.applyTheme .light2026)
-  | .themeCustom =>
-    some (match s.themeCustom? with
-      | some sp => s.applyTheme sp
-      | none => ({ s with message := "No theme.conf (Preferences: Save Theme writes one)" }, #[]))
+  -- F-12 (QA8-110): the file is read again each time (an edit made outside IDEIL applies)
+  | .themeCustom => some (s, #[.io .readThemeFile])
   | _ => none
 
 end RunTheme

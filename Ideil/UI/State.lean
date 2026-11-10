@@ -172,6 +172,11 @@ inductive AppJob where
   answer; nothing in the terminal). -/
   | webTabEval (id : Nat) (tag : String) (js : String)
   -- B9 end
+  -- F12 begin
+  /-- Round 5 F-12 (QA8-110): read the theme file again (`ThemeFile.path`; answer:
+  `AppMsg.themeRead`), so View ▸ Custom Theme applies an edit made outside IDEIL. -/
+  | readThemeFile
+  -- F12 end
 deriving Repr, BEq, Inhabited
 
 /-- Round 4 B1: what `Cmd.blueprint` asks the engine bridge to do. -/

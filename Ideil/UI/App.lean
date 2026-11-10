@@ -532,6 +532,13 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
       let (ok, f) ← Ideil.Project.ThemeFile.save sp  -- F-4 (QA6-407): the path written
       return Event.app (.themeSaved ok f)
     sh := { sh with jobs := sh.jobs.push t }
+  -- F-12 (QA8-110): View ▸ Custom Theme reads the theme file again
+  | .io .readThemeFile =>
+    let t ← IO.asTask do
+      match ← Ideil.Project.ThemeFile.path with
+      | none => return Event.app (.themeRead none "")
+      | some f => return Event.app (.themeRead (← Ideil.Project.ThemeFile.read? f) f.toString)
+    sh := { sh with jobs := sh.jobs.push t }
   -- WP3-U10b: the theme editor's Save (the default file even with IDEIL_THEME=off)
   | .io (.saveThemeHome sp) =>
     let t ← IO.asTask do

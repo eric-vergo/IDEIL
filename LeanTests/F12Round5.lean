@@ -4,6 +4,7 @@ import IdeilGui.Menu
 import IdeilGui.Script
 import Ideil.UI.EngineBridge
 import Ideil.Project.Setup
+import Ideil.Project.ThemeFile
 
 /-! Round 5 F-12: the fixes of the QA-1 + QA-2 pass (`docs/qa/round6/FINDINGS-12.md`, the
 `QA8-1xx` / `QA8-2xx` rows of `docs/qa/BUGS.md`), run from `LeanTests/Gui.lean`'s `main`.
@@ -162,36 +163,6 @@ def webFail (check : Check) : IO Unit := do
   let (_, cj2) := evs s5 [.app (.webEvent "jump" 1 "lean:decl/t")]
   check "QA8-104 a jump from a docked page does not" (!cj2.any fun | .io (.webTabGo _ "main") => true | _ => false) ""
 
-/-- QA8-107: a failed load keeps the URL, says why, and ⟳ loads it again; QA8-104: a jump from a
-detached page raises the main window. -/
-def webFail (check : Check) : IO Unit := do
-  let (s1, _) := (gui).openWebTab "https://127.0.0.1:9/nothing" "Web View"
-  check "F-12 stale message: `Opening …` while the page loads" (s1.message.startsWith "Opening https://127.0.0.1:9/nothing") s1.message
-  let (s2, _) := evs s1 [.app (.webEvent "fail" 1 "https://127.0.0.1:9/nothing\tCould not connect to the server.")]
-  let w2 := s2.webTab? 1
-  check "QA8-107 fail: the URL kept, the tab marked failed, the message names URL and reason"
-    ((w2.map (·.url)) == some "https://127.0.0.1:9/nothing" && (w2.map (·.failed)) == some true &&
-     s2.message == "Cannot load https://127.0.0.1:9/nothing: Could not connect to the server. (⟳ tries again)") s2.message
-  let (s3, _) := evs s2 [.app (.webEvent "done" 1 "about:blank"), .app (.webEvent "title" 1 "Cannot load page")]
-  check "QA8-107 the error page (about:blank) keeps the URL and the tab's title"
-    (((s3.webTab? 1).map (·.url)) == some "https://127.0.0.1:9/nothing" && ((s3.webTab? 1).map (·.title)) == some "Web View") ""
-  let some w3 := s3.webTab? 1 | check "QA8-107 tab" false ""; return
-  let (s4, c4) := s3.webAction w3 .reload
-  check "QA8-107 ⟳ after a failure loads the URL again (a new loadSeq, no plain reload)"
-    (((s4.webTab? 1).map (·.loadSeq)) == some (w3.loadSeq + 1) && c4.isEmpty) s!"{repr c4}"
-  let (s5, _) := evs s4 [.app (.webEvent "done" 1 "http://127.0.0.1:9/ok")]
-  check "QA8-107 a later load clears the failure; F-12: the `Opening` message goes with the load"
-    (((s5.webTab? 1).map (·.failed)) == some false && s5.message.isEmpty) s5.message
-  let (_, c6) := s5.webAction ((s5.webTab? 1).getD w3) .reload
-  check "QA8-107 ⟳ on a loaded page is a reload" (c6.any fun | .io (.webTabGo 1 "reload") => true | _ => false) ""
-  -- QA8-104: the detached page's jump
-  let (d1, _) := s5.detachWebTab 1
-  let (_, cj) := evs d1 [.app (.webEvent "jump" 1 "lean:decl/t")]
-  check "QA8-104 a jump from a detached page brings the main window forward (webTabGo id main)"
-    (cj.any fun | .io (.webTabGo 1 "main") => true | _ => false) s!"{repr cj}"
-  let (_, cj2) := evs s5 [.app (.webEvent "jump" 1 "lean:decl/t")]
-  check "QA8-104 a jump from a docked page does not" (!cj2.any fun | .io (.webTabGo _ "main") => true | _ => false) ""
-
 /-- QA8-110: View ▸ Custom Theme reads the theme file again each time. -/
 def themeReread (check : Check) : IO Unit := do
   let g := { (gui) with themeCustom? := some ThemeSpec.light }
@@ -213,6 +184,7 @@ def themeReread (check : Check) : IO Unit := do
   IO.FS.removeDirAll dir
 
 def run (check : Check) : IO Unit := do
+  themeReread check
   webFail check
   outlineStale check
   splitInfoview check
