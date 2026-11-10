@@ -84,16 +84,7 @@ def sep : String := " › "
 
 /-- The symbols around `p`, outermost first: the innermost symbol (preorder: the last one)
 whose range contains `p`, and its ancestors (earlier symbols of smaller depth containing it). -/
-def enclosingSymbols (ss : Array UISymbol) (p : Pos) : Array UISymbol := Id.run do
-  let contains (x : UISymbol) := decide (x.range.1 ≤ p) && decide (p < x.range.2)
-  let mut out : Array UISymbol := #[]
-  let mut depth : Option Nat := none
-  for x in ss.reverse do
-    if !contains x then continue
-    match depth with
-    | none => out := out.push x; depth := some x.depth
-    | some d => if x.depth < d then out := out.push x; depth := some x.depth
-  return out.reverse
+def enclosingSymbols (ss : Array UISymbol) (p : Pos) : Array UISymbol := State.enclosingScan ss p
 
 /-- The breadcrumb segments of the active document: the directories of its path relative to
 the workspace root, the file name, then the symbols around the cursor. -/
@@ -120,7 +111,7 @@ def breadcrumbParts (s : State) : Array (String × Crumb) := Id.run do
       pfx := pfx ++ p ++ "/"
       out := out.push (p, .dir pfx)
   if out.isEmpty then out := out.push (s.cur.tabName, .file)
-  for x in enclosingSymbols s.cur.symbols s.buf.cur do
+  for x in s.cur.enclosingSyms do  -- F-3 (QA8-318): the frame's cache
     out := out.push (x.name, .symbol x.selection.1)
   return out
 
@@ -158,9 +149,8 @@ def outlineRect (s : State) (l : Layout) : Rect :=
 
 /-- The symbol the cursor is in (the innermost), as an index into `symbols`. -/
 def currentSymbol? (s : State) : Option Nat :=
-  let p := s.buf.cur
   let ss := s.cur.symbols
-  match (enclosingSymbols ss p).back? with
+  match s.cur.enclosingSyms.back? with  -- F-3 (QA8-318): the frame's cache
   | some x => ss.findIdx? (· == x)
   | none => none
 

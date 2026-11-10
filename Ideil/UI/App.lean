@@ -154,6 +154,11 @@ structure Shell where
   needFrame : Bool := true
   /-- F-2 (GUI): until when (ms) idle waits are short (16 ms) after the last frame drawn. -/
   activeUntil : Nat := 0
+  /-- Round 5 F-3 (QA8-318, GUI): when the last input event arrived and the last frame was drawn
+  (ms): frames that only follow background work (the engine's progress) come at most every
+  `bgFrameMs`. -/
+  inputAt : Nat := 0
+  frameAt : Nat := 0
   /-- F-2 (GUI, QA6-206): when Alt-` (the grave dead key) was last pressed (ms). -/
   deadGraveAt : Option Nat := none
   /-- When `Hooks.poll` last ran (ms). -/

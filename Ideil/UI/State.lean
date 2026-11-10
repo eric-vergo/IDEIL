@@ -588,6 +588,10 @@ structure EditorDoc where
   symbolsSyn : Bool := false
   /-- The `editGen` the syntactic outline was computed for, and when (ms). -/
   symbolsSynAt : Option (Nat × Nat) := none
+  /-- Round 5 F-3 (QA8-318): the symbols around the cursor (`enclosingSyms`), for (cursor, a
+  fingerprint of `symbols`): refreshed once per frame by `prepareFrame` instead of a scan of every
+  symbol each time the breadcrumbs, the outline section and the targets ask. -/
+  encCache : Option (Pos × UInt64 × Array UISymbol) := none
   -- WP5-O1 end
 deriving Inhabited
 
@@ -1594,12 +1598,51 @@ def pendingAbbrev? (s : State) : Option (Pos × Nat) :=
   | some p => if s.abbrevOn && p.valid s.buf then some (p.start, p.len) else none
   | none => none
 
+/-- Round 5 F-3 (QA8-318): a cheap fingerprint of a symbol array (its size and five spread rows). -/
+def symbolsFp (ss : Array UISymbol) : UInt64 := Id.run do
+  let n := ss.size
+  let mut h : UInt64 := hash n
+  for i in [0, n / 4, n / 2, 3 * n / 4, n - min n 1] do
+    if let some x := ss[i]? then
+      h := mixHash h (mixHash (hash x.name) (mixHash (hash x.range.1.line) (mixHash (hash x.range.2.line) (hash x.depth))))
+  return h
+
+/-- The symbols around `p`, outermost first: the innermost symbol (preorder: the last one)
+whose range contains `p`, and its ancestors (earlier symbols of smaller depth containing it). -/
+def enclosingScan (ss : Array UISymbol) (p : Pos) : Array UISymbol := Id.run do
+  let mut out : Array UISymbol := #[]
+  let mut depth : Option Nat := none
+  let mut i := ss.size
+  while i > 0 do
+    i := i - 1
+    let x := ss[i]!
+    if !(decide (x.range.1 ≤ p) && decide (p < x.range.2)) then continue
+    match depth with
+    | none => out := out.push x; depth := some x.depth
+    | some d => if x.depth < d then out := out.push x; depth := some x.depth
+    if depth == some 0 then break
+  return out.reverse
+
+/-- `enclosingScan` of the cursor, from the frame's cache when it is current. -/
+def _root_.Ideil.UI.EditorDoc.enclosingSyms (d : EditorDoc) : Array UISymbol :=
+  match d.encCache with
+  | some (p, fp, xs) => if p == d.buf.cur && fp == symbolsFp d.symbols then xs else enclosingScan d.symbols d.buf.cur
+  | none => enclosingScan d.symbols d.buf.cur
+
+/-- Recompute the cache when the cursor or the symbols changed. -/
+def _root_.Ideil.UI.EditorDoc.refreshEnc (d : EditorDoc) : EditorDoc :=
+  let fp := symbolsFp d.symbols
+  match d.encCache with
+  | some (p, f, _) => if p == d.buf.cur && f == fp then d else { d with encCache := some (d.buf.cur, fp, enclosingScan d.symbols d.buf.cur) }
+  | none => { d with encCache := some (d.buf.cur, fp, enclosingScan d.symbols d.buf.cur) }
+
 /-- Bring the active document's highlight data up to date for the next `render`: lex the
 lines up to the last visible row (and the cursor line), compute the visible rows' spans with
 the semantic overlay, and the matching bracket pair at the cursor. The only place that lexes;
 both shells call it right before `render` (`App.tickOnce`). -/
 def prepareFrameGroup (s : State) : State :=
   s.modifyDoc fun d =>
+    let d := d.refreshEnc  -- F-3 (QA8-318)
     -- Round 4 C1: a language change starts the cache over
     let d := if d.hl.lang != d.lang then { d with hl := HighlightCache.forLang d.lang } else d
     let lines := d.buf.lines

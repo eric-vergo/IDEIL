@@ -363,6 +363,10 @@ def themeIsLight (th : Theme) : Bool :=
   | .std 7 | .bright 7 => true
   | _ => false
 
+/-- F-3 (QA8-318): background-only frames at most every 200 ms (5 Hz), once no input came for 300 ms. -/
+def bgFrameMs : Nat := 200
+def bgQuietMs : Nat := 300
+
 /-- A frame is presented when something changed (`needFrame`, as in the terminal) or the backend
 wants one (the stub, a running script); unchanged cells are not redrawn. Before the frame: the
 title and the pointer shape, when they changed. F-2 (QA6-207): otherwise no frame at all, and
@@ -377,9 +381,18 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   let expired := expired || (sh.st.pxGeom.isSome && sh.st.hoverPt.isSome && !sh.st.tooltipShown &&
     sh.st.nowMs ≥ sh.st.hoverSince + PxTargets.tooltipDelay)
   if !sh.needFrame && !expired && sh.prev.isSome && !(← b.frameWanted) then
-    let woke ← b.idle (if now < sh.activeUntil || !sh.st.webTabs.isEmpty then 16 else 100)  -- B8: WebKit's run loop
+    -- F-3 (QA8-318): the short waits only while input is recent (a frame drawn for background
+    -- work alone no longer keeps the loop at 60 wakeups a second)
+    let woke ← b.idle (if (now < sh.activeUntil && now < sh.inputAt + 1000) || !sh.st.webTabs.isEmpty then 16 else bgFrameMs)  -- B8: WebKit's run loop
     return if woke then { sh with needFrame := true } else sh
-  let mut sh := { sh with activeUntil := now + 500 }
+  -- F-3 (QA8-318): a frame wanted only by background work (no input for `bgQuietMs`, no fade
+  -- running) waits until `bgFrameMs` after the last one: the engine's progress shows at 5 Hz, its
+  -- messages are still applied as they come
+  if sh.prev.isSome && !expired && now ≥ sh.inputAt + bgQuietMs && now < sh.frameAt + bgFrameMs &&
+      sh.st.sliderFades.isEmpty && sh.st.tabBarFade?.isNone && !(← b.frameWanted) then
+    let _ ← b.idle (sh.frameAt + bgFrameMs - now)  -- input wakes it at once
+    return sh
+  let mut sh := { sh with activeUntil := now + 500, frameAt := now }
   -- round 5 V5: the pixel tab strips' scroll as shown (the active tab revealed from there)
   if sh.st.pxGeom.isSome then sh := { sh with st := sh.st.syncTabScroll.syncPanePts }  -- V5: VIS-046
   if sh.st.pxGeom.isSome then sh := { sh with st := PxDialog.noteMessage sh.st }  -- round 5 V6: stacked toasts
@@ -458,6 +471,7 @@ def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (
     | some (w, h) => do b.setWindowPt w h; pure { sh with st := { sh.st with windowWant := none } }
     | none => pure sh
   let (sh, evs) ← readInput b sh
+  let sh ← if evs.isEmpty then pure sh else do pure { sh with inputAt := ← IO.monoMsNow }  -- F-3 (QA8-318)
   let (sh, evs) ← zoomEvents pf sh evs
   tickOnce hooks pf (fun _ => pure evs) (present b) pollMs sh
 
