@@ -134,7 +134,7 @@ def int? (s : String) : Option Int :=
   | _ => s.toNat?.map Int.ofNat
 
 /-- `mouse <kind> <col> <row> [button] [count]`: `press` with count `n` is `n` presses with
-releases between (a double/triple click: the shell counts clicks by time and cell); `wheel`'s
+releases between; `click` a press and its release in the same frame (F-3) (a double/triple click: the shell counts clicks by time and cell); `wheel`'s
 count is signed (positive: down, negative: up, default 1). -/
 def mouseEvents (kind : String) (col row : Nat) (rest : List String) (target : String := "") : Except String (Array Event) := do
   let mut button : Option MouseButton := none
@@ -151,6 +151,9 @@ def mouseEvents (kind : String) (col row : Nat) (rest : List String) (target : S
     return (Array.range n).foldl (init := #[]) fun acc i =>
       (if i > 0 then acc.push (ev .release b) else acc).push (ev .press b)
   | "release" => return #[ev .release b]
+  -- round 5 F-3 (QA8-302): `click` = press and release in ONE frame (a trackpad tap, an 8 ms click),
+  -- with no hover frame first; count n = n such pairs
+  | "click" => return (Array.range count.toNat).foldl (init := #[]) fun acc _ => (acc.push (ev .press b)).push (ev .release b)
   | "drag" => return #[ev .drag b]
   | "wheel" =>
     let k := if count < 0 then MouseKind.wheelUp else .wheelDown

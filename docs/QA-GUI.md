@@ -132,9 +132,11 @@ key <name>                   C-s, <C-b>, F9, S-F10, A-Grave, C-=, C-Home, Enter,
                              character; prefixes C- S- A- in any order (the tests/pty/harness_py.py
                              KEYS names without the <>, which are also accepted)
 type <text>                  the rest of the line as character events (\alpha stays literal)
-mouse press|release|drag|wheel|hwheel <col> <row> [left|right|middle] [count]
+mouse press|release|click|drag|wheel|hwheel <col> <row> [left|right|middle] [count]
                              cells; press with count n is n presses with releases between (double/
-                             triple click); wheel count is signed (+ down, - up, default 1);
+                             triple click); click (round 5 F-3, QA8-302) is a press and its release in
+                             the SAME frame with no hover frame first (a trackpad tap; `@name` too);
+                             wheel count is signed (+ down, - up, default 1);
                              hwheel is the horizontal wheel (+ right, - left; round 4 M1)
 move <col> <row>             pointer motion (hover; also what the pointer-shape code sees)
 menu <Menu> <Item>           a menu-bar item by its titles (`IdeilGui.Menu.menus`), e.g.

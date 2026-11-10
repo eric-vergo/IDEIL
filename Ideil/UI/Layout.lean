@@ -666,7 +666,13 @@ def sidebarRowsPx (l : Layout) (g : PxGeom) : Nat :=
 
 def pxSidebar (l : Layout) (g? : Option PxGeom) : Layout :=
   match g? with
-  | some g => if l.sidebar.isEmpty then l else { l with sidebar := { l.sidebar with h := min l.sidebar.h (sidebarRowsPx l g) } }
+  | some g =>
+    if l.sidebar.isEmpty then l else
+    -- F-3 (QA8-311): the panel spans the editor area only (VS Code's `workbench.panel.alignment`
+    -- = center; its cells start right of the side bar), so the side bar's rows run down to the
+    -- find / message rows beside it, at any panel height, instead of stopping at the editor's
+    let full := (if l.find.isEmpty then l.message.y else l.find.y) - min l.sidebar.y (if l.find.isEmpty then l.message.y else l.find.y)
+    { l with sidebar := { l.sidebar with h := min (max l.sidebar.h full) (sidebarRowsPx l g) } }
   | none => l
 
 /-- Round 5 V1: `l` with its pixel regions for the window geometry `g?` (V3: composed). -/
