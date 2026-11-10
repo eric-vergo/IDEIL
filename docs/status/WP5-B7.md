@@ -10,18 +10,35 @@ LeanTests), reviewed.
 | # | Milestone | Commit | State |
 |---|---|---|---|
 | 0 | FEATURES.md: B8's rows, `pending (B8)` filled; feature-coverage green | `59c7366` | done |
-| 1 | reader tab + native work queue removed; Ready to Prove; tests, scripts, docs | (this commit) | done |
+| 1 | reader tab + native work queue removed; Ready to Prove; tests, scripts, docs | `f4649aa` | done |
 | 2 | T5-01 (BOM) in theme / session / UI config readers | `89d81d9`, `042388d` | done |
-| 3 | real-site verification (noper5, rok5); viewer fixes (find bar, stable port, section names, infoview); fixture made faithful | (next commits) | done |
-| 4 | acceptance | | |
+| 3 | real-site verification (noper5, rok5); viewer fixes (find bar, stable port, section names, infoview); fixture made faithful | `5ee9f7e` | done |
+| 4 | night log (Sonnet) | `99503bb` | done |
+| 5 | merge of main `1bc6af5` (V1), FEATURES rows `IDEIL_PX_CHROME` / `IDEIL_CODICONS`; acceptance on the merged state | `a43aa29` + this file | done |
 
-## Lines removed (milestone 1)
+## Lines removed
 
-`Ideil/` + `IdeilGui/`: +204 −2485 (net −2281); `LeanTests/`, `tests/`, `scripts/`: +210 −814.
+Milestone 1 alone: `Ideil/` + `IdeilGui/` +204 −2485 (net −2281); `LeanTests/`, `tests/`, `scripts/` +210 −814.
+Whole package (`82733e3..5ee9f7e`): `Ideil/` + `IdeilGui/` + `c/` +285 −2494 (net −2209, including the new find bar
+and manifest module); tests/scripts +244 −822; all files +731 −3364.
 
-## Acceptance (tails)
+## Acceptance (tails), on the merged state `a43aa29` (main `1bc6af5` + wt-b7), GUI suites under `/tmp/ideil-gui.lock`
 
-(filled at the end)
+| Check | Result |
+|---|---|
+| `lake build --wfail` (+ ideil-test, ideil-gui-test, ideil-engine-test, ideil-gui, ideil-features) | Build completed successfully |
+| `scripts/qa.sh` (full) | QA PASS (509 s): unit 1073, gui stub 1824, engine-unit 303, feature-coverage ok (575 rows), pty `Ran 215 tests … OK` |
+| `tests/engine/run.sh` | engine tests: 292 passed, 0 failed |
+| `scripts/home-leak-check.sh` × ideil-test / ideil-gui-test / ideil-engine-test | nothing written under HOME ×3 |
+| `scripts/gui-smoke.sh` | PASS |
+| `scripts/gui-regress.sh` | PASS (idle CPU PASS) |
+| `scripts/bundle-app.sh --test` | OK |
+| `scripts/mac-menu-check.sh` | PASS |
+| `scripts/mac-smoke.sh` | MAC SMOKE PASS (every row) |
+| B7 grep `BlueprintPage\|Html.parse\|workQueue` in Ideil IdeilGui LeanTests | empty |
+
+Before the merge (`99503bb`) the same suites were green too (gui stub 1792; one engine-unit QA6-102 failure
+in the first qa run, under load with a GUI and two engines of mine running, passed in every later run).
 
 ## Real input (M2 Ultra, `scripts/mac-drive.sh`, isolated env; sites rebuilt in place with `lake exe vbp build --output _out/site` on `sbs` 2e8337b9, both had `data-lean-decls`; GUI runs on APFS clones `/tmp/b7-noper`, `/tmp/b7-rok`)
 
@@ -57,3 +74,12 @@ LeanTests), reviewed.
    IDEIL but no page uses it.
 
 ## Open notes
+
+- The real-input checks typed into whatever window had the keys when IDEIL's was not key: "rupert"
+  (the find-bar test, ~23:40) landed in V1's gui-smoke window. Since the overseer's GUI-input lock, every
+  GUI run here took `/tmp/ideil-gui.lock`.
+- Opening a file inside Noperthedron's submodule makes `Noperthedron/` the workspace (its own
+  `lakefile.toml`); the engine's Lake then fetched packages into `/tmp/noper5/Noperthedron/.lake/packages`
+  (removed again; the GUI checks ran on APFS clones). Opening the root folder avoids it.
+- A long `Opening http://…` message wraps over three rows of the message line (V1's area).
+- Not automated: the find bar (real input only; WKWebView pages cannot be typed into by `gui-drive.sh`).
