@@ -1,0 +1,70 @@
+/* IDEIL GUI pixel chrome (round 5 V1, docs/decisions/WP5-V1-pixel-chrome.md), linked only into
+ * ideil-gui. Under 100 lines; see docs/PURITY.md. A store of drawing ops in window points (Lean's
+ * `ChromeOp`, packed by IdeilGui.Raylib): filled / stroked (rounded) rectangles, lines, UI text
+ * (c/ideil_gui_ui.c), Codicons (c/ideil_gui_icons.c), clip rectangles (a stack, each intersected
+ * with the one below). Like the decorations (c/ideil_gui_win.c) the store is replaced when Lean's
+ * ops change and replayed every frame inside ideil_gui_end's MAIN, after the cells, decorations
+ * and images, before the cursor. Colours are 0xRRGGBBAA: alpha blends. */
+#ifdef __APPLE__
+#include <string.h>
+#include "ideil_gui.h"
+/* kind 0 fill (a x, b y, c w, d h, e radius), 1 stroke (+ f thickness), 2 line (a b -> c d, e
+ * thickness), 3 text (a x, b y, c size, d weight, s pool offset), 4 icon (a x, b y, c size, s code
+ * point), 5 clip (a b c d), 6 unclip. */
+typedef struct { uint8_t kind; uint16_t a, b, c, d, e, f; uint32_t color, s; } Op;
+#define NOPS 4096
+#define NPOOL 65536
+static Op g_ops[NOPS]; static int g_nops = 0;
+static char g_pool[NPOOL]; static int g_npool = 0;
+LEAN_EXPORT lean_obj_res ideil_gui_px_clear(lean_obj_arg w) {
+  MAIN(g_nops = 0; g_npool = 0;); return lean_io_result_mk_ok(lean_box(0));
+}
+LEAN_EXPORT lean_obj_res ideil_gui_px_op(uint32_t kind, uint32_t a, uint32_t b, uint32_t c, uint32_t d,
+    uint32_t e, uint32_t f, uint32_t color, uint32_t s, lean_obj_arg w) {
+  MAIN(if (g_nops < NOPS) g_ops[g_nops++] = (Op){kind, a, b, c, d, e, f, color, s};);
+  return lean_io_result_mk_ok(lean_box(0));
+}
+LEAN_EXPORT lean_obj_res ideil_gui_px_text(uint32_t x, uint32_t y, b_lean_obj_arg text, uint32_t size,
+    uint32_t weight, uint32_t color, lean_obj_arg w) {
+  const char *t = lean_string_cstr(text); size_t n = strlen(t);
+  MAIN(if (g_nops < NOPS && g_npool + (int)n + 1 <= NPOOL) {
+      memcpy(g_pool + g_npool, t, n + 1);
+      g_ops[g_nops++] = (Op){3, x, y, size, weight, 0, 0, color, (uint32_t)g_npool}; g_npool += (int)n + 1; });
+  return lean_io_result_mk_ok(lean_box(0));
+}
+static float roundness(Rectangle r, float rad) {
+  float m = r.width < r.height ? r.width : r.height, v = m > 0 ? 2.0f * rad / m : 0;
+  return v > 1 ? 1 : v;
+}
+static Rectangle meet(Rectangle a, Rectangle b) {
+  float x0 = a.x > b.x ? a.x : b.x, y0 = a.y > b.y ? a.y : b.y;
+  float x1 = a.x + a.width < b.x + b.width ? a.x + a.width : b.x + b.width;
+  float y1 = a.y + a.height < b.y + b.height ? a.y + a.height : b.y + b.height;
+  return (Rectangle){x0, y0, x1 > x0 ? x1 - x0 : 0, y1 > y0 ? y1 - y0 : 0};
+}
+static void scissor(Rectangle r) {
+  BeginScissorMode((int)r.x, (int)r.y, (int)r.width, (int)r.height);
+}
+/* Replay in window points; `k` = points per canvas pixel (as for the decorations). */
+void ideil_gui_replay_px(float k) {
+  Rectangle stack[8]; int depth = 0; float kp = k > 0 ? 1 / k : 1;
+  for (int i = 0; i < g_nops; i++) {
+    Op *p = &g_ops[i]; Color col = GetColor(p->color);
+    Rectangle r = {p->a, p->b, p->c, p->d};
+    switch (p->kind) {
+    case 0: if (p->e) DrawRectangleRounded(r, roundness(r, p->e), 8, col); else DrawRectangleRec(r, col); break;
+    case 1: if (p->e) DrawRectangleRoundedLinesEx(r, roundness(r, p->e), 8, p->f, col);
+            else DrawRectangleLinesEx(r, p->f, col); break;
+    case 2: DrawLineEx((Vector2){p->a, p->b}, (Vector2){p->c, p->d}, p->e ? p->e : 1, col); break;
+    case 3: ideil_gui_ui_text(g_pool + p->s, p->a, p->b, p->c, p->d >= 600, col, 1, kp); break;
+    case 4: ideil_gui_icon_draw((int)p->s, p->a, p->b, p->c, col, kp); break;
+    case 5: if (depth > 0) r = meet(r, stack[depth - 1]);
+            if (depth < 8) stack[depth++] = r;
+            scissor(r); break;
+    case 6: if (depth > 0) depth--;
+            if (depth > 0) scissor(stack[depth - 1]); else EndScissorMode(); break;
+    }
+  }
+  if (depth > 0) EndScissorMode();
+}
+#endif

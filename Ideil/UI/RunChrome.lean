@@ -4,6 +4,7 @@ import Ideil.UI.RunNav
 import Ideil.UI.CodeActions
 import Ideil.UI.Chrome
 import Ideil.UI.View
+import Ideil.UI.PxChrome  -- round 5 V1
 import Ideil.UI.Outline
 
 /-!
@@ -191,6 +192,14 @@ where
           if start ≤ col && col < i + base.length then return some .file
     return none
 
+/-- Round 5 V1: the status item under a mouse event: with a point and the pixel status bar
+(`PxChrome.statusCol?`) the item under the point, else `statusHit` of its column. -/
+def statusHitM (s : State) (m : Mouse) : Option StatusHit :=
+  match m.pt, s.pxGeom with
+  | some (x, y), some _ =>
+    if (layout s).px.any (·.status.contains x y) then (PxChrome.statusCol? s x y).bind (statusHit s) else statusHit s m.col
+  | _, _ => statusHit s m.col
+
 /-- The panel header's button under column `col`: `⤢` (maximise) or `×` (hide). -/
 def panelButtonAt (s : State) (l : Layout) (col : Nat) : Option Bool :=
   if !s.prefs.chrome.panelButtons || l.panel.w < 8 then none else
@@ -247,7 +256,7 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
     | some x => some (jumpTo s x.selection.1)
     | none => some (s, #[])
   | some .status =>
-    match statusHit s m.col with
+    match statusHitM s m with  -- round 5 V1: a point on the pixel status bar
     | some .gotoLine => some (run .gotoLine s)
     | some .problems => some (run .problems s)
     | some .gitRefresh => some (s.showMenu (ContextMenu.forStatusBranch s.isGui) m.col m.row .status, #[])  -- round 4 M2: the git menu

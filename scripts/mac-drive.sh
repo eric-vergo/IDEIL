@@ -63,14 +63,17 @@ geometry_file() {
 }
 
 # cell centre: window bounds (points, title bar included) + geometry (pixels, dpi%); the content
-# area is the bottom renderH/scale points of the window
+# area is the bottom renderH/scale points of the window. Round 5 V1: geometry field 8 is the pixel
+# status band's height in points (0/absent: none); the last row (the status row) is its centre.
 cell() {
   need_pid
   local w g; w="$(window)"; g="$(cat "$(geometry_file)")"
   awk -v w="$w" -v g="$g" -v c="$1" -v r="$2" 'BEGIN {
     split(w, W, " "); split(g, G, " "); k = G[5] / 100
     top = W[3] + W[5] - G[7] / k
-    printf "%d %d\n", W[2] + (c + 0.5) * G[1] / k, top + (r + 0.5) * G[2] / k }'
+    y = top + (r + 0.5) * G[2] / k
+    if (G[8] > 0 && r + 1 >= G[4]) y = top + G[7] / k - G[8] / 2
+    printf "%d %d\n", W[2] + (c + 0.5) * G[1] / k, y }'
 }
 
 keycode() {

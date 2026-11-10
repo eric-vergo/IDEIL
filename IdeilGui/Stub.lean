@@ -44,6 +44,13 @@ structure Rec where
   /-- Round 5 B8: the web tabs' event lines `webViewPoll` returns (`kind\tid\targ`); the
   `webView*` calls log `webview show <id> <url> <x> <y> <w> <h>`, `webview hide <id>`, … -/
   wvRef : IO.Ref (Array String)
+  /-- Round 5 V1: the pointer in window points (`pointerPt`) and the status band (`setStatusBand`
+  logs `ui band <pt>`). The chrome calls log `ui clear`, `ui text <x> <y> <size> <weight> <color> "…"`,
+  `ui rect <x> <y> <w> <h> <color>`, `ui round …  r<radius>`, `ui stroke … r<radius> t<thick>`,
+  `ui line <x0> <y0> <x1> <y1> t<thick> <color>`, `ui icon <hex code point> <x> <y> <size> <color>`,
+  `ui clip <x> <y> <w> <h>`, `ui unclip` (colours as 8 hex digits). -/
+  ptRef : IO.Ref (Option (Nat × Nat))
+  bandRef : IO.Ref Nat
 
 def colorStr : Color → String
   | .default => "default"
@@ -76,10 +83,15 @@ def decoStr : Deco → String
 def new (cols rows : Nat) : IO Rec := do
   return { log := ← IO.mkRef #[], keys := ← IO.mkRef #[], sizeRef := ← IO.mkRef (cols, rows),
            lostRef := ← IO.mkRef false, closeRef := ← IO.mkRef false, events := ← IO.mkRef #[],
-           mouseRef := ← IO.mkRef #[], clipRef := ← IO.mkRef none, fontRef := ← IO.mkRef 16,
-           dpiRef := ← IO.mkRef 100, pixRef := ← IO.mkRef (cols * 10, rows * 20),
+           mouseRef := ← IO.mkRef #[], clipRef := ← IO.mkRef none, fontRef := ← IO.mkRef editorFontPt,
+           dpiRef := ← IO.mkRef 100, pixRef := ← IO.mkRef (cols * 8, rows * 15),  -- V1: 12 pt cells
            pointerRef := ← IO.mkRef none, menuRef := ← IO.mkRef #[], pickRef := ← IO.mkRef none,
-           openRef := ← IO.mkRef #[], wvRef := ← IO.mkRef #[] }
+           openRef := ← IO.mkRef #[], wvRef := ← IO.mkRef #[], ptRef := ← IO.mkRef none, bandRef := ← IO.mkRef 0 }
+
+/-- Round 5 V1: `0xRRGGBBAA` as 8 hex digits. -/
+def hex8 (c : UInt32) : String :=
+  let s := String.ofList (Nat.toDigits 16 c.toNat)
+  String.ofList (List.replicate (8 - min 8 s.length) '0') ++ s
 
 /-- The stub's font metrics (× 100 pixels) at `px` points and `dpi`%: 0.6 em wide, 1.25 em high. -/
 def metricsAt (px dpi : Nat) : Nat × Nat := (px * 60 * dpi / 100, px * 125 * dpi / 100)
@@ -142,6 +154,22 @@ def backend (r : Rec) : Backend where
   webViewDock i := r.log.modify (·.push s!"webview dock {i}")
   webViewSnapshot i p := do r.log.modify (·.push s!"webview snapshot {i} {p}"); return false
   webViewPoll := r.wvRef.modifyGet fun l => (l, #[])
+  -- round 5 V1: pixel chrome (`pixelChrome` stays false: a test turns it on)
+  chromeClear := r.log.modify (·.push "ui clear")
+  drawUiText x y t size col wt := r.log.modify (·.push s!"ui text {x} {y} {size} {wt} {hex8 col} {repr t}")
+  drawRectPx x y w h col := r.log.modify (·.push s!"ui rect {x} {y} {w} {h} {hex8 col}")
+  drawRoundRectPx x y w h rad col := r.log.modify (·.push s!"ui round {x} {y} {w} {h} {hex8 col} r{rad}")
+  strokeRectPx x y w h rad t col := r.log.modify (·.push s!"ui stroke {x} {y} {w} {h} {hex8 col} r{rad} t{t}")
+  drawLinePx x0 y0 x1 y1 t col := r.log.modify (·.push s!"ui line {x0} {y0} {x1} {y1} t{t} {hex8 col}")
+  drawIcon cp x y size col := r.log.modify (·.push s!"ui icon {String.ofList (Nat.toDigits 16 cp)} {x} {y} {size} {hex8 col}")
+  clipPx x y w h := r.log.modify (·.push s!"ui clip {x} {y} {w} {h}")
+  unclipPx := r.log.modify (·.push "ui unclip")
+  windowPt := do
+    let (w, h) ← r.pixRef.get
+    let d := max (← r.dpiRef.get) 1
+    return (w * 100 / d, h * 100 / d)
+  setStatusBand pt := do r.bandRef.set pt; r.log.modify (·.push s!"ui band {pt}")
+  pointerPt := r.ptRef.get
 
 /-- Return the log and clear it. -/
 def take (r : Rec) : IO (Array String) := r.log.modifyGet fun l => (l, #[])

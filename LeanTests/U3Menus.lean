@@ -82,7 +82,7 @@ def run (check : Check) : IO Unit := do
   check "pollMenu: Toggle Sidebar from the menu (unknown ids ignored)" (!sh.st.prefs.sidebar) ""
   r.menuRef.set #[idOf .zoomIn]
   let some sh ← step b {} sh | check "menu zoom step" false ""; return
-  check "pollMenu: View > Zoom In reloads the font" (sh.fontPx == 18 && (← r.fontRef.get) == 18) s!"{sh.fontPx}"
+  check "pollMenu: View > Zoom In reloads the font" (sh.fontPx == 13 && (← r.fontRef.get) == 13) s!"{sh.fontPx}"
   IO.FS.removeDirAll tmp
 
 end U3Menus

@@ -58,13 +58,13 @@ def stubPart (check : Check) : IO Unit := do
   let r ← Stub.new 140 40
   let b := Stub.backend r
   let webLines : IO (Array String) := do return (← Stub.take r).filter (·.startsWith "webview")
-  -- open: the tab and one show (cells → points: the stub's cell is 10 × 20 at 100 %)
+  -- open: the tab and one show (cells → points: the stub's cell is 8 × 15 at 100 %, round 5 V1's 12 pt)
   let (s1, _) := (gui).openWebTab "http://127.0.0.1:9/" "Blueprint"
   let some sh ← step b {} { st := s1 } | check "B8 step" false ""; return
   let l1 ← webLines
   let pr := RunWebTab.pageRect (layout sh.st)
   check "B8 stub: a new web tab → one show at its page rect in points"
-    (l1 == #[s!"webview show 1 http://127.0.0.1:9/ {pr.x * 10} {pr.y * 20} {pr.w * 10} {pr.h * 20}"]) s!"{l1}"
+    (l1 == #[s!"webview show 1 http://127.0.0.1:9/ {pr.x * 8} {pr.y * 15} {pr.w * 8} {pr.h * 15}"]) s!"{l1}"
   check "B8 the page rect: the editor area below the toolbar row" (pr.y == (layout sh.st).text.y + 1 && pr.x == (layout sh.st).gutter.x) ""
   let some sh ← step b {} sh | check "B8 step 2" false ""; return
   check "B8 stub: nothing again while nothing moved" (← webLines).isEmpty ""

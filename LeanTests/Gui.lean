@@ -26,6 +26,7 @@ import LeanTests.F1Round4
 import LeanTests.F2Round4
 import LeanTests.B3Web
 import LeanTests.B8Web  -- round 5 B8
+import LeanTests.V1Pixel  -- round 5 V1
 import LeanTests.B1Blueprint
 import LeanTests.B4Docs
 import LeanTests.B6Scratch
@@ -81,7 +82,7 @@ def main : IO UInt32 := do
   frame b none scr
   let log ← Stub.take rec_
   let want := #["begin", "run 0 0 \"abc\" fg=std 1", "run 3 0 \"de\"", "run 5 0 \"     \"",
-    "run 0 1 \"          \"", "deco clear", "image clear", "end"]  -- F-A (QA6-A12): a full repaint clears decorations (C3: and images)
+    "run 0 1 \"          \"", "deco clear", "image clear", "ui clear", "end"]  -- F-A (QA6-A12): a full repaint clears decorations (C3: and images; V1: the chrome)
   check r "full frame: runs merged per style" (log == want) s!"{log}"
   -- reverse/bold are part of the style key
   let scr2 := (scr.putStr 1 0 "xy" { reverse := true }).putStr 1 2 "z" { reverse := true, bold := true }
@@ -402,6 +403,9 @@ def main : IO UInt32 := do
   B3Web.run (fun n ok d => check r n ok d)
   -- round 5 B8: web tabs, jumps, Reveal, the site server (LeanTests/B8Web.lean)
   B8Web.run (fun n ok d => check r n ok d)
+  -- round 5 V1: pixel chrome foundation (LeanTests/V1Pixel.lean)
+  V1Pixel.run (fun n ok d => check r n ok d)
+  V1Pixel.timing (fun n ok d => check r n ok d)
   -- round 4 B1: blueprint build / serve / cancel, the panel button row (LeanTests/B1Blueprint.lean)
   B1Blueprint.run (fun n ok d => check r n ok d)
   -- round 4 B4: Mathlib docs lookup (LeanTests/B4Docs.lean)

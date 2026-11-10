@@ -24,6 +24,9 @@ inductive Op where
   /-- Round 4 C3: forget the stored images (always followed by the frame's `image`s). -/
   | imageClear
   | image (d : ImageDraw)
+  /-- Round 5 V1: forget the stored chrome ops (always followed by the frame's `chrome`s). -/
+  | chromeClear
+  | chrome (c : ChromeOp)
 deriving Repr, BEq, Inhabited
 
 /-- Split a run of cells starting at `col` into same-style pieces. A wide glyph gets its
@@ -91,9 +94,24 @@ def plan (prev : Option Screen) (scr : Screen) : Array Op := Id.run do
   if (match prev with | some p => p.images != scr.images | none => true) then
     out := out.push .imageClear
     for d in scr.images do out := out.push (.image d)
+  -- round 5 V1: the pixel chrome likewise
+  if (match prev with | some p => p.chrome != scr.chrome | none => true) then
+    out := out.push .chromeClear
+    for c in scr.chrome do out := out.push (.chrome c)
   if let some (r, c) := scr.cursor then
     out := out.push (.cursor c r)
   return out
+
+/-- Round 5 V1: one chrome op as backend calls. -/
+def drawChrome (b : Backend) : ChromeOp → IO Unit
+  | .rect x y w h col r a =>
+    if r == 0 then b.drawRectPx x y w h (b.resolveColor col a false) else b.drawRoundRectPx x y w h r (b.resolveColor col a false)
+  | .stroke x y w h col t r a => b.strokeRectPx x y w h r t (b.resolveColor col a false)
+  | .line x0 y0 x1 y1 col t a => b.drawLinePx x0 y0 x1 y1 t (b.resolveColor col a false)
+  | .text x y t size col wt a => b.drawUiText x y t size (b.resolveColor col a true) wt
+  | .icon cp x y size col a => b.drawIcon cp x y size (b.resolveColor col a true)
+  | .clip x y w h => b.clipPx x y w h
+  | .unclip => b.unclipPx
 
 /-- Draw one frame of `scr` on `b`, given the previously presented frame. -/
 def frame (b : Backend) (prev : Option Screen) (scr : Screen) : IO Unit := do
@@ -101,6 +119,7 @@ def frame (b : Backend) (prev : Option Screen) (scr : Screen) : IO Unit := do
   -- a repaint without decorations still has to drop the ones the backend keeps
   if lost && scr.decos.isEmpty && prev.any (!·.decos.isEmpty) then b.decoClear
   if lost && scr.images.isEmpty && prev.any (!·.images.isEmpty) then b.imageClear  -- C3
+  if lost && scr.chrome.isEmpty && prev.any (!·.chrome.isEmpty) then b.chromeClear  -- V1
   for op in plan (if lost then none else prev) scr do
     match op with
     | .run c r t st => b.drawRun c r t st
@@ -109,6 +128,8 @@ def frame (b : Backend) (prev : Option Screen) (scr : Screen) : IO Unit := do
     | .deco d => b.drawDeco d
     | .imageClear => b.imageClear
     | .image d => b.drawImage d
+    | .chromeClear => b.chromeClear  -- round 5 V1
+    | .chrome c => drawChrome b c
   b.endFrame
 
 end IdeilGui

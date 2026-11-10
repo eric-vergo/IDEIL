@@ -91,15 +91,15 @@ def run (check : Check) : IO Unit := do
   zr.events.set #[ctrlKey (.char '=')]
   let some sh ← step zb {} { st := stateOf "z" 60 12 } | check "zoom step" false ""; return
   let log ← Stub.take zr
-  -- 18 px: cells 11 x 23 (0.6 x 1.25 em, rounded up) in the 600 x 240 px window
-  check "zoom in: font and size" (log.contains "font 18" && sh.fontPx == 18 && sh.st.cols == 54 &&
+  -- round 5 V1: 12 → 13 points: cells 8 x 17 (0.6 x 1.25 em, rounded up) in the 480 x 180 px window
+  check "zoom in: font and size" (log.contains "font 13" && sh.fontPx == 13 && sh.st.cols == 60 &&
     sh.st.rows == 10 && log.contains "begin lost") s!"{sh.st.cols}x{sh.st.rows} {log.toList.take 3}"
-  zr.events.set (Array.replicate 20 (ctrlKey (.char '=')))
+  zr.events.set (Array.replicate 30 (ctrlKey (.char '=')))  -- V1: steps of 1
   let some sh ← step zb {} sh | check "zoom cap step" false ""; return
   check "zoom: capped at 40" (sh.fontPx == maxFontPx && (← zr.fontRef.get) == 40) s!"{sh.fontPx}"
   zr.events.set #[ctrlKey (.char '0')]
   let some sh ← step zb {} sh | check "zoom reset step" false ""; return
-  check "zoom reset: 16 px, 60x12" (sh.fontPx == 16 && sh.st.cols == 60 && sh.st.rows == 12) s!"{sh.st.cols}x{sh.st.rows}"
+  check "zoom reset: 12 px, 60x12" (sh.fontPx == 12 && sh.st.cols == 60 && sh.st.rows == 12) s!"{sh.st.cols}x{sh.st.rows}"
   -- the palette entry path: `Cmd.io (.setFontSize px)` through the shell
   let sh ← runCmds {} (platformOf zb) sh #[.io (.setFontSize 20)]
   check "Cmd.io setFontSize" (sh.fontPx == 20 && (← zr.fontRef.get) == 20 && sh.jobs.size == 1) ""
@@ -165,8 +165,8 @@ def run (check : Check) : IO Unit := do
   let some sh ← step zb {} { st := zs } | check "zoom panes step" false ""; return
   let l1 := layout sh.st
   check "zoom: side panes shrink in columns with the editor (QA5-15)"
-    (sh.fontPx == 20 && l1.sidebar.w < l0.sidebar.w && l1.infoview.w < l0.infoview.w &&
-     sh.st.prefs.sidebarWidth == 22 && sh.st.prefs.infoWidth == 32)
+    (sh.fontPx == 14 && l1.sidebar.w < l0.sidebar.w && l1.infoview.w < l0.infoview.w &&
+     sh.st.prefs.sidebarWidth == 24 && sh.st.prefs.infoWidth == 34)  -- V1: 12 → 14
     s!"{l0.sidebar.w}/{l0.infoview.w} -> {l1.sidebar.w}/{l1.infoview.w} {sh.st.cols} {repr sh.st.prefs}"
   zr.events.set #[ctrlKey (.char '0')]
   let some sh ← step zb {} sh | check "zoom panes reset" false ""; return
@@ -253,8 +253,8 @@ def run (check : Check) : IO Unit := do
       seen := seen ++ (← Stub.take dr)
     | none => break
   check "demo: quits through close + confirm" (asked && frames < 30) s!"{frames} {asked}"
-  check "demo: zoom in and out reload the font" (seen.contains "font 18" && seen.contains "font 16" &&
-    dsh.fontPx == 16) s!"{seen.filter (·.startsWith "font")}"
+  check "demo: zoom in and out reload the font" (seen.contains "font 13" && seen.contains "font 12" &&
+    dsh.fontPx == 12) s!"{seen.filter (·.startsWith "font")}"
   check "demo: title shows dirty" (seen.contains "title ok.lean • — IDEIL") s!"{seen.filter (·.startsWith "title")}"
   check "demo: α typed, infoview and sidebar shown, palette closed" (
     (dsh.st.buf.lines.any fun l => (l.splitOn "GUI: α").length > 1) && dsh.st.showGoals &&

@@ -101,6 +101,27 @@ structure WebDraw where
   h : Nat
 deriving Repr, BEq, Inhabited
 
+/-- GUI-only (round 5 V1, `docs/decisions/WP5-V1-pixel-chrome.md`): a drawing op of the pixel
+chrome, in window points (top-left origin; HiDPI scaling is the backend's). Colours carry an
+`alpha` (255 opaque). The GUI replays the ops after the cells, decorations and images; the terminal
+ignores them. -/
+inductive ChromeOp where
+  /-- A filled rectangle, corners rounded by `radius` points. -/
+  | rect (x y w h : Nat) (color : Color) (radius : Nat := 0) (alpha : Nat := 255)
+  /-- A rectangle's outline `thick` points wide (inside the rect), corners rounded by `radius`. -/
+  | stroke (x y w h : Nat) (color : Color) (thick : Nat := 1) (radius : Nat := 0) (alpha : Nat := 255)
+  /-- A line from (x0, y0) to (x1, y1), `thick` points wide (centred on the line). -/
+  | line (x0 y0 x1 y1 : Nat) (color : Color) (thick : Nat := 1) (alpha : Nat := 255)
+  /-- `text` in the UI font at em `size` points, its line box's top-left at (x, y) (box height:
+  `UiMetrics.lineBox size`); `weight` ≥ 600 is bold. -/
+  | text (x y : Nat) (text : String) (size : Nat) (color : Color) (weight : Nat := 400) (alpha : Nat := 255)
+  /-- Codicon `cp` (`Ideil.UI.Codicon`), `size` points square, its top-left at (x, y). -/
+  | icon (cp x y size : Nat) (color : Color) (alpha : Nat := 255)
+  /-- Clip the following ops to this rectangle (intersected with the clip in force) until `unclip`. -/
+  | clip (x y w h : Nat)
+  | unclip
+deriving Repr, BEq, Inhabited
+
 structure Screen where
   cols : Nat
   rows : Nat
@@ -113,6 +134,8 @@ structure Screen where
   images : Array ImageDraw := #[]
   /-- Round 5 B8: the web tabs shown this frame (native views over the cells). -/
   webs : Array WebDraw := #[]
+  /-- Round 5 V1: the pixel chrome (GUI), drawn over everything but the cursor. -/
+  chrome : Array ChromeOp := #[]
 deriving Inhabited
 
 namespace Screen

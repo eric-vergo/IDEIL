@@ -1,5 +1,6 @@
 import Ideil.Term.Screen
 import Ideil.Term.Input
+import Ideil.UI.UiText  -- round 5 V1
 
 /-!
 # GUI backend interface (WP-14)
@@ -121,6 +122,57 @@ structure Backend where
   /-- The web tabs' events since the last call, `kind\tid\targ` lines (`nav`, `done`, `title`,
   `fail`, `jump`, `dock`, `closed`). -/
   webViewPoll : IO (Array String) := pure #[]
+  -- round 5 V1 begin: pixel chrome (docs/decisions/WP5-V1-pixel-chrome.md; `c/ideil_gui_ui.c`,
+  -- `_px.c`, `_icons.c`). Coordinates and sizes in window points (HiDPI scaling is the backend's),
+  -- colours `0xRRGGBBAA` (alpha blends). The draw calls are stored like the decorations and replayed
+  -- over every frame after the cells, decorations and images, until the next `chromeClear`.
+  /-- This backend draws pixel chrome (the GUI shell then lays the status bar out in points). -/
+  pixelChrome : Bool := false
+  /-- Forget the stored chrome ops. -/
+  chromeClear : IO Unit := pure ()
+  /-- `text` in the UI font (SF Pro), em `size` points, line box top-left at (x, y); `weight` ≥ 600 bold. -/
+  drawUiText : (x y : Nat) → (text : String) → (size : Nat) → (color : UInt32) → (weight : Nat) → IO Unit :=
+    fun _ _ _ _ _ _ => pure ()
+  /-- Width of `text` in the UI font, in hundredths of a point (what `drawUiText` advances). -/
+  measureUiText : (text : String) → (size weight : Nat) → IO Nat :=
+    fun t size _ => return t.foldl (fun a c => a + Ideil.UI.UiMetrics.defaultAdvance size c) 0
+  /-- `Ideil.UI.UiMetrics` for one face: the line box height, then the advance of each character of
+  `chars` (hundredths of a point). Default: the fixed rule of `UiMetrics.defaultAdvance`. -/
+  uiAdvances : (chars : String) → (size weight : Nat) → IO (Array Nat) :=
+    fun cs size _ => return #[size * 120] ++ cs.toList.toArray.map (Ideil.UI.UiMetrics.defaultAdvance size)
+  drawRectPx : (x y w h : Nat) → (color : UInt32) → IO Unit := fun _ _ _ _ _ => pure ()
+  drawRoundRectPx : (x y w h radius : Nat) → (color : UInt32) → IO Unit := fun _ _ _ _ _ _ => pure ()
+  /-- A (rounded, `radius` 0: square) rectangle's outline, `thick` points inside the rect. -/
+  strokeRectPx : (x y w h radius thick : Nat) → (color : UInt32) → IO Unit := fun _ _ _ _ _ _ _ => pure ()
+  drawLinePx : (x0 y0 x1 y1 thick : Nat) → (color : UInt32) → IO Unit := fun _ _ _ _ _ _ => pure ()
+  /-- Codicon `codepoint` (`Ideil.UI.Codicon`), `size` points square, top-left at (x, y). -/
+  drawIcon : (codepoint x y size : Nat) → (color : UInt32) → IO Unit := fun _ _ _ _ _ => pure ()
+  /-- Clip the following chrome ops to the rect (intersected with the clip in force) until `unclipPx`. -/
+  clipPx : (x y w h : Nat) → IO Unit := fun _ _ _ _ => pure ()
+  unclipPx : IO Unit := pure ()
+  /-- The Codicons font was found. -/
+  iconsAvailable : IO Bool := pure false
+  /-- The window size in points. -/
+  windowPt : IO (Nat × Nat) := pure (0, 0)
+  /-- The status band's height in points under the cell grid (0: none, the status bar is the last
+  cell row); `size` then counts the band as the last row. -/
+  setStatusBand : (pt : Nat) → IO Unit := fun _ => pure ()
+  /-- The pointer in window points, last known. -/
+  pointerPt : IO (Option (Nat × Nat)) := pure none
+  /-- A `Color` with `alpha` as `0xRRGGBBAA` (`fg`: a text colour, else a fill, for `.default`). -/
+  resolveColor : (c : Color) → (alpha : Nat) → (fg : Bool) → UInt32 := fun c a _ =>
+    match c with
+    | .rgb r g b => (r.toUInt32 <<< 24) ||| (g.toUInt32 <<< 16) ||| (b.toUInt32 <<< 8) ||| (min a 255).toUInt32
+    | _ => (min a 255).toUInt32
+  -- round 5 V1 end
+
+/-- Round 5 V1: the editor font's default em size in points (VS Code on macOS: Menlo 12). -/
+def editorFontPt : Nat := 12
+/-- Round 5 V1: the editor's line height in points for an em of `pt` points: `round(pt × 1.5)`
+(VS Code's 18 for 12). -/
+def lineHeightPt (pt : Nat) : Nat := (pt * 3 + 1) / 2
+/-- Round 5 V1: VS Code's status bar height in points (`StatusbarPart.HEIGHT`). -/
+def statusBarPt : Nat := 22
 
 /-- Whole pixels from metrics × 100 (`fontMetrics`), rounded up so glyphs never overlap. -/
 def cellOf (m : Nat × Nat) : Nat × Nat := (max 1 ((m.1 + 99) / 100), max 1 ((m.2 + 99) / 100))

@@ -61,6 +61,9 @@ structure Mouse where
   mods : Mods := {}
   /-- 1 = single, 2 = double, 3 = triple; filled in by the shell from timestamps, not the decoder. -/
   clicks : Nat := 1
+  /-- Round 5 V1 (GUI): the pointer in window points, for the pixel chrome's hit tests; `none`
+  from the terminal and from scripted cell events (those keep the cell rules). -/
+  pt : Option (Nat × Nat) := none
 deriving Repr, BEq, Inhabited
 
 inductive Event where

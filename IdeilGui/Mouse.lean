@@ -62,4 +62,23 @@ def pointerOf (cellW cellH : Nat) (words : Array UInt32) : Option (Nat × Nat) :
   let i := 3 * (words.size / 3 - 1)
   some (words[i + 1]!.toNat / max cellW 1, words[i + 2]!.toNat / max cellH 1)
 
+/-- Round 5 V1: `decode` for a window with pixel chrome: each event also carries the pointer in
+window points (`Mouse.pt`, pixels × 100 / `dpi`), and with `band? = some (top, statusRow)` (the
+status band's top edge in canvas pixels and the reducer's status row) a pointer in the band is on
+the status row, and one between the grid and the band (the slack strip) on the row above it. -/
+def decodePt (cellW cellH dpi : Nat) (band? : Option (Nat × Nat)) (words : Array UInt32) : Array Mouse :=
+  let ms := decode cellW cellH words
+  let n := words.size / 3
+  -- `decode` drops a motion that comes with a button drag: pair the kept events with their words
+  let buttonDrag := (List.range n).any fun i => words[3 * i]! &&& 7 == 2
+  let kept := (List.range n).filter fun i =>
+    !(words[3 * i]! &&& 7 == 5 && buttonDrag) && (kindOf (words[3 * i]! &&& 7)).isSome
+  (ms.zip kept.toArray).map fun (m, i) =>
+    let x := words[3 * i + 1]!.toNat
+    let y := words[3 * i + 2]!.toNat
+    let row := match band? with
+      | some (top, sr) => if y ≥ top then sr else if m.row ≥ sr then sr - min sr 1 else m.row
+      | none => m.row
+    { m with row, pt := some (x * 100 / max dpi 1, y * 100 / max dpi 1) }
+
 end IdeilGui.Mouse
