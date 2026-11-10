@@ -30,7 +30,7 @@ static NSString *esc(NSString *t) {
   return [[[t stringByReplacingOccurrencesOfString:@"&" withString:@"&amp;"]
     stringByReplacingOccurrencesOfString:@"<" withString:@"&lt;"] stringByReplacingOccurrencesOfString:@">" withString:@"&gt;"]; }
 void ideil_webview_failed(WKWebView *v, long i, NSError *e) {
-  NSString *u = [e.userInfo[NSURLErrorFailingURLErrorKey] absoluteString] ?: (e.userInfo[NSURLErrorFailingURLStringErrorKey] ?: @"");
+  NSString *u = [e.userInfo[NSURLErrorFailingURLErrorKey] absoluteString] ?: @"";  /* F-3 (QA8-320): the NSURL key only */
   NSString *why = e.localizedDescription ?: @"unknown error";
   ideil_webview_push(@"fail", i, [NSString stringWithFormat:@"%@\t%@", u, why]);
   NSString *h = [NSString stringWithFormat:@"<!doctype html><meta charset=utf-8><title>Cannot load page</title>"

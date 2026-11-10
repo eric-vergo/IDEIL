@@ -14,27 +14,27 @@ target ideil_term_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_term.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_term.c"
   -- The system C compiler: the bundled `leanc` has no libc headers on Linux.
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString] "cc"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-I", (← getLeanIncludeDir).toString] "cc"
 
 /-- POSIX file/process/clock wrappers under `Ideil.Rt.IO` (WP-09). -/
 target ideil_sys_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_sys.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_sys.c"
   -- macOS 26 deprecates posix_spawn_file_actions_addchdir_np; it is the portable spelling
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Wno-deprecated-declarations", "-I",
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-Wno-deprecated-declarations", "-I",
     (← getLeanIncludeDir).toString] "cc"
 
 /-- Pseudo-terminal spawn/resize and poll(2) under `Ideil.Rt.Pty` (WP3-T1). -/
 target ideil_pty_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_pty.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_pty.c"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString] "cc"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-I", (← getLeanIncludeDir).toString] "cc"
 
 /-- Round 5 B8: loopback TCP listen/accept for the in-process site server (`Ideil.Rt.Net`). -/
 target ideil_net_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_net.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_net.c"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString] "cc"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-I", (← getLeanIncludeDir).toString] "cc"
 
 extern_lib libideil_c pkg := do
   let name := nameToStaticLib "ideil_c"
@@ -126,7 +126,7 @@ target ideil_gui_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui.c"
   let rl ← raylibPrefix
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString,
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-I", (← getLeanIncludeDir).toString,
     "-I", rl ++ "/include"] "cc"
 
 /-- Main-thread trampoline (Cocoa needs the main thread, `lean_run_main` does not keep it) and
@@ -134,56 +134,56 @@ the stderr log (WP2-P8). -/
 target ideil_gui_main_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_main.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_main.c"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← raylibPrefix) ++ "/include"] "cc"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-I", (← raylibPrefix) ++ "/include"] "cc"
 
 /-- Mouse, clipboard, window title and DPI scale (WP2-A); same build flags as `ideil_gui_o`. -/
 target ideil_gui_input_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_input.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_input.c"
   let rl ← raylibPrefix
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString,
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-I", (← getLeanIncludeDir).toString,
     "-I", rl ++ "/include"] "cc"
 
 /-- Fonts with fallbacks, metrics, zoom (WP2-P8, moved out of `ideil_gui_main.c`). -/
 target ideil_gui_font_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_font.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_font.c"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString,
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-I", (← getLeanIncludeDir).toString,
     "-I", (← raylibPrefix) ++ "/include"] "cc"
 
 /-- Cell size, grid size, canvas PNG; owns the globals of `c/ideil_gui.h` (WP2-P8). -/
 target ideil_gui_win_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_win.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_win.c"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString,
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-I", (← getLeanIncludeDir).toString,
     "-I", (← raylibPrefix) ++ "/include"] "cc"
 
 /-- GLFW char/key hooks (F-A: QA6-A04 16-char queue, QA6-A08 raylib's F12 screen capture). -/
 target ideil_gui_keys_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_keys.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_keys.c"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString,
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-I", (← getLeanIncludeDir).toString,
     "-I", (← raylibPrefix) ++ "/include"] "cc"
 
 /-- GLFW mouse button / scroll hooks: every press and release in order, summed wheel (round 5 F-3, QA8-302). -/
 target ideil_gui_mbtn_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_mbtn.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_mbtn.c"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString,
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-I", (← getLeanIncludeDir).toString,
     "-I", (← raylibPrefix) ++ "/include"] "cc"
 
 /-- On-demand fallback glyphs: CJK, Hangul, subscript letters (F-A, QA6-A01). -/
 target ideil_gui_glyphs_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_glyphs.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_glyphs.c"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString,
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-I", (← getLeanIncludeDir).toString,
     "-I", (← raylibPrefix) ++ "/include"] "cc"
 
 /-- macOS menu bar, activation, menu command queue (WP3-U3); Objective-C with ARC. -/
 target ideil_gui_menu_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_menu.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_menu.m"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc",
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-fobjc-arc",
     -- no `-x objective-c`: buildO puts flags after the input, where clang ignores it; `.m` suffices
     "-Wno-deprecated-declarations", "-I", (← getLeanIncludeDir).toString] "cc"
 
@@ -192,58 +192,58 @@ was `mac/launcher.m`). -/
 target ideil_gui_cocoa_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_cocoa.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_cocoa.m"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc", "-Wno-deprecated-declarations"] "cc"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-fobjc-arc", "-Wno-deprecated-declarations"] "cc"
 
 /-- F-2 (QA6-207): wait for a Cocoa event without taking it, when the GUI skips an idle frame. -/
 target ideil_gui_idle_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_idle.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_idle.m"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
 
 /-- WP4-W1: the Open Folder / Open File panel (NSOpenPanel on the main thread). -/
 target ideil_gui_open_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_open.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_open.m"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc",
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-fobjc-arc",
     "-Wno-deprecated-declarations", "-I", (← getLeanIncludeDir).toString] "cc"
 /-- Round 5 B8: web tabs (a WKWebView per tab in the main window; detached windows, snapshot). -/
 target ideil_gui_webview_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_webview.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webview.m"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
 target ideil_gui_webview3_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_webview3.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webview3.m"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc"] "cc"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-fobjc-arc"] "cc"
 /-- Round 5 B7: find in page (Cmd-F on a focused web page). -/
 target ideil_gui_webfind_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_webfind.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webfind.m"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc"] "cc"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-fobjc-arc"] "cc"
 /-- Round 5 F-12: the web views' data store, the failed-load page, the main window to the front. -/
 target ideil_gui_webview4_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_webview4.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webview4.m"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
 /-- Round 5 B9: a script in a tab's page (the blueprint freshness banner, the reload keeping the scroll). -/
 target ideil_gui_webeval_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_webeval.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webeval.m"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
 /-- WP5-T1b: the scripted GUI's page queries (`web` / `expect page` steps; a test hook). -/
 target ideil_gui_webtest_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_webtest.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webtest.m"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
 target ideil_gui_webview2_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_webview2.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webview2.m"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
 /-- Image tabs: texture cache and replay (round 4 C3). -/
 target ideil_gui_image_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_image.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_image.c"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString,
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-I", (← getLeanIncludeDir).toString,
     "-I", (← raylibPrefix) ++ "/include"] "cc"
 
 /-- Round 5 V1 (docs/decisions/WP5-V1-pixel-chrome.md): the UI font, the pixel chrome store, the
@@ -251,7 +251,7 @@ Codicons; same build flags as `ideil_gui_o`. -/
 def guiObj (pkg : Package) (name : String) : FetchM (Job System.FilePath) := do
   let oFile := pkg.buildDir / "c" / (name ++ ".o")
   let srcJob ← inputTextFile <| pkg.dir / "c" / (name ++ ".c")
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString,
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-I", (← getLeanIncludeDir).toString,
     "-I", (← raylibPrefix) ++ "/include"] "cc"
 target ideil_gui_ui_o pkg : System.FilePath := guiObj pkg "ideil_gui_ui"
 target ideil_gui_px_o pkg : System.FilePath := guiObj pkg "ideil_gui_px"
@@ -267,11 +267,11 @@ target ideil_gui_monotext_o pkg : System.FilePath := guiObj pkg "ideil_gui_monot
 target ideil_gui_titlebar_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_titlebar.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_titlebar.m"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
 target ideil_gui_ct_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_ct.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_ct.m"
-  buildO oFile srcJob #[] #["-O2", "-fPIC", "-fobjc-arc"] "cc"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-fobjc-arc"] "cc"
 
 /-- Round 4 C3 checks (`LeanTests/C3Image.lean`, run by `ideil-gui-test`). -/
 lean_lib C3Tests where

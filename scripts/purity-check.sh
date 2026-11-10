@@ -48,5 +48,11 @@ for c in c/*.c c/*.h c/*.m mac/*.m; do
   else echo "ok   $c: $lines lines"; fi
 done
 
+# F-3 (QA8-320): every C / Objective-C object of the project is built with -Werror (a warning fails the build)
+echo "== C warnings are errors"
+nb="$(grep -c 'buildO oFile srcJob' lakefile.lean)"; nw="$(grep 'buildO oFile srcJob' lakefile.lean | grep -c -- '"-Werror"')"
+if [ "$nb" -gt 0 ] && [ "$nb" = "$nw" ]; then echo "ok   $nw of $nb C objects with -Werror"
+else echo "FAIL only $nw of $nb C objects built with -Werror (lakefile.lean)"; fail=1; fi
+
 if [ $fail -eq 0 ]; then echo "purity-check: PASS"; else echo "purity-check: FAIL"; fi
 exit $fail
