@@ -104,11 +104,21 @@ a later `expect` before the page had navigated (the freshness flow's marker chec
 its step, `Probe.epoch`); (2) presses without a release left a drag pending, so the next press was lost (every
 named press now has its release; a release whose target went with the press is dropped); (3) a marker check that
 raced the reload it was meant to see (now the trace's `keep-reload` count after the build). T5-02 is deterministic,
-not a flake (four runs).
+not a flake (four runs). Open: `blueprint_build_mouse` failed once in four gui-smoke runs (V5 tree): no `opened.txt`, an empty app log (no web trace either), as if that run's menu steps never reached the app; passed in the next three (one inside mac-smoke). Not quarantined: one occurrence, no cause found.
 
-## Acceptance (merged tree)
+## Acceptance (merged tree: V4 + V5 merged, `212b9b0` and after)
 
-(to fill)
+| Check | Result |
+|---|---|
+| `lake build --wfail` (default + test exes, `ideil-gui`, `ideil-features`) | Build completed successfully |
+| `bash scripts/qa.sh` | QA PASS (full, 491 s): unit 1074, gui stub 2158, engine-unit 303, feature-coverage PASS (622 rows), pty Ran 222 OK (skipped = 4) |
+| `bash tests/engine/run.sh` | 298 passed, 0 failed (255 s) |
+| `bash scripts/home-leak-check.sh` (ideil-test, ideil-gui-test, ideil-engine-test) | nothing written under HOME ×3 |
+| `bash scripts/gui-smoke.sh` | PASS (546 s, complete: V5's entries and `tests/gui/t1b.sh`, 9 flows / 209 expects); one earlier run on the same tree failed in `blueprint_build_mouse` (Open in Browser never reached `IDEIL_OPEN_URL`, the app's log was empty: not reproduced in the next two runs, see flakes) |
+| `bash scripts/gui-regress.sh` | PASS (132 s), 7 goldens 0 px different |
+| `bash scripts/bundle-app.sh --test` | bundle-app: OK |
+| `bash scripts/mac-menu-check.sh` | PASS |
+| `bash scripts/mac-smoke.sh` | MAC SMOKE PASS (650 s; its gui-smoke 557 s, mathlib-check PASS) |
 
 ## T5-02: a harness limit, not a product bug
 
