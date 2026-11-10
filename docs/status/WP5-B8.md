@@ -16,7 +16,7 @@ blueprint viewer".
 | 4 | Build and Serve / Stop Server in process; pty 96 + test_b8; script updates | `a0fc319` | done |
 | 5 | gui-smoke `web_tab_mouse.txt` with the snapshot composite; titles; PURITY rows | `f9e8a40` | done |
 | 6 | docs; viewer + server stop on quit | `a5a7c0c` | done |
-| 7 | acceptance | — | see below |
+| 7 | acceptance | `b9e6b58` + this file | done (below) |
 
 ## Acceptance (tails)
 
@@ -24,7 +24,13 @@ blueprint viewer".
 |---|---|
 | `scripts/qa.sh` (build, unit, gui stub, home-leak gui-test, purity, engine-unit, abbrev, pty) on `f9e8a40` | unit 1073, gui stub 1874 (B8Web 68 checks), engine-unit 303, pty `Ran 211 tests … OK (skipped=4)`, EXIT 0 |
 | `lake build --wfail` (+ test exes) on `a5a7c0c` | Build completed successfully |
-| the rest | see the night report / the overseer's run (filled in below when done) |
+| `scripts/gui-smoke.sh` (on `a5a7c0c`) | PASS, 116 shots; rB8 `web_tab_mouse.txt`: page white 983/1000 in `web_tab_open.png`, right page 975/1000 in `web_tab_two.png` (hand run); r11/r12/r13 follow the web tab |
+| `scripts/gui-regress.sh` | PASS (idle CPU 30 ms in 10 s) |
+| `tests/engine/run.sh` | engine tests: 292 passed, 0 failed |
+| `scripts/home-leak-check.sh` × ideil-test / ideil-gui-test / ideil-engine-test | nothing written under HOME ×3 |
+| `scripts/bundle-app.sh --test` | OK (document, argv, worker PASS) |
+| `scripts/mac-menu-check.sh` | PASS (menus, frontmost, sidebar, save, quit) |
+| `scripts/mac-smoke.sh` | 1 FAIL: "TUI 3 s (harness)" (empty screen read at 3 s while the machine was loaded; the same step run alone right after: status bar drawn, `supervised ✓`, alive); every other row PASS incl. gui-smoke, bundle, mathlib-check |
 
 ## Real input (M2 Ultra, `mac-drive.sh`, isolated env, `/tmp/b8-fix` = fixture site with the fork's anchors, `/tmp/b8-proj` = Noperthedron copy)
 
