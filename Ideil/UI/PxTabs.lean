@@ -62,11 +62,10 @@ deriving Inhabited
 def strips (s : State) : Array Strip := Id.run do
   let l := layout s
   let some p := l.px | return #[]
-  let cw := p.geom.cellW
   let one (st : State) (r : Rect) (focused : Bool) : Option Strip :=
     if r.isEmpty then none else
     let (y, h) := p.rowBand r.y
-    let rect : PxRect := ⟨p.colX r.x, y, r.w * cw / 100, h⟩
+    let rect : PxRect := ⟨p.colX r.x, y, p.spanW r.x r.w, h⟩  -- V7: a left group's strip to the split
     let (left, more, items) := st.tabBarItems r.w
     -- round 5 V4: the tabs packed at their natural widths (`pxTabWidth`), not their cells' (whole
     -- cells added up to 7 points to each); a point over a tab maps to its cells (`cellAt?`)

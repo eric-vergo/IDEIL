@@ -467,7 +467,8 @@ def draw (scr : Screen) (s : State) (l : Layout) (drawRow : Screen → State →
     for r in [0:min sh sampleLines.size] do scr := drawRow scr ss sl r
     -- mini infoview
     if ivH > 0 then
-      let rows := Infoview.render sampleIv th rw
+      -- round 5 V7: the GUI's styles (`InfoviewState.gui`, as the pane's), so the sample is the pane
+      let rows := Infoview.render { sampleIv with gui := s.pxGeom.isSome } th rw
       let y0 := g.ivY
       scr := scr.fill y0 rx rw { ch := '─', style := dimSt }
       for r in [0:ivH - 1] do

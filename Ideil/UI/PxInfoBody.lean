@@ -79,8 +79,9 @@ def buttonBox (s : State) (r : Row) : PxRect :=
 
 def cellW (s : State) : Nat := ((layout s).px.map (·.geom.cellW)).getD 1000 / 100
 
-def ops (s : State) : Array ChromeOp := Id.run do
-  let some (st, rs) := rows? s | return #[]
+/-- The prose / control rows' ops for rows `rs` of the infoview state `st` (the pane's, or the theme
+editor's live sample: `PxThemeSample`, so the sample is this drawing). -/
+def rowOps (s : State) (st : InfoviewState) (rs : Array Row) : Array ChromeOp := Id.run do
   let th := s.theme
   let m := s.uiMetrics
   let bg := th.editor.bg
@@ -119,6 +120,11 @@ def ops (s : State) : Array ChromeOp := Id.run do
     | _, _ => pure ()
   let _ := cw
   return out
+
+def ops (s : State) : Array ChromeOp :=
+  match rows? s with
+  | some (st, rs) => rowOps s st rs
+  | none => #[]
 
 /-- The restart button stands for its row's button cell (also over the blank row above). -/
 def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do

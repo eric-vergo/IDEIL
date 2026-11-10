@@ -48,6 +48,8 @@ def targets (s : State) : Array (String × PxRect) := Id.run do
     if !r.isEmpty then out := out.push (s!"card:{n}", r)
   for t in PxFrame.tiles s do
     if !t.name.isEmpty then out := out.push (s!"tile:{t.name}", p.tileRect t)
+  -- round 5 V7: the split's sash (4 points around the border's point)
+  if p.splitCol > 0 then out := out.push ("split.sash", ⟨p.splitX - min p.splitX 2, p.editor.y, 4, p.editor.h⟩)
   out := out ++ PxSide.targets s
   out := out ++ PxTabs.targets s
   out := out ++ PxCrumbs.targets s

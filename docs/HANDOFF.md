@@ -135,39 +135,118 @@ Files under `~/.config/ideil/` (each is off in the test mains and the harness; a
 | `sessions/<hex of root hash>` | `IDEIL_SESSION=<dir>\|off` (harness, `gui-drive.sh`, `bundle-app.sh --test`, `mac-menu-check.sh`, daemon: `off`) | W2: one session per workspace root: tabs (path, cursor, scroll), active tab, sidebar/infoview on-off and widths, panel rows/visibility/tab, split width (`Ideil/Project/Session.lean`; text grammar `Ideil/UI/SessionText.lean`). Keyed on the root's **realpath** since F-V (QA7-501: `/tmp/x` and `/private/tmp/x` share one file; other spellings still load, no migration); a corrupt file is moved aside with a message (F-1) |
 | `scratch` | `IDEIL_SCRATCH_HISTORY=<path>\|off` | B6: the scratchpad's history, one command per line, last 200 |
 
-## Round 5 in progress (from 2026-11-09)
+## Round 5 (2026-11-09/10)
 
-Plan: `docs/PLAN-5.md` (approved 2026-11-09: Lean outline under the external engine, side-by-side
-Verso blueprint in forks of verso / subverso / verso-blueprint, in-app web viewer tab, blueprint
-freshness tracking, VS Code "Dark 2026" look with pixel chrome, feature-coverage matrix). Resume point:
-`docs/NIGHT-LOG-5.md`; package status `docs/status/WP5-*.md`; deviations `docs/decisions/WP5-*.md` (start
-with `WP5-forks.md`: fork clones at `/Users/eric/Github/{verso,subverso,verso-blueprint}`, integration
-branch `sbs` on each `eric-vergo` fork, how test projects require the forks). Test projects:
-`/tmp/noper5` (Noperthedron, on the forks) and `/tmp/rok5` (Rokicki clone for the 4.35.0 bump, R0);
-both are gone after a reboot (recipes in PLAN-5 "Test projects").
-- B8 (in-app web viewer): web pages are tabs of the main window (`DocKind.web`, `c/ideil_gui_webview*.m`,
-  `IdeilGui/WebSync.lean`); the round-4 web window (`c/ideil_gui_web.m`) is gone; the blueprint is
-  served in process (`Ideil/Project/Serve.lean`, `c/ideil_net.c`); the terminal opens `ideil-gui
-  --viewer` (`IDEIL_VIEWER=off|force`, `IDEIL_GUI_BIN`). Status `docs/status/WP5-B8.md`, user doc
-  `docs/MAC-APP.md` "Web tabs and the blueprint viewer".
-- B7 (non-HTML blueprint removed): round 4's reader tab (`DocKind.blueprint`, `Project.Html`,
-  `Project.Blueprint`, `UI/Blueprint*.lean`, `RunBlueprintDoc`) and native work queue
-  (`UI/WorkQueue.lean`, the Work Queue panel tab) are gone; the site is the only blueprint UI.
-  **Blueprint ▸ Ready to Prove** opens the fork's "Ready to Prove" page in the web tab (a message when
-  the site has none); Reveal's manifest fallback is `Project/BlueprintManifest.lean`. Status
-  `docs/status/WP5-B7.md`, decision `docs/decisions/WP5-B7-removal.md`.
-- B9 (blueprint freshness): `Ideil/Project/BlueprintCache.lean` fingerprints the blueprint's inputs (source
-  hashes behind an mtime + size prefilter; records per project in `~/Library/Caches/ideil/blueprint/`,
-  `IDEIL_BLUEPRINT_CACHE`); Open of an up-to-date site runs no `vbp`; a stale site is shown at once and
-  rebuilt in the background with a status item / in-page banner and reloads of changed pages only;
-  rebuild on save (`blueprintAutoRebuild`), Blueprint: Rebuild (force), `ideil --blueprint-status`. Decision
-  `docs/decisions/WP5-B9-freshness.md`, status `docs/status/WP5-B9.md`.
+**State `[R]`:** round 5 (`docs/PLAN-5.md`: the Lean outline under every engine, side-by-side Verso blueprint in
+forks of verso / subverso / verso-blueprint, the in-app web viewer, blueprint freshness tracking, VS Code's
+"Dark 2026" look with all GUI chrome drawn in points, a feature-coverage matrix) is merged on the same branch up to
+V7 (`862ad7c`, all suites green there); F-3 (QA-3's fixes, incl. the P1 QA8-301 and the shutdown guard) is on
+`wt-f3` `[R: merged as …]`, then R's final regression `[R]`. Start with `docs/NIGHT-REPORT-5.md` (executive summary,
+verdict, Eric's items → delivered, forks, packages, behaviour reference, coverage, QA, measurements, incidents,
+decisions, open questions, open bugs, next steps).
 
-## Round 5 V3 (the GUI chrome rebuilt on the pixel layer)
+- Timeline and merge hashes: `docs/NIGHT-LOG-5.md`. Package status: `docs/status/WP5-*.md`. Deviations:
+  `docs/decisions/WP5-*.md` (start with `WP5-forks.md`, `WP5-B9-freshness.md`, `WP5-V3-chrome.md`). QA:
+  `docs/qa/round6/` (`PASS-1..3.md`, `FINDINGS-12.md`, `FINDINGS-3.md`, `VISUAL.md`, committed shots in
+  `blueprint/ viewer/ v1/…v7/ qa12/ qa3/`); bug rows `USR5-*`, `T5-*`, `QA8-*` in `docs/qa/BUGS.md`. Coverage:
+  `docs/FEATURES.md`, gate `bash scripts/feature-coverage.sh` (also a `qa.sh` stage).
+- Code map of the round: outline `Ideil/UI/OutlineLean.lean`, `Ideil/Engine/External.lean` (`symbols`); web tabs
+  `DocKind.web`, `IdeilGui/WebSync.lean`, `c/ideil_gui_webview*.m`, `c/ideil_gui_webfind.m`, server
+  `Ideil/Project/Serve.lean` + `c/ideil_net.c`, terminal viewer `ideil-gui --viewer <url>`; freshness
+  `Ideil/Project/BlueprintCache.lean`, `Ideil/UI/RunBlueprintFresh.lean`; theme `Ideil/UI/ThemeVsCode.lean`
+  (generated by `scripts/gen-theme-vscode.py`); chrome `Ideil/UI/Px*.lean`, the composed layout
+  `Ideil.UI.Layout.compose` / `Ideil/UI/PxFrame.lean`, named targets `Ideil/UI/PxTargets.lean`. Removed: the
+  blueprint reader tab and the native work queue (`docs/decisions/WP5-B7-removal.md`).
+- Forks: clones `/Users/eric/Github/{verso,subverso,verso-blueprint}` (`origin` = `eric-vergo`, `upstream` =
+  `leanprover`), integration branch `sbs` (verso-blueprint `9971dcf8`, subverso `7202fb62`, verso `304b8561` =
+  untouched base) `[R: final heads]`; feature branches `feat/*`, `fix/*` (`docs/NIGHT-REPORT-5.md` (c)). Nothing
+  pushed upstream, no upstream PR. On macOS the verso-blueprint scripts need
+  `PATH=/opt/homebrew/opt/coreutils/libexec/gnubin:/opt/homebrew/bin:$HOME/.elan/bin:$PATH`. Rokicki PR:
+  https://github.com/eric-vergo/Rokicki-s-Constant/pull/1 (`lean-4.35`, head `f160ed7`, open).
+- Machine: Apple M2 Ultra, 5K display; the three macOS grants for VS Code are in place.
 
-The GUI window is composed of VS Code 1.145.2's floating cards; the reducer still runs on a uniform
-cell grid, drawn tile by tile (`Ideil.UI.Layout.compose`, `Ideil/UI/PxFrame.lean`); every chrome
-element is a `Ideil/UI/Px*.lean` module (ops, the point → cell mapping, named targets). Start at
-`docs/decisions/WP5-V3-chrome.md` and `docs/status/WP5-V3.md`. Tests address chrome by name
-(`mouse press @tab:ok.lean`, `scripts/mac-drive.sh clicktarget <name>`); the reference state for
-shots is `scripts/v3-shots.sh`.
+**Rules for agents (added this round):**
+
+- **Never restart, shut down, log out or sleep the machine** (Eric's rule after the 2026-11-10 16:28 shutdown,
+  `docs/decisions/WP5-F3-shutdown-incident.md` `[R: on main with F-3]`). No synthetic input through the global HID
+  event tap: `scripts/mac-drive.sh` posts only to the pinned pid with guards (F-3; `docs/QA-GUI.md` "Safety" `[R]`),
+  pointer input goes in-process (`IDEIL_GUI_INJECT` + `mac-drive.sh itap`) `[R]`.
+- **GUI-input lock**: every GUI suite (`gui-smoke`, `gui-regress`, `mac-smoke`, `mac-menu-check`, `v3-shots`, the
+  t1b flows) and every real-input stretch runs while holding `/tmp/ideil-gui.lock` (a directory):
+  `until mkdir /tmp/ideil-gui.lock 2>/dev/null; do sleep 20; done; <run>; rmdir /tmp/ideil-gui.lock`. Never chain
+  a run after a failed `mkdir` with `;`, never remove a lock you did not take.
+- Models: overseer only dispatches / merges; all edits by agents with an explicit `model` (Opus for packages, one
+  Sonnet subagent at a time per Opus agent for mechanical parts).
+- Isolation as before: `IDEIL_CONFIG=/tmp/<pkg>/config IDEIL_RECENT=off IDEIL_THEME=off IDEIL_SESSION=off
+  IDEIL_SCRATCH_HISTORY=off IDEIL_BLUEPRINT_CACHE=/tmp/<pkg>/bpcache`; GUI runs on projects use copies under
+  `/tmp`; Lake there only as `~/.elan/bin/lake`; never touch `~/.config/ideil/`, Eric's Rokicki checkouts or
+  processes you did not start.
+
+**Recreating the `/tmp` test projects after a reboot** (PLAN-5 "Test projects", `docs/decisions/WP5-forks.md`):
+
+```sh
+# Supervised-engine Mathlib project (mathlib-check, engine suite with IDEIL_MATHLIB_DIR)
+cd /Users/eric/Github/IDEIL && source scripts/env.sh && bash scripts/preflight.sh
+
+# Noperthedron on the forks (≈ 7 min with the Mathlib cache)
+git clone https://github.com/ejgallego/verso-noperthedron /tmp/noper5
+cd /tmp/noper5 && git submodule update --init --recursive
+# in lakefile.lean replace
+#   require VersoBlueprint from git "https://github.com/leanprover/verso-blueprint.git" @ "v4.35.0"
+# by the three fork requires (keep mathlib after them):
+#   require subverso from git "https://github.com/eric-vergo/subverso" @ "sbs"
+#   require verso from git "https://github.com/eric-vergo/verso" @ "sbs"
+#   require VersoBlueprint from git "https://github.com/eric-vergo/verso-blueprint.git" @ "sbs"
+~/.elan/bin/lake update VersoBlueprint verso subverso
+~/.elan/bin/lake exe cache get && ~/.elan/bin/lake build
+~/.elan/bin/lake exe vbp build --output _out/site --reproducible
+
+# Rokicki on 4.35.0 + module port (PR branch), on the forks
+git clone -b lean-4.35 https://github.com/eric-vergo/Rokicki-s-Constant /tmp/rok5
+cd /tmp/rok5
+# in lakefile.toml add three [[require]] tables before mathlib (mathlib stays last):
+#   name = "subverso", git = "https://github.com/eric-vergo/subverso", rev = "sbs"
+#   name = "verso", git = "https://github.com/eric-vergo/verso", rev = "sbs"
+#   name = "VersoBlueprint", git = "https://github.com/eric-vergo/verso-blueprint.git", rev = "sbs"
+# (replacing the upstream VersoBlueprint table); never push this edit
+~/.elan/bin/lake update VersoBlueprint verso subverso
+~/.elan/bin/lake exe cache get && ~/.elan/bin/lake build
+~/.elan/bin/lake exe vbp build --output _out/site --reproducible
+```
+
+The side-by-side layout, the sidebar links and the Ready-to-Prove page are generator options set by local-only
+edits (`WP5-S3.md` "Real projects", `WP5-S4.md` "Sidebar links"): `sideBySide := true` and the sidebar links
+(Noperthedron: GitHub `https://github.com/ejgallego/verso-noperthedron`, Upstream
+`https://github.com/jcreedcmu/Noperthedron`; Rokicki: GitHub `https://github.com/eric-vergo/Rokicki-s-Constant`) in
+`Main.lean` / `BlueprintMain.lean`, and `{blueprint_work_queue}` in `Contents.lean` /
+`blueprint/RokickiBlueprint.lean` `[R: exact syntax; check doc/MANUAL.md of the fork]`. The 4.34.1 toolchain must be
+installed for the external-engine fixture `tests/fixtures/oldtc` (otherwise its checks skip). QA copies are APFS
+clones (`cp -c -R /tmp/rok5 /tmp/<pkg>-rok`). `[R]`: `/tmp/rok5` and `/tmp/noper5` were recreated at 17:06–17:07 on
+2026-11-10 after the restart; confirm their state matches these commands.
+
+**Files and env vars** (new this round marked; each file is off in the test mains and the harness):
+
+| File / variable | Override | What |
+|---|---|---|
+| `~/.config/ideil/config` | `IDEIL_CONFIG=<path>\|off` | as round 4, **new keys** `blueprintAutoRebuild` (rebuild on save, default on), `sidebarWidthPt`, `infoWidthPt`, `panelHeightPt`, `splitWidthPt` (pane sizes in points; the old cell keys still read) |
+| `~/.config/ideil/sessions/<hash>` | `IDEIL_SESSION=<dir>\|off` | as round 4, + the `*Pt` pane keys; web tabs are not saved; F-3: a tab's group and `window = W H` `[R]` |
+| `~/.config/ideil/theme.conf` | `IDEIL_THEME=<preset>\|<path>\|off` | 188 keys now (74 before; old files load); a leading BOM is skipped (T5-01) |
+| **`~/Library/Caches/ideil/blueprint/<hash>.json`** | `IDEIL_BLUEPRINT_CACHE=<dir>\|off` (with `IDEIL_CONFIG=<file>`: `<dir>/blueprint-cache/`; `IDEIL_CONFIG=off`: memory) | B9 fingerprint record per project |
+| WebKit store `~/Library/WebKit/<bundle id>/`, `~/Library/Caches/<bundle id>/` | non-persistent whenever `IDEIL_CONFIG` is set | web tabs' localStorage, cookies, cache (QA8-109) |
+| **`IDEIL_BLUEPRINT_REPRODUCIBLE=off`** | — | do not pass `--reproducible` to `vbp build` |
+| **`IDEIL_BLUEPRINT_TRACE=<file>`** | — | log every freshness check and build |
+| **`IDEIL_VIEWER=off\|force`**, **`IDEIL_GUI_BIN`** | — | terminal viewer off (browser) / forced (tests); viewer binary |
+| **`IDEIL_PX_CHROME=off`** | — | the cell GUI (no pixel chrome, no named targets) |
+| **`IDEIL_UI_TEXT=stb`** | — | V1's stb text path instead of CoreText |
+| **`IDEIL_TITLEBAR=native`** | — | native title bar + IDEIL's row instead of the unified title row |
+| **`IDEIL_CODICONS`** | — | without Codicons the glyphs stay text |
+| **`IDEIL_GUI_SCALE=1`** | — | 1x backing store on a Retina display (tests) |
+| **`IDEIL_GUI_UNFOCUSED`**, **`IDEIL_FAKE_LAKE_LOG`** | — | test hooks (inactive-window look; the fake lake logs its runs) |
+| F-3: `IDEIL_GUI_INJECT=<file>`, `IDEIL_DRIVE_POST`, `IDEIL_QUICKOPEN_IGNORED=show`, `IDEIL_AEGUARD_LOG` | — | `[R]` in-process test input; mac-drive post mode; quick open lists ignored files; Apple Event guard log |
+| `$TMPDIR/ideil-gui-targets-<pid>.txt` | — | named targets of the last frame (for `mac-drive.sh target`) |
+
+- To resume: `source scripts/env.sh && bash scripts/qa.sh` (~8 min), `bash tests/engine/run.sh`, then under the GUI
+  lock `bash scripts/gui-smoke.sh` (~9–13 min), `bash scripts/gui-regress.sh`, `bash scripts/mac-smoke.sh`,
+  `bash scripts/mac-menu-check.sh`; app: `bash scripts/bundle-app.sh --dmg --install` `[R: installed from the final
+  tree]`.
+- Open `[R]`: see NIGHT-REPORT-5 (l); on `862ad7c` the QA8-3xx rows are open (F-3 fixes most).

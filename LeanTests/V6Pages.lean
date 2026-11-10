@@ -214,8 +214,9 @@ def image (check : Check) : IO Unit := do
   check "V6 image: Fit / Zoom In / Zoom Out as codicons, 1:1 as a text action, the scale and the info row in the UI font"
     (ops.any (fun | .icon c _ _ 16 _ _ => c == Codicon.cp "screen-full" | _ => false) &&
      ops.any (fun | .icon c _ _ 16 _ _ => c == Codicon.cp "zoom-in" | _ => false) &&
-     ops.any (· matches .text _ _ "1:1" 12 _ 600 _) && ops.any (· matches .text _ _ "fit" 12 _ _ _) &&
-     ops.any (fun | .text _ _ t 12 _ _ _ => t.startsWith "d.png" | _ => false)) ""
+     ops.any (· matches .text _ _ "1:1" 12 _ 600 _) &&
+     -- round 5 V7: the scale and the info are status bar items (VS Code's image preview entries)
+     Chrome.statusRightParts s == #["Whole Image", "2x3", "80B"]) ""
   let some zi := PxTargets.find? s "image.zoomIn" | check "V6 image: zoom target" false ""; return
   let l := layout s
   check "V6 image: a control stands for its [+] cells"

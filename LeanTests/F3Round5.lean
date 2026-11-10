@@ -162,6 +162,8 @@ def treeFocus (check : Check) : IO Unit := do
   let some sh2 ← IdeilGui.step b {} sh | check "QA8-313 shell 4" false ""; return
   check "QA8-313 F2 in the tree: Explorer rename of b.lean (not Rename Symbol)"
     ((sh2.st.treeOp?.map (·.path.fileName)) == some (some "b.lean") && sh2.st.buf.lines == sh.st.buf.lines) sh2.st.message
+  check "QA8-313 F2 in the tree: V7's inline rename input on the row"
+    ((PxTargets.find? sh2.st "tree.input").isSome) ""
   IO.FS.removeDirAll tmp
 
 /-- QA8-307: the terminal's Ctrl-T on a Lean file whose header fails (the engine answers no

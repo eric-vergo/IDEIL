@@ -22,6 +22,7 @@ import Ideil.UI.PxPanelList
 import Ideil.UI.PxImage
 import Ideil.UI.PxPicker
 import Ideil.UI.PxDiff
+import Ideil.UI.PxThemeSample  -- round 5 V7
 
 /-!
 # Pixel chrome (round 5 V1)
@@ -234,7 +235,7 @@ def statusCol? (s : State) (x y : Nat) : Option Nat := do
   hitCol (segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW placement) placement p.geom.cellW p.statusItems.x x
 
 /-- Every pixel chrome op of the frame (V1: the status bar; V3: the tab strips). -/
-def ops (s : State) : Array ChromeOp := PxWelcome.ops s ++ PxThemeEd.ops s ++ PxPicker.ops s ++ PxGutter.ops s ++ PxWeb.ops s ++ PxTitle.ops s ++ PxSide.ops s ++ PxTabs.ops s ++ PxInfo.ops s ++ PxInfoBody.ops s ++ PxCrumbs.ops s ++ PxPanel.ops s ++ PxPanelList.allOps s ++ PxImage.ops s ++ PxDiff.ops s ++ PxScroll.ops s ++ statusOps s
+def ops (s : State) : Array ChromeOp := PxWelcome.ops s ++ PxThemeEd.ops s ++ PxThemeSample.ops s ++ PxPicker.ops s ++ PxGutter.ops s ++ PxWeb.ops s ++ PxTitle.ops s ++ PxSide.ops s ++ PxTabs.ops s ++ PxInfo.ops s ++ PxInfoBody.ops s ++ PxCrumbs.ops s ++ PxPanel.ops s ++ PxPanelList.allOps s ++ PxImage.ops s ++ PxDiff.ops s ++ PxScroll.ops s ++ statusOps s
 
 /-- Round 5 V4: the pixel overlays' boxes (find widget, toast, quick pick, menus, dialog): a native web
 view gets a hole there (`Backend.webViewHoles`), so no overlay is ever hidden under a page. -/
@@ -248,7 +249,7 @@ def overlayRects (s : State) : Array PxRect :=
 def overlayOps (s : State) : Array ChromeOp := PxHover.ops s ++ PxFind.ops s ++ PxDialog.toastOps s ++ PxPick.ops s ++ PxMenu.ops s ++ PxDialog.dialogOps s ++ PxHelp.ops s
 
 /-- Round 5 V3: the text cursor of a pixel overlay (the quick pick's input), if one has it. -/
-def cursor? (s : State) : Option (Nat × Nat) := (PxPick.cursor? s).orElse fun _ => PxFind.cursor? s
+def cursor? (s : State) : Option (Nat × Nat) := ((PxPick.cursor? s).orElse fun _ => PxSide.inputCursor? s).orElse fun _ => PxFind.cursor? s  -- V7: the tree's inline input
 
 /-- Round 5 V5: a UI input's caret is 1 point wide (the browser's, in `input.foreground`; the
 editor's stays 2: `editor.cursorWidth`), as high as the 13 point line box, at `cursor?`'s point

@@ -40,11 +40,14 @@ def drows (s : State) : Array DRow := Id.run do
     | .audit => pn.auditRows.map fun _ => ""
     | _ => #[]
   let grouped := pn.tab == .search || pn.tab == .references
+  -- round 5 V7: a collapsed file shows its row only (the selection's file stays open: VS Code reveals it)
+  let selPath := (pn.listPos.map (·.1)).bind (paths[·]?)
   let mut out := #[]
   for i in [0:paths.size] do
     if grouped && (i == 0 || paths[i - 1]! != paths[i]!) then
       let n := ((paths.extract i paths.size).toList.takeWhile (· == paths[i]!)).length
       out := out.push (.file paths[i]! n i)
+    if grouped && s.listCollapsed.contains paths[i]! && selPath != some paths[i]! then continue
     out := out.push (.item i)
   if pn.tab == .search && pn.search.truncated then out := out.push (.more paths.size)
   return out
@@ -139,7 +142,8 @@ def ops (s : State) : Array ChromeOp := Id.run do
       let name := (System.FilePath.mk rel).fileName.getD rel
       let dir := ((System.FilePath.mk rel).parent.map (·.toString)).getD ""
       if m.icons then
-        out := out.push (.icon (Codicon.cp "chevron-down") (r.x + 8) (r.y + 3) 16 (fgOf s .iconFg th.editor.fg))
+        let open_ := ds[start + k + 1]?.any (· matches .item _)  -- round 5 V7: collapsible
+        out := out.push (.icon (Codicon.cp (if open_ then "chevron-down" else "chevron-right")) (r.x + 8) (r.y + 3) 16 (fgOf s .iconFg th.editor.fg))
         let (cp, col) := PxIcons.ofName name
         out := out.push (.icon cp (r.x + 26) (r.y + 3) 16 col)
       out := out.push (.text (r.x + 48) ty name font fg)
@@ -167,9 +171,12 @@ def ops (s : State) : Array ChromeOp := Id.run do
         let mt := String.ofList ((cs.drop col).take len)
         let post := String.ofList (cs.drop (col + len))
         let x0 := r.x + 48
+        -- round 5 V7: VS Code shows the line number only on the hovered row (`.search-view
+        -- .linematch` has none; IDEIL's selection shows it too)
+        let showLn := isSel || hovered s r
         let lnText := s!"{ln + 1}"
-        let lw := m.widthPt 12 400 lnText
-        let room := r.w - min r.w (48 + lw + 24)
+        let lw := if showLn then m.widthPt 12 400 lnText else 0
+        let room := r.w - min r.w (48 + lw + (if showLn then 24 else 12))
         out := out.push (.clip r.x r.y (48 + room) r.h)
         out := out.push (.text x0 ty pre font fg)
         let mx := x0 + m.widthPt font 400 pre
@@ -178,7 +185,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
         out := out.push (.text mx ty mt font fg)
         out := out.push (.text (mx + mw) ty post font fg)
         out := out.push .unclip
-        out := out.push (.text (r.x + r.w - min (r.x + r.w) (12 + lw)) (r.y + (r.h - min r.h (m.lineBox 12)) / 2) lnText 12 th.dim.fg)
+        if showLn then out := out.push (.text (r.x + r.w - min (r.x + r.w) (12 + lw)) (r.y + (r.h - min r.h (m.lineBox 12)) / 2) lnText 12 th.dim.fg)
       | _ =>
         let t := match pn.tab with | .sorries => (pn.sorryRows[i]!).text | _ => (pn.auditRows[i]!).text
         let (ic, rest) := glyphIcon s t
@@ -258,7 +265,42 @@ def scratchOps (s : State) : Array ChromeOp := Id.run do
     out := out ++ #[.rect x y (3 * cw) ch bg, .icon (Codicon.cp "chevron-right") (x + 2) (y + (ch - min ch 16) / 2) 16 th.accent.fg]
   return out
 
-def allOps (s : State) : Array ChromeOp := ops s ++ messageOps s ++ scratchOps s
+/-- Round 5 V7: the Build output's `file:line:col` links as VS Code's Output view shows them: under
+the pointer, the label in `editorLink.activeForeground`, underlined (the press already jumps: the
+Build rows' cell rule). The text stays the cells (the editor font); the hovered label is drawn again
+in that font (`PxHover.mono`) in the link colour. Lake runs with `--no-ansi` (no colours to show). -/
+def buildLinks (s : State) : Array (PxRect × String × Nat) := Id.run do
+  let l := layout s
+  let some p := l.px | return #[]
+  if p.panel.isEmpty || s.panel.tab != .build || l.panel.h < 3 then return #[]
+  let b := s.build
+  let bRows := Panel.buttonRows .build b.data.running
+  let rc := l.panel
+  let body := rc.h - min rc.h (bRows + 1)
+  let first := b.firstLine body
+  let cw := p.geom.cellW
+  let mut out := #[]
+  for e in b.data.entries do
+    if e.outLine < first || e.outLine ≥ first + body then continue
+    let some line := b.data.lines[e.outLine]? | continue
+    let some i := (line.splitOn e.label).head?.map (·.length) | continue
+    if !(line.splitOn e.label).length > 1 then continue
+    let row := rc.y + bRows + 1 + (e.outLine - first)
+    if i + e.label.length > rc.w then continue
+    let (x, y) := p.cellPt p.tiles (rc.x + i) row
+    out := out.push (⟨x, y, e.label.length * cw / 100, p.geom.cellH / 100⟩, e.label, e.outLine)
+  return out
+
+def linkOps (s : State) : Array ChromeOp := Id.run do
+  let some (x, y) := s.hoverPt | return #[]
+  let some (r, lab, li) := (buildLinks s).find? (·.1.contains x y) | return #[]
+  let c := match (s.theme.get .linkActive).fg with | .default => s.theme.accent.fg | c => c
+  let sel := s.build.sel.bind (s.build.data.entries[·]?) |>.any (·.outLine == li)
+  let bg := if sel then (match s.theme.panelSel.bg with | .default => s.theme.editor.bg | c => c) else bgOf s .panel s.theme.editor.bg
+  let size := ((layout s).px.map (·.geom.fontPt)).getD 12
+  #[.rect r.x r.y r.w r.h bg, .text r.x r.y lab size c 1400, .rect r.x (r.y + r.h - min r.h 3) r.w 1 c]
+
+def allOps (s : State) : Array ChromeOp := ops s ++ messageOps s ++ scratchOps s ++ linkOps s
 
 /-- The cell a point on a list row stands for. -/
 def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
@@ -272,6 +314,29 @@ def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
     | some r => return (l.panel.x + 2, r)
     | none => return (s.cols, s.rows)
   | none => return (s.cols, s.rows)
+
+/-- Round 5 V7: a file row's twistie (the 22 points from its left edge) toggles its collapse; a press on
+a match row that the cell body does not show (collapsed files above it) scrolls the cell list to it
+first, so the press lands on its cell. Taken in the GUI shell (`IdeilGui.Loop.pxEvents`). -/
+def twistieEvents (s : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil.Term.Mouse :=
+  ms.foldl (init := (s, #[])) fun (s, out) m =>
+    match m.pt, (layout s).px with
+    | some (x, y), some p =>
+      if m.kind != .press || m.button != .left || p.panel.isEmpty || !isList s then (s, out.push m) else
+      match rowAt? s p x y with
+      | some (.file path _ _) =>
+        if x < (bodyRect p).x + 26 then
+          let c := if s.listCollapsed.contains path then s.listCollapsed.filter (· != path) else s.listCollapsed.push path
+          ({ s with listCollapsed := c }, out)
+        else (s, out.push m)
+      | some (.item i) =>
+        if (cellRow? s i).isSome then (s, out.push m) else
+        let pn := s.panel
+        let pn := match pn.tab with
+          | .search => { pn with searchScroll := i } | .references => { pn with refScroll := i } | _ => pn
+        ({ s with panel := pn }, out.push m)
+      | _ => (s, out.push m)
+    | _, _ => (s, out.push m)
 
 /-- Named targets: `panel.row:<n>` (the n-th list item, 0-based), `panel.file:<name>` (a file row). -/
 def targets (s : State) : Array (String × PxRect) := Id.run do
@@ -287,7 +352,9 @@ def targets (s : State) : Array (String × PxRect) := Id.run do
     let r : PxRect := ⟨b.x, b.y + k * VsM.rowH, b.w, VsM.rowH⟩
     match d with
     | .item i => out := out.push (s!"panel.row:{i}", r)
-    | .file path _ _ => out := out.push (s!"panel.file:{(path.fileName).getD ""}", r)
+    | .file path _ _ =>
+      out := out.push (s!"panel.file:{(path.fileName).getD ""}", r)
+      out := out.push (s!"panel.twistie:{(path.fileName).getD ""}", ⟨r.x + 4, r.y, 22, r.h⟩)  -- round 5 V7
     | .more _ => pure ()
   return out
 

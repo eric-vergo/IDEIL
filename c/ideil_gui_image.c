@@ -5,6 +5,7 @@
 #include "ideil_gui.h"
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 typedef struct { char path[1024]; Texture2D tex; int ok; unsigned used; } Tex;
 typedef struct { char path[1024]; uint16_t x, y, w, h, scale; } Img;
 static Tex g_tex[8];
@@ -48,6 +49,15 @@ void ideil_gui_replay_images(float k) {
     float s = sc ? sc / 100.0f * k : (a.width / tw < a.height / th ? a.width / tw : a.height / th);
     Rectangle d = {a.x + (a.width - tw * s) / 2, a.y + (a.height - th * s) / 2, tw * s, th * s};
     BeginScissorMode((int)a.x, (int)a.y, (int)a.width, (int)a.height);
+    /* round 5 V7: VS Code's transparency grid behind the picture (16 pt, the 8 pt squares top right and
+     * bottom left in rgb 20 on a dark editor, 230 on a light one); pixelated from 300 % (VS Code's 3) */
+    int light = g_clear.r + g_clear.g + g_clear.b > 384; Color q = light ? (Color){230, 230, 230, 255} : (Color){20, 20, 20, 255};
+    float x0 = a.x > d.x ? 8 * (int)((a.x - d.x) / 8) : 0, y0 = a.y > d.y ? 8 * (int)((a.y - d.y) / 8) : 0;  /* the visible part */
+    float x1 = fminf(d.width, a.x + a.width - d.x), y1 = fminf(d.height, a.y + a.height - d.y);
+    for (float gy = y0; gy < y1; gy += 8) for (float gx = x0; gx < x1; gx += 8)
+      if ((((int)(gx / 8)) + ((int)(gy / 8))) % 2 == 1) DrawRectangleRec((Rectangle){d.x + gx, d.y + gy,
+          gx + 8 > d.width ? d.width - gx : 8, gy + 8 > d.height ? d.height - gy : 8}, q);
+    SetTextureFilter(t->tex, sc >= 300 ? TEXTURE_FILTER_POINT : TEXTURE_FILTER_BILINEAR);
     DrawTexturePro(t->tex, (Rectangle){0, 0, tw, th}, d, (Vector2){0, 0}, 0, WHITE);
     EndScissorMode();
   }

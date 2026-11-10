@@ -7,7 +7,7 @@
 # switches tabs; the tab strip is wheeled and `‹` scrolls it back, type_error.lean is dragged onto the first
 # tab (reordered) and ok.lean is closed by a middle press; View ▸ Problems and one click on the row jumps,
 # the header's Terminal label then [+] starts a fresh shell, Lean ▸ Build Project then the header's [⟳] builds
-# again, the header's × hides the panel; a right press on ok.lean's tree row → New Folder… → the prompt's [Create] row makes `new-folder`,
+# again, the header's × hides the panel; a right press on ok.lean's tree row → New Folder… → a press in the text makes `new-folder` (V7: the tree's inline input commits on blur),
 # a right press on it → Delete… → the dialog's [Cancel], then again → [Delete]. Mouse-only:
 # wait/move/mouse/menu/resize/shot/quit steps; the cells are pinned by LeanTests/M2Mouse.lean (section 12,
 # the script replayed through the reducer).

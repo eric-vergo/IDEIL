@@ -69,7 +69,7 @@ def bars (s : State) : Array Bar := Id.run do
   let one (st : State) (r : Rect) : Option Bar :=
     if r.isEmpty then none else
     let (y, h) := p.rowBand r.y
-    let rect : PxRect := ⟨p.colX r.x, y, r.w * p.geom.cellW / 100, h⟩
+    let rect : PxRect := ⟨p.colX r.x, y, p.spanW r.x r.w, h⟩  -- V7
     some { st, cells := r, rect, segs := place st (rect.x + 20) }
   let mut out := #[]
   if let some b := one s l.breadcrumbs then out := out.push b

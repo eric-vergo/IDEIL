@@ -34,7 +34,9 @@ namespace State
 /-- The open quick pick and its geometry in this state (`none`: no pick, or too small to draw). -/
 def pickGeo? (s : State) : Option (QuickPickState × PickGeo) :=
   match s.overlay with
-  | some (.quickPick q) => (q.geometry s.cols s.rows (layout s).barAnchor?).map (q, ·)
+  | some (.quickPick q) =>
+    -- round 5 V7: the Explorer's name prompt drawn in the tree has no box (`treeInline?`)
+    if s.treeInline?.isSome then none else (q.geometry s.cols s.rows (layout s).barAnchor?).map (q, ·)
   | _ => none
 
 /-- Esc's state: the go-to-line preview undone (`restore` is `State.restorePreview`), the pick

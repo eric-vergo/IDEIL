@@ -241,9 +241,23 @@ def statusLeft (s : State) : String :=
   let so := sorryItem s.sorries  -- round 4 B5
   s!"{br}⊗ {e} ⚠ {w}" ++ (if bp.isEmpty then "" else "  " ++ bp) ++ (if so.isEmpty then "" else "  " ++ so)
 
+/-- Round 5 V7: VS Code's `ByteSize.formatSize`: `75B`, `1.23KB`, `4.50MB`. -/
+def vsFileSize (n : Nat) : String :=
+  let two (num den : Nat) : String :=
+    let c := (num * 100 + den / 2) / den
+    let f := toString (c % 100)
+    s!"{c / 100}.{if f.length < 2 then "0" ++ f else f}"
+  if n < 1024 then s!"{n}B" else if n < 1024 * 1024 then two n 1024 ++ "KB"
+  else if n < 1024 * 1024 * 1024 then two n (1024 * 1024) ++ "MB" else two n (1024 * 1024 * 1024) ++ "GB"
+
 /-- The right items in drop order (the first is dropped first): `Spaces: 2`, `UTF-8`, the line
 ending, `{} <language>` (round 4 C1: `{} Lean 4`, `{} Markdown`, …). -/
 def statusRightParts (s : State) : Array String :=
+  -- round 5 V7: an image tab in the GUI's pixel chrome: VS Code's image preview entries (zoom,
+  -- dimensions, file size: `mediaPreviewStatusBar`)
+  match s.cur.kind, s.pxGeom with
+  | .image info, some _ => #[if s.cur.img.scalePct == 0 then "Whole Image" else s!"{s.cur.img.scalePct}%", s!"{info.w}x{info.h}", vsFileSize info.bytes]
+  | _, _ =>
   -- F-1 (QA7-111): a tab that is not text (Welcome, image, Color Theme, preview, diff) has none
   if s.cur.kind != .text then #[] else
   #["Spaces: 2", "UTF-8", if s.doc.crlf then "CRLF" else "LF", "{} " ++ s.cur.lang.name]
