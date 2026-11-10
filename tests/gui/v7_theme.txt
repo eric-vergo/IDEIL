@@ -1,0 +1,13 @@
+# Round 5 V7 (item 5): the Color Theme editor's live sample drawn as the editor and the infoview are. Run by
+# scripts/gui-smoke.sh (gui-drive.sh) on a copy of tests/fixtures/ok.lean at 1440 x 900 points: the sample's
+# mini infoview has the pane's pixel rows (the "Tactic state" head in the UI font with its goal count), the
+# status strip the status bar's items in the UI font.
+resize 1440 900 pt
+wait 2000
+menu View Color Theme Editor
+expect kind = themeEditor
+expect chrome ~ Tactic state
+expect chrome ~ 1 goal
+expect chrome ~ Ln 9, Col 11
+shot v7_theme.png
+quit
