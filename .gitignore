@@ -27,6 +27,8 @@ docs/qa/**/*.png
 !docs/qa/round6/v7/*.png
 !docs/qa/round6/v7/sweep-*/
 !docs/qa/round6/v7/sweep-*/*.png
+# QA-3 key captures (round 5 QA8-3)
+!docs/qa/round6/qa3/*.png
 *.ndjson
 __pycache__/
 .claude/
