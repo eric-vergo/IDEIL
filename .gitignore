@@ -8,6 +8,8 @@ tests/harness/shots/
 docs/qa/**/*.png
 # curated, downscaled blueprint review shots (WP5-S4) are committed
 !docs/qa/round6/blueprint/*.png
+# V1 before/after shots of the pixel chrome foundation (WP5-V1)
+!docs/qa/round6/v1/*.png
 *.ndjson
 __pycache__/
 .claude/
