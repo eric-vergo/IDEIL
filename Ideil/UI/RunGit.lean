@@ -107,8 +107,17 @@ def gitMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
       let s := s.setGit fun g => { g with commitAfterAdd := none }
       if code != 0 then some ({ s.gitWant with message := s!"Git add failed: {line}" }, #[]) else
       match s.git.root? with
-      | some root => some (s, #[.io (.gitRun root #["commit", "-m", m, "--", f.toString] "commit")])
+      | some root => some (s.setGit (fun g => { g with stagedForCommit := some f }), #[.io (.gitRun root #["commit", "-m", m, "--", f.toString] "commit")])
       | none => some ({ s with message := "Not a git repository" }, #[])
+    -- F-3 (QA8-316): a failed commit of a file IDEIL staged itself: unstaged again
+    | "commit", _ =>
+      let staged := s.git.stagedForCommit
+      let s := s.setGit fun g => { g with stagedForCommit := none }
+      let msg := if code == 0 then s!"Committed: {commitSummary line}" else s!"Git commit failed: {line}"
+      match staged, s.git.root?, code != 0 with
+      | some f, some root, true => some ({ s.gitWant with message := msg }, #[.io (.gitRun root #["reset", "-q", "--", f.toString] "unstage")])
+      | _, _, _ => some ({ s.gitWant with message := msg }, #[])
+    | "unstage", _ => some (s.gitWant, #[])  -- keep the commit's failure message
     | _, _ =>
     let msg := if code == 0 then
         (if what == "commit" then s!"Committed: {commitSummary line}" else s!"Git {what}: {line}")
@@ -148,6 +157,13 @@ def gitCommitCmd (s : State) : State × Array Cmd :=
       | none => ({ s with message := "Git: Commit: the active tab is not a file on disk" }, #[])
       | some f =>
         let note := if s.cur.doc.dirty then " (unsaved changes are not included)" else ""
+        -- F-3 (QA8-316): a tracked file is committed as it is on disk (`commit --only -- <file>`,
+        -- the index untouched, also when the commit fails); only an untracked one is added first
+        -- (`stagedForCommit`: unstaged again if its commit fails)
+        let untracked := s.git.marks.any fun (p, m) => m == .untracked && p == f
+        if !untracked then
+          ({ s with message := s!"Committing {s.cur.tabName}…{note}" }, #[.io (.gitRun root #["commit", "--only", "-m", msg, "--", f.toString] "commit")])
+        else
         let s := s.setGit fun g => { g with commitAfterAdd := some (msg, f) }
         ({ s with message := s!"Committing {s.cur.tabName}…{note}" }, #[.io (.gitRun root #["add", "--", f.toString] "add")])
     | none =>

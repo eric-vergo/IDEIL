@@ -2835,6 +2835,12 @@ def run (r : IO.Ref Result) : IO Unit := do
   let (sp, _) := Command.run .gitCommit s5
   check r "U6: commit asks for the message" (match sp.overlay with
     | some (.quickPick q) => q.title == State.gitCommitPrompt s5.cur.tabName | _ => false)
+  -- F-3 (QA8-316): a tracked file is committed with `--only` (no add: the index stays as it was)
+  let (_, ct) := Command.run .gitCommit { s5 with pickAccepted? := some "msg" }
+  check r s!"U6: a tracked file: commit --only, no add (QA8-316) {repr ct}"
+    (ct == #[.io (.gitRun "/r" #["commit", "--only", "-m", "msg", "--", "/r/a.lean"] "commit")])
+  -- an untracked file: added first, unstaged again when its commit fails
+  let s5 := { s5 with git := { s5.git with marks := #[("/r/a.lean", .untracked)] } }
   let (sa, cc) := Command.run .gitCommit { s5 with pickAccepted? := some "msg" }
   check r s!"U6: commit adds the active file only (QA6-508) {repr cc}"
     (cc == #[.io (.gitRun "/r" #["add", "--", "/r/a.lean"] "add")])
@@ -2842,6 +2848,9 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r s!"U6: then commits that file only (QA6-508) {repr cb}"
     (cb.contains (.io (.gitRun "/r" #["commit", "-m", "msg", "--", "/r/a.lean"] "commit")) &&
      sb.git.commitAfterAdd.isNone)
+  let (_, cu) := update sb (.app (.gitDone "commit" 128 "fatal: cannot do a partial commit during a merge."))
+  check r s!"U6: a failed commit of a file IDEIL staged: unstaged again (QA8-316) {repr cu}"
+    (cu.contains (.io (.gitRun "/r" #["reset", "-q", "--", "/r/a.lean"] "unstage")))
   let (sf, _) := update sa (.app (.gitDone "add" 1 "fatal: nope"))
   check r "U6: a failed add commits nothing (QA6-508)" (sf.message == "Git add failed: fatal: nope" && sf.git.commitAfterAdd.isNone)
   check r "U6: palette titles" (Command.all.contains .gitCommit && Command.gitCommit.title == "Git: Commit…" &&

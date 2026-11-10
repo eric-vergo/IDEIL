@@ -253,6 +253,9 @@ structure GitState where
   diffPending : Option (Nat × System.FilePath) := none
   /-- F (QA6-508): the commit to run once `git add -- <file>` succeeded (message, file). -/
   commitAfterAdd : Option (String × System.FilePath) := none
+  /-- Round 5 F-3 (QA8-316): the untracked file IDEIL staged for a commit itself (unstaged again
+  when that commit fails, so the index is as before the attempt). -/
+  stagedForCommit : Option System.FilePath := none
 deriving Repr, BEq, Inhabited
 
 namespace GitState
