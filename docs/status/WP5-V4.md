@@ -22,11 +22,27 @@ open row of VISUAL.md.
 
 ## Rounds
 
-(filled in per round)
+| Round | Shots | What was compared | Result |
+|---|---|---|---|
+| 0 (baseline) | `v3-shots.sh` on `ac60c74` | tab strip, card corners (8x), text (5x), status bar, panel header, activity bar, palette, menu, find, title row | VIS-001..025 written; the tab strip's active tab square with a doubled left edge, stair-stepped corners everywhere, stb text lighter than CoreText's, two title rows |
+| 1 | the reference state, tabs (hover, close hover, first active), title (window capture), palette (no results, filtered, selection), tab menu, dialog, Light 2026, empty window | the same regions after the shader, CoreText, the connected tabs, the unified title bar | VIS-001..033 fixed or partly fixed; the traffic lights in IDEIL's row; Welcome and Problems in pixels |
+| 2 | + a docked web page (split, toast, palette, menu), Problems with the engine on, the inactive window | F-12's hand-overs, the web toolbar, panel body colour | VIS-034..044; overlays never under a page |
+| 3 | the reference state, tabs, Light 2026, palette, title, web | regressions after the merge of main `c366083` | the toolbar in pixels, rounded holes, the light strip colour |
+| 4 | 1024 × 700 and 1920 × 1200 reference states, editor zoom +3 / −2, Problems, Welcome | sizes and zoom | no clipping or overlap; the `›` overflow marker crowds the split button at 1024 (VIS-045, S3) |
+
+Side by side (IDEIL first, VS Code second, same region, labelled): `docs/qa/round6/v4/` — `00_tabs_before_after`
+(V3 / V4 / VS Code), `01_tabs`, `02_title_left`, `03_title_right`, `04_activity`, `05_status_left`,
+`06_status_right`, `07_panel_header`, `08_text_zoom`, `09_text_before_after`, `10_corner_zoom`; IDEIL only (no
+such state on the reference capture): `11_window_v4`, `12_welcome_v4`, `13_problems_v4`, `14_web_overlays_v4`,
+`15_palette_v4`, `16_light_v4`.
 
 ## Timings
 
-(filled in)
+| Measure | Before (`ac60c74`) | After |
+|---|---|---|
+| 50k-line GUI frame, 1440 × 900 @200 % (`V1Pixel.timing`, 3 runs) | first 309 ms, keystroke 8–9 ms (152 ops, chrome 79) | first 305–323 ms, keystroke 7–9 ms (161 ops, chrome 91) |
+| idle CPU (gui-regress) | 30 ms / 10 s | see Acceptance |
+| glyph rasterisation (CoreText, first frame) | — (stb atlases at load) | ≈ 150 glyphs once; nothing on a keystroke frame |
 
 ## Acceptance
 
