@@ -1093,35 +1093,38 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
   let mut out : Array Deco := #[]
   -- WP3-U9: the border being dragged is a thick accent line
   let line (d : Drag) : Color × Bool := if s.drag == some d then (th.accent.fg, true) else (th.borderLine, false)
-  if !l.sidebar.isEmpty then
+  -- round 5 V3: with pixel chrome the side bar is a card (`PxSide`, the sashes `PxFrame`)
+  if !l.sidebar.isEmpty && s.pxGeom.isNone then
     let (c, t) := line .sidebarBorder
     out := out.push (.vline (l.sidebar.x + l.sidebar.w - 1) l.sidebar.y l.sidebar.h .right c t)
   if !l.infoview.isEmpty then
     let (c, t) := line .infoBorder
     out := out.push (.vline l.infoview.x l.infoview.y l.infoview.h .left c t)
-  out := out ++ tabDecos s l.tabBar
+  -- round 5 V3: with pixel chrome the tab strips are `PxTabs`'
+  let px := s.pxGeom.isSome
+  if !px then out := out ++ tabDecos s l.tabBar
   -- round 4 C4: the other group's tab bar, the border between the groups (thick accent while
   -- dragged), a dragged tab's drop target (a thick accent line on that tab bar)
   if !l.splitBorder.isEmpty then
     let s2 := s.inactiveLook
-    out := out ++ tabDecos s2 (layout s2).tabBar
+    if !px then out := out ++ tabDecos s2 (layout s2).tabBar
     let (c, t) := line .splitBorder
     out := out.push (.vline l.splitBorder.x l.splitBorder.y l.splitBorder.h .left c t)
   if s.splitDropHover then
     let r := if l.tabBar2.isEmpty then l.tabBar else l.tabBar2
     if !r.isEmpty then out := out.push (.hline r.y r.x r.w .bottom th.accent.fg true)
-  if !l.panel.isEmpty then
+  if !l.panel.isEmpty && !px then  -- round 5 V3: the panel card and `PxPanel` in pixels
     let (c, t) := if s.drag == some .panelHeader then (th.accent.fg, true) else (th.panelEdge, false)
     out := out.push (.hline l.panel.y l.panel.x l.panel.w .top c t)
     -- WP3-U8: the active panel tab underlined in accent
     if s.prefs.chrome.panelButtons then
       if let some (_, _, a, z) := (s.panel.tabLabels s.build s.problems.size).find? (·.1 == s.panel.tab) then
         out := out.push (.hline l.panel.y (l.panel.x + a) (z - a) .bottom th.accent.fg)
-  if !l.find.isEmpty then
+  if !l.find.isEmpty && !px then  -- round 5 V3: `PxFind`
     out := out.push (.hline l.find.y l.find.x l.find.w .top th.findEdge)
   -- WP3-U9: rounded outlines: the command bar's centre box, the hover box, the completion popup
   let b := l.barBox
-  if !b.isEmpty && pick?.isNone then out := out.push (.box b.x b.y b.w b.h th.borderLine th.radiusPx .all)
+  if !b.isEmpty && pick?.isNone && !px then out := out.push (.box b.x b.y b.w b.h th.borderLine th.radiusPx .all)
   if s.overlay.isNone then
     if let some h := s.hover? then
       let r := hoverRect s l h
@@ -1132,23 +1135,23 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
     if let some c := s.completion? then
       let r := completionRect s l c
       if !r.isEmpty then out := out.push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
-  if let some q := pick? then
+  if let some q := pick?.filter (fun _ => !px) then
     let r := quickPickRect s l q
     if !r.isEmpty then
       out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
-  if let some d := dialog? then  -- M1
+  if let some d := dialog?.filter (fun _ => !px) then  -- M1
     let r := d.rect s.cols s.rows
     if !r.isEmpty then
       out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
   out := out ++ ThemeEditor.decos s l  -- WP3-U10b: the colour picker's outline
   out := out ++ RunMarkdown.decos s l  -- round 4 C2: lines under the preview's H1 / H2
-  out := out ++ s.scrollbarDecosView  -- round 4 M2: the scrollbar thumbs
+  if !px then out := out ++ s.scrollbarDecosView  -- round 4 M2: the scrollbar thumbs (V3: `PxScroll`)
   -- F (QA6-111): the key reference's rounded outline over the pane lines
   if s.mode == .help && s.isGui then
     let r := helpRect s.cols s.rows true
     if !r.isEmpty then
       out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
-  if let some m := menu? then
+  if let some m := menu?.filter (fun _ => !px) then
     -- round 4 M3: a submenu's parent box too
     if let some p := m.toParent? then
       let r := contextMenuRect s p
@@ -1199,15 +1202,20 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   let cursor := if s.focus == .panel && s.panel.tab == .scratch then
       s.scratch.cursor? l.panel (Panel.buttonRows .scratch) else cursor
   match s.overlay with
-  | some (.prompt d) => return { drawDialog scr s d with cursor := none }  -- M1: modal, no text cursor
+  | some (.prompt d) =>
+    if s.pxGeom.isSome then return { scr with cursor := none }  -- round 5 V3: `PxDialog` draws it
+    return { drawDialog scr s d with cursor := none }  -- M1: modal, no text cursor
   | some (.popup pp) => return { drawPopup scr s pp with cursor }
   -- P1: the quick pick overlay hook
-  | some (.quickPick q) => let (scr', c) := q.drawCursor scr s.theme cols rows (barAnchor l); return { scr' with cursor := c }
+  | some (.quickPick q) =>
+    if s.pxGeom.isSome then return { scr with cursor := none }  -- round 5 V3: `PxPick` draws it
+    let (scr', c) := q.drawCursor scr s.theme cols rows (barAnchor l); return { scr' with cursor := c }
   | none => return { drawNavPopups scr s l with cursor := findCursor.orElse fun _ => cursor }  -- P7
   | some (.contextMenu m) =>  -- WP3-U2: over the panes; the cursor is hidden under the box
     let rc := contextMenuRect s m
     let pr := m.parentRect  -- round 4 M3: and under a submenu's parent box
     let cursor := cursor.filter fun (r, c) => !rc.contains c r && !pr.contains c r
+    if s.pxGeom.isSome then return { drawNavPopups scr s l with cursor }  -- round 5 V3: `PxMenu` draws it
     return { drawContextMenu (drawNavPopups scr s l) s m with cursor }
 
 /-- Draw the whole UI for a terminal of `cols × rows`; every cell is placed by `layout`; in the

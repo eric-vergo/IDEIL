@@ -15,6 +15,8 @@ docs/qa/**/*.png
 !docs/qa/round6/v2/*.png
 # QA-1 + QA-2 key captures (round 5 QA8-1/2)
 !docs/qa/round6/qa12/*.png
+# V3 review shots of the chrome rebuild (WP5-V3)
+!docs/qa/round6/v3/*.png
 *.ndjson
 __pycache__/
 .claude/

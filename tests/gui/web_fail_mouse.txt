@@ -8,8 +8,8 @@ resize 140 40
 wait 2000
 menu View Open URL in Web View…
 wait 400
-mouse press 70 3
-mouse release 70 3
+mouse press @pick.row:0
+mouse release @pick.row:0
 wait 2500
 shot web_fail_page.png
 mouse press 35 3

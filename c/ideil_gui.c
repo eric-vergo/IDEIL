@@ -54,13 +54,13 @@ LEAN_EXPORT lean_obj_res ideil_gui_cursor(uint32_t col, uint32_t row, lean_obj_a
 LEAN_EXPORT lean_obj_res ideil_gui_end(lean_obj_arg w) {
   MAIN(EndTextureMode(); BeginDrawing(); ClearBackground(g_clear);
     float k = g_w ? (float)GetScreenWidth() / g_w : 1;  /* canvas pixels -> window points */
-    DrawTexturePro(g_canvas.texture, (Rectangle){0, 0, (float)g_w, (float)-g_h},
-      (Rectangle){0, 0, g_w * k, g_h * k}, (Vector2){0, 0}, 0, WHITE);
+    ideil_gui_replay_px_under(k); ideil_gui_blit(k);  /* round 5 V3: cards, then the tiles */
     ideil_gui_replay_decos(k);  /* WP3-U1: pane edges, tab boxes over the cells */
     ideil_gui_replay_images(k);  /* round 4 C3: image tabs (c/ideil_gui_image.c) */
     ideil_gui_replay_px(k);  /* round 5 V1: pixel chrome (c/ideil_gui_px.c) */
     if (g_cx >= 0) DrawRectangleV((Vector2){g_cx * g_cw * k, g_cy * g_ch * k},
       (Vector2){k < 1 ? 1 : 2, g_ch * k}, g_cursor);
+    else ideil_gui_cursor_px(k);  /* round 5 V3: the cursor at a point (c/ideil_gui_tiles.c) */
     if (g_shot[0]) {  /* QA-0: the whole window as drawn, before the swap */
       rlDrawRenderBatchActive(); Image im = LoadImageFromScreen();
       ExportImage(im, g_shot); UnloadImage(im); g_shot[0] = 0; }

@@ -42,9 +42,10 @@ void ideil_gui_replay_images(float k) {
   for (int i = 0; i < g_nimgs; i++) {
     Img *m = &g_imgs[i]; Tex *t = texture(m->path);
     if (!t->ok) continue;
-    Rectangle a = {m->x * cw, m->y * ch, m->w * cw, m->h * ch};
+    int pt = m->scale & 0x8000, sc = m->scale & 0x7fff;  /* round 5 V3: bit 15: the rect is in points */
+    Rectangle a = pt ? (Rectangle){m->x, m->y, m->w, m->h} : (Rectangle){m->x * cw, m->y * ch, m->w * cw, m->h * ch};
     float tw = (float)t->tex.width, th = (float)t->tex.height;
-    float s = m->scale ? m->scale / 100.0f * k : (a.width / tw < a.height / th ? a.width / tw : a.height / th);
+    float s = sc ? sc / 100.0f * k : (a.width / tw < a.height / th ? a.width / tw : a.height / th);
     Rectangle d = {a.x + (a.width - tw * s) / 2, a.y + (a.height - th * s) / 2, tw * s, th * s};
     BeginScissorMode((int)a.x, (int)a.y, (int)a.width, (int)a.height);
     DrawTexturePro(t->tex, (Rectangle){0, 0, tw, th}, d, (Vector2){0, 0}, 0, WHITE);

@@ -244,6 +244,8 @@ def guiObj (pkg : Package) (name : String) : FetchM (Job System.FilePath) := do
 target ideil_gui_ui_o pkg : System.FilePath := guiObj pkg "ideil_gui_ui"
 target ideil_gui_px_o pkg : System.FilePath := guiObj pkg "ideil_gui_px"
 target ideil_gui_icons_o pkg : System.FilePath := guiObj pkg "ideil_gui_icons"
+/-- Round 5 V3 (docs/decisions/WP5-V3-chrome.md): the canvas tile by tile, the cursor at a point. -/
+target ideil_gui_tiles_o pkg : System.FilePath := guiObj pkg "ideil_gui_tiles"
 
 /-- Round 4 C3 checks (`LeanTests/C3Image.lean`, run by `ideil-gui-test`). -/
 lean_lib C3Tests where
@@ -296,6 +298,10 @@ lean_lib FVR4Tests where
 /-- Round 5 V1 checks (`LeanTests/V1Pixel.lean`, run by `ideil-gui-test`). -/
 lean_lib V1Tests where
   roots := #[`LeanTests.V1Pixel]
+
+/-- Round 5 V3 checks (`LeanTests/V3Chrome.lean`, run by `ideil-gui-test`). -/
+lean_lib V3Tests where
+  roots := #[`LeanTests.V3Chrome]
 
 -- V2 begin
 /-- Round 5 V2 checks (`LeanTests/V2Theme.lean`, run by `ideil-gui-test`). -/
@@ -382,7 +388,8 @@ lean_exe «ideil-gui» where
     ideil_gui_webfind_o,  -- round 5 B7
     ideil_gui_webeval_o,  -- round 5 B9
     ideil_gui_webview4_o,  -- round 5 F-12
-    ideil_gui_ui_o, ideil_gui_px_o, ideil_gui_icons_o]  -- round 5 V1
+    ideil_gui_ui_o, ideil_gui_px_o, ideil_gui_icons_o,  -- round 5 V1
+    ideil_gui_tiles_o]  -- round 5 V3
   -- `-e`: start at the trampoline in c/ideil_gui_main.c (see docs/decisions/WP-14-main-thread.md).
   -- F-A: raylib is linked statically (`libraylib.a`, with the GLFW it bundles) so that
   -- c/ideil_gui_keys.c can call GLFW's public API, which Homebrew's dylib does not export.

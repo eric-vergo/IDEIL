@@ -7,6 +7,8 @@ import IdeilGui.Keys
 import IdeilGui.WebSync  -- round 5 B8
 import Ideil.UI.PxChrome  -- round 5 V1
 import IdeilGui.Palette  -- round 5 V2
+import Ideil.UI.PxFrame  -- round 5 V3
+import Ideil.UI.PxTargets
 
 /-!
 # GUI main loop
@@ -144,17 +146,109 @@ def pxSync (b : Backend) (sh : Shell) : IO Shell := do
   let um ← if sh.st.pxGeom.map (·.dpi) == some dpi && !sh.st.uiMetrics.faces.isEmpty then pure sh.st.uiMetrics else uiMetricsOf b
   return { sh with st := { sh.st with pxGeom := some g, uiMetrics := um }, needFrame := true }
 
+/-- Round 5 V3: a mouse event in window points as the grid cell it stands for in the composed
+layout (`PxFrame.toCell`; a press in a gap between the cards lands outside the grid). Events without
+a point (scripted cells, the terminal) are kept. -/
+def remapMouse (st : State) (m : Ideil.Term.Mouse) : Ideil.Term.Mouse :=
+  match m.pt, st.pxGeom with
+  | some (x, y), some _ =>
+    match PxFrame.toCell st x y (m.kind == .press || m.kind == .wheelUp || m.kind == .wheelDown) with
+    | some (c, r) => { m with col := c, row := r }
+    | none => { m with col := st.cols, row := st.rows }
+  | _, _ => m
+
+/-- Round 5 V3: a left press on a pixel action as its event: the group actions of the tab strips
+(`PxTabs.actionAt?`: split / join, or the active tab's menu as a right press on its cell). -/
+def pixelAction (st : State) (m : Ideil.Term.Mouse) : Option Event := do
+  if m.kind != .press || m.button != .left then none
+  let (x, y) ← m.pt
+  let gitPt := (PxTargets.find? st "status:gitRefresh").map (·.centre)
+  match ← PxFrame.actionAt? st x y gitPt with
+  | .cmd c => return .app (.command c)
+  | .rightCell c r => return .mouse { m with button := .right, col := c, row := r }
+  | .pressCell c r => return .mouse { m with col := c, row := r }
+  | .pressPt a b => return .mouse (remapMouse st { m with pt := some (a, b) })
+
+/-- Round 5 V3: a shifted scripted right press opened the open overlay (`legacyCell`). -/
+initialize legacyAnchor : IO.Ref Bool ← IO.mkRef false
+
+/-- Round 5 V3: a scripted cell (no point, no target) names a cell of the round-4 layout, which had no
+tab strip with one document: with the strip always shown (`LayoutPrefs.tabsAlways`) the editor
+column's rows under it are one lower, so such a cell moves down one row (the scripts and the cell
+tests that pin them stay valid). -/
+def legacyCell (st : State) (m : Ideil.Term.Mouse) (anchoredShifted : Bool := false) : Ideil.Term.Mouse :=
+  if st.pxGeom.isNone || m.pt.isSome || !m.target.isEmpty then m else
+  -- an overlay a shifted press opened (a context menu at that cell) is one row lower too; other
+  -- overlays (the pick under the bar, dialogs) and modes keep their own cells
+  if st.overlay.isSome || st.mode != .normal then
+    if anchoredShifted then { m with row := m.row + 1 } else m else
+  let l := layout st
+  let legacy := layout { st with pxGeom := none }
+  if !legacy.tabBar.isEmpty || l.tabBar.isEmpty then m else
+  let x0 := l.tabBar.x
+  let x1 := l.tabBar.x + l.tabBar.w
+  let y0 := l.tabBar.y
+  let y1 := legacy.gutter.y + legacy.gutter.h
+  if x0 ≤ m.col && m.col < x1 && y0 ≤ m.row && m.row < y1 then { m with row := m.row + 1 } else m
+
+/-- Round 5 V3: scripted mouse events at a named target (`Mouse.target`, `PxTargets`) get the
+target's centre as their point and the cell it stands for; the names not found are returned (their
+events dropped). Motion to a target also moves `hoverPt`. -/
+def resolveTargets (st : State) (evs : Array Event) (anchoredShifted : Bool := false) : Array Event × Array String :=
+  evs.foldl (init := (#[], #[])) fun (out, bad) e =>
+    match e with
+    | .mouse m =>
+      if m.target.isEmpty then (out.push (.mouse (legacyCell st m anchoredShifted)), bad) else
+      match PxTargets.find? st m.target with
+      | some r =>
+        let m := remapMouse st { m with pt := some r.centre }
+        (out.push ((pixelAction st m).getD (.mouse m)), bad)
+      | none => (out, bad.push m.target)
+    | _ => (out.push e, bad)
+
 /-- One frame's events: a resize when the cell grid changed, keys, mouse, menu-bar commands, close
 button.
 Pointer motion reaches the reducer once per new cell (`Mouse.dedupMotion`, QA5-01). -/
 def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
-  let (cols, rows) ← b.size
+  let sh ← pxSync b sh  -- round 5 V1 (V3: first, the grid follows from it)
+  -- round 5 V3: with pixel chrome the grid is the one the composed layout fits in the window
+  let (cols, rows) ← match sh.st.pxGeom with
+    | some g =>
+      match ← b.scriptGrid with
+      | some (c, r, w, h) => pure (if g.winW == w && g.winH == h then (c, r) else PxFrame.fitGrid sh.st g)
+      | none => pure (PxFrame.fitGrid sh.st g)
+    | none => b.size
   let mut evs : Array Event := #[]
   if cols != sh.st.cols || rows != sh.st.rows then evs := evs.push (.resize cols rows)
   let (ms, lastMotion) := IdeilGui.Mouse.dedupMotion sh.lastMotion (← b.pollMouse)
+  let ms := ms.map (remapMouse sh.st)  -- round 5 V3
+  -- round 5 V3: a press on a pixel action (the tab strips' split / more) is its command
+  let (actEvs, ms) := ms.foldl (init := (#[], #[])) fun (a, k) m =>
+    match pixelAction sh.st m with | some e => (a.push e, k) | none => (a, k.push m)
   -- F-2 (QA6-206): undo the dead key Alt-` leaves pending (`Keys.undoDeadGrave`)
   let (deadGraveAt, keys) := Keys.undoDeadGrave sh.deadGraveAt (← IO.monoMsNow) (← b.pollInput)
-  evs := evs ++ keys ++ ms.map Event.mouse
+  -- round 5 V3: scripted `@name` steps; round-4 cells (`legacyCell`): a shifted right press that
+  -- opened a menu keeps shifting the menu's cells while it is open
+  if sh.st.overlay.isNone then legacyAnchor.set false
+  let anch ← legacyAnchor.get
+  let (keys, named) := resolveTargets sh.st keys anch
+  if sh.st.overlay.isNone && keys.any (fun e => match e with
+      | .mouse m => m.kind == .press && m.button == .right && m.pt.isNone && m.target.isEmpty &&
+          (legacyCell sh.st m).row != m.row
+      | _ => false) then legacyAnchor.set true
+  -- a script naming a target the frame does not have fails (gui-drive then reports its exit code)
+  if let some n := named[0]? then throw (IO.userError s!"ideil-gui script: no target '{n}'")
+  -- round 5 V3: the pointer for the pixel chrome's hover states (a frame only when the chrome
+  -- changes); a scripted move to a target moves it too, and it stays when the backend has none
+  let movedTo := keys.foldl (init := none) fun a e => match e with
+    | .mouse m => if m.kind == .drag && m.button == .none && !m.target.isEmpty then m.pt else a
+    | _ => a
+  let sh ← if sh.st.pxGeom.isNone then pure sh else do
+    let pt := (movedTo.orElse fun _ => none) <|> (← b.pointerPt) <|> sh.st.hoverPt
+    if pt == sh.st.hoverPt then pure sh else
+    let st' := { sh.st with hoverPt := pt }
+    pure { sh with st := st', needFrame := sh.needFrame || PxChrome.ops st' != PxChrome.ops sh.st }
+  evs := evs ++ keys ++ ms.map Event.mouse ++ actEvs
   -- WP3-U3: menu-bar choices, as `AppMsg.command` (the reducer closes modes first)
   -- F-1: a choice taken from its key equivalent comes back as that key (`Menu.eventOf`)
   evs := evs ++ (← b.pollMenu).filterMap Menu.eventOf
@@ -165,7 +259,6 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
     if !ps.isEmpty then evs := evs.push (.app (.openPaths ps))
   evs := evs ++ (← b.webViewPoll).flatMap webTabEventsOf  -- round 5 B8: web tabs
   if ← b.shouldClose then evs := evs.push .closeRequest
-  let sh ← pxSync b sh  -- round 5 V1
   return ({ sh with lastMotion, deadGraveAt }, evs)
 
 
@@ -202,15 +295,24 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   if sh.shownPalette != pal then
     b.setPalette pal
     sh := { sh with shownPalette := pal }
-  if let some (c, r) ← b.pointer then
+  let ptr ← match sh.st.pxGeom, ← b.pointerPt with  -- round 5 V3: the cell under the point
+    | some _, some (x, y) => pure ((PxFrame.toCell sh.st x y true).getD (sh.st.cols, sh.st.rows) |> some)
+    | _, _ => b.pointer
+  if let some (c, r) := ptr then
     let shape := shapeAt sh.st c r (← b.pointerPt)  -- round 5 V1
     if shape.code.toNat != sh.pointerShape then
       b.setCursorShape shape
       sh := { sh with pointerShape := shape.code.toNat }
   let scr := render sh.st sh.st.cols sh.st.rows
-  let scr := if sh.st.pxGeom.isSome then { scr with chrome := PxChrome.ops sh.st } else scr  -- round 5 V1
+  -- round 5 V1, V3: the composed frame (tiles, cards, pixel chrome, everything at its points)
+  let scr := if sh.st.pxGeom.isSome then PxFrame.screen sh.st scr else scr
+  if let some g := sh.st.pxGeom then
+    b.setTargets (PxTargets.lines sh.st)
+    -- the extras of the grid this window fits (not the state's: a resize may still be on its way)
+    let (fc, fr) := PxFrame.fitGrid sh.st g
+    b.setGridExtra (g.winW - min g.winW (fc * g.cellW / 100)) (g.winH - min g.winH (fr * g.cellH / 100))
   frame b sh.prev scr
-  let webSync ← webSync b sh.st scr sh.webSync  -- round 5 B8: the native web views follow
+  let webSync ← webSync b sh.st scr sh.webSync (if sh.st.pxGeom.isSome then PxFrame.webRect sh.st else fun _ => none)  -- round 5 B8: the native web views follow
   return { sh with prev := some scr, needFrame := false, webSync }
 
 /-- Take the zoom keys out of `evs` (the GUI owns its font): each one reloads the font

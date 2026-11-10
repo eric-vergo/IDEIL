@@ -1,0 +1,148 @@
+import Ideil.UI.View
+import Ideil.UI.Codicon
+import Ideil.UI.PxPick
+
+/-!
+# Context menus in pixels (round 5 V3)
+
+VS Code's custom menu (`docs/decisions/WP5-V3-chrome.md`, "Menus"; the `.monaco-menu` styles in the
+workbench bundle): `menu.background`, a 1 point `menu.border`, `cornerRadius.large` 8, the widget
+shadow, 4 points of padding top and bottom; items 24 high with a 4 point margin each side (the
+selected one on `menu.selectionBackground`, radius 6), the title 13 points from 24 in, the key hint
+right-aligned 24 from the edge in the dim colour; a submenu's parent drawn beside it with its row
+selected, the submenu at the parent's row, overlapping its right edge by 4. A menu taller than the
+window keeps the reducer's `▲` / `▼` rows.
+
+The menu opens at the cell's point the reducer anchored it to (`ContextMenu.rect`), moved left / up
+to stay in the window. Rows map to the cells of the reducer's rows (`cellAt?`); outside the boxes a
+point keeps its cell unless that cell is under a cell box (then: no cell).
+-/
+
+namespace Ideil.UI.PxMenu
+
+open Ideil.Term
+
+def font : Nat := 13
+def rowH : Nat := 24
+def pad : Nat := 4
+
+def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
+def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
+
+/-- One menu level as placed: the menu, its cell box, its box in points. -/
+structure Box where
+  m : ContextMenu
+  cells : Rect
+  box : PxRect
+deriving Inhabited
+
+/-- The box's width for its items: 4 + 24 + title + 32 + keys + 24 + 4, at least 160. -/
+def widthOf (s : State) (m : ContextMenu) : Nat :=
+  let mm := s.uiMetrics
+  let tw := m.items.foldl (fun a it => max a (mm.widthPt font 400 it.title)) 0
+  let kw := m.items.foldl (fun a it => max a (mm.widthPt 12 400 (PxPick.macKeys it.keys))) 0
+  max 160 (2 * pad + 24 + tw + (if kw > 0 then 32 + kw else 0) + 24)
+
+/-- A level's box in points from its anchor point, kept inside the window above the status area. -/
+def place (s : State) (p : PxLayout) (m : ContextMenu) (cells : Rect) (ax ay : Nat) : Box :=
+  let w := widthOf s m
+  let h := 2 * pad + cells.h * rowH
+  let maxX := p.window.w - min p.window.w (w + 4)
+  let maxY := p.status.y - min p.status.y (h + 2)
+  { m, cells, box := ⟨min ax maxX, min ay maxY, w, h⟩ }
+
+/-- The open menu's levels: the parent (if any), then the menu. -/
+def boxes (s : State) : Array Box := Id.run do
+  let some (.contextMenu m) := s.overlay | return #[]
+  let some p := (layout s).px | return #[]
+  let rc := contextMenuRect s m
+  if rc.isEmpty then return #[]
+  let anchor (r : Rect) : Nat × Nat := (p.colX r.x, (p.rowBand r.y).1)
+  match m.toParent? with
+  | some pm =>
+    let prc := contextMenuRect s pm
+    let (ax, ay) := anchor prc
+    let pb := place s p pm prc ax ay
+    -- the submenu at its parent's selected row, overlapping the parent's right edge by 4
+    let sy := pb.box.y + pad + (pm.sel - min pm.sel pm.scroll) * rowH - min (pb.box.y + pad) pad
+    let sb := place s p m rc (pb.box.x + pb.box.w - min (pb.box.x + pb.box.w) 4) sy
+    return #[pb, sb]
+  | none =>
+    let (ax, ay) := anchor rc
+    return #[place s p m rc ax ay]
+
+/-- The point rectangle of a level's row `i` (0: the box's first row). -/
+def rowRect (b : Box) (i : Nat) : PxRect := ⟨b.box.x + pad, b.box.y + pad + i * rowH, b.box.w - min b.box.w (2 * pad), rowH⟩
+
+def levelOps (s : State) (b : Box) (selected : Bool) : Array ChromeOp := Id.run do
+  let mm := s.uiMetrics
+  let th := s.theme
+  let m := b.m
+  let bx := b.box
+  let bg := bgOf s .menu (bgOf s .popup th.tabActiveBg)
+  let fg := fgOf s .menu th.editor.fg
+  let dim := th.dim.fg
+  let shadow := fgOf s .widgetShadow (.rgb 0 0 0)
+  let mut out : Array ChromeOp := #[]
+  for k in [1:4] do
+    out := out.push (.rect (bx.x - min bx.x k) (bx.y + k) (bx.w + 2 * k) (bx.h + k) shadow (8 + k) (36 - 9 * k))
+  out := out.push (.rect bx.x bx.y bx.w bx.h bg VsM.radius)
+  out := out.push (.stroke bx.x bx.y bx.w bx.h (fgOf s .menuBorder th.borderLine) 1 VsM.radius)
+  let ov := m.overflow
+  for i in [0:b.cells.h] do
+    let r := rowRect b i
+    let ty := r.y + (rowH - min rowH (mm.lineBox font)) / 2
+    if ov && (i == 0 || i + 1 == b.cells.h) then
+      let down := i != 0
+      let on := if down then m.canScrollDown else m.canScrollUp
+      if mm.icons then
+        out := out.push (.icon (Codicon.cp (if down then "chevron-down" else "chevron-up")) (r.x + (r.w - 16) / 2) (r.y + 4) 16 (if on then fg else dim))
+      continue
+    let k := if ov then m.scroll + i - 1 else i
+    let some it := m.items[k]? | continue
+    let isSel := k == m.sel && selected
+    let hov := s.hoverPt.any fun (x, y) => r.contains x y
+    if isSel || hov then
+      out := out.push (.rect r.x r.y r.w r.h (bgOf s .menuSel th.accent.fg) 6)
+    let rowFg := if isSel || hov then fgOf s .menuSel fg else fg
+    out := out.push (.text (r.x + 20) ty (mm.ellipsize font 400 it.title (r.w - min r.w 44)) font rowFg)
+    if !it.keys.isEmpty then
+      let k := PxPick.macKeys it.keys  -- macOS's glyphs (VS Code's menus: `⌘W`)
+      let kw := mm.widthPt 12 400 k
+      out := out.push (.text (r.x + r.w - min (r.x + r.w) (20 + kw)) (r.y + (rowH - min rowH (mm.lineBox 12)) / 2) k 12 dim)
+    if (match it.action with | .submenu _ => true | _ => false) && mm.icons then
+      out := out.push (.icon (Codicon.cp "chevron-right") (r.x + r.w - min (r.x + r.w) 20) (r.y + 4) 16 rowFg)
+  return out
+
+def ops (s : State) : Array ChromeOp := ((boxes s).map fun b => levelOps s b true).flatten
+
+/-- The cell a point stands for while a menu is open (`none`: no menu). -/
+def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) : Option (Nat × Nat) := do
+  let bs := boxes s
+  if bs.isEmpty then none
+  -- the top level first (the submenu over its parent)
+  for b in bs.reverse do
+    if b.box.contains x y then
+      let i := (y - min y (b.box.y + pad)) / rowH
+      return (b.cells.x + 1, b.cells.y + min i (b.cells.h - min b.cells.h 1))
+  let underBox (c : Nat × Nat) := bs.any fun b => b.cells.contains c.1 c.2
+  return match other with
+    | some c => if underBox c then (s.cols, s.rows) else c
+    | none => (s.cols, s.rows)
+
+def targets (s : State) : Array (String × PxRect) := Id.run do
+  let bs := boxes s
+  let mut out := #[]
+  for k in [0:bs.size] do
+    let b := bs[k]!
+    let pre := if k + 1 == bs.size then "menu" else "menu.parent"
+    out := out.push (pre, b.box)
+    let ov := b.m.overflow
+    for i in [0:b.cells.h] do
+      if ov && (i == 0 || i + 1 == b.cells.h) then continue
+      let kk := if ov then b.m.scroll + i - 1 else i
+      if let some it := b.m.items[kk]? then
+        out := out.push (s!"{pre}.item:{it.title.map fun c => if c == ' ' then '_' else c}", rowRect b i)
+  return out
+
+end Ideil.UI.PxMenu

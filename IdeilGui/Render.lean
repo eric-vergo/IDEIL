@@ -27,6 +27,10 @@ inductive Op where
   /-- Round 5 V1: forget the stored chrome ops (always followed by the frame's `chrome`s). -/
   | chromeClear
   | chrome (c : ChromeOp)
+  /-- Round 5 V3: the canvas tiles (sent when they change). -/
+  | tiles (ts : Array Nat)
+  /-- Round 5 V3: the cursor at a window point. -/
+  | cursorPt (x y : Nat)
 deriving Repr, BEq, Inhabited
 
 /-- Split a run of cells starting at `col` into same-style pieces. A wide glyph gets its
@@ -98,8 +102,14 @@ def plan (prev : Option Screen) (scr : Screen) : Array Op := Id.run do
   if (match prev with | some p => p.chrome != scr.chrome | none => true) then
     out := out.push .chromeClear
     for c in scr.chrome do out := out.push (.chrome c)
-  if let some (r, c) := scr.cursor then
-    out := out.push (.cursor c r)
+  -- round 5 V3: the tiles likewise
+  if (match prev with | some p => p.tiles != scr.tiles | none => !scr.tiles.isEmpty) then
+    out := out.push (.tiles scr.tiles)
+  match scr.cursorPt with
+  | some (x, y) => out := out.push (.cursorPt x y)
+  | none =>
+    if let some (r, c) := scr.cursor then
+      out := out.push (.cursor c r)
   return out
 
 /-- Round 5 V1: one chrome op as backend calls. -/
@@ -113,6 +123,7 @@ def drawChrome (b : Backend) : ChromeOp → IO Unit
   | .icon cp x y size col a => do b.drawIcon cp x y size (← b.resolveColor col a true)
   | .clip x y w h => b.clipPx x y w h
   | .unclip => b.unclipPx
+  | .tiles => b.chromeTilesMark  -- round 5 V3
 
 /-- Draw one frame of `scr` on `b`, given the previously presented frame. -/
 def frame (b : Backend) (prev : Option Screen) (scr : Screen) : IO Unit := do
@@ -131,6 +142,8 @@ def frame (b : Backend) (prev : Option Screen) (scr : Screen) : IO Unit := do
     | .image d => b.drawImage d
     | .chromeClear => b.chromeClear  -- round 5 V1
     | .chrome c => drawChrome b c
+    | .tiles ts => b.setTiles ts  -- round 5 V3
+    | .cursorPt x y => b.drawCursorPt x y
   b.endFrame
 
 end IdeilGui

@@ -1,6 +1,6 @@
 # Round 5 F-12 (QA8-103) mouse-only proof (scripts/gui-smoke.sh rF12): the B8 fake blueprint project at 140 x 40
 # (chrome on, sidebar on) with the infoview turned on; Blueprint ▸ Open, Move Tab to Other Group (file left, page
-# right), then a click into the left group's text: the Lean file is focused, the infoview yields and the page's group
+# right), then a click into the left group's text (named target `tile:editor2`, the unfocused group): the Lean file is focused, the infoview yields and the page's group
 # stays (gui-smoke checks the right half of split_blueprint_g1.png is the white page and the page's last view event is
 # a show, not a hide). Mouse-only: wait/move/mouse/menu/resize/shot/quit steps.
 resize 140 40
@@ -12,8 +12,8 @@ wait 3000
 menu View Move Tab to Other Group
 wait 1500
 shot split_blueprint_g2.png
-mouse press 40 20
-mouse release 40 20
+mouse press @tile:editor2
+mouse release @tile:editor2
 wait 1500
 shot split_blueprint_g1.png
 quit

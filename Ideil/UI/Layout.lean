@@ -90,9 +90,12 @@ structure LayoutPrefs where
   chrome : ChromePrefs := {}
   /-- Round 4 C4: the split editor's right group width including its border column (0: half). -/
   splitWidth : Nat := 0
+  /-- Round 5 V3: the tab strip is shown with one document too (the GUI's pixel chrome, VS Code). -/
+  tabsAlways : Bool := false
 deriving Repr, BEq, Inhabited
 
 -- round 5 V1 begin: pixel layout (docs/decisions/WP5-V1-pixel-chrome.md)
+-- round 5 V3: the composed layout (docs/decisions/WP5-V3-chrome.md)
 
 /-- A rectangle in window points (top-left origin). -/
 structure PxRect where
@@ -104,10 +107,12 @@ deriving Repr, BEq, Inhabited
 
 def PxRect.isEmpty (r : PxRect) : Bool := r.w == 0 || r.h == 0
 def PxRect.contains (r : PxRect) (x y : Nat) : Bool := r.x ≤ x && x < r.x + r.w && r.y ≤ y && y < r.y + r.h
+/-- The centre of a rectangle. -/
+def PxRect.centre (r : PxRect) : Nat × Nat := (r.x + r.w / 2, r.y + r.h / 2)
 
 /-- What the GUI shell measures each frame: the window in points, the editor cell in hundredths of
-a point (Menlo 12: about 722 × 1800), the DPI scale (percent), and the pixel chrome's metrics
-(VS Code's: the status bar 22 points). -/
+a point (Menlo 12: about 722 × 1800), the DPI scale (percent). `statusH`: V1's status band (kept for
+the shell's window sizing; V3's status area is `VsM.statusAreaH`). -/
 structure PxGeom where
   winW : Nat
   winH : Nat
@@ -117,53 +122,149 @@ structure PxGeom where
   statusH : Nat := 22
 deriving Repr, BEq, Inhabited
 
+/-! Round 5 V3: VS Code 1.145.2's floating-panels ("modern UI") metrics in points, measured on the
+reference capture of this Mac's VS Code (Dark 2026) and read from its workbench CSS / JS
+(`docs/decisions/WP5-V3-chrome.md` has the source of each). -/
+namespace VsM
+/-- The title bar (IDEIL: the command bar row). -/
+def titleH : Nat := 32
+/-- The floating card margin (`--modern-ui-floating-card-margin`, `spacing.size40`). -/
+def gap : Nat := 4
+/-- The activity bar card: from x 4, 44 wide (`FLOATING_ACTIVITYBAR_WIDTH` 36 + the 8 lane). -/
+def actX : Nat := 4
+def actW : Nat := 44
+/-- One activity bar action (the measured pitch). -/
+def actItemH : Nat := 44
+/-- Editor tabs (`EDITOR_TAB_HEIGHT.modernUI`), its bottom border included. -/
+def tabH : Nat := 32
+/-- Breadcrumbs (`BreadcrumbsControl.HEIGHT`). -/
+def bcH : Nat := 22
+/-- Pane composite title / header (`TITLE_HEIGHT`, `HEADER_HEIGHT`): the side bar title, the panel header. -/
+def paneTitleH : Nat := 35
+/-- List and tree rows (`ITEM_HEIGHT`), section headers. -/
+def rowH : Nat := 22
+/-- The status area at the bottom: 2 top padding, the 22 item band, the floating bottom padding. -/
+def statusAreaH : Nat := 28
+def statusItemH : Nat := 22
+/-- Card corner radius (`cornerRadius.large`) and the small one (`cornerRadius.small`). -/
+def radius : Nat := 8
+def radiusSmall : Nat := 4
+end VsM
+
 namespace PxGeom
-/-- Cell columns across the window. -/
+/-- Cell columns across the window (V1: the whole width). -/
 def cols (g : PxGeom) : Nat := g.winW * 100 / max g.cellW 1
-/-- Cell rows above the status band. -/
+/-- Cell rows above the status band (V1). -/
 def gridRows (g : PxGeom) : Nat := (g.winH - min g.winH g.statusH) * 100 / max g.cellH 1
-/-- The reducer's rows: the grid rows plus the status row, which the band shows in pixels. -/
+/-- The reducer's rows (V1): the grid rows plus the status row. -/
 def rows (g : PxGeom) : Nat := g.gridRows + 1
-/-- The window size in points of `cols × gridRows` cells plus the band. -/
+/-- The window size in points of `cols × gridRows` cells plus the band (V1). -/
 def windowFor (g : PxGeom) (cols rows : Nat) : Nat × Nat :=
   ((cols * g.cellW + 99) / 100, ((rows - min rows 1) * g.cellH + 99) / 100 + g.statusH)
+/-- Round 5 V3: the most columns the composed layout gives a window `winW` wide (the activity bar,
+the gaps and the card borders take `58` points). -/
+def composedCols (g : PxGeom) : Nat := (g.winW - min g.winW 58) * 100 / max g.cellW 1
 end PxGeom
 
-/-- Every region in window points. The cell grid starts at the window's top-left corner and holds
-`rows - 1` rows of cells; the reducer's last row (`Layout.status`) is the status band at the
-window's bottom, `statusH` points high and full width (pixel chrome). Between the grid and the band
-lies the `slack` strip (under one cell high; it belongs to the message row for hits), right of the
-grid the `right` strip (under one cell wide). Together they tile the window. -/
+/-- Round 5 V3: a block of cells of the canvas (the reducer's grid) drawn at a point of the window:
+the GUI blits the canvas tile by tile (`c/ideil_gui_tiles.c`). -/
+structure PxTile where
+  src : Rect
+  x : Nat
+  y : Nat
+  name : String := ""
+deriving Repr, BEq, Inhabited
+
+/-- Round 5 V3: every region in window points (`docs/decisions/WP5-V3-chrome.md`, "Layout model").
+The reducer's grid stays a uniform cell grid (the canvas); the window is composed of VS Code's
+cards: the title bar (the command bar row), the activity bar, the side bar, the editor card (tab
+strips, breadcrumbs, the text, the infoview), the panel card, the status area. `rowY` gives every
+row of the grid its band in the editor column (`(y, h)`; the find and message rows have none:
+they are overlays), `colX` every column its x. The cell regions are `tiles`. -/
 structure PxLayout where
   geom : PxGeom
   window : PxRect
-  grid : PxRect
-  status : PxRect
-  slack : PxRect
-  right : PxRect
+  title : PxRect := {}
+  activity : PxRect := {}
+  sidebar : PxRect := {}
+  editor : PxRect := {}
+  panel : PxRect := {}
+  /-- The status area (VS Code's status bar with its floating paddings). -/
+  status : PxRect := {}
+  /-- The 22 point band of the status items. -/
+  statusItems : PxRect := {}
+  sideW : Nat := 0
+  edX : Nat := 0
+  textTop : Nat := 0
+  rowY : Array (Nat × Nat) := #[]
+  tiles : Array PxTile := #[]
+  /-- Round 5 V3: the grid did not fit; the tiles were cut to their cards. -/
+  overflow : Bool := false
 deriving Repr, BEq, Inhabited
 
 namespace PxLayout
 
-def of (g : PxGeom) : PxLayout :=
-  let cols := g.cols
-  let gw := cols * g.cellW / 100
-  let gh := g.gridRows * g.cellH / 100
-  let bandY := g.winH - min g.winH g.statusH
-  { geom := g, window := ⟨0, 0, g.winW, g.winH⟩, grid := ⟨0, 0, gw, gh⟩,
-    status := ⟨0, bandY, g.winW, g.winH - bandY⟩, slack := ⟨0, gh, g.winW, bandY - min bandY gh⟩,
-    right := ⟨gw, 0, g.winW - min g.winW gw, gh⟩ }
+/-- The x of grid column `c` (the side bar's columns from the activity bar's right edge, the
+editor area's from the editor card's inner left edge). -/
+def colX (p : PxLayout) (c : Nat) : Nat :=
+  let cw := p.geom.cellW
+  if c < p.sideW then VsM.actX + VsM.actW + c * cw / 100 else p.edX + (c - p.sideW) * cw / 100
 
-/-- The points of a cell rectangle of the grid (cell edges rounded down, so neighbours meet). -/
+/-- The band of row `r` (`(0, 0)` past the grid). -/
+def rowBand (p : PxLayout) (r : Nat) : Nat × Nat := p.rowY.getD r (0, 0)
+
+/-- The points of a cell rectangle by the column and row bands (cell edges rounded down, so
+neighbours meet). -/
 def ofCells (p : PxLayout) (r : Rect) : PxRect :=
-  let g := p.geom
-  let x0 := r.x * g.cellW / 100
-  let y0 := r.y * g.cellH / 100
-  ⟨x0, y0, (r.x + r.w) * g.cellW / 100 - x0, (r.y + r.h) * g.cellH / 100 - y0⟩
+  let x0 := p.colX r.x
+  let x1 := p.colX (r.x + r.w)
+  let (y0, _) := p.rowBand r.y
+  let (yl, hl) := p.rowBand (r.y + r.h - min (r.y + r.h) 1)
+  ⟨x0, y0, x1 - min x1 x0, yl + hl - min (yl + hl) y0⟩
 
-/-- The cell under a point of the grid (`none`: outside the grid). -/
-def cellAt (p : PxLayout) (x y : Nat) : Option (Nat × Nat) :=
-  if p.grid.contains x y then some (x * 100 / max p.geom.cellW 1, y * 100 / max p.geom.cellH 1) else none
+/-- A tile's rectangle in points. -/
+def tileRect (p : PxLayout) (t : PxTile) : PxRect :=
+  ⟨t.x, t.y, t.src.w * p.geom.cellW / 100, t.src.h * p.geom.cellH / 100⟩
+
+/-- The point of a cell's top-left corner inside tile `t`. -/
+def tilePt (p : PxLayout) (t : PxTile) (col row : Nat) : Nat × Nat :=
+  (t.x + (col - min col t.src.x) * p.geom.cellW / 100, t.y + (row - min row t.src.y) * p.geom.cellH / 100)
+
+/-- The last tile of `ts` holding cell (col, row). -/
+def tileOf? (ts : Array PxTile) (col row : Nat) : Option PxTile :=
+  ts.reverse.find? (·.src.contains col row)
+
+/-- The top-left point of a cell: by its tile, else by the bands. -/
+def cellPt (p : PxLayout) (ts : Array PxTile) (col row : Nat) : Nat × Nat :=
+  match tileOf? ts col row with
+  | some t => p.tilePt t col row
+  | none => (p.colX col, (p.rowBand row).1)
+
+/-- The cell under a point by the bands: the column whose x range holds `x` (clamped), the row
+whose band holds `y` (the nearest band). -/
+def bandCell (p : PxLayout) (x y : Nat) : Nat × Nat := Id.run do
+  let cw := max p.geom.cellW 1
+  let edgeS := VsM.actX + VsM.actW
+  let col := if p.sideW > 0 && x < p.edX - min p.edX VsM.gap then min (p.sideW - 1) ((x - min x edgeS) * 100 / cw)
+    else p.sideW + (x - min x p.edX) * 100 / cw
+  let mut row := 0
+  let mut best := 1000000
+  for i in [0:p.rowY.size] do
+    let (y0, h) := p.rowY[i]!
+    if h == 0 then continue
+    if y0 ≤ y && y < y0 + h then return (col, i)
+    let d := if y < y0 then y0 - y else y - (y0 + h - 1)
+    if d < best then best := d; row := i
+  return (col, row)
+
+/-- The cell under a point: the topmost tile holding it, else (`strict = false`) by the bands. -/
+def cellAt? (p : PxLayout) (ts : Array PxTile) (x y : Nat) (strict : Bool := false) : Option (Nat × Nat) :=
+  match ts.reverse.find? (fun t => (p.tileRect t).contains x y) with
+  | some t => some (t.src.x + (x - t.x) * 100 / max p.geom.cellW 1, t.src.y + (y - t.y) * 100 / max p.geom.cellH 1)
+  | none => if strict then none else some (p.bandCell x y)
+
+/-- Round 5 V1 name: the cell under a point (strict: tiles only). -/
+def cellAt (p : PxLayout) (x y : Nat) : Option (Nat × Nat) := p.cellAt? p.tiles x y true
 
 end PxLayout
 
@@ -297,7 +398,7 @@ def computeBase (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (f
   let sideW := if p.sidebar && sidebarFits p cols infoW then sidebarWidthFor p cols else 0
   -- round 4 C4: a split shows both tab bars (dropped below `splitMinCols` editor columns)
   let split := split.filter fun _ => cols - sideW - infoW ≥ splitMinCols
-  let tabH := if docCount > 1 || split.isSome then 1 else 0
+  let tabH := if docCount > 1 || split.isSome || p.tabsAlways then 1 else 0
   let panelH0 := panelHeight p b rows
   let findH := if rows ≥ 2 + panelH0 + findRows + tabH + 2 then findRows else 0
   -- F-2 (QA6-203): a panel taller than the room left (the tab bar and 3 editor rows; `⤢` with
@@ -413,27 +514,141 @@ def hit (l : Layout) (col row : Nat) (wide : Bool := false) : Option Region :=
   else if l.text2.contains col row then some .text2
   else none
 
-/-- Round 5 V1: the region under a window point (the GUI's pixel chrome): the status band is the
-status row, the slack strip the message row, the grid as `hit`; `none` without `px`. -/
+/-- Round 5 V3: the composed layout of `l` in the window `g` (`PxLayout`; the module doc of
+`docs/decisions/WP5-V3-chrome.md`). -/
+def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
+  let cw := g.cellW
+  let ch := g.cellH
+  let W := g.winW
+  let H := g.winH
+  let cmd := !l.commandBar.isEmpty
+  let top := if cmd then VsM.titleH else VsM.gap
+  let statusTop := H - min H VsM.statusAreaH
+  let bottom := statusTop - min statusTop VsM.gap
+  let sideW := l.sidebar.w
+  let sw := sideW * cw / 100
+  let actRight := VsM.actX + VsM.actW
+  let ex := actRight + (if sideW > 0 then sw + VsM.gap else VsM.gap)
+  let edX := ex + 1
+  let right := W - min W VsM.gap
+  let rows := l.status.y + 1
+  let mut rowY : Array (Nat × Nat) := Array.replicate rows (0, 0)
+  if cmd then rowY := rowY.set! l.commandBar.y (0, VsM.titleH)
+  let tabTop := top + 1
+  let mut y := tabTop
+  -- the editor column: the tab strip, the breadcrumbs, the text rows
+  if l.tabBar.h > 0 then
+    rowY := rowY.set! l.tabBar.y (y, VsM.tabH)
+    y := y + VsM.tabH
+  if !l.breadcrumbs.isEmpty then
+    rowY := rowY.set! l.breadcrumbs.y (y, VsM.bcH)
+    y := y + VsM.bcH
+  let textTop := y
+  for i in [0:l.gutter.h] do
+    let y0 := textTop + i * ch / 100
+    rowY := rowY.set! (l.gutter.y + i) (y0, textTop + (i + 1) * ch / 100 - y0)
+  -- the panel card from the bottom: its border, the 35 point header, the body rows
+  let pH := l.panel.h
+  let pTop := if pH > 0 then bottom - min bottom (2 + VsM.paneTitleH + (pH - 1) * ch / 100) else bottom
+  if pH > 0 then
+    rowY := rowY.set! l.panel.y (pTop + 1, VsM.paneTitleH)
+    let bTop := pTop + 1 + VsM.paneTitleH
+    for i in [0:pH - 1] do
+      let y0 := bTop + i * ch / 100
+      rowY := rowY.set! (l.panel.y + 1 + i) (y0, bTop + (i + 1) * ch / 100 - y0)
+  let edBottom := if pH > 0 then pTop - min pTop VsM.gap else bottom
+  -- the find and message rows are overlays (no band); the status row is the status area
+  for i in [0:l.find.h] do rowY := rowY.set! (l.find.y + i) (edBottom, 0)
+  if !l.message.isEmpty then rowY := rowY.set! l.message.y (statusTop, 0)
+  if !l.status.isEmpty then rowY := rowY.set! l.status.y (statusTop, H - statusTop)
+  let p0 : PxLayout := { geom := g, window := ⟨0, 0, W, H⟩, sideW, edX, textTop, rowY }
+  let x (c : Nat) := p0.colX c
+  let mut tiles : Array PxTile := #[]
+  -- the side bar (cells, 22 point rows come with its pixel drawing)
+  -- the side bar: pixels (`PxSide`)
+  -- each editor group: gutter and text together
+  let grp (gut txt : Rect) (n : String) : Option PxTile :=
+    if gut.isEmpty && txt.isEmpty then none else
+    some { src := ⟨gut.x, gut.y, gut.w + txt.w, max gut.h txt.h⟩, x := x gut.x, y := textTop, name := n }
+  if let some t := grp l.gutter l.text "editor" then tiles := tiles.push t
+  if let some t := grp l.gutter2 l.text2 "editor2" then tiles := tiles.push t
+  -- the infoview: its title row in the tab band, the body under it
+  let inf := l.infoview
+  if !inf.isEmpty then
+    if inf.h > 1 then tiles := tiles.push { src := ⟨inf.x, inf.y + 1, inf.w, inf.h - 1⟩, x := x inf.x, y := tabTop + VsM.tabH, name := "infoview" }
+  -- the chrome rows still drawn in cells, centred in their bands
+  -- the tab strips and the breadcrumbs: pixels (`PxTabs`, `PxCrumbs`)
+  -- the title bar: pixels (`PxTitle`)
+  if pH > 0 then
+    let pr := l.panel
+    if pH > 1 then tiles := tiles.push { src := ⟨pr.x, pr.y + 1, pr.w, pH - 1⟩, x := x pr.x, y := pTop + 1 + VsM.paneTitleH, name := "panel" }
+  -- a grid that does not fit (a script's fixed grid with a panel opened later): the tiles are cut
+  -- to their cards (the rows under the card's edge are not drawn)
+  let cut (t : PxTile) : PxTile :=
+    let bot := if t.name.startsWith "panel" then bottom - min bottom 1 else edBottom - min edBottom 1
+    let room := (bot - min bot t.y) * 100 / max ch 1
+    if t.src.h ≤ room then t else { t with src := { t.src with h := room } }
+  let cutAny := tiles.any fun t => cut t != t
+  tiles := tiles.map cut
+  return { p0 with
+    overflow := cutAny
+    title := if cmd then ⟨0, 0, W, VsM.titleH⟩ else {}
+    activity := ⟨VsM.actX, top, VsM.actW, bottom - min bottom top⟩
+    sidebar := if sideW > 0 then ⟨actRight, top, sw, bottom - min bottom top⟩ else {}
+    editor := ⟨ex, top, right - min right ex, edBottom - min edBottom top⟩
+    panel := if pH > 0 then ⟨ex, pTop, right - min right ex, bottom - min bottom pTop⟩ else {}
+    status := ⟨0, statusTop, W, H - statusTop⟩
+    statusItems := ⟨0, statusTop + 2, W, VsM.statusItemH⟩
+    tiles }
+
+/-- Round 5 V3: whether the composed layout fits its window: every tile inside its card and the
+columns inside the editor card. -/
+def _root_.Ideil.UI.PxLayout.fits (p : PxLayout) : Bool :=
+  let inside (t : PxTile) : Bool :=
+    let r := p.tileRect t
+    let card := if t.name == "sidebar" then p.sidebar else if t.name.startsWith "panel" then p.panel
+      else if t.name == "title" then p.title else p.editor
+    r.y + r.h ≤ card.y + card.h
+  !p.overflow && p.tiles.all inside && p.editor.h > 0 && p.colX (p.rowY.size) ≤ p.window.w
+
+/-- Round 5 V1: the region under a window point (the GUI's pixel chrome): the status area is the
+status row, a cell of a tile its region (`hit`), elsewhere the nearest band's cell; `none` without
+`px`. -/
 def hitPt (l : Layout) (x y : Nat) (wide : Bool := true) : Option Region :=
   match l.px with
   | none => none
   | some p =>
     if p.status.contains x y then (if l.status.isEmpty then none else some .status)
-    else if p.slack.contains x y then (if l.message.isEmpty then none else some .message)
-    else match p.cellAt x y with
+    else match p.cellAt? p.tiles x y with
       | some (c, r) => l.hit c r wide
       | none => none
 
-/-- Round 5 V1: `l` with its pixel regions for the window geometry `g?`. -/
-def withPx (l : Layout) (g? : Option PxGeom) : Layout :=
+/-- Round 5 V3: the side bar's rows in the composed layout: under its 35 point title, as many 22
+point rows (VS Code's list rows) as its card holds; the reducer's sidebar rectangle is cut to them. -/
+def sidebarRowsPx (l : Layout) (g : PxGeom) : Nat :=
+  let top := if l.commandBar.isEmpty then VsM.gap else VsM.titleH
+  let bottom := g.winH - min g.winH (VsM.statusAreaH + VsM.gap)
+  (bottom - min bottom (top + 2 + VsM.paneTitleH)) / VsM.rowH
+
+def pxSidebar (l : Layout) (g? : Option PxGeom) : Layout :=
   match g? with
-  | some g => if l.tooSmall then l else { l with px := some (PxLayout.of g) }
+  | some g => if l.sidebar.isEmpty then l else { l with sidebar := { l.sidebar with h := min l.sidebar.h (sidebarRowsPx l g) } }
   | none => l
 
-/-- Round 5 V1: a region's rectangle in window points (the status row is the band). -/
+/-- Round 5 V1: `l` with its pixel regions for the window geometry `g?` (V3: composed). -/
+def withPx (l : Layout) (g? : Option PxGeom) : Layout :=
+  match g? with
+  | some g => if l.tooSmall then l else { l with px := some (compose l g) }
+  | none => l
+
+/-- Round 5 V1: a region's rectangle in window points (the status row is the status area). -/
 def pxOf (l : Layout) (r : Rect) : Option PxRect :=
-  l.px.map fun p => if r == l.status && !r.isEmpty then p.status else p.ofCells r
+  l.px.map fun p => if r == l.status && !r.isEmpty then p.status else
+    match PxLayout.tileOf? p.tiles r.x r.y with
+    | some t => if t.src.contains (r.x + r.w - min (r.x + r.w) 1) (r.y + r.h - min (r.y + r.h) 1) then
+        let (x0, y0) := p.tilePt t r.x r.y
+        ⟨x0, y0, r.w * p.geom.cellW / 100, r.h * p.geom.cellH / 100⟩ else p.ofCells r
+    | none => p.ofCells r
 
 /-! WP3-U9: the command bar's parts. Row 0: ` ◀ ▶` on the left, the centre box (width
 `min 60 (cols / 2)`, centred), the layout glyphs `▯ ▭ ▯` (sidebar, panel, infoview) at
