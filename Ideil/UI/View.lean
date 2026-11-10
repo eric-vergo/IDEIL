@@ -1123,7 +1123,7 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
     if s.prefs.chrome.panelButtons then
       if let some (_, _, a, z) := (s.panel.tabLabels s.build s.problems.size).find? (·.1 == s.panel.tab) then
         out := out.push (.hline l.panel.y (l.panel.x + a) (z - a) .bottom th.accent.fg)
-  if !l.find.isEmpty then
+  if !l.find.isEmpty && !px then  -- round 5 V3: `PxFind`
     out := out.push (.hline l.find.y l.find.x l.find.w .top th.findEdge)
   -- WP3-U9: rounded outlines: the command bar's centre box, the hover box, the completion popup
   let b := l.barBox

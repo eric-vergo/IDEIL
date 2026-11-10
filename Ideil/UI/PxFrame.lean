@@ -47,9 +47,7 @@ def overlayTiles (s : State) (l : Layout) (p : PxLayout) (msgInk : Bool := true)
   let bottom := p.editor.y + p.editor.h - min (p.editor.y + p.editor.h) 1
   let msgY := bottom - min bottom (ch / 100)
   let x0 := VsM.actX + VsM.actW
-  if !l.find.isEmpty then
-    let y := msgY - min msgY (l.find.h * ch / 100)
-    out := out.push { src := l.find, x := x0, y, name := "find" }
+  -- the find bar: `PxFind`
   if !l.message.isEmpty && msgInk then out := out.push { src := l.message, x := x0, y := msgY, name := "message" }
   let over (r : Rect) (n : String) : Array PxTile :=
     if r.isEmpty then #[] else
@@ -89,6 +87,7 @@ def toCell (s : State) (x y : Nat) (strict : Bool := false) : Option (Nat × Nat
   if (PxPick.geo? s).isSome then  -- the quick pick
     let inCard := [p.title, p.sidebar, p.editor, p.panel].any (·.contains x y)
     return ← PxPick.cellAt? s x y (if strict && !inCard then none else p.cellAt? (tiles s) x y false)
+  if let some c := PxFind.cellAt? s x y then return c  -- the find widget
   if let some c := PxScroll.cellAt? s x y then return c  -- a slider, the side bar's sash
   if let some c := PxTabs.cellAt? s x y then return c  -- a tab's close button
   if let some c := PxSide.cellAt? s x y then return c  -- the side bar's 22 point rows
@@ -196,6 +195,7 @@ inductive Action | cmd (c : Command) | rightCell (col row : Nat) | pressPt (x y 
 deriving Repr, BEq, Inhabited
 
 def actionAt? (s : State) (x y : Nat) (gitPt : Option (Nat × Nat)) : Option Action :=
+  if PxFind.toggleAt? s x y then some (.cmd .findReplace) else
   match PxTabs.actionAt? s x y with
   | some (.inl c) => some (.cmd c)
   | some (.inr (c, r)) => some (.rightCell c r)

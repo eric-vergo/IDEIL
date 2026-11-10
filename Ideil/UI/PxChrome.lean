@@ -7,6 +7,7 @@ import Ideil.UI.PxPanel
 import Ideil.UI.PxScroll
 import Ideil.UI.PxPick
 import Ideil.UI.PxMenu
+import Ideil.UI.PxFind
 
 /-!
 # Pixel chrome (round 5 V1)
@@ -219,9 +220,9 @@ def statusCol? (s : State) (x y : Nat) : Option Nat := do
 def ops (s : State) : Array ChromeOp := PxSide.ops s ++ PxTabs.ops s ++ PxCrumbs.ops s ++ PxPanel.ops s ++ PxScroll.ops s ++ statusOps s
 
 /-- Round 5 V3: the overlays in pixels (over everything): the quick pick, the context menus. -/
-def overlayOps (s : State) : Array ChromeOp := PxPick.ops s ++ PxMenu.ops s
+def overlayOps (s : State) : Array ChromeOp := PxFind.ops s ++ PxPick.ops s ++ PxMenu.ops s
 
 /-- Round 5 V3: the text cursor of a pixel overlay (the quick pick's input), if one has it. -/
-def cursor? (s : State) : Option (Nat × Nat) := PxPick.cursor? s
+def cursor? (s : State) : Option (Nat × Nat) := (PxPick.cursor? s).orElse fun _ => PxFind.cursor? s
 
 end Ideil.UI.PxChrome

@@ -344,4 +344,29 @@ def menus (check : Check) : IO Unit := do
   check "V3 menu: the ≡ tree's submenu beside its parent (overlapping by 4)"
     (bs3.size == 2 && bs3[1]!.box.x + 4 == bs3[0]!.box.x + bs3[0]!.box.w) s!"{bs3.size} {bs3.map (·.box.x)}"
 
+/-- The find widget (element 10). -/
+def find (check : Check) : IO Unit := do
+  let s := guiDocs 1440 900 #["/w/a.lean"]
+  let (s1, _) := update s (.app (.command .find))
+  match PxFind.geo? s1 with
+  | none => check "V3 find: a widget" false s!"{s1.find?.isSome}"
+  | some G =>
+    let l := layout s1
+    let p := l.px.get!
+    let ed := p.tileRect ((p.tiles.find? (·.name == "editor")).get!)
+    check "V3 find: 419 × 33 at the editor's top right (14 in), the input 24"
+      (G.box.w == 419 && G.box.h == 33 && G.box.x + G.box.w + 14 == ed.x + ed.w && G.box.y == ed.y && G.input.h == 24) s!"{repr G.box} {repr ed}"
+    let ok := G.buttons.all fun (_, r, b) =>
+      ((PxFrame.toCell s1 (r.x + 5) (r.y + 5) true).bind fun (c, rw) => G.f.buttonAt l.find c rw) == some b
+    check "V3 find: every button's point → its cell (`FindState.buttonAt`)" ok ""
+    check "V3 find: the cursor in the focused input, the chevron is Replace"
+      ((PxFrame.screen s1 (render s1 s1.cols s1.rows)).cursorPt == PxFind.cursor? s1 && (PxFind.cursor? s1).isSome &&
+       PxFrame.actionAt? s1 (G.toggle.x + 3) (G.toggle.y + 3) none == some (.cmd .findReplace)) ""
+    check "V3 find: the widget's ops (radius 4, the focused input's border)"
+      ((PxFind.ops s1).any (· == .rect G.box.x G.box.y 419 33 (s.theme.get .widget).bg 4) &&
+       (PxFind.ops s1).any (· == .stroke G.input.x G.input.y G.input.w 24 (s.theme.get .focusBorder).fg 1 2)) ""
+  let (s2, _) := update s1 (.app (.command .findReplace))
+  check "V3 find: the replace row: 66 high, its input and buttons"
+    ((PxFind.geo? s2).any fun G => G.box.h == 66 && G.replace.isSome && G.buttons.any (·.2.2 == .replaceAll)) ""
+
 end V3Chrome
