@@ -187,6 +187,7 @@ done
 rV6="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/v6_infoview.txt tests/fixtures/v6/Goals.lean)" && ! echo "$rV6" | grep -q "^shot missing" && res="$res"$'\n'"$rV6" || { echo "$rV6"; echo "gui-smoke: FAIL (tests/gui/v6_infoview.txt)"; exit 1; }
 nV6="$(python3 tests/gui/png_probe.py nearpt "$out/v6_infoview.png" 1440 1150 60 1440 860 41 122 160 3)"
 [ "${nV6:-0}" -ge 5 ] || { echo "gui-smoke: FAIL (v6_infoview: no Restart File button, $nV6 per mille near #297AA0)"; exit 1; }
+rV6p="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/v6_pages.txt tests/fixtures/v6/Goals.lean tests/fixtures/nav.lean)" && ! echo "$rV6p" | grep -q "^shot missing" && res="$res"$'\n'"$rV6p" || { echo "$rV6p"; echo "gui-smoke: FAIL (tests/gui/v6_pages.txt)"; exit 1; }
 # round 5 V6: 1x rendering (IDEIL_GUI_SCALE=1): the shot at one pixel per point, ink in the tree
 r1x="$(V3_SHOTS_ENV="IDEIL_GUI_SCALE=1" V3_SHOTS_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" bash scripts/v3-shots.sh tests/gui/v6_1x.txt "$out")" && ! echo "$r1x" | grep -q "^shot missing\|no target\|timeout" && res="$res"$'\n'"$r1x" || { echo "$r1x"; echo "gui-smoke: FAIL (tests/gui/v6_1x.txt)"; exit 1; }
 w1x="$(python3 -c 'import struct,sys; d=open(sys.argv[1],"rb").read(24); print(struct.unpack(">I",d[16:20])[0])' "$out/v6_1x.png")"

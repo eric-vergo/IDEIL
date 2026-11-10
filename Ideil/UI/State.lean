@@ -914,6 +914,8 @@ structure State where
   toastStack : Array (String × Nat) := #[]
   /-- Round 5 V6: the message the toasts last saw (`PxDialog.noteMessage`). -/
   toastSeen : String := ""
+  /-- Round 5 V6: when `toastSeen` was first shown. -/
+  toastSeenAt : Nat := 0
   /-- Round 5 V6: when the pointer last moved (`nowMs`; the tooltips' hover delay) and whether the
   tooltip for that rest was drawn. -/
   hoverSince : Nat := 0

@@ -129,7 +129,9 @@ def toastLines (s : State) (msg : String) (tw : Nat) : Array String := Id.run do
 /-- Round 5 V6: how long an older (stacked) toast stays (VS Code purges toasts after a while). -/
 def stackMs : Nat := 10_000
 /-- Round 5 V6: at most this many older toasts. -/
-def stackMax : Nat := 3
+def stackMax : Nat := 2
+/-- Round 5 V6: a message replaced sooner than this was a transient (a step of a flow): not stacked. -/
+def stackMinShown : Nat := 2000
 
 /-- Every toast, bottom up: the current message's (`none`) and the stacked older ones (`some i`, the
 newest first), each with its box, lines and message. Round 5 V6: 8 points apart, a close button each. -/
@@ -184,13 +186,14 @@ def toastOps (s : State) : Array ChromeOp := Id.run do
   return out
 
 /-- Round 5 V6 (the GUI shell, each frame): a message replaced by another goes onto the stack; a
-cleared message clears the stack; stacked toasts older than `stackMs` go. -/
+cleared message clears the stack; stacked toasts older than `stackMs` go; a message shown for less
+than `stackMinShown` is not stacked (the steps of a flow replace each other quickly). -/
 def noteMessage (s : State) : State :=
   let st := s.toastStack.filter fun (_, t0) => s.nowMs < t0 + stackMs
   if s.message == s.toastSeen then (if st.size == s.toastStack.size then s else { s with toastStack := st }) else
   if s.message.isEmpty then { s with toastStack := #[], toastSeen := "" } else
-  let st := if s.toastSeen.isEmpty then st else st.push (s.toastSeen, s.nowMs)
-  { s with toastStack := st.extract (st.size - min st.size stackMax) st.size, toastSeen := s.message }
+  let st := if s.toastSeen.isEmpty || s.nowMs < s.toastSeenAt + stackMinShown then st else st.push (s.toastSeen, s.nowMs)
+  { s with toastStack := st.extract (st.size - min st.size stackMax) st.size, toastSeen := s.message, toastSeenAt := s.nowMs }
 
 /-- Round 5 V6: a stacked toast will have expired by `now` (the shell then draws one frame). -/
 def toastExpired (s : State) (now : Nat) : Bool := s.toastStack.any fun (_, t0) => now ≥ t0 + stackMs

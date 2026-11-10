@@ -172,7 +172,9 @@ def infoExact (check : Check) : IO Unit := do
 def toasts (check : Check) : IO Unit := do
   let s := guiDocs 1440 900 #["/w/a.lean"]
   let s1 := PxDialog.noteMessage { s with message := "First message", nowMs := 1000 }
-  let s2 := PxDialog.noteMessage { s1 with message := "Error: second", nowMs := 2000 }
+  let quick := PxDialog.noteMessage { s1 with message := "Error: second", nowMs := 1500 }
+  check "V6 toasts: a message replaced within 2 s is not stacked" (quick.toastStack.isEmpty) ""
+  let s2 := PxDialog.noteMessage { s1 with message := "Error: second", nowMs := 4000 }
   let ts := PxDialog.toasts s2
   check "V6 toasts: a replaced message stays as a toast above the new one (stacked 8 apart)"
     (ts.size == 2 && ts[0]!.2.2.2.isNone && ts[1]!.2.2.1 == "First message" &&
@@ -185,9 +187,9 @@ def toasts (check : Check) : IO Unit := do
   let s3 := PxDialog.noteMessage s3
   check "V6 toasts: closing the current one clears the message; the older stays"
     (kept.isEmpty && s3.message.isEmpty && (PxDialog.toasts s3).size == 1) ""
-  let s4 := PxDialog.noteMessage { s3 with nowMs := 2000 + PxDialog.stackMs + 1 }
+  let s4 := PxDialog.noteMessage { s3 with nowMs := 4000 + PxDialog.stackMs + 1 }
   check "V6 toasts: an older toast goes after 10 s (the shell draws one frame then)"
-    (PxDialog.toastExpired s3 (2000 + PxDialog.stackMs) && (PxDialog.toasts s4).isEmpty && s4.toastStack.isEmpty) ""
+    (PxDialog.toastExpired s3 (4000 + PxDialog.stackMs) && (PxDialog.toasts s4).isEmpty && s4.toastStack.isEmpty) ""
   let s5 := PxDialog.noteMessage { s2 with message := "" }
   check "V6 toasts: the reducer clearing its message clears the stack (the old behaviour)" ((PxDialog.toasts s5).isEmpty) ""
 
@@ -245,7 +247,56 @@ def themeAndDiff (check : Check) : IO Unit := do
      ops.any (fun | .icon c _ _ 12 _ _ => c == Codicon.cp "add" || c == Codicon.cp "diff-modified" | _ => false) &&
      ops.any (fun | .rect _ _ 6 _ _ 0 160 => true | _ => false)) ""
 
+/-- A press + release at target `n` through the stub shell (`IdeilGui.step`) with no pointer motion
+before it (the shell's hover elsewhere): the shell after it. -/
+def pressCold (st : State) (n : String) : IO (Option State) := do
+  let (r, b) ← pxShell 1440 900
+  let some sh ← IdeilGui.step b {} { st := { st with pxGeom := none } } | return none
+  let some sh ← IdeilGui.step b {} { sh with st := { sh.st with hoverPt := some (700, 450) } } | return none
+  r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := n },
+    .mouse { kind := .release, button := .left, col := 0, row := 0, target := n }]
+  let some sh ← IdeilGui.step b {} sh | return none
+  return some sh.st
+
+def pressNoMove (check : Check) : IO Unit := do
+  let base := guiDocs 1440 900 #["/w/a.lean", "/w/b.lean"]
+  let panel := { base with build := { base.build with visible := true }, panel := { base.panel with tab := .problems } }
+  let cases : Array (String × State × String × (State → Bool)) := #[
+    ("panel pill", panel, "panel.tab:Terminal", fun st => st.panel.tab == .terminal),
+    ("panel action", panel, "panel.action:close", fun st => !st.build.visible),
+    ("status item", base, "status:gotoLine", fun st => st.overlay.isSome),
+    ("tab close", base, "tab.close:b.lean", fun st => st.docs.size == 1),
+    ("tab", base, "tab:a.lean", fun st => st.active == 0),
+    ("activity bar", base, "activity:search", fun st => st.overlay.isSome),
+    ("title toggle", base, "title.panel", fun st => st.build.visible),
+    ("toast close", { base with message := "hello" }, "toast.close", fun st => st.message.isEmpty)]
+  for (what, st, n, ok) in cases do
+    match ← pressCold st n with
+    | some st' => check s!"V6 press without a prior move: {what} (@{n}) acts on the press point" (ok st') s!"{st'.message}"
+    | none => check s!"V6 press without a prior move: {what}" false "no shell"
+
+/-- The infoview's redraw cost with 200 hypotheses (printed; the brief's measure). -/
+def infoTiming (check : Check) : IO Unit := do
+  let hs : Array UIHyp := (Array.range 200).map fun i => { names := #[s!"h{i}"], type := s!"x{i} = x{i}" }
+  let gs : UIGoals := { goals := #[{ hyps := hs, type := "True" }] }
+  let s0 := guiDocs 1440 900 #["/w/a.lean"]
+  let s := { s0 with prefs := { s0.prefs with infoview := true, chrome := { s0.prefs.chrome with infoButtons := true } } }
+  let s := s.modifyDoc fun d => { d with info := { d.info with goals := gs } }
+  let t0 ← IO.monoNanosNow
+  let mut n := 0
+  for _ in [0:20] do
+    let scr := render s s.cols s.rows
+    let f := PxFrame.screen s scr
+    n := n + f.chrome.size
+  let t1 ← IO.monoNanosNow
+  let mut k := 0
+  for _ in [0:20] do k := k + (PxInfoBody.ops s).size
+  let t2 ← IO.monoNanosNow
+  IO.println s!"V6 infoview, 200 hypotheses: composed frame {(t1 - t0) / 20000} µs ({n / 20} chrome ops), the body's pixel ops {(t2 - t1) / 20000} µs ({k / 20} ops)"
+  check "V6 infoview: 200 hypotheses redraw under 40 ms" ((t1 - t0) / 20 < 40_000_000) ""
+
 def run (check : Check) : IO Unit := do
+  pressNoMove check; infoTiming check
   infoview check; panel check; hoverAbove check; tabThumb check; infoExact check; toasts check; tooltips check; image check
   themeAndDiff check
 

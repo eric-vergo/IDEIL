@@ -17,6 +17,9 @@ Counts (round 5, V5): 54 rows — S1 7 (7 fixed), S2 22 (22 fixed), S3 24 (22 fi
 VIS-025, VIS-047; none accepted), 1 note (VIS-054, no difference). No open row. V5's rows and status: `docs/status/WP5-V5.md`;
 side-by-side images `docs/qa/round6/v5/`.
 
+Counts (round 5, V6): 74 rows — VIS-060…079 added (18 fixed, 2 notes); no open row. V6's status:
+`docs/status/WP5-V6.md`; images `docs/qa/round6/v6/`.
+
 Severity: **S1** glaring, **S2** noticeable side by side, **S3** subtle. Status: `fixed (round)`,
 `open`, `accepted` (with the reason).
 
@@ -78,3 +81,21 @@ Severity: **S1** glaring, **S2** noticeable side by side, **S3** subtle. Status:
 | VIS-054 | Window | The command centre text checked against VS Code's default `window.title` on macOS (`${activeEditorShort}${separator}${rootName}…`, separator ` — `) | `nav.lean — folder` | the same | — | no difference |
 | VIS-060 | Infoview | The body in cells: `▾ Tactic state` bold Menlo with a text triangle, the goal in cyan bold, names uncoloured, `[ Restart File ]` as bracket text | cell page | the Lean 4 extension's infoview: UI-font `<summary>` heads, the goal count, `.goal-hyp` #FFCC00, `.goal-vdash` #569CD6, `.goal-case` #A1DF90, severity codicons, a primary `vscode-button` | S2 | fixed (6): `PxInfoBody` + `InfoviewState.gui` (`WP5-V6-infoview.md`; `v6/01_infoview.png`) |
 | VIS-061 | Breadcrumbs | The Color Theme tab had a breadcrumbs row (`Color Theme`) | 22 pt row | none (no resource, like the Welcome page) | S3 | fixed (6) |
+| VIS-062 | Panel: Search, References | Flat Menlo rows `Review/Basic.lean:5:9  text` | cell list | the search view's tree: file rows (chevron, file icon, name, folder dim, count badge), match rows with the match on `editor.findMatchHighlightBackground`, 22 pt rows | S2 | fixed (6): `PxPanelList` (`v6/02_search.png`) |
+| VIS-063 | Panel: Sorries, Audit | `? A.lean:2:3  a1` with text glyphs `? ○ ✓ ✗` | glyphs as icons | codicons (`warning`, `circle-large-outline`, `check`, `error`), the name, the place dim | S3 | fixed (6) |
+| VIS-064 | Panel buttons | `[Refresh]`, `[Run] [Clear] [History]`, `[Cancel]` as bracket text in body row 0 | ASCII buttons | view actions in the title bar (`refresh`, `play`, `clear-all`, `history`); Cancel a secondary button | S2 | fixed (6): `PxPanel.bodyButtons` |
+| VIS-065 | Scratchpad | `λ>` prompt, `› ✓ ✗` marks, Menlo hint | terminal-ish | the Debug Console's look: UI-font hint, codicon marks, the input under a rule with a `chevron-right` | S3 | fixed (6) |
+| VIS-066 | Panel body | The terminal / build / scratchpad text flush against the card's left edge | 0 pt | VS Code pads the terminal and the output views | S3 | fixed (6): the panel tile 12 pt in (`VsM.panelPad`); the terminal's columns leave the cells it takes |
+| VIS-067 | Image tab | `[Fit] [1:1] [+] [−]  fit` and the info row in Menlo | ASCII toolbar | toolbar actions (`screen-full`, `1:1`, `zoom-in`, `zoom-out`), the scale and info in the UI font | S3 | fixed (6): `PxImage`; no checkerboard (see the status' remaining list) |
+| VIS-068 | Theme editor | The colour picker a cell box (`◂R 187▸`, `[OK]`, `[B]old`) | cell widget | a VS Code widget: hue strip, swatch grid, inputs with chevron nudges, toggle buttons, OK primary | S2 | fixed (6): `PxPicker` (`v6/03_picker.png`) |
+| VIS-069 | Diff tab | `│` between the halves, `- + ~` in the gutter | glyphs | the diff editor's 1 px split, `+` / `−` indicators, an overview ruler | S3 | fixed (6): `PxDiff` |
+| VIS-070 | Editor gutter | The declaration marks `✓ ✓✓ ✗ ? ! ⟳` as text in the number column | glyphs | codicons (`check`, `check-all`, `error`, `question`, `warning`, `sync`) | S3 | fixed (6): `PxGutter` |
+| VIS-071 | Input prompts | Find in Files / New File / Rename: the accept row `[Search]`, the query shown as key caps (`new` `file.lean`) | bug | VS Code's input box message: `Press 'Enter' to confirm or 'Escape' to cancel` | S2 | fixed (6): `PxPick` |
+| VIS-072 | Toasts | No close button; one toast at a time | — | `codicon-close` on each toast; notifications stack | S3 | fixed (6): close buttons, older messages (shown ≥ 2 s) stack for 10 s, at most 2 |
+| VIS-073 | Icon buttons | No tooltip on icon-only controls | — | the action's title after `workbench.hover.delay` (1500 ms on macOS) | S3 | fixed (6): `PxTargets.tooltipOps` (a frame when the delay passes; none otherwise) |
+| VIS-074 | Hover | Below the line first | below | `editor.hover.above` (default on): above, below when it does not fit | S3 | fixed (6) (the suggest widget stays below-first) |
+| VIS-075 | Tab strip | The 3 point scrollbar neither draggable nor fading (V5) | static | draggable, fades in 800 ms | S3 | fixed (6): `PxTabs.thumbEvents`, `tabBarFade?` |
+| VIS-076 | Infoview | Its width moved by up to half a cell with the zoom (V5) | ±3.6 pt | fixed width | S3 | fixed (6): the tile point-exact (`Layout.infoPt`), the cells inside take what fits; the split ratio is still cells (≤ half a cell) |
+| VIS-077 | Theme editor | Under an open quick pick the slot list showed its cell page | bug | — | S2 | fixed (6) |
+| VIS-078 | 1x | Never rendered (no 1x display) | — | — | — | note (6): `IDEIL_GUI_SCALE=1` (1x backing store); at 1x the card borders are 1 px, text and codicons crisp (`v6_1x`, `v6/05_1x.png`); nothing to fix |
+| VIS-079 | Presses | T1b's T5-02: a press with no prior pointer motion might be lost on pixel widgets | — | — | — | note (6): every widget hit-tests the press point (`toCell` / `actionAt?`; the hover state only draws); checked in the real app (`@!target`: a press with no hover first on a panel pill and a status item acted) and by stub checks per widget class (`V6 press without a prior move`) |
