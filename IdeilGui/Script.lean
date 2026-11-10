@@ -229,6 +229,12 @@ def parse (text : String) : Except String (Array Step) := do
   for line in text.splitOn "\n" do
     n := n + 1
     match parseLine line with
+    | .ok (some s@(.input #[.mouse m])) =>
+      -- WP5-T1b (T5-02): a press at a named target hovers there a frame first, as a real pointer does
+      -- (V4's pixel widgets act on the hovered item: a press with no hover before was lost)
+      if m.kind == .press && !m.target.isEmpty then
+        out := out ++ #[.input #[.mouse { m with kind := .drag, button := .none }], .wait 50]
+      out := out.push s
     | .ok (some s) => out := out.push s
     | .ok none => pure ()
     | .error e => throw s!"line {n}: {e}"

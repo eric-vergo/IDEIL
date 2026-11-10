@@ -1,0 +1,37 @@
+# WP5-T1b: V5's pixel pages and popups by their named targets, asserted on the state and the drawn text
+# (tests/gui/t1b.sh v5; ok.lean, embedded engine): the key reference page and its close button, the
+# completion widget (a press on a row inserts it), the hover box.
+resize 1440 900 pt
+wait 1500
+expect 30000 diags != 0
+# the key reference: a pixel page (`help`), its close button
+menu View Key Reference
+expect mode = help
+expect targets ~ help.close
+mouse wheel @help 3
+expect mode = help
+mouse press @help.close
+mouse release @help.close
+expect mode = normal
+expect targets !~ help.close
+# the suggest widget: Ctrl-Space after `Nat.ad`, a press on its first row inserts the item
+key C-End
+key Enter
+type #check Nat.ad
+key C-Space
+expect 20000 targets ~ suggest.row:0
+mouse press @suggest.row:0
+mouse release @suggest.row:0
+expect 5000 targets !~ suggest.row:0
+expect line ~ #check Nat.add
+# the hover box on `double` (line 8), from Lean ▸ Show Hover: its signature is drawn
+mouse press @text:#eval_double
+mouse release @text:#eval_double
+key End
+key Left
+key Left
+key Left
+key Left
+menu Lean Show Hover
+expect 20000 screen ~ Nat → Nat
+quit

@@ -283,7 +283,9 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   -- round 5 V3: the pointer for the pixel chrome's hover states (a frame only when the chrome
   -- changes); a scripted move to a target moves it too, and it stays when the backend has none
   let movedTo := keys.foldl (init := none) fun a e => match e with
-    | .mouse m => if m.kind == .drag && m.button == .none && !m.target.isEmpty then m.pt else a
+    -- WP5-T1b (T5-02): a scripted press / release at a point hovers there first, as a real pointer
+    -- does (the pixel widgets read the hover point: a press without it was lost on the panel's pills)
+    | .mouse m => if m.pt.isSome && (!m.target.isEmpty || m.kind == .press || m.kind == .release) then m.pt else a
     | _ => a
   let sh ← if sh.st.pxGeom.isNone then pure sh else do
     let pt := (movedTo.orElse fun _ => none) <|> (← b.pointerPt) <|> sh.st.hoverPt
