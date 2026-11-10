@@ -14,7 +14,8 @@ static lean_object *push3(lean_object *a, uint32_t hdr, uint32_t x, uint32_t y) 
  * shift, 6 ctrl/cmd, 7 alt), x px, y px in canvas pixels (HiDPI: the window's points x scale). */
 LEAN_EXPORT lean_obj_res ideil_gui_mouse(lean_obj_arg w) {
   __block lean_object *a = lean_mk_empty_array();
-  MAIN(Vector2 p = GetMousePosition(), d = GetMouseDelta(), wv = GetMouseWheelMoveV(); float wh = wv.y;
+  MAIN(int hk = ideil_gui_mouse_hooked(); Vector2 p = GetMousePosition(), d = GetMouseDelta(),
+    wv = hk ? ideil_gui_take_wheel() : GetMouseWheelMoveV(); float wh = wv.y;
     uint32_t m = (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT) ? 32u : 0) |
       (IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL) ||
        IsKeyDown(KEY_LEFT_SUPER) || IsKeyDown(KEY_RIGHT_SUPER) ? 64u : 0) |
@@ -22,10 +23,12 @@ LEAN_EXPORT lean_obj_res ideil_gui_mouse(lean_obj_arg w) {
     float k = g_w && GetScreenWidth() ? (float)g_w / GetScreenWidth() : 1;
     uint32_t x = p.x > 0 ? (uint32_t)(p.x * k) : 0, y = p.y > 0 ? (uint32_t)(p.y * k) : 0;
     int moved = d.x != 0 || d.y != 0;
+    uint32_t seen = 0;  /* F-3 (QA8-302): every press / release in order (c/ideil_gui_mbtn.c) */
+    if (hk) a = ideil_gui_drain_edges(a, k, &seen);
     for (uint32_t b = 0; b < 3; b++) {
-      uint32_t k = IsMouseButtonPressed(b) ? 0 : IsMouseButtonReleased(b) ? 1 :
-        (IsMouseButtonDown(b) && moved) ? 2 : 7;
-      if (k != 7) a = push3(a, k | b << 3 | m, x, y);
+      uint32_t e = hk ? 7 : IsMouseButtonPressed(b) ? 0 : IsMouseButtonReleased(b) ? 1 : 7;
+      if (e == 7 && !(seen >> b & 1) && IsMouseButtonDown(b) && moved) e = 2;
+      if (e != 7) a = push3(a, e | b << 3 | m, x, y);
     }
     /* round 5 V5: the size in hundredths of a step in bits 8-23 (a trackpad's precise deltas) */
     uint32_t ay = (uint32_t)(fminf(fabsf(wh), 655.f) * 100) << 8, ax = (uint32_t)(fminf(fabsf(wv.x), 655.f) * 100) << 8;

@@ -1,0 +1,66 @@
+/* IDEIL GUI mouse hooks (round 5 F-3, QA8-302), linked only into ideil-gui. Under 100 lines; see
+ * docs/PURITY.md. raylib keeps one state per button and compares it frame to frame, so a press and
+ * its release inside one frame (a trackpad tap, an 8 ms click) left no edge at all; and its scroll
+ * callback keeps only the frame's last wheel event. Here GLFW's button callback queues every edge
+ * in order with the pointer and the modifiers of that moment, and the scroll callback sums the
+ * frame's offsets; raylib's callbacks still run (its Down state, gestures). Callbacks run inside
+ * glfwPollEvents (EndDrawing, main thread); ideil_gui_mouse (c/ideil_gui_input.c) drains them in
+ * its MAIN block, also on the main thread. */
+#ifdef __APPLE__
+#include "ideil_gui.h"
+typedef struct GLFWwindow GLFWwindow;
+typedef void (*BtnFn)(GLFWwindow *, int, int, int);
+typedef void (*ScrollFn)(GLFWwindow *, double, double);
+GLFWwindow *glfwGetCurrentContext(void);
+BtnFn glfwSetMouseButtonCallback(GLFWwindow *, BtnFn);
+ScrollFn glfwSetScrollCallback(GLFWwindow *, ScrollFn);
+void glfwGetCursorPos(GLFWwindow *, double *, double *);
+#define EN 256
+typedef struct { uint32_t hdr; float x, y; } Edge;
+static Edge g_e[EN]; static unsigned g_n = 0;
+static double g_wx = 0, g_wy = 0;
+static BtnFn g_rl_btn = 0; static ScrollFn g_rl_scroll = 0;
+static int g_hooked = 0;
+/* GLFW mods: bit 0 shift, 1 ctrl, 2 alt, 3 super -> IdeilGui.Mouse's bits 5-7. */
+static uint32_t mods_of(int mods) {
+  return (mods & 1 ? 32u : 0) | (mods & 10 ? 64u : 0) | (mods & 4 ? 128u : 0);
+}
+static void on_btn(GLFWwindow *w, int b, int action, int mods) {
+  if (b >= 0 && b < 3 && (action == 0 || action == 1) && g_n < EN) {
+    double x = 0, y = 0; glfwGetCursorPos(w, &x, &y);
+    g_e[g_n++] = (Edge){(action == 1 ? 0u : 1u) | (uint32_t)b << 3 | mods_of(mods), (float)x, (float)y};
+  }
+  if (g_rl_btn) g_rl_btn(w, b, action, mods);
+}
+static void on_scroll(GLFWwindow *w, double dx, double dy) {
+  g_wx += dx; g_wy += dy;
+  if (g_rl_scroll) g_rl_scroll(w, dx, dy);
+}
+/* After InitWindow (main thread), from ideil_gui_hook_keys. Returns 1 when hooked. */
+int ideil_gui_hook_mouse(void) {
+  GLFWwindow *w = glfwGetCurrentContext();
+  if (!w) return 0;
+  g_rl_btn = glfwSetMouseButtonCallback(w, on_btn);
+  g_rl_scroll = glfwSetScrollCallback(w, on_scroll);
+  g_hooked = 1; return 1;
+}
+int ideil_gui_mouse_hooked(void) { return g_hooked; }
+/* Append the frame's button edges (3 words each, IdeilGui.Mouse) to `a`, positions scaled by `k`
+ * (window points -> canvas pixels); `seen` gets bit b set for each button with an edge. */
+lean_object *ideil_gui_drain_edges(lean_object *a, float k, uint32_t *seen) {
+  for (unsigned i = 0; i < g_n; i++) {
+    Edge e = g_e[i];
+    a = lean_array_push(a, lean_box_uint32(e.hdr));
+    a = lean_array_push(a, lean_box_uint32(e.x > 0 ? (uint32_t)(e.x * k) : 0));
+    a = lean_array_push(a, lean_box_uint32(e.y > 0 ? (uint32_t)(e.y * k) : 0));
+    *seen |= 1u << ((e.hdr >> 3) & 3);
+  }
+  g_n = 0;
+  return a;
+}
+/* The frame's summed wheel offsets (and reset). */
+Vector2 ideil_gui_take_wheel(void) {
+  Vector2 v = {(float)g_wx, (float)g_wy}; g_wx = g_wy = 0;
+  return v;
+}
+#endif

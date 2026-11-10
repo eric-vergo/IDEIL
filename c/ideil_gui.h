@@ -36,6 +36,9 @@ void ideil_gui_dyn_unload(void);
 /* c/ideil_gui_keys.c (F-A): GLFW char/key hooks, drained by ideil_gui_poll. */
 int ideil_gui_hook_keys(void);
 lean_object *ideil_gui_drain_keys(lean_object *a, uint32_t mods);
+/* c/ideil_gui_mbtn.c (round 5 F-3): button edges and wheel sums from GLFW, drained by ideil_gui_mouse. */
+int ideil_gui_hook_mouse(void); int ideil_gui_mouse_hooked(void); Vector2 ideil_gui_take_wheel(void);
+lean_object *ideil_gui_drain_edges(lean_object *a, float k, uint32_t *seen);
 /* c/ideil_gui_menu.m (WP3-U3): regular activation policy + activate, after InitWindow. */
 void ideil_gui_cocoa_activate(void);
 int ideil_gui_title_unify(void);  /* round 5 V4: c/ideil_gui_titlebar.m */

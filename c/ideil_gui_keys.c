@@ -38,6 +38,7 @@ int ideil_gui_hook_keys(void) {
   if (!w) return 0;
   glfwSetCharCallback(w, on_char);
   g_raylib_key = glfwSetKeyCallback(w, on_key);
+  ideil_gui_hook_mouse();  /* round 5 F-3 (QA8-302): c/ideil_gui_mbtn.c */
   return 1;
 }
 /* Append the queued chars (bit 30, ORed with the current `mods`) and F12 presses to `a`. */

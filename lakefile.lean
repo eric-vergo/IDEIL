@@ -165,6 +165,13 @@ target ideil_gui_keys_o pkg : System.FilePath := do
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString,
     "-I", (← raylibPrefix) ++ "/include"] "cc"
 
+/-- GLFW mouse button / scroll hooks: every press and release in order, summed wheel (round 5 F-3, QA8-302). -/
+target ideil_gui_mbtn_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_mbtn.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_mbtn.c"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-I", (← getLeanIncludeDir).toString,
+    "-I", (← raylibPrefix) ++ "/include"] "cc"
+
 /-- On-demand fallback glyphs: CJK, Hangul, subscript letters (F-A, QA6-A01). -/
 target ideil_gui_glyphs_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_glyphs.o"
@@ -417,6 +424,7 @@ lean_exe «ideil-gui» where
   supportInterpreter := true
   moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o, ideil_gui_font_o, ideil_gui_win_o,
     ideil_gui_keys_o, ideil_gui_glyphs_o, ideil_gui_menu_o,
+    ideil_gui_mbtn_o,  -- round 5 F-3
     ideil_gui_cocoa_o, ideil_gui_idle_o,
     ideil_gui_image_o, ideil_gui_open_o,  -- round 4 C3
     ideil_gui_webview_o, ideil_gui_webview2_o, ideil_gui_webview3_o,  -- round 5 B8

@@ -5,6 +5,7 @@
 //   webwindow <pid>,<pid>...     -> the same for the web window (round 4 B3): the window titled
 //                                   Web View / Blueprint / Documentation, else the smallest other one
 //   click <x> <y> [right] [n]    -> mouse down/up at screen point (n = click count, default 1)
+//   tap <x> <y> [ms]             -> left down/up `ms` apart (default 8), no motion first (F-3, QA8-302)
 //   drag <x1> <y1> <x2> <y2>     -> left down at 1, moves in 10 steps, up at 2
 //   move <x> <y>                 -> pointer motion (hover)
 //   key <keycode> [ctrl] [shift] [alt] [cmd]
@@ -63,6 +64,12 @@ function run(argv) {
       post(down, n[1], n[2], btn, i); sleepMs(30);
       post(up, n[1], n[2], btn, i); sleepMs(30);
     }
+    return 'ok';
+  }
+  if (cmd === 'tap') {  // F-3 (QA8-302): down and up `ms` apart (default 8) with no motion event first
+    var hold = argv.length > 3 ? n[3] : 8;
+    post($.kCGEventLeftMouseDown, n[1], n[2], $.kCGMouseButtonLeft, 1); sleepMs(hold);
+    post($.kCGEventLeftMouseUp, n[1], n[2], $.kCGMouseButtonLeft, 1);
     return 'ok';
   }
   if (cmd === 'drag') {

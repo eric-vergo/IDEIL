@@ -16,6 +16,8 @@
 #   clicktarget <name> [n]    click a named target (target + click)
 #   targets                   the named targets of the current frame, one per line
 #   click <x> <y> [n]         left click (n = 2/3: double/triple) at a screen point
+#   tap <x> <y> [ms]          left press of `ms` milliseconds (default 8; 1 ms = a trackpad tap), no
+#                             pointer motion before it (round 5 F-3, QA8-302)
 #   rightclick <x> <y>        right click
 #   clickcell <col> <row> [n] click a cell centre (cell + click)
 #   drag <x1> <y1> <x2> <y2>  left drag
@@ -197,6 +199,7 @@ case "$cmd" in
     read -r x y < <(target "$1"); jxa click "$x" "$y" left "${2:-1}" >/dev/null; echo "$x $y" ;;
   targets) need_pid; grep -v '^#' "$(targets_file)" ;;
   click) [ $# -ge 2 ] || die "usage: click <x> <y> [n]"; jxa click "$1" "$2" left "${3:-1}" >/dev/null ;;
+  tap) [ $# -ge 2 ] || die "usage: tap <x> <y> [ms]"; jxa tap "$1" "$2" "${3:-8}" >/dev/null ;;  # F-3 (QA8-302)
   rightclick) [ $# -eq 2 ] || die "usage: rightclick <x> <y>"; jxa click "$1" "$2" right 1 >/dev/null ;;
   clickcell)
     [ $# -ge 2 ] || die "usage: clickcell <col> <row> [n]"
