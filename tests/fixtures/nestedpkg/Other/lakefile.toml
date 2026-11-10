@@ -1,0 +1,9 @@
+name = "other"
+
+[[require]]
+name = "ghost"
+git = "https://example.invalid/ghost.git"
+rev = "main"
+
+[[lean_lib]]
+name = "Other"

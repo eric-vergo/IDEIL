@@ -17,6 +17,10 @@ CLI so both resolve a Lake package's imports the same way:
   stays on the path. Lake's `LEAN_SRC_PATH` (or the root and `.lake/packages/*`)
   becomes `srcRoots` for go-to-definition (`Ideil.Project.SrcPath`).
 
+F-12 (QA8-112): the workspace is `engineWorkspace?`'s (a path package of an enclosing workspace
+uses that workspace), and a workspace whose dependencies are not downloaded runs no Lake (the
+warning says so; Build fetches them).
+
 A file outside any workspace gets today's behaviour (external: the file's
 directory and `lean` from PATH; embedded: the sysroot only).
 -/
@@ -38,13 +42,13 @@ def fileDir (file : System.FilePath) : IO System.FilePath := do
 
 /-- Working directory for the external engine: the workspace root, else the file's directory. -/
 def engineCwd (file : System.FilePath) : IO System.FilePath := do
-  match ← find? file with
+  match ← engineWorkspace? file with
   | some ws => return ws.root
   | none => fileDir file
 
 def createExternal (file : System.FilePath) (goalTimeoutMs : Nat := 5000) :
     IO (Engine.Engine × ProjectInfo) := do
-  match ← find? file with
+  match ← engineWorkspace? file with
   | none =>
     return (← Engine.External.create (cwd := some (← fileDir file)) (goalTimeoutMs := goalTimeoutMs), {})
   | some ws =>
@@ -61,13 +65,18 @@ def createExternal (file : System.FilePath) (goalTimeoutMs : Nat := 5000) :
     let warning? := match ws.toolchain?, installed with
       | some t, none => some s!"toolchain {t} not installed; using {ideilToolchain}"
       | _, _ => none
-    let eng ← Engine.External.create (cwd := some ws.root) (goalTimeoutMs := goalTimeoutMs)
+    -- F-12 (QA8-112): the server's `lake setup-file` would download missing packages: with any
+    -- missing it runs where no lakefile is (`/`: plain `lean`, the imports report themselves)
+    let miss ← missingDeps ws
+    let cwd : System.FilePath := if miss.isEmpty then ws.root else "/"
+    let warning? := if miss.isEmpty then warning? else some (missingDepsMessage ws miss)
+    let eng ← Engine.External.create (cwd := some cwd) (goalTimeoutMs := goalTimeoutMs)
       (leanCmd := lean)
     return (eng, { ws? := some ws, toolchainTag? := tag, warning? })
 
 def createEmbedded (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
     (skipKernelTC : Bool := false) : IO (Engine.Engine × ProjectInfo) := do
-  match ← find? file with
+  match ← engineWorkspace? file with
   | none => return (← Engine.Embedded.create goalTimeoutMs skipKernelTC, {})
   | some ws =>
     let r ← searchPath ws file
@@ -91,7 +100,7 @@ def createSupervised (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
     (skipKernelTC : Bool := false) (interp : Bool := true) : IO (Engine.Engine × ProjectInfo) := do
   let exe ← Engine.Supervised.findWorker
   let base : Engine.Worker.Args := { skipKernelTC, interp, goalTimeoutMs }
-  match ← find? file with
+  match ← engineWorkspace? file with
   | none =>
     return (← Engine.Supervised.create exe base.toList goalTimeoutMs, {})
   | some ws =>

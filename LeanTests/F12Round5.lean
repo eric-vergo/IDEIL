@@ -3,6 +3,7 @@ import IdeilGui.Loop
 import IdeilGui.Menu
 import IdeilGui.Script
 import Ideil.UI.EngineBridge
+import Ideil.Project.Setup
 
 /-! Round 5 F-12: the fixes of the QA-1 + QA-2 pass (`docs/qa/round6/FINDINGS-12.md`, the
 `QA8-1xx` / `QA8-2xx` rows of `docs/qa/BUGS.md`), run from `LeanTests/Gui.lean`'s `main`.
@@ -76,7 +77,34 @@ def splitInfoview (check : Check) : IO Unit := do
   let g := cmd (gui) .toggleInfoview |> (cmd · .toggleInfoview)
   check "QA8-103 no split: the infoview shows as before" ((layout g).infoview.w > 0) ""
 
+/-- QA8-112: the engine's workspace for a file of a path package is the enclosing root's. -/
+def nestedWorkspace (check : Check) : IO Unit := do
+  let fx ← Ideil.Project.absolutize "tests/fixtures/nestedpkg"
+  check "QA8-112 normPath / isUnder" (Ideil.Project.normPath "/a/./b/../c" == "/a/c" &&
+    Ideil.Project.isUnder "/r/./Sub/X.lean" "/r" && !Ideil.Project.isUnder "/rx/Y.lean" "/r") ""
+  check "QA8-112 lakefilePathRequires: Lean `from \"dir\"` and TOML `path = \"dir\"`, not git"
+    (Ideil.Project.lakefilePathRequires "/r" "require Noperthedron from \"./Noperthedron\"\nrequire m from git \"https://x\" @ \"v\"\n" == #[("/r/./Noperthedron" : System.FilePath)] &&
+     Ideil.Project.lakefilePathRequires "/r" "[[require]]\nname = \"Sub\"\npath = \"Sub\"\n" == #[("/r/Sub" : System.FilePath)]) ""
+  let wB ← Ideil.Project.engineWorkspace? (fx / "Sub" / "Sub" / "B.lean")
+  let near ← Ideil.Project.find? (fx / "Sub" / "Sub" / "B.lean")
+  check "QA8-112 a file of the path package Sub/: nearest lakefile Sub/, engine workspace the root"
+    ((near.map (·.root)) == some (fx / "Sub") && (wB.map (·.root)) == some fx) s!"{repr (wB.map (·.root))}"
+  let wO ← Ideil.Project.engineWorkspace? (fx / "Other" / "Other.lean")
+  check "QA8-112 a nested project the root does not require keeps its own workspace"
+    ((wO.map (·.root)) == some (fx / "Other")) s!"{repr (wO.map (·.root))}"
+  match wO, wB with
+  | some o, some b =>
+    let mo ← Ideil.Project.missingDeps o
+    let mb ← Ideil.Project.missingDeps b
+    check "QA8-112 missingDeps: Other's never-downloaded `ghost`; none for the root (Sub/ is there)"
+      (mo == #["ghost"] && mb.isEmpty) s!"{mo} {mb}"
+    let r ← Ideil.Project.computeSearchPath o (fx / "Other" / "Other.lean")
+    check "QA8-112 computeSearchPath with missing dependencies: no Lake, the not-downloaded warning"
+      (r.source == "none" && r.warning? == some "dependencies not downloaded in Other (ghost): Build (F7) fetches them") s!"{repr r.warning?}"
+  | _, _ => check "QA8-112 workspaces found" false ""
+
 def run (check : Check) : IO Unit := do
   splitInfoview check
+  nestedWorkspace check
 
 end F12Round5

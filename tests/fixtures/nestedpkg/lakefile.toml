@@ -1,0 +1,12 @@
+name = "nestroot"
+defaultTargets = ["Root"]
+
+# F-12 (QA8-112) fixture (tests/engine/run.sh copies it to /tmp): the root requires the path
+# package `Sub/` (its own lakefile, like Noperthedron's `Noperthedron/`); `Other/` is a nested
+# project the root does not require, whose manifest names a package that was never downloaded.
+[[require]]
+name = "Sub"
+path = "Sub"
+
+[[lean_lib]]
+name = "Root"

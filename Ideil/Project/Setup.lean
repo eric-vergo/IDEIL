@@ -135,6 +135,94 @@ def manifestPackageDirs (root : System.FilePath) (manifest : String) : Array Sys
       | _, none => none
     | _ => #[]
 
+/-! ## F-12 (QA8-112): the engine's workspace, and no implicit fetch -/
+
+/-- `p` with its `.` components dropped and `..` applied (no filesystem access). -/
+def normPath (p : System.FilePath) : System.FilePath :=
+  let cs := p.components.foldl (init := ([] : List String)) fun acc c =>
+    if c == "." || (c.isEmpty && !acc.isEmpty) then acc
+    else if c == ".." then (if acc == [""] then acc else acc.dropLast) else acc ++ [c]
+  match cs with
+  | [""] => "/"
+  | cs => System.FilePath.mk ("/".intercalate cs)
+
+/-- `p` is `dir` or lies below it (both normalised). -/
+def isUnder (p dir : System.FilePath) : Bool :=
+  let p := (normPath p).toString
+  let d := (normPath dir).toString
+  p == d || p.startsWith (if d.endsWith "/" then d else d ++ "/")
+
+/-- The local directories a lakefile `require`s: `require x from "dir"` (Lean) or
+`path = "dir"` (TOML), relative to `root` (a manifest not written yet still names them here). -/
+def lakefilePathRequires (root : System.FilePath) (text : String) : Array System.FilePath := Id.run do
+  let mut out : Array System.FilePath := #[]
+  for l in text.splitOn "\n" do
+    let l := l.trimAscii.toString
+    let rest? : Option String :=
+      if l.startsWith "require " then
+        match l.splitOn "from \"" with
+        | _ :: r :: _ => some r
+        | _ => none
+      else if l.startsWith "path" && (l.drop 4).trimAscii.toString.startsWith "=" then
+        match l.splitOn "\"" with
+        | _ :: r :: _ => some (r ++ "\"")
+        | _ => none
+      else none
+    if let some r := rest? then
+      let d := (r.takeWhile (· != '"')).toString
+      if !d.isEmpty then
+        let dp : System.FilePath := d
+        out := out.push (if dp.isAbsolute then dp else root / dp)
+  return out
+
+/-- Whether the workspace `outer` already includes the package rooted at `inner`: a path
+package of its manifest or lakefile, or a package under its `.lake` (its `packagesDir`). -/
+def includesPackage (outer : Workspace) (inner : System.FilePath) : IO Bool := do
+  if isUnder inner (outer.root / ".lake") then return true
+  let manifest ← try Ideil.Rt.IO.readFile outer.manifest catch _ => pure ""
+  let lakefile ← try Ideil.Rt.IO.readFile outer.lakefile catch _ => pure ""
+  let dirs := manifestPackageDirs outer.root manifest ++ lakefilePathRequires outer.root lakefile
+  return dirs.any fun d => normPath d == normPath inner
+
+/-- The Lake workspace the engine (and `lake build`) uses for `file`: the nearest enclosing
+workspace (`find?`), replaced by an enclosing one as long as that one includes it
+(`includesPackage`: a path dependency such as Noperthedron's `Noperthedron/`, or a package under
+its `.lake`). This is the workspace `lake env` / the Lean server use from the root, so the
+nested package's own manifest is never resolved (no second `.lake/packages`). A nested project
+the enclosing one does not include keeps its own workspace. -/
+partial def engineWorkspace? (file : System.FilePath) : IO (Option Workspace) := do
+  let some ws ← (try find? file catch _ => pure none) | return none
+  let rec up (ws : Workspace) (fuel : Nat) : IO Workspace := do
+    if fuel == 0 then return ws
+    let some parent := ws.root.parent | return ws
+    if parent == ws.root then return ws
+    let some outer ← (try find? parent catch _ => pure none) | return ws
+    if ← includesPackage outer ws.root then up outer (fuel - 1) else return ws
+  return some (← up ws 16)
+
+/-- The dependencies Lake would have to download before it can answer for `ws`: the manifest's
+packages whose directory is missing, or `lake-manifest.json` itself when the lakefile has a
+`require` but no manifest was written yet. Empty: Lake can run offline (`setup-file`, `env`). -/
+def missingDeps (ws : Workspace) : IO (Array String) := do
+  let manifest? ← try some <$> Ideil.Rt.IO.readFile ws.manifest catch _ => pure none
+  match manifest? with
+  | none =>
+    let lakefile ← try Ideil.Rt.IO.readFile ws.lakefile catch _ => pure ""
+    let reqs := (lakefile.splitOn "\n").any fun l =>
+      let l := l.trimAscii.toString
+      l.startsWith "require " || l.startsWith "[[require]]"
+    return if reqs then #["lake-manifest.json"] else #[]
+  | some m =>
+    let dirs := manifestPackageDirs ws.root m
+    dirs.filterMapM fun d => do
+      if ← Ideil.Rt.IO.isDir d then return none
+      return some ((d.fileName.getD d.toString))
+
+/-- The message for `missingDeps` (the "not built" message path): nothing is fetched implicitly. -/
+def missingDepsMessage (ws : Workspace) (miss : Array String) : String :=
+  let shown := ", ".intercalate (miss.toList.take 3) ++ (if miss.size > 3 then s!", +{miss.size - 3}" else "")
+  s!"dependencies not downloaded in {ws.root.fileName.getD ws.root.toString} ({shown}): Build (F7) fetches them"
+
 /-- F-3 (QA6-302): `<root>/.lake/build/lib/lean` and every manifest package's
 `.lake/build/lib/lean`, those that exist. -/
 def projectLibDirs (ws : Workspace) : IO (Array System.FilePath) := do
@@ -170,6 +258,9 @@ def computeOleanPath (ws : Workspace) (lake file : System.FilePath) (timeoutMs :
 /-- Uncached lookup: the `.olean` roots plus Lake's `LEAN_SRC_PATH`. -/
 def computeSearchPath (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
     IO SetupResult := do
+  -- F-12 (QA8-112): `setup-file` and `lake env` would clone missing packages: never implicitly
+  let miss ← missingDeps ws
+  if !miss.isEmpty then return { warning? := some (missingDepsMessage ws miss) }
   let lake := (← binDir (some ws)) / "lake"
   let r ← computeOleanPath ws lake file timeoutMs
   -- F-3 (QA6-302): the whole project's libraries, not only this file's imports

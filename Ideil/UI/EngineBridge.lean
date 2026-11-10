@@ -125,7 +125,7 @@ def guardEngine (name : String) (path : System.FilePath) : IO (String × String)
   if name != "embedded" && name != "supervised" then return (name, "")
   -- F-A (QA6-A11): a project on another toolchain has oleans this process (and the supervised
   -- worker, built with the same toolchain) cannot import: only the external engine works there
-  if let some ws ← Project.find? path then
+  if let some ws ← Project.engineWorkspace? path then  -- F-12 (QA8-112)
     if let some msg := foreignToolchainMessage? ws then return ("external", msg)
   -- E4b: the supervised engine imports in its worker and frees that memory on every respawn,
   -- so the import cap is the embedded engine's only
@@ -486,7 +486,7 @@ def openOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : St
           pure (EngineKind.embedded, e, info)
       br.sh.project.set (some info)
       br.sh.engine.set (some e)
-      br.sh.engineTag.set (some (kind, (← Project.find? path).map (·.root)))
+      br.sh.engineTag.set (some (kind, (← Project.engineWorkspace? path).map (·.root)))  -- F-12 (QA8-112)
       pure e
   let abs ← absolutize path
   eng.openDoc abs text
@@ -506,7 +506,7 @@ at `path` (`openDoc`, a fresh elaboration); otherwise the old engine is shut dow
 one created (`Lean.initSearchPath` is process-global, so one engine follows the tab). -/
 def switchOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : String) :
     Option Engine.Engine → IO Unit := fun eng? => do
-  let root := (← Project.find? path).map (·.root)
+  let root := (← Project.engineWorkspace? path).map (·.root)  -- F-12 (QA8-112)
   let abs ← absolutize path
   match eng?, ← br.sh.engineTag.get with
   | some e, some (k, r) =>
@@ -759,7 +759,7 @@ def onBuild (br : Bridge) (s : State) : IO Unit := do
   if let some r ← br.sh.build.get then
     if ← r.running then return
   let path := s.doc.path
-  match ← Project.find? path with
+  match ← Project.engineWorkspace? path with  -- F-12 (QA8-112): the package's workspace
   | none =>
     br.sh.build.set none
     br.loc.modify fun l => { l with buildSent := none }
