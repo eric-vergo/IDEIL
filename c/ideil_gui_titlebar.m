@@ -29,8 +29,10 @@ static void place(void) {  /* the traffic lights centred in the 32 point row */
     [b[i] setFrameOrigin:NSMakePoint(17 + 23 * i - f.size.width / 2, y)];  /* centres 17, 40, 63 (VS Code) */
   }
 }
-static int nodrag(NSPoint p) {  /* p: top-left origin points */
+static int nodrag(NSPoint p, NSEvent *ev) {  /* p: top-left origin points; F-3 QA8-309: the lights are AppKit's */
   for (int i = 0; i < g_n; i++) if (NSPointInRect(p, g_nodrag[i])) return 1;
+  for (NSUInteger k = NSWindowCloseButton; k <= NSWindowZoomButton; k++) { NSButton *b = [g_win standardWindowButton:k];
+    if (b && !b.hidden && NSPointInRect([b convertPoint:ev.locationInWindow fromView:nil], b.bounds)) return 1; }
   return 0;
 }
 /* After InitWindow (main thread): 1 when the title bar was unified. */
@@ -51,7 +53,7 @@ int ideil_gui_title_unify(void) {
     if (ev.window != g_win || (g_win.styleMask & NSWindowStyleMaskFullScreen)) return ev;
     NSView *v = g_win.contentView; NSPoint p = [v convertPoint:ev.locationInWindow fromView:nil];
     if (!v.isFlipped) p.y = v.bounds.size.height - p.y;
-    if (p.y >= ROW || p.y < 0 || nodrag(p)) return ev;
+    if (p.y >= ROW || p.y < 0 || nodrag(p, ev)) return ev;
     if (ev.clickCount == 2) {
       NSString *a = [NSUserDefaults.standardUserDefaults stringForKey:@"AppleActionOnDoubleClick"];
       if ([a isEqualToString:@"Minimize"]) [g_win performMiniaturize:nil];
