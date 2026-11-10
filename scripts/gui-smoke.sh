@@ -166,6 +166,23 @@ grep -q '^check fresh' "$wB9/trace.txt" || { cat "$wB9/trace.txt"; echo "gui-smo
 res="$res"$'\n'"blueprint freshness: 1 vbp build, banner + keep-reload + restore-scroll in the trace"
 rm -rf "$wB9"
 rm -rf "$wB8"
+# round 5 V5: the pixel popups (hover, suggest), the tab strip by points, the zoom keeping the panes,
+# the key reference and theme editor pages; probes: the hover / suggest boxes are drawn (their
+# background #202122 over the editor), the side bar's right edge is the same at three zooms
+rV5="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/v5_popups.txt tests/fixtures/nav.lean)" && ! echo "$rV5" | grep -q "^shot missing" && res="$res"$'\n'"$rV5" || { echo "$rV5"; echo "gui-smoke: FAIL (tests/gui/v5_popups.txt)"; exit 1; }
+for f in v5_hover v5_completion; do
+  n="$(python3 tests/gui/png_probe.py nearpt "$out/$f.png" 1440 300 100 1200 700 32 33 34 2)"
+  [ "${n:-0}" -ge 5 ] || { echo "gui-smoke: FAIL ($f: no popup box drawn, $n per mille near #202122)"; exit 1; }
+done
+for t in v5_tabs_mouse v5_zoom_mouse v5_pages_mouse; do
+  # the reference state's folder and file (scripts/v3-shots.sh: a fresh copy of tests/fixtures/v3review)
+  rT="$(V3_SHOTS_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" bash scripts/v3-shots.sh "tests/gui/$t.txt" "$out")" && ! echo "$rT" | grep -q "^shot missing\|no target\|timeout" && res="$res"$'\n'"$rT" || { echo "$rT"; echo "gui-smoke: FAIL (tests/gui/$t.txt)"; exit 1; }
+done
+z0="$(python3 tests/gui/png_probe.py nearpt "$out/v5_zoom_0.png" 1440 240 600 246 840 42 43 44 3)"
+for z in v5_zoom_p3 v5_zoom_m2; do
+  zn="$(python3 tests/gui/png_probe.py nearpt "$out/$z.png" 1440 240 600 246 840 42 43 44 3)"
+  [ "$zn" = "$z0" ] || { echo "gui-smoke: FAIL ($z: the side bar's edge moved with the zoom: $zn vs $z0)"; exit 1; }
+done
 # WP5-T1b: the behaviour-asserting flows (tests/gui/t1b.sh: the viewer on the fixture site and, when built, on
 # /tmp/noper5; freshness; the infoview checklist; every chrome target; search): each check is an `expect` step
 rT1b="$(bash tests/gui/t1b.sh "$out")" && res="$res"$'\n'"$(echo "$rT1b" | tail -1)" || { echo "$rT1b" | tail -20; echo "gui-smoke: FAIL (tests/gui/t1b.sh)"; exit 1; }

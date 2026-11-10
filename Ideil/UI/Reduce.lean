@@ -535,14 +535,30 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
   | .drag =>
     match s.drag with
     | some .sidebarBorder =>
-      let w := max Layout.minSidebarWidth
-        (min (m.col + 1) (s.cols - l.infoview.w - Layout.gutterCols - 20))
+      let hi := s.cols - l.infoview.w - Layout.gutterCols - 20
+      let w := max Layout.minSidebarWidth (min (m.col + 1) hi)
+      -- round 5 V5 (VIS-046): with pixel chrome the card follows the pointer by points
+      match s.pxGeom, m.pt with
+      | some g, some (x, _) =>
+        let cw := max g.cellW 1
+        let pt := max (Layout.minSidebarWidth * cw / 100) (min (x - min x (VsM.actX + VsM.actW)) (hi * cw / 100))
+        ({ s with prefs := { s.prefs with sidebarPt := pt, sidebarWidth := max Layout.minSidebarWidth ((pt * 100 + cw / 2) / cw) } }.ensureVisible, #[])
+      | _, _ =>
       ({ s with prefs := { s.prefs with sidebarWidth := w } }.ensureVisible, #[])
     | some .infoBorder =>
       -- F-4 (QA6-404): stops where the shown sidebar still fits
       let w := max Layout.minInfoWidth (min (s.cols - m.col) (Layout.maxInfoWidth s.cols l.sidebar.w))
       ({ s with prefs := { s.prefs with infoWidth := w } }.ensureVisible, #[])
     | some .panelHeader =>
+      -- round 5 V5 (VIS-046): with pixel chrome the card follows the pointer by points
+      match s.pxGeom, m.pt with
+      | some g, some (_, y) =>
+        let bottom := g.winH - min g.winH (VsM.statusAreaH + VsM.gap)
+        let head := 2 + VsM.paneTitleH
+        let pt := max (head + 2 * g.cellH / 100) (bottom - min bottom y)
+        let rows := 1 + (pt - min pt head) * 100 / max g.cellH 1
+        ({ s with prefs := { s.prefs with panelPt := pt, panelRows := some (max 2 rows) } }.ensureVisible, #[])
+      | _, _ =>
       ({ s with prefs := { s.prefs with panelRows := some (s.rows - 2 - m.row) } }.ensureVisible, #[])
     | some .select =>
       let a := s.anchor.getD s.buf.cur

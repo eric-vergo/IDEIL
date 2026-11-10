@@ -386,7 +386,7 @@ private def lineOf (b : LB) (indent : Nat := 0) (toggle : Option Infoview.Toggle
 private def blank : Infoview.Line := { segs := #[("", {})], indent := 0 }
 
 /-- A code line through the Lean lexer: (segments, next state). -/
-private def leanSegs (th : Theme) (st : Lex.State) (line : String) : Array (String × Style) × Lex.State :=
+def leanSegs (th : Theme) (st : Lex.State) (line : String) : Array (String × Style) × Lex.State :=
   let (sp, st') := Lex.scanLine st line
   let cs := line.toList.toArray
   let segs := Id.run do

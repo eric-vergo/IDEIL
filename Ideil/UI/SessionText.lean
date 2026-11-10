@@ -1,3 +1,5 @@
+import Ideil.UI.Config
+
 /-!
 # Session file text (round 4 W2)
 
@@ -48,6 +50,8 @@ structure Session where
   panelTab : String := ""
   /-- Reserved for the split editor (round 4); kept as read. -/
   splitWidth : Nat := 0
+  /-- Round 5 V5: the pane sizes in points (`UIConfig.panePts`' keys). -/
+  panePts : PanePts := {}
 deriving Repr, BEq, Inhabited
 
 namespace Session
@@ -70,6 +74,7 @@ def toLines (s : Session) : Array String :=
   #[s!"panelRows = {(s.panelRows.map toString).getD "auto"}", s!"panelVisible = {boolStr s.panelVisible}"] ++
   (if s.panelTab.isEmpty then #[] else #[s!"panelTab = {s.panelTab}"]) ++
   (if s.splitWidth == 0 then #[] else #[s!"splitWidth = {s.splitWidth}"]) ++
+  s.panePts.toLines ++  -- round 5 V5
   s.tabs.map tabLine
 
 def toText (s : Session) : String := "\n".intercalate s.toLines.toList ++ "\n"
@@ -113,6 +118,8 @@ def ofLines (ls : Array String) : Option Session :=
       | "panelVisible" => { s with panelVisible := (parseBool? v).getD s.panelVisible }
       | "panelTab" => { s with panelTab := v }
       | "splitWidth" => (v.toNat?.map fun n => { s with splitWidth := n }).getD s
+      | "sidebarWidthPt" | "infoWidthPt" | "panelHeightPt" | "splitWidthPt" =>  -- round 5 V5
+        match s.panePts.read? k v with | some pp => { s with panePts := pp } | none => s
       | "tab" =>
         match parseTab? v with
         | some t => { s with tabs := s.tabs.push t }

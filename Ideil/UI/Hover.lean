@@ -51,6 +51,8 @@ structure HoverState where
   defOf? : Option UILocation := none
   gotoAnchor : Bool := false
   -- M1 end
+  /-- Round 5 V5: the signature as answered (unwrapped): the pixel hover lays it out itself. -/
+  sig : String := ""
 deriving Repr, BEq, Inhabited
 
 namespace HoverState
@@ -131,7 +133,7 @@ wrap so the box fits in it instead of being cut at its edge. -/
 def ofAnswer (h : UIHover) (anchor : Pos) (byMouse : Bool := false) (paneW : Nat := maxCols) : HoverState :=
   let (lines, sigRows) := layoutLines h (min maxCols paneW - 2)
   let (all, _) := layoutAll h (min maxCols paneW - 2)  -- M1: the wheel scrolls through them
-  { lines, sigRows, anchor, byMouse, doc := h.doc.trimAscii.toString, all }
+  { lines, sigRows, anchor, byMouse, doc := h.doc.trimAscii.toString, all, sig := h.signature.trimAscii.toString }
 
 /-- Where a `w × h` box anchored at screen cell (`ax`, `ay`) goes inside the text area `t`:
 below the anchor's row when it fits there, else above it when that has more room, else below

@@ -18,6 +18,38 @@ infoview = off
 
 namespace Ideil.UI
 
+/-- Round 5 V5: pane sizes in points (`none`: not known). -/
+structure PanePts where
+  sidebar : Option Nat := none
+  info : Option Nat := none
+  panel : Option Nat := none
+  split : Option Nat := none
+deriving Repr, BEq, Inhabited
+
+namespace PanePts
+
+def keys : Array String := #["sidebarWidthPt", "infoWidthPt", "panelHeightPt", "splitWidthPt"]
+
+def toLines (p : PanePts) : Array String :=
+  (#[p.sidebar, p.info, p.panel, p.split].zip keys).filterMap fun (v, k) => v.map fun n => s!"{k} = {n}"
+
+/-- `k = v` read into `p` (`none`: not one of its keys). -/
+def read? (p : PanePts) (k v : String) : Option PanePts :=
+  let n := v.toNat?.filter (· > 0)
+  match k with
+  | "sidebarWidthPt" => some { p with sidebar := n.orElse fun _ => p.sidebar }
+  | "infoWidthPt" => some { p with info := n.orElse fun _ => p.info }
+  | "panelHeightPt" => some { p with panel := n.orElse fun _ => p.panel }
+  | "splitWidthPt" => some { p with split := n.orElse fun _ => p.split }
+  | _ => none
+
+/-- Every size clamped to `[20, 4000]` points. -/
+def clamp (p : PanePts) : PanePts :=
+  let c (v : Option Nat) := v.map fun n => max 20 (min 4000 n)
+  { sidebar := c p.sidebar, info := c p.info, panel := c p.panel, split := c p.split }
+
+end PanePts
+
 structure UIConfig where
   sidebarWidth : Nat := 28
   infoWidth : Nat := 40
@@ -35,6 +67,11 @@ structure UIConfig where
   webFrame : Option (Nat × Nat × Nat × Nat) := none
   /-- Round 5 B9: rebuild the blueprint on save (`none`: on; written only when set). -/
   blueprintAutoRebuild : Option Bool := none
+  /-- Round 5 V5 (VIS-046): the GUI's pane sizes in points (`sidebarWidthPt`, `infoWidthPt`,
+  `panelHeightPt`, `splitWidthPt`; written when known). The cell keys above stay (the terminal, older
+  builds): the GUI writes them as the cells at the default editor font (Menlo 12). A file without
+  the point keys (before V5) is read as before: the GUI takes the points from its cells. -/
+  panePts : PanePts := {}
 deriving Repr, BEq, Inhabited
 
 namespace UIConfig
@@ -54,7 +91,8 @@ def toLines (c : UIConfig) : Array String :=
   (c.chrome.map fun b => #[s!"chrome = {boolStr b}"]).getD #[] ++
   (if c.splitWidth == 0 then #[] else #[s!"splitWidth = {c.splitWidth}"]) ++  -- round 4 C4
   (c.webFrame.map fun (x, y, w, h) => #[s!"webFrame = {x} {y} {w} {h}"]).getD #[] ++  -- round 4 B3
-  (c.blueprintAutoRebuild.map fun b => #[s!"blueprintAutoRebuild = {boolStr b}"]).getD #[]  -- round 5 B9
+  (c.blueprintAutoRebuild.map fun b => #[s!"blueprintAutoRebuild = {boolStr b}"]).getD #[] ++  -- round 5 B9
+  c.panePts.toLines  -- round 5 V5
 
 def toText (c : UIConfig) : String := "\n".intercalate c.toLines.toList ++ "\n"
 
@@ -81,6 +119,8 @@ def ofLines (ls : Array String) (base : UIConfig := {}) : UIConfig :=
       | "chrome" => { c with chrome := (parseBool? v).orElse fun _ => c.chrome }
       | "splitWidth" => (v.toNat?.map fun n => { c with splitWidth := n }).getD c  -- round 4 C4
       | "blueprintAutoRebuild" => { c with blueprintAutoRebuild := (parseBool? v).orElse fun _ => c.blueprintAutoRebuild }  -- round 5 B9
+      | "sidebarWidthPt" | "infoWidthPt" | "panelHeightPt" | "splitWidthPt" =>  -- round 5 V5
+        match c.panePts.read? k v with | some pp => { c with panePts := pp } | none => c
       | "webFrame" =>  -- round 4 B3: four numbers, a positive size
         match (v.splitOn " ").filter (!·.isEmpty) |>.map String.toNat? with
         | [some x, some y, some w, some h] => if w > 0 && h > 0 then { c with webFrame := some (x, y, w, h) } else c
@@ -101,7 +141,7 @@ private def clampTo (r : Nat × Nat) (v : Nat) : Nat := max r.1 (min r.2 v)
 infoview in every window and make F9 ask for a 100 016-column window). -/
 def clamp (c : UIConfig) : UIConfig :=
   { c with sidebarWidth := clampTo sidebarRange c.sidebarWidth, infoWidth := clampTo infoRange c.infoWidth,
-           panelRows := c.panelRows.map (clampTo panelRange) }
+           panelRows := c.panelRows.map (clampTo panelRange), panePts := c.panePts.clamp }
 
 end UIConfig
 

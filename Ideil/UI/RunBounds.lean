@@ -28,12 +28,14 @@ def defaultInfoWidth : Nat := 40
 
 /-- The config the state would save. -/
 def uiConfig (s : State) : UIConfig :=
+  let (sp, pts) := s.savedPanes  -- round 5 V5
   { s.configSaved with
-    sidebarWidth := s.prefs.sidebarWidth, infoWidth := s.prefs.infoWidth,
-    panelRows := s.prefs.panelRows, sidebar := some s.prefs.sidebar,
+    sidebarWidth := sp.sidebarWidth, infoWidth := sp.infoWidth,
+    panelRows := sp.panelRows, sidebar := some s.prefs.sidebar,
+    panePts := pts,
     -- F-4 (QA6-408): an infoview that opened by itself keeps the saved choice
     infoview := if s.infoAuto && s.prefs.infoview then s.configSaved.infoview else some s.prefs.infoview,
-    splitWidth := s.prefs.splitWidth,  -- round 4 C4
+    splitWidth := sp.splitWidth,  -- round 4 C4
     webFrame := s.web.frame?,  -- round 4 B3 (kept as read; round 5 B8 has no web window)
     -- round 5 B9: written once toggled away from what the file said (default on)
     blueprintAutoRebuild := if s.bpAuto.enabled == s.configSaved.blueprintAutoRebuild.getD true
@@ -53,7 +55,10 @@ def withConfig (s : State) (cfg? : Option (Option UIConfig)) : State :=
       sidebarWidth := max Layout.minSidebarWidth c.sidebarWidth,
       infoWidth := max Layout.minInfoWidth c.infoWidth, panelRows := c.panelRows,
       sidebar := c.sidebar.getD s.prefs.sidebar, infoview := c.infoview.getD s.prefs.infoview,
-      splitWidth := c.splitWidth } }  -- round 4 C4
+      splitWidth := c.splitWidth,  -- round 4 C4
+      -- round 5 V5: the points when the file has them (`syncPanePts` checks them against the cells)
+      sidebarPt := c.panePts.sidebar.getD 0, infoPt := c.panePts.info.getD 0,
+      panelPt := c.panePts.panel.getD 0, splitPt := c.panePts.split.getD 0 } }
     { s with configOn := true, configSaved := raw, web := { s.web with frame? := raw.webFrame },  -- B3
              bpAuto := { s.bpAuto with enabled := raw.blueprintAutoRebuild.getD true } }  -- round 5 B9
 

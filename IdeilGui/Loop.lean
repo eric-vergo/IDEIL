@@ -143,7 +143,7 @@ def pxSync (b : Backend) (sh : Shell) : IO Shell := do
   let (cw, ch) := cellOf (← b.fontMetrics)
   let dpi := max 1 (← b.dpiScale)
   let g : PxGeom := { winW := w, winH := h, cellW := cw * 10000 / dpi, cellH := ch * 10000 / dpi, dpi, statusH := statusBarPt,
-                      titleInset := ← b.titleInset, focused := ← b.windowFocused }
+                      titleInset := ← b.titleInset, focused := ← b.windowFocused, fontPt := sh.fontPx }
   if sh.st.pxGeom == some g then return sh
   let um ← if sh.st.pxGeom.map (·.dpi) == some dpi && !sh.st.uiMetrics.faces.isEmpty then pure sh.st.uiMetrics else uiMetricsOf b
   return { sh with st := { sh.st with pxGeom := some g, uiMetrics := um }, needFrame := true }
@@ -268,6 +268,10 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   -- opened a menu keeps shifting the menu's cells while it is open
   if sh.st.overlay.isNone then legacyAnchor.set false
   let anch ← legacyAnchor.get
+  -- round 5 V5: a scripted `@tab:<name>` off the scrolled strip is scrolled into view first
+  let sh := { sh with st := keys.foldl (init := sh.st) fun st (e : Ideil.Term.Event) => match e with
+    | .mouse m => if m.target.startsWith "tab" then st.revealTabTarget m.target else st
+    | _ => st }
   let keys ← textTargets sh.st keys  -- WP5-T1b: `@text:` / `@chrome:`
   let (keys, named) := resolveTargets sh.st keys anch
   if sh.st.overlay.isNone && keys.any (fun e => match e with
@@ -285,6 +289,11 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
     let pt := (movedTo.orElse fun _ => none) <|> (← b.pointerPt) <|> sh.st.hoverPt
     if pt == sh.st.hoverPt then pure sh else
     let st' := { sh.st with hoverPt := pt }
+    -- round 5 V5 (VIS-025): a slider no longer shown starts fading out
+    let now := sh.st.nowMs
+    let shownNow := PxScroll.shownPanes st'
+    let gone := (PxScroll.shownPanes sh.st).filter (!shownNow.contains ·)
+    let st' := { st' with sliderFades := (st'.sliderFades.filter fun (q, _) => !shownNow.contains q && !gone.contains q) ++ gone.map (·, now) }
     pure { sh with st := st', needFrame := sh.needFrame || PxChrome.ops st' != PxChrome.ops sh.st }
   evs := evs ++ keys ++ ms.map Event.mouse ++ actEvs
   -- WP3-U3: menu-bar choices, as `AppMsg.command` (the reducer closes modes first)
@@ -319,6 +328,8 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     let woke ← b.idle (if now < sh.activeUntil || !sh.st.webTabs.isEmpty then 16 else 100)  -- B8: WebKit's run loop
     return if woke then { sh with needFrame := true } else sh
   let mut sh := { sh with activeUntil := now + 500 }
+  -- round 5 V5: the pixel tab strips' scroll as shown (the active tab revealed from there)
+  if sh.st.pxGeom.isSome then sh := { sh with st := sh.st.syncTabScroll.syncPanePts }  -- V5: VIS-046
   let t := guiTitle sh.st
   if t != sh.shownTitle then
     b.setTitle t
@@ -354,7 +365,11 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   Probe.record sh.st scr  -- WP5-T1b: what a script's `expect` / `probe` steps read
   let webSync ← webSync b sh.st scr sh.webSync (if sh.st.pxGeom.isSome then PxFrame.webRect sh.st else fun _ => none)
     ((PxChrome.overlayRects sh.st).flatMap fun r => #[r.x, r.y, r.w, r.h]) sh.st.overlay.isSome  -- round 5 V4: holes for the overlays  -- round 5 B8: the native web views follow
-  return { sh with prev := some scr, needFrame := false, webSync }
+  -- round 5 V5 (VIS-025): frames while a slider fades out; none once every fade has ended
+  let now := sh.st.nowMs
+  let fading := sh.st.sliderFades.any fun (_, t0) => now < t0 + PxScroll.fadeMs
+  let st := if fading || sh.st.sliderFades.isEmpty then sh.st else { sh.st with sliderFades := #[] }
+  return { sh with st, prev := some scr, needFrame := fading, webSync }
 
 /-- Take the zoom keys out of `evs` (the GUI owns its font): each one reloads the font
 (`Platform.setFontSize`) and becomes `.app (.fontChanged cols rows)` plus the resize. -/
@@ -369,7 +384,8 @@ def zoomEvents (pf : Platform) (sh : Shell) (evs : Array Event) : IO (Shell × A
     | some px =>
       if px == sh.fontPx then continue
       if let some (c, r) ← pf.setFontSize px then
-        sh := { zoomPanes sh px with fontPx := px, prev := none }
+        -- round 5 V5 (VIS-046): with pixel chrome the panes keep their points (`syncPanePts`)
+        sh := { (if sh.st.pxGeom.isSome then sh else zoomPanes sh px) with fontPx := px, prev := none }
         out := out ++ #[.app (.fontChanged c r), .resize c r]
   return (sh, out)
 

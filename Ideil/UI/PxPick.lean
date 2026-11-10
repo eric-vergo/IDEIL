@@ -108,6 +108,33 @@ def macKeys (keys : String) : String :=
   let mods := ["⌃", "⌥", "⇧", "⌘"].filter cs.contains
   String.join mods ++ String.join (cs.toList.filter (!mods.contains ·))
 
+/-- Round 5 V5: the key caps of `keys` (VS Code's `.monaco-keybinding-key`) right-aligned at `right`
+in a 22 point row at `y`: the ops and the caps' left edge. -/
+def keyCapOps (s : State) (keys : String) (right y : Nat) (sel : Bool) : Array ChromeOp × Nat := Id.run do
+  let m := s.uiMetrics
+  let mut rx := right
+  let mut out : Array ChromeOp := #[]
+  if keys.isEmpty then return (out, rx)
+  let rfg := (s.theme.get .popup).fg
+  let light : Bool := match s.theme.tabActiveBg with | .rgb r g b => decide (r.toNat * 299 + g.toNat * 587 + b.toNat * 114 > 128000) | _ => false
+  -- a chord (`Cmd-K Cmd-P`): each part's caps, 8 apart
+  let first := ((keys.splitOn ", ").head?.getD keys).trimAscii.toString
+  let parts := (first.splitOn " ").filter (!·.isEmpty) |>.toArray
+  let cs : Array String := parts.reverse.foldl (init := #[]) fun acc part =>
+    (if acc.isEmpty then acc else acc.push "") ++ (caps part).reverse
+  for c in cs do
+    if c.isEmpty then rx := rx - min rx 4; continue
+    let cw := max 12 (m.widthPt 11 400 c) + 10
+    rx := rx - min rx cw
+    let (kb, kbA, kl, kbot, klA) := if light then (Color.rgb 221 221 221, 102, Color.rgb 204 204 204, Color.rgb 187 187 187, 102)
+      else (Color.rgb 128 128 128, 43, Color.rgb 51 51 51, Color.rgb 68 68 68, 153)
+    out := out.push (.rect rx (y + 2) cw 18 kb 3 kbA)
+    out := out.push (.stroke rx (y + 2) cw 18 kl 1 3 klA)
+    if !sel then out := out.push (.rect (rx + 3) (y + 19) (cw - 6) 1 kbot 0 klA)
+    out := out.push (.text (rx + 5) (y + 2 + (18 - min 18 (m.lineBox 11)) / 2) c 11 rfg)
+    rx := rx - min rx 4
+  return (out, rx)
+
 /-- Text runs: the label split into (text, highlighted) pieces at the matched indices. -/
 def runs (label : String) (hl : Array Nat) : Array (String × Bool) := Id.run do
   let mut out : Array (String × Bool) := #[]

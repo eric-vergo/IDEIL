@@ -133,9 +133,11 @@ def tabs (check : Check) : IO Unit := do
   let names := (List.range 12).toArray.map fun i => s!"/w/a_rather_long_file_name_{i}.lean"
   let so := { (guiDocs 1000 700 names) with active := 11 }
   let sto := (PxTabs.strips so)[0]!
+  -- round 5 V5: the strip scrolls by points (no `‹ ›`): the active tab whole inside the room, the
+  -- group actions free (the tabs are clipped under them)
   check "V3 tabs: overflow keeps the active tab in view, the tabs inside the strip, the actions free"
-    (sto.left && sto.tabs.any (·.active) &&
-     sto.tabs.all (fun t => t.x + t.w ≤ sto.rect.x + sto.rect.w - State.pxGroupActionsW + 7)) s!"{repr sto.tabs}"
+    (!sto.left && !sto.more && sto.tabs.any (·.active) &&
+     sto.tabs.all (fun t => !t.active || t.x + t.w ≤ sto.rect.x + PxTabs.roomOf sto)) s!"{sto.left} {sto.more} {sto.rect.x} {PxTabs.roomOf sto} {repr (sto.tabs.map fun t => (t.i, t.x, t.w, t.active))}"
   -- the shell: a scripted press on @tab.close:a.lean closes it
   let (r, b) ← pxShell 1440 900
   let st0 := { (guiDocs 1440 900 #["/w/a.lean", "/w/b.lean"]) with pxGeom := none }
@@ -307,7 +309,8 @@ def pick (check : Check) : IO Unit := do
     let c := PxFrame.toCell s1 (G.rows[2]!.x + 30) (G.rows[2]!.y + 5) true
     check "V3 pick: a point on row 2 → the cell of item row 2 (`rowAt`)"
       ((c.bind fun (col, row) => G.q.rowAt G.g col row) == some (G.q.scroll + 2, false)) s!"{c}"
-    check "V3 pick: the cursor in the input" ((PxFrame.screen s1 (render s1 s1.cols s1.rows)).cursorPt == PxPick.cursor? s1 && (PxPick.cursor? s1).isSome) ""
+    check "V3 pick: the cursor in the input (V5: a 1 point caret op)" (let sc := PxFrame.screen s1 (render s1 s1.cols s1.rows)
+      sc.cursorPt == none && (PxPick.cursor? s1).any fun (cx, _) => sc.chrome.any fun | .rect x _ 1 _ _ _ _ => x == cx | _ => false) ""
     let (s2, _) := update s1 (.key (.char 's') {})
     let (s2, _) := update s2 (.key (.char 'a') {})
     let ops2 := PxPick.ops s2
@@ -369,7 +372,8 @@ def find (check : Check) : IO Unit := do
       ((PxFrame.toCell s1 (r.x + 5) (r.y + 5) true).bind fun (c, rw) => G.f.buttonAt l.find c rw) == some b
     check "V3 find: every button's point → its cell (`FindState.buttonAt`)" ok ""
     check "V3 find: the cursor in the focused input, the chevron is Replace"
-      ((PxFrame.screen s1 (render s1 s1.cols s1.rows)).cursorPt == PxFind.cursor? s1 && (PxFind.cursor? s1).isSome &&
+      ((let sc := PxFrame.screen s1 (render s1 s1.cols s1.rows)
+        sc.cursorPt == none && (PxFind.cursor? s1).any fun (cx, _) => sc.chrome.any fun | .rect x _ 1 _ _ _ _ => x == cx | _ => false) &&
        PxFrame.actionAt? s1 (G.toggle.x + 3) (G.toggle.y + 3) none == some (.cmd .findReplace)) ""
     check "V4 find: the widget's ops (radius 8, a soft shadow, the focused input's border)"
       ((PxFind.ops s1).any (· == .rect G.box.x G.box.y 419 34 (s.theme.get .widget).bg 8) &&

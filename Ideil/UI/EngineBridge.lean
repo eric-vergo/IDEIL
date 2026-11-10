@@ -1071,6 +1071,7 @@ def uiRange (r : Engine.Range) : Pos × Pos := (uiPos r.start, uiPos r.stop)
 def completionKindName : Engine.CompletionKind → String
   | .keyword => "keyword" | .function => "function" | .variable => "variable" | .field => "field"
   | .namespace => "namespace" | .type => "type" | .tactic => "tactic" | .other => "other"
+  | .theorem => "theorem" | .constant => "constant"  -- round 5 V5
 
 def symbolKindName : Engine.SymbolKind → String
   | .namespace => "namespace" | .section => "section" | .declaration => "declaration"

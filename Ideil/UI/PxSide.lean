@@ -1,4 +1,5 @@
 import Ideil.UI.View
+import Ideil.UI.IconGap  -- round 5 V5
 import Ideil.UI.PxIcons
 
 /-!
@@ -232,18 +233,21 @@ def sidebarOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
     else if r.active && !focused && !r.header then out := out.push (.rect rr.x rr.y rr.w rr.h (bgOf s .listInactiveSel th.tabActiveBg))
     else if rowHov && r.header then out := out.push (.rect (rr.x + 4) (rr.y + 2) (rr.w - min rr.w 8) (rr.h - 4) (bgOf s .listHover th.tabActiveBg) VsM.radiusSmall)
     else if rowHov then out := out.push (.rect rr.x rr.y rr.w rr.h (bgOf s .listHover th.tabActiveBg))
-    let x0 := rr.x + (if r.header then 2 else 8) + r.depth * 8
+    -- round 5 V5 (VIS-023, item 5): VS Code's tree row (`IconGap`): the twistie padded 8 + 8 × depth,
+    -- its chevron 3 into the 16 box, the contents after the 22 point twistie; a pane header's
+    -- chevron 2 in with 2 after it
+    let x0 := rr.x + (if r.header then IconGap.before .paneHeader else IconGap.treeIndent r.depth)
     -- indent guides (VS Code's `onHover`)
     if overSide && !r.header && r.depth > 0 then
       for d in [0:r.depth] do
-        out := out.push (.rect (rr.x + 8 + d * 8 + 7) rr.y 1 rr.h (fgOf s .indentGuide th.borderLine) 0 160)
+        out := out.push (.rect (rr.x + IconGap.guideX d) rr.y 1 rr.h (fgOf s .indentGuide th.borderLine) 0 160)
     let cy := rr.y + (rr.h - 16) / 2
     if let some o := r.twistie then
-      if m.icons then out := out.push (.icon (if o then cpChevD else cpChevR) x0 cy 16 (fgOf s .iconFg fg))
-    let x1 := x0 + 16 + (if r.header then 2 else 4)
+      if m.icons then out := out.push (.icon (if o then cpChevD else cpChevR) (x0 + (if r.header then 0 else IconGap.twistieGlyph)) cy 16 (fgOf s .iconFg fg))
+    let x1 := if r.header then x0 + IconGap.icon + IconGap.after m .paneHeader else x0 + IconGap.twistieBox
     if let some (cp, c) := r.icon then
       if m.icons then out := out.push (.icon cp x1 cy 16 c)
-    let x2 := if r.icon.isSome then x1 + 22 else if r.twistie.isNone && !r.header then rr.x + 20 else x1
+    let x2 := if r.icon.isSome then IconGap.labelX m .label x1 else if r.twistie.isNone && !r.header then rr.x + 20 else x1
     let rightW := if r.right.isEmpty then 0 else m.widthPt 12 400 r.right + 12
     let room := rr.x + rr.w - min (rr.x + rr.w) (x2 + rightW + 8)
     let ty := rr.y + (rr.h - min rr.h (m.lineBox r.size)) / 2

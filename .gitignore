@@ -19,6 +19,8 @@ docs/qa/**/*.png
 !docs/qa/round6/v3/*.png
 # V4 side-by-side comparisons, IDEIL left / VS Code right (WP5-V4)
 !docs/qa/round6/v4/*.png
+# V5 comparisons, before / after / VS Code (WP5-V5)
+!docs/qa/round6/v5/*.png
 *.ndjson
 __pycache__/
 .claude/

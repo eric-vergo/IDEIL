@@ -64,3 +64,12 @@ not start. Forks: `/Users/eric/Github/{verso,subverso,verso-blueprint}` (`docs/d
 - 2026-11-10 05:40  QA-1+QA-2 done, merged `4d85c02` (103 items: 88 pass, 12 fail, 2 partial; 13 findings: 0 P1,
   2 P2, 6 P3, 5 P4; 4 fork defects).
 - 2026-11-10 05:42  F-12 (Opus) dispatched.
+- 2026-11-10 07:15  V3 done and merged `ac60c74` (all GUI chrome in pixels after VS Code 1.145.2's Dark 2026
+  floating-panel look; named targets; stub 2035, pty 216, FEATURES 606 rows).
+- 2026-11-10 07:18  V4 (Opus) dispatched.
+- 2026-11-10 08:36  F-12 done and merged `c366083` (QA8 findings fixed except QA8-206 documented; fork `sbs`
+  `9971dcf8` with graph viewport, hover width, proof gap; stub 2078, pty 217, engine 299).
+- 2026-11-10 08:38  T1 part 2 (Opus) dispatched.
+- 2026-11-10 10:03  V4 done and merged `b29b139` (47 VISUAL rows, no open S1/S2; CoreText text, shader shapes and
+  shadows, unified title row, connected tabs at natural widths; stub 2093, FEATURES 613 rows).
+- 2026-11-10 10:06  V5 (Opus) dispatched.

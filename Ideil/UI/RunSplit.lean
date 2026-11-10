@@ -33,6 +33,74 @@ open Ideil.Core Ideil.Term
 
 namespace State
 
+/-- Round 5 V5: a wheel event's distance in points: a trackpad's precise delta as delivered (a
+tenth of a step per point), a mouse wheel's steps 40 points each; unknown (scripts): one step. -/
+def wheelPts (m : Mouse) : Nat :=
+  if m.amount == 0 then 40 else if m.amount % 100 == 0 then m.amount * 40 / 100 else max 1 (m.amount / 10)
+
+/-- Round 5 V5: scroll the pixel strip by `d` points (the active tab may leave the view). -/
+def tabStripScrollPx (s : State) (d : Int) : State :=
+  match s.pxGeom with
+  | none => s
+  | some g =>
+    let room := State.pxTabRoom g (layout s).tabBar.w
+    let off := s.pxTabScroll room
+    { s with tabScrollPx? := some (Int.toNat (max 0 (Int.ofNat off + d)), s.active) }
+
+/-- Round 5 V5: the stored strip scrolls made the shown ones (the active tab revealed from where
+the strip was), for both groups: what the next reveal starts from. -/
+def syncTabScroll (s : State) : State := Id.run do
+  let some g := s.pxGeom | return s
+  let l := layout s
+  let mut s := s
+  if !l.tabBar.isEmpty then
+    let want := some (s.pxTabScroll (State.pxTabRoom g l.tabBar.w), s.active)
+    if s.tabScrollPx? != want then s := { s with tabScrollPx? := want }
+  if let some og := s.other? then
+    let s2 := s.inactiveLook
+    let l2 := layout s2
+    if !l2.tabBar.isEmpty then
+      let want := some (s2.pxTabScroll (State.pxTabRoom g l2.tabBar.w), s2.active)
+      if og.tabScrollPx? != want then s := { s with other? := some { og with tabScrollPx? := want } }
+  return s
+
+/-- Round 5 V5: a script's `@tab:<name>` / `@tab.close:<name>` (`2:` for the other group) whose tab
+is not whole in view scrolls the strip to show it first (the target is then on screen). -/
+def revealTabTarget (s : State) (target : String) : State := Id.run do
+  let some g := s.pxGeom | return s
+  let some rest := (if target.startsWith "tab.close:" then some (target.drop 10).toString
+    else if target.startsWith "tab:" then some (target.drop 4).toString else none) | return s
+  let (other, n) := if rest.startsWith "2:" then (true, (rest.drop 2).toString) else (false, rest)
+  if other && s.other?.isNone then return s
+  let st := if other then s.swapped else s
+  let some i := st.docs.findIdx? (fun d => d.pxTabName.map (fun c => if c == ' ' then '_' else c) == n) | return s
+  let l := layout (if other then s.inactiveLook else s)
+  if l.tabBar.isEmpty then return s
+  let room := State.pxTabRoom g l.tabBar.w
+  let ws := st.docs.map (State.pxTabWidth st.uiMetrics)
+  let off := st.pxTabScroll room
+  let x := (ws.extract 0 i).foldl (· + ·) 0
+  let w := ws.getD i 0
+  let off' := if x < off then x else if x + w > off + room then x + w - min (x + w) room else off
+  if off' == off then return s
+  let st := { st with tabScrollPx? := some (off', st.active) }
+  return if other then st.swapped else st
+
+/-- Round 5 V5: a dragged tab near the strip's ends scrolls it (12 points per motion event, within
+24 points of either end of the room). -/
+def tabDragAutoScroll (s : State) (m : Mouse) : State := Id.run do
+  let some g := s.pxGeom | return s
+  let some (x, _) := m.pt | return s
+  let l := layout s
+  let some p := l.px | return s
+  if l.tabBar.isEmpty then return s
+  let x0 := p.colX l.tabBar.x
+  let room := State.pxTabRoom g l.tabBar.w
+  if x < x0 + 24 then return s.tabStripScrollPx (-12)
+  if x + 24 ≥ x0 + room && x < x0 + room + 24 then return s.tabStripScrollPx 12
+  return s
+
+
 def splitHint : String := "Open a file in this group (Ctrl-P) or drag a tab here"
 
 /-- Editor columns now (the window without the sidebar and the infoview). -/
@@ -216,6 +284,7 @@ def splitMouse (s : State) (m : Mouse) (again : Option (State → State × Array
       let w := max Layout.splitMinGroup (min (right - min right m.col) (ew - min ew Layout.splitMinGroup))
       some ({ s with prefs := { s.prefs with splitWidth := w } }.ensureVisible, #[])
     | some (.tab i) =>
+      let s := s.tabDragAutoScroll m  -- round 5 V5: the strip scrolls at its ends
       let over := s.overDropTarget m.col m.row
       let name := (s.docs[i]?.map (·.tabName)).getD ""
       let message := if over then dropMessage name

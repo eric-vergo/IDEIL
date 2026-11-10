@@ -13,6 +13,10 @@ import Ideil.UI.PxDialog
 import Ideil.UI.PxInfo
 import Ideil.UI.PxWelcome  -- round 5 V4
 import Ideil.UI.PxWeb
+import Ideil.UI.PxHover  -- round 5 V5
+import Ideil.UI.PxHelp
+import Ideil.UI.PxThemeEd
+import Ideil.UI.PxGutter
 
 /-!
 # Pixel chrome (round 5 V1)
@@ -86,8 +90,11 @@ def iconOf : Char → Option Nat
 def runs (m : UiMetrics) (t : String) : Array (Sum String Nat) := Id.run do
   let mut out : Array (Sum String Nat) := #[]
   let mut cur := ""
+  -- round 5 V5 (VIS-023): the language status `{}` is VS Code's `$(bracket)` codicon (its label's
+  -- space after it is the gap, `IconGap.Site.status`)
+  let t := if m.icons then t.replace "{}" "\uE001" else t
   for c in t.toList do
-    match (if m.icons then iconOf c else none) with
+    match (if m.icons then (if c == '\uE001' then some (Codicon.cp "bracket") else iconOf c) else none) with
     | some cp =>
       if !cur.isEmpty then out := out.push (.inl cur)
       cur := ""
@@ -222,19 +229,31 @@ def statusCol? (s : State) (x y : Nat) : Option Nat := do
   hitCol (segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW placement) placement p.geom.cellW p.statusItems.x x
 
 /-- Every pixel chrome op of the frame (V1: the status bar; V3: the tab strips). -/
-def ops (s : State) : Array ChromeOp := PxWelcome.ops s ++ PxWeb.ops s ++ PxTitle.ops s ++ PxSide.ops s ++ PxTabs.ops s ++ PxInfo.ops s ++ PxCrumbs.ops s ++ PxPanel.ops s ++ PxScroll.ops s ++ statusOps s
+def ops (s : State) : Array ChromeOp := PxWelcome.ops s ++ PxThemeEd.ops s ++ PxGutter.ops s ++ PxWeb.ops s ++ PxTitle.ops s ++ PxSide.ops s ++ PxTabs.ops s ++ PxInfo.ops s ++ PxCrumbs.ops s ++ PxPanel.ops s ++ PxScroll.ops s ++ statusOps s
 
 /-- Round 5 V4: the pixel overlays' boxes (find widget, toast, quick pick, menus, dialog): a native web
 view gets a hole there (`Backend.webViewHoles`), so no overlay is ever hidden under a page. -/
 def overlayRects (s : State) : Array PxRect :=
   (PxFind.geo? s).toArray.map (·.box) ++ ((PxDialog.toast? s).map (·.1)).toArray ++
-  (PxPick.geo? s).toArray.map (·.box) ++ (PxMenu.boxes s).map (·.box) ++ (PxDialog.geo? s).toArray.map (·.box)
+  (PxPick.geo? s).toArray.map (·.box) ++ (PxMenu.boxes s).map (·.box) ++ (PxDialog.geo? s).toArray.map (·.box) ++
+  PxHover.boxes s ++ (PxHelp.geo? s).toArray.map (·.box)  -- round 5 V5
 
 /-- Round 5 V3: the overlays in pixels (over everything): the quick pick, the context menus. -/
 
-def overlayOps (s : State) : Array ChromeOp := PxFind.ops s ++ PxDialog.toastOps s ++ PxPick.ops s ++ PxMenu.ops s ++ PxDialog.dialogOps s
+def overlayOps (s : State) : Array ChromeOp := PxHover.ops s ++ PxFind.ops s ++ PxDialog.toastOps s ++ PxPick.ops s ++ PxMenu.ops s ++ PxDialog.dialogOps s ++ PxHelp.ops s
 
 /-- Round 5 V3: the text cursor of a pixel overlay (the quick pick's input), if one has it. -/
 def cursor? (s : State) : Option (Nat × Nat) := (PxPick.cursor? s).orElse fun _ => PxFind.cursor? s
+
+/-- Round 5 V5: a UI input's caret is 1 point wide (the browser's, in `input.foreground`; the
+editor's stays 2: `editor.cursorWidth`), as high as the 13 point line box, at `cursor?`'s point
+(whose 18 point box it is centred in). -/
+def caretOps (s : State) : Array ChromeOp :=
+  match cursor? s with
+  | some (x, y) =>
+    let h := s.uiMetrics.lineBox 13
+    let fg := match (s.theme.get .input).fg with | .default => s.theme.editor.fg | c => c
+    #[.rect x (y + (18 - min 18 h) / 2) 1 h fg]
+  | none => #[]
 
 end Ideil.UI.PxChrome

@@ -1,0 +1,18 @@
+# Round 5 V5: the smallest window sweep (item 8): 720 x 480 points with the panel, the palette, a
+# tab's menu; nothing may overlap or be cut mid-glyph. Mouse-only; run by scripts/v3-shots.sh.
+resize 720 480 pt
+wait 2500
+menu View Problems
+wait 500
+shot v5_small_0.png
+menu View Command Palette…
+wait 600
+shot v5_small_palette.png
+mouse press @card:status
+mouse release @card:status
+wait 300
+mouse press @tabs.more
+mouse release @tabs.more
+wait 400
+shot v5_small_menu.png
+quit
