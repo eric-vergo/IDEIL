@@ -1,0 +1,32 @@
+# WP5-T1: Git: Stash and Git: Refresh from the palette in a temp repository (IDEIL_GIT=on; commit
+# and the marks are 68_git_marks, the diff tab 69_diff_view). An edit saved to disk is stashed:
+# the file on disk is back at HEAD, the tab reloads it (no unsaved changes), the tree's ` M`
+# goes; Git: Refresh says so.
+env IDEIL_GIT=on
+timeout 20
+write $TMP/a.lean def a := 1\n
+run git init -q
+run git config user.email a@b && git config user.name t && git config commit.gpgsign false
+run git add -A
+run git -c user.email=a@b -c user.name=t commit -q -am init
+open $TMP/a.lean 120x40
+key C-b
+expect_row -1 ⑂ (master|main)
+key End
+type  -- stash me
+key C-s
+expect a\.lean M
+assert_file $TMP/a.lean def a := 1 -- stash me\n
+key C-p
+type >Git: Stash
+key Enter
+expect Git stash: Saved working directory
+assert_file $TMP/a.lean def a := 1\n
+expect_row 0 .*   1  def a := 1$
+expect_not a\.lean M
+expect_not a\.lean\*
+run git stash list | grep -q 'WIP on'
+key C-p
+type >Git: Refresh
+key Enter
+expect Git refreshed

@@ -38,6 +38,7 @@ import LeanTests.FVRound4
 import LeanTests.B2Blueprint
 import LeanTests.B5Sorries
 import LeanTests.O1Outline
+import LeanTests.T1Coverage  -- WP5-T1
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -419,6 +420,8 @@ def main : IO UInt32 := do
   B5Sorries.run (fun n ok d => check r n ok d)
   -- WP5-O1: the Lean outline everywhere (LeanTests/O1Outline.lean)
   O1Outline.run (fun n ok d => check r n ok d)
+  -- WP5-T1: the feature matrix's gap tests (LeanTests/T1Coverage.lean)
+  T1Coverage.run (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

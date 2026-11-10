@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# IDEIL QA gate: build, unit tests, GUI stub tests, purity ledger, PTY tests (editor, scenarios, stress).
+# IDEIL QA gate: build, unit tests, GUI stub tests, purity ledger, feature matrix, PTY tests (editor, scenarios, stress).
 #   scripts/qa.sh          full run (stress tests take ~70 s)
 #   scripts/qa.sh --quick  skips tests/pty/test_stress.py
 # Prints one PASS/FAIL summary line; exits non-zero on any failure.
@@ -62,6 +62,8 @@ if [ $FAILED -eq 0 ]; then
   stage engine-unit-build 600 lake build --wfail ideil-engine-test
   stage engine-unit 120 ./.lake/build/bin/ideil-engine-test
   stage abbrev-sync 30 python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Edit/AbbrevTable.lean
+  # WP5-T1: docs/FEATURES.md names a row for every command / menu entry / key / setting, and only tests that exist
+  stage feature-coverage 600 bash scripts/feature-coverage.sh
   # 15-minute budget for the whole PTY suite
   stage pty 900 python3 -m unittest discover -s tests/pty -v
 fi
