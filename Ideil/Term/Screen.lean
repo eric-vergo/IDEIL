@@ -125,6 +125,9 @@ inductive ChromeOp where
   /-- Round 5 V3: the cell tiles (`Screen.tiles`) are drawn here: the ops before it go under them
   (the cards' backgrounds), the ops after it over them. Without it every op is over the cells. -/
   | tiles
+  /-- Round 5 V4: a soft shadow of the rounded rectangle (x, y, w, h, corner `radius`): CSS's
+  `box-shadow: 0 0 blur color` (`blur` points: the Gaussian's 2σ), drawn around and under it. -/
+  | shadow (x y w h : Nat) (color : Color) (radius blur : Nat) (alpha : Nat := 255)
 deriving Repr, BEq, Inhabited
 
 structure Screen where

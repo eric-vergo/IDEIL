@@ -36,9 +36,10 @@ structure Slider where
 deriving Inhabited
 
 /-- The points of track row `k` of a track: the side bar's rows for the tree, the tile's otherwise. -/
-def rowY (p : PxLayout) (ts : Array PxTile) (pane : Layout.ScrollPane) (sideY : Nat) (r : Rect) (k : Nat) : Nat :=
+def rowY (p : PxLayout) (ts : Array PxTile) (pane : Layout.ScrollPane) (sideY : Nat) (r : Rect) (k : Nat)
+    (hdr : Array Bool := #[]) : Nat :=
   match pane with
-  | .tree => (PxSide.rowRect p (r.y + k - min (r.y + k) sideY)).y
+  | .tree => (PxSide.rowRectH p hdr (r.y + k - min (r.y + k) sideY)).y
   | _ => (p.cellPt ts r.x (r.y + k)).2
 
 def sliders (s : State) : Array Slider := Id.run do
@@ -47,15 +48,17 @@ def sliders (s : State) : Array Slider := Id.run do
   let ts := p.tiles
   let mut out := #[]
   for (pane, r, off, len) in s.scrollThumbs do
-    let w := if pane == .editor || pane == .editor2 then 14 else 10
+    -- round 5 V4: modern UI's list scrollbars are 8 (`applyScrollbarSize`), the editor's 14
+    let w := if pane == .editor || pane == .editor2 then 14 else 8
     let right := match pane with
       | .tree => p.sidebar.x + p.sidebar.w - min (p.sidebar.x + p.sidebar.w) 1
       | _ => (p.cellPt ts r.x r.y).1 + p.geom.cellW / 100
     let rh := if pane == .tree then VsM.rowH else p.geom.cellH / 100
-    let y0 := rowY p ts pane l.sidebar.y r 0
-    let y1 := rowY p ts pane l.sidebar.y r (r.h - min r.h 1) + rh
-    let t0 := rowY p ts pane l.sidebar.y r off
-    let t1 := rowY p ts pane l.sidebar.y r (off + len - min (off + len) 1) + rh
+    let hdr := if pane == .tree then PxSide.headerFlags s else #[]  -- round 5 V4: headers 28
+    let y0 := rowY p ts pane l.sidebar.y r 0 hdr
+    let y1 := rowY p ts pane l.sidebar.y r (r.h - min r.h 1) hdr + rh
+    let t0 := rowY p ts pane l.sidebar.y r off hdr
+    let t1 := rowY p ts pane l.sidebar.y r (off + len - min (off + len) 1) hdr + rh
     out := out.push { pane, track := r, band := ⟨right - min right w, y0, w, y1 - min y1 y0⟩,
                       thumb := ⟨right - min right w, t0, w, t1 - min t1 t0⟩ }
   return out
@@ -92,7 +95,8 @@ def ops (s : State) : Array ChromeOp := Id.run do
     if !(dragging || hov || near) then continue
     let c := if dragging then bgOf s .scrollbarSliderActiveBg s.theme.dim.fg
       else if hov then bgOf s .scrollbarSliderHoverBg s.theme.dim.fg else bgOf s .scrollbarSliderBg s.theme.dim.fg
-    out := out.push (.rect sl.thumb.x sl.thumb.y sl.thumb.w sl.thumb.h (unblend c s.theme.editor.bg) 0 133)
+    -- round 5 V4: `.modern-ui .scrollbar>.slider` r4 (`cornerRadius.small`)
+    out := out.push (.rect sl.thumb.x sl.thumb.y sl.thumb.w sl.thumb.h (unblend c s.theme.editor.bg) VsM.radiusSmall 133)
   -- the side bar's sash while dragged or hovered
   let ss := sideSash p
   let line := fgOf s .sashHover s.theme.accent.fg

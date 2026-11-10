@@ -186,17 +186,19 @@ def symbolRow (x : UISymbol) : String :=
 
 /-- Columns of the indent guides of buffer line `line`: `2k` for `k ≥ 1` inside the line's
 leading spaces (`2k < indent`); a blank line takes the indent of the next non-blank line. -/
-def indentGuideCols (b : Buffer) (line : Nat) : Array Nat := Id.run do
+def indentOf (b : Buffer) (line : Nat) : Nat := Id.run do
   let lead (t : String) : Nat := (t.toList.takeWhile (· == ' ')).length
   let t := b.getLine line
-  let indent ← do
-    if t.trimAscii.isEmpty then
-      let mut ind := 0
-      for l in [line + 1:min b.lineCount (line + 200)] do
-        let u := b.getLine l
-        if !u.trimAscii.isEmpty then ind := lead u; break
-      pure ind
-    else pure (lead t)
+  if t.trimAscii.isEmpty then
+    let mut ind := 0
+    for l in [line + 1:min b.lineCount (line + 200)] do
+      let u := b.getLine l
+      if !u.trimAscii.isEmpty then ind := lead u; break
+    return ind
+  else return lead t
+
+def indentGuideCols (b : Buffer) (line : Nat) : Array Nat := Id.run do
+  let indent := indentOf b line
   let mut out := #[]
   let mut c := 2
   while c < indent do

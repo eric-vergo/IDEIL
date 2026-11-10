@@ -27,7 +27,7 @@ static uint32_t packed(NSEvent *e) {
   return k | (mod ? 1u << 24 : 0) | (m & NSEventModifierFlagShift ? 1u << 25 : 0) |
     (m & NSEventModifierFlagOption ? 1u << 26 : 0) | (m & NSEventModifierFlagCommand ? 1u << 27 : 0);
 }
-@interface IdeilWebHost : NSView @property long tab; @end
+@interface IdeilWebHost : NSView @property long tab; @property (copy) NSArray *holes; @end
 @implementation IdeilWebHost
 - (void)forward:(NSEvent *)e { uint32_t k = packed(e);  /* only from the main window */
   if (k && [self.window.contentView.className hasPrefix:@"GLFW"]) ideil_webview_push(@"key", self.tab, [NSString stringWithFormat:@"%u", k]); }
@@ -47,7 +47,9 @@ static uint32_t packed(NSEvent *e) {
 - (void)scrollWheel:(NSEvent *)e {}
 - (void)mouseDown:(NSEvent *)e {}
 - (void)rightMouseDown:(NSEvent *)e {}
-- (NSView *)hitTest:(NSPoint)p {
+- (NSView *)hitTest:(NSPoint)p {  /* round 5 V4: a press in an overlay's hole goes to the GL view */
+  NSPoint q = [self convertPoint:p fromView:self.superview];
+  for (NSValue *r in self.holes) if (NSPointInRect(q, r.rectValue)) return nil;
   NSView *h = [super hitTest:p];
   if (h && NSApp.currentEvent.type == NSEventTypeLeftMouseDown) ideil_webview_push(@"focus", self.tab, @"");
   return h;

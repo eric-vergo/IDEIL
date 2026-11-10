@@ -28,6 +28,7 @@ import LeanTests.B3Web
 import LeanTests.B8Web  -- round 5 B8
 import LeanTests.V1Pixel  -- round 5 V1
 import LeanTests.V3Chrome  -- round 5 V3
+import LeanTests.V4Polish  -- round 5 V4
 import LeanTests.V2Theme  -- round 5 V2
 import LeanTests.B1Blueprint
 import LeanTests.B4Docs
@@ -414,6 +415,7 @@ def main : IO UInt32 := do
   V1Pixel.timing (fun n ok d => check r n ok d)
   -- round 5 V3: the chrome rebuild (LeanTests/V3Chrome.lean)
   V3Chrome.run (fun n ok d => check r n ok d)
+  V4Polish.run (fun n ok d => check r n ok d)  -- round 5 V4 (LeanTests/V4Polish.lean)
   V3Chrome.tabs (fun n ok d => check r n ok d)
   V3Chrome.side (fun n ok d => check r n ok d)
   V3Chrome.crumbs (fun n ok d => check r n ok d)

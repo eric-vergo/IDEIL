@@ -151,6 +151,7 @@ def backend (r : Rec) : Backend where
   -- round 5 B8: web tabs (`wvRef` feeds `webViewPoll`)
   webViewShow i url x y w h := r.log.modify (·.push s!"webview show {i} {url} {x} {y} {w} {h}")
   webViewHide i := r.log.modify (·.push s!"webview hide {i}")
+  webViewHoles i hs m := r.log.modify (·.push s!"webview holes {i} {hs} {m}")  -- round 5 V4
   webViewClose i := r.log.modify (·.push s!"webview close {i}")
   webViewLoad i url := r.log.modify (·.push s!"webview load {i} {url}")
   webViewGo i v := r.log.modify (·.push s!"webview go {i} {v}")
@@ -165,6 +166,7 @@ def backend (r : Rec) : Backend where
   drawRectPx x y w h col := r.log.modify (·.push s!"ui rect {x} {y} {w} {h} {hex8 col}")
   drawRoundRectPx x y w h rad col := r.log.modify (·.push s!"ui round {x} {y} {w} {h} {hex8 col} r{rad}")
   strokeRectPx x y w h rad t col := r.log.modify (·.push s!"ui stroke {x} {y} {w} {h} {hex8 col} r{rad} t{t}")
+  shadowPx x y w h rad bl col := r.log.modify (·.push s!"ui shadow {x} {y} {w} {h} {hex8 col} r{rad} b{bl}")  -- round 5 V4
   drawLinePx x0 y0 x1 y1 t col := r.log.modify (·.push s!"ui line {x0} {y0} {x1} {y1} t{t} {hex8 col}")
   drawIcon cp x y size col := r.log.modify (·.push s!"ui icon {String.ofList (Nat.toDigits 16 cp)} {x} {y} {size} {hex8 col}")
   clipPx x y w h := r.log.modify (·.push s!"ui clip {x} {y} {w} {h}")

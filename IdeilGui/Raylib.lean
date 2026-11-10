@@ -88,6 +88,7 @@ render resolution) as a PNG when `endFrame` presents it; `true`: save the canvas
 /-- Round 5 B8 (`c/ideil_gui_webview.m`, `_webview2.m`): web tabs. -/
 @[extern "ideil_gui_webview_show"] opaque rlWvShow (id : UInt32) (url : @& String) (x y w h : UInt32) : IO Unit
 @[extern "ideil_gui_webview_hide"] opaque rlWvHide (id : UInt32) : IO Unit
+@[extern "ideil_gui_webview_holes"] opaque rlWvHoles (id : UInt32) (rects : @& Array Nat) (modal : UInt32) : IO Unit  -- round 5 V4
 @[extern "ideil_gui_webview_close"] opaque rlWvClose (id : UInt32) : IO Unit
 @[extern "ideil_gui_webview_load"] opaque rlWvLoad (id : UInt32) (url : @& String) : IO Unit
 @[extern "ideil_gui_webview_go"] opaque rlWvGo (id : UInt32) (verb : @& String) : IO Unit
@@ -143,6 +144,11 @@ initialize fontPt : IO.Ref Nat ← IO.mkRef editorFontPt
 initialize paletteRef : IO.Ref (Array UInt32) ← IO.mkRef Palette.legacy
 /-- Round 5 V2: the clear colour (the editor background) and the cursor's (`c/ideil_gui_win.c`). -/
 @[extern "ideil_gui_set_colors"] opaque rlSetColors (clear cursor : UInt32) : IO Unit
+/-- Round 5 V4 (c/ideil_gui_titlebar.m): the unified title bar's inset and its controls. -/
+@[extern "ideil_gui_title_inset"] opaque rlTitleInset : IO UInt32
+@[extern "ideil_gui_title_nodrag"] opaque rlTitleNoDrag (rects : @& Array Nat) : IO Unit
+@[extern "ideil_gui_window_focused"] opaque rlWindowFocused : IO Bool
+initialize noDragRef : IO.Ref (Array Nat) ← IO.mkRef #[]
 
 /-- Round 5 V1: the bundled Codicons font: `IDEIL_CODICONS` (`off`: none), else next to the app
 (`IDEIL.app/Contents/Resources/codicon.ttf`) or in the source tree (`vendor/codicons/codicon.ttf`
@@ -312,6 +318,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     webShown.modify fun a => (a.filter (·.1 != i)).push (i, x, y, w, h)
     rlWvShow i.toUInt32 url x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32
   webViewHide i := do webTrace s!"hide\t{i}"; webShown.modify (·.filter (·.1 != i)); rlWvHide i.toUInt32
+  webViewHoles i hs m := rlWvHoles i.toUInt32 hs (if m then 1 else 0)  -- round 5 V4
   webViewClose i := do webTrace s!"close\t{i}"; webShown.modify (·.filter (·.1 != i)); rlWvClose i.toUInt32
   webViewLoad i url := do webTrace s!"load\t{i}\t{url}"; rlWvLoad i.toUInt32 url
   webViewGo i v := do webTrace s!"go\t{i}\t{v}"; rlWvGo i.toUInt32 v
@@ -347,6 +354,13 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     let p ← paletteRef.get
     return (rgba p c (if fg then defaultFg p else defaultBg p) &&& 0xFFFFFF00) ||| (min a 255).toUInt32
   chromeTilesMark := rlPxOp 7 0 0 0 0 0 0 0 0  -- round 5 V3
+  titleInset := return (← rlTitleInset).toNat  -- round 5 V4
+  windowFocused := rlWindowFocused
+  shadowPx x y w h r bl col := rlPxOp 8 x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 r.toUInt32 bl.toUInt32 col 0
+  setTitleNoDrag rs := do
+    if rs == (← noDragRef.get) then return
+    noDragRef.set rs
+    rlTitleNoDrag rs
   scriptGrid := scriptGridRef.get
   setGridExtra w h := do
     gridExtra.set (some (w, h))

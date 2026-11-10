@@ -1,0 +1,77 @@
+import Ideil.UI.View
+import Ideil.UI.PxIcons
+
+/-!
+# The web tab's toolbar in pixels (round 5 V4)
+
+The toolbar row of a docked web tab (`RunWebTab.draw`'s cells: `◀ ▶ ⟳`, the URL, `Lean`,
+`Open in Browser`, `⧉ Detach`) drawn the way VS Code's Simple Browser draws its bar: Codicon buttons
+(`arrow-left`, `arrow-right`, `refresh`), the URL in an input box (`input.background`, its border,
+radius 4, 12 points; a failed page: `⚠` and the URL in the error colour), the actions as 12 point
+labels with their codicons. Every item is drawn inside its own cells, so a press reaches the cell
+rules (`RunWebTab.buttonAt`) through the tile mapping.
+-/
+
+namespace Ideil.UI.PxWeb
+
+open Ideil.Term
+
+def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
+def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
+
+def ops (s : State) : Array ChromeOp := Id.run do
+  let some w := s.curWeb? | return #[]
+  if s.mode != .normal then return #[]
+  let l := layout s
+  let some p := l.px | return #[]
+  let a := RunWebTab.area l
+  if a.w < 12 || a.h == 0 then return #[]
+  let m := s.uiMetrics
+  let th := s.theme
+  let ts := p.tiles
+  let (x0, y0) := p.cellPt ts a.x a.y
+  let cw := p.geom.cellW
+  let h := p.geom.cellH / 100
+  let colX (c : Nat) : Nat := x0 + c * cw / 100
+  let right := p.editor.x + p.editor.w - min (p.editor.x + p.editor.w) 1
+  let bar := th.editor.bg
+  let fg := th.editor.fg
+  let iconFg := fgOf s .iconFg th.dim.fg
+  let mut out : Array ChromeOp := #[.rect x0 y0 (right - min right x0) h bar]
+  let ty (size : Nat) := y0 + (h - min h (m.lineBox size)) / 2
+  for (bx, label, act) in RunWebTab.toolbar a.w do
+    let cx := colX bx
+    match act with
+    | .back | .forward | .reload =>
+      let cp := Codicon.cp (match act with | .back => "arrow-left" | .forward => "arrow-right" | _ => "refresh")
+      let bw := 2 * cw / 100
+      let hov := s.hoverPt.any fun (x, y) => cx ≤ x && x < cx + bw && y0 ≤ y && y < y0 + h
+      if hov then out := out.push (.rect cx y0 bw h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+      if m.icons then out := out.push (.icon cp (cx + (bw - min bw 16) / 2) (y0 + (h - min h 16) / 2) 16 iconFg)
+    | _ =>
+      let n := Ideil.Term.listWidth label.toList
+      let bw := n * cw / 100
+      let lab := if label.startsWith "⧉ " then "Detach" else label
+      let cp? : Option Nat := match act with
+        | .browser => some (Codicon.cp "link-external") | .detach => some (Codicon.cp "multiple-windows") | _ => none
+      let tw := m.widthPt 12 400 lab + (if cp?.isSome && m.icons then 20 else 0)
+      let lx := cx + (bw - min bw tw) / 2
+      let hov := s.hoverPt.any fun (x, y) => cx ≤ x && x < cx + bw && y0 ≤ y && y < y0 + h
+      if hov then out := out.push (.rect (cx - min cx 2) y0 (bw + 4) h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+      if let some cp := cp? then
+        if m.icons then out := out.push (.icon cp lx (y0 + (h - min h 16) / 2) 16 iconFg)
+      out := out.push (.text (lx + (if cp?.isSome && m.icons then 20 else 0)) (ty 12) lab 12 (fgOf s .abbrevFg th.accent.fg))
+  -- the URL in an input box
+  let (ux, uw) := RunWebTab.urlSpan a.w
+  if uw > 2 then
+    let bx := colX (ux - min ux 1)
+    let bw := (uw + 1) * cw / 100
+    out := out.push (.rect bx (y0 + 1) bw (h - min h 2) (bgOf s .input th.editor.bg) VsM.radiusSmall)
+    out := out.push (.stroke bx (y0 + 1) bw (h - min h 2) (fgOf s .inputBorder th.borderLine) 1 VsM.radiusSmall)
+    let (pre, col) := if w.failed then ("⚠ Cannot load  ", (th.diag .error).fg) else ("", th.dim.fg)
+    let pw := m.widthPt 12 600 pre
+    if !pre.isEmpty then out := out.push (.text (bx + 6) (ty 12) pre 12 col 600)
+    out := out.push (.text (bx + 6 + pw) (ty 12) (m.ellipsize 12 400 w.url (bw - min bw (12 + pw))) 12 (if w.failed then col else fg))
+  return out
+
+end Ideil.UI.PxWeb

@@ -26,6 +26,10 @@ def cpSide : Nat := Codicon.cp "layout-sidebar-left"
 def cpPanel : Nat := Codicon.cp "layout-panel"
 def cpInfo : Nat := Codicon.cp "layout-sidebar-right"
 
+def offOf (cp : Nat) : Nat :=
+  if cp == cpSide then Codicon.cp "layout-sidebar-left-off" else if cp == cpPanel then Codicon.cp "layout-panel-off"
+  else if cp == cpInfo then Codicon.cp "layout-sidebar-right-off" else cp
+
 def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
 def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
 
@@ -40,8 +44,10 @@ def items (s : State) : Array (String × Nat × PxRect × (Nat × Nat)) := Id.ru
   let row := l.commandBar.y
   let b := l.barBox
   let box (x : Nat) : PxRect := ⟨x, y, 22, 22⟩
-  let mut out := #[("title.menu", cpMenu, box 8, (Layout.barMenuCol, row)), ("title.back", cpBack, box 34, (cb, row)),
-    ("title.forward", cpFwd, box 58, (cf, row))]
+  -- round 5 V4: after the traffic lights when the title bar is unified (`PxGeom.titleInset`)
+  let x0 := p.geom.titleInset
+  let mut out := #[("title.menu", cpMenu, box (x0 + 8), (Layout.barMenuCol, row)), ("title.back", cpBack, box (x0 + 34), (cb, row)),
+    ("title.forward", cpFwd, box (x0 + 58), (cf, row))]
   let r := t.x + t.w
   if cs > b.x + b.w then
     out := out ++ #[("title.sidebar", cpSide, box (r - min r 86), (cs, row)), ("title.panel", cpPanel, box (r - min r 60), (cp, row)),
@@ -84,7 +90,13 @@ def ops (s : State) : Array ChromeOp := Id.run do
         | _ => true
       let hov := s.hoverPt.any fun (x, y) => b.contains x y
       if hov then out := out.push (.rect b.x b.y b.w b.h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
-      out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (if on then fgOn else fg))
+      -- round 5 V4: VS Code's layout toggles: the filled icon while the part is shown, its `-off`
+      -- outline while hidden; the infoview on but yielding to a split (F-12, QA8-103): filled, dim
+      let yields := k == "title.infoview" && !on && s.prefs.infoview && s.other?.isSome &&
+        !(layout { s with other? := none }).infoview.isEmpty
+      let toggle := k == "title.sidebar" || k == "title.panel" || k == "title.infoview"
+      let cp := if toggle && !on && !yields then offOf cp else cp
+      out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (if on || (toggle && !yields) then fgOn else fg))
   return out
 
 /-- The cell a point on the title bar stands for: an item's, the command center's (its first
@@ -97,6 +109,11 @@ def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
   if let some c := centre s then
     if c.contains x y then return (l.barBox.x + 1, l.commandBar.y)
   return (s.cols, s.rows)
+
+/-- Round 5 V4: the rectangles of the title row's controls (flattened x y w h), for the unified
+title bar: a press elsewhere on the row drags the window. -/
+def noDrag (s : State) : Array Nat :=
+  ((items s).map (·.2.2.1) ++ (centre s).toArray).flatMap fun r => #[r.x, r.y, r.w, r.h]
 
 def targets (s : State) : Array (String × PxRect) :=
   (items s).map (fun (k, _, b, _) => (k, b)) ++ ((centre s).map fun c => #[("title.centre", c)]).getD #[]

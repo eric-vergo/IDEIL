@@ -107,6 +107,10 @@ structure Backend where
   webViewShow : (id : Nat) → (url : String) → (x y w h : Nat) → IO Unit := fun _ _ _ _ _ _ => pure ()
   /-- Hide tab `id`'s web view (its tab is not shown, or an overlay covers it). -/
   webViewHide : (id : Nat) → IO Unit := fun _ => pure ()
+  /-- Round 5 V4: the holes in tab `id`'s web view (rects in window points, flattened): the pixel
+  overlays there show through (`PxChrome.overlayRects`); `modal` (a menu, the quick pick, a dialog): the
+  page also gives up the keyboard. -/
+  webViewHoles : (id : Nat) → (rects : Array Nat) → (modal : Bool) → IO Unit := fun _ _ _ => pure ()
   /-- Destroy tab `id`'s web view (and its window when detached). -/
   webViewClose : (id : Nat) → IO Unit := fun _ => pure ()
   /-- Load `url` in tab `id`'s web view. -/
@@ -187,6 +191,18 @@ structure Backend where
   instead of taking rows away from the script's cells). -/
   scriptGrid : IO (Option (Nat × Nat × Nat × Nat)) := pure none
   -- round 5 V3 end
+  -- round 5 V4 begin (docs/decisions/WP5-V4-titlebar.md)
+  /-- The unified title bar's left inset for the traffic lights (points; 0: the native title bar, or
+  full screen). -/
+  titleInset : IO Nat := pure 0
+  /-- The title row's controls (x y w h points each, flattened): presses there are IDEIL's, elsewhere
+  on the row they drag the window. -/
+  setTitleNoDrag : Array Nat → IO Unit := fun _ => pure ()
+  /-- The window is the key window (VS Code's shell turns `titleBar.inactiveBackground` when not). -/
+  windowFocused : IO Bool := pure true
+  /-- A soft shadow (`ChromeOp.shadow`): rect, corner radius, blur (points), colour `0xRRGGBBAA`. -/
+  shadowPx : (x y w h radius blur : Nat) → (color : UInt32) → IO Unit := fun _ _ _ _ _ _ _ => pure ()
+  -- round 5 V4 end
   /-- Round 5 V2: the theme's palette (`IdeilGui.Palette`, `0xRRGGBBAA` words: default text, default
   background = the clear colour, cursor, decoration line, then the 16 ANSI colours), set before a
   frame when it changed. -/

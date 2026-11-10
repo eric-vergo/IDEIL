@@ -14,6 +14,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_init(uint32_t cols, uint32_t rows, uint32_t c
     SetTraceLogLevel(LOG_ERROR); InitWindow(cols * cw, rows * ch, lean_string_cstr(title));
     SetTargetFPS(60); SetExitKey(KEY_NULL); ideil_gui_hook_keys();
     ideil_gui_cocoa_activate();  /* WP3-U3: Dock app, frontmost (c/ideil_gui_menu.m) */
+    ideil_gui_title_unify();  /* round 5 V4: one title row (c/ideil_gui_titlebar.m) */
     float k = GetWindowScaleDPI().x; if (k <= 0) k = 1;
     g_cw = (int)(cw * k); g_ch = (int)(ch * k);
     ideil_gui_load_font(lean_string_cstr(font), (int)(fs * k + 0.5f)););
@@ -42,6 +43,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_run(uint32_t col, uint32_t row, b_lean_obj_ar
       int cp = GetCodepointNext(p, &sz);
       if (cp == ' ') continue;
       int cells = flags & 8 ? 2 : 1;  /* F-A: a lone wide (CJK) character spans two cells */
+      if (ideil_gui_mono_draw(cp, (float)(x + i * g_cw), (float)y, f, cells, flags & 1)) continue;  /* V4 */
       ideil_gui_draw_cp(cp, (float)(x + i * g_cw), (float)y, f, cells);
       if (flags & 1) ideil_gui_draw_cp(cp, (float)(x + i * g_cw + 1), (float)y, f, cells);
     }
@@ -88,7 +90,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_should_close(lean_obj_arg w) {
 }
 LEAN_EXPORT lean_obj_res ideil_gui_close(lean_obj_arg w) {
   MAIN(if (g_w) UnloadRenderTexture(g_canvas); ideil_gui_unload_fonts();
-    ideil_gui_images_unload(); ideil_gui_ui_unload(); ideil_gui_icons_unload(); CloseWindow(););  /* C3, V1 */
+    ideil_gui_images_unload(); ideil_gui_ui_unload(); ideil_gui_icons_unload(); ideil_gui_shape_unload(); CloseWindow(););  /* C3, V1, V4 */
   return lean_io_result_mk_ok(lean_box(0));
 }
 #endif

@@ -124,6 +124,7 @@ def drawChrome (b : Backend) : ChromeOp → IO Unit
   | .clip x y w h => b.clipPx x y w h
   | .unclip => b.unclipPx
   | .tiles => b.chromeTilesMark  -- round 5 V3
+  | .shadow x y w h col r blur a => do b.shadowPx x y w h r blur (← b.resolveColor col a false)  -- round 5 V4
 
 /-- Draw one frame of `scr` on `b`, given the previously presented frame. -/
 def frame (b : Backend) (prev : Option Screen) (scr : Screen) : IO Unit := do

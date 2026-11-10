@@ -103,8 +103,10 @@ def tabs (check : Check) : IO Unit := do
   let ops := PxTabs.ops s
   let ed := s.theme.editor.bg
   let t1 := st.tabs[1]!
-  check "V3 tabs: the active tab on the editor background with 1 point sides, × on it, ● on the dirty one, no × on the clean inactive"
-    (ops.any (· == .rect t1.x 33 t1.w 32 ed) && ops.any (· == .rect t1.x 33 1 32 s.theme.borderLine) &&
+  check "V4 tabs: the active tab connected (editor background, caps and shoulders of 7, 1 point outline), × on it, ● on the dirty one, no × on the clean inactive"
+    (ops.any (fun | .rect x 32 w _ c 7 _ => x == t1.x && w == t1.w && c == ed | _ => false) &&
+     ops.any (fun | .stroke x 32 w _ c 1 7 _ => x == t1.x && w == t1.w && c == s.theme.borderLine | _ => false) &&
+     ops.any (fun | .stroke x _ 14 21 _ 1 7 _ => x + 13 == t1.x | _ => false) &&
      ops.any (· matches .icon _ _ _ 16 _ _) &&
      ops.any (fun | .icon c x _ _ _ _ => c == PxTabs.cpDirty && x == cb.x + 2 | _ => false) &&
      ops.any (fun | .icon c x _ _ _ _ => c == PxTabs.cpClose && x == (PxTabs.closeBox t1 st.rect).x + 2 | _ => false) &&
@@ -157,7 +159,7 @@ def side (check : Check) : IO Unit := do
     (its.size == 5 && its[0]!.2 == ⟨4, 32, 44, 44⟩ && its[1]!.2.y == 76 && its[4]!.2.y + 44 == p.activity.y + p.activity.h) ""
   let aops := PxSide.activityOps s p
   check "V3 activity: Explorer active (side bar shown): its rounded background, 24 point icons"
-    (aops.any (· == .rect 8 38 32 32 (s.theme.get .activityBarActiveBg).bg 4) && aops.any (· matches .icon _ _ _ 24 _ _)) s!"{repr (aops.extract 0 3)}"
+    (aops.any (· == .rect 10 38 32 32 (s.theme.get .listInactiveSel).bg 4) && aops.any (· matches .icon _ _ _ 24 _ _)) s!"{repr (aops.extract 0 3)}"
   let sg := { s with git := { s.git with marks := #[("/w/a.lean", .modified), ("/w/README.md", .untracked)] } }
   check "V3 activity: the Source Control badge counts the changed files"
     ((PxSide.activityOps sg p).any (· matches .text _ _ "2" 9 _ 600 _)) ""
@@ -167,19 +169,19 @@ def side (check : Check) : IO Unit := do
   -- the side bar: 22 point rows under the 35 title, each the cell of its row
   check "V3 side bar: the reducer's rows cut to the 22 point rows of the card"
     (l.sidebar.h == Layout.sidebarRowsPx l p.geom || l.sidebar.h < Layout.sidebarRowsPx l p.geom) s!"{l.sidebar.h}"
-  let r1 := PxSide.rowRect p 1
-  check "V3 side bar: row 1 at 32 + 1 + 35 + 22, its point → the cell of row sidebar.y + 1; the title → no cell"
-    (r1.y == 90 && PxFrame.toCell s (r1.x + 30) (r1.y + 5) true == some (l.sidebar.x + (r1.x + 30 - r1.x) * 100 / 722, l.sidebar.y + 1) &&
+  let r1 := PxSide.rowRectS s p 1
+  check "V4 side bar: row 1 at 32 + 1 + 35 + 28 (the folder's 28 point header), its point → the cell of row sidebar.y + 1; the title → no cell"
+    (r1.y == 96 && PxFrame.toCell s (r1.x + 30) (r1.y + 5) true == some (l.sidebar.x + (r1.x + 30 - r1.x) * 100 / 722, l.sidebar.y + 1) &&
      PxFrame.toCell s (r1.x + 30) 50 true == some (s.cols, s.rows)) s!"{PxFrame.toCell s (r1.x + 30) (r1.y + 5) true}"
   let rows := PxSide.rows s l
-  check "V3 side bar: the root as an 11 point bold header, folders with twisties and folder icons, files with their icons"
-    (rows[0]!.header && rows[0]!.label == "W" && rows[1]!.twistie == some false && rows[1]!.icon.map (·.1) == some PxIcons.cpFolder &&
+  check "V4 side bar: the root as a 12 point semibold header, folders with twisties and folder icons, files with their icons"
+    (rows[0]!.header && rows[0]!.label == "w" && rows[0]!.weight == 600 && rows[1]!.twistie == some false && rows[1]!.icon.map (·.1) == some PxIcons.cpFolder &&
      rows[2]!.icon.map (·.1) == some PxIcons.cpFileCode && rows[3]!.icon.map (·.1) == some PxIcons.cpMarkdown) s!"{rows.map (·.label)}"
   let rg := PxSide.rows sg l
   check "V3 side bar: git letters coloured (M, U for untracked)" (rg[2]!.right == "M" && rg[3]!.right == "U") s!"{rg.map (·.right)}"
   let sops := PxSide.sidebarOps s p
-  check "V3 side bar: EXPLORER title at 11 points, rows' labels at 13, the active file's row in the inactive selection"
-    (sops.any (· matches .text _ _ "EXPLORER" 11 _ _ _) && sops.any (· matches .text _ _ "a.lean" 13 _ _ _) &&
+  check "V4 side bar: the Explorer title at 12 points semibold (modern UI), rows' labels at 13, the active file's row in the inactive selection"
+    (sops.any (· matches .text _ _ "Explorer" 12 _ 600 _) && sops.any (· matches .text _ _ "a.lean" 13 _ _ _) &&
      sops.any (· == .rect r1.x (r1.y + 22) r1.w 22 (s.theme.get .listInactiveSel).bg)) ""
   let sf := { s with focus := .sidebar, tree := { s.tree with sel := 2 } }
   let fops := PxSide.sidebarOps sf p
@@ -191,7 +193,7 @@ def side (check : Check) : IO Unit := do
     ((PxSide.sidebarOps sh p).any (· == .rect r1.x (r1.y + 44) r1.w 22 (s.theme.get .listHover).bg) &&
      (PxSide.sidebarOps sh p).any (fun | .icon c _ _ 16 _ _ => c == PxSide.cpNewFile | _ => false)) ""
   check "V3 side bar targets: tree:<label>, activity:explorer, side.action:newFile"
-    ((PxTargets.find? s "tree:a.lean") == some (PxSide.rowRect p 2) && (PxTargets.find? s "activity:explorer").isSome &&
+    ((PxTargets.find? s "tree:a.lean") == some (PxSide.rowRectS s p 2) && (PxTargets.find? s "activity:explorer").isSome &&
      (PxTargets.find? s "side.action:newFile").isSome) ""
   -- the shell: @activity:explorer hides the side bar
   let (r, b) ← pxShell 1440 900
@@ -272,9 +274,9 @@ def scroll (check : Check) : IO Unit := do
     check "V3 scroll: a point on the slider → the track's cell (`scrollbarAt` finds the thumb)"
       ((c.bind fun (col, row) => s.scrollbarAt col row).any (·.2.2 matches .thumb _)) s!"{c}"
     let hops := PxScroll.ops { s with hoverPt := some (sl.thumb.x + 2, sl.thumb.y + 3) }
-    check "V3 scroll: the hover colour under the pointer, the active one while dragged"
-      (hops.any (· == .rect sl.thumb.x sl.thumb.y 14 sl.thumb.h (PxScroll.unblend (s.theme.get .scrollbarSliderHoverBg).bg s.theme.editor.bg) 0 133) &&
-       (PxScroll.ops { s with drag := some (.scrollbar .editor) }).any (· == .rect sl.thumb.x sl.thumb.y 14 sl.thumb.h (PxScroll.unblend (s.theme.get .scrollbarSliderActiveBg).bg s.theme.editor.bg) 0 133) &&
+    check "V4 scroll: the hover colour under the pointer, the active one while dragged (r4)"
+      (hops.any (· == .rect sl.thumb.x sl.thumb.y 14 sl.thumb.h (PxScroll.unblend (s.theme.get .scrollbarSliderHoverBg).bg s.theme.editor.bg) 4 133) &&
+       (PxScroll.ops { s with drag := some (.scrollbar .editor) }).any (· == .rect sl.thumb.x sl.thumb.y 14 sl.thumb.h (PxScroll.unblend (s.theme.get .scrollbarSliderActiveBg).bg s.theme.editor.bg) 4 133) &&
        !(PxScroll.ops { s with hoverPt := some (5, 5) }).any (· matches .rect _ _ 14 _ _ _ _)) ""
     check "V3 scroll: the slider shows only while the pointer is over its pane (VS Code's auto visibility)"
       ((PxScroll.ops { s with hoverPt := some (sl.band.x - 300, sl.band.y + 40) }).any (· matches .rect _ _ 14 _ _ _ 133)) ""
@@ -295,13 +297,13 @@ def pick (check : Check) : IO Unit := do
       (G.box.w == 600 && G.box.x == 420 && G.box.y == 32 && G.input.h == 26 && G.rows.size == G.g.nRows &&
        G.rows.all (·.h == 22) && G.rows[0]!.y == G.input.y + 30) s!"{repr G.box}"
     let ops := PxPick.ops s1
-    check "V3 pick: radius 12, the input with the focus border, the focused row on quickInputList.focusBackground"
-      (ops.any (· == .rect 420 32 600 G.box.h (s.theme.get .popup).bg 12) &&
+    check "V4 pick: radius 8 (modern UI), the input with the focus border, the focused row on quickInputList.focusBackground"
+      (ops.any (· == .rect 420 32 600 G.box.h (s.theme.get .popup).bg 8) &&
        ops.any (· == .stroke G.input.x G.input.y G.input.w 26 (s.theme.get .focusBorder).fg 1 6) &&
        ops.any (· == .rect G.rows[0]!.x G.rows[0]!.y G.rows[0]!.w 22 (s.theme.get .popupSel).bg 3)) ""
     check "V3 pick: key caps on the rows (11 point text in a 1 point box)" (ops.any (· matches .stroke _ _ _ 18 _ 1 3 _)) ""
-    check "V3 pick: the first alternative's caps; menus show macOS glyphs"
-      (PxPick.caps "Cmd-Shift-M, F10" == #["⌘", "⇧", "M"] && PxPick.macKeys "Cmd-Shift-P" == "⇧⌘P" && PxPick.isKeys "Cmd-Shift-Z, Cmd-Y" && !PxPick.isKeys "recently used") ""
+    check "V4 pick: the first alternative's caps in macOS's order; menus show macOS glyphs"
+      (PxPick.caps "Cmd-Shift-M, F10" == #["⇧", "⌘", "M"] && PxPick.macKeys "Cmd-Shift-P" == "⇧⌘P" && PxPick.isKeys "Cmd-Shift-Z, Cmd-Y" && !PxPick.isKeys "recently used") ""
     let c := PxFrame.toCell s1 (G.rows[2]!.x + 30) (G.rows[2]!.y + 5) true
     check "V3 pick: a point on row 2 → the cell of item row 2 (`rowAt`)"
       ((c.bind fun (col, row) => G.q.rowAt G.g col row) == some (G.q.scroll + 2, false)) s!"{c}"
@@ -361,20 +363,21 @@ def find (check : Check) : IO Unit := do
     let l := layout s1
     let p := l.px.get!
     let ed := p.tileRect ((p.tiles.find? (·.name == "editor")).get!)
-    check "V3 find: 419 × 33 at the editor's top right (14 in), the input 24"
-      (G.box.w == 419 && G.box.h == 33 && G.box.x + G.box.w + 14 == ed.x + ed.w && G.box.y == ed.y && G.input.h == 24) s!"{repr G.box} {repr ed}"
+    check "V4 find: 419 × 34, 4 under the editor's top right (14 in), the input 24"
+      (G.box.w == 419 && G.box.h == 34 && G.box.x + G.box.w + 14 == ed.x + ed.w && G.box.y == ed.y + 4 && G.input.h == 24) s!"{repr G.box} {repr ed}"
     let ok := G.buttons.all fun (_, r, b) =>
       ((PxFrame.toCell s1 (r.x + 5) (r.y + 5) true).bind fun (c, rw) => G.f.buttonAt l.find c rw) == some b
     check "V3 find: every button's point → its cell (`FindState.buttonAt`)" ok ""
     check "V3 find: the cursor in the focused input, the chevron is Replace"
       ((PxFrame.screen s1 (render s1 s1.cols s1.rows)).cursorPt == PxFind.cursor? s1 && (PxFind.cursor? s1).isSome &&
        PxFrame.actionAt? s1 (G.toggle.x + 3) (G.toggle.y + 3) none == some (.cmd .findReplace)) ""
-    check "V3 find: the widget's ops (radius 4, the focused input's border)"
-      ((PxFind.ops s1).any (· == .rect G.box.x G.box.y 419 33 (s.theme.get .widget).bg 4) &&
+    check "V4 find: the widget's ops (radius 8, a soft shadow, the focused input's border)"
+      ((PxFind.ops s1).any (· == .rect G.box.x G.box.y 419 34 (s.theme.get .widget).bg 8) &&
+       (PxFind.ops s1).any (· matches .shadow _ _ 419 34 _ 8 12 _) &&
        (PxFind.ops s1).any (· == .stroke G.input.x G.input.y G.input.w 24 (s.theme.get .focusBorder).fg 1 2)) ""
   let (s2, _) := update s1 (.app (.command .findReplace))
-  check "V3 find: the replace row: 66 high, its input and buttons"
-    ((PxFind.geo? s2).any fun G => G.box.h == 66 && G.replace.isSome && G.buttons.any (·.2.2 == .replaceAll)) ""
+  check "V4 find: the replace row: 64 high, its input and buttons"
+    ((PxFind.geo? s2).any fun G => G.box.h == 64 && G.replace.isSome && G.buttons.any (·.2.2 == .replaceAll)) ""
 
 /-- The title bar, dialogs, the toast (element 11). -/
 def overlays (check : Check) : IO Unit := do

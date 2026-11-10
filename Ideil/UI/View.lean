@@ -431,7 +431,18 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
   -- view is scrolled right past the start of a non-empty line
   let mark : Style := { th.dim with bg := base.bg }
   -- WP3-U8: indent guides in the leading blanks (never over a selected or diagnostic cell)
-  if s.prefs.chrome.indentGuides then
+  -- round 5 V4: with pixel chrome VS Code's guides: a 1 point line at the left edge of every indent
+  -- level (columns 0, 2, 4 … inside the indentation), decorations in points
+  if s.prefs.chrome.indentGuides && s.pxGeom.isSome && s.mode != .help then
+    let ind := Chrome.indentOf s.buf line
+    let mut c := 0
+    while c < ind do
+      if c ≥ s.scrollCol then
+        let gx := l.text.x + (c - s.scrollCol)
+        if gx ≥ right then break
+        scr := { scr with decos := scr.decos.push (.vline gx y 1 .left th.indentGuide.fg) }
+      c := c + 2
+  else if s.prefs.chrome.indentGuides then
     for c in Chrome.indentGuideCols s.buf line do
       if c < s.scrollCol then continue
       let gx := l.text.x + (c - s.scrollCol)
@@ -734,6 +745,16 @@ def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=
   let scr := if !s.prefs.chrome.panelButtons || l.panel.w < 8 then scr else
     scr.putStr l.panel.y (l.panel.x + l.panel.w - 4) " ⤢ ×" s.theme.panelHeader 4
   let scr := drawPanelHeaderButtons scr s l  -- round 4 M2: ` [+]` / ` [⟳]` before them
+  -- round 5 V4: with pixel chrome the body is on `panel.background` (VS Code's #191A1B), not the
+  -- editor's: the default-background cells of the body take it
+  let scr := if s.pxGeom.isNone then scr else Id.run do
+    let pbg := s.theme.panelHeader.bg
+    let mut scr := scr
+    for r in [l.panel.y + 1:l.panel.y + l.panel.h] do
+      for c in [l.panel.x:l.panel.x + l.panel.w] do
+        let cell := scr.get r c
+        if cell.style.bg == .default then scr := scr.set r c { cell with style := { cell.style with bg := pbg } }
+    return scr
   -- WP3-U1: the sidebar's border column ends in `┴` on the header row (terminal only)
   if s.isGui || l.sidebar.isEmpty then scr else
   scr.set l.panel.y (l.sidebar.x + l.sidebar.w - 1) { ch := '┴', style := s.theme.border }
@@ -1223,8 +1244,13 @@ GUI the screen also carries `decorations` (WP3-U1). -/
 def render (s : State) (cols rows : Nat) : Screen :=
   let s := { s with cols, rows }
   let l := layout s
-  { (renderCells s cols rows).fillDefaults s.theme.editor with
-    decos := decorations s l, images := images s l ++ splitImages s l,  -- U10a: light; C3; C4
+  let c := renderCells s cols rows
+  -- round 5 V4: the cells' own decorations (the pixel indent guides) first, none under the hover
+  -- or the completion list (they are cells over the text)
+  let pops : Array Rect := (s.hover?.map (hoverRect s l)).toArray ++ (s.completion?.map (completionRect s l)).toArray
+  let own := c.decos.filter fun | .vline x y _ _ _ _ => !pops.any (·.contains x y) | _ => true
+  { c.fillDefaults s.theme.editor with
+    decos := own ++ decorations s l, images := images s l ++ splitImages s l,  -- U10a: light; C3; C4
     webs := s.webDrawsGroup l ++ (if l.splitBorder.isEmpty then #[] else let s2 := s.inactiveLook; s2.webDrawsGroup (layout s2)) }  -- B8
 
 end Ideil.UI

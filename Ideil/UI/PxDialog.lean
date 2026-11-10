@@ -29,10 +29,10 @@ def font : Nat := 13
 def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
 def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
 
-def shadowOps (s : State) (b : PxRect) (r : Nat) : Array ChromeOp :=
-  let shadow := fgOf s .widgetShadow (.rgb 0 0 0)
-  (Array.range 4).map fun k => let k := k + 1
-    .rect (b.x - min b.x k) (b.y + k) (b.w + 2 * k) (b.h + k) shadow (r + k) (40 - 9 * k)
+/-- Round 5 V4: a soft shadow (`ChromeOp.shadow`): VS Code 1.145's `--vscode-shadow-xl` (`0 0 20px`
+black at 15 %) by default, `--vscode-shadow-lg` (`0 0 12px`, 14 %) for `blur` 12. -/
+def shadowOps (_s : State) (b : PxRect) (r : Nat) (blur : Nat := 20) : Array ChromeOp :=
+  #[.shadow b.x b.y b.w b.h (.rgb 0 0 0) r blur (if blur ≥ 20 then 38 else 36)]
 
 /-- The open dialog's box and its buttons' boxes (with their indices). -/
 structure Geo where
@@ -65,9 +65,10 @@ def dialogOps (s : State) : Array ChromeOp := Id.run do
   let m := s.uiMetrics
   let th := s.theme
   let b := G.box
-  let mut out := shadowOps s b VsM.radius
-  out := out.push (.rect b.x b.y b.w b.h (bgOf s .widget th.tabActiveBg) VsM.radius)
-  out := out.push (.stroke b.x b.y b.w b.h (fgOf s .widgetBorder th.borderLine) 1 VsM.radius)
+  -- round 5 V4: `.monaco-dialog-box`: `cornerRadius.xLarge` 12, `--vscode-shadow-xl`
+  let mut out := shadowOps s b 12
+  out := out.push (.rect b.x b.y b.w b.h (bgOf s .widget th.tabActiveBg) 12)
+  out := out.push (.stroke b.x b.y b.w b.h (fgOf s .widgetBorder th.borderLine) 1 12)
   let warn := G.d.buttons.any fun (_, a) => a == .discard || (match a with | .deletePath _ => true | _ => false)
   if m.icons then
     out := out.push (.icon (if warn then Codicon.warning else Codicon.cp "info") (b.x + 20) (b.y + 20) 32
@@ -84,7 +85,8 @@ def dialogOps (s : State) : Array ChromeOp := Id.run do
     let bg := if hov && !sel then bgOf s .buttonHoverBg bg else bg
     out := out.push (.rect r.x r.y r.w r.h bg 4)
     if sel then out := out.push (.stroke (r.x - min r.x 2) (r.y - min r.y 2) (r.w + 4) (r.h + 4) (fgOf s .focusBorder th.accent.fg) 1 6)
-    else out := out.push (.stroke r.x r.y r.w r.h (fgOf s .buttonBorder th.borderLine) 1 4)
+    -- round 5 V4: a secondary button's border is `button.secondaryBorder` (#333536 in Dark 2026, = `input.border`)
+    else out := out.push (.stroke r.x r.y r.w r.h (fgOf s .inputBorder (fgOf s .buttonBorder th.borderLine)) 1 4)
     let l := (G.d.buttons[i]!).1
     let lw := m.widthPt font 400 l
     out := out.push (.text (r.x + (r.w - min r.w lw) / 2) (r.y + (26 - min 26 (m.lineBox font)) / 2) l font
@@ -136,7 +138,7 @@ def toastOps (s : State) : Array ChromeOp := Id.run do
   let some (b, lines) := toast? s | return #[]
   let m := s.uiMetrics
   let th := s.theme
-  let mut out := shadowOps s b VsM.radius
+  let mut out := shadowOps s b VsM.radius 12
   out := out.push (.rect b.x b.y b.w b.h (bgOf s .notification th.tabActiveBg) VsM.radius)
   out := out.push (.stroke b.x b.y b.w b.h (fgOf s .notificationBorder th.borderLine) 1 VsM.radius)
   let sev := severityOf s.message

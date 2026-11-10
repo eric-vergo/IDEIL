@@ -64,6 +64,16 @@ def geo? (s : State) : Option Geo := do
 character in order, case-insensitive): what the list highlights. -/
 def matchIdx (query cand : String) : Array Nat := Id.run do
   let q := query.toList.map Char.toLower
+  -- round 5 V4: a contiguous occurrence first (VS Code's `matchesContiguousSubString`: `theme` in
+  -- `Light Theme` is the word, not `t…heme`), one at a word start preferred
+  let c := cand.toList.map Char.toLower
+  let n := q.length
+  if n > 0 && n ≤ c.length then
+    let starts := (List.range (c.length + 1 - n)).filter fun i => (c.drop i).take n == q
+    let wordStart (i : Nat) : Bool := i == 0 || !(c.getD (i - 1) ' ').isAlphanum
+    match starts.find? wordStart |>.orElse fun _ => starts.head? with
+    | some i => return (List.range n).toArray.map (· + i)
+    | none => pure ()
   let mut out := #[]
   let mut rest := q
   let mut i := 0
@@ -74,14 +84,17 @@ def matchIdx (query cand : String) : Array Nat := Id.run do
     i := i + 1
   return if rest.isEmpty then out else #[]
 
-/-- `Ctrl-Shift-P` → the caps `⌃ ⇧ P` (macOS's modifier glyphs, as VS Code labels keys). -/
+/-- `Ctrl-Shift-P` → the caps `⌃ ⇧ P` (macOS's modifier glyphs, as VS Code labels keys), the
+modifiers in macOS's order `⌃ ⌥ ⇧ ⌘` (round 5 V4: `Cmd-Shift-M` is `⇧ ⌘ M`, as VS Code shows it). -/
 def caps (keys : String) : Array String :=
   -- the first of the alternatives (`Cmd-Shift-M, F10`), its parts
   let first := ((keys.splitOn ", ").head?.getD keys).trimAscii.toString
-  ((first.splitOn "-").filter (!·.isEmpty)).toArray.map fun k =>
+  let cs := ((first.splitOn "-").filter (!·.isEmpty)).toArray.map fun k =>
     match k with
     | "Ctrl" => "⌃" | "Cmd" => "⌘" | "Shift" => "⇧" | "Alt" | "Opt" | "Option" => "⌥"
     | k => k
+  let mods := #["⌃", "⌥", "⇧", "⌘"].filter cs.contains
+  mods ++ cs.filter (!mods.contains ·)
 
 /-- A detail that is key names (`Cmd-P`, `F7`, `Cmd-Shift-Z, Cmd-Y`) rather than a tag. -/
 def isKeys (d : String) : Bool :=
@@ -112,6 +125,17 @@ def runs (label : String) (hl : Array Nat) : Array (String × Bool) := Id.run do
   if !cur.isEmpty then out := out.push (cur, curHl)
   return out
 
+/-- A light theme (the editor background's brightness): VS Code's registry defaults differ. -/
+def lightTheme (s : State) : Bool :=
+  match s.theme.editor.bg with | .rgb r g b => r.toNat + g.toNat + b.toNat > 384 | _ => false
+
+/-- A row's detail as (keys, group tag): `"Cmd-P  recently used"`, `"Cmd-P"`, `"other commands"`. -/
+def splitDetail (d : String) : String × String :=
+  match d.splitOn "  " with
+  | [k, t] => (k, t)
+  | [k] => if isKeys k then (k, "") else ("", k)
+  | _ => ("", d)
+
 def ops (s : State) : Array ChromeOp := Id.run do
   let some G := geo? s | return #[]
   let m := s.uiMetrics
@@ -125,10 +149,11 @@ def ops (s : State) : Array ChromeOp := Id.run do
   let shadow := fgOf s .widgetShadow (.rgb 0 0 0)
   let mut out : Array ChromeOp := #[]
   -- the shadow (a few widening translucent outlines), the box, its border
-  for k in [1:5] do
-    out := out.push (.rect (b.x - min b.x k) (b.y + k) (b.w + 2 * k) (b.h + k) shadow (12 + k) (40 - 8 * k))
-  out := out.push (.rect b.x b.y b.w b.h bg 12)
-  out := out.push (.stroke b.x b.y b.w b.h line 1 12)
+  -- round 5 V4: `.quick-input-widget`'s `box-shadow: var(--vscode-shadow-xl)` (`0 0 20px`, black at 15 %)
+  -- round 5 V4: `.modern-ui .quick-input-widget` radius `cornerRadius.large` 8 (not the base 12)
+  out := out.push (.shadow b.x b.y b.w b.h shadow VsM.radius 20 38)
+  out := out.push (.rect b.x b.y b.w b.h bg VsM.radius)
+  out := out.push (.stroke b.x b.y b.w b.h line 1 VsM.radius)
   -- the title row of an input prompt
   if let some tr := G.titleRow then
     out := out.push (.text (tr.x + 4) (tr.y + (rowH - min rowH (m.lineBox font)) / 2) (m.ellipsize font 600 q.title tr.w) font fg 600)
@@ -169,24 +194,33 @@ def ops (s : State) : Array ChromeOp := Id.run do
     -- the right part: keys as caps, then the tag dim; the close `×`
     let close := it.closeAction.isSome
     let mut rx := r.x + r.w - min (r.x + r.w) (4 + (if close then 20 else 0))
-    if close && m.icons then
+    -- round 5 V4: the row's action (×) only on the focused or hovered row (`.quick-input-list-entry-action-bar`)
+    if close && m.icons && (isSel || hov) then
       out := out.push (.icon (Codicon.cp "close") (r.x + r.w - 20) (r.y + 3) 16 rfg)
-    let parts := it.detail.splitOn "  "
-    let (keys, tag) := match parts with
-      | [k, t] => (k, t)
-      | [k] => if isKeys k then (k, "") else ("", k)
-      | _ => ("", it.detail)
+    let (keys, tag) := splitDetail it.detail
+    -- round 5 V4: a group's label only on its first row; a line above every group but the first
+    -- (`.quick-input-list-separator`, `.quick-input-list-separator-border`)
+    let prevTag := if fi == 0 then none else (q.filtered[fi - 1]?).map fun (j, _) => (splitDetail (q.items.getD j default).detail).2
+    let tag := if prevTag == some tag then "" else tag
+    if !tag.isEmpty && prevTag.isSome && !isSel then
+      out := out.push (.rect (r.x + 2) r.y (r.w - min r.w 4) 1 (fgOf s .pickerGroupBorder line))
     if !tag.isEmpty then
-      let tw := m.widthPt 12 400 tag
+      let tw := m.widthPt 11 400 tag
       rx := rx - min rx tw
-      out := out.push (.text rx (r.y + (rowH - min rowH (m.lineBox 12)) / 2) tag 12 (if isSel then selFg else dim))
+      out := out.push (.text rx (r.y + (rowH - min rowH (m.lineBox 11)) / 2) tag 11 (if isSel then selFg else dim))
       rx := rx - min rx 8
     if !keys.isEmpty then
       let cs := (caps keys).reverse
       for c in cs do
         let cw := max 12 (m.widthPt 11 400 c) + 10
         rx := rx - min rx cw
-        out := out.push (.stroke rx (r.y + 2) cw 18 (if isSel then selFg else line) 1 3)
+        -- `.monaco-keybinding-key`: `keybindingLabel.background` (#808080 at 17 %), its border
+        -- (#333333 at 60 %, the bottom #444444 at 60 %), 3 radius, 11 points, padding 3 5
+        let (kb, kbA, kl, kbot, klA) := if lightTheme s then (Color.rgb 221 221 221, 102, Color.rgb 204 204 204, Color.rgb 187 187 187, 102)
+          else (Color.rgb 128 128 128, 43, Color.rgb 51 51 51, Color.rgb 68 68 68, 153)
+        out := out.push (.rect rx (r.y + 2) cw 18 kb 3 kbA)
+        out := out.push (.stroke rx (r.y + 2) cw 18 (if isSel then selFg else kl) 1 3 (if isSel then 255 else klA))
+        if !isSel then out := out.push (.rect (rx + 3) (r.y + 19) (cw - 6) 1 kbot 0 klA)
         out := out.push (.text (rx + 5) (r.y + 2 + (18 - min 18 (m.lineBox 11)) / 2) c 11 rfg)
         rx := rx - min rx 4
     -- the label with the matched characters highlighted

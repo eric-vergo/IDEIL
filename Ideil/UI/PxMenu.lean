@@ -82,10 +82,8 @@ def levelOps (s : State) (b : Box) (selected : Bool) : Array ChromeOp := Id.run 
   let bg := bgOf s .menu (bgOf s .popup th.tabActiveBg)
   let fg := fgOf s .menu th.editor.fg
   let dim := th.dim.fg
-  let shadow := fgOf s .widgetShadow (.rgb 0 0 0)
-  let mut out : Array ChromeOp := #[]
-  for k in [1:4] do
-    out := out.push (.rect (bx.x - min bx.x k) (bx.y + k) (bx.w + 2 * k) (bx.h + k) shadow (8 + k) (36 - 9 * k))
+  -- round 5 V4: the menu's `box-shadow: 0 0 8px 2px widget.shadow` (#0000005C)
+  let mut out : Array ChromeOp := #[.shadow (bx.x - min bx.x 2) (bx.y - min bx.y 2) (bx.w + 4) (bx.h + 4) (.rgb 0 0 0) (VsM.radius + 2) 8 92]
   out := out.push (.rect bx.x bx.y bx.w bx.h bg VsM.radius)
   out := out.push (.stroke bx.x bx.y bx.w bx.h (fgOf s .menuBorder th.borderLine) 1 VsM.radius)
   let ov := m.overflow

@@ -477,7 +477,7 @@ SLOTS = [
     ("activityBarBorder", "activityBar.border", "", "", "activityBar.background", True),
     ("badge", "activityBarBadge.foreground", "activityBarBadge.background", "", "activityBar.background", True),
     ("tabBorder", "tab.border", "", "", TB, True),
-    ("tabBarBorder", "editorGroupHeader.tabsBorder", "", "", TB, True),
+    ("tabBarBorder", "editorGroupHeader.tabsBorder", "editorGroupHeader.connectedTabsBackground", "", TB, True),  # V4: bg = the connected strip
     ("tabHover", "tab.hoverForeground", "tab.hoverBackground", "", TB, True),
     ("tabInactiveFg", "tab.inactiveForeground", "", "", TB, True),
     ("tabUnfocusedActiveFg", "tab.unfocusedActiveForeground", "", "", TB, True),

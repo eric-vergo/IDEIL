@@ -531,17 +531,21 @@ and the command row says whether the behaviour is tested.
 | 13 Pixel chrome (V3) | Tab dirty dot | ● turns into × on hover | none | `V3Chrome: V3 tabs: hovering the dirty tab's button` | n.a. (GUI only) | `v3_reference_mouse` | not yet (QA-3) |
 | 13 Pixel chrome (V3) | Group actions: split / more | Split Editor (Join with a split) / the active tab's menu | none | `V3Chrome: V3 tabs: the split action at the strip's right → Split Editor`; `V3Chrome: V3 tabs shell: @tabs.split splits the editor` | n.a. (GUI only) | `chrome_v3_mouse` | not yet (QA-3) |
 | 13 Pixel chrome (V3) | Side bar title actions | New File / New Folder / Refresh (shown while over the side bar) | none | `V3Chrome: V3 side bar: hover background on the row under the pointer, the title actions` | n.a. (GUI only) | none | not yet (QA-3) |
-| 13 Pixel chrome (V3) | Tree rows / section headers (22 pt) | a point on a row → that row's cell (the cell rules: open, fold, menus) | none | `V3Chrome: V3 side bar: row 1 at 32 + 1 + 35 + 22` | n.a. (GUI only) | `v3_reference_mouse` | not yet (QA-3) |
+| 13 Pixel chrome (V3) | Tree rows / section headers (22 pt) | a point on a row → that row's cell (the cell rules: open, fold, menus) | none | `V3Chrome: V4 side bar: row 1 at 32 + 1 + 35 + 28` | n.a. (GUI only) | `v3_reference_mouse` | not yet (QA-3) |
 | 13 Pixel chrome (V3) | Breadcrumb segment | a point → the segment's first cell | none | `V3Chrome: V3 crumbs: a point on a segment → its first cell` | n.a. (GUI only) | none | not yet (QA-3) |
 | 13 Pixel chrome (V3) | Panel tab pills / icon actions | switch tabs / Close / Maximize / `+` / `⟳` | none | `V3Chrome: V3 panel: a pill's point → its tab's cell`; `V3Chrome: V3 panel: the close icon → the × cell` | n.a. (GUI only) | `chrome_v3_mouse` | not yet (QA-3) |
 | 13 Pixel chrome (V3) | Sashes (side bar gap, panel gap) | drag resizes; highlighted while hovered / dragged | none | `V3Chrome: V3 sash: the side bar's 4 point gap → its border` | n.a. (GUI only) | none | not yet (QA-3) |
-| 13 Pixel chrome (V3) | Overlay scrollbar sliders | a point on a slider → its track cell (drag, paging); hover / active colours | none | `V3Chrome: V3 scroll: a point on the slider → the track's cell`; `V3Chrome: V3 scroll: the hover colour under the pointer` | n.a. (GUI only) | none | not yet (QA-3) |
+| 13 Pixel chrome (V3) | Overlay scrollbar sliders | a point on a slider → its track cell (drag, paging); hover / active colours | none | `V3Chrome: V3 scroll: a point on the slider → the track's cell`; `V3Chrome: V4 scroll: the hover colour under the pointer` | n.a. (GUI only) | none | not yet (QA-3) |
 | 13 Pixel chrome (V3) | Title bar items, command center | `≡`, ← →, quick open, layout toggles (their bar cells) | none | `V3Chrome: V3 title: every item's point → its bar cell` | n.a. (GUI only) | none | not yet (QA-3) |
 | 13 Pixel chrome (V3) | Infoview strip pin / pause | press pins / pauses (their title cells) | none | none | `100_t1b_infoview_buttons` | `t1b_infoview` | not yet (QA-3) |
 | 13 Pixel chrome (V3) | Find widget chevron, buttons, fields | Replace row; ↑ ↓ × Aa Replace All (their bar cells) | none | `V3Chrome: V3 find: every button's point → its cell`; `V3Chrome: V3 find: the cursor in the focused input, the chevron is Replace` | n.a. (GUI only) | `chrome_v3_mouse` | not yet (QA-3) |
 | 13 Pixel chrome (V3) | Dialog buttons, quick pick rows, menu rows (pixel widgets) | a point → the reducer's cell of that button / row; outside: no cell under the cell box | none | `V3Chrome: V3 dialog: each button's point → its cell`; `V3Chrome: V3 pick: a point on row 2`; `V3Chrome: V3 menu: a point on row 1` | n.a. (GUI only) | `chrome_v3_mouse` | not yet (QA-3) |
 | 13 Pixel chrome (V3) | Message toast | — | n.a. (no handler, as the message line) | `V3Chrome: V3 toast:` | n.a. (GUI only) | none | n.a. (no handler) |
 | 13 Pixel chrome (V3) | Named targets (`@name` script steps, the targets file) | the test hook | none | `V3Chrome: V3 targets:`; `V3Chrome: V3 script: mouse press @name`; `V3Chrome: V3 shell: a scripted press on @status:gotoLine` | n.a. (GUI only) | `chrome_v3_mouse` | not yet (QA-3) |
+| 14 Visual polish (V4) | Connected editor tabs, packed widths, hover pills | the active tab joined to the editor (caps, shoulders); a point anywhere on a tab → its cells | none | `V4Polish: V4 tabs: packed at their natural widths`; `V4Polish: V4 tabs: a point anywhere on a packed tab`; `V3Chrome: V4 tabs: the active tab connected` | n.a. (GUI only) | `v3_reference_mouse` | not yet (QA-3) |
+| 14 Visual polish (V4) | Unified title bar | one 32 pt title row with the traffic lights; presses off the controls drag the window, a double press zooms | none | `V4Polish: V4 title: the traffic lights' inset moves ≡ ← →` | n.a. (GUI only) | `chrome_v3_mouse` | not yet (QA-3) |
+| 14 Visual polish (V4) | Pixel Problems rows | 22 pt rows with severity codicons; a point on a row → its cell row | none | `V4Polish: V4 problems: the row's message and place in the UI font, the error codicon`; `V4Polish: V4 problems: a point on row 0 → the cell of the list's first row` | n.a. (GUI only) | none | not yet (QA-3) |
+| 14 Visual polish (V4) | Pixel Welcome page | title, Start / Recent headings, actions as links; a point on a row → its cell row | none | `V4Polish: V4 welcome: the title, the Start heading and the actions as links in the UI font`; `V4Polish: V4 welcome: a point on New File → its cell row` | n.a. (GUI only) | `v3_empty_mouse` | not yet (QA-3) |
 
 ## Settings and environment
 
@@ -578,6 +582,7 @@ and the command row says whether the behaviour is tested.
 | `IDEIL_GUI_BIN` | env | none | none | `test_b8.py::test_viewer_jump_back` | none | test hook (the fake viewer) |
 | `IDEIL_GUI_DEMO` | env | none | `GuiFeatures: demo: quits through close + confirm`; `GuiFeatures: demo: zoom in and out reload the font` | none | none | test hook |
 | `IDEIL_GUI_FONT` | env | n.a. (a font file: what it changes is pixels, the default Menlo runs in every GUI test) | n.a. | n.a. | n.a. | none |
+| `IDEIL_GUI_UNFOCUSED` | env | none | `V4Polish: V4 shell: an inactive window's shell is the editor background` | n.a. (GUI only) | none | test hook (the inactive window's look in scripted shots) |
 | `IDEIL_GUI_NO_DIALOGS` | env | none | `W1Welcome: W1 stub: no dialogs → the path prompt` | none | `welcome_mouse` | test hook |
 | `IDEIL_GUI_QUIT_MS` | env | n.a. (test hook: the harnesses themselves set it) | n.a. | n.a. | n.a. | test hook; `scripts/mac-menu-check.sh` |
 | `IDEIL_GUI_SCRIPT` | env | none | none | none | `qa_smoke`; `targets_mouse` | test hook |
@@ -607,7 +612,9 @@ and the command row says whether the behaviour is tested.
 | `IDEIL_SHELL_ARGS` | env | none | none | `61_terminal_echo`; `62_terminal_resize_scroll` | none | none |
 | `IDEIL_SPANS_CHECK` | env | n.a. (debug output only: it adds a trace / self-check, no user-visible behaviour) | n.a. | n.a. | n.a. | none |
 | `IDEIL_THEME` | env | `Unit: IDEIL_THEME=light start`; `Unit: IDEIL_THEME=off built-in` | `F4Fixes: QA6-407: theme save names IDEIL_THEME's path` | `62_theme_light` | none | none |
+| `IDEIL_TITLEBAR` | env | none | `V4Polish: V4 title: the traffic lights' inset moves ≡ ← →`; `V4Polish: V4 title: the no-drag rectangles are the title row's items and the command center` | n.a. (GUI only) | `v3_reference_mouse` | not yet (QA-3) |
 | `IDEIL_TOOLCHAIN` | env | n.a. (the Linux toolchain path (CI), macOS resolves the toolchain through elan) | n.a. | n.a. | n.a. | none |
+| `IDEIL_UI_TEXT` | env | none | none | n.a. (GUI only) | `v3_reference_mouse` | none (`stb`: V1's text path, for comparison) |
 | `IDEIL_PX_CHROME` | env | none | `V1Pixel: V1 status ops: none without pixel geometry` | n.a. (GUI only) | none | `docs/decisions/WP5-V1-pixel-chrome.md` |
 | `IDEIL_VIEWER` | env | none | none | `test_b8.py::test_viewer_jump_back`; `96_blueprint_viewer_tui` | none | `docs/status/WP5-B8.md` (real-input table: terminal viewer) |
 | `IDEIL_WATCH_THEN_MS` | env | n.a. (tuning knob of the engine workers: its default runs in every engine test, changing it is a measurement, not a feature) | n.a. | n.a. | n.a. | none |
