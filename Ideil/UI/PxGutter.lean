@@ -6,8 +6,8 @@ import Ideil.UI.Codicon
 
 The cell gutter's marker column showed `E` / `W` / `I` and `✦` right before the text (in the
 pixel GUI the letter read as part of the code: `Wtheorem`). With pixel chrome the cell is left
-blank (`View.drawEditorRow`) and the mark is a 12 point codicon centred on the marker cell's left
-edge (over the blank spacer cell before it, clear of the text): `error` / `warning` / `info` in
+blank (`View.drawEditorRow`) and the mark is a 9 point codicon starting 3 points into the
+spacer cell before it (clear of the digits and of the text): `error` / `warning` / `info` in
 `editorError/Warning/Info.foreground` (VS Code's glyph-margin icons), `light-bulb` in
 `editorLightBulb.foreground` (#FFCC00). A press on the cell keeps its cell rule (the fixes, the
 message).
@@ -40,7 +40,7 @@ def groupOps (st : State) (p : PxLayout) : Array ChromeOp := Id.run do
       else none
     if let some (cp, c) := mark? then
       let (x, y) := p.cellPt p.tiles col (l.gutter.y + r)
-      out := out.push (.icon cp (x - min x 6) (y + (p.geom.cellH / 100 - min (p.geom.cellH / 100) 12) / 2) 12 c)
+      out := out.push (.icon cp (x - min x 3) (y + (p.geom.cellH / 100 - min (p.geom.cellH / 100) 9) / 2) 9 c)
   return out
 
 def ops (s : State) : Array ChromeOp :=
