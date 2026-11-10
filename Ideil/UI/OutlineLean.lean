@@ -468,6 +468,24 @@ def mergeLean (eng syn : Array UISymbol) (byLine : Bool := true) : Array UISymbo
   for x in extra.extract j extra.size do
     out := out.push { x with depth := depthOf x }
   return out
+
+/-- F-12 (QA8-101): engine rows `eng` answered for an older text, checked against the current
+`lines` and its scan `syn`: a row whose name still stands at its `selection` start is kept; else
+it takes the position of the scanner row of the same name and kind; else it is dropped (the
+declaration was deleted or undone). The scanner's own declarations are then merged in. -/
+def reanchorLean (eng syn : Array UISymbol) (lines : Array String) : Array UISymbol :=
+  let short (n : String) : String :=
+    let n := ((n.splitOn ".").getLast?.getD n)
+    ((n.dropWhile (· == '«')).toString.takeWhile (· != '»')).toString
+  let stands (e : UISymbol) : Bool :=
+    let t := String.ofList ((lines.getD e.selection.1.line "").toList.drop e.selection.1.col)
+    let k := short e.name
+    !k.isEmpty && (t.startsWith k || t.startsWith ("«" ++ k))
+  let kept := eng.filterMap fun e =>
+    if stands e then some e
+    else (syn.find? fun x => x.kind == e.kind && short x.name == short e.name).map fun x =>
+      { e with selection := x.selection, range := x.range }
+  mergeLean kept syn
 -- WP5-O1b end
 
 end Outline

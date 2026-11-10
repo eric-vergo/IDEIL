@@ -103,7 +103,37 @@ def nestedWorkspace (check : Check) : IO Unit := do
       (r.source == "none" && r.warning? == some "dependencies not downloaded in Other (ghost): Build (F7) fetches them") s!"{repr r.warning?}"
   | _, _ => check "QA8-112 workspaces found" false ""
 
+/-- QA8-101: rows of an engine answer for an older text follow the current text at once. -/
+def outlineStale (check : Check) : IO Unit := do
+  let sym (n : String) (l : Nat) : UISymbol :=
+    { name := n, kind := "declaration", selection := (⟨l, 4⟩, ⟨l, 4 + n.length⟩), depth := 0, range := (⟨l, 0⟩, ⟨l, 20⟩) }
+  -- the engine answered for gen 3 (with `zzz_tmp` on line 2); an undo (gen 4) removed it
+  let g0 := gui (infoview := false)
+  let d0 := g0.cur
+  let d := { d0 with buf := Buffer.ofString "def a : Nat := 1\ndef b : Nat := 2\n", editGen := 4,
+                     symbols := #[sym "a" 0, sym "b" 1, sym "zzz_tmp" 2], symbolsGot := some 3, symbolsSyn := false }
+  let s := { g0 with docs := #[d], active := 0 }
+  let s1 := RunChrome.kick s
+  check "QA8-101 kick after an undo: the removed declaration leaves the outline at once"
+    ((s1.cur.symbols.map (·.name)) == #["a", "b"]) s!"{s1.cur.symbols.map (·.name)}"
+  -- a line inserted above: the engine rows re-anchor to the scan's lines
+  let d2 := { d with buf := Buffer.ofString "\ndef a : Nat := 1\ndef b : Nat := 2\ndef c : Nat := 3\n", symbols := #[sym "a" 0, sym "b" 1] }
+  let s2 := RunChrome.kick { g0 with docs := #[d2], active := 0 }
+  check "QA8-101 kick after an insert above: rows re-anchored, the typed `c` listed"
+    ((s2.cur.symbols.map fun x => (x.name, x.selection.1.line)) == #[("a", 1), ("b", 2), ("c", 3)])
+    s!"{s2.cur.symbols.map fun x => (x.name, x.selection.1.line)}"
+  -- a late answer for an older text does not bring the removed name back
+  let d3 := { d with symbols := #[], symbolsAsk := some (7, 3, 0) }
+  let m := State.engineOutline d3 7 #[sym "a" 0, sym "b" 1, sym "zzz_tmp" 2]
+  check "QA8-101 an answer for an older text: rows the current text lacks are dropped"
+    ((m.map (·.name)) == #["a", "b"]) s!"{m.map (·.name)}"
+  -- an answer for the current text is kept as it is (engine-only rows too)
+  let d4 := { d with symbols := #[], symbolsAsk := some (8, 4, 0) }
+  let m4 := State.engineOutline d4 8 #[sym "a" 0, sym "b" 1, { sym "inst" 1 with name := "instReprB" }]
+  check "QA8-101 an answer for the current text: unchanged" (m4.size == 3) s!"{m4.map (·.name)}"
+
 def run (check : Check) : IO Unit := do
+  outlineStale check
   splitInfoview check
   nestedWorkspace check
 
