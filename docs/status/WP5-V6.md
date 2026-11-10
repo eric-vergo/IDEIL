@@ -49,6 +49,16 @@ still not VS Code-like: the tree's inline input (a quick input), no image checke
 toast's new close button); two runs identical; goldens regenerated with `--update-goldens` (only
 that file changed). The other six states are pixel-identical to the goldens (V4/V5 regions stable).
 
-## Acceptance
+## Acceptance (worktree `wt-v6` with main `c72a60b` merged)
 
-(see the end of this file)
+| Check | Result |
+|---|---|
+| `lake build --wfail` (default + test exes, `ideil-gui`) | Build completed successfully |
+| `bash scripts/qa.sh` | QA PASS (full, 537 s): unit 1074, gui stub 2207, engine-unit 303 passed 0 failed; purity, abbrev-sync, theme-sync ok; feature-coverage PASS; pty Ran 222, OK (skipped=4) |
+| `bash tests/engine/run.sh` | engine tests: 298 passed, 0 failed |
+| `bash scripts/home-leak-check.sh` ×3 | nothing written under HOME ×3 |
+| `bash scripts/gui-regress.sh` | PASS (goldens PASS after the regeneration; idle-cpu 30 ms in 10 s, 0 %) |
+| `bash scripts/mac-menu-check.sh` | PASS |
+| `bash scripts/mac-smoke.sh` | MAC SMOKE PASS: gui-smoke PASS (632 s, complete: the V6 section and the t1b flows included), bundle-app --test OK, the bundle ships ideil-engine, mathlib-check PASS, rt-test, native-test |
+| fallbacks (`v3_reference_mouse` + sweep a) | `IDEIL_UI_TEXT=stb`, `IDEIL_TITLEBAR=native`: all shots; `IDEIL_PX_CHROME=off`: runs (the cell GUI: all 11 sweep shots), the reference script stops at its first named target after `v3_3` (named targets exist only with pixel chrome, as before) |
+| C files | `c/ideil_gui.h` 64, `c/ideil_gui.c` 98 lines (under 100; PURITY rows unchanged: no new file) |
