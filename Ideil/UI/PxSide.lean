@@ -321,7 +321,9 @@ def sidebarOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
       out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (fgOf s .iconFg th.dim.fg))
   let rs := rows s l
   let hdr := rs.map (·.header)
-  let focused := s.focus == Focus.sidebar
+  -- round 5 V7 (sweep): while the inline input has the focus, the tree's selection is the inactive one
+  -- (one focus ring: the input's)
+  let focused := s.focus == Focus.sidebar && s.treeInline?.isNone
   let selBg := if focused then bgOf s .listActiveSel th.tabActiveBg else bgOf s .listInactiveSel th.tabActiveBg
   out := out.push (.clip p.sidebar.x (tr.y + tr.h) p.sidebar.w (p.sidebar.h - min p.sidebar.h (tr.h + 2)))
   for k in [0:rs.size] do

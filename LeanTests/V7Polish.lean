@@ -40,6 +40,9 @@ def tree (check : Check) : IO Unit := do
     (((PxSide.rows (typeIn sn "notes.md") l)[2]!.icon.map (·.1)) == some PxIcons.cpMarkdown) ""
   check "V7 tree: the caret is the input's (1 point, in the side bar)"
     ((PxChrome.cursor? sn).any fun (x, _) => x < (l.px.get!).sidebar.x + (l.px.get!).sidebar.w) ""
+  let sf0 := { sn with focus := .sidebar }
+  check "V7 sweep: while the inline input is open the tree's selection has no focus ring (the input has the one)"
+    (!(PxSide.sidebarOps sf0 l.px.get!).any fun | .stroke _ _ _ 22 _ 1 0 _ => true | _ => false) ""
   -- a duplicate: VS Code's message, the error colours, Enter keeps the input open
   let sd := typeIn sn "README.md"
   check "V7 tree: a duplicate name shows VS Code's message (an error)"
