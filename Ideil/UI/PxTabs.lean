@@ -365,7 +365,9 @@ group's active tab, as the shell's right press on its cell). -/
 def actionAt? (s : State) (x y : Nat) : Option (Sum Command (Nat × Nat)) := do
   let st ← (strips s).find? (·.rect.contains x y)
   let (cp, _) ← (actionBoxes st).find? (·.2.contains x y)
-  if cp == cpSplit then return .inl (if (layout s).splitBorder.isEmpty then .splitEditor else .joinEditors)
+  -- F-3 (QA8-319): always Split Editor (VS Code's button never joins): with two groups, IDEIL's
+  -- maximum, it says so (`splitEditor`'s message) instead of joining them
+  if cp == cpSplit then return .inl .splitEditor
   let t ← st.tabs.find? (·.active)
   return .inr (st.cells.x + t.cx, st.cells.y)
 

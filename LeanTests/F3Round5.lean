@@ -218,6 +218,13 @@ def parity (check : Check) : IO Unit := do
   let r := (gd.runMenuAction Command.run (.closeRight 1)).1
   check "QA8-319 Close to the Right of b.lean: c.lean closes, the unsaved d.lean stays"
     (r.docs.map (·.doc.path.toString) == #["/w/a.lean", "/w/b.lean", "/w/d.lean"] && r.cur.doc.path.toString == "/w/b.lean") s!"{r.docs.map (·.doc.path)}"
+  -- the split button with two groups: no join, IDEIL's maximum said
+  let sp := (Command.run .splitEditor g).1
+  let some st2 := (PxTabs.strips sp)[1]? | check "QA8-319 second strip" false ""; return
+  let some (_, b2) := (PxTabs.actionBoxes st2).find? (·.1 == PxTabs.cpSplit) | check "QA8-319 split box" false ""; return
+  check "QA8-319 the second group's split button splits (no join): Split Editor, which says two groups is the maximum"
+    (PxTabs.actionAt? sp (b2.x + 2) (b2.y + 2) == some (.inl .splitEditor) &&
+     ((Command.run .splitEditor sp).1.message.startsWith "The editor is already split") && (Command.run .splitEditor sp).1.isSplit) ""
   let a := (gd.runMenuAction Command.run .closeAll).1
   check "QA8-319 Close All keeps only the unsaved tab" (a.docs.map (·.doc.path.toString) == #["/w/d.lean"]) s!"{a.docs.map (·.doc.path)}"
 
