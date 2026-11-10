@@ -274,3 +274,21 @@ build, force, rebuild on save with its 2 s debounce, a failed rebuild's banner),
 PLAN-3 infoview checklist), `t1b_chrome` (every chrome target by name with its effect), `t1b_search`.
 Limits: patterns lose repeated spaces (`2 goals` for `Tactic state  2 goals`); key routing into a
 focused page (Cmd-F, Cmd-C) is native and stays real-input QA.
+
+## Golden images (WP5-T1b)
+
+`scripts/gui-regress.sh` ends with `tests/gui/golden.sh`: `tests/gui/golden_mouse.txt` (the V3/V4 reference state
+of `scripts/v3-shots.sh`, with an `expect` before each shot so a golden never catches a half-drawn frame) on a copy
+of `tests/fixtures/v3review` at the fixed path `/tmp/ideil-golden/review` (no random folder name anywhere on
+screen), and `golden_empty_mouse.txt` (the empty window). Seven states: `v3_0_empty` … `v3_6_find`, stored in
+`tests/gui/golden/` at point resolution (1440 × 900, the Retina shot averaged over 2 × 2 pixels: 40–120 KB each).
+`tests/gui/golden_cmp.py` compares: per channel ±8, at most 0.5 % of the unmasked pixels; masks: the status bar
+card (`@card:status`, from the run's `probe targetrects`: the check's timing, and V5's spacing changes there) and
+the text cursor (`probe cursorpt`). On a failure it writes `<out>/golden/<name>.diff.png` (the shot darkened,
+differing pixels magenta, masks blue). Non-Retina displays: SKIP with a message (the shots are not 2880 wide).
+
+- Update after an intended visual change: `bash scripts/gui-regress.sh --update-goldens` (or
+  `bash tests/gui/golden.sh <out> --update-goldens`), look at every `tests/gui/golden/*.png` with the Read tool, commit.
+- A mask for another region: append `x,y,w,h` (points) or `@target` / `@prefix*` to the `golden_cmp.py` call in
+  `golden.sh`.
+- `GOLDEN_ENV="K=V …"` passes settings to the app (`GOLDEN_ENV=IDEIL_UI_TEXT=stb` must fail: the mutation check).
