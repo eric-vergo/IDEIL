@@ -289,6 +289,8 @@ def reducer (check : Check) : IO Unit := do
      s1.message.startsWith "The blueprint is out of date (Cayley, Main)") s1.message
   check "B9 verdict stale: the status item says rebuilding: Cayley, Main" ((Chrome.blueprintItem (Chrome.bpOf s1)) == "▤ blueprint :9 · rebuilding: Cayley, Main")
     (Chrome.blueprintItem (Chrome.bpOf s1))
+  let s1b := s1.applyEngineUpdate { build := some { lines := #["$ lake exe vbp build --verbose"], running := true, summary := "vbp build: running 0.1 s", kind := .blueprint } }
+  check "B9 background rebuild: its Build panel output does not pop the panel up" (!s1b.build.visible && s1b.build.data.running) ""
   check "B9 verdict stale: the banner on both blueprint tabs" (evals sc1 == #[(home, "banner-building"), (two, "banner-building")]) s!"{evals sc1}"
   -- the build ends: only the tab whose page changed reloads
   let endWith (s : State) (f : BlueprintFinished) : State × Array Cmd :=

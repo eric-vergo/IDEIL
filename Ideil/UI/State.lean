@@ -1278,7 +1278,8 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
       | some d =>
         -- a new run (fewer lines than before) clears the jump selection
         let sel := if d.lines.size < s.build.data.lines.size then none else s.build.sel
-        { data := d, visible := true, sel }
+        -- round 5 B9: a background blueprint rebuild leaves the panel as it was
+        { data := d, visible := s.build.visible || !s.bpAuto.background, sel }
       | none => s.build
     blueprint := match u.blueprint with | some b => s.blueprint.apply b | none => s.blueprint }  -- round 4 B1
   |> fun s' => if u.build.isSome then s'.ensureVisible else s'
