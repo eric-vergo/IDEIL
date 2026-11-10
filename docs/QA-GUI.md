@@ -40,6 +40,41 @@ process whose frontmost is true'` (Automation), `osascript -e 'tell application 
 code 63'` (Accessibility), `screencapture -x /tmp/probe.png` (Screen Recording: `could not create
 image from display` when missing).
 
+## Safety: the machine must never shut down, restart, log out or sleep (round 5 F-3)
+
+Eric's hard rule since the incident of 2026-11-10 16:28 (`docs/decisions/WP5-F3-shutdown-incident.md`:
+a synthetic Cmd-Q through the global HID event tap was followed by the IDEIL process asking loginwindow
+for the shutdown dialog). Built into the tools; every agent inherits it:
+
+1. Never run `shutdown`, `halt`, `reboot`, `pmset sleepnow`, `launchctl reboot`, or `osascript` telling
+   System Events / Finder / loginwindow to shut down, restart, log out or sleep. Never touch the Apple
+   menu, the menu-bar extras, the Dock, Control Centre or loginwindow.
+2. `scripts/mac-drive.sh` posts every pointer and key event **to the pinned IDEIL pid only**
+   (`CGEventPostToPid`, `IDEIL_PID`), and refuses (exit 3, nothing posted) when that pid is not the
+   frontmost application or when a pointer event's point is not on one of its windows (checked at
+   event time, front to back).
+3. Keys: an allow-list of ordinary key codes (letters, digits, punctuation, Return, Tab, Space,
+   Backspace, Esc, F1–F12, Home / End / PgUp / PgDn / Delete, arrows; the four modifiers); refused:
+   any other code (power, eject, media, brightness, volume, globe / fn, caps lock), Ctrl+Option+Cmd
+   together, Cmd-Q with Shift / Option / Ctrl, Cmd-Option-Esc, Cmd-Tab, Cmd-Space, Ctrl-Space,
+   Ctrl-arrows. Text goes as Unicode key events to the pid (no System Events `keystroke`).
+4. Event types: only LeftMouseDown / Up / Dragged, RightMouseDown / Up, OtherMouseDown / Up,
+   MouseMoved, ScrollWheel and KeyDown / KeyUp, every field set explicitly; no system-defined (NX)
+   events, no event taps. `bash scripts/mac-drive.sh selftest` prints what the helpers would post
+   (nothing is posted) and checks the refusals: run it and read it before real input.
+5. Pointer input into IDEIL's GL view: pid-posted mouse events do not reach it, so presses go
+   **in-process**: start the instance with `IDEIL_GUI_INJECT=<file>` and use
+   `mac-drive.sh itap <target> <ms> [n]` (`c/ideil_gui_inject.m`: NSEvents posted into the app's own
+   queue: AppKit's and GLFW's real path, nothing leaves the process). The scripted GUI
+   (`mouse click @target`: press + release in one frame) and the stub tests cover the rest.
+   `tests/gui/mac_tap_check.sh` also starts its instance with `c/ideil_aeguard.c` (every Apple Event
+   the instance would send is logged and refused).
+6. AX presses (`AXPress`, `menu <Menu> <Item>`) only on elements of the pinned pid; `menu` refuses the
+   Apple menu and any power / session item; `activate` works by pid (never by bundle id: a
+   user-launched `/Applications/IDEIL.app` shares it).
+7. The global HID tap is not used (`IDEIL_DRIVE_POST=hid` is a guarded override that is not to be
+   used while the incident's mechanism is unexplained).
+
 ## Real input: `scripts/mac-drive.sh`
 
 ```

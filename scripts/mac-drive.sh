@@ -18,6 +18,10 @@
 #   click <x> <y> [n]         left click (n = 2/3: double/triple) at a screen point
 #   tap <x> <y> [ms]          left press of `ms` milliseconds (default 8; 1 ms = a trackpad tap), no
 #                             pointer motion before it (round 5 F-3, QA8-302)
+#   itap <target> <ms> [n] [right]
+#                             n in-process taps of `ms` ms on a named target (the app started with
+#                             IDEIL_GUI_INJECT=<file>; c/ideil_gui_inject.m): AppKit's own event path,
+#                             nothing posted to the system
 #   rightclick <x> <y>        right click
 #   clickcell <col> <row> [n] click a cell centre (cell + click)
 #   drag <x1> <y1> <x2> <y2>  left drag
@@ -33,6 +37,11 @@
 #   shot <png>                screencapture of the IDEIL window only (-l <window id>)
 #   fullshot <png>            screencapture of the whole screen
 #   pid                       the IDEIL process id
+#   selftest                  print the events the helpers would post (nothing posted) and check the refusals
+# F-3 SAFETY (docs/QA-GUI.md "Safety", docs/decisions/WP5-F3-shutdown-incident.md): every pointer and key
+# event goes to the pinned pid only (CGEventPostToPid), only when it is frontmost, pointer events only inside
+# its windows, key codes from an allow-list, no Ctrl+Option+Cmd chord, no Cmd-Q with another modifier, no
+# System Events keystrokes; menus are IDEIL's own (never the Apple menu, never a power / session item).
 # IDEIL_PID=<pid> picks the process when several run (default: the newest).
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -40,6 +49,8 @@ bundle_id="io.github.eric-vergo.ideil"
 
 die() { echo "mac-drive: $*" >&2; exit 1; }
 jxa() { osascript -l JavaScript "$here/mac-drive.js" "$@"; }
+# F-3 SAFETY: every event-posting helper is pinned to the IDEIL pid (docs/QA-GUI.md "Safety")
+ev() { need_pid; IDEIL_DRIVE_PID="$pid" osascript -l JavaScript "$here/mac-drive.js" "$@"; }
 
 ideil_pid() {
   if [ -n "${IDEIL_PID:-}" ]; then echo "$IDEIL_PID"; return; fi
@@ -161,12 +172,11 @@ key() {
   done
   local code
   if code="$(keycode "$k")" && { [ ${#mods[@]} -gt 0 ] || [ ${#k} -gt 1 ]; }; then
-    jxa key "$code" ${mods[@]+"${mods[@]}"}
+    ev key "$code" ${mods[@]+"${mods[@]}"}
   elif [ ${#mods[@]} -gt 0 ]; then
     die "no key code for '$k' with modifiers"
   else
-    local esc="${k//\\/\\\\}"; esc="${esc//\"/\\\"}"
-    osascript -e "tell application \"System Events\" to keystroke \"$esc\""
+    ev type "$k"  # F-3: Unicode key events to the pinned pid (no System Events keystroke)
   fi
 }
 
@@ -175,11 +185,9 @@ shift
 case "$cmd" in
   pid) need_pid; echo "$pid" ;;
   activate)
+    # F-3: by pid only (the bundle id is shared with a user-launched /Applications/IDEIL.app)
     need_pid
-    if osascript -e "tell application id \"$bundle_id\" to activate" >/dev/null 2>&1 &&
-       [ "$(osascript -e 'tell application "System Events" to get unix id of first process whose frontmost is true')" = "$pid" ]; then
-      :
-    else
+    if [ "$(jxa frontpid)" != "$pid" ]; then
       osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $pid) to true" \
         >/dev/null || die "cannot activate pid $pid"
     fi
@@ -196,23 +204,28 @@ case "$cmd" in
   target) [ $# -eq 1 ] || die "usage: target <name>"; target "$1" ;;  # round 5 V3
   clicktarget)
     [ $# -ge 1 ] || die "usage: clicktarget <name> [n]"
-    read -r x y < <(target "$1"); jxa click "$x" "$y" left "${2:-1}" >/dev/null; echo "$x $y" ;;
+    read -r x y < <(target "$1"); ev click "$x" "$y" left "${2:-1}" >/dev/null; echo "$x $y" ;;
   targets) need_pid; grep -v '^#' "$(targets_file)" ;;
-  click) [ $# -ge 2 ] || die "usage: click <x> <y> [n]"; jxa click "$1" "$2" left "${3:-1}" >/dev/null ;;
-  tap) [ $# -ge 2 ] || die "usage: tap <x> <y> [ms]"; jxa tap "$1" "$2" "${3:-8}" >/dev/null ;;  # F-3 (QA8-302)
-  rightclick) [ $# -eq 2 ] || die "usage: rightclick <x> <y>"; jxa click "$1" "$2" right 1 >/dev/null ;;
+  click) [ $# -ge 2 ] || die "usage: click <x> <y> [n]"; ev click "$1" "$2" left "${3:-1}" >/dev/null ;;
+  tap) [ $# -ge 2 ] || die "usage: tap <x> <y> [ms]"; ev tap "$1" "$2" "${3:-8}" >/dev/null ;;  # F-3 (QA8-302)
+  itap)  # F-3: in-process taps (c/ideil_gui_inject.m): the instance was started with IDEIL_GUI_INJECT=<file>
+    [ $# -ge 2 ] || die "usage: itap <target> <ms> [n] [right]"; need_pid; [ -n "${IDEIL_GUI_INJECT:-}" ] || die "itap: set IDEIL_GUI_INJECT"
+    xy="$(awk -v n="$1" '$1 == n { printf "%d %d\n", $2 + $4 / 2, $3 + $5 / 2; f = 1 } END { if (!f) exit 1 }' "$(targets_file)")" || die "no target $1"
+    echo "tap $xy $2 ${3:-1} ${4:-}" >>"$IDEIL_GUI_INJECT" ;;
+  rightclick) [ $# -eq 2 ] || die "usage: rightclick <x> <y>"; ev click "$1" "$2" right 1 >/dev/null ;;
   clickcell)
     [ $# -ge 2 ] || die "usage: clickcell <col> <row> [n]"
-    read -r x y < <(cell "$1" "$2"); jxa click "$x" "$y" left "${3:-1}" >/dev/null; echo "$x $y" ;;
-  drag) [ $# -eq 4 ] || die "usage: drag <x1> <y1> <x2> <y2>"; jxa drag "$@" >/dev/null ;;
-  move) [ $# -eq 2 ] || die "usage: move <x> <y>"; jxa move "$1" "$2" >/dev/null ;;
-  wheel) [ $# -ge 3 ] || die "usage: wheel <x> <y> <notches> [shift]"; jxa wheel "$@" >/dev/null ;;  # WP4-W5
+    read -r x y < <(cell "$1" "$2"); ev click "$x" "$y" left "${3:-1}" >/dev/null; echo "$x $y" ;;
+  drag) [ $# -eq 4 ] || die "usage: drag <x1> <y1> <x2> <y2>"; ev drag "$@" >/dev/null ;;
+  move) [ $# -eq 2 ] || die "usage: move <x> <y>"; ev move "$1" "$2" >/dev/null ;;
+  wheel) [ $# -ge 3 ] || die "usage: wheel <x> <y> <notches> [shift]"; ev wheel "$@" >/dev/null ;;  # WP4-W5
   key) [ $# -ge 1 ] || die "usage: key <key> [cmd] [shift] [alt] [ctrl]"; key "$@" >/dev/null ;;
-  type)
-    t="$*"; t="${t//\\/\\\\}"; t="${t//\"/\\\"}"
-    osascript -e "tell application \"System Events\" to keystroke \"$t\"" >/dev/null ;;
+  type) ev type "$*" >/dev/null ;;  # F-3: Unicode key events to the pinned pid
   menu)
     [ $# -eq 2 ] || die "usage: menu <Menu> <Item>"; need_pid
+    # F-3 SAFETY: IDEIL's own named menus only, never the Apple menu or a power / session item
+    case "$1" in Apple|""|*$'\xef\xa3\xbf'*) die "REFUSED: menu '$1' is not one of IDEIL's" ;; esac
+    if printf '%s' "$2" | grep -qiE 'shut ?down|restart|log ?out|sleep|lock screen|force quit'; then die "REFUSED: menu item '$2'"; fi
     osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to click menu item \"$2\" of menu \"$1\" of menu bar item \"$1\" of menu bar 1" >/dev/null ;;
   menus)
     need_pid
@@ -230,5 +243,21 @@ case "$cmd" in
   fullshot)
     [ $# -eq 1 ] || die "usage: fullshot <png>"
     screencapture -x "$1" || die "screencapture failed"; echo "$1" ;;
+  selftest)  # F-3 SAFETY: the events the helpers WOULD post (nothing is posted), and the refusals
+    export IDEIL_DRIVE_DRYRUN=1 IDEIL_DRIVE_DRYFRAME="100 100 800 600"; pid=${IDEIL_PID:-1}; export IDEIL_PID=$pid
+    fails=0
+    want_ok() { local o; if o="$("$@" 2>&1)"; then printf '%s\n' "$o" | sed 's/^/  /'; else echo "FAIL (refused): $*: $o"; fails=$((fails+1)); fi; }
+    want_no() { local o; if o="$("$@" 2>&1)"; then echo "FAIL (posted): $*"; fails=$((fails+1))
+      elif printf '%s' "$o" | grep -q 'REFUSED\|refused'; then echo "  refused as wanted: $* -> ${o##*: }"
+      else echo "FAIL (error, not a refusal): $*: $o"; fails=$((fails+1)); fi; }
+    echo "== allowed (dry run)"
+    want_ok ev tap 400 300 8; want_ok ev click 400 300 left 1; want_ok ev key 12 cmd; want_ok ev key 1 ctrl
+    want_ok ev wheel 400 300 2; want_ok ev type "ab"
+    echo "== refused"
+    want_no ev tap 50 50 8; want_no ev click 400 5 left 1; want_no ev key 12 cmd shift; want_no ev key 12 cmd ctrl
+    want_no ev key 12 cmd alt; want_no ev key 1 ctrl alt cmd; want_no ev key 53 cmd alt; want_no ev key 48 cmd
+    want_no ev key 49 cmd; want_no ev key 126 ctrl; want_no ev key 63; want_no ev key 57; want_no ev key 145
+    want_no bash "$0" menu Apple "About This Mac"; want_no bash "$0" menu IDEIL "Shut Down…"
+    [ $fails -eq 0 ] && echo "selftest: PASS" || { echo "selftest: FAIL ($fails)"; exit 1; } ;;
   *) die "unknown command $cmd (run without arguments for help)" ;;
 esac

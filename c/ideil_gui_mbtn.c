@@ -2,8 +2,8 @@
  * docs/PURITY.md. raylib keeps one state per button and compares it frame to frame, so a press and
  * its release inside one frame (a trackpad tap, an 8 ms click) left no edge at all; and its scroll
  * callback keeps only the frame's last wheel event. Here GLFW's button callback queues every edge
- * in order with the pointer and the modifiers of that moment, and the scroll callback sums the
- * frame's offsets; raylib's callbacks still run (its Down state, gestures). Callbacks run inside
+ * in order with its event's point and modifiers, and the scroll callback sums the frame's
+ * offsets; raylib's callbacks still run (its Down state, gestures). Callbacks run inside
  * glfwPollEvents (EndDrawing, main thread); ideil_gui_mouse (c/ideil_gui_input.c) drains them in
  * its MAIN block, also on the main thread. */
 #ifdef __APPLE__
@@ -15,6 +15,7 @@ GLFWwindow *glfwGetCurrentContext(void);
 BtnFn glfwSetMouseButtonCallback(GLFWwindow *, BtnFn);
 ScrollFn glfwSetScrollCallback(GLFWwindow *, ScrollFn);
 void glfwGetCursorPos(GLFWwindow *, double *, double *);
+int ideil_gui_event_point(double *x, double *y);  /* c/ideil_gui_inject.m */
 #define EN 256
 typedef struct { uint32_t hdr; float x, y; } Edge;
 static Edge g_e[EN]; static unsigned g_n = 0;
@@ -27,7 +28,10 @@ static uint32_t mods_of(int mods) {
 }
 static void on_btn(GLFWwindow *w, int b, int action, int mods) {
   if (b >= 0 && b < 3 && (action == 0 || action == 1) && g_n < EN) {
-    double x = 0, y = 0; glfwGetCursorPos(w, &x, &y);
+    /* the point of the event being dispatched, not GLFW's cursor: that follows motion events
+     * only, and a press at a new point with no motion before it (a tap) brings none */
+    double x = 0, y = 0;
+    if (!ideil_gui_event_point(&x, &y)) glfwGetCursorPos(w, &x, &y);
     g_e[g_n++] = (Edge){(action == 1 ? 0u : 1u) | (uint32_t)b << 3 | mods_of(mods), (float)x, (float)y};
   }
   if (g_rl_btn) g_rl_btn(w, b, action, mods);
