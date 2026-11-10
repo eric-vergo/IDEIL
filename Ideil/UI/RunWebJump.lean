@@ -136,7 +136,9 @@ def siteServedMsg (s : State) (dir : System.FilePath) (url? : Option String) (er
   | some u =>
     let s := { s with site := { s.site with dir := dir.toString, url? := some u } }
     match s.site.pending? with
-    | some o => { s with site := { s.site with pending? := none } }.openSiteAt u o
+    | some o =>
+      if o.serveOnly then ({ s with site := { s.site with pending? := none }, message := s!"Blueprint served at {u}" }, #[])
+      else { s with site := { s.site with pending? := none } }.openSiteAt u o
     | none => ({ s with message := s!"Blueprint served at {u}" }, #[])
   | none => ({ s with site := { s.site with pending? := none }, message := s!"Could not serve the blueprint: {err}" }, #[])
 
@@ -172,6 +174,23 @@ def reveal (s : State) : State × Array Cmd :=
   if name.isEmpty then ({ s with message := "No declaration at the cursor" }, #[]) else
   if !s.blueprint.outExists then ({ s with message := "No built blueprint yet (Blueprint: Build)" }, #[]) else
   ({ s with message := s!"Looking for {name} in the blueprint…" }, #[.io (.findNode s.bpRoot s.blueprint.outDir name)])
+
+/-- Blueprint: Build and Serve (round 5 B8): `vbp build`, and the site served in process (at once
+when it exists, else once the build made it). -/
+def buildAndServe (s : State) : State × Array Cmd :=
+  let outDir := s.blueprint.outDir
+  let exists_ := s.blueprint.outExists
+  let (s, cs) := RunBlueprint.startBuild s
+  let s := { s with message := "Building the blueprint (lake exe vbp build); serving it in process" }
+  if exists_ then ({ s with site := { s.site with pending? := some { serveOnly := true, serveAsked := true } } }, cs.push (.io (.serveSite outDir)))
+  else ({ s with site := { s.site with pending? := some { serveOnly := true } } }, cs)
+
+/-- Blueprint: Stop Server: the in-process server (and a round-4 `vbp --serve`, if one runs). -/
+def stopSite (s : State) : State × Array Cmd :=
+  let legacy : Array Cmd := if s.blueprint.serving then #[.blueprint .stop] else #[]
+  if s.site.url?.isNone && legacy.isEmpty then ({ s with message := RunBlueprint.noServerMsg }, #[]) else
+  ({ s with site := { s.site with url? := none, pending? := none }, message := "Stopped the blueprint server" },
+   (if s.site.url?.isSome then #[Cmd.io .stopSite] else #[]) ++ legacy)
 
 /-- `AppMsg.revealFound`. -/
 def revealFoundMsg (s : State) (name : String) (loc? : Option (String × String)) : State × Array Cmd :=
@@ -217,6 +236,8 @@ namespace RunWebJump
 
 def handle : Command → State → Option (State × Array Cmd)
   | .blueprintReveal, s => some s.reveal
+  | .blueprintServe, s => some s.buildAndServe
+  | .blueprintStop, s => some s.stopSite
   | .blueprintOpen, s => some (s.openSite {})
   | .blueprintOpenWeb, s => some (s.openSite {})
   | .blueprintOpenBrowser, s => some (s.openSite { browser := true })

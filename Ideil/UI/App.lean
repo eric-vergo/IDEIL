@@ -724,6 +724,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
         | _ => return Event.app (.webEvent "viewer-other" 1 l)
       | none => return Event.app (.webEvent "viewerEnded" 0 "")
     sh := { sh with jobs := sh.jobs.push t }
+  | .io .stopSite => Ideil.Project.Serve.stopCurrent
   | .io (.findSource root rel line) =>
     let t ← IO.asTask (prio := .dedicated) do
       let p? ← try Ideil.Project.BlueprintAnchors.resolveSource root rel catch _ => pure none

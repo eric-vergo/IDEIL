@@ -110,11 +110,13 @@ def run (check : Check) : IO Unit := do
   check "B1 Blueprint: Build → Cmd.blueprint .build, the Build tab shown, building" (c1.contains (.blueprint .build) &&
     b1.build.visible && b1.panel.tab == .build && b1.blueprint.building && b1.message.startsWith "Building the blueprint") s!"{repr c1}"
   let (s1, c2) := cmd g .blueprintServe
-  check "B1 Blueprint: Build and Serve → .serve, serving" (c2.contains (.blueprint .serve) && s1.blueprint.serving) ""
+  check "B1 Blueprint: Build and Serve (B8) → .build + the site served in process when it exists" (c2.contains (.blueprint .build) &&
+    (s1.blueprint.outExists == hasJob c2 (· matches .serveSite _)) && (s1.site.pending?.map (·.serveOnly)) == some true) s!"{repr c2}"
   let (st0, c3) := cmd g .blueprintStop
   check "B1 Stop Server with none: message, no Cmd" ((ops c3).isEmpty && st0.message == RunBlueprint.noServerMsg) st0.message
-  let (st1, c4) := cmd s1 .blueprintStop
-  check "B1 Stop Server while serving → .stop" (c4.contains (.blueprint .stop) && st1.message == "Stopping the blueprint server") ""
+  let (st1, c4) := cmd { s1 with site := { s1.site with url? := some "http://127.0.0.1:9/" } } .blueprintStop
+  check "B1 Stop Server while serving (B8) → stopSite, url cleared" (hasJob c4 (· == .stopSite) && st1.site.url?.isNone &&
+    st1.message == "Stopped the blueprint server") ""
   let (x0, c5) := cmd g .buildCancel
   check "B1 Build: Cancel with no build: 'No build running'" ((ops c5).isEmpty && x0.message == RunBlueprint.noBuildMsg) x0.message
   let (x1, c6) := cmd (running g) .buildCancel
@@ -207,7 +209,7 @@ def run (check : Check) : IO Unit := do
     Command.buildCancel.title == "Build: Cancel" && Command.blueprintOpenWeb.guiOnly && !Command.blueprintOpenBrowser.guiOnly &&
     Command.all.contains .buildCancel && Command.all.contains .blueprintOpen) ""
   let bp := (Menu.menus.find? (·.1 == "Blueprint")).map fun (_, es) => es.map (·.title)
-  check "B1 Blueprint menu between Git and Terminal" (bp == some #["Build", "Build and Serve", "Stop Server", "", "Open", "Open in Web View", "Open in Browser", "Reveal in Blueprint", "", "Work Queue", "Sorry Tracker"] &&  -- round 5 B8: Reveal  -- round 4 B5: the last group (M3: Scratchpad moved to Lean)
+  check "B1 Blueprint menu between Git and Terminal" (bp == some #["Build", "Build and Serve", "Stop Server", "", "Open", "Open in Web View", "Open in Browser", "Reveal in Blueprint", "Open Reader", "", "Work Queue", "Sorry Tracker"] &&  -- round 5 B8: Reveal  -- round 4 B5: the last group (M3: Scratchpad moved to Lean)
     (Menu.menus.map (·.1)) == #["IDEIL", "File", "Edit", "View", "Go", "Lean", "Git", "Blueprint", "Terminal", "Window"]) s!"{repr bp}"  -- round 4 M3: the bar
   check "B1 Lean menu: Cancel Build" ((Menu.menus.find? (·.1 == "Lean")).any fun (_, its) => its.any (·.title == "Cancel Build")) ""  -- round 4 M3: moved from View
   check "B1 Script.parse: menu Blueprint Build and Serve" ((Script.parse "menu Blueprint Build and Serve\n").toOption.any (·.size == 1)) ""
@@ -218,10 +220,10 @@ def run (check : Check) : IO Unit := do
   let b := Stub.backend r
   r.menuRef.set #[(Menu.flat.findIdx? (·.cmd == some .blueprintServe)).getD 0]
   let some sh ← step b hooks { st := g } | check "B1 step" false ""; return
-  check "B1 stub: Blueprint ▸ Build and Serve → onBlueprint .serve" ((← ops.get) == #[.serve] && sh.st.blueprint.serving) s!"{repr (← ops.get)}"
+  check "B1 stub: Blueprint ▸ Build and Serve → onBlueprint .build (B8: the server is in process)" ((← ops.get) == #[.build] && sh.st.blueprint.building) s!"{repr (← ops.get)}"
   r.events.set #[press cc.1 cc.2]
   let some _ ← step b hooks { sh with st := running sh.st } | check "B1 step 2" false ""; return
-  check "B1 stub: the [Cancel] click → onBlueprint .cancelBuild" ((← ops.get) == #[.serve, .cancelBuild]) s!"{repr (← ops.get)}"
+  check "B1 stub: the [Cancel] click → onBlueprint .cancelBuild" ((← ops.get) == #[.build, .cancelBuild]) s!"{repr (← ops.get)}"
   -- terminal (round 5 B8): Blueprint: Open asks for the standalone viewer
   let tserved := { served with isGui := false }
   let (_, tc) := cmd tserved .blueprintOpen

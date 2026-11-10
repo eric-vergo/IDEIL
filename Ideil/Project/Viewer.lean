@@ -9,7 +9,8 @@ web tab events: `jump` for a `lean:` link or its `Lean` button, `closed` when it
 this module starts it with a pipe on its stdout and hands the lines to the terminal shell
 (`AppJob.viewerNext`, a job per line).
 
-`available` says whether a window can appear: `IDEIL_VIEWER` is not `off`, no `SSH_CONNECTION`,
+`available` says whether a window can appear: `IDEIL_VIEWER` is not `off` (`force`: tests, no
+check but the binary), no `SSH_CONNECTION`,
 `launchctl managername` is `Aqua` (a GUI login session), and an `ideil-gui` binary exists
 (`IDEIL_GUI_BIN`, else beside the running executable, else `/Applications/IDEIL.app`). Otherwise
 the caller falls back to the browser.
@@ -33,9 +34,11 @@ def binary? : IO (Option System.FilePath) := do
 
 /-- A window server is reachable for this user (see the module doc). -/
 def available : IO Bool := do
-  if (← getEnv "IDEIL_VIEWER") == some "off" then return false
-  if ((← getEnv "SSH_CONNECTION").getD "") != "" then return false
+  let v ← getEnv "IDEIL_VIEWER"
+  if v == some "off" then return false
   if (← binary?).isNone then return false
+  if v == some "force" then return true  -- tests: a fake viewer (`IDEIL_GUI_BIN`) without the checks
+  if ((← getEnv "SSH_CONNECTION").getD "") != "" then return false
   let out ← try
       let c ← spawn { cmd := "/bin/launchctl", args := #["managername"], stderr := .null }
       let b ← match c.stdout? with | some f => f.readToEnd | none => pure .empty

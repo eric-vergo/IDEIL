@@ -96,7 +96,7 @@ def menus : Array (String × Array MenuDef) := #[
   -- round 4 B1 (B-common): the Blueprint menu; B5 appended Work Queue, Sorry Tracker (B6's Scratchpad: Lean)
   ("Blueprint", #[c "Build" .blueprintBuild, c "Build and Serve" .blueprintServe, c "Stop Server" .blueprintStop, sep,
     c "Open" .blueprintOpen, c "Open in Web View" .blueprintOpenWeb, c "Open in Browser" .blueprintOpenBrowser,
-    c "Reveal in Blueprint" .blueprintReveal, sep,  -- round 5 B8
+    c "Reveal in Blueprint" .blueprintReveal, c "Open Reader" .blueprintOpenReader, sep,  -- round 5 B8 (Open Reader: B2's tab until B7)
     c "Work Queue" .blueprintWorkQueue, c "Sorry Tracker" .sorryTracker]),
   -- M3: the Terminal menu
   ("Terminal", #[c "New Shell" .newTerminal, c "Kill Shell" .killTerminal, c "Toggle Terminal" .toggleTerminal])]

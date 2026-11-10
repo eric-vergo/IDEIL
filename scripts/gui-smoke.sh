@@ -45,17 +45,18 @@ r8="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIV
 # round 4 B3: the web window by mouse (the fixture copied to /tmp: never a page under ~/Documents);
 # IDEIL_WEB_TRACE=1 logs its events, which must show the page loaded and the window closed
 w11="$(mktemp -d /tmp/ideil-b3-web.XXXXXX)"; cp tests/fixtures/web/*.html "$w11/"; r11="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w11" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_WEB_TRACE=1 IDEIL_WEB_TEST_URL=file://$w11/hello.html" bash scripts/gui-drive.sh tests/gui/web_view_mouse.txt tests/fixtures/ok.lean)" && ! echo "$r11" | grep -q "^shot missing" && res="$res"$'\n'"$r11" || { echo "$r11"; echo "gui-smoke: FAIL (tests/gui/web_view_mouse.txt)"; exit 1; }  # round 4 B3
-if grep -q "^web [0-9]* done	file://$w11/hello.html" "$w11/gui.log"; then
-  grep -q "^web [0-9]* closed	[0-9]" "$w11/gui.log" || { grep "^web " "$w11/gui.log"; echo "gui-smoke: FAIL (web_view_mouse: no closed event)"; exit 1; }
-  res="$res"$'\n'"web window: $(grep -c '^web ' "$w11/gui.log") events, page loaded, closed"; rm -rf "$w11"
-else echo "gui-smoke: web_view_mouse SKIP (the web window did not load under gui-drive; see $w11/gui.log)"; fi
+# round 5 B8: the page opens in web tab 1 (no separate window) and Close Web View closes the tab
+if grep -q "^web [0-9]* done	1	file://$w11/hello.html" "$w11/gui.log"; then
+  grep -q "^web [0-9]* close	1" "$w11/gui.log" || { grep "^web " "$w11/gui.log"; echo "gui-smoke: FAIL (web_view_mouse: the tab's view was not closed)"; exit 1; }
+  res="$res"$'\n'"web tab: $(grep -c '^web ' "$w11/gui.log") events, page loaded, closed"; rm -rf "$w11"
+else echo "gui-smoke: web_view_mouse SKIP (the web tab did not load under gui-drive; see $w11/gui.log)"; fi
 # round 4 B1: blueprint build / cancel / serve / open / stop by mouse on a fake toolchain (tests/fixtures/blueprint/mkproj.sh:
 # ELAN_HOME points at a fake `lake`; IDEIL_OPEN_URL logs the browser URL; IDEIL_B1_TAG tags the fake preview server)
 w12="$(mktemp -d /tmp/ideil-b1-bp.XXXXXX)"; bash tests/fixtures/blueprint/mkproj.sh "$w12" >/dev/null; tag12="ideil-b1-$(basename "$w12")"
 r12="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w12/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$w12/elan IDEIL_OPEN_URL=$w12/open.sh IDEIL_B1_TAG=$tag12 IDEIL_WEB_TRACE=1" bash scripts/gui-drive.sh tests/gui/blueprint_build_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$r12" | grep -q "^shot missing" && res="$res"$'\n'"$r12" || { echo "$r12"; echo "gui-smoke: FAIL (tests/gui/blueprint_build_mouse.txt)"; pkill -f "$tag12" 2>/dev/null; exit 1; }
-grep -q "http://127.0.0.1:8123/" "$w12/opened.txt" 2>/dev/null || { echo "gui-smoke: FAIL (blueprint_build_mouse: Open in Browser did not reach IDEIL_OPEN_URL)"; pkill -f "$tag12" 2>/dev/null; exit 1; }
+grep -q "^http://127.0.0.1:[0-9]*/$" "$w12/opened.txt" 2>/dev/null || { echo "gui-smoke: FAIL (blueprint_build_mouse: Open in Browser did not reach IDEIL_OPEN_URL with the in-process server's URL)"; pkill -f "$tag12" 2>/dev/null; exit 1; }  # round 5 B8
 if pgrep -f "$tag12" >/dev/null; then pkill -f "$tag12"; echo "gui-smoke: FAIL (blueprint_build_mouse: the fake preview server outlived the app)"; exit 1; fi
-if grep -qE "^web [0-9]+ (nav|fail|done)	http://127.0.0.1:8123/" "$w12/proj/gui.log"; then res="$res"$'\n'"blueprint web view: the served URL reached the web window"; else echo "gui-smoke: blueprint_build_mouse web view SKIP (no web event for the served URL in $w12/proj/gui.log)"; fi
+if grep -qE "^web [0-9]+ (nav|fail|done)	1	http://127.0.0.1:[0-9]+/" "$w12/proj/gui.log"; then res="$res"$'\n'"blueprint web tab: the served URL reached the tab"; else echo "gui-smoke: blueprint_build_mouse web tab SKIP (no web event for the served URL in $w12/proj/gui.log)"; fi  # round 5 B8
 [ -e "$w12/proj/.slow" ] && { echo "gui-smoke: FAIL (blueprint_build_mouse: the first vbp build never ran)"; exit 1; }
 rm -rf "$w12"
 # round 4 B4: Open Documentation by mouse (right press on `Nat` → the text menu's row); the docs site is
@@ -64,8 +65,8 @@ rm -rf "$w12"
 # toolchain's Init/Prelude.lean) and the window closed
 w13="$(mktemp -d /tmp/ideil-b4-docs.XXXXXX)"; mkdir -p "$w13/docs/Init"; cp tests/fixtures/web/hello.html "$w13/docs/Init/Prelude.html"
 r13="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w13" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_WEB_TRACE=1 IDEIL_DOCS_BASE=file://$w13/docs/" bash scripts/gui-drive.sh tests/gui/open_docs_mouse.txt tests/fixtures/ok.lean)" && ! echo "$r13" | grep -q "^shot missing" && res="$res"$'\n'"$r13" || { echo "$r13"; echo "gui-smoke: FAIL (tests/gui/open_docs_mouse.txt)"; exit 1; }  # round 4 B4
-if grep -q "^web [0-9]* \(nav\|done\)	file://$w13/docs/Init/Prelude.html#Nat" "$w13/gui.log"; then
-  grep -q "^web [0-9]* closed	[0-9]" "$w13/gui.log" || { grep "^web " "$w13/gui.log"; echo "gui-smoke: FAIL (open_docs_mouse: no closed event)"; exit 1; }
+if grep -q "^web [0-9]* \(nav\|done\|show\)	1	file://$w13/docs/Init/Prelude.html#Nat" "$w13/gui.log"; then  # round 5 B8: a web tab
+  grep -q "^web [0-9]* close	1" "$w13/gui.log" || { grep "^web " "$w13/gui.log"; echo "gui-smoke: FAIL (open_docs_mouse: the tab's view was not closed)"; exit 1; }
   res="$res"$'\n'"open docs: Init/Prelude.html#Nat requested ($(grep -c '^web ' "$w13/gui.log") web events), closed"; rm -rf "$w13"
 else grep "^web " "$w13/gui.log"; echo "gui-smoke: FAIL (open_docs_mouse: the docs page was not requested; see $w13/gui.log)"; exit 1; fi
 # round 4 B6: the scratchpad by mouse (Blueprint ▸ Scratchpad, [History] → a row fills the input, [Run] evaluates

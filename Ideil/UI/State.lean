@@ -157,6 +157,8 @@ inductive AppJob where
   top-level directory of it (a package such as `Noperthedron/`) or `.lake/packages/*`; answer:
   `AppMsg.declFound rel (file, line - 1)`. -/
   | findSource (root : System.FilePath) (rel : String) (line : Nat)
+  /-- Round 5 B8: stop the in-process site server (no answer). -/
+  | stopSite
   -- B8 end
 deriving Repr, BEq, Inhabited
 
@@ -598,6 +600,8 @@ structure SiteOpen where
   reveal? : Option (String × String) := none
   /-- `AppJob.serveSite` was sent. -/
   serveAsked : Bool := false
+  /-- Build and Serve: serve only, open nothing. -/
+  serveOnly : Bool := false
 deriving Repr, BEq, Inhabited
 
 /-- Round 5 B8: the in-process site server (`Project.Serve`, `AppMsg.siteServed`). -/

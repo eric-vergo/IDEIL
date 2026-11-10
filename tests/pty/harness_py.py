@@ -143,6 +143,9 @@ class App:
         e.setdefault("IDEIL_CONFIG", "off")
         e.setdefault("IDEIL_SESSION", "off")  # round 4 W2
         e.setdefault("IDEIL_SCRATCH_HISTORY", "off")  # round 4 B6: nor ~/.config/ideil/scratch
+        # Nor a real viewer window (round 5 B8: Blueprint: Open in the terminal starts `ideil-gui
+        # --viewer` when a window server is there); test_b8 turns it on with a fake viewer.
+        e.setdefault("IDEIL_VIEWER", "off")
         # Nor git marks (WP3-U6): the repo's own status would show in the tree / status bar;
         # scenario 68 turns them on in a temp repository.
         e.setdefault("IDEIL_GIT", "off")

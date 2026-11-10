@@ -345,14 +345,15 @@ def run (check : Check) : IO Unit := do
   let foldCell := (scl.text.x + 1, scl.text.y + (rowOf p2 "▾ Theorem 1.1").getD 0)
   let usesCell := (scl.text.x + ((actCols p2 ((rowOf p2 "▾ Lemma 1.2").getD 0) (· == .gotoLabel "thm_a")).getD (0, 0)).1 + 1, scl.text.y + (rowOf p2 "▾ Lemma 1.2").getD 0)
   let backCell := (scl.text.x + 2, scl.text.y)
-  let pins := [statusCell, chapterCell, foldCell, usesCell, backCell, rebuildCell]
+  let pins := [chapterCell, foldCell, usesCell, backCell, rebuildCell]  -- round 5 B8: the script opens the reader from the menu
   let script ← IO.FS.readFile "tests/gui/blueprint_reader_mouse.txt"
   check "B2 script: clicks at the pinned cells" (pins.all fun (c, r) => (script.splitOn s!"mouse press {c} {r}").length > 1)
     s!"status {statusCell} chapter {chapterCell} fold {foldCell} uses {usesCell} back {backCell} rebuild {rebuildCell}"
   check "B2 script: mouse-only steps" ((script.splitOn "\n").all fun ln =>
     let w := (ln.trimAscii.toString.splitOn " ").head!
     w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot", "quit"].contains w) ""
-  check "B2 script: the status cell is the blueprint item" (RunChrome.statusHit sc statusCell.1 == some .blueprint) s!"{statusCell}"
+  check "B2 script: Blueprint ▸ Open Reader opens the reader (round 5 B8: the status item opens the web tab)"
+    ((script.splitOn "menu Blueprint Open Reader").length > 1 && RunChrome.statusHit sc statusCell.1 == some .blueprint) s!"{statusCell}"
   check "B2 script: the cells hit what they should" (pc.actionAt ((rowOf pc "Chapter A").getD 0) (some 3) == some (.chapter 0) &&
     p2.actionAt ((rowOf p2 "▾ Theorem 1.1").getD 0) (some 1) == some (.fold (Blueprint.cardId 0)) &&
     (p2.actionAt ((rowOf p2 "▾ Lemma 1.2").getD 0) (some (usesCell.1 - scl.text.x))) == some (.gotoLabel "thm_a") &&

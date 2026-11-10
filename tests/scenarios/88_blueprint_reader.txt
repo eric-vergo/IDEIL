@@ -1,7 +1,7 @@
 # Round 4 B2: the blueprint reader tab in the terminal. The fake project of
 # tests/fixtures/blueprint/mkproj.sh (fake `lake` through ELAN_HOME, embedded engine so the bridge
 # mirrors the blueprint) gets the built site of tests/fixtures/blueprint/_out copied in. `Blueprint:
-# Open` reads it: the contents page (title, `[Rebuild]` row, `▸ Chapter A` with its counts); Enter on
+# Open Reader` (round 5 B8: `Blueprint: Open` is the web viewer) reads it: the contents page (title, `[Rebuild]` row, `▸ Chapter A` with its counts); Enter on
 # the chapter row opens the chapter: prose, the theorem card with `│` edges, `▸ Proof` folded by the
 # blueprint's `foldProofBlock`; Left folds the card, Right unfolds it; the find bar puts the cursor on
 # `Test.thm_a` (Enter / Up step through the two matches, Esc closes the bar and keeps the cursor on the
@@ -16,7 +16,7 @@ open $TMP/proj/A.lean 160x40
 expect \| blueprint
 key F1
 expect IDEIL commands
-type Blueprint: Open<Enter>
+type Blueprint: Open Reader<Enter>
 expect Test Blueprint
 expect \[Rebuild\]  \[Open in Browser\]
 expect_not Open in Web View

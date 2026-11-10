@@ -152,7 +152,7 @@ where
     let langPart := statusLangPart s
     let base := if !langPart.isEmpty && base.length + langPart.length ≤ s.cols then base ++ langPart else base
     -- round 4 B1: ` | blueprint [:port]` when the workspace has one and it fits (dropped before git)
-    let bpPart := let b := Chrome.blueprintPlain s.blueprint; if b.isEmpty || s.prefs.chrome.statusItems then "" else " | " ++ b
+    let bpPart := let b := Chrome.blueprintPlain (Chrome.bpOf s); if b.isEmpty || s.prefs.chrome.statusItems then "" else " | " ++ b
     let base := if !bpPart.isEmpty && base.length + bpPart.length ≤ s.cols then base ++ bpPart else base
     let help := " | F1 help"
     if base.length + help.length ≤ s.cols then base ++ help else base

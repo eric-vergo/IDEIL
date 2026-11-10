@@ -283,11 +283,31 @@ def servePart (check : Check) : IO Unit := do
   finally
     srv.stop
 
+/-- The toolbar's ⟳ cell for `tests/gui/web_tab_mouse.txt` (140×40, chrome on, one group). -/
+def reloadCell : Nat × Nat :=
+  let (s, _) := (gui).openWebTab "http://127.0.0.1:9/" "Blueprint"
+  let a := RunWebTab.area (layout s)
+  (a.x + 7, a.y)
+
+def scriptPart (check : Check) : IO Unit := do
+  let (s, _) := (gui).openWebTab "http://127.0.0.1:9/" "Blueprint"
+  let (_, c) := evs s [press reloadCell.1 reloadCell.2]
+  check "B8 reloadCell is the ⟳ button" (hasJob c (· == .webTabGo 1 "reload")) s!"{reloadCell}"
+  let script ← IO.FS.readFile "tests/gui/web_tab_mouse.txt"
+  let steps := (Script.parse script).toOption.getD #[]
+  check "B8 script: mouse-only steps" (steps.size > 10 && (script.splitOn "\n").all fun ln =>
+    let w := (ln.trimAscii.toString.splitOn " ").head!
+    w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot", "quit"].contains w) ""
+  check "B8 script: clicks the pinned ⟳ cell" ((script.splitOn s!"mouse press {reloadCell.1} {reloadCell.2}").length > 1) s!"{reloadCell}"
+  check "B8 script: the menu rows exist" (["Move Web Page to New Window", "Dock Web Page", "Close Web View", "Move Tab to Other Group"].all fun t =>
+    (Menu.menus.find? (·.1 == "View")).any fun (_, its) => its.any (·.title == t)) ""
+
 def run (check : Check) : IO Unit := do
   stubPart check
   jumpPart check
   bpPart check
   anchorsPart check
   servePart check
+  scriptPart check
 
 end B8Web

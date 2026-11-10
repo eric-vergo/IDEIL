@@ -214,6 +214,10 @@ def problemCounts (s : State) : Nat × Nat :=
     | .warning => (e, w + 1)
     | .info => (e, w)
 
+/-- Round 5 B8: the blueprint state the status item shows: the in-process server's URL when it serves. -/
+def bpOf (s : State) : BlueprintState :=
+  { s.blueprint with url? := s.site.url?.orElse fun _ => s.blueprint.url?, serving := s.blueprint.serving || s.site.url?.isSome }
+
 /-- Round 4 B1: the blueprint item of the chrome bar: `▤ blueprint`, `▤ blueprint :8123` while
 served; empty when the workspace has none. -/
 def blueprintItem (b : BlueprintState) : String :=
@@ -238,7 +242,7 @@ def sorryItem (st : SorryState) : String := Sorries.statusItem st.rows st.scanne
 def statusLeft (s : State) : String :=
   let (e, w) := problemCounts s
   let br := if s.git.branch.isEmpty then "" else s!"⑂ {s.git.branch}  "
-  let bp := blueprintItem s.blueprint
+  let bp := blueprintItem (bpOf s)  -- B8
   let so := sorryItem s.sorries  -- round 4 B5
   s!"{br}⊗ {e} ⚠ {w}" ++ (if bp.isEmpty then "" else "  " ++ bp) ++ (if so.isEmpty then "" else "  " ++ so)
 

@@ -1,7 +1,9 @@
 """Round 4 B1: blueprint build / serve / stop / cancel in the terminal, on a fake toolchain
 (tests/fixtures/blueprint/mkproj.sh: a Lake project with BlueprintMain.lean whose `lean-toolchain`
 resolves, through ELAN_HOME, to a fake `lake` that prints progress, an error line, sleeps on the first
-build, writes the site and serves at http://127.0.0.1:8123/ with a python3 grandchild).
+build and writes the site). Round 5 B8: Build and Serve serves the site in process (no `--serve`, no
+grandchild server), Blueprint: Open in the terminal opens the viewer (`IDEIL_VIEWER=off` in the
+harness: the browser fallback).
 
     python3 -m unittest discover -s tests/pty -p test_b1.py -v
 
@@ -14,8 +16,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import re
 import time
 import unittest
+import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness_py import App, ROOT  # noqa: E402
@@ -86,25 +90,30 @@ class B1BlueprintTest(unittest.TestCase):
         self.assertNotIn("[Cancel]", a.text())
         a.wait_until(lambda x: not orphans(self.tag), "the cancelled build's grandchild gone", timeout=5)
         self.assertFalse(os.path.exists(os.path.join(self.proj, "_out")))
-        # 2. Build and Serve: the URL lands in the status bar
+        # 2. Build and Serve (round 5 B8): the build, then the site served in process; the URL lands in the
+        # status bar; no server process
         self.palette(a, "Blueprint: Build and Serve")
-        a.wait_for(r"\| blueprint :8123", timeout=15)
-        a.wait_for(r"vbp serve: serving :8123")
-        a.wait_until(lambda x: orphans(self.tag), "the fake preview server (python3 grandchild)")
+        a.wait_for(r"\| blueprint :\d+", timeout=20)
+        self.assertEqual(orphans(self.tag), [], ps(orphans(self.tag)))
+        port = re.search(r"\| blueprint :(\d+)", a.text()).group(1)
         # 3. Open in Browser goes to IDEIL_OPEN_URL
         self.palette(a, "Blueprint: Open in Browser")
-        a.wait_for(r"Opening http://127\.0\.0\.1:8123/ in the browser")
+        a.wait_for(r"Opening http://127\.0\.0\.1:%s/ in the browser" % port)
         opened = os.path.join(self.tmp, "opened.txt")
-        a.wait_until(lambda x: os.path.exists(opened) and "http://127.0.0.1:8123/" in open(opened).read(), "opened.txt")
-        # (Open in Web View is `guiOnly`: not in the terminal palette; its browser fallback is a stub test)
-        # 4. Open: the site exists (written by the serve run) → B2 reads it (no manifest in the fake)
+        a.wait_until(lambda x: os.path.exists(opened) and ("http://127.0.0.1:%s/" % port) in open(opened).read(), "opened.txt")
+        # the in-process server answers
+        body = urllib.request.urlopen("http://127.0.0.1:%s/" % port, timeout=5).read().decode()
+        self.assertIn("fake blueprint", body)
+        # 4. Open: the viewer (off here: no window server) → the browser
         self.palette(a, "Blueprint: Open")
-        a.wait_for(r"Blueprint: No blueprint manifest at .*_out/site/html-multi")
-        # 5. Stop Server: the item loses its port, the grandchild is gone, the panel says cancelled
+        a.wait_for(r"No window server for the viewer; opening in the browser")
+        # 5. Stop Server: the item loses its port, the server stops answering
         self.palette(a, "Blueprint: Stop Server")
-        a.wait_for_not(r"\| blueprint :8123", timeout=15)  # (the panel keeps its `Preview URL` line)
+        a.wait_for_not(r"\| blueprint :%s" % port, timeout=15)
         a.wait_for(r"\| blueprint ")
-        a.wait_until(lambda x: not orphans(self.tag), "no fake server left", timeout=15)
+        time.sleep(0.5)
+        with self.assertRaises(Exception):
+            urllib.request.urlopen("http://127.0.0.1:%s/" % port, timeout=2).read()
         # 6. Build: Cancel with nothing running
         self.palette(a, "Build: Cancel")
         a.wait_for(r"No build running")
@@ -117,16 +126,16 @@ class B1BlueprintTest(unittest.TestCase):
         a = self.open()
         a.wait_for(r"\| blueprint", timeout=15)
         os.remove(os.path.join(self.proj, ".slow"))  # a fast build this time
-        # Open with no site: the build runs first, then B2 reads the site (the fake one has no
-        # manifest: the reader says so instead of opening)
+        # Open with no site: the build runs first, then the site is served in process and the viewer
+        # (off here) falls back to the browser
         self.palette(a, "Blueprint: Open")
         a.wait_for(r"vbp build")
-        a.wait_for(r"Blueprint: No blueprint manifest at .*_out/site/html-multi", timeout=20)
+        a.wait_for(r"No window server for the viewer; opening in the browser", timeout=20)
         self.assertTrue(os.path.exists(os.path.join(self.proj, "_out", "site", "html-multi", "index.html")))
-        # serve, then quit with the server up: onQuit cancels it (no orphan python3 / lake)
-        self.palette(a, "Blueprint: Build and Serve")
-        a.wait_for(r"\| blueprint :8123", timeout=15)
-        a.wait_until(lambda x: orphans(self.tag), "the fake preview server")
+        opened = os.path.join(self.tmp, "opened.txt")
+        a.wait_until(lambda x: os.path.exists(opened) and "http://127.0.0.1:" in open(opened).read(), "opened.txt")
+        # quit with the server up: no orphan
+        a.wait_for(r"\| blueprint :\d+", timeout=15)
         a.send_keys("<C-q>")
         a.wait_exit(15)
         deadline = time.time() + 5
