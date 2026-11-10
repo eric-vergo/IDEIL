@@ -92,13 +92,13 @@ QA8-302 / QA8-309 real-input checks and the QA8-301 real-project journey are "pe
 | 1 | `lake build --wfail && lake build --wfail ideil-test ideil-gui-test ideil-engine-test` | `[R]` |
 | 2 | `bash scripts/qa.sh` | `[R]` (on `862ad7c`: `QA PASS (full, 485 s)`: unit 1074, gui stub 2247, engine-unit 303; purity, abbrev-sync, theme-sync ok; feature-coverage PASS; pty Ran 222, OK (skipped=4)) |
 | 3 | `bash tests/engine/run.sh` (+ `IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib`) | `[R]` (on `862ad7c`: 298 passed, 0 failed) |
-| 4 | `bash scripts/purity-check.sh` | `[R]` (35 files under `c/` on `862ad7c`, round 4: 19; F-3 adds `c/ideil_gui_mbtn.c`, `c/ideil_gui_inject.m` `[R]`) |
+| 4 | `bash scripts/purity-check.sh` | `[R]` (35 files under `c/` on `862ad7c`, round 4: 19; F-3 adds `c/ideil_gui_mbtn.c`, `c/ideil_gui_inject.m`, `c/ideil_aeguard.c` (test tool), and a `-Werror` check) |
 | 5 | `bash scripts/home-leak-check.sh` × 3 | `[R]` |
 | 6 | `bash scripts/gui-smoke.sh` | `[R]` (on `862ad7c`: PASS, 755 s; `t1b_web_noper` skipped: no `/tmp/noper5` at the time) |
 | 7 | `bash scripts/gui-regress.sh` | `[R]` (goldens PASS, idle CPU 0 %) |
 | 8 | `bash scripts/mac-smoke.sh` | `[R]` |
 | 9 | `bash scripts/mathlib-check.sh --reuse-preflight` | `[R]` |
-| 10 | `bash scripts/mac-menu-check.sh` (dist, `/Applications`) | `[R]` (F-3 adds an AX check for QA8-309 `[R]`) |
+| 10 | `bash scripts/mac-menu-check.sh` (dist, `/Applications`) | `[R]` (F-3's AX / in-process traffic-light check runs in `mac-smoke.sh`) |
 | 11 | `bash scripts/bundle-app.sh --dmg --install` | `[R]` |
 | 12 | `bash scripts/feature-coverage.sh` | `[R]` (on `862ad7c`: 636 rows, 605 covered, 0 none, 31 n.a., PASS) |
 | 13 | language bar (Lean %, C %, ObjC %) | `[R]` (round 4: Lean 97.4 %) |
@@ -122,7 +122,7 @@ QA8-302 / QA8-309 real-input checks and the QA8-301 real-project journey are "pe
   rough edges); known scanner/engine differences (`end B` after `namespace A.B`, `open X in`, `s!"{"a"}"`,
   multi-line `@[…]`). Other external-engine features (hover, definition, references, semantic tokens, completion,
   rename, code actions, structured goals) are still not implemented (costed table in the O1 decision). Terminal
-  Ctrl-T on a file whose header fails showed `No symbols` (QA8-307, fixed on `wt-f3` `f354b02` `[R]`).
+  Ctrl-T on a file whose header fails showed `No symbols` (QA8-307, fixed by F-3 `f354b02`).
 
 ### 2. Side-by-side Verso blueprint (S1, S3, S4, B9/F-12 fork fixes; S2 skipped)
 
@@ -318,7 +318,7 @@ log where the status file has the branch state only). "stub" = `ideil-gui-test`,
 | V6 | `39a9e0a` (14:31) | remaining cell surfaces in pixels, hover above-first, point-exact infoview, toasts, tooltips, `IDEIL_GUI_SCALE=1`; VISUAL 74 | stub 2207, pty 222, engine 298 |
 | QA-3 | `46b955f` (15:51) | real-input pass over the rebuilt GUI: 125 items, 20 findings | — |
 | V7 | `862ad7c` (ff, 17:41; main merged into `wt-v7` at `7d4526d`) | inline tree input, point-exact split, image checkerboard, search twisties, theme sample, web find bar; VISUAL 82 | unit 1074, stub 2247, pty 222, engine 298 (acceptance rerun after the restart) |
-| F-3 | **pending** `[R]` (`wt-f3` at `0e80317`, cut from `46b955f`) | QA8-3xx fixes + the shutdown guard | `[R]` |
+| F-3 | **pending merge** (`wt-f3`, cut from `46b955f`, main `667db7d` merged in) `[R: merge commit]` | QA8-3xx fixes (17 fixed, 1 likely, 1 partial, 1 open), the shutdown guard, Trash | `[R]` (F-3 acceptance in `docs/status/WP5-F3.md`) |
 
 **S2 skipped** (overseer decision, night log 22:05): S2 was "verso: dark theme + toggle for VersoManual". Everything
 it would have given was achieved inside verso-blueprint (its own `prefers-color-scheme` rule, `data-theme`,
@@ -464,8 +464,8 @@ workbench bundle; PLAN-5's 35/48 numbers were the classic workbench):
 ### Commands, menus and keys versus round 4
 
 Registry: round 4 131 commands / 120 menu entries / 93 key bindings → **138 / 127 / 93** (`feature-coverage.sh`
-registry line; round 4's 131 from T1 part 1, which counted before B8). `[R]`: F-3 adds `togglePanel` (View: Toggle
-Panel, Cmd-J / Ctrl-J GUI), tab-menu Close to the Right / Close Saved / Close All, F2 = Explorer: Rename in the side
+registry line; round 4's 131 from T1 part 1, which counted before B8). F-3 adds `togglePanel` (View: Toggle
+Panel, Cmd-J / Ctrl-J GUI), `manageMenu` (the gear's Manage…), tab-menu Close to the Right / Close Saved / Close All, F2 = Explorer: Rename in the side
 bar, macOS text keys (`Update.macTextKey`, not key-map rows).
 
 | Change | Command (title) | Where |
@@ -491,7 +491,7 @@ Work Queue row. Key map: no `KeyMap.lean` change on `862ad7c` (93 bindings); zoo
 
 Mouse parity: the matrix's mouse section has 157 rows (152 covered, 5 n.a.; T1 part 1 had 117); every pixel
 control is a named target; QA-3 A pressed every named control by real mouse (47 pass of 62; failures are the QA8-3xx
-rows). Press-without-motion is handled (VIS-079); short presses were lost until F-3 (QA8-302) `[R]`.
+rows). Press-without-motion is handled (VIS-079); short presses were lost until F-3 (QA8-302; 240 of 240 in-process presses of 1–30 ms act).
 
 ### Removed features and their replacements
 
@@ -508,7 +508,7 @@ rows). Press-without-motion is handled (VIS-079); short presses were lost until 
 | Layer | Round 4 end (`6255726`, NIGHT-REPORT-4) | `862ad7c` | Final `[R]` |
 |---|---|---|---|
 | unit (`ideil-test`) | 1073 | 1074 | `[R]` |
-| GUI stub (`ideil-gui-test`) | 1762 | 2247 | `[R]` (F-3 adds `F3Round5`) |
+| GUI stub (`ideil-gui-test`) | 1762 | 2247 | `[R]` (F-3 adds `F3Round5`; 2306 on `wt-f3` merged with `667db7d`) |
 | engine-unit | 303 | 303 | `[R]` |
 | pty suite tests (`Ran N`) | 208 (skipped 4) | 222 (skipped 4) | `[R]` |
 | scenario files `tests/scenarios/*.txt` | 104 | 113 | `[R]` |
@@ -517,7 +517,7 @@ rows). Press-without-motion is handled (VIS-079); short presses were lost until 
 | GUI flows with `expect` | 0 | 9 flows, 209 expects (`tests/gui/t1b.sh`) + V6/V7 scripts with expects | `[R]` |
 | golden images | 0 | 7 (`tests/gui/golden/v3_0…v3_6`) | `[R]` |
 | engine suite checks (`tests/engine/run.sh`) | 289 (290 Mathlib) | 298 | `[R]` |
-| engine fixture files `tests/engine/fixtures` | 78 | 78 (new fixtures under `tests/fixtures/`: `oldtc`, `nestedpkg`, `web-site`, `v3review`, … 23 → 28 dirs) | `[R]` (F-3: `tests/fixtures/manifests/*.json`) |
+| engine fixture files `tests/engine/fixtures` | 78 | 78 (new fixtures under `tests/fixtures/`: `oldtc`, `nestedpkg`, `web-site`, `v3review`, … 23 → 28 dirs) | `[R]` (F-3: `tests/fixtures/manifests/{rok5,noper5}.json`) |
 | LeanTests files | 39 | 53 | `[R]` |
 | feature matrix rows | — | 636 (605 covered, 0 none, 31 n.a.) | `[R]` |
 
@@ -577,34 +577,34 @@ Fork defects: hover widens the page in a 784 pt pane, ≈ 60 px gap under a fold
 125 items: **95 pass, 21 fail, 4 partial, 2 blocked, 2 not tested**; 30-minute random storm (1 758 actions): no
 crash, no hang, no orphan, RSS 281 → 332 MB. 20 findings (1 P1, 4 P2, 9 P3, 6 P4). Verdict: "Not ready as is"
 because of QA8-301, QA8-309, QA8-302 (and QA8-311). On `862ad7c` every QA8-3xx row in BUGS.md says `open`; the F-3
-column is from `docs/status/WP5-F3.md` on `wt-f3` (`0e80317`) and becomes true only when F-3 merges `[R]`.
+column is from `docs/status/WP5-F3.md` on `wt-f3` (merged with main `667db7d`); BUGS.md rows updated on `wt-f3`, true on main once F-3 merges.
 
 | ID | P | Finding | F-3 (wt-f3) |
 |---|---|---|---|
-| QA8-301 | P1 | real projects' imports broken (`«verso-slides»` escaped name) | `acfb300` `[R]` |
-| QA8-302 | P2 | presses < ≈ 30 ms lost | `bb66083`, `43440b5` (real input pending) `[R]` |
-| QA8-309 | P2 | traffic lights dead with the unified title bar | `96a8979` (real input + AX check pending) `[R]` |
-| QA8-311 | P2 | tall panel cuts the Explorer tree | `43440b5` `[R]` |
-| QA8-303 | P3 | first press on an inactive window only activates | open `[R]` |
-| QA8-305 | P3 | press on a glyph's right half puts the caret before it | `a8fcdf7` `[R]` |
-| QA8-307 | P3 | terminal Ctrl-T `No symbols` when the header fails | `f354b02` `[R]` |
-| QA8-308 | P3 | live resize stretches the last frame | open `[R]` |
-| QA8-310 | P3 | overlaps at the minimum window | open `[R]` |
-| QA8-313 | P3 | a press on an Explorer file moves focus to the editor | `5773dfe` (+ F2 renames in the tree) `[R]` |
-| QA8-315 | P3 | intermittent: a web tab stopped following links | open `[R]` |
-| QA8-317 | P3 | session restore drops groups and window size | `4ff5c33`, `0e80317` `[R]` |
-| QA8-318 | P3 | 35–66 % CPU while the worker elaborates a 50k file | open `[R]` |
-| QA8-304 | P4 | gear menu opens at the top-left | open `[R]` |
-| QA8-306 | P4 | quick open lists git-ignored build output | `af0f41b` `[R]` |
-| QA8-312 | P4 | Cmd-Up / Cmd-Down move one line | `18111ab` (macOS text keys) `[R]` |
-| QA8-314 | P4 | targets file half written; scrolled tab rect under the side bar (tooling) | open `[R]` |
-| QA8-316 | P4 | failed Git: Commit… leaves the file staged | open `[R]` |
-| QA8-319 | P4 | parity gaps (Cmd-J, tab menu, whole-word/regex, permanent Delete, untitled files, two groups) | part: `033c063`, `cdfc936` (Cmd-J, tab menu, split button) `[R]` |
-| QA8-320 | P4 | clang deprecation warning passes `--wfail` | `8496160` (+ `-Werror` on all C/ObjC) `[R]` |
+| QA8-301 | P1 | real projects' imports broken (`«verso-slides»` escaped name) | fixed `acfb300` (journey on Rokicki + Noperthedron in the real GUI, `docs/qa/round6/f3/`) |
+| QA8-302 | P2 | presses < ≈ 30 ms lost | fixed `bb66083`, `43440b5`, `0f91888` (in-process 1 / 8 / 16 / 30 ms: 240 of 240) |
+| QA8-309 | P2 | traffic lights dead with the unified title bar | fixed `96a8979` (`tests/gui/mac_lights_check.sh` 9 of 9, in mac-smoke) |
+| QA8-311 | P2 | tall panel cuts the Explorer tree | fixed `43440b5` |
+| QA8-303 | P3 | first press on an inactive window only activates | likely fixed by `0f91888` (the press's own point), not verified (needs global input) |
+| QA8-305 | P3 | press on a glyph's right half puts the caret before it | fixed `a8fcdf7` |
+| QA8-307 | P3 | terminal Ctrl-T `No symbols` when the header fails | fixed `f354b02` |
+| QA8-308 | P3 | live resize stretches the last frame | open (not attempted) |
+| QA8-310 | P3 | overlaps at the minimum window | fixed `219f96a` (minimum 640 × 420 points) |
+| QA8-313 | P3 | a press on an Explorer file moves focus to the editor | fixed `5773dfe` (+ F2 = V7's inline rename) |
+| QA8-315 | P3 | intermittent: a web tab stopped following links | fixed by reading `35ee3a0` (press on the host view swallowed), not reproduced; trace hook |
+| QA8-317 | P3 | session restore drops groups and window size | fixed `4ff5c33`, `0e80317` |
+| QA8-318 | P3 | 35–66 % CPU while the worker elaborates a 50k file | partly `a788b78` (28–30 % → 15–17 %, progress 5 Hz; < 10 % not reached) |
+| QA8-304 | P4 | gear menu opens at the top-left | fixed `3922a17` (Manage menu beside the gear) |
+| QA8-306 | P4 | quick open lists git-ignored build output | fixed `af0f41b` |
+| QA8-312 | P4 | Cmd-Up / Cmd-Down move one line | fixed `18111ab` (macOS text keys) |
+| QA8-314 | P4 | targets file half written; scrolled tab rect under the side bar (tooling) | fixed `9c18edf` |
+| QA8-316 | P4 | failed Git: Commit… leaves the file staged | fixed `b1c99f0` (`commit --only`; IDEIL's own add undone on failure) |
+| QA8-319 | P4 | parity gaps (Cmd-J, tab menu, whole-word/regex, permanent Delete, untitled files, two groups) | mostly: `033c063`, `cdfc936`, `e0e2069` (Cmd-J, tab menu, split button, Trash); untitled-on-split / last close, whole word / regex, > 2 groups recorded (`docs/decisions/WP5-F3-trash.md`) |
+| QA8-320 | P4 | clang deprecation warning passes `--wfail` | fixed `8496160` (+ `-Werror` on all C/ObjC) |
 
 QA-3 visual list V-1…V-7 (live resize, minimum window, tree cut, forward arrow bright / stale hover pill, quick open
 path-first rows, gear menu, side bar minimum 112 pt vs VS Code 170): V-1/V-2/V-3/V-6 are QA8-308/310/311/304; V-4,
-V-5, V-7 have no row and no fix in the record `[R]`.
+V-5, V-7: fixed by F-3 `dd477fe`, `1dd1f0e` (forward arrow, quick open rows, 170 pt side bar); the stale hover pill after the window moved is not fixed.
 
 ### Other round-5 rows
 
@@ -690,7 +690,7 @@ Site builds (`lake exe vbp build`, M2 Ultra, ±30 % under load):
    "rok" check (APFS clone of `/tmp/rok5`, zero diagnostics on `Defs.lean`, a scratch file gets its own error, no
    import error).
 4. **Machine shutdown 2026-11-10 16:28** (`docs/decisions/WP5-F3-shutdown-incident.md`, on `wt-f3` `0f91888`, lands
-   with F-3 `[R]`). Facts from the unified log: at 16:27:28.689 the F-3 test instance (`IDEIL[21702]`,
+   with F-3). Facts from the unified log: at 16:27:28.689 the F-3 test instance (`IDEIL[21702]`,
    `/tmp/ideil-f3/dist/IDEIL.app`) performed a menu item action; 26 ms later a second thread of the same process sent
    `kAEShowShutdownDialog` to loginwindow; the dialog's 60 s countdown expired unanswered and the Mac shut down at
    16:28:28. The agent was running `q.sh quit` = `mac-drive.sh key q cmd`, posted through the **global HID event
@@ -742,7 +742,7 @@ Site builds (`lake exe vbp build`, M2 Ultra, ±30 % under load):
 - **Copyright header** `Lean FRO LLC` (author Eric) on subverso's new file. `WP5-S1.md`
 - **Upstreaming**: no PRs opened; order subverso → verso-blueprint; whether/when to open them. `WP5-forks.md`
 - **Rokicki PR #1**: merge or not; the comparator check was not run. `WP5-R0b.md`
-- **Trash vs permanent delete** in the Explorer (QA8-319): `[R]` (not in F-3's table at `0e80317`)
+- **Trash vs permanent delete** in the Explorer (QA8-319): F-3 chose the Trash, VS Code's wording (`docs/decisions/WP5-F3-trash.md`; `IDEIL_TRASH=off` keeps the permanent delete, the harnesses set it)
 
 ### Informational
 
@@ -787,7 +787,7 @@ Site builds (`lake exe vbp build`, M2 Ultra, ±30 % under load):
 - **Two editor groups maximum** (no three-way split; F-3: the second group's split button says so). `WP5-V7-split.md`
 - No lock-scroll / clear invented for the Build panel; no word wrap there. `WP5-V7-output.md`
 - macOS text-navigation keys outside the key map (Cmd from Ctrl indistinguishable there). `WP5-F3-mac-keys.md` (wt-f3)
-- Quick open hides `.gitignore`d / `_out` / `.lake` (`IDEIL_QUICKOPEN_IGNORED=show`). `WP5-F3.md` QA8-306 `[R]`
+- Quick open hides `.gitignore`d / `_out` / `.lake` (`IDEIL_QUICKOPEN_IGNORED=show`). `WP5-F3.md` QA8-306 (`af0f41b`)
 
 ## (k) Open questions for Eric
 
@@ -810,7 +810,7 @@ Site builds (`lake exe vbp build`, M2 Ultra, ±30 % under load):
     the status classifier needs visible proofs)? Merge PR #1 without `lake comparator`? (`WP5-R0b.md`)
 13. Make verso-blueprint's integration-only commit (forks required by verso-blueprint itself) or keep three root
     requires in test projects? (`WP5-forks.md`, "not made")
-14. Explorer Delete: Trash (VS Code) or permanent (today)? `[R]` if F-3 decides it.
+14. Explorer Delete: F-3 decided the Trash (VS Code's behaviour; `docs/decisions/WP5-F3-trash.md`).
 
 ## (l) Open bugs and known limits
 
