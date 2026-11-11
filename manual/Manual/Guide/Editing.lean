@@ -1,0 +1,212 @@
+/-
+Copyright (c) 2026 Eric Vergo. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo
+-/
+import VersoManual
+import Manual.Meta
+
+open Verso.Genre Manual
+open IdeilManual
+
+#doc (Manual) "Editing Text" =>
+%%%
+tag := "editing"
+%%%
+
+Editing in IDEiL works the way it does in VS Code and other modern editors: you type at the
+cursor, the arrow keys move it, Shift with a movement selects, and the usual macOS keys go to the
+start and end of lines and files. This chapter lists the details that matter when writing Lean:
+how indentation works, what counts as a word, how undo groups your edits, the line commands, and
+the Unicode input you know from other Lean editors.
+
+IDEiL has one cursor per editor; it has no multiple cursors and no column selection. For a change
+in many places, use {ref "find-bar"}[Replace] (with a regular expression if needed) or
+{cmd}[Rename Symbol].
+
+# Typing and Indentation
+%%%
+tag := "typing"
+%%%
+
+Lean source is indented with spaces, and IDEiL indents in steps of two:
+
+* {kbd}[Enter] starts the new line with the current line's indentation, and two more spaces after
+  a line that opens a block (one ending in `by`, `:=`, `where`, `do`, `=>`, `then`, `else`, an
+  opening bracket `(`, `[`, `{`, `⟨`, or a line that is just `·`);
+* {kbd}[Tab] inside a line's leading spaces indents to the next two-column stop; elsewhere it
+  inserts two spaces;
+* {kbd}[Backspace] inside the leading spaces goes back to the previous two-column stop.
+
+With the cursor on or just after a bracket — `( ) [ ] { } ⟨ ⟩ ⦃ ⦄ « »` — its partner is
+highlighted. Brackets in comments and strings are not counted.
+
+# Moving and Selecting
+%%%
+tag := "moving-selecting"
+%%%
+
+The arrow keys, {kbd}[Page Up] and {kbd}[Page Down] move the cursor; with {kbd}[Shift] they
+select. In the app, the macOS keys work as in every Mac text field:
+
+:::table +header
+* * Key (app)
+  * Moves to
+* * {kbd}[Cmd-Left] / {kbd}[Cmd-Right]
+  * the start of the line (first the first non-blank character, then column 1) / the end
+* * {kbd}[Cmd-Up] / {kbd}[Cmd-Down]
+  * the top / the bottom of the file
+* * {kbd}[Option-Left] / {kbd}[Option-Right]
+  * the previous / next word
+* * {kbd}[Cmd-Backspace] / {kbd}[Cmd-Delete]
+  * deletes to the start / the end of the line
+* * {kbd}[Option-Backspace] / {kbd}[Option-Delete]
+  * deletes the previous / next word
+* * {kbd}[Home] / {kbd}[End]
+  * the start (first non-blank, then column 1) / the end of the line
+:::
+
+Each movement with {kbd}[Shift] added selects instead. In the terminal editor, {kbd}[Ctrl-Left] and
+{kbd}[Ctrl-Right] move by word, {kbd}[Alt-Backspace] and {kbd}[Alt-D] delete a word, and
+{kbd}[Ctrl-Home] / {kbd}[Ctrl-End] go to the top and bottom of the file.
+
+*Words* follow Lean's identifiers: letters of any script, digits, `_`, `'`, `!`, `?` and
+subscripts belong to a word, so `h₁`, `α'` and `Nat.succ_le` (up to the dot) are each one word, and
+a run of other symbols is a word of its own.
+
+With the mouse:
+
+* a click places the cursor, and dragging selects (past the top or bottom of the text the editor
+  scrolls);
+* {kbd}[Shift] and a click extends the selection to the click;
+* a double click selects the word, a triple click the line;
+* the wheel scrolls; a horizontal wheel or trackpad swipe scrolls long lines sideways.
+
+{kbd}[Esc] clears the selection.
+
+# The Gutter
+%%%
+tag := "gutter"
+%%%
+
+The gutter left of the text shows the line numbers and, between them and the text, one column of
+marks. Each mark is also a button:
+
+: Line numbers
+
+  A click on a line number puts the cursor at the start of that line.
+
+: Diagnostics
+
+  An error, warning or information icon on a line with a message; a click shows the message and,
+  when Lean offers fixes there, the list of fixes ({ref "diagnostics"}[Diagnostics]).
+
+: The light bulb
+
+  Lean has code actions for the line; a click opens {cmd}[Quick Fix…]
+  ({ref "code-actions"}[Code Actions]).
+
+: Declaration marks
+
+  `✓`, `?`, `!`, `✗` on the first line of a declaration ({ref "decl-status"}[Declaration Marks]).
+
+: Git bars
+
+  Added, modified or deleted lines since the last commit; a click opens the menu to show the diff
+  or revert the block ({ref "git-marks"}[Change Marks]).
+
+# Clipboard and Undo
+%%%
+tag := "undo-clipboard"
+%%%
+
+{kbd}[Cmd-X], {kbd}[Cmd-C] and {kbd}[Cmd-V] cut, copy and paste through the system clipboard;
+{kbd}[Cmd-A] selects all. With nothing selected, Cut and Copy do nothing (and say so).
+
+{kbd}[Cmd-Z] undoes and {kbd}[Cmd-Shift-Z] (or {kbd}[Cmd-Y]) redoes. Undo works in steps you
+would expect: a run of typing is one step, a run of deleting another, and every command (a line
+move, a comment toggle, a replace-all, a rename, a code action) is one step of its own. A pause
+of a second, a click or a cursor move ends a run. After undoing back to the saved text the tab is clean again.
+
+In the terminal editor, Cut and Copy also send the text to your terminal's clipboard (with the
+OSC 52 escape sequence, where the terminal allows it), and a paste from the terminal (its own
+paste key) is inserted as one edit, without auto-indentation or abbreviations.
+
+# Lines and Comments
+%%%
+tag := "line-commands"
+%%%
+
+: {kbd}[Cmd-/] — {cmd}[Toggle Line Comment]
+
+  Comments or uncomments the cursor's line, or every line the selection touches, with `--` (in
+  TOML, YAML, Python and shell files, `#`). If every non-blank line is already commented, the
+  comment marks are removed; otherwise `-- ` is added at the smallest indentation, so the block
+  stays aligned. {kbd}[Cmd-K Cmd-C] and {kbd}[Cmd-K Cmd-U] do the same.
+
+: {kbd}[Cmd-D] — {cmd}[Duplicate Line]
+
+  Copies the line (or the selected lines) below itself.
+
+: {kbd}[Option-Up] / {kbd}[Option-Down] — {cmd}[Move Line Up] / {cmd}[Move Line Down]
+
+  Moves the line or the selected lines, keeping the selection.
+
+Each of these is one undo step.
+
+# Unicode Input
+%%%
+tag := "abbreviations"
+%%%
+
+Lean's notation is Unicode, and IDEiL has the same backslash abbreviations as the Lean extension
+for VS Code (its table of more than a thousand entries). Type `\` and the abbreviation's name;
+the text is replaced as soon as no longer name could follow, or when you type a space, {kbd}[Tab]
+or {kbd}[Enter]:
+
+:::table +header
+* * You type
+  * You get
+* * `\to`, `\r`, `\->`
+  * `→`
+* * `\a`, `\b`, `\G`
+  * `α`, `β`, `Γ`
+* * `\N`, `\Z`, `\R`
+  * `ℕ`, `ℤ`, `ℝ`
+* * `\forall`, `\ex`, `\la`
+  * `∀`, `∃`, `λ`
+* * `\le`, `\ne`, `\sub`
+  * `≤`, `≠`, `⊆`
+* * `\<`, `\>`
+  * `⟨`, `⟩`
+* * `\x`, `\o`, `\circ`
+  * `×`, `∘`, `∘`
+* * `\_1`, `\^2`
+  * `₁`, `²`
+:::
+
+A space or {kbd}[Enter] that completes an abbreviation is typed too; {kbd}[Tab] completes without
+typing anything. {kbd}[Backspace] shortens the name, {kbd}[Esc] or a cursor move leaves the text
+as typed, and `\\` gives a backslash. Some abbreviations place the cursor inside the result
+(`\<>` gives `⟨⟩` with the cursor between the brackets).
+
+Abbreviations work in Lean and Markdown files. Inside a TeX formula of a comment or a Markdown
+text the backslash starts a TeX command instead, so `$\alpha$` stays as you type it (see
+{ref "math"}[Math Preview]). {cmd}[Toggle Unicode Abbreviations] ({menu}[View ▸ Unicode Abbreviations])
+turns them off and on.
+
+# Languages and Highlighting
+%%%
+tag := "languages"
+%%%
+
+IDEiL picks a file's language from its name: Lean 4 (`.lean`, `lakefile.lean`), Markdown (`.md`),
+TOML (`.toml`, `lakefile.toml`), JSON (`.json`, `lake-manifest.json`), YAML, Shell (`.sh`, `.bash`,
+`.zsh`), Python and Plain Text (`lean-toolchain` and everything else). Each has its own syntax
+colours; a Lean file's colours are refined by Lean itself (semantic highlighting) once it is
+checked. Only Lean files have an engine.
+
+The status bar shows the language at the right; a click on it, or {cmd}[Change Language Mode]
+({menu}[View ▸ Change Language Mode…]), switches the tab to another one. Markdown, TOML, Python,
+shell and YAML files have an outline too (their headings, tables, functions and keys; see
+{ref "outline"}[The Outline and Breadcrumbs]).

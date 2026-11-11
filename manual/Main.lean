@@ -19,6 +19,7 @@ configuration:
   and written as `-verso-data/ideil-logo.png`: the header shows it and the landing page's banner
   uses it;
 * the stylesheet of `Manual.Style`;
+* the screenshots, `static/shots/` (written by `scripts/docs-shots.sh`), as `shots/`;
 * `marked`, the Markdown renderer that docstring hovers use, as a local file: Verso's page
   template loads it from a CDN, which fails offline (IDEiL shows the manual without network), and
   the local copy defines the same global. The copy is the one Verso vendors
@@ -45,6 +46,7 @@ def config (logo : ByteArray) : RenderConfig :=
       { filename := "marked.min.js", contents := ⟨Verso.Code.Highlighted.WebAssets.marked⟩,
         sourceMap? := none }
     extraDataFiles := base.extraDataFiles.insert { filename := "ideil-logo.png", contents := logo }
+    extraFiles := base.extraFiles ++ [((("static" : System.FilePath) / "shots"), "shots")]
     sectionTocDepth := some 2
     rootTocDepth := some 1 }
 

@@ -172,4 +172,56 @@ meta def moduleDoc : BlockCommandOf ModuleDocArgs
       out := out ++ (← ast.blocks.mapM (blockFromMarkdownWithLean []))
     ``(Block.concat #[$out,*])
 
+/-- The HTML of a screenshot: a figure with one picture, or a dark and a light one of which the
+stylesheet shows the one that matches the page's theme (`shots/<name>-dark.png`,
+`shots/<name>-light.png`), and the caption. -/
+def shotHtml (name : String) (pair : Bool) (alt : String) (caption : Verso.Output.Html) :
+    Verso.Output.Html :=
+  open Verso.Output.Html in
+  let img (file cls : String) : Verso.Output.Html :=
+    {{<img src={{"shots/" ++ file}} alt={{alt}} class={{cls}} loading="lazy"/>}}
+  let pics : Verso.Output.Html :=
+    if pair then
+      .seq #[img s!"{name}-dark.png" "ideil-shot-dark", img s!"{name}-light.png" "ideil-shot-light"]
+    else img s!"{name}.png" "ideil-shot-one"
+  {{<figure class="ideil-shot">{{pics}}<figcaption>{{caption}}</figcaption></figure>}}
+
+block_extension Block.shot (name : String) (pair : Bool) (alt : String) where
+  data := Json.arr #[Json.str name, Json.bool pair, Json.str alt]
+  traverse _ _ _ := pure none
+  toTeX := some fun _ go _ _ content => content.mapM go
+  toHtml := some fun _ go _ data content => do
+    match data with
+    | .arr #[.str n, .bool p, .str a] => return shotHtml n p a (← content.mapM go)
+    | _ => return .empty
+
+/-- The arguments of `shot`: the screenshot's name (`manual/static/shots/<name>.png`, or a dark
+and a light file `<name>-dark.png` / `<name>-light.png`) and its alternative text. -/
+structure ShotArgs where
+  name : String
+  alt : String
+
+meta instance : FromArgs ShotArgs DocElabM where
+  fromArgs := ShotArgs.mk <$> .positional `name .string <*> .positional `alt .string
+
+/-- Whether a screenshot file exists (the manual builds in `manual/`; the shots live in
+`static/shots/`, written by `scripts/docs-shots.sh`). -/
+meta def shotExists (file : String) : IO Bool := do
+  for d in ["static/shots", "manual/static/shots"] do
+    if ← System.FilePath.pathExists (System.FilePath.mk d / file) then return true
+  return false
+
+/-- A screenshot with its caption (the blocks inside): `:::shot "editing" "The editor"`. With
+both `<name>-dark.png` and `<name>-light.png` present the page shows the one of its theme. A
+missing file fails the build. -/
+@[directive]
+meta def shot : DirectiveExpanderOf ShotArgs
+  | {name, alt}, blocks => do
+    let pair ← shotExists s!"{name}-dark.png" <&&> shotExists s!"{name}-light.png"
+    unless pair || (← shotExists s!"{name}.png") do
+      throwError "screenshot {name}: neither static/shots/{name}.png nor the -dark / -light \
+        pair exists (run bash scripts/docs-shots.sh)"
+    ``(Block.other (Block.shot $(quote name) $(quote pair) $(quote alt))
+        #[$[$(← blocks.mapM elabBlock)],*])
+
 end IdeilManual

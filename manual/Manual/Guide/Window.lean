@@ -1,0 +1,353 @@
+/-
+Copyright (c) 2026 Eric Vergo. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo
+-/
+import VersoManual
+import Manual.Meta
+
+open Verso.Genre Manual
+open IdeilManual
+
+#doc (Manual) "The Window" =>
+%%%
+tag := "window"
+%%%
+
+IDEiL's window is laid out the way VS Code's is, so most of it will look familiar: a title row
+across the top, a narrow activity bar and the side bar on the left, the editor in the middle, the
+infoview on the right, the panel below and the status bar at the bottom. This chapter names the
+parts, shows how to arrange them, and describes the tools that work everywhere: the command
+palette, the context menus, the dialogs and the notifications.
+
+Every part reacts to the mouse, and everything the mouse can do can also be done from a menu,
+the command palette or the keyboard. The terminal editor draws the same parts with characters;
+{ref "tui"}[The Terminal Editor] lists the differences.
+
+# The Title Row
+%%%
+tag := "command-bar"
+%%%
+
+The row at the top of the window (the macOS title bar, with the window's three buttons at its
+left) holds, from left to right:
+
+: The {kbd}[≡] button
+
+  Opens the menus as a pop-up menu: the same menus as the menu bar, which is useful in full
+  screen and in the terminal editor, where there is no menu bar.
+
+: The arrows ← and →
+
+  {cmd}[Go Back] and {cmd}[Go Forward] through the places you jumped from (see
+  {ref "navigation"}[Navigating Code]); dimmed when there is nowhere to go.
+
+: The command center
+
+  The box in the middle shows the active file and the folder (`Basic.lean — my-project`). A
+  click opens {cmd}[Go to File…]; type `>` first to search commands instead (see
+  {ref "palette"}[The Command Palette]).
+
+: The layout buttons
+
+  At the right, three buttons show or hide the side bar, the panel and the infoview. A button
+  is bright while its part is shown.
+
+# The Activity Bar and the Side Bar
+%%%
+tag := "activity-bar"
+%%%
+
+The activity bar is the column of icons at the far left. Its buttons:
+
+* *Explorer* shows or hides the side bar with the file tree ({kbd}[Cmd-B]);
+* *Search* opens {cmd}[Search: Find in Files…] (see {ref "find-in-files"}[Searching Files]);
+* *Source Control* opens the git menu; its badge counts the changed files (see
+  {ref "git"}[Source Control]);
+* *Blueprint* runs {cmd}[Blueprint: Open] (see {ref "blueprint"}[Blueprints]);
+* the gear at the bottom opens the *Manage* menu: {menu}[Command Palette…],
+  {menu}[Keyboard Shortcuts], {menu}[Color Theme…] and {menu}[Color Theme Editor]. The palette
+  command for the same menu is {cmd}[Manage…].
+
+The side bar shows the folder's files (the {ref "explorer"}[Explorer]) and, below them, the
+*Outline* of the active file (see {ref "outline"}[The Outline and Breadcrumbs]). Hovering over
+an icon-only control shows its name in a tooltip.
+
+# Arranging the Window
+%%%
+tag := "window-layout"
+%%%
+
+: Showing and hiding
+
+  {kbd}[Cmd-B] shows or hides the side bar, {kbd}[Cmd-J] the panel, {kbd}[Cmd-Shift-Enter] (or
+  {kbd}[F9]) the infoview. The same commands are in the {menu}[View] menu and on the layout
+  buttons of the title row.
+
+: Sizes
+
+  Drag the border between two parts to resize them: the side bar's right edge, the infoview's
+  left edge, the line between the editor and the panel, or the line between two editor groups.
+  A double click on a border puts it back (the side bar 28 columns, the infoview 40, the panel
+  its automatic height, two groups half and half). From the keyboard, {cmd}[Sidebar: Wider] and
+  {cmd}[Sidebar: Narrower] move the side bar's edge by two columns, and {cmd}[Infoview: Wider]
+  and {cmd}[Infoview: Narrower] ({kbd}[Cmd-Option-Left] and {kbd}[Cmd-Option-Right]) the
+  infoview's.
+
+: The focus
+
+  The *focus* is the part that receives the keys: the editor, the side bar, the infoview or the
+  panel. Click a part to focus it, or press {kbd}[F6] to move the focus to the next part and
+  {kbd}[Shift-F6] back. {kbd}[Esc] in the side bar, the infoview or a list of the panel gives the
+  keys back to the editor (in the Terminal tab {kbd}[Esc] belongs to the shell; {kbd}[F6] leaves
+  it).
+
+: Small windows
+
+  When the window is too small for every part, IDEiL hides them in this order: the panel, then
+  the side bar, then the infoview, so that the text keeps enough room. They come back when the
+  window grows.
+
+IDEiL remembers the sizes and which parts are shown, and restores them the next time; see
+{ref "settings"}[Settings and Files].
+
+# The Panel
+%%%
+tag := "panel"
+%%%
+
+The panel below the editor has a tab for each tool:
+
+: Problems
+
+  Every diagnostic of the open files and the errors of the last build. {kbd}[Cmd-Shift-M] (or
+  {kbd}[F10]) opens it; see {ref "diagnostics"}[Diagnostics].
+
+: Build
+
+  The output of `lake build` and of blueprint builds, with a {menu}[Cancel] button while a build
+  runs; see {ref "lake-build"}[Building the Project].
+
+: Terminal
+
+  A shell in the project's folder; see {ref "terminal-panel"}[The Terminal Panel].
+
+: Search
+
+  The results of {cmd}[Search: Find in Files…], one group per file.
+
+: References
+
+  The answer of {cmd}[Find All References].
+
+: Audit, Sorries, Scratchpad
+
+  The Comparator audit, the project's `sorry`s and the Lean scratchpad; see
+  {ref "lean"}[Working with Lean].
+
+Click a tab to show it. In a list tab, {kbd}[Up] and {kbd}[Down] move the selection and
+{kbd}[Enter] (or a click on a row) jumps to the place it names. The buttons at the right of the
+panel's header maximise the panel (the editor gets out of the way) and close it; a tab's own
+buttons, such as the Terminal's {menu}[+] and the Build tab's {menu}[⟳], sit there too. A right
+click on the status bar lists every tab of the panel.
+
+{kbd}[Cmd-J] hides the panel, or shows it again on the tab it showed last.
+
+# The Status Bar
+%%%
+tag := "status-bar"
+%%%
+
+The bar along the bottom of the window shows the state of the file and of the tools that work on
+it. Every item is also a button:
+
+: `⑂ main`
+
+  The git branch. A click opens the git menu: {menu}[Commit…], {menu}[Stash],
+  {menu}[Diff with HEAD], {menu}[Refresh].
+
+: `⊗ 1 ⚠ 2`
+
+  The number of errors and warnings in the open files. A click opens the Problems tab.
+
+: `▤ blueprint`
+
+  Shown in a project with a blueprint: its state (fresh, stale, building). A click opens the
+  blueprint, or, while it is stale or building, a menu to rebuild it; see
+  {ref "blueprint-freshness"}[Keeping the Blueprint Fresh].
+
+: `? 3 sorries`
+
+  The number of `sorry`s in the project, once the Sorry Tracker has run. A click opens it.
+
+: The file name
+
+  A click opens a menu: {menu}[Reveal in Sidebar], {menu}[Copy Path] and, for a file you can
+  edit, {menu}[Revert].
+
+: `Ln 12, Col 5`
+
+  The cursor's position. A click opens {cmd}[Go to Line…].
+
+: The engine
+
+  The Lean engine of the file and its state: `✓` idle, `⟳` checking, `✗` failed, `○` not
+  responding. A click restarts it. See {ref "engine-status"}[Elaboration and the Engine].
+
+: The kernel and checker labels
+
+  Which kernel checks the file's declarations, and the independent checker's verdict after a
+  save. A click opens a menu with {menu}[Restart Engine] and {menu}[Build Project].
+
+: `2 fixes`
+
+  The number of code actions Lean offers on the cursor's line. A click opens
+  {cmd}[Quick Fix…].
+
+: `Spaces: 2`, `UTF-8`, `LF`, `{} Lean 4`
+
+  The file's indentation, encoding, line ending and language. A click on the language opens
+  {cmd}[Change Language Mode]. The items at the right are dropped first when the window is
+  narrow.
+
+On an image tab the right side shows the zoom, the picture's size and the file's size instead.
+
+# Notifications and Dialogs
+%%%
+tag := "notifications"
+%%%
+
+Messages — a file saved, a build finished, a command that cannot run here — appear as a
+notification at the bottom right of the window, with an icon for their kind. A notification stays
+until a newer one replaces it, {kbd}[Esc] in the editor clears it, or you press its close button;
+several can stack. The diagnostic at the cursor is not
+repeated there: the error lens and the Problems tab show it.
+
+A question that needs an answer opens a dialog in the middle of the window: closing a tab with
+unsaved changes, quitting with unsaved tabs, saving over a file that changed on disk, replacing
+in many files, deleting a file. {kbd}[Left], {kbd}[Right] and {kbd}[Tab] move between the
+buttons, {kbd}[Enter] presses the selected one, {kbd}[Esc] cancels, and a click presses a
+button. While a dialog is open the rest of the window does not react.
+
+# Overlays
+%%%
+tag := "overlays"
+%%%
+
+The quick pick (the command palette, Go to File, Go to Symbol, the theme and language lists, the
+prompts that ask for a name), the context menus, the hover and the completion list float over
+the editor. They share a few rules: a click on a row picks it, the wheel scrolls a long list,
+{kbd}[Esc] or a click outside closes the overlay without doing anything, and a click outside also
+acts on what was clicked (a click in the text closes the palette and places the cursor).
+
+While an overlay or a dialog is open, web pages in tabs are hidden behind it, so they never cover
+it.
+
+# The Command Palette
+%%%
+tag := "palette"
+%%%
+
+{kbd}[Cmd-Shift-P] (or {kbd}[F1]) opens the command palette: every command by name, with its keys
+at the right. Type to filter: the letters you type must appear in the command's name in order,
+not necessarily next to each other (`tgsb` finds {cmd}[View: Toggle Sidebar]); matches at the
+start of words count most. {kbd}[Up] and {kbd}[Down] move the selection and {kbd}[Enter] runs the
+command.
+
+The commands you ran from the palette or the menu bar come first, newest at the top, marked as
+recently used. A {kbd}[×] on such a row forgets it, and a right click in the palette offers
+{menu}[Clear recently used] ({cmd}[Palette: Clear Recently Used]) and, on a recently used row,
+{menu}[Forget]. The list is kept between runs.
+
+The same box serves other lists. In {cmd}[Go to File…] ({kbd}[Cmd-P]) a first character changes
+what it searches:
+
+: `>`
+
+  Commands, as in the palette.
+
+: `@`
+
+  The declarations of the active file, as in {cmd}[Go to Symbol in File…].
+
+: `:`
+
+  A line number: `:120` goes to line 120.
+
+# Going to a Line
+%%%
+tag := "go-to-line"
+%%%
+
+{kbd}[Cmd-G] ({cmd}[Go to Line…]) asks for a line number, with an optional column (`120:4`). The
+editor shows the line while you type; {kbd}[Enter] goes there, {kbd}[Esc] returns to where you
+were. The jump is recorded, so {cmd}[Go Back] returns.
+
+# Context Menus
+%%%
+tag := "context-menus"
+%%%
+
+A right click opens a menu of what makes sense at that place; {kbd}[Shift-F10] opens the one of
+the text at the cursor. The most useful ones:
+
+: In the text
+
+  {menu}[Cut], {menu}[Copy] and {menu}[Paste]; on a name: {menu}[Go to Definition],
+  {menu}[Show Hover], {menu}[Find All References], {menu}[Rename Symbol] and
+  {menu}[Open Documentation]; {menu}[Quick Fix…] when Lean offers fixes on the line;
+  {menu}[Toggle Line Comment]; in a Markdown file, the preview; in a project with a blueprint,
+  {menu}[Reveal in Blueprint]; {menu}[Select All]. The cursor moves to the click first, unless
+  the click is inside the selection, which is kept.
+
+: On a tab
+
+  {menu}[Close], {menu}[Close Others], {menu}[Close to the Right], {menu}[Close Saved],
+  {menu}[Close All], {menu}[Save], {menu}[Open to the Side], {menu}[Move to Other Group],
+  {menu}[Copy Path], {menu}[Reveal in Sidebar], {menu}[Revert], {menu}[Diff with HEAD],
+  {menu}[Compare With…]; a web tab adds {menu}[Move to New Window].
+
+: In the Explorer
+
+  {menu}[New File…], {menu}[New Folder…], {menu}[Rename…], {menu}[Delete…],
+  {menu}[Reveal in Sidebar], {menu}[Copy Path], {menu}[Refresh]; on a folder also
+  {menu}[Open as Workspace].
+
+: In the panel
+
+  On a row, {menu}[Jump]; anywhere, {menu}[Hide Panel]; in the Terminal also {menu}[Copy],
+  {menu}[Paste] and {menu}[Kill Shell].
+
+: In the infoview
+
+  {menu}[Pin / Unpin] and {menu}[Toggle Infoview].
+
+: On the status bar and the title row
+
+  The status bar's menu has the panel's tabs and {menu}[Key Reference]; the command center's has
+  {menu}[Command Palette…], {menu}[Go to File…], {menu}[Go to Symbol…] and
+  {menu}[Go to Line…].
+
+{kbd}[Up], {kbd}[Down] and {kbd}[Enter] work in a context menu as in any list; any other key
+closes it and does what it does in the editor.
+
+# Zoom
+%%%
+tag := "zoom"
+%%%
+
+The editor's font is Menlo at 12 points. {kbd}[Cmd-=] makes it one point larger, {kbd}[Cmd--]
+one point smaller (between 6 and 40 points) and {kbd}[Cmd-0] returns to 12; the whole window
+follows, and the panes keep their sizes. On an image tab the same keys zoom the image instead.
+Zoom is a feature of the app; a terminal has its own font size.
+
+# Scrollbars
+%%%
+tag := "scrollbars"
+%%%
+
+The editor, the file tree, the infoview and the panel have overlay scrollbars at their right
+edge, as in VS Code: drag the slider, or click above or below it to move by a page. The wheel
+scrolls everything, including the lists of the overlays; with a trackpad or a wheel that tilts,
+the editor also scrolls sideways. {cmd}[View: Toggle Scrollbars] ({menu}[View ▸ Scrollbars])
+hides or shows them.

@@ -1,0 +1,167 @@
+/-
+Copyright (c) 2026 Eric Vergo. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo
+-/
+import VersoManual
+import Manual.Meta
+
+open Verso.Genre Manual
+open IdeilManual
+
+#doc (Manual) "Search and Replace" =>
+%%%
+tag := "search"
+%%%
+
+IDEiL searches in two places: the *find bar* searches the active file as you type, and *Find in
+Files* searches the whole folder and lists the results in the panel. Both use the same rules: a
+plain text or a regular expression, smart case or exact case, and optionally whole words only.
+
+# Finding in the File
+%%%
+tag := "find-bar"
+%%%
+
+{kbd}[Cmd-F] opens the find bar at the top right of the editor. It starts with the selected text
+when the selection is on one line, else with your last search, selected so that typing replaces
+it. The matches are highlighted as you type, the count shows where you are (`2/7`), and the
+editor scrolls to the nearest match after the cursor.
+
+: Moving between matches
+
+  {kbd}[Enter], {kbd}[Down] or {kbd}[F3] goes to the next match; {kbd}[Up] or {kbd}[Shift-F3] to
+  the previous one; the search wraps around the file. {kbd}[F3] and {kbd}[Shift-F3] also work
+  with the bar closed, on the last search.
+
+: Closing
+
+  {kbd}[Esc] closes the bar. If you only looked (without moving to a match), the cursor returns
+  to where it was; after {kbd}[Enter] it stays on the match.
+
+: Replacing
+
+  {kbd}[Cmd-Option-F] (or {kbd}[Cmd-F] a second time, or the chevron at the bar's left) shows
+  the replace row; {kbd}[Tab] moves between the two fields. In the replace field {kbd}[Enter]
+  replaces the current match and moves to the next one; {kbd}[Option-Enter] (or the
+  {menu}[Replace All] button, or {kbd}[Cmd-Option-Enter]) replaces every match, as one undo step.
+
+The three toggles inside the search field change how the text matches. Each is a button, a key
+and a command in the {menu}[Edit] menu:
+
+:::table +header
+* * Toggle
+  * App
+  * Terminal
+  * Effect
+* * `Aa` Match Case
+  * {kbd}[Cmd-Option-C]
+  * {kbd}[Alt-C]
+  * three states: *smart* (the default: a query with a capital letter matches case exactly, an
+    all-lowercase one ignores case), *on* (always exact), *off* (always ignore case)
+* * `ab` Whole Word
+  * {kbd}[Cmd-Option-W]
+  * {kbd}[Alt-W]
+  * a match may not be part of a longer Lean identifier: `add` finds `add` but not `Nat.add_comm`'s
+    `add` (the `_` continues the identifier)
+* * `.*` Regular Expression
+  * {kbd}[Cmd-Option-R]
+  * {kbd}[Alt-R]
+  * the query is a regular expression (see {ref "regex"}[Regular Expressions] below)
+:::
+
+In the terminal the bar is drawn on the rows above the status bar, with the buttons
+`[↑] [↓] [Aa] [ab] [.*] [×]`; they work with the mouse too. The search is line by line: a match
+never spans two lines.
+
+# Regular Expressions
+%%%
+tag := "regex"
+%%%
+
+With `.*` on, the query is a regular expression in the syntax of JavaScript (the one VS Code uses),
+matched against each line. IDEiL's engine never backtracks, so no pattern can make it slow: the
+time grows with the length of the line times the size of the pattern. Matches agree with VS
+Code's: leftmost, and among those the one JavaScript would pick (greedy or lazy quantifiers, the
+first alternative first).
+
+:::table +header
+* * Pattern
+  * Matches
+* * `x`
+  * the character `x` (any character except `\ . [ ] ( ) | * + ? { ^ $`)
+* * `.`
+  * any character
+* * `[abc]`, `[a-z]`, `[^…]`
+  * one of the characters, a range, any character not listed
+* * `\d`, `\w`, `\s`
+  * a digit, a word character `[A-Za-z0-9_]`, white space; `\D`, `\W`, `\S` the opposites (also
+    inside `[…]`)
+* * `\b`, `\B`
+  * a word boundary (between `\w` and non-`\w`), not a boundary
+* * `^`, `$`
+  * the start, the end of the line
+* * `(…)`, `(?:…)`
+  * a group that captures (for `$1` in the replacement), a group that does not
+* * `a|b`
+  * `a` or `b`
+* * `*`, `+`, `?`
+  * zero or more, one or more, zero or one, as many as possible; add `?` (`*?`) for as few as
+    possible
+* * `{m}`, `{m,}`, `{m,n}`
+  * exactly `m`, at least `m`, between `m` and `n` times (`n` at most 1000); a `{` that does not
+    start a repetition is a plain `{`
+* * `\t`, `\n`, `\r`, `\f`, `\v`, `\0`
+  * the control characters
+* * `\xHH`, `\uHHHH`, `\u{H…}`
+  * a character by its code point in hexadecimal
+* * `\.`, `\(`, `\\`, …
+  * a backslash before a punctuation character makes it literal
+:::
+
+Not supported, and reported as an error: back-references (`\1`), look-ahead and look-behind
+(`(?=`, `(?!`, `(?<=`, `(?<!`), named groups and `\p{…}`. A pattern with an error shows `Error:`
+and the reason in place of the count, and matches nothing.
+
+Ignoring case folds ASCII, Latin-1 and Greek letters (`α` matches `Α`). Whole Word with a regular
+expression applies the identifier rule to both ends of the match.
+
+In the replacement, `$1` to `$9` insert what the groups captured, `$&` (or `$0`) the whole match,
+and `$$` a dollar sign. For example, with `theorem (\w+)_aux` and the replacement `lemma $1`,
+`theorem foo_aux` becomes `lemma foo`.
+
+# Searching Files
+%%%
+tag := "find-in-files"
+%%%
+
+{kbd}[Cmd-Shift-F] ({cmd}[Search: Find in Files…], also the Search button of the activity bar)
+asks for the query, starting with the selected text or the last search. {kbd}[Enter] searches
+every text file of the folder and shows the results in the panel's *Search* tab, one group per
+file with the number of matches, each match with its line. A click on a match (or {kbd}[Enter] on
+it) opens the file there.
+
+The search reads the files on disk, but for a file open in a tab it uses the tab's text, so
+unsaved changes are found. It skips `.lake`, `.git` and `node_modules`, files larger than 2 MB,
+binary files and files that are not UTF-8, and it stops after 2000 matches.
+
+The Search tab's header has the same three toggles as the find bar (`Aa`, `ab`, `.*`, also
+{cmd}[Search: Toggle Match Case], {cmd}[Search: Toggle Whole Word] and
+{cmd}[Search: Toggle Regular Expression]); changing one searches again.
+{cmd}[Search: Run Last Search Again] repeats the search, for instance after you edited files.
+
+:::callout "tip"
+When you type a regular expression into the Find in Files prompt, turn `.*` on first: while it is
+off, a backslash in the prompt starts a Unicode abbreviation (`\d` would become `δ`).
+:::
+
+# Replacing in Files
+%%%
+tag := "replace-in-files"
+%%%
+
+{kbd}[Cmd-Shift-H] ({cmd}[Search: Replace in Files…]) asks for the query (when there is no search
+yet), then for the replacement, then confirms in a dialog: `Replace 12 matches in 3 files?`. Open
+files are changed in their tabs, as one undo step each, and stay unsaved until you save them;
+the other files are rewritten on disk directly, keeping their line endings. The search then runs
+again. The replacement may use `$1`, `$&` and `$$` when `.*` is on.

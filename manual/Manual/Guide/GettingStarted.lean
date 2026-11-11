@@ -147,8 +147,8 @@ it on a folder, a file, or both:
 It has the same commands, menus and panes as the app, with {kbd}[Ctrl] for {kbd}[Cmd]. The `≡`
 button at the top left opens the menus; the mouse works in terminals that report it. Web pages —
 a blueprint, this manual — open in a small viewer window when you are at the Mac, and in your
-browser otherwise. `--engine supervised|embedded|external` picks the engine; `ideil --help`
-lists the options.
+browser otherwise. `--engine supervised|embedded|external` picks the engine;
+{ref "tui"}[The Terminal Editor] lists the other options.
 
 # Where to Go Next
 %%%

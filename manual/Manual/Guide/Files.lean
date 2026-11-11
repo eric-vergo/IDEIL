@@ -1,0 +1,260 @@
+/-
+Copyright (c) 2026 Eric Vergo. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo
+-/
+import VersoManual
+import Manual.Meta
+
+open Verso.Genre Manual
+open IdeilManual
+
+#doc (Manual) "Files, Tabs and Editor Groups" =>
+%%%
+tag := "files"
+%%%
+
+IDEiL works on a *folder*, usually the root of a Lake project, and on the files you open from
+it. This chapter covers opening folders and files, the Explorer, tabs and the two editor groups,
+saving, what happens when a file changes on disk, crash recovery, and the sessions IDEiL keeps
+for each project.
+
+# The Welcome Tab
+%%%
+tag := "welcome"
+%%%
+
+When IDEiL starts without a file, and after {menu}[File ▸ Close Folder], it shows the *Welcome*
+tab: the actions {menu}[Open Folder…], {menu}[Open File…] and {menu}[New File] under *Start*,
+then your recent folders and recent files. Click a row, or move to it with {kbd}[Up] and
+{kbd}[Down] and press {kbd}[Enter]. The {kbd}[×] at the end of a recent row removes it from the
+list. {menu}[View ▸ Welcome] brings the tab back at any time; {kbd}[Esc] closes it when another
+tab is open.
+
+# Opening Folders and Files
+%%%
+tag := "opening"
+%%%
+
+: {menu}[File ▸ Open Folder…]
+
+  Choose a folder in the macOS dialog. It becomes the *workspace*: the Explorer shows it,
+  {cmd}[Go to File…] and the searches look in it, and Lake runs there. Opening another folder
+  replaces the workspace (IDEiL has one per window); the tabs you have open stay open.
+
+: {menu}[File ▸ Open File…]
+
+  Open a single file. With no folder open, the file's Lake project (the nearest folder above it
+  with a `lakefile.lean` or `lakefile.toml`) is used for Lean, but the Explorer stays empty.
+
+: {menu}[File ▸ Open Recent…]
+
+  The recent folders first, then the recent files, each with a {kbd}[×] to forget it.
+
+: {menu}[File ▸ Close Folder]
+
+  Leave the workspace: the Explorer empties, the Welcome tab comes back, and the open tabs stay.
+
+A file that does not belong to the current folder opens read-only when you switch folders while
+it is open, so that you do not change another project by accident; it becomes writable again
+once you open a folder that contains it. Unsaved changes are never taken away: a modified file
+stays writable until you save it.
+
+In the terminal editor, and in the app when no dialog can be shown, the two Open commands ask for
+a path in a prompt instead: it lists the folder's entries, {kbd}[Tab] or {kbd}[Right] completes a
+name, {kbd}[Enter] on a folder goes into it, and the first row, {menu}[Open this folder], opens
+the folder you are in.
+
+You can also open a folder or files from the command line or the Finder; see
+{ref "mac-open"}[Opening Files from the Finder and the Shell] and
+{ref "tui-start"}[Starting the Terminal Editor].
+
+# The Explorer
+%%%
+tag := "explorer"
+%%%
+
+The Explorer, at the top of the side bar, is the folder's file tree: folders first, then files,
+both in alphabetical order regardless of case. `.lake`, `.git`, `node_modules` and `.DS_Store`
+are never shown. A file that git reports as changed has a coloured letter at the right (see
+{ref "git-marks"}[Change Marks]).
+
+With the mouse: a click on a folder opens or closes it, a click on a file opens it, and the wheel
+scrolls. With the keyboard, once the tree has the focus (a click on it, or {kbd}[F6]):
+{kbd}[Up] and {kbd}[Down] move, {kbd}[Right] opens a folder, {kbd}[Left] closes it or goes to
+its parent, {kbd}[Enter] opens the file or toggles the folder, {kbd}[Home], {kbd}[End],
+{kbd}[Page Up] and {kbd}[Page Down] move further, and typing a letter jumps to the next entry
+that starts with it.
+
+{cmd}[Reveal in Sidebar] selects the active file in the tree, opening the folders above it.
+{cmd}[File: Copy Path] puts the active file's full path on the clipboard. The tree is listed
+again when you press {kbd}[F5] ({cmd}[Sidebar: Refresh]).
+
+# Creating, Renaming and Deleting Files
+%%%
+tag := "explorer-files"
+%%%
+
+The tree's context menu and the {menu}[File] menu have {menu}[Explorer: New File…],
+{menu}[Explorer: New Folder…], {menu}[Explorer: Rename…] and {menu}[Explorer: Delete…]; the side
+bar's title shows buttons for the first two and for {menu}[Refresh] while the pointer is over
+it. They act on the selected row (a new file goes into the selected folder, or the folder of the
+selected file), or on the active file when the tree has no selection.
+
+New and Rename ask for the name (in the app, in a box in the tree itself), with a sensible default
+selected; {kbd}[Enter] or the {menu}[Create] / {menu}[Rename] button accepts, {kbd}[Esc] cancels. A new file opens in a tab at once. Renaming a file keeps its open
+tab, which follows the new name (as do the tabs of every file in a renamed folder). In the
+Explorer, {kbd}[F2] renames the selected file.
+
+Delete asks first, in a dialog. On macOS a deleted file or folder goes to the Trash, so it can be
+put back from there; its tab closes.
+
+# Going to a File by Name
+%%%
+tag := "quick-open"
+%%%
+
+{kbd}[Cmd-P] ({cmd}[Go to File…]) lists the folder's files and filters them as you type, the same
+way the command palette filters commands (`basicl` finds `Mathlib/Basic/Lemmas.lean`). Files that
+the project's `.gitignore` (and `.git/info/exclude`) ignores are left out, as are build output
+folders such as `.lake`. {kbd}[Enter] opens the selected file; if it is already open in a tab,
+that tab comes to the front.
+
+The prefixes `>`, `@` and `:` turn the same box into the command palette, the file's symbols and
+Go to Line; see {ref "palette"}[The Command Palette].
+
+# Tabs
+%%%
+tag := "tabs"
+%%%
+
+Each open file has a tab in the strip above the editor; the active tab is joined to the text. A
+dot in place of the close button marks unsaved changes (it turns into the close button under the
+pointer). Each tab shows the icon of its file type.
+
+: Switching
+
+  Click a tab, or press {kbd}[Cmd-PgDn] and {kbd}[Cmd-PgUp] ({cmd}[Next Tab] and
+  {cmd}[Previous Tab]); in the terminal editor {kbd}[Alt-1] to {kbd}[Alt-9] select the first nine
+  tabs. When the tabs do not fit, the wheel over the strip scrolls it.
+
+: Closing
+
+  {kbd}[Cmd-W] closes the active tab, as does a click on its {kbd}[×] or a middle click on any
+  tab. {cmd}[Close Other Tabs] keeps only the active one; the tab's context menu also has
+  {menu}[Close to the Right], {menu}[Close Saved] and {menu}[Close All]. A tab with unsaved
+  changes asks first: {menu}[Save], {menu}[Discard] or {menu}[Cancel] ({kbd}[Cmd-W] again
+  discards).
+
+: Moving
+
+  Drag a tab over the other editor group to move it there.
+
+Besides text files, a tab can hold the Welcome page, an image, a Markdown preview, a diff, the
+theme editor, or a web page such as a blueprint or this manual; those tabs are read-only and
+{kbd}[Esc] closes most of them.
+
+# Two Editor Groups
+%%%
+tag := "split-editor"
+%%%
+
+{kbd}[Cmd-\\] ({cmd}[View: Split Editor Right]) splits the editor into two groups side by side,
+each with its own tabs; the new group on the right starts with an empty tab, which the next file
+you open there replaces. The group with the focus is the one commands act on.
+
+: Focusing a group
+
+  Click in it, press {kbd}[Cmd-1] or {kbd}[Cmd-2], or {kbd}[Cmd-K O] for the other one.
+
+: Moving a tab
+
+  {cmd}[View: Move Tab to Other Group] (or {menu}[Move to Other Group] in the tab's menu, or a
+  drag) moves the active tab across; {cmd}[View: Open to the Side] shows it in the other group.
+  A group left without tabs closes.
+
+: Joining
+
+  {kbd}[Cmd-K J] ({cmd}[View: Join Editors]) puts the other group's tabs after the focused
+  group's.
+
+A file is open in at most one group: opening a file that the other group has switches to it
+there. The border between the groups can be dragged; a double click centres it. The split needs
+a window wide enough for two editors, and IDEiL has at most two groups.
+
+# Saving
+%%%
+tag := "saving"
+%%%
+
+{kbd}[Cmd-S] saves the active file, {cmd}[File: Save All] every modified one.
+{cmd}[File: New File] opens an empty tab, `untitled-1.lean`, `untitled-2.lean` and so on; the
+first save asks where to put it. IDEiL keeps a file's line endings (LF or CRLF, shown in the
+status bar) and whether it ends with a newline. Lean files are indented with spaces, two at a
+time.
+
+# Quitting
+%%%
+tag := "quitting"
+%%%
+
+{kbd}[Cmd-Q] (or the window's close button) quits. With unsaved changes a dialog names the files
+and offers {menu}[Save All], {menu}[Discard] and {menu}[Cancel]; {kbd}[Cmd-Q] again discards and
+{kbd}[Cmd-S] saves them all. If a command is still running in the terminal panel, the dialog
+says so, since quitting ends it. Before quitting, IDEiL saves the window's layout and the
+project's session.
+
+# When a File Changes on Disk
+%%%
+tag := "changed-on-disk"
+%%%
+
+IDEiL notices when another program changes an open file — another editor, `git checkout`, a
+command in the terminal panel. It looks when the window comes to the front, when you switch tabs,
+on {kbd}[F5], before a diff or an audit, and every few seconds for the active tab.
+
+* A tab without unsaved changes is reloaded: the new text appears, the cursor stays where it can,
+  and Lean checks the file again. The undo history of the old text is dropped.
+* A tab with unsaved changes keeps them, and IDEiL says `file changed on disk (Revert File to
+  reload)` once. {cmd}[File: Revert File] reloads it, dropping your changes; saving instead asks
+  whether to {menu}[Overwrite] the new version, {menu}[Revert] to it, or {menu}[Cancel].
+
+# Crash Recovery
+%%%
+tag := "recovery"
+%%%
+
+While a file has unsaved changes, IDEiL writes a recovery copy next to it, `<file>.ideil-recover`,
+two seconds after you stop typing; once the tab is saved (or its changes undone) the copy is
+removed. If IDEiL (or the machine) stops
+before you saved, open the file again and run {cmd}[File: Restore from Recovery Copy]: the tab's
+text becomes the recovery copy's, as one unsaved change: {kbd}[Cmd-S] keeps it, {kbd}[Cmd-Z]
+undoes it. The
+terminal editor also writes the copies when it is killed by a signal.
+
+# Sessions
+%%%
+tag := "sessions"
+%%%
+
+For each folder, IDEiL remembers the open tabs with their cursor and scroll positions, the active
+tab, and the layout (which panes are shown and their sizes). Opening the folder again restores
+them. A tab with unsaved changes is restored from the file on disk (its edits are in the
+recovery copy); diffs, previews, images, web pages and the theme editor are not part of a
+session.
+
+If you closed tabs and want the session back, {cmd}[View: Reopen Session Tabs] opens the tabs of
+the session that was restored (or the last one saved) again.
+
+# Images
+%%%
+tag := "images"
+%%%
+
+PNG, GIF, BMP and JPEG files open as images in the app (the terminal editor shows a box with the
+image's size and format). The row above the picture has buttons to fit the image to the tab, show
+it at its actual size, and zoom in and out; the keys {kbd}[+] or {kbd}[=], {kbd}[-], {kbd}[1]
+(actual size) and {kbd}[f] (fit), the wheel over the image and {kbd}[Cmd-=] / {kbd}[Cmd--] /
+{kbd}[Cmd-0] do the same. {cmd}[Image: Fit to Window] and {cmd}[Image: Actual Size] are in the
+{menu}[View] menu. The status bar shows the zoom, the picture's size in pixels and the file's
+size; {kbd}[Esc] closes the tab.

@@ -1,0 +1,161 @@
+/-
+Copyright (c) 2026 Eric Vergo. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo
+-/
+import VersoManual
+import Manual.Meta
+
+open Verso.Genre Manual
+open IdeilManual
+
+#doc (Manual) "Blueprints and Web Tabs" =>
+%%%
+tag := "blueprint"
+%%%
+
+A *blueprint* is the mathematical companion of a formalisation: a document with the definitions,
+statements and proofs in ordinary mathematical language, their dependency graph, and for every
+node a link to the Lean declaration that formalises it. IDEiL works with blueprints written in
+Verso with [VersoBlueprint](https://github.com/leanprover/verso-blueprint): it builds the site with
+`lake exe vbp build`, serves it from inside the editor, and shows it in a tab beside your code,
+with links in both directions. A project has a blueprint when it has a `BlueprintMain.lean` or a
+`VbpMain.lean`, a `blueprint/` folder, or VersoBlueprint among its dependencies.
+
+The same web tabs show this manual, documentation pages and any other web page.
+
+# Opening the Blueprint
+%%%
+tag := "blueprint-open"
+%%%
+
+{cmd}[Blueprint: Open] ({menu}[Blueprint ▸ Open], or the Blueprint button of the activity bar, or a
+click on the status bar's `▤ blueprint`) shows the project's blueprint in a web tab:
+
+* if the site has been built and is up to date, it opens at once, without running Lake or
+  `vbp` at all;
+* if it has been built but the sources changed since, the existing site opens at once, a small
+  banner on the page says it is stale, and a rebuild starts in the background (see below);
+* if it has never been built, IDEiL builds it first (the output in the panel's Build tab) and
+  opens it when the build has finished.
+
+The site is served on your machine only (`http://127.0.0.1:<port>/`), by IDEiL itself, so no
+other program needs to run; the blueprint and this manual can be open at the same time.
+Opening again reuses the blueprint's tab.
+
+{cmd}[Blueprint: Build and Serve] instead runs VersoBlueprint's own preview server
+(`lake exe vbp build --serve`), with its output in the Build tab; {cmd}[Blueprint: Open in Web View]
+and {cmd}[Blueprint: Open in Browser] show the served site in a web tab or in your web browser
+(starting the server first when none runs), and {cmd}[Blueprint: Stop Server] ends it.
+
+In the terminal editor the blueprint opens in a small viewer window when you work at the Mac, and
+in your browser otherwise (over SSH, for instance); see {ref "tui-web"}[Web Pages].
+
+# Keeping the Blueprint Fresh
+%%%
+tag := "blueprint-freshness"
+%%%
+
+IDEiL fingerprints everything a blueprint build depends on: the toolchain and the manifest (every
+dependency's version), the lakefiles, the generator, and every Lean file of the project that the
+blueprint imports, one fingerprint per chapter. Comparing the fingerprint with the one the site was
+built from says whether the site is *fresh* or *stale*, and which chapters changed; for an
+unchanged project the check reads no file at all. The status bar's blueprint item shows the result:
+`fresh`, `stale: Cayley, Main` (the chapters that changed), or `building`.
+
+: Rebuild on save
+
+  While the blueprint is open, saving a Lean or Lake file checks again two seconds later (another
+  save restarts the wait) and rebuilds when the blueprint went stale. A save during a build is
+  remembered and checked when the build ends; builds never overlap.
+  {cmd}[Blueprint: Toggle Rebuild on Save] turns this off and on; the choice is saved
+  (`blueprintAutoRebuild`).
+
+: After a rebuild
+
+  Every blueprint tab whose page changed reloads and keeps its scroll position; pages that did not
+  change are left alone. A failed rebuild keeps the old site and says `rebuild failed`.
+
+: By hand
+
+  {cmd}[Blueprint: Build] builds when the site is stale (and does nothing when it is fresh);
+  {cmd}[Blueprint: Rebuild (force)] always builds. {cmd}[Build: Cancel] stops a build. While the
+  site is stale or building, a click on the status item opens a menu with the stale chapters,
+  {menu}[Rebuild Now], {menu}[Rebuild (force)], {menu}[Cancel Build], {menu}[Open] and the
+  rebuild-on-save switch.
+
+: Fast rebuilds
+
+  When the project's VersoBlueprint supports it, IDEiL keeps one *resident* build session per
+  project and sends every rebuild to it, so a change to the prose of one chapter rebuilds in a
+  couple of seconds instead of the half minute a full build can take; IDEiL prepares the chapter
+  you are editing ahead of time. The output is the same as a full build's. With a VersoBlueprint
+  that has no resident mode, each rebuild runs `vbp build` as before.
+
+# From Code to Blueprint and Back
+%%%
+tag := "blueprint-navigation"
+%%%
+
+: Reveal in Blueprint
+
+  {cmd}[Blueprint: Reveal in Blueprint] (also in the text's context menu) opens the blueprint at
+  the node of the declaration at the cursor — the innermost declaration of the outline, with its
+  namespaces, or the name under the cursor.
+
+: From a node to its declaration
+
+  Each node's Lean link opens its declaration in the editor (in the other editor group when the
+  editor is split, so the blueprint stays visible); a link to a source position opens that place.
+
+These links need the project's VersoBlueprint to write them into its pages; with a site from a
+VersoBlueprint that does not, Reveal still finds nodes through the site's manifest.
+
+# Ready to Prove
+%%%
+tag := "blueprint-ready"
+%%%
+
+{cmd}[Blueprint: Ready to Prove] opens the blueprint's own *Ready to Prove* page, when the site
+has one: the nodes whose dependencies are all done, so that they can be worked on next.
+
+# Web Tabs
+%%%
+tag := "web-tabs"
+%%%
+
+A web tab holds a web page in the app: a blueprint, this manual ({menu}[Help ▸ Documentation]), a
+documentation page ({cmd}[Go: Open Documentation]), or any address you give
+{cmd}[View: Open URL in Web View…] (a path opens as a local file, a bare host name gets
+`https://`). The toolbar above the page has:
+
+: `◀` `▶` `⟳`
+
+  Back, forward (dimmed when there is no history) and reload.
+
+: The address
+
+  The page's URL; after a failed load it is shown with a warning sign, and reload tries again.
+
+: Lean
+
+  For a page whose address is a Lean link, opens its declaration; on a blueprint page use each
+  node's own Lean link.
+
+: Open in Browser
+
+  Opens the page in your web browser.
+
+: ⧉ Detach
+
+  Moves the page into a window of its own ({cmd}[View: Move Web Page to New Window]); the page
+  keeps its state. The window's {menu}[Dock] button ({cmd}[View: Dock Web Page]) puts it back into
+  the focused editor group, and closing the window closes the tab.
+
+A link to another site opens in your web browser, so the tab stays on its pages. With the page
+focused, {kbd}[Cmd-C], {kbd}[Cmd-V], {kbd}[Cmd-A] and {kbd}[Cmd-F] (find in the page) work on the
+page, while {kbd}[Cmd-W], {kbd}[Cmd-Q] and the other menu keys still reach IDEiL.
+{cmd}[View: Close Web View] (or {kbd}[Cmd-W]) closes the tab.
+
+Two web tabs can be shown side by side in the two editor groups. Pages follow the app's light or
+dark appearance where they support it, as this manual and blueprints do.
