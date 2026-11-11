@@ -99,3 +99,8 @@ only).
   VersoBlueprint `9624b32a`, sites rebuilt; in-app edit→reload ≈ 4.7 s Rokicki, ≈ 3.3–3.7 s Noperthedron (first edit of a
   session 55.7 s / 34.3 s). qa.sh merged: all ok but `docs` (**disk full**, 458 MiB free); GUI suites not completed.
   Status `docs/status/WP6-F1.md`.
+- 2026-11-11 B1 (Opus, `wt-b1` from `2536560`, docs only): `docs/review/ROUND6-REVIEW.md`: 29 duplication clusters
+  (≈ 1,300 verified sites), dead code 99 candidates → 31 delete / 14 keep / 54 test-only (`docs/review/tools/leandefs.py`),
+  16 files > 600 lines (9 splits), B5 VM contract corrected (semantic targets, painters keep geometry), order B2 ∥ B4 →
+  B3 ∥ B5a → B5b (Find + Help pilot) … B5i (∥ EngineBridge split) → B5j; ≈ −2,400 lines expected; 9 owner questions.
+  Status `docs/status/WP6-B1.md`. Nothing built (docs only).
