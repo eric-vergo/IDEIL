@@ -1,0 +1,63 @@
+import Ideil.UI.App
+import IdeilGui.Stub
+import IdeilGui.Palette
+
+/-! Round 6 B2: the shared helpers (`Ideil/Core/Hex`, …) and, for every cluster merged into one
+home, the edge cases where the old copies differed or could have differed — pinned through the
+callers' public functions before the merge, so a later change that alters a caller's output
+fails here. Run: `lake exe ideil-b2-test` (until B4 folds it into a suite runner). -/
+
+namespace R6B2Helpers
+
+open Ideil.Core Ideil.Term Ideil.UI
+
+abbrev Check := String → Bool → String → IO Unit
+
+/-! ## Hex digits and colour text (B1 §1.4) -/
+
+def hexTests (check : Check) : IO Unit := do
+  -- upper case: theme files, the colour picker, the GUI palette log, percent-encoding
+  check "hex: colour picker #RRGGBB upper case" (ColorPicker.hexOf (0xab, 0x0c, 0xff) == "#AB0CFF") ""
+  check "hex: colour picker parses either case, with or without #"
+    (ColorPicker.parseHex "aB0cFf" == some (0xab, 0x0c, 0xff) && ColorPicker.parseHex "#AB0CFF" == some (0xab, 0x0c, 0xff) &&
+     ColorPicker.parseHex "#AB0CF" == none && ColorPicker.parseHex "#AB0CFG" == none) ""
+  check "hex: colour picker digit test" (ColorPicker.isHexDigit 'f' && ColorPicker.isHexDigit 'F' && !ColorPicker.isHexDigit 'g') ""
+  check "hex: theme colorStr upper case" (ThemeSpec.colorStr (.rgb 0xab 0x0c 0xff) == "#AB0CFF") ""
+  check "hex: theme parseColor? either case"
+    (ThemeSpec.parseColor? "#ab0cFF" == some (.rgb 0xab 0x0c 0xff) && ThemeSpec.parseColor? "#ab0cFG" == none) ""
+  check "hex: theme hexBytes? 6 and 8 digits"
+    (ThemeSpec.hexBytes? "#ab0cFF" == some #[0xab, 0x0c, 0xff] && ThemeSpec.hexBytes? "#01020304" == some #[1, 2, 3, 4] &&
+     ThemeSpec.hexBytes? "#0102030" == none && ThemeSpec.hexBytes? "ab0cff" == none) ""
+  check "hex: palette log #RRGGBB upper case" (IdeilGui.Palette.hexOf 0xAB0CFF80 == "#AB0CFF") ""
+  check "hex: percent-encoding upper case" (Ideil.Project.Serve.encodeSegment "a b/é" == "a%20b%2F%C3%A9") ""
+  -- lower case, zero-padded: cache keys and the stub log (compared byte-wise, name files)
+  check "hex: MathImg.hex16 lower case, 16 digits" (MathImg.hex16 0xAB == "00000000000000ab") ""
+  check "hex: BlueprintCache.hex lower case, 16 digits"
+    (Ideil.Project.BlueprintCache.hex 0xFEDCBA9876543210 == "fedcba9876543210" &&
+     Ideil.Project.BlueprintCache.hex 0 == "0000000000000000") ""
+  check "hex: stub hex8 lower case, 8 digits" (IdeilGui.Stub.hex8 0xAB0CFF == "00ab0cff") ""
+  -- parsers
+  check "hex: Markdown &#x entities either case"
+    (Markdown.decodeEntities "&#x41;&#X61;&#xe9;" == "Aaé" && Markdown.decodeEntities "&#xZ1;" == "&#xZ1;") ""
+  check "hex: percent-decoding either case"
+    (Ideil.Project.Serve.percentDecode "%41%c3%A9" == some "Aé" && Ideil.Project.Serve.percentDecode "%4" == none &&
+     Ideil.Project.Serve.percentDecode "%zz" == none) ""
+  let rx (src line : String) : Array (Nat × Nat) :=
+    match Regex.compile src true with | .ok r => r.findAll line | .error _ => #[]
+  check "hex: regex \\x and \\u escapes either case"
+    (rx "\\x41\\x6a" "zAj" == #[(1, 3)] && rx "\\u00E9" "é" == #[(0, 1)] && rx "\\u{1F600}" "😀" == #[(0, 1)]) ""
+
+end R6B2Helpers
+
+open R6B2Helpers in
+def main : IO UInt32 := do
+  let passed ← IO.mkRef 0
+  let failed ← IO.mkRef 0
+  let check : Check := fun name ok detail => do
+    if ok then passed.modify (· + 1)
+    else
+      failed.modify (· + 1)
+      IO.eprintln s!"FAIL: {name}{if detail.isEmpty then "" else ": " ++ detail}"
+  hexTests check
+  IO.println s!"b2 helpers: {← passed.get} passed, {← failed.get} failed"
+  return if (← failed.get) == 0 then 0 else 1

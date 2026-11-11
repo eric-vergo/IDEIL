@@ -571,3 +571,6 @@ lean_lib T1Tests where
 lean_lib T1bTests where
   roots := #[`LeanTests.T1bHarness]
 -- WP5-T1b end
+
+/-- Round 6 B2: the shared-helper checks (`LeanTests/R6B2Helpers.lean`); B4 folds it into a runner. -/
+lean_exe «ideil-b2-test» where root := `LeanTests.R6B2Helpers
