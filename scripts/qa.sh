@@ -2,6 +2,7 @@
 # IDEiL QA gate: build, unit tests, GUI stub tests, purity ledger, feature matrix, PTY tests (editor, scenarios, stress).
 #   scripts/qa.sh          full run (stress tests take ~70 s)
 #   scripts/qa.sh --quick  skips tests/pty/test_stress.py
+#   IDEIL_QA_DOCS=off      skips the docs gate (scripts/docs-build.sh)
 # Prints one PASS/FAIL summary line; exits non-zero on any failure.
 set -u
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -13,7 +14,7 @@ QUICK=0
 for a in "$@"; do
   case "$a" in
     --quick) QUICK=1 ;;
-    -h|--help) sed -n '2,5p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,6p' "$0"; exit 0 ;;
     *) echo "qa.sh: unknown argument $a" >&2; exit 2 ;;
   esac
 done
@@ -70,6 +71,10 @@ if [ $FAILED -eq 0 ]; then
   stage feature-coverage 600 bash scripts/feature-coverage.sh
   # 15-minute budget for the whole PTY suite
   stage pty 900 python3 -m unittest discover -s tests/pty -v
+  # round 6 D1: the manual builds without warnings and its site checks out (IDEIL_QA_DOCS=off skips it;
+  # the first run builds verso under manual/.lake, later runs only what changed)
+  if [ "${IDEIL_QA_DOCS:-on}" = off ]; then RESULTS+=("docs=skip"); echo "== docs: skipped (IDEIL_QA_DOCS=off)"
+  else stage docs 1800 bash scripts/docs-build.sh; fi
 fi
 
 ELAPSED=$(( $(date +%s) - START ))
