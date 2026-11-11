@@ -2,6 +2,7 @@ import IdeilGui.Stub
 import IdeilGui.Loop
 import Ideil.UI.MathView
 import LeanTests.V1Pixel
+import LeanTests.V3Chrome
 
 /-! Round 6 F-1: the fixes of QA-1's findings (`docs/qa/BUGS.md` QA9-101 … QA9-116,
 `docs/status/WP6-F1.md`); run from `LeanTests/Gui.lean`'s `main`.
@@ -231,7 +232,30 @@ def approxChecks (check : Check) : IO Unit := do
     let got := Ideil.Lang.TexUnicode.approx tex
     check s!"QA9-106 approx {tex}" (got == want) got
 
+/-! ## QA9-109: no hover pill on a disabled ◀ / ▶ -/
+
+/-- The toolbar's rects with a rounded corner at the `web:<n>` target's x (the hover pill). -/
+def pillAt (s : State) (n : String) : Bool :=
+  match (PxTargets.targets s).find? (·.1 == n) with
+  | some (_, r) => (PxWeb.ops s).any fun | .rect x _ _ _ _ rad => x == r.x && rad > 0 | _ => false
+  | none => false
+
+def webHoverChecks (check : Check) : IO Unit := do
+  let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
+  let (g1, _) := g.openWebTab "http://127.0.0.1:8000/index.html" "Site"
+  let g1 := g1.prepareFrame
+  let hoverOn (s : State) (n : String) : State :=
+    match (PxTargets.targets s).find? (·.1 == n) with
+    | some (_, r) => { s with hoverPt := some (r.x + r.w / 2, r.y + r.h / 2) }
+    | none => s
+  let (gh, _) := update g1 (.app (.webEvent "hist" 1 "10"))
+  for n in ["web:back", "web:forward"] do
+    check s!"QA9-109 no history: no hover pill under the pointer on {n}" (!pillAt (hoverOn g1 n) n) ""
+  check "QA9-109 with history: ◀ under the pointer has the pill" (pillAt (hoverOn gh "web:back") "web:back") ""
+  check "QA9-109 ⟳ (always enabled) keeps its pill" (pillAt (hoverOn g1 "web:reload") "web:reload") ""
+
 def run (check : Check) : IO Unit := do
+  webHoverChecks check
   approxChecks check
   katexChecks check
   searchChecks check

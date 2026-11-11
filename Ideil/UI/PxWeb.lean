@@ -47,10 +47,11 @@ def ops (s : State) : Array ChromeOp := Id.run do
     | .back | .forward | .reload =>
       let cp := Codicon.cp (match act with | .back => "arrow-left" | .forward => "arrow-right" | _ => "refresh")
       let bw := 2 * cw / 100
-      let hov := s.hoverPt.any fun (x, y) => cx ≤ x && x < cx + bw && y0 ≤ y && y < y0 + h
-      if hov then out := out.push (.rect cx y0 bw h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
-      -- A3: no history → the disabled foreground (`disabledForeground`)
+      -- A3: no history → the disabled foreground (`disabledForeground`), and no hover pill (QA9-109:
+      -- the pill hid the dimmed arrow; VS Code's disabled toolbar buttons do not highlight)
       let off := (act == .back && !w.canBack) || (act == .forward && !w.canForward)
+      let hov := !off && s.hoverPt.any fun (x, y) => cx ≤ x && x < cx + bw && y0 ≤ y && y < y0 + h
+      if hov then out := out.push (.rect cx y0 bw h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
       let ifg := if off then fgOf s .widgetBorder th.borderLine else iconFg
       if m.icons then out := out.push (.icon cp (cx + (bw - min bw 16) / 2) (y0 + (h - min h 16) / 2) 16 ifg)
     | _ =>
