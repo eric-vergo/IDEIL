@@ -221,3 +221,30 @@ and update the commit and date above.
 To update: see `vendor/codicons/README.md` (`npm pack @vscode/codicons@<ver>`, copy the `dist` files, run
 `python3 -I scripts/gen-codicons.py vendor/codicons/codicon.css > Ideil/UI/Codicon.lean`), and update the version,
 date and sha256 above.
+
+## KaTeX (math typesetting in the GUI)
+
+- Files: `vendor/katex/katex.min.js`, `vendor/katex/katex.min.css`, `vendor/katex/fonts/*.woff2` (20 fonts; the
+  `.woff`/`.ttf` copies of the release are not vendored: WebKit loads the woff2 first) and `vendor/katex/LICENSE`,
+  unchanged copies. `vendor/katex/page.html` is IDEiL's (not part of KaTeX).
+- Source: KaTeX **v0.19.1** (released 2026-10-23), the release asset
+  <https://github.com/KaTeX/KaTeX/releases/download/v0.19.1/katex.tar.gz>, downloaded 2026-11-11; sha256 of the
+  archive `751e29ffb0c5bc184f08692a0aa905ff86a59ced07f635a27e72a7b7bc53036c` (= the digest GitHub lists for the
+  asset). The licence text from the `v0.19.1` tag (`LICENSE`).
+- sha256 of the vendored files:
+  - `katex.min.js` `fa140498b8cfc8302cbe5e7cb1bdbc1f952bc38b3fa258ede09e73edbf9a74bc`
+  - `katex.min.css` `00e0b094171b07f58422075f469b4feac2b2f7bce1aeec943c08da4d697f4dcf`
+  - `LICENSE` `766ccc1f306c885aa45542a9846bbd0a505b27a0374f146778171c2254ce18e3`
+  - the fonts: `shasum -a 256 vendor/katex/fonts/*.woff2` (e.g. `KaTeX_Main-Regular.woff2`
+    `c2342cd8b869e01752a9321dc17213fc40d4d04c79688c1d43f2cf316abd7866`); the full list is in
+    `docs/decisions/WP6-M2-renderer.md`.
+- Copyright: Khan Academy and other contributors. Licence: MIT (text in `vendor/katex/LICENSE`).
+- Required attribution: the MIT notice; Credits names "KaTeX © Khan Academy and other contributors, MIT".
+- Modifications: none.
+- Ships in: the GUI app bundle as `IDEiL.app/Contents/Resources/katex/` (with `LICENSE`), the attribution in
+  `Contents/Resources/Credits.html`. Size: about 600 KB (JS 273 KB, CSS 25 KB, fonts 296 KB).
+
+To update: download the release's `katex.tar.gz`, check its sha256 against the release page, copy
+`katex.min.js`, `katex.min.css`, `fonts/*.woff2` and the tag's `LICENSE` into `vendor/katex/`, keep `page.html`,
+check the class names `page.html` measures (`.katex-html`, `.katex-base`: 0.19 renamed `.base`), run
+`tests/gui/m2_*_mouse.txt`, and update the version, date and hashes here.

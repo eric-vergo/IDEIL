@@ -41,6 +41,10 @@ rm -rf "$base"; mkdir -p "$base"; cp -R tests/fixtures/v3review "$base/review"
 run golden_mouse.txt "$out/golden.log" "$base/review" "$base/review/Review/Basic.lean" || exit 1
 rm -rf "$base"; mkdir -p "$base"
 run golden_empty_mouse.txt "$out/golden_empty.log" || exit 1
+rm -rf "$base"; mkdir -p "$base"; cp tests/fixtures/math/Doc.lean tests/fixtures/math/Notes.md "$base/"
+# round 6 M2: rendered math (KaTeX from vendor/katex), the preview on
+GOLDEN_ENV="IDEIL_MATH_PREVIEW=on ${GOLDEN_ENV:-}" run golden_math_mouse.txt "$out/golden_math.log" "$base/Doc.lean" || exit 1
+GOLDEN_ENV="IDEIL_MATH_PREVIEW=on ${GOLDEN_ENV:-}" run golden_math_md_mouse.txt "$out/golden_math_md.log" "$base/Notes.md" || exit 1
 rm -rf "$base"
 # the cursor points, in shot order, per log
 shots=(v3_1_project v3_2_split_tabs v3_3_problems v3_4_palette v3_5_tab_menu v3_6_find)
@@ -59,6 +63,9 @@ cmp1() {  # cmp1 <name> <log> <cursor "x y" or none>
 mkdir -p "$gold"
 cmp1 v3_0_empty "$out/golden_empty.log" "${cur0[0]:-none}"
 for i in "${!shots[@]}"; do cmp1 "${shots[$i]}" "$out/golden.log" "${cur1[$i]:-none}"; done
+for m in "m2_golden_doc golden_math" "m2_golden_preview golden_math_md"; do  # round 6 M2
+  set -- $m; cmp1 "$1" "$out/$2.log" "$(sed -n 's/^probe cursorpt	//p' "$out/$2.log" | head -1)"
+done
 if [ "$update" = 1 ]; then echo "golden: goldens updated in tests/gui/golden ($(ls "$gold" | wc -l | tr -d ' ') files)"; exit 0; fi
 [ "$fail" = 0 ] && echo "golden: PASS" || echo "golden: FAIL (diff images in $out)"
 exit "$fail"

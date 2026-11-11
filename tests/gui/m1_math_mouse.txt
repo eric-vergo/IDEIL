@@ -1,5 +1,5 @@
 # Inline math preview, mouse only (round 6 M1; scripts/gui-smoke.sh, GUI_DRIVE_ENV="IDEIL_CHROME=on
-# IDEIL_MATH_PREVIEW=on", on a copy of tests/fixtures/math/Doc.lean). The module doc's `$\alpha + \beta$` shows
+# IDEIL_MATH_PREVIEW=on IDEIL_KATEX=off", on a copy of tests/fixtures/math/Doc.lean). The module doc's `$\alpha + \beta$` shows
 # its placeholder (M1's Unicode approximation, which M2's KaTeX bitmap replaces) and the one-line `$$…$$` a
 # block row below its line; a press on the placeholder puts the caret in the span, which shows its source.
 resize 140 40

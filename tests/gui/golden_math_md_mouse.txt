@@ -1,0 +1,12 @@
+# Round 6 M2: the Markdown preview's rendered-math golden (tests/gui/golden.sh), tests/fixtures/math/Notes.md.
+resize 1440 900 pt
+wait 2000
+menu View Markdown: Open Preview
+wait 500
+expect 10000 kind = markdown
+expect 10000 math ~ pending 0 failed 0
+wait 500
+probe cursorpt
+probe targetrects
+shot m2_golden_preview.png
+quit
