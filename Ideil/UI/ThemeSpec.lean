@@ -3,6 +3,7 @@ import Ideil.UI.ThemeVsCode
 import Ideil.UI.Theme
 import Ideil.Term.Ansi
 import Ideil.Core.Hex
+import Ideil.Core.KeyValue
 
 /-!
 # Theme specs (WP3-U10a)
@@ -456,47 +457,41 @@ private def trim (s : String) : String := s.trimAscii.toString
 /-- Parse the file's lines over `base` (complete): unknown keys and malformed values are
 ignored, missing slots keep `base`'s style. -/
 def ofLines (ls : Array String) (base : ThemeSpec := darkPlus) : ThemeSpec :=
-  let ls := ls.modify 0 fun l => if l.startsWith "\uFEFF" then (l.drop 1).toString else l  -- round 5 B7 (T5-01): a UTF-8 BOM
-  ls.foldl (init := base.complete) fun sp l =>
+  (Ideil.Core.KeyValue.dropBom ls).foldl (init := base.complete) fun sp l =>
     let l := trim l
-    if l.isEmpty || l.startsWith "#" then sp else
-    match l.splitOn "=" with
-    | k :: v :: rest =>
-      let k := trim k
-      let v := trim ("=".intercalate (v :: rest))
+    if Ideil.Core.KeyValue.isSkipped l then sp else
+    match Ideil.Core.KeyValue.splitKV? l with
+    | some (k, v) =>
       if k == "name" then { sp with name := v }
       else if k == "radius" then match v.toNat? with
         | some n => { sp with radiusPx := n } | none => sp
       else match ThemeSlot.ofKey? k with
         | some sl => sp.set sl (parseStyle v)
         | none => sp
-    | _ => sp
+    | none => sp
 
 /-- F-4 (QA6-413): `ofLines` that also returns the (1-based) numbers of the lines it ignored:
 no `=`, an unknown key, a bad `radius`, a style with an unknown word or a bad colour (that slot
 keeps `base`'s style). -/
 def ofLinesReport (ls : Array String) (base : ThemeSpec := darkPlus) : ThemeSpec × Array Nat :=
-  let ls := ls.modify 0 fun l => if l.startsWith "\uFEFF" then (l.drop 1).toString else l  -- round 5 B7 (T5-01): a UTF-8 BOM
-  ls.zipIdx.foldl (init := (base.complete, #[])) fun (sp, bad) (l, i) =>
+  (Ideil.Core.KeyValue.dropBom ls).zipIdx.foldl (init := (base.complete, #[])) fun (sp, bad) (l, i) =>
     let l := trim l
-    if l.isEmpty || l.startsWith "#" then (sp, bad) else
-    match l.splitOn "=" with
-    | k :: v :: rest =>
-      let k := trim k
-      let v := trim ("=".intercalate (v :: rest))
+    if Ideil.Core.KeyValue.isSkipped l then (sp, bad) else
+    match Ideil.Core.KeyValue.splitKV? l with
+    | some (k, v) =>
       if k == "name" then ({ sp with name := v }, bad)
       else if k == "radius" then match v.toNat? with
         | some n => ({ sp with radiusPx := n }, bad) | none => (sp, bad.push (i + 1))
       else match ThemeSlot.ofKey? k, parseStyle? v with
         | some sl, some st => (sp.set sl st, bad)
         | _, _ => (sp, bad.push (i + 1))
-    | _ => (sp, bad.push (i + 1))
+    | none => (sp, bad.push (i + 1))
 
 def ofTextReport (t : String) (base : ThemeSpec := darkPlus) : ThemeSpec × Array Nat :=
-  ofLinesReport (t.splitOn "\n").toArray base
+  ofLinesReport (Ideil.Core.KeyValue.lines t) base
 
 /-- `toLines` as one string (the file's contents), newline-terminated. -/
-def toText (sp : ThemeSpec) : String := "\n".intercalate (toLines sp).toList ++ "\n"
+def toText (sp : ThemeSpec) : String := Ideil.Core.KeyValue.render (toLines sp)
 
 /-- The file's text (F-4, QA6-413: a line with a bad value is ignored as a whole). -/
 def ofText (t : String) (base : ThemeSpec := darkPlus) : ThemeSpec :=

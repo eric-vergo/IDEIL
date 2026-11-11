@@ -1,5 +1,7 @@
 import Ideil.UI.App
 import Ideil.Core.Hex
+import Ideil.Core.KeyValue
+import Ideil.Core.Num
 import IdeilGui.Stub
 import IdeilGui.Palette
 
@@ -78,6 +80,14 @@ def kvTests (check : Check) : IO Unit := do
   let cl := UIConfig.clamp { sidebarWidth := 5, infoWidth := 1000, panelRows := some 0 }
   check "num: UIConfig.clamp to the ranges" (cl.sidebarWidth == UIConfig.sidebarRange.1 && cl.infoWidth == UIConfig.infoRange.2 &&
     cl.panelRows == some UIConfig.panelRange.1) s!"{cl.sidebarWidth} {cl.infoWidth} {cl.panelRows}"
+  -- the shared modules
+  check "kv: splitKV? first = or exactly one"
+    (KeyValue.splitKV? " a = b = c " == some ("a", "b = c") && KeyValue.splitKV? "a=b=c" (eqInValue := false) == none &&
+     KeyValue.splitKV? "a = b" (eqInValue := false) == some ("a", "b") && KeyValue.splitKV? "ab" == none &&
+     KeyValue.splitKV? "=" == some ("", "")) ""
+  check "kv: render/lines" (KeyValue.render #["a", "b"] == "a\nb\n" && KeyValue.lines "a\nb\n" == #["a", "b", ""]) ""
+  check "num: clampTo, also on an empty range" (clampTo (2, 5) 1 == 2 && clampTo (2, 5) 9 == 5 && clampTo (2, 5) 3 == 3 &&
+    clampTo (5, 2) 3 == 5) ""
 
 end R6B2Helpers
 

@@ -1,5 +1,6 @@
 import Ideil.UI.RunTree
 import Ideil.UI.RunSplit  -- F-3 (QA8-317)
+import Ideil.Core.Num
 
 /-!
 # Session restore per project (round 4 W2), the reducer side
@@ -78,7 +79,6 @@ def Session.ofState (s : State) : Option Session :=
 
 namespace State
 
-private def clampTo (r : Nat × Nat) (v : Nat) : Nat := max r.1 (min r.2 v)
 
 /-- The session's layout over the current one (unset fields keep theirs; sizes clamped as the
 UI config's are). -/
