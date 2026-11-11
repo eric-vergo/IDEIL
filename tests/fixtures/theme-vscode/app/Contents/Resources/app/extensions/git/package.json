@@ -1,0 +1,2 @@
+{"name": "git", "contributes": {"colors": [{"id": "gitDecoration.addedResourceForeground", "description": "",
+  "defaults": {"light": "#587c0c", "dark": "#81b88b", "highContrast": "#a1e3ad"}}]}}

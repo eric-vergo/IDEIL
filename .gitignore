@@ -4,6 +4,7 @@ vendor/*/
 !vendor/patches/
 !vendor/codicons/
 !vendor/katex/
+!vendor/vscode-theme/
 tests/harness/node_modules/
 tests/harness/shots/
 docs/qa/**/*.png

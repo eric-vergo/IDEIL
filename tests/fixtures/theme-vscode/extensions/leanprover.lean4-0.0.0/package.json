@@ -1,0 +1,2 @@
+{"name": "lean4", "contributes": {"colors": [{"id": "lean4.infoView.turnstile", "description": "",
+  "defaults": {"dark": "#c586c0", "light": "#af00db", "highContrast": "#c586c0"}}]}}

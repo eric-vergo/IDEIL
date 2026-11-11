@@ -181,6 +181,16 @@ do not reach a crash handler inherited from the terminal (VS Code's Crashpad: 1-
 Sourced through `scripts/crashpad-off.sh` by the test entry scripts and imported by
 `tests/pty/harness_py.py`; never part of the app. `docs/decisions/WP6-X1-crash-dumps.md`.
 
+## Theme data and its generator (round 6 X2)
+
+| File | What | Why not Lean | Replaceable by |
+|---|---|---|---|
+| vendor/vscode-theme/vscode-1.146.0.json, vscode-1.145.2.json | data: VS Code's colours of the theme slots per preset (value + source per key), MIT, `docs/THIRD-PARTY.md` | third-party data, read at build time only through the generated `Ideil/UI/ThemeVsCode.lean` (the app reads no JSON) | none needed |
+| scripts/gen-theme-vscode.py | build-time generator (snapshot → `ThemeVsCode.lean`) and the extractor (installed VS Code → snapshot); never part of the app | parses VS Code's minified JavaScript bundle; a dev tool like `gen-abbrev.py`, `gen-codicons.py` | a Lean script, if ever wanted |
+| tests/fixtures/theme-vscode/ (JSON + a 10-line `workbench.desktop.main.js`) | the extractor's self-test fixture: a miniature VS Code install with the minified shapes of 1.145 / 1.146 | test data in VS Code's own formats | none needed |
+
+`docs/decisions/WP6-X2-theme-sync.md`.
+
 ## macOS app shell (mac/)
 
 `scripts/bundle-app.sh` wraps `ideil-gui` as `dist/IDEiL.app` (docs/MAC-APP.md), copied in as

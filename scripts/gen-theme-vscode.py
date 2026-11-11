@@ -1,36 +1,68 @@
 #!/usr/bin/env python3
-"""Generate Ideil/UI/ThemeVsCode.lean: the VS Code colours of IDEiL's theme slots (round 5 V2).
+"""Generate Ideil/UI/ThemeVsCode.lean: the VS Code colours of IDEiL's theme slots (round 5 V2, round 6 X2).
 
-Every value is read from the VS Code installed on this Mac (read-only):
-  * the theme files of extensions/theme-defaults/themes (the `include` chain: 2026-dark.json ->
-    dark_modern.json -> dark_plus.json -> dark_vs.json; colours of the theme itself win),
-  * the colour registry defaults compiled into out/vs/workbench/workbench.desktop.main.js
-    (`registerColor("key", {dark: …, light: …}, …)`, minified as `ue("key", …)`; references,
-    transparent / darken / lighten / oneOf / ifDefinedThenElse / opaque are evaluated as VS Code's
-    colorUtils does) and the git extension's contributed colours (extensions/git/package.json),
-  * the TextMate token rules of the chain, matched like vscode-textmate (most specific selector
-    wins, later rule on a tie, foreground and fontStyle resolved separately) against the Lean 4
-    grammar's scopes (~/.vscode/extensions/leanprover.lean4-*/syntaxes/lean4.json) and the
-    semantic token types' default scopes.
+Two halves (docs/decisions/WP6-X2-theme-sync.md):
+
+* The product is generated from a vendored snapshot, `vendor/vscode-theme/vscode-<version>.json`
+  (PRODUCT below): per preset, the value and source of every VS Code key the slot mapping uses.
+  `--check` regenerates the Lean file from it and diffs. It does not read the installed VS Code,
+  so a VS Code auto-update changes neither the product nor the gate.
+* The extractor reads an installed VS Code (read-only) and writes a snapshot of the same shape:
+    - the theme files of extensions/theme-defaults/themes (the `include` chain: 2026-dark.json ->
+      dark_modern.json -> dark_plus.json -> dark_vs.json; colours of the theme itself win),
+    - the colour registry defaults compiled into out/vs/workbench/workbench.desktop.main.js
+      (`registerColor("key", {dark: …, light: …}, …)`; references, transparent / darken / lighten /
+      oneOf / ifDefinedThenElse / opaque / opacity / mix are evaluated as VS Code's colorUtils does)
+      and the git extension's contributed colours (extensions/git/package.json),
+    - the TextMate token rules of the chain, matched like vscode-textmate (most specific selector
+      wins, later rule on a tie, foreground and fontStyle resolved separately) against the Lean 4
+      grammar's scopes and the semantic token types' default scopes,
+    - the Lean 4 extension's contributed colours (~/.vscode/extensions/leanprover.lean4-*).
+  The bundle is minified and its identifiers change between releases (1.146.0 renamed the Color
+  class `et` -> `nt` and every helper). Names are therefore found structurally (class `Minified`):
+  registerColor is the function called as `X("editor.background", …)`, the Color class the one
+  with `X.fromHex("#…")`, its constants from its `static{this.white=new s(new R(255,255,255,1))}`
+  blocks, the transform helpers from their bodies (`function X(a,b){return{op:N,value:a,
+  factor:b}}`) and the meaning of each `op` from the evaluator's `switch` (`case N:return
+  …?.darken(….factor)`) or the node's fields. Anything not recognised stops with an
+  `ExtractError` naming the key and the construct.
 
 Usage:
-  python3 -I scripts/gen-theme-vscode.py > Ideil/UI/ThemeVsCode.lean      (regenerate)
-  python3 -I scripts/gen-theme-vscode.py --check                          (diff against the file)
-  python3 -I scripts/gen-theme-vscode.py --contrast                       (contrast report)
-Environment: VSCODE_APP (default /Applications/Visual Studio Code.app).
+  python3 -I scripts/gen-theme-vscode.py                 Lean file from the product snapshot (stdout)
+  python3 -I scripts/gen-theme-vscode.py --check         gate: the Lean file matches the product snapshot
+  python3 -I scripts/gen-theme-vscode.py --self-test     the extractor on tests/fixtures/theme-vscode
+                                                         (qa.sh stage theme-sync: --check --self-test)
+  python3 -I scripts/gen-theme-vscode.py --diff-installed   extract the installed VS Code, report the
+                                                         slot changes against the product (no write)
+  python3 -I scripts/gen-theme-vscode.py --refresh       extract the installed VS Code into
+                                                         vendor/vscode-theme/vscode-<version>.json
+                                                         and report (the product stays on PRODUCT)
+  python3 -I scripts/gen-theme-vscode.py --diff A.json B.json   slot changes between two snapshots
+  python3 -I scripts/gen-theme-vscode.py --contrast|--dump [--snapshot F] [<preset or theme file>]
+  python3 -I scripts/gen-theme-vscode.py --from-lean <ThemeVsCode.lean>   a snapshot rebuilt from a
+                                                         generated Lean file (how 1.145.2's was made)
+Environment: VSCODE_APP (default /Applications/Visual Studio Code.app), VSCODE_EXTENSIONS
+(default ~/.vscode/extensions).
+To move the product to another snapshot: set PRODUCT, regenerate, regenerate the goldens.
 """
+import datetime
 import json
 import os
 import re
 import sys
 
-APP = os.environ.get("VSCODE_APP", "/Applications/Visual Studio Code.app")
-RES = os.path.join(APP, "Contents/Resources/app")
-THEMES = os.path.join(RES, "extensions/theme-defaults/themes")
-BUNDLE = os.path.join(RES, "out/vs/workbench/workbench.desktop.main.js")
-GIT_PKG = os.path.join(RES, "extensions/git/package.json")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "Ideil/UI/ThemeVsCode.lean")
+SNAPDIR = os.path.join(ROOT, "vendor/vscode-theme")
+# The snapshot the product is generated from. Changing it is an owner decision (docs/status/WP6-X2.md).
+PRODUCT = os.path.join(SNAPDIR, "vscode-1.146.0.json")
+FIXTURE = os.path.join(ROOT, "tests/fixtures/theme-vscode")
+SCHEMA = 1
+
+
+class ExtractError(Exception):
+    """The installed VS Code has a shape the extractor does not know (a clear message, no traceback)."""
+
 
 # ---------------------------------------------------------------------------------------------
 # Colours (VS Code's Color / RGBA / HSLA, src/vs/base/common/color.ts)
@@ -128,6 +160,15 @@ class Col:
     def transparent(self, f):
         return Col(self.r, self.g, self.b, self.a * f)
 
+    def with_opacity(self, o):
+        return Col(self.r, self.g, self.b, o)
+
+    def mix(self, other, ratio):
+        # Color.mix: per channel a + (b - a)·ratio, alpha likewise (RGBA truncates the channels)
+        t = min(max(ratio, 0), 1)
+        return Col(self.r + (other.r - self.r) * t, self.g + (other.g - self.g) * t,
+                   self.b + (other.b - self.b) * t, self.a + (other.a - self.a) * t)
+
     def opaque_on(self, bg):
         # Color.makeOpaque: blend onto an opaque background
         if self.a >= 1 or bg.a < 1:
@@ -151,27 +192,132 @@ def blend_hex(fg_hex, base_hex):
     return "#%02X%02X%02X" % tuple(out)
 
 # ---------------------------------------------------------------------------------------------
-# The registry (minified bundle)
+# The registry (minified bundle), with the minified names resolved structurally
+
+
+ID = r"[A-Za-z_$][\w$]*"
+# a few keys every VS Code registers; registerColor is the function they are passed to
+ANCHOR_KEYS = ("foreground", "focusBorder", "editor.background", "editor.foreground", "widget.shadow")
+BUNDLE_REL = "Contents/Resources/app/out/vs/workbench/workbench.desktop.main.js"
+
+
+class Minified:
+    """The minified names of one bundle: registerColor, the Color / RGBA classes and their
+    constants, the transform helpers and the op numbers of the evaluator."""
+
+    def __init__(self, src, where):
+        votes = {}
+        for k in ANCHOR_KEYS:
+            for m in re.finditer(r'(?<![\w$.])(' + ID + r')\(' + re.escape(json.dumps(k)) + r',', src):
+                votes[m.group(1)] = votes.get(m.group(1), 0) + 1
+        best = sorted(votes.items(), key=lambda kv: -kv[1])
+        if not best or best[0][1] < 3:
+            raise ExtractError(f"{where}: registerColor not found (no function called with at least 3 of "
+                               f"{', '.join(ANCHOR_KEYS)} as its first argument; candidates {best[:3]})")
+        self.register = best[0][0]
+        counts = {}
+        for m in re.finditer(r'(?<![\w$.])(' + ID + r')\.fromHex\("#', src):
+            counts[m.group(1)] = counts.get(m.group(1), 0) + 1
+        if not counts:
+            raise ExtractError(f"{where}: the Color class not found (no `X.fromHex(\"#…\")`)")
+        self.color = max(counts.items(), key=lambda kv: kv[1])[0]
+        # Color's constants: static{this.white=new s(new RGBA(255,255,255,1))}
+        self.named = {}
+        self.rgba = None
+        for m in re.finditer(r'static\{this\.([a-z]+)=new ' + ID + r'\(new (' + ID +
+                             r')\((\d+),(\d+),(\d+),([\d.]+)\)\)\}', src):
+            self.named.setdefault(m.group(1), tuple(float(x) for x in m.groups()[2:]))
+            self.rgba = self.rgba or m.group(2)
+        for need in ("white", "black", "transparent"):
+            if need not in self.named:
+                raise ExtractError(f"{where}: Color.{need} not found (no `static{{this.{need}=new s(new "
+                                   f"RGBA(…))}}` block)")
+        # the evaluator's switch: which op is which method
+        self.op = {}
+        for m in re.finditer(r'case (\d+):(?:\{let ' + ID + r'=)?(?:return )?' + ID + r'\(' + ID +
+                             r'\.(?:value|color),' + ID + r'\)\?\.(darken|lighten|transparent|rgba)\b', src):
+            self.op.setdefault(int(m.group(1)),
+                               {"darken": "darken", "lighten": "lighten", "transparent": "transparent",
+                                "rgba": "opacity"}[m.group(2)])
+        for m in re.finditer(r'case (\d+):\{let ' + ID + r'=' + ID + r'\(' + ID + r'\.color,[^}]{0,120}?\.mix\(', src):
+            self.op.setdefault(int(m.group(1)), "mix")
+        for m in re.finditer(r'case (\d+):\{let ' + ID + r'=' + ID + r'\(' + ID + r'\.background,[^}]{0,80}?makeOpaque', src):
+            self.op.setdefault(int(m.group(1)), "opaque")
+        for sem in ("darken", "lighten", "transparent"):
+            if sem not in self.op.values():
+                raise ExtractError(f"{where}: the colour evaluator's `case N:return …?.{sem}(….factor)` not found")
+        # the transform helpers: function X(a,b){return{op:N,value:a,factor:b}} and friends;
+        # name -> (op, ((field, argument index or "rest"), …))
+        self.helper = {}
+        for m in re.finditer(r'function (' + ID + r')\(([^)]*)\)\{return\{op:(\d+),([^{}]*)\}\}', src):
+            params = [p.strip() for p in m.group(2).split(",") if p.strip()]
+            fields = []
+            for fv in m.group(4).split(","):
+                f, _, v = fv.partition(":")
+                if "..." + v in params:
+                    fields.append((f, "rest"))
+                elif v in params:
+                    fields.append((f, params.index(v)))
+                else:
+                    fields = None
+                    break
+            if fields:
+                self.helper[m.group(1)] = (int(m.group(3)), tuple(fields))
+        self.var_const = {}  # minified variable -> constant colour (`new Color(new RGBA(…))`)
+        if self.rgba:
+            for m in re.finditer(r'[,; ](' + ID + r')=new ' + re.escape(self.color) + r'\(new ' +
+                                 re.escape(self.rgba) + r'\((\d+),(\d+),(\d+),([\d.]+)\)\)', src):
+                self.var_const.setdefault(m.group(1), tuple(float(x) for x in m.groups()[1:]))
+
+    def sem_of(self, op, fields):
+        """The meaning of a transform node `{op: N, <fields>}`."""
+        f = set(fields)
+        if op in self.op:
+            return self.op[op]
+        if f == {"values"}:
+            return "oneOf"
+        if f == {"if", "then", "else"}:
+            return "ifDefinedThenElse"
+        if f == {"value", "background"}:
+            return "opaque"
+        if f == {"value", "opacity"}:
+            return "opacity"
+        if f == {"color", "with", "ratio"}:
+            return "mix"
+        if f == {"value", "background", "factor", "transparency"}:
+            return "lessProminent"   # not evaluated (apply() stops with an ExtractError); no slot uses it
+        return None
+
+    def summary(self):
+        helpers = {n: self.sem_of(op, [f for f, _ in fs]) for n, (op, fs) in self.helper.items()}
+        return (f"registerColor={self.register} Color={self.color} RGBA={self.rgba} "
+                f"helpers={dict(sorted(helpers.items()))}")
 
 
 class Registry:
-    def __init__(self, path):
-        self.src = open(path, encoding="utf-8").read()
+    def __init__(self, bundle_path, git_pkg_path):
+        try:
+            self.src = open(bundle_path, encoding="utf-8").read()
+        except OSError as e:
+            raise ExtractError(f"cannot read the workbench bundle: {e}")
+        self.names = Minified(self.src, os.path.basename(bundle_path))
         self.defaults = {}   # key -> expression text
         self.var_key = {}    # minified variable -> key
-        for m in re.finditer(r'(?:([A-Za-z_$][\w$]*)=)?ue\("([A-Za-z0-9.\-]+)",', self.src):
+        reg = re.escape(self.names.register)
+        for m in re.finditer(r'(?:(' + ID + r')=)?(?<![\w$.])' + reg + r'\("([A-Za-z0-9.\-]+)",', self.src):
             key = m.group(2)
             expr, _ = self.arg(m.end())
             if key not in self.defaults:
                 self.defaults[key] = expr
             if m.group(1):
                 self.var_key[m.group(1)] = key
-        self.var_const = {}  # minified variable -> constant colour (`new Color(new RGBA(…))`)
-        for m in re.finditer(r'[,; ]([A-Za-z_$][\w$]*)=new et\(new ki\((\d+),(\d+),(\d+),([\d.]+)\)\)', self.src):
-            self.var_const.setdefault(m.group(1), tuple(float(x) for x in m.groups()[1:]))
         for m in re.finditer(r'"(terminal\.ansi[A-Za-z]+)":\{index:\d+,defaults:(\{[^}]*\})', self.src):
             self.defaults[m.group(1)] = m.group(2)
-        for c in json.load(open(GIT_PKG))["contributes"]["colors"]:
+        try:
+            colors = json.load(open(git_pkg_path))["contributes"]["colors"]
+        except (OSError, KeyError, ValueError) as e:
+            raise ExtractError(f"cannot read the git extension's colours ({git_pkg_path}): {e}")
+        for c in colors:
             d = c["defaults"]
             self.defaults[c["id"]] = "{" + ",".join(
                 f'{k}:{json.dumps(v) if v is not None else "null"}' for k, v in d.items()) + "}"
@@ -210,8 +356,23 @@ class Expr:
         return self.t[self.i] if self.i < len(self.t) else ""
 
     def eat(self, c):
-        assert self.peek() == c, (self.t, self.i, c)
+        if self.peek() != c:
+            raise ExtractError(f"cannot parse `{self.t[:160]}`: expected `{c}` at {self.i}")
         self.i += 1
+
+    def seq(self, open_, close):
+        self.eat(open_)
+        out = []
+        while self.peek() != close:
+            if self.peek() == "":
+                raise ExtractError(f"cannot parse `{self.t[:160]}`: unterminated `{open_}`")
+            if self.t.startswith("...", self.i):
+                self.i += 3
+            out.append(self.parse())
+            if self.peek() == ",":
+                self.eat(",")
+        self.eat(close)
+        return out
 
     def parse(self):
         c = self.peek()
@@ -220,6 +381,8 @@ class Expr:
             d = {}
             while self.peek() != "}":
                 m = re.match(r"[A-Za-z]+", self.t[self.i:])
+                if not m:
+                    raise ExtractError(f"cannot parse `{self.t[:160]}`: object key expected at {self.i}")
                 k = m.group(0)
                 self.i += len(k)
                 self.eat(":")
@@ -228,6 +391,8 @@ class Expr:
                     self.eat(",")
             self.eat("}")
             return ("obj", d)
+        if c == "[":
+            return ("list", self.seq("[", "]"))
         if c in "\"'":
             j = self.t.index(c, self.i + 1)
             v = self.t[self.i + 1:j]
@@ -237,18 +402,16 @@ class Expr:
         if m and (c.isdigit() or c in ".-"):
             self.i += len(m.group(0))
             return ("num", float(m.group(0)))
-        m = re.match(r"[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*", self.t[self.i:])
-        assert m, self.t[self.i:]
+        if self.t.startswith("void 0", self.i):
+            self.i += 6
+            return ("null",)
+        m = re.match(ID + r"(?:\." + ID + r")*", self.t[self.i:])
+        if not m:
+            raise ExtractError(f"cannot parse `{self.t[:160]}` at `{self.t[self.i:self.i + 20]}`")
         name = m.group(0)
         self.i += len(name)
         if self.peek() == "(":
-            self.eat("(")
-            args = []
-            while self.peek() != ")":
-                args.append(self.parse())
-                if self.peek() == ",":
-                    self.eat(",")
-            self.eat(")")
+            args = self.seq("(", ")")
             head, _, meth = name.rpartition(".")
             if meth in ("transparent", "darken", "lighten") and head:
                 return self.postfix(("method", meth, ("var", head), args))
@@ -260,22 +423,18 @@ class Expr:
     def postfix(self, e):
         while self.peek() == ".":
             self.eat(".")
-            m = re.match(r"[A-Za-z_$][\w$]*", self.t[self.i:])
+            m = re.match(ID, self.t[self.i:])
+            if not m:
+                raise ExtractError(f"cannot parse `{self.t[:160]}`: method name expected at {self.i}")
             self.i += len(m.group(0))
-            self.eat("(")
-            args = []
-            while self.peek() != ")":
-                args.append(self.parse())
-                if self.peek() == ",":
-                    self.eat(",")
-            self.eat(")")
-            e = ("method", m.group(0), e, args)
+            e = ("method", m.group(0), e, self.seq("(", ")"))
         return e
 
 
 class Theme:
-    def __init__(self, reg, top):
+    def __init__(self, reg, themes_dir, top):
         self.reg = reg
+        self.themes_dir = themes_dir
         self.chain = self.load(top)
         self.name = self.chain[-1]["name"]
         self.kind = self.chain[-1].get("type") or ("light" if "light" in top else "dark")
@@ -293,7 +452,10 @@ class Theme:
                     self.rules.append((s.split(), r["settings"], d["_file"], s))
 
     def load(self, name):
-        d = json.load(open(os.path.join(THEMES, name)))
+        try:
+            d = json.load(open(os.path.join(self.themes_dir, name)))
+        except (OSError, ValueError) as e:
+            raise ExtractError(f"cannot read the theme {name}: {e}")
         d["_file"] = name[:-5]
         return (self.load(d["include"][2:]) if "include" in d else []) + [d]
 
@@ -303,63 +465,101 @@ class Theme:
         if key in self.colors:
             return Col.hex(self.colors[key]), self.where[key]
         if key not in self.reg.defaults:
-            raise KeyError(key)
-        e = Expr(self.reg.defaults[key]).parse()
-        if e[0] == "obj":
-            e = e[1].get(self.kind, ("null",))
-        return self.ev(e, depth), "reg"
+            raise ExtractError(f"colour key {key} is neither in the theme chain of {self.name} nor registered "
+                               f"(`{self.reg.names.register}(\"{key}\", …)`)")
+        if depth > 40:
+            raise ExtractError(f"colour key {key}: reference cycle")
+        text = self.reg.defaults[key]
+        try:
+            e = Expr(text).parse()
+            if e[0] == "obj" and "op" not in e[1]:
+                e = e[1].get(self.kind, ("null",))
+            return self.ev(e, depth), "reg"
+        except ExtractError as err:
+            if str(err).startswith("in "):
+                raise
+            raise ExtractError(f"in {key} = `{text[:160]}`: {err}") from None
 
     def ev(self, e, depth):
+        n = self.reg.names
         k = e[0]
         if k == "null":
             return None
         if k == "lit":
             return Col.hex(e[1])
+        if k == "obj":       # an inline transform {op: N, …}
+            d = e[1]
+            if "op" not in d or d["op"][0] != "num":
+                raise ExtractError(f"an object without `op`: {sorted(d)}")
+            op = int(d["op"][1])
+            fields = [f for f in d if f != "op"]
+            return self.apply(n.sem_of(op, fields), f"{{op:{op},{','.join(fields)}}}", d, depth)
         if k == "var":
-            n = e[1]
-            named = {"et.white": Col(255, 255, 255), "et.black": Col(0, 0, 0),
-                     "et.red": Col(255, 0, 0), "et.blue": Col(0, 0, 255), "et.green": Col(0, 255, 0),
-                     "et.cyan": Col(0, 255, 255), "et.lightgrey": Col(211, 211, 211),
-                     "et.transparent": Col(0, 0, 0, 0)}
-            if n in named:
-                return named[n]
-            if n in self.reg.var_const:
-                r, g, b, a = self.reg.var_const[n]
-                return Col(r, g, b, a)
-            if n in self.reg.var_key:
-                return self.get(self.reg.var_key[n], depth + 1)[0]
-            raise ValueError("unknown variable " + n)
+            name = e[1]
+            head, _, attr = name.rpartition(".")
+            if head == n.color and attr in n.named:
+                return Col(*n.named[attr])
+            if name in n.var_const:
+                return Col(*n.var_const[name])
+            if name in self.reg.var_key:
+                return self.get(self.reg.var_key[name], depth + 1)[0]
+            raise ExtractError(f"unknown variable {name} (not a registered colour, not a constant "
+                               f"`new {n.color}(new {n.rgba}(…))`, not {n.color}.<constant>)")
         if k == "method":
             _, m, obj, args = e
-            if obj == ("var", "et") and m == "fromHex":
+            if obj == ("var", n.color) and m == "fromHex":
                 return Col.hex(args[0][1])
             c = self.ev(obj, depth)
             if c is None:
                 return None
-            f = args[0][1]
-            return {"transparent": c.transparent, "darken": c.darken, "lighten": c.lighten}[m](f)
+            if m not in ("transparent", "darken", "lighten"):
+                raise ExtractError(f"unknown Color method .{m}()")
+            return getattr(c, m)(args[0][1])
         if k == "call":
             _, fn, args = e
-            if fn == "et.fromHex":
+            if fn == n.color + ".fromHex":
                 return Col.hex(args[0][1])
-            if fn in ("Mi", "th", "Sb"):
-                c = self.ev(args[0], depth)
-                if c is None:
-                    return None
-                return {"Mi": c.transparent, "th": c.darken, "Sb": c.lighten}[fn](args[1][1])
-            if fn == "u0":
-                for a in args:
+            if fn not in n.helper:
+                raise ExtractError(f"unknown function {fn} (not a colour transform helper "
+                                   f"`function {fn}(…){{return{{op:N,…}}}}`)")
+            op, fields = n.helper[fn]
+            d = {}
+            for f, idx in fields:
+                if idx == "rest":
+                    d[f] = ("list", args)
+                elif idx < len(args):
+                    d[f] = args[idx]
+            return self.apply(n.sem_of(op, [f for f, _ in fields]), f"{fn} (op {op})", d, depth)
+        raise ExtractError(f"unknown expression {e}")
+
+    def apply(self, sem, what, d, depth):
+        try:
+            if sem in ("darken", "lighten", "transparent"):
+                c = self.ev(d["value"], depth)
+                return None if c is None else getattr(c, sem)(d["factor"][1])
+            if sem == "opacity":
+                c = self.ev(d["value"], depth)
+                return None if c is None else c.with_opacity(d["opacity"][1])
+            if sem == "oneOf":
+                for a in d["values"][1]:
                     c = self.ev(a, depth)
                     if c is not None:
                         return c
                 return None
-            if fn == "C_e":
-                return self.ev(args[1] if self.ev(args[0], depth) is not None else args[2], depth)
-            if fn == "eP":
-                c, bg = self.ev(args[0], depth), self.ev(args[1], depth)
+            if sem == "ifDefinedThenElse":
+                return self.ev(d["then"] if self.ev(d["if"], depth) is not None else d["else"], depth)
+            if sem == "opaque":
+                c, bg = self.ev(d["value"], depth), self.ev(d["background"], depth)
                 return c.opaque_on(bg) if c and bg else c
-            raise ValueError("unknown function " + fn)
-        raise ValueError(e)
+            if sem == "mix":
+                a = self.ev(d["color"], depth) or Col(0, 0, 0, 0)
+                b = self.ev(d["with"], depth) or Col(0, 0, 0, 0)
+                return a.mix(b, d["ratio"][1])
+        except (KeyError, IndexError, TypeError) as err:
+            raise ExtractError(f"{what}: a {sem} node without the expected fields ({sorted(d)}: {err})")
+        raise ExtractError(f"{what}: colour transform not known to the extractor "
+                           f"(fields {sorted(d)}; known: darken, lighten, transparent, opacity, oneOf, "
+                           f"ifDefinedThenElse, opaque, mix)")
 
     # TextMate matching (vscode-textmate)
     def token(self, stack):
@@ -390,7 +590,8 @@ class Theme:
 # ---------------------------------------------------------------------------------------------
 # The mapping: slot -> (fg key, bg key, flags, base key for alpha, note)
 #   a key "tm:<scopes>" is a TextMate token colour of the Lean scope stack <scopes>;
-#   "=:<hex>" is an IDEiL-only value; "alpha:<key>:<AA>" is <key> at alpha AA (IDEiL-only roles);
+#   "lean4:<id>" a colour the Lean 4 extension contributes;
+#   "alpha:<key>:<AA>" is <key> at alpha AA (IDEiL-only roles);
 #   "" is none (the terminal / editor default).
 
 LEAN = "source.lean4 "
@@ -604,7 +805,59 @@ NULL_FALLBACK = {
 }
 
 
-def resolve(th, key):
+def mapping_keys(slots=SLOTS):
+    """Every key the slot mapping resolves (fg, bg, base, and the editor background)."""
+    ks = {E}
+    for _, fk, bk, _, base, _ in slots:
+        ks |= {k for k in (fk, bk, base) if k}
+    return sorted(ks)
+
+# ---------------------------------------------------------------------------------------------
+# Extraction: an installed VS Code -> a snapshot
+
+
+class Source:
+    """The files of one VS Code (an installed app or the self-test fixture)."""
+
+    def __init__(self, app, ext_dir):
+        self.app = app
+        self.res = os.path.join(app, "Contents/Resources/app")
+        self.themes = os.path.join(self.res, "extensions/theme-defaults/themes")
+        self.bundle = os.path.join(app, BUNDLE_REL)
+        self.git_pkg = os.path.join(self.res, "extensions/git/package.json")
+        self.ext_dir = ext_dir
+
+    def version(self):
+        try:
+            return json.load(open(os.path.join(self.res, "package.json")))["version"]
+        except (OSError, KeyError, ValueError) as e:
+            raise ExtractError(f"cannot read the VS Code version ({self.res}/package.json): {e}")
+
+    def commit(self):
+        try:
+            return json.load(open(os.path.join(self.res, "product.json"))).get("commit", "")
+        except (OSError, ValueError):
+            return ""
+
+    def lean_ext(self):
+        try:
+            ext = sorted(d for d in os.listdir(self.ext_dir) if d.startswith("leanprover.lean4-"))
+        except OSError:
+            ext = []
+        return ext[-1] if ext else ""
+
+    def lean_colors(self):
+        e = self.lean_ext()
+        if not e:
+            return {}
+        try:
+            pkg = json.load(open(os.path.join(self.ext_dir, e, "package.json")))
+        except (OSError, ValueError) as err:
+            raise ExtractError(f"cannot read the Lean 4 extension's package.json: {err}")
+        return {c["id"]: c["defaults"] for c in pkg.get("contributes", {}).get("colors", [])}
+
+
+def resolve(th, key, lean_colors):
     """(hex, source) of a mapping key; ("", "") for none."""
     if not key:
         return "", ""
@@ -618,48 +871,82 @@ def resolve(th, key):
     if key.startswith("lean4:"):
         # round 5 V6: a colour the Lean 4 extension contributes (`contributes.colors`, its
         # `dark` / `light` default; a default naming another key is that key's colour)
-        ext = sorted(d for d in os.listdir(os.path.expanduser("~/.vscode/extensions"))
-                     if d.startswith("leanprover.lean4-"))
-        pkg = json.load(open(os.path.join(os.path.expanduser("~/.vscode/extensions"), ext[-1], "package.json")))
-        for c in pkg["contributes"].get("colors", []):
-            if c["id"] == key[6:]:
-                v = c["defaults"]["light" if th.kind == "light" else "dark"]
-                if v.startswith("#"):
-                    return v.upper(), "lean4 " + key[6:]
-                h, s2 = resolve(th, v)
-                return h, f"lean4 {key[6:]} -> {v}: {s2}"
-        return "", "null"
+        d = lean_colors.get(key[6:])
+        if d is None:
+            return "", "null"
+        v = d["light" if th.kind == "light" else "dark"]
+        if v.startswith("#"):
+            return v.upper(), "lean4 " + key[6:]
+        h, s2 = resolve(th, v, lean_colors)
+        return h, f"lean4 {key[6:]} -> {v}: {s2}"
     if key.startswith("alpha:"):
         _, k, aa = key.split(":")
         c, src = th.get(k)
         return c.css()[:7] + aa, f"{k} ({src}) at alpha {aa}"
     c, src = th.get(key)
     if c is None and key in NULL_FALLBACK:
-        h, s2 = resolve(th, NULL_FALLBACK[key])
+        h, s2 = resolve(th, NULL_FALLBACK[key], lean_colors)
         return h, f"null -> {NULL_FALLBACK[key]}: {s2}"
     if c is None:
         return "", "null"
     return c.css(), src
 
 
-def flags_of(th, key, flags):
-    fl = set(flags.split()) if flags else set()
-    if key.startswith("tm:"):
-        _, fs = th.token((LEAN + key[3:]).split())
-        fl |= {f for f in fs.split() if f in ("bold", "italic", "underline")}
-    return " ".join(sorted(fl))
+def extract(source, presets=PRESETS, keys=None):
+    """The snapshot of an installed VS Code: per preset, value / source (/ fontStyle) of every key."""
+    if not os.path.exists(source.bundle):
+        raise ExtractError(f"no VS Code at {source.app} (no {BUNDLE_REL})")
+    reg = Registry(source.bundle, source.git_pkg)
+    lean = source.lean_colors()
+    keys = keys or mapping_keys()
+    snap = {"schema": SCHEMA, "vscode": source.version(),
+            "extracted": datetime.date.today().isoformat(),
+            "origin": "extracted by scripts/gen-theme-vscode.py --refresh from the installed VS Code" +
+                      (f" (product.json commit {source.commit()})" if source.commit() else ""),
+            "lean4Extension": source.lean_ext(), "presets": {}}
+    for name, f in presets:
+        th = Theme(reg, source.themes, f)
+        ks = {}
+        for k in keys:
+            try:
+                h, src = resolve(th, k, lean)
+            except ExtractError as e:
+                raise ExtractError(f"{f}: {e}") from None
+            ent = {"value": h, "src": src}
+            if k.startswith("tm:"):
+                _, fs = th.token((LEAN + k[3:]).split())
+                fl = " ".join(sorted(x for x in fs.split() if x in ("bold", "italic", "underline")))
+                if fl:
+                    ent["fontStyle"] = fl
+            ks[k] = ent
+        snap["presets"][name] = {"file": f, "name": th.name, "kind": th.kind, "keys": ks}
+    return snap, reg.names
+
+# ---------------------------------------------------------------------------------------------
+# Snapshot -> rows -> Lean
 
 
-def rows_for(th):
+def rows_of(pre, slots=SLOTS):
+    ks = pre["keys"]
+
+    def val(k):
+        if not k:
+            return "", ""
+        if k not in ks:
+            raise ExtractError(f"the snapshot has no key {k} (preset {pre['file']}): run --refresh")
+        return ks[k]["value"], ks[k]["src"]
     out = []
-    for slot, fk, bk, flags, base, new in SLOTS:
-        fg, fsrc = resolve(th, fk)
-        bg, bsrc = resolve(th, bk)
-        basehex, _ = resolve(th, base)
+    for slot, fk, bk, flags, base, new in slots:
+        fg, fsrc = val(fk)
+        bg, bsrc = val(bk)
+        basehex, _ = val(base)
         if len(basehex) == 9:
-            basehex = blend_hex(basehex, resolve(th, E)[0])
+            basehex = blend_hex(basehex, val(E)[0])
+        fl = set(flags.split()) if flags else set()
+        if fk.startswith("tm:"):
+            fl |= set(ks[fk].get("fontStyle", "").split())
         out.append(dict(slot=slot, fgKey=fk, fg=fg, fgSrc=fsrc, bgKey=bk, bg=bg, bgSrc=bsrc,
-                        flags=flags_of(th, fk, flags), base=basehex[:7], new=new,
+                        flags=" ".join(sorted(fl)), base=basehex[:7], new=new,
                         fgOut=blend_hex(fg, basehex) if fg else "",
                         bgOut=blend_hex(bg, basehex) if bg else ""))
     return out
@@ -669,18 +956,16 @@ def lean_str(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def emit(reg):
-    vs_version = json.load(open(os.path.join(RES, "package.json")))["version"]
-    lean_ext = sorted(d for d in os.listdir(os.path.expanduser("~/.vscode/extensions"))
-                      if d.startswith("leanprover.lean4-"))
+def emit(snap):
     o = []
     o.append("import Ideil.UI.ThemeSlot\n")
     o.append("/-!\n# VS Code colours of the theme slots (round 5 V2)\n")
-    o.append("GENERATED by `scripts/gen-theme-vscode.py` from VS Code " + vs_version +
+    o.append("GENERATED by `scripts/gen-theme-vscode.py` from VS Code " + snap["vscode"] +
              " (`extensions/theme-defaults/themes`, the colour registry in")
     o.append("`out/vs/workbench/workbench.desktop.main.js`, `extensions/git/package.json`) and the Lean 4")
-    o.append("extension's grammar (" + (lean_ext[-1] if lean_ext else "?") + "). Do not edit by hand:")
-    o.append("regenerate, and `--check` it against the installed VS Code.\n")
+    o.append("extension's grammar (" + (snap["lean4Extension"] or "?") + "), through the vendored snapshot")
+    o.append("`vendor/vscode-theme/vscode-" + snap["vscode"] + ".json`. Do not edit by hand: regenerate;")
+    o.append("`--check` compares it with the snapshot (round 6 X2).\n")
     o.append("One row per slot and preset: the VS Code key (or `tm:<scope>` for a TextMate token colour")
     o.append("of the Lean grammar), the value as VS Code writes it (`#RRGGBB` or `#RRGGBBAA`), where it")
     o.append("came from (the theme file, `reg` = the colour registry default, `tm …` = the winning token")
@@ -693,12 +978,12 @@ def emit(reg):
              "  bgSrc : String := \"\"\n  flags : String := \"\"\n  base : String := \"\"\n"
              "  fgOut : String := \"\"\n  bgOut : String := \"\"\n  /-- A slot added in round 5 V2. -/\n"
              "  new : Bool := false\nderiving Repr, BEq, Inhabited\n")
-    o.append("def vsCodeVersion : String := " + lean_str(vs_version) + "\n")
+    o.append("def vsCodeVersion : String := " + lean_str(snap["vscode"]) + "\n")
     for name, f in PRESETS:
-        th = Theme(reg, f)
-        o.append(f"/-- `{f}` ({th.name}). -/")
+        pre = snap["presets"][name]
+        o.append(f"/-- `{f}` ({pre['name']}). -/")
         o.append(f"def {name}Rows : Array Row := #[")
-        rows = rows_for(th)
+        rows = rows_of(pre)
         for i, r in enumerate(rows):
             fields = [f"slot := .{r['slot']}"]
             for k in ("fgKey", "fg", "fgSrc", "bgKey", "bg", "bgSrc", "flags", "base", "fgOut", "bgOut"):
@@ -711,6 +996,222 @@ def emit(reg):
     o.append("end Ideil.UI.ThemeVsCode")
     return "\n".join(o) + "\n"
 
+# ---------------------------------------------------------------------------------------------
+# Snapshot files
+
+
+def dump_snapshot(snap):
+    """One key per line, sorted: small diffs between versions."""
+    o = ["{"]
+    for k in ("schema", "vscode", "extracted", "origin", "lean4Extension"):
+        o.append(f"  {json.dumps(k)}: {json.dumps(snap[k])},")
+    o.append('  "presets": {')
+    names = list(snap["presets"])
+    for i, name in enumerate(names):
+        pre = snap["presets"][name]
+        o.append(f"    {json.dumps(name)}: {{")
+        for k in ("file", "name", "kind"):
+            o.append(f"      {json.dumps(k)}: {json.dumps(pre[k])},")
+        o.append('      "keys": {')
+        ks = sorted(pre["keys"])
+        for j, k in enumerate(ks):
+            o.append(f"        {json.dumps(k)}: {json.dumps(pre['keys'][k], sort_keys=True)}" +
+                     ("," if j + 1 < len(ks) else ""))
+        o.append("      }")
+        o.append("    }" + ("," if i + 1 < len(names) else ""))
+    o.append("  }")
+    o.append("}")
+    return "\n".join(o) + "\n"
+
+
+def load_snapshot(path):
+    try:
+        snap = json.load(open(path, encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise ExtractError(f"cannot read the snapshot {path}: {e}")
+    if snap.get("schema") != SCHEMA:
+        raise ExtractError(f"{path}: schema {snap.get('schema')} (expected {SCHEMA})")
+    return snap
+
+
+def snapshot_from_lean(text):
+    """A snapshot rebuilt from a generated ThemeVsCode.lean (the rows hold every value the mapping
+    uses; a base key no row names as fg / bg is stored as the blended base the rows carry)."""
+    ver = re.search(r'def vsCodeVersion : String := "([^"]*)"', text).group(1)
+    ext = re.search(r"extension's grammar \(([^)]*)\)", text).group(1)
+    snap = {"schema": SCHEMA, "vscode": ver, "extracted": "", "origin": "", "lean4Extension": ext,
+            "presets": {}}
+    for name, f in PRESETS:
+        m = re.search(r"/-- `" + re.escape(f) + r"` \((.*)\)\. -/\ndef " + name + r"Rows : Array Row := #\[\n(.*?)\]\n",
+                      text, re.S)
+        title, body = m.group(1), m.group(2)
+        rows = []
+        for line in body.splitlines():
+            rows.append({k: json.loads(v) if v.startswith('"') else v
+                         for k, v in re.findall(r'(\w+) := ("(?:[^"\\]|\\.)*"|true|\.\w+)', line)})
+        if len(rows) != len(SLOTS):
+            raise ExtractError(f"{f}: {len(rows)} rows, the mapping has {len(SLOTS)} slots")
+        ks = {}
+        for r, (slot, fk, bk, flags, base, _) in zip(rows, SLOTS):
+            if r["slot"] != "." + slot:
+                raise ExtractError(f"{f}: row {r['slot']} where the mapping has {slot}")
+            for key, v, s in ((fk, "fg", "fgSrc"), (bk, "bg", "bgSrc")):
+                if key:
+                    ent = {"value": r.get(v, ""), "src": r.get(s, "")}
+                    if key.startswith("tm:"):
+                        fl = sorted(set(r.get("flags", "").split()) - set(flags.split()))
+                        if fl:
+                            ent["fontStyle"] = " ".join(fl)
+                    if ks.setdefault(key, ent) != ent:
+                        raise ExtractError(f"{f}: {key} has two values ({ks[key]} and {ent})")
+        for r, (slot, _, _, _, base, _) in zip(rows, SLOTS):
+            ks.setdefault(base, {"value": r["base"], "src": "(the blended base of the generated rows)"})
+        snap["presets"][name] = {"file": f, "name": title, "kind": "light" if "light" in f else "dark",
+                                 "keys": ks}
+    return snap
+
+
+def diff(a, b, slots=SLOTS):
+    """Slot changes between two snapshots: (visible, same-output) lists of
+    (preset, slot, field, old, new, old src, new src)."""
+    vis, inv = [], []
+    for name, _ in PRESETS:
+        if name not in a["presets"] or name not in b["presets"]:
+            continue
+        ra, rb = rows_of(a["presets"][name], slots), rows_of(b["presets"][name], slots)
+        for x, y in zip(ra, rb):
+            for fld, raw, src in (("fgOut", "fg", "fgSrc"), ("bgOut", "bg", "bgSrc"), ("flags", "flags", None)):
+                if x[fld] != y[fld]:
+                    vis.append((name, x["slot"], fld, x[fld], y[fld], x.get(src, ""), y.get(src, "")))
+                elif x[raw] != y[raw] or (src and x[src] != y[src]):
+                    inv.append((name, x["slot"], raw, x[raw], y[raw], x.get(src, ""), y.get(src, "")))
+    return vis, inv
+
+
+def print_diff(a, b, out=sys.stdout):
+    vis, inv = diff(a, b)
+    out.write(f"VS Code {a['vscode']} -> {b['vscode']}: {len(vis)} visible slot change(s) "
+              f"(the blended colour or the flags), {len(inv)} without a visible effect "
+              f"(raw value or source only)\n")
+    for tag, lst in (("visible", vis), ("same output", inv)):
+        for name, slot, fld, x, y, sx, sy in lst:
+            out.write(f"  [{tag}] {name:12s} {slot:24s} {fld:6s} {x or '-':10s} -> {y or '-':10s}"
+                      f"   ({sx or '-'} -> {sy or '-'})\n")
+    return vis, inv
+
+# ---------------------------------------------------------------------------------------------
+# Self-test of the extractor (tests/fixtures/theme-vscode)
+
+
+SELF_EXPECT = {  # tests/fixtures/theme-vscode, its dark theme; the values worked out by hand:
+    "editor.background": "#202020",            # fixture-dark wins over fixture-base and the registry
+    "editor.foreground": "#CCCCCC",            # fixture-base (the include chain)
+    "foreground": "#CCCCCC", "focusBorder": "#0078D4", "errorForeground": "#F48771",   # literals
+    "editor.selectionBackground": "#264F78",
+    "widget.shadow": "#0000005C",              # transparent(Color.black, .36): alpha round(.36·255) = 0x5C
+    "list.hoverBackground": "#CCCCCC1A",       # transparent(foreground, .1): 0x1A
+    "button.hoverBackground": "#0060AA",       # darken(#0078D4, .2): HSL (206, 1, .416) -> l .333
+    "badge.background": "#0078D4",             # oneOf(contrastBorder = null, focusBorder)
+    "input.border": "#0078D4",                 # a bare reference to focusBorder's variable
+    "checkbox.disabled.background": "#585858",  # inline {op:7} mix(#202020, #CCCCCC, .33): 32 + 172·.33 = 88
+    "minimap.match": "#264F78CC",              # {op:8} opacity(selection, .8): 0xCC
+    "toolbar.activeBackground": "#232323",     # ifDefinedThenElse(null, …, lighten(#202020, .1)): l .125 -> .138
+    "fixture.opaque": "#767676",               # opaque(#CCCCCC80, #202020): 32 + .5·172 = 118
+    "fixture.fromHex": "#11223380",            # Color.fromHex("#112233").transparent(.5)
+    "diffEditor.insertedLineBackground": "#9BB95533",   # a constant new Color(new RGBA(155,185,85,.2))
+    "terminal.ansiRed": "#CD3131",             # the ansiColorMap
+    "gitDecoration.addedResourceForeground": "#81B88B",  # extensions/git/package.json
+    "tm:keyword.other.lean4": "#FF7B72",       # fixture-dark `keyword` (later rule on a tie)
+    "tm:invalid.illegal.lean4": "#FFA198",     # fixture-dark `invalid.illegal`, italic
+    "lean4:lean4.infoView.turnstile": "#C586C0",   # the Lean 4 extension's package.json
+    "alpha:errorForeground:40": "#F4877140",
+}
+# the fixture's minified names, and a renaming as a future release could make
+RENAME = {"ue": "Qx", "et": "nt", "ki": "_i", "Mi": "Li", "th": "lh", "Sb": "Hb", "u0": "V0",
+          "C_e": "_Ee", "eP": "EP", "mX": "zz", "rT": "kQ", "fB": "y7"}
+
+
+def self_test():
+    import shutil
+    import tempfile
+    fails = []
+    keys = sorted(SELF_EXPECT)
+
+    def run(app, label):
+        snap, names = extract(Source(app, os.path.join(FIXTURE, "extensions")),
+                              presets=[("dark", "fixture-dark.json")], keys=keys)
+        got = {k: v["value"] for k, v in snap["presets"]["dark"]["keys"].items()}
+        for k, want in SELF_EXPECT.items():
+            if got.get(k) != want:
+                fails.append(f"{label}: {k} = {got.get(k)} (expected {want})")
+        if snap["presets"]["dark"]["keys"]["tm:invalid.illegal.lean4"].get("fontStyle") != "italic":
+            fails.append(f"{label}: tm:invalid.illegal.lean4 not italic")
+        return names
+
+    def bundle(app):
+        return os.path.join(app, BUNDLE_REL)
+
+    base = os.path.join(FIXTURE, "app")
+    names = run(base, "fixture")
+    if (names.register, names.color, names.rgba) != ("ue", "et", "ki"):
+        fails.append(f"fixture: names {names.summary()}")
+    tmp = tempfile.mkdtemp(prefix="ideil-theme-selftest.")
+    broken = []
+    try:
+        # 1. every minified name renamed and the evaluator's op numbers permuted: the same values
+        ren = os.path.join(tmp, "renamed")
+        shutil.copytree(base, ren)
+        src = open(bundle(ren)).read()
+        src = re.sub(r"(?<![\w$.])(" + "|".join(map(re.escape, RENAME)) + r")(?![\w$])",
+                     lambda m: RENAME[m.group(1)], src)
+        perm = {"0": "10", "1": "11", "2": "12"}
+        src = re.sub(r"(case |op:)([012])(?![\d.])", lambda m: m.group(1) + perm[m.group(2)], src)
+        open(bundle(ren), "w").write(src)
+        names = run(ren, "renamed")
+        if (names.register, names.color, names.rgba) != ("Qx", "nt", "_i"):
+            fails.append(f"renamed: names {names.summary()}")
+        # 2. shapes the extractor does not know: a clear ExtractError, not a crash
+        broken = [
+            ("unknown helper", lambda s: s.replace('Qx("widget.shadow",{dark:Li(', 'Qx("widget.shadow",{dark:Zq(')),
+            ("unknown transform", lambda s: s.replace("{return{op:4,values:s}}", "{return{op:4,vals:s}}")),
+            ("unknown variable", lambda s: s.replace('Qx("input.border",kQ', 'Qx("input.border",kZ')),
+            ("no registerColor", lambda s: re.sub(r"(?<![\w$.])Qx\(", "Qx.reg(", s)),
+            ("no Color constants", lambda s: s.replace("static{this.white=", "static{this.whyte=")),
+            ("no evaluator switch", lambda s: s.replace("?.darken(", "?.darker(")),
+        ]
+        for label, edit in broken:
+            d = os.path.join(tmp, label.replace(" ", "-"))
+            shutil.copytree(ren, d)
+            s1 = open(bundle(d)).read()
+            s2 = edit(s1)
+            if s2 == s1:
+                fails.append(f"{label}: the edit did not apply to the fixture")
+                continue
+            open(bundle(d), "w").write(s2)
+            n_before = len(fails)
+            try:
+                run(d, label)
+                if len(fails) == n_before:
+                    fails.append(f"{label}: no error")
+            except ExtractError as e:
+                print(f"gen-theme-vscode self-test: {label}: diagnosed: {e}")
+            except Exception as e:  # noqa: BLE001 — the point of the test
+                fails.append(f"{label}: crashed with {type(e).__name__}: {e}")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    # 3. snapshot round trips on the product snapshot
+    prod = load_snapshot(PRODUCT)
+    if diff(prod, prod) != ([], []):
+        fails.append("diff of the product snapshot with itself is not empty")
+    if json.loads(dump_snapshot(prod)) != prod:
+        fails.append("dump_snapshot does not round-trip")
+    if fails:
+        sys.exit("gen-theme-vscode self-test: FAIL\n  " + "\n  ".join(fails))
+    print(f"gen-theme-vscode self-test: OK ({len(SELF_EXPECT)} keys on the fixture and on a renamed copy, "
+          f"{len(broken)} unknown shapes diagnosed)")
+
+# ---------------------------------------------------------------------------------------------
+
 
 def lum(h):
     def ch(c):
@@ -721,34 +1222,66 @@ def lum(h):
     return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b)
 
 
+def installed():
+    return Source(os.environ.get("VSCODE_APP", "/Applications/Visual Studio Code.app"),
+                  os.environ.get("VSCODE_EXTENSIONS", os.path.expanduser("~/.vscode/extensions")))
+
+
+def pick_preset(snap, arg):
+    for name, f in PRESETS:
+        if arg in (name, f):
+            return snap["presets"][name]
+    return snap["presets"]["dark2026"]
+
+
 def main():
-    if "--check" in sys.argv and not os.path.exists(BUNDLE):
-        print("gen-theme-vscode: SKIP (no VS Code at " + APP + ")")
-        return
-    reg = Registry(BUNDLE)
-    if "--check" in sys.argv:
-        new = emit(reg)
-        old = open(OUT, encoding="utf-8").read()
-        if new != old:
-            import difflib
-            sys.stdout.writelines(difflib.unified_diff(old.splitlines(True), new.splitlines(True), OUT, "regenerated"))
-            sys.exit("gen-theme-vscode: Ideil/UI/ThemeVsCode.lean differs from the installed VS Code")
-        print("gen-theme-vscode: OK (Ideil/UI/ThemeVsCode.lean matches VS Code)")
-        return
-    if "--contrast" in sys.argv:
-        th = Theme(reg, sys.argv[-1] if sys.argv[-1].endswith(".json") else "2026-dark.json")
-        for r in rows_for(th):
-            if r["fgOut"]:
-                bg = r["bgOut"] or r["base"]
-                a, b = lum(r["fgOut"]), lum(bg)
-                print(f"{r['slot']:24s} {r['fgOut']} on {bg}  {(max(a, b) + .05) / (min(a, b) + .05):5.2f}")
-        return
-    if "--dump" in sys.argv:
-        th = Theme(reg, sys.argv[-1])
-        for r in rows_for(th):
-            print(f"{r['slot']:24s} fg {r['fg']:10s} [{r['fgSrc']}]  bg {r['bg']:10s} [{r['bgSrc']}] {r['flags']}")
-        return
-    sys.stdout.write(emit(reg))
+    argv = sys.argv[1:]
+    try:
+        if "--check" in argv:
+            new = emit(load_snapshot(PRODUCT))
+            old = open(OUT, encoding="utf-8").read()
+            rel = os.path.relpath(PRODUCT, ROOT)
+            if new != old:
+                import difflib
+                sys.stdout.writelines(difflib.unified_diff(old.splitlines(True), new.splitlines(True), OUT,
+                                                           "regenerated"))
+                sys.exit(f"gen-theme-vscode: Ideil/UI/ThemeVsCode.lean differs from {rel}")
+            print(f"gen-theme-vscode: OK (Ideil/UI/ThemeVsCode.lean matches {rel})")
+        if "--self-test" in argv:
+            self_test()
+        if "--check" in argv or "--self-test" in argv:
+            return
+        if "--diff" in argv:
+            i = argv.index("--diff")
+            print_diff(load_snapshot(argv[i + 1]), load_snapshot(argv[i + 2]))
+            return
+        if "--from-lean" in argv:
+            sys.stdout.write(dump_snapshot(snapshot_from_lean(open(argv[argv.index("--from-lean") + 1]).read())))
+            return
+        if "--diff-installed" in argv or "--refresh" in argv:
+            snap, names = extract(installed())
+            print(f"gen-theme-vscode: extracted VS Code {snap['vscode']} ({names.summary()})")
+            if "--refresh" in argv:
+                path = os.path.join(SNAPDIR, f"vscode-{snap['vscode']}.json")
+                open(path, "w", encoding="utf-8").write(dump_snapshot(snap))
+                print(f"gen-theme-vscode: wrote {os.path.relpath(path, ROOT)} (the product stays on "
+                      f"{os.path.relpath(PRODUCT, ROOT)})")
+            print_diff(load_snapshot(PRODUCT), snap)
+            return
+        snap_path = argv[argv.index("--snapshot") + 1] if "--snapshot" in argv else PRODUCT
+        if "--contrast" in argv or "--dump" in argv:
+            pre = pick_preset(load_snapshot(snap_path), argv[-1])
+            for r in rows_of(pre):
+                if "--dump" in argv:
+                    print(f"{r['slot']:24s} fg {r['fg']:10s} [{r['fgSrc']}]  bg {r['bg']:10s} [{r['bgSrc']}] {r['flags']}")
+                elif r["fgOut"]:
+                    bg = r["bgOut"] or r["base"]
+                    a, b = lum(r["fgOut"]), lum(bg)
+                    print(f"{r['slot']:24s} {r['fgOut']} on {bg}  {(max(a, b) + .05) / (min(a, b) + .05):5.2f}")
+            return
+        sys.stdout.write(emit(load_snapshot(snap_path)))
+    except ExtractError as e:
+        sys.exit(f"gen-theme-vscode: {e}")
 
 
 if __name__ == "__main__":
