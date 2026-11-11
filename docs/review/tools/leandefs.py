@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
-"""Round-6 review helper (B1): declaration index, dead-code candidates, clone finder for IDEiL.
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Review helper: declaration index, dead-code candidates and clone finder for IDEiL's Lean sources.
 
-Reads only; writes nothing but standard output.  Run from the repository root:
+Reads only; writes nothing but standard output. Run by hand from the repository root, never shipped
+in the app. Python because it is text and regular-expression processing over the tracked `.lean`
+files with the standard library, with no build needed.
 
     python3 -I docs/review/tools/leandefs.py dead      # production decls with no use outside their body
     python3 -I docs/review/tools/leandefs.py dupnames  # short names defined in more than one file
@@ -16,8 +21,8 @@ elsewhere is not reported):
   root files `EngineMain.lean Main.lean Ideil.lean IdeilGui.lean IdeilNative.lean`; tests =
   `LeanTests/ tests/ native-test/ rt-test/`; manual = `manual/` (docstring references).
 * comments (`--`, nested `/- -/`) and string literals are blanked before tokenising (except the
-  `{…}` interpolations), so a name quoted in prose or a docstring does not keep it alive; `{docstring X}` in `manual/` is counted
-  separately as "manual" use.
+  `{…}` interpolations), so a name quoted in prose or a docstring does not keep it alive;
+  `{docstring X}` in `manual/` is counted separately as "manual" use.
 * a declaration runs from its header line to the next line at column 0 that starts a new command.
 * excluded from `dead`: `instance`, `main`, anything carrying `@[export …]`, `@[extern …]`,
   `@[simp]`, `@[macro …]`, `@[command_elab …]`, `@[implemented_by …]` targets, `theorem`s
@@ -45,11 +50,13 @@ TOKEN_RE = re.compile(r"[A-Za-z_α-ωΑ-Ω][A-Za-z0-9_'!?α-ωΑ-Ω]*")
 
 
 def files():
+    """The tracked `.lean` files, from `git ls-files` run in the current directory."""
     out = subprocess.run(["git", "ls-files", "*.lean"], capture_output=True, text=True, check=True).stdout
     return [f for f in out.split("\n") if f]
 
 
 def kind(f):
+    """The class of the file path `f`: `prod`, `test`, `manual` or `other`."""
     if f.startswith(PROD_DIRS) or f in PROD_ROOTS:
         return "prod"
     if f.startswith(TEST_DIRS):
@@ -109,6 +116,10 @@ class Decl:
 
 
 def parse(path, raw):
+    """The declarations of the Lean file `path` with text `raw` (file, line, end line, keyword,
+    name, attributes, modifiers, namespace and body text), and its comment- and string-blanked
+    lines.
+    """
     lines = blank(raw).split("\n")
     rawlines = raw.split("\n")
     decls, ns = [], []
@@ -148,6 +159,9 @@ def parse(path, raw):
 
 
 def main():
+    """Command-line entry: index every tracked file, then run the mode named by the first argument
+    (default `dead`).
+    """
     mode = sys.argv[1] if len(sys.argv) > 1 else "dead"
     fs = files()
     blanked, decls = {}, []
@@ -175,6 +189,9 @@ _closure = {}
 
 
 def mod_file(m, raw):
+    """The path of the tracked file for module name `m` (dots to slashes, also under `manual/`), or
+    None when there is none.
+    """
     rel = m.replace(".", "/") + ".lean"
     for pre in ("", "manual/", "LeanTests/../"):
         if pre + rel in raw:
@@ -198,6 +215,10 @@ def closure(f, raw):
 
 
 def dead(fs, raw, blanked, decls):
+    """Print the production declarations whose short name occurs nowhere else in production code
+    that can see them (same file, or a file importing the declaring module; never from other files
+    for `private`), with their test and manual use counts.
+    """
     # token occurrences per (short name) -> list of (file, line)
     occ = defaultdict(list)
     for f, ls in blanked.items():
@@ -245,6 +266,9 @@ def dead(fs, raw, blanked, decls):
 
 
 def dupnames(decls):
+    """Print the short names of production declarations that are defined in more than one file, most
+    frequent first.
+    """
     by = defaultdict(list)
     for d in decls:
         if kind(d.file) == "prod" and d.short and d.kw not in ("instance", "theorem"):
@@ -257,6 +281,9 @@ def dupnames(decls):
 
 
 def norm_body(d):
+    """The declaration's body (from `:=`, `where` or `|` on) with its own name replaced by `SELF`
+    and whitespace collapsed, for comparing bodies.
+    """
     t = d.text
     t = re.sub(r"^.*?(:=|\bwhere\b|\|)", r"\1", t, count=1, flags=re.S)  # drop the head up to the body
     t = re.sub(r"\b" + re.escape(d.short) + r"\b", "SELF", t)
@@ -264,6 +291,9 @@ def norm_body(d):
 
 
 def dupbodies(decls):
+    """Print the groups of production declarations (30+ characters of body) whose normalised bodies
+    are identical.
+    """
     by = defaultdict(list)
     for d in decls:
         if kind(d.file) != "prod" or d.kw in ("instance", "theorem", "structure", "inductive", "class"):
@@ -281,6 +311,9 @@ def dupbodies(decls):
 
 
 def clones(fs, blanked, n):
+    """Print the groups of production code regions that repeat as `n`-line windows in two or more
+    places (comments and strings blanked, trivial lines dropped), largest first.
+    """
     win = defaultdict(list)
     for f, ls in blanked.items():
         if kind(f) != "prod":

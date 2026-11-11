@@ -1,10 +1,18 @@
-"""Round 5 F-12: the terminal fixes of the QA-1 + QA-2 pass (docs/status/WP5-F12.md).
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Terminal tests of the blueprint commands with the engine off and with the viewer disabled.
 
-* QA8-106: with `IDEIL_ENGINE=off` the blueprint is still detected (`| blueprint` in the status bar) and
-  Blueprint: Open serves the site (the engine-off bridge keeps the build and blueprint parts).
-* QA8-105: with `IDEIL_VIEWER=off` the message names that reason, then the browser opens the served URL.
+With `IDEIL_ENGINE=off` the blueprint is still detected (`| blueprint` in the status bar) and
+Blueprint: Open serves the site, because the engine-off bridge keeps the build and blueprint parts.
+With `IDEIL_VIEWER=off` the message names that reason and then the browser opener receives the
+served URL.
 
     python3 -m unittest discover -s tests/pty -p test_f12.py -v
+
+Python because the tests drive the real `ideil` binary through a pseudo-terminal from outside the
+process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this
+repository.
 """
 
 import os
@@ -23,6 +31,7 @@ MKPROJ = os.path.join(ROOT, "tests", "fixtures", "blueprint", "mkproj.sh")
 
 class F12EngineOffBlueprintTest(unittest.TestCase):
     def setUp(self):
+        """Build a temporary fake blueprint project with a built site newer than its sources."""
         self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-f12-"))
         subprocess.run(["bash", MKPROJ, self.tmp], check=True, capture_output=True)
         self.proj = os.path.join(self.tmp, "proj")
@@ -34,11 +43,15 @@ class F12EngineOffBlueprintTest(unittest.TestCase):
         self.apps = []
 
     def tearDown(self):
+        """Close every app and remove the temporary directory."""
         for a in self.apps:
             a.close()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_engine_off_blueprint_open_viewer_off(self):
+        """With the engine off the blueprint is detected, and Blueprint: Open says the viewer is
+        disabled and hands the served URL to the browser opener.
+        """
         env = {"IDEIL_ENGINE": "off", "ELAN_HOME": os.path.join(self.tmp, "elan"),
                "IDEIL_OPEN_URL": os.path.join(self.tmp, "open.sh"), "IDEIL_VIEWER": "off"}
         a = App(os.path.join(self.proj, "A.lean"), 160, 40, env=env)

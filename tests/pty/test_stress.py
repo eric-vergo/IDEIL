@@ -1,5 +1,16 @@
-"""Stress tests over a PTY: 50k-line file, 10k-char paste, resize storm, 60 s monkey.
-Skipped when IDEIL_QA_QUICK=1 (scripts/qa.sh --quick)."""
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Terminal stress tests: a 50k-line file, a 10k-character paste, a resize storm and a 60 s monkey.
+
+Skipped when IDEIL_QA_QUICK=1 (scripts/qa.sh --quick). The monkey duration can be set with
+IDEIL_MONKEY_SECONDS. The 50k-line fixture is generated on first use (it is not stored in the
+repository).
+
+Python because the tests drive the real `ideil` binary through a pseudo-terminal from outside the
+process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this
+repository.
+"""
 
 import os
 import random
@@ -37,18 +48,21 @@ class _Timeout(Exception):
 
 
 def _alarm(_sig, _frame):
+    """SIGALRM handler: abort a test that has run longer than TEST_TIMEOUT seconds."""
     raise _Timeout("stress test exceeded %d s" % TEST_TIMEOUT)
 
 
 @unittest.skipIf(QUICK, "IDEIL_QA_QUICK=1")
 class StressTest(unittest.TestCase):
     def setUp(self):
+        """Create the temporary directory and arm a TEST_TIMEOUT-second alarm."""
         self.tmp = tempfile.mkdtemp(prefix="ideil-stress-")
         self.apps = []
         signal.signal(signal.SIGALRM, _alarm)
         signal.alarm(TEST_TIMEOUT)
 
     def tearDown(self):
+        """Disarm the alarm, dump and close each started app and remove the temporary directory."""
         signal.alarm(0)
         for a in self.apps:
             a.dump("stress-" + self.id().split(".")[-1])
@@ -56,6 +70,9 @@ class StressTest(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def app(self, path, cols=80, rows=24, timeout=10, **kw):
+        """Start the app on `path` at `cols` x `rows` cells with the engine off (unless `env` is
+        given), and wait up to `timeout` seconds for the title bar.
+        """
         # Stress tests compare screens between instances; the engine's timing-dependent
         # status labels (e.g. `check: con-leche ✓ 26 (73 ms)`) would make that racy.
         kw.setdefault("env", {"IDEIL_ENGINE": "off"})
@@ -65,6 +82,9 @@ class StressTest(unittest.TestCase):
         return a
 
     def test_big50k_open_and_navigate(self):
+        """A 50 000-line file opens in under 15 s, and Ctrl-End, PgUp, Ctrl-Home, PgDn, an edit and
+        its undo land on the expected lines.
+        """
         path = ensure_big50k()
         t0 = time.time()
         a = self.app(path, 120, 40, timeout=20)
@@ -89,6 +109,9 @@ class StressTest(unittest.TestCase):
         sys.stderr.write("[big50k open %.2f s, rss %d kB] " % (t_open, a.proc_rss()))
 
     def test_paste_10k_chars(self):
+        """A 10 000-character bracketed paste arrives complete, saves exactly, and one undo step
+        removes all of it.
+        """
         path = os.path.join(self.tmp, "paste.lean")
         rnd = random.Random(7)
         words = ["theorem", "foo", ":", "∀", "n", "Nat,", "n", "+", "0", "=", "n", ":=", "by",
@@ -112,6 +135,9 @@ class StressTest(unittest.TestCase):
         self.assertEqual(a.row(0)[6:].strip(), "")
 
     def test_resize_storm(self):
+        """Twenty random resizes are absorbed quickly, then the app repaints to match a fresh
+        instance of the final size, and Ctrl-L restores a wiped screen.
+        """
         path = os.path.join(FIXTURES, "big5k.lean")
         a = self.app(path, 120, 40)
         a.send_keys("<F9>")
@@ -138,6 +164,9 @@ class StressTest(unittest.TestCase):
         self.assertTrue(a.proc.isalive())
 
     def test_monkey_rss_bounded(self):
+        """A random key and resize monkey for MONKEY_SECONDS leaves the app alive and its memory
+        within three times its starting size.
+        """
         # A small file: undo keeps up to 1000 snapshots of the line array, so on big5k RSS
         # plateaus near 100 MB (6x the start); see docs/decisions/WP-04-monkey-rss.md.
         path = os.path.join(self.tmp, "monkey.lean")

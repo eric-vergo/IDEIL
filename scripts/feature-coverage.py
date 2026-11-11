@@ -1,9 +1,17 @@
 #!/usr/bin/env python3
-"""WP5-T1: keep docs/FEATURES.md (the feature x test-layer matrix) complete and honest.
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Checker that keeps docs/FEATURES.md (the feature by test-layer matrix) complete and honest.
 
-Input: the registry dump of `lake exe ideil-features` (LeanTests/FeatureDump.lean: commands,
-menu entries, key bindings, UI config keys) on stdin or `--dump FILE`, plus the `IDEIL_*`
-environment variables grepped from the sources. Checks:
+Run by scripts/feature-coverage.sh (which builds `ideil-features` first and pipes its dump in) and
+by scripts/docs-coverage.sh, which imports it for `load_matrix`; never shipped in the app. Python
+because it is text processing over Markdown tables, Lean test sources and shell scripts with the
+standard library, and the gate must run without building anything.
+
+Input: the registry dump of `lake exe ideil-features` (LeanTests/FeatureDump.lean: commands, menu
+entries, key bindings, UI config keys) on stdin or `--dump FILE`, plus the `IDEIL_*` environment
+variables grepped from the sources. Checks:
 
   1. every registered command / menu entry / key binding / config key / env var has a row in its
      section of docs/FEATURES.md, and every row of those sections names a registered feature
@@ -19,10 +27,10 @@ environment variables grepped from the sources. Checks:
   3. a cell is a `; `-separated list of backticked refs, or `none`, `n.a.` / `n.a. (why)`,
      `pending (who)`; anything else is a format error.
 
-Prints the counts (rows, covered, none, pending, per layer) and exits 1 on any error.
-`--suggest` instead prints matrix rows for every registered feature with heuristically found
-tests (the bootstrap of the matrix; review before pasting). `--missing` prints skeleton rows for
-the registered features that have no row yet.
+Prints the counts (rows, covered, none, pending, per layer) and exits 1 on any error. `--suggest`
+instead prints matrix rows for every registered feature with heuristically found tests (the
+bootstrap of the matrix; review before pasting). `--missing` prints skeleton rows for the registered
+features that have no row yet.
 """
 import os
 import re
@@ -40,6 +48,7 @@ SECTIONS = OrderedDict([
 
 
 def read(p):
+    """The text of the UTF-8 file `p`."""
     with open(p, encoding="utf-8") as f:
         return f.read()
 
@@ -47,6 +56,9 @@ def read(p):
 # ---------------------------------------------------------------- registry
 
 def load_registry(dump_text):
+    """Parse the registry dump `dump_text` (tab-separated lines) into commands, menu entries, key
+    bindings and config keys, and add the IDEIL_* environment variable names found in the sources.
+    """
     reg = {"command": OrderedDict(), "menu": OrderedDict(), "key": OrderedDict(), "config": [], "env": []}
     for line in dump_text.splitlines():
         f = line.split("\t")
@@ -75,12 +87,14 @@ def load_registry(dump_text):
 # ---------------------------------------------------------------- matrix
 
 def strip_code(s):
+    """`s` without its surrounding Markdown code-span backticks (kept as is when it has none)."""
     s = s.strip()
     m = re.fullmatch(r"(`+)\s?(.*?)\s?\1", s)
     return m.group(2) if m else s
 
 
 def split_row(line):
+    """The cells of a Markdown table row, split on `|` outside code spans and stripped."""
     # cells split on `|` outside code spans
     cells, cur, tick = [], "", 0
     i = 0
@@ -114,6 +128,9 @@ def split_row(line):
 
 
 def load_matrix(path):
+    """Parse the feature sections of the Markdown file `path` into {section kind: [(line number,
+    identifying cells, the five layer cells)]}, skipping headers and separator rows.
+    """
     rows = defaultdict(list)  # section kind -> [(lineno, id cells, layer cells)]
     kind = None
     for n, line in enumerate(read(path).splitlines(), 1):
@@ -158,6 +175,9 @@ def split_refs(cell):
 
 class Tests:
     def __init__(self):
+        """Read every file the references can name: the LeanTests sources, tests/engine/run.sh, the
+        gui runner scripts and step files, and the tests/pty modules.
+        """
         self.lean = {}
         d = os.path.join(ROOT, "LeanTests")
         for fn in os.listdir(d):
@@ -183,6 +203,9 @@ class Tests:
                 self.pyfiles[fn] = read(os.path.join(pd, fn))
 
     def lean_ok(self, ref, layer):
+        """None if `ref` (`File: name prefix`) names a check in LeanTests/<File>.lean that the given
+        `layer` (unit or stub) runs, else the error text.
+        """
         m = re.fullmatch(r"([A-Za-z0-9]+): (.+)", ref)
         if not m:
             return f"not `File: name prefix`: {ref}"
@@ -198,6 +221,7 @@ class Tests:
         return None
 
     def check(self, layer, ref):
+        """None if the test reference `ref` exists for `layer`, else the error text."""
         if layer in ("unit", "stub"):
             if layer == "unit" and ref.startswith("engine: "):
                 return None if ref[8:] in self.engine else f"`{ref[8:]}` not in tests/engine/run.sh"
@@ -282,6 +306,9 @@ def check_cells(tests, kind, n, cells, errors, ids=()):
 
 
 def check_matrix(reg, rows):
+    """Compare the matrix `rows` with the registry `reg` in both directions and check every test
+    reference; returns (error strings, per-section statistics).
+    """
     tests = Tests()
     errors = []
     # completeness, both ways
@@ -382,6 +409,7 @@ CMD_PATS = [re.compile(p) for p in [
 
 
 def cmd_refs_in(block, keys):
+    """The command keys from `keys` that appear in the last 40 lines of the source text `block`."""
     found = set()
     # only the last 40 lines before the check (arrange, act, assert)
     for line in block.splitlines()[-40:]:
@@ -393,6 +421,9 @@ def cmd_refs_in(block, keys):
 
 
 def suggest(reg):
+    """Print matrix rows for every registered command, menu entry and key binding, with the tests
+    found by heuristics (the bootstrap of the matrix).
+    """
     tests = Tests()
     checks = scan_lean_checks(tests)
     keys = set(reg["command"])
@@ -421,6 +452,9 @@ def suggest(reg):
             guis[fn[:-4]] = read(os.path.join(gd, fn))
 
     def typed(text, seq):
+        """Whether the scenario text types the key sequence `seq` (consecutive `key` or `type`
+        steps).
+        """
         steps = []
         for line in text.splitlines():
             if line.startswith("key "):
@@ -472,6 +506,9 @@ def suggest(reg):
                     cmd_pty[cmd].append(n)
 
     def cell(refs, k=3):
+        """A matrix cell for the first `k` references in `refs` (backticked, `; `-separated), or
+        `none`.
+        """
         return "; ".join(f"`{r}`" for r in refs[:k]) if refs else "none"
 
     print("## Commands\n")
@@ -495,6 +532,9 @@ def suggest(reg):
 
 
 def missing(reg, rows):
+    """Print one `missing row` line for each registered feature that has no row in the matrix
+    `rows`.
+    """
     errors, _ = check_matrix(reg, rows)
     for e in errors:
         if e.startswith("missing row"):
@@ -502,6 +542,9 @@ def missing(reg, rows):
 
 
 def main():
+    """Command-line entry: read the registry dump, then check the matrix, or with `--suggest` or
+    `--missing` print rows; returns the exit status (1 on any error).
+    """
     args = sys.argv[1:]
     dump = None
     if "--dump" in args:

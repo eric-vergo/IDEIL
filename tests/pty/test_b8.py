@@ -1,12 +1,18 @@
-"""Round 5 B8: the terminal's blueprint viewer with a fake viewer binary.
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Terminal test of the blueprint viewer, with a fake viewer binary.
 
 `IDEIL_VIEWER=force` (tests only) skips the window-server checks and `IDEIL_GUI_BIN` names a fake
-`ideil-gui` (a shell script) that records its arguments, prints a `jump` line for `lean:decl/Test.thm_a`
-the way `ideil-gui --viewer` reports a click on a node's Lean link, then `closed`, and exits. The
-terminal must start it with `--viewer <served URL>`, read the line and jump to the declaration
-(A.lean line 3), and say the viewer closed.
+`ideil-gui` (a shell script) that records its arguments, prints a `jump` line for
+`lean:decl/Test.thm_a` the way `ideil-gui --viewer` reports a click on a node's Lean link, then
+`closed`, and exits. The terminal must start it with `--viewer <served URL>`, read the line, jump to
+the declaration (A.lean line 3) and say the viewer closed.
 
     python3 -m unittest discover -s tests/pty -p test_b8.py -v
+
+Python because it drives the real `ideil` binary through a pseudo-terminal from outside the process
+under test (pexpect, pyte), with a shell script standing in for the viewer.
 """
 
 import os
@@ -33,6 +39,9 @@ printf 'closed\\t1\\t\\n'
 
 class B8ViewerTest(unittest.TestCase):
     def setUp(self):
+        """Build a temporary fake blueprint project with an already-built site (fresh mtimes, so no
+        rebuild starts) and the fake viewer script.
+        """
         self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-b8-"))
         subprocess.run(["bash", MKPROJ, self.tmp], check=True, capture_output=True)
         self.proj = os.path.join(self.tmp, "proj")
@@ -50,11 +59,15 @@ class B8ViewerTest(unittest.TestCase):
         self.apps = []
 
     def tearDown(self):
+        """Close every app and remove the temporary directory."""
         for a in self.apps:
             a.close()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_viewer_jump_back(self):
+        """Blueprint: Open starts the fake viewer with `--viewer <URL>`, jumps to the declaration it
+        reports (Ln 3) and reports the viewer closed, with no browser fallback.
+        """
         prefix = subprocess.run(["lean", "--print-prefix"], capture_output=True, text=True).stdout.strip()
         env = {"IDEIL_ENGINE": "embedded", "ELAN_HOME": os.path.join(self.tmp, "elan"),
                "IDEIL_OPEN_URL": os.path.join(self.tmp, "open.sh"), "IDEIL_VIEWER": "force",

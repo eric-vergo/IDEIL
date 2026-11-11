@@ -1,5 +1,18 @@
-"""QA-1 (round 6): find / replace / project search with whole word and regex in the terminal `ideil`.
-python3 docs/qa/round7/tools/tui_find.py <workdir>   (prints the find row, message row and buffer per step)"""
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""QA driver for find, replace and project search in the terminal `ideil`.
+
+    python3 docs/qa/round7/tools/tui_find.py <workdir> [find_cases] [replace_cases] [project_search]
+
+Exercises find, replace and project search with whole-word and regular-expression toggles through
+tests/pty/harness_py.py, and prints the find row, message row and buffer after each step for reading
+(the workdir receives the files it edits). With no case names after the workdir it runs find_cases,
+replace_cases and project_search; `project_regex` can be named too. A failing case is reported and
+the next one runs. Run by hand, never by a test suite or shipped in the app. Python because it
+drives the real `ideil` through tests/pty/harness_py.py (pexpect and pyte) from outside the process
+under test, and there is no Lean equivalent.
+"""
 import os
 import sys
 import time
@@ -12,6 +25,9 @@ TEXT = "foo_bar foo' x.foo foo Foo\nt1 t22 t333 aaa\nα αβ β.α\n\nend $5 a.b
 
 
 def rows(app, title, n=6):
+    """Wait half a second, then print the screen under the heading `title`: the first `n` non-blank
+    rows prefixed `|` and the last five non-blank rows prefixed `>`.
+    """
     time.sleep(0.5)
     t = app.text().split("\n")
     print("=" * 10, title)
@@ -25,6 +41,9 @@ def rows(app, title, n=6):
 
 
 def fresh(name="f.lean", text=TEXT):
+    """Write `text` to the file `name` in the work directory, start the app on it (110x24, engine
+    off) and return (app, path).
+    """
     p = os.path.join(W, name)
     open(p, "w").write(text)
     app = App(p, 110, 24, env={"IDEIL_ENGINE": "off"})
@@ -33,6 +52,9 @@ def fresh(name="f.lean", text=TEXT):
 
 
 def find_cases():
+    """For each find pattern and mode (w: whole word, r: regular expression) open a fresh app, type
+    the pattern into the find bar and print the resulting rows.
+    """
     pats = [("foo", ""), ("foo", "w"), ("Foo", ""), ("^t", "r"), ("\\d+$", "r"), ("a*", "r"), ("^$", "r"),
             ("\\bα", "r"), ("α", "w"), ("a.b", ""), ("a.b", "r"), ("a\\.b", "r"), ("(x)", "r"), ("\\(x\\)", "r"),
             ("(?i)foo", "r"), ("(?=a)", "r"), ("(a)\\1", "r"), ("t\\d{2,}", "r"), ("t\\d{2,1}", "r"), ("[", "r"),
@@ -50,6 +72,9 @@ def find_cases():
 
 
 def replace_cases():
+    """For each pattern, replacement and mode, run Replace All (Alt-Enter) in a fresh app, print the
+    rows, save, and print the file on disk.
+    """
     reps = [("t(\\d+)", "n$1", "r"), ("(\\w+)_(\\w+)", "$2_$1", "r"), ("foo", "[$&]", "r"), ("foo", "$&", ""),
             ("a*", "-", "r"), ("^", "> ", "r"), ("$", ";", "r"), ("t(\\d)", "$10", "r"), ("t(\\d)", "$$1", "r"),
             ("t(\\d)", "$2", "r"), ("foo", "bar", "w"), ("\\b", "|", "r")]
@@ -73,6 +98,9 @@ def replace_cases():
 
 
 def project_search():
+    """Run project search (Alt-Shift-F) for three queries over a two-file project with the default
+    toggles and print the results.
+    """
     d = os.path.join(W, "proj")
     os.makedirs(d, exist_ok=True)
     open(os.path.join(d, "A.lean"), "w").write("theorem t1 : 1 = 1 := rfl\ntheorem t22 : 2 = 2 := rfl\n")
@@ -89,6 +117,9 @@ def project_search():
 
 
 def project_regex():
+    """Run project search and Replace in Files through the palette with the regular-expression and
+    whole-word toggles, printing each step and the files on disk at the end.
+    """
     d = os.path.join(W, "proj2")
     os.makedirs(d, exist_ok=True)
     open(os.path.join(d, "A.lean"), "w").write("theorem t1 : 1 = 1 := rfl\ntheorem t22 : 2 = 2 := rfl\n")
@@ -97,6 +128,9 @@ def project_regex():
     time.sleep(1)
 
     def palette(cmd):
+        """Run the palette command `cmd` in the project_regex app: open the palette, type the
+        command and press Enter.
+        """
         app.send_keys("<F1>")
         time.sleep(0.3)
         app.send_keys(cmd)

@@ -1,4 +1,19 @@
-"""End-to-end editor tests over a PTY. Run: python3 -m unittest discover -s tests/pty -v"""
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""End-to-end editor tests over a pseudo-terminal.
+
+The editor core runs with the engine off, so the status bar is deterministic: typing, saving and
+reopening, navigation in a 5000-line file, resize and full redraw, the unsaved-changes quit
+confirmation, undo and redo, the key reference from the palette, and the infoview with bracketed
+paste.
+
+    python3 -m unittest discover -s tests/pty -v
+
+Python because the tests drive the real `ideil` binary through a pseudo-terminal from outside the
+process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this
+repository.
+"""
 
 import os
 import shutil
@@ -20,17 +35,22 @@ class _Timeout(Exception):
 
 
 def _alarm(_sig, _frame):
+    """SIGALRM handler: abort a test that has run longer than TEST_TIMEOUT seconds."""
     raise _Timeout("test exceeded %d s" % TEST_TIMEOUT)
 
 
 class EditorTest(unittest.TestCase):
     def setUp(self):
+        """Create the temporary directory and arm a TEST_TIMEOUT-second alarm for the test."""
         self.tmp = tempfile.mkdtemp(prefix="ideil-pty-")
         self.apps = []
         signal.signal(signal.SIGALRM, _alarm)
         signal.alarm(TEST_TIMEOUT)
 
     def tearDown(self):
+        """Disarm the alarm, dump each app's screen (named after the test), close the apps and
+        remove the temporary directory.
+        """
         signal.alarm(0)
         for a in self.apps:
             a.dump(self.id().split(".")[-1])
@@ -38,6 +58,9 @@ class EditorTest(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def app(self, path, cols=80, rows=24, **kw):
+        """Start the app on `path` at `cols` x `rows` cells with the engine off (unless `env` sets
+        one) and wait for the title bar.
+        """
         # editor-core tests: no engine, so the status bar is deterministic
         # (engine integration is covered by test_engine_ui.py)
         env = dict(kw.pop("env", None) or {})
@@ -48,9 +71,13 @@ class EditorTest(unittest.TestCase):
         return a
 
     def text_rows(self, a, n):
+        """The text of the first `n` screen rows with the gutter and trailing blanks removed."""
         return [a.row(i)[TEXT_COL:].rstrip() for i in range(n)]
 
     def test_new_file_type_save_reopen(self):
+        """Typing into a new file, saving with Ctrl-S, quitting and reopening shows the same text,
+        with line numbers.
+        """
         path = os.path.join(self.tmp, "new.lean")
         a = self.app(path)
         a.send_keys("def a := 1<Enter>def b := 2<Enter>-- héllo ∀")
@@ -71,6 +98,9 @@ class EditorTest(unittest.TestCase):
         self.assertEqual(b.row(3).strip(), "")
 
     def test_big_file_navigation(self):
+        """PgDn, Ctrl-End and Ctrl-Home move through the 5000-line fixture to the expected lines and
+        columns.
+        """
         a = self.app(os.path.join(FIXTURES, "big5k.lean"))
         a.wait_for(r"-- line 1\b")
         a.send_keys("<PgDn>" * 10)
@@ -87,6 +117,9 @@ class EditorTest(unittest.TestCase):
         self.assertTrue(a.row(0).startswith("    1  -- line 1"))
 
     def test_resize_and_redraw(self):
+        """After a resize the app repaints at the new size, and Ctrl-L restores a wiped screen
+        identical to a fresh instance's.
+        """
         path = os.path.join(FIXTURES, "big5k.lean")
         a = self.app(path, cols=120, rows=40)
         a.wait_for(r"-- line 38")
@@ -108,6 +141,9 @@ class EditorTest(unittest.TestCase):
         self.assertNotIn("line 23", a.text())
 
     def test_dirty_quit_confirm(self):
+        """Ctrl-Q on a dirty buffer asks for confirmation; Esc cancels, a second Ctrl-Q discards and
+        exits without writing the file.
+        """
         path = os.path.join(self.tmp, "q.lean")
         a = self.app(path)
         a.send_keys("x")
@@ -126,6 +162,9 @@ class EditorTest(unittest.TestCase):
         self.assertFalse(os.path.exists(path))
 
     def test_undo_redo(self):
+        """Consecutive typing is one undo step and a cursor movement starts a new one; Ctrl-Z and
+        Ctrl-Y walk through the steps.
+        """
         path = os.path.join(self.tmp, "u.lean")
         a = self.app(path)
         # WP2-C: consecutive typing is one undo step; a movement starts a new one
@@ -146,6 +185,9 @@ class EditorTest(unittest.TestCase):
         self.assertEqual(self.text_rows(a, 1), ["abdc"])
 
     def test_help_overlay(self):
+        """The palette (F1) opens, its key-reference entry shows the key list, and Esc and a second
+        F1 close the overlays.
+        """
         # WP2-P1: F1 opens the palette; the key reference is its "Help: Key Reference" entry
         a = self.app(os.path.join(FIXTURES, "ok.lean"))
         a.send_keys("<F1>")
@@ -161,6 +203,9 @@ class EditorTest(unittest.TestCase):
         a.wait_for_not(r"IDEiL commands")
 
     def test_goals_pane_and_paste(self):
+        """F9 toggles the infoview, and a bracketed paste inserts both lines with the cursor at the
+        end.
+        """
         path = os.path.join(self.tmp, "p.lean")
         a = self.app(path)
         a.send_keys("<F9>")

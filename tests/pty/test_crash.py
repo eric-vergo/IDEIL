@@ -1,7 +1,19 @@
-"""WP-08 crash safety: fatal signals restore the terminal and write a recovery copy
-of a dirty buffer (QA1-01, QA1-03); the #eval / size guards pick the external engine.
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Terminal tests of crash safety: fatal signals, stack overflows and runaway evaluations.
+
+A fatal signal must restore the terminal (canonical mode, echo, the main screen) and write a
+recovery copy of a dirty buffer; a clean buffer writes none. A stack overflow in the embedded engine
+aborts the process but leaves the tty restored and the edit kept, and in the supervised engine ends
+only the worker. The `#eval` and size guards pick the external engine, and a runaway `#eval` is
+stopped by an engine restart (Ctrl-R) or by the supervisor replacing the stuck worker.
 
     python3 -m unittest discover -s tests/pty -p test_crash.py -v
+
+Python because the test drives the real `ideil` binary through a pseudo-terminal from outside the
+process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this
+repository.
 """
 
 import os
@@ -25,11 +37,17 @@ class RawLog(App):
     """App that also keeps every byte the child wrote."""
 
     def __init__(self, *a, **kw):
+        """Start the app (arguments as for App) and tee every byte it writes into `self.raw` as well
+        as the screen model.
+        """
         self.raw = bytearray()
         super().__init__(*a, **kw)
         feed = self.stream.feed
 
         def tee(data):
+            """Stream-feed wrapper: record the bytes in `self.raw`, then pass them to the pyte
+            stream.
+            """
             self.raw.extend(data)
             feed(data)
         self.stream.feed = tee
@@ -37,15 +55,20 @@ class RawLog(App):
 
 class CrashTest(unittest.TestCase):
     def setUp(self):
+        """Create the temporary directory and the list of started apps."""
         self.tmp = tempfile.mkdtemp(prefix="ideil-crash-")
         self.apps = []
 
     def tearDown(self):
+        """Close every app and remove the temporary directory."""
         for a in self.apps:
             a.close()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def open(self, path, env, cols=100, rows=24):
+        """Start a RawLog app on `path` with `env` plus IDEIL_RECOVERY=on, and wait for the title
+        bar.
+        """
         env = dict(env, IDEIL_RECOVERY="on")
         a = RawLog(path, cols, rows, env=env)
         self.apps.append(a)
@@ -53,9 +76,13 @@ class CrashTest(unittest.TestCase):
         return a
 
     def tty_flags(self, a):
+        """The local-mode flags (lflag) of the app's tty, read from its pty."""
         return termios.tcgetattr(a.proc.child_fd)[3]  # lflag
 
     def assert_restored(self, a):
+        """Assert that the tty is back in canonical mode with echo and that the output left the
+        alternate screen last.
+        """
         lflag = self.tty_flags(a)
         self.assertTrue(lflag & termios.ICANON, "tty left without ICANON")
         self.assertTrue(lflag & termios.ECHO, "tty left without ECHO")
@@ -63,6 +90,8 @@ class CrashTest(unittest.TestCase):
         self.assertGreater(raw.rfind(LEAVE_ALT), raw.rfind(b"\x1b[?1049h"), "alternate screen not left")
 
     def wait_dead(self, a, timeout=30):
+        """Wait up to `timeout` seconds for the app process to die; raises AssertionError otherwise.
+        """
         deadline = time.time() + timeout
         while a.proc.isalive():
             a.pump()
@@ -72,6 +101,10 @@ class CrashTest(unittest.TestCase):
         a.pump()
 
     def check_signal(self, sig):
+        """Edit a file without saving, send the app `sig`, and check that it dies with the tty
+        restored, the recovery copy written beside the file, the file untouched and the copy
+        reported on the next open.
+        """
         path = os.path.join(self.tmp, "s.lean")
         with open(path, "w") as f:
             f.write("def a := 1\n")
@@ -92,12 +125,15 @@ class CrashTest(unittest.TestCase):
         b.wait_for(r"Recovery copy from a crash: s\.lean\.ideil-recover")
 
     def test_sigterm_restores_tty_and_recovers(self):
+        """SIGTERM restores the tty and writes a recovery copy of the dirty buffer."""
         self.check_signal(signal.SIGTERM)
 
     def test_sighup_restores_tty_and_recovers(self):
+        """SIGHUP restores the tty and writes a recovery copy of the dirty buffer."""
         self.check_signal(signal.SIGHUP)
 
     def test_clean_buffer_writes_no_recovery(self):
+        """A saved (clean) buffer writes no recovery copy when the app is killed with SIGTERM."""
         path = os.path.join(self.tmp, "c.lean")
         with open(path, "w") as f:
             f.write("def a := 1\n")
@@ -130,6 +166,9 @@ class CrashTest(unittest.TestCase):
             self.assertTrue(f.read().startswith("-- mine\n-- Fault fixture"))
 
     def test_eval_guard_uses_external(self):
+        """With IDEIL_EVAL_GUARD=external, a file containing `#eval` switches the embedded engine to
+        the external one and says so.
+        """
         # WP2-C: `external` is no longer the default; ask for it
         path = os.path.join(self.tmp, "deep.lean")
         shutil.copyfile(os.path.join(FIXTURES, "faults", "deep_recursion.lean"), path)
@@ -166,6 +205,7 @@ class CrashTest(unittest.TestCase):
         a.send_keys("<C-r>")
 
         def alive(p):
+            """Whether process `p` still exists (signal 0)."""
             try:
                 os.kill(p, 0)
                 return True
@@ -193,6 +233,7 @@ class CrashTest(unittest.TestCase):
         return total
 
     def workers(self, a):
+        """PIDs of the app's `ideil-engine` worker processes."""
         return [p for p, c in a.descendants() if c == "ideil-engine"]
 
     def test_supervised_runaway_eval_stopped_by_restart(self):
@@ -290,6 +331,9 @@ class CrashTest(unittest.TestCase):
         self.assertIn("-- mine", a.text())
 
     def test_line_guard_uses_external(self):
+        """A file longer than IDEIL_EMBEDDED_MAX_LINES switches the embedded engine to the external
+        one and says so.
+        """
         path = os.path.join(self.tmp, "big.lean")
         with open(path, "w") as f:
             f.write("".join("def d%d : Nat := %d\n" % (i, i) for i in range(60)))

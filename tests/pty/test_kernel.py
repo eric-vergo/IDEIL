@@ -1,11 +1,18 @@
-"""Kernel-check badges over a PTY (WP-07), embedded engine; E4b runs every case again under
-the supervised engine (`KernelUISupervised`: the route and the check run in the worker, the
-badges are the same).
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Terminal tests of the kernel-check badges in the status bar.
+
+Runs with the embedded engine and again under the supervised engine (`KernelUISupervised`: the
+kernel route and the check run in the worker, the badges are the same). Each test copies its fixture
+into a temporary directory, so nothing in the repository is edited. The terminal is wide enough that
+the whole status bar is visible.
 
     python3 -m unittest tests/pty/test_kernel.py -v
 
-Each test copies its fixture into a temp dir, so nothing in the repo is edited.
-The terminal is wide enough that the whole status bar is visible.
+Python because the tests drive the real `ideil` binary through a pseudo-terminal from outside the
+process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this
+repository.
 """
 
 import os
@@ -24,6 +31,7 @@ STATUS_ROW = ROWS - 1
 
 
 def log(msg):
+    """Write `msg` to stderr as an indented bracketed note."""
     sys.stderr.write("    [%s]\n" % msg)
 
 
@@ -31,10 +39,12 @@ class KernelUI(unittest.TestCase):
     ENGINE = "embedded"
 
     def setUp(self):
+        """Create the temporary directory and the list of started apps."""
         self.tmp = tempfile.mkdtemp(prefix="ideil-kernel-")
         self.apps = []
 
     def tearDown(self):
+        """Close every app (ignoring errors) and remove the temporary directory."""
         for a in self.apps:
             try:
                 a.close()
@@ -43,6 +53,9 @@ class KernelUI(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def open(self, fixture, **env):
+        """Copy `fixture` into the temporary directory and start the app on it with this class's
+        engine and extra environment `env`.
+        """
         path = os.path.join(self.tmp, fixture)
         shutil.copy(os.path.join(FIXTURES, fixture), path)
         e = {"IDEIL_ENGINE": self.ENGINE, "IDEIL_DEBOUNCE_MS": "0", "IDEIL_EVAL_GUARD": "off"}
@@ -52,13 +65,19 @@ class KernelUI(unittest.TestCase):
         return app
 
     def status(self, app):
+        """The status bar row of `app` as a string."""
         return app.row(STATUS_ROW)
 
     def wait_status(self, app, needle, timeout):
+        """Wait up to `timeout` seconds until the status bar contains `needle` and return the bar.
+        """
         app.wait_until(lambda a: needle in self.status(a), "status %r" % needle, timeout=timeout)
         return self.status(app)
 
     def test_save_ok_verified(self):
+        """A valid file is checked after opening and again after a save, ending at `check: con-leche
+        ✓`.
+        """
         app = self.open("ok.lean")
         self.wait_status(app, self.ENGINE + " ✓", 30)
         self.wait_status(app, "kernel: cpp", 5)
@@ -75,6 +94,7 @@ class KernelUI(unittest.TestCase):
         log("save -> badge %.2f s: %s" % (time.time() - t0, bar.strip()))
 
     def test_save_sorry_declined(self):
+        """Saving a file that uses `sorry` shows `check: declined` mentioning sorryAx."""
         app = self.open("sorry.lean")
         self.wait_status(app, self.ENGINE + " ✓", 30)
         app.send_keys("<C-s>")
@@ -82,11 +102,13 @@ class KernelUI(unittest.TestCase):
         self.assertIn("sorryAx", bar)
 
     def test_kernel_lean4lean(self):
+        """IDEIL_KERNEL=lean4lean selects that kernel and the bar shows `kernel: lean4lean ✓`."""
         app = self.open("ok.lean", IDEIL_KERNEL="lean4lean")
         bar = self.wait_status(app, "kernel: lean4lean ✓", 30)
         log(bar.strip())
 
     def test_kernel_flag(self):
+        """The `--kernel` command-line option (via a wrapper script) beats IDEIL_KERNEL."""
         # `--kernel` on the command line beats IDEIL_KERNEL
         wrapper = os.path.join(self.tmp, "ideil-l4l")
         with open(wrapper, "w") as f:
@@ -101,11 +123,15 @@ class KernelUI(unittest.TestCase):
         self.wait_status(app, "kernel: lean4lean ✓", 30)
 
     def test_kernel_skip(self):
+        """IDEIL_KERNEL=skip shows `kernel: NONE`."""
         app = self.open("ok.lean", IDEIL_KERNEL="skip")
         self.wait_status(app, self.ENGINE + " ✓", 30)
         self.wait_status(app, "kernel: NONE", 5)
 
     def test_kernel_external(self):
+        """With the external engine the bar shows `kernel: cpp (external)` and a save reports
+        `check: n/a (external)`.
+        """
         app = self.open("ok.lean", IDEIL_ENGINE="external", IDEIL_KERNEL="lean4lean")
         self.wait_status(app, "kernel: cpp (external)", 30)
         app.send_keys("<C-s>")

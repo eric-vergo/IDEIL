@@ -1,20 +1,24 @@
-"""Pixel probes for scripts/gui-regress.sh (F-A).
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Pixel probes on screenshots, for scripts/gui-regress.sh, scripts/gui-smoke.sh and golden_cmp.py.
 
     python3 tests/gui/png_probe.py count <png> <x> <r> <g> <b>   pixels of that colour in column x
     python3 tests/gui/png_probe.py maxcol <png> <r> <g> <b> [x0] "x count" of the column with most (from x0)
     python3 tests/gui/png_probe.py ink <png> <cols> <rows> <c0> <r0> <c1> <r1>
         pixels in cells [c0, c1) x [r0, r1) of a <cols> x <rows> grid that differ from the most
-        common colour there (text "ink"; U11)
+        common colour there (text "ink")
     python3 tests/gui/png_probe.py near <png> <cols> <rows> <c0> <r0> <c1> <r1> <r> <g> <b> <tol>
-        per mille of the pixels in those cells within <tol> of the colour on each channel (round 5
-        B8: a web page composited into a shot is white where the editor is dark)
+        per mille of the pixels in those cells within <tol> of the colour on each channel (a web
+        page composited into a shot is white where the editor is dark)
     python3 tests/gui/png_probe.py inkpt <png> <winW> <x0> <y0> <x1> <y1>
     python3 tests/gui/png_probe.py nearpt <png> <winW> <x0> <y0> <x1> <y1> <r> <g> <b> <tol>
-        round 5 V3: `ink` / `near` over a rectangle in window points (the window <winW> points
-        wide; the composed layout has no uniform cell grid)
+        `ink` / `near` over a rectangle in window points (the window <winW> points wide; the
+        composed layout has no uniform cell grid)
 
-Prints the result. Reads the 8-bit RGB/RGBA non-interlaced PNGs raylib's ExportImage writes
-(no third-party modules: zlib + the five PNG row filters).
+Prints the result. Reads the 8-bit RGB/RGBA non-interlaced PNGs raylib's ExportImage writes (no
+third-party modules: zlib and the five PNG row filters). Test tooling, never shipped. Python because
+it is PNG decoding and pixel counting in the standard library, with no build needed.
 """
 
 import struct
@@ -23,6 +27,9 @@ import zlib
 
 
 def read_png(path):
+    """Decode the 8-bit RGB or RGBA non-interlaced PNG at `path` into (width, height, bytes per
+    pixel, rows), each row a bytearray of unfiltered pixel bytes.
+    """
     data = open(path, "rb").read()
     assert data[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG"
     pos, idat, w = 8, b"", 0
@@ -62,10 +69,14 @@ def read_png(path):
 
 
 def column_count(rows, bpp, x, rgb):
+    """The number of rows whose pixel at column `x` has the colour `rgb` (an (r, g, b) tuple)."""
     return sum(1 for line in rows if tuple(line[x * bpp:x * bpp + 3]) == rgb)
 
 
 def main():
+    """Command-line entry: run the probe named by the first argument on the PNG named by the second
+    and print its result (see the module docstring for the modes).
+    """
     mode, path = sys.argv[1], sys.argv[2]
     w, _, bpp, rows = read_png(path)
     if mode == "ink":

@@ -1,14 +1,20 @@
-"""Round 4 B1: blueprint build / serve / stop / cancel in the terminal, on a fake toolchain
-(tests/fixtures/blueprint/mkproj.sh: a Lake project with BlueprintMain.lean whose `lean-toolchain`
-resolves, through ELAN_HOME, to a fake `lake` that prints progress, an error line, sleeps on the first
-build and writes the site). Round 5 B8: Build and Serve serves the site in process (no `--serve`, no
-grandchild server), Blueprint: Open in the terminal opens the viewer (`IDEIL_VIEWER=off` in the
-harness: the browser fallback).
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Terminal test of the blueprint commands (build, cancel, serve, open, stop) against a fake
+toolchain.
+
+The project comes from tests/fixtures/blueprint/mkproj.sh: a Lake project whose `lean-toolchain`
+resolves, through ELAN_HOME, to a fake `lake` that prints progress and an error line, sleeps on the
+first build and writes a site. Build and Serve serves the site inside the app (no server process);
+Blueprint: Open falls back to the browser because the harness sets IDEIL_VIEWER=off. The embedded
+engine is on (the build hooks live in the engine bridge) and the fake `lake setup-file` fails, so
+the engine runs without a search path.
 
     python3 -m unittest discover -s tests/pty -p test_b1.py -v
 
-The embedded engine is on (the build hooks live in the engine bridge; `IDEIL_ENGINE=off` has none);
-the fake `lake setup-file` fails, so the engine runs without a search path (a project warning).
+Python because it drives the real `ideil` binary through a pseudo-terminal (pexpect, pyte) from
+outside the process under test; that stack has no Lean equivalent in this repository.
 """
 
 import os
@@ -28,11 +34,17 @@ MKPROJ = os.path.join(ROOT, "tests", "fixtures", "blueprint", "mkproj.sh")
 
 
 def orphans(tag):
+    """PIDs (as strings) of the processes whose command line contains `tag`; none should outlive the
+    app.
+    """
     r = subprocess.run(["pgrep", "-f", tag], capture_output=True, text=True)
     return r.stdout.split()
 
 
 def ps(pids):
+    """A `ps` listing (pid, ppid, state, command) of `pids`, for assertion messages; empty for no
+    pids.
+    """
     if not pids:
         return ""
     return subprocess.run(["ps", "-o", "pid,ppid,stat,command", "-p", ",".join(pids)], capture_output=True, text=True).stdout
@@ -40,6 +52,7 @@ def ps(pids):
 
 class B1BlueprintTest(unittest.TestCase):
     def setUp(self):
+        """Create a temporary fake blueprint project and a unique process tag for this test."""
         self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-b1-"))
         subprocess.run(["bash", MKPROJ, self.tmp], check=True, capture_output=True)
         self.proj = os.path.join(self.tmp, "proj")
@@ -47,6 +60,9 @@ class B1BlueprintTest(unittest.TestCase):
         self.apps = []
 
     def tearDown(self):
+        """Close every app, kill any process still carrying the tag and remove the temporary
+        directory.
+        """
         for a in self.apps:
             a.close()
         for p in orphans(self.tag):
@@ -54,6 +70,9 @@ class B1BlueprintTest(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def open(self, cols=160, rows=40):
+        """Start the app on the project's A.lean at `cols` x `rows` cells, with the fake toolchain
+        first on PATH, and wait for the editor.
+        """
         prefix = subprocess.run(["lean", "--print-prefix"], capture_output=True, text=True).stdout.strip()
         env = {"IDEIL_ENGINE": "embedded", "ELAN_HOME": os.path.join(self.tmp, "elan"),
                "IDEIL_OPEN_URL": os.path.join(self.tmp, "open.sh"), "IDEIL_B1_TAG": self.tag}
@@ -65,6 +84,9 @@ class B1BlueprintTest(unittest.TestCase):
         return a
 
     def palette(self, a, title):
+        """Run the command-palette entry `title`: open the palette (F1), type the title, wait for it
+        to show and press Enter on `a`.
+        """
         a.send_keys("<F1>")
         a.wait_for(r"IDEiL commands")
         a.send_keys(title)
@@ -73,6 +95,9 @@ class B1BlueprintTest(unittest.TestCase):
         a.send_keys("<Enter>")
 
     def test_build_cancel_serve_open_stop(self):
+        """Build, cancel, Build and Serve, Open in Browser, Open, Stop Server and a quit each behave
+        as the status bar, panel and processes show; no process outlives the app.
+        """
         a = self.open()
         # the workspace has a blueprint: the plain status bar says so
         a.wait_for(r"\| blueprint", timeout=15)
@@ -123,6 +148,9 @@ class B1BlueprintTest(unittest.TestCase):
         self.assertEqual(orphans(self.tag), [], ps(orphans(self.tag)))
 
     def test_open_builds_first_and_quit_kills_server(self):
+        """Blueprint: Open with no site builds first, then serves and falls back to the browser;
+        quitting with the server up leaves no orphan.
+        """
         a = self.open()
         a.wait_for(r"\| blueprint", timeout=15)
         os.remove(os.path.join(self.proj, ".slow"))  # a fast build this time
