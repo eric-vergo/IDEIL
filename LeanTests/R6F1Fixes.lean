@@ -315,7 +315,27 @@ def inlineChecks (check : Check) : IO Unit := do
   let short := { base with mathImgs := base.mathImgs.insert (base.mathKeyOf sp.tex sp.display) (.ready 40 (g.cellH / 100)) }
   check "QA9-107 1×: a bitmap one row high is drawn" ((short.mathReadyKey? sp).isSome) ""
 
+/-! ## QA9-111: after a window size change every docked web view gets its rect again -/
+
+def webResizeChecks (check : Check) : IO Unit := do
+  let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
+  let (g1, _) := g.openWebTab "http://127.0.0.1:8000/index.html" "Site"
+  let st := g1.prepareFrame
+  let (r, b) ← V3Chrome.pxShell 1440 900
+  let scr := IdeilGui.screenOf st
+  let toPt := PxFrame.webRect st
+  let ws ← IdeilGui.webSync b st scr {} toPt
+  discard <| Stub.take r
+  let ws2 ← IdeilGui.webSync b st scr ws toPt
+  let same ← Stub.take r
+  check "QA9-111 the same window: no second show" (!same.any (·.startsWith "webview show")) s!"{same}"
+  let ws3 ← IdeilGui.webSync b st scr { ws2 with win := (1, 1) } toPt
+  let again ← Stub.take r
+  check "QA9-111 another window size: the view is shown again (its exact rect)"
+    (again.any (·.startsWith "webview show") && ws3.win == ws2.win) s!"{again}"
+
 def run (check : Check) : IO Unit := do
+  webResizeChecks check
   inlineChecks check
   declJumpChecks check
   webSplitChecks check

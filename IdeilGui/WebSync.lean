@@ -47,8 +47,12 @@ def webSync (b : Backend) (st : State) (scr : Screen) (prev : WebSync)
   let shown := scr.webs.map fun d => match toPt d with
     | some (x, y, w, h) => (d.id, x, y, w, h)
     | none => webPoints cw ch dpi d
+  -- QA9-111: a docked view follows the window as AppKit resizes it (its autoresizing mask, between
+  -- frames: the zoom animation); after a window size change every view gets its exact rect again
+  let win := (st.pxGeom.map fun g => (g.winW, g.winH)).getD (0, 0)
+  let prevShown := if win == prev.win then prev.shown else #[]
   for (d, p) in scr.webs.zip shown do
-    unless prev.shown.contains p do
+    unless prevShown.contains p do
       let (_, x, y, w, h) := p
       b.webViewShow d.id d.url x y w h
   for p in prev.shown do
@@ -63,7 +67,7 @@ def webSync (b : Backend) (st : State) (scr : Screen) (prev : WebSync)
       if ox < x + w && x < ox + ow && oy < y + h && y < oy + oh then hs := hs ++ #[ox, oy, ow, oh]
     holes := holes.push (id, hs)
     let was := ((prev.holes.find? (·.1 == id)).map (·.2)).getD #[]
-    if hs != was || (!hs.isEmpty && !prev.shown.contains (id, x, y, w, h)) || (modal && !prev.modal) then b.webViewHoles id hs modal
-  return { live, shown, holes, modal }
+    if hs != was || (!hs.isEmpty && !prevShown.contains (id, x, y, w, h)) || (modal && !prev.modal) then b.webViewHoles id hs modal
+  return { live, shown, holes, modal, win }
 
 end IdeilGui

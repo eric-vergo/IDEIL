@@ -47,7 +47,8 @@ LEAN_EXPORT lean_obj_res ideil_gui_webview_show(uint32_t i, b_lean_obj_arg url, 
   ideil_gui_on_main(^{ @autoreleasepool {
     NSWindow *m = ideil_webview_main(); if (!m) return;
     WKWebView *v = ideil_webview_make(i, u); NSView *cv = m.contentView, *o = ideil_webview_host(i);
-    if (o.superview != cv) { [o removeFromSuperview]; o.autoresizingMask = NSViewNotSizable; [cv addSubview:o positioned:NSWindowAbove relativeTo:nil]; }
+    if (o.superview != cv) { [o removeFromSuperview]; [cv addSubview:o positioned:NSWindowAbove relativeTo:nil]; }
+    o.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;  /* QA9-111: follows a resize until the next frame sets it */
     CGFloat H = cv.bounds.size.height; (void)v;
     o.frame = NSMakeRect(x, cv.isFlipped ? y : H - y - h, w, h); o.hidden = NO;
   }});
