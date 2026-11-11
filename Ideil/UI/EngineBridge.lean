@@ -1392,12 +1392,16 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         out := { out with diagnostics := some ((ds ++ loc.kernelDiags).map convertDiag) }
     -- 4a. semantic tokens (P3): on the idle transition and every `progressiveAfterMs` while
     -- busy; only when the engine holds `sentLines` (no op in flight), single-flight
-    let semDue := finished || (busy && now - loc.lastSemMs ≥ cfg.progressiveAfterMs)
+    -- A3 (QA8-318): on a big file the progressive refreshes (each a full token / status list over
+    -- the worker's JSON, then a highlight rebuild) come less often: every `progressiveAfterMs` per
+    -- 5000 lines (10 s on a 50 000-line file); the idle transition still refreshes at once
+    let every := cfg.progressiveAfterMs * max 1 (loc.sentLines.size / 5000)
+    let semDue := finished || (busy && now - loc.lastSemMs ≥ every)
     if semDue && err.isNone && !opBusy && !(← br.sh.semBusy.get) then
       loc := { loc with lastSemMs := now }
       startSemTokens br eng (← br.sh.opEpoch.get) loc.sentLines
     -- 4a'. declaration status (E1b): the same schedule as the semantic tokens
-    let declDue := finished || (busy && now - loc.lastDeclMs ≥ cfg.progressiveAfterMs)
+    let declDue := finished || (busy && now - loc.lastDeclMs ≥ every)
     if declDue && err.isNone && !opBusy && loc.kind != .external && !(← br.sh.declBusy.get) then
       loc := { loc with lastDeclMs := now }
       startDeclStatus br eng (← br.sh.opEpoch.get) loc.sentLines

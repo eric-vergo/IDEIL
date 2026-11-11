@@ -3,6 +3,7 @@ import IdeilGui.Loop
 import IdeilGui.Script
 import Ideil.Project.Search
 import LeanTests.V3Chrome
+import Ideil.Engine.External
 
 /-! Round 6 A3, run from `LeanTests/Gui.lean`'s `main`:
 
@@ -229,7 +230,29 @@ def progress (check : Check) : IO Unit := do
   let t1 ← IO.monoMsNow
   check s!"A3 QA8-318 enclosingScan: 2000 lookups on 50k lines in {t1 - t0} ms (< 200)" (t1 - t0 < 200 && n > 0) ""
 
+/-- QA8-318: the external engine's reader takes `$/lean/fileProgress` without a JSON parse; the
+fields agree with the full parse on the bodies `lean --server` writes (`Json.compress`). -/
+def fastProgress (check : Check) : IO Unit := do
+  let mk (procs : Array Lean.Lsp.LeanFileProgressProcessingInfo) (v : Option Nat) : String :=
+    let p : Lean.Lsp.LeanFileProgressParams := { textDocument := { uri := "file:///tmp/a%20b/Big.lean", version? := v }, processing := procs }
+    (Lean.Json.mkObj [("jsonrpc", "2.0"), ("method", "$/lean/fileProgress"), ("params", Lean.toJson p)]).compress
+  let r (a b : Nat) : Lean.Lsp.Range := ⟨⟨a, 3⟩, ⟨b, 7⟩⟩
+  let b1 := mk #[{ range := r 41 50 }, { range := r 60 61 }] (some 7)
+  let b2 := mk #[] (some 8)
+  let b3 := mk #[{ range := r 0 99, kind := .fatalError }] none
+  check "A3 QA8-318 fastProgress?: first start line, version, empty, fatalError"
+    (Ideil.Engine.External.fastProgress? b1 == some ("file:///tmp/a%20b/Big.lean", some 7, false, some 41) &&
+     Ideil.Engine.External.fastProgress? b2 == some ("file:///tmp/a%20b/Big.lean", some 8, false, none) &&
+     Ideil.Engine.External.fastProgress? b3 == some ("file:///tmp/a%20b/Big.lean", none, true, some 0)) s!"{b1}"
+  check "A3 QA8-318 busyProgress: a busy progress body by its prefix; the idle one and others are not"
+    (Ideil.Engine.External.busyProgress b1.toUTF8 && Ideil.Engine.External.busyProgress b3.toUTF8 &&
+     !Ideil.Engine.External.busyProgress b2.toUTF8 &&
+     !Ideil.Engine.External.busyProgress "{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":null}".toUTF8) b1
+  check "A3 QA8-318 fastProgress?: other messages go to the JSON parser"
+    ((Ideil.Engine.External.fastProgress? "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{}}").isNone) ""
+
 def run (check : Check) : IO Unit := do
+  fastProgress check
   progress check
   findBar check
   projectSearch check
