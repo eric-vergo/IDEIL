@@ -12,7 +12,7 @@ Representation (docs/decisions/WP-11-value-representation.md):
   `(byteOffset, value)` pairs, where a `usize` field `i` lives at `8 * i` and an `sset x[n, o]`
   field at `8 * n + o` (the same layout arithmetic as `lean.h` on a 64-bit target).
 * Closures and partial applications are `.pap f arity args`.
-* `Nat` is the toolchain's `Nat` (GMP-backed in the runtime), not `Ideil.Rt.Bignum`.
+* `Nat` is the toolchain's `Nat` (GMP-backed in the runtime).
 -/
 
 namespace Ideil.Rt.Interp

@@ -100,38 +100,9 @@ lean_exe «ideil-kernel-test» where
   root := `LeanTests.Kernel
   supportInterpreter := true
 
-/-- Differential test of `Ideil.Rt.Bignum` against `Nat`, plus `Ideil.Rt.IO` checks (WP-09). -/
+/-- `Ideil.Rt.IO` checks (WP-09). -/
 lean_exe «ideil-rt-test» where
   root := `LeanTests.Rt
-
-/-! WP-10 (Step 3 slice): the runtime allocator and refcount deletion in Lean's scalar subset.
-Not a default target: `scripts/sys-purity.sh` and `rt-test/run.sh` build it explicitly.
-`c/ideil_mem.h` is force-included so each `@[extern]` intrinsic binds to its `static inline`
-definition. The C glue that maps `lean.h`/mimalloc symbol names onto these exports is linked
-only by `rt-test/run.sh`, never into the IDE. -/
-lean_lib IdeilSys where
-  roots := #[`IdeilSys.Mem, `IdeilSys.Object, `IdeilSys.Alloc, `IdeilSys.Rc]
-  moreLeancArgs := #["-include", (__dir__ / "c" / "ideil_mem.h").toString]
-
-/-- WP-10 differential workload and allocator microbenchmark (stock runtime when built by Lake;
-`rt-test/run.sh` relinks the same object statically with the IdeilSys allocator). -/
-lean_exe «rt-test» where
-  srcDir := "rt-test"
-  root := `RtTest
-
-/-! WP-12 (Step 4 native slice): scalar-only `Lean.IR` decls lowered to arm64 machine code and
-written as a relocatable Mach-O object from Lean. Not default targets: `native-test/run.sh`
-builds them explicitly. -/
-lean_lib IdeilNative where
-  roots := #[`IdeilNative]
-
-/-- The 20-function scalar corpus; its C-backend objects are the oracle for `ideil-native`. -/
-lean_lib Corpus where
-  srcDir := "native-test"
-  roots := #[`Corpus]
-
-lean_exe «ideil-native» where
-  root := `IdeilNative.Main
 
 /-- Lean IR interpreter differential test against `Environment.evalConst` (WP-11). -/
 lean_exe «ideil-interp-test» where
