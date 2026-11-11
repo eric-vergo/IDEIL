@@ -48,3 +48,69 @@ gone, the colour change is hard to see. C is the most modern-looking (diagonal, 
 softened ends) but changes three things at once, which is more than "slightly". It is the pick
 if Eric wants the icon to feel newer. Any variant can be fine-tuned by editing one line of
 `VARIANTS`.
+
+## Round two (WP6-A1c): flipped background, gold turnstile
+
+**Ask.** Eric, on the first sheet: "Can you render the logos so the gradient is flipped, and the
+turnstile color goes from white to the gold color "IDEIL" was? I think that would look great
+against the gradient?! I think C (45) flipped is likely the way to go". "Goes from white to the
+gold" has two readings, so both are rendered.
+
+**New parameters in `scripts/mac-icon.py`** (optional `VARIANTS` keys; absent keys keep round-one
+behaviour, and `current`, A, B, C and `contact-sheet.png` re-render byte-identical):
+
+| key | meaning |
+|---|---|
+| `flip` | reverse the background stops (position p → 1 − p); the axis angle stays, so for C the light teal end moves to the top left |
+| `ink` | solid turnstile colour (default near-white (240,244,248)) |
+| `ink_stops` | turnstile gradient instead of a solid ink, along the background's axis, spanning the turnstile's own bounding box |
+| `note` | extra text on the sheet label |
+
+Named variants: `{a,b,c}-flip-gold` (solid amber (255,196,92), the old "IDEIL" colour) and
+`{a,b,c}-flip-whitegold` (gold (255,196,92) → white (240,244,248)), plus `c-flip-gold-tuned`.
+For the white→gold reading I chose the gradient that runs opposite in lightness to the background:
+gold at the axis start (top / top left, over the light teal), white at the end (bottom / bottom
+right, over the navy). `--sheet2 DIR` writes `contact-sheet-2.png` and the two C PNGs.
+
+**Evidence.** `docs/qa/round7/logo/contact-sheet-2.png` uses the same layout as sheet one: light
+and dark desktops, columns 1024 (at 256), 128, 32 and 16 px, plus 32 ×4 and 16 ×8 zooms. Rows are
+C (round one, for reference), C flip gold, C flip white→gold, B flip gold, B flip white→gold,
+A flip gold, and C flip gold tuned. The 1024 px PNGs are `icon-c-flip-gold-1024.png` and
+`icon-c-flip-whitegold-1024.png`.
+
+**Contrast** (WCAG ratio between ink and the tile directly beneath it, measured on the 1024
+render):
+
+| variant | top of stem (over teal) | bottom of stem (over navy) | right end of bar |
+|---|---|---|---|
+| C (round one, white) | 12.7 | 7.3 | 8.6 |
+| C flip gold | 4.0 | 7.8 | 7.1 |
+| C flip white→gold | 4.0 | 10.2 | 8.8 |
+| B flip gold | 3.9 | 7.9 | 5.6 |
+| B flip white→gold | 3.9 | 11.2 | 6.6 |
+| A flip gold | 4.4 | 7.6 | 5.8 |
+| C flip gold tuned (light stop (6,128,132)) | 4.6 | 7.8 | 7.1 |
+
+Nothing washes out. The weakest spot is the top of the stem, where gold sits on the lightest
+teal, at about 4:1. That is above the 3:1 guideline for graphics, and the gold still reads clearly
+there at every size. With C's 18° tilt the horizontal bar and most of the stem sit over the
+mid-to-dark part of the tile, so C keeps better contrast along the bar than B or A, which have a
+vertical axis. At 16 px every gold row shows a crisp one-pixel ⊢. At 32 px the bar has the same
+faint half-pixel shadow row under it that round one had (grid snapping), and it is no worse in gold.
+The white→gold turnstile reads mostly as pale gold or cream at 128 px and below. Its gradient only
+shows at large sizes, and at 16 px it is indistinguishable from solid gold. The opposite
+orientation (white over the teal, gold over the navy) would lift the weakest spot to about
+5.7:1, but it puts the plainer colour where the eye lands first. I kept the requested
+orientation.
+
+**Suggested adjustment (an extra row, not a replacement).** `c-flip-gold-tuned` deepens C's light
+stop from (8,156,154) to (6,128,132), which lifts the top-of-stem contrast from 4.0 to 4.6. The
+tile keeps its teal-to-navy look but loses a little glow at the top-left corner. It is optional,
+since the faithful version is already legible.
+
+**Recommendation: C flipped + solid gold** (`c-flip-gold`). It is what Eric leaned towards. Amber
+on the navy and teal tile is warm and distinctive and stays crisp at 16 px. The single flat colour
+reads better at small sizes than the white→gold gradient, which mostly looks like a paler gold
+unless the icon is large. If he likes the gradient idea at 1024, `c-flip-whitegold` is the
+alternative. If the top of the tile feels too bright behind the gold, use the tuned light stop.
+`mac/IDEIL.icns` is still unchanged. To ship, run `python3 scripts/mac-icon.py --variant c-flip-gold`.
