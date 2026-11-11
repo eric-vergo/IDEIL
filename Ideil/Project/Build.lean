@@ -119,7 +119,8 @@ def previewPort? (url : String) : Option Nat :=
 def isBlueprintProgress (line : String) : Bool :=
   let l := line.trimAscii.toString
   l.startsWith "Blueprint: starting" || l.startsWith "Blueprint: finished" ||
-    l.startsWith "Blueprint: building" || l.startsWith "Blueprint: writing" || l.startsWith "Blueprint: skipping"
+    l.startsWith "Blueprint: building" || l.startsWith "Blueprint: writing" || l.startsWith "Blueprint: skipping" ||
+    l.startsWith "vbp resident:"
 
 /-- F-2 (QA7-203): `parseOutput` for a run of `kind`: a blueprint run's progress lines
 (`isBlueprintProgress`) are never diagnostics, whatever they mention. -/
@@ -245,5 +246,204 @@ def startWith (ws : Workspace) (kind : BuildKind) (sub : Array String) : IO Run 
 /-- Start `lake build` (extra `args` appended) in the workspace root. -/
 def start (ws : Workspace) (args : Array String := #[]) : IO Run :=
   startWith ws .lake (vbpArgs .lake ++ args)
+
+/-! ## Resident blueprint builds
+
+A project whose VersoBlueprint has `vbp build --resident` (`BlueprintCache.residentAvailable`)
+builds through one long-lived `lake exe vbp build --verbose [flags] --resident` per workspace: the
+session builds once when it starts, then once per request line written to its stdin (`build`, or
+`build --full` for Rebuild (force)); every build it serves ends with a line `vbp resident: done
+exit=<n> mode=<full|chapters|unchanged> ms=<t> chapters=<…>`. When only included chapters changed
+it elaborates them in-process (seconds instead of a full Lake rebuild); anything else goes through
+Lake. Its output is byte-identical to `vbp build` (verso-blueprint's MANUAL, "Resident builds").
+
+`startBlueprint` keeps the interface of a one-shot run: it returns a `Run` that collects the lines
+of that one request and ends at its `done` line, so the bridge (freshness, page reloads, cancel)
+is the same for both. A session that ends (cancel, a crash, `vbp resident: restart` after a
+lakefile change) is started again by the next request. One session at a time: a request for
+another workspace ends the previous session. Quitting IDEiL closes the session's stdin, which ends
+it. -/
+
+/-- The `done` line of a resident build. -/
+structure ResidentDone where
+  exit : UInt32
+  mode : String
+  ms : Nat
+  chapters : Array String
+  deriving Repr, BEq, Inhabited
+
+/-- `vbp resident: done exit=0 mode=chapters ms=2230 chapters=A.B,C` → its fields. -/
+def parseResidentDone? (line : String) : Option ResidentDone := do
+  let l := (cleanLine line).trimAscii.toString
+  let key := "vbp resident: done "
+  guard (l.startsWith key)
+  let fields := ((l.drop key.length).toString.splitOn " ").filterMap fun f =>
+    match f.splitOn "=" with
+    | k :: v => some (k, "=".intercalate v)
+    | [] => none
+  let get (k : String) : Option String := (fields.find? (·.1 == k)).map (·.2)
+  let exit ← (← get "exit").toNat?
+  return { exit := exit.toUInt32, mode := (get "mode").getD "", ms := ((get "ms").bind String.toNat?).getD 0,
+           chapters := ((get "chapters").getD "").splitOn "," |>.filter (!·.isEmpty) |>.toArray }
+
+/-- `vbp resident: restart (…)`: the session ended because the workspace configuration changed. -/
+def isResidentRestart (line : String) : Bool :=
+  (cleanLine line).trimAscii.toString.startsWith "vbp resident: restart"
+
+/-- The `lake` arguments that start a session. -/
+def residentArgs (flags : Array String) : Array String :=
+  vbpArgs .blueprint ++ flags ++ #["--resident"]
+
+/-- The request line for one build (`full`: Lake builds the generator's imports first). -/
+def residentRequest (full : Bool) : String :=
+  if full then "build --full" else "build"
+
+/-- A running session. -/
+structure ResidentSession where
+  root : System.FilePath
+  args : Array String
+  lake : System.FilePath
+  child : Ideil.Rt.IO.Child
+  /-- The request being served: its run receives the session's lines until its `done` line. -/
+  current : IO.Ref (Option Run)
+  /-- The session printed `vbp resident: restart`. -/
+  restarting : IO.Ref Bool
+  /-- The process is still running. -/
+  alive : IO.Ref Bool
+
+/-- The session (at most one). -/
+initialize residentSession : IO.Ref (Option ResidentSession) ← IO.mkRef none
+
+/-- A fresh run for one request (no process of its own: the session's child, for `cancel`). -/
+private def requestRun (root : System.FilePath) (first : String) (child? : Option Ideil.Rt.IO.Child) :
+    IO Run := do
+  return { root, kind := .blueprint, lines := ← IO.mkRef #[first], exitCode := ← IO.mkRef none,
+           startMs := ← Ideil.Rt.IO.monoMs, endMs := ← IO.mkRef 0, child?, url := ← IO.mkRef none,
+           cancelled := ← IO.mkRef false }
+
+/-- End `r` with `code` (and `line`, if any) unless it already ended. -/
+private def finishRun (r : Run) (code : UInt32) (line? : Option String := none) : IO Unit := do
+  if (← r.exitCode.get).isSome then return
+  if let some l := line? then r.lines.modify (·.push l)
+  let cancelled ← r.cancelled.get
+  if cancelled then r.lines.modify (·.push "cancelled")
+  r.endMs.set (← Ideil.Rt.IO.monoMs)
+  r.exitCode.set (some (if cancelled then 130 else code))
+
+/-- One line of the session's output: to the current run; a `done` line ends it. -/
+private def residentLine (s : ResidentSession) (raw : String) : IO Unit := do
+  let l := cleanLine raw.trimAsciiEnd.toString
+  if isResidentRestart l then s.restarting.set true
+  -- a `prepare` hint's reply is not a build's end
+  if (parseResidentDone? l).any (·.mode == "prepare") then return
+  let some r ← s.current.get | return
+  r.lines.modify (·.push l)
+  if let some d := parseResidentDone? l then
+    s.current.set none
+    finishRun r d.exit
+
+private partial def residentPump (s : ResidentSession) (rd : Ideil.Rt.IO.LineReader) : IO Unit := do
+  let some l ← rd.next | return
+  residentLine s l
+  residentPump s rd
+
+/-- Start a session whose first build is `r`'s. -/
+partial def spawnResident (root lake : System.FilePath) (args : Array String) (r : Run) :
+    IO (Option ResidentSession) := do
+  let child ← try
+      some <$> Ideil.Rt.IO.spawn {
+        cmd := lake.toString, args, cwd := some root
+        stdin := .piped, stdout := .piped, stderr := .piped }
+    catch e =>
+      finishRun r 127 s!"cannot run {lake}: {e}"
+      pure none
+  let some child := child | return none
+  let current ← IO.mkRef (some { r with child? := some child })
+  let restarting ← IO.mkRef false
+  let alive ← IO.mkRef true
+  let s : ResidentSession := { root, args, lake, child, current, restarting, alive }
+  residentSession.set (some s)
+  let pumpOf (fd? : Option Ideil.Rt.IO.Fd) : IO Unit := do
+    let some fd := fd? | return
+    try residentPump s (← Ideil.Rt.IO.LineReader.new fd) finally fd.close
+  let outT ← IO.asTask (prio := .dedicated) (pumpOf child.stdout?)
+  let errT ← IO.asTask (prio := .dedicated) (pumpOf child.stderr?)
+  let _ ← IO.asTask (prio := .dedicated) do
+    let code ← try child.wait catch _ => pure 255
+    let _ ← IO.wait outT
+    let _ ← IO.wait errT
+    s.alive.set false
+    if let some stdin := child.stdin? then try stdin.close catch _ => pure ()
+    let pending ← s.current.get
+    s.current.set none
+    if let some p := pending then
+      if (← s.restarting.get) && !(← p.cancelled.get) then
+        -- the workspace configuration changed: a new session builds this request
+        p.lines.modify (·.push s!"$ lake {" ".intercalate args.toList}")
+        discard <| spawnResident root lake args p
+      else
+        finishRun p (if code == 0 then 1 else code) "the resident blueprint build ended"
+  return some s
+
+/-- End the session (if any). -/
+def stopResident : IO Unit := do
+  let some s ← residentSession.get | return
+  residentSession.set none
+  if let some stdin := s.child.stdin? then try stdin.close catch _ => pure ()
+  try s.child.kill 15 catch _ => pure ()
+
+/-- A request to the session of `root` started as `lake <args>` (a new one when there is none,
+it ended, or it is another workspace's). -/
+def startResidentBuild (root lake : System.FilePath) (args : Array String) (full : Bool) :
+    IO (Run × String) := do
+  let live ← match ← residentSession.get with
+    | some s => do
+      if s.root == root && s.args == args && (← s.alive.get) && (← s.current.get).isNone then
+        pure (some s)
+      else
+        stopResident
+        pure none
+    | none => pure none
+  match live with
+  | some s =>
+    let r ← requestRun root s!"$ vbp resident ‹{residentRequest full}›" (some s.child)
+    s.current.set (some r)
+    let sent ← match s.child.stdin? with
+      | some stdin => try stdin.writeAll (residentRequest full ++ "\n").toUTF8; pure true
+                      catch _ => pure false
+      | none => pure false
+    if sent then return (r, "resident")
+    s.current.set none
+    stopResident
+    spawnRequest root lake args
+  | none => spawnRequest root lake args
+where
+  /-- A new session whose first build is this request. -/
+  spawnRequest (root lake : System.FilePath) (args : Array String) : IO (Run × String) := do
+    let r ← requestRun root s!"$ lake {" ".intercalate args.toList}" none
+    match ← spawnResident root lake args r with
+    | some s => return ({ r with child? := some s.child }, "resident (new session)")
+    | none => return (r, "resident (failed)")
+
+/-- Round 6 S5: ask the session of `root` (if one runs and is idle) to elaborate `path` now
+(`prepare <path relative to root>`), so that the first rebuild of that chapter reuses its imports.
+Whether the hint was sent. The session ignores a file that is not one of its chapters. -/
+def prepareResident (root : System.FilePath) (path : String) : IO Bool := do
+  let some s ← residentSession.get | return false
+  if s.root != root || !(← s.alive.get) || (← s.current.get).isSome then return false
+  let rootStr := root.toString ++ "/"
+  let rel := if path.startsWith rootStr then (path.drop rootStr.length).toString else path
+  let some stdin := s.child.stdin? | return false
+  try stdin.writeAll s!"prepare {rel}\n".toUTF8; return true catch _ => return false
+
+/-- Round 6 S5: start a blueprint build. With `resident` (the project's VersoBlueprint has
+`--resident`), the build is a request to the workspace's resident session, started on first use;
+otherwise (or when it cannot be used) `lake exe vbp build --verbose <flags>` runs once, as before.
+`full` asks the session for a Lake build first (Rebuild (force)). The mode is returned for the
+trace: `one-shot`, `resident (new session)` or `resident`. -/
+def startBlueprint (ws : Workspace) (flags : Array String) (resident full : Bool) :
+    IO (Run × String) := do
+  if !resident then return (← startWith ws .blueprint (vbpArgs .blueprint ++ flags), "one-shot")
+  startResidentBuild ws.root ((← binDir (some ws)) / "lake") (residentArgs flags) full
 
 end Ideil.Project

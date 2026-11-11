@@ -451,6 +451,10 @@ lean_lib R6M1Tests where
 lean_lib R6M2Tests where
   roots := #[`LeanTests.R6M2Math]
 
+/-- Resident blueprint build checks (`LeanTests/R6S5Resident.lean`, run by `ideil-gui-test`). -/
+lean_lib R6S5Tests where
+  roots := #[`LeanTests.R6S5Resident]
+
 /-- Round 4 M1 checks (`LeanTests/M1Dialogs.lean`, run by `ideil-gui-test`). -/
 lean_lib M1Tests where
   roots := #[`LeanTests.M1Dialogs]

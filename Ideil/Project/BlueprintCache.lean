@@ -524,20 +524,35 @@ def changedPages (before after : Array (String × UInt64)) : Array String :=
 
 /-! ## Generator flags -/
 
+/-- Whether the `vbp` of the project's VersoBlueprint (the git checkout, or a path package of the
+manifest or of `.lake/package-overrides.json`) knows `option` (its `VbpMain.lean` names it). -/
+def vbpHasOption (ws : Workspace) (option : String) : IO Bool := do
+  let manifest ← try Ideil.Rt.IO.readFile ws.manifest catch _ => pure ""
+  let overrides ← try Ideil.Rt.IO.readFile (ws.root / ".lake" / "package-overrides.json") catch _ => pure ""
+  let pkgDirs := (pathPackages overrides ++ pathPackages manifest).map (fun d =>
+      if d.startsWith "/" then (d : System.FilePath) else ws.root / d) ++
+    #[ws.root / ".lake" / "packages" / "VersoBlueprint"]
+  for d in pkgDirs do
+    let f := d / "src" / "VersoBlueprint" / "VbpMain.lean"
+    if ← Ideil.Rt.IO.fileExists f then
+      let text ← try Ideil.Rt.IO.readFile f catch _ => pure ""
+      return (text.splitOn s!"\"{option}\"").length > 1
+  return false
+
+/-- Round 6 S5: whether blueprint builds go through a resident session (`vbp build --resident`):
+the project's VersoBlueprint has it and `IDEIL_BLUEPRINT_RESIDENT` is not `off`. An unmodified
+(upstream) verso-blueprint has no `--resident`: builds stay one-shot. -/
+def residentAvailable (ws : Workspace) : IO Bool := do
+  if (← IO.getEnv "IDEIL_BLUEPRINT_RESIDENT") == some "off" then return false
+  vbpHasOption ws "--resident"
+
 /-- The generic `vbp build` flags IDEiL adds: `--reproducible` when the project's VersoBlueprint
 has it (the eric-vergo fork's `feat/reproducible-output`: no build time, no Git metadata, relative
 source paths, so an unchanged page is byte-identical after a rebuild); upstream verso-blueprint
 has none, so nothing is added there. `IDEIL_BLUEPRINT_REPRODUCIBLE=off` never adds it. -/
 def generatorFlags (ws : Workspace) : IO (Array String) := do
   if (← IO.getEnv "IDEIL_BLUEPRINT_REPRODUCIBLE") == some "off" then return #[]
-  let manifest ← try Ideil.Rt.IO.readFile ws.manifest catch _ => pure ""
-  let pkgDirs := #[ws.root / ".lake" / "packages" / "VersoBlueprint"] ++
-    (pathPackages manifest).map fun d => if d.startsWith "/" then (d : System.FilePath) else ws.root / d
-  for d in pkgDirs do
-    let f := d / "src" / "VersoBlueprint" / "VbpMain.lean"
-    if ← Ideil.Rt.IO.fileExists f then
-      let text ← try Ideil.Rt.IO.readFile f catch _ => pure ""
-      if (text.splitOn "\"--reproducible\"").length > 1 then return #["--reproducible"]
+  if ← vbpHasOption ws "--reproducible" then return #["--reproducible"]
   return #[]
 
 /-- `ideil --blueprint-status <folder>`: the fingerprint, the record and the verdict, as text

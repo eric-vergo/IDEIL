@@ -49,6 +49,7 @@ import LeanTests.F12Round5  -- round 5 F-12
 import LeanTests.F3Round5  -- round 5 F-3
 import LeanTests.R6M1Math
 import LeanTests.R6M2Math
+import LeanTests.R6S5Resident
 import LeanTests.O1Outline
 import LeanTests.T1Coverage  -- WP5-T1
 import LeanTests.T1bHarness  -- WP5-T1b
@@ -471,6 +472,8 @@ def main : IO UInt32 := do
   R6M1Math.run (fun n ok d => check r n ok d)
   -- round 6 M2: rendered math (LeanTests/R6M2Math.lean)
   R6M2Math.run (fun n ok d => check r n ok d)
+  -- round 6 S5: resident blueprint builds (LeanTests/R6S5Resident.lean)
+  R6S5Resident.run (fun n ok d => check r n ok d)
   -- WP5-T1b: the scripted-GUI assertion harness (LeanTests/T1bHarness.lean)
   T1bHarness.run (fun n ok d => check r n ok d)
   T1bHarness.statusProblems (fun n ok d => check r n ok d)

@@ -22,4 +22,11 @@ cp "$here/fake-lake.sh" "$dir/elan/toolchains/leanprover--lean4---v4.35.0/bin/la
 printf '#!/bin/sh\nexit 1\n' > "$dir/elan/toolchains/leanprover--lean4---v4.35.0/bin/lean"
 printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$dir" > "$dir/open.sh"
 chmod +x "$dir/elan/toolchains/leanprover--lean4---v4.35.0/bin/lake" "$dir/elan/toolchains/leanprover--lean4---v4.35.0/bin/lean" "$dir/open.sh"
+# round 6 S5: IDEIL_MKPROJ_RESIDENT=1 gives the project a VersoBlueprint whose `vbp` has `--resident`
+# (the fake lake then runs a resident session) and no `.slow` first build
+if [ -n "${IDEIL_MKPROJ_RESIDENT:-}" ]; then
+  mkdir -p "$dir/proj/.lake/packages/VersoBlueprint/src/VersoBlueprint"
+  printf '| "--reproducible", args => ...\n| "--resident", args => ...\n' > "$dir/proj/.lake/packages/VersoBlueprint/src/VersoBlueprint/VbpMain.lean"
+  rm -f "$dir/proj/.slow"
+fi
 echo "$dir/proj"

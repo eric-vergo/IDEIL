@@ -185,6 +185,9 @@ deriving Repr, BEq, Inhabited
 inductive BlueprintOp | build | serve | stop | cancelBuild
   /-- Round 5 B9: `build` whatever the fingerprint says (Blueprint: Rebuild (force)). -/
   | buildForce
+  /-- Round 6 S5: a `.lean` file of the served blueprint became the active document: a resident
+  build session may elaborate it now, so its first rebuild is fast (nothing without a session). -/
+  | prepare (path : String)
 deriving Repr, BEq, Inhabited
 
 /-- What the reducer asks the IO shell to do. -/

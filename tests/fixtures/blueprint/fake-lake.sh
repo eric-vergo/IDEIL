@@ -16,7 +16,34 @@
 # long enough to see `rebuilding`); a `.change` file names a site page (`Two/index.html`) the build rewrites with
 # new bytes (a page a rebuild changed), then is removed. WP5-T1b: `.change2` becomes `.change` for the build after;
 # a `FAIL` in a blueprint/*.lean file makes `vbp build` print an error and exit 1.
+# Round 6 S5: `lake exe vbp build --verbose … --resident` is a resident session: one build, the line
+# `vbp resident: done exit=0 mode=full …`, then one build per stdin line (`request <line>` appended to
+# $IDEIL_FAKE_LAKE_LOG, `mode=chapters` for `build`, `mode=full` for `build --full`) until EOF; its pid
+# goes to `.resident.pid` in the project root.
 [ -n "${IDEIL_FAKE_LAKE_LOG:-}" ] && echo "lake $*" >> "$IDEIL_FAKE_LAKE_LOG"
+case "$*" in
+  *--resident*)
+    echo $$ > .resident.pid
+    site() {
+      mkdir -p _out/site/html-multi/-verso-data
+      [ -e _out/site/html-multi/index.html ] || printf '<html><body>fake blueprint</body></html>\n' > _out/site/html-multi/index.html
+      printf '{"built": "%s"}\n' "$(date +%s%N)" > _out/site/html-multi/-verso-data/blueprint-manifest.json
+    }
+    echo "Blueprint: starting html-multi build"
+    site
+    echo "vbp resident: done exit=0 mode=full ms=5 chapters="
+    while read -r line; do
+      [ -n "${IDEIL_FAKE_LAKE_LOG:-}" ] && echo "request $line" >> "$IDEIL_FAKE_LAKE_LOG"
+      echo "vbp resident: elaborating Chapter in-process"
+      site
+      case "$line" in
+        "build --full") echo "vbp resident: done exit=0 mode=full ms=9 chapters=" ;;
+        *) echo "vbp resident: done exit=0 mode=chapters ms=2 chapters=Chapter" ;;
+      esac
+    done
+    rm -f .resident.pid
+    exit 0 ;;
+esac
 case "$1" in
   exe)
     echo "Blueprint: starting html-multi build"

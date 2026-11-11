@@ -1,0 +1,51 @@
+# Round 6 S5: the resident rebuild in the real app on the Noperthedron clone (/tmp/s5-noper, its site built and adopted):
+# the chapter open in the editor (left group), the site on the chapter's page (right group); the chapter's prose
+# edited and saved three times; each save rebuilds in the background (rebuild on save) and the page reloads.
+# Timings come from IDEIL_BLUEPRINT_TRACE and the app's stderr (IDEIL_WEB_TRACE=1); run with
+# scripts/gui-drive.sh (docs/status/WP6-S5.md).
+resize 160 48
+wait 3000
+menu Go Go to File…
+wait 2000
+type Chapters/Prelims
+wait 4000
+shot s5/quickopen.png
+key Enter
+expect 10000 tab = Prelims.lean
+menu Blueprint Open
+expect 60000 freshness = fresh
+expect 60000 page 1 js document.readyState = complete
+wait 2000
+web 1 eval (location.href = location.origin + '/Rupert-pairs/', 1)
+expect 20000 page 1 js location.pathname = /Rupert-pairs/
+menu View Move Tab to Other Group
+wait 1500
+mouse click @tab:Prelims.lean
+expect 10000 tab = Prelims.lean
+menu Go Go to Line…
+type 24
+key Enter
+key End
+type  Edited once.
+key C-s
+expect 5000 dirty = false
+expect 20000 freshness ~ building
+expect 300000 freshness = fresh
+expect 30000 page 1 js document.body.innerText.includes('Edited once.') = true
+shot s5/noper_1_full.png
+wait 15000
+type  Twice.
+key C-s
+expect 5000 dirty = false
+expect 20000 freshness ~ building
+expect 120000 freshness = fresh
+expect 30000 page 1 js document.body.innerText.includes('Twice.') = true
+wait 5000
+type  Thrice.
+key C-s
+expect 5000 dirty = false
+expect 20000 freshness ~ building
+expect 120000 freshness = fresh
+expect 30000 page 1 js document.body.innerText.includes('Thrice.') = true
+shot s5/noper_3_chapter.png
+quit
