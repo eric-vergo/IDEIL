@@ -89,6 +89,21 @@ def kvTests (check : Check) : IO Unit := do
   check "num: clampTo, also on an empty range" (clampTo (2, 5) 1 == 2 && clampTo (2, 5) 9 == 5 && clampTo (2, 5) 3 == 3 &&
     clampTo (5, 2) 3 == 5) ""
 
+/-! ## Text: the two ellipsize rules (B1 §1.3) -/
+
+def textTests (check : Check) : IO Unit := do
+  -- cells: one cell is kept for `…`, so width 1 is `…` alone; width 0 is empty
+  let e := Ideil.UI.ellipsize
+  check "text: cell ellipsize at 0, 1, 2, exact fit"
+    (e "abc" 0 == "" && e "abc" 1 == "…" && e "abc" 2 == "a…" && e "abc" 3 == "abc" && e "" 0 == "") ""
+  check "text: cell ellipsize with wide characters"
+    (e "漢字" 1 == "…" && e "漢字" 2 == "…" && e "漢字" 3 == "漢…" && e "漢字" 4 == "漢字") ""
+  -- points: the real advance of `…` is reserved; nothing but `…` fits -> empty when no room is left
+  let m : UiMetrics := {}
+  let u (s : String) (w : Nat) := m.ellipsize 10 400 s w  -- 10 pt: 5.5 pt a character, `…` too
+  check "text: point ellipsize at 0, under …, just over …, one char, fit"
+    (u "abc" 0 == "" && u "abc" 5 == "" && u "abc" 6 == "…" && u "abc" 11 == "a…" && u "abc" 17 == "abc") ""
+
 end R6B2Helpers
 
 open R6B2Helpers in
@@ -102,5 +117,6 @@ def main : IO UInt32 := do
       IO.eprintln s!"FAIL: {name}{if detail.isEmpty then "" else ": " ++ detail}"
   hexTests check
   kvTests check
+  textTests check
   IO.println s!"b2 helpers: {← passed.get} passed, {← failed.get} failed"
   return if (← failed.get) == 0 then 0 else 1
