@@ -2,7 +2,9 @@
 # the chapter open in the editor (left group), the site on the chapter's page (right group); the chapter's prose
 # edited and saved three times; each save rebuilds in the background (rebuild on save) and the page reloads.
 # Timings come from IDEIL_BLUEPRINT_TRACE and the app's stderr (IDEIL_WEB_TRACE=1); run with
-# scripts/gui-drive.sh (docs/status/WP6-S5.md).
+# scripts/gui-drive.sh (docs/status/WP6-S5.md). F-1: the Go to File… step failed because quick open matched a
+# path query's directories from the first path segment only (`RokickiBlueprint/…` missed `blueprint/RokickiBlueprint/…`);
+# fixed in Ideil/UI/Fuzzy.lean. F-1 measured the flow with real input instead (docs/status/WP6-F1.md).
 resize 160 48
 wait 3000
 menu Go Go to File…

@@ -48,6 +48,9 @@ structure SearchState where
   wholeWord : Bool := false
   regex : Bool := false
   -- A3 end
+  /-- The query as typed in the prompt when abbreviations changed it (`QuickPickState.typed?`):
+  turning `.*` on searches for it instead (QA9-104). -/
+  typed? : Option String := none
 deriving Repr, Inhabited
 
 /-- A3: the search's query with the tab's options. -/
@@ -142,6 +145,74 @@ def row (root : System.FilePath) (h : SearchHit) : String × Nat × Nat :=
 def label (st : SearchState) : String :=
   if st.running.isSome then "Search"
   else s!"Search ({st.hits.size}{if st.truncated then "+" else ""})"
+
+/-! ## Where a file declares a name -/
+
+/-- The declaration keywords a line may start with (after `private` / `protected` /
+`noncomputable` / `@[…]` / `partial` / `unsafe` / `scoped`). -/
+private def declKeywords : List String :=
+  ["theorem", "lemma", "def", "abbrev", "instance", "structure", "inductive", "class", "opaque", "axiom",
+   "example", "irreducible_def"]
+
+/-- The identifier declared by `line` (`theorem foo.bar ...` → `foo.bar`), if it declares one. -/
+def declaredName? (line : String) : Option String := Id.run do
+  let mut ws := (line.trimAscii.toString.splitOn " ").filter (!·.isEmpty)
+  -- attributes and modifiers
+  while true do
+    match ws with
+    | w :: rest =>
+      if w.startsWith "@[" then
+        -- drop up to the closing `]`
+        let mut r := rest
+        if !w.endsWith "]" then
+          while true do
+            match r with
+            | x :: xs => r := xs; if x.endsWith "]" then break
+            | [] => break
+        ws := r
+      else if ["private", "protected", "noncomputable", "partial", "unsafe", "scoped", "nonrec", "public", "@[simp]"].contains w then ws := rest
+      else break
+    | [] => break
+  match ws with
+  | kw :: name :: _ =>
+    if !declKeywords.contains kw then return none
+    -- `instance : Foo` has no name; `theorem foo.{u} (x` → `foo`
+    let name := (name.splitOn ".{").headD name
+    let name := (name.splitOn "(").headD name |>.splitOn ":" |>.headD name |>.splitOn "{" |>.headD name
+    let name := name.trimAscii.toString
+    if name.isEmpty || name == ":" || name.startsWith "(" || name.startsWith "[" || name.startsWith "{" then return none
+    return some name
+  | _ => return none
+
+/-- The namespace a `namespace X` / `end X` / `section` line opens or closes. -/
+private def nsChange (line : String) : Option (Bool × String) :=
+  let ws := (line.trimAscii.toString.splitOn " ").filter (!·.isEmpty)
+  match ws with
+  | ["namespace", n] => some (true, n)
+  | ["end", n] => some (false, n)
+  | _ => none
+
+/-- Where `lines` (one file) declare `name` (fully qualified): a line declaring `name` itself, or
+its last components inside the matching `namespace` nesting (`(line, true)`); failing that, the
+first line declaring its last component (`(line, false)`). Pure: `Project.Search.findDecl` on the
+files on disk, the blueprint's `lean:decl` jump on an open buffer (QA9-112). -/
+def declLine? (lines : Array String) (name : String) : Option (Nat × Bool) := Id.run do
+  if name.isEmpty then return none
+  let last := (name.splitOn ".").getLast!
+  let mut weak : Option Nat := none
+  let mut ns : List String := []
+  for (ln, i) in lines.toList.zipIdx do
+    if let some (opens, n) := nsChange ln then
+      if opens then ns := n :: ns
+      else ns := match ns with | top :: rest => if top == n then rest else ns | [] => ns
+      continue
+    let some d := declaredName? ln | continue
+    if d == name then return some (i, true)
+    let full := if ns.isEmpty then d else ".".intercalate (ns.reverse) ++ "." ++ d
+    if full == name then return some (i, true)
+    -- `_root_.X` and partial matches on the last component are the weak fallback
+    if weak.isNone && (d == last || d.endsWith ("." ++ last)) then weak := some i
+  return weak.map (·, false)
 
 end Search
 

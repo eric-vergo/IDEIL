@@ -992,7 +992,8 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   let bad? ← Ideil.Project.ThemeFile.badLinesReport (← Ideil.Project.ThemeFile.themeEnv) (← IO.getEnv "HOME")
   if let some m := bad? then message := if message.isEmpty then m else s!"{message}  ({m})"
   let tree := if root.toString.isEmpty then ({ cwd } : FileTree) else FileTree.ofRoot root cwd
-  let st := ({ docs, cols, rows, message, tree, recent, themeStart?, themeCustom?, errorLens, git, recentProjects } : State).withConfig (← Ideil.Project.Config.load)  -- WP3-U9
+  let st := ({ docs, cols, rows, message, tree, recent, themeStart?, themeCustom?, errorLens, git, recentProjects,
+                mathPreview := State.mathPreviewDefault } : State).withConfig (← Ideil.Project.Config.load)  -- WP3-U9
   -- math preview: `IDEIL_MATH_PREVIEW=on|off` overrides the setting for this run
   let st := match (← IO.getEnv "IDEIL_MATH_PREVIEW") with
     | some "on" => { st with mathPreview := true, mathOverride := true }  -- round 6 M2: not saved

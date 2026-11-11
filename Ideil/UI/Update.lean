@@ -67,6 +67,9 @@ def quickPickAccept (s : State) (q : QuickPickState) : State × Array Cmd :=
   | none =>
   match q.effMode with
   | .input _ onAccept =>
+    -- QA9-104: the Find / Replace in Files query remembers how it was typed
+    let s0 := if s0.search.phase matches .askQuery _ then s0.setSearch fun st => { st with typed? := q.typed? }
+      else s0
     match onAccept q.query with
     | some c => c.run { s0 with pickAccepted? := some q.query }  -- P7: rename's new name
     | none => (s0, #[])
@@ -129,7 +132,7 @@ def quickPickKeyPlain (s : State) (q : QuickPickState) (k : Key) (m : Mods) : St
 /-- `quickPickKeyPlain` plus F-3 (QA6-304): Lean abbreviations in the query with the editor's
 rules (`Ideil.Edit.Abbrev.step`: `\R` then Space / Tab / Enter → `ℝ`, eager `\alpha` → `α`,
 Backspace shrinks, Esc drops the pending `\`). -/
-def quickPickKey (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State × Array Cmd :=
+def quickPickKeyAbbrev (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State × Array Cmd :=
   let put (q : QuickPickState) : State × Array Cmd :=
     ({ s.previewLine q with overlay := some (.quickPick q) }, #[])
   let setQuery (query : String) (at? : Option Nat) : QuickPickState :=
@@ -167,6 +170,26 @@ def quickPickKey (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State �
       | some k' => s.quickPickKeyPlain q' k' m
       | none => put q'
     | .cancel k' => plain k'
+
+/-- `quickPickKeyAbbrev`, keeping `QuickPickState.typed?`: the query as typed, where an
+abbreviation that expanded is still its `\` sequence (QA9-104). Backspace after an expansion
+forgets it (the two texts no longer line up). -/
+def quickPickKey (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State × Array Cmd :=
+  -- Enter may expand a pending abbreviation and accept at once: the accepted state carries the text
+  let q := if k == .enter && q.abbrevAt?.isSome then { q with typed? := some (q.typed?.getD q.query) } else q
+  let (s', cs) := s.quickPickKeyAbbrev q k m
+  match s'.overlay with
+  | some (.quickPick q') =>
+    let raw := if q.selectAll then "" else q.typed?.getD q.query
+    let raw' : Option String := match k with
+      | .char c => if m.alt || m.ctrl then some raw else some (raw.push c)
+      | .paste t => some (raw ++ String.ofList (t.toList.map fun c =>
+          if c == '\n' || c == '\r' || c == '\t' then ' ' else c))
+      | .backspace => none
+      | _ => some (q.typed?.getD q.query)
+    let typed? := raw'.bind fun r => if r == q'.query then none else some r
+    ({ s' with overlay := some (.quickPick { q' with typed? }) }, cs)
+  | _ => (s', cs)
 
 /-- Name of a key for messages (`Ctrl-K x is not bound`). -/
 def keyName : Key → String
@@ -298,6 +321,16 @@ def helpKey (s : State) (k : Key) : State × Array Cmd :=
   | .home | .ctrlHome => scrollTo 0
   | _ => (s, #[])
 
+/-- After a key, the editor scrolls to its caret (`ensureVisible`), except when the key was for
+another pane (the Explorer, the panel, the infoview: focus there before and after) and left the
+editor's tab, group, caret and text as they were: then the editor keeps the scroll the user gave
+it (QA9-105; VS Code). -/
+def revealAfterKey (s before : State) : State :=
+  if s.focus != .editor && before.focus != .editor && s.active == before.active &&
+      s.activeGroup == before.activeGroup && s.buf.cur == before.buf.cur &&
+      s.buf.lineCount == before.buf.lineCount && s.docs.size == before.docs.size then s
+  else s.ensureVisible
+
 /-- The key reducer with modifiers. Clears the transient message on every key, then
 dispatches on mode. -/
 def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
@@ -326,7 +359,9 @@ def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
     | .help => s.helpKey k
     | .normal => dispatchKey { s with message := "" } k m
   let s' := s.navAfterKey s' k m cmds  -- P7: popups follow the key; auto completion
-  (s'.normalizeFocus.findRefresh.ensureVisible.dropStaleAbbrev, cmds)  -- P4 findRefresh, P2b dropStaleAbbrev
+  let s' := s'.normalizeFocus.findRefresh
+  (s'.revealAfterKey s |>.dropStaleAbbrev, cmds)  -- P4 findRefresh, P2b dropStaleAbbrev
+
 
 /-- WP3-U3: a menu-bar command. Any open mode (key reference, close/quit prompt), overlay
 (palette, quick pick, prompt, popup), pending chord and the hover/completion popups close

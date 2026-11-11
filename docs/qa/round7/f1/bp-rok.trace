@@ -1,0 +1,31 @@
+check fresh in 1 ms: 19 files, 66 stat, 1 read @47965404
+check stale [RokickiBlueprint.PartialSums] (1 chapter changed) in 1 ms: 19 files, 66 stat, 1 read @48004092
+build 1 start: lake exe vbp build --verbose --reproducible (20 ms before the spawn, 25 pages) mode resident (new session) @48004128
+commit 8d97dc270bfb1564 @48057787
+build 1 ended: exit 0, 2 pages changed, recorded @48057795
+prepare /private/tmp/f1-rok/blueprint/RokickiBlueprint/PartialSums.lean: sent to the resident session @48057832
+check stale [RokickiBlueprint.PartialSums] (1 chapter changed) in 1 ms: 19 files, 66 stat, 1 read @48069828
+build 2 start: lake exe vbp build --verbose --reproducible (10 ms before the spawn, 25 pages) mode resident @48069853
+commit 2603a671ff837a83 @48072361
+build 2 ended: exit 0, 1 pages changed, recorded @48072369
+prepare /private/tmp/f1-rok/blueprint/RokickiBlueprint/PartialSums.lean: sent to the resident session @48072409
+check stale [RokickiBlueprint.PartialSums] (1 chapter changed) in 1 ms: 19 files, 66 stat, 1 read @48084638
+build 3 start: lake exe vbp build --verbose --reproducible (10 ms before the spawn, 25 pages) mode resident @48084664
+commit df26f38f8e5f915b @48087172
+build 3 ended: exit 0, 1 pages changed, recorded @48087180
+prepare /private/tmp/f1-rok/blueprint/RokickiBlueprint/PartialSums.lean: sent to the resident session @48087220
+check stale [RokickiBlueprint.PartialSums] (1 chapter changed) in 1 ms: 19 files, 66 stat, 1 read @48206564
+build 4 start: lake exe vbp build --verbose --reproducible (11 ms before the spawn, 25 pages) mode resident @48206589
+commit d32e293fe816bcd5 @48209100
+build 4 ended: exit 0, 1 pages changed, recorded @48209109
+prepare /private/tmp/f1-rok/blueprint/RokickiBlueprint/PartialSums.lean: sent to the resident session @48209165
+check stale [RokickiBlueprint.PartialSums] (1 chapter changed) in 2 ms: 19 files, 66 stat, 1 read @48222318
+build 5 start: lake exe vbp build --verbose --reproducible (12 ms before the spawn, 25 pages) mode resident @48222344
+commit 31827421296b52cc @48224852
+build 5 ended: exit 0, 1 pages changed, recorded @48224856
+prepare /private/tmp/f1-rok/blueprint/RokickiBlueprint/PartialSums.lean: sent to the resident session @48224912
+check stale [RokickiBlueprint.PartialSums] (1 chapter changed) in 2 ms: 19 files, 66 stat, 1 read @48237896
+build 6 start: lake exe vbp build --verbose --reproducible (11 ms before the spawn, 25 pages) mode resident @48237921
+commit cd478847d7bfcba3 @48240433
+build 6 ended: exit 0, 1 pages changed, recorded @48240442
+prepare /private/tmp/f1-rok/blueprint/RokickiBlueprint/PartialSums.lean: sent to the resident session @48240499

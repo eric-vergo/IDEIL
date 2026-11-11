@@ -1,5 +1,5 @@
 # Inline math preview in the terminal (round 6 M1, docs/decisions/WP6-M1-display-map.md). The fixture
-# tests/fixtures/math/Doc.lean: with the setting off (the default) the TeX source shows; Lean: Toggle
+# tests/fixtures/math/Doc.lean: with the setting on (the default since F-1) the approximation shows, toggled off the TeX source; Lean: Toggle
 # Math Preview draws the Unicode approximation in place (line 4's `$\alpha + \beta$` → `α + β`) and line
 # 5's one-line `$$…$$` as a block on a row of its own below the line (the line itself keeps its other
 # text: nothing). The caret entering the span brings its source back (the block stays below), leaving
@@ -9,6 +9,13 @@
 env IDEIL_ENGINE=off
 copy $FIXTURES/math/Doc.lean $TMP/Doc.lean
 open $TMP/Doc.lean 100x30
+# F-1: the preview is on by default: the approximation first; toggled off, the source
+expect_row 3 Module doc with inline math α \+ β and a display block
+key F1
+type toggle math preview
+expect Lean: Toggle Math Preview
+key Enter
+expect Math preview off
 expect_row 3 Module doc with inline math \$\\alpha \+ \\beta\$ and a display block
 expect_row 5 ^\s+6\s+A paren form
 key F1

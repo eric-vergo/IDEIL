@@ -964,7 +964,8 @@ structure State where
   -- V7 end
   -- math preview begin
   /-- Inline math preview (`mathPreview` in the UI config, Lean: Toggle Math Preview): TeX in
-  comments, Markdown and Verso text drawn rendered while the caret is outside it. -/
+  comments, Markdown and Verso text drawn rendered while the caret is outside it. The app starts
+  with `State.mathPreviewDefault` (on); a bare `State` (the tests' states) has it off. -/
   mathPreview : Bool := false
   -- math preview end
   -- math renderer begin (`docs/decisions/WP6-M2-renderer.md`)
@@ -982,6 +983,10 @@ structure State where
 deriving Inhabited
 
 namespace State
+
+/-- The math preview's default when the UI config does not say (on since QA-1:
+`docs/decisions/WP6-F1-math-default.md`; `IDEIL_MATH_PREVIEW=off` turns it off for a run). -/
+def mathPreviewDefault : Bool := true
 
 /-- Round 4 M1: show a dialog (`Overlay.prompt`). -/
 def openDialog (s : State) (d : Dialog) : State := { s with overlay := some (.prompt d) }
@@ -1063,10 +1068,19 @@ def mathKeyOf (s : State) (tex : String) (display : Bool) : String :=
 def mathImg? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option MathImg :=
   if !s.mathBitmaps then none else s.mathImgs[s.mathKeyOf sp.tex sp.display]?
 
+/-- An inline bitmap `h` points high that would have to shrink below 70 % to fit its row (the
+renderer fits an inline formula into the row and a quarter row above and below) on a 1× display:
+too small to read there (a fraction is 6 pixels high; QA9-107), so the span keeps the Unicode
+approximation. At 2× the shrunk bitmap stays readable and is drawn. -/
+def mathTooTall (s : State) (sp : Ideil.Lang.MathScan.MathSpan) (h : Nat) : Bool :=
+  match s.pxGeom with
+  | some g => !sp.display && g.dpi < 200 && h * 100 * 14 > g.cellH * 30
+  | none => false
+
 /-- The key of span `sp` when its bitmap is drawn. -/
 def mathReadyKey? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option String :=
   match s.mathImg? sp with
-  | some (.ready ..) => some (s.mathKeyOf sp.tex sp.display)
+  | some (.ready _ h) => if s.mathTooTall sp h then none else some (s.mathKeyOf sp.tex sp.display)
   | _ => none
 
 /-- KaTeX's message for span `sp` when it failed (the span shows its source, squiggled). -/
@@ -1075,11 +1089,18 @@ def mathError? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option String :
   | some (.failed e) => if e.isEmpty then none else some e
   | _ => none
 
+/-- KaTeX's message as the hover and the block row show it: `KaTeX: ` once (KaTeX's own messages
+start with `KaTeX parse error: `; QA9-108). -/
+def mathErrorText (e : String) : String :=
+  let e := (e.dropPrefix? "KaTeX parse error: ").map (·.toString) |>.getD e
+  let e := (e.dropPrefix? "KaTeX: ").map (·.toString) |>.getD e
+  s!"KaTeX: {e}"
+
 /-- The cells a concealed span takes: its bitmap's width once drawn, else M1's placeholder. -/
 def mathCells (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Nat :=
   if sp.display then 0 else
   match s.mathImg?  sp, s.pxGeom with
-  | some (.ready w _), some g => MathImg.cellsFor w g.cellW
+  | some (.ready w h), some g => if s.mathTooTall sp h then placeholderCells sp else MathImg.cellsFor w g.cellW
   | _, _ => placeholderCells sp
 
 /-- The block rows a display span takes below its line: its bitmap's height once drawn, else one. -/

@@ -21,7 +21,8 @@ open Ideil.Term
 def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
 def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
 
-def ops (s : State) : Array ChromeOp := Id.run do
+/-- One group's toolbar: `s` the state that draws it (the other group: `inactiveLook`). -/
+def groupOps (s : State) : Array ChromeOp := Id.run do
   let some w := s.curWeb? | return #[]
   if s.mode != .normal then return #[]
   let l := layout s
@@ -47,10 +48,11 @@ def ops (s : State) : Array ChromeOp := Id.run do
     | .back | .forward | .reload =>
       let cp := Codicon.cp (match act with | .back => "arrow-left" | .forward => "arrow-right" | _ => "refresh")
       let bw := 2 * cw / 100
-      let hov := s.hoverPt.any fun (x, y) => cx ≤ x && x < cx + bw && y0 ≤ y && y < y0 + h
-      if hov then out := out.push (.rect cx y0 bw h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
-      -- A3: no history → the disabled foreground (`disabledForeground`)
+      -- A3: no history → the disabled foreground (`disabledForeground`), and no hover pill (QA9-109:
+      -- the pill hid the dimmed arrow; VS Code's disabled toolbar buttons do not highlight)
       let off := (act == .back && !w.canBack) || (act == .forward && !w.canForward)
+      let hov := !off && s.hoverPt.any fun (x, y) => cx ≤ x && x < cx + bw && y0 ≤ y && y < y0 + h
+      if hov then out := out.push (.rect cx y0 bw h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
       let ifg := if off then fgOf s .widgetBorder th.borderLine else iconFg
       if m.icons then out := out.push (.icon cp (cx + (bw - min bw 16) / 2) (y0 + (h - min h 16) / 2) 16 ifg)
     | _ =>
@@ -78,6 +80,11 @@ def ops (s : State) : Array ChromeOp := Id.run do
     if !pre.isEmpty then out := out.push (.text (bx + 6) (ty 12) pre 12 col 600)
     out := out.push (.text (bx + 6 + pw) (ty 12) (m.ellipsize 12 400 w.url (bw - min bw (12 + pw))) 12 (if w.failed then col else fg))
   return out
+
+/-- The toolbar of each group's visible web tab (QA9-110: with the editor split, the other group's
+web tab kept the cell toolbar). -/
+def ops (s : State) : Array ChromeOp :=
+  groupOps s ++ (if (layout s).splitBorder.isEmpty then #[] else groupOps s.inactiveLook)
 
 /-- A3: the toolbar's named targets (`web:<action>`, `web:url`), the rects the buttons are drawn in. -/
 def targets (s : State) : Array (String × PxRect) := Id.run do

@@ -408,7 +408,14 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat
       match (if n == 0 then none else s.mathReadyKey? sp) with
       | some key =>
         scr := scr.fill y x n { ch := ' ', style := base }
-        let d : ImageDraw := { src := .mem key, x, y, w := n, h := 1, place := 1,
+        -- the bitmap is narrower than its cells: the slack goes next to a blank neighbour, so
+        -- `$\mathbb{R}$.` reads `ℝ.` (QA9-115): flush right (5) before text after a blank,
+        -- flush left (9) after text before a blank, else centred (1)
+        let blank (c? : Option Char) : Bool := c?.all fun c => c == ' ' || c == '\t'
+        let prevB := sp.start == 0 || blank m.chars[sp.start - 1]?
+        let nextB := blank m.chars[sp.stop]?
+        let place := if prevB && !nextB then 5 else if !prevB && nextB then 9 else 1
+        let d : ImageDraw := { src := .mem key, x, y, w := n, h := 1, place,
                                clip := some (l.text.x, l.text.y, l.text.w, l.text.h) }
         scr := { scr with images := scr.images.push d }
       | none => scr := drawMathCells scr y x n sp.tex base
@@ -532,7 +539,7 @@ private def drawMathBlockRow (scr : Screen) (s : State) (l : Layout) (r line k :
                              place := 2, clip := some (l.text.x, l.text.y, l.text.w, l.text.h) }
       { scr with images := scr.images.push d }
     | none, some e =>
-      scr.putStr (l.text.y + r) x s!"KaTeX: {e}" { s.theme.dim with fg := (s.theme.diag .error).fg } (right - x)
+      scr.putStr (l.text.y + r) x (State.mathErrorText e) { s.theme.dim with fg := (s.theme.diag .error).fg } (right - x)
     | none, none =>
       let n := listWidth (Ideil.Lang.TexUnicode.approx sp.tex).toList
       drawMathCells scr (l.text.y + r) x (min n (right - x)) sp.tex s.theme.editor

@@ -1,0 +1,21 @@
+check fresh (adopted) in 32 ms: 66 files, 200 stat, 66 read @48281294
+check stale [Chapters.Prelims] (1 chapter changed) in 4 ms: 66 files, 200 stat, 1 read @48318993
+build 1 start: lake exe vbp build --verbose --reproducible (19 ms before the spawn, 16 pages) mode resident (new session) @48319023
+commit 4cb92e0a8cd90119 @48352223
+build 1 ended: exit 0, 2 pages changed, recorded @48352227
+prepare /private/tmp/f1-noper/Chapters/Prelims.lean: sent to the resident session @48352280
+check stale [Chapters.Prelims] (1 chapter changed) in 3 ms: 66 files, 200 stat, 1 read @48363242
+build 2 start: lake exe vbp build --verbose --reproducible (11 ms before the spawn, 16 pages) mode resident @48363266
+commit 0a5f774d5e001336 @48365383
+build 2 ended: exit 0, 2 pages changed, recorded @48365387
+prepare /private/tmp/f1-noper/Chapters/Prelims.lean: sent to the resident session @48365813
+check stale [Chapters.Prelims] (1 chapter changed) in 3 ms: 66 files, 200 stat, 1 read @48376516
+build 3 start: lake exe vbp build --verbose --reproducible (11 ms before the spawn, 16 pages) mode resident @48376539
+commit 16a4218a67741527 @48378547
+build 3 ended: exit 0, 2 pages changed, recorded @48378552
+prepare /private/tmp/f1-noper/Chapters/Prelims.lean: sent to the resident session @48378607
+check stale [Chapters.Prelims] (1 chapter changed) in 3 ms: 66 files, 200 stat, 1 read @48389473
+build 4 start: lake exe vbp build --verbose --reproducible (11 ms before the spawn, 16 pages) mode resident @48389495
+commit 21393269930f09ff @48391611
+build 4 ended: exit 0, 2 pages changed, recorded @48391616
+prepare /private/tmp/f1-noper/Chapters/Prelims.lean: sent to the resident session @48392041

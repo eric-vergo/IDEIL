@@ -5,22 +5,23 @@ wait 1500
 menu Blueprint Open
 expect 60000 webtabs ~ 1 http://127.0.0.1:
 expect 30000 page 1 title = Noperthedron
-# the fork's sidebar and its light / dark switch at the foot
-expect 20000 page 1 count .bp_theme_switch = 1
+# the theme control (verso `sbs` since S6: Light / Dark / Auto in the table of contents, `[data-verso-theme-toggle]`;
+# it replaced verso-blueprint's own `.bp_theme_switch`)
+expect 20000 page 1 count [data-verso-theme-toggle] = 1
 web 1 eval (localStorage.setItem('verso-theme','light'), document.documentElement.setAttribute('data-theme','light'), 'light')
 expect page 1 attr data-theme html = light
-web 1 click .bp_theme_switch
+web 1 click [data-verso-theme-toggle] [data-theme-choice="dark"]
 expect page 1 attr data-theme html = dark
-expect page 1 attr aria-checked .bp_theme_switch = true
+expect page 1 attr aria-checked [data-verso-theme-toggle] [data-theme-choice="dark"] = true
 # the choice persists across pages within the session (verso-theme in the page's storage)
 web 1 clicktext The Noperthedron
 expect 20000 page 1 title = The Noperthedron
 expect page 1 attr data-theme html = dark
 web 1 eval (window.__t1b = 'old', location.reload(), 1)
 expect 20000 page 1 js typeof window.__t1b = undefined
-expect 20000 page 1 count .bp_theme_switch = 1
+expect 20000 page 1 count [data-verso-theme-toggle] = 1
 expect page 1 attr data-theme html = dark
-web 1 click .bp_theme_switch
+web 1 click [data-verso-theme-toggle] [data-theme-choice="light"]
 expect page 1 attr data-theme html = light
 # a lean:decl link → the declaration's file and line in an editor tab
 web 1 click a[href="lean:decl/Noperthedron.c1_norm_one"]
