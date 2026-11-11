@@ -1,5 +1,7 @@
 import IdeilGui.Script
 import LeanTests.P1PickMouse
+import LeanTests.Support
+import LeanTests.Support.Mouse
 
 /-! Round 4 W3 checks (recently used commands in the command palette), run from
 `LeanTests/Gui.lean`'s `main`: `Command.key`, `QuickPick.commandItems gui mru`, the two record
@@ -10,16 +12,8 @@ right-press menu, `Palette: Clear Recently Used`, the commands file, and the cel
 namespace W3Mru
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
-
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
-
-private def mouse (k : MouseKind) (c r : Nat) (b : MouseButton := .left) : Event :=
-  .mouse { kind := k, button := b, col := c, row := r }
-private def press (c r : Nat) (b : MouseButton := .left) : Event := mouse .press c r b
-private def click (c r : Nat) (b : MouseButton := .left) : List Event := [press c r b, mouse .release c r b]
+open LeanTests.Support (Check evs)
+open LeanTests.Support.Mouse (click mouse press)
 
 private def tui : State :=
   (State.ofDoc { buf := Buffer.ofString "def a := 1\ndef b := 2", doc := { path := "/w/a.lean" } } 80 24).ensureVisible
@@ -173,13 +167,15 @@ def run (check : Check) : IO Unit := do
      (Ideil.Project.Config.parseCommands (String.join ((Command.all.extract 0 15).toList.map (·.key ++ "\n")))).size == 10) ""
   let tmp := ((← IO.getEnv "TMPDIR").getD "/tmp")
   let dir : System.FilePath := (tmp : System.FilePath) / s!"ideil-w3-{← IO.monoNanosNow}"
-  let f := Ideil.Project.Config.commandsPathFor (dir / "config")
-  let ok ← Ideil.Project.Config.saveCommandsTo f #["toggleSidebar", "save"]
-  let back ← Ideil.Project.Config.loadCommandsFrom f
-  let missing ← Ideil.Project.Config.loadCommandsFrom (dir / "none")
-  check "W3 saveCommandsTo / loadCommandsFrom round trip"
-    (ok && back == #["toggleSidebar", "save"] && missing.isEmpty) s!"{back}"
-  try IO.FS.removeDirAll dir catch _ => pure ()
+  try
+    let f := Ideil.Project.Config.commandsPathFor (dir / "config")
+    let ok ← Ideil.Project.Config.saveCommandsTo f #["toggleSidebar", "save"]
+    let back ← Ideil.Project.Config.loadCommandsFrom f
+    let missing ← Ideil.Project.Config.loadCommandsFrom (dir / "none")
+    check "W3 saveCommandsTo / loadCommandsFrom round trip"
+      (ok && back == #["toggleSidebar", "save"] && missing.isEmpty) s!"{back}"
+  finally
+    try IO.FS.removeDirAll dir catch _ => pure ()
   check "W3 commandsPath: none while the test main disables config files"
     ((← Ideil.Project.Config.commandsPath).isNone && (← Ideil.Project.Config.loadCommands).isEmpty &&
      !(← Ideil.Project.Config.saveCommands #["save"])) ""
