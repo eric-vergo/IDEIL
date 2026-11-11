@@ -57,7 +57,7 @@ def run (check : Check) : IO Unit := do
   check "isImagePath (C3)" (Image.isImagePath "x/A.PNG" && Image.isImagePath "b.jpeg" &&
     Image.isImagePath "c.bmp" && !Image.isImagePath "d.svg" && !Image.isImagePath "e.lean") ""
   check "tree shows images, hides .icns (C3)" (!FileTree.hiddenFile "a.png" && !FileTree.hiddenFile "b.JPG" &&
-    !FileTree.hiddenFile "c.gif" && FileTree.hiddenFile "IDEIL.icns") ""
+    !FileTree.hiddenFile "c.gif" && FileTree.hiddenFile "IDEiL.icns") ""
   -- 3. the tab
   let info : ImageInfo := { w := 2, h := 3, format := "PNG" }
   let s0 : State := { cols := 80, rows := 24 }

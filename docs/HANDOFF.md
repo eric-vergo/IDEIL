@@ -270,6 +270,7 @@ after the restart; R confirmed (19:00) they match these commands: manifests at V
 | **`IDEIL_UI_TEXT=stb`** | — | V1's stb text path instead of CoreText |
 | **`IDEIL_TITLEBAR=native`** | — | native title bar + IDEiL's row instead of the unified title row |
 | **`IDEIL_CODICONS`** | — | without Codicons the glyphs stay text |
+| **A1b** **`IDEIL_LOGO=<png>\|off`** | — | the Welcome page's logo mark (default: the bundle's `logo.png`, else `mac/logo.png`); `off`: the title alone |
 | **`IDEIL_GUI_SCALE=1`** | — | 1x backing store on a Retina display (tests) |
 | **`IDEIL_GUI_UNFOCUSED`**, **`IDEIL_FAKE_LAKE_LOG`** | — | test hooks (inactive-window look; the fake lake logs its runs) |
 | **F-3** `IDEIL_GUI_INJECT=<file>` | — | test hook: in-process presses (`scripts/mac-drive.sh itap`, `c/ideil_gui_inject.m`; nothing posted to the system) |

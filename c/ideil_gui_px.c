@@ -11,7 +11,8 @@
 #include "ideil_gui.h"
 /* kind 0 fill (a x, b y, c w, d h, e radius), 1 stroke (+ f thickness), 2 line (a b -> c d, e
  * thickness), 3 text (a x, b y, c size, d weight, s pool offset), 4 icon (a x, b y, c size, s code
- * point), 5 clip (a b c d), 6 unclip, 7 the tiles' place, 8 a shadow (a b c d, e radius, f blur). */
+ * point), 5 clip (a b c d), 6 unclip, 7 the tiles' place, 8 a shadow (a b c d, e radius, f blur), 9 an
+ * image (a b c d, s pool offset of its path; round 6 A1b, c/ideil_gui_image.c). */
 typedef struct { uint8_t kind; uint16_t a, b, c, d, e, f; uint32_t color, s; } Op;
 #define NOPS 4096
 #define NPOOL 65536
@@ -31,6 +32,14 @@ LEAN_EXPORT lean_obj_res ideil_gui_px_text(uint32_t x, uint32_t y, b_lean_obj_ar
   MAIN(if (g_nops < NOPS && g_npool + (int)n + 1 <= NPOOL) {
       memcpy(g_pool + g_npool, t, n + 1);
       g_ops[g_nops++] = (Op){3, x, y, size, weight, 0, 0, color, (uint32_t)g_npool}; g_npool += (int)n + 1; });
+  return lean_io_result_mk_ok(lean_box(0));
+}
+LEAN_EXPORT lean_obj_res ideil_gui_px_image(b_lean_obj_arg path, uint32_t x, uint32_t y, uint32_t w,
+    uint32_t h, lean_obj_arg wo) {  /* round 6 A1b */
+  const char *t = lean_string_cstr(path); size_t n = strlen(t);
+  MAIN(if (g_nops < NOPS && g_npool + (int)n + 1 <= NPOOL) {
+      memcpy(g_pool + g_npool, t, n + 1);
+      g_ops[g_nops++] = (Op){9, x, y, w, h, 0, 0, 0, (uint32_t)g_npool}; g_npool += (int)n + 1; });
   return lean_io_result_mk_ok(lean_box(0));
 }
 static Rectangle meet(Rectangle a, Rectangle b) {
@@ -61,6 +70,7 @@ static void replay(float k, int from, int to) {
             if (depth < 8) stack[depth++] = r;
             scissor(r); break;
     case 8: ideil_gui_shape(r, p->e, -(float)p->f, col, kp); break;  /* V4: a shadow, blur f */
+    case 9: ideil_gui_image_px(g_pool + p->s, r); break;  /* round 6 A1b */
     case 6: if (depth > 0) depth--;
             if (depth > 0) scissor(stack[depth - 1]); else EndScissorMode(); break;
     }

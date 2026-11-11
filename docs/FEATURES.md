@@ -608,6 +608,7 @@ and the command row says whether the behaviour is tested.
 | `IDEIL_FAULT_HANG_MS` | env | `Engine: QA6-102: a worker without hello is reported (label)` | none | none | none | test hook |
 | `IDEIL_GIT` | env | `Unit: U6: disabled (IDEIL_GIT=off) -> no git jobs` | none | `68_git_marks`; `T1_git_stash_refresh` | none | none |
 | `IDEIL_CODICONS` | env | none | `V1Pixel: V1 status ops: no Codicons → the glyphs stay text`; `V1Pixel: V1 status ops: 12 pt text inside the item band` | n.a. (GUI only) | none | `scripts/bundle-app.sh` (ships `codicon.ttf`; WP5-V1) |
+| `IDEIL_LOGO` | env | none | `R6A1bLogo: A1b welcome: one image op, the bundled path, 64 points square, left of the title`; `R6A1bLogo: A1b welcome: no logo → no image op, the title alone`; `R6A1bLogo: A1b shell: UiMetrics.logo = the backend's logoPath (default none)` | n.a. (GUI only) | none | `scripts/bundle-app.sh` (ships `logo.png`; round 6 A1b, `docs/qa/round7/a1b/`) |
 | `IDEIL_GUI_BIN` | env | none | none | `test_b8.py::test_viewer_jump_back` | none | test hook (the fake viewer) |
 | `IDEIL_GUI_DEMO` | env | none | `GuiFeatures: demo: quits through close + confirm`; `GuiFeatures: demo: zoom in and out reload the font` | none | none | test hook |
 | `IDEIL_GUI_FONT` | env | n.a. (a font file: what it changes is pixels, the default Menlo runs in every GUI test) | n.a. | n.a. | n.a. | none |

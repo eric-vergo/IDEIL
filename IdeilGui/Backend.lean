@@ -208,6 +208,12 @@ structure Backend where
   /-- A soft shadow (`ChromeOp.shadow`): rect, corner radius, blur (points), colour `0xRRGGBBAA`. -/
   shadowPx : (x y w h radius blur : Nat) → (color : UInt32) → IO Unit := fun _ _ _ _ _ _ _ => pure ()
   -- round 5 V4 end
+  -- round 6 A1b begin
+  /-- The PNG `path` stretched into the rect (points), mipmapped (`ChromeOp.image`). -/
+  drawImagePx : (path : String) → (x y w h : Nat) → IO Unit := fun _ _ _ _ _ => pure ()
+  /-- The logo mark's PNG for the Welcome page (`UiMetrics.logo`); empty: none. -/
+  logoPath : IO String := pure ""
+  -- round 6 A1b end
   /-- Round 5 V2: the theme's palette (`IdeilGui.Palette`, `0xRRGGBBAA` words: default text, default
   background = the clear colour, cursor, decoration line, then the 16 ANSI colours), set before a
   frame when it changed. -/

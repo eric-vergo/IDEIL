@@ -10,7 +10,7 @@
   <key>CFBundlePackageType</key>          <string>APPL</string>
   <key>CFBundleSignature</key>            <string>????</string>
   <key>CFBundleExecutable</key>           <string>IDEiL</string>
-  <key>CFBundleIconFile</key>             <string>IDEIL.icns</string>
+  <key>CFBundleIconFile</key>             <string>IDEiL.icns</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleDevelopmentRegion</key>    <string>en</string>
   <key>LSMinimumSystemVersion</key>       <string>26.0</string>
