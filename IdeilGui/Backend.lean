@@ -209,6 +209,12 @@ structure Backend where
   /-- A soft shadow (`ChromeOp.shadow`): rect, corner radius, blur (points), colour `0xRRGGBBAA`. -/
   shadowPx : (x y w h radius blur : Nat) → (color : UInt32) → IO Unit := fun _ _ _ _ _ _ _ => pure ()
   -- round 5 V4 end
+  -- round 6 A1b begin
+  /-- The PNG `path` stretched into the rect (points), mipmapped (`ChromeOp.image`). -/
+  drawImagePx : (path : String) → (x y w h : Nat) → IO Unit := fun _ _ _ _ _ => pure ()
+  /-- The logo mark's PNG for the Welcome page (`UiMetrics.logo`); empty: none. -/
+  logoPath : IO String := pure ""
+  -- round 6 A1b end
   -- round 6 M2 begin (docs/decisions/WP6-M2-renderer.md)
   /-- The math renderer is there (KaTeX found, not `IDEIL_KATEX=off`); the loop asks once. -/
   mathAvailable : IO Bool := pure false

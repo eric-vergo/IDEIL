@@ -134,7 +134,7 @@ def uiMetricsOf (b : Backend) : IO UiMetrics := do
   let mut faces := #[]
   for (size, wt) in UiMetrics.faceKeys do
     faces := faces.push (UiMetrics.faceOf size wt (← b.uiAdvances cs size wt))
-  return { faces, icons := ← b.iconsAvailable }
+  return { faces, icons := ← b.iconsAvailable, logo := ← b.logoPath }  -- round 6 A1b: the logo
 
 /-- Round 5 V1: with pixel chrome, `State.pxGeom` follows the window (points), the cell and the DPI
 scale (the width table is measured again when the scale changes). -/

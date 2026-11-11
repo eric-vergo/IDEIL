@@ -10,4 +10,5 @@ scripts/**      linguist-vendored
 native-test/**  linguist-vendored
 rt-test/**      linguist-vendored
 # Hand-written, never regenerated, but binary: keep diffs quiet.
-mac/IDEIL.icns  binary
+mac/IDEiL.icns  binary
+mac/logo.png    binary

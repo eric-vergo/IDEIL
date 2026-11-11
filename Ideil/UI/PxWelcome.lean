@@ -14,6 +14,12 @@ is the focused row: a rounded `list.hoverBackground` with the focus border.
 Metrics (VS Code 1.145.2's `gettingStarted` CSS, scaled to the editor card): content 48 in and 40
 down; title 26 (`fontSize.heading1`) regular, subtitle 15 dim; headings 18 (`fontSize.heading2`)
 regular, 34 high; rows 24 high with a 16 codicon and 6, labels 13 in `textLink.foreground`.
+
+Round 6 A1b: the logo mark (the app icon, `UiMetrics.logo`, `mac/logo.png`) left of the title and
+its subtitle, `logoPt` square; the icon's tile (it has a transparent margin of `logoPad` for the
+shadow) starts on the rows' left edge and the title moves right by `logoShift`. The rows keep their
+heights, so every row stays where the cell page's rule finds it (`cellAt?`). Without a logo, or on a
+page narrower than `logoMinW`, the title stands alone as before.
 -/
 
 namespace Ideil.UI.PxWelcome
@@ -24,6 +30,15 @@ def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x
 def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
 
 def rowH : Nat := 24
+
+/-- Round 6 A1b: the logo mark's size in points (64: the 256 px `mac/logo.png` is exactly 2× and 4×
+its pixels at 2× and 1×, so the mipmapped picture stays sharp), the icon's transparent margin
+(100 of 1024: 6 points), the title's shift (the tile's 52 points and a 16 point gap) and the
+narrowest page that shows it. -/
+def logoPt : Nat := 64
+def logoPad : Nat := 6
+def logoShift : Nat := 68
+def logoMinW : Nat := 240
 
 /-- A drawn row: its row index in `Welcome.rows`, its rectangle, the row. -/
 structure Placed where
@@ -89,8 +104,10 @@ def ops (s : State) : Array ChromeOp := Id.run do
       if isSel then out := out.push (.stroke (b.x - min b.x 6) b.y (b.w + 12) b.h (fgOf s .focusBorder th.accent.fg) 1 VsM.radiusSmall)
     match pl.row with
     | .title =>
-      out := out.push (.text b.x b.y "IDEiL" 26 fg)
-      out := out.push (.text b.x (b.y + b.h) "an IDE for Lean, in Lean" 15 dim)
+      let dx := if m.logo.isEmpty || b.w < logoMinW then 0 else logoShift  -- round 6 A1b
+      if dx > 0 then out := out.push (.image m.logo (b.x - min b.x logoPad) (b.y - min b.y 5) logoPt logoPt)
+      out := out.push (.text (b.x + dx) b.y "IDEiL" 26 fg)
+      out := out.push (.text (b.x + dx) (b.y + b.h) "an IDE for Lean, in Lean" 15 dim)
     | .blank => pure ()
     | .header t => out := out.push (.text b.x (b.y + (b.h - min b.h (m.lineBox 18)) / 2 + 2) t 18 fg)
     | .note t => out := out.push (.text b.x (ty 13) (m.ellipsize 13 400 t b.w) 13 dim)

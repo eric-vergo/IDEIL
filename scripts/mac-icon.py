@@ -1,32 +1,39 @@
 #!/usr/bin/env python3
-"""Draw the IDEiL app icon (mac/IDEIL.icns): a macOS-shaped tile with a turnstile (⊢).
+"""Draw the IDEiL app icon (mac/IDEiL.icns) and its welcome-page mark (mac/logo.png).
 
 The icon is a 1024 px canvas holding the standard 824 px macOS rounded square
-(radius 185) with a soft drop shadow, a gradient fill, and a white turnstile.
+(radius 185) with a soft drop shadow, a gradient fill, and a turnstile (⊢).
 
-Variants (selected with --variant, default "current" so nothing changes yet):
-  current  the shipped icon: Apple Symbols ⊢ glyph (33 px strokes) plus the word
-           "IDEIL" in amber Menlo, on a vertical (24,36,74) -> (16,110,128) gradient.
-           Drawn by the original code path so it reproduces the shipped .icns.
+The shipped icon is the variant "ideil" (the default; round 6 A1b, Eric's pick):
+C's geometry (45 px strokes, slightly rounded ends) on C's diagonal navy/teal
+gradient flipped (light teal top left, navy bottom right) with the light stop
+deepened to (6,128,132), and the turnstile in solid gold (255,196,92). It is the
+exploration variant c-flip-gold-tuned under its final name.
+
+Exploration variants (WP6-A1, kept for the record; docs/decisions/WP6-A1-logo.md):
   a, b, c  no text; the turnstile is drawn as two vector bars (see VARIANTS),
            optically centred, with progressively thicker strokes and a wider
            colour range in the background (WP6-A1, docs/decisions/WP6-A1-logo.md).
   <v>-flip-gold, <v>-flip-whitegold  (v = a, b, c; round two, WP6-A1c)
            variant v with its background gradient reversed (light end where the
-           dark end was) and the turnstile in the old "IDEIL" amber (255,196,92),
+           dark end was) and the turnstile in the old wordmark's amber (255,196,92),
            solid, or as a white -> amber gradient along the background's axis with
            the white end over the dark end of the background.
   c-flip-gold-tuned
            c-flip-gold with the light (teal) stop deepened from (8,156,154) to
            (6,128,132): a suggested adjustment that lifts the weakest gold-on-teal
-           contrast (top of the stem) from about 4.0:1 to about 4.6:1.
+           contrast (top of the stem) from about 4.0:1 to about 4.6:1. Chosen: "ideil".
+The round-five icon (Apple Symbols glyph plus the old wordmark) is no longer drawn
+here; it is in git history before round 6 A1b, and the first row of the committed
+docs/qa/round7/logo/contact-sheet.png shows it.
 
 For the vector variants every icon size is rendered directly from the vector
 description (supersampled, then box-filtered down), and at small sizes the bar
 edges are snapped to the pixel grid so 16 and 32 px stay crisp.
 
 Usage:
-  python3 scripts/mac-icon.py [out.icns] [--variant current|a|b|c] [--png out.png]
+  python3 scripts/mac-icon.py [out.icns] [--variant ideil|a|b|c|...] [--png out.png]
+  python3 scripts/mac-icon.py --logo mac/logo.png [--size 256]   # the welcome-page mark
   python3 scripts/mac-icon.py --sheet DIR     # contact sheet + 1024 px PNG of each variant
   python3 scripts/mac-icon.py --sheet2 DIR    # round-two sheet (flipped / gold) + C PNGs
 Needs Pillow; writing .icns also needs macOS `iconutil`.
@@ -34,22 +41,21 @@ Needs Pillow; writing .icns also needs macOS `iconutil`.
 import argparse, math, os, subprocess, tempfile
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
-FONT = "/System/Library/Fonts/Menlo.ttc"            # the name (current variant) and sheet labels
-SYM = "/System/Library/Fonts/Apple Symbols.ttf"   # has a real ⊢ (Menlo and SF Mono do not)
+FONT = "/System/Library/Fonts/Menlo.ttc"            # sheet labels
 S = 1024                       # canvas; macOS icons fill an 824 px rounded square inside it
 TILE, RADIUS = 824, 185
 PAD = (S - TILE) // 2          # 100
 SS = 8                         # supersampling factor for the vector turnstile
-INK = (240, 244, 248)          # turnstile colour (unchanged from the shipped icon)
-GOLD = (255, 196, 92)          # the amber of the word "IDEIL" in the shipped icon
+INK = (240, 244, 248)          # near-white turnstile colour (the round-five icon's)
+GOLD = (255, 196, 92)          # the amber of the old wordmark in the round-five icon
 
-# Measured on the shipped icon (Apple Symbols ⊢ at 640 pt): both strokes are 33 px,
+# Measured on the round-five icon (Apple Symbols ⊢ at 640 pt): both strokes are 33 px,
 # square-ended, the glyph spans 359 x 361 px and its top sits at y = 150.
 CURRENT_STROKE = 33
 
 # Vector variants. All lengths are in 1024-canvas pixels.
-#   stroke   bar thickness (current glyph: 33)
-#   extent   width and height of the turnstile's bounding box (current glyph: ~360)
+#   stroke   bar thickness (round-five glyph: 33)
+#   extent   width and height of the turnstile's bounding box (round-five glyph: ~360)
 #   cap      "butt" = square ends (as the glyph); "soft" = ends rounded by soft*stroke
 #   stops    gradient stops [(position 0..1, (r,g,b))], position along the gradient axis
 #   angle    gradient direction in degrees from vertical (0 = top to bottom;
@@ -85,6 +91,9 @@ for _b in ("a", "b", "c"):
 # Suggested adjustment (not a replacement): deeper light stop under the top of the stem.
 VARIANTS["c-flip-gold-tuned"] = dict(VARIANTS["c-flip-gold"], note="suggested: deeper light stop",
                                      stops=[(0.0, (10, 16, 48)), (0.55, (20, 72, 110)), (1.0, (6, 128, 132))])
+# Round 6 A1b: Eric's pick ("It should be a solid color", "the deeper teal is great"), the shipped icon.
+VARIANTS["ideil"] = {k: v for k, v in VARIANTS["c-flip-gold-tuned"].items() if k != "note"}
+DEFAULT = "ideil"
 
 
 def flipped(stops):
@@ -214,24 +223,9 @@ def turnstile_layer(v, n, hint=True):
     return layer
 
 
-def render_current(n):
-    """The shipped icon at n px: the original drawing code at 1024, then LANCZOS down."""
-    img = shadow_and_tile([(0.0, (24, 36, 74)), (1.0, (16, 110, 128))], 0)
-    d = ImageDraw.Draw(img)
-    big = ImageFont.truetype(SYM, 640)
-    small = ImageFont.truetype(FONT, 150)
-    bb = d.textbbox((0, 0), "⊢", font=big)
-    d.text(((S - (bb[2] - bb[0])) / 2 - bb[0], 150 - bb[1]), "⊢", font=big, fill=INK + (255,))
-    bb = d.textbbox((0, 0), "IDEIL", font=small)
-    d.text(((S - (bb[2] - bb[0])) / 2 - bb[0], 690 - bb[1]), "IDEIL", font=small, fill=(255, 196, 92, 255))
-    return img if n == S else img.resize((n, n), Image.LANCZOS)
-
-
 _tiles = {}
 def render(name, n):
     """Return the icon of variant `name` at n x n px (RGBA); tiles are cached per variant."""
-    if name == "current":
-        return render_current(n)
     v = VARIANTS[name]
     if name not in _tiles:
         _tiles[name] = shadow_and_tile(flipped(v["stops"]) if v.get("flip") else v["stops"], v["angle"])
@@ -244,7 +238,7 @@ def render(name, n):
 def write_icns(name, out):
     """Write all ten standard iconset sizes (16..512 @1x/@2x) and pack them with iconutil."""
     with tempfile.TemporaryDirectory() as td:
-        iconset = os.path.join(td, "IDEIL.iconset")
+        iconset = os.path.join(td, "IDEiL.iconset")
         os.mkdir(iconset)
         for n in (16, 32, 128, 256, 512):
             render(name, n).save(os.path.join(iconset, f"icon_{n}x{n}.png"))
@@ -254,8 +248,6 @@ def write_icns(name, out):
 
 def describe(name):
     """Parameter label for a contact-sheet row (one line; round-two variants get a second line)."""
-    if name == "current":
-        return "CURRENT: glyph stroke 33, extent 360, square, 2 stops vertical: 24,36,74 > 16,110,128, + name"
     v = VARIANTS[name]
     pct = round((v["stroke"] / CURRENT_STROKE - 1) * 100)
     st = flipped(v["stops"]) if v.get("flip") else v["stops"]
@@ -276,7 +268,7 @@ def describe(name):
     return head + "\n   " + extra + "\n   " + ink
 
 
-SHEET1 = ["current", "a", "b", "c"]
+SHEET1 = ["a", "b", "c"]  # round one also had the round-five icon as its first row (see the module doc)
 SHEET2 = ["c", "c-flip-gold", "c-flip-whitegold", "b-flip-gold", "b-flip-whitegold", "a-flip-gold",
           "c-flip-gold-tuned"]
 
@@ -284,8 +276,7 @@ SHEET2 = ["c", "c-flip-gold", "c-flip-whitegold", "b-flip-gold", "b-flip-whitego
 def contact_sheet(dirname, names=SHEET1, fname="contact-sheet.png", pngs=None):
     """Write <dir>/icon-<v>-1024.png for each name in `pngs` (default: all rows) and <dir>/<fname>.
 
-    Sheet: two panels (light and dark desktop), one row per name (round one: current,
-    A, B, C); columns = 1024 shown at 256, 128, 32 and 16 px at true size, then 32 px
+    Sheet: two panels (light and dark desktop), one row per name (round one: A, B, C); columns = 1024 shown at 256, 128, 32 and 16 px at true size, then 32 px
     x4 and 16 px x8 magnified with nearest-neighbour so the pixel grid can be inspected.
     Labels with two lines (round-two variants) get a taller label strip."""
     os.makedirs(dirname, exist_ok=True)
@@ -329,12 +320,18 @@ def contact_sheet(dirname, names=SHEET1, fname="contact-sheet.png", pngs=None):
 def main():
     """Parse the command line; the bare `mac-icon.py out.icns` form used by bundle-app.sh still works."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("out", nargs="?", default=os.path.join(os.path.dirname(__file__), "..", "mac", "IDEIL.icns"))
-    ap.add_argument("--variant", default="current", choices=["current"] + sorted(VARIANTS))
+    ap.add_argument("out", nargs="?", default=os.path.join(os.path.dirname(__file__), "..", "mac", "IDEiL.icns"))
+    ap.add_argument("--variant", default=DEFAULT, choices=sorted(VARIANTS))
+    ap.add_argument("--logo", metavar="PNG", help="write only the welcome-page mark: the icon at --size px (no .icns)")
+    ap.add_argument("--size", type=int, default=256, help="--logo size in px (default 256: 64 pt at 1x and 2x)")
     ap.add_argument("--png", help="also save the 1024 px PNG here")
     ap.add_argument("--sheet", metavar="DIR", help="write the comparison sheet and per-variant PNGs (no .icns)")
     ap.add_argument("--sheet2", metavar="DIR", help="write the round-two sheet (contact-sheet-2.png) and the C PNGs")
     args = ap.parse_args()
+    if args.logo:
+        render(args.variant, args.size).save(args.logo, optimize=True)
+        print(args.logo)
+        return
     if args.sheet:
         print(contact_sheet(args.sheet))
         return

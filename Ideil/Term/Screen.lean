@@ -145,6 +145,10 @@ inductive ChromeOp where
   /-- Round 5 V4: a soft shadow of the rounded rectangle (x, y, w, h, corner `radius`): CSS's
   `box-shadow: 0 0 blur color` (`blur` points: the Gaussian's 2σ), drawn around and under it. -/
   | shadow (x y w h : Nat) (color : Color) (radius blur : Nat) (alpha : Nat := 255)
+  /-- Round 6 A1b: the PNG file `path` stretched into the rectangle (x, y, w, h), mipmapped so a
+  picture of 2ⁿ times the size stays sharp (the Welcome page's logo mark); nothing when it does not
+  load. Unlike `Screen.images` (an image tab's picture, under the chrome) it is drawn in op order. -/
+  | image (path : String) (x y w h : Nat)
 deriving Repr, BEq, Inhabited
 
 structure Screen where

@@ -69,6 +69,8 @@ render resolution) as a PNG when `endFrame` presents it; `true`: save the canvas
 @[extern "ideil_gui_px_clear"] opaque rlPxClear : IO Unit
 @[extern "ideil_gui_px_op"] opaque rlPxOp (kind a b c d e f color s : UInt32) : IO Unit
 @[extern "ideil_gui_px_text"] opaque rlPxText (x y : UInt32) (text : @& String) (size weight color : UInt32) : IO Unit
+/-- Round 6 A1b: a PNG stretched into a rect of points (`c/ideil_gui_px.c` kind 9). -/
+@[extern "ideil_gui_px_image"] opaque rlPxImage (path : @& String) (x y w h : UInt32) : IO Unit
 @[extern "ideil_gui_ui_measure"] opaque rlUiMeasure (text : @& String) (size weight : UInt32) : IO UInt32
 @[extern "ideil_gui_ui_advances"] opaque rlUiAdvances (text : @& String) (size weight : UInt32) : IO (Array UInt32)
 @[extern "ideil_gui_icons_load"] opaque rlIconsLoad (path : @& String) : IO Bool
@@ -161,6 +163,16 @@ def codiconPath : IO String := do
   let exe ← IO.appPath
   let dir := exe.parent.getD "."
   for c in [dir / ".." / "Resources" / "codicon.ttf", dir / ".." / ".." / ".." / "vendor" / "codicons" / "codicon.ttf"] do
+    if ← c.pathExists then return c.toString
+  return ""
+
+/-- Round 6 A1b: the Welcome page's logo mark: `IDEIL_LOGO` (`off`: none), else next to the app
+(`IDEiL.app/Contents/Resources/logo.png`) or in the source tree (`mac/logo.png` from
+`.lake/build/bin`), as `codiconPath`. -/
+def logoPath : IO String := do
+  if let some p ← IO.getEnv "IDEIL_LOGO" then return if p == "off" then "" else p
+  let dir := (← IO.appPath).parent.getD "."
+  for c in [dir / ".." / "Resources" / "logo.png", dir / ".." / ".." / ".." / "mac" / "logo.png"] do
     if ← c.pathExists then return c.toString
   return ""
 
@@ -404,6 +416,8 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   clipPx x y w h := rlPxOp 5 x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 0 0 0 0
   unclipPx := rlPxOp 6 0 0 0 0 0 0 0 0
   iconsAvailable := return !(← codiconPath).isEmpty
+  drawImagePx p x y w h := rlPxImage p x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32  -- round 6 A1b
+  logoPath := logoPath
   windowPt := do
     let (w, h) ← rlRenderSize
     let k := max 1 (← rlDpiScale).toNat
