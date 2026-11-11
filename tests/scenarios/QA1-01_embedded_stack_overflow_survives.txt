@@ -10,4 +10,4 @@ open $TMP/deep.lean 100x24
 sleep 15000
 assert_alive
 type x
-expect_row -1 ^IDEIL  .*deep\.lean\*
+expect_row -1 ^IDEiL  .*deep\.lean\*

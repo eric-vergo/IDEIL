@@ -1,4 +1,4 @@
-/* IDEIL GUI UI text from CoreText glyphs (round 5 V4, docs/decisions/WP5-V4-text.md), linked only
+/* IDEiL GUI UI text from CoreText glyphs (round 5 V4, docs/decisions/WP5-V4-text.md), linked only
  * into ideil-gui. Under 100 lines; see docs/PURITY.md. Glyphs come from c/ideil_gui_ct.m (one
  * coverage mask per code point, size and weight) and are packed into 1024 x 1024 white-with-alpha
  * atlas pages (shelf packing; when the pages are full they are all dropped and refilled); text is

@@ -1,6 +1,6 @@
 # Themes (WP3-U10a)
 
-IDEIL's colours are data: a `ThemeSpec` (`Ideil/UI/ThemeSpec.lean`) gives every `ThemeSlot`
+IDEiL's colours are data: a `ThemeSpec` (`Ideil/UI/ThemeSpec.lean`) gives every `ThemeSlot`
 (`Ideil/UI/ThemeSlot.lean`, 188 slots; 74 before round 5 V2) a style. Built-in presets (round 5
 V2): **Dark 2026** (VS Code's default dark theme; the default of the GUI and of a truecolour
 terminal), **Dark Modern**, **Dark+** (the default before V2; the GUI uses its own chrome
@@ -173,7 +173,7 @@ because a cell colour is opaque. Sources and deviations: `docs/decisions/WP5-V2-
   italic (`invalid.illegal`); semantic tokens (on in Dark 2026): functions / constants `#D2A8FF`,
   variables and properties `#C9D1D9`. No token is bold (VS Code draws none bold).
 - The slots the old presets have no VS Code value for got one: Dark+ and Light+ take VS Code's
-  Dark+ / Light+, but keep IDEIL's yellow cursor and the GUI's former 16 ANSI colours, so they
+  Dark+ / Light+, but keep IDEiL's yellow cursor and the GUI's former 16 ANSI colours, so they
   draw as before. A role VS Code leaves undrawn in a theme (no colour at all, e.g. Dark Modern's
   `editor.lineHighlightBackground`, Dark+'s `tab.hoverBackground`) is `default` there.
 - The terminal (truecolour) starts in its own **Dark 2026**: Dark 2026's token, semantic and

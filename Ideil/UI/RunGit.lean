@@ -109,7 +109,7 @@ def gitMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
       match s.git.root? with
       | some root => some (s.setGit (fun g => { g with stagedForCommit := some f }), #[.io (.gitRun root #["commit", "-m", m, "--", f.toString] "commit")])
       | none => some ({ s with message := "Not a git repository" }, #[])
-    -- F-3 (QA8-316): a failed commit of a file IDEIL staged itself: unstaged again
+    -- F-3 (QA8-316): a failed commit of a file IDEiL staged itself: unstaged again
     | "commit", _ =>
       let staged := s.git.stagedForCommit
       let s := s.setGit fun g => { g with stagedForCommit := none }

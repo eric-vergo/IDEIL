@@ -1,4 +1,4 @@
-/* IDEIL GUI fonts (WP-14, moved here and extended in WP2-P8), linked only into ideil-gui.
+/* IDEiL GUI fonts (WP-14, moved here and extended in WP2-P8), linked only into ideil-gui.
  * Under 100 lines; see docs/PURITY.md. The monospace primary, then fallbacks for the glyphs it
  * lacks (∧ ⊢ ∀ ℕ ⟨⟩ ✓ ...); metrics from MeasureTextEx; zoom reloads the atlases. The loaders
  * run on the main thread (called inside MAIN blocks); the exports wrap themselves in MAIN. */

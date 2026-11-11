@@ -2,7 +2,7 @@
 # Round 5 F-3 (QA8-309): the traffic lights under the unified title bar take presses: in-process
 # presses (IDEIL_GUI_INJECT, c/ideil_gui_inject.m; nothing posted to the system, docs/QA-GUI.md
 # "Safety") on the yellow, green and red lights of a pinned test instance, checked through AX
-# (AXMinimized, AXFullScreen, IDEIL's unsaved-changes dialog); then the same buttons pressed through
+# (AXMinimized, AXFullScreen, IDEiL's unsaved-changes dialog); then the same buttons pressed through
 # AX (AXPress on the pinned pid's window buttons). Needs the GUI lock held by the caller.
 #   bash tests/gui/mac_lights_check.sh <file.lean>
 set -u
@@ -25,7 +25,7 @@ tap 63 3; ok "green light enters full screen" "$(ax 'get value of attribute "AXF
 ax 'set value of attribute "AXFullScreen" of window 1 to false' >/dev/null; sleep 3
 ok "back from full screen" "$(ax 'get value of attribute "AXFullScreen" of window 1')" false
 D activate; D type x; sleep 0.5
-tap 17 1.5; ok "red light with unsaved changes: IDEIL's dialog" "$(D targets | grep -c '^dialog.button:Discard')" 1
+tap 17 1.5; ok "red light with unsaved changes: IDEiL's dialog" "$(D targets | grep -c '^dialog.button:Discard')" 1
 D key Esc; sleep 0.5
 ok "the dialog's Cancel / Esc keeps the window" "$(kill -0 $pid 2>/dev/null && echo alive)" alive
 ax 'click (first button of window 1 whose subrole is "AXMinimizeButton")' >/dev/null; sleep 1.5

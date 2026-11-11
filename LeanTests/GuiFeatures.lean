@@ -33,15 +33,15 @@ def run (check : Check) : IO Unit := do
   let file := tmp / "a.lean"
   IO.FS.writeFile file "def a := 1\n"
   let st0 ← initialState #[file] "" 60 12
-  -- 1. title: `name — IDEIL`, `•` while dirty, back after a save
+  -- 1. title: `name — IDEiL`, `•` while dirty, back after a save
   let tr ← Stub.new 60 12
   let tb := Stub.backend tr
   let some sh ← step tb {} { st := st0 } | check "title step" false ""; return
-  check "title: clean" ((← Stub.take tr).contains "title a.lean — IDEIL") ""
+  check "title: clean" ((← Stub.take tr).contains "title a.lean — IDEiL") ""
   tr.keys.set #[.char 'x']
   let some sh ← step tb {} sh | check "title dirty step" false ""; return
   let log ← Stub.take tr
-  check "title: dirty shows •" (log.contains "title a.lean • — IDEIL") s!"{log}"
+  check "title: dirty shows •" (log.contains "title a.lean • — IDEiL") s!"{log}"
   -- 2. recovery copy: written `recoveryMs` after the dirty edit, removed on save
   let rp := recoveryPath file
   let some sh ← step tb {} { sh with recoveryMs := 0, changed := true } | check "recovery step" false ""; return
@@ -51,7 +51,7 @@ def run (check : Check) : IO Unit := do
   tr.keys.set #[.ctrl 's']
   let some sh ← step tb {} sh | check "save step" false ""; return
   check "recovery: removed on save" (!(← rp.pathExists) && sh.recoverWritten.isEmpty) ""
-  check "title: clean again after save" ((← Stub.take tr).contains "title a.lean — IDEIL") ""
+  check "title: clean again after save" ((← Stub.take tr).contains "title a.lean — IDEiL") ""
   -- recovery on quit: written, then a clean quit removes it
   tr.keys.set #[.char 'y']
   let some sh ← step tb {} { sh with recoveryMs := 0 } | check "recovery 2" false ""; return
@@ -255,7 +255,7 @@ def run (check : Check) : IO Unit := do
   check "demo: quits through close + confirm" (asked && frames < 30) s!"{frames} {asked}"
   check "demo: zoom in and out reload the font" (seen.contains "font 13" && seen.contains "font 12" &&
     dsh.fontPx == 12) s!"{seen.filter (·.startsWith "font")}"
-  check "demo: title shows dirty" (seen.contains "title ok.lean • — IDEIL") s!"{seen.filter (·.startsWith "title")}"
+  check "demo: title shows dirty" (seen.contains "title ok.lean • — IDEiL") s!"{seen.filter (·.startsWith "title")}"
   check "demo: α typed, infoview and sidebar shown, palette closed" (
     (dsh.st.buf.lines.any fun l => (l.splitOn "GUI: α").length > 1) && dsh.st.showGoals &&
     dsh.st.prefs.sidebar && (dsh.st.overlay.isNone || dsh.st.dialog?.isSome)) s!"{dsh.st.buf.lines}"  -- M1: the quit dialog may be up

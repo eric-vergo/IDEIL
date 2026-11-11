@@ -122,20 +122,20 @@ where
       | a :: _ :: _ => a
       | _ => engFull
     let fullRight := s!"| {engFull} | {s.kernelLabel} | {checkShown s}"
-    let eng := if "IDEIL  ".length + s.doc.displayName.length + dirty.length + mid.length +
+    let eng := if "IDEiL  ".length + s.doc.displayName.length + dirty.length + mid.length +
         fullRight.length ≤ s.cols then engFull else engShort
     let right := s!"| {eng} | {s.kernelLabel} | {checkShown s}"
     -- a long check verdict (`check: declined: <reason>`) is cut to its verdict when the bar
     -- would overflow; the full text goes to the message line when it arrives (QA2-01)
-    let right := if ("IDEIL  ".length + dirty.length + mid.length + right.length + 16 ≤ s.cols) then right
+    let right := if ("IDEiL  ".length + dirty.length + mid.length + right.length + 16 ≤ s.cols) then right
       else s!"| {eng} | {s.kernelLabel} | {compactCheck (checkShown s)}"
-    let fixed := "IDEIL  ".length + dirty.length + mid.length + right.length
+    let fixed := "IDEiL  ".length + dirty.length + mid.length + right.length
     -- keep up to 15 characters of the file name; a too-narrow window cuts the labels instead
     let base := (System.FilePath.mk s.doc.displayName).fileName.getD s.doc.displayName
     -- FV (QA7-505): the chrome bar passes the file label's slot (`nameW?`), so the name does not
     -- change with the engine text
     let name := shortenPath s.doc.displayName (nameW?.getD (max (s.cols - fixed) (min (base.length + 1) 16)))
-    let base := s!"IDEIL  {name}{dirty}{mid}{right}"
+    let base := s!"IDEiL  {name}{dirty}{mid}{right}"
     -- E3: ` | 1 fix (Alt-Enter)` when it fits (before the git part and the help hint)
     let fixPart := if s.fixesStatus.isEmpty then "" else s!" | {s.fixesStatus}"
     let base := if !fixPart.isEmpty && base.length + fixPart.length ≤ s.cols then base ++ fixPart else base
@@ -172,13 +172,13 @@ def chromeNameSlot (s : State) (left : String) : Nat × Bool :=
   let r := { s with git := { s.git with branch := "" }, engineLabel := eng,
                     cols := s.cols - min s.cols (left.length + 2) }
   let t := statusPlain r
-  -- the widest `shortenPath dn w` that the reference bar shows right after `IDEIL  `, and whether
+  -- the widest `shortenPath dn w` that the reference bar shows right after `IDEiL  `, and whether
   -- it kept the tab counter (`  [i/n]`, dropped first when the bar is narrow)
   let w := ((List.range (dn.length + 1)).reverse.find? fun w =>
-    (t.splitOn ("IDEIL  " ++ shortenPath dn w)).length > 1).getD dn.length
+    (t.splitOn ("IDEiL  " ++ shortenPath dn w)).length > 1).getD dn.length
   (w, s.docs.size ≤ 1 || (t.splitOn s!"  [{s.active + 1}/{s.docs.size}]").length > 1)
 
-/-- WP3-U8: `IDEIL  ⑂ main  ⊗ 2 ⚠ 0  name  Ln …  | engine | …  Spaces: 2  UTF-8  LF  {} lean4`.
+/-- WP3-U8: `IDEiL  ⑂ main  ⊗ 2 ⚠ 0  name  Ln …  | engine | …  Spaces: 2  UTF-8  LF  {} lean4`.
 The branch moves to the left; the right items are dropped (Spaces, UTF-8, LF, `{} lean4`)
 before the file name is shortened. -/
 def statusChrome (s : State) : String := Id.run do
@@ -212,8 +212,8 @@ def statusChrome (s : State) : String := Id.run do
           -- round 4 C1: the right items carry `{} <language>`
           let lp := statusLangPart s
           let core := if !lp.isEmpty && core.endsWith lp then (core.dropEnd lp.length).toString else core
-          let t := if core.startsWith "IDEIL  " then
-              "IDEIL  " ++ left ++ "  " ++ (core.drop "IDEIL  ".length).toString ++ right
+          let t := if core.startsWith "IDEiL  " then
+              "IDEiL  " ++ left ++ "  " ++ (core.drop "IDEiL  ".length).toString ++ right
             else core ++ right
           if s1.engineLabel == s0.engineLabel then best := t
           if Ideil.Term.listWidth t.toList ≤ s.cols && (t.splitOn shown).length > 1 &&
@@ -1245,7 +1245,7 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   let l := layout s
   let mut scr := Screen.blank cols rows
   if l.tooSmall then
-    return scr.putStr 0 0 "IDEIL: window too small"
+    return scr.putStr 0 0 "IDEiL: window too small"
   scr := drawTabBar scr s l
   scr := drawBreadcrumbs scr s l  -- WP3-U8
   scr := drawSidebar scr s l

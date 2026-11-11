@@ -190,12 +190,12 @@ def p3Tests (check : Check) : IO Unit := do
   let st := statusText g
   check "QA6-305: `1 fix (Cmd-.)` kept in a 140-column chrome status bar" ((st.splitOn "1 fix (Cmd-.)").length > 1 && st.length ≤ 140) st
   -- QA6-306: the commit summary
-  check "QA6-306: commit summary" (State.commitSummary "[main c170035] qa9 commit from IDEIL" == "c170035 qa9 commit from IDEIL" &&
+  check "QA6-306: commit summary" (State.commitSummary "[main c170035] qa9 commit from IDEiL" == "c170035 qa9 commit from IDEiL" &&
     State.commitSummary "[main (root-commit) 1a2b3c4] first" == "1a2b3c4 first" && State.commitSummary "nothing" == "nothing") ""
   let gs : State := { (State.ofDoc (docAt "/r/a.lean" "x") 100 30) with tree := FileTree.ofRoot "/r" "/r" }
   let gs := { gs with git := { enabled := true, want := false } }
-  let (gc, _) := update gs (.app (.gitDone "commit" 0 "[main c170035] qa9 commit from IDEIL\n 1 file changed\n"))
-  check "QA6-306: `Committed: <sha> <subject>`" (gc.message == "Committed: c170035 qa9 commit from IDEIL") gc.message
+  let (gc, _) := update gs (.app (.gitDone "commit" 0 "[main c170035] qa9 commit from IDEiL\n 1 file changed\n"))
+  check "QA6-306: `Committed: <sha> <subject>`" (gc.message == "Committed: c170035 qa9 commit from IDEiL") gc.message
   -- QA6-307: a terminal command finishing (pty busy → idle) and a tab switch ask for a status
   let statusJobs (cs : Array Cmd) := cs.filter fun | .io (.gitStatus ..) => true | _ => false
   let (_, cb) := update gs (.app (.ptyBusy 0 false))

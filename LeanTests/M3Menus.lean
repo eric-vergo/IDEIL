@@ -90,8 +90,8 @@ def exempt : Array (Command × String) := #[
 
 def part1 (check : Check) : IO Unit := do
   -- 1. the bar and the tree
-  check "M3 bar: IDEIL, File, Edit, View, Go, Lean, Git, Blueprint, Terminal, Window"
-    (Menu.menus.map (·.1) == #["IDEIL", "File", "Edit", "View", "Go", "Lean", "Git", "Blueprint", "Terminal", "Window"]) s!"{Menu.menus.map (·.1)}"
+  check "M3 bar: IDEiL, File, Edit, View, Go, Lean, Git, Blueprint, Terminal, Window"
+    (Menu.menus.map (·.1) == #["IDEiL", "File", "Edit", "View", "Go", "Lean", "Git", "Blueprint", "Terminal", "Window"]) s!"{Menu.menus.map (·.1)}"
   check "M3 tree: the command menus in bar order" (MenuTree.names == #["File", "Edit", "View", "Go", "Lean", "Git", "Blueprint", "Terminal"]) ""
   check "M3 Lean = Build Project, Cancel Build, Restart Engine | Quick Fix…, Show Hover, Rename Symbol | Comparator: Audit, Compare With… | Scratchpad"
     (titlesOf "Lean" == #["Build Project", "Cancel Build", "Restart Engine", "", "Quick Fix…", "Show Hover", "Rename Symbol", "",

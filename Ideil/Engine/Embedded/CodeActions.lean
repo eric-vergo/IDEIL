@@ -13,7 +13,7 @@ import Ideil.Engine.Embedded.GoTo
 core's `Try this`, `#guard_msgs`, hole/command providers, and Mathlib/Batteries ones through the
 environment), resolves lazy actions with `handleCodeActionResolve` in the same request context,
 adds `handleUnknownIdentifierCodeAction` when an unknown-identifier error intersects the range,
-and appends IDEIL's own unused-variable fix (core 4.35 has none). Every LSP action is
+and appends IDEiL's own unused-variable fix (core 4.35 has none). Every LSP action is
 `normalise`d to this document's codepoint `TextEdit`s, sorted descending; actions that touch
 another file or carry overlapping edits stay in the list with `unavailable?` set.
 docs/plan3/engine.md §4, docs/decisions/WP3-E3-code-actions.md.
@@ -46,7 +46,7 @@ def sortEditsDesc (edits : Array TextEdit) : Array TextEdit × Bool := Id.run do
       overlap := true
   return (es, overlap)
 
-/-- One LSP code action as IDEIL's `CodeAction` on the document `uri` with text `text`:
+/-- One LSP code action as IDEiL's `CodeAction` on the document `uri` with text `text`:
 own-URI edits only (both `changes?` and `documentChanges?`), codepoints, sorted descending.
 Another URI → `edits another file`; overlapping edits → `overlapping edits`; a provider's
 `disabled?` reason is kept; no edit at all → `no edits` (command-only actions). -/
@@ -75,7 +75,7 @@ def normalise (uri : Lsp.DocumentUri) (text : FileMap) (ca : Lsp.CodeAction) : C
   if overlap then return { base with unavailable? := some "overlapping edits" }
   return { base with edits := es }
 
-/-- IDEIL's unused-variable fix: for each visible diagnostic tagged `unusedVariable` that meets
+/-- IDEiL's unused-variable fix: for each visible diagnostic tagged `unusedVariable` that meets
 `range`, insert `_` before the name (not offered when it already starts with `_`). -/
 def unusedVariableActionsOf (text : FileMap) (diags : Array Diagnostic) (range : Range) :
     Array CodeAction := Id.run do

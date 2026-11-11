@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# IDEIL preflight: exercise every capability the overnight build needs, in the order the
+# IDEiL preflight: exercise every capability the overnight build needs, in the order the
 # agents will need them, so permission prompts and environment snags show up now.
 # Non-destructive except: a throwaway git worktree + branch, a git push --dry-run,
 # scratch files under /tmp, and processes it spawns and kills itself.
@@ -70,7 +70,7 @@ done
 NODE_PATH="$(npm root -g 2>/dev/null)" node -e "require('playwright')" 2>/dev/null && ok "playwright module" || bad "playwright not resolvable: npm install -g playwright && npx playwright install chromium"
 H="node tests/harness/cli.mjs"
 if $H start --cols 100 --rows 30 -- ./.lake/build/bin/ideil --engine embedded tests/fixtures/ok.lean >/tmp/ideil-preflight-h.log 2>&1 \
-   && $H expect --timeout 20000 "IDEIL" >>/tmp/ideil-preflight-h.log 2>&1 \
+   && $H expect --timeout 20000 "IDEiL" >>/tmp/ideil-preflight-h.log 2>&1 \
    && $H key C-g >>/tmp/ideil-preflight-h.log 2>&1 \
    && $H expect --timeout 20000 "Goals" >>/tmp/ideil-preflight-h.log 2>&1 \
    && $H shot preflight >>/tmp/ideil-preflight-h.log 2>&1 \

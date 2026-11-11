@@ -1,4 +1,4 @@
-/* IDEIL GUI anti-aliased rounded rectangles (round 5 V4, docs/decisions/WP5-V4-rendering.md),
+/* IDEiL GUI anti-aliased rounded rectangles (round 5 V4, docs/decisions/WP5-V4-rendering.md),
  * linked only into ideil-gui. Under 100 lines; see docs/PURITY.md. raylib's DrawRectangleRounded
  * draws its corners as 8 hard-edged triangle fans (stair-stepped arcs, broken 1 point outlines on
  * Retina); VS Code's corners are the browser's: exact arcs with one device pixel of coverage

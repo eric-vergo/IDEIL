@@ -256,7 +256,7 @@ def referenceLines (gui : Bool := false) : Array String :=
 /-- The key reference (palette entry "Help: Key Reference"): the title row, then one line
 per bound command (so it cannot drift from the dispatch), then the status-bar legend. -/
 def helpLines (gui : Bool := false) : Array String :=
-  #["IDEIL keys (Esc closes, Up/Down scroll)"] ++ referenceLines gui ++ #[
+  #["IDEiL keys (Esc closes, Up/Down scroll)"] ++ referenceLines gui ++ #[
   "",
   "Arrows, Home/End, PgUp/PgDn  move (Shift selects)",
   "Enter / Tab                  new line / two spaces",

@@ -77,7 +77,7 @@ structure Diagnostic where
   severity : Severity
   /-- Plain-text message; may contain newlines. -/
   message : String
-  /-- Lean's tag on the message, if it is one IDEIL cares about (E1). -/
+  /-- Lean's tag on the message, if it is one IDEiL cares about (E1). -/
   tag? : Option DiagTag := none
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
@@ -331,7 +331,7 @@ structure GoalTermHover where
 
 -- E3 begin (code actions; docs/plan3/engine.md §4, docs/decisions/WP3-E3-code-actions.md)
 /-- A code action on the current document (`Engine.codeActionsAt`): Lean's providers
-(`Try this`, `#guard_msgs`, …) normalised to this document's edits, plus IDEIL's own
+(`Try this`, `#guard_msgs`, …) normalised to this document's edits, plus IDEiL's own
 unused-variable fix. -/
 structure CodeAction where
   title : String
@@ -343,7 +343,7 @@ structure CodeAction where
   /-- Why the action cannot be applied (`overlapping edits`, `edits another file`,
   the provider's own `disabled` reason); `edits` is then `#[]`. -/
   unavailable? : Option String := none
-  /-- F-V (QA6-522): an IDEIL action with no edit of its own (`Try exact? here`): choosing it
+  /-- F-V (QA6-522): an IDEiL action with no edit of its own (`Try exact? here`): choosing it
   asks for the code actions at this position, where the engine runs the search. -/
   runAt? : Option Pos := none
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson

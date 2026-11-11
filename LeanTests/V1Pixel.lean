@@ -88,9 +88,9 @@ def run (check : Check) : IO Unit := do
     (ms.map (fun m => (m.row, m.pt)) == #[(46, some (50, 850)), (45, some (50, 835)), (1, some (150, 20))]) s!"{repr ms}"
   check "V1 decodePt: no band = decode + points" ((Mouse.decodePt 14 36 200 none words).map (·.row) == (Mouse.decode 14 36 words).map (·.row)) ""
   -- 4. the status text's pieces
-  let ps := PxChrome.pieces " IDEIL  ⊗ 0 ⚠ 0  a.lean  Ln 1, Col 1  | embedded ✓ | kernel: cpp  F1 help"
+  let ps := PxChrome.pieces " IDEiL  ⊗ 0 ⚠ 0  a.lean  Ln 1, Col 1  | embedded ✓ | kernel: cpp  F1 help"
   check "V1 pieces: cut at | and double spaces"
-    (ps.map (·.2.2) == #["IDEIL", "⊗ 0 ⚠ 0", "a.lean", "Ln 1, Col 1", "|", "embedded ✓", "|", "kernel: cpp", "F1 help"] &&
+    (ps.map (·.2.2) == #["IDEiL", "⊗ 0 ⚠ 0", "a.lean", "Ln 1, Col 1", "|", "embedded ✓", "|", "kernel: cpp", "F1 help"] &&
      ps[0]!.1 == 1 && ps[3]! == (25, 11, "Ln 1, Col 1")) s!"{ps}"
   -- 5. the status bar ops: the band, text in it, icons when the font is there
   let s := guiPx 1440 900 200 { icons := true }

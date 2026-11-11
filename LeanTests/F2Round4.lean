@@ -133,7 +133,7 @@ def run (check : Check) : IO Unit := do
   check "F2 QA7-205 chrome off: nothing reserved" (!hp.endsWith " ⤢ ×") hp
 
   -- QA7-207: an untitled tab's breadcrumbs are its name (the cwd is another directory)
-  let sw := gui #[tdoc "/w/A.lean"] "/w" (cwd := "/Users/eric/Github/IDEIL")
+  let sw := gui #[tdoc "/w/A.lean"] "/w" (cwd := "/Users/eric/Github/proj")
   let (sp, _) := sw.splitEditor
   let crumbs := Chrome.breadcrumbParts sp
   check "F2 QA7-207 split: the blank tab's crumb is `untitled-1.lean` alone"
@@ -141,8 +141,8 @@ def run (check : Check) : IO Unit := do
   let (sn, _) := RunDisk.newFile sw
   check "F2 QA7-207 New File: the same" ((Chrome.breadcrumbParts sn).map (·.1) == #["untitled-1.lean"]) s!"{(Chrome.breadcrumbParts sn).map (·.1)}"
   check "F2 QA7-207 a named file keeps its directories" ((Chrome.breadcrumbParts sw).map (·.1) == #["A.lean"]) ""
-  let sOther := gui #[tdoc "/Users/eric/Github/IDEIL/x/A.lean"] "/w" (cwd := "/Users/eric/Github/IDEIL")
-  check "F2 QA7-207 a file outside the root still shows its path" ((Chrome.breadcrumbParts sOther).map (·.1) == #["Users", "eric", "Github", "IDEIL", "x", "A.lean"]) ""
+  let sOther := gui #[tdoc "/Users/eric/Github/proj/x/A.lean"] "/w" (cwd := "/Users/eric/Github/proj")
+  check "F2 QA7-207 a file outside the root still shows its path" ((Chrome.breadcrumbParts sOther).map (·.1) == #["Users", "eric", "Github", "proj", "x", "A.lean"]) ""
 
   -- the copy is removed
   let _ ← IO.Process.run { cmd := "rm", args := #["-rf", tmpRoot.toString] }

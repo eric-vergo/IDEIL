@@ -29,7 +29,7 @@ signal handler (`Raw.setRecovery`), which the GUI never installs.
 
 WP2-P8 adds three GUI-only pieces here: zoom (Ctrl-= / Ctrl-- / Ctrl-0 are taken before
 the reducer and become `Platform.setFontSize`, then a resize), the window title
-`name • — IDEIL` (set whenever the active tab or its dirty flag changes; the terminal keeps
+`name • — IDEiL` (set whenever the active tab or its dirty flag changes; the terminal keeps
 `State.title`), and the pointer shape from the pane under the mouse.
 -/
 
@@ -51,9 +51,9 @@ def zoomPx (c : Command) (px : Nat) : Option Nat :=
   | .zoomReset => some defaultFontPx
   | _ => none
 
-/-- The window title: `name • — IDEIL` (`•` while the active tab is dirty). -/
+/-- The window title: `name • — IDEiL` (`•` while the active tab is dirty). -/
 def guiTitle (s : State) : String :=
-  s!"{s.cur.tabName}{if s.doc.dirty then " •" else ""} — IDEIL"
+  s!"{s.cur.tabName}{if s.doc.dirty then " •" else ""} — IDEiL"
 
 /-- The pointer shape over a screen cell: I-beam over text, resize over the pane borders, a
 hand over the tab bar, (U11) over the infoview's toggle and message rows and (U2) over a
@@ -119,7 +119,7 @@ def openPathsOf (root : System.FilePath) (ps : Array String) : IO (Array (System
       out := #[(← Ideil.Project.Tree.rootOfDir (f.parent.getD "/"), true)] ++ out
   return out
 
-/-- Round 5 B8: a `kind\tid\targ` line of `Backend.webViewPoll`: `key` (an IDEIL key the focused
+/-- Round 5 B8: a `kind\tid\targ` line of `Backend.webViewPoll`: `key` (an IDEiL key the focused
 page left: `IdeilGui.Keys` packing) becomes that key, the rest `AppMsg.webEvent kind id arg`. -/
 def webTabEventsOf (l : String) : Array Event :=
   match l.splitOn "\t" with
@@ -352,7 +352,7 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   -- WP3-U3: menu-bar choices, as `AppMsg.command` (the reducer closes modes first)
   -- F-1: a choice taken from its key equivalent comes back as that key (`Menu.eventOf`)
   evs := evs ++ (← b.pollMenu).filterMap Menu.eventOf
-  -- F-1 (QA7-101): `open -a IDEIL x` while running
+  -- F-1 (QA7-101): `open -a IDEiL x` while running
   let opened ← b.pollOpen
   if !opened.isEmpty then
     let ps ← openPathsOf sh.st.tree.root opened

@@ -99,7 +99,7 @@ def run (check : Check) : IO Unit := do
      !Ideil.Project.Tree.isTempPath none "/private/tmpx") ""
   -- QA7-106: a session file ignored once, kept aside
   check "F1 QA7-106 ignoreReason"
-    (Session.ignoreReason "version = 7\nroot = /x\n" == "version 7 (this IDEIL reads version 1)" &&
+    (Session.ignoreReason "version = 7\nroot = /x\n" == "version 7 (this IDEiL reads version 1)" &&
      Session.ignoreReason "garbage" == "unreadable (no version line)") ""
   let tmp ← IO.FS.createTempDir
   let f := tmp / "abc"
@@ -175,7 +175,7 @@ def run (check : Check) : IO Unit := do
   let lx := (if l.text2.isEmpty then l.text else l.text2)
   let (sp2, _) := evs sp1 [press (lx.x + 5) (lx.y + 3), release (lx.x + 5) (lx.y + 3)]
   check "F1 QA7-115 a click into the other group focuses it: status name and title follow"
-    (sp1.cur.untitled && sp2.cur.doc.path.toString == "/w/sample.toml" && guiTitle sp2 == "sample.toml — IDEIL")
+    (sp1.cur.untitled && sp2.cur.doc.path.toString == "/w/sample.toml" && guiTitle sp2 == "sample.toml — IDEiL")
     s!"{sp2.cur.doc.path} {guiTitle sp2}"
   -- QA7-116: no tab needs an engine once the only Lean tab became TOML
   let e0 := gui #[{ tdoc "/w/lakefile.toml" with lang := .lean }] "/w"

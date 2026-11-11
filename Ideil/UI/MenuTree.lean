@@ -4,7 +4,7 @@ import Ideil.UI.ContextMenu
 # The menu tree (round 4 M3: menus everywhere)
 
 One table of the command menus, shared by the macOS menu bar (`IdeilGui/Menu.lean` adds the
-native `IDEIL` and `Window` menus around it) and by the terminal's `≡` button on the command
+native `IDEiL` and `Window` menus around it) and by the terminal's `≡` button on the command
 bar, which opens the same tree as a two-level context menu (`RunMenu.openMenuBar`: the top level
 lists the menu names, a row opens its items beside it). `docs/decisions/WP4-M3-menus.md`.
 

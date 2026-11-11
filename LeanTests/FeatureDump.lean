@@ -8,7 +8,7 @@ that dispatch them, so the coverage matrix (`docs/FEATURES.md`) cannot drift fro
 * `command <key> <title> <flags>`: every `Command.all` entry (`Command.key`, the palette title;
   flags `gui` = `Command.guiOnly`, `hidden` = `Command.hidden`, `-` otherwise);
 * `menu <Menu> <Title> <target> <shell>`: every entry of the macOS menu bar
-  (`IdeilGui.Menu.flatWithMenu`: the native `IDEIL` / `Window` menus and the shared tree) and the
+  (`IdeilGui.Menu.flatWithMenu`: the native `IDEiL` / `Window` menus and the shared tree) and the
   terminal-only rows of `Ideil.UI.MenuTree` (`tuiOnly`); `target` is the command key or
   `native:<selector>`, `shell` `gui`, `tui` or `both`;
 * `key <label> <command> <scope> <shell>`: every binding of `KeyMap.table` and of `KeyMap.chords`

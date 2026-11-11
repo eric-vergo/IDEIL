@@ -7,7 +7,7 @@ import Ideil.Project.BlueprintCache  -- round 5 B9: --blueprint-status
 open Ideil.UI
 
 def usage : String :=
-  s!"IDEIL {Ideil.version}\nusage: ideil [--engine embedded|supervised|external|off] \
+  s!"IDEiL {Ideil.version}\nusage: ideil [--engine embedded|supervised|external|off] \
      [--kernel cpp|lean4lean|skip] [--checker con-leche|leanchecker|off] [folder] [file.lean...]\n\
      env: IDEIL_ENGINE (default supervised), IDEIL_KERNEL (default cpp), \
      IDEIL_CHECKER (default con-leche), IDEIL_DEBOUNCE_MS (default 200),\n\

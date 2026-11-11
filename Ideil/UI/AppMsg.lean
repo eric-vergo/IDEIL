@@ -79,7 +79,7 @@ inductive AppMsg where
   | sessionLoaded (root : System.FilePath) (sess? : Option Session) (missing : Nat)
   /-- Round 4 W2: `AppJob.saveSession` finished (`false`: not written; `path` the file). -/
   | sessionSaved (ok : Bool) (path : String)
-  /-- F-1 (QA7-101): documents sent to the running GUI (`open -a IDEIL x`, a Dock / Finder drop),
+  /-- F-1 (QA7-101): documents sent to the running GUI (`open -a IDEiL x`, a Dock / Finder drop),
   each with `true` for a folder: a folder becomes the workspace, a file opens. -/
   | openPaths (paths : Array (System.FilePath × Bool))
   /-- F-1 (QA7-103): the folder typed in the path prompt does not exist (`AppJob.checkPath`). -/

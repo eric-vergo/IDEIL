@@ -172,7 +172,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
         let post := String.ofList (cs.drop (col + len))
         let x0 := r.x + 48
         -- round 5 V7: VS Code shows the line number only on the hovered row (`.search-view
-        -- .linematch` has none; IDEIL's selection shows it too)
+        -- .linematch` has none; IDEiL's selection shows it too)
         let showLn := isSel || hovered s r
         let lnText := s!"{ln + 1}"
         let lw := if showLn then m.widthPt 12 400 lnText else 0

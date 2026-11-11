@@ -1,4 +1,4 @@
-/* IDEIL GUI pixel chrome (round 5 V1, docs/decisions/WP5-V1-pixel-chrome.md), linked only into
+/* IDEiL GUI pixel chrome (round 5 V1, docs/decisions/WP5-V1-pixel-chrome.md), linked only into
  * ideil-gui. Under 100 lines; see docs/PURITY.md. A store of drawing ops in window points (Lean's
  * `ChromeOp`, packed by IdeilGui.Raylib): filled / stroked (rounded) rectangles, lines, UI text
  * (c/ideil_gui_ui.c), Codicons (c/ideil_gui_icons.c), clip rectangles (a stack, each intersected

@@ -181,7 +181,7 @@ def forTab (i : Nat) (active : Bool) (isGui : Bool := false) (writable : Bool :=
     { title := "Close All", action := .closeAll }]
 
 /-- Round 5 F-3 (QA8-304): the activity bar gear's Manage menu (VS Code's: Command Palette,
-Settings, Keyboard Shortcuts, Themes; IDEIL's equivalents). -/
+Settings, Keyboard Shortcuts, Themes; IDEiL's equivalents). -/
 def forManage (isGui : Bool) : Array MenuItem :=
   #[{ title := "Command Palette…", keys := keyOf isGui .palette, action := .command .palette },
     { title := "Keyboard Shortcuts", keys := keyOf isGui .help, action := .command .help },

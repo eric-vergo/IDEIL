@@ -1,4 +1,4 @@
-/* IDEIL web tabs, part 2 (round 5 B8), ideil-gui only. Objective-C, ARC, under 100 lines; docs/PURITY.md.
+/* IDEiL web tabs, part 2 (round 5 B8), ideil-gui only. Objective-C, ARC, under 100 lines; docs/PURITY.md.
  * Detach: the tab's WKWebView (c/ideil_gui_webview.m), in its host view, moves into its own NSWindow
  * ("ideil.webtab", a 24-pt strip ◀ ▶ ⟳ Lean Dock over it; page state kept); Dock pushes "dock id", Lean
  * answers with ideil_gui_webview_dock (the host goes back into the main window at the next show);

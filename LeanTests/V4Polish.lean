@@ -64,7 +64,7 @@ def run (check : Check) : IO Unit := do
   let (sw, _) := sw.openWelcome
   let ops := PxWelcome.ops sw
   check "V4 welcome: the title, the Start heading and the actions as links in the UI font"
-    (ops.any (· matches .text _ _ "IDEIL" 26 _ _ _) && ops.any (· matches .text _ _ "Start" 18 _ _ _) &&
+    (ops.any (· matches .text _ _ "IDEiL" 26 _ _ _) && ops.any (· matches .text _ _ "Start" 18 _ _ _) &&
      ops.any (· matches .text _ _ "Open Folder…" 13 _ _ _)) s!"{ops.size}"
   match (PxWelcome.area? sw).map (PxWelcome.placed sw) with
   | some pls =>

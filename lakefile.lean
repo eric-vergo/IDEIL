@@ -193,7 +193,7 @@ target ideil_gui_menu_o pkg : System.FilePath := do
     -- no `-x objective-c`: buildO puts flags after the input, where clang ignores it; `.m` suffices
     "-Wno-deprecated-declarations", "-I", (← getLeanIncludeDir).toString] "cc"
 
-/-- IDEIL.app start-up before the Lean thread: document Apple Event, file dialog, PATH (WP3-U3b,
+/-- IDEiL.app start-up before the Lean thread: document Apple Event, file dialog, PATH (WP3-U3b,
 was `mac/launcher.m`). -/
 target ideil_gui_cocoa_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_cocoa.o"

@@ -1,4 +1,4 @@
-/* IDEIL test-launch Apple Event guard (round 5 F-3, docs/decisions/WP5-F3-shutdown-incident.md). Not linked
+/* IDEiL test-launch Apple Event guard (round 5 F-3, docs/decisions/WP5-F3-shutdown-incident.md). Not linked
  * into any product: tests/gui/mac_tap_check.sh builds it into a dylib and starts its instance with
  * DYLD_INSERT_LIBRARIES (the binary has no hardened runtime). Under 100 lines; see docs/PURITY.md.
  * Interposes AESendMessage: every Apple Event the process would send is logged (class, id, a

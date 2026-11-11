@@ -61,7 +61,7 @@ class StressTest(unittest.TestCase):
         kw.setdefault("env", {"IDEIL_ENGINE": "off"})
         a = App(path, cols, rows, **kw)
         self.apps.append(a)
-        a.wait_for(r"IDEIL  ", timeout)
+        a.wait_for(r"IDEiL  ", timeout)
         return a
 
     def test_big50k_open_and_navigate(self):
@@ -134,7 +134,7 @@ class StressTest(unittest.TestCase):
         a.stream.feed(b"\x1b[2J")
         a.send_keys("<C-l>")
         a.wait_until(lambda x: x.text() == fresh.text(), "Ctrl-L redraw", 10)
-        self.assertTrue(a.row(29).startswith("IDEIL  "))
+        self.assertTrue(a.row(29).startswith("IDEiL  "))
         self.assertTrue(a.proc.isalive())
 
     def test_monkey_rss_bounded(self):
@@ -160,7 +160,7 @@ class StressTest(unittest.TestCase):
         a.pump()
         self.assertTrue(a.proc.isalive(), "app died after monkey")
         a.send_keys("<C-l>")
-        a.wait_for(r"IDEIL  ", 10)
+        a.wait_for(r"IDEiL  ", 10)
         first, peak = samples[0], max(samples)
         sys.stderr.write("[monkey %d actions, rss first %d kB max %d kB] " % (sent, first, peak))
         self.assertLessEqual(peak, 3 * first,

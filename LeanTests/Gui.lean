@@ -155,9 +155,9 @@ def main : IO UInt32 := do
   let some sh ← step lb {} { st := stateOf "" 60 12 } | check r "loop step" false; return 1
   check r "loop: typed text" (sh.st.buf.lines == #["hi", ""]) s!"{sh.st.buf.lines}"
   -- typing marks the buffer dirty, which retitles the window before the frame (WP2-C; the GUI's
-  -- own `name • — IDEIL` format since WP2-P8)
+  -- own `name • — IDEiL` format since WP2-P8)
   let log ← Stub.take lr
-  check r "loop: title follows dirty" (log.contains "title untitled.lean • — IDEIL") s!"{log}"
+  check r "loop: title follows dirty" (log.contains "title untitled.lean • — IDEiL") s!"{log}"
   let log := log.filter (!·.startsWith "title ")
   check r "loop: one frame presented" (log[0]? == some "begin" && log.back? == some "end")
   lr.sizeRef.set (80, 20)
@@ -243,7 +243,7 @@ def main : IO UInt32 := do
   let quit ← step mb {} sh
   check r "step: second close quits" quit.isNone
   let _ ← Stub.take mr
-  let sh ← runCmds {} (platformOf mb) sh #[.setTitle "a.lean • IDEIL", .setClipboard "x y"]
+  let sh ← runCmds {} (platformOf mb) sh #[.setTitle "a.lean • IDEiL", .setClipboard "x y"]
   let log ← Stub.take mr
   -- WP2-P8: the GUI titles the window itself (`guiTitle`), the terminal-format command is dropped
   check r "title command dropped, clipboard in log" (log == #["clip set \"x y\""]) s!"{log}"
@@ -265,7 +265,7 @@ def main : IO UInt32 := do
   let log ← Stub.take or_
   check r "openFile: second tab active" (sh3.st.docs.size == 2 && sh3.st.active == 1 &&
     sh3.st.buf.lines == #["def other := 1"]) s!"{sh3.st.docs.size} {sh3.st.buf.lines}"
-  check r "openFile: title" (log.contains "title other.lean — IDEIL") s!"{log}"
+  check r "openFile: title" (log.contains "title other.lean — IDEiL") s!"{log}"
   check r "openFile: tab bar on row 0" ((runs log).any fun l =>
     (l.splitOn " ").getD 2 "" == "0" && (l.splitOn "other.lean").length > 1) s!"{log}"
   check r "openFile: text moves to row 1" ((runs log).any fun l =>

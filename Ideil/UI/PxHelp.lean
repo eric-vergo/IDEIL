@@ -5,7 +5,7 @@ import Ideil.UI.PxPick
 /-!
 # The key reference in pixels (round 5 V5, VIS-047)
 
-The key reference (`Mode.help`, F1) was a cell box. Here it is an IDEIL page in the chrome's
+The key reference (`Mode.help`, F1) was a cell box. Here it is an IDEiL page in the chrome's
 style (`docs/decisions/WP5-V5-pages.md`): a centred widget like the quick pick (`quickInput`
 background, a 1 point `widget.border`, radius 8, `shadow-xl`), a 35 point header (the title 13
 semibold, a 22 point `close` action), 22 point rows in the UI font: each command's title on the

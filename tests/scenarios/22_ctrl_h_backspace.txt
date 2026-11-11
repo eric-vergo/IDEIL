@@ -6,4 +6,4 @@ expect_row 0 ^   1  ab$
 raw \x08
 expect_row 0 ^   1  a$
 expect_row -1 Ln 1, Col 2
-expect_not IDEIL keys
+expect_not IDEiL keys

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# QA-0: capture the IDEIL window alone (`screencapture -l <window id>`); a clear message when
+# QA-0: capture the IDEiL window alone (`screencapture -l <window id>`); a clear message when
 # Screen Recording is not granted to the terminal. Same as `mac-drive.sh shot`.
 # Usage: bash scripts/mac-window-shot.sh <png>    (IDEIL_PID picks the process)
 set -u

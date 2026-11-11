@@ -212,7 +212,7 @@ def run (check : Check) : IO Unit := do
     discard <| IdeilGui.run (Stub.backend r) #[] (root? := some proj)
     let log ← Stub.take r
     check "W2 IdeilGui.run on a folder with a session: the title shows the restored B.lean"
-      (log.any fun l => (l.splitOn "B.lean — IDEIL").length > 1) s!"{log.filter (·.startsWith "init")}"
+      (log.any fun l => (l.splitOn "B.lean — IDEiL").length > 1) s!"{log.filter (·.startsWith "init")}"
     check "W2 IdeilGui.run: the session file still lists both tabs after the quit"
       (((← Ideil.Project.Session.loadFrom f rs).map (·.tabs.size)) == some 2) ""
     -- the menu: Reopen Session Tabs through pollMenu reopens a closed session tab

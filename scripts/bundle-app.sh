@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Build dist/IDEIL.app (macOS, Apple Silicon): the raylib editor as a double-clickable app.
+# Build dist/IDEiL.app (macOS, Apple Silicon): the raylib editor as a double-clickable app.
 #
 #   bash scripts/bundle-app.sh [--test] [--dmg] [--install] [--out DIR]
 #
-# Contents/MacOS/IDEIL      lake build ideil-gui, renamed: the only executable (CFBundleExecutable).
+# Contents/MacOS/IDEiL      lake build ideil-gui, renamed: the only executable (CFBundleExecutable).
 #                           WP3-U3b: c/ideil_gui_cocoa.m takes the Finder document (Apple Event)
 #                           (a file or, WP4-W1, a folder; none: the Welcome tab) before the Lean thread starts (docs/MAC-APP.md; the
 #                           mac/launcher.m exec shell is gone). Raylib is linked statically since F-A;
@@ -18,7 +18,7 @@
 # terminal `ideil` does (the app explains this if elan is missing).
 # --test   opens the app on a copy of tests/fixtures/ok.lean twice (document event, argv),
 #          each run closing itself after IDEIL_GUI_QUIT_MS and leaving a canvas PNG
-# --dmg    also writes dist/IDEIL-<version>-arm64.dmg
+# --dmg    also writes dist/IDEiL-<version>-arm64.dmg
 # --install copies the app to /Applications (or ~/Applications when that is not writable)
 # CODESIGN_IDENTITY (or IDEIL_SIGN_IDENTITY) overrides the ad-hoc signature ("-"), see docs/MAC-APP.md; RAYLIB_PREFIX as in the lakefile.
 set -eu
@@ -37,7 +37,7 @@ done
 [ "$(uname -s)" = Darwin ] || { echo "bundle-app: macOS only" >&2; exit 2; }
 version="$(sed -n 's/^def version : String := "\(.*\)"/\1/p' Ideil/Core/Version.lean)"
 out="$(mkdir -p "$out" && cd "$out" && pwd)"
-app="$out/IDEIL.app"; macos="$app/Contents/MacOS"; fw="$app/Contents/Frameworks"
+app="$out/IDEiL.app"; macos="$app/Contents/MacOS"; fw="$app/Contents/Frameworks"
 sign="${CODESIGN_IDENTITY:-${IDEIL_SIGN_IDENTITY:--}}"  # F-1 (QA6-102): a stable identity keeps the privacy grants
 
 echo "== lake build ideil-gui"
@@ -49,15 +49,15 @@ if [ -n "$dylib" ]; then
   base="$(basename "$dylib")"
 fi
 
-echo "== assemble $app (IDEIL $version)"
+echo "== assemble $app (IDEiL $version)"
 rm -rf "$app"
 mkdir -p "$macos" "$fw" "$app/Contents/Resources"
-cp .lake/build/bin/ideil-gui "$macos/IDEIL"
+cp .lake/build/bin/ideil-gui "$macos/IDEiL"
 if [ -n "$dylib" ]; then
   cp "$dylib" "$fw/$base"; chmod u+w "$fw/$base"
   install_name_tool -id "@rpath/$base" "$fw/$base" 2>/dev/null
-  install_name_tool -change "$dylib" "@executable_path/../Frameworks/$base" "$macos/IDEIL" 2>/dev/null
-  install_name_tool -delete_rpath "$(dirname "$dylib")" "$macos/IDEIL" 2>/dev/null || true
+  install_name_tool -change "$dylib" "@executable_path/../Frameworks/$base" "$macos/IDEiL" 2>/dev/null
+  install_name_tool -delete_rpath "$(dirname "$dylib")" "$macos/IDEiL" 2>/dev/null || true
 else
   rmdir "$fw"
 fi
@@ -67,7 +67,7 @@ printf 'APPL????' >"$app/Contents/PkgInfo"
 cp mac/IDEIL.icns "$app/Contents/Resources/IDEIL.icns"
 cp vendor/codicons/codicon.ttf "$app/Contents/Resources/codicon.ttf"  # round 5 V1
 cp mac/Credits.html "$app/Contents/Resources/Credits.html"
-bins=("$macos/IDEIL"); [ -n "$dylib" ] && bins+=("$fw/$base")
+bins=("$macos/IDEiL"); [ -n "$dylib" ] && bins+=("$fw/$base")
 if otool -L "${bins[@]}" | grep -q /opt/homebrew; then
   echo "bundle-app: a Homebrew path is still referenced:" >&2; otool -L "${bins[@]}" | grep /opt/homebrew >&2; exit 1
 fi
@@ -86,7 +86,7 @@ codesign --force --sign "$sign" "$macos/ideil-engine"
 
 echo "== codesign ($sign)"
 if [ -n "$dylib" ]; then codesign --force --sign "$sign" "$fw/$base"; fi
-codesign --force --sign "$sign" "$macos/IDEIL"
+codesign --force --sign "$sign" "$macos/IDEiL"
 codesign --force --sign "$sign" "$app"
 codesign --verify --deep --strict "$app"
 echo "   $(du -sh "$app" | cut -f1) $app"
@@ -126,15 +126,15 @@ if [ "$test" = 1 ]; then
 fi
 
 if [ "$dmg" = 1 ]; then
-  img="$out/IDEIL-$version-arm64.dmg"; rm -f "$img"
+  img="$out/IDEiL-$version-arm64.dmg"; rm -f "$img"
   echo "== hdiutil $img"
-  hdiutil create -quiet -volname IDEIL -srcfolder "$app" -ov -format UDZO "$img"
+  hdiutil create -quiet -volname IDEiL -srcfolder "$app" -ov -format UDZO "$img"
   echo "   $(du -sh "$img" | cut -f1) $img"
 fi
 
 if [ "$install" = 1 ]; then
   dest=/Applications; [ -w "$dest" ] || { dest="$HOME/Applications"; mkdir -p "$dest"; }
-  rm -rf "$dest/IDEIL.app"; cp -R "$app" "$dest/IDEIL.app"
-  echo "== installed $dest/IDEIL.app"
+  rm -rf "$dest/IDEiL.app"; cp -R "$app" "$dest/IDEiL.app"
+  echo "== installed $dest/IDEiL.app"
 fi
 echo "bundle-app: OK $app"

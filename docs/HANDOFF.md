@@ -25,7 +25,7 @@ WP-08 fix round 1 (start here: the two P0s, QA1-01 embedded crash on stack overf
 Step 0 after bootstrap: run `scripts/preflight.sh` and follow `docs/PREFLIGHT.md` (it also contains the first prompt for the new session, which tests subagents, worktrees, scheduling and permissions before any work package starts).
 
 ```
-git clone <repo> IDEIL && cd IDEIL && git checkout claude/ideil-research-scope-az6yia
+git clone <repo> ~/Github/IDEIL && cd ~/Github/IDEIL && git checkout claude/ideil-research-scope-az6yia
 xcode-select --install   # if not present
 brew install node@22 python@3.13
 scripts/bootstrap.sh     # elan + Lean 4.35.0, npm deps, pexpect/pyte, playwright, vendor/lean4lean + patch
@@ -51,7 +51,7 @@ The plan's test surface was "container first, Mac when linked". On the Mac itsel
 
 The night is over: WP-01..WP-16 are merged or ready to merge, and the final regression on the Mac is green (`docs/status/WP-16.md`). Start with `docs/NIGHT-REPORT.md` (verdict per step, every package, measurements, deviations, product decisions to review, open bugs, next steps). To check the build yourself: `source scripts/env.sh && bash scripts/mac-smoke.sh` (exit code = number of FAILs). `/tmp/ideil-preflight-mathlib` is needed for its Mathlib step and is gone after a reboot; `scripts/preflight.sh` recreates it.
 
-The GUI ships as a macOS app: `bash scripts/bundle-app.sh --test --install` builds `dist/IDEIL.app` and copies it to /Applications (docs/MAC-APP.md).
+The GUI ships as a macOS app: `bash scripts/bundle-app.sh --test --install` builds `dist/IDEiL.app` and copies it to /Applications (docs/MAC-APP.md).
 
 ## Round 6 (2026-11-10, in progress) — start here
 
@@ -66,6 +66,13 @@ Timeline: `docs/NIGHT-LOG-6.md`; status `docs/status/WP6-*.md`; decisions `docs/
 rules"): overseer makes no edits; agents with explicit models in worktrees; GUI-input lock; guarded
 `mac-drive.sh` only; **never restart, shut down, log out or sleep the machine**. Round 5's section below stays the
 reference for the `/tmp` test projects and the files / env vars.
+
+**Brand (A2).** The product is **IDEiL** in everything a person reads: UI, docs, the app (`IDEiL.app`, executable
+`Contents/MacOS/IDEiL`), the dmg and its volume. Unchanged on purpose: the `IDEIL_*` variables and the terminal's
+`IDEIL=1`, the binaries `ideil` / `ideil-gui` / `ideil-engine`, the Lean namespaces, `~/.config/ideil/`,
+`~/Library/Caches/ideil/`, the bundle id, the icon file name until the new logo lands, the repository directory.
+`bash scripts/brand-check.sh` (a `qa.sh` stage, with `--selftest`) fails on the old all-caps name and on misspellings in tracked
+files; historical documents (rounds 1-5) are listed in `scripts/brand-allow.txt` and stay as written.
 
 ## Round 2 complete (2026-10-25)
 
@@ -156,7 +163,7 @@ forks of verso / subverso / verso-blueprint, the in-app web viewer, blueprint fr
 "Dark 2026" look with all GUI chrome drawn in points, a feature-coverage matrix) is merged on the same branch up to
 V7 (`862ad7c`, all suites green there); F-3 (QA-3's fixes, incl. the P1 QA8-301 and the shutdown guard) is on
 `wt-f3`, on main as a fast-forward to `382e964` (main merged into `wt-f3` at `83083f7`), then R's final
-regression on `wt-r` (all suites green, QA8-321 fixed, journey on both real projects, `/Applications/IDEIL.app`
+regression on `wt-r` (all suites green, QA8-321 fixed, journey on both real projects, `/Applications/IDEiL.app`
 reinstalled; `docs/status/WP5-R.md`). Start with `docs/NIGHT-REPORT-5.md` (executive summary,
 verdict, Eric's items → delivered, forks, packages, behaviour reference, coverage, QA, measurements, incidents,
 decisions, open questions, open bugs, next steps).
@@ -261,7 +268,7 @@ after the restart; R confirmed (19:00) they match these commands: manifests at V
 | **`IDEIL_VIEWER=off\|force`**, **`IDEIL_GUI_BIN`** | — | terminal viewer off (browser) / forced (tests); viewer binary |
 | **`IDEIL_PX_CHROME=off`** | — | the cell GUI (no pixel chrome, no named targets) |
 | **`IDEIL_UI_TEXT=stb`** | — | V1's stb text path instead of CoreText |
-| **`IDEIL_TITLEBAR=native`** | — | native title bar + IDEIL's row instead of the unified title row |
+| **`IDEIL_TITLEBAR=native`** | — | native title bar + IDEiL's row instead of the unified title row |
 | **`IDEIL_CODICONS`** | — | without Codicons the glyphs stay text |
 | **`IDEIL_GUI_SCALE=1`** | — | 1x backing store on a Retina display (tests) |
 | **`IDEIL_GUI_UNFOCUSED`**, **`IDEIL_FAKE_LAKE_LOG`** | — | test hooks (inactive-window look; the fake lake logs its runs) |

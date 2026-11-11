@@ -1,4 +1,4 @@
-/* IDEIL raylib input shim (WP2-A), linked only into ideil-gui. Under 100 lines; see docs/PURITY.md.
+/* IDEiL raylib input shim (WP2-A), linked only into ideil-gui. Under 100 lines; see docs/PURITY.md.
  * Mouse, pointer shape, clipboard, window title and DPI scale. Every raylib call runs on the main thread via
  * ideil_gui_on_main (c/ideil_gui_main.c), like c/ideil_gui.c. Decoding is Lean (IdeilGui.Mouse). */
 #ifdef __APPLE__

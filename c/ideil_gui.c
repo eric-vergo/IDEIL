@@ -1,4 +1,4 @@
-/* IDEIL raylib shim (WP-14), linked only into ideil-gui. Under 100 lines; see docs/PURITY.md.
+/* IDEiL raylib shim (WP-14), linked only into ideil-gui. Under 100 lines; see docs/PURITY.md.
  * Every raylib call runs on the main thread via ideil_gui_on_main (c/ideil_gui_main.c).
  * HiDPI (WP2-P8): the canvas and the cells are in render (physical) pixels; `end` scales the
  * canvas onto the window, whose coordinates are points. */

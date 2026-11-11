@@ -1,4 +1,4 @@
-/* IDEIL GUI shared declarations (WP2-P8), included by the raylib shims c/ideil_gui*.c.
+/* IDEiL GUI shared declarations (WP2-P8), included by the raylib shims c/ideil_gui*.c.
  * Under 100 lines; see docs/PURITY.md. No code but `ideil_gui_dpi`: the main-thread macro and the globals that
  * c/ideil_gui.c (drawing), c/ideil_gui_win.c (cells, size), c/ideil_gui_font.c and
  * c/ideil_gui_input.c (mouse in canvas pixels) share. */

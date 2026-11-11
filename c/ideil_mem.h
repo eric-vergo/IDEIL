@@ -1,4 +1,4 @@
-/* IDEIL Step 3 memory intrinsics (WP-10). Force-included (-include) into the C that Lean emits
+/* IDEiL Step 3 memory intrinsics (WP-10). Force-included (-include) into the C that Lean emits
    for the IdeilSys modules, so each `@[extern]` declaration Lean writes binds to the static inline
    definition here and clang inlines it. Intrinsics only: no allocation policy lives in C.
    Every intrinsic takes and (for effects) returns a `size_t` token. Lean code threads the token

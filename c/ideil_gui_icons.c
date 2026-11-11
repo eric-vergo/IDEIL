@@ -1,4 +1,4 @@
-/* IDEIL GUI icons (round 5 V1, docs/decisions/WP5-V1-pixel-chrome.md), linked only into
+/* IDEiL GUI icons (round 5 V1, docs/decisions/WP5-V1-pixel-chrome.md), linked only into
  * ideil-gui. Under 100 lines; see docs/PURITY.md. The bundled Codicons font (vendor/codicons,
  * CC BY 4.0; Lean finds the file: `IdeilGui.Raylib.codiconPath`) loaded per pixel size with the
  * whole private-use block it fills (U+EA60-ECFF), an icon of `size` points drawn with its em box's

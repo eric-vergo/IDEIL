@@ -154,7 +154,7 @@ initialize paletteRef : IO.Ref (Array UInt32) ← IO.mkRef Palette.legacy
 initialize noDragRef : IO.Ref (Array Nat) ← IO.mkRef #[]
 
 /-- Round 5 V1: the bundled Codicons font: `IDEIL_CODICONS` (`off`: none), else next to the app
-(`IDEIL.app/Contents/Resources/codicon.ttf`) or in the source tree (`vendor/codicons/codicon.ttf`
+(`IDEiL.app/Contents/Resources/codicon.ttf`) or in the source tree (`vendor/codicons/codicon.ttf`
 from `.lake/build/bin`). -/
 def codiconPath : IO String := do
   if let some p ← IO.getEnv "IDEIL_CODICONS" then return if p == "off" then "" else p

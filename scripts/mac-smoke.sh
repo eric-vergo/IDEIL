@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# IDEIL morning smoke test on the Mac (PLAN.md "Verification (end-to-end)" item 8), one command
+# IDEiL morning smoke test on the Mac (PLAN.md "Verification (end-to-end)" item 8), one command
 # for a human:
 #
 #   bash scripts/mac-smoke.sh
@@ -8,7 +8,7 @@
 # raylib), `lake build --wfail`, the TUI for 3 s under the harness (prints its status bar),
 # native-test/run.sh (arm64 Mach-O objects vs Lean's C backend), rt-test/run.sh (Lean
 # allocator vs stock runtime), scripts/gui-smoke.sh (raylib window), scripts/bundle-app.sh --test
-# (dist/IDEIL.app opened on a file twice; E4b: it must also ship the supervised engine's worker
+# (dist/IDEiL.app opened on a file twice; E4b: it must also ship the supervised engine's worker
 # `ideil-engine`), and scripts/mathlib-check.sh --reuse-preflight when /tmp/ideil-preflight-mathlib exists.
 # Ends with a PASS/FAIL/SKIP table. Exit code = number of FAILs.
 #
@@ -86,7 +86,7 @@ if [ -x .lake/build/bin/ideil ]; then
   sleep 3
   "${H[@]}" text --plain >"$LOG/tui-screen.txt" 2>>"$LOG/tui.log"
   "${H[@]}" status >>"$LOG/tui.log" 2>&1
-  bar="$(grep 'IDEIL  ' "$LOG/tui-screen.txt" | tail -1 | sed 's/[[:space:]]*$//')"
+  bar="$(grep 'IDEiL  ' "$LOG/tui-screen.txt" | tail -1 | sed 's/[[:space:]]*$//')"
   alive=1; grep -q '"exited": *{' "$LOG/tui.log" && alive=0
   "${H[@]}" key C-q >/dev/null 2>&1; "${H[@]}" stop >/dev/null 2>&1
   rm -rf "$work"
@@ -116,16 +116,16 @@ step() {  # name logfile command...; PASS on exit 0. TAIL: lines echoed; KEY: re
 TAIL=3 KEY='^native: ' step "native-test (arm64 Mach-O)" "$LOG/native.log" bash native-test/run.sh
 TAIL=10 KEY='diff verdict' step "rt-test (Lean allocator)" "$LOG/rt.log" bash rt-test/run.sh
 TAIL=1 KEY='^gui-smoke' step "gui-smoke (raylib window)" "$LOG/gui.log" bash scripts/gui-smoke.sh
-TAIL=4 KEY='^bundle-app' step "bundle-app --test (IDEIL.app)" "$LOG/bundle.log" bash scripts/bundle-app.sh --test
+TAIL=4 KEY='^bundle-app' step "bundle-app --test (IDEiL.app)" "$LOG/bundle.log" bash scripts/bundle-app.sh --test
 # round 5 F-3 (QA8-309, QA8-302): the traffic lights (in-process presses + AXPress on the pinned pid) and short
 # presses through AppKit (in-process, nothing posted to the system: docs/QA-GUI.md "Safety")
 TAIL=2 KEY='^lights-check' step "lights-check (traffic lights, AX)" "$LOG/lights.log" bash tests/gui/mac_lights_check.sh tests/fixtures/ok.lean
 # E4b: the supervised engine (the default) needs its worker inside the bundle
 section "bundle ships ideil-engine"
-if [ -x dist/IDEIL.app/Contents/MacOS/ideil-engine ] && grep -q 'worker: PASS' "$LOG/bundle.log"; then
+if [ -x dist/IDEiL.app/Contents/MacOS/ideil-engine ] && grep -q 'worker: PASS' "$LOG/bundle.log"; then
   record "bundle ships ideil-engine" PASS 0 "Contents/MacOS/ideil-engine"
 else
-  record "bundle ships ideil-engine" FAIL 0 "no worker in dist/IDEIL.app/Contents/MacOS (or its test failed)"
+  record "bundle ships ideil-engine" FAIL 0 "no worker in dist/IDEiL.app/Contents/MacOS (or its test failed)"
 fi
 
 # ------------------------------------------------------------------ 7. Mathlib

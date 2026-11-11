@@ -14,7 +14,7 @@ point on a slider's band stands for the track cell of its row (`cellAt?`), so th
 
 **Sashes**: the gap between the side bar and the editor card (VS Code's 4 point sash) stands for the
 side bar's border cell (a drag resizes it); while dragged, or under the pointer, the sash shows
-`sash.hoverBorder` 4 points wide (VS Code delays the hover highlight 300 ms; IDEIL shows it at once).
+`sash.hoverBorder` 4 points wide (VS Code delays the hover highlight 300 ms; IDEiL shows it at once).
 The panel's sash is `PxPanel`'s; the infoview and split borders keep their cell rules (their
 lines are the decorations, in points).
 -/

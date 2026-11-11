@@ -175,7 +175,7 @@ inductive AppJob where
   -- B9 end
   -- F12 begin
   /-- Round 5 F-12 (QA8-110): read the theme file again (`ThemeFile.path`; answer:
-  `AppMsg.themeRead`), so View ▸ Custom Theme applies an edit made outside IDEIL. -/
+  `AppMsg.themeRead`), so View ▸ Custom Theme applies an edit made outside IDEiL. -/
   | readThemeFile
   -- F12 end
 deriving Repr, BEq, Inhabited
@@ -1273,10 +1273,10 @@ def tabBarItems (s : State) (w : Nat) : Bool × Bool × Array (Nat × Nat × Str
     last := i + 1
   return (left, last < n, out)
 
-/-- Window / terminal title: `IDEIL - name*`. -/
+/-- Window / terminal title: `IDEiL - name*`. -/
 def title (s : State) : String :=
   let star := if s.doc.dirty then "*" else ""
-  "IDEIL - " ++ s.cur.tabName ++ star
+  "IDEiL - " ++ s.cur.tabName ++ star
 
 /-- Width of the line-number gutter (number + space) under 1000 lines (`Layout.gutterWidthFor`). -/
 def gutterWidth : Nat := Layout.gutterWidth

@@ -2,7 +2,7 @@
 # Git ignore rules for quick open (round 5 F-3, QA8-306)
 
 VS Code's quick open leaves out what `.gitignore` ignores (`search.useIgnoreFiles`, on by default)
-and its `search.exclude` defaults. IDEIL reads the workspace root's `.gitignore` (and
+and its `search.exclude` defaults. IDEiL reads the workspace root's `.gitignore` (and
 `.git/info/exclude`) with the common subset of the syntax: blank lines and `#` comments skipped,
 `!` re-includes, a trailing `/` matches directories only, a pattern with a `/` before its end is
 anchored at the root, otherwise it matches a name at any depth; `*` and `?` within one name, a

@@ -1,4 +1,4 @@
-/* IDEIL web tabs (round 5 B8), ideil-gui only. Objective-C, ARC, under 100 lines; docs/PURITY.md and
+/* IDEiL web tabs (round 5 B8), ideil-gui only. Objective-C, ARC, under 100 lines; docs/PURITY.md and
  * docs/decisions/WP5-B8-webview-embed.md. One WKWebView per web tab id, in a host view (webview3.m) that is a
  * subview of the raylib window's content view above the GL view (show: frame in window points, top-left
  * origin; hide: hidden). Detached

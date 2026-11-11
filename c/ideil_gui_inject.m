@@ -1,4 +1,4 @@
-/* IDEIL GUI in-process test input (round 5 F-3: QA8-302, docs/decisions/WP5-F3-shutdown-incident.md),
+/* IDEiL GUI in-process test input (round 5 F-3: QA8-302, docs/decisions/WP5-F3-shutdown-incident.md),
  * linked only into ideil-gui. Objective-C, ARC. Under 100 lines; see docs/PURITY.md.
  * - ideil_gui_event_point: the point of the mouse event AppKit is dispatching (GLFW's button
  *   callback runs inside it), in content points from the top-left; GLFW's own cursor follows

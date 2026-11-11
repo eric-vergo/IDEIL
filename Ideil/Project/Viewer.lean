@@ -12,7 +12,7 @@ this module starts it with a pipe on its stdout and hands the lines to the termi
 `available` says whether a window can appear: `IDEIL_VIEWER` is not `off` (`force`: tests, no
 check but the binary), no `SSH_CONNECTION`,
 `launchctl managername` is `Aqua` (a GUI login session), and an `ideil-gui` binary exists
-(`IDEIL_GUI_BIN`, else beside the running executable, else `/Applications/IDEIL.app`). Otherwise
+(`IDEIL_GUI_BIN`, else beside the running executable, else `/Applications/IDEiL.app`). Otherwise
 the caller falls back to the browser.
 -/
 
@@ -27,7 +27,7 @@ def binary? : IO (Option System.FilePath) := do
     return if ← fileExists p then some p else none
   let here ← try some <$> IO.appPath catch _ => pure none
   let cands : List System.FilePath :=
-    (here.bind (·.parent) |>.map (· / "ideil-gui") |>.toList) ++ [⟨"/Applications/IDEIL.app/Contents/MacOS/IDEIL"⟩]
+    (here.bind (·.parent) |>.map (· / "ideil-gui") |>.toList) ++ [⟨"/Applications/IDEiL.app/Contents/MacOS/IDEiL"⟩]
   for c in cands do
     if ← fileExists c then return some c
   return none
