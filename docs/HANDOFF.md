@@ -67,6 +67,13 @@ rules"): overseer makes no edits; agents with explicit models in worktrees; GUI-
 `mac-drive.sh` only; **never restart, shut down, log out or sleep the machine**. Round 5's section below stays the
 reference for the `/tmp` test projects and the files / env vars.
 
+**Brand (A2).** The product is **IDEiL** in everything a person reads: UI, docs, the app (`IDEiL.app`, executable
+`Contents/MacOS/IDEiL`), the dmg and its volume. Unchanged on purpose: the `IDEIL_*` variables and the terminal's
+`IDEIL=1`, the binaries `ideil` / `ideil-gui` / `ideil-engine`, the Lean namespaces, `~/.config/ideil/`,
+`~/Library/Caches/ideil/`, the bundle id, the icon file name until the new logo lands, the repository directory.
+`bash scripts/brand-check.sh` (a `qa.sh` stage, with `--selftest`) fails on `IDEIL` and on misspellings in tracked
+files; historical documents (rounds 1-5) are listed in `scripts/brand-allow.txt` and stay as written.
+
 ## Round 2 complete (2026-10-25)
 
 Round 2 (`docs/PLAN-2.md`: editor features, infoview, file tree, navigation, GUI polish) is

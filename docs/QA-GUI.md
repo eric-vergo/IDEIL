@@ -98,7 +98,8 @@ bash scripts/mac-drive.sh fullshot /tmp/qa/screen.png # the whole screen
 ```
 
 `IDEIL_PID=<pid>` picks the process when several IDEiL processes run (default: the newest by
-pid, found with `ps`, matching `.../ideil-gui` or `IDEiL.app/Contents/MacOS/IDEiL`).
+pid, found with `ps`, matching `.../ideil-gui` or `IDEiL.app/Contents/MacOS/IDEiL`, case-insensitively, so an app
+built before the round-6 rename is found too).
 `scripts/mac-window-shot.sh <png>` is `shot` with a permission hint, and
 `scripts/mac-menu-check.sh` (U3's check) launches the app and passes when an `IDEiL` menu exists.
 
