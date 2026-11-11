@@ -8,12 +8,18 @@ import LeanTests.Support
 1. QA9-202: the toolbar's `Lean` on a blueprint page jumps to the declaration(s) the page
    documents (the `data-lean-decls` anchors of the built page, `BlueprintAnchors.declsInPage`): the
    node the URL's fragment names, else the page's nodes (a pick when several); on a page without
-   any it is dimmed with a tooltip and says so. Run from `LeanTests/Gui.lean`'s `main`. -/
+   any it is dimmed with a tooltip and says so.
+2. QA9-204: what a `lean:source/…` link may open (`BlueprintAnchors.resolveSource`,
+   `docs/decisions/WP6-F2-web-links.md`): a `.lean` file inside the project root (or one of its
+   top-level folders) or inside a package of `.lake/packages`, symbolic links resolved; never a `..`
+   path, an absolute path or a file a link inside the project points to elsewhere. (That a page's
+   script cannot follow a `lean:` link at all is the native side's: `tests/gui/f2_web_gesture.txt`.)
+Run from `LeanTests/Gui.lean`'s `main`. -/
 
 namespace R6F2Web
 
 open Ideil.Core Ideil.Term Ideil.UI
-open LeanTests.Support (Check evs hasJob)
+open LeanTests.Support (Check evs hasJob withRtTempDir)
 open Ideil.Project.BlueprintAnchors (declsInPage)
 
 /-- A page as the verso-blueprint fork writes it (the tags cut to what matters). -/
@@ -99,7 +105,44 @@ def leanButtonChecks (check : Check) : IO Unit := do
   let (_, c17) := evs s6 [.app (.webEvent "jump" id (url ++ "#n-rupert--statement"))]
   check "QA9-202 the detached strip's Lean: the same jump" (hasJob c17 (· == .findDecl "/w" "IsRupert")) s!"{repr c17}"
 
+/-- `ln -s target link` (the runtime has no symlink call; a test may spawn). -/
+def symlink (target link : System.FilePath) : IO Unit := do
+  discard <| IO.Process.output { cmd := "ln", args := #["-s", target.toString, link.toString] }
+
+def sourceBoundsChecks (check : Check) : IO Unit := withRtTempDir fun t => do
+  let root := t / "proj"
+  let out := t / "outside"
+  let pkgSrc := t / "pkgsrc"
+  for d in [root / "A", root / "Pkg" / "M", root / ".lake" / "packages" / "dep" / "D", out / "O", pkgSrc] do
+    IO.FS.createDirAll d
+  for f in [root / "A" / "B.lean", root / "Pkg" / "M" / "N.lean", root / ".lake" / "packages" / "dep" / "D" / "E.lean",
+            out / "secret.lean", out / "O" / "F.lean", root / "A" / "notes.txt", pkgSrc / "P.lean"] do
+    IO.FS.writeFile f "-- x\n"
+  symlink out (root / "Out")  -- a link inside the project to a folder outside
+  symlink pkgSrc (root / ".lake" / "packages" / "linked")  -- a package that is a link (a path dependency)
+  let r (rel : String) : IO (Option String) := do
+    return (← Ideil.Project.BlueprintAnchors.resolveSource root rel).map fun p =>
+      (p.toString.drop (root.toString.length + 1)).toString
+  check "QA9-204 lean:source: a module path under the root, a top-level folder, a package"
+    ((← r "A/B.lean") == some "A/B.lean" && (← r "M/N.lean") == some "Pkg/M/N.lean" &&
+     (← r "D/E.lean") == some ".lake/packages/dep/D/E.lean") s!"{← r "M/N.lean"}"
+  check "QA9-204 lean:source: `..` refused at any depth"
+    ((← r "../outside/secret.lean") == none && (← r "A/../../outside/secret.lean") == none && (← r "..") == none) ""
+  check "QA9-204 lean:source: absolute paths and `~` refused (the file exists)"
+    ((← r (out / "secret.lean").toString) == none && (← r "/etc/hosts") == none && (← r "~/x.lean") == none) ""
+  check "QA9-204 lean:source: a link inside the project to a folder outside is not followed"
+    ((← r "Out/secret.lean") == none && (← r "O/F.lean") == none) s!"{← r "O/F.lean"}"
+  check "QA9-204 lean:source: a package that is a link is a package (its own files only)"
+    ((← r "P.lean") == some ".lake/packages/linked/P.lean" && (← r "secret.lean") == none) s!"{← r "P.lean"}"
+  check "QA9-204 lean:source: only .lean files, no backslash or NUL"
+    ((← r "A/notes.txt") == none && (← r "A\\B.lean") == none && (← r "A/B.lean\x00") == none) ""
+  -- the link's own form: percent-encoding is decoded before the check
+  check "QA9-204 lean:source: an encoded absolute path is still refused"
+    ((RunWebJump.parse? "lean:source/%2Fetc%2Fhosts:1:0") == some (.source "/etc/hosts" 1 0) &&
+     !Ideil.Project.BlueprintAnchors.sourceRelOk "/etc/hosts") ""
+
 def run (check : Check) : IO Unit := do
   leanButtonChecks check
+  sourceBoundsChecks check
 
 end R6F2Web

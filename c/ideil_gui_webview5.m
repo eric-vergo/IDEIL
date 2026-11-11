@@ -2,7 +2,8 @@
  * Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo
  * The web tabs' navigation delegate (shared by every tab):
- * - lean: / ideil: links are cancelled and pushed as `jump <url>`;
+ * - lean: / ideil: links are cancelled and pushed as `jump <url>` when the user followed them (`userNav`), else
+ *   as `blocked <url>` (a page script's navigation; Lean only traces it);
  * - a link or form in the main frame, or a target=_blank window, to an http(s) origin other than the tab's
  *   own (the origin of the last page IDEiL loaded) is cancelled and pushed as `open <url>`: Lean opens it in
  *   the system browser (IDEIL_WEB_EXTERNAL=tab: in the tab);
@@ -29,6 +30,17 @@ static BOOL external(WKWebView *v, NSURL *u) {
   NSString *home = objc_getAssociatedObject(v, &kHome);
   return ![o isEqualToString:home ?: @""];
 }
+/* Whether a lean: / ideil: navigation comes from the user: a link activation (a click; a GUI script step's click
+ * runs through evaluateJavaScript, which WebKit treats as a user gesture) that WebKit marks user-initiated
+ * (`_isUserInitiated`, read only when this WebKit answers it). A page script's location change (type other) or
+ * synthetic click (no gesture) is not. With IDEIL_WEB_TRACE set every such navigation is logged. */
+static BOOL userNav(WKNavigationAction *a) {
+  SEL sel = NSSelectorFromString(@"_isUserInitiated");
+  BOOL known = [a respondsToSelector:sel], gesture = known ? [[a valueForKey:@"_isUserInitiated"] boolValue] : YES;
+  if (getenv("IDEIL_WEB_TRACE")) NSLog(@"ideil web scheme %@ type=%ld gesture=%@", a.request.URL.absoluteString,
+    (long)a.navigationType, known ? (gesture ? @"1" : @"0") : @"?");
+  return a.navigationType == WKNavigationTypeLinkActivated && gesture;
+}
 @interface IdeilTabDelegate : NSObject <WKNavigationDelegate, WKUIDelegate> @end
 @implementation IdeilTabDelegate
 /* decidePolicyForNavigationAction: jump, open (cancelled) or nav (allowed), as in the header. */
@@ -38,7 +50,7 @@ static BOOL external(WKWebView *v, NSURL *u) {
   BOOL main = !a.targetFrame || a.targetFrame.isMainFrame;
   BOOL link = a.navigationType == WKNavigationTypeLinkActivated || a.navigationType == WKNavigationTypeFormSubmitted;
   if ([s isEqualToString:@"lean"] || [s isEqualToString:@"ideil"]) {
-    ideil_webview_push(@"jump", i, u.absoluteString); h(WKNavigationActionPolicyCancel); return; }
+    ideil_webview_push(userNav(a) ? @"jump" : @"blocked", i, u.absoluteString); h(WKNavigationActionPolicyCancel); return; }
   if (main && link && external(v, u)) {
     ideil_webview_push(@"open", i, u.absoluteString); h(WKNavigationActionPolicyCancel); return; }
   if (main) ideil_webview_push(@"nav", i, u.absoluteString);
@@ -56,7 +68,10 @@ static BOOL external(WKWebView *v, NSURL *u) {
 }
 - (WKWebView *)webView:(WKWebView *)v createWebViewWithConfiguration:(WKWebViewConfiguration *)c  /* target=_blank: open, or load in place */
     forNavigationAction:(WKNavigationAction *)a windowFeatures:(WKWindowFeatures *)f {
-  if (external(v, a.request.URL)) ideil_webview_push(@"open", ideil_webview_id(v), a.request.URL.absoluteString);
+  NSString *s = a.request.URL.scheme.lowercaseString;  /* a lean: / ideil: window: as a link in place */
+  if ([s isEqualToString:@"lean"] || [s isEqualToString:@"ideil"])
+    ideil_webview_push(userNav(a) ? @"jump" : @"blocked", ideil_webview_id(v), a.request.URL.absoluteString);
+  else if (external(v, a.request.URL)) ideil_webview_push(@"open", ideil_webview_id(v), a.request.URL.absoluteString);
   else [v loadRequest:a.request];
   return nil;
 }

@@ -1,4 +1,6 @@
 import Ideil.Project.BlueprintManifest
+import Ideil.Project.ConfigDir  -- round 6 F-2: `canonical` (a `lean:source` path stays in the project)
+import Ideil.Core.Path
 
 /-!
 # Blueprint node of a declaration (round 5 B8, "Reveal in Blueprint")
@@ -123,21 +125,38 @@ def readyPage (dir : System.FilePath) : IO (Option String) := do
     if isReadyPage html then return some r
   return none
 
+/-- Round 6 F-2 (QA9-204): whether file `p` lies inside directory `base`, both with their symbolic
+links resolved (`ConfigDir.canonical`), so a link inside the project to elsewhere does not count. -/
+def within (base p : System.FilePath) : IO Bool := do
+  let b ← Ideil.Project.ConfigDir.canonical base.toString
+  let q ← Ideil.Project.ConfigDir.canonical p.toString
+  return q.startsWith (Ideil.Core.Path.withSlash b)
+
+/-- Round 6 F-2 (QA9-204): a `lean:source` path IDEiL may open: relative, no `..` part, no `~`,
+backslash or NUL, a `.lean` file. -/
+def sourceRelOk (rel : String) : Bool :=
+  !rel.isEmpty && !rel.startsWith "/" && !rel.startsWith "~" && !rel.contains '\\' && !rel.contains '\x00' &&
+    !(rel.splitOn "/").contains ".." && rel.endsWith ".lean"
+
 /-- The file of a source anchor's module-relative path `rel` (`Cayley/Soundness/X.lean`): under
 `root`, under one of its top-level directories (a package checked out beside the root, such as
-Noperthedron's `Noperthedron/`), or under `.lake/packages/*`. -/
+Noperthedron's `Noperthedron/`), or under `.lake/packages/*`. Round 6 F-2 (QA9-204,
+`docs/decisions/WP6-F2-web-links.md`): only a path `sourceRelOk` accepts, and only a file inside
+the root (for the first two) or inside that package's directory (`within`, links resolved); any
+other path is `none`, so a page's link cannot open a file outside the project and its packages. -/
 def resolveSource (root : System.FilePath) (rel : String) : IO (Option System.FilePath) := do
-  if rel.isEmpty || (rel.splitOn "/").contains ".." then return none
-  if ← fileExists (root / rel) then return some (root / rel)
+  if !sourceRelOk rel then return none
+  let ok (base p : System.FilePath) : IO Bool := do return (← fileExists p) && (← within base p)
+  if ← ok root (root / rel) then return some (root / rel)
   for d in (← listDir root).qsort (· < ·) do
     if d.startsWith "." then continue
     let p := root / d / rel
-    if ← fileExists p then return some p
+    if ← ok root p then return some p
   let pk := root / ".lake" / "packages"
   if ← isDir pk then
     for d in (← listDir pk).qsort (· < ·) do
       let p := pk / d / rel
-      if ← fileExists p then return some p
+      if ← ok (pk / d) p then return some p
   return none
 
 end Ideil.Project.BlueprintAnchors
