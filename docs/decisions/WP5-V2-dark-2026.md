@@ -11,7 +11,8 @@ No colour was typed by hand. `scripts/gen-theme-vscode.py` reads the VS Code ins
 `Ideil/UI/ThemeVsCode.lean`, one row per slot and preset (`dark2026Rows`, `darkModernRows`,
 `light2026Rows`, `darkPlusVsRows`, `lightPlusVsRows`) with the VS Code key, the value as VS Code
 writes it, its source, the alpha base and the blended value. `--check` regenerates and diffs it
-against the installed VS Code (run it after a VS Code update); `--dump <theme.json>` and
+against the installed VS Code (run it after a VS Code update; round 6 X2: against the vendored
+snapshot instead, `docs/decisions/WP6-X2-theme-sync.md`); `--dump <theme.json>` and
 `--contrast <theme.json>` print the rows and the contrast ratios.
 
 1. **Theme files** (`Contents/Resources/app/extensions/theme-defaults/themes/`): `2026-dark.json`

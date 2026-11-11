@@ -1,0 +1,2 @@
+{"name": "Fixture Base", "colors": {"editor.foreground": "#CCCCCC", "editor.background": "#1F1F1F"},
+ "tokenColors": [{"scope": "keyword", "settings": {"foreground": "#569CD6"}}]}
