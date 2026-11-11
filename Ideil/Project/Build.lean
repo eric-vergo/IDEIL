@@ -310,9 +310,33 @@ structure ResidentSession where
   restarting : IO.Ref Bool
   /-- The process is still running. -/
   alive : IO.Ref Bool
+  /-- When the session last served a request or a hint (`monoMs`): the idle timeout's clock. -/
+  lastUse : IO.Ref Nat
+  /-- This session's number (the idle watchdog stops only its own session). -/
+  id : Nat
+  /-- Its stdin was closed: closed once only (a second `close` of the number could hit the pipe
+  of the next session, which reuses it). -/
+  inClosed : IO.Ref Bool
 
 /-- The session (at most one). -/
 initialize residentSession : IO.Ref (Option ResidentSession) ← IO.mkRef none
+
+/-- Sessions started so far (`ResidentSession.id`). -/
+initialize residentCount : IO.Ref Nat ← IO.mkRef 0
+
+/-- Tests: the idle timeout in ms (`some none`: none), over the environment's. -/
+initialize residentIdleTest : IO.Ref (Option (Option Nat)) ← IO.mkRef none
+
+/-- How long an idle session lives (ms): `IDEIL_BLUEPRINT_RESIDENT_IDLE=<minutes>` (default 20),
+`off` keeps it until IDEiL quits or builds another workspace. A session holds the generator and
+its chapters' environments (about 6.5 GB on Rokicki), so it ends when nothing asked it anything for
+that long (`docs/decisions/WP6-F1-resident-idle.md`); the next build starts a new one. -/
+def residentIdleMs : IO (Option Nat) := do
+  if let some t ← residentIdleTest.get then return t
+  match (← IO.getEnv "IDEIL_BLUEPRINT_RESIDENT_IDLE").map (·.trimAscii.toString) with
+  | some "off" => return none
+  | some v => return some ((v.toNat?.getD 20) * 60_000)
+  | none => return some (20 * 60_000)
 
 /-- A fresh run for one request (no process of its own: the session's child, for `cancel`). -/
 private def requestRun (root : System.FilePath) (first : String) (child? : Option Ideil.Rt.IO.Child) :
@@ -340,12 +364,33 @@ private def residentLine (s : ResidentSession) (raw : String) : IO Unit := do
   r.lines.modify (·.push l)
   if let some d := parseResidentDone? l then
     s.current.set none
+    s.lastUse.set (← Ideil.Rt.IO.monoMs)
     finishRun r d.exit
 
 private partial def residentPump (s : ResidentSession) (rd : Ideil.Rt.IO.LineReader) : IO Unit := do
   let some l ← rd.next | return
   residentLine s l
   residentPump s rd
+
+/-- Close session `s`'s stdin, once. -/
+private def closeIn (s : ResidentSession) : IO Unit := do
+  if ← s.inClosed.modifyGet fun c => (c, true) then return
+  if let some stdin := s.child.stdin? then try stdin.close catch _ => pure ()
+
+/-- Every 10 s (a quarter of `idle` when shorter) until session `s` ends: once it has been idle (no request running, none sent) for
+`idle` ms, it is stopped (only if it is still the current session). -/
+private partial def residentWatch (s : ResidentSession) (idle : Nat) : IO Unit := do
+  IO.sleep (min 10_000 (max 100 (idle / 4))).toUInt32
+  if !(← s.alive.get) then return
+  let now ← Ideil.Rt.IO.monoMs
+  if (← s.current.get).isNone && now ≥ (← s.lastUse.get) + idle then
+    let cur ← residentSession.get
+    if cur.any (·.id == s.id) then
+      residentSession.set none
+      closeIn s
+      try s.child.kill 15 catch _ => pure ()
+    return
+  residentWatch s idle
 
 /-- Start a session whose first build is `r`'s. -/
 partial def spawnResident (root lake : System.FilePath) (args : Array String) (r : Run) :
@@ -361,8 +406,14 @@ partial def spawnResident (root lake : System.FilePath) (args : Array String) (r
   let current ← IO.mkRef (some { r with child? := some child })
   let restarting ← IO.mkRef false
   let alive ← IO.mkRef true
-  let s : ResidentSession := { root, args, lake, child, current, restarting, alive }
+  let lastUse ← IO.mkRef (← Ideil.Rt.IO.monoMs)
+  let id ← residentCount.modifyGet fun n => (n + 1, n + 1)
+  let inClosed ← IO.mkRef false
+  let s : ResidentSession := { root, args, lake, child, current, restarting, alive, lastUse, id, inClosed }
   residentSession.set (some s)
+  -- the idle timeout: a watchdog that ends this session after `residentIdleMs` without a request
+  if let some idle ← residentIdleMs then
+    let _ ← IO.asTask (prio := .dedicated) (residentWatch s idle)
   let pumpOf (fd? : Option Ideil.Rt.IO.Fd) : IO Unit := do
     let some fd := fd? | return
     try residentPump s (← Ideil.Rt.IO.LineReader.new fd) finally fd.close
@@ -373,7 +424,7 @@ partial def spawnResident (root lake : System.FilePath) (args : Array String) (r
     let _ ← IO.wait outT
     let _ ← IO.wait errT
     s.alive.set false
-    if let some stdin := child.stdin? then try stdin.close catch _ => pure ()
+    closeIn s
     let pending ← s.current.get
     s.current.set none
     if let some p := pending then
@@ -389,7 +440,7 @@ partial def spawnResident (root lake : System.FilePath) (args : Array String) (r
 def stopResident : IO Unit := do
   let some s ← residentSession.get | return
   residentSession.set none
-  if let some stdin := s.child.stdin? then try stdin.close catch _ => pure ()
+  closeIn s
   try s.child.kill 15 catch _ => pure ()
 
 /-- A request to the session of `root` started as `lake <args>` (a new one when there is none,
@@ -408,6 +459,7 @@ def startResidentBuild (root lake : System.FilePath) (args : Array String) (full
   | some s =>
     let r ← requestRun root s!"$ vbp resident ‹{residentRequest full}›" (some s.child)
     s.current.set (some r)
+    s.lastUse.set (← Ideil.Rt.IO.monoMs)
     let sent ← match s.child.stdin? with
       | some stdin => try stdin.writeAll (residentRequest full ++ "\n").toUTF8; pure true
                       catch _ => pure false
@@ -434,6 +486,7 @@ def prepareResident (root : System.FilePath) (path : String) : IO Bool := do
   let rootStr := root.toString ++ "/"
   let rel := if path.startsWith rootStr then (path.drop rootStr.length).toString else path
   let some stdin := s.child.stdin? | return false
+  s.lastUse.set (← Ideil.Rt.IO.monoMs)
   try stdin.writeAll s!"prepare {rel}\n".toUTF8; return true catch _ => return false
 
 /-- Round 6 S5: start a blueprint build. With `resident` (the project's VersoBlueprint has

@@ -173,6 +173,25 @@ def run (check : Check) : IO Unit := do
   check "S5 another workspace: its own session" (c8 == some 0 && m8 == "resident (new session)" &&
     (← countLines log "start") == 4) s!"{c8} {m8}"
   stopResident
+  -- F-1: the idle timeout ends a session nobody asked anything for a while; its stdin is closed
+  -- once (the next session's pipe may reuse the number)
+  residentIdleTest.set (some (some 600))
+  let (r9, m9) ← startResidentBuild root lake args false
+  let c9 ← waitRun r9
+  let live9 ← residentSession.get
+  IO.sleep 1500
+  let after ← residentSession.get
+  let alive9 ← match live9 with | some s => s.alive.get | none => pure true
+  check "F-1 resident idle: the session ends after the idle time (no request)"
+    (c9 == some 0 && m9 == "resident (new session)" && live9.isSome && after.isNone && !alive9) s!"{c9} {m9} {after.isSome} {alive9}"
+  for i in [0:3] do
+    let (r10, m10) ← startResidentBuild root lake args false
+    let c10 ← waitRun r10
+    check s!"F-1 resident idle: the next build starts a new session ({i})" (c10 == some 0 && m10 == "resident (new session)") s!"{m10}"
+    IO.sleep 1500
+  residentIdleTest.set (some none)
+  stopResident
+  residentIdleTest.set none
   let _ ← Ideil.Rt.IO.run { cmd := "/bin/rm", args := #["-rf", root.toString] }
 
 end R6S5Resident
