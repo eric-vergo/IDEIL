@@ -78,6 +78,27 @@ for the shutdown dialog). Built into the tools; every agent inherits it:
 7. The global HID tap is not used (`IDEIL_DRIVE_POST=hid` is a guarded override that is not to be
    used while the incident's mechanism is unexplained).
 
+## Disk and crash dumps (round 6 X1)
+
+On 2026-11-11 the disk filled: `~/Library/Application Support/Code/Crashpad` held 589 GiB in 465 dumps
+of 1-2 GiB (`docs/decisions/WP6-X1-crash-dumps.md`). A shell in a VS Code terminal inherits the task
+exception ports of VS Code's Crashpad handler, and so does every test child: each one that aborts
+(the deep-recursion fault fixture aborts `lean`, `ideil` or `ideil-engine` on purpose) got a full dump.
+
+1. Every test entry script sources `scripts/crashpad-off.sh` as its first command (`qa.sh`,
+   `tests/engine/run.sh`, `gui-smoke.sh`, `gui-regress.sh`, `mac-smoke.sh`, `mac-menu-check.sh`,
+   `bundle-app.sh`, `v3-shots.sh`, `gui-drive.sh`, `preflight.sh`, `mathlib-check.sh`), and
+   `tests/pty/harness_py.py` detaches itself: crashes then go to macOS's own ReportCrash (a ~40 KB
+   `.ips` in `~/Library/Logs/DiagnosticReports`, as for an app started from Finder). A new test entry
+   script gets the same line; a one-off command: `python3 -I scripts/crashpad_off.py <cmd> ...`.
+2. `scripts/qa.sh` ends with the `crashdump` stage: it fails when the run added a dump that names this
+   checkout and prints `<size> <executable> <dump>` for each. Any other suite:
+   `scripts/crashdump-check.sh run <cmd> ...`; `scripts/crashdump-check.sh status` lists the folders.
+   The check only reads the Crashpad folders.
+3. **Agents never delete anything under `~/Library/Application Support/Code/`** (dumps included): note
+   the files and hand them to the overseer, who clears them with the owner's approval.
+4. Watch `df -h /` on long runs; below 100 GiB free, stop and report.
+
 ## Real input: `scripts/mac-drive.sh`
 
 ```

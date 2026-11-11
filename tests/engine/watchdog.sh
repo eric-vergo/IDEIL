@@ -7,6 +7,7 @@
 # Sourced by tests/engine/run.sh (needs $bin, $fx, $out, pass/fail counters) or run alone.
 set -u
 if [ -z "${bin:-}" ]; then
+  source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"  # round 6 X1
   here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; root="$(cd "$here/../.." && pwd)"
   cd "$root" || exit 1
   # shellcheck source=/dev/null

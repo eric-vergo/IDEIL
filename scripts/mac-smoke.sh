@@ -16,6 +16,7 @@
 # docs/qa/deps/shots/*.txt with fresh timings; if that directory was clean before the run it is
 # restored with `git checkout` afterwards (MAC_SMOKE_KEEP_SHOTS=1 keeps the new files).
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 99
 # shellcheck disable=SC1091

@@ -17,6 +17,13 @@ import pexpect
 import pyte
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Round 6 X1: detach from a crash handler inherited from the terminal (VS Code's Crashpad dumps
+# 1-2 GiB per aborting test child, e.g. the deep-recursion fixture), also when this suite is run
+# directly with `python3 -m unittest` rather than through scripts/qa.sh.
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import crashpad_off  # noqa: E402
+sys.path.pop(0)
+crashpad_off.detach()
 # macOS puts tempfile under /var/folders/<two long segments>/T. At 80 columns that path
 # overflows the status bar (QA1-08) and hides the "Ln, Col" and dirty markers the tests
 # wait for, so every test module's mkdtemp lands in the short /tmp instead. Linux: unchanged.

@@ -311,6 +311,8 @@ target ideil_gui_px_o pkg : System.FilePath := guiObj pkg "ideil_gui_px"
 target ideil_gui_icons_o pkg : System.FilePath := guiObj pkg "ideil_gui_icons"
 /-- Round 5 V3 (docs/decisions/WP5-V3-chrome.md): the canvas tile by tile, the cursor at a point. -/
 target ideil_gui_tiles_o pkg : System.FilePath := guiObj pkg "ideil_gui_tiles"
+/-- Round 6 T0 (docs/decisions/WP6-T0-display.md): `IDEIL_GUI_SCALE=2`, a 2x offscreen frame on a 1x display. -/
+target ideil_gui_scale_o pkg : System.FilePath := guiObj pkg "ideil_gui_scale"
 /-- Round 5 V4 (docs/decisions/WP5-V4-rendering.md): anti-aliased rounded rectangles. -/
 target ideil_gui_shape_o pkg : System.FilePath := guiObj pkg "ideil_gui_shape"
 /-- Round 5 V4 (docs/decisions/WP5-V4-text.md): UI text from CoreText glyphs (atlas in C, raster in ObjC). -/
@@ -525,6 +527,7 @@ lean_exe «ideil-gui» where
     ideil_gui_webtest_o,  -- WP5-T1b
     ideil_gui_ui_o, ideil_gui_px_o, ideil_gui_icons_o,  -- round 5 V1
     ideil_gui_tiles_o,  -- round 5 V3
+    ideil_gui_scale_o,  -- round 6 T0
     ideil_gui_shape_o, ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o, ideil_gui_titlebar_o,  -- round 5 V4
     ideil_gui_r6_a]  -- round 6 M2 (math, imgmem) and A3 (webview5, inject2), one archive
   -- `-e`: start at the trampoline in c/ideil_gui_main.c (see docs/decisions/WP-14-main-thread.md).
