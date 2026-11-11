@@ -13,7 +13,7 @@ set -u
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 2
 n=${1:-20}; live=${2:-on}
 tmp="$(mktemp -d /tmp/ideil-a4-live.XXXXXX)"; inj="$tmp/inject"; : >"$inj"
-cp Ideil/UI/Layout.lean "$tmp/Demo.lean"
+cp Ideil/UI/Layout/Cells.lean "$tmp/Demo.lean"  # a long Lean file (Layout.lean only re-exports since B5a)
 IDEIL_GUI_INJECT="$inj" IDEIL_GUI_STDERR=1 IDEIL_GUI_LIVE_LOG=1 IDEIL_GUI_LIVE_MARK=1 IDEIL_GUI_LIVE="$live" \
   IDEIL_CONFIG="$tmp/config" IDEIL_RECENT=off IDEIL_THEME=off IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off \
   IDEIL_BLUEPRINT_CACHE="$tmp/bp" IDEIL_TRASH="$tmp/trash" IDEIL_RECOVERY=off IDEIL_ENGINE=off \
