@@ -66,7 +66,7 @@ private def termSize : IO (Nat × Nat) := do
   let r := if r == 0 then 24 else r.toNat
   return (c, r)
 
-/-- Where a dirty buffer is written if IDEIL dies from a signal (QA1-01/03). -/
+/-- Where a dirty buffer is written if IDEiL dies from a signal (QA1-01/03). -/
 def recoveryPath (p : System.FilePath) : System.FilePath := p.toString ++ ".ideil-recover"
 
 /-- The bytes a save would write. -/

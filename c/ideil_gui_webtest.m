@@ -1,4 +1,4 @@
-/* IDEIL web tabs: the scripted GUI's page queries (WP5-T1b test hook), ideil-gui only. Objective-C, ARC,
+/* IDEiL web tabs: the scripted GUI's page queries (WP5-T1b test hook), ideil-gui only. Objective-C, ARC,
  * under 100 lines; docs/PURITY.md and docs/decisions/WP5-T1b-harness.md. `web` and `expect page` script
  * steps (IdeilGui/Script.lean, IdeilGui/WebTest.lean) run a query in tab `id`'s page and get the answer back
  * as the event "evalr\tid\ttag\tresult" (c/ideil_gui_webview.m's queue; IdeilGui.Probe keeps it). A query is

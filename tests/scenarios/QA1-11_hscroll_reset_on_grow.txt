@@ -5,5 +5,5 @@ key End
 expect Ln 1, Col 55
 resize 100 24
 key C-l
-expect_row -1 ^IDEIL  .*Ln 1, Col 55
+expect_row -1 ^IDEiL  .*Ln 1, Col 55
 expect_row 0 ^   1  theorem t \(p q : Prop\)

@@ -1,4 +1,4 @@
-/* IDEIL web tabs: find in page (round 5 B7), ideil-gui only. Objective-C, ARC, under 100 lines;
+/* IDEiL web tabs: find in page (round 5 B7), ideil-gui only. Objective-C, ARC, under 100 lines;
  * docs/PURITY.md. WKWebView on macOS has no find bar of its own (`performTextFinderAction:` reaches no
  * responder: B8's Cmd-F did nothing), so Cmd-F with a page focused runs this script in the page: a small
  * bar (input, "n of m") fixed at the top right; typing marks every match (CSS Custom Highlight API: the

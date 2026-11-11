@@ -20,3 +20,9 @@ only).
   `6602a5c8`, `sbs` `bcdd9406` pushed to `origin`. verso `lake test` 766/0, browser 118 passed; verso-blueprint on
   the new verso: build/test exit 0, browser 6 failed / 92 passed = baseline; `/tmp/s6-noper` site exit 0. Shots
   `docs/qa/round7/s6/`; status `docs/status/WP6-S6.md`.
+- 2026-11-10 23:35  A2 done on `wt-a2` (rebrand to IDEiL; bundle `IDEiL.app`, executable `Contents/MacOS/IDEiL`,
+  dmg / volume `IDEiL`; gate `scripts/brand-check.sh` + `brand-allow.txt` as `qa.sh` stages): qa.sh PASS (full,
+  535 s; unit 1076, stub 2310, engine-unit 303, pty 222, brand PASS), home-leak clean ×3, gui-smoke PASS, gui-regress
+  PASS (goldens v3_0/v3_3/v3_4/v3_5/v3_6 regenerated after two identical runs), bundle-app --test --dmg OK,
+  mac-menu-check PASS, mac-smoke PASS; shots `docs/qa/round7/a2/`; `/Applications` not touched. Status
+  `docs/status/WP6-A2.md`.

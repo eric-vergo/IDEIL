@@ -38,7 +38,7 @@ class F2R4Test(unittest.TestCase):
 
     def palette(self, a, title):
         a.send_keys("<F1>")
-        a.wait_for(r"IDEIL commands")
+        a.wait_for(r"IDEiL commands")
         a.send_keys(title)
         a.wait_for(title)
         a.send_keys("<Enter>")
@@ -49,7 +49,7 @@ class F2R4Test(unittest.TestCase):
         a.wait_for(r"untitled-1\.lean")
         text = a.text()
         self.assertNotIn("Users ›", text)
-        self.assertNotIn("IDEIL › untitled", text)
+        self.assertNotIn("IDEiL › untitled", text)
         # the breadcrumbs row of the focused (right) group shows the bare name
         rows = [r for r in text.split("\n") if "untitled-1.lean" in r and "›" not in r.split("untitled-1.lean")[0].split("│")[-1]]
         self.assertTrue(rows, text)

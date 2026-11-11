@@ -1,4 +1,4 @@
-/* IDEIL terminal shim. Keep under 100 lines; every function listed in docs/PURITY.md. */
+/* IDEiL terminal shim. Keep under 100 lines; every function listed in docs/PURITY.md. */
 #include <lean/lean.h>
 #include <termios.h>
 #include <unistd.h>
@@ -37,7 +37,7 @@ static void write_recovery(void) {
 static void on_fatal(int sig) {
   if (!g_dying) {
     g_dying = 1; write_recovery(); restore_tty();
-    static const char a[] = "IDEIL crashed (details: ", b[] = "). Unsaved edits: <file>.ideil-recover\n";
+    static const char a[] = "IDEiL crashed (details: ", b[] = "). Unsaved edits: <file>.ideil-recover\n";
     if ((sig == SIGSEGV || sig == SIGBUS || sig == SIGABRT) && write(STDOUT_FILENO, a, sizeof a - 1) > 0
         && write(STDOUT_FILENO, g_elog, strlen(g_elog)) > 0) g_dying = write(STDOUT_FILENO, b, sizeof b - 1);
   }

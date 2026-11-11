@@ -1,4 +1,4 @@
-/* IDEIL Open Folder / Open File panel (WP4-W1) and documents sent to the running app (F-1,
+/* IDEiL Open Folder / Open File panel (WP4-W1) and documents sent to the running app (F-1,
  * QA7-101), linked only into ideil-gui. Objective-C, ARC. Under 100 lines; see docs/PURITY.md
  * ("Objective-C shims").
  * - ideil_gui_pick_path(folder, startDir): an NSOpenPanel choosing one directory (folder) or one
@@ -9,7 +9,7 @@
  *   ignores key equivalents when the key window is not the main window (c/ideil_gui_menu.m).
  *   F-1 (QA7-102): afterwards the editor window (the key window from before) is made key again
  *   and its view first responder, so keys reach the editor without a click.
- * - ideil_gui_open_poll(): the paths of the open-documents Apple Events (`open -a IDEIL x`, a Dock
+ * - ideil_gui_open_poll(): the paths of the open-documents Apple Events (`open -a IDEiL x`, a Dock
  *   or Finder drop, Finder's Open With) received since the last call. F-1 (QA7-101): after
  *   launch GLFW's application delegate has no application:openFiles:, so AppKit gave the event
  *   to NSDocumentController, which failed and ran an error NSAlert modally inside whatever main
@@ -32,7 +32,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_pick_path(uint8_t folder, b_lean_obj_arg star
       p.canChooseFiles = folder == 0;
       p.allowsMultipleSelection = NO;
       p.canCreateDirectories = folder != 0;
-      p.message = folder ? @"Open a folder as the IDEIL workspace" : @"Open a file in IDEIL";
+      p.message = folder ? @"Open a folder as the IDEiL workspace" : @"Open a file in IDEiL";
       p.prompt = @"Open";
       BOOL isDir = NO;
       if (dir.length && [NSFileManager.defaultManager fileExistsAtPath:dir isDirectory:&isDir] && isDir)

@@ -15,7 +15,7 @@ wide (`--vscode-hover-maxWidth`); the signature a code block in the editor font 
 Lean's token colours), a rule between it and the docstring (`hr`: the border colour across the
 widget, margins 4 / −4), the docstring's Markdown in the UI font at 13 on 19 point lines (code spans
 in the editor font on `textCodeBlock.background` r3, bold, links in `textLink.foreground`, bullets
-20 in), blocks 8 apart; IDEIL's `Go to Definition` link in VS Code's hover status bar (22 high, 12
+20 in), blocks 8 apart; IDEiL's `Go to Definition` link in VS Code's hover status bar (22 high, 12
 point, `editorHoverWidget.statusBarBackground`, a border line above). Taller than its room: the
 contents scroll (the wheel, as before) with a slider while the pointer is over it.
 

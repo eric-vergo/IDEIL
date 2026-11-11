@@ -221,7 +221,7 @@ def parity (check : Check) : IO Unit := do
   let r := (gd.runMenuAction Command.run (.closeRight 1)).1
   check "QA8-319 Close to the Right of b.lean: c.lean closes, the unsaved d.lean stays"
     (r.docs.map (·.doc.path.toString) == #["/w/a.lean", "/w/b.lean", "/w/d.lean"] && r.cur.doc.path.toString == "/w/b.lean") s!"{r.docs.map (·.doc.path)}"
-  -- the split button with two groups: no join, IDEIL's maximum said
+  -- the split button with two groups: no join, IDEiL's maximum said
   let sp := (Command.run .splitEditor g).1
   let some st2 := (PxTabs.strips sp)[1]? | check "QA8-319 second strip" false ""; return
   let some (_, b2) := (PxTabs.actionBoxes st2).find? (·.1 == PxTabs.cpSplit) | check "QA8-319 split box" false ""; return

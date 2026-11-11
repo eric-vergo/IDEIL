@@ -32,7 +32,7 @@ class FATest(unittest.TestCase):
         e.update(env)
         a = App(self.path, cols, rows, env=e)
         self.apps.append(a)
-        a.wait_for(r"IDEIL  ")
+        a.wait_for(r"IDEiL  ")
         return a
 
     def test_qa6_a10_big_paste_is_fast(self):

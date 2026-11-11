@@ -1,4 +1,4 @@
-/* IDEIL web tabs, part 4 (round 5 F-12), ideil-gui only. Objective-C, ARC, under 100 lines; docs/PURITY.md.
+/* IDEiL web tabs, part 4 (round 5 F-12), ideil-gui only. Objective-C, ARC, under 100 lines; docs/PURITY.md.
  * ideil_webview_store (QA8-109): the website data store of every web view. An isolated run (IDEIL_CONFIG set:
  * `off` or a file, as the QA and test runs do) gets a non-persistent store, so nothing of it (localStorage,
  * cookies, the HTTP cache) lands in ~/Library/WebKit/<bundle id> or ~/Library/Caches/<bundle id>; WebKit has no
@@ -8,7 +8,7 @@
  * the view (the URL stays in the tab: Lean keeps it; ⟳ loads it again).
  * ideil_webview_raise_main (QA8-104): the main window to the front (a jump from a detached page).
  * ideil_gui_webview_holes (round 5 V4): holes in a docked page's host view (a CAShapeLayer mask, even-odd)
- * where IDEIL's pixel overlays are (rects in window points from the top-left): the GL view under the page
+ * where IDEiL's pixel overlays are (rects in window points from the top-left): the GL view under the page
  * shows through, so a toast, a menu, the quick pick or a dialog is never hidden by a page; a modal one also
  * takes the keyboard back from the page. */
 #ifdef __APPLE__

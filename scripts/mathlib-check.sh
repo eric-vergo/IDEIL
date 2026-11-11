@@ -38,7 +38,7 @@ for a in "$@"; do
   esac
 done
 
-IDEIL="$HERE/.lake/build/bin/ideil"
+ideil_bin="$HERE/.lake/build/bin/ideil"
 ENGINE="$HERE/.lake/build/bin/ideil-engine"
 H=(node "$HERE/tests/harness/cli.mjs")
 OUT="$HERE/docs/qa/deps/shots"
@@ -52,7 +52,7 @@ now() { python3 -c 'import time; print("%.3f" % time.time())'; }
 since() { python3 -c "import sys; print('%.1f' % (float(sys.argv[2]) - float(sys.argv[1])))" "$1" "$(now)"; }
 say() { printf '== %s\n' "$*"; }
 
-for b in "$IDEIL" "$ENGINE"; do
+for b in "$ideil_bin" "$ENGINE"; do
   [ -x "$b" ] || { echo "mathlib-check: $b missing; run: lake build ideil ideil-engine" >&2; exit 2; }
 done
 
@@ -185,8 +185,8 @@ open_file() {
   local e=$1 file=$2 t0 r
   OPEN_OK=0; PEAK_MB=0; RSS_MB=0
   t0=$(now)
-  "${H[@]}" start --cols 120 --rows 40 --env "IDEIL_ENGINE=$e" -- "$IDEIL" "$DIR/$file" >/dev/null || return
-  "${H[@]}" expect --timeout 20000 "IDEIL  " >/dev/null || return
+  "${H[@]}" start --cols 120 --rows 40 --env "IDEIL_ENGINE=$e" -- "$ideil_bin" "$DIR/$file" >/dev/null || return
+  "${H[@]}" expect --timeout 20000 "IDEiL  " >/dev/null || return
   local deadline; deadline=$(python3 -c "print(int($(now)) + 180)")
   while [ "$(python3 -c 'import time; print(int(time.time()))')" -lt "$deadline" ]; do
     if "${H[@]}" expect --timeout 500 "$e ✓" >/dev/null 2>&1; then OPEN_OK=1; break; fi

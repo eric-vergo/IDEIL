@@ -56,7 +56,7 @@ class B6ScratchTest(unittest.TestCase):
 
     def palette(self, a, title):
         a.send_keys("<F1>")
-        a.wait_for(r"IDEIL commands")
+        a.wait_for(r"IDEiL commands")
         a.send_keys(title)
         a.wait_for(title.replace("(", r"\(").replace(")", r"\)").replace("…", "."))
         time.sleep(0.15)

@@ -82,7 +82,7 @@ class _Project:
     def app(self, path, cols=COLS):
         a = App(path, cols, ROWS, env={"IDEIL_ENGINE": self.ENGINE, "IDEIL_DEBOUNCE_MS": "0"})
         self.apps.append(a)
-        a.wait_for(r"IDEIL  ")
+        a.wait_for(r"IDEiL  ")
         return a
 
     def idle(self, a, timeout=40):

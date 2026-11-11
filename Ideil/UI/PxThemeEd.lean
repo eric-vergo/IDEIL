@@ -4,7 +4,7 @@ import Ideil.UI.Codicon
 /-!
 # The Color Theme Editor's slot list in pixels (round 5 V5, VIS-047)
 
-An IDEIL page (no VS Code original), restyled after the chrome's settings-like lists
+An IDEiL page (no VS Code original), restyled after the chrome's settings-like lists
 (`docs/decisions/WP5-V5-pages.md`): over the cell list (`ThemeEditor.draw` stays: the terminal's
 page and every cell rule), a 32 point bar with the buttons in VS Code's button styles (Save primary,
 Reset / Light+ secondary) and the theme's name; 22 point rows in the UI font: group headers 13

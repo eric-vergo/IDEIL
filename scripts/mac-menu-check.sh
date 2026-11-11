@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# WP3-U3 verification (built on QA-0's mac-drive.sh): launch IDEIL.app on a copy of ok.lean, then
-#   1. menus:   the menu bar (System Events) is exactly `Apple, IDEIL, File, Edit, View, Go, Lean, Git, Blueprint, Terminal, Window`
-#               and IDEIL is the frontmost process;
+# WP3-U3 verification (built on QA-0's mac-drive.sh): launch IDEiL.app on a copy of ok.lean, then
+#   1. menus:   the menu bar (System Events) is exactly `Apple, IDEiL, File, Edit, View, Go, Lean, Git, Blueprint, Terminal, Window`
+#               and IDEiL is the frontmost process;
 #   2. sidebar: View > Toggle Sidebar clicked through the real menu bar changes the window
 #               (before/after window shots, printed; read them to see the sidebar go);
 #   3. save:    a typed character, then File > Save from the menu bar, reaches the file on disk;
-#   4. quit:    IDEIL > Quit IDEIL (routed through Command.quit) ends the clean process.
+#   4. quit:    IDEiL > Quit IDEiL (routed through Command.quit) ends the clean process.
 # Prints PASS/FAIL per step and overall. Leaves every process it did not start alone.
-# Usage: bash scripts/mac-menu-check.sh [path/to/IDEIL.app] [shot-dir]
-#   default app: dist/IDEIL.app when present, else /Applications/IDEIL.app; shots: /tmp/ideil-menu-shots
+# Usage: bash scripts/mac-menu-check.sh [path/to/IDEiL.app] [shot-dir]
+#   default app: dist/IDEiL.app when present, else /Applications/IDEiL.app; shots: /tmp/ideil-menu-shots
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/.." && pwd)"
 app="${1:-}"
 if [ -z "$app" ]; then
-  if [ -d "$root/dist/IDEIL.app" ]; then app="$root/dist/IDEIL.app"; else app=/Applications/IDEIL.app; fi
+  if [ -d "$root/dist/IDEiL.app" ]; then app="$root/dist/IDEiL.app"; else app=/Applications/IDEiL.app; fi
 fi
 shots="${2:-/tmp/ideil-menu-shots}"; mkdir -p "$shots"
 [ -d "$app" ] || { echo "mac-menu-check: FAIL (no app at $app)"; exit 1; }
@@ -35,7 +35,7 @@ menus="$(bash "$here/mac-drive.sh" menus)"
 echo "menu bar of pid $pid ($app):"
 if [ -n "$menus" ]; then echo "$menus" | sed 's/^/  /'; else echo "  (none: the process has no menu bar)"; fi
 got="$(echo "$menus" | paste -sd, - | sed 's/,/, /g')"
-want="Apple, IDEIL, File, Edit, View, Go, Lean, Git, Blueprint, Terminal, Window"  # round 4 B1: Blueprint; M3: Lean, Git, Terminal
+want="Apple, IDEiL, File, Edit, View, Go, Lean, Git, Blueprint, Terminal, Window"  # round 4 B1: Blueprint; M3: Lean, Git, Terminal
 if [ "$got" = "$want" ]; then step menus PASS "$got"; else step menus FAIL "want: $want"; fi
 if [ "$front" = "$pid" ]; then step frontmost PASS; else step frontmost FAIL "frontmost pid $front"; fi
 
@@ -58,7 +58,7 @@ if bash "$here/mac-drive.sh" menu View "Toggle Sidebar"; then
   else step sidebar PASS "$shots/sidebar-before.png -> $shots/sidebar-after.png"; fi
 else step sidebar FAIL "mac-drive.sh menu View \"Toggle Sidebar\" failed"; fi
 
-# the keystroke needs IDEIL frontmost; a second try covers a focus change during the step
+# the keystroke needs IDEiL frontmost; a second try covers a focus change during the step
 for try in 1 2; do
   bash "$here/mac-drive.sh" activate
   sleep 0.5
@@ -71,10 +71,10 @@ done
 if head -c 1 "$work/ok.lean" | grep -q Z; then step save PASS "File > Save wrote the typed Z (try $try)"
 else step save FAIL "$(head -1 "$work/ok.lean")"; fi
 
-bash "$here/mac-drive.sh" menu IDEIL "Quit IDEIL"
+bash "$here/mac-drive.sh" menu IDEiL "Quit IDEiL"
 for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
 if kill -0 "$pid" 2>/dev/null; then
-  step quit FAIL "still running after IDEIL > Quit IDEIL"
+  step quit FAIL "still running after IDEiL > Quit IDEiL"
   for _ in $(seq 1 40); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done  # IDEIL_GUI_QUIT_MS
   kill "$pid" 2>/dev/null
 else step quit PASS; fi

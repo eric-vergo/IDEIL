@@ -1,0 +1,31 @@
+# scripts/brand-check.sh allow list. One entry per line, each with its reason after " # ":
+#   <glob>                   the whole file is skipped
+#   <glob> @@ <perl regex>   occurrences inside a match of the regex on a line of that file are allowed
+# Historical documents keep the name they were written with ("IDEIL", rounds 1-5); round-6 and later
+# documents and everything current use IDEiL.
+
+scripts/brand-allow.txt              # this list
+scripts/brand-check.sh               # the gate: its comments and self-test spell out the forbidden forms
+scripts/mac-icon.py                  # the logo script draws the old name; the new logo (round 6 A1b) replaces it
+
+docs/NIGHT-LOG*.md                   # night logs: dated records, written as they happened
+docs/NIGHT-REPORT.md                 # round 1 report (historical)
+docs/NIGHT-REPORT-[1-5].md           # round 2-5 reports (historical)
+docs/PLAN.md                         # round 1 plan (historical)
+docs/PLAN-[2-5].md                   # round 2-5 plans (historical)
+docs/plan[2-4]/**                    # round 2-4 design notes (historical)
+docs/status/WP-*                     # round 1 status files (historical)
+docs/status/WP[1-5]-*                # round 2-5 status files (historical)
+docs/status/PREFLIGHT-AGENT.md       # round 1 preflight record (historical)
+docs/decisions/WP-*                  # round 1 decisions (historical)
+docs/decisions/WP[1-5]-*             # round 2-5 decisions (historical)
+docs/decisions/mac-app-bundle.md     # round 2 decision on the bundle (historical)
+docs/decisions/repo-language-stats.md  # round 3 decision (historical)
+docs/qa/round[1-6]/**                # QA passes of rounds 1-5 (round1..round6 directories; historical)
+docs/qa/deps/**                      # dependency QA notes (historical)
+docs/qa/final/**                     # round 1 final regression screens (historical)
+docs/qa/BUGS.md                      # bug rows before QA9 are historical; new rows (QA9-…) are written with IDEiL
+docs/research/**                     # dated research notes (historical)
+
+docs/PLAN-6.md @@ `[^`]*`|`[^`]*$|"[^"]*"    # round 6 plan: quotes the old name (code spans, also one left open at the line end) where it describes the rename
+Ideil/UI/App.lean @@ "IDEIL"         # the terminal's IDEIL=1 variable (name kept on purpose)

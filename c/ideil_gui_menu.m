@@ -1,4 +1,4 @@
-/* IDEIL macOS menu bar and activation (WP3-U3), linked only into ideil-gui. Objective-C, ARC.
+/* IDEiL macOS menu bar and activation (WP3-U3), linked only into ideil-gui. Objective-C, ARC.
  * Under 100 lines; see docs/PURITY.md ("Objective-C shims (macOS menu bar)").
  * - ideil_gui_cocoa_activate (from ideil_gui_init, main thread, after InitWindow): a regular
  *   Dock app, frontmost (nothing else activates a raw `ideil-gui` started from a shell).

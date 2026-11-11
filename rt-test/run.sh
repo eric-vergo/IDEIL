@@ -38,17 +38,17 @@ MACOSX_DEPLOYMENT_TARGET=99.0 "$TC/bin/clang" -o "$OUT/rt-test-ideil" \
   -L "$OUT" -L "$TC/lib/lean" --sysroot "$TC" -L "$TC/lib" -L "$TC/lib/libc" -fuse-ld=lld \
   -lleancpp -lInit -lStd -lLean -lleanrt -lc++ -lgmp -luv -lssl -lcrypto -Wl,-dead_strip
 STOCK=.lake/build/bin/rt-test
-IDEIL="$OUT/rt-test-ideil"
+ideil_bin="$OUT/rt-test-ideil"
 
 echo "== which definitions the ideil binary contains (nm; *_stock absent = dead-stripped, unreachable)"
-nm "$IDEIL" | grep -E ' _(lean_alloc_small_object_core|mi_malloc|mi_free|mi_free_size|lean_alloc_object|lean_free_object|lean_dec_ref_cold|ideil_sys_[a-z_]+)(_stock)?$' \
+nm "$ideil_bin" | grep -E ' _(lean_alloc_small_object_core|mi_malloc|mi_free|mi_free_size|lean_alloc_object|lean_free_object|lean_dec_ref_cold|ideil_sys_[a-z_]+)(_stock)?$' \
   | awk '{print "  " $2 " " $3}' | sort -k2
 echo
 echo "== workload, stock runtime"
 "$STOCK" > "$OUT/stock.out"
 cat "$OUT/stock.out"
 echo "== workload, IdeilSys allocator + lean_dec_ref_cold"
-"$IDEIL" > "$OUT/ideil.out" 2> "$OUT/ideil.err"
+"$ideil_bin" > "$OUT/ideil.out" 2> "$OUT/ideil.err"
 cat "$OUT/ideil.out"
 cat "$OUT/ideil.err"
 if cmp -s "$OUT/stock.out" "$OUT/ideil.out"; then echo "== diff verdict: IDENTICAL"; else
@@ -62,7 +62,7 @@ best() { # $1 = binary; prints the per-pattern minimum over 3 runs
       END { for (i=1;i<=k;i++) { p=name[i]; print p "\t" ob[p] "\t" ms[p] "\t" ns[p] "\t" ck[p] } }'
 }
 best "$STOCK" > "$OUT/bench.stock"
-best "$IDEIL" > "$OUT/bench.ideil"
+best "$ideil_bin" > "$OUT/bench.ideil"
 printf '| %-14s | %9s | %9s | %12s | %9s | %12s | %6s | %s |\n' pattern objects "stock ms" "stock ns/op" "ideil ms" "ideil ns/op" ratio checksums
 printf '|%s|\n' "----------------|-----------|-----------|--------------|-----------|--------------|--------|----------"
 paste "$OUT/bench.stock" "$OUT/bench.ideil" | awk -F'\t' '{

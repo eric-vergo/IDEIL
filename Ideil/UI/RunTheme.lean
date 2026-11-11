@@ -107,7 +107,7 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .themeDarkPlus => some (s.applyTheme s.darkPlusPreset)  -- round 5 V2
   | .themeDarkModern => some (s.applyTheme .darkModern)
   | .themeLight2026 => some (s.applyTheme .light2026)
-  -- F-12 (QA8-110): the file is read again each time (an edit made outside IDEIL applies)
+  -- F-12 (QA8-110): the file is read again each time (an edit made outside IDEiL applies)
   | .themeCustom => some (s, #[.io .readThemeFile])
   | _ => none
 

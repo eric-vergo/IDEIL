@@ -36,7 +36,7 @@ class F1R4Test(unittest.TestCase):
 
     def palette(self, a, title):
         a.send_keys("<F1>")
-        a.wait_for(r"IDEIL commands")
+        a.wait_for(r"IDEiL commands")
         a.send_keys(title)
         a.wait_for(title)
         a.send_keys("<Enter>")

@@ -38,13 +38,13 @@ deriving Repr, Inhabited
 private def nat (title native : String) (key : String := "") : MenuEntry := { title, native, key }
 private def sep : MenuEntry := { title := "" }
 
-/-- The application menu (native items; Quit goes through IDEIL's own confirmation, not
+/-- The application menu (native items; Quit goes through IDEiL's own confirmation, not
 `terminate:`). -/
 def appMenu : String × Array MenuEntry :=
-  ("IDEIL", #[nat "About IDEIL" "orderFrontStandardAboutPanel:", sep,
-    nat "Hide IDEIL" "hide:" "Cmd-H", nat "Hide Others" "hideOtherApplications:" "Cmd-Alt-H",
+  ("IDEiL", #[nat "About IDEiL" "orderFrontStandardAboutPanel:", sep,
+    nat "Hide IDEiL" "hide:" "Cmd-H", nat "Hide Others" "hideOtherApplications:" "Cmd-Alt-H",
     nat "Show All" "unhideAllApplications:", sep,
-    { title := "Quit IDEIL", cmd := some .quit }])
+    { title := "Quit IDEiL", cmd := some .quit }])
 
 /-- The Window menu (native items). -/
 def windowMenu : String × Array MenuEntry :=
@@ -56,7 +56,7 @@ entries: the `tuiOnly` entries (Quit, Redraw Screen) left out, separators kept. 
 def ofTree (name : String) : String × Array MenuEntry :=
   (name, (MenuTree.guiEntries name).map fun e => { title := e.title, cmd := e.cmd })
 
-/-- The menu bar, left to right (the first menu is the application menu): `IDEIL`, then the
+/-- The menu bar, left to right (the first menu is the application menu): `IDEiL`, then the
 command menus of `Ideil.UI.MenuTree` (File, Edit, View, Go, Lean, Git, Blueprint, Terminal;
 round 4 M3), then `Window`. -/
 def menus : Array (String × Array MenuEntry) :=

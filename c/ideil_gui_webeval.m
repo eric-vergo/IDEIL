@@ -1,4 +1,4 @@
-/* IDEIL web tabs: run a script in a tab's page (round 5 B9), ideil-gui only. Objective-C, ARC, under 100
+/* IDEiL web tabs: run a script in a tab's page (round 5 B9), ideil-gui only. Objective-C, ARC, under 100
  * lines; docs/PURITY.md. The blueprint freshness banner (stale / rebuilding, injected by the viewer, not by
  * the site) and the reload that keeps the page and its scroll position (docs/decisions/WP5-B9-freshness.md)
  * are page scripts written in Lean (Ideil/UI/RunBlueprintFresh.lean); this only hands one to the tab's

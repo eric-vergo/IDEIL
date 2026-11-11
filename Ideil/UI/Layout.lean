@@ -141,7 +141,7 @@ deriving Repr, BEq, Inhabited
 reference capture of this Mac's VS Code (Dark 2026) and read from its workbench CSS / JS
 (`docs/decisions/WP5-V3-chrome.md` has the source of each). -/
 namespace VsM
-/-- The title bar (IDEIL: the command bar row). -/
+/-- The title bar (IDEiL: the command bar row). -/
 def titleH : Nat := 32
 /-- The floating card margin (`--modern-ui-floating-card-margin`, `spacing.size40`). -/
 def gap : Nat := 4

@@ -352,7 +352,7 @@ def run (check : Check) : IO Unit := do
   check "M1 script: parses, mouse-only steps" (steps.size > 10 && (script.splitOn "\n").all fun ln =>
     let w := (ln.trimAscii.toString.splitOn " ").head!
     w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot", "quit"].contains w) ""
-  check "M1 script: the menu items and the pinned cells" (["menu IDEIL Quit IDEIL", "menu File Close Tab", "menu Edit Find", "menu View Key Reference", "menu Edit Toggle Line Comment"].all
+  check "M1 script: the menu items and the pinned cells" (["menu IDEiL Quit IDEiL", "menu File Close Tab", "menu Edit Find", "menu View Key Reference", "menu Edit Toggle Line Comment"].all
       (fun m => (script.splitOn m).length > 1) &&
     [sc.quitCancel, sc.closeCancel, sc.findNext, sc.findCase, sc.findClose, sc.helpClose, sc.hoverLink].all (fun (c, rw) => (script.splitOn s!"mouse press {c} {rw}").length > 1) &&
     (script.splitOn s!"mouse press {sc.wordP.1} {sc.wordP.2} left 2").length > 1 && (script.splitOn s!"move {sc.hoverAnchor.1} {sc.hoverAnchor.2}").length > 1) ""

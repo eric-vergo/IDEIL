@@ -40,7 +40,7 @@ def typedPath (q : String) : String :=
 namespace State
 
 /-- Where a pick starts: the workspace root, else the active file's folder, else the directory
-IDEIL was started in (`/` from Finder). -/
+IDEiL was started in (`/` from Finder). -/
 def pickStartDir (s : State) : System.FilePath :=
   if !s.tree.root.toString.isEmpty then s.tree.root else
   let p := s.doc.path

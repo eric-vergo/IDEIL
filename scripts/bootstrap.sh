@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bootstrap IDEIL. Works on macOS (via elan) and on Linux x86_64 containers where
+# Bootstrap IDEiL. Works on macOS (via elan) and on Linux x86_64 containers where
 # lean-lang.org is blocked (direct GitHub tarball).
 set -euo pipefail
 VER=4.35.0

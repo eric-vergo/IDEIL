@@ -6,7 +6,7 @@ env IDEIL_ENGINE=off
 write $TMP/doc.md # Title\n\nsome *text* and `code`\n
 open $TMP/doc.md 100x30
 key F1
-expect IDEIL commands
+expect IDEiL commands
 type Markdown: Open Preview<Enter>
 expect_row 1 Preview: doc\.md
 expect ▾ Title

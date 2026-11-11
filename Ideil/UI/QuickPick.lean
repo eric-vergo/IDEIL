@@ -146,7 +146,7 @@ namespace QuickPick
 /-- Most item rows shown. -/
 def maxRows : Nat := 12
 
-def commandsTitle : String := "IDEIL commands (type to filter, Esc closes)"
+def commandsTitle : String := "IDEiL commands (type to filter, Esc closes)"
 
 /-- Palette items: every command with its keys. F1b (QA5-10): the terminal's keys and no
 GUI-only command (zoom) in the TUI; the GUI's keys (`Cmd-…`) in the GUI. -/

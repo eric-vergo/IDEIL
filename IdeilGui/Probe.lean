@@ -13,7 +13,7 @@ overlay, the text on screen, the named targets) instead of on pixels. Keys:
 
 | key | value |
 |---|---|
-| `tab`, `title`, `file`, `kind` | the active tab's name, the window title (`name • — IDEIL`), its path, its kind |
+| `tab`, `title`, `file`, `kind` | the active tab's name, the window title (`name • — IDEiL`), its path, its kind |
 | `cursor`, `line`, `lines` | `line:col` (1-based), the cursor line's text, the line count |
 | `dirty`, `readonly`, `diags` | `true` / `false`, the diagnostics count |
 | `tabs`, `tabs2`, `group`, `docs` | the focused group's tab names (`*` = dirty) joined by ` | `, the other group's, the focused group's index, the tab count |
@@ -91,7 +91,7 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   let cur := s.cur.buf.cursor
   match key.splitOn " " with
   | ["tab"] => s.cur.tabName
-  | ["title"] => s!"{s.cur.tabName}{if s.doc.dirty then " •" else ""} — IDEIL"
+  | ["title"] => s!"{s.cur.tabName}{if s.doc.dirty then " •" else ""} — IDEiL"
   | ["file"] => s.doc.path.toString
   | ["kind"] => match s.cur.kind with
     | .text => "text" | .diff _ => "diff" | .themeEditor => "themeEditor" | .welcome => "welcome"

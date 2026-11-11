@@ -1,4 +1,4 @@
-/* IDEIL GUI window state (WP2-P8; _shot and _size moved from c/ideil_gui.c), linked only into
+/* IDEiL GUI window state (WP2-P8; _shot and _size moved from c/ideil_gui.c), linked only into
  * ideil-gui. Under 100 lines; see docs/PURITY.md. Owns the shared globals of c/ideil_gui.h and
  * the decoration store (WP3-U1). Every raylib call runs on the main thread via MAIN
  * (c/ideil_gui_main.c); ideil_gui_replay_decos is only called from inside ideil_gui_end's MAIN. */

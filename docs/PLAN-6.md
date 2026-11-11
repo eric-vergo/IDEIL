@@ -103,7 +103,7 @@ Decisions taken with Eric (approved plan, unchanged here):
   `CFBundleExecutable`, `CFBundleIconFile`, copyright string), `mac/Credits.html:12`, `mac/IDEIL.icns`,
   `scripts/bundle-app.sh` :40, :55-70 (executable `Contents/MacOS/IDEIL`, icon), :129-138 (dmg, volume, install),
   `Ideil/Project/Viewer.lean:30` (`/Applications/IDEIL.app/Contents/MacOS/IDEIL`), `IdeilGui/Menu.lean:44-47`
-  (application menu: `IDEIL`, About/Hide/Quit IDEIL), `PxWelcome.lean:92`, `Welcome.lean:35` (`productLine`),
+  (application menu: `IDEIL`, `About/Hide/Quit IDEIL`), `PxWelcome.lean:92`, `Welcome.lean:35` (`productLine`),
   `IdeilGui/Loop.lean:54` (window title `— IDEIL`). `scripts/mac-drive.sh:57` finds the app process by
   `Contents/MacOS/IDEIL`.
 - **Open items.**
@@ -175,7 +175,7 @@ brief repeats the bold ones.
 - **Never touch**: `~/.config/ideil/`, `~/Library/Caches/ideil/`, `~/Library/WebKit` (and
   `~/Library/Caches/<bundle id>`), Eric's Rokicki checkouts (`/Users/eric/Github/Rokicki-s-Constant`,
   `/Users/eric/Github/Rokicki's Constant`, `/Users/eric/Documents/GitHub/Rokicki-s-Constant`), a running VS Code,
-  a user-launched IDEiL / IDEIL app, or any process the agent did not start.
+  a user-launched IDEiL app (`IDEIL.app` before the rename), or any process the agent did not start.
 - **The machine must never be restarted, shut down, logged out or put to sleep.** No `shutdown`, `halt`,
   `reboot`, `pmset sleepnow`, `launchctl reboot`, no `osascript` to System Events / Finder / loginwindow for
   power or session actions; never touch the Apple menu, menu-bar extras, Dock, Control Centre or loginwindow
@@ -375,8 +375,9 @@ This plan; HANDOFF round-6 pointer; `docs/NIGHT-LOG-6.md` started; `/tmp/rok5`, 
      `PxWelcome.lean:92`, usage / `--help` text of `ideil`, `ideil-gui`, `ideil-engine`, messages, dialogs,
      theme-editor and settings labels, the terminal title.
   2. macOS shell: `mac/Info.plist` `CFBundleName`, `CFBundleDisplayName`, copyright string → IDEiL;
-     `mac/Credits.html` text; `scripts/bundle-app.sh`: `dist/IDEiL.app`, `IDEiL-<version>-arm64.dmg`, `-volname
-     IDEiL`, install `/Applications/IDEiL.app` (on a case-insensitive volume this replaces `IDEIL.app` in place:
+     `mac/Credits.html` text; `scripts/bundle-app.sh`: `dist/IDEiL.app`, `IDEiL-<version>-arm64.dmg`,
+     `-volname IDEiL`, install `/Applications/IDEiL.app` (on a case-insensitive volume this replaces
+     `IDEIL.app` in place:
      `rm -rf "$dest/IDEIL.app"` already matches; check with `ls /Applications | grep -i ideil` and keep exactly
      one). `Ideil/Project/Viewer.lean:30` path → `/Applications/IDEiL.app/Contents/MacOS/<exe>`.
   3. **Bundle executable [P0 decision for the overseer to confirm]**: `CFBundleExecutable` (`Contents/MacOS/IDEIL`)

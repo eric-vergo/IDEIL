@@ -17,8 +17,8 @@ namespace Ideil.UI
 inductive BlueprintVerdict where
   /-- No built site (`<outDir>/index.html` missing). -/
   | missing
-  /-- The site was built from the current inputs. `adopted`: there was no record of IDEIL's
-  own build, but the site is newer than every input (built outside IDEIL), so it was taken. -/
+  /-- The site was built from the current inputs. `adopted`: there was no record of IDEiL's
+  own build, but the site is newer than every input (built outside IDEiL), so it was taken. -/
   | fresh (adopted : Bool)
   /-- Inputs changed since the site was built: the chapter modules affected (`all`: a global
   input changed, or nothing is known about the build), and why in a few words. -/

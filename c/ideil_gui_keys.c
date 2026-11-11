@@ -1,4 +1,4 @@
-/* IDEIL GUI keyboard hooks (F-A), linked only into ideil-gui. Under 100 lines; see docs/PURITY.md.
+/* IDEiL GUI keyboard hooks (F-A), linked only into ideil-gui. Under 100 lines; see docs/PURITY.md.
  * ideil-gui links raylib statically (lakefile) so GLFW's public API is reachable here:
  * - QA6-A04: raylib's char queue holds 16 code points per frame (MAX_CHAR_PRESSED_QUEUE) and drops
  *   the rest silently; our GLFW char callback keeps every code point in a 64 Ki ring instead.

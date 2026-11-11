@@ -105,11 +105,11 @@ def maxImports : IO Nat := return ((← IO.getEnv "IDEIL_EMBEDDED_MAX_IMPORTS").
 def importGuardMessage (n : Nat) : String :=
   s!"Imports loaded {n} times (memory is not freed): using the external engine (IDEIL_EMBEDDED_MAX_IMPORTS)"
 
-/-- F-A (QA6-A11): the message when `ws` is on a toolchain other than IDEIL's (the editor then
-uses the external engine, which runs that toolchain's `lean`); `none` on IDEIL's own. -/
+/-- F-A (QA6-A11): the message when `ws` is on a toolchain other than IDEiL's (the editor then
+uses the external engine, which runs that toolchain's `lean`); `none` on IDEiL's own. -/
 def foreignToolchainMessage? (ws : Project.Workspace) : Option String :=
   ws.foreignToolchain?.map fun t =>
-    s!"Project toolchain {Project.Workspace.shortToolchain t} differs from IDEIL's {Project.Workspace.shortToolchain Project.ideilToolchain}: using the external engine"
+    s!"Project toolchain {Project.Workspace.shortToolchain t} differs from IDEiL's {Project.Workspace.shortToolchain Project.ideilToolchain}: using the external engine"
 
 /--
 Engine guards for the embedded engine (docs/decisions/WP-08-eval-guard.md,

@@ -1,4 +1,4 @@
-/* IDEIL GUI editor glyphs from CoreText (round 5 V4, docs/decisions/WP5-V4-text.md), linked only
+/* IDEiL GUI editor glyphs from CoreText (round 5 V4, docs/decisions/WP5-V4-text.md), linked only
  * into ideil-gui. Under 100 lines; see docs/PURITY.md. The cells (editor, gutter, terminal, panel
  * bodies) drew stb_truetype glyphs of the editor font (Menlo) and a fake bold (the glyph twice, one
  * pixel apart); VS Code's editor text is CoreText's, with font smoothing, and Menlo Bold. Here a

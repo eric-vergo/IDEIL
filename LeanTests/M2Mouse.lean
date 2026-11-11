@@ -465,7 +465,7 @@ def part6 (check : Check) : IO Unit := do
   pin "the E mark" s!"mouse press {gmark} {lx.gutter.y}"
   let (x4, _) := evs x3 (click gmark lx.gutter.y)
   check "M2 script: the E mark puts the cursor on the error" (x4.cur.tabName == "type_error.lean" && x4.buf.cur == dE.start && x4.message.startsWith "error:") s!"{x4.cur.tabName} {repr x4.buf.cur}"
-  -- the status bar's file name (chrome bar: ` IDEIL  ⊗ 1 ⚠ 0  type_error.lean …`)
+  -- the status bar's file name (chrome bar: ` IDEiL  ⊗ 1 ⚠ 0  type_error.lean …`)
   let tx4 := statusText x4
   -- the item starts right after `⚠ 0  ` (whatever the shown path is: the app shows the work dir's path)
   let fileCol := (RunChrome.findSub tx4 "⚠ 0  ").getD 999 + 6

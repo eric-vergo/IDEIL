@@ -9,7 +9,7 @@ write $TMP/proj/B.lean /- sorry in a block -/\ntheorem b1 : 1 = 1 := sorry\ndef 
 write $TMP/proj/C.lean theorem c1 : 2 = 2 := by\n  trivial\n  sorry\n
 open $TMP/proj/A.lean 140x40
 key F1
-expect IDEIL commands
+expect IDEiL commands
 type Lean: Sorry Tracker<Enter>
 expect \[Sorries \(4\)\]
 expect \[Refresh\]

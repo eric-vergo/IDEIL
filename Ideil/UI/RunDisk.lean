@@ -5,7 +5,7 @@ import Ideil.UI.RunGit
 /-!
 # Files changed on disk (F, QA6-502)
 
-An open tab never re-read its file, so an edit made outside IDEIL (another editor, `git
+An open tab never re-read its file, so an edit made outside IDEiL (another editor, `git
 checkout`, the integrated terminal) was invisible, and the Comparator audit and the diff view
 certified the stale text. The rule:
 
@@ -79,7 +79,7 @@ def saveAsPrompt (name : String) : String :=
   s!"Save {name} as (a path; Enter saves, Esc cancels)"
 
 /-- The path a Save As answer names: relative ones are under the workspace root (else the
-directory IDEIL was started in); `.lean` is added when there is no extension. -/
+directory IDEiL was started in); `.lean` is added when there is no extension. -/
 def saveAsPath (s : State) (answer : String) : System.FilePath :=
   let a := answer.trimAscii.toString
   let a := if (a : System.FilePath).extension.isNone then a ++ ".lean" else a

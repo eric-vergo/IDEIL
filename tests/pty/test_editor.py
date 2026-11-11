@@ -44,7 +44,7 @@ class EditorTest(unittest.TestCase):
         env.setdefault("IDEIL_ENGINE", "off")
         a = App(path, cols, rows, env=env, **kw)
         self.apps.append(a)
-        a.wait_for(r"IDEIL  ")
+        a.wait_for(r"IDEiL  ")
         return a
 
     def text_rows(self, a, n):
@@ -93,18 +93,18 @@ class EditorTest(unittest.TestCase):
         a.resize(80, 24)
         # pyte shifts rows up on shrink; wait for the app's repaint at the new size
         a.wait_until(lambda x: x.row(0).startswith("    1  -- line 1")
-                     and x.row(23).startswith("IDEIL  "), "repaint at 80x24")
+                     and x.row(23).startswith("IDEiL  "), "repaint at 80x24")
         # wipe the terminal model; only a full redraw (Ctrl-L) can restore it
         a.stream.feed(b"\x1b[2J")
         self.assertEqual(a.text().strip(), "")
         a.send_keys("<C-l>")
         a.wait_until(lambda x: x.row(21).startswith("   22  -- line 22")
-                     and x.row(23).startswith("IDEIL  "), "Ctrl-L redraw")
+                     and x.row(23).startswith("IDEiL  "), "Ctrl-L redraw")
         # compare against a fresh instance started at 80x24
         fresh = self.app(path, cols=80, rows=24)
         fresh.wait_for(r"-- line 22")
         self.assertEqual(a.text(), fresh.text())
-        self.assertTrue(a.row(23).startswith("IDEIL  "))
+        self.assertTrue(a.row(23).startswith("IDEiL  "))
         self.assertNotIn("line 23", a.text())
 
     def test_dirty_quit_confirm(self):
@@ -149,16 +149,16 @@ class EditorTest(unittest.TestCase):
         # WP2-P1: F1 opens the palette; the key reference is its "Help: Key Reference" entry
         a = self.app(os.path.join(FIXTURES, "ok.lean"))
         a.send_keys("<F1>")
-        a.wait_for(r"IDEIL commands")
+        a.wait_for(r"IDEiL commands")
         a.send_keys("key ref<Enter>")
-        a.wait_for(r"IDEIL keys")
+        a.wait_for(r"IDEiL keys")
         a.wait_for(r"Ctrl-S +File: Save")
         a.send_keys("<Esc>")
-        a.wait_for_not(r"IDEIL keys")
+        a.wait_for_not(r"IDEiL keys")
         a.send_keys("<F1>")
-        a.wait_for(r"IDEIL commands")
+        a.wait_for(r"IDEiL commands")
         a.send_keys("<F1>")
-        a.wait_for_not(r"IDEIL commands")
+        a.wait_for_not(r"IDEiL commands")
 
     def test_goals_pane_and_paste(self):
         path = os.path.join(self.tmp, "p.lean")

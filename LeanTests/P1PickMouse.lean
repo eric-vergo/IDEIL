@@ -255,7 +255,7 @@ def run (check : Check) : IO Unit := do
   | .error e => check "P1 script parse: menu step" false e
   check "P1 script parse: an unknown menu item is an error"
     ((Script.parse "menu View No Such Item").toOption.isNone && (Script.parse "menu Nope Save").toOption.isNone &&
-     (Script.parse "menu IDEIL Hide IDEIL").toOption.isNone) ""
+     (Script.parse "menu IDEiL Hide IDEiL").toOption.isNone) ""
   -- 13. GUI stub: the pointer over the pick, a press through the real loop
   let pr ← Stub.new 140 40
   let pb := Stub.backend pr

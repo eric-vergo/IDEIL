@@ -1,27 +1,27 @@
-# IDEIL.app: the GUI as a macOS application
+# IDEiL.app: the GUI as a macOS application
 
-`bash scripts/bundle-app.sh [--test] [--dmg] [--install]` builds `dist/IDEIL.app` from the
+`bash scripts/bundle-app.sh [--test] [--dmg] [--install]` builds `dist/IDEiL.app` from the
 WP-14 raylib editor (`lake exe ideil-gui`). `--test` opens it twice on a copy of
 `tests/fixtures/ok.lean` (as a document and with arguments) and checks that each run drew a
-canvas; `--dmg` adds `dist/IDEIL-<version>-arm64.dmg`; `--install` copies the app to
+canvas; `--dmg` adds `dist/IDEiL-<version>-arm64.dmg`; `--install` copies the app to
 `/Applications`. `scripts/mac-smoke.sh` runs the `--test` variant as one of its steps.
 
-The disk image (`--dmg`) is a compressed (UDZO) image of volume `IDEIL` holding only
-`IDEIL.app` (no `Applications` link: drag the app to /Applications by hand); it carries the same ad hoc signature and
+The disk image (`--dmg`) is a compressed (UDZO) image of volume `IDEiL` holding only
+`IDEiL.app` (no `Applications` link: drag the app to /Applications by hand); it carries the same ad hoc signature and
 the same elan requirement as the app (below). Round 3's final build (R, 2026-10-26):
-`dist/IDEIL.app` 354 MB (`Contents/MacOS/IDEIL` 190 MB, `Contents/MacOS/ideil-engine` 181 MB),
-`dist/IDEIL-0.0.1-arm64.dmg` 109 MB (113,916,757 bytes); see `docs/NIGHT-REPORT-3.md` (a), (f).
+`dist/IDEiL.app` 354 MB (`Contents/MacOS/IDEiL` 190 MB, `Contents/MacOS/ideil-engine` 181 MB),
+`dist/IDEiL-0.0.1-arm64.dmg` 109 MB (113,916,757 bytes); see `docs/NIGHT-REPORT-3.md` (a), (f).
 
 ## What is inside
 
 | Path | Origin |
 |---|---|
-| `Contents/MacOS/IDEIL` | `lake build ideil-gui`, renamed; the bundle's only executable (`CFBundleExecutable`, WP3-U3/U3b). Its start-up Cocoa code (`c/ideil_gui_cocoa.m`) replaced the old `mac/launcher.m` |
+| `Contents/MacOS/IDEiL` | `lake build ideil-gui`, renamed; the bundle's only executable (`CFBundleExecutable`, WP3-U3/U3b). Its start-up Cocoa code (`c/ideil_gui_cocoa.m`) replaced the old `mac/launcher.m` |
 | `Contents/MacOS/ideil-engine` | `lake build ideil-engine` (WP3-E4b): the worker of the supervised engine, the default (`ideil-engine --serve`; `Engine.Supervised.findWorker` looks next to the running program first). Without it the editor falls back to the embedded engine and says so. `bundle-app.sh --test` runs it once (`--engine supervised --goals`), `mac-smoke.sh` checks it is there |
 | (no `Contents/Frameworks/`) | raylib 6.2 is linked statically into `ideil-gui` since F-A (Homebrew's `libraylib.a`; its other dependencies are system frameworks) |
 | `Contents/Resources/IDEIL.icns` | `mac/IDEIL.icns`, drawn by `scripts/mac-icon.py` |
 | `Contents/Resources/codicon.ttf` | round 5 V1: `vendor/codicons/codicon.ttf` (Codicons 0.0.46-24, © Microsoft, CC BY 4.0), the pixel chrome's icons; `IdeilGui.Raylib.codiconPath` finds it next to the executable (`IDEIL_CODICONS=<file>\|off` overrides; without it the status bar shows its text glyphs) |
-| `Contents/Resources/Credits.html` | round 5 V1: `mac/Credits.html`, the credits About IDEIL shows (the Codicons attribution) |
+| `Contents/Resources/Credits.html` | round 5 V1: `mac/Credits.html`, the credits About IDEiL shows (the Codicons attribution) |
 | `Contents/Info.plist` | `mac/Info.plist` with the version from `Ideil/Core/Version.lean`; declares the `.lean` document type so the app appears under Open With |
 
 The app is signed ad hoc (`CODESIGN_IDENTITY` for a real identity). It runs on the Mac that
@@ -44,10 +44,10 @@ Event, which the Lean `main` and raylib never see. Since WP3-U3b the GUI binary 
 itself, on the main thread, before the Lean thread starts (`c/ideil_gui_cocoa.m`, called from
 the entry point `ideil_gui_entry`; only when the binary runs from inside a `.app`):
 
-1. With arguments (`open /Applications/IDEIL.app --args f.lean`, or
-   `IDEIL.app/Contents/MacOS/IDEIL --engine external f.lean` from a shell) Cocoa is not started
+1. With arguments (`open /Applications/IDEiL.app --args f.lean`, or
+   `IDEiL.app/Contents/MacOS/IDEiL --engine external f.lean` from a shell) Cocoa is not started
    here.
-2. Otherwise it runs `NSApplication`. An open-document event (`open -a IDEIL f.lean`, Open
+2. Otherwise it runs `NSApplication`. An open-document event (`open -a IDEiL f.lean`, Open
    With, a file dropped on the Dock tile; WP4-W1: a folder too, `public.folder` is a declared
    document type) arrives through `application:openFiles:` before launching finishes. When
    `applicationDidFinishLaunching:` comes without one, nothing is asked any more (WP4-W1: the
@@ -57,7 +57,7 @@ the entry point `ideil_gui_entry`; only when the binary runs from inside a `.app
    the Lean `main` with the document as its argument, or with none. raylib's GLFW then finds
    `NSApplication` already finished launching and keeps it.
    F-1 (QA7-101): from the first frame on, `c/ideil_gui_open.m` is the handler of the
-   open-documents Apple Event, so a document sent to the **running** app (`open -a IDEIL x`, a
+   open-documents Apple Event, so a document sent to the **running** app (`open -a IDEiL x`, a
    Dock or Finder drop, Open With) is queued and read each frame (`Backend.pollOpen` →
    `AppMsg.openPaths`): a folder becomes the workspace, a file opens as a tab (with no folder
    open, its project or folder first). Before F-1 such an event went to `NSDocumentController`,
@@ -71,15 +71,15 @@ the entry point `ideil_gui_entry`; only when the binary runs from inside a `.app
    the cycle. Recent projects live in `~/.config/ideil/projects` (`IDEIL_RECENT` governs it
    too: `off`, or a path whose sibling `projects` is used).
 
-Before U3b, `Contents/MacOS/IDEIL` was a separate launcher that did the same and then
+Before U3b, `Contents/MacOS/IDEiL` was a separate launcher that did the same and then
 `exec()`ed `ideil-gui`. A process that had run `NSApplication` and then exec'd had no menu bar
 System Events could see (docs/decisions/WP3-U3-mac-menus.md), so the launcher was folded in.
 
 ## Menu bar and activation (WP3-U3)
 
 After the window opens, the app sets the regular activation policy and activates itself, and
-builds the menu bar from `IdeilGui/Menu.lean` (`c/ideil_gui_menu.m`): **IDEIL** (About, Hide
-IDEIL Cmd-H, Hide Others, Show All, Quit IDEIL Cmd-Q), **File** (New File, WP4-W1: Open File…, Open
+builds the menu bar from `IdeilGui/Menu.lean` (`c/ideil_gui_menu.m`): **IDEiL** (About, Hide
+IDEiL Cmd-H, Hide Others, Show All, Quit IDEiL Cmd-Q), **File** (New File, WP4-W1: Open File…, Open
 Folder…, Open Recent…, Close Folder; Go to File… is in Go,
 Save, Save All, Restore from Recovery Copy, Close Tab), **Edit** (Undo, Redo, Cut, Copy, Paste,
 Select All, Find, Replace Cmd-Alt-F, Find Next/Previous, Find in Files… Cmd-Shift-F, Replace in
@@ -96,10 +96,10 @@ AppKit fires a command item on its key equivalent before GLFW sees the key (F-1,
 so such a firing is marked and turned back into the key itself (`IdeilGui.Menu.eventOf`): the
 editor sees exactly what it would without the menu, so Cmd-V in the find bar pastes into the
 query, Cmd-K chords and the Cmd-Q confirmation work, and the terminal panel gets its keys. Hide,
-Hide Others and Minimize keep their native key equivalents; Quit IDEIL runs IDEIL's own quit
+Hide Others and Minimize keep their native key equivalents; Quit IDEiL runs IDEiL's own quit
 (it asks first when a tab is dirty or a terminal command is running). The full table with every
 item's key and command is `docs/NIGHT-REPORT-3.md` (d). `scripts/mac-menu-check.sh [app]` launches the app and checks the menu
-bar, View > Toggle Sidebar, File > Save, and IDEIL > Quit through real menu clicks.
+bar, View > Toggle Sidebar, File > Save, and IDEiL > Quit through real menu clicks.
 
 The GUI then behaves as documented in `IdeilGui/Main.lean`: `IDEIL_ENGINE`,
 `IDEIL_KERNEL`, `IDEIL_CHECKER`, `IDEIL_GUI_FONT`, `IDEIL_GUI_SIZE` and the `#eval` guard all
@@ -117,7 +117,7 @@ unreadable file).
   open (Cmd-P) and holds its input while it is open, and `▯ ▭ ▯` on the right toggling the
   sidebar, the panel and the infoview (shown ones in the accent colour). `IDEIL_COMMAND_BAR=off`
   hides it. Round 4 M3: the bar also has `≡` after the arrows, which opens the whole menu tree
-  (the same menus as the macOS bar, minus the native IDEIL / Window ones) as a two-level menu, and
+  (the same menus as the macOS bar, minus the native IDEiL / Window ones) as a two-level menu, and
   the terminal shows the bar by default at 100+ columns too (`docs/decisions/WP4-M3-command-bar-default.md`);
   a right press on the status bar opens the panel menu (Problems … Scratchpad, Key Reference). The sidebar and infoview borders can be dragged (the pointer turns into a
   left-right arrow a cell either side of the line; the line turns thick blue while dragging),
@@ -164,7 +164,7 @@ unreadable file).
   `Classical.choice` / `Quot.sound`) in the panel's Audit tab and opens their diff; it needs the
   embedded or supervised engine.
 - **Code actions (E3).** When the cursor line has code actions (Lean's `Try this:` suggestions,
-  `#guard_msgs` updates, IDEIL's "Prefix unused variable `x` with `_`") the marker cell shows
+  `#guard_msgs` updates, IDEiL's "Prefix unused variable `x` with `_`") the marker cell shows
   `✦` (when no diagnostic, progress or git mark is there) and the status bar
   `N fixes (Cmd-.)`. Cmd-. / Ctrl-. / Alt-Enter (Edit menu and palette "Quick Fix…", right-click
   "Quick Fix…") lists them, preferred first, unavailable ones with their reason; Enter applies
@@ -203,7 +203,7 @@ unreadable file).
   (`MeasureTextEx` of `M`, rounded up). Round 5 V1: the editor font is VS Code's macOS default,
   **Menlo 12** (`/System/Library/Fonts/Menlo.ttc` face 0; the size is the em, as in CSS) with a
   line height of **18** (`round(size × 1.5)`); on a Retina display a cell is 14 × 36 px (7 × 18
-  pt; VS Code advances 7.22 pt, IDEIL cells are whole pixels) and 140x40 cells are 980 × 724 pt
+  pt; VS Code advances 7.22 pt, IDEiL cells are whole pixels) and 140x40 cells are 980 × 724 pt
   (39 rows of cells + the 22 pt status bar).
 - **Pixel chrome (round 5 V1).** The status bar is drawn in window points, not cells: VS Code's 22 pt
   band at the bottom, its text in the system UI font (SF Pro 12), the branch / error / warning
@@ -226,7 +226,7 @@ unreadable file).
   (QA5-15).
   The palette entries "View: Zoom In/Out/Reset" still answer "Not available yet" (see
   `docs/decisions/WP2-P8-gui.md`).
-- **Title.** `name — IDEIL`, with ` •` after the name while the active tab has unsaved
+- **Title.** `name — IDEiL`, with ` •` after the name while the active tab has unsaved
   changes; it follows tab switches.
 - **Closing.** The window's close button is the same as Ctrl-Q: with unsaved changes the
   message line asks first (press Ctrl-Q or close again to quit, Esc to stay).
@@ -265,20 +265,20 @@ While a quick pick, the palette, a menu drawn in the window or a dialog is open 
 
 - **Keys with the page focused** (after a click in it): Cmd-C/V/X/A/Z/Shift-Z act on the page
   (copy page text, select all); **Cmd-F** opens a find bar at the page's top right (type to mark every
-  match, Enter / Shift-Enter for the next / previous one, Esc closes it; folded proofs are not searched); Cmd-W, Cmd-P, Cmd-Shift-P, Cmd-B and the other IDEIL keys work
+  match, Enter / Shift-Enter for the next / previous one, Esc closes it; folded proofs are not searched); Cmd-W, Cmd-P, Cmd-Shift-P, Cmd-B and the other IDEiL keys work
   as in the editor; Cmd-Q, Cmd-H, Cmd-M, Cmd-, go to the menu bar. A click on the editor gives the keys
   back to it.
 - **Move to its own window** (`⧉ Detach`, **View ▸ Move Web Page to New Window**): the same page (its
   history and scroll) moves into a window with `◀ ▶ ⟳ Lean Dock`; **Dock** (or **View ▸ Dock Web
   Page**) brings it back as a tab; closing that window (red button, Cmd-W) closes the page.
 - **Blueprint ▸ Open** (also the status item `▤ blueprint`, **Open in Web View**): the built site
-  (`_out/site/html-multi`) served by IDEIL itself on `http://127.0.0.1:<port>/` (the same port for the
+  (`_out/site/html-multi`) served by IDEiL itself on `http://127.0.0.1:<port>/` (the same port for the
   same site in every run when it is free, so the page's own settings such as light / dark stay; no `vbp
   --serve`, no python process) in a web tab, reused when one shows the site; no site yet: the build
   runs first. **Build and Serve** builds and serves in process (`▤ blueprint :<port>`); **Stop
   Server** stops it; **Open in Browser** opens the same URL in the browser. (Round 4's text reader
   and the native work queue are gone since round 5 B7: the site is the blueprint UI.)
-- **Freshness** (round 5 B9, `docs/decisions/WP5-B9-freshness.md`): IDEIL keeps a fingerprint of
+- **Freshness** (round 5 B9, `docs/decisions/WP5-B9-freshness.md`): IDEiL keeps a fingerprint of
   everything the site is built from (generator, document, chapters and the workspace Lean modules they
   import, toolchain, `lake-manifest.json`, lakefiles, flags) per project in
   `~/Library/Caches/ideil/blueprint/` (`IDEIL_BLUEPRINT_CACHE=<dir>|off`). **Open** shows the built site at
@@ -296,7 +296,7 @@ While a quick pick, the palette, a menu drawn in the window or a dialog is open 
   built (Blueprint ▸ Build) first.
 - **Jumps**: the verso-blueprint fork's `Lean` links (`lean:decl/<Name>`) and source links
   (`lean:source/<path>:<line>:<col>`) open the declaration in the editor (in the other group when the
-  window is split); IDEIL marks every page `<html data-lean-links>` so the fork shows them. Pages
+  window is split); IDEiL marks every page `<html data-lean-links>` so the fork shows them. Pages
   built with upstream verso-blueprint have no such links (the toolbar's `Lean` then only says so;
   round 4's manifest lookup went with the reader).
 - **Reveal in Blueprint** (Blueprint menu, the editor's context menu on a Lean file, the palette): the
@@ -314,7 +314,7 @@ While a quick pick, the palette, a menu drawn in the window or a dialog is open 
   port such as 9 with an empty page instead) and ⟳ loads the URL again. A `Lean` / `open in editor` link
   in a detached page's window brings the main window to the front (QA8-104).
   `IDEIL_GUI_BIN` names the viewer binary (default: `ideil-gui` beside `ideil`, else
-  `/Applications/IDEIL.app`).
+  `/Applications/IDEiL.app`).
 
 WebKit's helper processes end with the app. `IDEIL_WEB_TRACE=1` logs every view call and page event
 with timestamps on stderr (`web <ms> show 1 <url> x y w h`, `done 1 <url>`, `jump 1 lean:decl/…`).
@@ -326,10 +326,10 @@ rect (`ideil_gui_shot_overlay`), so `IDEIL_GUI_SHOT` / `gui-drive.sh` shots show
 ## Privacy prompts and the terminal (F-1, QA6-102)
 
 macOS asks once per app identity before a process reads `~/Documents`, `~/Desktop`,
-`~/Downloads`, removable volumes or network shares ("“IDEIL” would like to access files in your
-Documents folder"). The shell in the terminal panel runs as part of IDEIL, so a command such as
+`~/Downloads`, removable volumes or network shares ("“IDEiL” would like to access files in your
+Documents folder"). The shell in the terminal panel runs as part of IDEiL, so a command such as
 `ls ~/Documents` (or opening a project there) waits inside `open()` until the prompt is answered:
-the terminal looks hung and IDEIL cannot tell (the kernel just has not returned yet). The prompt
+the terminal looks hung and IDEiL cannot tell (the kernel just has not returned yet). The prompt
 is shown by UserNotificationCenter, sometimes on another display or behind other windows. Answer
 it (Ctrl-C in the terminal ends the waiting command); System Settings > Privacy & Security >
 Files and Folders lists the grant afterwards. The engine worker (`ideil-engine`) is covered by
@@ -340,8 +340,8 @@ permission prompt may be open)` after `IDEIL_WORKER_HELLO_MS` (10 s) (QA6-102, s
 The grant belongs to the code signature. `bundle-app.sh` signs ad hoc (`codesign --sign -`), and
 every build has a new cdhash, so every reinstall asks again. To keep the grant across rebuilds,
 sign with a stable identity: create a code-signing certificate (Keychain Access > Certificate
-Assistant > Create a Certificate…, type Code Signing, e.g. `IDEIL Dev`) and build with
-`IDEIL_SIGN_IDENTITY="IDEIL Dev" bash scripts/bundle-app.sh --install` (`CODESIGN_IDENTITY` works
+Assistant > Create a Certificate…, type Code Signing, e.g. `IDEiL Dev`) and build with
+`IDEIL_SIGN_IDENTITY="IDEiL Dev" bash scripts/bundle-app.sh --install` (`CODESIGN_IDENTITY` works
 too). `security find-identity -v -p codesigning` lists the identities; on the F-1 machine there
 were none, so the default stays ad hoc. Keeping projects outside the protected folders (e.g.
 `~/src`) avoids the prompt altogether.
@@ -403,6 +403,6 @@ were none, so the default stays ad hoc. Keeping projects outside the protected f
   SDK (Command Line Tools 27, target `arm64e.x1-macos`). `macSdkPath` in `lakefile.lean` then
   links against the newest older `MacOSX*.sdk` installed beside it (26.5 on CLT 27); an
   explicit `SDKROOT` is honoured first (`docs/decisions/mac-sdk-tapi.md`).
-- `Contents/MacOS/IDEIL` (190 MB) and `ideil-engine` (181 MB) each link the Lean toolchain's
+- `Contents/MacOS/IDEiL` (190 MB) and `ideil-engine` (181 MB) each link the Lean toolchain's
   runtime, elaborator and kernel statically. Stripping was not attempted.
 - Apple Silicon only (`LSArchitecturePriority`), as is the rest of the Mac build.

@@ -1,4 +1,4 @@
-# Round 5 V5: the IDEIL pages restyled on the pixel layer (VIS-047): the key reference (View > Key
+# Round 5 V5: the IDEiL pages restyled on the pixel layer (VIS-047): the key reference (View > Key
 # Reference), the Color Theme Editor, Find in Files, the sorry tracker. Mouse-only; run by
 # scripts/v3-shots.sh (tests/fixtures/v3review, Dark 2026, engine off).
 resize 1440 900 pt

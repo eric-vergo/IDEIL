@@ -1,4 +1,4 @@
-/* IDEIL POSIX shim (WP-09). Keep under 100 lines; every function listed in docs/PURITY.md. One syscall
+/* IDEiL POSIX shim (WP-09). Keep under 100 lines; every function listed in docs/PURITY.md. One syscall
    per wrapper, errno -> IO.Error; all policy (buffers, UTF-8, timeouts, env) is in Ideil/Rt/IO.lean. */
 #include <lean/lean.h>
 #include <errno.h>

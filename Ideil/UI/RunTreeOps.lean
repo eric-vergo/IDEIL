@@ -102,7 +102,7 @@ def treeInline? (s : State) : Option TreeInline :=
   | _, _ => none
 
 /-- VS Code's `validateFileName` for a typed name (its messages): `(message, isError)`; a warning
-does not stop Enter. IDEIL also refuses a `/` inside (VS Code creates the folders on the way). -/
+does not stop Enter. IDEiL also refuses a `/` inside (VS Code creates the folders on the way). -/
 def treeInlineMessage? (s : State) (op : TreeOp) (text : String) : Option (String × Bool) :=
   let n := (text.dropWhile (· == '\t')).toString
   if n.trimAscii.isEmpty then some ("A file or folder name must be provided.", true)

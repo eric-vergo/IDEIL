@@ -1,4 +1,4 @@
-/* IDEIL GUI UI font (round 5 V1, docs/decisions/WP5-V1-pixel-chrome.md), linked only into
+/* IDEiL GUI UI font (round 5 V1, docs/decisions/WP5-V1-pixel-chrome.md), linked only into
  * ideil-gui. Under 100 lines; see docs/PURITY.md. Round 5 V4: the UI text is CoreText's
  * (c/ideil_gui_uitext.c) unless IDEIL_UI_TEXT=stb; then V1's stb path here: SF Pro (`SFNS.ttf`;
  * bold Helvetica Neue Bold) at points x the DPI scale, glyphs it lacks from the editor's chain;

@@ -10,7 +10,7 @@ import Ideil.Project.SrcPath
 option / doc-elab / delab / error-name info, `import` commands, the
 elaborator fallback), but produces "module + ranges" targets and resolves the
 module to a source file with `Ideil.Project.SrcPath`, never through
-`documentUriFromModule?` (which searches `IO.appDir/../src/lean`, IDEIL's own
+`documentUriFromModule?` (which searches `IO.appDir/../src/lean`, IDEiL's own
 `bin`, and would silently drop every toolchain target; docs/plan2/engine.md §0,
 §2.3). A module whose source cannot be found is still returned, with
 `path := ""`.

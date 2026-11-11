@@ -15,10 +15,10 @@ up-to-date blueprint runs no `vbp` (and no `lake`) at all. Definition (precisely
 * **Global inputs**: `lean-toolchain`, `lake-manifest.json` (every package revision, so the
   generator packages VersoBlueprint / verso / subverso too), `.lake/package-overrides.json` when
   present, the root lakefile and the lakefile of each `path` package of the manifest, the
-  generator flags IDEIL passes (`flags`), and a format tag (`formatTag`).
+  generator flags IDEiL passes (`flags`), and a format tag (`formatTag`).
 * **Sources**: the generator file (vbp's own discovery: `<Package>Main.lean`, `Main.lean`,
   `BlueprintMain.lean` that mention `blueprintMain` / `PreviewManifest`, else a root `.lean` file with
-  `def main` that does; else IDEIL's detected `BlueprintMain.lean` / `VbpMain.lean`) and every
+  `def main` that does; else IDEiL's detected `BlueprintMain.lean` / `VbpMain.lean`) and every
   module in the transitive closure of its `import`s that resolves to a file **inside the
   workspace**: under the root, a `srcDir` of the root lakefile, or a `path` package directory (and
   its `srcDir`s). Modules of git packages (Mathlib, Verso, …) are covered by their manifest
@@ -212,7 +212,7 @@ def findGenerator (ws : Workspace) (info : BlueprintInfo) : IO (Option String) :
     n.endsWith ".lean" && n != "lakefile.lean")
   for f in roots do
     if looksLikeGenerator (← read f) then return some f
-  -- IDEIL's own detection (a project whose generator does not look like one, e.g. a fixture)
+  -- IDEiL's own detection (a project whose generator does not look like one, e.g. a fixture)
   let m := info.mainFile
   if m.extension == some "lean" then
     if let some n := m.fileName then return some n
@@ -450,7 +450,7 @@ def verdict (fp : Fingerprint) (stamp? : Option (Nat × Nat × Nat)) (rec? : Opt
     | some r =>
       if r.total == fp.total && r.site == stamp then .fresh false
       else if r.site != stamp && siteNewer then .fresh true
-      else if r.total == fp.total then .stale #[] true "the site changed outside IDEIL"
+      else if r.total == fp.total then .stale #[] true "the site changed outside IDEiL"
       else if r.global != fp.global then .stale #[] true "toolchain, packages, lakefile or flags changed"
       else if r.top != fp.top then .stale #[] true "the generator or the document module changed"
       else
@@ -524,7 +524,7 @@ def changedPages (before after : Array (String × UInt64)) : Array String :=
 
 /-! ## Generator flags -/
 
-/-- The generic `vbp build` flags IDEIL adds: `--reproducible` when the project's VersoBlueprint
+/-- The generic `vbp build` flags IDEiL adds: `--reproducible` when the project's VersoBlueprint
 has it (the eric-vergo fork's `feat/reproducible-output`: no build time, no Git metadata, relative
 source paths, so an unchanged page is byte-identical after a rebuild); upstream verso-blueprint
 has none, so nothing is added there. `IDEIL_BLUEPRINT_REPRODUCIBLE=off` never adds it. -/

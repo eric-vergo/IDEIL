@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# QA-0: drive the real IDEIL app with real input (docs/QA-GUI.md). bash + osascript (AppleScript
+# QA-0: drive the real IDEiL app with real input (docs/QA-GUI.md). bash + osascript (AppleScript
 # for System Events, JXA scripts/mac-drive.js for Quartz windows and mouse events); no C.
 # Needs the terminal to have Accessibility (System Events, CGEventPost) and Screen Recording
 # (screencapture of another app's window).
 #
-#   activate                  bring IDEIL to the front
-#   window                    "id x y w h" of the IDEIL window (screen points, title bar included)
+#   activate                  bring IDEiL to the front
+#   window                    "id x y w h" of the IDEiL window (screen points, title bar included)
 #   webwindow                 the same for the web window (round 4 B3: titled Web View, Blueprint
-#                             or Documentation; else the smallest other IDEIL window)
+#                             or Documentation; else the smallest other IDEiL window)
 #   webshot <png>             screencapture of the web window only
 #   cell <col> <row>          "x y": screen point of a cell centre (from the app's geometry file;
 #                             round 5 V3: through the tile showing that cell, from the targets file)
@@ -32,16 +32,16 @@
 #                             PgUp PgDn F1..F12 Grave) by key code, harness names with C-/S-/A-
 #                             prefixes (C-s, S-F10, A-Grave), else a keystroke (text is typed)
 #   type <text>               keystroke the text
-#   menu <Menu> <Item>        click a menu-bar item of the IDEIL process
-#   menus                     the IDEIL process's menu bar item names, one per line
-#   shot <png>                screencapture of the IDEIL window only (-l <window id>)
+#   menu <Menu> <Item>        click a menu-bar item of the IDEiL process
+#   menus                     the IDEiL process's menu bar item names, one per line
+#   shot <png>                screencapture of the IDEiL window only (-l <window id>)
 #   fullshot <png>            screencapture of the whole screen
-#   pid                       the IDEIL process id
+#   pid                       the IDEiL process id
 #   selftest                  print the events the helpers would post (nothing posted) and check the refusals
 # F-3 SAFETY (docs/QA-GUI.md "Safety", docs/decisions/WP5-F3-shutdown-incident.md): every pointer and key
 # event goes to the pinned pid only (CGEventPostToPid), only when it is frontmost, pointer events only inside
 # its windows, key codes from an allow-list, no Ctrl+Option+Cmd chord, no Cmd-Q with another modifier, no
-# System Events keystrokes; menus are IDEIL's own (never the Apple menu, never a power / session item).
+# System Events keystrokes; menus are IDEiL's own (never the Apple menu, never a power / session item).
 # IDEIL_PID=<pid> picks the process when several run (default: the newest).
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -49,19 +49,20 @@ bundle_id="io.github.eric-vergo.ideil"
 
 die() { echo "mac-drive: $*" >&2; exit 1; }
 jxa() { osascript -l JavaScript "$here/mac-drive.js" "$@"; }
-# F-3 SAFETY: every event-posting helper is pinned to the IDEIL pid (docs/QA-GUI.md "Safety")
+# F-3 SAFETY: every event-posting helper is pinned to the IDEiL pid (docs/QA-GUI.md "Safety")
 ev() { need_pid; IDEIL_DRIVE_PID="$pid" osascript -l JavaScript "$here/mac-drive.js" "$@"; }
 
 ideil_pid() {
   if [ -n "${IDEIL_PID:-}" ]; then echo "$IDEIL_PID"; return; fi
-  # `ps` (pgrep is unreliable in sandboxed shells); the bundle runs Contents/MacOS/IDEIL (the GUI; WP3-U3b)
+  # `ps` (pgrep is unreliable in sandboxed shells); the bundle runs Contents/MacOS/IDEiL (the GUI; WP3-U3b),
+  # matched case-insensitively so a bundle built before the rename (all-caps app and executable) is found too
   # newest = smallest elapsed time (not the highest pid: pids wrap around 99999)
-  ps -axo pid=,etime=,comm= | awk '$3 ~ /(\/ideil-gui|IDEIL\.app\/Contents\/MacOS\/IDEIL)$/ {
+  ps -axo pid=,etime=,comm= | awk 'tolower($3) ~ /(\/ideil-gui|ideil\.app\/contents\/macos\/ideil)$/ {
       t = $2; d = 0; if (t ~ /-/) { split(t, a, "-"); d = a[1]; t = a[2] }
       n = split(t, f, ":"); s = 0; for (i = 1; i <= n; i++) s = s * 60 + f[i]; s += d * 86400
       print s, $1 }' | sort -n | head -1 | awk '{ print $2 }'
 }
-need_pid() { pid="$(ideil_pid)"; [ -n "$pid" ] || die "no IDEIL process (start the app first)"; }
+need_pid() { pid="$(ideil_pid)"; [ -n "$pid" ] || die "no IDEiL process (start the app first)"; }
 
 window() {
   need_pid
@@ -185,7 +186,7 @@ shift
 case "$cmd" in
   pid) need_pid; echo "$pid" ;;
   activate)
-    # F-3: by pid only (the bundle id is shared with a user-launched /Applications/IDEIL.app)
+    # F-3: by pid only (the bundle id is shared with a user-launched /Applications/IDEiL.app)
     need_pid
     if [ "$(jxa frontpid)" != "$pid" ]; then
       osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $pid) to true" \
@@ -230,8 +231,8 @@ case "$cmd" in
     done ;;
   menu)
     [ $# -eq 2 ] || die "usage: menu <Menu> <Item>"; need_pid
-    # F-3 SAFETY: IDEIL's own named menus only, never the Apple menu or a power / session item
-    case "$1" in Apple|""|*$'\xef\xa3\xbf'*) die "REFUSED: menu '$1' is not one of IDEIL's" ;; esac
+    # F-3 SAFETY: IDEiL's own named menus only, never the Apple menu or a power / session item
+    case "$1" in Apple|""|*$'\xef\xa3\xbf'*) die "REFUSED: menu '$1' is not one of IDEiL's" ;; esac
     if printf '%s' "$2" | grep -qiE 'shut ?down|restart|log ?out|sleep|lock screen|force quit'; then die "REFUSED: menu item '$2'"; fi
     osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to click menu item \"$2\" of menu \"$1\" of menu bar item \"$1\" of menu bar 1" >/dev/null ;;
   menus)
@@ -264,7 +265,7 @@ case "$cmd" in
     want_no ev tap 50 50 8; want_no ev click 400 5 left 1; want_no ev key 12 cmd shift; want_no ev key 12 cmd ctrl
     want_no ev key 12 cmd alt; want_no ev key 1 ctrl alt cmd; want_no ev key 53 cmd alt; want_no ev key 48 cmd
     want_no ev key 49 cmd; want_no ev key 126 ctrl; want_no ev key 63; want_no ev key 57; want_no ev key 145
-    want_no bash "$0" menu Apple "About This Mac"; want_no bash "$0" menu IDEIL "Shut Down…"
+    want_no bash "$0" menu Apple "About This Mac"; want_no bash "$0" menu IDEiL "Shut Down…"
     [ $fails -eq 0 ] && echo "selftest: PASS" || { echo "selftest: FAIL ($fails)"; exit 1; } ;;
   *) die "unknown command $cmd (run without arguments for help)" ;;
 esac
