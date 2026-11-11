@@ -2,6 +2,7 @@ import Std.Sync.Mutex
 import Std.Data.HashMap
 import Ideil.Engine.Types
 import Ideil.Engine.Protocol
+import Ideil.Engine.Client
 import Ideil.Rt.IO
 
 /-!
@@ -34,17 +35,13 @@ namespace Ideil.Engine.Supervised
 
 open Ideil.Engine.Protocol Ideil.Rt.IO
 
-structure Conn where
-  /-- Increases with every spawn; lines of an old worker are ignored. -/
-  gen : Nat
+/-- The connection to one worker: its `Client.Link` (generation, liveness, exit code, end of
+stderr), the child and its stdin, and what the supervisor tracks per worker. -/
+structure Conn extends Client.Link where
   child : Child
   stdin : Fd
-  alive : IO.Ref Bool
   /-- Mutations sent to this worker (`Notify.*.seq` older than this are stale). -/
   seq : IO.Ref Nat
-  /-- Set by the waiter task, the only caller of `Child.wait`. -/
-  exitCode : IO.Ref (Option UInt32)
-  stderrDone : IO.Ref Bool
   /-- The worker has a document (the next `openDoc` respawns). -/
   hasDoc : IO.Ref Bool
   /-- F-2: when this worker was spawned (ms, `IO.monoMsNow`). -/
@@ -63,10 +60,9 @@ structure State where
   goalTimeoutMs : Nat
   respawnOnHeader : Bool
   conn : IO.Ref (Option Conn)
-  genCounter : IO.Ref Nat
-  nextId : IO.Ref Nat
-  pending : IO.Ref (Std.HashMap Nat (IO.Promise (Except String Resp)))
-  writeLock : Std.Mutex Unit
+  /-- Ids (from 1; mutations use them too), pending requests, the write lock, generations and
+  the stderr tail. -/
+  client : Client.Client Nat Resp
   /-- Serialises mutations: the UI thread and the RSS watchdog both respawn. -/
   mutLock : Std.Mutex Unit
   current : IO.Ref (Option (System.FilePath × Nat × String))
@@ -77,7 +73,6 @@ structure State where
   workerError : IO.Ref (Option String)
   diags : IO.Ref (Array Diagnostic)
   diagRev : IO.Ref Nat
-  stderrTail : IO.Ref (Array String)
   /-- Supervisor-level failure (worker died, spawn failed). -/
   lastError : IO.Ref (Option String)
   note : IO.Ref (Option String)
@@ -112,47 +107,31 @@ def stalledNote : String := "worker not responding: a macOS permission prompt ma
 def isCurrent (st : State) (c : Conn) : IO Bool :=
   return (← st.conn.get).map (·.gen) == some c.gen
 
-def writeLine (st : State) (c : Conn) (line : String) : IO Unit := do
-  unless ← c.alive.get do return
-  try
-    st.writeLock.atomically (m := IO) do c.stdin.writeAll (line ++ "\n").toUTF8
-  catch e =>
+def writeLine (st : State) (c : Conn) (line : String) : IO Unit :=
+  st.client.write c.toLink (c.stdin.writeAll (Client.lineFrame line)) fun e => do
     -- the reader reports the exit; a write error alone (EPIPE) means the same
-    c.alive.set false
     if (← st.lastError.get).isNone then st.lastError.set (some s!"write to worker failed: {e}")
 
 def send (st : State) (id : Nat) (req : Req) : IO Unit := do
   let some c ← st.conn.get | return
   writeLine st c (encodeLine ({ id, req } : ReqMsg))
 
-/-- Sends a request; its promise resolves with the answer (or an error when the worker dies). -/
+/-- Sends a request; its promise resolves with the answer (or an error when the worker dies).
+Without a live worker nothing is sent and the promise already holds the error `no worker`, so
+the caller gets its default at once instead of after its timeout. -/
 def request (st : State) (req : Req) : IO (Nat × IO.Promise (Except String Resp)) := do
-  let id ← st.nextId.modifyGet fun n => (n + 1, n + 1)
-  let p ← IO.Promise.new
   let alive ← match ← st.conn.get with
     | some c => c.alive.get
     | none => pure false
-  if !alive then
-    p.resolve (.error "no worker")
-    return (id, p)
-  st.pending.modify (·.insert id p)
-  st.workEpoch.modify (· + 1)
-  send st id req
-  return (id, p)
+  st.client.request id (refuse? := if alive then none else some "no worker") fun id => do
+    st.workEpoch.modify (· + 1)
+    send st id req
 
-/-- `none` on timeout; the promise is then dropped (a late answer is ignored). -/
-def await (st : State) (id : Nat) (p : IO.Promise (Except String Resp)) (timeoutMs : Nat) :
-    IO (Option (Except String Resp)) := do
-  match ← waitTimeout p.result? timeoutMs with
-  | some (some r) => return some r
-  | some none => return some (.error "request dropped")
-  | none =>
-    st.pending.modify (·.erase id)
-    return none
-
+/-- The answer to `req`, `none` on timeout (a late answer is ignored; nothing is cancelled: the
+worker has no cancellation) or error. -/
 def call (st : State) (req : Req) (timeoutMs : Nat) : IO (Option Resp) := do
   let (id, p) ← request st req
-  match ← await st id p timeoutMs with
+  match ← st.client.await id p timeoutMs with
   | some (.ok r) => return some r
   | _ => return none
 
@@ -160,14 +139,8 @@ def call (st : State) (req : Req) (timeoutMs : Nat) : IO (Option Resp) := do
 processor hand-off), plus the round trip. -/
 def queryTimeout (st : State) : Nat := 2 * st.goalTimeoutMs + 2000
 
-def failPending (st : State) (why : String) : IO Unit := do
-  let ps ← st.pending.modifyGet fun m => (m, {})
-  for (_, p) in ps do p.resolve (.error why)
-
 def handleMsg (st : State) (c : Conn) : Msg → IO Unit
-  | .resp id r => do
-    if let some p := (← st.pending.modifyGet fun m => (m[id]?, m.erase id)) then
-      p.resolve (.ok r)
+  | .resp id r => st.client.resolve id (.ok r)
   | .notify (.status seq s) => do
     if seq < (← c.seq.get) then return
     st.busy.set s.busy
@@ -179,65 +152,58 @@ def handleMsg (st : State) (c : Conn) : Msg → IO Unit
     st.diagRev.set rev
   | .notify (.hello _) => c.hello.set true
 
-def pushTail (st : State) (line : String) : IO Unit :=
-  st.stderrTail.modify fun a => (if a.size ≥ 20 then a.eraseIdxIfInBounds 0 else a).push line
+/-- How long the reader waits, once the worker's output ended, for its exit code and the rest of
+its stderr (the crash report) before reporting the exit (ms). -/
+def exitReportMs : Nat := 1000
 
-partial def readerLoop (st : State) (c : Conn) (rd : LineReader) (fd : Fd) : IO Unit := do
-  let line? ← try rd.next catch _ => pure none
-  match line? with
-  | some line =>
-    if ← isCurrent st c then
-      if !line.trimAscii.isEmpty then
-        match decodeLine (α := Msg) line with
-        | .ok m => try handleMsg st c m catch e => pushTail st s!"bad message: {e}"
-        | .error _ => pushTail st (line.take 200).copy  -- stray stdout output of the worker
-    readerLoop st c rd fd
-  | none =>
-    c.alive.set false
-    fd.close
-    if ← isCurrent st c then
-      let deadline := (← IO.monoMsNow) + 1000
-      while ((← c.exitCode.get).isNone || !(← c.stderrDone.get)) && (← IO.monoMsNow) < deadline do
-        IO.sleep 10
-      let code := match ← c.exitCode.get with
-        | some code => s!" (exit code {code})"
-        | none => ""
-      let tail := "\n".intercalate (← st.stderrTail.get).toList
-      -- F-2 (QA6-215): Lean's overflow report is followed by a backtrace that fills the tail
-      if ← st.sawOverflow.get then
-        st.lastError.set (some s!"worker exited: stack overflow{code}")
-      else
-        st.lastError.set (some s!"worker exited{code}{if tail.isEmpty then "" else ": " ++ tail}")
-      st.busy.set false
-      st.progressLine.set none
-      failPending st "worker exited"
+/-- The worker's stdout, one message per line, until it ends; then the exit report (Lean's
+stack overflow report is followed by a backtrace that would fill the tail, so it is reported by
+name). Lines that are not messages are stray output of the worker and go to the tail. -/
+def readerLoop (st : State) (c : Conn) (rd : LineReader) (fd : Fd) : IO Unit :=
+  Client.readLoop rd.next (s := ()) (fun () line => do
+      if ← isCurrent st c then
+        if !line.trimAscii.isEmpty then
+          match decodeLine (α := Msg) line with
+          | .ok m => try handleMsg st c m catch e => st.client.pushTail s!"bad message: {e}"
+          | .error _ => st.client.pushTail (line.take 200).copy)
+    (do
+      c.alive.set false
+      fd.close
+      st.client.endOfOutput c.toLink (isCurrent st c) exitReportMs (stderr := true)
+        (fun code tail => do
+          if ← st.sawOverflow.get then
+            st.lastError.set (some s!"worker exited: stack overflow{Client.exitSuffix code}")
+          else
+            st.lastError.set (some (Client.exitReport "worker" code tail))
+          st.busy.set false
+          st.progressLine.set none)
+        "worker exited")
 
-partial def stderrLoop (st : State) (c : Conn) (rd : LineReader) (fd : Fd) : IO Unit := do
-  let line? ← try rd.next catch _ => pure none
-  match line? with
-  | some line =>
-    if ← isCurrent st c then
-      pushTail st line.trimAsciiEnd.copy
-      if (line.splitOn "Stack overflow").length > 1 || (line.splitOn "deep recursion was detected").length > 1 then
-        st.sawOverflow.set true
-    stderrLoop st c rd fd
-  | none =>
-    fd.close
-    c.stderrDone.set true
+/-- The worker's stderr into the tail (and whether it reported a stack overflow), until it
+ends. -/
+def stderrLoop (st : State) (c : Conn) (rd : LineReader) (fd : Fd) : IO Unit :=
+  Client.readLoop rd.next (s := ()) (fun () line => do
+      if ← isCurrent st c then
+        st.client.pushTail line.trimAsciiEnd.copy
+        if (line.splitOn "Stack overflow").length > 1 ||
+            (line.splitOn "deep recursion was detected").length > 1 then
+          st.sawOverflow.set true)
+    (do
+      fd.close
+      c.stderrDone.set true)
 
-/-- Kills the worker (if any). Its reader then sees EOF but is no longer current. -/
+/-- Kills the worker (if any) and closes its stdin. Its reader then sees EOF but is no longer
+current. -/
 def kill (st : State) (why : String := "worker restarted") : IO Unit := do
   let some c ← st.conn.get | return
-  st.conn.set none
-  c.alive.set false
-  try c.child.kill catch _ => pure ()
-  st.writeLock.atomically (m := IO) (c.stdin.close)
-  failPending st why
+  st.client.kill c.toLink (st.conn.set none) (why := why) do
+    try c.child.kill catch _ => pure ()
+    st.client.writeLock.atomically (m := IO) (c.stdin.close)
 
 def spawn (st : State) : IO Unit := do
   kill st
-  let gen ← st.genCounter.modifyGet fun g => (g + 1, g + 1)
-  st.stderrTail.set #[]
+  let gen ← st.client.nextGen
+  st.client.stderrTail.set #[]
   st.sawOverflow.set false
   let sa : SpawnArgs := {
     cmd := st.exe
@@ -250,8 +216,7 @@ def spawn (st : State) : IO Unit := do
   let child ← Ideil.Rt.IO.spawn sa
   let (some stdin, some stdout, some stderr) := (child.stdin?, child.stdout?, child.stderr?)
     | throw <| .userError "worker spawn: missing pipe"
-  let c : Conn := { gen, child, stdin, alive := ← IO.mkRef true, seq := ← IO.mkRef 0,
-                    exitCode := ← IO.mkRef none, stderrDone := ← IO.mkRef false,
+  let c : Conn := { toLink := ← Client.Link.new gen, child, stdin, seq := ← IO.mkRef 0,
                     hasDoc := ← IO.mkRef false, spawnedMs := ← IO.monoMsNow,
                     baseline := ← IO.mkRef none, idleRef := ← IO.mkRef none,
                     hello := ← IO.mkRef false }
@@ -263,12 +228,10 @@ def spawn (st : State) : IO Unit := do
   st.diags.set #[]
   st.rssMb.set none
   st.updateSentMs.set none
-  let _ ← IO.asTask (prio := .dedicated) do
-    let code ← try child.wait catch _ => pure 255
-    c.exitCode.set (some code)
-  let _ ← IO.asTask (prio := .dedicated) do
+  c.watchExit child.wait
+  Client.background do
     readerLoop st c (← LineReader.new stdout) stdout
-  let _ ← IO.asTask (prio := .dedicated) do
+  Client.background do
     stderrLoop st c (← LineReader.new stderr) stderr
 
 /-- A mutation: answered by the worker, never awaited (the answer is dropped). -/
@@ -278,7 +241,7 @@ def mutate (st : State) (req : Req) : IO Unit := do
   c.seq.modify (· + 1)
   st.busy.set true
   st.workEpoch.modify (· + 1)
-  let id ← st.nextId.modifyGet fun n => (n + 1, n + 1)
+  let id ← st.client.allocId
   send st id req
 
 /-- Sends the current document to a fresh worker, at the current version. -/
@@ -297,18 +260,17 @@ def respawn (st : State) : IO Unit := do
   catch e =>
     st.lastError.set (some s!"worker spawn failed: {e}")
 
+/-- The orderly shutdown (`Client.stop`): the `shutdown` request, then the kill. -/
 def shutdown (st : State) : IO Unit := do
   st.stopped.set true
   let some c ← st.conn.get | return
-  if ← c.alive.get then
-    let (id, p) ← request st .shutdown
-    let _ ← await st id p 2000
+  Client.stop (some c.toLink)
+    (do
+      let (id, p) ← request st .shutdown
+      discard <| st.client.await id p Client.shutdownReplyMs)
     -- detach first so the reader does not report the expected EOF as a crash
-    st.conn.set (some { c with gen := 0 })
-    let deadline := (← IO.monoMsNow) + 2000
-    while (← c.exitCode.get).isNone && (← IO.monoMsNow) < deadline do
-      IO.sleep 10
-  kill st "worker shut down"
+    (st.conn.set (some { c with gen := 0 }))
+    (kill st "worker shut down")
 
 def envNat (name : String) (default : Nat) : IO Nat := do
   return ((← IO.getEnv name).bind String.toNat?).getD default
@@ -456,7 +418,7 @@ partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := d
     st.rssMb.set (some mb)
     let now ← IO.monoMsNow
     let idle := (← c.hasDoc.get) && !(← st.busy.get)
-    let inFlight := !(← st.pending.get).isEmpty
+    let inFlight ← st.client.inFlight
     -- CPU over the last poll (same worker only)
     let busyCpu := match prev? with
       | some (g, t0, c0) => g == c.gen && now > t0 && (cpu - c0) * 10 ≥ (now - t0) * 8
@@ -465,7 +427,7 @@ partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := d
     hot := if busyCpu && idle && !inFlight then hot + 1 else 0
     if stuckDecide cfg now (← st.updateSentMs.get) idle inFlight hot then
       st.mutLock.atomically (m := IO) do
-        if (← isCurrent st c) && (← st.pending.get).isEmpty then
+        if (← isCurrent st c) && !(← st.client.inFlight) then
           respawn st
           st.note.set (some "worker restarted (previous elaboration did not stop)")
       hot := 0
@@ -484,7 +446,7 @@ partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := d
       if ← st.stopped.get then continue
       let killed ← st.mutLock.atomically (m := IO) do
         -- re-checked under the lock: a request may have gone out since the sample
-        if (← isCurrent st c) && (← st.pending.get).isEmpty && !(← st.busy.get) then
+        if (← isCurrent st c) && !(← st.client.inFlight) && !(← st.busy.get) then
           respawn st
           st.note.set (some s!"worker restarted at {mb} MB (baseline {b} MB)")
           return true
@@ -532,10 +494,7 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
     exe := exe.toString, workerArgs := args, goalTimeoutMs
     respawnOnHeader := (← IO.getEnv "IDEIL_WORKER_RESPAWN_ON_HEADER") != some "0"
     conn := ← IO.mkRef none
-    genCounter := ← IO.mkRef 0
-    nextId := ← IO.mkRef 0
-    pending := ← IO.mkRef {}
-    writeLock := ← Std.Mutex.new ()
+    client := ← Client.Client.new 1
     mutLock := ← Std.Mutex.new ()
     current := ← IO.mkRef none
     headerKey := ← IO.mkRef ""
@@ -544,7 +503,6 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
     workerError := ← IO.mkRef none
     diags := ← IO.mkRef #[]
     diagRev := ← IO.mkRef 0
-    stderrTail := ← IO.mkRef #[]
     lastError := ← IO.mkRef none
     note := ← IO.mkRef none
     rssMb := ← IO.mkRef none
@@ -713,7 +671,7 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
           if let some (mb, _) ← sample pid none then
             if mb > start + cap then exceeded? := some (mb, cap); break
       if let some (mb, cap) := exceeded? then
-        st.pending.modify (·.erase id)
+        st.client.forget id
         restart s!"a scratch evaluation exceeded {cap} MB of growth"
         return #[scratchError (scratchRssRestartedMsg mb cap)]
       match answer with
@@ -725,7 +683,7 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
         return ds
       | some (some (.ok (.error e))) => return #[scratchError s!"scratch: {e}"]
       | _ =>
-        st.pending.modify (·.erase id)
+        st.client.forget id
         restart "no answer to a scratch evaluation"
         return #[scratchError "scratch: no answer from the worker; the worker was restarted"]
   }
