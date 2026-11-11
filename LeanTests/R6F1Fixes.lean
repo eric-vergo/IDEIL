@@ -164,8 +164,28 @@ def typedChecks (check : Check) : IO Unit := do
   let s := typeIn (at' (tui "/w/A.lean" "\n") ⟨0, 0⟩) "def f := \\(( " true
   check "QA9-101 `\\((` in code is still `⸨`" (has (s.buf.getLine 0) "⸨") (s.buf.getLine 0)
 
+/-! ## QA9-105: a key in another pane keeps the editor's scroll -/
+
+def scrollChecks (check : Check) : IO Unit := do
+  let txt := "\n".intercalate ((List.range 400).map fun i => s!"def d{i} := {i}")
+  for (ui, mk) in [("TUI", tui), ("GUI", gui)] do
+    let s := (at' (mk "/w/Long.lean" txt) ⟨0, 0⟩)
+    let s := { s with prefs := { s.prefs with sidebar := true } }
+    let s := (s.setScrollLine 200).prepareFrame
+    let sf := { s with focus := .sidebar }
+    let up := ((update sf (.key .up {})).1).prepareFrame
+    check s!"QA9-105 ({ui}) Up in the Explorer keeps the editor's scroll" (up.scrollLine == 200 && up.focus == .sidebar)
+      s!"scroll {up.scrollLine} focus {repr up.focus}"
+    let dn := ((update sf (.key .down {})).1).prepareFrame
+    check s!"QA9-105 ({ui}) Down in the Explorer keeps it too" (dn.scrollLine == 200) s!"{dn.scrollLine}"
+    -- a key in the editor still brings the caret into view
+    let se := { s with focus := .editor }
+    let r := ((update se (.key .right {})).1).prepareFrame
+    check s!"QA9-105 ({ui}) a key in the editor reveals the caret" (r.scrollLine == 0) s!"{r.scrollLine}"
+
 def run (check : Check) : IO Unit := do
   scannerChecks check
   typedChecks check
+  scrollChecks check
 
 end R6F1Fixes

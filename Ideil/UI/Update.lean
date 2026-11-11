@@ -298,6 +298,16 @@ def helpKey (s : State) (k : Key) : State × Array Cmd :=
   | .home | .ctrlHome => scrollTo 0
   | _ => (s, #[])
 
+/-- After a key, the editor scrolls to its caret (`ensureVisible`), except when the key was for
+another pane (the Explorer, the panel, the infoview: focus there before and after) and left the
+editor's tab, group, caret and text as they were: then the editor keeps the scroll the user gave
+it (QA9-105; VS Code). -/
+def revealAfterKey (s before : State) : State :=
+  if s.focus != .editor && before.focus != .editor && s.active == before.active &&
+      s.activeGroup == before.activeGroup && s.buf.cur == before.buf.cur &&
+      s.buf.lineCount == before.buf.lineCount && s.docs.size == before.docs.size then s
+  else s.ensureVisible
+
 /-- The key reducer with modifiers. Clears the transient message on every key, then
 dispatches on mode. -/
 def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
@@ -326,7 +336,9 @@ def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
     | .help => s.helpKey k
     | .normal => dispatchKey { s with message := "" } k m
   let s' := s.navAfterKey s' k m cmds  -- P7: popups follow the key; auto completion
-  (s'.normalizeFocus.findRefresh.ensureVisible.dropStaleAbbrev, cmds)  -- P4 findRefresh, P2b dropStaleAbbrev
+  let s' := s'.normalizeFocus.findRefresh
+  (s'.revealAfterKey s |>.dropStaleAbbrev, cmds)  -- P4 findRefresh, P2b dropStaleAbbrev
+
 
 /-- WP3-U3: a menu-bar command. Any open mode (key reference, close/quit prompt), overlay
 (palette, quick pick, prompt, popup), pending chord and the hover/completion popups close
