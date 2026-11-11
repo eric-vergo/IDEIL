@@ -63,7 +63,8 @@ def openServed (s : State) (web : Bool) : State × Array Cmd :=
       let (s, cs) := startServe s
       (mark s, cs)
 
-def handle : Command → State → Option (State × Array Cmd)
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c, s with
   | .blueprintBuild, s => some (startBuild s)
   | .blueprintServe, s => some (startServe s)
   | .blueprintStop, s =>

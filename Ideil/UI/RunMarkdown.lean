@@ -306,7 +306,8 @@ end State
 namespace RunMarkdown
 
 /-- `Markdown: Open Preview` (`… to the Side`). -/
-def handle : Command → State → Option (State × Array Cmd)
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c, s with
   | .mdPreview, s => some (s.openPreview false)
   | .mdPreviewSide, s => some (s.openPreview true)
   | _, _ => none

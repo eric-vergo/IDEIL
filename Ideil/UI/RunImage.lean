@@ -136,7 +136,8 @@ end State
 namespace RunImage
 
 /-- Zoom commands on an image tab; `imageFit`/`imageActual` elsewhere say why nothing happens. -/
-def handle : Command → State → Option (State × Array Cmd)
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c, s with
   | .zoomIn, s => if s.cur.kind.isImage then some (s.imageAct .zoomIn) else none
   | .zoomOut, s => if s.cur.kind.isImage then some (s.imageAct .zoomOut) else none
   | .zoomReset, s => if s.cur.kind.isImage then some (s.imageAct .fit) else none

@@ -322,7 +322,8 @@ end State
 namespace RunSplit
 
 /-- The split editor's commands. -/
-def handle : Command → State → Option (State × Array Cmd)
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c, s with
   | .splitEditor, s => some s.splitEditor
   | .joinEditors, s => some s.joinEditors
   | .focusGroup1, s => some (s.focusGroupCmd 0)

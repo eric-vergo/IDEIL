@@ -217,7 +217,7 @@ def codeActionsKick (s : State) (e : Event) (cmds : Array Cmd) : State :=
 
 end State
 
-namespace RunCodeActions
+namespace CodeActions
 
 /-- E3's command. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
@@ -227,6 +227,6 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
     if s.find?.any (·.showReplace) then some s.replaceAllMatches else some s.quickFixCmd
   | _ => none
 
-end RunCodeActions
+end CodeActions
 
 end Ideil.UI

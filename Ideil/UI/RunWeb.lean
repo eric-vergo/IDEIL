@@ -59,7 +59,8 @@ def openPrompt (s : State) : State × Array Cmd :=
       ({ s with overlay := some (.quickPick { q with selectAll := false, inputRow? := some "Open in Web View" }.refresh) }, #[])
     | _ => (s, #[])
 
-def handle : Command → State → Option (State × Array Cmd)
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c, s with
   | .openUrlInWebView, s => some (openPrompt s)
   | .closeWebView, s =>  -- round 5 B8: the active web tab
     some (if s.cur.kind.isWeb then s.closeTab s.active else s.say "The active tab is not a web page")

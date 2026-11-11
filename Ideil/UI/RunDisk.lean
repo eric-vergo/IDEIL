@@ -107,7 +107,8 @@ def saveUntitled (s : State) : State × Array Cmd :=
       (s, #[.save, .docSwitched])
 
 /-- `Revert File`, `New File`, Save of an untitled tab. -/
-def handle : Command → State → Option (State × Array Cmd)
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c, s with
   | .newFile, s => some (newFile s)
   | .save, s => if s.cur.untitled then some (saveUntitled s) else none
   | .revertFile, s =>

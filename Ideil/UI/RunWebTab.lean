@@ -280,7 +280,8 @@ def draw (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
     scr := scr.putStr (a.y + 2) (a.x + 2) msg { th.dim with bg := th.editor.bg } (a.w - min a.w 4)
   return scr
 
-def handle : Command → State → Option (State × Array Cmd)
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c, s with
   | .webDetach, s => some (match s.curWeb? with
     | some w => s.detachWebTab w.id
     | none => s.say "The active tab is not a web page")

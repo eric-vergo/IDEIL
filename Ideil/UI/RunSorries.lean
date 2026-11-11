@@ -84,7 +84,8 @@ end State
 
 namespace RunSorries
 
-def handle : Command → State → Option (State × Array Cmd)
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c, s with
   | .sorryTracker, s => some s.openSorryTracker
   | _, _ => none
 

@@ -295,7 +295,8 @@ end State
 
 namespace RunWebJump
 
-def handle : Command → State → Option (State × Array Cmd)
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c, s with
   | .blueprintReveal, s => some s.reveal
   | .blueprintServe, s => some s.buildAndServe
   | .blueprintStop, s => some s.stopSite

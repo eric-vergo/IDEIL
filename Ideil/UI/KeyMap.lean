@@ -67,7 +67,7 @@ def table : Array Binding := #[
   { key := .fn 3, cmd := .findNext, label := "F3" },
   { key := .fn 3, mods := sh, cmd := .findPrev, label := "Shift-F3" },
   -- E3: Alt-Enter is Quick Fix; with the replace row open it still replaces all
-  -- (`RunCodeActions.handle`; the focused find bar handles Alt-Enter itself)
+  -- (`CodeActions.handle`; the focused find bar handles Alt-Enter itself)
   { key := .enter, mods := al, cmd := .quickFix, label := "Alt-Enter" },
   { key := .enter, mods := ca, cmd := .replaceAll, label := "Ctrl-Alt-Enter", gui := true },
   { key := .ctrl 'g', cmd := .gotoLine, label := "Ctrl-G" },

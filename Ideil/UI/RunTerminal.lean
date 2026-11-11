@@ -167,11 +167,21 @@ end State
 
 namespace RunTerminal
 
-/-- WP3-T3's commands; `none` for the rest. -/
+/-- WP3-T3's commands (round 4 M2: `Terminal: New Shell`, moved here from `RunMouse`'s `RunM2` in
+round 6 B2); `none` for the rest. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .toggleTerminal => some s.toggleTerminal
   | .killTerminal => some s.killTerminal
+  | .newTerminal =>
+    let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .terminal } }
+    if (layout s).panel.h ≤ 1 then some (s.say s.panelTooSmallMsg) else
+    let s := { s with focus := .panel }
+    if s.term.alive || s.term.spawnRequested then
+      let (s, c1) := s.killTerminal
+      let (s, c2) := (s.setTerm { s.term with id := s.term.id + 1 }).spawnTerminal
+      some (s.withMessage "New shell", c1 ++ c2)
+    else some s.spawnTerminal
   -- F-1 (QA6-107): Copy / Paste while the terminal has the focus
   | .copy =>
     if s.focus != .panel || !s.termVisible then none else

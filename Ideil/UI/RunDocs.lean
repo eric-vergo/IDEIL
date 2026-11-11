@@ -62,7 +62,8 @@ def openDocs (s : State) : State × Array Cmd :=
     ({ s with navReq? := some { id := s.navNextId, kind := .docs, pos := s.buf.cur, path := s.doc.path },
               navNextId := s.navNextId + 1 }, #[])
 
-def handle : Command → State → Option (State × Array Cmd)
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c, s with
   | .openDocs, s => some (openDocs s)
   | _, _ => none
 

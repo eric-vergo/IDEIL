@@ -308,7 +308,8 @@ end State
 
 namespace RunBlueprintFresh
 
-def handle : Command → State → Option (State × Array Cmd)
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c, s with
   | .blueprintRebuildForce, s => some s.bpForce
   | .blueprintAutoRebuildToggle, s => some s.bpToggleAuto
   | _, _ => none

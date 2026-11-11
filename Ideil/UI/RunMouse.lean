@@ -300,25 +300,4 @@ def m2Pointer? (s : State) (col row : Nat) : Option Bool :=
 
 end State
 
-namespace RunM2
-
-/-- Round 4 M2's commands: `Terminal: New Shell`, `Search: Run Last Search Again`. -/
-def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
-  match c with
-  | .newTerminal =>
-    let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .terminal } }
-    if (layout s).panel.h ≤ 1 then some (s.say s.panelTooSmallMsg) else
-    let s := { s with focus := .panel }
-    if s.term.alive || s.term.spawnRequested then
-      let (s, c1) := s.killTerminal
-      let (s, c2) := (s.setTerm { s.term with id := s.term.id + 1 }).spawnTerminal
-      some (s.withMessage "New shell", c1 ++ c2)
-    else some s.spawnTerminal
-  | .searchAgain =>
-    if s.panel.search.query.isEmpty then some (s.say "No search to run again (Find in Files first)")
-    else some (s.startSearch s.panel.search.query)
-  | _ => none
-
-end RunM2
-
 end Ideil.UI

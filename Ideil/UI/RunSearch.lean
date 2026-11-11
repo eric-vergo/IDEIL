@@ -252,9 +252,13 @@ end State
 
 namespace RunSearch
 
-/-- WP3-U5's commands; `none` for the rest. -/
+/-- WP3-U5's commands (round 4 M2: `Search: Run Last Search Again`, moved here from `RunMouse`'s
+`RunM2` in round 6 B2); `none` for the rest. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
+  | .searchAgain =>
+    if s.panel.search.query.isEmpty then some (s.say "No search to run again (Find in Files first)")
+    else some (s.startSearch s.panel.search.query)
   | .findInFiles => some s.findInFilesCmd
   | .replaceInFiles => some s.replaceInFilesCmd
   | .searchToggleCase | .searchToggleWord | .searchToggleRegex => some (s.searchToggle c)  -- A3
