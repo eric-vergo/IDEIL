@@ -2,8 +2,8 @@
  * docs/PURITY.md. ideil_gui_entry (c/ideil_gui_main.c) calls ideil_gui_cocoa_prelaunch on the main
  * thread before the Lean thread. Outside a .app: nothing. Inside IDEiL.app: elan check, the Lean
  * toolchain on PATH (as scripts/env.sh), and with no argument NSApp runs until launching finished
- * (a document Apple Event, file or folder, comes first): then chdir to the folder (or the file's
- * folder) and argv for the Lean `main`; no document: no argument (the Welcome tab, WP4-W1).
+ * (a document Apple Event, files and folders, comes first): then chdir to the first folder (or the
+ * last file's folder) and argv for the Lean `main` (all of them); no document: no argument (the Welcome tab, WP4-W1).
  * GLFW later finds NSApp finished launching and keeps it. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
@@ -45,7 +45,7 @@ static void __attribute__((noreturn)) noToolchain(void) {
 @implementation IdeilLaunch
 - (void)application:(NSApplication *)app openFiles:(NSArray<NSString *> *)files {
   [app replyToOpenOrPrint:NSApplicationDelegateReplySuccess];
-  [self done:@[files.firstObject]];
+  [self done:files];  /* QA9-116: every document of the event (a folder and a file: root + tab) */
 }
 - (void)applicationDidFinishLaunching:(NSNotification *)n {  /* openFiles: comes first when a document came */
   [NSApp activateIgnoringOtherApps:YES]; if (!g_files) [self done:@[]];  /* WP4-W1: the Welcome tab */
@@ -71,6 +71,7 @@ char **ideil_gui_cocoa_prelaunch(int *argc, char **argv) {
       [NSApp run]; [args addObjectsFromArray:g_files];
     }
     NSString *file = args.lastObject; BOOL dir = NO;  /* WP4-W1: a folder is the working directory */
+    for (NSString *a in args) if ([NSFileManager.defaultManager fileExistsAtPath:a isDirectory:&dir] && dir) { file = a; break; }
     if (file && ![file hasPrefix:@"-"] && [NSFileManager.defaultManager fileExistsAtPath:file isDirectory:&dir])
       chdir((dir ? file : file.stringByDeletingLastPathComponent).fileSystemRepresentation);
     char **out = calloc(args.count + 2, sizeof *out); out[0] = argv[0];
