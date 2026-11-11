@@ -34,6 +34,11 @@ def pushNav (s : State) : State := { s with nav := s.nav.push s.curLoc, centerJu
 def setCursorAt (s : State) (p : Pos) : State :=
   s.modifyDoc fun d => { d with buf := d.buf.setCursor p, anchor := none, undo := d.undo.breakGroup }
 
+/-- Jump to `p` in the active document: Go Back returns (`pushNav`), the jump is centred, the
+editor takes the focus (round 6 B2: the one copy of `RunChrome`'s and `RunInfoview`'s). -/
+def jumpTo (s : State) (p : Pos) : State × Array Cmd :=
+  ({ s.pushNav.setCursorAt p with focus := .editor, centerJump := true }.ensureVisible, #[])
+
 /-- Go to a place: its tab when open, else the shell opens the file there. -/
 def jumpToLoc (s : State) (l : NavLoc) : State × Array Cmd :=
   let s := { s with centerJump := true }  -- F1b (QA5-08): back / forward centre too

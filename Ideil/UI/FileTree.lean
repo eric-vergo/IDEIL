@@ -65,6 +65,10 @@ deriving Inhabited, Repr
 
 namespace FileTree
 
+/-- The folder a project-wide scan covers: the tree's root, else the working directory (round 6
+B2: the Search and Sorries trackers' former `searchRoot` / `sorryRoot`). -/
+def rootOrCwd (t : FileTree) : System.FilePath := if t.root.toString.isEmpty then t.cwd else t.root
+
 /-- Names never shown (nor scanned by quick open). -/
 def ignored : List String := [".lake", ".git", "node_modules", ".DS_Store"]
 

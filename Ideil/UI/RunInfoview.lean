@@ -99,11 +99,6 @@ def clickable (s : State) (col row : Nat) : Bool :=
       ((st.rowTargets s.infoWidth).getD i none).isSome || (spanUnder s col row).isSome)
   | none => false
 
-/-- U11: move the cursor to diagnostic start `p` of the active document, as a Problems row does
-(`pushNav`, so Go Back returns; the jump is centred). The editor takes the focus; the pane stays. -/
-def jumpTo (s : State) (p : Pos) : State × Array Cmd :=
-  ({ s.pushNav.setCursorAt p with focus := .editor, centerJump := true }.ensureVisible, #[])
-
 /-- U11: a left press in the infoview. `none`: not ours (other panes, other buttons, the
 border drag, an open overlay). -/
 def press (s : State) (m : Mouse) : Option (State × Array Cmd) :=
@@ -116,7 +111,7 @@ def press (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     let (st, target) := s.infoState.press i s.infoWidth s.infoBodyRows
     let s := s.setInfo st
     match target with
-    | some p => some (jumpTo s p)
+    | some p => some (s.jumpTo p)
     | none =>
       -- E2b: a click on a goal span selects it and shows its hover (Ctrl-click: definition)
       match span? with
@@ -144,7 +139,7 @@ def key (s : State) (k : Key) : Option (State × Array Cmd) :=
       some (requestGoalHover s st.sel c0 r, #[])
     | none =>
     match (st.rowTargets s.infoWidth).getD st.sel none with
-    | some p => if st.sel == 0 then none else some (jumpTo s p)
+    | some p => if st.sel == 0 then none else some (s.jumpTo p)
     | none => none
   | _ => none
 

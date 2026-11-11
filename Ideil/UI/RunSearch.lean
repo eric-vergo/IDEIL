@@ -32,10 +32,6 @@ def search (s : State) : SearchState := s.panel.search
 def setSearch (s : State) (f : SearchState → SearchState) : State :=
   { s with panel := { s.panel with search := f s.panel.search } }
 
-/-- The directory searched: the tree root, else the working directory. -/
-def searchRoot (s : State) : System.FilePath :=
-  if s.tree.root.toString.isEmpty then s.tree.cwd else s.tree.root
-
 /-- The open documents inside `root`, as (absolute path, buffer lines, tab index). -/
 def openSearchDocs (s : State) (root : System.FilePath) : Array (System.FilePath × Array String × Nat) :=
   s.docs.zipIdx.filterMap fun (d, i) =>
@@ -57,7 +53,7 @@ def startSearch (s : State) (q : String) : State × Array Cmd :=
     ((s.setSearch fun st => { st with query := q, hits := #[], truncated := false, running := none }).showSearchTab
       |> fun s => { s with message := s!"Invalid regular expression: {e}" }, #[]) else
   let id := s.search.nextId
-  let root := s.searchRoot
+  let root := s.tree.rootOrCwd
   let s := s.setSearch fun st =>
     { st with query := q, hits := #[], truncated := false, running := some id, nextId := id + 1, root := root }
   let s := { s with panel := { s.panel with searchSel := 0, searchScroll := 0 } }
