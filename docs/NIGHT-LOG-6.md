@@ -112,3 +112,9 @@ only).
   Acceptance: qa.sh all ok but `theme-sync` (VS Code updated to 1.146.0, generator cannot read it), `crashdump=ok`;
   engine 300/0; gui-smoke, gui-regress, bundle --test, mac-menu-check (after a wait-for-menu fix), mac-smoke PASS;
   0 new crash dumps in every run. Status `docs/status/WP6-T0.md`, `docs/status/WP6-X1.md`.
+- 2026-11-11 B4 (Opus + one Sonnet sweep, `wt-b4` from `163c946`, main `64c73d3` merged at `9e64d79`, head see
+  `docs/status/WP6-B4.md`): `LeanTests/Support` (Check, Events, Mouse, Fixtures, TempDir; temp dirs exception-safe,
+  5 leaks fixed), 56 test modules swept; `lakefile.lean` 573 → 346 (`c_objects` / `test_libs` tables, C objects
+  track their headers); research slices removed (`WP6-B4-remove-research-slices.md`). Check names identical to
+  `163c946` (unit 1076, stub 2787, engine-unit 303). qa.sh all ok but theme-sync (VS Code 1.146, X2), engine 300/0,
+  gui-regress, mac-smoke, mac-menu-check PASS.
