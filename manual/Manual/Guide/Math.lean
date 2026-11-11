@@ -83,8 +83,8 @@ its own below the line it ends on. The source comes back when:
 
 Moving up or down onto a line with a formula keeps the cursor's column in the source, so the
 cursor does not jump sideways when the source appears. {kbd}[Page Up] and {kbd}[Page Down] count
-the display rows, so a page is still a screenful. A click on a display block puts the cursor into
-its formula.
+the display rows, so a page is still a screenful, and the scrollbar counts them too. A click on a
+display block puts the cursor into its formula.
 
 While you type inside a formula, the backslash starts a TeX command, not a Unicode abbreviation:
 `\alpha` stays `\alpha`.
@@ -131,7 +131,8 @@ it.
 
 The bitmaps follow the theme and the zoom: after a theme change or {kbd}[Cmd-=] the formulas are
 drawn again in the new colours and size. IDEiL keeps the bitmaps it has drawn, so scrolling back to
-a formula is instant.
+a formula is instant. On a display at 1× (no Retina), an inline formula too tall to stay legible in
+one line — a fraction, stacked scripts — keeps the Unicode approximation instead of a bitmap.
 
 :::callout "note"
 Math in hovers and in the infoview (Lean's own messages and goals) is not typeset; the preview is

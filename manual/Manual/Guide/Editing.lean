@@ -140,10 +140,12 @@ tag := "line-commands"
 
 : {kbd}[Cmd-/] — {cmd}[Toggle Line Comment]
 
-  Comments or uncomments the cursor's line, or every line the selection touches, with `--` (in
-  TOML, YAML, Python and shell files, `#`). If every non-blank line is already commented, the
-  comment marks are removed; otherwise `-- ` is added at the smallest indentation, so the block
-  stays aligned. {kbd}[Cmd-K Cmd-C] and {kbd}[Cmd-K Cmd-U] do the same.
+  Comments or uncomments the cursor's line, or every line the selection touches, with the file's
+  line comment: `--` in Lean, `#` in TOML, YAML, Python and shell files. JSON, Markdown and plain
+  text have no line comment, so the lines are left alone and IDEiL says so. If every non-blank line
+  is already commented, the comment marks are removed; otherwise the mark and a space are added at
+  the smallest indentation, so the block stays aligned. {kbd}[Cmd-K Cmd-C] and {kbd}[Cmd-K Cmd-U]
+  do the same.
 
 : {kbd}[Cmd-D] — {cmd}[Duplicate Line]
 

@@ -40,8 +40,8 @@ tag := "requirements"
 tag := "install"
 %%%
 
-The app comes as a disk image, `IDEiL-<version>-arm64.dmg`. Open it and drag *IDEiL.app* to your
-Applications folder. The app is not notarised: the first time, open it with a right click and
+The app comes as a disk image, `IDEiL-<version>-arm64.dmg`. Open it and drag *IDEiL.app* onto the
+Applications folder beside it. The app is not notarised: the first time, open it with a right click and
 {menu}[Open], and confirm.
 
 To build the app yourself from a clone of the repository:

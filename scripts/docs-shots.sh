@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash-handler dumps from test children
 # Regenerate the manual's screenshots (manual/static/shots/) with the scripted GUI.
 #
 #   bash scripts/docs-shots.sh [name …]     all shots, or only the scripts tests/gui/docs_<name>.txt
@@ -6,8 +7,9 @@
 # Each tests/gui/docs_<name>.txt runs twice through scripts/gui-drive.sh (the built
 # .lake/build/bin/ideil-gui, never an installed app; the isolation environment of gui-drive.sh:
 # no config, session, recent files, git or theme file of the user), once with the default dark
-# theme and once with IDEIL_THEME=light, on a fresh copy of tests/gui/docs_project/ named
-# `odd-sums` (the folder is the workspace; the scripts open their files with Go to File). Every
+# theme (Dark 2026) and once in Light 2026 (View ▸ Light 2026 Theme first), on a fresh copy of
+# tests/gui/docs_project/ named `odd-sums` (the folder is the workspace; the scripts open their
+# files with Go to File); IDEIL_GUI_SCALE=2 (gui-drive.sh's default) makes 2× pictures. Every
 # `shot x.png` of the script becomes manual/static/shots/x-dark.png and x-light.png, scaled to at
 # most 1600 pixels wide (`sips`), so the manual's `:::shot "x"` shows the one that matches the
 # page's theme.
@@ -40,7 +42,15 @@ for n in "${names[@]}"; do
     proj="$tmp/$n-$theme/odd-sums"; work="$tmp/$n-$theme/drive"; out="$tmp/$n-$theme/out"
     mkdir -p "$work" "$out"
     envs="IDEIL_CHROME=on IDEIL_MATH_PREVIEW=on"
-    [ "$theme" = light ] && envs="$envs IDEIL_THEME=light"
+    # light: VS Code's current light theme, Light 2026, chosen from the View menu as the first
+    # step after the script's first line (its `resize`)
+    run="$script"
+    if [ "$theme" = light ]; then
+      run="$tmp/$n-light/docs_$n.txt"; mkdir -p "$tmp/$n-light"
+      { head -n "$(grep -n -m1 '^resize' "$script" | cut -d: -f1)" "$script"
+        printf 'menu View Light 2026 Theme\nwait 500\n'
+        tail -n +"$(( $(grep -n -m1 '^resize' "$script" | cut -d: -f1) + 1 ))" "$script"; } >"$run"
+    fi
     if [ "$n" = blueprint ]; then
       if [ -z "${DOCS_SHOTS_BLUEPRINT:-}" ]; then echo "docs-shots: docs_blueprint SKIP (DOCS_SHOTS_BLUEPRINT not set)"; continue 2; fi
       proj="$tmp/$n-$theme/$(basename "$DOCS_SHOTS_BLUEPRINT")"
@@ -52,7 +62,7 @@ for n in "${names[@]}"; do
     # the folder is the only argument: the scripts open their files with Go to File (Cmd-P)
     res="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$work" GUI_DRIVE_NOFILE=1 GUI_DRIVE_CWD="$proj" \
       GUI_DRIVE_TIMEOUT="${DOCS_SHOTS_TIMEOUT:-90}" GUI_DRIVE_ENV="$envs" \
-      bash scripts/gui-drive.sh "$script" "$proj" 2>&1)"; code=$?
+      bash scripts/gui-drive.sh "$run" "$proj" 2>&1)"; code=$?
     if [ "$code" -ne 0 ] || echo "$res" | grep -q "^shot missing"; then
       echo "$res" | tail -5; echo "docs-shots: FAIL ($script, $theme, exit $code)"; fail=1; continue
     fi

@@ -43,6 +43,11 @@ The site is served on your machine only (`http://127.0.0.1:<port>/`), by IDEiL i
 other program needs to run; the blueprint and this manual can be open at the same time.
 Opening again reuses the blueprint's tab.
 
+:::shot "blueprint" "A built Verso blueprint open in a web tab, the project's files in the Explorer"
+A blueprint open in a web tab: the site's own navigation on the left of the page, the toolbar
+with Lean, Open in Browser and Detach above it, and the status bar's `▤ blueprint` with the port.
+:::
+
 {cmd}[Blueprint: Build and Serve] instead runs VersoBlueprint's own preview server
 (`lake exe vbp build --serve`), with its output in the Build tab; {cmd}[Blueprint: Open in Web View]
 and {cmd}[Blueprint: Open in Browser] show the served site in a web tab or in your web browser
@@ -90,7 +95,9 @@ unchanged project the check reads no file at all. The status bar's blueprint ite
   project and sends every rebuild to it, so a change to the prose of one chapter rebuilds in a
   couple of seconds instead of the half minute a full build can take; IDEiL prepares the chapter
   you are editing ahead of time. The output is the same as a full build's. With a VersoBlueprint
-  that has no resident mode, each rebuild runs `vbp build` as before.
+  that has no resident mode, each rebuild runs `vbp build` as before. A session holds the
+  blueprint's environments in memory (several gigabytes for a large project), so it ends after 20
+  minutes without a build; the next build starts a new one.
 
 # From Code to Blueprint and Back
 %%%

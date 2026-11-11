@@ -13,8 +13,8 @@
 # 2. Every IDEIL_* variable of the Settings rows is named (in backticks) in the User Guide's
 #    Environment Variables chapter (manual/Manual/Guide/Environment.lean).
 # 3. scripts/docs-reference.sh --check: the Key Reference and Command Reference are current.
-# 4. Report only (until the Architecture part is written): the modules of Ideil/, IdeilGui/,
-#    IdeilNative/ and IdeilSys/ that no page under manual/Manual/Architecture names.
+# 4. Report only (until the Architecture part is written): the modules of Ideil/ and IdeilGui/
+#    that no page under manual/Manual/Architecture names.
 # scripts/qa.sh runs it in the `docs` stage, after scripts/docs-build.sh.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -108,6 +108,6 @@ mods=0; named=0; arch="$(cat manual/Manual/Architecture.lean manual/Manual/Archi
 while read -r f; do
   m="$(echo "${f%.lean}" | tr / .)"; mods=$((mods + 1))
   case "$arch" in *"$m"*) named=$((named + 1)) ;; esac
-done < <(find Ideil IdeilGui IdeilNative IdeilSys -name '*.lean' 2>/dev/null | LC_ALL=C sort)
+done < <(find Ideil IdeilGui -name '*.lean' 2>/dev/null | LC_ALL=C sort)
 echo "docs-coverage: modules named by the Architecture part: $named/$mods (report only)"
 if [ "$fail" = 0 ]; then echo "docs-coverage: PASS"; else echo "docs-coverage: FAIL"; exit 1; fi
