@@ -1,5 +1,6 @@
 import Ideil.UI.Update
 import LeanTests.Support.Check
+import LeanTests.Support.TempDir
 import Ideil.Project.Config
 import Ideil.Project.Session
 import Ideil.UI.View
@@ -27,7 +28,7 @@ def feed (s : State) (ks : List Key) : State × Array Cmd :=
 
 def typeStr (s : State) (t : String) : State := (feed s (t.toList.map Key.char)).1
 
-open LeanTests.Support (Result count countPair failIndented disableHomeFiles)
+open LeanTests.Support (Result count countPair failIndented disableHomeFiles withTempDir withRtTempDir)
 
 /-- One check; a failure prints `FAIL: <name>`. -/
 def check (r : IO.Ref Result) (name : String) (ok : Bool) : IO Unit :=
@@ -2194,13 +2195,12 @@ def run : IO (Nat × Nat) := do
     ((stOf sample).initTheme {}).themeSpec == .dark2026Term &&
     ((stOf sample).initTheme Ansi.Caps.c256).themeSpec == .darkPlus)
   -- the theme file: write, read back
-  let dir ← Ideil.Rt.IO.createTempDir
-  let f := dir / "theme.conf"
-  Ideil.Rt.IO.writeFile f (ThemeSpec.light.set .tokKeyword { fg := .rgb 1 2 3 }).toText
-  let (st2, cu2) ← Ideil.Project.ThemeFile.choose (some f.toString) none
-  check "theme file path read" (st2 == cu2 && (st2.map (·.get .tokKeyword)) == some { fg := .rgb 1 2 3 } &&
-    (st2.map (·.name)) == some "Light+")
-  Ideil.Rt.IO.removeAll dir
+  withRtTempDir fun dir => do
+    let f := dir / "theme.conf"
+    Ideil.Rt.IO.writeFile f (ThemeSpec.light.set .tokKeyword { fg := .rgb 1 2 3 }).toText
+    let (st2, cu2) ← Ideil.Project.ThemeFile.choose (some f.toString) none
+    check "theme file path read" (st2 == cu2 && (st2.map (·.get .tokKeyword)) == some { fg := .rgb 1 2 3 } &&
+      (st2.map (·.name)) == some "Light+")
   -- live apply: commands set the theme of every tab and repaint everything
   let s0 := stOf sample
   let (s1, c1) := Command.run .themeLight s0
@@ -2702,31 +2702,33 @@ def run (r : IO.Ref Result) : IO Unit := do
   -- disk: CRLF and the final newline survive; skip rules
   let tmp := (← IO.getEnv "TMPDIR").getD "/tmp"
   let root : System.FilePath := (tmp : System.FilePath) / s!"ideil-u5-{← Ideil.Rt.IO.monoNanos}"
-  Ideil.Rt.IO.mkdirAll (root / ".lake")
-  Ideil.Rt.IO.mkdirAll (root / "src")
-  Ideil.Rt.IO.writeFile (root / "crlf.lean") "a needle\r\nneedle b\r\n"
-  Ideil.Rt.IO.writeFile (root / "src" / "nonl.lean") "needle"
-  Ideil.Rt.IO.writeFile (root / ".lake" / "x.lean") "needle"
-  Ideil.Rt.IO.writeFile (root / "x.olean") "needle"
-  Ideil.Rt.IO.writeBytes (root / "bin.dat") (ByteArray.mk #[110, 101, 101, 100, 108, 101, 0, 1])
-  Ideil.Rt.IO.writeBytes (root / "bad.txt") (ByteArray.mk #[110, 101, 101, 100, 108, 101, 0xff])
-  Ideil.Rt.IO.writeFile (root / "big.txt") ("needle " ++ String.ofList (List.replicate 200 'z'))
-  let (hits, cut) ← Ideil.Project.Search.searchFiles root "needle" (maxBytes := 100)
-  check r s!"U5: skip .lake / hidden / binary / invalid / big {repr hits}" (!cut && hits.size == 3 &&
-    hits.all fun h => h.path == root / "crlf.lean" || h.path == root / "src/nonl.lean")
-  let (h2, cut2) ← Ideil.Project.Search.searchFiles root "needle" (cap := 2)
-  check r "U5: searchFiles cap" (h2.size == 2 && cut2)
-  let (_, stopped) ← Ideil.Project.Search.searchFiles root "needle" (live := pure false)
-  check r "U5: a dead search stops" (!stopped)
-  let (nf, nh) ← Ideil.Project.Search.replaceOnDisk hits "pin"
-  check r s!"U5: replaceOnDisk counts {nf} {nh}" (nf == 2 && nh == 3)
-  let crlf ← Ideil.Rt.IO.readFile (root / "crlf.lean")
-  let nonl ← Ideil.Rt.IO.readFile (root / "src" / "nonl.lean")
-  check r s!"U5: CRLF and final newline kept {repr crlf} {repr nonl}" (crlf == "a pin\r\npin b\r\n" && nonl == "pin")
-  -- a hit whose line changed since the search is skipped
-  let (nf2, _) ← Ideil.Project.Search.replaceOnDisk hits "pin"
-  check r "U5: changed lines skipped" (nf2 == 0)
-  try Ideil.Rt.IO.removeAll root catch _ => pure ()
+  try
+    Ideil.Rt.IO.mkdirAll (root / ".lake")
+    Ideil.Rt.IO.mkdirAll (root / "src")
+    Ideil.Rt.IO.writeFile (root / "crlf.lean") "a needle\r\nneedle b\r\n"
+    Ideil.Rt.IO.writeFile (root / "src" / "nonl.lean") "needle"
+    Ideil.Rt.IO.writeFile (root / ".lake" / "x.lean") "needle"
+    Ideil.Rt.IO.writeFile (root / "x.olean") "needle"
+    Ideil.Rt.IO.writeBytes (root / "bin.dat") (ByteArray.mk #[110, 101, 101, 100, 108, 101, 0, 1])
+    Ideil.Rt.IO.writeBytes (root / "bad.txt") (ByteArray.mk #[110, 101, 101, 100, 108, 101, 0xff])
+    Ideil.Rt.IO.writeFile (root / "big.txt") ("needle " ++ String.ofList (List.replicate 200 'z'))
+    let (hits, cut) ← Ideil.Project.Search.searchFiles root "needle" (maxBytes := 100)
+    check r s!"U5: skip .lake / hidden / binary / invalid / big {repr hits}" (!cut && hits.size == 3 &&
+      hits.all fun h => h.path == root / "crlf.lean" || h.path == root / "src/nonl.lean")
+    let (h2, cut2) ← Ideil.Project.Search.searchFiles root "needle" (cap := 2)
+    check r "U5: searchFiles cap" (h2.size == 2 && cut2)
+    let (_, stopped) ← Ideil.Project.Search.searchFiles root "needle" (live := pure false)
+    check r "U5: a dead search stops" (!stopped)
+    let (nf, nh) ← Ideil.Project.Search.replaceOnDisk hits "pin"
+    check r s!"U5: replaceOnDisk counts {nf} {nh}" (nf == 2 && nh == 3)
+    let crlf ← Ideil.Rt.IO.readFile (root / "crlf.lean")
+    let nonl ← Ideil.Rt.IO.readFile (root / "src" / "nonl.lean")
+    check r s!"U5: CRLF and final newline kept {repr crlf} {repr nonl}" (crlf == "a pin\r\npin b\r\n" && nonl == "pin")
+    -- a hit whose line changed since the search is skipped
+    let (nf2, _) ← Ideil.Project.Search.replaceOnDisk hits "pin"
+    check r "U5: changed lines skipped" (nf2 == 0)
+  finally
+    try Ideil.Rt.IO.removeAll root catch _ => pure ()
 
 end SearchT
 
@@ -2853,24 +2855,25 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "U6: disabled (IDEIL_GIT=off) -> no git jobs" ((statusJobs coff).isEmpty)
   check r "U6: refresh while off says why" ((Command.run .gitRefresh { sg with git := {} }).1.message.startsWith "Git is off")
   -- IO: a real repository (skipped when git is not installed)
-  let tmp ← IO.FS.createTempDir
-  let ok ← Ideil.Project.Git.git tmp #["init", "-q"]
-  if ok.any (·.exitCode == 0) then
-    Ideil.Rt.IO.writeFile (tmp / "a.lean") "a\nb\nc\n"
-    discard <| Ideil.Project.Git.git tmp #["add", "-A"]
-    discard <| Ideil.Project.Git.git tmp #["-c", "user.email=a@b", "-c", "user.name=t", "commit", "-q", "-m", "i"]
-    Ideil.Rt.IO.writeFile (tmp / "a.lean") "a\nB\nc\n"
-    Ideil.Rt.IO.writeFile (tmp / "u.lean") "u\n"
-    let st ← Ideil.Project.Git.status tmp
-    check r s!"U6: status on a temp repo {repr st}" (match st with
-      | some (_, es) => es.contains (tmp / "a.lean", .modified) && es.contains (tmp / "u.lean", .untracked)
-      | none => false)
-    let d ← Ideil.Project.Git.diffU0 tmp (tmp / "a.lean")
-    check r s!"U6: diffU0 on a temp repo {repr d}" (d == some #[{ newStart := 2, newCount := 1, oldCount := 1 }])
-    let sh ← Ideil.Project.Git.«show» tmp (tmp / "a.lean")
-    check r "U6: show HEAD" (sh == some "a\nb\nc\n")
-  let nr ← Ideil.Project.Git.status (← IO.FS.createTempDir)
-  check r "U6: not a repository -> none" (nr.isNone)
+  withTempDir fun tmp => do
+    let ok ← Ideil.Project.Git.git tmp #["init", "-q"]
+    if ok.any (·.exitCode == 0) then
+      Ideil.Rt.IO.writeFile (tmp / "a.lean") "a\nb\nc\n"
+      discard <| Ideil.Project.Git.git tmp #["add", "-A"]
+      discard <| Ideil.Project.Git.git tmp #["-c", "user.email=a@b", "-c", "user.name=t", "commit", "-q", "-m", "i"]
+      Ideil.Rt.IO.writeFile (tmp / "a.lean") "a\nB\nc\n"
+      Ideil.Rt.IO.writeFile (tmp / "u.lean") "u\n"
+      let st ← Ideil.Project.Git.status tmp
+      check r s!"U6: status on a temp repo {repr st}" (match st with
+        | some (_, es) => es.contains (tmp / "a.lean", .modified) && es.contains (tmp / "u.lean", .untracked)
+        | none => false)
+      let d ← Ideil.Project.Git.diffU0 tmp (tmp / "a.lean")
+      check r s!"U6: diffU0 on a temp repo {repr d}" (d == some #[{ newStart := 2, newCount := 1, oldCount := 1 }])
+      let sh ← Ideil.Project.Git.«show» tmp (tmp / "a.lean")
+      check r "U6: show HEAD" (sh == some "a\nb\nc\n")
+  withTempDir fun d => do
+    let nr ← Ideil.Project.Git.status d
+    check r "U6: not a repository -> none" (nr.isNone)
 
 end GitT
 

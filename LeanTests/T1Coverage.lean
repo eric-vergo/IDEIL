@@ -158,14 +158,15 @@ Lean: Restart Engine; Shift-F6 cycles the focus backwards. -/
 def part4 (check : Check) : IO Unit := do
   -- GUI zoom through the menu bar (the path U3Menus pins for Zoom In)
   let idOf (c : Command) : Nat := (Menu.flat.findIdx? (·.cmd == some c)).getD 0
-  withTempDir fun tmp => do
+  -- `false`: a step failed, the rest of `part4` is skipped (as before the temp dir was a wrapper)
+  let go ← withTempDir fun tmp => do
     IO.FS.writeFile (tmp / "z.lean") "def z := 1\n"
     let r ← Stub.new 120 30
     let b := Stub.backend r
     let st ← initialState #[tmp / "z.lean"] "" 120 30
     let st := { st with isGui := true }
     r.menuRef.set #[idOf .zoomOut]
-    let some sh ← step b {} { st } | check "T1 zoom step" false ""; return
+    let some sh ← step b {} { st } | check "T1 zoom step" false ""; return false
     let outPx := sh.fontPx
     check "T1 GUI zoom: View > Zoom Out makes the font smaller and reloads it"
       (outPx < defaultFontPx && (← r.fontRef.get) == outPx) s!"{outPx}"
@@ -176,8 +177,10 @@ def part4 (check : Check) : IO Unit := do
       shm := sh'
     check "T1 GUI zoom: Zoom Out stops at the smallest size" (shm.fontPx == minFontPx) s!"{shm.fontPx}"
     r.menuRef.set #[idOf .zoomReset]
-    let some sh2 ← step b {} shm | check "T1 zoom reset step" false ""; return
+    let some sh2 ← step b {} shm | check "T1 zoom reset step" false ""; return false
     check "T1 GUI zoom: View > Reset Zoom returns to the default size" (sh2.fontPx == defaultFontPx) s!"{sh2.fontPx}"
+    pure true
+  unless go do return
   -- the 16-colour theme
   let t0 : State := { docs := #[tdoc "/t1/a.lean"], cols := 100, rows := 30 }
   let (t1, tc) := Command.run .themeDark16 t0
