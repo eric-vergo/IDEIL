@@ -1,6 +1,7 @@
 import Ideil.UI.SearchHit
 import Ideil.UI.Find
 import Ideil.UI.FileTree
+import Ideil.Lang.LeanDecl
 
 /-!
 # Project-wide search and replace: the pure side (WP3-U5)
@@ -144,41 +145,9 @@ def label (st : SearchState) : String :=
 
 /-! ## Where a file declares a name -/
 
-/-- The declaration keywords a line may start with (after `private` / `protected` /
-`noncomputable` / `@[…]` / `partial` / `unsafe` / `scoped`). -/
-private def declKeywords : List String :=
-  ["theorem", "lemma", "def", "abbrev", "instance", "structure", "inductive", "class", "opaque", "axiom",
-   "example", "irreducible_def"]
-
-/-- The identifier declared by `line` (`theorem foo.bar ...` → `foo.bar`), if it declares one. -/
-def declaredName? (line : String) : Option String := Id.run do
-  let mut ws := (line.trimAscii.toString.splitOn " ").filter (!·.isEmpty)
-  -- attributes and modifiers
-  while true do
-    match ws with
-    | w :: rest =>
-      if w.startsWith "@[" then
-        -- drop up to the closing `]`
-        let mut r := rest
-        if !w.endsWith "]" then
-          while true do
-            match r with
-            | x :: xs => r := xs; if x.endsWith "]" then break
-            | [] => break
-        ws := r
-      else if ["private", "protected", "noncomputable", "partial", "unsafe", "scoped", "nonrec", "public", "@[simp]"].contains w then ws := rest
-      else break
-    | [] => break
-  match ws with
-  | kw :: name :: _ =>
-    if !declKeywords.contains kw then return none
-    -- `instance : Foo` has no name; `theorem foo.{u} (x` → `foo`
-    let name := (name.splitOn ".{").headD name
-    let name := (name.splitOn "(").headD name |>.splitOn ":" |>.headD name |>.splitOn "{" |>.headD name
-    let name := name.trimAscii.toString
-    if name.isEmpty || name == ":" || name.startsWith "(" || name.startsWith "[" || name.startsWith "{" then return none
-    return some name
-  | _ => return none
+/-- The identifier declared by `line` (`theorem foo.bar ...` → `foo.bar`), if it declares one and
+names it (`Ideil.Lang.LeanDecl.head?`: one table with Sorries and the outline). -/
+def declaredName? (line : String) : Option String := (Ideil.Lang.LeanDecl.head? line).bind (·.2)
 
 /-- The namespace a `namespace X` / `end X` / `section` line opens or closes. -/
 private def nsChange (line : String) : Option (Bool × String) :=

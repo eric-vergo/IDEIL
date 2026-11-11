@@ -228,6 +228,39 @@ def settingsTests (check : Check) : IO Unit := do
   finally
     IO.FS.removeDirAll dir
 
+/-! ## Lean declaration heads: one table for Search, Sorries and the outline (B1 §1.9, Q2)
+
+The lines below are where the three old tables disagreed; the expected values are the unified
+behaviour (`docs/decisions/WP6-B2-decl-heads.md` lists the old ones). -/
+
+def declLines : Array String := #[
+  "meta def foo := 1",                     -- 0: `meta` was a modifier only for the outline
+  "local instance bar : C := ⟨⟩",          -- 1: `local` was missing in Search
+  "coinductive Stream' (α : Type) where",  -- 2: `coinductive` was missing in Search and Sorries
+  "irreducible_def baz : Nat := 1",        -- 3: `irreducible_def` was missing in the outline
+  "class inductive Q : Prop",              -- 4: Search/Sorries named it `inductive`
+  "instance (priority := 100) inst : C := ⟨⟩",  -- 5: Search none, Sorries `instance`
+  "@[simp] private theorem t : True := trivial",  -- 6: unchanged
+  "instance : Inhabited Nat := ⟨0⟩",       -- 7: unchanged (unnamed)
+  "example : True := trivial",             -- 8: unchanged
+  "open Nat in"]                           -- 9: unchanged (no declaration)
+
+def declTests (check : Check) : IO Unit := do
+  let se := declLines.map Search.declaredName?
+  check "decl: Search.declaredName? on the unified table"
+    (se == #[some "foo", some "bar", some "Stream'", some "baz", some "Q", some "inst", some "t", none, none, none]) s!"{se}"
+  let so := declLines.map Sorries.declName?
+  check "decl: Sorries.declName? on the unified table"
+    (so == #[some "foo", some "bar", some "Stream'", some "baz", some "Q", some "inst", some "t", some "instance", some "example", none]) s!"{so}"
+  let ol := (Outline.leanSymbols declLines).map (·.name)
+  check "decl: the outline on the unified table"
+    (ol == #["foo", "bar", "Stream'", "baz", "Q", "inst", "t", "instance : Inhabited Nat ", "example"]) s!"{ol}"
+  let h := Ideil.Lang.LeanDecl.head?
+  check "decl: LeanDecl.head? attributes over words, priority in one word, universes, nothing"
+    (h "@[simp, norm_cast] protected lemma Foo.qux.{u} {α : Type u} : True" == some ("lemma", some "Foo.qux") &&
+     h "instance (priority:=10) i : C" == some ("instance", some "i") && h "def" == some ("def", none) &&
+     h "  simp [foo]" == none && h "" == none && h "@[simp]" == none && h "theorem x(y : Nat)" == some ("theorem", some "x")) ""
+
 end R6B2Helpers
 
 open R6B2Helpers in
@@ -245,5 +278,6 @@ def main : IO UInt32 := do
   identTests check
   pathTests check
   settingsTests check
+  declTests check
   IO.println s!"b2 helpers: {← passed.get} passed, {← failed.get} failed"
   return if (← failed.get) == 0 then 0 else 1

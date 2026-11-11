@@ -1,4 +1,5 @@
 import Ideil.UI.State
+import Ideil.Lang.LeanDecl
 
 /-!
 # Project-wide sorry tracker: the pure side (round 4 B5)
@@ -67,46 +68,11 @@ def scanLines (lines : Array String) : Array (Nat × Nat) := Id.run do
       else i := i + 1
   return out
 
-/-- The declaration keywords a line may start with (after attributes and modifiers). -/
-def declKeywords : List String :=
-  ["theorem", "lemma", "def", "abbrev", "instance", "structure", "inductive", "class", "opaque", "axiom",
-   "example", "irreducible_def"]
-
 /-- The name a line declares (`theorem foo.bar (x : Nat)` → `foo.bar`; an anonymous `instance :
-C` → `instance`, an `example` → `example`), or none when it declares nothing. -/
-def declName? (line : String) : Option String := Id.run do
-  let mut ws := (line.trimAscii.toString.splitOn " ").filter (!·.isEmpty)
-  -- attributes `@[…]` (possibly several words) and modifiers
-  let mut fuel := 20
-  while fuel > 0 do
-    fuel := fuel - 1
-    match ws with
-    | w :: rest =>
-      if w.startsWith "@[" then
-        let mut r := rest
-        if !w.endsWith "]" then
-          let mut f2 := 20
-          while f2 > 0 do
-            f2 := f2 - 1
-            match r with
-            | x :: xs => r := xs; if x.endsWith "]" then break
-            | [] => break
-        ws := r
-      else if ["private", "protected", "noncomputable", "partial", "unsafe", "scoped", "nonrec", "public", "local"].contains w then ws := rest
-      else break
-    | [] => break
-  match ws with
-  | kw :: rest =>
-    if !declKeywords.contains kw then return none
-    match rest with
-    | [] => return some kw
-    | name :: _ =>
-      let cut (s : String) (sep : String) : String := (s.splitOn sep).headD s
-      let name := cut (cut (cut (cut (cut name ".{") "(") "{") "[") ":"
-      let name := name.trimAscii.toString
-      if name.isEmpty then return some kw
-      return some name
-  | [] => return none
+C` → `instance`, an `example` → `example`), or none when it declares nothing
+(`Ideil.Lang.LeanDecl.head?`: one table with Search and the outline). -/
+def declName? (line : String) : Option String :=
+  (Ideil.Lang.LeanDecl.head? line).map fun (kw, n?) => n?.getD kw
 
 /-- The name of the declaration a hit on `line` belongs to: the nearest declaring line at or
 above it (`""` when there is none). -/
