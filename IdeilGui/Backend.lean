@@ -166,6 +166,9 @@ structure Backend where
   setStatusBand : (pt : Nat) → IO Unit := fun _ => pure ()
   /-- The pointer in window points, last known. -/
   pointerPt : IO (Option (Nat × Nat)) := pure none
+  /-- Round 5 R (V-4): the window moved or changed size under a still pointer that is now outside
+  its content (no motion event comes then); reading clears it. The hover point is dropped. -/
+  pointerLeft : IO Bool := pure false
   /-- A `Color` with `alpha` as `0xRRGGBBAA` (`fg`: a text colour, else a fill, for `.default`). -/
   resolveColor : (c : Color) → (alpha : Nat) → (fg : Bool) → IO UInt32 := fun c a _ =>
     pure <| match c with  -- round 5 V2: in `IO` (raylib reads the theme's palette)

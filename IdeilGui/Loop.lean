@@ -325,7 +325,11 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
     | .mouse m => if m.pt.isSome && (!m.target.isEmpty || m.kind == .press || m.kind == .release) then m.pt else a
     | _ => a
   let sh ← if sh.st.pxGeom.isNone then pure sh else do
-    let pt := (movedTo.orElse fun _ => none) <|> (← b.pointerPt) <|> sh.st.hoverPt
+    -- round 5 R (V-4): the window moved away from under a still pointer: no hover any more
+    let left ← b.pointerLeft
+    let known ← b.pointerPt
+    let pt := if left && movedTo.isNone then none else
+      (movedTo.orElse fun _ => none) <|> known <|> sh.st.hoverPt
     if pt == sh.st.hoverPt then pure sh else
     -- round 5 V6: a move restarts the tooltips' hover delay
     let st' := { sh.st with hoverPt := pt, hoverSince := sh.st.nowMs, tooltipShown := false }

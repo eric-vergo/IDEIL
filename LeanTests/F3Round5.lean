@@ -349,7 +349,28 @@ def quickOpenRows (check : Check) : IO Unit := do
   check "V-5 quick open: `Basic.lean` then a dim `Review`, not `Review/Basic.lean`"
     (texts.contains "Basic.lean" && texts.contains "Review" && !texts.contains "Review/Basic.lean") s!"{texts}"
 
+/-- Round 5 R (FINDINGS-3 V-4, the stale hover pill): the window moved / resized under a still
+pointer now outside it (`c/ideil_gui_input.c` marks it, `Mouse.takeLeft` reads it) → the hover goes. -/
+def hoverAfterMove (check : Check) : IO Unit := do
+  let mv : UInt32 := 0x1D  -- kind 5 (moved), button 3 (none)
+  let words : Array UInt32 := #[mv ||| Mouse.leftBit, 0, 0, mv, 40, 60]
+  let (rest, left) := Mouse.takeLeft words
+  let (rest0, left0) := Mouse.takeLeft #[mv, 40, 60]
+  check "R V-4 takeLeft: the marker is taken out, the motion after it kept"
+    (left && rest == #[mv, 40, 60] && !left0 && rest0 == #[mv, 40, 60] &&
+     (Mouse.decodePt 10 20 200 none rest).size == 1) s!"{rest}"
+  let (_, b) ← V3Chrome.pxShell 1440 900
+  let st := { (V3Chrome.guiDocs 1440 900 #["/w/a.lean"]) with pxGeom := none }
+  let some sh ← IdeilGui.step b {} { st } | check "R V-4 shell" false ""; return
+  let sh := { sh with st := { sh.st with hoverPt := some (300, 20) } }
+  let some kept ← IdeilGui.step b {} sh | check "R V-4 shell 2" false ""; return
+  check "R V-4 no marker and no pointer reading: the hover point stays" (kept.st.hoverPt == some (300, 20)) s!"{kept.st.hoverPt}"
+  let some gone ← IdeilGui.step { b with pointerLeft := pure true } {} sh | check "R V-4 shell 3" false ""; return
+  check "R V-4 the window moved away from under the pointer: no hover point (no stale pill)"
+    gone.st.hoverPt.isNone s!"{gone.st.hoverPt}"
+
 def run (check : Check) : IO Unit := do
+  hoverAfterMove check
   quickOpenRows check
   visualS3 check
   trash check

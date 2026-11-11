@@ -7,7 +7,8 @@ import Ideil.Term.Input
 - `hdr`: bits 0-2 kind (0 press, 1 release, 2 drag, 3 wheel up, 4 wheel down, 5 pointer
   moved: delivered as `.drag` with button `.none`, the reducer's motion event (WP2-P7 §11,
   F1a: QA5-01), unless a button drag is in the same batch; round 4 M1: 6 wheel left, 7 wheel
-  right from the wheel's x-offset), bits 3-4
+  right from the wheel's x-offset; round 5 R: a kind-5 word with bit 24 set means the pointer is
+  outside the window after it moved, `takeLeft`), bits 3-4
   button (raylib numbering: 0 left, 1 right, 2 middle, 3 none), bit 5 Shift, bit 6
   Ctrl or Cmd, bit 7 Alt (Option);
 - `x`, `y`: the pointer in canvas pixels (HiDPI: physical pixels, as the cells).
@@ -48,6 +49,20 @@ def decode (cellW cellH : Nat) (words : Array UInt32) : Array Mouse := Id.run do
       let amount := if hdr &&& 7 == 3 || hdr &&& 7 == 4 || hdr &&& 7 == 6 || hdr &&& 7 == 7 then (hdr >>> 8).toNat else 0
       out := out.push { kind, button, col := x / cw, row := y / ch, mods, amount }
   return out
+
+/-- Round 5 R (V-4): bit 24 of a motion word (kind 5) marks "the window moved or changed size
+under a still pointer, which is now outside its content" (`c/ideil_gui_input.c`; no position).
+Returns the words without such events and whether one came. -/
+def leftBit : UInt32 := 0x1000000
+
+def takeLeft (words : Array UInt32) : Array UInt32 × Bool := Id.run do
+  let mut out : Array UInt32 := #[]
+  let mut left := false
+  for i in [0:words.size / 3] do
+    let hdr := words[3 * i]!
+    if hdr &&& 7 == 5 && hdr &&& leftBit != 0 then left := true
+    else out := out ++ #[hdr, words[3 * i + 1]!, words[3 * i + 2]!]
+  return (out, left)
 
 /-- Motion events (`.drag`, button `.none`) only when the pointer reached a new cell since
 `last` (the cell of the last motion delivered); returns the kept events and the new `last`.

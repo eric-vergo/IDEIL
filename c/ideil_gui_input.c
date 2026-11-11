@@ -3,6 +3,7 @@
  * ideil_gui_on_main (c/ideil_gui_main.c), like c/ideil_gui.c. Decoding is Lean (IdeilGui.Mouse). */
 #ifdef __APPLE__
 #include <math.h>
+#include <stdlib.h>
 #include "ideil_gui.h"
 static lean_object *push3(lean_object *a, uint32_t hdr, uint32_t x, uint32_t y) {
   a = lean_array_push(a, lean_box_uint32(hdr));
@@ -23,6 +24,10 @@ LEAN_EXPORT lean_obj_res ideil_gui_mouse(lean_obj_arg w) {
     float k = g_w && GetScreenWidth() ? (float)g_w / GetScreenWidth() : 1;
     uint32_t x = p.x > 0 ? (uint32_t)(p.x * k) : 0, y = p.y > 0 ? (uint32_t)(p.y * k) : 0;
     int moved = d.x != 0 || d.y != 0;
+    /* round 5 R (V-4): the window moved / resized under a still pointer: where it is now (not
+     * under a step script: its pointer is the scripted one, the goldens stay deterministic) */
+    static int scripted = -1; if (scripted < 0) scripted = getenv("IDEIL_GUI_SCRIPT") != NULL;
+    double nx, ny; int now = !moved && ideil_gui_frame_changed() && !scripted ? ideil_gui_pointer_now(&nx, &ny) : -1;
     uint32_t seen = 0;  /* F-3 (QA8-302): every press / release in order (c/ideil_gui_mbtn.c) */
     if (hk) a = ideil_gui_drain_edges(a, k, &seen);
     for (uint32_t b = 0; b < 3; b++) {
@@ -36,7 +41,9 @@ LEAN_EXPORT lean_obj_res ideil_gui_mouse(lean_obj_arg w) {
     if (wh < 0) a = push3(a, 4 | 3u << 3 | m | ay, x, y);
     if (wv.x > 0) a = push3(a, 6 | 3u << 3 | m | ax, x, y); /* round 4 M1: horizontal wheel (Shift-wheel on macOS) */
     if (wv.x < 0) a = push3(a, 7 | 3u << 3 | m | ax, x, y);
-    if (moved) a = push3(a, 5 | 3u << 3 | m, x, y););
+    if (moved) a = push3(a, 5 | 3u << 3 | m, x, y);
+    if (now == 1) a = push3(a, 5 | 3u << 3 | m, (uint32_t)(nx * k), (uint32_t)(ny * k));
+    if (now == 0) a = push3(a, 5 | 3u << 3 | 1u << 24, 0, 0););
   return lean_io_result_mk_ok(a);
 }
 /* The clipboard as UTF-8 text; "" when empty or not text. */

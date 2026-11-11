@@ -39,3 +39,5 @@ dist/
 vendor/lean4lean
 # the golden images of gui-regress (WP5-T1b): ≤ 12 files, ≤ 300 KB each
 !tests/gui/golden/*.png
+# R: final-regression shots (hover fix, real-project journey), downscaled
+!docs/qa/round6/r/*.png

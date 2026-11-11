@@ -120,6 +120,9 @@ initialize cellSize : IO.Ref (Nat × Nat) ← IO.mkRef (10, 20)
 initialize pointerCell : IO.Ref (Option (Nat × Nat)) ← IO.mkRef none
 /-- Round 5 V1: the pointer in window points, from the last mouse batch. -/
 initialize pointerPoint : IO.Ref (Option (Nat × Nat)) ← IO.mkRef none
+/-- Round 5 R (V-4): the window moved or resized under a still pointer now outside it (cleared
+by `Backend.pointerLeft`). -/
+initialize pointerLeftRef : IO.Ref Bool ← IO.mkRef false
 /-- Round 5 V1: the status band's height in points (0: the status bar is the last cell row). -/
 initialize bandPt : IO.Ref Nat ← IO.mkRef 0
 /-- Round 5 V3: the points the composed layout adds to the grid (`Backend.setGridExtra`; `none`:
@@ -270,7 +273,11 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   pollInput := return Keys.decodeEvents (← rlPoll)
   pollMouse := do
     let (cw, ch) ← cellSize.get
-    let words ← rlMouse
+    -- round 5 R (V-4): the C side's "the window moved, the pointer is outside it" marker
+    let (words, left) := Mouse.takeLeft (← rlMouse)
+    if left then
+      pointerPoint.set none
+      pointerLeftRef.set true
     -- round 5 V1: points for the pixel chrome; the band is the status row
     let k := (← rlDpiScale).toNat
     let (_, rh) ← rlRenderSize
@@ -350,6 +357,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     return (w.toNat * 100 / k, h.toNat * 100 / k)
   setStatusBand pt := bandPt.set pt
   pointerPt := pointerPoint.get
+  pointerLeft := pointerLeftRef.modifyGet fun l => (l, false)  -- round 5 R (V-4)
   resolveColor c a fg := do  -- round 5 V2: `default` and the 16 colours from the theme's palette
     let p ← paletteRef.get
     return (rgba p c (if fg then defaultFg p else defaultBg p) &&& 0xFFFFFF00) ||| (min a 255).toUInt32

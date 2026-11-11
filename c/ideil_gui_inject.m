@@ -29,6 +29,19 @@ int ideil_gui_event_point(double *x, double *y) {
   *x = p.x; *y = v.isFlipped ? p.y : v.bounds.size.height - p.y;
   return 1;
 }
+/* round 5 R (V-4): c/ideil_gui_input.c, on the main thread (inside its MAIN) */
+int ideil_gui_frame_changed(void) {
+  static NSRect last; static int seen; NSWindow *w = (__bridge NSWindow *)GetWindowHandle();
+  if (!w) return 0;
+  NSRect f = w.frame; int ch = seen && !NSEqualRects(f, last); last = f; seen = 1; return ch;
+}
+int ideil_gui_pointer_now(double *x, double *y) {
+  NSWindow *w = (__bridge NSWindow *)GetWindowHandle(); NSView *v = w.contentView;
+  if (!v) return 0;
+  NSPoint p = [v convertPoint:[w convertPointFromScreen:NSEvent.mouseLocation] fromView:nil];
+  *x = p.x; *y = v.isFlipped ? p.y : v.bounds.size.height - p.y;
+  return *x >= 0 && *y >= 0 && *x < v.bounds.size.width && *y < v.bounds.size.height;
+}
 /* the window's number and the event's window point, read on the main thread before a tap (the
  * posts below run on this thread: a press on a control starts AppKit's tracking loop on the main
  * thread, which only the posted release ends; postEvent: may be called from any thread) */
