@@ -193,10 +193,6 @@ def missingMessage (n : Nat) : String :=
   if n == 0 then "" else
   s!"Session: {n} file{if n == 1 then "" else "s"} no longer exist{if n == 1 then "s" else ""}, skipped"
 
-/-- Append `m` to the message line (`; ` between). -/
-def addMessage (s : State) (m : String) : State :=
-  if m.isEmpty then s else { s with message := if s.message.isEmpty then m else s!"{s.message}; {m}" }
-
 /-- `AppMsg.sessionLoaded`: a session for the current root is applied; the active tab stays when
 it is a file inside the root (an Open File that set the root, `Open as Workspace` on its
 folder), else the session's active tab is selected. -/
@@ -213,19 +209,19 @@ def sessionLoadedMsg (s : State) (root : System.FilePath) (sess? : Option Sessio
 
 /-- `AppMsg.sessionSaved`: quiet when it worked. -/
 def sessionSavedMsg (s : State) (ok : Bool) (path : String) : State × Array Cmd :=
-  if ok || path.isEmpty then (s, #[]) else ({ s with message := s!"Could not write the session ({path})" }, #[])
+  if ok || path.isEmpty then (s, #[]) else s.say s!"Could not write the session ({path})"
 
 /-- `View: Reopen Session Tabs`: the tabs of the session restored for this root (else the last
 saved one) that are not open come back; the active tab and the layout stay. -/
 def restoreSession (s : State) : State × Array Cmd :=
-  if s.tree.root.toString.isEmpty then ({ s with message := "No folder is open" }, #[]) else
+  if s.tree.root.toString.isEmpty then s.say "No folder is open" else
   match s.sessionRestored?.orElse fun _ => s.sessionSaved with
-  | none => ({ s with message := "No saved session for this folder" }, #[])
+  | none => s.say "No saved session for this folder"
   | some sess =>
     let n := (sess.tabs.filter fun t => (s.tabOfPath? t.path).isNone).size
-    if n == 0 then ({ s with message := "Every session tab is open" }, #[]) else
+    if n == 0 then s.say "Every session tab is open" else
     let (s, c) := s.applySession sess (keepActive := true) (prefs := false)
-    ({ s with message := s!"Reopened {n} session tab{if n == 1 then "" else "s"}" }, c)
+    (s.withMessage s!"Reopened {n} session tab{if n == 1 then "" else "s"}", c)
 
 end State
 

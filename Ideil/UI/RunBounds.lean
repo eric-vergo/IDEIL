@@ -111,7 +111,7 @@ def configKick (s : State) (quitting : Bool := false) : State × Array Cmd :=
 
 /-- `AppMsg.configSaved`: quiet when it worked. -/
 def configSavedMsg (s : State) (ok : Bool) (path : String := "~/.config/ideil/config") : State × Array Cmd :=
-  if ok then (s, #[]) else ({ s with message := s!"Could not write the UI config ({path})" }, #[])
+  if ok then (s, #[]) else s.say s!"Could not write the UI config ({path})"
 
 /-- A drag on a border is in progress. -/
 def resizing (s : State) : Bool :=
@@ -161,7 +161,7 @@ def commandBarMouse (run : Command → State → State × Array Cmd) (s : State)
     let s := { s with overlay := none }
     -- F-4 (QA6-405): a glyph of a pane that is on but collapsed for lack of room says so and
     -- leaves the preference alone
-    let tight (m : String) : State × Array Cmd := ({ s with message := m }, #[])
+    let tight (m : String) : State × Array Cmd := s.say m
     some <| match h with
       | .back => run .back s
       | .forward => run .forward s

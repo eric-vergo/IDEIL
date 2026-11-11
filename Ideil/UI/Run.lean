@@ -98,7 +98,7 @@ def run (c : Command) (s : State) : State × Array Cmd :=
       let (s', cs') := s.startSearch s.search.query
       (s', cs ++ cs')
     else (s, cs)
-  | none => ({ s with message := c.notAvailable }, #[])
+  | none => s.say c.notAvailable
 
 /-- Whether some handler implements `c` in state `s` (the palette could dim the others). -/
 def available (c : Command) (s : State) : Bool := (handlers.findSome? (· c s)).isSome

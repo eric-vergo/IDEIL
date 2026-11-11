@@ -83,10 +83,10 @@ def cursorSpan? (s : State) : Option (Nat × Nat × SpanRef) :=
 /-- E2b: F4 / Ctrl-K Ctrl-I with the infoview focused. -/
 def hoverCmd (s : State) : State × Array Cmd :=
   if s.engineLabel.startsWith "external" then
-    ({ s with message := "Not available with the external engine" }, #[]) else
+    s.say "Not available with the external engine" else
   match cursorSpan? s with
   | some (c0, _, r) => (requestGoalHover s s.infoState.sel c0 r, #[])
-  | none => ({ s with message := "No term on this infoview row (Left/Right select one on a goal row)" }, #[])
+  | none => s.say "No term on this infoview row (Left/Right select one on a goal row)"
 -- E2b end
 
 /-- U11: does a click on `(col, row)` act (a toggle row or a message row)? E2b: or a hoverable
@@ -155,7 +155,7 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .sidebarWider => if s.focus == .infoview then some (widthBy s 2) else none
   -- F-1 (QA6-110): from any pane while the infoview is shown
   | .infoviewWider | .infoviewNarrower =>
-    if !s.prefs.infoview then some ({ s with message := "The infoview is hidden (F9 shows it)" }, #[])
+    if !s.prefs.infoview then some (s.say "The infoview is hidden (F9 shows it)")
     else some (widthBy s (if c == .infoviewWider then 2 else -2))
   | _ => none
 

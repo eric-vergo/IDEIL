@@ -73,7 +73,7 @@ def setWorkspace (root : System.FilePath) (s : State) : State × Array Cmd := Id
   let root := Path.normPath root
   -- F-1 (QA7-105): the whole disk is not a workspace (nor a recent project)
   if root.toString == "/" then
-    return ({ s with message := "Not opening / as a workspace (the whole disk): choose a project folder" }, #[])
+    return s.say "Not opening / as a workspace (the whole disk): choose a project folder"
   -- round 4 W2: the old root's session is saved before the switch
   let (s, saveOld) := s.sessionKick (quitting := true)
   let s := { s with sessionSaved := none, sessionPending? := none, sessionRestored? := none, sessionScrolls := #[] }
@@ -104,7 +104,7 @@ def setWorkspace (root : System.FilePath) (s : State) : State × Array Cmd := Id
 def closeWorkspace (s : State) : State × Array Cmd :=
   if s.tree.root.toString.isEmpty then
     let (s, c) := s.openWelcome
-    ({ s with message := "No folder is open" }, c)
+    (s.withMessage "No folder is open", c)
   else
   let name := s.tree.root.fileName.getD s.tree.root.toString
   -- round 4 W2: Close Folder saves the session first
@@ -112,7 +112,7 @@ def closeWorkspace (s : State) : State × Array Cmd :=
   let s := { s with sessionSaved := none, sessionPending? := none, sessionRestored? := none, sessionScrolls := #[] }
   let s := { s with tree := { cwd := s.tree.cwd }, scan := none, scanPending := false, scanTruncated := false }
   let (s, c) := s.gitReset.openWelcome
-  ({ s with message := s!"Closed folder {name}" }, saveFirst ++ c.push .redraw)
+  (s.withMessage s!"Closed folder {name}", saveFirst ++ c.push .redraw)
 
 /-- Ask the shell for the native Open Folder dialog. -/
 def openFolderPick (s : State) : State × Array Cmd := (s, #[.io (.pickPath .folder s.pickStartDir)])
@@ -204,7 +204,7 @@ def openPaths (ps : Array (System.FilePath × Bool)) (s : State) : State × Arra
 parent, with the typed path kept. -/
 def pathMissing (p : System.FilePath) (s : State) : State × Array Cmd :=
   let (s, c) := s.pathPrompt .folder (some (p.parent.getD "/"))
-  let s := { s with message := s!"No such folder: {p}" }
+  let s := s.withMessage s!"No such folder: {p}"
   match s.overlay with
   | some (.quickPick q) => ({ s with overlay := some (.quickPick { q with query := p.toString, selectAll := false }.refresh) }, c)
   | _ => (s, c)
@@ -217,7 +217,7 @@ def openRecentPick (s : State) (sel : Nat := 0) : State × Array Cmd :=
   let fs : Array PickItem := s.recent.map fun p =>
     { label := p.toString, detail := "recent", action := .openPath p,
       closeAction := some (.forgetRecent p false) }
-  if ps.isEmpty && fs.isEmpty then ({ s with message := "No recent projects or files yet" }, #[]) else
+  if ps.isEmpty && fs.isEmpty then s.say "No recent projects or files yet" else
   let s := s.openQuickPick .files
   match s.overlay with
   | some (.quickPick q) =>

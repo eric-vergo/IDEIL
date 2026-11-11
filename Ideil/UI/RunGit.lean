@@ -108,7 +108,7 @@ def gitMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
       if code != 0 then some ({ s.gitWant with message := s!"Git add failed: {line}" }, #[]) else
       match s.git.root? with
       | some root => some (s.setGit (fun g => { g with stagedForCommit := some f }), #[.io (.gitRun root #["commit", "-m", m, "--", f.toString] "commit")])
-      | none => some ({ s with message := "Not a git repository" }, #[])
+      | none => some (s.say "Not a git repository")
     -- F-3 (QA8-316): a failed commit of a file IDEiL staged itself: unstaged again
     | "commit", _ =>
       let staged := s.git.stagedForCommit
@@ -150,11 +150,11 @@ def gitCommitCmd (s : State) : State × Array Cmd :=
     match s.pickAccepted? with
     | some msg =>
       let s := { s with pickAccepted? := none }
-      if msg.trimAscii.isEmpty then ({ s with message := "Commit cancelled: empty message" }, #[]) else
+      if msg.trimAscii.isEmpty then s.say "Commit cancelled: empty message" else
       -- F (QA6-508): only the active file: `git add -- <file>`, then (on its answer, `gitMsg`)
       -- `git commit -m <msg> -- <file>`, so other modified or staged files stay out
       match s.commitFile? with
-      | none => ({ s with message := "Git: Commit: the active tab is not a file on disk" }, #[])
+      | none => s.say "Git: Commit: the active tab is not a file on disk"
       | some f =>
         let note := if s.cur.doc.dirty then " (unsaved changes are not included)" else ""
         -- F-3 (QA8-316): a tracked file is committed as it is on disk (`commit --only -- <file>`,
@@ -162,13 +162,13 @@ def gitCommitCmd (s : State) : State × Array Cmd :=
         -- (`stagedForCommit`: unstaged again if its commit fails)
         let untracked := s.git.marks.any fun (p, m) => m == .untracked && p == f
         if !untracked then
-          ({ s with message := s!"Committing {s.cur.tabName}…{note}" }, #[.io (.gitRun root #["commit", "--only", "-m", msg, "--", f.toString] "commit")])
+          (s.withMessage s!"Committing {s.cur.tabName}…{note}", #[.io (.gitRun root #["commit", "--only", "-m", msg, "--", f.toString] "commit")])
         else
         let s := s.setGit fun g => { g with commitAfterAdd := some (msg, f) }
-        ({ s with message := s!"Committing {s.cur.tabName}…{note}" }, #[.io (.gitRun root #["add", "--", f.toString] "add")])
+        (s.withMessage s!"Committing {s.cur.tabName}…{note}", #[.io (.gitRun root #["add", "--", f.toString] "add")])
     | none =>
       match s.commitFile? with
-      | none => ({ s with message := "Git: Commit: the active tab is not a file on disk" }, #[])
+      | none => s.say "Git: Commit: the active tab is not a file on disk"
       | some _ => ((s.openQuickPick (.input (gitCommitPrompt s.cur.tabName) fun _ => some .gitCommit)).withInputRow "[Commit]", #[])  -- F-3 (QA7-304)
 
 end State
@@ -181,11 +181,11 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .gitCommit => some s.gitCommitCmd
   | .gitStash =>
     some <| match s.gitRoot? with
-      | .error e => ({ s with message := e }, #[])
-      | .ok root => ({ s with message := "Stashing…" }, #[.io (.gitRun root #["stash"] "stash")])
+      | .error e => s.say e
+      | .ok root => (s.withMessage "Stashing…", #[.io (.gitRun root #["stash"] "stash")])
   | .gitRefresh =>
     some <| match s.gitRoot? with
-      | .error e => if s.git.enabled then (s.gitWant, #[]) else ({ s with message := e }, #[])
+      | .error e => if s.git.enabled then (s.gitWant, #[]) else s.say e
       | .ok _ => ({ s.gitWant with message := "Git refreshed" }, #[])
   | .refreshTree => some (let (s, c) := s.refreshTree; (s.gitWant, c))  -- F5 refreshes git too
   | _ => none

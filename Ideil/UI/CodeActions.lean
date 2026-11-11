@@ -112,7 +112,7 @@ def requestCodeActions (s : State) (line : Nat) (auto : Bool) (point? : Option P
 /-- The quick pick of the cursor line's code actions. -/
 def openQuickFixPick (s : State) : State :=
   let cas := s.currentCodeActions
-  if cas.isEmpty then { s with message := CodeActions.noneMessage } else
+  if cas.isEmpty then s.withMessage CodeActions.noneMessage else
   let q := ({ mode := .symbols, symbols := CodeActions.pickItems cas, gui := s.isGui,
               titleOverride? := some CodeActions.pickTitle } : QuickPickState).refresh
   { s with overlay := some (.quickPick q), hover? := none, completion? := none }
@@ -127,11 +127,11 @@ def quickFixCmd (s : State) : State × Array Cmd :=
   if fresh then (s.openQuickFixPick, #[]) else
   -- F-3 (QA7-309): no engine will answer: say so now instead of `Looking…` for ever
   if s.readOnly || s.cur.kind != .text || !s.cur.lang.hasEngine || s.doc.loadError.isSome then
-    ({ s with message := CodeActions.noEngineTabMessage }, #[]) else
-  if s.engineLabel.startsWith "engine:" then ({ s with message := CodeActions.engineOffMessage }, #[]) else
+    s.say CodeActions.noEngineTabMessage else
+  if s.engineLabel.startsWith "engine:" then s.say CodeActions.engineOffMessage else
   let s := s.requestCodeActions c.line (auto := false)
   let s := s.modifyDoc fun d => { d with caTrack := { d.caTrack with openOnAnswer := true } }
-  ({ s with message := CodeActions.lookingMessage }, #[])
+  s.say CodeActions.lookingMessage
 
 /-- An engine answer (request `id`): kept for the request's line and generation. -/
 def codeActionsAnswer (s : State) (id : Nat) (cas : Array UICodeAction) : State :=
@@ -153,15 +153,15 @@ def codeActionsAnswer (s : State) (id : Nat) (cas : Array UICodeAction) : State 
     if point?.isSome then
       -- `exact?` found nothing (or timed out, or the text changed): the reason, no pick
       match cas.find? (fun c => c.title == CodeActions.tryExactTitle && c.unavailable?.isSome) with
-      | some c => { s with message := c.unavailable?.getD "" }
+      | some c => s.withMessage (c.unavailable?.getD "")
       | none =>
         if here && !stored.isEmpty && s.overlay.isNone then { s.openQuickFixPick with message := "" }
-        else { s with message := "" }
+        else s.clearMessage
     else
     if !openIt then s else
     if here && !cas.isEmpty && s.overlay.isNone then s.openQuickFixPick
     else if s.message.isEmpty || s.message == CodeActions.lookingMessage then
-      { s with message := CodeActions.noneMessage }
+      s.withMessage CodeActions.noneMessage
     else s
   | none => s
 
@@ -169,24 +169,24 @@ def codeActionsAnswer (s : State) (id : Nat) (cas : Array UICodeAction) : State 
 first edit in the document. -/
 def applyCodeAction (s : State) (i : Nat) : State × Array Cmd :=
   match s.currentCodeActions[i]? with
-  | none => ({ s with message := "The code action is no longer current" }, #[])
+  | none => s.say "The code action is no longer current"
   | some ca =>
     match ca.unavailable? with
-    | some why => ({ s with message := s!"Cannot apply \"{ca.title}\": {why}" }, #[])
+    | some why => s.say s!"Cannot apply \"{ca.title}\": {why}"
     | none =>
       -- F-V (QA6-522): `Try exact? here` asks at the `sorry`, where the engine runs `exact?`
       if let some p := ca.runAt? then
         let s := s.requestCodeActions p.line (auto := false) (point? := some p)
         let s := s.modifyDoc fun d => { d with caTrack := { d.caTrack with openOnAnswer := true } }
-        ({ s with message := CodeActions.exactRunningMessage }, #[]) else
-      if ca.edits.isEmpty then ({ s with message := CodeActions.noneMessage }, #[]) else
+        s.say CodeActions.exactRunningMessage else
+      if ca.edits.isEmpty then s.say CodeActions.noneMessage else
       let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
       let stop := CodeActions.endOfFirstEdit? ca.edits
       let (s, cs) := s.edit (fun b =>
         let b' := applyTextEdits b ca.edits
         b'.setCursor (b'.clamp (stop.getD b'.cur))) .other
       let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup, codeActions := none }
-      ({ s with message := s!"Applied: {ca.title}" }, cs)
+      (s.withMessage s!"Applied: {ca.title}", cs)
 
 /-- Hook in `State.update` (after the reducer): bump `editGen` on `Cmd.docChanged`, remember
 when the latest navigation request was first seen, and on ticks ask for the cursor line's

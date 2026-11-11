@@ -41,17 +41,17 @@ def openSearchDocs (s : State) (root : System.FilePath) : Array (System.FilePath
 /-- Show the panel's Search tab. -/
 def showSearchTab (s : State) : State :=
   let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .search } }
-  if (layout s).panel.h == 0 then { s with message := s.panelTooSmallMsg }
+  if (layout s).panel.h == 0 then s.withMessage s.panelTooSmallMsg
   else { s with focus := .panel }
 
 /-- Start a search for `q` with the Search tab's options (the previous one's answer will be
 dropped). A3: an invalid regular expression is reported and not searched. -/
 def startSearch (s : State) (q : String) : State × Array Cmd :=
-  if q.isEmpty then ({ s with message := "Nothing to search for" }, #[]) else
+  if q.isEmpty then s.say "Nothing to search for" else
   let sq := { s.search.toQuery with text := q }
   if let some e := sq.error? then
     ((s.setSearch fun st => { st with query := q, hits := #[], truncated := false, running := none }).showSearchTab
-      |> fun s => { s with message := s!"Invalid regular expression: {e}" }, #[]) else
+      |> fun s => s.withMessage s!"Invalid regular expression: {e}", #[]) else
   let id := s.search.nextId
   let root := s.tree.rootOrCwd
   let s := s.setSearch fun st =>
@@ -81,9 +81,9 @@ def searchToggle (s : State) (c : Command) : State × Array Cmd :=
         | some true => "on" | some false => "off" | none => "smart"}"
     | .searchToggleWord => s!"Search: whole word {if st.wholeWord then "on" else "off"}"
     | _ => s!"Search: regular expression {if st.regex then "on" else "off"}"
-  if st.query.isEmpty then ({ s with message := msg }, #[]) else
+  if st.query.isEmpty then s.say msg else
   let (s, cs) := s.startSearch st.query
-  (if s.message.isEmpty || s.message.startsWith "Invalid" then s else { s with message := msg }, cs)
+  (if s.message.isEmpty || s.message.startsWith "Invalid" then s else s.withMessage msg, cs)
 
 -- A3 end
 
@@ -189,12 +189,12 @@ def doReplace (s : State) : State × Array Cmd := Id.run do
     fb := fb + 1
   s := { s with active }
   if disk.isEmpty then
-    let s1 := { s with message := s!"Replaced {plural nb "match" "matches"} in {plural fb "file" "files"}" }
+    let s1 := s.withMessage s!"Replaced {plural nb "match" "matches"} in {plural fb "file" "files"}"
     let (s2, c) := s1.startSearch s1.search.query
     return (s2, cmds ++ c)
   let id := s.search.nextId
   s := s.setSearch fun st => { st with nextId := id + 1, pendingReplace := some (id, nb, fb) }
-  return ({ s with message := "Replacing in files…" }, cmds.push (.io (.replaceInFiles id disk r s.search.toQuery)))
+  return (s.withMessage "Replacing in files…", cmds.push (.io (.replaceInFiles id disk r s.search.toQuery)))
 
 /-- Replace in Files: the query (when none), the replacement, the confirmation, then replace. -/
 def replaceInFilesCmd (s : State) : State × Array Cmd :=
@@ -229,7 +229,7 @@ def replaceInFilesCmd (s : State) : State × Array Cmd :=
 def searchMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   match m with
   | .mentions msg name n =>  -- F (QA6-503): completes the references / rename message
-    some (if s.message == msg then { s with message := State.mentionsText msg name n } else s, #[])
+    some (if s.message == msg then s.withMessage (State.mentionsText msg name n) else s, #[])
   | .searchDone id hits truncated =>
     if s.search.running != some id then some (s, #[]) else
     let st := s.search
@@ -243,8 +243,7 @@ def searchMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
     | some (pid, nb, fb) =>
       if pid != id then some (s, #[]) else
       let s := s.setSearch fun st => { st with pendingReplace := none }
-      let s := { s with message :=
-        s!"Replaced {plural (nb + hits) "match" "matches"} in {plural (fb + files) "file" "files"}" }
+      let s := s.withMessage s!"Replaced {plural (nb + hits) "match" "matches"} in {plural (fb + files) "file" "files"}"
       some (s.startSearch s.search.query)
     | none => some (s, #[])
   | _ => none

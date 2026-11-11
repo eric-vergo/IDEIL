@@ -31,14 +31,14 @@ def openPick (s : State) : State :=
 
 /-- Set the active tab's language. -/
 def setLang (s : State) (l : Lang) : State × Array Cmd :=
-  if !(s.cur.kind matches .text) then ({ s with message := "Not a text tab" }, #[]) else
-  if s.cur.lang == l then ({ s with message := s!"Language: {l.name}" }, #[]) else
+  if !(s.cur.kind matches .text) then s.say "Not a text tab" else
+  if s.cur.lang == l then s.say s!"Language: {l.name}" else
   let s := s.modifyDoc fun d =>
     { d with lang := l, hl := HighlightCache.forLang l, semTokens := none, abbrev? := none,
              symbols := #[], symbolsAsk := none, symbolsGot := none, diagnostics := #[],
              symbolsSyn := false, symbolsSynAt := none,  -- WP5-O1
              declStatus := none, progressLine := none }
-  ({ s with message := s!"Language: {l.name}" }, #[.docSwitched])
+  (s.withMessage s!"Language: {l.name}", #[.docSwitched])
 
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
@@ -46,7 +46,7 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .setLanguage n =>
     match Lang.ofName? n with
     | some l => some (setLang s l)
-    | none => some ({ s with message := s!"Unknown language: {n}" }, #[])
+    | none => some (s.say s!"Unknown language: {n}")
   | _ => none
 
 end RunLang

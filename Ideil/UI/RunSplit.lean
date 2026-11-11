@@ -128,8 +128,8 @@ def blankTab (s : State) : EditorDoc := Id.run do
 def splitEditor (s : State) : State × Array Cmd :=
   if s.isSplit then
     let (s, c) := s.focusGroup 1
-    ({ s with message := "The editor is already split (two groups at most)" }, c)
-  else if let some m := s.splitRefused? then ({ s with message := m }, #[]) else
+    (s.withMessage "The editor is already split (two groups at most)", c)
+  else if let some m := s.splitRefused? then s.say m else
   let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
   let blank := s.blankTab
   ({ s with other? := some { docs := s.docs, active := s.active }, docs := #[blank], active := 0,
@@ -140,7 +140,7 @@ def splitEditor (s : State) : State × Array Cmd :=
 tabs dropped). -/
 def joinEditors (s : State) : State × Array Cmd :=
   match s.other? with
-  | none => ({ s with message := "Join Editors: the editor is not split" }, #[])
+  | none => s.say "Join Editors: the editor is not split"
   | some g =>
     let mine := s.docs.filter (!·.isBlank)
     let theirs := g.docs.filter (!·.isBlank)
@@ -153,13 +153,13 @@ def joinEditors (s : State) : State × Array Cmd :=
 
 /-- Focus the other group (a message without a split). -/
 def focusOtherGroup (s : State) : State × Array Cmd :=
-  if !s.isSplit then ({ s with message := s!"No other editor group ({s.shellKey "Ctrl-\\"} splits)" }, #[])
+  if !s.isSplit then s.say s!"No other editor group ({s.shellKey "Ctrl-\\"} splits)"
   else s.focusGroup (1 - s.activeGroup)
 
 /-- Focus the first (`g = 0`) or second group. -/
 def focusGroupCmd (s : State) (g : Nat) : State × Array Cmd :=
   if g == 1 && !s.isSplit then
-    ({ s with message := s!"No second editor group ({s.shellKey "Ctrl-\\"} splits)" }, #[])
+    s.say s!"No second editor group ({s.shellKey "Ctrl-\\"} splits)"
   else s.focusGroup g
 
 /-- `docs` without tab `i`, and the active index after it is gone. -/
@@ -177,7 +177,7 @@ def moveTabToOther (s : State) (i : Nat) : State × Array Cmd :=
   let msg := s!"Moved {d.tabName} to the other group"
   match s.other? with
   | none =>
-    if let some m := s.splitRefused? then ({ s with message := m }, #[]) else
+    if let some m := s.splitRefused? then s.say m else
     let (rest, act) := without s.docs s.active i
     let rest := if rest.isEmpty then #[s.blankTab] else rest
     ({ s with docs := #[d], active := 0, other? := some { docs := rest, active := act }, activeGroup := 1,
@@ -200,7 +200,7 @@ def openInOtherGroup (s : State) (d : EditorDoc) : State × Array Cmd :=
   | none =>
     match s.other? with
     | none =>
-      if let some m := s.splitRefused? then ({ s with message := m }, #[]) else
+      if let some m := s.splitRefused? then s.say m else
       let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
       ({ s with other? := some { docs := s.docs, active := s.active }, docs := #[d], active := 0,
                 activeGroup := 1, focus := .editor }, #[.docSwitched])
@@ -221,7 +221,7 @@ def openFileInOther (s : State) (p : System.FilePath) : State × Array Cmd :=
   | none =>
     if s.isSplit then let (s, c) := s.focusGroup (1 - s.activeGroup); (s, c ++ #[.openFile p]) else
     let (s, c) := s.splitEditor
-    if s.isSplit then ({ s with message := "" }, c ++ #[.openFile p]) else (s, c)
+    if s.isSplit then (s.clearMessage, c ++ #[.openFile p]) else (s, c)
 
 /-! ## Mouse -/
 

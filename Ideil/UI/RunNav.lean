@@ -174,21 +174,21 @@ def renameCmd (s : State) : State × Array Cmd :=
   | some name =>
     let s := { s with pickAccepted? := none }
     let name := name.trimAscii.toString
-    if name.isEmpty then ({ s with message := "Rename cancelled: empty name" }, #[])
+    if name.isEmpty then s.say "Rename cancelled: empty name"
     else (s.navRequest (.rename name), #[])
   | none =>
     -- F1a (QA5-10): refuse before asking for a name when no engine can answer
     if s.engineLabel.startsWith "external" then
-      ({ s with message := "Not available with the external engine" }, #[]) else
-    if s.readOnly then ({ s with message := "No engine for this file (read-only)" }, #[]) else
+      s.say "Not available with the external engine" else
+    if s.readOnly then s.say "No engine for this file (read-only)" else
     let p := s.buf.cur
     let (a, b) := s.buf.wordAt p
     let w := s.buf.textRange ⟨p.line, a⟩ ⟨p.line, b⟩
     if w.isEmpty || !w.all Completion.isIdChar then
-      ({ s with message := "Nothing to rename at the cursor" }, #[]) else
+      s.say "Nothing to rename at the cursor" else
     -- final fix round (QA7-407): a keyword (`theorem`, `by`), a tactic (semantic tokens), a
     -- number, a word in a comment or string is not a symbol (the context menu's `identAt` rule)
-    if !s.identAt p then ({ s with message := renameNothingMsg }, #[])
+    if !s.identAt p then s.say renameNothingMsg
     else ((s.openQuickPick (.input renamePrompt fun _ => some .rename) (query := w)).withInputRow "[Rename]", #[])  -- F-3 (QA7-304)
 
 /-! ## Answers -/
@@ -197,7 +197,7 @@ def renameCmd (s : State) : State × Array Cmd :=
 workspace) at the name. Records the place for Go Back. -/
 def gotoLocation (s : State) (l : UILocation) : State × Array Cmd :=
   if l.path.toString.isEmpty then
-    ({ s with message := s!"Definition is in module {l.module?.getD "?"} (source not found)" }, #[])
+    s.say s!"Definition is in module {l.module?.getD "?"} (source not found)"
   else
     let s := s.pushNav
     if l.path == s.doc.path then ({ s.setCursorAt l.selection.1 with focus := .editor }, #[])
@@ -233,11 +233,11 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
       if !r.auto && s.buf.cur != r.pos then (s, #[]) else
       -- M1: `gotoAnchor`: the box's `Go to Definition` row asks for the definition at `r.pos`
       ({ s with hover? := some { Hover.ofAnswer h r.pos r.auto (layout s).text.w with gotoAnchor := true } }, #[])  -- F-4 (QA6-417)
-    | _, _ => (if auto then s else { s with message := "No hover information" }, #[])
+    | _, _ => (if auto then s else s.withMessage "No hover information", #[])
   | .definitions id ls =>
     if !latest id then (s, #[]) else
     if h : ls.size = 1 then s.gotoLocation ls[0]
-    else if ls.isEmpty then ({ s with message := "No definition found" }, #[])
+    else if ls.isEmpty then s.say "No definition found"
     else
       let items := ls.map fun l =>
         let name := (l.path.fileName).getD l.path.toString
@@ -258,11 +258,11 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
       | some c => ({ s with completion? := some c }, #[])
       | none =>
         let explicit := latest id && !auto
-        (if explicit && items.isEmpty then { s with message := "No completions" } else s, #[])
+        (if explicit && items.isEmpty then s.withMessage "No completions" else s, #[])
     | none => (s, #[])
   | .references id rs =>
     if !latest id then (s, #[]) else
-    if rs.isEmpty then ({ s with message := "No references found" }, #[]) else
+    if rs.isEmpty then s.say "No references found" else
     let rows := rs.map fun (a, _) => (s.doc.path, a, (s.buf.getLine a.line).trimAscii.toString)
     let n := rs.size
     -- F (QA6-503): only this file's references; the other files that mention the name are counted
@@ -275,9 +275,9 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
   | .renameEdits id es =>
     if !latest id then (s, #[]) else
     match es with
-    | none => ({ s with message := "Cannot rename: defined in another file" }, #[])
+    | none => s.say "Cannot rename: defined in another file"
     | some es =>
-      if es.isEmpty then ({ s with message := "Nothing to rename" }, #[]) else
+      if es.isEmpty then s.say "Nothing to rename" else
       let cur := s.buf.cur
       let old := match es[0]? with | some e => s.buf.textRange e.start e.stop | none => ""
       let (s', cs) := s.edit (fun b => let b' := applyTextEdits b es; b'.setCursor (b'.clamp cur)) .other
@@ -285,19 +285,19 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
       -- F (QA6-503): never claims the project: the other files still using the old name are counted
       let base := s!"Renamed {n} occurrence{if n == 1 then "" else "s"} in this file only"
       let job := s'.mentionsJob old s!"{base}; {mentionsPending}"
-      ({ s' with message := if job.isEmpty then base else s!"{base}; {mentionsPending}" }, cs ++ job)
+      (s'.withMessage (if job.isEmpty then base else s!"{base}; {mentionsPending}"), cs ++ job)
   | .goalHover id h =>  -- E2b
     if !latest id then (s, #[]) else
     let jump := match req with
       | some { kind := .goalHover _ _ _ _ j, .. } => j
       | _ => false
     match h with
-    | none => (if auto then s else { s with message := "No hover information" }, #[])
+    | none => (if auto then s else s.withMessage "No hover information", #[])
     | some h =>
       if jump then
         match h.defOf? with
         | some l => s.gotoLocation l
-        | none => ({ s with message := s!"No definition for {h.name?.getD h.kind}" }, #[])
+        | none => s.say s!"No definition for {h.name?.getD h.kind}"
       else
         let hs := Hover.ofAnswer (goalTermHoverText h) s.buf.cur auto
         -- M1: a known location gives the box its `Go to Definition` row

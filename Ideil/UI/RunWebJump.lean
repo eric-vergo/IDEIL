@@ -105,13 +105,13 @@ def declFoundMsg (s : State) (name : String) (loc? : Option (System.FilePath × 
   | some (p, ln) =>
     -- F-12 (stale message): the jump's "Looking for … / Opening …:…" is answered by the file
     let s := if s.message.startsWith "Looking for " || (s.message.startsWith "Opening " && s.message.endsWith "…")
-      then { s with message := "" } else s
+      then s.clearMessage else s
     -- QA9-112: the line is the file's on disk; an open tab with unsaved edits is searched again
     let ln := match s.allDocs.find? (fun d => d.doc.path == p && d.doc.dirty) with
       | some d => ((Search.declLine? d.buf.lines name).map (·.1)).getD ln
       | none => ln
     s.gotoLocation { path := p, selection := (⟨ln, 0⟩, ⟨ln, 0⟩) }
-  | none => ({ s with message := s!"{name} was not found in the project's .lean files (Mathlib? use Go to Definition from a use)" }, #[])
+  | none => s.say s!"{name} was not found in the project's .lean files (Mathlib? use Go to Definition from a use)"
 
 /-- With two groups and a web tab focused, the other group gets the focus (a jump opens there). -/
 def toOtherGroupForJump (s : State) : State × Array Cmd :=
@@ -122,11 +122,11 @@ def webJump (s : State) (url : String) : State × Array Cmd :=
   match RunWebJump.parse? url with
   | some (.decl n) =>
     let (s, c) := s.toOtherGroupForJump
-    ({ s with message := s!"Looking for {n} in the project…" }, c.push (.io (.findDecl s.bpRoot n)))
+    (s.withMessage s!"Looking for {n} in the project…", c.push (.io (.findDecl s.bpRoot n)))
   | some (.source p l _) =>
     let (s, c) := s.toOtherGroupForJump
-    ({ s with message := s!"Opening {p}:{l}…" }, c.push (.io (.findSource s.bpRoot p l)))
-  | none => ({ s with message := "No Lean declaration for this page: click a node's Lean link (lean:decl/…) instead" }, #[])
+    (s.withMessage s!"Opening {p}:{l}…", c.push (.io (.findSource s.bpRoot p l)))
+  | none => s.say "No Lean declaration for this page: click a node's Lean link (lean:decl/…) instead"
 
 /-- Open the site at `base` (`page#anchor` when revealing): a web tab (reused when one shows
 this site), the terminal's viewer, or the browser. -/
@@ -134,9 +134,9 @@ def openSiteAt (s : State) (base : String) (o : SiteOpen) : State × Array Cmd :
   let url := match o.reveal? with
     | some (p, a) => RunWebJump.nodeUrl base p a
     | none => base
-  if o.browser then ({ s with message := s!"Opening {url} in the browser" }, #[.openUrl url]) else
+  if o.browser then (s.withMessage s!"Opening {url} in the browser", #[.openUrl url]) else
   if s.isGui then s.openWebTab url "Blueprint" (reuse := (·.url.startsWith base))
-  else ({ s with message := s!"Opening the blueprint viewer: {url}" }, #[.io (.viewerOpen url)])
+  else (s.withMessage s!"Opening the blueprint viewer: {url}", #[.io (.viewerOpen url)])
 
 /-- Serve the built site (or build it first) and open it then. -/
 def askSite (s : State) (o : SiteOpen) : State × Array Cmd :=
@@ -154,7 +154,7 @@ def askSite (s : State) (o : SiteOpen) : State × Array Cmd :=
 first, else built first. -/
 def openSite (s : State) (o : SiteOpen := {}) : State × Array Cmd :=
   let b := s.blueprint
-  if !b.detected && b.outDir.isEmpty then ({ s with message := "No Verso blueprint in this workspace" }, #[]) else
+  if !b.detected && b.outDir.isEmpty then s.say "No Verso blueprint in this workspace" else
   let (s, cs) := match s.site.url? with
     | some base => if s.site.dir == b.outDir && b.outExists then s.openSiteAt base o else s.askSite o
     | none => s.askSite o
@@ -172,7 +172,7 @@ def siteServedMsg (s : State) (dir : System.FilePath) (url? : Option String) (er
     | some o =>
       if o.serveOnly then ({ s with site := { s.site with pending? := none }, message := s!"Blueprint served at {u}" }, #[])
       else { s with site := { s.site with pending? := none } }.openSiteAt u o
-    | none => ({ s with message := s!"Blueprint served at {u}" }, #[])
+    | none => s.say s!"Blueprint served at {u}"
   | none => ({ s with site := { s.site with pending? := none }, message := s!"Could not serve the blueprint: {err}" }, #[])
 
 /-- Update hook: a blueprint open waiting for a build asks for the server once the build ended. -/
@@ -210,11 +210,11 @@ def declAtCursor (s : State) : String :=
 def reveal (s : State) : State × Array Cmd :=
   -- F-12 (QA8-111): only a Lean file's text has declarations (the Welcome tab's word is none)
   if !(s.cur.kind matches .text) || s.cur.lang != .lean then
-    ({ s with message := "Reveal in Blueprint needs a Lean declaration: put the cursor on one in a Lean file" }, #[]) else
+    s.say "Reveal in Blueprint needs a Lean declaration: put the cursor on one in a Lean file" else
   let name := s.declAtCursor
-  if name.isEmpty then ({ s with message := "No declaration at the cursor" }, #[]) else
-  if !s.blueprint.outExists then ({ s with message := "No built blueprint yet (Blueprint: Build)" }, #[]) else
-  ({ s with message := s!"Looking for {name} in the blueprint…" }, #[.io (.findNode s.bpRoot s.blueprint.outDir name)])
+  if name.isEmpty then s.say "No declaration at the cursor" else
+  if !s.blueprint.outExists then s.say "No built blueprint yet (Blueprint: Build)" else
+  (s.withMessage s!"Looking for {name} in the blueprint…", #[.io (.findNode s.bpRoot s.blueprint.outDir name)])
 
 /-- Blueprint: Build and Serve (round 5 B8): `vbp build`, and the site served in process (at once
 when it exists, else once the build made it). -/
@@ -222,14 +222,14 @@ def buildAndServe (s : State) : State × Array Cmd :=
   let outDir := s.blueprint.outDir
   let exists_ := s.blueprint.outExists
   let (s, cs) := RunBlueprint.startBuild s
-  let s := { s with message := "Building the blueprint (lake exe vbp build); serving it in process" }
+  let s := s.withMessage "Building the blueprint (lake exe vbp build); serving it in process"
   if exists_ then ({ s with site := { s.site with pending? := some { serveOnly := true, serveAsked := true } } }, cs.push (.io (.serveSite outDir)))
   else ({ s with site := { s.site with pending? := some { serveOnly := true } } }, cs)
 
 /-- Blueprint: Stop Server: the in-process server (and a round-4 `vbp --serve`, if one runs). -/
 def stopSite (s : State) : State × Array Cmd :=
   let legacy : Array Cmd := if s.blueprint.serving then #[.blueprint .stop] else #[]
-  if s.site.url?.isNone && legacy.isEmpty then ({ s with message := RunBlueprint.noServerMsg }, #[]) else
+  if s.site.url?.isNone && legacy.isEmpty then s.say RunBlueprint.noServerMsg else
   ({ s with site := { s.site with url? := none, pending? := none }, message := "Stopped the blueprint server" },
    (if s.site.url?.isSome then #[Cmd.io .stopSite] else #[]) ++ legacy)
 
@@ -237,20 +237,20 @@ def stopSite (s : State) : State × Array Cmd :=
 def revealFoundMsg (s : State) (name : String) (loc? : Option (String × String)) : State × Array Cmd :=
   match loc? with
   | some l => s.openSite { reveal? := some l }
-  | none => ({ s with message := s!"{name} is not in the blueprint (no node names it)" }, #[])
+  | none => s.say s!"{name} is not in the blueprint (no node names it)"
 
 /-- Round 5 B7: Blueprint: Ready to Prove (see the module doc). -/
 def openReady (s : State) : State × Array Cmd :=
   let b := s.blueprint
-  if !b.detected && b.outDir.isEmpty then ({ s with message := "No Verso blueprint in this workspace" }, #[]) else
-  if !b.outExists then ({ s with message := "No built blueprint yet (Blueprint: Build)" }, #[]) else
-  ({ s with message := "Looking for the blueprint's Ready to Prove page…" }, #[.io (.findReadyPage b.outDir)])
+  if !b.detected && b.outDir.isEmpty then s.say "No Verso blueprint in this workspace" else
+  if !b.outExists then s.say "No built blueprint yet (Blueprint: Build)" else
+  (s.withMessage "Looking for the blueprint's Ready to Prove page…", #[.io (.findReadyPage b.outDir)])
 
 /-- `AppMsg.readyPageFound`. -/
 def readyPageFoundMsg (s : State) (page? : Option String) : State × Array Cmd :=
   match page? with
   | some p => s.openSite { reveal? := some (p, "") }
-  | none => ({ s with message := RunWebJump.noReadyMsg }, #[])
+  | none => s.say RunWebJump.noReadyMsg
 
 /-- A click on a web tab's toolbar (the page itself is the native view's). -/
 def webMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
@@ -279,11 +279,11 @@ def webTabEvent (s : State) (kind : String) (id : Nat) (arg : String) : State ×
     -- the viewer also shows the manual (Help: Documentation in the terminal): it says which
     | "viewerOpened" =>
       let what := if s.message.startsWith "Opening the documentation viewer" then "Documentation" else "Blueprint"
-      ({ s with message := s!"{what} viewer open: {arg}" }, next)
+      (s.withMessage s!"{what} viewer open: {arg}", next)
     | "viewerEnded" => (s, #[])
-    | "viewerOff" => ({ s with message := RunWeb.viewerOffMsg }, #[.openUrl arg])  -- F-12 (QA8-105)
+    | "viewerOff" => (s.withMessage RunWeb.viewerOffMsg, #[.openUrl arg])  -- F-12 (QA8-105)
     | "viewer-jump" => let (s, c) := s.webJump arg; (s, c ++ next)
-    | "viewer-closed" => ({ s with message := "Blueprint viewer closed" }, next)
+    | "viewer-closed" => (s.withMessage "Blueprint viewer closed", next)
     | _ => (s, next)
   else if kind == "jump" then
     -- F-12 (QA8-104): a jump from a detached page's window brings the main window to the front

@@ -138,7 +138,7 @@ def bpBackgroundBuild (s : State) : State × Array Cmd :=
 
 /-- Blueprint: Rebuild (force). -/
 def bpForce (s : State) : State × Array Cmd :=
-  if !s.blueprint.detected && s.blueprint.outDir.isEmpty then ({ s with message := "No Verso blueprint in this workspace" }, #[]) else
+  if !s.blueprint.detected && s.blueprint.outDir.isEmpty then s.say "No Verso blueprint in this workspace" else
   if s.blueprint.building then
     ({ s with bpAuto := { s.bpAuto with queuedForce := true },
               message := "A blueprint build is running; Rebuild (force) runs when it ends" }, #[])
@@ -167,8 +167,8 @@ def bpCheckedMsg (s : State) (why : CheckWhy) (v : BlueprintVerdict) : State × 
       let s := s.setFreshness (.stale cs)
       let (s, c) := s.bpBackgroundBuild
       let s := match why with
-        | .opened => { s with message := s!"The blueprint is out of date ({lbl}): showing the last build, rebuilding in the background" }
-        | .auto => { s with message := s!"Rebuilding the blueprint ({lbl}) in the background" }
+        | .opened => s.withMessage s!"The blueprint is out of date ({lbl}): showing the last build, rebuilding in the background"
+        | .auto => s.withMessage s!"Rebuilding the blueprint ({lbl}) in the background"
       (s, c)
   | .missing | .failed _ => (s.setFreshness .unknown, #[])
 
@@ -202,16 +202,16 @@ def bpBuildEnded (s : State) (f : BlueprintFinished) : State × Array Cmd := Id.
       else cs := cs.push (.io (.webTabEval w.id "banner-off" RunBlueprintFresh.bannerOffJs))
     s := { s with bpAuto := { s.bpAuto with restore := s.bpAuto.restore ++ reloaded } }
     if f.skipped then
-      s := { s with message := "The blueprint is up to date: nothing to build (Blueprint: Rebuild (force) builds anyway)" }
+      s := s.withMessage "The blueprint is up to date: nothing to build (Blueprint: Rebuild (force) builds anyway)"
     else if wasBackground then
       let n := f.pages.size
-      s := { s with message := s!"Blueprint rebuilt: {n} page{if n == 1 then "" else "s"} changed{if reloaded.isEmpty then "" else s!", {reloaded.size} tab{if reloaded.size == 1 then "" else "s"} reloaded"}" }
+      s := s.withMessage s!"Blueprint rebuilt: {n} page{if n == 1 then "" else "s"} changed{if reloaded.isEmpty then "" else s!", {reloaded.size} tab{if reloaded.size == 1 then "" else "s"} reloaded"}"
   else
     let stale := s.bpAuto.stale
     s := { s with bpAuto := { s.bpAuto with failedExit? := if cancelled then none else some f.exit } }
     s := s.setFreshness (.stale stale)
     if !cancelled && wasBackground then
-      s := { s with message := s!"Blueprint rebuild failed (exit {f.exit}): showing the last good build; see the Build panel" }
+      s := s.withMessage s!"Blueprint rebuild failed (exit {f.exit}): showing the last good build; see the Build panel"
     cs := cs ++ s.bpBanners
   let (a, after) := s.bpAuto.buildEnded cancelled
   s := { s with bpAuto := a }

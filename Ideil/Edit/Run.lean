@@ -46,7 +46,7 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .toggleComment =>  -- round 6 B2 (Q8): the file's own line comment
     match s.cur.lang.commentPrefix with
     | some pfx => some (lineEdit s fun b lo hi => some (Comment.toggleComment b lo hi pfx))
-    | none => some ({ s with message := s!"Toggle Line Comment: {s.cur.lang.name} files have no line comments" }, #[])
+    | none => some (s.say s!"Toggle Line Comment: {s.cur.lang.name} files have no line comments")
   | .duplicateLine => some (lineEdit s fun b lo hi => some (LineOps.duplicateLines b lo hi))
   | .moveLineUp => some (lineEdit s LineOps.moveLinesUp)
   | .moveLineDown => some (lineEdit s LineOps.moveLinesDown)

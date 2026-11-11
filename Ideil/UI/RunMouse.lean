@@ -117,7 +117,7 @@ def declMarkPress (s : State) (line : Nat) : State × Array Cmd :=
   match s.cur.declStatus.bind fun ds => Chrome.declAt ds s.buf line with
   | none => (s, #[])
   | some d =>
-    let s := { s with message := declStatusText d }
+    let s := s.withMessage (declStatusText d)
     if d.status == .error || d.status == .sorry || d.status == .warning || d.kernel == .failed then
       let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .problems } }
       let ps := s.problems
@@ -274,17 +274,17 @@ def m2Msg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
     -- `hunkRevertApply` reads the line through `hunkAt`; hand it the hunk's line
     let s := { s with revertHunk? := none }
     match s.cur.gitHunks with
-    | none => some ({ s with message := "Revert hunk: no git information for this file" }, #[])
+    | none => some (s.say "Revert hunk: no git information for this file")
     | some hs =>
       match t? with
-      | none => some ({ s with message := "Revert hunk: no HEAD version of this file" }, #[])
+      | none => some (s.say "Revert hunk: no HEAD version of this file")
       | some text =>
         let head := (Document.parse (Document.toLf s.doc.crlf text)).1.lines
         match Git.hunkAt hs line s.buf.lineCount >>= fun i => Git.revertHunk hs i head s.buf.lines with
-        | none => some ({ s with message := "Revert hunk: the hunk could not be matched" }, #[])
+        | none => some (s.say "Revert hunk: the hunk could not be matched")
         | some (lines, cur) =>
           let (s', cs) := s.edit (fun _ => (Buffer.ofLines lines).setCursor ⟨cur, 0⟩) .other
-          some ({ s' with message := s!"Hunk reverted ({s.shellKey "Ctrl-S"} saves, {s.shellKey "Ctrl-Z"} undoes)" }, cs)
+          some (s'.withMessage s!"Hunk reverted ({s.shellKey "Ctrl-S"} saves, {s.shellKey "Ctrl-Z"} undoes)", cs)
   | _, _ => s.treeMsg m
 
 /-- Round 4 M2's GUI pointer rule: a hand over a thumb, a gutter mark, `‹` / `›`, a panel header
@@ -307,15 +307,15 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .newTerminal =>
     let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .terminal } }
-    if (layout s).panel.h ≤ 1 then some ({ s with message := s.panelTooSmallMsg }, #[]) else
+    if (layout s).panel.h ≤ 1 then some (s.say s.panelTooSmallMsg) else
     let s := { s with focus := .panel }
     if s.term.alive || s.term.spawnRequested then
       let (s, c1) := s.killTerminal
       let (s, c2) := (s.setTerm { s.term with id := s.term.id + 1 }).spawnTerminal
-      some ({ s with message := "New shell" }, c1 ++ c2)
+      some (s.withMessage "New shell", c1 ++ c2)
     else some s.spawnTerminal
   | .searchAgain =>
-    if s.panel.search.query.isEmpty then some ({ s with message := "No search to run again (Find in Files first)" }, #[])
+    if s.panel.search.query.isEmpty then some (s.say "No search to run again (Find in Files first)")
     else some (s.startSearch s.panel.search.query)
   | _ => none
 

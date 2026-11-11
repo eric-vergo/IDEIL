@@ -33,15 +33,15 @@ namespace State
 
 /-- Help: Documentation (see the module doc). -/
 def helpDocs (s : State) : State × Array Cmd :=
-  ({ s with message := "Opening the IDEiL documentation…" }, #[.io .serveDocs])
+  (s.withMessage "Opening the IDEiL documentation…", #[.io .serveDocs])
 
 /-- `AppMsg.docsServed`: open the manual at `url`, or say why there is none. -/
 def docsServedMsg (s : State) (url? : Option String) (err : String) : State × Array Cmd :=
   match url? with
-  | none => ({ s with message := err }, #[])
+  | none => s.say err
   | some u =>
     if s.isGui then s.openWebTab u RunHelp.docsTitle (reuse := (·.url.startsWith u))
-    else ({ s with message := s!"Opening the documentation viewer: {u}" }, #[.io (.viewerOpen u)])
+    else (s.withMessage s!"Opening the documentation viewer: {u}", #[.io (.viewerOpen u)])
 
 end State
 
@@ -51,7 +51,7 @@ namespace RunHelp
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .helpDocs => some s.helpDocs
-  | .helpAbout => some ({ s with message := aboutMsg }, #[])
+  | .helpAbout => some (s.say aboutMsg)
   | _ => none
 
 end RunHelp

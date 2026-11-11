@@ -208,15 +208,15 @@ def treeOpAccept (s : State) : State × Array Cmd :=
     else
     let s := { s with treeOp? := none, pickAccepted? := none }
     match treeNameCheck text with
-    | .error e => ({ s with message := e }, #[])
+    | .error e => s.say e
     | .ok name =>
       match op.kind with
-      | .newFile => ({ s with message := s!"Creating {name}…" }, #[.io (.createFile (op.path / name))])
-      | .newFolder => ({ s with message := s!"Creating {name}/…" }, #[.io (.createDir (op.path / name))])
+      | .newFile => (s.withMessage s!"Creating {name}…", #[.io (.createFile (op.path / name))])
+      | .newFolder => (s.withMessage s!"Creating {name}/…", #[.io (.createDir (op.path / name))])
       | .rename =>
-        if some name == op.path.fileName then ({ s with message := "Same name: nothing renamed" }, #[]) else
+        if some name == op.path.fileName then s.say "Same name: nothing renamed" else
         let dst := (op.path.parent.getD "/") / name
-        ({ s with message := s!"Renaming to {name}…" }, #[.io (.renamePath op.path dst)])
+        (s.withMessage s!"Renaming to {name}…", #[.io (.renamePath op.path dst)])
   | _, _ => ({ s with treeOp? := none, pickAccepted? := none }, #[])
 
 /-- List `dir` again (and its parent, so a new sibling shows), revealing `reveal?` once the
@@ -245,13 +245,13 @@ re-pointed), a deleted one (its tabs closed). -/
 def treeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   match m with
   | .pathCreated p isDir ok err =>
-    if !ok then some ({ s with message := s!"Could not create {p.fileName.getD p.toString}: {err}" }, #[]) else
+    if !ok then some (s.say s!"Could not create {p.fileName.getD p.toString}: {err}") else
     let (s, c) := s.treeRelist (p.parent.getD p) (some p)
     let name := p.fileName.getD p.toString
-    if isDir then some ({ s with message := s!"Created folder {name}" }, c)
-    else some ({ s with message := s!"Created {name}" }, c.push (.openFile p))
+    if isDir then some (s.withMessage s!"Created folder {name}", c)
+    else some (s.withMessage s!"Created {name}", c.push (.openFile p))
   | .pathRenamed src dst ok err =>
-    if !ok then some ({ s with message := s!"Could not rename {src.fileName.getD src.toString}: {err}" }, #[]) else
+    if !ok then some (s.say s!"Could not rename {src.fileName.getD src.toString}: {err}") else
     let cwd := s.tree.cwd
     -- every tab of the file, or under the folder, in both groups
     let s := s.mapAllDocs fun d =>
@@ -262,9 +262,9 @@ def treeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
     let (s, c) := s.treeRelist (src.parent.getD src) none
     let (s, c2) := if dst.parent == src.parent then (s, #[]) else s.treeRelist (dst.parent.getD dst) none
     let s := { s with tree := { s.tree with revealing := some dst } }
-    some ({ s with message := s!"Renamed to {dst.fileName.getD dst.toString}" }, c ++ c2 ++ #[.docSwitched])
+    some (s.withMessage s!"Renamed to {dst.fileName.getD dst.toString}", c ++ c2 ++ #[.docSwitched])
   | .pathDeleted p ok err =>
-    if !ok then some ({ s with message := s!"Could not delete {p.fileName.getD p.toString}: {err}" }, #[]) else
+    if !ok then some (s.say s!"Could not delete {p.fileName.getD p.toString}: {err}") else
     let cwd := s.tree.cwd
     -- the focused group's tabs of the path (one by one; the last tab leaves an untitled one)
     let rec closeAll (s : State) (cs : Array Cmd) (fuel : Nat) : State × Array Cmd :=
@@ -284,7 +284,7 @@ def treeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
       | none => s
     let (s, c) := s.treeRelist (p.parent.getD p) none
     let name := p.fileName.getD p.toString
-    some ({ s with message := if err == "trash" then s!"Moved {name} to the Trash" else s!"Deleted {name}" }, c0 ++ c)
+    some (s.withMessage (if err == "trash" then s!"Moved {name} to the Trash" else s!"Deleted {name}"), c0 ++ c)
   | _ => none
 
 end State
@@ -294,7 +294,7 @@ namespace RunTreeOps
 /-- The Explorer commands; `none` for the rest. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   let target := s.treeTarget?
-  let noTarget : State × Array Cmd := ({ s with message := "No file or folder selected (open a folder, or a file)" }, #[])
+  let noTarget : State × Array Cmd := s.say "No file or folder selected (open a folder, or a file)"
   match c with
   | .treeNewFile => some (match target with
       | some (p, d) => (s.treeNewPrompt (State.treeDirOf p d) false, #[])
@@ -303,10 +303,10 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
       | some (p, d) => (s.treeNewPrompt (State.treeDirOf p d) true, #[])
       | none => if s.tree.root.toString.isEmpty then noTarget else (s.treeNewPrompt s.tree.root true, #[]))
   | .treeRename => some (match target with
-      | some (p, _) => if p == s.tree.root then ({ s with message := "The workspace folder cannot be renamed here" }, #[]) else (s.treeRenamePrompt p, #[])
+      | some (p, _) => if p == s.tree.root then s.say "The workspace folder cannot be renamed here" else (s.treeRenamePrompt p, #[])
       | none => noTarget)
   | .treeDelete => some (match target with
-      | some (p, d) => if p == s.tree.root then ({ s with message := "The workspace folder cannot be deleted here" }, #[]) else (s.treeDeleteDialog p d, #[])
+      | some (p, d) => if p == s.tree.root then s.say "The workspace folder cannot be deleted here" else (s.treeDeleteDialog p d, #[])
       | none => noTarget)
   | .treeOpAccept => some s.treeOpAccept
   | _ => none

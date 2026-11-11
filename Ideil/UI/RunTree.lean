@@ -186,7 +186,7 @@ def openQuickOpen (s : State) (query : String := "") : State × Array Cmd :=
 def quickOpenRescan (s : State) (q : QuickPickState) : State × Array Cmd :=
   if q.effMode != .files then (s, #[]) else
   let (s, cs) := s.requestScan (force := true)
-  ({ s with message := "Rescanning the workspace" }.updateQuickFiles, cs)
+  ((s.withMessage "Rescanning the workspace").updateQuickFiles, cs)
 
 /-! ## Shell answers -/
 
@@ -196,15 +196,15 @@ def restoreRecovery (s : State) (p : System.FilePath) (t : Option String) : Stat
   let name := p.fileName.getD p.toString
   if s.doc.path != p then (s, #[]) else
   match t with
-  | none => ({ s with message := s!"No recovery copy for {name}" }, #[])
+  | none => s.say s!"No recovery copy for {name}"
   | some text =>
     let (nb, _) := Document.parse (Document.toLf s.doc.crlf text)
     if nb.lines == s.buf.lines then
-      ({ s with message := s!"The recovery copy of {name} matches the buffer" }, #[])
+      s.say s!"The recovery copy of {name} matches the buffer"
     else
       let cur := s.buf.cur
       let (s', cs) := s.edit (fun _ => nb.setCursor (nb.clamp cur)) .other
-      ({ s' with message := s!"Restored {name} from {name}.ideil-recover (Ctrl-S saves, Ctrl-Z undoes)" }, cs)
+      (s'.withMessage s!"Restored {name} from {name}.ideil-recover (Ctrl-S saves, Ctrl-Z undoes)", cs)
 
 /-- `Event.app`: a directory listing for the tree, the workspace scan for quick open. -/
 def appMsg (s : State) (m : AppMsg) : State × Array Cmd :=
@@ -250,7 +250,7 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .revealInSidebar =>
     let s' := { s with prefs := { s.prefs with sidebar := true } }
     if (layout s').sidebar.w == 0 then
-      some ({ s with message := s!"Sidebar needs at least {Layout.sidebarMinCols} columns (now {s.cols})" }, #[])
+      some (s.say s!"Sidebar needs at least {Layout.sidebarMinCols} columns (now {s.cols})")
     else
       let (s', cs) := { s' with focus := .sidebar }.revealActive
       some (s', cs.push .redraw)

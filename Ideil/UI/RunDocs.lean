@@ -55,9 +55,9 @@ def urlFor (s : State) (loc : UILocation) (name : String) : Option String :=
 /-- The command: ask the engine about the identifier at the cursor. -/
 def openDocs (s : State) : State × Array Cmd :=
   if s.engineLabel.startsWith "external" then
-    ({ s with message := "Not available with the external engine" }, #[])
-  else if s.readOnly then ({ s with message := "No engine for this file (read-only)" }, #[])
-  else if (wordAt s s.buf.cur).isEmpty then ({ s with message := noIdentMsg }, #[])
+    s.say "Not available with the external engine"
+  else if s.readOnly then s.say "No engine for this file (read-only)"
+  else if (wordAt s s.buf.cur).isEmpty then s.say noIdentMsg
   else
     ({ s with navReq? := some { id := s.navNextId, kind := .docs, pos := s.buf.cur, path := s.doc.path },
               navNextId := s.navNextId + 1 }, #[])
@@ -76,16 +76,16 @@ def docsAnswer (s : State) (loc? : Option UILocation) (name : String) : State ×
   let name := if name.isEmpty then
       RunDocs.wordAt s ((s.navReq?.map (·.pos)).getD s.buf.cur) else name
   match loc? with
-  | none => ({ s with message := s!"No definition found for {if name.isEmpty then "the identifier" else name}" }, #[])
+  | none => s.say s!"No definition found for {if name.isEmpty then "the identifier" else name}"
   | some loc =>
     match RunDocs.urlFor s loc name with
     | some url =>
       if s.isGui then  -- round 5 B8: a web tab (the documentation tab reused)
         let base := RunDocs.baseOf s
         let (s, c) := s.openWebTab url RunDocs.title (reuse := (·.url.startsWith base))
-        ({ s with message := s!"Documentation: {name}" }, c)
-      else ({ s with message := s!"Opening {url}" }, #[.openUrl url])
-    | none => ({ s with message := RunDocs.noDocsMsg name }, #[])
+        (s.withMessage s!"Documentation: {name}", c)
+      else (s.withMessage s!"Opening {url}", #[.openUrl url])
+    | none => s.say (RunDocs.noDocsMsg name)
 
 end State
 

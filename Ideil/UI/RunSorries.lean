@@ -60,7 +60,7 @@ def sorriesMsg (s : State) (root : System.FilePath) (hits : Array SorryHit) : St
   let n := s.sorries.rows.size
   let msg := if s.message == RunSorries.scanningMsg then
       s!"{n} {if n == 1 then "sorry" else "sorries"} in the project" else s.message
-  ({ s with message := msg }, #[])
+  s.say msg
 
 /-- Update hook (`State.update`, after `comparatorKick`): a save or F5 on the Sorries tab re-scans
 while the tracker is in use (the buffers are merged again at once). -/

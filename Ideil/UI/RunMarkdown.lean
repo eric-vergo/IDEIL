@@ -166,9 +166,9 @@ def refreshPreviews (s : State) : State :=
 the other editor group once the split editor (C4) exists; a second tab until then. -/
 def openPreview (s : State) (side : Bool) : State × Array Cmd :=
   if let some src := s.cur.kind.markdownSrc? then
-    ({ s with message := s!"This is the preview of {src.fileName.getD src.toString}" }, #[]) else
+    s.say s!"This is the preview of {src.fileName.getD src.toString}" else
   if s.cur.lang != .markdown then
-    ({ s with message := "Markdown: Open Preview: the active tab is not a Markdown file" }, #[]) else
+    s.say "Markdown: Open Preview: the active tab is not a Markdown file" else
   let d := s.cur
   let src := d.doc.path
   let md : MarkdownView := { text := d.text, srcGen := some d.editGen }
@@ -211,12 +211,12 @@ def mdToggle (s : State) (k : Nat) : State :=
 def followLink (s : State) (src : System.FilePath) (url : String) : State × Array Cmd :=
   let lower := url.toLower
   if lower.startsWith "http://" || lower.startsWith "https://" || lower.startsWith "mailto:" then
-    ({ s with message := s!"Opening {url}" }, #[.openUrl url])
+    (s.withMessage s!"Opening {url}", #[.openUrl url])
   else if url.startsWith "#" then
     let anchor := String.ofList (url.toList.drop 1)
     match (Markdown.anchorBlock? s.cur.md.text anchor).bind (RunMarkdown.headingRow? s.cur) with
     | some r => ((s.setBuf (s.buf.setCursor ⟨r, 0⟩)).setScroll r 0, #[])
-    | none => ({ s with message := s!"No visible heading for {url}" }, #[])
+    | none => s.say s!"No visible heading for {url}"
   else
     -- round 6 B2 (Q6): every `%HH` decoded (`%23`, `%C3%A9`), not only `%20`; a malformed one is
     -- kept as written (a file named `100%.md`)

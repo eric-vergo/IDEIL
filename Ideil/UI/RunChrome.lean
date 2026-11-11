@@ -229,7 +229,7 @@ def toggleMaxPanel (s : State) : State :=
 def togglePause (s : State) : State :=
   let paused := !s.cur.info.paused
   let s := s.modifyDoc fun d => { d with info := { d.info with paused } }
-  { s with message := if paused then "Infoview paused (‖ resumes)" else "Infoview resumed" }
+  s.withMessage (if paused then "Infoview paused (‖ resumes)" else "Infoview resumed")
 
 /-- A left press on a chrome part; `none`: not on one. -/
 def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) :

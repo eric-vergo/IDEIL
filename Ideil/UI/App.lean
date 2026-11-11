@@ -369,7 +369,7 @@ def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
   if !reloaded.isEmpty then
     st := { (st.setGit fun g => { g with want := true }) with
       message := s!"Reloaded from disk: {", ".intercalate reloaded.toList}" }
-  if let some n := notices.back? then st := { st with message := n }
+  if let some n := notices.back? then st := st.withMessage n
   let now ← IO.monoMsNow
   let sh := { sh with st, needFrame := sh.needFrame || !reloaded.isEmpty || !notices.isEmpty,
                       diskCheckAt := now, diskCheckFor := (st.active, st.doc.path.toString) }
@@ -488,7 +488,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
         -- round 4 C3: an SVG is text here; no preview
         let extra := if path.toString.toLower.endsWith ".svg" && doc.loadError.isNone then
           (if extra.isEmpty then "SVG preview is not supported" else s!"{extra}; SVG preview is not supported") else extra
-        pure (if extra.isEmpty || State.isBinaryLoad doc then st else { st with message := extra })
+        pure (if extra.isEmpty || State.isBinaryLoad doc then st else st.withMessage extra)
     let st := match goto with
       | some p => (st.setBuf (st.buf.setCursor p)).setAnchor none
       | none => st
