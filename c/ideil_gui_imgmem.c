@@ -77,9 +77,11 @@ void ideil_gui_replay_mem(float k) {
       if (y < top) y = top; if (y + dh > bot) y = bot - dh;
     } else { x = a.x; y = a.y + (a.height > dh ? (a.height - dh) / 2 : 0); }
     if (dw == e->w / e->scale) { x = roundf(x * e->scale) / e->scale; y = roundf(y * e->scale) / e->scale; }
-    BeginScissorMode((int)c.x, (int)c.y, (int)ceilf(c.width), (int)ceilf(c.height));
+    /* a scissor flushes raylib's batch: only for a bitmap that crosses its clip rect */
+    int cut = x < c.x || y < c.y || x + dw > c.x + c.width || y + dh > c.y + c.height;
+    if (cut) BeginScissorMode((int)c.x, (int)c.y, (int)ceilf(c.width), (int)ceilf(c.height));
     DrawTexturePro(e->tex, (Rectangle){0, 0, e->w, e->h}, (Rectangle){x, y, dw, dh}, (Vector2){0, 0}, 0, WHITE);
-    EndScissorMode();
+    if (cut) EndScissorMode();
   }
 }
 void ideil_gui_imgmem_unload(void) { for (int i = 0; i < NENT; i++) if (g_e[i].used) drop(i); g_nd = 0; }

@@ -211,6 +211,18 @@ def miscChecks (check : Check) : IO Unit := do
   let (one, _) := answer one
   let o1 := key (at' one ⟨0, 2⟩) .down
   check "R6M2 down onto a line holding only a display formula: into its source at the column" (o1.buf.cur == ⟨1, 2⟩) s!"{repr o1.buf.cur}"
+  -- typing TeX in a formula: no abbreviation (`\sum` stays); outside a formula and with the preview off it still expands
+  let ty (st : State) (txt : String) : State := txt.foldl (fun st c => key st (.char c)) st
+  let tx := ty (at' (gui "-- see \n") ⟨0, 7⟩) "$\\sum_i$ \\to "
+  check "R6M2 typing TeX: no abbreviation inside `$…$` in a comment, one after it"
+    (tx.buf.getLine 0 == "-- see $\\sum_i$ → ") (tx.buf.getLine 0)
+  -- keys faster than frames: no `prepareFrame` between them (the spans stale)
+  let fast := "/-- $\\sum_i$".foldl (fun st c => (update st (.key (.char c) {})).1) (at' (gui "\ndef x := 1\n") ⟨0, 0⟩)
+  check "R6M2 typing TeX: keys faster than frames, a new docstring: no abbreviation" (fast.buf.getLine 0 == "/-- $\\sum_i$") (fast.buf.getLine 0)
+  let tOff := ty (at' (gui "-- see \n" (on := false)) ⟨0, 7⟩) "$\\sum_i$"
+  check "R6M2 typing TeX: the preview off → abbreviations as before" (tOff.buf.getLine 0 != "-- see $\\sum_i$") (tOff.buf.getLine 0)
+  let tCode := ty (at' (gui "def f := 1\n") ⟨0, 10⟩) " $ \\to "
+  check "R6M2 typing TeX: `$` in code is not math (the abbreviation expands)" (has (tCode.buf.getLine 0) "→") (tCode.buf.getLine 0)
   -- Page Down counts the block rows
   let many := "\n".intercalate ((List.range 80).map fun i => if i % 4 == 0 then s!"-- $$x_\{{i}}$$" else s!"def d{i} := {i}")
   let (pm, _) := answer (gui many)
@@ -246,6 +258,15 @@ def timing (check : Check) : IO Unit := do
     let us := (t1 - t0) / n / 1000
     times := times.push us
     res := res.push s!"{if on then "on" else "off"} {us} µs ({drawn} bitmaps)"
+  -- the named targets (set every frame, `Backend.setTargets`) with the formulas' `math:<i>` among them
+  for on in [false, true] do
+    let (s, _) := answer (gui txt (on := on))
+    let s := at' s ⟨21, 5⟩
+    let t0 ← IO.monoNanosNow
+    let mut n := 0
+    for _ in [0:20] do n := n + (PxTargets.lines s).size
+    let t1 ← IO.monoNanosNow
+    res := res.push s!"targets {if on then "on" else "off"} {(t1 - t0) / 20 / 1000} µs"
   IO.println s!"R6M2 keystroke frame (update + prepareFrame + requests + render + composition, 1200×800 pt, 2000 lines, drawn formulas): {", ".intercalate res.toList}"
   check "R6M2 timing: a keystroke frame with the bitmaps drawn stays under 9 ms" (times.getD 1 0 < 9000) s!"{res}"
 

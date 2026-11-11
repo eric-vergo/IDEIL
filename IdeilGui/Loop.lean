@@ -479,6 +479,17 @@ def mathAsk (b : Backend) (sh : Shell) : IO Shell := do
   for q in reqs do b.mathRender q.key q.tex q.display q.sizePt (← b.resolveColor q.color 255 true)
   return { sh with st }
 
+/-- Round 6 M2: `mathAsk`, then `present`; with `IDEIL_GUI_TRACE=1` each drawn frame logs
+`frame <µs> reqs <n>` on stderr (the Lean side of a frame: composition and the backend calls). -/
+def presentTraced (b : Backend) (sh : Shell) : IO Shell := do
+  let t0 ← IO.monoNanosNow
+  let n := sh.st.mathImgs.size
+  let sh' ← present b (← mathAsk b sh)
+  if sh'.frameAt != sh.frameAt then
+    if (← IO.getEnv "IDEIL_GUI_TRACE") == some "1" then
+      IO.eprintln s!"frame {((← IO.monoNanosNow) - t0) / 1000} reqs {sh'.st.mathImgs.size - min sh'.st.mathImgs.size n}"
+  return sh'
+
 /-- One frame: size, events (zoom keys taken), update, hooks, draw. `none` when the user
 quits. -/
 def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (Option Shell) := do
@@ -490,7 +501,7 @@ def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (
   let (sh, evs) ← readInput b sh
   let sh ← if evs.isEmpty then pure sh else do pure { sh with inputAt := ← IO.monoMsNow }  -- F-3 (QA8-318)
   let (sh, evs) ← zoomEvents pf sh evs
-  tickOnce hooks pf (fun _ => pure evs) (fun sh => do present b (← mathAsk b sh)) pollMs sh  -- round 6 M2
+  tickOnce hooks pf (fun _ => pure evs) (presentTraced b) pollMs sh  -- round 6 M2
 
 /-- Frames until quit. -/
 def loop (b : Backend) (hooks : Hooks) (sh : Shell) : IO Unit := do

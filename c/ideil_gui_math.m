@@ -1,7 +1,7 @@
 /* IDEiL GUI math renderer (round 6 M2, docs/decisions/WP6-M2-renderer.md), ideil-gui only. Objective-C, ARC,
  * under 100 lines; docs/PURITY.md. One WKWebView in no window (snapshots work there), non-persistent data
  * store, loading the bundled KaTeX page (vendor/katex/page.html) once. Lean queues formulas (`render`); per batch of
- * up to 16 one script call (async: after the fonts load) typesets them and returns their rectangles, then one snapshot per rectangle at
+ * up to 16 one script call (async: after the fonts load) typesets them and returns their rectangles, then one snapshot per rectangle (all at once) at
  * the window's backing scale; the bitmap is cropped to its ink, un-premultiplied and handed to the texture
  * cache (c/ideil_gui_imgmem.c); the result line `key \t ok \t w \t h \t err` (w h in points, rounded up;
  * ok 2: evicted, ask again) waits for `poll` and wakes the idle wait. Main thread only, like WebKit. */
@@ -41,22 +41,25 @@ static void store(NSDictionary *it, NSDictionary *q, NSImage *img, float k) {
   free(p);
   ideil_imgmem_put([it[@"key"] UTF8String], o, w, h, (float)([q[@"base"] doubleValue] * k - y0), k);
   push(it[@"key"], 1, w / k, h / k, @""); }
-static void batch(void); static void shoot(NSArray *items, NSArray *rects, NSUInteger i, float k) {
-  if (i >= items.count) { g_busy = NO; batch(); return; }
-  NSDictionary *it = items[i], *q = i < rects.count ? rects[i] : nil; NSString *err = q ? q[@"err"] : @"";
-  if (!q || err.length) { push(it[@"key"], 0, 0, 0, err); shoot(items, rects, i + 1, k); return; }
-  WKSnapshotConfiguration *c = [WKSnapshotConfiguration new]; c.afterScreenUpdates = YES;
-  c.rect = NSMakeRect([q[@"x"] doubleValue], [q[@"y"] doubleValue], [q[@"w"] doubleValue], [q[@"h"] doubleValue]);
-  c.snapshotWidth = @(c.rect.size.width * k / NSScreen.mainScreen.backingScaleFactor);
-  [g_v takeSnapshotWithConfiguration:c completionHandler:^(NSImage *img, NSError *e) {
-    @autoreleasepool { store(it, q, img, k); } shoot(items, rects, i + 1, k); }]; }
+static void batch(void); static void shoot(NSArray *items, NSArray *rects, float k) {  /* the batch's snapshots at once */
+  __block NSUInteger left = items.count;
+  void (^done)(void) = ^{ if (--left == 0) { g_busy = NO; batch(); } };
+  if (!left) { g_busy = NO; batch(); return; }
+  for (NSUInteger i = 0; i < items.count; i++) {
+    NSDictionary *it = items[i], *q = i < rects.count ? rects[i] : nil; NSString *err = q ? q[@"err"] : @"";
+    if (!q || err.length) { push(it[@"key"], 0, 0, 0, err); done(); continue; }
+    WKSnapshotConfiguration *c = [WKSnapshotConfiguration new]; c.afterScreenUpdates = YES;
+    c.rect = NSMakeRect([q[@"x"] doubleValue], [q[@"y"] doubleValue], [q[@"w"] doubleValue], [q[@"h"] doubleValue]);
+    c.snapshotWidth = @(c.rect.size.width * k / NSScreen.mainScreen.backingScaleFactor);
+    [g_v takeSnapshotWithConfiguration:c completionHandler:^(NSImage *img, NSError *e) {
+      @autoreleasepool { store(it, q, img, k); } done(); }]; } }
 static void batch(void) {
   if (g_busy || g_state != 2 || !g_queue.count) return;
   NSRange r = NSMakeRange(0, MIN((NSUInteger)16, g_queue.count)); NSArray *items = [g_queue subarrayWithRange:r];
   [g_queue removeObjectsInRange:r]; g_busy = YES; float k = scaleNow();
   [g_v callAsyncJavaScript:@"return await ideilRender(items)" arguments:@{@"items": items} inFrame:nil
     inContentWorld:WKContentWorld.pageWorld completionHandler:^(id rects, NSError *e) {
-    shoot(items, [rects isKindOfClass:NSArray.class] ? rects : @[], 0, k); }]; }
+    shoot(items, [rects isKindOfClass:NSArray.class] ? rects : @[], k); }]; }
 static void fail(void) {  /* no page: every formula stays a placeholder (ok 0, no message) */
   g_state = 3; g_busy = NO; for (NSDictionary *it in g_queue) push(it[@"key"], 0, 0, 0, @""); [g_queue removeAllObjects]; }
 @interface IdeilMathNav : NSObject <WKNavigationDelegate> @end

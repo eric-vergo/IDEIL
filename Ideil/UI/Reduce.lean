@@ -449,10 +449,30 @@ def plainKey (s : State) (k : Key) : State × Array Cmd :=
 def setAbbrev (s : State) (p : Option Ideil.Edit.Abbrev.Pending) : State :=
   s.modifyDoc fun d => { d with abbrev? := p }
 
+/-- Round 6 M2 (`docs/decisions/WP6-M2-renderer.md`): with the math preview on, the backslash typed at `p`
+(in the text before the key, `s`) is TeX, not an abbreviation: inside a formula, or after an odd
+number of unescaped `$` on the line in a comment / docstring (Lean, by the lexer) or in Markdown. -/
+def typingTex (s : State) (p : Pos) : Bool := Id.run do
+  if !s.mathActive then return false
+  if (s.cur.math.on p.line).any fun sp => sp.singleLine && sp.start < p.col && p.col < sp.stop then return true
+  let cs := ((s.buf.getLine p.line).toList.take p.col).toArray
+  -- the frame's spans, else (keys faster than frames) the line lexed now from its start state
+  let spans := (s.cur.hl.spansFor? p.line).getD
+    (Ideil.Lang.Lex.scanLine (s.cur.hl.startOfLean p.line) (s.buf.getLine p.line)).1
+  let inText := s.cur.lang == .markdown || (s.cur.lang == .lean && p.col > 0 &&
+    match Ideil.Lang.Lex.kindAt spans (p.col - 1) with
+    | .comment | .docComment => true | _ => false)
+  if !inText then return false
+  let mut n := 0
+  for h : i in [0:cs.size] do
+    if cs[i] == '$' && (i == 0 || cs[i - 1]! != '\\') then n := n + 1
+  return n % 2 == 1
+
 /-- A key with no pending abbreviation: handled normally; a typed `\` then starts one. -/
 def abbrevFresh (s : State) (k : Key) : State × Array Cmd :=
   let (s', cs) := s.plainKey k
   if !(s.abbrevOn && Ideil.Edit.Abbrev.startsPending k) then (s', cs) else
+  if s.typingTex s.buf.cur then (s', cs) else  -- round 6 M2: TeX in a formula
   let c := s'.buf.cur
   if c.col > 0 && (s'.buf.getLine c.line).toList[c.col - 1]? == some '\\' then
     (s'.setAbbrev (some (Ideil.Edit.Abbrev.Pending.begin ⟨c.line, c.col - 1⟩)), cs)
