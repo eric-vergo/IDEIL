@@ -3,6 +3,7 @@ import IdeilGui.Loop
 import Ideil.UI.MathView
 import LeanTests.V1Pixel
 import LeanTests.V3Chrome
+import LeanTests.Support
 
 /-! Rendered math in the GUI (round 6 M2, `docs/decisions/WP6-M2-renderer.md`; run from
 `LeanTests/Gui.lean`'s `main`), on the stub backend (its renderer answers deterministically,
@@ -23,9 +24,8 @@ import LeanTests.V3Chrome
 namespace R6M2Math
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui Ideil.Lang
+open LeanTests.Support (Check)
 open Ideil.Lang.MathScan
-
-abbrev Check := String → Bool → String → IO Unit
 
 def has (s sub : String) : Bool := (s.splitOn sub).length > 1
 

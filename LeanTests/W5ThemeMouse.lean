@@ -1,6 +1,7 @@
 import IdeilGui.Stub
 import IdeilGui.Loop
 import IdeilGui.Menu
+import LeanTests.Support
 
 /-! Round 4 W5 checks (mouse control on the colour theme page), run from `LeanTests/Gui.lean`'s
 `main`: the list wheel (`wheelTop?`), the picker's wheel / nudges / buttons / title glyphs, the
@@ -12,8 +13,7 @@ docs/decisions/WP4-W5-theme-mouse.md. -/
 namespace W5ThemeMouse
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
+open LeanTests.Support (Check)
 
 private def evs (s : State) (es : List Event) : State :=
   es.foldl (fun s e => (update s e).1) s

@@ -4,6 +4,8 @@ import IdeilGui.Keys
 import IdeilGui.Menu
 import Ideil.Project.Session
 import Ideil.UI.EngineBridge
+import LeanTests.Support
+import LeanTests.Support.Mouse
 
 /-! F-1 of round 4 (QA-1 fix pass, `docs/qa/BUGS.md` QA7-101..116), run from `LeanTests/Gui.lean`'s
 `main`: documents sent to the running app (`Backend.pollOpen` → `AppMsg.openPaths`), the raw
@@ -17,27 +19,18 @@ sidebar's `[Open Folder…]`. docs/decisions/WP4-F1-fixes.md. -/
 namespace F1Round4
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+open LeanTests.Support (guiDocs Check evs hasJob withTempDir)
+open LeanTests.Support.Mouse (press release)
 
-abbrev Check := String → Bool → String → IO Unit
-
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
 private def key (k : Key) (m : Mods := {}) : Event := .key k m
-private def hasJob (cs : Array Cmd) (f : AppJob → Bool) : Bool :=
-  cs.any fun | .io j => f j | _ => false
 private def opens (cs : Array Cmd) : Array String :=
   cs.filterMap fun | .openFile p _ _ => some p.toString | _ => none
 private def tdoc (p : String) (text : String := "a\nb\nc") : EditorDoc :=
   { doc := { path := p }, buf := Buffer.ofString text }
-private def press (c r : Nat) : Event := .mouse { kind := .press, button := .left, col := c, row := r }
-private def release (c r : Nat) : Event := .mouse { kind := .release, button := .left, col := c, row := r }
 
 /-- The GUI state (140×40, sidebar, command bar and chrome on). -/
 def gui (docs : Array EditorDoc) (root : System.FilePath := "") (cols := 140) (rows := 40) : State :=
-  let s : State := { docs, cols, rows, isGui := true }
-  let s := { s with tree := if root.toString.isEmpty then { cwd := "/" } else FileTree.ofRoot root "/",
-                    prefs := { s.prefs with sidebar := true } }.initTheme {}
-  ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  guiDocs docs cols rows (if root.toString.isEmpty then { cwd := "/" } else FileTree.ofRoot root "/")
 
 def run (check : Check) : IO Unit := do
   -- QA7-101: documents sent to the running app
@@ -101,33 +94,33 @@ def run (check : Check) : IO Unit := do
   check "F1 QA7-106 ignoreReason"
     (Session.ignoreReason "version = 7\nroot = /x\n" == "version 7 (this IDEiL reads version 1)" &&
      Session.ignoreReason "garbage" == "unreadable (no version line)") ""
-  let tmp ← IO.FS.createTempDir
-  let f := tmp / "abc"
-  IO.FS.writeFile f "version = 7\nroot = /x\n"
-  let l1 ← Ideil.Project.Session.loadFrom f "/x"
-  let why ← Ideil.Project.Session.takeIgnored
-  let again ← Ideil.Project.Session.takeIgnored
-  check "F1 QA7-106 loadFrom: ignored, moved to .bad, the reason said once"
-    (l1.isNone && !(← f.pathExists) && (← (tmp / "abc.bad").pathExists) && why.startsWith "version 7" && again.isEmpty) why
-  let (m1, _) := update s0 (.app (.sessionIgnored why))
-  check "F1 QA7-106 the message" (m1.message == s!"session file ignored: {why}") m1.message
-  -- QA7-107: a restored cursor column does not scroll the GUI's first view (initialState at 0 × 0)
-  let proj := tmp / "proj"
-  IO.FS.createDirAll proj
-  IO.FS.writeFile (proj / "A.lean") ("-- " ++ String.ofList (List.replicate 100 'x') ++ "\n")
-  let root ← Ideil.Project.Tree.rootOfDir proj
-  let sdir := tmp / "sessions"
-  let sess : Session := { root := root.toString, tabs := #[{ path := (root / "A.lean").toString, line := 0, col := 60 }] }
-  discard <| Ideil.Project.Session.saveTo (Ideil.Project.Session.fileIn sdir (← Ideil.Project.Session.canonical root.toString)) sess
-  Ideil.Project.Session.testDir.set (some sdir)
-  try
-    let st ← initialState #[] "" 0 0 (root? := some proj)
-    let g := ({ st with cols := 140, rows := 40, isGui := true }).ensureVisible
-    check "F1 QA7-107 restored at column 60: column 1 stays visible in a wide pane"
-      (st.buf.cursor.col == 60 && g.scrollCol == 0) s!"{st.buf.cursor.col} {st.scrollCol} {g.scrollCol}"
-  finally
-    Ideil.Project.Session.testDir.set none
-  -- QA7-108: Markdown autolinks
+  withTempDir fun tmp => do
+    let f := tmp / "abc"
+    IO.FS.writeFile f "version = 7\nroot = /x\n"
+    let l1 ← Ideil.Project.Session.loadFrom f "/x"
+    let why ← Ideil.Project.Session.takeIgnored
+    let again ← Ideil.Project.Session.takeIgnored
+    check "F1 QA7-106 loadFrom: ignored, moved to .bad, the reason said once"
+      (l1.isNone && !(← f.pathExists) && (← (tmp / "abc.bad").pathExists) && why.startsWith "version 7" && again.isEmpty) why
+    let (m1, _) := update s0 (.app (.sessionIgnored why))
+    check "F1 QA7-106 the message" (m1.message == s!"session file ignored: {why}") m1.message
+    -- QA7-107: a restored cursor column does not scroll the GUI's first view (initialState at 0 × 0)
+    let proj := tmp / "proj"
+    IO.FS.createDirAll proj
+    IO.FS.writeFile (proj / "A.lean") ("-- " ++ String.ofList (List.replicate 100 'x') ++ "\n")
+    let root ← Ideil.Project.Tree.rootOfDir proj
+    let sdir := tmp / "sessions"
+    let sess : Session := { root := root.toString, tabs := #[{ path := (root / "A.lean").toString, line := 0, col := 60 }] }
+    discard <| Ideil.Project.Session.saveTo (Ideil.Project.Session.fileIn sdir (← Ideil.Project.Session.canonical root.toString)) sess
+    Ideil.Project.Session.testDir.set (some sdir)
+    try
+      let st ← initialState #[] "" 0 0 (root? := some proj)
+      let g := ({ st with cols := 140, rows := 40, isGui := true }).ensureVisible
+      check "F1 QA7-107 restored at column 60: column 1 stays visible in a wide pane"
+        (st.buf.cursor.col == 60 && g.scrollCol == 0) s!"{st.buf.cursor.col} {st.scrollCol} {g.scrollCol}"
+    finally
+      Ideil.Project.Session.testDir.set none
+    -- QA7-108: Markdown autolinks
   check "F1 QA7-108 <http://…> is a link, <span> stays HTML"
     (Ideil.Lang.MarkdownLex.inlines "open <http://localhost:8000>." ==
        #[.text "open ", .link "http://localhost:8000" "http://localhost:8000", .text "."] &&

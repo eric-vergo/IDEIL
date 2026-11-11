@@ -1,6 +1,8 @@
 import IdeilGui.Stub
 import IdeilGui.Loop
 import IdeilGui.Render
+import LeanTests.Support
+import LeanTests.Support.Mouse
 
 /-! WP3-U9 checks (boundaries, command bar, UI config, rounded decorations), run from
 `LeanTests/Gui.lean`'s `main`: the pure layout / reducer parts and the stub backend's pointer
@@ -9,15 +11,11 @@ shapes and decorations (docs/decisions/WP3-U9-boundaries-commandbar.md). -/
 namespace U9Bounds
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
-
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
+open LeanTests.Support (Check evs)
+open LeanTests.Support.Mouse (release)
 
 private def press (c r : Nat) (clicks := 1) : Event := .mouse { kind := .press, button := .left, col := c, row := r, clicks }
 private def dragTo (c r : Nat) : Event := .mouse { kind := .drag, button := .left, col := c, row := r }
-private def release (c r : Nat) : Event := .mouse { kind := .release, button := .left, col := c, row := r }
 
 private def doc (n text : String) : EditorDoc := { doc := { path := s!"/w/{n}" }, buf := Buffer.ofString text }
 

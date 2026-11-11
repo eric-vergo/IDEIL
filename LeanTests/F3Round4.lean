@@ -2,6 +2,8 @@ import IdeilGui.Stub
 import IdeilGui.Loop
 import IdeilGui.Menu
 import Ideil.UI.EngineBridge
+import LeanTests.Support
+import LeanTests.Support.Mouse
 
 /-! F-3 of round 4 (QA-3 fix pass, `docs/qa/BUGS.md` QA7-301..311), run from `LeanTests/Gui.lean`'s
 `main`: the Close Tab placeholder stays writable across a workspace switch (301), menus taller
@@ -15,25 +17,17 @@ is `scratchRssCapTests` in `LeanTests/Engine.lean`. docs/decisions/WP4-F3-fixes.
 namespace F3Round4
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+open LeanTests.Support (guiDocs Check evs)
+open LeanTests.Support.Mouse (click mouse)
 
-abbrev Check := String → Bool → String → IO Unit
-
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
 private def key (k : Key) (m : Mods := {}) : Event := .key k m
-private def mouse (k : MouseKind) (c r : Nat) (b : MouseButton := .left) : Event :=
-  .mouse { kind := k, button := b, col := c, row := r }
-private def click (c r : Nat) (b : MouseButton := .left) : List Event := [mouse .press c r b, mouse .release c r b]
 private def tdoc (p : String) (text : String := "def a : Nat := 1\n") : EditorDoc :=
   { doc := { path := p, existed := true, displayName := p }, buf := Buffer.ofString text }
 private def has (s needle : String) : Bool := (s.splitOn needle).length > 1
 
 /-- The GUI state (sidebar, command bar and chrome on). -/
 def gui (docs : Array EditorDoc) (root : System.FilePath := "") (cols := 140) (rows := 40) (cwd : System.FilePath := "/") : State :=
-  let s : State := { docs, cols, rows, isGui := true }
-  let s := { s with tree := if root.toString.isEmpty then { cwd } else FileTree.ofRoot root cwd,
-                    prefs := { s.prefs with sidebar := true } }.initTheme {}
-  ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  guiDocs docs cols rows (if root.toString.isEmpty then { cwd } else FileTree.ofRoot root cwd)
 
 /-- The terminal at its defaults (the bar at 100+ columns, no chrome). -/
 def tui (docs : Array EditorDoc) (root : System.FilePath := "") (cols := 120) (rows := 40) (cwd : System.FilePath := "/") : State :=
@@ -107,7 +101,6 @@ def part1 (check : Check) : IO Unit := do
   let (pp2, _) := (tui #[{}] "/w" (cwd := "/Users/x/IDEiL")).pathPicked .folder .unsupported
   check "F3 QA7-310 …also with the placeholder active" (((pick? pp2).map (·.query)) == some "/w/") ""
 
-
 def part2 (check : Check) : IO Unit := do
   -- QA7-302: the View menu on a 24-row terminal scrolls
   let t := tui #[tdoc "/w/Main.lean"] "/w" (rows := 24)
@@ -173,7 +166,6 @@ def part2 (check : Check) : IO Unit := do
   let (gb1, _) := evs (gui #[tdoc "/w/ok.lean"] "/w") (click 60 39 .right)
   check "F3 QA7-303 GUI with the chrome bar: no `Menu` row" ((menuTitles gb1).head? == some "Problems") ""
 
-
 def part3 (check : Check) : IO Unit := do
   -- QA7-304: the `.input` prompts' accept rows
   let base := gui #[tdoc "/w/ok.lean" "theorem t : True := trivial\n"] "/w"
@@ -237,7 +229,6 @@ def part3 (check : Check) : IO Unit := do
   let (ti, _) := Command.findInFiles.run (tui #[tdoc "/w/Main.lean"] "/w")
   check "F3 QA7-304 the terminal's prompt has the row too" ((rowOf (typed ti "a")).map (·.1) == some "[Search]") ""
 
-
 def part4 (check : Check) : IO Unit := do
   -- QA7-305: [Save] on the Close Tab dialog saves then closes
   let two := tui #[tdoc "/w/Main.lean", tdoc "/w/B.lean"] "/w"
@@ -296,7 +287,6 @@ def part4 (check : Check) : IO Unit := do
   let (g13p, _) := Command.problems.run g13
   check "F3 QA7-307 40×13 GUI: the panel shows" ((layout g13p).panel.h > 1 && g13p.message.isEmpty) g13p.message
 
-
 def part5 (check : Check) : IO Unit := do
   -- QA7-308: the scratchpad on a non-Lean tab; the split placeholder's language
   let toml : EditorDoc := { tdoc "/w/lakefile.toml" "name = \"w\"\n" with lang := .toml }
@@ -311,7 +301,6 @@ def part5 (check : Check) : IO Unit := do
   check "F3 QA7-308 the split placeholder is Lean 4 (`untitled-1.lean`)" (sp.cur.untitled && sp.cur.lang == .lean && sp.cur.lang.name == "Lean 4" && sp.doc.path.toString == "untitled-1.lean") s!"{sp.cur.lang.name}"
   let spScr := render sp 120 40
   check "F3 QA7-308 …the status bar reads `Lean 4`, not `Plain Text`" (has (spScr.rowText 39) "Lean 4" || !has (spScr.rowText 39) "Plain Text") (spScr.rowText 39)
-
 
 def part6 (check : Check) : IO Unit := do
   -- QA7-311 follow-up (M2 deviation 5): the split's other group has a scrollbar too

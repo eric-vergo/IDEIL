@@ -3,6 +3,8 @@ import IdeilGui.Loop
 import IdeilGui.Menu
 import IdeilGui.Script
 import IdeilGui.Mouse
+import LeanTests.Support
+import LeanTests.Support.Mouse
 
 /-! Round 4 M2: scrollbars, gutter, status bar, tab strip, breadcrumbs, panel, tree, outline by
 mouse, run from `LeanTests/Gui.lean`'s `main`: the scrollbar geometry (`Ideil/UI/Scrollbar.lean`)
@@ -16,18 +18,9 @@ docs/status/WP4-M2.md. -/
 namespace M2Mouse
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+open LeanTests.Support (guiDocs Check cmd evs keys typed)
+open LeanTests.Support.Mouse (click mouse)
 
-abbrev Check := String → Bool → String → IO Unit
-
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
-private def keys (s : State) (ks : List Key) : State × Array Cmd := evs s (ks.map fun k => .key k {})
-private def cmd (s : State) (c : Command) : State × Array Cmd := evs s [.app (.command c)]
-private def mouse (k : MouseKind) (c r : Nat) (b : MouseButton := .left) (mods : Mods := {}) : Event :=
-  .mouse { kind := k, button := b, col := c, row := r, mods }
-private def click (c r : Nat) (b : MouseButton := .left) : List Event := [mouse .press c r b, mouse .release c r b]
-private def typed (s : State) (t : String) : State :=
-  t.toList.foldl (fun s c => (update s (.key (.char c))).1) s
 private def doc (p : String) (text : String) (dirty : Bool := false) : EditorDoc :=
   { buf := Buffer.ofString text, doc := { path := p, dirty, existed := true, displayName := p }, savedLines := if dirty then some #["saved"] else none }
 private def menuTitles (s : State) : Option (List String) :=
@@ -59,9 +52,7 @@ def workEntries : Array (String × Bool) :=
 
 /-- The GUI state of the script (140×40, sidebar, command bar and chrome on, the root listed). -/
 def gui (docs : Array EditorDoc) (cols := 140) (rows := 40) (entries := workEntries) : State :=
-  let s : State := { docs, cols, rows, isGui := true }
-  let s := { s with tree := FileTree.ofRoot "/w" "/", prefs := { s.prefs with sidebar := true } }.initTheme {}
-  let s := ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  let s := guiDocs docs cols rows
   (s.withTree (s.tree.setChildren "/w" entries s.treeHeight)).1
 
 /-- A terminal state (120×40, chrome on, a listed tree) for the pty scenario's cells. -/
@@ -70,7 +61,6 @@ def tui (docs : Array EditorDoc) (cols := 120) (rows := 40) : State :=
   let s := { s with tree := FileTree.ofRoot "/p" "/", prefs := { s.prefs with sidebar := true } }
   let s := ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
   (s.withTree (s.tree.setChildren "/p" #[("lakefile.lean", false), ("Main.lean", false), ("Other.lean", false)] s.treeHeight)).1
-
 
 /-- The type_error.lean fixture's text and its diagnostic (as the engine reports it). -/
 def textE : String := "def x : Nat := \"not a number\"\n\nexample : 1 + 1 = 3 := rfl\n"

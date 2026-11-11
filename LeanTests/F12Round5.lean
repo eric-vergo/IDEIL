@@ -5,6 +5,7 @@ import IdeilGui.Script
 import Ideil.UI.EngineBridge
 import Ideil.Project.Setup
 import Ideil.Project.ThemeFile
+import LeanTests.Support
 
 /-! Round 5 F-12: the fixes of the QA-1 + QA-2 pass (`docs/qa/round6/FINDINGS-12.md`, the
 `QA8-1xx` / `QA8-2xx` rows of `docs/qa/BUGS.md`), run from `LeanTests/Gui.lean`'s `main`.
@@ -13,11 +14,8 @@ Status: `docs/status/WP5-F12.md`. -/
 namespace F12Round5
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+open LeanTests.Support (Check evs withTempDir)
 
-abbrev Check := String → Bool → String → IO Unit
-
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
 private def cmd (s : State) (c : Command) : State := (Command.run c s).1
 
 /-- The GUI state (140×40, sidebar, command bar and chrome on), as B8's tests. -/
@@ -105,18 +103,17 @@ def nestedWorkspace (check : Check) : IO Unit := do
   | _, _ => check "QA8-112 workspaces found" false ""
   -- a project copied somewhere under another workspace's `.lake` (a test copy, build output) is
   -- not one of its packages: only `.lake/packages` is
-  let tmp ← IO.FS.createTempDir
-  IO.FS.writeFile (tmp / "lakefile.toml") "name = \"outer\"\n"
-  IO.FS.createDirAll (tmp / ".lake" / "out" / "p")
-  IO.FS.writeFile (tmp / ".lake" / "out" / "p" / "lakefile.toml") "name = \"p\"\n"
-  IO.FS.createDirAll (tmp / ".lake" / "packages" / "q")
-  IO.FS.writeFile (tmp / ".lake" / "packages" / "q" / "lakefile.toml") "name = \"q\"\n"
-  let wp ← Ideil.Project.engineWorkspace? (tmp / ".lake" / "out" / "p" / "P.lean")
-  let wq ← Ideil.Project.engineWorkspace? (tmp / ".lake" / "packages" / "q" / "Q.lean")
-  check "QA8-112 under .lake: a package of .lake/packages uses the root, another project keeps its own"
-    ((wp.map (·.root)) == some (tmp / ".lake" / "out" / "p") && (wq.map (·.root)) == some tmp)
-    s!"{repr (wp.map (·.root))} {repr (wq.map (·.root))}"
-  IO.FS.removeDirAll tmp
+  withTempDir fun tmp => do
+    IO.FS.writeFile (tmp / "lakefile.toml") "name = \"outer\"\n"
+    IO.FS.createDirAll (tmp / ".lake" / "out" / "p")
+    IO.FS.writeFile (tmp / ".lake" / "out" / "p" / "lakefile.toml") "name = \"p\"\n"
+    IO.FS.createDirAll (tmp / ".lake" / "packages" / "q")
+    IO.FS.writeFile (tmp / ".lake" / "packages" / "q" / "lakefile.toml") "name = \"q\"\n"
+    let wp ← Ideil.Project.engineWorkspace? (tmp / ".lake" / "out" / "p" / "P.lean")
+    let wq ← Ideil.Project.engineWorkspace? (tmp / ".lake" / "packages" / "q" / "Q.lean")
+    check "QA8-112 under .lake: a package of .lake/packages uses the root, another project keeps its own"
+      ((wp.map (·.root)) == some (tmp / ".lake" / "out" / "p") && (wq.map (·.root)) == some tmp)
+      s!"{repr (wp.map (·.root))} {repr (wq.map (·.root))}"
 
 /-- QA8-101: rows of an engine answer for an older text follow the current text at once. -/
 def outlineStale (check : Check) : IO Unit := do
@@ -190,18 +187,17 @@ def themeReread (check : Check) : IO Unit := do
   check "QA8-110 Custom Theme asks for the file again (no cached spec applied)"
     (c.any fun | .io .readThemeFile => true | _ => false) s!"{repr c}"
   -- the file as edited outside: a keyword colour changed
-  let dir ← IO.FS.createTempDir
-  let f := dir / "theme.conf"
-  IO.FS.writeFile f (ThemeSpec.light.complete.toText)
-  let edited := (← IO.FS.readFile f) ++ "\ntoken.keyword = #00FF00 bold\n"
-  IO.FS.writeFile f edited
-  let sp? ← Ideil.Project.ThemeFile.read? f
-  let (s2, _) := g.themeReadMsg sp? f.toString
-  check "QA8-110 the answer applies the file's current contents and keeps them as the custom theme"
-    (sp?.isSome && s2.themeSpec == sp?.getD {} && s2.themeCustom? == sp? && s2.themeSpec != ThemeSpec.light) ""
-  let (s3, _) := g.themeReadMsg none (dir / "gone.conf").toString
-  check "QA8-110 a missing file says so" (s3.message == "No gone.conf (Preferences: Save Theme writes one)" && s3.themeCustom?.isNone) s3.message
-  IO.FS.removeDirAll dir
+  withTempDir fun dir => do
+    let f := dir / "theme.conf"
+    IO.FS.writeFile f (ThemeSpec.light.complete.toText)
+    let edited := (← IO.FS.readFile f) ++ "\ntoken.keyword = #00FF00 bold\n"
+    IO.FS.writeFile f edited
+    let sp? ← Ideil.Project.ThemeFile.read? f
+    let (s2, _) := g.themeReadMsg sp? f.toString
+    check "QA8-110 the answer applies the file's current contents and keeps them as the custom theme"
+      (sp?.isSome && s2.themeSpec == sp?.getD {} && s2.themeCustom? == sp? && s2.themeSpec != ThemeSpec.light) ""
+    let (s3, _) := g.themeReadMsg none (dir / "gone.conf").toString
+    check "QA8-110 a missing file says so" (s3.message == "No gone.conf (Preferences: Save Theme writes one)" && s3.themeCustom?.isNone) s3.message
 
 /-- QA8-102 / QA8-108 / QA8-111 and the stale-message rough edges. -/
 def smallOnes (check : Check) : IO Unit := do

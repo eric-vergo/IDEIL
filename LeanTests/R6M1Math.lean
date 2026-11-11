@@ -1,6 +1,7 @@
 import IdeilGui.Stub
 import IdeilGui.Loop
 import Ideil.UI.EngineBridge
+import LeanTests.Support
 
 /-! Inline math preview, the pure model (run from `LeanTests/Gui.lean`'s `main`):
 1. `MathScan.scanLines`: a table of Lean / Markdown / Verso cases (each delimiter, escapes, nested
@@ -21,9 +22,8 @@ import Ideil.UI.EngineBridge
 namespace R6M1Math
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui Ideil.Lang
+open LeanTests.Support (Check frame)
 open Ideil.Lang.MathScan
-
-abbrev Check := String → Bool → String → IO Unit
 
 /-- Substring test. -/
 def has (s sub : String) : Bool := (s.splitOn sub).length > 1
@@ -194,8 +194,6 @@ def mapChecks (check : Check) : IO Unit := do
 def tui (path : String) (txt : String) (on : Bool := true) (cols : Nat := 80) (rows : Nat := 24) : State :=
   let d : EditorDoc := ({ buf := Buffer.ofString txt, doc := { path := path } } : EditorDoc).withLang
   { State.ofDoc d cols rows with mathPreview := on }
-
-def frame (s : State) : Screen := render s.prepareFrame s.cols s.rows
 
 def at' (s : State) (p : Pos) : State := (s.setBuf (s.buf.setCursor p)).prepareFrame
 

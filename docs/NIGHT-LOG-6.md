@@ -119,3 +119,9 @@ only).
   Q6 percent-decoded Markdown links, Q8 per-language Toggle Comment; 11 test aliases for B4. Code lines 40,228 →
   40,078. Acceptance: qa.sh all ok but `theme-sync` (known), engine 300/0, b2 77/0, gui-smoke, gui-regress (0 px),
   bundle --test, mac-menu-check, mac-smoke PASS. Status `docs/status/WP6-B2.md`.
+- 2026-11-11 B4 (Opus + one Sonnet sweep, `wt-b4` from `163c946`, main `64c73d3` merged at `9e64d79`, head see
+  `docs/status/WP6-B4.md`): `LeanTests/Support` (Check, Events, Mouse, Fixtures, TempDir; temp dirs exception-safe,
+  5 leaks fixed), 56 test modules swept; `lakefile.lean` 573 → 346 (`c_objects` / `test_libs` tables, C objects
+  track their headers); research slices removed (`WP6-B4-remove-research-slices.md`). Check names identical to
+  `163c946` (unit 1076, stub 2787, engine-unit 303). qa.sh all ok but theme-sync (VS Code 1.146, X2), engine 300/0,
+  gui-regress, mac-smoke, mac-menu-check PASS.

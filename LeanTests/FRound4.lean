@@ -2,6 +2,8 @@ import IdeilGui.Stub
 import IdeilGui.Loop
 import IdeilGui.Menu
 import Ideil.UI.EngineBridge
+import LeanTests.Support
+import LeanTests.Support.Mouse
 
 /-! The final fix round of round 4 (pass F, `docs/qa/BUGS.md` QA7-401..407), run from
 `LeanTests/Gui.lean`'s `main`: `≡` menu picks in the palette MRU (401), the modifier-letter fallback font (403), relative and `~` paths in the path
@@ -11,24 +13,16 @@ get no engine (406), Rename Symbol on a keyword (407). docs/decisions/WP4-F-fixe
 namespace FRound4
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui Ideil.Project
+open LeanTests.Support (guiDocs Check evs)
+open LeanTests.Support.Mouse (click mouse)
 
-abbrev Check := String → Bool → String → IO Unit
-
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
-private def mouse (k : MouseKind) (c r : Nat) (b : MouseButton := .left) : Event :=
-  .mouse { kind := k, button := b, col := c, row := r }
-private def click (c r : Nat) (b : MouseButton := .left) : List Event := [mouse .press c r b, mouse .release c r b]
 private def typeStr (t : String) : List Event := t.toList.map fun c => .key (.char c) {}
 private def tdoc (p : String) (text : String := "def a : Nat := 1\n") : EditorDoc :=
   { doc := { path := p, existed := true, displayName := p }, buf := Buffer.ofString text }
 private def has (s needle : String) : Bool := (s.splitOn needle).length > 1
 
 def gui (docs : Array EditorDoc) (root : System.FilePath := "") (cols := 140) (rows := 40) : State :=
-  let s : State := { docs, cols, rows, isGui := true }
-  let s := { s with tree := if root.toString.isEmpty then { cwd := "/" } else FileTree.ofRoot root "/",
-                    prefs := { s.prefs with sidebar := true } }.initTheme {}
-  ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  guiDocs docs cols rows (if root.toString.isEmpty then { cwd := "/" } else FileTree.ofRoot root "/")
 
 def tui (docs : Array EditorDoc) (root : System.FilePath := "") (cols := 120) (rows := 40) : State :=
   let s : State := { docs, cols, rows }

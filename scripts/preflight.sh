@@ -41,8 +41,6 @@ have python3 && ok "python3 $(python3 --version 2>&1)" || bad "python3 missing"
 python3 -c "import pexpect, pyte" 2>/dev/null && ok "pexpect + pyte importable" || bad "pip3 install pexpect pyte"
 have tmux && ok "tmux" || warn "tmux missing (brew install tmux)"
 if have timeout || have gtimeout; then ok "timeout/gtimeout"; else warn "no timeout binary: brew install coreutils (qa.sh runs unbounded without it)"; fi
-have llvm-mc && ok "llvm-mc (native backend oracle)" || warn "llvm-mc not on PATH; on macOS: brew install llvm, then PATH=\$(brew --prefix llvm)/bin:\$PATH (needed for WP-12)"
-have llvm-objdump && ok "llvm-objdump" || warn "llvm-objdump not on PATH (WP-12); 'otool -tv' is the fallback"
 
 section "build (lake)"
 if lake build --wfail >/tmp/ideil-preflight-build.log 2>&1; then ok "lake build --wfail"; else bad "lake build failed; see /tmp/ideil-preflight-build.log"; tail -20 /tmp/ideil-preflight-build.log; fi

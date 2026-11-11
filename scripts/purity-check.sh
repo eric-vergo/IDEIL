@@ -50,9 +50,15 @@ done
 
 # F-3 (QA8-320): every C / Objective-C object of the project is built with -Werror (a warning fails the build)
 echo "== C warnings are errors"
-nb="$(grep -c 'buildO oFile srcJob' lakefile.lean)"; nw="$(grep 'buildO oFile srcJob' lakefile.lean | grep -c -- '"-Werror"')"
-if [ "$nb" -gt 0 ] && [ "$nb" = "$nw" ]; then echo "ok   $nw of $nb C objects with -Werror"
-else echo "FAIL only $nw of $nb C objects built with -Werror (lakefile.lean)"; fail=1; fi
+# Round 6 B4: the objects are rows of `c_objects` tables, all compiled by the one `buildO` call in `cObj`;
+# every `buildO`/`compileO` call in the lakefile must pass -Werror, and the tables must expand to `cObj`.
+nb="$(grep -cE '\b(buildO|compileO)\b .*srcJob' lakefile.lean)"
+nw="$(grep -E '\b(buildO|compileO)\b .*srcJob' lakefile.lean | grep -c -- '"-Werror"')"
+rows="$(grep -cE '^  \| [A-Za-z0-9_]+_o "[^"]+\.(c|m)"' lakefile.lean)"
+viaobj="$(grep -cF 'target $name:ident pkg : System.FilePath := do cObj pkg ' lakefile.lean)"
+if [ "$nb" -gt 0 ] && [ "$nb" = "$nw" ] && [ "$rows" -gt 0 ] && [ "$viaobj" = 1 ]; then
+  echo "ok   $rows C objects (c_objects rows) through cObj; $nw of $nb compile calls with -Werror"
+else echo "FAIL only $nw of $nb compile calls with -Werror, or the $rows c_objects rows are not built by cObj (lakefile.lean)"; fail=1; fi
 
 if [ $fail -eq 0 ]; then echo "purity-check: PASS"; else echo "purity-check: FAIL"; fi
 exit $fail

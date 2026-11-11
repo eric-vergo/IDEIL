@@ -3,6 +3,8 @@ import IdeilGui.Loop
 import Ideil.UI.EngineBridge
 import Ideil.Project.Session
 import LeanTests.C4Split
+import LeanTests.Support
+import LeanTests.Support.Mouse
 
 /-! Pass F-V of round 4 (fixes for the real-input verification V, `docs/qa/BUGS.md` QA7-501..505),
 run from `LeanTests/Gui.lean`'s `main`: one session per folder whatever its spelling (501), the
@@ -13,14 +15,8 @@ bar's file label slot (505). QA7-504 is `scripts/mac-menu-check.sh`. docs/decisi
 namespace FVRound4
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui Ideil.Project
-
-abbrev Check := String → Bool → String → IO Unit
-
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
-private def mouse (k : MouseKind) (c r : Nat) (b : MouseButton := .left) : Event :=
-  .mouse { kind := k, button := b, col := c, row := r }
-private def click (c r : Nat) (b : MouseButton := .left) : List Event := [mouse .press c r b, mouse .release c r b]
+open LeanTests.Support (Check evs withTempDir)
+open LeanTests.Support.Mouse (click mouse)
 
 /-- QA7-505: a rok4-like GUI state (chrome on): `RokickiConstant/Defs.lean`, three tabs, `⑂ main`. -/
 def rok (cols : Nat) (eng : String) : State :=
@@ -41,34 +37,34 @@ def hitRow (s : State) : String := String.ofList ((List.range s.cols).map fun c 
 
 def run (check : Check) : IO Unit := do
   -- QA7-501: one session per folder, whatever its spelling
-  let tmp ← IO.FS.createTempDir
-  let proj := tmp / "proj"
-  IO.FS.createDirAll proj
-  IO.FS.writeFile (proj / "A.lean") "def a := 1\n"
-  let link := tmp / "link"
-  discard <| IO.Process.output { cmd := "ln", args := #["-s", proj.toString, link.toString] }
-  let real ← Session.canonical proj.toString
-  check "QA7-501 canonical: /tmp and /private/tmp are one key"
-    ((← Session.canonical "/tmp") == (← Session.canonical "/private/tmp") &&
-     Session.fileName (← Session.canonical "/tmp") == Session.fileName (← Session.canonical "/private/tmp"))
-    s!"{← Session.canonical "/tmp"} {← Session.canonical "/private/tmp"}"
-  check "QA7-501 canonical: a symlinked folder and its target are one key; a missing folder as given"
-    ((← Session.canonical link.toString) == real && (← Session.canonical "/nonexistent/fv") == "/nonexistent/fv")
-    s!"{← Session.canonical link.toString} {real}"
-  let sdir := tmp / "sessions"
-  Session.testDir.set (some sdir)
-  try
-    let sess : Session := { root := link.toString, tabs := #[{ path := (link / "A.lean").toString }] }
-    let (ok, f) ← Session.save sess
-    let back ← Session.load proj
-    let back2 ← Session.load link
-    check "QA7-501 save under one spelling, load under the other: the same file, the tabs back"
-      (ok && f == (sdir / Session.fileName real).toString && back.map (·.tabs.size) == some 1 &&
-       back2.map (·.tabs.size) == some 1 && (← Session.fileFor proj) == (← Session.fileFor link))
-      s!"{ok} {f} {repr back}"
-    check "QA7-501 another folder's file is still not ours"
-      ((← Session.loadFrom (sdir / Session.fileName real) "/elsewhere").isNone) ""
-  finally
+  withTempDir fun tmp => do
+    let proj := tmp / "proj"
+    IO.FS.createDirAll proj
+    IO.FS.writeFile (proj / "A.lean") "def a := 1\n"
+    let link := tmp / "link"
+    discard <| IO.Process.output { cmd := "ln", args := #["-s", proj.toString, link.toString] }
+    let real ← Session.canonical proj.toString
+    check "QA7-501 canonical: /tmp and /private/tmp are one key"
+      ((← Session.canonical "/tmp") == (← Session.canonical "/private/tmp") &&
+       Session.fileName (← Session.canonical "/tmp") == Session.fileName (← Session.canonical "/private/tmp"))
+      s!"{← Session.canonical "/tmp"} {← Session.canonical "/private/tmp"}"
+    check "QA7-501 canonical: a symlinked folder and its target are one key; a missing folder as given"
+      ((← Session.canonical link.toString) == real && (← Session.canonical "/nonexistent/fv") == "/nonexistent/fv")
+      s!"{← Session.canonical link.toString} {real}"
+    let sdir := tmp / "sessions"
+    Session.testDir.set (some sdir)
+    try
+      let sess : Session := { root := link.toString, tabs := #[{ path := (link / "A.lean").toString }] }
+      let (ok, f) ← Session.save sess
+      let back ← Session.load proj
+      let back2 ← Session.load link
+      check "QA7-501 save under one spelling, load under the other: the same file, the tabs back"
+        (ok && f == (sdir / Session.fileName real).toString && back.map (·.tabs.size) == some 1 &&
+         back2.map (·.tabs.size) == some 1 && (← Session.fileFor proj) == (← Session.fileFor link))
+        s!"{ok} {f} {repr back}"
+      check "QA7-501 another folder's file is still not ours"
+        ((← Session.loadFrom (sdir / Session.fileName real) "/elsewhere").isNone) ""
+    finally
     Session.testDir.set none
   -- QA7-502: the guard in front of the embedded engine's scratch evaluation
   let called ← IO.mkRef 0

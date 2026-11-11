@@ -1,4 +1,5 @@
 import LeanTests.V6Pages
+import LeanTests.Support
 
 /-! Round 5 V7 checks (the last visual / interaction leftovers, `docs/status/WP5-V7.md`), run from
 `LeanTests/Gui.lean`'s `main`. -/
@@ -6,6 +7,7 @@ import LeanTests.V6Pages
 namespace V7Polish
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui V3Chrome
+open LeanTests.Support (Check)
 
 /-- A GUI state with a tree `/w`: `src/` (a folder), `a.lean`, `README.md`; `a.lean` selected. -/
 def treeState : State :=

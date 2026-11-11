@@ -3,6 +3,7 @@ import IdeilGui.Loop
 import IdeilGui.Render
 import IdeilGui.Script
 import IdeilGui.Menu
+import LeanTests.Support
 
 /-! Round 4 C4 (split editor) checks, run from `LeanTests/Gui.lean`'s `main`: split / focus /
 join / move, the layout invariants, the terminal's `│` border, one file never open twice, the
@@ -16,8 +17,7 @@ docs/decisions/WP4-C4-split.md. -/
 namespace C4Split
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
+open LeanTests.Support (Check)
 
 def rowsOf (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
 
@@ -121,20 +121,22 @@ def run (check : Check) : IO Unit := do
   check "problems sees the inactive group (C4)" (pd.problems.any (·.message == "boom")) ""
   -- Save All over both groups (real files)
   let dir : System.FilePath := "/tmp/ideil-c4-saveall"
-  IO.FS.createDirAll dir
-  IO.FS.writeFile (dir / "p.lean") "old\n"
-  IO.FS.writeFile (dir / "q.lean") "old\n"
-  let (dp, _) ← Document.load (dir / "p.lean")
-  let (dq, _) ← Document.load (dir / "q.lean")
-  let ep : EditorDoc := { doc := { dp with dirty := true }, buf := Buffer.ofString "new p" }
-  let eq : EditorDoc := { doc := { dq with dirty := true }, buf := Buffer.ofString "new q" }
-  let ss : State := { docs := #[ep], other? := some { docs := #[eq] }, cols := 120, rows := 30 }
-  let rec_ ← Stub.new 120 30
-  let sh ← runCmds {} (platformOf (Stub.backend rec_)) { st := ss } #[.saveAll]
-  let pT ← IO.FS.readFile (dir / "p.lean")
-  let qT ← IO.FS.readFile (dir / "q.lean")
-  check "Save All writes both groups' tabs (C4)" (pT == "new p\n" && qT == "new q\n" && !sh.st.anyDirty) s!"{pT} {qT} {sh.st.message}"
-  IO.FS.removeDirAll dir
+  try
+    IO.FS.createDirAll dir
+    IO.FS.writeFile (dir / "p.lean") "old\n"
+    IO.FS.writeFile (dir / "q.lean") "old\n"
+    let (dp, _) ← Document.load (dir / "p.lean")
+    let (dq, _) ← Document.load (dir / "q.lean")
+    let ep : EditorDoc := { doc := { dp with dirty := true }, buf := Buffer.ofString "new p" }
+    let eq : EditorDoc := { doc := { dq with dirty := true }, buf := Buffer.ofString "new q" }
+    let ss : State := { docs := #[ep], other? := some { docs := #[eq] }, cols := 120, rows := 30 }
+    let rec_ ← Stub.new 120 30
+    let sh ← runCmds {} (platformOf (Stub.backend rec_)) { st := ss } #[.saveAll]
+    let pT ← IO.FS.readFile (dir / "p.lean")
+    let qT ← IO.FS.readFile (dir / "q.lean")
+    check "Save All writes both groups' tabs (C4)" (pT == "new p\n" && qT == "new q\n" && !sh.st.anyDirty) s!"{pT} {qT} {sh.st.message}"
+  finally
+    try IO.FS.removeDirAll dir catch _ => pure ()
   -- 8. config
   let c : UIConfig := { splitWidth := 50 }
   check "uiConfig.splitWidth round trip (C4)"

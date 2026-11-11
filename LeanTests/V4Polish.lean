@@ -1,4 +1,5 @@
 import LeanTests.V3Chrome
+import LeanTests.Support
 
 /-! Round 5 V4 checks (the visual polish review, `docs/qa/round6/VISUAL.md`), run from
 `LeanTests/Gui.lean`'s `main`: packed tab widths and their point → cell mapping, the title row's
@@ -8,8 +9,7 @@ in pixels, the soft shadows. -/
 namespace V4Polish
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
+open LeanTests.Support (Check)
 
 def run (check : Check) : IO Unit := do
   -- tabs: packed at their natural widths, every point of a tab on its own cells, never its ×
