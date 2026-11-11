@@ -5,6 +5,7 @@ import Ideil.Core.Num
 import Ideil.Core.Text
 import IdeilGui.Stub
 import IdeilGui.Palette
+import Ideil.Project.Setup
 
 /-! Round 6 B2: the shared helpers (`Ideil/Core/Hex`, …) and, for every cluster merged into one
 home, the edge cases where the old copies differed or could have differed — pinned through the
@@ -135,6 +136,34 @@ def identTests (check : Check) : IO Unit := do
   check "ident: Go to Definition identifier, not in a comment"
     (ia 0 3 && !ia 0 10 && ia 0 14 && !ia 0 18 && !ia 1 3) ""
 
+/-! ## Path helpers: the two normalisations and the two `relTo`s (B1 §1.2, Q4) -/
+
+def pathTests (check : Check) : IO Unit := do
+  let ft (p : String) : String := (FileTree.normPath p).toString
+  let st (p : String) : String := (Ideil.Project.normPath p).toString
+  -- the tree's rule is textual: a leading `..` survives, `""` is `.`
+  check "path: tree normPath on relative paths and \"\""
+    (ft "../a" == "../a" && ft "a/../../b" == "../b" && ft "" == "." && ft "./" == "." && ft "a/./b/" == "a/b") ""
+  check "path: tree normPath on absolute paths"
+    (ft "/a/./b/../c/" == "/a/c" && ft "/" == "/" && ft "//a" == "/a" && ft "/a/../.." == "/..") (ft "/a/../..")
+  -- the setup rule clamps at the root, drops a leading `..`, `""` is `/`
+  check "path: setup normPath on relative paths and \"\""
+    (st "../a" == "a" && st "a/../../b" == "b" && st "" == "/") s!"{st "../a"} {st ""}"
+  check "path: setup normPath on absolute paths"
+    (st "/a/./b/../c/" == "/a/c" && st "/" == "/" && st "//a" == "/a" && st "/a/../.." == "/") (st "/a/../..")
+  check "path: setup isUnder is inclusive and normalised"
+    (Ideil.Project.isUnder "/r" "/r" && Ideil.Project.isUnder "/r/./x/../y" "/r/" && !Ideil.Project.isUnder "/rx" "/r") ""
+  -- relTo: the tree's returns `p` outside and `""` at the root (written with a slash); git's `none`
+  check "path: tree relTo"
+    (FileTree.relTo "/w" "/w/x/y" == "x/y" && FileTree.relTo "/w/" "/w/x" == "x" && FileTree.relTo "/w" "/v/y" == "/v/y" &&
+     FileTree.relTo "/w" "/w" == "/w" && FileTree.relTo "/w" "/w/" == "" && FileTree.relTo "/w" "/wx/a" == "/wx/a") ""
+  check "path: git relTo"
+    (Git.relTo "/r" "/r/a" == some "a" && Git.relTo "/r/" "/r/a" == some "a" && Git.relTo "/r" "/r" == none &&
+     Git.relTo "/r" "/r/" == none && Git.relTo "/r" "/rx/a" == none) ""
+  -- absOf: relative against cwd, then the tree's normalisation
+  check "path: tree absOf" ((FileTree.absOf "/c" "a/../b").toString == "/c/b" && (FileTree.absOf "" "a").toString == "a" &&
+    (FileTree.absOf "/c" "/x/./y").toString == "/x/y") ""
+
 end R6B2Helpers
 
 open R6B2Helpers in
@@ -150,5 +179,6 @@ def main : IO UInt32 := do
   kvTests check
   textTests check
   identTests check
+  pathTests check
   IO.println s!"b2 helpers: {← passed.get} passed, {← failed.get} failed"
   return if (← failed.get) == 0 then 0 else 1
