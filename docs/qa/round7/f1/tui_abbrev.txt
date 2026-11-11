@@ -1,0 +1,4 @@
+==================== B typed into Ab.lean : -- c $\alpha$ $$\alpha$$ \(\alpha\) \[\alpha\] $`\alpha`
+==================== B typed into Ab.md : $\alpha$ $$\alpha$$ \(\alpha\) \[\alpha\]
+==================== B typed into AbDoc.lean : /-- d $\alpha$ $$\alpha$$ \(\alpha\) \[\alpha\] -/
+==================== B2 typed inside closed spans: -- c \(x\beta \) and $$\gamma y$$

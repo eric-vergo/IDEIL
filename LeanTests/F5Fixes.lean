@@ -4,6 +4,7 @@ import IdeilGui.Loop
 import IdeilGui.Render
 import Ideil.UI.EngineBridge
 import Ideil.Project.Search
+import LeanTests.Support
 
 /-! F (round-3 final fix round) regression checks for QA6-501..516
 (docs/decisions/WP3-F5-fixes.md), run from `LeanTests/Gui.lean`'s `main` on pure state and the
@@ -12,11 +13,9 @@ stub backend. -/
 namespace F5Fixes
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
+open LeanTests.Support (Check frame withTempDir)
 
 def docAt (path text : String) : EditorDoc := { buf := Buffer.ofString text, doc := { path := path } }
-def frame (s : State) : Screen := render s.prepareFrame s.cols s.rows
 def rows (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
 
 def run (check : Check) : IO Unit := do
@@ -110,13 +109,12 @@ def run (check : Check) : IO Unit := do
   check "mentions message completed (QA6-503)"
     (State.mentionsText s!"3 references in this file (Enter jumps); {State.mentionsPending}" "chi4" 2 ==
       "3 references in this file (Enter jumps); 2 other files mention chi4: Find in Files") ""
-  let mt ← IO.FS.createTempDir
-  Ideil.Rt.IO.writeFile (mt / "A.lean") "theorem chi4 : True := trivial\n"
-  Ideil.Rt.IO.writeFile (mt / "B.lean") "example : True := chi4\n"
-  Ideil.Rt.IO.writeFile (mt / "C.lean") "example : True := chi4'\n"
-  let nm ← Ideil.Project.Search.filesMentioning mt "chi4" (mt / "A.lean")
-  check "filesMentioning counts the other .lean files (QA6-503)" (nm == 1) s!"{nm}"
-  Ideil.Rt.IO.removeAll mt
+  withTempDir fun mt => do
+    Ideil.Rt.IO.writeFile (mt / "A.lean") "theorem chi4 : True := trivial\n"
+    Ideil.Rt.IO.writeFile (mt / "B.lean") "example : True := chi4\n"
+    Ideil.Rt.IO.writeFile (mt / "C.lean") "example : True := chi4'\n"
+    let nm ← Ideil.Project.Search.filesMentioning mt "chi4" (mt / "A.lean")
+    check "filesMentioning counts the other .lean files (QA6-503)" (nm == 1) s!"{nm}"
   -- QA6-516: an axiom the Solution declares is listed once, where it is used, and not as a helper
   let ad (n k : String) (l : Nat) (ax : Array String := #[]) : UIAuditDecl :=
     { name := n, kind := k, line := l, typeText := "T", hasSorry := false, axioms := ax }

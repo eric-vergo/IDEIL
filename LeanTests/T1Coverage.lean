@@ -2,6 +2,7 @@ import IdeilGui.Stub
 import IdeilGui.Loop
 import IdeilGui.Menu
 import IdeilGui.Script
+import LeanTests.Support
 
 /-! WP5-T1 gap-filling checks (the feature matrix `docs/FEATURES.md`), run from
 `LeanTests/Gui.lean`'s `main`. Part 1 (registry-wide): every macOS menu-bar entry's id
@@ -13,8 +14,7 @@ never chrome cells or colours): see the section comments. -/
 namespace T1Coverage
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
+open LeanTests.Support (Check withTempDir)
 
 def foci : List Focus := [.editor, .sidebar, .infoview, .panel]
 
@@ -158,27 +158,29 @@ Lean: Restart Engine; Shift-F6 cycles the focus backwards. -/
 def part4 (check : Check) : IO Unit := do
   -- GUI zoom through the menu bar (the path U3Menus pins for Zoom In)
   let idOf (c : Command) : Nat := (Menu.flat.findIdx? (·.cmd == some c)).getD 0
-  let tmp ← IO.FS.createTempDir
-  IO.FS.writeFile (tmp / "z.lean") "def z := 1\n"
-  let r ← Stub.new 120 30
-  let b := Stub.backend r
-  let st ← initialState #[tmp / "z.lean"] "" 120 30
-  let st := { st with isGui := true }
-  r.menuRef.set #[idOf .zoomOut]
-  let some sh ← step b {} { st } | check "T1 zoom step" false ""; return
-  let outPx := sh.fontPx
-  check "T1 GUI zoom: View > Zoom Out makes the font smaller and reloads it"
-    (outPx < defaultFontPx && (← r.fontRef.get) == outPx) s!"{outPx}"
-  let mut shm := sh
-  for _ in [0:40] do
+  -- `false`: a step failed, the rest of `part4` is skipped (as before the temp dir was a wrapper)
+  let go ← withTempDir fun tmp => do
+    IO.FS.writeFile (tmp / "z.lean") "def z := 1\n"
+    let r ← Stub.new 120 30
+    let b := Stub.backend r
+    let st ← initialState #[tmp / "z.lean"] "" 120 30
+    let st := { st with isGui := true }
     r.menuRef.set #[idOf .zoomOut]
-    let some sh' ← step b {} shm | break
-    shm := sh'
-  check "T1 GUI zoom: Zoom Out stops at the smallest size" (shm.fontPx == minFontPx) s!"{shm.fontPx}"
-  r.menuRef.set #[idOf .zoomReset]
-  let some sh2 ← step b {} shm | check "T1 zoom reset step" false ""; return
-  check "T1 GUI zoom: View > Reset Zoom returns to the default size" (sh2.fontPx == defaultFontPx) s!"{sh2.fontPx}"
-  IO.FS.removeDirAll tmp
+    let some sh ← step b {} { st } | check "T1 zoom step" false ""; return false
+    let outPx := sh.fontPx
+    check "T1 GUI zoom: View > Zoom Out makes the font smaller and reloads it"
+      (outPx < defaultFontPx && (← r.fontRef.get) == outPx) s!"{outPx}"
+    let mut shm := sh
+    for _ in [0:40] do
+      r.menuRef.set #[idOf .zoomOut]
+      let some sh' ← step b {} shm | break
+      shm := sh'
+    check "T1 GUI zoom: Zoom Out stops at the smallest size" (shm.fontPx == minFontPx) s!"{shm.fontPx}"
+    r.menuRef.set #[idOf .zoomReset]
+    let some sh2 ← step b {} shm | check "T1 zoom reset step" false ""; return false
+    check "T1 GUI zoom: View > Reset Zoom returns to the default size" (sh2.fontPx == defaultFontPx) s!"{sh2.fontPx}"
+    pure true
+  unless go do return
   -- the 16-colour theme
   let t0 : State := { docs := #[tdoc "/t1/a.lean"], cols := 100, rows := 30 }
   let (t1, tc) := Command.run .themeDark16 t0

@@ -63,6 +63,9 @@ structure WebSync where
   holes : Array (Nat × Array Nat) := #[]
   /-- Round 5 V4: a modal overlay (menu, quick pick, dialog) was open. -/
   modal : Bool := false
+  /-- The window size (points) `shown` was laid out for: after a change every view is shown
+  again (AppKit resizes the docked views with the window meanwhile, QA9-111). -/
+  win : Nat × Nat := (0, 0)
 deriving Repr, BEq, Inhabited
 
 /-- What a tab shows: text (every file), a diff (read-only), or the theme editor (WP3-U10b). -/

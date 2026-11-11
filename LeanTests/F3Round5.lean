@@ -6,6 +6,7 @@ import Ideil.UI.EngineBridge
 import Ideil.Project.Setup
 import LeanTests.V3Chrome
 import Ideil.Project.Tree
+import LeanTests.Support
 
 /-! Round 5 F-3: the fixes of the QA-3 real-input pass (`docs/qa/round6/FINDINGS-3.md`, the
 `QA8-3xx` rows of `docs/qa/BUGS.md`), run from `LeanTests/Gui.lean`'s `main`.
@@ -14,8 +15,7 @@ Status: `docs/status/WP5-F3.md`. -/
 namespace F3Round5
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
+open LeanTests.Support (Check withTempDir)
 
 /-- QA8-301: manifest names → Lake's package directories, on Rokicki's and Noperthedron's
 manifests (`tests/fixtures/manifests`, copies of `/tmp/rok5` / `/tmp/noper5`). -/
@@ -45,24 +45,23 @@ def packageDirs (check : Check) : IO Unit := do
   check "QA8-301 packagesDir override, subDir, an entry's own `dir`, an entry without a name skipped"
     (md == #[("/r/deps/x-y/lib" : System.FilePath), "/r/vendor/z"]) s!"{md}"
   -- a workspace with Lake's directories present: nothing missing; one absent: reported by name
-  let tmp ← IO.FS.createTempDir
-  IO.FS.writeFile (tmp / "lakefile.toml") "name = \"r\"\n"
-  IO.FS.writeFile (tmp / "lake-manifest.json") rok
-  for d in Ideil.Project.manifestPackageDirs tmp rok do IO.FS.createDirAll d
-  let ws : Ideil.Project.Workspace := { root := tmp, lakefile := tmp / "lakefile.toml", name := "r", toolchain? := none }
-  let m0 ← Ideil.Project.missingDeps ws
-  check "QA8-301 missingDeps: Rokicki's manifest with Lake's directories → none missing" m0.isEmpty s!"{m0}"
-  IO.FS.removeDirAll (tmp / ".lake" / "packages" / "verso-slides")
-  let m1 ← Ideil.Project.missingDeps ws
-  check "QA8-301 missingDeps: verso-slides really absent → reported" (m1 == #["verso-slides"]) s!"{m1}"
-  -- a directory named as the manifest writes it (not Lake's) also counts: unsure → not blocking
-  IO.FS.createDirAll (tmp / ".lake" / "packages" / "«verso-slides»")
-  let m2 ← Ideil.Project.missingDeps ws
-  check "QA8-301 missingDeps: a directory under the escaped name counts as present" m2.isEmpty s!"{m2}"
-  IO.FS.writeFile (tmp / "lake-manifest.json") "{not json"
-  let m3 ← Ideil.Project.missingDeps ws
-  check "QA8-301 missingDeps: an unreadable manifest never blocks the engine" m3.isEmpty s!"{m3}"
-  IO.FS.removeDirAll tmp
+  withTempDir fun tmp => do
+    IO.FS.writeFile (tmp / "lakefile.toml") "name = \"r\"\n"
+    IO.FS.writeFile (tmp / "lake-manifest.json") rok
+    for d in Ideil.Project.manifestPackageDirs tmp rok do IO.FS.createDirAll d
+    let ws : Ideil.Project.Workspace := { root := tmp, lakefile := tmp / "lakefile.toml", name := "r", toolchain? := none }
+    let m0 ← Ideil.Project.missingDeps ws
+    check "QA8-301 missingDeps: Rokicki's manifest with Lake's directories → none missing" m0.isEmpty s!"{m0}"
+    IO.FS.removeDirAll (tmp / ".lake" / "packages" / "verso-slides")
+    let m1 ← Ideil.Project.missingDeps ws
+    check "QA8-301 missingDeps: verso-slides really absent → reported" (m1 == #["verso-slides"]) s!"{m1}"
+    -- a directory named as the manifest writes it (not Lake's) also counts: unsure → not blocking
+    IO.FS.createDirAll (tmp / ".lake" / "packages" / "«verso-slides»")
+    let m2 ← Ideil.Project.missingDeps ws
+    check "QA8-301 missingDeps: a directory under the escaped name counts as present" m2.isEmpty s!"{m2}"
+    IO.FS.writeFile (tmp / "lake-manifest.json") "{not json"
+    let m3 ← Ideil.Project.missingDeps ws
+    check "QA8-301 missingDeps: an unreadable manifest never blocks the engine" m3.isEmpty s!"{m3}"
 
 /-- QA8-302: a press and its release in ONE frame (a trackpad tap) act, on every kind of target:
 tabs, a tab's ×, a tree row, a status item, a panel pill, the activity bar, a title button and the
@@ -145,26 +144,25 @@ def caretRounding (check : Check) : IO Unit := do
 /-- QA8-313: a single press on a file in the Explorer opens it and keeps the keyboard focus in the
 tree (F2 then renames the file); a double press moves the focus to the editor. -/
 def treeFocus (check : Check) : IO Unit := do
-  let tmp ← IO.FS.createTempDir
-  IO.FS.writeFile (tmp / "a.lean") "def a := 1\n"
-  IO.FS.writeFile (tmp / "b.lean") "def b := 2\n"
-  let s0 := V3Chrome.guiDocs 1440 900 #[(tmp / "a.lean").toString]
-  let s0 := { s0 with tree := ((FileTree.ofRoot tmp tmp).setChildren tmp #[("a.lean", false), ("b.lean", false)]).1 }
-  let (r, b) ← V3Chrome.pxShell 1440 900
-  let some sh ← IdeilGui.step b {} { st := { s0 with pxGeom := none } } | check "QA8-313 shell" false ""; return
-  r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := "tree:b.lean" },
-    .mouse { kind := .release, button := .left, col := 0, row := 0, target := "tree:b.lean" }]
-  let some sh ← IdeilGui.step b {} sh | check "QA8-313 shell 2" false ""; return
-  let some sh ← IdeilGui.step b {} sh | check "QA8-313 shell 3" false ""; return
-  check "QA8-313 a single press on b.lean: it opens, the focus stays in the tree"
-    (sh.st.cur.doc.path.toString.endsWith "b.lean" && sh.st.focus == .sidebar) s!"{sh.st.cur.doc.path} {repr sh.st.focus}"
-  r.events.set #[.key (.fn 2) {}]
-  let some sh2 ← IdeilGui.step b {} sh | check "QA8-313 shell 4" false ""; return
-  check "QA8-313 F2 in the tree: Explorer rename of b.lean (not Rename Symbol)"
-    ((sh2.st.treeOp?.map (·.path.fileName)) == some (some "b.lean") && sh2.st.buf.lines == sh.st.buf.lines) sh2.st.message
-  check "QA8-313 F2 in the tree: V7's inline rename input on the row"
-    ((PxTargets.find? sh2.st "tree.input").isSome) ""
-  IO.FS.removeDirAll tmp
+  withTempDir fun tmp => do
+    IO.FS.writeFile (tmp / "a.lean") "def a := 1\n"
+    IO.FS.writeFile (tmp / "b.lean") "def b := 2\n"
+    let s0 := V3Chrome.guiDocs 1440 900 #[(tmp / "a.lean").toString]
+    let s0 := { s0 with tree := ((FileTree.ofRoot tmp tmp).setChildren tmp #[("a.lean", false), ("b.lean", false)]).1 }
+    let (r, b) ← V3Chrome.pxShell 1440 900
+    let some sh ← IdeilGui.step b {} { st := { s0 with pxGeom := none } } | check "QA8-313 shell" false ""; return
+    r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := "tree:b.lean" },
+      .mouse { kind := .release, button := .left, col := 0, row := 0, target := "tree:b.lean" }]
+    let some sh ← IdeilGui.step b {} sh | check "QA8-313 shell 2" false ""; return
+    let some sh ← IdeilGui.step b {} sh | check "QA8-313 shell 3" false ""; return
+    check "QA8-313 a single press on b.lean: it opens, the focus stays in the tree"
+      (sh.st.cur.doc.path.toString.endsWith "b.lean" && sh.st.focus == .sidebar) s!"{sh.st.cur.doc.path} {repr sh.st.focus}"
+    r.events.set #[.key (.fn 2) {}]
+    let some sh2 ← IdeilGui.step b {} sh | check "QA8-313 shell 4" false ""; return
+    check "QA8-313 F2 in the tree: Explorer rename of b.lean (not Rename Symbol)"
+      ((sh2.st.treeOp?.map (·.path.fileName)) == some (some "b.lean") && sh2.st.buf.lines == sh.st.buf.lines) sh2.st.message
+    check "QA8-313 F2 in the tree: V7's inline rename input on the row"
+      ((PxTargets.find? sh2.st "tree.input").isSome) ""
 
 /-- QA8-307: the terminal's Ctrl-T on a Lean file whose header fails (the engine answers no
 symbols): the syntactic outline, never `No symbols`. -/
@@ -270,16 +268,15 @@ def quickOpenIgnore (check : Check) : IO Unit := do
   check "QA8-306 gitignore rules: anchored dirs, names at any depth, globs, negation"
     (ig "_out" true && !ig "src/_out" true && ig "build" true && !ig "a/build" true && ig "A/B.olean" false &&
      ig ".vscode/settings.json" false && !ig ".vscode/extensions.json" false && !ig "_out" false && !ig "A/B.lean" false) ""
-  let tmp ← IO.FS.createTempDir
-  IO.FS.writeFile (tmp / ".gitignore") "/_out/\n*.log\n"
-  for d in ["_out/html", "R", "blue/_out"] do IO.FS.createDirAll (tmp / d)
-  for f in ["_out/html/PartialSums.html", "R/PartialSums.lean", "R/x.log", "blue/_out/k.lean", "top.lean"] do IO.FS.writeFile (tmp / f) ""
-  let all ← Ideil.Project.Tree.walk tmp
-  let qo ← Ideil.Project.Tree.walk tmp (rules := ← Ideil.Project.Tree.quickOpenRules tmp)
-  check "QA8-306 quick open's scan: the sources, no _out (gitignored, and a default) nor *.log"
-    (all.contains "_out/html/PartialSums.html" && qo.contains "R/PartialSums.lean" && qo.contains "top.lean" &&
-     !qo.any (·.endsWith ".html") && !qo.contains "R/x.log" && !qo.contains "blue/_out/k.lean") s!"{qo}"
-  IO.FS.removeDirAll tmp
+  withTempDir fun tmp => do
+    IO.FS.writeFile (tmp / ".gitignore") "/_out/\n*.log\n"
+    for d in ["_out/html", "R", "blue/_out"] do IO.FS.createDirAll (tmp / d)
+    for f in ["_out/html/PartialSums.html", "R/PartialSums.lean", "R/x.log", "blue/_out/k.lean", "top.lean"] do IO.FS.writeFile (tmp / f) ""
+    let all ← Ideil.Project.Tree.walk tmp
+    let qo ← Ideil.Project.Tree.walk tmp (rules := ← Ideil.Project.Tree.quickOpenRules tmp)
+    check "QA8-306 quick open's scan: the sources, no _out (gitignored, and a default) nor *.log"
+      (all.contains "_out/html/PartialSums.html" && qo.contains "R/PartialSums.lean" && qo.contains "top.lean" &&
+       !qo.any (·.endsWith ".html") && !qo.contains "R/x.log" && !qo.contains "blue/_out/k.lean") s!"{qo}"
 
 /-- QA8-304: the gear opens a Manage menu beside it (bottom-left), not the ≡ menu at the top. -/
 def gearMenu (check : Check) : IO Unit := do
@@ -315,16 +312,15 @@ def trash (check : Check) : IO Unit := do
   check "QA8-319 the Delete dialog with a Trash: VS Code's wording, Move to Trash"
     ((d.dialog?.map (·.body)) == some #["Are you sure you want to delete 'a.lean'?", "You can restore this file from the Trash."] &&
      ((d.dialog?.map (·.buttons.map (·.1))) == some #["Move to Trash", "Cancel"])) ""
-  let tmp ← IO.FS.createTempDir
-  IO.FS.createDirAll (tmp / "trash")
-  IO.FS.writeFile (tmp / "x.lean") "x"
-  IO.FS.writeFile (tmp / "y.lean") "y"
-  let t1 ← Ideil.Project.Tree.moveToTrashWith (some (tmp / "trash").toString) (tmp / "x.lean")
-  let t2 ← Ideil.Project.Tree.moveToTrashWith (some "off") (tmp / "y.lean")
-  check "QA8-319 moveToTrash: into the Trash (restorable); IDEIL_TRASH=off deletes as before"
-    (t1 && (← (tmp / "trash" / "x.lean").pathExists) && !(← (tmp / "x.lean").pathExists) &&
-     !t2 && !(← (tmp / "y.lean").pathExists)) ""
-  IO.FS.removeDirAll tmp
+  withTempDir fun tmp => do
+    IO.FS.createDirAll (tmp / "trash")
+    IO.FS.writeFile (tmp / "x.lean") "x"
+    IO.FS.writeFile (tmp / "y.lean") "y"
+    let t1 ← Ideil.Project.Tree.moveToTrashWith (some (tmp / "trash").toString) (tmp / "x.lean")
+    let t2 ← Ideil.Project.Tree.moveToTrashWith (some "off") (tmp / "y.lean")
+    check "QA8-319 moveToTrash: into the Trash (restorable); IDEIL_TRASH=off deletes as before"
+      (t1 && (← (tmp / "trash" / "x.lean").pathExists) && !(← (tmp / "x.lean").pathExists) &&
+       !t2 && !(← (tmp / "y.lean").pathExists)) ""
 
 /-- FINDINGS-3 visual: the side bar's minimum is 170 points (a drag far left stops there); Go Forward
 is dimmed and takes no hover pill without a place to go. -/

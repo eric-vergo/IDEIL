@@ -3,6 +3,7 @@ import IdeilGui.Loop
 import Ideil.UI.MathView
 import LeanTests.V1Pixel
 import LeanTests.V3Chrome
+import LeanTests.Support
 
 /-! Rendered math in the GUI (round 6 M2, `docs/decisions/WP6-M2-renderer.md`; run from
 `LeanTests/Gui.lean`'s `main`), on the stub backend (its renderer answers deterministically,
@@ -23,9 +24,8 @@ import LeanTests.V3Chrome
 namespace R6M2Math
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui Ideil.Lang
+open LeanTests.Support (Check)
 open Ideil.Lang.MathScan
-
-abbrev Check := String → Bool → String → IO Unit
 
 def has (s sub : String) : Bool := (s.splitOn sub).length > 1
 
@@ -104,7 +104,7 @@ def reducerChecks (check : Check) : IO Unit := do
   let inBad := at' s2 ⟨4, 10⟩
   check "R6M2 error: no squiggle while the caret is inside" (!((render inBad inBad.cols inBad.rows).cells[t.y + 6]![t.x + 7]!).style.underline) ""
   let hv := s2.mathHover? (t.x + 8) (t.y + 6)
-  check "R6M2 hover: KaTeX's message over a failed span" (hv.any fun h => h.sig == "$\\frac{1$" && has h.doc "KaTeX parse error") s!"{hv.map (·.doc)}"
+  check "R6M2 hover: KaTeX's message over a failed span" (hv.any fun h => h.sig == "$\\frac{1$" && h.doc.startsWith "KaTeX: " && !has h.doc "KaTeX parse error") s!"{hv.map (·.doc)}"
   let hv2 := s2.mathHover? (t.x + 15) (t.y + 1)
   check "R6M2 hover: the source over a concealed span" (hv2.any fun h => h.sig == "$x^2$" && h.doc.isEmpty && h.byMouse) s!"{hv2.map (·.sig)}"
   check "R6M2 hover: the source over a display block's row" ((s2.mathHover? (t.x + 4) (t.y + 4)).any (·.sig == "$$\\sum_i i$$")) ""

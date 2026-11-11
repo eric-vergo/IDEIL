@@ -1,6 +1,7 @@
 import IdeilGui.Stub
 import IdeilGui.Loop
 import LeanTests.V3Chrome
+import LeanTests.Support
 
 /-! Round 6 A4 (QA8-308, `docs/decisions/WP6-A4-resize.md`), run from `LeanTests/Gui.lean`'s `main`:
 the live frame `IdeilGui.liveResize` (drawn from inside a window resize) through the stub shell.
@@ -18,8 +19,7 @@ the live frame `IdeilGui.liveResize` (drawn from inside a window resize) through
 namespace R6A4Resize
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
+open LeanTests.Support (Check)
 
 /-- The stub shell after one normal frame at `w × h` points (200 %). -/
 private def shellAt (w h : Nat) (st : State) : IO (Stub.Rec × Backend × Shell) := do

@@ -9,7 +9,7 @@
 #   1. computes the fingerprint of its inputs: every manual/**/*.lean, the screenshots in
 #      manual/static/, manual/lakefile.lean,
 #      manual/lake-manifest.json, manual/lean-toolchain, mac/logo.png, and IDEiL's Lean sources
-#      (*.lean under Ideil/ IdeilGui/ IdeilNative/ IdeilSys/ and the root), whose docstrings the API
+#      (*.lean under Ideil/ IdeilGui/ and the root), whose docstrings the API
 #      reference shows; shasum of the sorted (path, content hash) list;
 #   2. when manual/_out/.fingerprint holds that value and the site is there, says "fresh" and stops
 #      (unless --force);
@@ -47,7 +47,7 @@ fingerprint() {
     find manual -name '*.lean' -not -path 'manual/.lake/*' -not -path 'manual/_out/*'
     find manual/static -type f 2>/dev/null
     printf '%s\n' manual/lakefile.lean manual/lake-manifest.json manual/lean-toolchain mac/logo.png
-    find Ideil/ IdeilGui/ IdeilNative/ IdeilSys/ -name '*.lean'
+    find Ideil/ IdeilGui/ -name '*.lean'
     ls ./*.lean | sed 's|^\./||'
   } | LC_ALL=C sort -u | while read -r f; do printf '%s %s\n' "$(shasum -a 256 "$f" | cut -d' ' -f1)" "$f"; done \
     | shasum -a 256 | cut -d' ' -f1

@@ -4,6 +4,8 @@ import IdeilGui.Menu
 import IdeilGui.Script
 import Ideil.UI.EngineBridge
 import Ideil.Project.Build
+import LeanTests.Support
+import LeanTests.Support.Mouse
 
 /-! Round 4 B1: blueprint build / serve / cancel (`Ideil/Project/Build.lean`, `Ideil/Project/Workspace.lean`,
 `Ideil/UI/RunBlueprint.lean`, the panel button row), run from `LeanTests/Gui.lean`'s `main`: the
@@ -16,22 +18,15 @@ docs/status/WP4-B1.md. -/
 namespace B1Blueprint
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+open LeanTests.Support (Check cmd evs hasJob guiDoc withTempDir)
+open LeanTests.Support.Mouse (press)
 
-abbrev Check := String → Bool → String → IO Unit
-
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
-private def cmd (s : State) (c : Command) : State × Array Cmd := evs s [.app (.command c)]
-private def press (c r : Nat) : Event := .mouse { kind := .press, button := .left, col := c, row := r }
-private def hasJob (cs : Array Cmd) (f : AppJob → Bool) : Bool := cs.any fun | .io j => f j | _ => false
 /-- The blueprint operations among the commands (a menu command also records the MRU). -/
 private def ops (cs : Array Cmd) : Array BlueprintOp := cs.filterMap fun | .blueprint o => some o | _ => none
 
 /-- The GUI state of the script (140×40, sidebar, command bar and chrome on, a blueprint detected). -/
 def gui (cols := 140) (rows := 40) : State :=
-  let s : State := { docs := #[{ doc := { path := "/w/A.lean" }, buf := Buffer.ofString "def a : Nat := 1\n" }], cols, rows, isGui := true }
-  let s := { s with tree := FileTree.ofRoot "/w" "/", prefs := { s.prefs with sidebar := true } }.initTheme {}
-  let s := ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  let s := guiDoc "/w/A.lean" "def a : Nat := 1\n" cols rows
   { s with blueprint := { detected := true, outDir := "/w/_out/site/html-multi" } }
 
 /-- The script's running-build state: the Build tab shown with a running `vbp build`. -/
@@ -73,37 +68,36 @@ def run (check : Check) : IO Unit := do
   check "B1 parseOutput on a vbp error line" (es.size == 1 && es[0]!.file == "blueprint/Chapter.lean" && es[0]!.line == 3 &&
     es[0]!.col == 1 && es[0]!.isError && es[0]!.outLine == 2) s!"{repr es}"
   -- 2. Workspace.blueprint? per marker
-  let tmp ← IO.FS.createTempDir
-  let mkWs (d : System.FilePath) : IO Ideil.Project.Workspace := do
-    IO.FS.createDirAll d
-    IO.FS.writeFile (d / "lakefile.toml") "name = \"p\"\n"
-    return { root := d, lakefile := d / "lakefile.toml", name := "p", toolchain? := none }
-  let w0 ← mkWs (tmp / "none")
-  check "B1 blueprint?: none without a marker" ((← w0.blueprint?).isNone) ""
-  let w1 ← mkWs (tmp / "main")
-  IO.FS.writeFile (w1.root / "BlueprintMain.lean") "def main := 1\n"
-  let i1 ← w1.blueprint?
-  check "B1 blueprint?: BlueprintMain.lean (outDir _out/site/html-multi)" (i1.any fun i =>
-    i.mainFile == w1.root / "BlueprintMain.lean" && i.outDir == w1.root / "_out" / "site" / "html-multi" && i.root == w1.root) s!"{repr i1}"
-  let w2 ← mkWs (tmp / "vbp")
-  IO.FS.writeFile (w2.root / "VbpMain.lean") ""
-  check "B1 blueprint?: VbpMain.lean" ((← w2.blueprint?).any (·.mainFile == w2.root / "VbpMain.lean")) ""
-  let w3 ← mkWs (tmp / "dir")
-  IO.FS.createDirAll (w3.root / "blueprint")
-  check "B1 blueprint?: blueprint/ directory" ((← w3.blueprint?).any (·.mainFile == w3.root / "blueprint")) ""
-  let w4 ← mkWs (tmp / "manifest")
-  IO.FS.writeFile (w4.root / "lake-manifest.json") "{\"packages\": [{\"name\": \"VersoBlueprint\", \"url\": \"x\"}]}\n"
-  check "B1 blueprint?: VersoBlueprint in lake-manifest.json" ((← w4.blueprint?).any (·.mainFile == w4.manifest)) ""
-  let w5 ← mkWs (tmp / "other")
-  IO.FS.writeFile (w5.root / "lake-manifest.json") "{\"packages\": [{\"name\": \"mathlib\"}]}\n"
-  check "B1 blueprint?: another manifest is none" ((← w5.blueprint?).isNone) ""
-  -- a synthetic finished run and the cancel of a run without a child
-  let r ← Ideil.Project.Run.message tmp #["x"] .blueprint 3
-  let snap ← r.snapshot
-  check "B1 Run.message: finished, kind, no url" (snap.exitCode? == some 3 && r.kind == .blueprint && snap.url?.isNone && !(← r.running)) ""
-  r.cancel  -- no child: nothing happens
-  check "B1 Run.cancel without a child is a no-op" ((← r.snapshot).lines == #["x"]) ""
-  IO.FS.removeDirAll tmp
+  withTempDir fun tmp => do
+    let mkWs (d : System.FilePath) : IO Ideil.Project.Workspace := do
+      IO.FS.createDirAll d
+      IO.FS.writeFile (d / "lakefile.toml") "name = \"p\"\n"
+      return { root := d, lakefile := d / "lakefile.toml", name := "p", toolchain? := none }
+    let w0 ← mkWs (tmp / "none")
+    check "B1 blueprint?: none without a marker" ((← w0.blueprint?).isNone) ""
+    let w1 ← mkWs (tmp / "main")
+    IO.FS.writeFile (w1.root / "BlueprintMain.lean") "def main := 1\n"
+    let i1 ← w1.blueprint?
+    check "B1 blueprint?: BlueprintMain.lean (outDir _out/site/html-multi)" (i1.any fun i =>
+      i.mainFile == w1.root / "BlueprintMain.lean" && i.outDir == w1.root / "_out" / "site" / "html-multi" && i.root == w1.root) s!"{repr i1}"
+    let w2 ← mkWs (tmp / "vbp")
+    IO.FS.writeFile (w2.root / "VbpMain.lean") ""
+    check "B1 blueprint?: VbpMain.lean" ((← w2.blueprint?).any (·.mainFile == w2.root / "VbpMain.lean")) ""
+    let w3 ← mkWs (tmp / "dir")
+    IO.FS.createDirAll (w3.root / "blueprint")
+    check "B1 blueprint?: blueprint/ directory" ((← w3.blueprint?).any (·.mainFile == w3.root / "blueprint")) ""
+    let w4 ← mkWs (tmp / "manifest")
+    IO.FS.writeFile (w4.root / "lake-manifest.json") "{\"packages\": [{\"name\": \"VersoBlueprint\", \"url\": \"x\"}]}\n"
+    check "B1 blueprint?: VersoBlueprint in lake-manifest.json" ((← w4.blueprint?).any (·.mainFile == w4.manifest)) ""
+    let w5 ← mkWs (tmp / "other")
+    IO.FS.writeFile (w5.root / "lake-manifest.json") "{\"packages\": [{\"name\": \"mathlib\"}]}\n"
+    check "B1 blueprint?: another manifest is none" ((← w5.blueprint?).isNone) ""
+    -- a synthetic finished run and the cancel of a run without a child
+    let r ← Ideil.Project.Run.message tmp #["x"] .blueprint 3
+    let snap ← r.snapshot
+    check "B1 Run.message: finished, kind, no url" (snap.exitCode? == some 3 && r.kind == .blueprint && snap.url?.isNone && !(← r.running)) ""
+    r.cancel  -- no child: nothing happens
+    check "B1 Run.cancel without a child is a no-op" ((← r.snapshot).lines == #["x"]) ""
   -- 3. the reducer: commands
   let g := gui
   let (b1, c1) := cmd g .blueprintBuild

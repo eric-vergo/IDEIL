@@ -3,6 +3,8 @@ import IdeilGui.Loop
 import IdeilGui.Menu
 import IdeilGui.Script
 import IdeilGui.Mouse
+import LeanTests.Support
+import LeanTests.Support.Mouse
 
 /-! Round 4 M1: dialogs, popups, find bar (mouse parity), run from `LeanTests/Gui.lean`'s `main`:
 the shared dialog (`Ideil/UI/Dialog.lean`, `Ideil/UI/RunDialog.lean`: geometry, keys, mouse, the
@@ -15,26 +17,15 @@ Definition`), the find bar buttons, drag-select auto-scroll on the tick, the hor
 namespace M1Dialogs
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+open LeanTests.Support (guiDoc Check cmd evs keys typed)
+open LeanTests.Support.Mouse (click mouse)
 
-abbrev Check := String → Bool → String → IO Unit
-
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
-private def keys (s : State) (ks : List Key) : State × Array Cmd := evs s (ks.map fun k => .key k {})
-private def cmd (s : State) (c : Command) : State × Array Cmd := evs s [.app (.command c)]
-private def mouse (k : MouseKind) (c r : Nat) (b : MouseButton := .left) (mods : Mods := {}) : Event :=
-  .mouse { kind := k, button := b, col := c, row := r, mods }
-private def click (c r : Nat) : List Event := [mouse .press c r, mouse .release c r]
-private def typed (s : State) (t : String) : State :=
-  t.toList.foldl (fun s c => (update s (.key (.char c))).1) s
 private def doc (p : String) (text : String) (dirty : Bool := false) : EditorDoc :=
   { buf := Buffer.ofString text, doc := { path := p, dirty }, savedLines := if dirty then some #["saved"] else none }
 
 /-- The GUI state of the script (140×40, sidebar, command bar and chrome on). -/
 def gui (text : String) (cols := 140) (rows := 40) : State :=
-  let s : State := { docs := #[{ doc := { path := "/w/ok.lean" }, buf := Buffer.ofString text }], cols, rows, isGui := true }
-  let s := { s with tree := FileTree.ofRoot "/w" "/", prefs := { s.prefs with sidebar := true } }.initTheme {}
-  ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  guiDoc "/w/ok.lean" text cols rows
 
 /-- A terminal state (80×24) with one dirty tab. -/
 def tuiDirty : State := { docs := #[doc "/w/a.lean" "x\n" true], cols := 80, rows := 24 }

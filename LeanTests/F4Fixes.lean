@@ -2,6 +2,7 @@ import IdeilGui.Stub
 import IdeilGui.Keys
 import IdeilGui.Loop
 import IdeilGui.Render
+import LeanTests.Support
 
 /-! F-4 regression checks (QA-4 fix pass, docs/decisions/WP3-F4-fixes.md), run from
 `LeanTests/Gui.lean`'s `main` on pure state and the stub backend. -/
@@ -9,8 +10,7 @@ import IdeilGui.Render
 namespace F4Fixes
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
+open LeanTests.Support (Check frame)
 
 def docAt (path text : String) : EditorDoc := { buf := Buffer.ofString text, doc := { path := path } }
 
@@ -21,7 +21,6 @@ def guiState (cols : Nat := 140) (rows : Nat := 40) : State :=
   let s := { s with prefs := { s.prefs with sidebar := true, infoview := true } }
   (s.initTheme {}).setTheme .darkPlusGui  -- round 5 V2: these checks pin Dark+ (the pre-V2 default)
 
-def frame (s : State) : Screen := render s.prepareFrame s.cols s.rows
 def rows (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
 def has (scr : Screen) (t : String) : Bool := (rows scr).any fun r => (r.splitOn t).length > 1
 def keys (s : State) (ks : List Key) : State := ks.foldl (fun s k => (updateKey s k).1) s

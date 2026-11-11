@@ -1,6 +1,7 @@
 import LeanTests.V1Pixel
 import Ideil.UI.PxTargets
 import IdeilGui.Script
+import LeanTests.Support
 
 /-! Round 5 V3 checks (the chrome rebuilt on the pixel layer, `docs/decisions/WP5-V3-chrome.md`), run
 from `LeanTests/Gui.lean`'s `main`: the composed frame (tiles, cards, the cursor and images at their
@@ -10,8 +11,7 @@ chrome element. -/
 namespace V3Chrome
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
+open LeanTests.Support (Check)
 
 /-- `V1Pixel.guiPx` with documents `paths` (the first active). -/
 def guiDocs (w h : Nat) (paths : Array String) (dpi : Nat := 200) (m : UiMetrics := { icons := true }) : State :=

@@ -3,6 +3,8 @@ import IdeilGui.Stub
 import IdeilGui.Keys
 import IdeilGui.Loop
 import IdeilGui.Mouse
+import LeanTests.Support.Check
+import LeanTests.Support.Events
 import LeanTests.GuiFeatures
 import LeanTests.FAFixes
 import LeanTests.U3Menus
@@ -49,6 +51,7 @@ import LeanTests.F12Round5  -- round 5 F-12
 import LeanTests.F3Round5  -- round 5 F-3
 import LeanTests.R6M1Math
 import LeanTests.R6M2Math
+import LeanTests.R6F1Fixes
 import LeanTests.R6S5Resident
 import LeanTests.O1Outline
 import LeanTests.T1Coverage  -- WP5-T1
@@ -63,15 +66,11 @@ import LeanTests.R6D1Help  -- round 6 D1
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 
-structure Result where
-  passed : Nat := 0
-  failed : Nat := 0
+open LeanTests.Support (Result count failIndented disableHomeFiles typeStr)
 
-def check (r : IO.Ref Result) (name : String) (ok : Bool) (detail : String := "") : IO Unit := do
-  if ok then r.modify fun x => { x with passed := x.passed + 1 }
-  else
-    r.modify fun x => { x with failed := x.failed + 1 }
-    IO.eprintln s!"FAIL: {name}{if detail.isEmpty then "" else "\n  " ++ detail}"
+/-- One check; a failure prints `FAIL: <name>` and the detail on the next line. -/
+def check (r : IO.Ref Result) (name : String) (ok : Bool) (detail : String := "") : IO Unit :=
+  count r name ok fun _ => failIndented name detail
 
 def runs (log : Array String) : Array String := log.filter (·.startsWith "run ")
 
@@ -82,17 +81,10 @@ def runRows (log : Array String) : List Nat :=
 def stateOf (text : String) (cols rows : Nat) : State :=
   (State.ofDoc { buf := Buffer.ofString text } cols rows).ensureVisible
 
-def typeStr (s : State) (t : String) : State :=
-  t.toList.foldl (fun s c => (updateKey s (.char c)).1) s
-
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
-  Ideil.Project.Config.disabled.set true  -- WP3-U9: never the user's ~/.config/ideil/config
-  Ideil.Project.Tree.recentDisabled.set true  -- F (QA6-506): nor its recent list
-  Ideil.Project.ThemeFile.disabled.set true  -- F (QA6-506): nor its theme.conf
-  Ideil.Project.Session.disabled.set true  -- round 4 W2: nor its sessions/
-  Ideil.Project.ScratchFile.disabled.set true  -- round 4 B6: nor its scratch history
-  Ideil.Project.BlueprintCache.disabled.set true  -- round 5 B9: nor blueprint fingerprint records
+  disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
+  let ck : LeanTests.Support.Check := fun n ok d => check r n ok d  -- what each test module's `run` gets
   let red : Style := { fg := Color.red }
   -- 1. runs of equal style are merged; eol fills the rest of the row
   let scr := ((Screen.blank 10 2).putStr 0 0 "abc" red).putStr 0 3 "de"
@@ -371,125 +363,126 @@ def main : IO UInt32 := do
     (runs log).any (fun l => (l.splitOn "pred").length > 1)) s!"{runs log}"
   -- P7 end
   -- WP2-P8: GUI layer checks (LeanTests/GuiFeatures.lean)
-  GuiFeatures.run (fun n ok d => check r n ok d)
+  GuiFeatures.run ck
   -- F-A: QA6-A fix pass (LeanTests/FAFixes.lean)
-  FAFixes.run (fun n ok d => check r n ok d)
+  FAFixes.run ck
   -- WP3-U3: macOS menu bar (LeanTests/U3Menus.lean)
-  U3Menus.run (fun n ok d => check r n ok d)
+  U3Menus.run ck
   -- F-1: QA-1 fix pass (LeanTests/F1Fixes.lean)
-  F1Fixes.run (fun n ok d => check r n ok d)
+  F1Fixes.run ck
   -- WP3-U9: boundaries, command bar, UI config (LeanTests/U9Bounds.lean)
-  U9Bounds.run (fun n ok d => check r n ok d)
+  U9Bounds.run ck
   -- F-2: QA-2 fix pass (LeanTests/F2Fixes.lean)
-  F2Fixes.run (fun n ok d => check r n ok d)
+  F2Fixes.run ck
   -- F-3: QA-3 fix pass (LeanTests/F3Fixes.lean)
-  F3Fixes.run (fun n ok d => check r n ok d)
+  F3Fixes.run ck
   -- F-4: QA-4 fix pass (LeanTests/F4Fixes.lean)
-  F4Fixes.run (fun n ok d => check r n ok d)
+  F4Fixes.run ck
   -- F: round-3 final fix round (LeanTests/F5Fixes.lean)
-  F5Fixes.run (fun n ok d => check r n ok d)
+  F5Fixes.run ck
   -- F-V: fix pass for the end-of-round verification (LeanTests/FVFixes.lean)
-  FVFixes.run (fun n ok d => check r n ok d)
+  FVFixes.run ck
   -- WP4-P1: the quick pick and the mouse (LeanTests/P1PickMouse.lean)
-  P1PickMouse.run (fun n ok d => check r n ok d)
+  P1PickMouse.run ck
   -- WP4-W1: the Welcome tab, Open Folder / File / Recent, the workspace switch
-  W1Welcome.run (fun n ok d => check r n ok d)
+  W1Welcome.run ck
   -- round 4 C3: the image viewer (LeanTests/C3Image.lean)
-  C3Image.run (fun n ok d => check r n ok d)
+  C3Image.run ck
   -- round 4 C1: per-type languages (LeanTests/C1Lang.lean)
-  C1Lang.run (fun n ok d => check r n ok d)
+  C1Lang.run ck
   -- round 4 W3: recently used commands in the palette (LeanTests/W3Mru.lean)
-  W3Mru.run (fun n ok d => check r n ok d)
+  W3Mru.run ck
   -- round 4 C2: the Markdown preview and hover markdown (LeanTests/C2Markdown.lean)
-  C2Markdown.run (fun n ok d => check r n ok d)
+  C2Markdown.run ck
   -- round 4 C4: the split editor (LeanTests/C4Split.lean)
-  C4Split.run (fun n ok d => check r n ok d)
+  C4Split.run ck
   -- round 4 W2: session restore per project (LeanTests/W2Session.lean)
-  W2Session.run (fun n ok d => check r n ok d)
+  W2Session.run ck
   -- round 4 W5: mouse control on the colour theme page (LeanTests/W5ThemeMouse.lean)
-  W5ThemeMouse.run (fun n ok d => check r n ok d)
+  W5ThemeMouse.run ck
   -- round 4 F-1: the QA-1 fixes (LeanTests/F1Round4.lean)
-  F1Round4.run (fun n ok d => check r n ok d)
+  F1Round4.run ck
   -- round 4 F-2: the QA-2 fixes (LeanTests/F2Round4.lean)
-  F2Round4.run (fun n ok d => check r n ok d)
+  F2Round4.run ck
   -- round 4 F-3: the QA-3 fixes (LeanTests/F3Round4.lean)
-  F3Round4.run (fun n ok d => check r n ok d)
+  F3Round4.run ck
   -- round 4 final fix round (pass F): the Q fixes (LeanTests/FRound4.lean)
-  FRound4.run (fun n ok d => check r n ok d)
+  FRound4.run ck
   -- round 4 F-V: the V fixes (LeanTests/FVRound4.lean)
-  FVRound4.run (fun n ok d => check r n ok d)
+  FVRound4.run ck
   -- round 4 B3: the web window (LeanTests/B3Web.lean)
-  B3Web.run (fun n ok d => check r n ok d)
+  B3Web.run ck
   -- round 5 B8: web tabs, jumps, Reveal, the site server (LeanTests/B8Web.lean)
-  B8Web.run (fun n ok d => check r n ok d)
+  B8Web.run ck
   -- round 5 V1: pixel chrome foundation (LeanTests/V1Pixel.lean)
-  V1Pixel.run (fun n ok d => check r n ok d)
-  V1Pixel.timing (fun n ok d => check r n ok d)
+  V1Pixel.run ck
+  V1Pixel.timing ck
   -- round 5 V3: the chrome rebuild (LeanTests/V3Chrome.lean)
-  V3Chrome.run (fun n ok d => check r n ok d)
-  V4Polish.run (fun n ok d => check r n ok d)  -- round 5 V4 (LeanTests/V4Polish.lean)
-  V3Chrome.tabs (fun n ok d => check r n ok d)
-  V3Chrome.side (fun n ok d => check r n ok d)
-  V3Chrome.crumbs (fun n ok d => check r n ok d)
-  V3Chrome.panel (fun n ok d => check r n ok d)
-  V3Chrome.scroll (fun n ok d => check r n ok d)
-  V3Chrome.pick (fun n ok d => check r n ok d)
-  V3Chrome.menus (fun n ok d => check r n ok d)
-  V3Chrome.find (fun n ok d => check r n ok d)
-  V3Chrome.overlays (fun n ok d => check r n ok d)
-  V5Polish.run (fun n ok d => check r n ok d)  -- round 5 V5 (LeanTests/V5Polish.lean)
-  V6Pages.run (fun n ok d => check r n ok d)  -- round 5 V6 (LeanTests/V6Pages.lean)
-  V7Polish.run (fun n ok d => check r n ok d)  -- round 5 V7 (LeanTests/V7Polish.lean)
-  R6A1bLogo.run (fun n ok d => check r n ok d)  -- round 6 A1b (LeanTests/R6A1bLogo.lean)
+  V3Chrome.run ck
+  V4Polish.run ck  -- round 5 V4 (LeanTests/V4Polish.lean)
+  V3Chrome.tabs ck
+  V3Chrome.side ck
+  V3Chrome.crumbs ck
+  V3Chrome.panel ck
+  V3Chrome.scroll ck
+  V3Chrome.pick ck
+  V3Chrome.menus ck
+  V3Chrome.find ck
+  V3Chrome.overlays ck
+  V5Polish.run ck  -- round 5 V5 (LeanTests/V5Polish.lean)
+  V6Pages.run ck  -- round 5 V6 (LeanTests/V6Pages.lean)
+  V7Polish.run ck  -- round 5 V7 (LeanTests/V7Polish.lean)
+  R6A1bLogo.run ck  -- round 6 A1b (LeanTests/R6A1bLogo.lean)
   -- round 5 V2: Dark 2026 (LeanTests/V2Theme.lean)
-  V2Theme.run (fun n ok d => check r n ok d)
+  V2Theme.run ck
   -- round 4 B1: blueprint build / serve / cancel, the panel button row (LeanTests/B1Blueprint.lean)
-  B1Blueprint.run (fun n ok d => check r n ok d)
+  B1Blueprint.run ck
   -- round 4 B4: Mathlib docs lookup (LeanTests/B4Docs.lean)
-  B4Docs.run (fun n ok d => check r n ok d)
+  B4Docs.run ck
   -- round 4 B6: the scratchpad (LeanTests/B6Scratch.lean)
-  B6Scratch.run (fun n ok d => check r n ok d)
+  B6Scratch.run ck
   -- round 4 M1: dialogs, popups, find bar (LeanTests/M1Dialogs.lean)
-  M1Dialogs.run (fun n ok d => check r n ok d)
+  M1Dialogs.run ck
   -- round 4 M2: scrollbars, gutter, status, tabs, panel, tree (LeanTests/M2Mouse.lean)
-  M2Mouse.run (fun n ok d => check r n ok d)
+  M2Mouse.run ck
   -- round 4 M3: menus everywhere (LeanTests/M3Menus.lean)
-  M3Menus.run (fun n ok d => check r n ok d)
+  M3Menus.run ck
   -- round 4 B5: the sorry tracker (LeanTests/B5Sorries.lean; the work queue went with B7)
-  B5Sorries.run (fun n ok d => check r n ok d)
+  B5Sorries.run ck
   -- round 5 B7: Ready to Prove, the manifest fallback, nothing left of the reader (LeanTests/B7Ready.lean)
-  B7Ready.run (fun n ok d => check r n ok d)
+  B7Ready.run ck
   -- round 5 B9: blueprint freshness (LeanTests/B9Fresh.lean)
-  B9Fresh.run (fun n ok d => check r n ok d)
+  B9Fresh.run ck
   -- WP5-O1: the Lean outline everywhere (LeanTests/O1Outline.lean)
-  O1Outline.run (fun n ok d => check r n ok d)
+  O1Outline.run ck
   -- WP5-T1: the feature matrix's gap tests (LeanTests/T1Coverage.lean)
-  T1Coverage.run (fun n ok d => check r n ok d)
+  T1Coverage.run ck
   -- round 5 F-12: the QA-1 + QA-2 fixes (LeanTests/F12Round5.lean)
-  F12Round5.run (fun n ok d => check r n ok d)
+  F12Round5.run ck
   -- round 5 F-3: the QA-3 fixes (LeanTests/F3Round5.lean)
-  F3Round5.run (fun n ok d => check r n ok d)
+  F3Round5.run ck
   -- the inline math preview's model (LeanTests/R6M1Math.lean)
-  R6M1Math.run (fun n ok d => check r n ok d)
+  R6M1Math.run ck
   -- round 6 M2: rendered math (LeanTests/R6M2Math.lean)
-  R6M2Math.run (fun n ok d => check r n ok d)
+  R6M2Math.run ck
   -- round 6 S5: resident blueprint builds (LeanTests/R6S5Resident.lean)
-  R6S5Resident.run (fun n ok d => check r n ok d)
+  R6S5Resident.run ck
   -- WP5-T1b: the scripted-GUI assertion harness (LeanTests/T1bHarness.lean)
-  T1bHarness.run (fun n ok d => check r n ok d)
-  T1bHarness.statusProblems (fun n ok d => check r n ok d)
-  T1bHarness.sessionWeb (fun n ok d => check r n ok d)
-  T1bHarness.statusLang (fun n ok d => check r n ok d)
-  T1bHarness.statusLang (fun n ok d => check r n ok d) 1280 800
-  T1bHarness.statusLang (fun n ok d => check r n ok d) 1280 800 true
-  T1bHarness.panelPills (fun n ok d => check r n ok d)
-  T1bHarness.panelPills (fun n ok d => check r n ok d) 1440 900
-  T1bHarness.findClose (fun n ok d => check r n ok d)
+  T1bHarness.run ck
+  T1bHarness.statusProblems ck
+  T1bHarness.sessionWeb ck
+  T1bHarness.statusLang ck
+  T1bHarness.statusLang ck 1280 800
+  T1bHarness.statusLang ck 1280 800 true
+  T1bHarness.panelPills ck
+  T1bHarness.panelPills ck 1440 900
+  T1bHarness.findClose ck
   -- round 6 A3: regex engine, find toggles, web targets, external links (LeanTests/R6A3*.lean)
-  R6A3Regex.run (fun n ok d => check r n ok d)
-  R6A3Find.run (fun n ok d => check r n ok d)
-  R6A4Resize.run (fun n ok d => check r n ok d)  -- round 6 A4: live resize
-  R6D1Help.run (fun n ok d => check r n ok d)  -- round 6 D1: keyed servers, the Help menu
+  R6A3Regex.run ck
+  R6A3Find.run ck
+  R6A4Resize.run ck  -- round 6 A4: live resize
+  R6F1Fixes.run ck  -- round 6 F-1: the QA-1 fixes
+  R6D1Help.run ck  -- round 6 D1: keyed servers, the Help menu
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

@@ -13,7 +13,6 @@ import Ideil.Engine.Embedded.Status
 import Ideil.UI.EngineBridge
 import Ideil.Kernel.Verify
 import Ideil.Kernel.Route
-import Ideil.Rt.Bignum
 import Ideil.Rt.IO
 import Ideil.Rt.Pty
 import Ideil.Term.Encode

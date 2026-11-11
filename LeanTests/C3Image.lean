@@ -2,6 +2,7 @@ import IdeilGui.Stub
 import IdeilGui.Loop
 import IdeilGui.Render
 import IdeilGui.Script
+import LeanTests.Support
 
 /-! Round 4 C3 (image viewer) checks, run from `LeanTests/Gui.lean`'s `main`: header probes on
 the fixtures `tests/fixtures/img/*` (`scripts/gen-img-fixtures.py`), the image tab (open, keys,
@@ -12,8 +13,7 @@ See docs/decisions/WP4-C3-image.md. -/
 namespace C3Image
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
+open LeanTests.Support (Check)
 
 def rows (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
 def has (scr : Screen) (needle : String) : Bool := (rows scr).any fun r => (r.splitOn needle).length > 1

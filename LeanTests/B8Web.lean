@@ -5,6 +5,8 @@ import IdeilGui.Script
 import Ideil.UI.EngineBridge
 import Ideil.Project.Serve
 import Ideil.Project.BlueprintAnchors
+import LeanTests.Support
+import LeanTests.Support.Mouse
 
 /-! Round 5 B8: web tabs in the main window, run from `LeanTests/Gui.lean`'s `main`.
 
@@ -26,21 +28,14 @@ docs/decisions/WP5-B8-webview-embed.md. -/
 namespace B8Web
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
+open LeanTests.Support (Check evs hasJob guiDoc)
+open LeanTests.Support.Mouse (press)
 
 private def key (k : Key) (m : Mods := {}) : Event := .key k m
-private def hasJob (cs : Array Cmd) (f : AppJob → Bool) : Bool :=
-  cs.any fun | .io j => f j | _ => false
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
-private def press (c r : Nat) : Event := .mouse { kind := .press, button := .left, col := c, row := r }
 
 /-- The GUI state (140×40, sidebar, command bar and chrome on), as B3's tests. -/
 def gui (cols := 140) (rows := 40) : State :=
-  let s : State := { docs := #[{ doc := { path := "/w/a.lean" }, buf := Buffer.ofString "a\nb\n" }], cols, rows, isGui := true }
-  let s := { s with tree := FileTree.ofRoot "/w" "/", prefs := { s.prefs with sidebar := true } }.initTheme {}
-  ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  guiDoc "/w/a.lean" "a\nb\n" cols rows
 
 def fixture : String := "tests/fixtures/web-site"
 

@@ -21,6 +21,7 @@ long ideil_webview_id(WKWebView *v) { return [g_views allKeysForObject:v].firstO
 id ideil_webview_delegate(void); void ideil_webview_set_home(WKWebView *v, NSURL *u);  /* c/ideil_gui_webview5.m */
 NSView *ideil_webview_host(long i);  /* c/ideil_gui_webview3.m */ WKWebsiteDataStore *ideil_webview_store(void);
 void ideil_webview_host_drop(long i); void ideil_webview_failed(WKWebView *v, long i, NSError *e); void ideil_webview_raise_main(void);
+void ideil_webview_refocus(void);  /* c/ideil_gui_webview4.m */
 NSWindow *ideil_webview_main(void) {  /* the raylib (GLFW) window */
   for (NSWindow *w in NSApp.windows) if ([NSStringFromClass(w.contentView.class) hasPrefix:@"GLFW"]) return w;
   return nil; }
@@ -47,7 +48,8 @@ LEAN_EXPORT lean_obj_res ideil_gui_webview_show(uint32_t i, b_lean_obj_arg url, 
   ideil_gui_on_main(^{ @autoreleasepool {
     NSWindow *m = ideil_webview_main(); if (!m) return;
     WKWebView *v = ideil_webview_make(i, u); NSView *cv = m.contentView, *o = ideil_webview_host(i);
-    if (o.superview != cv) { [o removeFromSuperview]; o.autoresizingMask = NSViewNotSizable; [cv addSubview:o positioned:NSWindowAbove relativeTo:nil]; }
+    if (o.superview != cv) { [o removeFromSuperview]; [cv addSubview:o positioned:NSWindowAbove relativeTo:nil]; }
+    o.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;  /* QA9-111: follows a resize until the next frame sets it */
     CGFloat H = cv.bounds.size.height; (void)v;
     o.frame = NSMakeRect(x, cv.isFlipped ? y : H - y - h, w, h); o.hidden = NO;
   }});
@@ -72,7 +74,8 @@ LEAN_EXPORT lean_obj_res ideil_gui_webview_go(uint32_t i, b_lean_obj_arg verb, l
   ideil_gui_on_main(^{ WKWebView *v = g_views[@(i)]; if (!v) return;
     if ([s isEqualToString:@"back"]) [v goBack]; else if ([s isEqualToString:@"forward"]) [v goForward];
     else if ([s isEqualToString:@"reload"]) [v reload]; else if ([s isEqualToString:@"blur"]) unfocus(v);
-    else if ([s isEqualToString:@"focus"] && !v.hidden) [v.window makeFirstResponder:v]; else if ([s isEqualToString:@"main"]) ideil_webview_raise_main(); });
+    else if ([s isEqualToString:@"focus"] && !v.hidden) [v.window makeFirstResponder:v]; else if ([s isEqualToString:@"main"]) ideil_webview_raise_main();
+    else if ([s isEqualToString:@"refocus"]) ideil_webview_refocus(); });
   return lean_io_result_mk_ok(lean_box(0));
 }
 LEAN_EXPORT lean_obj_res ideil_gui_webview_poll(lean_obj_arg wo) {

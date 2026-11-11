@@ -7,18 +7,29 @@
 #   3. save:    a typed character, then File > Save from the menu bar, reaches the file on disk;
 #   4. quit:    IDEiL > Quit IDEiL (routed through Command.quit) ends the clean process.
 # Prints PASS/FAIL per step and overall. Leaves every process it did not start alone.
-# Usage: bash scripts/mac-menu-check.sh [path/to/IDEiL.app] [shot-dir]
-#   default app: dist/IDEiL.app (build it first: bash scripts/bundle-app.sh); shots: /tmp/ideil-menu-shots.
-#   Round 6 D1: no fallback to /Applications/IDEiL.app any more (a test must never launch the installed app:
-#   pass its path explicitly to check it).
+# Usage: bash scripts/mac-menu-check.sh [--allow-installed] [path/to/IDEiL.app] [shot-dir]
+#   default app: the tree's dist/IDEiL.app only (QA9-114: a test never launches the installed app; a
+#   path under /Applications or ~/Applications is refused unless --allow-installed); shots:
+#   /tmp/ideil-menu-shots
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/.." && pwd)"
+allow=0
+if [ "${1:-}" = --allow-installed ]; then allow=1; shift; fi
 app="${1:-}"
-[ -n "$app" ] || app="$root/dist/IDEiL.app"
+if [ -z "$app" ]; then
+  [ -d "$root/dist/IDEiL.app" ] || { echo "mac-menu-check: FAIL (no dist/IDEiL.app: run bash scripts/bundle-app.sh)"; exit 2; }
+  app="$root/dist/IDEiL.app"
+fi
 shots="${2:-/tmp/ideil-menu-shots}"; mkdir -p "$shots"
-[ -d "$app" ] || { echo "mac-menu-check: FAIL (no app at $app; build it with bash scripts/bundle-app.sh)"; exit 1; }
-app="$(cd "$app" && pwd)"  # `open -a` needs an absolute path
+[ -d "$app" ] || { echo "mac-menu-check: FAIL (no app at $app)"; exit 1; }
+app="$(cd "$app" && pwd -P)"  # `open -a` needs an absolute path; symlinks resolved for the check below
+case "$app" in
+  /Applications/*|"$HOME"/Applications/*)
+    if [ $allow = 0 ]; then echo "mac-menu-check: FAIL (refusing the installed app $app; pass --allow-installed)"; exit 2; fi ;;
+esac
+echo "mac-menu-check: launching $app"
 work="$(mktemp -d /tmp/ideil-menu.XXXXXX)"
 cp "$root/tests/fixtures/ok.lean" "$work/ok.lean"
 before="$(bash "$here/mac-drive.sh" pid 2>/dev/null)"
@@ -27,6 +38,10 @@ sleep 4
 pid="$(bash "$here/mac-drive.sh" pid 2>/dev/null)"
 if [ -z "$pid" ] || [ "$pid" = "$before" ]; then echo "mac-menu-check: FAIL (the app did not start)"; exit 1; fi
 export IDEIL_PID="$pid"
+# round 6 T0: wait for the menu bar (up to 20 s more) instead of trusting the 4 s: on 2026-11-11 it was not
+# there after 4 s twice in a row, and the later steps passed
+t=0; while [ $t -lt 40 ] && [ -z "$(bash "$here/mac-drive.sh" menus 2>/dev/null)" ]; do sleep 0.5; t=$((t + 1)); done
+echo "mac-menu-check: menu bar after $((4 + t / 2)).$(( (t % 2) * 5 )) s"
 fail=0
 step() { echo "  $1: $2${3:+ ($3)}"; [ "$2" = PASS ] || fail=1; }
 

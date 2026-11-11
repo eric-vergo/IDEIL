@@ -3,6 +3,7 @@ import IdeilGui.Loop
 import IdeilGui.Menu
 import IdeilGui.Script
 import Ideil.UI.EngineBridge
+import LeanTests.Support
 
 /-! Round 4 B3, updated by round 5 B8: Open URL in Web View now opens a web tab (the round-4 window,
 `c/ideil_gui_web.m`, is gone). Run from `LeanTests/Gui.lean`'s `main`: the prompt, the tab through the
@@ -14,18 +15,13 @@ docs/decisions/WP5-B8-webview-embed.md. -/
 namespace B3Web
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
+open LeanTests.Support (Check evs guiDoc)
 
 private def key (k : Key) (m : Mods := {}) : Event := .key k m
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
 
 /-- The GUI state of the script (140×40, sidebar, command bar and chrome on). -/
 def gui (cols := 140) (rows := 40) : State :=
-  let s : State := { docs := #[{ doc := { path := "/w/a.lean" }, buf := Buffer.ofString "a\nb\n" }], cols, rows, isGui := true }
-  let s := { s with tree := FileTree.ofRoot "/w" "/", prefs := { s.prefs with sidebar := true } }.initTheme {}
-  ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  guiDoc "/w/a.lean" "a\nb\n" cols rows
 
 /-- The cell the script clicks: the prompt's `Open in Web View` row (140×40, chrome on). -/
 def scriptRow : Nat × Nat := (70, 3)

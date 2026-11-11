@@ -39,9 +39,15 @@ void ideil_webview_failed(WKWebView *v, long i, NSError *e) {
     "<h2>Cannot load this page</h2><p><code>%@</code></p><p>%@</p><p>Press &#x27F3; in the toolbar to try again.</p>",
     esc(u), esc(why)];
   [v loadHTMLString:h baseURL:nil]; }
+static __weak NSView *g_refocus;  /* QA9-102: the docked page view that had the keys when an overlay took them */
 void ideil_webview_raise_main(void) {
-  NSWindow *m = ideil_webview_main(); if (!m) return;
+  NSWindow *m = ideil_webview_main(); if (!m) return; NSResponder *f = m.firstResponder;
+  g_refocus = nil;
+  if ([f isKindOfClass:NSView.class]) for (NSView *v = (NSView *)f; v; v = v.superview) if ([v isKindOfClass:WKWebView.class]) { g_refocus = v; break; }
   [NSApp activateIgnoringOtherApps:YES]; [m makeKeyAndOrderFront:nil]; [m makeFirstResponder:m.contentView]; }
+void ideil_webview_refocus(void) {  /* the overlay closed: that page gets the keys back (when still shown) */
+  NSView *v = g_refocus; g_refocus = nil;
+  if (v && v.window == ideil_webview_main() && !v.hiddenOrHasHiddenAncestor) [v.window makeFirstResponder:v]; }
 LEAN_EXPORT lean_obj_res ideil_gui_webview_holes(uint32_t i, b_lean_obj_arg a, uint32_t modal, lean_obj_arg wo) {
   size_t n = lean_array_size(a) / 4; NSMutableArray *rs = [NSMutableArray array];
   for (size_t k = 0; k < n; k++) { double v[4]; for (int j = 0; j < 4; j++) v[j] = (double)lean_unbox(lean_array_get_core(a, 4 * k + j));

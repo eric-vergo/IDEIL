@@ -67,37 +67,10 @@ Non-Lean components we depend on but did not write (accepted tradeoffs, see docs
 <!-- purity-allow:end -->
 
 Not matched by the grep but still on the runtime everywhere: `IO.monoMsNow`/`IO.sleep`/`IO.getEnv`/`IO.currentDir` (UI and engines; `Ideil.Rt.IO.monoMs`/`getEnv` exist and the moved files use them), `IO.asTask` threads, allocation, `String`/`ByteArray`, and the embedded engine's own file reads inside `Lean.Elab` (toolchain code, reused by design).
-## Step 3: IdeilSys
-
-WP-10 runtime slice: a Lean allocator and `lean_dec_ref_cold` in the scalar subset (`IdeilSys/`). It is linked only into `rt-test`'s override build and never into the IDE. Line counts are total lines, with code lines (no comments, no blanks) in parentheses.
-
-| File | Lines | Contents | Why C | Replaceable by |
-|---|---|---|---|---|
-| c/ideil_mem.h | 72 (47) | 18 `static inline` intrinsics: load/store of u8/u16/u32/u64, `atomic_add32`, `cas64`, `mmap`, `munmap`, `memcpy`, the token joins `seq`/`val`, and the addresses of the two state words | a raw memory access or syscall has no Lean binding | step 4 native backend emitting `ldr`/`str`/`svc` directly |
-| c/ideil_rt_glue.c | 58 (37) | defines `ideil_rt_root` (thread-local) and `ideil_rt_heaps` (global); binds `lean_alloc_small_object_core`, `mi_malloc`, `mi_free`, `mi_free_size`, `lean_alloc_object`, `lean_free_object`, `lean_dec_ref_cold` to the `ideil_sys_*` exports (signature adapters with no logic, apart from the OOM panic and `m_cs_sz`); prints the debug counters at exit | the `lean.h`/mimalloc prototypes (`void*`, `unsigned`) cannot be declared from Lean's `@[export]` in a C file that includes `lean.h` | `@[export]` with exact C types (a Lean change), or the native backend |
-
-What is Lean: all of the policy. Size classes, page carving, free lists, large objects, the thread-local heap registry (its CAS retry loop included), header decoding, the rc decrement and the worklist deletion loop are 212 code lines in `IdeilSys/{Mem,Object,Alloc,Rc}.lean`. The slice is **72% Lean by code lines** (212 of 296). The C is only intrinsics and adapters: the only branches are the OOM check and the counter print loop.
-
-`scripts/sys-purity.sh` greps the emitted `.lake/build/ir/IdeilSys/*.c`. A function body may name only scalar primitives (`lean_{uint8,uint16,uint32,uint64,usize,bool}_*`). It denies `lean_alloc`, `lean_free`, `lean_inc`, `lean_dec`, `lean_box`, `lean_unbox`, `lean_mk_string`, `lean_nat_`, `lean_ctor_`, `lean_int_`, `lean_apply`, `lean_closure`, `lean_array`, `lean_string`, `lean_sarray`, `lean_io_`, `lean_mark_persistent` and once-cells. **Whitelisted:** the `*___boxed` wrappers, which Lean emits for every declaration for closures and the interpreter and which the glue never calls, and `initialize_IdeilSys*` module init, which the override binary never runs. `--self-test` checks that a planted violation is caught.
-
-Still C++ under the slice: mimalloc itself (linked, but no Lean object passes through it), the rest of `libleanrt` (`object.cpp` array/string primitives, which now allocate through us; GMP; tasks; IO), and the finalizers for MPZ, Task, Promise and External objects, which the Lean deletion loop leaks instead of running.
-
-
-## Step 4: IdeilNative
-
-WP-12 native-backend slice. `IdeilNative/` holds the MIR, IR lowering, all-spill allocation,
-the arm64 encoder and the Mach-O writer, 867 lines in all. It is **100% Lean** and adds no C.
-It reads `Lean.IR` decls from an imported environment and writes the machine code and a
-relocatable object with `IO.FS.writeBinFile`. Nothing here is linked into the IDE.
-
-| File | Lines | Contents | Why C | Replaceable by |
-|---|---|---|---|---|
-| native-test/driver.c | 98 (87) | Test driver only. It declares the prototypes of the 20 `c_fN` (Lean C backend) and `n_fN` (our object) functions, generates argument tuples (edge values plus splitmix64) and compares the results. | It has to call both objects through the platform C ABI, which is the thing under test. | A Lean test exe that calls `n_fN` through `@[extern]`, once the backend emits objects Lake can link. |
-
-External tools are used as **oracles only** and never in the IDE build: `llvm-mc` (encoding),
-`llvm-objdump`/`llvm-objcopy`/`llvm-nm` (parsing and section extraction), and Apple
-`clang`/`ld` (linking the driver). The C-backend object `Corpus.c.o.export` is the reference
-the native code is compared against.
+The round-2 research slices that used to be ledgered here (Step 3 `IdeilSys`, the Lean allocator with
+`c/ideil_mem.h` and `c/ideil_rt_glue.c`; Step 4 `IdeilNative`, the arm64 Mach-O backend with
+`native-test/driver.c`) were removed in round 6 B4 to keep the repository the IDE only; see
+`docs/decisions/WP6-B4-remove-research-slices.md` (recoverable from `163c946`).
 
 ## Step 4: IdeilGui
 
@@ -120,6 +93,7 @@ Line counts are total lines, code lines (no comments, no blanks) in parentheses.
 | c/ideil_gui_px.c | 82 (67) | round 5 V1: ideil_gui_px_clear, ideil_gui_px_op (filled / stroked (rounded) rect, line, icon, clip push/pop into a 4096-entry store), ideil_gui_px_text (text into a 64 KiB pool), round 6 A1b: ideil_gui_px_image (an image op, its path in the pool; replayed by `ideil_gui_image_px`), ideil_gui_replay_px (inside `ideil_gui_end`'s MAIN after the images: `DrawRectangleRec`, `DrawRectangleRounded`, `DrawRectangleLinesEx`, `DrawRectangleRoundedLinesEx`, `DrawLineEx`, UI text, icons, `BeginScissorMode` with an intersected 8-deep clip stack); static roundness, meet, scissor | the ops are raylib draws taking `Rectangle`/`Vector2`/`Color` by value, replayed every frame in window points after the canvas blit on the main thread; which op goes where (points), the colours and the layout are Lean (`ChromeOp`, `Ideil.UI.PxChrome`, `IdeilGui.Render.drawChrome`, `IdeilGui.Raylib`) | a Lean struct-by-value FFI |
 | c/ideil_gui_icons.c | 38 (31) | round 5 V1: ideil_gui_icons_load (the bundled Codicons file Lean found: `IdeilGui.Raylib.codiconPath`), ideil_gui_icon_draw (one code point of U+EA60–ECFF at a point size, its em box top-left at (x, y)), ideil_gui_icons_unload; static icon_font (4 pixel sizes cached) | `LoadFontData`/`DrawTextCodepoint` by value on the main thread | a Lean struct-by-value FFI |
 | c/ideil_gui_tiles.c | 57 (50) | round 5 V3 (docs/decisions/WP5-V3-chrome.md): ideil_gui_tiles (the composed layout's tiles: blocks of canvas cells and the window point each is drawn at), ideil_gui_blit (inside `ideil_gui_end`'s MAIN: `DrawTexturePro` per tile, the whole canvas without tiles), ideil_gui_cursor_pt / ideil_gui_cursor_px (the text cursor at a point, 2 points wide), ideil_gui_set_window (`SetWindowSize` in points for the scripted `resize`) | `DrawTexturePro`/`DrawRectangleV` take `Rectangle`/`Vector2`/`Color` by value on the main thread; which cells go where is Lean (`Ideil.UI.Layout.compose`, `Ideil.UI.PxFrame`) | a Lean struct-by-value FFI |
+| c/ideil_gui_scale.c | 66 (49) | round 6 T0 (docs/decisions/WP6-T0-display.md): the test hook `IDEIL_GUI_SCALE=2` on a 1x display: ideil_gui_offscreen, ideil_gui_render_w / _h (the canvas at 2 pixels per point), ideil_gui_target_begin / _end / _unload (the composed frame into a 2x `RenderTexture2D` with `rlScalef(2, 2, 1)`, a pending shot read from it, then drawn onto the window at half size), ideil_gui_target_h (the shape shader's framebuffer height), ideil_gui_scissor (`BeginScissorMode`, or `rlScissor` in the 2x texture's pixels), ideil_gui_wk_scale / ideil_gui_wk_div (the math WKWebView told `_setOverrideDeviceScaleFactor:` 2 through the Objective-C runtime, and the snapshot width divided by it) | render textures, the rlgl matrix stack and the scissor are raylib/OpenGL state on the main thread, inside `ideil_gui_compose`; the WebKit call is an Objective-C message | none needed outside tests (a Retina display gives the same frames without it) |
 | c/ideil_gui_shape.c | 61 (49) | round 5 V4 (docs/decisions/WP5-V4-rendering.md): ideil_gui_shape (a rounded rectangle filled, outlined inside or as a soft outside shadow, through a fragment shader evaluating the rounded box's signed distance per device pixel: 1 px coverage anti-aliasing, the shadow ½ erfc(d / σ√2)), ideil_gui_shape_unload; static ready (the shader compiled once) | raylib's `LoadShaderFromMemory`/`SetShaderValue`/`DrawRectangleRec` take `Shader`/`Rectangle`/`Color` by value on the main thread; the GLSL source is a string; which shape goes where is Lean (`ChromeOp.rect`/`stroke`/`shadow`) | a Lean struct-by-value FFI |
 | c/ideil_gui_uitext.c | 98 (86) | round 5 V4 (docs/decisions/WP5-V4-text.md; round 5 V5: weight + 1000 draws font 1, the editor font, on its `M`'s fixed advance, docs/decisions/WP5-V5-popups.md): ideil_gui_glyph (the shared glyph atlas: code point, size, weight and font id → an entry rasterised once by c/ideil_gui_ct.m into 1024² white-with-alpha pages, shelf packed, an 8192-entry open hash; full: all dropped), ideil_gui_uitext (UI text drawn or measured glyph by glyph on whole device pixels), ideil_gui_uitext_box, ideil_gui_uitext_on (`IDEIL_UI_TEXT=stb` turns it off), ideil_gui_uitext_unload, ideil_gui_glyph_page; static reset, newpage, metrics | `UpdateTextureRec`/`DrawTexturePro` take `Texture2D`/`Rectangle`/`Color` by value on the main thread; the text, sizes and colours are Lean's (`ChromeOp.text`, `UiMetrics`) | a Lean struct-by-value FFI |
 | c/ideil_gui_monotext.c | 41 (29) | round 5 V4: ideil_gui_mono_font (the editor font's file and em for font id 1), ideil_gui_mono_draw (a cell's code point from the atlas: CoreText Menlo with its bold face and CoreText's cascade, centred in its cells or rasterised smaller when wider, the baseline where the stb glyphs had it) | `DrawTexturePro` by value on the main thread, called from `ideil_gui_run`'s cell loop | a Lean struct-by-value FFI |
@@ -172,6 +146,24 @@ a TeX layout engine with its fonts and metrics) and IDEiL's own `vendor/katex/pa
 one JavaScript function, `ideilRender`, that typesets a batch with KaTeX and returns each formula's rectangle and
 baseline; JavaScript because it runs in the page).
 
+## Test tooling: crash-handler detach (round 6 X1)
+
+`scripts/crashpad_off.py` (Python, ctypes; no C file) sets the task's EXC_CRASH / EXC_RESOURCE /
+EXC_GUARD exception ports to `MACH_PORT_NULL` and `exec`s the test script, so test children that abort
+do not reach a crash handler inherited from the terminal (VS Code's Crashpad: 1-2 GiB per dump).
+Sourced through `scripts/crashpad-off.sh` by the test entry scripts and imported by
+`tests/pty/harness_py.py`; never part of the app. `docs/decisions/WP6-X1-crash-dumps.md`.
+
+## Theme data and its generator (round 6 X2)
+
+| File | What | Why not Lean | Replaceable by |
+|---|---|---|---|
+| vendor/vscode-theme/vscode-1.146.0.json, vscode-1.145.2.json | data: VS Code's colours of the theme slots per preset (value + source per key), MIT, `docs/THIRD-PARTY.md` | third-party data, read at build time only through the generated `Ideil/UI/ThemeVsCode.lean` (the app reads no JSON) | none needed |
+| scripts/gen-theme-vscode.py | build-time generator (snapshot → `ThemeVsCode.lean`) and the extractor (installed VS Code → snapshot); never part of the app | parses VS Code's minified JavaScript bundle; a dev tool like `gen-abbrev.py`, `gen-codicons.py` | a Lean script, if ever wanted |
+| tests/fixtures/theme-vscode/ (JSON + a 10-line `workbench.desktop.main.js`) | the extractor's self-test fixture: a miniature VS Code install with the minified shapes of 1.145 / 1.146 | test data in VS Code's own formats | none needed |
+
+`docs/decisions/WP6-X2-theme-sync.md`.
+
 ## macOS app shell (mac/)
 
 `scripts/bundle-app.sh` wraps `ideil-gui` as `dist/IDEiL.app` (docs/MAC-APP.md), copied in as
@@ -193,8 +185,8 @@ The manual is Lean: Verso documents, Verso extensions (`manual/Manual/Meta.lean`
 as a Lean string (`manual/Manual/Style.lean`). Two non-Lean pieces come with it, neither tracked:
 
 - `manual/.lake/build/c/docs_stubs.c`, generated by the `docs_stubs_o` target of `manual/lakefile.lean`
-  from `IdeilGui/Raylib.lean` and `c/ideil_mem.h` at build time: an aborting stub for each `@[extern]`
-  function whose C only `ideil-gui` links, and the two globals `IdeilSys` reads, so that the manual's
+  from `IdeilGui/Raylib.lean` at build time: an aborting stub for each `@[extern]`
+  function whose C only `ideil-gui` links, so that the manual's
   executable can import every module for its docstrings without linking raylib, AppKit or WebKit. Never
   called (the manual runs no GUI code). `docs/decisions/WP6-D1-manual.md`.
 - The site's JavaScript and CSS (Verso's: search, hovers, the theme switch, KaTeX, `marked`), emitted by

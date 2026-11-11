@@ -1,0 +1,4 @@
+{"name": "Fixture Dark", "type": "dark", "include": "./fixture-base.json",
+ "colors": {"editor.background": "#202020"},
+ "tokenColors": [{"scope": "keyword", "settings": {"foreground": "#FF7B72"}},
+                 {"scope": ["invalid.illegal"], "settings": {"foreground": "#FFA198", "fontStyle": "italic"}}]}

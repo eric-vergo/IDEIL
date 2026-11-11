@@ -4,6 +4,7 @@ import IdeilGui.Script
 import Ideil.Project.Serve
 import Ideil.Project.Docs
 import LeanTests.B8Web
+import LeanTests.Support
 
 /-! Round 6 D1, run from `LeanTests/Gui.lean`'s `main`:
 
@@ -25,12 +26,8 @@ Status: `docs/status/WP6-D1.md`. -/
 namespace R6D1Help
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+open LeanTests.Support (Check cmd evs)
 
-abbrev Check := String → Bool → String → IO Unit
-
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
-private def cmd (s : State) (c : Command) : State × Array Cmd := evs s [.app (.command c)]
 private def tui : State :=
   { docs := #[{ buf := Buffer.ofString "a\n", doc := { path := "/w/f.lean" } }], cols := 100, rows := 24 }
 

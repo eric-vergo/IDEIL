@@ -47,13 +47,27 @@ def webSync (b : Backend) (st : State) (scr : Screen) (prev : WebSync)
   let shown := scr.webs.map fun d => match toPt d with
     | some (x, y, w, h) => (d.id, x, y, w, h)
     | none => webPoints cw ch dpi d
+  -- QA9-111: a docked view follows the window as AppKit resizes it (its autoresizing mask, between
+  -- frames: the zoom animation); after a window size change every view gets its exact rect again
+  let win := (st.pxGeom.map fun g => (g.winW, g.winH)).getD (0, 0)
+  let prevShown := if win == prev.win then prev.shown else #[]
   for (d, p) in scr.webs.zip shown do
-    unless prev.shown.contains p do
+    unless prevShown.contains p do
       let (_, x, y, w, h) := p
       b.webViewShow d.id d.url x y w h
   for p in prev.shown do
     let id := p.1
     if !shown.any (·.1 == id) && live.any (fun (i, det, _) => i == id && !det) then b.webViewHide id
+  -- QA9-102: an overlay (prompt, palette, menu) opened while a page had the keys (a docked page, or
+  -- a detached page's window being the key window): the main window becomes key again with the GL
+  -- view as first responder, so the overlay gets the keys
+  -- (a page the overlay hides gave its keys back when hidden)
+  if modal && !prev.modal && (!shown.isEmpty || st.webTabs.any (·.detached)) then
+    if let some w := st.webTabs[0]? then b.webViewGo w.id "main"
+  -- and when it closes with that page's tab still the focused one, the page gets them back (the backend knows
+  -- whether it had them)
+  if !modal && prev.modal && !shown.isEmpty && st.cur.kind.isWeb && st.focus == .editor then
+    if let some w := st.webTabs[0]? then b.webViewGo w.id "refocus"
   -- round 5 V4: holes where the pixel overlays are (each view: the boxes that meet it)
   let mut holes := #[]
   for (id, x, y, w, h) in shown do
@@ -63,7 +77,7 @@ def webSync (b : Backend) (st : State) (scr : Screen) (prev : WebSync)
       if ox < x + w && x < ox + ow && oy < y + h && y < oy + oh then hs := hs ++ #[ox, oy, ow, oh]
     holes := holes.push (id, hs)
     let was := ((prev.holes.find? (·.1 == id)).map (·.2)).getD #[]
-    if hs != was || (!hs.isEmpty && !prev.shown.contains (id, x, y, w, h)) || (modal && !prev.modal) then b.webViewHoles id hs modal
-  return { live, shown, holes, modal }
+    if hs != was || (!hs.isEmpty && !prevShown.contains (id, x, y, w, h)) || (modal && !prev.modal) then b.webViewHoles id hs modal
+  return { live, shown, holes, modal, win }
 
 end IdeilGui

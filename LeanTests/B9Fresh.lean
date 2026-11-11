@@ -2,6 +2,7 @@ import IdeilGui.Stub
 import IdeilGui.Loop
 import Ideil.UI.EngineBridge
 import Ideil.Project.BlueprintCache
+import LeanTests.Support
 
 /-! Round 5 B9: blueprint freshness, run from `LeanTests/Gui.lean`'s `main`.
 1. The fingerprint's pure parts: Lean headers (`parseImports`), `%doc`, `srcDir`s, path packages,
@@ -24,19 +25,12 @@ docs/decisions/WP5-B9-freshness.md. -/
 namespace B9Fresh
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+open LeanTests.Support (Check evs hasJob withRtTempDir)
 open Ideil.Project
 open Ideil.Project.BlueprintCache
 
-abbrev Check := String → Bool → String → IO Unit
-
-private def hasJob (cs : Array Cmd) (f : AppJob → Bool) : Bool :=
-  cs.any fun | .io j => f j | _ => false
-
 private def evals (cs : Array Cmd) : Array (Nat × String) :=
   cs.filterMap fun | .io (.webTabEval i t _) => some (i, t) | _ => none
-
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
 
 private def write (p : System.FilePath) (t : String) : IO Unit := do
   if let some d := p.parent then Ideil.Rt.IO.mkdirAll d
@@ -206,22 +200,21 @@ def project (check : Check) : IO Unit := do
     check "B9 check: no site → missing" (v5 == .missing) (verdictText v5)
     mkSite root
     -- records in a cache directory, read back after a "restart" (memory cleared)
-    let cdir ← Ideil.Rt.IO.createTempDir
-    let r : Record := { total := fpC.total, global := fpC.global, top := fpC.top, chapters := fpC.chapters, site := (1, 2, 3), files := fpC.files }
-    saveIn (some cdir) root r
-    forget root
-    let back ← loadIn (some cdir) root
-    let names ← Ideil.Rt.IO.listDir cdir
-    check "B9 cache: one JSON record per project (hash of its realpath), read back by a new process"
-      ((back.map (·.total)) == some fpC.total && (back.map (·.site)) == some (1, 2, 3) && names.size == 1 &&
-        (names[0]!).endsWith ".json" && (back.map (·.files.size)) == some fpC.files.size) s!"{names}"
-    forget root
-    let none_ ← loadIn none root
-    check "B9 cache: off (memory only) → nothing after a restart" none_.isNone ""
-    let before ← Ideil.Rt.IO.listDir cdir
-    saveIn none root r
-    check "B9 cache: off writes no file" ((← Ideil.Rt.IO.listDir cdir) == before && (← dir).isNone) ""
-    Ideil.Rt.IO.removeAll cdir
+    withRtTempDir fun cdir => do
+      let r : Record := { total := fpC.total, global := fpC.global, top := fpC.top, chapters := fpC.chapters, site := (1, 2, 3), files := fpC.files }
+      saveIn (some cdir) root r
+      forget root
+      let back ← loadIn (some cdir) root
+      let names ← Ideil.Rt.IO.listDir cdir
+      check "B9 cache: one JSON record per project (hash of its realpath), read back by a new process"
+        ((back.map (·.total)) == some fpC.total && (back.map (·.site)) == some (1, 2, 3) && names.size == 1 &&
+          (names[0]!).endsWith ".json" && (back.map (·.files.size)) == some fpC.files.size) s!"{names}"
+      forget root
+      let none_ ← loadIn none root
+      check "B9 cache: off (memory only) → nothing after a restart" none_.isNone ""
+      let before ← Ideil.Rt.IO.listDir cdir
+      saveIn none root r
+      check "B9 cache: off writes no file" ((← Ideil.Rt.IO.listDir cdir) == before && (← dir).isNone) ""
     -- seeded from the record after a restart: nothing read
     let fpNow ← compute ws info #[]
     forget root

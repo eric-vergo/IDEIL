@@ -203,6 +203,28 @@ and update the commit and date above.
 
 ```
 
+## VS Code theme colours
+
+- Files: `vendor/vscode-theme/vscode-1.146.0.json` (the product's) and `vscode-1.145.2.json` (the
+  round-5 values, rebuilt from the generated Lean file), converted by `scripts/gen-theme-vscode.py` into
+  `Ideil/UI/ThemeVsCode.lean`; `scripts/qa.sh` stage `theme-sync` checks the two agree. Each file holds
+  about 200 colour values per preset (Dark 2026, Dark Modern, Light 2026, Dark+, Light+) and where each
+  came from. `docs/decisions/WP6-X2-theme-sync.md`.
+- Source: the VS Code installed on the development Mac (read-only): the built-in themes
+  (`extensions/theme-defaults`, `"license": "MIT"`), the colour registry defaults compiled into the
+  workbench (`src/vs/platform/theme/common/colors` in <https://github.com/microsoft/vscode>, MIT), the git
+  extension's colours (`extensions/git`, `"license": "MIT"`). 1.146.0 = product.json commit
+  `69047191fc427f2f92828279aae1d90d8eeda7ab`, extracted 2026-11-11. The three `lean4.infoView.*` values
+  are the vscode-lean4 extension's (0.0.240; Apache 2.0, text above).
+- Copyright: Microsoft Corporation. Licence: MIT (text in `vendor/vscode-theme/LICENSE`).
+- Modifications: values selected and evaluated (registry references and transforms resolved, alpha
+  colours pre-blended for the cell grid), not copied as files.
+- Ships in: the compiled theme presets of `ideil` / `ideil-gui` (no file is bundled).
+
+To update: `python3 -I scripts/gen-theme-vscode.py --refresh` (writes `vscode-<version>.json` and prints
+the slot changes against the product); moving the product to it is a decision (set `PRODUCT`,
+regenerate the Lean file and the goldens); update the version, commit and date here.
+
 ## Codicons (VS Code icon font)
 
 - Files: `vendor/codicons/codicon.ttf` and `vendor/codicons/codicon.css` (unchanged copies), converted by

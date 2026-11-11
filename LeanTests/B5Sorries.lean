@@ -3,6 +3,8 @@ import IdeilGui.Loop
 import IdeilGui.Menu
 import IdeilGui.Script
 import Ideil.Project.Search
+import LeanTests.Support
+import LeanTests.Support.Mouse
 
 /-! Round 4 B5: the project-wide sorry tracker (`Ideil/UI/Sorries.lean`,
 `Ideil/UI/RunSorries.lean`, `Project.Search.sorryHits`), run from
@@ -16,15 +18,9 @@ commands and the Blueprint menu, and the cells `tests/gui/sorry_tracker_mouse.tx
 namespace B5Sorries
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui Ideil.Project
+open LeanTests.Support (Check cmd evs hasJob withTempDir)
+open LeanTests.Support.Mouse (click)
 
-abbrev Check := String → Bool → String → IO Unit
-
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
-private def cmd (s : State) (c : Command) : State × Array Cmd := evs s [.app (.command c)]
-private def press (c r : Nat) : List Event :=
-  [.mouse { kind := .press, button := .left, col := c, row := r }, .mouse { kind := .release, button := .left, col := c, row := r }]
-private def hasJob (cs : Array Cmd) (f : AppJob → Bool) : Bool := cs.any fun | .io j => f j | _ => false
 private def row (text : String) : AuditRow := { text, ok := false, path := "", pos := none }
 
 def textA : String := "theorem a1 : True := by\n  sorry\n-- sorry in a comment\ndef a2 : Nat := sorry\n"
@@ -92,20 +88,19 @@ def run (check : Check) : IO Unit := do
     Sorries.declBefore #["  sorry", "theorem x : True := sorry"] 0 == "" && Sorries.declBefore #[] 3 == "") s!"{dl.map Sorries.declName?}"
   check "B5 declName?: not a declaration" (Sorries.declName? "  simp [foo]" == none && Sorries.declName? "open Nat in" == none && Sorries.declName? "" == none) ""
   -- 3. sorryHits on a temp tree
-  let tmp ← IO.FS.createTempDir
-  IO.FS.createDirAll (tmp / "sub")
-  IO.FS.createDirAll (tmp / ".lake" / "packages")
-  IO.FS.writeFile (tmp / "A.lean") textA
-  IO.FS.writeFile (tmp / "sub" / "B.lean") textB
-  IO.FS.writeFile (tmp / ".lake" / "packages" / "X.lean") "theorem x : True := sorry\n"
-  IO.FS.writeFile (tmp / "notes.txt") "sorry\n"
-  let disk ← Search.sorryHits tmp
-  check "B5 sorryHits: 3 hits, sorted by path, .lake and non-Lean files skipped, decl names" (disk.size == 3 &&
-    disk[0]? == some { path := tmp / "A.lean", line := 1, col := 2, text := "  sorry", decl := "a1" } &&
-    disk[1]? == some { path := tmp / "A.lean", line := 3, col := 16, text := "def a2 : Nat := sorry", decl := "a2" } &&
-    disk[2]? == some { path := tmp / "sub" / "B.lean", line := 1, col := 22, text := "theorem b1 : 1 = 1 := sorry", decl := "b1" }) s!"{repr disk}"
-  check "B5 sorryHits: the cap" ((← Search.sorryHits tmp (cap := 1)).size ≤ 2) ""
-  IO.FS.removeDirAll tmp
+  withTempDir fun tmp => do
+    IO.FS.createDirAll (tmp / "sub")
+    IO.FS.createDirAll (tmp / ".lake" / "packages")
+    IO.FS.writeFile (tmp / "A.lean") textA
+    IO.FS.writeFile (tmp / "sub" / "B.lean") textB
+    IO.FS.writeFile (tmp / ".lake" / "packages" / "X.lean") "theorem x : True := sorry\n"
+    IO.FS.writeFile (tmp / "notes.txt") "sorry\n"
+    let disk ← Search.sorryHits tmp
+    check "B5 sorryHits: 3 hits, sorted by path, .lake and non-Lean files skipped, decl names" (disk.size == 3 &&
+      disk[0]? == some { path := tmp / "A.lean", line := 1, col := 2, text := "  sorry", decl := "a1" } &&
+      disk[1]? == some { path := tmp / "A.lean", line := 3, col := 16, text := "def a2 : Nat := sorry", decl := "a2" } &&
+      disk[2]? == some { path := tmp / "sub" / "B.lean", line := 1, col := 22, text := "theorem b1 : 1 = 1 := sorry", decl := "b1" }) s!"{repr disk}"
+    check "B5 sorryHits: the cap" ((← Search.sorryHits tmp (cap := 1)).size ≤ 2) ""
   -- 4. mergeSorries
   let root : System.FilePath := "/w"
   let stale : Array SorryHit := #[{ path := "/w/A.lean", line := 0, col := 20, text := "x", decl := "old" },
@@ -147,7 +142,7 @@ def run (check : Check) : IO Unit := do
   let pt := statusText t3
   let pIdx := (RunChrome.findSubLast pt "| ? 3 sorries").getD 0
   check "B5 statusHit (plain bar)" (RunChrome.statusHit t3 (pIdx + 4) == some .sorries && RunChrome.statusHit t3 (pIdx + 1) == none) s!"{pIdx} {pt}"
-  let (k1, kc) := evs g3 (press sc.1 sc.2)
+  let (k1, kc) := evs g3 (click sc.1 sc.2)
   check "B5 a click on the status item opens the tracker (scan job, the Sorries tab focused)" (k1.panel.tab == .sorries && k1.focus == .panel &&
     k1.build.visible && hasJob kc (· == .scanSorries "/w")) s!"{repr kc}"
   check "B5 shapeAt: hand over the status item" (IdeilGui.shapeAt g3 sc.1 sc.2 == .pointingHand) ""
@@ -191,10 +186,10 @@ def run (check : Check) : IO Unit := do
   let (_, c5c) := evs { g with focus := .editor } [.key (.ctrl 's')]
   check "B5 a save before the tracker was opened scans nothing" (!hasJob c5c (fun | .scanSorries _ => true | _ => false)) ""
   let (soRef, rows) := listCells s2
-  let (_, c6) := evs s2 (press soRef.1 soRef.2)
+  let (_, c6) := evs s2 (click soRef.1 soRef.2)
   check "B5 [Refresh] click → a scan job" (hasJob c6 (· == .scanSorries "/w")) s!"{soRef}"
   check "B5 shapeAt: hand over [Refresh]" (IdeilGui.shapeAt s2 soRef.1 soRef.2 == .pointingHand) ""
-  let (s7, c7) := evs s2 (press (rows 3).1 (rows 3).2)
+  let (s7, c7) := evs s2 (click (rows 3).1 (rows 3).2)
   check "B5 a click on a row jumps (one click)" (c7.contains (.openFile "/w/C.lean" false (some ⟨4, 2⟩)) && s7.focus == .editor) s!"{rows 3} {repr c7}"
   let (s7b, _) := evs { s2 with focus := .editor } [.mouse { kind := .press, button := .left, col := soRef.1 + 40, row := soRef.2 }]
   check "B5 a press on the button row beside the button only focuses the panel" (s7b.focus == .panel && s7b.panel.sorrySel == s2.panel.sorrySel) ""

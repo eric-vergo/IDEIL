@@ -97,7 +97,8 @@ structure ImageDraw where
   /-- Round 5 V3: `x y w h` are window points (the composed layout), not cells. -/
   pt : Bool := false
   /-- Round 6 M2 (`mem` images, drawn at their own pixel size): `1` inline math (centred in its
-  cells, on the row's text baseline), `2` a display block (at the left, centred vertically). -/
+  cells, on the row's text baseline; `5` / `9`: flush right / left in its cells), `2` a display
+  block (at the left, centred vertically). -/
   place : Nat := 0
   /-- Round 6 M2: the rectangle the drawing is clipped to (the units of `x y w h`); `none`: its own. -/
   clip : Option (Nat × Nat × Nat × Nat) := none

@@ -1,5 +1,6 @@
 import LeanTests.V3Chrome
 import IdeilGui.Loop
+import LeanTests.Support
 
 /-! Round 6 A1b checks (the logo mark on the Welcome page, `docs/decisions/WP6-A1b-logo-applied.md`),
 run from `LeanTests/Gui.lean`'s `main`: with a logo the page has exactly one image op, the bundled
@@ -10,8 +11,7 @@ backend (`IdeilGui.drawChrome`) and the shell's metrics carry the backend's `log
 namespace R6A1bLogo
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
+open LeanTests.Support (Check)
 
 def images (ops : Array ChromeOp) : Array ChromeOp := ops.filter (· matches .image ..)
 

@@ -5,6 +5,7 @@
 #   IDEIL_QA_DOCS=off      skips the docs gate (scripts/docs-build.sh)
 # Prints one PASS/FAIL summary line; exits non-zero on any failure.
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$HERE" || exit 2
 # shellcheck source=env.sh
@@ -22,6 +23,8 @@ export IDEIL_QA_QUICK=$QUICK
 
 LOG_DIR="${IDEIL_QA_LOG_DIR:-$HERE/.lake/qa}"
 mkdir -p "$LOG_DIR"
+# round 6 X1: the crashdump stage at the end fails if this run added crash dumps (Crashpad folders)
+bash scripts/crashdump-check.sh snapshot "$LOG_DIR/crashdump.before" >/dev/null; export IDEIL_CRASHDUMP_ROOT="$HERE"
 START=$(date +%s)
 declare -a RESULTS=()
 FAILED=0
@@ -63,10 +66,13 @@ if [ $FAILED -eq 0 ]; then
   # round 6 A2: the product is IDEiL in every tracked text file (historical documents on scripts/brand-allow.txt)
   stage brand-selftest 60 bash scripts/brand-check.sh --selftest
   stage brand 60 bash scripts/brand-check.sh
+  stage crashdump-selftest 60 bash scripts/crashdump-check.sh selftest  # round 6 X1
   stage engine-unit-build 600 lake build --wfail ideil-engine-test
   stage engine-unit 120 ./.lake/build/bin/ideil-engine-test
   stage abbrev-sync 30 python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Edit/AbbrevTable.lean
-  stage theme-sync 60 python3 -I scripts/gen-theme-vscode.py --check  # round 5 V2 (SKIP without VS Code)
+  stage theme-sync 60 python3 -I scripts/gen-theme-vscode.py --check --self-test  # round 5 V2; round 6 X2: against vendor/vscode-theme, no installed VS Code needed
+  # QA9-114: mac-menu-check.sh refuses the installed app (with a fake `open`: nothing is launched)
+  stage menu-check-guard 30 bash tests/gui/menu_check_guard.sh
   # WP5-T1: docs/FEATURES.md names a row for every command / menu entry / key / setting, and only tests that exist
   stage feature-coverage 600 bash scripts/feature-coverage.sh
   # 15-minute budget for the whole PTY suite
@@ -76,6 +82,7 @@ if [ $FAILED -eq 0 ]; then
   if [ "${IDEIL_QA_DOCS:-on}" = off ]; then RESULTS+=("docs=skip"); echo "== docs: skipped (IDEIL_QA_DOCS=off)"
   else stage docs 1800 bash scripts/docs-build.sh; fi
 fi
+stage crashdump 300 bash scripts/crashdump-check.sh compare "$LOG_DIR/crashdump.before"  # round 6 X1
 
 ELAPSED=$(( $(date +%s) - START ))
 MODE=full; [ $QUICK -eq 1 ] && MODE=quick

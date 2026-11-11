@@ -6,6 +6,7 @@ import Ideil.Engine.Embedded.Spans
 import Ideil.Engine.Embedded.GoalHover
 import Ideil.Engine.Embedded.CodeActions
 import Ideil.UI.EngineBridge
+import LeanTests.Support.Check
 
 /-!
 `ideil-engine-test`: unit tests of the embedded engine's pure helpers that need `Lean.*`
@@ -16,15 +17,11 @@ commands, `tagOf` on hand-built messages (WP3-E1a); worker protocol JSON round t
 
 open Lean Ideil.Engine Ideil.Engine.Embedded
 
-structure Result where
-  passed : Nat := 0
-  failed : Nat := 0
+open LeanTests.Support (Result count)
 
-def check (r : IO.Ref Result) (name : String) (ok : Bool) (detail : String := "") : IO Unit := do
-  if ok then r.modify fun x => { x with passed := x.passed + 1 }
-  else
-    r.modify fun x => { x with failed := x.failed + 1 }
-    IO.eprintln s!"FAIL: {name}{if detail.isEmpty then "" else s!" ({detail})"}"
+/-- One check; a failure prints `FAIL: <name> (<detail>)`. -/
+def check (r : IO.Ref Result) (name : String) (ok : Bool) (detail : String := "") : IO Unit :=
+  count r name ok fun _ => s!"FAIL: {name}{if detail.isEmpty then "" else s!" ({detail})"}"
 
 def diag (sev : Severity) (tag? : Option DiagTag := none) : Diagnostic :=
   { range := ⟨⟨0, 0⟩, ⟨0, 1⟩⟩, severity := sev, message := "m", tag? }

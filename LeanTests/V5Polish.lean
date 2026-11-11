@@ -1,4 +1,5 @@
 import LeanTests.V3Chrome
+import LeanTests.Support
 
 /-! Round 5 V5 checks (the polish after the visual review, `docs/status/WP5-V5.md`), run from
 `LeanTests/Gui.lean`'s `main`: the pixel popups (VIS-033), the pane sizes in points (VIS-046), the
@@ -7,6 +8,7 @@ icon gaps (VIS-023), the tab strip scrolling by points (VIS-024/045), the 1 poin
 namespace V5Polish
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui V3Chrome
+open LeanTests.Support (Check)
 
 /-- A shown hover: signature, docstring, link. -/
 def withHover (s : State) : State :=

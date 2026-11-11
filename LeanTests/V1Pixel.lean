@@ -3,6 +3,7 @@ import IdeilGui.Loop
 import IdeilGui.Render
 import IdeilGui.WebSync
 import Ideil.UI.PxFrame
+import LeanTests.Support
 
 /-! Round 5 V1 checks (pixel chrome foundation, `docs/decisions/WP5-V1-pixel-chrome.md`), run from
 `LeanTests/Gui.lean`'s `main`: the stub's log line for every primitive, `PxLayout` invariants at
@@ -12,17 +13,13 @@ targets (in points = in cells), the pixel status bar through the reducer and the
 namespace V1Pixel
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
+open LeanTests.Support (guiDoc Check)
 
 /-- A GUI state with the chrome on and the pixel geometry of a `w × h` point window (Menlo 12 at
 `dpi`: a 7.22 × 18 point cell). -/
 def guiPx (w h : Nat) (dpi : Nat := 200) (m : UiMetrics := {}) : State :=
   let g : PxGeom := { winW := w, winH := h, cellW := 722, cellH := 1800, dpi }
-  let s : State := { docs := #[{ doc := { path := "/w/a.lean" }, buf := Buffer.ofString "def a := 1\ndef b := 2\n" }],
-                     cols := g.cols, rows := g.rows, isGui := true }
-  let s := { s with tree := FileTree.ofRoot "/w" "/", prefs := { s.prefs with sidebar := true } }.initTheme {}
-  let s := ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  let s := guiDoc "/w/a.lean" "def a := 1\ndef b := 2\n" g.cols g.rows
   let s := { s with pxGeom := some g, uiMetrics := m }
   -- round 5 V3: the grid the composed layout fits in the window
   let (cols, rows) := PxFrame.fitGrid s g

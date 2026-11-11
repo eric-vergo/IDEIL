@@ -13,7 +13,9 @@ math, and the GUI's placeholder until the KaTeX bitmap is ready
   unknown commands stay as `\cmd`.
 * `^x` / `^{…}` and `_x` / `_{…}` become super- / subscript characters when every character has
   one, else `^(…)` / `_(…)`.
-* `\frac{a}{b}` → `a⁄b` (parenthesised parts when longer than one symbol), `\sqrt{x}` → `√x`,
+* `\frac{a}{b}` → `a⁄b` (parenthesised parts when longer than one symbol), `\sqrt{x}` → `√x`
+  (`\sqrt[3]{x}` → `∛x`, `\sqrt[n]{x}` → `ⁿ√x`), `\binom{n}{k}` → `C(n,k)`, `\pmod{n}` → ` (mod n)`,
+  accents precomposed where Unicode has the letter (`\hat{a}` → `â`, `\bar{x}` → `x‾`, `\vec{v}` → `→v`),
   `\mathbb{R}` → `ℝ`, `\mathcal{C}` → `𝒞`; `\text`, `\mathrm`, `\operatorname`, `\mathbf`, … keep
   their argument; `\left` / `\right` vanish; braces group; runs of blanks become one space.
 -/
@@ -130,6 +132,36 @@ private def squash (s : String) : String := Id.run do
       out := out.push c; blank := false
   return out
 
+/-- The accent commands and their precomposed letters (`\hat{a}` → `â`); a letter with none
+takes the fallback mark after it (`\hat{x}` → `x^`: the terminal draws no combining marks). -/
+private def accents : List (String × List (Char × Char) × String) :=
+  [("hat", [('a', 'â'), ('e', 'ê'), ('i', 'î'), ('o', 'ô'), ('u', 'û'), ('c', 'ĉ'), ('g', 'ĝ'), ('h', 'ĥ'),
+     ('j', 'ĵ'), ('s', 'ŝ'), ('w', 'ŵ'), ('y', 'ŷ'), ('z', 'ẑ'), ('A', 'Â'), ('E', 'Ê'), ('I', 'Î'),
+     ('O', 'Ô'), ('U', 'Û')], "^"),
+   ("widehat", [], "^"),
+   ("bar", [('a', 'ā'), ('e', 'ē'), ('i', 'ī'), ('o', 'ō'), ('u', 'ū'), ('y', 'ȳ'), ('g', 'ḡ'),
+     ('A', 'Ā'), ('E', 'Ē'), ('I', 'Ī'), ('O', 'Ō'), ('U', 'Ū'), ('Y', 'Ȳ')], "‾"),
+   ("overline", [], "‾"),
+   ("tilde", [('a', 'ã'), ('e', 'ẽ'), ('i', 'ĩ'), ('n', 'ñ'), ('o', 'õ'), ('u', 'ũ'), ('v', 'ṽ'),
+     ('y', 'ỹ'), ('A', 'Ã'), ('N', 'Ñ'), ('O', 'Õ')], "~"),
+   ("widetilde", [], "~"),
+   ("dot", [('a', 'ȧ'), ('b', 'ḃ'), ('c', 'ċ'), ('d', 'ḋ'), ('e', 'ė'), ('f', 'ḟ'), ('g', 'ġ'),
+     ('h', 'ḣ'), ('m', 'ṁ'), ('n', 'ṅ'), ('o', 'ȯ'), ('p', 'ṗ'), ('r', 'ṙ'), ('s', 'ṡ'), ('t', 'ṫ'),
+     ('w', 'ẇ'), ('x', 'ẋ'), ('y', 'ẏ'), ('z', 'ż')], "˙"),
+   ("ddot", [('a', 'ä'), ('e', 'ë'), ('i', 'ï'), ('o', 'ö'), ('u', 'ü'), ('y', 'ÿ'), ('x', 'ẍ'),
+     ('t', 'ẗ'), ('A', 'Ä'), ('O', 'Ö'), ('U', 'Ü')], "¨")]
+
+/-- `\hat{a}` and the other accents on an approximated argument: one precomposed letter, else
+the argument then the mark; `\vec{v}` → `v⃗` is not drawable, so `→v`. -/
+private def accent (name a : String) : Option String :=
+  if name == "vec" || name == "overrightarrow" then some ("→" ++ atom a) else
+  match accents.find? (·.1 == name) with
+  | none => none
+  | some (_, pre, mark) =>
+    match a.trimAscii.toString.toList with
+    | [c] => some ((pre.lookup c).map String.singleton |>.getD (String.singleton c ++ mark))
+    | _ => some (atom a ++ mark)
+
 mutual
 
 /-- Approximate `cs[i:]` up to a closing `}` at depth 0 (when `inGroup`): text and the index
@@ -182,8 +214,34 @@ partial def cmd (cs : Array Char) (i : Nat) : String × Nat := Id.run do
     let (b, j2) := arg cs j1
     return (atom a ++ "⁄" ++ atom b, j2)
   if name == "sqrt" then
+    -- `\sqrt[n]{x}`: `∛x`, `∜x`, else the index raised (`ⁿ√x`)
+    let k := Id.run do
+      let mut k := j
+      while k < cs.size && cs[k]! == ' ' do k := k + 1
+      return k
+    if k < cs.size && cs[k]! == '[' then
+      let e := Id.run do
+        let mut e := k + 1
+        while e < cs.size && cs[e]! != ']' do e := e + 1
+        return e
+      let n := (go (cs.extract (k + 1) e) 0 false).1
+      let (a, j1) := arg cs (e + 1)
+      let n := n.trimAscii.toString
+      let root := if n == "3" then "∛" else if n == "4" then "∜" else script true n ++ "√"
+      return (root ++ atom a, j1)
     let (a, j1) := arg cs j
     return ("√" ++ atom a, j1)
+  if name == "binom" || name == "dbinom" || name == "tbinom" then
+    let (a, j1) := arg cs j
+    let (b, j2) := arg cs j1
+    return ("C(" ++ a.trimAscii.toString ++ "," ++ b.trimAscii.toString ++ ")", j2)
+  if name == "pmod" then
+    let (a, j1) := arg cs j
+    return (" (mod " ++ a.trimAscii.toString ++ ")", j1)
+  if name == "bmod" || name == "mod" then return (" mod ", j)
+  if (accents.any (·.1 == name)) || name == "vec" || name == "overrightarrow" then
+    let (a, j1) := arg cs j
+    return ((accent name a).getD a, j1)
   if name == "mathbb" || name == "mathcal" || name == "mathscr" then
     let (a, j1) := arg cs j
     return (String.ofList (a.toList.map (letterFont (name == "mathbb"))), j1)

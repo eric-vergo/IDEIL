@@ -10,6 +10,7 @@
 # PASS: exit 0 and every shot written; the shot paths are printed.
 # Usage: bash scripts/gui-smoke.sh [out-dir]   (default /tmp/ideil-gui-smoke)
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "gui-smoke: SKIP (not macOS)"; exit 0; }

@@ -105,6 +105,10 @@ def declFoundMsg (s : State) (name : String) (loc? : Option (System.FilePath × 
     -- F-12 (stale message): the jump's "Looking for … / Opening …:…" is answered by the file
     let s := if s.message.startsWith "Looking for " || (s.message.startsWith "Opening " && s.message.endsWith "…")
       then { s with message := "" } else s
+    -- QA9-112: the line is the file's on disk; an open tab with unsaved edits is searched again
+    let ln := match s.allDocs.find? (fun d => d.doc.path == p && d.doc.dirty) with
+      | some d => ((Search.declLine? d.buf.lines name).map (·.1)).getD ln
+      | none => ln
     s.gotoLocation { path := p, selection := (⟨ln, 0⟩, ⟨ln, 0⟩) }
   | none => ({ s with message := s!"{name} was not found in the project's .lean files (Mathlib? use Go to Definition from a use)" }, #[])
 
@@ -271,7 +275,10 @@ def webTabEvent (s : State) (kind : String) (id : Nat) (arg : String) : State ×
   if kind.startsWith "viewer" then
     let next : Array Cmd := #[.io .viewerNext]
     match kind with
-    | "viewerOpened" => ({ s with message := s!"Blueprint viewer open: {arg}" }, next)
+    -- the viewer also shows the manual (Help: Documentation in the terminal): it says which
+    | "viewerOpened" =>
+      let what := if s.message.startsWith "Opening the documentation viewer" then "Documentation" else "Blueprint"
+      ({ s with message := s!"{what} viewer open: {arg}" }, next)
     | "viewerEnded" => (s, #[])
     | "viewerOff" => ({ s with message := RunWeb.viewerOffMsg }, #[.openUrl arg])  -- F-12 (QA8-105)
     | "viewer-jump" => let (s, c) := s.webJump arg; (s, c ++ next)

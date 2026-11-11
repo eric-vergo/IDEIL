@@ -2,6 +2,8 @@ import IdeilGui.Stub
 import IdeilGui.Loop
 import IdeilGui.Render
 import IdeilGui.Script
+import LeanTests.Support
+import LeanTests.Support.Mouse
 
 /-! WP4-P1 checks (the quick pick and the mouse, the command bar's right-press menu, the GUI
 script `menu` step), run from `LeanTests/Gui.lean`'s `main`: the geometry against the drawn
@@ -11,17 +13,8 @@ cell coordinates `tests/gui/quickpick_mouse.txt` uses (docs/decisions/WP4-P1-pic
 namespace P1PickMouse
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
-
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
-
-private def mouse (k : MouseKind) (c r : Nat) (b : MouseButton := .left) : Event :=
-  .mouse { kind := k, button := b, col := c, row := r }
-private def press (c r : Nat) (b : MouseButton := .left) : Event := mouse .press c r b
-private def release (c r : Nat) : Event := mouse .release c r .left
-private def click (c r : Nat) : List Event := [press c r, release c r]
+open LeanTests.Support (Check evs)
+open LeanTests.Support.Mouse (click mouse press release)
 
 private def text : String := "def a := 1\ndef b := 2\ndef c := 3\ndef d := 4\ndef e := 5\ndef f := 6\ndef g := 7"
 

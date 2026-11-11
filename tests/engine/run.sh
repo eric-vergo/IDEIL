@@ -7,6 +7,7 @@
 #   tests/engine/run.sh            # run (builds ideil-engine first)
 #   tests/engine/run.sh --update   # regenerate *.expected from the embedded engine
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 cd "$root" || exit 1

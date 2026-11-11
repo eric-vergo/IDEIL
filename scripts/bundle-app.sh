@@ -30,6 +30,7 @@
 # --no-docs leaves the manual out (Help ▸ Documentation then says it is not built)
 # CODESIGN_IDENTITY (or IDEIL_SIGN_IDENTITY) overrides the ad-hoc signature ("-"), see docs/MAC-APP.md; RAYLIB_PREFIX as in the lakefile.
 set -eu
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 # shellcheck disable=SC1091
@@ -160,7 +161,22 @@ fi
 if [ "$dmg" = 1 ]; then
   img="$out/IDEiL-$version-arm64.dmg"; rm -f "$img"
   echo "== hdiutil $img"
-  hdiutil create -quiet -volname IDEiL -srcfolder "$app" -ov -format UDZO "$img"
+  # QA9-113: the app beside an `Applications` link (drag to install); no Finder window layout (it
+  # needs Finder scripting or a .DS_Store writer: not used). The staging copy is an APFS clone.
+  stage="$(mktemp -d /tmp/ideil-dmg.XXXXXX)"
+  cp -c -R "$app" "$stage/IDEiL.app" 2>/dev/null || cp -R "$app" "$stage/IDEiL.app"
+  ln -s /Applications "$stage/Applications"
+  hdiutil create -quiet -volname IDEiL -srcfolder "$stage" -ov -format UDZO "$img"
+  rm -rf "$stage"
+  # check the image: exactly IDEiL.app and the Applications link
+  mnt="$(mktemp -d /tmp/ideil-dmgmnt.XXXXXX)"
+  if hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$mnt" "$img"; then
+    items="$(ls -A "$mnt" | grep -v '^\.' | paste -sd' ' -)"; link="$(readlink "$mnt/Applications")"
+    hdiutil detach -quiet "$mnt" || hdiutil detach -quiet -force "$mnt"
+    if [ "$items" = "Applications IDEiL.app" ] && [ "$link" = /Applications ]; then echo "   dmg: IDEiL.app + Applications link"
+    else echo "   dmg: FAIL (items: $items; link: $link)"; rmdir "$mnt" 2>/dev/null; exit 1; fi
+  else echo "   dmg: FAIL (could not attach $img)"; rmdir "$mnt" 2>/dev/null; exit 1; fi
+  rmdir "$mnt" 2>/dev/null
   echo "   $(du -sh "$img" | cut -f1) $img"
 fi
 

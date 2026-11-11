@@ -1,6 +1,7 @@
 import IdeilGui.Stub
 import IdeilGui.Loop
 import IdeilGui.Palette
+import LeanTests.Support
 
 /-! Round 5 V2 checks (Dark 2026 as the GUI default, `docs/decisions/WP5-V2-dark-2026.md`), run
 from `LeanTests/Gui.lean`'s `main`: the generated VS Code tables (one row per slot, in slot order;
@@ -12,8 +13,7 @@ pick and the commands. -/
 namespace V2Theme
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
+open LeanTests.Support (Check)
 
 def tables : List (String × Array ThemeVsCode.Row) :=
   [("dark2026", ThemeVsCode.dark2026Rows), ("darkModern", ThemeVsCode.darkModernRows),

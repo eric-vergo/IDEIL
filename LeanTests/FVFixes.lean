@@ -2,6 +2,7 @@ import IdeilGui.Stub
 import IdeilGui.Keys
 import IdeilGui.Loop
 import Ideil.UI.EngineBridge
+import LeanTests.Support
 
 /-! F-V (fix pass for the end-of-round verification V) regression checks for QA6-519..523
 (docs/decisions/WP3-FV-fixes.md), run from `LeanTests/Gui.lean`'s `main` on pure state and the
@@ -11,8 +12,7 @@ stub backend. The engine side (the `Try exact? here` search, the watchdog rule) 
 namespace FVFixes
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
+open LeanTests.Support (Check)
 
 def keyOf (s : String) : Option Event := (Input.decodeStringEv s)[0]?
 

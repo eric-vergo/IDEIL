@@ -4,6 +4,8 @@ import IdeilGui.Menu
 import IdeilGui.Script
 import IdeilGui.Mouse
 import Ideil.UI.MenuTree
+import LeanTests.Support
+import LeanTests.Support.Mouse
 
 /-! Round 4 M3: menus everywhere, run from `LeanTests/Gui.lean`'s `main`: the macOS bar's layout
 (`IdeilGui/Menu.lean` from `Ideil/UI/MenuTree.lean`), the coverage rule (every `Command` is in a
@@ -15,15 +17,9 @@ the status bar's right-press panel menu, and the cells of `tests/gui/menus_mouse
 namespace M3Menus
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+open LeanTests.Support (guiDocs Check evs keys)
+open LeanTests.Support.Mouse (click mouse)
 
-abbrev Check := String → Bool → String → IO Unit
-
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
-private def keys (s : State) (ks : List Key) : State × Array Cmd := evs s (ks.map fun k => .key k {})
-private def mouse (k : MouseKind) (c r : Nat) (b : MouseButton := .left) : Event :=
-  .mouse { kind := k, button := b, col := c, row := r }
-private def click (c r : Nat) (b : MouseButton := .left) : List Event := [mouse .press c r b, mouse .release c r b]
 private def doc (p : String) (text : String) : EditorDoc :=
   { buf := Buffer.ofString text, doc := { path := p, existed := true, displayName := p } }
 private def menu? (s : State) : Option ContextMenu :=
@@ -52,9 +48,7 @@ def tui (cols := 120) (rows := 40) : State :=
 
 /-- The GUI the script runs at: 140×40, the sidebar, the command bar and the chrome on. -/
 def gui (cols := 140) (rows := 40) : State :=
-  let s : State := { docs := #[doc "/w/ok.lean" "theorem t : True := trivial\n"], cols, rows, isGui := true }
-  let s := { s with tree := FileTree.ofRoot "/w" "/", prefs := { s.prefs with sidebar := true } }.initTheme {}
-  ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  guiDocs #[doc "/w/ok.lean" "theorem t : True := trivial\n"] cols rows
 
 /-- The commands reachable from a context menu (`ContextMenu.for*`, every variant with its options
 on): `.command c` rows and the tab menu's `.tabThen _ c` rows. -/

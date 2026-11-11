@@ -56,19 +56,27 @@ def score (query cand : String) : Option Nat := Id.run do
       | none => pure ()
   return best
 
-/-- F-2 (QA6-204): quick open's path queries. Without `/` this is `score`. With it, the
-query's directories (`Check/`, `Ch/Ba`) match the candidate's leading path segments one by
-one (fuzzy inside each), and the last part matches the rest of the path. -/
-def pathScore (query cand : String) : Option Nat := do
-  if !query.contains '/' then return ← score query cand
-  let qs := query.splitOn "/"
-  let cs := cand.splitOn "/"
+/-- F-2 (QA6-204): quick open's path queries. The query's directories (`Check/`, `Ch/Ba`) match
+the path segments `cs` one by one (fuzzy inside each), and the last part matches the rest. -/
+def pathScoreAt (qs cs : List String) : Option Nat := do
   let dirs := qs.dropLast
   if cs.length < dirs.length + 1 then none
   let mut total := 0
   for (q, c) in dirs.zip cs do
     total := total + (← score q c) + 1
   return total + (← score (qs.getLast?.getD "") ("/".intercalate (cs.drop dirs.length)))
+
+/-- `pathScoreAt` from the candidate's first segment, else from a later one (`Blueprint/Partial`
+finds `blueprint/RokickiBlueprint/PartialSums.lean`, as VS Code's quick open; F-1), the earliest
+start that matches; a match from the first segment scores higher. -/
+def pathScore (query cand : String) : Option Nat := Id.run do
+  if !query.contains '/' then return score query cand
+  let qs := query.splitOn "/"
+  let cs := cand.splitOn "/"
+  if let some s := pathScoreAt qs cs then return some (s + 1)
+  for k in [1:cs.length] do
+    if let some s := pathScoreAt qs (cs.drop k) then return some s
+  return none
 
 /-- Indices of the matching candidates with their scores, best first; ties: shorter
 candidate first, then the original order. The empty query keeps the original order.

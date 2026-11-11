@@ -1,6 +1,7 @@
 import IdeilGui.Stub
 import IdeilGui.Loop
 import Ideil.UI.EngineBridge
+import LeanTests.Support
 
 /-! Inline math preview, the pure model (run from `LeanTests/Gui.lean`'s `main`):
 1. `MathScan.scanLines`: a table of Lean / Markdown / Verso cases (each delimiter, escapes, nested
@@ -21,9 +22,8 @@ import Ideil.UI.EngineBridge
 namespace R6M1Math
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui Ideil.Lang
+open LeanTests.Support (Check frame)
 open Ideil.Lang.MathScan
-
-abbrev Check := String → Bool → String → IO Unit
 
 /-- Substring test. -/
 def has (s sub : String) : Bool := (s.splitOn sub).length > 1
@@ -195,8 +195,6 @@ def tui (path : String) (txt : String) (on : Bool := true) (cols : Nat := 80) (r
   let d : EditorDoc := ({ buf := Buffer.ofString txt, doc := { path := path } } : EditorDoc).withLang
   { State.ofDoc d cols rows with mathPreview := on }
 
-def frame (s : State) : Screen := render s.prepareFrame s.cols s.rows
-
 def at' (s : State) (p : Pos) : State := (s.setBuf (s.buf.setCursor p)).prepareFrame
 
 def key (s : State) (k : Key) (m : Mods := {}) : State := ((update s (.key k m)).1).prepareFrame
@@ -269,10 +267,14 @@ def editorChecks (check : Check) : IO Unit := do
   let (g1, _) := update (tui "/tmp/m1/A.lean" src (on := false)) (.app (.command .toggleMathPreview))
   check "R6M1 command: Lean: Toggle Math Preview turns it on" (g1.mathPreview && has g1.message "Math preview on" &&
     Command.toggleMathPreview.title == "Lean: Toggle Math Preview" && Command.all.contains .toggleMathPreview) g1.message
-  check "R6M1 config: default off, written once toggled, read back"
-    ((tui "a.lean" "" (on := false)).uiConfig.mathPreview == none && g1.uiConfig.mathPreview == some true &&
-     (UIConfig.ofText g1.uiConfig.toText).mathPreview == some true &&
-     ((tui "a.lean" "" (on := false)).withConfig (some (some (UIConfig.ofText "mathPreview = on\n")))).mathPreview) g1.uiConfig.toText
+  -- F-1: the default is on (`State.mathPreviewDefault`); a value is written once toggled away from it
+  let (gOff, _) := update (tui "/tmp/m1/A.lean" src) (.app (.command .toggleMathPreview))
+  check "R6M1 config: default on, written once toggled off, read back"
+    (State.mathPreviewDefault && (tui "a.lean" "").uiConfig.mathPreview == none && g1.uiConfig.mathPreview == none &&
+     gOff.uiConfig.mathPreview == some false && (UIConfig.ofText gOff.uiConfig.toText).mathPreview == some false &&
+     !((tui "a.lean" "").withConfig (some (some (UIConfig.ofText "mathPreview = off\n")))).mathPreview &&
+     ((tui "a.lean" "" (on := false)).withConfig (some (some (UIConfig.ofText "sidebar = on\n")))).mathPreview &&
+     ((tui "a.lean" "" (on := false)).withConfig (some (some (UIConfig.ofText "mathPreview = on\n")))).mathPreview) gOff.uiConfig.toText
   let toml := (tui "/tmp/m1/lakefile.toml" "# $x$" ).prepareFrame
   check "R6M1 other languages: no preview" (!toml.mathActive && (textRow toml (frame toml) 0).startsWith "# $x$") ""
   -- Markdown and Verso tabs
