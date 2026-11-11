@@ -41,7 +41,31 @@ still triggers abbreviations (only comments / docstrings / Markdown are guarded)
 
 ## Acceptance (merged tree)
 
-(filled in below by the acceptance run)
+Run 2026-11-11 on `wt-m2` with main `d1cef57` (M1, A2, A1b) merged (`02faaa3`; keep-both in `Backend.lean`,
+`Raylib.lean`, `bundle-app.sh`). **A3 had not merged when this ran**: the overseer merges A3 first and reruns,
+or merges M2 and reruns after A3 (M2's web-view code is in new files only; no file A3 touches but
+`gui-smoke.sh`, `FEATURES.md`, `PURITY.md` rows, keep-both).
+
+| Check | Result |
+|---|---|
+| `lake build --wfail` (+ test executables) | ok, no warnings |
+| `ideil-test` | unit: 1076 passed, 0 failed |
+| `ideil-gui-test` | gui stub: 2496 passed, 0 failed (main 2320 + A1b + M1 → 2436 before M2; + 60 `R6M2Math`) |
+| `ideil-engine-test` | 303 passed, 0 failed |
+| `purity-check.sh` | PASS (30 of 30 C objects -Werror; `ideil_gui_math.m` 99 lines, `ideil_gui_imgmem.c` 88) |
+| `home-leak-check.sh` × 3 executables | nothing written under HOME |
+| `feature-coverage.sh` | PASS |
+| pty (`IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib`) | Ran 223, OK (`101_math_tui` updated: Down onto the display-only line lands at Col 1, decision §2; the first qa run failed on exactly that line before the update) |
+| `scripts/qa.sh` (full) | QA PASS (532 s), brand ok |
+| `gui-smoke.sh` (GUI lock) | PASS, incl. `m1_math_mouse` (now with `IDEIL_KATEX=off`: the placeholder) and the four `m2_*_mouse` scripts |
+| `gui-regress.sh` (GUI lock) | PASS; goldens 0 px diff, incl. the new `m2_golden_doc`, `m2_golden_preview` (two runs, both 0 px) |
+| `bundle-app.sh --test` | OK; resources: `katex/` with its licence, Credits names KaTeX; KaTeX adds 600 KB |
+| `mac-menu-check.sh` | PASS |
+| `mac-smoke.sh` | MAC SMOKE PASS (incl. mathlib-check --reuse-preflight) |
+| `tests/engine/run.sh` | not run (not an engine package) |
+
+Setting off: every existing stub check, pty scenario (but the one M1 line above, which runs with the setting
+on) and golden unchanged.
 
 ## Real input
 
@@ -59,9 +83,16 @@ Scripted-GUI shots (looked at, iterated: baseline, size, colour, crop): `docs/qa
 `markdown_preview_light.png`, `error_hover_dark.png`, `source_hover_dark.png` (half size; the full-size
 originals of a run are in the gui-drive output directory).
 
-## Timings (M2 Ultra)
+## Timings (M2 Ultra, Retina 2×)
 
-(filled in below)
+| What | Measured |
+|---|---|
+| First render after launch (web process + page + fonts + 9 formulas of `Doc.lean`) | 717–732 ms from the first request to all 9 bitmaps (`IDEIL_MATH_TRACE`); the placeholder shows meanwhile |
+| Warm render | 18 ms (one new formula, real input); 70–139 ms for 9 new formulas (theme change, two batches) |
+| Cached frame | a known key is never asked again; a key the store still holds answers without rendering |
+| Keystroke frame, stub (update + prepareFrame + requests + render + composition, 1200×800 pt, 2000 lines, 38 bitmaps drawn) | on 3.3–3.6 ms, off 2.7–3.4 ms (`R6M2Math` timing, 4 runs); targets (`PxTargets.lines`) on 1.6 ms, off 1.0 ms |
+| Keystroke frame, real app (`IDEIL_GUI_TRACE`, 1440×900 pt, 44 formulas on screen, 50 keys typed; the time includes `EndDrawing`'s vsync wait) | **on: median 17.1 ms, p95 17.4 ms; off: median 17.1 ms, p95 17.4 ms** (every frame within one 60 Hz interval). Before the scissor fix: on 27.6 ms median (88 batch flushes) |
+| M1's cell frame (unchanged) | `R6M1Math` off 1.2 ms, on 1.3 ms |
 
 ## Open notes
 
