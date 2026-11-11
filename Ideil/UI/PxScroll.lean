@@ -39,8 +39,7 @@ def rowY (p : PxLayout) (ts : Array PxTile) (pane : Layout.ScrollPane) (sideY : 
   | .tree => (PxSide.rowRectH p hdr (r.y + k - min (r.y + k) sideY)).y
   | _ => (p.cellPt ts r.x (r.y + k)).2
 
-def sliders (s : State) : Array Slider := Id.run do
-  let l := layout s
+def sliders (s : State) (l : Layout := layout s) : Array Slider := Id.run do
   let some p := l.px | return #[]
   let ts := p.tiles
   let mut out := #[]
@@ -53,7 +52,7 @@ def sliders (s : State) : Array Slider := Id.run do
       | .infoview => if l.infoPt > 0 then p.editor.x + p.editor.w - min (p.editor.x + p.editor.w) 1 else (p.cellPt ts r.x r.y).1 + p.geom.cellW / 100
       | _ => (p.cellPt ts r.x r.y).1 + p.geom.cellW / 100
     let rh := if pane == .tree then VsM.rowH else p.geom.cellH / 100
-    let hdr := if pane == .tree then PxSide.headerFlags s else #[]  -- round 5 V4: headers 28
+    let hdr := if pane == .tree then PxSide.headerFlags s l else #[]  -- round 5 V4: headers 28
     let y0 := rowY p ts pane l.sidebar.y r 0 hdr
     let y1 := rowY p ts pane l.sidebar.y r (r.h - min r.h 1) hdr + rh
     let t0 := rowY p ts pane l.sidebar.y r off hdr
@@ -79,19 +78,18 @@ def shown (s : State) (p : PxLayout) (sl : Slider) : Bool :=
   dragging || hov || near
 
 /-- Round 5 V5: the panes whose slider is shown. -/
-def shownPanes (s : State) : Array Layout.ScrollPane :=
-  match (layout s).px with
-  | some p => (sliders s).filter (shown s p) |>.map (·.pane)
+def shownPanes (s : State) (l : Layout := layout s) : Array Layout.ScrollPane :=
+  match l.px with
+  | some p => (sliders s l).filter (shown s p) |>.map (·.pane)
   | none => #[]
 
 /-- Round 5 V5 (VIS-025): VS Code's slider fade-out (`.monaco-scrollable-element > .invisible.fade
 { transition: opacity .8s linear }`). -/
 
-def ops (s : State) : Array ChromeOp := Id.run do
-  let l := layout s
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some p := l.px | return #[]
   let mut out := #[]
-  for sl in sliders s do
+  for sl in sliders s l do
     let dragging := s.drag == some (.scrollbar sl.pane)
     let hov := s.hoverPt.any fun (x, y) => sl.band.contains x y
     -- round 5 V5: a slider that stopped being shown fades out (its alpha down to 0 in 800 ms)
@@ -117,22 +115,22 @@ def ops (s : State) : Array ChromeOp := Id.run do
   return out
 
 /-- The cell a point on a slider's band or on the side bar's sash stands for. -/
-def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
-  let l := layout s
+def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (sls : Array Slider := sliders s l) :
+    Option (Nat × Nat) := do
   let p ← l.px
   if (sideSash p).contains x y then return (l.sidebar.x + l.sidebar.w - 1, l.sidebar.y)
-  let sl ← (sliders s).find? (·.band.contains x y)
+  let sl ← sls.find? (·.band.contains x y)
   -- the track row under y
   let r := sl.track
   let k := (List.range r.h).findRev? (fun k => rowY p p.tiles sl.pane l.sidebar.y r k ≤ y) |>.getD 0
   return (r.x, r.y + k)
 
-def targets (s : State) : Array (String × PxRect) := Id.run do
-  let some p := (layout s).px | return #[]
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
+  let some p := l.px | return #[]
   let key : Layout.ScrollPane → String
     | .editor => "editor" | .editor2 => "editor2" | .tree => "tree" | .infoview => "infoview" | .panel => "panel"
-  let mut out := (sliders s).map fun sl => (s!"scroll:{key sl.pane}", sl.thumb)
-  out := out ++ (sliders s).map fun sl => (s!"scroll.track:{key sl.pane}", sl.band)
+  let mut out := (sliders s l).map fun sl => (s!"scroll:{key sl.pane}", sl.thumb)
+  out := out ++ (sliders s l).map fun sl => (s!"scroll.track:{key sl.pane}", sl.band)
   if !(sideSash p).isEmpty then out := out.push ("sash:sidebar", sideSash p)
   return out
 

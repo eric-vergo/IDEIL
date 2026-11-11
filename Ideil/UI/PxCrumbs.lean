@@ -63,8 +63,7 @@ def place (st : State) (x0 : Nat) : Array Seg := Id.run do
     x := x + w
   return out
 
-def bars (s : State) : Array Bar := Id.run do
-  let l := layout s
+def bars (s : State) (l : Layout := layout s) : Array Bar := Id.run do
   let some p := l.px | return #[]
   let one (st : State) (r : Rect) : Option Bar :=
     if r.isEmpty then none else
@@ -78,13 +77,13 @@ def bars (s : State) : Array Bar := Id.run do
     if let some b := one s2 (layout s2).breadcrumbs then out := out.push b
   return out
 
-def ops (s : State) : Array ChromeOp := Id.run do
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let m := s.uiMetrics
   let th := s.theme
   let fg := th.breadcrumbFg.fg
   let fgF := s.theme.fgOr .breadcrumbFocusFg th.editor.fg
   let mut out := #[]
-  for b in bars s do
+  for b in bars s l do
     let r := b.rect
     out := out.push (.rect r.x r.y r.w r.h (match (s.theme.get .breadcrumbBg).bg with | .default => th.editor.bg | c => c))
     out := out.push (.clip r.x r.y r.w r.h)
@@ -106,15 +105,15 @@ def ops (s : State) : Array ChromeOp := Id.run do
   return out
 
 /-- The cell a point on a bar stands for: the segment's first cell; between segments no cell. -/
-def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
-  let b ← (bars s).find? (·.rect.contains x y)
+def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (bs : Array Bar := bars s l) : Option (Nat × Nat) := do
+  let b ← bs.find? (·.rect.contains x y)
   match b.segs.find? fun g => g.x ≤ x && x < g.x + g.w with
   | some g => return (b.cells.x + g.a, b.cells.y)
   | none => return (s.cols, s.rows)
 
 /-- The named targets: `crumb:<i>` (0-based; the other group's `crumb:2:<i>`). -/
-def targets (s : State) : Array (String × PxRect) := Id.run do
-  let bs := bars s
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
+  let bs := bars s l
   let mut out := #[]
   for k in [0:bs.size] do
     let b := bs[k]!

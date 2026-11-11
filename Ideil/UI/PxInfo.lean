@@ -23,8 +23,7 @@ def cpPause : Nat := Codicon.cp "debug-pause"
 def label : String := "Lean InfoView"
 
 /-- The strip over the infoview, its tab, and the buttons (icon, box, title cell). -/
-def geo? (s : State) : Option (PxRect × PxRect × Array (Nat × PxRect × Nat × Nat)) := do
-  let l := layout s
+def geo? (s : State) (l : Layout := layout s) : Option (PxRect × PxRect × Array (Nat × PxRect × Nat × Nat)) := do
   let p ← l.px
   let inf := l.infoview
   if inf.isEmpty then none
@@ -48,8 +47,8 @@ def geo? (s : State) : Option (PxRect × PxRect × Array (Nat × PxRect × Nat �
             (cpPause, (⟨r - min r 30, by0, 22, 22⟩ : PxRect), inf.x + 1 + bx + 2, inf.y)]
   return (strip, tab, bs)
 
-def ops (s : State) : Array ChromeOp := Id.run do
-  let some (strip, tab, bs) := geo? s | return #[]
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
+  let some (strip, tab, bs) := geo? s l | return #[]
   let m := s.uiMetrics
   let th := s.theme
   let line := s.theme.fgOr .tabBorder th.borderLine
@@ -76,15 +75,15 @@ def ops (s : State) : Array ChromeOp := Id.run do
 
 /-- The cell a point on the strip stands for: a button's title cell; elsewhere the title row's
 first cell (a press focuses the infoview). -/
-def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
-  let (strip, _, bs) ← geo? s
+def cellAt? (s : State) (x y : Nat) (l : Layout := layout s)
+    (G? : Option (PxRect × PxRect × Array (Nat × PxRect × Nat × Nat)) := geo? s l) : Option (Nat × Nat) := do
+  let (strip, _, bs) ← G?
   if !strip.contains x y then none
   if let some (_, _, c, r) := bs.find? (·.2.1.contains x y) then return (c, r)
-  let l := layout s
   return (l.infoview.x + 1, l.infoview.y)
 
-def targets (s : State) : Array (String × PxRect) := Id.run do
-  let some (strip, tab, bs) := geo? s | return #[]
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
+  let some (strip, tab, bs) := geo? s l | return #[]
   let mut out := #[("infoview.strip", strip), ("infoview.tab", tab)]
   for (cp, b, _, _) in bs do out := out.push ((if cp == cpPause then "infoview.pause" else "infoview.pin"), b)
   return out

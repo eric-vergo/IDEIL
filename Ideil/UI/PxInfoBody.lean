@@ -37,8 +37,7 @@ structure Row where
 deriving Inhabited
 
 /-- The body rows on screen (pixel chrome, the infoview shown). -/
-def rows? (s : State) : Option (InfoviewState × Array Row) := do
-  let l := layout s
+def rows? (s : State) (l : Layout := layout s) : Option (InfoviewState × Array Row) := do
   let p ← l.px
   let rc := l.infoview
   if rc.isEmpty || rc.h < 2 || rc.w < 4 then none
@@ -77,15 +76,15 @@ def buttonBox (s : State) (r : Row) : PxRect :=
   let w := s.uiMetrics.widthPt font 400 "Restart File" + 2 * 11
   ⟨r.box.x + 4, r.box.y + r.box.h - min (r.box.y + r.box.h) btnH, w, btnH⟩
 
-def cellW (s : State) : Nat := ((layout s).px.map (·.geom.cellW)).getD 1000 / 100
+def cellW (s : State) (l : Layout := layout s) : Nat := (l.px.map (·.geom.cellW)).getD 1000 / 100
 
 /-- The prose / control rows' ops for rows `rs` of the infoview state `st` (the pane's, or the theme
 editor's live sample: `PxThemeSample`, so the sample is this drawing). -/
-def rowOps (s : State) (st : InfoviewState) (rs : Array Row) : Array ChromeOp := Id.run do
+def rowOps (s : State) (st : InfoviewState) (rs : Array Row) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let th := s.theme
   let m := s.uiMetrics
   let bg := th.editor.bg
-  let cw := cellW s
+  let cw := cellW s l
   let selBg := match th.selection.bg with | .default => th.tabActiveBg | c => c
   let mut out : Array ChromeOp := #[]
   for r in rs do
@@ -121,24 +120,24 @@ def rowOps (s : State) (st : InfoviewState) (rs : Array Row) : Array ChromeOp :=
   let _ := cw
   return out
 
-def ops (s : State) : Array ChromeOp :=
-  match rows? s with
-  | some (st, rs) => rowOps s st rs
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
+  match rows? s l with
+  | some (st, rs) => rowOps s st rs l
   | none => #[]
 
 /-- The restart button stands for its row's button cell (also over the blank row above). -/
-def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
-  let (_, rs) ← rows? s
+def cellAt? (s : State) (x y : Nat) (l : Layout := layout s)
+    (rows : Option (InfoviewState × Array Row) := rows? s l) : Option (Nat × Nat) := do
+  let (_, rs) ← rows
   let r ← rs.find? (·.role == .restart)
   if !(buttonBox s r).contains x y then none
-  let l := layout s
   let i := rs.findIdx? (·.k == r.k) |>.getD 0
   return (l.infoview.x + 2, l.infoview.y + 1 + i)
 
 /-- Named targets: `infoview.restart`, `infoview.section:<label>` (spaces as `_`, without the
 count), `infoview.goal:<n>` (a goal head). -/
-def targets (s : State) : Array (String × PxRect) := Id.run do
-  let some (st, rs) := rows? s | return #[]
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
+  let some (st, rs) := rows? s l | return #[]
   let mut out := #[]
   for r in rs do
     match r.role, r.toggle with

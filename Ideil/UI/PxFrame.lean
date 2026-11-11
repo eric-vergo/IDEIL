@@ -14,10 +14,11 @@ This module is the only place that knows how cells and points meet:
 - `tiles s`: the layout's tiles plus the overlays still drawn in cells (the find bar, the message
   row, the quick pick, menus, dialogs, the key reference), each a tile of its own on top;
 - `cellPt`, `rectPt`: a cell (rectangle) of the grid → window points;
-- `toCell s x y`: a window point → the grid cell a mouse event there stands for (the GUI shell
-  rewrites `Mouse.col/row` with it, so every cell rule of the reducer keeps working);
 - `fitGrid s g`: the grid (cols, rows) the composed layout fits in the window `g`;
 - `screen s scr`: the composed frame of `render`'s `scr`.
+
+The other way, a window point → the grid cell a mouse event there stands for, is the frame's hit
+map (`Ideil/UI/VM/Hit.lean`).
 -/
 
 namespace Ideil.UI.PxFrame
@@ -43,8 +44,7 @@ def overlayTiles (_s : State) (_l : Layout) (p : PxLayout) (_msgInk : Bool := tr
   return out
 
 /-- Every tile of the frame, bottom to top. -/
-def tiles (s : State) (msgInk : Bool := true) : Array PxTile :=
-  let l := layout s
+def tiles (s : State) (msgInk : Bool := true) (l : Layout := layout s) : Array PxTile :=
   match l.px with
   | none => #[]
   | some p => p.tiles ++ overlayTiles s l p msgInk
@@ -53,46 +53,6 @@ def tiles (s : State) (msgInk : Bool := true) : Array PxTile :=
 def rectPt (p : PxLayout) (ts : Array PxTile) (r : Rect) : PxRect :=
   let (x, y) := p.cellPt ts r.x r.y
   ⟨x, y, r.w * p.geom.cellW / 100, r.h * p.geom.cellH / 100⟩
-
-/-- The grid cell a pointer at window point (x, y) stands for. `strict` (presses): `none` in the
-gaps between the cards and on chrome no cell shows; otherwise the nearest band's cell (drags and
-releases keep going). The status area is the status row. -/
-def toCell (s : State) (x y : Nat) (strict : Bool := false) : Option (Nat × Nat) := do
-  let l := layout s
-  let p ← l.px
-  if p.status.contains x y && !l.status.isEmpty then
-    return (min (l.status.w - min l.status.w 1) (x * 100 / max p.geom.cellW 1), l.status.y)
-  if let some c := PxDialog.cellAt? s x y then return c  -- round 5 V3: a dialog is modal
-  if let some c := PxHelp.cellAt? s x y then return c  -- round 5 V5: the key reference is modal
-  if let some c := PxTitle.cellAt? s x y then return c  -- the title bar
-  if !(PxMenu.boxes s).isEmpty then  -- an open menu first
-    let inCard := [p.title, p.sidebar, p.editor, p.panel].any (·.contains x y)
-    return ← PxMenu.cellAt? s x y (if strict && !inCard then none else p.cellAt? (tiles s) x y false)
-  if (PxPick.geo? s).isSome then  -- the quick pick
-    let inCard := [p.title, p.sidebar, p.editor, p.panel].any (·.contains x y)
-    return ← PxPick.cellAt? s x y (if strict && !inCard then none else p.cellAt? (tiles s) x y false)
-  if let some c := PxFind.cellAt? s x y then return c  -- the find widget
-  -- round 5 V5: the hover and the suggest widget (over the editor's cells)
-  if let some c := PxHover.cellAt? s x y (p.cellAt? (tiles s) x y false) then return c
-  if let some c := PxScroll.cellAt? s x y then return c  -- a slider, the side bar's sash
-  if let some c := PxTabs.cellAt? s x y then return c  -- a tab's close button
-  if let some c := PxSide.cellAt? s x y then return c  -- the side bar's 22 point rows
-  if let some c := PxCrumbs.cellAt? s x y then return c  -- a breadcrumb segment
-  if let some c := PxWelcome.cellAt? s x y then return c  -- round 5 V4: the Welcome page's rows
-  if let some c := PxThemeEd.cellAt? s x y then return c  -- round 5 V5: the theme editor's list
-  if let some c := PxInfo.cellAt? s x y then return c  -- the infoview's strip
-  if let some c := PxInfoBody.cellAt? s x y then return c  -- round 5 V6: the restart button
-  if let some c := PxPanelList.cellAt? s x y then return c  -- round 5 V6: the list tabs' rows
-  if let some c := PxImage.cellAt? s x y then return c  -- round 5 V6: the image tab's controls
-  if let some c := PxPanel.cellAt? s x y then return c  -- the panel header and its sash
-  -- strict: a gap between the cards (and the activity bar) is no cell; inside a card the tiles,
-  -- else the bands (the chrome rows drawn in pixels stand for their cells)
-  let inCard := [p.title, p.sidebar, p.editor, p.panel].any (·.contains x y)
-  let plain := if strict && !inCard then none else p.cellAt? (tiles s) x y false
-  -- the quick pick open: its rows; outside it a cell that is not under its cell box
-  match PxPick.cellAt? s x y plain with
-  | some c => return c
-  | none => plain
 
 /-- The grid (cols, rows) whose composed layout fits the window `g`: the most rows that fit (at
 least 3). -/
@@ -206,47 +166,29 @@ def popupShadows (s : State) (l : Layout) (p : PxLayout) (ts : Array PxTile) : A
 /-- The composed frame of `scr` (`render s`): tiles, chrome (cards, `.tiles`, borders, the pixel
 elements, the decorations in points), images and the cursor at their points. `scr` unchanged
 without pixel geometry. -/
-def screen (s : State) (scr : Screen) : Screen := Id.run do
-  let l := layout s
+def screen (s : State) (scr : Screen) (l : Layout := layout s) : Screen := Id.run do
   let some p := l.px | return scr
   let msgInk := !l.message.isEmpty && rowInked scr l.message.y
-  let ts := tiles s msgInk
+  let ts := tiles s msgInk l
   let tileNums := ts.foldl (init := #[]) fun a t => a ++ #[t.src.x, t.src.y, t.src.w, t.src.h, t.x, t.y]
   let _ := popupShadows  -- round 5 V5: the popups are `PxHover`'s (their shadows with them)
-  let chrome := cardOps s p ++ #[ChromeOp.tiles] ++ PxChrome.ops s ++
-    scr.decos.flatMap (decoOps s p ts) ++ borderOps s p ++ PxChrome.overlayOps s ++ PxChrome.caretOps s
+  let chrome := cardOps s p ++ #[ChromeOp.tiles] ++ PxChrome.ops s l ++
+    scr.decos.flatMap (decoOps s p ts) ++ borderOps s p ++ PxChrome.overlayOps s l ++ PxChrome.caretOps s l
   let images := scr.images.map fun d =>
     let q := rectPt p ts ⟨d.x, d.y, d.w, d.h⟩
     -- round 6 M2: a math bitmap's clip rectangle too
     let clip := d.clip.map fun (x, y, w, h) => let c := rectPt p ts ⟨x, y, w, h⟩; (c.x, c.y, c.w, c.h)
     { d with x := q.x, y := q.y, w := q.w, h := q.h, pt := true, clip }
   -- round 5 V5: a UI input's caret is a chrome op (1 point, `caretOps`); the editor's the 2 point cursor
-  let cursorPt := if (PxChrome.cursor? s).isSome then none else scr.cursor.map fun (r, c) => p.cellPt ts c r
+  let cursorPt := if (PxChrome.cursor? s l).isSome then none else scr.cursor.map fun (r, c) => p.cellPt ts c r
   -- no text cursor over an open menu's boxes
-  let cursorPt := cursorPt.filter fun (x, y) => !(PxMenu.boxes s).any (·.box.contains x y)
+  let cursorPt := cursorPt.filter fun (x, y) => !(PxMenu.boxes s l).any (·.box.contains x y)
   return { scr with tiles := tileNums, chrome, decos := #[], images, cursorPt }
 
 /-- A web view's rectangle in points (the tile showing its top-left cell). -/
-def webRect (s : State) (d : WebDraw) : Option (Nat × Nat × Nat × Nat) :=
-  (layout s).px.map fun p =>
-    let q := rectPt p (tiles s) ⟨d.x, d.y, d.w, d.h⟩
+def webRect (s : State) (d : WebDraw) (l : Layout := layout s) : Option (Nat × Nat × Nat × Nat) :=
+  l.px.map fun p =>
+    let q := rectPt p (tiles s (l := l)) ⟨d.x, d.y, d.w, d.h⟩
     (q.x, q.y, q.w, q.h)
-
-/-- Round 5 V3: what a left press at a point does when it is a pixel action rather than a cell:
-a command, a right press on a cell (the tab strip's `…`: the active tab's menu), a press at another
-point (Source Control: the status bar's branch), a press on a cell (the gear: the `≡` button). -/
-inductive Action | cmd (c : Command) | rightCell (col row : Nat) | pressPt (x y : Nat) | pressCell (col row : Nat)
-deriving Repr, BEq, Inhabited
-
-def actionAt? (s : State) (x y : Nat) (gitPt : Option (Nat × Nat)) : Option Action :=
-  if PxFind.toggleAt? s x y then some (.cmd .findReplace) else
-  match PxTabs.actionAt? s x y with
-  | some (.inl c) => some (.cmd c)
-  | some (.inr (c, r)) => some (.rightCell c r)
-  | none =>
-    (PxSide.actionAt? s x y gitPt).map fun
-      | .cmd c => .cmd c
-      | .pressPt a b => .pressPt a b
-      | .pressCell c r => .pressCell c r
 
 end Ideil.UI.PxFrame

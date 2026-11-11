@@ -19,10 +19,9 @@ namespace Ideil.UI.PxWeb
 open Ideil.Term
 
 /-- One group's toolbar: `s` the state that draws it (the other group: `inactiveLook`). -/
-def groupOps (s : State) : Array ChromeOp := Id.run do
+def groupOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some w := s.curWeb? | return #[]
   if s.mode != .normal then return #[]
-  let l := layout s
   let some p := l.px | return #[]
   let a := RunWebTab.area l
   if a.w < 12 || a.h == 0 then return #[]
@@ -83,14 +82,13 @@ def groupOps (s : State) : Array ChromeOp := Id.run do
 
 /-- The toolbar of each group's visible web tab (QA9-110: with the editor split, the other group's
 web tab kept the cell toolbar). -/
-def ops (s : State) : Array ChromeOp :=
-  groupOps s ++ (if (layout s).splitBorder.isEmpty then #[] else groupOps s.inactiveLook)
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
+  groupOps s l ++ (if l.splitBorder.isEmpty then #[] else groupOps s.inactiveLook)
 
 /-- A3: the toolbar's named targets (`web:<action>`, `web:url`), the rects the buttons are drawn in. -/
-def targets (s : State) : Array (String × PxRect) := Id.run do
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some w := s.curWeb? | return #[]
   if s.mode != .normal then return #[]
-  let l := layout s
   let some p := l.px | return #[]
   let a := RunWebTab.area l
   if a.w < 12 || a.h == 0 then return #[]

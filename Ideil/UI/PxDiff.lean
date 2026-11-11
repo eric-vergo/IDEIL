@@ -16,9 +16,8 @@ namespace Ideil.UI.PxDiff
 
 open Ideil.Term
 
-def ops (s : State) : Array ChromeOp := Id.run do
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let .diff d := s.cur.kind | return #[]
-  let l := layout s
   let some p := l.px | return #[]
   let w := l.text.w
   if w < 3 || l.text.h == 0 then return #[]

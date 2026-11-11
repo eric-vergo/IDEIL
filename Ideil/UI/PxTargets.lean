@@ -1,6 +1,7 @@
 import Ideil.UI.PxFrame
 import Ideil.UI.RunChrome
 import Ideil.UI.MathView  -- round 6 M2: the `math:<i>` targets
+import Ideil.UI.VM.Types
 
 /-!
 # Named mouse targets (round 5 V3)
@@ -16,7 +17,12 @@ Names are `kind:key`; the kinds so far:
 - `card:<title|activity|sidebar|editor|panel|status>`, `tile:<tile name>`;
 - `status:<item>`: the status items by what a click does (`RunChrome.StatusHit`: `gotoLine`,
   `problems`, `gitRefresh`, `lang`, `blueprint`, `engine`, `kernel`, `check`, `fixes`, `help`,
-  `file`, `sorries`), others `status:<n>` (their index).
+  `file`, `sorries`), others `status:<n>` (their index);
+- `split.sash`, `math:<i>` (the drawn formulas in screen order).
+
+These frame-level targets are semantic (`FrameTarget`); every surface's targets follow them, in the
+order of `targets` (later entries on top). `targets` and `lines` take the frame's layout when the
+caller has it (`VM.Hit.Map`).
 -/
 
 namespace Ideil.UI.PxTargets
@@ -29,57 +35,103 @@ def hitKey : RunChrome.StatusHit → String
   | .blueprint => "blueprint" | .engine => "engine" | .kernel => "kernel" | .check => "check"
   | .fixes => "fixes" | .help => "help" | .file => "file" | .sorries => "sorries"
 
-/-- The status items. -/
-def statusTargets (s : State) (p : PxLayout) : Array (String × PxRect) := Id.run do
-  let segs := PxChrome.segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW PxChrome.placement
+/-- A card of the composed window. -/
+inductive Card | title | activity | sidebar | editor | panel | status
+deriving Repr, BEq, Inhabited
+
+/-- The cards in the targets' order. -/
+def Card.all : Array Card := #[.title, .activity, .sidebar, .editor, .panel, .status]
+
+/-- A card's rectangle. -/
+def Card.rect (p : PxLayout) : Card → PxRect
+  | .title => p.title | .activity => p.activity | .sidebar => p.sidebar | .editor => p.editor
+  | .panel => p.panel | .status => p.status
+
+/-- A frame-level target: a card, a tile of the canvas, the split's sash, a status item (what a
+click does, else its index), a drawn formula (its index in screen order). -/
+inductive FrameTarget
+  | card (c : Card)
+  | tile (name : String)
+  | splitSash
+  | status (hit : Option RunChrome.StatusHit) (i : Nat)
+  | math (i : Nat)
+deriving Repr, BEq, Inhabited
+
+instance : VM.Named FrameTarget where
+  name
+    | .card c => "card:" ++ (match c with
+        | .title => "title" | .activity => "activity" | .sidebar => "sidebar" | .editor => "editor"
+        | .panel => "panel" | .status => "status")
+    | .tile n => s!"tile:{n}"
+    | .splitSash => "split.sash"
+    | .status (some h) _ => s!"status:{hitKey h}"
+    | .status none i => s!"status:{i}"
+    | .math i => s!"math:{i}"
+
+/-- The cards, the named tiles and the split's sash (4 points around the border's point). -/
+def frameHits (s : State) (l : Layout) (p : PxLayout) : VM.Hits FrameTarget := Id.run do
+  let mut out : VM.Hits FrameTarget := #[]
+  for c in Card.all do
+    let r := c.rect p
+    if !r.isEmpty then out := out.push (.card c, r)
+  for t in PxFrame.tiles s (l := l) do
+    if !t.name.isEmpty then out := out.push (.tile t.name, p.tileRect t)
+  -- round 5 V7: the split's sash
+  if p.splitCol > 0 then out := out.push (.splitSash, ⟨p.splitX - min p.splitX 2, p.editor.y, 4, p.editor.h⟩)
+  return out
+
+/-- The status items (the status text and the items' ranges computed once for all of them). -/
+def statusHits (s : State) (p : PxLayout) : VM.Hits FrameTarget := Id.run do
+  let text := statusText s
+  let ranges := RunChrome.statusRanges s text
+  let segs := PxChrome.segments s.uiMetrics text p.statusItems p.geom.cellW PxChrome.placement
   let mut out := #[]
   for i in [0:segs.size] do
     let g := segs[i]!
-    let key := match RunChrome.statusHit s g.col with | some h => hitKey h | none => toString i
-    out := out.push (s!"status:{key}", (⟨g.x, p.statusItems.y, g.w, p.statusItems.h⟩ : PxRect))
+    out := out.push (.status (RunChrome.statusHitIn ranges text g.col) i, (⟨g.x, p.statusItems.y, g.w, p.statusItems.h⟩ : PxRect))
+  return out
+
+/-- Round 6 M2: the drawn formulas, `math:0` … in screen order. -/
+def mathHits (s : State) (l : Layout) (p : PxLayout) : VM.Hits FrameTarget := Id.run do
+  let ts := PxFrame.tiles s (l := l)
+  let ms := s.mathCellRects
+  let mut out := #[]
+  for h : i in [0:ms.size] do
+    let (x, y, w, hh) := ms[i]
+    out := out.push (.math i, PxFrame.rectPt p ts ⟨x, y, w, hh⟩)
   return out
 
 /-- Every named target of the frame (empty without pixel geometry). Later entries are on top. -/
-def targets (s : State) : Array (String × PxRect) := Id.run do
-  let l := layout s
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some p := l.px | return #[]
-  let mut out : Array (String × PxRect) := #[]
-  for (n, r) in [("title", p.title), ("activity", p.activity), ("sidebar", p.sidebar), ("editor", p.editor),
-      ("panel", p.panel), ("status", p.status)] do
-    if !r.isEmpty then out := out.push (s!"card:{n}", r)
-  for t in PxFrame.tiles s do
-    if !t.name.isEmpty then out := out.push (s!"tile:{t.name}", p.tileRect t)
-  -- round 5 V7: the split's sash (4 points around the border's point)
-  if p.splitCol > 0 then out := out.push ("split.sash", ⟨p.splitX - min p.splitX 2, p.editor.y, 4, p.editor.h⟩)
-  out := out ++ PxSide.targets s
-  out := out ++ PxTabs.targets s
-  out := out ++ PxCrumbs.targets s
-  out := out ++ PxInfo.targets s
-  out := out ++ PxInfoBody.targets s  -- round 5 V6
-  out := out ++ PxPanelList.targets s
-  out := out ++ PxImage.targets s
-  out := out ++ PxPicker.targets s
-  out := out ++ PxPanel.targets s
-  out := out ++ PxScroll.targets s
-  out := out ++ PxPick.targets s
-  out := out ++ PxTitle.targets s
-  out := out ++ PxFind.targets s
-  out := out ++ PxWeb.targets s  -- A3: the web tab's toolbar
-  out := out ++ PxHover.targets s ++ PxHelp.targets s ++ PxThemeEd.targets s  -- round 5 V5
-  out := out ++ PxMenu.targets s
-  out := out ++ PxDialog.targets s
-  out := out ++ statusTargets s p
-  -- round 6 M2: the drawn formulas, `math:0` … in screen order
-  let ts := PxFrame.tiles s
-  let ms := s.mathCellRects
-  for h : i in [0:ms.size] do
-    let (x, y, w, hh) := ms[i]
-    out := out.push (s!"math:{i}", PxFrame.rectPt p ts ⟨x, y, w, hh⟩)
+  let mut out : Array (String × PxRect) := (frameHits s l p).named
+  out := out ++ PxSide.targets s l
+  out := out ++ PxTabs.targets s l
+  out := out ++ PxCrumbs.targets s l
+  out := out ++ PxInfo.targets s l
+  out := out ++ PxInfoBody.targets s l  -- round 5 V6
+  out := out ++ PxPanelList.targets s l
+  out := out ++ PxImage.targets s l
+  out := out ++ PxPicker.targets s l
+  out := out ++ PxPanel.targets s l
+  out := out ++ PxScroll.targets s l
+  out := out ++ PxPick.targets s l
+  out := out ++ PxTitle.targets s l
+  out := out ++ PxFind.targets s l
+  out := out ++ PxWeb.targets s l  -- A3: the web tab's toolbar
+  out := out ++ PxHover.targets s l ++ PxHelp.targets s l ++ PxThemeEd.targets s l  -- round 5 V5
+  out := out ++ PxMenu.targets s l
+  out := out ++ PxDialog.targets s l
+  out := out ++ (statusHits s p).named
+  out := out ++ (mathHits s l p).named
   return out
 
+/-- The rectangle of target `name` in `ts` (the last one of that name). -/
+def findIn? (ts : Array (String × PxRect)) (name : String) : Option PxRect :=
+  ((ts.reverse.find? (·.1 == name))).map (·.2)
+
 /-- The rectangle of target `name` (the last one of that name). -/
-def find? (s : State) (name : String) : Option PxRect :=
-  ((targets s).reverse.find? (·.1 == name)).map (·.2)
+def find? (s : State) (name : String) : Option PxRect := findIn? (targets s) name
 
 /-! ## Round 5 V6: tooltips for the icon-only controls
 
@@ -118,16 +170,16 @@ def tooltipText (name : String) : Option String :=
     else none
 
 /-- The tooltip under the resting pointer: its text and its control's box (`none` before the delay). -/
-def tooltip? (s : State) : Option (String × PxRect) := do
+def tooltip? (s : State) (l : Layout := layout s) : Option (String × PxRect) := do
   let (x, y) ← s.hoverPt
   if s.nowMs < s.hoverSince + tooltipDelay || s.drag.isSome || s.overlay.isSome then none
-  let (n, r) ← (targets s).reverse.find? fun (n, r) => r.contains x y && (tooltipText n).isSome
+  let (n, r) ← (targets s l).reverse.find? fun (n, r) => r.contains x y && (tooltipText n).isSome
   return ((tooltipText n).getD "", r)
 
 /-- The tooltip's box and ops. -/
-def tooltipOps (s : State) : Array ChromeOp := Id.run do
-  let some (t, r) := tooltip? s | return #[]
-  let some p := (layout s).px | return #[]
+def tooltipOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
+  let some (t, r) := tooltip? s l | return #[]
+  let some p := l.px | return #[]
   let m := s.uiMetrics
   let th := s.theme
   let w := m.widthPt 13 400 t + 16
@@ -142,13 +194,14 @@ def tooltipOps (s : State) : Array ChromeOp := Id.run do
   #[.shadow bx by0 w h (.rgb 0 0 0) 4 8 36, .rect bx by0 w h bg 4, .stroke bx by0 w h bd 1 4,
     .text (bx + 8) (by0 + 4) t 13 fg]
 
-/-- The targets file's lines: `name x y w h` (points; names have no spaces). -/
-def lines (s : State) : Array String := Id.run do
-  let some p := (layout s).px | return #[]
+/-- The targets file's lines: `name x y w h` (points; names have no spaces) for the targets `ts` of
+state `s` (by default its own). -/
+def lines (s : State) (l : Layout := layout s) (ts : Array (String × PxRect) := targets s l) : Array String := Id.run do
+  let some p := l.px | return #[]
   -- the cell size and every tile (`#tile col row cols rows x y`), for `mac-drive.sh cell`
   let mut out := #[s!"#cell {p.geom.cellW} {p.geom.cellH} {s.cols} {s.rows}"]
-  for t in PxFrame.tiles s do
+  for t in PxFrame.tiles s (l := l) do
     out := out.push s!"#tile {t.src.x} {t.src.y} {t.src.w} {t.src.h} {t.x} {t.y}"
-  return out ++ (targets s).map fun (n, r) => s!"{n} {r.x} {r.y} {r.w} {r.h}"
+  return out ++ ts.map fun (n, r) => s!"{n} {r.x} {r.y} {r.w} {r.h}"
 
 end Ideil.UI.PxTargets

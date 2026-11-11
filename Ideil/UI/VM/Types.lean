@@ -1,0 +1,122 @@
+import Ideil.UI.Layout.Rect
+import Ideil.UI.Commands
+
+/-!
+# View-model types
+
+The shared vocabulary of the view models (`docs/decisions/WP6-B5-view-models.md`). A surface's view
+model carries its content and its *semantic* targets (what an item is: a find button, a tab's close
+button, a title bar control), never geometry. Each painter keeps its own geometry (the cell painter
+in cells, the pixel painter in VS Code's points) and returns, with its drawing, the rectangles of its
+targets (`Hits`, `CellHits`). The GUI shell asks one hit map per frame (`Ideil/UI/VM/Hit.lean`): its
+layers, one per surface in a fixed priority, answer a window point with a `PointHit` (the grid cell
+the point stands for, or no cell), and its action layers answer a left press with an `Action`.
+
+A target's name (`Named.name`) is its scripted-GUI `@name` and its line in the targets file
+(`PxTargets.lines`); names never change when a surface moves onto its view model.
+-/
+
+namespace Ideil.UI.VM
+
+/-- The surfaces that take pointer events in the GUI, topmost first: the order in which the hit map
+asks them (`Hit.Map.of`). `canvas` is the grid itself (the tiles, else the bands of the editor
+column). -/
+inductive Surface
+  | status | dialog | help | title | menu | pick | find | hover | scroll | tabs | side | crumbs
+  | welcome | themeEditor | infoStrip | infoBody | panelList | image | panel | canvas
+deriving Repr, BEq, Inhabited
+
+/-- What a pointer at a window point stands for in the reducer's grid. -/
+inductive PointHit
+  /-- The grid cell (`col`, `row`): the reducer's cell rules handle the event there. -/
+  | cell (col row : Nat)
+  /-- On a surface, but no cell stands for the point: the event lands outside the grid, where the
+  reducer ignores it. -/
+  | offGrid
+deriving Repr, BEq, Inhabited
+
+namespace PointHit
+
+/-- The hit as the grid cell of a mouse event: `offGrid` is the cell just outside a `cols × rows`
+grid. -/
+def toCell (cols rows : Nat) : PointHit → Nat × Nat
+  | .cell c r => (c, r)
+  | .offGrid => (cols, rows)
+
+/-- A cell of a `cols × rows` grid as a hit (`(cols, rows)`, just outside the grid, is `offGrid`). -/
+def ofCell (cols rows : Nat) (c : Nat × Nat) : PointHit :=
+  if c == (cols, rows) then .offGrid else .cell c.1 c.2
+
+end PointHit
+
+/-- One layer's answer for a point. -/
+inductive Answer
+  /-- Not this surface's point: the next layer answers. -/
+  | pass
+  /-- This surface's point, and nothing stands for it (a press in the gap between the cards while a
+  menu is open). -/
+  | gap
+  /-- This surface's point, and what it stands for. -/
+  | hit (h : PointHit)
+deriving Repr, BEq, Inhabited
+
+/-- What a left press at a point does when it is a pixel action rather than a cell: a command, a
+right press on a cell (the tab strip's `…`: the active tab's menu), a press at another point (Source
+Control: the status bar's branch), a press on a cell (the gear: the `≡` button). -/
+inductive Action
+  | cmd (c : Command)
+  | rightCell (col row : Nat)
+  | pressPt (x y : Nat)
+  | pressCell (col row : Nat)
+deriving Repr, BEq, Inhabited
+
+/-- A pixel painter's hit rectangles, keyed by semantic target (later entries are on top). -/
+abbrev Hits (τ : Type) := Array (τ × PxRect)
+
+/-- A cell painter's hit rectangles, keyed by semantic target. -/
+abbrev CellHits (τ : Type) := Array (τ × Rect)
+
+/-- A semantic target's name: its scripted-GUI `@name` and its targets-file line. -/
+class Named (τ : Type) where
+  name : τ → String
+
+/-- Named hit rectangles as the targets list (`PxTargets.targets`). -/
+def Hits.named {τ : Type} [Named τ] (hs : Hits τ) : Array (String × PxRect) :=
+  hs.map fun (t, r) => (Named.name t, r)
+
+/-- One surface's part of the GUI hit map: its answer for window point (x, y) (`strict`: a press,
+which may land in a gap). -/
+structure Layer where
+  surface : Surface
+  answer : (x y : Nat) → (strict : Bool) → Answer
+
+namespace Layer
+
+/-- A layer from a painter's hit rectangles: the first rectangle (in order) holding the point gives
+its target's hit; elsewhere inside `region` `inside` (by default the point stands for no cell);
+outside `region` the next layer answers. -/
+def ofHits {τ : Type} (surface : Surface) (region : PxRect) (hits : Hits τ) (hitOf : τ → PointHit)
+    (inside : Answer := .hit .offGrid) : Layer where
+  surface
+  answer x y _ :=
+    if !region.contains x y then .pass else
+    match hits.find? (·.2.contains x y) with
+    | some (t, _) => .hit (hitOf t)
+    | none => inside
+
+/-- A layer from a surface's point-to-cell function in the shape the pixel modules had before their
+view models (`none`: not this surface's point; the cell `(cols, rows)`: no cell). -/
+def ofCellAt (surface : Surface) (cols rows : Nat) (f : Nat → Nat → Option (Nat × Nat)) : Layer where
+  surface
+  answer x y _ := match f x y with
+    | some c => .hit (PointHit.ofCell cols rows c)
+    | none => .pass
+
+end Layer
+
+/-- One surface's part of the press actions: the action of a left press at window point (x, y). -/
+structure ActionLayer where
+  surface : Surface
+  action? : (x y : Nat) → Option Action
+
+end Ideil.UI.VM

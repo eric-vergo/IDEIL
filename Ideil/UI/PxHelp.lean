@@ -42,9 +42,9 @@ structure Geo where
   cells : Rect
 deriving Inhabited
 
-def geo? (s : State) : Option Geo := do
+def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   if s.mode != .help then none
-  let p ← (layout s).px
+  let p ← l.px
   let cells := KeyMap.helpRect s.cols s.rows true
   -- the commands' (keys, title) from the key map itself (the text lines lose the split when the
   -- keys are longer than their 22 columns), then the legend lines
@@ -68,8 +68,8 @@ def geo? (s : State) : Option Geo := do
   let off := if maxS == 0 then 0 else min maxOff (s.helpScroll * maxOff / maxS)
   return { box, view, close, lines, off, cells }
 
-def ops (s : State) : Array ChromeOp := Id.run do
-  let some G := geo? s | return #[]
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
+  let some G := geo? s l | return #[]
   let th := s.theme
   let m := s.uiMetrics
   let b := G.box
@@ -122,15 +122,16 @@ def ops (s : State) : Array ChromeOp := Id.run do
 /-- The cell a point stands for while the reference is open: the `[×]` cell on the close action,
 a cell inside the cell box elsewhere on the widget (swallowed), outside it a cell outside the box
 (a press there closes the reference). `none`: not open. -/
-def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
-  let G ← geo? s
+def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (G? : Option Geo := geo? s l) :
+    Option (Nat × Nat) := do
+  let G ← G?
   let r := G.cells
   if G.close.contains x y then return ((KeyMap.helpCloseCells r).1, r.y + 1)
   if G.box.contains x y then return (r.x + 1, r.y + 2)
   return (s.cols, s.rows)
 
-def targets (s : State) : Array (String × PxRect) :=
-  match geo? s with
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) :=
+  match geo? s l with
   | some G => #[("help", G.box), ("help.close", G.close)]
   | none => #[]
 

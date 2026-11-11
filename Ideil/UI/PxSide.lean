@@ -200,7 +200,7 @@ def rowRectH (p : PxLayout) (hdr : Array Bool) (k : Nat) : PxRect := Id.run do
   return ⟨p.sidebar.x + 1, y, p.sidebar.w - min p.sidebar.w 2, if hdr.getD k false then headerH else VsM.rowH⟩
 
 /-- The rows' header flags of the frame. -/
-def headerFlags (s : State) : Array Bool := (rows s (layout s)).map (·.header)
+def headerFlags (s : State) (l : Layout := layout s) : Array Bool := (rows s l).map (·.header)
 
 /-- The rectangle of row `k` in the frame (the headers 28 high). -/
 def rowRectS (s : State) (p : PxLayout) (k : Nat) : PxRect := rowRectH p (headerFlags s) k
@@ -244,9 +244,8 @@ def inputOps (s : State) (b : PxRect) (text : String) : Array ChromeOp := Id.run
   return out
 
 /-- Round 5 V7: the input's caret (the point `PxChrome.caretOps` centres its line in). -/
-def inputCursor? (s : State) : Option (Nat × Nat) := do
+def inputCursor? (s : State) (l : Layout := layout s) : Option (Nat × Nat) := do
   let _ ← s.treeInline?  -- no layout work on frames without the input
-  let l := layout s
   let p ← l.px
   let rs := rows s l
   let k ← rs.findIdx? (·.input)
@@ -298,8 +297,7 @@ def messageOps (s : State) (b : PxRect) : Array ChromeOp := Id.run do
     if let some (rt, rw, rx) := run then out := out.push (.text (b.x + 5 + rx) ly rt 12 fg rw)
   return out
 
-def sidebarOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
-  let l := layout s
+def sidebarOps (s : State) (p : PxLayout) (l : Layout := layout s) : Array ChromeOp := Id.run do
   if p.sidebar.isEmpty then return #[]
   let m := s.uiMetrics
   let th := s.theme
@@ -395,15 +393,15 @@ where
     ⟨r.x + 19, r.y + 2, r.w - min r.w 38, 26⟩
 
 /-- Every op of the activity bar and the side bar. -/
-def ops (s : State) : Array ChromeOp :=
-  match (layout s).px with
-  | some p => activityOps s p ++ sidebarOps s p
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
+  match l.px with
+  | some p => activityOps s p ++ sidebarOps s p l
   | none => #[]
 
 /-- The cell a point in the side bar card stands for: its row's cell (the column by x; the Open Folder
 button its cell), the title or the empty rows `(cols, rows)`: no cell. `none` outside the card. -/
-def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
-  let l := layout s
+def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (hdr : Array Bool := headerFlags s l) :
+    Option (Nat × Nat) := do
   let p ← l.px
   if !p.sidebar.contains x y then none
   let nowhere := (s.cols, s.rows)
@@ -411,7 +409,6 @@ def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
   let top := p.sidebar.y + 1 + VsM.paneTitleH
   if y < top then return nowhere
   -- round 5 V4: the rows' heights (headers 28)
-  let hdr := headerFlags s
   let mut k := 0
   let mut y0 := top
   while k < l.sidebar.h do
@@ -427,8 +424,7 @@ def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
 inductive Act | cmd (c : Command) | pressPt (x y : Nat) | pressCell (col row : Nat)
 deriving Repr, BEq, Inhabited
 
-def actionAt? (s : State) (x y : Nat) (gitPt : Option (Nat × Nat)) : Option Act := do
-  let l := layout s
+def actionAt? (s : State) (x y : Nat) (gitPt : Option (Nat × Nat)) (l : Layout := layout s) : Option Act := do
   let p ← l.px
   if p.sidebar.contains x y && PxIcons.hovered { s with hoverPt := some (x, y) } (titleRect p) then
     let (c, _, _) ← (titleActions p).find? (·.2.2.contains x y)
@@ -444,8 +440,7 @@ def actionAt? (s : State) (x y : Nat) (gitPt : Option (Nat × Nat)) : Option Act
 /-- The named targets: `activity:<explorer|search|scm|blueprint|settings>`, `side.title`,
 `side.action:<newFile|newFolder|refresh>`, `tree:<row label>` (the shown rows; the root header as
 `tree:<NAME>`), `section:outline`, `outline:<symbol>`. -/
-def targets (s : State) : Array (String × PxRect) := Id.run do
-  let l := layout s
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some p := l.px | return #[]
   let mut out := (items p).map fun (it, r) => (s!"activity:{it.key}", r)
   if p.sidebar.isEmpty then return out

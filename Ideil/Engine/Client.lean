@@ -1,0 +1,276 @@
+import Std.Sync.Mutex
+import Std.Data.HashMap
+import Ideil.Engine.Types
+
+/-!
+# Engine client core
+
+What the two out-of-process engines share: `Ideil.Engine.External` (`lean --server`, LSP over
+stdio) and `Ideil.Engine.Supervised` (the `ideil-engine --serve` worker, one JSON object per
+line). Each engine keeps its own transport (the child process type, the pipe it reads, the
+message type it decodes) and its own document state; this module holds the rest of the client:
+
+* **Frames**: `lspFrame` / `readLspBody` (`Content-Length` framing, the body as bytes so a
+  caller can look at it before parsing) and `lineFrame` (one line per message).
+* **Request bookkeeping** (`Client`): id allocation, the table of pending requests with one
+  promise each, `await` with a timeout, `failPending` when the child goes away, the write lock
+  every frame is sent under, the generation counter of spawns and the bounded stderr tail.
+* **The child's lifetime** (`Link`): alive flag, exit code (set by one waiter task), end of its
+  stderr; `endOfOutput` (the reader's epilogue: wait briefly for the exit code, report, fail what
+  is pending), `kill` and `stop` (an orderly shutdown with bounded waits, the kill last).
+* **Tasks**: `readLoop` (the reader and stderr tasks are both one), `background`.
+
+Threading: the UI thread sends and awaits, one dedicated task per child reads its output (and
+resolves promises), one reads its stderr, one waits for its exit. Everything shared is an
+`IO.Ref` or behind `Client.writeLock`; nothing here blocks except `await`, `Link.awaitExit` and
+`stop`, each bounded by a deadline.
+
+The engines differ in ways this module leaves to them (each adapter's docstrings say why): how
+ids look on the wire (`RequestID` / `Nat`, via `toId`), whether a request to a dead child is
+refused at once (`request`'s `refuse?`), what a timed-out request does (`await`'s `onTimeout`),
+how the kill is sent, and the deadlines and texts of the exit report.
+-/
+
+namespace Ideil.Engine.Client
+
+/-! ## Frames -/
+
+/-- One LSP message: the `Content-Length` header (the body's UTF-8 size), a blank line, the
+body. The same bytes as `Lean.Lsp`'s `writeSerializedLspMessage`. -/
+def lspFrame (body : String) : String :=
+  s!"Content-Length: {toString body.utf8ByteSize}\r\n\r\n" ++ body
+
+/-- One line-framed message: the text and `\n` (the text must not contain a newline). -/
+def lineFrame (text : String) : ByteArray :=
+  (text ++ "\n").toUTF8
+
+/-- The next LSP message's body as bytes from a stream given by its `getLine` (a line with its
+`\n`, empty at the end) and `read` (at most that many bytes, empty at the end); `none` at the end
+of the stream, also when it ends inside a header or a body. Header lines other than
+`Content-Length` are skipped; a header without one throws. The body is read in as many `read`s as
+the stream needs. -/
+partial def readLspBody (getLine : IO String) (read : USize → IO ByteArray) :
+    IO (Option ByteArray) := do
+  let mut len : Option Nat := none
+  repeat
+    let line ← getLine
+    if line.isEmpty then return none
+    let t := line.trimAscii.toString
+    if t.isEmpty then break
+    if t.startsWith "Content-Length:" then len := (t.drop 15).trimAscii.toString.toNat?
+  let some n := len | throw (IO.userError "LSP header without Content-Length")
+  let mut b := ByteArray.empty
+  while b.size < n do
+    let chunk ← read (n - b.size).toUSize
+    if chunk.isEmpty then return none
+    b := b ++ chunk
+  return some b
+
+/-! ## Tasks -/
+
+/-- Runs `act` on a dedicated thread and forgets the task (a reader, a waiter). -/
+def background (act : IO Unit) : IO Unit :=
+  discard <| IO.asTask (prio := .dedicated) act
+
+/-- Reads frames with `next` until it gives `none` (or throws, which counts as the end), folding
+each one into `s` with `step`; then runs `atEnd`. Both the reader of a child's output and the
+reader of its stderr are one of these. -/
+partial def readLoop {Frame σ : Type} (next : IO (Option Frame)) (step : σ → Frame → IO σ)
+    (atEnd : IO Unit) (s : σ) : IO Unit := do
+  match ← (try next catch _ => pure none) with
+  | some f => readLoop next step atEnd (← step s f)
+  | none => atEnd
+
+/-! ## The child's lifetime -/
+
+/-- What the client knows about one spawned child, shared by its tasks. An engine's connection
+record extends it with the child and its pipes. -/
+structure Link where
+  /-- The spawn's generation (`Client.nextGen`): output of an older child is ignored, and an
+  orderly shutdown sets it to 0 so the reader does not report the expected end as a crash. -/
+  gen : Nat
+  /-- Cleared when a write fails, when the output ends and when the child is killed. -/
+  alive : IO.Ref Bool
+  /-- Set once, by the waiter task (`watchExit`), the only caller of the child's `wait`. -/
+  exitCode : IO.Ref (Option UInt32)
+  /-- Set when the child's stderr reached its end (for engines that wait for the whole tail). -/
+  stderrDone : IO.Ref Bool
+
+/-- A fresh `Link` for generation `gen`: alive, not exited. -/
+def Link.new (gen : Nat) : IO Link :=
+  return { gen, alive := ← IO.mkRef true, exitCode := ← IO.mkRef none,
+           stderrDone := ← IO.mkRef false }
+
+/-- Starts the waiter task: `wait` for the child, then record its exit code (255 when `wait`
+throws). -/
+def Link.watchExit (l : Link) (wait : IO UInt32) : IO Unit :=
+  background do
+    let code ← try wait catch _ => pure 255
+    l.exitCode.set (some code)
+
+/-- Waits (polling every 10 ms) until the child's exit code is known, and with `stderr` also
+its stderr has ended, or `ms` have passed. -/
+def Link.awaitExit (l : Link) (ms : Nat) (stderr : Bool := false) : IO Unit := do
+  let deadline := (← IO.monoMsNow) + ms
+  while ((← l.exitCode.get).isNone || (stderr && !(← l.stderrDone.get))) &&
+      (← IO.monoMsNow) < deadline do
+    IO.sleep 10
+
+/-- ` (exit code N)`, or nothing while the code is unknown. -/
+def exitSuffix (code? : Option UInt32) : String :=
+  match code? with
+  | some code => s!" (exit code {code})"
+  | none => ""
+
+/-- `<who> exited (exit code N): <tail>`: the status line for a child that went away; the code
+and the stderr tail only when known. -/
+def exitReport (who : String) (code? : Option UInt32) (tail : String) : String :=
+  s!"{who} exited{exitSuffix code?}{if tail.isEmpty then "" else ": " ++ tail}"
+
+/-- How long an orderly shutdown waits for the answer to its `shutdown` request (ms). -/
+def shutdownReplyMs : Nat := 2000
+
+/-- How long an orderly shutdown then waits for the child to exit by itself (ms). -/
+def shutdownExitMs : Nat := 2000
+
+/-- How many stderr lines a client keeps for its exit report. -/
+def tailLines : Nat := 20
+
+/-- Stops a child: when it is still `alive`, `orderly` (the protocol's shutdown: a request
+awaited for at most `shutdownReplyMs`, an exit notification), `detach` (so its end is not
+reported as a crash), then up to `exitMs` for it to exit by itself; `kill` in every case, last.
+Nothing to do without a child. -/
+def stop (l? : Option Link) (orderly detach kill : IO Unit) (exitMs : Nat := shutdownExitMs) :
+    IO Unit := do
+  let some l := l? | return
+  if ← l.alive.get then
+    orderly
+    detach
+    l.awaitExit exitMs
+  kill
+
+/-! ## Requests -/
+
+/-- The request side of a client. `Id` is how a request id looks on the wire, `Resp` what an
+answer decodes to; ids are allocated as numbers (`toId` turns one into an `Id`). -/
+structure Client (Id Resp : Type) [BEq Id] [Hashable Id] where
+  /-- The next id to hand out. -/
+  nextId : IO.Ref Nat
+  /-- Requests sent and not answered yet, each with the promise its answer resolves. -/
+  pending : IO.Ref (Std.HashMap Id (IO.Promise (Except String Resp)))
+  /-- Held while a frame is written, so frames from different threads never interleave. -/
+  writeLock : Std.Mutex Unit
+  /-- The last generation handed out (`nextGen`). -/
+  genCounter : IO.Ref Nat
+  /-- The child's last `tailLines` stderr lines (and whatever else the engine wants reported
+  with its exit). -/
+  stderrTail : IO.Ref (Array String)
+
+namespace Client
+
+variable {Id Resp : Type} [BEq Id] [Hashable Id]
+
+/-- A client whose first request id is `firstId`. -/
+def new (firstId : Nat := 0) : IO (Client Id Resp) :=
+  return { nextId := ← IO.mkRef firstId, pending := ← IO.mkRef {},
+           writeLock := ← Std.Mutex.new (), genCounter := ← IO.mkRef 0,
+           stderrTail := ← IO.mkRef #[] }
+
+/-- A new request id (`firstId`, then one more each time). -/
+def allocId (cl : Client Id Resp) : IO Nat :=
+  cl.nextId.modifyGet fun n => (n, n + 1)
+
+/-- A new generation for the next spawn (1, 2, …). -/
+def nextGen (cl : Client Id Resp) : IO Nat :=
+  cl.genCounter.modifyGet fun g => (g + 1, g + 1)
+
+/-- Registers a request under a new id and calls `send` with it; returns the id and the promise
+its answer resolves. With `refuse? = some why` nothing is registered or sent and the promise is
+already resolved with the error `why` (the id is still used up). -/
+def request (cl : Client Id Resp) (toId : Nat → Id) (send : Id → IO Unit)
+    (refuse? : Option String := none) : IO (Id × IO.Promise (Except String Resp)) := do
+  let id := toId (← cl.allocId)
+  let p ← IO.Promise.new
+  if let some why := refuse? then
+    p.resolve (.error why)
+    return (id, p)
+  cl.pending.modify (·.insert id p)
+  send id
+  return (id, p)
+
+/-- Routes an answer: resolves and forgets the pending request `id`; an unknown id (timed out,
+already answered, or never sent) is ignored. -/
+def resolve (cl : Client Id Resp) (id : Id) (r : Except String Resp) : IO Unit := do
+  if let some p := (← cl.pending.modifyGet fun m => (m[id]?, m.erase id)) then
+    p.resolve r
+
+/-- Waits at most `timeoutMs` for the answer to `id`. `none` on timeout: the request is
+forgotten (a late answer is ignored) and `onTimeout` runs. A promise dropped unresolved gives
+the error `request dropped`. -/
+def await (cl : Client Id Resp) (id : Id) (p : IO.Promise (Except String Resp)) (timeoutMs : Nat)
+    (onTimeout : IO Unit := pure ()) : IO (Option (Except String Resp)) := do
+  match ← waitTimeout p.result? timeoutMs with
+  | some (some r) => return some r
+  | some none => return some (.error "request dropped")
+  | none =>
+    cl.pending.modify (·.erase id)
+    onTimeout
+    return none
+
+/-- Forgets the pending request `id` without resolving it. -/
+def forget (cl : Client Id Resp) (id : Id) : IO Unit :=
+  cl.pending.modify (·.erase id)
+
+/-- Resolves every pending request with the error `why` and empties the table. -/
+def failPending (cl : Client Id Resp) (why : String) : IO Unit := do
+  let ps ← cl.pending.modifyGet fun m => (m, {})
+  for (_, p) in ps do p.resolve (.error why)
+
+/-- Whether a request is waiting for its answer. -/
+def inFlight (cl : Client Id Resp) : IO Bool :=
+  return !(← cl.pending.get).isEmpty
+
+/-- Writes one frame with `act` under the write lock, unless the child is no longer alive. A
+failed write marks it dead and hands the error to `onError` (the reader reports the exit). -/
+def write (cl : Client Id Resp) (l : Link) (act : IO Unit) (onError : IO.Error → IO Unit) :
+    IO Unit := do
+  unless ← l.alive.get do return
+  try
+    cl.writeLock.atomically (m := IO) act
+  catch e =>
+    l.alive.set false
+    onError e
+
+/-- Appends a line to the stderr tail, keeping the last `tailLines`. -/
+def pushTail (cl : Client Id Resp) (line : String) : IO Unit :=
+  cl.stderrTail.modify fun a => (if a.size ≥ tailLines then a.eraseIdxIfInBounds 0 else a).push line
+
+/-- The stderr tail, one line per line. -/
+def tailText (cl : Client Id Resp) : IO String :=
+  return "\n".intercalate (← cl.stderrTail.get).toList
+
+/-- The reader's epilogue when the child's output ended: the child is no longer alive; when it is
+still the `current` one, wait up to `ms` for its exit code (with `stderr` also for the end of its
+stderr), give `report` the code and the stderr tail, and fail every pending request with `why`.
+The output of a replaced or detached child ends silently. -/
+def endOfOutput (cl : Client Id Resp) (l : Link) (current : IO Bool) (ms : Nat)
+    (report : Option UInt32 → String → IO Unit) (why : String) (stderr : Bool := false) :
+    IO Unit := do
+  l.alive.set false
+  if ← current then
+    l.awaitExit ms stderr
+    report (← l.exitCode.get) (← cl.tailText)
+    cl.failPending why
+
+/-- Ends the client's use of a child: `detach` (the engine forgets its connection), the child is
+no longer alive, `signal` (the engine's kill, closing its pipes), every pending request fails
+with `why`. -/
+def kill (cl : Client Id Resp) (l : Link) (detach signal : IO Unit) (why : String) : IO Unit := do
+  detach
+  l.alive.set false
+  signal
+  cl.failPending why
+
+end Client
+
+end Ideil.Engine.Client

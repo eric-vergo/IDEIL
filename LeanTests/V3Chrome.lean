@@ -67,7 +67,7 @@ def run (check : Check) : IO Unit := do
   let lm := layout sh.st
   let pm := lm.px.get!
   let m : Mouse := { kind := .press, button := .left, col := 0, row := 0, pt := some (pm.colX lm.text.x + 3, pm.textTop + 20) }
-  let m' := remapMouse sh.st m
+  let m' := remapMouse (VM.Hit.Map.of sh.st) m
   let s1 := guiDocs 1440 900 #["/w/a.lean"]
   let l1 := layout s1
   let lm1 := (legacyCell s1 { kind := .press, button := .left, col := l1.text.x + 2, row := l1.text.y }).row
@@ -75,7 +75,7 @@ def run (check : Check) : IO Unit := do
     (lm1 == l1.text.y + 1 && (legacyCell s1 { kind := .press, col := 3, row := s1.rows - 1 }).row == s1.rows - 1) s!"{lm1}"
   check "V3 remap: a press in the text tile → its cell; in a gap → outside the grid"
     (m'.col == lm.text.x && m'.row == lm.text.y + 1 &&
-     (remapMouse sh.st { m with pt := some (2, 300) }).col == sh.st.cols) s!"{m'.col} {m'.row}"
+     (remapMouse (VM.Hit.Map.of sh.st) { m with pt := some (2, 300) }).col == sh.st.cols) s!"{m'.col} {m'.row}"
 
 /-- The tab strip (element 3). -/
 def tabs (check : Check) : IO Unit := do
@@ -91,13 +91,13 @@ def tabs (check : Check) : IO Unit := do
      st.tabs.all (fun t => t.w ≥ State.pxTabWidth s.uiMetrics (s.docs[t.i]!))) s!"{repr st.tabs}"
   -- the label cells and `tabAt` agree with the pixel tabs
   let ok := st.tabs.all fun t =>
-    match PxFrame.toCell s (t.x + 3) 45 true with
+    match (VM.Hit.Map.of s).cellAt? (t.x + 3) 45 true with
     | some (c, r) => r == l.tabBar.y && (s.tabAt l.tabBar.x c).map (·.1) == some t.i
     | none => false
   check "V3 tabs: a point on a tab is on that tab's cells (`tabAt`)" ok ""
   let t2 := st.tabs[2]!
   let cb := PxTabs.closeBox t2 st.rect
-  let closeCell := PxFrame.toCell s (cb.x + 10) (cb.y + 10) true
+  let closeCell := (VM.Hit.Map.of s).cellAt? (cb.x + 10) (cb.y + 10) true
   check "V3 tabs: the close button's point → the label's × cell (`tabAt` close)"
     ((closeCell.bind fun (c, _) => s.tabAt l.tabBar.x c) == some (2, true)) s!"{closeCell}"
   let ops := PxTabs.ops s
@@ -173,8 +173,8 @@ def side (check : Check) : IO Unit := do
     (l.sidebar.h == Layout.sidebarRowsPx l p.geom || l.sidebar.h < Layout.sidebarRowsPx l p.geom) s!"{l.sidebar.h}"
   let r1 := PxSide.rowRectS s p 1
   check "V4 side bar: row 1 at 32 + 1 + 35 + 28 (the folder's 28 point header), its point → the cell of row sidebar.y + 1; the title → no cell"
-    (r1.y == 96 && PxFrame.toCell s (r1.x + 30) (r1.y + 5) true == some (l.sidebar.x + (r1.x + 30 - r1.x) * 100 / 722, l.sidebar.y + 1) &&
-     PxFrame.toCell s (r1.x + 30) 50 true == some (s.cols, s.rows)) s!"{PxFrame.toCell s (r1.x + 30) (r1.y + 5) true}"
+    (r1.y == 96 && (VM.Hit.Map.of s).cellAt? (r1.x + 30) (r1.y + 5) true == some (l.sidebar.x + (r1.x + 30 - r1.x) * 100 / 722, l.sidebar.y + 1) &&
+     (VM.Hit.Map.of s).cellAt? (r1.x + 30) 50 true == some (s.cols, s.rows)) s!"{(VM.Hit.Map.of s).cellAt? (r1.x + 30) (r1.y + 5) true}"
   let rows := PxSide.rows s l
   check "V4 side bar: the root as a 12 point semibold header, folders with twisties and folder icons, files with their icons"
     (rows[0]!.header && rows[0]!.label == "w" && rows[0]!.weight == 600 && rows[1]!.twistie == some false && rows[1]!.icon.map (·.1) == some PxIcons.cpFolder &&
@@ -215,7 +215,7 @@ def crumbs (check : Check) : IO Unit := do
     (b.rect == ⟨p.edX, 65, l.breadcrumbs.w * 722 / 100, 22⟩ && b.segs.size ≥ 2 && b.segs[0]!.x == p.edX + 20 &&
      (List.range (b.segs.size - 1)).all (fun i => b.segs[i]!.x + b.segs[i]!.w + 16 == b.segs[i + 1]!.x)) s!"{b.segs.map (·.text)}"
   let ok := b.segs.all fun g =>
-    match PxFrame.toCell s (g.x + 1) 70 true with
+    match (VM.Hit.Map.of s).cellAt? (g.x + 1) 70 true with
     | some (c, _) => Chrome.crumbAt s (c - l.breadcrumbs.x) == some g.crumb
     | none => false
   check "V3 crumbs: a point on a segment → its first cell (`crumbAt` agrees)" ok ""
@@ -241,7 +241,7 @@ def panel (check : Check) : IO Unit := do
      (List.range (ps.size - 1)).all (fun i => ps[i]!.box.x + ps[i]!.box.w + 4 == ps[i + 1]!.box.x) &&
      ps.any (·.label == "Problems") && ps.any (·.label == "Terminal")) s!"{ps.map (·.label)}"
   let ok := ps.all fun pl =>
-    match PxFrame.toCell s (pl.box.x + 2) (pl.box.y + 5) true with
+    match (VM.Hit.Map.of s).cellAt? (pl.box.x + 2) (pl.box.y + 5) true with
     | some (c, r) => r == l.panel.y && s.panel.tabAt s.build s.problems.size (c - l.panel.x) == some pl.tab
     | none => false
   check "V3 panel: a pill's point → its tab's cell (`Panel.tabAt`)" ok ""
@@ -253,8 +253,8 @@ def panel (check : Check) : IO Unit := do
      ops.any (fun | .icon c _ _ 16 _ _ => c == PxPanel.cpMax | _ => false)) ""
   let (_, cb, _) := (PxPanel.actions s p)[0]!
   check "V3 panel: the close icon → the × cell (`panelButtonAt` false), the sash → a free header cell"
-    ((PxFrame.toCell s (cb.x + 5) (cb.y + 5) true).bind (fun (c, _) => RunChrome.panelButtonAt s l c) == some false &&
-     (PxFrame.toCell s (p.panel.x + 300) (p.panel.y - 2) true).any (fun (c, r) => r == l.panel.y && (s.panel.tabAt s.build s.problems.size (c - l.panel.x)).isNone)) ""
+    (((VM.Hit.Map.of s).cellAt? (cb.x + 5) (cb.y + 5) true).bind (fun (c, _) => RunChrome.panelButtonAt s l c) == some false &&
+     ((VM.Hit.Map.of s).cellAt? (p.panel.x + 300) (p.panel.y - 2) true).any (fun (c, r) => r == l.panel.y && (s.panel.tabAt s.build s.problems.size (c - l.panel.x)).isNone)) ""
   check "V3 panel targets" ((PxTargets.find? s "panel.tab:Problems").isSome && (PxTargets.find? s "panel.action:close").isSome && (PxTargets.find? s "panel.sash").isSome) ""
 
 /-- Scrollbars and sashes (element 7). -/
@@ -272,7 +272,7 @@ def scroll (check : Check) : IO Unit := do
     let right := (p.tileRect txt).x + (p.tileRect txt).w
     check "V3 scroll: the editor's slider 14 wide at the text tile's right edge, from its top"
       (sl.thumb.w == 14 && sl.thumb.x + 14 == right && sl.band.y == p.textTop && sl.thumb.h ≥ 10) s!"{repr sl.thumb} {right}"
-    let c := PxFrame.toCell s (sl.thumb.x + 2) (sl.thumb.y + 3) true
+    let c := (VM.Hit.Map.of s).cellAt? (sl.thumb.x + 2) (sl.thumb.y + 3) true
     check "V3 scroll: a point on the slider → the track's cell (`scrollbarAt` finds the thumb)"
       ((c.bind fun (col, row) => s.scrollbarAt col row).any (·.2.2 matches .thumb _)) s!"{c}"
     let hops := PxScroll.ops { s with hoverPt := some (sl.thumb.x + 2, sl.thumb.y + 3) }
@@ -285,7 +285,7 @@ def scroll (check : Check) : IO Unit := do
   -- the side bar's sash: the gap → the border cell (a wide-border hit); highlighted while dragged
   let ss := PxScroll.sideSash p
   check "V3 sash: the side bar's 4 point gap → its border, the sash colour while dragged"
-    (ss.w == 4 && ((PxFrame.toCell s (ss.x + 1) 300 true).bind fun (c, r) => l.hit c r true) == some .sidebarBorder &&
+    (ss.w == 4 && (((VM.Hit.Map.of s).cellAt? (ss.x + 1) 300 true).bind fun (c, r) => l.hit c r true) == some .sidebarBorder &&
      (PxScroll.ops { s with drag := some .sidebarBorder }).any (· == .rect ss.x ss.y ss.w ss.h (s.theme.get .sashHover).fg)) s!"{repr ss}"
 
 /-- The quick pick (element 8). -/
@@ -306,7 +306,7 @@ def pick (check : Check) : IO Unit := do
     check "V3 pick: key caps on the rows (11 point text in a 1 point box)" (ops.any (· matches .stroke _ _ _ 18 _ 1 3 _)) ""
     check "V4 pick: the first alternative's caps in macOS's order; menus show macOS glyphs"
       (PxPick.caps "Cmd-Shift-M, F10" == #["⇧", "⌘", "M"] && PxPick.macKeys "Cmd-Shift-P" == "⇧⌘P" && PxPick.isKeys "Cmd-Shift-Z, Cmd-Y" && !PxPick.isKeys "recently used") ""
-    let c := PxFrame.toCell s1 (G.rows[2]!.x + 30) (G.rows[2]!.y + 5) true
+    let c := (VM.Hit.Map.of s1).cellAt? (G.rows[2]!.x + 30) (G.rows[2]!.y + 5) true
     check "V3 pick: a point on row 2 → the cell of item row 2 (`rowAt`)"
       ((c.bind fun (col, row) => G.q.rowAt G.g col row) == some (G.q.scroll + 2, false)) s!"{c}"
     check "V3 pick: the cursor in the input (V5: a 1 point caret op)" (let sc := PxFrame.screen s1 (render s1 s1.cols s1.rows)
@@ -340,7 +340,7 @@ def menus (check : Check) : IO Unit := do
       (bs.size == 1 && b.box.h == 8 + b.cells.h * 24 && b.box.w ≥ 160 && b.box.x + b.box.w ≤ 1440 &&
        b.box.y + b.box.h ≤ (layout s1).px.get!.status.y) s!"{repr b.box}"
     let r1 := PxMenu.rowRect b 1
-    let c := PxFrame.toCell s1 (r1.x + 30) (r1.y + 5) true
+    let c := (VM.Hit.Map.of s1).cellAt? (r1.x + 30) (r1.y + 5) true
     check "V3 menu: a point on row 1 → the cell of item 1 (`rowAt`)" ((c.bind fun (col, row) => m.rowAt col row) == some 1) s!"{c}"
     let ops := PxMenu.ops s1
     check "V3 menu: radius 8, the selected row on menu.selectionBackground (radius 6), 13 point titles"
@@ -369,12 +369,12 @@ def find (check : Check) : IO Unit := do
     check "V4 find: 419 × 34, 4 under the editor's top right (14 in), the input 24"
       (G.box.w == 419 && G.box.h == 34 && G.box.x + G.box.w + 14 == ed.x + ed.w && G.box.y == ed.y + 4 && G.input.h == 24) s!"{repr G.box} {repr ed}"
     let ok := G.buttons.all fun (_, r, b) =>
-      ((PxFrame.toCell s1 (r.x + 5) (r.y + 5) true).bind fun (c, rw) => G.f.buttonAt l.find c rw) == some b
+      (((VM.Hit.Map.of s1).cellAt? (r.x + 5) (r.y + 5) true).bind fun (c, rw) => G.f.buttonAt l.find c rw) == some b
     check "V3 find: every button's point → its cell (`FindState.buttonAt`)" ok ""
     check "V3 find: the cursor in the focused input, the chevron is Replace"
       ((let sc := PxFrame.screen s1 (render s1 s1.cols s1.rows)
         sc.cursorPt == none && (PxFind.cursor? s1).any fun (cx, _) => sc.chrome.any fun | .rect x _ 1 _ _ _ _ => x == cx | _ => false) &&
-       PxFrame.actionAt? s1 (G.toggle.x + 3) (G.toggle.y + 3) none == some (.cmd .findReplace)) ""
+       (VM.Hit.Map.of s1).actionAt? (G.toggle.x + 3) (G.toggle.y + 3) == some (.cmd .findReplace)) ""
     check "V4 find: the widget's ops (radius 8, a soft shadow, the focused input's border)"
       ((PxFind.ops s1).any (· == .rect G.box.x G.box.y 419 34 (s.theme.get .widget).bg 8) &&
        (PxFind.ops s1).any (· matches .shadow _ _ 419 34 _ 8 12 _) &&
@@ -389,13 +389,13 @@ def overlays (check : Check) : IO Unit := do
   let l := layout s
   let its := PxTitle.items s
   let ok := its.all fun (k, _, b, _) =>
-    let hit := (PxFrame.toCell s (b.x + 5) (b.y + 5) true).bind fun (c, r) => l.barHit? c r
-    match k with
+    let hit := ((VM.Hit.Map.of s).cellAt? (b.x + 5) (b.y + 5) true).bind fun (c, r) => l.barHit? c r
+    match VM.Named.name k with
     | "title.back" => hit == some .back | "title.forward" => hit == some .forward | "title.menu" => hit == some .menu
     | "title.sidebar" => hit == some .sidebar | "title.panel" => hit == some .panel | "title.infoview" => hit == some .infoview
     | _ => false
   check "V3 title: every item's point → its bar cell (`barHit?`), the command center → quick open's box"
-    (ok && its.size == 6 && ((PxTitle.centre s).bind fun c => (PxFrame.toCell s (c.x + 10) (c.y + 5) true).bind fun (cc, r) => l.barHit? cc r) == some .centre) s!"{its.map (·.1)}"
+    (ok && its.size == 6 && ((PxTitle.centre s).bind fun c => ((VM.Hit.Map.of s).cellAt? (c.x + 10) (c.y + 5) true).bind fun (cc, r) => l.barHit? cc r) == some .centre) s!"{its.map fun i => VM.Named.name i.1}"
   -- a dialog: close a dirty tab
   let sd := { s with docs := s.docs.modify 0 fun d => { d with doc := { d.doc with dirty := true } } }
   let (s1, _) := update sd (.app (.command .closeTab))
@@ -406,9 +406,9 @@ def overlays (check : Check) : IO Unit := do
       (G.box.w == 480 && G.box.x == 480 && G.buttons.all (·.2.h == 26) &&
        (PxDialog.dialogOps s1).any (· matches .rect _ _ _ 26 _ 4 _)) s!"{repr G.box}"
     let ok := G.buttons.all fun (i, r) =>
-      ((PxFrame.toCell s1 (r.x + 5) (r.y + 5) true).bind fun (c, rw) => G.d.buttonAt G.cells c rw) == some i
+      (((VM.Hit.Map.of s1).cellAt? (r.x + 5) (r.y + 5) true).bind fun (c, rw) => G.d.buttonAt G.cells c rw) == some i
     check "V3 dialog: each button's point → its cell (`Dialog.buttonAt`); elsewhere no cell"
-      (ok && PxFrame.toCell s1 5 5 true == some (s1.cols, s1.rows)) ""
+      (ok && (VM.Hit.Map.of s1).cellAt? 5 5 true == some (s1.cols, s1.rows)) ""
   -- the toast
   let st := { s with message := "Saved /w/a.lean" }
   match PxDialog.toast? st with

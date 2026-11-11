@@ -177,7 +177,7 @@ def statusLang (check : Check) (w : Nat := 1440) (h : Nat := 900) (diags : Bool 
   check s!"T1b status: with the Problems panel open, @status:lang still opens the language picker ({w}x{h}{if diags then ", 2 problems" else ""})"
     (sh.st.build.visible && sh.st.overlay.isSome)
     (let c := (PxTargets.find? sh.st "status:lang").map (·.centre)
-     s!"centre {c} hit {repr (c.bind fun p => RunChrome.statusHitM sh.st { kind := .press, button := .left, col := 0, row := 0, pt := some p })} cell {c.bind fun (x, y) => PxFrame.toCell sh.st x y true} status row {sh.st.rows - 1} focus {repr sh.st.focus} {Probe.overlayText sh.st}")
+     s!"centre {c} hit {repr (c.bind fun p => RunChrome.statusHitM sh.st { kind := .press, button := .left, col := 0, row := 0, pt := some p })} cell {c.bind fun (x, y) => (VM.Hit.Map.of sh.st).cellAt? x y true} status row {sh.st.rows - 1} focus {repr sh.st.focus} {Probe.overlayText sh.st}")
 
 /-- WP5-T1b: the panel's pills by their named targets (T5-02: lost in the scripted GUI). -/
 def panelPills (check : Check) (w : Nat := 1280) (h : Nat := 800) : IO Unit := do
@@ -192,7 +192,7 @@ def panelPills (check : Check) (w : Nat := 1280) (h : Nat := 800) : IO Unit := d
   check s!"T1b panel: a press on @panel.tab:Terminal switches the panel to the terminal ({w}x{h})"
     (sh.st.build.visible && sh.st.panel.tab == .terminal)
     (let c := (PxTargets.find? sh.st "panel.tab:Terminal").map (·.centre)
-     s!"centre {c} cell {c.bind fun (x, y) => PxFrame.toCell sh.st x y true} panel {repr (layout sh.st).panel} tab {repr sh.st.panel.tab} {sh.st.message}")
+     s!"centre {c} cell {c.bind fun (x, y) => (VM.Hit.Map.of sh.st).cellAt? x y true} panel {repr (layout sh.st).panel} tab {repr sh.st.panel.tab} {sh.st.message}")
 
 /-- WP5-T1b: the find widget's close button by its named target. -/
 def findClose (check : Check) : IO Unit := do

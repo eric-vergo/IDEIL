@@ -155,3 +155,19 @@ only).
   (Lean runtime + GMP, lean4lean, raylib + GLFW, Verso assets). qa.sh PASS (632 s), engine 300/0, gui-regress
   0 px, bundle --test, mac-menu-check, mac-smoke PASS; gui-smoke PASS on rerun (one `t1b_fresh_flow` flake).
   0 new crash dumps. Product 94.2 % Lean. `docs/status/WP6-E.md`.
+- 2026-11-11 18:40 B3 (Opus, `wt-b3` from `1027aa5`, main `fb10f61` merged): `Ideil/Engine/Client.lean`, one engine
+  client core (frames, ids, pending table, await/timeout, fail-pending, reader/stderr tasks, exit report, orderly stop
+  then kill); External and Supervised are adapters on it (wire traffic, ids, timeouts, status strings unchanged).
+  Also watchLimit, `Rt/Proc.psSample`, kind names, `Kernel/Types`. 46 new engine-test checks (`R6B3Client`: in-process
+  fake peer + scripted fake children). qa.sh **PASS** (542 s), names: unit / stub identical, engine = base + 46;
+  engine 300/0 (301 with Mathlib), Mathlib pty 8 OK, gui-smoke, gui-regress (0 px), bundle --test PASS;
+  mac-menu-check and mac-smoke PASS on rerun (focus flakes). CPU 50k: ext 6.0 / sup 6.1 % (base 5.9 / 5.6). 0 new
+  crash dumps. `docs/status/WP6-B3.md`.
+- 2026-11-11 B5a (Opus, `wt-b5a`): view-model foundation. Decision `WP6-B5-view-models` (content + semantic
+  targets, painters keep geometry, one hit map per front end, B5b–B5i checklist). `VM/Types`, `VM/Hit` (`Map.of`:
+  layout once, layers in today's priority) replace `PxFrame.toCell`'s 19-step ladder, `actionAt?`, `cellFrac`;
+  `Layout/{Rect,Px,Cells}`; the frame's layout passed to every painter; typed frame and title targets; status
+  ranges once per frame. `R6B5aHit` (33 scenes, landed first on the old code): digests and 122 MB dumps identical.
+  Stub keystroke frame 4.5 → 3.4 ms, targets file 1.05 → 0.14 ms. qa.sh PASS (584 s, main `fb10f61` merged),
+  names = main + 34, gui-smoke, gui-regress 0 px, bundle --test, mac-menu-check, mac-smoke PASS; a4_live_check
+  fails on main too (1× display). 0 new crash dumps. `docs/status/WP6-B5a.md`.

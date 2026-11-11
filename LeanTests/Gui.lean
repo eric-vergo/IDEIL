@@ -65,6 +65,7 @@ import LeanTests.R6A4Resize  -- round 6 A4
 import LeanTests.R6A1bLogo  -- round 6 A1b
 import LeanTests.R6D1Help  -- round 6 D1
 import LeanTests.R6B2Helpers  -- round 6 B2
+import LeanTests.R6B5aHit  -- round 6 B5a
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -491,6 +492,7 @@ def main : IO UInt32 := do
   R6F2Misc.run ck  -- round 6 F-2: the small rows
   R6D1Help.run ck  -- round 6 D1: keyed servers, the Help menu
   R6B2Helpers.run ck  -- round 6 B2: the shared production helpers
+  R6B5aHit.run ck  -- round 6 B5a: the hit path and the frame, pinned over a matrix of states
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

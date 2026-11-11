@@ -49,9 +49,9 @@ def place (s : State) (p : PxLayout) (m : ContextMenu) (cells : Rect) (ax ay : N
   { m, cells, box := ⟨min ax maxX, min ay maxY, w, h⟩ }
 
 /-- The open menu's levels: the parent (if any), then the menu. -/
-def boxes (s : State) : Array Box := Id.run do
+def boxes (s : State) (l : Layout := layout s) : Array Box := Id.run do
   let some (.contextMenu m) := s.overlay | return #[]
-  let some p := (layout s).px | return #[]
+  let some p := l.px | return #[]
   let rc := contextMenuRect s m
   if rc.isEmpty then return #[]
   let anchor (r : Rect) : Nat × Nat := (p.colX r.x, (p.rowBand r.y).1)
@@ -112,11 +112,11 @@ def levelOps (s : State) (b : Box) (selected : Bool) : Array ChromeOp := Id.run 
       out := out.push (.icon (Codicon.cp "chevron-right") (r.x + r.w - min (r.x + r.w) 20) (r.y + 4) 16 rowFg)
   return out
 
-def ops (s : State) : Array ChromeOp := ((boxes s).map fun b => levelOps s b true).flatten
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp := ((boxes s l).map fun b => levelOps s b true).flatten
 
 /-- The cell a point stands for while a menu is open (`none`: no menu). -/
-def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) : Option (Nat × Nat) := do
-  let bs := boxes s
+def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) (l : Layout := layout s)
+    (bs : Array Box := boxes s l) : Option (Nat × Nat) := do
   if bs.isEmpty then none
   -- the top level first (the submenu over its parent)
   for b in bs.reverse do
@@ -128,8 +128,8 @@ def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) : Option (Nat 
     | some c => if underBox c then (s.cols, s.rows) else c
     | none => (s.cols, s.rows)
 
-def targets (s : State) : Array (String × PxRect) := Id.run do
-  let bs := boxes s
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
+  let bs := boxes s l
   let mut out := #[]
   for k in [0:bs.size] do
     let b := bs[k]!

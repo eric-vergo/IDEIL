@@ -1255,6 +1255,12 @@ tag := "non-lean-test-data"
   Golden images of the chrome's stable states (`tests/gui/golden.sh`). Why not Lean: Images.
   Licence: Apache-2.0.
 
+: `tests/b5/hit-digests.txt` (fixture)
+
+  The GUI hit path's and composed frame's digests per state, written before the view-model refactor
+  and checked by `LeanTests/R6B5aHit.lean`. Why not Lean: A table of digests read by a Lean test.
+  Licence: Apache-2.0.
+
 : `tests/gui/docs_project/**` (fixture)
 
   A small Lean project the manual's screenshots are taken on. Why not Lean: Test input. Licence:

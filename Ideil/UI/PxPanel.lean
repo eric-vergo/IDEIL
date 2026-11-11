@@ -60,8 +60,7 @@ def pills (s : State) (p : PxLayout) : Array Pill := Id.run do
 
 /-- The header actions, right to left: Close, Maximize, then the tab's buttons; each with its cells
 (relative to the panel's x). -/
-def actions (s : State) (p : PxLayout) : Array (Nat × PxRect × Nat) := Id.run do
-  let l := layout s
+def actions (s : State) (p : PxLayout) (l : Layout := layout s) : Array (Nat × PxRect × Nat) := Id.run do
   let h := header p
   let y := h.y + (h.h - min h.h 22) / 2
   let pw := l.panel.w
@@ -88,9 +87,9 @@ def actions (s : State) (p : PxLayout) : Array (Nat × PxRect × Nat) := Id.run 
 a secondary button, the others as icon actions (VS Code keeps a view's actions in its title bar:
 `refresh`, `play`, `clear-all`, `history`). Each stands for its button's cell on body row 0:
 (icon or 0 for a text button, label, box, cell column relative to the panel's x). -/
-def bodyButtons (s : State) (p : PxLayout) : Array (Nat × String × PxRect × Nat) := Id.run do
+def bodyButtons (s : State) (p : PxLayout) (l : Layout := layout s) : Array (Nat × String × PxRect × Nat) := Id.run do
   let h := header p
-  let acts := actions s p
+  let acts := actions s p l
   let mut x := (acts.back?.map (·.2.1.x)).getD (h.x + h.w - min (h.x + h.w) 8)
   let mut out := #[]
   let cells := (Panel.buttonCells s.panel.tab s.build.data.running).2
@@ -187,8 +186,7 @@ def problemOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   out := out.push .unclip
   return out
 
-def ops (s : State) : Array ChromeOp := Id.run do
-  let l := layout s
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some p := l.px | return #[]
   if p.panel.isEmpty then return #[]
   let m := s.uiMetrics
@@ -211,16 +209,16 @@ def ops (s : State) : Array ChromeOp := Id.run do
       out := out.push (.rect bx (pl.box.y + 4) bw 16 (s.theme.bgOr .badge th.accent.fg) 8)
       out := out.push (.text (bx + 4) (pl.box.y + 4 + (16 - min 16 (m.lineBox 11)) / 2) pl.badge 11 (s.theme.fgOr .badge (.rgb 255 255 255)) 600)
   if m.icons then
-    for (cp, b, a) in actions s p do
+    for (cp, b, a) in actions s p l do
       -- A3: a Search toggle that is on has `inputOption.activeBackground`
       let on := s.panel.tab == .search &&
-        (Panel.headerButtonAt s.panel.tab s.build.data.running (layout s).panel.w a).any
+        (Panel.headerButtonAt s.panel.tab s.build.data.running l.panel.w a).any
           (Panel.searchToggleOn s.panel.search ·)
       if on then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .activityBarActiveBg th.selection.bg) VsM.radiusSmall)
       else if PxIcons.hovered s b then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
       out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (s.theme.fgOr .iconFg fgI))
   -- round 5 V6: the body buttons in the header; body row 0 (their cells) is blank
-  let bb := bodyButtons s p
+  let bb := bodyButtons s p l
   if !bb.isEmpty then
     let b := bodyRect p
     out := out.push (.rect b.x b.y b.w (min b.h (p.geom.cellH / 100 + 1)) (s.theme.bgOr .panel th.editor.bg))
@@ -238,20 +236,18 @@ def ops (s : State) : Array ChromeOp := Id.run do
   return out
 
 /-- A header cell no tab or button covers (a drag there resizes the panel), `none` if there is none. -/
-def freeCell (s : State) : Option (Nat × Nat) :=
-  let l := layout s
+def freeCell (s : State) (l : Layout := layout s) : Option (Nat × Nat) :=
   let z := ((s.panel.tabLabels s.build s.problems.size).back?.map (·.2.2.2)).getD 1
   let firstBtn := ((Panel.headerButtonCells s.panel.tab s.build.data.running l.panel.w).2[0]?.map (·.1)).getD (l.panel.w - min l.panel.w 4)
   if z + 1 < firstBtn then some (l.panel.x + z + 1, l.panel.y) else none
 
 /-- The cell a point on the header (or the sash above the panel card) stands for. -/
-def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
-  let l := layout s
+def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) : Option (Nat × Nat) := do
   let p ← l.px
   if p.panel.isEmpty then none
   let h := header p
   let sash : PxRect := ⟨p.panel.x, p.editor.y + p.editor.h, p.panel.w, p.panel.y - min p.panel.y (p.editor.y + p.editor.h)⟩
-  if sash.contains x y || (p.panel.contains x y && y < p.panel.y + 1) then return (freeCell s).getD (s.cols, s.rows)
+  if sash.contains x y || (p.panel.contains x y && y < p.panel.y + 1) then return (freeCell s l).getD (s.cols, s.rows)
   -- round 5 V4: a Problems row in pixels → its cell row
   let b := bodyRect p
   if s.panel.tab == .problems && !s.problems.isEmpty && b.contains x y then
@@ -262,26 +258,25 @@ def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
     return (s.cols, s.rows)
   if !h.contains x y then none
   if let some pl := (pills s p).find? (·.box.contains x y) then return (l.panel.x + pl.a + 1, l.panel.y)
-  if let some (_, _, c) := (actions s p).find? (·.2.1.contains x y) then return (l.panel.x + c, l.panel.y)
-  if let some (_, _, _, a) := (bodyButtons s p).find? (·.2.2.1.contains x y) then return (l.panel.x + a + 1, l.panel.y + 1)
-  return (freeCell s).getD (s.cols, s.rows)
+  if let some (_, _, c) := (actions s p l).find? (·.2.1.contains x y) then return (l.panel.x + c, l.panel.y)
+  if let some (_, _, _, a) := (bodyButtons s p l).find? (·.2.2.1.contains x y) then return (l.panel.x + a + 1, l.panel.y + 1)
+  return (freeCell s l).getD (s.cols, s.rows)
 
 /-- The named targets: `panel.tab:<label>` (`panel.tab:Problems`), `panel.action:<close|max|add|refresh|case|word|regex>`,
 `panel.sash`. -/
-def targets (s : State) : Array (String × PxRect) := Id.run do
-  let l := layout s
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some p := l.px | return #[]
   if p.panel.isEmpty then return #[]
   let mut out := #[]
   for pl in pills s p do
     let n := (pl.label.splitOn ":").head!.map fun c => if c == ' ' then '_' else c
     out := out.push (s!"panel.tab:{n}", pl.box)
-  for (cp, b, _) in actions s p do
+  for (cp, b, _) in actions s p l do
     let k := if cp == PxIcons.cpClose then "close" else if cp == cpMax || cp == cpRestore then "max" else if cp == cpAdd then "add"
       else if cp == Codicon.cp "case-sensitive" then "case" else if cp == Codicon.cp "whole-word" then "word"
       else if cp == Codicon.cp "regex" then "regex" else "refresh"  -- A3: the Search tab's toggles
     out := out.push (s!"panel.action:{k}", b)
-  for (_, label, b, _) in bodyButtons s p do out := out.push (s!"panel.button:{label}", b)  -- round 5 V6
+  for (_, label, b, _) in bodyButtons s p l do out := out.push (s!"panel.button:{label}", b)  -- round 5 V6
   out := out.push ("panel.sash", ⟨p.panel.x, p.editor.y + p.editor.h, p.panel.w, p.panel.y - min p.panel.y (p.editor.y + p.editor.h)⟩)
   return out
 

@@ -31,7 +31,7 @@ def popups (check : Check) : IO Unit := do
      hg.flow.items.any (· matches .rule _)) ""
   check "V5 hover: the Go to Definition status row and its target; a point there is the reducer's link row"
     (hg.status?.isSome && (PxTargets.find? s "hover.link").isSome &&
-     (hg.status?.bind fun r => PxFrame.toCell s (r.x + 10) (r.y + 5) true) ==
+     (hg.status?.bind fun r => (VM.Hit.Map.of s).cellAt? (r.x + 10) (r.y + 5) true) ==
        some (hg.cells.x, hg.cells.y + hg.cells.h - 1)) ""
   check "V5 hover: no cell box (no rounded cell outline, no popup cells drawn)"
     (!(render s s.cols s.rows).decos.any (fun | .box .. => true | _ => false)) ""
@@ -58,7 +58,7 @@ def popups (check : Check) : IO Unit := do
     (sg.details?.isSome && ops.any (fun | .text _ _ t _ _ _ _ => t.startsWith "Nat" | _ => false)) ""
   let r1 := PxHover.rowRect sg 1
   check "V5 suggest: a point on row 1 is the reducer's row 1; targets suggest.row:1, suggest.item:succ"
-    (PxFrame.toCell s1 (r1.x + 40) (r1.y + 5) true == some (sg.cells.x + 1, sg.cells.y + 1) &&
+    ((VM.Hit.Map.of s1).cellAt? (r1.x + 40) (r1.y + 5) true == some (sg.cells.x + 1, sg.cells.y + 1) &&
      PxTargets.find? s1 "suggest.item:succ" == some r1 && (PxTargets.find? s1 "suggest.row:1").isSome) ""
   -- the mono text op through the stub: weight + 1000
   let (rr, b) ← pxShell 1440 900

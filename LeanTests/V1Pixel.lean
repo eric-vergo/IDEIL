@@ -75,7 +75,7 @@ def run (check : Check) : IO Unit := do
     check s!"V1 hitPt {w}x{h}: status area → status, text point → text, gaps → none"
       (l.hitPt 5 (h - 3) == some .status &&
        l.hitPt (p.colX l.text.x + 20) (p.textTop + 5) == some .text &&
-       PxFrame.toCell s 2 200 true == none) ""
+       (VM.Hit.Map.of s).cellAt? 2 200 true == none) ""
   -- window size for cols × rows: the band added under the grid rows
   check "V1 windowFor: cells plus the band" (({ winW := 0, winH := 0, cellW := 722, cellH := 1800 } : PxGeom).windowFor 100 31 == (722, 562)) ""
   -- 3. the mouse in points: at 200 % pixels halve; the band is the status row, the slack the row above

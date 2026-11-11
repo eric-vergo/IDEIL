@@ -77,8 +77,7 @@ def window (s : State) (p : PxLayout) (ds : Array DRow) : Nat × Nat :=
   (if sd ≥ st0 + n then sd + 1 - n else st0, n)
 
 /-- The cell row a list item stands for (`none`: outside the cell body's window). -/
-def cellRow? (s : State) (i : Nat) : Option Nat :=
-  let l := layout s
+def cellRow? (s : State) (i : Nat) (l : Layout := layout s) : Option Nat :=
   let bRows := Panel.buttonRows s.panel.tab s.build.data.running
   let body := l.panel.h - min l.panel.h (1 + bRows)
   let (_, sc) := s.panel.listPos.getD (0, 0)
@@ -110,8 +109,7 @@ def rowAt? (s : State) (p : PxLayout) (x y : Nat) : Option DRow := do
   if i ≥ n then none
   ds[start + i]?
 
-def ops (s : State) : Array ChromeOp := Id.run do
-  let l := layout s
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some p := l.px | return #[]
   if p.panel.isEmpty || !isList s || itemCount s == 0 then return #[]
   let th := s.theme
@@ -206,8 +204,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
   return out
 
 /-- Round 5 V6: the Search tab's messages and the Sorries' empty message in the UI font. -/
-def messageOps (s : State) : Array ChromeOp := Id.run do
-  let l := layout s
+def messageOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some p := l.px | return #[]
   if p.panel.isEmpty then return #[]
   let pn := s.panel
@@ -231,8 +228,7 @@ def messageOps (s : State) : Array ChromeOp := Id.run do
 hint in the UI font, the rows' marks (`›` `✓` `✗`) as codicons (`chevron-right`, `check`, `error`),
 the input line under a 1 point rule with a `chevron-right` in place of `λ>`. The text stays cells
 (the editor font). -/
-def scratchOps (s : State) : Array ChromeOp := Id.run do
-  let l := layout s
+def scratchOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some p := l.px | return #[]
   if p.panel.isEmpty || s.panel.tab != .scratch then return #[]
   let th := s.theme
@@ -269,8 +265,7 @@ def scratchOps (s : State) : Array ChromeOp := Id.run do
 the pointer, the label in `editorLink.activeForeground`, underlined (the press already jumps: the
 Build rows' cell rule). The text stays the cells (the editor font); the hovered label is drawn again
 in that font (`PxHover.mono`) in the link colour. Lake runs with `--no-ansi` (no colours to show). -/
-def buildLinks (s : State) : Array (PxRect × String × Nat) := Id.run do
-  let l := layout s
+def buildLinks (s : State) (l : Layout := layout s) : Array (PxRect × String × Nat) := Id.run do
   let some p := l.px | return #[]
   if p.panel.isEmpty || s.panel.tab != .build || l.panel.h < 3 then return #[]
   let b := s.build
@@ -291,26 +286,25 @@ def buildLinks (s : State) : Array (PxRect × String × Nat) := Id.run do
     out := out.push (⟨x, y, e.label.length * cw / 100, p.geom.cellH / 100⟩, e.label, e.outLine)
   return out
 
-def linkOps (s : State) : Array ChromeOp := Id.run do
+def linkOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some (x, y) := s.hoverPt | return #[]
-  let some (r, lab, li) := (buildLinks s).find? (·.1.contains x y) | return #[]
+  let some (r, lab, li) := (buildLinks s l).find? (·.1.contains x y) | return #[]
   let c := match (s.theme.get .linkActive).fg with | .default => s.theme.accent.fg | c => c
   let sel := s.build.sel.bind (s.build.data.entries[·]?) |>.any (·.outLine == li)
   let bg := if sel then (match s.theme.panelSel.bg with | .default => s.theme.editor.bg | c => c) else s.theme.bgOr .panel s.theme.editor.bg
-  let size := ((layout s).px.map (·.geom.fontPt)).getD 12
+  let size := (l.px.map (·.geom.fontPt)).getD 12
   #[.rect r.x r.y r.w r.h bg, .text r.x r.y lab size c 1400, .rect r.x (r.y + r.h - min r.h 3) r.w 1 c]
 
-def allOps (s : State) : Array ChromeOp := ops s ++ messageOps s ++ scratchOps s ++ linkOps s
+def allOps (s : State) (l : Layout := layout s) : Array ChromeOp := ops s l ++ messageOps s l ++ scratchOps s l ++ linkOps s l
 
 /-- The cell a point on a list row stands for. -/
-def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
-  let l := layout s
+def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) : Option (Nat × Nat) := do
   let p ← l.px
   if p.panel.isEmpty || !isList s || itemCount s == 0 then none
   if !(bodyRect p).contains x y then none
   match rowAt? s p x y with
   | some d =>
-    match d.item? >>= cellRow? s with
+    match d.item? >>= fun i => cellRow? s i l with
     | some r => return (l.panel.x + 2, r)
     | none => return (s.cols, s.rows)
   | none => return (s.cols, s.rows)
@@ -339,8 +333,7 @@ def twistieEvents (s : State) (ms : Array Ideil.Term.Mouse) : State × Array Ide
     | _, _ => (s, out.push m)
 
 /-- Named targets: `panel.row:<n>` (the n-th list item, 0-based), `panel.file:<name>` (a file row). -/
-def targets (s : State) : Array (String × PxRect) := Id.run do
-  let l := layout s
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some p := l.px | return #[]
   if p.panel.isEmpty || !isList s || itemCount s == 0 then return #[]
   let b := bodyRect p
