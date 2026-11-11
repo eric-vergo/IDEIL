@@ -15,7 +15,9 @@
 #                           regenerated when missing;
 #                           round 5 V1: codicon.ttf (vendor/codicons, CC BY 4.0; the pixel chrome's icons,
 #                           found by IdeilGui.Raylib.codiconPath) and Credits.html (mac/, the About panel's
-#                           credits with the Codicons attribution)
+#                           credits with the Codicons attribution);
+#                           round 6 M2: katex/ (vendor/katex: KaTeX 0.19.1, MIT, and IDEiL's page.html; the
+#                           math renderer's page, found by IdeilGui.Raylib.katexDir)
 # The Lean toolchain is NOT bundled: the app needs elan with Lean 4.35.0 at ~/.elan, as the
 # terminal `ideil` does (the app explains this if elan is missing).
 # --test   opens the app on a copy of tests/fixtures/ok.lean twice (document event, argv),
@@ -71,6 +73,7 @@ cp mac/IDEiL.icns "$app/Contents/Resources/IDEiL.icns"
 cp mac/logo.png "$app/Contents/Resources/logo.png"
 cp vendor/codicons/codicon.ttf "$app/Contents/Resources/codicon.ttf"  # round 5 V1
 cp mac/Credits.html "$app/Contents/Resources/Credits.html"
+rm -rf "$app/Contents/Resources/katex"; cp -R vendor/katex "$app/Contents/Resources/katex"  # round 6 M2
 bins=("$macos/IDEiL"); [ -n "$dylib" ] && bins+=("$fw/$base")
 if otool -L "${bins[@]}" | grep -q /opt/homebrew; then
   echo "bundle-app: a Homebrew path is still referenced:" >&2; otool -L "${bins[@]}" | grep /opt/homebrew >&2; exit 1
@@ -105,6 +108,12 @@ if [ "$test" = 1 ]; then
   icon="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$app/Contents/Info.plist")"
   [ "$icon" = IDEiL.icns ] || { echo "   FAIL: CFBundleIconFile is '$icon', not IDEiL.icns"; exit 1; }
   echo "   resources: PASS (codicon.ttf, Credits.html with the Codicons attribution, IDEiL.icns = CFBundleIconFile, logo.png)"
+  # round 6 M2: KaTeX, its licence and its attribution
+  for f in katex/page.html katex/katex.min.js katex/katex.min.css katex/LICENSE katex/fonts/KaTeX_Main-Regular.woff2; do
+    [ -s "$app/Contents/Resources/$f" ] || { echo "   FAIL: Contents/Resources/$f missing"; exit 1; }
+  done
+  grep -q "KaTeX" "$app/Contents/Resources/Credits.html" || { echo "   FAIL: Credits.html lacks KaTeX"; exit 1; }
+  echo "   resources: PASS (katex/ with its MIT licence, Credits.html names KaTeX)"
   echo "== test: open the app on ok.lean (document event, then argv)"
   work="$(mktemp -d /tmp/ideil-app.XXXXXX)"
   cp tests/fixtures/ok.lean "$work/ok.lean"

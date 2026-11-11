@@ -227,7 +227,9 @@ def screen (s : State) (scr : Screen) : Screen := Id.run do
     scr.decos.flatMap (decoOps s p ts) ++ borderOps s p ++ PxChrome.overlayOps s ++ PxChrome.caretOps s
   let images := scr.images.map fun d =>
     let q := rectPt p ts ⟨d.x, d.y, d.w, d.h⟩
-    { d with x := q.x, y := q.y, w := q.w, h := q.h, pt := true }
+    -- round 6 M2: a math bitmap's clip rectangle too
+    let clip := d.clip.map fun (x, y, w, h) => let c := rectPt p ts ⟨x, y, w, h⟩; (c.x, c.y, c.w, c.h)
+    { d with x := q.x, y := q.y, w := q.w, h := q.h, pt := true, clip }
   -- round 5 V5: a UI input's caret is a chrome op (1 point, `caretOps`); the editor's the 2 point cursor
   let cursorPt := if (PxChrome.cursor? s).isSome then none else scr.cursor.map fun (r, c) => p.cellPt ts c r
   -- no text cursor over an open menu's boxes

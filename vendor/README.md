@@ -7,3 +7,7 @@ Third-party sources cloned by `scripts/bootstrap.sh` (ignored by git). Patches w
 Binaries we do not vendor because the Lean 4.35.0 toolchain bundles them in `bin/`: `con-leche`, `con-ron`, `nanoda_bin`, `lean4lean` (binary), `leanchecker`, `leanchecker-paranoid`, `leanexport`.
 
 - `codicons/` (microsoft/vscode-codicons, npm `@vscode/codicons` 0.0.46-24): the Codicons icon font (`codicon.ttf`) and its CSS, unchanged copies with their licences (CC BY 4.0 / MIT). Vendored and tracked by git, not cloned by `bootstrap.sh`. `scripts/gen-codicons.py` turns the CSS into `Ideil/UI/Codicon.lean`. See `vendor/codicons/README.md` and `docs/THIRD-PARTY.md`.
+
+- `katex/` (KaTeX v0.19.1, MIT): the GUI's math typesetting (`katex.min.js`, `katex.min.css`, the woff2 fonts,
+  `LICENSE`), unchanged copies, plus IDEiL's `page.html` (the offscreen renderer's page,
+  `c/ideil_gui_math.m`). Vendored and tracked by git. Version, hashes and how to update: `docs/THIRD-PARTY.md`.

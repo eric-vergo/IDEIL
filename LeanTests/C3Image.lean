@@ -105,7 +105,7 @@ def run (check : Check) : IO Unit := do
   let gl := layout g
   let ims := (render g 80 24).images
   check "View.images: the text area minus the toolbar and status rows (C3)"
-    (ims == #[{ path := (img / "a.png").toString, x := gl.text.x, y := gl.text.y + 1, w := gl.text.w, h := gl.text.h - 2 }])
+    (ims == #[{ src := .file (img / "a.png").toString, x := gl.text.x, y := gl.text.y + 1, w := gl.text.w, h := gl.text.h - 2 }])
     s!"{repr ims} {repr gl.text}"
   check "View.images: none under an overlay (C3)" ((render (g.openQuickPick .commands) 80 24).images.isEmpty) ""
   -- 5. stub: initialState with the PNG, GUI

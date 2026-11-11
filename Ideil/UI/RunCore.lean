@@ -132,7 +132,7 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
     let on := !s.mathPreview
     let msg := if on then "Math preview on: TeX in comments, Markdown and Verso text is shown rendered while the caret is outside it"
       else "Math preview off"
-    some ({ s with mathPreview := on, message := msg }, #[.redraw])
+    some ({ s with mathPreview := on, mathOverride := false, message := msg }, #[.redraw])  -- M2: the user's choice
   | _ => none
 
 

@@ -176,6 +176,50 @@ def logoPath : IO String := do
     if ← c.pathExists then return c.toString
   return ""
 
+-- round 6 M2 (docs/decisions/WP6-M2-renderer.md): c/ideil_gui_math.m, c/ideil_gui_imgmem.c
+@[extern "ideil_gui_math_init"] opaque rlMathInit (dir : @& String) : IO Bool
+@[extern "ideil_gui_math_render"] opaque rlMathRender (key tex : @& String) (display : Bool) (size rgba : UInt32) : IO Unit
+@[extern "ideil_gui_math_poll"] opaque rlMathPoll : IO (Array String)
+@[extern "ideil_gui_image_mem_clear"] opaque rlImageMemClear : IO Unit
+@[extern "ideil_gui_image_mem"] opaque rlImageMem (key : @& String) (x y w h flags cx cy cw ch : UInt32) : IO Unit
+
+/-- Round 6 M2: the bundled KaTeX (the directory holding `page.html`): `IDEIL_KATEX` (`off`: none, the
+placeholder only), else next to the app (`IDEiL.app/Contents/Resources/katex`) or in the source tree
+(`vendor/katex` from `.lake/build/bin`), as `codiconPath`. -/
+def katexDir : IO String := do
+  if let some p ← IO.getEnv "IDEIL_KATEX" then return if p == "off" then "" else p
+  let dir := (← IO.appPath).parent.getD "."
+  for c in [dir / ".." / "Resources" / "katex", dir / ".." / ".." / ".." / "vendor" / "katex"] do
+    if ← (c / "page.html").pathExists then return c.toString
+  return ""
+
+/-- Round 6 M2: the renderer's page is loaded on the first formula (no web process before). -/
+initialize mathStarted : IO.Ref Bool ← IO.mkRef false
+/-- Round 6 M2: `IDEIL_MATH_TRACE=1`: when each key was asked (ms), for the latency lines. -/
+initialize mathAsked : IO.Ref (Std.HashMap String Nat) ← IO.mkRef {}
+
+/-- Round 6 M2: with `IDEIL_MATH_TRACE=1`, `math <monotonic ms> <what>` on stderr (QA's latencies). -/
+def mathTrace (l : String) : IO Unit := do
+  if (← IO.getEnv "IDEIL_MATH_TRACE") == some "1" then IO.eprintln s!"math {← IO.monoMsNow} {l}"
+
+def mathRender (key tex : String) (display : Bool) (size : Nat) (rgba : UInt32) : IO Unit := do
+  if !(← mathStarted.get) then
+    mathStarted.set true
+    let ok ← rlMathInit (← katexDir)
+    mathTrace s!"init {ok}"
+  mathAsked.modify (·.insert key (← IO.monoMsNow))
+  mathTrace s!"render {key} {display} {size}"
+  rlMathRender key tex display size.toUInt32 rgba
+
+def mathPoll : IO (Array Ideil.UI.MathResult) := do
+  let rs := (← rlMathPoll).filterMap Ideil.UI.MathImg.parseLine
+  if !rs.isEmpty && (← IO.getEnv "IDEIL_MATH_TRACE") == some "1" then
+    let now ← IO.monoMsNow
+    let asked ← mathAsked.get
+    for r in rs do
+      mathTrace s!"{if r.ok then "ready" else if r.lost then "lost" else "failed"} {r.key} {r.w}x{r.h} after {now - asked.getD r.key now} ms {r.err}"
+  return rs
+
 /-- Round 4 B3 / round 5 B8: with `IDEIL_WEB_TRACE=1`, each web view call and event on stderr as
 `web <monotonic ms> <kind>\t<arg>` (gui-smoke's check, the load time in QA). -/
 def webTrace (l : String) : IO Unit := do
@@ -328,9 +372,18 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     return if p.isEmpty then none else some p
   hasDialogs := return (← IO.getEnv "IDEIL_GUI_NO_DIALOGS") != some "1"
   pollOpen := rlOpenPoll
-  imageClear := rlImageClear
-  drawImage d := rlImage d.path d.x.toUInt32 d.y.toUInt32 d.w.toUInt32 d.h.toUInt32
-    (d.scalePct.toUInt32 ||| if d.pt then 0x8000 else 0)  -- round 5 V3: bit 15, points
+  imageClear := do rlImageClear; rlImageMemClear  -- round 6 M2: the keyed bitmaps too
+  drawImage d := match d.src with
+    | .file p => rlImage p d.x.toUInt32 d.y.toUInt32 d.w.toUInt32 d.h.toUInt32
+        (d.scalePct.toUInt32 ||| if d.pt then 0x8000 else 0)  -- round 5 V3: bit 15, points
+    | .mem k =>  -- round 6 M2: a formula's bitmap (c/ideil_gui_imgmem.c)
+      let (cx, cy, cw, ch) := d.clip.getD (0, 0, 0, 0)
+      rlImageMem k d.x.toUInt32 d.y.toUInt32 d.w.toUInt32 d.h.toUInt32 (d.place.toUInt32 ||| if d.pt then 0x8000 else 0)
+        cx.toUInt32 cy.toUInt32 cw.toUInt32 ch.toUInt32
+  -- round 6 M2: the math renderer
+  mathAvailable := return !(← katexDir).isEmpty
+  mathRender := mathRender
+  mathPoll := mathPoll
   -- round 5 B8: web tabs
   webViewShow i url x y w h := do
     webTrace s!"show\t{i}\t{url}\t{x} {y} {w} {h}"

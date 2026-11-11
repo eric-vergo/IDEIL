@@ -22,6 +22,8 @@ extern char g_shot[1024];
 void ideil_gui_replay_decos(float k);
 /* c/ideil_gui_image.c (round 4 C3): draw the stored images (inside ideil_gui_end's MAIN); unload. */
 void ideil_gui_replay_images(float k); void ideil_gui_images_unload(void);
+/* c/ideil_gui_imgmem.c (round 6 M2): the keyed bitmaps (math), replayed and unloaded by the above. */
+void ideil_gui_replay_mem(float k); void ideil_gui_imgmem_unload(void);
 /* c/ideil_gui_font.c */
 void ideil_gui_load_font(const char *path, int size);
 Font *ideil_gui_font_for(int cp);

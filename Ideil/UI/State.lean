@@ -28,6 +28,7 @@ import Ideil.UI.MarkdownState
 import Ideil.UI.Scratch  -- round 4 B6
 import Ideil.UI.UiText  -- round 5 V1
 import Ideil.UI.BlueprintFresh  -- round 5 B9
+import Ideil.UI.MathImg  -- round 6 M2
 import Ideil.UI.DisplayMap
 
 /-!
@@ -958,6 +959,18 @@ structure State where
   comments, Markdown and Verso text drawn rendered while the caret is outside it. -/
   mathPreview : Bool := false
   -- math preview end
+  -- math renderer begin (`docs/decisions/WP6-M2-renderer.md`)
+  /-- The GUI draws formulas as KaTeX bitmaps (`IdeilGui.Loop` sets it when the backend has the
+  renderer; with pixel geometry only); otherwise M1's approximation everywhere. -/
+  mathRender : Bool := false
+  /-- What the reducer knows of each formula's bitmap, by key (`MathImg.key`). -/
+  mathImgs : Std.HashMap String MathImg := {}
+  /-- Bumped when bitmaps arrive (a Markdown preview lays its rows out again). -/
+  mathGen : Nat := 0
+  /-- `IDEIL_MATH_PREVIEW` set `mathPreview` for this run only: the UI config keeps the stored
+  value (cleared by the toggle command, a choice of the user). -/
+  mathOverride : Bool := false
+  -- math renderer end
 deriving Inhabited
 
 namespace State
@@ -1028,9 +1041,52 @@ diagnostics, find match and horizontal scroll). -/
 def revealed (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Bool :=
   spanRevealed sp s.buf.cur s.selection? s.mathTouch s.scrollCol
 
+-- math renderer begin
+
+/-- Bitmaps are drawn for this state: the renderer is there and the window has pixel geometry. -/
+def mathBitmaps (s : State) : Bool := s.mathRender && s.pxGeom.isSome
+
+/-- The key of span `sp`'s bitmap: the editor font's size and foreground, the backing scale. -/
+def mathKeyOf (s : State) (tex : String) (display : Bool) : String :=
+  let g := s.pxGeom.getD { winW := 0, winH := 0, cellW := 0, cellH := 0 }
+  MathImg.key tex display g.fontPt s.theme.editor.fg g.dpi
+
+/-- What is known of span `sp`'s bitmap (`none`: nothing asked yet, or no bitmaps). -/
+def mathImg? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option MathImg :=
+  if !s.mathBitmaps then none else s.mathImgs[s.mathKeyOf sp.tex sp.display]?
+
+/-- The key of span `sp` when its bitmap is drawn. -/
+def mathReadyKey? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option String :=
+  match s.mathImg? sp with
+  | some (.ready ..) => some (s.mathKeyOf sp.tex sp.display)
+  | _ => none
+
+/-- KaTeX's message for span `sp` when it failed (the span shows its source, squiggled). -/
+def mathError? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option String :=
+  match s.mathImg? sp with
+  | some (.failed e) => if e.isEmpty then none else some e
+  | _ => none
+
+/-- The cells a concealed span takes: its bitmap's width once drawn, else M1's placeholder. -/
+def mathCells (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Nat :=
+  if sp.display then 0 else
+  match s.mathImg?  sp, s.pxGeom with
+  | some (.ready w _), some g => MathImg.cellsFor w g.cellW
+  | _, _ => placeholderCells sp
+
+/-- The block rows a display span takes below its line: its bitmap's height once drawn, else one. -/
+def mathBlockRows (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Nat :=
+  match s.mathImg? sp, s.pxGeom with
+  | some (.ready _ h), some g => MathImg.rowsFor h g.cellH
+  | _, _ => 1
+
+-- math renderer end
+
 /-- The display map of buffer line `line` shown from buffer column `origin`: the identity unless the
-math preview is active and the line ends spans. -/
-def lineMapAt (s : State) (line origin : Nat) : LineMap :=
+math preview is active and the line ends spans. Round 6 M2: a span KaTeX failed on shows its source;
+a drawn one takes its bitmap's cells. `also` is revealed too (a vertical move landing in it). -/
+def lineMapAt (s : State) (line origin : Nat) (also : Option Ideil.Lang.MathScan.MathSpan := none) :
+    LineMap :=
   let text := s.buf.getLine line
   if !s.mathActive then LineMap.identity line text origin else
   let spans := s.cur.math.on line
@@ -1038,14 +1094,16 @@ def lineMapAt (s : State) (line origin : Nat) : LineMap :=
   let touch := s.mathTouch
   let sel := s.selection?
   let cur := s.buf.cur
-  LineMap.build line text spans origin fun sp => spanRevealed sp cur sel touch origin
+  LineMap.build line text spans origin (fun sp => spanRevealed sp cur sel touch origin ||
+    (s.mathError? sp).isSome || also == some sp) s.mathCells
 
 /-- The display map of buffer line `line` at the editor's horizontal scroll. -/
 def lineMap (s : State) (line : Nat) : LineMap := s.lineMapAt line s.scrollCol
 
 /-- Block rows below line `l` (display math ending on it; 0 with the preview off). -/
 def mathExtraRows (s : State) (l : Nat) : Nat :=
-  if !s.mathActive then 0 else ((s.cur.math.on l).filter (·.display)).size
+  if !s.mathActive then 0 else
+  ((s.cur.math.on l).filter (·.display)).foldl (fun n sp => n + s.mathBlockRows sp) 0
 
 /-- The editor's screen rows for a text area of `h` rows. -/
 def viewRows (s : State) (h : Nat) : ViewRows :=
@@ -1063,9 +1121,19 @@ def editorCellOff? (s : State) (h : Nat) (p : Pos) : Option (Nat × Nat) :=
   else
   (s.viewRows h).rowOf? p.line |>.map fun r => ((s.lineMap p.line).toDisplay p.col, r)
 
-/-- The `k`-th display span (from 1) ending on line `l`. -/
+/-- Block row `k` (from 1) below line `l`: the display span it shows and the row inside that span's
+block (from 0). -/
+def mathBlockAt? (s : State) (l k : Nat) : Option (Ideil.Lang.MathScan.MathSpan × Nat) := Id.run do
+  let mut acc := 0
+  for sp in (s.cur.math.on l).filter (·.display) do
+    let n := s.mathBlockRows sp
+    if k ≤ acc + n then return some (sp, k - 1 - acc)
+    acc := acc + n
+  return none
+
+/-- The display span shown on block row `k` (from 1) below line `l`. -/
 def displaySpan? (s : State) (l k : Nat) : Option Ideil.Lang.MathScan.MathSpan :=
-  ((s.cur.math.on l).filter (·.display))[k - 1]?
+  (s.mathBlockAt? l k).map (·.1)
 
 -- math preview end
 

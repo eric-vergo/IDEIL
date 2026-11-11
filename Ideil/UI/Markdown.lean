@@ -2,6 +2,8 @@ import Ideil.Lang.MarkdownLex
 import Ideil.Lang.Lex
 import Ideil.UI.Infoview
 import Ideil.UI.Theme
+import Ideil.Lang.MathScan  -- round 6 M2
+import Ideil.Lang.TexUnicode
 
 /-!
 # Markdown rendering (round 4 C2)
@@ -24,6 +26,12 @@ block is `MarkdownLex.inlines` (the highlighter's tokenizer, which also drops ba
 * inline: code spans in `mdCode`, `**bold**`, `*em*` (`mdEmph`: italic + its colour), links in
   `mdLink` with a `spans` entry `kind := "link", name? := some url`; images `[image: alt]`;
   HTML tags stripped (`<img alt=…>` shows `[image: alt]`); entities decoded.
+
+Round 6 M2 (`docs/decisions/WP6-M2-renderer.md`): with a `MathLook` (the math preview on) the formulas
+`MathScan` finds (outside code spans and fences) are taken out before parsing, each replaced by one
+private-use character (`markMath`), and drawn back as `MathInl`s: a drawn bitmap as that many
+no-break spaces with a `math` span (key, the GUI lays the bitmap over them), else M1's Unicode
+approximation; a paragraph that is one display formula is a block of the bitmap's rows (`mathBlock`).
 
 Blocks are separated by one blank row. `renderPlain` is the text of the wrapped rows (tests,
 the preview tab's buffer, the hover box). See docs/decisions/WP4-C2-markdown.md.
@@ -326,6 +334,59 @@ def parse (lines : Array String) : Array Block := Id.run do
   if !para.isEmpty then out := out.push (paraBlock para)
   return out
 
+/-! ## Math (round 6 M2) -/
+
+/-- A formula's bitmap when the GUI has drawn it: (key, cells, rows). -/
+abbrev MathLook := String → Bool → Option (String × Nat × Nat)
+
+/-- One formula taken out of the text: its TeX, display or inline, and its bitmap when drawn. -/
+structure MathInl where
+  tex : String
+  display : Bool
+  ready : Option (String × Nat × Nat) := none
+deriving Inhabited
+
+/-- The first private-use code point marking formula 0 (formula `i` is `U+E000 + i`). -/
+def mathMark0 : Nat := 0xE000
+
+/-- Formula `i` of a marked line. -/
+def mathIdx? (c : Char) : Option Nat :=
+  if mathMark0 ≤ c.toNat && c.toNat < 0xF8FF then some (c.toNat - mathMark0) else none
+
+/-- The formulas of a Markdown text (`MathScan`, outside code), in order. -/
+def formulas (lines : Array String) : Array Ideil.Lang.MathScan.MathSpan :=
+  (Ideil.Lang.MathScan.scanLines .markdown lines).flatten.qsort fun a b =>
+    a.line < b.line || (a.line == b.line && a.start < b.start)
+
+/-- `lines` with formula `i` of `fs` replaced by the mark `U+E000 + i` (a formula over lines joins
+them: its first line keeps the text after its end). -/
+def markMath (lines : Array String) (fs : Array Ideil.Lang.MathScan.MathSpan) : Array String := Id.run do
+  let mut out : Array String := #[]
+  let mut k := 0
+  let mut i := 0
+  let mut acc := ""
+  let mut col := 0
+  while i < lines.size do
+    let cs := lines[i]!.toList.toArray
+    if h : k < fs.size then
+      let sp := fs[k]
+      if sp.line == i && sp.start ≥ col && k + mathMark0 < 0xF8FF then
+        acc := acc ++ String.ofList (cs.extract col sp.start).toList |>.push (Char.ofNat (mathMark0 + k))
+        k := k + 1
+        if sp.stopLine == i then col := sp.stop
+        else
+          i := sp.stopLine
+          col := sp.stop
+        continue
+      else if sp.line == i && sp.start < col then
+        k := k + 1
+        continue
+    out := out.push (acc ++ String.ofList (cs.extract col cs.size).toList)
+    acc := ""
+    col := 0
+    i := i + 1
+  return out
+
 /-! ## Inline rendering -/
 
 /-- Styled segments and link spans of a line under construction (`off`: codepoints so far). -/
@@ -348,19 +409,46 @@ private def imgAlt? (h : String) : Option String :=
   | _ :: rest :: _ => some ((rest.splitOn "\"").headD "")
   | _ => some ""
 
-/-- Append the inlines `xs` on `base` (block index `blk` for the link spans). -/
-partial def LB.inl (b : LB) (th : Theme) (base : Style) (blk : Nat) (xs : Array Inline) : LB :=
+/-- Round 6 M2: formula `m` inline: its bitmap's cells as no-break spaces under a `math` span, else
+its approximation. -/
+def LB.math (b : LB) (m : MathInl) (base : Style) : LB :=
+  match m.ready with
+  | some (key, n, _) =>
+    let a := b.off
+    let b' := b.add (String.ofList (List.replicate n '\u00A0')) base
+    let ref : SpanRef := { goal := 0, part := default, line := 0, col := 0, kind := "math", name? := some key }
+    { b' with spans := b'.spans.push (a, b'.off, ref) }
+  | none => b.add (Ideil.Lang.TexUnicode.approx m.tex) { base with italic := false }
+
+/-- Text that may hold formula marks (`markMath`). -/
+def LB.textMath (b : LB) (s : String) (base : Style) (fm : Array MathInl) : LB := Id.run do
+  if fm.isEmpty || !s.any (mathIdx? · |>.isSome) then return b.add (decodeEntities s) base
+  let mut b := b
+  let mut run := ""
+  for c in s.toList do
+    match mathIdx? c >>= (fm[·]?) with
+    | some m =>
+      b := b.add (decodeEntities run) base
+      run := ""
+      b := b.math m base
+    | none => run := run.push c
+  return b.add (decodeEntities run) base
+
+/-- Append the inlines `xs` on `base` (block index `blk` for the link spans; `fm` the formulas the
+marks stand for). -/
+partial def LB.inl (b : LB) (th : Theme) (base : Style) (blk : Nat) (xs : Array Inline)
+    (fm : Array MathInl := #[]) : LB :=
   xs.foldl (init := b) fun b x =>
     match x with
-    | .text s => b.add (decodeEntities s) base
+    | .text s => b.textMath s base fm
     | .code s => b.add s { th.mdCode with bold := th.mdCode.bold || base.bold, underline := base.underline }
-    | .bold s => b.inl th { base with bold := true } blk (MarkdownLex.inlines s)
+    | .bold s => b.inl th { base with bold := true } blk (MarkdownLex.inlines s) fm
     | .em s =>
       b.inl th { base with fg := if th.mdEmph.fg == .default then base.fg else th.mdEmph.fg, italic := true }
-        blk (MarkdownLex.inlines s)
+        blk (MarkdownLex.inlines s) fm
     | .link t u =>
       let a := b.off
-      let b' := b.inl th { th.mdLink with bold := base.bold || th.mdLink.bold } blk (MarkdownLex.inlines t)
+      let b' := b.inl th { th.mdLink with bold := base.bold || th.mdLink.bold } blk (MarkdownLex.inlines t) fm
       let b' := if b'.off == a then b'.add u { th.mdLink with bold := base.bold } else b'
       { b' with spans := b'.spans.push (a, b'.off,
           { goal := 0, part := default, line := blk, col := 0, kind := "link", name? := some u }) }
@@ -407,13 +495,29 @@ def leanSegs (th : Theme) (st : Lex.State) (line : String) : Array (String × St
 private def pad (n : Nat) : String := String.ofList (List.replicate n ' ')
 
 /-- The lines of block `b` (index `bi`; `folded`: a collapsed heading). -/
-def blockLines (th : Theme) (width : Nat) (bi : Nat) (b : Block) (folded : Bool) : Array Infoview.Line :=
+def blockLines (th : Theme) (width : Nat) (bi : Nat) (b : Block) (folded : Bool)
+    (fm : Array MathInl := #[]) : Array Infoview.Line :=
   match b with
   | .heading _ inl =>
-    let lb := (LB.add {} (if folded then "▸ " else "▾ ") th.mdHeading).inl th th.mdHeading bi inl
+    let lb := (LB.add {} (if folded then "▸ " else "▾ ") th.mdHeading).inl th th.mdHeading bi inl fm
     #[lineOf lb 2 (some (.mdHeading bi))]
   | .para inl =>
-    let lb := LB.inl {} th {} bi inl
+    -- round 6 M2: a paragraph that is one display formula: a block of its bitmap's rows
+    let lone : Option MathInl := match inl with
+      | #[.text t] => match (t.trimAscii.toString.toList) with
+        | [c] => (mathIdx? c >>= (fm[·]?)).filter (·.display)
+        | _ => none
+      | _ => none
+    match lone with
+    | some { ready := some (key, n, rows), .. } =>
+      let lb := (LB.add {} "  " {}).add (String.ofList (List.replicate n '\u00A0')) {}
+      let ref : SpanRef :=
+        { goal := 0, part := default, line := rows, col := 0, kind := "mathBlock", name? := some key }
+      let lb := { lb with spans := #[(2, 2 + n, ref)] }
+      #[lineOf lb] ++ (Array.replicate (rows - 1) blank)
+    | some m => #[lineOf (LB.add {} ("  " ++ Ideil.Lang.TexUnicode.approx m.tex) {})]
+    | none =>
+    let lb := LB.inl {} th {} bi inl fm
     if lb.text.trimAscii.isEmpty then #[] else #[lineOf lb]
   | .image alt _ => #[lineOf (LB.add {} s!"[image: {decodeEntities alt}]" th.dim)]
   | .rule => #[lineOf (LB.add {} (String.ofList (List.replicate (max 8 width) '─')) th.mdRule)]
@@ -436,18 +540,18 @@ def blockLines (th : Theme) (width : Nat) (bi : Nat) (b : Block) (folded : Bool)
         else if lv % 2 == 1 then "◦ " else "▪ "
       if lv == 0 then k := k + 1
       let lead := pad (2 + 2 * lv)
-      let lb := ((LB.add {} lead {}).add marker {}).inl th {} bi inl
+      let lb := ((LB.add {} lead {}).add marker {}).inl th {} bi inl fm
       out := out.push (lineOf lb (lead.length + marker.length))
     return out
   | .quote paras => Id.run do
     let mut out : Array Infoview.Line := #[]
     for p in paras do
       if !out.isEmpty then out := out.push (lineOf (LB.add {} "│" th.mdQuote))
-      out := out.push (lineOf ((LB.add {} "│ " th.mdQuote).inl th th.mdQuote bi p) 2)
+      out := out.push (lineOf ((LB.add {} "│ " th.mdQuote).inl th th.mdQuote bi p fm) 2)
     return out
   | .table header aligns rows => Id.run do
     let ncols := rows.foldl (fun m r => max m r.size) header.size
-    let cell (base : Style) (xs : Array Inline) : LB := LB.inl {} th base bi xs
+    let cell (base : Style) (xs : Array Inline) : LB := LB.inl {} th base bi xs fm
     let hdr := (Array.range ncols).map fun c => cell { bold := true } (header.getD c #[])
     let body := rows.map fun r => (Array.range ncols).map fun c => cell {} (r.getD c #[])
     let w (b : LB) : Nat := Ideil.Term.listWidth b.text.toList
@@ -476,8 +580,16 @@ def blockLines (th : Theme) (width : Nat) (bi : Nat) (b : Block) (folded : Bool)
     return #[row hdr, lineOf (LB.add {} sep th.mdRule)] ++ body.map row
 
 /-- The rendered logical lines of `text` (`collapsed`: the block indices of folded headings). -/
-def render (text : String) (width : Nat) (th : Theme) (collapsed : Array Nat := #[]) : Array Infoview.Line := Id.run do
-  let blocks := parse (text.splitOn "\n").toArray
+def render (text : String) (width : Nat) (th : Theme) (collapsed : Array Nat := #[])
+    (look : Option MathLook := none) : Array Infoview.Line := Id.run do
+  let lines := (text.splitOn "\n").toArray
+  -- round 6 M2: the formulas out of the text (marks), back as `MathInl`s
+  let (lines, fm) := match look with
+    | none => (lines, #[])
+    | some f =>
+      let fs := formulas lines
+      (markMath lines fs, fs.map fun sp => ({ tex := sp.tex, display := sp.display, ready := f sp.tex sp.display } : MathInl))
+  let blocks := parse lines
   let mut out : Array Infoview.Line := #[]
   let mut hide : Option Nat := none
   for h : bi in [0:blocks.size] do
@@ -487,7 +599,7 @@ def render (text : String) (width : Nat) (th : Theme) (collapsed : Array Nat := 
         if lv ≤ fl then hide := none
     if hide.isSome then continue
     let folded := collapsed.contains bi
-    let ls := blockLines th width bi b folded
+    let ls := blockLines th width bi b folded fm
     if ls.isEmpty then continue
     if !out.isEmpty then out := out.push blank
     out := out ++ ls

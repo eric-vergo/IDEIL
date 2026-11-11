@@ -41,7 +41,8 @@ def uiConfig (s : State) : UIConfig :=
     blueprintAutoRebuild := if s.bpAuto.enabled == s.configSaved.blueprintAutoRebuild.getD true
       then s.configSaved.blueprintAutoRebuild else some s.bpAuto.enabled,
     -- math preview: written once toggled away from what the file said (default off)
-    mathPreview := if s.mathPreview == s.configSaved.mathPreview.getD false
+    -- round 6 M2: `IDEIL_MATH_PREVIEW` is for the run: the stored value stays
+    mathPreview := if s.mathOverride || s.mathPreview == s.configSaved.mathPreview.getD false
       then s.configSaved.mathPreview else some s.mathPreview }
 
 /-- Start from a config read at launch (`none`: `IDEIL_CONFIG=off`, nothing is saved;

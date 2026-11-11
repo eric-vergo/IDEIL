@@ -982,8 +982,8 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   let st := ({ docs, cols, rows, message, tree, recent, themeStart?, themeCustom?, errorLens, git, recentProjects } : State).withConfig (← Ideil.Project.Config.load)  -- WP3-U9
   -- math preview: `IDEIL_MATH_PREVIEW=on|off` overrides the setting for this run
   let st := match (← IO.getEnv "IDEIL_MATH_PREVIEW") with
-    | some "on" => { st with mathPreview := true }
-    | some "off" => { st with mathPreview := false }
+    | some "on" => { st with mathPreview := true, mathOverride := true }  -- round 6 M2: not saved
+    | some "off" => { st with mathPreview := false, mathOverride := true }
     | _ => st
   -- round 4 W2: the session's layout over the UI config's
   let st := match sess? with

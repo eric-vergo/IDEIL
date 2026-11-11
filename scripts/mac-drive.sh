@@ -148,6 +148,19 @@ lettercode() {
     0) echo 29 ;; ']') echo 30 ;; o) echo 31 ;; u) echo 32 ;; '[') echo 33 ;; i) echo 34 ;;
     p) echo 35 ;; l) echo 37 ;; j) echo 38 ;; k) echo 40 ;; ';') echo 41 ;; ',') echo 43 ;;
     /) echo 44 ;; n) echo 45 ;; m) echo 46 ;; .) echo 47 ;; '`') echo 50 ;; ' ') echo 49 ;;
+    '\') echo 42 ;; "'") echo 39 ;;  # round 6 M2: TeX needs the backslash
+    *) return 1 ;;
+  esac
+}
+# Round 6 M2: the US-layout key under a shifted character (`$` is Shift-4), for `type`: the Unicode key
+# events of `ev type` arrive in GLFW as the key code 0 they carry (an `a`).
+shiftcode() {
+  [ ${#1} -eq 1 ] || return 1
+  case "$1" in
+    '!') echo 18 ;; '@') echo 19 ;; '#') echo 20 ;; '$') echo 21 ;; '%') echo 23 ;; '^') echo 22 ;;
+    '&') echo 26 ;; '*') echo 28 ;; '(') echo 25 ;; ')') echo 29 ;; '_') echo 27 ;; '+') echo 24 ;;
+    '{') echo 33 ;; '}') echo 30 ;; '|') echo 42 ;; ':') echo 41 ;; '"') echo 39 ;; '<') echo 43 ;;
+    '>') echo 47 ;; '?') echo 44 ;; '~') echo 50 ;;
     *) return 1 ;;
   esac
 }
@@ -227,6 +240,7 @@ case "$cmd" in
       ch="${t:i:1}"
       if code="$(lettercode "$ch")"; then
         if [[ "$ch" =~ [A-Z] ]]; then ev key "$code" shift >/dev/null; else ev key "$code" >/dev/null; fi
+      elif code="$(shiftcode "$ch")"; then ev key "$code" shift >/dev/null  # round 6 M2
       else ev type "$ch" >/dev/null; fi
     done ;;
   menu)

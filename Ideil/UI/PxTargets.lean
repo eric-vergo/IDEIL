@@ -1,5 +1,6 @@
 import Ideil.UI.PxFrame
 import Ideil.UI.RunChrome
+import Ideil.UI.MathView  -- round 6 M2: the `math:<i>` targets
 
 /-!
 # Named mouse targets (round 5 V3)
@@ -68,6 +69,12 @@ def targets (s : State) : Array (String × PxRect) := Id.run do
   out := out ++ PxMenu.targets s
   out := out ++ PxDialog.targets s
   out := out ++ statusTargets s p
+  -- round 6 M2: the drawn formulas, `math:0` … in screen order
+  let ts := PxFrame.tiles s
+  let ms := s.mathCellRects
+  for h : i in [0:ms.size] do
+    let (x, y, w, hh) := ms[i]
+    out := out.push (s!"math:{i}", PxFrame.rectPt p ts ⟨x, y, w, hh⟩)
   return out
 
 /-- The rectangle of target `name` (the last one of that name). -/

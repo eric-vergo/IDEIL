@@ -41,3 +41,10 @@ only).
   regenerated after two identical runs), bundle-app --test --dmg OK, mac-menu-check PASS, mac-smoke PASS; shots
   `docs/qa/round7/a1b/` (About panel with the new icon, Welcome, Dock sizes); `/Applications` not touched. Status
   `docs/status/WP6-A1b.md`.
+- 2026-11-11 M2 (math renderer, Opus, `wt-m2`, head see status): KaTeX 0.19.1 bitmaps in the GUI editor and the
+  Markdown preview (offscreen `WKWebView` in no window, keyed RGBA texture store, `ImageSrc.mem`); errors squiggled
+  with KaTeX's message in the hover; reveal-aware up / down, row-aware paging, `IDEIL_MATH_PREVIEW` run-only, no
+  abbreviations while typing TeX; main `d1cef57` merged (A3 not yet on main): qa.sh PASS (full, 532 s; unit 1076,
+  stub 2496, engine-unit 303, pty 223), home-leak clean ×3, gui-smoke PASS, gui-regress PASS (new goldens
+  `m2_golden_doc`, `m2_golden_preview`), bundle-app --test OK, mac-menu-check PASS, mac-smoke PASS; real input on a
+  Rokicki copy (typed, rendered on caret exit); shots `docs/qa/round7/m2/`. Status `docs/status/WP6-M2.md`.

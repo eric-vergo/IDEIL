@@ -1,0 +1,23 @@
+# Rendered math in a Lean file, mouse only (round 6 M2; scripts/gui-smoke.sh, GUI_DRIVE_ENV="IDEIL_MATH_PREVIEW=on",
+# on a copy of tests/fixtures/math/Doc.lean). The module doc's, docstring's and comments' formulas are KaTeX
+# bitmaps (`math` probe: 9 drawn, none failed, the source hidden); a press on the first one (`@math:0`,
+# `$\alpha + \beta$`) puts the caret in it: its source returns; the Light 2026 theme asks for new bitmaps.
+resize 140 40
+wait 2000
+expect math ~ ready 9 pending 0 failed 0
+expect screen !~ \alpha + \beta
+expect screen !~ α + β
+shot m2_doc_dark.png
+mouse press @math:0
+mouse release @math:0
+wait 400
+expect screen ~ inline math $\alpha + \beta$ and
+shot m2_doc_caret_in.png
+mouse press @text:theorem
+mouse release @text:theorem
+menu View Light 2026 Theme
+wait 1500
+expect math ~ pending 0 failed 0
+expect screen !~ \alpha + \beta
+shot m2_doc_light.png
+quit

@@ -25,6 +25,11 @@ structure MarkdownView where
   /-- The source text last rendered (kept when the source tab closes, so folding and resizing
   still work). -/
   text : String := ""
+  /-- Round 6 M2: the formulas of the text (TeX, display) as last rendered with the math preview on
+  (the GUI asks for their bitmaps), the preview was, and the `State.mathGen` it saw. -/
+  math : Array (String × Bool) := #[]
+  mathOn : Bool := false
+  mathGen : Nat := 0
 deriving Inhabited
 
 /-- The source file of a Markdown preview tab. -/

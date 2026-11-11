@@ -3,6 +3,7 @@ vendor/*/
 !vendor/README.md
 !vendor/patches/
 !vendor/codicons/
+!vendor/katex/
 tests/harness/node_modules/
 tests/harness/shots/
 docs/qa/**/*.png
@@ -43,5 +44,6 @@ vendor/lean4lean
 !docs/qa/round6/r/*.png
 # A1 logo variants: contact sheet and 1024 px PNGs (WP6-A1)
 !docs/qa/round7/logo/*.png
+!docs/qa/round7/m2/*.png
 # S6 Manual dark theme: users' guide and Noperthedron light/dark shots (WP6-S6)
 !docs/qa/round7/s6/*.png

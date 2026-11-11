@@ -17,6 +17,12 @@ void ideil_gui_mono_font(const char *path, int em) {
   ideil_ct_set_font(1, path); g_em = em;
   ideil_ct_metrics((float)em, 400, 1, &g_box, &g_asc);
 }
+/* Round 6 M2: the baseline's offset from a cell's top in canvas pixels (the math bitmaps sit on it,
+ * c/ideil_gui_imgmem.c); the stb path's estimate without CoreText. */
+float ideil_gui_mono_base(void) {
+  if (!ideil_gui_uitext_on() || g_em <= 0) return g_ch * 0.5f + g_fs * 0.35f;
+  return (g_ch - g_box) / 2 + g_asc;
+}
 /* Draw `cp` in the cell at (x, y) canvas pixels spanning `cells` cells; 0: not drawn (the caller
  * draws it the stb way). */
 int ideil_gui_mono_draw(int cp, float x, float y, Color c, int cells, int bold) {
