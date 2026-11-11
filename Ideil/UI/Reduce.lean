@@ -449,24 +449,23 @@ def plainKey (s : State) (k : Key) : State × Array Cmd :=
 def setAbbrev (s : State) (p : Option Ideil.Edit.Abbrev.Pending) : State :=
   s.modifyDoc fun d => { d with abbrev? := p }
 
-/-- Round 6 M2 (`docs/decisions/WP6-M2-renderer.md`): with the math preview on, the backslash typed at `p`
-(in the text before the key, `s`) is TeX, not an abbreviation: inside a formula, or after an odd
-number of unescaped `$` on the line in a comment / docstring (Lean, by the lexer) or in Markdown. -/
-def typingTex (s : State) (p : Pos) : Bool := Id.run do
-  if !s.mathActive then return false
-  if (s.cur.math.on p.line).any fun sp => sp.singleLine && sp.start < p.col && p.col < sp.stop then return true
-  let cs := ((s.buf.getLine p.line).toList.take p.col).toArray
-  -- the frame's spans, else (keys faster than frames) the line lexed now from its start state
-  let spans := (s.cur.hl.spansFor? p.line).getD
-    (Ideil.Lang.Lex.scanLine (s.cur.hl.startOfLean p.line) (s.buf.getLine p.line)).1
-  let inText := s.cur.lang == .markdown || (s.cur.lang == .lean && p.col > 0 &&
-    match Ideil.Lang.Lex.kindAt spans (p.col - 1) with
-    | .comment | .docComment => true | _ => false)
-  if !inText then return false
-  let mut n := 0
-  for h : i in [0:cs.size] do
-    if cs[i] == '$' && (i == 0 || cs[i - 1]! != '\\') then n := n + 1
-  return n % 2 == 1
+/-- With the math preview on, whether `typed` inserted at `p` (in the text before the key, `s`)
+lands inside a formula (`MathScan.inMathAt`: a span of the line, or an opener of any delimiter
+not yet closed, also on the inner lines of an open display block; in comments, docstrings,
+module docs, Markdown and Verso text). A backslash typed there is TeX, not an abbreviation
+(`docs/decisions/WP6-F1-tex-guard.md`). The scanner states come from the caches brought up to
+date here, so keys faster than frames see the current text. -/
+def texAt (s : State) (p : Pos) (typed : String := "\\") : Bool :=
+  if !s.mathActive then false else
+  let kind := Ideil.Lang.MathScan.DocLang.ofLang s.cur.lang
+  let lines := s.buf.lines
+  let hl := s.cur.hl.ensure lines p.line
+  let mc := s.cur.math.ensure kind hl.gen lines hl.startState p.line
+  let st := mc.starts.getD p.line (Ideil.Lang.MathScan.MState.init kind)
+  Ideil.Lang.MathScan.inMathAt kind (hl.startState p.line) st p.line (s.buf.getLine p.line) p.col typed
+
+/-- The backslash typed at `p` is TeX (`texAt`). -/
+def typingTex (s : State) (p : Pos) : Bool := s.texAt p
 
 /-- A key with no pending abbreviation: handled normally; a typed `\` then starts one. -/
 def abbrevFresh (s : State) (k : Key) : State × Array Cmd :=
@@ -509,7 +508,11 @@ selection, then the build panel, then the message. -/
 def normalKey (s : State) (k : Key) : State × Array Cmd :=
   match s.cur.abbrev? with
   | some p =>
-    if s.abbrevOn && s.selection?.isNone && p.valid s.buf then s.abbrevPending p k
+    -- a lone `\` then `(` / `[` where that opens a formula: TeX `\(` / `\[`, not an abbreviation
+    if s.abbrevOn && p.len == 1 && (k == .char '(' || k == .char '[') &&
+        s.texAt p.start (match k with | .char c => "\\" ++ c.toString | _ => "") then
+      (s.setAbbrev none).plainKey k
+    else if s.abbrevOn && s.selection?.isNone && p.valid s.buf then s.abbrevPending p k
     else (s.setAbbrev none).abbrevFresh k
   | none => s.abbrevFresh k
 

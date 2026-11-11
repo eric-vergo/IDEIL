@@ -163,11 +163,14 @@ private def closerLen (d : Delim) (ticks : Nat) : Nat :=
   | .versoInline | .versoDisplay => ticks
 
 /-- Scan the region `[a, b)` of line `ln` (characters `cs`) with `open?` carried in: the spans
-found and the block still open at `b`. -/
-def scanRegion (cs : Array Char) (ln a b : Nat) (r : Rules) (open? : Option OpenBlock) :
-    Array MathSpan × Option OpenBlock := Id.run do
+found, the block still open at `b`, and whether `b` is inside a formula being typed: the
+earliest construct left unclosed at `b` is a formula (an inline opener `$`, `\(`, `` $` `` with no
+closer, or a display block) rather than a code span (an unmatched backtick run). -/
+def scanRegionT (cs : Array Char) (ln a b : Nat) (r : Rules) (open? : Option OpenBlock) :
+    Array MathSpan × Option OpenBlock × Bool := Id.run do
   let mut out : Array MathSpan := #[]
   let mut i := a
+  let mut first : Option Bool := none
   if let some ob := open? then
     match closer? cs a b ob.delim ob.ticks with
     | some j =>
@@ -176,7 +179,7 @@ def scanRegion (cs : Array Char) (ln a b : Nat) (r : Rules) (open? : Option Open
                         srcStart := ob.srcStart, srcStop := j, display := true, tex, delim := ob.delim,
                         stopLine := ln }
       i := j + closerLen ob.delim ob.ticks
-    | none => return (out, some { ob with tex := ob.tex ++ "\n" ++ strOf cs a b })
+    | none => return (out, some { ob with tex := ob.tex ++ "\n" ++ strOf cs a b }, true)
   while i < b do
     let c := cs[i]!
     if c == '\\' then
@@ -191,7 +194,9 @@ def scanRegion (cs : Array Char) (ln a b : Nat) (r : Rules) (open? : Option Open
           i := j + 2; continue
         | none =>
           if delim == .bracket then
-            return (out, some { delim, line := ln, start := i, srcStart := i + 2, tex := strOf cs (i+2) b })
+            return (out, some { delim, line := ln, start := i, srcStart := i + 2, tex := strOf cs (i+2) b },
+                    first.getD true)
+          if first.isNone then first := some true
           i := i + 2; continue
       i := i + 2; continue
     if c == '$' then
@@ -208,7 +213,9 @@ def scanRegion (cs : Array Char) (ln a b : Nat) (r : Rules) (open? : Option Open
           i := j + ticks; continue
         | none =>
           if delim == .versoDisplay then
-            return (out, some { delim, ticks, line := ln, start := i, srcStart := s, tex := strOf cs s b })
+            return (out, some { delim, ticks, line := ln, start := i, srcStart := s, tex := strOf cs s b },
+                    first.getD true)
+          if first.isNone then first := some true
           i := s; continue
       if !r.dollar then i := i + n; continue
       if n == 2 then
@@ -220,14 +227,16 @@ def scanRegion (cs : Array Char) (ln a b : Nat) (r : Rules) (open? : Option Open
           i := j + 2; continue
         | none =>
           return (out, some { delim := .dollar2, line := ln, start := i, srcStart := i + 2,
-                              tex := strOf cs (i+2) b })
+                              tex := strOf cs (i+2) b }, first.getD true)
       if n == 1 && i + 1 < b && !isWs cs[i+1]! then
         match closer? cs (i+1) b .dollar 0 with
         | some j =>
           out := out.push { line := ln, start := i, stop := j + 1, srcStart := i + 1, srcStop := j,
                             display := false, tex := strOf cs (i+1) j, delim := .dollar, stopLine := ln }
           i := j + 1; continue
-        | none => i := i + 1; continue
+        | none =>
+          if first.isNone then first := some true
+          i := i + 1; continue
       i := i + n; continue
     if c == '`' then
       -- a code span (no math inside); an unmatched run is text
@@ -240,9 +249,16 @@ def scanRegion (cs : Array Char) (ln a b : Nat) (r : Rules) (open? : Option Open
           if e == k then found := true; j := j + e; break
           j := j + e
         else j := j + 1
+      if !found && first.isNone then first := some false
       i := if found then j else i + k; continue
     i := i + 1
-  return (out, none)
+  return (out, none, first.getD false)
+
+/-- `scanRegionT` without the typing flag. -/
+def scanRegion (cs : Array Char) (ln a b : Nat) (r : Rules) (open? : Option OpenBlock) :
+    Array MathSpan × Option OpenBlock :=
+  let (sp, o, _) := scanRegionT cs ln a b r open?
+  (sp, o)
 
 /-! ## Lines -/
 
@@ -381,6 +397,73 @@ def scanLines (kind : DocLang) (lines : Array String) (lex : Lex.LexCache := Lex
     st := st'
     if kind == .markdown then md := (MarkdownLex.scanLine md text).2
   return out
+
+/-! ## Typing into a formula -/
+
+/-- Whether the end of `cs` (a line's text up to and including what is being typed) is inside a
+formula: an inline opener with no closer yet, or a display block still open (opened on this line
+or carried in by `st`), in a part of the line that holds math (a comment region of a Lean line,
+Markdown outside code, Verso text outside code, fences and metadata). -/
+private def tailOpen (k : DocLang) (lexSt : Scan.LineState) (st : MState) (ln : Nat)
+    (cs : Array Char) (text : String) : Bool := Id.run do
+  let n := cs.size
+  match k with
+  | .none => return false
+  | .markdown =>
+    let mdSt := match lexSt with | .markdown s => s | _ => .text
+    let (spans, _) := MarkdownLex.scanLine mdSt text
+    let rules : Rules := { dollar := true, verso := false }
+    let mut open? := st.open?
+    let mut a := 0
+    for s in spans do
+      if s.kind == .string then
+        if s.start > a then open? := (scanRegion cs ln a s.start rules open?).2
+        if s.start == 0 && s.stop ≥ n then open? := none
+        a := max a s.stop
+    if a ≥ n then return false
+    let (_, _, tl) := scanRegionT cs ln a n rules open?
+    return tl
+  | .lean | .verso =>
+    if st.verso then
+      let i := skipWs cs 0
+      if st.inMeta || st.fence.isSome then return false
+      if st.open?.isNone && (matchAt cs i "%%%" || (fenceAt? cs i).isSome) then return false
+      let (_, _, tl) := scanRegionT cs ln 0 n { dollar := false, verso := true } st.open?
+      return tl
+    let lx := match lexSt with | .lean s => s | _ => .normal
+    let inBlock := match lx with | .blockComment .. => true | _ => false
+    let (spans, _) := Lex.scanLine lx text
+    let mut open? := st.open?
+    let mut fence := st.fence
+    let mut res := false
+    for (a, b) in commentRegions spans do
+      res := false
+      if a > 0 || !inBlock then open? := none; fence := none
+      let body := if a == 0 && inBlock then 0 else bodyStart cs a
+      let i := skipWs cs body
+      if let some f := fence then
+        if runLen cs i f.1 ≥ f.2 then fence := none
+        continue
+      if open?.isNone then
+        if let some f := fenceAt? cs i then
+          fence := some f; continue
+      let (_, o, tl) := scanRegionT cs ln body b { dollar := true, verso := true } open?
+      open? := o
+      res := b ≥ n && tl
+    return res
+
+/-- Whether text typed at column `col` of line `ln` (`text`, start states `lexSt` / `st`) lands
+inside a formula, so that a typed `\` is TeX and not a Unicode abbreviation: inside a span of the
+line, or after an opener of any delimiter not closed before `col` (the formula the user is typing,
+on one line or the inner lines of an open display block). With `typed := "\\("` (or `"\\["`) it
+answers whether that opener starts a formula here. -/
+def inMathAt (k : DocLang) (lexSt : Scan.LineState) (st : MState) (ln : Nat) (text : String)
+    (col : Nat) (typed : String := "\\") : Bool :=
+  if k == .none then false else
+  let pre := (chars text).extract 0 col ++ chars typed
+  tailOpen k lexSt st ln pre (String.ofList pre.toList) ||
+  (scanLine k lexSt st ln text).1.any fun sp =>
+    (sp.line != ln || sp.srcStart ≤ col) && col ≤ sp.srcStop
 
 /-! ## The per-document cache -/
 

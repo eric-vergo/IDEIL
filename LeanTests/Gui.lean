@@ -49,6 +49,7 @@ import LeanTests.F12Round5  -- round 5 F-12
 import LeanTests.F3Round5  -- round 5 F-3
 import LeanTests.R6M1Math
 import LeanTests.R6M2Math
+import LeanTests.R6F1Fixes
 import LeanTests.R6S5Resident
 import LeanTests.O1Outline
 import LeanTests.T1Coverage  -- WP5-T1
@@ -488,6 +489,7 @@ def main : IO UInt32 := do
   R6A3Regex.run (fun n ok d => check r n ok d)
   R6A3Find.run (fun n ok d => check r n ok d)
   R6A4Resize.run (fun n ok d => check r n ok d)  -- round 6 A4: live resize
+  R6F1Fixes.run (fun n ok d => check r n ok d)  -- round 6 F-1: the QA-1 fixes
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

@@ -1,0 +1,171 @@
+import IdeilGui.Stub
+import IdeilGui.Loop
+import Ideil.UI.MathView
+import LeanTests.V1Pixel
+
+/-! Round 6 F-1: the fixes of QA-1's findings (`docs/qa/BUGS.md` QA9-101 … QA9-116,
+`docs/status/WP6-F1.md`); run from `LeanTests/Gui.lean`'s `main`.
+
+1. QA9-101: TeX typed into a formula of any delimiter is never rewritten by the Unicode
+   abbreviations (`MathScan.inMathAt`, `Reduce.texAt`): a table on the scanner, then typed
+   scenarios (left to right, with and without a frame between keys) in the terminal and the GUI
+   state, in every context (line / block comments, docstrings, module docs, Markdown, Verso text). -/
+
+namespace R6F1Fixes
+
+open Ideil.Core Ideil.Term Ideil.UI IdeilGui Ideil.Lang
+open Ideil.Lang.MathScan
+
+abbrev Check := String → Bool → String → IO Unit
+
+def has (s sub : String) : Bool := (s.splitOn sub).length > 1
+
+/-! ## QA9-101: the scanner's "inside a formula" -/
+
+/-- `inMathAt` on the last line of `lines` at column `col` (the lines before give the states). -/
+def inMath (k : DocLang) (lines : List String) (col : Nat) (typed : String := "\\") : Bool := Id.run do
+  let arr := lines.toArray
+  let lex := Lex.LexCache.build arr
+  let mut st := MState.init k
+  let mut md : MarkdownLex.State := .text
+  let ln := arr.size - 1
+  for i in [0:ln] do
+    let lexSt : Scan.LineState := if k == .markdown then .markdown md else .lean (lex.starts.getD i .normal)
+    st := (scanLine k lexSt st i arr[i]!).2
+    if k == .markdown then md := (MarkdownLex.scanLine md arr[i]!).2
+  let lexSt : Scan.LineState := if k == .markdown then .markdown md else .lean (lex.starts.getD ln .normal)
+  return inMathAt k lexSt st ln arr[ln]! col typed
+
+/-- (name, kind, lines, column, typed, expected). The column is where the key goes in the last line. -/
+def inMathCases : Array (String × DocLang × List String × Nat × String × Bool) := #[
+  ("after `$` in a line comment", .lean, ["-- a $"], 6, "\\", true),
+  ("after `$x ` (unclosed) in a line comment", .lean, ["-- a $x "], 8, "\\", true),
+  ("after a closed `$x$`", .lean, ["-- a $x$ "], 9, "\\", false),
+  ("right after the closer `$x$`", .lean, ["-- a $x$"], 8, "\\", false),
+  ("inside a closed `$x + y$`", .lean, ["-- a $x + y$"], 8, "\\", true),
+  ("after `$$`", .lean, ["-- a $$"], 7, "\\", true),
+  ("after `$$x = ` in a docstring", .lean, ["/-- $$x = "], 10, "\\", true),
+  ("after a closed `$$x$$`", .lean, ["-- $$x$$ "], 9, "\\", false),
+  ("after `\\(`", .lean, ["-- \\("], 5, "\\", true),
+  ("after `\\(a` in a block comment", .lean, ["/- \\(a"], 6, "\\", true),
+  ("after a closed `\\(a\\)`", .lean, ["-- \\(a\\) "], 9, "\\", false),
+  ("after `\\[` in a module doc", .lean, ["/-! \\["], 6, "\\", true),
+  ("after a closed `\\[a\\]`", .lean, ["/-! \\[a\\] "], 10, "\\", false),
+  ("Verso role `` $` `` in a comment", .lean, ["-- $`"], 5, "\\", true),
+  ("Verso role `` $$` `` in a comment", .lean, ["-- $$`"], 6, "\\", true),
+  ("inner line of a multi-line `$$` docstring block", .lean, ["/-- $$", "  "], 2, "\\", true),
+  ("second inner line", .lean, ["/-- $$", "  \\sum_k", "  = "], 4, "\\", true),
+  ("after the block closed", .lean, ["/-- $$", "  x", "  $$ "], 5, "\\", false),
+  ("inner line of a multi-line `\\[` block", .lean, ["/- \\[", ""], 0, "\\", true),
+  ("`$` in code is not math", .lean, ["def f := g $ "], 13, "\\", false),
+  ("`$` in a string is not math", .lean, ["def s := \"$"], 11, "\\", false),
+  ("code after a comment block closed", .lean, ["/-- $x -/ def"], 13, "\\", false),
+  ("a line comment does not carry `$$`", .lean, ["-- $$", "def x := "], 9, "\\", false),
+  ("a line comment does not carry `$$` (next comment)", .lean, ["-- $$", "-- "], 3, "\\", false),
+  ("an escaped `\\$`", .lean, ["-- costs \\$"], 11, "\\", false),
+  ("a backtick code span in a comment", .lean, ["-- `$"], 5, "\\", false),
+  ("plain comment", .lean, ["-- see "], 7, "\\", false),
+  ("`\\(` opens a formula in a comment", .lean, ["-- see "], 7, "\\(", true),
+  ("`\\[` opens a formula in a docstring", .lean, ["/-- see "], 8, "\\[", true),
+  ("`\\(` in code is not a formula", .lean, ["def f := "], 9, "\\(", false),
+  ("Markdown: after `$`", .markdown, ["text $"], 6, "\\", true),
+  ("Markdown: after `$$`", .markdown, ["$$"], 2, "\\", true),
+  ("Markdown: inner line of `$$`", .markdown, ["$$", ""], 0, "\\", true),
+  ("Markdown: inner line of `\\[`", .markdown, ["\\[", "a + "], 4, "\\", true),
+  ("Markdown: a blank line ends the block", .markdown, ["$$", "", ""], 0, "\\", false),
+  ("Markdown: after `\\(`", .markdown, ["x \\("], 4, "\\", true),
+  ("Markdown: in a code span", .markdown, ["`$"], 2, "\\", false),
+  ("Markdown: in a fence", .markdown, ["```", "$"], 1, "\\", false),
+  ("Markdown: after a closed `$x$`", .markdown, ["$x$ "], 4, "\\", false),
+  ("Verso text: after `` $` ``", .lean, ["#doc (Manual) \"T\" =>", "", "text $`"], 7, "\\", true),
+  ("Verso text: after `` $$` ``", .lean, ["#doc (Manual) \"T\" =>", "$$`"], 3, "\\", true),
+  ("Verso text: a plain `$` is text", .lean, ["#doc (Manual) \"T\" =>", "cost $"], 6, "\\", false),
+  ("Verso text: after a closed role", .lean, ["#doc (Manual) \"T\" =>", "$`x` "], 5, "\\", false),
+  ("Verso text: inner line of `` $$` ``", .lean, ["#doc (Manual) \"T\" =>", "$$`", ""], 0, "\\", true),
+  ("Verso text: no `\\(` there", .lean, ["#doc (Manual) \"T\" =>", "x "], 2, "\\(", false),
+  ("no math kind", .none, ["$"], 1, "\\", false)
+]
+
+def scannerChecks (check : Check) : IO Unit := do
+  for (n, k, ls, col, typed, want) in inMathCases do
+    let got := inMath k ls col typed
+    check s!"QA9-101 inMathAt: {n}" (got == want) s!"got {got}"
+
+/-! ## QA9-101: typed scenarios -/
+
+def tui (path : String) (txt : String) (on : Bool := true) : State :=
+  let d : EditorDoc := ({ buf := Buffer.ofString txt, doc := { path := path } } : EditorDoc).withLang
+  { State.ofDoc d 100 30 with mathPreview := on }
+
+def gui (path : String) (txt : String) (on : Bool := true) : State :=
+  let s := V1Pixel.guiPx 1200 800
+  let d : EditorDoc := ({ buf := Buffer.ofString txt, doc := { path := path } } : EditorDoc).withLang
+  { s with docs := #[d], active := 0, mathPreview := on, mathRender := true }
+
+def at' (s : State) (p : Pos) : State := (s.setBuf (s.buf.setCursor p)).prepareFrame
+
+/-- Type `txt` key by key (`\n` = Enter), with a frame after every key or none at all. -/
+def typeIn (s : State) (txt : String) (frames : Bool) : State :=
+  txt.foldl (fun st c =>
+    let k : Key := if c == '\n' then .enter else .char c
+    let st' := (update st (.key k {})).1
+    if frames then st'.prepareFrame else st') s
+
+/-- (name, path, initial text, caret, typed, the expected text of lines from the caret's line). -/
+def typedCases : Array (String × String × String × Pos × String × List String) := #[
+  ("docstring `$$…$$`", "/w/A.lean", "\ndef x := 1\n", ⟨0, 0⟩,
+    "/-- $$\\int_0^1 x^2\\,dx = \\frac{1}{3}$$ -/", ["/-- $$\\int_0^1 x^2\\,dx = \\frac{1}{3}$$ -/"]),
+  ("line comment `\\(…\\)`", "/w/A.lean", "\ndef x := 1\n", ⟨0, 0⟩,
+    "-- \\(\\frac{a}{b}\\)", ["-- \\(\\frac{a}{b}\\)"]),
+  ("block comment `\\[…\\]`", "/w/A.lean", "\ndef x := 1\n", ⟨0, 0⟩,
+    "/- \\[\\alpha + \\beta\\] -/", ["/- \\[\\alpha + \\beta\\] -/"]),
+  ("module doc `$…$`", "/w/A.lean", "\ndef x := 1\n", ⟨0, 0⟩,
+    "/-! $\\alpha$ -/", ["/-! $\\alpha$ -/"]),
+  ("comment Verso role", "/w/A.lean", "\ndef x := 1\n", ⟨0, 0⟩,
+    "-- $`\\alpha + \\beta`", ["-- $`\\alpha + \\beta`"]),
+  ("docstring multi-line `$$` block", "/w/A.lean", "/--\n-/\ndef x := 1\n", ⟨0, 3⟩,
+    "\n$$\n\\sum_{k=1}^n k^2\n$$", ["/--", "$$", "\\sum_{k=1}^n k^2", "$$"]),
+  ("Markdown `$$` block", "/w/N.md", "# T\n\n", ⟨1, 0⟩,
+    "$$\n\\sum_{k=1}^n k^2\n$$", ["$$", "\\sum_{k=1}^n k^2", "$$"]),
+  ("Markdown `\\(…\\)` and `$$…$$`", "/w/N.md", "# T\n\n", ⟨1, 0⟩,
+    "a \\(\\frac{a}{b}\\) and $$\\int x$$", ["a \\(\\frac{a}{b}\\) and $$\\int x$$"]),
+  ("Markdown `\\[` block", "/w/N.md", "# T\n\n", ⟨1, 0⟩,
+    "\\[\n\\alpha\n\\]", ["\\[", "  \\alpha", "  \\]"]),  -- Enter indents after `[`
+  ("Verso text inline role", "/w/C.lean", "import VersoBlueprint\n#doc (Manual) \"T\" =>\n\n", ⟨2, 0⟩,
+    "text $`\\alpha + \\beta` here", ["text $`\\alpha + \\beta` here"]),
+  ("Verso text display role", "/w/C.lean", "import VersoBlueprint\n#doc (Manual) \"T\" =>\n\n", ⟨2, 0⟩,
+    "$$`\\sum_i \\alpha_i`", ["$$`\\sum_i \\alpha_i`"])
+]
+
+/-- The lines of `s` from `l` on, as many as `n`. -/
+def linesFrom (s : State) (l n : Nat) : List String := (List.range n).map fun i => s.buf.getLine (l + i)
+
+def typedChecks (check : Check) : IO Unit := do
+  for (n, path, txt, p, typed, want) in typedCases do
+    for (ui, mk) in [("TUI", tui), ("GUI", gui)] do
+      for frames in [true, false] do
+        let s := typeIn (at' (mk path txt) p) typed frames
+        let got := linesFrom s p.line want.length
+        check s!"QA9-101 typed ({ui}, {if frames then "frames" else "no frames"}): {n}" (got == want) s!"{got}"
+  -- outside a formula, abbreviations still expand: after a closed one, in code, preview off
+  let s := typeIn (at' (tui "/w/A.lean" "\n") ⟨0, 0⟩) "-- $$x$$ \\to " true
+  check "QA9-101 after a closed `$$x$$` the abbreviation expands" (s.buf.getLine 0 == "-- $$x$$ → ") (s.buf.getLine 0)
+  let s := typeIn (at' (tui "/w/A.lean" "\n") ⟨0, 0⟩) "-- \\(x\\) \\to " true
+  check "QA9-101 after a closed `\\(x\\)` the abbreviation expands" (s.buf.getLine 0 == "-- \\(x\\) → ") (s.buf.getLine 0)
+  let s := typeIn (at' (tui "/w/A.lean" "\n") ⟨0, 0⟩) "def f := \\(x\\to " true
+  check "QA9-101 `\\(` in code stays an abbreviation prefix" (has (s.buf.getLine 0) "→") (s.buf.getLine 0)
+  let s := typeIn (at' (tui "/w/A.lean" "\n" (on := false)) ⟨0, 0⟩) "-- $$\\alpha$$" true
+  check "QA9-101 preview off: abbreviations as before" (s.buf.getLine 0 == "-- $$α$$") (s.buf.getLine 0)
+  let s := typeIn (at' (tui "/w/C.lean" "import VersoBlueprint\n#doc (Manual) \"T\" =>\n\n") ⟨2, 0⟩) "a $\\to b" true
+  check "QA9-101 Verso text: a plain `$` is text (abbreviation expands)" (s.buf.getLine 2 == "a $→ b") (s.buf.getLine 2)
+  -- `\((` in a comment: `\(` then `(` is TeX, not `⸨`
+  let s := typeIn (at' (tui "/w/A.lean" "\n") ⟨0, 0⟩) "-- \\((a+b)^2\\)" true
+  check "QA9-101 `\\((a+b)^2\\)` in a comment stays TeX" (s.buf.getLine 0 == "-- \\((a+b)^2\\)") (s.buf.getLine 0)
+  let s := typeIn (at' (tui "/w/A.lean" "\n") ⟨0, 0⟩) "def f := \\(( " true
+  check "QA9-101 `\\((` in code is still `⸨`" (has (s.buf.getLine 0) "⸨") (s.buf.getLine 0)
+
+def run (check : Check) : IO Unit := do
+  scannerChecks check
+  typedChecks check
+
+end R6F1Fixes
