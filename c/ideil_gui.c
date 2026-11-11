@@ -75,17 +75,12 @@ LEAN_EXPORT lean_obj_res ideil_gui_end(lean_obj_arg w) {  /* A4: a resize in the
 }
 /* Events packed as in IdeilGui.Keys: bit 30 char, bit 24 ctrl/cmd, bit 25 shift, 26 alt, 27 cmd. */
 LEAN_EXPORT lean_obj_res ideil_gui_poll(lean_obj_arg w) {
-  static const int rep[] = {KEY_BACKSPACE, KEY_DELETE, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN,
-    KEY_PAGE_UP, KEY_PAGE_DOWN, KEY_ENTER, KEY_TAB};
   __block lean_object *a = lean_mk_empty_array();
-  MAIN(int k; uint32_t mods = (IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL) ||
+  MAIN(uint32_t mods = (IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL) ||
       IsKeyDown(KEY_LEFT_SUPER) || IsKeyDown(KEY_RIGHT_SUPER) ? 1u << 24 : 0) |
       (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT) ? 1u << 25 : 0) | (IsKeyDown(KEY_LEFT_ALT) || IsKeyDown(KEY_RIGHT_ALT) ? 1u << 26 : 0) |
       (IsKeyDown(KEY_LEFT_SUPER) || IsKeyDown(KEY_RIGHT_SUPER) ? 1u << 27 : 0);
-    while ((k = GetKeyPressed()) != 0) a = lean_array_push(a, lean_box_uint32(k | mods));
-    for (size_t i = 0; i < sizeof rep / sizeof rep[0]; i++)
-      if (IsKeyPressedRepeat(rep[i])) a = lean_array_push(a, lean_box_uint32(rep[i] | mods));
-    a = ideil_gui_drain_keys(a, mods););  /* chars and F12 (c/ideil_gui_keys.c, F-A) */
+    a = ideil_gui_drain_keys(a, mods););  /* keys and chars in arrival order (c/ideil_gui_keys.c) */
   return lean_io_result_mk_ok(a);
 }
 LEAN_EXPORT lean_obj_res ideil_gui_should_close(lean_obj_arg w) {
