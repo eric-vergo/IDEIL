@@ -183,7 +183,36 @@ def scrollChecks (check : Check) : IO Unit := do
     let r := ((update se (.key .right {})).1).prepareFrame
     check s!"QA9-105 ({ui}) a key in the editor reveals the caret" (r.scrollLine == 0) s!"{r.scrollLine}"
 
+/-! ## QA9-104: Find in Files turns `.*` on with the query as typed -/
+
+def searchChecks (check : Check) : IO Unit := do
+  for (ui, gui?) in [("TUI", false), ("GUI", true)] do
+    let s0 : State := { docs := #[{ buf := Buffer.ofString "a", doc := { path := "/r/a.lean" } }], cols := 120, rows := 30,
+                        tree := FileTree.ofRoot "/r" "/", isGui := gui? }
+    for typed in ["t\\d+", "foo\\b"] do
+      let s1 := (Command.findInFiles.run s0).1
+      let s2 := typed.foldl (fun st c => (update st (.key (.char c) {})).1) s1
+      let (s3, _) := update s2 (.key .enter {})
+      let expanded := s3.search.query
+      let (s4, c4) := Command.searchToggleRegex.run s3
+      check s!"QA9-104 ({ui}) `{typed}` typed with `.*` off, then `.*` on: the search runs on what was typed"
+        (expanded != typed && s4.search.regex && s4.search.query == typed &&
+          c4.any fun | .io (.searchFiles _ _ q) => q.regex && q.text == typed | _ => false)
+        s!"expanded {expanded} now {s4.search.query} {repr c4}"
+      -- off again and on again: no second rewrite
+      let (s5, _) := Command.searchToggleRegex.run s4
+      let (s6, _) := Command.searchToggleRegex.run s5
+      check s!"QA9-104 ({ui}) `.*` off and on again keeps `{typed}`" (s6.search.query == typed) s6.search.query
+  -- an abbreviation typed on purpose still works with `.*` off (QA6-304)
+  let s0 : State := { docs := #[{ buf := Buffer.ofString "a", doc := { path := "/r/a.lean" } }], cols := 120, rows := 30,
+                      tree := FileTree.ofRoot "/r" "/" }
+  let s1 := (Command.findInFiles.run s0).1
+  let s2 := "\\R ".foldl (fun st c => (update st (.key (.char c) {})).1) s1
+  let (s3, _) := update s2 (.key .enter {})
+  check "QA9-104 `\\R ` with `.*` off still searches for `ℝ `" (s3.search.query == "ℝ ") s3.search.query
+
 def run (check : Check) : IO Unit := do
+  searchChecks check
   scannerChecks check
   typedChecks check
   scrollChecks check

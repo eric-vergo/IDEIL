@@ -126,6 +126,9 @@ structure QuickPickState where
   /-- F-3 (QA6-304): a Lean abbreviation is pending in the query: the codepoint index of its
   `\` (the editor's `Ideil.Edit.Abbrev` rules; the query cursor is always at the end). -/
   abbrevAt? : Option Nat := none
+  /-- The query as typed, with every abbreviation left as its `\` sequence, when an abbreviation
+  changed it (QA9-104: Find in Files turns `.*` on with what was typed, `t\d+`, not `t↓+`). -/
+  typed? : Option String := none
   /-- WP4-W1: an Open Folder / Open File path prompt (`.input` mode) listing this directory
   (`State.pathPrompt`): its rows are `[Open this folder]` (folder kind), `..`, the entries. -/
   pathDir? : Option System.FilePath := none

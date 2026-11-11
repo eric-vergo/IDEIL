@@ -67,6 +67,9 @@ def quickPickAccept (s : State) (q : QuickPickState) : State × Array Cmd :=
   | none =>
   match q.effMode with
   | .input _ onAccept =>
+    -- QA9-104: the Find / Replace in Files query remembers how it was typed
+    let s0 := if s0.search.phase matches .askQuery _ then s0.setSearch fun st => { st with typed? := q.typed? }
+      else s0
     match onAccept q.query with
     | some c => c.run { s0 with pickAccepted? := some q.query }  -- P7: rename's new name
     | none => (s0, #[])
@@ -129,7 +132,7 @@ def quickPickKeyPlain (s : State) (q : QuickPickState) (k : Key) (m : Mods) : St
 /-- `quickPickKeyPlain` plus F-3 (QA6-304): Lean abbreviations in the query with the editor's
 rules (`Ideil.Edit.Abbrev.step`: `\R` then Space / Tab / Enter → `ℝ`, eager `\alpha` → `α`,
 Backspace shrinks, Esc drops the pending `\`). -/
-def quickPickKey (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State × Array Cmd :=
+def quickPickKeyAbbrev (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State × Array Cmd :=
   let put (q : QuickPickState) : State × Array Cmd :=
     ({ s.previewLine q with overlay := some (.quickPick q) }, #[])
   let setQuery (query : String) (at? : Option Nat) : QuickPickState :=
@@ -167,6 +170,26 @@ def quickPickKey (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State �
       | some k' => s.quickPickKeyPlain q' k' m
       | none => put q'
     | .cancel k' => plain k'
+
+/-- `quickPickKeyAbbrev`, keeping `QuickPickState.typed?`: the query as typed, where an
+abbreviation that expanded is still its `\` sequence (QA9-104). Backspace after an expansion
+forgets it (the two texts no longer line up). -/
+def quickPickKey (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State × Array Cmd :=
+  -- Enter may expand a pending abbreviation and accept at once: the accepted state carries the text
+  let q := if k == .enter && q.abbrevAt?.isSome then { q with typed? := some (q.typed?.getD q.query) } else q
+  let (s', cs) := s.quickPickKeyAbbrev q k m
+  match s'.overlay with
+  | some (.quickPick q') =>
+    let raw := if q.selectAll then "" else q.typed?.getD q.query
+    let raw' : Option String := match k with
+      | .char c => if m.alt || m.ctrl then some raw else some (raw.push c)
+      | .paste t => some (raw ++ String.ofList (t.toList.map fun c =>
+          if c == '\n' || c == '\r' || c == '\t' then ' ' else c))
+      | .backspace => none
+      | _ => some (q.typed?.getD q.query)
+    let typed? := raw'.bind fun r => if r == q'.query then none else some r
+    ({ s' with overlay := some (.quickPick { q' with typed? }) }, cs)
+  | _ => (s', cs)
 
 /-- Name of a key for messages (`Ctrl-K x is not bound`). -/
 def keyName : Key → String

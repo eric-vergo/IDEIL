@@ -74,6 +74,10 @@ def searchToggle (s : State) (c : Command) : State × Array Cmd :=
         | none => some true | some true => some false | some false => none }
     | .searchToggleWord => { st with wholeWord := !st.wholeWord }
     | _ => { st with regex := !st.regex }
+  -- QA9-104: `.*` turned on after a query whose abbreviations expanded: the query as typed
+  let st := match c, st.typed? with
+    | .searchToggleRegex, some t => if st.regex then { st with query := t, typed? := none } else st
+    | _, _ => st
   let s := s.setSearch fun _ => st
   let msg := match c with
     | .searchToggleCase => s!"Search: match case {match st.matchCase with
