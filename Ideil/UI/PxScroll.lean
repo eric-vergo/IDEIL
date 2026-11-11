@@ -66,10 +66,6 @@ def sliders (s : State) : Array Slider := Id.run do
 def sideSash (p : PxLayout) : PxRect :=
   if p.sidebar.isEmpty then {} else ⟨p.sidebar.x + p.sidebar.w, p.sidebar.y, p.editor.x - min p.editor.x (p.sidebar.x + p.sidebar.w), p.sidebar.h⟩
 
-/-- Deprecated alias (round 6 B2) of `PxIcons.sliderUnblend`, kept for `LeanTests/V3Chrome.lean`
-until B4 migrates it. -/
-abbrev unblend := PxIcons.sliderUnblend
-
 /-- VS Code's `auto` visibility: the slider shows while the pointer is over its pane (or it is
 dragged); the pane: the band's rows across the card (the editor's text, the side bar …). -/
 def shown (s : State) (p : PxLayout) (sl : Slider) : Bool :=

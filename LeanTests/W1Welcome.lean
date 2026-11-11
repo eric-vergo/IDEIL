@@ -67,7 +67,7 @@ def run (check : Check) : IO Unit := do
     check "W1 Workspace.find?: a folder with its own lakefile is its own root (and a file in it)"
       ((w.map (·.root)) == some (tmp / "inner") && (wf.map (·.root)) == some (tmp / "inner")) s!"{repr (w.map (·.root))}"
     check "W1 Tree.rootOfDir: a subfolder goes up to its workspace, a plain folder is itself"
-      (r1 == FileTree.normPath (tmp / "inner") && r2 == FileTree.normPath tmp) s!"{r1} {r2}"
+      (r1 == Path.normPath (tmp / "inner") && r2 == Path.normPath tmp) s!"{r1} {r2}"
     check "W1 Launch.splitArgs: the first folder is the root, the rest are files"
       ((← Launch.splitArgs [(tmp / "inner" / "A.lean").toString, (tmp / "inner").toString, "x.lean"]) ==
         (some (tmp / "inner"), [(tmp / "inner" / "A.lean").toString, "x.lean"])) ""
@@ -81,7 +81,7 @@ def run (check : Check) : IO Unit := do
     let its := Welcome.items st
     check "W1 initialState #[]: one Welcome tab, read-only, items = the 3 actions, the folder's tree"
       (st.docs.size == 1 && st.cur.kind == .welcome && st.cur.readOnly && its.size == 3 &&
-       its == Welcome.actions.map .action && st.tree.root == FileTree.normPath (tmp / "inner") &&
+       its == Welcome.actions.map .action && st.tree.root == Path.normPath (tmp / "inner") &&
        st.prefs.sidebar) s!"{st.docs.size} {its.size} {st.tree.root}"
     let scr := render st 100 30
     let txt := String.intercalate "\n" (scr.cells.toList.map fun row => String.ofList (row.toList.map (·.ch)))

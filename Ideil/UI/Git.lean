@@ -202,10 +202,6 @@ def revertHunk (hunks : Array Hunk) (i : Nat) (head buf : Array String) : Option
 
 -- M2 end
 
-/-- Deprecated alias (round 6 B2): `relTo root path = Path.relTo? path root`, kept for the tests
-until B4 migrates them. -/
-def relTo (root path : System.FilePath) : Option String := Ideil.Core.Path.relTo? path root
-
 /-- The directories strictly between `root` and each marked path (the tree's `•`). -/
 def dirsOf (root : System.FilePath) (paths : Array System.FilePath) : Array System.FilePath := Id.run do
   let mut ds : Array System.FilePath := #[]

@@ -23,9 +23,6 @@ namespace Ideil.UI.PxTabs
 open Ideil.Term
 
 def font : Nat := 13
-/-- Deprecated alias (round 6 B2) of `PxIcons.cpClose`, kept for `LeanTests/V3Chrome.lean` until B4
-migrates it. -/
-abbrev cpClose := PxIcons.cpClose
 def cpDirty : Nat := Codicon.cp "circle-filled"
 def cpSplit : Nat := Codicon.cp "split-horizontal"
 def cpMore : Nat := Codicon.cp "ellipsis"
@@ -251,7 +248,7 @@ def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
     if overClose then out := out.push (.rect cb.x cb.y cb.w cb.h (s.theme.bgOr .toolbarHoverBg barBg) VsM.radiusSmall)
     -- `chrome.tabClose` off: no close button (the dirty dot stays)
     let closeOn := s.prefs.chrome.tabClose
-    let icon? := if t.dirty && !(hov && closeOn) then some cpDirty else if closeOn && (t.active || hov) then some cpClose else none
+    let icon? := if t.dirty && !(hov && closeOn) then some cpDirty else if closeOn && (t.active || hov) then some PxIcons.cpClose else none
     if let some c := icon? then
       if m.icons then out := out.push (.icon c (cb.x + 2) (cb.y + 2) 16 (if t.active then fgA else fgI))
   out := out.push .unclip

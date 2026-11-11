@@ -26,10 +26,6 @@ def font : Nat := 13
 def rowH : Nat := 24
 def pad : Nat := 4
 
-/-- Deprecated alias (round 6 B2) of `Theme.bgOr`, kept only for `LeanTests/F3Round5.lean`
-until B4 migrates the tests; remove then. -/
-def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := s.theme.bgOr x d
-
 /-- One menu level as placed: the menu, its cell box, its box in points. -/
 structure Box where
   m : ContextMenu

@@ -109,12 +109,12 @@ def tabs (check : Check) : IO Unit := do
      ops.any (fun | .stroke x _ 14 21 _ 1 7 _ => x + 13 == t1.x | _ => false) &&
      ops.any (· matches .icon _ _ _ 16 _ _) &&
      ops.any (fun | .icon c x _ _ _ _ => c == PxTabs.cpDirty && x == cb.x + 2 | _ => false) &&
-     ops.any (fun | .icon c x _ _ _ _ => c == PxTabs.cpClose && x == (PxTabs.closeBox t1 st.rect).x + 2 | _ => false) &&
-     !ops.any (fun | .icon c x _ _ _ _ => c == PxTabs.cpClose && x == (PxTabs.closeBox st.tabs[0]! st.rect).x + 2 | _ => false)) ""
+     ops.any (fun | .icon c x _ _ _ _ => c == PxIcons.cpClose && x == (PxTabs.closeBox t1 st.rect).x + 2 | _ => false) &&
+     !ops.any (fun | .icon c x _ _ _ _ => c == PxIcons.cpClose && x == (PxTabs.closeBox st.tabs[0]! st.rect).x + 2 | _ => false)) ""
   let sh := { s with hoverPt := some (cb.x + 10, cb.y + 10) }
   let hops := PxTabs.ops sh
   check "V3 tabs: hovering the dirty tab's button: × instead of ●, the button's hover background"
-    (hops.any (fun | .icon c x _ _ _ _ => c == PxTabs.cpClose && x == cb.x + 2 | _ => false) &&
+    (hops.any (fun | .icon c x _ _ _ _ => c == PxIcons.cpClose && x == cb.x + 2 | _ => false) &&
      hops.any (fun | .rect x y 20 20 _ 4 _ => x == cb.x && y == cb.y | _ => false)) ""
   check "V3 tabs: file icons by type (lean code, markdown, image)"
     (ops.any (fun | .icon c _ _ _ col _ => c == PxIcons.cpFileCode && col == PxIcons.blue | _ => false) &&
@@ -249,7 +249,7 @@ def panel (check : Check) : IO Unit := do
   let act := ps.find? (·.tab == .problems) |>.get!
   check "V3 panel: the active tab on its pill (list.inactiveSelectionBackground, radius 4), the close / maximize icons"
     (ops.any (· == .rect act.box.x act.box.y act.box.w 24 (s.theme.get .listInactiveSel).bg 4) &&
-     ops.any (fun | .icon c _ _ 16 _ _ => c == PxPanel.cpClose | _ => false) &&
+     ops.any (fun | .icon c _ _ 16 _ _ => c == PxIcons.cpClose | _ => false) &&
      ops.any (fun | .icon c _ _ 16 _ _ => c == PxPanel.cpMax | _ => false)) ""
   let (_, cb, _) := (PxPanel.actions s p)[0]!
   check "V3 panel: the close icon → the × cell (`panelButtonAt` false), the sash → a free header cell"
@@ -277,8 +277,8 @@ def scroll (check : Check) : IO Unit := do
       ((c.bind fun (col, row) => s.scrollbarAt col row).any (·.2.2 matches .thumb _)) s!"{c}"
     let hops := PxScroll.ops { s with hoverPt := some (sl.thumb.x + 2, sl.thumb.y + 3) }
     check "V4 scroll: the hover colour under the pointer, the active one while dragged (r4)"
-      (hops.any (· == .rect sl.thumb.x sl.thumb.y 14 sl.thumb.h (PxScroll.unblend (s.theme.get .scrollbarSliderHoverBg).bg s.theme.editor.bg) 4 133) &&
-       (PxScroll.ops { s with drag := some (.scrollbar .editor) }).any (· == .rect sl.thumb.x sl.thumb.y 14 sl.thumb.h (PxScroll.unblend (s.theme.get .scrollbarSliderActiveBg).bg s.theme.editor.bg) 4 133) &&
+      (hops.any (· == .rect sl.thumb.x sl.thumb.y 14 sl.thumb.h (PxIcons.sliderUnblend (s.theme.get .scrollbarSliderHoverBg).bg s.theme.editor.bg) 4 133) &&
+       (PxScroll.ops { s with drag := some (.scrollbar .editor) }).any (· == .rect sl.thumb.x sl.thumb.y 14 sl.thumb.h (PxIcons.sliderUnblend (s.theme.get .scrollbarSliderActiveBg).bg s.theme.editor.bg) 4 133) &&
        !(PxScroll.ops { s with hoverPt := some (5, 5) }).any (· matches .rect _ _ 14 _ _ _ _)) ""
     check "V3 scroll: the slider shows only while the pointer is over its pane (VS Code's auto visibility)"
       ((PxScroll.ops { s with hoverPt := some (sl.band.x - 300, sl.band.y + 40) }).any (· matches .rect _ _ 14 _ _ _ 133)) ""

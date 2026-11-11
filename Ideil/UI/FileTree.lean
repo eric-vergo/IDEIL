@@ -82,18 +82,6 @@ def hiddenFile (name : String) : Bool :=
   let l := name.map Char.toLower
   ignored.contains name || hiddenSuffixes.any (l.endsWith ·)
 
-/-- Deprecated alias (round 6 B2) of `Ideil.Core.Path.normPath`, kept for the tests until B4
-migrates them; production code calls `Path.normPath`. -/
-abbrev normPath := Ideil.Core.Path.normPath
-
-/-- Deprecated alias (round 6 B2): `relTo root p = Path.relToOr p root`, kept for the tests until
-B4 migrates them. -/
-def relTo (root p : System.FilePath) : String := Ideil.Core.Path.relToOr p root
-
-/-- Deprecated alias (round 6 B2): `absOf cwd p = Path.absOf p cwd`, kept for the tests until B4
-migrates them. -/
-def absOf (cwd p : System.FilePath) : System.FilePath := Ideil.Core.Path.absOf p cwd
-
 private def lower (s : String) : String := s.map Char.toLower
 
 /-- WP4-W1: `p` (absolute) is outside the workspace `root` or below a `.lake` directory inside

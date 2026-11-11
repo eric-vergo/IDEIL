@@ -21,9 +21,6 @@ def font : Nat := 13
 def cpAdd : Nat := Codicon.cp "add"
 def cpMax : Nat := Codicon.cp "screen-full"
 def cpRestore : Nat := Codicon.cp "screen-normal"
-/-- Deprecated alias (round 6 B2) of `PxIcons.cpClose`, kept for `LeanTests/V3Chrome.lean` until B4
-migrates it. -/
-abbrev cpClose := PxIcons.cpClose
 
 /-- `Problems (3)` → (`Problems`, `3`); other names as they are. -/
 def splitCount (n : String) : String × String :=
@@ -71,7 +68,7 @@ def actions (s : State) (p : PxLayout) : Array (Nat × PxRect × Nat) := Id.run 
   let mut out := #[]
   let mut x := h.x + h.w - min (h.x + h.w) (8 + 22)
   if s.prefs.chrome.panelButtons && pw ≥ 8 then
-    out := out.push (cpClose, (⟨x, y, 22, 22⟩ : PxRect), pw - 1)
+    out := out.push (PxIcons.cpClose, (⟨x, y, 22, 22⟩ : PxRect), pw - 1)
     x := x - 26
     out := out.push ((if s.panelRowsPrev.isSome then cpRestore else cpMax), (⟨x, y, 22, 22⟩ : PxRect), pw - 3)
     x := x - 26
@@ -280,7 +277,7 @@ def targets (s : State) : Array (String × PxRect) := Id.run do
     let n := (pl.label.splitOn ":").head!.map fun c => if c == ' ' then '_' else c
     out := out.push (s!"panel.tab:{n}", pl.box)
   for (cp, b, _) in actions s p do
-    let k := if cp == cpClose then "close" else if cp == cpMax || cp == cpRestore then "max" else if cp == cpAdd then "add"
+    let k := if cp == PxIcons.cpClose then "close" else if cp == cpMax || cp == cpRestore then "max" else if cp == cpAdd then "add"
       else if cp == Codicon.cp "case-sensitive" then "case" else if cp == Codicon.cp "whole-word" then "word"
       else if cp == Codicon.cp "regex" then "regex" else "refresh"  -- A3: the Search tab's toggles
     out := out.push (s!"panel.action:{k}", b)

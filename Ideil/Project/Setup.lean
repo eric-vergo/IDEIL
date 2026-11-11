@@ -156,14 +156,6 @@ def manifestPackageDirs (root : System.FilePath) (manifest : String) : Array Sys
 
 /-! ## F-12 (QA8-112): the engine's workspace, and no implicit fetch -/
 
-/-- Deprecated alias (round 6 B2) of `Ideil.Core.Path.normPathRooted`, kept for the tests until B4
-migrates them. -/
-abbrev normPath := Ideil.Core.Path.normPathRooted
-
-/-- Deprecated alias (round 6 B2) of `Ideil.Core.Path.isUnder`, kept for the tests until B4 migrates
-them. -/
-abbrev isUnder := Ideil.Core.Path.isUnder
-
 /-- The local directories a lakefile `require`s: `require x from "dir"` (Lean) or
 `path = "dir"` (TOML), relative to `root` (a manifest not written yet still names them here). -/
 def lakefilePathRequires (root : System.FilePath) (text : String) : Array System.FilePath := Id.run do
