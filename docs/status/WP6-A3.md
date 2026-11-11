@@ -47,7 +47,24 @@ thread (`ideil_gui_shape`'s shader batches, `BeginScissorMode` flushes) and the 
 
 ## Real input (guarded)
 
-(filled at the end)
+`scripts/mac-drive.sh selftest` first (exit 0); the instance started by hand with the isolation env,
+`IDEIL_GUI_INJECT`, `IDEIL_ENGINE=off`, `IDEIL_WEB_TEST_URL=file:///tmp/ideil-a3/real/one.html` (a page whose top
+half is a link to `two.html`, the bottom half a link to `https://github.com/leanprover/lean4`) and
+`IDEIL_OPEN_URL=<logger>` (the URL the system browser would get, so no browser window was opened). Keys pid-posted
+by `mac-drive.sh key/type`; every press in-process (`itap` / inject `tap` lines); menu by AX on IDEiL's own menu;
+quit by `kill` of the pid started. Shots `docs/qa/round7/a3/`.
+
+| Step | Result | Shot |
+|---|---|---|
+| Cmd-F, type `bar`, press `@find.word`, `@find.regex` | count `1/4` (whole word: `bar_two` skipped, `x.bar` kept), both toggles shown on, message `Regular expression: on` | `real_find_toggles.png` |
+| View ▸ Open URL in Web View…, the `[Open]` row | `nav/done one.html`, `hist 00` (◀ ▶ dim) | |
+| a press on the page's same-site link | `nav/done two.html` in the tab, `hist 10` | |
+| `@web:back` | `nav/done one.html`, `hist 01` | `real_web_back.png` |
+| a press on the GitHub link | `open 1 https://github.com/leanprover/lean4`; the logger received exactly that URL; the tab stays on `one.html` | `real_web_external.png` |
+| first press while another window of the process is key (`tests/gui/a3_firstclick_check.sh 5`) | 10 / 10 acted, all logged `key=0` | |
+
+Not done: a physical click with another app frontmost (QA8-303; Eric, recipe above); a GitHub link in a built
+Rokicki blueprint page (the rule is the same delegate path as the fixture; not repeated on a project).
 
 ## Notes
 
