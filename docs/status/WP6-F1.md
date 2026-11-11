@@ -65,29 +65,51 @@ group. Times are from `IDEIL_BLUEPRINT_TRACE` and `IDEIL_WEB_TRACE` (traces in
 Edit-to-reload is ≈ 4.7 s (Rokicki) and ≈ 3.3–3.7 s (Noperthedron) from the second edit of a session.
 Both include the save debounce. Shots: `f1/s5_rok_after_edits.png`, `f1/s5_noper_after_edits.png`.
 
-## Acceptance (merged tree, `cec934d`)
+## Acceptance (merged tree `cadb8e8` + F-1 follow-ups, head before this file: `494336e`)
+
+Run 2026-11-11 07:28–07:48, after the disk was freed (601 GiB free).
 
 | Check | Result |
 |---|---|
-| `scripts/qa.sh` (full, `IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib`, merged tree) | **QA FAIL (620 s) only at `docs`**: build, unit 1076, gui stub 2787 (incl. R6F1Fixes, R6D1Help), gui-test-home, purity (34 C objects), brand, engine-unit 303, abbrev-sync, theme-sync, menu-check-guard, feature-coverage (86 env vars) and pty (Ran 225, OK) all ok. `docs` (D1's `docs-build.sh`, the first build of `manual/` in this worktree) failed with **"No space left on device"** |
-| `qa.sh` before the merge (`cb482e4`) | everything ok except feature-coverage (a FEATURES reference to an interpolated check name, fixed in `cec934d`); pty Ran 225, OK |
-| `home-leak-check.sh` (in qa.sh for ideil-gui-test) | ok |
-| `gui-smoke.sh` (GUI lock) | **not completed**: stopped after the disk ran out of space (the steps up to `quickpick_mouse` had passed) |
-| `gui-regress.sh`, `bundle-app.sh --test`, `mac-menu-check.sh`, `mac-smoke.sh` | **not run** (disk full). The F-1 bundle was built twice (`bundle-app.sh`, `--dmg` with the image check) before the merge |
-| `tests/engine/run.sh` | not run (F-1 is not an engine package) |
+| `scripts/qa.sh` (full, `IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib`) | **QA PASS (669 s)**: build, unit 1076, gui stub 2787, gui-test-home, purity, brand-selftest, brand, engine-unit 303, abbrev-sync, theme-sync, menu-check-guard, feature-coverage, pty (Ran 225, OK), docs (12 pages, 3.3 MB; `manual/.lake` rebuilt) |
+| `gui-smoke.sh` (GUI lock) | **PASS** (incl. the m1/m2 math scripts, the web tabs, D1's help scripts) |
+| `gui-regress.sh` | **PASS**, every golden 0 px (incl. `m2_golden_doc`, `m2_golden_preview`, `v3_6_find`). **No golden needed regenerating** (the math default changes no golden fixture) |
+| `bundle-app.sh --test` | **OK** (worker PASS) |
+| `mac-menu-check.sh` | **PASS** (menu bar incl. Help, sidebar, save, quit) |
+| `mac-smoke.sh` | **not finished**: stopped cleanly for the owner's shutdown during its own gui-smoke phase (its rt-test part had passed: IDENTICAL). Its `t1b_web_noper` step (verso's theme toggle, `cec934d`) **has not run yet** |
+| `tests/engine/run.sh` | not run (not an engine package) |
 
-**Disk.** Free space fell to 458 MiB during the run (15 GiB at the start of F-1, 12 GiB after the
-test-project move, 10 GiB after the clones; other agents' builds used the rest). I deleted only my own
-data: `manual/.lake` of this worktree, the clones `/tmp/f1-rok` and `/tmp/f1-noper`, and
-`/tmp/f1q/shots`. That brought it back to 906 MiB. I stopped there, as the brief says, instead of
-working around it.
+Crash dumps (overseer's question): `~/Library/Application Support/Code/Crashpad/` got 8 new dumps
+during this run (one 2 GiB in `pending` at 07:29, the rest about 110 KB at 07:30, 07:36 ×3 and 07:39).
+qa.sh (build, unit, gui-test at 07:29; pty 07:30–07:39) and gui-smoke (from 07:28) ran at the same time,
+so I cannot attribute them exactly. The pty window fits the small ones; the pty tests stop engine and
+`lean` children on purpose (test_crash, engine restarts). I deleted nothing there.
 
-## Goldens and flakes
+## Resume here
 
-No golden was regenerated: gui-regress did not run. The math default flips only fixtures that
-contain `$`, and the math GUI scripts already run with `IDEIL_MATH_PREVIEW=on`. gui-regress still has
-to show whether a golden changed. Flakes: none seen in the suites that ran. The first draft of the
-resident idle test exposed the stdin double close (a real bug, fixed), not a flake.
+1. `bash scripts/mac-smoke.sh` under the GUI lock (the only acceptance check left). It needs
+   `/tmp/noper5` (its `t1b_web_noper` step) and `/tmp/ideil-preflight-mathlib` (mathlib-check).
+2. If `t1b_web_noper` fails on `[data-verso-theme-toggle] [data-theme-choice="dark"]`, check how the
+   harness's `web 1 click` takes compound selectors (the toggle is `hidden` until verso's
+   `theme-toggle.js` shows it).
+3. Optional: a QA9-111 capture during the zoom animation (`tests/gui/a4_live_check.sh`-style
+   in-process `zoom`, with a web tab and a split). Not taken.
+4. Nothing else was in progress. No golden regeneration is pending. All work is committed.
+
+After a reboot, recreate the test projects (PLAN-6 "Test projects"), as F-1 left them:
+- `/tmp/ideil-preflight-mathlib`: `bash scripts/preflight.sh` (no local edits).
+- `/tmp/noper5`: the plan's recipe. Its `lakefile.lean` already requires the forks at `sbs`;
+  `lake update VersoBlueprint verso subverso` gives VersoBlueprint `9624b32a`, verso `bcdd9406`,
+  subverso `7202fb62`. Then `lake build` and `lake exe vbp build --output _out/site --reproducible`.
+- `/tmp/rok5`: `git clone -b lean-4.35 https://github.com/eric-vergo/Rokicki-s-Constant`. In
+  `lakefile.toml`, replace the upstream `VersoBlueprint` `[[require]]` (rev `4943d333…`) with three
+  tables before mathlib: `subverso` (`https://github.com/eric-vergo/subverso`, `sbs`), `verso`
+  (`https://github.com/eric-vergo/verso`, `sbs`), `VersoBlueprint`
+  (`https://github.com/eric-vergo/verso-blueprint.git`, `sbs`). Never push this edit. The clone's
+  other local edits from round 5 (`BlueprintMain.lean` `sideBySide` / sidebar,
+  `blueprint/RokickiBlueprint.lean` work queue; PLAN-6 "Local-only generator edits") were already
+  present in the old `/tmp/rok5` and must be redone. Then `lake update VersoBlueprint verso subverso`,
+  `lake build`, `lake exe vbp build --output _out/site --reproducible` (vbp about 180 s).
 
 ## Left for the owner
 
