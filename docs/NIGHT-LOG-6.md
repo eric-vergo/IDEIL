@@ -16,3 +16,9 @@ only).
 - 2026-11-10 22:25  P0 done on `wt-p0`: `docs/PLAN-6.md` (per-package specs, B5 split B5a–B5j, C2 split C2a–C2f,
   order, risks), HANDOFF round-6 pointer, this log; `/tmp/rok5`, `/tmp/noper5`, `/tmp/ideil-preflight-mathlib`
   present. Next: A2 (slot A) once A1's slot allows; see PLAN-6 "Order".
+- 2026-11-10 23:35  A2 done on `wt-a2` (rebrand to IDEiL; bundle `IDEiL.app`, executable `Contents/MacOS/IDEiL`,
+  dmg / volume `IDEiL`; gate `scripts/brand-check.sh` + `brand-allow.txt` as `qa.sh` stages): qa.sh PASS (full,
+  535 s; unit 1076, stub 2310, engine-unit 303, pty 222, brand PASS), home-leak clean ×3, gui-smoke PASS, gui-regress
+  PASS (goldens v3_0/v3_3/v3_4/v3_5/v3_6 regenerated after two identical runs), bundle-app --test --dmg OK,
+  mac-menu-check PASS, mac-smoke PASS; shots `docs/qa/round7/a2/`; `/Applications` not touched. Status
+  `docs/status/WP6-A2.md`.
