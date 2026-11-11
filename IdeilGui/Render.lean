@@ -127,8 +127,9 @@ def drawChrome (b : Backend) : ChromeOp → IO Unit
   | .shadow x y w h col r blur a => do b.shadowPx x y w h r blur (← b.resolveColor col a false)  -- round 5 V4
   | .image p x y w h => b.drawImagePx p x y w h  -- round 6 A1b
 
-/-- Draw one frame of `scr` on `b`, given the previously presented frame. -/
-def frame (b : Backend) (prev : Option Screen) (scr : Screen) : IO Unit := do
+/-- Draw one frame of `scr` on `b`, given the previously presented frame. Round 6 A4: `live` ends it
+with `drawOnly` (a frame drawn from inside a window resize: no event poll) instead of `endFrame`. -/
+def frame (b : Backend) (prev : Option Screen) (scr : Screen) (live : Bool := false) : IO Unit := do
   let lost ← b.beginFrame
   -- a repaint without decorations still has to drop the ones the backend keeps
   if lost && scr.decos.isEmpty && prev.any (!·.decos.isEmpty) then b.decoClear
@@ -146,6 +147,6 @@ def frame (b : Backend) (prev : Option Screen) (scr : Screen) : IO Unit := do
     | .chrome c => drawChrome b c
     | .tiles ts => b.setTiles ts  -- round 5 V3
     | .cursorPt x y => b.drawCursorPt x y
-  b.endFrame
+  if live then b.drawOnly else b.endFrame
 
 end IdeilGui

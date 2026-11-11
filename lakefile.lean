@@ -184,6 +184,18 @@ target ideil_gui_inject2_o pkg : System.FilePath := do
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_inject2.m"
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-fobjc-arc"] "cc"
 -- A3 end
+-- A4 begin
+/-- Round 6 A4 (QA8-308, docs/decisions/WP6-A4-resize.md): live frames during a window resize. -/
+target ideil_gui_live_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_live.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_live.m"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
+/-- Round 6 A4: the in-process resize test hooks (`drag`, `anim`, `zoom`, `fullscreen`) and size probe. -/
+target ideil_gui_inject3_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_inject3.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_inject3.m"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-fobjc-arc"] "cc"
+-- A4 end
 
 /-- On-demand fallback glyphs: CJK, Hangul, subscript letters (F-A, QA6-A01). -/
 target ideil_gui_glyphs_o pkg : System.FilePath := do
@@ -283,7 +295,7 @@ images, A3's web navigation delegate and first-click test hook): `moreLinkObjs` 
 literal of targets, which stops elaborating past 32 entries. -/
 target ideil_gui_r6_a pkg : System.FilePath := do
   let os := #[← ideil_gui_math_o.fetch, ← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
-    ← ideil_gui_inject2_o.fetch]
+    ← ideil_gui_inject2_o.fetch, ← ideil_gui_live_o.fetch, ← ideil_gui_inject3_o.fetch]  -- A4
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_r6.a") os
 -- A3 end
 
@@ -459,6 +471,9 @@ lean_lib O1Tests where
 /-- Round 6 A3 checks (`LeanTests/R6A3Regex.lean`, `R6A3Find.lean`, run by `ideil-gui-test`). -/
 lean_lib R6A3Tests where
   roots := #[`LeanTests.R6A3Regex, `LeanTests.R6A3Find]
+/-- Round 6 A4 checks (`LeanTests/R6A4Resize.lean`, run by `ideil-gui-test`). -/
+lean_lib R6A4Tests where
+  roots := #[`LeanTests.R6A4Resize]
 -- A3 end
 
 /-- The macOS SDK the GUI links against: `xcrun --show-sdk-path` (honours `SDKROOT`), unless that

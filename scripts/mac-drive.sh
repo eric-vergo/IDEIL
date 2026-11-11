@@ -34,6 +34,7 @@
 #   type <text>               keystroke the text
 #   menu <Menu> <Item>        click a menu-bar item of the IDEiL process
 #   menus                     the IDEiL process's menu bar item names, one per line
+#   axsize <w> <h>            set the IDEiL window's size (points) through Accessibility (round 6 A4)
 #   shot <png>                screencapture of the IDEiL window only (-l <window id>)
 #   fullshot <png>            screencapture of the whole screen
 #   pid                       the IDEiL process id
@@ -249,6 +250,10 @@ case "$cmd" in
     case "$1" in Apple|""|*$'\xef\xa3\xbf'*) die "REFUSED: menu '$1' is not one of IDEiL's" ;; esac
     if printf '%s' "$2" | grep -qiE 'shut ?down|restart|log ?out|sleep|lock screen|force quit'; then die "REFUSED: menu item '$2'"; fi
     osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to click menu item \"$2\" of menu \"$1\" of menu bar item \"$1\" of menu bar 1" >/dev/null ;;
+  axsize)  # round 6 A4: the main window's size by AX (pinned pid; no event is posted)
+    [ $# -eq 2 ] && [ "$1" -ge 640 ] && [ "$2" -ge 420 ] && [ "$1" -le 6000 ] && [ "$2" -le 4000 ] || die "usage: axsize <w> <h> (points, 640x420 .. 6000x4000)"
+    need_pid
+    osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to set size of window 1 to {$1, $2}" >/dev/null ;;
   menus)
     need_pid
     # before U3 the bundled app (launcher exec'ing ideil-gui) had no menu bar at all

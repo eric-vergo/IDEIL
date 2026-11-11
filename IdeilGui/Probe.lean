@@ -154,6 +154,9 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["search"] =>
     let st := s.panel.search
     s!"{st.query} {st.hits.size}{if st.running.isSome then " running" else ""} case={(st.matchCase.map b2s).getD "smart"} word={b2s st.wholeWord} regex={b2s st.regex}"
+  | ["window"] => match s.pxGeom with  -- round 6 A4: the window the frame was laid out for (points)
+    | some g => s!"{g.winW} {g.winH}"
+    | none => s!"cells {s.cols} {s.rows}"
   | ["target", n] => match PxTargets.find? s n with
     | some r => s!"{r.x} {r.y} {r.w} {r.h}"
     | none => "none"

@@ -379,6 +379,24 @@ def bgFrameMs : Nat := 500
 def bgIdleMs : Nat := 200
 def bgQuietMs : Nat := 300
 
+-- A4 begin
+/-- Round 6 A4: the frame of `st` as `present` draws it: the cells, with pixel chrome the composed
+window (tiles, cards, chrome at their points) and the tooltip once the pointer rested. -/
+def screenOf (st : State) : Screen :=
+  let scr := render st st.cols st.rows
+  -- round 5 V1, V3: the composed frame (tiles, cards, pixel chrome, everything at its points)
+  let scr := if st.pxGeom.isSome then PxFrame.screen st scr else scr
+  -- round 5 V6: the tooltip over everything, once the pointer rested
+  if st.pxGeom.isSome && st.nowMs ≥ st.hoverSince + PxTargets.tooltipDelay then
+    { scr with chrome := scr.chrome ++ PxTargets.tooltipOps st } else scr
+
+/-- Round 6 A4: the shell whose frame `present` is drawing (a live frame lays it out again). -/
+initialize liveShown : IO.Ref (Option Shell) ← IO.mkRef none
+/-- Round 6 A4: set by a live frame: the web views as it left them (the loop's next frame starts
+from them and repaints everything). -/
+initialize liveAfter : IO.Ref (Option WebSync) ← IO.mkRef none
+-- A4 end
+
 /-- A frame is presented when something changed (`needFrame`, as in the terminal) or the backend
 wants one (the stub, a running script); unchanged cells are not redrawn. Before the frame: the
 title and the pointer shape, when they changed. F-2 (QA6-207): otherwise no frame at all, and
@@ -430,11 +448,7 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     if shape.code.toNat != sh.pointerShape then
       b.setCursorShape shape
       sh := { sh with pointerShape := shape.code.toNat }
-  let scr := render sh.st sh.st.cols sh.st.rows
-  -- round 5 V1, V3: the composed frame (tiles, cards, pixel chrome, everything at its points)
-  let scr := if sh.st.pxGeom.isSome then PxFrame.screen sh.st scr else scr
-  -- round 5 V6: the tooltip over everything, once the pointer rested
-  let scr := if sh.st.pxGeom.isSome && sh.st.nowMs ≥ sh.st.hoverSince + PxTargets.tooltipDelay then { scr with chrome := scr.chrome ++ PxTargets.tooltipOps sh.st } else scr
+  let scr := screenOf sh.st  -- round 6 A4: shared with the live frame
   if sh.st.pxGeom.isSome && sh.st.nowMs ≥ sh.st.hoverSince + PxTargets.tooltipDelay then sh := { sh with st := { sh.st with tooltipShown := true } }
   if let some g := sh.st.pxGeom then
     b.setTargets (PxTargets.lines sh.st)
@@ -442,7 +456,9 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     -- the extras of the grid this window fits (not the state's: a resize may still be on its way)
     let (fc, fr) := PxFrame.fitGrid sh.st g
     b.setGridExtra (g.winW - min g.winW (fc * g.cellW / 100)) (g.winH - min g.winH (fr * g.cellH / 100))
+  liveShown.set (some sh)  -- round 6 A4: a resize inside `endFrame` draws this state at the new size
   frame b sh.prev scr
+  liveShown.set none  -- (not held past the frame: the state stays unshared for the next update)
   Probe.record sh.st scr  -- WP5-T1b: what a script's `expect` / `probe` steps read
   let webSync ← webSync b sh.st scr sh.webSync (if sh.st.pxGeom.isSome then PxFrame.webRect sh.st else fun _ => none)
     ((PxChrome.overlayRects sh.st).flatMap fun r => #[r.x, r.y, r.w, r.h]) sh.st.overlay.isSome  -- round 5 V4: holes for the overlays  -- round 5 B8: the native web views follow
@@ -455,6 +471,30 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   let st := if tabFading || st.tabBarFade?.isNone then st else { st with tabBarFade? := none }
   let fading := fading || tabFading
   return { sh with st, prev := some scr, needFrame := fading, webSync }
+
+-- A4 begin
+/-- Round 6 A4 (QA8-308, docs/decisions/WP6-A4-resize.md): a frame drawn from inside a window resize
+(AppKit's live-resize loop, the zoom animation, full screen, a display with another scale), while the
+loop's own frame waits in `endFrame` (`Backend.setLiveHook`). The shown state `sh` is laid out at the
+window's new size as the resize event will lay it out (`pxSync`, `fitGrid`, the reducer's pure
+`closeMenu.resize`, `prepareFrame`) and drawn whole, ending in `drawOnly`; no input is read, the reducer,
+the commands and the engine do not run, and nothing is kept but the web views' positions (`liveAfter`):
+the loop's next frame handles the real resize. -/
+def liveResize (b : Backend) (sh : Shell) : IO Shell := do
+  let sh ← pxSync b sh
+  let (cols, rows) ← match sh.st.pxGeom with
+    | some g => pure (PxFrame.fitGrid sh.st g)
+    | none => b.size
+  let st := if cols != sh.st.cols || rows != sh.st.rows then (sh.st.closeMenu.resize cols rows) else sh.st
+  let st := st.prepareFrame
+  let st := if st.pxGeom.isSome then PxDialog.noteMessage st.syncTabScroll.syncPanePts else st
+  let scr := screenOf st
+  frame b none scr (live := true)
+  let ws ← webSync b st scr sh.webSync (if st.pxGeom.isSome then PxFrame.webRect st else fun _ => none)
+    ((PxChrome.overlayRects st).flatMap fun r => #[r.x, r.y, r.w, r.h]) st.overlay.isSome
+  liveAfter.set (some ws)
+  return { sh with st, prev := some scr, webSync := ws }
+-- A4 end
 
 /-- Take the zoom keys out of `evs` (the GUI owns its font): each one reloads the font
 (`Platform.setFontSize`) and becomes `.app (.fontChanged cols rows)` plus the resize. -/
@@ -497,6 +537,10 @@ def presentTraced (b : Backend) (sh : Shell) : IO Shell := do
 quits. -/
 def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (Option Shell) := do
   let pf := platformOf b
+  -- round 6 A4: after live frames the canvas and the web views are theirs: repaint from there
+  let sh := match ← liveAfter.modifyGet (·, none) with
+    | some ws => { sh with prev := none, needFrame := true, webSync := ws }
+    | none => sh
   -- F-3 (QA8-317): a restored session's window size, once
   let sh ← match sh.st.windowWant with
     | some (w, h) => do b.setWindowPt w h; pure { sh with st := { sh.st with windowWant := none } }
@@ -536,6 +580,10 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {}) (sta
   let st := st.initTheme {}  -- WP3-U1/U10a, round 5 V2: Dark 2026 (`dark2026`) unless IDEIL_THEME / theme.conf
   let st := { st with mathRender := ← b.mathAvailable }  -- round 6 M2: KaTeX bitmaps
   hooks.onOpen st
+  -- round 6 A4: frames during a window resize (the shell `present` is drawing, at the new size)
+  b.setLiveHook do
+    if let some sh ← liveShown.get then
+      try discard <| liveResize b sh catch _ => pure ()
   try
     loop b hooks { st, recentOn := true, shownTitle := guiTitle st }
   finally

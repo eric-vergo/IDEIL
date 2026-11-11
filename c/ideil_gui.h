@@ -45,6 +45,10 @@ int ideil_gui_hook_mouse(void); int ideil_gui_mouse_hooked(void); Vector2 ideil_
 int ideil_gui_frame_changed(void); int ideil_gui_pointer_now(double *x, double *y);
 lean_object *ideil_gui_drain_edges(lean_object *a, float k, uint32_t *seen);
 void ideil_gui_inject_start(void);  /* c/ideil_gui_inject.m (round 5 F-3) */
+/* Round 6 A4 (live resize): c/ideil_gui.c's compose; c/ideil_gui_live.m's poll flag, the resize hook,
+ * whether a live frame was drawn since the last call; c/ideil_gui_inject3.m's size probe */
+void ideil_gui_compose(void); extern int ideil_gui_in_poll; void ideil_gui_live_hook(void);
+int ideil_gui_live_taken(void); void ideil_gui_live_mark(void);
 /* c/ideil_gui_menu.m (WP3-U3): regular activation policy + activate, after InitWindow. */
 void ideil_gui_cocoa_activate(void);
 int ideil_gui_title_unify(void);  /* round 5 V4: c/ideil_gui_titlebar.m */

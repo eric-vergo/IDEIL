@@ -206,6 +206,11 @@ def backend (r : Rec) : Backend where
   chromeTilesMark := r.log.modify (·.push "ui tiles-here")
   setTiles ts := r.log.modify (·.push s!"tiles {ts.size / 6}")
   drawCursorPt x y := r.log.modify (·.push s!"cursor-pt {x} {y}")
+  -- round 6 A4: a live frame ends with `live frame <w> <h>` (the window in points), not `end`
+  drawOnly := do
+    let (w, h) ← r.pixRef.get
+    let d := max (← r.dpiRef.get) 1
+    r.log.modify (·.push s!"live frame {w * 100 / d} {h * 100 / d}")
 
 /-- Return the log and clear it. -/
 def take (r : Rec) : IO (Array String) := r.log.modifyGet fun l => (l, #[])

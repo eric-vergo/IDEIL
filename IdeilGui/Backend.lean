@@ -229,6 +229,15 @@ structure Backend where
   background = the clear colour, cursor, decoration line, then the 16 ANSI colours), set before a
   frame when it changed. -/
   setPalette : Array UInt32 → IO Unit := fun _ => pure ()
+  -- round 6 A4 begin (docs/decisions/WP6-A4-resize.md)
+  /-- End a live frame (`Loop.liveResize`, drawn from inside a window resize): present what was drawn at
+  the window's current size, without gathering input (no event poll) and without the frame wait. -/
+  drawOnly : IO Unit := pure ()
+  /-- Install the live frame: the backend runs it from inside a window resize (AppKit's live-resize
+  loop, the zoom animation, full screen, a display with another scale) while the loop's own frame
+  waits in `endFrame`. -/
+  setLiveHook : IO Unit → IO Unit := fun _ => pure ()
+  -- round 6 A4 end
 
 /-- Round 5 V1: the editor font's default em size in points (VS Code on macOS: Menlo 12). -/
 def editorFontPt : Nat := 12

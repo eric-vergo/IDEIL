@@ -34,6 +34,10 @@ opaque rlInit (cols rows cellW cellH fs : UInt32) (title : @& String) (font : @&
 opaque rlRun (col row : UInt32) (text : @& String) (fg bg flags : UInt32) : IO Unit
 @[extern "ideil_gui_cursor"] opaque rlCursor (col row : UInt32) : IO Unit
 @[extern "ideil_gui_end"] opaque rlEnd : IO Unit
+/-- Round 6 A4: a live frame's end (`c/ideil_gui_live.m`): composed and swapped, no event poll. -/
+@[extern "ideil_gui_present_only"] opaque rlPresentOnly : IO Unit
+/-- Round 6 A4: the live frame, run on this thread from inside a window resize (`c/ideil_gui_live.m`). -/
+@[extern "ideil_gui_live_set"] opaque rlLiveSet (f : IO Unit) : IO Unit
 /-- F-2: wait up to `ms` for a Cocoa event, without taking it (`c/ideil_gui_idle.m`). -/
 @[extern "ideil_gui_idle"] opaque rlIdle (ms : UInt32) : IO Bool
 /-- F (QA6-112): the window appearance, light (Aqua) or dark, so the title bar follows the theme
@@ -313,6 +317,8 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
         if ← rlWvSnapshot i.toUInt32 tmp then
           discard <| rlShotOverlay p tmp (x * k / 100).toUInt32 (y * k / 100).toUInt32 (w * k / 100).toUInt32 (h * k / 100).toUInt32
           try IO.FS.removeFile tmp catch _ => pure ()
+  drawOnly := rlPresentOnly  -- round 6 A4
+  setLiveHook := rlLiveSet
   frameWanted := rlDynPending
   idle ms := rlIdle ms.toUInt32
   setAppearance := rlSetAppearance

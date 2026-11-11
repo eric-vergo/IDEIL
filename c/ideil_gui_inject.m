@@ -7,15 +7,15 @@
  *   `scripts/mac-drive.sh itap`): `tap <x> <y> <ms> [n] [right]` = n presses and releases `ms`
  *   apart at content point (x, y) of the main window. The NSEvents go into this process's own
  *   queue ([NSApp postEvent:atStart:]), the path the window server's events take (AppKit, GLFW's
- *   view, c/ideil_gui_mbtn.c), but nothing leaves the process. Round 6 A3 (QA8-303): `blur` / `unblur`
- *   (c/ideil_gui_inject2.m); each tap logs `inject tap x y key=<0|1>` (the main window is key). */
+ *   view, c/ideil_gui_mbtn.c), but nothing leaves the process. Each tap logs `inject tap x y key=<0|1>`
+ *   (the main window is key). Other lines (round 6: `blur`, `drag`, `anim`, ...): c/ideil_gui_inject3.m. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 #include <pthread.h>
-void ideil_gui_inject_blur(int on);         /* c/ideil_gui_inject2.m */
+int ideil_gui_inject_more(const char *line);  /* c/ideil_gui_inject3.m (A4; blur: _inject2.m) */
 void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
 void *GetWindowHandle(void);                /* raylib */
 int ideil_gui_event_point(double *x, double *y) {
@@ -71,7 +71,7 @@ static void *follow(void *arg) {
       while (fgets(line, sizeof line, f)) {
         if (!strchr(line, '\n')) break;  /* a line still being written */
         off = ftell(f);
-        if (!strncmp(line, "blur", 4) || !strncmp(line, "unblur", 6)) { ideil_gui_inject_blur(line[0] == 'b'); continue; }
+        if (ideil_gui_inject_more(line)) continue;  /* blur, drag, anim, zoom, fullscreen (c/ideil_gui_inject3.m) */
         double x, y; int ms = 8, n = 1; char right[8] = "";
         if (sscanf(line, "tap %lf %lf %d %d %7s", &x, &y, &ms, &n, right) >= 2) {
           BOOL r = strcmp(right, "right") == 0; NSInteger win = 0; NSPoint p;

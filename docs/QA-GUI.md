@@ -71,7 +71,10 @@ for the shutdown dialog). Built into the tools; every agent inherits it:
    the instance would send is logged and refused).
 6. AX presses (`AXPress`, `menu <Menu> <Item>`) only on elements of the pinned pid; `menu` refuses the
    Apple menu and any power / session item; `activate` works by pid (never by bundle id: a
-   user-launched `/Applications/IDEiL.app` shares it).
+   user-launched `/Applications/IDEiL.app` shares it). Round 6 A4: `axsize <w> <h>` sets the pinned pid's
+   window size by AX (no event is posted; 640 × 420 to 6000 × 4000 points). A window resize by mouse is done
+   in-process (`drag`, `anim`, `zoom`, `fullscreen` lines of `IDEIL_GUI_INJECT`, `c/ideil_gui_inject3.m`;
+   `tests/gui/a4_live_check.sh`), never by a posted drag on the window edge.
 7. The global HID tap is not used (`IDEIL_DRIVE_POST=hid` is a guarded override that is not to be
    used while the incident's mechanism is unexplained).
 
