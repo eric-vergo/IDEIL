@@ -312,7 +312,7 @@ def diagNav (s : State) (fwd : Bool) : State × Array Cmd :=
       else ((ds.zipIdx.filter fun (d, _) => decide (d.start < cur)).back?.map (·.2)).getD (n - 1)
   let d := ds[i]!
   let msg := d.message.map fun c => if c == '\n' then ' ' else c
-  let message := s!"{severityWord d.severity} {i + 1}/{n}: {msg}"
+  let message := s!"{d.severity.word} {i + 1}/{n}: {msg}"
   let s := { s.setCursorAt d.start with centerJump := true }  -- F1b (QA5-08)
   ({ s with diagLast := some (d.start, i), message }, #[])
 

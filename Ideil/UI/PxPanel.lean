@@ -176,7 +176,7 @@ def problemOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
       out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr (if focused then .listActiveSel else .listInactiveSel) th.tabActiveBg))
       if focused then out := out.push (.stroke r.x r.y r.w r.h (s.theme.fgOr .listFocusOutline th.accent.fg) 1)
     else if hov then out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .listHover th.tabActiveBg))
-    let cp := Codicon.cp (match q.severity with | .error => "error" | .warning => "warning" | .info => "info")
+    let cp := Codicon.cp q.severity.word
     if m.icons then out := out.push (.icon cp (r.x + 12) (r.y + 3) 16 (th.diag q.severity).fg)
     let ty := r.y + (r.h - min r.h (m.lineBox font)) / 2
     let msg := ((q.message.splitOn "\n").headD "").trimAscii.toString

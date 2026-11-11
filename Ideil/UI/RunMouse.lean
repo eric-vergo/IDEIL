@@ -137,7 +137,7 @@ def gutterMouse (run : Command → State → State × Array Cmd) (s : State) (m 
       match s.gutterMarker? line with
       | some (.diag d) =>
         let msg := d.message.map fun c => if c == '\n' then ' ' else c
-        let s := { s.setCursorAt d.start with focus := .editor, message := s!"{severityWord d.severity}: {msg}" }
+        let s := { s.setCursorAt d.start with focus := .editor, message := s!"{d.severity.word}: {msg}" }
         -- the fixes of the line, when the engine has them for this text
         if s.hasCodeActions then some (s.openQuickFixPick, #[]) else some (s, #[])
       | some .bulb =>

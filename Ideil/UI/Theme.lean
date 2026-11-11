@@ -22,6 +22,11 @@ inductive Severity where
   | error | warning | info
 deriving Repr, BEq, Inhabited
 
+/-- `error`, `warning`, `info`: the word messages and Problems rows print, also the codicon's name
+(round 6 B2: one copy of `Infoview`'s and `Panel`'s `severityWord` and `View.severityName`). -/
+def Severity.word : Severity → String
+  | .error => "error" | .warning => "warning" | .info => "info"
+
 namespace Theme
 
 /-- Diagnostic text: the 8 standard colours, underlined. -/

@@ -206,9 +206,6 @@ def removedStyle : Style := { fg := .bright 1, bold := true }
 a red fg as an editor diagnostic). -/
 def severityStyle (th : Theme) (s : Severity) : Style := { fg := th.messageFg s, bold := true }
 
-def severityWord : Severity → String
-  | .error => "error" | .warning => "warning" | .info => "info"
-
 /-- Round 5 V6 (the pixel GUI, `InfoviewState.gui`): the Lean 4 extension's infoview colours from the
 theme's slots: `.goal-hyp` names, `.goal-vdash` (bold, `<strong>`), `.goal-case`, the goal text in
 the editor's foreground. -/
@@ -393,7 +390,7 @@ def goalLines (st : InfoviewState) (th : Theme) (i : Nat) (g : UIGoal) (single :
 line jumps to the diagnostic's start (U11). -/
 def messageLines (th : Theme) (d : Diag) : Array Line :=
   let ls := (d.message.splitOn "\n").toArray
-  (#[{ ln #[("   " ++ severityWord d.severity ++ ":", severityStyle th d.severity),
+  (#[{ ln #[("   " ++ d.severity.word ++ ":", severityStyle th d.severity),
          (" " ++ ls.getD 0 "", {})] with role := .message d.severity }] ++
     (ls.extract 1 ls.size).map fun l => ln #[("     " ++ l, {})]).map
     fun (l : Line) => { l with target := some d.start }
@@ -430,7 +427,7 @@ def lines (st : InfoviewState) (th : Theme) : Array Line := Id.run do
       for d in st.allMessages do
         let first := (d.message.splitOn "\n").headD ""
         out := out.push { ln #[(s!"   L{d.start.line + 1}:C{d.start.col + 1} ", {}),
-          (severityWord d.severity ++ ":", severityStyle th d.severity), (" " ++ first, {})] with
+          (d.severity.word ++ ":", severityStyle th d.severity), (" " ++ first, {})] with
           target := some d.start, role := .message d.severity }
   -- WP3-U8: the restart button
   if st.buttons && st.restart then

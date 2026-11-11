@@ -111,7 +111,7 @@ def rowOps (s : State) (st : InfoviewState) (rs : Array Row) : Array ChromeOp :=
     | .message sev, _ =>
       -- a message's head row: the severity codicon in its three leading cells
       if r.lead && m.icons then
-        let cp := Codicon.cp (match sev with | .error => "error" | .warning => "warning" | .info => "info")
+        let cp := Codicon.cp sev.word
         out := out.push (.icon cp (b.x + cw / 2) (b.y + (b.h - min b.h 14) / 2) 14 (th.diag sev).fg)
     | .restart, _ =>
       let bb := buttonBox s r

@@ -32,9 +32,6 @@ namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
-def severityName : Severity → String
-  | .error => "error" | .warning => "warning" | .info => "info"
-
 def severityMarker : Severity → Char
   | .error => 'E' | .warning => 'W' | .info => 'I'
 
@@ -1063,7 +1060,7 @@ def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
       -- severe one on the line
       let under (d : Diag) := d.covers cur.line cur.col || (cur.col > 0 && d.covers cur.line (cur.col - 1))
       (ds.find? under <|> ds[0]?).map fun (d : Diag) =>
-        (s!"{severityName d.severity}: {oneLine d.message}", ({ fg := th.messageFg d.severity } : Style))
+        (s!"{d.severity.word}: {oneLine d.message}", ({ fg := th.messageFg d.severity } : Style))
   -- nothing to say and no room for `| F1 help` in the status bar: a dim hint on the right of
   -- the message line, so help is discoverable at 80 columns (QA2-03)
   if msg?.isNone && s.mode == .normal && !(statusText s).endsWith "F1 help" && cols ≥ 20 then
