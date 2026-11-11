@@ -69,8 +69,8 @@ def treeInlineAt? (s : State) (op : TreeOp) : Option TreeInline := do
   if l.px.isNone || l.sidebar.isEmpty || s.tree.root.toString.isEmpty then none
   let treeH := l.sidebar.h - min l.sidebar.h (Chrome.outlineRect s l).h
   let rs := s.tree.rows
-  let p := FileTree.normPath op.path
-  let i ← rs.findIdx? fun r => FileTree.normPath r.path == p
+  let p := Path.normPath op.path
+  let i ← rs.findIdx? fun r => Path.normPath r.path == p
   let sc := s.tree.scroll
   if i < sc then none
   match op.kind with
@@ -111,7 +111,7 @@ def treeInlineMessage? (s : State) (op : TreeOp) (text : String) : Option (Strin
   else
     let t := n.trimAscii.toString
     let dir := if op.kind == .rename then op.path.parent.getD op.path else op.path
-    let siblings := ((s.tree.node? (FileTree.normPath dir)).bind (·.children)).getD #[]
+    let siblings := ((s.tree.node? (Path.normPath dir)).bind (·.children)).getD #[]
     let same := op.kind == .rename && some t == op.path.fileName
     if t == "." || t == ".." then some (s!"The name **{t}** is not valid as a file or folder name. Please choose a different name.", true)
     else if !same && siblings.any (·.name == t) then
@@ -155,7 +155,7 @@ def treeOpPrompt (s : State) (op : TreeOp) (query : String := "") : State :=
     | .newFile => "New file (Enter creates, Esc cancels)"
     | .newFolder => "New folder (Enter creates, Esc cancels)"
     | .rename => "Rename (Enter renames, Esc cancels)"
-  let rel := FileTree.relTo s.tree.root op.path
+  let rel := Path.relToOr op.path s.tree.root
   let place := if rel.isEmpty then op.path.toString else rel
   let message := match op.kind with
     | .newFile => s!"New file in {place}/"
@@ -223,12 +223,12 @@ def treeOpAccept (s : State) : State × Array Cmd :=
 listing arrives. -/
 def treeRelist (s : State) (dir : System.FilePath) (reveal? : Option System.FilePath) : State × Array Cmd :=
   if s.tree.root.toString.isEmpty then (s, #[]) else
-  let dir := FileTree.normPath dir
+  let dir := Path.normPath dir
   let (t, ls) := s.tree.request dir
   let (t, ls) := if (t.node? dir).isSome then (t, ls) else
     -- not listed yet (a folder never expanded): its parent is
     match dir.parent with
-    | some pd => let (t2, l2) := t.request (FileTree.normPath pd); (t2, ls ++ l2)
+    | some pd => let (t2, l2) := t.request (Path.normPath pd); (t2, ls ++ l2)
     | none => (t, ls)
   let t := { t with revealing := reveal? <|> t.revealing }
   let (s, c) := { s with tree := t }.withTree (t, ls)
@@ -255,7 +255,7 @@ def treeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
     let cwd := s.tree.cwd
     -- every tab of the file, or under the folder, in both groups
     let s := s.mapAllDocs fun d =>
-      let a := FileTree.absOf cwd d.doc.path
+      let a := Path.absOf d.doc.path cwd
       if !pathUnder src a then d else
       let np : System.FilePath := if a == src then dst else dst / ((a.toString.drop (src.toString.length + 1)).toString)
       { d with doc := { d.doc with path := np, displayName := Document.relativeName cwd np } }
@@ -271,14 +271,14 @@ def treeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
       match fuel with
       | 0 => (s, cs)
       | n + 1 =>
-        match s.docs.findIdx? fun d => d.doc.existed && pathUnder p (FileTree.absOf cwd d.doc.path) with
+        match s.docs.findIdx? fun d => d.doc.existed && pathUnder p (Path.absOf d.doc.path cwd) with
         | some i => let (s', c) := s.closeTabNow i; closeAll s' (cs ++ c) n
         | none => (s, cs)
     let (s, c0) := closeAll s #[] (s.docs.size + 1)
     -- the other group's tabs too (a group left empty keeps an untitled tab)
     let s := match s.other? with
       | some g =>
-        let kept := g.docs.filter fun (d : EditorDoc) => !(d.doc.existed && pathUnder p (FileTree.absOf cwd d.doc.path))
+        let kept := g.docs.filter fun (d : EditorDoc) => !(d.doc.existed && pathUnder p (Path.absOf d.doc.path cwd))
         let kept := if kept.isEmpty then #[({} : EditorDoc)] else kept
         { s with other? := some { docs := kept, active := min g.active (kept.size - 1) } }
       | none => s

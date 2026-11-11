@@ -5,6 +5,7 @@ import IdeilGui.Script
 import Ideil.Term.Ansi
 import IdeilGui.Palette
 import IdeilGui.Probe  -- WP5-T1b
+import Ideil.Core.Path
 
 /-!
 # raylib backend
@@ -145,7 +146,7 @@ initialize scriptGridRef : IO.Ref (Option (Nat × Nat × Nat × Nat)) ← IO.mkR
 /-- Round 5 V3: `$TMPDIR/ideil-gui-targets-<pid>.txt` (`scripts/mac-drive.sh target`). -/
 def targetsPath : IO String := do
   let dir := (← IO.getEnv "TMPDIR").getD "/tmp"
-  let dir := if dir.endsWith "/" then dir else dir ++ "/"
+  let dir := Ideil.Core.Path.withSlash dir
   return s!"{dir}ideil-gui-targets-{← IO.Process.getPID}.txt"
 /-- Round 5 V1: the editor font's em in points (zoom changes it; the line height follows). -/
 initialize fontPt : IO.Ref Nat ← IO.mkRef editorFontPt
@@ -478,7 +479,7 @@ def geometryLine : IO String := do
 def driver : IO Script.Driver := do
   let canvas := (← IO.getEnv "IDEIL_GUI_SHOT_CANVAS") == some "1"
   let dir := (← IO.getEnv "TMPDIR").getD "/tmp"
-  let dir := if dir.endsWith "/" then dir else dir ++ "/"
+  let dir := Ideil.Core.Path.withSlash dir
   let shotDir := (← IO.getEnv "IDEIL_GUI_SHOT_DIR").getD ""
   let place (p : String) : String :=
     if shotDir.isEmpty || p.startsWith "/" then p else (System.FilePath.mk shotDir / p).toString

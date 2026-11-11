@@ -206,7 +206,7 @@ it is a file inside the root (an Open File that set the root, `Open as Workspace
 folder), else the session's active tab is selected. -/
 def sessionLoadedMsg (s : State) (root : System.FilePath) (sess? : Option Session) (missing : Nat) :
     State × Array Cmd :=
-  if FileTree.normPath root != FileTree.normPath s.tree.root then (s, #[]) else
+  if Path.normPath root != Path.normPath s.tree.root then (s, #[]) else
   match sess? with
   | none => (s.addMessage (missingMessage missing), #[])
   | some sess =>

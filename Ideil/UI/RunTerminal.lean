@@ -43,7 +43,7 @@ def termCwd (s : State) : System.FilePath :=
   if !s.tree.root.toString.isEmpty then s.tree.root else
   let p := s.doc.path
   if p.toString.isEmpty || s.doc.path.toString == "untitled.lean" then "" else
-  ((FileTree.absOf s.tree.cwd p).parent).getD ""
+  ((Path.absOf p s.tree.cwd).parent).getD ""
 
 /-- Start a shell sized to the panel body. With the panel too small to show (fewer than 12
 rows) only a message; `termSync` starts it once the panel appears. -/

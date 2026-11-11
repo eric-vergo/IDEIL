@@ -158,7 +158,7 @@ def mentionsPending : String := "other files: counting…"
 (none without a workspace root or a name). -/
 def mentionsJob (s : State) (name msg : String) : Array Cmd :=
   if s.tree.root.toString.isEmpty || name.isEmpty then #[]
-  else #[.io (.countMentions s.tree.root name (FileTree.absOf s.tree.cwd s.doc.path) msg)]
+  else #[.io (.countMentions s.tree.root name (Path.absOf s.doc.path s.tree.cwd) msg)]
 
 /-- The message once the count is in: `… in this file; 2 other files mention chi4: Find in
 Files` / `…; no other file mentions it`. -/

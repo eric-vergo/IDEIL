@@ -1,6 +1,7 @@
 import Lean.Data.Json
 import Ideil.Project.Workspace
 import Ideil.Rt.IO
+import Ideil.Core.Path
 
 /-!
 # Per-file search paths (WP-05)
@@ -155,20 +156,13 @@ def manifestPackageDirs (root : System.FilePath) (manifest : String) : Array Sys
 
 /-! ## F-12 (QA8-112): the engine's workspace, and no implicit fetch -/
 
-/-- `p` with its `.` components dropped and `..` applied (no filesystem access). -/
-def normPath (p : System.FilePath) : System.FilePath :=
-  let cs := p.components.foldl (init := ([] : List String)) fun acc c =>
-    if c == "." || (c.isEmpty && !acc.isEmpty) then acc
-    else if c == ".." then (if acc == [""] then acc else acc.dropLast) else acc ++ [c]
-  match cs with
-  | [""] => "/"
-  | cs => System.FilePath.mk ("/".intercalate cs)
+/-- Deprecated alias (round 6 B2) of `Ideil.Core.Path.normPathRooted`, kept for the tests until B4
+migrates them. -/
+abbrev normPath := Ideil.Core.Path.normPathRooted
 
-/-- `p` is `dir` or lies below it (both normalised). -/
-def isUnder (p dir : System.FilePath) : Bool :=
-  let p := (normPath p).toString
-  let d := (normPath dir).toString
-  p == d || p.startsWith (if d.endsWith "/" then d else d ++ "/")
+/-- Deprecated alias (round 6 B2) of `Ideil.Core.Path.isUnder`, kept for the tests until B4 migrates
+them. -/
+abbrev isUnder := Ideil.Core.Path.isUnder
 
 /-- The local directories a lakefile `require`s: `require x from "dir"` (Lean) or
 `path = "dir"` (TOML), relative to `root` (a manifest not written yet still names them here). -/
@@ -200,10 +194,10 @@ def includesPackage (outer : Workspace) (inner : System.FilePath) : IO Bool := d
   -- the packages directory only (`.lake/packages`), not all of `.lake` (build output, test copies)
   let pkgDir : System.FilePath := match Json.parse manifest >>= (·.getObjValAs? String "packagesDir") with
     | .ok d => d | .error _ => ".lake/packages"
-  if isUnder inner (outer.root / pkgDir) then return true
+  if Ideil.Core.Path.isUnder inner (outer.root / pkgDir) then return true
   let lakefile ← try Ideil.Rt.IO.readFile outer.lakefile catch _ => pure ""
   let dirs := manifestPackageDirs outer.root manifest ++ lakefilePathRequires outer.root lakefile
-  return dirs.any fun d => normPath d == normPath inner
+  return dirs.any fun d => Ideil.Core.Path.normPathRooted d == Ideil.Core.Path.normPathRooted inner
 
 /-- The Lake workspace the engine (and `lake build`) uses for `file`: the nearest enclosing
 workspace (`find?`), replaced by an enclosing one as long as that one includes it

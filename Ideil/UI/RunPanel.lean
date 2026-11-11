@@ -358,7 +358,7 @@ def searchJump (s : State) (i : Nat) : State × Array Cmd :=
   | none => (s, #[])
   | some h =>
     let s := { s with panel := s.panel.select i s.panel.search.hits.size s.panelBody }
-    let path := ((s.allDocs.find? fun d => FileTree.absOf s.tree.cwd d.doc.path == h.path).map (·.doc.path)).getD h.path
+    let path := ((s.allDocs.find? fun d => Path.absOf d.doc.path s.tree.cwd == h.path).map (·.doc.path)).getD h.path
     let (s', cs) := s.pushNav.jumpToLoc ⟨path, h.pos⟩
     ({ s' with message := (Search.row s.panel.search.root h).1 }, cs)
 
@@ -371,14 +371,14 @@ def auditJump (s : State) (i : Nat) : State × Array Cmd :=
     match r.pos with
     | none => ({ s with message := r.text }, #[])
     | some pos =>
-      let path := ((s.allDocs.find? fun d => FileTree.absOf s.tree.cwd d.doc.path == r.path).map (·.doc.path)).getD r.path
+      let path := ((s.allDocs.find? fun d => Path.absOf d.doc.path s.tree.cwd == r.path).map (·.doc.path)).getD r.path
       s.pushNav.jumpToLoc ⟨path, pos⟩
 
 -- B5 begin
 /-- Round 4 B5: jump to the absolute path `abs` at `pos` (an open tab of the file is used, else the
 shell opens it; Go Back returns). -/
 def jumpAbs (s : State) (abs : System.FilePath) (pos : Pos) : State × Array Cmd :=
-  let path := ((s.allDocs.find? fun d => FileTree.absOf s.tree.cwd d.doc.path == abs).map (·.doc.path)).getD abs
+  let path := ((s.allDocs.find? fun d => Path.absOf d.doc.path s.tree.cwd == abs).map (·.doc.path)).getD abs
   s.pushNav.jumpToLoc ⟨path, pos⟩
 
 /-- Round 4 B5: jump to Sorries row `i`. -/

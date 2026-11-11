@@ -1898,8 +1898,8 @@ def prepareFrame (s : State) : State :=
 it is inside it, else the file name of an absolute path. -/
 def problemLabel (s : State) (p : System.FilePath) : String :=
   let root := s.tree.root
-  let abs := FileTree.absOf s.tree.cwd p
-  if !root.toString.isEmpty && FileTree.isAncestor root abs then FileTree.relTo root abs
+  let abs := Path.absOf p s.tree.cwd
+  if !root.toString.isEmpty && Path.isStrictlyUnder abs root then Path.relToOr abs root
   else if p.toString.startsWith "/" then p.fileName.getD p.toString else p.toString
 
 /-- Problems: every open document's diagnostics (tab order, by position), then the build

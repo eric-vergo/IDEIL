@@ -1,4 +1,5 @@
 import Ideil.UI.Theme
+import Ideil.Core.Path
 
 /-!
 # Git marks: the pure side (WP3-U6)
@@ -201,18 +202,15 @@ def revertHunk (hunks : Array Hunk) (i : Nat) (head buf : Array String) : Option
 
 -- M2 end
 
-/-- `path` relative to `root` (both absolute), `none` when it is not below `root`. -/
-def relTo (root path : System.FilePath) : Option String :=
-  let r := root.toString
-  let r := if r.endsWith "/" then r else r ++ "/"
-  let p := path.toString
-  if p.startsWith r && p.length > r.length then some (p.drop r.length).toString else none
+/-- Deprecated alias (round 6 B2): `relTo root path = Path.relTo? path root`, kept for the tests
+until B4 migrates them. -/
+def relTo (root path : System.FilePath) : Option String := Ideil.Core.Path.relTo? path root
 
 /-- The directories strictly between `root` and each marked path (the tree's `•`). -/
 def dirsOf (root : System.FilePath) (paths : Array System.FilePath) : Array System.FilePath := Id.run do
   let mut ds : Array System.FilePath := #[]
   for p in paths do
-    let some rel := relTo root p | continue
+    let some rel := Ideil.Core.Path.relTo? p root | continue
     let parts := rel.splitOn "/"
     let mut cur := root
     for part in parts.dropLast do

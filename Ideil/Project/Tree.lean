@@ -2,6 +2,7 @@ import Ideil.Rt.IO
 import Ideil.Project.Workspace
 import Ideil.UI.FileTree
 import Ideil.Project.Ignore
+import Ideil.Core.Path
 
 /-!
 # File system side of the file tree and quick open (WP2-P6)
@@ -76,9 +77,9 @@ def rootFor (file? : Option System.FilePath) : IO System.FilePath := do
   match file? with
   | none => return cwd
   | some f =>
-    let abs := FileTree.absOf cwd f
+    let abs := Ideil.Core.Path.absOf f cwd
     match ← (try Ideil.Project.find? abs catch _ => pure none) with
-    | some w => return FileTree.normPath w.root
+    | some w => return Ideil.Core.Path.normPath w.root
     | none => return abs.parent.getD cwd
 
 /-! ## Recent files (`~/.config/ideil/recent`, newest first, 20 paths) -/
@@ -106,7 +107,7 @@ def isTempPath (tmpdir : Option String) (p : System.FilePath) : Bool :=
   let s := p.toString
   -- F-1 (QA7-113): the temporary directory itself too (a launch in `/tmp`)
   let under (d : String) := !d.isEmpty &&
-    (s.startsWith (if d.endsWith "/" then d else d ++ "/") || s == (if d.endsWith "/" then d.dropEnd 1 else d))
+    (s.startsWith (Ideil.Core.Path.withSlash d) || s == (if d.endsWith "/" then d.dropEnd 1 else d))
   under "/tmp" || under "/private/tmp" || under "/var/folders" || under "/private/var/folders" ||
     (tmpdir.map under).getD false
 
@@ -191,9 +192,9 @@ def addProject (xs : Array System.FilePath) (p : System.FilePath) : IO (Array Sy
 /-- The workspace root for folder `d`: its Lake workspace (`Workspace.find?`, which starts at
 `d` itself), else `d`; absolute and normalised. -/
 def rootOfDir (d : System.FilePath) : IO System.FilePath := do
-  let abs := FileTree.absOf (← IO.currentDir) d
+  let abs := Ideil.Core.Path.absOf d (← IO.currentDir)
   match ← (try Ideil.Project.find? abs catch _ => pure none) with
-  | some w => return FileTree.normPath w.root
+  | some w => return Ideil.Core.Path.normPath w.root
   | none => return abs
 
 /-- Round 5 F-3 (QA8-319): where an Explorer delete goes: `IDEIL_TRASH=<dir>` (tests) that directory,

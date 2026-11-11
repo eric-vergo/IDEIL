@@ -16,7 +16,7 @@ open Ideil.Core Ideil.Term
 namespace State
 
 /-- A document path as the tree sees it (absolute, normalised). -/
-def absPath (s : State) (p : System.FilePath) : System.FilePath := FileTree.absOf s.tree.cwd p
+def absPath (s : State) (p : System.FilePath) : System.FilePath := Path.absOf p s.tree.cwd
 
 /-- Rows the sidebar shows (a large window while it is hidden). -/
 def treeHeight (s : State) : Nat :=
@@ -143,7 +143,7 @@ def treeMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
 /-! ## Quick open -/
 
 /-- Label of a file in quick open: relative to the tree root when inside it. -/
-def quickLabel (s : State) (p : System.FilePath) : String := FileTree.relTo s.tree.root p
+def quickLabel (s : State) (p : System.FilePath) : String := Path.relToOr p s.tree.root
 
 /-- Quick open candidates: the open tabs, then the workspace scan without them. -/
 def fileItems (s : State) : Array PickItem := Id.run do

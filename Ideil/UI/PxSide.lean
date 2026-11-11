@@ -133,7 +133,7 @@ def rows (s : State) (l : Layout) : Array Row := Id.run do
   let fg := s.theme.fgOr .sidebarFg th.editor.fg
   let orc := Chrome.outlineRect s l
   let treeH := l.sidebar.h - orc.h
-  let abs := fun (q : System.FilePath) => FileTree.absOf s.tree.cwd q
+  let abs := fun (q : System.FilePath) => Ideil.Core.Path.absOf q s.tree.cwd
   let dirty := s.allDocs.filterMap fun d => if d.doc.dirty then some (abs d.doc.path) else none
   let activeP := abs s.doc.path
   let mut out : Array Row := #[]

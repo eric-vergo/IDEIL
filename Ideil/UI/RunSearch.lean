@@ -39,8 +39,8 @@ def searchRoot (s : State) : System.FilePath :=
 /-- The open documents inside `root`, as (absolute path, buffer lines, tab index). -/
 def openSearchDocs (s : State) (root : System.FilePath) : Array (System.FilePath × Array String × Nat) :=
   s.docs.zipIdx.filterMap fun (d, i) =>
-    let abs := FileTree.absOf s.tree.cwd d.doc.path
-    if d.doc.loadError.isNone && FileTree.isAncestor root abs then some (abs, d.buf.lines, i) else none
+    let abs := Path.absOf d.doc.path s.tree.cwd
+    if d.doc.loadError.isNone && Path.isStrictlyUnder abs root then some (abs, d.buf.lines, i) else none
 
 /-- Show the panel's Search tab. -/
 def showSearchTab (s : State) : State :=
@@ -122,7 +122,7 @@ def replacePlan (s : State) : Array (Nat × Array SearchHit) × Array SearchHit 
     let (hs, _) := Search.inLines p lines st.toQuery Find.cap
     if hs.isEmpty then none else some (i, hs)
   -- round 4 C4: a file open in the other editor group is replaced in its buffer (`otherPlan`)
-  let others := ((s.other?.map (·.docs)).getD #[]).map fun d => FileTree.absOf s.tree.cwd d.doc.path
+  let others := ((s.other?.map (·.docs)).getD #[]).map fun d => Path.absOf d.doc.path s.tree.cwd
   let disk := st.hits.filter fun h => !docs.any (·.1 == h.path) && !others.contains h.path
   (bufs, disk)
 

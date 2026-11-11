@@ -129,7 +129,7 @@ def rowText (rel : String) (line col : Nat) (decl : String) (note : String := ""
 
 /-- The row of a hit in `path` (absolute) whose text is `lines`. -/
 def rowOf (root : System.FilePath) (path : System.FilePath) (lines : Array String) (line col : Nat) : AuditRow :=
-  { text := rowText (FileTree.relTo root path) line col (declBefore lines line), ok := false, path,
+  { text := rowText (Path.relToOr path root) line col (declBefore lines line), ok := false, path,
     pos := some ⟨line, col⟩ }
 
 /-- Rows ordered by path, then position. -/
@@ -141,15 +141,15 @@ def sortRows (rows : Array AuditRow) : Array AuditRow :=
 /-- The rows of the disk hits (their declaration names were computed by the scan). -/
 def diskRows (root : System.FilePath) (hits : Array SorryHit) : Array AuditRow :=
   hits.map fun h =>
-    { text := rowText (FileTree.relTo root h.path) h.line h.col h.decl, ok := false,
+    { text := rowText (Path.relToOr h.path root) h.line h.col h.decl, ok := false,
       path := h.path, pos := some ⟨h.line, h.col⟩ }
 
 /-- An open text tab inside `root`: its absolute path and buffer. -/
 def openLeanDocs (root cwd : System.FilePath) (docs : Array EditorDoc) : Array (System.FilePath × EditorDoc) :=
   docs.filterMap fun d =>
     if d.kind != .text || !d.doc.path.toString.endsWith ".lean" || d.doc.path.toString.startsWith "<" then none else
-    let abs := FileTree.absOf cwd d.doc.path
-    if FileTree.isAncestor root abs then some (abs, d) else none
+    let abs := Path.absOf d.doc.path cwd
+    if Path.isStrictlyUnder abs root then some (abs, d) else none
 
 /-- The disk hits with every open buffer's own hits in place of its file's, plus the engine's
 sorry declarations with no textual hit (see the module doc); sorted. -/
@@ -168,7 +168,7 @@ def mergeSorries (root cwd : System.FilePath) (disk : Array SorryHit) (docs : Ar
         if x.status != .sorry then continue
         if ds.text.getD x.sel.line "" != lines.getD x.sel.line "" then continue
         if hits.any fun (l, _) => x.start.line ≤ l && l ≤ x.stop.line then continue
-        out := out.push { text := rowText (FileTree.relTo root abs) x.sel.line x.sel.col x.name "(engine)", ok := false,
+        out := out.push { text := rowText (Path.relToOr abs root) x.sel.line x.sel.col x.name "(engine)", ok := false,
                           path := abs, pos := some x.sel }
   return sortRows out
 

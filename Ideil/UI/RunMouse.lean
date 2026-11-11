@@ -198,7 +198,7 @@ def tabStripMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
 
 /-- The files next to `p` in the tree's listing of its directory (`none`: not listed yet). -/
 def siblingFiles? (s : State) (p : System.FilePath) : Option (Array System.FilePath) :=
-  (p.parent.bind fun d => s.tree.node? (FileTree.normPath d)).bind fun n =>
+  (p.parent.bind fun d => s.tree.node? (Path.normPath d)).bind fun n =>
     n.children.map fun cs => (cs.filter (!·.isDir)).map (·.path)
 
 /-- A left press on the breadcrumbs' file segment: the file menu. -/
@@ -214,7 +214,7 @@ def crumbMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   | none =>
     -- not listed yet: the two file rows now, the listing for the next time
     let d := p.parent.getD p
-    let (s, c) := s.showMenu (ContextMenu.forCrumbFile p #[] s.isGui) m.col m.row .breadcrumbs |>.withTree (s.tree.request (FileTree.normPath d))
+    let (s, c) := s.showMenu (ContextMenu.forCrumbFile p #[] s.isGui) m.col m.row .breadcrumbs |>.withTree (s.tree.request (Path.normPath d))
     some (s, c)
 
 /-! ## Panel -/

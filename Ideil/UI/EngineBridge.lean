@@ -164,10 +164,6 @@ structure Config where
   /-- Who type-checks declarations in the embedded engine (WP-07). -/
   kernel : Kernel.Route.Mode := .cpp
 
-def absolutize (p : System.FilePath) : IO System.FilePath := do
-  if p.isAbsolute then return p
-  return (← IO.currentDir) / p
-
 /-- The engine for a tab on `path`: `cfg.kind` after `guardEngine`, plus its message. -/
 def kindFor (cfg : Config) (path : System.FilePath) : IO (EngineKind × String) := do
   let (name, msg) ← guardEngine cfg.kind.name path
@@ -474,7 +470,7 @@ def openOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : St
       br.sh.engine.set (some e)
       br.sh.engineTag.set (some (kind, (← Project.engineWorkspace? path).map (·.root)))  -- F-12 (QA8-112)
       pure e
-  let abs ← absolutize path
+  let abs ← Project.absolutize path
   eng.openDoc abs text
   br.sh.engineDoc.set (some abs)  -- final fix round (QA7-405)
 
@@ -493,7 +489,7 @@ one created (`Lean.initSearchPath` is process-global, so one engine follows the 
 def switchOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : String) :
     Option Engine.Engine → IO Unit := fun eng? => do
   let root := (← Project.engineWorkspace? path).map (·.root)  -- F-12 (QA8-112)
-  let abs ← absolutize path
+  let abs ← Project.absolutize path
   match eng?, ← br.sh.engineTag.get with
   | some e, some (k, r) =>
     if switchKeepsDoc (some (k, r)) (← br.sh.engineDoc.get) kind root abs then e.update 0 text
@@ -877,7 +873,7 @@ private def sameFile (a b : System.FilePath) : IO Bool := do
 the tab's exact `doc.path` when the file is open, else its absolute path; `inOpenFile`
 says it is the active tab. -/
 def buildData (s : State) (r : Project.Run) (snap : Project.Snapshot) : IO BuildData := do
-  let me ← absolutize s.doc.path
+  let me ← Project.absolutize s.doc.path
   let mut entries := #[]
   for e in Project.parseOutputFor r.kind snap.lines do  -- F-2 (QA7-203): no progress lines
     let f : System.FilePath := e.file
@@ -888,7 +884,7 @@ def buildData (s : State) (r : Project.Run) (snap : Project.Snapshot) : IO Build
     if r.kind != .lake && !(← Ideil.Rt.IO.fileExists f) then continue
     let mut file := f.toString
     for d in s.allDocs do  -- round 4 C4: both editor groups
-      if ← sameFile f (← absolutize d.doc.path) then
+      if ← sameFile f (← Project.absolutize d.doc.path) then
         file := d.doc.path.toString
         break
     entries := entries.push {
@@ -1093,7 +1089,7 @@ def uiLocation (docPath : System.FilePath) (l : Engine.Location) : IO UILocation
   let module? := l.module?.map toString
   let selection := uiRange l.selection
   if l.path.toString.isEmpty then return { path := "", selection, module? }
-  let me ← absolutize docPath
+  let me ← Project.absolutize docPath
   if l.path == me || l.path == docPath || (← realOr l.path) == (← realOr me) then
     return { path := docPath, selection, module? }
   let root ← match ← Project.find? docPath with

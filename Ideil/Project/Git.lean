@@ -54,14 +54,14 @@ def status (root : System.FilePath) : IO (Option (String × Array (System.FilePa
 
 /-- `git diff -U0 HEAD -- path` (`path` absolute, below `root`): its hunks. -/
 def diffU0 (root path : System.FilePath) : IO (Option (Array Hunk)) := do
-  let some rel := Git.relTo root path | return none
+  let some rel := Ideil.Core.Path.relTo? path root | return none
   let some o ← git root #["diff", "-U0", "--no-color", "--no-ext-diff", "HEAD", "--", rel] | return none
   if o.exitCode != 0 then return none
   return some (Git.parseHunks o.stdout)
 
 /-- `git show HEAD:./path` (`path` absolute, below `root`): the committed text (U7's diff). -/
 def «show» (root path : System.FilePath) : IO (Option String) := do
-  let some rel := Git.relTo root path | return none
+  let some rel := Ideil.Core.Path.relTo? path root | return none
   let some o ← git root #["show", s!"HEAD:./{rel}"] | return none
   if o.exitCode != 0 then return none
   return some o.stdout

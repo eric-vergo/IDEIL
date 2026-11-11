@@ -763,7 +763,7 @@ def markSaved (s : State) (doc : Document) : State :=
     | none => s
   -- WP4-W1: a tab the workspace rule governs follows it once saved (outside the root: read-only)
   let s := if !s.cur.roByWorkspace || s.tree.root.toString.isEmpty then s else
-    let abs := FileTree.absOf s.tree.cwd doc.path
+    let abs := Path.absOf doc.path s.tree.cwd
     let ro := FileTree.readOnlyUnder s.tree.root abs
     s.modifyDoc fun d => { d with readOnly := ro, roByWorkspace := ro }
   let s := { (s.setDoc doc).setOverwriteArmed false with

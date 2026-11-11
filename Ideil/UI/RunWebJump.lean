@@ -3,6 +3,7 @@ import Ideil.UI.RunNav
 import Ideil.UI.RunBlueprint
 import Ideil.UI.RunWeb
 import Ideil.UI.Chrome
+import Ideil.Core.Path
 
 /-!
 # Web tab jumps, the blueprint in a web tab, Reveal in Blueprint (round 5 B8)
@@ -84,7 +85,7 @@ def noReadyMsg : String :=
 /-- The node URL on site `base` (`http://127.0.0.1:p/`): `page#anchor`, `index.html` dropped. -/
 def nodeUrl (base page anchor : String) : String :=
   let page := if page == "index.html" then "" else if page.endsWith "/index.html" then (page.dropEnd 10).toString else page
-  let base := if base.endsWith "/" then base else base ++ "/"
+  let base := Path.withSlash base
   base ++ page ++ (if anchor.isEmpty then "" else "#" ++ anchor)
 
 end RunWebJump

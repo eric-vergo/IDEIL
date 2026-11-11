@@ -100,7 +100,7 @@ def breadcrumbParts (s : State) : Array (String × Crumb) := Id.run do
   if s.cur.isUntitled then return #[(s.cur.tabName, .file)]
   let path := s.doc.path
   let rel := if s.tree.root.toString.isEmpty then s.doc.displayName
-    else FileTree.relTo s.tree.root (FileTree.absOf s.tree.cwd path)
+    else Path.relToOr (Path.absOf path s.tree.cwd) s.tree.root
   let parts := (rel.splitOn "/").filter (!·.isEmpty) |>.toArray
   let mut out : Array (String × Crumb) := #[]
   let mut pfx := ""

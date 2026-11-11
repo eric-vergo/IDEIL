@@ -769,7 +769,7 @@ def drawInfoview (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
 open files get a `●`, the active one is bold, the selection shows while the pane is focused. -/
 def drawSidebar (scr : Screen) (s : State) (l : Layout) : Screen :=
   if l.sidebar.isEmpty then scr else
-  let abs := fun (p : System.FilePath) => FileTree.absOf s.tree.cwd p
+  let abs := fun (p : System.FilePath) => Path.absOf p s.tree.cwd
   let dirty := s.allDocs.filterMap fun d => if d.doc.dirty then some (abs d.doc.path) else none  -- round 4 C4
   -- WP3-U8: the tree keeps `h - outlineRows` rows, the OUTLINE section the rest
   let orc := Chrome.outlineRect s l

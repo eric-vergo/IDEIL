@@ -1,5 +1,6 @@
 import Ideil.UI.RunWebJump
 import Ideil.UI.RunMenu
+import Ideil.Core.Path
 
 /-!
 # Blueprint freshness in the reducer (round 5 B9)
@@ -81,7 +82,7 @@ def restoreJs : String :=
 
 /-- The site page (`Ch/index.html`) a URL of the site at `base` shows; `none` for another site. -/
 def pageOf (base url : String) : Option String :=
-  let base := if base.endsWith "/" then base else base ++ "/"
+  let base := Path.withSlash base
   if !(url.startsWith base || url ++ "/" == base) then none else
   let rest := if url.length ≤ base.length then "" else (url.drop base.length).toString
   let rest := (rest.splitOn "#").headD ""

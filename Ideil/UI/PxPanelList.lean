@@ -138,7 +138,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
     let fg := if isSel && focused then s.theme.fgOr .listActiveSel th.editor.fg else th.editor.fg
     match d with
     | .file path cnt _ =>
-      let rel := FileTree.relTo (if pn.tab == .search then root else s.tree.cwd) path
+      let rel := Ideil.Core.Path.relToOr path (if pn.tab == .search then root else s.tree.cwd)
       let name := (System.FilePath.mk rel).fileName.getD rel
       let dir := ((System.FilePath.mk rel).parent.map (·.toString)).getD ""
       if m.icons then

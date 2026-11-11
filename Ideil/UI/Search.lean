@@ -125,7 +125,7 @@ def replaceHits (lines : Array String) (hs : Array SearchHit) (r : String) (q : 
 /-- The panel row of `h`: `relPath:line:col  text` (1-based, the line's leading blanks dropped,
 long lines start a little before the match), and the cell range of the match in it. -/
 def row (root : System.FilePath) (h : SearchHit) : String × Nat × Nat :=
-  let rel := FileTree.relTo root h.path
+  let rel := Path.relToOr h.path root
   let pre := s!"{rel}:{h.pos.line + 1}:{h.pos.col + 1}  "
   let cs := h.text.toList
   let lead := (cs.takeWhile fun c => c == ' ' || c == '\t').length
