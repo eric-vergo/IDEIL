@@ -45,10 +45,11 @@ done < <(sed -e 's/^[[:space:]]*//' "$script")
 for s in ${shots[@]+"${shots[@]}"}; do rm -f "$s"; done
 log="$work/gui.log"
 [ -n "${GUI_DRIVE_CWD:-}" ] && { cd "$GUI_DRIVE_CWD" || exit 2; }  # WP4-W1
-# WP3-U8: the VS Code chrome off (row-based probes; GUI_DRIVE_ENV="IDEIL_CHROME=on" turns it on)
+# WP3-U8: the VS Code chrome off (row-based probes; GUI_DRIVE_ENV="IDEIL_CHROME=on" turns it on).
+# Round 6 T0: IDEIL_GUI_SCALE=2, 2 pixels per point on any display (docs/decisions/WP6-T0-display.md).
 # shellcheck disable=SC2086
 env IDEIL_TRASH=off IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG=off IDEIL_THEME=off IDEIL_GIT=off IDEIL_CHROME=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off IDEIL_BLUEPRINT_CACHE=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$script" \
-  IDEIL_GUI_SHOT_DIR="$out" ${GUI_DRIVE_ENV:-} "$root/.lake/build/bin/ideil-gui" ${files[@]+"${files[@]}"} >"$log" 2>&1 &
+  IDEIL_GUI_SCALE=2 IDEIL_GUI_SHOT_DIR="$out" ${GUI_DRIVE_ENV:-} "$root/.lake/build/bin/ideil-gui" ${files[@]+"${files[@]}"} >"$log" 2>&1 &
 pid=$!
 # WP5-T1b: the watchdog's output away from ours (a caller's `$(…)` would wait for its `sleep` to end: every run
 # took GUI_DRIVE_TIMEOUT seconds), and its sleep killed with it

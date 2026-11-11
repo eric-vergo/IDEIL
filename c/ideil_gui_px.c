@@ -49,7 +49,7 @@ static Rectangle meet(Rectangle a, Rectangle b) {
   return (Rectangle){x0, y0, x1 > x0 ? x1 - x0 : 0, y1 > y0 ? y1 - y0 : 0};
 }
 static void scissor(Rectangle r) {
-  BeginScissorMode((int)r.x, (int)r.y, (int)r.width, (int)r.height);
+  ideil_gui_scissor((int)r.x, (int)r.y, (int)r.width, (int)r.height);
 }
 /* Replay ops [from, to) in window points; `k` = points per canvas pixel (as for the decorations).
  * Round 5 V3: an op of kind 7 marks where the canvas tiles go: the ops before it are drawn under the
