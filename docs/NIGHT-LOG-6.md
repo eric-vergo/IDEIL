@@ -112,3 +112,10 @@ only).
   Acceptance: qa.sh all ok but `theme-sync` (VS Code updated to 1.146.0, generator cannot read it), `crashdump=ok`;
   engine 300/0; gui-smoke, gui-regress, bundle --test, mac-menu-check (after a wait-for-menu fix), mac-smoke PASS;
   0 new crash dumps in every run. Status `docs/status/WP6-T0.md`, `docs/status/WP6-X1.md`.
+- 2026-11-11 B2 (Opus, `wt-b2` from `163c946`, merged main `64c73d3`): shared helpers — `Core/{Hex,Num,KeyValue,Text,
+  Ident,Path,Url}`, `Lang/{Chars,LeanDecl}`, `Project/ConfigDir`, `UI/Debounce`, `Theme.bgOr/fgOr`, `State.say/
+  withMessage/clearMessage` (272 sites), `Severity.word`, `PanelTab.ring`, `State.jumpTo`, PxIcons helpers, one
+  `handle` signature (RunM2 split); 25 dead definitions deleted; Q2 one declaration table, Q5 atomic settings writes,
+  Q6 percent-decoded Markdown links, Q8 per-language Toggle Comment; 11 test aliases for B4. Code lines 40,228 →
+  40,078. Acceptance: qa.sh all ok but `theme-sync` (known), engine 300/0, b2 77/0, gui-smoke, gui-regress (0 px),
+  bundle --test, mac-menu-check, mac-smoke PASS. Status `docs/status/WP6-B2.md`.
