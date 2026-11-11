@@ -6,6 +6,10 @@ import Ideil.Core.Text
 import IdeilGui.Stub
 import IdeilGui.Palette
 import Ideil.Project.Setup
+import Ideil.Project.Config
+import Ideil.Project.ScratchFile
+import Ideil.Project.ThemeFile
+import Ideil.Project.BlueprintCache
 
 /-! Round 6 B2: the shared helpers (`Ideil/Core/Hex`, …) and, for every cluster merged into one
 home, the edge cases where the old copies differed or could have differed — pinned through the
@@ -164,6 +168,56 @@ def pathTests (check : Check) : IO Unit := do
   check "path: tree absOf" ((FileTree.absOf "/c" "a/../b").toString == "/c/b" && (FileTree.absOf "" "a").toString == "a" &&
     (FileTree.absOf "/c" "/x/./y").toString == "/x/y") ""
 
+/-! ## Settings files: the path rules per file and the writes (B1 §1.7, Q5) -/
+
+open Ideil.Project in
+def settingsTests (check : Check) : IO Unit := do
+  let h := some "/h"
+  let s (p : Option System.FilePath) : String := (p.map (·.toString)).getD "none"
+  -- `IDEIL_X=""` means the default path for config, scratch, session, theme
+  check "settings: config path rule"
+    (s (Config.pathFor none h) == "/h/.config/ideil/config" && s (Config.pathFor (some "") h) == "/h/.config/ideil/config" &&
+     s (Config.pathFor (some "off") h) == "none" && s (Config.pathFor (some "/x/c") h) == "/x/c" &&
+     s (Config.pathFor none none) == "none" && s (Config.pathFor (some "/x/c") none) == "/x/c") ""
+  check "settings: scratch path rule"
+    (s (ScratchFile.pathFor none h) == "/h/.config/ideil/scratch" && s (ScratchFile.pathFor (some "") h) == "/h/.config/ideil/scratch" &&
+     s (ScratchFile.pathFor (some "off") h) == "none" && s (ScratchFile.pathFor (some "/x/s") h) == "/x/s") ""
+  check "settings: session dir rule"
+    (s (Session.dirFor none h) == "/h/.config/ideil/sessions" && s (Session.dirFor (some "") h) == "/h/.config/ideil/sessions" &&
+     s (Session.dirFor (some "off") h) == "none" && s (Session.dirFor (some "/x/d") h) == "/x/d") ""
+  check "settings: theme path rule (light / dark / \"\" mean the default file)"
+    (s (ThemeFile.pathFor none h) == "/h/.config/ideil/theme.conf" && s (ThemeFile.pathFor (some "light") h) == "/h/.config/ideil/theme.conf" &&
+     s (ThemeFile.pathFor (some "dark") h) == "/h/.config/ideil/theme.conf" && s (ThemeFile.pathFor (some "") h) == "/h/.config/ideil/theme.conf" &&
+     s (ThemeFile.pathFor (some "off") h) == "none" && s (ThemeFile.pathFor (some "/x/t") h) == "/x/t") ""
+  check "settings: commands file beside the config file" (Config.commandsPathFor "/x/c" == "/x/commands") ""
+  check "settings: blueprint cache dir rule"
+    (s (BlueprintCache.dirFor none none h none true) == "/h/Library/Caches/ideil/blueprint" &&
+     s (BlueprintCache.dirFor (some "") (some "/x/config") h none true) == "/x/blueprint-cache" &&
+     s (BlueprintCache.dirFor none (some "off") h none true) == "none" &&
+     s (BlueprintCache.dirFor none none h (some "/xdg") false) == "/xdg/ideil/blueprint" &&
+     s (BlueprintCache.dirFor none none h (some "") false) == "/h/.cache/ideil/blueprint") ""
+  -- the session file names on disk must never change (existing users' sessions)
+  check "settings: session file name is the unpadded hex of the root's hash"
+    (Session.fileName "/w" == String.ofList (Nat.toDigits 16 ("/w" : String).hash.toNat)) ""
+  -- writes: the text lands, nothing is left beside it, a symlinked file stays a symlink
+  let dir ← IO.FS.createTempDir
+  try
+    let f := dir / "sub" / "scratch"
+    let ok ← ScratchFile.saveTo f #["a", "b"]
+    check "settings: scratch saveTo writes the file (parent created)" (ok && (← IO.FS.readFile f) == "a\nb\n") ""
+    let ok2 ← ScratchFile.saveTo f #["c"]
+    check "settings: scratch saveTo replaces it, nothing left beside it"
+      (ok2 && (← IO.FS.readFile f) == "c\n" && (← dir.join "sub" |>.readDir).size == 1) ""
+    let target := dir / "real-config"
+    IO.FS.writeFile target "old"
+    let link := dir / "link"
+    discard <| IO.Process.output { cmd := "ln", args := #["-s", target.toString, link.toString] }
+    let ok3 ← Session.saveTo link { root := "/w" }
+    check "settings: a symlinked settings file is written through the link"
+      (ok3 && ((← IO.FS.readFile target).splitOn "root = /w").length == 2 && (← IO.Process.output { cmd := "test", args := #["-L", link.toString] }).exitCode == 0) ""
+  finally
+    IO.FS.removeDirAll dir
+
 end R6B2Helpers
 
 open R6B2Helpers in
@@ -180,5 +234,6 @@ def main : IO UInt32 := do
   textTests check
   identTests check
   pathTests check
+  settingsTests check
   IO.println s!"b2 helpers: {← passed.get} passed, {← failed.get} failed"
   return if (← failed.get) == 0 then 0 else 1
