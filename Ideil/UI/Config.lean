@@ -72,6 +72,9 @@ structure UIConfig where
   builds): the GUI writes them as the cells at the default editor font (Menlo 12). A file without
   the point keys (before V5) is read as before: the GUI takes the points from its cells. -/
   panePts : PanePts := {}
+  /-- Inline math preview (`none`: off until the QA pass turns the default on; written only when
+  set). -/
+  mathPreview : Option Bool := none
 deriving Repr, BEq, Inhabited
 
 namespace UIConfig
@@ -92,6 +95,7 @@ def toLines (c : UIConfig) : Array String :=
   (if c.splitWidth == 0 then #[] else #[s!"splitWidth = {c.splitWidth}"]) ++  -- round 4 C4
   (c.webFrame.map fun (x, y, w, h) => #[s!"webFrame = {x} {y} {w} {h}"]).getD #[] ++  -- round 4 B3
   (c.blueprintAutoRebuild.map fun b => #[s!"blueprintAutoRebuild = {boolStr b}"]).getD #[] ++  -- round 5 B9
+  (c.mathPreview.map fun b => #[s!"mathPreview = {boolStr b}"]).getD #[] ++
   c.panePts.toLines  -- round 5 V5
 
 def toText (c : UIConfig) : String := "\n".intercalate c.toLines.toList ++ "\n"
@@ -119,6 +123,7 @@ def ofLines (ls : Array String) (base : UIConfig := {}) : UIConfig :=
       | "chrome" => { c with chrome := (parseBool? v).orElse fun _ => c.chrome }
       | "splitWidth" => (v.toNat?.map fun n => { c with splitWidth := n }).getD c  -- round 4 C4
       | "blueprintAutoRebuild" => { c with blueprintAutoRebuild := (parseBool? v).orElse fun _ => c.blueprintAutoRebuild }  -- round 5 B9
+      | "mathPreview" => { c with mathPreview := (parseBool? v).orElse fun _ => c.mathPreview }
       | "sidebarWidthPt" | "infoWidthPt" | "panelHeightPt" | "splitWidthPt" =>  -- round 5 V5
         match c.panePts.read? k v with | some pp => { c with panePts := pp } | none => c
       | "webFrame" =>  -- round 4 B3: four numbers, a positive size

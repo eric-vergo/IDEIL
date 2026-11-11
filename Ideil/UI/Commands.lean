@@ -127,6 +127,10 @@ inductive Command where
   turn rebuild-on-save (the `blueprintAutoRebuild` setting) on or off. -/
   | blueprintRebuildForce | blueprintAutoRebuildToggle
   -- B9 end
+  -- math preview begin
+  /-- Turn the inline math preview (the `mathPreview` setting) on or off. -/
+  | toggleMathPreview
+  -- math preview end
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -173,7 +177,8 @@ def all : Array Command := #[
   toggleScrollbars,  -- round 4 M3
   webDetach, webDock, blueprintReveal,  -- round 5 B8
   themeDarkPlus, themeDarkModern, themeLight2026,  -- round 5 V2
-  blueprintRebuildForce, blueprintAutoRebuildToggle]  -- round 5 B9
+  blueprintRebuildForce, blueprintAutoRebuildToggle,  -- round 5 B9
+  toggleMathPreview]
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -338,6 +343,7 @@ def title : Command → String
   | blueprintReveal => "Blueprint: Reveal in Blueprint"
   | blueprintRebuildForce => "Blueprint: Rebuild (force)"  -- round 5 B9
   | blueprintAutoRebuildToggle => "Blueprint: Toggle Rebuild on Save"
+  | toggleMathPreview => "Lean: Toggle Math Preview"
 
 
 /-- Round 4 W3: the command's stable name for `~/.config/ideil/commands`: its constructor name

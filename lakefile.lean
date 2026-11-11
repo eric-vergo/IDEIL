@@ -392,6 +392,10 @@ lean_lib F12Tests where
 lean_lib F3R5Tests where
   roots := #[`LeanTests.F3Round5]
 
+/-- Inline math preview model checks (`LeanTests/R6M1Math.lean`, run by `ideil-gui-test`). -/
+lean_lib R6M1Tests where
+  roots := #[`LeanTests.R6M1Math]
+
 /-- Round 4 M1 checks (`LeanTests/M1Dialogs.lean`, run by `ideil-gui-test`). -/
 lean_lib M1Tests where
   roots := #[`LeanTests.M1Dialogs]

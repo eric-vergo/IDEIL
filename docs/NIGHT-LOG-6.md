@@ -26,3 +26,10 @@ only).
   PASS (goldens v3_0/v3_3/v3_4/v3_5/v3_6 regenerated after two identical runs), bundle-app --test --dmg OK,
   mac-menu-check PASS, mac-smoke PASS; shots `docs/qa/round7/a2/`; `/Applications` not touched. Status
   `docs/status/WP6-A2.md`.
+- 2026-11-11 ~00:40  M1 done on `wt-m1` (main `7ce13d1` merged): spike `docs/decisions/WP6-M1-display-map.md`
+  (true virtual rows for display math, 11 sites in 8 files), `MathScan` / `TexUnicode` / `DisplayMap`, editor
+  sites through the map, setting `mathPreview` (off) + `Lean: Toggle Math Preview` + `IDEIL_MATH_PREVIEW`.
+  unit 1076, gui stub 2436 (+126 `R6M1Math`), engine-unit 303, pty Ran 223 OK (+`101_math_tui`), purity,
+  home-leak, feature-coverage PASS, gui-smoke PASS (+`m1_math_mouse`), gui-regress PASS (goldens 0 px);
+  `brand-check` FAIL on A1/A2 docs only (same on main). Keystroke frame off 1149 µs / on 1249 µs. Status
+  `docs/status/WP6-M1.md`.

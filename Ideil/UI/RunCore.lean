@@ -128,6 +128,11 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .toggleErrorLens =>  -- WP3-U4
     let msg := if s.errorLens then "Error lens off" else "Error lens on"
     some ({ s with errorLens := !s.errorLens, message := msg }, #[.redraw])
+  | .toggleMathPreview =>
+    let on := !s.mathPreview
+    let msg := if on then "Math preview on: TeX in comments, Markdown and Verso text is shown rendered while the caret is outside it"
+      else "Math preview off"
+    some ({ s with mathPreview := on, message := msg }, #[.redraw])
   | _ => none
 
 
