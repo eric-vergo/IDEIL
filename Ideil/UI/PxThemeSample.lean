@@ -1,4 +1,5 @@
 import Ideil.UI.PxInfoBody
+import Ideil.UI.PxGutter  -- round 6 F-2: the sample's gutter marks
 
 /-!
 # The theme editor's live sample on the pixel layer (round 5 V7)
@@ -34,6 +35,8 @@ def ops (s : State) : Array ChromeOp := Id.run do
     out := out ++ #[.rect rx0 ry0 (cw / 100) (g.rule.h * ch) bg, .rect (rx0 + cw / 200) ry0 1 (g.rule.h * ch) line]
   else
     out := out ++ #[.rect rx0 ry0 (g.rule.w * cw / 100) ch bg, .rect rx0 (ry0 + ch / 2) (g.rule.w * cw / 100) 1 line]
+  -- round 6 F-2 (QA9-203): the gutter's marks as the editor's codicons (the cells are blank)
+  if m.icons then out := out ++ PxGutter.groupOps (sampleState s) p (some (sampleLayout l g))
   -- the mini infoview: its rule, then the pane's pixel rows over its cells
   if g.ivH > 0 then
     let (x, y) := p.cellPt ts g.rx g.ivY
