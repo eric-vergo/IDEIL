@@ -172,6 +172,7 @@ the Lean thread (row in the Objective-C group above). `scripts/purity-check.sh` 
 `mac/*.m` so a new file there would need a row.
 
 Not bundled: the Lean toolchain (elan at `~/.elan`, as for the terminal `ideil`). Bundled: Homebrew's
-`libraylib` (relinked to `@executable_path/../Frameworks`), `mac/IDEIL.icns` (drawn by
-`scripts/mac-icon.py`), `mac/Info.plist` (declares the `.lean` document type).
+`libraylib` (relinked to `@executable_path/../Frameworks`), `mac/IDEiL.icns` and `mac/logo.png` (the
+icon and the Welcome page's mark, both drawn by `scripts/mac-icon.py`, round 6 A1b), `mac/Info.plist`
+(declares the `.lean` document type).
 

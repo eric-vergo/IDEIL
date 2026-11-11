@@ -6,7 +6,6 @@
 
 scripts/brand-allow.txt              # this list
 scripts/brand-check.sh               # the gate: its comments and self-test spell out the forbidden forms
-scripts/mac-icon.py                  # the logo script draws the old name; the new logo (round 6 A1b) replaces it
 
 docs/NIGHT-LOG*.md                   # night logs: dated records, written as they happened
 docs/NIGHT-REPORT.md                 # round 1 report (historical)
