@@ -80,14 +80,15 @@ def frameHits (s : State) (l : Layout) (p : PxLayout) : VM.Hits FrameTarget := I
   if p.splitCol > 0 then out := out.push (.splitSash, ⟨p.splitX - min p.splitX 2, p.editor.y, 4, p.editor.h⟩)
   return out
 
-/-- The status items (the status text computed once for all of them). -/
+/-- The status items (the status text and the items' ranges computed once for all of them). -/
 def statusHits (s : State) (p : PxLayout) : VM.Hits FrameTarget := Id.run do
   let text := statusText s
+  let ranges := RunChrome.statusRanges s text
   let segs := PxChrome.segments s.uiMetrics text p.statusItems p.geom.cellW PxChrome.placement
   let mut out := #[]
   for i in [0:segs.size] do
     let g := segs[i]!
-    out := out.push (.status (RunChrome.statusHit s g.col text) i, (⟨g.x, p.statusItems.y, g.w, p.statusItems.h⟩ : PxRect))
+    out := out.push (.status (RunChrome.statusHitIn ranges text g.col) i, (⟨g.x, p.statusItems.y, g.w, p.statusItems.h⟩ : PxRect))
   return out
 
 /-- Round 6 M2: the drawn formulas, `math:0` … in screen order. -/

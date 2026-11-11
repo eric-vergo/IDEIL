@@ -147,56 +147,55 @@ def sorryItemCols (s : State) (t : String := statusText s) : Option (Nat × Nat)
   let pat := if s.prefs.chrome.statusItems then item else " | " ++ item
   (findSubLast t pat).map fun i => if s.prefs.chrome.statusItems then (i, item.length) else (i + 3, item.length)
 
-/-- The status item under column `col` (`prefs.chrome.statusItems`; the language and blueprint
-items in both modes; `t`: the status text, when the caller has it). -/
-def statusHit (s : State) (col : Nat) (t : String := statusText s) : Option StatusHit := Id.run do
+/-- The status items' ranges in the status text `t` (codepoint indices `[from, to)`), in the order a
+column is tried against them: the language, blueprint and sorry items, the labels both bars carry
+(round 4 M2: `| engine ✓ |`, the kernel and check labels, `N fixes`, `F1 help`, the file name), then
+with `prefs.chrome.statusItems` the position, the problem counts and the branch. Independent of the
+column, so a caller asking many columns computes them once (`PxTargets.statusHits`). -/
+def statusRanges (s : State) (t : String) : Array (StatusHit × Nat × Nat) := Id.run do
+  let mut out : Array (StatusHit × Nat × Nat) := #[]
+  let item (h : StatusHit) : Option (Nat × Nat) → Array (StatusHit × Nat × Nat)
+    | some (i, w) => #[(h, i, i + w)]
+    | none => #[]
+  -- round 4 C1, B1, B5: the language, `▤ blueprint` / `| blueprint`, `? N sorries` items, both modes
+  out := out ++ item .lang (langItemCols s t) ++ item .blueprint (blueprintItemCols s t) ++
+    item .sorries (sorryItemCols s t)
+  let found (h : StatusHit) (pat : String) : Array (StatusHit × Nat × Nat) :=
+    if pat.isEmpty then #[] else item h ((findSub t pat).map (·, pat.length))
+  -- round 4 M2: the engine / kernel / check / fixes / help / file items
+  let engShort := match s.engineLabel.splitOn " (pid " with | a :: _ :: _ => a | _ => s.engineLabel
+  out := out ++ found .engine ("| " ++ s.engineLabel ++ " |") ++ found .engine ("| " ++ engShort ++ " |") ++
+    found .kernel s.kernelLabel ++ found .check (checkShown s) ++ found .check (compactCheck (checkShown s)) ++
+    found .fixes s.fixesStatus ++ found .help "F1 help"
+  -- the file name: the whole shown path (it may be shortened to `…/dir/File.lean`), from the
+  -- double-space boundary before its last component to that component's end, before the `Ln` item
+  if s.cur.kind == .text && !s.cur.untitled then
+    let base := (System.FilePath.mk s.doc.displayName).fileName.getD s.doc.displayName
+    let lnAt := (findSub t "Ln ").getD t.length
+    if let some i := findSub t base then
+      if i < lnAt then
+        let cs := t.toList.toArray
+        let mut start := i
+        while start > 0 && !(start ≥ 2 && cs[start - 1]! == ' ' && cs[start - 2]! == ' ') do start := start - 1
+        out := out.push (.file, start, i + base.length)
+  if !s.prefs.chrome.statusItems then return out
+  out := out ++ found .gotoLine s!"Ln {s.buf.cur.line + 1}, Col {s.buf.cur.col + 1}"
+  let (e, w) := Chrome.problemCounts s
+  out := out ++ found .problems s!"⊗ {e} ⚠ {w}"
+  if !s.git.branch.isEmpty then out := out ++ found .gitRefresh s!"⑂ {s.git.branch}"
+  return out
+
+/-- The status item under cell column `col` of status text `t`, given its ranges `rs`
+(`statusRanges s t`). -/
+def statusHitIn (rs : Array (StatusHit × Nat × Nat)) (t : String) (col : Nat) : Option StatusHit :=
   -- round 4 B1: the bar may hold a wide glyph (`▤`): the cell becomes a codepoint index
   let col := Ideil.Term.listColAtWidth t.toList col
-  if (langItemCols s t).any fun (i, w) => i ≤ col && col < i + w then return some .lang
-  -- round 4 B1: `▤ blueprint` (chrome) / `| blueprint` (plain): the item, both modes
-  if let some (i, w) := RunChrome.blueprintItemCols s t then
-    if i ≤ col && col < i + w then return some .blueprint
-  -- round 4 B5: `? N sorries` (chrome) / `| ? N sorries` (plain): the item, both modes
-  if let some (i, w) := RunChrome.sorryItemCols s t then
-    if i ≤ col && col < i + w then return some .sorries
-  let within (pat : String) (len : Nat) : Bool :=
-    (findSub t pat).any fun i => i ≤ col && col < i + len
-  -- round 4 M2: the labels both bars carry (`| engine ✓ | kernel: … | check: …`, `N fixes`, `F1 help`)
-  if let some h := m2StatusHit s t col then return some h
-  if !s.prefs.chrome.statusItems then return none
-  let ln := s!"Ln {s.buf.cur.line + 1}, Col {s.buf.cur.col + 1}"
-  if within ln ln.length then return some .gotoLine
-  let (e, w) := Chrome.problemCounts s
-  let pr := s!"⊗ {e} ⚠ {w}"
-  if within pr pr.length then return some .problems
-  if !s.git.branch.isEmpty then
-    let br := s!"⑂ {s.git.branch}"
-    if within br br.length then return some .gitRefresh
-  return none
-where
-  /-- Round 4 M2: the engine / kernel / check / fixes / help / file items of the status text `t`
-  (codepoint index `col`). -/
-  m2StatusHit (s : State) (t : String) (col : Nat) : Option StatusHit := Id.run do
-    let within (pat : String) : Bool :=
-      !pat.isEmpty && (findSub t pat).any fun i => i ≤ col && col < i + pat.length
-    let engShort := match s.engineLabel.splitOn " (pid " with | a :: _ :: _ => a | _ => s.engineLabel
-    if within ("| " ++ s.engineLabel ++ " |") || within ("| " ++ engShort ++ " |") then return some .engine
-    if within s.kernelLabel then return some .kernel
-    if within (checkShown s) || within (compactCheck (checkShown s)) then return some .check
-    if within s.fixesStatus then return some .fixes
-    if within "F1 help" then return some .help
-    -- the file name: the whole shown path (it may be shortened to `…/dir/File.lean`), from the
-    -- double-space boundary before its last component to that component's end, before the `Ln` item
-    if s.cur.kind == .text && !s.cur.untitled then
-      let base := (System.FilePath.mk s.doc.displayName).fileName.getD s.doc.displayName
-      let lnAt := (findSub t "Ln ").getD t.length
-      if let some i := findSub t base then
-        if i < lnAt then
-          let cs := t.toList.toArray
-          let mut start := i
-          while start > 0 && !(start ≥ 2 && cs[start - 1]! == ' ' && cs[start - 2]! == ' ') do start := start - 1
-          if start ≤ col && col < i + base.length then return some .file
-    return none
+  (rs.find? fun (_, a, b) => a ≤ col && col < b).map (·.1)
+
+/-- The status item under column `col` (`prefs.chrome.statusItems`; the language and blueprint
+items in both modes; `t`: the status text, when the caller has it). -/
+def statusHit (s : State) (col : Nat) (t : String := statusText s) : Option StatusHit :=
+  statusHitIn (statusRanges s t) t col
 
 /-- Round 5 V1: the status item under a mouse event: with a point and the pixel status bar
 (`PxChrome.statusCol?`) the item under the point, else `statusHit` of its column. -/
