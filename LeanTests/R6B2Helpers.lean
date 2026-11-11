@@ -295,6 +295,26 @@ def linkTests (check : Check) : IO Unit := do
   check "Q6: a malformed escape is kept as written" (open1 "100%.md" == #[.openFile "/d/100%.md"]) ""
   check "Q6: Core.Url.percentDecode" (Url.percentDecode "a%2b+c" == some "a++c" && Url.percentDecode "%C3" == none) ""
 
+/-! ## Q8: Toggle Line Comment uses the file's comment syntax -/
+
+def toggleIn (path text : String) : State :=
+  let s := State.ofDoc ({ buf := Buffer.ofString text, doc := { path := path } } : EditorDoc).withLang
+  ((Ideil.Edit.Run.handle .toggleComment s).map (·.1)).getD s
+
+def commentTests (check : Check) : IO Unit := do
+  check "Q8: Lean files unchanged: -- on, -- off"
+    ((toggleIn "a.lean" "  x := 1").buf.lines == #["  -- x := 1"] && (toggleIn "a.lean" "  -- x := 1").buf.lines == #["  x := 1"] &&
+     (toggleIn "a.lean" "--x").buf.lines == #["x"]) s!"{(toggleIn "a.lean" "  x := 1").buf.lines}"
+  check "Q8: TOML, YAML, shell and Python files get #"
+    ((toggleIn "a.toml" "k = 1").buf.lines == #["# k = 1"] && (toggleIn "a.toml" "# k = 1").buf.lines == #["k = 1"] &&
+     (toggleIn "c.yaml" "  k: 1").buf.lines == #["  # k: 1"] && (toggleIn "s.sh" "#echo").buf.lines == #["echo"] &&
+     (toggleIn "p.py" "x = 1").buf.lines == #["# x = 1"]) s!"{(toggleIn "a.toml" "k = 1").buf.lines}"
+  let j := toggleIn "a.json" "{}"
+  check "Q8: no line comment in JSON / Markdown / plain text: nothing written, a message"
+    (j.buf.lines == #["{}"] && j.message == "Toggle Line Comment: JSON files have no line comments" &&
+     (toggleIn "r.md" "x").buf.lines == #["x"] && (toggleIn "n.txt" "x").buf.lines == #["x"]) j.message
+  check "Q8: Comment.isCommented with a prefix" (Ideil.Edit.Comment.isCommented "  # a" "#" && !Ideil.Edit.Comment.isCommented "  # a") ""
+
 end R6B2Helpers
 
 open R6B2Helpers in
@@ -316,5 +336,6 @@ def main : IO UInt32 := do
   debounceTests check
   panelRingTests check
   linkTests check
+  commentTests check
   IO.println s!"b2 helpers: {← passed.get} passed, {← failed.get} failed"
   return if (← failed.get) == 0 then 0 else 1
