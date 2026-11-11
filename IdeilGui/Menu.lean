@@ -54,13 +54,17 @@ def windowMenu : String × Array MenuEntry :=
 /-- Round 4 M3: a command menu of the shared tree (`Ideil.UI.MenuTree.menus`) as menu-bar
 entries: the `tuiOnly` entries (Quit, Redraw Screen) left out, separators kept. -/
 def ofTree (name : String) : String × Array MenuEntry :=
-  (name, (MenuTree.guiEntries name).map fun e => { title := e.title, cmd := e.cmd })
+  (name, (MenuTree.guiEntries name).map fun e =>
+    -- the Help menu's About IDEiL is AppKit's About panel, as in the application menu
+    if e.cmd == some .helpAbout then nat e.title "orderFrontStandardAboutPanel:"
+    else { title := e.title, cmd := e.cmd })
 
 /-- The menu bar, left to right (the first menu is the application menu): `IDEiL`, then the
 command menus of `Ideil.UI.MenuTree` (File, Edit, View, Go, Lean, Git, Blueprint, Terminal;
-round 4 M3), then `Window`. -/
+round 4 M3), then `Window`, then `Help` (macOS order; the C side makes it AppKit's Help menu, which
+adds the menu search field). -/
 def menus : Array (String × Array MenuEntry) :=
-  #[appMenu] ++ MenuTree.names.map ofTree ++ #[windowMenu]
+  #[appMenu] ++ (MenuTree.names.filter (· != "Help")).map ofTree ++ #[windowMenu, ofTree "Help"]
 
 /-- Every entry with its menu, in menu-bar order; an entry's id is its index here. -/
 def flatWithMenu : Array (String × MenuEntry) :=

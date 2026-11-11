@@ -32,7 +32,7 @@ private def tui (title : String) (cmd : Command) : MenuDef := { title, cmd := so
 private def sep : MenuDef := { title := "" }
 private def tuiSep : MenuDef := { title := "", tuiOnly := true }
 
-/-- The command menus, left to right: File, Edit, View, Go, Lean, Git, Blueprint, Terminal. -/
+/-- The command menus, left to right: File, Edit, View, Go, Lean, Git, Blueprint, Terminal, Help. -/
 def menus : Array (String × Array MenuDef) := #[
   -- WP4-W1: Open File / Folder / Recent, Close Folder (`Open…` = Go to File… stays in Go); M3: Revert
   -- File, the Explorer group (M2's commands), Copy Path / Reveal in Sidebar, Close Other Tabs, Quit (TUI)
@@ -61,7 +61,7 @@ def menus : Array (String × Array MenuDef) := #[
   -- commands, the split group in full, Redraw Screen (TUI); Build / Cancel Build moved to Lean
   ("View", #[c "Toggle Sidebar" .toggleSidebar, c "Toggle Infoview" .toggleInfoview, c "Toggle Panel" .togglePanel,
     c "Pin / Unpin Infoview" .pinInfoview, c "Problems" .problems, sep,
-    c "Command Palette…" .palette, c "Key Reference" .help, sep,
+    c "Command Palette…" .palette, sep,  -- D1: Key Reference moved to Help
     c "Zoom In" .zoomIn, c "Zoom Out" .zoomOut, c "Reset Zoom" .zoomReset, sep,
     c "Error Lens" .toggleErrorLens, c "Unicode Abbreviations" .toggleAbbrev, c "Scrollbars" .toggleScrollbars, sep,
     c "Color Theme…" .colorTheme, c "Color Theme Editor" .openThemeEditor,  -- WP3-U10a/b
@@ -101,7 +101,9 @@ def menus : Array (String × Array MenuDef) := #[
     c "Reveal in Blueprint" .blueprintReveal, sep,  -- round 5 B8
     c "Ready to Prove" .blueprintWorkQueue, c "Sorry Tracker" .sorryTracker]),
   -- M3: the Terminal menu
-  ("Terminal", #[c "New Shell" .newTerminal, c "Kill Shell" .killTerminal, c "Toggle Terminal" .toggleTerminal])]
+  ("Terminal", #[c "New Shell" .newTerminal, c "Kill Shell" .killTerminal, c "Toggle Terminal" .toggleTerminal]),
+  -- D1: the Help menu (the macOS bar puts it after Window, `IdeilGui.Menu.menus`)
+  ("Help", #[c "Documentation" .helpDocs, c "Key Reference" .helpKeys, sep, c "About IDEiL" .helpAbout])]
 
 /-- The menu names, in bar order. -/
 def names : Array String := menus.map (·.1)

@@ -91,9 +91,9 @@ def exempt : Array (Command × String) := #[
 
 def part1 (check : Check) : IO Unit := do
   -- 1. the bar and the tree
-  check "M3 bar: IDEiL, File, Edit, View, Go, Lean, Git, Blueprint, Terminal, Window"
-    (Menu.menus.map (·.1) == #["IDEiL", "File", "Edit", "View", "Go", "Lean", "Git", "Blueprint", "Terminal", "Window"]) s!"{Menu.menus.map (·.1)}"
-  check "M3 tree: the command menus in bar order" (MenuTree.names == #["File", "Edit", "View", "Go", "Lean", "Git", "Blueprint", "Terminal"]) ""
+  check "M3 bar: IDEiL, File, Edit, View, Go, Lean, Git, Blueprint, Terminal, Window, Help"
+    (Menu.menus.map (·.1) == #["IDEiL", "File", "Edit", "View", "Go", "Lean", "Git", "Blueprint", "Terminal", "Window", "Help"]) s!"{Menu.menus.map (·.1)}"
+  check "M3 tree: the command menus in bar order" (MenuTree.names == #["File", "Edit", "View", "Go", "Lean", "Git", "Blueprint", "Terminal", "Help"]) ""
   check "M3 Lean = Build Project, Cancel Build, Restart Engine | Quick Fix…, Show Hover, Rename Symbol | Comparator: Audit, Compare With… | Scratchpad"
     (titlesOf "Lean" == #["Build Project", "Cancel Build", "Restart Engine", "", "Quick Fix…", "Show Hover", "Rename Symbol", "",
       "Comparator: Audit", "Compare With…", "", "Scratchpad"]) s!"{titlesOf "Lean"}"
@@ -175,7 +175,7 @@ def part2 (check : Check) : IO Unit := do
   let scr := render t 120 40
   check "M3 draw: ` ◀ ▶  ≡` on row 0, the box with `Main.lean — p`" ((scr.rowText 0).startsWith " ◀ ▶  ≡" && ((scr.rowText 0).splitOn "Main.lean — p").length > 1) (scr.rowText 0)
   let (m1, _) := evs t (click 6 0)
-  check "M3 ≡ press: the menu names on rows 1..8 at x 6, width 11, from the bar" (menuTitles m1 == MenuTree.names.toList && menuRect m1 == ⟨6, 1, 11, 8⟩ &&
+  check "M3 ≡ press: the menu names on rows 1..9 at x 6, width 11, from the bar" (menuTitles m1 == MenuTree.names.toList && menuRect m1 == ⟨6, 1, 11, 9⟩ &&
     ((menu? m1).map (·.«from»)) == some .commandBar && (menu? m1).any (·.parent?.isNone)) s!"{repr (menuRect m1)} {menuTitles m1}"
   let scr1 := render m1 120 40
   check "M3 draw: the rows read `File` … `Terminal`; `≡` in accent" ((scr1.rowText 1).startsWith "   1   File" && ((scr1.rowText 8).splitOn "Terminal").length > 1 &&
@@ -185,7 +185,7 @@ def part2 (check : Check) : IO Unit := do
   check "M3 ≡ Lean row cell (8, 5)" (leanCell == (8, 5)) s!"{leanCell}"
   let (m2, _) := evs m1 (click leanCell.1 leanCell.2)
   check "M3 submenu Lean: the TUI rows, x 17 y 5, parent sel 4 kept drawn" (menuTitles m2 == (tuiTitles "Lean").toList && (menuRect m2).x == 17 && (menuRect m2).y == 5 &&
-    (menuRect m2).h == 9 && parentSel m2 == some 4 && ((menu? m2).map (·.parentRect)) == some (⟨6, 1, 11, 8⟩ : Rect)) s!"{repr (menuRect m2)} {menuTitles m2}"
+    (menuRect m2).h == 9 && parentSel m2 == some 4 && ((menu? m2).map (·.parentRect)) == some (⟨6, 1, 11, 9⟩ : Rect)) s!"{repr (menuRect m2)} {menuTitles m2}"
   let scr2 := render m2 120 40
   check "M3 draw: the parent and the submenu side by side (`Lean` then `Build Project` on row 5), `Restart Engine` on row 7"
     (((scr2.rowText 5).splitOn "Lean").length > 1 && ((scr2.rowText 5).splitOn "Build Project").length > 1 && ((scr2.rowText 7).splitOn "Restart Engine").length > 1 &&

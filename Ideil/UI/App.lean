@@ -11,6 +11,7 @@ import Ideil.Project.ScratchFile  -- round 4 B6
 import Ideil.Project.Session
 import Ideil.Project.Search
 import Ideil.Project.Serve  -- round 5 B8
+import Ideil.Project.Docs  -- D1
 import Ideil.Project.BlueprintAnchors  -- round 5 B8
 import Ideil.Project.Viewer  -- round 5 B8
 import Ideil.Project.BlueprintCache  -- round 5 B9
@@ -505,7 +506,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   | .openUrl url => openUrl url  -- round 4 C2: a Markdown preview's http(s)/mailto link
   | .quit =>  -- round 5 B8: the terminal's viewer window and the site server go with the editor
     Ideil.Project.Viewer.stop
-    Ideil.Project.Serve.stopCurrent
+    Ideil.Project.Serve.stopAll
     sh := { sh with quit := true }
   | .redraw => sh := { sh with prev := none }
   | .docChanged => sh := { sh with changed := true }
@@ -541,6 +542,16 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
       let (ok, f) ← Ideil.Project.ThemeFile.save sp  -- F-4 (QA6-407): the path written
       return Event.app (.themeSaved ok f)
     sh := { sh with jobs := sh.jobs.push t }
+  -- D1: Help: Documentation: the manual's site served under its own key (beside a blueprint)
+  | .io .serveDocs =>
+    let ev ← match ← Ideil.Project.Docs.locate with
+      | .error why => pure (Event.app (.docsServed none why.message))
+      | .ok dir =>
+        try
+          let srv ← Ideil.Project.Serve.start dir Ideil.Project.Serve.docsKey
+          pure (Event.app (.docsServed (some srv.url) ""))
+        catch e => pure (Event.app (.docsServed none s!"Could not serve the documentation: {e}"))
+    sh := pushEvent sh ev
   -- F-12 (QA8-110): View ▸ Custom Theme reads the theme file again
   | .io .readThemeFile =>
     let t ← IO.asTask do
@@ -721,7 +732,9 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   | .io (.webTabGo id verb) => if let some go := pf.webTabGo then go id verb
   | .io (.serveSite dir) =>
     let ev ← try
-        let srv ← Ideil.Project.Serve.ensure dir
+        -- D1: keyed by the project root's realpath, beside the manual's server (`serveDocs`)
+        let key ← Ideil.Project.Session.canonical sh.st.bpRoot.toString
+        let srv ← Ideil.Project.Serve.start dir key
         pure (Event.app (.siteServed dir (some srv.url) ""))
       catch e => pure (Event.app (.siteServed dir none s!"{e}"))
     sh := pushEvent sh ev
@@ -750,7 +763,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
         | _ => return Event.app (.webEvent "viewer-other" 1 l)
       | none => return Event.app (.webEvent "viewerEnded" 0 "")
     sh := { sh with jobs := sh.jobs.push t }
-  | .io .stopSite => Ideil.Project.Serve.stopCurrent
+  | .io .stopSite => Ideil.Project.Serve.stop (← Ideil.Project.Session.canonical sh.st.bpRoot.toString)
   | .io (.findSource root rel line) =>
     let t ← IO.asTask (prio := .dedicated) do
       let p? ← try Ideil.Project.BlueprintAnchors.resolveSource root rel catch _ => pure none

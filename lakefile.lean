@@ -483,6 +483,12 @@ lean_lib R6A3Tests where
 lean_lib R6A4Tests where
   roots := #[`LeanTests.R6A4Resize]
 -- A3 end
+-- D1 begin
+/-- Round 6 D1 checks (`LeanTests/R6D1Help.lean`: keyed site servers, the Help menu, run by
+`ideil-gui-test`). -/
+lean_lib R6D1Tests where
+  roots := #[`LeanTests.R6D1Help]
+-- D1 end
 
 /-- The macOS SDK the GUI links against: `xcrun --show-sdk-path` (honours `SDKROOT`), unless that
 SDK's TAPI stubs name a target Lean 4.35's bundled `ld64.lld` rejects (`arm64e.x1-macos` since

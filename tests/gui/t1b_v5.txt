@@ -5,7 +5,7 @@ resize 1440 900 pt
 wait 1500
 expect 30000 diags != 0
 # the key reference: a pixel page (`help`), its close button
-menu View Key Reference
+menu Help Key Reference
 expect mode = help
 expect targets ~ help.close
 mouse wheel @help 3

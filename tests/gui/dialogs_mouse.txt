@@ -3,7 +3,7 @@
 # makes the tab dirty; IDEiL ▸ Quit IDEiL shows the quit dialog `[Save All] [Discard] [Cancel]` (a click on
 # [Cancel] keeps the app); File ▸ Close Tab shows the close dialog `[Save] [Discard] [Cancel]` ([Cancel]); a
 # double click selects `p` and Edit ▸ Find opens the bar on it: `[↓]` next, `[Aa]` match case, `[×]` closes;
-# View ▸ Key Reference: the wheel scrolls it, `[×]` closes it; the pointer resting on `hp` shows the hover box
+# Help ▸ Key Reference: the wheel scrolls it, `[×]` closes it; the pointer resting on `hp` shows the hover box
 # (embedded engine) and a click on its `Go to Definition` row jumps to the binder. Mouse-only:
 # wait/move/mouse/menu/resize/shot/quit steps; the cells are pinned by LeanTests/M1Dialogs.lean
 # (`ScriptCells`: the dialogs' `Dialog.rect`/`buttonCells`, `FindState.buttonCells`, `KeyMap.helpCloseCells`,
@@ -42,7 +42,7 @@ shot dialogs_find.png
 mouse press 137 37
 mouse release 137 37
 wait 300
-menu View Key Reference
+menu Help Key Reference
 wait 400
 mouse wheel 70 10 2
 wait 200

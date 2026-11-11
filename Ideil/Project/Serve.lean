@@ -1,11 +1,17 @@
 import Ideil.Rt.Net
+import Std.Data.HashMap
 
 /-!
 # In-process static site server (round 5 B8)
 
-`Serve.start root port?` serves the files under `root` (a built blueprint site,
-`_out/site/html-multi`) on `http://127.0.0.1:<port>/` until `Server.stop`: no child process (the
-round-4 `vbp build --serve` preview ran a server process tree). Loopback only.
+`Serve.listen root port?` serves the files under `root` (a built blueprint site,
+`_out/site/html-multi`, or the bundled manual) on `http://127.0.0.1:<port>/` until `Server.stop`:
+no child process (the round-4 `vbp build --serve` preview ran a server process tree). Loopback only.
+
+Several sites at once, one per *key*: `Serve.start root key` returns the running server
+of `key` when it serves `root`, else replaces it; `Serve.stop key`, `Serve.stopAll`. The keys in use
+are `docsKey` (the IDEiL manual, Help: Documentation) and, for a blueprint, the realpath of its
+project root (`Ideil.Project.Session.canonical`, in `Ideil.UI.App`), so a blueprint and the manual are served side by side.
 
 * One accept loop (a dedicated task polling the listening socket every 200 ms, so `stop` ends it)
   and one dedicated task per connection: read the request head (≤ 64 KiB, 10 s socket timeouts in
@@ -47,8 +53,11 @@ def percentDecode (s : String) : Option String := Id.run do
 
 /-- A parsed request: method, the raw target, the `Range` header. -/
 structure Request where
+  /-- The method (`GET`, `HEAD`, …). -/
   method : String
+  /-- The request target as sent (path, query, fragment; still percent-encoded). -/
   target : String
+  /-- The `Range` header's value, if any. -/
   range? : Option String := none
 deriving Repr, BEq, Inhabited
 
@@ -74,7 +83,9 @@ inductive Resolved where
   | file (segs : List String)
   /-- A directory: its `index.html`, after a redirect when the URL lacks the final `/`. -/
   | dir (segs : List String) (needsSlash : Bool)
+  /-- A `..` segment, a NUL or a backslash: refused (403). -/
   | forbidden
+  /-- Not a path (no leading `/`) or bad percent-encoding (400). -/
   | bad
 deriving Repr, BEq, Inhabited
 
@@ -202,17 +213,23 @@ partial def serveConn (root : System.FilePath) (c : Fd) : IO Unit := do
 
 /-- A running server. -/
 structure Server where
+  /-- The directory served. -/
   root : System.FilePath
+  /-- The loopback port it listens on. -/
   port : Nat
+  /-- The listening socket (closed by the accept loop once `stopRef` is set). -/
   listenFd : Fd
+  /-- Set by `Server.stop`; the accept loop checks it every 200 ms. -/
   stopRef : IO.Ref Bool
+  /-- The accept loop's task. -/
   loop : Task (Except IO.Error Unit)
 
 /-- `http://127.0.0.1:<port>/`. -/
 def Server.url (s : Server) : String := s!"http://127.0.0.1:{s.port}/"
 
-/-- Serve `root` on `127.0.0.1:port` (`none`: a free port). -/
-def start (root : System.FilePath) (port? : Option Nat := none) : IO Server := do
+/-- Serve `root` on `127.0.0.1:port` (`none`: a free port). Not registered under a key: the caller
+stops it (`Server.stop`). -/
+def listen (root : System.FilePath) (port? : Option Nat := none) : IO Server := do
   let (fd, port) ← Net.listen (port?.getD 0)
   let stopRef ← IO.mkRef false
   let loop ← IO.asTask (prio := .dedicated) do
@@ -229,27 +246,42 @@ def start (root : System.FilePath) (port? : Option Nat := none) : IO Server := d
 /-- Stop accepting (the loop closes the socket within 200 ms; connections in flight finish). -/
 def Server.stop (s : Server) : IO Unit := s.stopRef.set true
 
-/-- The process's site server (one at a time: a new root replaces it). -/
-initialize current : IO.Ref (Option Server) ← IO.mkRef none
+/-- The process's site servers by key (`start`). -/
+initialize servers : IO.Ref (Std.HashMap String Server) ← IO.mkRef {}
+
+/-- The key of the IDEiL manual's server (Help: Documentation). -/
+def docsKey : String := "docs"
 
 /-- Round 5 B7: the port tried first for `root`, the same in every run (41000–48999, below macOS's
 ephemeral range): a page's origin, and so its `localStorage` (the blueprint's light / dark choice,
 its sidebar state), stays the same across restarts. -/
 def preferredPort (root : System.FilePath) : Nat := 41000 + (hash root.toString).toNat % 8000
 
-/-- The server for `root`: the running one when it serves `root`, else a new one (the old stops) on
-`preferredPort root`, or on a free port when that one is taken. -/
-def ensure (root : System.FilePath) : IO Server := do
-  if let some s ← current.get then
+/-- The server of `key` serving `root`: the running one when it serves `root`, else a new one (the
+old one of that key stops) on `preferredPort root`, or on a free port when that one is taken (by
+another process, or by another key's server of the same root). Other keys' servers keep running. -/
+def start (root : System.FilePath) (key : String) : IO Server := do
+  if let some s := (← servers.get)[key]? then
     if s.root == root && !(← s.stopRef.get) then return s
     s.stop
-  let s ← try start root (some (preferredPort root)) catch _ => start root
-  current.set (some s)
+  let s ← try listen root (some (preferredPort root)) catch _ => listen root
+  servers.modify (·.insert key s)
   return s
 
-/-- Stop the process's site server, if any. -/
-def stopCurrent : IO Unit := do
-  if let some s ← current.get then s.stop
-  current.set none
+/-- The running server of `key`, if any. -/
+def get? (key : String) : IO (Option Server) := do
+  match (← servers.get)[key]? with
+  | some s => return if ← s.stopRef.get then none else some s
+  | none => return none
+
+/-- Stop the server of `key`, if any (the others keep running). -/
+def stop (key : String) : IO Unit := do
+  if let some s := (← servers.get)[key]? then s.stop
+  servers.modify (·.erase key)
+
+/-- Stop every site server of the process (the editor quits). -/
+def stopAll : IO Unit := do
+  for (_, s) in (← servers.get).toList do s.stop
+  servers.set {}
 
 end Ideil.Project.Serve

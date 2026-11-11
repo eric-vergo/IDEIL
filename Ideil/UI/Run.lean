@@ -29,6 +29,7 @@ import Ideil.UI.RunScratch  -- B6
 import Ideil.UI.RunDialog  -- M1
 import Ideil.UI.RunMouse  -- M2
 import Ideil.UI.RunSorries  -- B5
+import Ideil.UI.RunHelp  -- D1
 
 /-!
 # `Command.run` (WP2-P1)
@@ -80,6 +81,7 @@ def handlers : List CommandHandler := [
   RunScratch.handle,  -- round 4 B6: Lean: Scratchpad, the panel's Run / Clear / History
   RunTreeOps.handle, RunM2.handle,  -- round 4 M2: Explorer: New File… / New Folder… / Rename… / Delete…, Terminal: New Shell, Search: Run Last Search Again
   RunSorries.handle,  -- round 4 B5: Lean: Sorry Tracker
+  RunHelp.handle,  -- D1: Help: Documentation, About IDEiL
   RunCore.handle]
 
 /-- Run command `c`. -/

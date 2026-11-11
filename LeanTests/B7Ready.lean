@@ -109,9 +109,9 @@ def run (check : Check) : IO Unit := do
     (pp == Ideil.Project.Serve.preferredPort "tests/fixtures/web-site" && 41000 ≤ pp && pp < 49000) s!"{pp}"
   -- the port may be taken by another process: then any free port is fine
   let busy ← (try (do let (fd, _) ← Ideil.Rt.Net.listen pp; fd.close; pure false) catch _ => pure true)
-  let srv ← Ideil.Project.Serve.ensure "tests/fixtures/web-site"
-  check "B7 ensure: on the preferred port (when it was free)" (srv.port == pp || !busy) s!"{srv.port} {pp}"
-  Ideil.Project.Serve.stopCurrent
+  let srv ← Ideil.Project.Serve.start "tests/fixtures/web-site" "B7"
+  check "B7 start: on the preferred port (when it was free)" (srv.port == pp || !busy) s!"{srv.port} {pp}"
+  Ideil.Project.Serve.stop "B7"
   -- 4. nothing left of the reader and the queue
   let titles := Command.all.map (·.title)
   check "B7 no reader / work-queue command" (!titles.any (fun t => t == "Blueprint: Open Reader" || t == "Blueprint: Work Queue" ||

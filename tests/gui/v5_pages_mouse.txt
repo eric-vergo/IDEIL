@@ -3,7 +3,7 @@
 # scripts/v3-shots.sh (tests/fixtures/v3review, Dark 2026, engine off).
 resize 1440 900 pt
 wait 2500
-menu View Key Reference
+menu Help Key Reference
 wait 500
 shot v5_help.png
 mouse wheel @help 3

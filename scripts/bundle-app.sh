@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build dist/IDEiL.app (macOS, Apple Silicon): the raylib editor as a double-clickable app.
 #
-#   bash scripts/bundle-app.sh [--test] [--dmg] [--install] [--out DIR]
+#   bash scripts/bundle-app.sh [--test] [--dmg] [--install] [--no-docs] [--out DIR]
 #
 # Contents/MacOS/IDEiL      lake build ideil-gui, renamed: the only executable (CFBundleExecutable).
 #                           WP3-U3b: c/ideil_gui_cocoa.m takes the Finder document (Apple Event)
@@ -18,24 +18,28 @@
 #                           credits with the Codicons attribution);
 #                           round 6 M2: katex/ (vendor/katex: KaTeX 0.19.1, MIT, and IDEiL's page.html; the
 #                           math renderer's page, found by IdeilGui.Raylib.katexDir)
+#                           round 6 D1: docs/html-multi (the IDEiL manual, manual/ built by scripts/docs-build.sh,
+#                           which skips the build when manual/_out is fresh; Help ▸ Documentation serves it, found
+#                           by Ideil.Project.Docs.locate)
 # The Lean toolchain is NOT bundled: the app needs elan with Lean 4.35.0 at ~/.elan, as the
 # terminal `ideil` does (the app explains this if elan is missing).
 # --test   opens the app on a copy of tests/fixtures/ok.lean twice (document event, argv),
 #          each run closing itself after IDEIL_GUI_QUIT_MS and leaving a canvas PNG
 # --dmg    also writes dist/IDEiL-<version>-arm64.dmg
 # --install copies the app to /Applications (or ~/Applications when that is not writable)
+# --no-docs leaves the manual out (Help ▸ Documentation then says it is not built)
 # CODESIGN_IDENTITY (or IDEIL_SIGN_IDENTITY) overrides the ad-hoc signature ("-"), see docs/MAC-APP.md; RAYLIB_PREFIX as in the lakefile.
 set -eu
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 # shellcheck disable=SC1091
 source scripts/env.sh
-out=dist; test=0; dmg=0; install=0
+out=dist; test=0; dmg=0; install=0; docs=1
 while [ $# -gt 0 ]; do
   case "$1" in
-    --test) test=1 ;; --dmg) dmg=1 ;; --install) install=1 ;;
+    --test) test=1 ;; --dmg) dmg=1 ;; --install) install=1 ;; --no-docs) docs=0 ;;
     --out) out="$2"; shift ;;
-    *) echo "usage: $0 [--test] [--dmg] [--install] [--out DIR]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--test] [--dmg] [--install] [--no-docs] [--out DIR]" >&2; exit 2 ;;
   esac; shift
 done
 [ "$(uname -s)" = Darwin ] || { echo "bundle-app: macOS only" >&2; exit 2; }
@@ -74,6 +78,13 @@ cp mac/logo.png "$app/Contents/Resources/logo.png"
 cp vendor/codicons/codicon.ttf "$app/Contents/Resources/codicon.ttf"  # round 5 V1
 cp mac/Credits.html "$app/Contents/Resources/Credits.html"
 rm -rf "$app/Contents/Resources/katex"; cp -R vendor/katex "$app/Contents/Resources/katex"  # round 6 M2
+if [ "$docs" = 1 ]; then  # round 6 D1: the manual (built only when its inputs changed)
+  echo "== docs (scripts/docs-build.sh)"
+  bash scripts/docs-build.sh 2>&1 | sed 's/^/   /'
+  [ "${PIPESTATUS[0]}" = 0 ] || { echo "bundle-app: the docs gate failed (--no-docs to bundle without the manual)" >&2; exit 1; }
+  mkdir -p "$app/Contents/Resources/docs"
+  cp -R manual/_out/html-multi "$app/Contents/Resources/docs/html-multi"
+fi
 bins=("$macos/IDEiL"); [ -n "$dylib" ] && bins+=("$fw/$base")
 if otool -L "${bins[@]}" | grep -q /opt/homebrew; then
   echo "bundle-app: a Homebrew path is still referenced:" >&2; otool -L "${bins[@]}" | grep /opt/homebrew >&2; exit 1
@@ -114,6 +125,12 @@ if [ "$test" = 1 ]; then
   done
   grep -q "KaTeX" "$app/Contents/Resources/Credits.html" || { echo "   FAIL: Credits.html lacks KaTeX"; exit 1; }
   echo "   resources: PASS (katex/ with its MIT licence, Credits.html names KaTeX)"
+  if [ "$docs" = 1 ]; then  # round 6 D1
+    for f in index.html User-Guide/index.html API-Reference/index.html -verso-data/ideil-logo.png; do
+      [ -s "$app/Contents/Resources/docs/html-multi/$f" ] || { echo "   FAIL: Contents/Resources/docs/html-multi/$f missing"; exit 1; }
+    done
+    echo "   resources: PASS (docs/html-multi: the manual, $(du -sh "$app/Contents/Resources/docs" | cut -f1))"
+  fi
   echo "== test: open the app on ok.lean (document event, then argv)"
   work="$(mktemp -d /tmp/ideil-app.XXXXXX)"
   cp tests/fixtures/ok.lean "$work/ok.lean"
