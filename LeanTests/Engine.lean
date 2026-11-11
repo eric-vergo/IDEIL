@@ -7,6 +7,7 @@ import Ideil.Engine.Embedded.GoalHover
 import Ideil.Engine.Embedded.CodeActions
 import Ideil.UI.EngineBridge
 import LeanTests.Support.Check
+import LeanTests.R6B3Client
 
 /-!
 `ideil-engine-test`: unit tests of the embedded engine's pure helpers that need `Lean.*`
@@ -768,6 +769,7 @@ def main : IO UInt32 := do
   scratchRunawayTests r  -- F-2 (QA7-202)
   scratchRssCapTests r  -- F-3 (QA7-311)
   embeddedScratchGuardTests r  -- FV (QA7-502)
+  LeanTests.R6B3Client.run (fun n ok d => check r n ok d)  -- the engine client
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

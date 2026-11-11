@@ -345,3 +345,4 @@ test_libs
   | R6M2Tests R6M2Math  -- rendered math (KaTeX bitmaps)
   | R6S5Tests R6S5Resident  -- resident blueprint build
   | R6B2Tests R6B2Helpers  -- the shared production helpers (B2)
+  | R6B3Tests R6B3Client  -- the engine client (run by `ideil-engine-test`)
