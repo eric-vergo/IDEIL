@@ -1,5 +1,6 @@
 import Ideil.UI.View
 import Ideil.UI.Codicon
+import Ideil.UI.VM.Types
 
 /-!
 # The title bar (the command bar row) in pixels (round 5 V3)
@@ -10,8 +11,9 @@ nothing that way) at the left, the command center in the middle (`commandCenter.
 border, radius 6, 22 high, at most 38 % of the window and 600: the search icon and
 `file — workspace`, 12 points), the layout toggles at the right (`layout-sidebar-left`,
 `layout-panel`, `layout-sidebar-right` for the infoview; the shown ones in the foreground colour).
-Each item stands for its cell of the bar row (`Layout.barCols`, `barBox`), so the bar's cell rules
-apply (`cellAt?`).
+Each item stands for its cell of the bar row (`Layout.barCols`, `barBox`, `cellOf`), so the bar's
+cell rules apply. The controls are semantic targets (`Target`): the bar's hit rectangles (`hits`) give
+both its named targets and its layer of the GUI hit map (`layer`).
 -/
 
 namespace Ideil.UI.PxTitle
@@ -30,37 +32,59 @@ def offOf (cp : Nat) : Nat :=
   if cp == cpSide then Codicon.cp "layout-sidebar-left-off" else if cp == cpPanel then Codicon.cp "layout-panel-off"
   else if cp == cpInfo then Codicon.cp "layout-sidebar-right-off" else cp
 
-/-- The bar's items: (key, icon, box, the cell it stands for). -/
-def items (s : State) : Array (String × Nat × PxRect × (Nat × Nat)) := Id.run do
-  let l := layout s
+/-- A title bar control. -/
+inductive Target
+  /-- The `≡` application menu. -/
+  | menu
+  | back | forward
+  /-- The layout toggles. -/
+  | sidebar | panel | infoview
+  /-- The command center. -/
+  | centre
+deriving Repr, BEq, Inhabited
+
+instance : VM.Named Target where
+  name
+    | .menu => "title.menu" | .back => "title.back" | .forward => "title.forward"
+    | .sidebar => "title.sidebar" | .panel => "title.panel" | .infoview => "title.infoview"
+    | .centre => "title.centre"
+
+/-- The cell of the bar row a control stands for (`Layout.barCols`, `barBox`). -/
+def cellOf (l : Layout) : Target → Nat × Nat
+  | .menu => (Layout.barMenuCol, l.commandBar.y)
+  | .back => (l.barCols.1, l.commandBar.y)
+  | .forward => (l.barCols.2.1, l.commandBar.y)
+  | .sidebar => (l.barCols.2.2.1, l.commandBar.y)
+  | .panel => (l.barCols.2.2.2.1, l.commandBar.y)
+  | .infoview => (l.barCols.2.2.2.2, l.commandBar.y)
+  | .centre => (l.barBox.x + 1, l.commandBar.y)
+
+/-- The bar's items: (control, icon, box, the cell it stands for). -/
+def items (s : State) (l : Layout := layout s) : Array (Target × Nat × PxRect × (Nat × Nat)) := Id.run do
   let some p := l.px | return #[]
   if p.title.isEmpty then return #[]
   let t := p.title
   let y := t.y + (t.h - min t.h 22) / 2
-  let (cb, cf, cs, cp, ci) := l.barCols
-  let row := l.commandBar.y
+  let (_, _, cs, _, _) := l.barCols
   let b := l.barBox
-  let box (x : Nat) : PxRect := ⟨x, y, 22, 22⟩
+  let item (k : Target) (cp x : Nat) : Target × Nat × PxRect × (Nat × Nat) := (k, cp, ⟨x, y, 22, 22⟩, cellOf l k)
   -- round 5 V4: after the traffic lights when the title bar is unified (`PxGeom.titleInset`)
   let x0 := p.geom.titleInset
-  let mut out := #[("title.menu", cpMenu, box (x0 + 8), (Layout.barMenuCol, row)), ("title.back", cpBack, box (x0 + 34), (cb, row)),
-    ("title.forward", cpFwd, box (x0 + 58), (cf, row))]
+  let mut out := #[item .menu cpMenu (x0 + 8), item .back cpBack (x0 + 34), item .forward cpFwd (x0 + 58)]
   let r := t.x + t.w
   if cs > b.x + b.w then
-    out := out ++ #[("title.sidebar", cpSide, box (r - min r 86), (cs, row)), ("title.panel", cpPanel, box (r - min r 60), (cp, row)),
-      ("title.infoview", cpInfo, box (r - min r 34), (ci, row))]
+    out := out ++ #[item .sidebar cpSide (r - min r 86), item .panel cpPanel (r - min r 60), item .infoview cpInfo (r - min r 34)]
   return out
 
 /-- The command center's box (centred). -/
-def centre (s : State) : Option PxRect := do
-  let l := layout s
+def centre (s : State) (l : Layout := layout s) : Option PxRect := do
+  let _ := s
   let p ← l.px
   if p.title.isEmpty || l.barBox.isEmpty then none
   let w := min 600 (p.window.w * 38 / 100)
   return ⟨(p.window.w - min p.window.w w) / 2, p.title.y + (p.title.h - min p.title.h 22) / 2, w, 22⟩
 
-def ops (s : State) : Array ChromeOp := Id.run do
-  let l := layout s
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some p := l.px | return #[]
   if p.title.isEmpty then return #[]
   let m := s.uiMetrics
@@ -68,7 +92,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
   let fg := s.theme.fgOr .titleBar th.dim.fg
   let fgOn := th.editor.fg
   let mut out := #[]
-  if let some c := centre s then
+  if let some c := centre s l then
     let hov := s.hoverPt.any fun (x, y) => c.contains x y
     out := out.push (.rect c.x c.y c.w c.h (if hov then s.theme.bgOr .toolbarHoverBg (s.theme.bgOr .commandBar th.tabActiveBg) else s.theme.bgOr .commandBar th.tabActiveBg) 6)
     out := out.push (.stroke c.x c.y c.w c.h (s.theme.fgOr .commandBarBorder th.borderLine) 1 6)
@@ -80,43 +104,41 @@ def ops (s : State) : Array ChromeOp := Id.run do
     if m.icons then out := out.push (.icon cpSearch x0 (c.y + 3) 16 (s.theme.fgOr .commandBar fg))
     out := out.push (.text (x0 + (if m.icons then 20 else 0)) (c.y + (22 - min 22 (m.lineBox 12)) / 2) txt 12 (s.theme.fgOr .commandBar fgOn))
   if m.icons then
-    for (k, cp, b, _) in items s do
+    for (k, cp, b, _) in items s l do
       -- F-3 (FINDINGS-3 V-4): Go Forward is lit only with a place to go to other than here (a
       -- forward entry equal to the current place goes nowhere), and a dimmed arrow takes no hover
       let here := s.navHere?
       let on := match k with
-        | "title.back" => !s.nav.back.isEmpty | "title.forward" => s.nav.fwd.any (some · != here)
-        | "title.sidebar" => !l.sidebar.isEmpty | "title.panel" => !l.panel.isEmpty | "title.infoview" => !l.infoview.isEmpty
+        | .back => !s.nav.back.isEmpty | .forward => s.nav.fwd.any (some · != here)
+        | .sidebar => !l.sidebar.isEmpty | .panel => !l.panel.isEmpty | .infoview => !l.infoview.isEmpty
         | _ => true
-      let nav := k == "title.back" || k == "title.forward"
+      let nav := k == .back || k == .forward
       let hov := (on || !nav) && s.hoverPt.any fun (x, y) => b.contains x y
       if hov then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
       -- round 5 V4: VS Code's layout toggles: the filled icon while the part is shown, its `-off`
       -- outline while hidden; the infoview on but yielding to a split (F-12, QA8-103): filled, dim
-      let yields := k == "title.infoview" && !on && s.prefs.infoview && s.other?.isSome &&
+      let yields := k == .infoview && !on && s.prefs.infoview && s.other?.isSome &&
         !(layout { s with other? := none }).infoview.isEmpty
-      let toggle := k == "title.sidebar" || k == "title.panel" || k == "title.infoview"
+      let toggle := k == .sidebar || k == .panel || k == .infoview
       let cp := if toggle && !on && !yields then offOf cp else cp
       out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (if on || (toggle && !yields) then fgOn else fg))
   return out
 
-/-- The cell a point on the title bar stands for: an item's, the command center's (its first
-cell); elsewhere no cell. `none`: not on the bar. -/
-def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
-  let l := layout s
+/-- The bar's hit rectangles: its items, then the command center. -/
+def hits (s : State) (l : Layout := layout s) : VM.Hits Target :=
+  (items s l).map (fun (k, _, b, _) => (k, b)) ++ ((centre s l).map fun c => #[(.centre, c)]).getD #[]
+
+/-- The bar's layer of the GUI hit map: a control stands for its cell of the bar row, the rest of
+the bar for no cell; `none` without the bar. -/
+def layer (s : State) (l : Layout := layout s) : Option VM.Layer := do
   let p ← l.px
-  if !p.title.contains x y then none
-  if let some (_, _, _, c) := (items s).find? (·.2.2.1.contains x y) then return c
-  if let some c := centre s then
-    if c.contains x y then return (l.barBox.x + 1, l.commandBar.y)
-  return (s.cols, s.rows)
+  return VM.Layer.ofHits .title p.title (hits s l) fun k => let (c, r) := cellOf l k; .cell c r
 
 /-- Round 5 V4: the rectangles of the title row's controls (flattened x y w h), for the unified
 title bar: a press elsewhere on the row drags the window. -/
-def noDrag (s : State) : Array Nat :=
-  ((items s).map (·.2.2.1) ++ (centre s).toArray).flatMap fun r => #[r.x, r.y, r.w, r.h]
+def noDrag (s : State) (l : Layout := layout s) : Array Nat :=
+  ((items s l).map (·.2.2.1) ++ (centre s l).toArray).flatMap fun r => #[r.x, r.y, r.w, r.h]
 
-def targets (s : State) : Array (String × PxRect) :=
-  (items s).map (fun (k, _, b, _) => (k, b)) ++ ((centre s).map fun c => #[("title.centre", c)]).getD #[]
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := (hits s l).named
 
 end Ideil.UI.PxTitle

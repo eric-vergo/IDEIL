@@ -27,10 +27,9 @@ structure Geo where
   cells : Rect
 deriving Inhabited
 
-def geo? (s : State) : Option Geo := do
+def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   if s.cur.kind != .themeEditor then none
   let p ← s.cur.themeEd.picker
-  let l := layout s
   let px ← l.px
   let r ← ThemeEditor.pickerRect s l
   if r.isEmpty then none
@@ -43,8 +42,8 @@ def geo? (s : State) : Option Geo := do
 def cellsAt (G : Geo) (c r n : Nat) : PxRect :=
   ⟨G.box.x + c * G.box.w / boxW, G.box.y + r * G.ch, (c + n) * G.box.w / boxW - c * G.box.w / boxW, G.ch⟩
 
-def ops (s : State) : Array ChromeOp := Id.run do
-  let some G := geo? s | return #[]
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
+  let some G := geo? s l | return #[]
   let th := s.theme
   let m := s.uiMetrics
   let b := G.box
@@ -138,8 +137,8 @@ def ops (s : State) : Array ChromeOp := Id.run do
       out := out.push (.text hr.x (mid hr 11) "Tab: next field" 11 th.dim.fg)
   return out
 
-def targets (s : State) : Array (String × PxRect) := Id.run do
-  let some G := geo? s | return #[]
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
+  let some G := geo? s l | return #[]
   let mut out := #[("picker", G.box)]
   for (bt, bx, bw, _) in buttonCells do
     out := out.push (s!"picker.button:{match bt with | .ok => "OK" | .cancel => "Cancel" | .dflt => "Default"}", cellsAt G bx buttonRow bw)

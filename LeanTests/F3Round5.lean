@@ -134,7 +134,7 @@ def caretRounding (check : Check) : IO Unit := do
   let cw := p.geom.cellW
   let at_ (pct : Nat) : Nat × Nat := ((t.x * 100 + (l.text.x + 1 - t.src.x) * cw + pct * cw / 100 + 50) / 100, p.textTop + 4)
   let press (xy : Nat × Nat) : State :=
-    let m := IdeilGui.remapMouse s { kind := .press, button := .left, col := 0, row := 0, pt := some xy }
+    let m := IdeilGui.remapMouse (VM.Hit.Map.of s) { kind := .press, button := .left, col := 0, row := 0, pt := some xy }
     (update (update s (.mouse m)).1 (.mouse { m with kind := .release })).1
   let s75 := press (at_ 80)
   let s25 := press (at_ 20)
@@ -330,7 +330,7 @@ def visualS3 (check : Check) : IO Unit := do
   let d := { s with drag := some .sidebarBorder }
   let (d1, _) := update d (.mouse { kind := .drag, button := .left, col := l.sidebar.x + 1, row := 5, pt := some (60, 300) })
   check "V-7 the side bar's minimum: 170 points" (d1.prefs.sidebarPt == 170) s!"{d1.prefs.sidebarPt}"
-  let some (_, _, b, _) := (PxTitle.items s).find? (·.1 == "title.forward") | check "V-4 forward" false ""; return
+  let some (_, _, b, _) := (PxTitle.items s).find? (·.1 == PxTitle.Target.forward) | check "V-4 forward" false ""; return
   let ops := PxTitle.ops { s with hoverPt := some (b.x + 3, b.y + 3) }
   check "V-4 Go Forward without forward history: no hover pill under the pointer"
     (!ops.any fun | .rect x y w h _ _ => x == b.x && y == b.y && w == b.w && h == b.h | _ => false) ""

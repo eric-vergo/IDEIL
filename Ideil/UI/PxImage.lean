@@ -16,9 +16,8 @@ namespace Ideil.UI.PxImage
 open Ideil.Term
 
 /-- The controls: (action, icon or 0 for text, label, box, first cell column). -/
-def controls (s : State) : Array (RunImage.Action × Nat × String × PxRect × Nat) := Id.run do
+def controls (s : State) (l : Layout := layout s) : Array (RunImage.Action × Nat × String × PxRect × Nat) := Id.run do
   if !s.cur.kind.isImage || s.overlay.isSome then return #[]
-  let l := layout s
   let some p := l.px | return #[]
   if l.text.h < 2 then return #[]
   let (x0, y0) := p.cellPt p.tiles l.text.x l.text.y
@@ -35,11 +34,10 @@ def controls (s : State) : Array (RunImage.Action × Nat × String × PxRect × 
     x := x + w + 4
   return out
 
-def ops (s : State) : Array ChromeOp := Id.run do
-  let cs := controls s
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
+  let cs := controls s l
   if cs.isEmpty then return #[]
-  let some p := (layout s).px | return #[]
-  let l := layout s
+  let some p := l.px | return #[]
   let th := s.theme
   let m := s.uiMetrics
   let bg := th.editor.bg
@@ -61,12 +59,13 @@ def ops (s : State) : Array ChromeOp := Id.run do
   return out
 
 /-- The cell a point on a control stands for (its label's middle cell). -/
-def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
-  let (_, _, _, _, c) ← (controls s).find? (·.2.2.2.1.contains x y)
-  return (c + 1, (layout s).text.y)
+def cellAt? (s : State) (x y : Nat) (l : Layout := layout s)
+    (cs : Array (RunImage.Action × Nat × String × PxRect × Nat) := controls s l) : Option (Nat × Nat) := do
+  let (_, _, _, _, c) ← cs.find? (·.2.2.2.1.contains x y)
+  return (c + 1, l.text.y)
 
-def targets (s : State) : Array (String × PxRect) :=
-  (controls s).map fun (a, _, _, b, _) =>
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) :=
+  (controls s l).map fun (a, _, _, b, _) =>
     (s!"image.{match a with | .fit => "fit" | .actual => "actual" | .zoomIn => "zoomIn" | .zoomOut => "zoomOut"}", b)
 
 end Ideil.UI.PxImage

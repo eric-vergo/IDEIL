@@ -211,8 +211,7 @@ def placement : Placement := .packed
 
 /-- The status bar as pixel chrome: the band's background, the slack strip above it (the message
 row's background), the pieces. Empty without `State.pxGeom`. -/
-def statusOps (s : State) : Array ChromeOp := Id.run do
-  let l := layout s
+def statusOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some p := l.px | return #[]
   if l.status.isEmpty then return #[]
   let st := s.theme.status
@@ -227,34 +226,40 @@ def statusOps (s : State) : Array ChromeOp := Id.run do
 
 /-- The cell column of the status item under the point `(x, y)`, `none` when the point is not on
 an item of the band. -/
-def statusCol? (s : State) (x y : Nat) : Option Nat := do
-  let l := layout s
+def statusCol? (s : State) (x y : Nat) (l : Layout := layout s) : Option Nat := do
   let p ← l.px
   if !p.status.contains x y then none
   hitCol (segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW placement) placement p.geom.cellW p.statusItems.x x
 
 /-- Every pixel chrome op of the frame (V1: the status bar; V3: the tab strips). -/
-def ops (s : State) : Array ChromeOp := PxWelcome.ops s ++ PxThemeEd.ops s ++ PxThemeSample.ops s ++ PxPicker.ops s ++ PxGutter.ops s ++ PxWeb.ops s ++ PxTitle.ops s ++ PxSide.ops s ++ PxTabs.ops s ++ PxInfo.ops s ++ PxInfoBody.ops s ++ PxCrumbs.ops s ++ PxPanel.ops s ++ PxPanelList.allOps s ++ PxImage.ops s ++ PxDiff.ops s ++ PxScroll.ops s ++ statusOps s
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
+  PxWelcome.ops s l ++ PxThemeEd.ops s l ++ PxThemeSample.ops s l ++ PxPicker.ops s l ++ PxGutter.ops s l ++
+  PxWeb.ops s l ++ PxTitle.ops s l ++ PxSide.ops s l ++ PxTabs.ops s l ++ PxInfo.ops s l ++ PxInfoBody.ops s l ++
+  PxCrumbs.ops s l ++ PxPanel.ops s l ++ PxPanelList.allOps s l ++ PxImage.ops s l ++ PxDiff.ops s l ++
+  PxScroll.ops s l ++ statusOps s l
 
 /-- Round 5 V4: the pixel overlays' boxes (find widget, toast, quick pick, menus, dialog): a native web
 view gets a hole there (`Backend.webViewHoles`), so no overlay is ever hidden under a page. -/
-def overlayRects (s : State) : Array PxRect :=
-  (PxFind.geo? s).toArray.map (·.box) ++ (PxDialog.toasts s).map (·.1) ++
-  (PxPick.geo? s).toArray.map (·.box) ++ (PxMenu.boxes s).map (·.box) ++ (PxDialog.geo? s).toArray.map (·.box) ++
-  PxHover.boxes s ++ (PxHelp.geo? s).toArray.map (·.box)  -- round 5 V5
+def overlayRects (s : State) (l : Layout := layout s) : Array PxRect :=
+  (PxFind.geo? s l).toArray.map (·.box) ++ (PxDialog.toasts s l).map (·.1) ++
+  (PxPick.geo? s l).toArray.map (·.box) ++ (PxMenu.boxes s l).map (·.box) ++ (PxDialog.geo? s l).toArray.map (·.box) ++
+  PxHover.boxes s l ++ (PxHelp.geo? s l).toArray.map (·.box)  -- round 5 V5
 
 /-- Round 5 V3: the overlays in pixels (over everything): the quick pick, the context menus. -/
 
-def overlayOps (s : State) : Array ChromeOp := PxHover.ops s ++ PxFind.ops s ++ PxDialog.toastOps s ++ PxPick.ops s ++ PxMenu.ops s ++ PxDialog.dialogOps s ++ PxHelp.ops s
+def overlayOps (s : State) (l : Layout := layout s) : Array ChromeOp :=
+  PxHover.ops s l ++ PxFind.ops s l ++ PxDialog.toastOps s l ++ PxPick.ops s l ++ PxMenu.ops s l ++
+  PxDialog.dialogOps s l ++ PxHelp.ops s l
 
 /-- Round 5 V3: the text cursor of a pixel overlay (the quick pick's input), if one has it. -/
-def cursor? (s : State) : Option (Nat × Nat) := ((PxPick.cursor? s).orElse fun _ => PxSide.inputCursor? s).orElse fun _ => PxFind.cursor? s  -- V7: the tree's inline input
+def cursor? (s : State) (l : Layout := layout s) : Option (Nat × Nat) :=
+  ((PxPick.cursor? s l).orElse fun _ => PxSide.inputCursor? s l).orElse fun _ => PxFind.cursor? s l  -- V7: the tree's inline input
 
 /-- Round 5 V5: a UI input's caret is 1 point wide (the browser's, in `input.foreground`; the
 editor's stays 2: `editor.cursorWidth`), as high as the 13 point line box, at `cursor?`'s point
 (whose 18 point box it is centred in). -/
-def caretOps (s : State) : Array ChromeOp :=
-  match cursor? s with
+def caretOps (s : State) (l : Layout := layout s) : Array ChromeOp :=
+  match cursor? s l with
   | some (x, y) =>
     let h := s.uiMetrics.lineBox 13
     let fg := match (s.theme.get .input).fg with | .default => s.theme.editor.fg | c => c

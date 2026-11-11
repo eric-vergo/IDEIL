@@ -15,9 +15,8 @@ namespace Ideil.UI.PxThemeSample
 
 open Ideil.Term ThemeEditor
 
-def ops (s : State) : Array ChromeOp := Id.run do
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   if s.cur.kind != .themeEditor || s.cur.themeEd.picker.isSome then return #[]
-  let l := layout s
   let some p := l.px | return #[]
   let some g := sampleGeo (area l) | return #[]
   let th := s.theme

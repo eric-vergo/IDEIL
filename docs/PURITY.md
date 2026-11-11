@@ -241,6 +241,7 @@ cells.
 | `tests/scenarios/**` | fixture | Test data | The terminal scenarios: step files in the harness's own language, run by tests/pty/test_scenarios.py. | Test scripts in a small step language read by the harness. | Apache-2.0 | — |
 | `tests/gui/*.txt` | fixture | Test data | The scripted GUI's step files (IdeilGui/Script.lean reads them). | Test scripts in the GUI's step language. | Apache-2.0 | — |
 | `tests/gui/golden/**` | fixture | Test data | Golden images of the chrome's stable states (tests/gui/golden.sh). | Images. | Apache-2.0 | — |
+| `tests/b5/hit-digests.txt` | fixture | Test data | The GUI hit path's and composed frame's digests per state, written before the view-model refactor and checked by `LeanTests/R6B5aHit.lean`. | A table of digests read by a Lean test. | Apache-2.0 | — |
 | `tests/gui/docs_project/**` | fixture | Test data | A small Lean project the manual's screenshots are taken on. | Test input. | Apache-2.0 | — |
 | `tests/harness/package.json` | config | Test suites and harness | The Node harness's npm dependencies (node-pty, xterm-headless, playwright). | npm's format. | Apache-2.0 | — |
 | `tests/harness/package-lock.json` | config | Test suites and harness | Their pinned versions. | npm's lock file. | Apache-2.0 | — |

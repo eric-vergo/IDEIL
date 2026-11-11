@@ -42,9 +42,8 @@ structure Geo where
   replace : Option PxRect
 deriving Inhabited
 
-def geo? (s : State) : Option Geo := do
+def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   let f ← s.find?
-  let l := layout s
   let p ← l.px
   if l.find.isEmpty then none
   let ed := p.tiles.find? (·.name == "editor") |>.map p.tileRect |>.getD p.editor
@@ -70,8 +69,8 @@ def geo? (s : State) : Option Geo := do
   return { f, cells := l.find, box := ⟨x, y, w, h⟩, toggle := ⟨x + 2, y + 5, 18, if rows == 2 then 57 else 24⟩,
            input, count, buttons, replace }
 
-def ops (s : State) : Array ChromeOp := Id.run do
-  let some G := geo? s | return #[]
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
+  let some G := geo? s l | return #[]
   let m := s.uiMetrics
   let th := s.theme
   let f := G.f
@@ -111,8 +110,8 @@ def ops (s : State) : Array ChromeOp := Id.run do
   return out
 
 /-- The focused field's text cursor. -/
-def cursor? (s : State) : Option (Nat × Nat) := do
-  let G ← geo? s
+def cursor? (s : State) (l : Layout := layout s) : Option (Nat × Nat) := do
+  let G ← geo? s l
   if !G.f.focused then none
   let (r, text) ← match G.f.field with
     | .find => some (G.input, G.f.query)
@@ -121,8 +120,9 @@ def cursor? (s : State) : Option (Nat × Nat) := do
   return (r.x + 4 + s.uiMetrics.widthPt font 400 pre, r.y + (r.h - min r.h 18) / 2)
 
 /-- The cell a point on the widget stands for (`none`: not on it). -/
-def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
-  let G ← geo? s
+def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (G? : Option Geo := geo? s l) :
+    Option (Nat × Nat) := do
+  let G ← G?
   if !G.box.contains x y then none
   let rc := G.cells
   let cellOf (b : FindButton) : Option (Nat × Nat) :=
@@ -135,13 +135,13 @@ def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
   return (s.cols, s.rows)
 
 /-- The chevron: Replace (opens the replace row). -/
-def toggleAt? (s : State) (x y : Nat) : Bool :=
-  match geo? s with
+def toggleAt? (s : State) (x y : Nat) (l : Layout := layout s) (G? : Option Geo := geo? s l) : Bool :=
+  match G? with
   | some G => G.toggle.contains x y && !G.f.showReplace
   | none => false
 
-def targets (s : State) : Array (String × PxRect) := Id.run do
-  let some G := geo? s | return #[]
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
+  let some G := geo? s l | return #[]
   let key : FindButton → String
     | .prev => "prev" | .next => "next" | .matchCase => "case" | .close => "close"
     | .replaceOne => "replace" | .replaceAll => "replaceAll"

@@ -45,7 +45,7 @@ def infoview (check : Check) : IO Unit := do
      ops.any (fun | .rect x y _ 26 _ 4 => x == rb.x && y == rb.y | _ => false)) s!"{repr rb}"
   -- the button's upper part (over the blank row) is the restart row's cell
   let some rr := rs.find? (·.role == .restart) | check "V6 infoview: restart row" false ""; return
-  let c := PxFrame.toCell s (rb.x + 10) (rb.y + 2) true
+  let c := (VM.Hit.Map.of s).cellAt? (rb.x + 10) (rb.y + 2) true
   check "V6 infoview: a press on the button's top edge is the restart row"
     (c.map (·.2) == some ((layout s).infoview.y + 1 + (rs.findIdx? (·.k == rr.k)).get!)) s!"{c}"
   check "V6 infoview: targets infoview.section:Tactic_state and infoview.goal:1 / 2"
@@ -72,8 +72,8 @@ def panel (check : Check) : IO Unit := do
   let some f0 := PxTargets.find? ss "panel.file:A.lean" | check "V6 search: file target" false ""; return
   let l := layout ss
   check "V6 search: a match row stands for its cell row, a file row for its first match's"
-    (PxFrame.toCell ss (r1.x + 30) (r1.y + 5) true == some (l.panel.x + 2, l.panel.y + 2) &&
-     PxFrame.toCell ss (f0.x + 30) (f0.y + 5) true == some (l.panel.x + 2, l.panel.y + 1) && f0.y < r1.y) ""
+    ((VM.Hit.Map.of ss).cellAt? (r1.x + 30) (r1.y + 5) true == some (l.panel.x + 2, l.panel.y + 2) &&
+     (VM.Hit.Map.of ss).cellAt? (f0.x + 30) (f0.y + 5) true == some (l.panel.x + 2, l.panel.y + 1) && f0.y < r1.y) ""
   -- sorries: the glyph as a codicon, the place dim
   let rows : Array AuditRow := #[{ text := "? A.lean:2:3  a1", ok := false }, { text := "✓ B.lean:1:1  b1", ok := true }]
   let sr := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .sorries, sorryRows := rows, sorriesUsed := true } }
@@ -87,7 +87,7 @@ def panel (check : Check) : IO Unit := do
   let lo := layout sr
   check "V6 panel buttons: Refresh is a header icon action standing for the [Refresh] cell"
     ((PxPanel.ops sr).any (fun | .icon c x _ 16 _ _ => c == Codicon.cp "refresh" && x == rb.x + 3 | _ => false) &&
-     PxFrame.toCell sr (rb.x + 5) (rb.y + 5) true == some (lo.panel.x + 2, lo.panel.y + 1)) ""
+     (VM.Hit.Map.of sr).cellAt? (rb.x + 5) (rb.y + 5) true == some (lo.panel.x + 2, lo.panel.y + 1)) ""
   -- the build's Cancel as a secondary button; the scratchpad's icons
   let sb := { s with build := { s.build with visible := true, data := { s.build.data with running := true } }, panel := { s.panel with tab := .build } }
   check "V6 panel buttons: Cancel is a text button in the header (no bracket text drawn)"
@@ -222,7 +222,7 @@ def image (check : Check) : IO Unit := do
   let some zi := PxTargets.find? s "image.zoomIn" | check "V6 image: zoom target" false ""; return
   let l := layout s
   check "V6 image: a control stands for its [+] cells"
-    ((PxFrame.toCell s zi.centre.1 zi.centre.2 true).any fun (c, r) => RunImage.buttonAt l c r == some .zoomIn) ""
+    (((VM.Hit.Map.of s).cellAt? zi.centre.1 zi.centre.2 true).any fun (c, r) => RunImage.buttonAt l c r == some .zoomIn) ""
 
 def themeAndDiff (check : Check) : IO Unit := do
   let s := guiDocs 1440 900 #["/w/a.lean"]

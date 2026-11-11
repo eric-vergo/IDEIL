@@ -56,8 +56,7 @@ structure Strip where
 deriving Inhabited
 
 /-- The strips of the frame: the focused group's, then the other group's (a split). -/
-def strips (s : State) : Array Strip := Id.run do
-  let l := layout s
+def strips (s : State) (l : Layout := layout s) : Array Strip := Id.run do
   let some p := l.px | return #[]
   let one (st : State) (r : Rect) (focused : Bool) : Option Strip :=
     if r.isEmpty then none else
@@ -178,7 +177,7 @@ def activeShape (r : PxRect) (t : Tab) (barBg edBg line : Color) (first last : B
   return out
 
 /-- The ops of one strip. -/
-def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
+def stripOps (s : State) (st : Strip) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let th := s.theme
   let r := st.rect
   let m := s.uiMetrics
@@ -191,7 +190,7 @@ def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
   -- (#EDEDED), in the unfocused group too (`--modern-ui-editor-tab-unfocused-active-foreground`)
   let fgA := s.theme.fgOr .listInactiveSel (s.theme.fgOr .tabActive th.editor.fg)
   let fgI := s.theme.fgOr .tabInactiveFg th.dim.fg
-  let card := ((layout s).px.map (·.editor)).getD {}
+  let card := (l.px.map (·.editor)).getD {}
   let atLeft := r.x ≤ card.x + 1
   let atRight := r.x + r.w + 2 ≥ card.x + card.w
   let mut out : Array ChromeOp := topRounded r barBg atLeft atRight ++ #[.rect r.x (r.y + r.h - 1) r.w 1 line]
@@ -274,7 +273,7 @@ def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
   return out
 
 /-- Every strip's ops. -/
-def ops (s : State) : Array ChromeOp := (strips s).flatMap (stripOps s)
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp := (strips s l).flatMap (stripOps s · l)
 
 /-- Round 5 V6: the strip (0 focused, 1 the other) whose scrollbar thumb is under the point, with the
 strip's scroll offset. -/
@@ -323,8 +322,8 @@ def barShown (s : State) : Option Nat :=
 
 /-- The cell a point over a strip stands for: over a close button, that tab's `×` cell (its label's
 last cells but one); elsewhere `none` (the tile / band mapping applies: the tabs are the cells'). -/
-def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
-  let st ← (strips s).find? (·.rect.contains x y)
+def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (ss : Array Strip := strips s l) : Option (Nat × Nat) := do
+  let st ← ss.find? (·.rect.contains x y)
   -- round 5 V5: under the group actions the tabs are clipped away
   if x ≥ st.rect.x + roomOf st then none
   if let some t := st.tabs.find? fun t => (closeBox t st.rect).contains x y then
@@ -335,14 +334,15 @@ def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
     return (st.cells.x + t.cx + min k (t.cn - min t.cn 3), st.cells.y)
   -- between the last tab's end and its cells' end: the strip's empty part (no cell)
   let last ← st.tabs.back?
-  if x ≥ last.x + last.w && x < st.rect.x + (last.cx + last.cn) * (((layout s).px.map (·.geom.cellW)).getD 700) / 100 then
+  if x ≥ last.x + last.w && x < st.rect.x + (last.cx + last.cn) * ((l.px.map (·.geom.cellW)).getD 700) / 100 then
     return (s.cols, s.rows)
   none
 
 /-- The command a press on a group action stands for (`splitEditor`; `more`: the tab menu of the
 group's active tab, as the shell's right press on its cell). -/
-def actionAt? (s : State) (x y : Nat) : Option (Sum Command (Nat × Nat)) := do
-  let st ← (strips s).find? (·.rect.contains x y)
+def actionAt? (s : State) (x y : Nat) (l : Layout := layout s) (ss : Array Strip := strips s l) :
+    Option (Sum Command (Nat × Nat)) := do
+  let st ← ss.find? (·.rect.contains x y)
   let (cp, _) ← (actionBoxes st).find? (·.2.contains x y)
   -- F-3 (QA8-319): always Split Editor (VS Code's button never joins): with two groups, IDEiL's
   -- maximum, it says so (`splitEditor`'s message) instead of joining them
@@ -352,9 +352,9 @@ def actionAt? (s : State) (x y : Nat) : Option (Sum Command (Nat × Nat)) := do
 
 /-- The named targets: `tab:<name>`, `tab.close:<name>`, `tabs.split`, `tabs.more` (the second
 group's with a `2:` prefix: `tab:2:<name>`). -/
-def targets (s : State) : Array (String × PxRect) := Id.run do
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let mut out := #[]
-  let ss := strips s
+  let ss := strips s l
   for k in [0:ss.size] do
     let st := ss[k]!
     let pre := if k == 0 then "" else "2:"
