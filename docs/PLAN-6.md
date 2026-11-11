@@ -8,7 +8,7 @@ file and the approved plan disagree on a *decision*, the approved plan wins and 
 
 Spelling: the product is **IDEiL** in everything a person reads (UI, docs, About, app/dmg/volume name).
 Unchanged on purpose: the `IDEIL_*` environment variables, the binaries `ideil`, `ideil-gui`,
-`ideil-engine`, the Lean namespaces `Ideil.*`, `IdeilGui.*`, `IdeilNative.*`, `IdeilSys.*`, the config and
+`ideil-engine`, the Lean namespaces `Ideil.*`, `IdeilGui.*`, the config and
 cache directories (`~/.config/ideil/`, `~/Library/Caches/ideil/`), the bundle id, the repository directory
 `/Users/eric/Github/IDEIL` and historical documents. Round-6 documents use "IDEiL"; until A2 merges, code and
 older docs still say "IDEIL".
@@ -140,7 +140,7 @@ Decisions taken with Eric (approved plan, unchanged here):
   only C/ObjC (< 100 lines, named in the ledger) and the Lean IO allow-list. `c/ideil_aeguard.c:1` says "Not
   linked" (it is a test-only interposer built separately). Homebrew `libraylib` (6.2.0, contains GLFW, zlib
   licence) ships in `Contents/Frameworks` but is missing from `docs/THIRD-PARTY.md` and `mac/Credits.html`.
-  `.gitattributes` marks `tests/ scripts/ native-test/ rt-test/` vendored for Linguist; `vendor/` and `docs/`
+  `.gitattributes` marks `tests/ scripts/` vendored for Linguist (also `native-test/ rt-test/` until B4 removed them); `vendor/` and `docs/`
   are excluded by default (so vendored KaTeX goes under `vendor/katex/`).
 - **Duplication** (approved plan list, spot-checked): e.g. `bgOf`/`fgOf` are defined identically in 14 `Px*.lean`
   files; `Run*.handle` uses two signature styles (`def handle : Command → State → …` in 10 files, `def handle (c
@@ -369,8 +369,8 @@ This plan; HANDOFF round-6 pointer; `docs/NIGHT-LOG-6.md` started; `/tmp/rok5`, 
 
 - Goal: every user-visible "IDEIL" reads "IDEiL"; a gate keeps it so.
 - Scope:
-  1. UI strings: the 20 production string literals (`grep -rn '"[^"]*IDEIL[^_][^"]*"' Ideil IdeilGui IdeilNative
-     IdeilSys Main.lean EngineMain.lean`), incl. window title (`IdeilGui/Loop.lean:54`), application menu
+  1. UI strings: the 20 production string literals (`grep -rn '"[^"]*IDEIL[^_][^"]*"' Ideil IdeilGui
+     Main.lean EngineMain.lean`), incl. window title (`IdeilGui/Loop.lean:54`), application menu
      (`IdeilGui/Menu.lean:44-47`: menu title, About / Hide / Quit IDEiL), `Welcome.productLine` (`Welcome.lean:35`),
      `PxWelcome.lean:92`, usage / `--help` text of `ideil`, `ideil-gui`, `ideil-engine`, messages, dialogs,
      theme-editor and settings labels, the terminal title.
@@ -823,7 +823,7 @@ pair reduced to `VM/<Surface>.lean` + two thin painters, and the old functions d
      every public declaration without a docstring per module (excluding auto-generated: instances, `match_`/`proof_`
      auxiliaries, structure projections whose field has a docstring); report mode by default, `--enforce` for the
      directories in `style-enforced.txt`. At the end of C2 `linter.missingDocs` is switched on in `lakefile.lean`
-     for `Ideil`, `IdeilGui`, `IdeilNative`, `IdeilSys` (with `--wfail` it would fail the build if switched on
+     for `Ideil`, `IdeilGui` (with `--wfail` it would fail the build if switched on
      earlier — the executable is the per-directory switch until then). D4's API gate reuses this executable.
   4. `qa.sh` stages `style` and `doc-check` (report-only output in the log; fail only for enforced dirs).
   5. `docs/STYLE.md`: the rules with examples (Mathlib conventions for naming: `lowerCamelCase` defs,
@@ -851,8 +851,8 @@ Split by directory, with production lines / long lines / ticket lines (P0 recoun
 | C2b | `Ideil/Engine`, `Ideil/Engine.lean`, `Ideil/Project`, `EngineMain.lean`, `Main.lean`, `Ideil.lean` | 8,110 | 150 | 130 |
 | C2c | `Ideil/UI` part 1: `Run*.lean` (33 files, 7,618), `Px*.lean` (27, 5,312), `Theme*.lean` + `ColorPicker.lean` (6, 3,780) (+ `gen-theme-vscode.py`) | 16,710 | ≈ 1,300 | ≈ 800 |
 | C2d | `Ideil/UI` part 2: the other 51 files (`State`, `View`, `App`, `EngineBridge`, `Layout`, …; `gen-codicons.py`) | 17,256 | ≈ 1,300 | ≈ 850 |
-| C2e | `IdeilGui`, `IdeilNative`, `IdeilSys`, `IdeilGui.lean`, `IdeilNative.lean`, `lakefile.lean` | 4,500 | 220 | 247 |
-| C2f | `LeanTests`, `rt-test/RtTest.lean`, `native-test/Corpus.lean` | 17,000+ | 3,401 | 1,140 (comments only) |
+| C2e | `IdeilGui`, `IdeilGui.lean`, `lakefile.lean` (`IdeilNative`, `IdeilSys` removed by B4) | 4,500 | 220 | 247 |
+| C2f | `LeanTests` (`rt-test/`, `native-test/` removed by B4) | 17,000+ | 3,401 | 1,140 (comments only) |
 
 (UI split counts after B5's new `VM/` modules: `Ideil/UI/VM/*` goes to C2c.) Pairs that run together (disjoint
 directories, no shared file): **C2a ∥ C2b**, then **C2c ∥ C2e**, then **C2d ∥ C2f**. `lakefile.lean` only in C2e;

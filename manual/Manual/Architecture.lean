@@ -45,7 +45,7 @@ in this list:
 : `Ideil.Rt`
 
   IDEiL's own runtime calls — files, processes, pseudo-terminals, sockets, clocks — over a few
-  small C shims, plus a Lean-written big-number library and an interpreter.
+  small C shims, plus a Lean IR interpreter (the embedded engine's `#eval`).
 
 : `Ideil.Engine`, `Ideil.Kernel`
 
@@ -63,10 +63,9 @@ in this list:
   `update : State → Event → State × Array Cmd`, commands and key maps, and the drawing of every
   surface into cells and pixel operations.
 
-: `IdeilGui`, `IdeilNative`, `IdeilSys`
+: `IdeilGui`
 
-  The macOS shell over raylib and AppKit; an experimental native code generator for a subset of
-  Lean; and a memory allocator written in Lean's scalar subset.
+  The macOS shell over raylib and AppKit.
 
 # One Rule at the Centre
 %%%

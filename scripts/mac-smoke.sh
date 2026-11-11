@@ -4,10 +4,9 @@
 #
 #   bash scripts/mac-smoke.sh
 #
-# Steps, each timed: environment check (elan, Lean 4.35.0, node, python deps, Homebrew LLVM,
-# raylib), `lake build --wfail`, the TUI for 3 s under the harness (prints its status bar),
-# native-test/run.sh (arm64 Mach-O objects vs Lean's C backend), rt-test/run.sh (Lean
-# allocator vs stock runtime), scripts/gui-smoke.sh (raylib window), scripts/bundle-app.sh --test
+# Steps, each timed: environment check (elan, Lean 4.35.0, node, python deps, raylib),
+# `lake build --wfail`, the TUI for 3 s under the harness (prints its status bar),
+# scripts/gui-smoke.sh (raylib window), scripts/bundle-app.sh --test
 # (dist/IDEiL.app opened on a file twice; E4b: it must also ship the supervised engine's worker
 # `ideil-engine`), and scripts/mathlib-check.sh --reuse-preflight when /tmp/ideil-preflight-mathlib exists.
 # Ends with a PASS/FAIL/SKIP table. Exit code = number of FAILs.
@@ -55,8 +54,6 @@ if have python3; then
 else envbad+=("python3 missing"); fi
 [ -d tests/harness/node_modules/node-pty ] || envbad+=("harness deps: (cd tests/harness && npm install), or scripts/bootstrap.sh")
 NODE_PATH="$(npm root -g 2>/dev/null)" node -e "require('playwright')" 2>/dev/null || envwarn+=("playwright not resolvable (harness screenshots only; text dumps still work)")
-if have llvm-mc && have llvm-objdump; then echo "   llvm-mc: $(command -v llvm-mc)"
-else envbad+=("Homebrew LLVM missing (brew install llvm; scripts/env.sh adds /opt/homebrew/opt/llvm/bin)"); fi
 RAYLIB_PREFIX="${RAYLIB_PREFIX:-/opt/homebrew/opt/raylib}"
 [ -e "$RAYLIB_PREFIX/lib/libraylib.a" ] && echo "   raylib: $RAYLIB_PREFIX" || envbad+=("raylib missing at $RAYLIB_PREFIX (brew install raylib)")
 have timeout || have gtimeout || envwarn+=("no timeout/gtimeout (brew install coreutils); qa.sh runs unbounded")
@@ -102,7 +99,7 @@ else
   record "TUI 3 s (harness)" FAIL "$(elapsed "$t0")" "no .lake/build/bin/ideil"
 fi
 
-# ------------------------------------------------------------------ 4-6. slices
+# ------------------------------------------------------------------ 4-6. GUI, bundle, app
 step() {  # name logfile command...; PASS on exit 0. TAIL: lines echoed; KEY: regex for the note
   local name=$1 log=$2; shift 2
   section "$name"
@@ -113,8 +110,6 @@ step() {  # name logfile command...; PASS on exit 0. TAIL: lines echoed; KEY: re
   if [ "$rc" -eq 0 ]; then record "$name" PASS "$(elapsed "$t0")" "$note"
   else record "$name" FAIL "$(elapsed "$t0")" "exit $rc; see $log"; fi
 }
-TAIL=3 KEY='^native: ' step "native-test (arm64 Mach-O)" "$LOG/native.log" bash native-test/run.sh
-TAIL=10 KEY='diff verdict' step "rt-test (Lean allocator)" "$LOG/rt.log" bash rt-test/run.sh
 TAIL=1 KEY='^gui-smoke' step "gui-smoke (raylib window)" "$LOG/gui.log" bash scripts/gui-smoke.sh
 TAIL=4 KEY='^bundle-app' step "bundle-app --test (IDEiL.app)" "$LOG/bundle.log" bash scripts/bundle-app.sh --test
 # round 5 F-3 (QA8-309, QA8-302): the traffic lights (in-process presses + AXPress on the pinned pid) and short
