@@ -44,13 +44,16 @@ def lspFrame (body : String) : String :=
 def lineFrame (text : String) : ByteArray :=
   (text ++ "\n").toUTF8
 
-/-- The next LSP message's body as bytes, `none` at the end of the stream (also when the stream
-ends inside a header or a body). Header lines other than `Content-Length` are skipped; a header
-without one throws. The body is read in as many `read`s as the stream needs. -/
-partial def readLspBody (h : IO.FS.Stream) : IO (Option ByteArray) := do
+/-- The next LSP message's body as bytes from a stream given by its `getLine` (a line with its
+`\n`, empty at the end) and `read` (at most that many bytes, empty at the end); `none` at the end
+of the stream, also when it ends inside a header or a body. Header lines other than
+`Content-Length` are skipped; a header without one throws. The body is read in as many `read`s as
+the stream needs. -/
+partial def readLspBody (getLine : IO String) (read : USize → IO ByteArray) :
+    IO (Option ByteArray) := do
   let mut len : Option Nat := none
   repeat
-    let line ← h.getLine
+    let line ← getLine
     if line.isEmpty then return none
     let t := line.trimAscii.toString
     if t.isEmpty then break
@@ -58,7 +61,7 @@ partial def readLspBody (h : IO.FS.Stream) : IO (Option ByteArray) := do
   let some n := len | throw (IO.userError "LSP header without Content-Length")
   let mut b := ByteArray.empty
   while b.size < n do
-    let chunk ← h.read (n - b.size).toUSize
+    let chunk ← read (n - b.size).toUSize
     if chunk.isEmpty then return none
     b := b ++ chunk
   return some b

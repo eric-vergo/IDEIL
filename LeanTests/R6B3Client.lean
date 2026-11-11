@@ -205,7 +205,7 @@ partial def bodiesOf (chunks : Array ByteArray) : IO (Array String) := do
   for c in chunks do f.push c
   f.close
   let rec go (acc : Array String) : IO (Array String) := do
-    match ← Client.readLspBody f.stream with
+    match ← Client.readLspBody f.stream.getLine f.stream.read with
     | some b => go (acc.push (String.fromUTF8! b))
     | none => return acc
   go #[]
@@ -245,7 +245,7 @@ answers each with `{"id":n,"result":n*10}` in reverse order on `out`. -/
 def answerReversed (inp out : FakePipe) (count : Nat) : IO Unit := do
   let mut ids := #[]
   while ids.size < count do
-    let some b ← Client.readLspBody inp.stream | return
+    let some b ← Client.readLspBody inp.stream.getLine inp.stream.read | return
     let some id := (Lean.Json.parse (String.fromUTF8! b)).toOption.bind
       (·.getObjValAs? Nat "id" |>.toOption) | return
     ids := ids.push id
@@ -254,7 +254,7 @@ def answerReversed (inp out : FakePipe) (count : Nat) : IO Unit := do
 
 /-- The reader a test client runs: each body's `id` and `result` resolved through `cl`. -/
 def readAnswers (cl : Client.Client Nat Nat) (out : FakePipe) (atEnd : IO Unit) : IO Unit :=
-  Client.readLoop (Client.readLspBody out.stream) (fun () b => do
+  Client.readLoop (Client.readLspBody out.stream.getLine out.stream.read) (fun () b => do
       let j := (Lean.Json.parse (String.fromUTF8! b)).toOption.getD .null
       if let (.ok id, .ok r) := (j.getObjValAs? Nat "id", j.getObjValAs? Nat "result") then
         cl.resolve id (.ok r)) atEnd ()

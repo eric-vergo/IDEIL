@@ -238,7 +238,7 @@ def exitReportMs : Nat := 500
 then the exit report. -/
 def readerLoop (st : State) (c : Conn) (stdout : IO.FS.Stream) : IO Unit :=
   let isCurrent : IO Bool := return (← st.conn.get).map (·.gen) == some c.gen
-  Client.readLoop (Client.readLspBody stdout) (s := 0) (fun lastProgMs body => do
+  Client.readLoop (Client.readLspBody stdout.getLine stdout.read) (s := 0) (fun lastProgMs body => do
       let current ← isCurrent
       let now ← IO.monoMsNow
       let busyP := busyProgress body
