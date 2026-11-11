@@ -6,16 +6,8 @@
  * (takeSnapshotWithConfiguration; the Lean thread spins the main run loop until it is written). Pump:
  * the viewer mode's event loop (`ideil-gui --viewer`: no raylib window). */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
-#import <WebKit/WebKit.h>
+#include "ideil_gui_mac.h"
 #include <lean/lean.h>
-void ideil_gui_on_main(void (^b)(void));
-void ideil_webview_push(NSString *kind, long i, NSString *arg);
-NSWindow *ideil_webview_main(void);
-WKWebView *ideil_webview_get(long i);
-WKWebView *ideil_webview_make(long i, NSString *u);
-NSView *ideil_webview_host(long i);
-void ideil_webview_forget(long i);
 static NSMutableDictionary<NSNumber *, NSWindow *> *g_wins;
 @interface IdeilTabWin : NSObject <NSWindowDelegate> @property long tab; @end
 @implementation IdeilTabWin

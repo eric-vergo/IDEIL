@@ -5,9 +5,8 @@
  * raylib's PollInputEvents, in the EndDrawing of the frame the loop then runs, takes it, so its
  * pressed/released edges and key queues work as before. Also the window appearance (F). */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
+#include "ideil_gui_mac.h"
 #include <lean/lean.h>
-void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
 /* 1 when an event is waiting (the caller runs a full frame next), 0 after the timeout. */
 LEAN_EXPORT lean_obj_res ideil_gui_idle(uint32_t ms, lean_obj_arg w) {
   __block int woke = 0;

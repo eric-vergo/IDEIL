@@ -10,14 +10,12 @@
  *   view, c/ideil_gui_mbtn.c), but nothing leaves the process. Each tap logs `inject tap x y key=<0|1>`
  *   (the main window is key). Other lines (round 6: `blur`, `drag`, `anim`, ...): c/ideil_gui_inject3.m. */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
+#include "ideil_gui_mac.h"
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 #include <pthread.h>
 int ideil_gui_inject_more(const char *line);  /* c/ideil_gui_inject3.m (A4; blur: _inject2.m) */
-void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
-void *GetWindowHandle(void);                /* raylib */
 int ideil_gui_event_point(double *x, double *y) {
   NSEvent *e = NSApp.currentEvent;
   if (!e || !e.window) return 0;
@@ -32,12 +30,12 @@ int ideil_gui_event_point(double *x, double *y) {
   return 1; }
 /* round 5 R (V-4): c/ideil_gui_input.c, on the main thread (inside its MAIN) */
 int ideil_gui_frame_changed(void) {
-  static NSRect last; static int seen; NSWindow *w = (__bridge NSWindow *)GetWindowHandle();
+  static NSRect last; static int seen; NSWindow *w = IDEIL_NSWINDOW();
   if (!w) return 0;
   NSRect f = w.frame; int ch = seen && !NSEqualRects(f, last); last = f; seen = 1; return ch;
 }
 int ideil_gui_pointer_now(double *x, double *y) {
-  NSWindow *w = (__bridge NSWindow *)GetWindowHandle(); NSView *v = w.contentView;
+  NSWindow *w = IDEIL_NSWINDOW(); NSView *v = w.contentView;
   if (!v) return 0;
   NSPoint p = [v convertPoint:[w convertPointFromScreen:NSEvent.mouseLocation] fromView:nil];
   *x = p.x; *y = v.isFlipped ? p.y : v.bounds.size.height - p.y;
@@ -55,7 +53,7 @@ static void post1(NSEventType t, NSInteger win, NSPoint p) {
 static int where(double x, double y, NSInteger *win, NSPoint *p) {
   __block int ok = 0;
   ideil_gui_on_main(^{
-    NSWindow *w = (__bridge NSWindow *)GetWindowHandle();
+    NSWindow *w = IDEIL_NSWINDOW();
     if (!w) return;
     NSView *v = w.contentView;
     *p = [v convertPoint:NSMakePoint(x, v.isFlipped ? y : v.bounds.size.height - y) toView:nil];

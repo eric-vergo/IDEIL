@@ -12,15 +12,10 @@
  * shows through, so a toast, a menu, the quick pick or a dialog is never hidden by a page; a modal one also
  * takes the keyboard back from the page. */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
-#import <WebKit/WebKit.h>
+#include "ideil_gui_mac.h"
 #import <QuartzCore/QuartzCore.h>
 #include <stdlib.h>
 #include <lean/lean.h>
-NSView *ideil_webview_host(long i);
-void ideil_gui_on_main(void (^b)(void));
-void ideil_webview_push(NSString *kind, long i, NSString *arg);
-NSWindow *ideil_webview_main(void);
 WKWebsiteDataStore *ideil_webview_store(void) {
   static WKWebsiteDataStore *s;
   if (!s) { const char *c = getenv("IDEIL_CONFIG");

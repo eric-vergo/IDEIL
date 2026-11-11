@@ -10,14 +10,8 @@
  *   @close          the detached window's close button (performClose:)
  * Tabs and newlines in an answer become spaces; answers are cut at 2000 characters. No view: "(no view)". */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
-#import <WebKit/WebKit.h>
+#include "ideil_gui_mac.h"
 #include <lean/lean.h>
-void ideil_gui_on_main(void (^b)(void));                      /* c/ideil_gui_main.c */
-void ideil_webview_push(NSString *kind, long i, NSString *arg);  /* c/ideil_gui_webview.m */
-WKWebView *ideil_webview_get(long i);
-NSWindow *ideil_webview_main(void);
-void ideil_webview_find_on(WKWebView *w);                       /* c/ideil_gui_webfind.m */
 
 static void answer(long i, NSString *tag, NSString *r) {
   NSString *s = [[r ?: @"null" stringByReplacingOccurrencesOfString:@"\t" withString:@" "]

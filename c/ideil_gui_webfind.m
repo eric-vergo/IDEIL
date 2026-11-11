@@ -6,8 +6,7 @@
  * next / previous match (scrolled to the centre), Esc closes the bar and clears the marks. Hidden text
  * (folded proofs, closed <details>) is skipped. Cmd-F again focuses the bar and selects its text. */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
-#import <WebKit/WebKit.h>
+#include "ideil_gui_mac.h"
 /* Round 5 V7: styled as the editor's find widget (PxFind: VS Code's `.find-widget`): 8 radius, the widget
  * shadow, 34 high, a 24 high input (radius 2, the focus border), the count ("1 of 3", "No results" in the error
  * colour), up / down / close icon buttons (20 square, radius 4, hover background); Dark 2026 / Light 2026

@@ -15,19 +15,17 @@
  * and height in pixels, 14 bits each from the most significant (white = 1), then white. A capture
  * whose decoded size is not its own pixel size shows a frame drawn for another size (stretched). */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
+#include "ideil_gui_mac.h"
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 void ideil_gui_inject_blur(int on);       /* c/ideil_gui_inject2.m */
-void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
-void *GetWindowHandle(void);              /* raylib (no raylib.h here: it clashes with AppKit) */
 typedef struct { unsigned char r, g, b, a; } RlColor;
 void DrawRectangle(int x, int y, int w, int h, RlColor c); int GetScreenHeight(void);
 extern int g_w, g_h;                      /* the canvas (c/ideil_gui_win.c) */
 extern int ideil_gui_in_poll;             /* c/ideil_gui_live.m */
 #define SUB 0x4134
-static NSWindow *win(void) { return (__bridge NSWindow *)GetWindowHandle(); }
+static NSWindow *win(void) { return IDEIL_NSWINDOW(); }
 static void post(NSEventType t, NSWindow *w, NSPoint s) {  /* s: screen point */
   NSRect f = w.frame;  /* read off the main thread (a test hook; the main thread is in the drag) */
   NSEvent *e = [NSEvent mouseEventWithType:t location:NSMakePoint(s.x - f.origin.x, s.y - f.origin.y)

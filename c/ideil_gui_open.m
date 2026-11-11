@@ -17,9 +17,8 @@
  *   first poll installs our own kAEOpenDocuments handler (replacing NSApplication's: it covers
  *   openFile:, openFiles: and openURLs:), which only queues the paths. */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
+#include "ideil_gui_mac.h"
 #include <lean/lean.h>
-void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
 
 LEAN_EXPORT lean_obj_res ideil_gui_pick_path(uint8_t folder, b_lean_obj_arg start_dir, lean_obj_arg w) {
   __block NSString *out = @"";

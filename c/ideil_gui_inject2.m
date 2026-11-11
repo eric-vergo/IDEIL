@@ -7,14 +7,12 @@
  * `acceptsFirstMouse:`, so AppKit passes the activating press on). `unblur` closes it. Nothing
  * leaves the process: no other app is activated, no event is posted to the system. */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
+#include "ideil_gui_mac.h"
 #include <stdio.h>
-void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
-void *GetWindowHandle(void);                /* raylib */
 static NSWindow *g_other;
 void ideil_gui_inject_blur(int on) {
   ideil_gui_on_main(^{
-    NSWindow *m = (__bridge NSWindow *)GetWindowHandle();
+    NSWindow *m = IDEIL_NSWINDOW();
     if (on && !g_other) {
       NSRect v = (m.screen ?: NSScreen.mainScreen).visibleFrame;
       g_other = [[NSWindow alloc] initWithContentRect:NSMakeRect(NSMaxX(v) - 200, NSMinY(v) + 20, 180, 40)

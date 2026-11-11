@@ -14,11 +14,9 @@
  *   (B3, B8 "ideil.web*") key it ignores them but Cmd-W closes it (and Cmd-Q quits from a web
  *   window); B8: a focused page takes its edit keys; ideil_gui_menu_poll drains (g_mu). */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
+#include "ideil_gui_mac.h"
 #include <lean/lean.h>
 #include <pthread.h>
-void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
-BOOL ideil_webview_key(NSMenuItem *it);   /* c/ideil_gui_webview3.m */
 #define RING 64
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static unsigned g_ring[RING], g_head = 0, g_tail = 0;

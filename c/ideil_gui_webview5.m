@@ -8,12 +8,8 @@
  *   `hist <b><f>` (1 / 0: back / forward history exists; the toolbar dims ◀ ▶ without it) and `title <t>`;
  * - a failed provisional load goes to ideil_webview_failed (c/ideil_gui_webview4.m). */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
-#import <WebKit/WebKit.h>
+#include "ideil_gui_mac.h"
 #import <objc/runtime.h>
-void ideil_webview_push(NSString *kind, long i, NSString *arg);  /* c/ideil_gui_webview.m */
-long ideil_webview_id(WKWebView *v);
-void ideil_webview_failed(WKWebView *v, long i, NSError *e);     /* c/ideil_gui_webview4.m */
 static char kHome;
 /* `scheme://host:port` of an http(s) URL; nil for any other scheme (file:, about:, data:). */
 static NSString *originOf(NSURL *u) {

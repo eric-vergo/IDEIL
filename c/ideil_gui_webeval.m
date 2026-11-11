@@ -5,11 +5,8 @@
  * WKWebView (c/ideil_gui_webview.m) on the main thread. A tab without a view (closed, not shown yet) is a
  * no-op; errors are logged with IDEIL_WEB_TRACE set. */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
-#import <WebKit/WebKit.h>
+#include "ideil_gui_mac.h"
 #include <lean/lean.h>
-void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
-WKWebView *ideil_webview_get(long i);     /* c/ideil_gui_webview.m */
 LEAN_EXPORT lean_obj_res ideil_gui_webview_eval(uint32_t i, b_lean_obj_arg js, lean_obj_arg wo) {
   NSString *s = @(lean_string_cstr(js));
   ideil_gui_on_main(^{ @autoreleasepool {

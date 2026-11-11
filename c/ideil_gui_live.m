@@ -13,14 +13,12 @@
  * only wakes the loop. IDEIL_GUI_LIVE=off: no hook. IDEIL_GUI_LIVE_LOG=1 logs `live <w> <h> <drawn> <ms
  * to the swap> <ms> <in-live-resize> t=<s>`. */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
+#include "ideil_gui_mac.h"
 #include <lean/lean.h>
 #include <stdio.h>
 #include <string.h>
-void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
 int ideil_gui_live_serve(int ms); void ideil_gui_live_register(void (*fn)(void));
-void ideil_gui_wake(void);                /* c/ideil_gui_idle.m */
-void *GetWindowHandle(void); void rlDrawRenderBatchActive(void); void SwapScreenBuffer(void);  /* raylib */
+void rlDrawRenderBatchActive(void); void SwapScreenBuffer(void);  /* raylib */
 void ideil_gui_compose(void);             /* c/ideil_gui.c */
 typedef struct GLFWwindow GLFWwindow;     /* GLFW (bundled in libraylib.a; no glfw3.h installed) */
 typedef void (*SizeFn)(GLFWwindow *, int, int);
@@ -45,7 +43,7 @@ void ideil_gui_live_frame(void) {
   g_drawing = 0;
   if (g_log < 0) { const char *e = getenv("IDEIL_GUI_LIVE_LOG"); g_log = e && e[0] == '1'; }
   if (g_log) {
-    NSWindow *w = (__bridge NSWindow *)GetWindowHandle(); NSSize s = w.contentView.bounds.size;
+    NSWindow *w = IDEIL_NSWINDOW(); NSSize s = w.contentView.bounds.size;
     fprintf(stderr, "live %.0f %.0f %d %.1f %.1f %d t=%.3f\n", s.width, s.height, ok, (g_t1 - t0) * 1000,
       (CACurrentMediaTime() - t0) * 1000, (int)w.inLiveResize, t0);
   }

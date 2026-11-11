@@ -10,10 +10,8 @@
  * drags the window (`performWindowDragWithEvent:`) and a double press zooms or minimises (the
  * user's "double-click a window's title bar" setting). In full screen there is no inset. */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
+#include "ideil_gui_mac.h"
 #include <lean/lean.h>
-void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
-void *GetWindowHandle(void);                /* raylib (no raylib.h: its names clash with AppKit's) */
 #define ROW 32.0
 #define NRECT 32
 static NSWindow *g_win; static int g_on = 0, g_n = 0;
@@ -39,7 +37,7 @@ static int nodrag(NSPoint p, NSEvent *ev) {  /* p: top-left origin points; F-3 Q
 int ideil_gui_title_unify(void) {
   const char *e = getenv("IDEIL_TITLEBAR");
   if (e && strcmp(e, "native") == 0) return 0;
-  g_win = (__bridge NSWindow *)GetWindowHandle();
+  g_win = IDEIL_NSWINDOW();
   if (!g_win) return 0;
   NSRect fr = g_win.frame;
   g_win.styleMask |= NSWindowStyleMaskFullSizeContentView;
@@ -78,7 +76,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_window_focused(lean_obj_arg w) {
   __block int r = 1; const char *sc = getenv("IDEIL_GUI_SCRIPT"), *uf = getenv("IDEIL_GUI_UNFOCUSED");
   if (uf && uf[0] == '1') return lean_io_result_mk_ok(lean_box(0));
   if (sc && sc[0]) return lean_io_result_mk_ok(lean_box(1));
-  ideil_gui_on_main(^{ NSWindow *x = (__bridge NSWindow *)GetWindowHandle(); if (x) r = x.isKeyWindow; });
+  ideil_gui_on_main(^{ NSWindow *x = IDEIL_NSWINDOW(); if (x) r = x.isKeyWindow; });
   return lean_io_result_mk_ok(lean_box(r));
 }
 /* The IDEiL controls in the title row: `a` holds x y w h (points) per rectangle. */

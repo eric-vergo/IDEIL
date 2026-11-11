@@ -6,12 +6,8 @@
  * IDEiL ("key id <packed>": WebKit would keep them, GLFW never sees the modifiers). ideil_webview_key:
  * the same edit keys for c/ideil_gui_menu.m's -fire: (a detached window's page). */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
-#import <WebKit/WebKit.h>
+#include "ideil_gui_mac.h"
 #include <stdint.h>
-void ideil_webview_push(NSString *kind, long i, NSString *arg);
-BOOL ideil_webview_edit(NSString *key, NSEventModifierFlags m);
-BOOL ideil_webview_find(void);  /* c/ideil_gui_webfind.m (round 5 B7) */
 /* A key the page left, packed as IdeilGui.Keys (ASCII = GLFW/raylib key code for printable keys; bit 24
  * Ctrl or Cmd, 25 Shift, 26 Alt, 27 Cmd), pushed as "key id <n>"; 0 when it is not one for IDEiL. */
 static uint32_t packed(NSEvent *e) {

@@ -6,10 +6,8 @@
  * cache (c/ideil_gui_imgmem.c); the result line `key \t ok \t w \t h \t err` (w h in points, rounded up;
  * ok 2: evicted, ask again) waits for `poll` and wakes the idle wait. Main thread only, like WebKit. */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
-#import <WebKit/WebKit.h>
+#include "ideil_gui_mac.h"
 #include <lean/lean.h>
-void ideil_gui_on_main(void (^b)(void)); void ideil_gui_wake(void); NSWindow *ideil_webview_main(void);
 int ideil_imgmem_info(const char *key, int *w, int *h, float *scale);  /* c/ideil_gui_imgmem.c */
 void ideil_imgmem_put(const char *key, unsigned char *px, int w, int h, float base, float scale);
 static WKWebView *g_v; static int g_state;  /* 0 none, 1 loading, 2 ready, 3 failed */ void ideil_gui_wk_scale(void *view); double ideil_gui_wk_div(double screen);  /* T0 */

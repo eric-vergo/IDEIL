@@ -8,20 +8,13 @@
  * (a click in the page), key <n> (webview3.m). Every page gets
  * `<html data-lean-links>` at document start (WP5-S3 anchor contract: shows the lean: jump links). */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
-#import <WebKit/WebKit.h>
+#include "ideil_gui_mac.h"
 #include <lean/lean.h>
-void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
-void ideil_gui_wake(void);                /* c/ideil_gui_idle.m */
 static NSMutableArray<NSString *> *g_evs; static NSMutableDictionary<NSNumber *, WKWebView *> *g_views;
 void ideil_webview_push(NSString *kind, long i, NSString *arg) {
   @synchronized (g_evs) { if (g_evs.count < 64) [g_evs addObject:[NSString stringWithFormat:@"%@\t%ld\t%@", kind, i, arg ?: @""]]; }
   ideil_gui_wake(); }
 long ideil_webview_id(WKWebView *v) { return [g_views allKeysForObject:v].firstObject.longValue; }
-id ideil_webview_delegate(void); void ideil_webview_set_home(WKWebView *v, NSURL *u);  /* c/ideil_gui_webview5.m */
-NSView *ideil_webview_host(long i);  /* c/ideil_gui_webview3.m */ WKWebsiteDataStore *ideil_webview_store(void);
-void ideil_webview_host_drop(long i); void ideil_webview_failed(WKWebView *v, long i, NSError *e); void ideil_webview_raise_main(void);
-void ideil_webview_refocus(void);  /* c/ideil_gui_webview4.m */
 NSWindow *ideil_webview_main(void) {  /* the raylib (GLFW) window */
   for (NSWindow *w in NSApp.windows) if ([NSStringFromClass(w.contentView.class) hasPrefix:@"GLFW"]) return w;
   return nil; }
