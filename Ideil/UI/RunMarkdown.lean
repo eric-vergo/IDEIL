@@ -2,6 +2,7 @@ import Ideil.UI.RunCore
 import Ideil.UI.Markdown
 import Ideil.UI.MathView  -- round 6 M2
 import Ideil.UI.RunSplit
+import Ideil.Core.Url
 
 /-!
 # Markdown preview tabs: open, live refresh, keys and mouse (round 4 C2)
@@ -217,7 +218,10 @@ def followLink (s : State) (src : System.FilePath) (url : String) : State × Arr
     | some r => ((s.setBuf (s.buf.setCursor ⟨r, 0⟩)).setScroll r 0, #[])
     | none => ({ s with message := s!"No visible heading for {url}" }, #[])
   else
-    let path := ((url.splitOn "#").headD url).replace "%20" " "
+    -- round 6 B2 (Q6): every `%HH` decoded (`%23`, `%C3%A9`), not only `%20`; a malformed one is
+    -- kept as written (a file named `100%.md`)
+    let raw := (url.splitOn "#").headD url
+    let path := (Ideil.Core.Url.percentDecode raw).getD raw
     if path.isEmpty then (s, #[]) else
     let p : System.FilePath := if path.startsWith "/" then path else
       match src.parent with

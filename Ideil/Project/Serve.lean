@@ -1,6 +1,7 @@
 import Ideil.Rt.Net
 import Std.Data.HashMap
 import Ideil.Core.Hex
+import Ideil.Core.Url
 
 /-!
 # In-process static site server (round 5 B8)
@@ -32,21 +33,9 @@ namespace Ideil.Project.Serve
 
 open Ideil.Rt Ideil.Rt.IO
 
-/-- Percent-decoding of a URL path (bytes, then UTF-8); `none` when malformed or not UTF-8. -/
-def percentDecode (s : String) : Option String := Id.run do
-  let cs := s.toList.toArray
-  let mut out : ByteArray := .empty
-  let mut i := 0
-  while i < cs.size do
-    let c := cs[i]!
-    if c == '%' then
-      match (cs[i+1]?.bind Ideil.Core.Hex.hexVal?), (cs[i+2]?.bind Ideil.Core.Hex.hexVal?) with
-      | some a, some b => out := out.push (a * 16 + b).toUInt8; i := i + 3
-      | _, _ => return none
-    else
-      out := out ++ (String.singleton c).toUTF8
-      i := i + 1
-  return String.fromUTF8? out
+/-- Percent-decoding of a URL path (`Ideil.Core.Url.percentDecode`; this name is kept for
+`LeanTests/B8Web.lean` until B4 migrates it). -/
+abbrev percentDecode := Ideil.Core.Url.percentDecode
 
 /-- A parsed request: method, the raw target, the `Range` header. -/
 structure Request where

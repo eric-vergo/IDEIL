@@ -3,6 +3,7 @@ import Ideil.Core.Hex
 import Ideil.Core.KeyValue
 import Ideil.Core.Num
 import Ideil.Core.Text
+import Ideil.Core.Url
 import IdeilGui.Stub
 import IdeilGui.Palette
 import Ideil.Project.Setup
@@ -283,6 +284,17 @@ def panelRingTests (check : Check) : IO Unit := do
     (.references, false, .problems), (.terminal, false, .references)]
   check "panel ring: every step as the old match" (old.all fun (t, f, e) => t.step f == e) ""
 
+/-! ## Q6: the Markdown preview's links are percent-decoded -/
+
+def linkTests (check : Check) : IO Unit := do
+  let s := State.ofDoc { buf := Buffer.ofString "x" }
+  let open1 (url : String) : Array Cmd := (s.followLink "/d/a.md" url).2
+  check "Q6: %20, %23 and UTF-8 escapes in a relative link"
+    (open1 "my%20notes.md" == #[.openFile "/d/my notes.md"] && open1 "b%23c.md#top" == #[.openFile "/d/b#c.md"] &&
+     open1 "caf%C3%A9.md" == #[.openFile "/d/café.md"] && open1 "/abs/x%2Fy.md" == #[.openFile "/abs/x/y.md"]) s!"{repr (open1 "caf%C3%A9.md")}"
+  check "Q6: a malformed escape is kept as written" (open1 "100%.md" == #[.openFile "/d/100%.md"]) ""
+  check "Q6: Core.Url.percentDecode" (Url.percentDecode "a%2b+c" == some "a++c" && Url.percentDecode "%C3" == none) ""
+
 end R6B2Helpers
 
 open R6B2Helpers in
@@ -303,5 +315,6 @@ def main : IO UInt32 := do
   declTests check
   debounceTests check
   panelRingTests check
+  linkTests check
   IO.println s!"b2 helpers: {← passed.get} passed, {← failed.get} failed"
   return if (← failed.get) == 0 then 0 else 1
