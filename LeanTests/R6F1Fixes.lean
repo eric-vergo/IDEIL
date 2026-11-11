@@ -334,7 +334,23 @@ def webResizeChecks (check : Check) : IO Unit := do
   check "QA9-111 another window size: the view is shown again (its exact rect)"
     (again.any (·.startsWith "webview show") && ws3.win == ws2.win) s!"{again}"
 
+/-! ## The editor's scrollbar counts display-math rows (M2's leftover) -/
+
+def thumbChecks (check : Check) : IO Unit := do
+  let txt := "\n".intercalate ((List.range 100).map fun i => if i % 4 == 0 then s!"-- $$x_\{{i}}$$" else s!"def d{i} := {i}")
+  let s := (tui "/w/B.lean" txt).prepareFrame
+  let s := (s.setScrollLine 20).prepareFrame
+  let some si := s.scrollInfo .editor | check "QA-F1 thumb: scroll info" false ""; return
+  -- lines 0, 4, …, 16 hold a block (one row each in the terminal) above line 20
+  check "F-1 thumb: the top counts the block rows above (20 lines + 5 blocks)" (si.top == 25) s!"{si.top}"
+  check "F-1 thumb: the total counts the scanned blocks" (si.total > s.buf.lineCount) s!"{si.total}"
+  let back := s.setScrollTop .editor si.top
+  check "F-1 thumb: a drag to that row is line 20 again" (back.scrollLine == 20) s!"{back.scrollLine}"
+  let off := ((tui "/w/B.lean" txt (on := false)).setScrollLine 20).prepareFrame
+  check "F-1 thumb: preview off, lines as before" ((off.scrollInfo .editor).map (fun i => (i.top, i.total)) == some (20, 100)) ""
+
 def run (check : Check) : IO Unit := do
+  thumbChecks check
   webResizeChecks check
   inlineChecks check
   declJumpChecks check

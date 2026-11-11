@@ -83,6 +83,27 @@ namespace State
 see them. -/
 private def panelBodyRows (s : State) : Nat := s.panelBody
 
+/-- The rows display-math blocks add before line `l`, over the lines the math cache has scanned
+(the lines up to the bottom of the view, or further once seen): the editor's scrollbar counts
+screen rows, not lines. -/
+def mathRowsBefore (s : State) (l : Nat) : Nat := Id.run do
+  if !s.mathActive then return 0
+  let mut n := 0
+  for i in [0:min l s.cur.math.valid] do n := n + s.mathExtraRows i
+  return n
+
+/-- The first line whose rows reach screen row `row` (counted from the document's top, blocks
+included; past the scanned lines one row per line). -/
+def lineAtRow (s : State) (row : Nat) : Nat := Id.run do
+  if !s.mathActive then return row
+  let v := s.cur.math.valid
+  let mut r := 0
+  for i in [0:v] do
+    let h := 1 + s.mathExtraRows i
+    if r + h > row then return i
+    r := r + h
+  return v + (row - r)
+
 /-- The scroll state of pane `p`; `none` when the pane is hidden or has nothing to scroll (the
 Scratchpad tab, an empty list). -/
 def scrollInfo (s : State) (p : Layout.ScrollPane) : Option ScrollInfo :=
@@ -90,7 +111,9 @@ def scrollInfo (s : State) (p : Layout.ScrollPane) : Option ScrollInfo :=
   match p with
   | .editor =>
     if l.text.isEmpty then none else
-    some { total := s.buf.lineCount, visible := max 1 s.editorRows, top := s.scrollLine }
+    -- math preview: block rows count (those of the lines scanned so far)
+    some { total := s.buf.lineCount + s.mathRowsBefore s.buf.lineCount, visible := max 1 s.editorRows,
+           top := s.scrollLine + s.mathRowsBefore s.scrollLine }
   | .editor2 =>  -- F-3 (QA7-311 follow-up): the other group's active tab in `text2`
     match s.otherCur? with
     | some d =>
@@ -126,7 +149,7 @@ def setScrollTop (s : State) (p : Layout.ScrollPane) (top : Nat) : State :=
   match p with
   | .editor =>
     let mx := s.buf.lineCount - min s.buf.lineCount 1
-    s.setScrollLine (min top mx)
+    s.setScrollLine (min (s.lineAtRow top) mx)
   | .editor2 =>  -- F-3: the other group's active tab scrolls in place (the focus stays)
     { s with other? := s.other?.map fun g => { g with docs := g.docs.modify g.active fun d =>
         let mx := d.buf.lineCount - min d.buf.lineCount 1
