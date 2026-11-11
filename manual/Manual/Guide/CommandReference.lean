@@ -19,7 +19,8 @@ tag := "command-reference"
 %%%
 
 Every command of IDEiL, generated from the editor's command list. Each one is in the command
-palette ({kbd}[Cmd-Shift-P], or {kbd}[F1]) under the name shown here; the table also gives its place in
+palette ({kbd}[Cmd-Shift-P], or {kbd}[F1]) under the name shown here; the table also gives its place
+in
 the menus and its keys (the *App* keys first, then the *Terminal* ones; the
 {ref "key-reference"}[Key Reference] lists them by key). A command marked *app only* exists only
 in IDEiL.app: zooming the font, web tabs and scrollbars need a window.
@@ -950,44 +951,165 @@ same menus and entries, without the app-only ones).
 
 : IDEiL
 
-  {menu}[About IDEiL] (macOS); {menu}[Hide IDEiL] (macOS); {menu}[Hide Others] (macOS); {menu}[Show All] (macOS); {menu}[Quit IDEiL]: {cmd}[Quit].
+  * {menu}[About IDEiL] (macOS)
+  * {menu}[Hide IDEiL] (macOS)
+  * {menu}[Hide Others] (macOS)
+  * {menu}[Show All] (macOS)
+  * {menu}[Quit IDEiL]: {cmd}[Quit]
 
 : File
 
-  {menu}[New File]: {cmd}[File: New File]; {menu}[Open File…]: {cmd}[File: Open File…]; {menu}[Open Folder…]: {cmd}[File: Open Folder…]; {menu}[Open Recent…]: {cmd}[File: Open Recent…]; {menu}[Close Folder]: {cmd}[File: Close Folder]; {menu}[Save]: {cmd}[File: Save]; {menu}[Save All]: {cmd}[File: Save All]; {menu}[Revert File]: {cmd}[File: Revert File]; {menu}[Explorer: New File…]: {cmd}[Explorer: New File…]; {menu}[Explorer: New Folder…]: {cmd}[Explorer: New Folder…]; {menu}[Explorer: Rename…]: {cmd}[Explorer: Rename…]; {menu}[Explorer: Delete…]: {cmd}[Explorer: Delete…]; {menu}[Explorer: Refresh]: {cmd}[Sidebar: Refresh]; {menu}[Copy Path]: {cmd}[File: Copy Path]; {menu}[Reveal in Sidebar]: {cmd}[Reveal in Sidebar]; {menu}[Restore from Recovery Copy]: {cmd}[File: Restore from Recovery Copy]; {menu}[Close Tab]: {cmd}[Close Tab]; {menu}[Close Other Tabs]: {cmd}[Close Other Tabs]; {menu}[Quit]: {cmd}[Quit] (terminal only).
+  * {menu}[New File]: {cmd}[File: New File]
+  * {menu}[Open File…]: {cmd}[File: Open File…]
+  * {menu}[Open Folder…]: {cmd}[File: Open Folder…]
+  * {menu}[Open Recent…]: {cmd}[File: Open Recent…]
+  * {menu}[Close Folder]: {cmd}[File: Close Folder]
+  * {menu}[Save]: {cmd}[File: Save]
+  * {menu}[Save All]: {cmd}[File: Save All]
+  * {menu}[Revert File]: {cmd}[File: Revert File]
+  * {menu}[Explorer: New File…]: {cmd}[Explorer: New File…]
+  * {menu}[Explorer: New Folder…]: {cmd}[Explorer: New Folder…]
+  * {menu}[Explorer: Rename…]: {cmd}[Explorer: Rename…]
+  * {menu}[Explorer: Delete…]: {cmd}[Explorer: Delete…]
+  * {menu}[Explorer: Refresh]: {cmd}[Sidebar: Refresh]
+  * {menu}[Copy Path]: {cmd}[File: Copy Path]
+  * {menu}[Reveal in Sidebar]: {cmd}[Reveal in Sidebar]
+  * {menu}[Restore from Recovery Copy]: {cmd}[File: Restore from Recovery Copy]
+  * {menu}[Close Tab]: {cmd}[Close Tab]
+  * {menu}[Close Other Tabs]: {cmd}[Close Other Tabs]
+  * {menu}[Quit]: {cmd}[Quit] (terminal only)
 
 : Edit
 
-  {menu}[Undo]: {cmd}[Undo]; {menu}[Redo]: {cmd}[Redo]; {menu}[Cut]: {cmd}[Cut]; {menu}[Copy]: {cmd}[Copy]; {menu}[Paste]: {cmd}[Paste]; {menu}[Select All]: {cmd}[Select All]; {menu}[Find]: {cmd}[Find]; {menu}[Replace]: {cmd}[Replace]; {menu}[Find Next]: {cmd}[Find Next]; {menu}[Find Previous]: {cmd}[Find Previous]; {menu}[Replace One]: {cmd}[Replace One]; {menu}[Replace All]: {cmd}[Replace All]; {menu}[Find: Toggle Match Case]: {cmd}[Find: Toggle Match Case]; {menu}[Find: Toggle Whole Word]: {cmd}[Find: Toggle Whole Word]; {menu}[Find: Toggle Regular Expression]: {cmd}[Find: Toggle Regular Expression]; {menu}[Find in Files…]: {cmd}[Search: Find in Files…]; {menu}[Replace in Files…]: {cmd}[Search: Replace in Files…]; {menu}[Run Last Search Again]: {cmd}[Search: Run Last Search Again]; {menu}[Toggle Line Comment]: {cmd}[Toggle Line Comment]; {menu}[Duplicate Line]: {cmd}[Duplicate Line]; {menu}[Move Line Up]: {cmd}[Move Line Up]; {menu}[Move Line Down]: {cmd}[Move Line Down]; {menu}[Trigger Completion]: {cmd}[Trigger Completion].
+  * {menu}[Undo]: {cmd}[Undo]
+  * {menu}[Redo]: {cmd}[Redo]
+  * {menu}[Cut]: {cmd}[Cut]
+  * {menu}[Copy]: {cmd}[Copy]
+  * {menu}[Paste]: {cmd}[Paste]
+  * {menu}[Select All]: {cmd}[Select All]
+  * {menu}[Find]: {cmd}[Find]
+  * {menu}[Replace]: {cmd}[Replace]
+  * {menu}[Find Next]: {cmd}[Find Next]
+  * {menu}[Find Previous]: {cmd}[Find Previous]
+  * {menu}[Replace One]: {cmd}[Replace One]
+  * {menu}[Replace All]: {cmd}[Replace All]
+  * {menu}[Find: Toggle Match Case]: {cmd}[Find: Toggle Match Case]
+  * {menu}[Find: Toggle Whole Word]: {cmd}[Find: Toggle Whole Word]
+  * {menu}[Find: Toggle Regular Expression]: {cmd}[Find: Toggle Regular Expression]
+  * {menu}[Find in Files…]: {cmd}[Search: Find in Files…]
+  * {menu}[Replace in Files…]: {cmd}[Search: Replace in Files…]
+  * {menu}[Run Last Search Again]: {cmd}[Search: Run Last Search Again]
+  * {menu}[Toggle Line Comment]: {cmd}[Toggle Line Comment]
+  * {menu}[Duplicate Line]: {cmd}[Duplicate Line]
+  * {menu}[Move Line Up]: {cmd}[Move Line Up]
+  * {menu}[Move Line Down]: {cmd}[Move Line Down]
+  * {menu}[Trigger Completion]: {cmd}[Trigger Completion]
 
 : View
 
-  {menu}[Toggle Sidebar]: {cmd}[View: Toggle Sidebar]; {menu}[Toggle Infoview]: {cmd}[Lean: Toggle Infoview]; {menu}[Toggle Panel]: {cmd}[View: Toggle Panel]; {menu}[Pin / Unpin Infoview]: {cmd}[Infoview: Pin/Unpin]; {menu}[Problems]: {cmd}[View: Problems]; {menu}[Command Palette…]: {cmd}[Show All Commands]; {menu}[Zoom In]: {cmd}[View: Zoom In]; {menu}[Zoom Out]: {cmd}[View: Zoom Out]; {menu}[Reset Zoom]: {cmd}[View: Reset Zoom]; {menu}[Error Lens]: {cmd}[View: Toggle Error Lens]; {menu}[Unicode Abbreviations]: {cmd}[Toggle Unicode Abbreviations]; {menu}[Scrollbars]: {cmd}[View: Toggle Scrollbars]; {menu}[Color Theme…]: {cmd}[Preferences: Color Theme…]; {menu}[Color Theme Editor]: {cmd}[Preferences: Color Theme Editor]; {menu}[Save Theme]: {cmd}[Preferences: Save Theme]; {menu}[Dark 2026 Theme]: {cmd}[Preferences: Dark 2026 Theme (Reset)]; {menu}[Dark Modern Theme]: {cmd}[Preferences: Dark Modern Theme]; {menu}[Dark+ Theme]: {cmd}[Preferences: Dark+ Theme]; {menu}[Dark Theme (16 Colours)]: {cmd}[Preferences: Dark 16-Colour Theme]; {menu}[Light+ Theme]: {cmd}[Preferences: Light Theme]; {menu}[Light 2026 Theme]: {cmd}[Preferences: Light 2026 Theme]; {menu}[Custom Theme (theme.conf)]: {cmd}[Preferences: Custom Theme (theme.conf)]; {menu}[Change Language Mode…]: {cmd}[Change Language Mode]; {menu}[Markdown: Open Preview]: {cmd}[Markdown: Open Preview]; {menu}[Open Preview to the Side]: {cmd}[Markdown: Open Preview to the Side]; {menu}[Image: Fit to Window]: {cmd}[Image: Fit to Window]; {menu}[Image: Actual Size]: {cmd}[Image: Actual Size]; {menu}[Welcome]: {cmd}[View: Welcome]; {menu}[Reopen Session Tabs]: {cmd}[View: Reopen Session Tabs]; {menu}[Split Editor Right]: {cmd}[View: Split Editor Right]; {menu}[Join Editors]: {cmd}[View: Join Editors]; {menu}[Focus First Editor Group]: {cmd}[View: Focus First Editor Group]; {menu}[Focus Second Editor Group]: {cmd}[View: Focus Second Editor Group]; {menu}[Focus Other Editor Group]: {cmd}[View: Focus Other Editor Group]; {menu}[Move Tab to Other Group]: {cmd}[View: Move Tab to Other Group]; {menu}[Open to the Side]: {cmd}[View: Open to the Side]; {menu}[Open URL in Web View…]: {cmd}[View: Open URL in Web View…]; {menu}[Close Web View]: {cmd}[View: Close Web View]; {menu}[Move Web Page to New Window]: {cmd}[View: Move Web Page to New Window]; {menu}[Dock Web Page]: {cmd}[View: Dock Web Page]; {menu}[Redraw Screen]: {cmd}[Redraw Screen] (terminal only).
+  * {menu}[Toggle Sidebar]: {cmd}[View: Toggle Sidebar]
+  * {menu}[Toggle Infoview]: {cmd}[Lean: Toggle Infoview]
+  * {menu}[Toggle Panel]: {cmd}[View: Toggle Panel]
+  * {menu}[Pin / Unpin Infoview]: {cmd}[Infoview: Pin/Unpin]
+  * {menu}[Problems]: {cmd}[View: Problems]
+  * {menu}[Command Palette…]: {cmd}[Show All Commands]
+  * {menu}[Zoom In]: {cmd}[View: Zoom In]
+  * {menu}[Zoom Out]: {cmd}[View: Zoom Out]
+  * {menu}[Reset Zoom]: {cmd}[View: Reset Zoom]
+  * {menu}[Error Lens]: {cmd}[View: Toggle Error Lens]
+  * {menu}[Unicode Abbreviations]: {cmd}[Toggle Unicode Abbreviations]
+  * {menu}[Scrollbars]: {cmd}[View: Toggle Scrollbars]
+  * {menu}[Color Theme…]: {cmd}[Preferences: Color Theme…]
+  * {menu}[Color Theme Editor]: {cmd}[Preferences: Color Theme Editor]
+  * {menu}[Save Theme]: {cmd}[Preferences: Save Theme]
+  * {menu}[Dark 2026 Theme]: {cmd}[Preferences: Dark 2026 Theme (Reset)]
+  * {menu}[Dark Modern Theme]: {cmd}[Preferences: Dark Modern Theme]
+  * {menu}[Dark+ Theme]: {cmd}[Preferences: Dark+ Theme]
+  * {menu}[Dark Theme (16 Colours)]: {cmd}[Preferences: Dark 16-Colour Theme]
+  * {menu}[Light+ Theme]: {cmd}[Preferences: Light Theme]
+  * {menu}[Light 2026 Theme]: {cmd}[Preferences: Light 2026 Theme]
+  * {menu}[Custom Theme (theme.conf)]: {cmd}[Preferences: Custom Theme (theme.conf)]
+  * {menu}[Change Language Mode…]: {cmd}[Change Language Mode]
+  * {menu}[Markdown: Open Preview]: {cmd}[Markdown: Open Preview]
+  * {menu}[Open Preview to the Side]: {cmd}[Markdown: Open Preview to the Side]
+  * {menu}[Image: Fit to Window]: {cmd}[Image: Fit to Window]
+  * {menu}[Image: Actual Size]: {cmd}[Image: Actual Size]
+  * {menu}[Welcome]: {cmd}[View: Welcome]
+  * {menu}[Reopen Session Tabs]: {cmd}[View: Reopen Session Tabs]
+  * {menu}[Split Editor Right]: {cmd}[View: Split Editor Right]
+  * {menu}[Join Editors]: {cmd}[View: Join Editors]
+  * {menu}[Focus First Editor Group]: {cmd}[View: Focus First Editor Group]
+  * {menu}[Focus Second Editor Group]: {cmd}[View: Focus Second Editor Group]
+  * {menu}[Focus Other Editor Group]: {cmd}[View: Focus Other Editor Group]
+  * {menu}[Move Tab to Other Group]: {cmd}[View: Move Tab to Other Group]
+  * {menu}[Open to the Side]: {cmd}[View: Open to the Side]
+  * {menu}[Open URL in Web View…]: {cmd}[View: Open URL in Web View…]
+  * {menu}[Close Web View]: {cmd}[View: Close Web View]
+  * {menu}[Move Web Page to New Window]: {cmd}[View: Move Web Page to New Window]
+  * {menu}[Dock Web Page]: {cmd}[View: Dock Web Page]
+  * {menu}[Redraw Screen]: {cmd}[Redraw Screen] (terminal only)
 
 : Go
 
-  {menu}[Go to Definition]: {cmd}[Go to Definition]; {menu}[Open Documentation]: {cmd}[Go: Open Documentation]; {menu}[Find All References]: {cmd}[Find All References]; {menu}[Back]: {cmd}[Go Back]; {menu}[Forward]: {cmd}[Go Forward]; {menu}[Go to File…]: {cmd}[Go to File…]; {menu}[Go to Line…]: {cmd}[Go to Line…]; {menu}[Go to Symbol…]: {cmd}[Go to Symbol in File…]; {menu}[Next Problem]: {cmd}[Next Problem]; {menu}[Previous Problem]: {cmd}[Previous Problem]; {menu}[Next Tab]: {cmd}[Next Tab]; {menu}[Previous Tab]: {cmd}[Previous Tab].
+  * {menu}[Go to Definition]: {cmd}[Go to Definition]
+  * {menu}[Open Documentation]: {cmd}[Go: Open Documentation]
+  * {menu}[Find All References]: {cmd}[Find All References]
+  * {menu}[Back]: {cmd}[Go Back]
+  * {menu}[Forward]: {cmd}[Go Forward]
+  * {menu}[Go to File…]: {cmd}[Go to File…]
+  * {menu}[Go to Line…]: {cmd}[Go to Line…]
+  * {menu}[Go to Symbol…]: {cmd}[Go to Symbol in File…]
+  * {menu}[Next Problem]: {cmd}[Next Problem]
+  * {menu}[Previous Problem]: {cmd}[Previous Problem]
+  * {menu}[Next Tab]: {cmd}[Next Tab]
+  * {menu}[Previous Tab]: {cmd}[Previous Tab]
 
 : Lean
 
-  {menu}[Build Project]: {cmd}[Lean: Build Project (lake build)]; {menu}[Cancel Build]: {cmd}[Build: Cancel]; {menu}[Restart Engine]: {cmd}[Lean: Restart Engine]; {menu}[Quick Fix…]: {cmd}[Quick Fix…]; {menu}[Show Hover]: {cmd}[Show Hover]; {menu}[Rename Symbol]: {cmd}[Rename Symbol]; {menu}[Comparator: Audit]: {cmd}[Comparator: Audit Challenge vs Solution]; {menu}[Compare With…]: {cmd}[Compare: Active File with…]; {menu}[Scratchpad]: {cmd}[Lean: Scratchpad].
+  * {menu}[Build Project]: {cmd}[Lean: Build Project (lake build)]
+  * {menu}[Cancel Build]: {cmd}[Build: Cancel]
+  * {menu}[Restart Engine]: {cmd}[Lean: Restart Engine]
+  * {menu}[Quick Fix…]: {cmd}[Quick Fix…]
+  * {menu}[Show Hover]: {cmd}[Show Hover]
+  * {menu}[Rename Symbol]: {cmd}[Rename Symbol]
+  * {menu}[Comparator: Audit]: {cmd}[Comparator: Audit Challenge vs Solution]
+  * {menu}[Compare With…]: {cmd}[Compare: Active File with…]
+  * {menu}[Scratchpad]: {cmd}[Lean: Scratchpad]
 
 : Git
 
-  {menu}[Commit…]: {cmd}[Git: Commit…]; {menu}[Stash]: {cmd}[Git: Stash]; {menu}[Refresh]: {cmd}[Git: Refresh]; {menu}[Diff with HEAD]: {cmd}[Git: Diff with HEAD].
+  * {menu}[Commit…]: {cmd}[Git: Commit…]
+  * {menu}[Stash]: {cmd}[Git: Stash]
+  * {menu}[Refresh]: {cmd}[Git: Refresh]
+  * {menu}[Diff with HEAD]: {cmd}[Git: Diff with HEAD]
 
 : Blueprint
 
-  {menu}[Build]: {cmd}[Blueprint: Build]; {menu}[Rebuild (force)]: {cmd}[Blueprint: Rebuild (force)]; {menu}[Build and Serve]: {cmd}[Blueprint: Build and Serve]; {menu}[Stop Server]: {cmd}[Blueprint: Stop Server]; {menu}[Open]: {cmd}[Blueprint: Open]; {menu}[Open in Web View]: {cmd}[Blueprint: Open in Web View]; {menu}[Open in Browser]: {cmd}[Blueprint: Open in Browser]; {menu}[Reveal in Blueprint]: {cmd}[Blueprint: Reveal in Blueprint]; {menu}[Ready to Prove]: {cmd}[Blueprint: Ready to Prove]; {menu}[Sorry Tracker]: {cmd}[Lean: Sorry Tracker].
+  * {menu}[Build]: {cmd}[Blueprint: Build]
+  * {menu}[Rebuild (force)]: {cmd}[Blueprint: Rebuild (force)]
+  * {menu}[Build and Serve]: {cmd}[Blueprint: Build and Serve]
+  * {menu}[Stop Server]: {cmd}[Blueprint: Stop Server]
+  * {menu}[Open]: {cmd}[Blueprint: Open]
+  * {menu}[Open in Web View]: {cmd}[Blueprint: Open in Web View]
+  * {menu}[Open in Browser]: {cmd}[Blueprint: Open in Browser]
+  * {menu}[Reveal in Blueprint]: {cmd}[Blueprint: Reveal in Blueprint]
+  * {menu}[Ready to Prove]: {cmd}[Blueprint: Ready to Prove]
+  * {menu}[Sorry Tracker]: {cmd}[Lean: Sorry Tracker]
 
 : Terminal
 
-  {menu}[New Shell]: {cmd}[Terminal: New Shell]; {menu}[Kill Shell]: {cmd}[Terminal: Kill Shell]; {menu}[Toggle Terminal]: {cmd}[View: Toggle Terminal].
+  * {menu}[New Shell]: {cmd}[Terminal: New Shell]
+  * {menu}[Kill Shell]: {cmd}[Terminal: Kill Shell]
+  * {menu}[Toggle Terminal]: {cmd}[View: Toggle Terminal]
 
 : Window
 
-  {menu}[Minimize] (macOS); {menu}[Zoom] (macOS); {menu}[Bring All to Front] (macOS).
+  * {menu}[Minimize] (macOS)
+  * {menu}[Zoom] (macOS)
+  * {menu}[Bring All to Front] (macOS)
 
 : Help
 
-  {menu}[Documentation]: {cmd}[Help: Documentation]; {menu}[Key Reference]: {cmd}[Help: Key Reference]; {menu}[About IDEiL] (macOS).
+  * {menu}[Documentation]: {cmd}[Help: Documentation]
+  * {menu}[Key Reference]: {cmd}[Help: Key Reference]
+  * {menu}[About IDEiL] (macOS)

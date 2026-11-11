@@ -1,0 +1,13 @@
+# Manual screenshot (scripts/docs-shots.sh): README.md with its preview in the other group.
+resize 1440 900 pt
+wait 1500
+key C-p
+type README.md
+wait 1000
+key Enter
+wait 3000
+key C-k
+key v
+wait 3000
+shot markdown.png
+quit

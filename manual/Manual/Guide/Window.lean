@@ -20,6 +20,11 @@ infoview on the right, the panel below and the status bar at the bottom. This ch
 parts, shows how to arrange them, and describes the tools that work everywhere: the command
 palette, the context menus, the dialogs and the notifications.
 
+:::shot "window" "The window: Explorer, a Lean file, the infoview with a goal, Problems"
+The window on a small project: the cursor is inside a proof, so the infoview shows its goal; the
+Problems tab lists the file's warning and error, which the editor also shows inline.
+:::
+
 Every part reacts to the mouse, and everything the mouse can do can also be done from a menu,
 the command palette or the keyboard. The terminal editor draws the same parts with characters;
 {ref "tui"}[The Terminal Editor] lists the differences.
@@ -253,6 +258,11 @@ at the right. Type to filter: the letters you type must appear in the command's 
 not necessarily next to each other (`tgsb` finds {cmd}[View: Toggle Sidebar]); matches at the
 start of words count most. {kbd}[Up] and {kbd}[Down] move the selection and {kbd}[Enter] runs the
 command.
+
+:::shot "palette" "The command palette filtering commands on the word toggle"
+The command palette: typing `toggle` keeps the commands whose names contain those letters, each
+with its key.
+:::
 
 The commands you ran from the palette or the menu bar come first, newest at the top, marked as
 recently used. A {kbd}[×] on such a row forgets it, and a right click in the palette offers

@@ -88,6 +88,10 @@ the docstring rendered as Markdown, with a {menu}[Go to Definition] link at the 
 {kbd}[F4] (or {kbd}[Cmd-K Cmd-I]) shows the hover of the name at the cursor. A long hover
 scrolls with the wheel; any key, edit or click closes it.
 
+:::shot "hover" "The hover of oddSum: its type, its docstring and a Go to Definition link"
+The hover of a definition: its signature, its docstring, and a link to its definition.
+:::
+
 # Navigating Code
 %%%
 tag := "navigation"
@@ -134,6 +138,10 @@ matches. Each row shows the kind of the name; the selected one shows its type be
 {kbd}[Up] and {kbd}[Down] select, {kbd}[Tab] or {kbd}[Enter] inserts the selected name, a click
 inserts the one clicked, {kbd}[Esc] closes the list. {kbd}[Ctrl-Space] stays {kbd}[Ctrl] on a
 Mac, as in VS Code, because {kbd}[Cmd-Space] belongs to Spotlight.
+
+:::shot "completion" "The completion list after Nat.su, with the type of the selected name"
+Completion after `Nat.su`: Lean's candidates, the selected one's type at the right.
+:::
 
 # Code Actions
 %%%

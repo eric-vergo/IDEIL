@@ -18,7 +18,8 @@ The panel's *Terminal* tab is a shell in the project's folder: run `lake exe cac
 script, without leaving IDEiL. It is a full terminal emulator, so programs that draw on the
 screen (`less`, `top`, an editor) work in it.
 
-{kbd}[Ctrl-\`] ({cmd}[View: Toggle Terminal], also {kbd}[Option-\`] and {menu}[Terminal ▸ Toggle Terminal])
+{kbd}[Ctrl-\`] ({cmd}[View: Toggle Terminal], also {kbd}[Option-\`] and
+{menu}[Terminal ▸ Toggle Terminal])
 shows the tab, starts the shell the first time, and gives it the keys; pressed again while the
 terminal has the keys, it hides the panel. The shell is your login shell (`$SHELL`, run with
 `-l`, so your profile is read); `IDEIL_SHELL` and `IDEIL_SHELL_ARGS` choose another one (see

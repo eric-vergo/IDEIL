@@ -17,7 +17,8 @@ tag := "math"
 Mathematical writing around a formalisation is full of TeX: docstrings that state a lemma the way
 a paper does, module docs that explain the construction, Markdown notes, Verso chapters of a
 blueprint. IDEiL shows those formulas typeset, in place, while you edit: outside the formula you
-read `\sum_{i<n} a_i \le C` as typeset mathematics, and the moment the cursor enters it the TeX source is
+read `\sum_{i<n} a_i \le C` as typeset mathematics, and the moment the cursor enters it the TeX
+source is
 back, ready to edit.
 
 The app renders each formula with KaTeX, which is built into IDEiL (no network is used); the
@@ -51,7 +52,8 @@ A few rules decide what counts:
 * inline math stays on one line; display math may span several lines (in Markdown a blank line
   ends an unclosed display formula);
 * an unclosed delimiter is just text, and `\$` is a literal dollar sign;
-* a code span (`` `…` ``) or code block inside a comment holds no math, so `` `$x$` `` stays as typed;
+* a code span (`` `…` ``) or code block inside a comment holds no math, so `` `$x$` `` stays as
+  typed;
 * in Verso text a plain `$` is text: Verso writes math with its roles `` $`…` `` and `` $$`…` ``.
 
 For example, this docstring shows its two formulas typeset, the second as a block below the line:
@@ -61,6 +63,11 @@ For example, this docstring shows its two formulas typeset, the second as a bloc
 $$\sum_{n=0}^\infty x^n = \frac{1}{1-x}.$$ -/
 theorem geom_series (x : ℝ) (h : |x| < 1) : …
 ```
+
+:::shot "math" "A Lean file whose module doc and docstrings show their formulas typeset"
+A module doc and two docstrings with the math preview: the display formula is typeset on its own
+rows below its line.
+:::
 
 # Editing a Formula
 %%%
@@ -84,6 +91,10 @@ While you type inside a formula, the backslash starts a TeX command, not a Unico
 `\alpha` stays `\alpha`.
 
 Rest the mouse on a rendered formula to see its source in a hover.
+
+:::shot "math-source" "The cursor in the display formula: its TeX source shown"
+With the cursor in the display formula, its TeX source is back on the line, ready to edit.
+:::
 
 # Errors
 %%%

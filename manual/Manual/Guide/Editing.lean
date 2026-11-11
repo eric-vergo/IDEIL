@@ -126,7 +126,8 @@ tag := "undo-clipboard"
 {kbd}[Cmd-Z] undoes and {kbd}[Cmd-Shift-Z] (or {kbd}[Cmd-Y]) redoes. Undo works in steps you
 would expect: a run of typing is one step, a run of deleting another, and every command (a line
 move, a comment toggle, a replace-all, a rename, a code action) is one step of its own. A pause
-of a second, a click or a cursor move ends a run. After undoing back to the saved text the tab is clean again.
+of a second, a click or a cursor move ends a run. After undoing back to the saved text the tab is
+clean again.
 
 In the terminal editor, Cut and Copy also send the text to your terminal's clipboard (with the
 OSC 52 escape sequence, where the terminal allows it), and a paste from the terminal (its own
@@ -192,7 +193,8 @@ as typed, and `\\` gives a backslash. Some abbreviations place the cursor inside
 
 Abbreviations work in Lean and Markdown files. Inside a TeX formula of a comment or a Markdown
 text the backslash starts a TeX command instead, so `$\alpha$` stays as you type it (see
-{ref "math"}[Math Preview]). {cmd}[Toggle Unicode Abbreviations] ({menu}[View ▸ Unicode Abbreviations])
+{ref "math"}[Math Preview]). {cmd}[Toggle Unicode Abbreviations]
+({menu}[View ▸ Unicode Abbreviations])
 turns them off and on.
 
 # Languages and Highlighting

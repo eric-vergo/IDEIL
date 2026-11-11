@@ -242,9 +242,38 @@ for name in order:
         else:
             txt = "{menu}[" + esc(m["title"]) + "] (macOS)"
         items.append(txt)
-    d.append(": " + esc(name) + "\n\n  " + "; ".join(items) + ".\n")
+    d.append(": " + esc(name) + "\n\n" + "\n".join("  * " + t for t in items) + "\n")
 
-files = {"keys": "\n".join(k).rstrip() + "\n", "cmds": "\n".join(d).rstrip() + "\n"}
+# lines of at most 100 codepoints (the manual's rule): break at a space outside code and role brackets
+def breaks(s):
+    out, tick, depth, i = [], False, 0, 0
+    while i < len(s):
+        c = s[i]
+        if c == "\\":
+            i += 2; continue
+        if c == "`":
+            tick = not tick
+        elif not tick and c in "[{":
+            depth += 1
+        elif not tick and c in "]}":
+            depth = max(0, depth - 1)
+        elif c == " " and not tick and depth == 0:
+            out.append(i)
+        i += 1
+    return out
+def wrap(text):
+    res = []
+    for line in text.split("\n"):
+        lead = re.match(r"^(\s*(?:\* \* |\* )?)", line).group(1)
+        ind = " " * len(lead)
+        while len(line) > 100:
+            bs = [b for b in breaks(line) if len(lead) < b <= 100]
+            if not bs:
+                break
+            res.append(line[:bs[-1]].rstrip()); line = ind + line[bs[-1] + 1:].lstrip()
+        res.append(line)
+    return "\n".join(res)
+files = {"keys": wrap("\n".join(k).rstrip()) + "\n", "cmds": wrap("\n".join(d).rstrip()) + "\n"}
 bad = 0
 for name, text in files.items():
     p = OUT[name]

@@ -46,6 +46,10 @@ editor scrolls to the nearest match after the cursor.
   replaces the current match and moves to the next one; {kbd}[Option-Enter] (or the
   {menu}[Replace All] button, or {kbd}[Cmd-Option-Enter]) replaces every match, as one undo step.
 
+:::shot "find" "The find bar with a regular expression, seven matches highlighted"
+The find bar with `.*` on: `oddSum\w*` finds `oddSum` and `oddSum_eq`, seven matches in all.
+:::
+
 The three toggles inside the search field change how the text matches. Each is a button, a key
 and a command in the {menu}[Edit] menu:
 
@@ -140,6 +144,10 @@ asks for the query, starting with the selected text or the last search. {kbd}[En
 every text file of the folder and shows the results in the panel's *Search* tab, one group per
 file with the number of matches, each match with its line. A click on a match (or {kbd}[Enter] on
 it) opens the file there.
+
+:::shot "search-files" "The Search tab of the panel listing two matches of omega in Lemmas.lean"
+Find in Files: the matches of `omega`, grouped by file.
+:::
 
 The search reads the files on disk, but for a file open in a tab it uses the tab's text, so
 unsaved changes are found. It skips `.lake`, `.git` and `node_modules`, files larger than 2 MB,

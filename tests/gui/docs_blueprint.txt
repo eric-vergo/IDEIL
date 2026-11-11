@@ -1,0 +1,8 @@
+# Manual screenshot (scripts/docs-shots.sh): a built blueprint beside its Lean source, opened with
+# Blueprint > Open on an APFS copy of a project whose site is built (DOCS_SHOTS_BLUEPRINT).
+resize 1440 900 pt
+wait 4000
+menu Blueprint Open
+wait 9000
+shot blueprint.png
+quit

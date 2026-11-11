@@ -79,6 +79,10 @@ docstring, keywords, a string, a comment, a selection, a warning and an error, g
 infoview and a status bar, all drawn by the editor's own code, so it looks exactly like the real
 thing. Every change shows at once in the sample and in every other tab.
 
+:::shot "theme-editor" "The Color Theme editor: roles and colours, live sample"
+The theme editor: the roles of the theme on the left, the live sample on the right.
+:::
+
 : Choosing a role
 
   Click its row, or move with {kbd}[Up] and {kbd}[Down]. A click on the sample selects the role

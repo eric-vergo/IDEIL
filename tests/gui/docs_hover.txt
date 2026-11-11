@@ -1,0 +1,27 @@
+# Manual screenshot (scripts/docs-shots.sh): the hover of `oddSum` (signature, docstring, its math).
+resize 1440 900 pt
+wait 1500
+key C-p
+type Basic.lean
+wait 1000
+key Enter
+wait 6000
+key C-g
+type 21
+key Enter
+key Right
+key Right
+key Right
+key Right
+key Right
+key Right
+key Right
+key Right
+key Right
+key Right
+key Right
+key Right
+key F4
+wait 2500
+shot hover.png
+quit

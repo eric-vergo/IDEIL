@@ -108,10 +108,12 @@ macOS adds a search field at the top of the Help menu that finds menu items by n
 tag := "mac-window"
 %%%
 
-The window's title is the active file's name (`Basic.lean • — IDEiL` while it has unsaved changes). The title
+The window's title is the active file's name (`Basic.lean • — IDEiL` while it has unsaved changes).
+The title
 bar and IDEiL's title row are one band (as in VS Code); `IDEIL_TITLEBAR=native` keeps the
 standard macOS title bar instead. The window redraws while you resize it, and the panes keep
-their proportions. Full screen (the green button, or {menu}[View ▸ Enter Full Screen]) works as in any app.
+their proportions. Full screen (the green button, or {menu}[View ▸ Enter Full Screen]) works as in
+any app.
 
 The app draws with the GPU at the display's resolution; the editor text is Menlo (or the font
 `IDEIL_GUI_FONT` names), the rest of the window the system's UI font, as in VS Code.

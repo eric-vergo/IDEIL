@@ -21,7 +21,12 @@ rendered preview sits beside the source and follows it as you type.
 {kbd}[Cmd-Shift-V] ({cmd}[Markdown: Open Preview]) opens the preview of the active Markdown file
 in a tab of its own, `Preview: README.md`; {kbd}[Cmd-K V]
 ({cmd}[Markdown: Open Preview to the Side]) opens it in the other editor group, so source and
-preview are side by side. Both are also in the Markdown file's context menu and in its tab's menu.
+preview are side by side. Both are also in the Markdown file's context menu and in its tab's
+menu.
+
+:::shot "markdown" "A README and its rendered preview side by side"
+A README and its preview side by side; the formula is typeset in both.
+:::
 
 The preview shows headings, paragraphs, lists (nested too), block quotes, rules, tables, code
 blocks (Lean code with Lean's colours) and inline code, emphasis and links; an image is shown as

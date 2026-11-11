@@ -31,6 +31,10 @@ then your recent folders and recent files. Click a row, or move to it with {kbd}
 list. {menu}[View ▸ Welcome] brings the tab back at any time; {kbd}[Esc] closes it when another
 tab is open.
 
+:::shot "welcome" "The Welcome tab: Open Folder, Open File, New File, recent lists"
+The Welcome tab.
+:::
+
 # Opening Folders and Files
 %%%
 tag := "opening"
@@ -102,7 +106,8 @@ it. They act on the selected row (a new file goes into the selected folder, or t
 selected file), or on the active file when the tree has no selection.
 
 New and Rename ask for the name (in the app, in a box in the tree itself), with a sensible default
-selected; {kbd}[Enter] or the {menu}[Create] / {menu}[Rename] button accepts, {kbd}[Esc] cancels. A new file opens in a tab at once. Renaming a file keeps its open
+selected; {kbd}[Enter] or the {menu}[Create] / {menu}[Rename] button accepts, {kbd}[Esc] cancels. A
+new file opens in a tab at once. Renaming a file keeps its open
 tab, which follows the new name (as do the tabs of every file in a renamed folder). In the
 Explorer, {kbd}[F2] renames the selected file.
 

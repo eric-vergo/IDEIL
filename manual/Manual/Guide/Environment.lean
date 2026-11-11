@@ -37,11 +37,15 @@ How Lean is run. `--engine`, `--kernel` and `--checker` on the command line win 
 * * Variable
   * Effect
 * * `IDEIL_ENGINE`
-  * `supervised` (default), `embedded`, `external` or `off`: the engine that checks Lean files ({ref "engines"}[Engines and Toolchains]); `off` opens files without Lean. An unknown name is an error.
+  * `supervised` (default), `embedded`, `external` or `off`: the engine that checks Lean files
+    ({ref "engines"}[Engines and Toolchains]); `off` opens files without Lean. An unknown name is an
+    error.
 * * `IDEIL_KERNEL`
-  * `cpp` (default: Lean's kernel), `lean4lean` (the Lean-written kernel replays each file's declarations in the background) or `skip`.
+  * `cpp` (default: Lean's kernel), `lean4lean` (the Lean-written kernel replays each file's
+    declarations in the background) or `skip`.
 * * `IDEIL_CHECKER`
-  * `con-leche` (default), `leanchecker` or `off`: the independent checker that re-verifies a file's declarations after a save ({ref "decl-status"}[Declaration Marks]).
+  * `con-leche` (default), `leanchecker` or `off`: the independent checker that re-verifies a file's
+    declarations after a save ({ref "decl-status"}[Declaration Marks]).
 * * `IDEIL_TOOLCHAIN`
   * A toolchain directory whose `bin` holds the checkers; by default the Lean installation's own.
 * * `IDEIL_DEBOUNCE_MS`
@@ -49,13 +53,17 @@ How Lean is run. `--engine`, `--kernel` and `--checker` on the command line win 
 * * `IDEIL_EMBEDDED_MAX_LINES`
   * Files longer than this many lines use the external engine (default 10000; `0`: no limit).
 * * `IDEIL_EMBEDDED_MAX_IMPORTS`
-  * The embedded engine switches to the external engine after loading imports this many times, since that memory is never freed (default 4; `0`: no limit).
+  * The embedded engine switches to the external engine after loading imports this many times, since
+    that memory is never freed (default 4; `0`: no limit).
 * * `IDEIL_EVAL_GUARD`
-  * What to do with a file containing `#eval` under the embedded engine: `warn` (default) says once that a runaway `#eval` affects the editor, `external` checks such files with the external engine, `off` does nothing.
+  * What to do with a file containing `#eval` under the embedded engine: `warn` (default) says once
+    that a runaway `#eval` affects the editor, `external` checks such files with the external
+    engine, `off` does nothing.
 * * `IDEIL_ELAB_ASYNC`
   * `1` turns on Lean's asynchronous elaboration in the embedded engine (off by default).
 * * `IDEIL_INTERP`
-  * `off` turns off IDEiL's display of `#eval` values in the messages of the embedded and supervised engines.
+  * `off` turns off IDEiL's display of `#eval` values in the messages of the embedded and supervised
+    engines.
 * * `IDEIL_INFOVIEW_AUTO`
   * `off`: the infoview does not open by itself when a file first has goals.
 :::
@@ -73,25 +81,32 @@ Tuning for the worker process of the supervised engine; the defaults suit most m
 * * `IDEIL_WORKER_EXE`
   * The worker program; by default `ideil-engine` next to IDEiL, else on the `PATH`.
 * * `IDEIL_WORKER_HELLO_MS`
-  * How long to wait for a new worker to answer before saying it is not responding (default 10000 ms); a system permission prompt can block it.
+  * How long to wait for a new worker to answer before saying it is not responding (default 10000
+    ms); a system permission prompt can block it.
 * * `IDEIL_WORKER_RSS_POLL_MS`
-  * How often the memory and CPU watchdog looks at the worker (default 3000 ms; `0` turns the watchdog off).
+  * How often the memory and CPU watchdog looks at the worker (default 3000 ms; `0` turns the
+    watchdog off).
 * * `IDEIL_WORKER_GROWTH_MB`
-  * An idle worker that grew by more than this since it loaded its imports is replaced (default 2048 MB).
+  * An idle worker that grew by more than this since it loaded its imports is replaced (default 2048
+    MB).
 * * `IDEIL_WORKER_MAX_RSS_MB`
   * An idle worker larger than this is replaced (default 60 % of the machine's memory).
 * * `IDEIL_WORKER_GRACE_MS`
-  * A new worker is never replaced for its memory within this time after it started (default 5000 ms).
+  * A new worker is never replaced for its memory within this time after it started (default 5000
+    ms).
 * * `IDEIL_WORKER_RESPAWN_GAP_MS`
   * At most one replacement for memory per this interval (default 60000 ms).
 * * `IDEIL_WORKER_STUCK_MS`
-  * A worker that keeps a processor busy this long after an edit while it has nothing to do (an endless `#eval`) is replaced (default 5000 ms).
+  * A worker that keeps a processor busy this long after an edit while it has nothing to do (an
+    endless `#eval`) is replaced (default 5000 ms).
 * * `IDEIL_WORKER_RESPAWN_ON_HEADER`
-  * `0`: keep the worker when a file's `import` lines change (by default a fresh worker loads the new imports).
+  * `0`: keep the worker when a file's `import` lines change (by default a fresh worker loads the
+    new imports).
 * * `IDEIL_WORKER_KERNEL_TIMEOUT_MS`
   * Time limit for the lean4lean replay of a file (default 600000 ms).
 * * `IDEIL_SCRATCH_RSS_MB`
-  * A scratchpad command that makes the worker grow by more than this is stopped by replacing the worker (default 8192 MB; `off` or `0`: no limit).
+  * A scratchpad command that makes the worker grow by more than this is stopped by replacing the
+    worker (default 8192 MB; `off` or `0`: no limit).
 * * `IDEIL_SCRATCH_RSS_POLL_MS`
   * How often that is checked while a scratchpad command runs (default 500 ms).
 :::
@@ -105,13 +120,16 @@ tag := "env-look"
 * * Variable
   * Effect
 * * `IDEIL_THEME`
-  * The theme at start ({ref "theme-file"}[The Theme File]): unset, the saved theme or the default; `light`, `dark`, a path to a theme file, or `off` (the default, no theme file read or written).
+  * The theme at start ({ref "theme-file"}[The Theme File]): unset, the saved theme or the default;
+    `light`, `dark`, a path to a theme file, or `off` (the default, no theme file read or written).
 * * `IDEIL_MATH_PREVIEW`
   * `on` or `off`: the math preview for this run, without changing the saved choice.
 * * `IDEIL_ERROR_LENS`
   * `off`: no error lens.
 * * `IDEIL_CHROME`
-  * `on` or `off`: the VS Code style chrome (title row, activity bar, breadcrumbs, status items) for this run; by default on in the app and off in the terminal, unless the settings file says otherwise.
+  * `on` or `off`: the VS Code style chrome (title row, activity bar, breadcrumbs, status items) for
+    this run; by default on in the app and off in the terminal, unless the settings file says
+    otherwise.
 * * `IDEIL_COMMAND_BAR`
   * `on` or `off`: the title row; by default always in the app and from 100 columns in the terminal.
 * * `IDEIL_GUI_FONT`
@@ -127,11 +145,13 @@ tag := "env-look"
 * * `IDEIL_LOGO`
   * App: the logo of the Welcome tab (a PNG); `off` shows the title alone.
 * * `IDEIL_KATEX`
-  * App: the folder of the KaTeX renderer (by default the bundled one); `off` shows the Unicode approximation instead of typeset math.
+  * App: the folder of the KaTeX renderer (by default the bundled one); `off` shows the Unicode
+    approximation instead of typeset math.
 * * `IDEIL_UI_TEXT`
   * App: `stb` draws the interface text with the older font renderer, for comparison.
 * * `IDEIL_GUI_LIVE`
-  * App: `off` stops redrawing while the window is resized (the old frame is stretched until you let go).
+  * App: `off` stops redrawing while the window is resized (the old frame is stretched until you let
+    go).
 :::
 
 # Files, State and Tools
@@ -139,27 +159,33 @@ tag := "env-look"
 tag := "env-files"
 %%%
 
-Where IDEiL keeps what it remembers ({ref "settings"}[Settings and Files]) and which outside programs it uses. A path moves the file; `off` neither reads nor writes it.
+Where IDEiL keeps what it remembers ({ref "settings"}[Settings and Files]) and which outside
+programs it uses. A path moves the file; `off` neither reads nor writes it.
 
 :::table +header
 * * Variable
   * Effect
 * * `IDEIL_CONFIG`
-  * The settings file (default `~/.config/ideil/config`). It also moves the blueprint cache next to it, and with a path or `off` the app's web views keep no website data.
+  * The settings file (default `~/.config/ideil/config`). It also moves the blueprint cache next to
+    it, and with a path or `off` the app's web views keep no website data.
 * * `IDEIL_SESSION`
   * The folder of the per-project sessions (default `~/.config/ideil/sessions`).
 * * `IDEIL_RECENT`
-  * The recent-files list (default `~/.config/ideil/recent`); the recent folders are the file `projects` beside it.
+  * The recent-files list (default `~/.config/ideil/recent`); the recent folders are the file
+    `projects` beside it.
 * * `IDEIL_SCRATCH_HISTORY`
   * The scratchpad's history (default `~/.config/ideil/scratch`).
 * * `IDEIL_RECOVERY`
   * `off`: no crash-recovery copies.
 * * `IDEIL_BLUEPRINT_CACHE`
-  * The blueprint freshness records (default `~/Library/Caches/ideil/blueprint` on macOS); `off` keeps them in memory.
+  * The blueprint freshness records (default `~/Library/Caches/ideil/blueprint` on macOS); `off`
+    keeps them in memory.
 * * `IDEIL_TRASH`
-  * Where the Explorer's Delete puts things: by default the macOS Trash (through `/usr/bin/trash`); a folder; or `off` to delete for good.
+  * Where the Explorer's Delete puts things: by default the macOS Trash (through `/usr/bin/trash`);
+    a folder; or `off` to delete for good.
 * * `IDEIL_DOCS`
-  * The folder of the built manual that {menu}[Help ▸ Documentation] serves (by default the one in the app); `off` turns it off.
+  * The folder of the built manual that {menu}[Help ▸ Documentation] serves (by default the one in
+    the app); `off` turns it off.
 * * `IDEIL_GIT`
   * `off`: no git integration.
 * * `IDEIL_QUICKOPEN_IGNORED`
@@ -169,11 +195,14 @@ Where IDEiL keeps what it remembers ({ref "settings"}[Settings and Files]) and w
 * * `IDEIL_SHELL_ARGS`
   * Its arguments, separated by spaces (default `-l`, a login shell; empty for none).
 * * `IDEIL_OPEN_URL`
-  * The program that opens a URL in the browser (default `/usr/bin/open` on macOS, `xdg-open` elsewhere).
+  * The program that opens a URL in the browser (default `/usr/bin/open` on macOS, `xdg-open`
+    elsewhere).
 * * `IDEIL_VIEWER`
-  * Terminal editor: `off` opens web pages in the browser, never in the viewer window; `force` skips the check for a window session.
+  * Terminal editor: `off` opens web pages in the browser, never in the viewer window; `force` skips
+    the check for a window session.
 * * `IDEIL_GUI_BIN`
-  * Terminal editor: the `ideil-gui` program used as the viewer window (default: next to `ideil`, else the one in `/Applications/IDEiL.app`).
+  * Terminal editor: the `ideil-gui` program used as the viewer window (default: next to `ideil`,
+    else the one in `/Applications/IDEiL.app`).
 :::
 
 # The Terminal Editor
@@ -185,7 +214,8 @@ tag := "env-terminal"
 * * Variable
   * Effect
 * * `IDEIL_COLORS`
-  * `16`, `256` or `24`: the terminal's colour depth, instead of detecting it from `COLORTERM` and `TERM`.
+  * `16`, `256` or `24`: the terminal's colour depth, instead of detecting it from `COLORTERM` and
+    `TERM`.
 * * `IDEIL_NO_MOUSE`
   * `1`: leave the mouse to the terminal (its own selection), no mouse in IDEiL.
 * * `IDEIL_NO_ALT_SCREEN`
@@ -203,7 +233,8 @@ tag := "env-blueprint"
 * * `IDEIL_BLUEPRINT_RESIDENT`
   * `off`: every rebuild runs `vbp build` on its own instead of using a resident build session.
 * * `IDEIL_BLUEPRINT_REPRODUCIBLE`
-  * `off`: do not pass `--reproducible` to `vbp build` (by default it is passed when the project's VersoBlueprint supports it, so that rebuilds of unchanged pages are byte for byte the same).
+  * `off`: do not pass `--reproducible` to `vbp build` (by default it is passed when the project's
+    VersoBlueprint supports it, so that rebuilds of unchanged pages are byte for byte the same).
 * * `IDEIL_BLUEPRINT_TRACE`
   * A file to which IDEiL appends a line for every freshness check and blueprint build.
 :::
@@ -213,7 +244,13 @@ tag := "env-blueprint"
 tag := "scripted-runs"
 %%%
 
-IDEiL's tests drive the real app from scripts and inspect what it draws; these variables are their interface, and are useful for anyone automating IDEiL. `IDEIL_GUI_SCRIPT` names a file of steps, one per line: `wait <ms>`, `key <name>`, `type <text>`, `mouse press|release|drag|wheel <col> <row>` (or `@<target>`, a named item of the window such as `@status:gotoLine` or `@web:back`), `move`, `menu <Menu> <Item>`, `resize`, `shot <file.png>`, `expect <probe> <op> <text>` (wait until the window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. The repository's `docs/QA-GUI.md` describes the format in full.
+IDEiL's tests drive the real app from scripts and inspect what it draws; these variables are their
+interface, and are useful for anyone automating IDEiL. `IDEIL_GUI_SCRIPT` names a file of steps, one
+per line: `wait <ms>`, `key <name>`, `type <text>`, `mouse press|release|drag|wheel <col> <row>` (or
+`@<target>`, a named item of the window such as `@status:gotoLine` or `@web:back`), `move`,
+`menu <Menu> <Item>`, `resize`, `shot <file.png>`, `expect <probe> <op> <text>` (wait until the
+window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. The repository's
+`docs/QA-GUI.md` describes the format in full.
 
 :::table +header
 * * Variable
@@ -223,7 +260,8 @@ IDEiL's tests drive the real app from scripts and inspect what it draws; these v
 * * `IDEIL_GUI_SHOT_DIR`
   * App: the folder for a script's relative `shot` paths.
 * * `IDEIL_GUI_SHOT`
-  * App: save one screenshot to this PNG file, after `IDEIL_GUI_SHOT_MS` milliseconds (default 6000).
+  * App: save one screenshot to this PNG file, after `IDEIL_GUI_SHOT_MS` milliseconds (default
+    6000).
 * * `IDEIL_GUI_SHOT_MS`
   * The delay of `IDEIL_GUI_SHOT`.
 * * `IDEIL_GUI_SHOT_CANVAS`
@@ -235,13 +273,16 @@ IDEiL's tests drive the real app from scripts and inspect what it draws; these v
 * * `IDEIL_GUI_NO_DIALOGS`
   * App: `1` uses the path prompt instead of the macOS file dialogs.
 * * `IDEIL_GUI_UNFOCUSED`
-  * App: `1` draws a scripted run's window as inactive (by default it counts as focused, for repeatable screenshots).
+  * App: `1` draws a scripted run's window as inactive (by default it counts as focused, for
+    repeatable screenshots).
 * * `IDEIL_GUI_SCALE`
   * App: `1` draws at 1× even on a Retina display.
 * * `IDEIL_GUI_INJECT`
-  * App: a file of input lines that the app replays as its own events (used by the real-input tests).
+  * App: a file of input lines that the app replays as its own events (used by the real-input
+    tests).
 * * `IDEIL_GUI_STDERR`
-  * App: keep the inherited standard error; by default a Finder launch writes it to `$TMPDIR/ideil-gui-stderr-<pid>.log`, removed when empty.
+  * App: keep the inherited standard error; by default a Finder launch writes it to
+    `$TMPDIR/ideil-gui-stderr-<pid>.log`, removed when empty.
 * * `IDEIL_GUI_TRACE`
   * App: `1` logs a line per drawn frame.
 * * `IDEIL_GUI_LIVE_LOG`
@@ -257,7 +298,8 @@ IDEiL's tests drive the real app from scripts and inspect what it draws; these v
 * * `IDEIL_WEB_EXTERNAL`
   * App: `tab` keeps links to other sites in the web tab instead of the browser.
 * * `IDEIL_DOCS_BASE`
-  * The documentation site {cmd}[Go: Open Documentation] opens pages of, instead of Mathlib's (tests point it at a local copy).
+  * The documentation site {cmd}[Go: Open Documentation] opens pages of, instead of Mathlib's (tests
+    point it at a local copy).
 * * `IDEIL_BUILD_TRACE`
   * Set: log the processes a build cancellation stops.
 * * `IDEIL_INTERP_DEBUG`
@@ -265,7 +307,8 @@ IDEiL's tests drive the real app from scripts and inspect what it draws; these v
 * * `IDEIL_SPANS_CHECK`
   * `1`: check the infoview's coloured goal text against Lean's plain text and log differences.
 * * `IDEIL_FAULT`
-  * Fault injection for the engine worker: `worker-hang-hello` (it hangs before it starts) or `worker-exit-on-goals` (it exits on the first goal request).
+  * Fault injection for the engine worker: `worker-hang-hello` (it hangs before it starts) or
+    `worker-exit-on-goals` (it exits on the first goal request).
 * * `IDEIL_FAULT_HANG_MS`
   * How long `worker-hang-hello` hangs (default 60000 ms).
 * * `IDEIL_WORKER_RSS_FAKE`

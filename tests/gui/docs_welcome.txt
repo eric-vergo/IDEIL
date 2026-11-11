@@ -1,0 +1,5 @@
+# Manual screenshot (scripts/docs-shots.sh): the Welcome tab (no file, no recent entries).
+resize 1440 900 pt
+wait 2500
+shot welcome.png
+quit
