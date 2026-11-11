@@ -141,3 +141,10 @@ only).
   regenerated (Light 2026, blueprint, `crashpad-off`), Credits line for VS Code's theme colours, THEMES.md / MAC-APP.md
   fixes. qa.sh **PASS (full, 575 s)**, docs-build PASS (683/683 rows, 87/87 `IDEIL_*`), docs-reference current.
   Head `wt-d2` after this line's commit. `docs/status/WP6-D2.md`.
+- 2026-11-11 15:30 B2b (Opus, `wt-b2`): main `85e461d` (B4), `56ba5ef` (X2), `8f4e2fd` (User Guide) merged into `wt-b2`
+  (`11d751f`, `2039735`, `8111672`). Lakefile conflict: R6B2Helpers is a `test_libs` row and runs in `ideil-gui-test`
+  (`ideil-b2-test` gone). All 11 B2 aliases removed; the manual's Serve page documents `Core.Url.percentDecode`.
+  Newly dead `Project.engineCwd` and `PxLayout.ofCells` deleted. Project search compiles its regex once per query.
+  Check names: unit and engine identical, stub = main + 77. qa.sh **PASS** (full, 538 s, theme-sync ok), engine
+  300/0, Mathlib pty 8 OK, gui-smoke, gui-regress (0 px), bundle --test, mac-menu-check PASS; mac-smoke PASS on
+  the third run (two web-flow flakes in its gui-smoke step, see status). 0 new crash dumps. `docs/status/WP6-B2.md`.
