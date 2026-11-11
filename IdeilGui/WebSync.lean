@@ -58,6 +58,16 @@ def webSync (b : Backend) (st : State) (scr : Screen) (prev : WebSync)
   for p in prev.shown do
     let id := p.1
     if !shown.any (·.1 == id) && live.any (fun (i, det, _) => i == id && !det) then b.webViewHide id
+  -- QA9-102: an overlay (prompt, palette, menu) opened while a page had the keys (a docked page, or
+  -- a detached page's window being the key window): the main window becomes key again with the GL
+  -- view as first responder, so the overlay gets the keys
+  -- (a page the overlay hides gave its keys back when hidden)
+  if modal && !prev.modal && (!shown.isEmpty || st.webTabs.any (·.detached)) then
+    if let some w := st.webTabs[0]? then b.webViewGo w.id "main"
+  -- and when it closes with that page's tab still the focused one, the page gets them back (the backend knows
+  -- whether it had them)
+  if !modal && prev.modal && !shown.isEmpty && st.cur.kind.isWeb && st.focus == .editor then
+    if let some w := st.webTabs[0]? then b.webViewGo w.id "refocus"
   -- round 5 V4: holes where the pixel overlays are (each view: the boxes that meet it)
   let mut holes := #[]
   for (id, x, y, w, h) in shown do
