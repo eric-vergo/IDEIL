@@ -275,7 +275,10 @@ def webTabEvent (s : State) (kind : String) (id : Nat) (arg : String) : State ×
   if kind.startsWith "viewer" then
     let next : Array Cmd := #[.io .viewerNext]
     match kind with
-    | "viewerOpened" => ({ s with message := s!"Blueprint viewer open: {arg}" }, next)
+    -- the viewer also shows the manual (Help: Documentation in the terminal): it says which
+    | "viewerOpened" =>
+      let what := if s.message.startsWith "Opening the documentation viewer" then "Documentation" else "Blueprint"
+      ({ s with message := s!"{what} viewer open: {arg}" }, next)
     | "viewerEnded" => (s, #[])
     | "viewerOff" => ({ s with message := RunWeb.viewerOffMsg }, #[.openUrl arg])  -- F-12 (QA8-105)
     | "viewer-jump" => let (s, c) := s.webJump arg; (s, c ++ next)

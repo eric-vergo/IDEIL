@@ -381,7 +381,17 @@ def overlayFocusChecks (check : Check) : IO Unit := do
   check "QA9-102 the prompt closed on the web tab: the page may take its keys back (go refocus)"
     ((← Stub.take r).contains "webview go 1 refocus") ""
 
+/-! ## D1 note: the terminal viewer names what it opened -/
+
+def viewerMsgChecks (check : Check) : IO Unit := do
+  let s := tui "/w/A.lean" "x"
+  let (d, _) := { s with message := "Opening the documentation viewer: http://127.0.0.1:1/" }.webTabEvent "viewerOpened" 0 "http://127.0.0.1:1/"
+  let (b, _) := { s with message := "Opening the blueprint…" }.webTabEvent "viewerOpened" 0 "http://127.0.0.1:2/"
+  check "F-1 viewer: the manual says Documentation viewer open" (d.message.startsWith "Documentation viewer open:") d.message
+  check "F-1 viewer: a blueprint still says Blueprint viewer open" (b.message.startsWith "Blueprint viewer open:") b.message
+
 def run (check : Check) : IO Unit := do
+  viewerMsgChecks check
   overlayFocusChecks check
   quickOpenChecks check
   thumbChecks check
