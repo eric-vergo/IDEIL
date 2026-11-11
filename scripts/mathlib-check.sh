@@ -21,6 +21,7 @@
 # but not fatal). Run from anywhere; needs `lake build ideil ideil-engine` done and npm deps of
 # tests/harness installed (scripts/bootstrap.sh).
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=env.sh
 source "$HERE/scripts/env.sh"

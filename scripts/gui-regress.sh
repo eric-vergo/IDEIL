@@ -14,6 +14,7 @@
 # Usage: bash scripts/gui-regress.sh [out-dir] [--update-goldens]   (default /tmp/ideil-gui-regress)
 #   --update-goldens: rewrite tests/gui/golden/*.png from this run (WP5-T1b; review them before committing)
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "gui-regress: SKIP (not macOS)"; exit 0; }

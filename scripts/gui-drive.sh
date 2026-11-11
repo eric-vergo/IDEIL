@@ -15,6 +15,7 @@
 #   A directory argument is passed through unchanged (the folder argument), not copied.
 # Exit code: the app's (124 when the timeout killed it).
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 root="$(cd "$(dirname "$0")/.." && pwd)"
 [ $# -ge 1 ] || { echo "usage: gui-drive.sh <script> [file.lean ...]" >&2; exit 2; }
 script="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"

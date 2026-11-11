@@ -172,6 +172,14 @@ a TeX layout engine with its fonts and metrics) and IDEiL's own `vendor/katex/pa
 one JavaScript function, `ideilRender`, that typesets a batch with KaTeX and returns each formula's rectangle and
 baseline; JavaScript because it runs in the page).
 
+## Test tooling: crash-handler detach (round 6 X1)
+
+`scripts/crashpad_off.py` (Python, ctypes; no C file) sets the task's EXC_CRASH / EXC_RESOURCE /
+EXC_GUARD exception ports to `MACH_PORT_NULL` and `exec`s the test script, so test children that abort
+do not reach a crash handler inherited from the terminal (VS Code's Crashpad: 1-2 GiB per dump).
+Sourced through `scripts/crashpad-off.sh` by the test entry scripts and imported by
+`tests/pty/harness_py.py`; never part of the app. `docs/decisions/WP6-X1-crash-dumps.md`.
+
 ## macOS app shell (mac/)
 
 `scripts/bundle-app.sh` wraps `ideil-gui` as `dist/IDEiL.app` (docs/MAC-APP.md), copied in as

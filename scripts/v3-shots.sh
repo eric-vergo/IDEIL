@@ -9,6 +9,7 @@
 #   V3_SHOTS_EMPTY=1: no folder and no file (the empty window: the Welcome tab).
 # Take the GUI lock first (docs/PLAN-5.md): until mkdir /tmp/ideil-gui.lock ...; rmdir after.
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 root="$(cd "$(dirname "$0")/.." && pwd)"
 script="$(cd "$(dirname "${1:-$root/tests/gui/v3_reference_mouse.txt}")" && pwd)/$(basename "${1:-$root/tests/gui/v3_reference_mouse.txt}")"
 out="${2:-/tmp/ideil-v3-shots}"

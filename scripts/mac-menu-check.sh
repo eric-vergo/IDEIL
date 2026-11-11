@@ -12,6 +12,7 @@
 #   Round 6 D1: no fallback to /Applications/IDEiL.app any more (a test must never launch the installed app:
 #   pass its path explicitly to check it).
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/.." && pwd)"
 app="${1:-}"

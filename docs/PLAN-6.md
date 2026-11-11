@@ -180,6 +180,12 @@ brief repeats the bold ones.
   `reboot`, `pmset sleepnow`, `launchctl reboot`, no `osascript` to System Events / Finder / loginwindow for
   power or session actions; never touch the Apple menu, menu-bar extras, Dock, Control Centre or loginwindow
   (`docs/QA-GUI.md` "Safety", `docs/decisions/WP5-F3-shutdown-incident.md`).
+- **Disk and crash dumps** (X1, 2026-11-11: VS Code's Crashpad folder filled the disk with 589 GiB of
+  dumps of aborting test children). Test entry scripts source `scripts/crashpad-off.sh` first (a new one
+  gets the line too; one-off commands run as `python3 -I scripts/crashpad_off.py <cmd>`); `qa.sh`'s
+  `crashdump` stage fails on new dumps, `scripts/crashdump-check.sh run <cmd>` guards any other run.
+  **Never delete anything under `~/Library/Application Support/Code/`**: list the dumps for the overseer.
+  Below 100 GiB free (`df -h /`), stop and report (`docs/QA-GUI.md` "Disk and crash dumps").
 - **GUI input.** Real input only through the guarded `scripts/mac-drive.sh` (pinned pid, frontmost check,
   in-window check, key allow-list, `selftest` first); pointer presses in-process (`IDEIL_GUI_INJECT=<file>` +
   `mac-drive.sh itap`); **no global HID event tap** (`IDEIL_DRIVE_POST=hid` is not to be used), no other input
