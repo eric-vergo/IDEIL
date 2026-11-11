@@ -321,7 +321,8 @@ def part4 (check : Check) : IO Unit := do
   let (txt, cellsB) := Panel.headerButtonCells .build false lB.panel.w
   check "M2 panel: the header's [⟳] on the Build tab, before ` ⤢ ×`" (txt == " [⟳]" && cellsB.size == 1 && (cellsB[0]!).1 + (cellsB[0]!).2.1 == lB.panel.w - 4 &&
     (cellsB[0]!).2.2 == .build && Panel.headerButtons .build true == #[] && (Panel.headerButtons .terminal).map (·.label) == #["+"] &&
-    (Panel.headerButtons .search).map (·.cmd) == #[.searchAgain] && (Panel.headerButtons .audit).map (·.cmd) == #[.comparatorAudit] && Panel.headerButtons .problems == #[]) s!"{txt} {repr cellsB}"
+    (Panel.headerButtons .search).map (·.cmd) == #[.searchToggleCase, .searchToggleWord, .searchToggleRegex, .searchAgain] &&  -- A3: the toggles
+    (Panel.headerButtons .audit).map (·.cmd) == #[.comparatorAudit] && Panel.headerButtons .problems == #[]) s!"{txt} {repr cellsB}"
   let bx := lB.panel.x + (cellsB[0]!).1 + 1
   let (gB3, cB3) := evs gB (click bx lB.panel.y)
   check "M2 panel: a press on [⟳] builds again" (cB3.contains .build && gB3.panel.tab == .build) s!"{repr cB3}"

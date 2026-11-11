@@ -8,7 +8,8 @@ import Ideil.UI.FileTree
 The search runs on the shell's job thread (`Ideil/Project/Search.lean`, job
 `AppJob.searchFiles`) over the files on disk; its answer (`AppMsg.searchDone`) is merged here with
 the open buffers (`Search.merge`: an open file's unsaved text wins over its disk copy). The
-matching is the find bar's (`Find.search`: literal, single line, smart case). The panel's Search
+matching is the find bar's (`Find.search` on a `SearchQuery`: literal or regular expression,
+single line, smart case, whole word on request). The panel's Search
 tab lists the hits as `relPath:line:col  text`; the reducer side is `Ideil/UI/RunSearch.lean`.
 See `docs/decisions/WP3-U5-search.md`.
 -/
@@ -41,20 +42,26 @@ structure SearchState where
   phase : SearchPhase := .idle
   /-- A disk replace in flight: its job id and the matches / files already replaced in buffers. -/
   pendingReplace : Option (Nat × Nat × Nat) := none
+  -- A3 begin
+  /-- Round 6 A3: the Search tab's `Aa` (`none`: smart case), `ab` (whole word), `.*` (regex). -/
+  matchCase : Option Bool := none
+  wholeWord : Bool := false
+  regex : Bool := false
+  -- A3 end
 deriving Repr, Inhabited
+
+/-- A3: the search's query with the tab's options. -/
+def SearchState.toQuery (st : SearchState) : SearchQuery :=
+  { text := st.query, matchCase := st.matchCase, wholeWord := st.wholeWord, regex := st.regex }
 
 namespace Search
 
 /-- At most this many hits are listed. -/
 def cap : Nat := 2000
 
-/-- F (QA6-503): a character that can be part of a Lean identifier (ASCII letters, digits,
-`_ ' ! ?`, Greek letters other than `λ Π Σ`, sub/superscripts, letter-like symbols). -/
-def isIdentChar (c : Char) : Bool :=
-  c.isAlphanum || c == '_' || c == '\'' || c == '!' || c == '?' ||
-  (c.val ≥ 0x370 && c.val ≤ 0x3FF && c != 'λ' && c != 'Π' && c != 'Σ') ||
-  (c.val ≥ 0x1F00 && c.val ≤ 0x1FFE) || (c.val ≥ 0x2070 && c.val ≤ 0x209C) ||
-  (c.val ≥ 0x2100 && c.val ≤ 0x214F) || (c.val ≥ 0x1D49C && c.val ≤ 0x1D59F)
+/-- F (QA6-503): a character that can be part of a Lean identifier (`Ideil.Core.isIdentChar`, the
+one definition, shared with whole-word search). -/
+abbrev isIdentChar (c : Char) : Bool := Ideil.Core.isIdentChar c
 
 /-- F (QA6-503): `name` occurs in `line` as a whole identifier component (`X.name` and
 `name.foo` count, `myname` and `name₂` do not). -/
@@ -67,9 +74,9 @@ def mentionsWord (line name : String) : Bool := Id.run do
     if !(before.any isIdentChar) && !(after.any isIdentChar) then return true
   return false
 
-/-- The matches of `q` in `lines` (the find bar's smart-case literal search), at most `cap`; the
-flag says the cap cut them. -/
-def inLines (path : System.FilePath) (lines : Array String) (q : String) (cap : Nat := cap) :
+/-- The matches of `q` in `lines` (the find bar's search, `Find.search`), at most `cap`; the flag
+says the cap cut them. -/
+def inLines (path : System.FilePath) (lines : Array String) (q : SearchQuery) (cap : Nat := cap) :
     Array SearchHit × Bool :=
   let (ms, cut) := Find.search lines q cap
   (ms.map fun (a, b) => { path, pos := a, len := b.col - a.col, text := lines.getD a.line "" }, cut)
@@ -81,7 +88,7 @@ def sortHits (hs : Array SearchHit) : Array SearchHit :=
 
 /-- The disk hits with every open buffer's own matches in place of its file's disk hits (`openDocs`:
 absolute path and the buffer's lines). Sorted; at most `cap`, the flag set when cut. -/
-def merge (disk : Array SearchHit) (openDocs : Array (System.FilePath × Array String)) (q : String)
+def merge (disk : Array SearchHit) (openDocs : Array (System.FilePath × Array String)) (q : SearchQuery)
     (cap : Nat := cap) : Array SearchHit × Bool := Id.run do
   let isOpen (p : System.FilePath) := openDocs.any (·.1 == p)
   let mut out := disk.filter (!isOpen ·.path)
@@ -107,12 +114,14 @@ def byFile (hs : Array SearchHit) : Array (System.FilePath × Array SearchHit) :
     | none => out := out.push (h.path, #[h])
   return out
 
-/-- `lines` with the hits (of one file) replaced by `r`. A hit whose line no longer reads
-`text` (the file changed since the search) is skipped. Returns the new lines and the count. -/
-def replaceHits (lines : Array String) (hs : Array SearchHit) (r : String) : Array String × Nat :=
+/-- `lines` with the hits (of one file) replaced by `r` (A3: with `$1` / `$&` expanded when `q` is
+a regular expression). A hit whose line no longer reads `text` (the file changed since the
+search) is skipped. Returns the new lines and the count. -/
+def replaceHits (lines : Array String) (hs : Array SearchHit) (r : String) (q : SearchQuery := {}) :
+    Array String × Nat :=
   let ok := (sortHits hs).filter fun h => lines.getD h.pos.line "" == h.text && h.pos.line < lines.size
   let ms := ok.map fun h => (h.pos, ({ h.pos with col := h.pos.col + h.len } : Pos))
-  (Find.replaceAll lines ms r, ok.size)
+  (Find.replaceAllWith lines (ms.zip (Find.replacements lines ms q r)), ok.size)
 
 /-- The panel row of `h`: `relPath:line:col  text` (1-based, the line's leading blanks dropped,
 long lines start a little before the match), and the cell range of the match in it. -/

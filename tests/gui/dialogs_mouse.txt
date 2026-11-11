@@ -32,11 +32,11 @@ mouse release 45 2
 wait 200
 menu Edit Find
 wait 400
-mouse press 128 37
-mouse release 128 37
+mouse press 118 37
+mouse release 118 37
 wait 200
-mouse press 132 37
-mouse release 132 37
+mouse press 122 37
+mouse release 122 37
 wait 300
 shot dialogs_find.png
 mouse press 137 37

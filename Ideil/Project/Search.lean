@@ -42,9 +42,9 @@ def textLines? (p : System.FilePath) (maxBytes : Nat) : IO (Option (Array String
 
 /-- The hits of `q` under `root` (absolute paths), sorted by path, at most `cap`; the flag says
 the cap was reached. -/
-def searchFiles (root : System.FilePath) (q : String) (cap : Nat := 2000)
+def searchFiles (root : System.FilePath) (q : SearchQuery) (cap : Nat := 2000)
     (maxBytes : Nat := 2_000_000) (live : IO Bool := pure true) : IO (Array SearchHit × Bool) := do
-  if q.isEmpty then return (#[], false)
+  if q.text.isEmpty || q.error?.isSome then return (#[], false)
   let files ← Ideil.Project.Tree.walk root
   let files := files.qsort (· < ·)
   let mut out : Array SearchHit := #[]
@@ -72,17 +72,17 @@ def filesMentioning (root : System.FilePath) (name : String) (exclude : System.F
     if lines.any (Search.mentionsWord · name) then n := n + 1
   return n
 
-/-- Replace the hits by `r` in their files on disk (each file loaded and saved once). A hit whose
-line changed since the search is skipped. Returns the number of files changed and of hits
-replaced. -/
-def replaceOnDisk (edits : Array SearchHit) (r : String) : IO (Nat × Nat) := do
+/-- Replace the hits by `r` in their files on disk (each file loaded and saved once; `$1` / `$&`
+expanded when `q` is a regular expression). A hit whose line changed since the search is skipped.
+Returns the number of files changed and of hits replaced. -/
+def replaceOnDisk (edits : Array SearchHit) (r : String) (q : SearchQuery := {}) : IO (Nat × Nat) := do
   let mut files := 0
   let mut hits := 0
   for (p, hs) in Search.byFile edits do
     try
       let (d, b) ← Document.load p
       if d.loadError.isSome then continue
-      let (lines, n) := Search.replaceHits b.lines hs r
+      let (lines, n) := Search.replaceHits b.lines hs r q
       if n == 0 then continue
       match ← Document.save d { b with lines } with
       | .saved _ => files := files + 1; hits := hits + n

@@ -65,13 +65,13 @@ inductive AppJob where
   | ptyResize (id : Nat) (cols rows : Nat)
   | ptyKill (id : Nat)
   /-- WP3-U5: search the files under `root` for `q` (answer: `AppMsg.searchDone id`). -/
-  | searchFiles (id : Nat) (root : System.FilePath) (q : String)
+  | searchFiles (id : Nat) (root : System.FilePath) (q : SearchQuery)
   /-- F (QA6-503): count the `.lean` files under `root` (not `exclude`) that mention `name`
   (answer: `AppMsg.mentions msg name n`; `msg` is the message the count completes). -/
   | countMentions (root : System.FilePath) (name : String) (exclude : System.FilePath) (msg : String)
   /-- WP3-U5: replace the hits (files not open in a tab) by `r` on disk
   (answer: `AppMsg.replacedOnDisk id`). -/
-  | replaceInFiles (id : Nat) (edits : Array SearchHit) (r : String)
+  | replaceInFiles (id : Nat) (edits : Array SearchHit) (r : String) (q : SearchQuery := {})
   /-- WP3-U6: `git status` in `root` (answer: `AppMsg.gitStatus id`). -/
   | gitStatus (id : Nat) (root : System.FilePath)
   /-- WP3-U6: `git diff -U0 HEAD -- path` (answer: `AppMsg.gitDiff id path`). -/

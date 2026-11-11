@@ -2696,7 +2696,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r s!"U5: buffers replaced {repr (s.docs.map (·.buf.lines))}" (s.docs[0]!.buf.lines == #["y one", "y"] && s.docs[1]!.buf.lines == #["two y"] && s.active == 1)
   check r "U5: one undo step per doc" (s.docs.map (·.undo.past.length) == undo0.map (· + 1))
   check r s!"U5: the disk job gets c.lean only {repr cR}" (match replaceJobs cR with
-    | #[.io (.replaceInFiles 3 es "y")] => es.size == 2 && es.all (·.path == "/r/c.lean") | _ => false)
+    | #[.io (.replaceInFiles 3 es "y" _)] => es.size == 2 && es.all (·.path == "/r/c.lean") | _ => false)
   let (sD, cD) := evs s [.app (.replacedOnDisk 9 1 2)]
   check r "U5: stale replace answer dropped" (cD.isEmpty && sD.search.pendingReplace.isSome)
   let (s, cD) := evs s [.app (.replacedOnDisk 3 1 2)]

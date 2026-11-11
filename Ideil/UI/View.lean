@@ -735,7 +735,12 @@ def drawPanelHeaderButtons (scr : Screen) (s : State) (l : Layout) : Screen :=
   let (text, cells) := Panel.headerButtonCells s.panel.tab s.build.data.running l.panel.w
   match cells[0]? with
   | none => scr
-  | some (x, _, _) => scr.putStr l.panel.y (l.panel.x + x - 1) text { s.theme.accent with bg := s.theme.panelHeader.bg, bold := true } (text.length + 2)
+  | some (x, _, _) =>
+    let scr := scr.putStr l.panel.y (l.panel.x + x - 1) text { s.theme.accent with bg := s.theme.panelHeader.bg, bold := true } (text.length + 2)
+    -- A3: the Search tab's toggles that are on, highlighted
+    cells.foldl (fun scr (a, w, c) => if !Panel.searchToggleOn s.panel.search c then scr else
+      let lab := ((Panel.headerButtons s.panel.tab).find? (·.cmd == c)).map (·.label) |>.getD ""
+      scr.putStr l.panel.y (l.panel.x + a) s!"[{lab}]" { s.theme.panelSel with bold := true } w) scr
 
 /-- The bottom panel in its rectangle: Build / Problems / References tabs (P4, `Panel.draw`). -/
 def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=

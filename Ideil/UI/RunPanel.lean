@@ -151,7 +151,7 @@ def replaceCurrent (s : State) : State × Array Cmd :=
     match f.currentMatch? with
     | none => ({ s with message := if f.query.isEmpty then "Type to find" else "No results" }, #[])
     | some (a, b) =>
-      let r := f.replacement
+      let r := (f.replacementsFor s.buf.lines #[(a, b)])[0]!  -- A3: `$1` / `$&` with regex on
       let s1 := s.setCursorAt a
       let (s2, cs) := s1.edit (fun buf =>
         let line := buf.getLine a.line
@@ -172,9 +172,9 @@ def replaceAllMatches (s : State) : State × Array Cmd :=
     let n := f.hits.size
     if n == 0 then ({ s with message := if f.query.isEmpty then "Type to find" else "No results" }, #[]) else
     let ms := f.hits
-    let r := f.replacement
+    let rs := f.replacementsFor s.buf.lines ms  -- A3: `$1` / `$&` with regex on
     let (s2, cs) := s.edit (fun buf =>
-      let b' := { buf with lines := Find.replaceAll buf.lines ms r }
+      let b' := { buf with lines := Find.replaceAllWith buf.lines (ms.zip rs) }
       b'.setCursor (b'.clamp buf.cur)) .other
     if s2.readOnly then (s2, cs) else
     let f := f.recompute s2.doc.path s2.buf.lines s2.buf.cur
@@ -199,12 +199,33 @@ def findToggleCase (s : State) : State :=
     { s with message := match mc with
       | some true => "Match case: on" | some false => "Match case: off" | none => "Match case: smart (a capital letter matches case)" }
 
+-- A3 begin: whole word and regex toggles
+
+/-- A3: `[ab]` / Alt-W / `Find: Toggle Whole Word` (`word := true`) and `[.*]` / Alt-R /
+`Find: Toggle Regular Expression`. With the bar closed it opens it first. -/
+def findToggleOpt (s : State) (word : Bool) : State :=
+  let s := if s.find?.isNone then { (s.findOpen false) with message := "" } else s
+  match s.find? with
+  | none => s
+  | some f =>
+    let f := if word then { f with wholeWord := !f.wholeWord } else { f with regex := !f.regex }
+    let f := f.recompute s.doc.path s.buf.lines f.origin
+    let s := s.findShow f (keep := true)
+    let on := if word then f.wholeWord else f.regex
+    let what := if word then "Whole word" else "Regular expression"
+    let msg := s!"{what}: {if on then "on" else "off"}"
+    { s with message := match f.error with | some e => s!"{msg} (invalid: {e})" | none => msg }
+
+-- A3 end
+
 /-- Round 4 M1: a bar button. -/
 def findButtonRun (s : State) (b : FindButton) : State × Array Cmd :=
   match b with
   | .prev => s.findStep false
   | .next => s.findStep true
   | .matchCase => (s.findToggleCase, #[])
+  | .wholeWord => (s.findToggleOpt true, #[])  -- A3
+  | .regex => (s.findToggleOpt false, #[])  -- A3
   | .close => (s.findClose, #[])
   | .replaceOne => s.replaceCurrent
   | .replaceAll => s.replaceAllMatches
@@ -249,6 +270,8 @@ def findKey (fallback : State → Key → Mods → State × Array Cmd) (s : Stat
   | .ctrl 'f' => if m.shift then fallback s k m else (s.findOpen false, #[])  -- WP3-U5: Ctrl-Shift-F
   | .ctrl 'h' => if m.shift then fallback s k m else (s.findOpen true, #[])
   | .char 'c' => if m.alt && !m.ctrl then (s.findToggleCase, #[]) else if m.alt || m.ctrl then fallback s k m else s.findEdit f k m fallback  -- M1: Alt-C
+  | .char 'w' => if m.alt && !m.ctrl then (s.findToggleOpt true, #[]) else if m.alt || m.ctrl then fallback s k m else s.findEdit f k m fallback  -- A3: Alt-W
+  | .char 'r' => if m.alt && !m.ctrl then (s.findToggleOpt false, #[]) else if m.alt || m.ctrl then fallback s k m else s.findEdit f k m fallback  -- A3: Alt-R
   | .char _ => if m.alt || m.ctrl then fallback s k m else s.findEdit f k m fallback
   | _ => s.findEdit f k m fallback
 
@@ -517,6 +540,8 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .replaceOne => some s.replaceCurrent
   | .replaceAll => some s.replaceAllMatches
   | .findToggleCase => some (s.findToggleCase, #[])  -- round 4 M1
+  | .findToggleWord => some (s.findToggleOpt true, #[])  -- A3
+  | .findToggleRegex => some (s.findToggleOpt false, #[])  -- A3
   | .nextDiag => some (s.diagNav true)
   | .prevDiag => some (s.diagNav false)
   | .problems => some s.toggleProblems

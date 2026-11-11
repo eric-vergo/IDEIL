@@ -127,6 +127,11 @@ inductive Command where
   turn rebuild-on-save (the `blueprintAutoRebuild` setting) on or off. -/
   | blueprintRebuildForce | blueprintAutoRebuildToggle
   -- B9 end
+  -- A3 begin
+  /-- Round 6 A3: the find bar's `[ab]` (whole word) and `[.*]` (regular expression); the same
+  three toggles for Find in Files (the Search tab's header; the search runs again). -/
+  | findToggleWord | findToggleRegex | searchToggleCase | searchToggleWord | searchToggleRegex
+  -- A3 end
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -173,7 +178,8 @@ def all : Array Command := #[
   toggleScrollbars,  -- round 4 M3
   webDetach, webDock, blueprintReveal,  -- round 5 B8
   themeDarkPlus, themeDarkModern, themeLight2026,  -- round 5 V2
-  blueprintRebuildForce, blueprintAutoRebuildToggle]  -- round 5 B9
+  blueprintRebuildForce, blueprintAutoRebuildToggle,  -- round 5 B9
+  findToggleWord, findToggleRegex, searchToggleCase, searchToggleWord, searchToggleRegex]  -- A3
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -338,6 +344,11 @@ def title : Command → String
   | blueprintReveal => "Blueprint: Reveal in Blueprint"
   | blueprintRebuildForce => "Blueprint: Rebuild (force)"  -- round 5 B9
   | blueprintAutoRebuildToggle => "Blueprint: Toggle Rebuild on Save"
+  | findToggleWord => "Find: Toggle Whole Word"  -- A3
+  | findToggleRegex => "Find: Toggle Regular Expression"
+  | searchToggleCase => "Search: Toggle Match Case"
+  | searchToggleWord => "Search: Toggle Whole Word"
+  | searchToggleRegex => "Search: Toggle Regular Expression"
 
 
 /-- Round 4 W3: the command's stable name for `~/.config/ideil/commands`: its constructor name

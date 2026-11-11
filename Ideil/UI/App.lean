@@ -595,9 +595,9 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     let t ← IO.asTask (prio := .dedicated) do
       return Event.app (.mentions msg name (← Ideil.Project.Search.filesMentioning root name excl))
     sh := { sh with jobs := sh.jobs.push t }
-  | .io (.replaceInFiles id edits r) =>
+  | .io (.replaceInFiles id edits r q) =>
     let t ← IO.asTask (prio := .dedicated) do
-      let (files, hits) ← Ideil.Project.Search.replaceOnDisk edits r
+      let (files, hits) ← Ideil.Project.Search.replaceOnDisk edits r q
       return Event.app (.replacedOnDisk id files hits)
     sh := { sh with jobs := sh.jobs.push t }
   -- WP3-U6: git on job threads (5 s timeout each)

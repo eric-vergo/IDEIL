@@ -9,7 +9,8 @@ right of the editor (14 points in from the right: the scrollbar), 419 wide, 33 h
 replace row), `editorWidget.background`, the widget shadow, radius 8 (round 5 V4: 4 below the editor's top, 34 high, `.find-widget`); the replace
 chevron (18 wide) at the left, the find input (24 high, `input.background`, the focus border on the
 focused field) with the match-case toggle inside it, the match count (`1/3`), then ↑ ↓ × as 20
-point icon buttons; the replace row: its input, Replace and Replace All. The reducer's find bar
+point icon buttons; the replace row: its input, Replace and Replace All. Round 6 A3: the find
+input holds VS Code's three toggles at its right, `case-sensitive`, `whole-word` and `regex`. The reducer's find bar
 stays (`Layout.find`, rows without a band): every field and button stands for its cell
 (`cellAt?`), the chevron is Replace (`findReplace`).
 -/
@@ -22,6 +23,8 @@ def font : Nat := 13
 def cpChevR : Nat := Codicon.cp "chevron-right"
 def cpChevD : Nat := Codicon.cp "chevron-down"
 def cpCase : Nat := Codicon.cp "case-sensitive"
+def cpWord : Nat := Codicon.cp "whole-word"  -- A3
+def cpRegex : Nat := Codicon.cp "regex"  -- A3
 def cpUp : Nat := Codicon.cp "arrow-up"
 def cpDown : Nat := Codicon.cp "arrow-down"
 def cpClose : Nat := Codicon.cp "close"
@@ -60,7 +63,10 @@ def geo? (s : State) : Option Geo := do
   let count : PxRect := ⟨input.x + input.w + 4, y + 5, 64, 24⟩
   let bx := count.x + count.w
   let btn (k : Nat) (cp : Nat) (b : FindButton) : Nat × PxRect × FindButton := (cp, ⟨bx + k * 22, y + 7, 20, 20⟩, b)
-  let buttons := #[btn 0 cpUp .prev, btn 1 cpDown .next, btn 2 cpClose .close, (cpCase, ⟨input.x + input.w - 22, input.y + 2, 20, 20⟩, .matchCase)]
+  let tog (k : Nat) (cp : Nat) (b : FindButton) : Nat × PxRect × FindButton :=
+    (cp, ⟨input.x + input.w - 22 * (3 - k), input.y + 2, 20, 20⟩, b)
+  let buttons := #[btn 0 cpUp .prev, btn 1 cpDown .next, btn 2 cpClose .close,
+    tog 0 cpCase .matchCase, tog 1 cpWord .wholeWord, tog 2 cpRegex .regex]  -- A3: three toggles
   let replace := if rows == 2 then some (⟨input.x, y + 33 + 4, input.w, 24⟩ : PxRect) else none
   let buttons := if rows == 2 then
       buttons ++ #[(cpReplace, ⟨input.x + input.w + 4, y + 33 + 6, 20, 20⟩, .replaceOne),
@@ -85,23 +91,24 @@ def ops (s : State) : Array ChromeOp := Id.run do
   out := out.push (.stroke b.x b.y b.w b.h (fgOf s .widgetBorder th.borderLine) 1 VsM.radius)
   if m.icons then
     out := out.push (.icon (if f.showReplace then cpChevD else cpChevR) (G.toggle.x + 1) (G.toggle.y + (G.toggle.h - 16) / 2) 16 fg)
-  let field (r : PxRect) (text : String) (active : Bool) : Array ChromeOp := Id.run do
+  let field (r : PxRect) (text : String) (active : Bool) (toggles : Nat := 26) : Array ChromeOp := Id.run do
     let mut o : Array ChromeOp := #[.rect r.x r.y r.w r.h (bgOf s .input th.editor.bg) 2,
       .stroke r.x r.y r.w r.h (if active && f.focused then fgOf s .focusBorder th.accent.fg else fgOf s .inputBorder th.borderLine) 1 2]
     let ty := r.y + (r.h - min r.h (m.lineBox font)) / 2
-    o := o.push (.clip (r.x + 2) r.y (r.w - min r.w 26) r.h)
+    o := o.push (.clip (r.x + 2) r.y (r.w - min r.w toggles) r.h)
     if active && f.selectAll && !text.isEmpty then o := o.push (.rect (r.x + 4) (r.y + 3) (m.widthPt font 400 text) (r.h - 6) th.selection.bg)
     o := o.push (.text (r.x + 4) ty text font fg)
     o := o.push .unclip
     return o
-  out := out ++ field G.input f.query (f.field == .find)
+  out := out ++ field G.input f.query (f.field == .find) (toggles := 70)
   if let some rr := G.replace then out := out ++ field rr f.replacement (f.field == .replace)
   let ct := if f.query.isEmpty then "No results" else f.countText
   out := out.push (.text G.count.x (G.count.y + (24 - min 24 (m.lineBox 12)) / 2) (m.ellipsize 12 400 ct G.count.w) 12
     (if f.hits.isEmpty && !f.query.isEmpty then fgOf s .panelError th.dim.fg else fg))
   if m.icons then
     for (cp, r, btn) in G.buttons do
-      let on := btn == .matchCase && f.caseOn
+      let on := (btn == .matchCase && f.caseOn) || (btn == .wholeWord && f.wholeWord) ||
+        (btn == .regex && f.regex)  -- A3
       let hov := s.hoverPt.any fun (x, y) => r.contains x y
       if on then out := out.push (.rect r.x r.y r.w r.h (bgOf s .activityBarActiveBg th.selection.bg) 3)  -- `inputOption.activeBackground` (#313233)
       else if hov then out := out.push (.rect r.x r.y r.w r.h (bgOf s .toolbarHoverBg bg) 3)
@@ -143,6 +150,7 @@ def targets (s : State) : Array (String × PxRect) := Id.run do
   let key : FindButton → String
     | .prev => "prev" | .next => "next" | .matchCase => "case" | .close => "close"
     | .replaceOne => "replace" | .replaceAll => "replaceAll"
+    | .wholeWord => "word" | .regex => "regex"  -- A3
   let mut out := #[("find", G.box), ("find.input", G.input), ("find.toggle", G.toggle)]
   if let some r := G.replace then out := out.push ("find.replaceInput", r)
   for (_, r, b) in G.buttons do out := out.push (s!"find.{key b}", r)

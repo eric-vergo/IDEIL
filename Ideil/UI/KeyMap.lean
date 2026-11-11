@@ -147,7 +147,12 @@ def table : Array Binding := #[
   { key := .ctrl '\\', cmd := .splitEditor, label := "Ctrl-\\" },  -- round 4 C4 (0x1c in a terminal)
   { key := .char '1', mods := ct, cmd := .focusGroup1, label := "Ctrl-1", gui := true },
   { key := .char '2', mods := ct, cmd := .focusGroup2, label := "Ctrl-2", gui := true },
-  { key := .ctrl 'd', mods := sh, cmd := .openDocs, label := "Ctrl-Shift-D", gui := true }]  -- round 4 B4
+  { key := .ctrl 'd', mods := sh, cmd := .openDocs, label := "Ctrl-Shift-D", gui := true },  -- round 4 B4
+  -- A3 begin: VS Code's find toggles (Cmd-Option-C / W / R; Alt-C / W / R in the TUI find bar)
+  { key := .ctrl 'c', mods := ca, cmd := .findToggleCase, label := "Ctrl-Alt-C", gui := true },
+  { key := .ctrl 'w', mods := ca, cmd := .findToggleWord, label := "Ctrl-Alt-W", gui := true },
+  { key := .ctrl 'r', mods := ca, cmd := .findToggleRegex, label := "Ctrl-Alt-R", gui := true }]
+  -- A3 end
 
 /-- Second keys after `Ctrl-K` (`Ctrl-I` is the Tab byte in a terminal). -/
 def chords : Array Binding := #[

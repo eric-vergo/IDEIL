@@ -1,0 +1,666 @@
+/-!
+# Regular expressions without backtracking
+
+The find bar and project search use this engine when the `.*` toggle is on. It is a Thompson NFA
+run as a Pike VM: every position of the line is read once per live state, so the time is
+`O(line length × pattern size)` whatever the pattern (no catastrophic cases such as `(a*)*b`).
+Matches are leftmost and, among those, follow the JavaScript preference order (greedy or lazy
+quantifiers, the first alternative first), so results agree with VS Code's for the syntax below.
+Columns are codepoint indices, as in `Pos`.
+
+## Syntax (the JavaScript subset VS Code users type)
+
+| Form | Meaning |
+|---|---|
+| `x` | a literal character (any character other than `\ . [ ] ( ) \| * + ? { ^ $`) |
+| `.` | any character |
+| `[abc]` `[a-z]` `[^…]` | a class, a range, a negated class; `[]` matches nothing, `[^]` anything |
+| `\d \w \s` / `\D \W \S` | digit, word `[A-Za-z0-9_]`, white space / negations (in classes too) |
+| `\b \B` | a word boundary (`\w` against non-`\w`) / not one |
+| `^ $` | the start / end of the line |
+| `(…)` `(?:…)` | a capturing group (`$1` … in the replacement) / a non-capturing one |
+| `a\|b` | alternation |
+| `* + ? {m} {m,} {m,n}` | repetition, greedy; followed by `?` lazy (`{m,n}` up to 1000) |
+| `\t \n \r \f \v \0 \xHH \uHHHH \u{H…}` | escapes; `\` before punctuation is that character |
+
+Not supported (reported as errors): backreferences `\1`, lookaround `(?=` `(?!` `(?<=` `(?<!`,
+named groups, `\p{…}` and other letter escapes. A `{` that does not start a valid repetition is a
+literal, as in JavaScript.
+
+Case-insensitive matching folds ASCII, Latin-1 and basic Greek letters (`foldCase`). Whole-word
+search wraps the pattern in two edge tests (`wordEdgeL`, `wordEdgeR`) built on `isIdentChar`, the
+one Lean-identifier test of the code base: a match must not continue an identifier on either
+side, unless the match itself begins (ends) with a non-identifier character, as VS Code does.
+
+Each line's search is time-boxed (`stepBudget` VM steps): a pattern such as `a*x|a` on a very long
+line of `a`s would otherwise rescan quadratically between its many short matches; past the budget
+the search stops with the matches found so far.
+-/
+
+namespace Ideil.Core
+
+/-- A character that can be part of a Lean identifier (ASCII letters, digits, `_ ' ! ?`, Greek
+letters other than `λ Π Σ`, sub/superscripts, letter-like symbols). -/
+def isIdentChar (c : Char) : Bool :=
+  c.isAlphanum || c == '_' || c == '\'' || c == '!' || c == '?' ||
+  (c.val ≥ 0x370 && c.val ≤ 0x3FF && c != 'λ' && c != 'Π' && c != 'Σ') ||
+  (c.val ≥ 0x1F00 && c.val ≤ 0x1FFE) || (c.val ≥ 0x2070 && c.val ≤ 0x209C) ||
+  (c.val ≥ 0x2100 && c.val ≤ 0x214F) || (c.val ≥ 0x1D49C && c.val ≤ 0x1D59F)
+
+/-- Lower case for ASCII, Latin-1 (`À`–`Þ` but `×`) and basic Greek (`Α`–`Ω`); other characters
+are returned unchanged. -/
+def foldCase (c : Char) : Char :=
+  let v := c.val.toNat
+  if 0x41 ≤ v && v ≤ 0x5A then Char.ofNat (v + 32)
+  else if v < 0xC0 then c
+  else if v ≤ 0xDE && v != 0xD7 then Char.ofNat (v + 32)
+  else if 0x391 ≤ v && v ≤ 0x3A9 && v != 0x3A2 then Char.ofNat (v + 32)
+  else c
+
+/-- Upper case, the inverse of `foldCase` on the letters it folds. -/
+def upperCase (c : Char) : Char :=
+  let v := c.val.toNat
+  if 0x61 ≤ v && v ≤ 0x7A then Char.ofNat (v - 32)
+  else if v < 0xE0 then c
+  else if v ≤ 0xFE && v != 0xF7 then Char.ofNat (v - 32)
+  else if 0x3B1 ≤ v && v ≤ 0x3C9 && v != 0x3C2 then Char.ofNat (v - 32)
+  else c
+
+namespace Regex
+
+/-- Zero-width tests. -/
+inductive Assert
+  /-- `^`: the start of the line. -/
+  | bol
+  /-- `$`: the end of the line. -/
+  | eol
+  /-- `\b`. -/
+  | wordB
+  /-- `\B`. -/
+  | notWordB
+  /-- Whole word, the match's start (`wordEdgeL`). -/
+  | edgeL
+  /-- Whole word, the match's end (`wordEdgeR`). -/
+  | edgeR
+deriving Repr, BEq, Inhabited
+
+/-- One member of a character class. -/
+inductive ClassItem
+  /-- The codepoints `lo` to `hi`. -/
+  | range (lo hi : Nat)
+  /-- `\d` (`neg`: `\D`). -/
+  | digit (neg : Bool)
+  /-- `\w` (`neg`: `\W`). -/
+  | word (neg : Bool)
+  /-- `\s` (`neg`: `\S`). -/
+  | space (neg : Bool)
+deriving Repr, BEq, Inhabited
+
+/-- The parsed pattern. -/
+inductive Node
+  | empty
+  | char (c : Char)
+  | any
+  | cls (items : Array ClassItem) (neg : Bool)
+  | assert (a : Assert)
+  /-- A group; `some k` captures as group `k`. -/
+  | group (idx : Option Nat) (n : Node)
+  | cat (ns : Array Node)
+  | alt (ns : Array Node)
+  | rep (n : Node) (min : Nat) (max : Option Nat) (greedy : Bool)
+deriving Repr, Inhabited
+
+/-- A VM instruction. -/
+inductive Inst
+  | char (c : Char)
+  | any
+  | cls (items : Array ClassItem) (neg : Bool)
+  /-- Fork: `x` is preferred over `y`. -/
+  | split (x y : Nat)
+  | jmp (x : Nat)
+  /-- Record the position in capture slot `k`. -/
+  | save (k : Nat)
+  | assert (a : Assert)
+  | done
+deriving Repr, Inhabited
+
+end Regex
+
+/-- A compiled pattern. -/
+structure Regex where
+  /-- The source text. -/
+  src : String
+  prog : Array Regex.Inst
+  /-- The number of capturing groups. -/
+  ngroups : Nat
+  caseSensitive : Bool
+  /-- A run of characters every match contains (folded unless `caseSensitive`): a line without
+  it is skipped without running the VM. -/
+  lit : Array Char := #[]
+deriving Inhabited
+
+namespace Regex
+
+/-- One match: its codepoint columns and the text of each group (index 0: the whole match;
+`none`: the group did not take part). -/
+structure Match where
+  start : Nat
+  stop : Nat
+  groups : Array (Option String)
+deriving Repr, BEq, Inhabited
+
+/-- Largest count in `{m,n}`. -/
+def maxRepeat : Nat := 1000
+
+/-- Largest compiled program (instructions). -/
+def maxProg : Nat := 50000
+
+/-- VM steps allowed per line before the search gives up on the rest of it. -/
+def stepBudget : Nat := 2000000
+
+/-! ## Character tests -/
+
+/-- `\w`. -/
+def isWord (c : Char) : Bool := c.isAlphanum || c == '_'
+
+/-- `\s`: JavaScript's white space. -/
+def isSpace (c : Char) : Bool :=
+  c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\x0B' || c == '\x0C' ||
+  c.val == 0xA0 || c.val == 0x1680 || (c.val ≥ 0x2000 && c.val ≤ 0x200A) || c.val == 0x2028 ||
+  c.val == 0x2029 || c.val == 0x202F || c.val == 0x205F || c.val == 0x3000 || c.val == 0xFEFF
+
+/-- Whole word, left edge at column `i` of `cs`: the start of the line, a non-identifier
+character before, or a match that begins with one. -/
+def wordEdgeL (cs : Array Char) (i : Nat) : Bool :=
+  i == 0 || !isIdentChar (cs[i - 1]!) || !(cs[i]?.any isIdentChar)
+
+/-- Whole word, right edge at column `i`: the end of the line, a non-identifier character after,
+or a match that ends with one. -/
+def wordEdgeR (cs : Array Char) (i : Nat) : Bool :=
+  i ≥ cs.size || !isIdentChar (cs[i]!) || i == 0 || !isIdentChar (cs[i - 1]!)
+
+private def itemHas (it : ClassItem) (c : Char) : Bool :=
+  match it with
+  | .range lo hi => lo ≤ c.val.toNat && c.val.toNat ≤ hi
+  | .digit neg => c.isDigit != neg
+  | .word neg => isWord c != neg
+  | .space neg => isSpace c != neg
+
+/-- Whether class `items` (negated when `neg`) contains `c`; case-insensitively unless `cs`. -/
+def classHas (items : Array ClassItem) (neg : Bool) (cs : Bool) (c : Char) : Bool :=
+  let has (x : Char) := items.any (itemHas · x)
+  let r := has c || (!cs && (has (foldCase c) || has (upperCase c)))
+  r != neg
+
+private def holds (a : Assert) (cs : Array Char) (i : Nat) : Bool :=
+  let w (j : Nat) := j < cs.size && isWord cs[j]!
+  match a with
+  | .bol => i == 0
+  | .eol => i ≥ cs.size
+  | .wordB => (i > 0 && w (i - 1)) != w i
+  | .notWordB => (i > 0 && w (i - 1)) == w i
+  | .edgeL => wordEdgeL cs i
+  | .edgeR => wordEdgeR cs i
+
+/-! ## Parser -/
+
+private structure PState where
+  cs : Array Char
+  i : Nat := 0
+  ngroups : Nat := 0
+
+private abbrev P := StateT PState (Except String)
+
+private def peek? : P (Option Char) := do
+  let s ← get
+  return s.cs[s.i]?
+
+private def peekAt? (k : Nat) : P (Option Char) := do
+  let s ← get
+  return s.cs[s.i + k]?
+
+private def bump : P Unit := modify fun s => { s with i := s.i + 1 }
+
+private def hexVal (c : Char) : Option Nat :=
+  if c.isDigit then some (c.toNat - '0'.toNat)
+  else if 'a' ≤ c && c ≤ 'f' then some (c.toNat - 'a'.toNat + 10)
+  else if 'A' ≤ c && c ≤ 'F' then some (c.toNat - 'A'.toNat + 10)
+  else none
+
+/-- `n` hex digits as a character (after `\x` / `\u`). -/
+private def hexDigits (n : Nat) (what : String) : P Char := do
+  let mut v := 0
+  for _ in [0:n] do
+    match (← peek?).bind hexVal with
+    | some d => v := v * 16 + d; bump
+    | none => throw s!"bad {what} escape"
+  return Char.ofNat v
+
+/-- `\u{H…}`, after the `{`. -/
+private partial def hexBraced : P Char := do
+  let mut v := 0
+  let mut n := 0
+  repeat
+    match ← peek? with
+    | some '}' => bump; break
+    | some c =>
+      match hexVal c with
+      | some d => v := v * 16 + d; n := n + 1; bump
+      | none => throw "bad \\u{} escape"
+    | none => throw "bad \\u{} escape"
+  if n == 0 || v > 0x10FFFF then throw "bad \\u{} escape"
+  return Char.ofNat v
+
+/-- The escapes shared by classes and the rest, after the `\`: a character, or a class item for
+`\d \w \s` and their negations. `inClass`: `\b` is a backspace. -/
+private def escape (inClass : Bool) : P (Sum Char ClassItem) := do
+  let some c ← peek? | throw "trailing \\"
+  bump
+  match c with
+  | 'd' => return .inr (.digit false) | 'D' => return .inr (.digit true)
+  | 'w' => return .inr (.word false) | 'W' => return .inr (.word true)
+  | 's' => return .inr (.space false) | 'S' => return .inr (.space true)
+  | 't' => return .inl '\t' | 'n' => return .inl '\n' | 'r' => return .inl '\r'
+  | 'f' => return .inl '\x0C' | 'v' => return .inl '\x0B'
+  | 'x' => return .inl (← hexDigits 2 "\\x")
+  | 'u' =>
+    if (← peek?) == some '{' then bump; return .inl (← hexBraced)
+    return .inl (← hexDigits 4 "\\u")
+  | '0' =>
+    if (← peek?).any Char.isDigit then throw "backreferences are not supported"
+    return .inl (Char.ofNat 0)
+  | 'b' => if inClass then return .inl (Char.ofNat 8) else throw "internal: \\b"
+  | c =>
+    if c.isDigit then throw "backreferences are not supported"
+    if c.isAlpha then throw s!"unknown escape \\{c}"
+    return .inl c
+
+/-- `[…]`, after the `[`. -/
+private partial def parseClass : P Node := do
+  let neg ← if (← peek?) == some '^' then (do bump; pure true) else pure false
+  let mut items : Array ClassItem := #[]
+  let atom : P (Sum Char ClassItem) := do
+    let some c ← peek? | throw "missing ]"
+    bump
+    if c == '\\' then escape true else return .inl c
+  repeat
+    match ← peek? with
+    | none => throw "missing ]"
+    | some ']' => bump; break
+    | some _ =>
+      let a ← atom
+      -- a range `a-z` unless the `-` ends the class
+      if (← peek?) == some '-' && (← peekAt? 1) != some ']' && (← peekAt? 1).isSome then
+        bump
+        let b ← atom
+        match a, b with
+        | .inl lo, .inl hi =>
+          if lo > hi then throw s!"bad range {lo}-{hi}"
+          items := items.push (.range lo.toNat hi.toNat)
+        | _, _ =>
+          let one : Sum Char ClassItem → ClassItem
+            | .inl c => .range c.toNat c.toNat | .inr it => it
+          items := items.push (one a) |>.push (.range '-'.toNat '-'.toNat) |>.push (one b)
+      else
+        items := items.push (match a with | .inl c => .range c.toNat c.toNat | .inr it => it)
+  return .cls items neg
+
+/-- A `{m}`, `{m,}` or `{m,n}` at the cursor: its bounds and length in characters, or `none`
+(then the `{` is a literal). -/
+private def braces? : P (Option (Nat × Option Nat × Nat)) := do
+  let s ← get
+  let cs := s.cs
+  let mut j := s.i + 1
+  let num (j : Nat) : Option Nat × Nat := Id.run do
+    let mut j := j
+    let mut v : Option Nat := none
+    while h : j < cs.size do
+      let c := cs[j]
+      if !c.isDigit then break
+      v := some (min 100000 ((v.getD 0) * 10 + (c.toNat - '0'.toNat)))
+      j := j + 1
+    return (v, j)
+  let (m, j1) := num j
+  let some m := m | return none
+  j := j1
+  if cs[j]? == some '}' then return some (m, some m, j + 1 - s.i)
+  if cs[j]? != some ',' then return none
+  j := j + 1
+  let (n, j2) := num j
+  if cs[j2]? != some '}' then return none
+  return some (m, n, j2 + 1 - s.i)
+
+/-- A quantifier at the cursor: `(min, max, length)`. -/
+private def quant? : P (Option (Nat × Option Nat × Nat)) := do
+  match ← peek? with
+  | some '*' => return some (0, none, 1)
+  | some '+' => return some (1, none, 1)
+  | some '?' => return some (0, some 1, 1)
+  | some '{' => braces?
+  | _ => return none
+
+mutual
+
+/-- `a|b|…` -/
+private partial def parseAlt : P Node := do
+  let first ← parseCat
+  let mut alts := #[first]
+  while (← peek?) == some '|' do
+    bump
+    alts := alts.push (← parseCat)
+  return if alts.size == 1 then first else .alt alts
+
+/-- A sequence of quantified atoms, up to `|`, `)` or the end. -/
+private partial def parseCat : P Node := do
+  let mut items : Array Node := #[]
+  repeat
+    match ← peek? with
+    | none | some '|' | some ')' => break
+    | _ =>
+      let a ← parseAtom
+      items := items.push (← parseQuant a)
+  return if items.size == 1 then items[0]! else if items.isEmpty then .empty else .cat items
+
+/-- One atom. -/
+private partial def parseAtom : P Node := do
+  let some c ← peek? | throw "internal: end"
+  match c with
+  | '(' =>
+    bump
+    let idx ← if (← peek?) == some '?' then
+        bump
+        match ← peek? with
+        | some ':' => bump; pure none
+        | some '=' | some '!' => throw "lookahead is not supported"
+        | some '<' => throw "lookbehind and named groups are not supported"
+        | _ => throw "bad (? group"
+      else
+        modify fun s => { s with ngroups := s.ngroups + 1 }
+        pure (some (← get).ngroups)
+    let n ← parseAlt
+    if (← peek?) != some ')' then throw "missing )"
+    bump
+    return .group idx n
+  | '[' => bump; parseClass
+  | '.' => bump; return .any
+  | '^' => bump; return .assert .bol
+  | '$' => bump; return .assert .eol
+  | '\\' =>
+    if (← peekAt? 1) == some 'b' then bump; bump; return .assert .wordB
+    if (← peekAt? 1) == some 'B' then bump; bump; return .assert .notWordB
+    bump
+    match ← escape false with
+    | .inl c => return .char c
+    | .inr it => return .cls #[it] false
+  | '*' | '+' | '?' => throw "nothing to repeat"
+  | '{' =>
+    if (← braces?).isSome then throw "nothing to repeat"
+    bump; return .char '{'
+  | c => bump; return .char c
+
+/-- The quantifier after atom `a`, if any. -/
+private partial def parseQuant (a : Node) : P Node := do
+  let some (lo, hi, len) ← quant? | return a
+  if let .assert _ := a then throw "nothing to repeat"
+  if lo > maxRepeat || hi.any (· > maxRepeat) then throw s!"repeat count over {maxRepeat}"
+  if let some h := hi then
+    if lo > h then throw s!"bad repeat {lo},{h}"
+  for _ in [0:len] do bump
+  let greedy ← if (← peek?) == some '?' then (do bump; pure false) else pure true
+  if (← quant?).isSome then throw "nothing to repeat"
+  return .rep a lo hi greedy
+
+end
+
+/-! ## Compiler -/
+
+private partial def emit (cs : Bool) (n : Node) (p : Array Inst) : Except String (Array Inst) := do
+  if p.size > maxProg then throw "pattern too large"
+  match n with
+  | .empty => return p
+  | .char c => return p.push (.char (if cs then c else foldCase c))
+  | .any => return p.push .any
+  | .cls items neg => return p.push (.cls items neg)
+  | .assert a => return p.push (.assert a)
+  | .group none n => emit cs n p
+  | .group (some k) n =>
+    let p ← emit cs n (p.push (.save (2 * k)))
+    return p.push (.save (2 * k + 1))
+  | .cat ns => ns.foldlM (fun p n => emit cs n p) p
+  | .alt ns =>
+    let mut p := p
+    let mut jumps : Array Nat := #[]
+    for h : k in [0:ns.size] do
+      if k + 1 < ns.size then
+        let sp := p.size
+        p := p.push (.split 0 0)
+        p ← emit cs ns[k] p
+        jumps := jumps.push p.size
+        p := p.push (.jmp 0)
+        p := p.set! sp (.split (sp + 1) p.size)
+      else p ← emit cs ns[k] p
+    let stop := p.size
+    for j in jumps do p := p.set! j (.jmp stop)
+    return p
+  | .rep n lo hi greedy =>
+    let mut p := p
+    for _ in [0:lo] do p ← emit cs n p
+    let fork (sp body stop : Nat) : Inst := if greedy then .split body stop else .split stop body
+    match hi with
+    | none =>
+      let sp := p.size
+      p := p.push (.split 0 0)
+      p ← emit cs n p
+      p := p.push (.jmp sp)
+      p := p.set! sp (fork sp (sp + 1) p.size)
+    | some h =>
+      for _ in [0:h - lo] do
+        let sp := p.size
+        p := p.push (.split 0 0)
+        p ← emit cs n p
+        p := p.set! sp (fork sp (sp + 1) p.size)
+        if p.size > maxProg then throw "pattern too large"
+    return p
+
+/-- The longest run of literal characters at the top level of `n` (every match contains it). -/
+private def requiredLit (cs : Bool) (n : Node) : Array Char := Id.run do
+  let items := match n with
+    | .cat ns => ns
+    | .group _ (.cat ns) => ns
+    | n => #[n]
+  let mut best : Array Char := #[]
+  let mut run : Array Char := #[]
+  for it in items do
+    match it with
+    | .char c => run := run.push (if cs then c else foldCase c)
+    | _ =>
+      if run.size > best.size then best := run
+      run := #[]
+  return if run.size > best.size then run else best
+
+/-- Whether `pat` occurs in `cs` (folded unless `sens`). -/
+private def containsRun (cs pat : Array Char) (sens : Bool) : Bool := Id.run do
+  if pat.isEmpty then return true
+  if cs.size < pat.size then return false
+  let p0 := pat[0]!
+  for i in [0:cs.size - pat.size + 1] do
+    let f (c : Char) := if sens then c else foldCase c
+    if f cs[i]! != p0 then continue
+    let mut ok := true
+    for j in [1:pat.size] do
+      if f cs[i + j]! != pat[j]! then ok := false; break
+    if ok then return true
+  return false
+
+/-- Compile `src`. `caseSensitive := false` folds case (`foldCase`); `wholeWord` keeps only the
+matches with identifier edges (`wordEdgeL`, `wordEdgeR`). The error is a short message for the
+find bar's count area. -/
+def compile (src : String) (caseSensitive : Bool) (wholeWord : Bool := false) :
+    Except String Regex := do
+  let (n, st) ← parseAlt.run { cs := src.toList.toArray }
+  if st.i < st.cs.size then throw "unmatched )"
+  let pre : Array Inst := #[.save 0] ++ (if wholeWord then #[.assert .edgeL] else #[])
+  let p ← emit caseSensitive n pre
+  let p := (if wholeWord then p.push (.assert .edgeR) else p) |>.push (.save 1) |>.push .done
+  return { src, prog := p, ngroups := st.ngroups, caseSensitive, lit := requiredLit caseSensitive n }
+
+/-- Whether `src` names an uppercase letter outside an escape (smart case for patterns: `\W`
+or `ꯍ` do not count). -/
+def hasUpperLiteral (src : String) : Bool := Id.run do
+  let cs := src.toList.toArray
+  let mut i := 0
+  while h : i < cs.size do
+    let c := cs[i]
+    if c == '\\' then
+      let e := cs[i + 1]?
+      i := i + (if e == some 'x' then 4 else if e == some 'u' then 6 else 2)
+    else if c.isUpper then return true
+    else i := i + 1
+  return false
+
+/-! ## The VM -/
+
+private structure Thread where
+  pc : Nat
+  caps : Array Nat
+
+/-- Add the thread `(pc, caps)` at column `i` and everything it reaches without reading a
+character, in preference order. `seen` marks the instructions already added at this step. -/
+private def addThread (prog : Array Inst) (cs : Array Char) (i gen : Nat) (seen : Array Nat)
+    (list : Array Thread) (pc : Nat) (caps : Array Nat) : Array Nat × Array Thread := Id.run do
+  let mut stack : Array (Nat × Array Nat) := #[(pc, caps)]
+  let mut seen := seen
+  let mut list := list
+  while !stack.isEmpty do
+    let (pc, caps) := stack.back!
+    stack := stack.pop
+    if seen[pc]! == gen then continue
+    seen := seen.set! pc gen
+    match prog[pc]! with
+    | .jmp x => stack := stack.push (x, caps)
+    | .split x y => stack := (stack.push (y, caps)).push (x, caps)
+    | .save k => stack := stack.push (pc + 1, caps.set! k (i + 1))
+    | .assert a => if holds a cs i then stack := stack.push (pc + 1, caps)
+    | _ => list := list.push ⟨pc, caps⟩
+  return (seen, list)
+
+/-- The leftmost match starting at or after `start` (capture slots hold column + 1, 0 = unset),
+and the steps used. Stops early (no match) once `budget` steps are spent. -/
+private def exec (r : Regex) (cs : Array Char) (start budget : Nat) :
+    Option (Array Nat) × Nat := Id.run do
+  let n := cs.size
+  let prog := r.prog
+  let caps0 := Array.replicate (2 * (r.ngroups + 1)) 0
+  let mut gen := 1
+  let (seen0, cl) := addThread prog cs start gen (Array.replicate prog.size 0) #[] 0 caps0
+  let mut seen := seen0
+  let mut clist := cl
+  let mut found : Option (Array Nat) := none
+  let mut steps := 0
+  let mut i := start
+  while true do
+    gen := gen + 1
+    let mut nlist : Array Thread := #[]
+    let c? := cs[i]?
+    for t in clist do
+      steps := steps + 1
+      let ok := match prog[t.pc]!, c? with
+        | .char p, some c => (if r.caseSensitive then c else foldCase c) == p
+        | .any, some _ => true
+        | .cls items neg, some c => classHas items neg r.caseSensitive c
+        | _, _ => false
+      if ok then
+        let (s', nl) := addThread prog cs (i + 1) gen seen nlist (t.pc + 1) t.caps
+        seen := s'
+        nlist := nl
+      else if let .done := prog[t.pc]! then
+        found := some t.caps
+        break
+    if steps > budget then return (none, steps)
+    if i ≥ n then break
+    i := i + 1
+    clist := nlist
+    -- no match yet: a new attempt starts here, after every earlier one (leftmost wins)
+    if found.isNone then
+      steps := steps + 1
+      let (s', cl) := addThread prog cs i gen seen clist 0 caps0
+      seen := s'
+      clist := cl
+    else if clist.isEmpty then break
+  return (found, steps)
+
+/-- Every non-overlapping match in `cs` (capture slots), left to right; after an empty match the
+search moves on one column. The flag says the step budget cut the line short. -/
+def scan (r : Regex) (cs : Array Char) (limit : Nat := 100000) (budget : Nat := stepBudget) :
+    Array (Array Nat) × Bool := Id.run do
+  if !containsRun cs r.lit r.caseSensitive then return (#[], false)
+  let mut out : Array (Array Nat) := #[]
+  let mut pos := 0
+  let mut left := budget
+  while pos ≤ cs.size && out.size < limit do
+    let (m, used) := exec r cs pos left
+    if used > left then return (out, true)
+    left := left - used
+    let some caps := m | break
+    out := out.push caps
+    let s := caps[0]! - 1
+    let e := caps[1]! - 1
+    pos := if e == s then e + 1 else e
+  return (out, false)
+
+/-- The `(start, stop)` columns of every match in `line`. -/
+def findAll (r : Regex) (line : String) : Array (Nat × Nat) :=
+  (r.scan line.toList.toArray).1.map fun caps => (caps[0]! - 1, caps[1]! - 1)
+
+/-- Every match in `line` with its groups' text. -/
+def allMatches (r : Regex) (line : String) : Array Match :=
+  let cs := line.toList.toArray
+  (r.scan cs).1.map fun caps =>
+    let grp (k : Nat) : Option String :=
+      let a := caps[2 * k]!
+      let b := caps[2 * k + 1]!
+      if a == 0 || b == 0 || b < a then none
+      else some (String.ofList (cs.extract (a - 1) (b - 1)).toList)
+    { start := caps[0]! - 1, stop := caps[1]! - 1,
+      groups := (Array.range (r.ngroups + 1)).map grp }
+
+/-- The match of `line` that starts at `col` and is `len` long, if there is one. -/
+def matchAt? (r : Regex) (line : String) (col len : Nat) : Option Match :=
+  (r.allMatches line).find? fun m => m.start == col && m.stop == col + len
+
+/-- The replacement text for match `m`: `$1` … `$99` (a group that did not take part is empty;
+two digits when that group exists), `$&` and `$0` the whole match, `$$` a dollar sign; any other
+`$` is literal. -/
+def expand (r : Regex) (m : Match) (repl : String) : String := Id.run do
+  let cs := repl.toList.toArray
+  let grp (k : Nat) : String := ((m.groups[k]?).join).getD ""
+  let digit (j : Nat) : Option Nat :=
+    match cs[j]? with
+    | some c => if c.isDigit then some (c.toNat - '0'.toNat) else none
+    | none => none
+  let mut out := ""
+  let mut i := 0
+  while h : i < cs.size do
+    let c := cs[i]
+    if c != '$' then out := out.push c; i := i + 1; continue
+    match cs[i + 1]? with
+    | some '$' => out := out.push '$'; i := i + 2
+    | some '&' => out := out ++ grp 0; i := i + 2
+    | _ =>
+      match digit (i + 1) with
+      | some d1 =>
+        match digit (i + 2) with
+        | some d2 =>
+          let two := d1 * 10 + d2
+          if 1 ≤ two && two ≤ r.ngroups then out := out ++ grp two; i := i + 3
+          else if d1 ≤ r.ngroups then out := out ++ grp d1; i := i + 2
+          else out := out.push '$'; i := i + 1
+        | none =>
+          if d1 ≤ r.ngroups then out := out ++ grp d1; i := i + 2
+          else out := out.push '$'; i := i + 1
+      | none => out := out.push '$'; i := i + 1
+  return out
+
+end Regex
+
+end Ideil.Core

@@ -79,7 +79,12 @@ def actions (s : State) (p : PxLayout) : Array (Nat × PxRect × Nat) := Id.run 
     out := out.push ((if s.panelRowsPrev.isSome then cpRestore else cpMax), (⟨x, y, 22, 22⟩ : PxRect), pw - 3)
     x := x - 26
     for (a, _, c) in (Panel.headerButtonCells s.panel.tab s.build.data.running pw).2.reverse do
-      let cp := if c == .newTerminal then cpAdd else cpRefresh
+      let cp := match c with
+        | .newTerminal => cpAdd
+        | .searchToggleCase => Codicon.cp "case-sensitive"  -- A3: the Search tab's toggles
+        | .searchToggleWord => Codicon.cp "whole-word"
+        | .searchToggleRegex => Codicon.cp "regex"
+        | _ => cpRefresh
       out := out.push (cp, (⟨x, y, 22, 22⟩ : PxRect), a)
       x := x - 26
   return out
@@ -212,8 +217,13 @@ def ops (s : State) : Array ChromeOp := Id.run do
       out := out.push (.rect bx (pl.box.y + 4) bw 16 (bgOf s .badge th.accent.fg) 8)
       out := out.push (.text (bx + 4) (pl.box.y + 4 + (16 - min 16 (m.lineBox 11)) / 2) pl.badge 11 (fgOf s .badge (.rgb 255 255 255)) 600)
   if m.icons then
-    for (cp, b, _) in actions s p do
-      if hovered s b then out := out.push (.rect b.x b.y b.w b.h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+    for (cp, b, a) in actions s p do
+      -- A3: a Search toggle that is on has `inputOption.activeBackground`
+      let on := s.panel.tab == .search &&
+        (Panel.headerButtonAt s.panel.tab s.build.data.running (layout s).panel.w a).any
+          (Panel.searchToggleOn s.panel.search ·)
+      if on then out := out.push (.rect b.x b.y b.w b.h (bgOf s .activityBarActiveBg th.selection.bg) VsM.radiusSmall)
+      else if hovered s b then out := out.push (.rect b.x b.y b.w b.h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
       out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (fgOf s .iconFg fgI))
   -- round 5 V6: the body buttons in the header; body row 0 (their cells) is blank
   let bb := bodyButtons s p
@@ -262,7 +272,7 @@ def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
   if let some (_, _, _, a) := (bodyButtons s p).find? (·.2.2.1.contains x y) then return (l.panel.x + a + 1, l.panel.y + 1)
   return (freeCell s).getD (s.cols, s.rows)
 
-/-- The named targets: `panel.tab:<label>` (`panel.tab:Problems`), `panel.action:<close|max|add|refresh>`,
+/-- The named targets: `panel.tab:<label>` (`panel.tab:Problems`), `panel.action:<close|max|add|refresh|case|word|regex>`,
 `panel.sash`. -/
 def targets (s : State) : Array (String × PxRect) := Id.run do
   let l := layout s
@@ -273,7 +283,9 @@ def targets (s : State) : Array (String × PxRect) := Id.run do
     let n := (pl.label.splitOn ":").head!.map fun c => if c == ' ' then '_' else c
     out := out.push (s!"panel.tab:{n}", pl.box)
   for (cp, b, _) in actions s p do
-    let k := if cp == cpClose then "close" else if cp == cpMax || cp == cpRestore then "max" else if cp == cpAdd then "add" else "refresh"
+    let k := if cp == cpClose then "close" else if cp == cpMax || cp == cpRestore then "max" else if cp == cpAdd then "add"
+      else if cp == Codicon.cp "case-sensitive" then "case" else if cp == Codicon.cp "whole-word" then "word"
+      else if cp == Codicon.cp "regex" then "regex" else "refresh"  -- A3: the Search tab's toggles
     out := out.push (s!"panel.action:{k}", b)
   for (_, label, b, _) in bodyButtons s p do out := out.push (s!"panel.button:{label}", b)  -- round 5 V6
   out := out.push ("panel.sash", ⟨p.panel.x, p.editor.y + p.editor.h, p.panel.w, p.panel.y - min p.panel.y (p.editor.y + p.editor.h)⟩)
