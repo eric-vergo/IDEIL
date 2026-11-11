@@ -50,6 +50,7 @@ import LeanTests.F3Round5  -- round 5 F-3
 import LeanTests.O1Outline
 import LeanTests.T1Coverage  -- WP5-T1
 import LeanTests.T1bHarness  -- WP5-T1b
+import LeanTests.R6A1bLogo  -- round 6 A1b
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -432,6 +433,7 @@ def main : IO UInt32 := do
   V5Polish.run (fun n ok d => check r n ok d)  -- round 5 V5 (LeanTests/V5Polish.lean)
   V6Pages.run (fun n ok d => check r n ok d)  -- round 5 V6 (LeanTests/V6Pages.lean)
   V7Polish.run (fun n ok d => check r n ok d)  -- round 5 V7 (LeanTests/V7Polish.lean)
+  R6A1bLogo.run (fun n ok d => check r n ok d)  -- round 6 A1b (LeanTests/R6A1bLogo.lean)
   -- round 5 V2: Dark 2026 (LeanTests/V2Theme.lean)
   V2Theme.run (fun n ok d => check r n ok d)
   -- round 4 B1: blueprint build / serve / cancel, the panel button row (LeanTests/B1Blueprint.lean)
