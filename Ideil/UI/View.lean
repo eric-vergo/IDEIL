@@ -532,7 +532,7 @@ private def drawMathBlockRow (scr : Screen) (s : State) (l : Layout) (r line k :
                              place := 2, clip := some (l.text.x, l.text.y, l.text.w, l.text.h) }
       { scr with images := scr.images.push d }
     | none, some e =>
-      scr.putStr (l.text.y + r) x s!"KaTeX: {e}" { s.theme.dim with fg := (s.theme.diag .error).fg } (right - x)
+      scr.putStr (l.text.y + r) x (State.mathErrorText e) { s.theme.dim with fg := (s.theme.diag .error).fg } (right - x)
     | none, none =>
       let n := listWidth (Ideil.Lang.TexUnicode.approx sp.tex).toList
       drawMathCells scr (l.text.y + r) x (min n (right - x)) sp.tex s.theme.editor

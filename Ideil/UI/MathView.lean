@@ -118,7 +118,7 @@ message when it failed. -/
 def mathHover? (s : State) (col row : Nat) : Option HoverState := do
   let sp ← s.mathSpanAtCell? col row
   let doc := match s.mathError? sp with
-    | some e => s!"KaTeX: {e}"
+    | some e => mathErrorText e
     | none => ""
   let h : UIHover := { signature := s.mathSource sp, doc }
   return Hover.ofAnswer h ⟨sp.line, sp.start⟩ (byMouse := true) (layout s).text.w

@@ -9,7 +9,7 @@ move @text:\frac
 wait 300
 move @text:\frac
 wait 1500
-expect hovertext ~ KaTeX parse error
+expect hovertext ~ KaTeX: Unexpected end
 shot m2_error_hover.png
 move @text:bad_:
 wait 300

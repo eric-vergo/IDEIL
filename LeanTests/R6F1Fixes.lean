@@ -211,7 +211,15 @@ def searchChecks (check : Check) : IO Unit := do
   let (s3, _) := update s2 (.key .enter {})
   check "QA9-104 `\\R ` with `.*` off still searches for `ℝ `" (s3.search.query == "ℝ ") s3.search.query
 
+/-! ## QA9-108: one `KaTeX:` prefix -/
+
+def katexChecks (check : Check) : IO Unit := do
+  let t := State.mathErrorText "KaTeX parse error: Unexpected end of input in a macro argument"
+  check "QA9-108 KaTeX's prefix once" (t == "KaTeX: Unexpected end of input in a macro argument") t
+  check "QA9-108 another message keeps its text" (State.mathErrorText "Unknown" == "KaTeX: Unknown") ""
+
 def run (check : Check) : IO Unit := do
+  katexChecks check
   searchChecks check
   scannerChecks check
   typedChecks check

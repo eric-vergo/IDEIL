@@ -1070,6 +1070,13 @@ def mathError? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option String :
   | some (.failed e) => if e.isEmpty then none else some e
   | _ => none
 
+/-- KaTeX's message as the hover and the block row show it: `KaTeX: ` once (KaTeX's own messages
+start with `KaTeX parse error: `; QA9-108). -/
+def mathErrorText (e : String) : String :=
+  let e := (e.dropPrefix? "KaTeX parse error: ").map (·.toString) |>.getD e
+  let e := (e.dropPrefix? "KaTeX: ").map (·.toString) |>.getD e
+  s!"KaTeX: {e}"
+
 /-- The cells a concealed span takes: its bitmap's width once drawn, else M1's placeholder. -/
 def mathCells (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Nat :=
   if sp.display then 0 else
