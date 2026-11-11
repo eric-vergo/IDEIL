@@ -10,6 +10,7 @@ import Manual.Architecture.Regex
 import Manual.Architecture.Edit
 import Manual.Architecture.Lang
 import Manual.Architecture.Term
+import Manual.Architecture.Rt
 
 open Verso.Genre Manual
 open IdeilManual
@@ -100,3 +101,5 @@ the test system.
 {include 1 Manual.Architecture.Lang}
 
 {include 1 Manual.Architecture.Term}
+
+{include 1 Manual.Architecture.Rt}
