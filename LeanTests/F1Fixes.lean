@@ -3,6 +3,7 @@ import IdeilGui.Keys
 import IdeilGui.Loop
 import IdeilGui.Menu
 import IdeilGui.Render
+import LeanTests.Support
 
 /-! F-1 regression checks (QA-1 fix pass, docs/decisions/WP3-F1-fixes.md), run from
 `LeanTests/Gui.lean`'s `main` on pure state (the reducer, the menu decoding, the key decoder). -/
@@ -10,11 +11,9 @@ import IdeilGui.Render
 namespace F1Fixes
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+open LeanTests.Support (Check evs)
 
-abbrev Check := String → Bool → String → IO Unit
 
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
 
 private def menuId (c : Command) : Nat :=
   ((Menu.flat.toList.zipIdx.find? fun (e, _) => e.cmd == some c).map (·.2)).getD 0

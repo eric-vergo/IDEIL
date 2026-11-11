@@ -4,6 +4,8 @@ import IdeilGui.Render
 import IdeilGui.Script
 import IdeilGui.Menu
 import Ideil.UI.EngineBridge
+import LeanTests.Support
+import LeanTests.Support.Mouse
 
 /-! Round 4 C1 (per-type languages) checks, run from `LeanTests/Gui.lean`'s `main`: `Lang.ofPath`,
 the six scanners over `tests/fixtures/lang/*` (per-line kinds, state back to the initial one at
@@ -15,8 +17,9 @@ See docs/decisions/WP4-C1-languages.md. -/
 namespace C1Lang
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui Ideil.Lang
+open LeanTests.Support (Check evs)
+open LeanTests.Support.Mouse (press release)
 
-abbrev Check := String → Bool → String → IO Unit
 
 def fix : System.FilePath := "tests/fixtures/lang"
 
@@ -51,10 +54,6 @@ def wellFormed (lines : Array String) (spans : Array (Array Lex.Span)) : Bool :=
       let s := sp[k]!
       s.start < s.stop && s.stop ≤ n && (k == 0 || sp[k-1]!.stop ≤ s.start)
 
-private def press (c r : Nat) : Event := .mouse { kind := .press, button := .left, col := c, row := r }
-private def release (c r : Nat) : Event := .mouse { kind := .release, button := .left, col := c, row := r }
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
 
 private def pick? (s : State) : Option QuickPickState :=
   match s.overlay with | some (.quickPick q) => some q | _ => none

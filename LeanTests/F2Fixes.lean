@@ -3,6 +3,7 @@ import IdeilGui.Keys
 import IdeilGui.Loop
 import IdeilGui.Menu
 import IdeilGui.Render
+import LeanTests.Support
 
 /-! F-2 regression checks (QA-2 fix pass, docs/decisions/WP3-F2-fixes.md), run from
 `LeanTests/Gui.lean`'s `main` on pure state and the stub backend. -/
@@ -10,11 +11,9 @@ import IdeilGui.Render
 namespace F2Fixes
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+open LeanTests.Support (Check evs)
 
-abbrev Check := String → Bool → String → IO Unit
 
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
 
 def run (check : Check) : IO Unit := do
   -- QA6-205: the GUI layout (sidebar on): a drag that starts in the blank strip left of the

@@ -3,6 +3,7 @@ import IdeilGui.Loop
 import IdeilGui.Render
 import IdeilGui.Script
 import IdeilGui.Menu
+import LeanTests.Support
 
 /-! Round 4 C2 (Markdown preview, hover markdown) checks, run from `LeanTests/Gui.lean`'s `main`:
 the `renderPlain` dumps of `tests/fixtures/md/*.md` (width 60, and 30 for `basic`), the styles of
@@ -14,8 +15,8 @@ cells `tests/gui/markdown_mouse.txt` clicks. See docs/decisions/WP4-C2-markdown.
 namespace C2Markdown
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+open LeanTests.Support (Check)
 
-abbrev Check := String → Bool → String → IO Unit
 
 def fix : System.FilePath := "tests/fixtures/md"
 
