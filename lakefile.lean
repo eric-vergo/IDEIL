@@ -277,6 +277,15 @@ target ideil_gui_imgmem_o pkg : System.FilePath := do
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_imgmem.c"
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-I", (← getLeanIncludeDir).toString,
     "-I", (← raylibPrefix) ++ "/include"] "cc"
+-- A3 begin
+/-- Round 6: the round's GUI objects in one static archive (M2's math renderer and in-memory
+images, A3's web navigation delegate and first-click test hook): `moreLinkObjs` takes a `#[…]`
+literal of targets, which stops elaborating past 32 entries. -/
+target ideil_gui_r6_a pkg : System.FilePath := do
+  let os := #[← ideil_gui_math_o.fetch, ← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
+    ← ideil_gui_inject2_o.fetch]
+  buildStaticLib (pkg.buildDir / "c" / "libideil_gui_r6.a") os
+-- A3 end
 
 /-- Round 5 V1 (docs/decisions/WP5-V1-pixel-chrome.md): the UI font, the pixel chrome store, the
 Codicons; same build flags as `ideil_gui_o`. -/
@@ -484,12 +493,11 @@ lean_exe «ideil-gui» where
     ideil_gui_webfind_o,  -- round 5 B7
     ideil_gui_webeval_o,  -- round 5 B9
     ideil_gui_webview4_o,  -- round 5 F-12
-    ideil_gui_webview5_o, ideil_gui_inject2_o,  -- A3
     ideil_gui_webtest_o,  -- WP5-T1b
     ideil_gui_ui_o, ideil_gui_px_o, ideil_gui_icons_o,  -- round 5 V1
     ideil_gui_tiles_o,  -- round 5 V3
     ideil_gui_shape_o, ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o, ideil_gui_titlebar_o,  -- round 5 V4
-    ideil_gui_math_o, ideil_gui_imgmem_o]  -- round 6 M2
+    ideil_gui_r6_a]  -- round 6 M2 (math, imgmem) and A3 (webview5, inject2), one archive
   -- `-e`: start at the trampoline in c/ideil_gui_main.c (see docs/decisions/WP-14-main-thread.md).
   -- F-A: raylib is linked statically (`libraylib.a`, with the GLFW it bundles) so that
   -- c/ideil_gui_keys.c can call GLFW's public API, which Homebrew's dylib does not export.
