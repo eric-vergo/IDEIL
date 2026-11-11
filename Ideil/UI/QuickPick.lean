@@ -69,6 +69,8 @@ inductive PickAction where
   | forgetRecent (p : System.FilePath) (project : Bool)
   /-- Round 4 W3: an MRU row's `×`: drop `key` from the recently used commands. -/
   | forgetMru (key : String)
+  /-- Round 6 F-2: jump to declaration `name` of the project at `root` (a web page's `Lean`). -/
+  | leanDecl (root : System.FilePath) (name : String)
 deriving Repr, BEq, Inhabited
 
 structure PickItem where

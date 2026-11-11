@@ -80,6 +80,8 @@ def quickPickAccept (s : State) (q : QuickPickState) : State × Array Cmd :=
     | some (.tab i) => (s0.restorePreview q).switchTab i
     | some (.openPath p) => (s0.restorePreview q).openPath p  -- P6
     | some (.codeAction i) => (s0.restorePreview q).applyCodeAction i  -- E3
+    | some (.leanDecl root n) =>  -- F-2: a web page's declarations
+      (s0.withMessage s!"Looking for {n} in the project…", #[.io (.findDecl root n)])
     | some (.openAt p pos ro) =>  -- P7: a definition target
       s0.gotoLocation { path := p, selection := (pos, pos), readOnly := ro }
     | some (.jump p) =>
@@ -495,6 +497,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.siteServed d u e) => s.siteServedMsg d u e  -- round 5 B8: the in-process site server
   | .app (.revealFound n l) => s.revealFoundMsg n l  -- round 5 B8: Reveal in Blueprint  -- round 4 B3: the web window; B2: `jump` → the Lean declaration
   | .app (.readyPageFound p) => s.readyPageFoundMsg p  -- round 5 B7: Blueprint: Ready to Prove
+  | .app (.webDecls id page ds) => s.webDeclsMsg id page ds  -- round 6 F-2: the web toolbar's Lean
   | .app (.blueprintChecked why v) => s.bpCheckedMsg why v  -- round 5 B9: the site against its sources
   | .app (.docsServed u e) => s.docsServedMsg u e  -- D1: Help: Documentation
   | .app (.themeRead sp? p) => s.themeReadMsg sp? p  -- round 5 F-12 (QA8-110): Custom Theme re-reads the file

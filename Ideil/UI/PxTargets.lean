@@ -110,6 +110,7 @@ def tooltipText (name : String) : Option String :=
   | "image.fit" => some "Fit to Window" | "image.actual" => some "Actual Size"
   | "image.zoomIn" => some "Zoom In" | "image.zoomOut" => some "Zoom Out"
   | "web:back" => some "Back" | "web:forward" => some "Forward" | "web:reload" => some "Reload"  -- A3
+  | "web:lean.off" => some "No Lean declaration on this page"  -- F-2: the dimmed Lean
   | n =>
     if n.startsWith "tab.close:" then some "Close"
     else if n.startsWith "toast.close:" then some "Clear Notification"

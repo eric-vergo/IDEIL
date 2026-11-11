@@ -60,11 +60,14 @@ def groupOps (s : State) : Array ChromeOp := Id.run do
         | .browser => some (Codicon.cp "link-external") | .detach => some (Codicon.cp "multiple-windows") | _ => none
       let tw := m.widthPt 12 400 lab + (if cp?.isSome && m.icons then 20 else 0)
       let lx := cx + (bw - min bw tw) / 2
-      let hov := s.hoverPt.any fun (x, y) => cx ≤ x && x < cx + bw && y0 ≤ y && y < y0 + h
+      -- F-2: `Lean` on a page without declarations: dimmed, no hover pill (its tooltip says why)
+      let off := act == .lean && w.leanOff
+      let hov := !off && s.hoverPt.any fun (x, y) => cx ≤ x && x < cx + bw && y0 ≤ y && y < y0 + h
       if hov then out := out.push (.rect (cx - min cx 2) y0 (bw + 4) h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
       if let some cp := cp? then
         if m.icons then out := out.push (.icon cp lx (y0 + (h - min h 16) / 2) 16 iconFg)
-      out := out.push (.text (lx + (if cp?.isSome && m.icons then 20 else 0)) (ty 12) lab 12 (s.theme.fgOr .abbrevFg th.accent.fg))
+      let lfg := if off then s.theme.fgOr .widgetBorder th.borderLine else s.theme.fgOr .abbrevFg th.accent.fg
+      out := out.push (.text (lx + (if cp?.isSome && m.icons then 20 else 0)) (ty 12) lab 12 lfg)
   -- the URL in an input box
   let (ux, uw) := RunWebTab.urlSpan a.w
   if uw > 2 then
@@ -85,7 +88,7 @@ def ops (s : State) : Array ChromeOp :=
 
 /-- A3: the toolbar's named targets (`web:<action>`, `web:url`), the rects the buttons are drawn in. -/
 def targets (s : State) : Array (String × PxRect) := Id.run do
-  let some _ := s.curWeb? | return #[]
+  let some w := s.curWeb? | return #[]
   if s.mode != .normal then return #[]
   let l := layout s
   let some p := l.px | return #[]
@@ -101,6 +104,9 @@ def targets (s : State) : Array (String × PxRect) := Id.run do
   let mut out : Array (String × PxRect) := #[]
   for (bx, label, act) in RunWebTab.toolbar a.w do
     out := out.push (s!"web:{key act}", ⟨colX bx, y0, RunWebTab.buttonW label act * cw / 100, h⟩)
+    -- F-2: a dimmed `Lean` also names its tooltip's target (later targets win for the tooltip)
+    if act == .lean && w.leanOff then
+      out := out.push ("web:lean.off", ⟨colX bx, y0, RunWebTab.buttonW label act * cw / 100, h⟩)
   let (ux, uw) := RunWebTab.urlSpan a.w
   if uw > 2 then out := out.push ("web:url", ⟨colX ux, y0, uw * cw / 100, h⟩)
   return out
