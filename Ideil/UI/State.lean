@@ -618,6 +618,11 @@ structure WebState where
   frame? : Option (Nat × Nat × Nat × Nat) := none
   /-- `IDEIL_WEB_TEST_URL` (tests only): what Open URL in Web View's prompt starts with. -/
   testUrl : String := ""
+  -- A3 begin
+  /-- Round 6 A3: `IDEIL_WEB_EXTERNAL=tab` (a test hook): a link to another site loads in the tab
+  instead of the system browser. -/
+  externalInTab : Bool := false
+  -- A3 end
 deriving Repr, BEq, Inhabited
 
 /-- Round 5 B8: what a blueprint open waits for (the build, then the site server). -/

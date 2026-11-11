@@ -4,7 +4,8 @@
  * origin; hide: hidden). Detached
  * tabs live in their own window (c/ideil_gui_webview2.m). Events "kind\tid\targ" (≤ 64, drained by
  * ideil_gui_webview_poll each frame; a push wakes the idle peek): nav/done/fail <url>, title <t>,
- * jump <url> (lean:/ideil: links, cancelled), focus (a click in the page), key <n> (webview3.m). Every page gets
+ * jump <url> (lean:/ideil: links, cancelled), open <url> / hist <bf> (webview5.m: the navigation delegate), focus
+ * (a click in the page), key <n> (webview3.m). Every page gets
  * `<html data-lean-links>` at document start (WP5-S3 anchor contract: shows the lean: jump links). */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
@@ -16,43 +17,27 @@ static NSMutableArray<NSString *> *g_evs; static NSMutableDictionary<NSNumber *,
 void ideil_webview_push(NSString *kind, long i, NSString *arg) {
   @synchronized (g_evs) { if (g_evs.count < 64) [g_evs addObject:[NSString stringWithFormat:@"%@\t%ld\t%@", kind, i, arg ?: @""]]; }
   ideil_gui_wake(); }
-static long idOf(WKWebView *v) { return [g_views allKeysForObject:v].firstObject.longValue; }
+long ideil_webview_id(WKWebView *v) { return [g_views allKeysForObject:v].firstObject.longValue; }
+id ideil_webview_delegate(void); void ideil_webview_set_home(WKWebView *v, NSURL *u);  /* c/ideil_gui_webview5.m */
 NSView *ideil_webview_host(long i);  /* c/ideil_gui_webview3.m */ WKWebsiteDataStore *ideil_webview_store(void);
 void ideil_webview_host_drop(long i); void ideil_webview_failed(WKWebView *v, long i, NSError *e); void ideil_webview_raise_main(void);
 NSWindow *ideil_webview_main(void) {  /* the raylib (GLFW) window */
   for (NSWindow *w in NSApp.windows) if ([NSStringFromClass(w.contentView.class) hasPrefix:@"GLFW"]) return w;
   return nil; }
 WKWebView *ideil_webview_get(long i) { return g_views[@(i)]; }
-@interface IdeilTabDelegate : NSObject <WKNavigationDelegate, WKUIDelegate> @end
-@implementation IdeilTabDelegate
-- (void)webView:(WKWebView *)v decidePolicyForNavigationAction:(WKNavigationAction *)a
-    decisionHandler:(void (^)(WKNavigationActionPolicy))h {
-  NSString *s = a.request.URL.scheme.lowercaseString; BOOL ours = [s isEqualToString:@"lean"] || [s isEqualToString:@"ideil"];
-  if (ours || !a.targetFrame || a.targetFrame.isMainFrame) ideil_webview_push(ours ? @"jump" : @"nav", idOf(v), a.request.URL.absoluteString);
-  h(ours ? WKNavigationActionPolicyCancel : WKNavigationActionPolicyAllow);
-}
-- (void)webView:(WKWebView *)v didFinishNavigation:(WKNavigation *)n {
-  long i = idOf(v); ideil_webview_push(@"done", i, v.URL.absoluteString);  /* the title once the DOM has it */
-  [v evaluateJavaScript:@"document.title" completionHandler:^(id t, NSError *e) {
-    if ([t isKindOfClass:NSString.class] && [t length]) ideil_webview_push(@"title", i, t); }]; }
-- (void)webView:(WKWebView *)v didFailProvisionalNavigation:(WKNavigation *)n withError:(NSError *)e {
-  if (e.code != NSURLErrorCancelled) ideil_webview_failed(v, idOf(v), e); }  /* F-12 (QA8-107): c/ideil_gui_webview4.m */
-- (WKWebView *)webView:(WKWebView *)v createWebViewWithConfiguration:(WKWebViewConfiguration *)c  /* target=_blank */
-    forNavigationAction:(WKNavigationAction *)a windowFeatures:(WKWindowFeatures *)f { [v loadRequest:a.request]; return nil; }
-@end
-static IdeilTabDelegate *g_del;
 void ideil_webview_load(WKWebView *v, NSString *u) { NSURL *url = [NSURL URLWithString:u];
+  if (url) ideil_webview_set_home(v, url);  /* the tab's own origin: links elsewhere open the browser */
   if (url.isFileURL) [v loadFileURL:url allowingReadAccessToURL:url.URLByDeletingLastPathComponent];
   else if (url) [v loadRequest:[NSURLRequest requestWithURL:url]]; }
 WKWebView *ideil_webview_make(long i, NSString *u) {  /* main thread */
-  if (!g_evs) { g_evs = [NSMutableArray array]; g_views = [NSMutableDictionary dictionary]; g_del = [IdeilTabDelegate new]; }
+  if (!g_evs) { g_evs = [NSMutableArray array]; g_views = [NSMutableDictionary dictionary]; }
   WKWebView *v = g_views[@(i)]; if (v) return v;
   WKWebViewConfiguration *c = [WKWebViewConfiguration new]; c.websiteDataStore = ideil_webview_store();  /* QA8-109 */
   [c.userContentController addUserScript:[[WKUserScript alloc] initWithSource:
     @"document.documentElement.setAttribute('data-lean-links','')" injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:NO]];
   NSView *o = ideil_webview_host(i);  /* the view lives in its host for good (moved by show / detach) */
   v = [[WKWebView alloc] initWithFrame:o.bounds configuration:c]; v.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-  v.navigationDelegate = g_del; v.UIDelegate = g_del; [o addSubview:v]; g_views[@(i)] = v; ideil_webview_load(v, u); return v; }
+  v.navigationDelegate = ideil_webview_delegate(); v.UIDelegate = ideil_webview_delegate(); [o addSubview:v]; g_views[@(i)] = v; ideil_webview_load(v, u); return v; }
 static void unfocus(WKWebView *v) {  /* the keys go back to raylib */
   NSWindow *w = v.window; NSResponder *f = w.firstResponder;
   if ([f isKindOfClass:NSView.class] && [(NSView *)f isDescendantOf:v]) [w makeFirstResponder:w.contentView]; }

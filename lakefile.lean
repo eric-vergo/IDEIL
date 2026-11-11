@@ -231,6 +231,13 @@ target ideil_gui_webview4_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_webview4.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webview4.m"
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
+-- A3 begin
+/-- Round 6 A3: the web tabs' navigation delegate (external links to the browser, history flags). -/
+target ideil_gui_webview5_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_webview5.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_webview5.m"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-fobjc-arc"] "cc"
+-- A3 end
 /-- Round 5 B9: a script in a tab's page (the blueprint freshness banner, the reload keeping the scroll). -/
 target ideil_gui_webeval_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_webeval.o"
@@ -446,6 +453,7 @@ lean_exe «ideil-gui» where
     ideil_gui_webfind_o,  -- round 5 B7
     ideil_gui_webeval_o,  -- round 5 B9
     ideil_gui_webview4_o,  -- round 5 F-12
+    ideil_gui_webview5_o,  -- A3
     ideil_gui_webtest_o,  -- WP5-T1b
     ideil_gui_ui_o, ideil_gui_px_o, ideil_gui_icons_o,  -- round 5 V1
     ideil_gui_tiles_o,  -- round 5 V3

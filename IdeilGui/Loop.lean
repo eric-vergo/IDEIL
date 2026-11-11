@@ -505,6 +505,8 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {}) (sta
   let st := (st.withBar (← IO.getEnv "IDEIL_COMMAND_BAR") (← IO.getEnv "IDEIL_CHROME")).ensureVisible
   let st := (st.withChrome (← IO.getEnv "IDEIL_CHROME")).ensureVisible  -- WP3-U8: chrome on in the GUI
   let st := { st with web := { st.web with testUrl := (← IO.getEnv "IDEIL_WEB_TEST_URL").getD "" } }  -- B3 (tests)
+  let ext := (← IO.getEnv "IDEIL_WEB_EXTERNAL") == some "tab"  -- A3 (tests): other sites in the tab
+  let st := { st with web := { st.web with externalInTab := ext } }
   let st := { st with docsBase := (← IO.getEnv "IDEIL_DOCS_BASE").getD "" }  -- B4 (tests: a local docs site)
   let st := st.initTheme {}  -- WP3-U1/U10a, round 5 V2: Dark 2026 (`dark2026`) unless IDEIL_THEME / theme.conf
   hooks.onOpen st
