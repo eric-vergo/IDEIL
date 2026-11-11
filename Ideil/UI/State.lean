@@ -179,6 +179,11 @@ inductive AppJob where
   `AppMsg.themeRead`), so View ▸ Custom Theme applies an edit made outside IDEiL. -/
   | readThemeFile
   -- F12 end
+  -- D1 begin
+  /-- Help: Documentation: serve the IDEiL manual in process (`Project.Docs.locate`,
+  `Project.Serve` key `docs`, beside any blueprint server; answer: `AppMsg.docsServed`). -/
+  | serveDocs
+  -- D1 end
 deriving Repr, BEq, Inhabited
 
 /-- Round 4 B1: what `Cmd.blueprint` asks the engine bridge to do. -/

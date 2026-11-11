@@ -57,6 +57,7 @@ import LeanTests.R6A3Regex  -- round 6 A3
 import LeanTests.R6A3Find  -- round 6 A3
 import LeanTests.R6A4Resize  -- round 6 A4
 import LeanTests.R6A1bLogo  -- round 6 A1b
+import LeanTests.R6D1Help  -- round 6 D1
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -488,6 +489,7 @@ def main : IO UInt32 := do
   R6A3Regex.run (fun n ok d => check r n ok d)
   R6A3Find.run (fun n ok d => check r n ok d)
   R6A4Resize.run (fun n ok d => check r n ok d)  -- round 6 A4: live resize
+  R6D1Help.run (fun n ok d => check r n ok d)  -- round 6 D1: keyed servers, the Help menu
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

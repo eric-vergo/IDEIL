@@ -136,6 +136,12 @@ inductive Command where
   /-- Turn the inline math preview (the `mathPreview` setting) on or off. -/
   | toggleMathPreview
   -- math preview end
+  -- D1 begin
+  /-- The Help menu: the IDEiL manual in a web tab (`RunHelp`; the terminal: the standalone viewer,
+  else the browser), and the product line with the version. The key reference is `help`
+  (`helpKeys`). -/
+  | helpDocs | helpAbout
+  -- D1 end
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -184,7 +190,8 @@ def all : Array Command := #[
   themeDarkPlus, themeDarkModern, themeLight2026,  -- round 5 V2
   blueprintRebuildForce, blueprintAutoRebuildToggle,  -- round 5 B9
   findToggleWord, findToggleRegex, searchToggleCase, searchToggleWord, searchToggleRegex,  -- A3
-  toggleMathPreview]
+  toggleMathPreview,
+  helpDocs, helpAbout]  -- D1
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -355,6 +362,8 @@ def title : Command → String
   | searchToggleWord => "Search: Toggle Whole Word"
   | searchToggleRegex => "Search: Toggle Regular Expression"
   | toggleMathPreview => "Lean: Toggle Math Preview"
+  | helpDocs => "Help: Documentation"  -- D1
+  | helpAbout => "Help: About IDEiL"
 
 
 /-- Round 4 W3: the command's stable name for `~/.config/ideil/commands`: its constructor name
@@ -377,6 +386,10 @@ def noMru : Command → Bool
   | scratchFill _ | scratchRun | scratchClear | scratchHistory => true  -- round 4 B6: panel buttons, a pick's accept
   | treeOpAccept => true  -- round 4 M2
   | _ => false
+
+/-- The Help menu's Key Reference (the key reference overlay, `Mode.help`): the same command as
+`help`, under the Help menu's name. -/
+@[match_pattern] abbrev helpKeys : Command := help
 
 /-- The message of a command that has no implementation yet (later packages add them). -/
 def notAvailable (c : Command) : String := "Not available yet: " ++ c.title

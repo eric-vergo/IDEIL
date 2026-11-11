@@ -59,7 +59,7 @@ menu Lean Build Project
 expect 3000 panel ~ build
 wait 2500
 shot s11_build.png
-menu View Key Reference
+menu Help Key Reference
 wait 500
 shot s12_keyref.png
 key Esc

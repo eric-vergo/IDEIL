@@ -68,7 +68,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_menu_build(b_lean_obj_arg items, lean_obj_arg
     [lines addObject:@(lean_string_cstr(lean_array_get_core(items, i)))];
   ideil_gui_on_main(^{ @autoreleasepool {  /* the main thread's job loop has no pool */
     if (!g_target) g_target = [IdeilMenuTarget new];
-    NSMenu *bar = [NSMenu new], *cur = nil, *win = nil;
+    NSMenu *bar = [NSMenu new], *cur = nil, *win = nil, *hlp = nil;
     NSString *name = nil;
     for (NSString *l in lines) {
       NSArray<NSString *> *f = [l componentsSeparatedByString:@"\t"];
@@ -78,11 +78,12 @@ LEAN_EXPORT lean_obj_res ideil_gui_menu_build(b_lean_obj_arg items, lean_obj_arg
         NSMenuItem *top = [NSMenuItem new]; top.submenu = cur; [bar addItem:top];
         if ([name isEqualToString:@"Window"]) win = cur;
         else if (bar.numberOfItems > 1) cur.delegate = g_target;
+        if ([name isEqualToString:@"Help"]) hlp = cur;
       }
       [cur addItem:f[1].length ? item(f) : NSMenuItem.separatorItem];
     }
     NSApp.mainMenu = bar;
-    if (win) NSApp.windowsMenu = win;
+    if (win) NSApp.windowsMenu = win; if (hlp) NSApp.helpMenu = hlp;  /* Help: + search field */
   }});
   }
   return lean_io_result_mk_ok(lean_box(0));

@@ -213,6 +213,20 @@ wA3f="$(mktemp -d /tmp/ideil-a3-find.XXXXXX)"; rA3f="$(GUI_DRIVE_OUT="$out" GUI_
 wA3w="$(mktemp -d /tmp/ideil-a3-web.XXXXXX)"; cp tests/fixtures/web/a3-*.html "$wA3w/"; printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$wA3w" >"$wA3w/open.sh"; chmod +x "$wA3w/open.sh"
 rA3w="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wA3w" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_WEB_TRACE=1 IDEIL_WEB_TEST_URL=file://$wA3w/a3-one.html IDEIL_OPEN_URL=$wA3w/open.sh A3_OPEN_LOG=$wA3w/opened.txt" bash scripts/gui-drive.sh tests/gui/a3_web_mouse.txt tests/fixtures/ok.lean)" && ! echo "$rA3w" | grep -q "^shot missing" && res="$res"$'\n'"$rA3w" && rm -rf "$wA3w" || { echo "$rA3w"; grep -E 'expect failed' "$wA3w/gui.log" | tail -3; echo "gui-smoke: FAIL (tests/gui/a3_web_mouse.txt)"; exit 1; }
 # A3 end
+# D1 begin: round 6 D1, the Help menu by mouse (tests/gui/d1_help_mouse.txt): the B8 fake blueprint project served in a web
+# tab, then Help ▸ Documentation on a stand-in manual (IDEIL_DOCS: a copy of the fixture site) in a second tab, beside it;
+# the trace must show both pages on two different ports (two servers at once), and both pages white in the shot.
+wD1="$(mktemp -d /tmp/ideil-d1-help.XXXXXX)"; bash tests/fixtures/blueprint/mkproj.sh "$wD1" >/dev/null; rm -f "$wD1/proj/.slow"
+mkdir -p "$wD1/proj/_out/site"; cp -R tests/fixtures/web-site "$wD1/proj/_out/site/html-multi"; cp -R tests/fixtures/web-site "$wD1/docs"; tagD1="ideil-b1-$(basename "$wD1")"
+rD1="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wD1/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$wD1/elan IDEIL_OPEN_URL=$wD1/open.sh IDEIL_B1_TAG=$tagD1 IDEIL_WEB_TRACE=1 IDEIL_DOCS=$wD1/docs" bash scripts/gui-drive.sh tests/gui/d1_help_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$rD1" | grep -q "^shot missing" && res="$res"$'\n'"$rD1" || { echo "$rD1"; echo "gui-smoke: FAIL (tests/gui/d1_help_mouse.txt)"; pkill -f "$tagD1" 2>/dev/null; exit 1; }
+pD1a="$(sed -n 's|^web [0-9]* show	1	http://127.0.0.1:\([0-9]*\)/	.*|\1|p' "$wD1/proj/gui.log" | head -1)"
+pD1b="$(sed -n 's|^web [0-9]* show	2	http://127.0.0.1:\([0-9]*\)/	.*|\1|p' "$wD1/proj/gui.log" | head -1)"
+{ [ -n "$pD1a" ] && [ -n "$pD1b" ] && [ "$pD1a" != "$pD1b" ]; } || { grep "^web " "$wD1/proj/gui.log"; echo "gui-smoke: FAIL (d1_help_mouse: want the blueprint and the manual on two ports, got '$pD1a' '$pD1b')"; exit 1; }
+sideD1="$(python3 tests/gui/png_probe.py near "$out/d1_help_side.png" 140 40 100 8 135 30 255 255 255 8)"
+[ "$sideD1" -gt 500 ] || { echo "gui-smoke: FAIL (d1_help_side.png: the manual's page is not in the shot, white $sideD1/1000)"; exit 1; }
+if pgrep -f "$tagD1" >/dev/null; then pkill -f "$tagD1"; echo "gui-smoke: FAIL (d1_help_mouse: a fake process outlived the app)"; exit 1; fi
+res="$res"$'\n'"help: blueprint on :$pD1a, manual on :$pD1b, manual page white $sideD1/1000 in d1_help_side.png"; rm -rf "$wD1"
+# D1 end
 # WP5-T1b: the behaviour-asserting flows (tests/gui/t1b.sh: the viewer on the fixture site and, when built, on
 # /tmp/noper5; freshness; the infoview checklist; every chrome target; search): each check is an `expect` step
 rT1b="$(bash tests/gui/t1b.sh "$out")" && res="$res"$'\n'"$(echo "$rT1b" | tail -1)" || { echo "$rT1b" | tail -20; echo "gui-smoke: FAIL (tests/gui/t1b.sh)"; exit 1; }

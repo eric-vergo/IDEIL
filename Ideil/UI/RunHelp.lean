@@ -1,0 +1,59 @@
+import Ideil.UI.RunWebTab
+import Ideil.UI.Welcome
+import Ideil.Core.Version
+
+/-!
+# The Help menu: the manual, the key reference, About
+
+* **Help: Documentation** (`helpDocs`) asks for the manual's server (`AppJob.serveDocs`: the
+  shell finds the built site with `Project.Docs.locate` and serves it with `Project.Serve` under
+  the key `docs`, so it runs beside a served blueprint). The answer (`AppMsg.docsServed`) opens
+  the site in a web tab (reused when one already shows it); the terminal shows it in the
+  standalone viewer (`AppJob.viewerOpen`), else the browser, as Blueprint: Open does.
+* **Help: Key Reference** is the existing key reference (`Command.help`, alias `helpKeys`; F1's
+  palette entry), moved here from the View menu.
+* **Help: About IDEiL** (`helpAbout`) shows the product line and the version. On macOS the Help
+  menu's About item is the native About panel instead (`IdeilGui.Menu.ofTree`).
+-/
+
+namespace Ideil.UI
+
+namespace RunHelp
+
+/-- The web tab's title for the manual. -/
+def docsTitle : String := "IDEiL Documentation"
+
+/-- The message of Help: About IDEiL. -/
+def aboutMsg : String :=
+  s!"{Welcome.productLine} · version {Ideil.version} · Help: Documentation opens the manual"
+
+end RunHelp
+
+namespace State
+
+/-- Help: Documentation (see the module doc). -/
+def helpDocs (s : State) : State × Array Cmd :=
+  ({ s with message := "Opening the IDEiL documentation…" }, #[.io .serveDocs])
+
+/-- `AppMsg.docsServed`: open the manual at `url`, or say why there is none. -/
+def docsServedMsg (s : State) (url? : Option String) (err : String) : State × Array Cmd :=
+  match url? with
+  | none => ({ s with message := err }, #[])
+  | some u =>
+    if s.isGui then s.openWebTab u RunHelp.docsTitle (reuse := (·.url.startsWith u))
+    else ({ s with message := s!"Opening the documentation viewer: {u}" }, #[.io (.viewerOpen u)])
+
+end State
+
+namespace RunHelp
+
+/-- The Help menu's commands. -/
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c with
+  | .helpDocs => some s.helpDocs
+  | .helpAbout => some ({ s with message := aboutMsg }, #[])
+  | _ => none
+
+end RunHelp
+
+end Ideil.UI

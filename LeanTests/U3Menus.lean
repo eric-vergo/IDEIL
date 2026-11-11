@@ -22,8 +22,8 @@ def run (check : Check) : IO Unit := do
       !(e.label.contains ' ') && !(System.Platform.isOSX && e.label.startsWith "Ctrl-"))
   check "menus: every entry has a title and an action, every key resolves" bad.isEmpty
     s!"{bad.map (·.title)}"
-  check "menus: App, File, Edit, View, Go, Lean, Git, Blueprint, Terminal, Window"  -- round 4 B1: Blueprint; M3: Lean, Git, Terminal
-    (Menu.menus.map (·.1) == #["IDEiL", "File", "Edit", "View", "Go", "Lean", "Git", "Blueprint", "Terminal", "Window"]) ""
+  check "menus: App, File, Edit, View, Go, Lean, Git, Blueprint, Terminal, Window, Help"  -- round 4 B1: Blueprint; M3: Lean, Git, Terminal
+    (Menu.menus.map (·.1) == #["IDEiL", "File", "Edit", "View", "Go", "Lean", "Git", "Blueprint", "Terminal", "Window", "Help"]) ""
   -- WP4-W1: the File menu's layout (Open File / Folder / Recent, Close Folder; Go keeps Go to File…); round 4 M3:
   -- Revert File, the Explorer group, Copy Path / Reveal in Sidebar, Close Other Tabs (Quit is the TUI's only)
   let fileTitles := ((Menu.menus.find? (·.1 == "File")).map fun (_, es) => es.map (·.title)).getD #[]

@@ -134,6 +134,10 @@ inductive AppMsg where
   `IDEIL_THEME=off`) and its path (empty with no theme file). -/
   | themeRead (spec? : Option ThemeSpec) (path : String)
   -- F12 end
+  -- D1 begin
+  /-- `AppJob.serveDocs`: the manual's URL (`none`: no manual or no server, `err` says why). -/
+  | docsServed (url? : Option String) (err : String)
+  -- D1 end
 
 deriving Repr, BEq, Inhabited
 
