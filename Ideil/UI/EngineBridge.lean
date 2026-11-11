@@ -812,10 +812,11 @@ def startBlueprintBuild (br : Bridge) (ws : Project.Workspace) (force : Bool) : 
     let pages ← match info? with
       | some info => try Project.BlueprintCache.pageHashes info.outDir catch _ => pure #[]
       | none => pure #[]
-    let r ← Project.startWith ws .blueprint (Project.vbpArgs .blueprint ++ flags)
+    let resident ← try Project.BlueprintCache.residentAvailable ws catch _ => pure false
+    let (r, mode) ← Project.startBlueprint ws flags resident (full := force)
     br.sh.build.set (some r)
     br.sh.bpRun.set (some { seq, run? := some r, ws, info?, fp?, flags, pages })
-    Project.BlueprintCache.trace s!"build {seq} start{if force then " (force)" else ""}: lake {" ".intercalate (Project.vbpArgs .blueprint ++ flags).toList} ({(← Ideil.Rt.IO.monoMs) - t0} ms before the spawn, {pages.size} pages)"
+    Project.BlueprintCache.trace s!"build {seq} start{if force then " (force)" else ""}: lake {" ".intercalate (Project.vbpArgs .blueprint ++ flags).toList} ({(← Ideil.Rt.IO.monoMs) - t0} ms before the spawn, {pages.size} pages) mode {mode}"
   br.loc.modify fun l => { l with buildSent := none }
 
 /-- Round 5 B9: the last blueprint build's report once it ended (computed once: the commit of its

@@ -1,0 +1,154 @@
+import Ideil.Project.Build
+import Ideil.Project.BlueprintCache
+
+/-! Resident blueprint builds (`vbp build --resident`), run from `LeanTests/Gui.lean`'s `main`.
+1. The protocol's pure parts: the `done` line (`parseResidentDone?`), the restart line, the
+   session's arguments and request lines, progress lines dimmed in the Build panel.
+2. Feature detection on a project written to a temporary directory: a VersoBlueprint checkout or a
+   path package (manifest or `.lake/package-overrides.json`) whose `VbpMain.lean` names
+   `--resident` turns it on; an upstream one (no `--resident`) or none leaves builds one-shot, and
+   `--reproducible` is still found the same way.
+3. The session with a fake `lake` (a shell script speaking the protocol): the first request starts
+   it and ends at its first `done` line; later requests are lines on its stdin (`build`,
+   `build --full`) served by the same process; a failing build ends its request with the exit
+   code; `vbp resident: restart` starts a new session that serves the pending request; Cancel ends
+   the session (exit 130) and the next request starts a new one; a request for another workspace
+   ends the session.
+`docs/decisions/WP6-S5-incremental.md`. -/
+
+namespace R6S5Resident
+
+open Ideil.Project
+
+abbrev Check := String → Bool → String → IO Unit
+
+/-- Wait (up to `ms`) for a run to end; its exit code. -/
+partial def waitRun (r : Run) (ms : Nat := 10000) : IO (Option UInt32) := do
+  let deadline := (← IO.monoMsNow) + ms
+  let rec go : IO (Option UInt32) := do
+    if let some c ← r.exitCode.get then return some c
+    if (← IO.monoMsNow) > deadline then return none
+    IO.sleep 20
+    go
+  go
+
+/-- A fake `lake` speaking the session protocol. Every start and request is appended to `log`;
+a request whose project has a `FAIL` file fails; a `RESTART` file makes the next request print
+the restart line and exit 3 (the file is removed, so the new session builds normally). -/
+def fakeLake (log : System.FilePath) : String :=
+  "#!/bin/sh\n" ++
+  s!"echo \"start $*\" >> '{log}'\n" ++
+  "echo 'Blueprint: starting html-multi build'\n" ++
+  "echo 'vbp resident: done exit=0 mode=full ms=5 chapters='\n" ++
+  "while read -r line; do\n" ++
+  s!"  echo \"request $line\" >> '{log}'\n" ++
+  "  if [ -e RESTART ]; then rm -f RESTART; echo 'vbp resident: restart (lakefile.toml changed)'; exit 3; fi\n" ++
+  "  if [ -e SLOW ]; then sleep 30; fi\n" ++
+  "  if [ -e FAIL ]; then echo 'error: blueprint/Chapter.lean:2:1: FAIL'; echo 'vbp resident: done exit=1 mode=chapters ms=3 chapters=Book.Chapter'; continue; fi\n" ++
+  "  case \"$line\" in\n" ++
+  "    'build --full') echo 'vbp resident: done exit=0 mode=full ms=9 chapters=' ;;\n" ++
+  "    *) echo 'vbp resident: elaborating Book.Chapter in-process'; echo 'vbp resident: done exit=0 mode=chapters ms=2 chapters=Book.Chapter' ;;\n" ++
+  "  esac\n" ++
+  "done\n"
+
+def countLines (log : System.FilePath) (pfx : String) : IO Nat := do
+  let t ← try Ideil.Rt.IO.readFile log catch _ => pure ""
+  return (t.splitOn "\n").filter (·.startsWith pfx) |>.length
+
+def run (check : Check) : IO Unit := do
+  -- 1. protocol
+  let d? := parseResidentDone? "vbp resident: done exit=0 mode=chapters ms=2230 chapters=A.B,C"
+  check "S5 done line" (d? == some { exit := 0, mode := "chapters", ms := 2230, chapters := #["A.B", "C"] }) s!"{repr d?}"
+  check "S5 done line: failed, no chapters" (parseResidentDone? "vbp resident: done exit=1 mode=full ms=7 chapters=" ==
+    some { exit := 1, mode := "full", ms := 7, chapters := #[] }) ""
+  check "S5 done line: other lines are not" ((parseResidentDone? "vbp resident: elaborating A in-process").isNone &&
+    (parseResidentDone? "Blueprint: finished emitting multi-page HTML in 390ms").isNone &&
+    (parseResidentDone? "vbp resident: done mode=full").isNone) ""
+  check "S5 restart line" (isResidentRestart "vbp resident: restart (lakefile.toml changed)" &&
+    !isResidentRestart "vbp resident: done exit=0 mode=full ms=1 chapters=") ""
+  check "S5 session args" (residentArgs #["--reproducible"] == #["exe", "vbp", "build", "--verbose", "--reproducible", "--resident"] &&
+    residentArgs #[] == #["exe", "vbp", "build", "--verbose", "--resident"]) ""
+  check "S5 request lines" (residentRequest false == "build" && residentRequest true == "build --full") ""
+  check "S5 progress lines dimmed" (isBlueprintProgress "vbp resident: elaborating A in-process" &&
+    isBlueprintProgress "vbp resident: done exit=0 mode=full ms=1 chapters=") ""
+  check "S5 progress lines are not diagnostics"
+    ((parseOutputFor .blueprint #["vbp resident: A.lean:1:1: error: x in-process"]).isEmpty) ""
+  -- 2. feature detection
+  let tmp := (← IO.getEnv "TMPDIR").getD "/tmp"
+  let root : System.FilePath := s!"{tmp}/ideil-r6s5-{← IO.monoNanosNow}"
+  let vbpMain (dir : System.FilePath) (text : String) : IO Unit := do
+    Ideil.Rt.IO.mkdirAll (dir / "src" / "VersoBlueprint")
+    Ideil.Rt.IO.writeFile (dir / "src" / "VersoBlueprint" / "VbpMain.lean") text
+  Ideil.Rt.IO.mkdirAll root
+  Ideil.Rt.IO.writeFile (root / "lakefile.toml") "name = \"p\"\n"
+  Ideil.Rt.IO.writeFile (root / "lake-manifest.json") "{\"version\": \"1.1.0\", \"packages\": []}"
+  let ws : Workspace := { root, lakefile := root / "lakefile.toml", name := "p", toolchain? := none }
+  check "S5 detect: no VersoBlueprint" (!(← BlueprintCache.residentAvailable ws)) ""
+  vbpMain (root / ".lake" / "packages" / "VersoBlueprint") "| \"--reproducible\", args => …"
+  check "S5 detect: upstream-like checkout (one-shot)" (!(← BlueprintCache.residentAvailable ws) &&
+    (← BlueprintCache.generatorFlags ws) == #["--reproducible"]) ""
+  vbpMain (root / ".lake" / "packages" / "VersoBlueprint") "| \"--reproducible\", args => …\n| \"--resident\", args => …"
+  check "S5 detect: checkout with --resident" (← BlueprintCache.residentAvailable ws) ""
+  -- a path override wins over the checkout (Lake builds the override)
+  let ovr := root / "vbp-override"
+  vbpMain ovr "| \"--reproducible\", args => …"
+  Ideil.Rt.IO.writeFile (root / ".lake" / "package-overrides.json")
+    s!"\{\"version\": \"1.3.0\", \"packages\": [\{\"type\": \"path\", \"name\": \"VersoBlueprint\", \"dir\": \"{ovr}\"}]}"
+  check "S5 detect: override without --resident" (!(← BlueprintCache.residentAvailable ws)) ""
+  vbpMain ovr "| \"--resident\", args => …"
+  check "S5 detect: override with --resident" (← BlueprintCache.residentAvailable ws) ""
+  -- 3. the session with a fake lake
+  let log := root / "lake.log"
+  let lake := root / "fake-lake.sh"
+  Ideil.Rt.IO.writeFile lake (fakeLake log)
+  let _ ← Ideil.Rt.IO.run { cmd := "/bin/chmod", args := #["+x", lake.toString] }
+  let args := residentArgs #["--reproducible"]
+  let (r1, m1) ← startResidentBuild root lake args false
+  let c1 ← waitRun r1
+  let l1 ← r1.lines.get
+  check "S5 first request starts the session" (c1 == some 0 && m1 == "resident (new session)" &&
+    l1[0]? == some s!"$ lake {" ".intercalate args.toList}" &&
+    l1.any (·.startsWith "vbp resident: done exit=0 mode=full")) s!"{c1} {m1} {l1}"
+  let (r2, m2) ← startResidentBuild root lake args false
+  let c2 ← waitRun r2
+  let l2 ← r2.lines.get
+  check "S5 second request: same process, stdin" (c2 == some 0 && m2 == "resident" &&
+    l2.any (·.startsWith "vbp resident: done exit=0 mode=chapters") && !(l1.any (·.contains "mode=chapters")) &&
+    (← countLines log "start") == 1 && (← countLines log "request build") == 1) s!"{c2} {m2} {l2}"
+  let (r3, _) ← startResidentBuild root lake args true
+  let c3 ← waitRun r3
+  check "S5 build --full" (c3 == some 0 && (← countLines log "request build --full") == 1 &&
+    (← r3.lines.get).any (·.contains "mode=full")) s!"{c3}"
+  Ideil.Rt.IO.writeFile (root / "FAIL") ""
+  let (r4, _) ← startResidentBuild root lake args false
+  let c4 ← waitRun r4
+  let errs := parseOutputFor .blueprint (← r4.lines.get)
+  check "S5 failing build: exit and the error line" (c4 == some 1 && errs.size == 1 &&
+    (← countLines log "start") == 1) s!"{c4} {errs.size}"
+  let _ ← Ideil.Rt.IO.run { cmd := "/bin/rm", args := #["-f", (root / "FAIL").toString] }
+  Ideil.Rt.IO.writeFile (root / "RESTART") ""
+  let (r5, _) ← startResidentBuild root lake args false
+  let c5 ← waitRun r5
+  check "S5 restart: a new session serves the request" (c5 == some 0 && (← countLines log "start") == 2 &&
+    (← r5.lines.get).any (·.startsWith "vbp resident: restart")) s!"{c5} {← r5.lines.get}"
+  Ideil.Rt.IO.writeFile (root / "SLOW") ""
+  let (r6, _) ← startResidentBuild root lake args false
+  IO.sleep 300
+  r6.cancel
+  let c6 ← waitRun r6
+  let _ ← Ideil.Rt.IO.run { cmd := "/bin/rm", args := #["-f", (root / "SLOW").toString] }
+  check "S5 cancel ends the session (130)" (c6 == some 130 && (← r6.lines.get).back? == some "cancelled") s!"{c6}"
+  let (r7, m7) ← startResidentBuild root lake args false
+  let c7 ← waitRun r7
+  check "S5 after a cancel: a new session" (c7 == some 0 && m7 == "resident (new session)" &&
+    (← countLines log "start") == 3) s!"{c7} {m7}"
+  let other := root / "other"
+  Ideil.Rt.IO.mkdirAll other
+  let (r8, m8) ← startResidentBuild other lake args false
+  let c8 ← waitRun r8
+  check "S5 another workspace: its own session" (c8 == some 0 && m8 == "resident (new session)" &&
+    (← countLines log "start") == 4) s!"{c8} {m8}"
+  stopResident
+  let _ ← Ideil.Rt.IO.run { cmd := "/bin/rm", args := #["-rf", root.toString] }
+
+end R6S5Resident
