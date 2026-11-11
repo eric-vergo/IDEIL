@@ -451,6 +451,9 @@ past the limit. The third-party notices are in `docs/THIRD-PARTY.md` and in the 
 def esc(text):
     """Text for Verso markup: the characters Verso gives a meaning escaped, except inside `code`."""
     parts = re.split(r"(`[^`]*`)", text)
+    ident = r"(?<![\w`$])(\$?[A-Za-z0-9_.*-]*[_/][A-Za-z0-9_./*<>-]*[A-Za-z0-9_*>])"
+    parts = [p if p.startswith("`") else re.sub(ident, r"`\1`", p) for p in parts]  # names, paths as code
+    parts = re.split(r"(`[^`]*`)", "".join(parts))
     return "".join(p if p.startswith("`") else re.sub(r"([*_\[\]{}$#<>|~^\\])", r"\\\1", p) for p in parts)
 
 

@@ -41,20 +41,20 @@ tag := "non-lean-terminal-and-system-shims-c"
 : `c/ideil_net.c` (code)
 
   Loopback TCP for the in-process static site server (Ideil.Project.Serve over Ideil.Rt.Net): the
-  listening and accepting socket; reads and writes reuse c/ideil\_sys.c, readiness Rt.poll
-  (c/ideil\_pty.c). Why not Lean: C: the socket calls have no Lean binding. Licence: Apache-2.0.
+  listening and accepting socket; reads and writes reuse `c/ideil_sys.c`, readiness Rt.poll
+  (`c/ideil_pty.c`). Why not Lean: C: the socket calls have no Lean binding. Licence: Apache-2.0.
   Defines `fail`, `ideil_net_listen`, `ideil_net_accept`.
 
 : `c/ideil_pty.c` (code)
 
-  Pseudo-terminals for the integrated terminal: openpt + fork/setsid/TIOCSCTTY/execve, TIOCSWINSZ,
-  tcgetpgrp, poll(2); any thread. Why not Lean: C: no Lean binding, and posix\_spawn cannot give
-  the child a controlling tty. Licence: Apache-2.0. Defines `ideil_pty_spawn`, `ideil_pty_resize`,
-  `ideil_pty_fg`, `ideil_pty_poll`.
+  Pseudo-terminals for the integrated terminal: openpt + `fork/setsid/TIOCSCTTY/execve`,
+  TIOCSWINSZ, tcgetpgrp, poll(2); any thread. Why not Lean: C: no Lean binding, and `posix_spawn`
+  cannot give the child a controlling tty. Licence: Apache-2.0. Defines `ideil_pty_spawn`,
+  `ideil_pty_resize`, `ideil_pty_fg`, `ideil_pty_poll`.
 
 : `c/ideil_sys.c` (code)
 
-  POSIX file, directory, process and clock calls for Ideil/Rt/IO.lean: one syscall per wrapper,
+  POSIX file, directory, process and clock calls for `Ideil/Rt/IO.lean`: one syscall per wrapper,
   errno -\> IO.Error, any thread; all policy (buffers, UTF-8, timeouts, env) is Lean. Why not Lean:
   C: no Lean binding exists. Licence: Apache-2.0. Defines `ideil_sys_open`, `ideil_sys_close`,
   `ideil_sys_read`, `ideil_sys_write`, `ideil_sys_lseek`, `stat4`, `ideil_sys_stat`,
@@ -79,8 +79,8 @@ tag := "non-lean-test-only-native-code-c"
 
 : `c/ideil_aeguard.c` (code)
 
-  A test-only Apple Event guard, linked into no product: tests/gui/mac\_tap\_check.sh builds it
-  into a dylib and starts its test instance with DYLD\_INSERT\_LIBRARIES (the binary has no
+  A test-only Apple Event guard, linked into no product: `tests/gui/mac_tap_check.sh` builds it
+  into a dylib and starts its test instance with `DYLD_INSERT_LIBRARIES` (the binary has no
   hardened runtime). Why not Lean: C: dyld interposing is a C mechanism. Licence: Apache-2.0.
   Defines `my_send`.
 
@@ -99,8 +99,8 @@ tag := "non-lean-gui-shims-c-raylib"
 
 : `c/ideil_gui.h` (code)
 
-  Declarations shared by the raylib C files of ideil-gui (c/ideil\_gui\*.c); the Objective-C files
-  use c/ideil\_gui\_mac.h, since raylib.h clashes with AppKit. Why not Lean: C because raylib is a
+  Declarations shared by the raylib C files of ideil-gui (`c/ideil_gui*.c`); the Objective-C files
+  use `c/ideil_gui_mac.h`, since raylib.h clashes with AppKit. Why not Lean: C because raylib is a
   C API taking structs by value. Licence: Apache-2.0. Defines `ideil_gui_dpi`.
 
 : `c/ideil_gui_font.c` (code)
@@ -113,8 +113,8 @@ tag := "non-lean-gui-shims-c-raylib"
 
 : `c/ideil_gui_glyphs.c` (code)
 
-  On-demand fallback glyphs: a code point no fixed font of c/ideil\_gui\_font.c has (CJK, Hangul,
-  ₖ, ...) is remembered, and the next frame (ideil\_gui\_begin) loads small fonts holding exactly
+  On-demand fallback glyphs: a code point no fixed font of `c/ideil_gui_font.c` has (CJK, Hangul,
+  ₖ, ...) is remembered, and the next frame (`ideil_gui_begin`) loads small fonts holding exactly
   those code points, then asks Lean for a. Why not Lean: C: raylib's Font passes by value and the
   lookup runs inside the C drawing loop. Licence: Apache-2.0. Defines `has`, `ideil_gui_dyn_for`,
   `ideil_gui_math_for`, `math_load`, `ideil_gui_dyn_unload`, `ideil_gui_dyn_reload`,
@@ -122,7 +122,7 @@ tag := "non-lean-gui-shims-c-raylib"
 
 : `c/ideil_gui_icons.c` (code)
 
-  Icons from the bundled Codicons font (vendor/codicons, CC BY 4.0; Lean finds the file:
+  Icons from the bundled Codicons font (`vendor/codicons`, CC BY 4.0; Lean finds the file:
   `IdeilGui.Raylib.codiconPath`), U+EA60-ECFF, drawn with the em box's top-left at (x, y) points
   (Codicons are 1 em wide and ascend 1 em). Why not Lean: C: raylib's Font and Vector2 pass by
   value. Licence: Apache-2.0. Defines `ideil_gui_icons_load`, `icon_font`, `ideil_gui_icon_draw`,
@@ -131,7 +131,7 @@ tag := "non-lean-gui-shims-c-raylib"
 : `c/ideil_gui_image.c` (code)
 
   Image tabs: Lean (View.images) says which file goes in which rectangle at what scale; this keeps
-  the frame's list, an 8-entry LRU texture cache, and draws inside ideil\_gui\_end's MAIN. Why not
+  the frame's list, an 8-entry LRU texture cache, and draws inside `ideil_gui_end`'s MAIN. Why not
   Lean: C: raylib's Texture2D and Rectangle pass by value, drawn in the same frame as the canvas.
   Licence: Apache-2.0. Defines `ideil_gui_image_clear`, `ideil_gui_image`, `texture`,
   `ideil_gui_replay_images`, `ideil_gui_image_px`, `ideil_gui_images_unload`.
@@ -139,7 +139,7 @@ tag := "non-lean-gui-shims-c-raylib"
 : `c/ideil_gui_imgmem.c` (code)
 
   Images from memory: a store of straight-alpha RGBA bitmaps by key (the math renderer's formulas,
-  c/ideil\_gui\_math.m), uploaded as textures on first draw, least recently used evicted past 64 MB
+  `c/ideil_gui_math.m`), uploaded as textures on first draw, least recently used evicted past 64 MB
   or 2048 entries. Why not Lean: C: raylib's Texture2D, Image and Rectangle pass by value inside
   the frame. Licence: Apache-2.0. Defines `find`, `drop`, `lru`, `ideil_imgmem_info`,
   `ideil_imgmem_put`, `ideil_gui_image_mem_clear`, `ideil_gui_image_mem`, `ideil_gui_replay_mem`,
@@ -191,7 +191,7 @@ tag := "non-lean-gui-shims-c-raylib"
 
 : `c/ideil_gui_scale.c` (code)
 
-  A test hook, the 2x offscreen frame: with IDEIL\_GUI\_SCALE=2 on a 1x window, the canvas is made
+  A test hook, the 2x offscreen frame: with `IDEIL_GUI_SCALE`=2 on a 1x window, the canvas is made
   at 2 pixels per point and the frame is composed into a 2x render texture, then drawn onto the
   window at half size. Why not Lean: C: render textures, rlgl's matrix stack and the scissor are
   raylib state. Licence: Apache-2.0. Defines `ideil_gui_offscreen`, `ideil_gui_render_w`,
@@ -215,7 +215,7 @@ tag := "non-lean-gui-shims-c-raylib"
 
 : `c/ideil_gui_ui.c` (code)
 
-  UI text without CoreText (IDEIL\_UI\_TEXT=stb; else c/ideil\_gui\_uitext.c): SF Pro, bold
+  UI text without CoreText (`IDEIL_UI_TEXT`=stb; else `c/ideil_gui_uitext.c`): SF Pro, bold
   Helvetica Neue Bold, glyphs it lacks from the editor's chain, drawn and measured with the same
   advances (so Lean's `UiMetrics` is exact). Why not Lean: C: raylib's Font and Vector2 pass by
   value. Licence: Apache-2.0. Defines `rd16`, `rd32`, `ideil_gui_ttf_prep`, `ideil_gui_ttf_ratio`,
@@ -232,7 +232,7 @@ tag := "non-lean-gui-shims-c-raylib"
 
 : `c/ideil_gui_win.c` (code)
 
-  The GUI window's state: the shared globals of c/ideil\_gui.h, cell size, render size, shots, and
+  The GUI window's state: the shared globals of `c/ideil_gui.h`, cell size, render size, shots, and
   the cell decorations (pane edges, tab boxes). Why not Lean: C: raylib's RenderTexture2D, Vector2
   and Color pass by value. Licence: Apache-2.0. Defines `ideil_gui_set_colors`,
   `ideil_gui_set_cell`, `ideil_gui_size`, `ideil_gui_shot`, `ideil_gui_shot_overlay`,
@@ -246,15 +246,15 @@ tag := "non-lean-gui-shims-objective-c-appkit-and-webkit"
 
 : `c/ideil_gui_cocoa.m` (code)
 
-  IDEiL.app's start-up, on the main thread before the Lean thread (from ideil\_gui\_entry,
-  c/ideil\_gui\_main.c). Why not Lean: Objective-C (ARC): the open-document event and the alert are
+  IDEiL.app's start-up, on the main thread before the Lean thread (from `ideil_gui_entry`,
+  `c/ideil_gui_main.c`). Why not Lean: Objective-C (ARC): the open-document event and the alert are
   Cocoa API, and LaunchServices delivers the document to the process it started. Licence:
   Apache-2.0. Defines `output`, `setupPath`, `noToolchain`, `ideil_gui_cocoa_prelaunch`,
   `IdeilLaunch`.
 
 : `c/ideil_gui_ct.m` (code)
 
-  One glyph at a time through CoreText, for the UI and editor text atlas (c/ideil\_gui\_uitext.c).
+  One glyph at a time through CoreText, for the UI and editor text atlas (`c/ideil_gui_uitext.c`).
   Why not Lean: Objective-C: CoreText and NSFont have no Lean binding. Licence: Apache-2.0. Defines
   `ideil_ct_set_font`, `base`, `ideil_ct_glyph`, `ideil_ct_metrics`.
 
@@ -274,14 +274,14 @@ tag := "non-lean-gui-shims-objective-c-appkit-and-webkit"
 
 : `c/ideil_gui_inject2.m` (code)
 
-  A test hook of IDEIL\_GUI\_INJECT (c/ideil\_gui\_inject.m): `blur` makes a small titled window of
+  A test hook of `IDEIL_GUI_INJECT` (`c/ideil_gui_inject.m`): `blur` makes a small titled window of
   this process, at the bottom right of the screen, the key window, so the main window is not key,
   as when another app is in front. Why not Lean: Objective-C (ARC): AppKit windows have no C or
   Lean API. Licence: Apache-2.0. Defines `ideil_gui_inject_blur`.
 
 : `c/ideil_gui_inject3.m` (code)
 
-  Test hooks: the lines of \$IDEIL\_GUI\_INJECT (c/ideil\_gui\_inject.m) that are not taps; nothing
+  Test hooks: the lines of `$IDEIL_GUI_INJECT` (`c/ideil_gui_inject.m`) that are not taps; nothing
   leaves the process. Why not Lean: Objective-C (ARC): NSEvent and NSWindow are AppKit API.
   Licence: Apache-2.0. Defines `win`, `post`, `run`, `ask`, `ideil_gui_inject_more`,
   `ideil_gui_live_mark`.
@@ -296,19 +296,19 @@ tag := "non-lean-gui-shims-objective-c-appkit-and-webkit"
 
 : `c/ideil_gui_mac.h` (code)
 
-  Declarations shared by the Objective-C files of ideil-gui (c/ideil\_gui\_\*.m). Why not Lean:
+  Declarations shared by the Objective-C files of ideil-gui (`c/ideil_gui_*.m`). Why not Lean:
   Objective-C because the declarations use AppKit and WebKit types. Licence: Apache-2.0.
 
 : `c/ideil_gui_math.m` (code)
 
   The math renderer: one WKWebView in no window, a non-persistent data store, loading the bundled
-  KaTeX page (vendor/katex/page.html) once. Why not Lean: Objective-C: WebKit. Licence: Apache-2.0.
-  Defines `push`, `ideil_gui_math_lost`, `scaleNow`, `store`, `batch`, `fail`,
+  KaTeX page (`vendor/katex/page.html`) once. Why not Lean: Objective-C: WebKit. Licence:
+  Apache-2.0. Defines `push`, `ideil_gui_math_lost`, `scaleNow`, `store`, `batch`, `fail`,
   `ideil_gui_math_init`, `ideil_gui_math_render`, `ideil_gui_math_poll`, `IdeilMathNav`.
 
 : `c/ideil_gui_menu.m` (code)
 
-  The macOS menu bar and activation. Why not Lean: Objective-C (ARC): NSMenu, target/action and
+  The macOS menu bar and activation. Why not Lean: Objective-C (ARC): NSMenu, `target/action` and
   activation are AppKit. Licence: Apache-2.0. Defines `ideil_gui_cocoa_activate`, `item`,
   `ideil_gui_menu_build`, `ideil_gui_menu_poll`, `IdeilMenuTarget`.
 
@@ -321,7 +321,7 @@ tag := "non-lean-gui-shims-objective-c-appkit-and-webkit"
 
 : `c/ideil_gui_titlebar.m` (code)
 
-  The unified title bar (unless IDEIL\_TITLEBAR=native): a full-size content view under a
+  The unified title bar (unless `IDEIL_TITLEBAR`=native): a full-size content view under a
   transparent, title-less title bar, so the GLFW view draws IDEiL's 32 point title row and the
   traffic lights sit centred over its left end. Why not Lean: Objective-C (ARC): NSWindow style
   masks, standard buttons and event monitors are AppKit API. Licence: Apache-2.0. Defines `place`,
@@ -331,9 +331,9 @@ tag := "non-lean-gui-shims-objective-c-appkit-and-webkit"
 : `c/ideil_gui_webeval.m` (code)
 
   Runs a script written in Lean (the blueprint freshness banner, the reload that keeps the scroll
-  position: Ideil/UI/RunBlueprintFresh.lean) in a web tab's page, on the main thread; a tab without
-  a view is a no-op. Why not Lean: Objective-C (ARC): WKWebView has no C or Lean API. Licence:
-  Apache-2.0. Defines `ideil_gui_webview_eval`.
+  position: `Ideil/UI/RunBlueprintFresh.lean`) in a web tab's page, on the main thread; a tab
+  without a view is a no-op. Why not Lean: Objective-C (ARC): WKWebView has no C or Lean API.
+  Licence: Apache-2.0. Defines `ideil_gui_webview_eval`.
 
 : `c/ideil_gui_webfind.m` (code)
 
@@ -349,7 +349,7 @@ tag := "non-lean-gui-shims-objective-c-appkit-and-webkit"
 
 : `c/ideil_gui_webview.m` (code)
 
-  Web tabs: one WKWebView per tab id, in a host view (c/ideil\_gui\_webview3.m) placed in the
+  Web tabs: one WKWebView per tab id, in a host view (`c/ideil_gui_webview3.m`) placed in the
   editor window's content view above the GL view (show: a frame in window points, top-left origin;
   hide: hidden). Why not Lean: Objective-C (ARC): WebKit and AppKit have no C or Lean API. Licence:
   Apache-2.0. Defines `ideil_webview_push`, `ideil_webview_id`, `ideil_webview_main`,
@@ -403,16 +403,16 @@ tag := "non-lean-macos-app-shell"
 
   IDEiL.app's bundle description: name, bundle id, version, the executable, the icon and the
   `.lean` document type. Why not Lean: An XML property list because macOS reads only this format
-  from Contents/Info.plist; it holds no logic. Licence: Apache-2.0.
+  from `Contents/Info.plist`; it holds no logic. Licence: Apache-2.0.
 
 : `mac/logo.png` (data)
 
   The Welcome page's mark (256 px), bundled as `Contents/Resources/logo.png`; drawn by
-  scripts/mac-icon.py. Why not Lean: An image. Licence: Apache-2.0.
+  `scripts/mac-icon.py`. Why not Lean: An image. Licence: Apache-2.0.
 
 : `mac/IDEiL.icns` (data)
 
-  The app icon, bundled as `Contents/Resources/IDEiL.icns`; drawn by scripts/mac-icon.py. Why not
+  The app icon, bundled as `Contents/Resources/IDEiL.icns`; drawn by `scripts/mac-icon.py`. Why not
   Lean: An image in Apple's icon format. Licence: Apache-2.0.
 
 
@@ -423,27 +423,27 @@ tag := "non-lean-generators"
 
 : `scripts/gen-abbrev.py` (code)
 
-  Build-time generator for Ideil/Edit/AbbrevTable.lean from vscode-lean4's abbreviations.json. Why
-  not Lean: Python because it reads a third-party JSON file and writes text, and the standard
+  Build-time generator for `Ideil/Edit/AbbrevTable.lean` from vscode-lean4's abbreviations.json.
+  Why not Lean: Python because it reads a third-party JSON file and writes text, and the standard
   library does that without a build step. Licence: Apache-2.0. Defines `lean_str`, `entries`,
   `generate`, `main`.
 
 : `scripts/gen-codicons.py` (code)
 
-  Build-time generator for Ideil/UI/Codicon.lean (codicon name to code point) from codicon.css. Why
-  not Lean: Python because it reads a third-party CSS file and writes text, and the standard
+  Build-time generator for `Ideil/UI/Codicon.lean` (codicon name to code point) from codicon.css.
+  Why not Lean: Python because it reads a third-party CSS file and writes text, and the standard
   library does that without a build step. Licence: Apache-2.0. Defines `main`.
 
 : `scripts/gen-img-fixtures.py` (code)
 
-  Writer of the image test fixtures tests/fixtures/img/\{a.png,a.gif,a.bmp,a.jpg,b.jpg,a.svg\}. Why
-  not Lean: Python because the encoders are a few lines of struct and zlib byte packing in the
+  Writer of the image test fixtures `tests/fixtures/img`/\{a.png,a.gif,a.bmp,a.jpg,b.jpg,a.svg\}.
+  Why not Lean: Python because the encoders are a few lines of struct and zlib byte packing in the
   standard library, with no build step. Licence: Apache-2.0. Defines `png`, `gif`, `bmp`, `jpeg`,
   `main`.
 
 : `scripts/gen-theme-vscode.py` (code)
 
-  Build-time generator for Ideil/UI/ThemeVsCode.lean: the VS Code colours of IDEiL's theme slots.
+  Build-time generator for `Ideil/UI/ThemeVsCode.lean`: the VS Code colours of IDEiL's theme slots.
   Why not Lean: Python because it reads third-party formats (VS Code's theme JSON, the minified
   workbench JavaScript bundle and extension manifests) with regular expressions and the standard
   library, with no build step, and writes a Lean source file. Licence: Apache-2.0. Defines
@@ -454,7 +454,7 @@ tag := "non-lean-generators"
 
 : `scripts/gen-vt-fixtures.py` (code)
 
-  Writer of the VT emulator fixtures tests/fixtures/vt/ for `Ideil/Term/Vt.lean`'s tests. Why not
+  Writer of the VT emulator fixtures `tests/fixtures/vt`/ for `Ideil/Term/Vt.lean`'s tests. Why not
   Lean: Python because the recorded cases need a real pty (os.openpty, subprocess) and the expected
   screens come from the pyte terminal model, neither of which exists in Lean here. Licence:
   Apache-2.0. Defines `write`, `write_txt`, `pyte_rows`, `psp`, `hand`, `record`, `do_record`,
@@ -462,9 +462,9 @@ tag := "non-lean-generators"
 
 : `scripts/mac-icon.py` (code)
 
-  Draw the IDEiL app icon (mac/IDEiL.icns) and its welcome-page mark (mac/logo.png). Why not Lean:
-  Python because it is image drawing with Pillow and a few standard-library calls, with no build
-  needed. Licence: Apache-2.0. Defines `flipped`, `gradient_image`, `shadow_and_tile`,
+  Draw the IDEiL app icon (`mac/IDEiL.icns`) and its welcome-page mark (`mac/logo.png`). Why not
+  Lean: Python because it is image drawing with Pillow and a few standard-library calls, with no
+  build needed. Licence: Apache-2.0. Defines `flipped`, `gradient_image`, `shadow_and_tile`,
   `turnstile_boxes`, `turnstile_layer`, `render`, `write_icns`, `describe`, `contact_sheet`,
   `main`.
 
@@ -488,9 +488,9 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 
 : `scripts/bundle-app.sh` (code)
 
-  Build dist/IDEiL.app (macOS, Apple Silicon): the raylib editor as a double-clickable app. Why not
-  Lean: Shell, not Lean: it orchestrates lake, install\_name\_tool, codesign, hdiutil, open and cp
-  to assemble a bundle, and must work before any IDEiL binary exists. Licence: Apache-2.0.
+  Build `dist/IDEiL.app` (macOS, Apple Silicon): the raylib editor as a double-clickable app. Why
+  not Lean: Shell, not Lean: it orchestrates lake, `install_name_tool`, codesign, hdiutil, open and
+  cp to assemble a bundle, and must work before any IDEiL binary exists. Licence: Apache-2.0.
 
 : `scripts/crashdump-check.sh` (code)
 
@@ -521,9 +521,9 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 
 : `scripts/docs-coverage.sh` (code)
 
-  The manual's coverage gate: every feature of docs/FEATURES.md is documented in a section of the
+  The manual's coverage gate: every feature of `docs/FEATURES.md` is documented in a section of the
   manual, and the generated reference chapters are current. Why not Lean: Shell, not Lean: it is a
-  gate that chains python3 and scripts/docs-reference.sh over the sources and must run without
+  gate that chains python3 and `scripts/docs-reference.sh` over the sources and must run without
   building IDEiL. Licence: Apache-2.0.
 
 : `scripts/docs-reference.sh` (code)
@@ -535,7 +535,7 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 
 : `scripts/docs-shots.sh` (code)
 
-  Regenerate the manual's screenshots (manual/static/shots/) with the scripted GUI. Why not Lean:
+  Regenerate the manual's screenshots (`manual/static/shots`/) with the scripted GUI. Why not Lean:
   Shell, not Lean: it drives the built app from outside through gui-drive.sh and resizes the
   pictures with sips. Licence: Apache-2.0.
 
@@ -547,7 +547,7 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 
 : `scripts/feature-coverage.py` (code)
 
-  Checker that keeps docs/FEATURES.md (the feature by test-layer matrix) complete and honest. Why
+  Checker that keeps `docs/FEATURES.md` (the feature by test-layer matrix) complete and honest. Why
   not Lean: Python because it is text processing over Markdown tables, Lean test sources and shell
   scripts with the standard library, and the gate must run without building anything. Licence:
   Apache-2.0. Defines `read`, `load_registry`, `strip_code`, `split_row`, `load_matrix`,
@@ -556,60 +556,60 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 
 : `scripts/feature-coverage.sh` (code)
 
-  The feature-coverage gate: every docs/FEATURES.md row has the tests its layers claim (dump built
-  with lake, checked by scripts/feature-coverage.py). Why not Lean: Shell, not Lean: it builds the
-  dump with lake and hands it to scripts/feature-coverage.py, which does the text processing of the
-  Markdown matrix. Licence: Apache-2.0.
+  The feature-coverage gate: every `docs/FEATURES.md` row has the tests its layers claim (dump
+  built with lake, checked by `scripts/feature-coverage.py`). Why not Lean: Shell, not Lean: it
+  builds the dump with lake and hands it to `scripts/feature-coverage.py`, which does the text
+  processing of the Markdown matrix. Licence: Apache-2.0.
 
 : `scripts/gui-drive.sh` (code)
 
-  Run ideil-gui under a step script (IDEIL\_GUI\_SCRIPT, IdeilGui/Script.lean, docs/QA-GUI.md) and
-  print the PNG every `shot` step wrote. Why not Lean: Shell, not Lean: it builds and launches the
-  app, bounds it with a timeout and collects its shots, driving it from outside as a black box.
+  Run ideil-gui under a step script (`IDEIL_GUI_SCRIPT`, `IdeilGui/Script.lean`, `docs/QA-GUI.md`)
+  and print the PNG every `shot` step wrote. Why not Lean: Shell, not Lean: it builds and launches
+  the app, bounds it with a timeout and collects its shots, driving it from outside as a black box.
   Licence: Apache-2.0.
 
 : `scripts/gui-regress.sh` (code)
 
-  GUI regressions for fixes that need the real raylib app (scripted input via scripts/gui-drive.sh,
-  docs/QA-GUI.md), with pixel checks on the window shots. Why not Lean: Shell, not Lean: it drives
-  the built app from outside through gui-drive.sh and calls the Python pixel probes, as a black-box
-  regression run. Licence: Apache-2.0. Defines `isnum`, `run`.
+  GUI regressions for fixes that need the real raylib app (scripted input via
+  `scripts/gui-drive.sh`, `docs/QA-GUI.md`), with pixel checks on the window shots. Why not Lean:
+  Shell, not Lean: it drives the built app from outside through gui-drive.sh and calls the Python
+  pixel probes, as a black-box regression run. Licence: Apache-2.0. Defines `isnum`, `run`.
 
 : `scripts/gui-session-check.sh` (code)
 
-  Session restore by mouse: two ideil-gui runs on the same folder through scripts/gui-drive.sh (run
-  by scripts/gui-smoke.sh). Why not Lean: Shell, not Lean: it runs the built app twice from outside
-  and inspects the session file it left. Licence: Apache-2.0. Defines `fail`, `check_file`.
+  Session restore by mouse: two ideil-gui runs on the same folder through `scripts/gui-drive.sh`
+  (run by `scripts/gui-smoke.sh`). Why not Lean: Shell, not Lean: it runs the built app twice from
+  outside and inspects the session file it left. Licence: Apache-2.0. Defines `fail`, `check_file`.
 
 : `scripts/gui-smoke.sh` (code)
 
-  GUI smoke test (macOS with a display): ideil-gui under the step scripts of tests/gui through
-  scripts/gui-drive.sh, with full-window shots and their checks. Why not Lean: Shell, not Lean: it
-  is the suite runner around the built app, driven from outside through gui-drive.sh, and also
+  GUI smoke test (macOS with a display): ideil-gui under the step scripts of `tests/gui` through
+  `scripts/gui-drive.sh`, with full-window shots and their checks. Why not Lean: Shell, not Lean:
+  it is the suite runner around the built app, driven from outside through gui-drive.sh, and also
   calls the other scripted GUI checks. Licence: Apache-2.0.
 
 : `scripts/home-leak-check.sh` (code)
 
   Run a test executable with a throwaway HOME and fail if it wrote anything there (the stub run of
-  IdeilGui.run once wrote \~/.config/ideil/recent). Why not Lean: Shell, not Lean: the point is to
-  run another program under a different HOME from outside and look at the files it left behind
+  IdeilGui.run once wrote \~`/.config/ideil/recent`). Why not Lean: Shell, not Lean: the point is
+  to run another program under a different HOME from outside and look at the files it left behind
   (mktemp, find). Licence: Apache-2.0.
 
 : `scripts/mac-drive.js` (code)
 
-  Helper for scripts/mac-drive.sh (JXA: `osascript -l JavaScript mac-drive.js <cmd> ...`): window
+  Helper for `scripts/mac-drive.sh` (JXA: `osascript -l JavaScript mac-drive.js <cmd> ...`): window
   queries and real mouse and keyboard events for the IDEiL app. Why not Lean: JXA because it
   reaches Quartz (CGEvent, CGWindowList) through the Objective-C bridge, which neither the system
   Python (it has no Quartz module) nor AppleScript offers (it cannot right-click or drag). window
   \<pid\>,\<pid\>... -\> "id x y w h" of the largest on-screen window of those pids webwindow
   \<pid\>,\<pid\>... -\> the same for the web window: the window titled Web View / Blueprint /
   Documentation, else the smallest other one frontpid -\> the frontmost application's pid click
-  \<x\> \<y\> \[right\] \[n\] -\> mouse down/up at screen point (n = click count, default 1) tap
-  \<x\> \<y\> \[ms\] -\> left down/up `ms` apart (default 8), no motion first drag \<x1\> \<y1\>
+  \<x\> \<y\> \[right\] \[n\] -\> mouse `down/up` at screen point (n = click count, default 1) tap
+  \<x\> \<y\> \[ms\] -\> left `down/up` `ms` apart (default 8), no motion first drag \<x1\> \<y1\>
   \<x2\> \<y2\> -\> left down at 1, moves in 10 steps, up at 2 move \<x\> \<y\> -\> pointer motion
   (hover) wheel \<x\> \<y\> \<n\> \[shift\] -\> n line notches (positive: down) key \<keycode\>
   \[ctrl\] \[shift\] \[alt\] \[cmd\] -\> modifier keys pressed (and held for 60 ms), the key,
-  released: raylib reads Ctrl/Shift/Alt as key state at frame time, so a System Events
+  released: raylib reads `Ctrl/Shift/Alt` as key state at frame time, so a System Events
   `keystroke ... using {control down}` (all in a few microseconds) reaches the app without its
   modifier type \<text\> -\> the text as Unicode key events (no System Events) Coordinates are
   screen points. Licence: Apache-2.0. Defines `env`, `sleepMs`, `refuse`, `allWindows`, `frames`,
@@ -617,7 +617,7 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 
 : `scripts/mac-drive.sh` (code)
 
-  Drive the real IDEiL app with real input (docs/QA-GUI.md). Why not Lean: Shell, not Lean: it
+  Drive the real IDEiL app with real input (`docs/QA-GUI.md`). Why not Lean: Shell, not Lean: it
   orchestrates osascript, screencapture and ps to observe and drive the app from outside, and must
   work with any build of it, installed or not. Licence: Apache-2.0. Defines `die`, `jxa`, `ev`,
   `ideil_pid`, `need_pid`, `window`, `geometry_file`, `targets_file`, `content_origin`, `target`,
@@ -625,7 +625,7 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 
 : `scripts/mac-menu-check.sh` (code)
 
-  Menu-bar check of dist/IDEiL.app on a copy of ok.lean: the menu bar's menus through System
+  Menu-bar check of `dist/IDEiL.app` on a copy of ok.lean: the menu bar's menus through System
   Events, View \> Toggle Sidebar, File \> Save reaching the disk, and Quit. Why not Lean: Shell,
   not Lean: it launches the bundled app with open and drives its real menu bar from outside (System
   Events through mac-drive.sh). Licence: Apache-2.0. Defines `step`.
@@ -634,7 +634,7 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 
   The morning smoke test on the Mac, one command for a human: environment check,
   `lake build --wfail`, the TUI under the harness, gui-smoke, bundle-app --test and mathlib-check,
-  each step timed, then a PASS/FAIL/SKIP table. Why not Lean: Shell, not Lean: it is the suite
+  each step timed, then a `PASS/FAIL/SKIP` table. Why not Lean: Shell, not Lean: it is the suite
   runner that chains lake, the harness, the other scripts and the built app, and it must work when
   a build is broken. Licence: Apache-2.0. Defines `now`, `record`, `elapsed`, `have`, `section`,
   `step`.
@@ -665,7 +665,7 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 
   The purity gate: runtime IO under Ideil/ only on the allow list, every C / Objective-C file under
   100 lines and built with -Werror, and the ledger and documentation checks of
-  scripts/purity-doc.py. Why not Lean: Shell, not Lean: it greps the sources and the ledger and
+  `scripts/purity-doc.py`. Why not Lean: Shell, not Lean: it greps the sources and the ledger and
   must run without building anything. Licence: Apache-2.0.
 
 : `scripts/qa.sh` (code)
@@ -678,7 +678,7 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 : `scripts/purity-doc.py` (code)
 
   The purity gate's ledger, documentation and self-test checks and the manual's Non-Lean Surface
-  chapter, called by scripts/purity-check.sh. Why not Lean: Python because the parsing (Python's
+  chapter, called by `scripts/purity-check.sh`. Why not Lean: Python because the parsing (Python's
   own `ast`, the C / shell / JavaScript definitions, this Markdown table) is text processing with
   the standard library, and the gate must run without building anything. Licence: Apache-2.0.
   Defines `words`, `leading_comment`, `header_problems`, `trailing_comment`, `is_comment_end`,
@@ -690,13 +690,13 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 : `scripts/brand-allow.txt` (config)
 
   The brand gate's allow list: files and occurrences where the old spelling stays, each with its
-  reason. Why not Lean: A list read by scripts/brand-check.sh. Licence: Apache-2.0.
+  reason. Why not Lean: A list read by `scripts/brand-check.sh`. Licence: Apache-2.0.
 
 : `scripts/v3-shots.sh` (code)
 
   The reference state for the chrome shots (the base of the golden images): ideil-gui on a fresh
-  copy of tests/fixtures/v3review (folder argument, Review/Basic.lean open), Dark 2026
-  (IDEIL\_THEME=off), engine off, the window 1440 x. Why not Lean: Shell, not Lean: it prepares a
+  copy of `tests/fixtures/v3review` (folder argument, `Review/Basic.lean` open), Dark 2026
+  (`IDEIL_THEME`=off), engine off, the window 1440 x. Why not Lean: Shell, not Lean: it prepares a
   project copy and drives the built app from outside through gui-drive.sh. Licence: Apache-2.0.
 
 
@@ -708,9 +708,9 @@ tag := "non-lean-test-suites-and-harness"
 : `tests/engine/run.sh` (code)
 
   Engine acceptance tests: runs `ideil-engine` in all three engine modes against
-  tests/engine/fixtures, diffs against \*.expected (whitespace-normalised) and diffs embedded vs
-  supervised/external output directly (supervised is the. Why not Lean: Shell, not Lean: it is the
-  suite runner around the built `ideil-engine` binary and diff. Licence: Apache-2.0. Defines
+  `tests/engine/fixtures`, diffs against \*.expected (whitespace-normalised) and diffs embedded vs
+  `supervised/external` output directly (supervised is the. Why not Lean: Shell, not Lean: it is
+  the suite runner around the built `ideil-engine` binary and diff. Licence: Apache-2.0. Defines
   `norm`, `check`, `run_one`, `feature_flag`, `expect_line`, `expect_proj`.
 
 : `tests/engine/watchdog.sh` (code)
@@ -757,15 +757,16 @@ tag := "non-lean-test-suites-and-harness"
 
 : `tests/gui/golden.sh` (code)
 
-  The golden-image comparison of the chrome's stable states (scripts/gui-regress.sh; docs/QA-GUI.md
-  "Golden images"). Why not Lean: Shell, not Lean: it runs the built app from outside and compares
-  pictures with the Python probes. Licence: Apache-2.0. Defines `run`, `cmp1`.
+  The golden-image comparison of the chrome's stable states (`scripts/gui-regress.sh`;
+  `docs/QA-GUI.md` "Golden images"). Why not Lean: Shell, not Lean: it runs the built app from
+  outside and compares pictures with the Python probes. Licence: Apache-2.0. Defines `run`, `cmp1`.
 
 : `tests/gui/golden_cmp.py` (code)
 
-  Golden-image comparison for scripts/gui-regress.sh and tests/gui/golden.sh. Why not Lean: Python
-  because it is PNG decoding and pixel arithmetic with the standard library (zlib), with no build
-  needed. Licence: Apache-2.0. Defines `write_png`, `half`, `parse_masks`, `load_targets`, `main`.
+  Golden-image comparison for `scripts/gui-regress.sh` and `tests/gui/golden.sh`. Why not Lean:
+  Python because it is PNG decoding and pixel arithmetic with the standard library (zlib), with no
+  build needed. Licence: Apache-2.0. Defines `write_png`, `half`, `parse_masks`, `load_targets`,
+  `main`.
 
 : `tests/gui/idle_cpu.sh` (code)
 
@@ -775,7 +776,7 @@ tag := "non-lean-test-suites-and-harness"
 : `tests/gui/mac_lights_check.sh` (code)
 
   The traffic lights under the unified title bar take presses (in-process presses through
-  IDEIL\_GUI\_INJECT; nothing posted to the system). Why not Lean: Shell, not Lean: it launches the
+  `IDEIL_GUI_INJECT`; nothing posted to the system). Why not Lean: Shell, not Lean: it launches the
   built app and observes it from outside through System Events. Licence: Apache-2.0. Defines `D`,
   `ax`, `tap`.
 
@@ -796,26 +797,27 @@ tag := "non-lean-test-suites-and-harness"
 
 : `tests/gui/menu_check_guard.sh` (code)
 
-  scripts/mac-menu-check.sh never launches an installed app. Why not Lean: Shell, not Lean: it
+  `scripts/mac-menu-check.sh` never launches an installed app. Why not Lean: Shell, not Lean: it
   tests a shell script by running it with a fake `open` on PATH. Licence: Apache-2.0.
 
 : `tests/gui/png_probe.py` (code)
 
-  Pixel probes on screenshots, for scripts/gui-regress.sh, scripts/gui-smoke.sh and golden\_cmp.py.
-  Why not Lean: Python because it is PNG decoding and pixel counting in the standard library, with
-  no build needed. Licence: Apache-2.0. Defines `read_png`, `column_count`, `main`.
+  Pixel probes on screenshots, for `scripts/gui-regress.sh`, `scripts/gui-smoke.sh` and
+  `golden_cmp.py`. Why not Lean: Python because it is PNG decoding and pixel counting in the
+  standard library, with no build needed. Licence: Apache-2.0. Defines `read_png`, `column_count`,
+  `main`.
 
 : `tests/gui/t1b.sh` (code)
 
   Scripted GUI flows that assert on behaviour: every check is an `expect` step in the script (the
   app exits 3 with the step and the value it saw when one fails), so this runner only prepares the
-  files, runs scripts/gui-drive.sh and. Why not Lean: Shell, not Lean: it is the suite runner that
-  prepares fixture projects and runs the built app from outside through gui-drive.sh. Licence:
+  files, runs `scripts/gui-drive.sh` and. Why not Lean: Shell, not Lean: it is the suite runner
+  that prepares fixture projects and runs the built app from outside through gui-drive.sh. Licence:
   Apache-2.0. Defines `run`, `bpproj`, `bpenv`.
 
 : `tests/gui/v7_sweep.sh` (code)
 
-  Run tests/gui/v7\_sweep.txt in six configurations (Dark 2026 / Light 2026 × 1440 x 900 at 2x,
+  Run `tests/gui/v7_sweep.txt` in six configurations (Dark 2026 / Light 2026 × 1440 x 900 at 2x,
   1024 x 700 at 2x, 1440 x 900 at 1x) and build one contact sheet per theme from the 1440 x 900 2x
   shots. Why not Lean: Shell, not Lean: it drives the built app from outside through gui-drive.sh
   and calls the Python contact-sheet tool. Licence: Apache-2.0.
@@ -877,7 +879,7 @@ tag := "non-lean-test-suites-and-harness"
 
   Shared harness for the pseudo-terminal tests: drives the real `ideil` binary and models its
   screen. Why not Lean: Python because the tests are black-box and run outside the process under
-  test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this repository.
+  test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
   Licence: Apache-2.0. Defines `App`, `unescape`, `ScenarioError`, `Scenario`.
 
 : `tests/pty/test_b1.py` (code)
@@ -905,21 +907,21 @@ tag := "non-lean-test-suites-and-harness"
 
   Terminal tests of crash safety: fatal signals, stack overflows and runaway evaluations. Why not
   Lean: Python because the test drives the real `ideil` binary through a pseudo-terminal from
-  outside the process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean
+  outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `RawLog`, `CrashTest`.
 
 : `tests/pty/test_editor.py` (code)
 
   End-to-end editor tests over a pseudo-terminal. Why not Lean: Python because the tests drive the
   real `ideil` binary through a pseudo-terminal from outside the process under test, and Python's
-  pty/pexpect/pyte/unittest stack has no Lean equivalent in this repository. Licence: Apache-2.0.
+  `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository. Licence: Apache-2.0.
   Defines `_Timeout`, `_alarm`, `EditorTest`.
 
 : `tests/pty/test_engine_ui.py` (code)
 
   Terminal tests of the engine integration (diagnostics, goals, restart), run once per engine. Why
   not Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal from
-  outside the process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean
+  outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `msg_area`, `_Timeout`, `_alarm`,
   `child_pids`, `log`, `_EngineUI`, `EmbeddedEngineUI`, `SupervisedEngineUI`, `ExternalEngineUI`.
 
@@ -927,77 +929,77 @@ tag := "non-lean-test-suites-and-harness"
 
   Terminal tests of the blueprint commands with the engine off and with the viewer disabled. Why
   not Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal from
-  outside the process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean
+  outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `F12EngineOffBlueprintTest`.
 
 : `tests/pty/test_f1r4.py` (code)
 
   Terminal tests of two prompts: the Open Folder prompt checks a typed folder, and Open File works
   with no folder open. Why not Lean: Python because the tests drive the real `ideil` binary through
-  a pseudo-terminal from outside the process under test, and Python's pty/pexpect/pyte/unittest
+  a pseudo-terminal from outside the process under test, and Python's `pty/pexpect/pyte/unittest`
   stack has no Lean equivalent in this repository. Licence: Apache-2.0. Defines `F1R4Test`.
 
 : `tests/pty/test_f2r4.py` (code)
 
   Terminal tests of two layout details with the VS Code chrome on. Why not Lean: Python because the
   tests drive the real `ideil` binary through a pseudo-terminal from outside the process under
-  test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this repository.
+  test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
   Licence: Apache-2.0. Defines `F2R4Test`.
 
 : `tests/pty/test_f3r4.py` (code)
 
   Terminal tests driven by real SGR mouse input: menus, dialogs and the Open Folder prompt. Why not
   Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal from
-  outside the process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean
+  outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `F3R4Test`.
 
 : `tests/pty/test_fa.py` (code)
 
   Terminal test that a very large bracketed paste stays fast. Why not Lean: Python because the
   tests drive the real `ideil` binary through a pseudo-terminal from outside the process under
-  test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this repository.
+  test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
   Licence: Apache-2.0. Defines `FATest`.
 
 : `tests/pty/test_fr4.py` (code)
 
   Terminal tests of four interface behaviours, one of them with the supervised worker. Why not
   Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal from
-  outside the process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean
+  outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `log`, `FR4Test`.
 
 : `tests/pty/test_fvr4.py` (code)
 
   Terminal test that a session is found again when its folder is reached by another path spelling.
   Why not Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal
-  from outside the process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean
+  from outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `FVSessionSpellingTest`.
 
 : `tests/pty/test_interp.py` (code)
 
   Terminal tests of `#eval` results shown through the Lean-written IR interpreter. Why not Lean:
   Python because the tests drive the real `ideil` binary through a pseudo-terminal from outside the
-  process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this
+  process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this
   repository. Licence: Apache-2.0. Defines `InterpUI`, `InterpUISupervised`.
 
 : `tests/pty/test_kernel.py` (code)
 
   Terminal tests of the kernel-check badges in the status bar. Why not Lean: Python because the
   tests drive the real `ideil` binary through a pseudo-terminal from outside the process under
-  test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this repository.
+  test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
   Licence: Apache-2.0. Defines `log`, `KernelUI`, `KernelUISupervised`.
 
 : `tests/pty/test_mathlib.py` (code)
 
   Terminal tests against a real Mathlib project, run once per engine. Why not Lean: Python because
   the tests drive the real `ideil` binary through a pseudo-terminal from outside the process under
-  test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this repository.
+  test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
   Licence: Apache-2.0. Defines `_Timeout`, `_alarm`, `log`, `_Mathlib`, `TestMathlibWatchdog`.
 
 : `tests/pty/test_project.py` (code)
 
   Terminal tests of Lake project awareness, run once per engine. Why not Lean: Python because the
   tests drive the real `ideil` binary through a pseudo-terminal from outside the process under
-  test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this repository.
+  test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
   Licence: Apache-2.0. Defines `_Timeout`, `_alarm`, `log`, `copy_project`, `lake_build`,
   `_Project`.
 
@@ -1005,21 +1007,21 @@ tag := "non-lean-test-suites-and-harness"
 
   Terminal tests that need more than the scenario step language: resize timing and the stderr log.
   Why not Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal
-  from outside the process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean
+  from outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `QA2Test`.
 
 : `tests/pty/test_s5.py` (code)
 
   Terminal tests of resident blueprint builds, on a fake toolchain. Why not Lean: Python because
   the tests drive the real `ideil` binary through a pseudo-terminal from outside the process under
-  test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this repository.
+  test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
   Licence: Apache-2.0. Defines `S5ResidentTest`.
 
 : `tests/pty/test_scenarios.py` (code)
 
-  Terminal test runner that runs every tests/scenarios/\*.txt step file as its own test case. Why
+  Terminal test runner that runs every `tests/scenarios/*.txt` step file as its own test case. Why
   not Lean: Python because the scenarios drive the real `ideil` binary through a pseudo-terminal
-  from outside the process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean
+  from outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `_Timeout`, `_alarm`, `ScenarioTest`,
   `_make`, `ScenarioInventory`.
 
@@ -1027,7 +1029,7 @@ tag := "non-lean-test-suites-and-harness"
 
   Terminal stress tests: a 50k-line file, a 10k-character paste, a resize storm and a 60 s monkey.
   Why not Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal
-  from outside the process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean
+  from outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `ensure_big50k`, `_Timeout`,
   `_alarm`, `StressTest`.
 
@@ -1035,7 +1037,7 @@ tag := "non-lean-test-suites-and-harness"
 
   Terminal tests of settings whose effect is on the raw output stream, not on the screen. Why not
   Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal from
-  outside the process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean
+  outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `RawApp`, `started`,
   `T1bRawOutputTest`, `T1bCheckerTest`.
 
@@ -1050,7 +1052,7 @@ tag := "non-lean-test-suites-and-harness"
 
 : `tests/harness/.gitignore` (config)
 
-  Keeps node\_modules and shots out of git. Why not Lean: git's format. Licence: Apache-2.0.
+  Keeps `node_modules` and shots out of git. Why not Lean: git's format. Licence: Apache-2.0.
 
 : `tests/harness/README.md` (docs)
 
@@ -1065,21 +1067,21 @@ tag := "non-lean-qa-and-review-tools"
 : `docs/qa/round7/tools/q.sh` (code)
 
   Test helper: keeps one pinned IDEiL test instance alive at a time and drives it only through the
-  guarded scripts/mac-drive.sh (docs/QA-GUI.md "Safety"). Why not Lean: Shell, not Lean: it
+  guarded `scripts/mac-drive.sh` (`docs/QA-GUI.md` "Safety"). Why not Lean: Shell, not Lean: it
   launches and signals processes (open, kill) and calls mac-drive.sh, from outside the app and
   without anything of IDEiL running. Licence: Apache-2.0.
 
 : `docs/qa/round7/tools/tui_find.py` (code)
 
   QA driver for find, replace and project search in the terminal `ideil`. Why not Lean: Python
-  because it drives the real `ideil` through tests/pty/harness\_py.py (pexpect and pyte) from
+  because it drives the real `ideil` through `tests/pty/harness_py.py` (pexpect and pyte) from
   outside the process under test, and there is no Lean equivalent. Licence: Apache-2.0. Defines
   `rows`, `fresh`, `find_cases`, `replace_cases`, `project_search`, `project_regex`.
 
 : `docs/qa/round7/tools/tui_math.py` (code)
 
   QA driver for the math preview in the terminal `ideil`. Why not Lean: Python because it drives
-  the real `ideil` through tests/pty/harness\_py.py (pexpect and pyte) from outside the process
+  the real `ideil` through `tests/pty/harness_py.py` (pexpect and pyte) from outside the process
   under test, and there is no Lean equivalent. Licence: Apache-2.0. Defines `show`, `settle`,
   `typing`, `fixtures`, `approx`, `long_doc`, `toggle`, `abbrev`, `mouse`, `verso_and_config`,
   `diag`.
@@ -1089,13 +1091,13 @@ tag := "non-lean-qa-and-review-tools"
   Review helper: declaration index, dead-code candidates and clone finder for IDEiL's Lean sources.
   Why not Lean: Python because it is text and regular-expression processing over the tracked
   `.lean` files with the standard library, with no build needed. python3 -I
-  docs/review/tools/leandefs.py dead \# production decls with no use outside their body python3 -I
-  docs/review/tools/leandefs.py dupnames \# short names defined in more than one file python3 -I
-  docs/review/tools/leandefs.py dupbodies \# decls whose normalised bodies are identical python3 -I
-  docs/review/tools/leandefs.py clones \[N\] \# N-line windows (default 6) repeated in 2+ places
-  Method (deliberately conservative: a name counts as used when its \*short\* name occurs as a
-  token anywhere outside the declaration's own text, so a dead `foo` that shares its name with a
-  live `foo` elsewhere is not reported): files: `git ls-files '*.lean'`; production =
+  `docs/review/tools/leandefs.py` dead \# production decls with no use outside their body python3
+  -I `docs/review/tools/leandefs.py` dupnames \# short names defined in more than one file python3
+  -I `docs/review/tools/leandefs.py` dupbodies \# decls whose normalised bodies are identical
+  python3 -I `docs/review/tools/leandefs.py` clones \[N\] \# N-line windows (default 6) repeated in
+  2+ places Method (deliberately conservative: a name counts as used when its \*short\* name occurs
+  as a token anywhere outside the declaration's own text, so a dead `foo` that shares its name with
+  a live `foo` elsewhere is not reported): files: `git ls-files '*.lean'`; production =
   `Ideil/ IdeilGui/ IdeilNative/ IdeilSys/` and the root files
   `EngineMain.lean Main.lean Ideil.lean IdeilGui.lean IdeilNative.lean`; tests =
   `LeanTests/ tests/ native-test/ rt-test/`; manual = `manual/` (docstring references). comments
@@ -1118,7 +1120,7 @@ tag := "non-lean-vendored-third-party"
 : `vendor/katex/katex.min.js` (third-party)
 
   KaTeX 0.19.1, the TeX layout engine the GUI's math renderer runs in an offscreen web view
-  (c/ideil\_gui\_math.m). Why not Lean: Third-party JavaScript, not ported: a TeX layout engine
+  (`c/ideil_gui_math.m`). Why not Lean: Third-party JavaScript, not ported: a TeX layout engine
   with its fonts and metrics. Licence: MIT.
 
 : `vendor/katex/katex.min.css` (third-party)
@@ -1147,7 +1149,8 @@ tag := "non-lean-vendored-third-party"
 : `vendor/codicons/codicon.css` (third-party)
 
   Codicons' CSS, the source of the name to code point table `Ideil/UI/Codicon.lean`
-  (scripts/gen-codicons.py). Why not Lean: Third-party data, read at build time only. Licence: MIT.
+  (`scripts/gen-codicons.py`). Why not Lean: Third-party data, read at build time only. Licence:
+  MIT.
 
 : `vendor/codicons/LICENSE` (third-party)
 
@@ -1165,8 +1168,8 @@ tag := "non-lean-vendored-third-party"
 : `vendor/vscode-theme/*.json` (third-party)
 
   VS Code's colours of IDEiL's theme slots per preset and VS Code version, read at build time by
-  scripts/gen-theme-vscode.py into `Ideil/UI/ThemeVsCode.lean`. Why not Lean: Third-party data; the
-  app reads no JSON. Licence: MIT.
+  `scripts/gen-theme-vscode.py` into `Ideil/UI/ThemeVsCode.lean`. Why not Lean: Third-party data;
+  the app reads no JSON. Licence: MIT.
 
 : `vendor/vscode-theme/LICENSE` (third-party)
 
@@ -1174,15 +1177,15 @@ tag := "non-lean-vendored-third-party"
 
 : `vendor/vscode-lean4-abbreviations.json` (third-party)
 
-  vscode-lean4's Unicode input abbreviations, converted by scripts/gen-abbrev.py into
+  vscode-lean4's Unicode input abbreviations, converted by `scripts/gen-abbrev.py` into
   `Ideil/Edit/AbbrevTable.lean`. Why not Lean: Third-party data, read at build time only. Licence:
   Apache-2.0.
 
 : `vendor/patches/lean4lean.patch` (data)
 
   IDEiL's patch to the cloned lean4lean (toolchain v4.35.0, the primitive recognizer, no
-  Batteries), applied by scripts/bootstrap.sh. Why not Lean: A diff of a third-party Lean package.
-  Licence: Apache-2.0.
+  Batteries), applied by `scripts/bootstrap.sh`. Why not Lean: A diff of a third-party Lean
+  package. Licence: Apache-2.0.
 
 : `vendor/patches/.keep` (config)
 
@@ -1210,12 +1213,12 @@ tag := "non-lean-manual"
 
 : `manual/coverage.tsv` (data)
 
-  Which manual section documents each docs/FEATURES.md row (scripts/docs-coverage.sh). Why not
+  Which manual section documents each `docs/FEATURES.md` row (`scripts/docs-coverage.sh`). Why not
   Lean: A table read by a shell gate. Licence: Apache-2.0.
 
 : `manual/static/**` (data)
 
-  The manual's screenshots, regenerated by scripts/docs-shots.sh. Why not Lean: Images. Licence:
+  The manual's screenshots, regenerated by `scripts/docs-shots.sh`. Why not Lean: Images. Licence:
   Apache-2.0.
 
 
@@ -1238,18 +1241,18 @@ tag := "non-lean-test-data"
 : `tests/scenarios/**` (fixture)
 
   The terminal scenarios: step files in the harness's own language, run by
-  tests/pty/test\_scenarios.py. Why not Lean: Test scripts in a small step language read by the
+  `tests/pty/test_scenarios.py`. Why not Lean: Test scripts in a small step language read by the
   harness. Licence: Apache-2.0.
 
 : `tests/gui/*.txt` (fixture)
 
-  The scripted GUI's step files (IdeilGui/Script.lean reads them). Why not Lean: Test scripts in
+  The scripted GUI's step files (`IdeilGui/Script.lean` reads them). Why not Lean: Test scripts in
   the GUI's step language. Licence: Apache-2.0.
 
 : `tests/gui/golden/**` (fixture)
 
-  Golden images of the chrome's stable states (tests/gui/golden.sh). Why not Lean: Images. Licence:
-  Apache-2.0.
+  Golden images of the chrome's stable states (`tests/gui/golden.sh`). Why not Lean: Images.
+  Licence: Apache-2.0.
 
 : `tests/gui/docs_project/**` (fixture)
 
