@@ -3,6 +3,7 @@ import IdeilGui.Loop
 import Ideil.UI.MathView
 import LeanTests.V1Pixel
 import LeanTests.V3Chrome
+import LeanTests.R6M2Math
 
 /-! Round 6 F-1: the fixes of QA-1's findings (`docs/qa/BUGS.md` QA9-101 … QA9-116,
 `docs/status/WP6-F1.md`); run from `LeanTests/Gui.lean`'s `main`.
@@ -288,7 +289,34 @@ def declJumpChecks (check : Check) : IO Unit := do
   let (_, c2) := { s with docs := #[dc, s.docs[1]!] }.declFoundMsg "Exact.c1_norm_one" (some ("/p/Exact.lean", 4))
   check "QA9-112 a clean tab uses the found line" (opensAt c2 4) s!"{repr c2}"
 
+/-! ## QA9-107 and QA9-115: inline bitmaps at 1×, the slack beside a blank -/
+
+def inlineChecks (check : Check) : IO Unit := do
+  -- QA9-115: the bitmap sits against the text after it when a blank is before it
+  let (s, _) := R6M2Math.answer (R6M2Math.gui "def a := 1\n-- the set $\\mathbb{R}^{23}$. ok\n-- (x $y$) and z $w$\n")
+  let ms := R6M2Math.mems (R6M2Math.frame s)
+  let places := ms.toList.map (·.place)
+  check "QA9-115 `$…$.` after a blank: flush right (5); `$y$)` too; `z $w$` at the end: centred (1)"
+    (places == [5, 5, 1]) s!"{ms.map (fun d => (d.y, d.place))}"
+  let (s2, _) := R6M2Math.answer (R6M2Math.gui "def a := 1\n-- a($x$ b\n")
+  let ms2 := R6M2Math.mems (R6M2Math.frame s2)
+  check "QA9-115 `($x$ ` text before, blank after: flush left (9)" (ms2.toList.map (·.place) == [9]) s!"{ms2.map (·.place)}"
+  -- QA9-107: an inline bitmap that would shrink below 70 % of its height at 1× keeps the approximation
+  let base := R6M2Math.gui "def a := 1\n-- we have $\\frac{a_{22}}{b+1}$ here\n"
+  let sp := (base.cur.math.on 1)[0]!
+  let tall (dpi : Nat) : State :=
+    let g := base.pxGeom.get!
+    let st := { base with pxGeom := some { g with dpi } }
+    { st with mathImgs := st.mathImgs.insert (st.mathKeyOf sp.tex sp.display) (.ready 40 (g.cellH * 3 / 100)) }
+  let g := base.pxGeom.get!
+  check "QA9-107 1×: a bitmap three rows high is not drawn shrunk; the approximation stays"
+    (((tall 100).mathReadyKey? sp).isNone && (tall 100).mathCells sp == placeholderCells sp) s!"cellH {g.cellH}"
+  check "QA9-107 2×: the same bitmap is drawn" (((tall 200).mathReadyKey? sp).isSome) ""
+  let short := { base with mathImgs := base.mathImgs.insert (base.mathKeyOf sp.tex sp.display) (.ready 40 (g.cellH / 100)) }
+  check "QA9-107 1×: a bitmap one row high is drawn" ((short.mathReadyKey? sp).isSome) ""
+
 def run (check : Check) : IO Unit := do
+  inlineChecks check
   declJumpChecks check
   webSplitChecks check
   webHoverChecks check

@@ -4,8 +4,8 @@
  * evicted past 64 MB or 2048 entries; and the frame's list of keyed draws (Lean's `ImageDraw` with
  * `src = mem key`), replayed by ideil_gui_replay_images after the file images. A draw of a key the store
  * no longer has tells the renderer (`lost`: Lean asks again). Every bitmap is drawn at its own pixel size
- * (crisp): inline (`flags` 1) centred in its cells with its baseline on the row's text baseline, kept within
- * a quarter row above and below (scaled down when taller); a block (2) at the left, centred vertically.
+ * (crisp): inline (`flags` 1; | 4 flush right, | 8 flush left) centred in its cells, baseline on the row's text baseline, kept within
+ * on the row's text baseline, within a quarter row above and below (scaled down when taller); a block (2) at the left, centred vertically.
  * `flags` bit 15: the rectangles are window points (else cells); each draw is clipped to its clip rect. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
@@ -73,7 +73,8 @@ void ideil_gui_replay_mem(float k) {
     if (mode == 1) {  /* inline: on the text baseline, within a quarter row above and below */
       float top = a.y - ch / 4, bot = a.y + a.height + ch / 4, by = a.y + base;
       if (dh > bot - top) { float f = (bot - top) / dh; dw *= f; dh *= f; s *= f; }
-      x = a.x + (a.width - dw) / 2; y = by - e->base * s;
+      int al = d->flags & 12;  /* 4: flush right, 8: flush left, else centred (Ideil.UI.View) */
+      x = al == 4 ? a.x + a.width - dw : al == 8 ? a.x : a.x + (a.width - dw) / 2; y = by - e->base * s;
       if (y < top) y = top; if (y + dh > bot) y = bot - dh;
     } else { x = a.x; y = a.y + (a.height > dh ? (a.height - dh) / 2 : 0); }
     if (dw == e->w / e->scale) { x = roundf(x * e->scale) / e->scale; y = roundf(y * e->scale) / e->scale; }
