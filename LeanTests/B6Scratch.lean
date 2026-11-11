@@ -4,6 +4,8 @@ import IdeilGui.Menu
 import IdeilGui.Script
 import Ideil.UI.EngineBridge
 import Ideil.Project.ScratchFile
+import LeanTests.Support
+import LeanTests.Support.Mouse
 
 /-! Round 4 B6: the scratchpad (`Ideil/UI/Scratch.lean`, `Ideil/UI/RunScratch.lean`,
 `Ideil/Project/ScratchFile.lean`), run from `LeanTests/Gui.lean`'s `main`: the pure state
@@ -18,17 +20,9 @@ the cursor), commands / menu / panel tab plumbing, the stub, and the cells of
 namespace B6Scratch
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+open LeanTests.Support (Check cmd evs hasJob typed withTempDir)
+open LeanTests.Support.Mouse (click)
 
-abbrev Check := String → Bool → String → IO Unit
-
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
-private def cmd (s : State) (c : Command) : State × Array Cmd := evs s [.app (.command c)]
-private def press (c r : Nat) (b : MouseButton := .left) : List Event :=
-  [.mouse { kind := .press, button := b, col := c, row := r }, .mouse { kind := .release, button := b, col := c, row := r }]
-private def typed (s : State) (t : String) : State :=
-  t.toList.foldl (fun s c => (update s (.key (.char c))).1) s
-private def hasJob (cs : Array Cmd) (f : AppJob → Bool) : Bool := cs.any fun | .io j => f j | _ => false
 private def pick? (s : State) : Option QuickPickState :=
   match s.overlay with | some (.quickPick q) => some q | _ => none
 private def rowTexts (st : ScratchState) : Array String := st.rows.map (·.text)
@@ -115,19 +109,18 @@ def run (check : Check) : IO Unit := do
     (Ideil.Project.ScratchFile.parse "a\n\nb\na\n" == #["b", "a"] &&
      (Ideil.Project.ScratchFile.parse (String.join ((List.range 250).map fun i => s!"c{i}\n"))).size == 200) ""
   check "B6 ScratchFile.render" (Ideil.Project.ScratchFile.render #["a", "b"] == "a\nb\n") ""
-  let tmp ← IO.FS.createTempDir
-  let f := tmp / "sub" / "scratch"
-  let ok ← Ideil.Project.ScratchFile.saveTo f #["#eval 1", "#check Nat"]
-  let back ← Ideil.Project.ScratchFile.loadFrom f
-  let missing ← Ideil.Project.ScratchFile.loadFrom (tmp / "none")
-  check "B6 ScratchFile saveTo / loadFrom round trip (directory created), missing → #[]"
-    (ok && back == #["#eval 1", "#check Nat"] && missing.isEmpty) s!"{back}"
-  check "B6 ScratchFile: disabled in the tests, pathFor off / default / path"
-    ((← Ideil.Project.ScratchFile.path).isNone && (← Ideil.Project.ScratchFile.load).isEmpty && !(← Ideil.Project.ScratchFile.save #["x"]) &&
-     Ideil.Project.ScratchFile.pathFor (some "off") (some "/h") == none &&
-     Ideil.Project.ScratchFile.pathFor none (some "/h") == some "/h/.config/ideil/scratch" &&
-     Ideil.Project.ScratchFile.pathFor (some "/t/s") (some "/h") == some "/t/s") ""
-  IO.FS.removeDirAll tmp
+  withTempDir fun tmp => do
+    let f := tmp / "sub" / "scratch"
+    let ok ← Ideil.Project.ScratchFile.saveTo f #["#eval 1", "#check Nat"]
+    let back ← Ideil.Project.ScratchFile.loadFrom f
+    let missing ← Ideil.Project.ScratchFile.loadFrom (tmp / "none")
+    check "B6 ScratchFile saveTo / loadFrom round trip (directory created), missing → #[]"
+      (ok && back == #["#eval 1", "#check Nat"] && missing.isEmpty) s!"{back}"
+    check "B6 ScratchFile: disabled in the tests, pathFor off / default / path"
+      ((← Ideil.Project.ScratchFile.path).isNone && (← Ideil.Project.ScratchFile.load).isEmpty && !(← Ideil.Project.ScratchFile.save #["x"]) &&
+       Ideil.Project.ScratchFile.pathFor (some "off") (some "/h") == none &&
+       Ideil.Project.ScratchFile.pathFor none (some "/h") == some "/h/.config/ideil/scratch" &&
+       Ideil.Project.ScratchFile.pathFor (some "/t/s") (some "/h") == some "/t/s") ""
   -- 3. the reducer: open, type, Enter → request, answer → rows, Up, Ctrl-L, Esc, toggle
   let text ← IO.FS.readFile "tests/fixtures/ok.lean"
   let g0 := gui text
@@ -198,11 +191,11 @@ def run (check : Check) : IO Unit := do
     Panel.buttonAt .scratch false 2 == some .scratchRun && Panel.buttonAt .scratch false 8 == some .scratchClear &&
     Panel.buttonAt .scratch false 17 == some .scratchHistory && Panel.buttonAt .scratch false 0 == none && Panel.buttonRows .scratch == 1) s!"{repr (Panel.buttonCells .scratch)}"
   check "B6 script: the button cells are pinned" (cells == #[sc.run, sc.clear, sc.history]) s!"{cells}"
-  let (m1, _) := evs (typed g5 "#check Nat.add_comm") (press sc.run.1 sc.run.2)
+  let (m1, _) := evs (typed g5 "#check Nat.add_comm") (click sc.run.1 sc.run.2)
   check "B6 [Run] click runs the input" (m1.navReq?.any (fun r => r.kind == .scratch "#check Nat.add_comm" && r.id == g5.navNextId) && m1.scratch.pending?.isSome) s!"{repr m1.navReq?}"
-  let (m2, _) := evs m1 (press sc.clear.1 sc.clear.2)
+  let (m2, _) := evs m1 (click sc.clear.1 sc.clear.2)
   check "B6 [Clear] click clears the rows" (m2.scratch.rows.isEmpty) ""
-  let (m3, _) := evs m2 (press sc.history.1 sc.history.2)
+  let (m3, _) := evs m2 (click sc.history.1 sc.history.2)
   let q3 := pick? m3
   check "B6 [History] opens the pick, newest first, titled"
     (q3.any fun q => q.symbols.map (·.label) == #["#check Nat.add_comm", "#eval 2+2"] && q.titleOverride? == some RunScratch.historyTitle &&
@@ -210,7 +203,7 @@ def run (check : Check) : IO Unit := do
   let geo := (m3.pickGeo?.map (·.2)).getD default
   let histCell := (geo.x0 + 3, geo.firstItem)
   check "B6 script: the history pick's first row cell is pinned" (histCell == sc.histRow) s!"{histCell} {repr geo}"
-  let (m4, _) := evs m3 (press sc.histRow.1 sc.histRow.2)
+  let (m4, _) := evs m3 (click sc.histRow.1 sc.histRow.2)
   check "B6 a history row fills the input and keeps the focus in the panel" (m4.overlay.isNone && m4.scratch.input == "#check Nat.add_comm" && m4.focus == .panel && m4.scratch.cursor == 19) s!"{m4.scratch.input}"
   let (m4k, _) := evs m3 [.key .down, .key .enter]
   check "B6 Enter on the second history row" (m4k.scratch.input == "#eval 2+2") m4k.scratch.input
@@ -219,9 +212,9 @@ def run (check : Check) : IO Unit := do
   -- a click on an output row runs its command again; on the input row focuses
   let l5 := layout g5
   let b5 := ScratchState.bodyRect l5.panel 1
-  let (o1, _) := evs { g5 with focus := .editor } (press (b5.x + 4) (b5.y + 1))  -- the `4` row of `#eval 2+2`
+  let (o1, _) := evs { g5 with focus := .editor } (click (b5.x + 4) (b5.y + 1))  -- the `4` row of `#eval 2+2`
   check "B6 a click on an output row runs its command again" (o1.navReq?.any (·.kind == .scratch "#eval 2+2") && o1.scratch.rows.size == 3 && o1.focus == .panel) s!"{repr o1.navReq?} {rowTexts o1.scratch}"
-  let (o2, _) := evs { g5 with focus := .editor } (press (b5.x + 4) (b5.y + b5.h - 1))
+  let (o2, _) := evs { g5 with focus := .editor } (click (b5.x + 4) (b5.y + b5.h - 1))
   check "B6 a click on the input row focuses the panel" (o2.focus == .panel && o2.navReq? == g5.navReq?) ""
   check "B6 scratchClickable: output rows and the input line, not the blank rows" (g5.scratchClickable (b5.x + 4) (b5.y + 1) && g5.scratchClickable (b5.x + 1) (b5.y + b5.h - 1) &&
     !g5.scratchClickable (b5.x + 1) (b5.y + 3)) ""

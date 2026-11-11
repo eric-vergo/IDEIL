@@ -3,6 +3,8 @@ import IdeilGui.Loop
 import IdeilGui.Menu
 import IdeilGui.Script
 import Ideil.UI.EngineBridge
+import LeanTests.Support
+import LeanTests.Support.Mouse
 
 /-! Round 4 B4: Mathlib docs lookup (`Ideil/UI/DocsUrl.lean`, `Ideil/UI/RunDocs.lean`), run from
 `LeanTests/Gui.lean`'s `main`: the path → module page table (8 cases: Mathlib, Batteries, Init,
@@ -14,21 +16,13 @@ https://…#Nat.add_comm`, and the cells of `tests/gui/open_docs_mouse.txt`. -/
 namespace B4Docs
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+open LeanTests.Support (Check evs hasJob guiDoc)
+open LeanTests.Support.Mouse (click)
 
-abbrev Check := String → Bool → String → IO Unit
-
-private def hasJob (cs : Array Cmd) (f : AppJob → Bool) : Bool :=
-  cs.any fun | .io j => f j | _ => false
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
-private def press (col row : Nat) (b : MouseButton := .left) : List Event :=
-  [.mouse { kind := .press, button := b, col, row }, .mouse { kind := .release, button := b, col, row }]
 
 /-- The GUI state of the script (140×40, sidebar, command bar and chrome on) on `text`. -/
 def gui (text : String) (cols := 140) (rows := 40) : State :=
-  let s : State := { docs := #[{ doc := { path := "/w/a.lean" }, buf := Buffer.ofString text }], cols, rows, isGui := true }
-  let s := { s with tree := FileTree.ofRoot "/w" "/", prefs := { s.prefs with sidebar := true } }.initTheme {}
-  ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  guiDoc "/w/a.lean" text cols rows
 
 /-- The terminal state on `text` (80×24). -/
 def tui (text : String) : State :=
@@ -144,13 +138,13 @@ def run (check : Check) : IO Unit := do
   let l := layout gs
   let natCell := (l.text.x + 16 - gs.scrollCol, l.text.y + 5 - gs.scrollLine)
   check "B4 script: the Nat cell" (natCell == sc.nat && gs.bufPosAt sc.nat.1 sc.nat.2 == some ⟨5, 16⟩) s!"{natCell} {repr (gs.bufPosAt sc.nat.1 sc.nat.2)}"
-  let (m1, _) := evs gs (press sc.nat.1 sc.nat.2 .right)
+  let (m1, _) := evs gs (click sc.nat.1 sc.nat.2 .right)
   let menu? := match m1.overlay with | some (.contextMenu m) => some m | _ => none
   let docsIdx := (menu?.bind fun m => m.items.findIdx? (·.title == "Open Documentation")).getD 99
   let docsCell := ((menu?.map (·.rect.x)).getD 0 + 2, (menu?.map (·.rect.y)).getD 0 + docsIdx)
   check "B4 script: the right press opens the text menu with Open Documentation; its row is pinned"
     (menu?.isSome && docsIdx < 99 && docsCell == sc.docsRow && m1.buf.cur == ⟨5, 16⟩) s!"{docsCell} {repr (menu?.map (·.rect))} {docsIdx}"
-  let (m2, _) := evs m1 (press sc.docsRow.1 sc.docsRow.2)
+  let (m2, _) := evs m1 (click sc.docsRow.1 sc.docsRow.2)
   check "B4 script: the row makes the docs request" (m2.overlay.isNone && m2.navReq?.any (·.kind == .docs)) s!"{repr m2.navReq?}"
   let script ← IO.FS.readFile "tests/gui/open_docs_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]

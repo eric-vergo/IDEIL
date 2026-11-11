@@ -5,6 +5,7 @@ import IdeilGui.Script
 import Ideil.UI.EngineBridge
 import Ideil.Project.BlueprintAnchors
 import Ideil.Project.Serve
+import LeanTests.Support
 
 /-! Round 5 B7: what is left of the non-HTML blueprint, run from `LeanTests/Gui.lean`'s `main`.
 1. Blueprint: Ready to Prove (the round-4 Work Queue's entry point): the `findReadyPage` job, the
@@ -23,15 +24,11 @@ docs/decisions/WP5-B7-removal.md. -/
 namespace B7Ready
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+open LeanTests.Support (Check evs hasJob)
 open Ideil.Project.BlueprintManifest (splitHref nodeOf)
 
-abbrev Check := String → Bool → String → IO Unit
 
-private def hasJob (cs : Array Cmd) (f : AppJob → Bool) : Bool :=
-  cs.any fun | .io j => f j | _ => false
 
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
 
 def state (gui : Bool) : State :=
   let s : State := { docs := #[{ doc := { path := "/w/a.lean" }, buf := Buffer.ofString "a\n" }], cols := 140, rows := 40, isGui := gui }
