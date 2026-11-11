@@ -8,7 +8,7 @@ import Std.Data.HashMap
 `_out/site/html-multi`, or the bundled manual) on `http://127.0.0.1:<port>/` until `Server.stop`:
 no child process (the round-4 `vbp build --serve` preview ran a server process tree). Loopback only.
 
-Several sites at once, one per *key* (round 6 D1): `Serve.start root key` returns the running server
+Several sites at once, one per *key*: `Serve.start root key` returns the running server
 of `key` when it serves `root`, else replaces it; `Serve.stop key`, `Serve.stopAll`. The keys in use
 are `docsKey` (the IDEiL manual, Help: Documentation) and, for a blueprint, the realpath of its
 project root (`Ideil.Project.Session.canonical`, in `Ideil.UI.App`), so a blueprint and the manual are served side by side.
@@ -53,8 +53,11 @@ def percentDecode (s : String) : Option String := Id.run do
 
 /-- A parsed request: method, the raw target, the `Range` header. -/
 structure Request where
+  /-- The method (`GET`, `HEAD`, …). -/
   method : String
+  /-- The request target as sent (path, query, fragment; still percent-encoded). -/
   target : String
+  /-- The `Range` header's value, if any. -/
   range? : Option String := none
 deriving Repr, BEq, Inhabited
 
@@ -80,7 +83,9 @@ inductive Resolved where
   | file (segs : List String)
   /-- A directory: its `index.html`, after a redirect when the URL lacks the final `/`. -/
   | dir (segs : List String) (needsSlash : Bool)
+  /-- A `..` segment, a NUL or a backslash: refused (403). -/
   | forbidden
+  /-- Not a path (no leading `/`) or bad percent-encoding (400). -/
   | bad
 deriving Repr, BEq, Inhabited
 
@@ -208,10 +213,15 @@ partial def serveConn (root : System.FilePath) (c : Fd) : IO Unit := do
 
 /-- A running server. -/
 structure Server where
+  /-- The directory served. -/
   root : System.FilePath
+  /-- The loopback port it listens on. -/
   port : Nat
+  /-- The listening socket (closed by the accept loop once `stopRef` is set). -/
   listenFd : Fd
+  /-- Set by `Server.stop`; the accept loop checks it every 200 ms. -/
   stopRef : IO.Ref Bool
+  /-- The accept loop's task. -/
   loop : Task (Except IO.Error Unit)
 
 /-- `http://127.0.0.1:<port>/`. -/

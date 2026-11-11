@@ -47,3 +47,5 @@ vendor/lean4lean
 !docs/qa/round7/m2/*.png
 # S6 Manual dark theme: users' guide and Noperthedron light/dark shots (WP6-S6)
 !docs/qa/round7/s6/*.png
+# D1: the manual's build output (scripts/docs-build.sh)
+manual/_out/
