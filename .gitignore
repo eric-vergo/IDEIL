@@ -43,3 +43,5 @@ vendor/lean4lean
 !docs/qa/round6/r/*.png
 # A1 logo variants: contact sheet and 1024 px PNGs (WP6-A1)
 !docs/qa/round7/logo/*.png
+# S6 Manual dark theme: users' guide and Noperthedron light/dark shots (WP6-S6)
+!docs/qa/round7/s6/*.png

@@ -16,3 +16,7 @@ only).
 - 2026-11-10 22:25  P0 done on `wt-p0`: `docs/PLAN-6.md` (per-package specs, B5 split B5a–B5j, C2 split C2a–C2f,
   order, risks), HANDOFF round-6 pointer, this log; `/tmp/rok5`, `/tmp/noper5`, `/tmp/ideil-preflight-mathlib`
   present. Next: A2 (slot A) once A1's slot allows; see PLAN-6 "Order".
+- 2026-11-10 23:07  S6 done on `wt-s6` (verso fork): `feat/manual-dark-theme` `4c9108e7`, `fix/find-page-title`
+  `6602a5c8`, `sbs` `bcdd9406` pushed to `origin`. verso `lake test` 766/0, browser 118 passed; verso-blueprint on
+  the new verso: build/test exit 0, browser 6 failed / 92 passed = baseline; `/tmp/s6-noper` site exit 0. Shots
+  `docs/qa/round7/s6/`; status `docs/status/WP6-S6.md`.
