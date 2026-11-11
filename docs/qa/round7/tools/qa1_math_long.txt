@@ -1,0 +1,49 @@
+# QA-1: Long.lean (883 lines, ~420 formulas, 20 display blocks): scrolling, paging, scrollbar, split, find, timing.
+resize 1440 900 pt
+wait 2500
+probe math
+shot qa1_l0_top.png
+key PgDn
+wait 400
+probe cursor
+key PgDn
+wait 400
+probe cursor
+key PgDn
+wait 400
+probe cursor
+probe math
+shot qa1_l1_pgdn3.png
+key PgUp
+wait 400
+probe cursor
+shot qa1_l2_pgup.png
+mouse wheel 70 20 30
+wait 800
+probe math
+shot qa1_l3_wheel.png
+key C-End
+wait 1200
+probe cursor
+probe math
+shot qa1_l4_end.png
+key C-Home
+wait 600
+menu View Split Editor Right
+wait 1500
+probe math
+shot qa1_l5_split.png
+key C-f
+type Lemma 3:
+wait 800
+probe find
+probe math
+shot qa1_l6_find.png
+key Esc
+key C-f
+type \\sum
+wait 800
+probe find
+shot qa1_l7_find_tex.png
+key Esc
+quit

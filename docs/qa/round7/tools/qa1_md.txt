@@ -1,0 +1,26 @@
+# QA-1: a Markdown file typed into (Typing.md), then its preview; Long.md preview scrolling.
+resize 1440 900 pt
+wait 2000
+key C-End
+type Inline $\frac{a}{b}$ and \(\sqrt{2}\) here.
+key Enter
+key Enter
+type $$
+key Enter
+type \sum_{k=1}^n k^2
+key Enter
+type $$
+key Enter
+key Enter
+type Code `$x$` stays.
+wait 1200
+probe math
+probe screen
+shot qa1_md1_typed.png
+menu View Open Preview to the Side
+wait 2000
+probe math
+shot qa1_md2_preview_side.png
+key C-s
+wait 500
+quit

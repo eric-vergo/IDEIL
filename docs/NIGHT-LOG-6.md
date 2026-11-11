@@ -66,3 +66,12 @@ only).
   stub 2577, engine-unit 303, pty 224), home-leak ×3 clean, gui-smoke PASS (+ `a4_resize_mouse`), gui-regress PASS
   (idle 0 %), bundle-app --test OK, mac-menu-check PASS, mac-smoke PASS. Physical drag / second display: Eric.
   Status `docs/status/WP6-A4.md`.
+- 2026-11-11 05:20 QA-1 (Phase A QA, Opus, `wt-qa1` from main `65eac3b`, bundle `dist/IDEiL.app` of the worktree,
+  not installed): 97 checks, 78 pass; 16 rows QA9-101…116 in `docs/qa/BUGS.md` (2 × P2, 3 × P3, 11 × P4); captures
+  `docs/qa/round7/qa1/`, tools `docs/qa/round7/tools/`. `mathPreview` default: **on after QA9-101** (abbreviations
+  rewrite TeX typed in `$$`, `\(`, `\[`, Verso roles); renderer quality and frame time fine (on/off median 17.06 /
+  17.15 ms). Open items re-checked: live resize 0 stretched (`a4_live_check` 48 captures), first click 10/10
+  in-process, 50k CPU 6.5 % / 5.1 % (external), 6.5 % (supervised), regex/whole word both UIs, web back/forward and
+  GitHub links on the real Noperthedron and Rokicki sites → system browser. gui-smoke PASS, gui-regress PASS (9
+  goldens 0 px), mac-menu-check PASS. PASS-1 / FINDINGS-1 text in the hand-back (the agent harness refused the
+  report files).
