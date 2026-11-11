@@ -114,6 +114,27 @@ def textTests (check : Check) : IO Unit := do
   check "text: leadingSpaces counts spaces, not tabs" (Text.leadingSpaces "  \tx" == 2 && Text.leadingSpaces "" == 0) ""
   check "text: oneLine" (Text.oneLine "a\nb\n" == "a b ") ""
 
+/-! ## Identifier predicates and the word under the cursor (B1 §1.6) -/
+
+def identTests (check : Check) : IO Unit := do
+  -- three different predicates on purpose (Q3: whole-word find keeps `isIdentChar`)
+  check "ident: Latin-1 letters: lexer yes, whole-word find no, word motions yes"
+    (Ideil.Lang.Lex.isIdRest 'é' && !isIdentChar 'é' && Buffer.isWordChar 'é') ""
+  check "ident: λ is no identifier character anywhere"
+    (!Ideil.Lang.Lex.isIdRest 'λ' && !isIdentChar 'λ' && !Buffer.isWordChar 'λ') ""
+  check "ident: ≔ only for word motions" (!Ideil.Lang.Lex.isIdRest '≔' && !isIdentChar '≔' && Buffer.isWordChar '≔') ""
+  check "ident: subscripts for find and the lexer" (Ideil.Lang.Lex.isIdRest '₁' && isIdentChar '₁') ""
+  check "ident: the scanners' ASCII rule" (Ideil.Lang.ScanUtil.isIdRest 'a' && !Ideil.Lang.ScanUtil.isIdRest 'é' &&
+    !Ideil.Lang.ScanUtil.isIdRest '\'') ""
+  -- the word Docs / Go to Definition look up
+  let s := State.ofDoc { buf := Buffer.ofString "  foo_bar 12x é≔b (x)\n-- cmt x" }
+  let w (c : Nat) := RunDocs.wordAt s ⟨0, c⟩
+  check "ident: docs word at a name, a number, non-ASCII, a symbol"
+    (w 3 == "foo_bar" && w 8 == "foo_bar" && w 9 == "" && w 10 == "" && w 14 == "é≔b" && w 18 == "" && w 19 == "x") s!"{w 9} {w 14}"
+  let ia (l c : Nat) := s.identAt ⟨l, c⟩
+  check "ident: Go to Definition identifier, not in a comment"
+    (ia 0 3 && !ia 0 10 && ia 0 14 && !ia 0 18 && !ia 1 3) ""
+
 end R6B2Helpers
 
 open R6B2Helpers in
@@ -128,5 +149,6 @@ def main : IO UInt32 := do
   hexTests check
   kvTests check
   textTests check
+  identTests check
   IO.println s!"b2 helpers: {← passed.get} passed, {← failed.get} failed"
   return if (← failed.get) == 0 then 0 else 1
