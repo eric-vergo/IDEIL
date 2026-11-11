@@ -267,7 +267,29 @@ def webSplitChecks (check : Check) : IO Unit := do
   check "QA9-110 split, the web tab in the other group: still the pixel toolbar" (sp.isSplit && urlText sp)
     s!"{(PxWeb.ops sp).size}"
 
+/-! ## QA9-112: `lean:decl` after unsaved edits above the declaration -/
+
+def declJumpChecks (check : Check) : IO Unit := do
+  let disk := "/-! Module doc -/\n\nnamespace Exact\n\ntheorem c1_norm_one : True := trivial\n\nend Exact\n"
+  -- the file as on disk, then a line inserted in the module doc (unsaved)
+  let d : EditorDoc := ({ buf := Buffer.ofString ("/-! Module doc\nmore -/\n\nnamespace Exact\n\ntheorem c1_norm_one : True := trivial\n\nend Exact\n"),
+                          doc := { path := "/p/Exact.lean", dirty := true } } : EditorDoc).withLang
+  let s := { State.ofDoc d 100 30 with docs := #[d, ({ buf := Buffer.ofString "x", doc := { path := "/p/B.lean" } } : EditorDoc).withLang], active := 1 }
+  let diskLine := ((Search.declLine? (disk.splitOn "\n").toArray "Exact.c1_norm_one").map (·.1)).getD 0
+  let opensAt (c : Array Cmd) (l : Nat) : Bool := c.any fun
+    | .openFile p _ (some pos) => p.toString == "/p/Exact.lean" && pos.line == l | _ => false
+  let (_, c1) := s.declFoundMsg "Exact.c1_norm_one" (some ("/p/Exact.lean", diskLine))
+  check "QA9-112 the jump lands on the declaration in the edited buffer (another tab active)" (opensAt c1 5 && diskLine == 4)
+    s!"{repr c1} disk {diskLine}"
+  let (s1, _) := { s with active := 0 }.declFoundMsg "Exact.c1_norm_one" (some ("/p/Exact.lean", diskLine))
+  check "QA9-112 the same with the edited tab active" (s1.buf.cur.line == 5) s!"{s1.buf.cur.line}"
+  -- a clean tab: the disk line as before
+  let dc := { d with doc := { d.doc with dirty := false } }
+  let (_, c2) := { s with docs := #[dc, s.docs[1]!] }.declFoundMsg "Exact.c1_norm_one" (some ("/p/Exact.lean", 4))
+  check "QA9-112 a clean tab uses the found line" (opensAt c2 4) s!"{repr c2}"
+
 def run (check : Check) : IO Unit := do
+  declJumpChecks check
   webSplitChecks check
   webHoverChecks check
   approxChecks check
