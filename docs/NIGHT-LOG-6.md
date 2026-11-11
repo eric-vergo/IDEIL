@@ -84,3 +84,10 @@ only).
   GitHub links on the real Noperthedron and Rokicki sites → system browser. gui-smoke PASS, gui-regress PASS (9
   goldens 0 px), mac-menu-check PASS. PASS-1 / FINDINGS-1 text in the hand-back (the agent harness refused the
   report files).
+- 2026-11-11 06:30 D1 (Opus, `wt-d1`): `manual/` Verso Manual package (forks pinned: verso `bcdd9406`, subverso
+  `7202fb62`; links all of Ideil, IdeilGui.Raylib and IdeilSys via generated link stubs), landing + User Guide
+  (overview, getting started) + Architecture + API Reference ({moduleDoc}/{docstring}, Ideil.Project.Serve) +
+  Non-Lean Surface; keyed `Serve`; Help menu (Documentation, Key Reference, About); bundle `docs/html-multi`
+  (+3.3 MB), `docs-build.sh` gate + qa stage. qa.sh PASS (588 s), gui-smoke PASS, gui-regress PASS, bundle --test
+  OK, mac-menu-check PASS; mac-smoke 1 FAIL = `t1b_web_noper` after /tmp/noper5 was rebuilt on S6's sbs (not D1).
+  `docs/status/WP6-D1.md`.

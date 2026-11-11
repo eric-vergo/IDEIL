@@ -36,7 +36,7 @@ public section
 namespace IdeilManual
 
 /-- The HTML of a key label: each chord a `<kbd>` group, each key of a chord its own `<kbd>`
-(`Cmd-Shift-P` → ⌘ Shift P caps, `-` keeps its meaning inside `Cmd--`). -/
+(`Cmd-Shift-P` → three caps, Cmd, Shift and P; `Cmd--` ends in the `-` key). -/
 def kbdHtml (label : String) : Verso.Output.Html :=
   open Verso.Output.Html in
   let chords := label.splitOn " " |>.filter (!·.isEmpty)
