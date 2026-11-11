@@ -80,7 +80,7 @@ void ideil_gui_replay_mem(float k) {
     if (dw == e->w / e->scale) { x = roundf(x * e->scale) / e->scale; y = roundf(y * e->scale) / e->scale; }
     /* a scissor flushes raylib's batch: only for a bitmap that crosses its clip rect */
     int cut = x < c.x || y < c.y || x + dw > c.x + c.width || y + dh > c.y + c.height;
-    if (cut) BeginScissorMode((int)c.x, (int)c.y, (int)ceilf(c.width), (int)ceilf(c.height));
+    if (cut) ideil_gui_scissor((int)c.x, (int)c.y, (int)ceilf(c.width), (int)ceilf(c.height));
     DrawTexturePro(e->tex, (Rectangle){0, 0, e->w, e->h}, (Rectangle){x, y, dw, dh}, (Vector2){0, 0}, 0, WHITE);
     if (cut) EndScissorMode();
   }

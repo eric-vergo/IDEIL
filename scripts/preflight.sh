@@ -4,6 +4,7 @@
 # Non-destructive except: a throwaway git worktree + branch, a git push --dry-run,
 # scratch files under /tmp, and processes it spawns and kills itself.
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$HERE"
 PASS=0; WARN=0; FAIL=0

@@ -24,7 +24,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_init(uint32_t cols, uint32_t rows, uint32_t c
 /* Returns true when the canvas was (re)created: the caller repaints everything. */
 LEAN_EXPORT lean_obj_res ideil_gui_begin(lean_obj_arg w) {
   __block int lost = 0;
-  MAIN(int sw = GetRenderWidth(), sh = GetRenderHeight();
+  MAIN(int sw = ideil_gui_render_w(), sh = ideil_gui_render_h();  /* T0: 2x offscreen */
     if (ideil_gui_dyn_reload() | ideil_gui_live_taken()) lost = 1;  /* F-A: new glyphs; A4: after a live frame */
     if (sw != g_w || sh != g_h) {
       if (g_w) UnloadRenderTexture(g_canvas);
@@ -55,7 +55,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_cursor(uint32_t col, uint32_t row, lean_obj_a
 /* The canvas, the stored layers and the cursor onto the window (main thread, not swapped yet;
  * round 6 A4: also the live frame's, ideil_gui_present_only in c/ideil_gui_live.m). */
 void ideil_gui_compose(void) {
-  EndTextureMode(); BeginDrawing(); ClearBackground(g_clear);
+  EndTextureMode(); BeginDrawing(); ClearBackground(g_clear); ideil_gui_target_begin();  /* T0 */
   float k = g_w ? (float)GetScreenWidth() / g_w : 1;  /* canvas pixels -> window points */
   ideil_gui_replay_px_under(k); ideil_gui_blit(k);  /* round 5 V3: cards, then the tiles */
   ideil_gui_replay_decos(k);  /* WP3-U1: pane edges, tab boxes over the cells */
@@ -65,7 +65,7 @@ void ideil_gui_compose(void) {
     (Vector2){k < 1 ? 1 : 2, g_ch * k}, g_cursor);
   else ideil_gui_cursor_px(k);  /* round 5 V3: the cursor at a point (c/ideil_gui_tiles.c) */
   ideil_gui_live_mark();  /* round 6 A4: the size probe (IDEIL_GUI_LIVE_MARK=1) */
-  if (g_shot[0]) {  /* QA-0: the whole window as drawn, before the swap */
+  if (!ideil_gui_target_end() && g_shot[0]) {  /* QA-0: the whole window as drawn, before the swap */
     rlDrawRenderBatchActive(); Image im = LoadImageFromScreen();
     ExportImage(im, g_shot); UnloadImage(im); g_shot[0] = 0; }
 }
@@ -88,7 +88,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_should_close(lean_obj_arg w) {
 }
 LEAN_EXPORT lean_obj_res ideil_gui_close(lean_obj_arg w) {
   MAIN(if (g_w) UnloadRenderTexture(g_canvas); ideil_gui_unload_fonts();
-    ideil_gui_images_unload(); ideil_gui_ui_unload(); ideil_gui_icons_unload(); ideil_gui_shape_unload(); CloseWindow(););  /* C3, V1, V4 */
+    ideil_gui_images_unload(); ideil_gui_ui_unload(); ideil_gui_icons_unload(); ideil_gui_shape_unload(); ideil_gui_target_unload(); CloseWindow(););  /* C3, V1, V4 */
   return lean_io_result_mk_ok(lean_box(0));
 }
 #endif

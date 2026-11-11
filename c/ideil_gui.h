@@ -71,8 +71,13 @@ IdeilGlyph *ideil_gui_glyph(int cp, int size, float k, int weight, int fid); Tex
 int ideil_gui_mono_draw(int cp, float x, float y, Color c, int cells, int bold);  /* c/ideil_gui_monotext.c */
 void ideil_gui_mono_font(const char *path, int em);
 /* Round 5 V6: the backing scale (points -> pixels); IDEIL_GUI_SCALE=1 forces a 1x backing store
- * (no FLAG_WINDOW_HIGHDPI) so 1x rendering can be captured on a Retina display. */
+ * (no FLAG_WINDOW_HIGHDPI) so 1x rendering can be captured on a Retina display; round 6 T0:
+ * IDEIL_GUI_SCALE=2 renders at 2x on a 1x display too (c/ideil_gui_scale.c: a 2x offscreen frame). */
+int ideil_gui_offscreen(void); int ideil_gui_render_w(void); int ideil_gui_render_h(void); int ideil_gui_target_h(void);
+void ideil_gui_scissor(int x, int y, int w, int h); void ideil_gui_target_begin(void); int ideil_gui_target_end(void);
+void ideil_gui_target_unload(void); void ideil_gui_wk_scale(void *view); double ideil_gui_wk_div(double screen);
 static inline float ideil_gui_dpi(void) { const char *e = getenv("IDEIL_GUI_SCALE"); if (e && e[0] == '1' && !e[1]) return 1.0f;
+  if (e && e[0] == '2' && !e[1]) return 2.0f;
   float k = GetWindowScaleDPI().x; return k > 0 ? k : 1.0f; }
 #endif
 #endif

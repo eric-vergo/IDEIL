@@ -27,7 +27,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_set_cell(uint32_t cw, uint32_t ch, uint32_t c
 }
 /* The render size in pixels (HiDPI: physical pixels); Lean divides by the cell size (QA-0). */
 LEAN_EXPORT lean_obj_res ideil_gui_size(lean_obj_arg w) {
-  __block int rw = 0, rh = 0; MAIN(rw = GetRenderWidth(); rh = GetRenderHeight(););
+  __block int rw = 0, rh = 0; MAIN(rw = ideil_gui_render_w(); rh = ideil_gui_render_h(););
   lean_object *pair = lean_alloc_ctor(0, 2, 0);
   lean_ctor_set(pair, 0, lean_box_uint32(rw)); lean_ctor_set(pair, 1, lean_box_uint32(rh));
   return lean_io_result_mk_ok(pair);
@@ -83,7 +83,7 @@ void ideil_gui_replay_decos(float k) {
       if (rd > 1) rd = 1;
       if (p->kind == 3) { DrawRectangleRounded(r, rd, 6, col); continue; }
       int top = p->flags & 2;
-      if (top) { big.height += 2 * p->e + 2; BeginScissorMode((int)r.x, (int)r.y, (int)r.width + 1, (int)r.height); }
+      if (top) { big.height += 2 * p->e + 2; ideil_gui_scissor((int)r.x, (int)r.y, (int)r.width + 1, (int)r.height); }
       DrawRectangleRoundedLinesEx(big, rd, 6, t, col);
       if (top) EndScissorMode();
     }
