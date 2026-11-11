@@ -4,7 +4,8 @@
 # 5's one-line `$$…$$` as a block on a row of its own below the line (the line itself keeps its other
 # text: nothing). The caret entering the span brings its source back (the block stays below), leaving
 # it conceals it again. Down keeps the display column: line 5's only text is the concealed span (zero
-# cells), so cell 0 is the span's end (Col 46), which is inside it.
+# cells); round 6 M2 (docs/decisions/WP6-M2-renderer.md): landing on a formula takes the goal column of
+# its revealed source, so cell 0 is Col 1, inside the span.
 env IDEIL_ENGINE=off
 copy $FIXTURES/math/Doc.lean $TMP/Doc.lean
 open $TMP/Doc.lean 100x30
@@ -20,7 +21,7 @@ expect_row 4 ^\s+5$
 expect_row 5 ^\s+∑ᵢ₌₀ⁿ i² = \(n\(n\+1\)\(2n\+1\)\)⁄6$
 expect_row 6 ^\s+6\s+A paren form x ∈ ℝ and a bracket form
 key Down Down Down Down
-expect_row -1 Ln 5, Col 46
+expect_row -1 Ln 5, Col 1
 expect_row 4 ^\s+5\s+\$\$\\sum_\{i=0\}\^n i\^2
 expect_row 5 ^\s+∑ᵢ₌₀ⁿ i²
 key Down
