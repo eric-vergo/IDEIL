@@ -1,4 +1,5 @@
 import LeanTests.V5Polish
+import LeanTests.Support
 
 /-! Round 5 V6 checks (the remaining cell pages on the pixel layer, `docs/status/WP5-V6.md`), run from
 `LeanTests/Gui.lean`'s `main`: op-log geometry, named targets and states per surface. -/
@@ -6,6 +7,7 @@ import LeanTests.V5Polish
 namespace V6Pages
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui V3Chrome
+open LeanTests.Support (Check)
 
 /-- A Lean document with two goals in the infoview (shown, with the chrome's buttons). -/
 def withGoals (s : State) : State :=

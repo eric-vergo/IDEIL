@@ -3,6 +3,7 @@ import LeanTests.W2Session
 import IdeilGui.Script
 import IdeilGui.Probe
 import IdeilGui.WebTest
+import LeanTests.Support
 
 /-! WP5-T1b checks of the scripted-GUI assertion harness (`docs/decisions/WP5-T1b-harness.md`), run from
 `LeanTests/Gui.lean`'s `main`: the `expect` / `probe` / `web` steps parse, `expect` waits for a frame
@@ -13,8 +14,7 @@ scripts; page answers come back through the `evalr` event lines. -/
 namespace T1bHarness
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
+open LeanTests.Support (Check)
 
 def run (check : Check) : IO Unit := do
   -- 1. parsing

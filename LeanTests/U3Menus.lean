@@ -1,6 +1,7 @@
 import IdeilGui.Stub
 import IdeilGui.Loop
 import IdeilGui.Menu
+import LeanTests.Support
 
 /-! WP3-U3 checks (macOS menu bar, docs/decisions/WP3-U3-mac-menus.md), run from
 `LeanTests/Gui.lean`'s `main`: the menu table, `keySpec`, `encode`, the `AppMsg.command`
@@ -9,8 +10,7 @@ reducer arm and the stub backend's `buildMenu` / `pollMenu`. -/
 namespace U3Menus
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
+open LeanTests.Support (Check withTempDir)
 
 def idOf (c : Command) : Nat := (Menu.flat.findIdx? (·.cmd == some c)).getD 0
 
@@ -66,23 +66,22 @@ def run (check : Check) : IO Unit := do
   let (h2, _) := update { h with mode := .help } (.app (.command .gotoLine))
   check "a menu command leaves the key reference first" (h2.mode == .normal && h2.overlay.isSome) ""
   -- the loop: `run` builds the menu once; pollMenu ids become commands (zoom too)
-  let tmp ← IO.FS.createTempDir
-  IO.FS.writeFile (tmp / "m.lean") "def m := 1\n"
-  let r ← Stub.new 60 12
-  r.closeRef.set true
-  discard <| IdeilGui.run (Stub.backend r) #[tmp / "m.lean"]
-  let builds := (← Stub.take r).filter (·.startsWith "menu build")
-  check "menu build N logged once" (builds == #[s!"menu build {Menu.flat.size}"]) s!"{builds}"
-  let r ← Stub.new 120 30
-  let b := Stub.backend r
-  let st ← initialState #[tmp / "m.lean"] "" 120 30
-  let st := { st with isGui := true, prefs := { st.prefs with sidebar := true } }.ensureVisible
-  r.menuRef.set #[idOf .toggleSidebar, 9999]
-  let some sh ← step b {} { st } | check "menu step" false ""; return
-  check "pollMenu: Toggle Sidebar from the menu (unknown ids ignored)" (!sh.st.prefs.sidebar) ""
-  r.menuRef.set #[idOf .zoomIn]
-  let some sh ← step b {} sh | check "menu zoom step" false ""; return
-  check "pollMenu: View > Zoom In reloads the font" (sh.fontPx == 13 && (← r.fontRef.get) == 13) s!"{sh.fontPx}"
-  IO.FS.removeDirAll tmp
+  withTempDir fun tmp => do
+    IO.FS.writeFile (tmp / "m.lean") "def m := 1\n"
+    let r ← Stub.new 60 12
+    r.closeRef.set true
+    discard <| IdeilGui.run (Stub.backend r) #[tmp / "m.lean"]
+    let builds := (← Stub.take r).filter (·.startsWith "menu build")
+    check "menu build N logged once" (builds == #[s!"menu build {Menu.flat.size}"]) s!"{builds}"
+    let r ← Stub.new 120 30
+    let b := Stub.backend r
+    let st ← initialState #[tmp / "m.lean"] "" 120 30
+    let st := { st with isGui := true, prefs := { st.prefs with sidebar := true } }.ensureVisible
+    r.menuRef.set #[idOf .toggleSidebar, 9999]
+    let some sh ← step b {} { st } | check "menu step" false ""; return
+    check "pollMenu: Toggle Sidebar from the menu (unknown ids ignored)" (!sh.st.prefs.sidebar) ""
+    r.menuRef.set #[idOf .zoomIn]
+    let some sh ← step b {} sh | check "menu zoom step" false ""; return
+    check "pollMenu: View > Zoom In reloads the font" (sh.fontPx == 13 && (← r.fontRef.get) == 13) s!"{sh.fontPx}"
 
 end U3Menus
