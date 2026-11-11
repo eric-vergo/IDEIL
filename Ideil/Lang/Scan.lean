@@ -6,6 +6,7 @@ import Ideil.Lang.JsonLex
 import Ideil.Lang.YamlLex
 import Ideil.Lang.ShellLex
 import Ideil.Lang.PythonLex
+import Ideil.Lang.Chars
 
 /-!
 # Per-language line scanning (round 4 C1)
@@ -73,16 +74,11 @@ def Cache.build (lang : Lang) (lines : Array String) : Cache := Id.run do
   return { starts }
 
 /-- Splice for `k` lines inserted after line `ln` (see `Lex.LexCache.insertLines`). -/
-def Cache.insertLines (c : Cache) (ln k : Nat) : Cache := Id.run do
-  let p := min (ln + 1) c.starts.size
-  let fill := c.starts.getD ln (c.starts.getD 0 default)
-  let mut s := c.starts.extract 0 p
-  for _ in [0:k] do s := s.push fill
-  return { starts := s ++ c.starts.extract p c.starts.size }
+def Cache.insertLines (c : Cache) (ln k : Nat) : Cache :=
+  { starts := Chars.insertAfter c.starts ln k (c.starts.getD ln (c.starts.getD 0 default)) }
 
 /-- Splice for `k` lines deleted starting at line `ln`. -/
 def Cache.deleteLines (c : Cache) (ln k : Nat) : Cache :=
-  let p := min (ln + 1) c.starts.size
-  { starts := c.starts.extract 0 p ++ c.starts.extract (p + k) c.starts.size }
+  { starts := Chars.deleteAt c.starts ln k }
 
 end Ideil.Lang.Scan

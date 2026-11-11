@@ -1,4 +1,5 @@
 import Ideil.Lang.Lex
+import Ideil.Lang.Chars
 
 /-!
 # Helpers shared by the non-Lean line scanners (round 4 C1)
@@ -11,9 +12,7 @@ namespace Ideil.Lang.ScanUtil
 
 open Ideil.Lang.Lex (Span Kind)
 
-@[inline] def at? (cs : Array Char) (j : Nat) : Char := cs.getD j '\x00'
-
-@[inline] def isWs (c : Char) : Bool := c == ' ' || c == '\t' || c == '\r'
+export Ideil.Lang.Chars (at? isWs chars strOf skipWs matchAt)
 
 @[inline] def isIdStart (c : Char) : Bool := c.isAlpha || c == '_'
 
@@ -21,24 +20,6 @@ open Ideil.Lang.Lex (Span Kind)
 `Lex.isIdRest`, see `Ideil/Core/Ident.lean`. -/
 @[inline] def isAsciiIdRest (c : Char) : Bool := c.isAlphanum || c == '_'
 
-def chars (s : String) : Array Char := s.toList.toArray
-
-def strOf (cs : Array Char) (a b : Nat) : String :=
-  (cs.extract a b).foldl String.push ""
-
-/-- First non-blank column at or after `i`. -/
-def skipWs (cs : Array Char) (i : Nat) : Nat := Id.run do
-  let mut j := i
-  while j < cs.size && isWs cs[j]! do j := j + 1
-  return j
-
-/-- `pat` occurs at column `i`. -/
-def matchAt (cs : Array Char) (i : Nat) (pat : String) : Bool := Id.run do
-  let p := chars pat
-  if i + p.size > cs.size then return false
-  for k in [0:p.size] do
-    if cs[i+k]! != p[k]! then return false
-  return true
 
 /-- First column `≥ i` where `pat` occurs. -/
 def findSeq (cs : Array Char) (i : Nat) (pat : String) : Option Nat := Id.run do
