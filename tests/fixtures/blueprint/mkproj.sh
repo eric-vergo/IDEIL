@@ -1,11 +1,20 @@
 #!/usr/bin/env bash
-# Round 4 B1: a fake Lake project with a blueprint and a fake elan toolchain for the B1 tests.
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# A fake Lake project with a blueprint and a fake elan toolchain for the blueprint tests.
 # Usage: bash tests/fixtures/blueprint/mkproj.sh <dir>
 #   <dir>/proj: lakefile.toml, lean-toolchain (v4.35.0), BlueprintMain.lean, blueprint/, A.lean, `.slow`
 #               (the first `vbp build` sleeps until cancelled; see fake-lake.sh)
 #   <dir>/elan/toolchains/leanprover--lean4---v4.35.0/bin/{lean,lake}: `lake` is fake-lake.sh
 #   <dir>/open.sh: an `IDEIL_OPEN_URL` opener appending its argument to <dir>/opened.txt
 # Run the app with ELAN_HOME=<dir>/elan IDEIL_OPEN_URL=<dir>/open.sh (IDEIL_B1_TAG tags the fake server).
+# IDEIL_MKPROJ_RESIDENT=1 gives the project a VersoBlueprint whose `vbp` has `--resident` and no
+# `.slow`.
+# Output: the project directory, <dir>/proj, on stdout. Exit status: 0, or the failing command's
+# (set -e).
+# Shell, not Lean: it writes a directory tree of files and executable scripts for other tests to
+# point the app at.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 dir="${1:?usage: mkproj.sh <dir>}"

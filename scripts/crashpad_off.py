@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
 """Detach this process (and so everything it starts) from an inherited crash handler, then exec.
 
-Test tooling only (round 6 X1, docs/decisions/WP6-X1-crash-dumps.md); never shipped in the app.
+Test tooling only; never shipped in the app. Python because it uses ctypes to call the Mach task
+exception-port APIs before exec, which needs no build and no Lean binding.
 
 A shell inside a VS Code terminal inherits the Mach task exception ports that VS Code's Crashpad
 handler set for EXC_CRASH / EXC_RESOURCE / EXC_GUARD: they survive fork and exec, so every
-descendant that aborts or faults gets a full memory dump (1-2 GiB for a `lean` with a deep stack)
-in ~/Library/Application Support/Code/Crashpad. Setting those three exception types back to
+descendant that aborts or faults gets a full memory dump (1-2 GiB for a `lean` with a deep stack) in
+~/Library/Application Support/Code/Crashpad. Setting those three exception types back to
 MACH_PORT_NULL on our own task makes crashes fall through to the host handler (ReportCrash writes
-its small .ips report, as for any program started from Finder or launchd); children inherit it.
+its small .ips report, as for any program started from Finder or launchd); children inherit it. Run
+by the shell test scripts around the test commands, and imported by tests/pty/harness_py.py.
 
     crashpad_off.py CMD ARGS...   reset, set IDEIL_CRASHPAD_OFF=1, exec CMD (always execs)
     crashpad_off.py --status      print `crashpad-handler: none` or `crashpad-handler: inherited`

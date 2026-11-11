@@ -1,10 +1,17 @@
-"""Round 4 pass F-V (fixes for the real-input verification V, docs/qa/BUGS.md QA7-501..505):
-QA7-501, the session of a folder reached by another spelling (`/tmp/…` vs `/private/tmp/…`).
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Terminal test that a session is found again when its folder is reached by another path spelling.
+
+A.lean and B.lean open under `/tmp/<dir>/proj` and Ctrl-Q saves the session; relaunching on A.lean
+spelled `/private/tmp/<dir>/proj/A.lean` gets B's tab back (one session file, keyed on the real
+path). Skipped unless /tmp resolves to /private/tmp (macOS).
 
     python3 -m unittest discover -s tests/pty -p test_fvr4.py -v
 
-A.lean and B.lean open under `/tmp/<dir>/proj`, Ctrl-Q saves the session; the relaunch on A.lean
-spelled `/private/tmp/<dir>/proj/A.lean` gets B's tab back (one session file, keyed on the real path).
+Python because the tests drive the real `ideil` binary through a pseudo-terminal from outside the
+process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this
+repository.
 """
 
 import os
@@ -20,6 +27,7 @@ from harness_py import App  # noqa: E402
 @unittest.skipUnless(os.path.realpath("/tmp") == "/private/tmp", "needs /tmp -> /private/tmp (macOS)")
 class FVSessionSpellingTest(unittest.TestCase):
     def setUp(self):
+        """Create `/tmp/<dir>/proj` with A.lean and B.lean and the session directory path."""
         self.tmp = tempfile.mkdtemp(prefix="ideil-fv-", dir="/tmp")
         self.proj = os.path.join(self.tmp, "proj")
         os.makedirs(self.proj)
@@ -31,17 +39,24 @@ class FVSessionSpellingTest(unittest.TestCase):
         self.apps = []
 
     def tearDown(self):
+        """Dump each app's screen, close it and remove the temporary directory."""
         for a in self.apps:
             a.dump("fvr4-%s" % self.id().split(".")[-1])
             a.close()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def open(self, paths):
+        """Start the app on `paths` with the engine off and the temporary session directory; does
+        not wait for the editor.
+        """
         a = App(paths, 100, 30, env={"IDEIL_ENGINE": "off", "IDEIL_SESSION": self.sessions})
         self.apps.append(a)
         return a
 
     def test_qa7_501_other_spelling_restores_the_tabs(self):
+        """Quitting with two tabs saves one session file, and launching on the same file under the
+        `/private` spelling restores both tabs without a second session file.
+        """
         a = self.open([os.path.join(self.proj, "A.lean"), os.path.join(self.proj, "B.lean")])
         a.wait_for(r"A\.lean  B\.lean")
         a.send_keys("<C-q>")

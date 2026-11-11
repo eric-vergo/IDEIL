@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# QA-0: run ideil-gui under a step script (IDEIL_GUI_SCRIPT, IdeilGui/Script.lean, docs/QA-GUI.md)
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# Run ideil-gui under a step script (IDEIL_GUI_SCRIPT, IdeilGui/Script.lean, docs/QA-GUI.md)
 # and print the PNG every `shot` step wrote. Deterministic repros and CI; for real-input QA passes
 # use scripts/mac-drive.sh.
 # Usage: bash scripts/gui-drive.sh <script> [file.lean ...]
@@ -8,12 +11,14 @@
 #   GUI_DRIVE_TIMEOUT: seconds before the app is killed (default 120).
 #   GUI_DRIVE_ENV: extra "K=V K=V" settings for the app (e.g. IDEIL_GUI_SHOT_CANVAS=1).
 #   GUI_DRIVE_NOFILE=1: launch with no file argument (no scratch.lean either).
-#   GUI_DRIVE_CWD=<dir>: the app's working directory (WP4-W1: with GUI_DRIVE_NOFILE, the Welcome
-#     tab's workspace root; default: the repository)
+#   GUI_DRIVE_CWD=<dir>: the app's working directory (with GUI_DRIVE_NOFILE, the Welcome tab's
+#     workspace root; default: the repository)
 #   GUI_DRIVE_WORK=<dir>: copy into (and keep) this work directory instead of a fresh temp one
 #     (two runs on the same files, e.g. session restore).
 #   A directory argument is passed through unchanged (the folder argument), not copied.
-# Exit code: the app's (124 when the timeout killed it).
+# Exit code: the app's (124 when the timeout killed it); 2 on a usage error; 1 when the build fails.
+# Shell, not Lean: it builds and launches the app, bounds it with a timeout and collects its shots,
+# driving it from outside as a black box.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 root="$(cd "$(dirname "$0")/.." && pwd)"

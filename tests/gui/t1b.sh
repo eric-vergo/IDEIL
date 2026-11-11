@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
-# WP5-T1b: scripted GUI flows that assert on behaviour (docs/decisions/WP5-T1b-harness.md): every check is an
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# Scripted GUI flows that assert on behaviour: every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. Hold the GUI lock (gui-smoke does).
 # Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web noper fresh infoview chrome search outline v5 (default: all)
+# Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
+# Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
+# Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
+# from outside through gui-drive.sh.
 set -u
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
@@ -28,6 +35,8 @@ bpproj() {
   mkdir -p "$w/proj/_out/site" "$w/proj/B8"; cp -R tests/fixtures/web-site "$w/proj/_out/site/html-multi"
   cp tests/fixtures/web-site/B8/Alpha.lean "$w/proj/B8/Alpha.lean"; echo "$w"
 }
+# bpenv <dir>: print the app settings for a fake blueprint project made by mkproj.sh in <dir>: the
+# embedded engine, ELAN_HOME, the URL opener and the tag of the fake server.
 bpenv() { echo "IDEIL_ENGINE=embedded ELAN_HOME=$1/elan IDEIL_OPEN_URL=$1/open.sh IDEIL_B1_TAG=ideil-b1-$(basename "$1")"; }
 for f in $flows; do
   case "$f" in

@@ -1,5 +1,8 @@
 #!/bin/sh
-# Round 4 B1: a fake `lake` for the blueprint tests (tests/pty/test_b1.py, tests/gui/blueprint_build_mouse.txt
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# A fake `lake` for the blueprint tests (tests/pty/test_b1.py, tests/gui/blueprint_build_mouse.txt
 # through scripts/gui-smoke.sh). Installed by mkproj.sh as $ELAN_HOME/toolchains/<toolchain>/bin/lake, which
 # `Ideil.Project.binDir` resolves for a project whose `lean-toolchain` names that toolchain.
 #   lake exe vbp build --verbose [--serve]   progress lines, an `error: file:l:c:` line, then
@@ -11,19 +14,23 @@
 #     - else: the site is written and the build exits 0.
 #   lake build                               one line, exit 0.
 #   anything else (`--no-build setup-file`, `env printenv`): exit 1 (the embedded engine runs without a search path).
-# Round 5 B9: every invocation is appended to $IDEIL_FAKE_LAKE_LOG when set (`lake <args>`: "no vbp ran" is
+# Every invocation is appended to $IDEIL_FAKE_LAKE_LOG when set (`lake <args>`: "no vbp ran" is
 # asserted on it); a `.sleep` file in the project root makes `vbp build` sleep that many seconds first (a build
 # long enough to see `rebuilding`); a `.change` file names a site page (`Two/index.html`) the build rewrites with
-# new bytes (a page a rebuild changed), then is removed. WP5-T1b: `.change2` becomes `.change` for the build after;
-# a `FAIL` in a blueprint/*.lean file makes `vbp build` print an error and exit 1.
-# Round 6 S5: `lake exe vbp build --verbose … --resident` is a resident session: one build, the line
+# new bytes (a page a rebuild changed), then is removed. `.change2` becomes `.change` for the build
+# after; a `FAIL` in a blueprint/*.lean file makes `vbp build` print an error and exit 1.
+# `lake exe vbp build --verbose … --resident` is a resident session: one build, the line
 # `vbp resident: done exit=0 mode=full …`, then one build per stdin line (`request <line>` appended to
 # $IDEIL_FAKE_LAKE_LOG, `mode=chapters` for `build`, `mode=full` for `build --full`) until EOF; its pid
 # goes to `.resident.pid` in the project root.
+# Shell, not Lean: it stands in for a program the app spawns (lake), so it has to be an executable
+# script that tests put on the toolchain path; it must not depend on a built IDEiL.
 [ -n "${IDEIL_FAKE_LAKE_LOG:-}" ] && echo "lake $*" >> "$IDEIL_FAKE_LAKE_LOG"
 case "$*" in
   *--resident*)
     echo $$ > .resident.pid
+    # site: write the fake built site under _out/site/html-multi (an index.html when missing and a
+    # fresh blueprint-manifest.json carrying the current time in nanoseconds).
     site() {
       mkdir -p _out/site/html-multi/-verso-data
       [ -e _out/site/html-multi/index.html ] || printf '<html><body>fake blueprint</body></html>\n' > _out/site/html-multi/index.html

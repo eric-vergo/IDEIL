@@ -1,7 +1,18 @@
-"""QA-1 (round 6): the terminal `ideil` with the math preview, driven through tests/pty/harness_py.py.
-Prints the screen after each step (for reading) and a few measured timings. Run from the worktree root:
-  python3 docs/qa/round7/tools/tui_math.py <workdir> > out.txt
-The workdir holds copies of the test files (they get edited)."""
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""QA driver for the math preview in the terminal `ideil`.
+
+    python3 docs/qa/round7/tools/tui_math.py <workdir> [case ...] > out.txt
+
+Run from the repository root through tests/pty/harness_py.py. It prints the screen after each step
+(for reading) and a few measured timings. The workdir holds copies of the test files, which get
+edited. With no case names after the workdir it runs typing, fixtures, approx, long_doc and toggle;
+`abbrev`, `mouse`, `verso_and_config` and `diag` can be named too. A failing case is reported and
+the next one runs. Run by hand, never by a test suite or shipped in the app. Python because it
+drives the real `ideil` through tests/pty/harness_py.py (pexpect and pyte) from outside the process
+under test, and there is no Lean equivalent.
+"""
 import os
 import sys
 import time
@@ -14,16 +25,21 @@ ENV = {"IDEIL_ENGINE": "off", "IDEIL_MATH_PREVIEW": "on"}
 
 
 def show(app, title):
+    """Print the heading `title` and the whole screen."""
     print("=" * 20, title)
     print(app.text())
     sys.stdout.flush()
 
 
 def settle(app, t=0.6):
+    """Wait `t` seconds for the app to repaint."""
     time.sleep(t)
 
 
 def typing():
+    """Type TeX formulas into a docstring and a line comment of Typing.lean, move the caret, undo,
+    redo and save, printing the screen after each step and the file on disk.
+    """
     app = App(os.path.join(W, "Typing.lean"), 100, 30, env=ENV)
     app.wait_for("Docstring")
     show(app, "T0 open Typing.lean, preview on by env")
@@ -63,6 +79,9 @@ def typing():
 
 
 def fixtures():
+    """Open each fixture file (Doc.lean, Notes.md, Chapter.lean, Bad.lean) with the preview on, and
+    Doc.lean with it off, printing the screens.
+    """
     for f in ["Doc.lean", "Notes.md", "Chapter.lean", "Bad.lean"]:
         app = App(os.path.join(W, f), 110, 32, env=ENV)
         time.sleep(1.2)
@@ -75,6 +94,9 @@ def fixtures():
 
 
 def approx():
+    """Write Approx.md with a list of formulas (each followed by its source in a code span), open it
+    with the preview on and print the screen.
+    """
     p = os.path.join(W, "Approx.md")
     tex = [r"\sum_{i=0}^n i^2", r"\frac{a+b}{c}", r"\sqrt[3]{x}", r"\int_0^\infty e^{-x^2}dx",
            r"\mathbb{N} \subseteq \mathbb{Z}", r"\forall \epsilon > 0, \exists \delta", r"\binom{n}{k}",
@@ -93,6 +115,9 @@ def approx():
 
 
 def long_doc():
+    """Page through Long.lean, print the round-trip timing and memory, then time how long typed
+    formulas take to appear.
+    """
     app = App(os.path.join(W, "Long.lean"), 120, 40, env=ENV)
     app.wait_for("Lemma")
     show(app, "L0 Long.lean top")
@@ -120,6 +145,9 @@ def long_doc():
 
 
 def toggle():
+    """Toggle the math preview from the palette in Doc.lean and search for text inside a concealed
+    formula, printing the screens.
+    """
     app = App(os.path.join(W, "Doc.lean"), 110, 32, env={"IDEIL_ENGINE": "off"})
     time.sleep(1)
     app.send_keys("<F1>")
@@ -177,6 +205,9 @@ def mouse():
     time.sleep(1.2)
 
     def click(col, row, title):
+        """Send an SGR mouse press and release at the 0-based cell (`col`, `row`) and print the
+        status position and rows 2 to 7 under the heading `title`.
+        """
         # SGR 1006, 1-based: press and release
         app.proc.send(("\x1b[<0;%d;%dM\x1b[<0;%d;%dm" % (col + 1, row + 1, col + 1, row + 1)).encode())
         time.sleep(0.6)
@@ -194,6 +225,10 @@ def mouse():
 
 
 def verso_and_config():
+    """Type a Verso formula into Chapter.lean, then toggle the preview through the palette with a
+    private config file and print the config and the first rows after relaunches with and without
+    IDEIL_MATH_PREVIEW=off.
+    """
     p = os.path.join(W, "Chapter.lean")
     app = App(p, 110, 32, env=ENV)
     time.sleep(1)
@@ -235,6 +270,9 @@ def verso_and_config():
 
 
 def diag():
+    """Open two files with an unterminated or trailing math comment on the embedded engine with the
+    error lens on, and print the screens.
+    """
     p = os.path.join(W, "Diag.lean")
     open(p, "w").write("def a := 1\n\n/-- Ends here $x^2$ and $\\alpha$ -/\n")
     p2 = os.path.join(W, "Diag2.lean")

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
 # Build the IDEiL manual and check it (the docs gate).
 #
 #   bash scripts/docs-build.sh [--force] [--fingerprint]
@@ -19,13 +22,17 @@
 #   4. checks the site: the landing page, each part, the logo, the local copy of `marked`, the dark
 #      theme (theme-toggle.js, the dark rules in book.css), and that no page loads a script or a
 #      stylesheet from the network other than Verso's CDN tag for `marked` (harmless: the local copy
-#      defines the same global, so the manual works offline; docs/decisions/WP6-D1-manual.md),
+#      defines the same global, so the manual works offline),
 #      and that every screenshot a page shows is in the site;
 #   5. runs scripts/docs-coverage.sh (every docs/FEATURES.md row documented, the generated Key and
 #      Command References current; IDEIL_DOCS_COVERAGE=off skips it).
 # --fingerprint prints the fingerprint and exits (bundle-app.sh uses it).
 # Not part of `lake build` of the app; scripts/qa.sh runs it as the stage `docs` (IDEIL_QA_DOCS=off
 # skips it). The first build fetches and builds verso (~1 GB under manual/.lake, a few minutes).
+# Exit status: 0 when fresh or built and every check passed, 1 on a failed build or check, 2 on a
+# bad option.
+# Shell, not Lean: it orchestrates lake, shasum and grep over the generated site, and must run
+# without a built IDEiL.
 set -eu
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -36,7 +43,7 @@ for a in "$@"; do
   case "$a" in
     --force) force=1 ;;
     --fingerprint) printfp=1 ;;
-    -h|--help) sed -n '2,28p' "$0"; exit 0 ;;
+    -h|--help) sed -n '5,35p' "$0"; exit 0 ;;
     *) echo "usage: $0 [--force] [--fingerprint]" >&2; exit 2 ;;
   esac
 done

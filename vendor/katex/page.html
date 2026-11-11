@@ -1,9 +1,12 @@
 <!doctype html>
-<!-- IDEiL's math page (not part of KaTeX): loaded once into the GUI's offscreen WKWebView
-     (c/ideil_gui_math.m, docs/decisions/WP6-M2-renderer.md). ideilRender(items) typesets a batch of
-     formulas with the bundled KaTeX, one absolutely placed box each, and returns their rectangles
-     (CSS px = points) for the snapshots. No remote loads: the policy below allows only this
-     directory's script, style sheet and fonts. -->
+<!-- Copyright (c) 2026 Eric Vergo. All rights reserved.
+     Released under Apache 2.0 license as described in the file LICENSE.
+     Authors: Eric Vergo
+     IDEiL's math page (not part of KaTeX, which keeps its own MIT licence): loaded once into the GUI's
+     offscreen WKWebView (c/ideil_gui_math.m). ideilRender(items) typesets a batch of formulas with the
+     bundled KaTeX, one absolutely placed box each, and returns their rectangles (CSS px = points) for the
+     snapshots. HTML and JavaScript because it runs inside the web view that hosts KaTeX. No remote loads:
+     the policy below allows only this directory's script, style sheet and fonts. -->
 <html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy"
   content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'">

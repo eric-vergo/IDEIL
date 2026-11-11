@@ -1,41 +1,46 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
 """Draw the IDEiL app icon (mac/IDEiL.icns) and its welcome-page mark (mac/logo.png).
 
-The icon is a 1024 px canvas holding the standard 824 px macOS rounded square
-(radius 185) with a soft drop shadow, a gradient fill, and a turnstile (⊢).
+Run by scripts/bundle-app.sh when either file is missing, or by hand; a developer tool, never
+shipped in the app. Python because it is image drawing with Pillow and a few standard-library calls,
+with no build needed.
 
-The shipped icon is the variant "ideil" (the default; round 6 A1b, Eric's pick):
-C's geometry (45 px strokes, slightly rounded ends) on C's diagonal navy/teal
-gradient flipped (light teal top left, navy bottom right) with the light stop
-deepened to (6,128,132), and the turnstile in solid gold (255,196,92). It is the
-exploration variant c-flip-gold-tuned under its final name.
+The icon is a 1024 px canvas holding the standard 824 px macOS rounded square (radius 185) with a
+soft drop shadow, a gradient fill, and a turnstile (⊢).
 
-Exploration variants (WP6-A1, kept for the record; docs/decisions/WP6-A1-logo.md):
-  a, b, c  no text; the turnstile is drawn as two vector bars (see VARIANTS),
-           optically centred, with progressively thicker strokes and a wider
-           colour range in the background (WP6-A1, docs/decisions/WP6-A1-logo.md).
-  <v>-flip-gold, <v>-flip-whitegold  (v = a, b, c; round two, WP6-A1c)
-           variant v with its background gradient reversed (light end where the
-           dark end was) and the turnstile in the old wordmark's amber (255,196,92),
-           solid, or as a white -> amber gradient along the background's axis with
-           the white end over the dark end of the background.
-  c-flip-gold-tuned
-           c-flip-gold with the light (teal) stop deepened from (8,156,154) to
-           (6,128,132): a suggested adjustment that lifts the weakest gold-on-teal
-           contrast (top of the stem) from about 4.0:1 to about 4.6:1. Chosen: "ideil".
-The round-five icon (Apple Symbols glyph plus the old wordmark) is no longer drawn
-here; it is in git history before round 6 A1b, and the first row of the committed
-docs/qa/round7/logo/contact-sheet.png shows it.
+The shipped icon is the variant "ideil" (the default): the geometry of variant c (45 px strokes,
+slightly rounded ends) on c's diagonal navy/teal gradient flipped (light teal top left, navy bottom
+right) with the light stop deepened to (6,128,132), and the turnstile in solid gold (255,196,92).
 
-For the vector variants every icon size is rendered directly from the vector
-description (supersampled, then box-filtered down), and at small sizes the bar
-edges are snapped to the pixel grid so 16 and 32 px stay crisp.
+The other variants are exploration variants kept for comparison:
+
+    a, b, c  no text; the turnstile is drawn as two vector bars (see VARIANTS), optically
+             centred, with progressively thicker strokes and a wider colour range in the
+             background.
+    <v>-flip-gold, <v>-flip-whitegold  (v = a, b, c)
+             variant v with its background gradient reversed (light end where the dark end
+             was) and the turnstile in amber (255,196,92), solid, or as a white to amber
+             gradient along the background's axis with the white end over the dark end of the
+             background.
+    c-flip-gold-tuned
+             c-flip-gold with the light (teal) stop deepened from (8,156,154) to (6,128,132),
+             which lifts the weakest gold-on-teal contrast (top of the stem) from about 4.0:1
+             to about 4.6:1. This is the shipped "ideil".
+
+For the vector variants every icon size is rendered directly from the vector description
+(supersampled, then box-filtered down), and at small sizes the bar edges are snapped to the pixel
+grid so 16 and 32 px stay crisp.
 
 Usage:
-  python3 scripts/mac-icon.py [out.icns] [--variant ideil|a|b|c|...] [--png out.png]
-  python3 scripts/mac-icon.py --logo mac/logo.png [--size 256]   # the welcome-page mark
-  python3 scripts/mac-icon.py --sheet DIR     # contact sheet + 1024 px PNG of each variant
-  python3 scripts/mac-icon.py --sheet2 DIR    # round-two sheet (flipped / gold) + C PNGs
+
+    python3 scripts/mac-icon.py [out.icns] [--variant ideil|a|b|c|...] [--png out.png]
+    python3 scripts/mac-icon.py --logo mac/logo.png [--size 256]   # the welcome-page mark
+    python3 scripts/mac-icon.py --sheet DIR     # contact sheet + 1024 px PNG of each variant
+    python3 scripts/mac-icon.py --sheet2 DIR    # second sheet (flipped / gold) + C PNGs
+
 Needs Pillow; writing .icns also needs macOS `iconutil`.
 """
 import argparse, math, os, subprocess, tempfile

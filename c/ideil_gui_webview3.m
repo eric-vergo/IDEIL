@@ -1,17 +1,15 @@
-/* IDEiL web tabs, part 3 (round 5 B8), ideil-gui only. Objective-C, ARC, under 100 lines; docs/PURITY.md.
- * The host view of each tab's WKWebView in the main window (c/ideil_gui_webview.m): it keeps the keys,
- * clicks and scrolls the page leaves from the GLFW view (its next responder: letters would type into the
- * editor), reports a click in the page ("focus id") and, with the page holding the keys, sends Cmd-C/V/X/
- * A/Z/Shift-Z to the page (Cmd-F: the find bar of c/ideil_gui_webfind.m), leaves Cmd-Q/H/M/, to the menu bar and queues the other Cmd/Ctrl/F-keys for
- * IDEiL ("key id <packed>": WebKit would keep them, GLFW never sees the modifiers). ideil_webview_key:
- * the same edit keys for c/ideil_gui_menu.m's -fire: (a detached window's page). */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * The host view of each tab's WKWebView (c/ideil_gui_webview.m): it keeps the keys, clicks and scrolls the
+ * page leaves from the GLFW view (its next responder: letters would type into the editor), reports a click in
+ * the page ("focus id"), and with the page holding the keys sends Cmd-C/V/X/A/Z/Shift-Z to the page (Cmd-F:
+ * the find bar), leaves Cmd-Q/H/M/, to the menu bar and queues the other Cmd/Ctrl/F-keys for IDEiL ("key id
+ * <packed>": WebKit would keep them, GLFW never sees them). Main thread. Objective-C (ARC): NSView
+ * subclassing and the responder chain are AppKit API. */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
-#import <WebKit/WebKit.h>
+#include "ideil_gui_mac.h"
 #include <stdint.h>
-void ideil_webview_push(NSString *kind, long i, NSString *arg);
-BOOL ideil_webview_edit(NSString *key, NSEventModifierFlags m);
-BOOL ideil_webview_find(void);  /* c/ideil_gui_webfind.m (round 5 B7) */
 /* A key the page left, packed as IdeilGui.Keys (ASCII = GLFW/raylib key code for printable keys; bit 24
  * Ctrl or Cmd, 25 Shift, 26 Alt, 27 Cmd), pushed as "key id <n>"; 0 when it is not one for IDEiL. */
 static uint32_t packed(NSEvent *e) {
@@ -43,17 +41,17 @@ static uint32_t packed(NSEvent *e) {
   [self forward:e];  /* IDEiL's keys, as typed in the editor */
   return YES;
 }
+/* keyUp:, scrollWheel:, mouseDown:, rightMouseDown: what the page left is swallowed (not the editor's). */
 - (void)keyUp:(NSEvent *)e {}
 - (void)scrollWheel:(NSEvent *)e {}
 - (void)mouseDown:(NSEvent *)e {}
 - (void)rightMouseDown:(NSEvent *)e {}
-- (NSView *)hitTest:(NSPoint)p {  /* round 5 V4: a press in an overlay's hole goes to the GL view */
+- (NSView *)hitTest:(NSPoint)p {  /* a press in an overlay's hole goes to the GL view */
   NSPoint q = [self convertPoint:p fromView:self.superview];
   for (NSValue *r in self.holes) if (NSPointInRect(q, r.rectValue)) return nil;
   NSView *h = [super hitTest:p];
-  /* F-3 (QA8-315): a press that lands on the host itself (the page view's frame not covering it)
-   * was swallowed by mouseDown {} below: only "focus", no navigation. It goes to the page now, and
-   * the trace says which view took the press ("focus <id> host|page"). */
+  /* a press that lands on the host itself (the page view's frame not covering it) goes to the page, not
+   * to mouseDown {} above; the event says which view took it ("focus <id> host|page") */
   BOOL host = h == self && self.subviews.count > 0;
   if (host) { NSView *w = self.subviews.firstObject; w.frame = self.bounds; h = [w hitTest:q] ?: w; }
   if (h && NSApp.currentEvent.type == NSEventTypeLeftMouseDown) ideil_webview_push(@"focus", self.tab, host ? @"host" : @"page");
@@ -67,7 +65,7 @@ NSView *ideil_webview_host(long i) {  /* main thread; made on first use */
   if (!o) { o = g_hosts[@(i)] = [IdeilWebHost new]; o.tab = i; }
   return o;
 }
-void ideil_webview_host_drop(long i) { [g_hosts[@(i)] removeFromSuperview]; [g_hosts removeObjectForKey:@(i)]; }
+void ideil_webview_host_drop(long i) { [g_hosts[@(i)] removeFromSuperview]; [g_hosts removeObjectForKey:@(i)]; }  /* tab i's host removed and dropped */
 /* YES when the key window's first responder is inside a WKWebView. */
 BOOL ideil_webview_focused(void) {
   NSResponder *f = NSApp.keyWindow.firstResponder;
@@ -80,12 +78,12 @@ BOOL ideil_webview_edit(NSString *key, NSEventModifierFlags m) {
   if (!ideil_webview_focused() || !(m & NSEventModifierFlagCommand) || (m & (NSEventModifierFlagOption | NSEventModifierFlagControl))) return NO;
   BOOL sh = (m & NSEventModifierFlagShift) != 0;
   NSString *k = key.lowercaseString;
-  if ([k isEqualToString:@"f"] && !sh) return ideil_webview_find();  /* B7: the page's find bar */
+  if ([k isEqualToString:@"f"] && !sh) return ideil_webview_find();  /* the page's find bar */
   NSDictionary<NSString *, NSString *> *sel = sh ? @{@"z": @"redo:"}
     : @{@"c": @"copy:", @"v": @"paste:", @"x": @"cut:", @"a": @"selectAll:", @"z": @"undo:"};
   NSString *s = sel[k];
   if (s) [NSApp sendAction:NSSelectorFromString(s) to:nil from:nil];  /* the page's: never the editor's */
   return s != nil;
 }
-BOOL ideil_webview_key(NSMenuItem *it) { return ideil_webview_edit(it.keyEquivalent, it.keyEquivalentModifierMask); }
+BOOL ideil_webview_key(NSMenuItem *it) { return ideil_webview_edit(it.keyEquivalent, it.keyEquivalentModifierMask); }  /* the edit keys for a menu item's -fire: */
 #endif

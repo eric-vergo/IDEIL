@@ -1,14 +1,12 @@
-/* IDEiL GUI UI glyphs through CoreText (round 5 V4, docs/decisions/WP5-V4-text.md), linked only
- * into ideil-gui. Under 100 lines; see docs/PURITY.md. VS Code's UI text is Chromium's: the system
- * font (`-apple-system`: SF Pro, its optical size for the point size: SF Pro Text at 13) laid out
- * with the font's tracking and rasterised by CoreText with font smoothing (the stem darkening macOS
- * applies). stb_truetype reads only SFNS.ttf's default instance, without hinting or smoothing, so
- * the same text came out thinner and wider. Here one glyph at a time: the system font at `pt`
- * points and `weight` (400 regular, 600 semibold, 700 bold), or the font CoreText's cascade picks
- * for a character it lacks, drawn black on white with smoothing in an RGB bitmap at `k` device
- * pixels per point; the coverage mask is 255 - green (Skia's way of keeping CoreText's smoothing
- * for text on any background). The advance is a one-character line's width (with the size's
- * tracking). Thread-safe (CoreText); called from the main thread. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * One glyph at a time through CoreText, for the UI and editor text atlas (c/ideil_gui_uitext.c): the
+ * system font at `pt` points and `weight` (400 regular, 600 semibold, 700 bold), a font file (1 the editor
+ * font, 2 the Codicons), or the font CoreText's cascade picks for a character the font lacks; drawn black on
+ * white with font smoothing in an RGB bitmap at `k` device pixels per point, coverage = 255 - green (Skia's
+ * way of keeping CoreText's smoothing on any background); the advance from a one-character line. CoreText
+ * is thread-safe; called from the main thread. Objective-C: CoreText and NSFont have no Lean binding. */
 #import <Cocoa/Cocoa.h>
 #import <CoreText/CoreText.h>
 #include <stdlib.h>
@@ -18,7 +16,7 @@ typedef struct { float adv, asc, desc; int w, h, ox, oy; unsigned char *mask; } 
 static char g_file[3][1024];
 /* Font `fid`'s file (a .ttc: its first face): 1 the editor font, 2 the Codicons; 0 is the system font. */
 void ideil_ct_set_font(int fid, const char *path) { if (fid > 0 && fid < 3) snprintf(g_file[fid], 1024, "%s", path ? path : ""); }
-static NSFont *base(float pt, int weight, int fid) {
+static NSFont *base(float pt, int weight, int fid) {  /* font fid at pt points and weight; nil if none */
   NSFontWeight w = weight >= 650 ? NSFontWeightBold : weight >= 500 ? NSFontWeightSemibold : NSFontWeightRegular;
   if (fid == 0) return [NSFont systemFontOfSize:pt weight:w];
   CTFontRef f = NULL;

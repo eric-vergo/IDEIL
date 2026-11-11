@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
 # Generate the manual's Key Reference and Command Reference chapters from IDEiL's registry, so the
 # tables cannot drift from the code.
 #
@@ -14,6 +17,11 @@
 # The keys are shown as the app shows them (`KeyMap.guiKeysFor`: the app's own bindings first, then
 # the shared ones, `Ctrl-` written `Cmd-` except for the keys macOS keeps, `KeyMap.macLabel`; `Alt`
 # written `Option`) and as the terminal shows them (`KeyMap.tuiKeysFor`).
+# Environment: LAKE (default ~/.elan/bin/lake).
+# Exit status: 0 when written (or current under --check), 1 on a failed build or dump or a stale
+# file.
+# Shell, not Lean: it builds the dump with lake and feeds it to an embedded python3 that writes the
+# chapters; the generator must run when the Lean sources it documents are fresh from the build.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2

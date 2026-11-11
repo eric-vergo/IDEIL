@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
-# QA-1 (round 6) helper: one pinned IDEiL test instance at a time, driven only through the guarded
-# scripts/mac-drive.sh (docs/QA-GUI.md "Safety"). Never touches a process it did not start.
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# Test helper: keeps one pinned IDEiL test instance alive at a time and drives it only through the
+# guarded scripts/mac-drive.sh (docs/QA-GUI.md "Safety"). Never touches a process it did not start.
 #   q.sh start <app|bin> [K=V ...] -- <args...>   launch (isolated env + IDEIL_GUI_INJECT), pin its pid
 #   q.sh pid | stop | alive
 #   q.sh shot <name>                              window capture -> $Q/shots/<name>.png
 #   q.sh <any mac-drive.sh verb> ...              with IDEIL_PID / IDEIL_GUI_INJECT pinned
 #   q.sh inj <line>                               append a raw line to the inject file (drag/zoom/...)
 #   q.sh tgt <name>                               "x y w h" of a named target (window points)
+#   q.sh log [n]                                  the last n lines (default 40) of its log
+# Environment: Q is the work directory (default /tmp/qa1: pid, inject, logs/, shots/, cfg/ ...).
+# Exit status: 0 on success; 1 when no instance is pinned, one is still alive on `start`, or the new
+# process cannot be found; other verbs return mac-drive.sh's status.
 # The caller holds /tmp/ideil-gui.lock while an instance is alive.
+# Shell, not Lean: it launches and signals processes (open, kill) and calls mac-drive.sh, from
+# outside the app and without anything of IDEiL running.
 set -u
 Q=${Q:-/tmp/qa1}
 root="$(cd "$(dirname "$0")/../../../.." && pwd)"

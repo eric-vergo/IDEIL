@@ -1,23 +1,26 @@
 #!/usr/bin/env bash
-# QA-0: drive the real IDEiL app with real input (docs/QA-GUI.md). bash + osascript (AppleScript
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# Drive the real IDEiL app with real input (docs/QA-GUI.md). bash + osascript (AppleScript
 # for System Events, JXA scripts/mac-drive.js for Quartz windows and mouse events); no C.
 # Needs the terminal to have Accessibility (System Events, CGEventPost) and Screen Recording
 # (screencapture of another app's window).
 #
 #   activate                  bring IDEiL to the front
 #   window                    "id x y w h" of the IDEiL window (screen points, title bar included)
-#   webwindow                 the same for the web window (round 4 B3: titled Web View, Blueprint
+#   webwindow                 the same for the web window (titled Web View, Blueprint
 #                             or Documentation; else the smallest other IDEiL window)
 #   webshot <png>             screencapture of the web window only
 #   cell <col> <row>          "x y": screen point of a cell centre (from the app's geometry file;
-#                             round 5 V3: through the tile showing that cell, from the targets file)
-#   target <name>             "x y": screen point of a named chrome target's centre (round 5 V3,
-#                             Ideil/UI/PxTargets.lean: status:gotoLine, tab:ok.lean, ...)
+#                             through the tile showing that cell, from the targets file)
+#   target <name>             "x y": screen point of a named chrome target's centre
+#                             (Ideil/UI/PxTargets.lean: status:gotoLine, tab:ok.lean, ...)
 #   clicktarget <name> [n]    click a named target (target + click)
 #   targets                   the named targets of the current frame, one per line
 #   click <x> <y> [n]         left click (n = 2/3: double/triple) at a screen point
 #   tap <x> <y> [ms]          left press of `ms` milliseconds (default 8; 1 ms = a trackpad tap), no
-#                             pointer motion before it (round 5 F-3, QA8-302)
+#                             pointer motion before it
 #   itap <target> <ms> [n] [right]
 #                             n in-process taps of `ms` ms on a named target (the app started with
 #                             IDEIL_GUI_INJECT=<file>; c/ideil_gui_inject.m): AppKit's own event path,
@@ -26,7 +29,7 @@
 #   clickcell <col> <row> [n] click a cell centre (cell + click)
 #   drag <x1> <y1> <x2> <y2>  left drag
 #   move <x> <y>              pointer motion (hover)
-#   wheel <x> <y> <n> [shift] n wheel notches at a screen point (positive: down; WP4-W5)
+#   wheel <x> <y> <n> [shift] n wheel notches at a screen point (positive: down)
 #   key <key> [cmd] [shift] [alt] [ctrl]
 #                             a named key (Enter Esc Tab Space BS Del Up Down Left Right Home End
 #                             PgUp PgDn F1..F12 Grave) by key code, harness names with C-/S-/A-
@@ -34,25 +37,35 @@
 #   type <text>               keystroke the text
 #   menu <Menu> <Item>        click a menu-bar item of the IDEiL process
 #   menus                     the IDEiL process's menu bar item names, one per line
-#   axsize <w> <h>            set the IDEiL window's size (points) through Accessibility (round 6 A4)
+#   axsize <w> <h>            set the IDEiL window's size (points) through Accessibility
 #   shot <png>                screencapture of the IDEiL window only (-l <window id>)
 #   fullshot <png>            screencapture of the whole screen
 #   pid                       the IDEiL process id
 #   selftest                  print the events the helpers would post (nothing posted) and check the refusals
-# F-3 SAFETY (docs/QA-GUI.md "Safety", docs/decisions/WP5-F3-shutdown-incident.md): every pointer and key
+# SAFETY (docs/QA-GUI.md "Safety"): every pointer and key
 # event goes to the pinned pid only (CGEventPostToPid), only when it is frontmost, pointer events only inside
 # its windows, key codes from an allow-list, no Ctrl+Option+Cmd chord, no Cmd-Q with another modifier, no
 # System Events keystrokes; menus are IDEiL's own (never the Apple menu, never a power / session item).
-# IDEIL_PID=<pid> picks the process when several run (default: the newest).
+# Environment: IDEIL_PID=<pid> picks the process when several run (default: the newest);
+# IDEIL_GUI_INJECT=<file> for itap.
+# Exit status: 0 on success, 1 on an error (message on stderr), 2 without a verb (this usage is
+# printed); a refused event exits 3 inside mac-drive.js and is reported as an error.
+# Shell, not Lean: it orchestrates osascript, screencapture and ps to observe and drive the app from
+# outside, and must work with any build of it, installed or not.
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 bundle_id="io.github.eric-vergo.ideil"
 
+# die <message...>: print `mac-drive: <message>` on stderr and exit 1.
 die() { echo "mac-drive: $*" >&2; exit 1; }
+# jxa <verb> [args...]: run scripts/mac-drive.js under osascript (JXA) with no pinned pid, for the
+# read-only queries (window, webwindow, frontpid); prints the helper's output.
 jxa() { osascript -l JavaScript "$here/mac-drive.js" "$@"; }
 # F-3 SAFETY: every event-posting helper is pinned to the IDEiL pid (docs/QA-GUI.md "Safety")
 ev() { need_pid; IDEIL_DRIVE_PID="$pid" osascript -l JavaScript "$here/mac-drive.js" "$@"; }
 
+# ideil_pid: print the pid to drive: $IDEIL_PID when set, else the newest ideil-gui / IDEiL.app
+# process found with ps (smallest elapsed time); prints nothing when there is none.
 ideil_pid() {
   if [ -n "${IDEIL_PID:-}" ]; then echo "$IDEIL_PID"; return; fi
   # `ps` (pgrep is unreliable in sandboxed shells); the bundle runs Contents/MacOS/IDEiL (the GUI; WP3-U3b),
@@ -63,8 +76,11 @@ ideil_pid() {
       n = split(t, f, ":"); s = 0; for (i = 1; i <= n; i++) s = s * 60 + f[i]; s += d * 86400
       print s, $1 }' | sort -n | head -1 | awk '{ print $2 }'
 }
+# need_pid: set the global `pid` from ideil_pid, or die when no IDEiL process is running.
 need_pid() { pid="$(ideil_pid)"; [ -n "$pid" ] || die "no IDEiL process (start the app first)"; }
 
+# window: print `id x y w h` of the pinned IDEiL window (window id, then screen points, title bar
+# included) from mac-drive.js; dies when the process has no on-screen window.
 window() {
   need_pid
   local w; w="$(jxa window "$pid")"
@@ -72,6 +88,8 @@ window() {
   echo "$w"
 }
 
+# geometry_file: print the path of the app's geometry file ideil-gui-geometry-<pid>.txt, looked for
+# in $TMPDIR, the per-user temp directory and /tmp; dies when it is missing. Needs `pid`.
 geometry_file() {
   local d
   for d in "${TMPDIR:-}" "$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null)" /tmp/; do
@@ -95,6 +113,9 @@ content_origin() {
   awk -v w="$w" -v g="$g" 'BEGIN { split(w, W, " "); split(g, G, " "); k = G[5] / 100
     printf "%d %d\n", W[2], W[3] + W[5] - G[7] / k }'
 }
+# target <name>: print `x y`, the screen point (points) of the centre of the named chrome target:
+# the content origin plus the target's rectangle from the targets file; dies when the name is
+# unknown.
 target() {
   need_pid
   local o t; o="$(content_origin)"; t="$(targets_file)"
@@ -125,6 +146,9 @@ cell() {
     printf "%d %d\n", W[2] + (c + 0.5) * G[1] / k, y }'
 }
 
+# keycode <name>: print the US-layout virtual key code (decimal) of a named key (Enter, Tab, Esc,
+# arrows, Home/End, PgUp/PgDn, F1..F12, ...), else of a one-character name through lettercode;
+# returns 1 when there is none.
 keycode() {
   case "$1" in
     Enter|Return|CR) echo 36 ;; Tab) echo 48 ;; Space) echo 49 ;; BS|Backspace) echo 51 ;;
@@ -195,7 +219,7 @@ key() {
   fi
 }
 
-cmd="${1:-}"; [ -n "$cmd" ] || { sed -n '2,30p' "$0"; exit 2; }
+cmd="${1:-}"; [ -n "$cmd" ] || { sed -n '5,33p' "$0"; exit 2; }
 shift
 case "$cmd" in
   pid) need_pid; echo "$pid" ;;
@@ -273,7 +297,11 @@ case "$cmd" in
   selftest)  # F-3 SAFETY: the events the helpers WOULD post (nothing is posted), and the refusals
     export IDEIL_DRIVE_DRYRUN=1 IDEIL_DRIVE_DRYFRAME="100 100 800 600"; pid=${IDEIL_PID:-1}; export IDEIL_PID=$pid
     fails=0
+    # want_ok <cmd...>: selftest check that the command is allowed (it succeeds in the dry run):
+    # prints its output indented, else `FAIL (refused)` and counts a failure in `fails`.
     want_ok() { local o; if o="$("$@" 2>&1)"; then printf '%s\n' "$o" | sed 's/^/  /'; else echo "FAIL (refused): $*: $o"; fails=$((fails+1)); fi; }
+    # want_no <cmd...>: selftest check that the command is refused: it must fail with REFUSED /
+    # refused in its message; anything else prints FAIL and counts a failure in `fails`.
     want_no() { local o; if o="$("$@" 2>&1)"; then echo "FAIL (posted): $*"; fails=$((fails+1))
       elif printf '%s' "$o" | grep -q 'REFUSED\|refused'; then echo "  refused as wanted: $* -> ${o##*: }"
       else echo "FAIL (error, not a refusal): $*: $o"; fails=$((fails+1)); fi; }

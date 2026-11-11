@@ -1,14 +1,21 @@
-"""Round 6 S5: resident blueprint builds in the terminal, on a fake toolchain
-(tests/fixtures/blueprint/mkproj.sh with IDEIL_MKPROJ_RESIDENT=1: the project's VersoBlueprint has
-`vbp build --resident`, and the fake `lake` then runs a session that serves one build per stdin line,
-logging `request <line>` to IDEIL_FAKE_LAKE_LOG).
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Terminal tests of resident blueprint builds, on a fake toolchain.
+
+The project comes from tests/fixtures/blueprint/mkproj.sh with IDEIL_MKPROJ_RESIDENT=1: its
+VersoBlueprint has `vbp build --resident`, and the fake `lake` then runs a session that serves one
+build per stdin line, logging `request <line>` to IDEIL_FAKE_LAKE_LOG. Blueprint: Build starts one
+session (`lake exe vbp build --verbose --reproducible --resident`); a later build of a changed
+chapter is a `build` request to the same process, Rebuild (force) a `build --full` request; the
+trace names the mode; quitting ends the session. The one-shot path (no `--resident`) is covered by
+test_b1.py and test_f12.py.
 
     python3 -m unittest discover -s tests/pty -p test_s5.py -v
 
-Blueprint: Build starts one session (`lake exe vbp build --verbose --reproducible --resident`); a
-later build of a changed chapter is a `build` request to the same process, Rebuild (force) a
-`build --full` request; the trace names the mode; quitting ends the session.
-The one-shot path (no `--resident` in the project's VersoBlueprint) is test_b1.py / test_f12.py.
+Python because the tests drive the real `ideil` binary through a pseudo-terminal from outside the
+process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this
+repository.
 """
 
 import os
@@ -26,6 +33,9 @@ MKPROJ = os.path.join(ROOT, "tests", "fixtures", "blueprint", "mkproj.sh")
 
 class S5ResidentTest(unittest.TestCase):
     def setUp(self):
+        """Build a temporary fake resident blueprint project and choose the log and trace file
+        paths.
+        """
         self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-s5-"))
         subprocess.run(["bash", MKPROJ, self.tmp], check=True, capture_output=True,
                        env=dict(os.environ, IDEIL_MKPROJ_RESIDENT="1"))
@@ -35,6 +45,8 @@ class S5ResidentTest(unittest.TestCase):
         self.apps = []
 
     def tearDown(self):
+        """Close every app, kill a resident session left running and remove the temporary directory.
+        """
         for a in self.apps:
             a.close()
         pidf = os.path.join(self.proj, ".resident.pid")
@@ -43,6 +55,9 @@ class S5ResidentTest(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def open(self):
+        """Start the app on the project's A.lean with the fake toolchain first on PATH, the fake
+        lake log and the blueprint trace enabled, and wait for the editor.
+        """
         prefix = subprocess.run(["lean", "--print-prefix"], capture_output=True, text=True).stdout.strip()
         env = {"IDEIL_ENGINE": "embedded", "ELAN_HOME": os.path.join(self.tmp, "elan"),
                "IDEIL_OPEN_URL": os.path.join(self.tmp, "open.sh"), "IDEIL_FAKE_LAKE_LOG": self.log,
@@ -55,6 +70,9 @@ class S5ResidentTest(unittest.TestCase):
         return a
 
     def palette(self, a, title):
+        """Run the command-palette entry `title`: open the palette (F1), type the title, wait for it
+        to show and press Enter on `a`.
+        """
         a.send_keys("<F1>")
         a.wait_for(r"IDEiL commands")
         a.send_keys(title)
@@ -62,11 +80,16 @@ class S5ResidentTest(unittest.TestCase):
         a.send_keys("<Enter>")
 
     def lines(self, path, prefix):
+        """The lines of the file `path` that start with `prefix` (empty if the file does not exist).
+        """
         if not os.path.exists(path):
             return []
         return [l for l in open(path).read().splitlines() if l.startswith(prefix)]
 
     def test_resident_session(self):
+        """The first build starts one resident session, a changed chapter and a forced rebuild are
+        requests to that same process, the trace names each mode, and quitting ends the session.
+        """
         a = self.open()
         a.wait_for(r"\| blueprint", timeout=15)
         # 1. the first build starts the session and ends at its first `done` line

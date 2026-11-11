@@ -1,21 +1,27 @@
-"""WP5-T1b: golden-image comparison for scripts/gui-regress.sh (docs/QA-GUI.md "Golden images").
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Golden-image comparison for scripts/gui-regress.sh and tests/gui/golden.sh.
 
-    python3 tests/gui/golden_cmp.py <golden.png> <actual.png> <diff.png> [mask …]
-    python3 tests/gui/golden_cmp.py --half <actual.png> <golden.png>   (write a golden: 2×2 averaged)
+    python3 tests/gui/golden_cmp.py <golden.png> <actual.png> <diff.png> [mask ...]
+    python3 tests/gui/golden_cmp.py --half <actual.png> <golden.png>   (write a golden: 2x2 average)
 
-Goldens are stored at point resolution (the Retina shot averaged over 2×2 pixels: a quarter of the size,
-and less sensitive to text antialiasing); an actual shot twice the golden's size is averaged the same way.
+Goldens are stored at point resolution (the Retina shot averaged over 2x2 pixels: a quarter of the
+size, and less sensitive to text antialiasing); an actual shot twice the golden's size is averaged
+the same way.
 
 A mask is `x,y,w,h` in window points (the shots are Retina: 2 pixels per point) or `@name` /
 `@prefix*` of a named target whose rectangle the run printed (`--targets FILE`: the `probe
-targetrects` line of the run's log, `name x y w h; …`); `cursor` masks the text cursor (`--cursor x,y`).
-Masked pixels are ignored. Two pixels match when every channel is within ±8 (PLAN-5: per-channel ±8);
-the shot passes when at most 0.5 % of the unmasked pixels differ, in the whole image and in every 64 × 64
-point tile (so a change confined to one small region, e.g. the tab labels' size, is not diluted by the rest of
-the window; a tile needs 20 differing pixels to fail), and the sizes are equal. On failure the
-diff PNG shows the actual shot darkened with the differing pixels in magenta and the masks in blue.
-Prints `golden <name>: <differing> / <compared> px (<per mille>‰) PASS|FAIL`; exit 1 on FAIL.
-Pure Python (zlib), as png_probe.py.
+targetrects` line of the run's log, `name x y w h; ...`); `cursor` masks the text cursor (`--cursor
+x,y`). Masked pixels are ignored. Two pixels match when every channel is within +-8; the shot passes
+when at most 0.5 % of the unmasked pixels differ, in the whole image and in every 64 x 64 point tile
+(so a change confined to one small region is not diluted by the rest of the window; a tile needs 20
+differing pixels to fail), and the sizes are equal. On failure the diff PNG shows the actual shot
+darkened with the differing pixels in magenta and the masks in blue. Prints `golden <name>:
+<differing> / <compared> px (<per mille>) PASS|FAIL`; exit 1 on FAIL.
+
+Test tooling, never shipped. Python (zlib, as png_probe.py) because it is PNG decoding and pixel
+arithmetic in the standard library, with no build needed.
 """
 
 import os
@@ -36,6 +42,7 @@ def write_png(path, w, h, rows):
     """rows: list of bytearrays of RGB triples."""
     raw = b"".join(b"\x00" + bytes(r) for r in rows)
     def chunk(k, d):
+        """One PNG chunk: length, type `k`, data `d` and the CRC of type and data."""
         c = struct.pack(">I", len(d)) + k + d
         return c + struct.pack(">I", zlib.crc32(k + d) & 0xFFFFFFFF)
     with open(path, "wb") as f:
@@ -59,6 +66,10 @@ def half(w, h, bpp, rows):
 
 
 def parse_masks(args, targets, cursor):
+    """The list of masked rectangles (x, y, w, h in points) for the mask arguments `args`: explicit
+    rectangles, `@name` targets from `targets` (a trailing `*` matches a prefix) and `cursor` (a
+    small box around the `cursor` point).
+    """
     out = []
     for a in args:
         if a == "cursor":
@@ -76,6 +87,9 @@ def parse_masks(args, targets, cursor):
 
 
 def load_targets(path):
+    """The named target rectangles {name: (x, y, w, h)} from the last `probe targetrects` line of
+    the log file `path` (empty when there is none).
+    """
     t = {}
     if not path or not os.path.exists(path):
         return t
@@ -90,6 +104,9 @@ def load_targets(path):
 
 
 def main(argv):
+    """Command-line entry: with `--half` write a golden, otherwise compare the actual shot with the
+    golden under the masks and write the diff image on failure; returns 0 on PASS and 1 on FAIL.
+    """
     if argv[:1] == ["--half"]:
         W, H, _, rows = half(*read_png(argv[1]))
         write_png(argv[2], W, H, rows)

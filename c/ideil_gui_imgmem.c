@@ -1,12 +1,11 @@
-/* IDEiL GUI images from memory (round 6 M2, docs/decisions/WP6-M2-renderer.md), linked only into
- * ideil-gui. Under 100 lines; see docs/PURITY.md. A store of straight-alpha RGBA bitmaps by key (the math
- * renderer's formulas, c/ideil_gui_math.m), uploaded as textures on first draw, least recently used
- * evicted past 64 MB or 2048 entries; and the frame's list of keyed draws (Lean's `ImageDraw` with
- * `src = mem key`), replayed by ideil_gui_replay_images after the file images. A draw of a key the store
- * no longer has tells the renderer (`lost`: Lean asks again). Every bitmap is drawn at its own pixel size
- * (crisp): inline (`flags` 1; | 4 flush right, | 8 flush left) centred in its cells, baseline on the row's text baseline, kept within
- * on the row's text baseline, within a quarter row above and below (scaled down when taller); a block (2) at the left, centred vertically.
- * `flags` bit 15: the rectangles are window points (else cells); each draw is clipped to its clip rect. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * Images from memory: a store of straight-alpha RGBA bitmaps by key (the math renderer's formulas,
+ * c/ideil_gui_math.m), uploaded as textures on first draw, least recently used evicted past 64 MB or 2048
+ * entries; and the frame's keyed draws (Lean's `ImageDraw` with `src = mem key`), replayed after the file
+ * images. A draw of a key the store no longer has is reported `lost` (Lean asks again). Main thread only.
+ * C: raylib's Texture2D, Image and Rectangle pass by value inside the frame. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
 #include <stdio.h>
@@ -21,13 +20,13 @@ static Ent g_e[NENT]; static size_t g_bytes; static unsigned g_tick;
 static Draw g_d[NDRAW]; static int g_nd;
 void ideil_gui_math_lost(const char *key);  /* c/ideil_gui_math.m */
 float ideil_gui_mono_base(void);            /* c/ideil_gui_monotext.c */
-static int find(const char *k) {
+static int find(const char *k) {  /* the entry of key k, -1 if none */
   for (int i = 0; i < NENT; i++) if (g_e[i].used && strcmp(g_e[i].key, k) == 0) return i;
   return -1; }
-static void drop(int i) {
+static void drop(int i) {  /* entry i freed: texture, pixels, bytes */
   if (g_e[i].tex.id) UnloadTexture(g_e[i].tex);
   free(g_e[i].px); g_bytes -= g_e[i].bytes; memset(&g_e[i], 0, sizeof g_e[i]); }
-static int lru(void) {
+static int lru(void) {  /* the least recently used (or a free) entry */
   int m = 0; for (int i = 1; i < NENT; i++) if (g_e[i].used < g_e[m].used) m = i;
   return m; }
 /* Main thread. 1 when `key` is stored: its size in pixels and pixels per point. */
@@ -43,8 +42,10 @@ void ideil_imgmem_put(const char *key, unsigned char *px, int w, int h, float ba
   Ent *e = &g_e[i]; snprintf(e->key, sizeof e->key, "%s", key);
   e->px = px; e->w = w; e->h = h; e->base = base; e->scale = scale > 0 ? scale : 1; e->bytes = n;
   e->used = ++g_tick; g_bytes += n; }
-LEAN_EXPORT lean_obj_res ideil_gui_image_mem_clear(lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_image_mem_clear(lean_obj_arg w) {  /* the frame's draws emptied */
   MAIN(g_nd = 0;); return lean_io_result_mk_ok(lean_box(0)); }
+/* One keyed draw (at most 1024 a frame): rect and clip rect in cells, or points with flags bit 15;
+ * flags & 3: 1 inline, 2 block; a key not stored is reported lost. */
 LEAN_EXPORT lean_obj_res ideil_gui_image_mem(b_lean_obj_arg key, uint32_t x, uint32_t y, uint32_t w, uint32_t h,
     uint32_t flags, uint32_t cx, uint32_t cy, uint32_t cw, uint32_t ch, lean_obj_arg wo) {
   const char *k = lean_string_cstr(key);
@@ -85,5 +86,5 @@ void ideil_gui_replay_mem(float k) {
     if (cut) EndScissorMode();
   }
 }
-void ideil_gui_imgmem_unload(void) { for (int i = 0; i < NENT; i++) if (g_e[i].used) drop(i); g_nd = 0; }
+void ideil_gui_imgmem_unload(void) { for (int i = 0; i < NENT; i++) if (g_e[i].used) drop(i); g_nd = 0; }  /* every entry and draw dropped */
 #endif

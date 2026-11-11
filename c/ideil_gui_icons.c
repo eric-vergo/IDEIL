@@ -1,8 +1,9 @@
-/* IDEiL GUI icons (round 5 V1, docs/decisions/WP5-V1-pixel-chrome.md), linked only into
- * ideil-gui. Under 100 lines; see docs/PURITY.md. The bundled Codicons font (vendor/codicons,
- * CC BY 4.0; Lean finds the file: `IdeilGui.Raylib.codiconPath`) loaded per pixel size with the
- * whole private-use block it fills (U+EA60-ECFF), an icon of `size` points drawn with its em box's
- * top-left at (x, y) (Codicons are 1 em wide and ascend 1 em). Main thread only. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * Icons from the bundled Codicons font (vendor/codicons, CC BY 4.0; Lean finds the file:
+ * `IdeilGui.Raylib.codiconPath`), U+EA60-ECFF, drawn with the em box's top-left at (x, y) points (Codicons
+ * are 1 em wide and ascend 1 em). Main thread only. C: raylib's Font and Vector2 pass by value. */
 #ifdef __APPLE__
 #include <stdio.h>
 #include "ideil_gui.h"
@@ -19,7 +20,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_icons_load(b_lean_obj_arg path, lean_obj_arg 
   MAIN(snprintf(g_path, sizeof g_path, "%s", p); g_ok = g_path[0] && FileExists(g_path); ideil_ct_set_font(2, g_path););
   return lean_io_result_mk_ok(lean_box(g_ok));
 }
-static Font *icon_font(int px) {
+static Font *icon_font(int px) {  /* the font at px pixels: 4 sizes cached, the oldest dropped */
   for (int i = 0; i < g_nicons; i++) if (g_icons[i].px == px) return &g_icons[i].f;
   if (!g_ok) return NULL;
   if (g_nicons == 4) { UnloadFont(g_icons[0].f); for (int i = 0; i < 3; i++) g_icons[i] = g_icons[i + 1]; g_nicons = 3; }
@@ -30,7 +31,7 @@ static Font *icon_font(int px) {
 }
 /* Draw icon `cp` of `size` points at (x, y) points; `kp` canvas pixels per point. 0: not drawn. */
 int ideil_gui_icon_draw(int cp, float x, float y, int size, Color c, float kp) {
-  if (g_ok && ideil_gui_uitext_on()) {  /* round 5 V4: CoreText, as the text (c/ideil_gui_uitext.c) */
+  if (g_ok && ideil_gui_uitext_on()) {  /* CoreText, as the text (c/ideil_gui_uitext.c) */
     IdeilGlyph *e = ideil_gui_glyph(cp, (int)(size * kp + 0.5f), kp, 400, 2);
     if (e->adv < 0) return 0;
     if (e->page < 0) return 1;
@@ -44,5 +45,6 @@ int ideil_gui_icon_draw(int cp, float x, float y, int size, Color c, float kp) {
   DrawTextCodepoint(*f, cp, (Vector2){x, y}, f->baseSize / kp, c);
   return 1;
 }
+/* Main thread: every cached icon font unloaded. */
 void ideil_gui_icons_unload(void) { for (int i = 0; i < g_nicons; i++) UnloadFont(g_icons[i].f); g_nicons = 0; }
 #endif

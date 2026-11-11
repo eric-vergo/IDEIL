@@ -1,16 +1,19 @@
-/* IDEiL.app start-up (WP3-U3b; was mac/launcher.m), linked only into ideil-gui; ObjC, ARC, see
- * docs/PURITY.md. ideil_gui_entry (c/ideil_gui_main.c) calls ideil_gui_cocoa_prelaunch on the main
- * thread before the Lean thread. Outside a .app: nothing. Inside IDEiL.app: elan check, the Lean
- * toolchain on PATH (as scripts/env.sh), and with no argument NSApp runs until launching finished
- * (a document Apple Event, files and folders, comes first): then chdir to the first folder (or the
- * last file's folder) and argv for the Lean `main` (all of them); no document: no argument (the Welcome tab, WP4-W1).
- * GLFW later finds NSApp finished launching and keeps it. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * IDEiL.app's start-up, on the main thread before the Lean thread (from ideil_gui_entry, c/ideil_gui_main.c).
+ * Outside a .app: nothing. Inside: the elan check, the Lean toolchain on PATH (as scripts/env.sh), and with no
+ * argument NSApp runs until launching finished (a document Apple Event comes first): then chdir to the first
+ * folder (or the last file's folder) and every document as an argument of the Lean `main`; none: no argument
+ * (the Welcome tab). GLFW later finds NSApp launched and keeps it. Objective-C (ARC): the open-document event
+ * and the alert are Cocoa API, and LaunchServices delivers the document to the process it started. */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #include <unistd.h>
 
 static NSString *g_lean; static NSArray<NSString *> *g_files;  /* ~/.elan/bin/lean; the document */
 
+/* The trimmed standard output of running `cmd args` ("" when it cannot start). */
 static NSString *output(NSString *cmd, NSArray<NSString *> *args) {
   NSTask *t = [NSTask new]; NSPipe *p = [NSPipe pipe];
   t.executableURL = [NSURL fileURLWithPath:cmd]; t.arguments = args; t.standardOutput = p;
@@ -31,6 +34,7 @@ static void setupPath(void) {
   setenv("PATH", [p componentsJoinedByString:@":"].UTF8String, 1);
 }
 
+/* No elan: the install hint on stderr and, for a Finder launch, in an alert; then exit 1. */
 static void __attribute__((noreturn)) noToolchain(void) {
   NSString *msg = @"IDEiL needs the Lean toolchain (elan) on this Mac.\n\ncurl https://elan.lean-lang.org/elan-init.sh -sSf | sh\nelan default leanprover/lean4:v4.35.0";
   fprintf(stderr, "%s\n", msg.UTF8String);
@@ -43,12 +47,12 @@ static void __attribute__((noreturn)) noToolchain(void) {
 
 @interface IdeilLaunch : NSObject <NSApplicationDelegate> @end
 @implementation IdeilLaunch
-- (void)application:(NSApplication *)app openFiles:(NSArray<NSString *> *)files {
+- (void)application:(NSApplication *)app openFiles:(NSArray<NSString *> *)files {  /* the documents of the event */
   [app replyToOpenOrPrint:NSApplicationDelegateReplySuccess];
-  [self done:files];  /* QA9-116: every document of the event (a folder and a file: root + tab) */
+  [self done:files];  /* every document of the event (a folder and a file: root + tab) */
 }
 - (void)applicationDidFinishLaunching:(NSNotification *)n {  /* openFiles: comes first when a document came */
-  [NSApp activateIgnoringOtherApps:YES]; if (!g_files) [self done:@[]];  /* WP4-W1: the Welcome tab */
+  [NSApp activateIgnoringOtherApps:YES]; if (!g_files) [self done:@[]];  /* no document: the Welcome tab */
 }
 - (void)done:(NSArray<NSString *> *)files {  /* leave [NSApp run]; the Lean thread starts next */
   if (g_files) return; g_files = files; [NSApp stop:nil];
@@ -70,7 +74,7 @@ char **ideil_gui_cocoa_prelaunch(int *argc, char **argv) {
       IdeilLaunch *l = [IdeilLaunch new]; NSApplication.sharedApplication.delegate = l;
       [NSApp run]; [args addObjectsFromArray:g_files];
     }
-    NSString *file = args.lastObject; BOOL dir = NO;  /* WP4-W1: a folder is the working directory */
+    NSString *file = args.lastObject; BOOL dir = NO;  /* a folder is the working directory */
     for (NSString *a in args) if ([NSFileManager.defaultManager fileExistsAtPath:a isDirectory:&dir] && dir) { file = a; break; }
     if (file && ![file hasPrefix:@"-"] && [NSFileManager.defaultManager fileExistsAtPath:file isDirectory:&dir])
       chdir((dir ? file : file.stringByDeletingLastPathComponent).fileSystemRepresentation);

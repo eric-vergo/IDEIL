@@ -1,36 +1,29 @@
-/* IDEiL web tabs, part 4 (round 5 F-12), ideil-gui only. Objective-C, ARC, under 100 lines; docs/PURITY.md.
- * ideil_webview_store (QA8-109): the website data store of every web view. An isolated run (IDEIL_CONFIG set:
- * `off` or a file, as the QA and test runs do) gets a non-persistent store, so nothing of it (localStorage,
- * cookies, the HTTP cache) lands in ~/Library/WebKit/<bundle id> or ~/Library/Caches/<bundle id>; WebKit has no
- * public API for a store in a chosen directory on macOS, so there is no store beside the config file. A normal
- * run keeps WebKit's default persistent store (a site's light/dark choice survives restarts).
- * ideil_webview_failed (QA8-107): a page that cannot load: "fail id <url>\t<reason>" and an error page in
- * the view (the URL stays in the tab: Lean keeps it; ⟳ loads it again).
- * ideil_webview_raise_main (QA8-104): the main window to the front (a jump from a detached page).
- * ideil_gui_webview_holes (round 5 V4): holes in a docked page's host view (a CAShapeLayer mask, even-odd)
- * where IDEiL's pixel overlays are (rects in window points from the top-left): the GL view under the page
- * shows through, so a toast, a menu, the quick pick or a dialog is never hidden by a page; a modal one also
- * takes the keyboard back from the page. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * Web tabs: the website data store, the failed-load page, raising the editor window and the keys after an
+ * overlay, and the holes in a docked page where IDEiL's pixel overlays are (so a toast, menu, quick pick or
+ * dialog is never hidden by a page). Main thread. Objective-C (ARC): WebKit, AppKit and Core Animation. */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
-#import <WebKit/WebKit.h>
+#include "ideil_gui_mac.h"
 #import <QuartzCore/QuartzCore.h>
 #include <stdlib.h>
 #include <lean/lean.h>
-NSView *ideil_webview_host(long i);
-void ideil_gui_on_main(void (^b)(void));
-void ideil_webview_push(NSString *kind, long i, NSString *arg);
-NSWindow *ideil_webview_main(void);
+/* Every web view's data store: non-persistent in an isolated run (IDEIL_CONFIG set, as tests and QA do), so
+ * nothing lands in ~/Library/WebKit or ~/Library/Caches (WebKit has no public API for a store in a chosen
+ * directory on macOS); WebKit's default persistent store otherwise. */
 WKWebsiteDataStore *ideil_webview_store(void) {
   static WKWebsiteDataStore *s;
   if (!s) { const char *c = getenv("IDEIL_CONFIG");
     s = (c && *c) ? [WKWebsiteDataStore nonPersistentDataStore] : [WKWebsiteDataStore defaultDataStore]; }
   return s; }
-static NSString *esc(NSString *t) {
+static NSString *esc(NSString *t) {  /* t escaped for HTML text */
   return [[[t stringByReplacingOccurrencesOfString:@"&" withString:@"&amp;"]
     stringByReplacingOccurrencesOfString:@"<" withString:@"&lt;"] stringByReplacingOccurrencesOfString:@">" withString:@"&gt;"]; }
+/* A page that cannot load: "fail id <url>\t<reason>" for Lean (which keeps the URL; ⟳ retries) and an error
+ * page in the view. */
 void ideil_webview_failed(WKWebView *v, long i, NSError *e) {
-  NSString *u = [e.userInfo[NSURLErrorFailingURLErrorKey] absoluteString] ?: @"";  /* F-3 (QA8-320): the NSURL key only */
+  NSString *u = [e.userInfo[NSURLErrorFailingURLErrorKey] absoluteString] ?: @"";  /* the NSURL key only */
   NSString *why = e.localizedDescription ?: @"unknown error";
   ideil_webview_push(@"fail", i, [NSString stringWithFormat:@"%@\t%@", u, why]);
   NSString *h = [NSString stringWithFormat:@"<!doctype html><meta charset=utf-8><title>Cannot load page</title>"
@@ -39,7 +32,9 @@ void ideil_webview_failed(WKWebView *v, long i, NSError *e) {
     "<h2>Cannot load this page</h2><p><code>%@</code></p><p>%@</p><p>Press &#x27F3; in the toolbar to try again.</p>",
     esc(u), esc(why)];
   [v loadHTMLString:h baseURL:nil]; }
-static __weak NSView *g_refocus;  /* QA9-102: the docked page view that had the keys when an overlay took them */
+static __weak NSView *g_refocus;  /* the docked page view that had the keys when an overlay took them */
+/* The editor window to the front with its view first responder (a jump from a detached page, an overlay);
+ * remembers the page that had the keys for ideil_webview_refocus. */
 void ideil_webview_raise_main(void) {
   NSWindow *m = ideil_webview_main(); if (!m) return; NSResponder *f = m.firstResponder;
   g_refocus = nil;
@@ -48,6 +43,8 @@ void ideil_webview_raise_main(void) {
 void ideil_webview_refocus(void) {  /* the overlay closed: that page gets the keys back (when still shown) */
   NSView *v = g_refocus; g_refocus = nil;
   if (v && v.window == ideil_webview_main() && !v.hiddenOrHasHiddenAncestor) [v.window makeFirstResponder:v]; }
+/* Tab i's host gets a CAShapeLayer mask (even-odd) with rounded holes at the rects `a` (x y w h, window points
+ * from the top-left), and those rects for its hitTest; `modal`: the keys back to the editor; none: no mask. */
 LEAN_EXPORT lean_obj_res ideil_gui_webview_holes(uint32_t i, b_lean_obj_arg a, uint32_t modal, lean_obj_arg wo) {
   size_t n = lean_array_size(a) / 4; NSMutableArray *rs = [NSMutableArray array];
   for (size_t k = 0; k < n; k++) { double v[4]; for (int j = 0; j < 4; j++) v[j] = (double)lean_unbox(lean_array_get_core(a, 4 * k + j));

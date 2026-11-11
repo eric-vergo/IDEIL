@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# WP-15: the dependency-project check with real Mathlib (macOS, or anywhere the cache host is reachable).
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# The dependency-project check with real Mathlib (macOS, or anywhere the cache host is reachable).
 #
 #   scripts/mathlib-check.sh [--reuse-preflight] [--no-tui] [DIR]
 #
@@ -19,7 +22,9 @@
 #
 # Exit 0 when the whole flow passes with the external engine (an embedded failure is reported
 # but not fatal). Run from anywhere; needs `lake build ideil ideil-engine` done and npm deps of
-# tests/harness installed (scripts/bootstrap.sh).
+# tests/harness installed (scripts/bootstrap.sh). Exit 2 on a bad option or a missing binary.
+# Shell, not Lean: it orchestrates lake, the engine and the Node harness around a Mathlib project
+# and times them, from outside the app.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -33,7 +38,7 @@ for a in "$@"; do
   case "$a" in
     --reuse-preflight) REUSE=1; DIR=/tmp/ideil-preflight-mathlib ;;
     --no-tui) TUI=0 ;;
-    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    -h|--help) sed -n '5,27p' "$0"; exit 0 ;;
     -*) echo "mathlib-check: unknown option $a" >&2; exit 2 ;;
     *) DIR="$a" ;;
   esac
@@ -49,8 +54,11 @@ MATHLIB_REV=v4.35.0
 TOOLCHAIN=leanprover/lean4:v4.35.0
 RSS_LIMIT_KB=$((8 * 1024 * 1024))
 
+# now: print the current time in seconds since the epoch, three decimals.
 now() { python3 -c 'import time; print("%.3f" % time.time())'; }
+# since <start>: print the seconds from <start> (a value of `now`) to now, one decimal.
 since() { python3 -c "import sys; print('%.1f' % (float(sys.argv[2]) - float(sys.argv[1])))" "$1" "$(now)"; }
+# say <text...>: print `== <text>` as a section line.
 say() { printf '== %s\n' "$*"; }
 
 for b in "$ideil_bin" "$ENGINE"; do
@@ -197,6 +205,8 @@ open_file() {
   OPEN_S=$(since "$t0")
   RSS_MB=$(rss_mb); [ "$RSS_MB" -gt "$PEAK_MB" ] && PEAK_MB=$RSS_MB
 }
+# no_import_error <name>: succeed when the captured screen $OUT/<name>.txt shows no import or
+# unknown-identifier error (matches of $BAD_RE).
 no_import_error() { ! grep -Eq "$BAD_RE" "$OUT/$1.txt"; }
 
 if [ "$TUI" = 1 ]; then

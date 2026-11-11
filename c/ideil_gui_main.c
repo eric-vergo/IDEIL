@@ -1,11 +1,10 @@
-/* IDEiL GUI main-thread trampoline (WP-14), linked only into ideil-gui. See docs/PURITY.md.
- * Cocoa (and so raylib/GLFW) must run on the process main thread, but the Lean 4.35 runtime's
- * lean_run_main always runs the Lean `main` on a fresh big-stack thread. ideil-gui is linked
- * with `-e _ideil_gui_entry`: the entry point starts the normal C `main` (Lean's) on a second
- * thread and keeps the main thread serving jobs; c/ideil_gui.c sends every raylib call here
- * with ideil_gui_on_main. (dispatch_main() is no good: it exits the main thread.)
- * Also (WP2-P8): stderr goes to $TMPDIR/ideil-gui-stderr-<pid>.log (removed at exit when
- * empty), as the terminal ideil keeps its stderr; fonts moved to c/ideil_gui_font.c. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * The GUI's process entry and main-thread job queue. Cocoa (so raylib/GLFW) needs the process main thread,
+ * but Lean's runtime runs the Lean `main` on a new thread; ideil-gui is linked with `-e _ideil_gui_entry`,
+ * which starts Lean's C `main` on a second thread and serves its jobs (ideil_gui_on_main) on the main one.
+ * C: this runs before any Lean code. A Finder launch's stderr goes to $TMPDIR/ideil-gui-stderr-<pid>.log. */
 #ifdef __APPLE__
 #include <pthread.h>
 #include <stdio.h>
@@ -15,7 +14,7 @@
 #include <sys/time.h>
 #include <unistd.h>
 static char g_log[1024];
-static void drop_empty_log(void) {
+static void drop_empty_log(void) {  /* atexit: remove the stderr log if nothing was written */
   struct stat st; fflush(stderr);
   if (g_log[0] && stat(g_log, &st) == 0 && st.st_size == 0) unlink(g_log);
 }
@@ -27,25 +26,25 @@ static void ideil_gui_log_stderr(void) {
   setvbuf(stderr, NULL, _IONBF, 0); atexit(drop_empty_log);
 }
 extern int main(int argc, char **argv);
-char **ideil_gui_cocoa_prelaunch(int *argc, char **argv);  /* c/ideil_gui_cocoa.m (WP3-U3b) */
+char **ideil_gui_cocoa_prelaunch(int *argc, char **argv);  /* c/ideil_gui_cocoa.m */
 static int g_argc; static char **g_argv;
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t g_cv = PTHREAD_COND_INITIALIZER;
 static void (^g_job)(void) = NULL; static unsigned long g_done = 0;
-static void *run_lean_main(void *unused) { (void)unused; exit(main(g_argc, g_argv)); }
-void ideil_gui_wake(void);  /* c/ideil_gui_idle.m (F-1, QA7-101) */
-/* Round 6 A4 (c/ideil_gui_live.m): a live frame asked by the main thread from inside a resize
- * (g_live 1), drawn by the Lean thread (2) while it waits here; its jobs go through g_inner. */
+static void *run_lean_main(void *unused) { (void)unused; exit(main(g_argc, g_argv)); }  /* the Lean thread */
+void ideil_gui_wake(void);  /* c/ideil_gui_idle.m */
+/* Live resize (c/ideil_gui_live.m): a frame asked by the main thread from inside a resize (g_live 1),
+ * drawn by the Lean thread (2) while it waits here; that frame's jobs go through g_inner. */
 static void (^g_inner)(void) = NULL; static int g_live = 0; static void (*g_live_fn)(void); static pthread_t g_lean;
-static int take_live(void) {  /* lock held */
+static int take_live(void) {  /* lock held: the Lean thread draws an asked live frame; 1 if it did */
   if (g_live != 1 || !g_live_fn || !pthread_equal(pthread_self(), g_lean)) return 0;
   g_live = 2; pthread_mutex_unlock(&g_mu); g_live_fn(); pthread_mutex_lock(&g_mu);
   g_live = 0; pthread_cond_broadcast(&g_cv); return 1;
 }
-void ideil_gui_live_register(void (*fn)(void)) {
+void ideil_gui_live_register(void (*fn)(void)) {  /* the calling thread draws live frames with fn */
   pthread_mutex_lock(&g_mu); g_live_fn = fn; g_lean = pthread_self(); pthread_mutex_unlock(&g_mu);
 }
-/* Run `b` on the main thread and wait for it. Callers are serialised; F-1: a busy main thread
- * (the idle peek) is woken at once instead of after its timeout. */
+/* Run `b` on the main thread and wait for it (at once when called there). Callers are serialised; a busy
+ * main thread (the idle peek) is woken at once instead of after its timeout. */
 void ideil_gui_on_main(void (^b)(void)) {
   if (pthread_main_np()) { b(); return; }
   pthread_mutex_lock(&g_mu);
@@ -80,9 +79,10 @@ int ideil_gui_live_serve(int ms) {
   }
   pthread_mutex_unlock(&g_mu); return r;
 }
+/* The process entry point: stderr, the app's launch (document, PATH), the Lean thread, then the job loop. */
 int ideil_gui_entry(int argc, char **argv) {
   if (!isatty(2) && getenv("IDEIL_GUI_STDERR") == NULL) ideil_gui_log_stderr();
-  argv = ideil_gui_cocoa_prelaunch(&argc, argv);  /* IDEiL.app: the document, PATH (U3b) */
+  argv = ideil_gui_cocoa_prelaunch(&argc, argv);  /* IDEiL.app: the document, PATH */
   g_argc = argc; g_argv = argv;
   pthread_attr_t at; pthread_t t; pthread_attr_init(&at); pthread_attr_setstacksize(&at, 64u << 20);
   if (pthread_create(&t, &at, run_lean_main, NULL) != 0) return main(argc, argv);

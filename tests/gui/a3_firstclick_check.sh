@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
-# Round 6 A3 (QA8-303): the first press on an IDEiL window that is not the key window acts. In-process
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# The first press on an IDEiL window that is not the key window acts. In-process
 # only (docs/QA-GUI.md "Safety"): `blur` (c/ideil_gui_inject2.m) gives the key window to a second
 # window of the same process, then one in-process tap (IDEIL_GUI_INJECT, c/ideil_gui_inject.m) lands
 # on the main window, and the check is that this single press did its job (a tree folder expands /
 # collapses; the Explorer activity item hides / shows the side bar). Each tap's log line says
 # whether the main window was key when it was posted (`key=0` is required here). This covers
 # AppKit's first-mouse rule inside the app and IDEiL's own press handling; the window server's
-# click-through with another *app* frontmost needs a physical click (docs/status/WP6-A3.md: Eric).
-#   bash tests/gui/a3_firstclick_check.sh [n]
+# click-through with another *app* frontmost needs a physical click.
+#   bash tests/gui/a3_firstclick_check.sh [n]     (n rounds, default 5)
 # Needs the GUI lock (/tmp/ideil-gui.lock) held by the caller. Exit 0 iff every first press acted.
+# Shell, not Lean: it launches the built app and drives it from outside as a black-box test
+# (mac-drive.sh).
 set -u
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 2
 n=${1:-5}
@@ -22,12 +27,21 @@ DYLD_INSERT_LIBRARIES="$tmp/aeguard.dylib" IDEIL_AEGUARD_LOG="$tmp/ae.log" IDEIL
   .lake/build/bin/ideil-gui "$tmp/proj" >"$tmp/out" 2>&1 &
 pid=$!; trap 'kill $pid 2>/dev/null; rm -rf "$tmp"' EXIT
 export IDEIL_PID=$pid IDEIL_GUI_INJECT="$inj"
+# D <verb> [args...]: run scripts/mac-drive.sh against the pinned test instance.
 D() { bash scripts/mac-drive.sh "$@"; }
 for _ in $(seq 1 40); do D targets >/dev/null 2>&1 && break; sleep 0.5; done
+# rows: print 1 when the targets file shows the tree row C.lean (the child of Folder, so Folder is
+# expanded), else 0.
 rows() { D targets | grep -c '^tree:C.lean '; }
+# side: print how many side bar cards the targets file shows (card:sidebar), 0 or 1.
 side() { D targets | grep -c '^card:sidebar'; }
+# waitfor <command> <op> <value>: poll up to 2 s (40 x 50 ms) until `<command> <op> <value>` holds;
+# returns 0 when it did, 1 on timeout.
 waitfor() { local i; for i in $(seq 1 40); do [ "$($1)" "$2" "$3" ] && return 0; sleep 0.05; done; return 1; }
+# nblur: print how many `inject blur 1: main key=0` lines the app's output has so far.
 nblur() { grep -c '^inject blur 1: main key=0' "$tmp/out"; }
+# blur: ask the app (inject file) to give the key window to a second window and wait up to 2 s for
+# the log to confirm it; returns 0 on success, 1 when the main window stayed key.
 blur() { local b0; b0=$(nblur); echo blur >>"$inj"; for _ in $(seq 1 40); do [ "$(nblur)" -gt "$b0" ] && return 0; sleep 0.05; done; return 1; }
 ok=0; total=0; notkey=0
 for i in $(seq 1 "$n"); do

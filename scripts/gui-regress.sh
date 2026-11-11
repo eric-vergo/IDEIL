@@ -1,18 +1,26 @@
 #!/usr/bin/env bash
-# F-A: GUI regressions for the QA6-A fixes that need the real raylib app (scripted input via
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# GUI regressions for fixes that need the real raylib app (scripted input via
 # scripts/gui-drive.sh, docs/QA-GUI.md), with pixel checks on the window shots.
-#   tests/gui/qa6_a12_ctrl_b.txt  on nav.lean   Ctrl-B leaves no sidebar edge line (QA6-A12)
-#   tests/gui/qa6_a01_glyphs.txt  on wide.lean  CJK / ₖ / Hangul typed and drawn (QA6-A01; the
+#   tests/gui/qa6_a12_ctrl_b.txt  on nav.lean   Ctrl-B leaves no sidebar edge line
+#   tests/gui/qa6_a01_glyphs.txt  on wide.lean  CJK / ₖ / Hangul typed and drawn (the
 #                                               shot is for the eye: exit 0 and the shot written)
-#   tests/gui/qa6_214_nhds.txt    on wide.lean  𝓝 𝔽 𝕜 𝒜 typed and drawn (QA6-214; shot for the eye)
-#   tests/gui/qa7_403_modifiers.txt on wide.lean ᵏ ᵢ ᵀ ᵒᵈ ᵐᵒᵖ (U+1D00-1DBF) drawn (QA7-403; shot for the eye)
-#   tests/gui/infoview_click.txt  on ok.lean    clicks on `▾ Tactic state` collapse it (U11): the
+#   tests/gui/qa6_214_nhds.txt    on wide.lean  𝓝 𝔽 𝕜 𝒜 typed and drawn (shot for the eye)
+#   tests/gui/qa7_403_modifiers.txt on wide.lean ᵏ ᵢ ᵀ ᵒᵈ ᵐᵒᵖ (U+1D00-1DBF) drawn (shot for the eye)
+#   tests/gui/infoview_click.txt  on ok.lean    clicks on `▾ Tactic state` collapse it: the
 #                                               goal rows' cells lose their ink
 #   tests/gui/v2_dark2026_mouse.txt on theme_sample.lean  Dark 2026's key roles in the editor, sidebar,
-#                                               status band, palette and panel (round 5 V2)
+#                                               status band, palette and panel
 # PASS: every script exits 0, every shot is written, and the pixel checks hold.
 # Usage: bash scripts/gui-regress.sh [out-dir] [--update-goldens]   (default /tmp/ideil-gui-regress)
-#   --update-goldens: rewrite tests/gui/golden/*.png from this run (WP5-T1b; review them before committing)
+#   --update-goldens: rewrite tests/gui/golden/*.png from this run (review them before committing)
+# Environment: GUI_REGRESS_TIMEOUT (seconds per script), GUI_REGRESS_UPDATE_GOLDENS=1 (as the flag).
+# Exit status: 0 on PASS or SKIP (not macOS), 1 when a script, shot or pixel check failed, 2 when
+# the repository cannot be entered.
+# Shell, not Lean: it drives the built app from outside through gui-drive.sh and calls the Python
+# pixel probes, as a black-box regression run.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -79,6 +87,9 @@ fi
 # V2's `panel-edge`: VS Code 1.145.2's panel has no accent edge)
 RUN_ENV="IDEIL_CHROME=on" run v2_dark2026_mouse.txt theme_sample.lean
 if [ -f "$out/v2_editor.png" ] && [ -f "$out/v2_palette.png" ]; then
+  # v2near <png> <winW> <x0> <y0> <x1> <y1> <r> <g> <b> <tol>: print the share (per thousand) of the
+  # pixels in a rectangle (window points; the window is <winW> points wide) within <tol> of the
+  # colour, through tests/gui/png_probe.py nearpt.
   v2near() { python3 tests/gui/png_probe.py nearpt "$@"; }
   v2fail=0
   v2check() {  # v2check <name> <value> <op> <limit>

@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Round 5 F-3 (QA8-302): short presses on the real app, `n` taps of 1, 8, 16 and 30 ms on three kinds
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# Short presses on the real app: `n` taps of 1, 8, 16 and 30 ms on three kinds
 # of target (a tree folder row: it expands / collapses; the Explorer activity item: the side bar
 # hides / shows; a tab: the window title follows), each checked after the tap. The taps are
 # in-process NSEvents (IDEIL_GUI_INJECT, c/ideil_gui_inject.m): AppKit's and GLFW's real event path
@@ -7,6 +10,7 @@
 #   bash tests/gui/mac_tap_check.sh <project dir> <folder> <fileA> <fileB> [n]
 # (<folder>: a top-level folder near the tree's top whose first child row then shows / goes)
 # Needs the GUI lock (/tmp/ideil-gui.lock) held by the caller. Prints the rates; exit 0 iff 100 %.
+# Shell, not Lean: it launches the built app and drives it from outside as a black-box test.
 set -u
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 2
 proj=$1 dir=$2 fa=$3 fb=$4 n=${5:-20}
@@ -19,12 +23,18 @@ DYLD_INSERT_LIBRARIES="$tmp/aeguard.dylib" IDEIL_AEGUARD_LOG="$tmp/ae.log" IDEIL
   .lake/build/bin/ideil-gui "$proj/$fa" "$proj/$fb" >"$tmp/out" 2>&1 &
 pid=$!; trap 'kill $pid 2>/dev/null; rm -rf "$tmp"' EXIT
 export IDEIL_PID=$pid IDEIL_GUI_INJECT="$inj"
+# D <verb> [args...]: run scripts/mac-drive.sh against the pinned test instance.
 D() { bash scripts/mac-drive.sh "$@"; }
 sleep 5; D activate
+# title: print the name (title) of the app's first window through System Events.
 title() { osascript -e "tell application \"System Events\" to get name of window 1 of (first process whose unix id is $pid)" 2>/dev/null; }
 rows() { D targets | grep -c "^tree:$child "; }  # the folder's first child shown or not
+# side: print how many side bar cards the targets file shows (card:sidebar), 0 or 1.
 side() { D targets | grep -c '^card:sidebar'; }
+# waitfor <command> <op> <value>: poll up to 2 s (40 x 50 ms) until `<command> <op> <value>` holds;
+# returns 0 when it did, 1 on timeout.
 waitfor() { local i; for i in $(seq 1 40); do [ "$($1)" "$2" "$3" ] && return 0; sleep 0.05; done; return 1; }
+# waittitle <text>: poll up to 2 s until the window title contains <text>; 0 when it does, else 1.
 waittitle() { local i; for i in $(seq 1 40); do [[ "$(title)" == *"$1"* ]] && return 0; sleep 0.05; done; return 1; }
 total=0
 for ms in 1 8 16 30; do

@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Kernel-check acceptance tests (WP-07).
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# Kernel-check acceptance tests.
 #
 #   tests/kernel/run.sh
 #
@@ -9,9 +12,12 @@
 #    con-leche directly must not be accepted.
 # 3. `ideil-engine --checker leanchecker --check` on ok.lean accepts.
 # 4. `ideil-engine --kernel-check` (lean4lean replay) accepts ok.lean.
-#    1, 3 and 4 also run with `--engine supervised` (E4b: `Engine.verify`/`kernelCheck` in the
+#    1, 3 and 4 also run with `--engine supervised` (`Engine.verify`/`kernelCheck` in the
 #    worker).
 # 5. `ideil-kernel-test`: lean4lean rejects a hand-built ill-typed declaration.
+# Exit status: 0 when every check passed, 1 otherwise.
+# Shell, not Lean: it is the suite runner around the built `ideil-engine` and `ideil-kernel-test`
+# binaries and the external checkers.
 set -u
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
@@ -27,6 +33,8 @@ out="$root/.lake/kernel-test-out"
 rm -rf "$out"; mkdir -p "$out"
 
 pass=0; fail=0
+# ok <name>, ko <name> [file]: ok counts and prints a passed check; ko counts a failure, prints it,
+# and shows the optional file's lines indented.
 ok() { pass=$((pass+1)); echo "PASS $1"; }
 ko() { fail=$((fail+1)); echo "FAIL $1"; [ -n "${2:-}" ] && sed 's/^/    /' "$2"; }
 

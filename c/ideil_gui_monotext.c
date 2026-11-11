@@ -1,15 +1,14 @@
-/* IDEiL GUI editor glyphs from CoreText (round 5 V4, docs/decisions/WP5-V4-text.md), linked only
- * into ideil-gui. Under 100 lines; see docs/PURITY.md. The cells (editor, gutter, terminal, panel
- * bodies) drew stb_truetype glyphs of the editor font (Menlo) and a fake bold (the glyph twice, one
- * pixel apart); VS Code's editor text is CoreText's, with font smoothing, and Menlo Bold. Here a
- * cell's code point comes from the shared atlas (c/ideil_gui_uitext.c, font id 1: the editor font's
- * file with CoreText's cascade for what it lacks, so no fallback boxes), its origin on a whole
- * canvas pixel, the baseline where the stb glyphs had it (the line box centred in the cell); a glyph
- * wider than its cells is rasterised at the size that fits, a narrower one centred (as before).
- * `IDEIL_UI_TEXT=stb` keeps the stb path (c/ideil_gui_font.c). Main thread only. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * The editor's cell glyphs from CoreText: a cell's code point comes from the shared atlas
+ * (c/ideil_gui_uitext.c, font id 1: the editor font's file with CoreText's cascade for what it lacks),
+ * its origin on a whole canvas pixel, the line box centred in the cell; a glyph wider than its cells is
+ * rasterised at the size that fits, a narrower one centred. `IDEIL_UI_TEXT=stb` keeps the raylib path
+ * (c/ideil_gui_font.c). Main thread only. C: raylib's DrawTexturePro takes structs by value. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
-void ideil_ct_metrics(float pt, int weight, int fid, float *box, float *asc);
+void ideil_ct_metrics(float pt, int weight, int fid, float *box, float *asc);  /* c/ideil_gui_ct.m */
 void ideil_ct_set_font(int fid, const char *path);
 static int g_em = 0; static float g_box = 0, g_asc = 0;
 /* The editor font's file and em in canvas pixels (ideil_gui_load_font). */
@@ -17,7 +16,7 @@ void ideil_gui_mono_font(const char *path, int em) {
   ideil_ct_set_font(1, path); g_em = em;
   ideil_ct_metrics((float)em, 400, 1, &g_box, &g_asc);
 }
-/* Round 6 M2: the baseline's offset from a cell's top in canvas pixels (the math bitmaps sit on it,
+/* The baseline's offset from a cell's top in canvas pixels (the math bitmaps sit on it,
  * c/ideil_gui_imgmem.c); the stb path's estimate without CoreText. */
 float ideil_gui_mono_base(void) {
   if (!ideil_gui_uitext_on() || g_em <= 0) return g_ch * 0.5f + g_fs * 0.35f;

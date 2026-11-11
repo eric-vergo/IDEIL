@@ -1,10 +1,10 @@
-/* IDEiL GUI 2x offscreen backing (round 6 T0), linked only into ideil-gui. Under 100 lines; see
- * docs/PURITY.md and docs/decisions/WP6-T0-display.md. Test hook: with IDEIL_GUI_SCALE=2 on a window
- * whose backing is 1x (a non-Retina display), the canvas is made at 2 pixels per point, and the frame
- * is composed into a 2x render texture (window points scaled by 2, as raylib's Retina viewport does)
- * that is then drawn onto the window at half size. Shots read that texture, so a scripted run gives
- * the same 2880 x 1800 image as on a Retina display, and the goldens compare on any display.
- * On a 2x backing (or without the variable) nothing changes: the window's framebuffer is used. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * A test hook, the 2x offscreen frame: with IDEIL_GUI_SCALE=2 on a 1x window, the canvas is made at 2
+ * pixels per point and the frame is composed into a 2x render texture, then drawn onto the window at half
+ * size; shots read that texture, so scripted runs give a Retina display's image on any display. Otherwise
+ * nothing changes. Main thread. C: render textures, rlgl's matrix stack and the scissor are raylib state. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
 #include <rlgl.h>
@@ -12,11 +12,11 @@
 #include <objc/message.h>
 #include <objc/runtime.h>
 static RenderTexture2D g_big; static int g_bw = 0, g_bh = 0, g_on = -1, g_active = 0;
-int ideil_gui_offscreen(void) {
+int ideil_gui_offscreen(void) {  /* 1 when IDEIL_GUI_SCALE=2 and the backing is 1x */
   if (g_on < 0) { const char *e = getenv("IDEIL_GUI_SCALE"); g_on = e && !strcmp(e, "2"); }
   return g_on && GetWindowScaleDPI().x < 1.5f;
 }
-/* The canvas size in pixels: the window's framebuffer, or 2x its points offscreen. */
+/* _render_w / _render_h: the canvas size in pixels, the window's framebuffer, or 2x its points offscreen. */
 int ideil_gui_render_w(void) { return ideil_gui_offscreen() ? 2 * GetScreenWidth() : GetRenderWidth(); }
 int ideil_gui_render_h(void) { return ideil_gui_offscreen() ? 2 * GetScreenHeight() : GetRenderHeight(); }
 /* The height of the framebuffer being drawn (the shape shader flips gl_FragCoord with it). */
@@ -51,7 +51,7 @@ int ideil_gui_target_end(void) {
     (Rectangle){0, 0, (float)GetScreenWidth(), (float)GetScreenHeight()}, (Vector2){0, 0}, 0, WHITE);
   return 1;
 }
-void ideil_gui_target_unload(void) { if (g_bw) UnloadRenderTexture(g_big); g_bw = g_bh = 0; }
+void ideil_gui_target_unload(void) { if (g_bw) UnloadRenderTexture(g_big); g_bw = g_bh = 0; }  /* the 2x texture freed */
 /* The math view (c/ideil_gui_math.m) typesets at the window's device scale; offscreen it is told 2x
  * (WebKit's `_setOverrideDeviceScaleFactor:`, the hook of WebKit's own tests) so the formula bitmaps
  * are drawn at 2x, not a 1x rendering scaled up. Without that method nothing is set. */

@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# WP-14 / QA-0 GUI smoke test (macOS with a display). Runs ideil-gui on a copy of
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# GUI smoke test (macOS with a display). Runs ideil-gui on a copy of
 # tests/fixtures/ok.lean under the step script tests/gui/qa_smoke.txt through scripts/gui-drive.sh
 # (IDEIL_GUI_SCRIPT, IdeilGui/Script.lean): two file-tree clicks (a second tab and back), a comment
 # with `\alpha` typed at the end, F9 infoview, Ctrl-B twice, F1 palette and Esc, full-window
@@ -9,6 +12,10 @@
 # (LeanTests/GuiFeatures.lean, "demo: title shows dirty").
 # PASS: exit 0 and every shot written; the shot paths are printed.
 # Usage: bash scripts/gui-smoke.sh [out-dir]   (default /tmp/ideil-gui-smoke)
+# Environment: GUI_SMOKE_TIMEOUT (seconds per run of the app, default 60).
+# Exit status: 0 on PASS or SKIP (not macOS), 1 on any failed run, missing shot or other check.
+# Shell, not Lean: it is the suite runner around the built app, driven from outside through
+# gui-drive.sh, and also calls the other scripted GUI checks.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 root="$(cd "$(dirname "$0")/.." && pwd)"

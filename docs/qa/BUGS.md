@@ -5,7 +5,8 @@ Found in QA round 1 (WP-06, build of `b2a32fc`, Lean 4.35.0). Evidence files are
 `docs/qa/round1/shots/` (`<name>.png` is git-ignored, `<name>.txt` is the matching text dump).
 WP-08 moved the scenarios of fixed bugs out of `tests/scenarios/pending/` into `tests/scenarios/` (run by `tests/pty/test_scenarios.py`); the status is at the start of each Title cell. Pending regression scenarios were in `tests/scenarios/pending/` (all 11 failed before WP-08; run them with
 `python3 -c "import sys; sys.path.insert(0,'tests/pty'); from harness_py import Scenario; Scenario(sys.argv[1], '/tmp/x').run()" tests/scenarios/pending/<file>`
-after `mkdir /tmp/x`). Helper scripts are in `docs/qa/round1/tools/`; run them from the repo root.
+after `mkdir /tmp/x`). The helper scripts of rounds 1 and 2 (`docs/qa/round1/tools/`, `docs/qa/round2/tools/`) were removed as dead
+tools in round 6 (`docs/decisions/WP6-E-purity.md`); `git show 8f4e2fd:docs/qa/round1/tools/<file>` recovers one.
 
 "FINDINGS §N" means scenario N of the round-1 report. The QA subagent could not write
 `docs/qa/round1/FINDINGS.md` (its harness refuses report files), so that text went back to the

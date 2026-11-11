@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
 # IDEiL morning smoke test on the Mac (PLAN.md "Verification (end-to-end)" item 8), one command
 # for a human:
 #
@@ -7,13 +10,15 @@
 # Steps, each timed: environment check (elan, Lean 4.35.0, node, python deps, raylib),
 # `lake build --wfail`, the TUI for 3 s under the harness (prints its status bar),
 # scripts/gui-smoke.sh (raylib window), scripts/bundle-app.sh --test
-# (dist/IDEiL.app opened on a file twice; E4b: it must also ship the supervised engine's worker
+# (dist/IDEiL.app opened on a file twice; it must also ship the supervised engine's worker
 # `ideil-engine`), and scripts/mathlib-check.sh --reuse-preflight when /tmp/ideil-preflight-mathlib exists.
 # Ends with a PASS/FAIL/SKIP table. Exit code = number of FAILs.
 #
 # Full logs: $MAC_SMOKE_LOG (default /tmp/ideil-mac-smoke). mathlib-check rewrites
 # docs/qa/deps/shots/*.txt with fresh timings; if that directory was clean before the run it is
 # restored with `git checkout` afterwards (MAC_SMOKE_KEEP_SHOTS=1 keeps the new files).
+# Shell, not Lean: it is the suite runner that chains lake, the harness, the other scripts and the
+# built app, and it must work when a build is broken.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -27,14 +32,18 @@ ML_DIR=/tmp/ideil-preflight-mathlib
 
 NAMES=(); RESULTS=(); SECS=(); NOTES=()
 FAILS=0
+# now: print the current time in seconds since the epoch (fractional when python3 is there).
 now() { python3 -c 'import time; print("%.1f" % time.time())' 2>/dev/null || date +%s; }
 record() {  # name result secs note
   NAMES+=("$1"); RESULTS+=("$2"); SECS+=("$3"); NOTES+=("$4")
   [ "$2" = FAIL ] && FAILS=$((FAILS + 1))
   printf '   -> %s %s (%s s) %s\n' "$2" "$1" "$3" "$4"
 }
+# elapsed <start>: print the seconds from <start> (a value of `now`) to now, one decimal, or `?`.
 elapsed() { python3 -c "import sys; print('%.1f' % (float(sys.argv[2]) - float(sys.argv[1])))" "$1" "$(now)" 2>/dev/null || echo "?"; }
+# have <command>: succeed when the command is on PATH.
 have() { command -v "$1" >/dev/null 2>&1; }
+# section <title...>: print a blank line and `== <title>`.
 section() { printf '\n== %s\n' "$*"; }
 
 # ------------------------------------------------------------------ 1. environment

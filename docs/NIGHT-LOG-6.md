@@ -148,3 +148,10 @@ only).
   Check names: unit and engine identical, stub = main + 77. qa.sh **PASS** (full, 538 s, theme-sync ok), engine
   300/0, Mathlib pty 8 OK, gui-smoke, gui-regress (0 px), bundle --test, mac-menu-check PASS; mac-smoke PASS on
   the third run (two web-flow flakes in its gui-smoke step, see status). 0 new crash dumps. `docs/status/WP6-B2.md`.
+- 2026-11-11 E (purity review, `wt-e`, main `1027aa5` merged): `LICENSE` (Apache 2.0); every non-Lean file in the
+  `docs/PURITY.md` ledger (1423 files, 134 code rows); headers + a comment on every function (C/ObjC 291, shell
+  91, Python 446, JS 67); gate extended (`scripts/purity-doc.py`: ledger, docs, self-test, chapter); manual
+  "Non-Lean Surface" generated; `c/ideil_gui_mac.h`; 9 dead QA tools removed; third-party notices completed
+  (Lean runtime + GMP, lean4lean, raylib + GLFW, Verso assets). qa.sh PASS (632 s), engine 300/0, gui-regress
+  0 px, bundle --test, mac-menu-check, mac-smoke PASS; gui-smoke PASS on rerun (one `t1b_fresh_flow` flake).
+  0 new crash dumps. Product 94.2 % Lean. `docs/status/WP6-E.md`.

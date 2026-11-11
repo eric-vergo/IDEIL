@@ -1,19 +1,17 @@
-/* IDEiL web tabs: the navigation delegate (round 6 A3; moved out of c/ideil_gui_webview.m), ideil-gui only.
- * Objective-C, ARC, under 100 lines; docs/PURITY.md, docs/decisions/WP6-A3-external-links.md.
- * - lean: / ideil: links are cancelled and pushed as `jump <url>` (RunWebJump);
- * - a link (or form) in the main frame, or a target=_blank window, to an http(s) origin other than the tab's own
- *   (the origin of the last page IDEiL itself loaded: ideil_webview_set_home, called by ideil_webview_load) is
- *   cancelled and pushed as `open <url>`: Lean opens it in the system browser (IDEIL_WEB_EXTERNAL=tab: in the tab);
- * - other main-frame navigations are pushed as `nav <url>` and allowed; `done <url>` when a load finishes, then
- *   `hist <b><f>` (1 / 0: back / forward history exists; the toolbar dims ◀ ▶ without it) and `title <t>`;
- * - a failed provisional load goes to ideil_webview_failed (c/ideil_gui_webview4.m). */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * The web tabs' navigation delegate (shared by every tab):
+ * - lean: / ideil: links are cancelled and pushed as `jump <url>`;
+ * - a link or form in the main frame, or a target=_blank window, to an http(s) origin other than the tab's
+ *   own (the origin of the last page IDEiL loaded) is cancelled and pushed as `open <url>`: Lean opens it in
+ *   the system browser (IDEIL_WEB_EXTERNAL=tab: in the tab);
+ * - other main-frame navigations are pushed as `nav <url>`; `done <url>` when a load finishes, then `hist
+ *   <b><f>` (1 / 0: back / forward history exists) and `title <t>`; a failed provisional load goes to
+ *   ideil_webview_failed. Main thread. Objective-C (ARC): WebKit's delegate protocols. */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
-#import <WebKit/WebKit.h>
+#include "ideil_gui_mac.h"
 #import <objc/runtime.h>
-void ideil_webview_push(NSString *kind, long i, NSString *arg);  /* c/ideil_gui_webview.m */
-long ideil_webview_id(WKWebView *v);
-void ideil_webview_failed(WKWebView *v, long i, NSError *e);     /* c/ideil_gui_webview4.m */
 static char kHome;
 /* `scheme://host:port` of an http(s) URL; nil for any other scheme (file:, about:, data:). */
 static NSString *originOf(NSURL *u) {
@@ -22,7 +20,7 @@ static NSString *originOf(NSURL *u) {
   NSNumber *p = u.port ?: @([s isEqualToString:@"https"] ? 443 : 80);
   return [NSString stringWithFormat:@"%@://%@:%@", s, u.host.lowercaseString ?: @"", p];
 }
-void ideil_webview_set_home(WKWebView *v, NSURL *u) {
+void ideil_webview_set_home(WKWebView *v, NSURL *u) {  /* u's origin becomes v's home ("" if not http) */
   objc_setAssociatedObject(v, &kHome, originOf(u) ?: @"", OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 /* Whether `u` leaves the tab: an http(s) URL on another origin than the tab's home. */
@@ -33,6 +31,7 @@ static BOOL external(WKWebView *v, NSURL *u) {
 }
 @interface IdeilTabDelegate : NSObject <WKNavigationDelegate, WKUIDelegate> @end
 @implementation IdeilTabDelegate
+/* decidePolicyForNavigationAction: jump, open (cancelled) or nav (allowed), as in the header. */
 - (void)webView:(WKWebView *)v decidePolicyForNavigationAction:(WKNavigationAction *)a
     decisionHandler:(void (^)(WKNavigationActionPolicy))h {
   NSURL *u = a.request.URL; NSString *s = u.scheme.lowercaseString; long i = ideil_webview_id(v);
@@ -45,23 +44,24 @@ static BOOL external(WKWebView *v, NSURL *u) {
   if (main) ideil_webview_push(@"nav", i, u.absoluteString);
   h(WKNavigationActionPolicyAllow);
 }
-- (void)webView:(WKWebView *)v didFinishNavigation:(WKNavigation *)n {
+- (void)webView:(WKWebView *)v didFinishNavigation:(WKNavigation *)n {  /* done, hist, title */
   long i = ideil_webview_id(v); ideil_webview_push(@"done", i, v.URL.absoluteString);
   ideil_webview_push(@"hist", i, [NSString stringWithFormat:@"%d%d", v.canGoBack ? 1 : 0, v.canGoForward ? 1 : 0]);
   [v evaluateJavaScript:@"document.title" completionHandler:^(id t, NSError *e) {  /* once the DOM has it */
     if ([t isKindOfClass:NSString.class] && [t length]) ideil_webview_push(@"title", i, t); }];
 }
+/* didFailProvisionalNavigation: the error page (a cancelled load is not an error). */
 - (void)webView:(WKWebView *)v didFailProvisionalNavigation:(WKNavigation *)n withError:(NSError *)e {
   if (e.code != NSURLErrorCancelled) ideil_webview_failed(v, ideil_webview_id(v), e);
 }
-- (WKWebView *)webView:(WKWebView *)v createWebViewWithConfiguration:(WKWebViewConfiguration *)c  /* target=_blank */
+- (WKWebView *)webView:(WKWebView *)v createWebViewWithConfiguration:(WKWebViewConfiguration *)c  /* target=_blank: open, or load in place */
     forNavigationAction:(WKNavigationAction *)a windowFeatures:(WKWindowFeatures *)f {
   if (external(v, a.request.URL)) ideil_webview_push(@"open", ideil_webview_id(v), a.request.URL.absoluteString);
   else [v loadRequest:a.request];
   return nil;
 }
 @end
-id ideil_webview_delegate(void) {
+id ideil_webview_delegate(void) {  /* the one delegate, made on first use */
   static IdeilTabDelegate *d; if (!d) d = [IdeilTabDelegate new];
   return d;
 }

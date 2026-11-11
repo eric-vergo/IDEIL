@@ -1,14 +1,14 @@
-/* IDEiL web tabs: find in page (round 5 B7), ideil-gui only. Objective-C, ARC, under 100 lines;
- * docs/PURITY.md. WKWebView on macOS has no find bar of its own (`performTextFinderAction:` reaches no
- * responder: B8's Cmd-F did nothing), so Cmd-F with a page focused runs this script in the page: a small
- * bar (input, "n of m") fixed at the top right; typing marks every match (CSS Custom Highlight API: the
- * page's DOM and selection are untouched, the focus stays in the input), Enter / Shift-Enter go to the
- * next / previous match (scrolled to the centre), Esc closes the bar and clears the marks. Hidden text
- * (folded proofs, closed <details>) is skipped. Cmd-F again focuses the bar and selects its text. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * Find in a web tab's page. WKWebView on macOS has no find bar of its own, so Cmd-F with a page focused runs
+ * a script in the page: a small bar (input, "n of m") at the top right; typing marks every match with the
+ * CSS Custom Highlight API (the page's DOM and selection untouched), Enter / Shift-Enter go to the next /
+ * previous match, Esc closes the bar and clears the marks; hidden text is skipped; Cmd-F again focuses the
+ * bar. Main thread. Objective-C (ARC): WKWebView and the responder chain are WebKit / AppKit API. */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
-#import <WebKit/WebKit.h>
-/* Round 5 V7: styled as the editor's find widget (PxFind: VS Code's `.find-widget`): 8 radius, the widget
+#include "ideil_gui_mac.h"
+/* Styled as the editor's find widget (PxFind: VS Code's `.find-widget`): 8 radius, the widget
  * shadow, 34 high, a 24 high input (radius 2, the focus border), the count ("1 of 3", "No results" in the error
  * colour), up / down / close icon buttons (20 square, radius 4, hover background); Dark 2026 / Light 2026
  * colours by the page's colour scheme (the window's appearance follows the theme). */

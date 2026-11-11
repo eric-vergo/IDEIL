@@ -1,6 +1,9 @@
-/* IDEiL pseudo-terminal shim (WP3-T1). Keep under 80 lines; every function listed in docs/PURITY.md.
-   openpt + fork/setsid/TIOCSCTTY/execve, TIOCSWINSZ, poll(2). Policy (argv/env, PATH lookup, write
-   queue, EOF/EIO, close/kill) is in Ideil/Rt/Pty.lean. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * Pseudo-terminals for the integrated terminal: openpt + fork/setsid/TIOCSCTTY/execve, TIOCSWINSZ,
+ * tcgetpgrp, poll(2); any thread. Policy (argv/env, PATH lookup, write queue, EOF/EIO, close/kill) is
+ * Lean (Ideil/Rt/Pty.lean). C: no Lean binding, and posix_spawn cannot give the child a controlling tty. */
 #include <lean/lean.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -34,7 +37,7 @@ LEAN_EXPORT lean_obj_res ideil_pty_spawn(b_lean_obj_arg prog, b_lean_obj_arg arg
   if (pid == 0) { /* child: async-signal-safe calls only */
     setsid(); ioctl(s, TIOCSCTTY, 0);
     dup2(s, 0); dup2(s, 1); dup2(s, 2);
-    for (int fd = 3, n = getdtablesize(); fd < n; fd++) close(fd); /* F-1: s, m, IDEiL's own fds */
+    for (int fd = 3, n = getdtablesize(); fd < n; fd++) close(fd); /* s, m, IDEiL's own fds */
     sigset_t none; sigemptyset(&none); sigprocmask(SIG_SETMASK, &none, NULL);
     int sigs[] = {SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGPIPE, SIGCHLD, SIGTSTP, SIGTTIN, SIGTTOU};
     for (size_t i = 0; i < sizeof sigs / sizeof sigs[0]; i++) signal(sigs[i], SIG_DFL);
@@ -56,7 +59,7 @@ LEAN_EXPORT lean_obj_res ideil_pty_resize(uint64_t fd, uint32_t cols, uint32_t r
   struct winsize ws = {.ws_row = (unsigned short)rows, .ws_col = (unsigned short)cols};
   return ioctl((int)fd, TIOCSWINSZ, &ws) < 0 ? ERR(NULL) : OK(lean_box(0));
 }
-/* F-1 (QA6-121): the terminal's foreground process group (tcgetpgrp on the master), 0 on error */
+/* The terminal's foreground process group (tcgetpgrp on the master), 0 on error */
 LEAN_EXPORT lean_obj_res ideil_pty_fg(uint64_t fd, lean_obj_arg w) {
   pid_t g = tcgetpgrp((int)fd); return OK(lean_box_uint64(g < 0 ? 0 : (uint64_t)g)); }
 /* fds[i] = fd | (events << 32), events: 1 POLLIN, 2 POLLOUT; result bit i set when ready (HUP/ERR
