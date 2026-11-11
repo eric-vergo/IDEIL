@@ -57,3 +57,12 @@ only).
   (unit 1076, gui stub 2563, engine-unit 303, pty 224), home-leak ×3 clean, engine suite 301/0, gui-smoke PASS,
   gui-regress PASS (`v3_6_find` regenerated), bundle-app --test OK, mac-menu-check PASS, mac-smoke PASS. Status
   `docs/status/WP6-A3.md`.
+- 2026-11-11 04:55 S5 done on `wt-s5` (merged main `0305ce8`): fork `feat/incremental-build` `59b136bf`, `sbs`
+  `9624b32a` (pushed to origin): shared sorry-analysis cache + `vbp build --resident` (chapters elaborated
+  in-process, byte-identical output). One-chapter prose edit 27–34 s / 18.5 s → 2.2–2.4 s (Rokicki / Noperthedron;
+  first edit of an unprepared chapter 8.3 s), no-op 15 / 10 s → 0.7 / 1.4 s, Lean edit = one-shot (33 / 20 s);
+  IDEiL drives the session (feature-detected, one-shot fallback, prepare hint). Fork: build, test, test blueprints
+  OK, browser 6/92/94 = baseline. IDEiL: qa.sh PASS (unit 1076, stub 2588, engine-unit 303, pty 225), home-leak ×3,
+  purity, gui-smoke PASS, gui-regress PASS; in-app real-project flow not run (GUI lock held by QA-1). /tmp/rok5,
+  /tmp/noper5 unchanged. Status `docs/status/WP6-S5.md`.
+

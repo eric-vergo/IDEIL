@@ -83,4 +83,60 @@ elaborator free, three imports + two Lake runs + highlighting are > 10 s.
    unmodified generator. IDEiL's fingerprint, record and verdict stay the single source of truth for
    *whether* to build; the session only decides *how much* to rebuild.
 
-Results, limits and the protocol: see "Outcome" below (filled in when measured).
+
+## Outcome
+
+Fork `eric-vergo/verso-blueprint`: `feat/incremental-build` `59b136bf` (4 commits: `e8b0919f` shared
+inspection cache, `796a41c3` render model / state reconstruction, `6e4bbc92` resident sessions,
+`59b136bf` prepare no-op for kept chapters), merged `--no-ff` into `sbs` = `9624b32a`, both pushed to
+`origin` only. Generic: nothing names IDEiL; `doc/MANUAL.md` "Resident builds"; tests
+`tests/VersoBlueprintTests/ResidentBuild.lean`.
+
+Implementation notes that the design above did not anticipate:
+
+- **In-process elaboration must use Lean's own pipeline.** A first version ran
+  `IO.processCommands` on an imported header: the pages were identical but three data files
+  (`blueprint-manifest.json`, `blueprint-html-cache.json`, `find/index.html`) differed in hover
+  binding ids (`var-_uniq.1135`): fresh names are numbered differently. The session now elaborates
+  with `Lean.Language.Lean.process` and the setup Lake gives the module (as `lean --setup` does) and
+  passes the previous snapshot, so an unchanged header reuses the imported environment
+  (`cmdlineSnapshots` off: with it on, reuse loses the per-command state). Output: `diff -r` of the
+  session's site against a full `vbp build` of the same sources is empty on both projects.
+- **Native code.** `vbp` already links most of VersoBlueprint statically; loading the precompiled
+  dylibs Lake lists for the generator would load second copies of those modules (separate global
+  state). The session loads only plugins / dynlibs outside the toolchain and VersoBlueprint's
+  dependency closure.
+- **`enableInitializersExecution` is reset by every import** in 4.35 (`withImporting`); it is set
+  before each one.
+- **Cross-environment seeding** of the inspection cache (warm views from one chapter's environment
+  given to the next) was tried and removed: the first edit of a second chapter was not faster
+  (7.6 s vs 6.7 s): the cold cost is the import and per-environment caches beyond the sorry analysis.
+- **First edit of a chapter**: importing its environment costs ~6 s, once per session and chapter
+  (two environments are kept: ~2 GB each on Mathlib projects; the session measured 6.5 GB physical
+  footprint with one). Remedy: `prepare <chapter>`; IDEiL sends it when a `.lean` file of the served
+  blueprint becomes the active document and again after each build (the session skips chapters it
+  keeps), so a chapter opened in IDEiL before its first save rebuilds in the warm time.
+
+Measured (method above; one-shot = `lake exe vbp build --output _out/site --reproducible --verbose`,
+resident = `build` request to `done` line; 3 runs; Rokicki prose = `PartialSums` chapter, Lean = a
+parenthesised statement in `RokickiConstant/PartialSums.lean`; Noperthedron prose = `Chapters/Prelims`,
+Lean = `cayleyDenom_pos` in `Noperthedron/Cayley/Soundness/CayleyMatrix.lean`):
+
+| Case | Rokicki before (`sbs` `9971dcf8`) | after, one-shot | after, resident | Noperthedron before | after, one-shot | after, resident |
+|---|---|---|---|---|---|---|
+| no-op | 15.2 / 15.0 / 15.1 | 15.6 / 15.0 / 14.8 | **0.67 / 0.67 / 0.66** | 10.4 / 10.3 / 10.3 | 10.2 / 10.2 / 10.0 | **1.41 / 1.41 / 1.40** |
+| prose, one chapter | 27.0 / 27.0 / 34.3 | 23.7 / 23.5 / 23.7 | 8.33 (first) / **2.18 / 2.40** | 18.5 / 18.7 / 18.6 | 16.1 / 16.0 / 16.0 | 8.35 (first) / **2.29 / 2.44** |
+| Lean statement | 45.1 / 39.9 / 48.7 | 32.7 / 32.7 / 33.6 | 33.9 / 34.4 / 35.8 | 21.9 / 21.3 / 20.6 | 20.1 / 19.9 / 20.8 | 26.3 / 20.1 / 20.4 |
+| session start (full build) | | | 14.6 | | | 10.7 |
+| unchanged open (IDEiL, no `vbp`) | fresh, 0 ms | | fresh, 0 ms | fresh, 1 ms | | fresh, 1 ms |
+
+Target ≤ 5 s for a one-chapter prose edit: **met from the second edit of a chapter in a session
+(2.2–2.4 s), and for the first edit when the chapter was prepared**; not met for an unprepared
+first edit (8.3 s: the chapter's environment is imported then). A Lean edit is Lake's rebuild plus
+reloading the environment: as fast as the one-shot build after this change (the shared cache saves
+7–15 s on Rokicki), not faster: the resident path saves the generator start-up but pays the
+in-process re-import.
+
+Not done / limits: chapters in the module system, a changed chapter header and any non-chapter
+module take the Lake path; a chapter imported by another chapter is not a chapter; the session does
+not watch files (it rescans the closure's sources per request, a few ms); a session holds several GB.
