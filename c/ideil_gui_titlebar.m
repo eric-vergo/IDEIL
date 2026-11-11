@@ -1,14 +1,12 @@
-/* IDEiL unified title bar (round 5 V4, docs/decisions/WP5-V4-titlebar.md), linked only into
- * ideil-gui. Objective-C, ARC. Under 100 lines; see docs/PURITY.md. VS Code on macOS draws one
- * 32 point title row with the traffic lights inset in it (`titleBarStyle: hiddenInset`); IDEiL kept
- * the native 28 point title bar above its own 32 point row. Here (unless IDEIL_TITLEBAR=native) the
- * window gets a full-size content view under a transparent, title-less title bar, so the GLFW view
- * (the whole frame) draws IDEiL's title row at the top and the traffic lights sit over its left
- * end, centred in its 32 points. The title bar's own view would handle presses there as window
- * drags; a local event monitor takes presses in the top 32 points first: on an IDEiL control (the
- * rectangles Lean sends, `ideil_gui_title_nodrag`) the press goes on to GLFW as usual, elsewhere it
- * drags the window (`performWindowDragWithEvent:`) and a double press zooms or minimises (the
- * user's "double-click a window's title bar" setting). In full screen there is no inset. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * The unified title bar (unless IDEIL_TITLEBAR=native): a full-size content view under a transparent,
+ * title-less title bar, so the GLFW view draws IDEiL's 32 point title row and the traffic lights sit centred
+ * over its left end. A local monitor takes presses in the top 32 points first: on an IDEiL control (the
+ * rectangles Lean sends) or a traffic light the press goes on as usual; elsewhere it drags the window and a
+ * double press zooms or minimises (the user's setting). No inset in full screen. Main thread. Objective-C
+ * (ARC): NSWindow style masks, standard buttons and event monitors are AppKit API. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <lean/lean.h>
@@ -27,7 +25,7 @@ static void place(void) {  /* the traffic lights centred in the 32 point row */
     [b[i] setFrameOrigin:NSMakePoint(17 + 23 * i - f.size.width / 2, y)];  /* centres 17, 40, 63 (VS Code) */
   }
 }
-static int nodrag(NSPoint p, NSEvent *ev) {  /* p: top-left origin points; F-3 QA8-309: the lights are AppKit's */
+static int nodrag(NSPoint p, NSEvent *ev) {  /* 1: p (top-left origin points) is a control or a light */
   for (int i = 0; i < g_n; i++) if (NSPointInRect(p, g_nodrag[i])) return 1;
   for (NSUInteger k = NSWindowCloseButton; k <= NSWindowZoomButton; k++) { NSButton *b = [g_win standardWindowButton:k];
     if (b && !b.hidden && NSPointInRect([b convertPoint:ev.locationInWindow fromView:nil], b.bounds)) return 1; }

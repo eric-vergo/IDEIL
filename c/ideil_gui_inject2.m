@@ -1,15 +1,15 @@
-/* IDEiL GUI in-process test input, part 2 (round 6 A3, QA8-303), linked only into ideil-gui.
- * Objective-C, ARC, under 100 lines; docs/PURITY.md, docs/decisions/WP6-A3-first-click.md.
- * `blur` (a line of $IDEIL_GUI_INJECT, c/ideil_gui_inject.m): a small titled window of this process,
- * at the bottom right of the screen, becomes the key window, so the main window is not key, as when
- * another app is in front; the next `tap` (which logs the main window's key state) shows whether
- * the first press on the window that is not key acts (GLFW's content view answers YES to
- * `acceptsFirstMouse:`, so AppKit passes the activating press on). `unblur` closes it. Nothing
- * leaves the process: no other app is activated, no event is posted to the system. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * A test hook of IDEIL_GUI_INJECT (c/ideil_gui_inject.m): `blur` makes a small titled window of this process,
+ * at the bottom right of the screen, the key window, so the main window is not key, as when another app is
+ * in front; the next `tap` then shows whether the first press on a window that is not key acts. `unblur`
+ * closes it. Nothing leaves the process. Objective-C (ARC): AppKit windows have no C or Lean API. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <stdio.h>
 static NSWindow *g_other;
+/* on 1: the other window key (made once); on 0: closed, the main window key again; logs the key state. */
 void ideil_gui_inject_blur(int on) {
   ideil_gui_on_main(^{
     NSWindow *m = IDEIL_NSWINDOW();

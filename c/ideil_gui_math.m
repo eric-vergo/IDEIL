@@ -1,22 +1,24 @@
-/* IDEiL GUI math renderer (round 6 M2, docs/decisions/WP6-M2-renderer.md), ideil-gui only. Objective-C, ARC,
- * under 100 lines; docs/PURITY.md. One WKWebView in no window (snapshots work there), non-persistent data
- * store, loading the bundled KaTeX page (vendor/katex/page.html) once. Lean queues formulas (`render`); per batch of
- * up to 16 one script call (async: after the fonts load) typesets them and returns their rectangles, then one snapshot per rectangle (all at once) at
- * the window's backing scale; the bitmap is cropped to its ink, un-premultiplied and handed to the texture
- * cache (c/ideil_gui_imgmem.c); the result line `key \t ok \t w \t h \t err` (w h in points, rounded up;
- * ok 2: evicted, ask again) waits for `poll` and wakes the idle wait. Main thread only, like WebKit. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * The math renderer: one WKWebView in no window, a non-persistent data store, loading the bundled KaTeX page
+ * (vendor/katex/page.html) once. Lean queues formulas; per batch of up to 16 one async script call typesets
+ * them and returns their rectangles, then one snapshot each at the window's backing scale, cropped to its
+ * ink, un-premultiplied, into the texture cache (c/ideil_gui_imgmem.c); a result line `key \t ok \t w \t h \t
+ * err` (w h in points; ok 2: evicted, ask again) waits for `poll`. Main thread only. Objective-C: WebKit. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <lean/lean.h>
 int ideil_imgmem_info(const char *key, int *w, int *h, float *scale);  /* c/ideil_gui_imgmem.c */
 void ideil_imgmem_put(const char *key, unsigned char *px, int w, int h, float base, float scale);
-static WKWebView *g_v; static int g_state;  /* 0 none, 1 loading, 2 ready, 3 failed */ void ideil_gui_wk_scale(void *view); double ideil_gui_wk_div(double screen);  /* T0 */
+static WKWebView *g_v; static int g_state;  /* 0 none, 1 loading, 2 ready, 3 failed */ void ideil_gui_wk_scale(void *view); double ideil_gui_wk_div(double screen);  /* c/ideil_gui_scale.c */
 static NSMutableArray *g_queue, *g_res; static BOOL g_busy;
-static void push(NSString *key, int ok, double w, double h, NSString *err) {
+static void push(NSString *key, int ok, double w, double h, NSString *err) {  /* a result line; wakes Lean */
   [g_res addObject:[NSString stringWithFormat:@"%@\t%d\t%d\t%d\t%@", key, ok, (int)ceil(w), (int)ceil(h),
     [[err ?: @"" componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet] componentsJoinedByString:@" "]]];
   ideil_gui_wake(); }
-void ideil_gui_math_lost(const char *key) { if (g_res) push(@(key), 2, 0, 0, @""); }
+void ideil_gui_math_lost(const char *key) { if (g_res) push(@(key), 2, 0, 0, @""); }  /* an evicted key: ok 2, ask again */
+/* The snapshots' device pixels per point: IDEIL_GUI_SCALE=1 / 2, else the editor window's backing scale. */
 static float scaleNow(void) { const char *e = getenv("IDEIL_GUI_SCALE"); if (e && !strcmp(e, "1")) return 1; if (e && !strcmp(e, "2")) return 2;
   CGFloat k = ideil_webview_main().backingScaleFactor; return k > 0 ? (float)k : (float)NSScreen.mainScreen.backingScaleFactor; }
 /* The snapshot as straight-alpha RGBA cropped to its ink (a 1 px margin), to the cache. */
@@ -48,10 +50,10 @@ static void batch(void); static void shoot(NSArray *items, NSArray *rects, float
     if (!q || err.length) { push(it[@"key"], 0, 0, 0, err); done(); continue; }
     WKSnapshotConfiguration *c = [WKSnapshotConfiguration new]; c.afterScreenUpdates = YES;
     c.rect = NSMakeRect([q[@"x"] doubleValue], [q[@"y"] doubleValue], [q[@"w"] doubleValue], [q[@"h"] doubleValue]);
-    c.snapshotWidth = @(c.rect.size.width * k / ideil_gui_wk_div(NSScreen.mainScreen.backingScaleFactor));  /* T0 */
+    c.snapshotWidth = @(c.rect.size.width * k / ideil_gui_wk_div(NSScreen.mainScreen.backingScaleFactor));  /* 2x offscreen: c/ideil_gui_scale.c */
     [g_v takeSnapshotWithConfiguration:c completionHandler:^(NSImage *img, NSError *e) {
       @autoreleasepool { store(it, q, img, k); } done(); }]; } }
-static void batch(void) {
+static void batch(void) {  /* typeset the next batch, when the page is ready and none is running */
   if (g_busy || g_state != 2 || !g_queue.count) return;
   NSRange r = NSMakeRange(0, MIN((NSUInteger)16, g_queue.count)); NSArray *items = [g_queue subarrayWithRange:r];
   [g_queue removeObjectsInRange:r]; g_busy = YES; float k = scaleNow();
@@ -62,10 +64,10 @@ static void fail(void) {  /* no page: every formula stays a placeholder (ok 0, n
   g_state = 3; g_busy = NO; for (NSDictionary *it in g_queue) push(it[@"key"], 0, 0, 0, @""); [g_queue removeAllObjects]; }
 @interface IdeilMathNav : NSObject <WKNavigationDelegate> @end
 @implementation IdeilMathNav
-- (void)webView:(WKWebView *)v didFinishNavigation:(WKNavigation *)n { g_state = 2; batch(); }
-- (void)webView:(WKWebView *)v didFailProvisionalNavigation:(WKNavigation *)n withError:(NSError *)e { fail(); }
-- (void)webView:(WKWebView *)v didFailNavigation:(WKNavigation *)n withError:(NSError *)e { fail(); }
-- (void)webViewWebContentProcessDidTerminate:(WKWebView *)v { fail(); }
+- (void)webView:(WKWebView *)v didFinishNavigation:(WKNavigation *)n { g_state = 2; batch(); }  /* the page is ready */
+- (void)webView:(WKWebView *)v didFailProvisionalNavigation:(WKNavigation *)n withError:(NSError *)e { fail(); }  /* no page: fail all */
+- (void)webView:(WKWebView *)v didFailNavigation:(WKNavigation *)n withError:(NSError *)e { fail(); }  /* no page: fail all */
+- (void)webViewWebContentProcessDidTerminate:(WKWebView *)v { fail(); }  /* the page's process died */
 @end
 static IdeilMathNav *g_nav;  /* Load `dir`/page.html (once); 0 when the page is missing. */
 LEAN_EXPORT lean_obj_res ideil_gui_math_init(b_lean_obj_arg dir, lean_obj_arg w) {
@@ -76,7 +78,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_math_init(b_lean_obj_arg dir, lean_obj_arg w)
     g_queue = [NSMutableArray array]; g_res = [NSMutableArray array]; g_nav = [IdeilMathNav new];
     WKWebViewConfiguration *c = [WKWebViewConfiguration new]; c.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
     g_v = [[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 2400, 6000) configuration:c];
-    [g_v setValue:@NO forKey:@"drawsBackground"]; g_v.navigationDelegate = g_nav; g_state = 1; ok = 1; ideil_gui_wk_scale((__bridge void *)g_v);  /* T0 */
+    [g_v setValue:@NO forKey:@"drawsBackground"]; g_v.navigationDelegate = g_nav; g_state = 1; ok = 1; ideil_gui_wk_scale((__bridge void *)g_v);  /* 2x offscreen */
     NSURL *u = [NSURL fileURLWithPath:p]; [g_v loadFileURL:u allowingReadAccessToURL:u.URLByDeletingLastPathComponent]; }});
   return lean_io_result_mk_ok(lean_box(ok)); }
 /* Queue a formula (a key already cached answers at once); `rgba` 0xRRGGBBAA, `size` CSS px = points. */

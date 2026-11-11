@@ -1,16 +1,18 @@
-/* IDEiL web tabs, part 2 (round 5 B8), ideil-gui only. Objective-C, ARC, under 100 lines; docs/PURITY.md.
- * Detach: the tab's WKWebView (c/ideil_gui_webview.m), in its host view, moves into its own NSWindow
- * ("ideil.webtab", a 24-pt strip ◀ ▶ ⟳ Lean Dock over it; page state kept); Dock pushes "dock id", Lean
- * answers with ideil_gui_webview_dock (the host goes back into the main window at the next show);
- * the red button / Cmd-W push "closed id". Close: the view and its window go. Snapshot: the page as a PNG
- * (takeSnapshotWithConfiguration; the Lean thread spins the main run loop until it is written). Pump:
- * the viewer mode's event loop (`ideil-gui --viewer`: no raylib window). */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * Web tabs in their own windows. Detach: the tab's WKWebView, in its host view, moves into an NSWindow
+ * ("ideil.webtab", a 24 point strip ◀ ▶ ⟳ Lean Dock over it; page state kept); Dock pushes "dock id" and Lean
+ * answers with ideil_gui_webview_dock (the host goes back at the next show); the red button / Cmd-W push
+ * "closed id". Also a page snapshot as PNG and the viewer mode's event loop (`ideil-gui --viewer`, no raylib
+ * window). Main thread. Objective-C (ARC): NSWindow and WKWebView are AppKit / WebKit API. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <lean/lean.h>
 static NSMutableDictionary<NSNumber *, NSWindow *> *g_wins;
 @interface IdeilTabWin : NSObject <NSWindowDelegate> @property long tab; @end
 @implementation IdeilTabWin
+/* windowWillClose: pushes closed (unless dropped); the strip's dock: and lean: buttons push dock and jump. */
 - (void)windowWillClose:(NSNotification *)n { if (self.tab) ideil_webview_push(@"closed", self.tab, @""); }
 - (void)dock:(id)s { ideil_webview_push(@"dock", self.tab, @""); }
 - (void)lean:(id)s { ideil_webview_push(@"jump", self.tab, ideil_webview_get(self.tab).URL.absoluteString); }
@@ -20,6 +22,7 @@ static void drop(long i) {  /* close the tab's window without a "closed" event *
   NSWindow *w = g_wins[@(i)]; if (!w) return;
   ((IdeilTabWin *)w.delegate).tab = 0; [w orderOut:nil]; [g_wins removeObjectForKey:@(i)];
   NSWindow *m = ideil_webview_main(); if (m) [m makeKeyAndOrderFront:nil]; }
+/* Tab i into its own window titled `title` (made, loading url if new; raised if detached already). */
 LEAN_EXPORT lean_obj_res ideil_gui_webview_detach(uint32_t i, b_lean_obj_arg title, b_lean_obj_arg url, lean_obj_arg wo) {
   NSString *t = @(lean_string_cstr(title)), *u = @(lean_string_cstr(url));
   ideil_gui_on_main(^{ @autoreleasepool {
@@ -47,11 +50,11 @@ LEAN_EXPORT lean_obj_res ideil_gui_webview_detach(uint32_t i, b_lean_obj_arg tit
   }});
   return lean_io_result_mk_ok(lean_box(0));
 }
-LEAN_EXPORT lean_obj_res ideil_gui_webview_dock(uint32_t i, lean_obj_arg wo) {
+LEAN_EXPORT lean_obj_res ideil_gui_webview_dock(uint32_t i, lean_obj_arg wo) {  /* back to the main window, hidden */
   ideil_gui_on_main(^{ NSView *o = ideil_webview_host(i); [o removeFromSuperview]; o.hidden = YES; drop(i); });
   return lean_io_result_mk_ok(lean_box(0));
 }
-LEAN_EXPORT lean_obj_res ideil_gui_webview_close(uint32_t i, lean_obj_arg wo) {
+LEAN_EXPORT lean_obj_res ideil_gui_webview_close(uint32_t i, lean_obj_arg wo) {  /* the window and the view gone */
   ideil_gui_on_main(^{ drop(i); ideil_webview_forget(i); });
   return lean_io_result_mk_ok(lean_box(0));
 }

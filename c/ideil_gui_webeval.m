@@ -1,13 +1,13 @@
-/* IDEiL web tabs: run a script in a tab's page (round 5 B9), ideil-gui only. Objective-C, ARC, under 100
- * lines; docs/PURITY.md. The blueprint freshness banner (stale / rebuilding, injected by the viewer, not by
- * the site) and the reload that keeps the page and its scroll position (docs/decisions/WP5-B9-freshness.md)
- * are page scripts written in Lean (Ideil/UI/RunBlueprintFresh.lean); this only hands one to the tab's
- * WKWebView (c/ideil_gui_webview.m) on the main thread. A tab without a view (closed, not shown yet) is a
- * no-op; errors are logged with IDEIL_WEB_TRACE set. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * Runs a script written in Lean (the blueprint freshness banner, the reload that keeps the scroll position:
+ * Ideil/UI/RunBlueprintFresh.lean) in a web tab's page, on the main thread; a tab without a view is a no-op;
+ * errors are logged with IDEIL_WEB_TRACE set. Objective-C (ARC): WKWebView has no C or Lean API. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <lean/lean.h>
-LEAN_EXPORT lean_obj_res ideil_gui_webview_eval(uint32_t i, b_lean_obj_arg js, lean_obj_arg wo) {
+LEAN_EXPORT lean_obj_res ideil_gui_webview_eval(uint32_t i, b_lean_obj_arg js, lean_obj_arg wo) {  /* `js` in tab i's page */
   NSString *s = @(lean_string_cstr(js));
   ideil_gui_on_main(^{ @autoreleasepool {
     WKWebView *v = ideil_webview_get(i); if (!v) return;

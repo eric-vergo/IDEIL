@@ -1,9 +1,10 @@
-/* IDEiL GUI idle wait (F-2, QA6-207), linked only into ideil-gui. Under 100 lines; see
- * docs/PURITY.md. When nothing changed, IdeilGui.Loop skips the frame (no BeginDrawing /
- * EndDrawing, so raylib neither swaps nor polls) and waits here instead: on the main thread,
- * for at most `ms`, until a Cocoa event is queued. The event is only peeked (dequeue:NO):
- * raylib's PollInputEvents, in the EndDrawing of the frame the loop then runs, takes it, so its
- * pressed/released edges and key queues work as before. Also the window appearance (F). */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * The GUI's idle wait: when nothing changed, IdeilGui.Loop skips the frame (no BeginDrawing / EndDrawing,
+ * so raylib neither swaps nor polls) and waits here, on the main thread, up to `ms` for a Cocoa event. The
+ * event is only peeked (dequeue:NO), so raylib's next PollInputEvents takes it with its edges intact. Also
+ * the wake-up and the window appearance. Objective-C (ARC): the AppKit event queue has no C or Lean API. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <lean/lean.h>
@@ -19,12 +20,12 @@ LEAN_EXPORT lean_obj_res ideil_gui_idle(uint32_t ms, lean_obj_arg w) {
   });
   return lean_io_result_mk_ok(lean_box(woke));
 }
-/* F-1 (QA7-101): make a running peek return now (any thread; GLFW ignores the event). */
+/* Make a running peek return now (any thread; GLFW ignores the application-defined event). */
 void ideil_gui_wake(void) {
   [NSApp postEvent:[NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint
     modifierFlags:0 timestamp:0 windowNumber:0 context:nil subtype:0 data1:0 data2:0] atStart:NO];
 }
-/* F (QA6-112): the title bar follows the theme: NSApp's appearance Aqua (light) / DarkAqua. */
+/* The title bar follows the theme: NSApp's appearance Aqua (light) / DarkAqua; main thread via MAIN. */
 LEAN_EXPORT lean_obj_res ideil_gui_set_appearance(uint8_t light, lean_obj_arg w) {
   ideil_gui_on_main(^{
     NSApp.appearance = [NSAppearance appearanceNamed:light ? NSAppearanceNameAqua : NSAppearanceNameDarkAqua];

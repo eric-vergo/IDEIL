@@ -37,7 +37,7 @@ LEAN_EXPORT lean_obj_res ideil_pty_spawn(b_lean_obj_arg prog, b_lean_obj_arg arg
   if (pid == 0) { /* child: async-signal-safe calls only */
     setsid(); ioctl(s, TIOCSCTTY, 0);
     dup2(s, 0); dup2(s, 1); dup2(s, 2);
-    for (int fd = 3, n = getdtablesize(); fd < n; fd++) close(fd); /* F-1: s, m, IDEiL's own fds */
+    for (int fd = 3, n = getdtablesize(); fd < n; fd++) close(fd); /* s, m, IDEiL's own fds */
     sigset_t none; sigemptyset(&none); sigprocmask(SIG_SETMASK, &none, NULL);
     int sigs[] = {SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGPIPE, SIGCHLD, SIGTSTP, SIGTTIN, SIGTTOU};
     for (size_t i = 0; i < sizeof sigs / sizeof sigs[0]; i++) signal(sigs[i], SIG_DFL);

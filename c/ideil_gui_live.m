@@ -1,17 +1,15 @@
-/* IDEiL GUI live resize (round 6 A4, QA8-308; docs/decisions/WP6-A4-resize.md), linked only into
- * ideil-gui. Objective-C, ARC. Under 100 lines; see docs/PURITY.md.
- * While the user drags the window's edge, AppKit's live-resize loop runs inside raylib's event
- * poll (EndDrawing in ideil_gui_end), on the main thread, and no Lean frame runs: the last frame
- * was shown stretched. GLFW reports each new size from that loop (windowDidResize: -> raylib's
- * framebuffer-size callback, then the window-size callback; a display with another scale: the
- * content-scale callback). Chained after raylib's callbacks, ideil_gui_live_frame asks the Lean
- * thread, which is waiting for the poll's job in ideil_gui_on_main (c/ideil_gui_main.c), for a
- * live frame: `IdeilGui.Loop.liveResize` lays the shown state out at the new size (no event, no
- * update) and draws it; its raylib calls come back here as jobs, run on this thread, and its last
- * one, ideil_gui_present_only (c/ideil_gui.c), swaps without polling. Lean objects stay on the
- * Lean thread, raylib calls on the main thread. A size change outside the poll (the idle wait)
- * only wakes the loop. IDEIL_GUI_LIVE=off: no hook. IDEIL_GUI_LIVE_LOG=1 logs `live <w> <h> <drawn> <ms
- * to the swap> <ms> <in-live-resize> t=<s>`. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * Live resize. While the user drags the window's edge, AppKit's live-resize loop runs inside raylib's event
+ * poll (EndDrawing in ideil_gui_end) on the main thread, and no Lean frame runs. GLFW reports each new size
+ * from that loop; chained after raylib's callbacks, ideil_gui_live_frame asks the Lean thread (waiting in
+ * ideil_gui_on_main, c/ideil_gui_main.c) for a live frame: `IdeilGui.Loop.liveResize` lays the shown state
+ * out at the new size and draws it, its raylib calls run here as jobs, and ideil_gui_present_only swaps
+ * without polling. Lean objects stay on the Lean thread, raylib calls on the main thread. A size change
+ * outside the poll only wakes the loop. IDEIL_GUI_LIVE=off: no hook; IDEIL_GUI_LIVE_LOG=1 logs `live <w>
+ * <h> <drawn> <ms to the swap> <ms> <in-live-resize> t=<s>`. Objective-C (ARC): GLFW's C callbacks,
+ * raylib's SwapScreenBuffer and NSWindow.inLiveResize. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <lean/lean.h>
@@ -30,11 +28,11 @@ int ideil_gui_in_poll = 0;  /* set by ideil_gui_end around EndDrawing */
 static int g_drawing = 0, g_taken = 0, g_log = -1; static double g_t1;
 static SizeFn g_size; static ScaleFn g_scale;
 static lean_object *g_fn;  /* the Lean closure (IO Unit), called on the Lean thread only */
-static void call_lean(void) {
+static void call_lean(void) {  /* the Lean thread: run the closure once (kept) */
   lean_inc(g_fn);
   lean_dec(lean_apply_1(g_fn, lean_io_mk_world()));
 }
-/* Main thread, after raylib took the new size. */
+/* Main thread, after raylib took the new size: inside the poll, a live frame drawn by Lean; else a wake. */
 void ideil_gui_live_frame(void) {
   if (!ideil_gui_in_poll || g_drawing || !g_fn) { ideil_gui_wake(); return; }
   g_drawing = 1;
@@ -48,12 +46,12 @@ void ideil_gui_live_frame(void) {
       (CACurrentMediaTime() - t0) * 1000, (int)w.inLiveResize, t0);
   }
 }
-static void on_size(GLFWwindow *w, int a, int b) { if (g_size) g_size(w, a, b); ideil_gui_live_frame(); }
-static void on_scale(GLFWwindow *w, float a, float b) { if (g_scale) g_scale(w, a, b); ideil_gui_live_frame(); }
-/* After InitWindow and raylib's callbacks (main thread). */
+static void on_size(GLFWwindow *w, int a, int b) { if (g_size) g_size(w, a, b); ideil_gui_live_frame(); }  /* raylib's, then a live frame */
+static void on_scale(GLFWwindow *w, float a, float b) { if (g_scale) g_scale(w, a, b); ideil_gui_live_frame(); }  /* a new backing scale: the same */
+/* After InitWindow and raylib's callbacks (main thread): chain the size and content-scale callbacks. */
 void ideil_gui_live_hook(void) {
   GLFWwindow *w = glfwGetCurrentContext(); const char *e = getenv("IDEIL_GUI_LIVE");
-  if (!w || (e && !strcmp(e, "off"))) return;  /* off: the old behaviour (a test baseline) */
+  if (!w || (e && !strcmp(e, "off"))) return;  /* off: no live frames (a test baseline) */
   g_size = glfwSetWindowSizeCallback(w, on_size);
   g_scale = glfwSetWindowContentScaleCallback(w, on_scale);
 }
@@ -63,7 +61,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_present_only(lean_obj_arg w) {
   ideil_gui_on_main(^{ g_t1 = CACurrentMediaTime(); ideil_gui_compose(); rlDrawRenderBatchActive(); SwapScreenBuffer(); g_taken = 1; });
   return lean_io_result_mk_ok(lean_box(0));
 }
-int ideil_gui_live_taken(void) { int t = g_taken; g_taken = 0; return t; }
+int ideil_gui_live_taken(void) { int t = g_taken; g_taken = 0; return t; }  /* a live frame drew since the last call */
 /* The live frame's Lean side (`IO Unit`), from the Lean thread that runs the loop. */
 LEAN_EXPORT lean_obj_res ideil_gui_live_set(lean_obj_arg f, lean_obj_arg w) {
   if (g_fn) lean_dec(g_fn);

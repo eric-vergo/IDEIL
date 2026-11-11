@@ -1,21 +1,20 @@
-/* IDEiL GUI in-process test input (round 5 F-3: QA8-302, docs/decisions/WP5-F3-shutdown-incident.md),
- * linked only into ideil-gui. Objective-C, ARC. Under 100 lines; see docs/PURITY.md.
- * - ideil_gui_event_point: the point of the mouse event AppKit is dispatching (GLFW's button
- *   callback runs inside it), in content points from the top-left; GLFW's own cursor follows
- *   motion events only, so a press with no motion before it (a tap) had a stale point.
- * - With IDEIL_GUI_INJECT=<file>, a thread follows that file (lines appended by
- *   `scripts/mac-drive.sh itap`): `tap <x> <y> <ms> [n] [right]` = n presses and releases `ms`
- *   apart at content point (x, y) of the main window. The NSEvents go into this process's own
- *   queue ([NSApp postEvent:atStart:]), the path the window server's events take (AppKit, GLFW's
- *   view, c/ideil_gui_mbtn.c), but nothing leaves the process. Each tap logs `inject tap x y key=<0|1>`
- *   (the main window is key). Other lines (round 6: `blur`, `drag`, `anim`, ...): c/ideil_gui_inject3.m. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * The pointer seen by AppKit, and in-process test input. With IDEIL_GUI_INJECT=<file> a thread follows the
+ * file (lines appended by `scripts/mac-drive.sh itap`): `tap <x> <y> [ms] [n] [right]` posts n presses and
+ * releases `ms` apart at content point (x, y) into this process's own event queue, the path the window
+ * server's events take; nothing leaves the process. Other lines: c/ideil_gui_inject3.m. Objective-C (ARC):
+ * NSEvent and NSApp are AppKit API, and GLFW exposes neither the dispatched event nor an injection hook. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 #include <pthread.h>
-int ideil_gui_inject_more(const char *line);  /* c/ideil_gui_inject3.m (A4; blur: _inject2.m) */
+int ideil_gui_inject_more(const char *line);  /* c/ideil_gui_inject3.m */
+/* The point of the mouse event AppKit is dispatching (GLFW's button callback runs inside it), content points
+ * from the top-left; 0 for no mouse event. GLFW's own cursor follows motion events only. */
 int ideil_gui_event_point(double *x, double *y) {
   NSEvent *e = NSApp.currentEvent;
   if (!e || !e.window) return 0;
@@ -28,7 +27,8 @@ int ideil_gui_event_point(double *x, double *y) {
   NSPoint p = [v convertPoint:e.locationInWindow fromView:nil];
   *x = p.x; *y = v.isFlipped ? p.y : v.bounds.size.height - p.y;
   return 1; }
-/* round 5 R (V-4): c/ideil_gui_input.c, on the main thread (inside its MAIN) */
+/* For c/ideil_gui_input.c, main thread: whether the window's frame changed since the last call;
+ * _pointer_now: the pointer in content points from the top-left, 1 when inside the content. */
 int ideil_gui_frame_changed(void) {
   static NSRect last; static int seen; NSWindow *w = IDEIL_NSWINDOW();
   if (!w) return 0;
@@ -41,15 +41,16 @@ int ideil_gui_pointer_now(double *x, double *y) {
   *x = p.x; *y = v.isFlipped ? p.y : v.bounds.size.height - p.y;
   return *x >= 0 && *y >= 0 && *x < v.bounds.size.width && *y < v.bounds.size.height;
 }
-/* the window's number and the event's window point, read on the main thread before a tap (the
- * posts below run on this thread: a press on a control starts AppKit's tracking loop on the main
- * thread, which only the posted release ends; postEvent: may be called from any thread) */
+/* Post one mouse event of type t at window point p into the app's queue. Called on the follower thread
+ * (postEvent: may be called from any thread): a press on a control starts AppKit's tracking loop on the
+ * main thread, which only the posted release ends. */
 static void post1(NSEventType t, NSInteger win, NSPoint p) {
   NSEvent *e = [NSEvent mouseEventWithType:t location:p modifierFlags:0
     timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:win context:nil eventNumber:0
     clickCount:1 pressure:(t == NSEventTypeLeftMouseUp || t == NSEventTypeRightMouseUp) ? 0 : 1];
   [NSApp postEvent:e atStart:NO];
 }
+/* On the main thread before a tap: the window's number and (x, y) as a window point; logs the tap. */
 static int where(double x, double y, NSInteger *win, NSPoint *p) {
   __block int ok = 0;
   ideil_gui_on_main(^{
@@ -60,7 +61,7 @@ static int where(double x, double y, NSInteger *win, NSPoint *p) {
     *win = w.windowNumber; ok = 1; fprintf(stderr, "inject tap %.0f %.0f key=%d\n", x, y, (int)w.isKeyWindow);
   });
   return ok; }
-static void *follow(void *arg) {
+static void *follow(void *arg) {  /* the follower thread: new complete lines of the file, every 20 ms */
   const char *path = arg; long off = 0; char line[256];
   for (;;) {
     FILE *f = fopen(path, "r");

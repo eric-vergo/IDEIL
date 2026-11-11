@@ -47,7 +47,7 @@ void ideil_gui_shape(Rectangle r, float rad, float thick, Color c, float kp) {
   }
   rlDrawRenderBatchActive();
   float box[4] = {r.x * kp, r.y * kp, r.width * kp, r.height * kp}, rt[2] = {rad * kp, (thick < 0 ? thick / 2 : thick) * kp};
-  float fbh = (float)ideil_gui_target_h();  /* T0: the 2x offscreen texture's height */
+  float fbh = (float)ideil_gui_target_h();  /* with the 2x offscreen frame: that texture's height */
   BeginShaderMode(g_sh);
   SetShaderValue(g_sh, g_box, box, SHADER_UNIFORM_VEC4);
   SetShaderValue(g_sh, g_rt, rt, SHADER_UNIFORM_VEC2);
