@@ -218,7 +218,21 @@ def katexChecks (check : Check) : IO Unit := do
   check "QA9-108 KaTeX's prefix once" (t == "KaTeX: Unexpected end of input in a macro argument") t
   check "QA9-108 another message keeps its text" (State.mathErrorText "Unknown" == "KaTeX: Unknown") ""
 
+/-! ## QA9-106: approximation gaps -/
+
+def approxCases : Array (String × String) := #[
+  ("\\binom{n}{k}", "C(n,k)"), ("\\sqrt[3]{x}", "∛x"), ("\\sqrt[4]{x+1}", "∜(x+1)"), ("\\sqrt[n]{x}", "ⁿ√x"),
+  ("\\hat{x} + \\bar{y} + \\vec{v}", "x^ + ȳ + →v"), ("\\hat{a}", "â"), ("\\bar{x}", "x‾"),
+  ("\\bar{a}", "ā"), ("\\tilde{n}", "ñ"), ("\\dot{x}", "ẋ"), ("\\ddot{x}", "ẍ"), ("\\overline{AB}", "AB‾"),
+  ("a \\equiv b \\pmod{n}", "a ≡ b (mod n)"), ("a \\bmod n", "a mod n"), ("\\sqrt{x}", "√x")]
+
+def approxChecks (check : Check) : IO Unit := do
+  for (tex, want) in approxCases do
+    let got := Ideil.Lang.TexUnicode.approx tex
+    check s!"QA9-106 approx {tex}" (got == want) got
+
 def run (check : Check) : IO Unit := do
+  approxChecks check
   katexChecks check
   searchChecks check
   scannerChecks check
