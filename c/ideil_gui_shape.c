@@ -1,12 +1,11 @@
-/* IDEiL GUI anti-aliased rounded rectangles (round 5 V4, docs/decisions/WP5-V4-rendering.md),
- * linked only into ideil-gui. Under 100 lines; see docs/PURITY.md. raylib's DrawRectangleRounded
- * draws its corners as 8 hard-edged triangle fans (stair-stepped arcs, broken 1 point outlines on
- * Retina); VS Code's corners are the browser's: exact arcs with one device pixel of coverage
- * anti-aliasing. A fragment shader evaluates the rounded box's signed distance per device pixel
- * instead (fill: coverage of d < 0; stroke: of -thick < d < 0, the outline inside the rect, as
- * CSS borders are; a shadow, `thick` < 0: CSS's `box-shadow: 0 0 blur`, σ = blur / 2, coverage
- * 1/2 erfc(d / σ√2) from the box's distance, outside the box only: what is under it stays). Each
- * shape is one quad with its own uniforms (the batch is flushed per shape). Main thread only. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * Anti-aliased rounded rectangles (raylib's corners are hard-edged triangle fans): a fragment shader
+ * evaluates the rounded box's signed distance d per device pixel; fill: coverage of d < 0; stroke: of
+ * -thick < d < 0, inside the rect as CSS borders are; a shadow (`thick` < 0): CSS's `box-shadow: 0 0 blur`,
+ * σ = blur / 2, coverage ½ erfc(d / σ√2), outside the box only. One quad per shape (the batch is flushed).
+ * Main thread only. C: raylib's Shader, Rectangle and Color pass by value; the GLSL is a string. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
 #include <rlgl.h>
@@ -26,7 +25,7 @@ static const char *FS =
   "  finalColor = vec4(fragColor.rgb, fragColor.a * a);\n"
   "}\n";
 static Shader g_sh; static int g_ok = -1, g_box, g_rt, g_fbh;
-static int ready(void) {
+static int ready(void) {  /* the shader compiled once; 1 when usable */
   if (g_ok < 0) {
     g_sh = LoadShaderFromMemory(NULL, FS);
     g_ok = IsShaderValid(g_sh) && g_sh.id != rlGetShaderIdDefault();
@@ -57,5 +56,5 @@ void ideil_gui_shape(Rectangle r, float rad, float thick, Color c, float kp) {
   else DrawRectangleRec(r, c);
   EndShaderMode();
 }
-void ideil_gui_shape_unload(void) { if (g_ok > 0) UnloadShader(g_sh); g_ok = -1; }
+void ideil_gui_shape_unload(void) { if (g_ok > 0) UnloadShader(g_sh); g_ok = -1; }  /* the shader freed */
 #endif

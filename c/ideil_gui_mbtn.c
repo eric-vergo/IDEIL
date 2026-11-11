@@ -1,11 +1,11 @@
-/* IDEiL GUI mouse hooks (round 5 F-3, QA8-302), linked only into ideil-gui. Under 100 lines; see
- * docs/PURITY.md. raylib keeps one state per button and compares it frame to frame, so a press and
- * its release inside one frame (a trackpad tap, an 8 ms click) left no edge at all; and its scroll
- * callback keeps only the frame's last wheel event. Here GLFW's button callback queues every edge
- * in order with its event's point and modifiers, and the scroll callback sums the frame's
- * offsets; raylib's callbacks still run (its Down state, gestures). Callbacks run inside
- * glfwPollEvents (EndDrawing, main thread); ideil_gui_mouse (c/ideil_gui_input.c) drains them in
- * its MAIN block, also on the main thread. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * Mouse hooks on GLFW: raylib keeps one state per button per frame, so a press and its release inside one
+ * frame (a trackpad tap, an 8 ms click) leave no edge, and it keeps only a frame's last scroll event. Here
+ * the button callback queues every edge in order with its event's point and modifiers and the scroll
+ * callback sums the offsets; raylib's callbacks still run. Callbacks run inside glfwPollEvents on the main
+ * thread; ideil_gui_mouse (c/ideil_gui_input.c) drains them there. C: GLFW callbacks are C function pointers. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
 typedef struct GLFWwindow GLFWwindow;
@@ -26,7 +26,7 @@ static int g_hooked = 0;
 static uint32_t mods_of(int mods) {
   return (mods & 1 ? 32u : 0) | (mods & 10 ? 64u : 0) | (mods & 4 ? 128u : 0);
 }
-static void on_btn(GLFWwindow *w, int b, int action, int mods) {
+static void on_btn(GLFWwindow *w, int b, int action, int mods) {  /* queue a press / release, then raylib's */
   if (b >= 0 && b < 3 && (action == 0 || action == 1) && g_n < EN) {
     /* the point of the event being dispatched, not GLFW's cursor: that follows motion events
      * only, and a press at a new point with no motion before it (a tap) brings none */
@@ -36,7 +36,7 @@ static void on_btn(GLFWwindow *w, int b, int action, int mods) {
   }
   if (g_rl_btn) g_rl_btn(w, b, action, mods);
 }
-static void on_scroll(GLFWwindow *w, double dx, double dy) {
+static void on_scroll(GLFWwindow *w, double dx, double dy) {  /* sum the offsets, then raylib's */
   g_wx += dx; g_wy += dy;
   if (g_rl_scroll) g_rl_scroll(w, dx, dy);
 }
@@ -48,7 +48,7 @@ int ideil_gui_hook_mouse(void) {
   g_rl_scroll = glfwSetScrollCallback(w, on_scroll);
   g_hooked = 1; return 1;
 }
-int ideil_gui_mouse_hooked(void) { return g_hooked; }
+int ideil_gui_mouse_hooked(void) { return g_hooked; }  /* 1 once the hooks are installed */
 /* Append the frame's button edges (3 words each, IdeilGui.Mouse) to `a`, positions scaled by `k`
  * (window points -> canvas pixels); `seen` gets bit b set for each button with an edge. */
 lean_object *ideil_gui_drain_edges(lean_object *a, float k, uint32_t *seen) {
