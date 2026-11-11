@@ -16,10 +16,9 @@ tag := "math"
 
 Mathematical writing around a formalisation is full of TeX: docstrings that state a lemma the way
 a paper does, module docs that explain the construction, Markdown notes, Verso chapters of a
-blueprint. IDEiL shows those formulas typeset, in place, while you edit: outside the formula you
-read `\sum_{i<n} a_i \le C` as typeset mathematics, and the moment the cursor enters it the TeX
-source is
-back, ready to edit.
+blueprint. IDEiL shows those formulas typeset, in place, while you edit: you read a docstring's
+`$\sum_{i<n} a_i \le C$` as mathematics, and the moment the cursor enters the formula its TeX
+source is back, ready to edit.
 
 The app renders each formula with KaTeX, which is built into IDEiL (no network is used); the
 terminal editor shows a Unicode approximation instead (`∑_(i<n) aᵢ ≤ C`). The preview is on by

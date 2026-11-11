@@ -235,6 +235,9 @@ tag := "env-blueprint"
 * * `IDEIL_BLUEPRINT_REPRODUCIBLE`
   * `off`: do not pass `--reproducible` to `vbp build` (by default it is passed when the project's
     VersoBlueprint supports it, so that rebuilds of unchanged pages are byte for byte the same).
+* * `IDEIL_BLUEPRINT_RESIDENT_IDLE`
+  * Minutes after which an idle resident build session ends (default 20; `off`: it stays until
+    IDEiL quits).
 * * `IDEIL_BLUEPRINT_TRACE`
   * A file to which IDEiL appends a line for every freshness check and blueprint build.
 :::

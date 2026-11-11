@@ -159,8 +159,9 @@ The Search tab's header has the same three toggles as the find bar (`Aa`, `ab`, 
 {cmd}[Search: Run Last Search Again] repeats the search, for instance after you edited files.
 
 :::callout "tip"
-When you type a regular expression into the Find in Files prompt, turn `.*` on first: while it is
-off, a backslash in the prompt starts a Unicode abbreviation (`\d` would become `δ`).
+While `.*` is off, a backslash in the Find in Files prompt starts a Unicode abbreviation, so
+`t\d+` is searched for as `t↓+`. Turning `.*` on afterwards searches for the query as you typed it,
+`t\d+`; with `.*` on, the prompt leaves backslashes alone.
 :::
 
 # Replacing in Files
