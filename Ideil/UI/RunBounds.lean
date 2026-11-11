@@ -40,9 +40,9 @@ def uiConfig (s : State) : UIConfig :=
     -- round 5 B9: written once toggled away from what the file said (default on)
     blueprintAutoRebuild := if s.bpAuto.enabled == s.configSaved.blueprintAutoRebuild.getD true
       then s.configSaved.blueprintAutoRebuild else some s.bpAuto.enabled,
-    -- math preview: written once toggled away from what the file said (default off)
+    -- math preview: written once toggled away from what the file said (default on)
     -- round 6 M2: `IDEIL_MATH_PREVIEW` is for the run: the stored value stays
-    mathPreview := if s.mathOverride || s.mathPreview == s.configSaved.mathPreview.getD false
+    mathPreview := if s.mathOverride || s.mathPreview == s.configSaved.mathPreview.getD mathPreviewDefault
       then s.configSaved.mathPreview else some s.mathPreview }
 
 /-- Start from a config read at launch (`none`: `IDEIL_CONFIG=off`, nothing is saved;
@@ -65,7 +65,7 @@ def withConfig (s : State) (cfg? : Option (Option UIConfig)) : State :=
       panelPt := c.panePts.panel.getD 0, splitPt := c.panePts.split.getD 0 } }
     { s with configOn := true, configSaved := raw, web := { s.web with frame? := raw.webFrame },  -- B3
              bpAuto := { s.bpAuto with enabled := raw.blueprintAutoRebuild.getD true },  -- round 5 B9
-             mathPreview := raw.mathPreview.getD false }
+             mathPreview := raw.mathPreview.getD mathPreviewDefault }
 
 /-- `(commandBar, commandBarMinCols)` for `IDEIL_COMMAND_BAR` (`on`/`off` override) and the
 shell: on in the GUI; in the terminal on in windows of 100 columns or more (round 4 M3,

@@ -959,7 +959,8 @@ structure State where
   -- V7 end
   -- math preview begin
   /-- Inline math preview (`mathPreview` in the UI config, Lean: Toggle Math Preview): TeX in
-  comments, Markdown and Verso text drawn rendered while the caret is outside it. -/
+  comments, Markdown and Verso text drawn rendered while the caret is outside it. The app starts
+  with `State.mathPreviewDefault` (on); a bare `State` (the tests' states) has it off. -/
   mathPreview : Bool := false
   -- math preview end
   -- math renderer begin (`docs/decisions/WP6-M2-renderer.md`)
@@ -977,6 +978,10 @@ structure State where
 deriving Inhabited
 
 namespace State
+
+/-- The math preview's default when the UI config does not say (on since QA-1:
+`docs/decisions/WP6-F1-math-default.md`; `IDEIL_MATH_PREVIEW=off` turns it off for a run). -/
+def mathPreviewDefault : Bool := true
 
 /-- Round 4 M1: show a dialog (`Overlay.prompt`). -/
 def openDialog (s : State) (d : Dialog) : State := { s with overlay := some (.prompt d) }
