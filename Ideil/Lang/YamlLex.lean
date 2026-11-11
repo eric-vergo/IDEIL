@@ -64,7 +64,7 @@ private def scanValue (cs : Array Char) (i0 : Nat) (out : Array Span) (keyCol : 
     if c == '"' || c == '\'' then
       let (e, _) := quotedEnd cs i c (c == '"')
       out := out.push ⟨i, e, .string⟩; i := e; continue
-    if (c == '&' || c == '*') && isIdRest (at? cs (i+1)) then
+    if (c == '&' || c == '*') && isAsciiIdRest (at? cs (i+1)) then
       let e := idEnd cs (i+1) (fun d => d == '-' || d == '.')
       out := out.push ⟨i, e, .variable⟩; i := e; continue
     if c == '!' then

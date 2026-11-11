@@ -62,10 +62,6 @@ namespace Search
 /-- At most this many hits are listed. -/
 def cap : Nat := 2000
 
-/-- F (QA6-503): a character that can be part of a Lean identifier (`Ideil.Core.isIdentChar`, the
-one definition, shared with whole-word search). -/
-abbrev isIdentChar (c : Char) : Bool := Ideil.Core.isIdentChar c
-
 /-- F (QA6-503): `name` occurs in `line` as a whole identifier component (`X.name` and
 `name.foo` count, `myname` and `name₂` do not). -/
 def mentionsWord (line name : String) : Bool := Id.run do
@@ -74,7 +70,7 @@ def mentionsWord (line name : String) : Bool := Id.run do
   for i in [0:parts.size - 1] do
     let before := parts[i]!.toList.getLast?
     let after := parts[i + 1]!.toList.head?
-    if !(before.any isIdentChar) && !(after.any isIdentChar) then return true
+    if !(before.any Ideil.Core.isIdentChar) && !(after.any Ideil.Core.isIdentChar) then return true
   return false
 
 /-- The matches of `q` in `lines` (the find bar's search, `Find.search`), at most `cap`; the flag

@@ -88,7 +88,7 @@ def cellRow? (s : State) (i : Nat) : Option Nat :=
 
 /-- The identifier at `col` of `line` (a reference's match: its length). -/
 def identLen (line : String) (col : Nat) : Nat :=
-  ((line.toList.drop col).takeWhile Search.isIdentChar).length
+  ((line.toList.drop col).takeWhile Ideil.Core.isIdentChar).length
 
 /-- A sorry / audit row's glyph as a codicon and colour, and the text without it. -/
 def glyphIcon (s : State) (t : String) : Option (Nat × Color) × String :=

@@ -17,7 +17,9 @@ open Ideil.Lang.Lex (Span Kind)
 
 @[inline] def isIdStart (c : Char) : Bool := c.isAlpha || c == '_'
 
-@[inline] def isIdRest (c : Char) : Bool := c.isAlphanum || c == '_'
+/-- ASCII identifier characters (letters, digits, `_`): the non-Lean scanners' rule; the Lean rule is
+`Lex.isIdRest`, see `Ideil/Core/Ident.lean`. -/
+@[inline] def isAsciiIdRest (c : Char) : Bool := c.isAlphanum || c == '_'
 
 def chars (s : String) : Array Char := s.toList.toArray
 
@@ -49,7 +51,7 @@ def findSeq (cs : Array Char) (i : Nat) (pat : String) : Option Nat := Id.run do
 /-- End of an identifier starting at `i`. -/
 def idEnd (cs : Array Char) (i : Nat) (extra : Char → Bool := fun _ => false) : Nat := Id.run do
   let mut j := i
-  while j < cs.size && (isIdRest cs[j]! || extra cs[j]!) do j := j + 1
+  while j < cs.size && (isAsciiIdRest cs[j]! || extra cs[j]!) do j := j + 1
   return j
 
 /-- A quoted string whose opening quote `q` is at `i`: the end column (past the closing quote)

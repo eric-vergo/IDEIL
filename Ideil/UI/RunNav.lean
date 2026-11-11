@@ -60,11 +60,11 @@ def inCommentOrString (s : State) (p : Pos) : Bool :=
 /-- The identifier under `p`: a word of identifier characters that does not start with a
 digit, outside comments, docstrings and strings. -/
 def identAt (s : State) (p : Pos) : Bool :=
-  let (a, b) := s.buf.wordAt p
-  let text := s.buf.getLine p.line
-  let cs := (text.toList.drop a).take (b - a)
-  a < b && cs.all Completion.isIdChar && !(cs.headD '0').isDigit &&
+  match s.buf.identWordAt? p with
+  | some (a, _) =>
+    let text := s.buf.getLine p.line
     !s.inCommentOrString ⟨p.line, a + 1⟩ && !keywordAt s p.line a text
+  | none => false
 
 where
   /-- F-1 (QA6-115): a keyword (`def`, `by`) or, with the engine's semantic tokens, a tactic

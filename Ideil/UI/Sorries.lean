@@ -9,7 +9,7 @@ The panel's Sorries tab lists every `sorry` of the workspace. The disk half runs
 (`Ideil/UI/RunSorries.lean`) computes from the state:
 
 * `scanLines`: the scanner. A hit is the whole word `sorry` (the identifier characters of
-  `Search.isIdentChar` on both sides, so `sorry_lemma`, `sorryAx` and `sorry'` are not hits,
+  `Ideil.Core.isIdentChar` on both sides, so `sorry_lemma`, `sorryAx` and `sorry'` are not hits,
   while `.sorry` and `(sorry)` are) outside a `--` line comment, a `"…"` string literal and a
   `/- -/` block comment (nested, doc comments included; the comment state carries over lines).
 * `declBefore`: the enclosing declaration's name for a hit (the nearest declaration keyword
@@ -52,7 +52,7 @@ def scanLines (lines : Array String) : Array (Nat × Nat) := Id.run do
           if d == '\\' then i := i + 2
           else if d == '"' then i := i + 1; break
           else i := i + 1
-      else if c == '\'' && (i == 0 || !Search.isIdentChar cs[i - 1]!) && i + 2 < n &&
+      else if c == '\'' && (i == 0 || !Ideil.Core.isIdentChar cs[i - 1]!) && i + 2 < n &&
           (cs[i + 2]! == '\'' || (cs[i + 1]! == '\\' && i + 3 < n && cs[i + 3]! == '\'')) then
         -- a character literal (`'"'`, `'\n'`); `x'` is an identifier, not one
         i := i + (if cs[i + 1]! == '\\' then 4 else 3)
@@ -61,7 +61,7 @@ def scanLines (lines : Array String) : Array (Nat × Nat) := Id.run do
       else if c == '/' && i + 1 < n && cs[i + 1]! == '-' then
         depth := depth + 1; i := i + 2
       else if c == 's' && i + 5 ≤ n && (List.range 5).all (fun j => cs[i + j]! == word[j]!) &&
-          (i == 0 || !Search.isIdentChar cs[i - 1]!) && (i + 5 == n || !Search.isIdentChar cs[i + 5]!) then
+          (i == 0 || !Ideil.Core.isIdentChar cs[i - 1]!) && (i + 5 == n || !Ideil.Core.isIdentChar cs[i + 5]!) then
         out := out.push (li, i)
         i := i + 5
       else i := i + 1

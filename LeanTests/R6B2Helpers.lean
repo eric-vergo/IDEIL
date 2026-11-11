@@ -124,8 +124,8 @@ def identTests (check : Check) : IO Unit := do
     (!Ideil.Lang.Lex.isIdRest 'λ' && !isIdentChar 'λ' && !Buffer.isWordChar 'λ') ""
   check "ident: ≔ only for word motions" (!Ideil.Lang.Lex.isIdRest '≔' && !isIdentChar '≔' && Buffer.isWordChar '≔') ""
   check "ident: subscripts for find and the lexer" (Ideil.Lang.Lex.isIdRest '₁' && isIdentChar '₁') ""
-  check "ident: the scanners' ASCII rule" (Ideil.Lang.ScanUtil.isIdRest 'a' && !Ideil.Lang.ScanUtil.isIdRest 'é' &&
-    !Ideil.Lang.ScanUtil.isIdRest '\'') ""
+  check "ident: the scanners' ASCII rule" (Ideil.Lang.ScanUtil.isAsciiIdRest 'a' && !Ideil.Lang.ScanUtil.isAsciiIdRest 'é' &&
+    !Ideil.Lang.ScanUtil.isAsciiIdRest '\'') ""
   -- the word Docs / Go to Definition look up
   let s := State.ofDoc { buf := Buffer.ofString "  foo_bar 12x é≔b (x)\n-- cmt x" }
   let w (c : Nat) := RunDocs.wordAt s ⟨0, c⟩

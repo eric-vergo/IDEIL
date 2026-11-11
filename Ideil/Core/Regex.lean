@@ -1,4 +1,5 @@
 import Ideil.Core.Hex
+import Ideil.Core.Ident
 /-!
 # Regular expressions without backtracking
 
@@ -39,14 +40,6 @@ the search stops with the matches found so far.
 -/
 
 namespace Ideil.Core
-
-/-- A character that can be part of a Lean identifier (ASCII letters, digits, `_ ' ! ?`, Greek
-letters other than `λ Π Σ`, sub/superscripts, letter-like symbols). -/
-def isIdentChar (c : Char) : Bool :=
-  c.isAlphanum || c == '_' || c == '\'' || c == '!' || c == '?' ||
-  (c.val ≥ 0x370 && c.val ≤ 0x3FF && c != 'λ' && c != 'Π' && c != 'Σ') ||
-  (c.val ≥ 0x1F00 && c.val ≤ 0x1FFE) || (c.val ≥ 0x2070 && c.val ≤ 0x209C) ||
-  (c.val ≥ 0x2100 && c.val ≤ 0x214F) || (c.val ≥ 0x1D49C && c.val ≤ 0x1D59F)
 
 /-- Lower case for ASCII, Latin-1 (`À`–`Þ` but `×`) and basic Greek (`Α`–`Ω`); other characters
 are returned unchanged. -/

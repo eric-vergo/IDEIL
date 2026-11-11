@@ -1,6 +1,7 @@
 import Ideil.UI.RunWebTab
 import Ideil.UI.Completion
 import Ideil.UI.DocsUrl
+import Ideil.Core.Ident
 
 /-!
 # Mathlib docs lookup (round 4 B4)
@@ -41,9 +42,9 @@ def baseOf (s : State) : String := if s.docsBase.isEmpty then DocsUrl.docsBase e
 
 /-- The identifier word at `p` (`""`: none). -/
 def wordAt (s : State) (p : Pos) : String :=
-  let (a, b) := s.buf.wordAt p
-  let w := s.buf.textRange ⟨p.line, a⟩ ⟨p.line, b⟩
-  if w.isEmpty || !w.all Completion.isIdChar || (w.toList.headD '0').isDigit then "" else w
+  match s.buf.identWordAt? p with
+  | some (a, b) => s.buf.textRange ⟨p.line, a⟩ ⟨p.line, b⟩
+  | none => ""
 
 /-- The documentation URL of `name` defined at `loc` (`none`: not hosted). -/
 def urlFor (s : State) (loc : UILocation) (name : String) : Option String :=
