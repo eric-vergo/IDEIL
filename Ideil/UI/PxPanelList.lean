@@ -134,7 +134,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
     if isSel then
       out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr (if focused then .listActiveSel else .listInactiveSel) th.tabActiveBg))
       if focused then out := out.push (.stroke r.x r.y r.w r.h (s.theme.fgOr .listFocusOutline th.accent.fg) 1)
-    else if hovered s r then out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .listHover th.tabActiveBg))
+    else if PxIcons.hovered s r then out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .listHover th.tabActiveBg))
     let fg := if isSel && focused then s.theme.fgOr .listActiveSel th.editor.fg else th.editor.fg
     match d with
     | .file path cnt _ =>
@@ -173,7 +173,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
         let x0 := r.x + 48
         -- round 5 V7: VS Code shows the line number only on the hovered row (`.search-view
         -- .linematch` has none; IDEiL's selection shows it too)
-        let showLn := isSel || hovered s r
+        let showLn := isSel || PxIcons.hovered s r
         let lnText := s!"{ln + 1}"
         let lw := if showLn then m.widthPt 12 400 lnText else 0
         let room := r.w - min r.w (48 + lw + (if showLn then 24 else 12))

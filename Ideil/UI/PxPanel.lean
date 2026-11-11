@@ -19,12 +19,11 @@ open Ideil.Term
 
 def font : Nat := 13
 def cpAdd : Nat := Codicon.cp "add"
-def cpRefresh : Nat := Codicon.cp "refresh"
 def cpMax : Nat := Codicon.cp "screen-full"
 def cpRestore : Nat := Codicon.cp "screen-normal"
-def cpClose : Nat := Codicon.cp "close"
-
-def hovered (s : State) (r : PxRect) : Bool := s.hoverPt.any fun (x, y) => r.contains x y
+/-- Deprecated alias (round 6 B2) of `PxIcons.cpClose`, kept for `LeanTests/V3Chrome.lean` until B4
+migrates it. -/
+abbrev cpClose := PxIcons.cpClose
 
 /-- `Problems (3)` → (`Problems`, `3`); other names as they are. -/
 def splitCount (n : String) : String × String :=
@@ -82,7 +81,7 @@ def actions (s : State) (p : PxLayout) : Array (Nat × PxRect × Nat) := Id.run 
         | .searchToggleCase => Codicon.cp "case-sensitive"  -- A3: the Search tab's toggles
         | .searchToggleWord => Codicon.cp "whole-word"
         | .searchToggleRegex => Codicon.cp "regex"
-        | _ => cpRefresh
+        | _ => PxIcons.cpRefresh
       out := out.push (cp, (⟨x, y, 22, 22⟩ : PxRect), a)
       x := x - 26
   return out
@@ -171,7 +170,7 @@ def problemOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   for i in [0:n] do
     let some q := probs[start + i]? | break
     let r : PxRect := ⟨b.x, b.y + i * VsM.rowH, b.w, VsM.rowH⟩
-    let hov := hovered s r
+    let hov := PxIcons.hovered s r
     if start + i == sel then
       out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr (if focused then .listActiveSel else .listInactiveSel) th.tabActiveBg))
       if focused then out := out.push (.stroke r.x r.y r.w r.h (s.theme.fgOr .listFocusOutline th.accent.fg) 1)
@@ -203,7 +202,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
   let mut out := #[]
   for pl in pills s p do
     let act := pl.tab == s.panel.tab
-    let hov := hovered s pl.box
+    let hov := PxIcons.hovered s pl.box
     if act then out := out.push (.rect pl.box.x pl.box.y pl.box.w pl.box.h (s.theme.bgOr .listInactiveSel th.tabActiveBg) VsM.radiusSmall)
     else if hov then out := out.push (.rect pl.box.x pl.box.y pl.box.w pl.box.h (s.theme.bgOr .listHover th.tabActiveBg) VsM.radiusSmall)
     let ty := pl.box.y + (24 - min 24 (m.lineBox font)) / 2
@@ -221,7 +220,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
         (Panel.headerButtonAt s.panel.tab s.build.data.running (layout s).panel.w a).any
           (Panel.searchToggleOn s.panel.search ·)
       if on then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .activityBarActiveBg th.selection.bg) VsM.radiusSmall)
-      else if hovered s b then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+      else if PxIcons.hovered s b then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
       out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (s.theme.fgOr .iconFg fgI))
   -- round 5 V6: the body buttons in the header; body row 0 (their cells) is blank
   let bb := bodyButtons s p
@@ -230,12 +229,12 @@ def ops (s : State) : Array ChromeOp := Id.run do
     out := out.push (.rect b.x b.y b.w (min b.h (p.geom.cellH / 100 + 1)) (s.theme.bgOr .panel th.editor.bg))
   for (cp, label, b, _) in bb do
     if cp == 0 then
-      let hov := hovered s b
+      let hov := PxIcons.hovered s b
       out := out ++ #[.rect b.x b.y b.w b.h (if hov then s.theme.bgOr .toolbarHoverBg th.tabActiveBg else s.theme.bgOr .buttonSecondary th.tabActiveBg) 4,
         .stroke b.x b.y b.w b.h (s.theme.fgOr .buttonBorder th.borderLine) 1 4,
         .text (b.x + 10) (b.y + (b.h - min b.h (m.lineBox 12)) / 2) label 12 (s.theme.fgOr .buttonSecondary th.editor.fg)]
     else if m.icons then
-      if hovered s b then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+      if PxIcons.hovered s b then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
       out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (s.theme.fgOr .iconFg fgI))
   out := out ++ emptyOps s p ++ problemOps s p
   let _ := h

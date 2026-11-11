@@ -1,4 +1,5 @@
 import Ideil.UI.PxTabs
+import Ideil.UI.PxIcons
 
 /-!
 # The infoview's header in pixels (round 5 V3)
@@ -18,7 +19,6 @@ open Ideil.Term
 def cpPin : Nat := Codicon.cp "pin"
 def cpPinned : Nat := Codicon.cp "pinned"
 def cpPause : Nat := Codicon.cp "debug-pause"
-def cpPreview : Nat := Codicon.cp "open-preview"
 
 def label : String := "Lean InfoView"
 
@@ -59,7 +59,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
     .rect strip.x (strip.y + strip.h - 1) strip.w 1 line,
     .rect tab.x tab.y tab.w tab.h th.editor.bg, .rect (tab.x + tab.w - 1) tab.y 1 tab.h line]
   let iy := strip.y + (strip.h - 16) / 2
-  if m.icons then out := out.push (.icon cpPreview (tab.x + 8) iy 16 PxIcons.blue)
+  if m.icons then out := out.push (.icon PxIcons.cpPreview (tab.x + 8) iy 16 PxIcons.blue)
   let ty := strip.y + (strip.h - min strip.h (m.lineBox 13)) / 2
   let fg := if focused then s.theme.fgOr .tabActive th.editor.fg else s.theme.fgOr .tabUnfocusedActiveFg th.editor.fg
   out := out.push (.text (tab.x + 30) ty label 13 fg)
@@ -70,7 +70,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
     for (cp, b, _, _) in bs do
       let on := (cp == cpPinned) || (cp == cpPause && st.paused)
       if on then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .activityBarActiveBg th.tabActiveBg) VsM.radiusSmall)
-      else if PxTabs.hovered s b then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+      else if PxIcons.hovered s b then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
       out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (s.theme.fgOr .iconFg th.dim.fg))
   return out
 

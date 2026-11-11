@@ -464,10 +464,10 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     ((PxChrome.overlayRects sh.st).flatMap fun r => #[r.x, r.y, r.w, r.h]) sh.st.overlay.isSome  -- round 5 V4: holes for the overlays  -- round 5 B8: the native web views follow
   -- round 5 V5 (VIS-025): frames while a slider fades out; none once every fade has ended
   let now := sh.st.nowMs
-  let fading := sh.st.sliderFades.any fun (_, t0) => now < t0 + PxScroll.fadeMs
+  let fading := sh.st.sliderFades.any fun (_, t0) => now < t0 + Ideil.UI.PxIcons.sliderFadeMs
   let st := if fading || sh.st.sliderFades.isEmpty then sh.st else { sh.st with sliderFades := #[] }
   -- round 5 V6: and while the tab strip's scrollbar fades out
-  let tabFading := st.tabBarFade?.any fun (_, t0) => now < t0 + PxTabs.fadeMs
+  let tabFading := st.tabBarFade?.any fun (_, t0) => now < t0 + Ideil.UI.PxIcons.sliderFadeMs
   let st := if tabFading || st.tabBarFade?.isNone then st else { st with tabBarFade? := none }
   let fading := fading || tabFading
   return { sh with st, prev := some scr, needFrame := fading, webSync }

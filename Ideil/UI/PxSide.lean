@@ -31,16 +31,11 @@ namespace Ideil.UI.PxSide
 
 open Ideil.Term
 
-def cpChevR : Nat := Codicon.cp "chevron-right"
-def cpChevD : Nat := Codicon.cp "chevron-down"
 def cpNewFile : Nat := Codicon.cp "new-file"
 def cpNewFolder : Nat := Codicon.cp "new-folder"
-def cpRefresh : Nat := Codicon.cp "refresh"
 def cpNamespace : Nat := Codicon.cp "symbol-namespace"
 def cpFunction : Nat := Codicon.cp "symbol-method"
 def cpSection : Nat := Codicon.cp "symbol-structure"
-
-def hovered (s : State) (r : PxRect) : Bool := s.hoverPt.any fun (x, y) => r.contains x y
 
 /-! ## Activity bar -/
 
@@ -77,7 +72,7 @@ def activityOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   let mut out := #[]
   for (it, r) in items p do
     let active := it == .explorer && !p.sidebar.isEmpty
-    let hov := hovered s r
+    let hov := PxIcons.hovered s r
     let (ix, iy) := (r.x + 10, r.y + (r.h - 24) / 2)
     if active || hov then
       out := out.push (.rect (ix - 4) (iy - 4) 32 32 (if active then actBg else s.theme.bgOr .listHover actBg) VsM.radiusSmall)
@@ -106,7 +101,7 @@ def titleActions (p : PxLayout) : Array (Command × Nat × PxRect) :=
   let y := t.y + (t.h - min t.h 22) / 2
   let x0 := t.x + t.w - min (t.x + t.w) (8 + 3 * 26)
   #[(.treeNewFile, cpNewFile, ⟨x0, y, 22, 22⟩), (.treeNewFolder, cpNewFolder, ⟨x0 + 26, y, 22, 22⟩),
-    (.refreshTree, cpRefresh, ⟨x0 + 52, y, 22, 22⟩)]
+    (.refreshTree, PxIcons.cpRefresh, ⟨x0 + 52, y, 22, 22⟩)]
 
 /-- One label row: twistie (`some open`), icon, label, the right-hand mark. -/
 structure Row where
@@ -314,10 +309,10 @@ def sidebarOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   -- the title: EXPLORER, the actions while the pointer is over the side bar
   -- round 5 V4: modern UI's part title: 12 point semibold, capitalised, 8 in (`.title-label h2`)
   out := out.push (.text (tr.x + 8) (tr.y + (tr.h - min tr.h (m.lineBox 12)) / 2) "Explorer" 12 (s.theme.fgOr .sidebarTitle fg) 600)
-  let overSide := hovered s p.sidebar
+  let overSide := PxIcons.hovered s p.sidebar
   if overSide && m.icons then
     for (_, cp, b) in titleActions p do
-      if hovered s b then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .toolbarHoverBg th.sidebarBg) VsM.radiusSmall)
+      if PxIcons.hovered s b then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .toolbarHoverBg th.sidebarBg) VsM.radiusSmall)
       out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (s.theme.fgOr .iconFg th.dim.fg))
   let rs := rows s l
   let hdr := rs.map (·.header)
@@ -329,7 +324,7 @@ def sidebarOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   for k in [0:rs.size] do
     let r := rs[k]!
     let rr := rowRectH p hdr k
-    let rowHov := hovered s rr && !r.label.isEmpty
+    let rowHov := PxIcons.hovered s rr && !r.label.isEmpty
     -- round 5 V4: a header's top line inset 4 each side (`.pane-header:before`), its hover r4
     if r.header && k > 0 then out := out.push (.rect (rr.x + 4) rr.y (rr.w - min rr.w 8) 1 (s.theme.fgOr .sectionHeaderBorder th.borderLine))
     if r.selected then
@@ -348,7 +343,7 @@ def sidebarOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
         out := out.push (.rect (rr.x + IconGap.guideX d) rr.y 1 rr.h (s.theme.fgOr .indentGuide th.borderLine) 0 160)
     let cy := rr.y + (rr.h - 16) / 2
     if let some o := r.twistie then
-      if m.icons then out := out.push (.icon (if o then cpChevD else cpChevR) (x0 + (if r.header then 0 else IconGap.twistieGlyph)) cy 16 (s.theme.fgOr .iconFg fg))
+      if m.icons then out := out.push (.icon (if o then PxIcons.cpChevD else PxIcons.cpChevR) (x0 + (if r.header then 0 else IconGap.twistieGlyph)) cy 16 (s.theme.fgOr .iconFg fg))
     let x1 := if r.header then x0 + IconGap.icon + IconGap.after m .paneHeader else x0 + IconGap.twistieBox
     if let some (cp, c) := r.icon then
       if m.icons then out := out.push (.icon cp x1 cy 16 c)
@@ -435,7 +430,7 @@ deriving Repr, BEq, Inhabited
 def actionAt? (s : State) (x y : Nat) (gitPt : Option (Nat × Nat)) : Option Act := do
   let l := layout s
   let p ← l.px
-  if p.sidebar.contains x y && hovered { s with hoverPt := some (x, y) } (titleRect p) then
+  if p.sidebar.contains x y && PxIcons.hovered { s with hoverPt := some (x, y) } (titleRect p) then
     let (c, _, _) ← (titleActions p).find? (·.2.2.contains x y)
     return .cmd c
   let (it, _) ← (items p).find? (·.2.contains x y)

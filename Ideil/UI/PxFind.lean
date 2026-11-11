@@ -1,5 +1,6 @@
 import Ideil.UI.View
 import Ideil.UI.Codicon
+import Ideil.UI.PxIcons
 
 /-!
 # The find / replace widget in pixels (round 5 V3)
@@ -20,14 +21,11 @@ namespace Ideil.UI.PxFind
 open Ideil.Term
 
 def font : Nat := 13
-def cpChevR : Nat := Codicon.cp "chevron-right"
-def cpChevD : Nat := Codicon.cp "chevron-down"
 def cpCase : Nat := Codicon.cp "case-sensitive"
 def cpWord : Nat := Codicon.cp "whole-word"  -- A3
 def cpRegex : Nat := Codicon.cp "regex"  -- A3
 def cpUp : Nat := Codicon.cp "arrow-up"
 def cpDown : Nat := Codicon.cp "arrow-down"
-def cpClose : Nat := Codicon.cp "close"
 def cpReplace : Nat := Codicon.cp "replace"
 def cpReplaceAll : Nat := Codicon.cp "replace-all"
 
@@ -62,7 +60,7 @@ def geo? (s : State) : Option Geo := do
   let btn (k : Nat) (cp : Nat) (b : FindButton) : Nat × PxRect × FindButton := (cp, ⟨bx + k * 22, y + 7, 20, 20⟩, b)
   let tog (k : Nat) (cp : Nat) (b : FindButton) : Nat × PxRect × FindButton :=
     (cp, ⟨input.x + input.w - 22 * (3 - k), input.y + 2, 20, 20⟩, b)
-  let buttons := #[btn 0 cpUp .prev, btn 1 cpDown .next, btn 2 cpClose .close,
+  let buttons := #[btn 0 cpUp .prev, btn 1 cpDown .next, btn 2 PxIcons.cpClose .close,
     tog 0 cpCase .matchCase, tog 1 cpWord .wholeWord, tog 2 cpRegex .regex]  -- A3: three toggles
   let replace := if rows == 2 then some (⟨input.x, y + 33 + 4, input.w, 24⟩ : PxRect) else none
   let buttons := if rows == 2 then
@@ -87,7 +85,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
   out := out.push (.rect b.x b.y b.w b.h bg VsM.radius)
   out := out.push (.stroke b.x b.y b.w b.h (s.theme.fgOr .widgetBorder th.borderLine) 1 VsM.radius)
   if m.icons then
-    out := out.push (.icon (if f.showReplace then cpChevD else cpChevR) (G.toggle.x + 1) (G.toggle.y + (G.toggle.h - 16) / 2) 16 fg)
+    out := out.push (.icon (if f.showReplace then PxIcons.cpChevD else PxIcons.cpChevR) (G.toggle.x + 1) (G.toggle.y + (G.toggle.h - 16) / 2) 16 fg)
   let field (r : PxRect) (text : String) (active : Bool) (toggles : Nat := 26) : Array ChromeOp := Id.run do
     let mut o : Array ChromeOp := #[.rect r.x r.y r.w r.h (s.theme.bgOr .input th.editor.bg) 2,
       .stroke r.x r.y r.w r.h (if active && f.focused then s.theme.fgOr .focusBorder th.accent.fg else s.theme.fgOr .inputBorder th.borderLine) 1 2]
