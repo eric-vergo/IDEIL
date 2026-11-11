@@ -89,13 +89,15 @@ below the text. -/
 def gutterCell? (s : State) (col row : Nat) : Option (Nat × Bool × Bool) :=
   let l := layout s
   if l.gutter.isEmpty || !l.gutter.contains col row || s.cur.kind != .text then none else
-  let line := s.scrollLine + (row - l.gutter.y)
-  if line ≥ s.buf.lineCount then none else
-  let numW := l.gutter.w - min l.gutter.w 2
-  let free := numW - min numW (toString (line + 1)).length
-  let onMarker := col == l.gutter.x + numW + 1
-  let onDecl := col < l.gutter.x + free && (Chrome.declMark s line).isSome
-  some (line, onMarker, onDecl)
+  -- math preview: a display block's row is no line
+  match (s.viewRows l.gutter.h).rowAt (row - l.gutter.y) with
+  | some (line, 0) =>
+    let numW := l.gutter.w - min l.gutter.w 2
+    let free := numW - min numW (toString (line + 1)).length
+    let onMarker := col == l.gutter.x + numW + 1
+    let onDecl := col < l.gutter.x + free && (Chrome.declMark s line).isSome
+    some (line, onMarker, onDecl)
+  | _ => none
 
 /-- Whether a press at (col, row) in the gutter does something (the GUI pointer is a hand there). -/
 def gutterClickable (s : State) (col row : Nat) : Bool :=

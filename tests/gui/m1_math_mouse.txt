@@ -1,0 +1,16 @@
+# Inline math preview, mouse only (round 6 M1; scripts/gui-smoke.sh, GUI_DRIVE_ENV="IDEIL_CHROME=on
+# IDEIL_MATH_PREVIEW=on", on a copy of tests/fixtures/math/Doc.lean). The module doc's `$\alpha + \beta$` shows
+# its placeholder (M1's Unicode approximation, which M2's KaTeX bitmap replaces) and the one-line `$$…$$` a
+# block row below its line; a press on the placeholder puts the caret in the span, which shows its source.
+resize 140 40
+wait 1500
+expect screen ~ inline math α + β and
+expect screen ~ ∑ᵢ₌₀ⁿ i² = (n(n+1)(2n+1))⁄6
+expect screen !~ inline math $\alpha
+shot m1_math_placeholder.png
+mouse press @text:α_+_β
+mouse release @text:α_+_β
+wait 400
+expect screen ~ inline math $\alpha + \beta$ and
+shot m1_math_revealed.png
+quit

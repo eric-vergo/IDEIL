@@ -138,12 +138,9 @@ def openContextMenuAtCursor (s : State) : State :=
   | .editor =>
     let p := s.buf.cur
     let t := l.text
-    if p.line < s.scrollLine || p.line ≥ s.scrollLine + t.h || p.col < s.scrollCol then
-      s.textMenu (some p) t.x t.y .text
-    else
-    let seg := ((s.buf.getLine p.line).toList.drop s.scrollCol).take (p.col - s.scrollCol)
-    let cx := min (listWidth seg + (p.col - s.scrollCol - seg.length)) (t.w - min t.w 1)
-    s.textMenu (some p) (t.x + cx) (t.y + p.line - s.scrollLine) .text
+    match s.editorCellOff? t.h p with
+    | none => s.textMenu (some p) t.x t.y .text
+    | some (cx, ry) => s.textMenu (some p) (t.x + min cx (t.w - min t.w 1)) (t.y + ry) .text
 
 /-- Put `p` on the clipboard (internal and platform). -/
 def copyPathText (s : State) (p : System.FilePath) : State × Array Cmd :=

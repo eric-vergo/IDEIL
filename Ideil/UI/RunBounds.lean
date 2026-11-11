@@ -39,7 +39,10 @@ def uiConfig (s : State) : UIConfig :=
     webFrame := s.web.frame?,  -- round 4 B3 (kept as read; round 5 B8 has no web window)
     -- round 5 B9: written once toggled away from what the file said (default on)
     blueprintAutoRebuild := if s.bpAuto.enabled == s.configSaved.blueprintAutoRebuild.getD true
-      then s.configSaved.blueprintAutoRebuild else some s.bpAuto.enabled }
+      then s.configSaved.blueprintAutoRebuild else some s.bpAuto.enabled,
+    -- math preview: written once toggled away from what the file said (default off)
+    mathPreview := if s.mathPreview == s.configSaved.mathPreview.getD false
+      then s.configSaved.mathPreview else some s.mathPreview }
 
 /-- Start from a config read at launch (`none`: `IDEIL_CONFIG=off`, nothing is saved;
 `some none`: no file yet). -/
@@ -60,7 +63,8 @@ def withConfig (s : State) (cfg? : Option (Option UIConfig)) : State :=
       sidebarPt := c.panePts.sidebar.getD 0, infoPt := c.panePts.info.getD 0,
       panelPt := c.panePts.panel.getD 0, splitPt := c.panePts.split.getD 0 } }
     { s with configOn := true, configSaved := raw, web := { s.web with frame? := raw.webFrame },  -- B3
-             bpAuto := { s.bpAuto with enabled := raw.blueprintAutoRebuild.getD true } }  -- round 5 B9
+             bpAuto := { s.bpAuto with enabled := raw.blueprintAutoRebuild.getD true },  -- round 5 B9
+             mathPreview := raw.mathPreview.getD false }
 
 /-- `(commandBar, commandBarMinCols)` for `IDEIL_COMMAND_BAR` (`on`/`off` override) and the
 shell: on in the GUI; in the terminal on in windows of 100 columns or more (round 4 M3,

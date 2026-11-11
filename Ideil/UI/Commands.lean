@@ -132,6 +132,10 @@ inductive Command where
   three toggles for Find in Files (the Search tab's header; the search runs again). -/
   | findToggleWord | findToggleRegex | searchToggleCase | searchToggleWord | searchToggleRegex
   -- A3 end
+  -- math preview begin
+  /-- Turn the inline math preview (the `mathPreview` setting) on or off. -/
+  | toggleMathPreview
+  -- math preview end
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -179,7 +183,8 @@ def all : Array Command := #[
   webDetach, webDock, blueprintReveal,  -- round 5 B8
   themeDarkPlus, themeDarkModern, themeLight2026,  -- round 5 V2
   blueprintRebuildForce, blueprintAutoRebuildToggle,  -- round 5 B9
-  findToggleWord, findToggleRegex, searchToggleCase, searchToggleWord, searchToggleRegex]  -- A3
+  findToggleWord, findToggleRegex, searchToggleCase, searchToggleWord, searchToggleRegex,  -- A3
+  toggleMathPreview]
 
 /-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -349,6 +354,7 @@ def title : Command → String
   | searchToggleCase => "Search: Toggle Match Case"
   | searchToggleWord => "Search: Toggle Whole Word"
   | searchToggleRegex => "Search: Toggle Regular Expression"
+  | toggleMathPreview => "Lean: Toggle Math Preview"
 
 
 /-- Round 4 W3: the command's stable name for `~/.config/ideil/commands`: its constructor name
