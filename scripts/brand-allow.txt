@@ -28,4 +28,6 @@ docs/qa/BUGS.md                      # bug rows before QA9 are historical; new r
 docs/research/**                     # dated research notes (historical)
 
 docs/PLAN-6.md @@ `[^`]*`|`[^`]*$|"[^"]*"    # round 6 plan: quotes the old name (code spans, also one left open at the line end) where it describes the rename
+docs/status/WP6-A2.md @@ `[^`]*`|"[^"]*"    # A2's own record: names the old spelling and the forbidden forms it removed, always in code spans or quotes
+docs/decisions/WP6-A1-logo.md @@ "[^"]*"|`[^`]*`    # logo decision: quotes Eric's words and the old wordmark ("IDEIL") the icon used to draw
 Ideil/UI/App.lean @@ "IDEIL"         # the terminal's IDEIL=1 variable (name kept on purpose)
