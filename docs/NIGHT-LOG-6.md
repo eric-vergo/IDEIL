@@ -57,3 +57,12 @@ only).
   (unit 1076, gui stub 2563, engine-unit 303, pty 224), home-leak ×3 clean, engine suite 301/0, gui-smoke PASS,
   gui-regress PASS (`v3_6_find` regenerated), bundle-app --test OK, mac-menu-check PASS, mac-smoke PASS. Status
   `docs/status/WP6-A3.md`.
+- 2026-11-11 04:20 A4 (live resize QA8-308, Opus, `wt-a4` from main `0305ce8`, not moved): fixed with the primary
+  approach (`docs/decisions/WP6-A4-resize.md`): GLFW's size / content-scale callbacks chained after raylib's have the
+  Lean thread (waiting in `ideil_gui_on_main` for `EndDrawing`'s job) draw `Loop.liveResize` at the new size, raylib
+  calls back on the main thread through a second job slot, swap without the event poll (`c/ideil_gui_live.m`,
+  `Backend.drawOnly`). In-process corner drags enter AppKit's live resize: 0 of 204 captures stretched (off: 38 of 40),
+  zoom 1 of 108, full screen 0 of 28; ~50 live frames/s, 4–6 ms Lean+compose. Acceptance: qa.sh PASS (unit 1076, gui
+  stub 2577, engine-unit 303, pty 224), home-leak ×3 clean, gui-smoke PASS (+ `a4_resize_mouse`), gui-regress PASS
+  (idle 0 %), bundle-app --test OK, mac-menu-check PASS, mac-smoke PASS. Physical drag / second display: Eric.
+  Status `docs/status/WP6-A4.md`.
