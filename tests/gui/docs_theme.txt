@@ -1,0 +1,7 @@
+# Manual screenshot (scripts/docs-shots.sh): the Color Theme editor.
+resize 1440 900 pt
+wait 3000
+menu View Color Theme Editor
+wait 2000
+shot theme-editor.png
+quit

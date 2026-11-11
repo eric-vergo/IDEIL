@@ -1,0 +1,140 @@
+/-
+Copyright (c) 2026 Eric Vergo. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo
+-/
+import VersoManual
+import Manual.Meta
+
+open Verso.Genre Manual
+open IdeilManual
+
+#doc (Manual) "Math Preview" =>
+%%%
+tag := "math"
+%%%
+
+Mathematical writing around a formalisation is full of TeX: docstrings that state a lemma the way
+a paper does, module docs that explain the construction, Markdown notes, Verso chapters of a
+blueprint. IDEiL shows those formulas typeset, in place, while you edit: you read a docstring's
+`$\sum_{i<n} a_i \le C$` as mathematics, and the moment the cursor enters the formula its TeX
+source is back, ready to edit.
+
+The app renders each formula with KaTeX, which is built into IDEiL (no network is used); the
+terminal editor shows a Unicode approximation instead (`∑_(i<n) aᵢ ≤ C`). The preview is on by
+default.
+
+# Where Math Is Recognised
+%%%
+tag := "math-syntax"
+%%%
+
+Math is recognised only in prose, never in code:
+
+:::table +header
+* * Where
+  * Inline
+  * Display
+* * Lean comments `--` and `/- … -/`, docstrings `/-- … -/`, module docs `/-! … -/`
+  * `$…$`, `\(…\)`, `` $`…` ``
+  * `$$…$$`, `\[…\]`, `` $$`…` ``
+* * Markdown files (`.md`), outside code spans and code blocks
+  * `$…$`, `\(…\)`
+  * `$$…$$`, `\[…\]`
+* * Verso documents: the text after a file's `#doc … =>` line, outside code and `%%%` blocks
+  * `` $`…` ``
+  * `` $$`…` ``
+:::
+
+A few rules decide what counts:
+
+* inline math stays on one line; display math may span several lines (in Markdown a blank line
+  ends an unclosed display formula);
+* an unclosed delimiter is just text, and `\$` is a literal dollar sign;
+* a code span (`` `…` ``) or code block inside a comment holds no math, so `` `$x$` `` stays as
+  typed;
+* in Verso text a plain `$` is text: Verso writes math with its roles `` $`…` `` and `` $$`…` ``.
+
+For example, this docstring shows its two formulas typeset, the second as a block below the line:
+
+```
+/-- The geometric series converges for $|x| < 1$:
+$$\sum_{n=0}^\infty x^n = \frac{1}{1-x}.$$ -/
+theorem geom_series (x : ℝ) (h : |x| < 1) : …
+```
+
+:::shot "math" "A Lean file whose module doc and docstrings show their formulas typeset"
+A module doc and two docstrings with the math preview: the display formula is typeset on its own
+rows below its line.
+:::
+
+# Editing a Formula
+%%%
+tag := "math-editing"
+%%%
+
+A rendered formula takes the place of its source on the line, and a display formula gets rows of
+its own below the line it ends on. The source comes back when:
+
+* the cursor is inside the formula (click on it, or move into it with the arrow keys);
+* the selection touches it;
+* a diagnostic, or the current find match, touches it;
+* the line is scrolled sideways so that the formula is cut at the edge.
+
+Moving up or down onto a line with a formula keeps the cursor's column in the source, so the
+cursor does not jump sideways when the source appears. {kbd}[Page Up] and {kbd}[Page Down] count
+the display rows, so a page is still a screenful, and the scrollbar counts them too. A click on a
+display block puts the cursor into its formula.
+
+While you type inside a formula, the backslash starts a TeX command, not a Unicode abbreviation:
+`\alpha` stays `\alpha`.
+
+Rest the mouse on a rendered formula to see its source in a hover.
+
+:::shot "math-source" "The cursor in the display formula: its TeX source shown"
+With the cursor in the display formula, its TeX source is back on the line, ready to edit.
+:::
+
+# Errors
+%%%
+tag := "math-errors"
+%%%
+
+A formula KaTeX cannot typeset — a missing brace, an unknown command — is shown as its source with
+a red wavy underline, and the hover over it gives KaTeX's message. A display formula with an error
+shows the message on its block row, as `KaTeX: …`. Fix the source and the formula renders as soon
+as the cursor leaves it.
+
+KaTeX implements most of LaTeX's mathematics (the AMS symbols and environments such as `aligned`,
+`cases` and `pmatrix` included) but not text-mode LaTeX; for the details see
+[KaTeX's list of supported functions](https://katex.org/docs/supported). Commands that would load
+something (`\href`, `\includegraphics`) are not allowed.
+
+# The Markdown Preview
+%%%
+tag := "markdown-math"
+%%%
+
+The Markdown preview ({ref "markdown"}[Markdown]) typesets the same formulas: inline math in the
+text, and a paragraph that is one display formula as a block. In the terminal it shows the
+Unicode approximation.
+
+# Turning It On and Off
+%%%
+tag := "math-settings"
+%%%
+
+{cmd}[Lean: Toggle Math Preview] turns the preview off and on; the choice is saved as `mathPreview`
+in the settings file ({ref "config-file"}[The Settings File]). For a single run,
+`IDEIL_MATH_PREVIEW=on` or `off` in the environment overrides the saved choice without changing
+it.
+
+The bitmaps follow the theme and the zoom: after a theme change or {kbd}[Cmd-=] the formulas are
+drawn again in the new colours and size. IDEiL keeps the bitmaps it has drawn, so scrolling back to
+a formula is instant. On a display at 1× (no Retina), an inline formula too tall to stay legible in
+one line — a fraction, stacked scripts — keeps the Unicode approximation instead of a bitmap.
+
+:::callout "note"
+Math in hovers and in the infoview (Lean's own messages and goals) is not typeset; the preview is
+for the text you write.
+:::

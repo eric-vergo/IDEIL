@@ -1,0 +1,329 @@
+# Where the manual documents each row of docs/FEATURES.md (checked by scripts/docs-coverage.sh).
+#
+# One line per feature: <kind> TAB <id> TAB <section tag>. The tag is a `tag := "…"` of a page or
+# section under manual/Manual/. Kinds:
+#   command  a command key (`Command.key`); a key binding and a menu entry that run the command
+#            are documented where the command is, unless a `key` / `menu` line says otherwise
+#   menu     a menu entry without a command (`IDEiL > Hide IDEiL`), or an override
+#   key      a key label (`Ctrl-S`) that needs its own section (override)
+#   setting  a row of "Settings and environment": a config key, an IDEIL_* variable, a file
+#   mouse    a row of "Mouse targets": `<Area> | <Target>`, or `<Area>` for every target of it
+#   pending  a row of "Pending": the start of its first cell (the longest matching prefix wins)
+# The generated reference chapters (scripts/docs-reference.sh) link each command to its tag.
+
+command	save	saving
+command	quit	quitting
+command	undo	undo-clipboard
+command	redo	undo-clipboard
+command	redraw	tui-screen
+command	restartEngine	engine-status
+command	build	lake-build
+command	cut	undo-clipboard
+command	copy	undo-clipboard
+command	paste	undo-clipboard
+command	selectAll	undo-clipboard
+command	find	find-bar
+command	findReplace	find-bar
+command	findNext	find-bar
+command	findPrev	find-bar
+command	replaceOne	find-bar
+command	replaceAll	find-bar
+command	gotoLine	go-to-line
+command	palette	palette
+command	quickOpen	quick-open
+command	outline	outline
+command	help	help-menu
+command	toggleComment	line-commands
+command	duplicateLine	line-commands
+command	moveLineUp	line-commands
+command	moveLineDown	line-commands
+command	wordLeft	moving-selecting
+command	wordRight	moving-selecting
+command	deleteWordLeft	moving-selecting
+command	deleteWordRight	moving-selecting
+command	nextDiag	diagnostics
+command	prevDiag	diagnostics
+command	problems	panel
+command	toggleSidebar	window-layout
+command	focusNext	window-layout
+command	toggleInfoview	infoview-layout
+command	pinInfoview	infoview-pin
+command	gotoDefinition	navigation
+command	back	navigation
+command	forward	navigation
+command	hover	hovers
+command	references	navigation
+command	rename	rename
+command	completion	completion
+command	newFile	saving
+command	closeTab	tabs
+command	nextTab	tabs
+command	prevTab	tabs
+command	revealInSidebar	explorer
+command	refreshTree	explorer
+command	zoomIn	zoom
+command	zoomOut	zoom
+command	zoomReset	zoom
+command	toggleAbbrev	abbreviations
+command	saveAll	saving
+command	focusPrev	window-layout
+command	sidebarNarrower	window-layout
+command	sidebarWider	window-layout
+command	restoreRecovery	recovery
+command	contextMenu	context-menus
+command	closeOtherTabs	tabs
+command	copyPath	explorer
+command	colorTheme	theme-presets
+command	saveTheme	theme-editor
+command	resetThemeDark	theme-presets
+command	themeLight	theme-presets
+command	themeDark16	theme-presets
+command	themeCustom	theme-file
+command	toggleTerminal	terminal-panel
+command	killTerminal	terminal-panel
+command	infoviewWider	infoview-layout
+command	infoviewNarrower	infoview-layout
+command	toggleErrorLens	diagnostics
+command	togglePanel	panel
+command	manageMenu	activity-bar
+command	findInFiles	find-in-files
+command	replaceInFiles	replace-in-files
+command	gitCommit	git-commands
+command	gitStash	git-commands
+command	gitRefresh	git-commands
+command	gitDiffHead	diff-view
+command	compareWith	diff-view
+command	comparatorAudit	comparator
+command	openThemeEditor	theme-editor
+command	resetTheme	theme-editor
+command	quickFix	code-actions
+command	revertFile	changed-on-disk
+command	openFolder	opening
+command	openFileDialog	opening
+command	openRecent	opening
+command	showWelcome	welcome
+command	closeWorkspace	opening
+command	acceptPathPick	opening
+command	imageFit	images
+command	imageActual	images
+command	changeLanguage	languages
+command	clearCommandMru	palette
+command	mdPreview	markdown
+command	mdPreviewSide	markdown
+command	splitEditor	split-editor
+command	joinEditors	split-editor
+command	focusGroup1	split-editor
+command	focusGroup2	split-editor
+command	focusOtherGroup	split-editor
+command	moveTabToOther	split-editor
+command	openToSide	split-editor
+command	restoreSession	sessions
+command	openUrlInWebView	web-tabs
+command	closeWebView	web-tabs
+command	blueprintBuild	blueprint-freshness
+command	blueprintServe	blueprint-open
+command	blueprintStop	blueprint-open
+command	blueprintOpen	blueprint-open
+command	blueprintOpenWeb	blueprint-open
+command	blueprintOpenBrowser	blueprint-open
+command	buildCancel	lake-build
+command	openDocs	open-docs
+command	scratchpad	scratchpad
+command	scratchRun	scratchpad
+command	scratchClear	scratchpad
+command	scratchHistory	scratchpad
+command	findToggleCase	find-bar
+command	treeNewFile	explorer-files
+command	treeNewFolder	explorer-files
+command	treeRename	explorer-files
+command	treeDelete	explorer-files
+command	treeOpAccept	explorer-files
+command	newTerminal	terminal-panel
+command	searchAgain	find-in-files
+command	blueprintWorkQueue	blueprint-ready
+command	sorryTracker	sorries
+command	toggleScrollbars	scrollbars
+command	webDetach	web-tabs
+command	webDock	web-tabs
+command	blueprintReveal	blueprint-navigation
+command	themeDarkPlus	theme-presets
+command	themeDarkModern	theme-presets
+command	themeLight2026	theme-presets
+command	blueprintRebuildForce	blueprint-freshness
+command	blueprintAutoRebuildToggle	blueprint-freshness
+command	findToggleWord	find-bar
+command	findToggleRegex	find-bar
+command	searchToggleCase	find-in-files
+command	searchToggleWord	find-in-files
+command	searchToggleRegex	find-in-files
+command	toggleMathPreview	math-settings
+command	helpDocs	help-menu
+command	helpAbout	help-menu
+
+# Menu entries without a command (the macOS application and Window menus)
+menu	IDEiL > About IDEiL	mac-menus
+menu	IDEiL > Hide IDEiL	mac-menus
+menu	IDEiL > Hide Others	mac-menus
+menu	IDEiL > Show All	mac-menus
+menu	Window > Minimize	mac-menus
+menu	Window > Zoom	mac-menus
+menu	Window > Bring All to Front	mac-menus
+menu	Help > About IDEiL	help-menu
+menu	File > Quit	tui-menus
+menu	View > Redraw Screen	tui-screen
+
+# Settings: the UI config keys, the files, the environment
+setting	version	config-file
+setting	sidebarWidth	config-file
+setting	infoWidth	config-file
+setting	panelRows	config-file
+setting	sidebar	config-file
+setting	infoview	config-file
+setting	chrome	config-file
+setting	splitWidth	config-file
+setting	blueprintAutoRebuild	config-file
+setting	mathPreview	config-file
+setting	sidebarWidthPt	config-file
+setting	infoWidthPt	config-file
+setting	panelHeightPt	config-file
+setting	splitWidthPt	config-file
+setting	webFrame	config-file
+setting	~/.config/ideil/config	config-file
+setting	~/.config/ideil/recent	config-dir
+setting	~/.config/ideil/projects	config-dir
+setting	~/.config/ideil/sessions/	config-dir
+setting	~/.config/ideil/theme.conf	theme-file
+setting	~/.config/ideil/commands	config-dir
+setting	~/.config/ideil/scratch	config-dir
+setting	<file>.ideil-recover	recovery
+setting	IDEIL_*	environment
+
+# Mouse targets, by area (a `<Area> | <Target>` line overrides its area)
+mouse	1 Overlays	overlays
+mouse	1 Overlays | Quick pick	palette
+mouse	1 Overlays | Quick pick (palette)	palette
+mouse	1 Overlays | Quick pick `.input` modes	palette
+mouse	1 Overlays | Quick pick query	palette
+mouse	1 Overlays | Context menus	context-menus
+mouse	1 Overlays | Hover box	hovers
+mouse	1 Overlays | Completion popup	completion
+mouse	2 Command bar	command-bar
+mouse	2 Command bar | Command bar in the TUI by default	tui-differences
+mouse	2 Command bar | Terminal / Build entry point	panel
+mouse	3 Tab strip	tabs
+mouse	4 Editor and gutter	gutter
+mouse	4 Editor and gutter | Text	moving-selecting
+mouse	4 Editor and gutter | Vertical scrollbar	scrollbars
+mouse	4 Editor and gutter | Horizontal scroll	moving-selecting
+mouse	4 Editor and gutter | Error lens	diagnostics
+mouse	4 Editor and gutter | Font zoom	zoom
+mouse	5 Breadcrumbs	breadcrumbs
+mouse	6 Status bar	status-bar
+mouse	7 Infoview	infoview
+mouse	7 Infoview | Border	infoview-layout
+mouse	8 Bottom panel	panel
+mouse	8 Bottom panel | Search rows	find-in-files
+mouse	8 Bottom panel | Terminal	terminal-panel
+mouse	9 Sidebar	explorer
+mouse	9 Sidebar | New File / New Folder	explorer-files
+mouse	9 Sidebar | Rename	explorer-files
+mouse	9 Sidebar | Delete	explorer-files
+mouse	9 Sidebar | OUTLINE	outline
+mouse	9 Sidebar | Outline	outline
+mouse	9 Sidebar | Sidebar border	window-layout
+mouse	10 Find bar	find-bar
+mouse	11 Theme editor	theme-editor
+mouse	11 Theme editor | Dark 16 / Custom / Color Theme	theme-presets
+mouse	12 Scrollbars	scrollbars
+mouse	12 Scrollbars | Split: the other group	split-editor
+mouse	Commands	menu-map
+mouse	Deferred list	mac-menus
+mouse	Deferred list | `≡` submenu switching	tui-menus
+mouse	Deferred list | Web window content	web-tabs
+mouse	Context menu	context-menus
+mouse	Context menu | Gutter git bar, left press (M2)	git-marks
+mouse	Context menu | Status `⑂ branch`, left press (M2)	git-commands
+mouse	Context menu | `≡` button, left press (M3)	tui-menus
+mouse	13 Pixel chrome (V3)	window
+mouse	13 Pixel chrome (V3) | Activity bar: Explorer	activity-bar
+mouse	13 Pixel chrome (V3) | Activity bar: Search / Blueprint / gear	activity-bar
+mouse	13 Pixel chrome (V3) | Activity bar: Source Control	activity-bar
+mouse	13 Pixel chrome (V3) | Tab close button	tabs
+mouse	13 Pixel chrome (V3) | Tab dirty dot	tabs
+mouse	13 Pixel chrome (V3) | Group actions: split / more	split-editor
+mouse	13 Pixel chrome (V3) | Side bar title actions	explorer-files
+mouse	13 Pixel chrome (V3) | Tree rows / section headers (22 pt)	explorer
+mouse	13 Pixel chrome (V3) | Breadcrumb segment	breadcrumbs
+mouse	13 Pixel chrome (V3) | Panel tab pills / icon actions	panel
+mouse	13 Pixel chrome (V3) | Sashes (side bar gap, panel gap)	window-layout
+mouse	13 Pixel chrome (V3) | Overlay scrollbar sliders	scrollbars
+mouse	13 Pixel chrome (V3) | Title bar items, command center	command-bar
+mouse	13 Pixel chrome (V3) | Infoview strip pin / pause	infoview-pin
+mouse	13 Pixel chrome (V3) | Find widget chevron, buttons, fields	find-bar
+mouse	13 Pixel chrome (V3) | Dialog buttons, quick pick rows, menu rows (pixel widgets)	overlays
+mouse	13 Pixel chrome (V3) | Message toast	notifications
+mouse	13 Pixel chrome (V3) | Named targets (`@name` script steps, the targets file)	scripted-runs
+mouse	13 Pixel chrome (V3) | Find widget toggles `Aa` `ab` `.*` (`@find.case`, `@find.word`, `@find.regex`)	find-bar
+mouse	13 Pixel chrome (V3) | Search tab header toggles (`@panel.action:case`, `:word`, `:regex`; TUI `[Aa] [ab] [.*]`)	find-in-files
+mouse	13 Pixel chrome (V3) | Web tab toolbar history (`@web:back`, `@web:forward`)	web-tabs
+mouse	13 Pixel chrome (V3) | Web tab toolbar names `web:reload`, `web:url`, `web:lean`, `web:browser`, `web:detach`	web-tabs
+mouse	13 Pixel chrome (V3) | A link in a web page to another site	web-tabs
+mouse	14 Visual polish (V4)	window
+mouse	14 Visual polish (V4) | Connected editor tabs, packed widths, hover pills	tabs
+mouse	14 Visual polish (V4) | Unified title bar	mac-window
+mouse	14 Visual polish (V4) | Pixel Problems rows	panel
+mouse	14 Visual polish (V4) | Pixel Welcome page	welcome
+mouse	15 Polish (V5)	window
+mouse	15 Polish (V5) | Pixel hover (signature, docstring, Go to Definition)	hovers
+mouse	15 Polish (V5) | Pixel suggest widget (`suggest`, `suggest.row:<k>`, `suggest.item:<label>`)	completion
+mouse	15 Polish (V5) | Tab strip scrolling by points (wheel, reveal, `@tab:` scroll into view)	tabs
+mouse	15 Polish (V5) | Key reference in pixels (`help`, `help.close`)	help-menu
+mouse	15 Polish (V5) | Theme editor list in pixels (`theme.list`, `theme.slot:<key>`, `theme.button:<label>`, `theme.action:<label>`)	theme-editor
+mouse	16 Pages (V6)	window
+mouse	16 Pages (V6) | Infoview body in pixels (`infoview.section:<name>`, `infoview.goal:<n>`, `infoview.restart`)	infoview
+mouse	16 Pages (V6) | Panel list rows in pixels: Search / References as a file tree, Sorries, Audit (`panel.row:<n>`, `panel.file:<name>`)	panel
+mouse	16 Pages (V6) | Panel body buttons in the header (`panel.button:<Cancel\|Refresh\|Run\|Clear\|History>`)	panel
+mouse	16 Pages (V6) | Tab strip scrollbar thumb (`tabs.thumb`, `tabs.thumb2`)	tabs
+mouse	16 Pages (V6) | Toast close buttons, stacked toasts (`toast.close`, `toast:<i>`, `toast.close:<i>`)	notifications
+mouse	16 Pages (V6) | Image controls (`image.fit`, `image.actual`, `image.zoomIn`, `image.zoomOut`)	images
+mouse	16 Pages (V6) | Colour picker in pixels (`picker`, `picker.button:<OK\|Cancel\|Default>`, `picker.hue`, `picker.grid`)	theme-editor
+mouse	16 Pages (V6) | Tooltips on icon-only controls (activity bar, title toggles, tab / panel / infoview actions)	window
+mouse	17 Polish (V7)	window
+mouse	17 Polish (V7) | Explorer inline name input (`tree.input`)	explorer-files
+mouse	17 Polish (V7) | Split editor sash at a point (`split.sash`)	split-editor
+mouse	17 Polish (V7) | Search / References file twisties (`panel.twistie:<name>`)	panel
+mouse	17 Polish (V7) | Build output links (`file:line:col` under the pointer)	lake-build
+mouse	17 Polish (V7) | Image status items (`Whole Image` / percent, dimensions, file size)	images
+
+# Pending rows (behaviours that are not registry entries), by the start of their first cell
+pending	Blueprint: Open shows the served site	blueprint-open
+pending	Web tab toolbar	web-tabs
+pending	Web view shown only	web-tabs
+pending	Web tabs in a split	web-tabs
+pending	Detach a web tab	web-tabs
+pending	Blueprint: Reveal in Blueprint	blueprint-navigation
+pending	Jumps from the page	blueprint-navigation
+pending	In-process static server	blueprint-open
+pending	Menu keys with the web view focused	web-tabs
+pending	Web-view content in scripted shots	scripted-runs
+pending	Terminal `ideil`: Blueprint: Open	tui-web
+pending	Open URL in Web View… and Open Documentation	web-tabs
+pending	Blueprint reader tab, HTML tokenizer	blueprint
+pending	Freshness	blueprint-freshness
+pending	Resident blueprint builds	blueprint-freshness
+pending	Rebuild on save	blueprint-freshness
+pending	Blueprint cache files	caches
+pending	Pixel chrome primitives	window
+pending	Editor font	zoom
+pending	Dark 2026 default theme	theme-presets
+pending	Tab strip	tabs
+pending	Activity bar	activity-bar
+pending	Sidebar view title	breadcrumbs
+pending	Panel header	panel
+pending	Quick pick and in-window context menus	overlays
+pending	Golden-image comparison	scripted-runs
+pending	Inline math preview	math
+pending	Rendered math in the GUI	math
+pending	Math errors and hovers	math-errors
+pending	Rendered math in the Markdown preview	markdown-math
+pending	Math preview movement	math-editing

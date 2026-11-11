@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash-handler dumps from test children
+# Regenerate the manual's screenshots (manual/static/shots/) with the scripted GUI.
+#
+#   bash scripts/docs-shots.sh [name …]     all shots, or only the scripts tests/gui/docs_<name>.txt
+#
+# Each tests/gui/docs_<name>.txt runs twice through scripts/gui-drive.sh (the built
+# .lake/build/bin/ideil-gui, never an installed app; the isolation environment of gui-drive.sh:
+# no config, session, recent files, git or theme file of the user), once with the default dark
+# theme (Dark 2026) and once in Light 2026 (View ▸ Light 2026 Theme first), on a fresh copy of
+# tests/gui/docs_project/ named `odd-sums` (the folder is the workspace; the scripts open their
+# files with Go to File); IDEIL_GUI_SCALE=2 (gui-drive.sh's default) makes 2× pictures. Every
+# `shot x.png` of the script becomes manual/static/shots/x-dark.png and x-light.png, scaled to at
+# most 1600 pixels wide (`sips`), so the manual's `:::shot "x"` shows the one that matches the
+# page's theme.
+#
+# docs_blueprint needs a project with a built Verso blueprint: DOCS_SHOTS_BLUEPRINT=<dir> (an APFS
+# clone is made under /tmp and removed afterwards); without it that script is skipped.
+#
+# Opens app windows: run it holding the GUI lock (docs/PLAN-6.md, "GUI-input lock"):
+#   until mkdir /tmp/ideil-gui.lock 2>/dev/null; do sleep 20; done; bash scripts/docs-shots.sh; rmdir /tmp/ideil-gui.lock
+# The script refuses to run when the lock is not held.
+set -u
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root" || exit 2
+[ "$(uname -s)" = "Darwin" ] || { echo "docs-shots: SKIP (not macOS)"; exit 0; }
+[ -d /tmp/ideil-gui.lock ] || { echo "docs-shots: hold the GUI lock first (mkdir /tmp/ideil-gui.lock)"; exit 2; }
+dest=manual/static/shots
+mkdir -p "$dest"
+names=("$@")
+if [ ${#names[@]} -eq 0 ]; then
+  for f in tests/gui/docs_*.txt; do n="${f#tests/gui/docs_}"; names+=("${n%.txt}"); done
+fi
+tmp="$(cd "$(mktemp -d /tmp/ideil-docs-shots.XXXXXX)" && pwd -P)"  # /private/tmp: the path IDEiL resolves
+trap 'rm -rf "$tmp"' EXIT
+fail=0; made=0
+for n in "${names[@]}"; do
+  script="tests/gui/docs_$n.txt"
+  [ -f "$script" ] || { echo "docs-shots: no $script"; fail=1; continue; }
+  for theme in dark light; do
+    # the workspace (its name shows in the window) and gui-drive.sh's own work folder (its log)
+    proj="$tmp/$n-$theme/odd-sums"; work="$tmp/$n-$theme/drive"; out="$tmp/$n-$theme/out"
+    mkdir -p "$work" "$out"
+    envs="IDEIL_CHROME=on IDEIL_MATH_PREVIEW=on"
+    # light: VS Code's current light theme, Light 2026, chosen from the View menu as the first
+    # step after the script's first line (its `resize`)
+    run="$script"
+    if [ "$theme" = light ]; then
+      run="$tmp/$n-light/docs_$n.txt"; mkdir -p "$tmp/$n-light"
+      { head -n "$(grep -n -m1 '^resize' "$script" | cut -d: -f1)" "$script"
+        printf 'menu View Light 2026 Theme\nwait 500\n'
+        tail -n +"$(( $(grep -n -m1 '^resize' "$script" | cut -d: -f1) + 1 ))" "$script"; } >"$run"
+    fi
+    if [ "$n" = blueprint ]; then
+      if [ -z "${DOCS_SHOTS_BLUEPRINT:-}" ]; then echo "docs-shots: docs_blueprint SKIP (DOCS_SHOTS_BLUEPRINT not set)"; continue 2; fi
+      proj="$tmp/$n-$theme/$(basename "$DOCS_SHOTS_BLUEPRINT")"
+      cp -c -R -p "$DOCS_SHOTS_BLUEPRINT" "$proj" || { echo "docs-shots: cannot clone $DOCS_SHOTS_BLUEPRINT"; fail=1; continue 2; }
+      envs="$envs IDEIL_BLUEPRINT_CACHE=off"
+    else
+      mkdir -p "$proj"; cp -R tests/gui/docs_project/. "$proj/"
+    fi
+    # the folder is the only argument: the scripts open their files with Go to File (Cmd-P)
+    res="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$work" GUI_DRIVE_NOFILE=1 GUI_DRIVE_CWD="$proj" \
+      GUI_DRIVE_TIMEOUT="${DOCS_SHOTS_TIMEOUT:-90}" GUI_DRIVE_ENV="$envs" \
+      bash scripts/gui-drive.sh "$run" "$proj" 2>&1)"; code=$?
+    if [ "$code" -ne 0 ] || echo "$res" | grep -q "^shot missing"; then
+      echo "$res" | tail -5; echo "docs-shots: FAIL ($script, $theme, exit $code)"; fail=1; continue
+    fi
+    for png in "$out"/*.png; do
+      [ -e "$png" ] || continue
+      b="$(basename "$png" .png)"
+      sips -Z 1600 "$png" --out "$dest/$b-$theme.png" >/dev/null 2>&1 || cp "$png" "$dest/$b-$theme.png"
+      made=$((made + 1))
+    done
+  done
+done
+echo "docs-shots: $made pictures in $dest"
+[ "$fail" = 0 ] && echo "docs-shots: PASS" || { echo "docs-shots: FAIL"; exit 1; }

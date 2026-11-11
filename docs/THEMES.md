@@ -39,8 +39,9 @@ View > Color Theme Editor in the macOS menu bar) opens a read-only `Color Theme`
   a status strip. Every change shows at once there and in every other tab.
 - **Keys on the list**: Enter opens the colour picker on the foreground, `b` on the background;
   `i` / `u` toggle italic / underline; `d` sets the foreground to the terminal default, `D`
-  the background (round 4 W5); Ctrl-S saves; Esc closes the tab. "Preferences: Reset Theme" (or `[Reset]`) goes back to the
-  built-in Dark+.
+  the background (round 4 W5); Ctrl-S saves; Esc closes the tab. "Preferences: Reset Theme" (or
+  `[Reset]`) goes back to the built-in default (`State.darkPreset`: Dark 2026 in the GUI and on a
+  truecolour terminal, Dark+ on 256 colours, Dark (16 colours) on 16).
 - **The picker** (a box under the slot): a 24-cell hue strip (`▲` marks the hue), a 16 × 8
   saturation (left → right) / lightness (white on top, black at the bottom) grid (`◆` marks the
   colour), `R G B #hex` fields, the flags and new / old swatches. Tab moves between the parts;

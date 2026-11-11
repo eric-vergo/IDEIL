@@ -1,0 +1,141 @@
+/-
+Copyright (c) 2026 Eric Vergo. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo
+-/
+import VersoManual
+import Manual.Meta
+
+open Verso.Genre Manual
+open IdeilManual
+
+#doc (Manual) "Themes" =>
+%%%
+tag := "themes"
+%%%
+
+IDEiL's colours come from a *theme*: a style for each of its 188 colour roles, from the syntax
+colours of Lean to the selection, the status bar and the terminal's sixteen colours. It ships the
+themes of VS Code — Dark 2026, its current default, among them — so the window looks the way a VS
+Code user expects, and it has an editor for making your own. A theme applies at once to every tab
+and pane.
+
+# Choosing a Theme
+%%%
+tag := "theme-presets"
+%%%
+
+{cmd}[Preferences: Color Theme…] ({menu}[View ▸ Color Theme…], or the Manage menu of the
+activity bar's gear) lists the themes, the current one marked; {kbd}[Enter] or a click applies
+the selected one. Each theme also has its own command in the {menu}[View] menu:
+
+:::table +header
+* * Theme
+  * Command
+  * Notes
+* * Dark 2026
+  * {cmd}[Preferences: Dark 2026 Theme (Reset)]
+  * VS Code's default dark theme, and IDEiL's default in the app and on a terminal with 24-bit
+    colour
+* * Dark Modern
+  * {cmd}[Preferences: Dark Modern Theme]
+  * VS Code's previous default
+* * Dark+
+  * {cmd}[Preferences: Dark+ Theme]
+  * the classic VS Code dark theme; the default on a 256-colour terminal
+* * Dark (16 colours)
+  * {cmd}[Preferences: Dark 16-Colour Theme]
+  * for terminals with only the 16 basic colours, where it is the default
+* * Light+
+  * {cmd}[Preferences: Light Theme]
+  * the classic VS Code light theme
+* * Light 2026
+  * {cmd}[Preferences: Light 2026 Theme]
+  * VS Code's current light theme
+* * Custom
+  * {cmd}[Preferences: Custom Theme (theme.conf)]
+  * your theme file, read again from disk
+:::
+
+In the app, the window's title bar and the web pages (blueprints, this manual) follow the theme:
+a light theme gives them macOS's light appearance, a dark one the dark appearance.
+
+:::callout "note"
+Choosing a theme changes the colours for this session. To keep a theme, save it with
+{cmd}[Preferences: Save Theme]: IDEiL writes it to `~/.config/ideil/theme.conf` and starts with
+it from then on.
+:::
+
+# The Theme Editor
+%%%
+tag := "theme-editor"
+%%%
+
+{cmd}[Preferences: Color Theme Editor] ({menu}[View ▸ Color Theme Editor]) opens the *Color
+Theme* tab. On the left are the colour roles, grouped (editor, syntax tokens, diagnostics, chrome,
+panel, infoview, git, terminal, …), each with its foreground and background colour and its flags
+— *B*old, _I_talic, *U*nderline, *R*everse. On the right is a live sample: a Lean file with a
+docstring, keywords, a string, a comment, a selection, a warning and an error, git marks, a small
+infoview and a status bar, all drawn by the editor's own code, so it looks exactly like the real
+thing. Every change shows at once in the sample and in every other tab.
+
+:::shot "theme-editor" "The Color Theme editor: roles and colours, live sample"
+The theme editor: the roles of the theme on the left, the live sample on the right.
+:::
+
+: Choosing a role
+
+  Click its row, or move with {kbd}[Up] and {kbd}[Down]. A click on the sample selects the role
+  that paints the clicked spot (a keyword, the error's underline, the selection…).
+
+: Changing a colour
+
+  {kbd}[Enter] (or a double click, or a click on a colour chip) opens the colour picker on the
+  foreground, {kbd}[b] on the background. The picker has a hue strip, a saturation and lightness
+  grid, R, G, B and hex fields, and the flags. Click or drag on the strip and the grid, use the
+  arrow keys ({kbd}[Shift] for finer steps), the wheel, the `◂ ▸` buttons of the fields, or type
+  six hex digits. {menu}[OK] ({kbd}[Enter]) keeps the colour, {menu}[Cancel] ({kbd}[Esc]) puts back
+  the one the picker opened with, {menu}[Default] uses the default colour of the terminal or
+  window.
+
+: Flags and defaults
+
+  {kbd}[i] and {kbd}[u] toggle italic and underline; a click on a flag letter toggles it.
+  {kbd}[d] and {kbd}[D] set the foreground or the background to the default. The row of buttons
+  at the bottom of the list does the same for the selected role.
+
+: Saving
+
+  {menu}[Save] (or {kbd}[Cmd-S] in the tab, or {cmd}[Preferences: Save Theme]) writes the theme
+  to `~/.config/ideil/theme.conf`; nothing is written before. {menu}[Reset]
+  ({cmd}[Preferences: Reset Theme]) returns to the default theme, and {menu}[Light+] starts from
+  Light+. An edited theme is called `<theme> (edited)`.
+
+# The Theme File
+%%%
+tag := "theme-file"
+%%%
+
+`~/.config/ideil/theme.conf` is plain text, one `key = value` per line, with `#` comments; you can
+edit it by hand and load it with {cmd}[Preferences: Custom Theme (theme.conf)]:
+
+```
+name = My Theme
+radius = 6
+token.keyword = #569CD6 bold
+editor.selection = fg:default bg:#264F78
+chrome.status = reverse
+```
+
+`name` is the theme's name and `radius` the corner radius of the app's rounded boxes in points.
+Every other key is a colour role (the theme editor shows each role's key) and its value a style:
+a colour alone for the foreground, `fg:` and `bg:` for both, and any of the flags `bold`,
+`italic`, `underline`, `reverse`. A colour is `#rrggbb`, `idx:N` (the 256-colour palette),
+`std:N` or `bright:N` (the 16 basic colours, `N` from 0 to 7), or `default`. Roles the file does
+not mention keep Dark+'s colours; a line IDEiL cannot read is skipped, and IDEiL says once at
+start which line was the first one skipped.
+
+`IDEIL_THEME` chooses the theme at start: unset, the theme file if there is one; `light` for
+Light+; `dark` for the default dark theme; a path for another theme file (read at start, written
+by Save); `off` for the default with no file read or written. In a terminal with fewer colours,
+24-bit colours are mapped to the nearest the terminal has.

@@ -1,0 +1,340 @@
+/-
+Copyright (c) 2026 Eric Vergo. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo
+-/
+import VersoManual
+import Manual.Meta
+
+open Verso.Genre Manual
+open IdeilManual
+
+#doc (Manual) "Working with Lean" =>
+%%%
+tag := "lean"
+%%%
+
+Open a `.lean` file and IDEiL starts checking it: Lean elaborates the file from the top, the
+errors and warnings appear as it goes, and from then on every edit is checked again a moment
+after you stop typing (200 ms). This chapter covers what IDEiL shows you while Lean works, the
+tools that use Lean's answers (hovers, go to definition, completion, rename, code actions, the
+outline), building the project with Lake, and the project-wide tools: the sorry tracker, the
+scratchpad and the Comparator audit. The goal view has a chapter of its own,
+{ref "infoview"}[The Infoview].
+
+# Elaboration and the Engine
+%%%
+tag := "engine-status"
+%%%
+
+The status bar shows the file's engine and its state, for example `supervised ✓`:
+
+: `✓`
+
+  Lean has finished the file.
+
+: `⟳`
+
+  Lean is working; on a long file the status shows how far it got, and the errors found so far
+  appear while the rest is still being checked.
+
+: `✗`
+
+  The engine failed (it could not start, or its process ended); the notification says why.
+
+: `○`
+
+  The engine does not answer, for example while its process is blocked by a system prompt.
+
+While Lean is working on the line you are looking at, the infoview's title says `(updating…)`.
+
+{kbd}[Cmd-R] ({cmd}[Lean: Restart Engine], also a click on the engine's status item, or the
+infoview's {menu}[Restart File] button) starts the engine again and checks the file from
+scratch. You need this after you rebuilt a dependency outside IDEiL, so that Lean imports the new
+version; after a build that IDEiL ran itself it restarts on its own when the file needed it.
+
+When you change a file's `import` lines, Lean has to load the imports again, which takes a
+moment (and, for Mathlib, a few seconds).
+
+# Diagnostics
+%%%
+tag := "diagnostics"
+%%%
+
+Errors, warnings and information messages are shown in four places:
+
+* underlined in the text (a wavy line in the message's colour);
+* as an icon in the gutter, left of the line; a click on it shows the message and, when Lean
+  offers fixes for the line, the list of fixes;
+* by the *error lens*: the first line of the message at the end of the line it belongs to, dimmed;
+  {cmd}[View: Toggle Error Lens] ({menu}[View ▸ Error Lens]) turns it off and on;
+* in the panel's *Problems* tab ({kbd}[Cmd-Shift-M]), with every message of every open file and
+  the errors of the last build for files that are not open. {kbd}[Enter] or a click jumps to
+  one.
+
+{kbd}[F8] (or {kbd}[Cmd-E]) moves the cursor to the next problem after it, {kbd}[Shift-F8] to the
+previous one; both wrap around the file. The infoview's *Messages* section shows the full text of
+the messages at the cursor; see {ref "infoview"}[The Infoview].
+
+The status bar counts the errors and warnings of the open files (`⊗ 1 ⚠ 2`).
+
+# Hovers
+%%%
+tag := "hovers"
+%%%
+
+Rest the mouse on a name and its hover appears: the signature (with Lean's colours), a rule, and
+the docstring rendered as Markdown, with a {menu}[Go to Definition] link at the bottom.
+{kbd}[F4] (or {kbd}[Cmd-K Cmd-I]) shows the hover of the name at the cursor. A long hover
+scrolls with the wheel; any key, edit or click closes it.
+
+:::shot "hover" "The hover of oddSum: its type, its docstring and a Go to Definition link"
+The hover of a definition: its signature, its docstring, and a link to its definition.
+:::
+
+# Navigating Code
+%%%
+tag := "navigation"
+%%%
+
+: Go to Definition
+
+  {kbd}[F12] (or {kbd}[Cmd-\]], or a {kbd}[Cmd] click on the name) opens the place where the name
+  under the cursor is defined: in the same file, in another file of the project, or in a library
+  — Mathlib, Batteries, Lean's own sources. Library files open read-only.
+
+: Back and Forward
+
+  Every jump — Go to Definition, Go to Line, a jump from the Problems or References tab, the
+  outline — remembers where you were. {cmd}[Go Back] returns there and {cmd}[Go Forward] goes
+  forward again. In the app use {kbd}[Ctrl--] and {kbd}[Ctrl-Shift--] (as in VS Code on macOS),
+  {kbd}[Cmd-O], or the arrows in the title row; in the terminal {kbd}[Alt-Left] and
+  {kbd}[Alt-Right], or {kbd}[Ctrl-O].
+
+: Find All References
+
+  {kbd}[Shift-F12] lists every use of the name at the cursor in the panel's *References* tab,
+  grouped by file; a click jumps to one.
+
+# Rename
+%%%
+tag := "rename"
+%%%
+
+{kbd}[F2] ({cmd}[Rename Symbol]) asks for a new name for the name at the cursor, starting with the
+current one, and renames it with Lean's own rename: the declaration and every reference Lean
+knows of, as one undo step.
+
+# Completion
+%%%
+tag := "completion"
+%%%
+
+The completion list opens by itself after a `.` and once you have typed two characters of a name
+(not in comments and strings), and on {kbd}[Ctrl-Space]. Lean ranks the candidates; as you keep
+typing, IDEiL filters them, first the names that start with what you typed, then the other close
+matches. Each row shows the kind of the name; the selected one shows its type beside the list.
+
+{kbd}[Up] and {kbd}[Down] select, {kbd}[Tab] or {kbd}[Enter] inserts the selected name, a click
+inserts the one clicked, {kbd}[Esc] closes the list. {kbd}[Ctrl-Space] stays {kbd}[Ctrl] on a
+Mac, as in VS Code, because {kbd}[Cmd-Space] belongs to Spotlight.
+
+:::shot "completion" "The completion list after Nat.su, with the type of the selected name"
+Completion after `Nat.su`: Lean's candidates, the selected one's type at the right.
+:::
+
+# Code Actions
+%%%
+tag := "code-actions"
+%%%
+
+Lean offers *code actions* for some messages: the replacement a `Try this:` suggestion proposes
+(from `exact?`, `simp?`, `decide`, …), a missing case, and others. When the cursor's line has any,
+a light bulb appears in the gutter and the status bar says `2 fixes`.
+
+{kbd}[Cmd-.] (or {kbd}[Option-Enter], or a click on the light bulb or on the status item) opens
+{cmd}[Quick Fix…]: the actions, the preferred one first; those that cannot be applied say why.
+{kbd}[Enter] applies the selected one as one undo step.
+
+# The Outline and Breadcrumbs
+%%%
+tag := "outline"
+%%%
+
+The *Outline* section under the Explorer lists the active file's namespaces, sections and
+declarations, indented by nesting, each with an icon for its kind. A click jumps to a
+declaration; the wheel scrolls the list. {kbd}[Cmd-Shift-O] (or {kbd}[Cmd-T],
+{cmd}[Go to Symbol in File…]) shows the same list in a quick pick, filtered as you type.
+
+The outline is there as soon as the file opens: IDEiL reads the declarations from the text itself,
+and replaces that list with Lean's own once the file is checked. Markdown files list their
+headings, TOML files their tables, Python and shell files their functions, YAML files their keys.
+
+# Breadcrumbs
+%%%
+tag := "breadcrumbs"
+%%%
+
+The bar above the text shows where the cursor is: the folders, the file, then the namespace and
+declaration it is in. A click on a folder opens {cmd}[Go to File…] on that folder, a click on the
+file opens a menu (Reveal in Sidebar, Copy Path, the files next to it), and a click on a
+declaration opens the outline.
+
+# Declaration Marks
+%%%
+tag := "decl-status"
+%%%
+
+Left of a declaration's first line the gutter shows how that declaration stands:
+
+:::table +header
+* * Mark
+  * Meaning
+* * `✓`
+  * elaborated without errors; `✓✓` once the kernel replay below verified it too
+* * `?`
+  * uses `sorry`
+* * `!`
+  * has warnings
+* * `✗`
+  * has errors, or the kernel rejected it
+* * `⟳`
+  * still being checked
+:::
+
+A click on a mark says the same in a notification; for `✗`, `?` and `!` it also opens the
+Problems tab on that declaration. An edit inside a declaration clears its mark until Lean has
+checked it again.
+
+The status bar's *kernel* and *check* labels say who checks the finished declarations. The kernel
+is Lean's own (`kernel: cpp`), or the Lean-written kernel lean4lean, which replays the file's
+declarations in the background (`IDEIL_KERNEL=lean4lean`). After each save, and once after a
+file opens without errors, an independent checker re-verifies the file's declarations in the
+background; its verdict is the *check* label (`check: pending`, then the result). See
+{ref "environment"}[Environment Variables] for the choices.
+
+# Building the Project
+%%%
+tag := "lake-build"
+%%%
+
+{kbd}[Cmd-Shift-B] (or {kbd}[F7], {cmd}[Lean: Build Project (lake build)]) runs `lake build` in
+the project's folder with the project's own toolchain. The output streams into the panel's
+*Build* tab, with a summary in its header (`exit 1 in 0.9 s, 1 error`); the errors also go to the
+Problems tab, and {kbd}[F8] steps through them. A `file:line:col` in the output is a link: a click
+opens the place (the pointer shows it under the mouse). {menu}[Cancel] in the Build tab (or
+{cmd}[Build: Cancel], {menu}[Lean ▸ Cancel Build]) stops the build and everything it started; the
+{menu}[⟳] button runs it again.
+
+A project whose dependencies were never built cannot be checked file by file yet: the file's
+message says to build first. When a build finishes and the open file had that problem, IDEiL
+restarts its engine so that Lean picks up the new build.
+
+:::callout "tip"
+For a project that depends on Mathlib, download Mathlib's build instead of compiling it: run
+`lake exe cache get` once in the project (in the Terminal panel, for instance) before the first
+build.
+:::
+
+# Opening Documentation
+%%%
+tag := "open-docs"
+%%%
+
+{kbd}[Cmd-Shift-D] ({cmd}[Go: Open Documentation], also {menu}[Open Documentation] in the text's
+context menu) opens the documentation of the name at the cursor on the Mathlib documentation
+site, `leanprover-community.github.io/mathlib4_docs`, which documents Mathlib, the libraries it
+uses and Lean's own `Init`, `Std`, `Lean` and `Lake`. The page opens in a web tab in the app (in
+your browser in the terminal editor), at the declaration. A name defined in your own project has
+no page there, and IDEiL says so. This needs a network connection.
+
+# The Sorry Tracker
+%%%
+tag := "sorries"
+%%%
+
+{cmd}[Lean: Sorry Tracker] ({menu}[Blueprint ▸ Sorry Tracker]) lists every `sorry` of the
+project in the panel's *Sorries* tab: the declaration it is in and its place. It counts the word
+`sorry` in the project's `.lean` files outside comments and strings, and uses the text of the
+open tabs, including unsaved changes. {kbd}[Enter] or a click jumps to one. The list follows every
+save, {menu}[Refresh] (or {kbd}[F5] in the tab) scans again, and the status bar shows the count
+(`? 3 sorries`), which opens the tracker when clicked.
+
+# The Scratchpad
+%%%
+tag := "scratchpad"
+%%%
+
+The *Scratchpad* tab of the panel ({cmd}[Lean: Scratchpad], {menu}[Lean ▸ Scratchpad]) runs
+commands such as `#eval`, `#check` or `#reduce` in the context of the active Lean file, as if
+they were written at its end, without changing the file. Type a command after `λ>` and press
+{kbd}[Enter] (or {menu}[Run]); the command and its answer appear above, `✓` before results and
+`✗` before errors.
+
+: History
+
+  {kbd}[Up] and {kbd}[Down] go through the commands you ran; {menu}[History] lists them, newest
+  first. A click on an earlier command runs it again. The last 200 commands are kept between
+  runs.
+
+: Keys
+
+  {kbd}[Ctrl-L] (or {menu}[Clear]) clears the output, {kbd}[Page Up] and {kbd}[Page Down] scroll
+  it, {kbd}[Esc] gives the keys back to the editor.
+
+The file must be checked first, and the scratchpad needs the supervised or the embedded engine.
+A command that runs away is stopped by {kbd}[Cmd-R].
+
+# The Comparator Audit
+%%%
+tag := "comparator"
+%%%
+
+For challenge-style projects, where `Challenge.lean` states theorems with `sorry` and
+`Solution.lean` proves them, {cmd}[Comparator: Audit Challenge vs Solution]
+({menu}[Lean ▸ Comparator: Audit]) checks the solution against the challenge: every declaration
+of the challenge must be in the solution, with the same name and the same type; no declaration of
+the solution may use `sorry`; and none may use an axiom beyond `propext`, `Classical.choice` and
+`Quot.sound`. It uses the pair next to the active file, or the first pair in the project.
+
+The verdict and one row per declaration appear in the panel's *Audit* tab, and a diff of the two
+files opens. Both files are read from disk first, so the audit never certifies stale text.
+
+# Engines and Toolchains
+%%%
+tag := "engines"
+%%%
+
+IDEiL has three ways to run Lean, the *engines*:
+
+: Supervised (the default)
+
+  Lean's elaborator in a worker process, `ideil-engine`. Lean never frees the memory of imported
+  modules within a process, so IDEiL starts a fresh worker when the imports change, on
+  {kbd}[Cmd-R], and when an idle worker has grown too large; a worker that crashes is replaced
+  and the editor keeps running.
+
+: Embedded
+
+  Lean's elaborator inside the editor itself: the quickest start, but its memory is the editor's,
+  so after a few import changes IDEiL switches the file to the external engine.
+
+: External
+
+  The toolchain's own `lean --server`, spoken to over the language server protocol as other
+  editors do. It gives diagnostics, goals and the outline; hovers, go to definition,
+  references, rename, completion, code actions, the scratchpad and the audit answer `Not
+  available with the external engine`.
+
+Choose the engine with `IDEIL_ENGINE=supervised|embedded|external|off` in the environment, or
+`--engine` on the command line (see {ref "environment"}[Environment Variables]); `off` opens files
+without Lean.
+
+Each project uses its own Lean version, the one its `lean-toolchain` file names, through elan,
+and Lake supplies the paths of the file's imports. The supervised and embedded engines run the
+Lean version IDEiL is built with (4.35.0); a project on another version is opened with the
+external engine running the project's `lean`, and IDEiL says so once. Two more rules choose the
+external engine for a file: a file longer than 10,000 lines, and (if you ask for it with
+`IDEIL_EVAL_GUARD=external`) a file with `#eval`.
+
+A file outside any Lake project is checked with Lean's own library only.

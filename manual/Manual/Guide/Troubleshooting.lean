@@ -1,0 +1,149 @@
+/-
+Copyright (c) 2026 Eric Vergo. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo
+-/
+import VersoManual
+import Manual.Meta
+
+open Verso.Genre Manual
+open IdeilManual
+
+#doc (Manual) "Troubleshooting" =>
+%%%
+tag := "troubleshooting"
+%%%
+
+Answers to the questions that come up most, grouped by topic. The notification at the bottom right
+and the status bar usually say what is wrong; the Build tab shows what Lake printed.
+
+# Lean
+%%%
+tag := "trouble-lean"
+%%%
+
+: The file says its imports are out of date, or to build first.
+
+  Lean can only check a file whose imports are built. Run {kbd}[Cmd-Shift-B] (`lake build`); for a
+  project that uses Mathlib, run `lake exe cache get` first in the Terminal panel, so that you
+  download Mathlib's build instead of compiling it for hours. IDEiL restarts the file's engine
+  when the build finishes.
+
+: I rebuilt a dependency in a terminal and Lean still sees the old version.
+
+  Restart the engine with {kbd}[Cmd-R]: Lean loads the imports again.
+
+: Hovers, Go to Definition and completion say `Not available with the external engine`.
+
+  The file is checked by the external engine, which gives diagnostics, goals and the outline only.
+  IDEiL uses it when the project is on a different Lean version than IDEiL's own (4.35.0; the
+  notification says so when the file opens), for a file longer than 10,000 lines, and when you
+  chose it. See {ref "engines"}[Engines and Toolchains].
+
+: The engine shows `○` and nothing happens.
+
+  The engine's process does not answer. On macOS this is usually a system prompt asking whether
+  IDEiL may read a folder (Documents, Desktop, an external disk): answer it, and the engine goes on.
+  Otherwise {kbd}[Cmd-R] starts a new one.
+
+: An `#eval` never finishes, or the machine runs out of memory.
+
+  {kbd}[Cmd-R] ends it: with the supervised engine the worker process is replaced, and the editor
+  keeps your text. The worker is also replaced on its own when it grows too large while idle.
+
+: Elan is missing, or Lean 4.35.0 is not installed.
+
+  The app says so and quits. Install elan from its
+  [instructions](https://github.com/leanprover/elan), then
+  `elan toolchain install leanprover/lean4:v4.35.0`.
+
+# Blueprints
+%%%
+tag := "trouble-blueprint"
+%%%
+
+: {cmd}[Blueprint: Open] says `No Verso blueprint in this workspace`.
+
+  IDEiL looks for a `BlueprintMain.lean` or `VbpMain.lean`, a `blueprint/` folder, or VersoBlueprint
+  in the project's dependencies. The build itself is `lake exe vbp build`; run it in the Terminal
+  panel to see whether the project builds its blueprint.
+
+: The blueprint build fails.
+
+  The Build tab has VersoBlueprint's output; a `file:line:col` there is a link. After you fixed it,
+  {cmd}[Blueprint: Rebuild (force)] builds even when IDEiL thinks the site is fresh.
+
+: A node's Lean link, or Reveal in Blueprint, does not find the declaration.
+
+  The links need a VersoBlueprint that writes them into the pages; without them, Reveal falls back
+  to the site's manifest. A declaration added since the last build is found once the blueprint has
+  been rebuilt.
+
+# The App
+%%%
+tag := "trouble-app"
+%%%
+
+: macOS says the app cannot be opened.
+
+  The app is not notarised. Open it once with a right click and {menu}[Open].
+
+: A key does nothing.
+
+  macOS keeps some keys for itself: {kbd}[Cmd-Space] (Spotlight), {kbd}[Ctrl-Space] when it switches
+  input sources, {kbd}[Ctrl-Left] and {kbd}[Ctrl-Right] (Mission Control's spaces), {kbd}[Cmd-H]
+  (Hide). Turn the system shortcut off in System Settings, or use the command from the palette or
+  the menus. In the editor, {kbd}[Cmd-Left] and {kbd}[Cmd-Right] always go to the start and end of
+  the line, as in every Mac text field.
+
+: Where are the app's error messages?
+
+  Started from the Finder, the app writes its standard error to
+  `$TMPDIR/ideil-gui-stderr-<pid>.log` (removed when empty). Started from a shell, it writes to the
+  shell.
+
+: I want to start from a clean slate.
+
+  Quit IDEiL and delete the files under `~/.config/ideil/` that you want to reset (see
+  {ref "config-dir"}[Files IDEiL Keeps]); IDEiL starts with its defaults for each one it does not
+  find.
+
+# The Terminal Editor
+%%%
+tag := "trouble-tui"
+%%%
+
+: Colours look wrong.
+
+  IDEiL picks the colour depth from `COLORTERM` and `TERM`. If your terminal supports 24-bit colour
+  but does not say so, set `IDEIL_COLORS=24`; over SSH, make sure `TERM` is passed on.
+
+: Some keys do not work.
+
+  Many terminals send the same bytes for different keys ({kbd}[Ctrl-Shift-P] as {kbd}[Ctrl-P],
+  {kbd}[Ctrl-J] as {kbd}[Enter]). That is why the terminal editor has its own keys for some
+  commands, such as {kbd}[F1] for the palette; the {ref "key-reference"}[Key Reference] lists them.
+  {kbd}[Alt] keys need the terminal to send {kbd}[Option] as {kbd}[Alt] (Meta); in Terminal.app
+  that is a profile setting.
+
+: Copy does not reach the system clipboard.
+
+  The terminal must accept the OSC 52 escape sequence; some need it turned on (in tmux:
+  `set -g set-clipboard on`).
+
+: I cannot select text with the mouse.
+
+  IDEiL takes the mouse. Hold your terminal's override key while you drag (often {kbd}[Option] or
+  {kbd}[Shift]), or start with `IDEIL_NO_MOUSE=1`.
+
+# Math
+%%%
+tag := "trouble-math"
+%%%
+
+: A formula is shown as TeX.
+
+  The source is shown while the cursor or the selection is in it, and when the formula has an
+  error (hover over it for KaTeX's message). Check also that the formula is somewhere math is
+  recognised ({ref "math-syntax"}[Where Math Is Recognised]): not in code, and in Verso text only
+  as `` $`…` ``. {cmd}[Lean: Toggle Math Preview] turns the preview on if it was off.

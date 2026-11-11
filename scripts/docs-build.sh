@@ -6,7 +6,8 @@
 # The manual is the Lake package manual/ (Verso's Manual genre on the eric-vergo forks of verso and
 # subverso at `sbs`, pinned in manual/lake-manifest.json; it requires IDEiL itself by path for the
 # docstrings of the API reference). This script
-#   1. computes the fingerprint of its inputs: every manual/**/*.lean, manual/lakefile.lean,
+#   1. computes the fingerprint of its inputs: every manual/**/*.lean, the screenshots in
+#      manual/static/, manual/lakefile.lean,
 #      manual/lake-manifest.json, manual/lean-toolchain, mac/logo.png, and IDEiL's Lean sources
 #      (*.lean under Ideil/ IdeilGui/ and the root), whose docstrings the API
 #      reference shows; shasum of the sorted (path, content hash) list;
@@ -18,7 +19,10 @@
 #   4. checks the site: the landing page, each part, the logo, the local copy of `marked`, the dark
 #      theme (theme-toggle.js, the dark rules in book.css), and that no page loads a script or a
 #      stylesheet from the network other than Verso's CDN tag for `marked` (harmless: the local copy
-#      defines the same global, so the manual works offline; docs/decisions/WP6-D1-manual.md).
+#      defines the same global, so the manual works offline; docs/decisions/WP6-D1-manual.md),
+#      and that every screenshot a page shows is in the site;
+#   5. runs scripts/docs-coverage.sh (every docs/FEATURES.md row documented, the generated Key and
+#      Command References current; IDEIL_DOCS_COVERAGE=off skips it).
 # --fingerprint prints the fingerprint and exits (bundle-app.sh uses it).
 # Not part of `lake build` of the app; scripts/qa.sh runs it as the stage `docs` (IDEIL_QA_DOCS=off
 # skips it). The first build fetches and builds verso (~1 GB under manual/.lake, a few minutes).
@@ -32,7 +36,7 @@ for a in "$@"; do
   case "$a" in
     --force) force=1 ;;
     --fingerprint) printfp=1 ;;
-    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,28p' "$0"; exit 0 ;;
     *) echo "usage: $0 [--force] [--fingerprint]" >&2; exit 2 ;;
   esac
 done
@@ -41,6 +45,7 @@ done
 fingerprint() {
   {
     find manual -name '*.lean' -not -path 'manual/.lake/*' -not -path 'manual/_out/*'
+    find manual/static -type f 2>/dev/null
     printf '%s\n' manual/lakefile.lean manual/lake-manifest.json manual/lean-toolchain mac/logo.png
     find Ideil/ IdeilGui/ -name '*.lean'
     ls ./*.lean | sed 's|^\./||'
@@ -84,6 +89,15 @@ grep -q 'ideil-hero' "$site/index.html" || { echo "   FAIL: the landing page has
 grep -q -- '-verso-data/marked.min.js' "$site/index.html" || { echo "   FAIL: the pages do not load the local marked.min.js"; fail=1; }
 ext="$(grep -rhoE '<(script|link)[^>]*(src|href)="https?://[^"]*"' "$site" --include='*.html' | grep -v 'cdn.jsdelivr.net/npm/marked@' | sort -u || true)"
 if [ -n "$ext" ]; then echo "   FAIL: pages load from the network:"; echo "$ext" | sed 's/^/     /'; fail=1; fi
+# every screenshot a page names is in the site (`:::shot`, from manual/static/shots/)
+for img in $(grep -rhoE 'src="shots/[^"]+"' "$site" --include='*.html' | sed 's/^src="//; s/"$//' | sort -u); do
+  [ -s "$site/$img" ] || { echo "   FAIL: $img missing"; fail=1; }
+done
 pages="$(find "$site" -name index.html | wc -l | tr -d ' ')"
 [ "$fail" = 0 ] || { echo "docs-build: FAIL"; exit 1; }
+# the coverage gate (every FEATURES row has a section; the generated references are current);
+# IDEIL_DOCS_COVERAGE=off skips it
+if [ "${IDEIL_DOCS_COVERAGE:-on}" != off ]; then
+  bash scripts/docs-coverage.sh | sed 's/^/   /' ; [ "${PIPESTATUS[0]}" = 0 ] || { echo "docs-build: FAIL (docs-coverage)"; exit 1; }
+fi
 echo "docs-build: PASS ($pages pages, $(du -sh "$site" | cut -f1), fingerprint $fp)"

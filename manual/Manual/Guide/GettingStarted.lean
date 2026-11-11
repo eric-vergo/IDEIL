@@ -40,8 +40,8 @@ tag := "requirements"
 tag := "install"
 %%%
 
-The app comes as a disk image, `IDEiL-<version>-arm64.dmg`. Open it and drag *IDEiL.app* to your
-Applications folder. The app is not notarised: the first time, open it with a right click and
+The app comes as a disk image, `IDEiL-<version>-arm64.dmg`. Open it and drag *IDEiL.app* onto the
+Applications folder beside it. The app is not notarised: the first time, open it with a right click and
 {menu}[Open], and confirm.
 
 To build the app yourself from a clone of the repository:
@@ -147,8 +147,8 @@ it on a folder, a file, or both:
 It has the same commands, menus and panes as the app, with {kbd}[Ctrl] for {kbd}[Cmd]. The `≡`
 button at the top left opens the menus; the mouse works in terminals that report it. Web pages —
 a blueprint, this manual — open in a small viewer window when you are at the Mac, and in your
-browser otherwise. `--engine supervised|embedded|external` picks the engine; `ideil --help`
-lists the options.
+browser otherwise. `--engine supervised|embedded|external` picks the engine;
+{ref "tui"}[The Terminal Editor] lists the other options.
 
 # Where to Go Next
 %%%

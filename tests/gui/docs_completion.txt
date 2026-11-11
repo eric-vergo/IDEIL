@@ -1,0 +1,15 @@
+# Manual screenshot (scripts/docs-shots.sh): the completion list after `Nat.su`.
+resize 1440 900 pt
+wait 1500
+key C-p
+type Basic.lean
+wait 1000
+key Enter
+wait 6000
+key C-End
+key Enter
+key Enter
+type #check Nat.su
+wait 3000
+shot completion.png
+quit
