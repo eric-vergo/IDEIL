@@ -39,10 +39,9 @@ structure Geo where
   picker? : Option PxRect
 deriving Inhabited
 
-def geo? (s : State) : Option Geo := do
+def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   -- round 5 V6: also under an overlay (the quick pick is drawn over it; V5 left the cell page showing)
   if s.cur.kind != .themeEditor then none
-  let l := layout s
   let p ← l.px
   let a := area l
   if a.w == 0 || a.h == 0 then none
@@ -84,12 +83,12 @@ def barButtons (s : State) (G : Geo) : Array (PxRect × Nat × String) := Id.run
     x := x + w + 8
   return out
 
-def actionButtons (s : State) (G : Geo) : Array (PxRect × Nat × SlotAction × String) := Id.run do
+def actionButtons (s : State) (G : Geo) (l : Layout := layout s) : Array (PxRect × Nat × SlotAction × String) := Id.run do
   let m := s.uiMetrics
   let mut x := G.box.x + 16
   let y := G.box.y + G.box.h - min (G.box.y + G.box.h) (actH - 3)
   let mut out := #[]
-  for (bx, _, act) in actionCellsFit (area (layout s)) do
+  for (bx, _, act) in actionCellsFit (area l) do
     let t := match act with
       | .pickFg => "Foreground…" | .dfltFg => "Default fg" | .pickBg => "Background…" | .dfltBg => "Default bg"
       | .flag j => String.singleton (flagLetters.getD j 'R')
@@ -120,7 +119,7 @@ def button (s : State) (r : PxRect) (t : String) (primary : Bool) (size : Nat :=
   #[.rect r.x r.y r.w r.h bg 4, .stroke r.x r.y r.w r.h border 1 4,
     .text (r.x + (r.w - min r.w (m.widthPt size (if on then 700 else 400) t)) / 2) (r.y + (r.h - min r.h (m.lineBox size)) / 2) t size fg (if on then 700 else 400)]
 
-def listOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
+def listOps (s : State) (G : Geo) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let th := s.theme
   let m := s.uiMetrics
   let b := G.box
@@ -169,44 +168,45 @@ def listOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
   let selSt := s.themeSpec.get selSl
   let ay := b.y + b.h - min (b.y + b.h) actH
   out := out.push (.rect (b.x + 8) ay (b.w - min b.w 16) 1 line)
-  for (r, _, act, t) in actionButtons s G do
+  for (r, _, act, t) in actionButtons s G l do
     let on := match act with | .flag j => ColorPicker.flagOf selSt j | _ => false
     out := out ++ button s r t false 12 (actionDim selSl act) on
   return out
 
-def ops (s : State) : Array ChromeOp := Id.run do
-  let some G := geo? s | return #[]
-  let body := listOps s G
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
+  let some G := geo? s l | return #[]
+  let body := listOps s G l
   let mut out := #[]
   for c in clips G do
     out := (out.push (.clip c.x c.y c.w c.h) ++ body).push .unclip
   return out
 
 /-- The cell a point on the list stands for (`none`: not on the list, or on the picker). -/
-def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
-  let G ← geo? s
+def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (G? : Option Geo := geo? s l) :
+    Option (Nat × Nat) := do
+  let G ← G?
   if !G.box.contains x y then none
   if G.picker?.any (·.contains x y) then none
   let a := G.cells
   if let some (_, bx, _) := (barButtons s G).find? (·.1.contains x y) then return (a.x + bx + 1, a.y)
-  if let some (_, bx, _, _) := (actionButtons s G).find? (·.1.contains x y) then return (a.x + bx + 1, a.y + a.h - 1)
+  if let some (_, bx, _, _) := (actionButtons s G l).find? (·.1.contains x y) then return (a.x + bx + 1, a.y + a.h - 1)
   let k := (y - min y (G.box.y + barH)) / rowH
   if y < G.box.y + barH || k ≥ G.shown then return (s.cols, s.rows)
   let j := G.first + k
-  if j < G.top || j - G.top ≥ listH (area (layout s)) then return (s.cols, s.rows)
+  if j < G.top || j - G.top ≥ listH (area l) then return (s.cols, s.rows)
   let row := a.y + 1 + (j - G.top)
-  let (_, fgX, bgX, flX) := slotCols (area (layout s))
+  let (_, fgX, bgX, flX) := slotCols (area l)
   let (_, fz, bz, flz) := zones (rowRect G k)
   if fz.contains x y then return (a.x + fgX, row)
   if bz.contains x y then return (a.x + bgX, row)
   if flz.contains x y then return (a.x + flX + min 3 ((x - flz.x) / flagW), row)
   return (a.x + 2, row)
 
-def targets (s : State) : Array (String × PxRect) := Id.run do
-  let some G := geo? s | return #[]
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
+  let some G := geo? s l | return #[]
   let mut out := #[("theme.list", G.box)]
   for (r, _, t) in barButtons s G do out := out.push (s!"theme.button:{t}", r)
-  for (r, _, _, t) in actionButtons s G do out := out.push (s!"theme.action:{t.map fun c => if c == ' ' then '_' else c}", r)
+  for (r, _, _, t) in actionButtons s G l do out := out.push (s!"theme.action:{t.map fun c => if c == ' ' then '_' else c}", r)
   for k in [0:G.shown] do
     if let some (.slot i) := listRows[G.first + k]? then
       out := out.push (s!"theme.slot:{(ThemeSlot.all[i]!).key}", rowRect G k)

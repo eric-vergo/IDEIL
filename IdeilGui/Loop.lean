@@ -8,6 +8,7 @@ import IdeilGui.WebSync  -- round 5 B8
 import Ideil.UI.PxChrome  -- round 5 V1
 import IdeilGui.Palette  -- round 5 V2
 import Ideil.UI.PxFrame  -- round 5 V3
+import Ideil.UI.VM.Hit
 import Ideil.UI.PxTargets
 import IdeilGui.Probe  -- WP5-T1b
 import Ideil.UI.MathView  -- round 6 M2
@@ -149,40 +150,27 @@ def pxSync (b : Backend) (sh : Shell) : IO Shell := do
   let um ← if sh.st.pxGeom.map (·.dpi) == some dpi && !sh.st.uiMetrics.faces.isEmpty then pure sh.st.uiMetrics else uiMetricsOf b
   return { sh with st := { sh.st with pxGeom := some g, uiMetrics := um }, needFrame := true }
 
-/-- Round 5 F-3 (QA8-305): where point `x` lies inside text cell (`c`, `r`), in hundredths of the
-cell's width (1..99; 0 outside the editor text, where the cell rules stay). -/
-def cellFrac (st : State) (x c r : Nat) : Nat := Id.run do
-  let l := layout st
-  let some p := l.px | return 0
-  if !(l.text.contains c r || l.text2.contains c r) then return 0
-  let some t := PxLayout.tileOf? (PxFrame.tiles st) c r | return 0
-  let cw := max p.geom.cellW 1
-  let x0 := t.x * 100 + (c - min c t.src.x) * cw
-  if x * 100 < x0 then return 0
-  return max 1 (min 99 ((x * 100 - x0) * 100 / cw))
-
 /-- Round 5 V3: a mouse event in window points as the grid cell it stands for in the composed
-layout (`PxFrame.toCell`; a press in a gap between the cards lands outside the grid). Events without
-a point (scripted cells, the terminal) are kept. -/
-def remapMouse (st : State) (m : Ideil.Term.Mouse) : Ideil.Term.Mouse :=
-  match m.pt, st.pxGeom with
+layout (the frame's hit map `h`, `VM.Hit.Map.cellAt?`; a press in a gap between the cards lands
+outside the grid). Events without a point (scripted cells, the terminal) are kept. -/
+def remapMouse (h : VM.Hit.Map) (m : Ideil.Term.Mouse) : Ideil.Term.Mouse :=
+  match m.pt, h.s.pxGeom with
   | some (x, y), some _ =>
-    match PxFrame.toCell st x y (m.kind == .press || m.kind == .wheelUp || m.kind == .wheelDown) with
-    | some (c, r) => { m with col := c, row := r, frac := cellFrac st x c r }
-    | none => { m with col := st.cols, row := st.rows }
+    match h.cellAt? x y (m.kind == .press || m.kind == .wheelUp || m.kind == .wheelDown) with
+    | some (c, r) => { m with col := c, row := r, frac := h.frac x c r }
+    | none => { m with col := h.s.cols, row := h.s.rows }
   | _, _ => m
 
-/-- Round 5 V3: a left press on a pixel action as its event: the group actions of the tab strips
-(`PxTabs.actionAt?`: split / join, or the active tab's menu as a right press on its cell). -/
-def pixelAction (st : State) (m : Ideil.Term.Mouse) : Option Event := do
+/-- Round 5 V3: a left press on a pixel action as its event (`VM.Hit.Map.actionAt?`: the tab strips'
+split and `…`, the find widget's chevron, the activity bar, the side bar's title actions). -/
+def pixelAction (h : VM.Hit.Map) (m : Ideil.Term.Mouse) : Option Event := do
   if m.kind != .press || m.button != .left then none
   let (x, y) ← m.pt
-  let gitPt := (PxTargets.find? st "status:gitRefresh").map (·.centre)
-  match ← PxFrame.actionAt? st x y gitPt with
+  match ← h.actionAt? x y with
   | .cmd c => return .app (.command c)
   | .rightCell c r => return .mouse { m with button := .right, col := c, row := r }
   | .pressCell c r => return .mouse { m with col := c, row := r }
-  | .pressPt a b => return .mouse (remapMouse st { m with pt := some (a, b) })
+  | .pressPt a b => return .mouse (remapMouse h { m with pt := some (a, b) })
 
 /-- Round 5 V3: a shifted scripted right press opened the open overlay (`legacyCell`). -/
 initialize legacyAnchor : IO.Ref Bool ← IO.mkRef false
@@ -208,16 +196,18 @@ def legacyCell (st : State) (m : Ideil.Term.Mouse) (anchoredShifted : Bool := fa
 
 /-- Round 5 V3: scripted mouse events at a named target (`Mouse.target`, `PxTargets`) get the
 target's centre as their point and the cell it stands for; the names not found are returned (their
-events dropped). Motion to a target also moves `hoverPt`. -/
+events dropped). Motion to a target also moves `hoverPt`. The hit map of `st` is built on the first
+named target. -/
 def resolveTargets (st : State) (evs : Array Event) (anchoredShifted : Bool := false) : Array Event × Array String :=
+  let h := Thunk.mk fun _ => VM.Hit.Map.of st
   evs.foldl (init := (#[], #[])) fun (out, bad) e =>
     match e with
     | .mouse m =>
       if m.target.isEmpty then (out.push (.mouse (legacyCell st m anchoredShifted)), bad) else
-      match PxTargets.find? st m.target with
+      match h.get.find? m.target with
       | some r =>
-        let m := remapMouse st { m with pt := some r.centre }
-        (out.push ((pixelAction st m).getD (.mouse m)), bad)
+        let m := remapMouse h.get { m with pt := some r.centre }
+        (out.push ((pixelAction h.get m).getD (.mouse m)), bad)
       -- WP5-T1b: a release whose target went with the press (a tab's close button) is dropped
       | none => if m.kind == .release then (out, bad) else (out, bad.push m.target)
     | _ => (out.push e, bad)
@@ -244,26 +234,27 @@ def textTargets (st : State) (evs : Array Event) : IO (Array Event) := do
   if !(evs.any fun e => match e with | .mouse m => m.target.startsWith "text:" || m.target.startsWith "chrome:" | _ => false) then
     return evs
   let some scr ← Probe.lastScreen.get | return evs
+  let h := VM.Hit.Map.of st
   return evs.map fun e => match e with
     | .mouse m =>
       if m.target.startsWith "text:" then
         -- `text:<s>@<target>`: only cells whose point lies in that named target (e.g. `@tile:infoview`)
-        let within (r : PxRect) (cr : Nat × Nat) : Bool := match (layout st).px with
-          | some (p : PxLayout) => let (x, y) := p.cellPt (PxFrame.tiles st) cr.1 cr.2; r.contains (x + 1) (y + 1)
+        let within (r : PxRect) (cr : Nat × Nat) : Bool := match h.l.px with
+          | some (p : PxLayout) => let (x, y) := p.cellPt h.tiles cr.1 cr.2; r.contains (x + 1) (y + 1)
           | none => true
         let (t, inside) : String × Option (Nat × Nat → Bool) := match ((m.target.drop 5).toString.splitOn "@") with
-          | [t, n] => (t, (PxTargets.find? st n).map within)
+          | [t, n] => (t, (h.find? n).map within)
           | _ => ((m.target.drop 5).toString, none)
         match Probe.findText? scr t (inside.getD fun _ => true) with
         | some (c, r) =>
-          let pt := (layout st).px.map fun (p : PxLayout) =>
-            let (x, y) := p.cellPt (PxFrame.tiles st) c r
+          let pt := h.l.px.map fun (p : PxLayout) =>
+            let (x, y) := p.cellPt h.tiles c r
             (x + p.geom.cellW / 200, y + p.geom.cellH / 200)
           .mouse { m with target := "", col := c, row := r, pt }
         | none => e
       else if m.target.startsWith "chrome:" then
         match Probe.findChrome? scr (m.target.drop 7).toString with
-        | some (x, y) => .mouse (remapMouse st { m with target := "", pt := some (x, y) })
+        | some (x, y) => .mouse (remapMouse h { m with target := "", pt := some (x, y) })
         | none => e
       else e
     | _ => e
@@ -288,10 +279,12 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   -- round 5 V6: and the toasts' close buttons
   let (st1, ms) := if sh.st.pxGeom.isSome then pxEvents sh.st ms else (sh.st, ms)
   let sh := if pxSame st1 sh.st then sh else { sh with st := st1, needFrame := true }
-  let ms := ms.map (remapMouse sh.st)  -- round 5 V3
-  -- round 5 V3: a press on a pixel action (the tab strips' split / more) is its command
-  let (actEvs, ms) := ms.foldl (init := (#[], #[])) fun (a, k) m =>
-    match pixelAction sh.st m with | some e => (a.push e, k) | none => (a, k.push m)
+  -- round 5 V3: the points as cells, a press on a pixel action (the tab strips' split / more) as its
+  -- command: one hit map for the frame's pointer events
+  let (actEvs, ms) := if ms.isEmpty then (#[], ms) else
+    let h := VM.Hit.Map.of sh.st
+    (ms.map (remapMouse h)).foldl (init := (#[], #[])) fun (a, k) m =>
+      match pixelAction h m with | some e => (a.push e, k) | none => (a, k.push m)
   -- F-2 (QA6-206): undo the dead key Alt-` leaves pending (`Keys.undoDeadGrave`)
   let (deadGraveAt, keys) := Keys.undoDeadGrave sh.deadGraveAt (← IO.monoMsNow) (← b.pollInput)
   -- round 5 V3: scripted `@name` steps; round-4 cells (`legacyCell`): a shifted right press that
@@ -382,13 +375,13 @@ def bgQuietMs : Nat := 300
 -- A4 begin
 /-- Round 6 A4: the frame of `st` as `present` draws it: the cells, with pixel chrome the composed
 window (tiles, cards, chrome at their points) and the tooltip once the pointer rested. -/
-def screenOf (st : State) : Screen :=
+def screenOf (st : State) (l : Layout := layout st) : Screen :=
   let scr := render st st.cols st.rows
   -- round 5 V1, V3: the composed frame (tiles, cards, pixel chrome, everything at its points)
-  let scr := if st.pxGeom.isSome then PxFrame.screen st scr else scr
+  let scr := if st.pxGeom.isSome then PxFrame.screen st scr l else scr
   -- round 5 V6: the tooltip over everything, once the pointer rested
   if st.pxGeom.isSome && st.nowMs ≥ st.hoverSince + PxTargets.tooltipDelay then
-    { scr with chrome := scr.chrome ++ PxTargets.tooltipOps st } else scr
+    { scr with chrome := scr.chrome ++ PxTargets.tooltipOps st l } else scr
 
 /-- Round 6 A4: the shell whose frame `present` is drawing (a live frame lays it out again). -/
 initialize liveShown : IO.Ref (Option Shell) ← IO.mkRef none
@@ -440,19 +433,21 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   if sh.shownPalette != pal then
     b.setPalette pal
     sh := { sh with shownPalette := pal }
+  -- the frame's hit map (its layout and named targets serve the whole frame)
+  let h := VM.Hit.Map.of sh.st
   let ptr ← match sh.st.pxGeom, ← b.pointerPt with  -- round 5 V3: the cell under the point
-    | some _, some (x, y) => pure ((PxFrame.toCell sh.st x y true).getD (sh.st.cols, sh.st.rows) |> some)
+    | some _, some (x, y) => pure ((h.cellAt? x y true).getD (sh.st.cols, sh.st.rows) |> some)
     | _, _ => b.pointer
   if let some (c, r) := ptr then
     let shape := shapeAt sh.st c r (← b.pointerPt)  -- round 5 V1
     if shape.code.toNat != sh.pointerShape then
       b.setCursorShape shape
       sh := { sh with pointerShape := shape.code.toNat }
-  let scr := screenOf sh.st  -- round 6 A4: shared with the live frame
+  let scr := screenOf sh.st h.l  -- round 6 A4: shared with the live frame
   if sh.st.pxGeom.isSome && sh.st.nowMs ≥ sh.st.hoverSince + PxTargets.tooltipDelay then sh := { sh with st := { sh.st with tooltipShown := true } }
   if let some g := sh.st.pxGeom then
-    b.setTargets (PxTargets.lines sh.st)
-    b.setTitleNoDrag (PxTitle.noDrag sh.st)  -- round 5 V4: the unified title bar
+    b.setTargets h.lines
+    b.setTitleNoDrag (PxTitle.noDrag sh.st h.l)  -- round 5 V4: the unified title bar
     -- the extras of the grid this window fits (not the state's: a resize may still be on its way)
     let (fc, fr) := PxFrame.fitGrid sh.st g
     b.setGridExtra (g.winW - min g.winW (fc * g.cellW / 100)) (g.winH - min g.winH (fr * g.cellH / 100))
@@ -460,8 +455,8 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   frame b sh.prev scr
   liveShown.set none  -- (not held past the frame: the state stays unshared for the next update)
   Probe.record sh.st scr  -- WP5-T1b: what a script's `expect` / `probe` steps read
-  let webSync ← webSync b sh.st scr sh.webSync (if sh.st.pxGeom.isSome then PxFrame.webRect sh.st else fun _ => none)
-    ((PxChrome.overlayRects sh.st).flatMap fun r => #[r.x, r.y, r.w, r.h]) sh.st.overlay.isSome  -- round 5 V4: holes for the overlays  -- round 5 B8: the native web views follow
+  let webSync ← webSync b sh.st scr sh.webSync (if sh.st.pxGeom.isSome then (PxFrame.webRect sh.st · h.l) else fun _ => none)
+    ((PxChrome.overlayRects sh.st h.l).flatMap fun r => #[r.x, r.y, r.w, r.h]) sh.st.overlay.isSome  -- round 5 V4: holes for the overlays  -- round 5 B8: the native web views follow
   -- round 5 V5 (VIS-025): frames while a slider fades out; none once every fade has ended
   let now := sh.st.nowMs
   let fading := sh.st.sliderFades.any fun (_, t0) => now < t0 + Ideil.UI.PxIcons.sliderFadeMs
@@ -490,7 +485,7 @@ def liveResize (b : Backend) (sh : Shell) : IO Shell := do
   let st := if st.pxGeom.isSome then PxDialog.noteMessage st.syncTabScroll.syncPanePts else st
   let scr := screenOf st
   frame b none scr (live := true)
-  let ws ← webSync b st scr sh.webSync (if st.pxGeom.isSome then PxFrame.webRect st else fun _ => none)
+  let ws ← webSync b st scr sh.webSync (if st.pxGeom.isSome then (PxFrame.webRect st ·) else fun _ => none)
     ((PxChrome.overlayRects st).flatMap fun r => #[r.x, r.y, r.w, r.h]) st.overlay.isSome
   liveAfter.set (some ws)
   return { sh with st, prev := some scr, webSync := ws }

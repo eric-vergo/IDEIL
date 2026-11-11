@@ -303,10 +303,9 @@ structure HoverGeo where
   cells : Rect
 deriving Inhabited
 
-def hoverGeo? (s : State) : Option HoverGeo := do
+def hoverGeo? (s : State) (l : Layout := layout s) : Option HoverGeo := do
   if s.overlay.isSome || s.mode != .normal then none
   let h ← s.hover?
-  let l := layout s
   let p ← l.px
   let g := p.geom
   let rc := hoverRect s l h
@@ -331,8 +330,8 @@ def hoverGeo? (s : State) : Option HoverGeo := do
   let status? := if h.hasLink then some ⟨box.x + 1, box.y + box.h - min (box.y + box.h) (statusRowH + 1), box.w - min box.w 2, statusRowH⟩ else none
   return { box, view, flow := f, off, status?, cells := rc }
 
-def hoverOps (s : State) : Array ChromeOp := Id.run do
-  let some hg := hoverGeo? s | return #[]
+def hoverOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
+  let some hg := hoverGeo? s l | return #[]
   let th := s.theme
   let b := hg.box
   let bg := s.theme.bgOr .hover th.popup.bg
@@ -405,10 +404,9 @@ structure SuggestGeo where
   cells : Rect
 deriving Inhabited
 
-def suggestGeo? (s : State) : Option SuggestGeo := do
+def suggestGeo? (s : State) (l : Layout := layout s) : Option SuggestGeo := do
   if s.overlay.isSome || s.mode != .normal then none
   let c ← s.completion?
-  let l := layout s
   let p ← l.px
   let g := p.geom
   let rc := completionRect s l c
@@ -443,10 +441,10 @@ def detailsFlow (s : State) (g : PxGeom) (d : String) : Flow :=
   let (its, hh, ww) := codeItems s g (d.trimAscii.toString.splitOn "\n").toArray true (detailsW - 2 * padX - 2) 0 (s.theme.fgOr .suggest s.theme.popup.fg)
   Flow.add {} its hh ww
 
-def suggestOps (s : State) : Array ChromeOp := Id.run do
-  let some sg := suggestGeo? s | return #[]
+def suggestOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
+  let some sg := suggestGeo? s l | return #[]
   let some c := s.completion? | return #[]
-  let some p := (layout s).px | return #[]
+  let some p := l.px | return #[]
   let g := p.geom
   let th := s.theme
   let m := s.uiMetrics
@@ -530,19 +528,18 @@ def suggestOps (s : State) : Array ChromeOp := Id.run do
 
 /-! ## Hooks -/
 
-def ops (s : State) : Array ChromeOp := hoverOps s ++ suggestOps s
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp := hoverOps s l ++ suggestOps s l
 
 /-- The boxes (web views get holes there). -/
-def boxes (s : State) : Array PxRect :=
-  (hoverGeo? s).toArray.map (·.box) ++ (suggestGeo? s).toArray.flatMap fun sg =>
+def boxes (s : State) (l : Layout := layout s) : Array PxRect :=
+  (hoverGeo? s l).toArray.map (·.box) ++ (suggestGeo? s l).toArray.flatMap fun sg =>
     #[sg.box] ++ (sg.details?.map fun d => { d with h := max d.h sg.box.h }).toArray
 
 /-- The cell a point stands for while a popup is shown: in the suggest widget its row's cell of
 the reducer's box, in the hover the reducer's box (its last row on the status row); outside the
 boxes a point whose cell is under the reducer's box stands for no cell. -/
-def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) : Option (Nat × Nat) := do
-  let sg? := suggestGeo? s
-  let hg? := hoverGeo? s
+def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) (l : Layout := layout s)
+    (sg? : Option SuggestGeo := suggestGeo? s l) (hg? : Option HoverGeo := hoverGeo? s l) : Option (Nat × Nat) := do
   if sg?.isNone && hg?.isNone then none
   if let some sg := sg? then
     if sg.box.contains x y then
@@ -558,12 +555,12 @@ def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) : Option (Nat 
   | some c => if under c then return (s.cols, s.rows) else none
   | none => none
 
-def targets (s : State) : Array (String × PxRect) := Id.run do
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let mut out : Array (String × PxRect) := #[]
-  if let some hg := hoverGeo? s then
+  if let some hg := hoverGeo? s l then
     out := out.push ("hover", hg.box)
     if let some r := hg.status? then out := out.push ("hover.link", r)
-  if let some sg := suggestGeo? s then
+  if let some sg := suggestGeo? s l then
     out := out.push ("suggest", sg.box)
     if let some d := sg.details? then out := out.push ("suggest.details", { d with h := max d.h sg.box.h })
     if let some c := s.completion? then

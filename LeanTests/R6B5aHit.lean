@@ -149,15 +149,15 @@ structure Queries where
   /-- The named targets. -/
   targets : Array (String × PxRect)
 
-/-- The hit path's answers for state `s`. -/
+/-- The hit path's answers for state `s` (one hit map). -/
 def queries (s : State) : Queries :=
-  let ts := PxTargets.targets s
-  let gitPt := ((ts.reverse.find? (·.1 == "status:gitRefresh")).map (·.2)).map (·.centre)
-  { cellAt := fun x y strict => PxFrame.toCell s x y strict
-    actionAt := fun x y => (PxFrame.actionAt? s x y gitPt).map reprStr
-    frac := fun x c r => cellFrac s x c r
-    lines := PxTargets.lines s
-    targets := ts }
+  let h := VM.Hit.Map.of s
+  { cellAt := fun x y strict => h.cellAt? x y strict
+    -- (as text under the type's name when the digests were written, `PxFrame.Action`)
+    actionAt := fun x y => (h.actionAt? x y).map fun a => (reprStr a).replace "VM.Action." "PxFrame.Action."
+    frac := fun x c r => h.frac x c r
+    lines := h.lines
+    targets := h.targets.get }
 
 /-- The probe points: a grid every `step` points, and per named target its corners (inside and
 just outside) and centre. -/
@@ -240,7 +240,7 @@ def timing (s : State) : IO String := do
   let v (i : Nat) : State := { s with nowMs := s.nowMs + (if i == 1000000000 then 1 else 0) }
   let compose ← perCall 50 fun i => (screenOf (v i)).chrome.size
   let targets ← perCall 50 fun i => (PxTargets.lines (v i)).size
-  let pointer ← perCall 200 fun i => (((PxFrame.toCell (v i) 700 400 true).map (·.1)).getD 0)
+  let pointer ← perCall 200 fun i => ((((VM.Hit.Map.of (v i)).cellAt? 700 400 true).map (·.1)).getD 0)
   let key ← perCall 50 fun i =>
     let st := ((update (v i) (.key (.char 'x') {})).1).prepareFrame
     (screenOf st).chrome.size + (PxTargets.lines st).size + (st.pxGeom.map fun g => (PxFrame.fitGrid st g).1).getD 0

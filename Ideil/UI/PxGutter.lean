@@ -55,11 +55,11 @@ def groupOps (st : State) (p : PxLayout) : Array ChromeOp := Id.run do
         out := out.push (.icon cp x (y + (p.geom.cellH / 100 - min (p.geom.cellH / 100) 12) / 2) 12 c)
   return out
 
-def ops (s : State) : Array ChromeOp :=
-  match (layout s).px with
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
+  match l.px with
   | none => #[]
   | some p =>
     if !s.uiMetrics.icons then #[] else
-    groupOps s p ++ (if (layout s).splitBorder.isEmpty then #[] else groupOps s.inactiveLook p)
+    groupOps s p ++ (if l.splitBorder.isEmpty then #[] else groupOps s.inactiveLook p)
 
 end Ideil.UI.PxGutter

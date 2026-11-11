@@ -42,9 +42,9 @@ deriving Inhabited
 def ownTitle (q : QuickPickState) : Bool :=
   q.titleOverride?.isSome || (match q.effMode with | .input _ _ => true | _ => false)
 
-def geo? (s : State) : Option Geo := do
+def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   let (q, g) ← s.pickGeo?
-  let p ← (layout s).px
+  let p ← l.px
   let W := p.window.w
   let w := min 600 (W - min W 40)
   let x := (W - min W w) / 2
@@ -160,8 +160,8 @@ def splitDetail (d : String) : String × String :=
   | [k] => if isKeys k then (k, "") else ("", k)
   | _ => ("", d)
 
-def ops (s : State) : Array ChromeOp := Id.run do
-  let some G := geo? s | return #[]
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
+  let some G := geo? s l | return #[]
   let m := s.uiMetrics
   let th := s.theme
   let q := G.q
@@ -269,8 +269,8 @@ def ops (s : State) : Array ChromeOp := Id.run do
   return out
 
 /-- The input's text cursor (its point), the pick open. -/
-def cursor? (s : State) : Option (Nat × Nat) := do
-  let G ← geo? s
+def cursor? (s : State) (l : Layout := layout s) : Option (Nat × Nat) := do
+  let G ← geo? s l
   let m := s.uiMetrics
   let tw := m.widthPt font 400 G.q.query
   let ib := G.input
@@ -278,8 +278,9 @@ def cursor? (s : State) : Option (Nat × Nat) := do
   return (x, ib.y + (ib.h - min ib.h 18) / 2)
 
 /-- The cell a point stands for while the pick is open (`none`: no pick). -/
-def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) : Option (Nat × Nat) := do
-  let G ← geo? s
+def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) (l : Layout := layout s)
+    (G? : Option Geo := geo? s l) : Option (Nat × Nat) := do
+  let G ← G?
   let g := G.g
   let inBox (c : Nat × Nat) := g.box.contains c.1 c.2
   if !G.box.contains x y then
@@ -293,8 +294,8 @@ def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) : Option (Nat 
     return (if onClose then g.closeCol else g.x0 + 1, g.firstItem + k)
   | none => return (g.x0 + 1, g.box.y)
 
-def targets (s : State) : Array (String × PxRect) := Id.run do
-  let some G := geo? s | return #[]
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
+  let some G := geo? s l | return #[]
   let mut out := #[("pick", G.box), ("pick.input", G.input)]
   for k in [0:G.rows.size] do
     out := out.push (s!"pick.row:{k}", G.rows[k]!)

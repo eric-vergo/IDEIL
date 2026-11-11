@@ -121,9 +121,8 @@ def findSubLast (t pat : String) : Option Nat := Id.run do
   return found
 
 /-- Round 4 C1: the cells (first column, width) of the language item in the status text shown
-(both chrome modes). -/
-def langItemCols (s : State) : Option (Nat × Nat) :=
-  let t := statusText s
+(both chrome modes; `t`: the status text, when the caller has it). -/
+def langItemCols (s : State) (t : String := statusText s) : Option (Nat × Nat) :=
   let name := s.cur.lang.name
   if s.prefs.chrome.statusItems then
     let item := "{} " ++ name
@@ -135,33 +134,30 @@ def langItemCols (s : State) : Option (Nat × Nat) :=
 
 /-- Round 4 B1: the cells (first codepoint index, width) of the blueprint item in the status text
 shown (both chrome modes; `none` when the bar has none). -/
-def blueprintItemCols (s : State) : Option (Nat × Nat) :=
-  let t := statusText s
+def blueprintItemCols (s : State) (t : String := statusText s) : Option (Nat × Nat) :=
   let item := if s.prefs.chrome.statusItems then Chrome.blueprintItem (Chrome.bpOf s) else " | " ++ Chrome.blueprintPlain (Chrome.bpOf s)
   if item.trimAscii.isEmpty then none else
   (findSubLast t item).map fun i => if s.prefs.chrome.statusItems then (i, item.length) else (i + 3, item.length - 3)
 
 /-- Round 4 B5: the cells (first codepoint index, width) of the sorry item in the status text
 shown (both chrome modes; `none` when the bar has none). -/
-def sorryItemCols (s : State) : Option (Nat × Nat) :=
-  let t := statusText s
+def sorryItemCols (s : State) (t : String := statusText s) : Option (Nat × Nat) :=
   let item := Chrome.sorryItem s.sorries
   if item.isEmpty then none else
   let pat := if s.prefs.chrome.statusItems then item else " | " ++ item
   (findSubLast t pat).map fun i => if s.prefs.chrome.statusItems then (i, item.length) else (i + 3, item.length)
 
 /-- The status item under column `col` (`prefs.chrome.statusItems`; the language and blueprint
-items in both modes). -/
-def statusHit (s : State) (col : Nat) : Option StatusHit := Id.run do
-  let t := statusText s
+items in both modes; `t`: the status text, when the caller has it). -/
+def statusHit (s : State) (col : Nat) (t : String := statusText s) : Option StatusHit := Id.run do
   -- round 4 B1: the bar may hold a wide glyph (`▤`): the cell becomes a codepoint index
   let col := Ideil.Term.listColAtWidth t.toList col
-  if (langItemCols s).any fun (i, w) => i ≤ col && col < i + w then return some .lang
+  if (langItemCols s t).any fun (i, w) => i ≤ col && col < i + w then return some .lang
   -- round 4 B1: `▤ blueprint` (chrome) / `| blueprint` (plain): the item, both modes
-  if let some (i, w) := RunChrome.blueprintItemCols s then
+  if let some (i, w) := RunChrome.blueprintItemCols s t then
     if i ≤ col && col < i + w then return some .blueprint
   -- round 4 B5: `? N sorries` (chrome) / `| ? N sorries` (plain): the item, both modes
-  if let some (i, w) := RunChrome.sorryItemCols s then
+  if let some (i, w) := RunChrome.sorryItemCols s t then
     if i ≤ col && col < i + w then return some .sorries
   let within (pat : String) (len : Nat) : Bool :=
     (findSub t pat).any fun i => i ≤ col && col < i + len
@@ -207,7 +203,7 @@ where
 def statusHitM (s : State) (m : Mouse) : Option StatusHit :=
   match m.pt, s.pxGeom with
   | some (x, y), some _ =>
-    if (layout s).px.any (·.status.contains x y) then (PxChrome.statusCol? s x y).bind (statusHit s) else statusHit s m.col
+    if (layout s).px.any (·.status.contains x y) then (PxChrome.statusCol? s x y).bind (fun c => statusHit s c) else statusHit s m.col
   | _, _ => statusHit s m.col
 
 /-- The panel header's button under column `col`: `⤢` (maximise) or `×` (hide). -/

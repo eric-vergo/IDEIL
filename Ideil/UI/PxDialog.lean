@@ -39,9 +39,9 @@ structure Geo where
   buttons : Array (Nat × PxRect)
 deriving Inhabited
 
-def geo? (s : State) : Option Geo := do
+def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   let d ← s.dialog?
-  let p ← (layout s).px
+  let p ← l.px
   let m := s.uiMetrics
   let W := p.window.w
   let w := min 480 (W - min W 40)
@@ -57,8 +57,8 @@ def geo? (s : State) : Option Geo := do
     bx := bx + ws[i]! + 8
   return { d, cells := d.rect s.cols s.rows, box := ⟨x, y, w, h⟩, buttons := bs }
 
-def dialogOps (s : State) : Array ChromeOp := Id.run do
-  let some G := geo? s | return #[]
+def dialogOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
+  let some G := geo? s l | return #[]
   let m := s.uiMetrics
   let th := s.theme
   let b := G.box
@@ -91,8 +91,9 @@ def dialogOps (s : State) : Array ChromeOp := Id.run do
   return out
 
 /-- The cell a point stands for while a dialog is open: a button's cell, else no cell. -/
-def cellAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
-  let G ← geo? s
+def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (G? : Option Geo := geo? s l) :
+    Option (Nat × Nat) := do
+  let G ← G?
   let rc := G.cells
   match G.buttons.find? (·.2.contains x y) with
   | some (i, _) =>
@@ -132,9 +133,9 @@ def stackMinShown : Nat := 2000
 
 /-- Every toast, bottom up: the current message's (`none`) and the stacked older ones (`some i`, the
 newest first), each with its box, lines and message. Round 5 V6: 8 points apart, a close button each. -/
-def toasts (s : State) : Array (PxRect × Array String × String × Option Nat) := Id.run do
+def toasts (s : State) (l : Layout := layout s) : Array (PxRect × Array String × String × Option Nat) := Id.run do
   if s.dialog?.isSome then return #[]
-  let some p := (layout s).px | return #[]
+  let some p := l.px | return #[]
   let w := min 450 (p.window.w - min p.window.w 20)
   let tw := w - 36 - 16 - 26
   let mut bottom := p.status.y - min p.status.y 7
@@ -160,11 +161,11 @@ def toast? (s : State) : Option (PxRect × Array String) :=
 22 point action). -/
 def closeBox (b : PxRect) : PxRect := ⟨b.x + b.w - min (b.x + b.w) 30, b.y + 10, 22, 22⟩
 
-def toastOps (s : State) : Array ChromeOp := Id.run do
+def toastOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let m := s.uiMetrics
   let th := s.theme
   let mut out := #[]
-  for (b, lines, msg, _) in toasts s do
+  for (b, lines, msg, _) in toasts s l do
     out := out ++ shadowOps s b VsM.radius 12
     out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .notification th.tabActiveBg) VsM.radius)
     out := out.push (.stroke b.x b.y b.w b.h (s.theme.fgOr .notificationBorder th.borderLine) 1 VsM.radius)
@@ -208,13 +209,13 @@ def toastEvents (s : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil
       | none => (s, out.push m)
     | none => (s, out.push m)
 
-def targets (s : State) : Array (String × PxRect) := Id.run do
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let mut out := #[]
-  if let some G := geo? s then
+  if let some G := geo? s l then
     out := out.push ("dialog", G.box)
     for (i, r) in G.buttons do
       out := out.push (s!"dialog.button:{(G.d.buttons[i]!).1.map fun c => if c == ' ' then '_' else c}", r)
-  for (b, _, _, i) in toasts s do
+  for (b, _, _, i) in toasts s l do
     let k := match i with | none => "" | some i => s!":{i}"
     out := out.push (s!"toast{k}", b)
     out := out.push (s!"toast.close{k}", closeBox b)
