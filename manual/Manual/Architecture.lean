@@ -5,6 +5,8 @@ Authors: Eric Vergo
 -/
 import VersoManual
 import Manual.Meta
+import Manual.Architecture.Core
+import Manual.Architecture.Regex
 
 open Verso.Genre Manual
 open IdeilManual
@@ -85,3 +87,7 @@ and the math scanner, the terminal layer, the runtime, the engines and their pro
 services, the UI's state and view models, the pixel chrome, the GUI shell, the native layer, and
 the test system.
 :::
+
+{include 1 Manual.Architecture.Core}
+
+{include 1 Manual.Architecture.Regex}
