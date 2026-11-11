@@ -75,10 +75,10 @@ def mentionsWord (line name : String) : Bool := Id.run do
   return false
 
 /-- The matches of `q` in `lines` (the find bar's search, `Find.search`), at most `cap`; the flag
-says the cap cut them. -/
-def inLines (path : System.FilePath) (lines : Array String) (q : SearchQuery) (cap : Nat := cap) :
-    Array SearchHit × Bool :=
-  let (ms, cut) := Find.search lines q cap
+says the cap cut them. `compiled`: `q.compiled?`, passed when one query searches many files. -/
+def inLines (path : System.FilePath) (lines : Array String) (q : SearchQuery) (cap : Nat := cap)
+    (compiled : Option (Except String Ideil.Core.Regex) := q.compiled?) : Array SearchHit × Bool :=
+  let (ms, cut) := Find.search lines q cap compiled
   (ms.map fun (a, b) => { path, pos := a, len := b.col - a.col, text := lines.getD a.line "" }, cut)
 
 /-- Hits ordered by path, then position. -/

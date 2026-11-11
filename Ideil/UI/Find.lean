@@ -123,13 +123,14 @@ def cap : Nat := 10000
 /-- The matches of `q` in `lines` (non-overlapping per line, codepoint columns), at most
 `limit`. Returns the matches and whether the limit cut the search. A literal query is searched
 directly (whole word: identifier edges, `Regex.wordEdgeL` / `wordEdgeR`); a regular expression
-through `Ideil.Core.Regex` (an invalid one matches nothing, see `SearchQuery.error?`). -/
-def search (lines : Array String) (q : SearchQuery) (limit : Nat := cap) :
-    Array (Pos × Pos) × Bool :=
+through `Ideil.Core.Regex` (an invalid one matches nothing, see `SearchQuery.error?`). `compiled`
+is `q.compiled?`; a caller searching many files with one query passes it, compiled once. -/
+def search (lines : Array String) (q : SearchQuery) (limit : Nat := cap)
+    (compiled : Option (Except String Ideil.Core.Regex) := q.compiled?) : Array (Pos × Pos) × Bool :=
   Id.run do
   if q.text.isEmpty then return (#[], false)
   if q.regex then
-    let some (.ok r) := q.compiled? | return (#[], false)
+    let some (.ok r) := compiled | return (#[], false)
     let mut out : Array (Pos × Pos) := #[]
     for li in [0:lines.size] do
       for (a, b) in r.findAll lines[li]! do
