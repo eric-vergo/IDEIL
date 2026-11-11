@@ -5,6 +5,7 @@ import Ideil.Project.Workspace
 import Ideil.Project.Session
 import Ideil.UI.BlueprintFresh
 import Ideil.Core.Hex
+import Ideil.Project.ConfigDir
 
 /-!
 # Blueprint freshness: the fingerprint and its cache (round 5 B9)
@@ -413,14 +414,8 @@ def saveIn (d? : Option System.FilePath) (root : System.FilePath) (r : Record) :
   let canon ← Session.canonical root.toString
   memory.modify (·.insert canon r)
   let some d := d? | return
-  try
-    Ideil.Rt.IO.mkdirAll d
-    let f := fileIn d canon
-    let tmp : System.FilePath := f.toString ++ ".tmp"
-    let j := Json.mkObj [("format", formatTag), ("root", canon), ("record", ToJson.toJson r)]
-    Ideil.Rt.IO.writeFile tmp j.compress
-    Ideil.Rt.IO.rename tmp f
-  catch _ => pure ()
+  let j := Json.mkObj [("format", formatTag), ("root", canon), ("record", ToJson.toJson r)]
+  discard <| ConfigDir.writeText (fileIn d canon) j.compress
 
 def save (root : System.FilePath) (r : Record) : IO Unit := do saveIn (← dir) root r
 

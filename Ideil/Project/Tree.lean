@@ -3,6 +3,7 @@ import Ideil.Project.Workspace
 import Ideil.UI.FileTree
 import Ideil.Project.Ignore
 import Ideil.Core.Path
+import Ideil.Project.ConfigDir
 
 /-!
 # File system side of the file tree and quick open (WP2-P6)
@@ -90,16 +91,15 @@ def recentMax : Nat := 20
 and cannot set `IDEIL_RECENT=off` for themselves): no recent file is read or written. -/
 initialize recentDisabled : IO.Ref Bool ← IO.mkRef false
 
+/-- The recent-files file for an `IDEIL_RECENT` value and `$HOME`: `off` and an **empty value**
+disable it (unlike the other settings files, `Project/ConfigDir.lean`). -/
+def recentFileFor (env home : Option String) : Option System.FilePath :=
+  ConfigDir.resolve env home "recent" (emptyIsOff := true)
+
 /-- `IDEIL_RECENT` overrides the file (`off` disables it, as the pty harness does). -/
 def recentFile : IO (Option System.FilePath) := do
   if ← recentDisabled.get then return none
-  match ← IO.getEnv "IDEIL_RECENT" with
-  | some "off" => return none
-  | some p => if p.isEmpty then return none else return some p
-  | none =>
-    match ← IO.getEnv "HOME" with
-    | some h => return some ((h : System.FilePath) / ".config" / "ideil" / "recent")
-    | none => return none
+  return recentFileFor (← IO.getEnv "IDEIL_RECENT") (← IO.getEnv "HOME")
 
 /-- F-1 (QA6-117): a path in a temporary directory (`$TMPDIR`, `/tmp`, `/private/tmp`,
 `/var/folders`): test runs and scratch copies, not worth a "recent" entry. -/
@@ -131,10 +131,7 @@ def pushRecent (xs : Array System.FilePath) (p : System.FilePath) : Array System
 
 /-- WP4-W1: write a path list (one per line) to `f`; errors are ignored. -/
 def writeList (f : System.FilePath) (xs : Array System.FilePath) : IO Unit := do
-  try
-    if let some d := f.parent then Ideil.Rt.IO.mkdirAll d
-    Ideil.Rt.IO.writeFile f ("\n".intercalate (xs.toList.map (·.toString)) ++ "\n")
-  catch _ => pure ()
+  discard <| ConfigDir.writeText f ("\n".intercalate (xs.toList.map (·.toString)) ++ "\n")
 
 /-- WP4-W1: write the recent-files list as given (factored out of `addRecent`; a forgotten
 entry). -/
@@ -151,17 +148,12 @@ def addRecent (xs : Array System.FilePath) (p : System.FilePath) : IO (Array Sys
 
 /-- The recent-projects file. `IDEIL_RECENT` governs it too: `off` disables it, a path puts it
 next to that file (its sibling `projects`); `recentDisabled` (the test executables) too. -/
+def projectsFileFor (env home : Option String) : Option System.FilePath :=
+  (recentFileFor env home).map fun f => (f.parent.getD ".") / "projects"
+
 def projectsFile : IO (Option System.FilePath) := do
   if ← recentDisabled.get then return none
-  match ← IO.getEnv "IDEIL_RECENT" with
-  | some "off" => return none
-  | some p =>
-    if p.isEmpty then return none
-    return some (((p : System.FilePath).parent.getD ".") / "projects")
-  | none =>
-    match ← IO.getEnv "HOME" with
-    | some h => return some ((h : System.FilePath) / ".config" / "ideil" / "projects")
-    | none => return none
+  return projectsFileFor (← IO.getEnv "IDEIL_RECENT") (← IO.getEnv "HOME")
 
 /-- The recent projects of earlier sessions: existing directories only, no temporary paths, at
 most `recentMax`. -/

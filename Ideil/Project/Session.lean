@@ -1,5 +1,6 @@
 import Ideil.Rt.IO
 import Ideil.UI.SessionText
+import Ideil.Project.ConfigDir
 
 /-!
 # Session files (round 4 W2)
@@ -17,11 +18,7 @@ namespace Ideil.Project.Session
 open Ideil.UI
 
 /-- The sessions directory; `none` with `IDEIL_SESSION=off` or no `HOME`. -/
-def dirFor (env home : Option String) : Option System.FilePath :=
-  match env with
-  | some "off" => none
-  | some "" | none => home.map fun h => (h : System.FilePath) / ".config" / "ideil" / "sessions"
-  | some p => some p
+def dirFor (env home : Option String) : Option System.FilePath := ConfigDir.resolve env home "sessions"
 
 /-- Set by the test executables: no session file is read or written. -/
 initialize disabled : IO.Ref Bool ← IO.mkRef false
@@ -44,8 +41,7 @@ def fileIn (d : System.FilePath) (root : String) : System.FilePath := d / fileNa
 `/tmp/rok4` and `/private/tmp/rok4`, or a symlinked folder and its target, name one session), or
 `root` as given when that fails (a folder that is gone). Sessions written before this under a
 non-canonical spelling are not migrated (their file is keyed on that spelling). -/
-def canonical (root : String) : IO String := do
-  try return (← IO.FS.realPath root).toString catch _ => return root
+def canonical (root : String) : IO String := ConfigDir.canonical root
 
 /-- `root`'s session file (`none`: sessions off), keyed on `canonical root`. -/
 def fileFor (root : System.FilePath) : IO (Option System.FilePath) := do
@@ -77,11 +73,7 @@ def loadFrom (f : System.FilePath) (root : String) : IO (Option Session) := do
 
 /-- Write `sess` to `f`; `false` when the write failed. -/
 def saveTo (f : System.FilePath) (sess : Session) : IO Bool := do
-  try
-    if let some d := f.parent then Ideil.Rt.IO.mkdirAll d
-    Ideil.Rt.IO.writeFile f sess.toText
-    return true
-  catch _ => return false
+  ConfigDir.writeText f sess.toText
 
 def load (root : System.FilePath) : IO (Option Session) := do
   let some f ← fileFor root | return none

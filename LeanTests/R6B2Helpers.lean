@@ -10,6 +10,7 @@ import Ideil.Project.Config
 import Ideil.Project.ScratchFile
 import Ideil.Project.ThemeFile
 import Ideil.Project.BlueprintCache
+import Ideil.Project.Tree
 
 /-! Round 6 B2: the shared helpers (`Ideil/Core/Hex`, …) and, for every cluster merged into one
 home, the edge cases where the old copies differed or could have differed — pinned through the
@@ -196,6 +197,15 @@ def settingsTests (check : Check) : IO Unit := do
      s (BlueprintCache.dirFor none (some "off") h none true) == "none" &&
      s (BlueprintCache.dirFor none none h (some "/xdg") false) == "/xdg/ideil/blueprint" &&
      s (BlueprintCache.dirFor none none h (some "") false) == "/h/.cache/ideil/blueprint") ""
+  -- recent files and projects: an empty value is off
+  check "settings: recent and projects path rule (empty is off)"
+    (s (Tree.recentFileFor none h) == "/h/.config/ideil/recent" && s (Tree.recentFileFor (some "") h) == "none" &&
+     s (Tree.recentFileFor (some "off") h) == "none" && s (Tree.recentFileFor (some "/x/r") h) == "/x/r" &&
+     s (Tree.projectsFileFor none h) == "/h/.config/ideil/projects" && s (Tree.projectsFileFor (some "") h) == "none" &&
+     s (Tree.projectsFileFor (some "/x/r") h) == "/x/projects" && s (Tree.projectsFileFor (some "off") h) == "none" &&
+     s (Tree.recentFileFor none none) == "none") ""
+  check "settings: ConfigDir.resolve" (s (ConfigDir.resolve (some "w") h "f" (defaultWords := ["w"])) == "/h/.config/ideil/f" &&
+    s (ConfigDir.resolve (some "") none "f") == "none") ""
   -- the session file names on disk must never change (existing users' sessions)
   check "settings: session file name is the unpadded hex of the root's hash"
     (Session.fileName "/w" == String.ofList (Nat.toDigits 16 ("/w" : String).hash.toNat)) ""

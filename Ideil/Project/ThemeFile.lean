@@ -1,5 +1,6 @@
 import Ideil.Rt.IO
 import Ideil.UI.ThemeSpec
+import Ideil.Project.ConfigDir
 
 /-!
 # Theme file (WP3-U10a)
@@ -24,11 +25,7 @@ open Ideil.UI
 /-- The file to read and save: `IDEIL_THEME`'s path, else `~/.config/ideil/theme.conf`; `none`
 with `IDEIL_THEME=off` or no `HOME`. -/
 def pathFor (env home : Option String) : Option System.FilePath :=
-  match env with
-  | some "off" => none
-  | some "light" | some "dark" | some "" | none =>
-    home.map fun h => (h : System.FilePath) / ".config" / "ideil" / "theme.conf"
-  | some p => some p
+  ConfigDir.resolve env home "theme.conf" (defaultWords := ["light", "dark"])
 
 /-- F (QA6-506): set by the test executables: the theme file is never read or written (as
 `IDEIL_THEME=off`, and the editor's Save has nowhere to write). -/
@@ -44,10 +41,7 @@ def path : IO (Option System.FilePath) := do
 
 /-- The spec in `f`, if it can be read. -/
 def read? (f : System.FilePath) : IO (Option ThemeSpec) := do
-  try
-    unless ← Ideil.Rt.IO.fileExists f do return none
-    return some (ThemeSpec.ofText (← Ideil.Rt.IO.readFile f))
-  catch _ => return none
+  return (← ConfigDir.readText? f).map ThemeSpec.ofText
 
 /-- F-4 (QA6-413): the message about the theme file's ignored lines, once at launch (`none`:
 no file, or every line read). -/
@@ -78,11 +72,7 @@ def load : IO (Option ThemeSpec × Option ThemeSpec) := do
 failed. -/
 def save (sp : ThemeSpec) : IO (Bool × String) := do
   let some f ← path | return (false, "")
-  try
-    if let some d := f.parent then Ideil.Rt.IO.mkdirAll d
-    Ideil.Rt.IO.writeFile f sp.complete.toText
-    return (true, f.toString)
-  catch _ => return (false, f.toString)
+  return (← ConfigDir.writeText f sp.complete.toText, f.toString)
 
 /-- WP3-U10b: the theme editor's Save: `save`, or with `IDEIL_THEME=off` the default file
 `~/.config/ideil/theme.conf` (the editor always has somewhere to write). -/
@@ -93,10 +83,6 @@ def saveHome (sp : ThemeSpec) : IO (Bool × String) := do
     | some f => some f
     | none => pathFor none home
   let some f := f? | return (false, "")
-  try
-    if let some d := f.parent then Ideil.Rt.IO.mkdirAll d
-    Ideil.Rt.IO.writeFile f sp.complete.toText
-    return (true, f.toString)
-  catch _ => return (false, f.toString)
+  return (← ConfigDir.writeText f sp.complete.toText, f.toString)
 
 end Ideil.Project.ThemeFile

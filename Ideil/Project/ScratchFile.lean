@@ -1,4 +1,5 @@
 import Ideil.Rt.IO
+import Ideil.Project.ConfigDir
 
 /-!
 # Scratchpad history file (round 4 B6)
@@ -14,11 +15,7 @@ the test bundle default); the test executables set `disabled`. Read by the shell
 namespace Ideil.Project.ScratchFile
 
 /-- The file to read and save; `none` with `IDEIL_SCRATCH_HISTORY=off` or no `HOME`. -/
-def pathFor (env home : Option String) : Option System.FilePath :=
-  match env with
-  | some "off" => none
-  | some "" | none => home.map fun h => (h : System.FilePath) / ".config" / "ideil" / "scratch"
-  | some p => some p
+def pathFor (env home : Option String) : Option System.FilePath := ConfigDir.resolve env home "scratch"
 
 /-- Set by the test executables (they cannot set `IDEIL_SCRATCH_HISTORY=off` for themselves):
 no history file is read or written. -/
@@ -48,18 +45,11 @@ def render (lines : Array String) : String :=
 
 /-- The history saved in `f` (`#[]` when absent or unreadable). -/
 def loadFrom (f : System.FilePath) : IO (Array String) := do
-  try
-    unless ← Ideil.Rt.IO.fileExists f do return #[]
-    return parse (← Ideil.Rt.IO.readFile f)
-  catch _ => return #[]
+  return ((← ConfigDir.readText? f).map parse).getD #[]
 
 /-- Write `lines` to `f`; `false` when the write failed. -/
 def saveTo (f : System.FilePath) (lines : Array String) : IO Bool := do
-  try
-    if let some d := f.parent then Ideil.Rt.IO.mkdirAll d
-    Ideil.Rt.IO.writeFile f (render lines)
-    return true
-  catch _ => return false
+  ConfigDir.writeText f (render lines)
 
 /-- The saved history (`#[]` when off, absent or unreadable). -/
 def load : IO (Array String) := do
