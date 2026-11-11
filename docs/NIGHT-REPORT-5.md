@@ -1,12 +1,12 @@
-# IDEIL night report, round 5 (2026-11-09/10) — DRAFT
+# IDEIL night report, round 5 (2026-11-09/10)
 
-**Draft written by the R-draft agent (Opus) from the record on `wt-r` at `862ad7c`, 2026-11-10 ≈ 17:45 EST.
-Every value marked `[R]` must be filled or confirmed by the final-regression agent R on the final tree (after
-F-3 merges); everything else is quoted from a file or commit named next to it. When two sources disagree this
+**Drafted by the R-draft agent (Opus) from the record at `862ad7c` (2026-11-10 ≈ 17:45 EST); the values of the
+final tree were filled in by the final-regression agent R (Opus, branch `wt-r` off `382e964`, 2026-11-10
+18:56–20:15; `docs/status/WP5-R.md`); everything else is quoted from a file or commit named next to it. When two sources disagree this
 report says so and follows the later one.** The contract is [`docs/PLAN-5.md`](PLAN-5.md); the timeline is
-[`docs/NIGHT-LOG-5.md`](NIGHT-LOG-5.md); package status files are `docs/status/WP5-*.md` (21 on `862ad7c`, +
-`WP5-F3.md` on `wt-f3`); deviations are `docs/decisions/WP5-*.md` (38 on `862ad7c`, + `WP5-F3-mac-keys.md` and
-`WP5-F3-shutdown-incident.md` on `wt-f3`); QA is [`docs/qa/round6/`](qa/round6/) (`PASS-1..3`, `FINDINGS-12`,
+[`docs/NIGHT-LOG-5.md`](NIGHT-LOG-5.md); package status files are `docs/status/WP5-*.md` (23: + `WP5-F3.md`,
+`WP5-R.md`); deviations are `docs/decisions/WP5-*.md` (41 with F-3's `WP5-F3-mac-keys.md`,
+`WP5-F3-shutdown-incident.md`, `WP5-F3-trash.md`); QA is [`docs/qa/round6/`](qa/round6/) (`PASS-1..3`, `FINDINGS-12`,
 `FINDINGS-3`, `VISUAL`) and the bug rows `USR5-*`, `T5-*`, `QA8-*` in [`docs/qa/BUGS.md`](qa/BUGS.md); the
 coverage matrix is [`docs/FEATURES.md`](FEATURES.md). Round 4's report is [`NIGHT-REPORT-4.md`](NIGHT-REPORT-4.md).
 
@@ -28,16 +28,18 @@ coverage matrix is [`docs/FEATURES.md`](FEATURES.md). Round 4's report is [`NIGH
 | + | Rokicki → module system | **Done** on PR #1 (`f160ed7`): 12 → 0 warnings, blueprint statuses identical (58 nodes); CI "Build blueprint site" green; `lake comparator` not run | https://github.com/eric-vergo/Rokicki-s-Constant/pull/1 |
 | + | Proofs folded; Noperthedron links as production | Done (S4): `Lean proof [show]` folded; sidebar links GitHub + Upstream only (no paper link, as production) | `docs/status/WP5-S4.md` |
 
-**Verdict:** `[R]` — fill after F-3 merges and the final regression runs (table in (a)). On `862ad7c` (V7's
-acceptance, rerun after the shutdown) every suite was green: `qa.sh` PASS (unit 1074, stub 2247, engine-unit 303,
-pty 222), engine 298/0, gui-smoke PASS, gui-regress PASS (goldens), bundle `--test` OK, mac-menu-check PASS,
-mac-smoke PASS.
+**Verdict: round 5 is done.** F-3 is on main (fast-forward to `382e964`) and R's final regression on its tree
+plus R's one fix is green everywhere: `qa.sh` PASS (unit 1076, stub 2310, engine-unit 303, pty 222), engine
+301/0, home-leak ×3 clean, mac-smoke PASS (gui-smoke, bundle `--test`, lights, mathlib-check), mac-menu-check PASS,
+gui-regress PASS (7 goldens 0 px, idle 0 %); fork suites at their known baselines; the real-project journey on
+Rokicki and Noperthedron passes with the bundled app; `/Applications/IDEIL.app` is the final build. Open: the P3
+QA8-308 (live-resize stretch) and QA8-303 (unverified), QA8-318 partly, QA8-319's remaining parity rows (l).
 
-**What you will hit first (open on `862ad7c`, fixes on `wt-f3` pending merge `[R]`):** QA-3 found 20 rows. The
-worst — **QA8-301 (P1): Rokicki and Noperthedron no longer elaborate** (`unknown module prefix 'Mathlib'`), a
-regression from F-12 that sat on main from 08:36 to at least F-3's merge — plus QA8-309 (traffic lights dead with
-the unified title bar), QA8-302 (short clicks/tap-to-click lost) and QA8-311 (tree cut beside a tall panel) are
-fixed on `wt-f3` (`acfb300`, `96a8979`, `bb66083`, `43440b5`) but not yet on main `[R]`.
+**What QA-3 found, and where it stands:** 20 rows. The worst — **QA8-301 (P1): Rokicki and Noperthedron no
+longer elaborated** (`unknown module prefix 'Mathlib'`), a regression from F-12 that sat on main from 08:36 until
+F-3 reached main (`382e964`, ≈ 18:55) — plus QA8-309 (traffic lights dead with the unified title bar), QA8-302
+(short clicks/tap-to-click lost) and QA8-311 (tree cut beside a tall panel) are fixed (`acfb300`, `96a8979`,
+`bb66083`, `43440b5`); R re-checked QA8-301 on both real projects with the bundled app (elaboration clean).
 
 **Incidents:** at **16:28 the Mac shut down** — the shutdown dialog was requested from inside a test IDEIL instance
 by AppKit while an agent posted a synthetic Cmd-Q through the global HID tap; you restarted it at 16:59. `/tmp`
@@ -68,41 +70,48 @@ whole-word/regex find, the open QA-3 P3/P4 rows.
   11 merges without a trailer.
 - **Two worktree slots**, fork packages in the clones `/Users/eric/Github/{verso,subverso,verso-blueprint}`.
 
-## (a) Verdict `[R]`
+## (a) Verdict
 
-**`[R]` One paragraph: "Round 5 is done / not done: …"** — R writes this after F-3's merge and the final
-regression. Inputs R needs: F-3's merge commit and acceptance (its status file has no acceptance section yet, and
-QA8-302 / QA8-309 real-input checks and the QA8-301 real-project journey are "pending" in `WP5-F3.md` at `0e80317`).
+**Round 5 is done.** Eric's seven items are delivered (b), F-3's fixes are on main (`382e964`, a fast-forward of
+`wt-f3`, which had main merged in at `83083f7`; F-3's acceptance on that tree in `WP5-F3.md`), and R's final
+regression on `wt-r` (main + R's hover fix `7012369` + docs) is green in every suite below with no flake. The
+real-project journey (Rokicki and Noperthedron in the bundled app under the F-3 guards) passes: clean
+elaboration with the outline, an up-to-date blueprint paints 162–166 ms after its 0–1 ms check with no `lake` /
+`vbp`, Reveal, node → source, split / detach / dock, and a one-chapter edit rebuilt in the background in 18–27 s
+(50 s for the first Rokicki rebuild) with only the changed pages reloaded. `/Applications/IDEIL.app` was replaced
+by the final build. What is not done: QA8-308 (live resize), QA8-303 (not verifiable without global input), the
+< 10 % CPU target of QA8-318, QA8-319's remaining parity rows, and the upstream preparation S4 did not deliver (j).
 
-**PLAN-5 "Verification (end of round)", item by item** (state on `862ad7c`; R confirms):
+**PLAN-5 "Verification (end of round)", item by item** (R confirmed on the final tree):
 
 | Item | Verdict | Evidence |
 |---|---|---|
-| Every merge: qa.sh, engine, home-leak, gui-smoke, gui-regress, bundle `--test`, mac-menu-check, mac-smoke, mathlib-check | `[R]` (PASS on `862ad7c`, V7) | `docs/status/WP5-V7.md` Acceptance |
+| Every merge: qa.sh, engine, home-leak, gui-smoke, gui-regress, bundle `--test`, mac-menu-check, mac-smoke, mathlib-check | PASS (final tree; table below) | `docs/status/WP5-R.md` |
 | Forks: each repo's suite + `lake build`; both sites build from `sbs`; light/dark shots vs `SBS.png` | PASS with pre-existing failures: verso-blueprint browser `6 failed, 92 passed, 94 skipped` (the 6 = the baseline at `4943d33`); subverso full `subverso-tests` cannot run on macOS 26 (dyld); both sites from `sbs` `9971dcf8` (Rokicki 100.6 s, Noperthedron 97.6 s) | `WP5-F12.md` Fork, `WP5-S1.md`, `WP5-S4.md` |
 | Outline: 4.34-pinned project fills under the external engine; syntactic outline first | PASS | `WP5-O1.md` (gui-smoke `outline_external_*`), PASS-1 §1 |
 | Viewer: Rokicki in a tab, split, detach, dock; node → source; Reveal; TUI viewer jumps back | PASS (real input) | `WP5-B7.md` real-input table, `WP5-B8.md`, PASS-1 §3–6 |
 | Freshness: second open runs no `vbp`, paints ≤ 1 s; touching one chapter marks only it stale and reloads in place | PASS (0 `lake`/`vbp` children in 60–80 samples; `done` 185–343 ms) | `WP5-B9.md`, FINDINGS-12 Timings |
-| Look: V4 no open rows; coverage check passes; final real-input QA on `/Applications/IDEIL.app` | VISUAL 82 rows none open; coverage PASS (636 rows); QA-3 ran on a `--out` bundle, not `/Applications` `[R]` | `VISUAL.md`, `feature-coverage.sh`, `FINDINGS-3.md` |
+| Look: V4 no open rows; coverage check passes; final real-input QA on `/Applications/IDEIL.app` | VISUAL 82 rows none open; coverage PASS (636 rows); QA-3 ran on a `--out` bundle, not `/Applications`; R's journey ran the final bundle (`dist/IDEIL.app`, the same build then installed) | `VISUAL.md`, `feature-coverage.sh`, `FINDINGS-3.md` |
 
-**Final regression (R, on `[R]` commit):**
+**Final regression (R, on `wt-r` `7012369` = main `382e964` + the hover fix; the later commits are docs and shots;
+fast gates rerun on the final head, `WP5-R.md`):**
 
 | # | Command | Tail |
 |---|---|---|
-| 1 | `lake build --wfail && lake build --wfail ideil-test ideil-gui-test ideil-engine-test` | `[R]` |
-| 2 | `bash scripts/qa.sh` | `[R]` (on `862ad7c`: `QA PASS (full, 485 s)`: unit 1074, gui stub 2247, engine-unit 303; purity, abbrev-sync, theme-sync ok; feature-coverage PASS; pty Ran 222, OK (skipped=4)) |
-| 3 | `bash tests/engine/run.sh` (+ `IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib`) | `[R]` (on `862ad7c`: 298 passed, 0 failed) |
-| 4 | `bash scripts/purity-check.sh` | `[R]` (35 files under `c/` on `862ad7c`, round 4: 19; F-3 adds `c/ideil_gui_mbtn.c`, `c/ideil_gui_inject.m`, `c/ideil_aeguard.c` (test tool), and a `-Werror` check) |
-| 5 | `bash scripts/home-leak-check.sh` × 3 | `[R]` |
-| 6 | `bash scripts/gui-smoke.sh` | `[R]` (on `862ad7c`: PASS, 755 s; `t1b_web_noper` skipped: no `/tmp/noper5` at the time) |
-| 7 | `bash scripts/gui-regress.sh` | `[R]` (goldens PASS, idle CPU 0 %) |
-| 8 | `bash scripts/mac-smoke.sh` | `[R]` |
-| 9 | `bash scripts/mathlib-check.sh --reuse-preflight` | `[R]` |
-| 10 | `bash scripts/mac-menu-check.sh` (dist, `/Applications`) | `[R]` (F-3's AX / in-process traffic-light check runs in `mac-smoke.sh`) |
-| 11 | `bash scripts/bundle-app.sh --dmg --install` | `[R]` |
-| 12 | `bash scripts/feature-coverage.sh` | `[R]` (on `862ad7c`: 636 rows, 605 covered, 0 none, 31 n.a., PASS) |
-| 13 | language bar (Lean %, C %, ObjC %) | `[R]` (round 4: Lean 97.4 %) |
-| 14 | fork suites (verso-blueprint `lake test` + test blueprints; subverso harness) on the final `sbs` | `[R]` |
+| 1 | `lake build --wfail && lake build --wfail ideil-test ideil-gui-test ideil-engine-test` | OK, no warnings (439 + 601 jobs; also `ideil-gui`, `ideil-engine`) |
+| 2 | `bash scripts/qa.sh` | `QA PASS (full, 499 s)`: unit 1076, gui stub 2310, engine-unit 303; purity, abbrev-sync, theme-sync ok; feature-coverage PASS; pty Ran 222, OK (skipped=4) (on `862ad7c`: `QA PASS (full, 485 s)`: unit 1074, gui stub 2247, engine-unit 303; purity, abbrev-sync, theme-sync ok; feature-coverage PASS; pty Ran 222, OK (skipped=4)) |
+| 3 | `bash tests/engine/run.sh` (+ `IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib`) | 301 passed, 0 failed (on `862ad7c`: 298) |
+| 4 | `bash scripts/purity-check.sh` | PASS: 38 files under `c/` (`862ad7c`: 35, round 4: 19); 28 of 28 C objects with `-Werror`; F-3 added `c/ideil_gui_mbtn.c`, `c/ideil_gui_inject.m`, `c/ideil_aeguard.c` (test tool), and a `-Werror` check) |
+| 5 | `bash scripts/home-leak-check.sh` × 3 | nothing written under HOME ×3 |
+| 6 | `bash scripts/gui-smoke.sh` | PASS (661.9 s, 154 shots, t1b flows incl. `t1b_web_noper`; inside mac-smoke) (on `862ad7c`: PASS, 755 s; `t1b_web_noper` skipped: no `/tmp/noper5` at the time) |
+| 7 | `bash scripts/gui-regress.sh` | PASS (148 s): 7 goldens 0 px; idle CPU 20 ms in 10 s (0 %) |
+| 8 | `bash scripts/mac-smoke.sh` | MAC SMOKE PASS (792 s; native-test 20/20, rt-test IDENTICAL, lights-check PASS) |
+| 9 | `bash scripts/mathlib-check.sh --reuse-preflight` | MATHLIB CHECK PASS (embedded + external; inside mac-smoke) |
+| 10 | `bash scripts/mac-menu-check.sh` (dist, `/Applications`) | PASS on `dist/IDEIL.app` (frontmost, sidebar, save, quit) (F-3's traffic-light check runs in `mac-smoke.sh`) |
+| 11 | `bash scripts/bundle-app.sh --dmg --install` | OK: `dist/IDEIL-0.0.1-arm64.dmg` (113 MB), `/Applications/IDEIL.app` replaced at 19:47 (round-4 build of 11-09 → this tree; launched isolated, quit by the in-process red-light press) |
+| 12 | `bash scripts/feature-coverage.sh` | PASS: 645 rows, 612 covered, 0 none, 33 n.a.; registry 140 commands, 128 menu entries, 95 keys, 14 config keys, 75 env vars (on `862ad7c`: 636 rows) |
+| 13 | language bar (Lean %, C %, ObjC %) | Lean 95.9 %, C 2.4 %, Objective-C 1.7 % (bytes of tracked `.lean .c .h .m` outside the `.gitattributes` vendored paths; round 4: Lean 97.4 %) |
+| 14 | fork suites (verso-blueprint `lake test` + test blueprints; subverso harness) on the final `sbs` (heads unchanged: verso `304b8561`, subverso `7202fb6`, verso-blueprint `9971dcf8`) | verso-blueprint `lake build` + `lake test` exit 0, test blueprints: panel regression OK, browser 6 failed / 92 passed / 94 skipped (the baseline 6); subverso `lake build` OK, harness without the dyld-blocked demo sections OK (full suite: the known dyld failure); verso `lake build` OK (after removing Finder `.DS_Store` files in the clone, and one rerun: a first-build race in its subproject test) and `lake test` 766 passed / 0 failed; both sites rebuilt from `sbs` (exit 0 ×2 each) |
 
 ## (b) What Eric asked for → what was delivered
 
@@ -257,7 +266,8 @@ narrow hover) pass. On macOS the fork's scripts need GNU coreutils and bash ≥ 
 `v4.29.0-rc7`) OK with the new compile-time `DeclSources` checks; the full `lake exe subverso-tests` fails at its
 first step on macOS 26.6 (dyld refuses the Lean 4.3/4.8/4.10 demo binaries — pre-existing; upstream CI pins macOS
 15); the harness without those demo sections passes on 4.29-rc7 and 4.35.0; demodulized builds on 4.8.0 and 4.3.0
-OK; other CI toolchains not run locally. `[R]`: re-run on the final heads.
+OK; other CI toolchains not run locally. R re-ran the suites on the final heads (unchanged since F-12): same
+results, and verso's own `lake build` / `lake test` (766 passed) on its untouched `sbs` (`WP5-R.md` step 3).
 
 **Licence finding** (P0, not resolved): verso and subverso are Apache-2.0; **verso-blueprint has no LICENSE file in
 any commit** and GitHub detects none, while all 110 `src/` files say "Released under Apache 2.0 license as described
@@ -318,7 +328,8 @@ log where the status file has the branch state only). "stub" = `ideil-gui-test`,
 | V6 | `39a9e0a` (14:31) | remaining cell surfaces in pixels, hover above-first, point-exact infoview, toasts, tooltips, `IDEIL_GUI_SCALE=1`; VISUAL 74 | stub 2207, pty 222, engine 298 |
 | QA-3 | `46b955f` (15:51) | real-input pass over the rebuilt GUI: 125 items, 20 findings | — |
 | V7 | `862ad7c` (ff, 17:41; main merged into `wt-v7` at `7d4526d`) | inline tree input, point-exact split, image checkerboard, search twisties, theme sample, web find bar; VISUAL 82 | unit 1074, stub 2247, pty 222, engine 298 (acceptance rerun after the restart) |
-| F-3 | **pending merge** (`wt-f3`, cut from `46b955f`, main `667db7d` merged in) `[R: merge commit]` | QA8-3xx fixes (17 fixed, 1 likely, 1 partial, 1 open), the shutdown guard, Trash | `[R]` (F-3 acceptance in `docs/status/WP5-F3.md`) |
+| F-3 | `382e964` (fast-forward ≈ 18:55; main merged into `wt-f3` at `83083f7`) | QA8-3xx fixes (17 fixed, 1 likely, 1 partial, 1 open), the shutdown guard, Trash | unit 1076, stub 2307, engine-unit 303, pty 222, engine 301, mac-smoke PASS (`WP5-F3.md`) |
+| R | `wt-r` (this report) | final regression, QA8-321 (stale hover pill) fixed, real-project journey, install | unit 1076, stub 2310, engine 301, all suites PASS (`WP5-R.md`) |
 
 **S2 skipped** (overseer decision, night log 22:05): S2 was "verso: dark theme + toggle for VersoManual". Everything
 it would have given was achieved inside verso-blueprint (its own `prefers-color-scheme` rule, `data-theme`,
@@ -451,10 +462,11 @@ workbench bundle; PLAN-5's 35/48 numbers were the classic workbench):
   display), `IDEIL_GUI_UNFOCUSED` (inactive-window look in shots), `IDEIL_VIEWER`, `IDEIL_GUI_BIN`,
   `IDEIL_BLUEPRINT_CACHE`, `IDEIL_BLUEPRINT_REPRODUCIBLE`, `IDEIL_BLUEPRINT_TRACE`, `IDEIL_FAKE_LAKE_LOG`
   (tests). All 12 are new this round (grep of `6255726` vs `862ad7c`). F-3 adds `IDEIL_GUI_INJECT`,
-  `IDEIL_DRIVE_POST`, `IDEIL_QUICKOPEN_IGNORED=show`, `IDEIL_AEGUARD_LOG` `[R]`.
+  `IDEIL_DRIVE_POST`, `IDEIL_DRIVE_PID`, `IDEIL_DRIVE_DRYRUN`, `IDEIL_QUICKOPEN_IGNORED=show`, `IDEIL_TRASH`,
+  `IDEIL_AEGUARD_LOG` (the registry counts 75 env vars on the final tree).
 - **New config keys** (9 → 14 in the registry): `blueprintAutoRebuild`, `sidebarWidthPt`, `infoWidthPt`,
   `panelHeightPt`, `splitWidthPt` (also session keys; old cell keys still read). F-3 adds session fields
-  `tab = …` fifth field (group) and `window = W H` `[R]`.
+  `tab = …` fifth field (group) and `window = W H` (both restored; confirmed in `F3Round5` "QA8-317 …").
 - **Behaviour changes in the GUI**: tab strip always shown; side bar rows are 22 pt; find bar and message line are
   overlays (find widget top right, messages as toasts with close buttons, up to 2 stacked); hover above-first;
   tooltips after 1500 ms; scrollbar slider fades in 800 ms; zoom changes only the editor grid (pane sizes in
@@ -505,21 +517,21 @@ rows). Press-without-motion is handled (VIS-079); short presses were lost until 
 
 ## (f) Test coverage
 
-| Layer | Round 4 end (`6255726`, NIGHT-REPORT-4) | `862ad7c` | Final `[R]` |
+| Layer | Round 4 end (`6255726`, NIGHT-REPORT-4) | `862ad7c` | Final (R) |
 |---|---|---|---|
-| unit (`ideil-test`) | 1073 | 1074 | `[R]` |
-| GUI stub (`ideil-gui-test`) | 1762 | 2247 | `[R]` (F-3 adds `F3Round5`; 2306 on `wt-f3` merged with `667db7d`) |
-| engine-unit | 303 | 303 | `[R]` |
-| pty suite tests (`Ran N`) | 208 (skipped 4) | 222 (skipped 4) | `[R]` |
-| scenario files `tests/scenarios/*.txt` | 104 | 113 | `[R]` |
-| pty Python files `tests/pty/test_*.py` | 18 | 21 | `[R]` |
-| GUI step scripts `tests/gui/*.txt` (of them `*_mouse.txt`) | 30 (19) | 62 (34) | `[R]` |
-| GUI flows with `expect` | 0 | 9 flows, 209 expects (`tests/gui/t1b.sh`) + V6/V7 scripts with expects | `[R]` |
-| golden images | 0 | 7 (`tests/gui/golden/v3_0…v3_6`) | `[R]` |
-| engine suite checks (`tests/engine/run.sh`) | 289 (290 Mathlib) | 298 | `[R]` |
-| engine fixture files `tests/engine/fixtures` | 78 | 78 (new fixtures under `tests/fixtures/`: `oldtc`, `nestedpkg`, `web-site`, `v3review`, … 23 → 28 dirs) | `[R]` (F-3: `tests/fixtures/manifests/{rok5,noper5}.json`) |
-| LeanTests files | 39 | 53 | `[R]` |
-| feature matrix rows | — | 636 (605 covered, 0 none, 31 n.a.) | `[R]` |
+| unit (`ideil-test`) | 1073 | 1074 | 1076 |
+| GUI stub (`ideil-gui-test`) | 1762 | 2247 | 2310 (F-3's `F3Round5`; R's 3 hover checks) |
+| engine-unit | 303 | 303 | 303 |
+| pty suite tests (`Ran N`) | 208 (skipped 4) | 222 (skipped 4) | 222 (skipped 4) |
+| scenario files `tests/scenarios/*.txt` | 104 | 113 | 113 |
+| pty Python files `tests/pty/test_*.py` | 18 | 21 | 21 |
+| GUI step scripts `tests/gui/*.txt` (of them `*_mouse.txt`) | 30 (19) | 62 (34) | 63 (35) |
+| GUI flows with `expect` | 0 | 9 flows, 209 expects (`tests/gui/t1b.sh`) + V6/V7 scripts with expects | the same 9 flows; 17 step scripts with `expect`, 285 `expect` lines in `tests/gui/*.txt` |
+| golden images | 0 | 7 (`tests/gui/golden/v3_0…v3_6`) | 7 (F-3 regenerated v3_3…v3_6) |
+| engine suite checks (`tests/engine/run.sh`) | 289 (290 Mathlib) | 298 | 301 |
+| engine fixture files `tests/engine/fixtures` | 78 | 78 (new fixtures under `tests/fixtures/`: `oldtc`, `nestedpkg`, `web-site`, `v3review`, … 23 → 28 dirs) | 78 (`tests/fixtures/`: 29 entries; F-3 added `manifests/{rok5,noper5}.json`) |
+| LeanTests files | 39 | 53 | 54 |
+| feature matrix rows | — | 636 (605 covered, 0 none, 31 n.a.) | 645 (612 covered, 0 none, 33 n.a.) |
 
 - **Checker and qa stages**: `scripts/feature-coverage.sh`/`.py` (missing / stale rows, menu ↔ command mismatch,
   nonexistent tests, a cited script must be run by a runner, a backticked `@target` must be addressed by its
@@ -604,13 +616,13 @@ column is from `docs/status/WP5-F3.md` on `wt-f3` (merged with main `667db7d`); 
 
 QA-3 visual list V-1…V-7 (live resize, minimum window, tree cut, forward arrow bright / stale hover pill, quick open
 path-first rows, gear menu, side bar minimum 112 pt vs VS Code 170): V-1/V-2/V-3/V-6 are QA8-308/310/311/304; V-4,
-V-5, V-7: fixed by F-3 `dd477fe`, `1dd1f0e` (forward arrow, quick open rows, 170 pt side bar); the stale hover pill after the window moved is not fixed.
+V-5, V-7: fixed by F-3 `dd477fe`, `1dd1f0e` (forward arrow, quick open rows, 170 pt side bar); the stale hover pill after the window moved was fixed by R (`7012369`, QA8-321).
 
 ### Other round-5 rows
 
 `USR5-O1` (P1, Eric's empty outline) fixed by O1 `c5a129a`; `T5-01` (P3, BOM) fixed by B7 `89d81d9`; `T5-02` not a
 product bug (harness limit). Older open rows from round 4's report (QA6-102, QA6-503 project-wide part, QA6-514,
-QA6-120, round-1/2 P3s) were not touched this round `[R]`.
+QA6-120, round-1/2 P3s) were not touched this round (no BUGS.md change to them since `6255726`).
 
 ### Visual log (`VISUAL.md`)
 
@@ -646,7 +658,7 @@ selection at default zoom (fixed later by `fix/graph-viewport`); a real 1x displ
 | app first frame (real) | 0.93 s warm, 1.0 s fresh; 50k file 1.06 s, its outline 1.65 s | FINDINGS-3 |
 | syntactic outline | 50k lines / 25 000 symbols in 39–42 ms | O1 |
 | web tab first page | `show` → `done` 187–190 ms (fixture, cold WebKit); a page change 0–100 ms | B8, MAC-APP |
-| up-to-date blueprint Open → `done` | 343 ms after the check (B9), 228 / 185 ms (QA-2), 199 ms (QA-3) | |
+| up-to-date blueprint Open → `done` | 343 ms after the check (B9), 228 / 185 ms (QA-2), 199 ms (QA-3); final bundle (R): first Open (adoption 6 / 31 ms) 338 / 314 ms, second Open (check 0 / 1 ms, 0 files read) **162 / 166 ms** (Rokicki / Noperthedron), no `lake`/`vbp` child | `WP5-R.md` |
 | terminal viewer window | 0.74 s (B8), 0.34 s (B7); jump back to the TUI 0.84 s (QA-3) | |
 | fingerprint | 0–2 ms unchanged; 8 / 38 ms first adoption | B9, QA-2 |
 | subverso highlight (per module) | Noperthedron `KGapSound` 15.4–15.8 s (no-op 2.5 s), JSON 5.6 MB, load 711 ms, lookup 22–64 µs; Rokicki `PartialSums` 6.9–8.0 s (no-op 2.4 s), 1.4 MB, 108 ms, 7–19 µs | S1 |
@@ -662,7 +674,7 @@ Site builds (`lake exe vbp build`, M2 Ultra, ±30 % under load):
 | highlight cache cleared | 74.2 s (30 modules) | 24.0 s | S3 |
 | no-op with side-by-side | 12.8–13.2 s; 10.6 s (B9) | 15.6–16.4 s; 14.7 s (B9) | S3, B9 |
 | `--reproducible` twice | 22 s + 12 s, byte-identical | 34 s + 16 s, byte-identical | S4 |
-| one-chapter / one-proof edit rebuild | 21.0–34.7 s | 20.3–45.9 s | B9 |
+| one-chapter / one-proof edit rebuild | 21.0–34.7 s (B9); 24.7 s / 18.0 s (R: edit, revert; 3 / 2 pages changed) | 20.3–45.9 s (B9); 50.4 s / 26.8 s (R: edit, revert; the first after the clone; 2 / 1 pages) | B9, `WP5-R.md` |
 
 ## (i) Incidents and process notes
 
@@ -680,8 +692,8 @@ Site builds (`lake exe vbp build`, M2 Ultra, ±30 % under load):
    `missingDeps` look for each manifest package's directory by its *escaped* name; Lake's `packagesDir` uses the
    unescaped name, so for `«verso-slides»` the directory was never found, every real verso-blueprint project was
    declared "dependencies not downloaded", and no `setup-file` ran → `unknown module prefix 'Mathlib'`. It was on
-   main from 08:36; QA-3 (13:30–15:50) found it — about 7 hours; F-3's fix `acfb300` (16:03) is on `wt-f3`, so main
-   still has it until F-3 merges `[R]` (merge time). **Why the suites missed it**: no fixture had a quoted
+   main from 08:36; QA-3 (13:30–15:50) found it — about 7 hours; F-3's fix `acfb300` (16:03) is on `wt-f3`, so it reached
+   main with F-3's fast-forward to `382e964` (≈ 18:55), i.e. main had the bug ≈ 10 h. **Why the suites missed it**: no fixture had a quoted
    (guillemet) package name — F-12's `nestedpkg` fixture uses plain names, the Mathlib preflight project has none,
    and no suite elaborates a file of Rokicki / Noperthedron after 08:36 (`t1b_web_noper` checks the site, not the
    engine). **Added by F-3**: `Setup.lakePackageDirName` (parse as a `Name`, print unescaped), candidates incl. an
@@ -703,7 +715,7 @@ Site builds (`lake exe vbp build`, M2 Ultra, ±30 % under load):
      logs and shots cited in the status files (`/tmp/s3-logs`, `/tmp/s4/shots`, `/tmp/b9-logs`, `/tmp/qa/…`,
      `/tmp/qa3/shots`, …), the QA bundles and the lock. Committed shots under `docs/qa/round6/` are the surviving
      evidence. V7 reran its whole acceptance after the restart (`preflight.sh` recreated the Mathlib project;
-     `t1b_web_noper` skipped by its guard). `/tmp/rok5` and `/tmp/noper5` exist again from 17:06–17:07 (by whom `[R]`;
+     `t1b_web_noper` skipped by its guard). `/tmp/rok5` and `/tmp/noper5` exist again from 17:06–17:07 (by the agents resuming after the restart; F-3's status file records its own re-creation;
      on `862ad7c`'s check `/tmp/noper5` had fork manifest `9971dcf8` and no `_out` site; `/tmp/rok5` on `lean-4.35`
      `f160ed7` with a fork manifest but the upstream `lakefile.toml`).
    - **Constraints added**: Eric's rule — no command may restart, shut down, log out or sleep the machine (in every
@@ -712,10 +724,10 @@ Site builds (`lake exe vbp build`, M2 Ultra, ±30 % under load):
      allow-list, or a dangerous chord (Ctrl+Option+Cmd, Cmd-Q with modifiers, Cmd-Option-Esc, Cmd-Tab, Cmd-Space,
      Ctrl-Space, Ctrl-arrows); `menu` refuses the Apple menu and power/session items; `selftest` dry run; pointer
      input through in-process events (`IDEIL_GUI_INJECT` + `mac-drive.sh itap`, `c/ideil_gui_inject.m`); optional
-     `AESendMessage` interposer refusing every Apple Event of a test instance; `docs/QA-GUI.md` "Safety" `[R]`.
-5. **Worktree clean-up**: the record on `862ad7c` has no entry about failed `git worktree remove` / prune; today
-   only `IDEIL-wt-f3` and `IDEIL-wt-r` exist and only branches `wt-f3`, `wt-r` remain. `[R]` overseer: list any
-   worktree clean-up failures (and leftover `.git/worktrees` entries) or delete this bullet.
+     `AESendMessage` interposer refusing every Apple Event of a test instance; `docs/QA-GUI.md` "Safety" (on main with F-3; R used exactly this path: no Apple Event attempted by any R test instance).
+5. **Worktree clean-up**: the record on `862ad7c` has no entry about failed `git worktree remove` / prune; at R's start
+   (18:56) `git worktree list` showed only the main checkout and no `wt-*` branch (`IDEIL-wt-f3` was already
+   removed); R created `IDEIL-wt-r` / `wt-r`. No clean-up failure recorded.
 6. **Merges**: two keep-both merges were needed (B9 ↔ V2 `Commands.lean` by a Sonnet agent; V3 ↔ B9 `a9bf824`);
    QA and fix passes ran solo; acceptance always on the merged tree.
 7. **Contradictions in the record (later source followed)**: V3's decision says the native title bar stays "(Eric's
@@ -729,6 +741,28 @@ Site builds (`lake exe vbp build`, M2 Ultra, ±30 % under load):
 ## (j) Decisions made on Eric's behalf
 
 ### Needs your confirmation
+
+(The full list for Eric, R's consolidation; details in the bullets after it.)
+
+1. **Title bar**: unified (V4's default) or native (V3's decision said the native one stays)?
+2. **Explorer Delete → Trash** by default (F-3), `IDEIL_TRASH=off` for the permanent delete?
+3. **Lean FRO copyright header** on subverso's new `src/SubVerso/Module/Decl.lean`?
+4. **Upstreaming**: PR order subverso → verso-blueprint (verso untouched); contact the Verso maintainers (David
+   Thrane Christiansen) first, as verso asks; verso-blueprint has **no LICENSE file** (an upstream issue needs
+   your approval).
+5. **Rokicki PR #1** (https://github.com/eric-vergo/Rokicki-s-Constant/pull/1, `lean-4.35` `f160ed7`): merge? (`lake
+   comparator` not run.)
+6. **Blueprint style**: the four questions in (k) 1–4 (text face, chips, header placement, Blueprint Home).
+7. **Dark 2026** as the default theme (vs Dark Modern)?
+8. **QA8-319's remaining rows**: the same file open in both groups, empty groups, more than two groups (and
+   whole-word / regex find) — which of these to build next round?
+9. **The 16:28 shutdown**: whether and how to confirm its mechanism (it was not replayed under your rule; global-tap
+   input stays banned until then).
+10. **S4's undelivered upstream preparation**: the rebased `*-upstream` branches, `SITES.md` and the upstream-PR
+    plan were not made — schedule them?
+11. **S2 skipped** (verso dark mode): accept that dark mode lives in verso-blueprint only?
+12. **One-chapter rebuild time** (18–27 s measured by R, 20–46 s by B9): getting to seconds needs incremental
+    generation inside verso-blueprint (n 1) — go ahead?
 
 - **Unified title bar** as the default (traffic lights in IDEIL's 32 pt row; `IDEIL_TITLEBAR=native` restores the
   native bar) — overrides V3's reading of your "native menu bar stays" decision; caused QA8-309. `WP5-V4-titlebar.md`
@@ -816,8 +850,12 @@ Site builds (`lake exe vbp build`, M2 Ultra, ±30 % under load):
 
 | Item | Kind | Source |
 |---|---|---|
-| QA8-303, 308, 310, 315, 318 (P3); QA8-304, 314, 316 (P4); QA8-319 rest (whole-word/regex find, permanent Delete, untitled files on split / last tab close) | open after F-3 `[R]` | BUGS.md, `WP5-F3.md` |
-| QA8-301, 302, 305, 306, 307, 309, 311, 312, 313, 317, 320 | fixed on `wt-f3`, open on main until F-3 merges `[R]` | `WP5-F3.md` |
+| QA8-308 live-resize stretch (P3) | open (R: time-boxed out; needs a raylib frame split) | BUGS.md, `WP5-R.md` |
+| QA8-303 first click on an inactive window (P3) | likely fixed, not verified (needs global input) | BUGS.md |
+| QA8-318 CPU while elaborating (P3) | partly: 28–30 % → 15–17 %, < 10 % not reached | `WP5-F3.md` |
+| QA8-319 rest: same file in two groups, empty groups, > 2 groups, whole-word / regex find, untitled file on split / last close | recorded, open | `docs/decisions/WP5-F3-trash.md` |
+| QA8-315 dead web tab | fixed by reading, not reproduced | `WP5-F3.md` |
+| QA8-301, 302, 304, 305, 306, 307, 309, 310, 311, 312, 313, 314, 316, 317, 320 (F-3), QA8-321 (R) | fixed, on main | `WP5-F3.md`, `WP5-R.md` |
 | QA8-206 same-size edit with restored mtime not detected | known limit | `WP5-B9-freshness.md` |
 | `find/` page titled "No name provided" | fork/upstream (Verso) | `WP5-F12.md` |
 | Freshness not detecting `.lake/packages` edits, run-time assets, foreign Lake options | known limit | B9 decision |
@@ -836,7 +874,8 @@ Site builds (`lake exe vbp build`, M2 Ultra, ±30 % under load):
 | verso-blueprint has no LICENSE file | upstream | `WP5-forks.md` |
 | `lake comparator` on Rokicki not run | not verified | `WP5-R0b.md` |
 | Light 2026 infoview colours `#CC7A00`, `#367CB6` below 4.5:1 (the extension's own) | design limit | `WP5-V6-infoview.md` |
-| Older rows: QA6-102, QA6-503 (project-wide), QA6-514, QA6-120, round-1/2 P3s | open since round 3/4 `[R]` | NIGHT-REPORT-4 (h) |
+| Older rows: QA6-102, QA6-503 (project-wide), QA6-514, QA6-120, round-1/2 P3s | open since round 3/4 (untouched) | NIGHT-REPORT-4 (h) |
+| verso's `lake build` fails on Finder `.DS_Store` files in `static-web/` (`~/Github/verso` has them, untracked) | environment | `WP5-R.md` |
 
 ## (m) Remaining visible differences from VS Code (most noticeable first)
 
@@ -844,6 +883,9 @@ Merged from `WP5-V7.md` "Remaining differences", the V4–V6 decision files and 
 are dropped.
 
 1. Live window resize shows a stretched old frame until the drag pauses (QA8-308, open).
+   (Rows 3, 4, 7, 8, 9 and 11 below were fixed by F-3 / R after V7's list: minimum window QA8-310, Manage menu
+   QA8-304, quick open rows V-5, 170 pt side bar V-7, forward arrow and stale hover pill V-4 / QA8-321, menu
+   highlight; they stay listed as V7 recorded them.)
 2. The infoview body rows are uniform 18 pt cell rows: no `<summary>` / goal margins (8 / 16 px); long hypotheses
    wrap with IDEIL's hanging indent (VS Code: `pre-wrap`).
 3. Minimum-window overlaps (panel refresh icon over the `Terminal` pill, back arrow on the command centre; QA8-310).
@@ -888,7 +930,10 @@ are dropped.
 9. **Tests**: a fixture project with real Lake manifests per suite (the QA8-301 lesson), an engine check that
    elaborates a Rokicki/Noperthedron file in every acceptance, Build-output word wrap, and turning the 160 shot-only
    GUI refs into assertions.
-10. `[R]`: anything F-3 leaves open.
+10. Left open by F-3 / R: live-resize drawing (QA8-308: split raylib's `EndDrawing` into draw and poll, then draw
+    from the live-resize callback), QA8-303's real check, QA8-318 below 10 %, QA8-319's group rows; a named target
+    for the web toolbar's back / forward (R's in-process taps did not reach it); a commit id in the bundle's
+    version string (the installed app only says `0.0.1`).
 
 ## How to run and verify
 
