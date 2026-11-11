@@ -545,22 +545,34 @@ def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (
   let (sh, evs) ← zoomEvents pf sh evs
   tickOnce hooks pf (fun _ => pure evs) (presentTraced b) pollMs sh  -- round 6 M2
 
+/-- Round 6 F-2: with `IDEIL_GUI_TRACE=1`, a launch phase on stderr as `gui-launch <monotonic ms>
+<phase>`, so the time to the menu bar splits into its parts (`docs/decisions/WP6-F2-launch.md`). -/
+def launchTrace (phase : String) : IO Unit := do
+  if (← IO.getEnv "IDEIL_GUI_TRACE") == some "1" then IO.eprintln s!"gui-launch {← IO.monoMsNow} {phase}"
+
 /-- Frames until quit. -/
 def loop (b : Backend) (hooks : Hooks) (sh : Shell) : IO Unit := do
   let mut sh := sh
+  let mut first := true
   repeat
     match ← step b hooks sh with
-    | some sh' => sh := sh'
+    | some sh' =>
+      sh := sh'
+      if first then launchTrace "first frame"; first := false  -- round 6 F-2
     | none => break
 
 /-- Run the editor on `paths` (one tab each, the first active) in a window of `b`. -/
 def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String := "")
     (cols rows cellW cellH : Nat := 0) (root? : Option System.FilePath := none) : IO UInt32 := do
+  launchTrace "run"
   let st ← initialState paths startMsg 0 0 root?  -- WP4-W1: a folder argument
+  launchTrace "state"
   let cols := if cols == 0 then 100 else cols
   let rows := if rows == 0 then 32 else rows
   b.init cols rows (if cellW == 0 then 10 else cellW) (if cellH == 0 then 20 else cellH) (guiTitle st)
+  launchTrace "window"
   b.buildMenu Menu.encode  -- WP3-U3: the macOS menu bar
+  launchTrace "menu"
   let (cols, rows) ← b.size
   -- P6: the GUI starts with the file tree shown (the terminal with it hidden)
   -- F1b: `isGui` picks GUI key names for the palette and hints, and shows GUI-only commands
@@ -575,6 +587,7 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {}) (sta
   let st := st.initTheme {}  -- WP3-U1/U10a, round 5 V2: Dark 2026 (`dark2026`) unless IDEIL_THEME / theme.conf
   let st := { st with mathRender := ← b.mathAvailable }  -- round 6 M2: KaTeX bitmaps
   hooks.onOpen st
+  launchTrace "open"
   -- round 6 A4: frames during a window resize (the shell `present` is drawing, at the new size)
   b.setLiveHook do
     if let some sh ← liveShown.get then

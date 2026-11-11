@@ -58,6 +58,7 @@ def viewerMain (url : String) : IO UInt32 := do
 
 def main (args : List String) : IO UInt32 := do
   if let "--viewer" :: url :: _ := args then return ← viewerMain url  -- round 5 B8
+  launchTrace "main"  -- round 6 F-2: the launch's phases with IDEIL_GUI_TRACE=1
   let some (engine?, args) := parseArgs args
     | IO.eprintln usage; return 2
   let (root?, paths) ← Launch.splitArgs args  -- WP4-W1: the first existing folder is the root
@@ -76,6 +77,7 @@ def main (args : List String) : IO UInt32 := do
     match EngineKind.parse? name with
     | some kind => pure (EngineBridge.hooks (← EngineBridge.new { kind, debounceMs, kernel, checker } path))
     | none => IO.eprintln s!"unknown engine '{name}'\n{usage}"; return 2
+  launchTrace "engine"
   let (cols, rows) := match ((← IO.getEnv "IDEIL_GUI_SIZE").getD "").splitOn "x" with
     | [c, r] => (c.toNat?.getD 140, r.toNat?.getD 40)
     | _ => (140, 40)  -- P6: room for the sidebar (on by default in the GUI)
