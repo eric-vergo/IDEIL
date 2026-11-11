@@ -31,9 +31,6 @@ namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
-/-- `Theme.dark`'s diagnostic styles (kept for callers; `View` reads `s.theme.diag`). -/
-def severityStyle : Severity → Style := Theme.diagDefault
-
 def severityName : Severity → String
   | .error => "error" | .warning => "warning" | .info => "info"
 

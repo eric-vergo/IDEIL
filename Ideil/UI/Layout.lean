@@ -726,15 +726,6 @@ def withPx (l : Layout) (g? : Option PxGeom) : Layout :=
   | some g => if l.tooSmall then l else { l with px := some (compose l g) }
   | none => l
 
-/-- Round 5 V1: a region's rectangle in window points (the status row is the status area). -/
-def pxOf (l : Layout) (r : Rect) : Option PxRect :=
-  l.px.map fun p => if r == l.status && !r.isEmpty then p.status else
-    match PxLayout.tileOf? p.tiles r.x r.y with
-    | some t => if t.src.contains (r.x + r.w - min (r.x + r.w) 1) (r.y + r.h - min (r.y + r.h) 1) then
-        let (x0, y0) := p.tilePt t r.x r.y
-        ⟨x0, y0, r.w * p.geom.cellW / 100, r.h * p.geom.cellH / 100⟩ else p.ofCells r
-    | none => p.ofCells r
-
 /-! WP3-U9: the command bar's parts. Row 0: ` ◀ ▶` on the left, the centre box (width
 `min 60 (cols / 2)`, centred), the layout glyphs `▯ ▭ ▯` (sidebar, panel, infoview) at
 `cols - 6`, `cols - 4`, `cols - 2`. -/

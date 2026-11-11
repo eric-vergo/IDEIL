@@ -27,8 +27,6 @@ def cpClose : Nat := Codicon.cp "close"
 def cpDirty : Nat := Codicon.cp "circle-filled"
 def cpSplit : Nat := Codicon.cp "split-horizontal"
 def cpMore : Nat := Codicon.cp "ellipsis"
-def cpLeft : Nat := Codicon.cp "chevron-left"
-def cpRight : Nat := Codicon.cp "chevron-right"
 
 /-- A tab as placed: document index, rectangle (points), label shown, flags. -/
 structure Tab where

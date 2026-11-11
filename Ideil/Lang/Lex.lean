@@ -380,12 +380,8 @@ def LexCache.rescanN (c : LexCache) (lines : Array String) (fromLine : Nat)
     i := i + 1
   return ({ starts }, count)
 
-def LexCache.rescan (c : LexCache) (lines : Array String) (fromLine : Nat)
-    (toLine : Nat := fromLine) : LexCache :=
-  (c.rescanN lines fromLine toLine).1
-
 /-- Splice for `k` lines inserted after line `ln` (new lines `ln+1 … ln+k`). Follow with
-`rescan lines ln (ln + k)`. -/
+`rescanN lines ln (ln + k)`. -/
 def LexCache.insertLines (c : LexCache) (ln k : Nat) : LexCache := Id.run do
   let p := min (ln + 1) c.starts.size
   let fill := c.starts.getD ln .normal
@@ -394,7 +390,7 @@ def LexCache.insertLines (c : LexCache) (ln k : Nat) : LexCache := Id.run do
   return { starts := s ++ c.starts.extract p c.starts.size }
 
 /-- Splice for `k` lines deleted starting at line `ln` (old lines `ln … ln+k-1`). Follow with
-`rescan lines ln`. -/
+`rescanN lines ln`. -/
 def LexCache.deleteLines (c : LexCache) (ln k : Nat) : LexCache :=
   let p := min (ln + 1) c.starts.size
   { starts := c.starts.extract 0 p ++ c.starts.extract (p + k) c.starts.size }

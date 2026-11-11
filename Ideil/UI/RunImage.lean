@@ -59,9 +59,6 @@ end RunImage
 
 namespace State
 
-/-- The active image tab's info, if the active tab is one. -/
-def curImage? (s : State) : Option ImageInfo := s.cur.kind.image?
-
 /-- A read-only image tab for `path` (`displayName`: what the status bar shows). -/
 def imageDoc (path : System.FilePath) (info : ImageInfo) (displayName : String := path.toString) :
     EditorDoc :=

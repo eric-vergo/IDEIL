@@ -39,17 +39,6 @@ def normalize (u : String) : Option String :=
   else if (u.splitOn "://").length > 1 || u.startsWith "about:" || u.startsWith "lean:" || u.startsWith "ideil:" then some u
   else some ("https://" ++ u)
 
-/-- A URL the editor handles itself (a `lean:` / `ideil:` link). -/
-def isLeanUrl (u : String) : Bool :=
-  let l := u.toLower
-  l.startsWith "lean:" || l.startsWith "ideil:"
-
-/-- `x y w h` (the frame of a `closed` event). -/
-def parseFrame? (t : String) : Option (Nat × Nat × Nat × Nat) :=
-  match (t.splitOn " ").filter (!·.isEmpty) |>.map String.toNat? with
-  | [some x, some y, some w, some h] => if w > 0 && h > 0 then some (x, y, w, h) else none
-  | _ => none
-
 /-- B2 (blueprint reader) hook: a `jump` URL (the `Lean` button's page, an anchor, a `lean:` link)
 becomes a jump to the Lean declaration; `none`: not handled (the message names the URL). -/
 def jumpHook (_s : State) (_url : String) : Option (State × Array Cmd) := none

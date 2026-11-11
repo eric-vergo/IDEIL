@@ -58,7 +58,6 @@ at the narrower cell placement), item padding 5, the first item 8 from the edge.
 def statusFont : Nat := 12
 def statusIcon : Nat := 14
 def itemPad : Nat := 5
-def edgePad : Nat := 8
 
 /-- The status text's pieces: `(first cell column, cell width, text)`, cut at `|` (a piece of its
 own) and at runs of two or more spaces; single spaces stay inside a piece. -/

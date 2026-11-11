@@ -1184,10 +1184,6 @@ def swapped (s : State) : State :=
 /-- The other group's active tab. -/
 def otherCur? (s : State) : Option EditorDoc := s.other?.map fun g => g.docs.getD g.active default
 
-/-- The tab of the other group with path `p`. -/
-def otherHas (s : State) (p : System.FilePath) : Option Nat :=
-  s.other?.bind fun g => g.docs.findIdx? (·.doc.path == p)
-
 /-- Focus group `g` (0 left, 1 right): the groups swap, the engine follows (`.docSwitched`). -/
 def focusGroup (s : State) (g : Nat) : State × Array Cmd :=
   if !s.isSplit || g == s.activeGroup then ({ s with focus := .editor }, #[]) else
@@ -1384,8 +1380,6 @@ def title (s : State) : String :=
 def gutterWidth : Nat := Layout.gutterWidth
 /-- Gutter plus the 1-column diagnostic marker. -/
 def textLeft : Nat := Layout.gutterCols
-/-- Default width of the goals pane including its left border (`prefs.infoWidth`). -/
-def goalsWidth : Nat := 40
 
 /-- Open documents (one until multi-document support, WP-C). The tab bar shows from 2. -/
 def docCount (s : State) : Nat := s.docs.size
@@ -1714,10 +1708,6 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
       | none => s.build
     blueprint := match u.blueprint with | some b => s.blueprint.apply b | none => s.blueprint }  -- round 4 B1
   |> fun s' => if u.build.isSome then s'.ensureVisible else s'
-
-/-- Largest useful infoview scroll (the body is the infoview minus its title row). -/
-def infoMaxScroll (s : State) : Nat :=
-  s.infoState.maxScroll s.infoWidth s.infoBodyRows
 
 /-- Screen rectangle of a popup: below its anchor when there is room, else above, clipped to
 the text area. Empty when the anchor is scrolled out of view. -/

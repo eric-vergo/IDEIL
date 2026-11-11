@@ -128,10 +128,6 @@ def bpBanners (s : State) : Array Cmd :=
     | some (k, t) => .io (.webTabEval w.id s!"banner-{k}" (RunBlueprintFresh.bannerJs k t))
     | none => .io (.webTabEval w.id "banner-off" RunBlueprintFresh.bannerOffJs)
 
-/-- Ask whether the site is up to date (`why`: what the verdict leads to). -/
-def bpCheck (s : State) (why : CheckWhy) : State × Array Cmd :=
-  ({ s with bpAuto := { s.bpAuto with checking := true } }, #[.io (.blueprintCheck s.bpRoot why)])
-
 /-- Start a rebuild in the background: the state says building at once, no Build panel. -/
 def bpBackgroundBuild (s : State) : State × Array Cmd :=
   let s := { s with blueprint := { s.blueprint with building := true, lastExit? := none },

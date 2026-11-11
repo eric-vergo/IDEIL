@@ -109,10 +109,6 @@ end RunMarkdown
 
 namespace State
 
-/-- The tab holding the source `src` of a preview (a non-preview tab with that path). -/
-def mdSourceIdx? (s : State) (src : System.FilePath) : Option Nat :=
-  s.docs.findIdx? fun d => !d.kind.isMarkdown && d.doc.path == src
-
 /-- Render preview `d` from its `md.text` at `width`: the rows, and the buffer as their text
 (the cursor row and the scroll kept, clamped). -/
 def mdRender (th : Theme) (d : EditorDoc) (width : Nat) (look : Option Markdown.MathLook := none)

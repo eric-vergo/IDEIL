@@ -422,18 +422,6 @@ def nextPanelTab' (t : PanelTab) (fwd : Bool) : PanelTab :=
   | .terminal, false => .references
   | .search, false => .terminal
 
-def nextPanelTab (t : PanelTab) (fwd : Bool) : PanelTab :=
-  match t, fwd with
-  | .build, true => .problems | .problems, true => .references | .references, true => .terminal
-  | .terminal, true => .search  -- WP3-T3, WP3-U5 (`panelKey` skips an unused Search tab)
-  | .search, true => .build
-  | .build, false => .search | .problems, false => .build | .references, false => .problems
-  | .terminal, false => .references
-  | .search, false => .terminal
-  | .audit, fwd => nextPanelTab' .audit fwd  -- WP3-U7
-  | .scratch, fwd => nextPanelTab' .scratch fwd  -- round 4 B6
-  | .sorries, fwd => nextPanelTab' .sorries fwd  -- round 4 B5
-
 /-- WP3-U5: the next tab, skipping the Search tab until a search was made (WP3-U7: and the
 Audit tab until an audit was made). -/
 def _root_.Ideil.UI.PanelState.nextTab (p : PanelState) (fwd : Bool) : PanelTab := Id.run do

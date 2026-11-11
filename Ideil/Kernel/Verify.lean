@@ -73,9 +73,6 @@ def checkerPath (exe : String) : IO System.FilePath := do
     return (tc : System.FilePath) / "bin" / exe
   return (← Lean.findSysroot) / "bin" / exe
 
-private def firstNonEmptyLine (s : String) : String :=
-  ((s.splitOn "\n").map String.trimAscii |>.find? (!·.isEmpty) |>.map toString).getD ""
-
 private def clip (s : String) (n : Nat := 120) : String :=
   if s.length ≤ n then s else (s.take n).toString ++ "…"
 

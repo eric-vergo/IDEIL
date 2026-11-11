@@ -120,9 +120,6 @@ namespace Find
 /-- At most this many matches are kept; the count then reads `10000+`. -/
 def cap : Nat := 10000
 
-/-- Smart case: a query with an uppercase letter matches case-sensitively. -/
-def caseSensitive (q : String) : Bool := q.any Char.isUpper
-
 /-- The matches of `q` in `lines` (non-overlapping per line, codepoint columns), at most
 `limit`. Returns the matches and whether the limit cut the search. A literal query is searched
 directly (whole word: identifier edges, `Regex.wordEdgeL` / `wordEdgeR`); a regular expression

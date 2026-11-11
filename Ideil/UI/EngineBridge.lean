@@ -168,11 +168,6 @@ def absolutize (p : System.FilePath) : IO System.FilePath := do
   if p.isAbsolute then return p
   return (← IO.currentDir) / p
 
-/-- Working directory of the external engine: the Lake workspace root
-(WP-05), else the file's directory. -/
-def engineCwd (path : System.FilePath) : IO System.FilePath :=
-  Project.engineCwd path
-
 /-- The engine for a tab on `path`: `cfg.kind` after `guardEngine`, plus its message. -/
 def kindFor (cfg : Config) (path : System.FilePath) : IO (EngineKind × String) := do
   let (name, msg) ← guardEngine cfg.kind.name path
@@ -206,15 +201,6 @@ def convertDiag (d : Engine.Diagnostic) : Diag where
     | .warning => .warning
     | .info => .info
   message := d.message
-
-/-- Lines for the goals pane. Goals are separated by a blank line. -/
-def goalsLines : Option Engine.Goals → Array String
-  | none => #["(no goals at cursor)"]
-  | some g =>
-    if g.goals.isEmpty then #["no goals"] else
-    let body := g.goals.foldl (init := #[]) fun acc goal =>
-      (if acc.isEmpty then acc else acc.push "") ++ (goal.splitOn "\n").toArray
-    if g.isTermGoal then #["expected type:"] ++ body else body
 
 -- P5 begin
 -- E2b begin

@@ -262,16 +262,6 @@ def statusRightParts (s : State) : Array String :=
   if s.cur.kind != .text then #[] else
   #["Spaces: 2", "UTF-8", if s.doc.crlf then "CRLF" else "LF", "{} " ++ s.cur.lang.name]
 
-/-- The right items that are kept when `room` cells are free: whole items are dropped in
-order until the rest fits. -/
-def statusRight (s : State) (room : Nat) : String := Id.run do
-  let ps := statusRightParts s
-  for k in [0:ps.size + 1] do
-    let t := "  ".intercalate (ps.extract k ps.size).toList
-    if t.isEmpty then return ""
-    if t.length + 2 ≤ room then return "  " ++ t
-  return ""
-
 end Chrome
 
 end Ideil.UI

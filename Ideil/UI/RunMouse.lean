@@ -25,7 +25,7 @@ import Ideil.UI.Scrollbar
 
 `State.m2Msg` (the `.app` chain) applies `Revert hunk` once the HEAD text arrived and takes the
 tree operations' answers (`RunTreeOps.treeMsg`). `State.m2Pointer?` is the GUI pointer rule
-(`IdeilGui.Loop.shapeAt`), `State.scrollbarDecos` the thumbs (`View.decorations`).
+(`IdeilGui.Loop.shapeAt`), `State.scrollbarDecosView` the thumbs (`View.decorations`).
 -/
 
 namespace Ideil.UI
@@ -62,9 +62,6 @@ def scrollbarMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
       | none => none
     | none => none
   | _, _ => none
-
-/-- The thumbs (`View.decorations` draws them: `scrollbarDecosView`). -/
-def scrollbarDecos (s : State) : Array Ideil.Term.Deco := s.scrollbarDecosView
 
 /-! ## Gutter -/
 

@@ -484,10 +484,6 @@ def wrapLineCellsSpans (l : Line) (width : Nat) :
     spans := spans.push here
   return (rows, spans)
 
-/-- Screen rows of one logical line, wrapped with `wrapLine`'s algorithm. -/
-def wrapLineCells (l : Line) (width : Nat) : Array (Array Cell) :=
-  (wrapLineCellsSpans l width).1
-
 /-- Everything `render` and the pane's keys need, one entry per row. -/
 structure Built where
   rows : Array (Array Cell) := #[]
