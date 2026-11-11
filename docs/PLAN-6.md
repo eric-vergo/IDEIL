@@ -245,45 +245,79 @@ Per-package exclusions are listed under each package ("Conflicts").
 
 ## Test projects
 
-All three exist at dispatch (checked by P0 2026-11-10 20:50: `/tmp/rok5`, `/tmp/noper5`,
-`/tmp/ideil-preflight-mathlib`). `/tmp` is wiped by a restart (2026-11-10 16:28), so every package that needs one
-checks first and recreates with these recipes (≈ 7 min each with the Mathlib cache):
+Three projects under `/tmp`: `/tmp/rok5`, `/tmp/noper5`, `/tmp/ideil-preflight-mathlib`. `/tmp` is wiped by a
+restart (2026-11-10 16:28, 2026-11-11), so every package that needs one checks first and recreates it. Pins:
+Mathlib `v4.35.0` (`56a00585`), verso `sbs` `bcdd9406`, verso-blueprint `sbs` `9624b32a`, subverso `sbs`
+`7202fb62`. **Offline-friendly recipe** (T0, 2026-11-11, on a phone hotspot: 25 MiB received in all, about
+11 min; `docs/status/WP6-T0.md`): no Mathlib clone and no olean download. The package checkouts come from
+local git clones, the oleans from `~/.cache/mathlib` (`lake exe cache get` printed `No files to download`).
 
 ```sh
-# Supervised-engine Mathlib project (mathlib-check, engine suite with IDEIL_MATHLIB_DIR)
-cd /Users/eric/Github/IDEIL && source scripts/env.sh && bash scripts/preflight.sh
+# 0. sources (read / APFS-clone only, never modify): Eric's Rokicki checkout's packages (toolchain 4.34.1
+#    there, but its git objects already hold the 4.35.0 revs of mathlib, batteries, aesop, Qq, plausible,
+#    LeanSearchClient, importGraph, proofwidgets, Cli, illuminate, MD4Lean, verso-slides: check with
+#    `git -C <pkg> cat-file -t <rev>`; a missing rev is a small `git fetch` in the clone), and the forks.
+SRC="/Users/eric/Github/Rokicki's Constant/.lake/packages"
 
-# Noperthedron on the forks
+# 1. Rokicki on 4.35.0 (PR branch), on the forks
+git clone --reference /Users/eric/Github/Rokicki-s-Constant --dissociate -b lean-4.35 \
+  https://github.com/eric-vergo/Rokicki-s-Constant /tmp/rok5
+cd /tmp/rok5
+# lakefile.toml: replace the upstream VersoBlueprint [[require]] (rev 4943d333…) by three tables before mathlib:
+#   name = "subverso", git = "https://github.com/eric-vergo/subverso", rev = "sbs"
+#   name = "verso", git = "https://github.com/eric-vergo/verso", rev = "sbs"
+#   name = "VersoBlueprint", git = "https://github.com/eric-vergo/verso-blueprint.git", rev = "sbs"
+# never push this edit; plus the local generator edits below
+D=.lake/packages; mkdir -p $D
+for p in mathlib batteries aesop Qq plausible LeanSearchClient importGraph proofwidgets Cli illuminate MD4Lean verso-slides; do
+  cp -c -R "$SRC/$p" $D/$p && rm -rf $D/$p/.lake; done
+for n in verso subverso verso-blueprint; do t=$n; [ $n = verso-blueprint ] && t=VersoBlueprint
+  git clone -q --no-checkout /Users/eric/Github/$n $D/$t; done
+# the remote URL must be the one the lakefile names, or Lake deletes the checkout and clones again
+git -C $D/verso remote set-url origin https://github.com/eric-vergo/verso
+git -C $D/subverso remote set-url origin https://github.com/eric-vergo/subverso
+git -C $D/VersoBlueprint remote set-url origin https://github.com/eric-vergo/verso-blueprint.git
+~/.elan/bin/lake update VersoBlueprint verso subverso   # 3 MiB (fork fetches, lean_vir); runs cache get
+~/.elan/bin/lake build                                  # 20 s
+~/.elan/bin/lake exe vbp build --output _out/site --reproducible   # about 190 s
+
+# 2. Noperthedron on the forks: its packages are an APFS clone of Rokicki's (built verso etc. included)
 git clone https://github.com/ejgallego/verso-noperthedron /tmp/noper5
-cd /tmp/noper5 && git submodule update --init --recursive
+cd /tmp/noper5 && git submodule update --init --recursive   # 18 MiB (Noperthedron, verso-harness)
 # lakefile.lean: replace
 #   require VersoBlueprint from git "https://github.com/leanprover/verso-blueprint.git" @ "v4.35.0"
 # by (mathlib stays after them):
 #   require subverso from git "https://github.com/eric-vergo/subverso" @ "sbs"
 #   require verso from git "https://github.com/eric-vergo/verso" @ "sbs"
 #   require VersoBlueprint from git "https://github.com/eric-vergo/verso-blueprint.git" @ "sbs"
-~/.elan/bin/lake update VersoBlueprint verso subverso
-~/.elan/bin/lake exe cache get && ~/.elan/bin/lake build
-~/.elan/bin/lake exe vbp build --output _out/site --reproducible
+# plus the local generator edits below
+mkdir -p .lake && cp -c -R /tmp/rok5/.lake/packages .lake/packages
+~/.elan/bin/lake update VersoBlueprint verso subverso   # tryAtEachStep, checkdecls: < 1 MiB
+~/.elan/bin/lake build && ~/.elan/bin/lake exe vbp build --output _out/site --reproducible   # 110 s + 80 s
 
-# Rokicki on 4.35.0 (PR branch), on the forks
-git clone -b lean-4.35 https://github.com/eric-vergo/Rokicki-s-Constant /tmp/rok5
-cd /tmp/rok5
-# lakefile.toml: three [[require]] tables before mathlib (replacing the upstream VersoBlueprint table):
-#   name = "subverso", git = "https://github.com/eric-vergo/subverso", rev = "sbs"
-#   name = "verso", git = "https://github.com/eric-vergo/verso", rev = "sbs"
-#   name = "VersoBlueprint", git = "https://github.com/eric-vergo/verso-blueprint.git", rev = "sbs"
-# never push this edit
-~/.elan/bin/lake update VersoBlueprint verso subverso
-~/.elan/bin/lake exe cache get && ~/.elan/bin/lake build
-~/.elan/bin/lake exe vbp build --output _out/site --reproducible
+# 3. Supervised-engine Mathlib project (mathlib-check, engine suite with IDEIL_MATHLIB_DIR): preflight.sh's
+#    project by hand (preflight.sh itself also runs the engine and pty suites from the main checkout)
+T=/tmp/ideil-preflight-mathlib; mkdir -p $T/.lake/packages && cd $T
+# lakefile.toml, lean-toolchain, PreflightMathlib.lean: exactly as in scripts/preflight.sh "mathlib cache"
+for p in mathlib batteries aesop Qq plausible LeanSearchClient importGraph proofwidgets; do
+  cp -c -R /tmp/rok5/.lake/packages/$p .lake/packages/$p; done
+~/.elan/bin/lake update && ~/.elan/bin/lake build        # < 1 MiB, 30 s
 ```
 
-Local-only generator edits (HANDOFF round 5): `(sideBySide := true)` and `(sidebar? := some { links := #[…] })` in
-`Main.lean` / `BlueprintMain.lean`, `{blueprint_work_queue}` in `Contents.lean` /
-`blueprint/RokickiBlueprint.lean`. After each push to a fork's `sbs`: `~/.elan/bin/lake update VersoBlueprint verso
-subverso && ~/.elan/bin/lake exe vbp build --output _out/site --reproducible` in both copies. Packages work on
-APFS clones (`cp -c -R /tmp/rok5 /tmp/<pkg>-rok`), never on the originals, so parallel packages do not race.
+Guard for a metered link: run each `lake` step under a byte counter and stop it when it starts downloading
+(T0 used `netstat -ib -I en1` polled every 2 s, killing the step above a limit). `lake exe cache get` prints
+`Attempting to download N file(s)` before it fetches; a large N means the cache in `~/.cache/mathlib` is not
+the rev's, so stop there (a full Mathlib cache is about 5 GB unpacked). With a fast link the plain round-5
+recipe (`git clone` of everything, `lake update`, `lake exe cache get`) still works.
+
+Local-only generator edits (HANDOFF round 5): `(sideBySide := true)` and `(sidebar? := some { links := #[…] })`
+as the last arguments of `blueprintMainWithPreviewData` in `BlueprintMain.lean` (Rokicki: `{ label := "GitHub",
+href := "https://github.com/eric-vergo/Rokicki-s-Constant" }`) / `Main.lean` (Noperthedron: GitHub
+`https://github.com/ejgallego/verso-noperthedron`, Upstream `https://github.com/jcreedcmu/Noperthedron`), and a
+line `{blueprint_work_queue}` before `{blueprint_graph}` in `blueprint/RokickiBlueprint.lean` / `Contents.lean`
+(`t1b_web_noper` opens Ready to Prove). After each push to a fork's `sbs`: `~/.elan/bin/lake update VersoBlueprint
+verso subverso && ~/.elan/bin/lake exe vbp build --output _out/site --reproducible` in both copies. Packages work
+on APFS clones (`cp -c -R /tmp/rok5 /tmp/<pkg>-rok`), never on the originals, so parallel packages do not race.
 The 4.34.1 toolchain must stay installed for `tests/fixtures/oldtc`.
 
 **Math fixture** (M1 creates it, everyone reuses it): `tests/fixtures/math/` with `Doc.lean` (docstrings, module
