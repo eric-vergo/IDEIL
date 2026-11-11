@@ -1,6 +1,7 @@
 import Ideil.Term.Screen
 import Ideil.Term.Input
 import Ideil.UI.UiText  -- round 5 V1
+import Ideil.UI.MathImg  -- round 6 M2
 
 /-!
 # GUI backend interface (WP-14)
@@ -208,6 +209,16 @@ structure Backend where
   /-- A soft shadow (`ChromeOp.shadow`): rect, corner radius, blur (points), colour `0xRRGGBBAA`. -/
   shadowPx : (x y w h radius blur : Nat) → (color : UInt32) → IO Unit := fun _ _ _ _ _ _ _ => pure ()
   -- round 5 V4 end
+  -- round 6 M2 begin (docs/decisions/WP6-M2-renderer.md)
+  /-- The math renderer is there (KaTeX found, not `IDEIL_KATEX=off`); the loop asks once. -/
+  mathAvailable : IO Bool := pure false
+  /-- Queue formula `tex` (inline or `display`, `sizePt`, ink `rgba` 0xRRGGBBAA) to be rendered as
+  the bitmap `key`; never blocks (a key the backend still holds answers at the next poll). -/
+  mathRender : (key tex : String) → (display : Bool) → (sizePt : Nat) → (rgba : UInt32) → IO Unit :=
+    fun _ _ _ _ _ => pure ()
+  /-- The answers since the last call. -/
+  mathPoll : IO (Array Ideil.UI.MathResult) := pure #[]
+  -- round 6 M2 end
   /-- Round 5 V2: the theme's palette (`IdeilGui.Palette`, `0xRRGGBBAA` words: default text, default
   background = the clear colour, cursor, decoration line, then the 16 ANSI colours), set before a
   frame when it changed. -/

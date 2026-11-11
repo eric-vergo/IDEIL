@@ -252,6 +252,18 @@ target ideil_gui_image_o pkg : System.FilePath := do
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-I", (← getLeanIncludeDir).toString,
     "-I", (← raylibPrefix) ++ "/include"] "cc"
 
+/-- Round 6 M2 (docs/decisions/WP6-M2-renderer.md): the math renderer (offscreen WKWebView, KaTeX) and the
+keyed in-memory bitmaps it fills. -/
+target ideil_gui_math_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_math.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_math.m"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-fobjc-arc", "-I", (← getLeanIncludeDir).toString] "cc"
+target ideil_gui_imgmem_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_imgmem.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_imgmem.c"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-I", (← getLeanIncludeDir).toString,
+    "-I", (← raylibPrefix) ++ "/include"] "cc"
+
 /-- Round 5 V1 (docs/decisions/WP5-V1-pixel-chrome.md): the UI font, the pixel chrome store, the
 Codicons; same build flags as `ideil_gui_o`. -/
 def guiObj (pkg : Package) (name : String) : FetchM (Job System.FilePath) := do
@@ -396,6 +408,10 @@ lean_lib F3R5Tests where
 lean_lib R6M1Tests where
   roots := #[`LeanTests.R6M1Math]
 
+/-- Rendered math (KaTeX bitmaps) checks (`LeanTests/R6M2Math.lean`, run by `ideil-gui-test`). -/
+lean_lib R6M2Tests where
+  roots := #[`LeanTests.R6M2Math]
+
 /-- Round 4 M1 checks (`LeanTests/M1Dialogs.lean`, run by `ideil-gui-test`). -/
 lean_lib M1Tests where
   roots := #[`LeanTests.M1Dialogs]
@@ -448,7 +464,8 @@ lean_exe «ideil-gui» where
     ideil_gui_webtest_o,  -- WP5-T1b
     ideil_gui_ui_o, ideil_gui_px_o, ideil_gui_icons_o,  -- round 5 V1
     ideil_gui_tiles_o,  -- round 5 V3
-    ideil_gui_shape_o, ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o, ideil_gui_titlebar_o]  -- round 5 V4
+    ideil_gui_shape_o, ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o, ideil_gui_titlebar_o,  -- round 5 V4
+    ideil_gui_math_o, ideil_gui_imgmem_o]  -- round 6 M2
   -- `-e`: start at the trampoline in c/ideil_gui_main.c (see docs/decisions/WP-14-main-thread.md).
   -- F-A: raylib is linked statically (`libraylib.a`, with the GLFW it bundles) so that
   -- c/ideil_gui_keys.c can call GLFW's public API, which Homebrew's dylib does not export.

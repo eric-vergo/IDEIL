@@ -61,9 +61,10 @@ void ideil_gui_replay_images(float k) {
     DrawTexturePro(t->tex, (Rectangle){0, 0, tw, th}, d, (Vector2){0, 0}, 0, WHITE);
     EndScissorMode();
   }
+  ideil_gui_replay_mem(k);  /* round 6 M2: the keyed bitmaps (c/ideil_gui_imgmem.c) */
 }
 void ideil_gui_images_unload(void) {
   for (int i = 0; i < 8; i++) if (g_tex[i].ok) UnloadTexture(g_tex[i].tex);
-  memset(g_tex, 0, sizeof g_tex); g_nimgs = 0;
+  memset(g_tex, 0, sizeof g_tex); g_nimgs = 0; ideil_gui_imgmem_unload();  /* round 6 M2 */
 }
 #endif

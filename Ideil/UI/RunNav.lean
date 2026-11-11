@@ -5,6 +5,7 @@ import Ideil.UI.CodeActions
 import Ideil.UI.RunDocs
 import Ideil.UI.RunScratch  -- B6  -- B4
 import Ideil.UI.Outline  -- WP5-O1b
+import Ideil.UI.MathView  -- round 6 M2
 
 /-!
 # Engine-backed navigation (WP2-P7)
@@ -486,7 +487,9 @@ def navTick (s : State) : State × Array Cmd := Id.run do
   if let some (c, r, t) := s.mouseRest? then
     if !s.mouseHoverAsked && s.nowMs ≥ t + hoverRestMs && s.overlay.isNone && s.mode == .normal then
       s := { s with mouseHoverAsked := true }
-      if let some p := s.bufPosAt c r then
+      -- round 6 M2: over a rendered formula (or one KaTeX failed on): its source, and the error
+      if let some h := s.mathHover? c r then s := { s with hover? := some h }
+      else if let some p := s.bufPosAt c r then
         if Completion.isIdChar ((s.buf.getLine p.line).toList.getD p.col ' ') then
           s := s.navRequest .hover p (auto := true)
       else if let some (i, c0, _, ref) := RunInfoview.spanUnder s c r then  -- E2b

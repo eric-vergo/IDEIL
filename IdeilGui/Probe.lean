@@ -1,6 +1,7 @@
 import Ideil.UI.State
 import Ideil.UI.PxTargets
 import IdeilGui.WebTest
+import Ideil.UI.MathView  -- round 6 M2
 
 /-!
 # Scripted GUI assertions: what `expect` and `probe` read (WP5-T1b)
@@ -25,6 +26,8 @@ overlay, the text on screen, the named targets) instead of on pixels. Keys:
 | `screen`, `chrome` | the frame's cell text (rows joined by newlines) plus its pixel chrome's texts; only the chrome's texts |
 | `targetrects`, `cursorpt` | every target as `name x y w h` (`; `-joined; the golden masks), the text cursor's point |
 | `hover` | round 5 R: the pointer's hover point `x y` in window points (`none`) |
+| `hovertext` | round 6 M2: the hover box's signature and doc (`none`) |
+| `math` | round 6 M2: `ready R pending P failed F drawn D` (formula bitmaps known, and drawn this frame) |
 | `targets`, `target <name>` | every named target (`Ideil.UI.PxTargets`), or one's `x y w h` (`none`) |
 | `page <id> <query>` | the page's answer (`IdeilGui.WebTest.query`; asked again every 150 ms while an `expect` waits) |
 | `freshness` | the blueprint's freshness (`fresh`, `stale [chapters]`, `building`, `unknown`), its status label, ` building` while a build runs |
@@ -134,6 +137,13 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["hover"] => match s.hoverPt with  -- round 5 R (V-4)
     | some (x, y) => s!"{x} {y}"
     | none => "none"
+  | ["hovertext"] => match s.hover? with  -- round 6 M2: the hover box's signature and doc
+    | some h => s!"{h.sig}\n{h.doc}"
+    | none => "none"
+  | ["math"] =>  -- round 6 M2: the formulas' bitmaps and the ones drawn this frame
+    let (r, p, f) := s.mathCounts
+    let drawn := (scr.images.filter fun d => match d.src with | .mem _ => true | _ => false).size
+    s!"ready {r} pending {p} failed {f} drawn {drawn}"
   | ["cursorpt"] => match scr.cursorPt with
     | some (x, y) => s!"{x} {y}"
     | none => "none"

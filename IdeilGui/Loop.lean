@@ -10,6 +10,7 @@ import IdeilGui.Palette  -- round 5 V2
 import Ideil.UI.PxFrame  -- round 5 V3
 import Ideil.UI.PxTargets
 import IdeilGui.Probe  -- WP5-T1b
+import Ideil.UI.MathView  -- round 6 M2
 
 /-!
 # GUI main loop
@@ -359,6 +360,8 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
     if !ps.isEmpty then evs := evs.push (.app (.openPaths ps))
   evs := evs ++ (← b.webViewPoll).flatMap webTabEventsOf  -- round 5 B8: web tabs
   if ← b.shouldClose then evs := evs.push .closeRequest
+  let rs ← b.mathPoll  -- round 6 M2: rendered formulas (a frame lays them out)
+  let sh := if rs.isEmpty then sh else { sh with st := sh.st.mathResults rs, needFrame := true }
   return ({ sh with lastMotion, deadGraveAt }, evs)
 
 
@@ -468,6 +471,14 @@ def zoomEvents (pf : Platform) (sh : Shell) (evs : Array Event) : IO (Shell × A
         out := out ++ #[.app (.fontChanged c r), .resize c r]
   return (sh, out)
 
+/-- Round 6 M2 (docs/decisions/WP6-M2-renderer.md): hand the formulas on screen that have no bitmap yet
+to the renderer (queued, never waited for), after `prepareFrame` scanned them. -/
+def mathAsk (b : Backend) (sh : Shell) : IO Shell := do
+  let (st, reqs) := sh.st.mathRequests
+  if reqs.isEmpty then return sh
+  for q in reqs do b.mathRender q.key q.tex q.display q.sizePt (← b.resolveColor q.color 255 true)
+  return { sh with st }
+
 /-- One frame: size, events (zoom keys taken), update, hooks, draw. `none` when the user
 quits. -/
 def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (Option Shell) := do
@@ -479,7 +490,7 @@ def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (
   let (sh, evs) ← readInput b sh
   let sh ← if evs.isEmpty then pure sh else do pure { sh with inputAt := ← IO.monoMsNow }  -- F-3 (QA8-318)
   let (sh, evs) ← zoomEvents pf sh evs
-  tickOnce hooks pf (fun _ => pure evs) (present b) pollMs sh
+  tickOnce hooks pf (fun _ => pure evs) (fun sh => do present b (← mathAsk b sh)) pollMs sh  -- round 6 M2
 
 /-- Frames until quit. -/
 def loop (b : Backend) (hooks : Hooks) (sh : Shell) : IO Unit := do
@@ -507,6 +518,7 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {}) (sta
   let st := { st with web := { st.web with testUrl := (← IO.getEnv "IDEIL_WEB_TEST_URL").getD "" } }  -- B3 (tests)
   let st := { st with docsBase := (← IO.getEnv "IDEIL_DOCS_BASE").getD "" }  -- B4 (tests: a local docs site)
   let st := st.initTheme {}  -- WP3-U1/U10a, round 5 V2: Dark 2026 (`dark2026`) unless IDEIL_THEME / theme.conf
+  let st := { st with mathRender := ← b.mathAvailable }  -- round 6 M2: KaTeX bitmaps
   hooks.onOpen st
   try
     loop b hooks { st, recentOn := true, shownTitle := guiTitle st }

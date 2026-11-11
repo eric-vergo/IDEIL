@@ -129,9 +129,36 @@ def vertMove (s : State) (down : Bool) : State × (Buffer → Buffer) :=
     | some (q, g) => if q == p then g else (s.lineMapAt p.line 0).toDisplay p.col
     | none => (s.lineMapAt p.line 0).toDisplay p.col
   let t := if down then min (p.line + 1) (s.buf.lineCount - 1) else p.line - 1
-  let c := min ((s.lineMapAt t 0).toBuffer goal 0) (s.buf.getLine t).length
+  let len := (s.buf.getLine t).length
+  let m := s.lineMapAt t 0
+  let c := min (m.toBuffer goal 0) len
+  -- round 6 M2 (`docs/decisions/WP6-M2-renderer.md`): landing on a concealed formula reveals it, so
+  -- the caret goes to the goal column of its source (where it will be drawn), not to the formula's
+  -- edge; a line holding only a one-line display formula (empty on screen) likewise
+  let landed := (s.cur.math.on t).find? fun sp => sp.start ≤ c && c ≤ sp.stop &&
+    m.segs.any fun | .conceal sp' _ => sp' == sp | _ => false
+  let c := match landed with
+    | some sp => min ((s.lineMapAt t 0 (also := some sp)).toBuffer goal 0) len
+    | none => c
   let q : Pos := ⟨t, c⟩
   (s.modifyDoc fun d => { d with goalDisp := some (q, goal) }, fun b => b.setCursor q)
+
+/-- Round 6 M2: the lines Page Up / Down move with the math preview on: as many as fill `page`
+rows, display blocks counted (at least one); `page` otherwise. -/
+def pageLines (s : State) (down : Bool) (page : Nat) : Nat := Id.run do
+  if !s.mathActive then return page
+  let mut rows := 0
+  let mut n := 0
+  let mut l := s.buf.cur.line
+  while n < page do
+    if (down && l + 1 ≥ s.buf.lineCount) || (!down && l == 0) then break
+    let next := if down then l + 1 else l - 1
+    let r := 1 + s.mathExtraRows (if down then l else next)
+    if rows + r > page then break
+    rows := rows + r
+    n := n + 1
+    l := next
+  return max n 1
 
 /-- A movement that extends the selection (`extend`) or drops it. -/
 def moveSel (s : State) (extend : Bool) (f : Buffer → Buffer) : State × Array Cmd :=
@@ -407,8 +434,8 @@ def plainKey (s : State) (k : Key) : State × Array Cmd :=
   | .down => let (s, f) := s.vertMove true; s.move f
   | .home => s.move Ideil.Edit.LineOps.homeToggle
   | .endKey => s.move (·.moveEnd)
-  | .pageUp => s.move (·.pageUp page)
-  | .pageDown => s.move (·.pageDown page)
+  | .pageUp => s.move (·.pageUp (s.pageLines false page))  -- round 6 M2: rows with the math preview
+  | .pageDown => s.move (·.pageDown (s.pageLines true page))
   | .ctrlHome => s.move (·.moveDocStart)
   | .ctrlEnd => s.move (·.moveDocEnd)
   | .esc =>
@@ -684,8 +711,8 @@ def modKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
     | .down, false, true => some (let (s, f) := s.vertMove true; s.moveSel true f)
     | .home, false, true => some (s.moveSel true (·.moveHome))
     | .endKey, false, true => some (s.moveSel true (·.moveEnd))
-    | .pageUp, false, true => some (s.moveSel true (·.pageUp page))
-    | .pageDown, false, true => some (s.moveSel true (·.pageDown page))
+    | .pageUp, false, true => some (s.moveSel true (·.pageUp (s.pageLines false page)))
+    | .pageDown, false, true => some (s.moveSel true (·.pageDown (s.pageLines true page)))
     | _, _, _ => none
 
 /-- F-3 (QA7-305): the active tab's `closeAfterSave` is dropped (a save that did not happen:

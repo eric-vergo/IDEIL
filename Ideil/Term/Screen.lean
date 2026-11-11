@@ -77,11 +77,18 @@ inductive Deco where
   | boxFill (x y w h : Nat) (color : Color) (radius : Nat := 0)
 deriving Repr, BEq, Inhabited
 
-/-- GUI-only (round 4, C3): the image file `path` drawn over the cell canvas inside the cell
+/-- Round 6 M2: where an image's pixels come from: a file, or the GUI's in-memory store by key (a
+rendered formula, `docs/decisions/WP6-M2-renderer.md`). -/
+inductive ImageSrc where
+  | file (path : String)
+  | mem (key : String)
+deriving Repr, BEq, Inhabited
+
+/-- GUI-only (round 4, C3): the image `src` drawn over the cell canvas inside the cell
 rectangle `x y w h`, centred; `scalePct` 0 = fit with the aspect kept, else percent of its pixel
 size. The terminal ignores it. -/
 structure ImageDraw where
-  path : String
+  src : ImageSrc
   x : Nat
   y : Nat
   w : Nat
@@ -89,7 +96,17 @@ structure ImageDraw where
   scalePct : Nat := 0
   /-- Round 5 V3: `x y w h` are window points (the composed layout), not cells. -/
   pt : Bool := false
+  /-- Round 6 M2 (`mem` images, drawn at their own pixel size): `1` inline math (centred in its
+  cells, on the row's text baseline), `2` a display block (at the left, centred vertically). -/
+  place : Nat := 0
+  /-- Round 6 M2: the rectangle the drawing is clipped to (the units of `x y w h`); `none`: its own. -/
+  clip : Option (Nat × Nat × Nat × Nat) := none
 deriving Repr, BEq, Inhabited
+
+/-- The file of a `file` image (`""` for a `mem` one). -/
+def ImageDraw.path (d : ImageDraw) : String := match d.src with
+  | .file p => p
+  | .mem _ => ""
 
 /-- GUI-only (round 5 B8): web tab `id`'s native page covers the cell rectangle `x y w h` this
 frame (the shell turns it into window points); `url` is what a new view loads. The terminal

@@ -1,5 +1,6 @@
 import Ideil.UI.RunCore
 import Ideil.UI.Markdown
+import Ideil.UI.MathView  -- round 6 M2
 import Ideil.UI.RunSplit
 
 /-!
@@ -114,10 +115,14 @@ def mdSourceIdx? (s : State) (src : System.FilePath) : Option Nat :=
 
 /-- Render preview `d` from its `md.text` at `width`: the rows, and the buffer as their text
 (the cursor row and the scroll kept, clamped). -/
-def mdRender (th : Theme) (d : EditorDoc) (width : Nat) : EditorDoc :=
-  let rows := Markdown.render d.md.text width th d.md.collapsed
+def mdRender (th : Theme) (d : EditorDoc) (width : Nat) (look : Option Markdown.MathLook := none)
+    (mathGen : Nat := 0) : EditorDoc :=
+  let rows := Markdown.render d.md.text width th d.md.collapsed look
   let buf := Buffer.ofLines (Infoview.rowStrings (Infoview.layoutLines rows width).rows)
-  { d with md := { d.md with rows, width, dueAt := none },
+  -- round 6 M2: the formulas to ask the GUI for
+  let math := if look.isNone then #[] else
+    (Markdown.formulas (d.md.text.splitOn "\n").toArray).map fun sp => (sp.tex, sp.display)
+  { d with md := { d.md with rows, width, dueAt := none, math, mathOn := look.isSome, mathGen },
            buf := buf.setCursor ⟨min d.buf.cur.line (buf.lineCount - 1), 0⟩,
            scrollLine := min d.scrollLine (buf.lineCount - 1), anchor := none }
 
@@ -141,6 +146,8 @@ def refreshPreviewsGroup (s : State) : State := Id.run do
     let w := s.mdWidth i
     let mut d' := d
     let mut redo := d.md.width != w
+    -- round 6 M2: the math preview toggled, or bitmaps arrived for a preview with formulas
+    redo := redo || d.md.mathOn != s.mathPreview || (!d.md.math.isEmpty && d.md.mathGen != s.mathGen)
     -- round 4 C4: the source tab may be in the other editor group
     if let some sd := s.allDocs.find? (fun d => !d.kind.isMarkdown && d.doc.path == src) then
       if d.md.srcGen != some sd.editGen then
@@ -149,7 +156,7 @@ def refreshPreviewsGroup (s : State) : State := Id.run do
           d' := { d' with md := { d'.md with text := sd.text, srcGen := some sd.editGen } }
           redo := true
         else d' := { d' with md := { d'.md with dueAt := some due } }
-    if redo then d' := mdRender s.theme d' w
+    if redo then d' := mdRender s.theme d' w s.mdLook s.mathGen
     if redo || d'.md.dueAt != d.md.dueAt then s := { s with docs := s.docs.set! i d' }
   return s
 
@@ -178,27 +185,27 @@ def openPreview (s : State) (side : Bool) : State × Array Cmd :=
     let (s, c) := s.openInOtherGroup ((s.allDocs.find? (·.kind == .markdown src)).getD newDoc)
     if s.cur.kind != .markdown src then (s, c) else
     let s := s.modifyDoc fun x => { x with md := { x.md with text := md.text, srcGen := md.srcGen } }
-    (s.modifyDoc fun x => mdRender s.theme x (layout s).text.w, c)
+    (s.modifyDoc fun x => mdRender s.theme x (layout s).text.w s.mdLook s.mathGen, c)
   else
   let (s, c0) := s.toGroupWith (·.kind == .markdown src)  -- round 4 C4: a preview in the other group
   match s.docs.findIdx? (·.kind == .markdown src) with
   | some i =>
     let (s, c) := s.switchTab i
     let s := s.modifyDoc fun x => { x with md := { x.md with text := md.text, srcGen := md.srcGen } }
-    (s.modifyDoc fun x => mdRender s.theme x (layout s).text.w, c0 ++ c)
+    (s.modifyDoc fun x => mdRender s.theme x (layout s).text.w s.mdLook s.mathGen, c0 ++ c)
   | none =>
     let doc := newDoc
     let s := s.modifyDoc fun x => { x with undo := x.undo.breakGroup }
     let s := { s with docs := s.docs.push doc, active := s.docs.size, focus := .editor,
                       message := RunMarkdown.displayName src }
-    (s.modifyDoc fun x => mdRender s.theme x (layout s).text.w, #[.docSwitched])
+    (s.modifyDoc fun x => mdRender s.theme x (layout s).text.w s.mdLook s.mathGen, #[.docSwitched])
 
 /-- Fold / unfold heading `k` of the active preview; the cursor stays on its row. -/
 def mdToggle (s : State) (k : Nat) : State :=
   let w := (layout s).text.w
   let s := s.modifyDoc fun d =>
     let c := d.md.collapsed
-    mdRender s.theme { d with md := { d.md with collapsed := if c.contains k then c.filter (· != k) else c.push k } } w
+    mdRender s.theme { d with md := { d.md with collapsed := if c.contains k then c.filter (· != k) else c.push k } } w s.mdLook s.mathGen
   match RunMarkdown.headingRow? s.cur k with
   | some r => (s.setBuf (s.buf.setCursor ⟨r, 0⟩)).ensureVisible
   | none => s

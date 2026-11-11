@@ -391,14 +391,27 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat
   -- layer 9: pending abbreviation
   let abbrev? := s.pendingAbbrev?.bind fun (p, n) =>
     if p.line == line then some (p.col, p.col + n) else none
+  -- round 6 M2: formulas KaTeX failed on show their source, squiggled while the caret is outside
+  let mathBad : Array (Nat × Nat) := if !s.mathBitmaps || !s.mathActive then #[] else
+    (s.cur.math.on line).filterMap fun sp =>
+      if sp.singleLine && (s.mathError? sp).isSome && !(sp.line == cur.line && sp.start ≤ cur.col && cur.col ≤ sp.stop)
+      then some (sp.start, sp.stop) else none
   let mut col := s.scrollCol
   let mut x := l.text.x
   for seg in m.segs do
     if x ≥ right then break
     match seg with
     | .conceal sp cells =>
-      -- math preview: the formula's cells (the approximation; M2 lays its bitmap over them)
-      scr := drawMathCells scr y x (min cells (right - x)) sp.tex base
+      -- math preview: the formula's cells (the approximation until round 6 M2's bitmap is drawn:
+      -- blank cells under it)
+      let n := min cells (right - x)
+      match (if n == 0 then none else s.mathReadyKey? sp) with
+      | some key =>
+        scr := scr.fill y x n { ch := ' ', style := base }
+        let d : ImageDraw := { src := .mem key, x, y, w := n, h := 1, place := 1,
+                               clip := some (l.text.x, l.text.y, l.text.w, l.text.h) }
+        scr := { scr with images := scr.images.push d }
+      | none => scr := drawMathCells scr y x n sp.tex base
       x := x + cells
       col := sp.stop
     | .text a b =>
@@ -433,6 +446,9 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat
         -- 9
         if let some (a, b) := abbrev? then
           if a ≤ col && col < b then style := { style with underline := true, fg := th.abbrevFg }
+        -- round 6 M2: a formula KaTeX failed on: an error's squiggle
+        if mathBad.any fun (a, b) => a ≤ col && col < b then
+          style := { style with fg := (th.diag .error).fg, underline := true }
         -- 10: diagnostics last, most severe first (the first covering one wins); error and
         -- warning keep today's `std` fg, info keeps a token colour
         for d in diags do
@@ -501,16 +517,25 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
 /-- Math preview: block row `k` (from 1) below buffer line `line` on screen row `r`: the `k`-th
 display formula ending on the line, indented two cells past the line's leading blanks. -/
 private def drawMathBlockRow (scr : Screen) (s : State) (l : Layout) (r line k : Nat) : Screen :=
-  match s.displaySpan? line k with
+  match s.mathBlockAt? line k with
   | none => scr
-  | some sp =>
+  | some (sp, sub) =>
     let lead := ((s.buf.getLine sp.line).toList.takeWhile (· == ' ')).length + 2
     if lead < s.scrollCol then scr else
     let x := l.text.x + (lead - s.scrollCol)
     let right := l.text.x + l.text.w
-    if x ≥ right then scr else
-    let n := listWidth (Ideil.Lang.TexUnicode.approx sp.tex).toList
-    drawMathCells scr (l.text.y + r) x (min n (right - x)) sp.tex s.theme.editor
+    if x ≥ right || sub > 0 then scr else
+    -- round 6 M2: the bitmap over the block's rows (clipped to the text area), or KaTeX's message
+    match s.mathReadyKey? sp, s.mathError? sp with
+    | some key, _ =>
+      let d : ImageDraw := { src := .mem key, x, y := l.text.y + r, w := right - x, h := s.mathBlockRows sp,
+                             place := 2, clip := some (l.text.x, l.text.y, l.text.w, l.text.h) }
+      { scr with images := scr.images.push d }
+    | none, some e =>
+      scr.putStr (l.text.y + r) x s!"KaTeX: {e}" { s.theme.dim with fg := (s.theme.diag .error).fg } (right - x)
+    | none, none =>
+      let n := listWidth (Ideil.Lang.TexUnicode.approx sp.tex).toList
+      drawMathCells scr (l.text.y + r) x (min n (right - x)) sp.tex s.theme.editor
 
 /-- Tab bar (shown from 2 open documents, WP2-C): one label per document (` name* ` when
 dirty, `EditorDoc.tabLabel`), the active one in `tabActive`. -/
@@ -645,7 +670,7 @@ def images (s : State) (l : Layout) : Array ImageDraw :=
   if !s.isGui || l.tooSmall || s.overlay.isSome || s.mode != .normal then #[] else
   let r := RunImage.imageRect l
   if !s.cur.kind.isImage || r.isEmpty then #[] else
-  #[{ path := s.doc.path.toString, x := r.x, y := r.y, w := r.w, h := r.h, scalePct := s.cur.img.scalePct }]
+  #[{ src := .file s.doc.path.toString, x := r.x, y := r.y, w := r.w, h := r.h, scalePct := s.cur.img.scalePct }]
 
 /-- Round 4 C4: the other editor group's image tab. -/
 def splitImages (s : State) (l : Layout) : Array ImageDraw :=
@@ -671,6 +696,15 @@ def drawMarkdown (scr : Screen) (s : State) (l : Layout) (src : System.FilePath)
   for r in [0:a.h - 1] do
     let i := s.scrollLine + r
     let some row := b.rows[i]? | break
+    -- round 6 M2: the formulas' bitmaps over their no-break spaces (`Markdown.LB.math`)
+    for (c0, c1, ref) in b.spans.getD i #[] do
+      if let some key := ref.name? then
+        if (ref.kind == "math" || ref.kind == "mathBlock") && c0 < w then
+          let inl := ref.kind == "math"
+          let d : ImageDraw := { src := .mem key, x := x0 + c0, y := a.y + 1 + r, w := min c1 w - c0,
+                                 h := if inl then 1 else max ref.line 1, place := if inl then 1 else 2,
+                                 clip := some (x0, a.y + 1, w, a.h - 1) }
+          scr := { scr with images := scr.images.push d }
     let cur := s.focus == .editor && i == s.buf.cur.line
     for x in [0:min row.size w] do
       let c := row[x]!
@@ -1307,7 +1341,7 @@ def render (s : State) (cols rows : Nat) : Screen :=
   let pops : Array Rect := if s.pxGeom.isSome then #[] else (s.hover?.map (hoverRect s l)).toArray ++ (s.completion?.map (completionRect s l)).toArray  -- V5: pixel popups are over the guides
   let own := c.decos.filter fun | .vline x y _ _ _ _ => !pops.any (·.contains x y) | _ => true
   { c.fillDefaults s.theme.editor with
-    decos := own ++ decorations s l, images := images s l ++ splitImages s l,  -- U10a: light; C3; C4
+    decos := own ++ decorations s l, images := c.images ++ images s l ++ splitImages s l,  -- U10a: light; C3; C4; round 6 M2: the formulas
     webs := s.webDrawsGroup l ++ (if l.splitBorder.isEmpty then #[] else let s2 := s.inactiveLook; s2.webDrawsGroup (layout s2)) }  -- B8
 
 end Ideil.UI
