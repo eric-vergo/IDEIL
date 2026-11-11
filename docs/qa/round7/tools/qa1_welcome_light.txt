@@ -1,0 +1,8 @@
+# QA-1: the Welcome page (logo mark) in light and dark
+resize 1440 900 pt
+wait 1500
+shot qa1_wl_dark.png
+menu View Light 2026 Theme
+wait 800
+shot qa1_wl_light.png
+quit

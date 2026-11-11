@@ -1,0 +1,29 @@
+# QA-1: external links on the real Noperthedron site (engine off, IDEIL_OPEN_URL logger): list them, follow one,
+# back / forward by the web:* targets.
+resize 1440 900 pt
+wait 1500
+menu Blueprint Open
+expect 60000 webtabs ~ 1 http://127.0.0.1:
+expect 30000 page 1 title = Noperthedron
+probe page 1 js Array.from(document.querySelectorAll('a[href^="http"]')).filter(a=>!a.href.startsWith(location.origin)).map(a=>a.href).slice(0,12).join(' ')
+probe page 1 js Array.from(document.querySelectorAll('a[href^="http"]')).filter(a=>!a.href.startsWith(location.origin)).length
+web 1 clicktext The Noperthedron
+expect 20000 page 1 title = The Noperthedron
+probe page 1 url
+probe page 1 js Array.from(document.querySelectorAll('a[href^="http"]')).filter(a=>!a.href.startsWith(location.origin)).map(a=>a.href).slice(0,12).join(' ')
+probe targets
+shot qa1_w1_chapter.png
+mouse press @web:back
+mouse release @web:back
+expect 20000 page 1 title = Noperthedron
+shot qa1_w2_back.png
+mouse press @web:forward
+mouse release @web:forward
+expect 20000 page 1 title = The Noperthedron
+shot qa1_w3_forward.png
+web 1 eval (Array.from(document.querySelectorAll('a[href^="http"]')).filter(a=>!a.href.startsWith(location.origin))[0]||{click(){}}).click()
+wait 2500
+probe page 1 url
+probe filecount $QA1_OPEN_LOG http
+shot qa1_w4_external.png
+quit

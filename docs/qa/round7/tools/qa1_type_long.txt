@@ -1,0 +1,14 @@
+# QA-1: keystroke frame time in Long.lean (40 keys typed in a docstring line near formulas)
+resize 1440 900 pt
+wait 3000
+key Down
+key Down
+key Down
+key End
+key Left
+key Left
+key Left
+type  abcdefghij abcdefghij abcdefghij abcdefghij
+wait 1500
+shot qa1_k1.png
+quit
