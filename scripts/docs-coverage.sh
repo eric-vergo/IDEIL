@@ -108,6 +108,6 @@ mods=0; named=0; arch="$(cat manual/Manual/Architecture.lean manual/Manual/Archi
 while read -r f; do
   m="$(echo "${f%.lean}" | tr / .)"; mods=$((mods + 1))
   case "$arch" in *"$m"*) named=$((named + 1)) ;; esac
-done < <(find Ideil IdeilGui -name '*.lean' 2>/dev/null | LC_ALL=C sort)
+done < <(find Ideil/ IdeilGui/ -name '*.lean' 2>/dev/null | LC_ALL=C sort)
 echo "docs-coverage: modules named by the Architecture part: $named/$mods (report only)"
 if [ "$fail" = 0 ]; then echo "docs-coverage: PASS"; else echo "docs-coverage: FAIL"; exit 1; fi
