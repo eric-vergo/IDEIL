@@ -1,4 +1,5 @@
 import Ideil.Core.Buffer
+import Ideil.Core.Regex
 import Ideil.Term.Screen
 import Ideil.UI.Theme
 import Ideil.UI.Layout
@@ -7,8 +8,8 @@ import Ideil.Term.Input
 /-!
 # Find / replace bar (WP2-P4)
 
-The state and the pure pieces of the find bar: literal, single-line, smart-case search
-(`Find.search`), the current-match bookkeeping, text-field editing and drawing. The bar sits on
+The state and the pure pieces of the find bar: single-line, smart-case search (`Find.search`:
+literal, or a regular expression from `Ideil/Core/Regex.lean`, optionally whole word), the current-match bookkeeping, text-field editing and drawing. The bar sits on
 the row(s) right above the message line (`Layout.find`); the editor shrinks by one row, two with
 the replace row. The reducer side (keys, replace, keeping the matches current) is in
 `Ideil/UI/RunPanel.lean`, which can see `State`; `State.findMatches?`/`findCurrent?` hand the
@@ -30,10 +31,48 @@ open Ideil.Core Ideil.Term
 inductive FindField | find | replace
 deriving Repr, BEq, Inhabited
 
-/-- Round 4 M1: the bar's buttons: `[↑] [↓] [Aa] [×]` on the find row (previous, next, match
-case, close), `[Replace] [All]` on the replace row. -/
+/-- Round 4 M1: the bar's buttons: `[↑] [↓] [Aa] [ab] [.*] [×]` on the find row (previous, next,
+match case, whole word, regular expression, close), `[Replace] [All]` on the replace row. -/
 inductive FindButton | prev | next | matchCase | close | replaceOne | replaceAll
+  | wholeWord | regex
 deriving Repr, BEq, Inhabited
+
+-- A3 begin: the query shared by the find bar and project search
+
+/-- What to search for: the text, the case rule (`none`: smart case, a capital letter matches
+case), whole word (Lean identifier edges), and whether the text is a regular expression. -/
+structure SearchQuery where
+  text : String := ""
+  matchCase : Option Bool := none
+  wholeWord : Bool := false
+  regex : Bool := false
+deriving Repr, BEq, Inhabited
+
+instance : Coe String SearchQuery := ⟨fun t => { text := t }⟩
+
+namespace SearchQuery
+
+/-- The effective case rule: forced, else smart case (for a pattern, capitals outside escapes). -/
+def caseOn (q : SearchQuery) : Bool :=
+  q.matchCase.getD (if q.regex then Ideil.Core.Regex.hasUpperLiteral q.text else q.text.any Char.isUpper)
+
+/-- The compiled pattern (regex mode only). -/
+def compiled? (q : SearchQuery) : Option (Except String Ideil.Core.Regex) :=
+  if q.regex && !q.text.isEmpty then some (Ideil.Core.Regex.compile q.text q.caseOn q.wholeWord)
+  else none
+
+/-- The pattern's error, if it is an invalid regular expression. -/
+def error? (q : SearchQuery) : Option String :=
+  match q.compiled? with | some (.error e) => some e | _ => none
+
+/-- A short tag naming the options (part of the find bar's staleness key). -/
+def tag (q : SearchQuery) : String :=
+  (match q.matchCase with | some true => "A" | some false => "a" | none => "") ++
+  (if q.wholeWord then "w" else "") ++ (if q.regex then "r" else "")
+
+end SearchQuery
+
+-- A3 end
 
 structure FindState where
   query : String := ""
@@ -66,6 +105,14 @@ structure FindState where
   /-- Round 4 M1: match case forced on / off (`[Aa]`, Alt-C in the bar); `none`: smart case. -/
   matchCase : Option Bool := none
   -- M1 end
+  -- A3 begin
+  /-- Whole word (`[ab]`, Alt-W in the bar, Alt-Cmd-W in the GUI). -/
+  wholeWord : Bool := false
+  /-- The query is a regular expression (`[.*]`, Alt-R, Alt-Cmd-R). -/
+  regex : Bool := false
+  /-- The query's error when it is an invalid regular expression (it then matches nothing). -/
+  error : Option String := none
+  -- A3 end
 deriving Inhabited
 
 namespace Find
@@ -76,34 +123,59 @@ def cap : Nat := 10000
 /-- Smart case: a query with an uppercase letter matches case-sensitively. -/
 def caseSensitive (q : String) : Bool := q.any Char.isUpper
 
-/-- Literal matches of `q` in `lines` (non-overlapping per line, codepoint columns), smart
-case, at most `limit`. Returns the matches and whether the limit cut the search. -/
-def search (lines : Array String) (q : String) (limit : Nat := cap) (cs? : Option Bool := none) :
+/-- The matches of `q` in `lines` (non-overlapping per line, codepoint columns), at most
+`limit`. Returns the matches and whether the limit cut the search. A literal query is searched
+directly (whole word: identifier edges, `Regex.wordEdgeL` / `wordEdgeR`); a regular expression
+through `Ideil.Core.Regex` (an invalid one matches nothing, see `SearchQuery.error?`). -/
+def search (lines : Array String) (q : SearchQuery) (limit : Nat := cap) :
     Array (Pos × Pos) × Bool :=
   Id.run do
-  if q.isEmpty then return (#[], false)
-  let cs := cs?.getD (caseSensitive q)  -- M1: `[Aa]` forces it
-  let norm : Char → Char := if cs then id else Char.toLower
-  let qa := (q.toList.map norm).toArray
+  if q.text.isEmpty then return (#[], false)
+  if q.regex then
+    let some (.ok r) := q.compiled? | return (#[], false)
+    let mut out : Array (Pos × Pos) := #[]
+    for li in [0:lines.size] do
+      for (a, b) in r.findAll lines[li]! do
+        if out.size ≥ limit then return (out, true)
+        out := out.push (⟨li, a⟩, ⟨li, b⟩)
+    return (out, false)
+  let cs := q.caseOn  -- M1: `[Aa]` forces it
+  let norm : Char → Char := if cs then id else Ideil.Core.foldCase
+  let qa := (q.text.toList.map norm).toArray
   let qn := qa.size
   let q0 := qa[0]!
   let mut out : Array (Pos × Pos) := #[]
   for li in [0:lines.size] do
     let line := lines[li]!
     if !(line.any fun c => norm c == q0) then continue
-    let la := (line.toList.map norm).toArray
+    let raw := line.toList.toArray
+    let la := raw.map norm
     if la.size < qn then continue
     let mut i := 0
     while i + qn ≤ la.size do
       let mut ok := true
       for j in [0:qn] do
         if la[i + j]! != qa[j]! then ok := false; break
+      if ok && q.wholeWord then
+        ok := Ideil.Core.Regex.wordEdgeL raw i && Ideil.Core.Regex.wordEdgeR raw (i + qn)
       if ok then
         if out.size ≥ limit then return (out, true)
         out := out.push (⟨li, i⟩, ⟨li, i + qn⟩)
         i := i + qn
       else i := i + 1
   return (out, false)
+
+/-- The replacement text of each match of `ms` (`q`'s matches in `lines`): `r` itself, or for a
+regular expression `r` with `$1` / `$&` expanded (`Regex.expand`). -/
+def replacements (lines : Array String) (ms : Array (Pos × Pos)) (q : SearchQuery) (r : String) :
+    Array String :=
+  match q.compiled? with
+  | some (.ok rx) =>
+    ms.map fun (a, b) =>
+      match rx.matchAt? (lines.getD a.line "") a.col (b.col - a.col) with
+      | some m => rx.expand m r
+      | none => r
+  | _ => ms.map fun _ => r
 
 /-- Index of the first match starting at or after `p`, wrapping to the first. -/
 def firstAtOrAfter (ms : Array (Pos × Pos)) (p : Pos) : Option Nat :=
@@ -124,28 +196,37 @@ def visible (ms : Array (Pos × Pos)) (first n : Nat) : Array (Pos × Pos) :=
   let i := lowerLine ms first
   (ms.extract i ms.size).takeWhile fun (a, _) => a.line < first + n
 
-/-- Line `line` with every match of `ms` on it replaced by `r` (`ms` sorted, on that line). -/
-def replaceInLine (line : String) (ms : Array (Pos × Pos)) (r : String) : String := Id.run do
+/-- Line `line` with each match of `ms` replaced by its own text (`ms` sorted, on that line). -/
+def replaceInLineWith (line : String) (ms : Array ((Pos × Pos) × String)) : String := Id.run do
   let cs := line.toList.toArray
   let mut out := ""
   let mut i := 0
-  for (a, b) in ms do
+  for ((a, b), r) in ms do
     for k in [i:a.col] do out := out.push cs[k]!
     out := out ++ r
     i := b.col
   for k in [i:cs.size] do out := out.push cs[k]!
   return out
 
-/-- Every match replaced by `r` (one pass over the affected lines). -/
-def replaceAll (lines : Array String) (ms : Array (Pos × Pos)) (r : String) : Array String := Id.run do
+/-- Line `line` with every match of `ms` on it replaced by `r` (`ms` sorted, on that line). -/
+def replaceInLine (line : String) (ms : Array (Pos × Pos)) (r : String) : String :=
+  replaceInLineWith line (ms.map (·, r))
+
+/-- Every match replaced by its own text (one pass over the affected lines). -/
+def replaceAllWith (lines : Array String) (ms : Array ((Pos × Pos) × String)) : Array String :=
+  Id.run do
   let mut lines := lines
   let mut i := 0
   while i < ms.size do
-    let l := ms[i]!.1.line
-    let same := (ms.extract i ms.size).takeWhile (·.1.line == l)
-    lines := lines.set! l (replaceInLine (lines[l]!) same r)
+    let l := ms[i]!.1.1.line
+    let same := (ms.extract i ms.size).takeWhile (·.1.1.line == l)
+    lines := lines.set! l (replaceInLineWith (lines[l]!) same)
     i := i + same.size
   return lines
+
+/-- Every match replaced by `r` (one pass over the affected lines). -/
+def replaceAll (lines : Array String) (ms : Array (Pos × Pos)) (r : String) : Array String :=
+  replaceAllWith lines (ms.map (·, r))
 
 end Find
 
@@ -163,6 +244,7 @@ def setText (f : FindState) (t : String) : FindState :=
 /-- `3/12`, `?/12` (no current), `No results`, with `10000+` past the cap. -/
 def countText (f : FindState) : String :=
   if f.query.isEmpty then "" else
+  if let some e := f.error then s!"Error: {e}" else  -- A3
   if f.hits.isEmpty then "No results" else
   let total := if f.capped then s!"{Find.cap}+" else toString f.hits.size
   match f.current with
@@ -172,18 +254,29 @@ def countText (f : FindState) : String :=
 /-- The current match. -/
 def currentMatch? (f : FindState) : Option (Pos × Pos) := f.current.bind (f.hits[·]?)
 
-/-- M1: `forQuery` prefix naming the case rule, so a `[Aa]` toggle makes the hits stale. -/
-def caseTag (f : FindState) : String := match f.matchCase with | some true => "A" | some false => "a" | none => ""
+/-- A3: the bar's query with its options. -/
+def toQuery (f : FindState) : SearchQuery :=
+  { text := f.query, matchCase := f.matchCase, wholeWord := f.wholeWord, regex := f.regex }
+
+/-- M1: `forQuery` prefix naming the options (A3: whole word, regex too), so a toggle makes the
+hits stale. -/
+def caseTag (f : FindState) : String := f.toQuery.tag ++ "|"
 
 /-- M1: the effective case rule. -/
-def caseOn (f : FindState) : Bool := f.matchCase.getD (Find.caseSensitive f.query)
+def caseOn (f : FindState) : Bool := f.toQuery.caseOn
 
 /-- Recompute `hits` for `lines` (keeps `current` on the match at/after `near`). -/
 def recompute (f : FindState) (path : System.FilePath) (lines : Array String) (near : Pos) :
     FindState :=
-  let (ms, capped) := Find.search lines f.query (cs? := f.matchCase)
-  { f with hits := ms, capped, current := Find.firstAtOrAfter ms near,
+  let q := f.toQuery
+  let (ms, capped) := Find.search lines q
+  { f with hits := ms, capped, current := Find.firstAtOrAfter ms near, error := q.error?,
            forPath := path, forLines := lines, forQuery := f.caseTag ++ f.query }
+
+/-- A3: the replacement text of each of `ms` (`$1`, `$&` expanded when regex is on). -/
+def replacementsFor (f : FindState) (lines : Array String) (ms : Array (Pos × Pos)) :
+    Array String :=
+  Find.replacements lines ms f.toQuery f.replacement
 
 /-- Whether `hits` is stale for this document. -/
 def stale (f : FindState) (path : System.FilePath) (lines : Array String) : Bool :=
@@ -219,7 +312,8 @@ def labelW : Nat := 10
 
 /-- M1: the buttons of row `r` (0 find, 1 replace) with their labels. -/
 def rowButtons (r : Nat) : Array (FindButton × String) :=
-  if r == 0 then #[(.prev, "[↑]"), (.next, "[↓]"), (.matchCase, "[Aa]"), (.close, "[×]")]
+  if r == 0 then #[(.prev, "[↑]"), (.next, "[↓]"), (.matchCase, "[Aa]"), (.wholeWord, "[ab]"),
+    (.regex, "[.*]"), (.close, "[×]")]
   else #[(.replaceOne, "[Replace]"), (.replaceAll, "[All]")]
 
 /-- M1: width of row `r`'s buttons (one space between them). -/
@@ -293,7 +387,9 @@ def draw (scr : Screen) (f : FindState) (rc : Rect) (th : Theme) (replaceKey : S
     -- M1: the buttons (`[Aa]` highlighted while the case rule is on)
     for (b, _, x, w) in btns do
       let label := ((rowButtons r).find? (·.1 == b)).map (·.2) |>.getD ""
-      let bst : Style := if b == .matchCase && f.caseOn then { th.panelSel with bold := true }
+      let on := (b == .matchCase && f.caseOn) || (b == .wholeWord && f.wholeWord) ||
+        (b == .regex && f.regex)  -- A3
+      let bst : Style := if on then { th.panelSel with bold := true }
         else { th.accent with bg := th.tabBar.bg, bold := true }
       scr := scr.putStr y (rc.x + x) label bst w
     let c := if active && f.focused then some (y, rc.x + labelW + listWidth ((cs.drop off).take (cur - off)))

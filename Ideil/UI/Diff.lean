@@ -45,6 +45,12 @@ structure WebTab where
   /-- F-12 (QA8-107): the last load of `url` failed (the view shows an error page; ⟳ loads `url`
   again instead of reloading that page). -/
   failed : Bool := false
+  -- A3 begin
+  /-- Round 6 A3: the page has back / forward history (the native view's `hist` event); the
+  toolbar dims ◀ / ▶ without it. -/
+  canBack : Bool := false
+  canForward : Bool := false
+  -- A3 end
 deriving Repr, BEq, Inhabited
 
 /-- Round 5 B8: what the GUI shell last told the native web views (`IdeilGui.WebSync`). -/

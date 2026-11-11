@@ -58,6 +58,9 @@ structure State where
   diags : IO.Ref (Array Diagnostic)
   busy : IO.Ref Bool
   progressLine : IO.Ref (Option Nat)
+  /-- A3 (QA8-318): the newest busy `fileProgress` body the reader dropped unread (rate limit);
+  `status` reads it, so the last progress before a quiet spell (a `fatalError`, too) is not lost. -/
+  pendingProgress : IO.Ref (Option ByteArray)
   lastError : IO.Ref (Option String)
   stderrTail : IO.Ref (Array String)
   goalTimeoutMs : Nat
@@ -124,22 +127,95 @@ def handleDiagnostics (st : State) (p : PublishDiagnosticsParams) : IO Unit := d
 def workerCrashedMsg : String :=
   "Lean worker crashed (likely a stack overflow or a bug)"
 
-def handleProgress (st : State) (p : LeanFileProgressParams) : IO Unit := do
+/-- A `$/lean/fileProgress` notification by the fields IDEiL reads: the document, its version,
+whether a range has kind `fatalError`, and the first range's start line (`none`: nothing is being
+processed). -/
+def handleProgressOf (st : State) (uri : String) (version? : Option Nat) (fatal : Bool)
+    (first? : Option Nat) : IO Unit := do
   let some d ← st.doc.get | return
-  if p.textDocument.uri != d.uri then return
+  if uri != d.uri then return
   -- The watchdog reports a crashed `lean --worker` as one `fatalError` range
   -- (and restarts the worker only on the next `didChange`). Surface it as an
   -- error instead of "busy" forever (QA1-05, WP-08); any version.
-  if p.processing.any (·.kind == .fatalError) then
+  if fatal then
     st.lastError.set (some workerCrashedMsg)
     st.busy.set false
     st.progressLine.set none
     return
-  if p.textDocument.version?.getD d.version != d.version then return
+  if version?.getD d.version != d.version then return
   -- normal progress after a crash: the respawned worker is running again
   if (← st.lastError.get) == some workerCrashedMsg then st.lastError.set none
-  st.busy.set !p.processing.isEmpty
-  st.progressLine.set <| p.processing[0]?.map (·.range.start.line)
+  st.busy.set first?.isSome
+  st.progressLine.set first?
+
+def handleProgress (st : State) (p : LeanFileProgressParams) : IO Unit :=
+  handleProgressOf st p.textDocument.uri p.textDocument.version?
+    (p.processing.any (·.kind == .fatalError)) (p.processing[0]?.map (·.range.start.line))
+
+/-! A3 (QA8-318): `$/lean/fileProgress` comes for every command the worker elaborates; reading it
+with a full JSON parse was most of the reader thread's time on a big file. The reader takes each
+message's body as bytes and reads these few fields straight from them (byte search, the first
+range only); anything it cannot read (and every other message) goes through `Json.parse`. -/
+
+/-- The index just after the first `pat` in `b` at or after `i`. -/
+private def findAfter (b pat : ByteArray) (i : Nat := 0) : Option Nat := Id.run do
+  if pat.size == 0 then return some i
+  let mut k := i
+  while k + pat.size ≤ b.size do
+    if b[k]! == pat[0]! then
+      let mut ok := true
+      for j in [1:pat.size] do
+        if b[k + j]! != pat[j]! then ok := false; break
+      if ok then return some (k + pat.size)
+    k := k + 1
+  return none
+
+/-- The decimal number at `i` in `b`. -/
+private def natAt? (b : ByteArray) (i : Nat) : Option Nat := Id.run do
+  let mut k := i
+  let mut v := 0
+  while k < b.size && 48 ≤ b[k]! && b[k]! ≤ 57 do
+    v := v * 10 + (b[k]! - 48).toNat
+    k := k + 1
+  return if k == i then none else some v
+
+/-- `(uri, version, fatal, first line)` of a `$/lean/fileProgress` body (UTF-8), or `none` when
+it is another message or not the expected compact JSON (an escape in the URI, …). -/
+def fastProgressBytes? (b : ByteArray) : Option (String × Option Nat × Bool × Option Nat) := do
+  let _ ← findAfter b "\"method\":\"$/lean/fileProgress\"".toUTF8
+  let u ← findAfter b "\"uri\":\"".toUTF8
+  let e ← findAfter b "\"".toUTF8 u
+  let uri ← String.fromUTF8? (b.extract u (e - 1))
+  if uri.contains '\\' then none
+  let version? := (findAfter b "\"version\":".toUTF8).bind (natAt? b)
+  let p ← findAfter b "\"processing\":[".toUTF8
+  if b[p]? == some 93 then return (uri, version?, false, none)  -- `]`
+  -- ranges' keys come sorted (`end` before `start`); kind 2 is `fatalError`
+  let fatal := (findAfter b "\"kind\":2".toUTF8 p).isSome
+  let st ← findAfter b "\"start\":{".toUTF8 p
+  let ln ← (findAfter b "\"line\":".toUTF8 st).bind (natAt? b)
+  return (uri, version?, fatal, some ln)
+
+/-- `fastProgressBytes?` of a text body. -/
+def fastProgress? (body : String) : Option (String × Option Nat × Bool × Option Nat) :=
+  fastProgressBytes? body.toUTF8
+
+/-- One LSP message's body (`none` at the end of the stream). -/
+partial def readBody (h : IO.FS.Stream) : IO (Option ByteArray) := do
+  let mut len : Option Nat := none
+  repeat
+    let line ← h.getLine
+    if line.isEmpty then return none
+    let t := line.trimAscii.toString
+    if t.isEmpty then break
+    if t.startsWith "Content-Length:" then len := (t.drop 15).trimAscii.toString.toNat?
+  let some n := len | throw (IO.userError "LSP header without Content-Length")
+  let mut b := ByteArray.empty
+  while b.size < n do
+    let chunk ← h.read (n - b.size).toUSize
+    if chunk.isEmpty then return none
+    b := b ++ chunk
+  return some b
 
 def handleMessage (st : State) (msg : JsonRpc.Message) : IO Unit := do
   match msg with
@@ -160,14 +236,56 @@ def handleMessage (st : State) (msg : JsonRpc.Message) : IO Unit := do
     send st (.response id .null)
   | _ => pure ()
 
-partial def readerLoop (st : State) (c : Conn) (stdout : IO.FS.Stream) : IO Unit := do
-  let msg? ← try some <$> stdout.readLspMessage catch _ => pure none
+/-- How `lean --server` starts a `$/lean/fileProgress` body (compact JSON, keys sorted). -/
+def progressPrefix : ByteArray :=
+  "{\"jsonrpc\":\"2.0\",\"method\":\"$/lean/fileProgress\",\"params\":{\"processing\":[".toUTF8
+
+/-- Whether `b` is a `$/lean/fileProgress` notification that still lists ranges being processed
+(a prefix test, no search). -/
+def busyProgress (b : ByteArray) : Bool := Id.run do
+  let n := progressPrefix.size
+  if b.size ≤ n then return false
+  for i in [0:n] do
+    if b[i]! != progressPrefix[i]! then return false
+  return b[n]! != 93  -- not `]`
+
+/-- A3 (QA8-318): a busy `fileProgress` less than this many ms after the last one handled is
+dropped unread (the worker sends one per command, thousands a second on a big file of short
+declarations): only the newest progress is shown, and the last one (nothing processing, so not
+`busyProgress`) is always read. -/
+def progressEveryMs : Nat := 100
+
+/-- One message body from the server: `fileProgress` by its fields (`fastProgressBytes?`), the
+rest through `Json.parse`. -/
+def handleBody (st : State) (body : ByteArray) : IO Unit := do
+  try
+    match fastProgressBytes? body with
+    | some (uri, v, fatal, first?) => handleProgressOf st uri v fatal first?
+    | none =>
+      let text ← match String.fromUTF8? body with
+        | some t => pure t
+        | none => throw (IO.userError "LSP body is not UTF-8")
+      match Json.parse text >>= fromJson? (α := JsonRpc.Message) with
+      | .ok msg => handleMessage st msg
+      | .error e => st.lastError.set (some s!"bad message: {e}")
+  catch e => st.lastError.set (some s!"bad message: {e}")
+
+partial def readerLoop (st : State) (c : Conn) (stdout : IO.FS.Stream) (lastProgMs : Nat := 0) :
+    IO Unit := do
+  let body? ← try readBody stdout catch _ => pure none
   let current := (← st.conn.get).map (·.gen) == some c.gen
-  match msg? with
-  | some msg =>
+  match body? with
+  | some body =>
+    let now ← IO.monoMsNow
+    let busyP := busyProgress body
+    if busyP && now < lastProgMs + progressEveryMs then
+      if current then st.pendingProgress.set (some body)
+      readerLoop st c stdout lastProgMs
+    else
     if current then
-      try handleMessage st msg catch e => st.lastError.set (some s!"bad message: {e}")
-    readerLoop st c stdout
+      if busyP || (fastProgressBytes? body).isSome then st.pendingProgress.set none
+      handleBody st body
+    readerLoop st c stdout (if busyP then now else lastProgMs)
   | none =>
     c.alive.set false
     if current then
@@ -357,6 +475,7 @@ def create (cwd : Option System.FilePath := none) (serverArgs : Array String := 
     diags := ← IO.mkRef #[]
     busy := ← IO.mkRef false
     progressLine := ← IO.mkRef none
+    pendingProgress := ← IO.mkRef none
     lastError := ← IO.mkRef none
     stderrTail := ← IO.mkRef #[]
     goalTimeoutMs, cwd, serverArgs, leanCmd
@@ -385,6 +504,8 @@ def create (cwd : Option System.FilePath := none) (serverArgs : Array String := 
         ({ textDocument := { uri := d.uri, version? := some version },
            contentChanges := #[.fullChange raw] } : DidChangeTextDocumentParams)
     status := do
+      -- A3 (QA8-318): a progress the reader dropped for the rate limit, read now
+      if let some b ← st.pendingProgress.swap none then handleBody st b
       let pid ← match ← st.conn.get with
         | some c => pure s!" (pid {c.child.pid})"
         | none => pure ""

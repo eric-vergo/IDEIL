@@ -64,6 +64,7 @@ def targets (s : State) : Array (String × PxRect) := Id.run do
   out := out ++ PxPick.targets s
   out := out ++ PxTitle.targets s
   out := out ++ PxFind.targets s
+  out := out ++ PxWeb.targets s  -- A3: the web tab's toolbar
   out := out ++ PxHover.targets s ++ PxHelp.targets s ++ PxThemeEd.targets s  -- round 5 V5
   out := out ++ PxMenu.targets s
   out := out ++ PxDialog.targets s
@@ -112,6 +113,7 @@ def tooltipText (name : String) : Option String :=
   | "toast.close" => some "Clear Notification"
   | "image.fit" => some "Fit to Window" | "image.actual" => some "Actual Size"
   | "image.zoomIn" => some "Zoom In" | "image.zoomOut" => some "Zoom Out"
+  | "web:back" => some "Back" | "web:forward" => some "Forward" | "web:reload" => some "Reload"  -- A3
   | n =>
     if n.startsWith "tab.close:" then some "Close"
     else if n.startsWith "toast.close:" then some "Clear Notification"

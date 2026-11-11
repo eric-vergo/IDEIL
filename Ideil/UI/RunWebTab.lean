@@ -21,6 +21,10 @@ the data and the shell (`IdeilGui.WebSync`) tells the native side what changed e
 * A load the reducer asks for (`loadWebTab`) bumps `loadSeq`; `done` events keep `url` on the
   page shown, `title` events the tab name.
 * The terminal has no web tab: `openWebTab` there opens the browser (`Cmd.openUrl`).
+* Round 6 A3: a link to another site (`open` event: the native delegate cancelled it, see
+  `c/ideil_gui_webview5.m`) opens in the system browser (`IDEIL_WEB_EXTERNAL=tab`: in the tab);
+  `hist` events keep `canBack` / `canForward` (◀ / ▶ dim without history); the toolbar's buttons
+  are named targets `web:back` … (`PxWeb.targets`).
 
 Jumps (`lean:` links, the `Lean` button) and Reveal in Blueprint are in `RunWebJump`.
 See docs/decisions/WP5-B8-webview-embed.md.
@@ -71,11 +75,18 @@ def pageRect (l : Layout) : Rect :=
   let a := area l
   if a.h < 2 then ⟨a.x, a.y, a.w, 0⟩ else ⟨a.x, a.y + 1, a.w, a.h - 1⟩
 
+/-- A3: the cells a toolbar button takes: the history buttons two (their drawn width in pixels,
+`PxWeb`), the labels their own width. -/
+def buttonW (label : String) (a : Action) : Nat :=
+  match a with
+  | .back | .forward | .reload => 2
+  | _ => listWidth label.toList
+
 /-- The toolbar button under a cell. -/
 def buttonAt (l : Layout) (col row : Nat) : Option Action :=
   let a := area l
   if row != a.y || col < a.x || a.h == 0 then none else
-  ((toolbar a.w).find? fun (bx, label, _) => a.x + bx ≤ col && col < a.x + bx + listWidth label.toList).map (·.2.2)
+  ((toolbar a.w).find? fun (bx, label, act) => a.x + bx ≤ col && col < a.x + bx + buttonW label act).map (·.2.2)
 
 /-- A new web tab's document. -/
 def docOf (w : WebTab) : EditorDoc :=
@@ -202,6 +213,12 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
         (w.failed && s.message.startsWith "Cannot load ") then { s with message := "" } else s
     (s.setWebTab { w with url := arg, failed := false }, #[])
   | "title", some w => if arg.trimAscii.isEmpty || w.failed then (s, #[]) else (s.setWebTab { w with title := arg }, #[])
+  -- A3: back / forward history after a load; a link to another site
+  | "hist", some w =>
+    (s.setWebTab { w with canBack := arg.startsWith "1", canForward := (arg.drop 1).startsWith "1" }, #[])
+  | "open", some w =>
+    if s.web.externalInTab then (s.loadWebTab w.id arg, #[])
+    else ({ s with message := s!"Opening {arg} in the browser" }, #[.openUrl arg])
   | "fail", some w =>
     let (u, why) := match arg.splitOn "\t" with
       | u :: r => (if u.isEmpty then w.url else u, "\t".intercalate r)
@@ -242,8 +259,10 @@ def draw (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   for r in [0:a.h] do scr := scr.fill (a.y + r) a.x a.w { ch := ' ', style := th.editor }
   let bar : Style := { th.tabBar with bg := th.tabInactiveBg }
   scr := scr.fill a.y a.x a.w { ch := ' ', style := bar }
-  for (bx, label, _) in toolbar a.w do
-    scr := scr.putStr a.y (a.x + bx) label { bar with fg := th.accent.fg, bold := true }
+  for (bx, label, act) in toolbar a.w do
+    -- A3: ◀ / ▶ dim without history
+    let off := (act == .back && !w.canBack) || (act == .forward && !w.canForward)
+    scr := scr.putStr a.y (a.x + bx) label (if off then { bar with fg := th.dim.fg } else { bar with fg := th.accent.fg, bold := true })
   let (ux, uw) := urlSpan a.w
   if uw > 2 then
     scr := scr.putStr a.y (a.x + ux - 2) "│" { bar with fg := th.borderLine } 1

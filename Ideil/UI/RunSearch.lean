@@ -47,15 +47,44 @@ def showSearchTab (s : State) : State :=
   if (layout s).panel.h == 0 then { s with message := s.panelTooSmallMsg }
   else { s with focus := .panel }
 
-/-- Start a search for `q` (the previous one's answer will be dropped). -/
+/-- Start a search for `q` with the Search tab's options (the previous one's answer will be
+dropped). A3: an invalid regular expression is reported and not searched. -/
 def startSearch (s : State) (q : String) : State × Array Cmd :=
   if q.isEmpty then ({ s with message := "Nothing to search for" }, #[]) else
+  let sq := { s.search.toQuery with text := q }
+  if let some e := sq.error? then
+    ((s.setSearch fun st => { st with query := q, hits := #[], truncated := false, running := none }).showSearchTab
+      |> fun s => { s with message := s!"Invalid regular expression: {e}" }, #[]) else
   let id := s.search.nextId
   let root := s.searchRoot
   let s := s.setSearch fun st =>
     { st with query := q, hits := #[], truncated := false, running := some id, nextId := id + 1, root := root }
   let s := { s with panel := { s.panel with searchSel := 0, searchScroll := 0 } }
-  (s.showSearchTab, #[.io (.searchFiles id root q)])
+  (s.showSearchTab, #[.io (.searchFiles id root sq)])
+
+-- A3 begin: the Search tab's toggles
+
+/-- A3: `Search: Toggle Match Case` (smart → on → off → smart), `… Whole Word`, `… Regular
+Expression` (the Search tab's `Aa` `ab` `.*`); the last search runs again with the new options. -/
+def searchToggle (s : State) (c : Command) : State × Array Cmd :=
+  let st := s.search
+  let st := match c with
+    | .searchToggleCase =>
+      { st with matchCase := match st.matchCase with
+        | none => some true | some true => some false | some false => none }
+    | .searchToggleWord => { st with wholeWord := !st.wholeWord }
+    | _ => { st with regex := !st.regex }
+  let s := s.setSearch fun _ => st
+  let msg := match c with
+    | .searchToggleCase => s!"Search: match case {match st.matchCase with
+        | some true => "on" | some false => "off" | none => "smart"}"
+    | .searchToggleWord => s!"Search: whole word {if st.wholeWord then "on" else "off"}"
+    | _ => s!"Search: regular expression {if st.regex then "on" else "off"}"
+  if st.query.isEmpty then ({ s with message := msg }, #[]) else
+  let (s, cs) := s.startSearch st.query
+  (if s.message.isEmpty || s.message.startsWith "Invalid" then s else { s with message := msg }, cs)
+
+-- A3 end
 
 def findInFilesPrompt : String := "Find in Files (Enter searches, Esc cancels)"
 /-- F-4 (QA-4 note): the query step of Replace in Files says what it is for. -/
@@ -85,7 +114,7 @@ def replacePlan (s : State) : Array (Nat × Array SearchHit) × Array SearchHit 
   let docs := s.openSearchDocs st.root
   let bufs := docs.filterMap fun (p, lines, i) =>
     if (s.docs[i]?.map (·.readOnly)).getD true then none else
-    let (hs, _) := Search.inLines p lines st.query Find.cap
+    let (hs, _) := Search.inLines p lines st.toQuery Find.cap
     if hs.isEmpty then none else some (i, hs)
   -- round 4 C4: a file open in the other editor group is replaced in its buffer (`otherPlan`)
   let others := ((s.other?.map (·.docs)).getD #[]).map fun d => FileTree.absOf s.tree.cwd d.doc.path
@@ -121,10 +150,10 @@ def replaceInBufs (s : State) (bufs : Array (Nat × Array SearchHit)) (r : Strin
     s := { s with active := i }
     s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
     let (s', cs) := s.edit (fun b =>
-      let (lines, _) := Search.replaceHits b.lines hs r
+      let (lines, _) := Search.replaceHits b.lines hs r s.search.toQuery
       let b' := { b with lines }
       b'.setCursor (b'.clamp b.cur)) .other
-    let (_, k) := Search.replaceHits s.buf.lines hs r
+    let (_, k) := Search.replaceHits s.buf.lines hs r s.search.toQuery
     s := s'.modifyDoc fun d => { d with undo := d.undo.breakGroup }
     if i == active then cmds := cmds ++ cs
     nb := nb + k
@@ -149,10 +178,10 @@ def doReplace (s : State) : State × Array Cmd := Id.run do
     s := { s with active := i }
     s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
     let (s', cs) := s.edit (fun b =>
-      let (lines, _) := Search.replaceHits b.lines hs r
+      let (lines, _) := Search.replaceHits b.lines hs r s.search.toQuery
       let b' := { b with lines }
       b'.setCursor (b'.clamp b.cur)) .other
-    let (_, k) := Search.replaceHits s.buf.lines hs r
+    let (_, k) := Search.replaceHits s.buf.lines hs r s.search.toQuery
     s := s'.modifyDoc fun d => { d with undo := d.undo.breakGroup }
     if i == active then cmds := cmds ++ cs
     nb := nb + k
@@ -164,7 +193,7 @@ def doReplace (s : State) : State × Array Cmd := Id.run do
     return (s2, cmds ++ c)
   let id := s.search.nextId
   s := s.setSearch fun st => { st with nextId := id + 1, pendingReplace := some (id, nb, fb) }
-  return ({ s with message := "Replacing in files…" }, cmds.push (.io (.replaceInFiles id disk r)))
+  return ({ s with message := "Replacing in files…" }, cmds.push (.io (.replaceInFiles id disk r s.search.toQuery)))
 
 /-- Replace in Files: the query (when none), the replacement, the confirmation, then replace. -/
 def replaceInFilesCmd (s : State) : State × Array Cmd :=
@@ -204,7 +233,7 @@ def searchMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
     if s.search.running != some id then some (s, #[]) else
     let st := s.search
     let docs := (s.openSearchDocs st.root).map fun (p, lines, _) => (p, lines)
-    let (hs, cut) := Search.merge hits docs st.query
+    let (hs, cut) := Search.merge hits docs st.toQuery
     let s := s.setSearch fun st => { st with hits := hs, truncated := truncated || cut, running := none }
     let n := s.panel.search.hits.size
     some ({ s with panel := { s.panel with searchSel := min s.panel.searchSel (n - min n 1) } }, #[])
@@ -228,6 +257,7 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .findInFiles => some s.findInFilesCmd
   | .replaceInFiles => some s.replaceInFilesCmd
+  | .searchToggleCase | .searchToggleWord | .searchToggleRegex => some (s.searchToggle c)  -- A3
   | _ => none
 
 end RunSearch

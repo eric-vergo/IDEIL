@@ -138,9 +138,11 @@ def quickPickKey (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State Ã
     let q0 := { q with abbrevAt? := none }
     { s with overlay := some (.quickPick q0) }.quickPickKeyPlain q0 k m
   let cs := q.query.toList
-  match (if s.abbrevEnabled && !m.alt && !m.ctrl then q.abbrevAt? else none) with
+  -- A3: no abbreviations in the Find in Files query while the Search tab's `.*` is on (`\d`)
+  let abbrevOn := s.abbrevEnabled && !(s.panel.search.regex && s.panel.search.phase matches .askQuery _)
+  match (if abbrevOn && !m.alt && !m.ctrl then q.abbrevAt? else none) with
   | none =>
-    if s.abbrevEnabled && !m.alt && !m.ctrl && k == .char '\\' then
+    if abbrevOn && !m.alt && !m.ctrl && k == .char '\\' then
       let base := if q.selectAll then "" else q.query
       put (setQuery (base.push '\\') (some base.length))
     else

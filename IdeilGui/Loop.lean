@@ -372,8 +372,11 @@ def themeIsLight (th : Theme) : Bool :=
   | .std 7 | .bright 7 => true
   | _ => false
 
-/-- F-3 (QA8-318): background-only frames at most every 200 ms (5 Hz), once no input came for 300 ms. -/
-def bgFrameMs : Nat := 200
+/-- F-3 (QA8-318): background-only frames at most every `bgFrameMs` (A3: 500 ms, 2 Hz; was 200),
+once no input came for 300 ms. -/
+def bgFrameMs : Nat := 500
+/-- The longest idle wait once input is not recent (the engine poll's cadence then; 200 ms). -/
+def bgIdleMs : Nat := 200
 def bgQuietMs : Nat := 300
 
 /-- A frame is presented when something changed (`needFrame`, as in the terminal) or the backend
@@ -392,7 +395,7 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   if !sh.needFrame && !expired && sh.prev.isSome && !(← b.frameWanted) then
     -- F-3 (QA8-318): the short waits only while input is recent (a frame drawn for background
     -- work alone no longer keeps the loop at 60 wakeups a second)
-    let woke ← b.idle (if (now < sh.activeUntil && now < sh.inputAt + 1000) || !sh.st.webTabs.isEmpty then 16 else bgFrameMs)  -- B8: WebKit's run loop
+    let woke ← b.idle (if (now < sh.activeUntil && now < sh.inputAt + 1000) || !sh.st.webTabs.isEmpty then 16 else bgIdleMs)  -- B8: WebKit's run loop
     return if woke then { sh with needFrame := true } else sh
   -- F-3 (QA8-318): a frame wanted only by background work (no input for `bgQuietMs`, no fade
   -- running) waits until `bgFrameMs` after the last one: the engine's progress shows at 5 Hz, its
@@ -527,6 +530,8 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {}) (sta
   let st := (st.withBar (← IO.getEnv "IDEIL_COMMAND_BAR") (← IO.getEnv "IDEIL_CHROME")).ensureVisible
   let st := (st.withChrome (← IO.getEnv "IDEIL_CHROME")).ensureVisible  -- WP3-U8: chrome on in the GUI
   let st := { st with web := { st.web with testUrl := (← IO.getEnv "IDEIL_WEB_TEST_URL").getD "" } }  -- B3 (tests)
+  let ext := (← IO.getEnv "IDEIL_WEB_EXTERNAL") == some "tab"  -- A3 (tests): other sites in the tab
+  let st := { st with web := { st.web with externalInTab := ext } }
   let st := { st with docsBase := (← IO.getEnv "IDEIL_DOCS_BASE").getD "" }  -- B4 (tests: a local docs site)
   let st := st.initTheme {}  -- WP3-U1/U10a, round 5 V2: Dark 2026 (`dark2026`) unless IDEIL_THEME / theme.conf
   let st := { st with mathRender := ← b.mathAvailable }  -- round 6 M2: KaTeX bitmaps

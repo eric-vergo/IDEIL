@@ -206,6 +206,12 @@ rV7i="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DR
 nV7i="$(python3 tests/gui/png_probe.py nearpt "$out/v7_image_fit.png" 1440 760 100 1140 700 20 20 20 0)"
 [ "${nV7i:-0}" -ge 5 ] || { echo "gui-smoke: FAIL (v7_image: no transparency grid, $nV7i per mille near rgb 20)"; exit 1; }
 rV7m="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/v7_theme.txt tests/fixtures/ok.lean)" && ! echo "$rV7m" | grep -q "^shot missing" && res="$res"$'\n'"$rV7m" || { echo "$rV7m"; echo "gui-smoke: FAIL (tests/gui/v7_theme.txt)"; exit 1; }
+# A3 begin: round 6 A3, the find / Search toggles by mouse; the web toolbar's history buttons and a link to another
+# site (IDEIL_OPEN_URL logs the URL the system browser would get); each check is an `expect` step
+wA3f="$(mktemp -d /tmp/ideil-a3-find.XXXXXX)"; rA3f="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wA3f" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off" bash scripts/gui-drive.sh tests/gui/a3_find_mouse.txt tests/fixtures/a3/find.lean)" && ! echo "$rA3f" | grep -q "^shot missing" && res="$res"$'\n'"$rA3f" && rm -rf "$wA3f" || { echo "$rA3f"; grep -E 'expect failed' "$wA3f/gui.log" | tail -3; echo "gui-smoke: FAIL (tests/gui/a3_find_mouse.txt)"; exit 1; }
+wA3w="$(mktemp -d /tmp/ideil-a3-web.XXXXXX)"; cp tests/fixtures/web/a3-*.html "$wA3w/"; printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$wA3w" >"$wA3w/open.sh"; chmod +x "$wA3w/open.sh"
+rA3w="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wA3w" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_WEB_TRACE=1 IDEIL_WEB_TEST_URL=file://$wA3w/a3-one.html IDEIL_OPEN_URL=$wA3w/open.sh A3_OPEN_LOG=$wA3w/opened.txt" bash scripts/gui-drive.sh tests/gui/a3_web_mouse.txt tests/fixtures/ok.lean)" && ! echo "$rA3w" | grep -q "^shot missing" && res="$res"$'\n'"$rA3w" && rm -rf "$wA3w" || { echo "$rA3w"; grep -E 'expect failed' "$wA3w/gui.log" | tail -3; echo "gui-smoke: FAIL (tests/gui/a3_web_mouse.txt)"; exit 1; }
+# A3 end
 # WP5-T1b: the behaviour-asserting flows (tests/gui/t1b.sh: the viewer on the fixture site and, when built, on
 # /tmp/noper5; freshness; the infoview checklist; every chrome target; search): each check is an `expect` step
 rT1b="$(bash tests/gui/t1b.sh "$out")" && res="$res"$'\n'"$(echo "$rT1b" | tail -1)" || { echo "$rT1b" | tail -20; echo "gui-smoke: FAIL (tests/gui/t1b.sh)"; exit 1; }

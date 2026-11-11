@@ -1,0 +1,29 @@
+# Round 6 A3: the web toolbar's history buttons by mouse and a link to another site (scripts/gui-smoke.sh rA3w:
+# gui-drive.sh, chrome on, IDEIL_WEB_TEST_URL=file://<work>/a3-one.html, IDEIL_OPEN_URL=<work>/open.sh logging to
+# $A3_OPEN_LOG instead of the system browser). Mouse-only: wait/move/mouse/menu/resize/shot/quit steps and T1b
+# steps (`web 1 click` presses a link inside the page; `expect page 1 …`, `filecount`). The prompt's
+# `Open in Web View` row is at 70 3 (LeanTests/B3Web.lean `scriptRow`).
+resize 140 40
+wait 1500
+menu View Open URL in Web View…
+wait 400
+mouse press 70 3
+mouse release 70 3
+expect 15000 page 1 title = A3 page one
+web 1 click #two
+expect 15000 page 1 title = A3 page two
+mouse click @web:back
+expect 15000 page 1 title = A3 page one
+mouse click @web:forward
+expect 15000 page 1 title = A3 page two
+shot a3_web_forward.png
+mouse click @web:back
+expect 15000 page 1 title = A3 page one
+# a link to another site: the system browser (here IDEIL_OPEN_URL), the tab stays on its page
+web 1 click #ext
+expect 10000 filecount $A3_OPEN_LOG https://github.com/leanprover/lean4 = 1
+expect webtabs ~ a3-one.html
+expect page 1 title = A3 page one
+expect message ~ in the browser
+shot a3_web_external.png
+quit

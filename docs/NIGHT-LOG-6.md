@@ -48,3 +48,12 @@ only).
   stub 2496, engine-unit 303, pty 223), home-leak clean ×3, gui-smoke PASS, gui-regress PASS (new goldens
   `m2_golden_doc`, `m2_golden_preview`), bundle-app --test OK, mac-menu-check PASS, mac-smoke PASS; real input on a
   Rokicki copy (typed, rendered on caret exit); shots `docs/qa/round7/m2/`. Status `docs/status/WP6-M2.md`.
+- 2026-11-11 03:10 A3 (open items I, Opus, `wt-a3` head `580217d`, main `5b5f4ae` merged): QA8-303 fixed by reading
+  (GLFW accepts the first mouse) + in-process test (`a3_firstclick_check.sh` 10/10), physical click left to Eric;
+  QA8-318 GUI CPU on a 50k-line file 8.6–13.8 % (mean ≈ 11.4) → 5.0–7.6 % (mean 6.1) (2 Hz background frames,
+  external `fileProgress` rate-limited and read without JSON, binary-searched enclosing scan); web `web:*` targets,
+  ◀ ▶ dimmed without history, other-site links → system browser (`c/ideil_gui_webview5.m`); find whole word + regex
+  (pure-Lean Pike VM `Ideil/Core/Regex.lean`) in the find bar and Find in Files, both UIs. Acceptance: qa.sh PASS
+  (unit 1076, gui stub 2563, engine-unit 303, pty 224), home-leak ×3 clean, engine suite 301/0, gui-smoke PASS,
+  gui-regress PASS (`v3_6_find` regenerated), bundle-app --test OK, mac-menu-check PASS, mac-smoke PASS. Status
+  `docs/status/WP6-A3.md`.

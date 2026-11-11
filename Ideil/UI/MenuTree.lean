@@ -50,7 +50,8 @@ def menus : Array (String × Array MenuDef) := #[
   ("Edit", #[c "Undo" .undo, c "Redo" .redo, sep,
     c "Cut" .cut, c "Copy" .copy, c "Paste" .paste, c "Select All" .selectAll, sep,
     c "Find" .find, c "Replace" .findReplace, c "Find Next" .findNext, c "Find Previous" .findPrev,
-    c "Replace One" .replaceOne, c "Replace All" .replaceAll, c "Find: Toggle Match Case" .findToggleCase, sep,
+    c "Replace One" .replaceOne, c "Replace All" .replaceAll, c "Find: Toggle Match Case" .findToggleCase,
+    c "Find: Toggle Whole Word" .findToggleWord, c "Find: Toggle Regular Expression" .findToggleRegex, sep,  -- A3
     c "Find in Files…" .findInFiles,  -- WP3-U5
     c "Replace in Files…" .replaceInFiles, c "Run Last Search Again" .searchAgain, sep,
     c "Toggle Line Comment" .toggleComment, c "Duplicate Line" .duplicateLine,

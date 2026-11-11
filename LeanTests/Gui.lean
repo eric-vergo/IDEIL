@@ -53,6 +53,8 @@ import LeanTests.R6S5Resident
 import LeanTests.O1Outline
 import LeanTests.T1Coverage  -- WP5-T1
 import LeanTests.T1bHarness  -- WP5-T1b
+import LeanTests.R6A3Regex  -- round 6 A3
+import LeanTests.R6A3Find  -- round 6 A3
 import LeanTests.R6A1bLogo  -- round 6 A1b
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
@@ -481,6 +483,9 @@ def main : IO UInt32 := do
   T1bHarness.panelPills (fun n ok d => check r n ok d)
   T1bHarness.panelPills (fun n ok d => check r n ok d) 1440 900
   T1bHarness.findClose (fun n ok d => check r n ok d)
+  -- round 6 A3: regex engine, find toggles, web targets, external links (LeanTests/R6A3*.lean)
+  R6A3Regex.run (fun n ok d => check r n ok d)
+  R6A3Find.run (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

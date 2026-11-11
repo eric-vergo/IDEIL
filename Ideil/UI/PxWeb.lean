@@ -9,7 +9,9 @@ The toolbar row of a docked web tab (`RunWebTab.draw`'s cells: `◀ ▶ ⟳`, th
 (`arrow-left`, `arrow-right`, `refresh`), the URL in an input box (`input.background`, its border,
 radius 4, 12 points; a failed page: `⚠` and the URL in the error colour), the actions as 12 point
 labels with their codicons. Every item is drawn inside its own cells, so a press reaches the cell
-rules (`RunWebTab.buttonAt`) through the tile mapping.
+rules (`RunWebTab.buttonAt`) through the tile mapping. Round 6 A3: ◀ / ▶ are dimmed without
+history (`WebTab.canBack` / `canForward`); every item is a named target (`targets`: `web:back`,
+`web:forward`, `web:reload`, `web:url`, `web:lean`, `web:browser`, `web:detach`).
 -/
 
 namespace Ideil.UI.PxWeb
@@ -47,7 +49,10 @@ def ops (s : State) : Array ChromeOp := Id.run do
       let bw := 2 * cw / 100
       let hov := s.hoverPt.any fun (x, y) => cx ≤ x && x < cx + bw && y0 ≤ y && y < y0 + h
       if hov then out := out.push (.rect cx y0 bw h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
-      if m.icons then out := out.push (.icon cp (cx + (bw - min bw 16) / 2) (y0 + (h - min h 16) / 2) 16 iconFg)
+      -- A3: no history → the disabled foreground (`disabledForeground`)
+      let off := (act == .back && !w.canBack) || (act == .forward && !w.canForward)
+      let ifg := if off then fgOf s .widgetBorder th.borderLine else iconFg
+      if m.icons then out := out.push (.icon cp (cx + (bw - min bw 16) / 2) (y0 + (h - min h 16) / 2) 16 ifg)
     | _ =>
       let n := Ideil.Term.listWidth label.toList
       let bw := n * cw / 100
@@ -72,6 +77,28 @@ def ops (s : State) : Array ChromeOp := Id.run do
     let pw := m.widthPt 12 600 pre
     if !pre.isEmpty then out := out.push (.text (bx + 6) (ty 12) pre 12 col 600)
     out := out.push (.text (bx + 6 + pw) (ty 12) (m.ellipsize 12 400 w.url (bw - min bw (12 + pw))) 12 (if w.failed then col else fg))
+  return out
+
+/-- A3: the toolbar's named targets (`web:<action>`, `web:url`), the rects the buttons are drawn in. -/
+def targets (s : State) : Array (String × PxRect) := Id.run do
+  let some _ := s.curWeb? | return #[]
+  if s.mode != .normal then return #[]
+  let l := layout s
+  let some p := l.px | return #[]
+  let a := RunWebTab.area l
+  if a.w < 12 || a.h == 0 then return #[]
+  let (x0, y0) := p.cellPt p.tiles a.x a.y
+  let cw := p.geom.cellW
+  let h := p.geom.cellH / 100
+  let colX (c : Nat) : Nat := x0 + c * cw / 100
+  let key : RunWebTab.Action → String
+    | .back => "back" | .forward => "forward" | .reload => "reload" | .lean => "lean"
+    | .browser => "browser" | .detach => "detach"
+  let mut out : Array (String × PxRect) := #[]
+  for (bx, label, act) in RunWebTab.toolbar a.w do
+    out := out.push (s!"web:{key act}", ⟨colX bx, y0, RunWebTab.buttonW label act * cw / 100, h⟩)
+  let (ux, uw) := RunWebTab.urlSpan a.w
+  if uw > 2 then out := out.push ("web:url", ⟨colX ux, y0, uw * cw / 100, h⟩)
   return out
 
 end Ideil.UI.PxWeb

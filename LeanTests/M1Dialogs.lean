@@ -51,8 +51,8 @@ structure ScriptCells where
   quitCancel : Nat × Nat := (77, 19)
   closeCancel : Nat × Nat := (76, 19)
   wordP : Nat × Nat := (45, 2)
-  findNext : Nat × Nat := (128, 37)
-  findCase : Nat × Nat := (132, 37)
+  findNext : Nat × Nat := (118, 37)  -- A3: two toggles more on the find row
+  findCase : Nat × Nat := (122, 37)
   findClose : Nat × Nat := (137, 37)
   helpClose : Nat × Nat := (98, 1)
   hoverAnchor : Nat × Nat := (58, 2)
@@ -252,8 +252,8 @@ def run (check : Check) : IO Unit := do
   let fs := f1.find?.get!
   let cellOfB (b : FindButton) : Nat × Nat :=
     match (fs.buttonCells lf.find.w).find? (·.1 == b) with | some (_, r, x, _) => (lf.find.x + x + 1, lf.find.y + r) | none => (0, 0)
-  check "M1 find: four buttons on the find row, drawn" ((fs.buttonCells lf.find.w).size == 4 &&
-    ((render f1 80 24).rowText lf.find.y).endsWith "[↑] [↓] [Aa] [×] " && fs.hits.size == 3 && fs.current == some 0) s!"{(render f1 80 24).rowText lf.find.y}"
+  check "M1 find: six buttons on the find row (A3: [ab] [.*]), drawn" ((fs.buttonCells lf.find.w).size == 6 &&
+    ((render f1 80 24).rowText lf.find.y).endsWith "[↑] [↓] [Aa] [ab] [.*] [×] " && fs.hits.size == 3 && fs.current == some 0) s!"{(render f1 80 24).rowText lf.find.y}"
   let (fn, _) := evs f1 (click (cellOfB .next).1 (cellOfB .next).2)
   let (fp, _) := evs fn (click (cellOfB .prev).1 (cellOfB .prev).2)
   check "M1 find: [↓] next, [↑] previous" (fn.find?.bind (·.current) == some 1 && fn.buf.cur == ⟨1, 0⟩ && fp.find?.bind (·.current) == some 0) ""
@@ -273,7 +273,7 @@ def run (check : Check) : IO Unit := do
   let fs2 := f2.find?.get!
   let cellOfB2 (b : FindButton) : Nat × Nat :=
     match (fs2.buttonCells lf2.find.w).find? (·.1 == b) with | some (_, r, x, _) => (lf2.find.x + x + 1, lf2.find.y + r) | none => (0, 0)
-  check "M1 find: replace row has [Replace] [All]" ((fs2.buttonCells lf2.find.w).size == 6 &&
+  check "M1 find: replace row has [Replace] [All]" ((fs2.buttonCells lf2.find.w).size == 8 &&
     ((render f2 80 24).rowText (lf2.find.y + 1)).endsWith "[Replace] [All] ") s!"{(render f2 80 24).rowText (lf2.find.y + 1)}"
   let (fr1, _) := evs f2 (click (cellOfB2 .replaceOne).1 (cellOfB2 .replaceOne).2)
   let (fra, _) := evs f2 (click (cellOfB2 .replaceAll).1 (cellOfB2 .replaceAll).2)

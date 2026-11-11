@@ -229,7 +229,8 @@ def headerButtons (t : PanelTab) (running : Bool := false) : Array PanelButton :
   match t with
   | .terminal => #[{ label := "+", cmd := .newTerminal }]
   | .build => if running then #[] else #[{ label := "⟳", cmd := .build }]
-  | .search => #[{ label := "⟳", cmd := .searchAgain }]
+  | .search => #[{ label := "Aa", cmd := .searchToggleCase }, { label := "ab", cmd := .searchToggleWord },
+      { label := ".*", cmd := .searchToggleRegex }, { label := "⟳", cmd := .searchAgain }]  -- A3: toggles
   | .audit => #[{ label := "⟳", cmd := .comparatorAudit }]
   | _ => #[]
 
@@ -248,6 +249,15 @@ def headerButtonCells (t : PanelTab) (running : Bool) (panelW : Nat) : String ×
     text := text ++ label
     x := x + Ideil.Term.listWidth label.toList
   return (text, cells)
+
+/-- A3: whether the Search tab's toggle `c` (`searchToggleCase` / `Word` / `Regex`) is on (match
+case: forced on). -/
+def searchToggleOn (st : SearchState) (c : Command) : Bool :=
+  match c with
+  | .searchToggleCase => st.matchCase == some true
+  | .searchToggleWord => st.wholeWord
+  | .searchToggleRegex => st.regex
+  | _ => false
 
 /-- Round 4 M2: the header button under column `col` (relative to the panel's x). -/
 def headerButtonAt (t : PanelTab) (running : Bool) (panelW col : Nat) : Option Command :=

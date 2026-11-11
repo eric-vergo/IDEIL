@@ -86,6 +86,7 @@ def exempt : Array (Command × String) := #[
   (.scratchRun, "button"), (.scratchClear, "button"), (.scratchHistory, "button"),
   (.resetTheme, "button"),
   (.blueprintAutoRebuildToggle, "palette; the blueprint status item's menu while stale"),  -- round 5 B9
+  (.searchToggleCase, "button"), (.searchToggleWord, "button"), (.searchToggleRegex, "button"),  -- A3: the Search tab's header
   (.toggleMathPreview, "palette (an experimental setting until the QA pass)")]
 
 def part1 (check : Check) : IO Unit := do

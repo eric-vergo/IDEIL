@@ -67,13 +67,13 @@ inductive AppJob where
   | ptyResize (id : Nat) (cols rows : Nat)
   | ptyKill (id : Nat)
   /-- WP3-U5: search the files under `root` for `q` (answer: `AppMsg.searchDone id`). -/
-  | searchFiles (id : Nat) (root : System.FilePath) (q : String)
+  | searchFiles (id : Nat) (root : System.FilePath) (q : SearchQuery)
   /-- F (QA6-503): count the `.lean` files under `root` (not `exclude`) that mention `name`
   (answer: `AppMsg.mentions msg name n`; `msg` is the message the count completes). -/
   | countMentions (root : System.FilePath) (name : String) (exclude : System.FilePath) (msg : String)
   /-- WP3-U5: replace the hits (files not open in a tab) by `r` on disk
   (answer: `AppMsg.replacedOnDisk id`). -/
-  | replaceInFiles (id : Nat) (edits : Array SearchHit) (r : String)
+  | replaceInFiles (id : Nat) (edits : Array SearchHit) (r : String) (q : SearchQuery := {})
   /-- WP3-U6: `git status` in `root` (answer: `AppMsg.gitStatus id`). -/
   | gitStatus (id : Nat) (root : System.FilePath)
   /-- WP3-U6: `git diff -U0 HEAD -- path` (answer: `AppMsg.gitDiff id path`). -/
@@ -627,6 +627,11 @@ structure WebState where
   frame? : Option (Nat × Nat × Nat × Nat) := none
   /-- `IDEIL_WEB_TEST_URL` (tests only): what Open URL in Web View's prompt starts with. -/
   testUrl : String := ""
+  -- A3 begin
+  /-- Round 6 A3: `IDEIL_WEB_EXTERNAL=tab` (a test hook): a link to another site loads in the tab
+  instead of the system browser. -/
+  externalInTab : Bool := false
+  -- A3 end
 deriving Repr, BEq, Inhabited
 
 /-- Round 5 B8: what a blueprint open waits for (the build, then the site server). -/
@@ -1783,15 +1788,25 @@ def symbolsFp (ss : Array UISymbol) : UInt64 := Id.run do
   return h
 
 /-- The symbols around `p`, outermost first: the innermost symbol (preorder: the last one)
-whose range contains `p`, and its ancestors (earlier symbols of smaller depth containing it). -/
+whose range contains `p`, and its ancestors (earlier symbols of smaller depth containing it).
+A3 (QA8-318): the symbols are in preorder, so sorted by their start: a binary search finds the
+last one starting at or before `p`, the walk goes back from there and stops at a top-level
+symbol that ends before `p` (no earlier symbol can contain it then). -/
 def enclosingScan (ss : Array UISymbol) (p : Pos) : Array UISymbol := Id.run do
   let mut out : Array UISymbol := #[]
   let mut depth : Option Nat := none
-  let mut i := ss.size
+  let mut lo := 0
+  let mut hi := ss.size
+  while lo < hi do
+    let mid := (lo + hi) / 2
+    if decide (ss[mid]!.range.1 ≤ p) then lo := mid + 1 else hi := mid
+  let mut i := lo
   while i > 0 do
     i := i - 1
     let x := ss[i]!
-    if !(decide (x.range.1 ≤ p) && decide (p < x.range.2)) then continue
+    if !(decide (x.range.1 ≤ p) && decide (p < x.range.2)) then
+      if x.depth == 0 && decide (x.range.2 ≤ p) then break
+      continue
     match depth with
     | none => out := out.push x; depth := some x.depth
     | some d => if x.depth < d then out := out.push x; depth := some x.depth
