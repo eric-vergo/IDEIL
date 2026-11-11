@@ -871,6 +871,10 @@ def onBlueprint (br : Bridge) (s : State) (op : BlueprintOp) : IO Unit := do
         br.loc.modify fun l => { l with buildSent := none }
   | .stop => if let some r ← br.sh.serve.get then r.cancel
   | .cancelBuild => if let some r ← br.sh.build.get then r.cancel
+  | .prepare path =>
+    if let some ws ← blueprintWs s then
+      let sent ← Project.prepareResident ws.root path
+      if sent then Project.BlueprintCache.trace s!"prepare {path}: sent to the resident session"
 
 /-- `realPath`, or the path itself when that fails. -/
 private def realOr (p : System.FilePath) : IO System.FilePath :=

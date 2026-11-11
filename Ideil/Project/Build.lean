@@ -334,6 +334,8 @@ private def finishRun (r : Run) (code : UInt32) (line? : Option String := none) 
 private def residentLine (s : ResidentSession) (raw : String) : IO Unit := do
   let l := cleanLine raw.trimAsciiEnd.toString
   if isResidentRestart l then s.restarting.set true
+  -- a `prepare` hint's reply is not a build's end
+  if (parseResidentDone? l).any (·.mode == "prepare") then return
   let some r ← s.current.get | return
   r.lines.modify (·.push l)
   if let some d := parseResidentDone? l then
@@ -422,6 +424,17 @@ where
     match ← spawnResident root lake args r with
     | some s => return ({ r with child? := some s.child }, "resident (new session)")
     | none => return (r, "resident (failed)")
+
+/-- Round 6 S5: ask the session of `root` (if one runs and is idle) to elaborate `path` now
+(`prepare <path relative to root>`), so that the first rebuild of that chapter reuses its imports.
+Whether the hint was sent. The session ignores a file that is not one of its chapters. -/
+def prepareResident (root : System.FilePath) (path : String) : IO Bool := do
+  let some s ← residentSession.get | return false
+  if s.root != root || !(← s.alive.get) || (← s.current.get).isSome then return false
+  let rootStr := root.toString ++ "/"
+  let rel := if path.startsWith rootStr then (path.drop rootStr.length).toString else path
+  let some stdin := s.child.stdin? | return false
+  try stdin.writeAll s!"prepare {rel}\n".toUTF8; return true catch _ => return false
 
 /-- Round 6 S5: start a blueprint build. With `resident` (the project's VersoBlueprint has
 `--resident`), the build is a request to the workspace's resident session, started on first use;

@@ -1,5 +1,6 @@
 import Ideil.Project.Build
 import Ideil.Project.BlueprintCache
+import Ideil.UI.EngineBridge
 
 /-! Resident blueprint builds (`vbp build --resident`), run from `LeanTests/Gui.lean`'s `main`.
 1. The protocol's pure parts: the `done` line (`parseResidentDone?`), the restart line, the
@@ -10,7 +11,8 @@ import Ideil.Project.BlueprintCache
    `--reproducible` is still found the same way.
 3. The session with a fake `lake` (a shell script speaking the protocol): the first request starts
    it and ends at its first `done` line; later requests are lines on its stdin (`build`,
-   `build --full`) served by the same process; a failing build ends its request with the exit
+   `build --full`) served by the same process; a `prepare` hint reaches an idle session and its
+   reply ends no build; a failing build ends its request with the exit
    code; `vbp resident: restart` starts a new session that serves the pending request; Cancel ends
    the session (exit 130) and the next request starts a new one; a request for another workspace
    ends the session.
@@ -19,6 +21,7 @@ import Ideil.Project.BlueprintCache
 namespace R6S5Resident
 
 open Ideil.Project
+open Ideil.Core Ideil.UI
 
 abbrev Check := String → Bool → String → IO Unit
 
@@ -44,6 +47,7 @@ def fakeLake (log : System.FilePath) : String :=
   s!"  echo \"request $line\" >> '{log}'\n" ++
   "  if [ -e RESTART ]; then rm -f RESTART; echo 'vbp resident: restart (lakefile.toml changed)'; exit 3; fi\n" ++
   "  if [ -e SLOW ]; then sleep 30; fi\n" ++
+  "  case \"$line\" in prepare*) echo 'vbp resident: Book.Chapter: setup 1 ms, elaboration 2 ms'; echo 'vbp resident: done exit=0 mode=prepare ms=3 chapters=Book.Chapter'; continue ;; esac\n" ++
   "  if [ -e FAIL ]; then echo 'error: blueprint/Chapter.lean:2:1: FAIL'; echo 'vbp resident: done exit=1 mode=chapters ms=3 chapters=Book.Chapter'; continue; fi\n" ++
   "  case \"$line\" in\n" ++
   "    'build --full') echo 'vbp resident: done exit=0 mode=full ms=9 chapters=' ;;\n" ++
@@ -73,6 +77,14 @@ def run (check : Check) : IO Unit := do
     isBlueprintProgress "vbp resident: done exit=0 mode=full ms=1 chapters=") ""
   check "S5 progress lines are not diagnostics"
     ((parseOutputFor .blueprint #["vbp resident: A.lean:1:1: error: x in-process"]).isEmpty) ""
+  -- the reducer's prepare hint: once per switch to a `.lean` document while the site is served
+  let st : State := { docs := #[{ doc := { path := "/w/blueprint/Ch1.lean" }, buf := Buffer.ofString "a\n" }], cols := 140, rows := 40, isGui := true }
+  let st := { st with blueprint := { detected := true }, site := { dir := "/w/_out/site/html-multi", url? := some "http://127.0.0.1:9/" } }
+  let (st1, h1) := st.bpPrepareHint
+  let (_, h2) := st1.bpPrepareHint
+  let (_, h3) := { st with site := {} }.bpPrepareHint
+  check "S5 prepare hint: the served blueprint's .lean document, once" (h1 == #[.blueprint (.prepare "/w/blueprint/Ch1.lean")] &&
+    h2.isEmpty && h3.isEmpty) s!"{repr h1} {repr h2}"
   -- 2. feature detection
   let tmp := (← IO.getEnv "TMPDIR").getD "/tmp"
   let root : System.FilePath := s!"{tmp}/ideil-r6s5-{← IO.monoNanosNow}"
@@ -115,6 +127,14 @@ def run (check : Check) : IO Unit := do
   check "S5 second request: same process, stdin" (c2 == some 0 && m2 == "resident" &&
     l2.any (·.startsWith "vbp resident: done exit=0 mode=chapters") && !(l1.any (·.contains "mode=chapters")) &&
     (← countLines log "start") == 1 && (← countLines log "request build") == 1) s!"{c2} {m2} {l2}"
+  -- a prepare hint: sent to the idle session (path relative to the root); its reply ends no build
+  let sentHint ← prepareResident root (root / "blueprint" / "Chapter.lean").toString
+  let (r2b, _) ← startResidentBuild root lake args false
+  let c2b ← waitRun r2b
+  check "S5 prepare hint: sent, its reply is not the next build's end" (sentHint && c2b == some 0 &&
+    (← countLines log "request prepare blueprint/Chapter.lean") == 1 &&
+    (← r2b.lines.get).any (·.contains "mode=chapters") && !(← r2b.lines.get).any (·.contains "mode=prepare")) s!"{sentHint} {c2b}"
+  check "S5 prepare hint: not to another workspace's session" (!(← prepareResident (root / "x") "a.lean")) ""
   let (r3, _) ← startResidentBuild root lake args true
   let c3 ← waitRun r3
   check "S5 build --full" (c3 == some 0 && (← countLines log "request build --full") == 1 &&

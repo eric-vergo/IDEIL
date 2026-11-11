@@ -247,11 +247,21 @@ def bpPageLoaded (s : State) (id : Nat) : State × Array Cmd :=
   | some (k, t) => (s, cs.push (.io (.webTabEval id s!"banner-{k}" (RunBlueprintFresh.bannerJs k t))))
   | none => (s, cs)
 
+/-- Round 6 S5: the active document is a `.lean` file and the blueprint is served: a `prepare`
+hint for it, once per switch (the bridge sends it only to a resident session that is idle). -/
+def bpPrepareHint (s : State) : State × Array Cmd :=
+  let p := s.doc.path.toString
+  if !s.blueprint.detected || s.site.url?.isNone || !p.endsWith ".lean" || p == s.bpAuto.preparedPath then
+    (s, #[])
+  else ({ s with bpAuto := { s.bpAuto with preparedPath := p } }, #[.blueprint (.prepare p)])
+
 /-- The update hook (`Update.update`): a finished build, the save debounce, page loads. -/
 def bpKick (s : State) (e : Event) (cmds : Array Cmd) : State × Array Cmd := Id.run do
   let before := (s.blueprint.freshLabel, s.message)
   let mut s := s.bpSaveSeen cmds
-  let mut out : Array Cmd := #[]
+  let (s', hint) := s.bpPrepareHint
+  s := s'
+  let mut out : Array Cmd := hint
   if let some f := s.blueprint.finished? then
     if f.seq > s.bpAuto.seenSeq && !s.blueprint.building then
       let (s', c) := s.bpBuildEnded f

@@ -82,6 +82,8 @@ structure BpAuto where
   background : Bool := false
   /-- Web tabs reloaded after a build whose scroll position is restored on their next load. -/
   restore : Array Nat := #[]
+  /-- Round 6 S5: the last `.lean` document a `prepare` hint was sent for (one per switch). -/
+  preparedPath : String := ""
 deriving Repr, BEq, Inhabited
 
 namespace BpAuto
