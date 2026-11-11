@@ -41,3 +41,5 @@ vendor/lean4lean
 !tests/gui/golden/*.png
 # R: final-regression shots (hover fix, real-project journey), downscaled
 !docs/qa/round6/r/*.png
+# A1 logo variants: contact sheet and 1024 px PNGs (WP6-A1)
+!docs/qa/round7/logo/*.png
