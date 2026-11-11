@@ -137,11 +137,13 @@ Files under `~/.config/ideil/` (each is off in the test mains and the harness; a
 
 ## Round 5 (2026-11-09/10)
 
-**State `[R]`:** round 5 (`docs/PLAN-5.md`: the Lean outline under every engine, side-by-side Verso blueprint in
+**State: round 5 done (2026-11-10 ≈ 20:15).** round 5 (`docs/PLAN-5.md`: the Lean outline under every engine, side-by-side Verso blueprint in
 forks of verso / subverso / verso-blueprint, the in-app web viewer, blueprint freshness tracking, VS Code's
 "Dark 2026" look with all GUI chrome drawn in points, a feature-coverage matrix) is merged on the same branch up to
 V7 (`862ad7c`, all suites green there); F-3 (QA-3's fixes, incl. the P1 QA8-301 and the shutdown guard) is on
-`wt-f3` `[R: merged as …]`, then R's final regression `[R]`. Start with `docs/NIGHT-REPORT-5.md` (executive summary,
+`wt-f3`, on main as a fast-forward to `382e964` (main merged into `wt-f3` at `83083f7`), then R's final
+regression on `wt-r` (all suites green, QA8-321 fixed, journey on both real projects, `/Applications/IDEIL.app`
+reinstalled; `docs/status/WP5-R.md`). Start with `docs/NIGHT-REPORT-5.md` (executive summary,
 verdict, Eric's items → delivered, forks, packages, behaviour reference, coverage, QA, measurements, incidents,
 decisions, open questions, open bugs, next steps).
 
@@ -159,7 +161,8 @@ decisions, open questions, open bugs, next steps).
   blueprint reader tab and the native work queue (`docs/decisions/WP5-B7-removal.md`).
 - Forks: clones `/Users/eric/Github/{verso,subverso,verso-blueprint}` (`origin` = `eric-vergo`, `upstream` =
   `leanprover`), integration branch `sbs` (verso-blueprint `9971dcf8`, subverso `7202fb62`, verso `304b8561` =
-  untouched base) `[R: final heads]`; feature branches `feat/*`, `fix/*` (`docs/NIGHT-REPORT-5.md` (c)). Nothing
+  untouched base; final heads, re-tested by R: verso `lake test` 766/0, verso-blueprint browser 6 failed = the
+  baseline, subverso harness OK); feature branches `feat/*`, `fix/*` (`docs/NIGHT-REPORT-5.md` (c)). Nothing
   pushed upstream, no upstream PR. On macOS the verso-blueprint scripts need
   `PATH=/opt/homebrew/opt/coreutils/libexec/gnubin:/opt/homebrew/bin:$HOME/.elan/bin:$PATH`. Rokicki PR:
   https://github.com/eric-vergo/Rokicki-s-Constant/pull/1 (`lean-4.35`, head `f160ed7`, open).
@@ -168,9 +171,11 @@ decisions, open questions, open bugs, next steps).
 **Rules for agents (added this round):**
 
 - **Never restart, shut down, log out or sleep the machine** (Eric's rule after the 2026-11-10 16:28 shutdown,
-  `docs/decisions/WP5-F3-shutdown-incident.md` `[R: on main with F-3]`). No synthetic input through the global HID
-  event tap: `scripts/mac-drive.sh` posts only to the pinned pid with guards (F-3; `docs/QA-GUI.md` "Safety" `[R]`),
-  pointer input goes in-process (`IDEIL_GUI_INJECT` + `mac-drive.sh itap`) `[R]`.
+  `docs/decisions/WP5-F3-shutdown-incident.md`, on main with F-3). No synthetic input through the global HID
+  event tap: `scripts/mac-drive.sh` posts only to the pinned pid with guards (F-3; `docs/QA-GUI.md` "Safety"),
+  pointer input goes in-process (`IDEIL_GUI_INJECT` + `mac-drive.sh itap`, or raw `tap x y ms n` lines
+  appended to the inject file for points inside a web page); to quit a test instance, an in-process press on the
+  red light (`tap 17 16 30 1`).
 - **GUI-input lock**: every GUI suite (`gui-smoke`, `gui-regress`, `mac-smoke`, `mac-menu-check`, `v3-shots`, the
   t1b flows) and every real-input stretch runs while holding `/tmp/ideil-gui.lock` (a directory):
   `until mkdir /tmp/ideil-gui.lock 2>/dev/null; do sleep 20; done; <run>; rmdir /tmp/ideil-gui.lock`. Never chain
@@ -219,10 +224,14 @@ edits (`WP5-S3.md` "Real projects", `WP5-S4.md` "Sidebar links"): `sideBySide :=
 (Noperthedron: GitHub `https://github.com/ejgallego/verso-noperthedron`, Upstream
 `https://github.com/jcreedcmu/Noperthedron`; Rokicki: GitHub `https://github.com/eric-vergo/Rokicki-s-Constant`) in
 `Main.lean` / `BlueprintMain.lean`, and `{blueprint_work_queue}` in `Contents.lean` /
-`blueprint/RokickiBlueprint.lean` `[R: exact syntax; check doc/MANUAL.md of the fork]`. The 4.34.1 toolchain must be
+`blueprint/RokickiBlueprint.lean`. Exact syntax (as in `/tmp/rok5`, `/tmp/noper5`): in the generator config of
+`Main.lean` / `BlueprintMain.lean` add `(sideBySide := true)` and `(sidebar? := some { links := #[{ label :=
+"GitHub", href := "…" }, …] })`; in the contents file a line `{blueprint_work_queue}`. The 4.34.1 toolchain must be
 installed for the external-engine fixture `tests/fixtures/oldtc` (otherwise its checks skip). QA copies are APFS
-clones (`cp -c -R /tmp/rok5 /tmp/<pkg>-rok`). `[R]`: `/tmp/rok5` and `/tmp/noper5` were recreated at 17:06–17:07 on
-2026-11-10 after the restart; confirm their state matches these commands.
+clones (`cp -c -R /tmp/rok5 /tmp/<pkg>-rok`). `/tmp/rok5` and `/tmp/noper5` were recreated at 17:06–17:07 on 2026-11-10
+after the restart; R confirmed (19:00) they match these commands: manifests at VersoBlueprint `9971dcf8`, verso
+`304b8561`, subverso `7202fb62`, the local edits above, built sites in `_out/site` (Rokicki keeps the upstream
+`lakefile.toml` with the fork manifest: `lake build` warns "manifest out of date" and builds).
 
 **Files and env vars** (new this round marked; each file is off in the test mains and the harness):
 
@@ -251,8 +260,8 @@ clones (`cp -c -R /tmp/rok5 /tmp/<pkg>-rok`). `[R]`: `/tmp/rok5` and `/tmp/noper
 
 - To resume: `source scripts/env.sh && bash scripts/qa.sh` (~8 min), `bash tests/engine/run.sh`, then under the GUI
   lock `bash scripts/gui-smoke.sh` (~9–13 min), `bash scripts/gui-regress.sh`, `bash scripts/mac-smoke.sh`,
-  `bash scripts/mac-menu-check.sh`; app: `bash scripts/bundle-app.sh --dmg --install` `[R: installed from the final
-  tree]`.
+  `bash scripts/mac-menu-check.sh`; app: `bash scripts/bundle-app.sh --dmg --install` (installed from R's final tree at 19:47 on 2026-11-10; the version string
+  says only `0.0.1`).
 - **F-3 keys / commands / C**: Cmd-J View: Toggle Panel (`togglePanel`), the gear's Manage… menu (`manageMenu`), F2 in
   the Explorer renames the file, the macOS text keys in the GUI editor (Cmd-arrows, Option-arrows, Cmd-Backspace /
   Delete, Ctrl-- / Ctrl-Shift-- back / forward; `docs/decisions/WP5-F3-mac-keys.md`), tab menu Close to the Right /
@@ -261,4 +270,8 @@ clones (`cp -c -R /tmp/rok5 /tmp/<pkg>-rok`). `[R]`: `/tmp/rok5` and `/tmp/noper
 - **Safety (F-3)**: real input only through `scripts/mac-drive.sh` (pinned pid, frontmost, inside its windows, key
   allow-list, `selftest`) — `docs/QA-GUI.md` "Safety"; the machine must never be shut down, restarted, logged out or put
   to sleep.
-- Open `[R]`: see NIGHT-REPORT-5 (l); on `862ad7c` the QA8-3xx rows are open (F-3 fixes most; `docs/status/WP5-F3.md`).
+- Open: NIGHT-REPORT-5 (l) and (j) (twelve decisions for Eric): QA8-308 live resize, QA8-303 unverified, QA8-318
+  partly, QA8-319's group rows; upstream preparation (S4's `*-upstream` branches, `SITES.md`, PR plan) not made;
+  incremental blueprint generation (one-chapter rebuild 18–27 s). **R addition**: QA8-321 (stale hover pill)
+  fixed in `c/ideil_gui_input.c` + `c/ideil_gui_inject.m` (`Backend.pointerLeft`, probe key `hover`); verso's own
+  `lake build` fails on Finder `.DS_Store` files in `~/Github/verso/static-web` (delete them before building there).

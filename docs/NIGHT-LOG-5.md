@@ -105,3 +105,23 @@ not start. Forks: `/Users/eric/Github/{verso,subverso,verso-blueprint}` (`docs/d
   restart).
 - 2026-11-10 17:44  R-draft (Opus) dispatched (worktree `/Users/eric/Github/IDEIL-wt-r`, branch `wt-r` from
   `862ad7c`): the draft of `docs/NIGHT-REPORT-5.md` and the HANDOFF round-5 section, docs only.
+- 2026-11-10 ≈18:55  F-3 done and on main as a fast-forward to `382e964` (main merged into `wt-f3` at `83083f7`;
+  acceptance on that tree in `docs/status/WP5-F3.md`: qa.sh PASS, engine 301/0, mac-smoke PASS, gui-regress PASS
+  after 4 intended goldens were regenerated).
+- 2026-11-10 18:56  R (Opus) dispatched (worktree `/Users/eric/Github/IDEIL-wt-r`, branch `wt-r` from `382e964`):
+  leftovers, final regression, forks, real-project journey, install, docs. No Sonnet subagent used.
+- 2026-11-10 19:05  R: QA8-321 (FINDINGS-3 V-4, stale hover pill after the window moved / resized) fixed `7012369`
+  (`F3Round5` "R V-4 …"); QA8-308 (live resize) skipped (time box: needs a raylib frame split), QA8-303 not
+  verifiable without global input.
+- 2026-11-10 19:37  R acceptance on `7012369`: qa.sh PASS (499 s; unit 1076, stub 2310, engine-unit 303, pty 222,
+  FEATURES 645 rows), engine 301/0, home-leak ×3 clean, mac-smoke PASS (gui-smoke 661.9 s, bundle --test,
+  lights, mathlib-check), mac-menu-check PASS, gui-regress PASS (goldens 0 px, idle 0 %). Forks on unchanged `sbs`:
+  verso build OK (after removing `.DS_Store` in the clone; one subproject race) + `lake test` 766/0; subverso build
+  + harness OK (full suite: known dyld failure); verso-blueprint `lake test` 0, browser 6 failed / 92 passed (the
+  baseline 6).
+- 2026-11-10 19:48  R journey (bundled app, guarded; lock 19:37:32–19:48:18): Rokicki and Noperthedron elaborate
+  clean with the outline; second blueprint Open 162 / 166 ms with no lake/vbp; Reveal, node → source, split /
+  detach / dock; one-chapter rebuild 50.4 / 26.8 s (Rokicki), 24.7 / 18.0 s (Noperthedron). `/Applications/IDEIL.app`
+  reinstalled from the final tree at 19:47 (`bundle-app.sh --dmg --install`), launched isolated, quit in-process.
+- 2026-11-10 ≈20:15  R done: NIGHT-REPORT-5 filled (no `[R]` left), HANDOFF round 5 final, `docs/status/WP5-R.md`;
+  fast gates rerun on the final head (see `WP5-R.md`). Branch `wt-r` not merged (overseer).
