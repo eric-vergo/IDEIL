@@ -1,0 +1,432 @@
+import Ideil.Lang.Lang
+import Ideil.Lang.Scan
+
+/-!
+# Math spans in comments, Markdown and Verso text
+
+Finds the TeX formulas an editor line shows as rendered math (inline math preview,
+`docs/decisions/WP6-M1-display-map.md`). Pure, no `Lean.*` import.
+
+* **Lean** files: only inside the lexer's `comment` / `docComment` spans (line comments, block
+  comments, docstrings, module docs), never in strings or code. Delimiters `$…$`, `$$…$$`,
+  `\(…\)`, `\[…\]` and Verso's roles `` $`…` `` / `` $$`…` ``; Markdown code spans (backticks) and
+  fenced blocks inside a comment hold no math.
+* **Markdown** files: outside code spans and fences (`MarkdownLex`'s `string` spans); `$…$`,
+  `$$…$$`, `\(…\)`, `\[…\]`; a blank line ends an open display block.
+* **Verso** text: a Lean file's lines after its `#doc … =>` line; the roles `` $`…` `` and
+  `` $$`…` `` only (a plain `$` is text there), outside code spans, fences and `%%%` blocks.
+
+`\$` is an escape; an unclosed delimiter is no span. Inline forms stay on one line; display forms
+(`$$`, `\[`, `` $$` ``) may span lines (the `MState` carries the open block). Columns are
+codepoints; `start`/`stop` cover the delimiters, `srcStart`/`srcStop` the TeX body (for a
+multi-line span `srcStart` is on `line` and `srcStop` on `stopLine`).
+-/
+
+namespace Ideil.Lang.MathScan
+
+open Ideil.Lang.ScanUtil
+
+/-- The delimiter a span was written with. -/
+inductive Delim where
+  /-- `$…$` -/
+  | dollar
+  /-- `$$…$$` -/
+  | dollar2
+  /-- `\(…\)` -/
+  | paren
+  /-- `\[…\]` -/
+  | bracket
+  /-- Verso `` $`…` `` -/
+  | versoInline
+  /-- Verso `` $$`…` `` -/
+  | versoDisplay
+deriving BEq, DecidableEq, Repr, Inhabited
+
+/-- Whether the delimiter is display math (a block below the line). -/
+def Delim.display : Delim → Bool
+  | .dollar2 | .bracket | .versoDisplay => true
+  | _ => false
+
+/-- One formula. -/
+structure MathSpan where
+  /-- First line of the span. -/
+  line : Nat
+  /-- Columns of the whole span including its delimiters, `start` on `line`, `stop` on
+  `stopLine` (half-open). -/
+  start : Nat
+  stop : Nat
+  /-- Columns of the TeX body. -/
+  srcStart : Nat
+  srcStop : Nat
+  display : Bool
+  /-- The TeX body (lines joined with `\n`). -/
+  tex : String
+  delim : Delim
+  /-- Last line of the span (`line` unless a display block spans lines). -/
+  stopLine : Nat
+deriving BEq, Repr, Inhabited
+
+/-- Whether the span sits on one line. -/
+def MathSpan.singleLine (sp : MathSpan) : Bool := sp.line == sp.stopLine
+
+/-- What kind of text a document holds for the scanner. -/
+inductive DocLang where
+  /-- Lean source: comments; Verso text after a `#doc … =>` line. -/
+  | lean
+  | markdown
+  /-- Verso document text from the first line. -/
+  | verso
+  /-- No math (every other language). -/
+  | none
+deriving BEq, DecidableEq, Repr, Inhabited
+
+/-- The scanner's document kind for an editor language. -/
+def DocLang.ofLang : Lang → DocLang
+  | .lean => .lean
+  | .markdown => .markdown
+  | _ => .none
+
+/-- A display block opened on an earlier line and not yet closed. -/
+structure OpenBlock where
+  delim : Delim
+  /-- Backticks of a Verso role (0 otherwise). -/
+  ticks : Nat := 0
+  line : Nat
+  start : Nat
+  srcStart : Nat
+  tex : String
+deriving BEq, Repr, Inhabited
+
+/-- The scanner state at the start of a line. -/
+structure MState where
+  open? : Option OpenBlock := none
+  /-- Inside a fenced block (marker, run length) of a comment or of Verso text. -/
+  fence : Option (Char × Nat) := none
+  /-- Inside a Verso `%%%` metadata block. -/
+  inMeta : Bool := false
+  /-- Past the `#doc … =>` line: Verso document text. -/
+  verso : Bool := false
+deriving BEq, Repr, Inhabited
+
+/-- The first state of a document of kind `k`. -/
+def MState.init : DocLang → MState
+  | .verso => { verso := true }
+  | _ => {}
+
+/-! ## The inline scanner -/
+
+/-- Which delimiters a region allows. -/
+structure Rules where
+  dollar : Bool
+  verso : Bool
+
+/-- Length of the run of `c` at `i`. -/
+private def runLen (cs : Array Char) (i : Nat) (c : Char) : Nat := Id.run do
+  let mut j := i
+  while j < cs.size && cs[j]! == c do j := j + 1
+  return j - i
+
+/-- The closer of `d` (`ticks` backticks for a Verso role) in `[i, b)`: its column. -/
+private def closer? (cs : Array Char) (i b : Nat) (d : Delim) (ticks : Nat) : Option Nat := Id.run do
+  let mut j := i
+  while j < b do
+    let c := cs[j]!
+    match d with
+    | .versoInline | .versoDisplay =>
+      if c == '`' then
+        let k := runLen cs j '`'
+        if k == ticks then return some j
+        j := j + k
+      else j := j + 1
+    | _ =>
+      if c == '\\' then
+        if d == .paren && at? cs (j+1) == ')' then return some j
+        if d == .bracket && at? cs (j+1) == ']' then return some j
+        j := j + 2
+      else if c == '$' then
+        if d == .dollar2 then
+          if at? cs (j+1) == '$' then return some j
+          j := j + 1
+        else if d == .dollar then
+          -- a closing `$`: not after a blank, not before a digit
+          if j > i && !isWs cs[j-1]! && !(at? cs (j+1)).isDigit then return some j
+          j := j + 1
+        else j := j + 1
+      else j := j + 1
+  return none
+
+/-- The closer's length. -/
+private def closerLen (d : Delim) (ticks : Nat) : Nat :=
+  match d with
+  | .dollar => 1
+  | .dollar2 | .paren | .bracket => 2
+  | .versoInline | .versoDisplay => ticks
+
+/-- Scan the region `[a, b)` of line `ln` (characters `cs`) with `open?` carried in: the spans
+found and the block still open at `b`. -/
+def scanRegion (cs : Array Char) (ln a b : Nat) (r : Rules) (open? : Option OpenBlock) :
+    Array MathSpan × Option OpenBlock := Id.run do
+  let mut out : Array MathSpan := #[]
+  let mut i := a
+  if let some ob := open? then
+    match closer? cs a b ob.delim ob.ticks with
+    | some j =>
+      let tex := ob.tex ++ "\n" ++ strOf cs a j
+      out := out.push { line := ob.line, start := ob.start, stop := j + closerLen ob.delim ob.ticks,
+                        srcStart := ob.srcStart, srcStop := j, display := true, tex, delim := ob.delim,
+                        stopLine := ln }
+      i := j + closerLen ob.delim ob.ticks
+    | none => return (out, some { ob with tex := ob.tex ++ "\n" ++ strOf cs a b })
+  while i < b do
+    let c := cs[i]!
+    if c == '\\' then
+      let d := at? cs (i+1)
+      if r.dollar && (d == '(' || d == '[') then
+        let delim := if d == '(' then Delim.paren else .bracket
+        match closer? cs (i+2) b delim 0 with
+        | some j =>
+          if j > i + 2 then
+            out := out.push { line := ln, start := i, stop := j + 2, srcStart := i + 2, srcStop := j,
+                              display := delim.display, tex := strOf cs (i+2) j, delim, stopLine := ln }
+          i := j + 2; continue
+        | none =>
+          if delim == .bracket then
+            return (out, some { delim, line := ln, start := i, srcStart := i + 2, tex := strOf cs (i+2) b })
+          i := i + 2; continue
+      i := i + 2; continue
+    if c == '$' then
+      let n := runLen cs i '$'
+      -- Verso roles: `$` / `$$` then a backtick run
+      if r.verso && n ≤ 2 && at? cs (i+n) == '`' then
+        let ticks := runLen cs (i+n) '`'
+        let s := i + n + ticks
+        let delim := if n == 2 then Delim.versoDisplay else .versoInline
+        match closer? cs s b delim ticks with
+        | some j =>
+          out := out.push { line := ln, start := i, stop := j + ticks, srcStart := s, srcStop := j,
+                            display := delim.display, tex := strOf cs s j, delim, stopLine := ln }
+          i := j + ticks; continue
+        | none =>
+          if delim == .versoDisplay then
+            return (out, some { delim, ticks, line := ln, start := i, srcStart := s, tex := strOf cs s b })
+          i := s; continue
+      if !r.dollar then i := i + n; continue
+      if n == 2 then
+        match closer? cs (i+2) b .dollar2 0 with
+        | some j =>
+          if j > i + 2 then
+            out := out.push { line := ln, start := i, stop := j + 2, srcStart := i + 2, srcStop := j,
+                              display := true, tex := strOf cs (i+2) j, delim := .dollar2, stopLine := ln }
+          i := j + 2; continue
+        | none =>
+          return (out, some { delim := .dollar2, line := ln, start := i, srcStart := i + 2,
+                              tex := strOf cs (i+2) b })
+      if n == 1 && i + 1 < b && !isWs cs[i+1]! then
+        match closer? cs (i+1) b .dollar 0 with
+        | some j =>
+          out := out.push { line := ln, start := i, stop := j + 1, srcStart := i + 1, srcStop := j,
+                            display := false, tex := strOf cs (i+1) j, delim := .dollar, stopLine := ln }
+          i := j + 1; continue
+        | none => i := i + 1; continue
+      i := i + n; continue
+    if c == '`' then
+      -- a code span (no math inside); an unmatched run is text
+      let k := runLen cs i '`'
+      let mut j := i + k
+      let mut found := false
+      while j < b do
+        if cs[j]! == '`' then
+          let e := runLen cs j '`'
+          if e == k then found := true; j := j + e; break
+          j := j + e
+        else j := j + 1
+      i := if found then j else i + k; continue
+    i := i + 1
+  return (out, none)
+
+/-! ## Lines -/
+
+/-- A fence marker (≥ 3 backticks or tildes) at `i`. -/
+private def fenceAt? (cs : Array Char) (i : Nat) : Option (Char × Nat) :=
+  let c := at? cs i
+  if c != '`' && c != '~' then none else
+  let k := runLen cs i c
+  if k ≥ 3 then some (c, k) else none
+
+/-- Whether the line closes the fence `(c, k)`: only blanks around a run of ≥ `k` of `c`. -/
+private def closesFence (cs : Array Char) (from_ : Nat) (f : Char × Nat) : Bool :=
+  let i := skipWs cs from_
+  let k := runLen cs i f.1
+  k ≥ f.2 && skipWs cs (i + k) == cs.size
+
+/-- The `#doc (…) "…" =>` line that starts Verso text. -/
+def isDocLine (line : String) : Bool :=
+  let t := line.trimAscii.toString
+  t.startsWith "#doc" && t.endsWith "=>"
+
+/-- Verso text: fences, `%%%` blocks, then the roles. -/
+private def scanVerso (cs : Array Char) (ln : Nat) (st : MState) : Array MathSpan × MState :=
+  let i := skipWs cs 0
+  if st.inMeta then
+    (#[], if matchAt cs i "%%%" then { st with inMeta := false } else st)
+  else if let some f := st.fence then
+    (#[], if closesFence cs 0 f then { st with fence := none } else st)
+  else if st.open?.isNone && matchAt cs i "%%%" then (#[], { st with inMeta := true })
+  else if let (some f, none) := (fenceAt? cs i, st.open?) then (#[], { st with fence := some f })
+  else if i ≥ cs.size then (#[], { st with open? := none })  -- a blank line ends an open block
+  else
+    let (sp, o) := scanRegion cs ln 0 cs.size { dollar := false, verso := true } st.open?
+    (sp, { st with open? := o })
+
+/-- The comment regions of a Lean line: maximal runs of adjacent comment spans. -/
+private def commentRegions (spans : Array Lex.Span) : Array (Nat × Nat) := Id.run do
+  let mut out : Array (Nat × Nat) := #[]
+  for s in spans do
+    if s.kind == .comment || s.kind == .docComment then
+      match out.back? with
+      | some (a, b) => if b == s.start then out := out.pop.push (a, s.stop) else out := out.push (s.start, s.stop)
+      | none => out := out.push (s.start, s.stop)
+  return out
+
+/-- Where a comment region's text starts (after the comment's opening dashes). -/
+private def bodyStart (cs : Array Char) (a : Nat) : Nat :=
+  if matchAt cs a "/--" || matchAt cs a "/-!" then a + 3
+  else if matchAt cs a "/-" || matchAt cs a "--" then a + 2 else a
+
+/-- A Lean line: the comment regions (a block comment carries an open block and a fence to the
+next line; a line comment does not); the `#doc` line switches to Verso text. -/
+private def scanLean (cs : Array Char) (ln : Nat) (st : MState) (lexSt : Lex.State) (text : String) :
+    Array MathSpan × MState := Id.run do
+  let (spans, lexEnd) := Lex.scanLine lexSt text
+  let carry := match lexEnd with | .blockComment .. => true | _ => false
+  let mut out : Array MathSpan := #[]
+  let mut open? := st.open?
+  let mut fence := st.fence
+  let regions := commentRegions spans
+  if regions.isEmpty && !(match lexSt with | .blockComment .. => true | _ => false) then
+    open? := none; fence := none
+  for (a, b) in regions do
+    -- a region not continued from the previous line starts fresh
+    if a > 0 || !(match lexSt with | .blockComment .. => true | _ => false) then
+      open? := none; fence := none
+    let body := if a == 0 && (match lexSt with | .blockComment .. => true | _ => false) then 0
+      else bodyStart cs a
+    let i := skipWs cs body
+    if let some f := fence then
+      if runLen cs i f.1 ≥ f.2 then fence := none
+      continue
+    if open?.isNone then
+      if let some f := fenceAt? cs i then
+        fence := some f; continue
+    let (sp, o) := scanRegion cs ln body b { dollar := true, verso := true } open?
+    out := out ++ sp
+    open? := o
+  -- what stays open only survives inside a block comment that goes on
+  let lastEnds := match regions.back? with | some (_, b) => b ≥ cs.size | none => false
+  if !(carry && lastEnds) then open? := none; fence := none
+  let verso := lexSt == .normal && isDocLine text
+  return (out, { st with open?, fence, verso := st.verso || verso })
+
+/-- A Markdown line: everything but code (`string` spans); a blank line ends an open block. -/
+private def scanMarkdown (cs : Array Char) (ln : Nat) (st : MState) (mdSt : MarkdownLex.State)
+    (text : String) : Array MathSpan × MState := Id.run do
+  if skipWs cs 0 ≥ cs.size then return (#[], { st with open? := none })
+  let (spans, _) := MarkdownLex.scanLine mdSt text
+  let mut out : Array MathSpan := #[]
+  let mut open? := st.open?
+  let mut a := 0
+  let rules : Rules := { dollar := true, verso := false }
+  for s in spans do
+    if s.kind == .string then
+      if s.start > a then
+        let (sp, o) := scanRegion cs ln a s.start rules open?
+        out := out ++ sp; open? := o
+      -- code ends an open block
+      if s.start == 0 && s.stop ≥ cs.size then open? := none
+      a := max a s.stop
+  if a < cs.size then
+    let (sp, o) := scanRegion cs ln a cs.size rules open?
+    out := out ++ sp; open? := o
+  return (out, { st with open? })
+
+/-- Scan line `ln` (text `text`) of a document of kind `k`, starting in math state `st` and
+editor-scanner state `lexSt`: the spans that end on this line and the next line's state. -/
+def scanLine (k : DocLang) (lexSt : Scan.LineState) (st : MState) (ln : Nat) (text : String) :
+    Array MathSpan × MState :=
+  let cs := chars text
+  match k with
+  | .none => (#[], st)
+  | .markdown =>
+    let mdSt := match lexSt with | .markdown s => s | _ => .text
+    scanMarkdown cs ln st mdSt text
+  | .lean | .verso =>
+    if st.verso then scanVerso cs ln st else
+    let lx := match lexSt with | .lean s => s | _ => .normal
+    scanLean cs ln st lx text
+
+/-- Every line's spans (each span in the array of its `stopLine`). `lex` gives the Lean lexer's
+start state per line (`Lex.LexCache.build lines` when omitted); Markdown is lexed here. -/
+def scanLines (kind : DocLang) (lines : Array String) (lex : Lex.LexCache := Lex.LexCache.build lines) :
+    Array (Array MathSpan) := Id.run do
+  let mut st := MState.init kind
+  let mut md : MarkdownLex.State := .text
+  let mut out : Array (Array MathSpan) := Array.mkEmpty lines.size
+  for h : i in [0:lines.size] do
+    let text := lines[i]
+    let lexSt : Scan.LineState := match kind with
+      | .markdown => .markdown md
+      | _ => .lean (lex.starts.getD i .normal)
+    let (sp, st') := scanLine kind lexSt st i text
+    out := out.push sp
+    st := st'
+    if kind == .markdown then md := (MarkdownLex.scanLine md text).2
+  return out
+
+/-! ## The per-document cache -/
+
+/-- Spans of lines `[0, valid)` and the scanner state at the start of each of lines `[0, valid]`
+(`EditorDoc.math`, filled by `State.prepareFrame` from the highlight cache's lexer states). -/
+structure Cache where
+  kind : DocLang := .none
+  /-- The highlight cache's `gen` the spans were computed for. -/
+  gen : Nat := 0
+  /-- The lines the spans describe. -/
+  snap : Array String := #[]
+  spans : Array (Array MathSpan) := #[]
+  starts : Array MState := #[{}]
+deriving Inhabited
+
+/-- Lines with valid spans. -/
+def Cache.valid (c : Cache) : Nat := c.spans.size
+
+/-- The spans that end on line `l` (none when the line is not scanned yet). -/
+def Cache.on (c : Cache) (l : Nat) : Array MathSpan := c.spans.getD l #[]
+
+/-- Bring the cache to `lines` (highlight generation `gen`) and scan up to line `upTo`.
+`lexStart l` is the editor scanner's start state of line `l` (exact up to `upTo`). -/
+def Cache.ensure (c : Cache) (kind : DocLang) (gen : Nat) (lines : Array String)
+    (lexStart : Nat → Scan.LineState) (upTo : Nat) : Cache := Id.run do
+  let mut c := if c.kind != kind then { kind } else c
+  if kind == .none then return c
+  if c.gen != gen || c.snap.size != lines.size then
+    -- the first changed line: everything before it is still exact
+    let old := c.snap
+    let m := min old.size lines.size
+    let mut d := 0
+    while d < m && old[d]! == lines[d]! do d := d + 1
+    let a := if old.size == lines.size && d == m then c.valid else min d c.valid
+    c := { c with gen, snap := lines, spans := c.spans.extract 0 a, starts := c.starts.extract 0 (a + 1) }
+  if c.starts.isEmpty then c := { c with starts := #[MState.init kind] }
+  let stop := min (upTo + 1) lines.size
+  let mut spans := c.spans
+  let mut starts := c.starts
+  let mut i := spans.size
+  while i < stop do
+    let st := starts.getD i (MState.init kind)
+    let (sp, st') := scanLine kind (lexStart i) st i lines[i]!
+    spans := spans.push sp
+    starts := starts.push st'
+    i := i + 1
+  return { c with spans, starts }
+
+end Ideil.Lang.MathScan

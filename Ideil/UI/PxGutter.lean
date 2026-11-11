@@ -25,9 +25,11 @@ def groupOps (st : State) (p : PxLayout) : Array ChromeOp := Id.run do
   let col := l.gutter.x + numW + 1
   let bulb := st.lightbulbLine?
   let mut out := #[]
+  -- math preview: the rows of `viewRows` (a display block's rows have no marks)
+  let rows := st.viewRows l.gutter.h
   for r in [0:l.gutter.h] do
-    let line := st.scrollLine + r
-    if line ≥ st.buf.lineCount then break
+    let some (line, sub) := rows.rowAt r | break
+    if sub > 0 then continue
     let diags := st.diagsOnLine line
     let strong := diags.any (·.severity != .info)
     let isBulb := bulb == some line

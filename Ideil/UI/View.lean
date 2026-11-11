@@ -261,6 +261,24 @@ where
   let p : Pos := ⟨line, col⟩
   decide (a ≤ p) && decide (p < b)
 
+/-- Math preview: `cells` cells from (y, x) holding the Unicode approximation of `tex` (cut, or
+padded with blanks), in the editor's colours over `base`'s background. -/
+def drawMathCells (scr : Screen) (y x cells : Nat) (tex : String) (base : Style) : Screen := Id.run do
+  let style : Style := { base with italic := false, bold := false, underline := false }
+  let mut scr := scr
+  let mut cx := 0
+  for ch in (Ideil.Lang.TexUnicode.approx tex).toList do
+    let cw := charWidth ch
+    if cw == 0 then continue
+    if cx + cw > cells then break
+    scr := scr.set y (x + cx) { ch, style }
+    if cw == 2 then scr := scr.set y (x + cx + 1) { ch := ' ', style, cont := true }
+    cx := cx + cw
+  while cx < cells do
+    scr := scr.set y (x + cx) { ch := ' ', style }
+    cx := cx + 1
+  return scr
+
 /-- WP3-U4: the error lens of buffer line `line` on screen row `y`: the first line of the most
 severe diagnostic starting on that line, at `x + 2` (`x`: the cell after the drawn text), cut to
 the cells before `right`, in `th.lens sev` over the row's background `bg`. Nothing when the lens
@@ -295,8 +313,7 @@ bg (not on the cursor line), 6. selection bg, 7. find matches (`State.findMatche
 P2b), 10. diagnostics: underline, and error/warning set the fg to the `std` severity colour
 (info keeps a token fg). Without frame data (no `prepareFrame` since the last edit) layers 3-4
 are skipped. -/
-private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Screen := Id.run do
-  let line := s.scrollLine + r
+private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat) : Screen := Id.run do
   if line ≥ s.buf.lineCount then return scr
   let th := s.theme
   let y := l.text.y + r
@@ -337,7 +354,8 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
   let w := l.text.w
   let lineText := s.buf.getLine line
   let right := l.text.x + w
-  let chars := lineText.toList.drop s.scrollCol
+  -- math preview: the line through its display map (the identity without math)
+  let m := s.lineMap line
   -- layer 2: the cursor line's background (default in the terminal theme: nothing changes)
   let onCur := line == cur.line && th.currentLineBg != .default
   let base : Style := if onCur then { th.editor with bg := th.currentLineBg } else th.editor
@@ -375,60 +393,71 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
     if p.line == line then some (p.col, p.col + n) else none
   let mut col := s.scrollCol
   let mut x := l.text.x
-  for ch in chars do
+  for seg in m.segs do
     if x ≥ right then break
-    let mut style : Style := base
-    -- 3-4: token colour
-    while h : si < spans.size do
-      if spans[si].stop ≤ col then si := si + 1 else break
-    if h : si < spans.size then
-      let sp := spans[si]
-      if sp.start ≤ col then
-        let t := th.token sp.kind
-        style := { style with fg := if t.fg == .default then style.fg else t.fg,
-                              bold := style.bold || t.bold, italic := style.italic || t.italic }
-    -- 5
-    if col ≥ trail then style := { style with bg := th.trailingWsBg }
-    -- 6
-    if selFrom ≤ col && col < selTo then
-      style := { style with bg := selBg, reverse := th.selection.reverse }
-    -- 7
-    if finds.any (fun (a, b) => inRange a b line col) then
-      style := match findCur with
-        | some (a, b) =>
-          if inRange a b line col then { style with bg := th.findCurrentBg }
-          else { style with bg := th.findMatchBg }
-        | none => { style with bg := th.findMatchBg }
-    -- 8
-    if brackets.contains col then style := { style with bold := true, bg := th.bracketMatchBg }
-    -- 9
-    if let some (a, b) := abbrev? then
-      if a ≤ col && col < b then style := { style with underline := true, fg := th.abbrevFg }
-    -- 10: diagnostics last, most severe first (the first covering one wins); error and
-    -- warning keep today's `std` fg, info keeps a token colour
-    for d in diags do
-      if d.covers line col then
-        let ds := th.diag d.severity
-        let fg := match d.severity with
-          | .info => if style.fg == base.fg then ds.fg else style.fg
-          | _ => ds.fg
-        style := { style with fg, underline := ds.underline || style.underline }
-        break
-    let ch := if ch.toNat < 0x20 || ch.toNat == 0x7f then ' ' else ch
-    -- x advances by the cell width (WP2-D): a wide glyph and its continuation share the
-    -- style (so an underline covers both), a zero-width mark is dropped, a wide glyph
-    -- that does not fit before the right edge shows as a space
-    let cw := charWidth ch
-    if cw == 2 then
-      if x + 2 > right then
-        scr := scr.set y x { ch := ' ', style }
-      else
-        scr := scr.set y x { ch, style }
-        scr := scr.set y (x + 1) { ch := ' ', style, cont := true }
-    else if cw == 1 then
-      scr := scr.set y x { ch, style }
-    col := col + 1
-    x := x + cw
+    match seg with
+    | .conceal sp cells =>
+      -- math preview: the formula's cells (the approximation; M2 lays its bitmap over them)
+      scr := drawMathCells scr y x (min cells (right - x)) sp.tex base
+      x := x + cells
+      col := sp.stop
+    | .text a b =>
+      col := a
+      for i in [a:b] do
+        let ch := m.chars[i]!
+        if x ≥ right then break
+        let mut style : Style := base
+        -- 3-4: token colour
+        while h : si < spans.size do
+          if spans[si].stop ≤ col then si := si + 1 else break
+        if h : si < spans.size then
+          let sp := spans[si]
+          if sp.start ≤ col then
+            let t := th.token sp.kind
+            style := { style with fg := if t.fg == .default then style.fg else t.fg,
+                                  bold := style.bold || t.bold, italic := style.italic || t.italic }
+        -- 5
+        if col ≥ trail then style := { style with bg := th.trailingWsBg }
+        -- 6
+        if selFrom ≤ col && col < selTo then
+          style := { style with bg := selBg, reverse := th.selection.reverse }
+        -- 7
+        if finds.any (fun (a, b) => inRange a b line col) then
+          style := match findCur with
+            | some (a, b) =>
+              if inRange a b line col then { style with bg := th.findCurrentBg }
+              else { style with bg := th.findMatchBg }
+            | none => { style with bg := th.findMatchBg }
+        -- 8
+        if brackets.contains col then style := { style with bold := true, bg := th.bracketMatchBg }
+        -- 9
+        if let some (a, b) := abbrev? then
+          if a ≤ col && col < b then style := { style with underline := true, fg := th.abbrevFg }
+        -- 10: diagnostics last, most severe first (the first covering one wins); error and
+        -- warning keep today's `std` fg, info keeps a token colour
+        for d in diags do
+          if d.covers line col then
+            let ds := th.diag d.severity
+            let fg := match d.severity with
+              | .info => if style.fg == base.fg then ds.fg else style.fg
+              | _ => ds.fg
+            style := { style with fg, underline := ds.underline || style.underline }
+            break
+        let ch := if ch.toNat < 0x20 || ch.toNat == 0x7f then ' ' else ch
+        -- x advances by the cell width (WP2-D): a wide glyph and its continuation share the
+        -- style (so an underline covers both), a zero-width mark is dropped, a wide glyph
+        -- that does not fit before the right edge shows as a space
+        let cw := charWidth ch
+        if cw == 2 then
+          if x + 2 > right then
+            scr := scr.set y x { ch := ' ', style }
+          else
+            scr := scr.set y x { ch, style }
+            scr := scr.set y (x + 1) { ch := ' ', style, cont := true }
+        else if cw == 1 then
+          scr := scr.set y x { ch, style }
+        col := col + 1
+        x := x + cw
   -- the selected line break after the text
   if selFrom ≤ col && col < selTo && x < right then
     scr := scr.set y x { ch := ' ', style := { base with bg := selBg, reverse := th.selection.reverse } }
@@ -458,12 +487,30 @@ private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Sc
       if cell.ch != ' ' then continue
       scr := scr.set y gx { ch := '│', style := { cell.style with fg := th.indentGuide.fg } }
   -- WP3-U4: the error lens after the text (never on a `»` row)
-  scr := drawLens scr s line y x right base.bg (w > 1 && listWidth chars > w) w
-  if w > 1 && listWidth chars > w then
+  scr := drawLens scr s line y x right base.bg (w > 1 && m.cells > w) w
+  if w > 1 && m.cells > w then
     scr := scr.set y (right - 1) { ch := '»', style := mark }
   if w > 1 && s.scrollCol > 0 && len > 0 then
     scr := scr.set y l.text.x { ch := '«', style := mark }
   return scr
+
+/-- One editor row `r` showing buffer line `scrollLine + r` (the theme editor's sample). -/
+private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Screen :=
+  drawEditorLine scr s l r (s.scrollLine + r)
+
+/-- Math preview: block row `k` (from 1) below buffer line `line` on screen row `r`: the `k`-th
+display formula ending on the line, indented two cells past the line's leading blanks. -/
+private def drawMathBlockRow (scr : Screen) (s : State) (l : Layout) (r line k : Nat) : Screen :=
+  match s.displaySpan? line k with
+  | none => scr
+  | some sp =>
+    let lead := ((s.buf.getLine sp.line).toList.takeWhile (· == ' ')).length + 2
+    if lead < s.scrollCol then scr else
+    let x := l.text.x + (lead - s.scrollCol)
+    let right := l.text.x + l.text.w
+    if x ≥ right then scr else
+    let n := listWidth (Ideil.Lang.TexUnicode.approx sp.tex).toList
+    drawMathCells scr (l.text.y + r) x (min n (right - x)) sp.tex s.theme.editor
 
 /-- Tab bar (shown from 2 open documents, WP2-C): one label per document (` name* ` when
 dirty, `EditorDoc.tabLabel`), the active one in `tabActive`. -/
@@ -643,10 +690,15 @@ def drawEditor (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   if let some src := s.cur.kind.markdownSrc? then return drawMarkdown scr s l src  -- round 4 C2
   if s.cur.kind.isWeb then return RunWebTab.draw scr s l  -- round 5 B8: toolbar + the native page
   let mut scr := scr
+  -- math preview: rows through `viewRows` (one row per line without display math)
+  let rows := s.viewRows l.text.h
   for r in [0:l.text.h] do
     scr := match s.cur.kind with  -- WP3-U7: a diff tab draws side by side
       | .diff d => drawDiffRow scr s l d r
-      | _ => drawEditorRow scr s l r
+      | _ => match rows.rowAt r with
+        | some (line, 0) => drawEditorLine scr s l r line
+        | some (line, k) => drawMathBlockRow scr s l r line k
+        | none => scr
   return scr
 
 /-- WP3-U1: the pane border cells: `│` in the terminal, blank in the GUI (where
@@ -1212,12 +1264,11 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   let p := s.buf.cur
   -- the editor cursor, unless the wheel scrolled it out of view
   let t := l.text
-  -- x in cells: the width of the line from `scrollCol` to the cursor (WP2-D)
-  let seg := ((s.buf.getLine p.line).toList.drop s.scrollCol).take (p.col - s.scrollCol)
-  let cx := listWidth seg + (p.col - s.scrollCol - seg.length)
-  let cursor := if p.line < s.scrollLine || p.line ≥ s.scrollLine + t.h || p.col < s.scrollCol
-      || cx > t.w then none
-    else some (t.y + p.line - s.scrollLine, t.x + cx)
+  -- x in cells: the width of the line from `scrollCol` to the cursor (WP2-D), through the
+  -- display map (`State.editorCellOff?`, shared with `cellOf`)
+  let cursor := match s.editorCellOff? t.h p with
+    | some (cx, ry) => if cx > t.w then none else some (t.y + ry, t.x + cx)
+    | none => none
   -- WP3-U7: in a diff tab the cursor is on the right half
   let cursor := if !s.cur.kind.isDiff then cursor else
     cursor.bind fun (y, x) => let x := x + t.w / 2 + 1; if x < t.x + t.w then some (y, x) else none

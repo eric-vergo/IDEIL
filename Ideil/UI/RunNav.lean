@@ -334,20 +334,20 @@ def hoverRestMs : Nat := 600
 def bufPosAt (s : State) (col row : Nat) : Option Pos :=
   let l := layout s
   if l.hit col row != some .text then none else
-  let line := s.scrollLine + (row - l.text.y)
-  if line ≥ s.buf.lineCount then none else
-  let cs := (s.buf.getLine line).toList.drop s.scrollCol
-  let c := s.scrollCol + Ideil.Term.listColAtWidth cs (col - l.text.x)
-  if c ≥ (s.buf.getLine line).length then none else some ⟨line, c⟩
+  -- math preview: rows and columns through the display map (a block row is no text position)
+  match (s.viewRows l.text.h).rowAt (row - l.text.y) with
+  | some (line, 0) =>
+    let c := (s.lineMap line).toBuffer (col - l.text.x) 0
+    if c ≥ (s.buf.getLine line).length then none else some ⟨line, c⟩
+  | _ => none
 
 -- M1 begin: the popups' rectangles (were in `View.lean`) and their mouse
 
 /-- Screen cell of buffer position `p` in the text area, when it is visible. -/
 def _root_.Ideil.UI.cellOf (s : State) (l : Layout) (p : Pos) : Option (Nat × Nat) :=
-  if p.line < s.scrollLine || p.line ≥ s.scrollLine + l.text.h || p.col < s.scrollCol then none else
-  let seg := ((s.buf.getLine p.line).toList.drop s.scrollCol).take (p.col - s.scrollCol)
-  let cx := listWidth seg + (p.col - s.scrollCol - seg.length)
-  if cx ≥ l.text.w then none else some (l.text.x + cx, l.text.y + p.line - s.scrollLine)
+  match s.editorCellOff? l.text.h p with
+  | some (cx, ry) => if cx ≥ l.text.w then none else some (l.text.x + cx, l.text.y + ry)
+  | none => none
 
 /-- The hover box's rectangle (empty when its anchor is not visible); M1: one more row for the
 `Go to Definition` link when there is one. -/

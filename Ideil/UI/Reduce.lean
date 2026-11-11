@@ -462,16 +462,27 @@ def dropStaleAbbrev (s : State) : State :=
 
 /-! ## Mouse -/
 
+/-- Put the cursor on line `line` under screen column `col` of the text area. -/
+def placeCursorOn (s : State) (line col : Nat) (frac : Nat) : State :=
+  let t := (layout s).text
+  -- screen cells to a codepoint index: a click on either half of a wide glyph lands on it (WP2-D);
+  -- F-3 (QA8-305): with the point inside the cell (GUI), the nearest glyph boundary; math preview:
+  -- through the display map (a concealed formula: its start or its end)
+  let c := (s.lineMap line).toBuffer (col - t.x) frac
+  { s.setBuf (s.buf.setCursor ⟨line, c⟩) with focus := .editor }
+
 /-- Put the cursor on the buffer cell under screen cell (col, row) of the text area. -/
 def placeCursor (s : State) (col row : Nat) (frac : Nat := 0) : State :=
   let t := (layout s).text
-  let line := min (s.scrollLine + (row - t.y)) (s.buf.lineCount - 1)
-  -- screen cells to a codepoint index: a click on either half of a wide glyph lands on it (WP2-D);
-  -- F-3 (QA8-305): with the point inside the cell (GUI), the nearest glyph boundary
-  let cs := (s.buf.getLine line).toList.drop s.scrollCol
-  let c := s.scrollCol + (if frac == 0 then Ideil.Term.listColAtWidth cs (col - t.x)
-    else Ideil.Term.listColNearest cs ((col - t.x) * 100 + min frac 99))
-  { s.setBuf (s.buf.setCursor ⟨line, c⟩) with focus := .editor }
+  -- math preview: a press on a display block's row puts the caret on its formula (revealing it)
+  match (s.viewRows t.h).rowAt (row - t.y) with
+  | some (line, k) =>
+    if k > 0 then
+      match s.displaySpan? line k with
+      | some sp => { s.setBuf (s.buf.setCursor ⟨sp.line, sp.srcStart⟩) with focus := .editor }
+      | none => { s.setBuf (s.buf.setCursor ⟨line, 0⟩) with focus := .editor }
+    else s.placeCursorOn line col frac
+  | none => s.placeCursorOn (min (s.scrollLine + (row - t.y)) (s.buf.lineCount - 1)) col frac
 
 /-- A left press in the text: 1 click places the cursor and starts a selection drag (Shift
 extends the selection instead), 2 select the word, 3 the line. Closes the undo group. -/

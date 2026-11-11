@@ -28,6 +28,7 @@ import Ideil.UI.MarkdownState
 import Ideil.UI.Scratch  -- round 4 B6
 import Ideil.UI.UiText  -- round 5 V1
 import Ideil.UI.BlueprintFresh  -- round 5 B9
+import Ideil.UI.DisplayMap
 
 /-!
 # Editor state
@@ -593,6 +594,13 @@ structure EditorDoc where
   symbol each time the breadcrumbs, the outline section and the targets ask. -/
   encCache : Option (Pos × UInt64 × Array UISymbol) := none
   -- WP5-O1 end
+  -- math preview begin
+  /-- The math spans of the tab (`State.prepareFrame`; `docs/decisions/WP6-M1-display-map.md`). -/
+  math : Ideil.Lang.MathScan.Cache := {}
+  /-- The display column up / down keep with the math preview on, for the caret position the last
+  vertical move left (any other caret change makes it stale). -/
+  goalDisp : Option (Pos × Nat) := none
+  -- math preview end
 deriving Inhabited
 
 /-- F-3 (QA7-301/306): a tab with no file behind it: File > New File's `untitled-N.lean`
@@ -940,6 +948,11 @@ structure State where
   chrome; the cell list keeps every row). -/
   listCollapsed : Array System.FilePath := #[]
   -- V7 end
+  -- math preview begin
+  /-- Inline math preview (`mathPreview` in the UI config, Lean: Toggle Math Preview): TeX in
+  comments, Markdown and Verso text drawn rendered while the caret is outside it. -/
+  mathPreview : Bool := false
+  -- math preview end
 deriving Inhabited
 
 namespace State
@@ -989,6 +1002,67 @@ def selection? (s : State) : Option (Pos × Pos) :=
     let (x, y) := s.buf.ordered a s.buf.cur
     if x == y then none else some (x, y)
   | none => none
+
+-- math preview begin
+
+/-- The math preview applies to the active tab: the setting is on and the tab is a text tab of a
+language with math (Lean, Markdown). -/
+def mathActive (s : State) : Bool :=
+  s.mathPreview && s.cur.kind == .text && Ideil.Lang.MathScan.DocLang.ofLang s.cur.lang != .none
+
+/-- The ranges that reveal a math span besides the caret and the selection: the diagnostics and the
+current find match. -/
+def mathTouch (s : State) : Array (Pos × Pos) :=
+  let ds := s.diagnostics.map fun d => (d.start, d.stop)
+  match s.find?.bind fun f => if f.forPath != s.doc.path then none else f.currentMatch? with
+  | some m => ds.push m
+  | none => ds
+
+/-- Whether span `sp` shows its source (`spanRevealed` with the active tab's caret, selection,
+diagnostics, find match and horizontal scroll). -/
+def revealed (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Bool :=
+  spanRevealed sp s.buf.cur s.selection? s.mathTouch s.scrollCol
+
+/-- The display map of buffer line `line` shown from buffer column `origin`: the identity unless the
+math preview is active and the line ends spans. -/
+def lineMapAt (s : State) (line origin : Nat) : LineMap :=
+  let text := s.buf.getLine line
+  if !s.mathActive then LineMap.identity line text origin else
+  let spans := s.cur.math.on line
+  if spans.isEmpty then LineMap.identity line text origin else
+  let touch := s.mathTouch
+  let sel := s.selection?
+  let cur := s.buf.cur
+  LineMap.build line text spans origin fun sp => spanRevealed sp cur sel touch origin
+
+/-- The display map of buffer line `line` at the editor's horizontal scroll. -/
+def lineMap (s : State) (line : Nat) : LineMap := s.lineMapAt line s.scrollCol
+
+/-- Block rows below line `l` (display math ending on it; 0 with the preview off). -/
+def mathExtraRows (s : State) (l : Nat) : Nat :=
+  if !s.mathActive then 0 else ((s.cur.math.on l).filter (·.display)).size
+
+/-- The editor's screen rows for a text area of `h` rows. -/
+def viewRows (s : State) (h : Nat) : ViewRows :=
+  if !s.mathActive then ViewRows.build s.scrollLine h s.buf.lineCount
+  else ViewRows.build s.scrollLine h s.buf.lineCount s.mathExtraRows
+
+/-- The cell of buffer position `p` in a text area of `h` rows, as offsets `(cells right of the
+area's left edge, row)`, when its line is on screen and `p` is not left of the horizontal scroll
+(the caller checks the width). The one mapping behind the cursor, `cellOf`, popups and menus. -/
+def editorCellOff? (s : State) (h : Nat) (p : Pos) : Option (Nat × Nat) :=
+  if p.col < s.scrollCol then none else
+  if !s.mathActive then
+    if p.line < s.scrollLine || p.line ≥ s.scrollLine + h then none else
+    some ((s.lineMap p.line).toDisplay p.col, p.line - s.scrollLine)
+  else
+  (s.viewRows h).rowOf? p.line |>.map fun r => ((s.lineMap p.line).toDisplay p.col, r)
+
+/-- The `k`-th display span (from 1) ending on line `l`. -/
+def displaySpan? (s : State) (l k : Nat) : Option Ideil.Lang.MathScan.MathSpan :=
+  ((s.cur.math.on l).filter (·.display))[k - 1]?
+
+-- math preview end
 
 /-! ### Round 4 C4: editor groups -/
 
@@ -1376,9 +1450,23 @@ def ensureVisible (s : State) : State :=
       min (p.line - h / 2) (s.buf.lineCount - min s.buf.lineCount h)
     else if p.line < s.scrollLine then p.line
     else if p.line ≥ s.scrollLine + h then p.line + 1 - h else s.scrollLine
+  -- math preview: display blocks take rows, so the caret's row is counted from the top
+  let sl := if !s.mathActive || p.line < sl then sl else Id.run do
+    let mut sl := sl
+    let mut rows := (List.range (p.line - sl)).foldl (fun n i => n + 1 + s.mathExtraRows (sl + i)) 0
+    while rows ≥ h && sl < p.line do
+      rows := rows - (1 + s.mathExtraRows sl)
+      sl := sl + 1
+    return sl
   -- horizontal scroll in cells (WP2-D): advance `scrollCol` (a codepoint index) until the
   -- cells from it to the cursor leave room for the cursor's own cell
-  let sc := if p.col < s.scrollCol then p.col else Id.run do
+  let sc := if p.col < s.scrollCol then p.col
+    else if s.mathActive && !(s.lineMap p.line).isIdentity then Id.run do
+      -- math preview: the cells through the map at each candidate scroll
+      let mut sc := s.scrollCol
+      while sc < p.col && (s.lineMapAt p.line sc).toDisplay p.col ≥ w do sc := sc + 1
+      return sc
+    else Id.run do
     let seg := ((s.buf.getLine p.line).toList.drop s.scrollCol).take (p.col - s.scrollCol)
     let mut sc := s.scrollCol
     -- columns past the end of the line count one cell each
@@ -1534,8 +1622,14 @@ the text area. Empty when the anchor is scrolled out of view. -/
 def popupRect (s : State) (p : Popup) : Rect :=
   let t := (layout s).text
   if p.anchor.line < s.scrollLine || p.anchor.col < s.scrollCol then {} else
-  let ay := t.y + p.anchor.line - s.scrollLine
-  let ax := t.x + p.anchor.col - s.scrollCol
+  -- math preview: through the display map (the anchor's own cell and row)
+  let off := if !s.mathActive then some (p.anchor.col - s.scrollCol, p.anchor.line - s.scrollLine)
+    else s.editorCellOff? t.h p.anchor
+  match off with
+  | none => {}
+  | some (dx, dy) =>
+  let ay := t.y + dy
+  let ax := t.x + dx
   if ay ≥ t.y + t.h || ax ≥ t.x + t.w then {} else
   let w := min (max p.width 1) t.w
   let x := min ax (t.x + t.w - w)
@@ -1654,7 +1748,7 @@ lines up to the last visible row (and the cursor line), compute the visible rows
 the semantic overlay, and the matching bracket pair at the cursor. The only place that lexes;
 both shells call it right before `render` (`App.tickOnce`). -/
 def prepareFrameGroup (s : State) : State :=
-  s.modifyDoc fun d =>
+  (s.modifyDoc fun d =>
     let d := d.refreshEnc  -- F-3 (QA8-318)
     -- Round 4 C1: a language change starts the cache over
     let d := if d.hl.lang != d.lang then { d with hl := HighlightCache.forLang d.lang } else d
@@ -1675,7 +1769,19 @@ def prepareFrameGroup (s : State) : State :=
     let key := some (hl.gen, cur)
     let (bracket?, bracketKey) := if hl.bracketKey == key then (hl.bracket?, key)
       else (Ideil.Edit.Brackets.matchAt lines hl.startOfLean cur, key)
-    { d with hl := { hl with visFrom := first, vis, visGen := hl.gen, bracket?, bracketKey } }
+    -- math preview: the spans of the lines lexed above
+    let kind := if s.mathPreview && d.kind == .text then Ideil.Lang.MathScan.DocLang.ofLang d.lang
+      else .none
+    let math := if kind == .none && d.math.kind == .none then d.math
+      else d.math.ensure kind hl.gen lines hl.startState (max (stop - 1) cur.line)
+    { d with hl := { hl with visFrom := first, vis, visGen := hl.gen, bracket?, bracketKey }, math })
+  |> fun s' =>
+    -- math preview: an edit can change the block rows above the caret; keep the caret on screen
+    if !s'.mathActive || s'.cur.math.gen == s.cur.math.gen then s' else
+    let p := s'.buf.cur
+    let h := (layout s').text.h
+    if p.line < s'.scrollLine || p.line ≥ s'.scrollLine + h || ((s'.viewRows h).rowOf? p.line).isSome then s'
+    else s'.ensureVisible
 
 /-- `prepareFrameGroup` for the focused group and (round 4 C4) the other group's visible tab. -/
 def prepareFrame (s : State) : State :=
