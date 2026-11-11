@@ -55,7 +55,7 @@ No product change made.
 ## Measured
 | suite | before (unprotected) | after |
 |---|---|---|
-| `qa.sh` pty stage (F-1's run, 2026-11-11 07:29-07:36) | 5 dumps seen (1 × 2 GiB complete, 4 left in `new/`) | not yet run (see status) |
+| `qa.sh` pty stage (F-1's run, 2026-11-11 07:29-07:36) | 5 dumps seen (1 × 2 GiB complete, 4 left in `new/`) | full `qa.sh` 2026-11-11 (694 s, pty Ran 225 OK): `crashdump=ok`, 0 new dumps |
 | `tests/engine/run.sh` | 1 supervised-worker abort per run (by code) | 300 passed, 0 new dumps |
-| `gui-smoke.sh` | 0 (F-1's concurrent run) | not yet run |
+| `gui-smoke.sh` | 0 (F-1's concurrent run) | PASS, 0 new dumps (also gui-regress, bundle-app --test, mac-menu-check, mac-smoke: 0) |
 | `tests/pty/test_crash.py` alone (11 tests, harness_py detach only) | 3-5 aborts per run (by code) | OK, 0 new dumps |

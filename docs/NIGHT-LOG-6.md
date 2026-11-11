@@ -99,3 +99,11 @@ only).
   VersoBlueprint `9624b32a`, sites rebuilt; in-app edit→reload ≈ 4.7 s Rokicki, ≈ 3.3–3.7 s Noperthedron (first edit of a
   session 55.7 s / 34.3 s). qa.sh merged: all ok but `docs` (**disk full**, 458 MiB free); GUI suites not completed.
   Status `docs/status/WP6-F1.md`.
+- 2026-11-11 12:40 T0+X1 (Opus, `wt-x1` from `44143e3`, main `2536560` merged `e6a2cd6`; head see status): after the
+  restart `/tmp/rok5`, `/tmp/noper5`, `/tmp/ideil-preflight-mathlib` recreated on the pins (Mathlib `56a00585`, verso
+  `bcdd9406`, VersoBlueprint `9624b32a`, subverso `7202fb62`) from local clones and `~/.cache/mathlib`: 25 MiB received
+  (hotspot), sites built; offline recipe in PLAN-6. 1x display: goldens had been skipped (exit 0) and one probe passed by
+  erroring; `IDEIL_GUI_SCALE=2` now renders a 2x offscreen frame (`c/ideil_gui_scale.c`), goldens 9/9 at 0 px.
+  Acceptance: qa.sh all ok but `theme-sync` (VS Code updated to 1.146.0, generator cannot read it), `crashdump=ok`;
+  engine 300/0; gui-smoke, gui-regress, bundle --test, mac-menu-check (after a wait-for-menu fix), mac-smoke PASS;
+  0 new crash dumps in every run. Status `docs/status/WP6-T0.md`, `docs/status/WP6-X1.md`.

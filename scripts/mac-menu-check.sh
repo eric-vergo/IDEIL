@@ -38,6 +38,10 @@ sleep 4
 pid="$(bash "$here/mac-drive.sh" pid 2>/dev/null)"
 if [ -z "$pid" ] || [ "$pid" = "$before" ]; then echo "mac-menu-check: FAIL (the app did not start)"; exit 1; fi
 export IDEIL_PID="$pid"
+# round 6 T0: wait for the menu bar (up to 20 s more) instead of trusting the 4 s: on 2026-11-11 it was not
+# there after 4 s twice in a row, and the later steps passed
+t=0; while [ $t -lt 40 ] && [ -z "$(bash "$here/mac-drive.sh" menus 2>/dev/null)" ]; do sleep 0.5; t=$((t + 1)); done
+echo "mac-menu-check: menu bar after $((4 + t / 2)).$(( (t % 2) * 5 )) s"
 fail=0
 step() { echo "  $1: $2${3:+ ($3)}"; [ "$2" = PASS ] || fail=1; }
 
