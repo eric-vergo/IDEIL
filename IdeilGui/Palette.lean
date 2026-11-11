@@ -1,4 +1,5 @@
 import Ideil.UI.ThemeSpec
+import Ideil.Core.Hex
 
 /-!
 # The GUI's palette from the theme (round 5 V2)
@@ -51,8 +52,6 @@ def ofTheme (t : Theme) : Array UInt32 :=
 
 /-- `#RRGGBB` of a word (logs, tests). -/
 def hexOf (w : UInt32) : String :=
-  let d := "0123456789ABCDEF".toList.toArray
-  let h (v : UInt32) := String.ofList [d[(v.toNat / 16) % 16]!, d[v.toNat % 16]!]
-  "#" ++ h (w >>> 24) ++ h ((w >>> 16) &&& 0xFF) ++ h ((w >>> 8) &&& 0xFF)
+  Ideil.Core.Hex.rgbHexUpper (w >>> 24).toNat ((w >>> 16) &&& 0xFF).toNat ((w >>> 8) &&& 0xFF).toNat
 
 end IdeilGui.Palette

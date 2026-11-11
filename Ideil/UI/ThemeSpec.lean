@@ -2,6 +2,7 @@ import Ideil.UI.ThemeSlot
 import Ideil.UI.ThemeVsCode
 import Ideil.UI.Theme
 import Ideil.Term.Ansi
+import Ideil.Core.Hex
 
 /-!
 # Theme specs (WP3-U10a)
@@ -135,28 +136,17 @@ private def hex (v : Nat) : Color :=
 
 -- Round 5 V2: VS Code tables -> styles --------------------------------------------------------
 
-private def hexNibble? (c : Char) : Option Nat :=
-  if '0' ≤ c && c ≤ '9' then some (c.toNat - '0'.toNat)
-  else if 'a' ≤ c && c ≤ 'f' then some (c.toNat - 'a'.toNat + 10)
-  else if 'A' ≤ c && c ≤ 'F' then some (c.toNat - 'A'.toNat + 10)
-  else none
-
 /-- The bytes of `#RRGGBB` / `#RRGGBBAA` (`none` otherwise). -/
 def hexBytes? (t : String) : Option (Array Nat) :=
   match t.toList with
   | '#' :: cs =>
     if cs.length != 6 && cs.length != 8 then none else
     let rec go : List Char → Option (List Nat)
-      | a :: b :: rest => do return ((← hexNibble? a) * 16 + (← hexNibble? b)) :: (← go rest)
+      | a :: b :: rest => do return ((← Ideil.Core.Hex.hexVal? a) * 16 + (← Ideil.Core.Hex.hexVal? b)) :: (← go rest)
       | [] => some []
       | _ => none
     (go cs).map (·.toArray)
   | _ => none
-
-private def hexDigitsU : Array Char := "0123456789ABCDEF".toList.toArray
-
-private def hexByte (v : Nat) : String :=
-  String.ofList [hexDigitsU[v / 16 % 16]!, hexDigitsU[v % 16]!]
 
 /-- Round 5 V2: a VS Code colour pre-blended onto `base` (`#RRGGBB`): with the alpha byte `a`,
 each channel is `(c·a + b·(255 − a) + 127) / 255`; an opaque colour is returned unchanged
@@ -165,9 +155,9 @@ each channel is `(c·a + b·(255 − a) + 127) / 255`; an opaque colour is retur
 def _root_.Ideil.UI.ThemeVsCode.blend (c base : String) : String :=
   match hexBytes? c, hexBytes? base with
   | some #[r, g, b, a], some bs =>
-    let ch (x k : Nat) := hexByte ((x * a + k * (255 - a) + 127) / 255)
+    let ch (x k : Nat) := Ideil.Core.Hex.hexByteUpper ((x * a + k * (255 - a) + 127) / 255)
     "#" ++ ch r (bs.getD 0 0) ++ ch g (bs.getD 1 0) ++ ch b (bs.getD 2 0)
-  | some #[r, g, b], _ => "#" ++ hexByte r ++ hexByte g ++ hexByte b
+  | some #[r, g, b], _ => Ideil.Core.Hex.rgbHexUpper r g b
   | _, _ => c
 
 /-- A row's style: the blended colours (`""`: the default) and the flags. -/
@@ -390,29 +380,18 @@ def complete (sp : ThemeSpec) : ThemeSpec :=
 
 -- Text format -------------------------------------------------------------------------------
 
-private def hexDigits : Array Char := "0123456789ABCDEF".toList.toArray
-
-private def hex2 (v : UInt8) : String :=
-  String.ofList [hexDigits[v.toNat / 16]!, hexDigits[v.toNat % 16]!]
-
 def colorStr : Color → String
   | .default => "default"
   | .std n => s!"std:{n}"
   | .bright n => s!"bright:{n}"
   | .idx n => s!"idx:{n}"
-  | .rgb r g b => "#" ++ hex2 r ++ hex2 g ++ hex2 b
-
-private def hexVal? (c : Char) : Option Nat :=
-  if '0' ≤ c && c ≤ '9' then some (c.toNat - '0'.toNat)
-  else if 'a' ≤ c && c ≤ 'f' then some (c.toNat - 'a'.toNat + 10)
-  else if 'A' ≤ c && c ≤ 'F' then some (c.toNat - 'A'.toNat + 10)
-  else none
+  | .rgb r g b => Ideil.Core.Hex.rgbHexUpper r.toNat g.toNat b.toNat
 
 /-- `#rrggbb`, `idx:N`, `std:N`, `bright:N`, `default`. -/
 def parseColor? (t : String) : Option Color :=
   match t.toList with
   | ['#', a, b, c, d, e, f] => do
-    let v ← [a, b, c, d, e, f].foldlM (fun acc ch => return acc * 16 + (← hexVal? ch)) 0
+    let v ← [a, b, c, d, e, f].foldlM (fun acc ch => return acc * 16 + (← Ideil.Core.Hex.hexVal? ch)) 0
     return hex v
   | _ =>
     if t == "default" then some .default else

@@ -1,4 +1,5 @@
 import Ideil.UI.App
+import Ideil.Core.Hex
 import IdeilGui.Stub
 import IdeilGui.Palette
 
@@ -46,6 +47,15 @@ def hexTests (check : Check) : IO Unit := do
     match Regex.compile src true with | .ok r => r.findAll line | .error _ => #[]
   check "hex: regex \\x and \\u escapes either case"
     (rx "\\x41\\x6a" "zAj" == #[(1, 3)] && rx "\\u00E9" "é" == #[(0, 1)] && rx "\\u{1F600}" "😀" == #[(0, 1)]) ""
+  -- the shared module itself
+  check "hex: Core.Hex.hexVal? digits and letters"
+    ((("09afAFgG/:@`".toList).map Hex.hexVal?) ==
+      [some 0, some 9, some 10, some 15, some 10, some 15, none, none, none, none, none, none]) ""
+  check "hex: Core.Hex.hexByteUpper takes the byte modulo 256"
+    (Hex.hexByteUpper 0 == "00" && Hex.hexByteUpper 255 == "FF" && Hex.hexByteUpper 0x1A0 == "A0") ""
+  check "hex: Core.Hex.hexLower pads, never cuts"
+    (Hex.hexLower 0xab 4 == "00ab" && Hex.hexLower 0xabc 2 == "abc" && Hex.hexLower 0 0 == "0") ""
+  check "hex: Core.Hex.rgbHexUpper" (Hex.rgbHexUpper 1 0xab 255 == "#01ABFF") ""
 
 end R6B2Helpers
 

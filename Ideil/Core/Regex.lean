@@ -1,3 +1,4 @@
+import Ideil.Core.Hex
 /-!
 # Regular expressions without backtracking
 
@@ -221,17 +222,11 @@ private def peekAt? (k : Nat) : P (Option Char) := do
 
 private def bump : P Unit := modify fun s => { s with i := s.i + 1 }
 
-private def hexVal (c : Char) : Option Nat :=
-  if c.isDigit then some (c.toNat - '0'.toNat)
-  else if 'a' ≤ c && c ≤ 'f' then some (c.toNat - 'a'.toNat + 10)
-  else if 'A' ≤ c && c ≤ 'F' then some (c.toNat - 'A'.toNat + 10)
-  else none
-
 /-- `n` hex digits as a character (after `\x` / `\u`). -/
 private def hexDigits (n : Nat) (what : String) : P Char := do
   let mut v := 0
   for _ in [0:n] do
-    match (← peek?).bind hexVal with
+    match (← peek?).bind Hex.hexVal? with
     | some d => v := v * 16 + d; bump
     | none => throw s!"bad {what} escape"
   return Char.ofNat v
@@ -244,7 +239,7 @@ private partial def hexBraced : P Char := do
     match ← peek? with
     | some '}' => bump; break
     | some c =>
-      match hexVal c with
+      match Hex.hexVal? c with
       | some d => v := v * 16 + d; n := n + 1; bump
       | none => throw "bad \\u{} escape"
     | none => throw "bad \\u{} escape"

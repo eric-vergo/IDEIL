@@ -4,6 +4,7 @@ import Ideil.Rt.IO
 import Ideil.Project.Workspace
 import Ideil.Project.Session
 import Ideil.UI.BlueprintFresh
+import Ideil.Core.Hex
 
 /-!
 # Blueprint freshness: the fingerprint and its cache (round 5 B9)
@@ -149,8 +150,7 @@ deriving Repr, BEq, Inhabited, ToJson, FromJson
 
 /-- `ByteArray.hash` as 16 hex digits. -/
 def hex (h : UInt64) : String :=
-  let s := String.ofList (Nat.toDigits 16 h.toNat)
-  "".pushn '0' (16 - s.length) ++ s
+  Ideil.Core.Hex.hexLower h.toNat 16
 
 /-- Mix `(key, hash)` pairs, in the given order, into one hash. -/
 def combine (pairs : Array (String × UInt64)) : UInt64 :=

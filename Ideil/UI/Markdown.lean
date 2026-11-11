@@ -4,6 +4,7 @@ import Ideil.UI.Infoview
 import Ideil.UI.Theme
 import Ideil.Lang.MathScan  -- round 6 M2
 import Ideil.Lang.TexUnicode
+import Ideil.Core.Hex
 
 /-!
 # Markdown rendering (round 4 C2)
@@ -56,12 +57,6 @@ deriving Repr, BEq, Inhabited
 
 /-! ## Entities -/
 
-private def hexVal? (c : Char) : Option Nat :=
-  if c.isDigit then some (c.toNat - '0'.toNat)
-  else if 'a' ≤ c && c ≤ 'f' then some (c.toNat - 'a'.toNat + 10)
-  else if 'A' ≤ c && c ≤ 'F' then some (c.toNat - 'A'.toNat + 10)
-  else none
-
 private def entity? (name : String) : Option String :=
   match name with
   | "amp" => some "&" | "lt" => some "<" | "gt" => some ">" | "quot" => some "\""
@@ -71,7 +66,7 @@ private def entity? (name : String) : Option String :=
     match name.toList with
     | '#' :: 'x' :: ds | '#' :: 'X' :: ds =>
       if ds.isEmpty || ds.length > 6 then none else
-      (ds.foldlM (fun acc c => (hexVal? c).map (acc * 16 + ·)) 0).bind fun n =>
+      (ds.foldlM (fun acc c => (Ideil.Core.Hex.hexVal? c).map (acc * 16 + ·)) 0).bind fun n =>
         if n == 0 || n > 0x10FFFF then none else some (String.singleton (Char.ofNat n))
     | '#' :: ds =>
       if ds.isEmpty || ds.length > 7 || !ds.all Char.isDigit then none else
