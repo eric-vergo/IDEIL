@@ -13,8 +13,6 @@ namespace F2Fixes
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check evs)
 
-
-
 def run (check : Check) : IO Unit := do
   -- QA6-205: the GUI layout (sidebar on): a drag that starts in the blank strip left of the
   -- terminal body (under the file tree) selects from the row's first column

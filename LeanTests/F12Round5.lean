@@ -16,7 +16,6 @@ namespace F12Round5
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check evs withTempDir)
 
-
 private def cmd (s : State) (c : Command) : State := (Command.run c s).1
 
 /-- The GUI state (140×40, sidebar, command bar and chrome on), as B8's tests. -/

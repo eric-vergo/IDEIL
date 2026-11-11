@@ -19,7 +19,6 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check evs hasJob guiDoc)
 open LeanTests.Support.Mouse (click)
 
-
 /-- The GUI state of the script (140×40, sidebar, command bar and chrome on) on `text`. -/
 def gui (text : String) (cols := 140) (rows := 40) : State :=
   guiDoc "/w/a.lean" text cols rows

@@ -22,7 +22,6 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (guiDocs Check evs hasJob withTempDir)
 open LeanTests.Support.Mouse (press release)
 
-
 private def key (k : Key) (m : Mods := {}) : Event := .key k m
 private def opens (cs : Array Cmd) : Array String :=
   cs.filterMap fun | .openFile p _ _ => some p.toString | _ => none

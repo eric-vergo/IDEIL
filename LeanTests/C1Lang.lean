@@ -20,7 +20,6 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui Ideil.Lang
 open LeanTests.Support (Check evs)
 open LeanTests.Support.Mouse (press release)
 
-
 def fix : System.FilePath := "tests/fixtures/lang"
 
 def linesOf (txt : String) : Array String :=
@@ -53,7 +52,6 @@ def wellFormed (lines : Array String) (spans : Array (Array Lex.Span)) : Bool :=
     (List.range sp.size).all fun k =>
       let s := sp[k]!
       s.start < s.stop && s.stop ≤ n && (k == 0 || sp[k-1]!.stop ≤ s.start)
-
 
 private def pick? (s : State) : Option QuickPickState :=
   match s.overlay with | some (.quickPick q) => some q | _ => none

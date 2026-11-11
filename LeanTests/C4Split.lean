@@ -19,7 +19,6 @@ namespace C4Split
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check)
 
-
 def rowsOf (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
 
 def tab (p : String) (dirty : Bool := false) : EditorDoc :=

@@ -29,11 +29,8 @@ open LeanTests.Support (Check evs hasJob withRtTempDir)
 open Ideil.Project
 open Ideil.Project.BlueprintCache
 
-
-
 private def evals (cs : Array Cmd) : Array (Nat × String) :=
   cs.filterMap fun | .io (.webTabEval i t _) => some (i, t) | _ => none
-
 
 private def write (p : System.FilePath) (t : String) : IO Unit := do
   if let some d := p.parent then Ideil.Rt.IO.mkdirAll d

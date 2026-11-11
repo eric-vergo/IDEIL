@@ -13,8 +13,6 @@ namespace F1Fixes
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check evs)
 
-
-
 private def menuId (c : Command) : Nat :=
   ((Menu.flat.toList.zipIdx.find? fun (e, _) => e.cmd == some c).map (·.2)).getD 0
 

@@ -15,7 +15,6 @@ namespace C3Image
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check)
 
-
 def rows (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
 def has (scr : Screen) (needle : String) : Bool := (rows scr).any fun r => (r.splitOn needle).length > 1
 

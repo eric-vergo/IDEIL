@@ -27,9 +27,6 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check evs hasJob)
 open Ideil.Project.BlueprintManifest (splitHref nodeOf)
 
-
-
-
 def state (gui : Bool) : State :=
   let s : State := { docs := #[{ doc := { path := "/w/a.lean" }, buf := Buffer.ofString "a\n" }], cols := 140, rows := 40, isGui := gui }
   let s := { s with tree := FileTree.ofRoot "/w" "/" }.initTheme {}

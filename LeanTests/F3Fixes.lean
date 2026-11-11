@@ -4,6 +4,7 @@ import IdeilGui.Loop
 import IdeilGui.Menu
 import IdeilGui.Render
 import Ideil.Project.Setup
+import LeanTests.Support
 
 /-! F-3 regression checks (QA-3 fix pass, docs/decisions/WP3-F3-fixes.md), run from
 `LeanTests/Gui.lean`'s `main` on pure state and the stub backend. -/
@@ -11,11 +12,7 @@ import Ideil.Project.Setup
 namespace F3Fixes
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
-
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
+open LeanTests.Support (Check evs)
 
 def docAt (path text : String) (existed : Bool := true) : EditorDoc :=
   { buf := Buffer.ofString text, doc := { path := path, existed } }

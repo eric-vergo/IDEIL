@@ -17,7 +17,6 @@ namespace C2Markdown
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check)
 
-
 def fix : System.FilePath := "tests/fixtures/md"
 
 def linesOf (txt : String) : Array String :=
