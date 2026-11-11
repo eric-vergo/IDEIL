@@ -85,6 +85,10 @@ def run (check : Check) : IO Unit := do
   let (_, h3) := { st with site := {} }.bpPrepareHint
   check "S5 prepare hint: the served blueprint's .lean document, once" (h1 == #[.blueprint (.prepare "/w/blueprint/Ch1.lean")] &&
     h2.isEmpty && h3.isEmpty) s!"{repr h1} {repr h2}"
+  let (st4, _) := st1.bpBuildEnded { seq := 1, exit := 0 }
+  let (_, h4) := st4.bpPrepareHint
+  check "S5 prepare hint: again after a build ended (it may have started the session)"
+    (h4 == #[.blueprint (.prepare "/w/blueprint/Ch1.lean")]) s!"{repr h4}"
   -- 2. feature detection
   let tmp := (← IO.getEnv "TMPDIR").getD "/tmp"
   let root : System.FilePath := s!"{tmp}/ideil-r6s5-{← IO.monoNanosNow}"

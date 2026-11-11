@@ -185,7 +185,8 @@ def bpToggleAuto (s : State) : State × Array Cmd :=
 /-- A blueprint build ended (`finished`, seen once): freshness, reloads, the queue. -/
 def bpBuildEnded (s : State) (f : BlueprintFinished) : State × Array Cmd := Id.run do
   let cancelled := f.exit == 130
-  let mut s := { s with bpAuto := { s.bpAuto with seenSeq := f.seq } }
+  -- round 6 S5: the hint goes again for the active document (the build may have started a session)
+  let mut s := { s with bpAuto := { s.bpAuto with seenSeq := f.seq, preparedPath := "" } }
   let wasBackground := s.bpAuto.background
   let mut cs : Array Cmd := #[]
   if f.exit == 0 then

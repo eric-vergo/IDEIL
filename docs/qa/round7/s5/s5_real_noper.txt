@@ -1,0 +1,39 @@
+# Round 6 S5: the resident rebuild in the real app on the Noperthedron clone (/tmp/s5-noper, its site built and
+# adopted): open the site on the chapter's page, edit the chapter's prose in the editor three times and save;
+# each save rebuilds in the background and the page reloads. Timings come from IDEIL_BLUEPRINT_TRACE and the
+# app's stderr (IDEIL_WEB_TRACE=1); run with scripts/gui-drive.sh (docs/status/WP6-S5.md).
+resize 160 48
+wait 3000
+menu Blueprint Open
+expect 60000 freshness = fresh
+web 1 clicktext Rupert pairs
+expect 20000 page 1 title ~ Rupert pairs
+key C-p
+type Chapters/Prelims
+wait 1500
+key Enter
+wait 2000
+key C-g
+type 24
+key Enter
+key End
+type  Edited once.
+key C-s
+expect 20000 freshness ~ building
+expect 300000 freshness = fresh
+expect 20000 page 1 js document.body.innerText.includes('Edited once.') = true
+shot s5/noper_1_full.png
+wait 15000
+type  Twice.
+key C-s
+expect 20000 freshness ~ building
+expect 120000 freshness = fresh
+expect 20000 page 1 js document.body.innerText.includes('Twice.') = true
+wait 5000
+type  Thrice.
+key C-s
+expect 20000 freshness ~ building
+expect 120000 freshness = fresh
+expect 20000 page 1 js document.body.innerText.includes('Thrice.') = true
+shot s5/noper_3_chapter.png
+quit
