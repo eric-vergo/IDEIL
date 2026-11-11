@@ -349,7 +349,41 @@ def thumbChecks (check : Check) : IO Unit := do
   let off := ((tui "/w/B.lean" txt (on := false)).setScrollLine 20).prepareFrame
   check "F-1 thumb: preview off, lines as before" ((off.scrollInfo .editor).map (fun i => (i.top, i.total)) == some (20, 100)) ""
 
+/-! ## Quick open: a path query from a later segment (S5's scripts' Go to File… step) -/
+
+def quickOpenChecks (check : Check) : IO Unit := do
+  check "F-1 quick open: `RokickiBlueprint/PartialSums` finds blueprint/RokickiBlueprint/PartialSums.lean"
+    ((Fuzzy.pathScore "RokickiBlueprint/PartialSums" "blueprint/RokickiBlueprint/PartialSums.lean").isSome &&
+     (Fuzzy.pathScore "RokickiBlueprint/PartialSums" "RokickiConstant/PartialSums.lean").isNone) ""
+  let r := Fuzzy.rank "Ch/Ba" #["x/Chapters/Basic.lean", "Chapters/Basic.lean"] (path := true)
+  check "F-1 quick open: a match from the first segment ranks first" (r.map (·.1) == #[1, 0]) s!"{r}"
+
+/-! ## QA9-102: an overlay opened over a page takes the keys -/
+
+def overlayFocusChecks (check : Check) : IO Unit := do
+  let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
+  let (g1, _) := g.openWebTab "http://127.0.0.1:8000/index.html" "Site"
+  let st := g1.prepareFrame
+  let (r, b) ← V3Chrome.pxShell 1440 900
+  let toPt := PxFrame.webRect st
+  let ws ← IdeilGui.webSync b st (IdeilGui.screenOf st) {} toPt
+  discard <| Stub.take r
+  let (sp, _) := Command.findInFiles.run st
+  let sp := sp.prepareFrame
+  let ws2 ← IdeilGui.webSync b sp (IdeilGui.screenOf sp) ws (PxFrame.webRect sp) #[] sp.overlay.isSome
+  let log ← Stub.take r
+  check "QA9-102 a prompt opened over a page: the main window and the GL view take the keys (go main)"
+    (log.contains "webview go 1 main") s!"{log}"
+  let _ ← IdeilGui.webSync b sp (IdeilGui.screenOf sp) ws2 (PxFrame.webRect sp) #[] true
+  check "QA9-102 once per opening (the next frame sends nothing)" (!(← Stub.take r).contains "webview go 1 main") ""
+  let ws3 := { ws2 with modal := true }
+  let _ ← IdeilGui.webSync b st (IdeilGui.screenOf st) ws3 toPt #[] false
+  check "QA9-102 the prompt closed on the web tab: the page may take its keys back (go refocus)"
+    ((← Stub.take r).contains "webview go 1 refocus") ""
+
 def run (check : Check) : IO Unit := do
+  overlayFocusChecks check
+  quickOpenChecks check
   thumbChecks check
   webResizeChecks check
   inlineChecks check
