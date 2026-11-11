@@ -193,7 +193,7 @@ partial def cmd (cs : Array Char) (i : Nat) : String × Nat := Id.run do
     return ("", j1)
   match command? name with
   | some t => return (t, j)
-  | none => return ("\\" ++ name, j)
+  | none => return ("\\" ++ name ++ " ", j)
 
 end
 

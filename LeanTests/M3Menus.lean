@@ -85,7 +85,8 @@ def exempt : Array (Command × String) := #[
   (.acceptPathPick, "hidden"), (.treeOpAccept, "hidden"),
   (.scratchRun, "button"), (.scratchClear, "button"), (.scratchHistory, "button"),
   (.resetTheme, "button"),
-  (.blueprintAutoRebuildToggle, "palette; the blueprint status item's menu while stale")]  -- round 5 B9
+  (.blueprintAutoRebuildToggle, "palette; the blueprint status item's menu while stale"),  -- round 5 B9
+  (.toggleMathPreview, "palette (an experimental setting until the QA pass)")]
 
 def part1 (check : Check) : IO Unit := do
   -- 1. the bar and the tree

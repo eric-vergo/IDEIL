@@ -118,6 +118,21 @@ def editDelete (s : State) (f : Buffer → Buffer) : State × Array Cmd :=
 def move (s : State) (f : Buffer → Buffer) : State × Array Cmd :=
   (s.modifyDoc fun d => { d with buf := f d.buf, anchor := none, undo := d.undo.breakGroup }, #[])
 
+/-- Up (`down = false`) / down one line. With the math preview on, the caret keeps its display
+column (cells from the line start through the display map; `EditorDoc.goalDisp` carries it across
+consecutive moves), so it does not jump across a rendered formula; otherwise `Buffer.moveUp` /
+`moveDown` with their buffer-column goal. The state (with the goal) and the buffer move. -/
+def vertMove (s : State) (down : Bool) : State × (Buffer → Buffer) :=
+  if !s.mathActive then (s, if down then (·.moveDown) else (·.moveUp)) else
+  let p := s.buf.cur
+  let goal := match s.cur.goalDisp with
+    | some (q, g) => if q == p then g else (s.lineMapAt p.line 0).toDisplay p.col
+    | none => (s.lineMapAt p.line 0).toDisplay p.col
+  let t := if down then min (p.line + 1) (s.buf.lineCount - 1) else p.line - 1
+  let c := min ((s.lineMapAt t 0).toBuffer goal 0) (s.buf.getLine t).length
+  let q : Pos := ⟨t, c⟩
+  (s.modifyDoc fun d => { d with goalDisp := some (q, goal) }, fun b => b.setCursor q)
+
 /-- A movement that extends the selection (`extend`) or drops it. -/
 def moveSel (s : State) (extend : Bool) (f : Buffer → Buffer) : State × Array Cmd :=
   if !extend then s.move f else
@@ -388,8 +403,8 @@ def plainKey (s : State) (k : Key) : State × Array Cmd :=
   | .paste t => s.editText (·.insertText (normalizePaste t))
   | .left => s.move (·.moveLeft)
   | .right => s.move (·.moveRight)
-  | .up => s.move (·.moveUp)
-  | .down => s.move (·.moveDown)
+  | .up => let (s, f) := s.vertMove false; s.move f
+  | .down => let (s, f) := s.vertMove true; s.move f
   | .home => s.move Ideil.Edit.LineOps.homeToggle
   | .endKey => s.move (·.moveEnd)
   | .pageUp => s.move (·.pageUp page)
@@ -665,8 +680,8 @@ def modKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
     | .endKey, true, true => some (s.moveSel true (·.moveDocEnd))
     | .left, false, true => some (s.moveSel true (·.moveLeft))
     | .right, false, true => some (s.moveSel true (·.moveRight))
-    | .up, false, true => some (s.moveSel true (·.moveUp))
-    | .down, false, true => some (s.moveSel true (·.moveDown))
+    | .up, false, true => some (let (s, f) := s.vertMove false; s.moveSel true f)
+    | .down, false, true => some (let (s, f) := s.vertMove true; s.moveSel true f)
     | .home, false, true => some (s.moveSel true (·.moveHome))
     | .endKey, false, true => some (s.moveSel true (·.moveEnd))
     | .pageUp, false, true => some (s.moveSel true (·.pageUp page))
