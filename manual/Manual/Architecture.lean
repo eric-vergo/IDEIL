@@ -11,6 +11,7 @@ import Manual.Architecture.Edit
 import Manual.Architecture.Lang
 import Manual.Architecture.Term
 import Manual.Architecture.Rt
+import Manual.Architecture.Engine
 
 open Verso.Genre Manual
 open IdeilManual
@@ -103,3 +104,5 @@ the test system.
 {include 1 Manual.Architecture.Term}
 
 {include 1 Manual.Architecture.Rt}
+
+{include 1 Manual.Architecture.Engine}

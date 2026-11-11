@@ -1,0 +1,433 @@
+/-
+Copyright (c) 2026 Eric Vergo. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo
+-/
+import VersoManual
+import Manual.Meta
+import Ideil.Engine
+import Ideil.Engine.Types
+import Ideil.Engine.Client
+import Ideil.Engine.Protocol
+import Ideil.Engine.Embedded
+import Ideil.Engine.Embedded.Requests
+import Ideil.Engine.Embedded.Goals
+import Ideil.Engine.Embedded.GoTo
+import Ideil.Engine.Embedded.Tokens
+import Ideil.Engine.Embedded.Completion
+import Ideil.Engine.Embedded.Status
+import Ideil.Engine.Embedded.Spans
+import Ideil.Engine.Embedded.GoalHover
+import Ideil.Engine.Embedded.CodeActions
+import Ideil.Engine.External
+import Ideil.Engine.Supervised
+import Ideil.Engine.Worker
+
+open Verso.Genre Manual
+open Verso.Genre.Manual.InlineLean
+open IdeilManual
+
+#doc (Manual) "The Engines" =>
+%%%
+tag := "arch-engine"
+%%%
+
+An *engine* is what runs Lean for IDEiL: it elaborates one document and answers questions about
+it — diagnostics, goals, hovers, definitions, completions, semantic tokens, the outline,
+references and renames, declaration status, code actions, kernel checks. `Ideil.Engine` defines
+one interface for this and three implementations of it, and the editor talks to the interface
+only. The three differ in where Lean runs:
+
+: Embedded (`Ideil.Engine.Embedded`)
+
+  In IDEiL's own process, through the toolchain's incremental elaboration API. The fastest
+  answers and the richest ones (it can look at the elaborated environment directly), at the price
+  of sharing the editor's memory with Lean.
+
+: Supervised (`Ideil.Engine.Supervised`, `Ideil.Engine.Worker`)
+
+  The embedded engine in a child process, `ideil-engine --serve`, driven over a line-based JSON
+  protocol. The same answers as embedded, but its memory can be reclaimed by ending the process.
+  This is IDEiL's default.
+
+: External (`Ideil.Engine.External`)
+
+  The toolchain's own language server, `lean --server`, driven over LSP. It implements only
+  diagnostics, goals and the outline today, but it runs any toolchain, so it is the engine for
+  projects on a Lean version other than IDEiL's.
+
+```
+                         ┌──────────────── Engine ────────────────┐
+  editor  ── calls ───▶  │  openDoc · update · status · diagnostics │
+  (one UI thread)        │  goalsAt · hoverAt · … · shutdown        │
+                         └───────┬──────────────┬──────────────┬────┘
+                                 │              │              │
+                             Embedded       Supervised      External
+                          (in process)          │              │
+                                         JSON lines over    LSP over
+                                           a pipe            a pipe
+                                                │              │
+                                       ideil-engine --serve  lean --server
+                                       (Embedded inside)
+```
+
+# The Interface
+%%%
+tag := "arch-engine-interface"
+%%%
+
+{name}`Ideil.Engine.Engine` is a structure of `IO` functions — a record of closures over the
+implementation's state, not a type class — so the editor can hold one, replace it by another on
+the fly (Restart, a change of engine), and wrap it in tests. Its contract, stated in
+`Ideil.Engine.Types`, is what makes an editor built on it responsive:
+
+* *One document.* {name}`Ideil.Engine.Engine.openDoc` opens (or replaces) the document and
+  {name}`Ideil.Engine.Engine.update` replaces its whole text under an increasing version. The
+  editor holds one engine, which follows the active tab: a tab switch opens that tab's text.
+* *Mutations never block on elaboration.* `openDoc` and `update` hand the text over and return;
+  elaboration runs in background tasks. {name}`Ideil.Engine.Engine.status` (busy, how far
+  elaboration got, the last error, a label for the status bar, a one-shot note) and
+  {name}`Ideil.Engine.Engine.diagnostics` (the latest diagnostics, possibly partial while busy)
+  only read state and never wait.
+* *Queries block at most for a timeout.* {name}`Ideil.Engine.Engine.goalsAt`, `hoverAt`,
+  `definitionAt`, `completionsAt` and the rest wait at most for the engine's goal timeout (five
+  seconds by default) and answer a default — `none`, an empty array — when it passes, so a slow
+  answer is a missing answer, never a frozen window.
+* *Threads.* Queries may be called concurrently from several background tasks; mutations must
+  come from one thread. A new version cancels the queries still running on the old one.
+* *Positions* are {name}`Ideil.Engine.Pos`: 0-based lines and 0-based *codepoint* columns, as
+  everywhere in IDEiL. The engines convert to and from UTF-8 offsets and the LSP's UTF-16 units at
+  their boundary ({name}`Ideil.Engine.Pos.toLsp`, {name}`Ideil.Engine.Pos.ofLsp`), and normalise
+  `\r\n` to `\n` before elaborating.
+
+Every field other than the core eight has a default that answers "unsupported", so an engine
+implements what it can and the editor degrades gracefully: the external engine implements the core
+fields and the outline, and leaves hovers, definitions, completion, semantic tokens, references,
+rename, structured goals, declaration status, audits, kernel checks, goal hovers, code actions and
+the scratchpad at their defaults. The answer types — {name}`Ideil.Engine.Diagnostic`,
+{name}`Ideil.Engine.StructuredGoals`, {name}`Ideil.Engine.HoverInfo`,
+{name}`Ideil.Engine.Location`, {name}`Ideil.Engine.Completions`, {name}`Ideil.Engine.Tokens`,
+{name}`Ideil.Engine.Symbol`, {name}`Ideil.Engine.DeclStatuses`, {name}`Ideil.Engine.CodeAction`
+and the others — are plain data with JSON instances, which is what lets the supervised engine send
+them over a pipe unchanged.
+
+# The Embedded Engine
+%%%
+tag := "arch-engine-embedded"
+%%%
+
+The embedded engine elaborates with `Lean.Language.Lean.process`, wrapped in the toolchain's
+incremental processor, so an edit re-elaborates only from the first changed command: the
+snapshots of the unchanged prefix — and, when the `import` lines are unchanged, the imported
+environment — are reused. Every version gets a *reporter*, a background task that walks the tree
+of elaboration snapshots in order, waits on each, and turns its messages into diagnostics with
+the same toolchain code the language server uses; `status` and `diagnostics` only read what the
+reporter has filled in.
+
+The editor's requests run the toolchain's own request handlers in process
+(`Ideil.Engine.Embedded.Requests`): each gets a fresh request context over the current snapshot and
+a cancellation token, and a new version cancels the ones still running, which then answer `none`.
+Where the toolchain's handlers do not give what an editor needs, the engine has its own code, each
+in a module of its own:
+
+: Goals (`Embedded.Goals`, `Embedded.Spans`, `Embedded.GoalHover`)
+
+  Structured goals — hypotheses and targets printed at the infoview's width, with what is new in
+  or gone after the tactic marked — and, for each printed type, the spans of its subterms read off
+  the delaborator's tags, so that hovering over a subterm of a goal can be answered lazily, on
+  request, with its type, docstring and definition.
+
+: Navigation (`Embedded.GoTo`)
+
+  Go to definition, references, rename and the outline. Definitions are resolved to source files
+  through the project's source roots ({ref "arch-project-workspace"}[Workspaces and Lake]) rather
+  than the toolchain's lookup, which searches next to the running executable and would lose every
+  toolchain target when that executable is IDEiL.
+
+: Completion and tokens (`Embedded.Completion`, `Embedded.Tokens`)
+
+  Completion ranks items by how well they match what is typed (the server sets no ranking of its
+  own) and resolves the first few for their types; semantic tokens are decoded from the LSP's
+  delta encoding into codepoint tokens for the lexer overlay
+  ({ref "arch-lang-lex"}[the Lean lexer]). Both use the finished prefix of a file that is still
+  elaborating, and never wait.
+
+: Declaration status (`Embedded.Status`)
+
+  Per declaration: pending, ok, or with errors, warnings or `sorry`, its axioms, and the kernel's
+  verdict when a kernel check ran. The command chain is walked without blocking; a command counts
+  as finished only when its whole subtree of tasks has, and each finished command is classified
+  once per version.
+
+: Code actions (`Embedded.CodeActions`)
+
+  Every registered provider (core's "Try this", `#guard_msgs`, Mathlib's and Batteries' through the
+  environment), plus IDEiL's own fix for unused variables; each action is normalised to codepoint
+  edits of this document, and one that would touch another file stays in the list marked
+  unavailable.
+
+The embedded engine is also where `#eval` results meet IDEiL's IR interpreter
+({ref "arch-rt-interp"}[The IR Interpreter]). One limit is deliberate: in the editor's own
+process, a scratchpad command that runs code (`#eval`, `run_cmd`, …) is refused, because a runaway
+evaluation there could neither be stopped nor kept from growing the editor's memory; the supervised
+engine runs it in the worker instead.
+
+# The Supervised Engine and Its Worker
+%%%
+tag := "arch-engine-supervised"
+%%%
+
+Lean never frees an imported environment inside a process. Each re-import — a change of `import`
+lines, a restart, a second file — therefore adds the whole environment again (for Mathlib,
+gigabytes), and an embedded engine in a long editing session grows without bound. The supervised
+engine solves this by running the embedded engine in a child process and *replacing the process*
+whenever it would import again: on restart, on an `openDoc` after the first (a tab switch), and on an `update`
+whose import header differs ({name}`Ideil.Engine.Protocol.importKey`: the header's words, with
+comments and layout ignored). A new worker is given the current document at its current version,
+so to the editor a respawn looks like a slow update.
+
+The worker (`ideil-engine --serve`, {name}`Ideil.Engine.Worker.serve`) reads one request per line
+on standard input. Mutations run inline on the reader thread, in order; queries run on dedicated
+threads, so a slow goal request never delays an update. Every line it writes goes out under one
+lock. A poller pushes `status` and `diagnostics` every 50 ms when they change (diagnostics at most
+ten times a second while busy), and the same push runs, forced, right before every response — so
+the answer to `waitIdle` always follows the final diagnostics. The end of standard input (the
+parent died) ends the worker.
+
+## The Protocol
+%%%
+tag := "arch-engine-protocol"
+%%%
+
+`Ideil.Engine.Protocol` is the wire format: one compact JSON object per line.
+
+```
+  parent → worker   {"id": n, "req": <Req>}
+  worker → parent   {"id": n, "resp": <Resp>}
+                    {"notify": <Notify>}      status, diagnostics, hello
+```
+
+Every field of `Engine` is one constructor of {name}`Ideil.Engine.Protocol.Req` answered by one
+of {name}`Ideil.Engine.Protocol.Resp`; adding a field to the interface means one constructor of
+each, one case in the worker and one line in the supervised engine. Semantic tokens are flattened
+into an array of numbers on the wire ({name}`Ideil.Engine.Protocol.WireTokens`), about five times
+smaller than objects. Status and diagnostics are never requested; the worker pushes them, and each
+push carries `seq`, the number of mutations the worker had applied when it read the state. The
+parent drops pushes older than its own last mutation, so a stale "not busy" can never overwrite the
+"busy" it set when it sent an update.
+
+## Memory and the Watchdog
+%%%
+tag := "arch-engine-watchdog"
+%%%
+
+A watchdog thread samples the worker's resident memory and CPU time every few seconds
+({ref "arch-rt-proc"}[Processes]). Its policy is a pure function,
+{name}`Ideil.Engine.Supervised.watchDecide`, so the tests check it on made-up samples. A worker is
+judged against its own *baseline*, the memory it settled at after its first elaboration following
+an import (a Mathlib import alone takes several gigabytes). An idle worker with no request in
+flight is replaced when it has grown more than `growthMb` (2 GB) beyond that, or when it is above a
+hard cap (60 % of the machine's memory by default). What an elaboration or a request grew while it
+ran is not held against it: the first idle sample after work re-measures the reference. Never within
+a grace period of a spawn, and at most once a minute.
+
+```lean (name := engineWatchEx)
+open Ideil.Engine.Supervised in
+#eval
+  let cfg : WatchCfg := { hardMb := 14000 }
+  let s : WatchSample :=
+    { nowMs := 90000, rssMb := 3000, idle := true }
+  [watchDecide cfg s,
+   watchDecide cfg { s with baseline? := some 3000 },
+   watchDecide cfg { s with baseline? := some 3000,
+                            rssMb := 5500 },
+   watchDecide cfg { s with baseline? := some 3000,
+                            rssMb := 5500, idle := false }]
+```
+
+```leanOutput engineWatchEx (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
+[Ideil.Engine.Supervised.WatchAct.setBaseline 3000, Ideil.Engine.Supervised.WatchAct.none,
+ Ideil.Engine.Supervised.WatchAct.kill 5500 3000, Ideil.Engine.Supervised.WatchAct.none]
+```
+
+The same poll replaces a worker that reports itself idle but has kept burning a core since an
+update ({name}`Ideil.Engine.Supervised.stuckDecide`): an interpreted loop in a deleted `#eval`
+never checks for cancellation, and ending the process is the only way to stop it. During a
+scratchpad evaluation the worker is sampled more often, and replaced when it grows by more than a
+cap (8 GB by default). Each replacement leaves a one-line note in the status, so the user learns
+why an answer took longer. The thresholds are environment variables (`IDEIL_WORKER_GROWTH_MB`,
+`IDEIL_WORKER_MAX_RSS_MB`, `IDEIL_WORKER_RSS_POLL_MS`, `IDEIL_SCRATCH_RSS_MB`, …), listed in the
+User Guide's {ref "env-worker"}[environment variables] chapter.
+
+## Failure
+%%%
+tag := "arch-engine-failure"
+%%%
+
+A worker that dies is reported once in the status (`worker exited (exit code N): <the last lines
+of its stderr>`); its pending requests answer their defaults at once, a request to a dead worker is
+refused without waiting for its timeout, and Restart starts a new one. A worker that never says
+`hello` within ten seconds — on macOS, one blocked behind a permission prompt — is shown as not
+responding, with a note saying what may be the cause.
+
+# The External Engine
+%%%
+tag := "arch-engine-external"
+%%%
+
+The external engine drives `lean --server` over standard input and output, as `Lean.Lsp.Ipc` does,
+but with a background reader, so the UI thread never waits on the pipe. On spawn it sends
+`initialize` (without widgets) and `initialized`; the document goes out as `didOpen` and full-text
+`didChange`; `publishDiagnostics` and `$/lean/fileProgress` are folded into the state `status` and
+`diagnostics` read; `waitIdle` is `textDocument/waitForDiagnostics`; goals are
+`$/lean/plainGoal`, falling back to `$/lean/plainTermGoal`; the outline is
+`textDocument/documentSymbol`. A request that times out is cancelled with `$/cancelRequest`.
+
+Two details make it hold up on large files. The server's positions are UTF-16 and refer to the
+version they were computed for, so the engine keeps the texts of the last few versions and converts
+each late message against its own version's text. And the server sends a progress notification for
+every command it elaborates — thousands a second on a long file of short declarations — so the
+reader recognises a progress message from its bytes without parsing the JSON and drops busy ones
+that arrive within 100 ms of the last one it handled, while always reading the final one.
+
+For a project on another toolchain the engine runs that toolchain's `lean` by full path
+({ref "arch-project-workspace"}[Workspaces and Lake]); the server's own file worker then runs
+`lake setup-file`. It is the only engine that can, since the embedded and supervised engines can
+load only `.olean` files of IDEiL's own Lean version.
+
+# The Shared Client Core
+%%%
+tag := "arch-engine-client"
+%%%
+
+The two out-of-process engines share their client machinery, `Ideil.Engine.Client`; each keeps
+only what is specific to it (the child process type, the frame format, the message types, its
+document state).
+
+: Frames
+
+  {name}`Ideil.Engine.Client.lspFrame` and {name}`Ideil.Engine.Client.readLspBody`
+  (`Content-Length` framing, the body returned as bytes so the caller can look at it before
+  parsing), and {name}`Ideil.Engine.Client.lineFrame` (one line per message).
+
+: Requests
+
+  {name}`Ideil.Engine.Client.Client`: id allocation, the table of pending requests with one promise
+  each, {name}`Ideil.Engine.Client.Client.await` with a timeout (after which the request is
+  forgotten and a late answer ignored), {name}`Ideil.Engine.Client.Client.failPending` when the
+  child goes away, the write lock under which every frame is sent, the generation counter of spawns
+  and a bounded tail of the child's stderr.
+
+: The child's lifetime
+
+  {name}`Ideil.Engine.Client.Link`: the alive flag, the exit code (set by one waiter task, the only
+  caller of `wait`), the end of its stderr; {name}`Ideil.Engine.Client.Client.endOfOutput` (the
+  reader's epilogue: wait briefly for the exit code, report it with the stderr tail, fail what is
+  pending), `kill`, and {name}`Ideil.Engine.Client.stop` — an orderly shutdown with bounded waits
+  and the kill last, in every case.
+
+The threading is the same for both: the UI thread sends and awaits; one dedicated task per child
+reads its output and resolves promises, one reads its stderr, one waits for its exit. Everything
+shared is an `IO.Ref` or behind the write lock, and nothing blocks except `await`, the wait for an
+exit and `stop`, each bounded by a deadline. Generations make replacement safe: the output of an
+older child is ignored, and an orderly shutdown detaches the child first, so its expected end is
+not reported as a crash. The engines differ only where the module leaves them a parameter: how ids
+look on the wire, whether a request to a dead child is refused at once (the worker's) or sent into
+nothing and timed out (the server's), what a timed-out request does (`$/cancelRequest` for the
+server; nothing for the worker, which has no cancellation), how the kill is sent, and the texts of
+the exit report.
+
+```lean (name := engineClientEx)
+open Ideil.Engine.Client in
+#eval show IO _ from do
+  let cl : Client Nat String ← Client.new (firstId := 1)
+  let (a, pa) ← cl.request id (fun _ => pure ())
+  let (b, pb) ← cl.request id (fun _ => pure ())
+  cl.resolve b (.ok "second")  -- out of order
+  let rb ← cl.await b pb 1000
+  let ra ← cl.await a pa 10  -- times out
+  return (a, b, rb, ra, ← cl.inFlight)
+```
+
+```leanOutput engineClientEx
+(1, 2, some (Except.ok "second"), none, false)
+```
+
+The core is tested on its own, against an in-process fake peer whose reads return what the test
+chooses: frames split across reads and several in one read, answers out of order, a timeout, a
+child that dies, the order of a shutdown.
+
+# The `ideil-engine` Tool
+%%%
+tag := "arch-engine-tool"
+%%%
+
+`EngineMain.lean` is the `ideil-engine` executable, which has two roles. With `--serve` it is the
+supervised engine's worker. Otherwise it runs one query against a file without any user interface —
+`--diags`, `--goals L:C`, `--hover`, `--goals-structured`, `--def`, `--refs`, `--rename`,
+`--symbols`, `--tokens`, `--complete`, `--decl-status`, `--audit`, `--code-actions`,
+`--scratch`, `--check`, `--kernel-check` — with `--engine embedded|supervised|external`, and
+prints the answer in a stable text form (1-based positions, machine paths replaced by `$SYSROOT`,
+`$ROOT`, `$DIR`) that the engine suite diffs against expected output. Further modes exist for the
+memory tests: `--header-cycles N` toggles the first import N times and prints the parent's and the
+worker's memory each time, and `--watch` prints the worker's process id, busy flag, CPU time and
+notes every 250 ms. Exit codes: 0 success, 1 usage, 2 engine failure or timeout.
+
+The engines are created for a file by `Ideil.Project.Engines`, which resolves the project's
+search path, source roots and toolchain first ({ref "arch-project-workspace"}[Workspaces and
+Lake]); the editor and `ideil-engine` both go through it, so both see a project the same way.
+
+# Testing
+%%%
+tag := "arch-engine-tests"
+%%%
+
+`tests/engine/run.sh` runs `ideil-engine` in all three modes over the files of
+`tests/engine/fixtures/` and diffs each answer against its `.expected` file, and diffs the
+supervised engine's output against the embedded engine's directly: the worker runs the same code,
+so the two must agree everywhere. `tests/engine/watchdog.sh` drives the watchdog through
+`ideil-engine --watch`: with a faked memory figure, no respawn below the limit, exactly one above
+it and none again within the gap; a runaway `#eval` deleted by an update is stopped by replacing
+the worker. `ideil-engine-test` (`LeanTests/Engine.lean`) covers the pure pieces that need `Lean.*`:
+message tags, declaration classification, the protocol's JSON round trips, `WireTokens`,
+`importKey`, goal spans, and the watchdog's decisions. `LeanTests/R6B3Client.lean` tests the client
+core and what each out-of-process engine puts on the wire against scripted fake children. The
+`IDEIL_FAULT` hooks of the worker (exit on the first goal request, hang before `hello`) let these
+suites produce crashes and stalls on demand.
+
+# Modules
+%%%
+tag := "arch-engine-modules"
+%%%
+
+: `Ideil.Engine`, `Ideil.Engine.Types`
+
+  The root import; the `Engine` interface, its threading contract and answer types, position
+  conversions.
+
+: `Ideil.Engine.Embedded`, `Ideil.Engine.Embedded.Requests`
+
+  The in-process engine: incremental elaboration, the reporter, goals, `waitIdle`, the scratchpad,
+  the `#eval` display; its state and the request plumbing.
+
+: `Ideil.Engine.Embedded.Goals`, `Ideil.Engine.Embedded.Spans`, `Ideil.Engine.Embedded.GoalHover`
+
+  Structured goals with their changes, tagged goal text, hover inside goals.
+
+: `Ideil.Engine.Embedded.GoTo`, `Ideil.Engine.Embedded.Completion`,
+  `Ideil.Engine.Embedded.Tokens`, `Ideil.Engine.Embedded.Status`,
+  `Ideil.Engine.Embedded.CodeActions`
+
+  Navigation and the outline, completion, semantic tokens, declaration status, code actions.
+
+: `Ideil.Engine.Supervised`, `Ideil.Engine.Worker`, `Ideil.Engine.Protocol`
+
+  The supervised engine and its watchdog; the worker process; the wire format.
+
+: `Ideil.Engine.External`, `Ideil.Engine.Client`
+
+  The `lean --server` engine; the client core both out-of-process engines share.
+
+: `EngineMain`
+
+  The `ideil-engine` executable: the worker, and the command-line queries the engine suite uses.
