@@ -156,11 +156,14 @@ editor.text = default
 ## Dark 2026 and the VS Code presets (round 5 V2)
 
 **Dark 2026**, **Dark Modern** and **Light 2026** are VS Code's themes, slot for slot:
-`scripts/gen-theme-vscode.py` reads the VS Code installed on the Mac (1.145.2: the theme files of
+`scripts/gen-theme-vscode.py --refresh` reads the VS Code installed on the Mac (the theme files of
 `extensions/theme-defaults/themes` with their `include` chain, the colour-registry defaults compiled
 into the workbench for keys a theme leaves out, the git extension's colours, and the Lean 4
-extension's grammar scopes matched against the themes' TextMate rules the way VS Code does) and
-writes `Ideil/UI/ThemeVsCode.lean`; `--check` compares it with the installed VS Code. Colours with
+extension's grammar scopes matched against the themes' TextMate rules the way VS Code does) into a
+vendored snapshot, `vendor/vscode-theme/vscode-<version>.json`; the script writes
+`Ideil/UI/ThemeVsCode.lean` from the product's snapshot (1.146.0, the same values as 1.145.2) and
+`--check` compares the two, so a VS Code update changes nothing until a snapshot is adopted
+(`docs/decisions/WP6-X2-theme-sync.md`). Colours with
 an alpha (`#RRGGBBAA`) are blended onto the background the role sits on (the editor's for editor
 overlays, the sidebar's for list rows, the status bar's for status items; the table's `base`),
 because a cell colour is opaque. Sources and deviations: `docs/decisions/WP5-V2-dark-2026.md`.

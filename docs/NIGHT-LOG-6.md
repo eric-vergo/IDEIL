@@ -125,3 +125,10 @@ only).
   track their headers); research slices removed (`WP6-B4-remove-research-slices.md`). Check names identical to
   `163c946` (unit 1076, stub 2787, engine-unit 303). qa.sh all ok but theme-sync (VS Code 1.146, X2), engine 300/0,
   gui-regress, mac-smoke, mac-menu-check PASS.
+- 2026-11-11 13:55 X2 (Opus, `wt-x2` from `64c73d3`; head see status): `theme-sync` now checks `ThemeVsCode.lean` against
+  a vendored snapshot (`vendor/vscode-theme/vscode-<ver>.json`, MIT), no installed VS Code needed; the extractor
+  (`--refresh` / `--diff-installed` / `--diff`) finds the minified names structurally, with a fixture self-test (renames,
+  6 unknown shapes diagnosed). 1.145.2 (rebuilt from the Lean file, 940 rows byte-identical) → 1.146.0: **0 slot
+  changes**; product on 1.146.0 (header + `vsCodeVersion` only), goldens untouched. Acceptance: qa.sh run 1 unit FAIL
+  (50k first frame timing under B4's load; 1076/0 alone twice), run 2 **QA PASS** all 19 stages incl. theme-sync,
+  crashdump (0 new dumps); gui-regress PASS, goldens 9/9 at 0 px. Status `docs/status/WP6-X2.md`.

@@ -11,3 +11,11 @@ Binaries we do not vendor because the Lean 4.35.0 toolchain bundles them in `bin
 - `katex/` (KaTeX v0.19.1, MIT): the GUI's math typesetting (`katex.min.js`, `katex.min.css`, the woff2 fonts,
   `LICENSE`), unchanged copies, plus IDEiL's `page.html` (the offscreen renderer's page,
   `c/ideil_gui_math.m`). Vendored and tracked by git. Version, hashes and how to update: `docs/THIRD-PARTY.md`.
+
+- `vscode-theme/` (round 6 X2): the VS Code colours of IDEiL's theme slots, one snapshot per VS Code
+  version (`vscode-<version>.json`: per preset, the value and source of every key the slot mapping
+  uses), extracted from the installed VS Code by `python3 -I scripts/gen-theme-vscode.py --refresh`.
+  `scripts/gen-theme-vscode.py` generates `Ideil/UI/ThemeVsCode.lean` from the snapshot named
+  `PRODUCT` in the script (1.146.0); qa stage `theme-sync` checks the two agree. Tracked by git.
+  Licence: MIT (Microsoft), `vscode-theme/LICENSE`, `docs/THIRD-PARTY.md`. Design:
+  `docs/decisions/WP6-X2-theme-sync.md`.
