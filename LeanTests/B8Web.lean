@@ -240,8 +240,8 @@ def anchorsPart (check : Check) : IO Unit := do
 
 open Ideil.Project.Serve in
 def servePart (check : Check) : IO Unit := do
-  check "B8 percentDecode" (percentDecode "/It's%20%C3%BC%20dir/page%20%C3%A9.html" == some "/It's ü dir/page é.html" &&
-    percentDecode "%zz" == none) ""
+  check "B8 percentDecode" (Ideil.Core.Url.percentDecode "/It's%20%C3%BC%20dir/page%20%C3%A9.html" == some "/It's ü dir/page é.html" &&
+    Ideil.Core.Url.percentDecode "%zz" == none) ""
   check "B8 resolvePath: query, fragment, . segments" (resolvePath "/a/./b.html?x=1#y" == .file ["a", "b.html"] &&
     resolvePath "/Chapter/" == .dir ["Chapter"] false) ""
   check "B8 resolvePath: .. and encoded .. refused" (resolvePath "/../etc/passwd" == .forbidden && resolvePath "/a/%2E%2E/b" == .forbidden &&

@@ -33,10 +33,6 @@ namespace Ideil.Project.Serve
 
 open Ideil.Rt Ideil.Rt.IO
 
-/-- Percent-decoding of a URL path (`Ideil.Core.Url.percentDecode`). Kept under this name: the
-manual's API Reference documents it here (`manual/Manual/Api/Ideil/Project/Serve.lean`). -/
-abbrev percentDecode := Ideil.Core.Url.percentDecode
-
 /-- A parsed request: method, the raw target, the `Range` header. -/
 structure Request where
   /-- The method (`GET`, `HEAD`, …). -/
@@ -80,7 +76,7 @@ segments skipped; `..` or a NUL is `forbidden`. (`dir` vs `file` is decided agai
 def resolvePath (target : String) : Resolved :=
   let path := ((target.splitOn "?").headD "").splitOn "#" |>.headD ""
   if !path.startsWith "/" then .bad else
-  match percentDecode path with
+  match Ideil.Core.Url.percentDecode path with
   | none => .bad
   | some p =>
     let segs := (p.splitOn "/").filter fun x => !x.isEmpty && x != "."
