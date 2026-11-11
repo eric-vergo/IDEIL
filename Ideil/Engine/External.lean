@@ -1,6 +1,7 @@
 import Lean.Data.Lsp
 import Std.Sync.Mutex
 import Ideil.Engine.Types
+import Ideil.Engine.Client
 
 /-!
 # External engine
@@ -28,14 +29,11 @@ def stdioCfg : IO.Process.StdioConfig where
   stdout := .piped
   stderr := .piped
 
-structure Conn where
-  /-- Increases with every spawn; messages of an old child are ignored. -/
-  gen : Nat
+/-- The connection to one `lean --server`: its `Client.Link` (generation, liveness, exit code),
+the child and its stdin. -/
+structure Conn extends Client.Link where
   child : IO.Process.Child stdioCfg
   stdin : IO.FS.Stream
-  alive : IO.Ref Bool
-  /-- Set by the single waiter task; nobody else calls `wait`/`tryWait`. -/
-  exitCode : IO.Ref (Option UInt32)
 
 structure DocInfo where
   path : System.FilePath
@@ -46,10 +44,8 @@ structure DocInfo where
 
 structure State where
   conn : IO.Ref (Option Conn)
-  genCounter : IO.Ref Nat
-  nextId : IO.Ref Nat
-  pending : IO.Ref (Std.HashMap RequestID (IO.Promise (Except String Json)))
-  writeLock : Std.Mutex Unit
+  /-- Ids (from 0), pending requests, the write lock, generations and the stderr tail. -/
+  client : Client.Client RequestID Json
   doc : IO.Ref (Option DocInfo)
   /-- Texts of recent versions, to convert UTF-16 positions of late messages. -/
   texts : IO.Ref (Array (Nat × FileMap))
@@ -62,49 +58,33 @@ structure State where
   `status` reads it, so the last progress before a quiet spell (a `fatalError`, too) is not lost. -/
   pendingProgress : IO.Ref (Option ByteArray)
   lastError : IO.Ref (Option String)
-  stderrTail : IO.Ref (Array String)
   goalTimeoutMs : Nat
   cwd : Option System.FilePath
   serverArgs : Array String
   /-- The `lean` executable (WP-05: a Lake project's toolchain, by full path). -/
   leanCmd : String := "lean"
 
+/-- Writes one LSP message to the server (nothing without a live server). -/
 def send (st : State) (msg : JsonRpc.Message) : IO Unit := do
   let some c ← st.conn.get | return
-  unless ← c.alive.get do return
-  try
-    st.writeLock.atomically (m := IO) do c.stdin.writeLspMessage msg
-  catch e =>
-    c.alive.set false
-    st.lastError.set (some s!"write to lean --server failed: {e}")
+  st.client.write c.toLink
+    (do c.stdin.putStr (Client.lspFrame (toJson msg).compress); c.stdin.flush)
+    fun e => st.lastError.set (some s!"write to lean --server failed: {e}")
 
 def notify {α : Type} [ToJson α] (st : State) (method : String) (params : α) : IO Unit :=
   send st (Notification.mk method params)
 
-/-- Sends a request, returns its id and the promise its response resolves. -/
+/-- Sends a request, returns its id and the promise its response resolves. A request to a dead
+server is sent into nothing and times out (`await`); the reader has already reported the exit. -/
 def request {α : Type} [ToJson α] (st : State) (method : String) (params : α) :
-    IO (RequestID × IO.Promise (Except String Json)) := do
-  let n ← st.nextId.modifyGet fun n => (n, n + 1)
-  let id : RequestID := .num n
-  let p ← IO.Promise.new
-  st.pending.modify (·.insert id p)
-  send st (Request.mk id method params)
-  return (id, p)
+    IO (RequestID × IO.Promise (Except String Json)) :=
+  st.client.request (fun n => .num n) fun id => send st (Request.mk id method params)
 
-/-- Awaits a response; `none` on timeout (the request is then cancelled). -/
+/-- Awaits a response; `none` on timeout (the request is then cancelled with
+`$/cancelRequest`). -/
 def await (st : State) (id : RequestID) (p : IO.Promise (Except String Json))
-    (timeoutMs : Nat) : IO (Option (Except String Json)) := do
-  match ← waitTimeout p.result? timeoutMs with
-  | some (some r) => return some r
-  | some none => return some (.error "request dropped")
-  | none =>
-    st.pending.modify (·.erase id)
-    notify st "$/cancelRequest" (CancelParams.mk id)
-    return none
-
-def failPending (st : State) (why : String) : IO Unit := do
-  let ps ← st.pending.modifyGet fun m => (m, {})
-  for (_, p) in ps do p.resolve (.error why)
+    (timeoutMs : Nat) : IO (Option (Except String Json)) :=
+  st.client.await id p timeoutMs (notify st "$/cancelRequest" (CancelParams.mk id))
 
 def textForVersion (st : State) (v : Nat) : IO (Option FileMap) := do
   return (← st.texts.get).findSome? fun (v', t) => if v == v' then some t else none
@@ -200,31 +180,10 @@ def fastProgressBytes? (b : ByteArray) : Option (String × Option Nat × Bool ×
 def fastProgress? (body : String) : Option (String × Option Nat × Bool × Option Nat) :=
   fastProgressBytes? body.toUTF8
 
-/-- One LSP message's body (`none` at the end of the stream). -/
-partial def readBody (h : IO.FS.Stream) : IO (Option ByteArray) := do
-  let mut len : Option Nat := none
-  repeat
-    let line ← h.getLine
-    if line.isEmpty then return none
-    let t := line.trimAscii.toString
-    if t.isEmpty then break
-    if t.startsWith "Content-Length:" then len := (t.drop 15).trimAscii.toString.toNat?
-  let some n := len | throw (IO.userError "LSP header without Content-Length")
-  let mut b := ByteArray.empty
-  while b.size < n do
-    let chunk ← h.read (n - b.size).toUSize
-    if chunk.isEmpty then return none
-    b := b ++ chunk
-  return some b
-
 def handleMessage (st : State) (msg : JsonRpc.Message) : IO Unit := do
   match msg with
-  | .response id result =>
-    if let some p := (← st.pending.modifyGet fun m => (m[id]?, m.erase id)) then
-      p.resolve (.ok result)
-  | .responseError id _ message _ =>
-    if let some p := (← st.pending.modifyGet fun m => (m[id]?, m.erase id)) then
-      p.resolve (.error message)
+  | .response id result => st.client.resolve id (.ok result)
+  | .responseError id _ message _ => st.client.resolve id (.error message)
   | .notification "textDocument/publishDiagnostics" (some params) =>
     if let .ok p := fromJson? (α := PublishDiagnosticsParams) (toJson params) then
       handleDiagnostics st p
@@ -270,53 +229,49 @@ def handleBody (st : State) (body : ByteArray) : IO Unit := do
       | .error e => st.lastError.set (some s!"bad message: {e}")
   catch e => st.lastError.set (some s!"bad message: {e}")
 
-partial def readerLoop (st : State) (c : Conn) (stdout : IO.FS.Stream) (lastProgMs : Nat := 0) :
-    IO Unit := do
-  let body? ← try readBody stdout catch _ => pure none
-  let current := (← st.conn.get).map (·.gen) == some c.gen
-  match body? with
-  | some body =>
-    let now ← IO.monoMsNow
-    let busyP := busyProgress body
-    if busyP && now < lastProgMs + progressEveryMs then
-      if current then st.pendingProgress.set (some body)
-      readerLoop st c stdout lastProgMs
-    else
-    if current then
-      if busyP || (fastProgressBytes? body).isSome then st.pendingProgress.set none
-      handleBody st body
-    readerLoop st c stdout (if busyP then now else lastProgMs)
-  | none =>
-    c.alive.set false
-    if current then
-      let deadline := (← IO.monoMsNow) + 500
-      while (← c.exitCode.get).isNone && (← IO.monoMsNow) < deadline do IO.sleep 10
-      let code := match ← c.exitCode.get with
-        | some code => s!" (exit code {code})"
-        | none => ""
-      let tail := "\n".intercalate (← st.stderrTail.get).toList
-      st.lastError.set (some s!"lean --server exited{code}{if tail.isEmpty then "" else ": " ++ tail}")
-      st.busy.set false
-      failPending st "lean --server exited"
+/-- How long the reader waits, once the server's output ended, for its exit code before
+reporting the exit (ms). -/
+def exitReportMs : Nat := 500
 
-partial def stderrLoop (st : State) (h : IO.FS.Handle) : IO Unit := do
-  let line ← try h.getLine catch _ => pure ""
-  if line.isEmpty then return
-  st.stderrTail.modify fun a => (if a.size ≥ 20 then a.eraseIdxIfInBounds 0 else a).push line.trimAsciiEnd.copy
-  stderrLoop st h
+/-- The server's stdout, one LSP message at a time (bodies as bytes, busy progress rate-limited by
+`progressEveryMs`; the fold's state is when the last busy progress was handled), until it ends;
+then the exit report. -/
+def readerLoop (st : State) (c : Conn) (stdout : IO.FS.Stream) : IO Unit :=
+  let isCurrent : IO Bool := return (← st.conn.get).map (·.gen) == some c.gen
+  Client.readLoop (Client.readLspBody stdout) (s := 0) (fun lastProgMs body => do
+      let current ← isCurrent
+      let now ← IO.monoMsNow
+      let busyP := busyProgress body
+      if busyP && now < lastProgMs + progressEveryMs then
+        if current then st.pendingProgress.set (some body)
+        return lastProgMs
+      if current then
+        if busyP || (fastProgressBytes? body).isSome then st.pendingProgress.set none
+        handleBody st body
+      return if busyP then now else lastProgMs)
+    (st.client.endOfOutput c.toLink isCurrent exitReportMs
+      (fun code tail => do
+        st.lastError.set (some (Client.exitReport "lean --server" code tail))
+        st.busy.set false)
+      "lean --server exited")
 
+/-- The server's stderr into the tail, until it ends. -/
+def stderrLoop (st : State) (h : IO.FS.Handle) : IO Unit :=
+  Client.readLoop (do let l ← h.getLine; pure (if l.isEmpty then none else some l)) (s := ())
+    (fun () line => st.client.pushTail line.trimAsciiEnd.copy) (pure ())
+
+/-- Kills the server (if any and not exited yet). Its reader then sees EOF but is no longer
+current. -/
 def kill (st : State) : IO Unit := do
   let some c ← st.conn.get | return
-  st.conn.set none
-  c.alive.set false
-  if (← c.exitCode.get).isNone then
-    try c.child.kill catch _ => pure ()
-  failPending st "lean --server restarted"
+  st.client.kill c.toLink (st.conn.set none) (why := "lean --server restarted") do
+    if (← c.exitCode.get).isNone then
+      try c.child.kill catch _ => pure ()
 
 /-- Spawns the server and performs the `initialize` handshake. -/
 def spawn (st : State) : IO Unit := do
   kill st
-  let gen ← st.genCounter.modifyGet fun g => (g + 1, g + 1)
+  let gen ← st.client.nextGen
   let child ← IO.Process.spawn {
     toStdioConfig := stdioCfg
     cmd := st.leanCmd
@@ -324,15 +279,13 @@ def spawn (st : State) : IO Unit := do
     cwd := st.cwd
   }
   let stdout := IO.FS.Stream.ofHandle child.stdout
-  let c : Conn := { gen, child, stdin := IO.FS.Stream.ofHandle child.stdin,
-                    alive := ← IO.mkRef true, exitCode := ← IO.mkRef none }
+  let c : Conn := { toLink := ← Client.Link.new gen, child,
+                    stdin := IO.FS.Stream.ofHandle child.stdin }
   st.conn.set (some c)
-  let _ ← IO.asTask (prio := .dedicated) do
-    let code ← try child.wait catch _ => pure 255
-    c.exitCode.set (some code)
-  st.stderrTail.set #[]
-  let _ ← IO.asTask (prio := .dedicated) (readerLoop st c stdout)
-  let _ ← IO.asTask (prio := .dedicated) (stderrLoop st child.stderr)
+  c.watchExit child.wait
+  st.client.stderrTail.set #[]
+  Client.background (readerLoop st c stdout)
+  Client.background (stderrLoop st child.stderr)
   let params : InitializeParams := {
     processId? := none
     initializationOptions? := some { hasWidgets? := some false, logCfg? := none }
@@ -440,18 +393,17 @@ def waitIdle (st : State) (timeoutMs : Nat) : IO Bool := do
     return true
   | _ => return false
 
+/-- The orderly LSP shutdown (`Client.stop`): `shutdown`, `exit`, then the kill. -/
 def shutdown (st : State) : IO Unit := do
   let some c ← st.conn.get | return
-  if ← c.alive.get then
-    let (id, p) ← request st "shutdown" Json.null
-    let _ ← await st id p 2000
-    notify st "exit" Json.null
+  Client.stop (some c.toLink)
+    (do
+      let (id, p) ← request st "shutdown" Json.null
+      let _ ← await st id p Client.shutdownReplyMs
+      notify st "exit" Json.null)
     -- detach first so the reader does not report the expected EOF as a crash
-    st.conn.set (some { c with gen := 0 })
-    let deadline := (← IO.monoMsNow) + 2000
-    while (← c.exitCode.get).isNone && (← IO.monoMsNow) < deadline do
-      IO.sleep 10
-  kill st
+    (st.conn.set (some { c with gen := 0 }))
+    (kill st)
 
 /--
 `cwd`: working directory of the server. The server runs `lake setup-file` when
@@ -465,10 +417,7 @@ def create (cwd : Option System.FilePath := none) (serverArgs : Array String := 
     (goalTimeoutMs : Nat := 5000) (leanCmd : String := "lean") : IO Engine := do
   let st : State := {
     conn := ← IO.mkRef none
-    genCounter := ← IO.mkRef 0
-    nextId := ← IO.mkRef 0
-    pending := ← IO.mkRef {}
-    writeLock := ← Std.Mutex.new ()
+    client := ← Client.Client.new 0
     doc := ← IO.mkRef none
     texts := ← IO.mkRef #[]
     diagParams := ← IO.mkRef none
@@ -477,7 +426,6 @@ def create (cwd : Option System.FilePath := none) (serverArgs : Array String := 
     progressLine := ← IO.mkRef none
     pendingProgress := ← IO.mkRef none
     lastError := ← IO.mkRef none
-    stderrTail := ← IO.mkRef #[]
     goalTimeoutMs, cwd, serverArgs, leanCmd
   }
   spawn st
