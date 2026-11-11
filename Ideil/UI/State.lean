@@ -1058,10 +1058,19 @@ def mathKeyOf (s : State) (tex : String) (display : Bool) : String :=
 def mathImg? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option MathImg :=
   if !s.mathBitmaps then none else s.mathImgs[s.mathKeyOf sp.tex sp.display]?
 
+/-- An inline bitmap `h` points high that would have to shrink below 70 % to fit its row (the
+renderer fits an inline formula into the row and a quarter row above and below) on a 1× display:
+too small to read there (a fraction is 6 pixels high; QA9-107), so the span keeps the Unicode
+approximation. At 2× the shrunk bitmap stays readable and is drawn. -/
+def mathTooTall (s : State) (sp : Ideil.Lang.MathScan.MathSpan) (h : Nat) : Bool :=
+  match s.pxGeom with
+  | some g => !sp.display && g.dpi < 200 && h * 100 * 14 > g.cellH * 30
+  | none => false
+
 /-- The key of span `sp` when its bitmap is drawn. -/
 def mathReadyKey? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option String :=
   match s.mathImg? sp with
-  | some (.ready ..) => some (s.mathKeyOf sp.tex sp.display)
+  | some (.ready _ h) => if s.mathTooTall sp h then none else some (s.mathKeyOf sp.tex sp.display)
   | _ => none
 
 /-- KaTeX's message for span `sp` when it failed (the span shows its source, squiggled). -/
@@ -1081,7 +1090,7 @@ def mathErrorText (e : String) : String :=
 def mathCells (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Nat :=
   if sp.display then 0 else
   match s.mathImg?  sp, s.pxGeom with
-  | some (.ready w _), some g => MathImg.cellsFor w g.cellW
+  | some (.ready w h), some g => if s.mathTooTall sp h then placeholderCells sp else MathImg.cellsFor w g.cellW
   | _, _ => placeholderCells sp
 
 /-- The block rows a display span takes below its line: its bitmap's height once drawn, else one. -/
