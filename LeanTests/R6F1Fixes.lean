@@ -4,6 +4,7 @@ import Ideil.UI.MathView
 import LeanTests.V1Pixel
 import LeanTests.V3Chrome
 import LeanTests.R6M2Math
+import LeanTests.Support
 
 /-! Round 6 F-1: the fixes of QA-1's findings (`docs/qa/BUGS.md` QA9-101 … QA9-116,
 `docs/status/WP6-F1.md`); run from `LeanTests/Gui.lean`'s `main`.
@@ -16,9 +17,8 @@ import LeanTests.R6M2Math
 namespace R6F1Fixes
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui Ideil.Lang
+open LeanTests.Support (Check)
 open Ideil.Lang.MathScan
-
-abbrev Check := String → Bool → String → IO Unit
 
 def has (s sub : String) : Bool := (s.splitOn sub).length > 1
 

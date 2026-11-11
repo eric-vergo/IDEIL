@@ -1,4 +1,5 @@
 import Ideil.Core.Regex
+import LeanTests.Support
 
 /-! Round 6 A3: the regular-expression engine (`Ideil/Core/Regex.lean`): a table of patterns
 against lines (match columns), the replacement expansion, the errors, and the time bounds of the
@@ -7,8 +8,7 @@ patterns that make a backtracking engine blow up. Run from `LeanTests/Gui.lean`'
 namespace R6A3Regex
 
 open Ideil.Core
-
-abbrev Check := String → Bool → String → IO Unit
+open LeanTests.Support (Check)
 
 /-- `(pattern, case-sensitive, line, expected (start, stop) columns)`. -/
 def table : Array (String × Bool × String × Array (Nat × Nat)) := #[

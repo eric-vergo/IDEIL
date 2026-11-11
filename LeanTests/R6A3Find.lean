@@ -4,6 +4,8 @@ import IdeilGui.Script
 import Ideil.Project.Search
 import LeanTests.V3Chrome
 import Ideil.Engine.External
+import LeanTests.Support
+import LeanTests.Support.Mouse
 
 /-! Round 6 A3, run from `LeanTests/Gui.lean`'s `main`:
 
@@ -22,17 +24,9 @@ Status: `docs/status/WP6-A3.md`. -/
 namespace R6A3Find
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+open LeanTests.Support (Check cmd evs keys typed)
+open LeanTests.Support.Mouse (click mouse)
 
-abbrev Check := String → Bool → String → IO Unit
-
-private def evs (s : State) (es : List Event) : State × Array Cmd :=
-  es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
-private def keys (s : State) (ks : List Key) : State × Array Cmd := evs s (ks.map fun k => .key k {})
-private def cmd (s : State) (c : Command) : State × Array Cmd := evs s [.app (.command c)]
-private def mouse (k : MouseKind) (c r : Nat) : Event := .mouse { kind := k, button := .left, col := c, row := r }
-private def click (c r : Nat) : List Event := [mouse .press c r, mouse .release c r]
-private def typed (s : State) (t : String) : State :=
-  t.toList.foldl (fun s c => (update s (.key (.char c))).1) s
 private def tui (text : String) : State :=
   { docs := #[{ buf := Buffer.ofString text, doc := { path := "/w/f.lean" } }], cols := 100, rows := 24 }
 private def hits (s : State) : Array (Pos × Pos) := (s.find?.map (·.hits)).getD #[]
@@ -147,20 +141,22 @@ def projectSearch (check : Check) : IO Unit := do
   check "A3 Search: an invalid regex is not searched" (!cbad.any fun | .io (.searchFiles ..) => true | _ => false) s!"{repr cbad}"
   -- on disk
   let root : System.FilePath := s!"/tmp/ideil-a3-search-{← IO.monoMsNow}"
-  IO.FS.createDirAll (root / "sub")
-  IO.FS.writeFile (root / "a.lean") "theorem t1 : True := trivial\ndef t22 := 1\n"
-  IO.FS.writeFile (root / "sub" / "b.lean") "-- t333 and t_x\n"
-  let rq : SearchQuery := { text := "t(\\d+)", regex := true }
-  let (dh, _) ← Ideil.Project.Search.searchFiles root rq
-  check "A3 searchFiles: regex over a tree" (dh.size == 3) s!"{dh.map (·.text)}"
-  let (dw, _) ← Ideil.Project.Search.searchFiles root { text := "t", wholeWord := true }
-  check "A3 searchFiles: whole word" (dw.isEmpty) s!"{dw.map (·.text)}"
-  let (files, n) ← Ideil.Project.Search.replaceOnDisk dh "n$1" rq
-  let a ← IO.FS.readFile (root / "a.lean")
-  let b ← IO.FS.readFile (root / "sub" / "b.lean")
-  check "A3 replaceOnDisk: regex with $1 in two files" (files == 2 && n == 3 &&
-    a == "theorem n1 : True := trivial\ndef n22 := 1\n" && b == "-- n333 and t_x\n") s!"{a} {b}"
-  IO.FS.removeDirAll root
+  try
+    IO.FS.createDirAll (root / "sub")
+    IO.FS.writeFile (root / "a.lean") "theorem t1 : True := trivial\ndef t22 := 1\n"
+    IO.FS.writeFile (root / "sub" / "b.lean") "-- t333 and t_x\n"
+    let rq : SearchQuery := { text := "t(\\d+)", regex := true }
+    let (dh, _) ← Ideil.Project.Search.searchFiles root rq
+    check "A3 searchFiles: regex over a tree" (dh.size == 3) s!"{dh.map (·.text)}"
+    let (dw, _) ← Ideil.Project.Search.searchFiles root { text := "t", wholeWord := true }
+    check "A3 searchFiles: whole word" (dw.isEmpty) s!"{dw.map (·.text)}"
+    let (files, n) ← Ideil.Project.Search.replaceOnDisk dh "n$1" rq
+    let a ← IO.FS.readFile (root / "a.lean")
+    let b ← IO.FS.readFile (root / "sub" / "b.lean")
+    check "A3 replaceOnDisk: regex with $1 in two files" (files == 2 && n == 3 &&
+      a == "theorem n1 : True := trivial\ndef n22 := 1\n" && b == "-- n333 and t_x\n") s!"{a} {b}"
+  finally
+    try IO.FS.removeDirAll root catch _ => pure ()
 
 def web (check : Check) : IO Unit := do
   let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
