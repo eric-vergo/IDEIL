@@ -250,15 +250,6 @@ def spanW (p : PxLayout) (c w : Nat) : Nat :=
 /-- The band of row `r` (`(0, 0)` past the grid). -/
 def rowBand (p : PxLayout) (r : Nat) : Nat × Nat := p.rowY.getD r (0, 0)
 
-/-- The points of a cell rectangle by the column and row bands (cell edges rounded down, so
-neighbours meet). -/
-def ofCells (p : PxLayout) (r : Rect) : PxRect :=
-  let x0 := p.colX r.x
-  let x1 := p.colX (r.x + r.w)
-  let (y0, _) := p.rowBand r.y
-  let (yl, hl) := p.rowBand (r.y + r.h - min (r.y + r.h) 1)
-  ⟨x0, y0, x1 - min x1 x0, yl + hl - min (yl + hl) y0⟩
-
 /-- A tile's rectangle in points. -/
 def tileRect (p : PxLayout) (t : PxTile) : PxRect :=
   ⟨t.x, t.y, t.src.w * p.geom.cellW / 100, t.src.h * p.geom.cellH / 100⟩
