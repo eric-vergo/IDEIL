@@ -1626,15 +1626,25 @@ def symbolsFp (ss : Array UISymbol) : UInt64 := Id.run do
   return h
 
 /-- The symbols around `p`, outermost first: the innermost symbol (preorder: the last one)
-whose range contains `p`, and its ancestors (earlier symbols of smaller depth containing it). -/
+whose range contains `p`, and its ancestors (earlier symbols of smaller depth containing it).
+A3 (QA8-318): the symbols are in preorder, so sorted by their start: a binary search finds the
+last one starting at or before `p`, the walk goes back from there and stops at a top-level
+symbol that ends before `p` (no earlier symbol can contain it then). -/
 def enclosingScan (ss : Array UISymbol) (p : Pos) : Array UISymbol := Id.run do
   let mut out : Array UISymbol := #[]
   let mut depth : Option Nat := none
-  let mut i := ss.size
+  let mut lo := 0
+  let mut hi := ss.size
+  while lo < hi do
+    let mid := (lo + hi) / 2
+    if decide (ss[mid]!.range.1 ≤ p) then lo := mid + 1 else hi := mid
+  let mut i := lo
   while i > 0 do
     i := i - 1
     let x := ss[i]!
-    if !(decide (x.range.1 ≤ p) && decide (p < x.range.2)) then continue
+    if !(decide (x.range.1 ≤ p) && decide (p < x.range.2)) then
+      if x.depth == 0 && decide (x.range.2 ≤ p) then break
+      continue
     match depth with
     | none => out := out.push x; depth := some x.depth
     | some d => if x.depth < d then out := out.push x; depth := some x.depth

@@ -208,7 +208,29 @@ def web (check : Check) : IO Unit := do
   check "A3 web: tooltips for the history buttons" (PxTargets.tooltipText "web:back" == some "Back" &&
     PxTargets.tooltipText "web:forward" == some "Forward") ""
 
+/-- QA8-318: the breadcrumbs' enclosing-symbol scan (binary search) agrees with a full scan, and is
+fast on a 50 000-line outline. -/
+def progress (check : Check) : IO Unit := do
+  let lines := (Array.range 5000).foldl (init := #[]) fun acc i =>
+    let body := (Array.range 8).map fun j => s!"theorem t{i * 8 + j} : {i * 8 + j} + 0 = {i * 8 + j} := rfl"
+    acc.push s!"section S{i}" ++ body |>.push s!"end S{i}"
+  let ss := Outline.symbols .lean lines
+  let full (p : Pos) : Array UISymbol := Id.run do
+    let cont := ss.filter fun x => decide (x.range.1 ≤ p) && decide (p < x.range.2)
+    let some inner := cont.back? | return #[]
+    return cont.filter fun x => x.depth ≤ inner.depth && (x == inner || x.depth < inner.depth)
+  let ps : Array Pos := #[⟨0, 0⟩, ⟨1, 3⟩, ⟨9, 0⟩, ⟨25000, 5⟩, ⟨49999, 0⟩, ⟨50000, 0⟩, ⟨12345, 20⟩]
+  let bad := ps.filter fun p => State.enclosingScan ss p != full p
+  check s!"A3 QA8-318 enclosingScan (binary search) = a full scan ({ss.size} symbols)" (bad.isEmpty && ss.size > 40000)
+    s!"{repr bad}"
+  let t0 ← IO.monoMsNow
+  let mut n := 0
+  for k in [0:2000] do n := n + (State.enclosingScan ss ⟨(k * 25) % 50000, 0⟩).size
+  let t1 ← IO.monoMsNow
+  check s!"A3 QA8-318 enclosingScan: 2000 lookups on 50k lines in {t1 - t0} ms (< 200)" (t1 - t0 < 200 && n > 0) ""
+
 def run (check : Check) : IO Unit := do
+  progress check
   findBar check
   projectSearch check
   web check

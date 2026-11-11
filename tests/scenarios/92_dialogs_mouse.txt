@@ -28,16 +28,17 @@ click 5 3
 expect \[Save All\]
 key Esc
 expect_not \[Save All\]
-# the find bar's buttons: [Aa] match case (7 → 6 matches of `p`), [↓] next, [×] closes
+# the find bar's buttons: [Aa] match case (7 → 6 matches of `p`), [↓] next, [×] closes (round 6 A3:
+# [ab] [.*] between [Aa] and [×])
 key C-f
 type p
 expect_row -3 ^ Find:    p
 expect_row -3 1/7
-expect_row -3 \[↑\] \[↓\] \[Aa\] \[×\]
-click 73 22
+expect_row -3 \[↑\] \[↓\] \[Aa\] \[ab\] \[\.\*\] \[×\]
+click 63 22
 expect_row -3 1/6
 expect Match case: on
-click 69 22
+click 59 22
 expect_row -3 2/6
 click 78 22
 expect_not Find:
