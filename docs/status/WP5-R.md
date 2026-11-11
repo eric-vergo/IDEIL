@@ -80,3 +80,10 @@ outline; quit by the in-process red-light press; no Apple Event attempted.
 
 - QA8-308, QA8-303 (above); QA8-318 (< 10 % CPU) and QA8-319's remaining rows as F-3 left them.
 - verso's `.DS_Store` files in `~/Github/verso` break its `lake build` (`staticWeb`); not deleted (Eric's clone).
+
+## Step 7: fast gates on the final head (`9f2a748`, docs only after `7012369`)
+
+| Check | Result |
+|---|---|
+| `scripts/qa.sh` | QA PASS (full, 495 s): unit 1076, gui stub 2310, engine-unit 303, pty Ran 222 OK (skipped=4) |
+| `scripts/gui-regress.sh` (under the lock) | PASS: 7 goldens 0 px, idle CPU 20 ms in 10 s (0 %) |
