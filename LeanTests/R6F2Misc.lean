@@ -1,11 +1,13 @@
 import LeanTests.V3Chrome
 import Ideil.UI.PxThemeSample
+import Ideil.UI.Launch
 import LeanTests.Support
 
 /-! Round 6 F-2: the small rows (`docs/qa/BUGS.md` QA9-203, QA9-207).
 
 1. QA9-203: the theme editor's live sample draws its gutter marks as the editor does with pixel
    chrome (codicons, the marker cell blank), not as letters glued to the text (`Wtheorem`).
+2. QA9-207: an `IDEIL_GUI_FONT` that names no file keeps Menlo and says so (`Launch.guiFont`).
 Run from `LeanTests/Gui.lean`'s `main`. -/
 
 namespace R6F2Misc
@@ -39,7 +41,13 @@ def sampleChecks (check : Check) : IO Unit := do
   let noIcons := { te with uiMetrics := { te.uiMetrics with icons := false } }
   check "QA9-203 without icons the letters stay" (((frame noIcons).get wRow markCol).ch == 'W') ""
 
+def fontChecks (check : Check) : IO Unit := do
+  check "QA9-207 IDEIL_GUI_FONT: a file is used, unset is Menlo, a missing file is Menlo with a message"
+    (Launch.guiFont "/f/x.ttf" true == ("/f/x.ttf", "") && Launch.guiFont "" false == ("", "") &&
+     Launch.guiFont "/no/such.ttf" false == ("", "IDEIL_GUI_FONT: no font file at /no/such.ttf; using Menlo")) ""
+
 def run (check : Check) : IO Unit := do
   sampleChecks check
+  fontChecks check
 
 end R6F2Misc

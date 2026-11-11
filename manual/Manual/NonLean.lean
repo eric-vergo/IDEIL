@@ -1271,9 +1271,10 @@ tag := "non-lean-documentation"
   reports, user-facing notes (MAC-APP, THEMES, QA-GUI), this ledger, the third-party notices. Why
   not Lean: Documentation. Licence: Apache-2.0.
 
-: `style_guide.png` (docs)
+: `docs/style_guide.png` (docs)
 
-  A style reference image of an early design round. Why not Lean: An image. Licence: Apache-2.0.
+  A style reference image of an early design round (round 3; moved from the repository root in
+  round 6 F-2). Why not Lean: An image. Licence: Apache-2.0.
 
 : `LICENSE` (docs)
 
