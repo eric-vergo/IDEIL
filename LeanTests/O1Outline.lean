@@ -2,6 +2,7 @@ import IdeilGui.Stub
 import IdeilGui.Loop
 import Ideil.UI.EngineBridge
 import Ideil.Engine.External
+import LeanTests.Support
 
 /-! WP5-O1 checks (the Lean outline everywhere), run from `LeanTests/Gui.lean`'s `main`:
 
@@ -23,8 +24,7 @@ See docs/decisions/WP5-O1-outline.md. -/
 namespace O1Outline
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-
-abbrev Check := String → Bool → String → IO Unit
+open LeanTests.Support (Check)
 
 def linesOf (txt : String) : Array String :=
   let ls := (txt.splitOn "\n").toArray
