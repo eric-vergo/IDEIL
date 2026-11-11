@@ -261,6 +261,17 @@ def declTests (check : Check) : IO Unit := do
      h "instance (priority:=10) i : C" == some ("instance", some "i") && h "def" == some ("def", none) &&
      h "  simp [foo]" == none && h "" == none && h "@[simp]" == none && h "theorem x(y : Nat)" == some ("theorem", some "x")) ""
 
+/-! ## The debounced-save rule (B1 §1.14) -/
+
+def debounceTests (check : Check) : IO Unit := do
+  let d (saved : Bool) (p : Option (Nat × Nat)) (cur now : Nat) (q : Bool := false) :=
+    Ideil.UI.Debounce.decide saved p cur now 2000 q
+  check "debounce: saved value: idle, or forget the pending one"
+    (d true none 1 0 == .idle && d true (some (2, 0)) 1 0 == .clearPending && d true none 1 0 (q := true) == .idle) ""
+  check "debounce: a new value waits, an unchanged one saves after the delay, quitting saves at once"
+    (d false none 1 5 == .wait (1, 5) && d false (some (1, 5)) 1 2004 == .idle && d false (some (1, 5)) 1 2005 == .save &&
+     d false (some (2, 5)) 1 3000 == .wait (1, 3000) && d false none 1 5 (q := true) == .save) ""
+
 end R6B2Helpers
 
 open R6B2Helpers in
@@ -279,5 +290,6 @@ def main : IO UInt32 := do
   pathTests check
   settingsTests check
   declTests check
+  debounceTests check
   IO.println s!"b2 helpers: {← passed.get} passed, {← failed.get} failed"
   return if (← failed.get) == 0 then 0 else 1

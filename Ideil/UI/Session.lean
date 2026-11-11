@@ -1,6 +1,7 @@
 import Ideil.UI.RunTree
 import Ideil.UI.RunSplit  -- F-3 (QA8-317)
 import Ideil.Core.Num
+import Ideil.UI.Debounce
 
 /-!
 # Session restore per project (round 4 W2), the reducer side
@@ -181,16 +182,11 @@ def sessionKick (s : State) (quitting : Bool := false) : State × Array Cmd :=
   match Session.ofState s with
   | none => (if s.sessionPending?.isSome then { s with sessionPending? := none } else s, #[])
   | some sess =>
-    if some sess == s.sessionSaved then
-      (if s.sessionPending?.isSome then { s with sessionPending? := none } else s, #[])
-    else
-    let save : State × Array Cmd :=
-      ({ s with sessionSaved := some sess, sessionPending? := none }, #[.io (.saveSession sess)])
-    if quitting then save else
-    match s.sessionPending? with
-    | some (c, t) => if c == sess then (if s.nowMs ≥ t + sessionDebounceMs then save else (s, #[]))
-        else ({ s with sessionPending? := some (sess, s.nowMs) }, #[])
-    | none => ({ s with sessionPending? := some (sess, s.nowMs) }, #[])
+    match Debounce.decide (some sess == s.sessionSaved) s.sessionPending? sess s.nowMs sessionDebounceMs quitting with
+    | .idle => (s, #[])
+    | .clearPending => ({ s with sessionPending? := none }, #[])
+    | .wait p => ({ s with sessionPending? := some p }, #[])
+    | .save => ({ s with sessionSaved := some sess, sessionPending? := none }, #[.io (.saveSession sess)])
 
 /-- `Session: N file(s) no longer exist, skipped` (`""` for none). -/
 def missingMessage (n : Nat) : String :=
