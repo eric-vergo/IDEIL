@@ -1,7 +1,15 @@
 #!/usr/bin/env python3
-"""Generate Ideil/UI/ThemeVsCode.lean: the VS Code colours of IDEiL's theme slots (round 5 V2, round 6 X2).
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Build-time generator for Ideil/UI/ThemeVsCode.lean: the VS Code colours of IDEiL's theme slots.
 
-Two halves (docs/decisions/WP6-X2-theme-sync.md):
+A developer tool, never shipped in the app, run by hand and by scripts/qa.sh (stage `theme-sync`).
+Python because it reads third-party formats (VS Code's theme JSON, the minified workbench JavaScript
+bundle and extension manifests) with regular expressions and the standard library, with no build
+step, and writes a Lean source file.
+
+Two halves:
 
 * The product is generated from a vendored snapshot, `vendor/vscode-theme/vscode-<version>.json`
   (PRODUCT below): per preset, the value and source of every VS Code key the slot mapping uses.
@@ -40,10 +48,11 @@ Usage:
   python3 -I scripts/gen-theme-vscode.py --diff A.json B.json   slot changes between two snapshots
   python3 -I scripts/gen-theme-vscode.py --contrast|--dump [--snapshot F] [<preset or theme file>]
   python3 -I scripts/gen-theme-vscode.py --from-lean <ThemeVsCode.lean>   a snapshot rebuilt from a
-                                                         generated Lean file (how 1.145.2's was made)
-Environment: VSCODE_APP (default /Applications/Visual Studio Code.app), VSCODE_EXTENSIONS
-(default ~/.vscode/extensions).
-To move the product to another snapshot: set PRODUCT, regenerate, regenerate the goldens.
+                                                         generated Lean file
+
+Environment: VSCODE_APP (default /Applications/Visual Studio Code.app), VSCODE_EXTENSIONS (default
+~/.vscode/extensions). To move the product to another snapshot: set PRODUCT, regenerate, regenerate
+the goldens.
 """
 import datetime
 import json
@@ -75,12 +84,16 @@ def round_half_up(x):
 
 
 def round_float(n, d):
+    """`n` rounded half up to `d` decimal places (JavaScript semantics)."""
     k = 10 ** d
     return round_half_up(n * k) / k
 
 
 class Col:
     def __init__(self, r, g, b, a=1.0):
+        """Colour with channels `r`, `g`, `b` (truncated to integers, clamped to 0-255) and alpha
+        `a` (clamped to 0-1, rounded to three places).
+        """
         self.r = max(0, min(255, int(r)))
         self.g = max(0, min(255, int(g)))
         self.b = max(0, min(255, int(b)))
@@ -88,6 +101,7 @@ class Col:
 
     @staticmethod
     def hex(s):
+        """Parse a `#RGB`, `#RGBA`, `#RRGGBB` or `#RRGGBBAA` string into a Col."""
         s = s.lstrip("#")
         if len(s) in (3, 4):
             s = "".join(c * 2 for c in s)
@@ -96,6 +110,9 @@ class Col:
         return Col(r, g, b, a)
 
     def css(self):
+        """The colour as upper-case `#RRGGBB`, with an `AA` alpha byte appended when the alpha is
+        not 1.
+        """
         h = "#%02X%02X%02X" % (self.r, self.g, self.b)
         if self.a != 1:
             h += "%02X" % round_half_up(self.a * 255)
@@ -123,11 +140,15 @@ class Col:
 
     @staticmethod
     def of_hsla(h, s, l, a):
+        """The Col for hue `h` (degrees), saturation `s`, lightness `l` (both 0-1) and alpha `a`."""
         h = max(0, min(360, int(h)))
         s = round_float(max(0, min(1, s)), 3)
         l = round_float(max(0, min(1, l)), 3)
 
         def hue2rgb(p, q, t):
+            """One colour channel (0-1) from the HSL helper values `p` and `q` and the shifted hue
+            fraction `t`.
+            """
             if t < 0:
                 t += 1
             if t > 1:
@@ -150,26 +171,34 @@ class Col:
         return Col(round_half_up(r * 255), round_half_up(g * 255), round_half_up(b * 255), a)
 
     def darken(self, f):
+        """This colour with its HSL lightness reduced by the fraction `f` of itself."""
         h, s, l, a = self.hsla()
         return Col.of_hsla(h, s, l - l * f, a)
 
     def lighten(self, f):
+        """This colour with its HSL lightness increased by the fraction `f` of itself."""
         h, s, l, a = self.hsla()
         return Col.of_hsla(h, s, l + l * f, a)
 
     def transparent(self, f):
+        """This colour with its alpha multiplied by `f`."""
         return Col(self.r, self.g, self.b, self.a * f)
 
     def with_opacity(self, o):
+        """This colour with its alpha replaced by `o`."""
         return Col(self.r, self.g, self.b, o)
 
     def mix(self, other, ratio):
+        """This colour mixed toward `other` by `ratio` (clamped to 0-1), channel and alpha alike."""
         # Color.mix: per channel a + (b - a)·ratio, alpha likewise (RGBA truncates the channels)
         t = min(max(ratio, 0), 1)
         return Col(self.r + (other.r - self.r) * t, self.g + (other.g - self.g) * t,
                    self.b + (other.b - self.b) * t, self.a + (other.a - self.a) * t)
 
     def opaque_on(self, bg):
+        """This colour blended onto the opaque background `bg`; unchanged when already opaque or
+        when `bg` is not opaque.
+        """
         # Color.makeOpaque: blend onto an opaque background
         if self.a >= 1 or bg.a < 1:
             return self
@@ -206,6 +235,10 @@ class Minified:
     constants, the transform helpers and the op numbers of the evaluator."""
 
     def __init__(self, src, where):
+        """Find the minified names in the bundle text `src` (`where` names the file in error
+        messages): registerColor, the Color and RGBA classes, the Color constants, the evaluator's
+        op numbers and the transform helpers; raises ExtractError for what is missing.
+        """
         votes = {}
         for k in ANCHOR_KEYS:
             for m in re.finditer(r'(?<![\w$.])(' + ID + r')\(' + re.escape(json.dumps(k)) + r',', src):
@@ -289,6 +322,7 @@ class Minified:
         return None
 
     def summary(self):
+        """A one-line description of the resolved names, for the extraction report."""
         helpers = {n: self.sem_of(op, [f for f, _ in fs]) for n, (op, fs) in self.helper.items()}
         return (f"registerColor={self.register} Color={self.color} RGBA={self.rgba} "
                 f"helpers={dict(sorted(helpers.items()))}")
@@ -296,6 +330,10 @@ class Minified:
 
 class Registry:
     def __init__(self, bundle_path, git_pkg_path):
+        """Read the workbench bundle and the git extension's manifest and collect the default
+        expression of every registered colour key (and the terminal ANSI colours); raises
+        ExtractError when a file cannot be read.
+        """
         try:
             self.src = open(bundle_path, encoding="utf-8").read()
         except OSError as e:
@@ -348,19 +386,27 @@ class Expr:
     """A tiny parser for the registry's default expressions."""
 
     def __init__(self, text):
+        """Parse the registry default expression `text`."""
         self.t, self.i = text, 0
 
     def peek(self):
+        """The next non-space character of the text, or the empty string at its end (spaces are
+        skipped).
+        """
         while self.i < len(self.t) and self.t[self.i] == " ":
             self.i += 1
         return self.t[self.i] if self.i < len(self.t) else ""
 
     def eat(self, c):
+        """Consume the character `c`, or raise ExtractError saying where it was expected."""
         if self.peek() != c:
             raise ExtractError(f"cannot parse `{self.t[:160]}`: expected `{c}` at {self.i}")
         self.i += 1
 
     def seq(self, open_, close):
+        """Parse a `open_`...`close` delimited, comma-separated list of expressions and return them
+        as a list.
+        """
         self.eat(open_)
         out = []
         while self.peek() != close:
@@ -375,6 +421,9 @@ class Expr:
         return out
 
     def parse(self):
+        """Parse one expression into a tuple tree: object, list, literal, number, null, variable,
+        call or method call.
+        """
         c = self.peek()
         if c == "{":
             self.eat("{")
@@ -421,6 +470,7 @@ class Expr:
         return self.postfix(("var", name))
 
     def postfix(self, e):
+        """Wrap `e` in a method-call node for every `.name(args)` that follows it."""
         while self.peek() == ".":
             self.eat(".")
             m = re.match(ID, self.t[self.i:])
@@ -433,6 +483,10 @@ class Expr:
 
 class Theme:
     def __init__(self, reg, themes_dir, top):
+        """Load the theme file `top` of `themes_dir` with its `include` chain and merge the chain's
+        colours and token rules, the later file winning; `reg` is the Registry used for colours the
+        theme leaves out.
+        """
         self.reg = reg
         self.themes_dir = themes_dir
         self.chain = self.load(top)
@@ -452,6 +506,9 @@ class Theme:
                     self.rules.append((s.split(), r["settings"], d["_file"], s))
 
     def load(self, name):
+        """The theme file `name` as a list of its included files (base first) ending with the file
+        itself; raises ExtractError when unreadable.
+        """
         try:
             d = json.load(open(os.path.join(self.themes_dir, name)))
         except (OSError, ValueError) as e:
@@ -481,6 +538,9 @@ class Theme:
             raise ExtractError(f"in {key} = `{text[:160]}`: {err}") from None
 
     def ev(self, e, depth):
+        """Evaluate the parsed expression `e` to a Col, or None for null, following references
+        through the registry (`depth` guards against cycles).
+        """
         n = self.reg.names
         k = e[0]
         if k == "null":
@@ -533,6 +593,9 @@ class Theme:
         raise ExtractError(f"unknown expression {e}")
 
     def apply(self, sem, what, d, depth):
+        """Evaluate the colour transform of meaning `sem` (`what` names it in error messages) whose
+        fields are `d`; raises ExtractError for an unknown transform or missing fields.
+        """
         try:
             if sem in ("darken", "lighten", "transparent"):
                 c = self.ev(d["value"], depth)
@@ -564,9 +627,15 @@ class Theme:
     # TextMate matching (vscode-textmate)
     def token(self, stack):
         def pm(sel, sc):
+            """Whether the scope `sc` is the selector `sel` or lies below it (`sel` followed by a
+            dot).
+            """
             return sc == sel or sc.startswith(sel + ".")
 
         def match(parts):
+            """The specificity (selector depth, number of ancestor selectors) of the rule selector
+            `parts` against the scope stack, or None when it does not match.
+            """
             if not pm(parts[-1], stack[-1]):
                 return None
             i = len(stack) - 2
@@ -820,6 +889,7 @@ class Source:
     """The files of one VS Code (an installed app or the self-test fixture)."""
 
     def __init__(self, app, ext_dir):
+        """The files of the VS Code app at `app` and of the extensions directory `ext_dir`."""
         self.app = app
         self.res = os.path.join(app, "Contents/Resources/app")
         self.themes = os.path.join(self.res, "extensions/theme-defaults/themes")
@@ -828,18 +898,23 @@ class Source:
         self.ext_dir = ext_dir
 
     def version(self):
+        """The VS Code version from its package.json; raises ExtractError when unreadable."""
         try:
             return json.load(open(os.path.join(self.res, "package.json")))["version"]
         except (OSError, KeyError, ValueError) as e:
             raise ExtractError(f"cannot read the VS Code version ({self.res}/package.json): {e}")
 
     def commit(self):
+        """The VS Code commit from product.json, or the empty string when unknown."""
         try:
             return json.load(open(os.path.join(self.res, "product.json"))).get("commit", "")
         except (OSError, ValueError):
             return ""
 
     def lean_ext(self):
+        """The directory name of the newest installed Lean 4 extension, or the empty string when
+        there is none.
+        """
         try:
             ext = sorted(d for d in os.listdir(self.ext_dir) if d.startswith("leanprover.lean4-"))
         except OSError:
@@ -847,6 +922,9 @@ class Source:
         return ext[-1] if ext else ""
 
     def lean_colors(self):
+        """The colours the Lean 4 extension contributes, as {id: defaults}; empty when it is not
+        installed.
+        """
         e = self.lean_ext()
         if not e:
             return {}
@@ -927,9 +1005,15 @@ def extract(source, presets=PRESETS, keys=None):
 
 
 def rows_of(pre, slots=SLOTS):
+    """The slot rows of the snapshot preset `pre`: for every slot its keys, values, sources, flags,
+    the base colour and the output values blended onto that base.
+    """
     ks = pre["keys"]
 
     def val(k):
+        """The (value, source) of key `k` in the snapshot, or empty strings for no key; raises
+        ExtractError when the snapshot lacks the key.
+        """
         if not k:
             return "", ""
         if k not in ks:
@@ -953,10 +1037,12 @@ def rows_of(pre, slots=SLOTS):
 
 
 def lean_str(s):
+    """The Lean string literal for `s` (backslashes and double quotes escaped)."""
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
 def emit(snap):
+    """The full text of the Lean source file for the snapshot `snap`."""
     o = []
     o.append("import Ideil.UI.ThemeSlot\n")
     o.append("/-!\n# VS Code colours of the theme slots (round 5 V2)\n")
@@ -1025,6 +1111,8 @@ def dump_snapshot(snap):
 
 
 def load_snapshot(path):
+    """Read the snapshot file at `path` and check its schema number; raises ExtractError otherwise.
+    """
     try:
         snap = json.load(open(path, encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -1089,6 +1177,9 @@ def diff(a, b, slots=SLOTS):
 
 
 def print_diff(a, b, out=sys.stdout):
+    """Write a report of the slot changes from snapshot `a` to `b` to `out` (stdout by default) and
+    return the visible and invisible change lists.
+    """
     vis, inv = diff(a, b)
     out.write(f"VS Code {a['vscode']} -> {b['vscode']}: {len(vis)} visible slot change(s) "
               f"(the blended colour or the flags), {len(inv)} without a visible effect "
@@ -1132,12 +1223,19 @@ RENAME = {"ue": "Qx", "et": "nt", "ki": "_i", "Mi": "Li", "th": "lh", "Sb": "Hb"
 
 
 def self_test():
+    """Check the extractor on the fixture in tests/fixtures/theme-vscode (also with every minified
+    name renamed, and with shapes it must diagnose without crashing) and the snapshot round trips;
+    exits with the failures listed, or prints a summary.
+    """
     import shutil
     import tempfile
     fails = []
     keys = sorted(SELF_EXPECT)
 
     def run(app, label):
+        """Extract the dark preset of the fixture app `app` and record in `fails` every key that
+        differs from SELF_EXPECT (`label` names the variant); returns the resolved names.
+        """
         snap, names = extract(Source(app, os.path.join(FIXTURE, "extensions")),
                               presets=[("dark", "fixture-dark.json")], keys=keys)
         got = {k: v["value"] for k, v in snap["presets"]["dark"]["keys"].items()}
@@ -1149,6 +1247,7 @@ def self_test():
         return names
 
     def bundle(app):
+        """The path of the workbench bundle inside the app directory `app`."""
         return os.path.join(app, BUNDLE_REL)
 
     base = os.path.join(FIXTURE, "app")
@@ -1214,7 +1313,9 @@ def self_test():
 
 
 def lum(h):
+    """The relative luminance (WCAG) of the `#RRGGBB` colour `h`."""
     def ch(c):
+        """The linearised (gamma-expanded) value of one sRGB channel `c` (0-255)."""
         c = c / 255
         return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
     h = h.lstrip("#")
@@ -1223,11 +1324,17 @@ def lum(h):
 
 
 def installed():
+    """The Source of the installed VS Code (VSCODE_APP and VSCODE_EXTENSIONS override the default
+    locations).
+    """
     return Source(os.environ.get("VSCODE_APP", "/Applications/Visual Studio Code.app"),
                   os.environ.get("VSCODE_EXTENSIONS", os.path.expanduser("~/.vscode/extensions")))
 
 
 def pick_preset(snap, arg):
+    """The preset of the snapshot named or filed `arg`, or the dark 2026 preset when it matches
+    none.
+    """
     for name, f in PRESETS:
         if arg in (name, f):
             return snap["presets"][name]
@@ -1235,6 +1342,9 @@ def pick_preset(snap, arg):
 
 
 def main():
+    """Command-line entry: runs the mode named by the options (see the module docstring); an
+    ExtractError exits with its message.
+    """
     argv = sys.argv[1:]
     try:
         if "--check" in argv:

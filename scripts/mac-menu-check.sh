@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# WP3-U3 verification (built on QA-0's mac-drive.sh): launch IDEiL.app on a copy of ok.lean, then
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# Menu-bar check (built on mac-drive.sh): launch IDEiL.app on a copy of ok.lean, then
 #   1. menus:   the menu bar (System Events) is exactly `Apple, IDEiL, File, Edit, View, Go, Lean, Git, Blueprint, Terminal, Window, Help`
 #               and IDEiL is the frontmost process;
 #   2. sidebar: View > Toggle Sidebar clicked through the real menu bar changes the window
@@ -8,9 +11,13 @@
 #   4. quit:    IDEiL > Quit IDEiL (routed through Command.quit) ends the clean process.
 # Prints PASS/FAIL per step and overall. Leaves every process it did not start alone.
 # Usage: bash scripts/mac-menu-check.sh [--allow-installed] [path/to/IDEiL.app] [shot-dir]
-#   default app: the tree's dist/IDEiL.app only (QA9-114: a test never launches the installed app; a
+#   default app: the tree's dist/IDEiL.app only (a test never launches the installed app; a
 #   path under /Applications or ~/Applications is refused unless --allow-installed); shots:
 #   /tmp/ideil-menu-shots
+# Exit status: 0 when every step passed, 1 on a failed step or an app that does not start, 2 when
+# the app is missing from this tree or is an installed app without --allow-installed.
+# Shell, not Lean: it launches the bundled app with open and drives its real menu bar from outside
+# (System Events through mac-drive.sh).
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -43,6 +50,7 @@ export IDEIL_PID="$pid"
 t=0; while [ $t -lt 40 ] && [ -z "$(bash "$here/mac-drive.sh" menus 2>/dev/null)" ]; do sleep 0.5; t=$((t + 1)); done
 echo "mac-menu-check: menu bar after $((4 + t / 2)).$(( (t % 2) * 5 )) s"
 fail=0
+# step <name> <PASS|FAIL> [detail]: print one result line and set `fail` to 1 unless it is PASS.
 step() { echo "  $1: $2${3:+ ($3)}"; [ "$2" = PASS ] || fail=1; }
 
 front="$(osascript -e 'tell application "System Events" to get unix id of first process whose frontmost is true')"

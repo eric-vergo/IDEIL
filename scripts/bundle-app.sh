@@ -1,26 +1,31 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
 # Build dist/IDEiL.app (macOS, Apple Silicon): the raylib editor as a double-clickable app.
 #
 #   bash scripts/bundle-app.sh [--test] [--dmg] [--install] [--no-docs] [--out DIR]
 #
 # Contents/MacOS/IDEiL      lake build ideil-gui, renamed: the only executable (CFBundleExecutable).
-#                           WP3-U3b: c/ideil_gui_cocoa.m takes the Finder document (Apple Event)
-#                           (a file or, WP4-W1, a folder; none: the Welcome tab) before the Lean thread starts (docs/MAC-APP.md; the
-#                           mac/launcher.m exec shell is gone). Raylib is linked statically since F-A;
-#                           an older build linked to the dylib is relinked to a bundled copy.
-# Contents/MacOS/ideil-engine  the supervised engine's worker (`ideil-engine --serve`, WP3-E4b)
-# Contents/Frameworks/      libraylib only when ideil-gui links the dylib (everything else is a system framework)
-# Contents/Resources/       IDEiL.icns (mac/IDEiL.icns) and round 6 A1b's logo.png (mac/logo.png, the Welcome
-#                           page's mark, found by IdeilGui.Raylib.logoPath); both drawn by scripts/mac-icon.py,
-#                           regenerated when missing;
-#                           round 5 V1: codicon.ttf (vendor/codicons, CC BY 4.0; the pixel chrome's icons,
-#                           found by IdeilGui.Raylib.codiconPath) and Credits.html (mac/, the About panel's
-#                           credits with the Codicons attribution);
-#                           round 6 M2: katex/ (vendor/katex: KaTeX 0.19.1, MIT, and IDEiL's page.html; the
-#                           math renderer's page, found by IdeilGui.Raylib.katexDir)
-#                           round 6 D1: docs/html-multi (the IDEiL manual, manual/ built by scripts/docs-build.sh,
-#                           which skips the build when manual/_out is fresh; Help ▸ Documentation serves it, found
-#                           by Ideil.Project.Docs.locate)
+#                           c/ideil_gui_cocoa.m takes the Finder document (Apple Event: a file or
+#                           a folder; none: the Welcome tab) before the Lean thread starts
+#                           (docs/MAC-APP.md). Raylib is linked statically; an older build linked
+#                           to the dylib is relinked to a bundled copy.
+# Contents/MacOS/ideil-engine  the supervised engine's worker (`ideil-engine --serve`)
+# Contents/Frameworks/      libraylib only when ideil-gui links the dylib (everything else is a
+#                           system framework)
+# Contents/Resources/       IDEiL.icns (mac/IDEiL.icns) and logo.png (mac/logo.png, the Welcome
+#                           page's mark, found by IdeilGui.Raylib.logoPath); both drawn by
+#                           scripts/mac-icon.py, regenerated when missing;
+#                           codicon.ttf (vendor/codicons, CC BY 4.0; the pixel chrome's icons,
+#                           found by IdeilGui.Raylib.codiconPath) and Credits.html (mac/, the About
+#                           panel's credits with the Codicons attribution);
+#                           katex/ (vendor/katex: KaTeX 0.19.1, MIT, and IDEiL's page.html; the
+#                           math renderer's page, found by IdeilGui.Raylib.katexDir);
+#                           docs/html-multi (the IDEiL manual, manual/ built by
+#                           scripts/docs-build.sh, which skips the build when manual/_out is
+#                           fresh; Help ▸ Documentation serves it, found by
+#                           Ideil.Project.Docs.locate)
 # The Lean toolchain is NOT bundled: the app needs elan with Lean 4.35.0 at ~/.elan, as the
 # terminal `ideil` does (the app explains this if elan is missing).
 # --test   opens the app on a copy of tests/fixtures/ok.lean twice (document event, argv),
@@ -28,7 +33,11 @@
 # --dmg    also writes dist/IDEiL-<version>-arm64.dmg
 # --install copies the app to /Applications (or ~/Applications when that is not writable)
 # --no-docs leaves the manual out (Help ▸ Documentation then says it is not built)
-# CODESIGN_IDENTITY (or IDEIL_SIGN_IDENTITY) overrides the ad-hoc signature ("-"), see docs/MAC-APP.md; RAYLIB_PREFIX as in the lakefile.
+# Environment: CODESIGN_IDENTITY (or IDEIL_SIGN_IDENTITY) overrides the ad-hoc signature ("-"), see
+# docs/MAC-APP.md; RAYLIB_PREFIX as in the lakefile.
+# Exit status: 0 on success, 1 on a failed step, 2 on a bad option or off macOS.
+# Shell, not Lean: it orchestrates lake, install_name_tool, codesign, hdiutil, open and cp to
+# assemble a bundle, and must work before any IDEiL binary exists.
 set -eu
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 root="$(cd "$(dirname "$0")/.." && pwd)"

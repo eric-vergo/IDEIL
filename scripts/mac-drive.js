@@ -1,12 +1,16 @@
-// QA-0 helper for scripts/mac-drive.sh (JXA: `osascript -l JavaScript mac-drive.js <cmd> ...`).
-// Quartz through the Objective-C bridge, because the system Python has no Quartz module and
-// AppleScript cannot right-click or drag. No new C.
+// Copyright (c) 2026 Eric Vergo. All rights reserved.
+// Released under Apache 2.0 license as described in the file LICENSE.
+// Authors: Eric Vergo
+// Helper for scripts/mac-drive.sh (JXA: `osascript -l JavaScript mac-drive.js <cmd> ...`): window
+// queries and real mouse and keyboard events for the IDEiL app. JXA because it reaches Quartz
+// (CGEvent, CGWindowList) through the Objective-C bridge, which neither the system Python (it has
+// no Quartz module) nor AppleScript offers (it cannot right-click or drag).
 //   window <pid>,<pid>...        -> "id x y w h" of the largest on-screen window of those pids
-//   webwindow <pid>,<pid>...     -> the same for the web window (round 4 B3): the window titled
+//   webwindow <pid>,<pid>...     -> the same for the web window: the window titled
 //                                   Web View / Blueprint / Documentation, else the smallest other one
 //   frontpid                     -> the frontmost application's pid
 //   click <x> <y> [right] [n]    -> mouse down/up at screen point (n = click count, default 1)
-//   tap <x> <y> [ms]             -> left down/up `ms` apart (default 8), no motion first (F-3, QA8-302)
+//   tap <x> <y> [ms]             -> left down/up `ms` apart (default 8), no motion first
 //   drag <x1> <y1> <x2> <y2>     -> left down at 1, moves in 10 steps, up at 2
 //   move <x> <y>                 -> pointer motion (hover)
 //   wheel <x> <y> <n> [shift]    -> n line notches (positive: down)
@@ -16,8 +20,12 @@
 //                                   System Events `keystroke ... using {control down}` (all in a
 //                                   few microseconds) reaches the app without its modifier
 //   type <text>                  -> the text as Unicode key events (no System Events)
+// Coordinates are screen points. Environment: IDEIL_DRIVE_PID (the pinned pid, required for
+// events), IDEIL_DRIVE_POST=hid, IDEIL_DRIVE_DRYRUN=1 and IDEIL_DRIVE_DRYFRAME="x y w h" (see
+// below).
+// Exit status: 0; 3 when an event is refused (nothing posted).
 //
-// F-3 SAFETY (docs/decisions/WP5-F3-shutdown-incident.md, docs/QA-GUI.md "Safety"): every event
+// SAFETY (docs/QA-GUI.md "Safety"): every event
 // goes through `emit`, which
 //   - is only ever given LeftMouseDown/Up/Dragged, RightMouseDown/Up, OtherMouseDown/Up,
 //     MouseMoved, ScrollWheel and KeyDown/KeyUp events (no system-defined / NX events, no taps);
@@ -33,12 +41,16 @@ ObjC.import('Foundation');
 ObjC.import('AppKit');
 ObjC.import('stdlib');
 
+// env(k): the value of the environment variable k as a JS string, '' when unset.
 function env(k) { var v = $.NSProcessInfo.processInfo.environment.objectForKey(k); return v.isNil() ? '' : v.js; }
 var DRY = env('IDEIL_DRIVE_DRYRUN') === '1';
 var PID = Number(env('IDEIL_DRIVE_PID') || 0);
 var HID = env('IDEIL_DRIVE_POST') === 'hid';
 var OUT = [];
+// sleepMs(ms): pause for ms milliseconds; does nothing in a dry run.
 function sleepMs(ms) { if (!DRY) $.NSThread.sleepForTimeInterval(ms / 1000); }
+// refuse(why): abort the command with the error `REFUSED: <why>`; run turns it into exit status 3
+// with nothing posted.
 function refuse(why) { throw new Error('REFUSED: ' + why); }
 
 var MOUSE = {};  // the only pointer event types ever created
@@ -52,10 +64,14 @@ for (var c = 0; c <= 50; c++) KEYS[c] = 1;
   .forEach(function (k) { KEYS[k] = 1; });
 var MODS = { 55: 1, 56: 1, 58: 1, 59: 1 };
 
+// allWindows(): the on-screen windows of all applications, front to back, as CGWindowList info
+// dictionaries (desktop elements excluded).
 function allWindows() {
   return ObjC.deepUnwrap(ObjC.castRefToObject(
     $.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, 0)));
 }
+// frames(): the bounds {X, Y, Width, Height} (screen points) of the pinned pid's normal-layer
+// on-screen windows; in a dry run with IDEIL_DRIVE_DRYFRAME, that one frame.
 function frames() {
   if (DRY && env('IDEIL_DRIVE_DRYFRAME')) {
     var f = env('IDEIL_DRIVE_DRYFRAME').split(' ').map(Number);
@@ -64,6 +80,8 @@ function frames() {
   return allWindows().filter(function (w) { return w.kCGWindowOwnerPID === PID && w.kCGWindowLayer === 0; })
     .map(function (w) { return w.kCGWindowBounds; });
 }
+// guardFront(): refuse unless a pid is pinned and (outside a dry run) it is the frontmost
+// application.
 function guardFront() {
   if (!PID) refuse('no pinned pid (IDEIL_DRIVE_PID)');
   if (DRY) return;
@@ -84,10 +102,17 @@ function guardPt(x, y) {
   if (!hit || hit.kCGWindowOwnerPID !== PID) refuse('point ' + x + ' ' + y + ' is not on a window of pid ' + PID);
   return hit.kCGWindowNumber;
 }
+// emit(e, what): the one place an event leaves this helper: post the CGEvent e to the pinned pid
+// (CGEventPostToPid), or to the HID tap with IDEIL_DRIVE_POST=hid; in a dry run record the text
+// `what` in the output instead and post nothing.
 function emit(e, what) {
   if (DRY) { OUT.push(what); return; }
   if (HID) $.CGEventPost($.kCGHIDEventTap, e); else $.CGEventPostToPid(PID, e);
 }
+// post(type, x, y, button, clicks): post one mouse event of an allowed type at the screen point (x,
+// y) (points) after guardFront and guardPt; clicks is the click count carried in the event (0 for
+// pure motion). The number of the window under the point is stamped into the event so AppKit routes
+// it.
 function post(type, x, y, button, clicks) {
   if (!MOUSE[type]) refuse('mouse event type ' + type);
   guardFront(); var win = guardPt(x, y);
@@ -98,6 +123,9 @@ function post(type, x, y, button, clicks) {
   $.CGEventSetFlags(e, 0);
   emit(e, 'mouse type=' + type + ' x=' + x + ' y=' + y + ' button=' + button + ' clicks=' + (clicks || 0));
 }
+// scroll(x, y, dir, shift): post one line-unit scroll wheel event at (x, y) (points) with the
+// signed line delta dir (wheel passes -1 for a downward notch, +1 for an upward one); shift sets
+// the Shift flag.
 function scroll(x, y, dir, shift) {
   guardFront(); var win = guardPt(x, y);
   var e = $.CGEventCreateScrollWheelEvent2($(), $.kCGScrollEventUnitLine, 1, dir, 0, 0);
@@ -106,6 +134,9 @@ function scroll(x, y, dir, shift) {
   $.CGEventSetIntegerValueField(e, 91, win); $.CGEventSetIntegerValueField(e, 92, win);
   emit(e, 'scroll x=' + x + ' y=' + y + ' lines=' + dir + (shift ? ' shift' : ''));
 }
+// keyEv(code, down, flags): post one key-down (down true) or key-up event for the virtual key code,
+// which must be on the allow-list (ordinary keys or the four modifier keys), with the modifier flag
+// mask `flags` set on the event.
 function keyEv(code, down, flags) {
   if (!KEYS[code] && !MODS[code]) refuse('key code ' + code + ' is not on the allow-list');
   guardFront();
@@ -113,6 +144,8 @@ function keyEv(code, down, flags) {
   $.CGEventSetFlags(e, flags);
   emit(e, 'key code=' + code + (down ? ' down' : ' up') + ' flags=0x' + flags.toString(16));
 }
+// chordOk(code, held): refuse the dangerous chords and any key code off the allow-list; held is the
+// array of modifier names (ctrl, shift, alt, cmd) held with the key. Returns nothing when allowed.
 function chordOk(code, held) {
   var h = {}; held.forEach(function (m) { h[m] = 1; });
   if (h.ctrl && h.alt && h.cmd) refuse('Ctrl+Option+Cmd chord');
@@ -124,6 +157,10 @@ function chordOk(code, held) {
   if (!KEYS[code]) refuse('key code ' + code + ' is not on the allow-list');
 }
 
+// run(argv): the entry point osascript calls with the arguments (argv[0] is the verb): runs main
+// and returns its output (in a dry run: that followed by the recorded events, one per line). A
+// refusal prints `mac-drive: REFUSED: ...` on stderr and exits with status 3; other errors
+// propagate.
 function run(argv) {
   try { var r = main(argv); return DRY ? [r].concat(OUT).join('\n') : r; }
   catch (err) {
@@ -133,6 +170,9 @@ function run(argv) {
   }
 }
 
+// main(argv): execute one verb (window, webwindow, frontpid, click, tap, drag, key, type, move,
+// wheel; see the header) and return its output text: window data, the pid, 'ok' after an event
+// verb, or `unknown command <verb>`. Coordinates are screen points; pauses are in milliseconds.
 function main(argv) {
   var cmd = argv[0];
   if (cmd === 'window') {

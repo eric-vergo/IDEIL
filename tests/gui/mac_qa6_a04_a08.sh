@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
-# F-A real-input regression for QA6-A04 (more than 16 typed characters per frame were dropped)
-# and QA6-A08 (F12 / Shift-F12 wrote raylib's screenshotNNN.png into the cwd). Needs a display
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# Real-input regression for two fixed bugs: more than 16 typed characters per frame were dropped,
+# and F12 / Shift-F12 wrote raylib's screenshotNNN.png into the cwd. Needs a display
 # and Accessibility for the terminal (docs/QA-GUI.md): run by hand, not by the smoke scripts.
 #   bash tests/gui/mac_qa6_a04_a08.sh      PASS: the 65 typed characters are saved, no PNG written
+# Exit status: 0 on PASS or SKIP (not macOS), 1 on a failure.
+# Shell, not Lean: it types into the built app from outside with real key events (mac-drive.sh).
 set -u
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
@@ -15,6 +20,7 @@ text='abcdefghijklmnopqrstuvwxyz0123456789 example (a b : Nat) : a = a'
   "$root/.lake/build/bin/ideil-gui" "$dir/ok.lean" >"$dir/gui.log" 2>&1) &
 pid=$!
 sleep 3
+# D <verb> [args...]: run scripts/mac-drive.sh against the app started above.
 D() { IDEIL_PID=$pid bash scripts/mac-drive.sh "$@"; }
 D activate; sleep 0.5
 D key C-End; D key Enter

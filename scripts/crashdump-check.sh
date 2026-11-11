@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# Crash-dump guard (round 6 X1, docs/decisions/WP6-X1-crash-dumps.md): fails when a test run left
-# new crash dumps in a Crashpad folder (VS Code's, by default), and names them.
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# Crash-dump guard: fails when a test run left new crash dumps in a Crashpad folder (VS Code's, by
+# default), and names them.
 #   scripts/crashdump-check.sh snapshot FILE    record the dumps present now
 #   scripts/crashdump-check.sh compare FILE     list dumps added since FILE; exit 1 if any is ours
 #   scripts/crashdump-check.sh run CMD ARGS...  snapshot, run CMD, compare (exit: CMD's, else 1 on dumps)
@@ -11,11 +14,19 @@
 # A new dump counts as ours when its strings name this checkout (PWD, executable); others (another
 # agent's checkout, VS Code itself) are listed as `foreign` and do not fail. IDEIL_CRASHDUMP_STRICT=1
 # counts every new dump. Offenders print as `<size> <executable> <dump>`.
+# Other environment: IDEIL_CRASHDUMP_SETTLE (seconds `compare` waits first, default 5, so a handler
+# still writing its file is seen); IDEIL_CRASHDUMP_ROOT is exported by `run` for the dumps' strings.
+# Exit status: 0 when no dump of ours is new (selftest: when every case passes), 1 otherwise, 2 on a
+# wrong argument count or an unknown verb (the usage is printed).
+# Shell, not Lean: it wraps arbitrary test commands and inspects the OS's crash folders with find,
+# stat, strings and awk, with no IDEiL built.
 set -u
 export LC_ALL=C   # dumps are binary: byte-wise strings/grep/awk
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 settle="${IDEIL_CRASHDUMP_SETTLE:-5}"   # seconds for a handler still writing to create its file
 
+# dirs: print the Crashpad folders to watch, one per line: IDEIL_CRASHPAD_DIRS split on ':', else
+# every ~/Library/Application Support/*/Crashpad that exists.
 dirs() {
   if [ -n "${IDEIL_CRASHPAD_DIRS:-}" ]; then tr ':' '\n' <<<"$IDEIL_CRASHPAD_DIRS"
   else for d in "$HOME/Library/Application Support"/*/Crashpad; do [ -d "$d" ] && echo "$d"; done; fi
@@ -44,6 +55,10 @@ inspect() {  # inspect <dump> -> "<exe>\t<ours|foreign>"
   printf '%s\t%s\n' "${exe:-?}" "$who"
 }
 
+# compare <snapshot>: wait $settle seconds, then list the dumps present now that are not in the
+# snapshot file (matched by file name), one per line as `NEW|foreign <size in MiB> <executable>
+# <path>`, and print a summary line. Returns 1 when any new dump is ours, 2 when the snapshot file
+# is missing, else 0.
 compare() {  # compare <snapshot>
   local snap=$1 ours=0 foreign=0 bytes=0 tag exe who
   [ -f "$snap" ] || { echo "crashdump-check: no snapshot $snap" >&2; return 2; }
@@ -68,6 +83,8 @@ compare() {  # compare <snapshot>
 selftest() {
   local t ok=0 bad=0 out
   t="$(mktemp -d /tmp/ideil-crashdump-selftest.XXXXXX)"; mkdir -p "$t/cp/new" "$t/cp/pending" "$t/cp/completed"
+  # st <got> <want> <label>: selftest assertion; counts a pass in `ok`, or a failure in `bad` and
+  # prints `selftest FAIL: <label>`.
   st() { if [ "$1" = "$2" ]; then ok=$((ok+1)); else bad=$((bad+1)); echo "selftest FAIL: $3 (got $1, want $2)"; fi; }
   ( export IDEIL_CRASHPAD_DIRS="$t/cp" IDEIL_CRASHDUMP_SETTLE=0
     "$0" snapshot "$t/s0" >/dev/null
@@ -107,5 +124,5 @@ case "${1:-}" in
       n=$(find "$d" -type f -name '*.dmp' 2>/dev/null | wc -l | tr -d ' ')
       echo "$d: $n dumps, $(du -sh "$d" 2>/dev/null | cut -f1)"
     done ;;
-  *) sed -n '2,13p' "$0"; exit 2 ;;
+  *) sed -n '5,22p' "$0"; exit 2 ;;
 esac

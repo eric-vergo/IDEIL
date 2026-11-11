@@ -1,7 +1,15 @@
 #!/usr/bin/env python3
-"""Generate Ideil/UI/Codicon.lean (codicon name -> code point) from codicon.css.
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Build-time generator for Ideil/UI/Codicon.lean (codicon name to code point) from codicon.css.
 
-Usage: python3 -I scripts/gen-codicons.py vendor/codicons/codicon.css > Ideil/UI/Codicon.lean
+    python3 -I scripts/gen-codicons.py vendor/codicons/codicon.css > Ideil/UI/Codicon.lean
+
+The Lean file holds every `codicon-<name>` rule of the stylesheet with its code point, a lookup
+function, and constants for the icons the UI uses (CONSTS). A developer tool, never shipped in the
+app. Python because it reads a third-party CSS file and writes text, and the standard library does
+that without a build step.
 """
 import re
 import sys
@@ -18,6 +26,9 @@ CONSTS = [
 
 
 def main():
+    """Read the CSS named by the first argument, check that the names are unique and the needed
+    icons exist, and write the Lean source to stdout.
+    """
     css = open(sys.argv[1], encoding="utf-8").read()
     rx = re.compile(r'\.codicon-([A-Za-z0-9-]+):before\s*\{\s*content:\s*"\\([0-9a-fA-F]+)"\s*\}')
     entries = [(m.group(1), int(m.group(2), 16)) for m in rx.finditer(css)]

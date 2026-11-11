@@ -1,7 +1,9 @@
-/* IDEiL loopback TCP (round 5 B8): the listening and accepting socket of the in-process static site
- * server (Ideil.Project.Serve over Ideil.Rt.Net). Under 100 lines; see docs/PURITY.md. Two
- * one-syscall-group wrappers; reading and writing a connection reuse c/ideil_sys.c (read/write on
- * the descriptor), readiness Rt.poll (c/ideil_pty.c). Everything HTTP is Lean. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * Loopback TCP for the in-process static site server (Ideil.Project.Serve over Ideil.Rt.Net): the
+ * listening and accepting socket; reads and writes reuse c/ideil_sys.c, readiness Rt.poll
+ * (c/ideil_pty.c). Everything HTTP is Lean. C: the socket calls have no Lean binding. Any thread. */
 #include <lean/lean.h>
 #include <arpa/inet.h>
 #include <errno.h>
@@ -12,7 +14,7 @@
 #include <sys/time.h>
 #include <unistd.h>
 
-static lean_obj_res fail(int fd) {
+static lean_obj_res fail(int fd) {  /* errno as an IO.Error, closing fd (if >= 0) first */
   int e = errno;
   if (fd >= 0) close(fd);
   return lean_io_result_mk_error(lean_decode_io_error(e, NULL));

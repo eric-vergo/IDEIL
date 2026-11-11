@@ -1,7 +1,15 @@
-"""WP-13 (QA round 2) regressions that need more than the scenario vocabulary:
-QA1-12 (shrink and grow within one tick) and the per-process stderr log.
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Terminal tests that need more than the scenario step language: resize timing and the stderr log.
+
+Covers a shrink and a grow back inside one tick, and the per-process stderr log file.
 
     python3 -m unittest discover -s tests/pty -p test_qa2.py -v
+
+Python because the tests drive the real `ideil` binary through a pseudo-terminal from outside the
+process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this
+repository.
 """
 
 import os
@@ -18,6 +26,7 @@ from harness_py import App  # noqa: E402
 
 class QA2Test(unittest.TestCase):
     def setUp(self):
+        """Create a temporary directory holding a 40-line Lean file."""
         self.tmp = tempfile.mkdtemp(prefix="ideil-qa2-")
         self.apps = []
         self.path = os.path.join(self.tmp, "r.lean")
@@ -25,11 +34,15 @@ class QA2Test(unittest.TestCase):
             f.write("".join("def d%d : Nat := %d\n" % (i, i) for i in range(40)))
 
     def tearDown(self):
+        """Close every app and remove the temporary directory."""
         for a in self.apps:
             a.close()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def open(self, cols=90, rows=30, **env):
+        """Start the app on the file with the engine off and extra environment `env`, at `cols` x
+        `rows` cells, and wait for the title bar.
+        """
         e = {"IDEIL_ENGINE": "off"}
         e.update(env)
         a = App(self.path, cols, rows, env=e)
@@ -59,6 +72,9 @@ class QA2Test(unittest.TestCase):
         self.assertFalse(os.path.exists(log), "empty log left behind")
 
     def test_stderr_log_removed_after_sigterm(self):
+        """The per-process stderr log exists while the app runs (TMPDIR with a trailing slash gives
+        no `//`) and an empty log is removed after SIGTERM.
+        """
         b = self.open(TMPDIR=self.tmp + "/")  # trailing slash: no "//" in the name
         log = os.path.join(self.tmp, "ideil-stderr-%d.log" % b.pid)
         self.assertTrue(os.path.exists(log))

@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
-# QA9-114: scripts/mac-menu-check.sh never launches an installed app. Runs the script with a fake
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# scripts/mac-menu-check.sh never launches an installed app. Runs the script with a fake
 # `open` first in PATH (it records a call and starts nothing), so even a broken guard launches
 # nothing: (1) a tree without dist/IDEiL.app → exit 2, no launch; (2) an app under /Applications
 # (a directory there, through a symlink: resolved) → refused, exit 2, no launch.
+#   bash tests/gui/menu_check_guard.sh
+# Exit status: 0 on PASS, 1 on a failed case.
+# Shell, not Lean: it tests a shell script by running it with a fake `open` on PATH.
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
 t="$(mktemp -d /tmp/ideil-menuguard.XXXXXX)"; trap 'rm -rf "$t"' EXIT

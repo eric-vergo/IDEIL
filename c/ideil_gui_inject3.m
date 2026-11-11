@@ -1,34 +1,29 @@
-/* IDEiL GUI in-process test input, part 3 (round 6 A4, QA8-308), linked only into ideil-gui.
- * Objective-C, ARC, under 100 lines; docs/PURITY.md, docs/decisions/WP6-A4-resize.md. Lines of
- * $IDEIL_GUI_INJECT (c/ideil_gui_inject.m) that are not taps; nothing leaves the process:
- * - `drag <x> <y> <dx> <dy> <steps> <ms>`: a left press at content point (x, y) (top-left origin;
- *   outside the content too, e.g. on the resize edge), `steps` drags `ms` apart to (x+dx, y+dy)
- *   (window-relative positions kept on the screen point), a release; posted to this app's queue.
- * - `anim <dw> <dh> <steps> <ms>`, `zoom`, `fullscreen`: run from inside AppKit's event dispatch
- *   (an application-defined event taken by a local monitor, i.e. inside raylib's poll, as AppKit's
- *   own resize loop is): the window grows by (dw, dh) points in `steps` setFrame:display: calls
- *   `ms` apart, its top-left fixed (the run loop turns in the tracking mode in between); zoom: the
- *   green button's animated zoom; fullscreen: enter / leave full screen.
- * - `blur` / `unblur`: c/ideil_gui_inject2.m.
- * And the size probe ideil_gui_live_mark (IDEIL_GUI_LIVE_MARK=1, drawn in ideil_gui_compose): at
- * the bottom left (16 points in, 4 points high) 2-point cells: white, black, then the canvas width
- * and height in pixels, 14 bits each from the most significant (white = 1), then white. A capture
- * whose decoded size is not its own pixel size shows a frame drawn for another size (stretched). */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * Test hooks: the lines of $IDEIL_GUI_INJECT (c/ideil_gui_inject.m) that are not taps; nothing leaves the
+ * process. `drag <x> <y> <dx> <dy> <steps> <ms>`: a left press at content point (x, y) (top-left origin; also
+ * outside the content, e.g. on the resize edge), `steps` drags `ms` apart to (x+dx, y+dy), a release.
+ * `anim <dw> <dh> <steps> <ms>`, `zoom`, `fullscreen`: run inside AppKit's event dispatch (an
+ * application-defined event taken by a local monitor, inside raylib's poll, as AppKit's own resize loop is):
+ * the window grows by (dw, dh) points in `steps` setFrame:display: calls, its top-left fixed; the green
+ * button's zoom; full screen on / off. `blur` / `unblur`: c/ideil_gui_inject2.m. And the size probe
+ * (IDEIL_GUI_LIVE_MARK=1): at the bottom left, 2-point cells white, black, the canvas width and height in
+ * pixels (14 bits each, most significant first, white = 1), white; read back from captures by
+ * tests/gui/a4_probe.py. Objective-C (ARC): NSEvent and NSWindow are AppKit API. */
 #ifdef __APPLE__
-#import <Cocoa/Cocoa.h>
+#include "ideil_gui_mac.h"
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 void ideil_gui_inject_blur(int on);       /* c/ideil_gui_inject2.m */
-void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
-void *GetWindowHandle(void);              /* raylib (no raylib.h here: it clashes with AppKit) */
 typedef struct { unsigned char r, g, b, a; } RlColor;
 void DrawRectangle(int x, int y, int w, int h, RlColor c); int GetScreenHeight(void);
 extern int g_w, g_h;                      /* the canvas (c/ideil_gui_win.c) */
 extern int ideil_gui_in_poll;             /* c/ideil_gui_live.m */
 #define SUB 0x4134
-static NSWindow *win(void) { return (__bridge NSWindow *)GetWindowHandle(); }
-static void post(NSEventType t, NSWindow *w, NSPoint s) {  /* s: screen point */
+static NSWindow *win(void) { return IDEIL_NSWINDOW(); }  /* the editor window */
+static void post(NSEventType t, NSWindow *w, NSPoint s) {  /* a mouse event at screen point s, to the queue */
   NSRect f = w.frame;  /* read off the main thread (a test hook; the main thread is in the drag) */
   NSEvent *e = [NSEvent mouseEventWithType:t location:NSMakePoint(s.x - f.origin.x, s.y - f.origin.y)
     modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.windowNumber
@@ -48,6 +43,7 @@ static void run(NSEvent *e) {  /* main thread, inside the dispatch */
     [NSRunLoop.currentRunLoop runMode:NSEventTrackingRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:ms / 1000.0]];
   }
 }
+/* Have run(op, a) called inside AppKit's dispatch: the local monitor (installed once), then the event. */
 static void ask(long op, long a) {
   static int hooked = 0;
   if (!hooked) { hooked = 1; ideil_gui_on_main(^{

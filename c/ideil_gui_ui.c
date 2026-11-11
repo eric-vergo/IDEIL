@@ -1,15 +1,15 @@
-/* IDEiL GUI UI font (round 5 V1, docs/decisions/WP5-V1-pixel-chrome.md), linked only into
- * ideil-gui. Under 100 lines; see docs/PURITY.md. Round 5 V4: the UI text is CoreText's
- * (c/ideil_gui_uitext.c) unless IDEIL_UI_TEXT=stb; then V1's stb path here: SF Pro (`SFNS.ttf`;
- * bold Helvetica Neue Bold) at points x the DPI scale, glyphs it lacks from the editor's chain;
- * drawn and measured with the same advances (Lean's `UiMetrics` is exact). Also the TrueType
- * helpers: a `.ttc` face for stb_truetype and the (ascender - descender) / unitsPerEm ratio. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * UI text without CoreText (IDEIL_UI_TEXT=stb; else c/ideil_gui_uitext.c): SF Pro, bold Helvetica Neue Bold,
+ * glyphs it lacks from the editor's chain, drawn and measured with the same advances (so Lean's `UiMetrics` is
+ * exact); and TrueType helpers for stb_truetype. Main thread. C: raylib's Font and Vector2 pass by value. */
 #ifdef __APPLE__
 #include <stdlib.h>
 #include <string.h>
 #include "ideil_gui.h"
-static int rd16(const unsigned char *p) { return p[0] << 8 | p[1]; }
-static unsigned rd32(const unsigned char *p) { return (unsigned)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
+static int rd16(const unsigned char *p) { return p[0] << 8 | p[1]; }  /* big-endian 16 bits */
+static unsigned rd32(const unsigned char *p) { return (unsigned)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }  /* big-endian 32 bits */
 /* A .ttc: face `face`'s table directory moved to offset 0 (its table offsets are absolute, so the
  * buffer then reads as that face). Returns the face's stb pixel height per em (1 if unknown). */
 float ideil_gui_ttf_prep(unsigned char *d, int sz, int face) {
@@ -26,12 +26,12 @@ float ideil_gui_ttf_prep(unsigned char *d, int sz, int face) {
   }
   return upm > 0 && asc > desc ? (float)(asc - desc) / upm : 1.0f;
 }
-float ideil_gui_ttf_ratio(const char *path) {
+float ideil_gui_ttf_ratio(const char *path) {  /* that ratio of a font file's first face */
   int sz = 0; unsigned char *d = LoadFileData(path, &sz); if (!d) return 1.0f;
   float r = ideil_gui_ttf_prep(d, sz, 0); UnloadFileData(d); return r;
 }
 /* Face `face` of `path` with code points `cps` at `size` stb pixels (`em`: `size` is the em and
- * becomes size x ratio); a skyline-packed, bilinear atlas (F1a). */
+ * becomes size x ratio); a skyline-packed, bilinear atlas. */
 Font ideil_gui_load_face(const char *path, int face, float size, int em, const int *cps, int n) {
   Font f = {0}; int sz = 0; unsigned char *d = LoadFileData(path, &sz);
   if (!d) return f;
@@ -66,7 +66,7 @@ static Font *ui_font(int px, int bold) {
 /* Draw (`draw`) or only measure UTF-8 `s` with its line box's top-left at (x, y) points, em `size`
  * points, `kp` canvas pixels per point; returns the width in points. */
 float ideil_gui_ui_text(const char *s, float x, float y, int size, int weight, Color c, int draw, float kp) {
-  if (ideil_gui_uitext_on()) return ideil_gui_uitext(s, x, y, size, weight, c, draw, kp);  /* V4: CoreText */
+  if (ideil_gui_uitext_on()) return ideil_gui_uitext(s, x, y, size, weight, c, draw, kp);  /* CoreText */
   int bold = weight >= 600; Font *u = ui_font((int)(size * kp + 0.5f), bold); if (!u) return 0;
   float fs = u->baseSize / kp, x0 = x; int sz;
   for (; *s; s += sz) {
@@ -78,7 +78,7 @@ float ideil_gui_ui_text(const char *s, float x, float y, int size, int weight, C
   }
   return x - x0;
 }
-static float kpt(void) { return ideil_gui_dpi(); }  /* T0: 2 with IDEIL_GUI_SCALE=2 */
+static float kpt(void) { return ideil_gui_dpi(); }  /* canvas pixels per point (2 with IDEIL_GUI_SCALE=2) */
 /* Width of `text` (points x 100). */
 LEAN_EXPORT lean_obj_res ideil_gui_ui_measure(b_lean_obj_arg text, uint32_t size, uint32_t weight, lean_obj_arg w) {
   __block float r = 0;
@@ -95,5 +95,5 @@ LEAN_EXPORT lean_obj_res ideil_gui_ui_advances(b_lean_obj_arg text, uint32_t siz
       a = lean_array_push(a, lean_box_uint32((uint32_t)(ideil_gui_ui_text(b, 0, 0, size, weight, WHITE, 0, k) * 100 + 0.5f))); });
   return lean_io_result_mk_ok(a);
 }
-void ideil_gui_ui_unload(void) { for (int i = 0; i < g_nui; i++) UnloadFont(g_ui[i].f); g_nui = 0; ideil_gui_uitext_unload(); }
+void ideil_gui_ui_unload(void) { for (int i = 0; i < g_nui; i++) UnloadFont(g_ui[i].f); g_nui = 0; ideil_gui_uitext_unload(); }  /* both paths' fonts freed */
 #endif

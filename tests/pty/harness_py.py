@@ -1,5 +1,15 @@
-"""PTY harness for IDEiL: drives the real binary through pexpect and keeps a
-pyte terminal model of everything it prints."""
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Shared harness for the pseudo-terminal tests: drives the real `ideil` binary and models its
+screen.
+
+The App class starts the binary under pexpect, feeds everything it prints into a pyte terminal
+model, and offers key input, waiting and screen queries. The Scenario class runs the plain-text step
+files in tests/scenarios. It is imported by the other tests/pty modules; nothing runs when it is
+executed directly. It is Python because the tests are black-box and run outside the process under
+test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this repository.
+"""
 
 import os
 import random
@@ -191,6 +201,7 @@ class App:
         self._reader.start()
 
     def _read_loop(self):
+        """Reader-thread body: pull output from the pty and feed it to the pyte stream until EOF."""
         while True:
             try:
                 data = self.proc.read_nonblocking(65536, timeout=0.05)
@@ -208,21 +219,28 @@ class App:
         time.sleep(0.005)
 
     def text(self):
+        """The whole screen as one string, one line per row."""
         self.pump()
         with self._lock:
             return "\n".join(self.screen.display)
 
     def row(self, i):
+        """Row `i` (0-based) of the screen as a string."""
         self.pump()
         with self._lock:
             return self.screen.display[i]
 
     def cell(self, r, c):
+        """The pyte cell at row `r`, column `c` (both 0-based), with its character and attributes.
+        """
         self.pump()
         with self._lock:
             return self.screen.buffer[r][c]
 
     def wait_for(self, regex, timeout=10):
+        """Wait until `regex` matches somewhere on the screen and return the screen text. Raises
+        AssertionError after `timeout` seconds (and dumps the screen to the shots directory).
+        """
         pat = re.compile(regex)
         deadline = time.time() + timeout
         while True:
@@ -235,6 +253,9 @@ class App:
             time.sleep(0.025)
 
     def wait_until(self, pred, what="condition", timeout=10):
+        """Wait until `pred(self)` is true. Raises AssertionError naming `what` after `timeout`
+        seconds (and dumps the screen).
+        """
         deadline = time.time() + timeout
         while True:
             self.pump()
@@ -246,6 +267,9 @@ class App:
             time.sleep(0.025)
 
     def wait_for_not(self, regex, timeout=10):
+        """Wait until `regex` no longer matches anywhere on the screen and return the screen text.
+        Raises AssertionError after `timeout` seconds.
+        """
         pat = re.compile(regex)
         deadline = time.time() + timeout
         while True:
@@ -282,6 +306,8 @@ class App:
             self.proc.send(buf.encode("utf-8"))
 
     def resize(self, cols, rows):
+        """Resize the terminal model and the pty to `cols` x `rows` cells, so the app sees SIGWINCH.
+        """
         self.cols, self.rows = cols, rows
         self.pump()
         with self._lock:
@@ -295,6 +321,7 @@ class App:
     # -- process --------------------------------------------------------
     @property
     def pid(self):
+        """The process id of the app."""
         return self.proc.pid
 
     def descendants(self):
@@ -324,9 +351,13 @@ class App:
         return pids
 
     def signal(self, sig):
+        """Send signal `sig` to the app process."""
         os.kill(self.proc.pid, sig)
 
     def proc_status(self):
+        """The app's /proc/<pid>/status as a dict of field name to value text (Linux only; raises
+        OSError elsewhere).
+        """
         with open("/proc/%d/status" % self.proc.pid) as f:
             return dict(line.rstrip("\n").split(":", 1) for line in f if ":" in line)
 
@@ -360,6 +391,9 @@ class App:
         return samples
 
     def _monkey_loop(self, n, rnd, chars, named, resize, rss_every, samples):
+        """The loop of `monkey`: `n` random characters, named keys, palette opens and (if `resize`)
+        resizes, appending an RSS sample to `samples` every `rss_every` actions.
+        """
         for i in range(n):
             x = rnd.random()
             if x < 0.5:
@@ -381,6 +415,9 @@ class App:
     # -- checks ---------------------------------------------------------
     @staticmethod
     def assert_file(path, expected):
+        """Assert that the file at `path` holds exactly `expected` (str is encoded as UTF-8); raises
+        AssertionError otherwise.
+        """
         with open(path, "rb") as f:
             got = f.read()
         if isinstance(expected, str):
@@ -389,11 +426,15 @@ class App:
             raise AssertionError("file %s: expected %r, got %r" % (path, expected, got))
 
     def dump(self, name):
+        """Write the current screen text to tests/pty/shots/<name>.txt for post-mortem reading."""
         os.makedirs(SHOTS, exist_ok=True)
         with open(os.path.join(SHOTS, name + ".txt"), "w", encoding="utf-8") as f:
             f.write("\n".join(self.screen.display) + "\n")
 
     def wait_exit(self, timeout=10):
+        """Wait up to `timeout` seconds for the app to exit, close the pty and return the exit
+        status. Raises AssertionError if it is still running.
+        """
         deadline = time.time() + timeout
         while self.proc.isalive():
             self.pump()
@@ -406,6 +447,7 @@ class App:
         return self.exitstatus
 
     def close(self):
+        """Terminate the app if it is still running and release the pty; never raises."""
         if self.proc.isalive():
             self.proc.terminate(force=True)
         try:
@@ -425,6 +467,7 @@ FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 def unescape(s):
     """Decode \\n \\r \\t \\e \\s \\\\ \\xNN \\uNNNN; other text (UTF-8) is kept as is."""
     def rep(m):
+        """Replacement function for `re.sub`: the character for one escape sequence."""
         e = m.group(1)
         if e[0] in "xu" and len(e) > 1:
             return chr(int(e[1:], 16))
@@ -442,6 +485,9 @@ class Scenario:
     $TMP (a fresh temp dir), $ROOT and $FIXTURES are substituted in path arguments."""
 
     def __init__(self, path, tmp):
+        """Prepare to run the scenario file `path`, using `tmp` as the temporary directory that
+        `$TMP` stands for.
+        """
         self.path = path
         self.name = os.path.splitext(os.path.basename(path))[0]
         self.tmp = tmp
@@ -454,15 +500,20 @@ class Scenario:
             self.lines = f.read().split("\n")
 
     def subst(self, s):
+        """Substitute $TMP, $FIXTURES and $ROOT in `s`."""
         return (s.replace("$TMP", self.tmp).replace("$FIXTURES", FIXTURES)
                 .replace("$ROOT", ROOT))
 
     def need_app(self):
+        """The running app, or ScenarioError if no `open` step has started one."""
         if self.app is None:
             raise ScenarioError("no app: use `open <path>` first")
         return self.app
 
     def run(self):
+        """Execute every step of the file in order; an AssertionError in a step is re-raised as
+        ScenarioError with the file name, line number and step text.
+        """
         for n, raw in enumerate(self.lines, 1):
             line = raw.rstrip("\r")
             if not line.strip() or line.lstrip().startswith("#"):
@@ -480,6 +531,7 @@ class Scenario:
                                     % (os.path.basename(self.path), n, line, e)) from None
 
     def close(self):
+        """Close every app this scenario started, dumping each screen first."""
         for a in self.apps:
             try:
                 a.dump("scenario-%s" % self.name)
@@ -511,6 +563,7 @@ class Scenario:
         self.timeout = float(arg)
 
     def do_copy(self, arg):
+        """copy <src> <dst>  (copies a file; both paths have $TMP/$ROOT/$FIXTURES substituted)."""
         src, dst = [self.subst(x) for x in shlex.split(arg)]
         shutil.copyfile(src, dst)
 
@@ -567,9 +620,11 @@ class Scenario:
         self.need_app().paste(unescape(arg))
 
     def do_expect(self, arg):
+        """expect <regex>  (wait until the regex matches the screen)."""
         self.need_app().wait_for(arg, self.timeout)
 
     def do_expect_not(self, arg):
+        """expect_not <regex>  (wait until the regex no longer matches the screen)."""
         self.need_app().wait_for_not(arg, self.timeout)
 
     def do_expect_row(self, arg):
@@ -603,10 +658,12 @@ class Scenario:
 
     @staticmethod
     def _cell_ok(cell, preds):
+        """Whether `cell` satisfies every (attribute, value) pair in `preds`."""
         return all(getattr(cell, k) == v for k, v in preds)
 
     @staticmethod
     def _describe(cell):
+        """A one-line description of a cell's character and attributes, for failure messages."""
         return "data=%r fg=%s bg=%s bold=%s underscore=%s reverse=%s" % (
             cell.data, cell.fg, cell.bg, cell.bold, cell.underscore, cell.reverse)
 
@@ -632,6 +689,9 @@ class Scenario:
         row = lambda x: r if r >= 0 else x.rows + r
 
         def ok(x):
+            """Predicate for `wait_until`: the regex matches in the row and the cell at its start
+            has the wanted attributes.
+            """
             m = pat.search(x.row(row(x)))
             return m is not None and self._cell_ok(x.cell(row(x), m.start()), preds)
         a.wait_until(ok, "row %s =~ %r with %s" % (r, parts[1], " ".join(parts[2:])), self.timeout)
@@ -660,7 +720,7 @@ class Scenario:
             raise AssertionError("`%s` exited %d: %s%s" % (arg, r.returncode, r.stdout, r.stderr))
 
     def do_sleep(self, arg):
-        """sleep <ms>"""
+        """sleep <ms>  (pause for the given number of milliseconds)."""
         time.sleep(float(arg) / 1000.0)
 
     def do_assert_file(self, arg):
@@ -680,11 +740,13 @@ class Scenario:
                 time.sleep(0.05)
 
     def do_assert_no_file(self, arg):
+        """assert_no_file <path>  (fails if the path exists)."""
         p = self.subst(arg.strip())
         if os.path.exists(p):
             raise AssertionError("file %s exists" % p)
 
     def do_assert_alive(self, _arg):
+        """assert_alive  (fails if the app has exited)."""
         if not self.need_app().proc.isalive():
             raise AssertionError("app is not running")
 

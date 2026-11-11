@@ -1,10 +1,10 @@
-/* IDEiL GUI UI text from CoreText glyphs (round 5 V4, docs/decisions/WP5-V4-text.md), linked only
- * into ideil-gui. Under 100 lines; see docs/PURITY.md. Glyphs come from c/ideil_gui_ct.m (one
- * coverage mask per code point, size and weight) and are packed into 1024 x 1024 white-with-alpha
- * atlas pages (shelf packing; when the pages are full they are all dropped and refilled); text is
- * drawn glyph by glyph, each glyph's origin on a whole device pixel, advancing by the glyph's
- * advance in points (measurement uses the same advances, so Lean's `UiMetrics` widths are exact).
- * `IDEIL_UI_TEXT=stb` keeps V1's stb_truetype path (c/ideil_gui_ui.c). Main thread only. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * UI text from CoreText glyphs (c/ideil_gui_ct.m: one coverage mask per code point, size and weight), packed
+ * into 1024² white-with-alpha atlas pages (shelf packing; all dropped and refilled when full), drawn glyph by
+ * glyph on whole device pixels with the same advances measurement uses (Lean's `UiMetrics` is exact).
+ * `IDEIL_UI_TEXT=stb` keeps c/ideil_gui_ui.c's path. Main thread only. C: raylib textures pass by value. */
 #ifdef __APPLE__
 #include <stdlib.h>
 #include <string.h>
@@ -19,16 +19,16 @@ typedef IdeilGlyph Ent;
 #define PW 1024
 static Ent g_ent[NENT]; static int g_used[NENT];
 static Texture2D g_page[NPAGE]; static int g_npage = 0, g_sx = 0, g_sy = 0, g_sh = 0, g_mode = -1;
-int ideil_gui_uitext_on(void) {
+int ideil_gui_uitext_on(void) {  /* 1 unless IDEIL_UI_TEXT=stb */
   if (g_mode < 0) { const char *e = getenv("IDEIL_UI_TEXT"); g_mode = !(e && strcmp(e, "stb") == 0); }
   return g_mode;
 }
-static void reset(void) {
+static void reset(void) {  /* every page and entry dropped */
   rlDrawRenderBatchActive();  /* glyphs already queued use the pages */
   for (int i = 0; i < g_npage; i++) UnloadTexture(g_page[i]);
   g_npage = 0; g_sx = g_sy = g_sh = 0; memset(g_used, 0, sizeof g_used);
 }
-static int newpage(void) {
+static int newpage(void) {  /* a new empty page; 0 when all four are in use */
   if (g_npage == NPAGE) return 0;
   Image im = GenImageColor(PW, PW, BLANK); ImageFormat(&im, PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA);
   g_page[g_npage] = LoadTextureFromImage(im); UnloadImage(im);
@@ -64,10 +64,10 @@ IdeilGlyph *ideil_gui_glyph(int cp, int size, float k, int weight, int fid) {
   }
   g_ent[hsh] = e; g_used[hsh] = 1; return &g_ent[hsh];
 }
-/* As ideil_gui_ui_text (c/ideil_gui_ui.c): draw (`draw`) or measure UTF-8 `s`, its line box's top-left
- * at (x, y) points, em `size` points, `kp` device pixels per point; the width in points. Characters
- * no font has advance by nothing. */
-static void metrics(int size, int weight, float *box, float *asc) {  /* weight >= 1000: font 1 (V5) */
+/* metrics: the line box and ascent at `size` and `weight` (8 cached; weight >= 1000: font 1, the editor's).
+ * _uitext, as ideil_gui_ui_text (c/ideil_gui_ui.c): draw (`draw`) or measure UTF-8 `s`, its line box's
+ * top-left at (x, y) points, em `size` points, `kp` device pixels per point; the width in points. */
+static void metrics(int size, int weight, float *box, float *asc) {
   static int ks[8], kw[8], n = 0; static float kb[8], ka[8];
   for (int i = 0; i < n; i++) if (ks[i] == size && kw[i] == weight) { *box = kb[i]; *asc = ka[i]; return; }
   ideil_ct_metrics((float)size, weight % 1000, weight >= 1000, box, asc);
@@ -75,8 +75,8 @@ static void metrics(int size, int weight, float *box, float *asc) {  /* weight >
 }
 float ideil_gui_uitext(const char *s, float x, float y, int size, int weight, Color c, int draw, float kp) {
   float box, asc; metrics(size, weight, &box, &asc);
-  /* round 5 V5: weight + 1000 is the editor font (font 1) on a fixed advance (its `M`), the line
-   * box centred in a line of round(1.5 em) from y, as in the editor's cells */
+  /* weight + 1000 is the editor font (font 1) on a fixed advance (its `M`), the line box centred in a
+   * line of round(1.5 em) from y, as in the cells; a glyph no font has advances by that (UI font: 0) */
   int fid = weight >= 1000, wt = weight % 1000, px = (int)(size * kp + 0.5f); int sz;
   float x0 = x, base = fid ? y + ((int)(size * 1.5f + 0.5f) - box) / 2 + asc : y + asc;
   float m = fid ? ideil_gui_glyph('M', px, 1, wt, 1)->adv / kp : 0;  /* font 1's entries: the cells' (k 1) */
@@ -92,7 +92,7 @@ float ideil_gui_uitext(const char *s, float x, float y, int size, int weight, Co
   }
   return x - x0;
 }
-float ideil_gui_uitext_box(int size, int weight) { float box, asc; metrics(size, weight, &box, &asc); return box; }
-void ideil_gui_uitext_unload(void) { reset(); }
-Texture2D ideil_gui_glyph_page(int page) { return g_page[page]; }
+float ideil_gui_uitext_box(int size, int weight) { float box, asc; metrics(size, weight, &box, &asc); return box; }  /* the line box in points */
+void ideil_gui_uitext_unload(void) { reset(); }  /* the atlas pages freed */
+Texture2D ideil_gui_glyph_page(int page) { return g_page[page]; }  /* an atlas page's texture */
 #endif

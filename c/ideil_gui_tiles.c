@@ -1,9 +1,10 @@
-/* IDEiL GUI composed window (round 5 V3, docs/decisions/WP5-V3-chrome.md), linked only into
- * ideil-gui. Under 100 lines; see docs/PURITY.md. The canvas holds the reducer's uniform cell grid;
- * the window shows it tile by tile: each tile is a block of cells (canvas pixels) drawn at a point
- * of the window (Lean's `PxLayout.tiles`, placed between VS Code's cards). Without tiles (pixel
- * chrome off) the whole canvas is drawn at the origin, as before. Also: the text cursor at a point,
- * and the window resized to a size in points (the script `resize` of the composed layout). */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * The composed window: the canvas holds a uniform cell grid; the window shows it tile by tile, each tile
+ * a block of cells (canvas pixels) drawn at a window point (Lean's `PxLayout.tiles`); without tiles the
+ * whole canvas at the origin. Also the text cursor at a point and the scripted window resize. Main thread.
+ * C: raylib's DrawTexturePro and DrawRectangleV take structs by value. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
 #define NTILES 64
@@ -39,6 +40,7 @@ void ideil_gui_blit(float k) {
       (Rectangle){(float)t[4], (float)t[5], sw * k, sh * k}, (Vector2){0, 0}, 0, WHITE);
   }
 }
+/* The text cursor of the next frame at (x, y) window points (drawn by ideil_gui_cursor_px). */
 LEAN_EXPORT lean_obj_res ideil_gui_cursor_pt(uint32_t x, uint32_t y, lean_obj_arg w) {
   MAIN(g_cpx = (float)x; g_cpy = (float)y;); return lean_io_result_mk_ok(lean_box(0));
 }

@@ -1,14 +1,21 @@
-"""Real Mathlib project over a PTY (WP-15), run once per engine.
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Terminal tests against a real Mathlib project, run once per engine.
 
-Skipped unless IDEIL_MATHLIB_DIR points at a built Mathlib project that has the check
-files of scripts/mathlib-check.sh (which creates them):
+Skipped unless IDEIL_MATHLIB_DIR points at a built Mathlib project that has the check files created
+by scripts/mathlib-check.sh:
 
     bash scripts/mathlib-check.sh --reuse-preflight      # once
     IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib python3 -m unittest tests/pty/test_mathlib.py -v
 
-Opens Check/Basic.lean, waits for the engine label `✓` (180 s), asserts the goal of the
-unsolved `by` in the goals pane and that no import or unknown-identifier error is shown.
-The engines run one after the other (never two Mathlib-importing embedded instances).
+Opens Check/Basic.lean, waits for the engine label `✓` (180 s), asserts the goal of the unsolved
+`by` in the infoview and that no import or unknown-identifier error is shown. The engines run one
+after the other (never two Mathlib-importing embedded instances).
+
+Python because the tests drive the real `ideil` binary through a pseudo-terminal from outside the
+process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this
+repository.
 """
 
 import os
@@ -41,10 +48,12 @@ class _Timeout(Exception):
 
 
 def _alarm(_sig, _frame):
+    """SIGALRM handler: abort a test that has run longer than TEST_TIMEOUT seconds."""
     raise _Timeout("test exceeded %d s" % TEST_TIMEOUT)
 
 
 def log(msg):
+    """Write `msg` to stderr as an indented bracketed note."""
     sys.stderr.write("    [%s]\n" % msg)
 
 
@@ -53,17 +62,22 @@ class _Mathlib:
     ENGINE = None
 
     def setUp(self):
+        """Arm a TEST_TIMEOUT-second alarm for the test."""
         self.apps = []
         signal.signal(signal.SIGALRM, _alarm)
         signal.alarm(TEST_TIMEOUT)
 
     def tearDown(self):
+        """Disarm the alarm and dump and close each started app."""
         signal.alarm(0)
         for a in self.apps:
             a.dump("%s-%s" % (self.ENGINE, self.id().split(".")[-1]))
             a.close()
 
     def test_basic_goals(self):
+        """Check/Basic.lean reaches an idle engine with no import errors, and the infoview shows the
+        goal `⊢ a = b` with its hypotheses at the unsolved `by`.
+        """
         t0 = time.time()
         a = App(BASIC, COLS, ROWS, env={"IDEIL_ENGINE": self.ENGINE, "IDEIL_DEBOUNCE_MS": "0"})
         self.apps.append(a)
@@ -91,17 +105,22 @@ class TestMathlibWatchdog(unittest.TestCase):
     kernel check runs on it (no `check: n/a (supervised)`)."""
 
     def setUp(self):
+        """Arm a TEST_TIMEOUT-second alarm for the test."""
         signal.signal(signal.SIGALRM, _alarm)
         signal.alarm(TEST_TIMEOUT)
         self.a = None
 
     def tearDown(self):
+        """Disarm the alarm and dump and close the app if one was started."""
         signal.alarm(0)
         if self.a:
             self.a.dump("supervised-watchdog")
             self.a.close()
 
     def test_heavy_low_cap_no_respawn_loop(self):
+        """With a worker memory cap below what the import needs, the supervised worker keeps one
+        stable pid for 20 s after idle, shows no restart message and the kernel check still runs.
+        """
         a = self.a = App(HEAVY, 200, ROWS, env={"IDEIL_ENGINE": None, "IDEIL_WORKER_MAX_RSS_MB": "1500",
                                                 "IDEIL_DEBOUNCE_MS": "0"})
         a.wait_until(lambda x: "supervised ✓" in x.row(STATUS_ROW), "engine idle", IDLE_TIMEOUT)

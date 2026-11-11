@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
 # The manual's coverage gate: every feature of docs/FEATURES.md is documented in a section of the
 # manual, and the generated reference chapters are current.
 #
@@ -16,6 +19,9 @@
 # 4. Report only (until the Architecture part is written): the modules of Ideil/ and IdeilGui/
 #    that no page under manual/Manual/Architecture names.
 # scripts/qa.sh runs it in the `docs` stage, after scripts/docs-build.sh.
+# Exit status: 0 on PASS, 1 on a gap, 2 when the repository root cannot be entered.
+# Shell, not Lean: it is a gate that chains python3 and scripts/docs-reference.sh over the sources
+# and must run without building IDEiL.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2

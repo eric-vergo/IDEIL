@@ -1,9 +1,16 @@
-"""Round 4 F-2 (QA-2 fix pass) regressions in the terminal: the untitled tab of a new split
-group has no directory in its breadcrumbs (QA7-207), and the panel header hint at 80 columns
-stops before ` ⤢ ×` (QA7-205). (The reader's `[Open in Web View]` row, QA7-204, went with the
-reader in round 5 B7.)
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Terminal tests of two layout details with the VS Code chrome on.
+
+The untitled tab of a new split group has no directory in its breadcrumbs, and the panel header hint
+at 80 columns stops before the ` ⤢ ×` buttons.
 
     python3 -m unittest discover -s tests/pty -p test_f2r4.py -v
+
+Python because the tests drive the real `ideil` binary through a pseudo-terminal from outside the
+process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this
+repository.
 """
 
 import os
@@ -18,6 +25,9 @@ from harness_py import App  # noqa: E402
 
 class F2R4Test(unittest.TestCase):
     def setUp(self):
+        """Create a temporary workspace holding a one-line `ok.lean` (the app's working directory is
+        elsewhere).
+        """
         # a workspace under the temp dir: the app's cwd (this repo) is another directory
         self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-f2r4-"))
         self.path = os.path.join(self.tmp, "ok.lean")
@@ -26,17 +36,24 @@ class F2R4Test(unittest.TestCase):
         self.apps = []
 
     def tearDown(self):
+        """Close every app and remove the temporary directory."""
         for a in self.apps:
             a.close()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def open(self, cols=120, rows=30):
+        """Start the app on `ok.lean` at `cols` x `rows` cells with the engine off and the chrome
+        on, and wait for the editor.
+        """
         a = App(self.path, cols, rows, env={"IDEIL_ENGINE": "off", "IDEIL_CHROME": "on"})
         self.apps.append(a)
         a.wait_for(r"Ln 1, Col 1")
         return a
 
     def palette(self, a, title):
+        """Run the command-palette entry `title`: open the palette (F1), type the title, wait for it
+        to show and press Enter on `a`.
+        """
         a.send_keys("<F1>")
         a.wait_for(r"IDEiL commands")
         a.send_keys(title)
@@ -44,6 +61,9 @@ class F2R4Test(unittest.TestCase):
         a.send_keys("<Enter>")
 
     def test_qa7_207_split_untitled_crumbs(self):
+        """Split Editor Right opens an untitled tab whose breadcrumbs show the bare name, with no
+        directory path.
+        """
         a = self.open()
         self.palette(a, "Split Editor Right")
         a.wait_for(r"untitled-1\.lean")
@@ -55,6 +75,9 @@ class F2R4Test(unittest.TestCase):
         self.assertTrue(rows, text)
 
     def test_qa7_205_hint_before_buttons_80_cols(self):
+        """At 80 columns the scratchpad panel header ends with the elided hint then ` ⤢ ×`, not cut
+        inside the hint.
+        """
         a = self.open(cols=80, rows=24)
         self.palette(a, "Lean: Scratchpad")
         a.wait_for(r"\[Scratchpad\]")

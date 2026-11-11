@@ -1,7 +1,15 @@
 # Third-party material
 
-IDEiL's own code is Lean (plus the C shims in `docs/PURITY.md`). Data taken from other projects is
-listed here with its source and licence.
+IDEiL's own code is Lean (plus the small non-Lean surface ledgered in `docs/PURITY.md`), released under the
+Apache License 2.0 (`LICENSE`). Code and data taken from other projects, and the third-party code the
+binaries and the app bundle contain, are listed here with their source and licence. The app's About >
+Credits panel (`mac/Credits.html`) names each of them.
+
+What ships, checked against a built `dist/IDEiL.app` (`otool -L`, `nm`, `find Contents`): the two
+executables `IDEiL` and `ideil-engine` (system frameworks and `libc++` / `libSystem` only, no bundled
+dylib: raylib is linked statically), `Resources/` with `IDEiL.icns`, `logo.png` (IDEiL's own),
+`codicon.ttf`, `Credits.html`, `katex/` and `docs/html-multi/` (the manual). The sections below cover
+everything in them that is not IDEiL's.
 
 ## vscode-lean4 unicode abbreviations
 
@@ -270,3 +278,62 @@ To update: download the release's `katex.tar.gz`, check its sha256 against the r
 `katex.min.js`, `katex.min.css`, `fonts/*.woff2` and the tag's `LICENSE` into `vendor/katex/`, keep `page.html`,
 check the class names `page.html` measures (`.katex-html`, `.katex-base`: 0.19 renamed `.base`), run
 `tests/gui/m2_*_mouse.txt`, and update the version, date and hashes here.
+
+## Lean 4 runtime and libraries (statically linked)
+
+- What: every Lean executable links the toolchain's runtime and the libraries it uses; `IDEiL` and
+  `ideil-engine` contain the Lean 4 v4.35.0 runtime, `Init`, `Std` and `Lean` (the elaborator and the
+  embedded engine run in-process), linked statically from `~/.elan/toolchains/leanprover--lean4---v4.35.0/lib`.
+- Source: <https://github.com/leanprover/lean4>, release v4.35.0.
+- Copyright: Microsoft Corporation, Lean FRO LLC and contributors. Licence: Apache License 2.0 (text
+  above; the toolchain's `LICENSE`).
+- Bundled with it, also statically linked (the toolchain's `LICENSES` file lists their terms):
+  - mimalloc (Microsoft Corporation, MIT): the runtime's allocator (`_mi_*` symbols).
+  - libuv (libuv contributors, MIT): the runtime's event loop (`_uv_*` symbols).
+  - GMP, the GNU Multiple Precision Arithmetic Library (Free Software Foundation, LGPL v3 or GPL v2):
+    big numbers (`___gmpz_*` symbols). LGPL code linked statically into a distributed binary carries the
+    LGPL's relinking obligations (offer the object files or the means to relink against another GMP);
+    the Lean toolchain's own binaries are in the same position. Open question for the owner before a
+    public binary release (`docs/decisions/WP6-E-purity.md`).
+- Modifications: none. Ships in: both executables.
+
+## lean4lean (the in-process kernel route)
+
+- Files: not vendored in git; `scripts/bootstrap.sh` clones <https://github.com/digama0/lean4lean> into
+  `vendor/lean4lean` at upstream commit `67f63b0` and applies `vendor/patches/lean4lean.patch` (IDEiL's
+  changes: toolchain v4.35.0, the primitive recognizer, no Batteries; `vendor/README.md`).
+- Copyright: the lean4lean authors. Licence: Apache License 2.0 (its `LICENSE`).
+- Modifications: the patch above. Ships in: both executables (compiled Lean, `Lean4Lean.*`).
+
+## raylib, with GLFW and its single-header libraries (statically linked)
+
+- What: Homebrew's raylib 6.2 (`/opt/homebrew/opt/raylib/lib/libraylib.a`, linked statically into
+  `ideil-gui`, which `scripts/bundle-app.sh` copies to `Contents/MacOS/IDEiL`; `bundle-app.sh` bundles
+  `libraylib.dylib` in `Contents/Frameworks/` only if the GUI ever links the dylib instead).
+- Source: <https://github.com/raysan5/raylib>, 6.2 (Homebrew bottle; `sbom.spdx.json` there).
+- Copyright: Ramon Santamaria (@raysan5) and contributors. Licence: zlib/libpng (the zlib licence; text in
+  the formula's `LICENSE`): no attribution is required in binaries, altered versions must be marked as
+  such, the notice must stay with source distributions.
+- raylib's build embeds: GLFW 3.x (Marcus Geelnard, Camilla Löwy; zlib/libpng licence) for the window
+  and input, and single-header libraries under MIT or public-domain terms (stb_image, stb_truetype,
+  stb_rect_pack and the other stb headers by Sean Barrett; sdefl / sinfl by Micha Mettke; rprand by
+  raysan5), visible as `_glfw*`, `_stbi_*`, `_stbtt_*`, `_sdefl*`, `_rprand_*` symbols.
+- Modifications: none (IDEiL reaches GLFW's public API from its own C files). Ships in: `IDEiL`.
+
+## The manual's web assets (Verso)
+
+- What: the manual (`manual/`, a Verso document built by `scripts/docs-build.sh`) is bundled as
+  `Contents/Resources/docs/html-multi`; Verso emits its own JavaScript, CSS and fonts next to the pages.
+- Source: Verso (<https://github.com/leanprover/verso>, the `eric-vergo` fork's `sbs` branch,
+  `docs/decisions/WP5-forks.md`), Apache License 2.0, Lean FRO LLC. Its `vendored-js/README` lists the
+  third-party files it redistributes; those that reach the site:
+  - KaTeX 0.16.22 (Khan Academy and contributors, MIT): `-verso-data/katex/` (JS, CSS, fonts).
+  - marked 17.0.5 (MarkedJS, Christopher Jeffrey; MIT): `-verso-data/marked.min.js`.
+  - Popper 2.11.8 (Federico Zivolo; MIT) and Tippy.js 6.3.7 (atomiks; MIT): the hovers.
+  - elasticlunr 0.9.5 (Oliver Nightingale, Wei Song; MIT) and fuzzysort 3.1.0 (Stephen Kamenar; MIT):
+    the search box; `-verso-search/licenses.md` carries their texts and the W3C combobox example's
+    (W3C software licence), shipped with the site.
+- Modifications: none by IDEiL (Verso's theme and layout changes are the fork's). Ships in:
+  `Contents/Resources/docs/html-multi/`. IDEiL's own pieces of the site (its stylesheet as a Lean string,
+  `ideil-logo.png`) are IDEiL's.
+

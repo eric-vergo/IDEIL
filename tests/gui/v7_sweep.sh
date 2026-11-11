@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
-# Round 5 V7 (item 8): run tests/gui/v7_sweep.txt in six configurations (Dark 2026 / Light 2026 × 1440 x 900 at 2x,
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# Run tests/gui/v7_sweep.txt in six configurations (Dark 2026 / Light 2026 × 1440 x 900 at 2x,
 # 1024 x 700 at 2x, 1440 x 900 at 1x) and build one contact sheet per theme from the 1440 x 900 2x shots.
 # Usage: bash tests/gui/v7_sweep.sh <out-dir> [configs…]   (configs: d1440 d1024 d1x l1440 l1024 l1x; default all)
 # Hold the GUI lock (docs/PLAN-5.md). The sheets: <out>/contact-dark.png, <out>/contact-light.png.
+# Environment: GUI_SWEEP_TIMEOUT (seconds per run, default 240).
+# Shell, not Lean: it drives the built app from outside through gui-drive.sh and calls the Python
+# contact-sheet tool.
 set -u
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 out="${1:?usage: v7_sweep.sh <out-dir> [configs…]}"; shift

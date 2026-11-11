@@ -1,6 +1,9 @@
-/* IDEiL GUI image tabs (round 4 C3), linked only into ideil-gui. Under 100 lines; see
- * docs/PURITY.md. Lean (View.images) says which file goes in which cell rectangle at what scale;
- * this file keeps that list, an 8-entry LRU texture cache, and draws inside ideil_gui_end's MAIN. */
+/* Copyright (c) 2026 Eric Vergo. All rights reserved.
+ * Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo
+ * Image tabs: Lean (View.images) says which file goes in which rectangle at what scale; this keeps the
+ * frame's list, an 8-entry LRU texture cache, and draws inside ideil_gui_end's MAIN. Main thread. C:
+ * raylib's Texture2D and Rectangle pass by value, drawn in the same frame as the canvas. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
 #include <stdio.h>
@@ -12,9 +15,10 @@ static Tex g_tex[8];
 static Img g_imgs[64];
 static int g_nimgs = 0;
 static unsigned g_tick = 0;
-LEAN_EXPORT lean_obj_res ideil_gui_image_clear(lean_obj_arg w) {
+LEAN_EXPORT lean_obj_res ideil_gui_image_clear(lean_obj_arg w) {  /* the frame's list emptied */
   MAIN(g_nimgs = 0;); return lean_io_result_mk_ok(lean_box(0));
 }
+/* One image of the frame (at most 64): the file, the rect (cells, or points with scale bit 15), scale %. */
 LEAN_EXPORT lean_obj_res ideil_gui_image(b_lean_obj_arg path, uint32_t x, uint32_t y, uint32_t w,
     uint32_t h, uint32_t scale, lean_obj_arg wo) {
   const char *p = lean_string_cstr(path);
@@ -43,13 +47,13 @@ void ideil_gui_replay_images(float k) {
   for (int i = 0; i < g_nimgs; i++) {
     Img *m = &g_imgs[i]; Tex *t = texture(m->path);
     if (!t->ok) continue;
-    int pt = m->scale & 0x8000, sc = m->scale & 0x7fff;  /* round 5 V3: bit 15: the rect is in points */
+    int pt = m->scale & 0x8000, sc = m->scale & 0x7fff;  /* bit 15: the rect is in points */
     Rectangle a = pt ? (Rectangle){m->x, m->y, m->w, m->h} : (Rectangle){m->x * cw, m->y * ch, m->w * cw, m->h * ch};
     float tw = (float)t->tex.width, th = (float)t->tex.height;
     float s = sc ? sc / 100.0f * k : (a.width / tw < a.height / th ? a.width / tw : a.height / th);
     Rectangle d = {a.x + (a.width - tw * s) / 2, a.y + (a.height - th * s) / 2, tw * s, th * s};
     ideil_gui_scissor((int)a.x, (int)a.y, (int)a.width, (int)a.height);
-    /* round 5 V7: VS Code's transparency grid behind the picture (16 pt, the 8 pt squares top right and
+    /* VS Code's transparency grid behind the picture (16 pt, the 8 pt squares top right and
      * bottom left in rgb 20 on a dark editor, 230 on a light one); pixelated from 300 % (VS Code's 3) */
     int light = g_clear.r + g_clear.g + g_clear.b > 384; Color q = light ? (Color){230, 230, 230, 255} : (Color){20, 20, 20, 255};
     float x0 = a.x > d.x ? 8 * (int)((a.x - d.x) / 8) : 0, y0 = a.y > d.y ? 8 * (int)((a.y - d.y) / 8) : 0;  /* the visible part */
@@ -61,9 +65,9 @@ void ideil_gui_replay_images(float k) {
     DrawTexturePro(t->tex, (Rectangle){0, 0, tw, th}, d, (Vector2){0, 0}, 0, WHITE);
     EndScissorMode();
   }
-  ideil_gui_replay_mem(k);  /* round 6 M2: the keyed bitmaps (c/ideil_gui_imgmem.c) */
+  ideil_gui_replay_mem(k);  /* the keyed bitmaps (c/ideil_gui_imgmem.c) */
 }
-/* Round 6 A1b: chrome op kind 9 (c/ideil_gui_px.c): `path` stretched into `r` (window points), mipmapped
+/* Chrome op kind 9 (c/ideil_gui_px.c): `path` stretched into `r` (window points), mipmapped
  * once and drawn trilinear, so a picture 2^n times the rect's pixels (the 256 px Welcome logo at 64 pt,
  * 1x and 2x) is box-filtered to exactly its size; no transparency grid. A file that fails is skipped. */
 void ideil_gui_image_px(const char *path, Rectangle r) {
@@ -72,8 +76,8 @@ void ideil_gui_image_px(const char *path, Rectangle r) {
   SetTextureFilter(t->tex, TEXTURE_FILTER_TRILINEAR);
   DrawTexturePro(t->tex, (Rectangle){0, 0, t->tex.width, t->tex.height}, r, (Vector2){0, 0}, 0, WHITE);
 }
-void ideil_gui_images_unload(void) {
+void ideil_gui_images_unload(void) {  /* main thread: every texture, this file's and imgmem's */
   for (int i = 0; i < 8; i++) if (g_tex[i].ok) UnloadTexture(g_tex[i].tex);
-  memset(g_tex, 0, sizeof g_tex); g_nimgs = 0; ideil_gui_imgmem_unload();  /* round 6 M2 */
+  memset(g_tex, 0, sizeof g_tex); g_nimgs = 0; ideil_gui_imgmem_unload();
 }
 #endif

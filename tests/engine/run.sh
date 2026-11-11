@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
 # Engine acceptance tests: runs `ideil-engine` in all three engine modes against
 # tests/engine/fixtures, diffs against *.expected (whitespace-normalised) and
-# diffs embedded vs supervised/external output directly (E4a: supervised is the
+# diffs embedded vs supervised/external output directly (supervised is the
 # embedded engine in an `ideil-engine --serve` worker, so it must agree everywhere).
 #
 #   tests/engine/run.sh            # run (builds ideil-engine first)
 #   tests/engine/run.sh --update   # regenerate *.expected from the embedded engine
+# Exit status: 0 when every check passed, 1 when the build failed or any check failed.
+# Shell, not Lean: it is the suite runner around the built `ideil-engine` binary and diff.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -24,6 +29,8 @@ out="$root/.lake/engine-test-out"
 rm -rf "$out"; mkdir -p "$out"
 
 pass=0; fail=0
+# norm <file>: print the file with runs of whitespace squeezed to one space, the edges trimmed and
+# empty lines removed, so outputs compare independent of layout.
 norm() { sed -e 's/[[:space:]]\+/ /g' -e 's/^ //' -e 's/ $//' "$1" | sed -e '/^$/d'; }
 check() { # name expected actual
   if diff <(norm "$2") <(norm "$3") >"$out/diff.tmp" 2>&1; then

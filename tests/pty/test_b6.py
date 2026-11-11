@@ -1,16 +1,21 @@
-"""Round 4 B6: the scratchpad in the terminal with the embedded engine (scenario `91_scratchpad`
-as a Python test: the engine's timing needs waits the scenario grammar does not have).
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Terminal test of the scratchpad panel with the embedded and supervised engines.
+
+On a copy of tests/fixtures/ok.lean, `Lean: Scratchpad` from the palette shows the panel's
+Scratchpad tab; `#eval 2+2` answers `✓ 4`, `#check Nat.add_comm` its signature, `#eval double 21`
+uses the file's own `double` (42) and an unknown identifier gives a `✗` row. Up recalls the last
+command, Ctrl-L clears, Esc gives the keys back to the editor, and the history lands in the file
+named by IDEIL_SCRATCH_HISTORY (newest last) and is read again by a second instance. These rows run
+on the supervised engine. With the embedded engine (in the app's process) a runaway `#eval` is
+refused at once and the app does not grow, `#check` and `#reduce` still answer and Ctrl-R restarts
+the engine. With `IDEIL_ENGINE=off` the run is refused with a message.
 
     python3 -m unittest discover -s tests/pty -p test_b6.py -v
 
-On a copy of tests/fixtures/ok.lean: `Lean: Scratchpad` from the palette shows the panel's
-Scratchpad tab; `#eval 2+2` → `✓ 4`; `#check Nat.add_comm` → its signature; `#eval double 21`
-uses the file's own `double` (42); an unknown identifier is a `✗` row; Up recalls the last command;
-Ctrl-L clears; Esc gives the keys back to the editor; the history lands in the file named by
-IDEIL_SCRATCH_HISTORY (newest last) and is read again by a second instance (these rows run on the
-supervised engine: FV, QA7-502). With the embedded engine (in the app's process) a runaway `#eval` is
-refused at once, the app does not grow, `#check` / `#reduce` still answer and Ctrl-R (passed
-through) restarts the engine. With `IDEIL_ENGINE=off` the run is refused with a message.
+Python because the engine's timing needs waits that the scenario step language lacks, and the test
+drives the real binary through a pseudo-terminal from outside it (pexpect, pyte).
 """
 
 import os
@@ -30,6 +35,7 @@ STATUS_ROW = ROWS - 1
 
 class B6ScratchTest(unittest.TestCase):
     def setUp(self):
+        """Copy ok.lean into a temporary directory and choose the scratchpad history file path."""
         self.tmp = tempfile.mkdtemp(prefix="ideil-b6-")
         self.apps = []
         self.path = os.path.join(self.tmp, "ok.lean")
@@ -37,12 +43,18 @@ class B6ScratchTest(unittest.TestCase):
         self.hist = os.path.join(self.tmp, "scratch")
 
     def tearDown(self):
+        """Dump each started app's screen (named after the test) and close it, then remove the
+        temporary directory.
+        """
         for a in self.apps:
             a.dump("b6-%s" % self.id().split(".")[-1])
             a.close()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def open(self, env=None, engine="embedded"):
+        """Start the app on the copy of ok.lean with the given engine mode and extra environment,
+        and wait for the editor.
+        """
         e = {"IDEIL_ENGINE": engine, "IDEIL_SCRATCH_HISTORY": self.hist}
         if env:
             e.update(env)
@@ -52,9 +64,15 @@ class B6ScratchTest(unittest.TestCase):
         return a
 
     def idle(self, a, timeout=30, engine="embedded"):
+        """Wait until the status bar shows the engine `engine` idle (`<engine> ✓`), up to `timeout`
+        seconds.
+        """
         a.wait_until(lambda x: (engine + " ✓") in x.row(STATUS_ROW), "engine idle", timeout)
 
     def palette(self, a, title):
+        """Run the command-palette entry `title`: open the palette (F1), type the title, wait for it
+        to show and press Enter on `a`.
+        """
         a.send_keys("<F1>")
         a.wait_for(r"IDEiL commands")
         a.send_keys(title)
@@ -63,6 +81,9 @@ class B6ScratchTest(unittest.TestCase):
         a.send_keys("<Enter>")
 
     def test_eval_check_history_clear_esc(self):
+        """Scratchpad: `#eval`, `#check`, a failing command, history recall with Up, Ctrl-L, the
+        history file, Esc back to the buffer and history reuse by a second instance.
+        """
         # FV (QA7-502): `#eval` runs on the supervised engine (the embedded one refuses it)
         a = self.open(engine="supervised")
         self.idle(a, engine="supervised")
@@ -140,6 +161,9 @@ class B6ScratchTest(unittest.TestCase):
         a.wait_for(r"✓ 4", timeout=30)
 
     def test_engine_off_is_refused(self):
+        """With the engine off, a scratchpad command is refused with a message and no history file
+        is written.
+        """
         a = self.open(env={"IDEIL_ENGINE": "off"})
         self.palette(a, "Lean: Scratchpad")
         a.wait_for(r"λ> ")

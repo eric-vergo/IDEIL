@@ -1,12 +1,27 @@
 #!/usr/bin/env bash
-# Purity gate (WP-09). Exits 0 iff
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# Purity gate: how little of IDEiL is not Lean, and that what is not Lean is listed and documented.
+# Exits 0 iff
 #   1. every remaining use of the toolchain's runtime IO (IO.FS., IO.Process., Std.Internal) under
 #      Ideil/ is on the allow list in docs/PURITY.md (between the purity-allow markers), with at
 #      most the listed number of hits per file, and Ideil/Rt/ has none;
-#   2. every C file (.c and .h) and Objective-C file (.m, WP3-U3) under c/ and every Objective-C file
-#      under mac/ is under 100 lines and is
-#      named in the docs/PURITY.md ledger.
-# Prints the remaining call sites either way.
+#   2. every C / Objective-C file (.c .h .m) under c/ and mac/ is under 100 lines and has a row in
+#      the docs/PURITY.md ledger;
+#   3. every C object of lakefile.lean (the c_objects rows) is built by cObj with -Werror;
+#   4. the ledger covers every tracked non-Lean file and names each code file's top-level functions
+#      exactly (scripts/purity-doc.py ledger);
+#   5. every code file of the ledger has the Apache header, a purpose comment, and a comment on every
+#      function (scripts/purity-doc.py check);
+#   6. the checker's self-test passes (an undocumented file and an undocumented function are caught
+#      in each language, an unlisted file by the ledger);
+#   7. the manual's Non-Lean Surface chapter matches the ledger (scripts/purity-doc.py chapter --check).
+# Prints the remaining call sites and every problem either way.
+#   bash scripts/purity-check.sh
+# Exit status: 0 when the gate passes, 1 on a violation or a missing allow list, 2 when the
+# repository cannot be entered.
+# Shell, not Lean: it greps the sources and the ledger and must run without building anything.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
@@ -40,11 +55,11 @@ for f in $files; do
 done
 
 echo "== C ledger"
-for c in c/*.c c/*.h c/*.m mac/*.m; do
+for c in c/*.c c/*.h c/*.m mac/*.c mac/*.h mac/*.m; do
   [ -f "$c" ] || continue
   lines="$(wc -l < "$c" | tr -d ' ')"
   if [ "$lines" -ge 100 ]; then echo "FAIL $c: $lines lines (limit: under 100)"; fail=1
-  elif ! grep -q "$c" "$ledger"; then echo "FAIL $c: not in $ledger"; fail=1
+  elif ! grep -qF "| \`$c\` | code |" "$ledger"; then echo "FAIL $c: no code row in $ledger"; fail=1
   else echo "ok   $c: $lines lines"; fi
 done
 
@@ -59,6 +74,17 @@ viaobj="$(grep -cF 'target $name:ident pkg : System.FilePath := do cObj pkg ' la
 if [ "$nb" -gt 0 ] && [ "$nb" = "$nw" ] && [ "$rows" -gt 0 ] && [ "$viaobj" = 1 ]; then
   echo "ok   $rows C objects (c_objects rows) through cObj; $nw of $nb compile calls with -Werror"
 else echo "FAIL only $nw of $nb compile calls with -Werror, or the $rows c_objects rows are not built by cObj (lakefile.lean)"; fail=1; fi
+
+# The ledger, the documentation of every non-Lean code file, the checker's self-test, the chapter.
+py=(python3 -I scripts/purity-doc.py)
+echo "== ledger (every tracked non-Lean file, each code file's functions)"
+"${py[@]}" ledger || fail=1
+echo "== documentation (Apache header, purpose, a comment on every function)"
+"${py[@]}" check || fail=1
+echo "== self-test of the documentation and ledger checks"
+"${py[@]}" selftest || fail=1
+echo "== manual chapter"
+"${py[@]}" chapter --check || fail=1
 
 if [ $fail -eq 0 ]; then echo "purity-check: PASS"; else echo "purity-check: FAIL"; fi
 exit $fail

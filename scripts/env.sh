@@ -1,4 +1,16 @@
-# source this. On macOS with elan nothing is needed beyond PATH to ~/.elan/bin.
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# Source this to put the Lean toolchain on PATH: `source scripts/env.sh`.
+# macOS (elan): PATH gets ~/.elan/bin, then the real toolchain's bin first (elan proxies lean and
+# lake but not the bundled checkers: con-leche, leanchecker, leanexport, ...; and its `lean` proxy
+# fails outside a project unless a default toolchain is set), so tests that spawn `lean --server` in
+# /tmp and tests that call `con-leche` directly both work.
+# Linux (no elan): IDEIL_TOOLCHAIN (default /opt/lean/lean-4.35.0-linux) is put on PATH and exported
+# as LEAN_SYSROOT, and PLAYWRIGHT_BROWSERS_PATH defaults to /opt/pw-browsers.
+# Exit status: none of its own (it is sourced; its last command's status is returned).
+# Shell, not Lean: it sets the environment variables of the calling shell, which only sourcing can
+# do, before any Lean program can be located.
 if [ "$(uname -s)" = "Darwin" ]; then
   export PATH="$HOME/.elan/bin:$PATH"
   # elan proxies lean/lake but not the bundled checkers (con-leche, leanchecker, leanexport, ...),

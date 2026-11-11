@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
-"""Generate Ideil/Edit/AbbrevTable.lean from vscode-lean4's abbreviations.json.
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Build-time generator for Ideil/Edit/AbbrevTable.lean from vscode-lean4's abbreviations.json.
 
-  python3 -I scripts/gen-abbrev.py <abbreviations.json> > Ideil/Edit/AbbrevTable.lean
-  python3 -I scripts/gen-abbrev.py --check <abbreviations.json> <AbbrevTable.lean>
+    python3 -I scripts/gen-abbrev.py <abbreviations.json> > Ideil/Edit/AbbrevTable.lean
+    python3 -I scripts/gen-abbrev.py --check <abbreviations.json> <AbbrevTable.lean>
 
-The table is sorted by key (keys carry no leading backslash; Python's str order is codepoint
-order, the same as Lean's `String` order). `$CURSOR` in a value is removed and becomes the
-cursor offset (in codepoints from the start of the value). The entries are split into
-CHUNKS array literals concatenated once, which keeps elaboration fast. `--check` exits 1 when
-the Lean file differs from what this script would generate.
+The table is sorted by key (keys carry no leading backslash; Python's str order is codepoint order,
+the same as Lean's `String` order). `$CURSOR` in a value is removed and becomes the cursor offset
+(in codepoints from the start of the value). The entries are split into CHUNKS array literals
+concatenated once, which keeps elaboration fast. `--check` exits 1 when the Lean file differs from
+what this script would generate; scripts/qa.sh runs it as the `abbrev-sync` stage. A developer tool,
+never shipped in the app. Python because it reads a third-party JSON file and writes text, and the
+standard library does that without a build step.
 """
 import json
 import sys
@@ -36,6 +41,9 @@ namespace Ideil.Edit.Abbrev
 
 
 def lean_str(s):
+    """The Lean string literal for `s`: quotes, backslashes, newlines and control characters (below
+    0x20 and 0x7F-0x9F) escaped, everything else kept.
+    """
     out = ['"']
     for c in s:
         if c == "\\":
@@ -53,6 +61,9 @@ def lean_str(s):
 
 
 def entries(path):
+    """The sorted rows (key, value, cursor offset or None) of the JSON file `path`, with `$CURSOR`
+    removed from the value; exits with a message on a bad entry.
+    """
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
     rows = []
@@ -72,6 +83,7 @@ def entries(path):
 
 
 def generate(path):
+    """The full text of the Lean source file for the abbreviation JSON at `path`."""
     rows = entries(path)
     out = [HEADER]
     size = (len(rows) + CHUNKS - 1) // CHUNKS
@@ -93,6 +105,9 @@ def generate(path):
 
 
 def main(argv):
+    """Command-line entry: generate to stdout, or with `--check` compare against an existing Lean
+    file; returns the exit status (0 ok, 1 stale, 2 usage).
+    """
     if len(argv) == 4 and argv[1] == "--check":
         want = generate(argv[2])
         try:

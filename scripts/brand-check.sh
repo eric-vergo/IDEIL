@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Brand gate (round 6 A2): the product is "IDEiL" in everything a person reads. Exits 0 iff no tracked
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# Brand gate: the product is "IDEiL" in everything a person reads. Exits 0 iff no tracked
 # text file (git ls-files; binaries skipped) has
 #   1. the token IDEIL (word-bounded, case-sensitive), except
 #        - an environment variable: IDEIL_* (the `_` makes it another word) and IDEIL=… (the terminal's IDEIL=1);
@@ -14,6 +17,9 @@
 # Prints every offending occurrence as file:line: problem: text, then one PASS / FAIL line.
 #   bash scripts/brand-check.sh             check this repository (BRAND_ROOT=<dir> checks another work tree)
 #   bash scripts/brand-check.sh --selftest  run the gate on a temporary repository of allowed / forbidden cases
+# Exit status: 0 on PASS, 1 on FAIL (or a missing allow list), 2 on an unknown argument.
+# Shell, not Lean: it is a gate that must run without building anything, a pipe from git grep into
+# one perl program.
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 
@@ -81,6 +87,10 @@ check() {  # check <root>: the gate itself
   ' "$allow" "$files"
 }
 
+# selftest: build a temporary git repository of allowed and forbidden spellings (an allow list, a
+# binary and an untracked file among them), run `check` on it and compare the flagged lines with the
+# expected set. Prints PASS or FAIL (with the difference) and returns 0 or 1; the repository is
+# removed.
 selftest() {
   local t; t="$(mktemp -d /tmp/ideil-brand.XXXXXX)" || exit 2
   mkdir -p "$t/scripts" "$t/hist" "$t/src"
@@ -134,7 +144,7 @@ EOF
 
 case "${1:-}" in
   --selftest) selftest ;;
-  -h|--help) sed -n '2,18p' "$0" ;;
+  -h|--help) sed -n '5,22p' "$0" ;;
   "") check "$(cd "${BRAND_ROOT:-$here/..}" && pwd)" ;;
   *) echo "brand-check: unknown argument $1" >&2; exit 2 ;;
 esac

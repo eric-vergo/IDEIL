@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
-"""VT emulator fixtures for `Ideil/Term/Vt.lean` (WP3-T2).
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Writer of the VT emulator fixtures tests/fixtures/vt/ for `Ideil/Term/Vt.lean`'s tests.
 
-Run from the repo root with `python3 -I scripts/gen-vt-fixtures.py [--record]`.
+Run from the repository root with `python3 -I scripts/gen-vt-fixtures.py [--record]`. A developer
+and test tool, never shipped in the app. Python because the recorded cases need a real pty
+(os.openpty, subprocess) and the expected screens come from the pyte terminal model, neither of
+which exists in Lean here.
 
 Writes `tests/fixtures/vt/<name>.bin` (raw pty output), `<name>.txt` (first line `cols rows`, then
 the expected screen rows, trailing blanks stripped) and, for reply checks, `<name>.reply`.
@@ -32,6 +38,10 @@ CSI = b"\x1b["
 
 
 def write(name, data, cols, rows, expect=None, reply=None):
+    """Write fixture `name`: the raw bytes `data` to <name>.bin, the expected `rows` screen lines
+    (if `expect` is given) via write_txt, and the expected terminal replies (if `reply` is given) to
+    <name>.reply.
+    """
     with open(os.path.join(OUT, name + ".bin"), "wb") as f:
         f.write(data)
     if expect is not None:
@@ -42,6 +52,9 @@ def write(name, data, cols, rows, expect=None, reply=None):
 
 
 def write_txt(name, cols, rows, lines):
+    """Write <name>.txt: a `cols rows` line, then exactly `rows` screen lines (trailing blanks
+    stripped, short lists padded with empty lines).
+    """
     lines = [l.rstrip(" ") for l in lines] + [""] * (rows - len(lines))
     assert len(lines) == rows, name
     with open(os.path.join(OUT, name + ".txt"), "w", encoding="utf-8") as f:
@@ -51,6 +64,7 @@ def write_txt(name, cols, rows, lines):
 
 
 def pyte_rows(data, cols, rows):
+    """The screen rows pyte displays after feeding it `data` on a `cols` x `rows` screen."""
     import pyte
 
     scr = pyte.Screen(cols, rows)
@@ -66,6 +80,9 @@ def psp(cols):
 
 
 def hand():
+    """Write all the hand-authored fixtures (`*_hand`), each with the bytes and the screen its
+    comment describes.
+    """
     # SU/SD inside a region: rows 2..5 scroll, rows 1 and 6 stay.
     write("su_sd_region_hand", b"1\r\n2\r\n3\r\n4\r\n5\r\n6" + CSI + b"2;5r" + CSI + b"S" + CSI + b"2T",
           10, 6, ["1", "", "", "3", "4", "6"])
@@ -118,6 +135,9 @@ def record(argv, env, cwd, cols=80, rows=24, script=(), timeout=10.0):
     fcntl.ioctl(s, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
 
     def child():
+        """Pre-exec hook of the recorded program: start a new session and make the pty its
+        controlling terminal.
+        """
         os.setsid()
         fcntl.ioctl(0, termios.TIOCSCTTY, 0)
 
@@ -159,6 +179,9 @@ def record(argv, env, cwd, cols=80, rows=24, script=(), timeout=10.0):
 
 
 def do_record():
+    """Record the four real programs (ls, git log, zsh, vim) through a pty into their .bin files and
+    print their sizes.
+    """
     base = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "TERM": "xterm-256color", "LANG": "en_US.UTF-8"}
     with tempfile.TemporaryDirectory() as tmp:
         d = os.path.join(tmp, "lsdir")
@@ -185,6 +208,9 @@ def do_record():
 
 
 def recorded_txt():
+    """Write the .txt screens of the recorded cases: from pyte for ls_G, git_log and zsh_echo, by
+    hand for vim_1049.
+    """
     for n in ("ls_G", "git_log", "zsh_echo"):
         with open(os.path.join(OUT, n + ".bin"), "rb") as f:
             data = f.read()
@@ -194,6 +220,9 @@ def recorded_txt():
 
 
 def main():
+    """Command-line entry: write the hand cases, record the programs when `--record` is given or no
+    recording exists, then write the recorded cases' screens.
+    """
     os.makedirs(OUT, exist_ok=True)
     hand()
     if "--record" in sys.argv or not os.path.exists(os.path.join(OUT, "ls_G.bin")):
