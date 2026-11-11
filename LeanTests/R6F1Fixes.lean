@@ -254,7 +254,21 @@ def webHoverChecks (check : Check) : IO Unit := do
   check "QA9-109 with history: ◀ under the pointer has the pill" (pillAt (hoverOn gh "web:back") "web:back") ""
   check "QA9-109 ⟳ (always enabled) keeps its pill" (pillAt (hoverOn g1 "web:reload") "web:reload") ""
 
+/-! ## QA9-110: the pixel web toolbar in the other group of a split -/
+
+def webSplitChecks (check : Check) : IO Unit := do
+  let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
+  let (g1, _) := g.openWebTab "http://127.0.0.1:8000/index.html" "Site"
+  let (sp, _) := Command.splitEditor.run g1.prepareFrame
+  let sp := sp.prepareFrame
+  let urlText (s : State) : Bool := (PxWeb.ops s).any fun
+    | .text _ _ t _ _ _ => (t.splitOn "127.0.0.1").length > 1 | _ => false
+  check "QA9-110 unsplit: the pixel toolbar (the URL in its box)" (urlText g1.prepareFrame) ""
+  check "QA9-110 split, the web tab in the other group: still the pixel toolbar" (sp.isSplit && urlText sp)
+    s!"{(PxWeb.ops sp).size}"
+
 def run (check : Check) : IO Unit := do
+  webSplitChecks check
   webHoverChecks check
   approxChecks check
   katexChecks check

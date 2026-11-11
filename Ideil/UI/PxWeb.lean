@@ -21,7 +21,8 @@ open Ideil.Term
 def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
 def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
 
-def ops (s : State) : Array ChromeOp := Id.run do
+/-- One group's toolbar: `s` the state that draws it (the other group: `inactiveLook`). -/
+def groupOps (s : State) : Array ChromeOp := Id.run do
   let some w := s.curWeb? | return #[]
   if s.mode != .normal then return #[]
   let l := layout s
@@ -79,6 +80,11 @@ def ops (s : State) : Array ChromeOp := Id.run do
     if !pre.isEmpty then out := out.push (.text (bx + 6) (ty 12) pre 12 col 600)
     out := out.push (.text (bx + 6 + pw) (ty 12) (m.ellipsize 12 400 w.url (bw - min bw (12 + pw))) 12 (if w.failed then col else fg))
   return out
+
+/-- The toolbar of each group's visible web tab (QA9-110: with the editor split, the other group's
+web tab kept the cell toolbar). -/
+def ops (s : State) : Array ChromeOp :=
+  groupOps s ++ (if (layout s).splitBorder.isEmpty then #[] else groupOps s.inactiveLook)
 
 /-- A3: the toolbar's named targets (`web:<action>`, `web:url`), the rects the buttons are drawn in. -/
 def targets (s : State) : Array (String × PxRect) := Id.run do
