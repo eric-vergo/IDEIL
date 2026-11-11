@@ -7,13 +7,15 @@
  *   `scripts/mac-drive.sh itap`): `tap <x> <y> <ms> [n] [right]` = n presses and releases `ms`
  *   apart at content point (x, y) of the main window. The NSEvents go into this process's own
  *   queue ([NSApp postEvent:atStart:]), the path the window server's events take (AppKit, GLFW's
- *   view, c/ideil_gui_mbtn.c), but nothing leaves the process: no other app, no system UI. */
+ *   view, c/ideil_gui_mbtn.c), but nothing leaves the process. Round 6 A3 (QA8-303): `blur` / `unblur`
+ *   (c/ideil_gui_inject2.m); each tap logs `inject tap x y key=<0|1>` (the main window is key). */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 #include <pthread.h>
+void ideil_gui_inject_blur(int on);         /* c/ideil_gui_inject2.m */
 void ideil_gui_on_main(void (^b)(void));  /* c/ideil_gui_main.c */
 void *GetWindowHandle(void);                /* raylib */
 int ideil_gui_event_point(double *x, double *y) {
@@ -27,8 +29,7 @@ int ideil_gui_event_point(double *x, double *y) {
   NSView *v = e.window.contentView;
   NSPoint p = [v convertPoint:e.locationInWindow fromView:nil];
   *x = p.x; *y = v.isFlipped ? p.y : v.bounds.size.height - p.y;
-  return 1;
-}
+  return 1; }
 /* round 5 R (V-4): c/ideil_gui_input.c, on the main thread (inside its MAIN) */
 int ideil_gui_frame_changed(void) {
   static NSRect last; static int seen; NSWindow *w = (__bridge NSWindow *)GetWindowHandle();
@@ -58,10 +59,9 @@ static int where(double x, double y, NSInteger *win, NSPoint *p) {
     if (!w) return;
     NSView *v = w.contentView;
     *p = [v convertPoint:NSMakePoint(x, v.isFlipped ? y : v.bounds.size.height - y) toView:nil];
-    *win = w.windowNumber; ok = 1;
+    *win = w.windowNumber; ok = 1; fprintf(stderr, "inject tap %.0f %.0f key=%d\n", x, y, (int)w.isKeyWindow);
   });
-  return ok;
-}
+  return ok; }
 static void *follow(void *arg) {
   const char *path = arg; long off = 0; char line[256];
   for (;;) {
@@ -71,6 +71,7 @@ static void *follow(void *arg) {
       while (fgets(line, sizeof line, f)) {
         if (!strchr(line, '\n')) break;  /* a line still being written */
         off = ftell(f);
+        if (!strncmp(line, "blur", 4) || !strncmp(line, "unblur", 6)) { ideil_gui_inject_blur(line[0] == 'b'); continue; }
         double x, y; int ms = 8, n = 1; char right[8] = "";
         if (sscanf(line, "tap %lf %lf %d %d %7s", &x, &y, &ms, &n, right) >= 2) {
           BOOL r = strcmp(right, "right") == 0; NSInteger win = 0; NSPoint p;

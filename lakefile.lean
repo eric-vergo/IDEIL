@@ -177,6 +177,13 @@ target ideil_gui_inject_o pkg : System.FilePath := do
   let oFile := pkg.buildDir / "c" / "ideil_gui_inject.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_inject.m"
   buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-fobjc-arc"] "cc"
+-- A3 begin
+/-- Round 6 A3 (QA8-303): the in-process `blur` test hook (another window takes the key window). -/
+target ideil_gui_inject2_o pkg : System.FilePath := do
+  let oFile := pkg.buildDir / "c" / "ideil_gui_inject2.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "ideil_gui_inject2.m"
+  buildO oFile srcJob #[] #["-O2", "-fPIC", "-Werror", "-fobjc-arc"] "cc"
+-- A3 end
 
 /-- On-demand fallback glyphs: CJK, Hangul, subscript letters (F-A, QA6-A01). -/
 target ideil_gui_glyphs_o pkg : System.FilePath := do
@@ -453,7 +460,7 @@ lean_exe «ideil-gui» where
     ideil_gui_webfind_o,  -- round 5 B7
     ideil_gui_webeval_o,  -- round 5 B9
     ideil_gui_webview4_o,  -- round 5 F-12
-    ideil_gui_webview5_o,  -- A3
+    ideil_gui_webview5_o, ideil_gui_inject2_o,  -- A3
     ideil_gui_webtest_o,  -- WP5-T1b
     ideil_gui_ui_o, ideil_gui_px_o, ideil_gui_icons_o,  -- round 5 V1
     ideil_gui_tiles_o,  -- round 5 V3

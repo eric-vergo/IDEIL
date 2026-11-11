@@ -45,7 +45,7 @@ and the command row says whether the behaviour is tested.
 | `copy` | Copy | `Unit: ctrl-c copies`; `Unit: U2 Enter on Copy copies` | none | `11_selection_clipboard` | none | none |
 | `paste` | Paste | `Unit: ctrl-v requests paste`; `Unit: paste replaces selection` | `F3Fixes: QA6-304: menu Paste with the box open`; `F1Fixes: terminal Paste: asks for the clipboard, the text goes to the shell (QA6-107)` | `11_selection_clipboard`; `06_paste` | none | none |
 | `selectAll` | Select All | `Unit: U2 left press on a row runs it (Select All)`; `Unit: ctrl-a ctrl-x` | none | `11_selection_clipboard` | none | none |
-| `find` | Find | `Unit: find opens and searches`; `Unit: find esc keeps the place after Enter` | `M1Dialogs: M1 find: four buttons on the find row, drawn` | `31_find_bar`; `F1b_QA5-13_find_count_once` | `dialogs_mouse` | `docs/qa/round6/PASS-3.md` A.7.7 (QA8-3) |
+| `find` | Find | `Unit: find opens and searches`; `Unit: find esc keeps the place after Enter` | `M1Dialogs: M1 find: six buttons on the find row (A3: [ab] [.*]), drawn` | `31_find_bar`; `F1b_QA5-13_find_count_once` | `dialogs_mouse` | `docs/qa/round6/PASS-3.md` A.7.7 (QA8-3) |
 | `findReplace` | Replace | `Unit: replace row` | `M1Dialogs: M1 find: replace row has [Replace] [All]` | `32_replace_all` | none | `docs/qa/round6/PASS-3.md` A.7.7 (QA8-3) |
 | `findNext` | Find Next | `Unit: find next wraps`; `Unit: find F3 / Shift-F3` | none | `T1_editing_commands` | none | none |
 | `findPrev` | Find Previous | `Unit: find prev wraps`; `Unit: find F3 / Shift-F3` | none | `T1_editing_commands` | none | none |
@@ -174,6 +174,11 @@ and the command row says whether the behaviour is tested.
 | `blueprintWorkQueue` | Blueprint: Ready to Prove | none | `B7Ready: B7 Ready to Prove → findReadyPage job, message`; `B7Ready: B7 readyPageFound (served) → a web tab at the page`; `B7Ready: B7 readyPageFound (no server yet) → serveSite, pending with the page`; `B7Ready: B7 readyPageFound none → the no-page message`; `B7Ready: B7 Ready to Prove without a built site → message, no job`; `B7Ready: B7 terminal: the page in the viewer` | `98_ready_to_prove` | none | `docs/status/WP5-B7.md` (real sites); `docs/qa/round6/PASS-1.md` 3.15 (QA8: Ready to Prove page on Rokicki); `docs/qa/round6/PASS-3.md` D.2 (QA8-3) |
 | `sorryTracker` | Lean: Sorry Tracker | none | `B5Sorries: B5 Lean: Sorry Tracker: the tab from the buffers at once, focused, a scan job, wanted`; `B5Sorries: B5 [Refresh] click → a scan job` | `89_sorry_tracker` | `sorry_tracker_mouse` | `docs/qa/round6/PASS-1.md` 4.3 (QA8: TUI, engine off) |
 | `toggleScrollbars` | View: Toggle Scrollbars | none | `M3Menus: M3 toggleScrollbars: off then on again (the chrome part)`; `M3Menus: M3 toggleScrollbars in the terminal: a message, nothing changes` | n.a. (GUI only) | none | none |
+| `findToggleWord` | Find: Toggle Whole Word | none | `R6A3Find: A3 find whole word: `; `R6A3Find: A3 find bar: [ab] and [.*] by mouse`; `R6A3Find: A3 find bar: Alt-W / Alt-R toggle` | `111_a3_find_toggles` | `a3_find_mouse` | none |
+| `findToggleRegex` | Find: Toggle Regular Expression | none | `R6A3Regex: A3 regex: `; `R6A3Find: A3 find regex: t(\\d+) → three hits`; `R6A3Find: A3 replace all (regex): every match`; `R6A3Find: A3 find regex: an invalid pattern matches nothing` | `111_a3_find_toggles` | `a3_find_mouse` | none |
+| `searchToggleCase` | Search: Toggle Match Case | none | `R6A3Find: A3 Search tab: whole word, match case smart → on` | n.a. (the Search tab's header button, GUI and TUI alike) | `a3_find_mouse` | none |
+| `searchToggleWord` | Search: Toggle Whole Word | none | `R6A3Find: A3 Search tab: whole word, match case smart → on`; `R6A3Find: A3 searchFiles: whole word` | n.a. (the Search tab's header button) | `a3_find_mouse` | none |
+| `searchToggleRegex` | Search: Toggle Regular Expression | none | `R6A3Find: A3 Search tab: Toggle Regular Expression runs the search again`; `R6A3Find: A3 searchFiles: regex over a tree`; `R6A3Find: A3 replaceOnDisk: regex with $1` | n.a. (the Search tab's header button) | `a3_find_mouse` | none |
 
 ## Menu items
 
@@ -307,6 +312,8 @@ and the command row says whether the behaviour is tested.
 | Window > Bring All to Front | `native:arrangeInFront:` | none | `U3Menus: encode: one line per entry, ids are indices, natives name their selector`; `M3Menus: M3 bar: IDEiL, File, Edit, View, Go, Lean, Git, Blueprint, Terminal, Window` | n.a. (GUI only) | none | none |
 | File > Quit | `quit` | none | `T1Coverage: T1 ≡ menu (TUI): every row runs its entry's command`; `M3Menus: M3 ≡ File ends with Quit (TUI)` | none | none | none |
 | View > Redraw Screen | `redraw` | none | `T1Coverage: T1 ≡ menu (TUI): every row runs its entry's command`; `M3Menus: M3 ≡ View (TUI): no Zoom / Scrollbars / Web View, ends with Redraw Screen` | none | none | none |
+| Edit > Find: Toggle Whole Word | `findToggleWord` | none | `T1Coverage: T1 menus: every menu-bar entry's id round-trips to its command`; `R6A3Find: A3 menus: Edit has the two new toggles` | none | none | none |
+| Edit > Find: Toggle Regular Expression | `findToggleRegex` | none | `T1Coverage: T1 menus: every menu-bar entry's id round-trips to its command`; `R6A3Find: A3 menus: Edit has the two new toggles` | none | none | none |
 
 ## Key bindings
 
@@ -407,6 +414,9 @@ and the command row says whether the behaviour is tested.
 | `Ctrl-K 2` | `focusGroup2` | none | `T1Coverage: T1 keys: every Ctrl-K chord dispatches through lookupChord in its scope`; `C4Split: keys: Ctrl-\\ splits, Ctrl-K 1/2/J/O, GUI Ctrl-1/2 (C4)` | `85_split_editor` | none | none |
 | `Ctrl-K J` | `joinEditors` | none | `T1Coverage: T1 keys: every Ctrl-K chord dispatches through lookupChord in its scope`; `C4Split: keys: Ctrl-\\ splits, Ctrl-K 1/2/J/O, GUI Ctrl-1/2 (C4)` | `85_split_editor` | none | none |
 | `Ctrl-K O` | `focusOtherGroup` | none | `T1Coverage: T1 keys: every Ctrl-K chord dispatches through lookupChord in its scope`; `T1Coverage: T1 split: Focus Other Editor Group toggles between the two groups`; `C4Split: keys: Ctrl-\\ splits, Ctrl-K 1/2/J/O, GUI Ctrl-1/2 (C4)` | none | none | none |
+| `Ctrl-Alt-C` | `findToggleCase` | `Unit: lookup round trip` | `R6A3Find: A3 keys: Cmd-Option-C / W / R in the GUI` | n.a. (GUI only, the TUI bar has Alt-C) | none | none |
+| `Ctrl-Alt-W` | `findToggleWord` | `Unit: lookup round trip` | `R6A3Find: A3 keys: Cmd-Option-C / W / R in the GUI` | n.a. (GUI only, the TUI bar has Alt-W) | none | none |
+| `Ctrl-Alt-R` | `findToggleRegex` | `Unit: lookup round trip` | `R6A3Find: A3 keys: Cmd-Option-C / W / R in the GUI` | n.a. (GUI only, the TUI bar has Alt-R) | none | none |
 
 ## Mouse targets
 
@@ -569,6 +579,11 @@ and the command row says whether the behaviour is tested.
 | 17 Polish (V7) | Search / References file twisties (`panel.twistie:<name>`) | a press collapses / expands the file's match rows (the selection's file stays open) | none | `V7Polish: V7 search: a press on a file's twistie collapses it`; `V7Polish: V7 search: a second press expands it` | n.a. (GUI only) | none | pending (QA-3) |
 | 17 Polish (V7) | Build output links (`file:line:col` under the pointer) | drawn as a link (colour, underline); a press jumps (the Build row's rule) | none | `V7Polish: V7 output: under the pointer: the label in editorLink.activeForeground` | n.a. (GUI only) | none | pending (QA-3) |
 | 17 Polish (V7) | Image status items (`Whole Image` / percent, dimensions, file size) | shown on an image tab in the GUI's status bar | none | `V7Polish: V7 image: VS Code's status entries` | n.a. (GUI only) | `v7_image` | pending (QA-3) |
+| 13 Pixel chrome (V3) | Find widget toggles `Aa` `ab` `.*` (`@find.case`, `@find.word`, `@find.regex`) | toggle match case / whole word / regex | none | `R6A3Find: A3 pixel find widget: find.case, find.word, find.regex inside the input`; `R6A3Find: A3 pixel find widget: the regex toggle has the active background` | `111_a3_find_toggles` | `a3_find_mouse` | none |
+| 13 Pixel chrome (V3) | Search tab header toggles (`@panel.action:case`, `:word`, `:regex`; TUI `[Aa] [ab] [.*]`) | toggle and search again | none | `R6A3Find: A3 Search tab header: [Aa] [ab] [.*] [⟳]` | none | `a3_find_mouse` | none |
+| 13 Pixel chrome (V3) | Web tab toolbar history (`@web:back`, `@web:forward`) | back / forward (◀ ▶ dimmed without history) | none | `R6A3Find: A3 web: a press on @web:back → webview go 1 back`; `R6A3Find: A3 web: @web:forward → webview go 1 forward`; `R6A3Find: A3 web: hist 10 → back on` | n.a. (GUI only) | `a3_web_mouse` | `docs/status/WP6-A3.md` (real-input table) |
+| 13 Pixel chrome (V3) | Web tab toolbar names `web:reload`, `web:url`, `web:lean`, `web:browser`, `web:detach` | the drawn buttons as named targets (scripts, `mac-drive.sh itap`) | none | `R6A3Find: A3 web: the toolbar's seven named targets` | n.a. (GUI only) | none | none |
+| 13 Pixel chrome (V3) | A link in a web page to another site | opens the system browser; the tab stays | none | `R6A3Find: A3 web: an open event (a link to another site) → the system browser` | n.a. (GUI only) | `a3_web_mouse` | `docs/status/WP6-A3.md` (real-input table) |
 
 ## Settings and environment
 
@@ -671,6 +686,7 @@ and the command row says whether the behaviour is tested.
 | `~/.config/ideil/commands` | file | none | `W3Mru: W3 saveCommandsTo / loadCommandsFrom round trip`; `W3Mru: W3 parseCommands: known keys, no duplicates, at most 10` | `82_palette_mru` | `palette_mru_mouse` | `scripts/home-leak-check.sh` |
 | `~/.config/ideil/scratch` | file | none | `B6Scratch: B6 ScratchFile saveTo / loadFrom round trip (directory created), missing → #[]` | `test_b6.py::test_eval_check_history_clear_esc` | `scratchpad_mouse` | `scripts/home-leak-check.sh` |
 | `<file>.ideil-recover` | file | `Unit: recovery restore` | none | `F1b_restore_recovery`; `test_crash.py::test_sigterm_restores_tty_and_recovers` | none | none |
+| `IDEIL_WEB_EXTERNAL` | env | none | `R6A3Find: A3 web: IDEIL_WEB_EXTERNAL=tab → loads in the tab, no browser` | none | none | test hook (`tab`: a link to another site loads in the tab) |
 
 ## Pending (B7 / B8 / B9 / V1–V3; T1 part 2)
 

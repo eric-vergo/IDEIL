@@ -99,6 +99,9 @@ KEYS.update({
     "<A-b>": "\x1bb",
     "<A-f>": "\x1bf",
     "<A-d>": "\x1bd",
+    "<A-c>": "\x1bc",  # round 6 A3: the find bar's toggles
+    "<A-w>": "\x1bw",
+    "<A-r>": "\x1br",
     "<C-Space>": "\x00",
     "<C-Slash>": "\x1f",
     "<C-]>": "\x1d",

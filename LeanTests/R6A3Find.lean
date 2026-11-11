@@ -88,6 +88,11 @@ def findBar (check : Check) : IO Unit := do
      KeyMap.lookup .editor (.key (.ctrl 'w') { ctrl := true, alt := true }) == some .findToggleWord &&
      KeyMap.lookup .editor (.key (.ctrl 'r') { ctrl := true, alt := true }) == some .findToggleRegex &&
      KeyMap.lookup .editor (.key (.ctrl 'w') { ctrl := true }) == some .closeTab) ""
+  check "A3 menus: Edit has the two new toggles after Toggle Match Case"
+    (let es := MenuTree.guiEntries "Edit"
+     match es.findIdx? (·.cmd == some .findToggleCase) with
+     | some i => es[i + 1]?.bind (·.cmd) == some .findToggleWord && es[i + 2]?.bind (·.cmd) == some .findToggleRegex
+     | none => false) ""
   check "A3 commands: titles" (Command.findToggleWord.title == "Find: Toggle Whole Word" &&
     Command.findToggleRegex.title == "Find: Toggle Regular Expression" &&
     Command.all.contains .searchToggleRegex) ""

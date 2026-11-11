@@ -137,6 +137,13 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["cursorpt"] => match scr.cursorPt with
     | some (x, y) => s!"{x} {y}"
     | none => "none"
+  -- A3: the find bar (query, count, toggles) and the Search tab (query, hits, toggles)
+  | ["find"] => match s.find? with
+    | some f => s!"{f.query} {f.countText} case={(f.matchCase.map b2s).getD "smart"} word={b2s f.wholeWord} regex={b2s f.regex}"
+    | none => "closed"
+  | ["search"] =>
+    let st := s.panel.search
+    s!"{st.query} {st.hits.size}{if st.running.isSome then " running" else ""} case={(st.matchCase.map b2s).getD "smart"} word={b2s st.wholeWord} regex={b2s st.regex}"
   | ["target", n] => match PxTargets.find? s n with
     | some r => s!"{r.x} {r.y} {r.w} {r.h}"
     | none => "none"
