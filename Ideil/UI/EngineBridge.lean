@@ -1055,17 +1055,12 @@ def _root_.Ideil.UI.NavKind.tag : NavKind → Nat
 def uiPos (p : Engine.Pos) : Pos := ⟨p.line, p.col⟩
 def uiRange (r : Engine.Range) : Pos × Pos := (uiPos r.start, uiPos r.stop)
 
-def completionKindName : Engine.CompletionKind → String
-  | .keyword => "keyword" | .function => "function" | .variable => "variable" | .field => "field"
-  | .namespace => "namespace" | .type => "type" | .tactic => "tactic" | .other => "other"
-  | .theorem => "theorem" | .constant => "constant"  -- round 5 V5
-
-def symbolKindName : Engine.SymbolKind → String
-  | .namespace => "namespace" | .section => "section" | .declaration => "declaration"
+/-- The UI's name of an outline entry's kind (`Engine.SymbolKind.name`). -/
+def symbolKindName (k : Engine.SymbolKind) : String := k.name
 
 def uiCompletion (c : Engine.CompletionItem) : UICompletionItem where
   label := c.label
-  kind := completionKindName c.kind
+  kind := c.kind.name
   detail? := c.detail?
   insertText? := c.insertText?
   replace? := c.replace?.map uiRange

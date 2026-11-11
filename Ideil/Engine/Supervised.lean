@@ -4,6 +4,7 @@ import Ideil.Engine.Types
 import Ideil.Engine.Protocol
 import Ideil.Engine.Client
 import Ideil.Rt.IO
+import Ideil.Rt.Proc
 
 /-!
 # Supervised engine (E4a, docs/plan3/engine.md §5.1)
@@ -318,10 +319,11 @@ inductive WatchAct where
   | kill (mb baseline : Nat)
   deriving Repr, BEq, Inhabited
 
-/-- The RSS above which an idle worker with this baseline is replaced (never below the
-baseline: a hard cap the fresh worker already exceeds only allows `growthMb` more). -/
-def watchLimit (cfg : WatchCfg) (baseline : Nat) : Nat :=
-  let growth := baseline + cfg.growthMb
+/-- The RSS above which an idle worker with this baseline is replaced, growth measured from `ref`
+(the RSS at the last idle point after work; default the baseline). Never below `ref`: a hard cap
+the fresh worker's baseline already exceeds only allows `growthMb` more. -/
+def watchLimit (cfg : WatchCfg) (baseline : Nat) (ref : Nat := baseline) : Nat :=
+  let growth := ref + cfg.growthMb
   if baseline ≥ cfg.hardMb then growth else min growth cfg.hardMb
 
 /-- F-V (QA6-520): what an elaboration or a request grew while it ran is never held against
@@ -340,9 +342,7 @@ def watchDecide (cfg : WatchCfg) (s : WatchSample) : WatchAct :=
         else .rebase s.rssMb
       else if !mayKill then .none
       else
-        let r := s.ref?.getD b
-        let limit := if b ≥ cfg.hardMb then r + cfg.growthMb else min (r + cfg.growthMb) cfg.hardMb
-        if s.rssMb > limit then .kill s.rssMb b
+        if s.rssMb > watchLimit cfg b (s.ref?.getD b) then .kill s.rssMb b
         else .none
 
 /-- QA6-208: the worker reports the current version idle but burned at least 80 % of a core
@@ -352,24 +352,7 @@ def stuckDecide (cfg : WatchCfg) (nowMs : Nat) (updateSentMs? : Option Nat) (idl
     (hotPolls : Nat) : Bool :=
   idle && !inFlight && hotPolls ≥ 2 && updateSentMs?.any (fun u => nowMs ≥ u + cfg.stuckMs)
 
-/-- `ps -o time=` (`[[dd-]hh:]mm:ss.cc`) in ms. -/
-def parseCpuTime (s : String) : Option Nat := do
-  let (days, hms) ← match s.trimAscii.toString.splitOn "-" with
-    | [t] => some (0, t)
-    | [d, t] => d.toNat?.map (·, t)
-    | _ => none
-  let parts := hms.splitOn ":"
-  let mut ms := 0
-  for p in parts do
-    let (w, f) := match p.splitOn "." with
-      | [w, f] => (w, f)
-      | _ => (p, "")
-    let w ← w.toNat?
-    let f3 := (f.take 3).toString
-    let fms := if f3.isEmpty then 0 else
-      (f3.toNat?.getD 0) * (match f3.length with | 1 => 100 | 2 => 10 | _ => 1)
-    ms := ms * 60 + w * 1000 + fms
-  return days * 86400000 + ms
+export Ideil.Rt.Proc (parseCpuTime)
 
 /-- Hard cap default: 60 % of `sysctl -n hw.memsize` (14 000 MB when unknown). -/
 def defaultHardMb : IO Nat := do
@@ -382,18 +365,13 @@ def defaultHardMb : IO Nat := do
 /-- RSS (MB) and CPU time (ms) of `pid`; `IDEIL_WORKER_RSS_FAKE=<file>` (tests) replaces the
 RSS by the number in that file. -/
 def sample (pid : Nat) (fake? : Option String) : IO (Option (Nat × Nat)) := do
-  let ps : SpawnArgs := { cmd := "ps", args := #["-o", "rss=,time=", "-p", toString pid] }
-  let o? ← try Ideil.Rt.IO.run ps (timeoutMs? := some 2000) catch _ => pure none
-  let some o := o? | return none
-  let ws := (o.stdout.trimAscii.toString.splitOn " ").filter (!·.isEmpty)
-  let some kb := ws[0]?.bind (·.toNat?) | return none
-  let cpu := (ws[1]?.bind parseCpuTime).getD 0
+  let some (kb, cpu?) ← Ideil.Rt.Proc.psSample pid | return none
   let mb ← match fake? with
     | some f => do
       let t ← try Ideil.Rt.IO.readFile f catch _ => pure ""
       pure (t.trimAscii.toString.toNat?.getD (kb / 1024))
     | none => pure (kb / 1024)
-  return some (mb, cpu)
+  return some (mb, cpu?.getD 0)
 
 /-- Every `pollMs`: the worker's RSS and CPU time from `ps`; `watchDecide` and `stuckDecide`. -/
 partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := do

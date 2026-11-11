@@ -308,37 +308,17 @@ def fmtLocation (subst : List (String × String)) (l : Location) : String :=
   let fb := if l.isFallback then " fallback" else ""
   s!"{substPath subst l.path.toString} {fmtRange l.range} sel {fmtRange l.selection}{m}{fb}"
 
-def symbolKindName : SymbolKind → String
-  | .namespace => "namespace"
-  | .section => "section"
-  | .declaration => "declaration"
-
 def fmtSymbol (s : Symbol) : String :=
-  "".pushn ' ' (2 * s.depth) ++ s!"{s.name} {symbolKindName s.kind} {fmtRange s.range}"
-
-def tokenKindName : TokenKind → String
-  | .keyword => "keyword"
-  | .variable => "variable"
-  | .property => "property"
-  | .function => "function"
-  | .sorryLike => "sorryLike"
-  | .other => "other"
+  "".pushn ' ' (2 * s.depth) ++ s!"{s.name} {s.kind.name} {fmtRange s.range}"
 
 def fmtToken (t : Token) : String :=
-  s!"{t.line + 1}:{t.col + 1}+{t.len} {tokenKindName t.kind}"
+  s!"{t.line + 1}:{t.col + 1}+{t.len} {t.kind.name}"
 
+/-- A completion kind as this tool prints it: Lean's theorems and constants are their own kinds
+for the UI's icons, this tool's output (the `tests/engine` goldens) calls them `other`. -/
 def completionKindName : CompletionKind → String
-  | .keyword => "keyword"
-  | .function => "function"
-  | .variable => "variable"
-  | .field => "field"
-  | .namespace => "namespace"
-  | .type => "type"
-  | .tactic => "tactic"
-  | .other => "other"
-  -- round 5 V5: Lean's theorems / constants are their own kinds for the UI's icons; this tool's
-  -- output (tests/engine) keeps calling them `other`
   | .theorem | .constant => "other"
+  | k => k.name
 
 def fmtCompletion (c : CompletionItem) : String :=
   s!"{c.label}\t{completionKindName c.kind}\t{(c.detail?.getD "").replace "\n" "⏎"}"
@@ -427,10 +407,8 @@ def runKernel (a : Args) (file : System.FilePath) : IO UInt32 := do
   finish (if o.errors.isEmpty then 0 else 1)
 
 /-- RSS of `pid` in MB (`ps -o rss=`); `none` when `ps` fails or the process is gone. -/
-def rssMb? (pid : Nat) : IO (Option Nat) := do
-  let ps : Ideil.Rt.IO.SpawnArgs := { cmd := "ps", args := #["-o", "rss=", "-p", toString pid] }
-  let o? ← try Ideil.Rt.IO.run ps (timeoutMs? := some 5000) catch _ => pure none
-  return o?.bind fun o => (o.stdout.trimAscii.toString.toNat?).map (· / 1024)
+def rssMb? (pid : Nat) : IO (Option Nat) :=
+  return (← Ideil.Rt.Proc.psSample pid 5000).map (·.1 / 1024)
 
 /-- The worker pid in a supervised label (`supervised (pid 123) rss=80M`). -/
 def labelPid? (label : String) : Option Nat :=
@@ -463,9 +441,7 @@ def watch (eng : Engine) (a : Args) (n : Nat) : IO UInt32 := do
     let pid := labelPid? st.label
     let cpu ← match pid with
       | some p => do
-        let ps : Ideil.Rt.IO.SpawnArgs := { cmd := "ps", args := #["-o", "time=", "-p", toString p] }
-        let o? ← try Ideil.Rt.IO.run ps (timeoutMs? := some 2000) catch _ => pure none
-        pure ((o?.bind fun o => Ideil.Engine.Supervised.parseCpuTime o.stdout).map toString |>.getD "-")
+        pure (((← Ideil.Rt.Proc.psSample p).bind (·.2)).map toString |>.getD "-")
       | none => pure "-"
     IO.println s!"t={(← IO.monoMsNow) - t0} pid={(pid.map toString).getD "-"} busy={st.busy} cpu={cpu} note={st.note?.getD "-"}"
     (← IO.getStdout).flush
