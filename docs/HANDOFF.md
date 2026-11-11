@@ -53,6 +53,20 @@ The night is over: WP-01..WP-16 are merged or ready to merge, and the final regr
 
 The GUI ships as a macOS app: `bash scripts/bundle-app.sh --test --install` builds `dist/IDEIL.app` and copies it to /Applications (docs/MAC-APP.md).
 
+## Round 6 (2026-11-10, in progress) — start here
+
+**State: round 6 dispatched (2026-11-10 ≈ 20:45 EST) from `b902b6b` (round 5's final head).** Plan:
+`docs/PLAN-6.md` (the executable version of `~/.claude/plans/federated-baking-widget.md`): inline LaTeX preview
+(KaTeX bitmaps in the GUI, Unicode approximation in the TUI), round-5 open items (live resize QA8-308, first click
+QA8-303, CPU QA8-318, web back arrow, external links, whole-word / regex find, incremental blueprint build), new
+logo, the **IDEiL** rebrand, review + refactor (incl. cell/pixel view models), Mathlib-style headers / docstrings /
+100 columns with a style gate, a Verso manual bundled in the app (Help menu), a full non-Lean purity ledger.
+Timeline: `docs/NIGHT-LOG-6.md`; status `docs/status/WP6-*.md`; decisions `docs/decisions/WP6-*.md`; QA
+`docs/qa/round7/`, bug rows `QA9-*`. Operating rules (unchanged from round 5, repeated in PLAN-6 "Operating
+rules"): overseer makes no edits; agents with explicit models in worktrees; GUI-input lock; guarded
+`mac-drive.sh` only; **never restart, shut down, log out or sleep the machine**. Round 5's section below stays the
+reference for the `/tmp` test projects and the files / env vars.
+
 ## Round 2 complete (2026-10-25)
 
 Round 2 (`docs/PLAN-2.md`: editor features, infoview, file tree, navigation, GUI polish) is
