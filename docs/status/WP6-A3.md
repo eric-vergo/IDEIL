@@ -1,7 +1,8 @@
 # WP6-A3 status: open items I (non-View)
 
-Branch `wt-a3` (worktree `/Users/eric/Github/IDEIL-wt-a3`), cut from main `7ce13d1`, main merged in twice
-(M1 at `f80be3f`, A1b at `d1cef57`). Brief: `docs/PLAN-6.md` "A3". Stub checks: `LeanTests/R6A3Regex.lean`,
+Branch `wt-a3` (worktree `/Users/eric/Github/IDEIL-wt-a3`), cut from main `7ce13d1`, main merged in three times
+(M1 at `f80be3f`, A1b at `d1cef57`, M2 at `5b5f4ae`; the last merge put the round-6 GUI objects in one archive,
+`lakefile.lean` `ideil_gui_r6_a`, because `moreLinkObjs`' `#[…]` literal stops elaborating past 32 targets). Brief: `docs/PLAN-6.md` "A3". Stub checks: `LeanTests/R6A3Regex.lean`,
 `LeanTests/R6A3Find.lean` (library `R6A3Tests`, run by `ideil-gui-test`). Decisions:
 `docs/decisions/WP6-A3-regex.md`, `WP6-A3-external-links.md`, `WP6-A3-first-click.md`.
 
@@ -41,9 +42,20 @@ thread (`ideil_gui_shape`'s shader batches, `BeginScissorMode` flushes) and the 
 2. Click once on an IDEiL tab that is not the active one (or a tree row): the tab should switch with that
    single click (VS Code's behaviour). If it only brings the window forward, note it in QA8-303.
 
-## Acceptance (main merged, `<head>`)
+## Acceptance (main `5b5f4ae` merged, `580217d`)
 
-(filled at the end)
+| Check | Result |
+|---|---|
+| `scripts/qa.sh` (build `--wfail`, unit, gui-test, home leak, purity, brand self-test + gate, engine unit, abbrev / theme sync, feature coverage, pty) | **QA PASS** (628 s): unit 1076/0, gui stub 2563/0, engine-unit 303/0, pty 224 tests OK, brand PASS, feature-coverage PASS |
+| `home-leak-check.sh` × 3 test executables | nothing written under HOME (all three) |
+| `lake build --wfail ideil-gui ideil-engine` | Build completed successfully (513 jobs) |
+| `tests/engine/run.sh` (`IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib`) | 301 passed, 0 failed |
+| `scripts/gui-smoke.sh` (GUI lock) | PASS, incl. `a3_find_mouse` and `a3_web_mouse` |
+| `scripts/gui-regress.sh` | PASS (idle CPU 0 %; 7 goldens 0 px). `v3_6_find` regenerated before (the find input's `ab` / `.*` toggles: 1 028 px in the input box, the same image in two runs) |
+| `scripts/bundle-app.sh --test` | OK `dist/IDEiL.app` (worker PASS) |
+| `scripts/mac-menu-check.sh` | PASS |
+| `scripts/mac-smoke.sh` | MAC SMOKE PASS (incl. gui-smoke, bundle, lights, mathlib-check) |
+| `tests/gui/a3_firstclick_check.sh 5` | 10 / 10 (pre-M2 tree; no input code changed since) |
 
 ## Real input (guarded)
 
