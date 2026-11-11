@@ -62,6 +62,15 @@ void ideil_gui_replay_images(float k) {
     EndScissorMode();
   }
 }
+/* Round 6 A1b: chrome op kind 9 (c/ideil_gui_px.c): `path` stretched into `r` (window points), mipmapped
+ * once and drawn trilinear, so a picture 2^n times the rect's pixels (the 256 px Welcome logo at 64 pt,
+ * 1x and 2x) is box-filtered to exactly its size; no transparency grid. A file that fails is skipped. */
+void ideil_gui_image_px(const char *path, Rectangle r) {
+  Tex *t = texture(path); if (!t->ok) return;
+  if (t->tex.mipmaps <= 1) GenTextureMipmaps(&t->tex);
+  SetTextureFilter(t->tex, TEXTURE_FILTER_TRILINEAR);
+  DrawTexturePro(t->tex, (Rectangle){0, 0, t->tex.width, t->tex.height}, r, (Vector2){0, 0}, 0, WHITE);
+}
 void ideil_gui_images_unload(void) {
   for (int i = 0; i < 8; i++) if (g_tex[i].ok) UnloadTexture(g_tex[i].tex);
   memset(g_tex, 0, sizeof g_tex); g_nimgs = 0;

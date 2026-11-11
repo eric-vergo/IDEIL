@@ -28,6 +28,9 @@ structure UiMetrics where
   faces : Array UiFace := #[]
   /-- The Codicons font is available (else the chrome draws its text stand-ins). -/
   icons : Bool := false
+  /-- Round 6 A1b: the logo mark's PNG (`IdeilGui.Raylib.logoPath`; empty: none, the Welcome page
+  shows its title alone). -/
+  logo : String := ""
 deriving Repr, BEq, Inhabited
 
 namespace UiMetrics

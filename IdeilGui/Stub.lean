@@ -171,6 +171,7 @@ def backend (r : Rec) : Backend where
   drawIcon cp x y size col := r.log.modify (·.push s!"ui icon {String.ofList (Nat.toDigits 16 cp)} {x} {y} {size} {hex8 col}")
   clipPx x y w h := r.log.modify (·.push s!"ui clip {x} {y} {w} {h}")
   unclipPx := r.log.modify (·.push "ui unclip")
+  drawImagePx p x y w h := r.log.modify (·.push s!"ui image {x} {y} {w} {h} {p}")  -- round 6 A1b
   windowPt := do
     let (w, h) ← r.pixRef.get
     let d := max (← r.dpiRef.get) 1

@@ -4,7 +4,6 @@
 #   1. the token IDEIL (word-bounded, case-sensitive), except
 #        - an environment variable: IDEIL_* (the `_` makes it another word) and IDEIL=… (the terminal's IDEIL=1);
 #        - the repository directory and the worktrees: …Github/IDEIL, …-Github-IDEIL (scratch paths), IDEIL-wt…;
-#        - the icon file name IDEIL.icns / IDEIL.iconset (until the new logo renames it);
 #   2. a misspelling: any other capitalisation of the word (IDEil, IdEiL, IDEIl, …); `ideil` (the binaries,
 #      directories, C symbols) and `IDEiL` are fine; `Ideil` only as a Lean name: followed by `.` or `/`,
 #      inside a `code span` or a "string", or on a namespace / end / open / import / section / lean_lib line;
@@ -62,7 +61,7 @@ check() {  # check <root>: the gate itself
         my ($pre, $suf) = (substr($text, 0, $s), substr($text, $e));
         my $why;
         if ($w eq "IDEIL") {
-          next if $suf =~ /^(=|-wt|\.icns\b|\.iconset\b)/ || $pre =~ /(Git[Hh]ub\/|-Git[Hh]ub-)$/;
+          next if $suf =~ /^(=|-wt)/ || $pre =~ /(Git[Hh]ub\/|-Git[Hh]ub-)$/;
           $why = "IDEIL (the product is IDEiL)";
         } elsif ($w eq "Ideil") {
           my $ticks = () = $pre =~ /`/g; my $quotes = () = $pre =~ /"/g;
@@ -97,7 +96,7 @@ Settings: `IDEIL_CONFIG=off`, the terminal sets IDEIL=1.
 cd /Users/eric/Github/IDEIL && git worktree add ../IDEIL-wt-a2
 scratch: /private/tmp/claude-501/-Users-eric-Github-IDEIL/abc
 The module `Ideil.UI.State` lives in Ideil/UI/State.lean; `Ideil` is the namespace.
-The icon is mac/IDEIL.icns, drawn through IDEIL.iconset.
+The icon is mac/IDEiL.icns, drawn through IDEiL.iconset.
 EOF
   cat > "$t/src/Ok.lean" <<'EOF'
 import Ideil
@@ -117,16 +116,17 @@ IdEiL
 IDEIl
 Ideil is an IDE.
 Ideil's editor
+the icon mac/IDEIL.icns
 EOF
   printf 'IDEIL\0binary' > "$t/blob.bin"
   echo "IDEIL untracked" > "$t/untracked.md"
   git -C "$t" init -q && git -C "$t" add scripts hist src ok.md bad.md blob.bin
   local out; out="$(check "$t")"; local code=$?
   local got; got="$(printf '%s\n' "$out" | grep -v '^brand-check:' | cut -d: -f1,2 | sort | tr '\n' ' ')"
-  local want="bad.md:1 bad.md:2 bad.md:3 bad.md:4 bad.md:5 bad.md:6 bad.md:7 bad.md:8 src/Line.lean:2 "
+  local want="bad.md:1 bad.md:2 bad.md:3 bad.md:4 bad.md:5 bad.md:6 bad.md:7 bad.md:8 bad.md:9 src/Line.lean:2 "
   rm -rf "$t"
   if [ "$code" -eq 1 ] && [ "$got" = "$want" ]; then
-    echo "brand-check selftest: PASS (9 forbidden found; allowed cases, allow list, binary, untracked passed)"; return 0
+    echo "brand-check selftest: PASS (10 forbidden found; allowed cases, allow list, binary, untracked passed)"; return 0
   fi
   printf '%s\n' "$out"
   echo "brand-check selftest: FAIL (exit $code; flagged: $got; expected: $want)"; return 1
