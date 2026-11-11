@@ -26,9 +26,6 @@ open Ideil.Term
 
 def font : Nat := 13
 
-def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
-def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
-
 /-- Round 5 V4: a soft shadow (`ChromeOp.shadow`): VS Code 1.145's `--vscode-shadow-xl` (`0 0 20px`
 black at 15 %) by default, `--vscode-shadow-lg` (`0 0 12px`, 14 %) for `blur` 12. -/
 def shadowOps (_s : State) (b : PxRect) (r : Nat) (blur : Nat := 20) : Array ChromeOp :=
@@ -67,30 +64,30 @@ def dialogOps (s : State) : Array ChromeOp := Id.run do
   let b := G.box
   -- round 5 V4: `.monaco-dialog-box`: `cornerRadius.xLarge` 12, `--vscode-shadow-xl`
   let mut out := shadowOps s b 12
-  out := out.push (.rect b.x b.y b.w b.h (bgOf s .widget th.tabActiveBg) 12)
-  out := out.push (.stroke b.x b.y b.w b.h (fgOf s .widgetBorder th.borderLine) 1 12)
+  out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .widget th.tabActiveBg) 12)
+  out := out.push (.stroke b.x b.y b.w b.h (s.theme.fgOr .widgetBorder th.borderLine) 1 12)
   let warn := G.d.buttons.any fun (_, a) => a == .discard || (match a with | .deletePath _ => true | _ => false)
   if m.icons then
     out := out.push (.icon (if warn then Codicon.warning else Codicon.cp "info") (b.x + 20) (b.y + 20) 32
-      (if warn then fgOf s .msgWarning (.rgb 0xCC 0xA7 0) else fgOf s .msgInfo th.accent.fg))
+      (if warn then s.theme.fgOr .msgWarning (.rgb 0xCC 0xA7 0) else s.theme.fgOr .msgInfo th.accent.fg))
   let tx := b.x + 20 + 32 + 12
   let tw := b.w - min b.w (20 + 32 + 12 + 20)
   out := out.push (.text tx (b.y + 20) (m.ellipsize font 700 G.d.title tw) font th.editor.fg 700)
   for i in [0:G.d.body.size] do
-    out := out.push (.text tx (b.y + 20 + 18 + i * 18) (m.ellipsize font 400 G.d.body[i]! tw) font (fgOf s .popup th.editor.fg))
+    out := out.push (.text tx (b.y + 20 + 18 + i * 18) (m.ellipsize font 400 G.d.body[i]! tw) font (s.theme.fgOr .popup th.editor.fg))
   for (i, r) in G.buttons do
     let sel := i == G.d.sel
     let hov := s.hoverPt.any fun (x, y) => r.contains x y
-    let bg := if sel then bgOf s .button th.accent.fg else bgOf s .buttonSecondary th.tabActiveBg
-    let bg := if hov && !sel then bgOf s .buttonHoverBg bg else bg
+    let bg := if sel then s.theme.bgOr .button th.accent.fg else s.theme.bgOr .buttonSecondary th.tabActiveBg
+    let bg := if hov && !sel then s.theme.bgOr .buttonHoverBg bg else bg
     out := out.push (.rect r.x r.y r.w r.h bg 4)
-    if sel then out := out.push (.stroke (r.x - min r.x 2) (r.y - min r.y 2) (r.w + 4) (r.h + 4) (fgOf s .focusBorder th.accent.fg) 1 6)
+    if sel then out := out.push (.stroke (r.x - min r.x 2) (r.y - min r.y 2) (r.w + 4) (r.h + 4) (s.theme.fgOr .focusBorder th.accent.fg) 1 6)
     -- round 5 V4: a secondary button's border is `button.secondaryBorder` (#333536 in Dark 2026, = `input.border`)
-    else out := out.push (.stroke r.x r.y r.w r.h (fgOf s .inputBorder (fgOf s .buttonBorder th.borderLine)) 1 4)
+    else out := out.push (.stroke r.x r.y r.w r.h (s.theme.fgOr .inputBorder (s.theme.fgOr .buttonBorder th.borderLine)) 1 4)
     let l := (G.d.buttons[i]!).1
     let lw := m.widthPt font 400 l
     out := out.push (.text (r.x + (r.w - min r.w lw) / 2) (r.y + (26 - min 26 (m.lineBox font)) / 2) l font
-      (if sel then fgOf s .button (.rgb 255 255 255) else fgOf s .buttonSecondary th.editor.fg))
+      (if sel then s.theme.fgOr .button (.rgb 255 255 255) else s.theme.fgOr .buttonSecondary th.editor.fg))
   return out
 
 /-- The cell a point stands for while a dialog is open: a button's cell, else no cell. -/
@@ -169,20 +166,20 @@ def toastOps (s : State) : Array ChromeOp := Id.run do
   let mut out := #[]
   for (b, lines, msg, _) in toasts s do
     out := out ++ shadowOps s b VsM.radius 12
-    out := out.push (.rect b.x b.y b.w b.h (bgOf s .notification th.tabActiveBg) VsM.radius)
-    out := out.push (.stroke b.x b.y b.w b.h (fgOf s .notificationBorder th.borderLine) 1 VsM.radius)
+    out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .notification th.tabActiveBg) VsM.radius)
+    out := out.push (.stroke b.x b.y b.w b.h (s.theme.fgOr .notificationBorder th.borderLine) 1 VsM.radius)
     let sev := severityOf msg
     if m.icons then
       let (cp, c) := match sev with
-        | .error => (Codicon.error, fgOf s .msgError (.rgb 0xF4 0x87 0x71))
-        | .warning => (Codicon.warning, fgOf s .msgWarning (.rgb 0xCC 0xA7 0))
-        | _ => (Codicon.cp "info", fgOf s .msgInfo th.accent.fg)
+        | .error => (Codicon.error, s.theme.fgOr .msgError (.rgb 0xF4 0x87 0x71))
+        | .warning => (Codicon.warning, s.theme.fgOr .msgWarning (.rgb 0xCC 0xA7 0))
+        | _ => (Codicon.cp "info", s.theme.fgOr .msgInfo th.accent.fg)
       out := out.push (.icon cp (b.x + 12) (b.y + 13) 16 c)
       let cb := closeBox b
-      if s.hoverPt.any fun (x, y) => cb.contains x y then out := out.push (.rect cb.x cb.y cb.w cb.h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
-      out := out.push (.icon (Codicon.cp "close") (cb.x + 3) (cb.y + 3) 16 (fgOf s .iconFg th.dim.fg))
+      if s.hoverPt.any fun (x, y) => cb.contains x y then out := out.push (.rect cb.x cb.y cb.w cb.h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+      out := out.push (.icon (Codicon.cp "close") (cb.x + 3) (cb.y + 3) 16 (s.theme.fgOr .iconFg th.dim.fg))
     for i in [0:lines.size] do
-      out := out.push (.text (b.x + 36) (b.y + 11 + i * 20 + (20 - min 20 (m.lineBox font)) / 2) lines[i]! font (fgOf s .notification th.editor.fg))
+      out := out.push (.text (b.x + 36) (b.y + 11 + i * 20 + (20 - min 20 (m.lineBox font)) / 2) lines[i]! font (s.theme.fgOr .notification th.editor.fg))
   return out
 
 /-- Round 5 V6 (the GUI shell, each frame): a message replaced by another goes onto the stack; a

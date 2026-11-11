@@ -30,9 +30,6 @@ def offOf (cp : Nat) : Nat :=
   if cp == cpSide then Codicon.cp "layout-sidebar-left-off" else if cp == cpPanel then Codicon.cp "layout-panel-off"
   else if cp == cpInfo then Codicon.cp "layout-sidebar-right-off" else cp
 
-def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
-def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
-
 /-- The bar's items: (key, icon, box, the cell it stands for). -/
 def items (s : State) : Array (String × Nat × PxRect × (Nat × Nat)) := Id.run do
   let l := layout s
@@ -68,20 +65,20 @@ def ops (s : State) : Array ChromeOp := Id.run do
   if p.title.isEmpty then return #[]
   let m := s.uiMetrics
   let th := s.theme
-  let fg := fgOf s .titleBar th.dim.fg
+  let fg := s.theme.fgOr .titleBar th.dim.fg
   let fgOn := th.editor.fg
   let mut out := #[]
   if let some c := centre s then
     let hov := s.hoverPt.any fun (x, y) => c.contains x y
-    out := out.push (.rect c.x c.y c.w c.h (if hov then bgOf s .toolbarHoverBg (bgOf s .commandBar th.tabActiveBg) else bgOf s .commandBar th.tabActiveBg) 6)
-    out := out.push (.stroke c.x c.y c.w c.h (fgOf s .commandBarBorder th.borderLine) 1 6)
+    out := out.push (.rect c.x c.y c.w c.h (if hov then s.theme.bgOr .toolbarHoverBg (s.theme.bgOr .commandBar th.tabActiveBg) else s.theme.bgOr .commandBar th.tabActiveBg) 6)
+    out := out.push (.stroke c.x c.y c.w c.h (s.theme.fgOr .commandBarBorder th.borderLine) 1 6)
     let ws := s.tree.root.fileName.getD ""
     let txt := if ws.isEmpty then s.cur.tabName else s!"{s.cur.tabName} — {ws}"
     let txt := m.ellipsize 12 400 txt (c.w - min c.w 40)
     let tw := m.widthPt 12 400 txt + (if m.icons then 20 else 0)
     let x0 := c.x + (c.w - min c.w tw) / 2
-    if m.icons then out := out.push (.icon cpSearch x0 (c.y + 3) 16 (fgOf s .commandBar fg))
-    out := out.push (.text (x0 + (if m.icons then 20 else 0)) (c.y + (22 - min 22 (m.lineBox 12)) / 2) txt 12 (fgOf s .commandBar fgOn))
+    if m.icons then out := out.push (.icon cpSearch x0 (c.y + 3) 16 (s.theme.fgOr .commandBar fg))
+    out := out.push (.text (x0 + (if m.icons then 20 else 0)) (c.y + (22 - min 22 (m.lineBox 12)) / 2) txt 12 (s.theme.fgOr .commandBar fgOn))
   if m.icons then
     for (k, cp, b, _) in items s do
       -- F-3 (FINDINGS-3 V-4): Go Forward is lit only with a place to go to other than here (a
@@ -93,7 +90,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
         | _ => true
       let nav := k == "title.back" || k == "title.forward"
       let hov := (on || !nav) && s.hoverPt.any fun (x, y) => b.contains x y
-      if hov then out := out.push (.rect b.x b.y b.w b.h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+      if hov then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
       -- round 5 V4: VS Code's layout toggles: the filled icon while the part is shown, its `-off`
       -- outline while hidden; the infoview on but yielding to a split (F-12, QA8-103): filled, dim
       let yields := k == "title.infoview" && !on && s.prefs.infoview && s.other?.isSome &&

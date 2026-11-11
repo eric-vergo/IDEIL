@@ -28,9 +28,6 @@ def font : Nat := 13
 def rowH : Nat := 22
 def inputH : Nat := 26
 
-def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
-def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
-
 /-- The open pick, its cell geometry, and the widget's parts in points. -/
 structure Geo where
   q : QuickPickState
@@ -169,11 +166,11 @@ def ops (s : State) : Array ChromeOp := Id.run do
   let th := s.theme
   let q := G.q
   let b := G.box
-  let bg := bgOf s .popup th.tabActiveBg
-  let fg := fgOf s .popup th.editor.fg
+  let bg := s.theme.bgOr .popup th.tabActiveBg
+  let fg := s.theme.fgOr .popup th.editor.fg
   let dim := th.dim.fg
-  let line := fgOf s .widgetBorder th.borderLine
-  let shadow := fgOf s .widgetShadow (.rgb 0 0 0)
+  let line := s.theme.fgOr .widgetBorder th.borderLine
+  let shadow := s.theme.fgOr .widgetShadow (.rgb 0 0 0)
   let mut out : Array ChromeOp := #[]
   -- the shadow (a few widening translucent outlines), the box, its border
   -- round 5 V4: `.quick-input-widget`'s `box-shadow: var(--vscode-shadow-xl)` (`0 0 20px`, black at 15 %)
@@ -186,12 +183,12 @@ def ops (s : State) : Array ChromeOp := Id.run do
     out := out.push (.text (tr.x + 4) (tr.y + (rowH - min rowH (m.lineBox font)) / 2) (m.ellipsize font 600 q.title tr.w) font fg 600)
   -- the input box (focused)
   let ib := G.input
-  out := out.push (.rect ib.x ib.y ib.w ib.h (bgOf s .input th.editor.bg) 6)
-  out := out.push (.stroke ib.x ib.y ib.w ib.h (fgOf s .focusBorder th.accent.fg) 1 6)
+  out := out.push (.rect ib.x ib.y ib.w ib.h (s.theme.bgOr .input th.editor.bg) 6)
+  out := out.push (.stroke ib.x ib.y ib.w ib.h (s.theme.fgOr .focusBorder th.accent.fg) 1 6)
   let ty := ib.y + (ib.h - min ib.h (m.lineBox font)) / 2
   let shown := q.query
   if shown.isEmpty && !ownTitle q then
-    out := out.push (.text (ib.x + 6) ty (m.ellipsize font 400 q.title (ib.w - 12)) font (fgOf s .inputPlaceholder dim))
+    out := out.push (.text (ib.x + 6) ty (m.ellipsize font 400 q.title (ib.w - 12)) font (s.theme.fgOr .inputPlaceholder dim))
   else
     if q.selectAll && !shown.isEmpty then
       out := out.push (.rect (ib.x + 6) (ib.y + 4) (m.widthPt font 400 shown) (ib.h - 8) th.selection.bg)
@@ -204,7 +201,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
   if q.filtered.isEmpty then
     if let some r := G.rows[0]? then
       out := out.push (.text (r.x + 4) (r.y + (rowH - min rowH (m.lineBox font)) / 2) q.emptyText font dim)
-  let hlFg := fgOf s .listHighlight th.accent.fg
+  let hlFg := s.theme.fgOr .listHighlight th.accent.fg
   for k in [0:G.rows.size] do
     let r := G.rows[k]!
     let fi := q.scroll + k
@@ -212,10 +209,10 @@ def ops (s : State) : Array ChromeOp := Id.run do
     let it := q.items.getD i default
     let isSel := fi == q.sel
     let hov := s.hoverPt.any fun (x, y) => r.contains x y
-    let selBg := bgOf s .popupSel th.accent.fg
-    let selFg := fgOf s .popupSel (.rgb 255 255 255)
+    let selBg := s.theme.bgOr .popupSel th.accent.fg
+    let selFg := s.theme.fgOr .popupSel (.rgb 255 255 255)
     if isSel then out := out.push (.rect r.x r.y r.w r.h selBg 3)
-    else if hov then out := out.push (.rect r.x r.y r.w r.h (bgOf s .listHover bg) 3)
+    else if hov then out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .listHover bg) 3)
     let rfg := if isSel then selFg else fg
     let ly := r.y + (rowH - min rowH (m.lineBox font)) / 2
     -- the right part: keys as caps, then the tag dim; the close `×`
@@ -233,7 +230,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
     let prevTag := if fi == 0 then none else (q.filtered[fi - 1]?).map fun (j, _) => (splitDetail (q.items.getD j default).detail).2
     let tag := if prevTag == some tag then "" else tag
     if !tag.isEmpty && prevTag.isSome && !isSel then
-      out := out.push (.rect (r.x + 2) r.y (r.w - min r.w 4) 1 (fgOf s .pickerGroupBorder line))
+      out := out.push (.rect (r.x + 2) r.y (r.w - min r.w 4) 1 (s.theme.fgOr .pickerGroupBorder line))
     if !tag.isEmpty then
       let tw := m.widthPt 11 400 tag
       rx := rx - min rx tw

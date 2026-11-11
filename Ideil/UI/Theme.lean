@@ -230,4 +230,13 @@ instance : Inhabited Theme := ⟨Theme.dark⟩
 /-- Round 5 V2: a slot's style (`{}` when the theme was not built from a spec). -/
 def Theme.get (t : Theme) (sl : ThemeSlot) : Style := t.slots.getD sl.index {}
 
+/-- The background of slot `sl`, else `d` when the theme leaves it default (round 6 B2: the one
+home of the Px modules' former `bgOf` copies). -/
+def Theme.bgOr (t : Theme) (sl : ThemeSlot) (d : Color) : Color :=
+  match (t.get sl).bg with | .default => d | c => c
+
+/-- The foreground of slot `sl`, else `d` when the theme leaves it default. -/
+def Theme.fgOr (t : Theme) (sl : ThemeSlot) (d : Color) : Color :=
+  match (t.get sl).fg with | .default => d | c => c
+
 end Ideil.UI

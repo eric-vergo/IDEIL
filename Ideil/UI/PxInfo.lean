@@ -52,16 +52,16 @@ def ops (s : State) : Array ChromeOp := Id.run do
   let some (strip, tab, bs) := geo? s | return #[]
   let m := s.uiMetrics
   let th := s.theme
-  let line := PxTabs.fgOf s .tabBorder th.borderLine
+  let line := s.theme.fgOr .tabBorder th.borderLine
   let st := s.infoState
   let focused := s.focus == .infoview
-  let mut out : Array ChromeOp := #[.rect strip.x strip.y strip.w strip.h (PxTabs.bgOf s .widget th.tabInactiveBg),
+  let mut out : Array ChromeOp := #[.rect strip.x strip.y strip.w strip.h (s.theme.bgOr .widget th.tabInactiveBg),
     .rect strip.x (strip.y + strip.h - 1) strip.w 1 line,
     .rect tab.x tab.y tab.w tab.h th.editor.bg, .rect (tab.x + tab.w - 1) tab.y 1 tab.h line]
   let iy := strip.y + (strip.h - 16) / 2
   if m.icons then out := out.push (.icon cpPreview (tab.x + 8) iy 16 PxIcons.blue)
   let ty := strip.y + (strip.h - min strip.h (m.lineBox 13)) / 2
-  let fg := if focused then PxTabs.fgOf s .tabActive th.editor.fg else PxTabs.fgOf s .tabUnfocusedActiveFg th.editor.fg
+  let fg := if focused then s.theme.fgOr .tabActive th.editor.fg else s.theme.fgOr .tabUnfocusedActiveFg th.editor.fg
   out := out.push (.text (tab.x + 30) ty label 13 fg)
   let info := (Infoview.titleBase st).trimAscii.toString ++ (if st.stale then "  (updating…)" else "")
   let room := strip.w - min strip.w (tab.w + 12 + 64)
@@ -69,9 +69,9 @@ def ops (s : State) : Array ChromeOp := Id.run do
   if m.icons then
     for (cp, b, _, _) in bs do
       let on := (cp == cpPinned) || (cp == cpPause && st.paused)
-      if on then out := out.push (.rect b.x b.y b.w b.h (PxTabs.bgOf s .activityBarActiveBg th.tabActiveBg) VsM.radiusSmall)
-      else if PxTabs.hovered s b then out := out.push (.rect b.x b.y b.w b.h (PxTabs.bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
-      out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (PxTabs.fgOf s .iconFg th.dim.fg))
+      if on then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .activityBarActiveBg th.tabActiveBg) VsM.radiusSmall)
+      else if PxTabs.hovered s b then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+      out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (s.theme.fgOr .iconFg th.dim.fg))
   return out
 
 /-- The cell a point on the strip stands for: a button's title cell; elsewhere the title row's

@@ -24,16 +24,6 @@ namespace Ideil.UI.PxFrame
 
 open Ideil.Term
 
-/-- The slot's style. -/
-def sl (s : State) (x : ThemeSlot) : Style := s.theme.get x
-
-/-- The background of slot `x`, else `d` when the theme leaves it default. -/
-def bgOr (s : State) (x : ThemeSlot) (d : Color) : Color :=
-  match (sl s x).bg with | .default => d | c => c
-
-def fgOr (s : State) (x : ThemeSlot) (d : Color) : Color :=
-  match (sl s x).fg with | .default => d | c => c
-
 /-- A row of the screen holds something but blanks. -/
 def rowInked (scr : Screen) (r : Nat) : Bool :=
   (scr.cells.getD r #[]).any (·.ch != ' ')
@@ -180,14 +170,14 @@ def cardOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   -- round 5 V4: an inactive window's shell is `titleBar.inactiveBackground`: in the dark presets the
   -- editor background (Dark 2026 #121314, Dark Modern #1F1F1F), in the light ones the active colour
   let dark := match s.theme.editor.bg with | .rgb r g b => r.toNat + g.toNat + b.toNat ≤ 384 | _ => true
-  let shell := if !p.geom.focused && dark then s.theme.editor.bg else bgOr s .titleBar s.theme.editor.bg
+  let shell := if !p.geom.focused && dark then s.theme.editor.bg else s.theme.bgOr .titleBar s.theme.editor.bg
   let mut out : Array ChromeOp := #[.rect 0 0 p.window.w p.window.h shell]
   let card (r : PxRect) (bg : Color) : Array ChromeOp :=
     if r.isEmpty then #[] else #[.rect r.x r.y r.w r.h bg VsM.radius]
-  out := out ++ card p.activity (bgOr s .activityBar shell)
-  out := out ++ card p.sidebar (bgOr s .sidebar s.theme.sidebarBg)
+  out := out ++ card p.activity (s.theme.bgOr .activityBar shell)
+  out := out ++ card p.sidebar (s.theme.bgOr .sidebar s.theme.sidebarBg)
   out := out ++ card p.editor s.theme.editor.bg
-  out := out ++ card p.panel (bgOr s .panel s.theme.editor.bg)
+  out := out ++ card p.panel (s.theme.bgOr .panel s.theme.editor.bg)
   return out
 
 /-- The cards' borders over the tiles (1 point, `widget.border` / `activityBar.border`). -/
@@ -196,10 +186,10 @@ def borderOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   let mut out : Array ChromeOp := #[]
   let st (r : PxRect) (c : Color) : Array ChromeOp :=
     if r.isEmpty then #[] else #[.stroke r.x r.y r.w r.h c 1 VsM.radius]
-  out := out ++ st p.activity (fgOr s .activityBarBorder line)
-  out := out ++ st p.sidebar (fgOr s .activityBarBorder line)
-  out := out ++ st p.editor (fgOr s .editorGroupBorder line)
-  out := out ++ st p.panel (fgOr s .panelBorder line)
+  out := out ++ st p.activity (s.theme.fgOr .activityBarBorder line)
+  out := out ++ st p.sidebar (s.theme.fgOr .activityBarBorder line)
+  out := out ++ st p.editor (s.theme.fgOr .editorGroupBorder line)
+  out := out ++ st p.panel (s.theme.fgOr .panelBorder line)
   return out
 
 /-- Round 5 V4: the hover's and the completion list's shadows (`--vscode-shadow-lg`: their boxes are

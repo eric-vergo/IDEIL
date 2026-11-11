@@ -36,9 +36,6 @@ namespace Ideil.UI.PxHover
 
 open Ideil.Term Ideil.Lang
 
-def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
-def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
-
 /-- `ChromeOp.text`'s weight plus this is the editor font on its fixed advance
 (`c/ideil_gui_uitext.c`: font 1, the line box centred in a line of `round(1.5 em)`). -/
 def mono : Nat := 1000
@@ -198,8 +195,8 @@ def Flow.add (f : Flow) (its : Array Item) (h w : Nat) (gap : Nat := blockGap) :
 /-- The hover's contents laid out at most `width` wide: the signature, a rule, the docstring. -/
 def contents (s : State) (g : PxGeom) (h : HoverState) (width : Nat) : Flow := Id.run do
   let th := s.theme
-  let fg := fgOf s .hover th.popup.fg
-  let link := fgOf s .abbrevFg th.accent.fg
+  let fg := s.theme.fgOr .hover th.popup.fg
+  let link := s.theme.fgOr .abbrevFg th.accent.fg
   let codeBg := th.currentLineBg  -- `textCodeBlock.background` (#242526 in Dark 2026)
   let codeBg := if codeBg == .default then th.tabActiveBg else codeBg
   let mut f : Flow := {}
@@ -338,8 +335,8 @@ def hoverOps (s : State) : Array ChromeOp := Id.run do
   let some hg := hoverGeo? s | return #[]
   let th := s.theme
   let b := hg.box
-  let bg := bgOf s .hover th.popup.bg
-  let border := fgOf s .hoverBorder th.borderLine
+  let bg := s.theme.bgOr .hover th.popup.bg
+  let border := s.theme.fgOr .hoverBorder th.borderLine
   let mut out : Array ChromeOp := #[.shadow b.x b.y b.w b.h (.rgb 0 0 0) VsM.radius 12 36,
     .rect b.x b.y b.w b.h bg VsM.radius]
   let v := hg.view
@@ -362,16 +359,16 @@ def hoverOps (s : State) : Array ChromeOp := Id.run do
     let th' := hg.flow.y
     let sh := max 20 (v.h * v.h / th')
     let sy := v.y + (v.h - min v.h sh) * hg.off / max 1 (th' - min th' v.h)
-    out := out.push (.rect (b.x + b.w - min (b.x + b.w) 10) sy 8 sh (bgOf s .scrollbarSliderBg th.dim.fg) 4)
+    out := out.push (.rect (b.x + b.w - min (b.x + b.w) 10) sy 8 sh (s.theme.bgOr .scrollbarSliderBg th.dim.fg) 4)
   if let some r := hg.status? then
     -- the status row in the box's bottom corners (rounded with it)
     out := out.push (.rect r.x r.y r.w r.h (lighten20 bg) (VsM.radius - 1))
     out := out.push (.rect r.x r.y r.w (r.h / 2) (lighten20 bg))
     out := out.push (.rect r.x (r.y - min r.y 1) r.w 1 border)
-    let link := fgOf s .abbrevFg th.accent.fg
+    let link := s.theme.fgOr .abbrevFg th.accent.fg
     let ty := r.y + (r.h - min r.h (s.uiMetrics.lineBox 12)) / 2
     let lhov := s.hoverPt.any fun (x, y) => r.contains x y
-    let lc := if lhov then fgOf s .linkActive link else link
+    let lc := if lhov then s.theme.fgOr .linkActive link else link
     out := out.push (.text (r.x + padX) ty HoverState.linkText 12 lc)
   out := out.push (.stroke b.x b.y b.w b.h border 1 VsM.radius)
   return out
@@ -381,7 +378,7 @@ def hoverOps (s : State) : Array ChromeOp := Id.run do
 /-- VS Code's codicon and colour for a completion kind (`CompletionItemKinds.toIcon`,
 `symbolIcon.*Foreground`). -/
 def kindIcon (s : State) (k : String) : Nat × Color :=
-  let fg := fgOf s .suggest s.theme.popup.fg
+  let fg := s.theme.fgOr .suggest s.theme.popup.fg
   let purple : Color := .rgb 0xB1 0x80 0xD7
   let blue : Color := .rgb 0x75 0xBE 0xFF
   let orange : Color := .rgb 0xEE 0x9D 0x28
@@ -443,7 +440,7 @@ def rowRect (sg : SuggestGeo) (i : Nat) : PxRect :=
 /-- The details panel's contents: the type in the editor font, wrapped (`suggest-details`:
 padded 4 / 8 inside a 1 point border). -/
 def detailsFlow (s : State) (g : PxGeom) (d : String) : Flow :=
-  let (its, hh, ww) := codeItems s g (d.trimAscii.toString.splitOn "\n").toArray true (detailsW - 2 * padX - 2) 0 (fgOf s .suggest s.theme.popup.fg)
+  let (its, hh, ww) := codeItems s g (d.trimAscii.toString.splitOn "\n").toArray true (detailsW - 2 * padX - 2) 0 (s.theme.fgOr .suggest s.theme.popup.fg)
   Flow.add {} its hh ww
 
 def suggestOps (s : State) : Array ChromeOp := Id.run do
@@ -454,13 +451,13 @@ def suggestOps (s : State) : Array ChromeOp := Id.run do
   let th := s.theme
   let m := s.uiMetrics
   let b := sg.box
-  let bg := bgOf s .suggest th.popup.bg
-  let fg := fgOf s .suggest th.popup.fg
-  let border := fgOf s .suggestBorder th.borderLine
-  let selBg := bgOf s .suggestSelBg th.popupSel.bg
-  let outline := fgOf s .listFocusOutline th.accent.fg
-  let hl := fgOf s .suggestHighlight fg
-  let focusHl := fgOf s .listHighlight th.accent.fg
+  let bg := s.theme.bgOr .suggest th.popup.bg
+  let fg := s.theme.fgOr .suggest th.popup.fg
+  let border := s.theme.fgOr .suggestBorder th.borderLine
+  let selBg := s.theme.bgOr .suggestSelBg th.popupSel.bg
+  let outline := s.theme.fgOr .listFocusOutline th.accent.fg
+  let hl := s.theme.fgOr .suggestHighlight fg
+  let focusHl := s.theme.fgOr .listHighlight th.accent.fg
   -- `box-shadow: 0 2px 8px widget.shadow`
   let mut out : Array ChromeOp := #[.shadow b.x (b.y + 2) b.w b.h (.rgb 0 0 0) VsM.radius 8 92,
     .rect b.x b.y b.w b.h bg VsM.radius]
@@ -479,7 +476,7 @@ def suggestOps (s : State) : Array ChromeOp := Id.run do
       out := out.push (.rect r.x r.y r.w r.h selBg rad)
       out := out.push (.stroke r.x r.y r.w r.h outline 1 rad)
     else if hov then
-      out := out.push (.rect r.x r.y r.w r.h (bgOf s .listHover selBg) (if i == 0 || i + 1 == sg.rows then VsM.radius - 1 else 0))
+      out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .listHover selBg) (if i == 0 || i + 1 == sg.rows then VsM.radius - 1 else 0))
     let (cp, ic) := kindIcon s it.kind
     if m.icons then out := out.push (.icon cp (r.x + 4) (r.y + (r.h - min r.h 16) / 2) 16 (if focused then fg else ic))
     -- the label, the typed characters highlighted (bold, VS Code's `.highlight`)
@@ -514,7 +511,7 @@ def suggestOps (s : State) : Array ChromeOp := Id.run do
     let ih := b.h - min b.h 2
     let sh := max 16 (ih * sg.rows / n)
     let sy := b.y + 1 + (ih - min ih sh) * c.scroll / max 1 (n - sg.rows)
-    out := out.push (.rect (b.x + b.w - min (b.x + b.w) 9) sy 6 sh (bgOf s .scrollbarSliderBg th.dim.fg) 3)
+    out := out.push (.rect (b.x + b.w - min (b.x + b.w) 9) sy 6 sh (s.theme.bgOr .scrollbarSliderBg th.dim.fg) 3)
   out := out.push (.stroke b.x b.y b.w b.h border 1 VsM.radius)
   -- the details panel
   if let some d0 := sg.details? then

@@ -46,10 +46,10 @@ def ops (s : State) : Array ChromeOp := Id.run do
   let ch := p.geom.cellH / 100
   let (x0, y0) := p.cellPt p.tiles l.text.x l.text.y
   let x1 := p.colX (l.text.x + l.text.w)
-  let fg := PxThemeEd.fgOf s .iconFg th.dim.fg
+  let fg := s.theme.fgOr .iconFg th.dim.fg
   let mut out : Array ChromeOp := #[.rect x0 y0 (x1 - min x1 x0) ch bg]
   for (_, cp, t, b, _) in cs do
-    if s.hoverPt.any fun (x, y) => b.contains x y then out := out.push (.rect b.x b.y b.w b.h (PxThemeEd.bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+    if s.hoverPt.any fun (x, y) => b.contains x y then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
     if cp == 0 then out := out.push (.text (b.x + 5) (b.y + (b.h - min b.h (m.lineBox 12 600)) / 2) t 12 fg 600)
     else if m.icons then out := out.push (.icon cp (b.x + 3) (b.y + (b.h - min b.h 16) / 2) 16 fg)
   -- round 5 V7: the scale and the file's facts are status bar items now (VS Code's image preview

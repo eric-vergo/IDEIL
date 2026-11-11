@@ -96,7 +96,7 @@ def rowOps (s : State) (st : InfoviewState) (rs : Array Row) : Array ChromeOp :=
       let (label, count) := sectionText st t
       out := out.push (.rect b.x b.y b.w b.h rowBg)
       let cp := Codicon.cp (if isCollapsed st t then "chevron-right" else "chevron-down")
-      if m.icons then out := out.push (.icon cp (b.x + 2) (b.y + (b.h - min b.h 16) / 2) 16 (PxThemeEd.fgOf s .iconFg th.editor.fg))
+      if m.icons then out := out.push (.icon cp (b.x + 2) (b.y + (b.h - min b.h 16) / 2) 16 (s.theme.fgOr .iconFg th.editor.fg))
       let ty := b.y + (b.h - min b.h (m.lineBox font)) / 2
       out := out.push (.text (b.x + 20) ty (m.ellipsize font 400 label (b.w - min b.w 24)) font th.editor.fg)
       if !count.isEmpty then
@@ -107,7 +107,7 @@ def rowOps (s : State) (st : InfoviewState) (rs : Array Row) : Array ChromeOp :=
       -- the `▾ ` cells (3 and 4) become the twistie
       out := out.push (.rect (b.x + 3 * cw) b.y (2 * cw) b.h rowBg)
       let cp := Codicon.cp (if isCollapsed st t then "chevron-right" else "chevron-down")
-      if m.icons then out := out.push (.icon cp (b.x + 3 * cw) (b.y + (b.h - min b.h 14) / 2) 14 (PxThemeEd.fgOf s .iconFg th.dim.fg))
+      if m.icons then out := out.push (.icon cp (b.x + 3 * cw) (b.y + (b.h - min b.h 14) / 2) 14 (s.theme.fgOr .iconFg th.dim.fg))
     | .message sev, _ =>
       -- a message's head row: the severity codicon in its three leading cells
       if r.lead && m.icons then

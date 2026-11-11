@@ -23,9 +23,6 @@ namespace Ideil.UI.PxScroll
 
 open Ideil.Term
 
-def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
-def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
-
 /-- A slider: the pane, its track's cells, the band in points the track covers (x, w: the slider's
 column), the thumb's rows. -/
 structure Slider where
@@ -115,13 +112,13 @@ def ops (s : State) : Array ChromeOp := Id.run do
       | some (_, t0) => if s.nowMs < t0 + fadeMs then 133 * (t0 + fadeMs - s.nowMs) / fadeMs else 0
       | none => 0
     if alpha == 0 then continue
-    let c := if dragging then bgOf s .scrollbarSliderActiveBg s.theme.dim.fg
-      else if hov then bgOf s .scrollbarSliderHoverBg s.theme.dim.fg else bgOf s .scrollbarSliderBg s.theme.dim.fg
+    let c := if dragging then s.theme.bgOr .scrollbarSliderActiveBg s.theme.dim.fg
+      else if hov then s.theme.bgOr .scrollbarSliderHoverBg s.theme.dim.fg else s.theme.bgOr .scrollbarSliderBg s.theme.dim.fg
     -- round 5 V4: `.modern-ui .scrollbar>.slider` r4 (`cornerRadius.small`)
     out := out.push (.rect sl.thumb.x sl.thumb.y sl.thumb.w sl.thumb.h (unblend c s.theme.editor.bg) VsM.radiusSmall alpha)
   -- the side bar's sash while dragged or hovered
   let ss := sideSash p
-  let line := fgOf s .sashHover s.theme.accent.fg
+  let line := s.theme.fgOr .sashHover s.theme.accent.fg
   if !ss.isEmpty && (s.drag == some .sidebarBorder || s.hoverPt.any fun (x, y) => ss.contains x y) then
     out := out.push (.rect ss.x ss.y ss.w ss.h line)
   -- the panel's sash likewise

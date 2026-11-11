@@ -133,10 +133,6 @@ def actionBoxes (st : Strip) : Array (Nat × PxRect) :=
 
 def hovered (s : State) (r : PxRect) : Bool := s.hoverPt.any fun (x, y) => r.contains x y
 
-/-- The slot's colour, else `d`. -/
-def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
-def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
-
 /-- A rectangle filled with its top corners rounded where it meets the card's (`left`, `right`):
 the card's radius less its border (the strips sit in the card's top corners). -/
 def topRounded (r : PxRect) (c : Color) (left right : Bool) : Array ChromeOp :=
@@ -154,7 +150,7 @@ def hoverBg (s : State) (strip : Color) : Color :=
   | .rgb a b c, .rgb x y z =>
     let mix (f g : UInt8) : UInt8 := ((f.toNat * 6 + g.toNat * 94 + 50) / 100).toUInt8
     .rgb (mix a x) (mix b y) (mix c z)
-  | _, _ => bgOf s .tabHover strip
+  | _, _ => s.theme.bgOr .tabHover strip
 
 /-- The connected tab's caps and shoulders (`--modern-ui-connected-tab-radius`, `cornerRadius.medium`
 6, + the 1 point stroke). -/
@@ -200,15 +196,15 @@ def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
   let th := s.theme
   let r := st.rect
   let m := s.uiMetrics
-  let line := fgOf s .tabBorder th.borderLine
+  let line := s.theme.fgOr .tabBorder th.borderLine
   -- `editorGroupHeader.connectedTabsBackground` (round 5 V4: the `tabBarBorder` slot's background;
   -- #202122 in Dark 2026, #EAEAEA in Light 2026)
-  let barBg := bgOf s .tabBarBorder (bgOf s .widget th.tabInactiveBg)
+  let barBg := s.theme.bgOr .tabBarBorder (s.theme.bgOr .widget th.tabInactiveBg)
   let edBg := th.editor.bg
   -- round 5 V4: modern UI's active tab label is `modernTab.activeForeground` = `list.inactiveSelectionForeground`
   -- (#EDEDED), in the unfocused group too (`--modern-ui-editor-tab-unfocused-active-foreground`)
-  let fgA := fgOf s .listInactiveSel (fgOf s .tabActive th.editor.fg)
-  let fgI := fgOf s .tabInactiveFg th.dim.fg
+  let fgA := s.theme.fgOr .listInactiveSel (s.theme.fgOr .tabActive th.editor.fg)
+  let fgI := s.theme.fgOr .tabInactiveFg th.dim.fg
   let card := ((layout s).px.map (·.editor)).getD {}
   let atLeft := r.x ≤ card.x + 1
   let atRight := r.x + r.w + 2 ≥ card.x + card.w
@@ -248,7 +244,7 @@ def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
     let (cp, ic) := match (st.st.docs.getD t.i default).kind with
       -- round 5 V4 (F-12): a page that failed to load: the warning codicon in the error colour
       | .web w => if ((st.st.webTabs.find? (·.id == w.id)).getD w).failed then (Codicon.cp "warning", (th.diag .error).fg)
-          else (PxIcons.cpGlobe, fgOf s .iconFg th.dim.fg)
+          else (PxIcons.cpGlobe, s.theme.fgOr .iconFg th.dim.fg)
       | .diff _ => (PxIcons.cpDiff, PxIcons.orange)
       | .themeEditor => (PxIcons.cpPaint, PxIcons.purple)
       | .welcome => (PxIcons.cpHome, PxIcons.blue)
@@ -258,12 +254,12 @@ def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
     if m.icons then out := out.push (.icon cp x0 iy 16 ic)
     let lx := x0 + State.pxTabIcon + State.pxTabIconGap
     let room := t.w - min t.w (lx - t.x + State.pxTabActions)
-    let fg := if t.active then fgA else if hov then fgOf s .listHover (fgOf s .tabHover fgA) else fgI
+    let fg := if t.active then fgA else if hov then s.theme.fgOr .listHover (s.theme.fgOr .tabHover fgA) else fgI
     out := out.push (.text lx ty (m.ellipsize font 400 t.label room) font fg)
     -- the actions slot: × on the active / hovered tab, ● on a dirty one (× while hovered)
     let cb := closeBox t r
     let overClose := hovered s cb && s.prefs.chrome.tabClose
-    if overClose then out := out.push (.rect cb.x cb.y cb.w cb.h (bgOf s .toolbarHoverBg barBg) VsM.radiusSmall)
+    if overClose then out := out.push (.rect cb.x cb.y cb.w cb.h (s.theme.bgOr .toolbarHoverBg barBg) VsM.radiusSmall)
     -- `chrome.tabClose` off: no close button (the dirty dot stays)
     let closeOn := s.prefs.chrome.tabClose
     let icon? := if t.dirty && !(hov && closeOn) then some cpDirty else if closeOn && (t.active || hov) then some cpClose else none
@@ -282,13 +278,13 @@ def stripOps (s : State) (st : Strip) : Array ChromeOp := Id.run do
       | some (k', t0) => if k' == k && s.nowMs < t0 + fadeMs then 133 * (t0 + fadeMs - s.nowMs) / fadeMs else 0
       | none => 0
     if alpha > 0 then
-      let c := if dragging then bgOf s .scrollbarSliderActiveBg th.dim.fg
-        else if hovered s (thumbBand st x w) then bgOf s .scrollbarSliderHoverBg th.dim.fg else bgOf s .scrollbarSliderBg th.dim.fg
+      let c := if dragging then s.theme.bgOr .scrollbarSliderActiveBg th.dim.fg
+        else if hovered s (thumbBand st x w) then s.theme.bgOr .scrollbarSliderHoverBg th.dim.fg else s.theme.bgOr .scrollbarSliderBg th.dim.fg
       out := out.push (.rect x (r.y + r.h - min (r.y + r.h) 3) w 3 (PxScrollUnblend c th.editor.bg) 0 alpha)
   -- the group actions
   for (cp, b) in actionBoxes st do
-    if hovered s b then out := out.push (.rect b.x b.y b.w b.h (bgOf s .toolbarHoverBg barBg) VsM.radiusSmall)
-    if m.icons then out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (fgOf s .iconFg fgI))
+    if hovered s b then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .toolbarHoverBg barBg) VsM.radiusSmall)
+    if m.icons then out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (s.theme.fgOr .iconFg fgI))
   return out
 
 /-- Every strip's ops. -/

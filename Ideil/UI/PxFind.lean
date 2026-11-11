@@ -31,9 +31,6 @@ def cpClose : Nat := Codicon.cp "close"
 def cpReplace : Nat := Codicon.cp "replace"
 def cpReplaceAll : Nat := Codicon.cp "replace-all"
 
-def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
-def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
-
 /-- The widget's parts in points. -/
 structure Geo where
   f : FindState
@@ -81,19 +78,19 @@ def ops (s : State) : Array ChromeOp := Id.run do
   let th := s.theme
   let f := G.f
   let b := G.box
-  let bg := bgOf s .widget th.tabActiveBg
+  let bg := s.theme.bgOr .widget th.tabActiveBg
   let fg := th.editor.fg
-  let shadow := fgOf s .widgetShadow (.rgb 0 0 0)
+  let shadow := s.theme.fgOr .widgetShadow (.rgb 0 0 0)
   let mut out : Array ChromeOp := #[]
   -- round 5 V4: `box-shadow: var(--vscode-shadow-lg)` (`0 0 12px`, black at 14 %)
   out := out.push (.shadow b.x b.y b.w b.h shadow VsM.radius 12 36)
   out := out.push (.rect b.x b.y b.w b.h bg VsM.radius)
-  out := out.push (.stroke b.x b.y b.w b.h (fgOf s .widgetBorder th.borderLine) 1 VsM.radius)
+  out := out.push (.stroke b.x b.y b.w b.h (s.theme.fgOr .widgetBorder th.borderLine) 1 VsM.radius)
   if m.icons then
     out := out.push (.icon (if f.showReplace then cpChevD else cpChevR) (G.toggle.x + 1) (G.toggle.y + (G.toggle.h - 16) / 2) 16 fg)
   let field (r : PxRect) (text : String) (active : Bool) (toggles : Nat := 26) : Array ChromeOp := Id.run do
-    let mut o : Array ChromeOp := #[.rect r.x r.y r.w r.h (bgOf s .input th.editor.bg) 2,
-      .stroke r.x r.y r.w r.h (if active && f.focused then fgOf s .focusBorder th.accent.fg else fgOf s .inputBorder th.borderLine) 1 2]
+    let mut o : Array ChromeOp := #[.rect r.x r.y r.w r.h (s.theme.bgOr .input th.editor.bg) 2,
+      .stroke r.x r.y r.w r.h (if active && f.focused then s.theme.fgOr .focusBorder th.accent.fg else s.theme.fgOr .inputBorder th.borderLine) 1 2]
     let ty := r.y + (r.h - min r.h (m.lineBox font)) / 2
     o := o.push (.clip (r.x + 2) r.y (r.w - min r.w toggles) r.h)
     if active && f.selectAll && !text.isEmpty then o := o.push (.rect (r.x + 4) (r.y + 3) (m.widthPt font 400 text) (r.h - 6) th.selection.bg)
@@ -104,14 +101,14 @@ def ops (s : State) : Array ChromeOp := Id.run do
   if let some rr := G.replace then out := out ++ field rr f.replacement (f.field == .replace)
   let ct := if f.query.isEmpty then "No results" else f.countText
   out := out.push (.text G.count.x (G.count.y + (24 - min 24 (m.lineBox 12)) / 2) (m.ellipsize 12 400 ct G.count.w) 12
-    (if f.hits.isEmpty && !f.query.isEmpty then fgOf s .panelError th.dim.fg else fg))
+    (if f.hits.isEmpty && !f.query.isEmpty then s.theme.fgOr .panelError th.dim.fg else fg))
   if m.icons then
     for (cp, r, btn) in G.buttons do
       let on := (btn == .matchCase && f.caseOn) || (btn == .wholeWord && f.wholeWord) ||
         (btn == .regex && f.regex)  -- A3
       let hov := s.hoverPt.any fun (x, y) => r.contains x y
-      if on then out := out.push (.rect r.x r.y r.w r.h (bgOf s .activityBarActiveBg th.selection.bg) 3)  -- `inputOption.activeBackground` (#313233)
-      else if hov then out := out.push (.rect r.x r.y r.w r.h (bgOf s .toolbarHoverBg bg) 3)
+      if on then out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .activityBarActiveBg th.selection.bg) 3)  -- `inputOption.activeBackground` (#313233)
+      else if hov then out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .toolbarHoverBg bg) 3)
       out := out.push (.icon cp (r.x + 2) (r.y + 2) 16 fg)
   return out
 

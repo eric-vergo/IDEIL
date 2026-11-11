@@ -19,9 +19,6 @@ namespace Ideil.UI.PxHelp
 
 open Ideil.Term
 
-def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
-def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
-
 def rowH : Nat := 22
 def headH : Nat := 35
 def width : Nat := 620
@@ -76,18 +73,18 @@ def ops (s : State) : Array ChromeOp := Id.run do
   let th := s.theme
   let m := s.uiMetrics
   let b := G.box
-  let bg := bgOf s .widget th.popup.bg
+  let bg := s.theme.bgOr .widget th.popup.bg
   let fg := th.popup.fg
   let dim := th.dim.fg
-  let border := fgOf s .widgetBorder th.borderLine
+  let border := s.theme.fgOr .widgetBorder th.borderLine
   let mut out : Array ChromeOp := #[.shadow b.x b.y b.w b.h (.rgb 0 0 0) VsM.radius 20 38,
     .rect b.x b.y b.w b.h bg VsM.radius]
   out := out.push (.text (b.x + 16) (b.y + 1 + (headH - min headH (m.lineBox 13 600)) / 2) "Keyboard Shortcuts" 13 fg 600)
   let hint := "Esc closes · ↑ ↓ scroll"
   out := out.push (.text (G.close.x - min G.close.x (m.widthPt 12 400 hint + 12)) (b.y + 1 + (headH - min headH (m.lineBox 12)) / 2) hint 12 dim)
   let c := G.close
-  if s.hoverPt.any fun (x, y) => c.contains x y then out := out.push (.rect c.x c.y c.w c.h (bgOf s .toolbarHoverBg bg) VsM.radiusSmall)
-  if m.icons then out := out.push (.icon (Codicon.cp "close") (c.x + 3) (c.y + 3) 16 (fgOf s .iconFg dim))
+  if s.hoverPt.any fun (x, y) => c.contains x y then out := out.push (.rect c.x c.y c.w c.h (s.theme.bgOr .toolbarHoverBg bg) VsM.radiusSmall)
+  if m.icons then out := out.push (.icon (Codicon.cp "close") (c.x + 3) (c.y + 3) 16 (s.theme.fgOr .iconFg dim))
   out := out.push (.rect (b.x + 1) (b.y + headH) (b.w - min b.w 2) 1 border)
   let v := G.view
   out := out.push (.clip v.x v.y v.w v.h)
@@ -101,7 +98,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
     if keys.isEmpty && title.isEmpty then continue
     let isLegend := i + legend ≥ G.lines.size
     if s.hoverPt.any (fun (x, yy) => r.contains x yy) && !isLegend then
-      out := out.push (.rect r.x r.y r.w r.h (bgOf s .listHover bg) VsM.radiusSmall)
+      out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .listHover bg) VsM.radiusSmall)
     let ty := r.y + (rowH - min rowH (m.lineBox 13)) / 2
     if isLegend then
       -- the legend: the glyphs (`E / W / I`) and what they mean, both dim
@@ -118,7 +115,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
   if total > v.h && v.h > 0 then
     let sh := max 20 (v.h * v.h / total)
     let sy := v.y + (v.h - min v.h sh) * G.off / max 1 (total - min total v.h)
-    out := out.push (.rect (b.x + b.w - min (b.x + b.w) 10) sy 8 sh (bgOf s .scrollbarSliderBg dim) VsM.radiusSmall)
+    out := out.push (.rect (b.x + b.w - min (b.x + b.w) 10) sy 8 sh (s.theme.bgOr .scrollbarSliderBg dim) VsM.radiusSmall)
   out := out.push (.stroke b.x b.y b.w b.h border 1 VsM.radius)
   return out
 
