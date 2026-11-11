@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
-# Purity gate (WP-09). Exits 0 iff
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# Purity gate. Exits 0 iff
 #   1. every remaining use of the toolchain's runtime IO (IO.FS., IO.Process., Std.Internal) under
 #      Ideil/ is on the allow list in docs/PURITY.md (between the purity-allow markers), with at
 #      most the listed number of hits per file, and Ideil/Rt/ has none;
-#   2. every C file (.c and .h) and Objective-C file (.m, WP3-U3) under c/ and every Objective-C file
+#   2. every C file (.c and .h) and Objective-C file (.m) under c/ and every Objective-C file
 #      under mac/ is under 100 lines and is
 #      named in the docs/PURITY.md ledger.
 # Prints the remaining call sites either way.
+#   bash scripts/purity-check.sh
+# Exit status: 0 when the gate passes, 1 on a violation or a missing allow list, 2 when the
+# repository cannot be entered.
+# Shell, not Lean: it greps the sources and the ledger and must run without building anything.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2

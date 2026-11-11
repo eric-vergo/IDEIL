@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Round 4 W2: session restore by mouse, two ideil-gui runs on the same folder through
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# Session restore by mouse: two ideil-gui runs on the same folder through
 # scripts/gui-drive.sh (run by scripts/gui-smoke.sh).
 #   run 1 (tests/gui/session_mouse_1.txt): the folder proj/ (A.lean, B.lean), two tree rows, the
 #     bar's infoview glyph, a sidebar border drag, quit → the session file in $out/sessions.
@@ -9,6 +12,10 @@
 # infoview on, sidebar width 36) before and after run 2 (B reopened). IDEIL_SESSION points into
 # the work dir (gui-drive's default is off); nothing under ~/.config/ideil is touched.
 # Usage: bash scripts/gui-session-check.sh [out-dir]   (default /tmp/ideil-gui-smoke)
+# Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 60).
+# Exit status: 0 on PASS or SKIP (not macOS), 1 on a failed run, shot or session file, 2 when the
+# repository cannot be entered.
+# Shell, not Lean: it runs the built app twice from outside and inspects the session file it left.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
@@ -20,7 +27,10 @@ printf 'def a := 1\n' > "$work/proj/A.lean"
 printf 'def b1 := 1\ndef b2 := 2\ndef b3 := 3\n' > "$work/proj/B.lean"
 sessions="$work/sessions"
 envs="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_SESSION=$sessions"
+# fail <output> <what>: print the output and `gui-session-check: FAIL (<what>)`, then exit 1.
 fail() { echo "$1"; echo "gui-session-check: FAIL ($2)"; exit 1; }
+# check_file: find the session file in $sessions and succeed (status 0) only when it records two
+# tabs, the infoview on and a sidebar width of 36; otherwise print the file and return 1.
 check_file() {
   f="$(ls "$sessions"/* 2>/dev/null | head -1)"
   [ -n "$f" ] || { echo "no session file in $sessions"; return 1; }

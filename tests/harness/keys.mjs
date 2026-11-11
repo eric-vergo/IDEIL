@@ -1,5 +1,10 @@
-// Named-key vocabulary shared by daemon.mjs, cli.mjs and monkey.mjs.
+// Copyright (c) 2026 Eric Vergo. All rights reserved.
+// Released under Apache 2.0 license as described in the file LICENSE.
+// Authors: Eric Vergo
+// Named-key vocabulary shared by daemon.mjs, cli.mjs and monkey.mjs: the bytes a terminal sends for
+// each key name, and signal-name normalisation.
 // Keep in sync with KEYS in tests/pty/harness_py.py (there the names are written <C-s>).
+// Node, not Lean: it is imported by the Node harness that drives the TUI from outside the process.
 
 export const KEYS = {
   Enter: "\r",
@@ -102,6 +107,7 @@ export function keyBytes(name) {
 export const SIGNALS = ["SIGHUP", "SIGINT", "SIGQUIT", "SIGKILL", "SIGTERM", "SIGSTOP",
   "SIGCONT", "SIGTSTP", "SIGWINCH", "SIGUSR1", "SIGUSR2", "SIGSEGV", "SIGABRT", "SIGPIPE"];
 
+// normSignal(name): the canonical signal name: upper case with a SIG prefix (`int` gives SIGINT).
 export function normSignal(name) {
   const s = String(name).toUpperCase();
   return s.startsWith("SIG") ? s : "SIG" + s;

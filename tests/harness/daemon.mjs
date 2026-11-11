@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 Eric Vergo. All rights reserved.
+// Released under Apache 2.0 license as described in the file LICENSE.
+// Authors: Eric Vergo
 // IDEiL harness daemon: runs one app under node-pty and exposes it over a local HTTP API.
 //
 //   pty output --> @xterm/headless Terminal   (text/attribute oracle: GET /text, /attrs)
@@ -6,7 +9,13 @@
 //
 // Usage: node daemon.mjs [--port N] [--port-file PATH] [--no-browser]
 // Port: --port, else $IDEIL_HARNESS_PORT, else 0 (random). The bound port is written to
-// --port-file (default tests/harness/.port). See README.md for the API.
+// --port-file (default tests/harness/.port). See README.md for the API. Other environment:
+// IDEIL_HARNESS_SHOTS (screenshot directory, default tests/harness/shots),
+// IDEIL_HARNESS_NO_BROWSER=1.
+// Exit status: 0 after /stop or a SIGTERM / SIGINT.
+// Node, not Lean: it drives the TUI from outside the process through node-pty (a pseudo-terminal),
+// xterm-headless (the screen oracle) and Playwright (screenshots), all npm packages; the app under
+// test is a black box to it.
 
 import http from "node:http";
 import fs from "node:fs";
@@ -26,6 +35,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
 const SHOTS = process.env.IDEIL_HARNESS_SHOTS || path.join(HERE, "shots");
 
+// argVal(flag, dflt): the value after `flag` on the daemon's command line, or dflt.
 function argVal(flag, dflt) {
   const i = process.argv.indexOf(flag);
   return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : dflt;
@@ -35,7 +45,9 @@ const PORT_FILE = argVal("--port-file", path.join(HERE, ".port"));
 const NO_BROWSER = process.argv.includes("--no-browser") || process.env.IDEIL_HARNESS_NO_BROWSER === "1";
 const HISTORY_CAP = 8 * 1024 * 1024; // chars of output kept for page reconnects
 
+// log(...a): print a line with an ISO timestamp to stdout (the daemon's log).
 const log = (...a) => console.log(new Date().toISOString(), ...a);
+// sleep(ms): a promise that resolves after ms milliseconds.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------------------------------------------------------------------------
@@ -60,11 +72,14 @@ const S = {
 };
 
 const sockets = new Set();
+// broadcast(msg): send msg as JSON to every connected page (WebSocket) that is open.
 function broadcast(msg) {
   const s = JSON.stringify(msg);
   for (const ws of sockets) if (ws.readyState === 1) ws.send(s);
 }
 
+// newTerm(cols, rows): a new headless xterm terminal of that size (cells) with no scrollback, the
+// oracle behind /text and /attrs.
 function newTerm(cols, rows) {
   return new Terminal({ cols, rows, allowProposedApi: true, scrollback: 0 });
 }
@@ -74,6 +89,8 @@ function flush() {
   return new Promise((res) => (S.term ? S.term.write("", res) : res()));
 }
 
+// killApp(): stop the app: SIGTERM, then SIGKILL after 1.5 s, and stop waiting after 3 s. Returns a
+// promise, already resolved when no app is running.
 function killApp() {
   const p = S.proc;
   if (!p || S.exited) return Promise.resolve();
@@ -86,6 +103,11 @@ function killApp() {
   });
 }
 
+// startApp(opts): kill any running app, then spawn opts.cmd with opts.args under node-pty
+// (opts.cols x opts.rows cells, working directory opts.cwd, default the repository root). The
+// environment is the daemon's plus TERM and a quiet set that turns user state off, overridden by
+// opts.env (null removes a variable). Resets the terminal and the output history and tells the
+// pages. Returns {pid, cols, rows}; throws a 400 error without opts.cmd.
 async function startApp({ cmd, args = [], cols = 120, rows = 40, env = {}, cwd = ROOT }) {
   if (!cmd) throw new HttpError(400, "start: cmd is required");
   await killApp();
@@ -124,19 +146,25 @@ async function startApp({ cmd, args = [], cols = 120, rows = 40, env = {}, cwd =
   return { pid: p.pid, cols, rows };
 }
 
+// requireApp(): throw a 409 error unless an app has been started.
 function requireApp() {
   if (!S.term) throw new HttpError(409, "no app started (POST /start first)");
 }
+// requireAlive(): throw a 409 error unless an app has been started and is still running.
 function requireAlive() {
   requireApp();
   if (S.exited) throw new HttpError(409, `app exited: ${JSON.stringify(S.exited)}`);
 }
 
+// writeApp(s): write the string s (raw bytes) to the app's input; throws when it is not running.
 function writeApp(s) {
   requireAlive();
   S.proc.write(s);
 }
 
+// sendNamed(names): send the named keys (Enter, C-s, ...; see keys.mjs) to the app in order; throws
+// a 400 error for an unknown name. A lone Esc is written alone and followed by a 300 ms pause so
+// the app does not read it as the start of an escape sequence.
 async function sendNamed(names) {
   const bad = names.filter((n) => keyBytes(n) === undefined);
   if (bad.length) throw new HttpError(400, `unknown key(s): ${bad.join(", ")}`);
@@ -171,6 +199,9 @@ async function sendTokens(s) {
 // ---------------------------------------------------------------------------
 // Oracle views
 // ---------------------------------------------------------------------------
+// textView(): the screen as the headless terminal shows it once it has parsed all output so far:
+// rows (text clipped to the width, trailing blanks trimmed), cursor {x, y} (cells from 0), cols,
+// nrows, the buffer type, the exit status, alive and pid.
 async function textView() {
   requireApp();
   await flush();
@@ -193,6 +224,8 @@ async function textView() {
   };
 }
 
+// color(cell, which): the foreground (which = "fg") or background colour of an xterm cell:
+// "default", "#rrggbb" for true colour, otherwise the palette index.
 function color(cell, which) {
   if (which === "fg") {
     if (cell.isFgDefault()) return "default";
@@ -204,6 +237,8 @@ function color(cell, which) {
   return cell.getBgColor();
 }
 
+// attrsView(from, to): the cells of screen rows from..to (0-based, clipped to the screen) as
+// {rows: [{row, cells: [{ch, fg, bg, bold, underline, inverse, italic, dim}]}]}.
 async function attrsView(from, to) {
   requireApp();
   await flush();
@@ -235,10 +270,14 @@ async function attrsView(from, to) {
 // ---------------------------------------------------------------------------
 // /proc
 // ---------------------------------------------------------------------------
+// psField(pid, field): the value of `ps -o <field>=` for the process, trimmed; null when ps fails.
 function psField(pid, field) {
   try { return execFileSync("ps", ["-o", `${field}=`, "-p", String(pid)], { encoding: "utf8" }).trim(); }
   catch { return null; }
 }
+// readStatus(pid): memory, CPU and thread figures of a process: rssKb (resident kB), hwmKb, vmKb,
+// threads, cpuSeconds, state, name, and _ticks (CPU time in hundredths of a second, for the caller
+// to difference). From /proc on Linux; from ps elsewhere, where hwmKb and threads are null.
 function readStatus(pid) {
   if (process.platform !== "linux") {
     // macOS/BSD: no /proc; ps gives rss (kB), cpu time, comm, state.
@@ -262,12 +301,14 @@ function readStatus(pid) {
   };
 }
 
+// childrenOf(pid): the direct child pids of pid (pgrep -P); [] when there are none.
 function childrenOf(pid) {
   try {
     return execFileSync("pgrep", ["-P", String(pid)], { encoding: "utf8" })
       .split("\n").filter(Boolean).map(Number);
   } catch { return []; }
 }
+// descendants(pid): all descendant pids of pid, breadth first.
 function descendants(pid) {
   const out = [];
   const q = [pid];
@@ -277,11 +318,16 @@ function descendants(pid) {
   }
   return out;
 }
+// commOf(pid): the command name of the process (from /proc, else the basename from ps); null when
+// unknown.
 function commOf(pid) {
   try { return fs.readFileSync(`/proc/${pid}/comm`, "utf8").trim(); }
   catch { const c = psField(pid, "comm"); return c ? c.split("/").pop() : null; }
 }
 
+// procView(): the health of the app and its descendants for GET /proc: {alive, the readStatus
+// fields, cpuPercentSinceLast (percent since the previous call, null on the first), uptimeMs,
+// bytesOut, children}; {alive: false, exited} once it has exited.
 function procView() {
   requireApp();
   if (S.exited) return { exited: S.exited, alive: false };
@@ -302,6 +348,9 @@ function procView() {
            bytesOut: S.bytesOut, children };
 }
 
+// signalTarget(name, target): send a signal (SIGINT, or int, ...) to the app (target "app"), to its
+// descendants named X ("child:X"; "child:*" for all) or to a pid; returns {signal, pids}. Throws a
+// 400 error for a bad signal or target and a 404 when no descendant matches.
 function signalTarget(name, target = "app") {
   requireAlive();
   const sig = normSignal(name);
@@ -330,6 +379,8 @@ let browserP = null;
 let browserState = { ready: false, error: null };
 let selfUrl = null;
 
+// loadPlaywright(): require the playwright module from the normal search path or from the usual
+// global node_modules directories (and $NODE_PATH); throws when it is not found.
 function loadPlaywright() {
   try { return require("playwright"); } catch {}
   for (const p of [process.env.NODE_PATH, "/opt/node-tools/node_modules", "/opt/homebrew/lib/node_modules", "/usr/local/lib/node_modules_global",
@@ -341,6 +392,9 @@ function loadPlaywright() {
   throw new Error("playwright not found");
 }
 
+// ensureBrowser(): the headless Chromium and page used for screenshots, started once (a promise of
+// {browser, page}); rejects with a 503 error under --no-browser and with the launch error
+// otherwise, after which a later call tries again.
 function ensureBrowser() {
   if (NO_BROWSER) return Promise.reject(new HttpError(503, "browser disabled (--no-browser)"));
   if (browserP) return browserP;
@@ -365,6 +419,9 @@ function ensureBrowser() {
   return browserP;
 }
 
+// screenshot(name): wait until the page has drawn all output so far, then save a PNG of the
+// terminal rendering (device scale 2) in the shots directory as <name>.png (the name is sanitised).
+// Returns {path, width, height} with the size in pixels.
 async function screenshot(name) {
   requireApp();
   const { page } = await ensureBrowser();
@@ -391,6 +448,8 @@ class HttpError extends Error {
   constructor(status, msg) { super(msg); this.status = status; }
 }
 
+// readBody(req): the request's JSON body as an object ({} when empty); rejects with a 400 error on
+// bad JSON.
 function readBody(req) {
   return new Promise((res, rej) => {
     let s = "";
@@ -411,6 +470,8 @@ const STATIC = {
   "/vendor/xterm.css": [path.join(HERE, "node_modules", "@xterm", "xterm", "css", "xterm.css"), "text/css"],
 };
 
+// waitRegex(regex, timeout, flags): poll the screen every 50 ms until its rows, joined by newlines,
+// match the regular expression or timeout ms have passed; returns {ok, ...textView()}.
 async function waitRegex(regex, timeout = 10000, flags = "") {
   const re = new RegExp(regex, flags);
   const deadline = Date.now() + timeout;
@@ -423,6 +484,8 @@ async function waitRegex(regex, timeout = 10000, flags = "") {
 }
 
 let shuttingDown = false;
+// shutdown(): stop the app and the browser, remove the port file when it is still ours, and exit
+// the daemon with status 0; runs once.
 async function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
@@ -435,6 +498,9 @@ async function shutdown() {
   process.exit(0);
 }
 
+// route(req, url): handle one HTTP request: the static page files, GET /health /text /attrs /shot
+// /proc and POST /start /keys /type /expect /resize /signal /stop. Returns the reply object
+// ({static: [file, type]} for a file); throws HttpError for a bad request.
 async function route(req, url) {
   const p = url.pathname;
   const q = url.searchParams;

@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
-# F-2 (QA6-201/202/208): the supervised engine's watchdog, driven through `ideil-engine --watch`.
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# The supervised engine's watchdog, driven through `ideil-engine --watch`.
 #   1. RSS (faked with IDEIL_WORKER_RSS_FAKE): no respawn below baseline + growth, one respawn on
 #      growth (note `worker restarted at N MB (baseline M MB)`), none again inside the gap.
 #   2. a runaway `#eval` deleted by an update: the worker is replaced
 #      (`worker restarted (previous elaboration did not stop)`) and its CPU goes idle.
 # Sourced by tests/engine/run.sh (needs $bin, $fx, $out, pass/fail counters) or run alone.
+# Exit status: sourced, it adds to the caller's pass/fail counters; alone, 0 when every check
+# passed.
+# Shell, not Lean: it runs the built engine as a black box next to ps and kill, timing its worker
+# processes.
 set -u
 if [ -z "${bin:-}" ]; then
   source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"  # round 6 X1
@@ -16,6 +23,8 @@ if [ -z "${bin:-}" ]; then
   bin="$root/.lake/build/bin/ideil-engine"; fx="$here/fixtures"; out="$root/.lake/engine-test-out"
   mkdir -p "$out"; pass=0; fail=0; standalone=1
 fi
+# wd_ok, wd_fail: wd_ok counts a passed check; wd_fail <name> <file> counts a failure and prints
+# `FAIL <name>` with the file's lines indented.
 wd_ok() { pass=$((pass+1)); }
 wd_fail() { fail=$((fail+1)); echo "FAIL $1"; sed 's/^/    /' "$2"; }
 

@@ -1,13 +1,24 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
 # IDEiL preflight: exercise every capability the overnight build needs, in the order the
 # agents will need them, so permission prompts and environment snags show up now.
 # Non-destructive except: a throwaway git worktree + branch, a git push --dry-run,
 # scratch files under /tmp, and processes it spawns and kills itself.
+#   bash scripts/preflight.sh
+# Prints PASS / WARN / FAIL lines per section and a summary. Exit status: the number of FAILs
+# (0 means the environment can build, test, launch, drive and inspect the app).
+# Shell, not Lean: it probes the machine itself (elan, lake, git, pmset, screen capture, sockets)
+# and must run before anything of IDEiL is built.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$HERE"
 PASS=0; WARN=0; FAIL=0
+# ok, warn, bad, section, have: ok / warn / bad <text...> print a PASS / WARN / FAIL line and count
+# it in PASS / WARN / FAIL; section <title...> prints a section heading; have <command> succeeds
+# when the command is on PATH.
 ok()   { PASS=$((PASS+1)); printf '  PASS  %s\n' "$*"; }
 warn() { WARN=$((WARN+1)); printf '  WARN  %s\n' "$*"; }
 bad()  { FAIL=$((FAIL+1)); printf '  FAIL  %s\n' "$*"; }

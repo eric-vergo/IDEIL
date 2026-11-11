@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 Eric Vergo. All rights reserved.
+// Released under Apache 2.0 license as described in the file LICENSE.
+// Authors: Eric Vergo
 // Random keystroke soak against the real ideil binary, through its own private daemon.
 //
 //   node tests/harness/monkey.mjs --seconds 30 --seed 1 [--file F] [--cols 120 --rows 40]
@@ -6,7 +9,10 @@
 //
 // Never sends Ctrl-Q / Ctrl-S unless --allow-quit-save. Every 2 s: checks the screen is
 // non-empty and the app is alive, samples RSS. Prints a JSON summary at the end and
-// exits 0 only if the app is still alive and every check passed.
+// exits 0 only if the app is still alive and every check passed (1 otherwise, 2 on an error).
+// --seed makes a run repeatable; --rss-log FILE writes the RSS samples (kB) one per line.
+// Node, not Lean: it drives the TUI from outside the process through the harness daemon
+// (node-pty, xterm-headless), which is a set of npm packages.
 
 import fs from "node:fs";
 import os from "node:os";
@@ -16,10 +22,13 @@ import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
+// sleep(ms): a promise that resolves after ms milliseconds.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const argv = process.argv.slice(2);
+// opt(name, d): the value following the option `name` on the command line, or the default d.
 const opt = (name, d) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : d; };
+// flag(name): true when the switch `name` is on the command line.
 const flag = (name) => argv.includes(name);
 const SECONDS = Number(opt("--seconds", 30));
 const SEED = Number(opt("--seed", Date.now() % 100000));
@@ -43,6 +52,7 @@ function rng(seed) {
   };
 }
 const rand = rng(SEED);
+// pick(xs): a random element of the array xs, drawn from the seeded generator.
 const pick = (xs) => xs[Math.floor(rand() * xs.length)];
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "ideil-monkey-"));
@@ -51,6 +61,8 @@ if (!opt("--file")) fs.copyFileSync(path.join(ROOT, "tests", "fixtures", "big5k.
 const portFile = path.join(work, "port");
 
 let port = null;
+// call(method, p, body): one JSON HTTP request to this run's private daemon (the global `port`);
+// returns the parsed reply (a failure comes back as {ok: false, error}, it is not thrown).
 async function call(method, p, body) {
   const r = await fetch(`http://127.0.0.1:${port}${p}`, {
     method, headers: body ? { "content-type": "application/json" } : {},
@@ -68,6 +80,8 @@ const ACTIONS = [
 ];
 if (ALLOW_QS) ACTIONS.push([0.3, "save"], [0.05, "quit"]);
 const TOTAL = ACTIONS.reduce((s, [w]) => s + w, 0);
+// chooseAction(): a random action kind drawn by weight from ACTIONS (seeded; "char" as the
+// fallback).
 function chooseAction() {
   let x = rand() * TOTAL;
   for (const [w, k] of ACTIONS) { if ((x -= w) < 0) return k; }
@@ -76,6 +90,8 @@ function chooseAction() {
 
 const stats = { keystrokes: 0, resizes: 0, actions: {}, checks: 0, failures: [], rssKb: [], exits: [] };
 
+// act(kind): send one action of that kind to the app through the daemon (a character, a word, an
+// arrow, a paste, a resize, ...) and count it in stats; returns the daemon's reply.
 async function act(kind) {
   stats.actions[kind] = (stats.actions[kind] || 0) + 1;
   switch (kind) {
@@ -110,6 +126,9 @@ async function act(kind) {
   }
 }
 
+// check(final): one health check: the app is still alive (GET /proc; its RSS in kB goes to
+// stats.rssKb) and the screen is not blank (polled for up to 1 s, a resize can blank it briefly).
+// Failures are recorded in stats.failures. Returns true when both held.
 async function check(final = false) {
   stats.checks++;
   const p = await call("GET", "/proc");
@@ -139,6 +158,10 @@ function thirdStats(rss) {
 }
 if (opt("--rss-log")) process.on("exit", () => { try { fs.writeFileSync(opt("--rss-log"), stats.rssKb.join("\n") + "\n"); } catch {} });
 
+// main(): start the private daemon and the app, send random actions for --seconds seconds with a
+// check every 2 s, then print a JSON summary (keystrokes, resizes, RSS samples, failures, ...).
+// Returns the exit status (0 when the app is alive and every check passed, else 1); stops the
+// daemon at the end.
 async function main() {
   const log = fs.openSync(path.join(work, "daemon.log"), "a");
   const daemonArgs = [path.join(HERE, "daemon.mjs"), "--port", "0", "--port-file", portFile];

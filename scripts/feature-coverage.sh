@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# WP5-T1: the feature-coverage gate. Builds `ideil-features` (LeanTests/FeatureDump.lean: the
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# The feature-coverage gate. Builds `ideil-features` (LeanTests/FeatureDump.lean: the
 # command registry `Command.all`, the macOS menu bar + the terminal's menu tree, `KeyMap.table` +
 # `KeyMap.chords`, the UI config keys), then scripts/feature-coverage.py checks docs/FEATURES.md
 # against it (and against the `IDEIL_*` variables grepped from the sources): every registered
@@ -7,6 +10,10 @@
 #   scripts/feature-coverage.sh            check (exit 1 on any error), print the counts
 #   scripts/feature-coverage.sh --missing  skeleton rows for unregistered features
 #   scripts/feature-coverage.sh --suggest  heuristic rows for every feature (bootstrap; review)
+# Environment: LAKE (default ~/.elan/bin/lake, else `lake` from PATH).
+# Exit status: 0 when the matrix agrees, 1 on a failed build or dump or any error found.
+# Shell, not Lean: it builds the dump with lake and hands it to scripts/feature-coverage.py, which
+# does the text processing of the Markdown matrix.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2

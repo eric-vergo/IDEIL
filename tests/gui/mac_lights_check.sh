@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
-# Round 5 F-3 (QA8-309): the traffic lights under the unified title bar take presses: in-process
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# The traffic lights under the unified title bar take presses: in-process
 # presses (IDEIL_GUI_INJECT, c/ideil_gui_inject.m; nothing posted to the system, docs/QA-GUI.md
 # "Safety") on the yellow, green and red lights of a pinned test instance, checked through AX
 # (AXMinimized, AXFullScreen, IDEiL's unsaved-changes dialog); then the same buttons pressed through
 # AX (AXPress on the pinned pid's window buttons). Needs the GUI lock held by the caller.
 #   bash tests/gui/mac_lights_check.sh <file.lean>
+# Exit status: 0 when every check passed, else the number of failed checks; 2 when the helper
+# library cannot be built.
+# Shell, not Lean: it launches the built app and observes it from outside through System Events.
 set -u
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 2
 tmp="$(mktemp -d /tmp/ideil-lights.XXXXXX)"; inj="$tmp/inject"; : >"$inj"; cp "$1" "$tmp/L.lean"
@@ -14,7 +20,10 @@ DYLD_INSERT_LIBRARIES="$tmp/aeguard.dylib" IDEIL_AEGUARD_LOG="$tmp/ae.log" IDEIL
   IDEIL_BLUEPRINT_CACHE="$tmp/bp" IDEIL_RECOVERY=off IDEIL_ENGINE=off .lake/build/bin/ideil-gui "$tmp/L.lean" >"$tmp/out" 2>&1 &
 pid=$!; trap 'kill $pid 2>/dev/null; rm -rf "$tmp"' EXIT
 export IDEIL_PID=$pid IDEIL_GUI_INJECT="$inj"
+# D <verb> [args...]: run scripts/mac-drive.sh against the pinned test instance.
 D() { bash scripts/mac-drive.sh "$@"; }
+# ax <attribute action>: run an AppleScript System Events action on the pinned process; prints its
+# result (and its errors).
 ax() { osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to $1" 2>&1; }
 fails=0; ok() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1 (got '$2', want '$3')"; fails=$((fails+1)); fi; }
 sleep 5; D activate

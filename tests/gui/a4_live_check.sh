@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
-# Round 6 A4 (QA8-308): frames during AppKit's own live resize. In-process only (docs/QA-GUI.md
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# Frames during AppKit's own live resize. In-process only (docs/QA-GUI.md
 # "Safety"): a `drag` line (c/ideil_gui_inject3.m) posts a left press just inside the window's
 # bottom-right corner, drags and a release into this app's own queue; AppKit takes the press as a
 # resize and runs its live-resize loop (logged `inLiveResize` 1), nothing leaves the process. While it
 # runs, `screencapture -l <window id>` (passive) takes captures, and tests/gui/a4_probe.py checks in
 # each that the frame shown was drawn for the window's size at that moment (the size probe,
 # IDEIL_GUI_LIVE_MARK=1). Then `zoom` (the green button's animated zoom) and back, with captures.
-#   bash tests/gui/a4_live_check.sh [captures] [off]   (off: IDEIL_GUI_LIVE=off, the old behaviour)
+#   bash tests/gui/a4_live_check.sh [captures] [off]   (captures per phase, default 20; off:
+#                                                       IDEIL_GUI_LIVE=off, the old behaviour)
 # Needs the GUI lock (/tmp/ideil-gui.lock) held by the caller. Exit 0 iff every capture matched and
 # the live frames ran inside AppKit's live resize. A Retina (2x) display is assumed for the probe.
+# Shell, not Lean: it launches the built app and observes it from outside with screencapture and a
+# probe.
 set -u
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 2
 n=${1:-20}; live=${2:-on}
@@ -23,6 +29,8 @@ export IDEIL_PID=$pid
 for _ in $(seq 1 40); do bash scripts/mac-drive.sh targets >/dev/null 2>&1 && break; sleep 0.5; done
 sleep 1
 read -r wid _ _ w h < <(bash scripts/mac-drive.sh window)
+# shots <dir> <count>: take <count> numbered window captures (c01.png, ...) of window $wid into
+# <dir> with screencapture, back to back.
 shots() { local i; mkdir -p "$1"; for i in $(seq -w 1 "$2"); do screencapture -l "$wid" -o -x "$1/c$i.png"; done; }
 echo "drag $((w - 2)) $((h - 2)) -300 -220 120 25" >>"$inj"; shots "$tmp/shrink" "$n"; sleep 1.5
 read -r _ _ _ w h < <(bash scripts/mac-drive.sh window)

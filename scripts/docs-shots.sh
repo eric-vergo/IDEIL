@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash-handler dumps from test children
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
 # Regenerate the manual's screenshots (manual/static/shots/) with the scripted GUI.
 #
 #   bash scripts/docs-shots.sh [name …]     all shots, or only the scripts tests/gui/docs_<name>.txt
@@ -16,10 +18,16 @@ source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash-handler dump
 #
 # docs_blueprint needs a project with a built Verso blueprint: DOCS_SHOTS_BLUEPRINT=<dir> (an APFS
 # clone is made under /tmp and removed afterwards); without it that script is skipped.
+# DOCS_SHOTS_TIMEOUT: seconds before one run of the app is killed (default 90).
 #
 # Opens app windows: run it holding the GUI lock (docs/PLAN-6.md, "GUI-input lock"):
 #   until mkdir /tmp/ideil-gui.lock 2>/dev/null; do sleep 20; done; bash scripts/docs-shots.sh; rmdir /tmp/ideil-gui.lock
 # The script refuses to run when the lock is not held.
+# Exit status: 0 on PASS or SKIP (not macOS), 1 when a script or shot failed, 2 when the lock is not
+# held.
+# Shell, not Lean: it drives the built app from outside through gui-drive.sh and resizes the
+# pictures with sips.
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash-handler dumps from test children
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
