@@ -1,4 +1,5 @@
 import Ideil.Core.Buffer
+import Ideil.Core.Text
 
 /-!
 # Line comments (WP2-P2b)
@@ -11,12 +12,12 @@ lines (blank lines are left alone, unless every line is blank).
 namespace Ideil.Edit.Comment
 open Ideil.Core
 
-private def indentOf (l : String) : Nat := (l.toList.takeWhile (· == ' ')).length
+open Ideil.Core.Text (leadingSpaces)
 
 private def isBlank (l : String) : Bool := l.all (· == ' ')
 
 /-- The line starts with `--` after its indent. -/
-def isCommented (l : String) : Bool := (l.toList.drop (indentOf l)).take 2 == ['-', '-']
+def isCommented (l : String) : Bool := (l.toList.drop (leadingSpaces l)).take 2 == ['-', '-']
 
 /-- Toggle `-- ` on lines `lo..hi` (clamped). Returns the buffer (cursor mapped) and the map
 that moves any other position (the selection anchor) along with the text. -/
@@ -27,14 +28,14 @@ def toggleComment (b : Buffer) (lo hi : Nat) : Buffer × (Pos → Pos) :=
   let nonBlank := idx.filter fun i => !isBlank (b.getLine i)
   let targets := if nonBlank.isEmpty then idx else nonBlank
   let strip := !nonBlank.isEmpty && nonBlank.all fun i => isCommented (b.getLine i)
-  let minInd := (targets.map fun i => indentOf (b.getLine i)).foldl min
-    (indentOf (b.getLine (targets.headD lo)))
+  let minInd := (targets.map fun i => leadingSpaces (b.getLine i)).foldl min
+    (leadingSpaces (b.getLine (targets.headD lo)))
   -- per line: (column of the change, codepoints removed (true) or inserted, count)
   let change (i : Nat) : Option (Nat × Bool × Nat) :=
     if !targets.contains i then none else
     let l := b.getLine i
     if strip then
-      let c := indentOf l
+      let c := leadingSpaces l
       let n := if (l.toList.drop c).take 3 == ['-', '-', ' '] then 3 else 2
       some (c, true, n)
     else some (minInd, false, 3)

@@ -2,6 +2,7 @@ import Ideil.UI.ThemeSpec
 import Ideil.Term.Input
 import Ideil.UI.Layout
 import Ideil.Core.Hex
+import Ideil.Core.Text
 
 /-!
 # Colour picker (WP3-U10b), pure
@@ -452,7 +453,7 @@ def draw (p : Picker) (fc : Nat) (dst : Screen) (th : Theme) (x0 y0 : Nat) (cw :
   let nudgeSt : Style := { th.dim with bg := base.bg }
   for (f, fx, fw) in fieldCells do
     let st := if f == .hex && !p.hexErr.isEmpty then { errSt with reverse := true } else foc f base
-    let pad (t : String) (w : Nat) := t ++ "".pushn ' ' (w - min w t.length)
+    let pad := Ideil.Core.Text.padRight
     match f with
     | .hex => scr := scr.putStr (y + fieldRow) (x + fx) (pad hex fw) st fw
     | _ =>

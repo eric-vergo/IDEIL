@@ -5,6 +5,7 @@ import Ideil.UI.Theme
 import Ideil.UI.Fuzzy
 import Ideil.UI.KeyMap
 import Ideil.UI.PickKind
+import Ideil.Core.Text
 
 /-!
 # QuickPick (WP2-P1)
@@ -445,7 +446,7 @@ def drawCursor (scr : Screen) (q : QuickPickState) (th : Theme) (cols rows : Nat
   let mut scr := scr
   for r in [0:h] do
     scr := scr.fill (y + r) x w Cell.blank
-  let horiz := if q.gui then String.ofList (List.replicate w ' ') else
+  let horiz := if q.gui then Ideil.Core.Text.spaces w else
     "+" ++ String.ofList (List.replicate (w - 2) '-') ++ "+"
   let vert := if q.gui then ' ' else '|'
   scr := scr.putStr y x horiz th.promptBorder

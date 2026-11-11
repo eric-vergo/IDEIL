@@ -10,6 +10,7 @@ import Ideil.UI.RunMarkdown
 import Ideil.UI.RunWebTab  -- round 5 B8
 import Ideil.UI.RunDialog  -- M1: the dialog, the popups' rectangles
 import Ideil.UI.Scrollbar  -- M2: the scrollbar thumbs
+import Ideil.Core.Text
 
 /-!
 # View
@@ -46,10 +47,7 @@ def Diag.covers (d : Diag) (line col : Nat) : Bool :=
 /-- The key reference (palette entry "Help: Key Reference"), generated from `KeyMap`. -/
 def helpLines : Array String := KeyMap.helpLines
 
-private def padLeft (s : String) (n : Nat) : String :=
-  String.ofList (List.replicate (n - s.length) ' ') ++ s
-
-private def oneLine (s : String) : String := s.map fun c => if c == '\n' then ' ' else c
+open Ideil.Core.Text (padLeft oneLine)
 
 /-- Keep the last `w` codepoints of a path, marking the cut with `…` and
 preferring to cut at a `/` (`…/Analysis/Normed.lean`). -/
@@ -884,7 +882,7 @@ private def drawHelp (scr : Screen) (th : Theme) (cols rows scroll : Nat) (gui :
   let mut scr := scr
   for r in [0:h] do
     scr := scr.fill (top + r) left w Cell.blank
-  let horiz := if gui then String.ofList (List.replicate w ' ') else
+  let horiz := if gui then Ideil.Core.Text.spaces w else
     "+" ++ String.ofList (List.replicate (w - 2) '-') ++ "+"
   let vert := if gui then ' ' else '|'
   scr := scr.putStr top left horiz border

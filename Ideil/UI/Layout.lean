@@ -1,5 +1,6 @@
 import Ideil.UI.BuildPanel
 import Ideil.Term.Width
+import Ideil.Core.Text
 
 /-!
 # Layout
@@ -25,18 +26,12 @@ When space runs out the panes collapse in the order panel (fewer than 12 rows), 
 namespace Ideil.UI
 
 -- F1b (QA4-02, QA5-03, QA5-12): one truncation rule for labels, rows and names
-/-- `t` cut to at most `w` cells; a cut text ends in `…` (which takes the last cell). -/
-def ellipsize (t : String) (w : Nat) : String := Id.run do
-  if Ideil.Term.listWidth t.toList ≤ w then return t
-  if w == 0 then return ""
-  let mut out : List Char := []
-  let mut used := 0
-  for c in t.toList do
-    let cw := Ideil.Term.charWidth c
-    if used + cw > w - 1 then break
-    out := c :: out
-    used := used + cw
-  return String.ofList out.reverse ++ "…"
+/-- `t` cut to at most `w` cells; a cut text ends in `…` (which takes the last cell, so width 1
+gives `…` alone; compare `UiMetrics.ellipsize`, `Ideil/Core/Text.lean`). -/
+def ellipsize (t : String) (w : Nat) : String :=
+  if Ideil.Term.listWidth t.toList ≤ w then t
+  else if w == 0 then ""
+  else String.ofList (Ideil.Core.Text.takeWithin Ideil.Term.charWidth t.toList (w - 1)) ++ "…"
 
 structure Rect where
   x : Nat := 0

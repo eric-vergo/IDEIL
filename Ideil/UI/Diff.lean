@@ -1,6 +1,7 @@
 import Ideil.Edit.Diff
 import Ideil.UI.DeclStatus
 import Ideil.UI.Image
+import Ideil.Core.Text
 
 /-!
 # Diff documents and the Comparator audit: pure data (WP3-U7)
@@ -174,9 +175,6 @@ structure Report where
   rows : Array AuditRow
 deriving Repr, Inhabited
 
-private def pad (s : String) (n : Nat) : String :=
-  s ++ String.ofList (List.replicate (n - s.length) ' ')
-
 /-- Compare the Solution's declarations `sol` (in `solPath`) with the Challenge's `chal`. -/
 def compare (chal sol : Array UIAuditDecl) (solPath : System.FilePath := "") : Report := Id.run do
   let chalKeys := chal.map (key ·.name)
@@ -185,7 +183,7 @@ def compare (chal sol : Array UIAuditDecl) (solPath : System.FilePath := "") : R
   let row (d : UIAuditDecl) (at? : Option UIAuditDecl) (ok : Bool) (why : String) : AuditRow :=
     let line := (at?.map fun a => toString (a.line + 1)).getD "-"
     let mark := if ok then "✓" else "✗"
-    { text := s!"{pad d.name nameW}  {pad d.kind kindW}  {pad line 4}  {mark}{if why.isEmpty then "" else " " ++ why}"
+    { text := s!"{Ideil.Core.Text.padRight d.name nameW}  {Ideil.Core.Text.padRight d.kind kindW}  {Ideil.Core.Text.padRight line 4}  {mark}{if why.isEmpty then "" else " " ++ why}"
       ok, path := solPath, pos := at?.map fun a => (⟨a.line, 0⟩ : Pos) }
   let mut rows : Array AuditRow := #[]
   let mut missing : Array String := #[]

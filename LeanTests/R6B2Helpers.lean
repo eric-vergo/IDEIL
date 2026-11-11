@@ -2,6 +2,7 @@ import Ideil.UI.App
 import Ideil.Core.Hex
 import Ideil.Core.KeyValue
 import Ideil.Core.Num
+import Ideil.Core.Text
 import IdeilGui.Stub
 import IdeilGui.Palette
 
@@ -103,6 +104,15 @@ def textTests (check : Check) : IO Unit := do
   let u (s : String) (w : Nat) := m.ellipsize 10 400 s w  -- 10 pt: 5.5 pt a character, `…` too
   check "text: point ellipsize at 0, under …, just over …, one char, fit"
     (u "abc" 0 == "" && u "abc" 5 == "" && u "abc" 6 == "…" && u "abc" 11 == "a…" && u "abc" 17 == "abc") ""
+  -- the shared module
+  check "text: spaces, padRight, padLeft (never cut)"
+    (Text.spaces 3 == "   " && Text.spaces 0 == "" && Text.padRight "ab" 4 == "ab  " && Text.padRight "abcde" 4 == "abcde" &&
+     Text.padLeft "7" 3 == "  7" && Text.padLeft "1234" 3 == "1234" && Text.padRight "é" 2 == "é ") ""
+  check "text: takeWithin" (Text.takeWithin (fun _ => 2) "abc".toList 5 == ['a', 'b'] && Text.takeWithin (fun _ => 2) "abc".toList 1 == []) ""
+  check "text: plural regular and irregular"
+    (Text.plural 1 "goal" == "1 goal" && Text.plural 0 "goal" == "0 goals" && Text.plural 2 "match" "matches" == "2 matches") ""
+  check "text: leadingSpaces counts spaces, not tabs" (Text.leadingSpaces "  \tx" == 2 && Text.leadingSpaces "" == 0) ""
+  check "text: oneLine" (Text.oneLine "a\nb\n" == "a b ") ""
 
 end R6B2Helpers
 

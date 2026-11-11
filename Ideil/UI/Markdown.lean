@@ -5,6 +5,7 @@ import Ideil.UI.Theme
 import Ideil.Lang.MathScan  -- round 6 M2
 import Ideil.Lang.TexUnicode
 import Ideil.Core.Hex
+import Ideil.Core.Text
 
 /-!
 # Markdown rendering (round 4 C2)
@@ -487,7 +488,7 @@ def leanSegs (th : Theme) (st : Lex.State) (line : String) : Array (String × St
     return out
   (segs, st')
 
-private def pad (n : Nat) : String := String.ofList (List.replicate n ' ')
+private abbrev pad := Ideil.Core.Text.spaces
 
 /-- The lines of block `b` (index `bi`; `folded`: a collapsed heading). -/
 def blockLines (th : Theme) (width : Nat) (bi : Nat) (b : Block) (folded : Bool)

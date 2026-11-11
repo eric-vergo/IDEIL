@@ -1,6 +1,7 @@
 import Ideil.UI.RunCore
 import Ideil.UI.RunPanel
 import Ideil.UI.RunNav
+import Ideil.Core.Text
 
 /-!
 # Find / Replace in Files: reducer (WP3-U5)
@@ -129,7 +130,7 @@ def replacePlan (s : State) : Array (Nat × Array SearchHit) × Array SearchHit 
 def otherPlan (s : State) : Array (Nat × Array SearchHit) :=
   if s.isSplit then s.swapped.replacePlan.1 else #[]
 
-def plural (n : Nat) (one many : String) : String := s!"{n} {if n == 1 then one else many}"
+open Ideil.Core.Text (plural)
 
 /-- The confirmation prompt (`none`: nothing to replace, with the reason). -/
 def replaceConfirmText (s : State) : Except String (String × Nat) :=

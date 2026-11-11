@@ -2,6 +2,7 @@ import Ideil.Core.Buffer
 import Ideil.UI.Theme
 import Ideil.Term.Screen
 import Ideil.Term.Input
+import Ideil.Core.Text
 
 /-!
 # Infoview (WP2-P5)
@@ -251,8 +252,7 @@ def isCollapsed (st : InfoviewState) (t : Toggle) : Bool := st.collapsed.contain
 private def arrow (st : InfoviewState) (t : Toggle) : String :=
   if isCollapsed st t then "▸ " else "▾ "
 
-private def plural (n : Nat) (one : String) : String :=
-  s!"{n} {one}{if n == 1 then "" else "s"}"
+open Ideil.Core.Text (plural)
 
 /-- WP3-U8: ` File.lean:69:83` (1-based line and column). -/
 def titleBase (st : InfoviewState) : String :=
@@ -381,7 +381,7 @@ def goalLines (st : InfoviewState) (th : Theme) (i : Nat) (g : UIGoal) (single :
         else #[("     ", {}), (r, sty)]
       out := out.push { ln segs with indent := if r.startsWith "⊢ " then 7 else 4 }
   else
-    let pad := String.ofList (List.replicate g.goalPrefix.length ' ')
+    let pad := Ideil.Core.Text.spaces g.goalPrefix.length
     for j in [0:tl.size] do
       let m := if j == 0 then mark g.isInserted g.isRemoved else ("     ", {})
       let lead := #[m, ((if j == 0 then g.goalPrefix else pad), if st.gui then turnstileStyle th else targetStyle)]
