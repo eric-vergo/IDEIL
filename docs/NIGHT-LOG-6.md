@@ -91,3 +91,11 @@ only).
   (+3.3 MB), `docs-build.sh` gate + qa stage. qa.sh PASS (588 s), gui-smoke PASS, gui-regress PASS, bundle --test
   OK, mac-menu-check PASS; mac-smoke 1 FAIL = `t1b_web_noper` after /tmp/noper5 was rebuilt on S6's sbs (not D1).
   `docs/status/WP6-D1.md`.
+
+- 2026-11-11 07:05 F-1 (Opus, `wt-f1` from `2862e60`, main `689695e` merged `cadb8e8`; head see status): QA9-101…116
+  all fixed with tests (`LeanTests/R6F1Fixes.lean`; real input for 102/103/116); `mathPreview` **on by default**; the
+  scrollbar counts math rows; the resident session gets a 20-min idle timeout (stdin double close fixed); quick open matches path
+  queries from later segments; `t1b_web_noper` on verso's theme toggle. `/tmp/rok5`, `/tmp/noper5` on verso `bcdd9406` /
+  VersoBlueprint `9624b32a`, sites rebuilt; in-app edit→reload ≈ 4.7 s Rokicki, ≈ 3.3–3.7 s Noperthedron (first edit of a
+  session 55.7 s / 34.3 s). qa.sh merged: all ok but `docs` (**disk full**, 458 MiB free); GUI suites not completed.
+  Status `docs/status/WP6-F1.md`.
