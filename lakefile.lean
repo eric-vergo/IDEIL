@@ -246,6 +246,12 @@ lean_exe «ideil-features» where
 `LeanTests` has no library of its own: each module `ideil-gui-test` imports belongs to one of the
 libraries below, which makes Lake build it for the test. -/
 
+/-- Round 6 B4: the shared test support (`LeanTests/Support/*.lean`: checks, events, mouse, the GUI
+fixture, temp dirs). -/
+lean_lib TestSupport where
+  roots := #[`LeanTests.Support]
+  globs := #[.andSubmodules `LeanTests.Support]
+
 /-- WP2-P8 GUI layer checks and the modules added to it later. -/
 lean_lib GuiFeatures where
   roots := #[`LeanTests.GuiFeatures, `LeanTests.FAFixes, `LeanTests.U3Menus, `LeanTests.F1Fixes, `LeanTests.U9Bounds, `LeanTests.F2Fixes, `LeanTests.F3Fixes, `LeanTests.F4Fixes, `LeanTests.F5Fixes, `LeanTests.FVFixes, `LeanTests.P1PickMouse, `LeanTests.W1Welcome]

@@ -1,4 +1,5 @@
 import Ideil.UI.Update
+import LeanTests.Support.Check
 import Ideil.Project.Config
 import Ideil.Project.Session
 import Ideil.UI.View
@@ -26,15 +27,11 @@ def feed (s : State) (ks : List Key) : State × Array Cmd :=
 
 def typeStr (s : State) (t : String) : State := (feed s (t.toList.map Key.char)).1
 
-structure Result where
-  passed : Nat := 0
-  failed : Nat := 0
+open LeanTests.Support (Result count countPair failIndented disableHomeFiles)
 
-def check (r : IO.Ref Result) (name : String) (ok : Bool) : IO Unit := do
-  if ok then r.modify fun x => { x with passed := x.passed + 1 }
-  else
-    r.modify fun x => { x with failed := x.failed + 1 }
-    IO.eprintln s!"FAIL: {name}"
+/-- One check; a failure prints `FAIL: <name>`. -/
+def check (r : IO.Ref Result) (name : String) (ok : Bool) : IO Unit :=
+  count r name ok fun _ => s!"FAIL: {name}"
 
 /-! WP-L1: the Lean lexer (`Ideil.Lang.Lex`). -/
 
@@ -580,11 +577,8 @@ def p2bTests (r : IO.Ref Result) : IO Unit := do
 namespace HighlightTests
 open Ideil.Lang
 
-def checkH (r : IO.Ref (Nat × Nat)) (name : String) (ok : Bool) (detail : String := "") : IO Unit := do
-  if ok then r.modify fun (p, f) => (p + 1, f)
-  else
-    r.modify fun (p, f) => (p, f + 1)
-    IO.eprintln s!"FAIL: {name}{if detail.isEmpty then "" else "\n  " ++ detail}"
+def checkH (r : IO.Ref (Nat × Nat)) (name : String) (ok : Bool) (detail : String := "") : IO Unit :=
+  countPair r name ok fun _ => failIndented name detail
 
 def stOf (lines : Array String) (cur : Pos := ⟨0, 0⟩) (cols : Nat := 80) (rows : Nat := 24) : State :=
   (State.ofDoc { buf := (Buffer.ofLines lines).setCursor cur } cols rows).ensureVisible
@@ -2120,11 +2114,8 @@ def frame (s : State) : Screen := render s.prepareFrame s.cols s.rows
 
 def run : IO (Nat × Nat) := do
   let r ← IO.mkRef ((0, 0) : Nat × Nat)
-  let check (name : String) (ok : Bool) (detail : String := "") : IO Unit := do
-    if ok then r.modify fun (p, f) => (p + 1, f)
-    else
-      r.modify fun (p, f) => (p, f + 1)
-      IO.eprintln s!"FAIL: {name}{if detail.isEmpty then "" else "\n  " ++ detail}"
+  let check (name : String) (ok : Bool) (detail : String := "") : IO Unit :=
+    countPair r name ok fun _ => failIndented name detail
   -- slots: keys unique and parseable
   let keys := ThemeSlot.all.map (·.key)
   check "theme slot count" (ThemeSlot.all.size == 188) s!"{ThemeSlot.all.size}"
@@ -3376,12 +3367,7 @@ end ChromeT
 
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
-  Ideil.Project.Config.disabled.set true  -- WP3-U9: never the user's ~/.config/ideil/config
-  Ideil.Project.Tree.recentDisabled.set true  -- F (QA6-506): nor its recent list
-  Ideil.Project.ThemeFile.disabled.set true  -- F (QA6-506): nor its theme.conf
-  Ideil.Project.Session.disabled.set true  -- round 4 W2: nor its sessions/
-  Ideil.Project.ScratchFile.disabled.set true  -- round 4 B6: nor its scratch history
-  Ideil.Project.BlueprintCache.disabled.set true  -- round 5 B9: nor blueprint fingerprint records
+  disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
   let s0 : State := {}
   -- typing, newline, backspace, delete
   let s := typeStr s0 "héllo"
