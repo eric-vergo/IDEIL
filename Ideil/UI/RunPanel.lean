@@ -409,23 +409,16 @@ def panelListEnter (s : State) : State × Array Cmd :=
   | .build => s.panelEnter
   | .terminal | .scratch => (s, #[])  -- round 4 B6: `scratchKey` takes Enter first
 
-/-- WP3-U7: the tab after `t` with the Audit tab between Search and Build (`nextTab` skips it
-until an audit was made). -/
-def nextPanelTab' (t : PanelTab) (fwd : Bool) : PanelTab :=
-  match t, fwd with
-  | .search, true => .audit
-  | .audit, true => .sorries  -- round 4 B5: Sorries between Audit and the Scratchpad
-  | .sorries, true => .scratch
-  | .scratch, true => .build
-  | .build, false => .scratch
-  | .scratch, false => .sorries
-  | .sorries, false => .audit
-  | .audit, false => .search
-  | .build, true => .problems | .problems, true => .references | .references, true => .terminal
-  | .terminal, true => .search
-  | .problems, false => .build | .references, false => .problems
-  | .terminal, false => .references
-  | .search, false => .terminal
+/-- The panel's tab ring, in Left/Right order: WP3-T3 the terminal, WP3-U5 Search, WP3-U7 the
+Audit tab between Search and Build, round 4 B5 Sorries between Audit and the Scratchpad (B6). -/
+def _root_.Ideil.UI.PanelTab.ring : Array PanelTab :=
+  #[.build, .problems, .references, .terminal, .search, .audit, .sorries, .scratch]
+
+/-- The tab after (`fwd`) or before `t` on the ring (`PanelState.nextTab` skips the unused ones). -/
+def _root_.Ideil.UI.PanelTab.step (t : PanelTab) (fwd : Bool) : PanelTab :=
+  let r := PanelTab.ring
+  let i := (r.idxOf? t).getD 0
+  r[(if fwd then i + 1 else i + r.size - 1) % r.size]!
 
 /-- WP3-U5: the next tab, skipping the Search tab until a search was made (WP3-U7: and the
 Audit tab until an audit was made). -/
@@ -434,9 +427,9 @@ def _root_.Ideil.UI.PanelState.nextTab (p : PanelState) (fwd : Bool) : PanelTab 
     (t == .search && p.search.query.isEmpty) || (t == .audit && p.auditRows.isEmpty) ||
     (t == .scratch && !p.scratchUsed) ||  -- round 4 B6
     (t == .sorries && !p.sorriesUsed)  -- round 4 B5
-  let mut t := nextPanelTab' p.tab fwd
+  let mut t := p.tab.step fwd
   for _ in [0:6] do
-    if skip t then t := nextPanelTab' t fwd
+    if skip t then t := t.step fwd
   return t
 
 /-- Keys while the panel has the focus: Left/Right switch tabs; in the list tabs Up/Down/PgUp/

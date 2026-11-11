@@ -272,6 +272,17 @@ def debounceTests (check : Check) : IO Unit := do
     (d false none 1 5 == .wait (1, 5) && d false (some (1, 5)) 1 2004 == .idle && d false (some (1, 5)) 1 2005 == .save &&
      d false (some (2, 5)) 1 3000 == .wait (1, 3000) && d false none 1 5 (q := true) == .save) ""
 
+/-! ## The panel's tab ring (B1 §1.15) -/
+
+def panelRingTests (check : Check) : IO Unit := do
+  -- the old `nextPanelTab'` match, as a table of (tab, forward, expected)
+  let old : Array (PanelTab × Bool × PanelTab) := #[(.search, true, .audit), (.audit, true, .sorries),
+    (.sorries, true, .scratch), (.scratch, true, .build), (.build, false, .scratch), (.scratch, false, .sorries),
+    (.sorries, false, .audit), (.audit, false, .search), (.build, true, .problems), (.problems, true, .references),
+    (.references, true, .terminal), (.terminal, true, .search), (.search, false, .terminal), (.problems, false, .build),
+    (.references, false, .problems), (.terminal, false, .references)]
+  check "panel ring: every step as the old match" (old.all fun (t, f, e) => t.step f == e) ""
+
 end R6B2Helpers
 
 open R6B2Helpers in
@@ -291,5 +302,6 @@ def main : IO UInt32 := do
   settingsTests check
   declTests check
   debounceTests check
+  panelRingTests check
   IO.println s!"b2 helpers: {← passed.get} passed, {← failed.get} failed"
   return if (← failed.get) == 0 then 0 else 1
