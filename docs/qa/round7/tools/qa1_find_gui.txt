@@ -1,0 +1,43 @@
+# QA-1: GUI find bar: regex, whole word, invalid pattern, replace with captures; Find in Files with regex; replace in files.
+resize 1440 900 pt
+wait 1500
+key C-f
+type t(\d+)
+wait 300
+probe find
+menu Edit Find: Toggle Regular Expression
+wait 300
+probe find
+shot qa1_f1_regex.png
+key C-a
+type t(
+wait 300
+probe find
+probe message
+shot qa1_f2_invalid.png
+key C-a
+type t(\d+)
+key Esc
+menu Edit Replace
+wait 300
+type n$1
+wait 300
+shot qa1_f3_replace_row.png
+menu Edit Replace All
+wait 500
+probe message
+probe screen
+shot qa1_f4_replaced.png
+key Esc
+key C-z
+wait 300
+menu Edit Find in Files…
+wait 500
+key C-a
+type foo\b
+key Enter
+wait 2000
+probe search
+probe panel
+shot qa1_f5_search.png
+quit

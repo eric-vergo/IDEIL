@@ -1,0 +1,17 @@
+# QA-1: Long.md (150 paragraphs, 30 display blocks): the preview, scrolled by wheel and PgDn
+resize 1440 900 pt
+wait 2000
+menu View Markdown: Open Preview
+wait 2500
+probe math
+shot qa1_ml1_preview_top.png
+mouse wheel 90 20 25
+wait 1500
+probe math
+shot qa1_ml2_wheel.png
+mouse wheel 90 20 7
+wait 120
+shot qa1_ml3_wheel_immediate.png
+wait 1500
+shot qa1_ml4_wheel_settled.png
+quit

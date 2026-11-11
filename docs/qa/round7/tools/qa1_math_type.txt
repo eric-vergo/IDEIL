@@ -1,0 +1,92 @@
+# QA-1: typing math in a Lean file (Typing.lean), scripted keys, IDEIL_MATH_PREVIEW=on; probes to stderr.
+resize 1440 900 pt
+wait 2500
+probe math
+key C-Home
+key Down
+key Down
+key End
+key Left
+key Left
+key Left
+type  The sum $\sum_{i=0}^n i^2$ and \(\alpha+\beta\)
+wait 400
+probe cursor
+probe math
+shot qa1_t1_caret_in.png
+key Down
+wait 1200
+probe math
+probe screen
+shot qa1_t2_rendered.png
+# selection across both spans on line 3
+key Up
+key Home
+key S-End
+wait 300
+probe math
+shot qa1_t3_selected.png
+key Right
+key Down
+key Down
+key End
+type  with $x^2 + y^2 = z^2$
+key Down
+wait 900
+shot qa1_t4_comment.png
+key C-Home
+key End
+key Left
+key Left
+key Left
+type  Display $$\int_0^1 x^2\,dx = \frac{1}{3}$$ end
+key Down
+key Down
+wait 1200
+probe math
+probe screen
+shot qa1_t5_display.png
+# undo all the way, then redo
+key C-z
+wait 300
+probe screen
+key C-z
+key C-z
+key C-z
+wait 600
+probe math
+shot qa1_t6_undo.png
+key C-S-z
+key C-S-z
+key C-S-z
+key C-S-z
+wait 900
+probe math
+probe screen
+shot qa1_t7_redo.png
+# zoom in, zoom out
+key C-=
+key C-=
+wait 1500
+probe math
+shot qa1_t8_zoom2.png
+key C--
+key C--
+key C--
+wait 1500
+probe math
+shot qa1_t9_zoomout.png
+key C-0
+wait 800
+menu View Light 2026 Theme
+wait 1500
+probe math
+shot qa1_t10_light.png
+menu View Dark 2026 Theme
+wait 1500
+probe math
+shot qa1_t11_dark.png
+key C-s
+wait 800
+probe dirty
+quit

@@ -1,0 +1,13 @@
+# QA-1: Chapter.lean (Verso): rendered roles, then typing a role in the document text
+resize 1440 900 pt
+wait 2500
+probe math
+shot qa1_v1.png
+key C-End
+key Enter
+type Typed $`\alpha + \sum_k x_k` here.
+key Up
+wait 1500
+probe math
+shot qa1_v2_typed.png
+quit
