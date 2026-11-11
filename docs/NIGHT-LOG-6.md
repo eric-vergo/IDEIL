@@ -26,3 +26,11 @@ only).
   PASS (goldens v3_0/v3_3/v3_4/v3_5/v3_6 regenerated after two identical runs), bundle-app --test --dmg OK,
   mac-menu-check PASS, mac-smoke PASS; shots `docs/qa/round7/a2/`; `/Applications` not touched. Status
   `docs/status/WP6-A2.md`.
+- 2026-11-11 00:45  A1b done on `wt-a1b` (Eric's pick `c-flip-gold-tuned` shipped as `ideil`): `c2f7ea8` brand gate
+  green on the merged tree (allow-list line entries, cherry-pickable), `b357011` icon (`mac/IDEiL.icns` renamed and
+  regenerated, `mac/logo.png`, plist / bundle / gate / docs), `ec6c769` Welcome mark (`ChromeOp.image`, mipmapped,
+  left of the title; `IDEIL_LOGO`; `R6A1bLogo` 10 checks): qa.sh PASS (full, 549 s; unit 1076, stub 2320,
+  engine-unit 303, pty 222, brand PASS), home-leak clean ×3, gui-smoke PASS, gui-regress PASS (golden `v3_0_empty`
+  regenerated after two identical runs), bundle-app --test --dmg OK, mac-menu-check PASS, mac-smoke PASS; shots
+  `docs/qa/round7/a1b/` (About panel with the new icon, Welcome, Dock sizes); `/Applications` not touched. Status
+  `docs/status/WP6-A1b.md`.
