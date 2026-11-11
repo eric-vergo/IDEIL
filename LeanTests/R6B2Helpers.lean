@@ -12,17 +12,18 @@ import Ideil.Project.ScratchFile
 import Ideil.Project.ThemeFile
 import Ideil.Project.BlueprintCache
 import Ideil.Project.Tree
+import LeanTests.Support.Check
+import LeanTests.Support.TempDir
 
 /-! Round 6 B2: the shared helpers (`Ideil/Core/Hex`, …) and, for every cluster merged into one
 home, the edge cases where the old copies differed or could have differed — pinned through the
 callers' public functions before the merge, so a later change that alters a caller's output
-fails here. Run: `lake exe ideil-b2-test` (until B4 folds it into a suite runner). -/
+fails here. Run from `LeanTests/Gui.lean`'s `main` (`lake exe ideil-gui-test`). -/
 
 namespace R6B2Helpers
 
 open Ideil.Core Ideil.Term Ideil.UI
-
-abbrev Check := String → Bool → String → IO Unit
+open LeanTests.Support (Check withTempDir)
 
 /-! ## Hex digits and colour text (B1 §1.4) -/
 
@@ -51,8 +52,8 @@ def hexTests (check : Check) : IO Unit := do
   check "hex: Markdown &#x entities either case"
     (Markdown.decodeEntities "&#x41;&#X61;&#xe9;" == "Aaé" && Markdown.decodeEntities "&#xZ1;" == "&#xZ1;") ""
   check "hex: percent-decoding either case"
-    (Ideil.Project.Serve.percentDecode "%41%c3%A9" == some "Aé" && Ideil.Project.Serve.percentDecode "%4" == none &&
-     Ideil.Project.Serve.percentDecode "%zz" == none) ""
+    (Url.percentDecode "%41%c3%A9" == some "Aé" && Url.percentDecode "%4" == none &&
+     Url.percentDecode "%zz" == none) ""
   let rx (src line : String) : Array (Nat × Nat) :=
     match Regex.compile src true with | .ok r => r.findAll line | .error _ => #[]
   check "hex: regex \\x and \\u escapes either case"
@@ -145,8 +146,8 @@ def identTests (check : Check) : IO Unit := do
 /-! ## Path helpers: the two normalisations and the two `relTo`s (B1 §1.2, Q4) -/
 
 def pathTests (check : Check) : IO Unit := do
-  let ft (p : String) : String := (FileTree.normPath p).toString
-  let st (p : String) : String := (Ideil.Project.normPath p).toString
+  let ft (p : String) : String := (Path.normPath p).toString
+  let st (p : String) : String := (Path.normPathRooted p).toString
   -- the tree's rule is textual: a leading `..` survives, `""` is `.`
   check "path: tree normPath on relative paths and \"\""
     (ft "../a" == "../a" && ft "a/../../b" == "../b" && ft "" == "." && ft "./" == "." && ft "a/./b/" == "a/b") ""
@@ -158,17 +159,17 @@ def pathTests (check : Check) : IO Unit := do
   check "path: setup normPath on absolute paths"
     (st "/a/./b/../c/" == "/a/c" && st "/" == "/" && st "//a" == "/a" && st "/a/../.." == "/") (st "/a/../..")
   check "path: setup isUnder is inclusive and normalised"
-    (Ideil.Project.isUnder "/r" "/r" && Ideil.Project.isUnder "/r/./x/../y" "/r/" && !Ideil.Project.isUnder "/rx" "/r") ""
+    (Path.isUnder "/r" "/r" && Path.isUnder "/r/./x/../y" "/r/" && !Path.isUnder "/rx" "/r") ""
   -- relTo: the tree's returns `p` outside and `""` at the root (written with a slash); git's `none`
   check "path: tree relTo"
-    (FileTree.relTo "/w" "/w/x/y" == "x/y" && FileTree.relTo "/w/" "/w/x" == "x" && FileTree.relTo "/w" "/v/y" == "/v/y" &&
-     FileTree.relTo "/w" "/w" == "/w" && FileTree.relTo "/w" "/w/" == "" && FileTree.relTo "/w" "/wx/a" == "/wx/a") ""
+    (Path.relToOr "/w/x/y" "/w" == "x/y" && Path.relToOr "/w/x" "/w/" == "x" && Path.relToOr "/v/y" "/w" == "/v/y" &&
+     Path.relToOr "/w" "/w" == "/w" && Path.relToOr "/w/" "/w" == "" && Path.relToOr "/wx/a" "/w" == "/wx/a") ""
   check "path: git relTo"
-    (Git.relTo "/r" "/r/a" == some "a" && Git.relTo "/r/" "/r/a" == some "a" && Git.relTo "/r" "/r" == none &&
-     Git.relTo "/r" "/r/" == none && Git.relTo "/r" "/rx/a" == none) ""
+    (Path.relTo? "/r/a" "/r" == some "a" && Path.relTo? "/r/a" "/r/" == some "a" && Path.relTo? "/r" "/r" == none &&
+     Path.relTo? "/r/" "/r" == none && Path.relTo? "/rx/a" "/r" == none) ""
   -- absOf: relative against cwd, then the tree's normalisation
-  check "path: tree absOf" ((FileTree.absOf "/c" "a/../b").toString == "/c/b" && (FileTree.absOf "" "a").toString == "a" &&
-    (FileTree.absOf "/c" "/x/./y").toString == "/x/y") ""
+  check "path: tree absOf" ((Path.absOf "a/../b" "/c").toString == "/c/b" && (Path.absOf "a" "").toString == "a" &&
+    (Path.absOf "/x/./y" "/c").toString == "/x/y") ""
 
 /-! ## Settings files: the path rules per file and the writes (B1 §1.7, Q5) -/
 
@@ -211,8 +212,7 @@ def settingsTests (check : Check) : IO Unit := do
   check "settings: session file name is the unpadded hex of the root's hash"
     (Session.fileName "/w" == String.ofList (Nat.toDigits 16 ("/w" : String).hash.toNat)) ""
   -- writes: the text lands, nothing is left beside it, a symlinked file stays a symlink
-  let dir ← IO.FS.createTempDir
-  try
+  withTempDir fun dir => do
     let f := dir / "sub" / "scratch"
     let ok ← ScratchFile.saveTo f #["a", "b"]
     check "settings: scratch saveTo writes the file (parent created)" (ok && (← IO.FS.readFile f) == "a\nb\n") ""
@@ -226,8 +226,6 @@ def settingsTests (check : Check) : IO Unit := do
     let ok3 ← Session.saveTo link { root := "/w" }
     check "settings: a symlinked settings file is written through the link"
       (ok3 && ((← IO.FS.readFile target).splitOn "root = /w").length == 2 && (← IO.Process.output { cmd := "test", args := #["-L", link.toString] }).exitCode == 0) ""
-  finally
-    IO.FS.removeDirAll dir
 
 /-! ## Lean declaration heads: one table for Search, Sorries and the outline (B1 §1.9, Q2)
 
@@ -315,17 +313,8 @@ def commentTests (check : Check) : IO Unit := do
      (toggleIn "r.md" "x").buf.lines == #["x"] && (toggleIn "n.txt" "x").buf.lines == #["x"]) j.message
   check "Q8: Comment.isCommented with a prefix" (Ideil.Edit.Comment.isCommented "  # a" "#" && !Ideil.Edit.Comment.isCommented "  # a") ""
 
-end R6B2Helpers
-
-open R6B2Helpers in
-def main : IO UInt32 := do
-  let passed ← IO.mkRef 0
-  let failed ← IO.mkRef 0
-  let check : Check := fun name ok detail => do
-    if ok then passed.modify (· + 1)
-    else
-      failed.modify (· + 1)
-      IO.eprintln s!"FAIL: {name}{if detail.isEmpty then "" else ": " ++ detail}"
+/-- Every check of this file, in order (called by `ideil-gui-test`). -/
+def run (check : Check) : IO Unit := do
   hexTests check
   kvTests check
   textTests check
@@ -337,5 +326,5 @@ def main : IO UInt32 := do
   panelRingTests check
   linkTests check
   commentTests check
-  IO.println s!"b2 helpers: {← passed.get} passed, {← failed.get} failed"
-  return if (← failed.get) == 0 then 0 else 1
+
+end R6B2Helpers

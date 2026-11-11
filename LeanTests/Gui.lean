@@ -61,6 +61,7 @@ import LeanTests.R6A3Find  -- round 6 A3
 import LeanTests.R6A4Resize  -- round 6 A4
 import LeanTests.R6A1bLogo  -- round 6 A1b
 import LeanTests.R6D1Help  -- round 6 D1
+import LeanTests.R6B2Helpers  -- round 6 B2
 
 /-! GUI slice tests on the recording backend (no window). Run: `lake exe ideil-gui-test`. -/
 
@@ -329,7 +330,7 @@ def main : IO UInt32 := do
   let _ ← Stub.take tr
   let some ts2 ← step tb {} { ts1 with prev := none } | check r "tree full frame" false; return 1
   let log ← Stub.take tr
-  let rootName := (FileTree.normPath ttmp).fileName.getD ""
+  let rootName := (Path.normPath ttmp).fileName.getD ""
   check r "Ctrl-B shows the tree" (ts2.st.prefs.sidebar &&
     ((runs log).any fun l => (l.splitOn s!"▾ {rootName}").length > 1) &&
     ((runs log).any fun l => (l.splitOn "▸ sub").length > 1) &&
@@ -337,7 +338,7 @@ def main : IO UInt32 := do
   -- rows: 0 root, 1 sub, 2 a.lean, 3 zz.lean
   let click : Mouse := { kind := .press, button := .left, col := 4, row := 3 }
   let (_, cc) := update ts2.st (.mouse click)
-  check r "click on a row emits openFile" (cc == #[.openFile (FileTree.normPath ttmp / "zz.lean")]) s!"{repr cc}"
+  check r "click on a row emits openFile" (cc == #[.openFile (Path.normPath ttmp / "zz.lean")]) s!"{repr cc}"
   tr.mouseRef.set #[click]
   let some ts3 ← step tb {} ts2 | check r "tree click step" false; return 1
   check r "click opens the file in a tab" (ts3.st.docs.size == 2 && ts3.st.buf.lines == #["def zz := 2"])
@@ -483,6 +484,7 @@ def main : IO UInt32 := do
   R6A4Resize.run ck  -- round 6 A4: live resize
   R6F1Fixes.run ck  -- round 6 F-1: the QA-1 fixes
   R6D1Help.run ck  -- round 6 D1: keyed servers, the Help menu
+  R6B2Helpers.run ck  -- round 6 B2: the shared production helpers
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1
