@@ -14,6 +14,7 @@
 # Usage: bash scripts/gui-regress.sh [out-dir] [--update-goldens]   (default /tmp/ideil-gui-regress)
 #   --update-goldens: rewrite tests/gui/golden/*.png from this run (WP5-T1b; review them before committing)
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "gui-regress: SKIP (not macOS)"; exit 0; }
@@ -23,6 +24,9 @@ out="${1:-/tmp/ideil-gui-regress}"
 mkdir -p "$out"
 fail=0
 
+# round 6 T0: a probe that crashes or prints nothing is a FAIL (on a 1x display before T0 the infoview probe's
+# rectangle fell outside the shot and the comparison errored into a pass)
+isnum() { local v; for v in "$@"; do case "$v" in ''|*[!0-9]*) return 1;; esac; done; }
 run() {  # run <script> <fixture>   (RUN_ENV: extra "K=V" settings for the app)
   local res code
   res="$(GUI_DRIVE_ENV="${RUN_ENV:-}" GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_REGRESS_TIMEOUT:-60}" \
@@ -41,7 +45,8 @@ if [ -f "$out/qa6_a12_start.png" ] && [ -f "$out/qa6_a12_nosidebar.png" ]; then
   read -r ex en <<<"$(python3 tests/gui/png_probe.py maxcol "$out/qa6_a12_start.png" 42 43 44 112)"
   after="$(python3 tests/gui/png_probe.py count "$out/qa6_a12_nosidebar.png" "$ex" 42 43 44)"
   echo "qa6_a12: edge column x=$ex had $en line pixels, after Ctrl-B $after"
-  if [ "$en" -lt 200 ] || [ "$after" -gt 40 ]; then echo "FAIL qa6_a12: sidebar line left after Ctrl-B"; fail=1; fi
+  if ! isnum "$en" "$after"; then echo "FAIL qa6_a12: the pixel probe gave no number"; fail=1
+  elif [ "$en" -lt 200 ] || [ "$after" -gt 40 ]; then echo "FAIL qa6_a12: sidebar line left after Ctrl-B"; fail=1; fi
 fi
 
 run qa6_a01_glyphs.txt wide.lean
@@ -60,7 +65,8 @@ if [ -f "$out/infoview_click_open.png" ] && [ -f "$out/infoview_click_collapsed.
   before="$(python3 tests/gui/png_probe.py inkpt "$out/infoview_click_open.png" 0 490 103 740 281)"
   after="$(python3 tests/gui/png_probe.py inkpt "$out/infoview_click_collapsed.png" 0 490 103 740 281)"
   echo "infoview_click: goal-row ink $before before the click, $after after"
-  if [ "$before" -lt 1000 ] || [ "$after" -gt 50 ]; then echo "FAIL infoview_click: the click did not collapse Tactic state"; fail=1; fi
+  if ! isnum "$before" "$after"; then echo "FAIL infoview_click: the pixel probe gave no number"; fail=1
+  elif [ "$before" -lt 1000 ] || [ "$after" -gt 50 ]; then echo "FAIL infoview_click: the click did not collapse Tactic state"; fail=1; fi
 fi
 
 # Round 5 V2: Dark 2026, the GUI default (tests/gui/v2_dark2026_mouse.txt on theme_sample.lean, chrome
@@ -77,7 +83,7 @@ if [ -f "$out/v2_editor.png" ] && [ -f "$out/v2_palette.png" ]; then
   v2fail=0
   v2check() {  # v2check <name> <value> <op> <limit>
     echo "v2_dark2026: $1 = $2 (want $3 $4)"
-    if ! [ "$2" "-$3" "$4" ]; then v2fail=1; fi
+    if ! isnum "$2" || ! [ "$2" "-$3" "$4" ]; then v2fail=1; fi
   }
   v2check editor-bg "$(v2near "$out/v2_editor.png" 1200 800 420 1150 700 18 19 20 2)" ge 900
   v2check sidebar-bg "$(v2near "$out/v2_editor.png" 1200 60 560 230 620 25 26 27 2)" ge 900

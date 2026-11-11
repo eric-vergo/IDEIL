@@ -6,7 +6,8 @@
 # 1440 x 900 points, Dark 2026, engine off; then compares each shot with tests/gui/golden/<name>.png
 # (tests/gui/golden_cmp.py: per channel ±8, ≤ 0.5 % of the unmasked pixels at point resolution). Masked: the text
 # cursor (blink), the status bar card (`@card:status`: the check's timing, and V5 still changes its right group).
-# Retina only: on a non-2x display the shots have another size, so the comparison is skipped with a message.
+# Round 6 T0: the app runs with IDEIL_GUI_SCALE=2, so the shots are 2x on any display (a 2x offscreen frame on a
+# 1x display, docs/decisions/WP6-T0-display.md); a shot of another size is a FAIL, not a skip.
 #   bash tests/gui/golden.sh [out-dir]                    compare (exit 1 on a difference; diff PNGs in out-dir)
 #   bash tests/gui/golden.sh [out-dir] --update-goldens   rewrite tests/gui/golden/*.png from this run
 #   GOLDEN_ENV: extra "K=V …" settings for the app (a mutation check: GOLDEN_ENV=IDEIL_UI_TEXT=stb must fail).
@@ -29,7 +30,7 @@ run() {
   (cd "$base" && env IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG="$base/ui.conf" IDEIL_THEME=off IDEIL_GIT=off \
     IDEIL_TRASH=off IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off \
     IDEIL_BLUEPRINT_CACHE=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$root/tests/gui/$script" IDEIL_GUI_SHOT_DIR="$out" \
-    ${GOLDEN_ENV:-} "$root/.lake/build/bin/ideil-gui" "$@" >"$log" 2>&1) &
+    IDEIL_GUI_SCALE=2 ${GOLDEN_ENV:-} "$root/.lake/build/bin/ideil-gui" "$@" >"$log" 2>&1) &
   local pid=$!
   ( sleep "${GOLDEN_TIMEOUT:-120}"; kill "$pid" 2>/dev/null ) </dev/null >/dev/null 2>&1 &
   local dog=$!
@@ -51,7 +52,7 @@ shots=(v3_1_project v3_2_split_tabs v3_3_problems v3_4_palette v3_5_tab_menu v3_
 cur1=(); while IFS= read -r l; do cur1+=("$l"); done < <(sed -n 's/^probe cursorpt	//p' "$out/golden.log")
 cur0=(); while IFS= read -r l; do cur0+=("$l"); done < <(sed -n 's/^probe cursorpt	//p' "$out/golden_empty.log")
 w="$(python3 -c "import sys; sys.path.insert(0,'tests/gui'); from png_probe import read_png; print(read_png('$out/v3_1_project.png')[0])")"
-if [ "$w" != 2880 ]; then echo "golden: SKIP (the shots are $w pixels wide, not 2880: not a 2x Retina display)"; exit 0; fi
+if [ "$w" != 2880 ]; then echo "golden: FAIL (the shots are $w pixels wide, not 2880: IDEIL_GUI_SCALE=2 did not take)"; exit 1; fi
 fail=0
 cmp1() {  # cmp1 <name> <log> <cursor "x y" or none>
   local n="$1" log="$2" c="$3" cm=()

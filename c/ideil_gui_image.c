@@ -48,7 +48,7 @@ void ideil_gui_replay_images(float k) {
     float tw = (float)t->tex.width, th = (float)t->tex.height;
     float s = sc ? sc / 100.0f * k : (a.width / tw < a.height / th ? a.width / tw : a.height / th);
     Rectangle d = {a.x + (a.width - tw * s) / 2, a.y + (a.height - th * s) / 2, tw * s, th * s};
-    BeginScissorMode((int)a.x, (int)a.y, (int)a.width, (int)a.height);
+    ideil_gui_scissor((int)a.x, (int)a.y, (int)a.width, (int)a.height);
     /* round 5 V7: VS Code's transparency grid behind the picture (16 pt, the 8 pt squares top right and
      * bottom left in rgb 20 on a dark editor, 230 on a light one); pixelated from 300 % (VS Code's 3) */
     int light = g_clear.r + g_clear.g + g_clear.b > 384; Color q = light ? (Color){230, 230, 230, 255} : (Color){20, 20, 20, 255};

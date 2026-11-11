@@ -12,14 +12,14 @@
 void ideil_gui_on_main(void (^b)(void)); void ideil_gui_wake(void); NSWindow *ideil_webview_main(void);
 int ideil_imgmem_info(const char *key, int *w, int *h, float *scale);  /* c/ideil_gui_imgmem.c */
 void ideil_imgmem_put(const char *key, unsigned char *px, int w, int h, float base, float scale);
-static WKWebView *g_v; static int g_state;  /* 0 none, 1 loading, 2 ready, 3 failed */
+static WKWebView *g_v; static int g_state;  /* 0 none, 1 loading, 2 ready, 3 failed */ void ideil_gui_wk_scale(void *view); double ideil_gui_wk_div(double screen);  /* T0 */
 static NSMutableArray *g_queue, *g_res; static BOOL g_busy;
 static void push(NSString *key, int ok, double w, double h, NSString *err) {
   [g_res addObject:[NSString stringWithFormat:@"%@\t%d\t%d\t%d\t%@", key, ok, (int)ceil(w), (int)ceil(h),
     [[err ?: @"" componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet] componentsJoinedByString:@" "]]];
   ideil_gui_wake(); }
 void ideil_gui_math_lost(const char *key) { if (g_res) push(@(key), 2, 0, 0, @""); }
-static float scaleNow(void) { const char *e = getenv("IDEIL_GUI_SCALE"); if (e && !strcmp(e, "1")) return 1;
+static float scaleNow(void) { const char *e = getenv("IDEIL_GUI_SCALE"); if (e && !strcmp(e, "1")) return 1; if (e && !strcmp(e, "2")) return 2;
   CGFloat k = ideil_webview_main().backingScaleFactor; return k > 0 ? (float)k : (float)NSScreen.mainScreen.backingScaleFactor; }
 /* The snapshot as straight-alpha RGBA cropped to its ink (a 1 px margin), to the cache. */
 static void store(NSDictionary *it, NSDictionary *q, NSImage *img, float k) {
@@ -50,7 +50,7 @@ static void batch(void); static void shoot(NSArray *items, NSArray *rects, float
     if (!q || err.length) { push(it[@"key"], 0, 0, 0, err); done(); continue; }
     WKSnapshotConfiguration *c = [WKSnapshotConfiguration new]; c.afterScreenUpdates = YES;
     c.rect = NSMakeRect([q[@"x"] doubleValue], [q[@"y"] doubleValue], [q[@"w"] doubleValue], [q[@"h"] doubleValue]);
-    c.snapshotWidth = @(c.rect.size.width * k / NSScreen.mainScreen.backingScaleFactor);
+    c.snapshotWidth = @(c.rect.size.width * k / ideil_gui_wk_div(NSScreen.mainScreen.backingScaleFactor));  /* T0 */
     [g_v takeSnapshotWithConfiguration:c completionHandler:^(NSImage *img, NSError *e) {
       @autoreleasepool { store(it, q, img, k); } done(); }]; } }
 static void batch(void) {
@@ -78,7 +78,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_math_init(b_lean_obj_arg dir, lean_obj_arg w)
     g_queue = [NSMutableArray array]; g_res = [NSMutableArray array]; g_nav = [IdeilMathNav new];
     WKWebViewConfiguration *c = [WKWebViewConfiguration new]; c.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
     g_v = [[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 2400, 6000) configuration:c];
-    [g_v setValue:@NO forKey:@"drawsBackground"]; g_v.navigationDelegate = g_nav; g_state = 1; ok = 1;
+    [g_v setValue:@NO forKey:@"drawsBackground"]; g_v.navigationDelegate = g_nav; g_state = 1; ok = 1; ideil_gui_wk_scale((__bridge void *)g_v);  /* T0 */
     NSURL *u = [NSURL fileURLWithPath:p]; [g_v loadFileURL:u allowingReadAccessToURL:u.URLByDeletingLastPathComponent]; }});
   return lean_io_result_mk_ok(lean_box(ok)); }
 /* Queue a formula (a key already cached answers at once); `rgba` 0xRRGGBBAA, `size` CSS px = points. */

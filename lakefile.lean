@@ -132,6 +132,7 @@ c_objects leanRaylib
   | ideil_gui_px_o "ideil_gui_px.c"
   | ideil_gui_icons_o "ideil_gui_icons.c"
   | ideil_gui_tiles_o "ideil_gui_tiles.c"  -- round 5 V3: the canvas tile by tile, the cursor at a point
+  | ideil_gui_scale_o "ideil_gui_scale.c"  -- round 6 T0 (WP6-T0-display.md): `IDEIL_GUI_SCALE=2`, a 2x offscreen frame on a 1x display
   | ideil_gui_shape_o "ideil_gui_shape.c"  -- round 5 V4: anti-aliased rounded rectangles
   | ideil_gui_uitext_o "ideil_gui_uitext.c"  -- round 5 V4: UI text from CoreText glyphs (atlas in C, raster in ObjC)
   | ideil_gui_monotext_o "ideil_gui_monotext.c"
@@ -213,6 +214,7 @@ lean_exe «ideil-gui» where
     ideil_gui_webtest_o,  -- WP5-T1b
     ideil_gui_ui_o, ideil_gui_px_o, ideil_gui_icons_o,  -- round 5 V1
     ideil_gui_tiles_o,  -- round 5 V3
+    ideil_gui_scale_o,  -- round 6 T0
     ideil_gui_shape_o, ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o, ideil_gui_titlebar_o,  -- round 5 V4
     ideil_gui_r6_a]  -- round 6 M2 (math, imgmem) and A3 (webview5, inject2), one archive
   -- `-e`: start at the trampoline in c/ideil_gui_main.c (see docs/decisions/WP-14-main-thread.md).

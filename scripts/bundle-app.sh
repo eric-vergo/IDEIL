@@ -30,6 +30,7 @@
 # --no-docs leaves the manual out (Help ▸ Documentation then says it is not built)
 # CODESIGN_IDENTITY (or IDEIL_SIGN_IDENTITY) overrides the ad-hoc signature ("-"), see docs/MAC-APP.md; RAYLIB_PREFIX as in the lakefile.
 set -eu
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 # shellcheck disable=SC1091
