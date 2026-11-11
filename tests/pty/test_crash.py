@@ -49,7 +49,7 @@ class CrashTest(unittest.TestCase):
         env = dict(env, IDEIL_RECOVERY="on")
         a = RawLog(path, cols, rows, env=env)
         self.apps.append(a)
-        a.wait_for(r"IDEIL  ")
+        a.wait_for(r"IDEiL  ")
         return a
 
     def tty_flags(self, a):
@@ -121,7 +121,7 @@ class CrashTest(unittest.TestCase):
         self.wait_dead(a, timeout=60)
         self.assert_restored(a)
         raw = bytes(a.raw)
-        self.assertTrue(b"IDEIL crashed (details" in raw, "no crash notice")
+        self.assertTrue(b"IDEiL crashed (details" in raw, "no crash notice")
         # WP-13: the notice names this process's own log
         self.assertIn(b"ideil-stderr-%d.log" % a.pid, raw)
         # Lean's stack dump went to /tmp/ideil-crash.log, not the terminal
@@ -286,7 +286,7 @@ class CrashTest(unittest.TestCase):
         a.wait_for(r"\| supervised ✗", timeout=60)
         time.sleep(3)
         self.assertTrue(a.proc.isalive(), "the editor died with the worker")
-        self.assertFalse(b"IDEIL crashed" in bytes(a.raw))
+        self.assertFalse(b"IDEiL crashed" in bytes(a.raw))
         self.assertIn("-- mine", a.text())
 
     def test_line_guard_uses_external(self):

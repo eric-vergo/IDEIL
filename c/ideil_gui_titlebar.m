@@ -1,11 +1,11 @@
-/* IDEIL unified title bar (round 5 V4, docs/decisions/WP5-V4-titlebar.md), linked only into
+/* IDEiL unified title bar (round 5 V4, docs/decisions/WP5-V4-titlebar.md), linked only into
  * ideil-gui. Objective-C, ARC. Under 100 lines; see docs/PURITY.md. VS Code on macOS draws one
- * 32 point title row with the traffic lights inset in it (`titleBarStyle: hiddenInset`); IDEIL kept
+ * 32 point title row with the traffic lights inset in it (`titleBarStyle: hiddenInset`); IDEiL kept
  * the native 28 point title bar above its own 32 point row. Here (unless IDEIL_TITLEBAR=native) the
  * window gets a full-size content view under a transparent, title-less title bar, so the GLFW view
- * (the whole frame) draws IDEIL's title row at the top and the traffic lights sit over its left
+ * (the whole frame) draws IDEiL's title row at the top and the traffic lights sit over its left
  * end, centred in its 32 points. The title bar's own view would handle presses there as window
- * drags; a local event monitor takes presses in the top 32 points first: on an IDEIL control (the
+ * drags; a local event monitor takes presses in the top 32 points first: on an IDEiL control (the
  * rectangles Lean sends, `ideil_gui_title_nodrag`) the press goes on to GLFW as usual, elsewhere it
  * drags the window (`performWindowDragWithEvent:`) and a double press zooms or minimises (the
  * user's "double-click a window's title bar" setting). In full screen there is no inset. */
@@ -81,7 +81,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_window_focused(lean_obj_arg w) {
   ideil_gui_on_main(^{ NSWindow *x = (__bridge NSWindow *)GetWindowHandle(); if (x) r = x.isKeyWindow; });
   return lean_io_result_mk_ok(lean_box(r));
 }
-/* The IDEIL controls in the title row: `a` holds x y w h (points) per rectangle. */
+/* The IDEiL controls in the title row: `a` holds x y w h (points) per rectangle. */
 LEAN_EXPORT lean_obj_res ideil_gui_title_nodrag(b_lean_obj_arg a, lean_obj_arg w) {
   size_t n = lean_array_size(a) / 4; if (n > NRECT) n = NRECT;
   NSRect *rs = malloc(sizeof(NSRect) * (n ? n : 1));

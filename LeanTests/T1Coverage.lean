@@ -147,7 +147,7 @@ def part3 (check : Check) : IO Unit := do
     (m.name == "Bom" && mb.isEmpty && (ThemeSpec.ofText "\uFEFFname = Bom\n").name == "Bom") s!"{m.name} {mb}"
   check "T1 session / UI config: a UTF-8 BOM is skipped too (T5-01)"
     ((Session.ofText "\uFEFFversion = 1\nroot = /w\n").isSome &&
-     Session.ignoreReason "\uFEFFversion = 2\n" == "version 2 (this IDEIL reads version 1)" &&
+     Session.ignoreReason "\uFEFFversion = 2\n" == "version 2 (this IDEiL reads version 1)" &&
      (UIConfig.ofText "\uFEFFsidebarWidth = 33\n").sidebarWidth == 33) ""
 
 /-- Part 4: commands with no behaviour check elsewhere. The GUI zoom from the menu (smaller,

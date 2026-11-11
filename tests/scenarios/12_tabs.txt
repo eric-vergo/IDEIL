@@ -7,27 +7,27 @@ write $TMP/b.lean def b := 2\n
 open $TMP/a.lean $TMP/b.lean
 expect_row 0 ^ a\.lean  b\.lean$
 expect_row 1 ^   1  def a := 1$
-expect_row -1 ^IDEIL  .*a\.lean  \[1/2\]  Ln 1, Col 1
+expect_row -1 ^IDEiL  .*a\.lean  \[1/2\]  Ln 1, Col 1
 key C-PgDn
-expect_row -1 ^IDEIL  .*b\.lean  \[2/2\]  Ln 1, Col 1
+expect_row -1 ^IDEiL  .*b\.lean  \[2/2\]  Ln 1, Col 1
 expect_row 1 ^   1  def b := 2$
 type x
 expect_row 0 ^ a\.lean  b\.lean\*$
-expect_row -1 ^IDEIL  .*b\.lean\*  \[2/2\]  Ln 1, Col 2
+expect_row -1 ^IDEiL  .*b\.lean\*  \[2/2\]  Ln 1, Col 2
 key C-w
 expect Unsaved changes in b\.lean\. Ctrl-W again closes, Esc cancels
 key Esc
 expect_not Unsaved changes in b\.lean
 expect_row 0 ^ a\.lean  b\.lean\*$
 key A-1
-expect_row -1 ^IDEIL  .*a\.lean  \[1/2\]
+expect_row -1 ^IDEiL  .*a\.lean  \[1/2\]
 expect_row 1 ^   1  def a := 1$
 key C-PgUp
-expect_row -1 ^IDEIL  .*b\.lean\*  \[2/2\]  Ln 1, Col 2
+expect_row -1 ^IDEiL  .*b\.lean\*  \[2/2\]  Ln 1, Col 2
 key C-PgDn
-expect_row -1 ^IDEIL  .*a\.lean  \[1/2\]
+expect_row -1 ^IDEiL  .*a\.lean  \[1/2\]
 # a clean tab closes at once; with one document left the tab bar goes away
 key C-w
-expect_row -1 ^IDEIL  .*b\.lean\*  Ln 1, Col 2
+expect_row -1 ^IDEiL  .*b\.lean\*  Ln 1, Col 2
 expect_row 0 ^   1  xdef b := 2$
 shot tabs

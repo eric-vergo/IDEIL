@@ -106,7 +106,7 @@ def pure1 (check : Check) : IO Unit := do
   check "B9 verdict: the generator / document module changed → stale, all" ((verdict { fp with total := "u", top := "q" } (some (5, 200, 0)) (some rec_)) matches .stale _ true _) ""
   check "B9 verdict: no record, site older than an input → stale, all" ((verdict { fp with newest := (300, 0) } (some (5, 200, 0)) none) matches .stale _ true _) ""
   check "B9 verdict: no record, site newer than every input → fresh (adopted)" (verdict fp (some (5, 200, 0)) none == .fresh true) ""
-  check "B9 verdict: inputs changed, then the site was rebuilt outside IDEIL (newer) → adopted"
+  check "B9 verdict: inputs changed, then the site was rebuilt outside IDEiL (newer) → adopted"
     (verdict { fp with total := "u", chapters := #[("Ch1", "1x"), ("Ch2", "2")] } (some (6, 400, 0)) (some rec_) == .fresh true) ""
   check "B9 verdict: same inputs, the site changed but is older than an input → stale, all"
     ((verdict { fp with newest := (500, 0) } (some (6, 400, 0)) (some rec_)) matches .stale _ true _) ""
@@ -173,7 +173,7 @@ def project (check : Check) : IO Unit := do
     flip "the document module" (write (root / "blueprint" / "Book.lean") "import VersoBlueprint\nimport Ch1\nimport Ch2\n#doc (Manual) \"The Book\" =>\n")
       (write (root / "blueprint" / "Book.lean") "import VersoBlueprint\nimport Ch1\nimport Ch2\n#doc (Manual) \"Book\" =>\n") none
     let fpF ← compute ws info #["--reproducible"]
-    check "B9 fingerprint flips: the generator flags IDEIL passes" (fpF.total != fp1.total && fpF.global != fp1.global) ""
+    check "B9 fingerprint flips: the generator flags IDEiL passes" (fpF.total != fp1.total && fpF.global != fp1.global) ""
     let fpBack ← compute ws info #[]
     check "B9 fingerprint: every input restored → the first fingerprint again" (fpBack.total == fp1.total) ""
     -- a newly imported file joins the closure
@@ -199,7 +199,7 @@ def project (check : Check) : IO Unit := do
     write (root / "_out" / "site" / "html-multi" / "-verso-data" / "blueprint-manifest.json") "{\"rebuilt\": 1}\n"
     let v3 ← BlueprintCache.check ws info #[]
     let v4 ← BlueprintCache.check ws info #[]
-    check "B9 check: the site rebuilt outside IDEIL after the edit → fresh (adopted), then recorded (fresh)" (v3 == .fresh true && v4 == .fresh false)
+    check "B9 check: the site rebuilt outside IDEiL after the edit → fresh (adopted), then recorded (fresh)" (v3 == .fresh true && v4 == .fresh false)
       s!"{verdictText v3} {verdictText v4}"
     Ideil.Rt.IO.removeAll (root / "_out")
     let v5 ← BlueprintCache.check ws info #[]

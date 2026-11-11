@@ -4,7 +4,7 @@ import Ideil.UI.PxThemeEd
 # The image tab's chrome in pixels (round 5 V6)
 
 `docs/decisions/WP5-V6-panel.md` (image viewer). VS Code's image preview has no toolbar of its own
-(its zoom is a status bar item); IDEIL keeps its row of controls, drawn as VS Code's toolbar
+(its zoom is a status bar item); IDEiL keeps its row of controls, drawn as VS Code's toolbar
 actions: `screen-full` (Fit), `1:1` as a small text action (no codicon names it), `zoom-in`,
 `zoom-out`, each a 22 point action on the first row standing for its `[…]` cells (the cell rules,
 the hand pointer and the scripts' cells keep working); the scale (`fit`, `150%`) and the info row

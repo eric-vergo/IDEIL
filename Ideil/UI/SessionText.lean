@@ -144,7 +144,7 @@ def ofText (t : String) : Option Session := ofLines (t.splitOn "\n").toArray
 def ignoreReason (t : String) : String :=
   let kv := ((t.splitOn "\n").toArray.modify 0 fun l => if l.startsWith "\uFEFF" then (l.drop 1).toString else l).toList.filterMap fun l => splitKV l.trimAscii.toString  -- B7 (T5-01)
   match kv.find? (·.1 == "version") with
-  | some (_, v) => if v != "1" then s!"version {v} (this IDEIL reads version 1)" else "unreadable (no root line)"
+  | some (_, v) => if v != "1" then s!"version {v} (this IDEiL reads version 1)" else "unreadable (no root line)"
   | none => "unreadable (no version line)"
 
 end Session

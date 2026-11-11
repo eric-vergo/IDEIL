@@ -67,7 +67,7 @@ class _Mathlib:
         t0 = time.time()
         a = App(BASIC, COLS, ROWS, env={"IDEIL_ENGINE": self.ENGINE, "IDEIL_DEBOUNCE_MS": "0"})
         self.apps.append(a)
-        a.wait_for(r"IDEIL  ", timeout=20)
+        a.wait_for(r"IDEiL  ", timeout=20)
         a.wait_until(lambda x: (self.ENGINE + " ✓") in x.row(STATUS_ROW), "engine idle", IDLE_TIMEOUT)
         log("%s: open Check/Basic.lean to idle %.2f s, app RSS %d MB"
             % (self.ENGINE, time.time() - t0, a.proc_rss() // 1024))

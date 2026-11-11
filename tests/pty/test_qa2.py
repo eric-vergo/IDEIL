@@ -34,17 +34,17 @@ class QA2Test(unittest.TestCase):
         e.update(env)
         a = App(self.path, cols, rows, env=e)
         self.apps.append(a)
-        a.wait_for(r"IDEIL  ")
+        a.wait_for(r"IDEiL  ")
         return a
 
     def test_shrink_grow_one_tick_repaints(self):
         """QA1-12: a shrink and a grow back to the same size inside one 100 ms tick left the
         cut-off rows (and the status bar) blank until Ctrl-L. SIGWINCH now forces a repaint."""
         a = self.open()
-        a.wait_until(lambda x: "IDEIL  " in x.row(29), "status bar", 5)
+        a.wait_until(lambda x: "IDEiL  " in x.row(29), "status bar", 5)
         a.resize(50, 10)
         a.resize(90, 30)  # same tick: the app sees no size change
-        a.wait_until(lambda x: "IDEIL  " in x.row(29), "status bar after shrink+grow", 3)
+        a.wait_until(lambda x: "IDEiL  " in x.row(29), "status bar after shrink+grow", 3)
         a.wait_until(lambda x: "def d20 " in x.text(), "rows below the shrunk height", 3)
 
     def test_stderr_log_per_process(self):

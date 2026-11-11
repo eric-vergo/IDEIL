@@ -1,4 +1,4 @@
-/* IDEIL GUI on-demand fallback glyphs (F-A, QA6-A01), linked only into ideil-gui. Under 100
+/* IDEiL GUI on-demand fallback glyphs (F-A, QA6-A01), linked only into ideil-gui. Under 100
  * lines; see docs/PURITY.md. The fixed fonts of c/ideil_gui_font.c cover the Lean ranges; a code
  * point none of them has (CJK, Hangul, subscript letters like ₖ, ...) is remembered here, and the
  * next frame (ideil_gui_begin) reloads small fonts holding exactly the remembered code points from

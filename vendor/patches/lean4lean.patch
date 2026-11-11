@@ -388,7 +388,7 @@ index e572d41..99f537f 100644
 -name = "batteries"
 -git = "https://github.com/leanprover-community/batteries"
 -rev = "v4.33.0-rc2"
-+# IDEIL: the Batteries requirement is dropped; `Lean4Lean` and `lean4lean` build without it.
++# IDEiL: the Batteries requirement is dropped; `Lean4Lean` and `lean4lean` build without it.
 +# `Lean4Lean.Theory`/`Lean4Lean.Verify`/`Lean4Lean.Tests` still import Batteries and do not build here.
 +defaultTargets = ["Lean4Lean", "lean4lean"]
  

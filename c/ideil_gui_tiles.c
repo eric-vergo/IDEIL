@@ -1,4 +1,4 @@
-/* IDEIL GUI composed window (round 5 V3, docs/decisions/WP5-V3-chrome.md), linked only into
+/* IDEiL GUI composed window (round 5 V3, docs/decisions/WP5-V3-chrome.md), linked only into
  * ideil-gui. Under 100 lines; see docs/PURITY.md. The canvas holds the reducer's uniform cell grid;
  * the window shows it tile by tile: each tile is a block of cells (canvas pixels) drawn at a point
  * of the window (Lean's `PxLayout.tiles`, placed between VS Code's cards). Without tiles (pixel

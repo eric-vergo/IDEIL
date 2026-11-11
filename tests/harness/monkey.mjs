@@ -151,7 +151,7 @@ async function main() {
     }
     if (!port) throw new Error("daemon did not start; see " + path.join(work, "daemon.log"));
     await call("POST", "/start", { cmd: BIN, args: [file], cols: COLS, rows: ROWS, env, cwd: ROOT });
-    const ready = await call("POST", "/expect", { regex: "IDEIL  ", timeout: 15000 });
+    const ready = await call("POST", "/expect", { regex: "IDEiL  ", timeout: 15000 });
     if (!ready.ok) throw new Error("app never drew its status bar");
     await check();
     const t0 = Date.now();

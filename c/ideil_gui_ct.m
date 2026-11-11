@@ -1,4 +1,4 @@
-/* IDEIL GUI UI glyphs through CoreText (round 5 V4, docs/decisions/WP5-V4-text.md), linked only
+/* IDEiL GUI UI glyphs through CoreText (round 5 V4, docs/decisions/WP5-V4-text.md), linked only
  * into ideil-gui. Under 100 lines; see docs/PURITY.md. VS Code's UI text is Chromium's: the system
  * font (`-apple-system`: SF Pro, its optical size for the point size: SF Pro Text at 13) laid out
  * with the font's tracking and rasterised by CoreText with font smoothing (the stem darkening macOS

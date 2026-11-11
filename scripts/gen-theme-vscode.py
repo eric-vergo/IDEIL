@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate Ideil/UI/ThemeVsCode.lean: the VS Code colours of IDEIL's theme slots (round 5 V2).
+"""Generate Ideil/UI/ThemeVsCode.lean: the VS Code colours of IDEiL's theme slots (round 5 V2).
 
 Every value is read from the VS Code installed on this Mac (read-only):
   * the theme files of extensions/theme-defaults/themes (the `include` chain: 2026-dark.json ->
@@ -137,7 +137,7 @@ class Col:
 
 
 def blend_hex(fg_hex, base_hex):
-    """IDEIL's pre-blend (ThemeVsCode.blend): `out = round((c·a + base·(255 − a)) / 255)` per
+    """IDEiL's pre-blend (ThemeVsCode.blend): `out = round((c·a + base·(255 − a)) / 255)` per
     channel with the alpha byte `a` as written; an opaque colour is returned as is."""
     s = fg_hex.lstrip("#")
     if len(s) != 8:
@@ -390,7 +390,7 @@ class Theme:
 # ---------------------------------------------------------------------------------------------
 # The mapping: slot -> (fg key, bg key, flags, base key for alpha, note)
 #   a key "tm:<scopes>" is a TextMate token colour of the Lean scope stack <scopes>;
-#   "=:<hex>" is an IDEIL-only value; "alpha:<key>:<AA>" is <key> at alpha AA (IDEIL-only roles);
+#   "=:<hex>" is an IDEiL-only value; "alpha:<key>:<AA>" is <key> at alpha AA (IDEiL-only roles);
 #   "" is none (the terminal / editor default).
 
 LEAN = "source.lean4 "
@@ -593,7 +593,7 @@ PRESETS = [("dark2026", "2026-dark.json"), ("darkModern", "dark_modern.json"),
            ("light2026", "2026-light.json"), ("darkPlusVs", "dark_plus.json"),
            ("lightPlusVs", "light_plus.json")]
 
-# IDEIL fallbacks when VS Code has no colour at all (null: "not drawn") for a key in a theme
+# IDEiL fallbacks when VS Code has no colour at all (null: "not drawn") for a key in a theme
 NULL_FALLBACK = {
     "terminal.background": "panel.background",
     "terminalCursor.foreground": "terminal.foreground",

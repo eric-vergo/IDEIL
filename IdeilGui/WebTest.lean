@@ -12,7 +12,7 @@ Actions (`action`):
 
 | verb | does | answers |
 |---|---|---|
-| `click <css>` | scrolls the first match into view and clicks it (a link navigates: `lean:` links become IDEIL jumps) | `clicked <tag>` / `missing` |
+| `click <css>` | scrolls the first match into view and clicks it (a link navigates: `lean:` links become IDEiL jumps) | `clicked <tag>` / `missing` |
 | `clicktext <text>` | the first visible link / button / summary / label whose text contains `<text>` | as `click` |
 | `type <text>` | appends to the focused field (else the find bar's input), fires `input` | the field's value |
 | `key <Enter|S-Enter|Esc>` | a `keydown` on the focused field (else the find bar's input) | `key` |

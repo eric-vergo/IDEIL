@@ -138,8 +138,8 @@ def run (check : Check) : IO Unit := do
     (dv.cur.kind.isDiff && (layout dv).infoview.isEmpty && !(layout dv0).infoview.isEmpty && dv.prefs.infoview) ""
   -- QA6-513: the GUI status bar starts one cell in
   let g := { State.ofDoc (docAt "/w/a.lean" "def a := 1") 120 40 with isGui := true }
-  check "GUI status bar: one cell of padding (QA6-513)" ((statusText g).startsWith " IDEIL" &&
-    (statusText { g with isGui := false }).startsWith "IDEIL") (statusText g)
+  check "GUI status bar: one cell of padding (QA6-513)" ((statusText g).startsWith " IDEiL" &&
+    (statusText { g with isGui := false }).startsWith "IDEiL") (statusText g)
   -- QA6-515: undo of an edit while the Search tab lists hits searches again
   let su0 := { State.ofDoc (docAt "/w/a.lean" "def foo := 1") 100 30 with tree := FileTree.ofRoot "/w" "/w" }
   let (su1, _) := su0.startSearch "foo"

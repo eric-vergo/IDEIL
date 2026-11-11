@@ -17,7 +17,7 @@ the terminal; the font from `IDEIL_GUI_FONT` (a `.ttf`).
 open Ideil.UI Ideil.Term IdeilGui
 
 def usage : String :=
-  s!"IDEIL {Ideil.version} (GUI)\nusage: ideil-gui [--engine embedded|supervised|external|off] [folder] [file.lean...]\n\
+  s!"IDEiL {Ideil.version} (GUI)\nusage: ideil-gui [--engine embedded|supervised|external|off] [folder] [file.lean...]\n\
      env: IDEIL_ENGINE, IDEIL_KERNEL, IDEIL_CHECKER, IDEIL_DEBOUNCE_MS, \
      IDEIL_EVAL_GUARD (warn|external|off, default warn), IDEIL_EMBEDDED_MAX_LINES (as for ideil), \
      IDEIL_GUI_FONT (.ttf/.ttc path, default Menlo), IDEIL_PX_CHROME=off (cell status bar), IDEIL_CODICONS (icon font or off), IDEIL_GUI_SIZE (COLSxROWS, default 140x40),\n\
@@ -40,7 +40,7 @@ detached web tab gets: `◀ ▶ ⟳ Lean`), a menu bar with Quit and Close. Its 
 terminal (`Project.Viewer`); it exits when its window closes. -/
 def viewerMain (url : String) : IO UInt32 := do
   Raylib.rlWvPump 0  -- NSApp, a regular app
-  Raylib.rlMenuBuild #["IDEIL Viewer\tQuit IDEIL Viewer\t1q\tterminate:",
+  Raylib.rlMenuBuild #["IDEiL Viewer\tQuit IDEiL Viewer\t1q\tterminate:",
     "Window\tClose Window\t1w\tperformClose:", "Window\tMinimize\t1m\tperformMiniaturize:"]
   Raylib.rlWvDetach 1 "Blueprint" url
   let out ← IO.getStdout

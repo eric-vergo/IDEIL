@@ -53,7 +53,7 @@ def bannerId : String := "ideil-bp-banner"
 def bannerJs (kind text : String) : String :=
   "(function(){var d=document,b=d.getElementById('" ++ bannerId ++ "');" ++
   "if(!b){b=d.createElement('div');b.id='" ++ bannerId ++ "';b.setAttribute('role','status');" ++
-  "b.title='IDEIL: the blueprint is older than its sources';" ++
+  "b.title='IDEiL: the blueprint is older than its sources';" ++
   "b.onclick=function(){b.remove()};d.documentElement.appendChild(b)}" ++
   "b.dataset.kind=" ++ jsStr kind ++ ";b.textContent=" ++ jsStr text ++ ";" ++
   "b.style.cssText='position:fixed;right:14px;bottom:12px;z-index:2147483646;max-width:46ch;" ++

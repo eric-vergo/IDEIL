@@ -477,7 +477,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .focus _ => (s, #[])
 
 /-- The reducer on events (`updateCore`), plus `Cmd.setTitle` whenever the title
-(`IDEIL - name*`: active tab, dirty mark) changed. -/
+(`IDEiL - name*`: active tab, dirty mark) changed. -/
 def update (s : State) (e : Event) : State × Array Cmd :=
   let (s', cmds) := s.updateCore e
   -- P6: a visible sidebar lists its root

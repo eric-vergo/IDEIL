@@ -14,7 +14,7 @@ type data.bin
 expect data\.bin
 key Enter
 expect Not opened: data\.bin is not UTF-8 text
-expect_row -1 ^IDEIL  .*a\.lean  Ln 1, Col 1
+expect_row -1 ^IDEiL  .*a\.lean  Ln 1, Col 1
 expect_not \[2/2\]
 assert_alive
 key C-b

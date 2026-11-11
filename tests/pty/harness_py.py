@@ -1,4 +1,4 @@
-"""PTY harness for IDEIL: drives the real binary through pexpect and keeps a
+"""PTY harness for IDEiL: drives the real binary through pexpect and keeps a
 pyte terminal model of everything it prints."""
 
 import os
@@ -524,7 +524,7 @@ class Scenario:
         paths = [] if parts == ["-"] else [self.subst(p) for p in parts]
         self.app = App(paths if len(paths) != 1 else paths[0], cols, rows, env=dict(self.env) or None)
         self.apps.append(self.app)
-        self.app.wait_for(r"IDEIL  ", self.timeout)
+        self.app.wait_for(r"IDEiL  ", self.timeout)
 
     def do_type(self, arg):
         """type <text with <Enter>-style tokens>  (WP4-W1: `$TMP` is substituted, for path prompts)"""

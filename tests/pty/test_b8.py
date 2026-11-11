@@ -66,7 +66,7 @@ class B8ViewerTest(unittest.TestCase):
         a.wait_for(r"Ln 1, Col 1")
         a.wait_for(r"\| blueprint", timeout=15)
         a.send_keys("<F1>")
-        a.wait_for(r"IDEIL commands")
+        a.wait_for(r"IDEiL commands")
         a.send_keys("Blueprint: Open")
         a.wait_for(r"Blueprint: Open")
         time.sleep(0.15)

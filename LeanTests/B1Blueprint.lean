@@ -211,7 +211,7 @@ def run (check : Check) : IO Unit := do
     Command.all.contains .buildCancel && Command.all.contains .blueprintOpen) ""
   let bp := (Menu.menus.find? (·.1 == "Blueprint")).map fun (_, es) => es.map (·.title)
   check "B1 Blueprint menu between Git and Terminal" (bp == some #["Build", "Rebuild (force)", "Build and Serve", "Stop Server", "", "Open", "Open in Web View", "Open in Browser", "Reveal in Blueprint", "", "Ready to Prove", "Sorry Tracker"] &&  -- round 5 B8: Reveal  -- round 4 B5: the last group (M3: Scratchpad moved to Lean)
-    (Menu.menus.map (·.1)) == #["IDEIL", "File", "Edit", "View", "Go", "Lean", "Git", "Blueprint", "Terminal", "Window"]) s!"{repr bp}"  -- round 4 M3: the bar
+    (Menu.menus.map (·.1)) == #["IDEiL", "File", "Edit", "View", "Go", "Lean", "Git", "Blueprint", "Terminal", "Window"]) s!"{repr bp}"  -- round 4 M3: the bar
   check "B1 Lean menu: Cancel Build" ((Menu.menus.find? (·.1 == "Lean")).any fun (_, its) => its.any (·.title == "Cancel Build")) ""  -- round 4 M3: moved from View
   check "B1 Script.parse: menu Blueprint Build and Serve" ((Script.parse "menu Blueprint Build and Serve\n").toOption.any (·.size == 1)) ""
   -- 9. the hook through the stub: the menu's command reaches Hooks.onBlueprint

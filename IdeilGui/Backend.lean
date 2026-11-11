@@ -198,7 +198,7 @@ structure Backend where
   /-- The unified title bar's left inset for the traffic lights (points; 0: the native title bar, or
   full screen). -/
   titleInset : IO Nat := pure 0
-  /-- The title row's controls (x y w h points each, flattened): presses there are IDEIL's, elsewhere
+  /-- The title row's controls (x y w h points each, flattened): presses there are IDEiL's, elsewhere
   on the row they drag the window. -/
   setTitleNoDrag : Array Nat → IO Unit := fun _ => pure ()
   /-- The window is the key window (VS Code's shell turns `titleBar.inactiveBackground` when not). -/

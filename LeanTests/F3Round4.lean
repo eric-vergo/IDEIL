@@ -71,9 +71,9 @@ def part1 (check : Check) : IO Unit := do
     (ph.isUntitled && ({ ph with untitled := true, doc := { path := "untitled-1.lean" } } : EditorDoc).isUntitled &&
      !(tdoc "/w/untitled.lean").isUntitled && !(tdoc "/w/a.lean").isUntitled &&
      !({ ph with doc := { path := "/w/untitled.lean", existed := false } } : EditorDoc).isUntitled) ""
-  let u1 := ph.underRoot "/w" "/Users/x/IDEIL/untitled.lean"
+  let u1 := ph.underRoot "/w" "/Users/x/IDEiL/untitled.lean"
   check "F3 QA7-301 underRoot leaves the placeholder writable" (!u1.readOnly && !u1.roByWorkspace) ""
-  let s0 := tui #[tdoc "/w/Main.lean"] "/w" (cwd := "/Users/x/IDEIL")
+  let s0 := tui #[tdoc "/w/Main.lean"] "/w" (cwd := "/Users/x/IDEiL")
   let (s1, _) := Command.closeTab.run s0
   check "F3 QA7-301 Close Tab on the only tab leaves the placeholder" (s1.docs.size == 1 && s1.cur.isUntitled && s1.doc.path.toString == "untitled.lean") ""
   let (s2, _) := s1.setWorkspace "/w"
@@ -86,7 +86,7 @@ def part1 (check : Check) : IO Unit := do
   check "F3 QA7-301 a clean tab outside the root is still read-only" ((s4.docs[1]!).readOnly && has s4.message "1 tab outside it is read-only") s4.message
 
   -- QA7-306: the placeholder's breadcrumbs in the GUI
-  let g0 := gui #[tdoc "/tmp/x/ok.lean" "a\n"] "" (cwd := "/Users/x/IDEIL")
+  let g0 := gui #[tdoc "/tmp/x/ok.lean" "a\n"] "" (cwd := "/Users/x/IDEiL")
   let (g1, _) := update g0 (.key (.char 'z') {})
   let (g2, _) := Command.closeTab.run g1
   let (g3, _) := evs g2 (click (buttonCell g2 1).1 (buttonCell g2 1).2)  -- [Discard]
@@ -98,13 +98,13 @@ def part1 (check : Check) : IO Unit := do
   check "F3 QA7-306 no `Users › x` on screen" (!(List.range g3.rows).any fun r => has (scr.rowText r) "Users ›") ""
 
   -- QA7-310: where the path prompt starts
-  check "F3 QA7-310 pickStartDir: the root first" ((tui #[tdoc "/w/Main.lean"] "/w" (cwd := "/Users/x/IDEIL")).pickStartDir == "/w") ""
-  check "F3 QA7-310 pickStartDir: no root → the active file's folder" ((tui #[tdoc "/tmp/p/Main.lean"] "" (cwd := "/Users/x/IDEIL")).pickStartDir == "/tmp/p") ""
+  check "F3 QA7-310 pickStartDir: the root first" ((tui #[tdoc "/w/Main.lean"] "/w" (cwd := "/Users/x/IDEiL")).pickStartDir == "/w") ""
+  check "F3 QA7-310 pickStartDir: no root → the active file's folder" ((tui #[tdoc "/tmp/p/Main.lean"] "" (cwd := "/Users/x/IDEiL")).pickStartDir == "/tmp/p") ""
   check "F3 QA7-310 pickStartDir: no root, the placeholder → the start directory (not resolved against it)"
-    ((tui #[{}] "" (cwd := "/Users/x/IDEIL")).pickStartDir == "/Users/x/IDEIL") ""
-  let (pp, _) := (tui #[tdoc "/w/Main.lean"] "/w" (cwd := "/Users/x/IDEIL")).pathPicked .folder .unsupported
+    ((tui #[{}] "" (cwd := "/Users/x/IDEiL")).pickStartDir == "/Users/x/IDEiL") ""
+  let (pp, _) := (tui #[tdoc "/w/Main.lean"] "/w" (cwd := "/Users/x/IDEiL")).pathPicked .folder .unsupported
   check "F3 QA7-310 the terminal's Open Folder… prompt starts at the root" (((pick? pp).map (·.query)) == some "/w/") s!"{(pick? pp).map (·.query)}"
-  let (pp2, _) := (tui #[{}] "/w" (cwd := "/Users/x/IDEIL")).pathPicked .folder .unsupported
+  let (pp2, _) := (tui #[{}] "/w" (cwd := "/Users/x/IDEiL")).pathPicked .folder .unsupported
   check "F3 QA7-310 …also with the placeholder active" (((pick? pp2).map (·.query)) == some "/w/") ""
 
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# IDEIL QA gate: build, unit tests, GUI stub tests, purity ledger, feature matrix, PTY tests (editor, scenarios, stress).
+# IDEiL QA gate: build, unit tests, GUI stub tests, purity ledger, feature matrix, PTY tests (editor, scenarios, stress).
 #   scripts/qa.sh          full run (stress tests take ~70 s)
 #   scripts/qa.sh --quick  skips tests/pty/test_stress.py
 # Prints one PASS/FAIL summary line; exits non-zero on any failure.
@@ -59,6 +59,9 @@ if [ $FAILED -eq 0 ]; then
   stage gui-test 120 ./.lake/build/bin/ideil-gui-test
   stage gui-test-home 120 bash scripts/home-leak-check.sh ./.lake/build/bin/ideil-gui-test  # F (QA6-506)
   stage purity 60 bash scripts/purity-check.sh
+  # round 6 A2: the product is IDEiL in every tracked text file (historical documents on scripts/brand-allow.txt)
+  stage brand-selftest 60 bash scripts/brand-check.sh --selftest
+  stage brand 60 bash scripts/brand-check.sh
   stage engine-unit-build 600 lake build --wfail ideil-engine-test
   stage engine-unit 120 ./.lake/build/bin/ideil-engine-test
   stage abbrev-sync 30 python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Edit/AbbrevTable.lean

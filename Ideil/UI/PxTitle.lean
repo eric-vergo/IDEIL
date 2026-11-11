@@ -5,7 +5,7 @@ import Ideil.UI.Codicon
 # The title bar (the command bar row) in pixels (round 5 V3)
 
 VS Code's custom title bar content (`docs/decisions/WP5-V3-chrome.md`, "Title bar"), under the
-native macOS title bar IDEIL keeps: the `≡` menu and ← → (Go Back / Forward, dim when there is
+native macOS title bar IDEiL keeps: the `≡` menu and ← → (Go Back / Forward, dim when there is
 nothing that way) at the left, the command center in the middle (`commandCenter.background`, its
 border, radius 6, 22 high, at most 38 % of the window and 600: the search icon and
 `file — workspace`, 12 points), the layout toggles at the right (`layout-sidebar-left`,

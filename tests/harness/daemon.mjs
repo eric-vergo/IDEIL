@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// IDEIL harness daemon: runs one app under node-pty and exposes it over a local HTTP API.
+// IDEiL harness daemon: runs one app under node-pty and exposes it over a local HTTP API.
 //
 //   pty output --> @xterm/headless Terminal   (text/attribute oracle: GET /text, /attrs)
 //              \-> WebSocket --> page/index.html (xterm.js in headless Chromium: GET /shot)

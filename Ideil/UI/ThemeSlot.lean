@@ -10,7 +10,7 @@ the `Theme` the views draw with. Slots that only carry a colour use one componen
 `git*`, `diff*`, `borderActive`, `currentLineBorder`) are for later packages; `Theme` does not
 read them yet. `key` is the text-format key (`docs/THEMES.md`).
 
-Round 5 V2: 114 slots for the VS Code roles IDEIL had none for (activity bar, tab hover / borders,
+Round 5 V2: 114 slots for the VS Code roles IDEiL had none for (activity bar, tab hover / borders,
 lists, inputs, buttons, badges, scrollbar slider states, menus, widgets, notifications, peek, the
 terminal and its 16 ANSI colours, …), each appended at the end of its group (the constructor order
 is `all`'s order, so `index` is the constructor index); the VS Code key behind every slot is in

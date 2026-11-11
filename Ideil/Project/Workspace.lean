@@ -23,7 +23,7 @@ to the toolchain this process runs on (`Lean.findSysroot`).
 
 namespace Ideil.Project
 
-/-- The toolchain IDEIL is pinned to. -/
+/-- The toolchain IDEiL is pinned to. -/
 def ideilToolchain : String := "leanprover/lean4:v4.35.0"
 
 structure Workspace where
@@ -41,7 +41,7 @@ namespace Workspace
 
 def manifest (w : Workspace) : System.FilePath := w.root / "lake-manifest.json"
 
-/-- The project's toolchain differs from IDEIL's (shown in the status bar). -/
+/-- The project's toolchain differs from IDEiL's (shown in the status bar). -/
 def foreignToolchain? (w : Workspace) : Option String :=
   match w.toolchain? with
   | some t => if t == ideilToolchain || t.isEmpty then none else some t

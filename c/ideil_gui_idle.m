@@ -1,4 +1,4 @@
-/* IDEIL GUI idle wait (F-2, QA6-207), linked only into ideil-gui. Under 100 lines; see
+/* IDEiL GUI idle wait (F-2, QA6-207), linked only into ideil-gui. Under 100 lines; see
  * docs/PURITY.md. When nothing changed, IdeilGui.Loop skips the frame (no BeginDrawing /
  * EndDrawing, so raylib neither swaps nor polls) and waits here instead: on the main thread,
  * for at most `ms`, until a Cocoa event is queued. The event is only peeked (dequeue:NO):

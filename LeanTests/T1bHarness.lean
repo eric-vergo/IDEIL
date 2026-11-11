@@ -88,7 +88,7 @@ def run (check : Check) : IO Unit := do
     ((← p "tab") == "a.lean" && (← p "file") == "/w/a.lean" && (← p "cursor") == "1:1" &&
      (← p "line") == "def a := 1" && (← p "lines") == "3" && (← p "dirty") == "false" &&
      (← p "tabs") == "a.lean | b.lean" && (← p "kind") == "text" && (← p "overlay") == "none" &&
-     (← p "focus") == "editor" && (← p "title") == "a.lean — IDEIL") s!"{← p "tabs"} {← p "focus"} {← p "title"}"
+     (← p "focus") == "editor" && (← p "title") == "a.lean — IDEiL") s!"{← p "tabs"} {← p "focus"} {← p "title"}"
   check "T1b probe: targets and one target's rectangle; an absent one is none"
     ((← p "targets").contains "tab:b.lean" && (← p "target tab:b.lean") != "none" &&
      (← p "target tab:zzz") == "none") (← p "target tab:b.lean")
@@ -100,7 +100,7 @@ def run (check : Check) : IO Unit := do
   let some sh ← IdeilGui.step pb {} { sh with st := { sh.st with docs := sh.st.docs.modify 0 fun d => { d with doc := { d.doc with dirty := true } } } }
     | check "T1b probe shell 2" false ""; return
   check "T1b probe: a dirty tab is starred in tabs, title has the dot"
-    ((← p "tabs") == "a.lean* | b.lean" && (← p "title") == "a.lean • — IDEIL") (← p "tabs")
+    ((← p "tabs") == "a.lean* | b.lean" && (← p "title") == "a.lean • — IDEiL") (← p "tabs")
   let (s2, _) := update sh.st (.app (.command .palette))
   let some _ ← IdeilGui.step pb {} { sh with st := s2 } | check "T1b probe shell 3" false ""; return
   check "T1b probe: the palette is overlay pick" ((← p "overlay").startsWith "pick") (← p "overlay")

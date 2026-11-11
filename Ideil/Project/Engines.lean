@@ -9,7 +9,7 @@ Shared by the UI (`Ideil.UI.EngineBridge.createEngine`) and the `ideil-engine`
 CLI so both resolve a Lake package's imports the same way:
 
 * **external**: `lean --server` runs with `cwd :=` the workspace root; when the
-  project's `lean-toolchain` is not IDEIL's 4.35.0 it is spawned from that
+  project's `lean-toolchain` is not IDEiL's 4.35.0 it is spawned from that
   toolchain by full path (`Ideil.Project.toolchainBin?`). The server's file
   worker then runs `lake setup-file` itself.
 * **embedded**: `Ideil.Project.searchPath` (Lake subprocess, cached) gives the
@@ -30,7 +30,7 @@ namespace Ideil.Project
 /-- What the UI shows about the project (status bar / message line). -/
 structure ProjectInfo where
   ws? : Option Workspace := none
-  /-- Toolchain tag for the status bar when it is not IDEIL's, e.g. `v4.36.0`. -/
+  /-- Toolchain tag for the status bar when it is not IDEiL's, e.g. `v4.36.0`. -/
   toolchainTag? : Option String := none
   /-- One-line problem for the message line (not built, setup failed, …). -/
   warning? : Option String := none
@@ -53,7 +53,7 @@ def createExternal (file : System.FilePath) (goalTimeoutMs : Nat := 5000) :
     return (← Engine.External.create (cwd := some (← fileDir file)) (goalTimeoutMs := goalTimeoutMs), {})
   | some ws =>
     let installed ← toolchainBin? ws
-    -- IDEIL's own toolchain: `lean` from PATH, as outside a project (with elan
+    -- IDEiL's own toolchain: `lean` from PATH, as outside a project (with elan
     -- the proxy honours `lean-toolchain` because cwd is the root; scripts/env.sh
     -- puts the real 4.35.0 bin first). Another toolchain: its binary by full
     -- path, so neither PATH order nor elan's default can pick the wrong one.

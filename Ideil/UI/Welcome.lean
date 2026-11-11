@@ -3,7 +3,7 @@ import Ideil.UI.RunTree
 /-!
 # The Welcome tab (WP4-W1)
 
-What IDEIL shows when it starts with no file (both shells, `initialState`), after
+What IDEiL shows when it starts with no file (both shells, `initialState`), after
 `File: Close Folder`, and on `View: Welcome`: a read-only tab of kind `DocKind.welcome` labelled
 `Welcome`. Its buffer holds one line per selectable row (`items`): the actions `Open Folder…`,
 `Open File…`, `New File`, then the recent projects (`State.recentProjects`) and the recent
@@ -32,7 +32,7 @@ inductive Row where
   | file (p : System.FilePath)
 deriving BEq, Inhabited
 
-def productLine : String := "IDEIL — an IDE for Lean, in Lean"
+def productLine : String := "IDEiL — an IDE for Lean, in Lean"
 
 /-- The actions, in order (`Down Down Enter` from the top is `New File`). -/
 def actions : Array Command := #[.openFolder, .openFileDialog, .newFile]

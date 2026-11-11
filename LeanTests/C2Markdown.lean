@@ -174,7 +174,7 @@ def run (check : Check) : IO Unit := do
     { kind := .release, button := .left, col := scriptEdit.1, row := scriptEdit.2 }]
   let some _ ← step b {} sh1 | check "md step 2" false ""; return
   let log2 ← Stub.take r
-  check "stub: [Edit source] switches to the source tab (C2)" (log2.contains "title basic.md — IDEIL") s!"{log2.filter (·.startsWith "title")}"
+  check "stub: [Edit source] switches to the source tab (C2)" (log2.contains "title basic.md — IDEiL") s!"{log2.filter (·.startsWith "title")}"
   -- 7. the script's cells (100 × 32, one tab basic.md, then the preview)
   check "script cells: the H1 row and [Edit source] (C2)" (RunMarkdown.rowAt g gl scriptHeading.2 == some 0 &&
     RunMarkdown.headingAt? g.cur 0 == some 0 && RunMarkdown.buttonAt gl (fix / "basic.md") scriptEdit.1 scriptEdit.2 == some .editSource)

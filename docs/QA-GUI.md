@@ -1,4 +1,4 @@
-# Driving the IDEIL GUI as an agent (QA-0)
+# Driving the IDEiL GUI as an agent (QA-0)
 
 Two ways, for two jobs:
 
@@ -43,13 +43,13 @@ image from display` when missing).
 ## Safety: the machine must never shut down, restart, log out or sleep (round 5 F-3)
 
 Eric's hard rule since the incident of 2026-11-10 16:28 (`docs/decisions/WP5-F3-shutdown-incident.md`:
-a synthetic Cmd-Q through the global HID event tap was followed by the IDEIL process asking loginwindow
+a synthetic Cmd-Q through the global HID event tap was followed by the IDEiL process asking loginwindow
 for the shutdown dialog). Built into the tools; every agent inherits it:
 
 1. Never run `shutdown`, `halt`, `reboot`, `pmset sleepnow`, `launchctl reboot`, or `osascript` telling
    System Events / Finder / loginwindow to shut down, restart, log out or sleep. Never touch the Apple
    menu, the menu-bar extras, the Dock, Control Centre or loginwindow.
-2. `scripts/mac-drive.sh` posts every pointer and key event **to the pinned IDEIL pid only**
+2. `scripts/mac-drive.sh` posts every pointer and key event **to the pinned IDEiL pid only**
    (`CGEventPostToPid`, `IDEIL_PID`), and refuses (exit 3, nothing posted) when that pid is not the
    frontmost application or when a pointer event's point is not on one of its windows (checked at
    event time, front to back).
@@ -62,7 +62,7 @@ for the shutdown dialog). Built into the tools; every agent inherits it:
    MouseMoved, ScrollWheel and KeyDown / KeyUp, every field set explicitly; no system-defined (NX)
    events, no event taps. `bash scripts/mac-drive.sh selftest` prints what the helpers would post
    (nothing is posted) and checks the refusals: run it and read it before real input.
-5. Pointer input into IDEIL's GL view: pid-posted mouse events do not reach it, so presses go
+5. Pointer input into IDEiL's GL view: pid-posted mouse events do not reach it, so presses go
    **in-process**: start the instance with `IDEIL_GUI_INJECT=<file>` and use
    `mac-drive.sh itap <target> <ms> [n]` (`c/ideil_gui_inject.m`: NSEvents posted into the app's own
    queue: AppKit's and GLFW's real path, nothing leaves the process). The scripted GUI
@@ -71,7 +71,7 @@ for the shutdown dialog). Built into the tools; every agent inherits it:
    the instance would send is logged and refused).
 6. AX presses (`AXPress`, `menu <Menu> <Item>`) only on elements of the pinned pid; `menu` refuses the
    Apple menu and any power / session item; `activate` works by pid (never by bundle id: a
-   user-launched `/Applications/IDEIL.app` shares it).
+   user-launched `/Applications/IDEiL.app` shares it).
 7. The global HID tap is not used (`IDEIL_DRIVE_POST=hid` is a guarded override that is not to be
    used while the incident's mechanism is unexplained).
 
@@ -79,8 +79,8 @@ for the shutdown dialog). Built into the tools; every agent inherits it:
 
 ```
 bash scripts/bundle-app.sh --install          # QA passes reinstall from the merged tree first
-open -n --env IDEIL_RECOVERY=off -a /Applications/IDEIL.app ~/proj/Foo.lean
-bash scripts/mac-drive.sh activate            # IDEIL to the front (bundle id, else the pid)
+open -n --env IDEIL_RECOVERY=off -a /Applications/IDEiL.app ~/proj/Foo.lean
+bash scripts/mac-drive.sh activate            # IDEiL to the front (bundle id, else the pid)
 bash scripts/mac-drive.sh window              # "id x y w h": window id, frame in screen points
 bash scripts/mac-drive.sh cell 5 2            # "x y": screen point of cell (col 5, row 2)
 bash scripts/mac-drive.sh clickcell 5 2       # cell + click
@@ -91,16 +91,16 @@ bash scripts/mac-drive.sh move 416 160        # hover
 bash scripts/mac-drive.sh key C-b             # harness names: C-s F9 S-F10 A-Grave Enter Esc
 bash scripts/mac-drive.sh key s cmd           # or a key plus modifiers: cmd shift alt ctrl
 bash scripts/mac-drive.sh type 'theorem foo'  # text through System Events keystroke
-bash scripts/mac-drive.sh menus               # menu bar item names of the IDEIL process
+bash scripts/mac-drive.sh menus               # menu bar item names of the IDEiL process
 bash scripts/mac-drive.sh menu File Save      # click a real menu-bar item
-bash scripts/mac-drive.sh shot /tmp/qa/step3.png      # the IDEIL window only
+bash scripts/mac-drive.sh shot /tmp/qa/step3.png      # the IDEiL window only
 bash scripts/mac-drive.sh fullshot /tmp/qa/screen.png # the whole screen
 ```
 
-`IDEIL_PID=<pid>` picks the process when several IDEIL processes run (default: the newest by
-pid, found with `ps`, matching `.../ideil-gui` or `IDEIL.app/Contents/MacOS/IDEIL`).
+`IDEIL_PID=<pid>` picks the process when several IDEiL processes run (default: the newest by
+pid, found with `ps`, matching `.../ideil-gui` or `IDEiL.app/Contents/MacOS/IDEiL`).
 `scripts/mac-window-shot.sh <png>` is `shot` with a permission hint, and
-`scripts/mac-menu-check.sh` (U3's check) launches the app and passes when an `IDEIL` menu exists.
+`scripts/mac-menu-check.sh` (U3's check) launches the app and passes when an `IDEiL` menu exists.
 
 The helpers are bash + `osascript`; mouse events, the window list and modifier chords use Quartz
 through JXA (`osascript -l JavaScript scripts/mac-drive.js`), because the system Python has no
@@ -225,7 +225,7 @@ success in the exit code.
   `mac-drive.sh key` therefore posts Quartz events that hold the modifiers for 60 ms. A real
   user is never that fast, but very quick chords could hit the same thing (worth a QA-A look).
 - **Focus stealing.** Real input goes to the frontmost app. Run `activate` before input, and
-  do not touch the machine. Other agents' IDEIL windows (and `bundle-app.sh --test`, which opens
+  do not touch the machine. Other agents' IDEiL windows (and `bundle-app.sh --test`, which opens
   two app instances) can take focus or be the "newest" process: pass `IDEIL_PID`.
 - **Points vs pixels.** Clicks and `window` are in points; PNGs, the cell size and the render
   size are pixels (2x on Retina). The title bar (32 pt on macOS 26) is inside the window frame
@@ -252,7 +252,7 @@ characters in one burst and presses F12 / Shift-F12 (QA6-A04, QA6-A08).
 The GL framebuffer has no native views, so a scripted `shot` (`IDEIL_GUI_SHOT`, `gui-drive.sh`) takes
 each shown web tab's page with `takeSnapshotWithConfiguration` after the frame and draws it into the
 PNG at the tab's rect (`IdeilGui.Raylib` `endFrame`, `ideil_gui_shot_overlay`). The script steps
-cannot click inside a page (they feed IDEIL's own events, not WebKit's); toolbar buttons, menus and
+cannot click inside a page (they feed IDEiL's own events, not WebKit's); toolbar buttons, menus and
 tabs work. `tests/gui/png_probe.py near` measures how much of a cell rect is near a colour (gui-smoke
 checks the fixture page's white). Real clicks in pages: `scripts/mac-drive.sh click` (Accessibility).
 

@@ -1,4 +1,4 @@
-/* IDEIL GUI main-thread trampoline (WP-14), linked only into ideil-gui. See docs/PURITY.md.
+/* IDEiL GUI main-thread trampoline (WP-14), linked only into ideil-gui. See docs/PURITY.md.
  * Cocoa (and so raylib/GLFW) must run on the process main thread, but the Lean 4.35 runtime's
  * lean_run_main always runs the Lean `main` on a fresh big-stack thread. ideil-gui is linked
  * with `-e _ideil_gui_entry`: the entry point starts the normal C `main` (Lean's) on a second
@@ -53,7 +53,7 @@ void ideil_gui_on_main(void (^b)(void)) {
 }
 int ideil_gui_entry(int argc, char **argv) {
   if (!isatty(2) && getenv("IDEIL_GUI_STDERR") == NULL) ideil_gui_log_stderr();
-  argv = ideil_gui_cocoa_prelaunch(&argc, argv);  /* IDEIL.app: the document, PATH (U3b) */
+  argv = ideil_gui_cocoa_prelaunch(&argc, argv);  /* IDEiL.app: the document, PATH (U3b) */
   g_argc = argc; g_argv = argv;
   pthread_attr_t at; pthread_t t;
   pthread_attr_init(&at);

@@ -35,7 +35,7 @@ def run (check : Check) : IO Unit := do
   check "GUI: Cmd-Q twice on a dirty tab quits (QA6-101)" (c2.contains .quit) s!"{q2.message} {repr c2}"
   let mq := Menu.eventOf (menuId .quit)
   let (_, cm) := evs dirtyGui [mq.get!, mq.get!]
-  check "GUI: IDEIL > Quit chosen twice quits (QA6-101)"
+  check "GUI: IDEiL > Quit chosen twice quits (QA6-101)"
     (mq == some (.app (.command .quit)) && cm.contains .quit) s!"{repr cm}"
   let (t1, tc1) := evs { dirtyGui with isGui := false } [.key (.ctrl 'q'), .key (.ctrl 'q')]
   let (t0, _) := evs { dirtyGui with isGui := false } [.key (.ctrl 'q')]

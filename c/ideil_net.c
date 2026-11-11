@@ -1,4 +1,4 @@
-/* IDEIL loopback TCP (round 5 B8): the listening and accepting socket of the in-process static site
+/* IDEiL loopback TCP (round 5 B8): the listening and accepting socket of the in-process static site
  * server (Ideil.Project.Serve over Ideil.Rt.Net). Under 100 lines; see docs/PURITY.md. Two
  * one-syscall-group wrappers; reading and writing a connection reuse c/ideil_sys.c (read/write on
  * the descriptor), readiness Rt.poll (c/ideil_pty.c). Everything HTTP is Lean. */

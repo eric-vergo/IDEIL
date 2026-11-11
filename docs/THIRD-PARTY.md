@@ -1,6 +1,6 @@
 # Third-party material
 
-IDEIL's own code is Lean (plus the C shims in `docs/PURITY.md`). Data taken from other projects is
+IDEiL's own code is Lean (plus the C shims in `docs/PURITY.md`). Data taken from other projects is
 listed here with its source and licence.
 
 ## vscode-lean4 unicode abbreviations
@@ -215,8 +215,8 @@ and update the commit and date above.
   are MIT. The texts are in `vendor/codicons/LICENSE` and `vendor/codicons/LICENSE-CODE`.
 - Required attribution: "Codicons © Microsoft Corporation, CC BY 4.0, https://github.com/microsoft/vscode-codicons".
 - Modifications: none. The font and CSS are unchanged copies; the Lean table is a format conversion.
-- Ships in: the GUI app bundle as `IDEIL.app/Contents/Resources/codicon.ttf`, with the attribution in
-  `Contents/Resources/Credits.html` (source `mac/Credits.html`), shown by About IDEIL.
+- Ships in: the GUI app bundle as `IDEiL.app/Contents/Resources/codicon.ttf`, with the attribution in
+  `Contents/Resources/Credits.html` (source `mac/Credits.html`), shown by About IDEiL.
 
 To update: see `vendor/codicons/README.md` (`npm pack @vscode/codicons@<ver>`, copy the `dist` files, run
 `python3 -I scripts/gen-codicons.py vendor/codicons/codicon.css > Ideil/UI/Codicon.lean`), and update the version,

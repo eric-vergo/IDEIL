@@ -6,15 +6,15 @@ open $TMP/k.lean
 type x
 expect_row -1 k\.lean\*
 key BS
-expect_row -1 ^IDEIL  \S*k\.lean  Ln 1, Col 1
+expect_row -1 ^IDEiL  \S*k\.lean  Ln 1, Col 1
 type y
 expect_row -1 k\.lean\*
 key C-z
-expect_row -1 ^IDEIL  \S*k\.lean  Ln 1, Col 1
+expect_row -1 ^IDEiL  \S*k\.lean  Ln 1, Col 1
 key C-y
 expect_row -1 k\.lean\*
 key C-z
-expect_row -1 ^IDEIL  \S*k\.lean  Ln 1, Col 1
+expect_row -1 ^IDEiL  \S*k\.lean  Ln 1, Col 1
 sleep 2500
 assert_no_file $TMP/k.lean.ideil-recover
 key C-q

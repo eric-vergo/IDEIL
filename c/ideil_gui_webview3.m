@@ -1,9 +1,9 @@
-/* IDEIL web tabs, part 3 (round 5 B8), ideil-gui only. Objective-C, ARC, under 100 lines; docs/PURITY.md.
+/* IDEiL web tabs, part 3 (round 5 B8), ideil-gui only. Objective-C, ARC, under 100 lines; docs/PURITY.md.
  * The host view of each tab's WKWebView in the main window (c/ideil_gui_webview.m): it keeps the keys,
  * clicks and scrolls the page leaves from the GLFW view (its next responder: letters would type into the
  * editor), reports a click in the page ("focus id") and, with the page holding the keys, sends Cmd-C/V/X/
  * A/Z/Shift-Z to the page (Cmd-F: the find bar of c/ideil_gui_webfind.m), leaves Cmd-Q/H/M/, to the menu bar and queues the other Cmd/Ctrl/F-keys for
- * IDEIL ("key id <packed>": WebKit would keep them, GLFW never sees the modifiers). ideil_webview_key:
+ * IDEiL ("key id <packed>": WebKit would keep them, GLFW never sees the modifiers). ideil_webview_key:
  * the same edit keys for c/ideil_gui_menu.m's -fire: (a detached window's page). */
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
@@ -13,7 +13,7 @@ void ideil_webview_push(NSString *kind, long i, NSString *arg);
 BOOL ideil_webview_edit(NSString *key, NSEventModifierFlags m);
 BOOL ideil_webview_find(void);  /* c/ideil_gui_webfind.m (round 5 B7) */
 /* A key the page left, packed as IdeilGui.Keys (ASCII = GLFW/raylib key code for printable keys; bit 24
- * Ctrl or Cmd, 25 Shift, 26 Alt, 27 Cmd), pushed as "key id <n>"; 0 when it is not one for IDEIL. */
+ * Ctrl or Cmd, 25 Shift, 26 Alt, 27 Cmd), pushed as "key id <n>"; 0 when it is not one for IDEiL. */
 static uint32_t packed(NSEvent *e) {
   NSString *c = e.charactersIgnoringModifiers.uppercaseString; if (!c.length) return 0;
   unichar u = [c characterAtIndex:0]; NSEventModifierFlags m = e.modifierFlags; uint32_t k = 0;
@@ -40,7 +40,7 @@ static uint32_t packed(NSEvent *e) {
     if ([k isEqualToString:@"w"] && (e.modifierFlags & NSEventModifierFlagCommand)) { [self.window performClose:nil]; return YES; }
     return NO;
   }
-  [self forward:e];  /* IDEIL's keys, as typed in the editor */
+  [self forward:e];  /* IDEiL's keys, as typed in the editor */
   return YES;
 }
 - (void)keyUp:(NSEvent *)e {}

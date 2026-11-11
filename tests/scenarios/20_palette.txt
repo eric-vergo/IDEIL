@@ -2,7 +2,7 @@
 # command. "go to" ranks "Go to Line…" first; it opens the go-to-line box.
 open $FIXTURES/ok.lean
 key F1
-expect IDEIL commands \(type to filter, Esc closes\)
+expect IDEiL commands \(type to filter, Esc closes\)
 type go to
 expect > go to
 expect Go to Line… +Ctrl-G

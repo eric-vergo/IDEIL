@@ -4,7 +4,7 @@ import Ideil.Engine.Embedded.Requests
 /-!
 # Embedded engine: message tags and declaration status (E1a)
 
-`tagOf` reads the tag IDEIL cares about straight from a `Lean.Message` (the LSP
+`tagOf` reads the tag IDEiL cares about straight from a `Lean.Message` (the LSP
 conversion maps `hasSorry` to nothing and drops silent messages), and
 `convertMessages` splits a log into visible diagnostics and tagged silent ones
 (`goalsAccomplished`).

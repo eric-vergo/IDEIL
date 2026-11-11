@@ -1,4 +1,4 @@
-/* IDEIL GUI mouse hooks (round 5 F-3, QA8-302), linked only into ideil-gui. Under 100 lines; see
+/* IDEiL GUI mouse hooks (round 5 F-3, QA8-302), linked only into ideil-gui. Under 100 lines; see
  * docs/PURITY.md. raylib keeps one state per button and compares it frame to frame, so a press and
  * its release inside one frame (a trackpad tap, an 8 ms click) left no edge at all; and its scroll
  * callback keeps only the frame's last wheel event. Here GLFW's button callback queues every edge

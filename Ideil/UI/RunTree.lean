@@ -120,7 +120,7 @@ def treeMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
       -- F-1 (W1 open issue): no folder open: the first row's `[Open Folder…]`
       if s.tree.root.toString.isEmpty && m.row == l.sidebar.y &&
           m.col < l.sidebar.x + 1 + FileTree.openFolderButton.length then
-        -- (as `openFolderPick`, starting in the folder IDEIL was started in)
+        -- (as `openFolderPick`, starting in the folder IDEiL was started in)
         some (s, #[.io (.pickPath .folder (if s.tree.cwd.toString.isEmpty then "/" else s.tree.cwd))]) else
       if i < s.tree.rows.size then
         let (s', cs) := { s with tree := { s.tree with sel := i } }.treeActivate

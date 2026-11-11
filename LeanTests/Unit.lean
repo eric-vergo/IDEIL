@@ -314,11 +314,11 @@ def multiDocTests (r : IO.Ref Result) : IO Unit := do
   check r "nextTab wraps" (t2.active == 0 && c2 == #[.docSwitched] && t1.prevTab.1.active == 0)
   let (t3, c3) := ev t1 [.key .pageUp { ctrl := true }]
   check r "ctrl-pgup switches" (t3.active == 0 && c3.contains .docSwitched &&
-    c3.contains (.setTitle "IDEIL - a.lean"))
+    c3.contains (.setTitle "IDEiL - a.lean"))
   check r "alt-2 switches" ((ev t3 [.key (.char '2') { alt := true }]).1.active == 1 &&
     (ev t3 [.key (.char '2') { alt := true }]).1.buf.lines == #["bbb"])
   let td := (ev t1 [.key (.char 'x')]).1
-  check r "dirty title" ((ev t1 [.key (.char 'x')]).2.contains (.setTitle "IDEIL - b.lean*"))
+  check r "dirty title" ((ev t1 [.key (.char 'x')]).2.contains (.setTitle "IDEiL - b.lean*"))
   let (tc1, cc1) := feed td [.ctrl 'w']
   check r "close dirty asks" (tc1.docs.size == 2 && tc1.mode == .confirmClose 1 && cc1.isEmpty &&
     tc1.message == "Unsaved changes in b.lean. Ctrl-W again closes, Esc cancels")
@@ -1315,7 +1315,7 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
                                   loadError := some "not valid UTF-8 text" } }
   check r "QA4-01 binary opens no tab" (sb.docs.size == 1 && sb.message.startsWith "Not opened: pic.jpg")
   check r "QA4-01 hidden files" (FileTree.hiddenFile "ok.lean.ideil-recover" && FileTree.hiddenFile "A.olean" &&
-    FileTree.hiddenFile "IDEIL.ICNS" && FileTree.hiddenFile "x.ilean" && !FileTree.hiddenFile "A.lean" &&
+    FileTree.hiddenFile "IDEiL.ICNS" && FileTree.hiddenFile "x.ilean" && !FileTree.hiddenFile "A.lean" &&
     !FileTree.hiddenFile "README.md")
   -- round 4 C3: images are shown (image tabs); the app icon stays hidden
   check r "QA4-01 sortEntries drops them" (FileTree.sortEntries #[("a.icns", false), ("b.lean", false),
@@ -2849,7 +2849,7 @@ def run (r : IO.Ref Result) : IO Unit := do
     (cb.contains (.io (.gitRun "/r" #["commit", "-m", "msg", "--", "/r/a.lean"] "commit")) &&
      sb.git.commitAfterAdd.isNone)
   let (_, cu) := update sb (.app (.gitDone "commit" 128 "fatal: cannot do a partial commit during a merge."))
-  check r s!"U6: a failed commit of a file IDEIL staged: unstaged again (QA8-316) {repr cu}"
+  check r s!"U6: a failed commit of a file IDEiL staged: unstaged again (QA8-316) {repr cu}"
     (cu.contains (.io (.gitRun "/r" #["reset", "-q", "--", "/r/a.lean"] "unstage")))
   let (sf, _) := update sa (.app (.gitDone "add" 1 "fatal: nope"))
   check r "U6: a failed add commits nothing (QA6-508)" (sf.message == "Git add failed: fatal: nope" && sf.git.commitAfterAdd.isNone)
@@ -3263,7 +3263,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   let sS0 := s.modifyDoc fun d => { d with doc := { d.doc with path := "Ex.lean" }, diagnostics := #[dg] }
   let sS := { sS0 with git := { sS0.git with branch := "main" } }
   let stAt (n : Nat) := statusText { sS with cols := n }
-  check r "U8 status: left items" ((stAt 160).startsWith "IDEIL  ⑂ main  ⊗ 1 ⚠ 0  /w/Ideil/UI/Ex.lean")
+  check r "U8 status: left items" ((stAt 160).startsWith "IDEiL  ⑂ main  ⊗ 1 ⚠ 0  /w/Ideil/UI/Ex.lean")
   check r "U8 status: right items" ((stAt 160).endsWith "Spaces: 2  UTF-8  LF  {} Lean 4 | F1 help")
   let lens := (List.range 60).map fun k => stAt (150 - k)
   let has (t p : String) : Nat := if (t.splitOn p).length > 1 then 1 else 0
@@ -3513,7 +3513,7 @@ def main : IO UInt32 := do
   check r "warning yellow" ((scr.get 1 State.textLeft).style.fg == Color.yellow)
   check r "marker" ((scr.get 0 State.gutterWidth).ch == 'E')
   check r "message line" ((scr.rowText 22).startsWith "error: unknown y")
-  check r "status bar" ((scr.rowText 23).startsWith "IDEIL  untitled.lean  Ln 1, Col 1  | engine: off")
+  check r "status bar" ((scr.rowText 23).startsWith "IDEiL  untitled.lean  Ln 1, Col 1  | engine: off")
   let su := sd.applyEngineUpdate { checkLabel := some "check: ok", goalsText := some #["⊢ True"] }
   check r "engine update" (su.checkLabel == "check: ok" && su.goalsText == #["⊢ True"])
   -- WP-03: stale diagnostics follow line inserts/joins and in-line edits

@@ -89,7 +89,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
       if isSel then out := out.push (.stroke (b.x - min b.x 6) b.y (b.w + 12) b.h (fgOf s .focusBorder th.accent.fg) 1 VsM.radiusSmall)
     match pl.row with
     | .title =>
-      out := out.push (.text b.x b.y "IDEIL" 26 fg)
+      out := out.push (.text b.x b.y "IDEiL" 26 fg)
       out := out.push (.text b.x (b.y + b.h) "an IDE for Lean, in Lean" 15 dim)
     | .blank => pure ()
     | .header t => out := out.push (.text b.x (b.y + (b.h - min b.h (m.lineBox 18)) / 2 + 2) t 18 fg)

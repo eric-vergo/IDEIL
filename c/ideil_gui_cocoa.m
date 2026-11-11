@@ -1,6 +1,6 @@
-/* IDEIL.app start-up (WP3-U3b; was mac/launcher.m), linked only into ideil-gui; ObjC, ARC, see
+/* IDEiL.app start-up (WP3-U3b; was mac/launcher.m), linked only into ideil-gui; ObjC, ARC, see
  * docs/PURITY.md. ideil_gui_entry (c/ideil_gui_main.c) calls ideil_gui_cocoa_prelaunch on the main
- * thread before the Lean thread. Outside a .app: nothing. Inside IDEIL.app: elan check, the Lean
+ * thread before the Lean thread. Outside a .app: nothing. Inside IDEiL.app: elan check, the Lean
  * toolchain on PATH (as scripts/env.sh), and with no argument NSApp runs until launching finished
  * (a document Apple Event, file or folder, comes first): then chdir to the folder (or the file's
  * folder) and argv for the Lean `main`; no document: no argument (the Welcome tab, WP4-W1).
@@ -32,7 +32,7 @@ static void setupPath(void) {
 }
 
 static void __attribute__((noreturn)) noToolchain(void) {
-  NSString *msg = @"IDEIL needs the Lean toolchain (elan) on this Mac.\n\ncurl https://elan.lean-lang.org/elan-init.sh -sSf | sh\nelan default leanprover/lean4:v4.35.0";
+  NSString *msg = @"IDEiL needs the Lean toolchain (elan) on this Mac.\n\ncurl https://elan.lean-lang.org/elan-init.sh -sSf | sh\nelan default leanprover/lean4:v4.35.0";
   fprintf(stderr, "%s\n", msg.UTF8String);
   if (!isatty(STDERR_FILENO)) {  /* Finder: stderr went to the log (c/ideil_gui_main.c) */
     [NSApplication sharedApplication];

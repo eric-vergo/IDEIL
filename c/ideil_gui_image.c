@@ -1,4 +1,4 @@
-/* IDEIL GUI image tabs (round 4 C3), linked only into ideil-gui. Under 100 lines; see
+/* IDEiL GUI image tabs (round 4 C3), linked only into ideil-gui. Under 100 lines; see
  * docs/PURITY.md. Lean (View.images) says which file goes in which cell rectangle at what scale;
  * this file keeps that list, an 8-entry LRU texture cache, and draws inside ideil_gui_end's MAIN. */
 #ifdef __APPLE__
