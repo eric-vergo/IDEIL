@@ -71,7 +71,7 @@ reference for the `/tmp` test projects and the files / env vars.
 `Contents/MacOS/IDEiL`), the dmg and its volume. Unchanged on purpose: the `IDEIL_*` variables and the terminal's
 `IDEIL=1`, the binaries `ideil` / `ideil-gui` / `ideil-engine`, the Lean namespaces, `~/.config/ideil/`,
 `~/Library/Caches/ideil/`, the bundle id, the icon file name until the new logo lands, the repository directory.
-`bash scripts/brand-check.sh` (a `qa.sh` stage, with `--selftest`) fails on `IDEIL` and on misspellings in tracked
+`bash scripts/brand-check.sh` (a `qa.sh` stage, with `--selftest`) fails on the old all-caps name and on misspellings in tracked
 files; historical documents (rounds 1-5) are listed in `scripts/brand-allow.txt` and stay as written.
 
 ## Round 2 complete (2026-10-25)
