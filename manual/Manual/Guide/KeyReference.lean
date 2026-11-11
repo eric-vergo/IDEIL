@@ -77,11 +77,11 @@ tag := "keys-window"
   * {kbd}[Shift-F6]
   * {ref "window-layout"}[Arranging the Window]
 * * {cmd}[Sidebar: Narrower]
-  * {kbd}[Cmd-Shift-Left] (outside the editor)
+  * —
   * {kbd}[Ctrl-Shift-Left]
   * {ref "window-layout"}[Arranging the Window]
 * * {cmd}[Sidebar: Wider]
-  * {kbd}[Cmd-Shift-Right] (outside the editor)
+  * —
   * {kbd}[Ctrl-Shift-Right]
   * {ref "window-layout"}[Arranging the Window]
 * * {cmd}[Show Context Menu]
@@ -221,7 +221,7 @@ tag := "keys-editing"
   * {kbd}[Alt-Backspace] (editor)
   * {ref "moving-selecting"}[Moving and Selecting]
 * * {cmd}[Delete Word Right]
-  * {kbd}[Option-D] (editor), {kbd}[Option-Delete] (editor)
+  * {kbd}[Option-Delete] (editor)
   * {kbd}[Alt-D] (editor), {kbd}[Alt-Delete] (editor)
   * {ref "moving-selecting"}[Moving and Selecting]
 :::
@@ -257,7 +257,7 @@ tag := "keys-search"
   * —
   * {ref "find-bar"}[Finding in the File]
 * * {cmd}[Search: Find in Files…]
-  * {kbd}[Cmd-Shift-F], {kbd}[Option-Shift-F], {kbd}[Cmd-K Cmd-F]
+  * {kbd}[Cmd-Shift-F], {kbd}[Cmd-K Cmd-F]
   * {kbd}[Alt-Shift-F], {kbd}[Ctrl-K Ctrl-F]
   * {ref "find-in-files"}[Searching Files]
 * * {cmd}[Search: Replace in Files…]
@@ -313,11 +313,11 @@ tag := "keys-lean"
   * {kbd}[F12], {kbd}[Ctrl-\]]
   * {ref "navigation"}[Navigating Code]
 * * {cmd}[Go Back]
-  * {kbd}[Option-Left] (outside the editor), {kbd}[Cmd-O], {kbd}[Ctrl--]
+  * {kbd}[Ctrl--], {kbd}[Cmd-O]
   * {kbd}[Alt-Left], {kbd}[Ctrl-O]
   * {ref "navigation"}[Navigating Code]
 * * {cmd}[Go Forward]
-  * {kbd}[Option-Right] (outside the editor), {kbd}[Ctrl-Shift--]
+  * {kbd}[Ctrl-Shift--]
   * {kbd}[Alt-Right]
   * {ref "navigation"}[Navigating Code]
 * * {cmd}[Show Hover]

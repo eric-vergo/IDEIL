@@ -341,6 +341,7 @@ test_libs
   | R6A4Tests R6A4Resize
   | R6D1Tests R6D1Help  -- keyed site servers, the Help menu
   | R6F1Tests R6F1Fixes  -- the QA-1 fixes
+  | R6F2Tests R6F2Keys  -- the F-2 fixes: the macOS app's keys
   | R6M1Tests R6M1Math  -- inline math preview model
   | R6M2Tests R6M2Math  -- rendered math (KaTeX bitmaps)
   | R6S5Tests R6S5Resident  -- resident blueprint build

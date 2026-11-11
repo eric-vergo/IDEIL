@@ -190,7 +190,9 @@ wait <ms>                    hold the following steps for <ms> (wall clock)
 key <name>                   C-s, <C-b>, F9, S-F10, A-Grave, C-=, C-Home, Enter, Esc, Tab, BS, Del,
                              Up/Down/Left/Right, Home/End, PgUp/PgDn, Space, Slash, Minus, a single
                              character; prefixes C- S- A- in any order (the tests/pty/harness_py.py
-                             KEYS names without the <>, which are also accepted)
+                             KEYS names without the <>, which are also accepted); s- is Cmd (round 6
+                             F-2: C- is the Control key, so C-- is Go Back and C-2 tab 2 on macOS,
+                             s-- zooms out, s-2 focuses the second group)
 type <text>                  the rest of the line as character events (\alpha stays literal)
 mouse press|release|click|drag|wheel|hwheel <col> <row> [left|right|middle] [count]
                              cells; press with count n is n presses with releases between (double/

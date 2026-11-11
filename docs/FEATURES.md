@@ -354,6 +354,8 @@ and the command row says whether the behaviour is tested.
 | `Ctrl-Shift-Down` | `moveLineDown` | `Unit: lookup round trip` | none | `26_line_ops_home` | none | none |
 | `Ctrl-Left` | `wordLeft` | `Unit: lookup round trip`; `Unit: word left over α'` | none | `25_word_motions` | none | none |
 | `Ctrl-Right` | `wordRight` | `Unit: lookup round trip`; `Unit: word right` | none | `25_word_motions` | none | none |
+| `Alt-Left` | `wordLeft` | `Unit: lookup round trip` | `R6F2Keys: QA9-201 Option-Left / Right move by word (the key map's row now)`; `R6F2Keys: QA9-201 every key the macOS app shows reaches its command (no text key takes it first)` | none | none | none |
+| `Alt-Right` | `wordRight` | `Unit: lookup round trip` | `R6F2Keys: QA9-201 Option-Left / Right move by word (the key map's row now)` | none | none | none |
 | `Esc b` | `wordLeft` | `Unit: lookup round trip`; `Unit: esc b moves a word` | none | `25_word_motions` | none | none |
 | `Esc f` | `wordRight` | `Unit: lookup round trip` | none | none | none | none |
 | `Alt-Backspace` | `deleteWordLeft` | `Unit: lookup round trip`; `Unit: alt-backspace deletes a word` | none | `25_word_motions` | none | none |
@@ -380,6 +382,8 @@ and the command row says whether the behaviour is tested.
 | `Alt-Left` | `back` | `Unit: lookup round trip`; `Unit: back` | none | `40_goto_definition`; `44_outline` | none | none |
 | `Alt-Right` | `forward` | `Unit: lookup round trip` | `F4Fixes: QA6-418: ▶ goes forward` | `40_goto_definition` | none | none |
 | `Ctrl-O` | `back` | `Unit: lookup round trip`; `Unit: nav empty` | none | `40_goto_definition` | none | none |
+| `Ctrl--` | `back` | `Unit: lookup round trip` | `R6F2Keys: QA9-201 Control-minus goes back (editor)`; `R6F2Keys: QA9-201 Control-minus goes back from the Explorer`; `R6F2Keys: QA9-201 the menu's Control-minus comes back as the Control key (no Cmd)` | none | none | none |
+| `Ctrl-Shift--` | `forward` | `Unit: lookup round trip` | `R6F2Keys: QA9-201 Control-Shift-minus goes forward` | none | none | none |
 | `F4` | `hover` | `Unit: lookup round trip`; `Unit: hover shown` | none | `41_hover_peek`; `67_goal_hover` | none | none |
 | `Shift-F12` | `references` | `Unit: lookup round trip`; `Unit: references fill the panel` | none | `42_references_rename` | none | none |
 | `F2` | `rename` | `Unit: lookup round trip`; `Unit: F2 opens the rename box pre-filled` | none | `42_references_rename` | none | none |

@@ -503,7 +503,7 @@ def zoomEvents (pf : Platform) (sh : Shell) (evs : Array Event) : IO (Shell × A
   let mut out : Array Event := #[]
   for e in evs do
     -- WP3-U3: View > Zoom In/Out/Reset from the menu bar too
-    let cmd? := match e with | .app (.command c) => some c | _ => KeyMap.lookup sh.st.focus e
+    let cmd? := match e with | .app (.command c) => some c | _ => KeyMap.lookup sh.st.focus e (KeyMap.macGui true)  -- F-2: Control-minus is Go Back
     match (if sh.st.cur.kind.isImage then none else cmd?).bind (zoomPx · sh.fontPx) with  -- C3: image zoom
     | none => out := out.push e
     | some px =>

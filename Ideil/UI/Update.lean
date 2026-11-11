@@ -200,14 +200,24 @@ def keyName : Key → String
   | k => (repr k).pretty
 
 /-- Round 5 F-3 (QA8-312): the macOS text-navigation keys in the GUI editor, as VS Code's defaults on
-macOS (they come before the key map, whose Ctrl-Shift-Left / Alt-Left mean other things): Cmd-Left /
-Right line start (first non-blank, toggling, `cursorHome`) / end, Cmd-Up / Down the file's top /
-bottom, Option-Left / Right by word, each with Shift selecting; Cmd-Backspace / Cmd-Delete delete to
-the line's start / end (`deleteAllLeft` / `deleteAllRight`). `none`: not one of them. -/
+macOS (they come before the key map, whose `Ctrl-` rows are Cmd keys there): Cmd-Left / Right line
+start (first non-blank, toggling, `cursorHome`) / end, Cmd-Up / Down the file's top / bottom, each
+with Shift selecting, and Option-Shift-Left / Right selecting by word; Cmd-Backspace / Cmd-Delete
+delete to the line's start / end (`deleteAllLeft` / `deleteAllRight`). Round 6 F-2: the macOS GUI
+only (`KeyMap.macGui`); keys that are commands (Option-Left / Right word moves, Control-minus Go
+Back) are `KeyMap.table` rows of the macOS GUI now, so the menus and the palette show what runs;
+Control-1..9 switch to tab n from any pane (VS Code's `openEditorAtIndex`; Option-<digit> types a
+character on macOS), Cmd-3..9 do nothing (no third group). `none`: not one of them. -/
 def macTextKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
-  if !s.isGui || s.mode != .normal || s.overlay.isSome then none else
-  -- VS Code on macOS: Go Back / Go Forward are Ctrl-- / Ctrl-Shift-- (the Control key, not Cmd)
-  if m.ctrl && !m.cmd && !m.alt && k == .char '-' then some (Command.run (if m.shift then .forward else .back) s) else
+  if !KeyMap.macGui s.isGui || s.mode != .normal || s.overlay.isSome then none else
+  -- F-2: Control-<digit> (Cmd-1 / Cmd-2 are the editor groups' keys in the key map)
+  let digit := match k with | .char c => if '1' ≤ c && c ≤ '9' then some (c.toNat - '1'.toNat) else none | _ => none
+  if let some i := digit then
+    if m.ctrl && !m.cmd && !m.alt && !m.shift then
+      some (if i < s.docs.size then s.switchTab i else s.say s!"No tab {i + 1}")
+    else if m.cmd && i ≥ 2 then some (s, #[])
+    else none
+  else
   if s.focus != .editor then none else
   let sh := m.shift
   if m.cmd && !m.alt then
@@ -219,10 +229,10 @@ def macTextKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
     | .backspace => if sh then none else some (s.deleteWord (·.moveHome))
     | .delete => if sh then none else some (s.deleteWord (·.moveEnd))
     | _ => none
-  else if m.alt && !m.ctrl then
+  else if m.alt && !m.ctrl && sh then
     match k with
-    | .left => some (s.moveSel sh (·.wordLeft))
-    | .right => some (s.moveSel sh (·.wordRight))
+    | .left => some (s.moveSel true (·.wordLeft))
+    | .right => some (s.moveSel true (·.wordRight))
     | _ => none
   else none
 
@@ -233,7 +243,7 @@ def commandKey (s : State) (k : Key) (m : Mods) : State × Array Cmd :=
   | some _ =>
     let s := { s with chord? := none }
     if k == .esc then (s, #[]) else
-    match KeyMap.lookupChord s.focus e with
+    match KeyMap.lookupChord s.focus e (KeyMap.macGui s.isGui) with
     | some c => c.run s
     | none => s.say s!"Ctrl-K {keyName k} is not bound"
   | none =>
@@ -249,7 +259,7 @@ def commandKey (s : State) (k : Key) (m : Mods) : State × Array Cmd :=
     match s.macTextKey k m with  -- F-3 (QA8-312)
     | some r => r
     | none =>
-    match KeyMap.lookup s.focus e with
+    match KeyMap.lookup s.focus e (KeyMap.macGui s.isGui) with  -- F-2: the macOS GUI's own rows
     | some c => c.run s
     | none =>
       match s.modKey k m with
