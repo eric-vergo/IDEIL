@@ -1061,9 +1061,9 @@ def p6Tests (r : IO.Ref Result) : IO Unit := do
     ("node_modules", true), (".DS_Store", false), ("alpha", true), ("c.txt", false)]
   check r "tree sort and filter" (FileTree.sortEntries es ==
     #[("alpha", true), ("Zed", true), ("A.lean", false), ("b.lean", false), ("c.txt", false)])
-  check r "tree normPath" (FileTree.normPath "/a/./b/../c/" == "/a/c" &&
-    FileTree.absOf "/w" "x/y.lean" == "/w/x/y.lean" && FileTree.absOf "/w" "/z/q" == "/z/q" &&
-    FileTree.relTo "/w" "/w/x/y" == "x/y" && FileTree.relTo "/w" "/v/y" == "/v/y")
+  check r "tree normPath" (Path.normPath "/a/./b/../c/" == "/a/c" &&
+    Path.absOf "x/y.lean" "/w" == "/w/x/y.lean" && Path.absOf "/z/q" "/w" == "/z/q" &&
+    Path.relToOr "/w/x/y" "/w" == "x/y" && Path.relToOr "/v/y" "/w" == "/v/y")
   -- flatten: the root is row 0; unlisted dirs show collapsed
   let t0 := FileTree.ofRoot "/w" "/w"
   let (t1, ls1) := t0.request "/w"
@@ -2762,7 +2762,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "U6: gutterMark added" (Git.gutterMark hs 8 == some .added && Git.gutterMark hs 9 == some .added &&
     Git.gutterMark hs 10 == none)
   check r "U6: gutterMark deletion at the end -> last line" (Git.gutterMark #[{ newStart := 5, newCount := 0, oldCount := 2 }] 4 (lines := 5) == some .deleted)
-  check r "U6: relTo" (Git.relTo "/r" "/r/a/b.lean" == some "a/b.lean" && Git.relTo "/r" "/rx/a" == none)
+  check r "U6: relTo" (Path.relTo? "/r/a/b.lean" "/r" == some "a/b.lean" && Path.relTo? "/rx/a" "/r" == none)
   check r "U6: dirsOf" (Git.dirsOf "/r" #["/r/a/b/c.lean", "/r/d.lean"] == #[("/r/a" : System.FilePath), "/r/a/b"])
   -- status bar: ` | ⑂ main` only when everything fits (dropped first)
   let sb : State := { (State.ofDoc { doc := { path := "a.lean" } } 80 24) with git := { branch := "main" } }

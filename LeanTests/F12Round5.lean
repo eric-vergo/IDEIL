@@ -79,8 +79,8 @@ def splitInfoview (check : Check) : IO Unit := do
 /-- QA8-112: the engine's workspace for a file of a path package is the enclosing root's. -/
 def nestedWorkspace (check : Check) : IO Unit := do
   let fx ← Ideil.Project.absolutize "tests/fixtures/nestedpkg"
-  check "QA8-112 normPath / isUnder" (Ideil.Project.normPath "/a/./b/../c" == "/a/c" &&
-    Ideil.Project.isUnder "/r/./Sub/X.lean" "/r" && !Ideil.Project.isUnder "/rx/Y.lean" "/r") ""
+  check "QA8-112 normPath / isUnder" (Path.normPathRooted "/a/./b/../c" == "/a/c" &&
+    Path.isUnder "/r/./Sub/X.lean" "/r" && !Path.isUnder "/rx/Y.lean" "/r") ""
   check "QA8-112 lakefilePathRequires: Lean `from \"dir\"` and TOML `path = \"dir\"`, not git"
     (Ideil.Project.lakefilePathRequires "/r" "require Noperthedron from \"./Noperthedron\"\nrequire m from git \"https://x\" @ \"v\"\n" == #[("/r/./Noperthedron" : System.FilePath)] &&
      Ideil.Project.lakefilePathRequires "/r" "[[require]]\nname = \"Sub\"\npath = \"Sub\"\n" == #[("/r/Sub" : System.FilePath)]) ""

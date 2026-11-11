@@ -47,12 +47,13 @@ def searchFiles (root : System.FilePath) (q : SearchQuery) (cap : Nat := 2000)
   if q.text.isEmpty || q.error?.isSome then return (#[], false)
   let files ← Ideil.Project.Tree.walk root
   let files := files.qsort (· < ·)
+  let compiled := q.compiled?  -- once per query, not per file
   let mut out : Array SearchHit := #[]
   for rel in files do
     if !(← live) then break
     let p := root / rel
     let some lines ← textLines? p maxBytes | continue
-    let (hs, cut) := Search.inLines p lines q (cap - out.size)
+    let (hs, cut) := Search.inLines p lines q (cap - out.size) compiled
     out := out ++ hs
     -- at the cap the next file is searched with limit 0: any match there sets `cut`
     if cut then return (Search.sortHits out, true)

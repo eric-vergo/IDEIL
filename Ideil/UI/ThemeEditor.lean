@@ -576,7 +576,7 @@ def pickerStep (s : State) (st : Picker.Step) (dragging : Bool := false) : State
     let s := s.setThemeEd { s.cur.themeEd with specAtOpen? := none }
     if { s.themeSpec with name := sp0.name } == sp0 && s.themeSpec.name != sp0.name then
       ({ s.setTheme sp0 with message := s!"{sl.key}: unchanged" }, c.push .redraw)
-    else if s.message.endsWith "Esc restores)" then ({ s with message := "" }, c) else (s, c)
+    else if s.message.endsWith "Esc restores)" then (s.clearMessage, c) else (s, c)
 
 def toggleSlotFlag (s : State) (j : Nat) : State × Array Cmd :=
   let sl := s.selectedSlot
@@ -586,7 +586,7 @@ def toggleSlotFlag (s : State) (j : Nat) : State × Array Cmd :=
 def slotAction (s : State) (act : SlotAction) : State × Array Cmd :=
   let sl := s.selectedSlot
   let st := s.themeSpec.get sl
-  if actionDim sl act then ({ s with message := s!"{sl.key} has no foreground (a background-only slot)" }, #[]) else
+  if actionDim sl act then s.say s!"{sl.key} has no foreground (a background-only slot)" else
   match act with
   | .pickFg => s.openPicker .fg
   | .pickBg => s.openPicker .bg
@@ -601,7 +601,7 @@ def selectSlotOf (s : State) (sl : ThemeSlot) : State :=
 
 /-- Save from the editor (`AppJob.saveThemeHome`). -/
 def saveThemeEd (s : State) : State × Array Cmd :=
-  ({ s with message := "Saving theme…" }, #[.io (.saveThemeHome s.themeSpec)])
+  (s.withMessage "Saving theme…", #[.io (.saveThemeHome s.themeSpec)])
 
 /-- Open the theme editor tab (or switch to it). -/
 def openThemeEditor (s : State) : State × Array Cmd :=

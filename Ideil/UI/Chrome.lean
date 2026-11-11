@@ -100,7 +100,7 @@ def breadcrumbParts (s : State) : Array (String × Crumb) := Id.run do
   if s.cur.isUntitled then return #[(s.cur.tabName, .file)]
   let path := s.doc.path
   let rel := if s.tree.root.toString.isEmpty then s.doc.displayName
-    else FileTree.relTo s.tree.root (FileTree.absOf s.tree.cwd path)
+    else Path.relToOr (Path.absOf path s.tree.cwd) s.tree.root
   let parts := (rel.splitOn "/").filter (!·.isEmpty) |>.toArray
   let mut out : Array (String × Crumb) := #[]
   let mut pfx := ""
@@ -261,16 +261,6 @@ def statusRightParts (s : State) : Array String :=
   -- F-1 (QA7-111): a tab that is not text (Welcome, image, Color Theme, preview, diff) has none
   if s.cur.kind != .text then #[] else
   #["Spaces: 2", "UTF-8", if s.doc.crlf then "CRLF" else "LF", "{} " ++ s.cur.lang.name]
-
-/-- The right items that are kept when `room` cells are free: whole items are dropped in
-order until the rest fits. -/
-def statusRight (s : State) (room : Nat) : String := Id.run do
-  let ps := statusRightParts s
-  for k in [0:ps.size + 1] do
-    let t := "  ".intercalate (ps.extract k ps.size).toList
-    if t.isEmpty then return ""
-    if t.length + 2 ≤ room then return "  " ++ t
-  return ""
 
 end Chrome
 

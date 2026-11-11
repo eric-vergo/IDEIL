@@ -1,4 +1,5 @@
 import Ideil.UI.State
+import Ideil.Lang.LeanDecl
 
 /-!
 # Project-wide sorry tracker: the pure side (round 4 B5)
@@ -9,7 +10,7 @@ The panel's Sorries tab lists every `sorry` of the workspace. The disk half runs
 (`Ideil/UI/RunSorries.lean`) computes from the state:
 
 * `scanLines`: the scanner. A hit is the whole word `sorry` (the identifier characters of
-  `Search.isIdentChar` on both sides, so `sorry_lemma`, `sorryAx` and `sorry'` are not hits,
+  `Ideil.Core.isIdentChar` on both sides, so `sorry_lemma`, `sorryAx` and `sorry'` are not hits,
   while `.sorry` and `(sorry)` are) outside a `--` line comment, a `"…"` string literal and a
   `/- -/` block comment (nested, doc comments included; the comment state carries over lines).
 * `declBefore`: the enclosing declaration's name for a hit (the nearest declaration keyword
@@ -52,7 +53,7 @@ def scanLines (lines : Array String) : Array (Nat × Nat) := Id.run do
           if d == '\\' then i := i + 2
           else if d == '"' then i := i + 1; break
           else i := i + 1
-      else if c == '\'' && (i == 0 || !Search.isIdentChar cs[i - 1]!) && i + 2 < n &&
+      else if c == '\'' && (i == 0 || !Ideil.Core.isIdentChar cs[i - 1]!) && i + 2 < n &&
           (cs[i + 2]! == '\'' || (cs[i + 1]! == '\\' && i + 3 < n && cs[i + 3]! == '\'')) then
         -- a character literal (`'"'`, `'\n'`); `x'` is an identifier, not one
         i := i + (if cs[i + 1]! == '\\' then 4 else 3)
@@ -61,52 +62,17 @@ def scanLines (lines : Array String) : Array (Nat × Nat) := Id.run do
       else if c == '/' && i + 1 < n && cs[i + 1]! == '-' then
         depth := depth + 1; i := i + 2
       else if c == 's' && i + 5 ≤ n && (List.range 5).all (fun j => cs[i + j]! == word[j]!) &&
-          (i == 0 || !Search.isIdentChar cs[i - 1]!) && (i + 5 == n || !Search.isIdentChar cs[i + 5]!) then
+          (i == 0 || !Ideil.Core.isIdentChar cs[i - 1]!) && (i + 5 == n || !Ideil.Core.isIdentChar cs[i + 5]!) then
         out := out.push (li, i)
         i := i + 5
       else i := i + 1
   return out
 
-/-- The declaration keywords a line may start with (after attributes and modifiers). -/
-def declKeywords : List String :=
-  ["theorem", "lemma", "def", "abbrev", "instance", "structure", "inductive", "class", "opaque", "axiom",
-   "example", "irreducible_def"]
-
 /-- The name a line declares (`theorem foo.bar (x : Nat)` → `foo.bar`; an anonymous `instance :
-C` → `instance`, an `example` → `example`), or none when it declares nothing. -/
-def declName? (line : String) : Option String := Id.run do
-  let mut ws := (line.trimAscii.toString.splitOn " ").filter (!·.isEmpty)
-  -- attributes `@[…]` (possibly several words) and modifiers
-  let mut fuel := 20
-  while fuel > 0 do
-    fuel := fuel - 1
-    match ws with
-    | w :: rest =>
-      if w.startsWith "@[" then
-        let mut r := rest
-        if !w.endsWith "]" then
-          let mut f2 := 20
-          while f2 > 0 do
-            f2 := f2 - 1
-            match r with
-            | x :: xs => r := xs; if x.endsWith "]" then break
-            | [] => break
-        ws := r
-      else if ["private", "protected", "noncomputable", "partial", "unsafe", "scoped", "nonrec", "public", "local"].contains w then ws := rest
-      else break
-    | [] => break
-  match ws with
-  | kw :: rest =>
-    if !declKeywords.contains kw then return none
-    match rest with
-    | [] => return some kw
-    | name :: _ =>
-      let cut (s : String) (sep : String) : String := (s.splitOn sep).headD s
-      let name := cut (cut (cut (cut (cut name ".{") "(") "{") "[") ":"
-      let name := name.trimAscii.toString
-      if name.isEmpty then return some kw
-      return some name
-  | [] => return none
+C` → `instance`, an `example` → `example`), or none when it declares nothing
+(`Ideil.Lang.LeanDecl.head?`: one table with Search and the outline). -/
+def declName? (line : String) : Option String :=
+  (Ideil.Lang.LeanDecl.head? line).map fun (kw, n?) => n?.getD kw
 
 /-- The name of the declaration a hit on `line` belongs to: the nearest declaring line at or
 above it (`""` when there is none). -/
@@ -129,7 +95,7 @@ def rowText (rel : String) (line col : Nat) (decl : String) (note : String := ""
 
 /-- The row of a hit in `path` (absolute) whose text is `lines`. -/
 def rowOf (root : System.FilePath) (path : System.FilePath) (lines : Array String) (line col : Nat) : AuditRow :=
-  { text := rowText (FileTree.relTo root path) line col (declBefore lines line), ok := false, path,
+  { text := rowText (Path.relToOr path root) line col (declBefore lines line), ok := false, path,
     pos := some ⟨line, col⟩ }
 
 /-- Rows ordered by path, then position. -/
@@ -141,15 +107,15 @@ def sortRows (rows : Array AuditRow) : Array AuditRow :=
 /-- The rows of the disk hits (their declaration names were computed by the scan). -/
 def diskRows (root : System.FilePath) (hits : Array SorryHit) : Array AuditRow :=
   hits.map fun h =>
-    { text := rowText (FileTree.relTo root h.path) h.line h.col h.decl, ok := false,
+    { text := rowText (Path.relToOr h.path root) h.line h.col h.decl, ok := false,
       path := h.path, pos := some ⟨h.line, h.col⟩ }
 
 /-- An open text tab inside `root`: its absolute path and buffer. -/
 def openLeanDocs (root cwd : System.FilePath) (docs : Array EditorDoc) : Array (System.FilePath × EditorDoc) :=
   docs.filterMap fun d =>
     if d.kind != .text || !d.doc.path.toString.endsWith ".lean" || d.doc.path.toString.startsWith "<" then none else
-    let abs := FileTree.absOf cwd d.doc.path
-    if FileTree.isAncestor root abs then some (abs, d) else none
+    let abs := Path.absOf d.doc.path cwd
+    if Path.isStrictlyUnder abs root then some (abs, d) else none
 
 /-- The disk hits with every open buffer's own hits in place of its file's, plus the engine's
 sorry declarations with no textual hit (see the module doc); sorted. -/
@@ -168,7 +134,7 @@ def mergeSorries (root cwd : System.FilePath) (disk : Array SorryHit) (docs : Ar
         if x.status != .sorry then continue
         if ds.text.getD x.sel.line "" != lines.getD x.sel.line "" then continue
         if hits.any fun (l, _) => x.start.line ≤ l && l ≤ x.stop.line then continue
-        out := out.push { text := rowText (FileTree.relTo root abs) x.sel.line x.sel.col x.name "(engine)", ok := false,
+        out := out.push { text := rowText (Path.relToOr abs root) x.sel.line x.sel.col x.name "(engine)", ok := false,
                           path := abs, pos := some x.sel }
   return sortRows out
 

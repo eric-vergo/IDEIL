@@ -60,7 +60,9 @@ def textCmds : Array String :=
 private def lookupTex (k : String) : Option String :=
   (texTable.find? (·.1 == k)).map (·.2)
 
-/-- The Lean input abbreviation for key `k` (binary search in the sorted table). -/
+/-- The Lean input abbreviation for key `k` (binary search in the sorted table). The same search as
+`Ideil.Edit.Abbrev.lowerBound`, kept here because `Edit/Abbrev` imports `Term.Input` and through it
+`UI.AppMsg`, which a `Lang` module must not depend on (round 6 B2). -/
 private def lookupAbbrev (k : String) : Option String := Id.run do
   let t := Ideil.Edit.Abbrev.table
   let mut lo := 0

@@ -1,5 +1,7 @@
 import Ideil.UI.RunTree
 import Ideil.UI.RunSplit  -- F-3 (QA8-317)
+import Ideil.Core.Num
+import Ideil.UI.Debounce
 
 /-!
 # Session restore per project (round 4 W2), the reducer side
@@ -78,7 +80,6 @@ def Session.ofState (s : State) : Option Session :=
 
 namespace State
 
-private def clampTo (r : Nat × Nat) (v : Nat) : Nat := max r.1 (min r.2 v)
 
 /-- The session's layout over the current one (unset fields keep theirs; sizes clamped as the
 UI config's are). -/
@@ -181,32 +182,23 @@ def sessionKick (s : State) (quitting : Bool := false) : State × Array Cmd :=
   match Session.ofState s with
   | none => (if s.sessionPending?.isSome then { s with sessionPending? := none } else s, #[])
   | some sess =>
-    if some sess == s.sessionSaved then
-      (if s.sessionPending?.isSome then { s with sessionPending? := none } else s, #[])
-    else
-    let save : State × Array Cmd :=
-      ({ s with sessionSaved := some sess, sessionPending? := none }, #[.io (.saveSession sess)])
-    if quitting then save else
-    match s.sessionPending? with
-    | some (c, t) => if c == sess then (if s.nowMs ≥ t + sessionDebounceMs then save else (s, #[]))
-        else ({ s with sessionPending? := some (sess, s.nowMs) }, #[])
-    | none => ({ s with sessionPending? := some (sess, s.nowMs) }, #[])
+    match Debounce.decide (some sess == s.sessionSaved) s.sessionPending? sess s.nowMs sessionDebounceMs quitting with
+    | .idle => (s, #[])
+    | .clearPending => ({ s with sessionPending? := none }, #[])
+    | .wait p => ({ s with sessionPending? := some p }, #[])
+    | .save => ({ s with sessionSaved := some sess, sessionPending? := none }, #[.io (.saveSession sess)])
 
 /-- `Session: N file(s) no longer exist, skipped` (`""` for none). -/
 def missingMessage (n : Nat) : String :=
   if n == 0 then "" else
   s!"Session: {n} file{if n == 1 then "" else "s"} no longer exist{if n == 1 then "s" else ""}, skipped"
 
-/-- Append `m` to the message line (`; ` between). -/
-def addMessage (s : State) (m : String) : State :=
-  if m.isEmpty then s else { s with message := if s.message.isEmpty then m else s!"{s.message}; {m}" }
-
 /-- `AppMsg.sessionLoaded`: a session for the current root is applied; the active tab stays when
 it is a file inside the root (an Open File that set the root, `Open as Workspace` on its
 folder), else the session's active tab is selected. -/
 def sessionLoadedMsg (s : State) (root : System.FilePath) (sess? : Option Session) (missing : Nat) :
     State × Array Cmd :=
-  if FileTree.normPath root != FileTree.normPath s.tree.root then (s, #[]) else
+  if Path.normPath root != Path.normPath s.tree.root then (s, #[]) else
   match sess? with
   | none => (s.addMessage (missingMessage missing), #[])
   | some sess =>
@@ -217,19 +209,19 @@ def sessionLoadedMsg (s : State) (root : System.FilePath) (sess? : Option Sessio
 
 /-- `AppMsg.sessionSaved`: quiet when it worked. -/
 def sessionSavedMsg (s : State) (ok : Bool) (path : String) : State × Array Cmd :=
-  if ok || path.isEmpty then (s, #[]) else ({ s with message := s!"Could not write the session ({path})" }, #[])
+  if ok || path.isEmpty then (s, #[]) else s.say s!"Could not write the session ({path})"
 
 /-- `View: Reopen Session Tabs`: the tabs of the session restored for this root (else the last
 saved one) that are not open come back; the active tab and the layout stay. -/
 def restoreSession (s : State) : State × Array Cmd :=
-  if s.tree.root.toString.isEmpty then ({ s with message := "No folder is open" }, #[]) else
+  if s.tree.root.toString.isEmpty then s.say "No folder is open" else
   match s.sessionRestored?.orElse fun _ => s.sessionSaved with
-  | none => ({ s with message := "No saved session for this folder" }, #[])
+  | none => s.say "No saved session for this folder"
   | some sess =>
     let n := (sess.tabs.filter fun t => (s.tabOfPath? t.path).isNone).size
-    if n == 0 then ({ s with message := "Every session tab is open" }, #[]) else
+    if n == 0 then s.say "Every session tab is open" else
     let (s, c) := s.applySession sess (keepActive := true) (prefs := false)
-    ({ s with message := s!"Reopened {n} session tab{if n == 1 then "" else "s"}" }, c)
+    (s.withMessage s!"Reopened {n} session tab{if n == 1 then "" else "s"}", c)
 
 end State
 

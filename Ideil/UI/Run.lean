@@ -38,7 +38,7 @@ import Ideil.UI.RunHelp  -- D1
 `some` wins, and a command nobody implements says "Not available yet: <title>".
 
 How a later package adds its commands, without touching `Commands.lean` or `RunCore.lean`:
-write `Ideil/<Area>/Run.lean` with `def handle : Command → State → Option (State × Array Cmd)`
+write `Ideil/<Area>/Run.lean` with `def handle (c : Command) (s : State) : Option (State × Array Cmd)`
 (matching only its own constructors, `| _ => none` for the rest), import it here, and add it to
 `handlers` (one line). Handlers earlier in the list take precedence, so a package that
 replaces a core behaviour (P4's `nextDiag`) goes before `RunCore.handle`.
@@ -62,10 +62,10 @@ def handlers : List CommandHandler := [
   RunMenu.handle,  -- WP3-U2: Shift-F10, Close Other Tabs, Copy Path
   ThemeEditor.handle,  -- WP3-U10b: the theme editor tab (its Save before U10a's)
   RunTheme.handle,  -- WP3-U10a: Color Theme…, Save Theme, presets
-  RunTerminal.handle,  -- WP3-T3: toggle / kill the terminal panel's shell
-  RunSearch.handle,  -- WP3-U5: find / replace in files
+  RunTerminal.handle,  -- WP3-T3: toggle / kill the terminal panel's shell; round 4 M2: Terminal: New Shell
+  RunSearch.handle,  -- WP3-U5: find / replace in files; round 4 M2: Search: Run Last Search Again
   RunDiff.handle,  -- WP3-U7: diff with HEAD / another file, Comparator audit
-  RunCodeActions.handle,  -- E3: Quick Fix… (Alt-Enter; GUI Ctrl-. / Cmd-.)
+  CodeActions.handle,  -- E3: Quick Fix… (Alt-Enter; GUI Ctrl-. / Cmd-.)
   RunDisk.handle,  -- F (QA6-502): File: Revert File
   RunWorkspace.handle,  -- WP4-W1: Open Folder / File / Recent, Welcome, Close Folder
   RunImage.handle,  -- round 4 C3: image tab zoom (before core's zoom)
@@ -79,7 +79,7 @@ def handlers : List CommandHandler := [
   RunBlueprint.handle,  -- round 4 B1: Blueprint: Build / Build and Serve / Stop / Open…, Build: Cancel
   RunDocs.handle,  -- round 4 B4: Go: Open Documentation
   RunScratch.handle,  -- round 4 B6: Lean: Scratchpad, the panel's Run / Clear / History
-  RunTreeOps.handle, RunM2.handle,  -- round 4 M2: Explorer: New File… / New Folder… / Rename… / Delete…, Terminal: New Shell, Search: Run Last Search Again
+  RunTreeOps.handle,  -- round 4 M2: Explorer: New File… / New Folder… / Rename… / Delete…
   RunSorries.handle,  -- round 4 B5: Lean: Sorry Tracker
   RunHelp.handle,  -- D1: Help: Documentation, About IDEiL
   RunCore.handle]
@@ -98,7 +98,7 @@ def run (c : Command) (s : State) : State × Array Cmd :=
       let (s', cs') := s.startSearch s.search.query
       (s', cs ++ cs')
     else (s, cs)
-  | none => ({ s with message := c.notAvailable }, #[])
+  | none => s.say c.notAvailable
 
 /-- Whether some handler implements `c` in state `s` (the palette could dim the others). -/
 def available (c : Command) (s : State) : Bool := (handlers.findSome? (· c s)).isSome

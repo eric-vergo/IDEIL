@@ -83,7 +83,7 @@ namespace RunCore
 /-- The core handlers; `none`: not implemented here. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
-  | .save => some (if s.readOnly then ({ s with message := State.readOnlyMessage }, #[]) else (s, #[.save]))
+  | .save => some (if s.readOnly then s.say State.readOnlyMessage else (s, #[.save]))
   | .saveAll => some (s, #[.saveAll])
   | .quit =>
     some (if s.anyDirty || (s.term.busy && s.term.alive) then
@@ -92,12 +92,12 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .undo => some s.doUndo
   | .redo => some s.doRedo
   | .redraw => some (s, #[.redraw])
-  | .restartEngine => some ({ s with message := "Restarting engine" }, #[.restartEngine])
-  | .build => some ({ s with message := "Building (lake build)" }, #[.build])
+  | .restartEngine => some (s.withMessage "Restarting engine", #[.restartEngine])
+  | .build => some (s.withMessage "Building (lake build)", #[.build])
   | .cut => some (s.copySel true)
   | .copy => some (s.copySel false)
   | .paste =>
-    some (if s.readOnly then ({ s with message := State.readOnlyMessage }, #[]) else (s, #[.requestPaste]))
+    some (if s.readOnly then s.say State.readOnlyMessage else (s, #[.requestPaste]))
   | .selectAll => some (s.selectAll, #[])
   | .gotoLine => some (s.openQuickPick .line, #[])
   | .palette => some (s.openQuickPick .commands, #[])
@@ -123,8 +123,8 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   -- F1b: the shell reads `<file>.ideil-recover` and answers `AppMsg.recoveryLoaded`
   | .restoreRecovery =>
     some (if s.readOnly || s.doc.path.toString.isEmpty then
-        ({ s with message := "No recovery copy for this tab" }, #[])
-      else ({ s with message := "Reading the recovery copy…" }, #[.io (.readRecovery s.doc.path)]))
+        s.say "No recovery copy for this tab"
+      else (s.withMessage "Reading the recovery copy…", #[.io (.readRecovery s.doc.path)]))
   | .toggleErrorLens =>  -- WP3-U4
     let msg := if s.errorLens then "Error lens off" else "Error lens on"
     some ({ s with errorLens := !s.errorLens, message := msg }, #[.redraw])

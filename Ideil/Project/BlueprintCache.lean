@@ -4,6 +4,8 @@ import Ideil.Rt.IO
 import Ideil.Project.Workspace
 import Ideil.Project.Session
 import Ideil.UI.BlueprintFresh
+import Ideil.Core.Hex
+import Ideil.Project.ConfigDir
 
 /-!
 # Blueprint freshness: the fingerprint and its cache (round 5 B9)
@@ -149,8 +151,7 @@ deriving Repr, BEq, Inhabited, ToJson, FromJson
 
 /-- `ByteArray.hash` as 16 hex digits. -/
 def hex (h : UInt64) : String :=
-  let s := String.ofList (Nat.toDigits 16 h.toNat)
-  "".pushn '0' (16 - s.length) ++ s
+  Ideil.Core.Hex.hexLower h.toNat 16
 
 /-- Mix `(key, hash)` pairs, in the given order, into one hash. -/
 def combine (pairs : Array (String × UInt64)) : UInt64 :=
@@ -413,14 +414,8 @@ def saveIn (d? : Option System.FilePath) (root : System.FilePath) (r : Record) :
   let canon ← Session.canonical root.toString
   memory.modify (·.insert canon r)
   let some d := d? | return
-  try
-    Ideil.Rt.IO.mkdirAll d
-    let f := fileIn d canon
-    let tmp : System.FilePath := f.toString ++ ".tmp"
-    let j := Json.mkObj [("format", formatTag), ("root", canon), ("record", ToJson.toJson r)]
-    Ideil.Rt.IO.writeFile tmp j.compress
-    Ideil.Rt.IO.rename tmp f
-  catch _ => pure ()
+  let j := Json.mkObj [("format", formatTag), ("root", canon), ("record", ToJson.toJson r)]
+  discard <| ConfigDir.writeText (fileIn d canon) j.compress
 
 def save (root : System.FilePath) (r : Record) : IO Unit := do saveIn (← dir) root r
 

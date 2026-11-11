@@ -83,10 +83,10 @@ def cursorSpan? (s : State) : Option (Nat × Nat × SpanRef) :=
 /-- E2b: F4 / Ctrl-K Ctrl-I with the infoview focused. -/
 def hoverCmd (s : State) : State × Array Cmd :=
   if s.engineLabel.startsWith "external" then
-    ({ s with message := "Not available with the external engine" }, #[]) else
+    s.say "Not available with the external engine" else
   match cursorSpan? s with
   | some (c0, _, r) => (requestGoalHover s s.infoState.sel c0 r, #[])
-  | none => ({ s with message := "No term on this infoview row (Left/Right select one on a goal row)" }, #[])
+  | none => s.say "No term on this infoview row (Left/Right select one on a goal row)"
 -- E2b end
 
 /-- U11: does a click on `(col, row)` act (a toggle row or a message row)? E2b: or a hoverable
@@ -98,11 +98,6 @@ def clickable (s : State) (col row : Nat) : Bool :=
     i > 0 && (((st.rowToggles s.infoWidth).getD i none).isSome ||
       ((st.rowTargets s.infoWidth).getD i none).isSome || (spanUnder s col row).isSome)
   | none => false
-
-/-- U11: move the cursor to diagnostic start `p` of the active document, as a Problems row does
-(`pushNav`, so Go Back returns; the jump is centred). The editor takes the focus; the pane stays. -/
-def jumpTo (s : State) (p : Pos) : State × Array Cmd :=
-  ({ s.pushNav.setCursorAt p with focus := .editor, centerJump := true }.ensureVisible, #[])
 
 /-- U11: a left press in the infoview. `none`: not ours (other panes, other buttons, the
 border drag, an open overlay). -/
@@ -116,7 +111,7 @@ def press (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     let (st, target) := s.infoState.press i s.infoWidth s.infoBodyRows
     let s := s.setInfo st
     match target with
-    | some p => some (jumpTo s p)
+    | some p => some (s.jumpTo p)
     | none =>
       -- E2b: a click on a goal span selects it and shows its hover (Ctrl-click: definition)
       match span? with
@@ -144,7 +139,7 @@ def key (s : State) (k : Key) : Option (State × Array Cmd) :=
       some (requestGoalHover s st.sel c0 r, #[])
     | none =>
     match (st.rowTargets s.infoWidth).getD st.sel none with
-    | some p => if st.sel == 0 then none else some (jumpTo s p)
+    | some p => if st.sel == 0 then none else some (s.jumpTo p)
     | none => none
   | _ => none
 
@@ -160,7 +155,7 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .sidebarWider => if s.focus == .infoview then some (widthBy s 2) else none
   -- F-1 (QA6-110): from any pane while the infoview is shown
   | .infoviewWider | .infoviewNarrower =>
-    if !s.prefs.infoview then some ({ s with message := "The infoview is hidden (F9 shows it)" }, #[])
+    if !s.prefs.infoview then some (s.say "The infoview is hidden (F9 shows it)")
     else some (widthBy s (if c == .infoviewWider then 2 else -2))
   | _ => none
 

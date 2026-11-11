@@ -18,9 +18,6 @@ namespace Ideil.UI.PxWeb
 
 open Ideil.Term
 
-def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
-def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
-
 /-- One group's toolbar: `s` the state that draws it (the other group: `inactiveLook`). -/
 def groupOps (s : State) : Array ChromeOp := Id.run do
   let some w := s.curWeb? | return #[]
@@ -39,7 +36,7 @@ def groupOps (s : State) : Array ChromeOp := Id.run do
   let right := p.editor.x + p.editor.w - min (p.editor.x + p.editor.w) 1
   let bar := th.editor.bg
   let fg := th.editor.fg
-  let iconFg := fgOf s .iconFg th.dim.fg
+  let iconFg := s.theme.fgOr .iconFg th.dim.fg
   let mut out : Array ChromeOp := #[.rect x0 y0 (right - min right x0) h bar]
   let ty (size : Nat) := y0 + (h - min h (m.lineBox size)) / 2
   for (bx, label, act) in RunWebTab.toolbar a.w do
@@ -52,8 +49,8 @@ def groupOps (s : State) : Array ChromeOp := Id.run do
       -- the pill hid the dimmed arrow; VS Code's disabled toolbar buttons do not highlight)
       let off := (act == .back && !w.canBack) || (act == .forward && !w.canForward)
       let hov := !off && s.hoverPt.any fun (x, y) => cx ≤ x && x < cx + bw && y0 ≤ y && y < y0 + h
-      if hov then out := out.push (.rect cx y0 bw h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
-      let ifg := if off then fgOf s .widgetBorder th.borderLine else iconFg
+      if hov then out := out.push (.rect cx y0 bw h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+      let ifg := if off then s.theme.fgOr .widgetBorder th.borderLine else iconFg
       if m.icons then out := out.push (.icon cp (cx + (bw - min bw 16) / 2) (y0 + (h - min h 16) / 2) 16 ifg)
     | _ =>
       let n := Ideil.Term.listWidth label.toList
@@ -64,17 +61,17 @@ def groupOps (s : State) : Array ChromeOp := Id.run do
       let tw := m.widthPt 12 400 lab + (if cp?.isSome && m.icons then 20 else 0)
       let lx := cx + (bw - min bw tw) / 2
       let hov := s.hoverPt.any fun (x, y) => cx ≤ x && x < cx + bw && y0 ≤ y && y < y0 + h
-      if hov then out := out.push (.rect (cx - min cx 2) y0 (bw + 4) h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+      if hov then out := out.push (.rect (cx - min cx 2) y0 (bw + 4) h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
       if let some cp := cp? then
         if m.icons then out := out.push (.icon cp lx (y0 + (h - min h 16) / 2) 16 iconFg)
-      out := out.push (.text (lx + (if cp?.isSome && m.icons then 20 else 0)) (ty 12) lab 12 (fgOf s .abbrevFg th.accent.fg))
+      out := out.push (.text (lx + (if cp?.isSome && m.icons then 20 else 0)) (ty 12) lab 12 (s.theme.fgOr .abbrevFg th.accent.fg))
   -- the URL in an input box
   let (ux, uw) := RunWebTab.urlSpan a.w
   if uw > 2 then
     let bx := colX (ux - min ux 1)
     let bw := (uw + 1) * cw / 100
-    out := out.push (.rect bx (y0 + 1) bw (h - min h 2) (bgOf s .input th.editor.bg) VsM.radiusSmall)
-    out := out.push (.stroke bx (y0 + 1) bw (h - min h 2) (fgOf s .inputBorder th.borderLine) 1 VsM.radiusSmall)
+    out := out.push (.rect bx (y0 + 1) bw (h - min h 2) (s.theme.bgOr .input th.editor.bg) VsM.radiusSmall)
+    out := out.push (.stroke bx (y0 + 1) bw (h - min h 2) (s.theme.fgOr .inputBorder th.borderLine) 1 VsM.radiusSmall)
     let (pre, col) := if w.failed then ("⚠ Cannot load  ", (th.diag .error).fg) else ("", th.dim.fg)
     let pw := m.widthPt 12 600 pre
     if !pre.isEmpty then out := out.push (.text (bx + 6) (ty 12) pre 12 col 600)

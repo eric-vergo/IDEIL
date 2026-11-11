@@ -1,5 +1,6 @@
 import Ideil.UI.Welcome
 import Ideil.UI.Session
+import Ideil.Core.Path
 
 /-!
 # Open Folder / Open File / Open Recent and the workspace switch (WP4-W1)
@@ -69,10 +70,10 @@ def gitReset (s : State) : State :=
 
 /-- The runtime workspace switch (module doc). -/
 def setWorkspace (root : System.FilePath) (s : State) : State × Array Cmd := Id.run do
-  let root := FileTree.normPath root
+  let root := Path.normPath root
   -- F-1 (QA7-105): the whole disk is not a workspace (nor a recent project)
   if root.toString == "/" then
-    return ({ s with message := "Not opening / as a workspace (the whole disk): choose a project folder" }, #[])
+    return s.say "Not opening / as a workspace (the whole disk): choose a project folder"
   -- round 4 W2: the old root's session is saved before the switch
   let (s, saveOld) := s.sessionKick (quitting := true)
   let s := { s with sessionSaved := none, sessionPending? := none, sessionRestored? := none, sessionScrolls := #[] }
@@ -103,7 +104,7 @@ def setWorkspace (root : System.FilePath) (s : State) : State × Array Cmd := Id
 def closeWorkspace (s : State) : State × Array Cmd :=
   if s.tree.root.toString.isEmpty then
     let (s, c) := s.openWelcome
-    ({ s with message := "No folder is open" }, c)
+    (s.withMessage "No folder is open", c)
   else
   let name := s.tree.root.fileName.getD s.tree.root.toString
   -- round 4 W2: Close Folder saves the session first
@@ -111,7 +112,7 @@ def closeWorkspace (s : State) : State × Array Cmd :=
   let s := { s with sessionSaved := none, sessionPending? := none, sessionRestored? := none, sessionScrolls := #[] }
   let s := { s with tree := { cwd := s.tree.cwd }, scan := none, scanPending := false, scanTruncated := false }
   let (s, c) := s.gitReset.openWelcome
-  ({ s with message := s!"Closed folder {name}" }, saveFirst ++ c.push .redraw)
+  (s.withMessage s!"Closed folder {name}", saveFirst ++ c.push .redraw)
 
 /-- Ask the shell for the native Open Folder dialog. -/
 def openFolderPick (s : State) : State × Array Cmd := (s, #[.io (.pickPath .folder s.pickStartDir)])
@@ -121,8 +122,7 @@ def openFilePick (s : State) : State × Array Cmd := (s, #[.io (.pickPath .file 
 
 /-- A directory as the prompt's query: with its trailing `/`. -/
 def dirText (d : System.FilePath) : String :=
-  let t := d.toString
-  if t.endsWith "/" then t else t ++ "/"
+  Path.withSlash d.toString
 
 /-- The path prompt's title. -/
 def pathTitle : PickKind → String
@@ -137,7 +137,7 @@ def pathShow (s : State) (q : QuickPickState) (d : System.FilePath) (query : Str
 /-- The path prompt (terminal, or no native dialog) of kind `k`, on `dir?` (default
 `pickStartDir`). -/
 def pathPrompt (k : PickKind) (s : State) (dir? : Option System.FilePath := none) : State × Array Cmd :=
-  let d := FileTree.normPath (dir?.getD s.pickStartDir)
+  let d := Path.normPath (dir?.getD s.pickStartDir)
   let s := { s.openQuickPick (.input (pathTitle k) fun _ => some .acceptPathPick) (query := dirText d) with
              pathPickKind := k }
   match s.overlay with
@@ -148,7 +148,7 @@ def pathPrompt (k : PickKind) (s : State) (dir? : Option System.FilePath := none
 
 /-- The path prompt lists directory `d` (a directory row, `..`). -/
 def pathDescend (s : State) (q : QuickPickState) (d : System.FilePath) : State × Array Cmd :=
-  let d := FileTree.normPath d
+  let d := Path.normPath d
   s.pathShow q d (dirText d)
 
 /-- Final fix round (QA7-404): the typed directory part `dp` of the path prompt listing `d`, as
@@ -156,10 +156,10 @@ an absolute directory: `~` / `~/…` under `home`, a relative one (`../sB/`, `su
 `none` when there is no directory part (or `~` with no home). -/
 def resolveTypedDir (d home : System.FilePath) (dp : String) : Option System.FilePath :=
   if dp.isEmpty then none else
-  if dp.startsWith "/" then some (FileTree.normPath dp) else
+  if dp.startsWith "/" then some (Path.normPath dp) else
   if dp == "~/" || dp.startsWith "~/" then
-    if home.toString.isEmpty then none else some (FileTree.normPath (home.toString ++ "/" ++ (dp.drop 2).toString))
-  else some (FileTree.normPath (d / dp))
+    if home.toString.isEmpty then none else some (Path.normPath (home.toString ++ "/" ++ (dp.drop 2).toString))
+  else some (Path.normPath (d / dp))
 
 /-- After a key in the path prompt: a typed directory part that is not the listed one is listed.
 Final fix round (QA7-404): a relative or `~` directory part is resolved (`resolveTypedDir`) and the
@@ -204,7 +204,7 @@ def openPaths (ps : Array (System.FilePath × Bool)) (s : State) : State × Arra
 parent, with the typed path kept. -/
 def pathMissing (p : System.FilePath) (s : State) : State × Array Cmd :=
   let (s, c) := s.pathPrompt .folder (some (p.parent.getD "/"))
-  let s := { s with message := s!"No such folder: {p}" }
+  let s := s.withMessage s!"No such folder: {p}"
   match s.overlay with
   | some (.quickPick q) => ({ s with overlay := some (.quickPick { q with query := p.toString, selectAll := false }.refresh) }, c)
   | _ => (s, c)
@@ -217,7 +217,7 @@ def openRecentPick (s : State) (sel : Nat := 0) : State × Array Cmd :=
   let fs : Array PickItem := s.recent.map fun p =>
     { label := p.toString, detail := "recent", action := .openPath p,
       closeAction := some (.forgetRecent p false) }
-  if ps.isEmpty && fs.isEmpty then ({ s with message := "No recent projects or files yet" }, #[]) else
+  if ps.isEmpty && fs.isEmpty then s.say "No recent projects or files yet" else
   let s := s.openQuickPick .files
   match s.overlay with
   | some (.quickPick q) =>
@@ -259,7 +259,7 @@ def acceptTypedPath (s : State) : State × Array Cmd :=
     let s := { s with pickAccepted? := none }
     let t := typedPath t.trimAscii.toString
     if t.isEmpty then (s, #[]) else
-    let p := FileTree.normPath (s.absPath t)
+    let p := Path.normPath (s.absPath t)
     -- F-1 (QA7-103): a typed folder must exist (`AppJob.checkPath`; `pathMissing` otherwise)
     if s.pathPickKind == .folder then (s, #[.io (.checkPath .folder p)]) else s.pathPicked .file (.picked p)
 
@@ -274,7 +274,7 @@ def workspaceMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   | .dirLoaded p es =>
     match s.overlay with
     | some (.quickPick q) =>
-      if q.pathDir? != some (FileTree.normPath p) then none else
+      if q.pathDir? != some (Path.normPath p) then none else
       let (s', c) := s.appMsg m
       let q := { q with pathEntries := es }.refresh
       some ({ s' with overlay := some (.quickPick q) }, c)

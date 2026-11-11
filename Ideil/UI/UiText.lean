@@ -1,4 +1,5 @@
 import Ideil.Term.Width
+import Ideil.Core.Text
 
 /-!
 # UI font metrics (round 5 V1)
@@ -82,18 +83,13 @@ def lineBox (m : UiMetrics) (size weight : Nat := 400) : Nat :=
   ((m.face? size weight).map (·.lineBox)).getD (size * 120) / 100 +
     (if ((m.face? size weight).map (·.lineBox)).getD (size * 120) % 100 ≥ 50 then 1 else 0)
 
-/-- `s` cut to at most `w` points; a cut text ends in `…`. -/
-def ellipsize (m : UiMetrics) (size weight : Nat) (s : String) (w : Nat) : String := Id.run do
-  if m.width size weight s ≤ w * 100 then return s
+/-- `s` cut to at most `w` points; a cut text ends in `…`, whose real advance is reserved — when
+no room is left besides it the result is `""` (unlike the cell rule `Layout.ellipsize`). -/
+def ellipsize (m : UiMetrics) (size weight : Nat) (s : String) (w : Nat) : String :=
+  if m.width size weight s ≤ w * 100 then s else
   let budget := w * 100 - min (w * 100) (m.advance size weight '…')
-  let mut out : List Char := []
-  let mut used := 0
-  for c in s.toList do
-    let a := m.advance size weight c
-    if used + a > budget then break
-    out := c :: out
-    used := used + a
-  return if out.isEmpty && budget == 0 then "" else String.ofList out.reverse ++ "…"
+  let out := Ideil.Core.Text.takeWithin (m.advance size weight) s.toList budget
+  if out.isEmpty && budget == 0 then "" else String.ofList out ++ "…"
 
 /-- A table from `Backend.uiAdvances`' answer for one face (line box first, then `chars`). -/
 def faceOf (size weight : Nat) (ans : Array Nat) : UiFace :=

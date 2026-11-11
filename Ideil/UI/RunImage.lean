@@ -59,9 +59,6 @@ end RunImage
 
 namespace State
 
-/-- The active image tab's info, if the active tab is one. -/
-def curImage? (s : State) : Option ImageInfo := s.cur.kind.image?
-
 /-- A read-only image tab for `path` (`displayName`: what the status bar shows). -/
 def imageDoc (path : System.FilePath) (info : ImageInfo) (displayName : String := path.toString) :
     EditorDoc :=
@@ -78,7 +75,7 @@ def openImageDoc (s : State) (path : System.FilePath) (info? : Option ImageInfo)
     (displayName : String := path.toString) : State × Array Cmd :=
   let name := path.fileName.getD path.toString
   match info? with
-  | none => ({ s with message := s!"Not opened: {name} is not a readable image" }, #[])
+  | none => s.say s!"Not opened: {name} is not a readable image"
   | some info =>
     let info := { info with bytes }
     let message := imageMessage path info
@@ -139,12 +136,13 @@ end State
 namespace RunImage
 
 /-- Zoom commands on an image tab; `imageFit`/`imageActual` elsewhere say why nothing happens. -/
-def handle : Command → State → Option (State × Array Cmd)
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c, s with
   | .zoomIn, s => if s.cur.kind.isImage then some (s.imageAct .zoomIn) else none
   | .zoomOut, s => if s.cur.kind.isImage then some (s.imageAct .zoomOut) else none
   | .zoomReset, s => if s.cur.kind.isImage then some (s.imageAct .fit) else none
-  | .imageFit, s => some (if s.cur.kind.isImage then s.imageAct .fit else ({ s with message := "Not an image tab" }, #[]))
-  | .imageActual, s => some (if s.cur.kind.isImage then s.imageAct .actual else ({ s with message := "Not an image tab" }, #[]))
+  | .imageFit, s => some (if s.cur.kind.isImage then s.imageAct .fit else s.say "Not an image tab")
+  | .imageActual, s => some (if s.cur.kind.isImage then s.imageAct .actual else s.say "Not an image tab")
   | _, _ => none
 
 end RunImage

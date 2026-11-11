@@ -235,7 +235,7 @@ def commandKey (s : State) (k : Key) (m : Mods) : State × Array Cmd :=
     if k == .esc then (s, #[]) else
     match KeyMap.lookupChord s.focus e with
     | some c => c.run s
-    | none => ({ s with message := s!"Ctrl-K {keyName k} is not bound" }, #[])
+    | none => s.say s!"Ctrl-K {keyName k} is not bound"
   | none =>
     if KeyMap.isChordPrefix e then
       ({ s with chord? := some k, message := "Ctrl-K was pressed; waiting for the second key" }, #[])
@@ -346,7 +346,7 @@ def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
   let (s', cmds) := match s.mode with
     | .confirmClose i =>
       match k with
-      | .ctrl 'w' => let (s, c) := s.closeTabNow i; ({ s with message := "" }, c)
+      | .ctrl 'w' => let (s, c) := s.closeTabNow i; (s.clearMessage, c)
       | .esc => ({ s with mode := .normal, message := "" }, #[])
       | _ => dispatchKey { s with mode := .normal, message := "" } k m
     | .confirmQuit =>
@@ -357,7 +357,7 @@ def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
       | .esc => ({ s with mode := .normal, message := "" }, #[])
       | _ => dispatchKey { s with mode := .normal, message := "" } k m
     | .help => s.helpKey k
-    | .normal => dispatchKey { s with message := "" } k m
+    | .normal => dispatchKey s.clearMessage k m
   let s' := s.navAfterKey s' k m cmds  -- P7: popups follow the key; auto completion
   let s' := s'.normalizeFocus.findRefresh
   (s'.revealAfterKey s |>.dropStaleAbbrev, cmds)  -- P4 findRefresh, P2b dropStaleAbbrev
@@ -373,7 +373,7 @@ def menuCommand (s : State) (c : Command) : State × Array Cmd :=
   -- Close Tab again while the close prompt is up closes
   match s.mode, c with
   | .confirmQuit, .quit => (s, #[Cmd.quit])
-  | .confirmClose i, .closeTab => let (s, c) := s.closeTabNow i; ({ s with message := "" }, c)
+  | .confirmClose i, .closeTab => let (s, c) := s.closeTabNow i; (s.clearMessage, c)
   -- F-3 (QA6-304): Edit ▸ Paste (Cmd-V's menu item) pastes into an open quick pick's query
   | .normal, .paste =>
     match s.overlay with
@@ -478,7 +478,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.themeSaved ok f) => s.themeSavedMsg ok f  -- WP3-U10a; F-4 (QA6-407): the path
   | .app (.configSaved ok f) => s.configSavedMsg ok f  -- WP3-U9
   | .app (.sessionLoaded r ss n) => s.sessionLoadedMsg r ss n  -- round 4 W2
-  | .app (.sessionIgnored why) => ({ s with message := s!"session file ignored: {why}" }, #[])  -- F-1 (QA7-106)
+  | .app (.sessionIgnored why) => s.say s!"session file ignored: {why}"  -- F-1 (QA7-106)
   | .app (.sessionSaved ok f) => s.sessionSavedMsg ok f  -- round 4 W2
   | .app (.webEvent k i u) =>  -- round 5 B8: web tabs (id > 0) and the terminal's viewer
     if i > 0 || k.startsWith "viewer" || k == "jump" then s.webTabEvent k i u else s.webMsg k u  -- round 5 B7: a `jump` with no tab is a page jump too

@@ -1,3 +1,5 @@
+import Ideil.Core.Hex
+import Ideil.Core.Ident
 /-!
 # Regular expressions without backtracking
 
@@ -38,14 +40,6 @@ the search stops with the matches found so far.
 -/
 
 namespace Ideil.Core
-
-/-- A character that can be part of a Lean identifier (ASCII letters, digits, `_ ' ! ?`, Greek
-letters other than `λ Π Σ`, sub/superscripts, letter-like symbols). -/
-def isIdentChar (c : Char) : Bool :=
-  c.isAlphanum || c == '_' || c == '\'' || c == '!' || c == '?' ||
-  (c.val ≥ 0x370 && c.val ≤ 0x3FF && c != 'λ' && c != 'Π' && c != 'Σ') ||
-  (c.val ≥ 0x1F00 && c.val ≤ 0x1FFE) || (c.val ≥ 0x2070 && c.val ≤ 0x209C) ||
-  (c.val ≥ 0x2100 && c.val ≤ 0x214F) || (c.val ≥ 0x1D49C && c.val ≤ 0x1D59F)
 
 /-- Lower case for ASCII, Latin-1 (`À`–`Þ` but `×`) and basic Greek (`Α`–`Ω`); other characters
 are returned unchanged. -/
@@ -221,17 +215,11 @@ private def peekAt? (k : Nat) : P (Option Char) := do
 
 private def bump : P Unit := modify fun s => { s with i := s.i + 1 }
 
-private def hexVal (c : Char) : Option Nat :=
-  if c.isDigit then some (c.toNat - '0'.toNat)
-  else if 'a' ≤ c && c ≤ 'f' then some (c.toNat - 'a'.toNat + 10)
-  else if 'A' ≤ c && c ≤ 'F' then some (c.toNat - 'A'.toNat + 10)
-  else none
-
 /-- `n` hex digits as a character (after `\x` / `\u`). -/
 private def hexDigits (n : Nat) (what : String) : P Char := do
   let mut v := 0
   for _ in [0:n] do
-    match (← peek?).bind hexVal with
+    match (← peek?).bind Hex.hexVal? with
     | some d => v := v * 16 + d; bump
     | none => throw s!"bad {what} escape"
   return Char.ofNat v
@@ -244,7 +232,7 @@ private partial def hexBraced : P Char := do
     match ← peek? with
     | some '}' => bump; break
     | some c =>
-      match hexVal c with
+      match Hex.hexVal? c with
       | some d => v := v * 16 + d; n := n + 1; bump
       | none => throw "bad \\u{} escape"
     | none => throw "bad \\u{} escape"

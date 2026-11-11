@@ -1,5 +1,7 @@
 import Ideil.Rt.Net
 import Std.Data.HashMap
+import Ideil.Core.Hex
+import Ideil.Core.Url
 
 /-!
 # In-process static site server (round 5 B8)
@@ -30,26 +32,6 @@ and unit-tested; `LeanTests` also run a real server against a temporary director
 namespace Ideil.Project.Serve
 
 open Ideil.Rt Ideil.Rt.IO
-
-/-- Percent-decoding of a URL path (bytes, then UTF-8); `none` when malformed or not UTF-8. -/
-def percentDecode (s : String) : Option String := Id.run do
-  let hex (c : Char) : Option Nat :=
-    if '0' ≤ c && c ≤ '9' then some (c.toNat - '0'.toNat)
-    else if 'a' ≤ c && c ≤ 'f' then some (c.toNat - 'a'.toNat + 10)
-    else if 'A' ≤ c && c ≤ 'F' then some (c.toNat - 'A'.toNat + 10) else none
-  let cs := s.toList.toArray
-  let mut out : ByteArray := .empty
-  let mut i := 0
-  while i < cs.size do
-    let c := cs[i]!
-    if c == '%' then
-      match (cs[i+1]?.bind hex), (cs[i+2]?.bind hex) with
-      | some a, some b => out := out.push (a * 16 + b).toUInt8; i := i + 3
-      | _, _ => return none
-    else
-      out := out ++ (String.singleton c).toUTF8
-      i := i + 1
-  return String.fromUTF8? out
 
 /-- A parsed request: method, the raw target, the `Range` header. -/
 structure Request where
@@ -94,7 +76,7 @@ segments skipped; `..` or a NUL is `forbidden`. (`dir` vs `file` is decided agai
 def resolvePath (target : String) : Resolved :=
   let path := ((target.splitOn "?").headD "").splitOn "#" |>.headD ""
   if !path.startsWith "/" then .bad else
-  match percentDecode path with
+  match Ideil.Core.Url.percentDecode path with
   | none => .bad
   | some p =>
     let segs := (p.splitOn "/").filter fun x => !x.isEmpty && x != "."
@@ -155,9 +137,8 @@ private def textResponse (code : Nat) (reason : String) (method : String) : Byte
 def encodeSegment (s : String) : String :=
   let ok (b : UInt8) : Bool := (b ≥ 0x30 && b ≤ 0x39) || (b ≥ 0x41 && b ≤ 0x5A) || (b ≥ 0x61 && b ≤ 0x7A) ||
     b == 0x2D || b == 0x2E || b == 0x5F || b == 0x7E
-  let hexd := "0123456789ABCDEF".toList.toArray
   s.toUTF8.foldl (init := "") fun acc b =>
-    if ok b then acc.push (Char.ofNat b.toNat) else acc ++ s!"%{hexd[(b >>> 4).toNat]!}{hexd[(b &&& 15).toNat]!}"
+    if ok b then acc.push (Char.ofNat b.toNat) else acc ++ "%" ++ Ideil.Core.Hex.hexByteUpper b.toNat
 
 /-- The response to `req` for the site at `root`. -/
 def respond (root : System.FilePath) (req : Request) : IO ByteArray := do

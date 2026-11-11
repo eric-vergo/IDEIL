@@ -2,6 +2,7 @@ import Ideil.UI.RunCore
 import Ideil.UI.Markdown
 import Ideil.UI.MathView  -- round 6 M2
 import Ideil.UI.RunSplit
+import Ideil.Core.Url
 
 /-!
 # Markdown preview tabs: open, live refresh, keys and mouse (round 4 C2)
@@ -109,10 +110,6 @@ end RunMarkdown
 
 namespace State
 
-/-- The tab holding the source `src` of a preview (a non-preview tab with that path). -/
-def mdSourceIdx? (s : State) (src : System.FilePath) : Option Nat :=
-  s.docs.findIdx? fun d => !d.kind.isMarkdown && d.doc.path == src
-
 /-- Render preview `d` from its `md.text` at `width`: the rows, and the buffer as their text
 (the cursor row and the scroll kept, clamped). -/
 def mdRender (th : Theme) (d : EditorDoc) (width : Nat) (look : Option Markdown.MathLook := none)
@@ -169,9 +166,9 @@ def refreshPreviews (s : State) : State :=
 the other editor group once the split editor (C4) exists; a second tab until then. -/
 def openPreview (s : State) (side : Bool) : State × Array Cmd :=
   if let some src := s.cur.kind.markdownSrc? then
-    ({ s with message := s!"This is the preview of {src.fileName.getD src.toString}" }, #[]) else
+    s.say s!"This is the preview of {src.fileName.getD src.toString}" else
   if s.cur.lang != .markdown then
-    ({ s with message := "Markdown: Open Preview: the active tab is not a Markdown file" }, #[]) else
+    s.say "Markdown: Open Preview: the active tab is not a Markdown file" else
   let d := s.cur
   let src := d.doc.path
   let md : MarkdownView := { text := d.text, srcGen := some d.editGen }
@@ -214,14 +211,17 @@ def mdToggle (s : State) (k : Nat) : State :=
 def followLink (s : State) (src : System.FilePath) (url : String) : State × Array Cmd :=
   let lower := url.toLower
   if lower.startsWith "http://" || lower.startsWith "https://" || lower.startsWith "mailto:" then
-    ({ s with message := s!"Opening {url}" }, #[.openUrl url])
+    (s.withMessage s!"Opening {url}", #[.openUrl url])
   else if url.startsWith "#" then
     let anchor := String.ofList (url.toList.drop 1)
     match (Markdown.anchorBlock? s.cur.md.text anchor).bind (RunMarkdown.headingRow? s.cur) with
     | some r => ((s.setBuf (s.buf.setCursor ⟨r, 0⟩)).setScroll r 0, #[])
-    | none => ({ s with message := s!"No visible heading for {url}" }, #[])
+    | none => s.say s!"No visible heading for {url}"
   else
-    let path := ((url.splitOn "#").headD url).replace "%20" " "
+    -- round 6 B2 (Q6): every `%HH` decoded (`%23`, `%C3%A9`), not only `%20`; a malformed one is
+    -- kept as written (a file named `100%.md`)
+    let raw := (url.splitOn "#").headD url
+    let path := (Ideil.Core.Url.percentDecode raw).getD raw
     if path.isEmpty then (s, #[]) else
     let p : System.FilePath := if path.startsWith "/" then path else
       match src.parent with
@@ -306,7 +306,8 @@ end State
 namespace RunMarkdown
 
 /-- `Markdown: Open Preview` (`… to the Side`). -/
-def handle : Command → State → Option (State × Array Cmd)
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c, s with
   | .mdPreview, s => some (s.openPreview false)
   | .mdPreviewSide, s => some (s.openPreview true)
   | _, _ => none

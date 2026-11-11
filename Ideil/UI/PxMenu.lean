@@ -26,9 +26,6 @@ def font : Nat := 13
 def rowH : Nat := 24
 def pad : Nat := 4
 
-def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
-def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
-
 /-- One menu level as placed: the menu, its cell box, its box in points. -/
 structure Box where
   m : ContextMenu
@@ -79,13 +76,13 @@ def levelOps (s : State) (b : Box) (selected : Bool) : Array ChromeOp := Id.run 
   let th := s.theme
   let m := b.m
   let bx := b.box
-  let bg := bgOf s .menu (bgOf s .popup th.tabActiveBg)
-  let fg := fgOf s .menu th.editor.fg
+  let bg := s.theme.bgOr .menu (s.theme.bgOr .popup th.tabActiveBg)
+  let fg := s.theme.fgOr .menu th.editor.fg
   let dim := th.dim.fg
   -- round 5 V4: the menu's `box-shadow: 0 0 8px 2px widget.shadow` (#0000005C)
   let mut out : Array ChromeOp := #[.shadow (bx.x - min bx.x 2) (bx.y - min bx.y 2) (bx.w + 4) (bx.h + 4) (.rgb 0 0 0) (VsM.radius + 2) 8 92]
   out := out.push (.rect bx.x bx.y bx.w bx.h bg VsM.radius)
-  out := out.push (.stroke bx.x bx.y bx.w bx.h (fgOf s .menuBorder th.borderLine) 1 VsM.radius)
+  out := out.push (.stroke bx.x bx.y bx.w bx.h (s.theme.fgOr .menuBorder th.borderLine) 1 VsM.radius)
   let ov := m.overflow
   -- F-3 (V7's note): with the pointer on one of the rows, that row alone is highlighted (a menu
   -- opened by a press showed its first item selected and the hovered one)
@@ -104,8 +101,8 @@ def levelOps (s : State) (b : Box) (selected : Bool) : Array ChromeOp := Id.run 
     let isSel := k == m.sel && selected && !onRow
     let hov := s.hoverPt.any fun (x, y) => r.contains x y
     if isSel || hov then
-      out := out.push (.rect r.x r.y r.w r.h (bgOf s .menuSel th.accent.fg) 6)
-    let rowFg := if isSel || hov then fgOf s .menuSel fg else fg
+      out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .menuSel th.accent.fg) 6)
+    let rowFg := if isSel || hov then s.theme.fgOr .menuSel fg else fg
     out := out.push (.text (r.x + 20) ty (mm.ellipsize font 400 it.title (r.w - min r.w 44)) font rowFg)
     if !it.keys.isEmpty then
       let k := PxPick.macKeys it.keys  -- macOS's glyphs (VS Code's menus: `⌘W`)

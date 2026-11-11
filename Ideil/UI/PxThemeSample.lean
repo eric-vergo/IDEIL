@@ -53,7 +53,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
   if g.rh > 0 then
     let (x, y) := p.cellPt ts g.status.x g.status.y
     let w := g.status.w * cw / 100
-    let sbg := PxThemeEd.bgOf s .status (match th.status.bg with | .default => th.tabInactiveBg | c => c)
+    let sbg := s.theme.bgOr .status (match th.status.bg with | .default => th.tabInactiveBg | c => c)
     let sfg := match th.status.fg with | .default => th.editor.fg | c => c
     out := out.push (.rect x y w ch sbg)
     let items := (sampleStatus.splitOn "   ").filter (!·.trimAscii.isEmpty)

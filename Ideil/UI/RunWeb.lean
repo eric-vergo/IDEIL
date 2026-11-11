@@ -39,17 +39,6 @@ def normalize (u : String) : Option String :=
   else if (u.splitOn "://").length > 1 || u.startsWith "about:" || u.startsWith "lean:" || u.startsWith "ideil:" then some u
   else some ("https://" ++ u)
 
-/-- A URL the editor handles itself (a `lean:` / `ideil:` link). -/
-def isLeanUrl (u : String) : Bool :=
-  let l := u.toLower
-  l.startsWith "lean:" || l.startsWith "ideil:"
-
-/-- `x y w h` (the frame of a `closed` event). -/
-def parseFrame? (t : String) : Option (Nat × Nat × Nat × Nat) :=
-  match (t.splitOn " ").filter (!·.isEmpty) |>.map String.toNat? with
-  | [some x, some y, some w, some h] => if w > 0 && h > 0 then some (x, y, w, h) else none
-  | _ => none
-
 /-- B2 (blueprint reader) hook: a `jump` URL (the `Lean` button's page, an anchor, a `lean:` link)
 becomes a jump to the Lean declaration; `none`: not handled (the message names the URL). -/
 def jumpHook (_s : State) (_url : String) : Option (State × Array Cmd) := none
@@ -61,7 +50,7 @@ def openPrompt (s : State) : State × Array Cmd :=
     let s := { s with pickAccepted? := none }
     match normalize typed with
     | some url => s.openWebTab url "Web View"  -- round 5 B8: a web tab (was the round-4 window)
-    | none => ({ s with message := "No URL to open" }, #[])
+    | none => s.say "No URL to open"
   | none =>
     let q0 := if s.web.testUrl.isEmpty then "https://" else s.web.testUrl
     let s := s.openQuickPick (.input prompt fun _ => some .openUrlInWebView) (query := q0)
@@ -70,10 +59,11 @@ def openPrompt (s : State) : State × Array Cmd :=
       ({ s with overlay := some (.quickPick { q with selectAll := false, inputRow? := some "Open in Web View" }.refresh) }, #[])
     | _ => (s, #[])
 
-def handle : Command → State → Option (State × Array Cmd)
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c, s with
   | .openUrlInWebView, s => some (openPrompt s)
   | .closeWebView, s =>  -- round 5 B8: the active web tab
-    some (if s.cur.kind.isWeb then s.closeTab s.active else ({ s with message := "The active tab is not a web page" }, #[]))
+    some (if s.cur.kind.isWeb then s.closeTab s.active else s.say "The active tab is not a web page")
   | _, _ => none
 
 end RunWeb
@@ -83,8 +73,8 @@ namespace State
 /-- `AppMsg.webEvent kind 0 url` (see the module doc). -/
 def webMsg (s : State) (kind url : String) : State × Array Cmd :=
   match kind with
-  | "jump" => (RunWeb.jumpHook s url).getD ({ s with message := s!"Jump to Lean: {url}" }, #[])
-  | "unsupported" => ({ s with message := RunWeb.unsupportedMsg }, #[.openUrl url])
+  | "jump" => (RunWeb.jumpHook s url).getD (s.say s!"Jump to Lean: {url}")
+  | "unsupported" => (s.withMessage RunWeb.unsupportedMsg, #[.openUrl url])
   | _ => (s, #[])
 
 end State

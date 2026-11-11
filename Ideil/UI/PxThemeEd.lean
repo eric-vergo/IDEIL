@@ -20,9 +20,6 @@ namespace Ideil.UI.PxThemeEd
 
 open Ideil.Term ThemeEditor
 
-def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
-def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
-
 def rowH : Nat := 22
 def barH : Nat := 32
 def actH : Nat := 30
@@ -117,9 +114,9 @@ def button (s : State) (r : PxRect) (t : String) (primary : Bool) (size : Nat :=
   let th := s.theme
   let m := s.uiMetrics
   let hov := s.hoverPt.any fun (x, y) => r.contains x y
-  let (bg, fg) := if primary then (if hov then bgOf s .buttonHoverBg (bgOf s .button th.accent.fg) else bgOf s .button th.accent.fg, fgOf s .button (.rgb 255 255 255))
-    else (if hov then bgOf s .toolbarHoverBg th.editor.bg else bgOf s .buttonSecondary th.editor.bg, if dim then th.dim.fg else fgOf s .buttonSecondary th.editor.fg)
-  let border := if primary then bgOf s .button th.accent.fg else if on then fgOf s .focusBorder th.accent.fg else fgOf s .buttonBorder th.borderLine
+  let (bg, fg) := if primary then (if hov then s.theme.bgOr .buttonHoverBg (s.theme.bgOr .button th.accent.fg) else s.theme.bgOr .button th.accent.fg, s.theme.fgOr .button (.rgb 255 255 255))
+    else (if hov then s.theme.bgOr .toolbarHoverBg th.editor.bg else s.theme.bgOr .buttonSecondary th.editor.bg, if dim then th.dim.fg else s.theme.fgOr .buttonSecondary th.editor.fg)
+  let border := if primary then s.theme.bgOr .button th.accent.fg else if on then s.theme.fgOr .focusBorder th.accent.fg else s.theme.fgOr .buttonBorder th.borderLine
   #[.rect r.x r.y r.w r.h bg 4, .stroke r.x r.y r.w r.h border 1 4,
     .text (r.x + (r.w - min r.w (m.widthPt size (if on then 700 else 400) t)) / 2) (r.y + (r.h - min r.h (m.lineBox size)) / 2) t size fg (if on then 700 else 400)]
 
@@ -150,12 +147,12 @@ def listOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
       let isSel := i == sel
       let hov := s.hoverPt.any fun (x, y) => r.contains x y
       if isSel then
-        out := out.push (.rect (r.x + 4) r.y (r.w - min r.w 8) r.h (if focused then bgOf s .listActiveSel th.tabActiveBg else bgOf s .listInactiveSel th.tabActiveBg) VsM.radiusSmall)
-        if focused then out := out.push (.stroke (r.x + 4) r.y (r.w - min r.w 8) r.h (fgOf s .listFocusOutline th.accent.fg) 1 VsM.radiusSmall)
-      else if hov then out := out.push (.rect (r.x + 4) r.y (r.w - min r.w 8) r.h (bgOf s .listHover th.tabActiveBg) VsM.radiusSmall)
+        out := out.push (.rect (r.x + 4) r.y (r.w - min r.w 8) r.h (if focused then s.theme.bgOr .listActiveSel th.tabActiveBg else s.theme.bgOr .listInactiveSel th.tabActiveBg) VsM.radiusSmall)
+        if focused then out := out.push (.stroke (r.x + 4) r.y (r.w - min r.w 8) r.h (s.theme.fgOr .listFocusOutline th.accent.fg) 1 VsM.radiusSmall)
+      else if hov then out := out.push (.rect (r.x + 4) r.y (r.w - min r.w 8) r.h (s.theme.bgOr .listHover th.tabActiveBg) VsM.radiusSmall)
       let (kz, fz, bz, flz) := zones r
       let ty := r.y + (rowH - min rowH (m.lineBox 13)) / 2
-      out := out.push (.text (kz.x + 16) ty (m.ellipsize 13 400 sl.key (kz.w - min kz.w 24)) 13 (if isSel && focused then fgOf s .listActiveSel fg else fg))
+      out := out.push (.text (kz.x + 16) ty (m.ellipsize 13 400 sl.key (kz.w - min kz.w 24)) 13 (if isSel && focused then s.theme.fgOr .listActiveSel fg else fg))
       let chip (z : PxRect) (c : Color) (off : Bool) : Array ChromeOp :=
         let cy := z.y + (z.h - 14) / 2
         let sw := if c == .default then #[.stroke z.x cy 14 14 dim 1 3, .line (z.x + 2) (cy + 12) (z.x + 12) (cy + 2) dim]
@@ -166,7 +163,7 @@ def listOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
         let on := ColorPicker.flagOf st j
         let t := String.singleton (flagLetters.getD j 'R')
         let fx := flz.x + j * flagW
-        out := out.push (.text (fx + (flagW - min flagW (m.widthPt 12 (if on then 700 else 400) t)) / 2) (r.y + (rowH - min rowH (m.lineBox 12)) / 2) t 12 (if on then fgOf s .listHighlight th.accent.fg else th.dim.fg) (if on then 700 else 400))
+        out := out.push (.text (fx + (flagW - min flagW (m.widthPt 12 (if on then 700 else 400) t)) / 2) (r.y + (rowH - min rowH (m.lineBox 12)) / 2) t 12 (if on then s.theme.fgOr .listHighlight th.accent.fg else th.dim.fg) (if on then 700 else 400))
   -- the slot action row for the selected slot
   let selSl := ThemeSlot.all[sel]!
   let selSt := s.themeSpec.get selSl

@@ -10,6 +10,7 @@ import Ideil.UI.RunMarkdown
 import Ideil.UI.RunWebTab  -- round 5 B8
 import Ideil.UI.RunDialog  -- M1: the dialog, the popups' rectangles
 import Ideil.UI.Scrollbar  -- M2: the scrollbar thumbs
+import Ideil.Core.Text
 
 /-!
 # View
@@ -31,12 +32,6 @@ namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
-/-- `Theme.dark`'s diagnostic styles (kept for callers; `View` reads `s.theme.diag`). -/
-def severityStyle : Severity → Style := Theme.diagDefault
-
-def severityName : Severity → String
-  | .error => "error" | .warning => "warning" | .info => "info"
-
 def severityMarker : Severity → Char
   | .error => 'E' | .warning => 'W' | .info => 'I'
 
@@ -49,10 +44,7 @@ def Diag.covers (d : Diag) (line col : Nat) : Bool :=
 /-- The key reference (palette entry "Help: Key Reference"), generated from `KeyMap`. -/
 def helpLines : Array String := KeyMap.helpLines
 
-private def padLeft (s : String) (n : Nat) : String :=
-  String.ofList (List.replicate (n - s.length) ' ') ++ s
-
-private def oneLine (s : String) : String := s.map fun c => if c == '\n' then ' ' else c
+open Ideil.Core.Text (padLeft oneLine)
 
 /-- Keep the last `w` codepoints of a path, marking the cut with `…` and
 preferring to cut at a `/` (`…/Analysis/Normed.lean`). -/
@@ -774,7 +766,7 @@ def drawInfoview (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
 open files get a `●`, the active one is bold, the selection shows while the pane is focused. -/
 def drawSidebar (scr : Screen) (s : State) (l : Layout) : Screen :=
   if l.sidebar.isEmpty then scr else
-  let abs := fun (p : System.FilePath) => FileTree.absOf s.tree.cwd p
+  let abs := fun (p : System.FilePath) => Path.absOf p s.tree.cwd
   let dirty := s.allDocs.filterMap fun d => if d.doc.dirty then some (abs d.doc.path) else none  -- round 4 C4
   -- WP3-U8: the tree keeps `h - outlineRows` rows, the OUTLINE section the rest
   let orc := Chrome.outlineRect s l
@@ -887,7 +879,7 @@ private def drawHelp (scr : Screen) (th : Theme) (cols rows scroll : Nat) (gui :
   let mut scr := scr
   for r in [0:h] do
     scr := scr.fill (top + r) left w Cell.blank
-  let horiz := if gui then String.ofList (List.replicate w ' ') else
+  let horiz := if gui then Ideil.Core.Text.spaces w else
     "+" ++ String.ofList (List.replicate (w - 2) '-') ++ "+"
   let vert := if gui then ' ' else '|'
   scr := scr.putStr top left horiz border
@@ -1068,7 +1060,7 @@ def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
       -- severe one on the line
       let under (d : Diag) := d.covers cur.line cur.col || (cur.col > 0 && d.covers cur.line (cur.col - 1))
       (ds.find? under <|> ds[0]?).map fun (d : Diag) =>
-        (s!"{severityName d.severity}: {oneLine d.message}", ({ fg := th.messageFg d.severity } : Style))
+        (s!"{d.severity.word}: {oneLine d.message}", ({ fg := th.messageFg d.severity } : Style))
   -- nothing to say and no room for `| F1 help` in the status bar: a dim hint on the right of
   -- the message line, so help is discoverable at 80 columns (QA2-03)
   if msg?.isNone && s.mode == .normal && !(statusText s).endsWith "F1 help" && cols ≥ 20 then

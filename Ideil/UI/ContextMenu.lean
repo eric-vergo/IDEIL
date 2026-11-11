@@ -338,9 +338,6 @@ def indicatorAt (m : ContextMenu) (col row : Nat) : Option Bool :=
 def canScrollUp (m : ContextMenu) : Bool := m.overflow && m.scroll > 0
 def canScrollDown (m : ContextMenu) : Bool := m.overflow && m.scroll + m.bodyRows < m.items.size
 
-/-- The item shown on the `i`-th row of the body. -/
-def itemAtBodyRow (m : ContextMenu) (i : Nat) : Option MenuItem := m.items[m.scroll + i]?
-
 -- F-3 end
 
 /-- Move the selection by `d`, clamped to the items (F-3: the window follows). -/

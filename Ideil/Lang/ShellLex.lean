@@ -79,7 +79,7 @@ def scanLine (st : State) (line : String) : Array Span × State := Id.run do
       i := e; continue
     if c.isDigit then
       let e := idEnd cs i
-      if e ≥ n || !isIdRest (at? cs e) then out := out.push ⟨i, e, .number⟩
+      if e ≥ n || !isAsciiIdRest (at? cs e) then out := out.push ⟨i, e, .number⟩
       i := e; continue
     i := i + 1
   return (out, st)

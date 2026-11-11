@@ -32,20 +32,16 @@ namespace State
 
 /-! ## Sorry tracker -/
 
-/-- The root the tracker scans: the open folder, else the working directory. -/
-def sorryRoot (s : State) : System.FilePath :=
-  if s.tree.root.toString.isEmpty then s.tree.cwd else s.tree.root
-
 /-- The rows from the buffers and the last disk scan; the Sorries tab follows when the tracker
 is in use. -/
 def sorryRecompute (s : State) : State :=
-  let rows := Sorries.mergeSorries s.sorryRoot s.tree.cwd s.sorries.disk s.allDocs
+  let rows := Sorries.mergeSorries s.tree.rootOrCwd s.tree.cwd s.sorries.disk s.allDocs
   let s := { s with sorries := { s.sorries with rows } }
   if s.sorries.wanted then { s with panel := { s.panel with sorryRows := rows, sorrySel := min s.panel.sorrySel (rows.size - 1) } } else s
 
 /-- Start a disk scan. -/
 def startSorryScan (s : State) (say : Bool := true) : State × Array Cmd :=
-  let root := s.sorryRoot
+  let root := s.tree.rootOrCwd
   ({ s with sorries := { s.sorries with pending := true, root := root.toString },
             message := if say then RunSorries.scanningMsg else s.message }, #[.io (.scanSorries root)])
 
@@ -58,13 +54,13 @@ def openSorryTracker (s : State) : State × Array Cmd :=
 
 /-- `AppMsg.sorriesScanned`: the disk hits (for the current root only). -/
 def sorriesMsg (s : State) (root : System.FilePath) (hits : Array SorryHit) : State × Array Cmd :=
-  if root.toString != s.sorryRoot.toString then (s, #[]) else
+  if root.toString != s.tree.rootOrCwd.toString then (s, #[]) else
   let s := { s with sorries := { s.sorries with disk := hits, scanned := true, pending := false } }
   let s := s.sorryRecompute
   let n := s.sorries.rows.size
   let msg := if s.message == RunSorries.scanningMsg then
       s!"{n} {if n == 1 then "sorry" else "sorries"} in the project" else s.message
-  ({ s with message := msg }, #[])
+  s.say msg
 
 /-- Update hook (`State.update`, after `comparatorKick`): a save or F5 on the Sorries tab re-scans
 while the tracker is in use (the buffers are merged again at once). -/
@@ -88,7 +84,8 @@ end State
 
 namespace RunSorries
 
-def handle : Command → State → Option (State × Array Cmd)
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c, s with
   | .sorryTracker, s => some s.openSorryTracker
   | _, _ => none
 

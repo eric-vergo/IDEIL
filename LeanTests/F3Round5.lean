@@ -287,7 +287,7 @@ def gearMenu (check : Check) : IO Unit := do
   if let some b := boxes[0]? then
     let r2 := PxMenu.rowRect b 1
     let ops := PxMenu.ops { s1 with hoverPt := some (r2.x + 5, r2.y + 5) }
-    let selBg := PxMenu.bgOf s1 .menuSel s1.theme.accent.fg
+    let selBg := s1.theme.bgOr .menuSel s1.theme.accent.fg
     let hl := ops.filter fun | .rect _ _ _ _ c 6 => c == selBg | _ => false
     check "QA8-304 / V7 note: a menu under the pointer highlights the hovered row only" (hl.size == 1) s!"{hl.size}"
   check "QA8-304 the gear's Manage menu: Command Palette… first, its box in the window's lower-left"

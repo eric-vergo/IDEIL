@@ -77,7 +77,7 @@ def showScratch (s : State) : State × Array Cmd :=
                     panel := { s.panel with tab := .scratch, scratchUsed := true } }
   let load : Array Cmd := if s.scratch.on && !s.scratch.loaded then #[.io .loadScratchHistory] else #[]
   if (layout s).panel.h ≤ 1 then
-    ({ s with message := s.panelTooSmallMsg }, load)
+    (s.withMessage s.panelTooSmallMsg, load)
   else ({ s with focus := .panel }, load)
 
 /-- `Lean: Scratchpad`: show and focus the tab; hide the panel when it already has the keys. -/
@@ -93,9 +93,9 @@ def scratchSave (s : State) : Array Cmd :=
 def scratchRun (s : State) : State × Array Cmd :=
   let (s, cs) := s.showScratch
   let cmd := s.scratch.input.trimAscii.toString
-  if cmd.isEmpty then ({ s with message := RunScratch.emptyMsg }, cs) else
+  if cmd.isEmpty then (s.withMessage RunScratch.emptyMsg, cs) else
   match s.scratchBlocked? with
-  | some msg => ({ s with message := msg }, cs)
+  | some msg => (s.withMessage msg, cs)
   | none =>
     let id := s.navNextId
     let s := { s with scratch := s.scratch.submit id, navNextId := id + 1, message := "",
@@ -114,7 +114,7 @@ def scratchClear (s : State) : State × Array Cmd :=
 /-- `[History]`: a quick pick of the past commands, newest first; a row fills the input. -/
 def scratchHistoryPick (s : State) : State × Array Cmd :=
   let (s, cs) := s.showScratch
-  if s.scratch.history.isEmpty then ({ s with message := RunScratch.noHistoryMsg }, cs) else
+  if s.scratch.history.isEmpty then (s.withMessage RunScratch.noHistoryMsg, cs) else
   let items : Array PickItem := s.scratch.history.reverse.map fun c =>
     { label := c, action := .command (.scratchFill c) }
   let q := ({ mode := .symbols, symbols := items, gui := s.isGui,
@@ -195,7 +195,7 @@ def scratchMsg (s : State) (msg : AppMsg) : Option (State × Array Cmd) :=
   match msg with
   | .scratchHistoryLoaded lines => some ({ s with scratch := s.scratch.mergeHistory lines }, #[])
   | .scratchHistorySaved ok =>
-    some (if ok then s else { s with message := "Could not write the scratchpad history file" }, #[])
+    some (if ok then s else s.withMessage "Could not write the scratchpad history file", #[])
   | _ => none
 
 end State

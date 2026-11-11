@@ -1,6 +1,8 @@
 import Ideil.UI.ThemeSpec
 import Ideil.Term.Input
 import Ideil.UI.Layout
+import Ideil.Core.Hex
+import Ideil.Core.Text
 
 /-!
 # Colour picker (WP3-U10b), pure
@@ -98,27 +100,18 @@ def hslNat (hsl : Float × Float × Float) : Nat × Nat × Nat :=
   let (h, s, l) := hsl
   (roundNat h % 360, roundNat s, roundNat l)
 
-private def hexDigit (n : Nat) : Char := "0123456789ABCDEF".toList.getD n '0'
-
 /-- `#RRGGBB`. -/
 def hexOf (rgb : Nat × Nat × Nat) : String :=
   let (r, g, b) := rgb
-  let two (v : Nat) := String.ofList [hexDigit (v / 16 % 16), hexDigit (v % 16)]
-  "#" ++ two r ++ two g ++ two b
+  Ideil.Core.Hex.rgbHexUpper r g b
 
-private def hexVal (c : Char) : Option Nat :=
-  if '0' ≤ c && c ≤ '9' then some (c.toNat - '0'.toNat)
-  else if 'a' ≤ c && c ≤ 'f' then some (c.toNat - 'a'.toNat + 10)
-  else if 'A' ≤ c && c ≤ 'F' then some (c.toNat - 'A'.toNat + 10)
-  else none
-
-def isHexDigit (c : Char) : Bool := (hexVal c).isSome
+def isHexDigit (c : Char) : Bool := Ideil.Core.Hex.isHexDigit c
 
 /-- `RRGGBB` or `#RRGGBB` (either case). -/
 def parseHex (t : String) : Option (Nat × Nat × Nat) :=
   let cs := (if t.startsWith "#" then (t.drop 1).toString else t).toList
   if cs.length != 6 then none else
-  match cs.mapM hexVal with
+  match cs.mapM Ideil.Core.Hex.hexVal? with
   | some [a, b, c, d, e, f] => some (a * 16 + b, c * 16 + d, e * 16 + f)
   | _ => none
 
@@ -460,7 +453,7 @@ def draw (p : Picker) (fc : Nat) (dst : Screen) (th : Theme) (x0 y0 : Nat) (cw :
   let nudgeSt : Style := { th.dim with bg := base.bg }
   for (f, fx, fw) in fieldCells do
     let st := if f == .hex && !p.hexErr.isEmpty then { errSt with reverse := true } else foc f base
-    let pad (t : String) (w : Nat) := t ++ "".pushn ' ' (w - min w t.length)
+    let pad := Ideil.Core.Text.padRight
     match f with
     | .hex => scr := scr.putStr (y + fieldRow) (x + fx) (pad hex fw) st fw
     | _ =>

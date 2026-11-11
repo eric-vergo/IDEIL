@@ -1,3 +1,5 @@
+import Ideil.Core.Hex
+import Ideil.Lang.Chars
 /-!
 # Lean 4 lexer for syntax highlighting (WP-L1)
 
@@ -91,12 +93,7 @@ def isKeyword (s : String) : Bool := keywords.contains s
 
 /-! ## Scanner helpers (all take the line as an `Array Char`) -/
 
-@[inline] private def at? (cs : Array Char) (j : Nat) : Char := cs.getD j '\x00'
-
-@[inline] private def isWs (c : Char) : Bool := c == ' ' || c == '\t' || c == '\r'
-
-@[inline] private def isHex (c : Char) : Bool :=
-  c.isDigit || ('a' ≤ c && c ≤ 'f') || ('A' ≤ c && c ≤ 'F')
+open Ideil.Lang.Chars (at? isWs strOf)
 
 /-- Scan block-comment text from `j` at nesting `depth`; returns the end column and the depth left
 (0 = closed). -/
@@ -198,7 +195,7 @@ private def numberEnd (cs : Array Char) (i : Nat) : Nat := Id.run do
   let c1 := at? cs (i+1)
   if cs[i]! == '0' && (c1 == 'x' || c1 == 'X' || c1 == 'b' || c1 == 'B' || c1 == 'o' || c1 == 'O') then
     let ok : Char → Bool :=
-      if c1 == 'x' || c1 == 'X' then fun c => isHex c || c == '_'
+      if c1 == 'x' || c1 == 'X' then fun c => Ideil.Core.Hex.isHexDigit c || c == '_'
       else if c1 == 'b' || c1 == 'B' then fun c => c == '0' || c == '1' || c == '_'
       else fun c => ('0' ≤ c && c ≤ '7') || c == '_'
     let mut j := i + 2
@@ -217,9 +214,6 @@ private def numberEnd (cs : Array Char) (i : Nat) : Nat := Id.run do
     else return j
     while j < n && cs[j]!.isDigit do j := j + 1
   return j
-
-private def strOf (cs : Array Char) (a b : Nat) : String :=
-  (cs.extract a b).foldl String.push ""
 
 /-! ## The line scanner -/
 
@@ -380,24 +374,15 @@ def LexCache.rescanN (c : LexCache) (lines : Array String) (fromLine : Nat)
     i := i + 1
   return ({ starts }, count)
 
-def LexCache.rescan (c : LexCache) (lines : Array String) (fromLine : Nat)
-    (toLine : Nat := fromLine) : LexCache :=
-  (c.rescanN lines fromLine toLine).1
-
 /-- Splice for `k` lines inserted after line `ln` (new lines `ln+1 … ln+k`). Follow with
-`rescan lines ln (ln + k)`. -/
-def LexCache.insertLines (c : LexCache) (ln k : Nat) : LexCache := Id.run do
-  let p := min (ln + 1) c.starts.size
-  let fill := c.starts.getD ln .normal
-  let mut s := c.starts.extract 0 p
-  for _ in [0:k] do s := s.push fill
-  return { starts := s ++ c.starts.extract p c.starts.size }
+`rescanN lines ln (ln + k)`. -/
+def LexCache.insertLines (c : LexCache) (ln k : Nat) : LexCache :=
+  { starts := Chars.insertAfter c.starts ln k (c.starts.getD ln .normal) }
 
 /-- Splice for `k` lines deleted starting at line `ln` (old lines `ln … ln+k-1`). Follow with
-`rescan lines ln`. -/
+`rescanN lines ln`. -/
 def LexCache.deleteLines (c : LexCache) (ln k : Nat) : LexCache :=
-  let p := min (ln + 1) c.starts.size
-  { starts := c.starts.extract 0 p ++ c.starts.extract (p + k) c.starts.size }
+  { starts := Chars.deleteAt c.starts ln k }
 
 /-! ## Semantic overlay -/
 

@@ -1,4 +1,5 @@
 import IdeilGui.Backend
+import Ideil.Core.Hex
 
 /-!
 # Recording backend
@@ -100,8 +101,7 @@ def new (cols rows : Nat) : IO Rec := do
 
 /-- Round 5 V1: `0xRRGGBBAA` as 8 hex digits. -/
 def hex8 (c : UInt32) : String :=
-  let s := String.ofList (Nat.toDigits 16 c.toNat)
-  String.ofList (List.replicate (8 - min 8 s.length) '0') ++ s
+  Ideil.Core.Hex.hexLower c.toNat 8
 
 /-- The stub's font metrics (× 100 pixels) at `px` points and `dpi`%: 0.6 em wide, 1.25 em high. -/
 def metricsAt (px dpi : Nat) : Nat × Nat := (px * 60 * dpi / 100, px * 125 * dpi / 100)

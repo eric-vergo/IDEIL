@@ -81,10 +81,6 @@ def targets (s : State) : Array (String × PxRect) := Id.run do
 def find? (s : State) (name : String) : Option PxRect :=
   ((targets s).reverse.find? (·.1 == name)).map (·.2)
 
-/-- The topmost target under a point. -/
-def at? (s : State) (x y : Nat) : Option String :=
-  ((targets s).reverse.find? (·.2.contains x y)).map (·.1)
-
 /-! ## Round 5 V6: tooltips for the icon-only controls
 
 VS Code shows an action's title in a hover after `workbench.hover.delay` (1500 ms on macOS) of the

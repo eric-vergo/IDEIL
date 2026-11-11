@@ -1,5 +1,6 @@
 import Ideil.UI.Codicon
 import Ideil.Term.Screen
+import Ideil.UI.State
 
 /-!
 # File and symbol icons (round 5 V3)
@@ -35,7 +36,30 @@ def cpFolder : Nat := Codicon.cp "folder"
 def cpFolderOpen : Nat := Codicon.cp "folder-opened"
 def cpDiff : Nat := Codicon.cp "diff"
 def cpPreview : Nat := Codicon.cp "open-preview"
-def cpBook : Nat := Codicon.cp "book"
+
+/-! ## Shared by the pixel painters (round 6 B2: one copy of each, formerly per module) -/
+
+def cpClose : Nat := Codicon.cp "close"
+def cpChevR : Nat := Codicon.cp "chevron-right"
+def cpChevD : Nat := Codicon.cp "chevron-down"
+def cpRefresh : Nat := Codicon.cp "refresh"
+
+/-- The pointer (`State.hoverPt`) is over `r`. -/
+def hovered (s : State) (r : PxRect) : Bool := s.hoverPt.any fun (x, y) => r.contains x y
+
+/-- Round 5 V6: the scroll sliders' fade-out after the last scroll (ms). -/
+def sliderFadeMs : Nat := 800
+
+/-- A slider colour V2 blended onto the editor background at VS Code's alpha (`#A8A9AA85`: 133)
+back to its raw colour, so it is drawn translucent over the text (alpha 133). -/
+def sliderUnblend (c bg : Color) : Color :=
+  match c, bg with
+  | .rgb r g b, .rgb r0 g0 b0 =>
+    let f (v v0 : UInt8) : UInt8 :=
+      let x : Int := v0.toNat + ((v.toNat : Int) - v0.toNat) * 255 / 133
+      (max 0 (min 255 x)).toNat.toUInt8
+    .rgb (f r r0) (f g g0) (f b b0)
+  | c, _ => c
 def cpPaint : Nat := Codicon.cp "symbol-color"
 def cpHome : Nat := Codicon.cp "home"
 def cpTerminal : Nat := Codicon.cp "terminal"

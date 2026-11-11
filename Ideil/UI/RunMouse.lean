@@ -25,7 +25,7 @@ import Ideil.UI.Scrollbar
 
 `State.m2Msg` (the `.app` chain) applies `Revert hunk` once the HEAD text arrived and takes the
 tree operations' answers (`RunTreeOps.treeMsg`). `State.m2Pointer?` is the GUI pointer rule
-(`IdeilGui.Loop.shapeAt`), `State.scrollbarDecos` the thumbs (`View.decorations`).
+(`IdeilGui.Loop.shapeAt`), `State.scrollbarDecosView` the thumbs (`View.decorations`).
 -/
 
 namespace Ideil.UI
@@ -62,9 +62,6 @@ def scrollbarMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
       | none => none
     | none => none
   | _, _ => none
-
-/-- The thumbs (`View.decorations` draws them: `scrollbarDecosView`). -/
-def scrollbarDecos (s : State) : Array Ideil.Term.Deco := s.scrollbarDecosView
 
 /-! ## Gutter -/
 
@@ -120,7 +117,7 @@ def declMarkPress (s : State) (line : Nat) : State × Array Cmd :=
   match s.cur.declStatus.bind fun ds => Chrome.declAt ds s.buf line with
   | none => (s, #[])
   | some d =>
-    let s := { s with message := declStatusText d }
+    let s := s.withMessage (declStatusText d)
     if d.status == .error || d.status == .sorry || d.status == .warning || d.kernel == .failed then
       let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .problems } }
       let ps := s.problems
@@ -140,7 +137,7 @@ def gutterMouse (run : Command → State → State × Array Cmd) (s : State) (m 
       match s.gutterMarker? line with
       | some (.diag d) =>
         let msg := d.message.map fun c => if c == '\n' then ' ' else c
-        let s := { s.setCursorAt d.start with focus := .editor, message := s!"{severityWord d.severity}: {msg}" }
+        let s := { s.setCursorAt d.start with focus := .editor, message := s!"{d.severity.word}: {msg}" }
         -- the fixes of the line, when the engine has them for this text
         if s.hasCodeActions then some (s.openQuickFixPick, #[]) else some (s, #[])
       | some .bulb =>
@@ -201,7 +198,7 @@ def tabStripMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
 
 /-- The files next to `p` in the tree's listing of its directory (`none`: not listed yet). -/
 def siblingFiles? (s : State) (p : System.FilePath) : Option (Array System.FilePath) :=
-  (p.parent.bind fun d => s.tree.node? (FileTree.normPath d)).bind fun n =>
+  (p.parent.bind fun d => s.tree.node? (Path.normPath d)).bind fun n =>
     n.children.map fun cs => (cs.filter (!·.isDir)).map (·.path)
 
 /-- A left press on the breadcrumbs' file segment: the file menu. -/
@@ -217,7 +214,7 @@ def crumbMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   | none =>
     -- not listed yet: the two file rows now, the listing for the next time
     let d := p.parent.getD p
-    let (s, c) := s.showMenu (ContextMenu.forCrumbFile p #[] s.isGui) m.col m.row .breadcrumbs |>.withTree (s.tree.request (FileTree.normPath d))
+    let (s, c) := s.showMenu (ContextMenu.forCrumbFile p #[] s.isGui) m.col m.row .breadcrumbs |>.withTree (s.tree.request (Path.normPath d))
     some (s, c)
 
 /-! ## Panel -/
@@ -277,17 +274,17 @@ def m2Msg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
     -- `hunkRevertApply` reads the line through `hunkAt`; hand it the hunk's line
     let s := { s with revertHunk? := none }
     match s.cur.gitHunks with
-    | none => some ({ s with message := "Revert hunk: no git information for this file" }, #[])
+    | none => some (s.say "Revert hunk: no git information for this file")
     | some hs =>
       match t? with
-      | none => some ({ s with message := "Revert hunk: no HEAD version of this file" }, #[])
+      | none => some (s.say "Revert hunk: no HEAD version of this file")
       | some text =>
         let head := (Document.parse (Document.toLf s.doc.crlf text)).1.lines
         match Git.hunkAt hs line s.buf.lineCount >>= fun i => Git.revertHunk hs i head s.buf.lines with
-        | none => some ({ s with message := "Revert hunk: the hunk could not be matched" }, #[])
+        | none => some (s.say "Revert hunk: the hunk could not be matched")
         | some (lines, cur) =>
           let (s', cs) := s.edit (fun _ => (Buffer.ofLines lines).setCursor ⟨cur, 0⟩) .other
-          some ({ s' with message := s!"Hunk reverted ({s.shellKey "Ctrl-S"} saves, {s.shellKey "Ctrl-Z"} undoes)" }, cs)
+          some (s'.withMessage s!"Hunk reverted ({s.shellKey "Ctrl-S"} saves, {s.shellKey "Ctrl-Z"} undoes)", cs)
   | _, _ => s.treeMsg m
 
 /-- Round 4 M2's GUI pointer rule: a hand over a thumb, a gutter mark, `‹` / `›`, a panel header
@@ -302,26 +299,5 @@ def m2Pointer? (s : State) (col row : Nat) : Option Bool :=
     else none
 
 end State
-
-namespace RunM2
-
-/-- Round 4 M2's commands: `Terminal: New Shell`, `Search: Run Last Search Again`. -/
-def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
-  match c with
-  | .newTerminal =>
-    let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .terminal } }
-    if (layout s).panel.h ≤ 1 then some ({ s with message := s.panelTooSmallMsg }, #[]) else
-    let s := { s with focus := .panel }
-    if s.term.alive || s.term.spawnRequested then
-      let (s, c1) := s.killTerminal
-      let (s, c2) := (s.setTerm { s.term with id := s.term.id + 1 }).spawnTerminal
-      some ({ s with message := "New shell" }, c1 ++ c2)
-    else some s.spawnTerminal
-  | .searchAgain =>
-    if s.panel.search.query.isEmpty then some ({ s with message := "No search to run again (Find in Files first)" }, #[])
-    else some (s.startSearch s.panel.search.query)
-  | _ => none
-
-end RunM2
 
 end Ideil.UI

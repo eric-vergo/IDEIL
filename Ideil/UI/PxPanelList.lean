@@ -88,7 +88,7 @@ def cellRow? (s : State) (i : Nat) : Option Nat :=
 
 /-- The identifier at `col` of `line` (a reference's match: its length). -/
 def identLen (line : String) (col : Nat) : Nat :=
-  ((line.toList.drop col).takeWhile Search.isIdentChar).length
+  ((line.toList.drop col).takeWhile Ideil.Core.isIdentChar).length
 
 /-- A sorry / audit row's glyph as a codicon and colour, and the text without it. -/
 def glyphIcon (s : State) (t : String) : Option (Nat × Color) × String :=
@@ -118,7 +118,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
   let m := s.uiMetrics
   let b := bodyRect p
   if b.h < VsM.rowH then return #[]
-  let bg := bgOf s .panel th.editor.bg
+  let bg := s.theme.bgOr .panel th.editor.bg
   let mut out : Array ChromeOp := #[.rect b.x b.y b.w (b.h / 2) bg, .rect b.x b.y b.w b.h bg (VsM.radius - 1), .clip b.x b.y b.w b.h]
   let ds := drows s
   let (start, n) := window s p ds
@@ -132,18 +132,18 @@ def ops (s : State) : Array ChromeOp := Id.run do
     let ty := r.y + (r.h - min r.h (m.lineBox font)) / 2
     let isSel := d == .item sel || d == .more sel
     if isSel then
-      out := out.push (.rect r.x r.y r.w r.h (bgOf s (if focused then .listActiveSel else .listInactiveSel) th.tabActiveBg))
-      if focused then out := out.push (.stroke r.x r.y r.w r.h (fgOf s .listFocusOutline th.accent.fg) 1)
-    else if hovered s r then out := out.push (.rect r.x r.y r.w r.h (bgOf s .listHover th.tabActiveBg))
-    let fg := if isSel && focused then fgOf s .listActiveSel th.editor.fg else th.editor.fg
+      out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr (if focused then .listActiveSel else .listInactiveSel) th.tabActiveBg))
+      if focused then out := out.push (.stroke r.x r.y r.w r.h (s.theme.fgOr .listFocusOutline th.accent.fg) 1)
+    else if PxIcons.hovered s r then out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .listHover th.tabActiveBg))
+    let fg := if isSel && focused then s.theme.fgOr .listActiveSel th.editor.fg else th.editor.fg
     match d with
     | .file path cnt _ =>
-      let rel := FileTree.relTo (if pn.tab == .search then root else s.tree.cwd) path
+      let rel := Ideil.Core.Path.relToOr path (if pn.tab == .search then root else s.tree.cwd)
       let name := (System.FilePath.mk rel).fileName.getD rel
       let dir := ((System.FilePath.mk rel).parent.map (·.toString)).getD ""
       if m.icons then
         let open_ := ds[start + k + 1]?.any (· matches .item _)  -- round 5 V7: collapsible
-        out := out.push (.icon (Codicon.cp (if open_ then "chevron-down" else "chevron-right")) (r.x + 8) (r.y + 3) 16 (fgOf s .iconFg th.editor.fg))
+        out := out.push (.icon (Codicon.cp (if open_ then "chevron-down" else "chevron-right")) (r.x + 8) (r.y + 3) 16 (s.theme.fgOr .iconFg th.editor.fg))
         let (cp, col) := PxIcons.ofName name
         out := out.push (.icon cp (r.x + 26) (r.y + 3) 16 col)
       out := out.push (.text (r.x + 48) ty name font fg)
@@ -153,8 +153,8 @@ def ops (s : State) : Array ChromeOp := Id.run do
       let bx := r.x + r.w - min (r.x + r.w) (12 + bw)
       if !dir.isEmpty && dir != "." then
         out := out.push (.text (r.x + 48 + nw + 8) ty (m.ellipsize 12 400 dir (bx - min bx (r.x + 56 + nw + 8))) 12 th.dim.fg)
-      out := out.push (.rect bx (r.y + 3) bw 16 (bgOf s .badge th.accent.fg) 8)
-      out := out.push (.text (bx + 5) (r.y + 3 + (16 - min 16 (m.lineBox 11)) / 2) badge 11 (fgOf s .badge (.rgb 255 255 255)) 600)
+      out := out.push (.rect bx (r.y + 3) bw 16 (s.theme.bgOr .badge th.accent.fg) 8)
+      out := out.push (.text (bx + 5) (r.y + 3 + (16 - min 16 (m.lineBox 11)) / 2) badge 11 (s.theme.fgOr .badge (.rgb 255 255 255)) 600)
     | .more cnt =>
       out := out.push (.text (r.x + 48) ty (m.ellipsize font 400 s!"{cnt}+ matches: the search was cut (refine the query)" (r.w - min r.w 60)) font th.dim.fg)
     | .item i =>
@@ -173,7 +173,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
         let x0 := r.x + 48
         -- round 5 V7: VS Code shows the line number only on the hovered row (`.search-view
         -- .linematch` has none; IDEiL's selection shows it too)
-        let showLn := isSel || hovered s r
+        let showLn := isSel || PxIcons.hovered s r
         let lnText := s!"{ln + 1}"
         let lw := if showLn then m.widthPt 12 400 lnText else 0
         let room := r.w - min r.w (48 + lw + (if showLn then 24 else 12))
@@ -223,9 +223,9 @@ def messageOps (s : State) : Array ChromeOp := Id.run do
   let b := bodyRect p
   if b.h < 24 then return #[]
   let m := s.uiMetrics
-  let bg := bgOf s .panel s.theme.editor.bg
+  let bg := s.theme.bgOr .panel s.theme.editor.bg
   #[.rect b.x b.y b.w (min b.h 48) bg, .text (b.x + 20) (b.y + (22 - min 22 (m.lineBox font)) / 2) (m.ellipsize font 400 msg (b.w - min b.w 28)) font
-    (fgOf s .panel s.theme.editor.fg)]
+    (s.theme.fgOr .panel s.theme.editor.fg)]
 
 /-- Round 5 V6: the Scratchpad's chrome over its cells (VS Code's Debug Console as the model): the
 hint in the UI font, the rows' marks (`›` `✓` `✗`) as codicons (`chevron-right`, `check`, `error`),
@@ -237,7 +237,7 @@ def scratchOps (s : State) : Array ChromeOp := Id.run do
   if p.panel.isEmpty || s.panel.tab != .scratch then return #[]
   let th := s.theme
   let m := s.uiMetrics
-  let bg := bgOf s .panel th.editor.bg
+  let bg := s.theme.bgOr .panel th.editor.bg
   let b := ScratchState.bodyRect l.panel (Panel.buttonRows .scratch)
   if b.h == 0 || b.w < 4 then return #[]
   let cw := p.geom.cellW / 100
@@ -260,7 +260,7 @@ def scratchOps (s : State) : Array ChromeOp := Id.run do
       if let some (nm, col) := ic then
         out := out ++ #[.rect x y (2 * cw) ch bg, .icon (Codicon.cp nm) (x + 1) (y + (ch - min ch 14) / 2) 14 col]
   let (x, y) := pt b.x (b.y + n)
-  out := out.push (.rect x (y - min y 1) (x1 - min x1 x) 1 (fgOf s .panelBorder th.borderLine))
+  out := out.push (.rect x (y - min y 1) (x1 - min x1 x) 1 (s.theme.fgOr .panelBorder th.borderLine))
   if m.icons then
     out := out ++ #[.rect x y (3 * cw) ch bg, .icon (Codicon.cp "chevron-right") (x + 2) (y + (ch - min ch 16) / 2) 16 th.accent.fg]
   return out
@@ -296,7 +296,7 @@ def linkOps (s : State) : Array ChromeOp := Id.run do
   let some (r, lab, li) := (buildLinks s).find? (·.1.contains x y) | return #[]
   let c := match (s.theme.get .linkActive).fg with | .default => s.theme.accent.fg | c => c
   let sel := s.build.sel.bind (s.build.data.entries[·]?) |>.any (·.outLine == li)
-  let bg := if sel then (match s.theme.panelSel.bg with | .default => s.theme.editor.bg | c => c) else bgOf s .panel s.theme.editor.bg
+  let bg := if sel then (match s.theme.panelSel.bg with | .default => s.theme.editor.bg | c => c) else s.theme.bgOr .panel s.theme.editor.bg
   let size := ((layout s).px.map (·.geom.fontPt)).getD 12
   #[.rect r.x r.y r.w r.h bg, .text r.x r.y lab size c 1400, .rect r.x (r.y + r.h - min r.h 3) r.w 1 c]
 

@@ -112,6 +112,13 @@ only).
   Acceptance: qa.sh all ok but `theme-sync` (VS Code updated to 1.146.0, generator cannot read it), `crashdump=ok`;
   engine 300/0; gui-smoke, gui-regress, bundle --test, mac-menu-check (after a wait-for-menu fix), mac-smoke PASS;
   0 new crash dumps in every run. Status `docs/status/WP6-T0.md`, `docs/status/WP6-X1.md`.
+- 2026-11-11 B2 (Opus, `wt-b2` from `163c946`, merged main `64c73d3`): shared helpers — `Core/{Hex,Num,KeyValue,Text,
+  Ident,Path,Url}`, `Lang/{Chars,LeanDecl}`, `Project/ConfigDir`, `UI/Debounce`, `Theme.bgOr/fgOr`, `State.say/
+  withMessage/clearMessage` (272 sites), `Severity.word`, `PanelTab.ring`, `State.jumpTo`, PxIcons helpers, one
+  `handle` signature (RunM2 split); 25 dead definitions deleted; Q2 one declaration table, Q5 atomic settings writes,
+  Q6 percent-decoded Markdown links, Q8 per-language Toggle Comment; 11 test aliases for B4. Code lines 40,228 →
+  40,078. Acceptance: qa.sh all ok but `theme-sync` (known), engine 300/0, b2 77/0, gui-smoke, gui-regress (0 px),
+  bundle --test, mac-menu-check, mac-smoke PASS. Status `docs/status/WP6-B2.md`.
 - 2026-11-11 B4 (Opus + one Sonnet sweep, `wt-b4` from `163c946`, main `64c73d3` merged at `9e64d79`, head see
   `docs/status/WP6-B4.md`): `LeanTests/Support` (Check, Events, Mouse, Fixtures, TempDir; temp dirs exception-safe,
   5 leaks fixed), 56 test modules swept; `lakefile.lean` 573 → 346 (`c_objects` / `test_libs` tables, C objects
@@ -134,3 +141,10 @@ only).
   regenerated (Light 2026, blueprint, `crashpad-off`), Credits line for VS Code's theme colours, THEMES.md / MAC-APP.md
   fixes. qa.sh **PASS (full, 575 s)**, docs-build PASS (683/683 rows, 87/87 `IDEIL_*`), docs-reference current.
   Head `wt-d2` after this line's commit. `docs/status/WP6-D2.md`.
+- 2026-11-11 15:30 B2b (Opus, `wt-b2`): main `85e461d` (B4), `56ba5ef` (X2), `8f4e2fd` (User Guide) merged into `wt-b2`
+  (`11d751f`, `2039735`, `8111672`). Lakefile conflict: R6B2Helpers is a `test_libs` row and runs in `ideil-gui-test`
+  (`ideil-b2-test` gone). All 11 B2 aliases removed; the manual's Serve page documents `Core.Url.percentDecode`.
+  Newly dead `Project.engineCwd` and `PxLayout.ofCells` deleted. Project search compiles its regex once per query.
+  Check names: unit and engine identical, stub = main + 77. qa.sh **PASS** (full, 538 s, theme-sync ok), engine
+  300/0, Mathlib pty 8 OK, gui-smoke, gui-regress (0 px), bundle --test, mac-menu-check PASS; mac-smoke PASS on
+  the third run (two web-flow flakes in its gui-smoke step, see status). 0 new crash dumps. `docs/status/WP6-B2.md`.

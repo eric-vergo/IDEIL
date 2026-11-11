@@ -6,6 +6,7 @@ Authors: Eric Vergo
 import VersoManual
 import Manual.Meta
 import Ideil.Project.Serve
+import Ideil.Core.Url
 
 open Verso.Genre Manual
 open IdeilManual
@@ -54,7 +55,9 @@ tag := "api-Ideil.Project.Serve-requests"
 
 {docstring Ideil.Project.Serve.parseRequest}
 
-{docstring Ideil.Project.Serve.percentDecode}
+Request paths are percent-decoded by the shared URL helper:
+
+{docstring Ideil.Core.Url.percentDecode}
 
 {docstring Ideil.Project.Serve.Resolved}
 

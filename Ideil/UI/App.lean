@@ -369,7 +369,7 @@ def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
   if !reloaded.isEmpty then
     st := { (st.setGit fun g => { g with want := true }) with
       message := s!"Reloaded from disk: {", ".intercalate reloaded.toList}" }
-  if let some n := notices.back? then st := { st with message := n }
+  if let some n := notices.back? then st := st.withMessage n
   let now ← IO.monoMsNow
   let sh := { sh with st, needFrame := sh.needFrame || !reloaded.isEmpty || !notices.isEmpty,
                       diskCheckAt := now, diskCheckFor := (st.active, st.doc.path.toString) }
@@ -380,14 +380,14 @@ def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
 their real paths do (`/tmp/x` and `/private/tmp/x`; a symlinked folder). The real paths are
 computed once here (IO), so the reducer's predicate stays pure. -/
 def sameOpenFile (cwd : System.FilePath) (st : State) (path : System.FilePath) : IO (EditorDoc → Bool) := do
-  let abs := FileTree.absOf cwd path
+  let abs := Path.absOf path cwd
   let realOr (p : System.FilePath) : IO System.FilePath := try IO.FS.realPath p catch _ => pure p
   let rp ← realOr abs
   let mut aliases : Array System.FilePath := #[]
   for d in st.allDocs do
-    let a := FileTree.absOf cwd d.doc.path
+    let a := Path.absOf d.doc.path cwd
     if a != abs && (← realOr a) == rp then aliases := aliases.push d.doc.path
-  return fun d => FileTree.absOf cwd d.doc.path == abs || aliases.contains d.doc.path
+  return fun d => Path.absOf d.doc.path cwd == abs || aliases.contains d.doc.path
 
 /-- Run one command, except `requestPaste` (see `runCmds`). -/
 private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO Shell := do
@@ -474,7 +474,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
           let st0 := if goto.isNone && info?.isSome then st.recordNav else st
           let st := (st0.openImageDoc path info? bytes (Document.relativeName cwd path)).1
           let recent ← if info?.isSome && sh.recentOn then
-            Ideil.Project.Tree.addRecent st.recent (FileTree.absOf cwd path) else pure st.recent
+            Ideil.Project.Tree.addRecent st.recent (Path.absOf path cwd) else pure st.recent
           pure { st with recent }
         else
         let (doc, buf) ← Document.load path
@@ -482,20 +482,20 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
         let st0 := if goto.isNone && !State.isBinaryLoad doc then st.recordNav else st
         let st := st0.openDoc ({ buf, doc, readOnly } : EditorDoc).withLang  -- round 4 C1
         let recent ← if sh.recentOn && doc.loadError.isNone then
-            Ideil.Project.Tree.addRecent st.recent (FileTree.absOf cwd path) else pure st.recent
+            Ideil.Project.Tree.addRecent st.recent (Path.absOf path cwd) else pure st.recent
         let st := { st with recent }
         -- F1b (QA4-01): a binary file got no tab; keep `openDoc`'s message
         -- round 4 C3: an SVG is text here; no preview
         let extra := if path.toString.toLower.endsWith ".svg" && doc.loadError.isNone then
           (if extra.isEmpty then "SVG preview is not supported" else s!"{extra}; SVG preview is not supported") else extra
-        pure (if extra.isEmpty || State.isBinaryLoad doc then st else { st with message := extra })
+        pure (if extra.isEmpty || State.isBinaryLoad doc then st else st.withMessage extra)
     let st := match goto with
       | some p => (st.setBuf (st.buf.setCursor p)).setAnchor none
       | none => st
-    let st := st.takeSessionScroll (FileTree.absOf cwd path).toString  -- round 4 W2: a restored tab's scroll
-    let st := st.takeSessionGroup (FileTree.absOf cwd path).toString  -- F-3 (QA8-317): its editor group
+    let st := st.takeSessionScroll (Path.absOf path cwd).toString  -- round 4 W2: a restored tab's scroll
+    let st := st.takeSessionGroup (Path.absOf path cwd).toString  -- F-3 (QA8-317): its editor group
     -- F-3 (QA8-313): opened by a single press on its Explorer row: the focus stays in the tree
-    let st := if st.treeFocusFor == some (FileTree.absOf cwd path) then { st with focus := .sidebar, treeFocusFor := none }
+    let st := if st.treeFocusFor == some (Path.absOf path cwd) then { st with focus := .sidebar, treeFocusFor := none }
       else { st with treeFocusFor := none }
     let st := st.ensureVisible
     sh := { sh with st, needFrame := true }
@@ -659,7 +659,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     -- folder) the workspace first, so its session is restored; the file then opens active
     if let (.file, .picked p) := (kind, r) then
       if sh.st.tree.root.toString.isEmpty then
-        let abs := FileTree.absOf (← IO.currentDir) p
+        let abs := Path.absOf p (← IO.currentDir)
         let root ← Ideil.Project.Tree.rootOfDir (abs.parent.getD "/")
         sh := pushEvent sh (.app (.pathPicked .folder (.picked root)))
     sh := pushEvent sh (.app (.pathPicked kind r))
@@ -964,7 +964,7 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
       let buf := buf.setCursor ⟨t.line, t.col⟩
       restored := restored.push ({ buf, doc, scrollLine := min t.scrollLine (buf.lines.size - 1) } : EditorDoc).withLang
       if t.group == 1 then rightPaths := rightPaths.push doc.path
-    let absOf (d : EditorDoc) := FileTree.absOf cwd d.doc.path
+    let absOf (d : EditorDoc) := Path.absOf d.doc.path cwd
     let given := docs
     docs := restored ++ given.filter fun g => !restored.any (absOf · == absOf g)
     active := match given[0]? with
@@ -984,7 +984,7 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
     recentProjects ← Ideil.Project.Tree.addProject recentProjects root
   for d in docs.reverse do
     if paths.isEmpty || d.doc.loadError.isSome then continue
-    recent ← Ideil.Project.Tree.addRecent recent (FileTree.absOf cwd d.doc.path)
+    recent ← Ideil.Project.Tree.addRecent recent (Path.absOf d.doc.path cwd)
   let (themeStart?, themeCustom?) ← Ideil.Project.ThemeFile.load  -- WP3-U10a: IDEIL_THEME / theme.conf
   let errorLens := (← IO.getEnv "IDEIL_ERROR_LENS") != some "off"  -- WP3-U4
   let git : GitState := { enabled := (← IO.getEnv "IDEIL_GIT") != some "off" }  -- WP3-U6

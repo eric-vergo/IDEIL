@@ -81,16 +81,16 @@ def themeReadMsg (s : State) (spec? : Option ThemeSpec) (path : String) : State 
     (s, c)
   | none =>
     let s := { s with themeCustom? := none }
-    if path.isEmpty then ({ s with message := "No theme file (IDEIL_THEME=off)" }, #[])
-    else ({ s with message := s!"No {(System.FilePath.mk path).fileName.getD path} (Preferences: Save Theme writes one)" }, #[])
+    if path.isEmpty then s.say "No theme file (IDEIL_THEME=off)"
+    else s.say s!"No {(System.FilePath.mk path).fileName.getD path} (Preferences: Save Theme writes one)"
 
 /-- `AppMsg.themeSaved`. -/
 def themeSavedMsg (s : State) (ok : Bool) (path : String := "theme.conf") : State × Array Cmd :=
   if ok then
     ({ s with themeCustom? := some s.themeSpec, message := s!"Theme saved to {path}" }, #[])
   else if path.isEmpty then
-    ({ s with message := "Theme not saved (no theme file: IDEIL_THEME=off)" }, #[])
-  else ({ s with message := s!"Theme not saved: could not write {path}" }, #[])
+    s.say "Theme not saved (no theme file: IDEIL_THEME=off)"
+  else s.say s!"Theme not saved: could not write {path}"
 
 end State
 
@@ -100,7 +100,7 @@ namespace RunTheme
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .colorTheme => some (s.openThemePick, #[])
-  | .saveTheme => some ({ s with message := "Saving theme…" }, #[.io (.saveTheme s.themeSpec)])
+  | .saveTheme => some (s.withMessage "Saving theme…", #[.io (.saveTheme s.themeSpec)])
   | .resetThemeDark => some (s.applyTheme s.darkPreset)
   | .themeLight => some (s.applyTheme .light)
   | .themeDark16 => some (s.applyTheme .dark16)

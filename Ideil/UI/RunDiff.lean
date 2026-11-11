@@ -56,17 +56,17 @@ def openDiffDoc (s : State) (d : DiffData) (path : System.FilePath) (title : Str
 /-! ## Git: Diff with HEAD -/
 
 def gitDiffHead (s : State) : State × Array Cmd :=
-  if s.cur.kind.isDiff then ({ s with message := "This tab is a diff already" }, #[]) else
+  if s.cur.kind.isDiff then s.say "This tab is a diff already" else
   match s.gitRoot? with
-  | .error e => ({ s with message := if e.startsWith "Git is off" then e else "Not in a git repository" }, #[])
-  | .ok root => ({ s with message := "Reading HEAD…" }, #[.io (.gitShow root (s.absPath s.doc.path))])
+  | .error e => s.say (if e.startsWith "Git is off" then e else "Not in a git repository")
+  | .ok root => (s.withMessage "Reading HEAD…", #[.io (.gitShow root (s.absPath s.doc.path))])
 
 /-! ## Compare: Active File with… -/
 
 def compareTitle (name : String) : String := s!"Compare {name} with… (Enter picks, Esc cancels)"
 
 def compareWith (s : State) : State × Array Cmd :=
-  if s.cur.kind.isDiff then ({ s with message := "This tab is a diff already" }, #[]) else
+  if s.cur.kind.isDiff then s.say "This tab is a diff already" else
   let name := s.cur.tabName
   let (s, cs) := { s with compareFrom? := some (s.absPath s.doc.path) }.openQuickOpen
   let s := match s.overlay with
@@ -79,7 +79,7 @@ def compareDiff (s : State) (fromPath : System.FilePath) (right : Array String) 
     (rightPath : System.FilePath) : State × Array Cmd :=
   let s := { s with compareFrom? := none }
   match s.allDocs.find? (fun d => s.absPath d.doc.path == fromPath) with  -- round 4 C4
-  | none => ({ s with message := "Compare: the first file is no longer open" }, #[])
+  | none => s.say "Compare: the first file is no longer open"
   | some a =>
     let title := s!"{a.tabName} ⇄ {rightName}"
     s.openDiffDoc (DiffData.make a.tabName rightName a.buf.lines right) (diffDocPath fromPath rightPath.toString) title
@@ -93,7 +93,7 @@ def compareAccept? (s0 : State) (q : QuickPickState) : Option (State × Array Cm
     match (q.selected?.map (·.action) : Option PickAction) with
     | some (.openPath p) =>
       let p := s0.absPath p
-      some ({ s0 with message := s!"Reading {p.fileName.getD p.toString}…" }, #[.io (.readFile p)])
+      some (s0.withMessage s!"Reading {p.fileName.getD p.toString}…", #[.io (.readFile p)])
     | some (.tab i) =>
       match s0.docs[i]? with
       | some d => some (s0.compareDiff fromPath d.buf.lines d.tabName (s0.absPath d.doc.path))
@@ -149,11 +149,11 @@ def comparatorAudit (s : State) : State × Array Cmd :=
   | none =>
     if s.scan.isNone && !s.tree.root.toString.isEmpty then
       let (s, cs) := s.requestScan
-      ({ s with message := "Comparator: scanning the workspace for Challenge.lean / Solution.lean; run it again" }, cs)
-    else ({ s with message := "Comparator: no Challenge.lean with a Solution.lean next to it" }, #[])
+      (s.withMessage "Comparator: scanning the workspace for Challenge.lean / Solution.lean; run it again", cs)
+    else s.say "Comparator: no Challenge.lean with a Solution.lean next to it"
   | some (c, so) =>
-    if s.knownFile? c == some false then ({ s with message := noPairMessage c so }, #[]) else
-    if s.knownFile? so == some false then ({ s with message := noPairMessage so c }, #[]) else
+    if s.knownFile? c == some false then s.say (noPairMessage c so) else
+    if s.knownFile? so == some false then s.say (noPairMessage so c) else
     let r : ComparatorRun := { challenge := c, solution := so, returnTo := s.absPath s.doc.path,
                                diffOnly? := s.auditUnavailable? }
     -- F-3: answers that came without a finished elaboration are never reused
@@ -289,7 +289,7 @@ def diffMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
     | none => some (s, #[])
     | some d =>
       match text? with
-      | none => some ({ s with message := "No HEAD version of this file" }, #[])
+      | none => some (s.say "No HEAD version of this file")
       | some t =>
         let name := d.tabName
         some (s.openDiffDoc (DiffData.make "HEAD" name (textLines t) d.buf.lines) (diffDocPath p "HEAD")

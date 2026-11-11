@@ -69,8 +69,8 @@ def treeInlineAt? (s : State) (op : TreeOp) : Option TreeInline := do
   if l.px.isNone || l.sidebar.isEmpty || s.tree.root.toString.isEmpty then none
   let treeH := l.sidebar.h - min l.sidebar.h (Chrome.outlineRect s l).h
   let rs := s.tree.rows
-  let p := FileTree.normPath op.path
-  let i ← rs.findIdx? fun r => FileTree.normPath r.path == p
+  let p := Path.normPath op.path
+  let i ← rs.findIdx? fun r => Path.normPath r.path == p
   let sc := s.tree.scroll
   if i < sc then none
   match op.kind with
@@ -111,7 +111,7 @@ def treeInlineMessage? (s : State) (op : TreeOp) (text : String) : Option (Strin
   else
     let t := n.trimAscii.toString
     let dir := if op.kind == .rename then op.path.parent.getD op.path else op.path
-    let siblings := ((s.tree.node? (FileTree.normPath dir)).bind (·.children)).getD #[]
+    let siblings := ((s.tree.node? (Path.normPath dir)).bind (·.children)).getD #[]
     let same := op.kind == .rename && some t == op.path.fileName
     if t == "." || t == ".." then some (s!"The name **{t}** is not valid as a file or folder name. Please choose a different name.", true)
     else if !same && siblings.any (·.name == t) then
@@ -155,7 +155,7 @@ def treeOpPrompt (s : State) (op : TreeOp) (query : String := "") : State :=
     | .newFile => "New file (Enter creates, Esc cancels)"
     | .newFolder => "New folder (Enter creates, Esc cancels)"
     | .rename => "Rename (Enter renames, Esc cancels)"
-  let rel := FileTree.relTo s.tree.root op.path
+  let rel := Path.relToOr op.path s.tree.root
   let place := if rel.isEmpty then op.path.toString else rel
   let message := match op.kind with
     | .newFile => s!"New file in {place}/"
@@ -208,27 +208,27 @@ def treeOpAccept (s : State) : State × Array Cmd :=
     else
     let s := { s with treeOp? := none, pickAccepted? := none }
     match treeNameCheck text with
-    | .error e => ({ s with message := e }, #[])
+    | .error e => s.say e
     | .ok name =>
       match op.kind with
-      | .newFile => ({ s with message := s!"Creating {name}…" }, #[.io (.createFile (op.path / name))])
-      | .newFolder => ({ s with message := s!"Creating {name}/…" }, #[.io (.createDir (op.path / name))])
+      | .newFile => (s.withMessage s!"Creating {name}…", #[.io (.createFile (op.path / name))])
+      | .newFolder => (s.withMessage s!"Creating {name}/…", #[.io (.createDir (op.path / name))])
       | .rename =>
-        if some name == op.path.fileName then ({ s with message := "Same name: nothing renamed" }, #[]) else
+        if some name == op.path.fileName then s.say "Same name: nothing renamed" else
         let dst := (op.path.parent.getD "/") / name
-        ({ s with message := s!"Renaming to {name}…" }, #[.io (.renamePath op.path dst)])
+        (s.withMessage s!"Renaming to {name}…", #[.io (.renamePath op.path dst)])
   | _, _ => ({ s with treeOp? := none, pickAccepted? := none }, #[])
 
 /-- List `dir` again (and its parent, so a new sibling shows), revealing `reveal?` once the
 listing arrives. -/
 def treeRelist (s : State) (dir : System.FilePath) (reveal? : Option System.FilePath) : State × Array Cmd :=
   if s.tree.root.toString.isEmpty then (s, #[]) else
-  let dir := FileTree.normPath dir
+  let dir := Path.normPath dir
   let (t, ls) := s.tree.request dir
   let (t, ls) := if (t.node? dir).isSome then (t, ls) else
     -- not listed yet (a folder never expanded): its parent is
     match dir.parent with
-    | some pd => let (t2, l2) := t.request (FileTree.normPath pd); (t2, ls ++ l2)
+    | some pd => let (t2, l2) := t.request (Path.normPath pd); (t2, ls ++ l2)
     | none => (t, ls)
   let t := { t with revealing := reveal? <|> t.revealing }
   let (s, c) := { s with tree := t }.withTree (t, ls)
@@ -245,46 +245,46 @@ re-pointed), a deleted one (its tabs closed). -/
 def treeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   match m with
   | .pathCreated p isDir ok err =>
-    if !ok then some ({ s with message := s!"Could not create {p.fileName.getD p.toString}: {err}" }, #[]) else
+    if !ok then some (s.say s!"Could not create {p.fileName.getD p.toString}: {err}") else
     let (s, c) := s.treeRelist (p.parent.getD p) (some p)
     let name := p.fileName.getD p.toString
-    if isDir then some ({ s with message := s!"Created folder {name}" }, c)
-    else some ({ s with message := s!"Created {name}" }, c.push (.openFile p))
+    if isDir then some (s.withMessage s!"Created folder {name}", c)
+    else some (s.withMessage s!"Created {name}", c.push (.openFile p))
   | .pathRenamed src dst ok err =>
-    if !ok then some ({ s with message := s!"Could not rename {src.fileName.getD src.toString}: {err}" }, #[]) else
+    if !ok then some (s.say s!"Could not rename {src.fileName.getD src.toString}: {err}") else
     let cwd := s.tree.cwd
     -- every tab of the file, or under the folder, in both groups
     let s := s.mapAllDocs fun d =>
-      let a := FileTree.absOf cwd d.doc.path
+      let a := Path.absOf d.doc.path cwd
       if !pathUnder src a then d else
       let np : System.FilePath := if a == src then dst else dst / ((a.toString.drop (src.toString.length + 1)).toString)
       { d with doc := { d.doc with path := np, displayName := Document.relativeName cwd np } }
     let (s, c) := s.treeRelist (src.parent.getD src) none
     let (s, c2) := if dst.parent == src.parent then (s, #[]) else s.treeRelist (dst.parent.getD dst) none
     let s := { s with tree := { s.tree with revealing := some dst } }
-    some ({ s with message := s!"Renamed to {dst.fileName.getD dst.toString}" }, c ++ c2 ++ #[.docSwitched])
+    some (s.withMessage s!"Renamed to {dst.fileName.getD dst.toString}", c ++ c2 ++ #[.docSwitched])
   | .pathDeleted p ok err =>
-    if !ok then some ({ s with message := s!"Could not delete {p.fileName.getD p.toString}: {err}" }, #[]) else
+    if !ok then some (s.say s!"Could not delete {p.fileName.getD p.toString}: {err}") else
     let cwd := s.tree.cwd
     -- the focused group's tabs of the path (one by one; the last tab leaves an untitled one)
     let rec closeAll (s : State) (cs : Array Cmd) (fuel : Nat) : State × Array Cmd :=
       match fuel with
       | 0 => (s, cs)
       | n + 1 =>
-        match s.docs.findIdx? fun d => d.doc.existed && pathUnder p (FileTree.absOf cwd d.doc.path) with
+        match s.docs.findIdx? fun d => d.doc.existed && pathUnder p (Path.absOf d.doc.path cwd) with
         | some i => let (s', c) := s.closeTabNow i; closeAll s' (cs ++ c) n
         | none => (s, cs)
     let (s, c0) := closeAll s #[] (s.docs.size + 1)
     -- the other group's tabs too (a group left empty keeps an untitled tab)
     let s := match s.other? with
       | some g =>
-        let kept := g.docs.filter fun (d : EditorDoc) => !(d.doc.existed && pathUnder p (FileTree.absOf cwd d.doc.path))
+        let kept := g.docs.filter fun (d : EditorDoc) => !(d.doc.existed && pathUnder p (Path.absOf d.doc.path cwd))
         let kept := if kept.isEmpty then #[({} : EditorDoc)] else kept
         { s with other? := some { docs := kept, active := min g.active (kept.size - 1) } }
       | none => s
     let (s, c) := s.treeRelist (p.parent.getD p) none
     let name := p.fileName.getD p.toString
-    some ({ s with message := if err == "trash" then s!"Moved {name} to the Trash" else s!"Deleted {name}" }, c0 ++ c)
+    some (s.withMessage (if err == "trash" then s!"Moved {name} to the Trash" else s!"Deleted {name}"), c0 ++ c)
   | _ => none
 
 end State
@@ -294,7 +294,7 @@ namespace RunTreeOps
 /-- The Explorer commands; `none` for the rest. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   let target := s.treeTarget?
-  let noTarget : State × Array Cmd := ({ s with message := "No file or folder selected (open a folder, or a file)" }, #[])
+  let noTarget : State × Array Cmd := s.say "No file or folder selected (open a folder, or a file)"
   match c with
   | .treeNewFile => some (match target with
       | some (p, d) => (s.treeNewPrompt (State.treeDirOf p d) false, #[])
@@ -303,10 +303,10 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
       | some (p, d) => (s.treeNewPrompt (State.treeDirOf p d) true, #[])
       | none => if s.tree.root.toString.isEmpty then noTarget else (s.treeNewPrompt s.tree.root true, #[]))
   | .treeRename => some (match target with
-      | some (p, _) => if p == s.tree.root then ({ s with message := "The workspace folder cannot be renamed here" }, #[]) else (s.treeRenamePrompt p, #[])
+      | some (p, _) => if p == s.tree.root then s.say "The workspace folder cannot be renamed here" else (s.treeRenamePrompt p, #[])
       | none => noTarget)
   | .treeDelete => some (match target with
-      | some (p, d) => if p == s.tree.root then ({ s with message := "The workspace folder cannot be deleted here" }, #[]) else (s.treeDeleteDialog p d, #[])
+      | some (p, d) => if p == s.tree.root then s.say "The workspace folder cannot be deleted here" else (s.treeDeleteDialog p d, #[])
       | none => noTarget)
   | .treeOpAccept => some s.treeOpAccept
   | _ => none

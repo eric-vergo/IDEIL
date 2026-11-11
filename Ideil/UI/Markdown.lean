@@ -4,6 +4,8 @@ import Ideil.UI.Infoview
 import Ideil.UI.Theme
 import Ideil.Lang.MathScan  -- round 6 M2
 import Ideil.Lang.TexUnicode
+import Ideil.Core.Hex
+import Ideil.Core.Text
 
 /-!
 # Markdown rendering (round 4 C2)
@@ -56,12 +58,6 @@ deriving Repr, BEq, Inhabited
 
 /-! ## Entities -/
 
-private def hexVal? (c : Char) : Option Nat :=
-  if c.isDigit then some (c.toNat - '0'.toNat)
-  else if 'a' ≤ c && c ≤ 'f' then some (c.toNat - 'a'.toNat + 10)
-  else if 'A' ≤ c && c ≤ 'F' then some (c.toNat - 'A'.toNat + 10)
-  else none
-
 private def entity? (name : String) : Option String :=
   match name with
   | "amp" => some "&" | "lt" => some "<" | "gt" => some ">" | "quot" => some "\""
@@ -71,7 +67,7 @@ private def entity? (name : String) : Option String :=
     match name.toList with
     | '#' :: 'x' :: ds | '#' :: 'X' :: ds =>
       if ds.isEmpty || ds.length > 6 then none else
-      (ds.foldlM (fun acc c => (hexVal? c).map (acc * 16 + ·)) 0).bind fun n =>
+      (ds.foldlM (fun acc c => (Ideil.Core.Hex.hexVal? c).map (acc * 16 + ·)) 0).bind fun n =>
         if n == 0 || n > 0x10FFFF then none else some (String.singleton (Char.ofNat n))
     | '#' :: ds =>
       if ds.isEmpty || ds.length > 7 || !ds.all Char.isDigit then none else
@@ -492,7 +488,7 @@ def leanSegs (th : Theme) (st : Lex.State) (line : String) : Array (String × St
     return out
   (segs, st')
 
-private def pad (n : Nat) : String := String.ofList (List.replicate n ' ')
+private abbrev pad := Ideil.Core.Text.spaces
 
 /-- The lines of block `b` (index `bi`; `folded`: a collapsed heading). -/
 def blockLines (th : Theme) (width : Nat) (bi : Nat) (b : Block) (folded : Bool)

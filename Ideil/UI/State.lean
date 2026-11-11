@@ -1026,6 +1026,21 @@ def setOverwriteArmed (s : State) (b : Bool) : State :=
 def ofDoc (d : EditorDoc) (cols : Nat := 80) (rows : Nat := 24) : State :=
   { docs := #[d], cols, rows }
 
+-- B2 begin: the status-line message (round 6 B2, B1 §1.8)
+/-- `s` with the status-line message `m`. -/
+def withMessage (s : State) (m : String) : State := { s with message := m }
+
+/-- A reducer step that only sets the message (no commands). -/
+def say (s : State) (m : String) : State × Array Cmd := (s.withMessage m, #[])
+
+/-- `s` with the status-line message cleared. -/
+def clearMessage (s : State) : State := { s with message := "" }
+
+/-- Append `m` to the message line (`; ` between; an empty `m` changes nothing). -/
+def addMessage (s : State) (m : String) : State :=
+  if m.isEmpty then s else s.withMessage (if s.message.isEmpty then m else s!"{s.message}; {m}")
+-- B2 end
+
 /-- The selection as an ordered half-open range, when it is not empty. -/
 def selection? (s : State) : Option (Pos × Pos) :=
   match s.anchor with
@@ -1183,10 +1198,6 @@ def swapped (s : State) : State :=
 
 /-- The other group's active tab. -/
 def otherCur? (s : State) : Option EditorDoc := s.other?.map fun g => g.docs.getD g.active default
-
-/-- The tab of the other group with path `p`. -/
-def otherHas (s : State) (p : System.FilePath) : Option Nat :=
-  s.other?.bind fun g => g.docs.findIdx? (·.doc.path == p)
 
 /-- Focus group `g` (0 left, 1 right): the groups swap, the engine follows (`.docSwitched`). -/
 def focusGroup (s : State) (g : Nat) : State × Array Cmd :=
@@ -1384,8 +1395,6 @@ def title (s : State) : String :=
 def gutterWidth : Nat := Layout.gutterWidth
 /-- Gutter plus the 1-column diagnostic marker. -/
 def textLeft : Nat := Layout.gutterCols
-/-- Default width of the goals pane including its left border (`prefs.infoWidth`). -/
-def goalsWidth : Nat := 40
 
 /-- Open documents (one until multi-document support, WP-C). The tab bar shows from 2. -/
 def docCount (s : State) : Nat := s.docs.size
@@ -1592,13 +1601,13 @@ def resize (s : State) (cols rows : Nat) : State :=
   -- round 4 C4: the "Split needs at least N editor columns" message follows the size too
   let s' := if !s'.message.startsWith "Split needs at least " then s' else
     let l := layout s'
-    if s'.isSplit && !l.splitBorder.isEmpty then { s' with message := "" }
-    else { s' with message := s!"Split needs at least {Layout.splitMinCols} editor columns (now {cols - l.sidebar.w - l.infoview.w})" }
+    if s'.isSplit && !l.splitBorder.isEmpty then s'.clearMessage
+    else s'.withMessage s!"Split needs at least {Layout.splitMinCols} editor columns (now {cols - l.sidebar.w - l.infoview.w})"
   -- F-A (QA6-A13): the "Sidebar needs at least N columns (now M)" message follows the size:
   -- gone once the sidebar fits, else with the new width
   if !s'.message.startsWith "Sidebar needs at least " then s' else
-  if (layout s').sidebar.w > 0 || !s'.prefs.sidebar then { s' with message := "" }
-  else { s' with message := s!"Sidebar needs at least {Layout.sidebarMinCols} columns (now {cols})" }
+  if (layout s').sidebar.w > 0 || !s'.prefs.sidebar then s'.clearMessage
+  else s'.withMessage s!"Sidebar needs at least {Layout.sidebarMinCols} columns (now {cols})"
 
 -- P5 begin
 /-- Text width of the infoview (its rectangle minus the border column); the pref when hidden. -/
@@ -1684,9 +1693,9 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
     | some l => if l != s.checkLabel && u.message.isNone && s.message.startsWith "Saved " &&
         ["check: declined", "check: rejected", "check: invalid"].any (fun (p : String) => l.startsWith p) then some l else none
     | none => none
-  let s := match verdict with | some l => { s with message := l } | none => s
+  let s := match verdict with | some l => s.withMessage l | none => s
   -- F-12 (stale message): "Restarting engine" goes once the engine reports itself idle and fine (`✓`)
-  let s := if s.message == "Restarting engine" && u.engineLabel.any (·.contains '✓') then { s with message := "" } else s
+  let s := if s.message == "Restarting engine" && u.engineLabel.any (·.contains '✓') then s.clearMessage else s
   -- doc-level fields only for the document they were computed for: a late answer for a tab
   -- that is no longer active is dropped (WP2-C)
   let forActive := match u.path with | some p => p == s.doc.path | none => true
@@ -1714,10 +1723,6 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
       | none => s.build
     blueprint := match u.blueprint with | some b => s.blueprint.apply b | none => s.blueprint }  -- round 4 B1
   |> fun s' => if u.build.isSome then s'.ensureVisible else s'
-
-/-- Largest useful infoview scroll (the body is the infoview minus its title row). -/
-def infoMaxScroll (s : State) : Nat :=
-  s.infoState.maxScroll s.infoWidth s.infoBodyRows
 
 /-- Screen rectangle of a popup: below its anchor when there is room, else above, clipped to
 the text area. Empty when the anchor is scrolled out of view. -/
@@ -1908,8 +1913,8 @@ def prepareFrame (s : State) : State :=
 it is inside it, else the file name of an absolute path. -/
 def problemLabel (s : State) (p : System.FilePath) : String :=
   let root := s.tree.root
-  let abs := FileTree.absOf s.tree.cwd p
-  if !root.toString.isEmpty && FileTree.isAncestor root abs then FileTree.relTo root abs
+  let abs := Path.absOf p s.tree.cwd
+  if !root.toString.isEmpty && Path.isStrictlyUnder abs root then Path.relToOr abs root
   else if p.toString.startsWith "/" then p.fileName.getD p.toString else p.toString
 
 /-- Problems: every open document's diagnostics (tab order, by position), then the build

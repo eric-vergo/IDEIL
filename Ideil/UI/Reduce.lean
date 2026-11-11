@@ -85,7 +85,7 @@ def dirtyAfter (d : EditorDoc) (b : Buffer) : Bool × Option (Array String) :=
 An edit that leaves the text unchanged (e.g. Delete at end of file) only moves the
 cursor. The comparison is cheap: unchanged lines share pointers. Read-only tabs refuse. -/
 def edit (s : State) (f : Buffer → Buffer) (kind : EditKind := .other) : State × Array Cmd :=
-  if s.readOnly then ({ s with message := readOnlyMessage }, #[]) else
+  if s.readOnly then s.say readOnlyMessage else
   let b := f s.buf
   if b.lines == s.buf.lines then (s.modifyDoc fun d => { d with buf := b, anchor := none }, #[]) else
   let o := s.buf.cur
@@ -169,7 +169,7 @@ def moveSel (s : State) (extend : Bool) (f : Buffer → Buffer) : State × Array
 /-- Ctrl-C (`cut = false`) / Ctrl-X: the selection to the clipboard (platform and internal). -/
 def copySel (s : State) (cut : Bool) : State × Array Cmd :=
   match s.selection? with
-  | none => ({ s with message := "Nothing selected" }, #[])
+  | none => s.say "Nothing selected"
   | some (a, c) =>
     let t := s.buf.textRange a c
     let s := { s with clipboard := t }
@@ -219,7 +219,7 @@ def binaryMessage (d : Document) : String :=
 focused instead. The caller tells the engine (`Cmd.docSwitched` / `Hooks.onDocSwitched`). -/
 def openDoc (s : State) (d : EditorDoc) : State :=
   -- F1b (QA4-01): a file that is not UTF-8 text (an image, an `.olean`) gets no tab
-  if isBinaryLoad d.doc then { s with message := binaryMessage d.doc } else
+  if isBinaryLoad d.doc then s.withMessage (binaryMessage d.doc) else
   let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
   -- round 4 C4: a file open in the other group focuses that group (never open twice)
   let s := (s.toGroupWith (·.doc.path == d.doc.path)).1
@@ -268,7 +268,7 @@ def doUndo (s : State) : State × Array Cmd :=
       let (dirty, savedLines) := dirtyAfter d b  -- F1b (QA5-07)
       { d with buf := b, undo := u, doc := { d.doc with dirty }, savedLines, anchor := none },
      #[.docChanged])
-  | none => ({ s with message := "Nothing to undo" }, #[])
+  | none => s.say "Nothing to undo"
 
 def doRedo (s : State) : State × Array Cmd :=
   match s.undo.redo s.buf with
@@ -277,7 +277,7 @@ def doRedo (s : State) : State × Array Cmd :=
       let (dirty, savedLines) := dirtyAfter d b  -- F1b (QA5-07)
       { d with buf := b, undo := u, doc := { d.doc with dirty }, savedLines, anchor := none },
      #[.docChanged])
-  | none => ({ s with message := "Nothing to redo" }, #[])
+  | none => s.say "Nothing to redo"
 
 /-- Select build entry `i` and move there when it is in the open file, otherwise name its
 `file:line:col` (WP-05). -/
@@ -292,16 +292,16 @@ def jumpToBuildEntry (s : State) (i : Nat) : State × Array Cmd :=
     let s := { s with build := b }
     let goHere (s : State) : State := (s.setBuf (s.buf.setCursor pos)).setAnchor none
     if e.file.isEmpty then
-      if e.inOpenFile then (goHere { s with message := msg }, #[])
-      else ({ s with message := s!"{msg} (not the open file)" }, #[])
+      if e.inOpenFile then (goHere (s.withMessage msg), #[])
+      else s.say s!"{msg} (not the open file)"
     else
       -- WP2-C: an open tab is switched to; another file is opened in a new tab
       let s := (s.toGroupWith (·.doc.path.toString == e.file)).1  -- round 4 C4 (the switch tells the engine)
       match s.docs.findIdx? (·.doc.path.toString == e.file) with
       | some j =>
         let (s', cs) := s.switchTab j
-        (goHere { s' with message := msg }, cs)
-      | none => ({ s with message := msg }, #[.openFile e.file false (some pos)])
+        (goHere (s'.withMessage msg), cs)
+      | none => (s.withMessage msg, #[.openFile e.file false (some pos)])
 
 /-- Ctrl-E / F8 (`nextDiag` until P4): select the next build error; move there when it is in the open
 file, otherwise name its `file:line:col` (WP-05). -/
@@ -441,7 +441,7 @@ def plainKey (s : State) (k : Key) : State × Array Cmd :=
   | .esc =>
     if s.selection?.isSome then (s.setAnchor none, #[])
     else if s.build.visible then ({ s with message := "", build := { s.build with visible := false } }, #[])
-    else ({ s with message := "" }, #[])
+    else (s.clearMessage, #[])
   | _ => (s, #[])
 
 -- P2 begin: unicode abbreviation pre-dispatch (WP2-P2b, `Ideil.Edit.Abbrev` module docstring)
@@ -674,7 +674,7 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
         -- F-2 (QA6-210): the prompt names the click (`mouseEvent` closes on the second one)
         let (s', c) := s.closeTab i
         (if s'.mode == .confirmClose i then
-           { s' with message := closePrompt (s.docs[i]?.map (·.tabName) |>.getD "") s!"{s.shellKey "Ctrl-W"} or ×" }
+           s'.withMessage (closePrompt (s.docs[i]?.map (·.tabName) |>.getD "") s!"{s.shellKey "Ctrl-W"} or ×")
          else s', c)
       | none => (s, #[])
     | some .sidebar => ({ s with focus := .sidebar }, #[])
@@ -696,7 +696,7 @@ def mouseEvent (s : State) (m : Mouse) : State × Array Cmd :=
     if m.kind == .press && m.button == .left && l.tabBar.contains m.col m.row &&
         s.tabAt l.tabBar.x m.col == some (i, true) then
       let (s, c) := s.closeTabNow i
-      ({ s with message := "" }, c)
+      (s.clearMessage, c)
     else (s, #[])
   else
   if s.mode != .normal then (s, #[]) else
@@ -719,7 +719,7 @@ def modKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
   | .char c, _, _ =>
     if m.alt && s.docs.size > 1 && '1' ≤ c && c ≤ '9' then
       let i := c.toNat - '1'.toNat
-      some (if i < s.docs.size then s.switchTab i else ({ s with message := s!"No tab {i + 1}" }, #[]))
+      some (if i < s.docs.size then s.switchTab i else s.say s!"No tab {i + 1}")
     else none
   | _, _, _ =>
     if s.focus != .editor then none else
@@ -763,7 +763,7 @@ def markSaved (s : State) (doc : Document) : State :=
     | none => s
   -- WP4-W1: a tab the workspace rule governs follows it once saved (outside the root: read-only)
   let s := if !s.cur.roByWorkspace || s.tree.root.toString.isEmpty then s else
-    let abs := FileTree.absOf s.tree.cwd doc.path
+    let abs := Path.absOf doc.path s.tree.cwd
     let ro := FileTree.readOnlyUnder s.tree.root abs
     s.modifyDoc fun d => { d with readOnly := ro, roByWorkspace := ro }
   let s := { (s.setDoc doc).setOverwriteArmed false with

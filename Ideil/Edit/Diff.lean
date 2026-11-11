@@ -1,7 +1,8 @@
 /-!
 # Line diff (WP3-U7)
 
-`Diff.diffLines a b` aligns two arrays of lines for the side-by-side diff view. The common
+`Diff.diffWith a b` aligns two arrays of lines for the side-by-side diff view (`diffLines`: the
+rows alone, for tests). The common
 prefix and suffix are stripped first; the middle is aligned by a longest common subsequence
 when `n * m ≤ cap` (the direction table is a `ByteArray` of `n * m` bytes, one rolling row of
 lengths, so the default cap of 4 000 000 keeps it at 4 MB), else positionally (line `i` against

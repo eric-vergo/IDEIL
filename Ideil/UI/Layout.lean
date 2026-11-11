@@ -1,5 +1,6 @@
 import Ideil.UI.BuildPanel
 import Ideil.Term.Width
+import Ideil.Core.Text
 
 /-!
 # Layout
@@ -25,18 +26,12 @@ When space runs out the panes collapse in the order panel (fewer than 12 rows), 
 namespace Ideil.UI
 
 -- F1b (QA4-02, QA5-03, QA5-12): one truncation rule for labels, rows and names
-/-- `t` cut to at most `w` cells; a cut text ends in `…` (which takes the last cell). -/
-def ellipsize (t : String) (w : Nat) : String := Id.run do
-  if Ideil.Term.listWidth t.toList ≤ w then return t
-  if w == 0 then return ""
-  let mut out : List Char := []
-  let mut used := 0
-  for c in t.toList do
-    let cw := Ideil.Term.charWidth c
-    if used + cw > w - 1 then break
-    out := c :: out
-    used := used + cw
-  return String.ofList out.reverse ++ "…"
+/-- `t` cut to at most `w` cells; a cut text ends in `…` (which takes the last cell, so width 1
+gives `…` alone; compare `UiMetrics.ellipsize`, `Ideil/Core/Text.lean`). -/
+def ellipsize (t : String) (w : Nat) : String :=
+  if Ideil.Term.listWidth t.toList ≤ w then t
+  else if w == 0 then ""
+  else String.ofList (Ideil.Core.Text.takeWithin Ideil.Term.charWidth t.toList (w - 1)) ++ "…"
 
 structure Rect where
   x : Nat := 0
@@ -254,15 +249,6 @@ def spanW (p : PxLayout) (c w : Nat) : Nat :=
 
 /-- The band of row `r` (`(0, 0)` past the grid). -/
 def rowBand (p : PxLayout) (r : Nat) : Nat × Nat := p.rowY.getD r (0, 0)
-
-/-- The points of a cell rectangle by the column and row bands (cell edges rounded down, so
-neighbours meet). -/
-def ofCells (p : PxLayout) (r : Rect) : PxRect :=
-  let x0 := p.colX r.x
-  let x1 := p.colX (r.x + r.w)
-  let (y0, _) := p.rowBand r.y
-  let (yl, hl) := p.rowBand (r.y + r.h - min (r.y + r.h) 1)
-  ⟨x0, y0, x1 - min x1 x0, yl + hl - min (yl + hl) y0⟩
 
 /-- A tile's rectangle in points. -/
 def tileRect (p : PxLayout) (t : PxTile) : PxRect :=
@@ -725,15 +711,6 @@ def withPx (l : Layout) (g? : Option PxGeom) : Layout :=
   match g? with
   | some g => if l.tooSmall then l else { l with px := some (compose l g) }
   | none => l
-
-/-- Round 5 V1: a region's rectangle in window points (the status row is the status area). -/
-def pxOf (l : Layout) (r : Rect) : Option PxRect :=
-  l.px.map fun p => if r == l.status && !r.isEmpty then p.status else
-    match PxLayout.tileOf? p.tiles r.x r.y with
-    | some t => if t.src.contains (r.x + r.w - min (r.x + r.w) 1) (r.y + r.h - min (r.y + r.h) 1) then
-        let (x0, y0) := p.tilePt t r.x r.y
-        ⟨x0, y0, r.w * p.geom.cellW / 100, r.h * p.geom.cellH / 100⟩ else p.ofCells r
-    | none => p.ofCells r
 
 /-! WP3-U9: the command bar's parts. Row 0: ` ◀ ▶` on the left, the centre box (width
 `min 60 (cols / 2)`, centred), the layout glyphs `▯ ▭ ▯` (sidebar, panel, infoview) at

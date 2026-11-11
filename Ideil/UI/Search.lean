@@ -1,6 +1,7 @@
 import Ideil.UI.SearchHit
 import Ideil.UI.Find
 import Ideil.UI.FileTree
+import Ideil.Lang.LeanDecl
 
 /-!
 # Project-wide search and replace: the pure side (WP3-U5)
@@ -62,10 +63,6 @@ namespace Search
 /-- At most this many hits are listed. -/
 def cap : Nat := 2000
 
-/-- F (QA6-503): a character that can be part of a Lean identifier (`Ideil.Core.isIdentChar`, the
-one definition, shared with whole-word search). -/
-abbrev isIdentChar (c : Char) : Bool := Ideil.Core.isIdentChar c
-
 /-- F (QA6-503): `name` occurs in `line` as a whole identifier component (`X.name` and
 `name.foo` count, `myname` and `name₂` do not). -/
 def mentionsWord (line name : String) : Bool := Id.run do
@@ -74,14 +71,14 @@ def mentionsWord (line name : String) : Bool := Id.run do
   for i in [0:parts.size - 1] do
     let before := parts[i]!.toList.getLast?
     let after := parts[i + 1]!.toList.head?
-    if !(before.any isIdentChar) && !(after.any isIdentChar) then return true
+    if !(before.any Ideil.Core.isIdentChar) && !(after.any Ideil.Core.isIdentChar) then return true
   return false
 
 /-- The matches of `q` in `lines` (the find bar's search, `Find.search`), at most `cap`; the flag
-says the cap cut them. -/
-def inLines (path : System.FilePath) (lines : Array String) (q : SearchQuery) (cap : Nat := cap) :
-    Array SearchHit × Bool :=
-  let (ms, cut) := Find.search lines q cap
+says the cap cut them. `compiled`: `q.compiled?`, passed when one query searches many files. -/
+def inLines (path : System.FilePath) (lines : Array String) (q : SearchQuery) (cap : Nat := cap)
+    (compiled : Option (Except String Ideil.Core.Regex) := q.compiled?) : Array SearchHit × Bool :=
+  let (ms, cut) := Find.search lines q cap compiled
   (ms.map fun (a, b) => { path, pos := a, len := b.col - a.col, text := lines.getD a.line "" }, cut)
 
 /-- Hits ordered by path, then position. -/
@@ -129,7 +126,7 @@ def replaceHits (lines : Array String) (hs : Array SearchHit) (r : String) (q : 
 /-- The panel row of `h`: `relPath:line:col  text` (1-based, the line's leading blanks dropped,
 long lines start a little before the match), and the cell range of the match in it. -/
 def row (root : System.FilePath) (h : SearchHit) : String × Nat × Nat :=
-  let rel := FileTree.relTo root h.path
+  let rel := Path.relToOr h.path root
   let pre := s!"{rel}:{h.pos.line + 1}:{h.pos.col + 1}  "
   let cs := h.text.toList
   let lead := (cs.takeWhile fun c => c == ' ' || c == '\t').length
@@ -148,41 +145,9 @@ def label (st : SearchState) : String :=
 
 /-! ## Where a file declares a name -/
 
-/-- The declaration keywords a line may start with (after `private` / `protected` /
-`noncomputable` / `@[…]` / `partial` / `unsafe` / `scoped`). -/
-private def declKeywords : List String :=
-  ["theorem", "lemma", "def", "abbrev", "instance", "structure", "inductive", "class", "opaque", "axiom",
-   "example", "irreducible_def"]
-
-/-- The identifier declared by `line` (`theorem foo.bar ...` → `foo.bar`), if it declares one. -/
-def declaredName? (line : String) : Option String := Id.run do
-  let mut ws := (line.trimAscii.toString.splitOn " ").filter (!·.isEmpty)
-  -- attributes and modifiers
-  while true do
-    match ws with
-    | w :: rest =>
-      if w.startsWith "@[" then
-        -- drop up to the closing `]`
-        let mut r := rest
-        if !w.endsWith "]" then
-          while true do
-            match r with
-            | x :: xs => r := xs; if x.endsWith "]" then break
-            | [] => break
-        ws := r
-      else if ["private", "protected", "noncomputable", "partial", "unsafe", "scoped", "nonrec", "public", "@[simp]"].contains w then ws := rest
-      else break
-    | [] => break
-  match ws with
-  | kw :: name :: _ =>
-    if !declKeywords.contains kw then return none
-    -- `instance : Foo` has no name; `theorem foo.{u} (x` → `foo`
-    let name := (name.splitOn ".{").headD name
-    let name := (name.splitOn "(").headD name |>.splitOn ":" |>.headD name |>.splitOn "{" |>.headD name
-    let name := name.trimAscii.toString
-    if name.isEmpty || name == ":" || name.startsWith "(" || name.startsWith "[" || name.startsWith "{" then return none
-    return some name
-  | _ => return none
+/-- The identifier declared by `line` (`theorem foo.bar ...` → `foo.bar`), if it declares one and
+names it (`Ideil.Lang.LeanDecl.head?`: one table with Sorries and the outline). -/
+def declaredName? (line : String) : Option String := (Ideil.Lang.LeanDecl.head? line).bind (·.2)
 
 /-- The namespace a `namespace X` / `end X` / `section` line opens or closes. -/
 private def nsChange (line : String) : Option (Bool × String) :=

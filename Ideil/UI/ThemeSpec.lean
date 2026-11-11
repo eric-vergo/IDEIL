@@ -2,6 +2,8 @@ import Ideil.UI.ThemeSlot
 import Ideil.UI.ThemeVsCode
 import Ideil.UI.Theme
 import Ideil.Term.Ansi
+import Ideil.Core.Hex
+import Ideil.Core.KeyValue
 
 /-!
 # Theme specs (WP3-U10a)
@@ -135,28 +137,17 @@ private def hex (v : Nat) : Color :=
 
 -- Round 5 V2: VS Code tables -> styles --------------------------------------------------------
 
-private def hexNibble? (c : Char) : Option Nat :=
-  if '0' ≤ c && c ≤ '9' then some (c.toNat - '0'.toNat)
-  else if 'a' ≤ c && c ≤ 'f' then some (c.toNat - 'a'.toNat + 10)
-  else if 'A' ≤ c && c ≤ 'F' then some (c.toNat - 'A'.toNat + 10)
-  else none
-
 /-- The bytes of `#RRGGBB` / `#RRGGBBAA` (`none` otherwise). -/
 def hexBytes? (t : String) : Option (Array Nat) :=
   match t.toList with
   | '#' :: cs =>
     if cs.length != 6 && cs.length != 8 then none else
     let rec go : List Char → Option (List Nat)
-      | a :: b :: rest => do return ((← hexNibble? a) * 16 + (← hexNibble? b)) :: (← go rest)
+      | a :: b :: rest => do return ((← Ideil.Core.Hex.hexVal? a) * 16 + (← Ideil.Core.Hex.hexVal? b)) :: (← go rest)
       | [] => some []
       | _ => none
     (go cs).map (·.toArray)
   | _ => none
-
-private def hexDigitsU : Array Char := "0123456789ABCDEF".toList.toArray
-
-private def hexByte (v : Nat) : String :=
-  String.ofList [hexDigitsU[v / 16 % 16]!, hexDigitsU[v % 16]!]
 
 /-- Round 5 V2: a VS Code colour pre-blended onto `base` (`#RRGGBB`): with the alpha byte `a`,
 each channel is `(c·a + b·(255 − a) + 127) / 255`; an opaque colour is returned unchanged
@@ -165,9 +156,9 @@ each channel is `(c·a + b·(255 − a) + 127) / 255`; an opaque colour is retur
 def _root_.Ideil.UI.ThemeVsCode.blend (c base : String) : String :=
   match hexBytes? c, hexBytes? base with
   | some #[r, g, b, a], some bs =>
-    let ch (x k : Nat) := hexByte ((x * a + k * (255 - a) + 127) / 255)
+    let ch (x k : Nat) := Ideil.Core.Hex.hexByteUpper ((x * a + k * (255 - a) + 127) / 255)
     "#" ++ ch r (bs.getD 0 0) ++ ch g (bs.getD 1 0) ++ ch b (bs.getD 2 0)
-  | some #[r, g, b], _ => "#" ++ hexByte r ++ hexByte g ++ hexByte b
+  | some #[r, g, b], _ => Ideil.Core.Hex.rgbHexUpper r g b
   | _, _ => c
 
 /-- A row's style: the blended colours (`""`: the default) and the flags. -/
@@ -390,29 +381,18 @@ def complete (sp : ThemeSpec) : ThemeSpec :=
 
 -- Text format -------------------------------------------------------------------------------
 
-private def hexDigits : Array Char := "0123456789ABCDEF".toList.toArray
-
-private def hex2 (v : UInt8) : String :=
-  String.ofList [hexDigits[v.toNat / 16]!, hexDigits[v.toNat % 16]!]
-
 def colorStr : Color → String
   | .default => "default"
   | .std n => s!"std:{n}"
   | .bright n => s!"bright:{n}"
   | .idx n => s!"idx:{n}"
-  | .rgb r g b => "#" ++ hex2 r ++ hex2 g ++ hex2 b
-
-private def hexVal? (c : Char) : Option Nat :=
-  if '0' ≤ c && c ≤ '9' then some (c.toNat - '0'.toNat)
-  else if 'a' ≤ c && c ≤ 'f' then some (c.toNat - 'a'.toNat + 10)
-  else if 'A' ≤ c && c ≤ 'F' then some (c.toNat - 'A'.toNat + 10)
-  else none
+  | .rgb r g b => Ideil.Core.Hex.rgbHexUpper r.toNat g.toNat b.toNat
 
 /-- `#rrggbb`, `idx:N`, `std:N`, `bright:N`, `default`. -/
 def parseColor? (t : String) : Option Color :=
   match t.toList with
   | ['#', a, b, c, d, e, f] => do
-    let v ← [a, b, c, d, e, f].foldlM (fun acc ch => return acc * 16 + (← hexVal? ch)) 0
+    let v ← [a, b, c, d, e, f].foldlM (fun acc ch => return acc * 16 + (← Ideil.Core.Hex.hexVal? ch)) 0
     return hex v
   | _ =>
     if t == "default" then some .default else
@@ -477,47 +457,41 @@ private def trim (s : String) : String := s.trimAscii.toString
 /-- Parse the file's lines over `base` (complete): unknown keys and malformed values are
 ignored, missing slots keep `base`'s style. -/
 def ofLines (ls : Array String) (base : ThemeSpec := darkPlus) : ThemeSpec :=
-  let ls := ls.modify 0 fun l => if l.startsWith "\uFEFF" then (l.drop 1).toString else l  -- round 5 B7 (T5-01): a UTF-8 BOM
-  ls.foldl (init := base.complete) fun sp l =>
+  (Ideil.Core.KeyValue.dropBom ls).foldl (init := base.complete) fun sp l =>
     let l := trim l
-    if l.isEmpty || l.startsWith "#" then sp else
-    match l.splitOn "=" with
-    | k :: v :: rest =>
-      let k := trim k
-      let v := trim ("=".intercalate (v :: rest))
+    if Ideil.Core.KeyValue.isSkipped l then sp else
+    match Ideil.Core.KeyValue.splitKV? l with
+    | some (k, v) =>
       if k == "name" then { sp with name := v }
       else if k == "radius" then match v.toNat? with
         | some n => { sp with radiusPx := n } | none => sp
       else match ThemeSlot.ofKey? k with
         | some sl => sp.set sl (parseStyle v)
         | none => sp
-    | _ => sp
+    | none => sp
 
 /-- F-4 (QA6-413): `ofLines` that also returns the (1-based) numbers of the lines it ignored:
 no `=`, an unknown key, a bad `radius`, a style with an unknown word or a bad colour (that slot
 keeps `base`'s style). -/
 def ofLinesReport (ls : Array String) (base : ThemeSpec := darkPlus) : ThemeSpec × Array Nat :=
-  let ls := ls.modify 0 fun l => if l.startsWith "\uFEFF" then (l.drop 1).toString else l  -- round 5 B7 (T5-01): a UTF-8 BOM
-  ls.zipIdx.foldl (init := (base.complete, #[])) fun (sp, bad) (l, i) =>
+  (Ideil.Core.KeyValue.dropBom ls).zipIdx.foldl (init := (base.complete, #[])) fun (sp, bad) (l, i) =>
     let l := trim l
-    if l.isEmpty || l.startsWith "#" then (sp, bad) else
-    match l.splitOn "=" with
-    | k :: v :: rest =>
-      let k := trim k
-      let v := trim ("=".intercalate (v :: rest))
+    if Ideil.Core.KeyValue.isSkipped l then (sp, bad) else
+    match Ideil.Core.KeyValue.splitKV? l with
+    | some (k, v) =>
       if k == "name" then ({ sp with name := v }, bad)
       else if k == "radius" then match v.toNat? with
         | some n => ({ sp with radiusPx := n }, bad) | none => (sp, bad.push (i + 1))
       else match ThemeSlot.ofKey? k, parseStyle? v with
         | some sl, some st => (sp.set sl st, bad)
         | _, _ => (sp, bad.push (i + 1))
-    | _ => (sp, bad.push (i + 1))
+    | none => (sp, bad.push (i + 1))
 
 def ofTextReport (t : String) (base : ThemeSpec := darkPlus) : ThemeSpec × Array Nat :=
-  ofLinesReport (t.splitOn "\n").toArray base
+  ofLinesReport (Ideil.Core.KeyValue.lines t) base
 
 /-- `toLines` as one string (the file's contents), newline-terminated. -/
-def toText (sp : ThemeSpec) : String := "\n".intercalate (toLines sp).toList ++ "\n"
+def toText (sp : ThemeSpec) : String := Ideil.Core.KeyValue.render (toLines sp)
 
 /-- The file's text (F-4, QA6-413: a line with a bad value is ignored as a whole). -/
 def ofText (t : String) (base : ThemeSpec := darkPlus) : ThemeSpec :=

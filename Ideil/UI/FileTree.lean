@@ -3,6 +3,7 @@ import Ideil.Term.Width
 import Ideil.UI.Theme
 import Ideil.UI.Layout
 import Ideil.Lang.Lang
+import Ideil.Core.Path
 
 /-!
 # File tree (WP2-P6)
@@ -64,6 +65,10 @@ deriving Inhabited, Repr
 
 namespace FileTree
 
+/-- The folder a project-wide scan covers: the tree's root, else the working directory (round 6
+B2: the Search and Sorries trackers' former `searchRoot` / `sorryRoot`). -/
+def rootOrCwd (t : FileTree) : System.FilePath := if t.root.toString.isEmpty then t.cwd else t.root
+
 /-- Names never shown (nor scanned by quick open). -/
 def ignored : List String := [".lake", ".git", "node_modules", ".DS_Store"]
 
@@ -76,34 +81,6 @@ def hiddenSuffixes : List String :=
 def hiddenFile (name : String) : Bool :=
   let l := name.map Char.toLower
   ignored.contains name || hiddenSuffixes.any (l.endsWith ·)
-
-/-- `p` with `.` components dropped and `..` applied (purely textual). -/
-def normPath (p : System.FilePath) : System.FilePath := Id.run do
-  let abs := p.toString.startsWith "/"
-  let mut out : Array String := #[]
-  for c in p.toString.splitOn "/" do
-    if c == "" || c == "." then continue
-    if c == ".." && !out.isEmpty && out.back! != ".." then out := out.pop
-    else out := out.push c
-  let body := "/".intercalate out.toList
-  return if abs then "/" ++ body else if body.isEmpty then "." else body
-
-/-- `p` as an absolute, normalised path (relative paths against `cwd`). -/
-def absOf (cwd p : System.FilePath) : System.FilePath :=
-  normPath (if p.toString.startsWith "/" || cwd.toString.isEmpty then p else cwd / p)
-
-/-- `a` is a proper ancestor directory of `b`. -/
-def isAncestor (a b : System.FilePath) : Bool :=
-  let a := a.toString
-  let a := if a.endsWith "/" then a else a ++ "/"
-  b.toString.startsWith a
-
-/-- `p` relative to `root` when it is inside it, else `p` itself. -/
-def relTo (root p : System.FilePath) : String :=
-  if isAncestor root p then
-    let r := root.toString
-    String.ofList (p.toString.toList.drop (r.length + (if r.endsWith "/" then 0 else 1)))
-  else p.toString
 
 private def lower (s : String) : String := s.map Char.toLower
 
@@ -127,7 +104,7 @@ def sortEntries (es : Array (String × Bool)) : Array (String × Bool) :=
 
 /-- A fresh tree rooted at `root` (absolute), not listed yet. -/
 def ofRoot (root cwd : System.FilePath) : FileTree :=
-  let root := normPath root
+  let root := Ideil.Core.Path.normPath root
   let name := root.fileName.getD root.toString
   { root, cwd, rootNode := { name, path := root, isDir := true, expanded := true } }
 
@@ -144,14 +121,14 @@ def rows (t : FileTree) : Array TreeRow :=
 /-- Apply `f` to the node at `p` (unchanged when there is none). -/
 partial def modifyNode (n : TreeNode) (p : System.FilePath) (f : TreeNode → TreeNode) : TreeNode :=
   if n.path == p then f n
-  else if !isAncestor n.path p then n
+  else if !Ideil.Core.Path.isStrictlyUnder p n.path then n
   else match n.children with
     | some cs => { n with children := some (cs.map (modifyNode · p f)) }
     | none => n
 
 partial def findNode? (n : TreeNode) (p : System.FilePath) : Option TreeNode :=
   if n.path == p then some n
-  else if !isAncestor n.path p then none
+  else if !Ideil.Core.Path.isStrictlyUnder p n.path then none
   else (n.children.getD #[]).findSome? (findNode? · p)
 
 def node? (t : FileTree) (p : System.FilePath) : Option TreeNode := findNode? t.rootNode p
@@ -209,8 +186,8 @@ def parentOf (t : FileTree) (i : Nat) : Option Nat := Id.run do
 
 /-- The directories from the root down to `p`'s parent (`p` inside the root). -/
 def ancestors (t : FileTree) (p : System.FilePath) : Array System.FilePath := Id.run do
-  if !isAncestor t.root p then return #[]
-  let rel := relTo t.root p
+  if !Ideil.Core.Path.isStrictlyUnder p t.root then return #[]
+  let rel := Ideil.Core.Path.relToOr p t.root
   let parts := (rel.splitOn "/").toArray
   let mut out := #[t.root]
   let mut cur := t.root
@@ -222,8 +199,8 @@ def ancestors (t : FileTree) (p : System.FilePath) : Array System.FilePath := Id
 /-- Reveal `p`: expand its ancestors (listing them as needed; the reveal continues in
 `setChildren`) and select its row. -/
 def expandPath (t : FileTree) (p : System.FilePath) (h : Nat) : FileTree × Array System.FilePath := Id.run do
-  let p := normPath p
-  if !isAncestor t.root p && p != t.root then return ({ t with revealing := none }.fixScroll h, #[])
+  let p := Ideil.Core.Path.normPath p
+  if !Ideil.Core.Path.isStrictlyUnder p t.root && p != t.root then return ({ t with revealing := none }.fixScroll h, #[])
   let mut t := t
   for a in t.ancestors p do
     match t.node? a with
@@ -243,7 +220,7 @@ names dropped). Children that were already there keep their expansion and listin
 pending reveal continues. -/
 def setChildren (t : FileTree) (dir : System.FilePath) (entries : Array (String × Bool))
     (h : Nat := 1000) : FileTree × Array System.FilePath :=
-  let dir := normPath dir
+  let dir := Ideil.Core.Path.normPath dir
   let selPath := (t.rows[t.sel]?).map (·.path)
   let t := { t with pending := t.pending.filter (· != dir) }
   let t := t.modify dir fun n =>

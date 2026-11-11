@@ -40,12 +40,6 @@ def fileDir (file : System.FilePath) : IO System.FilePath := do
   let abs ← absolutize file
   return abs.parent.getD (← IO.currentDir)
 
-/-- Working directory for the external engine: the workspace root, else the file's directory. -/
-def engineCwd (file : System.FilePath) : IO System.FilePath := do
-  match ← engineWorkspace? file with
-  | some ws => return ws.root
-  | none => fileDir file
-
 def createExternal (file : System.FilePath) (goalTimeoutMs : Nat := 5000) :
     IO (Engine.Engine × ProjectInfo) := do
   match ← engineWorkspace? file with

@@ -43,14 +43,14 @@ def termCwd (s : State) : System.FilePath :=
   if !s.tree.root.toString.isEmpty then s.tree.root else
   let p := s.doc.path
   if p.toString.isEmpty || s.doc.path.toString == "untitled.lean" then "" else
-  ((FileTree.absOf s.tree.cwd p).parent).getD ""
+  ((Path.absOf p s.tree.cwd).parent).getD ""
 
 /-- Start a shell sized to the panel body. With the panel too small to show (fewer than 12
 rows) only a message; `termSync` starts it once the panel appears. -/
 def spawnTerminal (s : State) : State × Array Cmd :=
   let b := Terminal.bodyRect (layout s)
   if b.h == 0 || b.w == 0 then
-    ({ s with message := s.panelTooSmallMsg }, #[])
+    s.say s.panelTooSmallMsg
   else
     let t := s.term
     let cwd := s.termCwd
@@ -66,7 +66,7 @@ def toggleTerminal (s : State) : State × Array Cmd :=
   else
     let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .terminal } }
     if (layout s).panel.h ≤ 1 then
-      ({ s with message := s.panelTooSmallMsg }, #[])
+      s.say s.panelTooSmallMsg
     else
     let s := { s with focus := .panel }
     if s.term.alive || s.term.spawnRequested then (s, #[]) else s.spawnTerminal
@@ -74,8 +74,8 @@ def toggleTerminal (s : State) : State × Array Cmd :=
 /-- Terminal: Kill Shell. The shell answers with `ptyExited`. -/
 def killTerminal (s : State) : State × Array Cmd :=
   if s.term.alive || s.term.spawnRequested then
-    ({ s with message := "Shell killed" }, #[.io (.ptyKill s.term.id)])
-  else ({ s with message := "No shell is running" }, #[])
+    (s.withMessage "Shell killed", #[.io (.ptyKill s.term.id)])
+  else s.say "No shell is running"
 
 /-- A key for the shell while `termCaptures` (`none` for the pass-through set). Live: back to
 the bottom and the bytes to the pty; ended: Enter starts a new shell, other keys do nothing. -/
@@ -167,16 +167,26 @@ end State
 
 namespace RunTerminal
 
-/-- WP3-T3's commands; `none` for the rest. -/
+/-- WP3-T3's commands (round 4 M2: `Terminal: New Shell`, moved here from `RunMouse`'s `RunM2` in
+round 6 B2); `none` for the rest. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .toggleTerminal => some s.toggleTerminal
   | .killTerminal => some s.killTerminal
+  | .newTerminal =>
+    let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .terminal } }
+    if (layout s).panel.h ≤ 1 then some (s.say s.panelTooSmallMsg) else
+    let s := { s with focus := .panel }
+    if s.term.alive || s.term.spawnRequested then
+      let (s, c1) := s.killTerminal
+      let (s, c2) := (s.setTerm { s.term with id := s.term.id + 1 }).spawnTerminal
+      some (s.withMessage "New shell", c1 ++ c2)
+    else some s.spawnTerminal
   -- F-1 (QA6-107): Copy / Paste while the terminal has the focus
   | .copy =>
     if s.focus != .panel || !s.termVisible then none else
     let t := Terminal.selText s.term
-    if t.isEmpty then some ({ s with message := "Nothing selected in the terminal (drag to select)" }, #[])
+    if t.isEmpty then some (s.say "Nothing selected in the terminal (drag to select)")
     else some ({ s with clipboard := t, message := s!"Copied {t.length} characters" }, #[.setClipboard t])
   | .paste =>
     if s.focus != .panel || !s.termVisible || !(s.term.alive || s.term.spawnRequested) then none else

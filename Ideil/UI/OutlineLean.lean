@@ -1,5 +1,6 @@
 import Ideil.UI.Nav
 import Ideil.Lang.Lex
+import Ideil.Lang.LeanDecl
 
 /-!
 # Syntactic Lean outline (WP5-O1)
@@ -16,9 +17,10 @@ glyphs) agree with the engine's answer:
   (Lean reports a named section as a namespace symbol); an anonymous `section`: name `<section>`,
   `kind := "section"`. `end` closes as many name components as it names (one without a name),
   and closes a `mutual` block;
-* declarations `def theorem lemma abbrev instance structure class (inductive) inductive
-  coinductive opaque axiom example`, after any doc comment, `@[…]` attributes and modifiers
-  (`private protected public noncomputable unsafe partial nonrec meta scoped local`):
+* declarations (`Ideil.Lang.LeanDecl.declKeywords`: `def theorem lemma abbrev instance structure
+  class (inductive) inductive coinductive opaque axiom example irreducible_def`), after any doc
+  comment, `@[…]` attributes and modifiers (`LeanDecl.modifiers`: `private protected public
+  noncomputable unsafe partial nonrec meta scoped local`):
   `kind := "declaration"`; an unnamed instance is named `instance <signature>`, `example`
   `example`. Declarations inside `mutual … end` are listed too (the server lists none);
 * nesting depth = the number of open namespaces and sections.
@@ -124,12 +126,6 @@ def wordAt (s : String) (i : Nat) : String × Nat := Id.run do
   -- a non-ASCII identifier character continues the word: not a keyword
   if byteAt s j ≥ 0x80 || j - i > 24 then return ("", compEnd s i)
   return (extract s i j, j)
-
-def declKeywords : Array String := #["def", "theorem", "lemma", "abbrev", "instance", "structure",
-  "class", "inductive", "coinductive", "opaque", "axiom", "example"]
-
-def modifiers : Array String := #["private", "protected", "public", "noncomputable", "unsafe",
-  "partial", "nonrec", "meta", "scoped", "local"]
 
 /-- Commands that end the previous declaration (only at column 0: inside a proof `open … in`
 and `set_option … in` are tactics). -/
@@ -324,14 +320,14 @@ def leanSymbols (lines : Array String) : Array UISymbol := Id.run do
           lineSig := some j
         else if atStart && isAsciiIdFirst b && !(b == 114 && (b1 == 34 || b1 == 35)) then
           let (w, we) := wordAt s i
-          if modifiers.contains w then
+          if Ideil.Lang.LeanDecl.modifiers.contains w then
             if prefixStart.isNone then prefixStart := some (l, i)
             i := we
           else
             atStart := false
             let isOther := (i == 0 && otherCommands.contains w) ||
               (w == "deriving" && (wordAt s (skipWs s we)).1 == "instance")
-            let isCmd := declKeywords.contains w || w == "namespace" || w == "section" ||
+            let isCmd := Ideil.Lang.LeanDecl.declKeywords.contains w || w == "namespace" || w == "section" ||
               w == "end" || w == "mutual" || isOther
             if isCmd then
               -- the previous declaration ends at the last code token before this command
@@ -341,7 +337,7 @@ def leanSymbols (lines : Array String) : Array UISymbol := Id.run do
                 openDecl := none
             let start := prefixStart.getD (l, i)
             prefixStart := none
-            if declKeywords.contains w then
+            if Ideil.Lang.LeanDecl.declKeywords.contains w then
               let mut j := skipWs s we
               if w == "class" && (wordAt s j).1 == "inductive" then j := skipWs s (wordAt s j).2
               if w == "instance" && byteAt s j == 40 && (wordAt s (skipWs s (j + 1))).1 == "priority" then

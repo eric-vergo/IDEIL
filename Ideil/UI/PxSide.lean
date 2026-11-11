@@ -31,18 +31,11 @@ namespace Ideil.UI.PxSide
 
 open Ideil.Term
 
-def cpChevR : Nat := Codicon.cp "chevron-right"
-def cpChevD : Nat := Codicon.cp "chevron-down"
 def cpNewFile : Nat := Codicon.cp "new-file"
 def cpNewFolder : Nat := Codicon.cp "new-folder"
-def cpRefresh : Nat := Codicon.cp "refresh"
 def cpNamespace : Nat := Codicon.cp "symbol-namespace"
 def cpFunction : Nat := Codicon.cp "symbol-method"
 def cpSection : Nat := Codicon.cp "symbol-structure"
-
-def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
-def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
-def hovered (s : State) (r : PxRect) : Bool := s.hoverPt.any fun (x, y) => r.contains x y
 
 /-! ## Activity bar -/
 
@@ -70,27 +63,27 @@ def scmCount (s : State) : Nat := s.git.marks.size
 def activityOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   let m := s.uiMetrics
   if !m.icons then return #[]
-  let fgA := fgOf s .activityBar s.theme.editor.fg
-  let fgI := fgOf s .activityBarInactiveFg s.theme.dim.fg
+  let fgA := s.theme.fgOr .activityBar s.theme.editor.fg
+  let fgI := s.theme.fgOr .activityBarInactiveFg s.theme.dim.fg
   -- round 5 V4: modern UI's items: active `modernActivityBarItem.activeBackground` = `list.inactiveSelectionBackground`
   -- with its foreground (#EDEDED), hovered `list.hoverBackground` / `list.hoverForeground`; the 24 point icon
   -- centred in the 36 point action of the 44 card (x 14: lane 4 + (36 − 24) / 2), the indicator 32 r4
-  let actBg := bgOf s .listInactiveSel (bgOf s .activityBarActiveBg s.theme.tabActiveBg)
+  let actBg := s.theme.bgOr .listInactiveSel (s.theme.bgOr .activityBarActiveBg s.theme.tabActiveBg)
   let mut out := #[]
   for (it, r) in items p do
     let active := it == .explorer && !p.sidebar.isEmpty
-    let hov := hovered s r
+    let hov := PxIcons.hovered s r
     let (ix, iy) := (r.x + 10, r.y + (r.h - 24) / 2)
     if active || hov then
-      out := out.push (.rect (ix - 4) (iy - 4) 32 32 (if active then actBg else bgOf s .listHover actBg) VsM.radiusSmall)
-    out := out.push (.icon it.icon ix iy 24 (if active then fgOf s .listInactiveSel fgA else if hov then fgOf s .listHover fgA else fgI))
+      out := out.push (.rect (ix - 4) (iy - 4) 32 32 (if active then actBg else s.theme.bgOr .listHover actBg) VsM.radiusSmall)
+    out := out.push (.icon it.icon ix iy 24 (if active then s.theme.fgOr .listInactiveSel fgA else if hov then s.theme.fgOr .listHover fgA else fgI))
     if it == .scm && scmCount s > 0 then
       let t := toString (scmCount s)
       let tw := m.widthPt 9 600 t
       let bw := max 16 (tw + 8)
       let (bx, by0) := (ix + 24 - 10, iy + 24 - 12)
-      out := out.push (.rect bx by0 bw 16 (bgOf s .badge s.theme.accent.fg) 8)
-      out := out.push (.text (bx + (bw - tw) / 2) (by0 + (16 - min 16 (m.lineBox 9)) / 2) t 9 (fgOf s .badge (.rgb 255 255 255)) 600)
+      out := out.push (.rect bx by0 bw 16 (s.theme.bgOr .badge s.theme.accent.fg) 8)
+      out := out.push (.text (bx + (bw - tw) / 2) (by0 + (16 - min 16 (m.lineBox 9)) / 2) t 9 (s.theme.fgOr .badge (.rgb 255 255 255)) 600)
   return out
 
 /-! ## Side bar -/
@@ -108,7 +101,7 @@ def titleActions (p : PxLayout) : Array (Command × Nat × PxRect) :=
   let y := t.y + (t.h - min t.h 22) / 2
   let x0 := t.x + t.w - min (t.x + t.w) (8 + 3 * 26)
   #[(.treeNewFile, cpNewFile, ⟨x0, y, 22, 22⟩), (.treeNewFolder, cpNewFolder, ⟨x0 + 26, y, 22, 22⟩),
-    (.refreshTree, cpRefresh, ⟨x0 + 52, y, 22, 22⟩)]
+    (.refreshTree, PxIcons.cpRefresh, ⟨x0 + 52, y, 22, 22⟩)]
 
 /-- One label row: twistie (`some open`), icon, label, the right-hand mark. -/
 structure Row where
@@ -132,10 +125,10 @@ deriving Inhabited
 def rows (s : State) (l : Layout) : Array Row := Id.run do
   let th := s.theme
   let t := s.tree
-  let fg := fgOf s .sidebarFg th.editor.fg
+  let fg := s.theme.fgOr .sidebarFg th.editor.fg
   let orc := Chrome.outlineRect s l
   let treeH := l.sidebar.h - orc.h
-  let abs := fun (q : System.FilePath) => FileTree.absOf s.tree.cwd q
+  let abs := fun (q : System.FilePath) => Ideil.Core.Path.absOf q s.tree.cwd
   let dirty := s.allDocs.filterMap fun d => if d.doc.dirty then some (abs d.doc.path) else none
   let activeP := abs s.doc.path
   let mut out : Array Row := #[]
@@ -147,7 +140,7 @@ def rows (s : State) (l : Layout) : Array Row := Id.run do
     let i := t.scroll + r - (match ti? with | some ti => if ti.inserted && r > ti.row then 1 else 0 | none => 0)
     if let some ti := ti? then
       if r == ti.row then
-        let (ic, tw) := if ti.isDir then ((PxIcons.folder false, fgOf s .iconFg th.dim.fg), some false) else (PxIcons.ofName (if query.isEmpty then "file" else query), none)
+        let (ic, tw) := if ti.isDir then ((PxIcons.folder false, s.theme.fgOr .iconFg th.dim.fg), some false) else (PxIcons.ofName (if query.isEmpty then "file" else query), none)
         out := out.push { depth := ti.depth - min ti.depth 1, twistie := tw, icon := some ic, label := query, fg, input := true,
                           selected := false }
         continue
@@ -170,7 +163,7 @@ def rows (s : State) (l : Layout) : Array Row := Id.run do
                           header := true, selected := s.focus == Focus.sidebar && i == t.sel }
       else
         out := out.push { depth := row.depth - min row.depth 1, twistie := if n.isDir then some n.expanded else none,
-                          icon := some (if n.isDir then (PxIcons.folder n.expanded, fgOf s .iconFg th.dim.fg) else PxIcons.ofName n.name),
+                          icon := some (if n.isDir then (PxIcons.folder n.expanded, s.theme.fgOr .iconFg th.dim.fg) else PxIcons.ofName n.name),
                           label := n.name, fg := lfg, right, rightFg := rfg,
                           selected := s.focus == Focus.sidebar && i == t.sel, active := !n.isDir && n.path == activeP }
   -- the OUTLINE section
@@ -190,8 +183,8 @@ def rows (s : State) (l : Layout) : Array Row := Id.run do
           match ss[sc + k]? with
           | some x =>
             let ic := match x.kind with
-              | "namespace" => (cpNamespace, fgOf s .iconFg th.dim.fg)
-              | "section" => (cpSection, fgOf s .iconFg th.dim.fg)
+              | "namespace" => (cpNamespace, s.theme.fgOr .iconFg th.dim.fg)
+              | "section" => (cpSection, s.theme.fgOr .iconFg th.dim.fg)
               | _ => (cpFunction, PxIcons.purple)
             out := out.push { depth := x.depth, icon := some ic, label := x.name, fg, active := cur == some (sc + k) }
           | none => out := out.push { depth := 0, label := "", fg }
@@ -235,11 +228,11 @@ def validationColors (s : State) (err : Bool) : Color × Color × Color :=
 def inputOps (s : State) (b : PxRect) (text : String) : Array ChromeOp := Id.run do
   let m := s.uiMetrics
   let th := s.theme
-  let fg := fgOf s .input th.editor.fg
+  let fg := s.theme.fgOr .input th.editor.fg
   let border := match s.treeInlineMsg? with
     | some (_, err) => (validationColors s err).2.1
-    | none => fgOf s .focusBorder th.accent.fg
-  let mut out : Array ChromeOp := #[.rect b.x b.y b.w b.h (bgOf s .input th.editor.bg) 4, .stroke b.x b.y b.w b.h border 1 4]
+    | none => s.theme.fgOr .focusBorder th.accent.fg
+  let mut out : Array ChromeOp := #[.rect b.x b.y b.w b.h (s.theme.bgOr .input th.editor.bg) 4, .stroke b.x b.y b.w b.h border 1 4]
   let ty := b.y + (b.h - min b.h (m.lineBox 13)) / 2
   let tw := m.widthPt 13 400 text
   let sx := if tw + 8 > b.w then b.x + b.w - min (b.x + b.w) (tw + 4) else b.x + 2
@@ -310,36 +303,36 @@ def sidebarOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   if p.sidebar.isEmpty then return #[]
   let m := s.uiMetrics
   let th := s.theme
-  let fg := fgOf s .sidebarFg th.editor.fg
+  let fg := s.theme.fgOr .sidebarFg th.editor.fg
   let tr := titleRect p
   let mut out : Array ChromeOp := #[]
   -- the title: EXPLORER, the actions while the pointer is over the side bar
   -- round 5 V4: modern UI's part title: 12 point semibold, capitalised, 8 in (`.title-label h2`)
-  out := out.push (.text (tr.x + 8) (tr.y + (tr.h - min tr.h (m.lineBox 12)) / 2) "Explorer" 12 (fgOf s .sidebarTitle fg) 600)
-  let overSide := hovered s p.sidebar
+  out := out.push (.text (tr.x + 8) (tr.y + (tr.h - min tr.h (m.lineBox 12)) / 2) "Explorer" 12 (s.theme.fgOr .sidebarTitle fg) 600)
+  let overSide := PxIcons.hovered s p.sidebar
   if overSide && m.icons then
     for (_, cp, b) in titleActions p do
-      if hovered s b then out := out.push (.rect b.x b.y b.w b.h (bgOf s .toolbarHoverBg th.sidebarBg) VsM.radiusSmall)
-      out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (fgOf s .iconFg th.dim.fg))
+      if PxIcons.hovered s b then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .toolbarHoverBg th.sidebarBg) VsM.radiusSmall)
+      out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (s.theme.fgOr .iconFg th.dim.fg))
   let rs := rows s l
   let hdr := rs.map (·.header)
   -- round 5 V7 (sweep): while the inline input has the focus, the tree's selection is the inactive one
   -- (one focus ring: the input's)
   let focused := s.focus == Focus.sidebar && s.treeInline?.isNone
-  let selBg := if focused then bgOf s .listActiveSel th.tabActiveBg else bgOf s .listInactiveSel th.tabActiveBg
+  let selBg := if focused then s.theme.bgOr .listActiveSel th.tabActiveBg else s.theme.bgOr .listInactiveSel th.tabActiveBg
   out := out.push (.clip p.sidebar.x (tr.y + tr.h) p.sidebar.w (p.sidebar.h - min p.sidebar.h (tr.h + 2)))
   for k in [0:rs.size] do
     let r := rs[k]!
     let rr := rowRectH p hdr k
-    let rowHov := hovered s rr && !r.label.isEmpty
+    let rowHov := PxIcons.hovered s rr && !r.label.isEmpty
     -- round 5 V4: a header's top line inset 4 each side (`.pane-header:before`), its hover r4
-    if r.header && k > 0 then out := out.push (.rect (rr.x + 4) rr.y (rr.w - min rr.w 8) 1 (fgOf s .sectionHeaderBorder th.borderLine))
+    if r.header && k > 0 then out := out.push (.rect (rr.x + 4) rr.y (rr.w - min rr.w 8) 1 (s.theme.fgOr .sectionHeaderBorder th.borderLine))
     if r.selected then
       out := out.push (.rect rr.x rr.y rr.w rr.h selBg)
-      if focused then out := out.push (.stroke rr.x rr.y rr.w rr.h (fgOf s .listFocusOutline th.accent.fg) 1)
-    else if r.active && !focused && !r.header then out := out.push (.rect rr.x rr.y rr.w rr.h (bgOf s .listInactiveSel th.tabActiveBg))
-    else if rowHov && r.header then out := out.push (.rect (rr.x + 4) (rr.y + 2) (rr.w - min rr.w 8) (rr.h - 4) (bgOf s .listHover th.tabActiveBg) VsM.radiusSmall)
-    else if rowHov then out := out.push (.rect rr.x rr.y rr.w rr.h (bgOf s .listHover th.tabActiveBg))
+      if focused then out := out.push (.stroke rr.x rr.y rr.w rr.h (s.theme.fgOr .listFocusOutline th.accent.fg) 1)
+    else if r.active && !focused && !r.header then out := out.push (.rect rr.x rr.y rr.w rr.h (s.theme.bgOr .listInactiveSel th.tabActiveBg))
+    else if rowHov && r.header then out := out.push (.rect (rr.x + 4) (rr.y + 2) (rr.w - min rr.w 8) (rr.h - 4) (s.theme.bgOr .listHover th.tabActiveBg) VsM.radiusSmall)
+    else if rowHov then out := out.push (.rect rr.x rr.y rr.w rr.h (s.theme.bgOr .listHover th.tabActiveBg))
     -- round 5 V5 (VIS-023, item 5): VS Code's tree row (`IconGap`): the twistie padded 8 + 8 × depth,
     -- its chevron 3 into the 16 box, the contents after the 22 point twistie; a pane header's
     -- chevron 2 in with 2 after it
@@ -347,10 +340,10 @@ def sidebarOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
     -- indent guides (VS Code's `onHover`)
     if overSide && !r.header && r.depth > 0 then
       for d in [0:r.depth] do
-        out := out.push (.rect (rr.x + IconGap.guideX d) rr.y 1 rr.h (fgOf s .indentGuide th.borderLine) 0 160)
+        out := out.push (.rect (rr.x + IconGap.guideX d) rr.y 1 rr.h (s.theme.fgOr .indentGuide th.borderLine) 0 160)
     let cy := rr.y + (rr.h - 16) / 2
     if let some o := r.twistie then
-      if m.icons then out := out.push (.icon (if o then cpChevD else cpChevR) (x0 + (if r.header then 0 else IconGap.twistieGlyph)) cy 16 (fgOf s .iconFg fg))
+      if m.icons then out := out.push (.icon (if o then PxIcons.cpChevD else PxIcons.cpChevR) (x0 + (if r.header then 0 else IconGap.twistieGlyph)) cy 16 (s.theme.fgOr .iconFg fg))
     let x1 := if r.header then x0 + IconGap.icon + IconGap.after m .paneHeader else x0 + IconGap.twistieBox
     if let some (cp, c) := r.icon then
       if m.icons then out := out.push (.icon cp x1 cy 16 c)
@@ -358,7 +351,7 @@ def sidebarOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
     let rightW := if r.right.isEmpty then 0 else m.widthPt 12 400 r.right + 12
     let room := rr.x + rr.w - min (rr.x + rr.w) (x2 + rightW + 8)
     let ty := rr.y + (rr.h - min rr.h (m.lineBox r.size)) / 2
-    let lfg := if r.selected && focused then fgOf s .listActiveSel fg else r.fg
+    let lfg := if r.selected && focused then s.theme.fgOr .listActiveSel fg else r.fg
     -- round 5 V7: the inline input (VS Code's explorer edit box: 20 high in the 22 row, the label's
     -- x to the row's end, `input.background`, a 1 point `focusBorder` outline, radius 4)
     if r.input then
@@ -391,9 +384,9 @@ def sidebarOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   -- no folder: VS Code's Open Folder button
   if s.tree.root.toString.isEmpty then
     let b := openButton p
-    out := out.push (.rect b.x b.y b.w b.h (bgOf s .button th.accent.fg) 2)
+    out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .button th.accent.fg) 2)
     let t := "Open Folder"
-    out := out.push (.text (b.x + (b.w - min b.w (m.widthPt 13 400 t)) / 2) (b.y + (b.h - min b.h (m.lineBox 13)) / 2) t 13 (fgOf s .button (.rgb 255 255 255)))
+    out := out.push (.text (b.x + (b.w - min b.w (m.widthPt 13 400 t)) / 2) (b.y + (b.h - min b.h (m.lineBox 13)) / 2) t 13 (s.theme.fgOr .button (.rgb 255 255 255)))
   out := out.push .unclip
   return out
 where
@@ -437,7 +430,7 @@ deriving Repr, BEq, Inhabited
 def actionAt? (s : State) (x y : Nat) (gitPt : Option (Nat × Nat)) : Option Act := do
   let l := layout s
   let p ← l.px
-  if p.sidebar.contains x y && hovered { s with hoverPt := some (x, y) } (titleRect p) then
+  if p.sidebar.contains x y && PxIcons.hovered { s with hoverPt := some (x, y) } (titleRect p) then
     let (c, _, _) ← (titleActions p).find? (·.2.2.contains x y)
     return .cmd c
   let (it, _) ← (items p).find? (·.2.contains x y)

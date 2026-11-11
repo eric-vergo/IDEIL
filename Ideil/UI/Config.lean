@@ -1,3 +1,5 @@
+import Ideil.Core.KeyValue
+import Ideil.Core.Num
 /-!
 # UI config (WP3-U9)
 
@@ -79,12 +81,7 @@ deriving Repr, BEq, Inhabited
 
 namespace UIConfig
 
-private def boolStr : Bool → String | true => "on" | false => "off"
-
-private def parseBool? : String → Option Bool
-  | "on" | "true" | "1" => some true
-  | "off" | "false" | "0" => some false
-  | _ => none
+open Ideil.Core.KeyValue (boolStr parseBool?)
 
 def toLines (c : UIConfig) : Array String :=
   #[s!"version = {c.version}", s!"sidebarWidth = {c.sidebarWidth}", s!"infoWidth = {c.infoWidth}",
@@ -98,19 +95,16 @@ def toLines (c : UIConfig) : Array String :=
   (c.mathPreview.map fun b => #[s!"mathPreview = {boolStr b}"]).getD #[] ++
   c.panePts.toLines  -- round 5 V5
 
-def toText (c : UIConfig) : String := "\n".intercalate c.toLines.toList ++ "\n"
+def toText (c : UIConfig) : String := Ideil.Core.KeyValue.render c.toLines
 
 /-- The lines of a config file over `base`; `#` comments, blank lines, unknown keys and bad
 values are skipped. -/
 def ofLines (ls : Array String) (base : UIConfig := {}) : UIConfig :=
-  let ls := ls.modify 0 fun l => if l.startsWith "\uFEFF" then (l.drop 1).toString else l  -- round 5 B7 (T5-01): a UTF-8 BOM
-  ls.foldl (init := base) fun c l =>
+  (Ideil.Core.KeyValue.dropBom ls).foldl (init := base) fun c l =>
     let l := l.trimAscii.toString
-    if l.isEmpty || l.startsWith "#" then c else
-    match l.splitOn "=" with
-    | [k, v] =>
-      let k := k.trimAscii.toString
-      let v := v.trimAscii.toString
+    if Ideil.Core.KeyValue.isSkipped l then c else
+    match Ideil.Core.KeyValue.splitKV? l (eqInValue := false) with
+    | some (k, v) =>
       match k with
       | "version" => (v.toNat?.map fun n => { c with version := n }).getD c
       | "sidebarWidth" => (v.toNat?.map fun n => { c with sidebarWidth := n }).getD c
@@ -131,22 +125,21 @@ def ofLines (ls : Array String) (base : UIConfig := {}) : UIConfig :=
         | [some x, some y, some w, some h] => if w > 0 && h > 0 then { c with webFrame := some (x, y, w, h) } else c
         | _ => c
       | _ => c
-    | _ => c
+    | none => c
 
-def ofText (t : String) : UIConfig := ofLines (t.splitOn "\n").toArray
+def ofText (t : String) : UIConfig := ofLines (Ideil.Core.KeyValue.lines t)
 
 /-- F-4 (QA6-406): the ranges a value read from the file is clamped to. -/
 def sidebarRange : Nat × Nat := (10, 200)
 def infoRange : Nat × Nat := (20, 300)
 def panelRange : Nat × Nat := (3, 100)
 
-private def clampTo (r : Nat × Nat) (v : Nat) : Nat := max r.1 (min r.2 v)
 
 /-- F-4 (QA6-406): every size in range (a hand-edited `infoWidth = 99999` would hide the
 infoview in every window and make F9 ask for a 100 016-column window). -/
 def clamp (c : UIConfig) : UIConfig :=
-  { c with sidebarWidth := clampTo sidebarRange c.sidebarWidth, infoWidth := clampTo infoRange c.infoWidth,
-           panelRows := c.panelRows.map (clampTo panelRange), panePts := c.panePts.clamp }
+  { c with sidebarWidth := Ideil.Core.clampTo sidebarRange c.sidebarWidth, infoWidth := Ideil.Core.clampTo infoRange c.infoWidth,
+           panelRows := c.panelRows.map (Ideil.Core.clampTo panelRange), panePts := c.panePts.clamp }
 
 end UIConfig
 

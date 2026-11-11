@@ -1,4 +1,5 @@
 import Ideil.UI.Config
+import Ideil.Core.KeyValue
 
 /-!
 # Session file text (round 4 W2)
@@ -60,12 +61,7 @@ deriving Repr, BEq, Inhabited
 
 namespace Session
 
-private def boolStr : Bool → String | true => "on" | false => "off"
-
-private def parseBool? : String → Option Bool
-  | "on" | "true" | "1" => some true
-  | "off" | "false" | "0" => some false
-  | _ => none
+open Ideil.Core.KeyValue (boolStr parseBool?)
 
 def tabLine (t : SessionTab) : String :=
   s!"tab = {t.path}\t{t.line}\t{t.col}\t{t.scrollLine}" ++ (if t.group == 0 then "" else s!"\t{t.group}")
@@ -83,13 +79,10 @@ def toLines (s : Session) : Array String :=
   (s.window.map fun (w, h) => #[s!"window = {w} {h}"]).getD #[] ++  -- F-3 (QA8-317)
   s.tabs.map tabLine
 
-def toText (s : Session) : String := "\n".intercalate s.toLines.toList ++ "\n"
+def toText (s : Session) : String := Ideil.Core.KeyValue.render s.toLines
 
 /-- `key = value` split at the first `=` (paths may contain `=`). -/
-def splitKV (l : String) : Option (String × String) :=
-  match l.splitOn "=" with
-  | k :: rest@(_ :: _) => some (k.trimAscii.toString, ("=".intercalate rest).trimAscii.toString)
-  | _ => none
+def splitKV (l : String) : Option (String × String) := Ideil.Core.KeyValue.splitKV? l
 
 /-- `<path>\t<line>\t<col>\t<scroll>` (missing or bad numbers: 0). -/
 def parseTab? (v : String) : Option SessionTab :=
@@ -103,10 +96,9 @@ def parseTab? (v : String) : Option SessionTab :=
 
 /-- The lines of a session file; `none` without a `root` or with another `version`. -/
 def ofLines (ls : Array String) : Option Session :=
-  let ls := ls.modify 0 fun l => if l.startsWith "\uFEFF" then (l.drop 1).toString else l  -- round 5 B7 (T5-01): a UTF-8 BOM
-  let s := ls.foldl (init := ({ root := "", version := 0 } : Session)) fun s l =>
+  let s := (Ideil.Core.KeyValue.dropBom ls).foldl (init := ({ root := "", version := 0 } : Session)) fun s l =>
     let l := l.trimAscii.toString
-    if l.isEmpty || l.startsWith "#" then s else
+    if Ideil.Core.KeyValue.isSkipped l then s else
     match splitKV l with
     | none => s
     | some (k, v) =>
@@ -138,7 +130,7 @@ def ofLines (ls : Array String) : Option Session :=
   if s.version != 1 || s.root.isEmpty then none
   else some { s with active := if s.tabs.isEmpty then 0 else min s.active (s.tabs.size - 1) }
 
-def ofText (t : String) : Option Session := ofLines (t.splitOn "\n").toArray
+def ofText (t : String) : Option Session := ofLines (Ideil.Core.KeyValue.lines t)
 
 /-- F-1 (QA7-106): why `ofText t` is `none` (for `session file ignored: <reason>`). -/
 def ignoreReason (t : String) : String :=

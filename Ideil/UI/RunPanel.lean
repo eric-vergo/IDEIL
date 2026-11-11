@@ -34,6 +34,11 @@ def pushNav (s : State) : State := { s with nav := s.nav.push s.curLoc, centerJu
 def setCursorAt (s : State) (p : Pos) : State :=
   s.modifyDoc fun d => { d with buf := d.buf.setCursor p, anchor := none, undo := d.undo.breakGroup }
 
+/-- Jump to `p` in the active document: Go Back returns (`pushNav`), the jump is centred, the
+editor takes the focus (round 6 B2: the one copy of `RunChrome`'s and `RunInfoview`'s). -/
+def jumpTo (s : State) (p : Pos) : State × Array Cmd :=
+  ({ s.pushNav.setCursorAt p with focus := .editor, centerJump := true }.ensureVisible, #[])
+
 /-- Go to a place: its tab when open, else the shell opens the file there. -/
 def jumpToLoc (s : State) (l : NavLoc) : State × Array Cmd :=
   let s := { s with centerJump := true }  -- F1b (QA5-08): back / forward centre too
@@ -47,12 +52,12 @@ def jumpToLoc (s : State) (l : NavLoc) : State × Array Cmd :=
 def navBack (s : State) : State × Array Cmd :=
   match s.nav.goBack s.curLoc with
   | some (l, n) => { s with nav := n }.jumpToLoc l
-  | none => ({ s with message := "No earlier location" }, #[])
+  | none => s.say "No earlier location"
 
 def navForward (s : State) : State × Array Cmd :=
   match s.nav.goForward s.curLoc with
   | some (l, n) => { s with nav := n }.jumpToLoc l
-  | none => ({ s with message := "No later location" }, #[])
+  | none => s.say "No later location"
 
 /-! ## Find bar -/
 
@@ -79,7 +84,7 @@ def findShow (s : State) (f : FindState) (keep : Bool := false) : State :=
     | none => if keep || f.navigated then s else s.setCursorAt f.origin
   -- F1b (QA5-13): the count shows once: on the bar, or on the message line when the bar is
   -- too narrow for it
-  { s with message := if f.barShowsCount s.cols then "" else f.countText }
+  s.withMessage (if f.barShowsCount s.cols then "" else f.countText)
 
 
 /-- Ctrl-F / Ctrl-H. Closed: open the bar with the selection (one line) or the last query.
@@ -130,7 +135,7 @@ def findStep (s : State) (fwd : Bool) : State × Array Cmd :=
   | none => (s, #[])
   | some f =>
     let n := f.hits.size
-    if n == 0 then ({ s with message := if f.query.isEmpty then "Type to find" else "No results" }, #[]) else
+    if n == 0 then s.say (if f.query.isEmpty then "Type to find" else "No results") else
     let cur := s.buf.cur
     let i := match f.current with
       | some i =>
@@ -149,7 +154,7 @@ def replaceCurrent (s : State) : State × Array Cmd :=
   | none => (s.findOpen true, #[])
   | some f =>
     match f.currentMatch? with
-    | none => ({ s with message := if f.query.isEmpty then "Type to find" else "No results" }, #[])
+    | none => s.say (if f.query.isEmpty then "Type to find" else "No results")
     | some (a, b) =>
       let r := (f.replacementsFor s.buf.lines #[(a, b)])[0]!  -- A3: `$1` / `$&` with regex on
       let s1 := s.setCursorAt a
@@ -170,7 +175,7 @@ def replaceAllMatches (s : State) : State × Array Cmd :=
   | none => ({ (s.findOpen true) with message := "Type the replacement, then Alt-Enter" }, #[])
   | some f =>
     let n := f.hits.size
-    if n == 0 then ({ s with message := if f.query.isEmpty then "Type to find" else "No results" }, #[]) else
+    if n == 0 then s.say (if f.query.isEmpty then "Type to find" else "No results") else
     let ms := f.hits
     let rs := f.replacementsFor s.buf.lines ms  -- A3: `$1` / `$&` with regex on
     let (s2, cs) := s.edit (fun buf =>
@@ -196,8 +201,8 @@ def findToggleCase (s : State) : State :=
     let f := { f with matchCase := mc }
     let f := f.recompute s.doc.path s.buf.lines f.origin
     let s := s.findShow f (keep := true)
-    { s with message := match mc with
-      | some true => "Match case: on" | some false => "Match case: off" | none => "Match case: smart (a capital letter matches case)" }
+    s.withMessage (match mc with
+      | some true => "Match case: on" | some false => "Match case: off" | none => "Match case: smart (a capital letter matches case)")
 
 -- A3 begin: whole word and regex toggles
 
@@ -214,7 +219,7 @@ def findToggleOpt (s : State) (word : Bool) : State :=
     let on := if word then f.wholeWord else f.regex
     let what := if word then "Whole word" else "Regular expression"
     let msg := s!"{what}: {if on then "on" else "off"}"
-    { s with message := match f.error with | some e => s!"{msg} (invalid: {e})" | none => msg }
+    s.withMessage (match f.error with | some e => s!"{msg} (invalid: {e})" | none => msg)
 
 -- A3 end
 
@@ -286,16 +291,16 @@ def diagNav (s : State) (fwd : Bool) : State × Array Cmd :=
   match s.cur.kind.diff? with
   | some d =>
     match d.changeFrom? s.buf.cur.line fwd with
-    | none => ({ s with message := "No differences" }, #[])
+    | none => s.say "No differences"
     | some (i, row) =>
       let s := { s.setCursorAt ⟨row, 0⟩ with centerJump := true }
-      ({ s with message := s!"Change {i + 1}/{d.changeStarts.size}" }, #[])
+      s.say s!"Change {i + 1}/{d.changeStarts.size}"
   | none =>
   let ds := (s.diagnostics.zipIdx.qsort fun (a, i) (b, j) =>
     decide (a.start < b.start) || (a.start == b.start && i < j)).map (·.1)
   let n := ds.size
   if n == 0 then
-    if s.build.data.entries.isEmpty then ({ s with message := "No problems in this file" }, #[])
+    if s.build.data.entries.isEmpty then s.say "No problems in this file"
     else { s with panel := { s.panel with tab := .build } }.nextBuildError
   else
   let cur := s.buf.cur
@@ -307,7 +312,7 @@ def diagNav (s : State) (fwd : Bool) : State × Array Cmd :=
       else ((ds.zipIdx.filter fun (d, _) => decide (d.start < cur)).back?.map (·.2)).getD (n - 1)
   let d := ds[i]!
   let msg := d.message.map fun c => if c == '\n' then ' ' else c
-  let message := s!"{severityWord d.severity} {i + 1}/{n}: {msg}"
+  let message := s!"{d.severity.word} {i + 1}/{n}: {msg}"
   let s := { s.setCursorAt d.start with centerJump := true }  -- F1b (QA5-08)
   ({ s with diagLast := some (d.start, i), message }, #[])
 
@@ -341,9 +346,9 @@ def problemJump (s : State) (i : Nat) : State × Array Cmd :=
   | none => (s, #[])
   | some p =>
     let s := { s with panel := s.panel.select i s.problems.size s.panelBody }
-    if p.path.toString.isEmpty then ({ s with message := p.row }, #[]) else
+    if p.path.toString.isEmpty then s.say p.row else
     let (s', cs) := s.pushNav.jumpToLoc ⟨p.path, p.pos⟩
-    ({ s' with message := p.row }, cs)
+    (s'.withMessage p.row, cs)
 
 /-- Jump to References row `i`. -/
 def referenceJump (s : State) (i : Nat) : State × Array Cmd :=
@@ -358,9 +363,9 @@ def searchJump (s : State) (i : Nat) : State × Array Cmd :=
   | none => (s, #[])
   | some h =>
     let s := { s with panel := s.panel.select i s.panel.search.hits.size s.panelBody }
-    let path := ((s.allDocs.find? fun d => FileTree.absOf s.tree.cwd d.doc.path == h.path).map (·.doc.path)).getD h.path
+    let path := ((s.allDocs.find? fun d => Path.absOf d.doc.path s.tree.cwd == h.path).map (·.doc.path)).getD h.path
     let (s', cs) := s.pushNav.jumpToLoc ⟨path, h.pos⟩
-    ({ s' with message := (Search.row s.panel.search.root h).1 }, cs)
+    (s'.withMessage ((Search.row s.panel.search.root h).1), cs)
 
 /-- WP3-U7: jump to Audit row `i` (in the Solution). -/
 def auditJump (s : State) (i : Nat) : State × Array Cmd :=
@@ -369,16 +374,16 @@ def auditJump (s : State) (i : Nat) : State × Array Cmd :=
   | some r =>
     let s := { s with panel := s.panel.select i s.panel.auditRows.size s.panelBody }
     match r.pos with
-    | none => ({ s with message := r.text }, #[])
+    | none => s.say r.text
     | some pos =>
-      let path := ((s.allDocs.find? fun d => FileTree.absOf s.tree.cwd d.doc.path == r.path).map (·.doc.path)).getD r.path
+      let path := ((s.allDocs.find? fun d => Path.absOf d.doc.path s.tree.cwd == r.path).map (·.doc.path)).getD r.path
       s.pushNav.jumpToLoc ⟨path, pos⟩
 
 -- B5 begin
 /-- Round 4 B5: jump to the absolute path `abs` at `pos` (an open tab of the file is used, else the
 shell opens it; Go Back returns). -/
 def jumpAbs (s : State) (abs : System.FilePath) (pos : Pos) : State × Array Cmd :=
-  let path := ((s.allDocs.find? fun d => FileTree.absOf s.tree.cwd d.doc.path == abs).map (·.doc.path)).getD abs
+  let path := ((s.allDocs.find? fun d => Path.absOf d.doc.path s.tree.cwd == abs).map (·.doc.path)).getD abs
   s.pushNav.jumpToLoc ⟨path, pos⟩
 
 /-- Round 4 B5: jump to Sorries row `i`. -/
@@ -388,8 +393,8 @@ def sorryJump (s : State) (i : Nat) : State × Array Cmd :=
   | some r =>
     let s := { s with panel := s.panel.select i s.panel.sorryRows.size s.panelBody }
     match r.pos with
-    | none => ({ s with message := r.text }, #[])
-    | some pos => let (s', cs) := s.jumpAbs r.path pos; ({ s' with message := r.text }, cs)
+    | none => s.say r.text
+    | some pos => let (s', cs) := s.jumpAbs r.path pos; (s'.withMessage r.text, cs)
 
 -- B5 end
 
@@ -404,35 +409,16 @@ def panelListEnter (s : State) : State × Array Cmd :=
   | .build => s.panelEnter
   | .terminal | .scratch => (s, #[])  -- round 4 B6: `scratchKey` takes Enter first
 
-/-- WP3-U7: the tab after `t` with the Audit tab between Search and Build (`nextTab` skips it
-until an audit was made). -/
-def nextPanelTab' (t : PanelTab) (fwd : Bool) : PanelTab :=
-  match t, fwd with
-  | .search, true => .audit
-  | .audit, true => .sorries  -- round 4 B5: Sorries between Audit and the Scratchpad
-  | .sorries, true => .scratch
-  | .scratch, true => .build
-  | .build, false => .scratch
-  | .scratch, false => .sorries
-  | .sorries, false => .audit
-  | .audit, false => .search
-  | .build, true => .problems | .problems, true => .references | .references, true => .terminal
-  | .terminal, true => .search
-  | .problems, false => .build | .references, false => .problems
-  | .terminal, false => .references
-  | .search, false => .terminal
+/-- The panel's tab ring, in Left/Right order: WP3-T3 the terminal, WP3-U5 Search, WP3-U7 the
+Audit tab between Search and Build, round 4 B5 Sorries between Audit and the Scratchpad (B6). -/
+def _root_.Ideil.UI.PanelTab.ring : Array PanelTab :=
+  #[.build, .problems, .references, .terminal, .search, .audit, .sorries, .scratch]
 
-def nextPanelTab (t : PanelTab) (fwd : Bool) : PanelTab :=
-  match t, fwd with
-  | .build, true => .problems | .problems, true => .references | .references, true => .terminal
-  | .terminal, true => .search  -- WP3-T3, WP3-U5 (`panelKey` skips an unused Search tab)
-  | .search, true => .build
-  | .build, false => .search | .problems, false => .build | .references, false => .problems
-  | .terminal, false => .references
-  | .search, false => .terminal
-  | .audit, fwd => nextPanelTab' .audit fwd  -- WP3-U7
-  | .scratch, fwd => nextPanelTab' .scratch fwd  -- round 4 B6
-  | .sorries, fwd => nextPanelTab' .sorries fwd  -- round 4 B5
+/-- The tab after (`fwd`) or before `t` on the ring (`PanelState.nextTab` skips the unused ones). -/
+def _root_.Ideil.UI.PanelTab.step (t : PanelTab) (fwd : Bool) : PanelTab :=
+  let r := PanelTab.ring
+  let i := (r.idxOf? t).getD 0
+  r[(if fwd then i + 1 else i + r.size - 1) % r.size]!
 
 /-- WP3-U5: the next tab, skipping the Search tab until a search was made (WP3-U7: and the
 Audit tab until an audit was made). -/
@@ -441,9 +427,9 @@ def _root_.Ideil.UI.PanelState.nextTab (p : PanelState) (fwd : Bool) : PanelTab 
     (t == .search && p.search.query.isEmpty) || (t == .audit && p.auditRows.isEmpty) ||
     (t == .scratch && !p.scratchUsed) ||  -- round 4 B6
     (t == .sorries && !p.sorriesUsed)  -- round 4 B5
-  let mut t := nextPanelTab' p.tab fwd
+  let mut t := p.tab.step fwd
   for _ in [0:6] do
-    if skip t then t := nextPanelTab' t fwd
+    if skip t then t := t.step fwd
   return t
 
 /-- Keys while the panel has the focus: Left/Right switch tabs; in the list tabs Up/Down/PgUp/
@@ -550,7 +536,7 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
     if s.build.visible then some ({ s with build := { s.build with visible := false } }.normalizeFocus, #[])
     else
       let s := { s with build := { s.build with visible := true } }
-      some ({ s with message := if (layout s).panel.h == 0 then s.panelTooSmallMsg else "" }, #[])
+      some (s.say (if (layout s).panel.h == 0 then s.panelTooSmallMsg else ""))
   | .back => some s.navBack
   | .forward => some s.navForward
   -- a new build shows its output in the Build tab

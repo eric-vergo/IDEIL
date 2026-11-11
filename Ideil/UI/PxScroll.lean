@@ -23,9 +23,6 @@ namespace Ideil.UI.PxScroll
 
 open Ideil.Term
 
-def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
-def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
-
 /-- A slider: the pane, its track's cells, the band in points the track covers (x, w: the slider's
 column), the thumb's rows. -/
 structure Slider where
@@ -69,17 +66,6 @@ def sliders (s : State) : Array Slider := Id.run do
 def sideSash (p : PxLayout) : PxRect :=
   if p.sidebar.isEmpty then {} else ⟨p.sidebar.x + p.sidebar.w, p.sidebar.y, p.editor.x - min p.editor.x (p.sidebar.x + p.sidebar.w), p.sidebar.h⟩
 
-/-- A slider colour V2 blended onto the editor background at VS Code's alpha (`#A8A9AA85`: 133)
-back to its raw colour, so it is drawn translucent over the text (alpha 133). -/
-def unblend (c bg : Color) : Color :=
-  match c, bg with
-  | .rgb r g b, .rgb r0 g0 b0 =>
-    let f (v v0 : UInt8) : UInt8 :=
-      let x : Int := v0.toNat + ((v.toNat : Int) - v0.toNat) * 255 / 133
-      (max 0 (min 255 x)).toNat.toUInt8
-    .rgb (f r r0) (f g g0) (f b b0)
-  | c, _ => c
-
 /-- VS Code's `auto` visibility: the slider shows while the pointer is over its pane (or it is
 dragged); the pane: the band's rows across the card (the editor's text, the side bar …). -/
 def shown (s : State) (p : PxLayout) (sl : Slider) : Bool :=
@@ -100,7 +86,6 @@ def shownPanes (s : State) : Array Layout.ScrollPane :=
 
 /-- Round 5 V5 (VIS-025): VS Code's slider fade-out (`.monaco-scrollable-element > .invisible.fade
 { transition: opacity .8s linear }`). -/
-def fadeMs : Nat := 800
 
 def ops (s : State) : Array ChromeOp := Id.run do
   let l := layout s
@@ -112,16 +97,16 @@ def ops (s : State) : Array ChromeOp := Id.run do
     -- round 5 V5: a slider that stopped being shown fades out (its alpha down to 0 in 800 ms)
     let alpha := if shown s p sl then 133 else
       match s.sliderFades.find? (·.1 == sl.pane) with
-      | some (_, t0) => if s.nowMs < t0 + fadeMs then 133 * (t0 + fadeMs - s.nowMs) / fadeMs else 0
+      | some (_, t0) => if s.nowMs < t0 + PxIcons.sliderFadeMs then 133 * (t0 + PxIcons.sliderFadeMs - s.nowMs) / PxIcons.sliderFadeMs else 0
       | none => 0
     if alpha == 0 then continue
-    let c := if dragging then bgOf s .scrollbarSliderActiveBg s.theme.dim.fg
-      else if hov then bgOf s .scrollbarSliderHoverBg s.theme.dim.fg else bgOf s .scrollbarSliderBg s.theme.dim.fg
+    let c := if dragging then s.theme.bgOr .scrollbarSliderActiveBg s.theme.dim.fg
+      else if hov then s.theme.bgOr .scrollbarSliderHoverBg s.theme.dim.fg else s.theme.bgOr .scrollbarSliderBg s.theme.dim.fg
     -- round 5 V4: `.modern-ui .scrollbar>.slider` r4 (`cornerRadius.small`)
-    out := out.push (.rect sl.thumb.x sl.thumb.y sl.thumb.w sl.thumb.h (unblend c s.theme.editor.bg) VsM.radiusSmall alpha)
+    out := out.push (.rect sl.thumb.x sl.thumb.y sl.thumb.w sl.thumb.h (PxIcons.sliderUnblend c s.theme.editor.bg) VsM.radiusSmall alpha)
   -- the side bar's sash while dragged or hovered
   let ss := sideSash p
-  let line := fgOf s .sashHover s.theme.accent.fg
+  let line := s.theme.fgOr .sashHover s.theme.accent.fg
   if !ss.isEmpty && (s.drag == some .sidebarBorder || s.hoverPt.any fun (x, y) => ss.contains x y) then
     out := out.push (.rect ss.x ss.y ss.w ss.h line)
   -- the panel's sash likewise

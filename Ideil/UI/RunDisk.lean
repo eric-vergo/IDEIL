@@ -73,7 +73,7 @@ def newFile (s : State) : State × Array Cmd :=
   let name := untitledName s
   let d : EditorDoc := { doc := { path := name, dirty := true }, untitled := true }
   let s := s.openDoc d
-  ({ s with message := s!"New file {name}: Save asks where to write it" }, #[.docSwitched])
+  (s.withMessage s!"New file {name}: Save asks where to write it", #[.docSwitched])
 
 def saveAsPrompt (name : String) : String :=
   s!"Save {name} as (a path; Enter saves, Esc cancels)"
@@ -97,7 +97,7 @@ def saveUntitled (s : State) : State × Array Cmd :=
     if ans.trimAscii.isEmpty then ({ s.clearCloseAfterSave with message := "Save cancelled: empty path" }, #[]) else  -- F-3 (QA7-305)
     let p := saveAsPath s ans
     if s.allDocs.any (fun d => s.absPath d.doc.path == p) then  -- round 4 C4
-      ({ s with message := s!"{p} is open in another tab" }, #[])
+      s.say s!"{p} is open in another tab"
     else
       let s := s.modifyDoc fun d =>
         { d with untitled := false,
@@ -107,11 +107,12 @@ def saveUntitled (s : State) : State × Array Cmd :=
       (s, #[.save, .docSwitched])
 
 /-- `Revert File`, `New File`, Save of an untitled tab. -/
-def handle : Command → State → Option (State × Array Cmd)
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c, s with
   | .newFile, s => some (newFile s)
   | .save, s => if s.cur.untitled then some (saveUntitled s) else none
   | .revertFile, s =>
-    if s.cur.kind != .text || !s.doc.existed then some ({ s with message := "Revert File: this tab has no file on disk" }, #[])
+    if s.cur.kind != .text || !s.doc.existed then some (s.say "Revert File: this tab has no file on disk")
     else some (s, #[.checkDisk false true])
   | _, _ => none
 

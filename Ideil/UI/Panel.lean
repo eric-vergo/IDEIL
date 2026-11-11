@@ -86,15 +86,12 @@ structure PanelState where
   -- B5 end
 deriving Repr, Inhabited
 
-def severityWord : Severity → String
-  | .error => "error" | .warning => "warning" | .info => "info"
-
 /-- F1b (QA5-03): `file:line:col severity: message`, the file relative to the workspace (the
 `label`), line and column 1-based like the status bar, then the message's first line (the
 panel cuts it with `…`). The place comes first so it always fits. -/
 def Problem.row (p : Problem) : String :=
   let msg := ((p.message.splitOn "\n").headD "").trimAscii.toString
-  s!"{p.label}:{p.pos.line + 1}:{p.pos.col + 1} {severityWord p.severity}: {msg}"
+  s!"{p.label}:{p.pos.line + 1}:{p.pos.col + 1} {p.severity.word}: {msg}"
 
 /-- F1b (QA5-11): 1-based columns, as the status bar and the Problems tab. -/
 def RefEntry.row (r : RefEntry) : String :=

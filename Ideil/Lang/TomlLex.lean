@@ -30,7 +30,7 @@ private def keyEnd? (cs : Array Char) (i : Nat) : Option Nat := Id.run do
       let (e, ok) := quotedEnd cs j c (c == '"')
       if !ok then return none
       j := e; last := e
-    else if isIdRest c || c == '-' || c == '.' then j := j + 1; last := j
+    else if isAsciiIdRest c || c == '-' || c == '.' then j := j + 1; last := j
     else if isWs c then j := j + 1
     else if c == '=' then return if last > i then some last else none
     else return none

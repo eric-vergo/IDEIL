@@ -1,4 +1,5 @@
 import Ideil.Core.Buffer
+import Ideil.Core.Text
 
 /-!
 # Auto-indent (WP2-P2b)
@@ -15,11 +16,7 @@ open Ideil.Core
 /-- Indent unit (columns). -/
 def unit : Nat := 2
 
-/-- Number of leading spaces of `l`. -/
-def indentOf (l : String) : Nat := (l.toList.takeWhile (· == ' ')).length
-
-/-- `n` spaces. -/
-def spaces (n : Nat) : String := String.ofList (List.replicate n ' ')
+open Ideil.Core.Text (spaces leadingSpaces)
 
 /-- Tokens after which the next line is indented one more unit. -/
 def openers : List String := ["by", ":=", "where", "do", "=>", "then", "else", "(", "[", "{", "⟨"]
@@ -51,7 +48,7 @@ before `p` opens a block. -/
 def newlineIndent (b : Buffer) (p : Pos) : Nat :=
   let line := b.getLine p.line
   let left := String.ofList (line.toList.take p.col)
-  indentOf line + (if opensBlock left then unit else 0)
+  leadingSpaces line + (if opensBlock left then unit else 0)
 
 /-- Enter: split the line at the cursor, indent the new line (`newlineIndent`) and re-indent the
 split-off right part (its leading spaces are replaced). With the cursor inside the leading
@@ -63,7 +60,7 @@ def insertNewline (b : Buffer) : Buffer :=
   let left := cs.take p.col
   let right := (cs.drop p.col).dropWhile (· == ' ')
   let blankLeft := left.all (· == ' ')
-  let n := if blankLeft then indentOf line else newlineIndent b p
+  let n := if blankLeft then leadingSpaces line else newlineIndent b p
   let l := if blankLeft then "" else String.ofList left
   let r := spaces n ++ String.ofList right
   let before := b.lines.extract 0 p.line

@@ -1,6 +1,7 @@
 import Ideil.UI.RunCore
 import Ideil.UI.RunPanel
 import Ideil.UI.RunNav
+import Ideil.Core.Text
 
 /-!
 # Find / Replace in Files: reducer (WP3-U5)
@@ -31,32 +32,28 @@ def search (s : State) : SearchState := s.panel.search
 def setSearch (s : State) (f : SearchState → SearchState) : State :=
   { s with panel := { s.panel with search := f s.panel.search } }
 
-/-- The directory searched: the tree root, else the working directory. -/
-def searchRoot (s : State) : System.FilePath :=
-  if s.tree.root.toString.isEmpty then s.tree.cwd else s.tree.root
-
 /-- The open documents inside `root`, as (absolute path, buffer lines, tab index). -/
 def openSearchDocs (s : State) (root : System.FilePath) : Array (System.FilePath × Array String × Nat) :=
   s.docs.zipIdx.filterMap fun (d, i) =>
-    let abs := FileTree.absOf s.tree.cwd d.doc.path
-    if d.doc.loadError.isNone && FileTree.isAncestor root abs then some (abs, d.buf.lines, i) else none
+    let abs := Path.absOf d.doc.path s.tree.cwd
+    if d.doc.loadError.isNone && Path.isStrictlyUnder abs root then some (abs, d.buf.lines, i) else none
 
 /-- Show the panel's Search tab. -/
 def showSearchTab (s : State) : State :=
   let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .search } }
-  if (layout s).panel.h == 0 then { s with message := s.panelTooSmallMsg }
+  if (layout s).panel.h == 0 then s.withMessage s.panelTooSmallMsg
   else { s with focus := .panel }
 
 /-- Start a search for `q` with the Search tab's options (the previous one's answer will be
 dropped). A3: an invalid regular expression is reported and not searched. -/
 def startSearch (s : State) (q : String) : State × Array Cmd :=
-  if q.isEmpty then ({ s with message := "Nothing to search for" }, #[]) else
+  if q.isEmpty then s.say "Nothing to search for" else
   let sq := { s.search.toQuery with text := q }
   if let some e := sq.error? then
     ((s.setSearch fun st => { st with query := q, hits := #[], truncated := false, running := none }).showSearchTab
-      |> fun s => { s with message := s!"Invalid regular expression: {e}" }, #[]) else
+      |> fun s => s.withMessage s!"Invalid regular expression: {e}", #[]) else
   let id := s.search.nextId
-  let root := s.searchRoot
+  let root := s.tree.rootOrCwd
   let s := s.setSearch fun st =>
     { st with query := q, hits := #[], truncated := false, running := some id, nextId := id + 1, root := root }
   let s := { s with panel := { s.panel with searchSel := 0, searchScroll := 0 } }
@@ -84,9 +81,9 @@ def searchToggle (s : State) (c : Command) : State × Array Cmd :=
         | some true => "on" | some false => "off" | none => "smart"}"
     | .searchToggleWord => s!"Search: whole word {if st.wholeWord then "on" else "off"}"
     | _ => s!"Search: regular expression {if st.regex then "on" else "off"}"
-  if st.query.isEmpty then ({ s with message := msg }, #[]) else
+  if st.query.isEmpty then s.say msg else
   let (s, cs) := s.startSearch st.query
-  (if s.message.isEmpty || s.message.startsWith "Invalid" then s else { s with message := msg }, cs)
+  (if s.message.isEmpty || s.message.startsWith "Invalid" then s else s.withMessage msg, cs)
 
 -- A3 end
 
@@ -121,7 +118,7 @@ def replacePlan (s : State) : Array (Nat × Array SearchHit) × Array SearchHit 
     let (hs, _) := Search.inLines p lines st.toQuery Find.cap
     if hs.isEmpty then none else some (i, hs)
   -- round 4 C4: a file open in the other editor group is replaced in its buffer (`otherPlan`)
-  let others := ((s.other?.map (·.docs)).getD #[]).map fun d => FileTree.absOf s.tree.cwd d.doc.path
+  let others := ((s.other?.map (·.docs)).getD #[]).map fun d => Path.absOf d.doc.path s.tree.cwd
   let disk := st.hits.filter fun h => !docs.any (·.1 == h.path) && !others.contains h.path
   (bufs, disk)
 
@@ -129,7 +126,7 @@ def replacePlan (s : State) : Array (Nat × Array SearchHit) × Array SearchHit 
 def otherPlan (s : State) : Array (Nat × Array SearchHit) :=
   if s.isSplit then s.swapped.replacePlan.1 else #[]
 
-def plural (n : Nat) (one many : String) : String := s!"{n} {if n == 1 then one else many}"
+open Ideil.Core.Text (plural)
 
 /-- The confirmation prompt (`none`: nothing to replace, with the reason). -/
 def replaceConfirmText (s : State) : Except String (String × Nat) :=
@@ -192,12 +189,12 @@ def doReplace (s : State) : State × Array Cmd := Id.run do
     fb := fb + 1
   s := { s with active }
   if disk.isEmpty then
-    let s1 := { s with message := s!"Replaced {plural nb "match" "matches"} in {plural fb "file" "files"}" }
+    let s1 := s.withMessage s!"Replaced {plural nb "match" "matches"} in {plural fb "file" "files"}"
     let (s2, c) := s1.startSearch s1.search.query
     return (s2, cmds ++ c)
   let id := s.search.nextId
   s := s.setSearch fun st => { st with nextId := id + 1, pendingReplace := some (id, nb, fb) }
-  return ({ s with message := "Replacing in files…" }, cmds.push (.io (.replaceInFiles id disk r s.search.toQuery)))
+  return (s.withMessage "Replacing in files…", cmds.push (.io (.replaceInFiles id disk r s.search.toQuery)))
 
 /-- Replace in Files: the query (when none), the replacement, the confirmation, then replace. -/
 def replaceInFilesCmd (s : State) : State × Array Cmd :=
@@ -232,7 +229,7 @@ def replaceInFilesCmd (s : State) : State × Array Cmd :=
 def searchMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   match m with
   | .mentions msg name n =>  -- F (QA6-503): completes the references / rename message
-    some (if s.message == msg then { s with message := State.mentionsText msg name n } else s, #[])
+    some (if s.message == msg then s.withMessage (State.mentionsText msg name n) else s, #[])
   | .searchDone id hits truncated =>
     if s.search.running != some id then some (s, #[]) else
     let st := s.search
@@ -246,8 +243,7 @@ def searchMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
     | some (pid, nb, fb) =>
       if pid != id then some (s, #[]) else
       let s := s.setSearch fun st => { st with pendingReplace := none }
-      let s := { s with message :=
-        s!"Replaced {plural (nb + hits) "match" "matches"} in {plural (fb + files) "file" "files"}" }
+      let s := s.withMessage s!"Replaced {plural (nb + hits) "match" "matches"} in {plural (fb + files) "file" "files"}"
       some (s.startSearch s.search.query)
     | none => some (s, #[])
   | _ => none
@@ -256,9 +252,13 @@ end State
 
 namespace RunSearch
 
-/-- WP3-U5's commands; `none` for the rest. -/
+/-- WP3-U5's commands (round 4 M2: `Search: Run Last Search Again`, moved here from `RunMouse`'s
+`RunM2` in round 6 B2); `none` for the rest. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
+  | .searchAgain =>
+    if s.panel.search.query.isEmpty then some (s.say "No search to run again (Find in Files first)")
+    else some (s.startSearch s.panel.search.query)
   | .findInFiles => some s.findInFilesCmd
   | .replaceInFiles => some s.replaceInFilesCmd
   | .searchToggleCase | .searchToggleWord | .searchToggleRegex => some (s.searchToggle c)  -- A3

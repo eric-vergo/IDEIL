@@ -1,5 +1,6 @@
 import Ideil.UI.RunMenu
 import Ideil.UI.RunPick
+import Ideil.UI.Debounce
 
 /-!
 # Boundaries, command bar, UI config (WP3-U9)
@@ -102,19 +103,15 @@ saved. -/
 def configKick (s : State) (quitting : Bool := false) : State × Array Cmd :=
   if !s.configOn then (s, #[]) else
   let cfg := s.uiConfig
-  if cfg == s.configSaved then
-    (if s.configPending?.isSome then { s with configPending? := none } else s, #[])
-  else
-  let save : State × Array Cmd := ({ s with configSaved := cfg, configPending? := none }, #[.io (.saveConfig cfg)])
-  if quitting then save else
-  match s.configPending? with
-  | some (c, t) => if c == cfg then (if s.nowMs ≥ t + configDebounceMs then save else (s, #[]))
-      else ({ s with configPending? := some (cfg, s.nowMs) }, #[])
-  | none => ({ s with configPending? := some (cfg, s.nowMs) }, #[])
+  match Debounce.decide (cfg == s.configSaved) s.configPending? cfg s.nowMs configDebounceMs quitting with
+  | .idle => (s, #[])
+  | .clearPending => ({ s with configPending? := none }, #[])
+  | .wait p => ({ s with configPending? := some p }, #[])
+  | .save => ({ s with configSaved := cfg, configPending? := none }, #[.io (.saveConfig cfg)])
 
 /-- `AppMsg.configSaved`: quiet when it worked. -/
 def configSavedMsg (s : State) (ok : Bool) (path : String := "~/.config/ideil/config") : State × Array Cmd :=
-  if ok then (s, #[]) else ({ s with message := s!"Could not write the UI config ({path})" }, #[])
+  if ok then (s, #[]) else s.say s!"Could not write the UI config ({path})"
 
 /-- A drag on a border is in progress. -/
 def resizing (s : State) : Bool :=
@@ -164,7 +161,7 @@ def commandBarMouse (run : Command → State → State × Array Cmd) (s : State)
     let s := { s with overlay := none }
     -- F-4 (QA6-405): a glyph of a pane that is on but collapsed for lack of room says so and
     -- leaves the preference alone
-    let tight (m : String) : State × Array Cmd := ({ s with message := m }, #[])
+    let tight (m : String) : State × Array Cmd := s.say m
     some <| match h with
       | .back => run .back s
       | .forward => run .forward s

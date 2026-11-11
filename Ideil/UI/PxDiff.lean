@@ -29,7 +29,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
   let lw := w / 2
   let (mx, my) := p.cellPt p.tiles (l.text.x + lw) l.text.y
   let bg := th.editor.bg
-  let line := PxThemeEd.fgOf s .widgetBorder th.borderLine
+  let line := s.theme.fgOr .widgetBorder th.borderLine
   let addFg := th.gitAdded.fg
   let delFg := (th.diag .error).fg
   let numW := l.gutter.w - min l.gutter.w 2
@@ -40,7 +40,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
     if row.kind == .equal then continue
     let (gx, gy) := p.cellPt p.tiles (l.gutter.x + numW + 1) (l.text.y + r)
     let (nm, col) := match row.kind with
-      | .removed => ("remove", delFg) | .added => ("add", addFg) | _ => ("diff-modified", PxThemeEd.fgOf s .gitModified th.accent.fg)
+      | .removed => ("remove", delFg) | .added => ("add", addFg) | _ => ("diff-modified", s.theme.fgOr .gitModified th.accent.fg)
     if m.icons then out := out ++ #[.rect gx gy cw ch bg, .icon (Codicon.cp nm) gx (gy + (ch - min ch 12) / 2) 12 col]
   -- the overview ruler: the changed rows over the whole diff, at the card's right edge
   let n := d.rows.size
@@ -57,7 +57,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
       while j < n && d.rows[j]!.kind == k do j := j + 1
       if k != .equal then
         let y := top + i * hgt / n
-        let c := match k with | .removed => delFg | .added => addFg | _ => PxThemeEd.fgOf s .gitModified th.accent.fg
+        let c := match k with | .removed => delFg | .added => addFg | _ => s.theme.fgOr .gitModified th.accent.fg
         out := out.push (.rect rx y 6 (max 2 ((j - i) * hgt / n)) c 0 160)
       i := j
   return out

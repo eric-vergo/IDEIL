@@ -1,5 +1,6 @@
 import Ideil.Term.Screen
 import Std.Data.HashMap
+import Ideil.Core.Hex
 
 /-!
 # Rendered math: the GUI's bitmaps as the reducer sees them
@@ -58,8 +59,7 @@ namespace MathImg
 
 /-- 16 hex digits. -/
 def hex16 (n : UInt64) : String :=
-  let ds := Nat.toDigits 16 n.toNat
-  String.ofList (List.replicate (16 - ds.length) '0' ++ ds)
+  Ideil.Core.Hex.hexLower n.toNat 16
 
 /-- The cache key of a formula: a hash of the TeX, display or inline, the size, the colour and the
 backing scale (percent). Stable across runs (`String.hash`). -/

@@ -78,13 +78,11 @@ def bars (s : State) : Array Bar := Id.run do
     if let some b := one s2 (layout s2).breadcrumbs then out := out.push b
   return out
 
-def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
-
 def ops (s : State) : Array ChromeOp := Id.run do
   let m := s.uiMetrics
   let th := s.theme
   let fg := th.breadcrumbFg.fg
-  let fgF := fgOf s .breadcrumbFocusFg th.editor.fg
+  let fgF := s.theme.fgOr .breadcrumbFocusFg th.editor.fg
   let mut out := #[]
   for b in bars s do
     let r := b.rect

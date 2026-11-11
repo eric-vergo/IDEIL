@@ -1,3 +1,4 @@
+import Ideil.Core.Path
 /-!
 # Hosted documentation URLs (round 4 B4)
 
@@ -65,7 +66,7 @@ of the root: the marker is found anywhere in the path), a toolchain source under
 `path` is taken relative to `root`. -/
 def moduleOfPath (root path : String) : Option String :=
   let path := if path.startsWith "/" || root.isEmpty then path
-    else (if root.endsWith "/" then root else root ++ "/") ++ path
+    else Ideil.Core.Path.withSlash root ++ path
   match afterMarker? path "/.lake/packages/" with
   | some rest =>
     -- `mathlib/Mathlib/A/B.lean`: drop the package directory
@@ -89,7 +90,7 @@ def moduleOfName? (name : String) : Option String :=
 
 /-- The page of module `m` with `fullName` as the anchor, on site `base`. -/
 def urlOf (base m fullName : String) : String :=
-  let base := if base.endsWith "/" then base else base ++ "/"
+  let base := Ideil.Core.Path.withSlash base
   s!"{base}{m}.html#{fullName}"
 
 /-- The documentation URL of `fullName`, defined in the source file `path` (see `moduleOfPath`). -/

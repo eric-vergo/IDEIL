@@ -49,8 +49,8 @@ def ops (s : State) : Array ChromeOp := Id.run do
   let m := s.uiMetrics
   let b := G.box
   let p := G.p
-  let wbg := PxThemeEd.bgOf s .widget th.tabActiveBg
-  let line := PxThemeEd.fgOf s .widgetBorder th.borderLine
+  let wbg := s.theme.bgOr .widget th.tabActiveBg
+  let line := s.theme.fgOr .widgetBorder th.borderLine
   let fg := th.editor.fg
   let rows := G.cells.h
   let mut out : Array ChromeOp := #[.shadow b.x b.y b.w b.h (.rgb 0 0 0) 6 12 36, .rect b.x b.y b.w b.h wbg 6, .stroke b.x b.y b.w b.h line 1 6]
@@ -62,8 +62,8 @@ def ops (s : State) : Array ChromeOp := Id.run do
   if m.icons then
     for (bt, bx, bw, _) in titleCells do
       let r := cellsAt G bx 0 bw
-      if s.hoverPt.any (fun (x, y) => r.contains x y) then out := out.push (.rect r.x r.y r.w r.h (PxThemeEd.bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
-      out := out.push (.icon (Codicon.cp (if bt == .ok then "check" else "close")) (r.x + (r.w - min r.w 16) / 2) (r.y + (r.h - min r.h 16) / 2) 16 (PxThemeEd.fgOf s .iconFg fg))
+      if s.hoverPt.any (fun (x, y) => r.contains x y) then out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+      out := out.push (.icon (Codicon.cp (if bt == .ok then "check" else "close")) (r.x + (r.w - min r.w 16) / 2) (r.y + (r.h - min r.h 16) / 2) 16 (s.theme.fgOr .iconFg fg))
   -- the hue strip (row 1) and its marker (row 2)
   let strip := cellsAt G 1 hueRow hueCells
   out := out.push (.rect strip.x strip.y strip.w (2 * G.ch) wbg)
@@ -71,7 +71,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
     let r := cellsAt G (1 + i) hueRow 1
     out := out.push (.rect r.x (r.y + 3) r.w (r.h - min r.h 6) (colorOf (hslToRgb (hueOf i, 100, 50))))
   let hc := cellsAt G (1 + p.hueCell) hueRow 1
-  out := out.push (.stroke (hc.x - min hc.x 1) (hc.y + 1) (hc.w + 2) (hc.h - min hc.h 2) (if p.focus == .hueStrip then PxThemeEd.fgOf s .focusBorder th.accent.fg else .rgb 255 255 255) 2 2)
+  out := out.push (.stroke (hc.x - min hc.x 1) (hc.y + 1) (hc.w + 2) (hc.h - min hc.h 2) (if p.focus == .hueStrip then s.theme.fgOr .focusBorder th.accent.fg else .rgb 255 255 255) 2 2)
   -- new / old swatches
   let old := match p.field with | .fg => p.orig.fg | .bg => p.orig.bg
   for (x, c, lab) in #[(27, p.color, "new"), (33, old, "old")] do
@@ -97,12 +97,12 @@ def ops (s : State) : Array ChromeOp := Id.run do
     let fr := cellsAt G 0 fieldRow boxW
     out := out.push (.rect (fr.x + 1) fr.y (fr.w - min fr.w 2) fr.h wbg)
     let (cr, cg, cb) := p.rgb
-    let ibg := PxThemeEd.bgOf s .input th.editor.bg
+    let ibg := s.theme.bgOr .input th.editor.bg
     for (f, fx, fw) in fieldCells do
       let isHex := f == .hex
       let r := if isHex then cellsAt G fx fieldRow fw else cellsAt G (fx + 1) fieldRow (fw - 2)
       let err := isHex && !p.hexErr.isEmpty
-      let bd := if err then (th.diag .error).fg else if p.focus == f then PxThemeEd.fgOf s .focusBorder th.accent.fg else PxThemeEd.fgOf s .inputBorder th.borderLine
+      let bd := if err then (th.diag .error).fg else if p.focus == f then s.theme.fgOr .focusBorder th.accent.fg else s.theme.fgOr .inputBorder th.borderLine
       out := out ++ #[.rect r.x r.y r.w r.h ibg 2, .stroke r.x r.y r.w r.h bd 1 2]
       let t := match f with
         | .r => s!"R {cr}" | .g => s!"G {cg}" | .b => s!"B {cb}"

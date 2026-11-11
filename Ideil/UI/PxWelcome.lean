@@ -26,9 +26,6 @@ namespace Ideil.UI.PxWelcome
 
 open Ideil.Term
 
-def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
-def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
-
 def rowH : Nat := 24
 
 /-- Round 6 A1b: the logo mark's size in points (64: the 256 px `mac/logo.png` is exactly 2× and 4×
@@ -88,7 +85,7 @@ def ops (s : State) : Array ChromeOp := Id.run do
   let th := s.theme
   let fg := th.editor.fg
   let dim := th.dim.fg
-  let link := fgOf s .abbrevFg th.accent.fg
+  let link := s.theme.fgOr .abbrevFg th.accent.fg
   let items := Welcome.items s
   let sel := Welcome.selected s
   let mut out : Array ChromeOp := #[.rect r.x r.y r.w r.h th.editor.bg]
@@ -100,8 +97,8 @@ def ops (s : State) : Array ChromeOp := Id.run do
     let hov := s.hoverPt.any fun (x, y) => b.contains x y
     let ty (size : Nat) := b.y + (b.h - min b.h (m.lineBox size)) / 2
     if Welcome.selectable pl.row && (isSel || hov) then
-      out := out.push (.rect (b.x - min b.x 6) b.y (b.w + 12) b.h (bgOf s .listHover th.tabActiveBg) VsM.radiusSmall)
-      if isSel then out := out.push (.stroke (b.x - min b.x 6) b.y (b.w + 12) b.h (fgOf s .focusBorder th.accent.fg) 1 VsM.radiusSmall)
+      out := out.push (.rect (b.x - min b.x 6) b.y (b.w + 12) b.h (s.theme.bgOr .listHover th.tabActiveBg) VsM.radiusSmall)
+      if isSel then out := out.push (.stroke (b.x - min b.x 6) b.y (b.w + 12) b.h (s.theme.fgOr .focusBorder th.accent.fg) 1 VsM.radiusSmall)
     match pl.row with
     | .title =>
       let dx := if m.logo.isEmpty || b.w < logoMinW then 0 else logoShift  -- round 6 A1b

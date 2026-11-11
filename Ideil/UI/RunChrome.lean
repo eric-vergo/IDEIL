@@ -225,15 +225,11 @@ def toggleMaxPanel (s : State) : State :=
   | none => { s with prefs := { s.prefs with panelRows := some (s.rows - min s.rows 5) },
                      panelRowsPrev := some s.prefs.panelRows }.ensureVisible
 
-/-- Jump to `p` in the active document (Go Back returns). -/
-def jumpTo (s : State) (p : Pos) : State × Array Cmd :=
-  ({ s.pushNav.setCursorAt p with focus := .editor, centerJump := true }.ensureVisible, #[])
-
 /-- `‖`: pause / resume the goal requests. -/
 def togglePause (s : State) : State :=
   let paused := !s.cur.info.paused
   let s := s.modifyDoc fun d => { d with info := { d.info with paused } }
-  { s with message := if paused then "Infoview paused (‖ resumes)" else "Infoview resumed" }
+  s.withMessage (if paused then "Infoview paused (‖ resumes)" else "Infoview resumed")
 
 /-- A left press on a chrome part; `none`: not on one. -/
 def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) :
@@ -263,7 +259,7 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
     if m.row == rc.y then some ({ s with outlineOpen := !s.outlineOpen, focus := .sidebar }, #[]) else
     let k := Chrome.outlineScroll s (rc.h - 1) + (m.row - rc.y - 1)
     match s.cur.symbols[k]? with
-    | some x => some (jumpTo s x.selection.1)
+    | some x => some (s.jumpTo x.selection.1)
     | none => some (s, #[])
   | some .status =>
     match statusHitM s m with  -- round 5 V1: a point on the pixel status bar

@@ -54,7 +54,7 @@ def openServed (s : State) (web : Bool) : State × Array Cmd :=
   match b.url? with
   | some url =>
     if web then s.openWebTab url "Blueprint" (reuse := (·.url.startsWith url))  -- round 5 B8: a web tab
-    else ({ s with message := s!"Opening {url} in the browser" }, #[.openUrl url])
+    else (s.withMessage s!"Opening {url} in the browser", #[.openUrl url])
   | none =>
     let mark (s : State) := addPending s fun p => if web then { p with web := true } else { p with browser := true }
     if b.serving then
@@ -63,17 +63,18 @@ def openServed (s : State) (web : Bool) : State × Array Cmd :=
       let (s, cs) := startServe s
       (mark s, cs)
 
-def handle : Command → State → Option (State × Array Cmd)
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c, s with
   | .blueprintBuild, s => some (startBuild s)
   | .blueprintServe, s => some (startServe s)
   | .blueprintStop, s =>
     some (if s.blueprint.serving then
-      ({ s with message := "Stopping the blueprint server" }, #[.blueprint .stop])
-    else ({ s with message := noServerMsg }, #[]))
+      (s.withMessage "Stopping the blueprint server", #[.blueprint .stop])
+    else s.say noServerMsg)
   | .buildCancel, s =>
     some (if s.build.data.running then
-      ({ s with message := "Cancelling the build" }, #[.blueprint .cancelBuild])
-    else ({ s with message := noBuildMsg }, #[]))
+      (s.withMessage "Cancelling the build", #[.blueprint .cancelBuild])
+    else s.say noBuildMsg)
   | .blueprintOpenWeb, s => some (openServed s true)
   | .blueprintOpenBrowser, s => some (openServed s false)
   | _, _ => none
@@ -100,10 +101,10 @@ def firePending (s : State) : State × Array Cmd := Id.run do
         s := s'
         cs := cs ++ c'
       if p.browser then
-        s := { s with message := s!"Opening {url} in the browser" }
+        s := s.withMessage s!"Opening {url} in the browser"
         cs := cs.push (.openUrl url)
     | none =>
-      if !b.serving then s := { s with message := "The blueprint server stopped before it printed its URL; see the Build panel" }
+      if !b.serving then s := s.withMessage "The blueprint server stopped before it printed its URL; see the Build panel"
       else s := { s with blueprint := { s.blueprint with pendingOpen := some p } }
   return (s, cs)
 

@@ -183,16 +183,16 @@ def hunkShowMsg (s : State) (line : Nat) : State :=
   match s.cur.gitHunks with
   | some hs =>
     match Git.hunkAt hs line s.buf.lineCount with
-    | some i => { s with message := Git.hunkSummary hs i }
-    | none => { s with message := "No git hunk on this line" }
-  | none => { s with message := "No git information for this file yet" }
+    | some i => s.withMessage (Git.hunkSummary hs i)
+    | none => s.withMessage "No git hunk on this line"
+  | none => s.withMessage "No git information for this file yet"
 
 /-- Round 4 M2: `Revert hunk` on buffer `line`: ask for the HEAD text; the marks are for the saved
 text, so a dirty tab is refused. -/
 def hunkRevertAsk (s : State) (line : Nat) : State × Array Cmd :=
-  if s.dirty then ({ s with message := "Revert hunk: save the file first (the marks are for the saved text)" }, #[]) else
+  if s.dirty then s.say "Revert hunk: save the file first (the marks are for the saved text)" else
   match s.gitRoot? with
-  | .error e => ({ s with message := e }, #[])
+  | .error e => s.say e
   | .ok root =>
     let p := s.absPath s.doc.path
     ({ s with revertHunk? := some (p, line), message := "Reading HEAD…" }, #[.io (.gitShow root p)])
@@ -256,7 +256,7 @@ def showPanelTab (run : Command → State → State × Array Cmd) (s : State) (t
   | .problems => run .problems s
   | _ =>
     let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := t } }
-    if (layout s).panel.h ≤ 1 then ({ s with message := s.panelTooSmallMsg }, #[])
+    if (layout s).panel.h ≤ 1 then s.say s.panelTooSmallMsg
     else ({ s with focus := .panel }, #[])
 
 -- M3 end
@@ -424,18 +424,18 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .contextMenu =>
     let s' := s.openContextMenuAtCursor
-    some (if s'.overlay.isSome then s' else { s' with message := "No context menu here" }, #[])
+    some (if s'.overlay.isSome then s' else s'.withMessage "No context menu here", #[])
   | .closeOtherTabs => some (s.closeOthers s.active)
   -- F-3 (QA8-304): beside the gear (the activity bar's bottom-left), opening upwards
   | .manageMenu =>
     let l := layout s
     some (s.openMenuWith (ContextMenu.forManage s.isGui) 0 (l.message.y - min l.message.y 1) .sidebar, #[])
   | .copyPath =>
-    some (if s.doc.path.toString.isEmpty then ({ s with message := "No file path" }, #[])
+    some (if s.doc.path.toString.isEmpty then s.say "No file path"
       else s.copyPathText s.doc.path)
   -- round 4 M3: View: Toggle Scrollbars (the GUI's chrome part; the terminal draws none)
   | .toggleScrollbars =>
-    if !s.isGui then some ({ s with message := "Scrollbars are drawn in the GUI only (the terminal scrolls with the wheel)" }, #[]) else
+    if !s.isGui then some (s.say "Scrollbars are drawn in the GUI only (the terminal scrolls with the wheel)") else
     let on := !s.prefs.chrome.scrollbars
     some ({ s with prefs := { s.prefs with chrome := { s.prefs.chrome with scrollbars := on } },
                    message := if on then "Scrollbars on" else "Scrollbars off" }, #[.redraw])

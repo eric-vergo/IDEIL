@@ -2,6 +2,7 @@ import Ideil.Core.Buffer
 import Ideil.UI.Theme
 import Ideil.Term.Screen
 import Ideil.Term.Input
+import Ideil.Core.Text
 
 /-!
 # Infoview (WP2-P5)
@@ -205,9 +206,6 @@ def removedStyle : Style := { fg := .bright 1, bold := true }
 a red fg as an editor diagnostic). -/
 def severityStyle (th : Theme) (s : Severity) : Style := { fg := th.messageFg s, bold := true }
 
-def severityWord : Severity → String
-  | .error => "error" | .warning => "warning" | .info => "info"
-
 /-- Round 5 V6 (the pixel GUI, `InfoviewState.gui`): the Lean 4 extension's infoview colours from the
 theme's slots: `.goal-hyp` names, `.goal-vdash` (bold, `<strong>`), `.goal-case`, the goal text in
 the editor's foreground. -/
@@ -251,8 +249,7 @@ def isCollapsed (st : InfoviewState) (t : Toggle) : Bool := st.collapsed.contain
 private def arrow (st : InfoviewState) (t : Toggle) : String :=
   if isCollapsed st t then "▸ " else "▾ "
 
-private def plural (n : Nat) (one : String) : String :=
-  s!"{n} {one}{if n == 1 then "" else "s"}"
+open Ideil.Core.Text (plural)
 
 /-- WP3-U8: ` File.lean:69:83` (1-based line and column). -/
 def titleBase (st : InfoviewState) : String :=
@@ -381,7 +378,7 @@ def goalLines (st : InfoviewState) (th : Theme) (i : Nat) (g : UIGoal) (single :
         else #[("     ", {}), (r, sty)]
       out := out.push { ln segs with indent := if r.startsWith "⊢ " then 7 else 4 }
   else
-    let pad := String.ofList (List.replicate g.goalPrefix.length ' ')
+    let pad := Ideil.Core.Text.spaces g.goalPrefix.length
     for j in [0:tl.size] do
       let m := if j == 0 then mark g.isInserted g.isRemoved else ("     ", {})
       let lead := #[m, ((if j == 0 then g.goalPrefix else pad), if st.gui then turnstileStyle th else targetStyle)]
@@ -393,7 +390,7 @@ def goalLines (st : InfoviewState) (th : Theme) (i : Nat) (g : UIGoal) (single :
 line jumps to the diagnostic's start (U11). -/
 def messageLines (th : Theme) (d : Diag) : Array Line :=
   let ls := (d.message.splitOn "\n").toArray
-  (#[{ ln #[("   " ++ severityWord d.severity ++ ":", severityStyle th d.severity),
+  (#[{ ln #[("   " ++ d.severity.word ++ ":", severityStyle th d.severity),
          (" " ++ ls.getD 0 "", {})] with role := .message d.severity }] ++
     (ls.extract 1 ls.size).map fun l => ln #[("     " ++ l, {})]).map
     fun (l : Line) => { l with target := some d.start }
@@ -430,7 +427,7 @@ def lines (st : InfoviewState) (th : Theme) : Array Line := Id.run do
       for d in st.allMessages do
         let first := (d.message.splitOn "\n").headD ""
         out := out.push { ln #[(s!"   L{d.start.line + 1}:C{d.start.col + 1} ", {}),
-          (severityWord d.severity ++ ":", severityStyle th d.severity), (" " ++ first, {})] with
+          (d.severity.word ++ ":", severityStyle th d.severity), (" " ++ first, {})] with
           target := some d.start, role := .message d.severity }
   -- WP3-U8: the restart button
   if st.buttons && st.restart then
@@ -483,10 +480,6 @@ def wrapLineCellsSpans (l : Line) (width : Nat) :
       x := x + w
     spans := spans.push here
   return (rows, spans)
-
-/-- Screen rows of one logical line, wrapped with `wrapLine`'s algorithm. -/
-def wrapLineCells (l : Line) (width : Nat) : Array (Array Cell) :=
-  (wrapLineCellsSpans l width).1
 
 /-- Everything `render` and the pane's keys need, one entry per row. -/
 structure Built where

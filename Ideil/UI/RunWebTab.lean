@@ -134,7 +134,7 @@ satisfies `reuse` is activated (and loads `url` when it shows another page) inst
 opens the browser. -/
 def openWebTab (s : State) (url title : String) (side : Bool := false)
     (reuse : WebTab → Bool := fun _ => false) : State × Array Cmd :=
-  if !s.isGui then ({ s with message := s!"Opening {url} in the browser" }, #[.openUrl url]) else
+  if !s.isGui then (s.withMessage s!"Opening {url} in the browser", #[.openUrl url]) else
   match s.webTabs.find? reuse with
   | some w => s.activateWebTab w.id (some url)
   | none =>
@@ -156,7 +156,7 @@ def detachWebTab (s : State) (id : Nat) : State × Array Cmd :=
   | some w, some i =>
     let (s, c) := s.closeTabNow i
     ({ s.setWebTab { w with detached := true } with message := s!"{RunWebTab.labelOf w} moved to its own window (Dock brings it back)" }, c)
-  | _, _ => ({ s with message := "No web tab to move to a window" }, #[])
+  | _, _ => s.say "No web tab to move to a window"
 
 /-- Put the detached web tab `id` back in a tab of the focused group. -/
 def dockWebTab (s : State) (id : Nat) : State × Array Cmd :=
@@ -194,7 +194,7 @@ def webAction (s : State) (w : WebTab) : RunWebTab.Action → State × Array Cmd
   | .forward => (s, #[.io (.webTabGo w.id "forward")])
   -- F-12 (QA8-107): after a failed load the view holds the error page: load the URL again
   | .reload => if w.failed then (s.loadWebTab w.id w.url, #[]) else (s, #[.io (.webTabGo w.id "reload")])
-  | .browser => ({ s with message := s!"Opening {w.url} in the browser" }, #[.openUrl w.url])
+  | .browser => (s.withMessage s!"Opening {w.url} in the browser", #[.openUrl w.url])
   | .detach => s.detachWebTab w.id
   | .lean => (s, #[])
 
@@ -210,7 +210,7 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
           message := s!"Cannot load {w.url}: WebKit refused it or got no page (⟳ tries again)" }, #[]) else
     -- the loaded page answers the message that announced it (stale message rough edge)
     let s := if s.message.startsWith "Opening http" || s.message.startsWith "Opening file:" ||
-        (w.failed && s.message.startsWith "Cannot load ") then { s with message := "" } else s
+        (w.failed && s.message.startsWith "Cannot load ") then s.clearMessage else s
     (s.setWebTab { w with url := arg, failed := false }, #[])
   | "title", some w => if arg.trimAscii.isEmpty || w.failed then (s, #[]) else (s.setWebTab { w with title := arg }, #[])
   -- A3: back / forward history after a load; a link to another site
@@ -218,14 +218,14 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
     (s.setWebTab { w with canBack := arg.startsWith "1", canForward := (arg.drop 1).startsWith "1" }, #[])
   | "open", some w =>
     if s.web.externalInTab then (s.loadWebTab w.id arg, #[])
-    else ({ s with message := s!"Opening {arg} in the browser" }, #[.openUrl arg])
+    else (s.withMessage s!"Opening {arg} in the browser", #[.openUrl arg])
   | "fail", some w =>
     let (u, why) := match arg.splitOn "\t" with
       | u :: r => (if u.isEmpty then w.url else u, "\t".intercalate r)
       | [] => (w.url, "")
     let why := if why.isEmpty then "" else s!": {why}"
     ({ s.setWebTab { w with url := u, failed := true } with message := s!"Cannot load {u}{why} (⟳ tries again)" }, #[])
-  | "fail", none => ({ s with message := s!"Web view: could not load {arg}" }, #[])
+  | "fail", none => s.say s!"Web view: could not load {arg}"
   | "focus", _ => s.focusWebTab id
   | "dock", _ => s.dockWebTab id
   | "closed", some w =>  -- its window closed: the tab is gone
@@ -280,13 +280,14 @@ def draw (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
     scr := scr.putStr (a.y + 2) (a.x + 2) msg { th.dim with bg := th.editor.bg } (a.w - min a.w 4)
   return scr
 
-def handle : Command → State → Option (State × Array Cmd)
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c, s with
   | .webDetach, s => some (match s.curWeb? with
     | some w => s.detachWebTab w.id
-    | none => ({ s with message := "The active tab is not a web page" }, #[]))
+    | none => s.say "The active tab is not a web page")
   | .webDock, s => some (match (s.webTabs.filter (·.detached)).back? with
     | some w => s.dockWebTab w.id
-    | none => ({ s with message := "No web page is in its own window" }, #[]))
+    | none => s.say "No web page is in its own window")
   | _, _ => none
 
 end RunWebTab

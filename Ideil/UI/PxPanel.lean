@@ -19,14 +19,8 @@ open Ideil.Term
 
 def font : Nat := 13
 def cpAdd : Nat := Codicon.cp "add"
-def cpRefresh : Nat := Codicon.cp "refresh"
 def cpMax : Nat := Codicon.cp "screen-full"
 def cpRestore : Nat := Codicon.cp "screen-normal"
-def cpClose : Nat := Codicon.cp "close"
-
-def bgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).bg with | .default => d | c => c
-def fgOf (s : State) (x : ThemeSlot) (d : Color) : Color := match (s.theme.get x).fg with | .default => d | c => c
-def hovered (s : State) (r : PxRect) : Bool := s.hoverPt.any fun (x, y) => r.contains x y
 
 /-- `Problems (3)` → (`Problems`, `3`); other names as they are. -/
 def splitCount (n : String) : String × String :=
@@ -74,7 +68,7 @@ def actions (s : State) (p : PxLayout) : Array (Nat × PxRect × Nat) := Id.run 
   let mut out := #[]
   let mut x := h.x + h.w - min (h.x + h.w) (8 + 22)
   if s.prefs.chrome.panelButtons && pw ≥ 8 then
-    out := out.push (cpClose, (⟨x, y, 22, 22⟩ : PxRect), pw - 1)
+    out := out.push (PxIcons.cpClose, (⟨x, y, 22, 22⟩ : PxRect), pw - 1)
     x := x - 26
     out := out.push ((if s.panelRowsPrev.isSome then cpRestore else cpMax), (⟨x, y, 22, 22⟩ : PxRect), pw - 3)
     x := x - 26
@@ -84,7 +78,7 @@ def actions (s : State) (p : PxLayout) : Array (Nat × PxRect × Nat) := Id.run 
         | .searchToggleCase => Codicon.cp "case-sensitive"  -- A3: the Search tab's toggles
         | .searchToggleWord => Codicon.cp "whole-word"
         | .searchToggleRegex => Codicon.cp "regex"
-        | _ => cpRefresh
+        | _ => PxIcons.cpRefresh
       out := out.push (cp, (⟨x, y, 22, 22⟩ : PxRect), a)
       x := x - 26
   return out
@@ -133,9 +127,9 @@ def emptyOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   let bot := p.panel.y + p.panel.h
   if y + 24 > bot then return #[]
   let m := s.uiMetrics
-  let bg := bgOf s .panel s.theme.editor.bg
+  let bg := s.theme.bgOr .panel s.theme.editor.bg
   #[.rect h.x y h.w 24 bg, .text (h.x + 20) (y + (22 - min 22 (m.lineBox font)) / 2) (m.ellipsize font 400 msg (h.w - min h.w 28)) font
-    (fgOf s .panel s.theme.editor.fg)]
+    (s.theme.fgOr .panel s.theme.editor.fg)]
 
 /-- Round 5 V4: the body under the header (points). -/
 def bodyRect (p : PxLayout) : PxRect :=
@@ -164,7 +158,7 @@ def problemOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   let th := s.theme
   let b := bodyRect p
   if b.h < VsM.rowH then return #[]
-  let bg := bgOf s .panel th.editor.bg
+  let bg := s.theme.bgOr .panel th.editor.bg
   let mut out : Array ChromeOp := #[.rect b.x b.y b.w (b.h / 2) bg, .rect b.x b.y b.w b.h bg (VsM.radius - 1)]
   let (start, n) := problemWindow s p
   let (sel, _) := s.panel.listPos.getD (0, 0)
@@ -173,12 +167,12 @@ def problemOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   for i in [0:n] do
     let some q := probs[start + i]? | break
     let r : PxRect := ⟨b.x, b.y + i * VsM.rowH, b.w, VsM.rowH⟩
-    let hov := hovered s r
+    let hov := PxIcons.hovered s r
     if start + i == sel then
-      out := out.push (.rect r.x r.y r.w r.h (bgOf s (if focused then .listActiveSel else .listInactiveSel) th.tabActiveBg))
-      if focused then out := out.push (.stroke r.x r.y r.w r.h (fgOf s .listFocusOutline th.accent.fg) 1)
-    else if hov then out := out.push (.rect r.x r.y r.w r.h (bgOf s .listHover th.tabActiveBg))
-    let cp := Codicon.cp (match q.severity with | .error => "error" | .warning => "warning" | .info => "info")
+      out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr (if focused then .listActiveSel else .listInactiveSel) th.tabActiveBg))
+      if focused then out := out.push (.stroke r.x r.y r.w r.h (s.theme.fgOr .listFocusOutline th.accent.fg) 1)
+    else if hov then out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .listHover th.tabActiveBg))
+    let cp := Codicon.cp q.severity.word
     if m.icons then out := out.push (.icon cp (r.x + 12) (r.y + 3) 16 (th.diag q.severity).fg)
     let ty := r.y + (r.h - min r.h (m.lineBox font)) / 2
     let msg := ((q.message.splitOn "\n").headD "").trimAscii.toString
@@ -200,45 +194,45 @@ def ops (s : State) : Array ChromeOp := Id.run do
   let m := s.uiMetrics
   let th := s.theme
   let h := header p
-  let fgA := fgOf s .panelHeader th.editor.fg
-  let fgI := fgOf s .panelTitleInactive th.dim.fg
+  let fgA := s.theme.fgOr .panelHeader th.editor.fg
+  let fgI := s.theme.fgOr .panelTitleInactive th.dim.fg
   let mut out := #[]
   for pl in pills s p do
     let act := pl.tab == s.panel.tab
-    let hov := hovered s pl.box
-    if act then out := out.push (.rect pl.box.x pl.box.y pl.box.w pl.box.h (bgOf s .listInactiveSel th.tabActiveBg) VsM.radiusSmall)
-    else if hov then out := out.push (.rect pl.box.x pl.box.y pl.box.w pl.box.h (bgOf s .listHover th.tabActiveBg) VsM.radiusSmall)
+    let hov := PxIcons.hovered s pl.box
+    if act then out := out.push (.rect pl.box.x pl.box.y pl.box.w pl.box.h (s.theme.bgOr .listInactiveSel th.tabActiveBg) VsM.radiusSmall)
+    else if hov then out := out.push (.rect pl.box.x pl.box.y pl.box.w pl.box.h (s.theme.bgOr .listHover th.tabActiveBg) VsM.radiusSmall)
     let ty := pl.box.y + (24 - min 24 (m.lineBox font)) / 2
     -- round 5 V4: the active pill's label `modernTab.activeForeground` (#EDEDED), a hovered one `list.hoverForeground`
-    out := out.push (.text (pl.box.x + 8) ty pl.label font (if act then fgOf s .listInactiveSel fgA else if hov then fgOf s .listHover fgA else fgI))
+    out := out.push (.text (pl.box.x + 8) ty pl.label font (if act then s.theme.fgOr .listInactiveSel fgA else if hov then s.theme.fgOr .listHover fgA else fgI))
     if !pl.badge.isEmpty then
       let bx := pl.box.x + 8 + m.widthPt font 400 pl.label + 6
       let bw := m.widthPt 11 600 pl.badge + 8
-      out := out.push (.rect bx (pl.box.y + 4) bw 16 (bgOf s .badge th.accent.fg) 8)
-      out := out.push (.text (bx + 4) (pl.box.y + 4 + (16 - min 16 (m.lineBox 11)) / 2) pl.badge 11 (fgOf s .badge (.rgb 255 255 255)) 600)
+      out := out.push (.rect bx (pl.box.y + 4) bw 16 (s.theme.bgOr .badge th.accent.fg) 8)
+      out := out.push (.text (bx + 4) (pl.box.y + 4 + (16 - min 16 (m.lineBox 11)) / 2) pl.badge 11 (s.theme.fgOr .badge (.rgb 255 255 255)) 600)
   if m.icons then
     for (cp, b, a) in actions s p do
       -- A3: a Search toggle that is on has `inputOption.activeBackground`
       let on := s.panel.tab == .search &&
         (Panel.headerButtonAt s.panel.tab s.build.data.running (layout s).panel.w a).any
           (Panel.searchToggleOn s.panel.search ·)
-      if on then out := out.push (.rect b.x b.y b.w b.h (bgOf s .activityBarActiveBg th.selection.bg) VsM.radiusSmall)
-      else if hovered s b then out := out.push (.rect b.x b.y b.w b.h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
-      out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (fgOf s .iconFg fgI))
+      if on then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .activityBarActiveBg th.selection.bg) VsM.radiusSmall)
+      else if PxIcons.hovered s b then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+      out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (s.theme.fgOr .iconFg fgI))
   -- round 5 V6: the body buttons in the header; body row 0 (their cells) is blank
   let bb := bodyButtons s p
   if !bb.isEmpty then
     let b := bodyRect p
-    out := out.push (.rect b.x b.y b.w (min b.h (p.geom.cellH / 100 + 1)) (bgOf s .panel th.editor.bg))
+    out := out.push (.rect b.x b.y b.w (min b.h (p.geom.cellH / 100 + 1)) (s.theme.bgOr .panel th.editor.bg))
   for (cp, label, b, _) in bb do
     if cp == 0 then
-      let hov := hovered s b
-      out := out ++ #[.rect b.x b.y b.w b.h (if hov then bgOf s .toolbarHoverBg th.tabActiveBg else bgOf s .buttonSecondary th.tabActiveBg) 4,
-        .stroke b.x b.y b.w b.h (fgOf s .buttonBorder th.borderLine) 1 4,
-        .text (b.x + 10) (b.y + (b.h - min b.h (m.lineBox 12)) / 2) label 12 (fgOf s .buttonSecondary th.editor.fg)]
+      let hov := PxIcons.hovered s b
+      out := out ++ #[.rect b.x b.y b.w b.h (if hov then s.theme.bgOr .toolbarHoverBg th.tabActiveBg else s.theme.bgOr .buttonSecondary th.tabActiveBg) 4,
+        .stroke b.x b.y b.w b.h (s.theme.fgOr .buttonBorder th.borderLine) 1 4,
+        .text (b.x + 10) (b.y + (b.h - min b.h (m.lineBox 12)) / 2) label 12 (s.theme.fgOr .buttonSecondary th.editor.fg)]
     else if m.icons then
-      if hovered s b then out := out.push (.rect b.x b.y b.w b.h (bgOf s .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
-      out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (fgOf s .iconFg fgI))
+      if PxIcons.hovered s b then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+      out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (s.theme.fgOr .iconFg fgI))
   out := out ++ emptyOps s p ++ problemOps s p
   let _ := h
   return out
@@ -283,7 +277,7 @@ def targets (s : State) : Array (String × PxRect) := Id.run do
     let n := (pl.label.splitOn ":").head!.map fun c => if c == ' ' then '_' else c
     out := out.push (s!"panel.tab:{n}", pl.box)
   for (cp, b, _) in actions s p do
-    let k := if cp == cpClose then "close" else if cp == cpMax || cp == cpRestore then "max" else if cp == cpAdd then "add"
+    let k := if cp == PxIcons.cpClose then "close" else if cp == cpMax || cp == cpRestore then "max" else if cp == cpAdd then "add"
       else if cp == Codicon.cp "case-sensitive" then "case" else if cp == Codicon.cp "whole-word" then "word"
       else if cp == Codicon.cp "regex" then "regex" else "refresh"  -- A3: the Search tab's toggles
     out := out.push (s!"panel.action:{k}", b)
