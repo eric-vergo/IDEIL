@@ -8,6 +8,7 @@ import Manual.Meta
 import Manual.Architecture.Core
 import Manual.Architecture.Regex
 import Manual.Architecture.Edit
+import Manual.Architecture.Lang
 
 open Verso.Genre Manual
 open IdeilManual
@@ -94,3 +95,5 @@ the test system.
 {include 1 Manual.Architecture.Regex}
 
 {include 1 Manual.Architecture.Edit}
+
+{include 1 Manual.Architecture.Lang}
