@@ -130,3 +130,7 @@ only).
   86/86 `IDEIL_*`; run by docs-build), `:::shot` + 11 dark/light screenshot pairs (`tests/gui/docs_*.txt`,
   `scripts/docs-shots.sh`). docs-build PASS (31 pages, 11 MB). qa.sh / gui-smoke / blueprint shot not run
   (disk full, overseer's stop). Product bug: app shows editor-shadowed keys (`macTextKey`). `docs/status/WP6-D2.md`.
+- 2026-11-11 14:30 D2 resumed: main `56ba5ef` merged (`c254365`), chapters re-checked against F-1, all 12 shot pairs
+  regenerated (Light 2026, blueprint, `crashpad-off`), Credits line for VS Code's theme colours, THEMES.md / MAC-APP.md
+  fixes. qa.sh **PASS (full, 575 s)**, docs-build PASS (683/683 rows, 87/87 `IDEIL_*`), docs-reference current.
+  Head `wt-d2` after this line's commit. `docs/status/WP6-D2.md`.

@@ -2,12 +2,10 @@
 
 2026-11-11, Opus agent; one Sonnet subagent (read-only research of the `IDEIL_*` variables and the
 command-line options, reviewed against the code before use). Branch `wt-d2` (worktree
-`/Users/eric/Github/IDEIL-wt-d2`), cut from main `689695e`. Main has not moved since, so there was
-nothing to merge; F-1 (`wt-f1`, not merged yet) was read for the behaviours it changes (below).
-
-**Stopped short of the full acceptance**: the disk filled up during the work (under 1 GiB free) and
-the overseer stopped all Lean-starting runs. `scripts/qa.sh`, `gui-smoke.sh` and the blueprint
-screenshot were not run; see "Not run".
+`/Users/eric/Github/IDEIL-wt-d2`), cut from main `689695e`; paused 07:10–13:45 for the full disk (the
+overseer's stop), then resumed: main `56ba5ef` (F-1, the research-slice removal, X1 crash-dump
+guard, X2 theme sync) merged in (`c254365`; NIGHT-LOG keep-both), the chapters re-checked against
+F-1, every screenshot regenerated, the acceptance run.
 
 ## What landed
 
@@ -29,9 +27,8 @@ edits to it cannot conflict.
 | Check | Result |
 |---|---|
 | `bash scripts/docs-build.sh` | PASS, no warnings: 31 pages, 11 MB site (screenshots 4.9 MB) |
-| `bash scripts/docs-coverage.sh` | PASS: command 148/148, menu 132/132, key 98/98, mouse 162/162, setting 109/109, pending 33/33, **total 682/682**; `IDEIL_*` 86/86; modules named by Architecture 1/225 (report only, D3) |
+| `bash scripts/docs-coverage.sh` (merged tree) | PASS: command 148/148, menu 132/132, key 98/98, mouse 162/162, setting 110/110, pending 33/33, **total 683/683**; `IDEIL_*` 87/87; modules named by Architecture 1/214 (report only, D3) |
 | `bash scripts/docs-reference.sh --check` | current |
-| `brand-check`, `style-check` on the new files | not run (part of qa.sh, see below); all manual lines ≤ 100 codepoints (checked with a script) |
 
 Chapter sizes (lines / words): Window 363 / 2247, Files 265 / 1930, Editing 214 / 1349, Search 176 / 1232,
 Lean 340 / 2338, Infoview 92 / 567, Math 139 / 895, Blueprint 161 / 1170, Markdown 58 / 367, Git 82 / 499,
@@ -41,29 +38,33 @@ Terminal Panel 38 / 274, Themes 141 / 975, Settings 112 / 622, Terminal Editor 1
 
 ## Screenshots
 
-11 pairs (dark = Dark 2026, light = Light+), 1600 px wide, in `manual/static/shots/`, each looked at:
-window, palette, hover, completion, math, math-source, find, search-files, markdown, theme-editor,
-welcome. Site captures (headless Chromium, 1280 px, light and dark): `docs/qa/round7/d2/site-{guide,window,math,keys,search}-{light,dark}.png`, looked at.
+12 pairs, 1600 px wide (gui-drive.sh's `IDEIL_GUI_SCALE=2`, on the new 1× display), dark = Dark 2026,
+light = Light 2026 (`View ▸ Light 2026 Theme` as the script's first step; VS Code's current light
+default), each looked at: window, palette, hover, completion, math, math-source, find, search-files,
+markdown, theme-editor, welcome, blueprint (an APFS clone of `/tmp/noper5` with `-p`: the site is
+`fresh (adopted)`, no `vbp` ran). The status bar shows `Basic.lean` (the `/private/tmp` fix).
+`docs-shots.sh` sources `scripts/crashpad-off.sh`. Site captures (headless Chromium, 1280 px, light
+and dark, looked at): `docs/qa/round7/d2/site-{guide,window,math,keys,search,blueprint}-{light,dark}.png`.
 
-Known flaw: the status bar of the first run's shots shows the temporary path
-(`/tmp/ideil-docs-shots…/odd-sums/Basic.lean`) instead of `Basic.lean`; `docs-shots.sh` now resolves
-`/private/tmp` (the cause), but the shots were not regenerated before the disk stop. Rerun
-`bash scripts/docs-shots.sh` under the GUI lock, then `DOCS_SHOTS_BLUEPRINT=/tmp/noper5 bash
-scripts/docs-shots.sh blueprint` (APFS clone with `-p`: the site stays `fresh (adopted)`, no `vbp`
-runs) and add `:::shot "blueprint"` to the Blueprints chapter.
+## Re-checked after F-1
 
-## Not run (disk full, overseer's stop)
+Math preview on by default (the guide says so; `mathPreview` "on unless set"); no abbreviations in a
+formula (QA9-101); Find in Files and `.*` (QA9-104: the tip describes F-1's behaviour); 1× inline
+formulas keep the approximation (QA9-107, added); the scrollbar counts display rows (added); the
+resident session's 20-minute idle end and `IDEIL_BLUEPRINT_RESIDENT_IDLE` (added); the dmg's
+Applications link (Getting Started, `docs/MAC-APP.md`); quick open's path segments and "Documentation
+viewer open" need no change. Toggle Line Comment by language (`#` in TOML / YAML / shell / Python,
+JSON / Markdown / plain text left alone with a message) is documented as the behaviour, as the
+overseer asked (it lands with B2).
 
-- `scripts/qa.sh` (incl. `brand`, `docs`, `feature-coverage`), `gui-smoke.sh` (the docs scripts are not
-  in it: they write the manual's files, not test results), the blueprint screenshot, the regeneration of
-  the shots.
-- The merge of main after F-1: F-1 is not on main yet. Read instead (`wt-f1`, `docs/status/WP6-F1.md`):
-  math preview on by default (documented so), QA9-101 TeX guard (documented: no abbreviations inside a
-  formula), QA9-104 (Find in Files tip rewritten to F-1's behaviour), `IDEIL_BLUEPRINT_RESIDENT_IDLE`
-  (described; F-1's FEATURES row will need it, which it has), QA9-113 dmg link, QA9-116. After F-1
-  merges: `bash scripts/docs-reference.sh --check` and `bash scripts/docs-coverage.sh` show anything new.
+## Pure documentation fixes outside the manual
 
-## Product bugs and registry observations (not fixed: product code)
+- `docs/THEMES.md`: Reset Theme goes back to the built-in default (Dark 2026 in the GUI), not Dark+.
+- `docs/MAC-APP.md`: the menu bar paragraph (now the shared `MenuTree` menus plus the native ones and
+  Help) and the dmg (an `Applications` link since F-1).
+- `mac/Credits.html`: a line for VS Code's theme colours (Microsoft, MIT), as `docs/THIRD-PARTY.md`.
+
+## Product bugs and registry observations (not fixed: product code; for a later fix package)
 
 1. **Shadowed keys shown by the app.** `Update.macTextKey` runs before the key map in the editor, so the
    palette, menus and Help ▸ Key Reference advertise keys that do something else there: Cursor Word
@@ -80,11 +81,23 @@ runs) and add `:::shot "blueprint"` to the Blueprints chapter.
 4. With the external engine (used automatically for every project on another Lean version) hover,
    go to definition, references, rename, completion, code actions, docs, scratchpad and audit answer
    "Not available": documented, but a large limit for Mathlib projects on other toolchains.
-5. `docs/THEMES.md` says Reset Theme / `[Reset]` go back to "the built-in Dark+"; the code restores
-   `State.darkPreset` (Dark 2026 in the app). `docs/MAC-APP.md`'s menu list is older than the menus.
+5. `Ideil/Project/ThemeFile.lean`'s module docstring still says the built-in default is Dark+
+   (it is `State.darkPreset`: Dark 2026 in the GUI); docs files fixed, the docstring is code.
 
-## Open questions
+## Follow-ups for other packages
 
-- Dark/light screenshots use Light+ for light; Light 2026 may be preferred.
-- The Command Reference groups commands by the chapter that documents them; grouping by menu is the
-  alternative (the menu map at its end lists them by menu).
+- API reference (D4): `manual/Manual/Api/Ideil/Project/Serve.lean` documents
+  `Ideil.Project.Serve.percentDecode`, which B2's refactor (`wt-b2`, not on main yet) turns into a
+  compatibility alias of `Ideil.Core.Url.percentDecode`; the page is left as is until B2 lands.
+- After B2: Toggle Line Comment by language is documented already; `docs-reference.sh --check` and
+  `docs-coverage.sh` show any registry change.
+
+## Acceptance (merged tree: main `56ba5ef` in, head `1377802` + this file)
+
+| Run | Result |
+|---|---|
+| `IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib bash scripts/qa.sh` | **QA PASS (full, 575 s)**: build, unit, gui-test, gui-test-home, purity, brand, crashdump-selftest, engine-unit, abbrev-sync, theme-sync, menu-check-guard, feature-coverage (148 commands, 132 menu entries, 98 keys, 15 config keys, 87 env vars), pty (225 tests OK), docs (with docs-coverage PASS), crashdump (0 new dumps) all ok. The first run of the day failed only `brand` on one line of my `docs-coverage.sh` (a bare `Ideil` in a `find`), fixed in `1377802` |
+| `bash scripts/docs-build.sh` | PASS, no warnings, 31 pages, 11 MB; coverage 683/683, `IDEIL_*` 87/87 |
+| `bash scripts/docs-reference.sh --check` | current |
+| `scripts/docs-shots.sh` (GUI lock held and released; built `ideil-gui` only) | PASS, 24 pictures |
+| `gui-smoke.sh` | not run: D2 added no script to it (the docs scripts write the manual's pictures and run through `docs-shots.sh`) |
