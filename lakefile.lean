@@ -22,11 +22,33 @@ def raylibPrefix : IO String := do
   if let some p ← IO.getEnv "RAYLIB_PREFIX" then return p
   return "/opt/homebrew/opt/raylib"
 
-/-- `c/<src>` compiled to `<buildDir>/c/<src stem>.o`. -/
+/-- The headers under `c/` that `file` includes with `#include "…"`, transitively (round 6 B4: Lake
+does not track them itself, so a header-only change used to leave stale objects). -/
+partial def localHeaders (file : System.FilePath) : IO (Array System.FilePath) :=
+  go #[file] #[]
+where
+  go (todo seen : Array System.FilePath) : IO (Array System.FilePath) := do
+    let some f := todo.back? | return seen
+    let mut todo := todo.pop
+    let mut seen := seen
+    for l in (← IO.FS.readFile f).splitOn "\n" do
+      if l.startsWith "#include \"" then
+        let name := ((l.drop 10).takeWhile (· != '"')).toString
+        let h := (file.parent.getD ".") / name
+        if !seen.contains h && (← h.pathExists) then
+          seen := seen.push h
+          todo := todo.push h
+    go todo seen
+
+/-- `c/<src>` compiled to `<buildDir>/c/<src stem>.o`; rebuilt when `src` or a local header it
+includes changes. -/
 def cObj (pkg : Package) (src : String) (flags : Array String) : FetchM (Job System.FilePath) := do
   let oFile := pkg.buildDir / "c" / (System.FilePath.mk src).withExtension "o"
-  let srcJob ← inputTextFile <| pkg.dir / "c" / src
-  buildO oFile srcJob #[] (#["-O2", "-fPIC", "-Werror"] ++ flags) "cc"
+  let srcFile := pkg.dir / "c" / src
+  let srcJob ← inputTextFile srcFile
+  let headers : JobM BuildTrace := do
+    (← localHeaders srcFile).foldlM (fun t h => return t.mix (← computeTrace (TextFilePath.mk h))) BuildTrace.nil
+  buildO oFile srcJob #[] (#["-O2", "-fPIC", "-Werror"] ++ flags) "cc" headers
 
 /-! The flag groups (what follows `-O2 -fPIC -Werror`). No `-x objective-c` for `.m` files:
 `buildO` puts flags after the input, where clang ignores it; the suffix suffices. -/
