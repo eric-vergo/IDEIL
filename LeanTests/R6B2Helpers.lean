@@ -57,6 +57,28 @@ def hexTests (check : Check) : IO Unit := do
     (Hex.hexLower 0xab 4 == "00ab" && Hex.hexLower 0xabc 2 == "abc" && Hex.hexLower 0 0 == "0") ""
   check "hex: Core.Hex.rgbHexUpper" (Hex.rgbHexUpper 1 0xab 255 == "#01ABFF") ""
 
+/-! ## `key = value` files and clamping (B1 §1.5, §1.17) -/
+
+def kvTests (check : Check) : IO Unit := do
+  -- UIConfig refuses a value with `=`; the session and theme files split at the first `=`
+  let c := UIConfig.ofText "sidebarWidth = 33 = 4\ninfoWidth=41\n"
+  check "kv: UIConfig ignores a line with two =" (c.sidebarWidth == ({} : UIConfig).sidebarWidth && c.infoWidth == 41) s!"{c.sidebarWidth}"
+  let ss := Session.ofText "version = 1\nroot = /a=b\ntab = /a=b/x.lean\t3\t4\t5\n"
+  check "kv: session keeps = in values" ((ss.map (·.root)) == some "/a=b" && (ss.map (·.tabs.size)) == some 1 &&
+    (ss.bind (·.tabs[0]?.map (·.path))) == some "/a=b/x.lean") ""
+  let th := ThemeSpec.ofText "name = a = b\n"
+  check "kv: theme keeps = in the name" (th.name == "a = b") th.name
+  -- the BOM, comments, booleans
+  let c2 := UIConfig.ofText "\uFEFFsidebar = true\n# chrome = off\ninfoview = 0\nchrome = maybe\n"
+  check "kv: UIConfig BOM, comment, true/0, bad bool" (c2.sidebar == some true && c2.infoview == some false && c2.chrome == none) ""
+  let ss2 := Session.ofText "\uFEFFversion = 1\nroot = /r\npanelVisible = 1\nsidebar = off\n"
+  check "kv: session BOM and booleans" ((ss2.map (·.panelVisible)) == some true && (ss2.bind (·.sidebar)) == some false) ""
+  check "kv: on/off written" ((UIConfig.toText { sidebar := some true, infoview := some false }).splitOn "\n" |>.any (· == "infoview = off")) ""
+  -- clamping the panes read from the file
+  let cl := UIConfig.clamp { sidebarWidth := 5, infoWidth := 1000, panelRows := some 0 }
+  check "num: UIConfig.clamp to the ranges" (cl.sidebarWidth == UIConfig.sidebarRange.1 && cl.infoWidth == UIConfig.infoRange.2 &&
+    cl.panelRows == some UIConfig.panelRange.1) s!"{cl.sidebarWidth} {cl.infoWidth} {cl.panelRows}"
+
 end R6B2Helpers
 
 open R6B2Helpers in
@@ -69,5 +91,6 @@ def main : IO UInt32 := do
       failed.modify (· + 1)
       IO.eprintln s!"FAIL: {name}{if detail.isEmpty then "" else ": " ++ detail}"
   hexTests check
+  kvTests check
   IO.println s!"b2 helpers: {← passed.get} passed, {← failed.get} failed"
   return if (← failed.get) == 0 then 0 else 1
