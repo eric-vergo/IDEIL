@@ -1417,7 +1417,7 @@ file := "QA-and-review-tools"
 
 : `docs/research/round7/b/blackbox/probe.mjs` (code)
 
-  Round-7 research B, throwaway: loads a blueprint site's Dependency-Graph page in headless
+  A research experiment, throwaway: loads a blueprint site's Dependency-Graph page in headless
   Chromium (light / dark, two sizes), lists the visible elements at the bottom-right corner with
   their colours and takes screenshots (`docs/research/round7/AUTO-BLUEPRINT.md` §7). Why not Lean:
   Node, not Lean: it drives a headless browser (Playwright) over a built static site from outside
@@ -1425,14 +1425,14 @@ file := "QA-and-review-tools"
 
 : `docs/research/round7/b/blackbox/probe2.mjs` (code)
 
-  Round-7 research B, throwaway: the Dependency-Graph page opened as from the site search
+  A research experiment, throwaway: the Dependency-Graph page opened as from the site search
   (`?terms=`), the search-highlight bar's and the graph canvas's boxes and colours, screenshots.
   Why not Lean: Node, not Lean: it drives a headless browser (Playwright) over a built static site
   from outside IDEiL. Licence: Apache-2.0.
 
 : `docs/research/round7/b/texspike/diff.mjs` (code)
 
-  Round-7 research B, throwaway: the TeX spike's differential test: renders each corpus formula
+  A research experiment, throwaway: the TeX spike's differential test: renders each corpus formula
   with the vendored KaTeX in headless Chromium and compares its height, depth and width with the
   Lean spike's output (`docs/research/round7/TEX-RENDERER.md` §4). Why not Lean: Node, not Lean:
   KaTeX is JavaScript and the reference rendering needs a browser (Playwright). Licence:
@@ -1440,7 +1440,7 @@ file := "QA-and-review-tools"
 
 : `docs/research/round7/b/texspike/gen_metrics.py` (code)
 
-  Round-7 research B, throwaway: writes the spike's Metrics.lean, a slice of KaTeX 0.19.1's
+  A research experiment, throwaway: writes the spike's Metrics.lean, a slice of KaTeX 0.19.1's
   fontMetricsData.js (Main-Regular and Math-Italic). Why not Lean: Python because it is a one-off
   text conversion of a third-party JS data file with the standard library, with no build step.
   Licence: Apache-2.0.
