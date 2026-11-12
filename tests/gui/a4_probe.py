@@ -8,7 +8,7 @@ captures taken with `screencapture -l <window id> -o` this script compares that 
 capture's own pixel size: a frame drawn for another size (the stretched old frame of a live resize)
 decodes to another size or loses its sync cells.
 
-    python3 -I tests/gui/a4_probe.py <scale> <png>...
+    python3 -I tests/gui/a4_probe.py <scale> <png>...   (scale: capture pixels per window point)
 
 Prints one line per capture, then a summary; exit 0 iff no capture is stretched (a frame one resize
 step apart, at most 8 px, is counted apart). Run by tests/gui/a4_live_check.sh. Test tooling, never

@@ -146,8 +146,11 @@ documentation page ({cmd}[Go: Open Documentation]), or any address you give
 
 : Lean
 
-  For a page whose address is a Lean link, opens its declaration; on a blueprint page use each
-  node's own Lean link.
+  Opens the Lean declaration the blueprint page documents: the node the address points at (after
+  {cmd}[Blueprint: Reveal in Blueprint] or a link to a node), else the page's nodes. One
+  declaration opens at once; several are listed in a pick, where {kbd}[Enter] opens the selected
+  one. On a page that documents none (the dependency graph, the index, a page of another site) the
+  button is dimmed and its tooltip says so. Each node's own Lean link opens its declaration too.
 
 : Open in Browser
 

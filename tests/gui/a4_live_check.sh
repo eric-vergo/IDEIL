@@ -8,11 +8,13 @@
 # resize and runs its live-resize loop (logged `inLiveResize` 1), nothing leaves the process. While it
 # runs, `screencapture -l <window id>` (passive) takes captures, and tests/gui/a4_probe.py checks in
 # each that the frame shown was drawn for the window's size at that moment (the size probe,
-# IDEIL_GUI_LIVE_MARK=1). Then `zoom` (the green button's animated zoom) and back, with captures.
-#   bash tests/gui/a4_live_check.sh [captures] [off]   (captures per phase, default 20; off:
+# IDEIL_GUI_LIVE_MARK=1). Then `zoom` (the green button's animated zoom) and back, and full screen on and
+# off, with captures.
+#   bash tests/gui/a4_live_check.sh [captures] [off]   (captures per drag, default 20; off:
 #                                                       IDEIL_GUI_LIVE=off, the old behaviour)
 # Needs the GUI lock (/tmp/ideil-gui.lock) held by the caller. Exit 0 iff every capture matched and
-# the live frames ran inside AppKit's live resize. A Retina (2x) display is assumed for the probe.
+# the live frames ran inside AppKit's live resize. Round 6 F-2: the probe's scale (capture pixels per
+# window point) is measured from a first capture, so a 1x display and a Retina one are both checked.
 # Shell, not Lean: it launches the built app and observes it from outside with screencapture and a
 # probe.
 set -u
@@ -29,6 +31,10 @@ export IDEIL_PID=$pid
 for _ in $(seq 1 40); do bash scripts/mac-drive.sh targets >/dev/null 2>&1 && break; sleep 0.5; done
 sleep 1
 read -r wid _ _ w h < <(bash scripts/mac-drive.sh window)
+# the display's scale: a capture's pixel width over the window's width in points (2 on Retina, 1 at 1x)
+screencapture -l "$wid" -o -x "$tmp/scale.png"
+k=$(python3 -I -c "import sys; from PIL import Image; print(max(1, round(Image.open(sys.argv[1]).size[0] / int(sys.argv[2]))))" "$tmp/scale.png" "$w")
+echo "display scale: $k (capture pixels per window point)"
 # shots <dir> <count>: take <count> numbered window captures (c01.png, ...) of window $wid into
 # <dir> with screencapture, back to back.
 shots() { local i; mkdir -p "$1"; for i in $(seq -w 1 "$2"); do screencapture -l "$wid" -o -x "$1/c$i.png"; done; }
@@ -36,12 +42,14 @@ echo "drag $((w - 2)) $((h - 2)) -300 -220 120 25" >>"$inj"; shots "$tmp/shrink"
 read -r _ _ _ w h < <(bash scripts/mac-drive.sh window)
 echo "drag $((w - 2)) $((h - 2)) 300 220 120 25" >>"$inj"; shots "$tmp/grow" "$n"; sleep 1.5
 (shots "$tmp/zoom" 8 &); sleep 0.1; echo zoom >>"$inj"; sleep 2; echo zoom >>"$inj"; sleep 2
+# round 6 F-2: full screen on and off (AppKit's animation), captured the same way
+(shots "$tmp/fullscreen" 8 &); sleep 0.1; echo fullscreen >>"$inj"; sleep 3; echo fullscreen >>"$inj"; sleep 3
 res=0
-for d in shrink grow zoom; do
-  python3 -I tests/gui/a4_probe.py 2 "$tmp/$d"/*.png | tail -1 | sed "s/^/$d: /"
-  python3 -I tests/gui/a4_probe.py 2 "$tmp/$d"/*.png >/dev/null || res=1
+for d in shrink grow zoom fullscreen; do
+  python3 -I tests/gui/a4_probe.py "$k" "$tmp/$d"/*.png | tail -1 | sed "s/^/$d: /"
+  python3 -I tests/gui/a4_probe.py "$k" "$tmp/$d"/*.png >/dev/null || res=1
 done
-[ -n "${A4_KEEP:-}" ] && mkdir -p "$A4_KEEP" && cp -R "$tmp/shrink" "$tmp/grow" "$tmp/zoom" "$tmp/out" "$A4_KEEP/"
+[ -n "${A4_KEEP:-}" ] && mkdir -p "$A4_KEEP" && cp -R "$tmp/shrink" "$tmp/grow" "$tmp/zoom" "$tmp/fullscreen" "$tmp/out" "$A4_KEEP/"
 inlive=$(grep -c '^live .* 1 t=' "$tmp/out"); all=$(grep -c '^live ' "$tmp/out")
 echo "live frames: $all, inside AppKit's live resize: $inlive"
 # the rate over the frames that follow another within 100 ms (the drags and the zoom, not the pauses)

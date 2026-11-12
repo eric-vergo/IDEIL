@@ -47,7 +47,8 @@ expect page 1 count #ideil-bp-banner = 0
 # rebuild fails: the last good build stays, with the failure banner
 key C-p
 type Chapter.lean
-wait 600
+# round 6 F-2: Enter once the pick shows the file (a fixed 600 ms raced the pick under load: Enter on no row)
+expect 10000 picksel ~ Chapter.lean
 key Enter
 expect 10000 tab = Chapter.lean
 key C-End

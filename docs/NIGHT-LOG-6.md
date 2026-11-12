@@ -173,3 +173,9 @@ only).
   fails on main too (1× display). 0 new crash dumps. `docs/status/WP6-B5a.md`.
 - 2026-11-11 19:27 D3a (Opus, `wt-d3a`): Architecture part — 12 chapters + 2 D3b placeholders (~20k words, 35 build-checked Lean examples), docs-coverage module mapping gated 93/93 outside UI/GUI (UI/GUI report-only 11/144); qa.sh PASS 566 s, docs-build PASS (57 pages); captures docs/qa/round7/d3a; `docs/status/WP6-D3a.md`.
 - 2026-11-11 19:48 C1 (Opus, `wt-c1`): style gate — `scripts/style-check.sh` (10 text rules, --list/--enforce/--fix-safe/--explain/--selftest, --package C2a…C2f) + `lake exe ideil-doc-check` (missingDocs exemptions; --tsv for D4); qa.sh stages `style`, `doc-check` report-only, `scripts/style-enforced.txt` empty; counts 11,845 text violations (332 fixable), 3,298 / 7,851 public declarations undocumented; main `5589706` merged, qa.sh PASS 569 s; `docs/STYLE.md`, `docs/review/STYLE-WORKLIST.md`, `docs/status/WP6-C1.md`.
+- 2026-11-11 20:40  F-2 done in `wt-f2` (not merged): QA9-201 … 208 (keys: VS Code's macOS bindings in the key map, menus /
+  palette / references agree; web Lean button; theme sample marks; lean: links need a user gesture, lean:source bounded;
+  five flakes; launch 9 s → 2.7 s (elan's channel lookup); leftovers; a4 live check at 1×, live resize verified at 1×).
+  Main `0ba0aff` merged; R6B5aHit digests key-reference + theme-editor regenerated. qa.sh PASS (639 s), engine run.sh
+  300/0, home-leak clean, gui-regress 0 px, bundle --test, mac-menu-check, mac-smoke PASS, gui-smoke 3 in a row green
+  (one earlier v6_pages tooltip flake). 0 new crash dumps. `docs/status/WP6-F2.md`.

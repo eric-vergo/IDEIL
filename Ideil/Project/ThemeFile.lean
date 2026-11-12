@@ -8,13 +8,14 @@ import Ideil.Project.ConfigDir
 `~/.config/ideil/theme.conf` holds a `ThemeSpec` in the text format of `ThemeSpec.toLines`
 (`docs/THEMES.md`). `IDEIL_THEME` picks the start theme:
 
-* unset: the file if it exists, else the built-in Dark+;
-* `off`: the built-in Dark+, no file is read (the pty harness default);
+* unset: the file if it exists, else the built-in default theme;
+* `off`: the built-in default theme, no file is read (the pty harness default);
 * `dark` / `light`: that preset (the file, if any, is still offered as "Custom");
 * anything else: a path to read instead of the default file (and to save to).
 
-The built-in Dark+ is `none`: each shell then picks its own variant (`State.darkPreset`: the
-GUI's chrome, the 16-colour tokens). Read synchronously at launch (`initialState`); saved by
+The built-in default is `none`: each shell then picks its own variant (`State.darkPreset`: Dark 2026
+in the GUI, its terminal variant on a full-colour terminal, Dark+ on a 256-colour one, the 16-colour
+tokens otherwise; round 5 V2 made Dark 2026 the default, Dark+ before). Read synchronously at launch (`initialState`); saved by
 the shell's `Cmd.io (.saveTheme spec)` job.
 -/
 
