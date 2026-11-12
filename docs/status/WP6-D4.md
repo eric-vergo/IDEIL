@@ -56,7 +56,31 @@ parallel; the docs fingerprint cache (`docs-build.sh`) still skips an unchanged 
 
 ### Final run
 
-(filled in below after the run on the final head)
+`bash scripts/accept.sh` on `5c4d3a8` (main `d18c977` + C2c merged): **ACCEPT PASS (13 checks)**, wall 730 s,
+GUI lock held 125 s, waited 0 s, 0 new crash dumps.
+
+| check | result | seconds | summary |
+|---|---|---|---|
+| build | PASS | 61 | default + every test, GUI and tool executable |
+| qa | PASS | 120 | QA PASS (full): every stage ok, incl. purity, brand, style, doc-check, layer, feature-coverage, **api** |
+| pty | PASS | 456 | 225 tests OK |
+| engine | PASS | 391 | 301 passed, 0 failed |
+| docs-bundle | PASS | 64 | docs-build PASS (347 pages, 75 MB); bundle-app OK |
+| gui-smoke | PASS | 393 | gui-smoke PASS (incl. t1b flow `ownsrc`) |
+| gui-regress | PASS | 148 | goldens 0 px |
+| mac-free | PASS | 117 | MAC SMOKE PASS |
+| bundle-test | PASS | 48 | identity PASS (manifest, IDEiL, ideil-engine, ideil, manual, Info.plist, Credits.html), document, argv, source link PASS (8 expects), worker |
+| menu-check | PASS | 15 | mac-menu-check PASS |
+| mac-locked | PASS | 35 | MAC SMOKE PASS |
+| idle-cpu | PASS | 25 | 20 ms in 10 s idle (0 %) |
+| crashdump | PASS | 5 | 0 new crash dumps |
+
+`accept: wall 730 s; GUI lock held 125 s, waited 0 s for it; IDEIL_TEST_JOBS=8`
+`ACCEPT PASS (13 checks)`
+
+The bundle of this run reads `commit 5c4d3a88ef23-dirty`: the suites running at the same time
+rewrite a tracked timing file while the bundle is assembled, which `-dirty` reports as it should.
+An assembly on a clean tree gives the plain commit (as at 00:33: `d884918f279a`).
 
 ## Real input (bundled app, guarded `mac-drive.sh`, pinned pid, GUI lock; 00:33–00:58)
 
