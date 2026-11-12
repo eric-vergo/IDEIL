@@ -244,5 +244,13 @@ bash scripts/bundle-app.sh --test --dmg          # dist/IDEiL.app and dist/IDEiL
 
 ## (i) Installation
 
-Filled in by R after the installation from the final commit (`docs/status/WP6-R.md`, step 3).
+**`/Applications/IDEiL.app` is the final build** (R step 3, 11:06–11:08): built and installed by
+`bash scripts/bundle-app.sh --dmg --install` from the clean, committed worktree at `4fbab85c`, after acceptance pass 6
+on that same commit ended `ACCEPT PASS (14 checks)`. No IDEiL app from `/Applications` was running. The round-5
+`IDEIL.app` was replaced; `/Applications` holds exactly one IDEiL app. Its `--version`:
+`IDEiL 0.0.1 (commit 4fbab85c6f14, source 30532769904a, Lean 4.35.0, 2026-11-12)`; `codesign --verify --deep
+--strict`: OK. Launched once with the isolation settings and a scratch `HOME`: menu bar present, Help ▸ Documentation
+opened the manual, quit normally. The home guard around the install and the launch: **no change to your
+`~/.config/ideil` or `~/Library/*/*ideil*` (602 paths)**. The dmg is `dist/IDEiL-0.0.1-arm64.dmg` in R's worktree
+(`/Users/eric/Github/IDEIL-wt-r/dist/`, 137 MB). The commits after `4fbab85c` change only documentation.
 

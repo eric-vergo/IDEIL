@@ -289,3 +289,44 @@ forks, incidents, open items, decisions, round 7), `docs/HANDOFF.md` "Round 6 co
 a line in `docs/NIGHT-LOG-6.md`. The rule that no third-party vulnerability is described in the repository: two
 passages written by S6 (`docs/status/WP6-S6.md`, `docs/decisions/WP6-S6-manual-dark-theme.md`) are replaced by the
 embargo sentence (the git history still holds the old text).
+
+## Step 1m: acceptance pass 6 on the commit that was installed (`4fbab85c`, `--force`, 11:01)
+
+| check | result | seconds | summary |
+|---|---|---|---|
+| build | PASS | 2 | 574 + 818 jobs |
+| qa | PASS | 155 | QA PASS (full, 156s), every stage ok |
+| pty | PASS | 140 | Ran 241 tests OK |
+| engine | PASS | 183 | 309 passed, 0 failed |
+| docs-bundle | PASS | 42 | 362 pages; bundle-app OK |
+| gui-smoke / gui-regress | PASS / PASS | 189 / 54 | goldens 0 px |
+| mac-free / bundle-test / menu-check / mac-locked | PASS | 65 / 35 / 11 / 14 | |
+| idle-cpu | PASS | 51 | 70 ms editor, 60 ms web tab per 10 s (0 %) |
+| crashdump | PASS | 5 | 0 new crash dumps |
+| home-guard | PASS | 1 | no change to 602 paths |
+
+`accept: wall 318 s; GUI lock held 113 s, waited 0 s` — **`ACCEPT PASS (14 checks)`**.
+
+## Step 3: installation (11:06–11:08)
+
+- No IDEiL app from `/Applications` was running (`pgrep -fl '/Applications/IDE'`: empty, before and after).
+  `/Applications` held the round-5 build as `IDEIL.app`.
+- From the clean, committed worktree at `4fbab85c` (0 changed files): `bash scripts/bundle-app.sh --dmg --install`
+  → exit 0, `== installed /Applications/IDEiL.app`; `/Applications` now holds exactly one IDEiL app, `IDEiL.app`
+  (the round-5 copy replaced: the file system ignores case).
+- Identity: `/Applications/IDEiL.app/Contents/MacOS/IDEiL --version` = `IDEiL 0.0.1 (commit 4fbab85c6f14, source
+  30532769904a, Lean 4.35.0, 2026-11-12)`, the same as `dist/`; the installed main binary is byte-identical to
+  `dist/`'s; `codesign --verify --deep --strict /Applications/IDEiL.app`: OK.
+- Launched with the isolation settings and a scratch `HOME` (`tools/q.sh start /Applications/IDEiL.app`, `open -n`
+  with `IDEIL_OPEN_ISOLATE`), under the GUI lock (it waited for the other worktree's holder): menu bar `Apple IDEiL
+  File Edit View Go Lean Git Blueprint Terminal Window Help`; Help ▸ Documentation (an AX press on the pinned pid's own
+  menu) opened *The IDEiL Manual* in a web tab (`docs/qa/round7/r/install_help_documentation.png`); quit by the
+  in-process press on the red light: the process was gone 4 s later.
+- **Home guard around the install and the launch** (`scripts/home_guard.py snapshot` before `bundle-app`, `compare`
+  after the quit): **`home-guard: PASS (no change to 602 paths: ~/.config/ideil and ~/Library/*/*ideil* under
+  /Users/eric)`**.
+- The dmg stays at `/Users/eric/Github/IDEIL-wt-r/dist/IDEiL-0.0.1-arm64.dmg` (143,518,453 bytes; `IDEiL.app` and an
+  `Applications` link).
+
+Commits after the install: this status section and the report's (i) only (docs; no source file changed, so the
+shipped source hash `30532769904a` stays valid; the identity names `4fbab85c`).
