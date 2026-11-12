@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "Environment Variables" =>
 %%%
 tag := "environment"
+htmlSplit := .never
 %%%
 
 Environment variables change IDEiL's behaviour for one run, without touching its files: to try
@@ -186,6 +187,10 @@ programs it uses. A path moves the file; `off` neither reads nor writes it.
 * * `IDEIL_DOCS`
   * The folder of the built manual that {menu}[Help ▸ Documentation] serves (by default the one in
     the app); `off` turns it off.
+* * `IDEIL_SOURCE`
+  * The folder of IDEiL's own source that the manual's source links open, read-only (by default
+    the one in the app, else the checkout a binary was built in); `off` turns the links off
+    ({ref "own-source"}[Reading IDEiL's Own Source]).
 * * `IDEIL_GIT`
   * `off`: no git integration.
 * * `IDEIL_QUICKOPEN_IGNORED`

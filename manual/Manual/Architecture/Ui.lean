@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "The User Interface" =>
 %%%
 tag := "arch-ui"
+htmlSplit := .never
 %%%
 
 :::callout "note"

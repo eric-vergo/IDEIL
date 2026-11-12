@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "The Test System" =>
 %%%
 tag := "arch-testing"
+htmlSplit := .never
 %%%
 
 IDEiL is tested in layers, from pure functions to the real app driven by a script, and its
@@ -38,7 +39,7 @@ tag := "arch-testing-layers"
 
 : Stub — `ideil-gui-test` (`LeanTests/Gui.lean` and the modules it runs)
 
-  The GUI shell's own loop on a *stub backend* (`IdeilGui.Stub`), which records what would be
+  The GUI shell's own loop on a *stub backend* ({api}`IdeilGui.Stub`), which records what would be
   drawn and lets the test inject input: the menus, mouse handling, dialogs, the pixel chrome, the
   web tabs, math rendering, the find bar, sessions, themes — each in a test module of its own. The
   stub runs the same code as the real app, and the scripted-GUI step language (below) runs on it
@@ -106,10 +107,11 @@ the terminal editor step by step and turn what they find into a scenario.
 tag := "arch-testing-gui"
 %%%
 
-The macOS app reads a step script from `IDEIL_GUI_SCRIPT` (`IdeilGui.Script`): `wait`, `key`,
+The macOS app reads a step script from `IDEIL_GUI_SCRIPT` ({api}`IdeilGui.Script`): `wait`, `key`,
 `type`, `mouse press|release|drag|wheel` at a cell or *at a named target*, `move`, `menu <Menu>
 <Item>`, `resize`, `shot <png>`, `quit`, and two assertion steps, `expect` and `probe`, which read
-the state and the composed screen of the last frame (`IdeilGui.Probe`: the active tab, the cursor,
+the state and the composed screen of the last frame
+({api}`IdeilGui.Probe`: the active tab, the cursor,
 the overlay, the panel, the messages, the web tabs, …) and wait until a condition holds or fail the
 run. The script's events are injected into the real event loop at frame boundaries; real input
 still flows.
@@ -230,4 +232,5 @@ modules, and `LeanTests/Support`, the shared helpers: the check callback and cou
 builders, mouse helpers, GUI fixtures, temporary directories), `tests/` (fixtures, scenarios, the
 pty suite, the engine and kernel suites, the GUI scripts and goldens, the terminal harness) and
 `scripts/` (the gates and the suite runners). The two production modules written for the tests are
-`IdeilGui.Script` and `IdeilGui.Probe` in the GUI shell, and `IdeilGui.Stub`, the stub backend.
+{api}`IdeilGui.Script` and {api}`IdeilGui.Probe` in the GUI shell, and {api}`IdeilGui.Stub`, the
+stub backend.

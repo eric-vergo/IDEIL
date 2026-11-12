@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "Themes" =>
 %%%
 tag := "themes"
+htmlSplit := .never
 %%%
 
 IDEiL's colours come from a *theme*: a style for each of its 188 colour roles, from the syntax

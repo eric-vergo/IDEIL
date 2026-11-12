@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "The Terminal Panel" =>
 %%%
 tag := "terminal-panel"
+htmlSplit := .never
 %%%
 
 The panel's *Terminal* tab is a shell in the project's folder: run `lake exe cache get`, `git`, a

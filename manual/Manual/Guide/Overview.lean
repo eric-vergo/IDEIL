@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "IDEiL at a Glance" =>
 %%%
 tag := "overview"
+htmlSplit := .never
 %%%
 
 IDEiL is one program with two faces. *IDEiL.app* is a native macOS application: a window with

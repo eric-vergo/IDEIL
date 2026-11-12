@@ -7,12 +7,12 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The manual's stylesheet
 
 Added to every page after Verso's own (`Config.extraCss`, `Main.lean`). It only styles the
-elements of `Manual.Meta` (key caps, menu paths, commands, the landing banner, cards, callouts)
-and the header logo; the page itself keeps the Manual genre's look, including its light and dark
-themes. Colours are variables with light values on `:root` and dark values under the two
-triggers Verso's dark theme uses (`html[data-theme="dark"]`, and `prefers-color-scheme: dark`
-without `data-theme="light"`), so the Light / Dark / Auto switch at the foot of the table of
-contents drives these too.
+elements of `Manual.Meta` (key caps, menu paths, commands, the landing banner, cards, callouts),
+the API reference's source locations (`Manual.ApiMeta`), the build footer and the header logo;
+the page itself keeps the Manual genre's look, including its light and dark themes. Colours are
+variables with light values on `:root` and dark values under the two triggers Verso's dark theme
+uses (`html[data-theme="dark"]`, and `prefers-color-scheme: dark` without `data-theme="light"`), so
+the Light / Dark / Auto switch at the foot of the table of contents drives these too.
 
 The brand colours come from the logo (`mac/logo.png`): a teal-to-navy tile with a gold turnstile.
 -/
@@ -138,6 +138,22 @@ table.tabular th, table.tabular td {
   padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--ideil-border); font-size: 0.93em;
 }
 table.tabular th { text-align: left; background: var(--ideil-surface); }
+
+/* Source locations of the API reference (`Manual.ApiMeta`): inside IDEiL (`data-lean-links`) a
+   link that opens the file read-only, elsewhere the location as text. */
+.ideil-src {
+  margin: 1.2rem 0 -0.6rem; text-align: right; font-size: 0.8em; color: var(--ideil-muted);
+  font-family: var(--verso-code-font-family, monospace);
+}
+.ideil-src-app { display: none; }
+html[data-lean-links] .ideil-src-app { display: inline; }
+html[data-lean-links] .ideil-src-text { display: none; }
+
+/* The build footer of every page; the identity is filled in when the app is bundled. */
+footer.ideil-build {
+  margin: 2.5rem 0 1rem; padding-top: 0.6rem; border-top: 1px solid var(--ideil-border);
+  font-size: 0.8em; color: var(--ideil-muted);
+}
 "#
 
 end IdeilManual

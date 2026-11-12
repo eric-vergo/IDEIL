@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "The Window" =>
 %%%
 tag := "window"
+htmlSplit := .never
 %%%
 
 IDEiL's window is laid out the way VS Code's is, so most of it will look familiar: a title row

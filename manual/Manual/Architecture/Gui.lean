@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "The GUI Shell" =>
 %%%
 tag := "arch-gui"
+htmlSplit := .never
 %%%
 
 :::callout "note"

@@ -21,13 +21,15 @@ open IdeilManual
 #doc (Manual) "The Terminal Layer" =>
 %%%
 tag := "arch-term"
+htmlSplit := .never
 %%%
 
 `Ideil.Term` is everything between IDEiL and a character grid: the `Screen` a frame is drawn into,
 the display width of characters, the escape sequences that put a frame on a terminal, the decoder
 that turns a terminal's input bytes into events, and — for the integrated terminal panel — an
 xterm-compatible emulator and the key encoder that talks back to the program running in it. Only
-`Ideil.Term.Raw` (raw mode, the window size, the crash-recovery shim) and `Ideil.Term.Ansi.write`
+{api}`Ideil.Term.Raw` (raw mode, the window size, the crash-recovery shim) and
+`Ideil.Term.Ansi.write`
 touch the outside world; the rest is pure, and most of it is tested byte for byte.
 
 The layer serves both shells. The terminal editor `ideil` renders a `Screen` as escape sequences;
@@ -136,7 +138,7 @@ open Ideil.Term in
 Only a conservative subset of escape sequences is emitted: cursor position, SGR 0/1/3/4/7 with the
 16 colours, the 256-colour and 24-bit forms when the terminal supports them, erase to end of line,
 the alternate screen, cursor visibility, bracketed paste, mouse (SGR 1006) and focus reporting,
-OSC 52 for the clipboard (base64, `Ideil.Term.Base64`) and OSC 2 for the title.
+OSC 52 for the clipboard (base64, {api}`Ideil.Term.Base64`) and OSC 2 for the title.
 {name}`Ideil.Term.Ansi.Caps` describes what the terminal can show; it comes from
 `IDEIL_COLORS`, else `COLORTERM`, else `TERM` ({name}`Ideil.Term.Ansi.Caps.ofEnv`), and colours a
 terminal cannot show are quantised to the nearest one it can, so themes written in 24-bit colour
@@ -147,7 +149,7 @@ work on a 16-colour terminal.
 tag := "arch-term-input"
 %%%
 
-`Ideil.Term.Input` turns the bytes a terminal sends into {name}`Ideil.Term.InputEvent`s: keys
+{api}`Ideil.Term.Input` turns the bytes a terminal sends into {name}`Ideil.Term.InputEvent`s: keys
 ({name}`Ideil.Term.Key` with {name}`Ideil.Term.Mods` — xterm's `CSI 1;<m>X` modifier parameters,
 `CSI Z` for Shift-Tab, `ESC <char>` for Alt), SGR 1006 mouse reports ({name}`Ideil.Term.Mouse`:
 press, release, drag, the vertical and horizontal wheel), focus reports, and bracketed pastes as
@@ -179,7 +181,8 @@ Ideil.Term.Key.tab ctrl=false sh=true
 The reducer is fed a wider type, the shells' {name}`Ideil.Term.Event`: besides what a terminal can
 say it has a resize, a window close, a clock tick and `app`, the answer of an asynchronous job,
 which carries the user interface's message type. It is therefore defined one layer up, in
-`Ideil.UI.Event` (the name keeps the `Ideil.Term` namespace), and {name}`Ideil.Term.Event.ofInput`
+{api}`Ideil.UI.Event` (the name keeps the `Ideil.Term` namespace), and
+{name}`Ideil.Term.Event.ofInput`
 embeds a decoded event in it; this layer imports nothing of the user interface.
 
 # The Terminal Emulator
@@ -246,7 +249,7 @@ open Ideil.Term in
 tag := "arch-term-raw"
 %%%
 
-`Ideil.Term.Raw` binds the small C shim `c/ideil_term.c`: raw mode on and off (no echo, no line
+{api}`Ideil.Term.Raw` binds the small C shim `c/ideil_term.c`: raw mode on and off (no echo, no line
 buffering, no signals from keys), the window size, and whether a `SIGWINCH` arrived. Raw mode sets
 `VMIN=0, VTIME=1`, so a read of standard input returns after at most 100 ms with or without input;
 the terminal editor's main loop uses that as its clock tick. The shim also installs the signal
@@ -277,27 +280,27 @@ which tests this layer end to end.
 tag := "arch-term-modules"
 %%%
 
-: `Ideil.Term.Screen`
+: {api}`Ideil.Term.Screen`
 
   Colours, styles, cells; the GUI layers (decorations, images, web views, pixel chrome); `Screen`
   and its diff.
 
-: `Ideil.Term.Width`
+: {api}`Ideil.Term.Width`
 
   The display width of characters and the column/width conversions built on it.
 
-: `Ideil.Term.Ansi`, `Ideil.Term.Base64`
+: {api}`Ideil.Term.Ansi`, {api}`Ideil.Term.Base64`
 
   Escape-sequence output, terminal capabilities and colour quantisation; base64 for OSC 52.
 
-: `Ideil.Term.Input`
+: {api}`Ideil.Term.Input`
 
   Keys, modifiers, mouse and the decoder's `InputEvent`; the incremental input decoder.
 
-: `Ideil.Term.Vt`, `Ideil.Term.Encode`
+: {api}`Ideil.Term.Vt`, {api}`Ideil.Term.Encode`
 
   The terminal emulator of the terminal panel; the key encoder back to the pty.
 
-: `Ideil.Term.Raw`
+: {api}`Ideil.Term.Raw`
 
   Raw mode, the window size, `SIGWINCH` and the crash-recovery shim.

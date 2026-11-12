@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "Getting Started" =>
 %%%
 tag := "getting-started"
+htmlSplit := .never
 %%%
 
 This chapter takes you from nothing to editing a Lean project: what IDEiL needs, how to install

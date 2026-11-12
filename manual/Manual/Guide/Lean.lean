@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "Working with Lean" =>
 %%%
 tag := "lean"
+htmlSplit := .never
 %%%
 
 Open a `.lean` file and IDEiL starts checking it: Lean elaborates the file from the top, the

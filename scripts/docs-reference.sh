@@ -162,7 +162,7 @@ def grouped(items):
     return [(ch, groups[ch]) for ch in order]
 
 # ---------------------------------------------------------------- Key Reference
-k = [HEAD, '#doc (Manual) "Key Reference" =>\n%%%\ntag := "key-reference"\n%%%\n']
+k = [HEAD, '#doc (Manual) "Key Reference" =>\n%%%\ntag := "key-reference"\nhtmlSplit := .never\n%%%\n']
 k.append("""Every key binding of IDEiL, generated from the table the editor dispatches keys with, so it is
 always complete. The *App* column shows the keys of IDEiL.app on macOS, as its menus and command
 palette show them; the *Terminal* column the keys of the terminal editor `ideil`. A key marked
@@ -186,7 +186,7 @@ for ch, cs in grouped([c for c in visible if gui_keys(c["key"]) or tui_keys(c["k
     k.append(table(["Command", "App", "Terminal", "See"], rows) + "\n")
 
 # ---------------------------------------------------------------- Command Reference
-d = [HEAD, '#doc (Manual) "Command Reference" =>\n%%%\ntag := "command-reference"\n%%%\n']
+d = [HEAD, '#doc (Manual) "Command Reference" =>\n%%%\ntag := "command-reference"\nhtmlSplit := .never\n%%%\n']
 d.append("""Every command of IDEiL, generated from the editor's command list. Each one is in the command
 palette ({kbd}[Cmd-Shift-P], or {kbd}[F1]) under the name shown here; the table also gives its place in
 the menus and its keys (the *App* keys first, then the *Terminal* ones; the

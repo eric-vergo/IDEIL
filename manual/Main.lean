@@ -22,7 +22,19 @@ configuration:
 * `marked`, the Markdown renderer that docstring hovers use, as a local file: Verso's page
   template loads it from a CDN, which fails offline (IDEiL shows the manual without network), and
   the local copy defines the same global. The copy is the one Verso vendors
-  (`Verso.Code.Highlighted.WebAssets.marked`, MIT).
+  (`Verso.Code.Highlighted.WebAssets.marked`, MIT);
+* three levels of pages (`htmlDepth`): the API reference's module pages sit below its layer pages;
+  the User Guide's and the Architecture's chapters keep their sections on one page
+  (`htmlSplit := .never` in each chapter);
+* the build footer on every page: `IDEiL` and the build identity between two HTML comment
+  markers (`ideil-identity` and its closing one), which say "development build" here and
+  which `scripts/bundle-app.sh` fills in with the identity of the bundle (`scripts/identity.sh
+  html`), and a link to the "This Build" page;
+* `IDEIL_MANUAL_SOURCE_URL` (unset by default): the address of the source in a repository
+  browser, e.g. `https://example.org/ideil/blob/<commit>`. When set, the pages name it in a
+  `<meta name="ideil-source-url">` tag and a small script turns each source location into a link
+  `<url>/<path>#L<line>` when the page is not shown by IDEiL; the table of contents gets a
+  "Source Code" link. Unset, a source location outside IDEiL is plain text.
 -/
 
 open Verso.Genre.Manual
@@ -35,10 +47,37 @@ def logoPath : IO System.FilePath := do
   throw <| IO.userError
     "ideil-manual: mac/logo.png not found (run in manual/ or set IDEIL_MANUAL_LOGO)"
 
-/-- The manual's configuration, with the logo's bytes. -/
-def config (logo : ByteArray) : RenderConfig :=
+/-- The footer of every page (raw HTML; see the module docstring). -/
+def footer : String :=
+  "<footer class=\"ideil-build\">IDEiL <span class=\"ideil-identity\"><!--ideil-identity-->" ++
+  "development build, not stamped<!--/ideil-identity--></span> · " ++
+  "<a href=\"This-Build/\">This build</a></footer>"
+
+/-- The script that links source locations into a repository when one is configured and the page
+is not shown by IDEiL (which marks its pages `data-lean-links` and opens `ideil:` links itself). -/
+def sourceLinkJs : String :=
+  "document.addEventListener('DOMContentLoaded', () => {\n" ++
+  "  const m = document.querySelector('meta[name=\"ideil-source-url\"]');\n" ++
+  "  if (!m || document.documentElement.hasAttribute('data-lean-links')) return;\n" ++
+  "  for (const s of document.querySelectorAll('.ideil-src-text')) {\n" ++
+  "    const a = document.createElement('a');\n" ++
+  "    a.href = m.content.replace(/\\/$/, '') + '/' + s.dataset.path + '#L' + s.dataset.line;\n" ++
+  "    a.textContent = s.textContent; s.replaceChildren(a);\n" ++
+  "  }\n" ++
+  "});\n"
+
+/-- The manual's configuration, with the logo's bytes and the repository address, if any. -/
+def config (logo : ByteArray) (sourceUrl? : Option String) : RenderConfig :=
   let base : RenderConfig := {}
+  let headTags : Array Verso.Output.Html := match sourceUrl? with
+    | some u => #[.text false s!"<meta name=\"ideil-source-url\" content=\"{u}\"/>"]
+    | none => #[]
   { base with
+    htmlDepth := 3
+    extraContents := base.extraContents.push (.text false footer)
+    extraHead := base.extraHead ++ headTags
+    sourceLink := sourceUrl?
+    extraJs := base.extraJs.insert ⟨sourceLinkJs⟩
     logo := some "-verso-data/ideil-logo.png"
     extraCss := base.extraCss.insert ⟨IdeilManual.css⟩
     extraJsFiles := base.extraJsFiles.insert
@@ -51,4 +90,5 @@ def config (logo : ByteArray) : RenderConfig :=
 
 def main (args : List String) : IO UInt32 := do
   let logo ← IO.FS.readBinFile (← logoPath)
-  manualMain (%doc Manual) (options := args) (config := config logo)
+  let url? := (← IO.getEnv "IDEIL_MANUAL_SOURCE_URL").filter (!·.isEmpty)
+  manualMain (%doc Manual) (options := args) (config := config logo url?)
