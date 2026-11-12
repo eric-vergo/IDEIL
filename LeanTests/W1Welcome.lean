@@ -326,7 +326,8 @@ def run (check : Check) : IO Unit := do
           s!"{log.filter (·.startsWith "pick")} {sh.st.tree.root}"
     -- no dialogs (the default stub): the path prompt
     let qr ← Stub.new 140 40
-    let some sq ← step (Stub.backend qr) {} { st := w0, prev := none } | check "W1 stub step 4" false ""; return
+    let some sq ← step (Stub.backend qr) {} { st := w0, prev := none }
+      | check "W1 stub step 4" false ""; return
     qr.events.set #[press 40 5, release 40 5]
     let some sq ← step (Stub.backend qr) {} sq | check "W1 stub step 5" false ""; return
     let some sq ← step (Stub.backend qr) {} sq | check "W1 stub step 6" false ""; return

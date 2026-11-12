@@ -219,7 +219,9 @@ def shellChecks (check : Check) : IO Unit := do
     (!log2.any (·.startsWith "math render") && (log2.filter (·.startsWith "image mem")).size == 2)
         s!"{log2.filter (·.startsWith "image")}"
   r.keys.set #[.char 'z']
-  let some sh ← step b {} (sh.st |> fun st => { sh with st := (st.setBuf (st.buf.setCursor ⟨0, 0⟩)) }) | check "R6M2 shell step 3" false ""; return
+  let some sh ← step b {}
+      (sh.st |> fun st => { sh with st := (st.setBuf (st.buf.setCursor ⟨0, 0⟩)) })
+    | check "R6M2 shell step 3" false ""; return
   let log3 ← Stub.take r
   check "R6M2 stub: a keystroke frame renders nothing" (!log3.any (·.startsWith "math render"))
       s!"{log3.filter (·.startsWith "math")}"

@@ -322,7 +322,8 @@ def panel (check : Check) : IO Unit := do
      ps.any (·.label == "Problems") && ps.any (·.label == "Terminal")) s!"{ps.map (·.label)}"
   let ok := ps.all fun pl =>
     match (VM.Hit.Map.of s).cellAt? (pl.box.x + 2) (pl.box.y + 5) true with
-    | some (c, r) => r == l.panel.y && s.panel.tabAt s.build s.problems.size (c - l.panel.x) == some pl.tab
+    | some (c, r) =>
+        r == l.panel.y && s.panel.tabAt s.build s.problems.size (c - l.panel.x) == some pl.tab
     | none => false
   check "V3 panel: a pill's point → its tab's cell (`Panel.tabAt`)" ok ""
   let ops := PxPanel.ops s
@@ -521,8 +522,10 @@ def overlays (check : Check) : IO Unit := do
   let ok := its.all fun (k, _, b, _) =>
     let hit := ((VM.Hit.Map.of s).cellAt? (b.x + 5) (b.y + 5) true).bind fun (c, r) => l.barHit? c r
     match VM.Named.name k with
-    | "title.back" => hit == some .back | "title.forward" => hit == some .forward | "title.menu" => hit == some .menu
-    | "title.sidebar" => hit == some .sidebar | "title.panel" => hit == some .panel | "title.infoview" => hit == some .infoview
+    | "title.back" => hit == some .back
+    | "title.forward" => hit == some .forward | "title.menu" => hit == some .menu
+    | "title.sidebar" => hit == some .sidebar
+    | "title.panel" => hit == some .panel | "title.infoview" => hit == some .infoview
     | _ => false
   check
       "V3 title: every item's point → its bar cell (`barHit?`), the command center → quick open's \

@@ -312,7 +312,8 @@ def run (check : Check) : IO Unit := do
   let qs := "Toggle Line Comment".toList.foldl (fun s c => (update s (.key (.char c))).1) sh.st
   let gq := geo qs
   pr.events.set #[press (gq.x0 + 3) gq.firstItem, release (gq.x0 + 3) gq.firstItem]
-  let some sh ← step pb {} { sh with st := qs, prev := none } | check "P1 stub step 4" false ""; return
+  let some sh ← step pb {} { sh with st := qs, prev := none }
+    | check "P1 stub step 4" false ""; return
   let log ← Stub.take pr
   check "P1 stub: a press on a row runs it; the palette is gone, the frame shows its effect"
     (sh.st.overlay.isNone && (log.any fun t => t.startsWith "run " && t.contains "-- def a") &&

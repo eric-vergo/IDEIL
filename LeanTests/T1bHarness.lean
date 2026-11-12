@@ -235,7 +235,8 @@ def panelPills (check : Check) (w : Nat := 1280) (h : Nat := 800) : IO Unit := d
   let (r, b) ← V3Chrome.pxShell w h
   let st := { (V3Chrome.guiDocs w h #["/w/a.lean"]) with pxGeom := none }
   let some sh ← IdeilGui.step b {} { st } | return
-  let some sh ← IdeilGui.step b {} { sh with st := (update sh.st (.app (.command .problems))).1 } | return
+  let some sh ← IdeilGui.step b {} { sh with st := (update sh.st (.app (.command .problems))).1 }
+    | return
   let some sh ← IdeilGui.step b {} sh | return
   r.events.set #[.mouse
       { kind := .press, button := .left, col := 0, row := 0, target := "panel.tab:Terminal" },
@@ -252,7 +253,8 @@ def findClose (check : Check) : IO Unit := do
   let (r, b) ← V3Chrome.pxShell 1280 800
   let st := { (V3Chrome.guiDocs 1280 800 #["/w/a.lean"]) with pxGeom := none }
   let some sh ← IdeilGui.step b {} { st } | return
-  let some sh ← IdeilGui.step b {} { sh with st := (update sh.st (.app (.command .find))).1 } | return
+  let some sh ← IdeilGui.step b {} { sh with st := (update sh.st (.app (.command .find))).1 }
+    | return
   let some sh ← IdeilGui.step b {} sh | return
   let had := (PxTargets.find? sh.st "find.close").isSome
   r.events.set #[.mouse

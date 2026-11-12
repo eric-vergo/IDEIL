@@ -470,7 +470,8 @@ def run (check : Check) : IO Unit := do
   check "M1 hwheel: script `mouse hwheel`"
       ((Script.parse "mouse hwheel 3 4 -2\nmouse hwheel 3 4").toOption.map (·.size) == some 2 &&
     (match (Script.parse "mouse hwheel 3 4 -2").toOption with
-      | some #[.input es] => es == #[mouse .wheelLeft 3 4 .none, mouse .wheelLeft 3 4 .none] | _ => false)) ""
+      | some #[.input es] => es == #[mouse .wheelLeft 3 4 .none, mouse .wheelLeft 3 4 .none]
+      | _ => false)) ""
   -- 14. the stub backend: the pointer shape over a dialog button through the real loop, `deco box`
   let pr ← Stub.new 140 40
   let pb := Stub.backend pr

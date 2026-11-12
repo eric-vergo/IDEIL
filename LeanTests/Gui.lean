@@ -261,7 +261,8 @@ def main : IO UInt32 := do
   mr.mouseRef.set #[{ kind := .press, col := 7, row := 1 }]
   mr.events.set #[.resize 70 15]
   mr.sizeRef.set (70, 15)
-  let some sh ← step mb {} { st := typeStr (stateOf "" 60 12) "ab" } | check r "event step" false; return 1
+  let some sh ← step mb {} { st := typeStr (stateOf "" 60 12) "ab" }
+    | check r "event step" false; return 1
   check r "step: resize event"
       (sh.st.cols == 70 && sh.st.rows == 15 && runRows (← Stub.take mr) == List.range 15)
   check r "step: click counted" (sh.lastClick.map (·.2.2.2) == some 1)

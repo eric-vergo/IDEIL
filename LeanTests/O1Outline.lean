@@ -313,7 +313,8 @@ def run (check : Check) : IO Unit := do
   -- Ctrl-T lists the syntactic outline before the answer, and keeps it on an empty answer
   let ct := s1.openOutline
   let labels (s : State) : List String := match s.overlay with
-    | some (.quickPick q) => q.filtered.toList.map fun (p : Nat × Nat) => ((q.items[p.1]?).map PickItem.label).getD ""
+    | some (.quickPick q) => q.filtered.toList.map fun (p : Nat × Nat) =>
+                              ((q.items[p.1]?).map PickItem.label).getD ""
     | _ => []
   check "O1 state: Ctrl-T lists the syntactic outline at once"
       (labels ct == ["Demo", "  one", "  one_eq"]) s!"{labels ct}"

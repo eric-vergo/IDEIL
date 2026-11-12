@@ -71,7 +71,8 @@ unsafe def main (args : List String) : IO UInt32 := do
     tLean := tLean + (t1 - t0)
     tOurs := tOurs + (t2 - t1)
     let (res, detail) := match lr, our with
-      | .ok a, .ok b => if a == b then ("match", a.take 40) else ("MISMATCH", s!"lean {a.quote} ours {b.quote}")
+      | .ok a, .ok b =>
+          if a == b then ("match", a.take 40) else ("MISMATCH", s!"lean {a.quote} ours {b.quote}")
       | .ok _, .error (.unsupported w) => ("unsupported", w)
       | .ok _, .error e => ("error", toString e)
       | .error e, _ => ("lean-error", e)

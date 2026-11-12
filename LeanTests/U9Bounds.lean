@@ -119,7 +119,8 @@ def run (check : Check) : IO Unit := do
   let some sh ← step pb {} sh | check "U9 pointer step 2" false ""; return
   check "U9 pointer: resize-ew one cell left of the sidebar border"
       ((← Stub.take pr).contains "cursor-shape resize-ew") ""
-  let some _ ← step pb {} { sh with st := { sh.st with drag := some .sidebarBorder }, prev := none } | check "U9 drag step" false ""; return
+  let some _ ← step pb {} { sh with st := { sh.st with drag := some .sidebarBorder }, prev := none }
+    | check "U9 drag step" false ""; return
   let log ← Stub.take pr
   check "U9 deco: the dragged border is a thick accent line"
     (log.any fun t => t.startsWith s!"deco vline {l.sidebar.w - 1}" && t.endsWith " thick")

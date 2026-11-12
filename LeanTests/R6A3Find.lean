@@ -110,7 +110,8 @@ def findBar (check : Check) : IO Unit := do
   check "A3 menus: Edit has the two new toggles after Toggle Match Case"
     (let es := MenuTree.guiEntries "Edit"
      match es.findIdx? (·.cmd == some .findToggleCase) with
-     | some i => es[i + 1]?.bind (·.cmd) == some .findToggleWord && es[i + 2]?.bind (·.cmd) == some .findToggleRegex
+     | some i => es[i + 1]?.bind (·.cmd) == some .findToggleWord && es[i + 2]?.bind (·.cmd) ==
+                  some .findToggleRegex
      | none => false) ""
   check "A3 commands: titles" (Command.findToggleWord.title == "Find: Toggle Whole Word" &&
     Command.findToggleRegex.title == "Find: Toggle Regular Expression" &&
@@ -124,12 +125,14 @@ def findBar (check : Check) : IO Unit := do
     (match ts.find? (·.1 == "find.case"), ts.find? (·.1 == "find.word"),
         ts.find? (·.1 == "find.regex"),
         ts.find? (·.1 == "find.input") with
-     | some (_, c), some (_, w), some (_, r), some (_, i) => c.x < w.x && w.x < r.x && i.contains r.x r.y && r.x + r.w ≤ i.x + i.w
+     | some (_, c), some (_, w), some (_, r), some (_, i) =>
+       c.x < w.x && w.x < r.x && i.contains r.x r.y && r.x + r.w ≤ i.x + i.w
      | _, _, _, _ => false) s!"{(ts.filter (·.1.startsWith "find")).map (·.1)}"
   let gr := (cmd gf .findToggleRegex).1
   check "A3 pixel find widget: the regex toggle has the active background while on"
     (match ts.find? (·.1 == "find.regex") with
-     | some (_, r) => (PxFind.ops gr).any (fun | .rect x y _ _ _ _ => x == r.x && y == r.y | _ => false) &&
+     | some (_, r) =>
+       (PxFind.ops gr).any (fun | .rect x y _ _ _ _ => x == r.x && y == r.y | _ => false) &&
          !(PxFind.ops gf).any (fun | .rect x y _ _ _ _ => x == r.x && y == r.y | _ => false)
      | none => false) ""
 
@@ -206,7 +209,8 @@ def web (check : Check) : IO Unit := do
     s!"{(ts.filter (·.1.startsWith "web")).map (·.1)}"
   -- the stub shell: a press on @web:back reaches the view
   let (r, b) ← V3Chrome.pxShell 1440 900
-  let some sh ← IdeilGui.step b {} { st := { g1 with pxGeom := none } } | check "A3 web shell" false ""; return
+  let some sh ← IdeilGui.step b {} { st := { g1 with pxGeom := none } }
+    | check "A3 web shell" false ""; return
   discard <| Stub.take r
   r.events.set #[.mouse
       { kind := .press, button := .left, col := 0, row := 0, target := "web:back" },

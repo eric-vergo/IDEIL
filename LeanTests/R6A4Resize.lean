@@ -29,7 +29,8 @@ open LeanTests.Support (Check)
 /-- The stub shell after one normal frame at `w × h` points (200 %). -/
 private def shellAt (w h : Nat) (st : State) : IO (Stub.Rec × Backend × Shell) := do
   let (r, b) ← V3Chrome.pxShell w h
-  let some sh ← IdeilGui.step b {} { st := { st with pxGeom := none } } | throw (IO.userError "no shell")
+  let some sh ← IdeilGui.step b {} { st := { st with pxGeom := none } }
+    | throw (IO.userError "no shell")
   discard <| Stub.take r
   return (r, b, sh)
 
@@ -114,7 +115,8 @@ def run (check : Check) : IO Unit := do
   -- 5. cells (no pixel chrome): the grid follows `size`
   let rc ← Stub.new 80 24
   let bc := Stub.backend rc
-  let some sc ← IdeilGui.step bc {} { st := { g with pxGeom := none, cols := 80, rows := 24 } } | check "A4 cells" false ""; return
+  let some sc ← IdeilGui.step bc {} { st := { g with pxGeom := none, cols := 80, rows := 24 } }
+    | check "A4 cells" false ""; return
   discard <| Stub.take rc
   rc.sizeRef.set (100, 30)
   let lc ← IdeilGui.liveResize bc sc

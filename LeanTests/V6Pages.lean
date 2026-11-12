@@ -329,7 +329,8 @@ before it (the shell's hover elsewhere): the shell after it. -/
 def pressCold (st : State) (n : String) : IO (Option State) := do
   let (r, b) ← pxShell 1440 900
   let some sh ← IdeilGui.step b {} { st := { st with pxGeom := none } } | return none
-  let some sh ← IdeilGui.step b {} { sh with st := { sh.st with hoverPt := some (700, 450) } } | return none
+  let some sh ← IdeilGui.step b {} { sh with st := { sh.st with hoverPt := some (700, 450) } }
+    | return none
   r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := n },
     .mouse { kind := .release, button := .left, col := 0, row := 0, target := n }]
   let some sh ← IdeilGui.step b {} sh | return none
@@ -350,7 +351,8 @@ def pressNoMove (check : Check) : IO Unit := do
     ("toast close", { base with message := "hello" }, "toast.close", fun st => st.message.isEmpty)]
   for (what, st, n, ok) in cases do
     match ← pressCold st n with
-    | some st' => check s!"V6 press without a prior move: {what} (@{n}) acts on the press point" (ok st') s!"{st'.message}"
+    | some st' => check s!"V6 press without a prior move: {what} (@{n}) acts on the press point"
+                   (ok st') s!"{st'.message}"
     | none => check s!"V6 press without a prior move: {what}" false "no shell"
 
 /-- The infoview's redraw cost with 200 hypotheses (printed; the brief's measure). -/

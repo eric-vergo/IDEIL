@@ -49,7 +49,8 @@ def run (check : Check) : IO Unit := do
     check "title: dirty shows •" (log.contains "title a.lean • — IDEiL") s!"{log}"
     -- 2. recovery copy: written `recoveryMs` after the dirty edit, removed on save
     let rp := recoveryPath file
-    let some sh ← step tb {} { sh with recoveryMs := 0, changed := true } | check "recovery step" false ""; return
+    let some sh ← step tb {} { sh with recoveryMs := 0, changed := true }
+      | check "recovery step" false ""; return
     let written ← rp.pathExists
     let text ← if written then IO.FS.readFile rp else pure ""
     check "recovery: written after the dirty edit" (written && text == "xdef a := 1\n")
@@ -430,7 +431,8 @@ def run (check : Check) : IO Unit := do
     let (g26l, _) := Command.run .themeLight g26
     let tpl ← Stub.new 100 30
     let some sh26 ← step (Stub.backend tpl) {} { st := g26 } | check "palette step" false ""; return
-    let some _ ← step (Stub.backend tpl) {} { sh26 with st := g26l } | check "palette step 2" false ""; return
+    let some _ ← step (Stub.backend tpl) {} { sh26 with st := g26l }
+      | check "palette step 2" false ""; return
     check "palette: a theme change sends the new palette once (V2)"
       ((← tpl.palRef.get).map (·.getD 1 0 |> Palette.hexOf) == #["#121314", "#FFFFFF"])
           s!"{(← tpl.palRef.get).map (·.map Palette.hexOf)}"
