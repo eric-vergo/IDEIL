@@ -1,9 +1,13 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Core.Buffer
 
 /-!
-# Word deletion (WP2-P2b)
+# Word deletion
 
-Word boundaries are `Buffer.wordLeft/wordRight` (WP2-C), whose word class follows Lean
+Word boundaries are `Buffer.wordLeft/wordRight`, whose word class follows Lean
 identifiers: letters of any script, digits, `_`, `'`, `!`, `?` and subscripts, so `h₁` and
 `α'` are one word each; a run of other symbols is a word of its own.
 -/

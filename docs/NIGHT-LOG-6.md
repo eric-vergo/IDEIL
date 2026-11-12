@@ -224,3 +224,4 @@ only).
   dump identical to the base except `runCmd`/`runJob`; names 1076/2980/349 identical; R6B5aHit identical;
   layer PASS, 2 Shell rows. Build time unchanged within noise (importers still use the umbrellas). Main
   `569a842` merged: accept.sh ACCEPT PASS (13 checks, 407 s), 0 new crash dumps. `docs/status/WP6-B5j.md`.
+- C2a (Sonnet, `wt-c2a`): style pass over `Ideil/Core`, `Edit`, `Lang`, `Term`, `Rt`, `Kernel` (54 files) and the abbreviation generator's header: header, module-doc, line-length, ticket and doc gates 0 (was 55, 1, 104, 109, 557); comparator identical for all files, name lists identical (1076, 2980, 349), docs-build PASS, accept.sh ACCEPT PASS (13 checks). `docs/status/WP6-C2a.md`.
