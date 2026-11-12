@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Eric Vergo. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo
+-/
 import Ideil.Core.Buffer
 
 /-!
@@ -10,14 +15,14 @@ Loading strips one final `\n` (remembered in `finalNewline`) so a file of
 N newline-terminated lines shows N lines. Saving adds it back.
 See `docs/decisions/WP-01-final-newline.md`.
 
-WP-08:
+The rules the record carries:
 * CRLF files (`crlf`): `\r\n` is a line ending on load, and every `\n` is written
-  back as `\r\n` on save (QA1-04).
+  back as `\r\n` on save.
 * `mtime` is the modification time seen at load / last save; `save` refuses to
-  overwrite a file whose mtime changed since then unless `force` (QA1-07).
+  overwrite a file whose mtime changed since then unless `force`.
 * A file that cannot be read (not UTF-8, a directory, no permission) opens as an
-  empty buffer with `loadError` set; saving it is refused (QA1-14).
-* An existing empty file stays empty on save (QA1-18).
+  empty buffer with `loadError` set; saving it is refused.
+* An existing empty file stays empty on save.
 -/
 
 namespace Ideil.Core

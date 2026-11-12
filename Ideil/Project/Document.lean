@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Eric Vergo. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo
+-/
 import Ideil.Core.Document
 import Ideil.Rt.IO
 
@@ -40,7 +45,8 @@ def load (path : System.FilePath) : IO (Document × Buffer) := do
       return ({ path, displayName, finalNewline := nl, existed := true, crlf,
                 mtime := ← mtimeOf path }, b)
     catch e =>
-      return ({ path, displayName, existed := true, loadError := some (← loadErrorText path e) }, {})
+      let loadError := some (← loadErrorText path e)
+      return ({ path, displayName, existed := true, loadError }, {})
   else
     return ({ path, displayName }, {})
 

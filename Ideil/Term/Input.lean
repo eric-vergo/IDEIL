@@ -78,7 +78,9 @@ deriving Repr, BEq, Inhabited
 focus report. The shells' `Event` (`Ideil.UI.Event`) has a constructor of the same name and
 arguments for each. -/
 inductive InputEvent where
+  /-- A key with its modifiers. -/
   | key (k : Key) (mods : Mods := {})
+  /-- An SGR 1006 mouse report. -/
   | mouse (m : Mouse)
   /-- DECSET 1004 focus report: `CSI I` / `CSI O` (GUI: never). -/
   | focus (gained : Bool)
