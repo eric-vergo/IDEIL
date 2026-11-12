@@ -5,7 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Rt.IO
 
 /-!
-# The standalone web viewer for the terminal `ideil` (round 5 B8)
+# The standalone web viewer for the terminal `ideil`
 
 `Blueprint: Open` in the terminal shows the site in `ideil-gui --viewer <url>`: one native window,
 one web view, no editor. The viewer writes one line per event on its stdout (`kind\tid\targ`, the
@@ -14,10 +14,9 @@ this module starts it with a pipe on its stdout and hands the lines to the termi
 (`AppJob.viewerNext`, a job per line).
 
 `available` says whether a window can appear: `IDEIL_VIEWER` is not `off` (`force`: tests, no
-check but the binary), no `SSH_CONNECTION`,
-`launchctl managername` is `Aqua` (a GUI login session), and an `ideil-gui` binary exists
-(`IDEIL_GUI_BIN`, else beside the running executable, else `/Applications/IDEiL.app`). Otherwise
-the caller falls back to the browser.
+check but the binary), no `SSH_CONNECTION`, `launchctl managername` is `Aqua` (a GUI login
+session), and an `ideil-gui` binary exists (`IDEIL_GUI_BIN`, else beside the running executable,
+else `/Applications/IDEiL.app`). Otherwise the caller falls back to the browser.
 -/
 
 namespace Ideil.Project.Viewer
@@ -31,7 +30,8 @@ def binary? : IO (Option System.FilePath) := do
     return if ← fileExists p then some p else none
   let here ← try some <$> IO.appPath catch _ => pure none
   let cands : List System.FilePath :=
-    (here.bind (·.parent) |>.map (· / "ideil-gui") |>.toList) ++ [⟨"/Applications/IDEiL.app/Contents/MacOS/IDEiL"⟩]
+    (here.bind (·.parent) |>.map (· / "ideil-gui") |>.toList) ++
+      [⟨"/Applications/IDEiL.app/Contents/MacOS/IDEiL"⟩]
   for c in cands do
     if ← fileExists c then return some c
   return none
@@ -41,7 +41,8 @@ def available : IO Bool := do
   let v ← getEnv "IDEIL_VIEWER"
   if v == some "off" then return false
   if (← binary?).isNone then return false
-  if v == some "force" then return true  -- tests: a fake viewer (`IDEIL_GUI_BIN`) without the checks
+  -- tests: a fake viewer (`IDEIL_GUI_BIN`) without the checks
+  if v == some "force" then return true
   if ((← getEnv "SSH_CONNECTION").getD "") != "" then return false
   let out ← try
       let c ← spawn { cmd := "/bin/launchctl", args := #["managername"], stderr := .null }

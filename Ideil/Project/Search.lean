@@ -6,17 +6,26 @@ import Ideil.Rt.IO
 import Ideil.Project.Document
 import Ideil.Project.Tree
 import Ideil.UI.Search
-import Ideil.UI.Sorries  -- round 4 B5
+import Ideil.UI.Sorries
 
 /-!
-# Project-wide search and replace: the file system side (WP3-U5)
+# Project-wide search and replace: the file system side
 
 `searchFiles` walks the workspace (`Tree.walk`, which skips `.lake`, `.git`, `node_modules` and
 the hidden suffixes) and runs the find bar's search (`Search.inLines`) over every text file: a
 file over `maxBytes`, with a NUL byte in its first 8 KiB, or not valid UTF-8 is skipped. It stops
 at `cap` hits, and early when `live` says a newer search started. `replaceOnDisk` loads each file
 with `Document.load` and writes it with `Document.save`, so CRLF line endings and the final
-newline stay as they were. The shell runs both on a job thread (`App.runCmd`).
+newline stay as they were. The shell runs both on a job thread (`App.runCmd`). The module also
+finds where a declaration is defined (`findDecl`) and lists the `sorry`s of the workspace
+(`sorryHits`).
+
+## Main definitions
+
+* `searchFiles`, `replaceOnDisk`: project-wide search and replace.
+* `filesMentioning`: how many files mention an identifier.
+* `findDecl`: the file and line declaring a name.
+* `sorryHits`: every `sorry` of the workspace.
 -/
 
 namespace Ideil.Project.Search
@@ -63,7 +72,7 @@ def searchFiles (root : System.FilePath) (q : SearchQuery) (cap : Nat := 2000)
     if cut then return (Search.sortHits out, true)
   return (Search.sortHits out, false)
 
-/-- F (QA6-503): how many `.lean` files under `root` other than `exclude` mention `name` as a
+/-- How many `.lean` files under `root` other than `exclude` mention `name` as a
 whole identifier (`Search.mentionsWord`, on the text on disk). -/
 def filesMentioning (root : System.FilePath) (name : String) (exclude : System.FilePath)
     (maxBytes : Nat := 2_000_000) : IO Nat := do
@@ -80,7 +89,8 @@ def filesMentioning (root : System.FilePath) (name : String) (exclude : System.F
 /-- Replace the hits by `r` in their files on disk (each file loaded and saved once; `$1` / `$&`
 expanded when `q` is a regular expression). A hit whose line changed since the search is skipped.
 Returns the number of files changed and of hits replaced. -/
-def replaceOnDisk (edits : Array SearchHit) (r : String) (q : SearchQuery := {}) : IO (Nat × Nat) := do
+def replaceOnDisk (edits : Array SearchHit) (r : String) (q : SearchQuery := {}) :
+    IO (Nat × Nat) := do
   let mut files := 0
   let mut hits := 0
   for (p, hs) in Search.byFile edits do
@@ -99,12 +109,13 @@ end Ideil.Project.Search
 
 namespace Ideil.Project.Search
 
-/-! ## Round 4 B2: where is declaration `name`? (the blueprint reader's `Lean:` links) -/
+/-! ## Where is declaration `name`? -/
 
 /-- Find the declaration `name` (fully qualified, as the manifest writes it) in the `.lean` files
 under `root` (`Search.declLine?` per file, in path order): the first file declaring `name` itself,
 else the first weak match. `(path, 0-based line)`. -/
-def findDecl (root : System.FilePath) (name : String) (maxBytes : Nat := 2_000_000) : IO (Option (System.FilePath × Nat)) := do
+def findDecl (root : System.FilePath) (name : String) (maxBytes : Nat := 2_000_000) :
+    IO (Option (System.FilePath × Nat)) := do
   if name.isEmpty then return none
   let files ← Ideil.Project.Tree.walk root
   let files := files.qsort (· < ·)
@@ -123,13 +134,14 @@ end Ideil.Project.Search
 
 namespace Ideil.Project.Search
 
-/-! ## Round 4 B5: every `sorry` of the workspace (the panel's Sorries tab) -/
+/-! ## Every `sorry` of the workspace (the panel's Sorries tab) -/
 
 open Ideil.UI in
 /-- The `sorry` hits of the `.lean` files under `root` (`Tree.walk`: `.lake`, `.git`, hidden
 files skipped), scanned with `Sorries.scanLines` (comments and strings skipped); each hit carries
 its enclosing declaration's name. Sorted by path; at most `cap` hits. -/
-def sorryHits (root : System.FilePath) (cap : Nat := 5000) (maxBytes : Nat := 2_000_000) : IO (Array SorryHit) := do
+def sorryHits (root : System.FilePath) (cap : Nat := 5000) (maxBytes : Nat := 2_000_000) :
+    IO (Array SorryHit) := do
   let files ← Ideil.Project.Tree.walk root
   let files := files.qsort (· < ·)
   let mut out : Array SorryHit := #[]
@@ -139,7 +151,8 @@ def sorryHits (root : System.FilePath) (cap : Nat := 5000) (maxBytes : Nat := 2_
     let p := root / rel
     let some lines ← textLines? p maxBytes | continue
     for (l, c) in Sorries.scanLines lines do
-      out := out.push { path := p, line := l, col := c, text := lines.getD l "", decl := Sorries.declBefore lines l }
+      out := out.push { path := p, line := l, col := c, text := lines.getD l "",
+                        decl := Sorries.declBefore lines l }
   return out
 
 end Ideil.Project.Search

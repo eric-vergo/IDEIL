@@ -8,12 +8,18 @@ import Ideil.UI.Commands
 import Ideil.Project.ConfigDir
 
 /-!
-# UI config file (WP3-U9)
+# UI config file
 
 `~/.config/ideil/config` holds a `UIConfig` (`Ideil/UI/Config.lean`): pane widths, the panel
 height and which panes are shown. `IDEIL_CONFIG` overrides the path; `IDEIL_CONFIG=off` reads and
 writes nothing (the pty harness default). Read synchronously at launch (`initialState`); written
 by the shell's `Cmd.io (.saveConfig cfg)` job, which the reducer sends 2 s after the last change.
+The module also keeps the palette's list of recently used commands, in a sibling file.
+
+## Main definitions
+
+* `path`, `load`, `save`: the config file.
+* `commandsPath`, `loadCommands`, `saveCommands`: the recently used commands.
 -/
 
 namespace Ideil.Project.Config
@@ -21,12 +27,14 @@ namespace Ideil.Project.Config
 open Ideil.UI
 
 /-- The file to read and save; `none` with `IDEIL_CONFIG=off` or no `HOME`. -/
-def pathFor (env home : Option String) : Option System.FilePath := ConfigDir.resolve env home "config"
+def pathFor (env home : Option String) : Option System.FilePath :=
+  ConfigDir.resolve env home "config"
 
 /-- Set by the test executables (they cannot set `IDEIL_CONFIG=off` for themselves): no config
 file is read or written. -/
 initialize disabled : IO.Ref Bool ← IO.mkRef false
 
+/-- The config file in use, from the environment (`none`: off, or `disabled` is set). -/
 def path : IO (Option System.FilePath) := do
   if ← disabled.get then return none
   return pathFor (← IO.getEnv "IDEIL_CONFIG") (← IO.getEnv "HOME")
@@ -36,13 +44,13 @@ def load : IO (Option (Option UIConfig)) := do
   let some f ← path | return none
   return some ((← ConfigDir.readText? f).map UIConfig.ofText)
 
-/-- Write `c`; `false` when there is no file (`off`) or the write failed. F-4 (QA6-407): also
-the path it used (for the message), `""` with `off`. -/
+/-- Write `c`; `false` when there is no file (`off`) or the write failed. Also returns the path it
+used (for the message), `""` with `off`. -/
 def save (c : UIConfig) : IO (Bool × String) := do
   let some f ← path | return (false, "")
   return (← ConfigDir.writeText f c.toText, f.toString)
 
-/-! ## Round 4 W3: the palette's recently used commands
+/-! ## The palette's recently used commands
 
 `~/.config/ideil/commands`, the sibling of the config file (`IDEIL_CONFIG=<dir>/config` →
 `<dir>/commands`): one `Command.key` per line, newest first, at most 10. Governed by
@@ -54,6 +62,7 @@ def commandsPathFor (config : System.FilePath) : System.FilePath :=
   | some d => d / "commands"
   | none => "commands"
 
+/-- The commands file in use (`none`: config files are off). -/
 def commandsPath : IO (Option System.FilePath) := do
   return (← path).map commandsPathFor
 

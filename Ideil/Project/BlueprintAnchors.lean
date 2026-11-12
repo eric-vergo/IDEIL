@@ -3,19 +3,35 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.BlueprintManifest
-import Ideil.Project.ConfigDir  -- round 6 F-2: `canonical` (a `lean:source` path stays in the project)
+import Ideil.Project.ConfigDir
 import Ideil.Core.Path
 
 /-!
-# Blueprint node of a declaration (round 5 B8, "Reveal in Blueprint")
+# Blueprint node of a declaration
 
-The verso-blueprint fork's source anchors (`docs/decisions/WP5-S3-anchors.md`): the root element
-of every node facet with Lean references carries `data-lean-decls="<Name1> <Name2>"` and the
-node's `id`. `findNode root dir name` scans the site's `.html` pages for the first such element
-naming `name` and returns the page (relative to the site, `/`-separated) and the `id`.
+The verso-blueprint fork's source anchors: the root element of every node facet with Lean
+references carries `data-lean-decls="<Name1> <Name2>"` and the node's `id`. This module finds the
+node of a declaration in a built site ("Reveal in Blueprint"), lists the declarations of a page,
+locates the site's "Ready to Prove" page, and resolves a `lean:source` link of a page to a file
+of the project. It is used by the Blueprint viewer and its commands.
+
+## Main definitions
+
+* `findNode`: scans the site's `.html` pages for the first element naming a declaration and
+  returns the page (relative to the site, `/`-separated) and the `id`.
+* `declsInPage`, `pageDecls`: every anchored element of one page, with its names.
+* `readyPage`: the site's "Ready to Prove" page.
+* `resolveSource`: the file a source anchor may open, never one outside the project.
+
+## Implementation notes
 
 Fallback for sites built with upstream verso-blueprint (no page has the attribute): the manifest
 (`Project.BlueprintManifest`, `codeData.externalDecls`), whose node knows its page and anchor.
+
+## References
+
+* `docs/decisions/WP5-S3-anchors.md`: the source anchors of the verso-blueprint fork.
+* `docs/decisions/WP6-F2-web-links.md`: which source paths a page's link may open.
 -/
 
 namespace Ideil.Project.BlueprintAnchors
@@ -24,7 +40,8 @@ open Ideil.Rt.IO
 
 /-- HTML attribute unescaping (the entities verso writes). -/
 def unescape (s : String) : String :=
-  ((((s.replace "&quot;" "\"").replace "&#39;" "'").replace "&lt;" "<").replace "&gt;" ">").replace "&amp;" "&"
+  ((((s.replace "&quot;" "\"").replace "&#39;" "'").replace "&lt;" "<").replace "&gt;" ">").replace
+    "&amp;" "&"
 
 /-- The names of a `data-lean-decls` value: space separated, a `«…»` part (Lean's escaping) may
 contain spaces. -/
@@ -61,7 +78,7 @@ def idInPage (html name : String) : Option String := Id.run do
     before := p
   return none
 
-/-- Round 6 F-2: every element of one page's text that carries `data-lean-decls`, in document
+/-- Every element of one page's text that carries `data-lean-decls`, in document
 order: its `id` (empty when it has none) and its names. A node's statement and proof facets
 share the `id`, so a later element with the same `id` adds its names to the first. -/
 def declsInPage (html : String) : Array (String × Array String) := Id.run do
@@ -81,7 +98,7 @@ def declsInPage (html : String) : Array (String × Array String) := Id.run do
     | none => out := out.push (id, names)
   return out
 
-/-- Round 6 F-2: `declsInPage` of the page file `path` (`#[]` when it cannot be read). -/
+/-- `declsInPage` of the page file `path` (`#[]` when it cannot be read). -/
 def pageDecls (path : System.FilePath) : IO (Array (String × Array String)) := do
   return declsInPage (← try readFile path catch _ => pure "")
 
@@ -113,13 +130,15 @@ def findNode (_root dir : System.FilePath) (name : String) : IO (Option (String 
   try Ideil.Project.BlueprintManifest.findNode dir name catch _ => pure none
 
 /-- Whether a page is the fork's "Ready to Prove" page (`{blueprint_work_queue}`: its list is a
-`class="bp_work_queue"` element; every page has the class in its inline CSS, never as an attribute). -/
+`class="bp_work_queue"` element; every page has the class in its inline CSS, never as an
+attribute). -/
 def isReadyPage (html : String) : Bool :=
-  (html.splitOn "class=\"bp_work_queue\"").length > 1 || (html.splitOn "class=\"bp_work_queue ").length > 1
+  (html.splitOn "class=\"bp_work_queue\"").length > 1 ||
+    (html.splitOn "class=\"bp_work_queue ").length > 1
 
-/-- Round 5 B7: the site's "Ready to Prove" page (relative, `/`-separated): `Ready-to-Prove/index.html`
-when it is that page (the fork's default title), else the first page that is. `none`: the site has
-none (upstream verso-blueprint, or a blueprint without `{blueprint_work_queue}`). -/
+/-- The site's "Ready to Prove" page (relative, `/`-separated): `Ready-to-Prove/index.html` when
+it is that page (the fork's default title), else the first page that is. `none`: the site has none
+(upstream verso-blueprint, or a blueprint without `{blueprint_work_queue}`). -/
 def readyPage (dir : System.FilePath) : IO (Option String) := do
   let guess := "Ready-to-Prove/index.html"
   if ← fileExists (dir / guess) then
@@ -129,25 +148,25 @@ def readyPage (dir : System.FilePath) : IO (Option String) := do
     if isReadyPage html then return some r
   return none
 
-/-- Round 6 F-2 (QA9-204): whether file `p` lies inside directory `base`, both with their symbolic
-links resolved (`ConfigDir.canonical`), so a link inside the project to elsewhere does not count. -/
+/-- Whether file `p` lies inside directory `base`, both with their symbolic links resolved
+(`ConfigDir.canonical`), so a link inside the project to elsewhere does not count. -/
 def within (base p : System.FilePath) : IO Bool := do
   let b ← Ideil.Project.ConfigDir.canonical base.toString
   let q ← Ideil.Project.ConfigDir.canonical p.toString
   return q.startsWith (Ideil.Core.Path.withSlash b)
 
-/-- Round 6 F-2 (QA9-204): a `lean:source` path IDEiL may open: relative, no `..` part, no `~`,
-backslash or NUL, a `.lean` file. -/
+/-- Whether `rel` is a `lean:source` path IDEiL may open: relative, no `..` part, not starting
+with `~`, no backslash or NUL, a `.lean` file. -/
 def sourceRelOk (rel : String) : Bool :=
-  !rel.isEmpty && !rel.startsWith "/" && !rel.startsWith "~" && !rel.contains '\\' && !rel.contains '\x00' &&
-    !(rel.splitOn "/").contains ".." && rel.endsWith ".lean"
+  !rel.isEmpty && !rel.startsWith "/" && !rel.startsWith "~" && !rel.contains '\\' &&
+    !rel.contains '\x00' && !(rel.splitOn "/").contains ".." && rel.endsWith ".lean"
 
 /-- The file of a source anchor's module-relative path `rel` (`Cayley/Soundness/X.lean`): under
 `root`, under one of its top-level directories (a package checked out beside the root, such as
-Noperthedron's `Noperthedron/`), or under `.lake/packages/*`. Round 6 F-2 (QA9-204,
-`docs/decisions/WP6-F2-web-links.md`): only a path `sourceRelOk` accepts, and only a file inside
-the root (for the first two) or inside that package's directory (`within`, links resolved); any
-other path is `none`, so a page's link cannot open a file outside the project and its packages. -/
+Noperthedron's `Noperthedron/`), or under `.lake/packages/*`. Only a path `sourceRelOk` accepts,
+and only a file inside the root (for the first two) or inside that package's directory (`within`,
+links resolved); any other path is `none`, so a page's link cannot open a file outside the project
+and its packages. -/
 def resolveSource (root : System.FilePath) (rel : String) : IO (Option System.FilePath) := do
   if !sourceRelOk rel then return none
   let ok (base p : System.FilePath) : IO Bool := do return (← fileExists p) && (← within base p)

@@ -6,7 +6,7 @@ import Ideil.Rt.IO
 import Ideil.Project.ConfigDir
 
 /-!
-# Scratchpad history file (round 4 B6)
+# Scratchpad history file
 
 `~/.config/ideil/scratch` holds the scratchpad's command history: one command per line, oldest
 first, at most `histMax` (200). `IDEIL_SCRATCH_HISTORY=<path>` uses another file,
@@ -19,12 +19,14 @@ the test bundle default); the test executables set `disabled`. Read by the shell
 namespace Ideil.Project.ScratchFile
 
 /-- The file to read and save; `none` with `IDEIL_SCRATCH_HISTORY=off` or no `HOME`. -/
-def pathFor (env home : Option String) : Option System.FilePath := ConfigDir.resolve env home "scratch"
+def pathFor (env home : Option String) : Option System.FilePath :=
+  ConfigDir.resolve env home "scratch"
 
 /-- Set by the test executables (they cannot set `IDEIL_SCRATCH_HISTORY=off` for themselves):
 no history file is read or written. -/
 initialize disabled : IO.Ref Bool ← IO.mkRef false
 
+/-- The history file in use, from the environment (`none`: off, or `disabled` is set). -/
 def path : IO (Option System.FilePath) := do
   if ← disabled.get then return none
   return pathFor (← IO.getEnv "IDEIL_SCRATCH_HISTORY") (← IO.getEnv "HOME")

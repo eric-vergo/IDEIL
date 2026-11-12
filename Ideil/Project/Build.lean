@@ -6,20 +6,34 @@ import Ideil.Project.Workspace
 import Ideil.Rt.IO
 
 /-!
-# `lake build` runner (WP-05), generalised to the blueprint (round 4 B1)
+# `lake build` runner
 
-`start ws` spawns the workspace toolchain's `lake build` in the root (through
-`Ideil.Rt.IO.spawn`, WP-09) and returns at once. Two background tasks append stdout and stderr lines to one
-ref as they arrive; a third waits for the exit code. The UI thread reads
-`Run.snapshot` from `Hooks.poll` (it only reads refs, so it never blocks).
+Runs the workspace toolchain's `lake` in the project root as a background process and collects its
+output, for the Build panel and the blueprint commands. A `Run` is a handle on one such process:
+the UI thread reads it with `Run.snapshot` from `Hooks.poll`, which only reads refs and never
+blocks.
 
-`parseLocation` recognises both `error: Path/File.lean:6:8: msg` (Lake's log
-prefix) and `Path/File.lean:6:8: error: msg` (plain `lean`).
+## Main definitions
 
-Round 4 B1: `startWith ws kind sub` runs any `lake <sub>`; `BuildKind.blueprint` is `lake exe vbp
-build --verbose`, `.blueprintServe` the same with `--serve` (the embedded preview server prints
-`Preview URL: http://127.0.0.1:<port>/`, kept in `Run.url`). `Run.cancel` ends a run and its
-descendants (SIGTERM, 300 ms later SIGKILL; exit code 130, a last line `cancelled`).
+* `start`, `startWith`: spawn `lake build` (or any `lake <sub>`) and return at once. Two background
+  tasks append stdout and stderr lines to one ref as they arrive; a third waits for the exit code.
+* `Run.cancel`: ends a run and its descendants.
+* `parseLocation`, `parseOutput`: the `file:line:col` diagnostics of the output.
+* `startBlueprint`: a blueprint build, one-shot or through a resident session.
+
+## Implementation notes
+
+`parseLocation` recognises both `error: Path/File.lean:6:8: msg` (Lake's log prefix) and
+`Path/File.lean:6:8: error: msg` (plain `lean`).
+
+`BuildKind.blueprint` is `lake exe vbp build --verbose`, `.blueprintServe` the same with `--serve`
+(the embedded preview server prints `Preview URL: http://127.0.0.1:<port>/`, kept in `Run.url`).
+`Run.cancel` ends a run and its descendants (SIGTERM, 300 ms later SIGKILL; exit code 130, a last
+line `cancelled`).
+
+## References
+
+* `docs/decisions/WP6-F1-resident-idle.md`: the idle timeout of the resident session.
 -/
 
 namespace Ideil.Project
@@ -28,10 +42,13 @@ namespace Ideil.Project
 structure BuildError where
   /-- Path as printed (relative to the workspace root unless absolute). -/
   file : String
-  /-- 1-based, as printed. -/
+  /-- 1-based line, as printed. -/
   line : Nat
+  /-- 1-based column, as printed. -/
   col : Nat
+  /-- `true` for an `error`, `false` for a `warning`. -/
   isError : Bool
+  /-- The text after the severity and the location. -/
   message : String
   /-- Index of the output line it came from. -/
   outLine : Nat
@@ -64,11 +81,15 @@ def parseLocation (outLine : Nat) (l : String) : Option BuildError := do
         return { file, line, col, isError, message := msg, outLine }
   let (file, line, col, rest) ← locPrefix l
   if rest.startsWith "error:" then
-    return { file, line, col, isError := true, message := (rest.drop 6).trimAscii.toString, outLine }
+    return { file, line, col, isError := true, message := (rest.drop 6).trimAscii.toString,
+             outLine }
   if rest.startsWith "warning:" then
-    return { file, line, col, isError := false, message := (rest.drop 8).trimAscii.toString, outLine }
+    return { file, line, col, isError := false, message := (rest.drop 8).trimAscii.toString,
+             outLine }
   none
 
+/-- The diagnostics (`parseLocation`) of an output, in order; `outLine` is the 0-based index of
+the line each came from. -/
 def parseOutput (lines : Array String) : Array BuildError := Id.run do
   let mut out := #[]
   for h : i in [0:lines.size] do
@@ -88,13 +109,19 @@ def cleanLine (s : String) : String := Id.run do
     else if c.toNat ≥ 0x20 then out := out.push c
   return out
 
-/-! ## Round 4 B1: build kinds and the blueprint's output -/
+/-! ## Build kinds and the blueprint's output -/
 
 /-- What a `Run` runs: `lake build`, `lake exe vbp build --verbose`, or the same with `--serve`. -/
-inductive BuildKind | lake | blueprint | blueprintServe
+inductive BuildKind
+  /-- `lake build`. -/
+  | lake
+  /-- `lake exe vbp build --verbose`. -/
+  | blueprint
+  /-- `lake exe vbp build --verbose --serve`: the build, then the preview server. -/
+  | blueprintServe
   deriving Repr, BEq, Inhabited
 
-/-- The `lake` subcommand of a kind. -/
+/-- The `lake` arguments of a kind. -/
 def vbpArgs : BuildKind → Array String
   | .lake => #["build", "--no-ansi"]
   | .blueprint => #["exe", "vbp", "build", "--verbose"]
@@ -123,61 +150,74 @@ def previewPort? (url : String) : Option Nat :=
 def isBlueprintProgress (line : String) : Bool :=
   let l := line.trimAscii.toString
   l.startsWith "Blueprint: starting" || l.startsWith "Blueprint: finished" ||
-    l.startsWith "Blueprint: building" || l.startsWith "Blueprint: writing" || l.startsWith "Blueprint: skipping" ||
-    l.startsWith "vbp resident:"
+    l.startsWith "Blueprint: building" || l.startsWith "Blueprint: writing" ||
+    l.startsWith "Blueprint: skipping" || l.startsWith "vbp resident:"
 
-/-- F-2 (QA7-203): `parseOutput` for a run of `kind`: a blueprint run's progress lines
+/-- `parseOutput` for a run of `kind`: a blueprint run's progress lines
 (`isBlueprintProgress`) are never diagnostics, whatever they mention. -/
 def parseOutputFor (kind : BuildKind) (lines : Array String) : Array BuildError :=
   if kind == .lake then parseOutput lines
   else (parseOutput lines).filter fun e => !isBlueprintProgress (lines.getD e.outLine "")
 
+/-- The state of a `Run` at one moment, as `Run.snapshot` reads it. -/
 structure Snapshot where
+  /-- The output lines so far (ANSI sequences removed), stdout and stderr interleaved. -/
   lines : Array String
-  /-- Exit code once finished. -/
+  /-- Exit code once finished (`none` while running). -/
   exitCode? : Option UInt32
+  /-- Milliseconds since the start; the run's duration once it has finished. -/
   elapsedMs : Nat
-  /-- B1: the preview URL once the server printed it (`.blueprintServe`). -/
+  /-- The preview URL once the server printed it (`.blueprintServe`). -/
   url? : Option String := none
   deriving Inhabited
 
+/-- A `lake` run in a workspace root: the refs its background tasks fill and the UI reads. -/
 structure Run where
+  /-- The workspace root the run's process works in. -/
   root : System.FilePath
-  /-- B1: what runs. -/
+  /-- What runs. -/
   kind : BuildKind := .lake
+  /-- The output lines so far; appended by the pump tasks. -/
   lines : IO.Ref (Array String)
+  /-- The exit code, `none` while the run is going; set once by the waiter task. -/
   exitCode : IO.Ref (Option UInt32)
+  /-- `Rt.IO.monoMs` at the start. -/
   startMs : Nat
+  /-- `Rt.IO.monoMs` at the end (0 until the run has finished). -/
   endMs : IO.Ref Nat
-  /-- B1: the `lake` child (`none` when the spawn failed or the run is synthetic). -/
+  /-- The `lake` child (`none` when the spawn failed or the run is synthetic). -/
   child? : Option Ideil.Rt.IO.Child := none
-  /-- B1: `Preview URL` once printed. -/
+  /-- The `Preview URL` once printed. -/
   url : IO.Ref (Option String)
-  /-- B1: `cancel` was called (the waiter reports exit 130 and `cancelled`). -/
+  /-- `cancel` was called (the waiter reports exit 130 and `cancelled`). -/
   cancelled : IO.Ref Bool
 
 namespace Run
 
+/-- The run's current `Snapshot`; only reads refs, so the UI thread may call it. -/
 def snapshot (r : Run) : IO Snapshot := do
   let code ← r.exitCode.get
   let now ← Ideil.Rt.IO.monoMs
   let stop ← if code.isSome then r.endMs.get else pure now
-  return { lines := ← r.lines.get, exitCode? := code, elapsedMs := stop - r.startMs, url? := ← r.url.get }
+  return { lines := ← r.lines.get, exitCode? := code, elapsedMs := stop - r.startMs,
+           url? := ← r.url.get }
 
+/-- Whether the run has not finished yet (no exit code). -/
 def running (r : Run) : IO Bool := return (← r.exitCode.get).isNone
 
 /-- A finished synthetic run that only shows `lines` (no process). -/
-def message (root : System.FilePath) (lines : Array String) (kind : BuildKind := .lake) (code : UInt32 := 1) :
-    IO Run := do
+def message (root : System.FilePath) (lines : Array String) (kind : BuildKind := .lake)
+    (code : UInt32 := 1) : IO Run := do
   let now ← Ideil.Rt.IO.monoMs
-  return { root, kind, lines := ← IO.mkRef lines, exitCode := ← IO.mkRef (some code), startMs := now,
-           endMs := ← IO.mkRef now, url := ← IO.mkRef none, cancelled := ← IO.mkRef false }
+  return { root, kind, lines := ← IO.mkRef lines, exitCode := ← IO.mkRef (some code),
+           startMs := now, endMs := ← IO.mkRef now, url := ← IO.mkRef none,
+           cancelled := ← IO.mkRef false }
 
 /-- SIGSTOP / SIGCONT numbers (macOS 17 / 19, Linux 19 / 18). -/
 private def sigStop : UInt32 := if System.Platform.isOSX then 17 else 19
 private def sigCont : UInt32 := if System.Platform.isOSX then 19 else 18
 
-/-- B1: end the run: the child is stopped first (SIGSTOP, so it cannot fork while its tree is
+/-- End the run: the child is stopped first (SIGSTOP, so it cannot fork while its tree is
 listed), its descendants (`lake` → `vbp` → the preview server, `Rt.IO.descendants`) and the child
 get SIGTERM (then SIGCONT, so the child handles it) and SIGKILL 300 ms later if still alive (in a
 task; the UI thread never waits). The waiter task then reports exit 130 and appends `cancelled`. -/
@@ -187,7 +227,7 @@ def cancel (r : Run) : IO Unit := do
   r.cancelled.set true
   try c.kill sigStop catch _ => pure ()
   let kids ← try Ideil.Rt.IO.descendants c.pid.toNat catch _ => pure #[]
-  if (← IO.getEnv "IDEIL_BUILD_TRACE").isSome then  -- QA: what the cancel found (stderr)
+  if (← IO.getEnv "IDEIL_BUILD_TRACE").isSome then  -- what the cancel found (stderr)
     IO.eprintln s!"build cancel: child {c.pid} descendants {kids} at {← Ideil.Rt.IO.monoMs}"
   Ideil.Rt.IO.killAll kids 15
   try c.kill 15 catch _ => pure ()
@@ -214,7 +254,7 @@ private def pumpFd (fd? : Option Ideil.Rt.IO.Fd) (lines : IO.Ref (Array String))
   let some fd := fd? | return
   try pump (← Ideil.Rt.IO.LineReader.new fd) lines url finally fd.close
 
-/-- B1: start `<binDir>/lake <sub>` in the workspace root as a run of `kind`. -/
+/-- Start `<binDir>/lake <sub>` in the workspace root as a run of `kind`. -/
 def startWith (ws : Workspace) (kind : BuildKind) (sub : Array String) : IO Run := do
   let lake := (← binDir (some ws)) / "lake"
   let lines ← IO.mkRef #[s!"$ lake {" ".intercalate sub.toList}".trimAscii.toString]
@@ -232,7 +272,8 @@ def startWith (ws : Workspace) (kind : BuildKind) (sub : Array String) : IO Run 
       endMs.set (← Ideil.Rt.IO.monoMs)
       exitCode.set (some 127)
       pure none
-  let r : Run := { root := ws.root, kind, lines, exitCode, startMs, endMs, child?, url, cancelled }
+  let r : Run :=
+    { root := ws.root, kind, lines, exitCode, startMs, endMs, child?, url, cancelled }
   if let some child := child? then
     let outT ← IO.asTask (prio := .dedicated) (pumpFd child.stdout? lines url)
     let errT ← IO.asTask (prio := .dedicated) (pumpFd child.stderr? lines url)
@@ -270,9 +311,13 @@ it. -/
 
 /-- The `done` line of a resident build. -/
 structure ResidentDone where
+  /-- The exit code of the build. -/
   exit : UInt32
+  /-- How the session built: `full`, `chapters`, `unchanged` (or `prepare` for a hint's reply). -/
   mode : String
+  /-- The build time the session reports, in milliseconds. -/
   ms : Nat
+  /-- The names of the chapters it rebuilt (empty when it names none). -/
   chapters : Array String
   deriving Repr, BEq, Inhabited
 
@@ -287,7 +332,8 @@ def parseResidentDone? (line : String) : Option ResidentDone := do
     | [] => none
   let get (k : String) : Option String := (fields.find? (·.1 == k)).map (·.2)
   let exit ← (← get "exit").toNat?
-  return { exit := exit.toUInt32, mode := (get "mode").getD "", ms := ((get "ms").bind String.toNat?).getD 0,
+  return { exit := exit.toUInt32, mode := (get "mode").getD "",
+           ms := ((get "ms").bind String.toNat?).getD 0,
            chapters := ((get "chapters").getD "").splitOn "," |>.filter (!·.isEmpty) |>.toArray }
 
 /-- `vbp resident: restart (…)`: the session ended because the workspace configuration changed. -/
@@ -304,9 +350,13 @@ def residentRequest (full : Bool) : String :=
 
 /-- A running session. -/
 structure ResidentSession where
+  /-- The workspace root the session builds. -/
   root : System.FilePath
+  /-- The `lake` arguments it was started with. -/
   args : Array String
+  /-- The `lake` executable it runs. -/
   lake : System.FilePath
+  /-- The process; owned by the session (`stopResident` and the idle watchdog kill it). -/
   child : Ideil.Rt.IO.Child
   /-- The request being served: its run receives the session's lines until its `done` line. -/
   current : IO.Ref (Option Run)
@@ -334,7 +384,7 @@ initialize residentIdleTest : IO.Ref (Option (Option Nat)) ← IO.mkRef none
 /-- How long an idle session lives (ms): `IDEIL_BLUEPRINT_RESIDENT_IDLE=<minutes>` (default 20),
 `off` keeps it until IDEiL quits or builds another workspace. A session holds the generator and
 its chapters' environments (about 6.5 GB on Rokicki), so it ends when nothing asked it anything for
-that long (`docs/decisions/WP6-F1-resident-idle.md`); the next build starts a new one. -/
+that long; the next build starts a new one. -/
 def residentIdleMs : IO (Option Nat) := do
   if let some t ← residentIdleTest.get then return t
   match (← IO.getEnv "IDEIL_BLUEPRINT_RESIDENT_IDLE").map (·.trimAscii.toString) with
@@ -343,8 +393,8 @@ def residentIdleMs : IO (Option Nat) := do
   | none => return some (20 * 60_000)
 
 /-- A fresh run for one request (no process of its own: the session's child, for `cancel`). -/
-private def requestRun (root : System.FilePath) (first : String) (child? : Option Ideil.Rt.IO.Child) :
-    IO Run := do
+private def requestRun (root : System.FilePath) (first : String)
+    (child? : Option Ideil.Rt.IO.Child) : IO Run := do
   return { root, kind := .blueprint, lines := ← IO.mkRef #[first], exitCode := ← IO.mkRef none,
            startMs := ← Ideil.Rt.IO.monoMs, endMs := ← IO.mkRef 0, child?, url := ← IO.mkRef none,
            cancelled := ← IO.mkRef false }
@@ -371,7 +421,8 @@ private def residentLine (s : ResidentSession) (raw : String) : IO Unit := do
     s.lastUse.set (← Ideil.Rt.IO.monoMs)
     finishRun r d.exit
 
-private partial def residentPump (s : ResidentSession) (rd : Ideil.Rt.IO.LineReader) : IO Unit := do
+private partial def residentPump (s : ResidentSession) (rd : Ideil.Rt.IO.LineReader) :
+    IO Unit := do
   let some l ← rd.next | return
   residentLine s l
   residentPump s rd
@@ -381,8 +432,9 @@ private def closeIn (s : ResidentSession) : IO Unit := do
   if ← s.inClosed.modifyGet fun c => (c, true) then return
   if let some stdin := s.child.stdin? then try stdin.close catch _ => pure ()
 
-/-- Every 10 s (a quarter of `idle` when shorter) until session `s` ends: once it has been idle (no request running, none sent) for
-`idle` ms, it is stopped (only if it is still the current session). -/
+/-- Every 10 s (a quarter of `idle` when shorter) until session `s` ends: once it has been idle
+(no request running, none sent) for `idle` ms, it is stopped (only if it is still the current
+session). -/
 private partial def residentWatch (s : ResidentSession) (idle : Nat) : IO Unit := do
   IO.sleep (min 10_000 (max 100 (idle / 4))).toUInt32
   if !(← s.alive.get) then return
@@ -413,7 +465,8 @@ partial def spawnResident (root lake : System.FilePath) (args : Array String) (r
   let lastUse ← IO.mkRef (← Ideil.Rt.IO.monoMs)
   let id ← residentCount.modifyGet fun n => (n + 1, n + 1)
   let inClosed ← IO.mkRef false
-  let s : ResidentSession := { root, args, lake, child, current, restarting, alive, lastUse, id, inClosed }
+  let s : ResidentSession :=
+    { root, args, lake, child, current, restarting, alive, lastUse, id, inClosed }
   residentSession.set (some s)
   -- the idle timeout: a watchdog that ends this session after `residentIdleMs` without a request
   if let some idle ← residentIdleMs then
@@ -481,7 +534,7 @@ where
     | some s => return ({ r with child? := some s.child }, "resident (new session)")
     | none => return (r, "resident (failed)")
 
-/-- Round 6 S5: ask the session of `root` (if one runs and is idle) to elaborate `path` now
+/-- Ask the session of `root` (if one runs and is idle) to elaborate `path` now
 (`prepare <path relative to root>`), so that the first rebuild of that chapter reuses its imports.
 Whether the hint was sent. The session ignores a file that is not one of its chapters. -/
 def prepareResident (root : System.FilePath) (path : String) : IO Bool := do
@@ -493,9 +546,9 @@ def prepareResident (root : System.FilePath) (path : String) : IO Bool := do
   s.lastUse.set (← Ideil.Rt.IO.monoMs)
   try stdin.writeAll s!"prepare {rel}\n".toUTF8; return true catch _ => return false
 
-/-- Round 6 S5: start a blueprint build. With `resident` (the project's VersoBlueprint has
+/-- Start a blueprint build. With `resident` (the project's VersoBlueprint has
 `--resident`), the build is a request to the workspace's resident session, started on first use;
-otherwise (or when it cannot be used) `lake exe vbp build --verbose <flags>` runs once, as before.
+otherwise (or when it cannot be used) `lake exe vbp build --verbose <flags>` runs once.
 `full` asks the session for a Lake build first (Rebuild (force)). The mode is returned for the
 trace: `one-shot`, `resident (new session)` or `resident`. -/
 def startBlueprint (ws : Workspace) (flags : Array String) (resident full : Bool) :

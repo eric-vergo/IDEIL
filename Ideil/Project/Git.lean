@@ -6,7 +6,7 @@ import Ideil.Rt.IO
 import Ideil.UI.Git
 
 /-!
-# Git: the process side (WP3-U6)
+# Git: the process side
 
 Every call runs `git` through `Ideil.Rt.IO.run` in the tree root (`cwd := root`) with a 5 s
 timeout, on a job thread (`App.runCmd`), never on the UI thread. `GIT_OPTIONAL_LOCKS=0` keeps
@@ -53,17 +53,20 @@ def status (root : System.FilePath) : IO (Option (String × Array (System.FilePa
         | none => "?"
       pure s!"HEAD@{h}"
   let es := es.filterMap fun (rel, m) =>
-    if rel.startsWith pfx && rel.length > pfx.length then some (root / (rel.drop pfx.length).toString, m) else none
+    if rel.startsWith pfx && rel.length > pfx.length then
+      some (root / (rel.drop pfx.length).toString, m)
+    else none
   return some (branch, es)
 
 /-- `git diff -U0 HEAD -- path` (`path` absolute, below `root`): its hunks. -/
 def diffU0 (root path : System.FilePath) : IO (Option (Array Hunk)) := do
   let some rel := Ideil.Core.Path.relTo? path root | return none
-  let some o ← git root #["diff", "-U0", "--no-color", "--no-ext-diff", "HEAD", "--", rel] | return none
+  let some o ←
+    git root #["diff", "-U0", "--no-color", "--no-ext-diff", "HEAD", "--", rel] | return none
   if o.exitCode != 0 then return none
   return some (Git.parseHunks o.stdout)
 
-/-- `git show HEAD:./path` (`path` absolute, below `root`): the committed text (U7's diff). -/
+/-- `git show HEAD:./path` (`path` absolute, below `root`): the committed text, for the diff. -/
 def «show» (root path : System.FilePath) : IO (Option String) := do
   let some rel := Ideil.Core.Path.relTo? path root | return none
   let some o ← git root #["show", s!"HEAD:./{rel}"] | return none

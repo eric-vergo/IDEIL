@@ -6,10 +6,20 @@ import Ideil
 import Ideil.UI.App
 import Ideil.UI.EngineBridge
 import Ideil.UI.Launch
-import Ideil.Project.BlueprintCache  -- round 5 B9: --blueprint-status
+import Ideil.Project.BlueprintCache
+
+/-!
+# The `ideil` terminal editor
+
+The entry point of `ideil`, IDEiL's terminal UI: parses the command line, picks the engine,
+kernel route and checker (flag, then `IDEIL_ENGINE` / `IDEIL_KERNEL` / `IDEIL_CHECKER`, then the
+default), creates the engine bridge and runs the shared shell loop (`Ideil.UI.App`) on the
+terminal. `ideil --blueprint-status DIR` prints the blueprint's freshness without the editor.
+-/
 
 open Ideil.UI
 
+/-- The usage text, with the version and the environment variables that matter at start. -/
 def usage : String :=
   s!"IDEiL {Ideil.version}\nusage: ideil [--engine embedded|supervised|external|off] \
      [--kernel cpp|lean4lean|skip] [--checker con-leche|leanchecker|off] [folder] [file.lean...]\n\
@@ -18,33 +28,38 @@ def usage : String :=
      IDEIL_EVAL_GUARD (warn|external|off, default warn), \
      IDEIL_EMBEDDED_MAX_LINES (default 10000, 0 = no limit)"
 
+/-- The command-line flags; `none` means the environment variable or the default. -/
 structure Flags where
+  /-- `--engine`: `embedded`, `supervised`, `external` or `off`. -/
   engine? : Option String := none
+  /-- `--kernel`: the kernel route, `cpp`, `lean4lean` or `skip`. -/
   kernel? : Option String := none
+  /-- `--checker`: the external checker, `con-leche`, `leanchecker` or `off`. -/
   checker? : Option String := none
 
-/-- Flags (in any order), then the paths (one tab each; WP4-W1: none, or a folder first, see
-`Launch.splitArgs`); `none` fields mean the default. -/
+/-- Flags (in any order), then the paths (one tab each; none, or a folder first, see
+`Launch.splitArgs`); `none` fields mean the default. `none` overall: a flag after a path. -/
 def parseArgs (f : Flags := {}) : List String → Option (Flags × List String)
   | "--engine" :: e :: rest => parseArgs { f with engine? := some e } rest
   | "--kernel" :: k :: rest => parseArgs { f with kernel? := some k } rest
   | "--checker" :: c :: rest => parseArgs { f with checker? := some c } rest
   | paths@(_ :: _) => if paths.any (·.startsWith "--") then none else some (f, paths)
-  | [] => some (f, [])  -- WP4-W1: no path: the Welcome tab
+  | [] => some (f, [])  -- no path: the Welcome tab
 
+/-- Runs the editor; the exit code (2 for a usage error). -/
 def main (args : List String) : IO UInt32 := do
-  -- round 5 B9: the blueprint's freshness (fingerprint, record, verdict) without the editor
+  -- the blueprint's freshness (fingerprint, record, verdict) without the editor
   if let ["--blueprint-status", dir] := args then
     let (text, code) ← Ideil.Project.BlueprintCache.statusReport dir
     IO.println text
     return code
   let some (flags, args) := parseArgs {} args
     | IO.eprintln usage; return 2
-  let (root?, paths) ← Launch.splitArgs args  -- WP4-W1: the first existing folder is the root
+  let (root?, paths) ← Launch.splitArgs args  -- the first existing folder is the root
   -- precedence: flag, then environment variable, then default
   let requested ← Launch.requested flags.engine?
-  -- shared with ideil-gui (WP2-P8): the first tab's guard message; no engine for a single
-  -- unreadable file (QA2-02); the bridge guards every tab itself
+  -- shared with ideil-gui: the first tab's guard message; no engine for a single unreadable
+  -- file; the bridge guards every tab itself
   let (name, startMsg) ← Launch.chooseEngine requested paths
   let kernelName := flags.kernel?.getD ((← IO.getEnv "IDEIL_KERNEL").getD "cpp")
   let checkerName := flags.checker?.getD ((← IO.getEnv "IDEIL_CHECKER").getD "con-leche")
@@ -53,8 +68,10 @@ def main (args : List String) : IO UInt32 := do
   let some checker := Ideil.Kernel.Verify.Checker.parse? checkerName
     | IO.eprintln s!"unknown checker '{checkerName}'\n{usage}"; return 2
   let debounceMs := ((← IO.getEnv "IDEIL_DEBOUNCE_MS").bind String.toNat?).getD 200
-  -- F-12 (QA8-106): `off` keeps the bridge's build and blueprint parts (`offHooks`)
-  let hooks ← if name == "off" then pure (EngineBridge.offHooks (← EngineBridge.new { debounceMs, kernel, checker } (paths.headD ""))) else
+  -- `off` has no engine but keeps the bridge's build and blueprint parts (`offHooks`)
+  let hooks ← if name == "off" then
+      pure (EngineBridge.offHooks
+        (← EngineBridge.new { debounceMs, kernel, checker } (paths.headD ""))) else
     match EngineKind.parse? name with
     | some kind =>
       let br ← EngineBridge.new { kind, debounceMs, kernel, checker } (paths.headD "")

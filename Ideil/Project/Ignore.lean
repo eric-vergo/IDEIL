@@ -4,7 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 
 /-!
-# Git ignore rules for quick open (round 5 F-3, QA8-306)
+# Git ignore rules for quick open
 
 VS Code's quick open leaves out what `.gitignore` ignores (`search.useIgnoreFiles`, on by default)
 and its `search.exclude` defaults. IDEiL reads the workspace root's `.gitignore` (and
@@ -16,11 +16,16 @@ leading `**/` (any depth). Later rules win, as in git. Pure, so the stub tests c
 
 namespace Ideil.Project.Ignore
 
-/-- One rule. -/
+/-- One rule of a `.gitignore`. -/
 structure Rule where
+  /-- The pattern's `/`-separated components, without a leading `/`, `**/` or trailing `/`. -/
   parts : List String
+  /-- A `!` rule: it re-includes what an earlier rule ignored. -/
   negate : Bool := false
+  /-- The pattern ended in `/`: it matches directories only. -/
   dirOnly : Bool := false
+  /-- The pattern matches from the root (it had a `/` before its end and no leading `**/`); else
+  it matches a name at any depth. -/
   anchored : Bool := false
 deriving Repr, BEq, Inhabited
 
@@ -53,7 +58,8 @@ def parse (text : String) : Array Rule := Id.run do
 /-- Whether rule `r` matches the path `rel` (components) of a file or directory. -/
 def Rule.matches (r : Rule) (rel : List String) (isDir : Bool) : Bool :=
   if r.dirOnly && !isDir then false else
-  let m (ps cs : List String) : Bool := ps.length == cs.length && (ps.zip cs).all fun (p, c) => globName p.toList c.toList
+  let m (ps cs : List String) : Bool :=
+    ps.length == cs.length && (ps.zip cs).all fun (p, c) => globName p.toList c.toList
   if r.anchored then m r.parts rel
   else
     -- a name pattern (or a `**/a/b` tail): a suffix of the path

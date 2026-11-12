@@ -6,14 +6,19 @@ import Lean.Util.Path
 import Ideil.Rt.IO
 
 /-!
-# Lake workspace detection (WP-05)
+# Lake workspace detection
 
 `find? file` walks up from the file's directory to the nearest directory that
 holds `lakefile.lean` or `lakefile.toml` and reads `lean-toolchain` there.
 
 Lake itself is not linked: everything Lake-specific goes through the `lake`
-subprocess (`Ideil.Project.Setup`, `Ideil.Project.Build`); see
-`docs/decisions/WP-05-lake-subprocess.md`.
+subprocess (`Ideil.Project.Setup`, `Ideil.Project.Build`).
+
+## Main definitions
+
+* `Workspace`, `find?`: a Lake workspace and its detection.
+* `toolchainBin?`, `binDir`: the `bin/` of the toolchain a workspace asks for.
+* `Workspace.blueprint?`: the workspace's Verso blueprint, if any.
 
 ## Toolchain
 
@@ -23,6 +28,10 @@ project's `lean-toolchain` to elan's toolchain directory
 external engine and `lake` run the project's own toolchain explicitly instead
 of relying on elan's default. When that directory does not exist we fall back
 to the toolchain this process runs on (`Lean.findSysroot`).
+
+## References
+
+* `docs/decisions/WP-05-lake-subprocess.md`: why Lake runs as a subprocess.
 -/
 
 namespace Ideil.Project
@@ -30,6 +39,7 @@ namespace Ideil.Project
 /-- The toolchain IDEiL is pinned to. -/
 def ideilToolchain : String := "leanprover/lean4:v4.35.0"
 
+/-- A Lake workspace: the directory holding a lakefile and what was read there. -/
 structure Workspace where
   /-- Absolute directory holding the lakefile. -/
   root : System.FilePath
@@ -43,6 +53,7 @@ structure Workspace where
 
 namespace Workspace
 
+/-- The path of the workspace's `lake-manifest.json` (the file may not exist). -/
 def manifest (w : Workspace) : System.FilePath := w.root / "lake-manifest.json"
 
 /-- The project's toolchain differs from IDEiL's (shown in the status bar). -/
@@ -59,6 +70,7 @@ def shortToolchain (t : String) : String :=
 
 end Workspace
 
+/-- `p` as an absolute path (a relative one is taken from the current directory). -/
 def absolutize (p : System.FilePath) : IO System.FilePath := do
   if p.isAbsolute then return p
   return (← IO.currentDir) / p
@@ -101,10 +113,11 @@ partial def find? (file : System.FilePath) : IO (Option Workspace) := do
     match dir.parent with
     | some d => if d == dir then return none else go d (fuel - 1)
     | none => return none
-  -- WP4-W1: a directory is searched from itself (a folder with its own lakefile is its root)
+  -- a directory is searched from itself (a folder with its own lakefile is its root)
   let start ← if (← abs.isDir) then pure abs else pure (abs.parent.getD (← IO.currentDir))
   go start 64
 
+/-- elan's home directory: `ELAN_HOME`, else `~/.elan`. -/
 def elanHome : IO System.FilePath := do
   if let some h ← IO.getEnv "ELAN_HOME" then return h
   return (((← IO.getEnv "HOME").getD "") : System.FilePath) / ".elan"
@@ -126,7 +139,7 @@ def binDir (w? : Option Workspace) : IO System.FilePath := do
     if let some b ← toolchainBin? w then return b
   return (← Lean.findSysroot) / "bin"
 
-/-! ## Verso blueprint (round 4 B1) -/
+/-! ## Verso blueprint -/
 
 /-- A Verso blueprint in a workspace (`Workspace.blueprint?`). -/
 structure BlueprintInfo where
@@ -140,12 +153,14 @@ structure BlueprintInfo where
   deriving Repr, Inhabited, BEq
 
 /-- Where `vbp build` writes the multi-page site. -/
-def blueprintOutDir (root : System.FilePath) : System.FilePath := root / "_out" / "site" / "html-multi"
+def blueprintOutDir (root : System.FilePath) : System.FilePath :=
+  root / "_out" / "site" / "html-multi"
 
-/-- Round 4 B1: the workspace's Verso blueprint, if any: `BlueprintMain.lean` or `VbpMain.lean`
+/-- The workspace's Verso blueprint, if any: `BlueprintMain.lean` or `VbpMain.lean`
 at the root, a `blueprint/` directory, or `"VersoBlueprint"` in `lake-manifest.json`. -/
 def Workspace.blueprint? (w : Workspace) : IO (Option BlueprintInfo) := do
-  let mk (m : System.FilePath) : BlueprintInfo := { root := w.root, mainFile := m, outDir := blueprintOutDir w.root }
+  let mk (m : System.FilePath) : BlueprintInfo :=
+    { root := w.root, mainFile := m, outDir := blueprintOutDir w.root }
   for f in ["BlueprintMain.lean", "VbpMain.lean"] do
     if ← Ideil.Rt.IO.fileExists (w.root / f) then return some (mk (w.root / f))
   if ← Ideil.Rt.IO.isDir (w.root / "blueprint") then return some (mk (w.root / "blueprint"))
