@@ -34,7 +34,7 @@ Spec: `docs/PLAN-7.md` §3.1 FE4, decision 25. Decision file: `docs/decisions/WP
 - Traces (hidden instances, `docs/qa/round8/resize-scroll/`): `scrollCol` 91 in every frame of the c200 shrink
   (before 33 → 137), `scrollLine` 0 through a bottom-edge shrink and grow (before 0 → 17), c5 / info unchanged.
 - QA10-FE101: three 60-step wheel runs per build: before at most line 144 of 180 (snaps), after 180, no snap.
-- `bash scripts/qa.sh --quick`: QA PASS (234 s) on `00d55d56`; main is still `c60c641b` (nothing to merge).
+- `bash scripts/qa.sh --quick`: QA PASS (234 s) on `00d55d56`; main `573d3b1b` merged (clean), QA PASS again (286 s) on 3198b639.
 
 ## Not run (the overseer's rule: the full acceptance runs once at the end of the round)
 
