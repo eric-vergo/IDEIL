@@ -105,7 +105,8 @@ answers its own hit test: about 2 points inside the top edge and more at the cor
 to AppKit, which resizes; on one of IDEiL's controls (the rectangles {name}`Ideil.UI.PxTitle.noDrag`
 sends each frame) or a traffic light it is a press; elsewhere it moves the window, and a double
 press zooms or minimises it as the system setting says. The window's appearance follows the
-theme, so a light theme gets a light title bar. `IDEIL_TITLEBAR=native` restores the standard title bar.
+theme, so a light theme gets a light title bar. `IDEIL_TITLEBAR=native` restores the standard
+title bar.
 
 # The 2× Offscreen Frame
 %%%

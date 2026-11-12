@@ -117,7 +117,8 @@ standard macOS title bar instead. Drag any edge or corner to resize the window, 
 where the pointer turns into a resize arrow the press resizes, as in any app; elsewhere on the
 title row a press moves the window and a double click zooms it (or minimises it, as set in System
 Settings). The window redraws at every step while you resize it, at the display's refresh rate,
-and the panes keep their proportions. Full screen (the green button, or {menu}[View ▸ Enter Full Screen]) works as in
+and the panes keep their proportions. Full screen (the green button, or
+{menu}[View ▸ Enter Full Screen]) works as in
 any app.
 
 The app draws with the GPU at the display's resolution; the editor text is Menlo (or the font
