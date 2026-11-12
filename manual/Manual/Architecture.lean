@@ -24,7 +24,9 @@ import Manual.Architecture.UiViews
 import Manual.Architecture.UiChrome
 import Manual.Architecture.UiThemes
 import Manual.Architecture.UiMath
+import Manual.Architecture.UiShell
 import Manual.Architecture.Gui
+import Manual.Architecture.GuiRender
 import Manual.Architecture.Testing
 
 open Verso.Genre Manual
@@ -116,6 +118,10 @@ and the gates.
 
 {include 1 Manual.Architecture.UiMath}
 
+{include 1 Manual.Architecture.UiShell}
+
 {include 1 Manual.Architecture.Gui}
+
+{include 1 Manual.Architecture.GuiRender}
 
 {include 1 Manual.Architecture.Testing}

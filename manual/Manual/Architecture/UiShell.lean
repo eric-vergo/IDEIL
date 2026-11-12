@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import VersoManual
 import Manual.Meta
 import Ideil.UI.App
+import Ideil.UI.EngineBridge
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -35,17 +36,18 @@ running shell, and the GUI's own bookkeeping (the title shown, the pointer's sha
 One iteration is {name}`Ideil.UI.tickOnce`:
 
 ```
-  readInput             the front end's events (keys, mouse, resize)
-  drainJobs             the answers of the jobs that have finished
-  drainTerminal         the terminal panel's output since last time
-  applyEvents           tick first, then every event through update,
-                        and runCmds on each event's commands
-  (quit?)               close the terminal's shell, remove recovery
-                        copies, stop
-  afterTick             tell the engine about an edit, schedule the
-                        recovery copy, compare the active tab with
-                        the disk, poll the engine hooks
-  prepareFrame, present the caches, then the front end draws
+  readInput               the front end's events
+  drainJobs               answers of finished jobs
+  drainTerminal           the terminal panel's output
+  applyEvents             the tick, then each event through
+                          update, and runCmds on its commands
+  (quit?)                 end the panel's shell, remove the
+                          recovery copies, stop
+  afterTick               tell the engine about an edit,
+                          schedule the recovery copy, compare
+                          the active tab with the disk, poll
+                          the engine hooks
+  prepareFrame, present   the caches; the front end draws
 ```
 
 {name}`Ideil.UI.runWith` repeats it until quit, as a loop rather than a recursion, so a long
@@ -64,8 +66,8 @@ open Ideil.Core Ideil.Term Ideil.UI in
   let sh : Shell := { st := State.ofDoc {} }
   let m : Mouse := { kind := .press, button := .left,
                      col := 5, row := 2 }
-  let presses := [(1000, m), (1200, m), (1400, m), (1500, m),
-                  (2500, m), (2600, { m with col := 6 })]
+  let presses := [(1000, m), (1200, m), (1400, m),
+    (1500, m), (2500, m), (2600, { m with col := 6 })]
   let step := fun ((sh, out) : Shell × List Nat) (t, m) =>
     let (sh, m) := stampClicks sh t m
     (sh, out ++ [m.clicks])
@@ -143,7 +145,7 @@ task of its own, and the hooks only record what is wanted and look at what the t
 
   The calls that change the engine's view of the document (create and open, update, restart) are
   *operations*, at most one in flight, started from `poll` only when the previous one has finished,
-  as the engine interface requires ({ref "arch-engine-interface"}[One Interface]). Every operation
+  as the engine interface requires ({ref "arch-engine-interface"}[The Interface]). Every operation
   ends by advancing an *operation epoch*, also when it failed.
 
 : Requests, single-flight

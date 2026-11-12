@@ -4,8 +4,12 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import VersoManual
 import Manual.Meta
+import IdeilGui.Loop
+import IdeilGui.Raylib
+import IdeilGui.Stub
 
 open Verso.Genre Manual
+open Verso.Genre.Manual.InlineLean
 open IdeilManual
 
 #doc (Manual) "The GUI Shell" =>
@@ -14,13 +18,199 @@ tag := "arch-gui"
 htmlSplit := .never
 %%%
 
-:::callout "note"
-This chapter is a placeholder. It will be written together with the user-interface chapter, once
-the view-model work it depends on has settled.
-:::
+`IdeilGui` is the macOS app's shell: the window, its frames, its input, its menus, dialogs and web
+views. It is a second front end to the same editor — the reducer, the views and the pixel chrome of
+the {ref "arch-ui"}[user interface] chapters — and it runs the same loop as the terminal editor
+({ref "arch-ui-shell-loop"}[The Loop]); what it adds is a *backend* that can draw cells and points
+and report a window's events, and a frame loop that draws only when something changed. This
+chapter describes the backend interface, the threads, the frame loop and the launch; the chapters
+after it take rendering and input, the web views and the other native parts, and testing.
 
-It will cover `IdeilGui`: the backend interface and its two implementations (the raylib and AppKit
-window, and the stub backend the tests run on), the frame loop over the shared shell loop, how a
-`Screen` and its layers become pixels, the native menus, web views and their synchronisation,
-input and pointer handling, live resize, scripted runs and their probes, and the native layer in
-C and Objective-C ({ref "non-lean-surface"}[Non-Lean Surface] already documents those files).
+```
+  IdeilGui.Main ─▶ Script.wrap ─▶ Loop.run ─▶ tickOnce
+                        │              │       (Ideil.UI.App)
+                        ▼              ▼
+                    Backend:  Raylib (the app: C, Objective-C)
+                              Stub   (the tests: a log of calls)
+```
+
+# The Backend Interface
+%%%
+tag := "arch-gui-backend"
+%%%
+
+{name}`IdeilGui.Backend` is a record of `IO` functions, the only way the shell touches a window:
+
+: Cells and frames
+
+  `init`, `beginFrame` (which says whether the canvas was lost and must be repainted), `drawRun`
+  (a run of text in one style at a cell), `drawCursor`, `endFrame`, `size`, the font's metrics and
+  size, the backing scale.
+
+: The stored layers
+
+  The decorations, the images, the pixel chrome's operations, the tiles and the cursor's point.
+  Each is replaced as a whole — a clear, then the frame's items — and the backend replays them over
+  every frame it composes.
+
+: Input and the window
+
+  Keys and characters, mouse events, the close button, the pointer and whether it left the window,
+  the clipboard, the title, the pointer's shape, the window's appearance, its size in points, the
+  title bar's inset and its draggable regions, focus.
+
+: The native parts
+
+  The menu bar and its choices, the Open dialogs, documents sent to the running app, the web views
+  (show, hide, holes, load, navigate, detach, dock, snapshot, run a script, their events), the
+  math renderer (render, poll) and the palette.
+
+: Waiting and live frames
+
+  `frameWanted`, `idle` (wait up to some milliseconds for input), `drawOnly` and `setLiveHook`
+  (frames drawn from inside a window resize).
+
+Every field but the core ones has a default that does what a backend without the feature does: no
+clipboard, no menu bar, no pixel chrome, no web views, no math. The canvas is *persistent*: cells
+not redrawn in a frame keep their content, so the renderer sends only what changed; when the
+backend loses the canvas — a resize, a zoom, new fallback fonts — `beginFrame` says so and the
+renderer repaints everything. The units are cells for the grid, the cursor and the decorations,
+window points for the pixel chrome, the web views and the title bar (the backend applies the
+backing scale), and `0xRRGGBBAA` for colours.
+
+Two backends implement the record. {name}`IdeilGui.Raylib.backend` is the app's window: Lean
+bindings (`@[extern]`) to the C and Objective-C files under `c/`, each documented with its exports
+in {ref "non-lean-surface"}[Non-Lean Surface]. {name}`IdeilGui.Stub.backend` is the tests': no
+window and no native code, every drawing call appended to a log as a line of text, every input
+call reading what the test put in its refs ({ref "arch-gui-testing"}[Testing the GUI]). Only the
+app links the native objects, so nothing native runs under test, and the tests run the same loop
+as the app.
+
+# Threads
+%%%
+tag := "arch-gui-threads"
+%%%
+
+Cocoa, and so raylib and GLFW, must run on the process's main thread, while Lean's runtime runs the
+Lean `main` on a thread of its own. The app is linked with a C entry point
+(`c/ideil_gui_main.c`) that starts Lean's `main` on a second thread and keeps the main thread to
+serve *jobs*: every binding is called from the Lean thread, and a C function that touches raylib
+or AppKit runs that part as a job on the main thread and waits for it, so the calls stay in
+program order and the window system is only ever touched where it allows. A few calls touch only C
+state and run on the calling thread (polling the queued menu choices, documents and web events,
+the pointer, the pending fallback fonts).
+
+```
+  main thread (Cocoa, raylib)       Lean thread (the editor)
+  ───────────────────────────       ────────────────────────
+  runs jobs as they come  ◀──job──  rlBeginFrame, drawRun, …
+  AppKit's event loop               (waits for each job)
+  GLFW callbacks: keys, chars,      polls the queues: keys,
+  buttons → ring buffers  ───────▶  mouse, menus, documents
+```
+
+The one exception to "Lean asks, the main thread answers" is a live window resize, below, and it
+is arranged so that Lean objects still never leave the Lean thread.
+
+# The Frame Loop
+%%%
+tag := "arch-gui-loop"
+%%%
+
+{name}`IdeilGui.run` sets the state up for the GUI (the file tree shown, the GUI's key names,
+the command bar and the chrome, the theme, whether KaTeX is available), opens the window, sends the
+menu bar, installs the live-resize hook and repeats {name}`IdeilGui.step`, one iteration of
+the shared loop per frame:
+
+* the shell's own events: a restored session's window size, once;
+* {name}`IdeilGui.readInput`: the geometry first (the window and cell sizes into the state,
+  and the grid that the composed layout fits, which may be a resize), then the mouse events with
+  their points turned into cells through the frame's hit map
+  ({ref "arch-ui-chrome-hit"}[The Hit Map]), the keys, scripted steps, the pointer for the
+  chrome's hover states, the menu-bar choices, documents sent to the app, web events, the close
+  button, and the math renderer's answers;
+* {name}`IdeilGui.zoomEvents`: the zoom keys and menu items are the GUI's own — they reload the
+  font and become a resize — except in an image tab, whose zoom is the reducer's;
+* the shared `tickOnce`, with the engine polled every 100 ms, the terminal editor's tick;
+* {name}`IdeilGui.present`.
+
+`present` draws a frame only when something changed (a state change, a timed change due such as a
+toast expiring or a tooltip's delay, or the backend asking); otherwise it waits in
+`Backend.idle` — on the main thread, for a Cocoa event or a timeout — so an idle editor uses no CPU.
+The wait is 16 ms while input is recent or a web tab is open (WebKit's run loop must be served),
+and 200 ms otherwise; input ends it at once. Frames that only follow background work, such as the
+engine's progress, come at most twice a second once the user has not typed for 300 ms, so a long
+elaboration does not keep the app at sixty frames a second. Before a frame, `present` sends what
+changed of the window's title, appearance (light or dark, from the theme), palette and pointer
+shape; it builds the frame's hit map, composes the screen ({name}`IdeilGui.screenOf`: the
+cells, the pixel chrome, a tooltip), draws it, records it for the scripted runs' probes, and makes
+the native web views follow ({ref "arch-gui-web"}[Web Tabs]).
+
+# Live Resize
+%%%
+tag := "arch-gui-resize"
+%%%
+
+While the user drags a window's edge, AppKit runs its own event loop inside the backend's event
+poll, which sits in `endFrame` — on the main thread, inside a job the Lean thread is waiting for.
+No Lean frame would be drawn until the drag ends, and the window would show the last frame
+stretched. Instead, GLFW's resize callback (chained after raylib's, so raylib's sizes are already
+updated) asks for a frame at the new size: it sets a request and waits; the Lean thread, which is
+waiting in the job queue anyway, sees the request and runs the stored closure,
+{name}`IdeilGui.liveResize`; that closure's raylib calls come back to the main thread through
+a second job slot, which the main thread serves from inside the callback. Lean objects stay on the
+Lean thread and raylib calls on the main thread, as everywhere else.
+
+A live frame lays out the state that `present` was drawing at the new size, exactly as the resize
+event will (the composed grid, the reducer's pure resize, `prepareFrame`), draws it whole and
+moves the web views; it reads no input, runs no reducer step, no command and no engine poll, and
+keeps nothing but the web views' positions, so the loop's next frame repaints everything and
+handles the real resize once. A nested resize during a live frame is ignored. The same path serves
+the green button's zoom animation. `IDEIL_GUI_LIVE=off` restores the old behaviour.
+
+# Launch and the Bundle
+%%%
+tag := "arch-gui-launch"
+%%%
+
+`IdeilGui.Main` is the executable: the engine, kernel route and checker chosen as in the terminal
+editor, the editor font from `IDEIL_GUI_FONT`, the loop over the raylib backend wrapped by the
+script runner. Started as `ideil-gui --viewer <url>` it is only a web view, which the terminal
+editor uses to show a site ({ref "arch-sites-viewer"}[The Viewer for the Terminal Editor]).
+
+Before any Lean code, the app's start-up code (`c/ideil_gui_cocoa.m`) receives the documents
+macOS opens it with and puts the real toolchain's `bin` on `PATH` (so the bundled kernel checkers
+and the tools find their Lean), asking elan for the prefix after changing to the document's folder
+— a document in a project pins its toolchain, and the call needs no network — and giving up after
+two seconds. Documents sent to the running app later (`open -a IDEiL x`, a drop on the Dock icon,
+*Open With*) are queued by the native side and arrive as `AppMsg.openPaths`. With
+`IDEIL_GUI_TRACE=1` the launch logs its phases, from `main` to the first frame.
+
+`IDEiL.app` is assembled by `scripts/bundle-app.sh`: the executable, the icon and the Welcome
+page's logo, the Codicons font, the Credits, KaTeX for the math renderer, the built manual for
+*Help: Documentation*, and the app's own Lean source with a manifest
+({ref "own-source"}[Reading IDEiL's Own Source]). The bundle's identity is stamped into the
+Credits and the manual's pages, and the script checks that every resource is in place.
+
+# Modules
+%%%
+tag := "arch-gui-modules"
+%%%
+
+: `IdeilGui`, `IdeilGui.Main`
+
+  The library's root; the `ideil-gui` executable.
+
+: `IdeilGui.Backend`
+
+  The interface a window implements, and the editor font's defaults.
+
+: `IdeilGui.Raylib`
+
+  The bindings to the native layer, the backend over them, and the scripted run's driver of the
+  real window.
+
+: `IdeilGui.Loop`
+
+  The frame loop: `run`, `step`, `readInput`, `present`, `liveResize`, zoom, the pointer's shape,
+  the window title.

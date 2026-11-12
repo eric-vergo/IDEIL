@@ -1,0 +1,214 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import VersoManual
+import Manual.Meta
+import IdeilGui.Keys
+import IdeilGui.Mouse
+import IdeilGui.Render
+import IdeilGui.Palette
+import IdeilGui.Loop
+
+open Verso.Genre Manual
+open Verso.Genre.Manual.InlineLean
+open IdeilManual
+
+#doc (Manual) "GUI Rendering and Input" =>
+%%%
+tag := "arch-gui-render"
+htmlSplit := .never
+%%%
+
+How a {name}`Ideil.Term.Screen` becomes pixels in the window, and how the window's keys and mouse
+events become the reducer's events. Both directions are split the same way: the decisions are
+pure Lean, tested on the stub backend, and the C and Objective-C side only draws what it is told
+and packs what it receives into plain words.
+
+# From a Screen to Backend Calls
+%%%
+tag := "arch-gui-render-plan"
+%%%
+
+{name}`IdeilGui.plan` computes a frame's calls from the previous screen and the new one. The cell
+grid goes through the same diff as the terminal's output ({ref "arch-term-ansi"}[Terminal
+Output]); each changed run is split at style changes, so one `drawRun` covers a maximal stretch of
+equal style, and a wide glyph gets a run of its own after its blank continuation cell, so the
+continuation's background is painted before the glyph that overhangs it. The stored layers —
+decorations, images, pixel chrome, tiles — are sent whole (a clear, then every item), and only
+when they differ from the previous frame's. {name}`IdeilGui.frame` makes the calls; the plan is
+pure, so the stub suite pins exactly what each frame sends.
+
+```lean (name := guiPlanEx)
+open Ideil.Term IdeilGui in
+#eval do
+  let a := (Screen.blank 10 1).putStr 0 0 "x := 1"
+  let b := a.putStr 0 5 "2"
+  for (op : Op) in plan (some a) b do
+    if let .run c r t _ := op then
+      IO.println s!"run at {c},{r}: {t.quote}"
+```
+
+```leanOutput guiPlanEx
+run at 4,0: " "
+run at 5,0: "2"
+run at 6,0: " "
+```
+
+One cell changed, and three are drawn: a glyph's ink can overhang its cell (a `●`, a wide symbol in
+a narrow cell), so in a diff the unchanged neighbours on both sides of a run are repainted too, and
+the old glyph leaves no sliver behind.
+
+# Drawing
+%%%
+tag := "arch-gui-render-draw"
+%%%
+
+The native side keeps the cells in a persistent offscreen canvas, the texture the plan's diff
+assumes, and composes the window in `endFrame`: the canvas (whole, or tile by tile at the points
+the pixel layout gives, {ref "arch-ui-chrome-layout"}[Units and the Composed Layout]), then the
+stored layers in order — the decorations, the images, the pixel chrome, the cursor. The pieces, each
+a small C or Objective-C file:
+
+* *Cell glyphs* come from a CoreText atlas of the editor font with CoreText's own font cascade, so
+  a character Menlo lacks (`∀`, `⟨`, CJK) is drawn from a fallback font, centred in its cell; a
+  code point no loaded font has is remembered and loaded on demand at the next frame.
+* *The pixel chrome* is a store of operations in window points, replayed every frame. Rounded
+  rectangles, strokes and soft shadows are drawn by a fragment shader that evaluates the rounded
+  box's signed distance per device pixel, so corners are anti-aliased at any radius. UI text comes
+  from a second CoreText atlas, drawn glyph by glyph on whole device pixels with exactly the
+  advances that were measured for the layout ({ref "arch-ui-chrome-ops"}[The Chrome as
+  Operations]). Icons are glyphs of the Codicons font.
+* *Images* are of two kinds: files (an image tab), kept as textures in a small cache; and bitmaps
+  held in memory under a key (the rendered formulas), uploaded as textures on their first draw and
+  evicted, least recently used, past 64 MB or 2048 entries. A formula's bitmap is drawn at its own
+  pixel size, its baseline on the editor row's text baseline.
+
+Colours are resolved in Lean. {name}`IdeilGui.Palette.ofTheme` takes twenty words from the theme
+(the default text and background, which is also the window's clear colour, the cursor, the
+decoration line, and the sixteen ANSI colours), and `present` sends them when they change; a role
+the theme leaves at the terminal's default falls back to a built-in constant.
+
+# The Palette and the Title Bar
+%%%
+tag := "arch-gui-render-palette"
+%%%
+
+The window keeps the native macOS title bar, made transparent and full-size, so that IDEiL's own
+32-point title row is drawn under the traffic lights; the title bar's controls tell AppKit which
+regions are not draggable, and the window's appearance follows the theme, so a light theme gets a
+light title bar. `IDEIL_TITLEBAR=native` restores the standard title bar.
+
+# The 2× Offscreen Frame
+%%%
+tag := "arch-gui-render-2x"
+%%%
+
+The golden images the GUI tests compare against were recorded on a Retina display, and text
+rasterised at one pixel per point does not match text rendered at two. For scripted runs on a 1×
+display, `IDEIL_GUI_SCALE=2` makes the backend behave as on a Retina display: the fonts, the glyph
+atlases and the cell size are made at twice the scale, the frame is composed into a render target
+of twice the window's points, a pending screenshot is read from that target, and the target is
+drawn onto the window at half size. The math renderer is told the same scale, so formula bitmaps
+match too. The scripted launchers set it; a real launch never does.
+
+# Keys and Characters
+%%%
+tag := "arch-gui-render-keys"
+%%%
+
+raylib's own input queues lose input that an editor cannot lose: its character queue holds sixteen
+code points a frame and drops the rest (a paste typed by a tool, a fast typist during a slow frame),
+and it keeps one state per mouse button per frame, so a press and its release within one frame —
+a trackpad tap — leave no edge. The native side therefore hooks GLFW's callbacks directly and keeps
+every key press and character in one ring buffer, in the order they came, so that a key and the
+characters around it are never reordered. The Lean side reads the ring once a frame as words
+({name}`IdeilGui.Keys.decodeEvents`): a character event carries its code point, a key event
+raylib's key code, and bits for Ctrl, Shift, Alt and Cmd. Cmd sets the Ctrl bit too, so the
+bindings written for Ctrl match Cmd; the Cmd bit lets the key map tell them apart where the macOS
+app differs ({ref "arch-ui-keymap"}[The Key Map]).
+
+```lean (name := guiKeysEx)
+open Ideil.Term IdeilGui in
+#eval do
+  let words := #[Keys.charBit ||| 0x61,
+    83 ||| Keys.ctrlBit ||| Keys.cmdBit,
+    83 ||| Keys.ctrlBit]
+  for (e : Event) in Keys.decodeEvents words do
+    if let .key k m := e then
+      IO.println s!"{reprStr k} ctrl={m.ctrl} cmd={m.cmd}"
+```
+
+```leanOutput guiKeysEx
+Ideil.Term.Key.char 'a' ctrl=false cmd=false
+Ideil.Term.Key.ctrl 's' ctrl=true cmd=true
+Ideil.Term.Key.ctrl 's' ctrl=true cmd=false
+```
+
+macOS composes characters with Option, and a dead key leaves an accent pending: Option and the
+grave-accent key (the terminal panel's toggle) would otherwise turn the next letter into `à`.
+{name}`IdeilGui.Keys.undoDeadGrave` undoes what the dead key left behind.
+
+# The Mouse and the Pointer
+%%%
+tag := "arch-gui-render-mouse"
+%%%
+
+The mouse hooks keep every edge and every scroll event in their own ring, three words an event: a
+header (the kind — press, release, drag, motion, the four wheel directions —, the button, the
+modifiers, a wheel step's size in hundredths) and the position in canvas pixels.
+{name}`IdeilGui.Mouse.decode` turns pixels into cells, and with pixel chrome the shell keeps the
+point and lets the frame's hit map say which cell it stands for
+({ref "arch-ui-chrome-hit"}[The Hit Map]). Motion is delivered as a drag without a button, the
+reducer's hover event, and only when the pointer moved to another cell, except when a real drag is
+in the same batch.
+
+```lean (name := guiMouseEx)
+open Ideil.Term IdeilGui in
+#eval do
+  -- a wheel step up, 1.5 steps, Shift held
+  let wheel : UInt32 :=
+    (3 : UInt32) ||| ((150 : UInt32) <<< 8) ||| 32
+  let words := #[0, 105, 47, wheel, 0, 0]
+  for (m : Mouse) in Mouse.decode 10 20 words do
+    IO.println s!"{reprStr m.kind} at {m.col},{m.row} \
+      shift={m.mods.shift} amount={m.amount}"
+```
+
+```leanOutput guiMouseEx
+Ideil.Term.MouseKind.press at 10,2 shift=false amount=0
+Ideil.Term.MouseKind.wheelUp at 0,0 shift=true amount=150
+```
+
+The pointer's shape — an arrow, a text beam over text, a hand over a button or a link, a resize
+cursor over a border — is computed from the state and the cell under the pointer
+({name}`IdeilGui.shapeAt`) and sent when it changes. Double clicks are counted by the shared
+loop ({ref "arch-ui-shell-loop"}[The Loop]), so they behave as in the terminal.
+
+# Testing
+%%%
+tag := "arch-gui-render-tests"
+%%%
+
+The plan, the key and mouse decoders and the palette are pure and pinned by the stub suite, the
+decoders word for word; the stub backend's log shows every call a frame makes. The drawing itself
+is checked by the golden images and pixel probes of the GUI scripts
+({ref "arch-gui-testing"}[Testing the GUI]), and the in-process input injection exercises the
+native hooks with real AppKit events.
+
+# Modules
+%%%
+tag := "arch-gui-render-modules"
+%%%
+
+: `IdeilGui.Render`
+
+  A screen, or its change from the last one, as backend calls.
+
+: `IdeilGui.Palette`
+
+  The backend's colours from the theme.
+
+: `IdeilGui.Keys`, `IdeilGui.Mouse`
+
+  The native key, character and mouse words decoded into the reducer's events.
