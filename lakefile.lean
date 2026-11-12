@@ -505,3 +505,6 @@ test_libs
   | R6B3Tests R6B3Client  -- the engine client (run by `ideil-engine-test`)
   | R6B5aTests R6B5aHit  -- the hit path and the frame over a matrix of states
   | R6B5bTests R6B5bVM  -- the find bar's and the key reference's view models
+  -- TR1 begin
+  | ServeHardeningTests ServeHardening  -- who may read through the site server
+  -- TR1 end

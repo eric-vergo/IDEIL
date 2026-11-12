@@ -70,6 +70,7 @@ import LeanTests.R6A3Find
 import LeanTests.R6A4Resize
 import LeanTests.R6A1bLogo
 import LeanTests.R6D1Help
+import LeanTests.ServeHardening
 import LeanTests.R6B2Helpers
 import LeanTests.R6F6Home
 import LeanTests.R6F6Fixes
@@ -539,6 +540,9 @@ def main : IO UInt32 := do
   R6D4Source.run ck  -- links into IDEiL's own source, the build identity
   R6F2Misc.run ck  -- the small rows
   R6D1Help.run ck  -- keyed servers, the Help menu
+  -- TR1 begin
+  ServeHardening.run ck  -- who may read through the site server (LeanTests/ServeHardening.lean)
+  -- TR1 end
   R6B2Helpers.run ck  -- the shared production helpers
   R6F6Home.run ck  -- one settings directory for every per-user file
   R6F6Fixes.run ck  -- the second QA pass's fixes
