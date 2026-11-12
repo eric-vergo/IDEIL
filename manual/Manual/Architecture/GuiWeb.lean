@@ -109,6 +109,11 @@ there, so an overlay drawn by the editor is never hidden behind a native view. D
 same view, with its page state, into a window of its own, and docking moves it back. Each call is
 one line in the stub's log, so the order above is what the tests pin.
 
+The toolbar shows a page of IDEiL's own sites by its path in the site (`WebLocation.shown`: the
+tab remembers the base of the site it was opened on, `http://127.0.0.1:<port>/<token>/`), so the
+server's token never appears there; the tab keeps the real address for history, reload and Open in
+Browser, and any other page shows its whole address.
+
 The native side reports back as web events — a load finished (with the URL actually shown), the
 page's title, its history (whether back and forward are possible), a load that failed (shown as a
 local error page), a link to another site — which the reducer receives as `AppMsg.webEvent` and
@@ -124,11 +129,23 @@ tag := "arch-gui-web-links"
 
 IDEiL's pages link back into the editor with two URL schemes, `lean:` (a declaration, or a source
 position) and `ideil:` (a file of the app's own source, from the manual's API pages). The
-navigation delegate turns such a navigation into a jump only when WebKit reports it as a *link
-activation* that the *user* initiated; a navigation the page's own script starts — a location
-change, a synthetic click on a link the script made, a new window — is cancelled and only
-reported, so a page cannot drive the editor without a click. The scripted GUI's page actions
-count as the user's, as they should.
+navigation delegate cancels every such navigation and reports it: as a jump when WebKit marks it a
+*link activation* that the *user* initiated (a WebKit that does not answer that question counts
+as "no"), as `blocked` otherwise — a location change, a synthetic click on a link the script made,
+a new window. The decision is Lean's (`WebGate` in `Ideil.UI.WebPolicy`, pure): a jump acts only
+when IDEiL itself recorded a pointer press in that page within the last two seconds, and the press
+is used up by the jump. The press comes from the page's host view, which reports every left press
+that lands in the page (the `focus` event), so WebKit's own judgement is a second check, not the
+only one. Links to
+other sites go through the same gate, with a per-tab limit of three in ten seconds. A scripted
+GUI's `web <id> click` step sends a press of its own before its click, as a user's hand would; its
+`eval` step is a page script and sends none. The terminal's viewer applies the same gate to the
+jumps it passes on.
+
+The events wait in a queue of 64 in plain C (`c/ideil_gui_webq.c`) until the next frame; what a
+page can cause in bulk (navigations, links to other sites, refused jumps) takes at most 48 places,
+so a page that floods the queue cannot push out the loads, titles, presses and jumps that keep the
+tab's state true.
 
 What a `lean:source/<path>:<line>:<col>` link may open is decided in Lean
 ({ref "arch-sites-links"}[Between the Code and the Site]): the path must be relative, without a
@@ -139,7 +156,8 @@ inside its base once symbolic links are resolved. Anything else is reported as n
 opens nothing.
 
 A link to another site opens in the system's browser rather than in the tab
-(`IDEIL_WEB_EXTERNAL=tab` keeps it in the tab, for tests), and every page IDEiL shows is marked
+(`IDEIL_WEB_EXTERNAL=tab` keeps it in the tab, for tests), after a press as above, and every page
+IDEiL shows is marked
 with a `data-lean-links` attribute, which the blueprint's and the manual's pages use to show their
 links into the editor only inside IDEiL.
 

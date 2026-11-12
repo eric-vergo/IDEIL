@@ -152,6 +152,7 @@ import Manual.Api.Ideil.UI.View.Editor
 import Manual.Api.Ideil.UI.View.Overlays
 import Manual.Api.Ideil.UI.View.Panes
 import Manual.Api.Ideil.UI.View.StatusBar
+import Manual.Api.Ideil.UI.WebPolicy
 import Manual.Api.Ideil.UI.Welcome
 import Manual.Api.Ideil.UI.Wheel
 
@@ -340,6 +341,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.View.Overlays"}[`Ideil.UI.View.Overlays`] — Overlays
 * {ref "api-Ideil.UI.View.Panes"}[`Ideil.UI.View.Panes`] — Side panes and the split editor
 * {ref "api-Ideil.UI.View.StatusBar"}[`Ideil.UI.View.StatusBar`] — Status bar and message line
+* {ref "api-Ideil.UI.WebPolicy"}[`Ideil.UI.WebPolicy`] — What a web tab's page may make IDEiL do,
+  and how its location is shown
 * {ref "api-Ideil.UI.Welcome"}[`Ideil.UI.Welcome`] — The Welcome tab
 * {ref "api-Ideil.UI.Wheel"}[`Ideil.UI.Wheel`] — The wheel: one path from a scroll event to a scroll
   distance
@@ -639,6 +642,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.View.Panes}
 
 {include 1 Manual.Api.Ideil.UI.View.StatusBar}
+
+{include 1 Manual.Api.Ideil.UI.WebPolicy}
 
 {include 1 Manual.Api.Ideil.UI.Welcome}
 

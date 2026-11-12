@@ -440,7 +440,10 @@ probe <key…>                        print `probe <key>\t<value>` (newlines as 
 web <id> <verb> [arg]               act in web tab <id>'s page: click <css>, clicktext <text>,
                                     type <text>, key Enter|S-Enter|Esc, scroll <y>, eval <js>,
                                     find (the in-page find bar), button <title> / close (the
-                                    detached window's strip buttons / close button)
+                                    detached window's strip buttons / close button); click and
+                                    clicktext send IDEiL a press in the page first (the user's
+                                    hand: a `lean:` link or a link to another site acts only after
+                                    one, Ideil.UI.WebGate), eval sends none (a page script)
 mouse <kind> @text:<s>[#n]          press where the frame's cells show <s> (`_` = space; #n the
                                     n-th occurrence in reading order)
 mouse <kind> @chrome:<s>            press on the first pixel chrome label containing <s>
@@ -461,7 +464,9 @@ dock / close), `t1b_web_noper` (the real Noperthedron site when `/tmp/noper5/_ou
 light / dark switch across pages and a reload, `lean:decl`, Reveal, Ready to Prove, the graph),
 `t1b_fresh_flow` (stale → banner → rebuild → the changed page reloads at its scroll, fresh → no
 build, force, rebuild on save with its 2 s debounce, a failed rebuild's banner), `t1b_infoview` (the
-PLAN-3 infoview checklist), `t1b_chrome` (every chrome target by name with its effect), `t1b_search`.
+PLAN-3 infoview checklist), `t1b_chrome` (every chrome target by name with its effect), `t1b_search`, `t1b_web_gate` (flow `gate`:
+a page script's `lean:` link and links to other sites refused, pressed ones act, at most three browser
+opens, a real in-process tap recorded as a press).
 Limits: patterns lose repeated spaces (`2 goals` for `Tactic state  2 goals`); key routing into a
 focused page (Cmd-F, Cmd-C) is native and stays real-input QA.
 
