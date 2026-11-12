@@ -202,7 +202,7 @@ def _root_.Ideil.UI.ThemeVsCode.markdown (rows : Array ThemeVsCode.Row) : String
   let head :=
     "| key | VS Code fg / bg | fg | bg | flags | from (fg / bg) |\n|---|---|---|---|---|---|\n"
   head ++ String.join (rows.toList.map fun r =>
-    s!"| `{r.slot.key}`{if r.new then " (V2)" else ""} | {k r.fgKey} / {k r.bgKey} | " ++
+    s!"| `{r.slot.key}`{if r.new then " (extra)" else ""} | {k r.fgKey} / {k r.bgKey} | " ++
     s!"{ThemeVsCode.colorCell r.fg r.fgOut} | {ThemeVsCode.colorCell r.bg r.bgOut} | " ++
     s!"{if r.flags.isEmpty then "—" else r.flags} | {src r.fgSrc r.bgSrc} |\n")
 
@@ -224,7 +224,7 @@ def legacyGui : ThemeSlot → Option Style
 
 /-- An older preset's style for a slot outside the original 74: `legacyGui`, else VS Code's
 row. -/
-def v2Extras (rows : Array ThemeVsCode.Row) (sl : ThemeSlot) : Style :=
+def extraSlotStyle (rows : Array ThemeVsCode.Row) (sl : ThemeSlot) : Style :=
   (legacyGui sl).getD ((ThemeVsCode.rowOf? rows sl).map (·.style) |>.getD {})
 
 /-- The dark values of the slots `ofTheme` does not read off a `Theme` (`themeSlot?` gives
@@ -246,7 +246,7 @@ def darkExtras : ThemeSlot → Style
   | .gitDeleted => { fg := hex 0xC74E39 }
   | .diffAddedBg => { bg := hex 0x373D29 }
   | .diffRemovedBg => { bg := hex 0x4B1818 }
-  | sl => v2Extras ThemeVsCode.darkPlusVsRows sl
+  | sl => extraSlotStyle ThemeVsCode.darkPlusVsRows sl
 
 /-- The same for a 16-colour terminal. -/
 def extras16 : ThemeSlot → Style
@@ -355,7 +355,7 @@ def light : ThemeSpec := { (darkPlus.overlay #[
     (.diffRemovedBg, { bg := hex 0xFFCCCC })] |>.overlay
     -- the new slots from VS Code's Light+
     (ThemeSlot.all.filter (fun sl => ThemeVsCode.lightPlusVsRows.any fun r => r.slot == sl && r.new)
-      |>.map fun sl => (sl, v2Extras ThemeVsCode.lightPlusVsRows sl))) with name := "Light+" }
+      |>.map fun sl => (sl, extraSlotStyle ThemeVsCode.lightPlusVsRows sl))) with name := "Light+" }
 
 /-- A complete spec from a generated VS Code table (a slot without a row: `{}`). -/
 def ofRows (name : String) (rows : Array ThemeVsCode.Row) : ThemeSpec :=

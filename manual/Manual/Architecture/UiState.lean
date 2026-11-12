@@ -58,7 +58,7 @@ subsystem are in the modules that import it, and {api}`Ideil.UI.State` imports t
 
 : The overlay ({name}`Ideil.UI.Overlay`)
 
-  At most one of a dialog (`prompt`), a popup, a quick pick or a context menu. Overlays take keys
+  At most one of a dialog (`prompt`), a quick pick or a context menu. Overlays take keys
   and the mouse before the panes do.
 
 : The focus ({name}`Ideil.UI.Focus`)

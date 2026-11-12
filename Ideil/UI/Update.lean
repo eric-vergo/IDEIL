@@ -460,7 +460,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     let s := { s.navMouseClose m with centerJump := false }
     -- scrollbars, the gutter's marks, the tab strip's wheel / middle press / ‹ ›, the
     -- breadcrumbs' file menu, the panel header's buttons and Build rows, the outline's wheel
-    match s.m2Mouse Command.run m with
+    match s.barsMouse Command.run m with
     | some r => r
     | none =>
     -- the split editor (border, tab drag); a press / wheel in the other group focuses it and
@@ -497,7 +497,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     match s.scratchMouse m with  -- wheel, input row, output rows of the scratchpad
     | some r => r
     | none =>
-    match s.p4Mouse m with
+    match s.findPanelMouse m with
     | some (s', c) => (s'.dropStaleAbbrev, c)
     | none =>
     match s.treeMouse m with  -- rows and wheel of the file tree
@@ -532,7 +532,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.declFound n l) => s.declFoundMsg n l  -- a jump's declaration
   | .app m =>
     -- a pending Revert hunk's HEAD text, the tree operations' answers
-    match s.m2Msg m with
+    match s.hunkTreeMsg m with
     | some r => r
     | none =>
     match s.searchMsg m with  -- search / replace answers (stale ids dropped)
@@ -564,7 +564,7 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let (s', cmds) := let (s'', c) := s'.gitKick e cmds; (s'', cmds ++ c)
   let (s', cmds) := let (s'', c) := s'.comparatorKick; (s'', cmds ++ c)
   -- re-scan on save / F5
-  let (s', cmds) := let (s'', c) := s'.b5Kick e cmds; (s'', cmds ++ c)
+  let (s', cmds) := let (s'', c) := s'.sorriesKick e cmds; (s'', cmds ++ c)
   let s' := s'.codeActionsKick e cmds  -- edit generation, debounced code-action requests
   let s' := RunChrome.kick s'  -- the outline's symbols, once per text version
   -- Markdown previews follow their source (300 ms) and the width

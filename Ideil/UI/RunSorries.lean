@@ -15,7 +15,7 @@ status item `? N sorries`.
 * `Lean: Sorry Tracker` (`sorryTracker`): the Sorries tab shows the rows merged from the open
   buffers and the last disk scan at once (`Sorries.mergeSorries`), then a scan job runs
   (`AppJob.scanSorries root` → `AppMsg.sorriesScanned`, `sorriesMsg`). Once opened
-  (`sorries.wanted`) the rows follow every save (`b5Kick`: the buffers are merged again at once
+  (`sorries.wanted`) the rows follow every save (`sorriesKick`: the buffers are merged again at once
   and the disk is scanned again) and F5 while the tab has the focus; the command itself, which
   the `[Refresh]` button runs, re-scans too. The status item shows the count after the first
   scan (`Chrome.sorryItem`; a click opens the tracker).
@@ -75,7 +75,7 @@ def sorriesMsg (s : State) (root : System.FilePath) (hits : Array SorryHit) : St
 
 /-- The update hook (`State.update`, after `comparatorKick`): a save, or F5 on the Sorries tab,
 re-scans while the tracker is in use (the buffers are merged again at once). -/
-def b5Kick (s : State) (e : Event) (cmds : Array Cmd) : State × Array Cmd := Id.run do
+def sorriesKick (s : State) (e : Event) (cmds : Array Cmd) : State × Array Cmd := Id.run do
   let mut s := s
   let mut out : Array Cmd := #[]
   -- the tracker

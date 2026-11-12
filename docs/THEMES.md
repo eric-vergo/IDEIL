@@ -111,9 +111,19 @@ editor.text = default
   being dragged, terminal), `chrome.commandBar` (the command bar's centre box) and `chrome.accent`
   (the bar's active layout glyphs; the GUI's thick line on a dragged border); `radius` is the corner
   radius of the GUI's rounded boxes (tabs, hover, completion, quick pick, context menu, bar; 0 = square).
-- Slots marked *later* are in the file (and the theme editor) but not drawn yet: `editor.indentGuide`,
-  `editor.currentLineBorder`, `chrome.borderActive`, `chrome.commandBar`, `chrome.accent`,
-  `chrome.breadcrumbFg`, `chrome.success`, `infoview.*`, `git.*`.
+- 41 slots are in the theme file, the theme editor and the VS Code snapshot mapping but no view
+  draws them yet (their docstrings in `Ideil/UI/ThemeSlot.lean` say "Not drawn yet."):
+  `editor.currentLineBorder`, `editor.indentGuideActive`, `editor.bracketBorder`,
+  `editor.selHighlightBg`, `editor.wordHighlightBg`, `editor.inactiveSelBg`, `editor.whitespace`,
+  `editor.hoverHighlightBg`, `editor.ruler`, `editor.codeLens`, `editor.stickyScrollBg`,
+  `chrome.sectionHeader`, `chrome.activityActive`, `chrome.statusBorder`, `chrome.statusProminent`,
+  `chrome.statusError`, `chrome.statusWarning`, `chrome.scrollbarShadow`, `chrome.dropdown`,
+  `chrome.dropdownBorder`, `chrome.menuSeparator`, `chrome.notifyHeader`, `chrome.peekBorder`,
+  `chrome.peekTitle`, `chrome.peekEditorBg`, `chrome.peekResult`, `chrome.peekMatchBg`,
+  `chrome.titleBarBorder`, `chrome.pickerGroup`, `diag.hint`, `git.diffAddedTextBg`,
+  `git.diffRemovedTextBg`, `git.treeAdded`, `git.treeModified`, `git.treeDeleted`,
+  `git.treeUntracked`, `git.treeIgnored`, `git.treeConflict`, `terminal.text`, `terminal.cursor`,
+  `terminal.selectionBg`. Every other slot is drawn.
 - Drawn since WP3-U4: `panel.progress` (the gutter's `▎` from the line elaboration is at down to
   the end of the file; Dark+ `#E09030`, 16 colours `std:3`, Light+ `#B86E00`) and `diag.lens*`
   (the error lens text after a line: the whole style is used, italic included; Dark+
@@ -127,7 +137,6 @@ editor.text = default
 - Drawn since WP3-U7: `git.diffAddedBg` (the right line of added / changed rows of a diff tab) and
   `git.diffRemovedBg` (the left line of removed / changed rows); only the background is used.
   Dark+ `#373D29` / `#4B1818`, 16 colours `std:2` / `std:1`, Light+ `#E6F2CA` / `#FFCCCC`.
-  `editor.currentLineBorder`, `chrome.breadcrumbFg`, `chrome.success`, `infoview.*`, `panel.progress`, `diag.lens*`, `git.*`.
 - Since WP3-E2b the infoview's goal text is coloured by the delaborator's spans, with the
   existing token slots (no new slot): a constant (`Nat`, `Nat.succ`, the head of `f x`) is
   `semantic.function`, a local (`n`, `h`, bound variables) `semantic.variable`, a keyword (`∀`, `fun`,
@@ -194,7 +203,8 @@ because a cell colour is opaque. Sources and deviations: `docs/decisions/WP5-V2-
 
 The Dark 2026 table (generated; `LeanTests/V2Theme.lean` checks that this block equals
 `ThemeVsCode.markdown ThemeVsCode.dark2026Rows`). `tm:<scope>` is a Lean grammar scope; `reg`
-the colour-registry default; an arrow the blended value the preset uses:
+the colour-registry default; an arrow the blended value the preset uses; `(extra)` marks a slot
+outside the original 74, which older `theme.conf` files do not list:
 
 <!-- dark2026 table begin -->
 | key | VS Code fg / bg | fg | bg | flags | from (fg / bg) |
@@ -211,18 +221,18 @@ the colour-registry default; an arrow the blended value the preset uses:
 | `editor.abbrevFg` | `textLink.foreground` / — | `#48A0C7` | — | — | 2026-dark / — |
 | `editor.indentGuide` | `editorIndentGuide.background1` / — | `#8384854D` → `#343536` | — | — | 2026-dark / — |
 | `editor.currentLineBorder` | `editor.lineHighlightBorder` / — | `#282828` | — | — | reg / — |
-| `editor.indentGuideActive` (V2) | `editorIndentGuide.activeBackground1` / — | `#838485` | — | — | 2026-dark / — |
-| `editor.bracketBorder` (V2) | `editorBracketMatch.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
-| `editor.selHighlightBg` (V2) | — / `editor.selectionHighlightBackground` | — | `#27678260` → `#1A333D` | — | — / 2026-dark |
-| `editor.wordHighlightBg` (V2) | — / `editor.wordHighlightBackground` | — | `#27678250` → `#192D37` | — | — / 2026-dark |
-| `editor.inactiveSelBg` (V2) | — / `editor.inactiveSelectionBackground` | — | `#27678260` → `#1A333D` | — | — / 2026-dark |
-| `editor.cursor` (V2) | `editorCursor.foreground` / — | `#BBBEBF` | — | — | 2026-dark / — |
-| `editor.whitespace` (V2) | `editorWhitespace.foreground` / — | `#8C8C8C4D` → `#373838` | — | — | 2026-dark / — |
-| `editor.hoverHighlightBg` (V2) | — / `editor.hoverHighlightBackground` | — | `#FFFFFF13` → `#242526` | — | — / 2026-dark |
-| `editor.ruler` (V2) | `editorRuler.foreground` / — | `#848484` | — | — | 2026-dark / — |
-| `editor.codeLens` (V2) | `editorCodeLens.foreground` / — | `#8C8C8C` | — | — | 2026-dark / — |
-| `editor.linkActive` (V2) | `editorLink.activeForeground` / — | `#3A94BC` | — | — | 2026-dark / — |
-| `editor.stickyScrollBg` (V2) | — / `editorStickyScroll.background` | — | `#121314` | — | — / 2026-dark |
+| `editor.indentGuideActive` (extra) | `editorIndentGuide.activeBackground1` / — | `#838485` | — | — | 2026-dark / — |
+| `editor.bracketBorder` (extra) | `editorBracketMatch.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
+| `editor.selHighlightBg` (extra) | — / `editor.selectionHighlightBackground` | — | `#27678260` → `#1A333D` | — | — / 2026-dark |
+| `editor.wordHighlightBg` (extra) | — / `editor.wordHighlightBackground` | — | `#27678250` → `#192D37` | — | — / 2026-dark |
+| `editor.inactiveSelBg` (extra) | — / `editor.inactiveSelectionBackground` | — | `#27678260` → `#1A333D` | — | — / 2026-dark |
+| `editor.cursor` (extra) | `editorCursor.foreground` / — | `#BBBEBF` | — | — | 2026-dark / — |
+| `editor.whitespace` (extra) | `editorWhitespace.foreground` / — | `#8C8C8C4D` → `#373838` | — | — | 2026-dark / — |
+| `editor.hoverHighlightBg` (extra) | — / `editor.hoverHighlightBackground` | — | `#FFFFFF13` → `#242526` | — | — / 2026-dark |
+| `editor.ruler` (extra) | `editorRuler.foreground` / — | `#848484` | — | — | 2026-dark / — |
+| `editor.codeLens` (extra) | `editorCodeLens.foreground` / — | `#8C8C8C` | — | — | 2026-dark / — |
+| `editor.linkActive` (extra) | `editorLink.activeForeground` / — | `#3A94BC` | — | — | 2026-dark / — |
+| `editor.stickyScrollBg` (extra) | — / `editorStickyScroll.background` | — | `#121314` | — | — / 2026-dark |
 | `token.keyword` | `tm:keyword.other.lean4` / — | `#FF7B72` | — | — | tm 2026-dark `keyword` / — |
 | `token.hashCommand` | `tm:keyword.other.lean4` / — | `#FF7B72` | — | — | tm 2026-dark `keyword` / — |
 | `token.comment` | `tm:comment.line.double-dash.lean4` / — | `#8B949E` | — | — | tm 2026-dark `comment` / — |
@@ -260,77 +270,77 @@ the colour-registry default; an arrow the blended value the preset uses:
 | `chrome.breadcrumbFg` | `breadcrumb.foreground` / — | `#8C8C8C` | — | — | 2026-dark / — |
 | `chrome.success` | `gitDecoration.addedResourceForeground` / — | `#73C991` | — | — | 2026-dark / — |
 | `chrome.sidebar` | — / `sideBar.background` | — | `#191A1B` | — | — / 2026-dark |
-| `chrome.sidebarFg` (V2) | `sideBar.foreground` / — | `#BFBFBF` | — | — | 2026-dark / — |
-| `chrome.sidebarTitle` (V2) | `sideBarTitle.foreground` / — | `#BFBFBF` | — | — | 2026-dark / — |
-| `chrome.sectionHeader` (V2) | `sideBarSectionHeader.foreground` / `sideBarSectionHeader.background` | `#BFBFBF` | `#191A1B` | bold | 2026-dark / 2026-dark |
-| `chrome.sectionBorder` (V2) | `sideBarSectionHeader.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
-| `chrome.activityBar` (V2) | `activityBar.foreground` / `activityBar.background` | `#BFBFBF` | `#191A1B` | — | 2026-dark / 2026-dark |
-| `chrome.activityInactive` (V2) | `activityBar.inactiveForeground` / — | `#8C8C8C` | — | — | 2026-dark / — |
-| `chrome.activityActive` (V2) | `activityBar.activeBorder` / — | `#BFBFBF` | — | — | 2026-dark / — |
-| `chrome.activityActiveBg` (V2) | — / `activityBar.activeBackground` | — | `#313233` | — | — / 2026-dark |
-| `chrome.activityBorder` (V2) | `activityBar.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
-| `chrome.badge` (V2) | `activityBarBadge.foreground` / `activityBarBadge.background` | `#FFFFFF` | `#307E9F` | — | 2026-dark / 2026-dark |
-| `chrome.tabBorder` (V2) | `tab.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
-| `chrome.tabBarBorder` (V2) | `editorGroupHeader.tabsBorder` / `editorGroupHeader.connectedTabsBackground` | `#2A2B2C` | `#202122` | — | 2026-dark / 2026-dark |
-| `chrome.tabHover` (V2) | `tab.hoverForeground` / `tab.hoverBackground` | `#BFBFBF` | `#121314` | — | 2026-dark / 2026-dark |
-| `chrome.tabInactiveFg` (V2) | `tab.inactiveForeground` / — | `#8C8C8C` | — | — | 2026-dark / — |
-| `chrome.tabUnfocusedFg` (V2) | `tab.unfocusedActiveForeground` / — | `#8C8C8C` | — | — | 2026-dark / — |
-| `chrome.breadcrumbBg` (V2) | — / `breadcrumb.background` | — | `#121314` | — | — / 2026-dark |
-| `chrome.breadcrumbFocusFg` (V2) | `breadcrumb.focusForeground` / — | `#BFBFBF` | — | — | 2026-dark / — |
-| `chrome.statusBorder` (V2) | `statusBar.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
-| `chrome.statusHoverBg` (V2) | — / `statusBarItem.hoverBackground` | — | `#323233` | — | — / 2026-dark |
-| `chrome.statusProminent` (V2) | `statusBarItem.prominentForeground` / `statusBarItem.prominentBackground` | `#FFFFFF` | `#3994BC` | — | 2026-dark / 2026-dark |
-| `chrome.statusError` (V2) | `statusBarItem.errorForeground` / `statusBarItem.errorBackground` | `#FFFFFF` | `#C72E0F` | — | reg / reg |
-| `chrome.statusWarning` (V2) | `statusBarItem.warningForeground` / `statusBarItem.warningBackground` | `#FFFFFF` | `#7A6400` | — | reg / reg |
-| `chrome.sliderBg` (V2) | — / `scrollbarSlider.background` | — | `#A8A9AA85` → `#606162` | — | — / 2026-dark |
-| `chrome.sliderHoverBg` (V2) | — / `scrollbarSlider.hoverBackground` | — | `#A8A9AA90` → `#676869` | — | — / 2026-dark |
-| `chrome.sliderActiveBg` (V2) | — / `scrollbarSlider.activeBackground` | — | `#A8A9AA9C` → `#6E6F70` | — | — / 2026-dark |
-| `chrome.scrollbarShadow` (V2) | `scrollbar.shadow` / — | `#191B1D4D` → `#141517` | — | — | 2026-dark / — |
-| `chrome.focusBorder` (V2) | `focusBorder` / — | `#3994BCB3` → `#2F708C` | — | — | 2026-dark / — |
-| `chrome.widget` (V2) | `editorWidget.foreground` / `editorWidget.background` | `#BFBFBF` | `#202122` | — | 2026-dark / 2026-dark |
-| `chrome.widgetBorder` (V2) | `widget.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
-| `chrome.widgetShadow` (V2) | `widget.shadow` / — | `#0000005C` → `#0C0C0D` | — | — | reg / — |
-| `chrome.input` (V2) | `input.foreground` / `input.background` | `#BFBFBF` | `#191A1B` | — | 2026-dark / 2026-dark |
-| `chrome.inputBorder` (V2) | `input.border` / — | `#333536` | — | — | 2026-dark / — |
-| `chrome.inputPlaceholder` (V2) | `input.placeholderForeground` / — | `#555555` | — | — | 2026-dark / — |
-| `chrome.dropdown` (V2) | `dropdown.foreground` / `dropdown.background` | `#BFBFBF` | `#191A1B` | — | 2026-dark / 2026-dark |
-| `chrome.dropdownBorder` (V2) | `dropdown.border` / — | `#333536` | — | — | 2026-dark / — |
-| `chrome.button` (V2) | `button.foreground` / `button.background` | `#FFFFFF` | `#297AA0` | — | 2026-dark / 2026-dark |
-| `chrome.buttonHoverBg` (V2) | — / `button.hoverBackground` | — | `#2B7DA3` | — | — / 2026-dark |
-| `chrome.buttonBorder` (V2) | `button.border` / — | `#297AA0` | — | — | 2026-dark / — |
-| `chrome.buttonSecondary` (V2) | `button.secondaryForeground` / `button.secondaryBackground` | `#CCCCCC` | `#00000000` → `#191A1B` | — | dark_modern / dark_modern |
-| `chrome.listActiveSel` (V2) | `list.activeSelectionForeground` / `list.activeSelectionBackground` | `#EDEDED` | `#FFFFFF22` → `#383939` | — | 2026-dark / 2026-dark |
-| `chrome.listInactiveSel` (V2) | `list.inactiveSelectionForeground` / `list.inactiveSelectionBackground` | `#EDEDED` | `#2C2D2E` | — | 2026-dark / 2026-dark |
-| `chrome.listHover` (V2) | `list.hoverForeground` / `list.hoverBackground` | `#BFBFBF` | `#FFFFFF14` → `#2B2C2D` | — | 2026-dark / 2026-dark |
-| `chrome.listFocusOutline` (V2) | `list.focusOutline` / — | `#3994BCB3` → `#2F708C` | — | — | 2026-dark / — |
-| `chrome.listHighlight` (V2) | `list.highlightForeground` / — | `#48A0C7` | — | — | 2026-dark / — |
-| `chrome.menu` (V2) | `menu.foreground` / `menu.background` | `#BFBFBF` | `#202122` | — | 2026-dark / 2026-dark |
-| `chrome.menuSel` (V2) | `menu.selectionForeground` / `menu.selectionBackground` | `#BFBFBF` | `#3994BC26` → `#243239` | — | 2026-dark / 2026-dark |
-| `chrome.menuBorder` (V2) | `menu.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
-| `chrome.menuSeparator` (V2) | `menu.separatorBackground` / — | `#2A2B2C` | — | — | 2026-dark / — |
-| `chrome.suggest` (V2) | `editorSuggestWidget.foreground` / `editorSuggestWidget.background` | `#BFBFBF` | `#202122` | — | 2026-dark / 2026-dark |
-| `chrome.suggestSelBg` (V2) | — / `editorSuggestWidget.selectedBackground` | — | `#FFFFFF26` → `#414243` | — | — / 2026-dark |
-| `chrome.suggestBorder` (V2) | `editorSuggestWidget.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
-| `chrome.suggestHighlight` (V2) | `editorSuggestWidget.highlightForeground` / — | `#BFBFBF` | — | — | 2026-dark / — |
-| `chrome.hover` (V2) | `editorHoverWidget.foreground` / `editorHoverWidget.background` | `#BFBFBF` | `#202122` | — | reg / 2026-dark |
-| `chrome.hoverBorder` (V2) | `editorHoverWidget.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
-| `chrome.notification` (V2) | `notifications.foreground` / `notifications.background` | `#BFBFBF` | `#202122` | — | 2026-dark / 2026-dark |
-| `chrome.notifyBorder` (V2) | `notificationToast.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
-| `chrome.notifyHeader` (V2) | `notificationCenterHeader.foreground` / `notificationCenterHeader.background` | `#BFBFBF` | `#242526` | — | 2026-dark / 2026-dark |
-| `chrome.peekBorder` (V2) | `peekView.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
-| `chrome.peekTitle` (V2) | `peekViewTitleLabel.foreground` / `peekViewTitle.background` | `#BFBFBF` | `#242526` | — | 2026-dark / 2026-dark |
-| `chrome.peekEditorBg` (V2) | — / `peekViewEditor.background` | — | `#191A1B` | — | — / 2026-dark |
-| `chrome.peekResult` (V2) | `peekViewResult.fileForeground` / `peekViewResult.background` | `#BFBFBF` | `#191A1B` | — | 2026-dark / 2026-dark |
-| `chrome.peekMatchBg` (V2) | — / `peekViewEditor.matchHighlightBackground` | — | `#3994BC33` → `#1F323B` | — | — / 2026-dark |
-| `chrome.titleBar` (V2) | `titleBar.activeForeground` / `titleBar.activeBackground` | `#8C8C8C` | `#191A1B` | — | 2026-dark / 2026-dark |
-| `chrome.titleBarBorder` (V2) | `titleBar.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
-| `chrome.commandBarBorder` (V2) | `commandCenter.border` / — | `#2E3031` | — | — | 2026-dark / — |
-| `chrome.editorGroupBorder` (V2) | `editorGroup.border` / — | `#FFFFFF17` → `#272829` | — | — | dark_modern / — |
-| `chrome.iconFg` (V2) | `icon.foreground` / — | `#8C8C8C` | — | — | 2026-dark / — |
-| `chrome.toolbarHoverBg` (V2) | — / `toolbar.hoverBackground` | — | `#5A5D5E50` → `#2D2F30` | — | — / reg |
-| `chrome.sashHover` (V2) | `sash.hoverBorder` / — | `#3994BCB3` → `#2F708C` | — | — | reg / — |
-| `chrome.pickerGroup` (V2) | `pickerGroup.foreground` / — | `#BFBFBF` | — | — | 2026-dark / — |
-| `chrome.pickerGroupBorder` (V2) | `pickerGroup.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
+| `chrome.sidebarFg` (extra) | `sideBar.foreground` / — | `#BFBFBF` | — | — | 2026-dark / — |
+| `chrome.sidebarTitle` (extra) | `sideBarTitle.foreground` / — | `#BFBFBF` | — | — | 2026-dark / — |
+| `chrome.sectionHeader` (extra) | `sideBarSectionHeader.foreground` / `sideBarSectionHeader.background` | `#BFBFBF` | `#191A1B` | bold | 2026-dark / 2026-dark |
+| `chrome.sectionBorder` (extra) | `sideBarSectionHeader.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
+| `chrome.activityBar` (extra) | `activityBar.foreground` / `activityBar.background` | `#BFBFBF` | `#191A1B` | — | 2026-dark / 2026-dark |
+| `chrome.activityInactive` (extra) | `activityBar.inactiveForeground` / — | `#8C8C8C` | — | — | 2026-dark / — |
+| `chrome.activityActive` (extra) | `activityBar.activeBorder` / — | `#BFBFBF` | — | — | 2026-dark / — |
+| `chrome.activityActiveBg` (extra) | — / `activityBar.activeBackground` | — | `#313233` | — | — / 2026-dark |
+| `chrome.activityBorder` (extra) | `activityBar.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
+| `chrome.badge` (extra) | `activityBarBadge.foreground` / `activityBarBadge.background` | `#FFFFFF` | `#307E9F` | — | 2026-dark / 2026-dark |
+| `chrome.tabBorder` (extra) | `tab.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
+| `chrome.tabBarBorder` (extra) | `editorGroupHeader.tabsBorder` / `editorGroupHeader.connectedTabsBackground` | `#2A2B2C` | `#202122` | — | 2026-dark / 2026-dark |
+| `chrome.tabHover` (extra) | `tab.hoverForeground` / `tab.hoverBackground` | `#BFBFBF` | `#121314` | — | 2026-dark / 2026-dark |
+| `chrome.tabInactiveFg` (extra) | `tab.inactiveForeground` / — | `#8C8C8C` | — | — | 2026-dark / — |
+| `chrome.tabUnfocusedFg` (extra) | `tab.unfocusedActiveForeground` / — | `#8C8C8C` | — | — | 2026-dark / — |
+| `chrome.breadcrumbBg` (extra) | — / `breadcrumb.background` | — | `#121314` | — | — / 2026-dark |
+| `chrome.breadcrumbFocusFg` (extra) | `breadcrumb.focusForeground` / — | `#BFBFBF` | — | — | 2026-dark / — |
+| `chrome.statusBorder` (extra) | `statusBar.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
+| `chrome.statusHoverBg` (extra) | — / `statusBarItem.hoverBackground` | — | `#323233` | — | — / 2026-dark |
+| `chrome.statusProminent` (extra) | `statusBarItem.prominentForeground` / `statusBarItem.prominentBackground` | `#FFFFFF` | `#3994BC` | — | 2026-dark / 2026-dark |
+| `chrome.statusError` (extra) | `statusBarItem.errorForeground` / `statusBarItem.errorBackground` | `#FFFFFF` | `#C72E0F` | — | reg / reg |
+| `chrome.statusWarning` (extra) | `statusBarItem.warningForeground` / `statusBarItem.warningBackground` | `#FFFFFF` | `#7A6400` | — | reg / reg |
+| `chrome.sliderBg` (extra) | — / `scrollbarSlider.background` | — | `#A8A9AA85` → `#606162` | — | — / 2026-dark |
+| `chrome.sliderHoverBg` (extra) | — / `scrollbarSlider.hoverBackground` | — | `#A8A9AA90` → `#676869` | — | — / 2026-dark |
+| `chrome.sliderActiveBg` (extra) | — / `scrollbarSlider.activeBackground` | — | `#A8A9AA9C` → `#6E6F70` | — | — / 2026-dark |
+| `chrome.scrollbarShadow` (extra) | `scrollbar.shadow` / — | `#191B1D4D` → `#141517` | — | — | 2026-dark / — |
+| `chrome.focusBorder` (extra) | `focusBorder` / — | `#3994BCB3` → `#2F708C` | — | — | 2026-dark / — |
+| `chrome.widget` (extra) | `editorWidget.foreground` / `editorWidget.background` | `#BFBFBF` | `#202122` | — | 2026-dark / 2026-dark |
+| `chrome.widgetBorder` (extra) | `widget.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
+| `chrome.widgetShadow` (extra) | `widget.shadow` / — | `#0000005C` → `#0C0C0D` | — | — | reg / — |
+| `chrome.input` (extra) | `input.foreground` / `input.background` | `#BFBFBF` | `#191A1B` | — | 2026-dark / 2026-dark |
+| `chrome.inputBorder` (extra) | `input.border` / — | `#333536` | — | — | 2026-dark / — |
+| `chrome.inputPlaceholder` (extra) | `input.placeholderForeground` / — | `#555555` | — | — | 2026-dark / — |
+| `chrome.dropdown` (extra) | `dropdown.foreground` / `dropdown.background` | `#BFBFBF` | `#191A1B` | — | 2026-dark / 2026-dark |
+| `chrome.dropdownBorder` (extra) | `dropdown.border` / — | `#333536` | — | — | 2026-dark / — |
+| `chrome.button` (extra) | `button.foreground` / `button.background` | `#FFFFFF` | `#297AA0` | — | 2026-dark / 2026-dark |
+| `chrome.buttonHoverBg` (extra) | — / `button.hoverBackground` | — | `#2B7DA3` | — | — / 2026-dark |
+| `chrome.buttonBorder` (extra) | `button.border` / — | `#297AA0` | — | — | 2026-dark / — |
+| `chrome.buttonSecondary` (extra) | `button.secondaryForeground` / `button.secondaryBackground` | `#CCCCCC` | `#00000000` → `#191A1B` | — | dark_modern / dark_modern |
+| `chrome.listActiveSel` (extra) | `list.activeSelectionForeground` / `list.activeSelectionBackground` | `#EDEDED` | `#FFFFFF22` → `#383939` | — | 2026-dark / 2026-dark |
+| `chrome.listInactiveSel` (extra) | `list.inactiveSelectionForeground` / `list.inactiveSelectionBackground` | `#EDEDED` | `#2C2D2E` | — | 2026-dark / 2026-dark |
+| `chrome.listHover` (extra) | `list.hoverForeground` / `list.hoverBackground` | `#BFBFBF` | `#FFFFFF14` → `#2B2C2D` | — | 2026-dark / 2026-dark |
+| `chrome.listFocusOutline` (extra) | `list.focusOutline` / — | `#3994BCB3` → `#2F708C` | — | — | 2026-dark / — |
+| `chrome.listHighlight` (extra) | `list.highlightForeground` / — | `#48A0C7` | — | — | 2026-dark / — |
+| `chrome.menu` (extra) | `menu.foreground` / `menu.background` | `#BFBFBF` | `#202122` | — | 2026-dark / 2026-dark |
+| `chrome.menuSel` (extra) | `menu.selectionForeground` / `menu.selectionBackground` | `#BFBFBF` | `#3994BC26` → `#243239` | — | 2026-dark / 2026-dark |
+| `chrome.menuBorder` (extra) | `menu.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
+| `chrome.menuSeparator` (extra) | `menu.separatorBackground` / — | `#2A2B2C` | — | — | 2026-dark / — |
+| `chrome.suggest` (extra) | `editorSuggestWidget.foreground` / `editorSuggestWidget.background` | `#BFBFBF` | `#202122` | — | 2026-dark / 2026-dark |
+| `chrome.suggestSelBg` (extra) | — / `editorSuggestWidget.selectedBackground` | — | `#FFFFFF26` → `#414243` | — | — / 2026-dark |
+| `chrome.suggestBorder` (extra) | `editorSuggestWidget.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
+| `chrome.suggestHighlight` (extra) | `editorSuggestWidget.highlightForeground` / — | `#BFBFBF` | — | — | 2026-dark / — |
+| `chrome.hover` (extra) | `editorHoverWidget.foreground` / `editorHoverWidget.background` | `#BFBFBF` | `#202122` | — | reg / 2026-dark |
+| `chrome.hoverBorder` (extra) | `editorHoverWidget.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
+| `chrome.notification` (extra) | `notifications.foreground` / `notifications.background` | `#BFBFBF` | `#202122` | — | 2026-dark / 2026-dark |
+| `chrome.notifyBorder` (extra) | `notificationToast.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
+| `chrome.notifyHeader` (extra) | `notificationCenterHeader.foreground` / `notificationCenterHeader.background` | `#BFBFBF` | `#242526` | — | 2026-dark / 2026-dark |
+| `chrome.peekBorder` (extra) | `peekView.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
+| `chrome.peekTitle` (extra) | `peekViewTitleLabel.foreground` / `peekViewTitle.background` | `#BFBFBF` | `#242526` | — | 2026-dark / 2026-dark |
+| `chrome.peekEditorBg` (extra) | — / `peekViewEditor.background` | — | `#191A1B` | — | — / 2026-dark |
+| `chrome.peekResult` (extra) | `peekViewResult.fileForeground` / `peekViewResult.background` | `#BFBFBF` | `#191A1B` | — | 2026-dark / 2026-dark |
+| `chrome.peekMatchBg` (extra) | — / `peekViewEditor.matchHighlightBackground` | — | `#3994BC33` → `#1F323B` | — | — / 2026-dark |
+| `chrome.titleBar` (extra) | `titleBar.activeForeground` / `titleBar.activeBackground` | `#8C8C8C` | `#191A1B` | — | 2026-dark / 2026-dark |
+| `chrome.titleBarBorder` (extra) | `titleBar.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
+| `chrome.commandBarBorder` (extra) | `commandCenter.border` / — | `#2E3031` | — | — | 2026-dark / — |
+| `chrome.editorGroupBorder` (extra) | `editorGroup.border` / — | `#FFFFFF17` → `#272829` | — | — | dark_modern / — |
+| `chrome.iconFg` (extra) | `icon.foreground` / — | `#8C8C8C` | — | — | 2026-dark / — |
+| `chrome.toolbarHoverBg` (extra) | — / `toolbar.hoverBackground` | — | `#5A5D5E50` → `#2D2F30` | — | — / reg |
+| `chrome.sashHover` (extra) | `sash.hoverBorder` / — | `#3994BCB3` → `#2F708C` | — | — | reg / — |
+| `chrome.pickerGroup` (extra) | `pickerGroup.foreground` / — | `#BFBFBF` | — | — | 2026-dark / — |
+| `chrome.pickerGroupBorder` (extra) | `pickerGroup.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
 | `infoview.goal` | `editor.foreground` / — | `#BBBEBF` | — | — | 2026-dark / — |
 | `infoview.hyp` | `lean4:lean4.infoView.hypothesisName` / — | `#FFCC00` | — | — | lean4 lean4.infoView.hypothesisName / — |
 | `infoview.turnstile` | `lean4:lean4.infoView.turnstile` / — | `#569CD6` | — | — | lean4 lean4.infoView.turnstile / — |
@@ -342,9 +352,9 @@ the colour-registry default; an arrow the blended value the preset uses:
 | `panel.edge` | `panelTitle.activeBorder` / — | `#3994BC` | — | — | 2026-dark / — |
 | `panel.findEdge` | `editorWidget.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
 | `panel.progress` | `progressBar.background` / — | `#878889` | — | — | 2026-dark / — |
-| `panel.body` (V2) | `foreground` / `panel.background` | `#BFBFBF` | `#191A1B` | — | 2026-dark / 2026-dark |
-| `panel.border` (V2) | `panel.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
-| `panel.titleInactive` (V2) | `panelTitle.inactiveForeground` / — | `#8C8C8C` | — | — | 2026-dark / — |
+| `panel.body` (extra) | `foreground` / `panel.background` | `#BFBFBF` | `#191A1B` | — | 2026-dark / 2026-dark |
+| `panel.border` (extra) | `panel.border` / — | `#2A2B2C` | — | — | 2026-dark / — |
+| `panel.titleInactive` (extra) | `panelTitle.inactiveForeground` / — | `#8C8C8C` | — | — | 2026-dark / — |
 | `diag.error` | `editorError.foreground` / — | `#F14C4C` | — | underline | reg / — |
 | `diag.warning` | `editorWarning.foreground` / — | `#CCA700` | — | underline | reg / — |
 | `diag.info` | `editorInfo.foreground` / — | `#59A4F9` | — | underline | reg / — |
@@ -354,39 +364,39 @@ the colour-registry default; an arrow the blended value the preset uses:
 | `diag.lensError` | `editorError.foreground` / — | `#F14C4C` | — | italic | reg / — |
 | `diag.lensWarning` | `editorWarning.foreground` / — | `#CCA700` | — | italic | reg / — |
 | `diag.lensInfo` | `editorInfo.foreground` / — | `#59A4F9` | — | italic | reg / — |
-| `diag.hint` (V2) | `editorHint.foreground` / — | `#EEEEEEB3` → `#ACADAD` | — | — | reg / — |
+| `diag.hint` (extra) | `editorHint.foreground` / — | `#EEEEEEB3` → `#ACADAD` | — | — | reg / — |
 | `git.added` | `editorGutter.addedBackground` / — | `#72C892` | — | — | 2026-dark / — |
 | `git.modified` | `editorGutter.modifiedBackground` / — | `#0078D4` | — | — | dark_modern / — |
 | `git.deleted` | `editorGutter.deletedBackground` / — | `#F28772` | — | — | 2026-dark / — |
 | `git.diffAddedBg` | — / `diffEditor.insertedLineBackground` | — | `#347D3926` → `#17231A` | — | — / 2026-dark |
 | `git.diffRemovedBg` | — / `diffEditor.removedLineBackground` | — | `#C93C3726` → `#2D1919` | — | — / 2026-dark |
-| `git.diffAddedTextBg` (V2) | — / `diffEditor.insertedTextBackground` | — | `#57AB5A4D` → `#274129` | — | — / 2026-dark |
-| `git.diffRemovedTextBg` (V2) | — / `diffEditor.removedTextBackground` | — | `#F470674D` → `#562F2D` | — | — / 2026-dark |
-| `git.treeAdded` (V2) | `gitDecoration.addedResourceForeground` / — | `#73C991` | — | — | 2026-dark / — |
-| `git.treeModified` (V2) | `gitDecoration.modifiedResourceForeground` / — | `#E5BA7D` | — | — | 2026-dark / — |
-| `git.treeDeleted` (V2) | `gitDecoration.deletedResourceForeground` / — | `#F48771` | — | — | 2026-dark / — |
-| `git.treeUntracked` (V2) | `gitDecoration.untrackedResourceForeground` / — | `#73C991` | — | — | 2026-dark / — |
-| `git.treeIgnored` (V2) | `gitDecoration.ignoredResourceForeground` / — | `#8C8C8C` | — | — | 2026-dark / — |
-| `git.treeConflict` (V2) | `gitDecoration.conflictingResourceForeground` / — | `#F48771` | — | — | 2026-dark / — |
-| `terminal.text` (V2) | `terminal.foreground` / `terminal.background` | `#CCCCCC` | `#191A1B` | — | dark_modern / 2026-dark |
-| `terminal.cursor` (V2) | `terminalCursor.foreground` / — | `#BFBFBF` | — | — | 2026-dark / — |
-| `terminal.selectionBg` (V2) | — / `terminal.selectionBackground` | — | `#3994BC33` → `#1F323B` | — | — / 2026-dark |
-| `terminal.black` (V2) | `terminal.ansiBlack` / — | `#000000` | — | — | reg / — |
-| `terminal.red` (V2) | `terminal.ansiRed` / — | `#CD3131` | — | — | reg / — |
-| `terminal.green` (V2) | `terminal.ansiGreen` / — | `#0DBC79` | — | — | reg / — |
-| `terminal.yellow` (V2) | `terminal.ansiYellow` / — | `#E5E510` | — | — | reg / — |
-| `terminal.blue` (V2) | `terminal.ansiBlue` / — | `#2472C8` | — | — | reg / — |
-| `terminal.magenta` (V2) | `terminal.ansiMagenta` / — | `#BC3FBC` | — | — | reg / — |
-| `terminal.cyan` (V2) | `terminal.ansiCyan` / — | `#11A8CD` | — | — | reg / — |
-| `terminal.white` (V2) | `terminal.ansiWhite` / — | `#E5E5E5` | — | — | reg / — |
-| `terminal.brightBlack` (V2) | `terminal.ansiBrightBlack` / — | `#666666` | — | — | reg / — |
-| `terminal.brightRed` (V2) | `terminal.ansiBrightRed` / — | `#F14C4C` | — | — | reg / — |
-| `terminal.brightGreen` (V2) | `terminal.ansiBrightGreen` / — | `#23D18B` | — | — | reg / — |
-| `terminal.brightYellow` (V2) | `terminal.ansiBrightYellow` / — | `#F5F543` | — | — | reg / — |
-| `terminal.brightBlue` (V2) | `terminal.ansiBrightBlue` / — | `#3B8EEA` | — | — | reg / — |
-| `terminal.brightMagenta` (V2) | `terminal.ansiBrightMagenta` / — | `#D670D6` | — | — | reg / — |
-| `terminal.brightCyan` (V2) | `terminal.ansiBrightCyan` / — | `#29B8DB` | — | — | reg / — |
-| `terminal.brightWhite` (V2) | `terminal.ansiBrightWhite` / — | `#E5E5E5` | — | — | reg / — |
+| `git.diffAddedTextBg` (extra) | — / `diffEditor.insertedTextBackground` | — | `#57AB5A4D` → `#274129` | — | — / 2026-dark |
+| `git.diffRemovedTextBg` (extra) | — / `diffEditor.removedTextBackground` | — | `#F470674D` → `#562F2D` | — | — / 2026-dark |
+| `git.treeAdded` (extra) | `gitDecoration.addedResourceForeground` / — | `#73C991` | — | — | 2026-dark / — |
+| `git.treeModified` (extra) | `gitDecoration.modifiedResourceForeground` / — | `#E5BA7D` | — | — | 2026-dark / — |
+| `git.treeDeleted` (extra) | `gitDecoration.deletedResourceForeground` / — | `#F48771` | — | — | 2026-dark / — |
+| `git.treeUntracked` (extra) | `gitDecoration.untrackedResourceForeground` / — | `#73C991` | — | — | 2026-dark / — |
+| `git.treeIgnored` (extra) | `gitDecoration.ignoredResourceForeground` / — | `#8C8C8C` | — | — | 2026-dark / — |
+| `git.treeConflict` (extra) | `gitDecoration.conflictingResourceForeground` / — | `#F48771` | — | — | 2026-dark / — |
+| `terminal.text` (extra) | `terminal.foreground` / `terminal.background` | `#CCCCCC` | `#191A1B` | — | dark_modern / 2026-dark |
+| `terminal.cursor` (extra) | `terminalCursor.foreground` / — | `#BFBFBF` | — | — | 2026-dark / — |
+| `terminal.selectionBg` (extra) | — / `terminal.selectionBackground` | — | `#3994BC33` → `#1F323B` | — | — / 2026-dark |
+| `terminal.black` (extra) | `terminal.ansiBlack` / — | `#000000` | — | — | reg / — |
+| `terminal.red` (extra) | `terminal.ansiRed` / — | `#CD3131` | — | — | reg / — |
+| `terminal.green` (extra) | `terminal.ansiGreen` / — | `#0DBC79` | — | — | reg / — |
+| `terminal.yellow` (extra) | `terminal.ansiYellow` / — | `#E5E510` | — | — | reg / — |
+| `terminal.blue` (extra) | `terminal.ansiBlue` / — | `#2472C8` | — | — | reg / — |
+| `terminal.magenta` (extra) | `terminal.ansiMagenta` / — | `#BC3FBC` | — | — | reg / — |
+| `terminal.cyan` (extra) | `terminal.ansiCyan` / — | `#11A8CD` | — | — | reg / — |
+| `terminal.white` (extra) | `terminal.ansiWhite` / — | `#E5E5E5` | — | — | reg / — |
+| `terminal.brightBlack` (extra) | `terminal.ansiBrightBlack` / — | `#666666` | — | — | reg / — |
+| `terminal.brightRed` (extra) | `terminal.ansiBrightRed` / — | `#F14C4C` | — | — | reg / — |
+| `terminal.brightGreen` (extra) | `terminal.ansiBrightGreen` / — | `#23D18B` | — | — | reg / — |
+| `terminal.brightYellow` (extra) | `terminal.ansiBrightYellow` / — | `#F5F543` | — | — | reg / — |
+| `terminal.brightBlue` (extra) | `terminal.ansiBrightBlue` / — | `#3B8EEA` | — | — | reg / — |
+| `terminal.brightMagenta` (extra) | `terminal.ansiBrightMagenta` / — | `#D670D6` | — | — | reg / — |
+| `terminal.brightCyan` (extra) | `terminal.ansiBrightCyan` / — | `#29B8DB` | — | — | reg / — |
+| `terminal.brightWhite` (extra) | `terminal.ansiBrightWhite` / — | `#E5E5E5` | — | — | reg / — |
 <!-- dark2026 table end -->
 
 ## Keys
@@ -407,18 +417,18 @@ the colour-registry default; an arrow the blended value the preset uses:
 | `editor.abbrevFg` | `abbrevFg` |
 | `editor.indentGuide` | `indentGuide` |
 | `editor.currentLineBorder` | `currentLineBorder` |
-| `editor.indentGuideActive` | `indentGuideActive` (V2) |
-| `editor.bracketBorder` | `bracketMatchBorder` (V2) |
-| `editor.selHighlightBg` | `selectionHighlightBg` (V2) |
-| `editor.wordHighlightBg` | `wordHighlightBg` (V2) |
-| `editor.inactiveSelBg` | `inactiveSelectionBg` (V2) |
-| `editor.cursor` | `cursor` (V2) |
-| `editor.whitespace` | `whitespace` (V2) |
-| `editor.hoverHighlightBg` | `hoverHighlightBg` (V2) |
-| `editor.ruler` | `ruler` (V2) |
-| `editor.codeLens` | `codeLens` (V2) |
-| `editor.linkActive` | `linkActive` (V2) |
-| `editor.stickyScrollBg` | `stickyScrollBg` (V2) |
+| `editor.indentGuideActive` | `indentGuideActive` (extra) |
+| `editor.bracketBorder` | `bracketMatchBorder` (extra) |
+| `editor.selHighlightBg` | `selectionHighlightBg` (extra) |
+| `editor.wordHighlightBg` | `wordHighlightBg` (extra) |
+| `editor.inactiveSelBg` | `inactiveSelectionBg` (extra) |
+| `editor.cursor` | `cursor` (extra) |
+| `editor.whitespace` | `whitespace` (extra) |
+| `editor.hoverHighlightBg` | `hoverHighlightBg` (extra) |
+| `editor.ruler` | `ruler` (extra) |
+| `editor.codeLens` | `codeLens` (extra) |
+| `editor.linkActive` | `linkActive` (extra) |
+| `editor.stickyScrollBg` | `stickyScrollBg` (extra) |
 
 ### Tokens
 
@@ -471,77 +481,77 @@ the colour-registry default; an arrow the blended value the preset uses:
 | `chrome.breadcrumbFg` | `breadcrumbFg` |
 | `chrome.success` | `success` |
 | `chrome.sidebar` | `sidebar` |
-| `chrome.sidebarFg` | `sidebarFg` (V2) |
-| `chrome.sidebarTitle` | `sidebarTitle` (V2) |
-| `chrome.sectionHeader` | `sectionHeader` (V2) |
-| `chrome.sectionBorder` | `sectionHeaderBorder` (V2) |
-| `chrome.activityBar` | `activityBar` (V2) |
-| `chrome.activityInactive` | `activityBarInactiveFg` (V2) |
-| `chrome.activityActive` | `activityBarActiveBorder` (V2) |
-| `chrome.activityActiveBg` | `activityBarActiveBg` (V2) |
-| `chrome.activityBorder` | `activityBarBorder` (V2) |
-| `chrome.badge` | `badge` (V2) |
-| `chrome.tabBorder` | `tabBorder` (V2) |
-| `chrome.tabBarBorder` | `tabBarBorder` (V2) |
-| `chrome.tabHover` | `tabHover` (V2) |
-| `chrome.tabInactiveFg` | `tabInactiveFg` (V2) |
-| `chrome.tabUnfocusedFg` | `tabUnfocusedActiveFg` (V2) |
-| `chrome.breadcrumbBg` | `breadcrumbBg` (V2) |
-| `chrome.breadcrumbFocusFg` | `breadcrumbFocusFg` (V2) |
-| `chrome.statusBorder` | `statusBarBorder` (V2) |
-| `chrome.statusHoverBg` | `statusItemHoverBg` (V2) |
-| `chrome.statusProminent` | `statusItemProminent` (V2) |
-| `chrome.statusError` | `statusItemError` (V2) |
-| `chrome.statusWarning` | `statusItemWarning` (V2) |
-| `chrome.sliderBg` | `scrollbarSliderBg` (V2) |
-| `chrome.sliderHoverBg` | `scrollbarSliderHoverBg` (V2) |
-| `chrome.sliderActiveBg` | `scrollbarSliderActiveBg` (V2) |
-| `chrome.scrollbarShadow` | `scrollbarShadow` (V2) |
-| `chrome.focusBorder` | `focusBorder` (V2) |
-| `chrome.widget` | `widget` (V2) |
-| `chrome.widgetBorder` | `widgetBorder` (V2) |
-| `chrome.widgetShadow` | `widgetShadow` (V2) |
-| `chrome.input` | `input` (V2) |
-| `chrome.inputBorder` | `inputBorder` (V2) |
-| `chrome.inputPlaceholder` | `inputPlaceholder` (V2) |
-| `chrome.dropdown` | `dropdown` (V2) |
-| `chrome.dropdownBorder` | `dropdownBorder` (V2) |
-| `chrome.button` | `button` (V2) |
-| `chrome.buttonHoverBg` | `buttonHoverBg` (V2) |
-| `chrome.buttonBorder` | `buttonBorder` (V2) |
-| `chrome.buttonSecondary` | `buttonSecondary` (V2) |
-| `chrome.listActiveSel` | `listActiveSel` (V2) |
-| `chrome.listInactiveSel` | `listInactiveSel` (V2) |
-| `chrome.listHover` | `listHover` (V2) |
-| `chrome.listFocusOutline` | `listFocusOutline` (V2) |
-| `chrome.listHighlight` | `listHighlight` (V2) |
-| `chrome.menu` | `menu` (V2) |
-| `chrome.menuSel` | `menuSel` (V2) |
-| `chrome.menuBorder` | `menuBorder` (V2) |
-| `chrome.menuSeparator` | `menuSeparator` (V2) |
-| `chrome.suggest` | `suggest` (V2) |
-| `chrome.suggestSelBg` | `suggestSelBg` (V2) |
-| `chrome.suggestBorder` | `suggestBorder` (V2) |
-| `chrome.suggestHighlight` | `suggestHighlight` (V2) |
-| `chrome.hover` | `hover` (V2) |
-| `chrome.hoverBorder` | `hoverBorder` (V2) |
-| `chrome.notification` | `notification` (V2) |
-| `chrome.notifyBorder` | `notificationBorder` (V2) |
-| `chrome.notifyHeader` | `notificationHeader` (V2) |
-| `chrome.peekBorder` | `peekBorder` (V2) |
-| `chrome.peekTitle` | `peekTitle` (V2) |
-| `chrome.peekEditorBg` | `peekEditorBg` (V2) |
-| `chrome.peekResult` | `peekResult` (V2) |
-| `chrome.peekMatchBg` | `peekMatchBg` (V2) |
-| `chrome.titleBar` | `titleBar` (V2) |
-| `chrome.titleBarBorder` | `titleBarBorder` (V2) |
-| `chrome.commandBarBorder` | `commandBarBorder` (V2) |
-| `chrome.editorGroupBorder` | `editorGroupBorder` (V2) |
-| `chrome.iconFg` | `iconFg` (V2) |
-| `chrome.toolbarHoverBg` | `toolbarHoverBg` (V2) |
-| `chrome.sashHover` | `sashHover` (V2) |
-| `chrome.pickerGroup` | `pickerGroup` (V2) |
-| `chrome.pickerGroupBorder` | `pickerGroupBorder` (V2) |
+| `chrome.sidebarFg` | `sidebarFg` (extra) |
+| `chrome.sidebarTitle` | `sidebarTitle` (extra) |
+| `chrome.sectionHeader` | `sectionHeader` (extra) |
+| `chrome.sectionBorder` | `sectionHeaderBorder` (extra) |
+| `chrome.activityBar` | `activityBar` (extra) |
+| `chrome.activityInactive` | `activityBarInactiveFg` (extra) |
+| `chrome.activityActive` | `activityBarActiveBorder` (extra) |
+| `chrome.activityActiveBg` | `activityBarActiveBg` (extra) |
+| `chrome.activityBorder` | `activityBarBorder` (extra) |
+| `chrome.badge` | `badge` (extra) |
+| `chrome.tabBorder` | `tabBorder` (extra) |
+| `chrome.tabBarBorder` | `tabBarBorder` (extra) |
+| `chrome.tabHover` | `tabHover` (extra) |
+| `chrome.tabInactiveFg` | `tabInactiveFg` (extra) |
+| `chrome.tabUnfocusedFg` | `tabUnfocusedActiveFg` (extra) |
+| `chrome.breadcrumbBg` | `breadcrumbBg` (extra) |
+| `chrome.breadcrumbFocusFg` | `breadcrumbFocusFg` (extra) |
+| `chrome.statusBorder` | `statusBarBorder` (extra) |
+| `chrome.statusHoverBg` | `statusItemHoverBg` (extra) |
+| `chrome.statusProminent` | `statusItemProminent` (extra) |
+| `chrome.statusError` | `statusItemError` (extra) |
+| `chrome.statusWarning` | `statusItemWarning` (extra) |
+| `chrome.sliderBg` | `scrollbarSliderBg` (extra) |
+| `chrome.sliderHoverBg` | `scrollbarSliderHoverBg` (extra) |
+| `chrome.sliderActiveBg` | `scrollbarSliderActiveBg` (extra) |
+| `chrome.scrollbarShadow` | `scrollbarShadow` (extra) |
+| `chrome.focusBorder` | `focusBorder` (extra) |
+| `chrome.widget` | `widget` (extra) |
+| `chrome.widgetBorder` | `widgetBorder` (extra) |
+| `chrome.widgetShadow` | `widgetShadow` (extra) |
+| `chrome.input` | `input` (extra) |
+| `chrome.inputBorder` | `inputBorder` (extra) |
+| `chrome.inputPlaceholder` | `inputPlaceholder` (extra) |
+| `chrome.dropdown` | `dropdown` (extra) |
+| `chrome.dropdownBorder` | `dropdownBorder` (extra) |
+| `chrome.button` | `button` (extra) |
+| `chrome.buttonHoverBg` | `buttonHoverBg` (extra) |
+| `chrome.buttonBorder` | `buttonBorder` (extra) |
+| `chrome.buttonSecondary` | `buttonSecondary` (extra) |
+| `chrome.listActiveSel` | `listActiveSel` (extra) |
+| `chrome.listInactiveSel` | `listInactiveSel` (extra) |
+| `chrome.listHover` | `listHover` (extra) |
+| `chrome.listFocusOutline` | `listFocusOutline` (extra) |
+| `chrome.listHighlight` | `listHighlight` (extra) |
+| `chrome.menu` | `menu` (extra) |
+| `chrome.menuSel` | `menuSel` (extra) |
+| `chrome.menuBorder` | `menuBorder` (extra) |
+| `chrome.menuSeparator` | `menuSeparator` (extra) |
+| `chrome.suggest` | `suggest` (extra) |
+| `chrome.suggestSelBg` | `suggestSelBg` (extra) |
+| `chrome.suggestBorder` | `suggestBorder` (extra) |
+| `chrome.suggestHighlight` | `suggestHighlight` (extra) |
+| `chrome.hover` | `hover` (extra) |
+| `chrome.hoverBorder` | `hoverBorder` (extra) |
+| `chrome.notification` | `notification` (extra) |
+| `chrome.notifyBorder` | `notificationBorder` (extra) |
+| `chrome.notifyHeader` | `notificationHeader` (extra) |
+| `chrome.peekBorder` | `peekBorder` (extra) |
+| `chrome.peekTitle` | `peekTitle` (extra) |
+| `chrome.peekEditorBg` | `peekEditorBg` (extra) |
+| `chrome.peekResult` | `peekResult` (extra) |
+| `chrome.peekMatchBg` | `peekMatchBg` (extra) |
+| `chrome.titleBar` | `titleBar` (extra) |
+| `chrome.titleBarBorder` | `titleBarBorder` (extra) |
+| `chrome.commandBarBorder` | `commandBarBorder` (extra) |
+| `chrome.editorGroupBorder` | `editorGroupBorder` (extra) |
+| `chrome.iconFg` | `iconFg` (extra) |
+| `chrome.toolbarHoverBg` | `toolbarHoverBg` (extra) |
+| `chrome.sashHover` | `sashHover` (extra) |
+| `chrome.pickerGroup` | `pickerGroup` (extra) |
+| `chrome.pickerGroupBorder` | `pickerGroupBorder` (extra) |
 
 ### Infoview
 
@@ -563,9 +573,9 @@ the colour-registry default; an arrow the blended value the preset uses:
 | `panel.edge` | `panelEdge` |
 | `panel.findEdge` | `findEdge` |
 | `panel.progress` | `progress` |
-| `panel.body` | `panel` (V2) |
-| `panel.border` | `panelBorder` (V2) |
-| `panel.titleInactive` | `panelTitleInactive` (V2) |
+| `panel.body` | `panel` (extra) |
+| `panel.border` | `panelBorder` (extra) |
+| `panel.titleInactive` | `panelTitleInactive` (extra) |
 
 ### Diagnostics
 
@@ -580,7 +590,7 @@ the colour-registry default; an arrow the blended value the preset uses:
 | `diag.lensError` | `lensError` |
 | `diag.lensWarning` | `lensWarning` |
 | `diag.lensInfo` | `lensInfo` |
-| `diag.hint` | `diagHint` (V2) |
+| `diag.hint` | `diagHint` (extra) |
 
 ### Git
 
@@ -591,38 +601,38 @@ the colour-registry default; an arrow the blended value the preset uses:
 | `git.deleted` | `gitDeleted` |
 | `git.diffAddedBg` | `diffAddedBg` |
 | `git.diffRemovedBg` | `diffRemovedBg` |
-| `git.diffAddedTextBg` | `diffAddedTextBg` (V2) |
-| `git.diffRemovedTextBg` | `diffRemovedTextBg` (V2) |
-| `git.treeAdded` | `gitTreeAdded` (V2) |
-| `git.treeModified` | `gitTreeModified` (V2) |
-| `git.treeDeleted` | `gitTreeDeleted` (V2) |
-| `git.treeUntracked` | `gitTreeUntracked` (V2) |
-| `git.treeIgnored` | `gitTreeIgnored` (V2) |
-| `git.treeConflict` | `gitTreeConflict` (V2) |
+| `git.diffAddedTextBg` | `diffAddedTextBg` (extra) |
+| `git.diffRemovedTextBg` | `diffRemovedTextBg` (extra) |
+| `git.treeAdded` | `gitTreeAdded` (extra) |
+| `git.treeModified` | `gitTreeModified` (extra) |
+| `git.treeDeleted` | `gitTreeDeleted` (extra) |
+| `git.treeUntracked` | `gitTreeUntracked` (extra) |
+| `git.treeIgnored` | `gitTreeIgnored` (extra) |
+| `git.treeConflict` | `gitTreeConflict` (extra) |
 
 ### Terminal
 
 | key | slot |
 |---|---|
-| `terminal.text` | `terminal` (V2) |
-| `terminal.cursor` | `terminalCursor` (V2) |
-| `terminal.selectionBg` | `terminalSelectionBg` (V2) |
-| `terminal.black` | `ansiBlack` (V2) |
-| `terminal.red` | `ansiRed` (V2) |
-| `terminal.green` | `ansiGreen` (V2) |
-| `terminal.yellow` | `ansiYellow` (V2) |
-| `terminal.blue` | `ansiBlue` (V2) |
-| `terminal.magenta` | `ansiMagenta` (V2) |
-| `terminal.cyan` | `ansiCyan` (V2) |
-| `terminal.white` | `ansiWhite` (V2) |
-| `terminal.brightBlack` | `ansiBrightBlack` (V2) |
-| `terminal.brightRed` | `ansiBrightRed` (V2) |
-| `terminal.brightGreen` | `ansiBrightGreen` (V2) |
-| `terminal.brightYellow` | `ansiBrightYellow` (V2) |
-| `terminal.brightBlue` | `ansiBrightBlue` (V2) |
-| `terminal.brightMagenta` | `ansiBrightMagenta` (V2) |
-| `terminal.brightCyan` | `ansiBrightCyan` (V2) |
-| `terminal.brightWhite` | `ansiBrightWhite` (V2) |
+| `terminal.text` | `terminal` (extra) |
+| `terminal.cursor` | `terminalCursor` (extra) |
+| `terminal.selectionBg` | `terminalSelectionBg` (extra) |
+| `terminal.black` | `ansiBlack` (extra) |
+| `terminal.red` | `ansiRed` (extra) |
+| `terminal.green` | `ansiGreen` (extra) |
+| `terminal.yellow` | `ansiYellow` (extra) |
+| `terminal.blue` | `ansiBlue` (extra) |
+| `terminal.magenta` | `ansiMagenta` (extra) |
+| `terminal.cyan` | `ansiCyan` (extra) |
+| `terminal.white` | `ansiWhite` (extra) |
+| `terminal.brightBlack` | `ansiBrightBlack` (extra) |
+| `terminal.brightRed` | `ansiBrightRed` (extra) |
+| `terminal.brightGreen` | `ansiBrightGreen` (extra) |
+| `terminal.brightYellow` | `ansiBrightYellow` (extra) |
+| `terminal.brightBlue` | `ansiBrightBlue` (extra) |
+| `terminal.brightMagenta` | `ansiBrightMagenta` (extra) |
+| `terminal.brightCyan` | `ansiBrightCyan` (extra) |
+| `terminal.brightWhite` | `ansiBrightWhite` (extra) |
 
 ## Where the pixel chrome takes its colours (round 5 V3)
 

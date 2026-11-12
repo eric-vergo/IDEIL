@@ -19,7 +19,7 @@ error; in a diff tab, the next change).
   follow edits, undo and tab switches), `replaceCurrent`, `replaceAllMatches` (one undo step).
 - Diagnostics: `diagNav` (F8 / Shift-F8 / Ctrl-E) by position from the cursor, wrapping.
 - Panel: F10 toggles the Problems tab; Left/Right switch tabs and Up/Down/Enter work the
-  lists when the panel has the focus (`panelKey`); clicks on tabs and rows (`p4Mouse`).
+  lists when the panel has the focus (`panelKey`); clicks on tabs and rows (`findPanelMouse`).
 - Nav: `pushNav` before go-to-line / Problems / References jumps; `back` / `forward`.
 -/
 
@@ -502,7 +502,7 @@ def findBlur (s : State) (m : Mouse) : State :=
   | none => s
 
 /-- Mouse on the find bar and on the panel's tabs and list rows; `none`: the usual handling. -/
-def p4Mouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
+def findPanelMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome then none else
   let l := layout s
   match l.hit m.col m.row with

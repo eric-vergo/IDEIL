@@ -200,7 +200,7 @@ def closeWhere (s : State) (drop : Nat → EditorDoc → Bool) : State × Array 
 def hidePanel (s : State) : State × Array Cmd :=
   ({ s with build := { s.build with visible := false } }.normalizeFocus, #[])
 
-/-! ### The gutter's hunk menu (the apply step is `RunMouse.m2Msg`) -/
+/-! ### The gutter's hunk menu (the apply step is `RunMouse.hunkTreeMsg`) -/
 
 /-- `Show diff` on buffer `line`: the hunk's summary. -/
 def hunkShowMsg (s : State) (line : Nat) : State :=

@@ -12,7 +12,7 @@ import Ideil.UI.Scrollbar
 /-!
 # Mouse on scrollbars, gutter, tab strip, breadcrumbs, panel and outline
 
-`State.m2Mouse` is hooked in `Update.updateCore`'s mouse chain before the split editor's handler:
+`State.barsMouse` is hooked in `Update.updateCore`'s mouse chain before the split editor's handler:
 
 * **scrollbars** (`Ideil/UI/Scrollbar.lean`): a press on a thumb starts `Drag.scrollbar`, a drag
   moves the pane (`Scrollbar.topFor`), a press in the track above / below pages;
@@ -27,8 +27,8 @@ import Ideil.UI.Scrollbar
   entry jumps to it;
 * **outline**: the wheel scrolls the OUTLINE section (`State.outlineScroll?`).
 
-`State.m2Msg` (the `.app` chain) applies `Revert hunk` once the HEAD text arrived and takes the
-tree operations' answers (`RunTreeOps.treeMsg`). `State.m2Pointer?` is the GUI pointer rule
+`State.hunkTreeMsg` (the `.app` chain) applies `Revert hunk` once the HEAD text arrived and takes the
+tree operations' answers (`RunTreeOps.treeMsg`). `State.barsPointer?` is the GUI pointer rule
 (`IdeilGui.Loop.shapeAt`), `State.scrollbarDecosView` the thumbs (`View.decorations`).
 -/
 
@@ -266,7 +266,7 @@ def panelHeaderButtonAt (s : State) (col row : Nat) : Option Command :=
   Panel.headerButtonAt s.panel.tab s.build.data.running l.panel.w (col - l.panel.x)
 
 /-- The header buttons, and a press on a Build row that has an entry. -/
-def panelM2Mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) :
+def panelHeaderMouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) :
     Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome || m.kind != .press || m.button != .left then none else
   let l := layout s
@@ -306,14 +306,14 @@ def outlineMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
 /-- The mouse on the scrollbars, the gutter, the tab strip, the breadcrumbs, the panel header and
 the outline (see the module doc; hooked in `Update.updateCore` before the split editor's
 handler); `none`: not one of them. -/
-def m2Mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) :
+def barsMouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) :
     Option (State × Array Cmd) :=
   s.scrollbarMouse m <|> s.tabStripMouse m <|> s.gutterMouse run m <|> s.crumbMouse m <|>
-    s.panelM2Mouse run m <|> s.outlineMouse m
+    s.panelHeaderMouse run m <|> s.outlineMouse m
 
 /-- The shell answers handled here: the HEAD text of a pending `Revert hunk`, the tree operations.
 -/
-def m2Msg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
+def hunkTreeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   match m, s.revertHunk? with
   | .gitShown p t?, some (q, line) =>
     if p != q then none else
@@ -338,7 +338,7 @@ def m2Msg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
 
 /-- The GUI pointer rule of this module's targets: a hand over a thumb, a gutter mark, `‹` / `›`, a
 panel header button (`some true`); `none`: not ours. -/
-def m2Pointer? (s : State) (col row : Nat) : Option Bool :=
+def barsPointer? (s : State) (col row : Nat) : Option Bool :=
   if s.mode != .normal || s.overlay.isSome then none else
   match s.scrollbarAt col row with
   | some (_, _, .thumb _) => some true

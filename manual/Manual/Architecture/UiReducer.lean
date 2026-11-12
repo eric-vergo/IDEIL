@@ -33,7 +33,7 @@ derived state in step after *any* event, so that no handler has to remember them
 ```
   updateCore e                      route the event (below)
   treeKick, gitKick                 list the tree; ask git
-  comparatorKick, b5Kick            the audit; sorries on save
+  comparatorKick, sorriesKick            the audit; sorries on save
   codeActionsKick, RunChrome.kick   fixes, symbols (debounced)
   refreshPreviews, termSync         previews; the pty's size
   pruneWebTabs, siteKick, bpKick    web tabs; the blueprint

@@ -14,7 +14,7 @@ Each dialog keeps the keys of its message-line prompt through `Dialog.keys` (Ctr
 Ctrl-W), and the message line shows the prompt text too (the pty tests and the TUI read it).
 
 Also here: `helpMouse` (the key reference's `[×]`, the wheel, a press outside closes it) and the
-pointer helpers the GUI's `shapeAt` uses (`m1Pointer?`).
+pointer helpers the GUI's `shapeAt` uses (`overlayPointer?`).
 -/
 
 namespace Ideil.UI
@@ -136,7 +136,7 @@ def helpPointer? (s : State) (col row : Nat) : Option Bool :=
 
 /-- The pointer rule for `IdeilGui.Loop.shapeAt` over the dialog, the key reference, the popups
 and the find bar's buttons (`some true` = hand, `none`: none of them is under the pointer). -/
-def m1Pointer? (s : State) (col row : Nat) : Option Bool :=
+def overlayPointer? (s : State) (col row : Nat) : Option Bool :=
   s.dialogPointer? col row <|> s.helpPointer? col row <|> s.popupPointer? col row <|>
     (if (s.findButtonAt col row).isSome then some true else none)
 

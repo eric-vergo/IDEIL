@@ -102,9 +102,9 @@ def shapeAt (s : State) (col row : Nat) (pt? : Option (Nat × Nat) := none) : Cu
   | some h => if h then .pointingHand else .default
   | none =>
   -- dialog buttons, [×], popups, find bar buttons
-  if let some h := s.m1Pointer? col row then (if h then .pointingHand else .default) else
+  if let some h := s.overlayPointer? col row then (if h then .pointingHand else .default) else
   -- scrollbar thumbs, gutter marks, ‹ ›, panel header buttons
-  if let some h := s.m2Pointer? col row then (if h then .pointingHand else .default) else
+  if let some h := s.barsPointer? col row then (if h then .pointingHand else .default) else
   if ThemeEditor.clickable s col row then .pointingHand else
   if Welcome.clickable s col row then .pointingHand else  -- the Welcome rows and their ×
   -- an image tab's toolbar
