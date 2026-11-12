@@ -75,7 +75,11 @@ a small C or Objective-C file:
   code point no loaded font has is remembered and loaded on demand at the next frame.
 * *The pixel chrome* is a store of operations in window points, replayed every frame. Rounded
   rectangles, strokes and soft shadows are drawn by a fragment shader that evaluates the rounded
-  box's signed distance per device pixel, so corners are anti-aliased at any radius. UI text comes
+  box's signed distance per device pixel, so corners are anti-aliased at any radius. Each shape
+  (and each clip) flushes raylib's vertex batch; raylib's own batch has one vertex buffer, which
+  every flush refilled while the GPU could still be reading it, so each flush waited for the GPU
+  (9 ms of every frame at 1000 points wide). The batch is therefore replaced by one of 16 buffers
+  used in turn (`IDEIL_GUI_BATCH`), and composing a frame takes 1.5 ms. UI text comes
   from a second CoreText atlas, drawn glyph by glyph on whole device pixels with exactly the
   advances that were measured for the layout ({ref "arch-ui-chrome-ops"}[The Chrome as
   Operations]). Icons are glyphs of the Codicons font.
@@ -95,9 +99,13 @@ decoration line, and the sixteen ANSI colours), and `present` sends them when th
 the theme leaves at the terminal's default falls back to a built-in constant.
 
 The window keeps the native macOS title bar, made transparent and full-size, so that IDEiL's own
-32-point title row is drawn under the traffic lights; the title bar's controls tell AppKit which
-regions are not draggable, and the window's appearance follows the theme, so a light theme gets a
-light title bar. `IDEIL_TITLEBAR=native` restores the standard title bar.
+32-point title row is drawn under the traffic lights. A press on that row is decided in
+`c/ideil_gui_titlebar.m`, in this order: in AppKit's resize margin (where the window's frame view
+answers its own hit test: about 2 points inside the top edge and more at the corners) it is left
+to AppKit, which resizes; on one of IDEiL's controls (the rectangles {name}`Ideil.UI.PxTitle.noDrag`
+sends each frame) or a traffic light it is a press; elsewhere it moves the window, and a double
+press zooms or minimises it as the system setting says. The window's appearance follows the
+theme, so a light theme gets a light title bar. `IDEIL_TITLEBAR=native` restores the standard title bar.
 
 # The 2× Offscreen Frame
 %%%

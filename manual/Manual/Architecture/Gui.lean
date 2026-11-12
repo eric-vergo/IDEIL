@@ -96,7 +96,11 @@ Lean `main` on a thread of its own. The app is linked with a C entry point
 (`c/ideil_gui_main.c`) that starts Lean's `main` on a second thread and keeps the main thread to
 serve *jobs*: every binding is called from the Lean thread, and a C function that touches raylib
 or AppKit runs that part as a job on the main thread and waits for it, so the calls stay in
-program order and the window system is only ever touched where it allows. A few calls touch only C
+program order and the window system is only ever touched where it allows. A hand-off costs about
+10 µs, and a frame sends hundreds of text runs and chrome operations, so those two are not jobs:
+a run is copied into a queue that the main thread draws before the next job it runs for the Lean
+thread (in the order sent, before any later call), and a chrome operation goes into the store that
+only the frame's composition, itself a job, reads. A few other calls touch only C
 state and run on the calling thread (polling the queued menu choices, documents and web events,
 the pointer, the pending fallback fonts).
 
@@ -169,6 +173,16 @@ moves the web views; it reads no input, runs no reducer step, no command and no 
 keeps nothing but the web views' positions, so the loop's next frame repaints everything and
 handles the real resize once. A nested resize during a live frame is ignored. The same path serves
 the green button's zoom animation. `IDEIL_GUI_LIVE=off` restores the old behaviour.
+
+AppKit sets the next size only when the live frame returns, so the frame's cost is the resize's
+pace: to follow the pointer at the display's refresh (8.3 ms at 120 Hz) a live frame must fit in
+it. At about 2200 × 1100 points with two editor groups, a web tab and the panel, it takes about
+1.5 ms of layout, 1.5 ms of composition and a swap (`IDEIL_GUI_LIVE_LOG=1` prints each part), and
+the window follows the pointer at the display's refresh in nine intervals of ten. Three costs were
+removed for that: every cell write of the layout copied its whole row (a shared array; now
+{name}`Ideil.Term.Screen.set` writes in place), each text run and chrome operation was a hand-off
+(above), and raylib's single vertex buffer made the GPU wait at every rounded shape
+({ref "arch-gui-render"}[Rendering]).
 
 # Launch and the Bundle
 %%%

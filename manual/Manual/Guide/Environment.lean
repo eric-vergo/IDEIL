@@ -302,7 +302,11 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
 * * `IDEIL_GUI_TRACE`
   * App: `1` logs a line per drawn frame.
 * * `IDEIL_GUI_LIVE_LOG`
-  * App: `1` logs the frames drawn during a live resize.
+  * App: `1` logs the frames drawn during a live resize (with the time of each part) and what the
+    title row did with each press on it (a resize left to the system, a control, a window drag).
+* * `IDEIL_GUI_BATCH`
+  * App: the number of vertex buffers the renderer takes in turn (default 16; `1` is raylib's
+    own single buffer, which makes the GPU wait at every rounded shape: a comparison setting).
 * * `IDEIL_GUI_LIVE_MARK`
   * App: `1` draws a small pattern encoding the canvas size, to check captures for stretching.
 * * `IDEIL_MATH_TRACE`
