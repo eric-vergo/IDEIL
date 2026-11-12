@@ -61,7 +61,7 @@ A string gap would fix each without changing the value (a later package's call).
   baseline's `FAIL:` lines.
 * `R6B5aHit` digests: `tests/b5/hit-digests.txt` untouched; the gui-test run checks them.
 * `lake build --wfail` PASS (and of `IdeilGui`, the kernel, rt, interp tests, `ideil-features`).
-* `bash scripts/docs-build.sh`: see the acceptance section.
+* `bash scripts/docs-build.sh`: PASS (57 pages), no warning.
 
 ## Docstrings corrected because they were wrong
 
@@ -103,4 +103,23 @@ A string gap would fix each without changing the value (a later package's call).
 
 ## Acceptance
 
-Filled in below after `bash scripts/accept.sh`.
+`bash scripts/accept.sh` on the merged tree (`wt-c2db`, main `913101e` merged; main unchanged
+since): **ACCEPT PASS (13 checks)**, wall 853 s, 0 new crash dumps. Under load (other agents'
+suites) a pty scenario (`test_96_blueprint_viewer_tui`), one engine lane and one gui-smoke flow
+failed once and passed when run again alone.
+
+| Check | Result | Seconds | Summary |
+|---|---|---:|---|
+| build | PASS | 2 | every target, nothing to rebuild |
+| qa | PASS | 144 | QA PASS (full): unit, gui-test, purity, brand, style, doc-check, … all ok |
+| pty | PASS | 149 | 225 tests OK (one retried alone) |
+| engine | PASS | 265 | passed (one lane retried alone) |
+| docs-bundle | PASS | 17 | docs-build PASS (57 pages) |
+| gui-smoke | PASS | 66 | PASS (one flow retried alone) |
+| gui-regress | PASS | 76 | golden PASS |
+| mac-free | PASS | 63 | MAC SMOKE PASS |
+| bundle-test | PASS | 36 | document, argv, worker PASS |
+| menu-check | PASS | 15 | PASS |
+| mac-locked | PASS | 35 | MAC SMOKE PASS |
+| idle-cpu | PASS | 25 | 30 ms CPU in 10 s idle |
+| crashdump | PASS | 5 | 0 new dumps |
