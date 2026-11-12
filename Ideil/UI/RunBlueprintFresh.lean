@@ -62,7 +62,8 @@ def bannerJs (kind text : String) : String :=
   "b.onclick=function(){b.remove()};d.documentElement.appendChild(b)}" ++
   "b.dataset.kind=" ++ jsStr kind ++ ";b.textContent=" ++ jsStr text ++ ";" ++
   "b.style.cssText='position:fixed;right:14px;bottom:12px;z-index:2147483646;max-width:46ch;" ++
-  "padding:4px 10px;border-radius:11px;font:12px -apple-system,system-ui,sans-serif;cursor:default;" ++
+  "padding:4px 10px;border-radius:11px;font:12px \
+    -apple-system,system-ui,sans-serif;cursor:default;" ++
   "box-shadow:0 1px 6px rgba(0,0,0,.28);background:'+(" ++ jsStr kind ++
     "==='failed'?'#5a1d1d':'#3a3d41')+';color:#f0f0f0;opacity:.92'" ++
   ";return 1})()"
@@ -74,13 +75,15 @@ def bannerOffJs : String :=
 /-- Reload the page, keeping where it is: its URL (with the anchor) and scroll position are put
 in the page's `sessionStorage` (the same tab and origin after the reload). -/
 def keepReloadJs : String :=
-  "(function(){try{sessionStorage.setItem('ideil-keep',JSON.stringify({u:location.href,x:scrollX,y:scrollY}))}catch(e){}" ++
+  "(function(){try{sessionStorage.setItem('ideil-keep',\
+    JSON.stringify({u:location.href,x:scrollX,y:scrollY}))}catch(e){}" ++
   "location.reload();return 1})()"
 
 /-- After a reload: back to the kept scroll position (again once fonts and the page's own
 layout scripts settled). -/
 def restoreJs : String :=
-  "(function(){var k;try{k=sessionStorage.getItem('ideil-keep');sessionStorage.removeItem('ideil-keep')}catch(e){}" ++
+  "(function(){var k;try{k=sessionStorage.getItem('ideil-keep');\
+    sessionStorage.removeItem('ideil-keep')}catch(e){}" ++
   "if(!k)return 0;var o=JSON.parse(k);if(o.u!==location.href)return 0;" ++
   "var go=function(){window.scrollTo(o.x,o.y)};go();setTimeout(go,60);setTimeout(go,300);" ++
   "if(document.fonts&&document.fonts.ready)document.fonts.ready.then(go);return 1})()"
@@ -119,7 +122,9 @@ def bannerText (fr : Freshness) (a : BpAuto) : Option (String × String) :=
   | .building =>
     some
       ("building",
-        s!"⟳ Rebuilding the blueprint ({if a.stale.isEmpty && !a.allStale then "changes" else staleLabel a.stale a.allStale 3}): changed pages reload when it is done")
+        s!"⟳ Rebuilding the blueprint (\
+          {if a.stale.isEmpty && !a.allStale then "changes" else staleLabel a.stale a.allStale 3}\
+          ): changed pages reload when it is done")
   | _ => none
 
 end RunBlueprintFresh
@@ -189,7 +194,8 @@ def bpCheckedMsg (s : State) (why : CheckWhy) (v : BlueprintVerdict) : State × 
       let s := match why with
         | .opened =>
           s.withMessage
-            s!"The blueprint is out of date ({lbl}): showing the last build, rebuilding in the background"
+            s!"The blueprint is out of date ({lbl}): showing the last build, \
+              rebuilding in the background"
         | .auto => s.withMessage s!"Rebuilding the blueprint ({lbl}) in the background"
       (s, c)
   | .missing | .failed _ => (s.setFreshness .unknown, #[])
@@ -199,9 +205,11 @@ def bpToggleAuto (s : State) : State × Array Cmd :=
   let on := !s.bpAuto.enabled
   ({ s with bpAuto := { s.bpAuto with enabled := on, due? := none },
             message := if on then
-              "Blueprint: rebuild on save is on (2 s after a save of a .lean or Lake file, while the site is served)"
+              "Blueprint: rebuild on save is on (2 s after a save of a .lean or Lake file, \
+                while the site is served)"
               else
-                "Blueprint: rebuild on save is off (Blueprint: Open still checks the fingerprint)" }, #[])
+                "Blueprint: rebuild on save is off \
+                  (Blueprint: Open still checks the fingerprint)" }, #[])
 
 /-- A blueprint build ended (`finished`, seen once): freshness, reloads, the queue. -/
 def bpBuildEnded (s : State) (f : BlueprintFinished) : State × Array Cmd := Id.run do
@@ -231,7 +239,9 @@ def bpBuildEnded (s : State) (f : BlueprintFinished) : State × Array Cmd := Id.
     else if wasBackground then
       let n := f.pages.size
       s := s.withMessage
-        s!"Blueprint rebuilt: {n} page{if n == 1 then "" else "s"} changed{if reloaded.isEmpty then "" else s!", {reloaded.size} tab{if reloaded.size == 1 then "" else "s"} reloaded"}"
+        s!"Blueprint rebuilt: {n} page{if n == 1 then "" else "s"} changed\
+          {if reloaded.isEmpty then "" else s!", {reloaded.size} tab\
+            {if reloaded.size == 1 then "" else "s"} reloaded"}"
   else
     let stale := s.bpAuto.stale
     s :=
@@ -239,7 +249,8 @@ def bpBuildEnded (s : State) (f : BlueprintFinished) : State × Array Cmd := Id.
     s := s.setFreshness (.stale stale)
     if !cancelled && wasBackground then
       s := s.withMessage
-        s!"Blueprint rebuild failed (exit {f.exit}): showing the last good build; see the Build panel"
+        s!"Blueprint rebuild failed (exit {f.exit}): showing the last good build; \
+          see the Build panel"
     cs := cs ++ s.bpBanners
   let (a, after) := s.bpAuto.buildEnded cancelled
   s := { s with bpAuto := a }

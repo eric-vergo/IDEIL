@@ -248,7 +248,8 @@ def resize (s : State) (cols rows : Nat) : State :=
     let l := layout s'
     if s'.isSplit && !l.splitBorder.isEmpty then s'.clearMessage
     else s'.withMessage
-      s!"Split needs at least {Layout.splitMinCols} editor columns (now {cols - l.sidebar.w - l.infoview.w})"
+      s!"Split needs at least {Layout.splitMinCols} editor columns \
+        (now {cols - l.sidebar.w - l.infoview.w})"
   -- the "Sidebar needs at least N columns (now M)" message too: gone once the sidebar fits,
   -- else with the new width
   if !s'.message.startsWith "Sidebar needs at least " then s' else

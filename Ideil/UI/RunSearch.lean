@@ -154,7 +154,8 @@ def replaceConfirmText (s : State) : Except String (String × Nat) :=
   if n == 0 then .error s!"No matches for {s.search.query} to replace" else
   -- the confirmation names the query and the replacement
   .ok
-    (s!"Replace \"{s.search.query}\" → \"{s.search.replacement}\": {plural n "match" "matches"} in {plural m "file" "files"}?", n)
+    (s!"Replace \"{s.search.query}\" → \"{s.search.replacement}\": \
+      {plural n "match" "matches"} in {plural m "file" "files"}?", n)
 
 /-- The buffer part of a replace: tabs `bufs` of the focused group (one undo step each). -/
 def replaceInBufs (s : State) (bufs : Array (Nat × Array SearchHit)) (r : String) :

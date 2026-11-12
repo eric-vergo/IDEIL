@@ -218,9 +218,12 @@ def hunkSummary (hunks : Array Hunk) (i : Nat) : String :=
   if h.oldCount == 0 then
     s!"Hunk: {h.newCount} line{plural h.newCount} added at {h.newStart} (not at HEAD)"
   else if h.newCount == 0 then
-    s!"Hunk: {h.oldCount} line{plural h.oldCount} deleted after line {h.newStart} (HEAD lines {oldStart hunks i}–{oldStart hunks i + h.oldCount - 1})"
+    s!"Hunk: {h.oldCount} line{plural h.oldCount} deleted after line {h.newStart} \
+      (HEAD lines {oldStart hunks i}–{oldStart hunks i + h.oldCount - 1})"
   else
-    s!"Hunk: lines {h.newStart}–{h.newStart + h.newCount - 1} changed (HEAD lines {oldStart hunks i}–{oldStart hunks i + h.oldCount - 1}, {h.oldCount} line{plural h.oldCount})"
+    s!"Hunk: lines {h.newStart}–{h.newStart + h.newCount - 1} changed \
+      (HEAD lines {oldStart hunks i}–{oldStart hunks i + h.oldCount - 1}, \
+      {h.oldCount} line{plural h.oldCount})"
 
 /-- `Revert hunk`: the buffer lines after putting hunk `i`'s HEAD lines (from `head`,
 the file at HEAD) back in place of its new lines in `buf` (the saved text the hunks describe), and

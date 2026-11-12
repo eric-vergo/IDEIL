@@ -85,6 +85,8 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s)
 one per shown control. -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) :=
   (controls s l).map fun (a, _, _, b, _) =>
-    (s!"image.{match a with | .fit => "fit" | .actual => "actual" | .zoomIn => "zoomIn" | .zoomOut => "zoomOut"}", b)
+    let name := match a with
+      | .fit => "fit" | .actual => "actual" | .zoomIn => "zoomIn" | .zoomOut => "zoomOut"
+    (s!"image.{name}", b)
 
 end Ideil.UI.PxImage

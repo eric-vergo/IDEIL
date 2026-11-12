@@ -302,3 +302,14 @@ Ideil/Engine/Types.lean
 Ideil/Project/BlueprintCache.lean
 Ideil/Project/Setup.lean
 EngineMain.lean
+
+# The last UI files cleared; from here on every Lean file in the gate's scope is enforced.
+Ideil/
+IdeilGui/
+LeanTests/
+manual/
+Ideil.lean
+IdeilGui.lean
+Main.lean
+EngineMain.lean
+lakefile.lean

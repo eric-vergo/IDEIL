@@ -84,7 +84,9 @@ def startBlueprintBuild (br : Bridge) (ws : Project.Workspace) (force : Bool) : 
     let r ←
       Project.Run.message ws.root
       #[s!"$ lake {" ".intercalate (Project.vbpArgs .blueprint ++ flags).toList}",
-      s!"The blueprint is up to date: its sources, packages and flags are those of the last build (fingerprint {(fp?.map (·.total)).getD ""}); nothing to build.",
+      s!"The blueprint is up to date: its sources, packages and flags are \
+        those of the last build (fingerprint {(fp?.map (·.total)).getD ""}); \
+        nothing to build.",
       "Blueprint: Rebuild (force) builds anyway."] .blueprint 0
     br.sh.build.set (some r)
     br.sh.bpRun.set (some { seq, run? := none, ws, info?, fp?, flags, pages := #[] })
@@ -99,7 +101,10 @@ def startBlueprintBuild (br : Bridge) (ws : Project.Workspace) (force : Bool) : 
     br.sh.build.set (some r)
     br.sh.bpRun.set (some { seq, run? := some r, ws, info?, fp?, flags, pages })
     Project.BlueprintCache.trace
-      s!"build {seq} start{if force then " (force)" else ""}: lake {" ".intercalate (Project.vbpArgs .blueprint ++ flags).toList} ({(← Ideil.Rt.IO.monoMs) - t0} ms before the spawn, {pages.size} pages) mode {mode}"
+      s!"build {seq} start{if force then " (force)" else ""}: lake \
+        {" ".intercalate (Project.vbpArgs .blueprint ++ flags).toList} \
+        ({(← Ideil.Rt.IO.monoMs) - t0} ms before the spawn, {pages.size} pages) \
+        mode {mode}"
   br.loc.modify fun l => { l with buildSent := none }
 
 /-- The last blueprint build's report once it ended (computed once: the commit of its
@@ -118,7 +123,8 @@ def bpFinished (br : Bridge) : IO (Option BlueprintFinished) := do
       let after ← try Project.BlueprintCache.pageHashes info.outDir catch _ => pure #[]
       f := { f with committed, pages := Project.BlueprintCache.changedPages b.pages after }
   Project.BlueprintCache.trace
-    s!"build {b.seq} ended: exit {code}, {f.pages.size} pages changed{if f.committed then ", recorded" else ""}"
+    s!"build {b.seq} ended: exit {code}, {f.pages.size} pages changed\
+      {if f.committed then ", recorded" else ""}"
   br.sh.bpRun.set (some { b with finished? := some f })
   return some f
 

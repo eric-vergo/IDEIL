@@ -100,8 +100,10 @@ def setWorkspace (root : System.FilePath) (s : State) : State × Array Cmd := Id
     docs := docs.push d'
   let name := root.fileName.getD root.toString
   let extra := if ro == 0 && kept == 0 then "" else
-    s!"  ({ro} tab{if ro == 1 then "" else "s"} outside it {if ro == 1 then "is" else "are"} read-only; " ++
-    s!"{kept} modified one{if kept == 1 then "" else "s"} {if kept == 1 then "stays" else "stay"} editable until saved)"
+    s!"  ({ro} tab{if ro == 1 then "" else "s"} outside it \
+      {if ro == 1 then "is" else "are"} read-only; " ++
+    s!"{kept} modified one{if kept == 1 then "" else "s"} \
+      {if kept == 1 then "stays" else "stay"} editable until saved)"
   let s :=
     { s with docs, tree := FileTree.ofRoot root s.tree.cwd, scan := none, scanPending := false,
                     scanTruncated := false, recentProjects := pushPath s.recentProjects root,

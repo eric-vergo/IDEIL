@@ -128,7 +128,8 @@ def pickTitle : String := "Lean declarations on this page"
 
 /-- The message of Ready to Prove on a site without the page. -/
 def noReadyMsg : String :=
-  "This blueprint has no Ready to Prove page (sites built with the verso-blueprint fork have one when the blueprint uses {blueprint_work_queue})"
+  "This blueprint has no Ready to Prove page (sites built with the verso-blueprint fork \
+    have one when the blueprint uses {blueprint_work_queue})"
 
 /-- The node URL on site `base` (`http://127.0.0.1:p/`): `page#anchor`, `index.html` dropped. -/
 def nodeUrl (base page anchor : String) : String :=
@@ -164,7 +165,8 @@ def declFoundMsg (s : State) (name : String) (loc? : Option (System.FilePath × 
     s.gotoLocation { path := p, selection := (⟨ln, 0⟩, ⟨ln, 0⟩) }
   | none =>
     s.say
-      s!"{name} was not found in the project's .lean files (Mathlib? use Go to Definition from a use)"
+      s!"{name} was not found in the project's .lean files \
+        (Mathlib? use Go to Definition from a use)"
 
 /-- With two groups and a web tab focused, the other group gets the focus (a jump opens there). -/
 def toOtherGroupForJump (s : State) : State × Array Cmd :=

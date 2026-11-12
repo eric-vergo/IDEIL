@@ -127,10 +127,12 @@ def treeInlineMessage? (s : State) (op : TreeOp) (text : String) : Option (Strin
     let same := op.kind == .rename && some t == op.path.fileName
     if t == "." || t == ".." then
       some
-        (s!"The name **{t}** is not valid as a file or folder name. Please choose a different name.", true)
+        (s!"The name **{t}** is not valid as a file or folder name. \
+          Please choose a different name.", true)
     else if !same && siblings.any (·.name == t) then
       some
-        (s!"A file or folder **{t}** already exists at this location. Please choose a different name.", true)
+        (s!"A file or folder **{t}** already exists at this location. \
+          Please choose a different name.", true)
     else if n.trimAscii.toString != n then
       some ("Leading or trailing whitespace detected in file or folder name.", false)
     else none
@@ -216,7 +218,8 @@ def treeDeleteDialog (s : State) (p : System.FilePath) (isDir : Bool) : State :=
     s.openDialog
       { title := "Delete",
         body :=
-          #[s!"Are you sure you want to delete '{name}'{if isDir then " and its contents" else ""}?",
+          #[s!"Are you sure you want to delete '{name}'\
+            {if isDir then " and its contents" else ""}?",
                      s!"You can restore this {if isDir then "folder" else "file"} from the Trash."],
                    buttons := #[("Move to Trash", .deletePath p), ("Cancel", .cancel)], sel := 1 }
   else

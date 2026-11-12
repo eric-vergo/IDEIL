@@ -186,7 +186,8 @@ def detachWebTab (s : State) (id : Nat) : State × Array Cmd :=
   | some w, some i =>
     let (s, c) := s.closeTabNow i
     ({ s.setWebTab { w with detached := true } with message :=
-                              s!"{RunWebTab.labelOf w} moved to its own window (Dock brings it back)" }, c)
+                              s!"{RunWebTab.labelOf w} moved to its own window \
+                                (Dock brings it back)" }, c)
   | _, _ => s.say "No web tab to move to a window"
 
 /-- Put the detached web tab `id` back in a tab of the focused group. -/

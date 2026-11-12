@@ -72,7 +72,9 @@ def toggleInfoview (s : State) : State × Array Cmd :=
     "The infoview is hidden on diff tabs (it shows again on file tabs)"
     else if s'.showGoals && !s'.goalsVisible && s'.isSplit && Layout.infoFits s'.prefs s.cols then
     -- the infoview yields to the split; it shows once both fit
-    s!"The infoview does not fit beside the split (needs {Layout.splitMinCols + s'.prefs.infoWidth} editor columns); Join Editors or widen the window"
+    s!"The infoview does not fit beside the split (needs \
+      {Layout.splitMinCols + s'.prefs.infoWidth} editor columns); \
+      Join Editors or widen the window"
     else if s'.showGoals && !s'.goalsVisible then
     s!"Goals pane needs a window at least {s'.goalsMinCols} columns wide (now {s.cols})"
     else ""
@@ -154,7 +156,8 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .toggleMathPreview =>
     let on := !s.mathPreview
     let msg := if on then
-      "Math preview on: TeX in comments, Markdown and Verso text is shown rendered while the caret is outside it"
+      "Math preview on: TeX in comments, Markdown and Verso text is shown rendered \
+        while the caret is outside it"
       else "Math preview off"
     -- the user's choice is saved, even when `IDEIL_MATH_PREVIEW` set this run's value
     some ({ s with mathPreview := on, mathOverride := false, message := msg }, #[.redraw])

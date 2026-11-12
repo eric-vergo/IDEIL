@@ -251,7 +251,9 @@ def compare (chal sol : Array UIAuditDecl) (solPath : System.FilePath := "") : R
   let row (d : UIAuditDecl) (at? : Option UIAuditDecl) (ok : Bool) (why : String) : AuditRow :=
     let line := (at?.map fun a => toString (a.line + 1)).getD "-"
     let mark := if ok then "✓" else "✗"
-    { text := s!"{Ideil.Core.Text.padRight d.name nameW}  {Ideil.Core.Text.padRight d.kind kindW}  {Ideil.Core.Text.padRight line 4}  {mark}{if why.isEmpty then "" else " " ++ why}"
+    { text := s!"{Ideil.Core.Text.padRight d.name nameW}  \
+        {Ideil.Core.Text.padRight d.kind kindW}  {Ideil.Core.Text.padRight line 4}  \
+        {mark}{if why.isEmpty then "" else " " ++ why}"
       ok, path := solPath, pos := at?.map fun a => (⟨a.line, 0⟩ : Pos) }
   let mut rows : Array AuditRow := #[]
   let mut missing : Array String := #[]

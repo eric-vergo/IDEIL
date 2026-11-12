@@ -172,7 +172,8 @@ Files` / `…; no other file mentions it`. -/
 def mentionsText (msg name : String) (n : Nat) : String :=
   let tail := if n == 0 then "no other file mentions it"
     else
-      s!"{n} other file{if n == 1 then "" else "s"} mention{if n == 1 then "s" else ""} {name}: Find in Files"
+      s!"{n} other file{if n == 1 then "" else "s"} \
+        mention{if n == 1 then "s" else ""} {name}: Find in Files"
   msg.replace mentionsPending tail
 
 /-- Open the input box pre-filled with the identifier under the cursor; on Enter

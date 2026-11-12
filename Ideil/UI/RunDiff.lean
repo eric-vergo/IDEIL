@@ -154,7 +154,8 @@ def knownFile? (s : State) (p : System.FilePath) : Option Bool :=
 
 /-- The message when one file of the pair does not exist. -/
 def noPairMessage (missing other : System.FilePath) : String :=
-  s!"Comparator: no {missing.fileName.getD missing.toString} next to {other.fileName.getD other.toString}"
+  s!"Comparator: no {missing.fileName.getD missing.toString} \
+    next to {other.fileName.getD other.toString}"
 
 /-- Comparator: Audit Challenge vs Solution: start an audit of the workspace's pair (the answers
 are collected by `comparatorKick`). -/

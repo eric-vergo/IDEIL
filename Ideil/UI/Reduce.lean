@@ -39,7 +39,8 @@ def State.quitPromptFor (s : State) : String :=
   -- a command running in the terminal panel is named too (quitting ends it)
   let term := if s.term.busy && s.term.alive then "A command is running in the terminal. " else ""
   if names.isEmpty then s!"{term}{s.shellKey "Ctrl-Q"} again quits and ends it, Esc cancels" else
-  s!"{term}Unsaved changes in {shown}{more}. {s.shellKey "Ctrl-Q"} again discards, {s.shellKey "Ctrl-S"} saves all, Esc cancels"
+  s!"{term}Unsaved changes in {shown}{more}. {s.shellKey "Ctrl-Q"} again discards, \
+    {s.shellKey "Ctrl-S"} saves all, Esc cancels"
 
 -- the confirmations as dialogs (`Ideil/UI/Dialog.lean`, `Ideil/UI/RunDialog.lean`)
 
@@ -802,12 +803,14 @@ def markSaved (s : State) (doc : Document) : State :=
   if Ideil.Lang.Lang.isProjectConfig doc.path && !s.projectConfigNoticed then
     { s with projectConfigNoticed := true,
              message :=
-               s!"project config changed: Restart Engine ({s.shellKey "Ctrl-R"}) to reload the search path" }
+               s!"project config changed: Restart Engine ({s.shellKey "Ctrl-R"}) \
+                 to reload the search path" }
   else s
 
 /-- The message when a save finds the file changed on disk (the keys in the shell's spelling). -/
 def changedOnDiskMessage (s : State := {}) : String :=
-  s!"File changed on disk since it was opened. {s.shellKey "Ctrl-S"} again overwrites it; {s.shellKey "Ctrl-Q"}, then reopen, reloads"
+  s!"File changed on disk since it was opened. {s.shellKey "Ctrl-S"} again overwrites it; \
+    {s.shellKey "Ctrl-Q"}, then reopen, reloads"
 
 end State
 

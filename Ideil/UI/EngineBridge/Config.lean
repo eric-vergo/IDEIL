@@ -69,7 +69,8 @@ def hasEval (text : String) : Bool :=
 
 /-- The `IDEIL_EVAL_GUARD=warn` message (the default). -/
 def evalWarnMessage : String :=
-  "#eval runs inside the editor; a runaway #eval cannot be stopped by Ctrl-R (IDEIL_EVAL_GUARD=external for the old behaviour)"
+  "#eval runs inside the editor; a runaway #eval cannot be stopped by Ctrl-R \
+    (IDEIL_EVAL_GUARD=external for the old behaviour)"
 
 /-- The embedded engine may import at most this many headers in one process
 (`IDEIL_EMBEDDED_MAX_IMPORTS`, default 4, 0 = no limit): every header change, tab switch to
@@ -79,13 +80,16 @@ def maxImports : IO Nat :=
 
 /-- The message when the embedded engine has imported `n` times, past `maxImports`. -/
 def importGuardMessage (n : Nat) : String :=
-  s!"Imports loaded {n} times (memory is not freed): using the external engine (IDEIL_EMBEDDED_MAX_IMPORTS)"
+  s!"Imports loaded {n} times (memory is not freed): \
+    using the external engine (IDEIL_EMBEDDED_MAX_IMPORTS)"
 
 /-- The message when `ws` is on a toolchain other than IDEiL's (the editor then
 uses the external engine, which runs that toolchain's `lean`); `none` on IDEiL's own. -/
 def foreignToolchainMessage? (ws : Project.Workspace) : Option String :=
   ws.foreignToolchain?.map fun t =>
-    s!"Project toolchain {Project.Workspace.shortToolchain t} differs from IDEiL's {Project.Workspace.shortToolchain Project.ideilToolchain}: using the external engine"
+    s!"Project toolchain {Project.Workspace.shortToolchain t} differs from \
+      IDEiL's {Project.Workspace.shortToolchain Project.ideilToolchain}: \
+      using the external engine"
 
 /--
 Engine guards for the embedded and supervised engines, used by both mains and on every tab

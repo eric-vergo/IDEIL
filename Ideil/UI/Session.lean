@@ -219,7 +219,8 @@ def sessionKick (s : State) (quitting : Bool := false) : State × Array Cmd :=
 /-- `Session: N file(s) no longer exist, skipped` (`""` for none). -/
 def missingMessage (n : Nat) : String :=
   if n == 0 then "" else
-  s!"Session: {n} file{if n == 1 then "" else "s"} no longer exist{if n == 1 then "s" else ""}, skipped"
+  s!"Session: {n} file{if n == 1 then "" else "s"} \
+    no longer exist{if n == 1 then "s" else ""}, skipped"
 
 /-- `AppMsg.sessionLoaded`: a session for the current root is applied; the active tab stays when
 it is a file inside the root (an Open File that set the root, `Open as Workspace` on its

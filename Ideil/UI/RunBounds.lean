@@ -183,7 +183,8 @@ def commandBarMouse (run : Command → State → State × Array Cmd) (s : State)
       | .sidebar =>
         if s.prefs.sidebar && l.sidebar.isEmpty then
           tight
-            s!"Sidebar hidden: it needs a window at least {Layout.sidebarMinCols} columns wide with room for the editor (now {s.cols})"
+            s!"Sidebar hidden: it needs a window at least {Layout.sidebarMinCols} columns \
+              wide with room for the editor (now {s.cols})"
         else run .toggleSidebar s
       | .infoview =>
         if s.prefs.infoview && l.infoview.isEmpty then
@@ -191,7 +192,8 @@ def commandBarMouse (run : Command → State → State × Array Cmd) (s : State)
             else if s.cur.kind == .welcome then "The infoview is hidden on the Welcome tab"
             else if s.cur.kind.isDiff then "The infoview is hidden on diff tabs"
             else
-              s!"Infoview hidden: it needs a window at least {s.goalsMinCols} columns wide (now {s.cols})")
+              s!"Infoview hidden: it needs a window at least {s.goalsMinCols} columns \
+                wide (now {s.cols})")
         else run .toggleInfoview s
       | .panel =>
         if s.build.visible && l.panel.isEmpty then
