@@ -97,4 +97,21 @@ the doc check and are appended to `scripts/style-enforced.txt` (`IdeilGui.lean`,
 
 ## Acceptance
 
-See the table below (`bash scripts/accept.sh` on the merged tree).
+`bash scripts/accept.sh` on the merged tree (`1f62efd`): **ACCEPT PASS (13 checks)**, wall 378 s, 0 new
+crash dumps.
+
+| Check | Result | Seconds | Summary |
+|---|---|---:|---|
+| build | PASS | 1 | every target, nothing to rebuild |
+| qa | PASS | 213 | QA PASS (full): unit, gui-test, purity, brand, style, doc-check, … all ok |
+| pty | PASS | 153 | 225 tests OK |
+| engine | PASS | 249 | 301 passed, 0 failed |
+| docs-bundle | PASS | 30 | docs-build PASS (57 pages) |
+| gui-smoke | PASS | 210 | PASS |
+| gui-regress | PASS | 84 | golden PASS (0 px) |
+| mac-free | PASS | 97 | MAC SMOKE PASS |
+| bundle-test | PASS | 36 | document, argv, worker PASS |
+| menu-check | PASS | 15 | PASS |
+| mac-locked | PASS | 36 | MAC SMOKE PASS |
+| idle-cpu | PASS | 25 | 40 ms CPU in 10 s idle |
+| crashdump | PASS | 5 | 0 new dumps |
