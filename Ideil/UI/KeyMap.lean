@@ -271,11 +271,15 @@ def helpLines (gui : Bool := false) : Array String :=
   "engine ✓ / ⟳ / ✗     idle / checking / failed",
   "kernel / check       who type-checks; re-check on save"]
 
-/-- Largest useful key-reference scroll in a window of `rows` rows (see `View.drawHelp`). -/
-def helpMaxScroll (rows : Nat) (gui : Bool := false) : Nat :=
-  let h := min ((helpLines gui).size + 2) (rows - 1)
-  let body := (helpLines gui).size - 1
+/-- Largest useful scroll of a key reference of `n` lines (the title included) in a window of `rows`
+rows (see `CellHelp.cells`). -/
+def helpMaxScrollOf (n rows : Nat) : Nat :=
+  let h := min (n + 2) (rows - 1)
+  let body := n - 1
   body - min body (h - 3)
+
+/-- Largest useful key-reference scroll in a window of `rows` rows. -/
+def helpMaxScroll (rows : Nat) (gui : Bool := false) : Nat := helpMaxScrollOf (helpLines gui).size rows
 
 -- M1 begin: the key reference's geometry (was `View.helpRect`; the reducer's mouse needs it)
 
