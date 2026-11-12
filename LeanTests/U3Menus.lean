@@ -21,7 +21,7 @@ namespace U3Menus
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check withTempDir)
 
-def idOf (c : Command) : Nat := (Menu.flat.findIdx? (·.cmd == some c)).getD 0
+private def idOf (c : Command) : Nat := (Menu.flat.findIdx? (·.cmd == some c)).getD 0
 
 def run (check : Check) : IO Unit := do
   -- the table: titled entries run a command or a native selector; every key label resolves

@@ -76,10 +76,10 @@ def part1 (check : Check) : IO Unit := do
 private def tdoc (p : String) (text : String := "a\nb\nc\nd") : EditorDoc :=
   { doc := { path := p }, buf := Buffer.ofString text }
 
-def opens (cs : Array Cmd) : Array String :=
+private def opens (cs : Array Cmd) : Array String :=
   cs.filterMap fun | .openFile p _ _ => some p.toString | _ => none
 
-def cmd (s : State) (c : Command) : State × Array Cmd := update s (.app (.command c))
+private def cmd (s : State) (c : Command) : State × Array Cmd := update s (.app (.command c))
 
 /-- Part 2: session and split restore. A split editor's tabs are saved from both groups (the
 focused group first, the blank tab of a fresh group left out), the split width with them, and a

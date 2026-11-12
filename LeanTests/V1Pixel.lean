@@ -41,7 +41,7 @@ private def overlap (a b : PxRect) : Bool :=
   !a.isEmpty && !b.isEmpty && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h &&
       b.y < a.y + a.h
 
-def inside (a b : PxRect) : Bool :=
+private def inside (a b : PxRect) : Bool :=
     b.x ≤ a.x && a.x + a.w ≤ b.x + b.w && b.y ≤ a.y && a.y + a.h ≤ b.y + b.h
 
 def run (check : Check) : IO Unit := do

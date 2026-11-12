@@ -39,7 +39,7 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui Ideil.Lang
 open LeanTests.Support (Check)
 open Ideil.Lang.MathScan
 
-def has (s sub : String) : Bool := (s.splitOn sub).length > 1
+private def has (s sub : String) : Bool := (s.splitOn sub).length > 1
 
 /-- A pixel-chrome GUI state on one Lean file `txt` with the preview and the renderer on. -/
 def gui (txt : String) (path : String := "/w/M.lean") (on : Bool := true) (render : Bool := true) :
@@ -65,9 +65,9 @@ private def textRow (s : State) (scr : Screen) (r : Nat) : String :=
   let t := (layout s).text
   String.ofList ((scr.rowText (t.y + r)).toList.drop t.x)
 
-def at' (s : State) (p : Pos) : State := (s.setBuf (s.buf.setCursor p)).prepareFrame
+private def at' (s : State) (p : Pos) : State := (s.setBuf (s.buf.setCursor p)).prepareFrame
 
-def key (s : State) (k : Key) (m : Mods := {}) : State := ((update s (.key k m)).1).prepareFrame
+private def key (s : State) (k : Key) (m : Mods := {}) : State := ((update s (.key k m)).1).prepareFrame
 
 private def keyChecks (check : Check) : IO Unit := do
   let k := MathImg.key "x^2" false 12 (.rgb 1 2 3) 200
@@ -90,7 +90,7 @@ private def keyChecks (check : Check) : IO Unit := do
     (MathImg.cellsFor 40 722 == 6 && MathImg.cellsFor 1 722 == 1 && MathImg.rowsFor 36 1800 == 2 &&
         MathImg.rowsFor 37 1800 == 3) ""
 
-def src : String :=
+private def src : String :=
     "def a := 1\n-- the square $x^2$ here\n/-- $$\\sum_i i$$ -/\ndef b := 2\n-- bad $\\frac{1$ \
           end\n"
 
@@ -318,7 +318,7 @@ private def miscChecks (check : Check) : IO Unit := do
       (pd.buf.cur.line < h && rows ≤ h && rows + 3 > h)
     s!"line {pd.buf.cur.line} rows {rows} h {h}"
 
-def timing (check : Check) : IO Unit := do
+private def timing (check : Check) : IO Unit := do
   let body := (List.range 2000).map fun i =>
     if i % 2 ==
         0 then s!"-- $\\alpha_\{{i % 7}}$ and $x^2 + \\beta$ {i}" else s!"def d{i} : Nat := {i}"

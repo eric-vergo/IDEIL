@@ -42,7 +42,7 @@ private def tui : State :=
       100, rows := 24 }
 
 open Ideil.Project.Serve in
-def serve (check : Check) : IO Unit := do
+private def serve (check : Check) : IO Unit := do
   let fx ← IO.FS.realPath B8Web.fixture
   let other ← IO.FS.realPath (fx / "Chapter-One")
   let docs ← start other docsKey
@@ -81,7 +81,7 @@ private def docsDir (check : Check) : IO Unit := do
     ((Missing.off.message.splitOn "IDEIL_DOCS=off").length > 1 &&
       (Missing.notBuilt.message.splitOn "scripts/docs-build.sh").length > 1) ""
 
-def reducer (check : Check) : IO Unit := do
+private def reducer (check : Check) : IO Unit := do
   let g := B8Web.gui
   let (g1, c1) := cmd g .helpDocs
   check "D1 Help: Documentation → serveDocs, a message" (c1.contains (.io .serveDocs) &&
@@ -113,7 +113,7 @@ def reducer (check : Check) : IO Unit := do
     Command.helpAbout.title == "Help: About IDEiL" && Command.all.contains .helpDocs &&
     Command.all.contains .helpAbout && !Command.helpDocs.guiOnly) ""
 
-def menus (check : Check) : IO Unit := do
+private def menus (check : Check) : IO Unit := do
   let help := (MenuTree.entries "Help").map (·.title)
   check "D1 tree: Help = Documentation, Key Reference, —, About IDEiL"
     (help == #["Documentation", "Key Reference", "", "About IDEiL"] && MenuTree.names.back? ==

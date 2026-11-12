@@ -233,7 +233,7 @@ private def tui (path : String) (txt : String) (on : Bool := true) (cols : Nat :
 
 private def at' (s : State) (p : Pos) : State := (s.setBuf (s.buf.setCursor p)).prepareFrame
 
-def key (s : State) (k : Key) (m : Mods := {}) : State := ((update s (.key k m)).1).prepareFrame
+private def key (s : State) (k : Key) (m : Mods := {}) : State := ((update s (.key k m)).1).prepareFrame
 
 private def textRow (s : State) (scr : Screen) (r : Nat) : String :=
   let t := (layout s).text
@@ -359,7 +359,7 @@ private def editorChecks (check : Check) : IO Unit := do
 
 /-! ## Timing -/
 
-def timing (check : Check) : IO Unit := do
+private def timing (check : Check) : IO Unit := do
   -- a 2000-line Lean file, 50 formulas on screen (two per comment line), GUI-sized grid
   let body := (List.range 2000).map fun i =>
     if i % 2 == 0 then s!"-- $\\alpha_{i}$ and $x^2 + \\beta$ {i}" else s!"def d{i} : Nat := {i}"

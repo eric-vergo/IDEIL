@@ -30,7 +30,7 @@ def withGoals (s : State) : State :=
                                        { s.prefs.chrome with infoButtons := true } } }
   s.modifyDoc fun d => { d with info := { d.info with goals := gs } }
 
-def infoview (check : Check) : IO Unit := do
+private def infoview (check : Check) : IO Unit := do
   let s := withGoals (guiDocs 1440 900 #["/w/a.lean"])
   let some (st, rs) := PxInfoBody.rows? s | check "V6 infoview: rows" false ""; return
   let ops := PxInfoBody.ops s
@@ -78,7 +78,7 @@ def infoview (check : Check) : IO Unit := do
         (fun | .icon cp _ _ 16 _ _ => cp == Codicon.cp "chevron-right" | _ => false) &&
      (PxTargets.find? s2 "infoview.goal:1").isNone) ""
 
-def panel (check : Check) : IO Unit := do
+private def panel (check : Check) : IO Unit := do
   let s := guiDocs 1440 900 #["/w/a.lean"]
   let hits : Array SearchHit :=
       #[{ path := "/w/A.lean", pos := ⟨1, 4⟩, len := 5, text := "    exact foo" },
@@ -228,7 +228,7 @@ private def infoExact (check : Check) : IO Unit := do
     (ok && xs.all (· == x0) && x0 + s0.prefs.infoPt == ed0.x + ed0.w - VsM.gap + VsM.gap)
         s!"{xs} {s0.prefs.infoPt} {repr ed0}"
 
-def toasts (check : Check) : IO Unit := do
+private def toasts (check : Check) : IO Unit := do
   let s := guiDocs 1440 900 #["/w/a.lean"]
   let s1 := PxDialog.noteMessage { s with message := "First message", nowMs := 1000 }
   let quick := PxDialog.noteMessage { s1 with message := "Error: second", nowMs := 1500 }
@@ -274,7 +274,7 @@ private def tooltips (check : Check) : IO Unit := do
      (PxTargets.tooltipText "tab:a.lean").isNone && (PxTargets.tooltipText "tab.close:a.lean") ==
      some "Close") ""
 
-def image (check : Check) : IO Unit := do
+private def image (check : Check) : IO Unit := do
   let s := guiDocs 1440 900 #["/w/a.lean"]
   let info : ImageInfo := { w := 2, h := 3, format := "PNG", bytes := 80 }
   let s := s.modifyDoc fun d =>

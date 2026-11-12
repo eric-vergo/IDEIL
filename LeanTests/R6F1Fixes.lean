@@ -36,7 +36,7 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui Ideil.Lang
 open LeanTests.Support (Check)
 open Ideil.Lang.MathScan
 
-def has (s sub : String) : Bool := (s.splitOn sub).length > 1
+private def has (s sub : String) : Bool := (s.splitOn sub).length > 1
 
 /-! ### the scanner's "inside a formula" -/
 
@@ -120,7 +120,7 @@ private def tui (path : String) (txt : String) (on : Bool := true) : State :=
       ({ buf := Buffer.ofString txt, doc := { path := path } } : EditorDoc).withLang
   { State.ofDoc d 100 30 with mathPreview := on }
 
-def gui (path : String) (txt : String) (on : Bool := true) : State :=
+private def gui (path : String) (txt : String) (on : Bool := true) : State :=
   let s := V1Pixel.guiPx 1200 800
   let d : EditorDoc :=
       ({ buf := Buffer.ofString txt, doc := { path := path } } : EditorDoc).withLang

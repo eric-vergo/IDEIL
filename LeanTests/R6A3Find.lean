@@ -203,7 +203,7 @@ private def projectSearch (check : Check) : IO Unit := do
   finally
     try IO.FS.removeDirAll root catch _ => pure ()
 
-def web (check : Check) : IO Unit := do
+private def web (check : Check) : IO Unit := do
   let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
   let (g1, _) := g.openWebTab "http://127.0.0.1:8000/index.html" "Site"
   let ts := PxTargets.targets g1

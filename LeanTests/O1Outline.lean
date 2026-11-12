@@ -35,7 +35,7 @@ namespace O1Outline
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check)
 
-def linesOf (txt : String) : Array String :=
+private def linesOf (txt : String) : Array String :=
   let ls := (txt.splitOn "\n").toArray
   if ls.back? == some "" then ls.pop else ls
 

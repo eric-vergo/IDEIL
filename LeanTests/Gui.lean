@@ -85,13 +85,13 @@ open LeanTests.Support (Result count failIndented disableHomeFiles typeStr)
 def check (r : IO.Ref Result) (name : String) (ok : Bool) (detail : String := "") : IO Unit :=
   count r name ok fun _ => failIndented name detail
 
-def runs (log : Array String) : Array String := log.filter (·.startsWith "run ")
+private def runs (log : Array String) : Array String := log.filter (·.startsWith "run ")
 
 /-- Rows touched by `run` lines. -/
 def runRows (log : Array String) : List Nat :=
   ((runs log).toList.filterMap fun l => ((l.splitOn " ").getD 2 "").toNat?).eraseDups
 
-def stateOf (text : String) (cols rows : Nat) : State :=
+private def stateOf (text : String) (cols rows : Nat) : State :=
   (State.ofDoc { buf := Buffer.ofString text } cols rows).ensureVisible
 
 def main : IO UInt32 := do

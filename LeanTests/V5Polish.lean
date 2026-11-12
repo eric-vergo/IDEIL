@@ -26,7 +26,7 @@ def withHover (s : State) : State :=
       ⟨0, 4⟩
   { s with hover? := some { h with gotoAnchor := true } }
 
-def popups (check : Check) : IO Unit := do
+private def popups (check : Check) : IO Unit := do
   let s := withHover (guiDocs 1440 900 #["/w/a.lean"])
   let some hg := PxHover.hoverGeo? s | check "V5 hover: geometry" false ""; return
   let ops := PxHover.ops s
@@ -99,7 +99,7 @@ def popups (check : Check) : IO Unit := do
         weight" ((← rr.log.get).any (·.endsWith "1400 ffffffff \"abc\"") ||
     (← rr.log.get).any fun l => (l.splitOn " 1400 ").length > 1) ""
 
-def panes (check : Check) : IO Unit := do
+private def panes (check : Check) : IO Unit := do
   let s := guiDocs 1440 900 #["/w/a.lean"]
   let s := { s with prefs := { s.prefs with sidebar := true, sidebarWidth := 28 } }
   let s := s.syncPanePts
@@ -139,7 +139,7 @@ def panes (check : Check) : IO Unit := do
   check "V5 panes: the panel card keeps its height across a zoom"
       (h0 > 0 && (layout sp2).px.get!.panel.h == h0) s!"{h0} {(layout sp2).px.get!.panel.h}"
 
-def tabs (check : Check) : IO Unit := do
+private def tabs (check : Check) : IO Unit := do
   let names := (List.range 12).toArray.map fun i => s!"/w/a_rather_long_file_name_{i}.lean"
   let so := guiDocs 1000 700 names
   let st := (PxTabs.strips so)[0]!
@@ -183,7 +183,7 @@ private def gaps (check : Check) : IO Unit := do
   let s := { (guiDocs 1440 900 #["/w/a.lean"]) with docs := #[{ kind := .welcome }] }
   check "V5 welcome: no breadcrumbs row" ((layout s).breadcrumbs.isEmpty) ""
 
-def fade (check : Check) : IO Unit := do
+private def fade (check : Check) : IO Unit := do
   let s := guiDocs 1440 900 #["/w/a.lean"]
   let s := s.setBuf
       (Buffer.ofString

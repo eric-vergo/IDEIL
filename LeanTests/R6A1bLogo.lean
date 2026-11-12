@@ -22,7 +22,7 @@ namespace R6A1bLogo
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check)
 
-def images (ops : Array ChromeOp) : Array ChromeOp := ops.filter (· matches .image ..)
+private def images (ops : Array ChromeOp) : Array ChromeOp := ops.filter (· matches .image ..)
 
 private def titleX? (ops : Array ChromeOp) : Option Nat :=
   ops.findSome? fun | .text x _ "IDEiL" 26 _ _ _ => some x | _ => none
