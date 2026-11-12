@@ -5,11 +5,10 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Core.Hex
 
 /-!
-# URL text (round 6 B2)
+# URL text
 
 Percent-decoding, shared by the in-process site server (`Project/Serve.lean`, request paths) and
-the Markdown preview's relative links (`RunMarkdown.followLink`, which before round 6 B2 replaced
-only `%20`; owner decision Q6).
+the Markdown preview's relative links (`RunMarkdown.followLink`).
 -/
 
 namespace Ideil.Core.Url

@@ -6,10 +6,9 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # Small string helpers
 
-Round 6 B2: one home for the padding, prefix-measuring and wording helpers that several modules
-carried as private copies. Lengths here are **codepoints** unless a function takes a width
-function: callers that need terminal cells (`Ideil.Term.charWidth`) or GUI points
-(`UiMetrics.advance`) pass their own measure.
+The padding, prefix-measuring and wording helpers that several modules share. Lengths here are
+**codepoints** unless a function takes a width function: callers that need terminal cells
+(`Ideil.Term.charWidth`) or GUI points (`UiMetrics.advance`) pass their own measure.
 
 Not merged on purpose (same name, different meaning): `isBlank` (`Comment`: spaces only;
 `Markdown`: spaces and tabs; `EditorDoc.isBlank`: an untitled empty tab), `firstLine`

@@ -7,18 +7,24 @@ import Ideil.Core.Buffer
 /-!
 # Identifier characters
 
-Round 6 B2: the home of `isIdentChar` (moved from `Regex.lean`) and of the identifier word under
-the cursor. The tree has **six identifier predicates, on purpose different** (merging them would
-change behaviour; owner decision Q3 keeps whole-word find on `isIdentChar`):
+The home of `isIdentChar` and of the identifier word under the cursor. The tree has **six
+identifier predicates, on purpose different** (merging them would change behaviour; whole-word
+find stays on `isIdentChar`):
 
-| Predicate | Rule | Used by |
-|---|---|---|
-| `Ideil.Core.isIdentChar` (here) | ASCII letters/digits, `_ ' ! ?`, Greek but `λ Π Σ`, polytonic Greek, sub/superscripts, letter-like symbols, script/double-struck letters — **no Latin-1 letters** | whole-word find and search (`Regex.wordEdgeL/R`, `Search`, `Sorries`), the Search panel's highlight |
-| `Ideil.Lang.Lex.isIdRest` | Lean 4.35's own rule (`isLetterLike`, numeric and letter subscripts), **with Latin-1 and Latin Extended-A letters** | highlighting, the outline, the embedded engine |
-| `Ideil.Core.Buffer.isWordChar` | any non-ASCII character outside a short symbol list (so `é`, `≔`) | word motions, `Buffer.wordAt`, completion prefixes, `identWordAt?` |
-| `Ideil.Lang.ScanUtil.isIdRest` | ASCII letters, digits, `_` | the non-Lean scanners (TOML, YAML, JSON, shell, Python, Markdown) |
-| `Regex` `\w` | `[A-Za-z0-9_]` | regular expressions (JavaScript semantics) |
-| `OutlineLean.isAsciiIdRest` | the ASCII part of the Lean rule, on bytes | the outline's byte scanner fast path |
+* `Ideil.Core.isIdentChar` (here), used by whole-word find and search (`Regex.wordEdgeL/R`,
+  `Search`, `Sorries`) and the Search panel's highlight: ASCII letters and digits, `_ ' ! ?`,
+  Greek but `λ Π Σ`, polytonic Greek, sub/superscripts, letter-like symbols, script and
+  double-struck letters; **no Latin-1 letters**.
+* `Ideil.Lang.Lex.isIdRest`, used by highlighting, the outline and the embedded engine: Lean's own
+  rule (`isLetterLike`, numeric and letter subscripts), **with Latin-1 and Latin Extended-A
+  letters**.
+* `Ideil.Core.Buffer.isWordChar`, used by word motions, `Buffer.wordAt`, completion prefixes and
+  `identWordAt?`: any non-ASCII character outside a short symbol list (so `é`, `≔`).
+* `Ideil.Lang.ScanUtil.isIdRest`, used by the non-Lean scanners (TOML, YAML, JSON, shell, Python,
+  Markdown): ASCII letters, digits, `_`.
+* `Regex` `\w`, used by regular expressions (JavaScript semantics): `[A-Za-z0-9_]`.
+* `OutlineLean.isAsciiIdRest`, used by the outline's byte scanner fast path: the ASCII part of the
+  Lean rule, on bytes.
 -/
 
 namespace Ideil.Core

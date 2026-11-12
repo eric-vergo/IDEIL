@@ -6,11 +6,11 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # Path helpers (pure, no file system)
 
-Round 6 B2: one home for the textual path functions the file tree, git, project setup, search and
-the URL builders each carried. Arguments are **subject first** (`relTo? p root`: `p` relative to
+The textual path functions shared by the file tree, git, project setup, search and the URL
+builders. Arguments are **subject first** (`relTo? p root`: `p` relative to
 `root`), the order dot notation reads.
 
-Two normalisations stay two functions (owner decision Q4: they differ for some callers' inputs):
+Two normalisations stay two functions (they differ for some callers' inputs):
 
 | | `normPath` (the file tree) | `normPathRooted` (project setup) |
 |---|---|---|
@@ -25,7 +25,7 @@ And two `relTo`s: `relTo?` (`none` outside `root` and at `root` itself, git's ru
 
 namespace Ideil.Core.Path
 
-/-- `s` ending in exactly one more `/` unless it already ends in one (`"a" ↦ "a/"`, `"a/" ↦ "a/"`). -/
+/-- `s` with one `/` appended unless it already ends in one (`"a" ↦ "a/"`, `"a/" ↦ "a/"`). -/
 def withSlash (s : String) : String := if s.endsWith "/" then s else s ++ "/"
 
 /-- `p` with `.` components dropped and `..` applied, purely textually: a `..` that cannot be
@@ -52,7 +52,8 @@ def normPathRooted (p : System.FilePath) : System.FilePath :=
 
 /-- `p` lies strictly below the directory `dir` (textual prefix test on `dir/`, no normalisation;
 `p == dir` is not below it, `dir/` itself is). -/
-def isStrictlyUnder (p dir : System.FilePath) : Bool := p.toString.startsWith (withSlash dir.toString)
+def isStrictlyUnder (p dir : System.FilePath) : Bool :=
+  p.toString.startsWith (withSlash dir.toString)
 
 /-- `p` is `dir` or lies below it, both normalised with `normPathRooted`. -/
 def isUnder (p dir : System.FilePath) : Bool :=
@@ -66,7 +67,8 @@ def relTo? (p root : System.FilePath) : Option String :=
   let s := p.toString
   if s.startsWith r && s.length > r.length then some (s.drop r.length).toString else none
 
-/-- `p` relative to `root` when `isStrictlyUnder p root`, else `p` itself (the file tree's rule). -/
+/-- `p` relative to `root` when `isStrictlyUnder p root`, else `p` itself (the file tree's
+rule). -/
 def relToOr (p root : System.FilePath) : String :=
   let r := withSlash root.toString
   if p.toString.startsWith r then (p.toString.drop r.length).toString else p.toString

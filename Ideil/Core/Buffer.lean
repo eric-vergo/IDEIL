@@ -6,16 +6,24 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # Text buffer
 
-A buffer is an array of lines (never empty) plus a cursor. Columns count
-Unicode scalar values (codepoints), not bytes. All operations are total: a
-cursor out of range is clamped before use.
+A buffer is an array of lines (never empty) plus a cursor. Columns count Unicode scalar values
+(codepoints), not bytes. All operations are total: a cursor out of range is clamped before use.
+
+## Main definitions
+
+* `Pos`, `Buffer`: a position and the buffer with its cursor and goal column.
+* `Buffer.ofString`, `Buffer.toString`: conversion from and to text.
+* `Buffer.moveLeft` … `Buffer.moveDocEnd`, `Buffer.wordLeft`, `Buffer.wordRight`: cursor movement.
+* `Buffer.insertText`, `Buffer.backspace`, `Buffer.delete`, `Buffer.deleteRange`: editing.
 -/
 
 namespace Ideil.Core
 
 /-- A position in a buffer: 0-based line and 0-based codepoint column. -/
 structure Pos where
+  /-- The 0-based line. -/
   line : Nat
+  /-- The 0-based column, in codepoints. -/
   col : Nat
 deriving Repr, BEq, DecidableEq, Inhabited
 
@@ -27,9 +35,11 @@ instance : Ord Pos where
 instance : LT Pos := ltOfOrd
 instance : LE Pos := leOfOrd
 
+/-- A text buffer: its lines (never empty), the cursor and the goal column. -/
 structure Buffer where
   /-- Lines without their terminating newline. Invariant: `lines.size ≥ 1`. -/
   lines : Array String := #[""]
+  /-- The cursor; may be out of range, every operation clamps it first (`cur`). -/
   cursor : Pos := ⟨0, 0⟩
   /-- Column the cursor tries to return to on vertical movement. -/
   goalCol : Nat := 0
@@ -40,8 +50,10 @@ namespace Buffer
 /-- Number of codepoints in `s`. -/
 @[inline] def lineLen (s : String) : Nat := s.length
 
+/-- The number of lines (at least 1). -/
 def lineCount (b : Buffer) : Nat := b.lines.size
 
+/-- Line `i` (0-based) without its newline, or `""` when `i` is out of range. -/
 def getLine (b : Buffer) (i : Nat) : String := b.lines.getD i ""
 
 /-- Build a buffer from lines; an empty array becomes one empty line. -/
@@ -71,39 +83,52 @@ private def setLineKeepGoal (b : Buffer) (line : Nat) : Buffer :=
   let line := min line (b.lineCount - 1)
   { b with cursor := ⟨line, min b.goalCol (lineLen (b.getLine line))⟩ }
 
+/-- The cursor clamped into the buffer. -/
 def cur (b : Buffer) : Pos := b.clamp b.cursor
 
 /-! ## Movement -/
 
+/-- The cursor one column left; at column 0 it moves to the end of the previous line. Resets the
+goal column. -/
 def moveLeft (b : Buffer) : Buffer :=
   let p := b.cur
   if p.col > 0 then b.setCursor ⟨p.line, p.col - 1⟩
   else if p.line > 0 then b.setCursor ⟨p.line - 1, lineLen (b.getLine (p.line - 1))⟩
   else b.setCursor p
 
+/-- The cursor one column right; at the end of a line it moves to the start of the next. Resets the
+goal column. -/
 def moveRight (b : Buffer) : Buffer :=
   let p := b.cur
   if p.col < lineLen (b.getLine p.line) then b.setCursor ⟨p.line, p.col + 1⟩
   else if p.line + 1 < b.lineCount then b.setCursor ⟨p.line + 1, 0⟩
   else b.setCursor p
 
+/-- The cursor `n` lines up (stopping at the first line), keeping the goal column. -/
 def moveUp (b : Buffer) (n : Nat := 1) : Buffer :=
   b.setLineKeepGoal (b.cur.line - n)
 
+/-- The cursor `n` lines down (stopping at the last line), keeping the goal column. -/
 def moveDown (b : Buffer) (n : Nat := 1) : Buffer :=
   b.setLineKeepGoal (b.cur.line + n)
 
+/-- The cursor to column 0 of its line. -/
 def moveHome (b : Buffer) : Buffer := b.setCursor ⟨b.cur.line, 0⟩
 
+/-- The cursor to the end of its line. -/
 def moveEnd (b : Buffer) : Buffer :=
   b.setCursor ⟨b.cur.line, lineLen (b.getLine b.cur.line)⟩
 
+/-- The cursor `page` lines up (at least one line), keeping the goal column. -/
 def pageUp (b : Buffer) (page : Nat) : Buffer := b.moveUp (max page 1)
 
+/-- The cursor `page` lines down (at least one line), keeping the goal column. -/
 def pageDown (b : Buffer) (page : Nat) : Buffer := b.moveDown (max page 1)
 
+/-- The cursor to the start of the document. -/
 def moveDocStart (b : Buffer) : Buffer := b.setCursor ⟨0, 0⟩
 
+/-- The cursor to the end of the document. -/
 def moveDocEnd (b : Buffer) : Buffer :=
   let l := b.lineCount - 1
   b.setCursor ⟨l, lineLen (b.getLine l)⟩
@@ -121,9 +146,11 @@ def insertInline (b : Buffer) (t : String) : Buffer :=
   let b := { b with lines := b.lines.set! p.line (l ++ t ++ r) }
   b.setCursor ⟨p.line, p.col + lineLen t⟩
 
+/-- Insert the character `c` at the cursor; `c` must not be a newline (use `insertNewline`). -/
 def insertChar (b : Buffer) (c : Char) : Buffer :=
   b.insertInline (String.singleton c)
 
+/-- Split the line at the cursor; the cursor ends at column 0 of the new line. -/
 def insertNewline (b : Buffer) : Buffer :=
   let p := b.cur
   let (l, r) := splitAt (b.getLine p.line) p.col
@@ -132,8 +159,8 @@ def insertNewline (b : Buffer) : Buffer :=
   let b := { b with lines := before ++ #[l, r] ++ after }
   b.setCursor ⟨p.line + 1, 0⟩
 
-/-- Insert arbitrary text (may contain `\n`). F-A (QA6-A10): the line array is rebuilt once,
-not once per inserted newline (a 40 000-line paste was quadratic). -/
+/-- Insert arbitrary text (may contain `\n`). The line array is rebuilt once, not once per
+inserted newline (a 40 000-line paste would be quadratic otherwise). -/
 def insertText (b : Buffer) (t : String) : Buffer :=
   match t.splitOn "\n" with
   | [] => b
@@ -178,7 +205,7 @@ def delete (b : Buffer) : Buffer :=
     ({ b with lines := before ++ #[joined] ++ after }).setCursor p
   else b.setCursor p
 
-/-! ## Ranges and words (WP2-C) -/
+/-! ## Ranges and words -/
 
 /-- `(min a b, max a b)` after clamping. -/
 def ordered (b : Buffer) (a c : Pos) : Pos × Pos :=

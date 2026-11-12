@@ -6,7 +6,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # The `key = value` text format
 
-Round 6 B2: the pieces the three line-based settings formats share — `UIConfig`
+The pieces the three line-based settings formats share: `UIConfig`
 (`Ideil/UI/Config.lean`), the session file (`Ideil/UI/SessionText.lean`) and theme files
 (`Ideil/UI/ThemeSpec.lean`): one `key = value` per line, `#` comments and blank lines skipped, a
 UTF-8 byte-order mark on the first line ignored, booleans written `on`/`off`.
@@ -27,7 +27,7 @@ def parseBool? : String → Option Bool
   | "off" | "false" | "0" => some false
   | _ => none
 
-/-- The lines with a UTF-8 byte-order mark dropped from the first one (round 5 B7, T5-01). -/
+/-- The lines with a UTF-8 byte-order mark dropped from the first one. -/
 def dropBom (ls : Array String) : Array String :=
   ls.modify 0 fun l => if l.startsWith "﻿" then (l.drop 1).toString else l
 
@@ -40,7 +40,9 @@ def splitKV? (l : String) (eqInValue : Bool := true) : Option (String × String)
   match l.splitOn "=" with
   | [k, v] => some (k.trimAscii.toString, v.trimAscii.toString)
   | k :: rest@(_ :: _ :: _) =>
-    if eqInValue then some (k.trimAscii.toString, ("=".intercalate rest).trimAscii.toString) else none
+    if eqInValue then
+      some (k.trimAscii.toString, ("=".intercalate rest).trimAscii.toString)
+    else none
   | _ => none
 
 /-- The file's text: the lines joined by `\n`, newline-terminated. -/
