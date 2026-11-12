@@ -58,6 +58,7 @@ def viewerMain (url : String) : IO UInt32 := do
 
 def main (args : List String) : IO UInt32 := do
   if let "--viewer" :: url :: _ := args then return ← viewerMain url  -- round 5 B8
+  launchTrace "main"  -- round 6 F-2: the launch's phases with IDEIL_GUI_TRACE=1
   let some (engine?, args) := parseArgs args
     | IO.eprintln usage; return 2
   let (root?, paths) ← Launch.splitArgs args  -- WP4-W1: the first existing folder is the root
@@ -76,10 +77,17 @@ def main (args : List String) : IO UInt32 := do
     match EngineKind.parse? name with
     | some kind => pure (EngineBridge.hooks (← EngineBridge.new { kind, debounceMs, kernel, checker } path))
     | none => IO.eprintln s!"unknown engine '{name}'\n{usage}"; return 2
+  launchTrace "engine"
   let (cols, rows) := match ((← IO.getEnv "IDEIL_GUI_SIZE").getD "").splitOn "x" with
     | [c, r] => (c.toNat?.getD 140, r.toNat?.getD 40)
     | _ => (140, 40)  -- P6: room for the sidebar (on by default in the GUI)
-  let font := (← IO.getEnv "IDEIL_GUI_FONT").getD ""
+  -- round 6 F-2 (QA9-207): a font path that is not a file falls back to Menlo and says so
+  let fontEnv := (← IO.getEnv "IDEIL_GUI_FONT").getD ""
+  let isFile ← if fontEnv.isEmpty then pure false else
+    (do let e ← System.FilePath.pathExists fontEnv; let d ← System.FilePath.isDir fontEnv; pure (e && !d) : IO Bool)
+  let (font, fontMsg) := Launch.guiFont fontEnv isFile
+  if !fontMsg.isEmpty then IO.eprintln fontMsg
+  let startMsg := if fontMsg.isEmpty then startMsg else if startMsg.isEmpty then fontMsg else s!"{fontMsg} · {startMsg}"
   let envNat (k : String) (d : Nat) : IO Nat := return ((← IO.getEnv k).bind String.toNat?).getD d
   -- QA-0 (`IdeilGui.Script`): IDEIL_GUI_SCRIPT / IDEIL_GUI_DEMO steps, window PNGs, close + confirm
   let shotMs ← envNat "IDEIL_GUI_SHOT_MS" 6000

@@ -1,0 +1,38 @@
+# Round 6 F-2 (QA9-204): lean: links act only when the user follows them (tests/gui/t1b.sh flow `gesture`: a work
+# folder with F2/Gesture.lean and the page tests/fixtures/web/f2-gesture.html, IDEIL_WEB_TEST_URL=file://<it>, the
+# folder open). On load the page's script navigates to lean:decl/F2.scriptLocation, clicks a lean: link it made
+# (F2.scriptClick) and opens a lean: window (F2.scriptOpen): the native side pushes `blocked` (traced), IDEiL does
+# not jump. `web 1 click` is a click through evaluateJavaScript, which WebKit runs as a user gesture: those jump.
+# The `Open in Web View` row of the prompt is at 70 3 (LeanTests/B3Web.lean `scriptRow`).
+resize 140 40
+wait 1500
+menu View Open URL in Web View…
+wait 400
+mouse press 70 3
+mouse release 70 3
+expect 15000 page 1 title = F2 gesture ready
+expect 5000 log F2.scriptLocation = true
+expect 5000 log F2.scriptClick = true
+expect 5000 log F2.scriptOpen = true
+expect log blocked = true
+expect log jump = false
+expect message !~ F2.script
+expect kind = web 1
+# followed by the user: a declaration (not in the folder: the message), a source position inside the folder
+web 1 click #decl
+expect 15000 message ~ F2.clicked was not found
+web 1 click #src
+expect 15000 file ~ F2/Gesture.lean
+expect line ~ theorem gesture
+# outside the folder: `..` and an absolute path are refused (no file opens)
+menu View Open URL in Web View…
+wait 400
+mouse press 70 3
+mouse release 70 3
+expect 15000 page 1 title = F2 gesture ready
+web 1 click #up
+expect 15000 message ~ ../outside.lean was not found
+web 1 click #abs
+expect 15000 message ~ /etc/hosts was not found
+expect file !~ hosts
+quit

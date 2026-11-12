@@ -4,7 +4,8 @@
 # Scripted GUI flows that assert on behaviour: every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. Hold the GUI lock (gui-smoke does).
-# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web noper fresh infoview chrome search outline v5 (default: all)
+# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture noper fresh infoview chrome search outline
+#        v5 (default: all)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
@@ -14,7 +15,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web noper fresh infoview chrome search outline v5}"
+flows="${*:-web lean gesture noper fresh infoview chrome search outline v5}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -42,6 +43,13 @@ for f in $flows; do
     web)  # open, navigation, lean:decl, Reveal, history, find bar, detach / dock / close
       w="$(bpproj)"; run t1b_web_flow "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w"
       pkill -f "ideil-b1-$(basename "$w")" 2>/dev/null ;;
+    lean)  # round 6 F-2: the toolbar's Lean on the fixture site's pages, by mouse (QA9-202)
+      w="$(bpproj)"; run f2_web_lean_mouse "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w"
+      pkill -f "ideil-b1-$(basename "$w")" 2>/dev/null ;;
+    gesture)  # round 6 F-2: lean: links act only when followed by the user; lean:source stays in the folder (QA9-204)
+      w="$(mktemp -d /tmp/ideil-t1b-gesture.XXXXXX)"; mkdir -p "$w/F2"; cp tests/fixtures/web/f2-gesture.html "$w/"
+      printf 'namespace F2\n\ntheorem gesture : True := trivial\n\nend F2\n' > "$w/F2/Gesture.lean"
+      run f2_web_gesture "$w" "IDEIL_ENGINE=off IDEIL_WEB_TEST_URL=file://$w/f2-gesture.html" "$w" && rm -rf "$w" ;;
     noper)  # the real Noperthedron site when built: theme switch persistence, lean:decl, Reveal, Ready to Prove, graph
       if [ -f /tmp/noper5/_out/site/html-multi/index.html ] && [ -f /tmp/noper5/lakefile.lean ]; then
         w="$(mktemp -d /tmp/ideil-t1b-noper.XXXXXX)"; rsync -a --exclude .lake --exclude .git /tmp/noper5/ "$w/noper/"

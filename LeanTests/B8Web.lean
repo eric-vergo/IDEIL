@@ -155,7 +155,7 @@ def jumpPart (check : Check) : IO Unit := do
   let a := RunWebTab.area (layout g1)
   let leanX := ((RunWebTab.toolbar a.w).find? (·.2.2 == .lean)).map (·.1) |>.getD 0
   let (j5, _) := evs g1 [press (a.x + leanX) a.y]
-  check "B8 toolbar Lean on a plain page: a message" (j5.message.startsWith "No Lean declaration for this page") j5.message
+  check "B8 toolbar Lean on a plain page: a message" (j5.message == RunWebJump.noDeclMsg) j5.message  -- F-2 (QA9-202)
   -- the terminal viewer's events
   let t := { gui with isGui := false }
   let (_, vc) := evs t [.app (.webEvent "viewerOpened" 0 "http://h/")]

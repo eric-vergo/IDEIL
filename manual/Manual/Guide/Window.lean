@@ -93,10 +93,12 @@ tag := "window-layout"
   Drag the border between two parts to resize them: the side bar's right edge, the infoview's
   left edge, the line between the editor and the panel, or the line between two editor groups.
   A double click on a border puts it back (the side bar 28 columns, the infoview 40, the panel
-  its automatic height, two groups half and half). From the keyboard, {cmd}[Sidebar: Wider] and
-  {cmd}[Sidebar: Narrower] move the side bar's edge by two columns, and {cmd}[Infoview: Wider]
-  and {cmd}[Infoview: Narrower] ({kbd}[Cmd-Option-Left] and {kbd}[Cmd-Option-Right]) the
-  infoview's.
+  its automatic height, two groups half and half). {cmd}[Sidebar: Wider] and
+  {cmd}[Sidebar: Narrower] move the side bar's edge by two columns (from the command palette in the
+  app, which, as VS Code, has no key for them: {kbd}[Cmd-Shift-Left] selects to the line's start
+  there; in the terminal {kbd}[Ctrl-Shift-Right] and {kbd}[Ctrl-Shift-Left]), and
+  {cmd}[Infoview: Wider] and {cmd}[Infoview: Narrower] ({kbd}[Cmd-Option-Left] and
+  {kbd}[Cmd-Option-Right]) the infoview's.
 
 : The focus
 

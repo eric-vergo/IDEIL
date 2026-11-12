@@ -138,6 +138,11 @@ inductive AppMsg where
   /-- `AppJob.serveDocs`: the manual's URL (`none`: no manual or no server, `err` says why). -/
   | docsServed (url? : Option String) (err : String)
   -- D1 end
+  -- F2 begin
+  /-- Round 6 F-2: `AppJob.pageDecls`: each node of web tab `id`'s page `page` with its
+  `data-lean-decls` names, in page order. -/
+  | webDecls (id : Nat) (page : String) (decls : Array (String × Array String))
+  -- F2 end
 
 deriving Repr, BEq, Inhabited
 

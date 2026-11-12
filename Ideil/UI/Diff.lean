@@ -2,6 +2,7 @@ import Ideil.Edit.Diff
 import Ideil.UI.DeclStatus
 import Ideil.UI.Image
 import Ideil.Core.Text
+import Ideil.Core.Url  -- round 6 F-2: a web page's fragment
 
 /-!
 # Diff documents and the Comparator audit: pure data (WP3-U7)
@@ -52,7 +53,43 @@ structure WebTab where
   canBack : Bool := false
   canForward : Bool := false
   -- A3 end
+  -- F2 begin
+  /-- Round 6 F-2: the Lean declarations of page `declsPage` (a URL without its fragment; empty:
+  not known yet): each blueprint node's `id` with its `data-lean-decls` names, in page order. The
+  toolbar's `Lean` jumps to them; it is dimmed on a page without any. -/
+  decls : Array (String × Array String) := #[]
+  declsPage : String := ""
+  /-- `Lean` was pressed before `decls` were known: the answer acts. -/
+  declsWanted : Bool := false
+  -- F2 end
 deriving Repr, BEq, Inhabited
+
+-- F2 begin
+namespace WebTab
+
+/-- Round 6 F-2: a URL without its fragment. -/
+def pageOf (url : String) : String := (url.splitOn "#").headD url
+
+/-- Round 6 F-2: a URL's fragment, percent-decoded (`""`: none). -/
+def fragOf (url : String) : String :=
+  match url.splitOn "#" with
+  | _ :: f :: _ => (Ideil.Core.Url.percentDecode f).getD f
+  | _ => ""
+
+/-- Round 6 F-2: the declarations the toolbar's `Lean` jumps to (`decls` known for this page): the
+node the URL's fragment names, else every node's, in page order, each once. -/
+def leanTargets (w : WebTab) : Array String :=
+  if w.declsPage != pageOf w.url then #[] else
+  let frag := fragOf w.url
+  match w.decls.find? fun (i, _) => !frag.isEmpty && i == frag with
+  | some (_, ns) => ns
+  | none => w.decls.foldl (fun acc (_, ns) => ns.foldl (fun a n => if a.contains n then a else a.push n) acc) #[]
+
+/-- Round 6 F-2: `Lean` is off: the page is known to document no declaration. -/
+def leanOff (w : WebTab) : Bool := w.declsPage == pageOf w.url && w.leanTargets.isEmpty
+
+end WebTab
+-- F2 end
 
 /-- Round 5 B8: what the GUI shell last told the native web views (`IdeilGui.WebSync`). -/
 structure WebSync where

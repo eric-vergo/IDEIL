@@ -17,9 +17,10 @@ namespace Ideil.UI.PxGutter
 
 open Ideil.Term
 
-/-- One group's marks: `st` the state that draws it (the other group: `inactiveLook`). -/
-def groupOps (st : State) (p : PxLayout) : Array ChromeOp := Id.run do
-  let l := layout st
+/-- One group's marks: `st` the state that draws it (the other group: `inactiveLook`); `l?` another
+layout than `st`'s (round 6 F-2: the theme editor's sample). -/
+def groupOps (st : State) (p : PxLayout) (l? : Option Layout := none) : Array ChromeOp := Id.run do
+  let l := l?.getD (layout st)
   if l.gutter.isEmpty || st.cur.kind != .text then return #[]
   let numW := l.gutter.w - min l.gutter.w 2
   let col := l.gutter.x + numW + 1

@@ -139,8 +139,10 @@ pointer). Each tab shows the icon of its file type.
 : Switching
 
   Click a tab, or press {kbd}[Cmd-PgDn] and {kbd}[Cmd-PgUp] ({cmd}[Next Tab] and
-  {cmd}[Previous Tab]); in the terminal editor {kbd}[Alt-1] to {kbd}[Alt-9] select the first nine
-  tabs. When the tabs do not fit, the wheel over the strip scrolls it.
+  {cmd}[Previous Tab]); {kbd}[Ctrl-1] to {kbd}[Ctrl-9] in the app (the Control key, as in VS
+  Code on macOS: {kbd}[Option-1] types a character there) and {kbd}[Alt-1] to {kbd}[Alt-9] in the
+  terminal editor select the first nine tabs. When the tabs do not fit, the wheel over the strip
+  scrolls it.
 
 : Closing
 
