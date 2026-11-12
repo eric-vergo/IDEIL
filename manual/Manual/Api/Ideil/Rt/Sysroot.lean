@@ -19,7 +19,7 @@ tag := "api-Ideil.Rt.Sysroot"
 shortTitle := "Rt.Sysroot"
 %%%
 
-*Layer:* {ref "api-layer-rt"}[Rt]
+*Layer:* {ref "api-layer-rt"}[Rt] · *Architecture:* {ref "arch-rt"}[The Runtime Layer]
 
 {apiModule Ideil.Rt.Sysroot}
 
