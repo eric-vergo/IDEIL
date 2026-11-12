@@ -308,6 +308,8 @@ c_objects objcLean
   | ideil_gui_math_o "ideil_gui_math.m"
   -- a test hook: `IDEIL_GUI_BACKGROUND=1`, a never-active, off-screen instance
   | ideil_gui_bg_o "ideil_gui_bg.m"
+  -- a test hook: `IDEIL_GUI_BACKGROUND=watch`, that instance shown on the display, captioned
+  | ideil_gui_watch_o "ideil_gui_watch.m"
   -- the unified title bar
   | ideil_gui_titlebar_o "ideil_gui_titlebar.m"
 
@@ -321,14 +323,15 @@ c_objects objcDeprToolchain
   -- IDEiL.app's start-up before the Lean thread: the document Apple Event, the toolchain on PATH
   | ideil_gui_cocoa_o "ideil_gui_cocoa.m"
 
-/-- Seven of the GUI's objects in one static archive (the math renderer and its in-memory images,
-the web navigation delegate, the live resize, and the test hooks `blur`, the resize hooks and the
-background instance). `moreLinkObjs` takes a `#[…]` literal of targets, which stops elaborating
-past 32 entries; `ideil-gui`'s literal holds 32, so further objects go in here. -/
+/-- Eight of the GUI's objects in one static archive (the math renderer and its in-memory images,
+the web navigation delegate, the live resize, and the test hooks `blur`, the resize hooks, the
+background instance and the watched instance). `moreLinkObjs` takes a `#[…]` literal of targets,
+which stops elaborating past 32 entries; `ideil-gui`'s literal holds 32, so further objects go in
+here. -/
 target ideil_gui_extra_a pkg : System.FilePath := do
   let os := #[← ideil_gui_math_o.fetch, ← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
     ← ideil_gui_inject2_o.fetch, ← ideil_gui_live_o.fetch, ← ideil_gui_inject3_o.fetch,
-    ← ideil_gui_bg_o.fetch, ← ideil_gui_runq_o.fetch]
+    ← ideil_gui_bg_o.fetch, ← ideil_gui_watch_o.fetch, ← ideil_gui_runq_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_extra.a") os
 
 /-- The macOS SDK the GUI links against: `xcrun --show-sdk-path` (honours `SDKROOT`), unless that

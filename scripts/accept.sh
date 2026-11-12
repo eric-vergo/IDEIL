@@ -15,6 +15,9 @@
 #      ~/.config/ideil and ~/Library/*/*ideil* must be exactly as before the run (names, sizes, mtimes,
 #      hashes; round 6 F-6). Every check runs with HOME a scratch directory (scripts/home-isolate.sh).
 # Then one table: check, result, seconds, crash dumps that appeared while it ran, its summary line and log.
+# Round 6 W1: the owner's watch toggle (scripts/watch.sh, off by default) shows one GUI suite on the display;
+# its row then starts with `(watched)` (or `(watch slot busy: hidden)`), and a retry of a failed check here
+# runs hidden (IDEIL_WATCH=off).
 # A check that passed on exactly this tree state (scripts/tree-stamp.sh: tree, diff, untracked files,
 # binaries) is not run again: its row says `PASS (reused <time>)`; --force runs everything.
 # Usage: bash scripts/accept.sh [--force] [--serial] [--no-mac] [--no-engine] [--only CHECK,...]
@@ -83,10 +86,17 @@ summary() {
   esac
   grep -E "$pat" "$2" 2>/dev/null | sed 's/(exit 0; window shots .*/(shots in the log)/' | tail -3 | tr '\n' ' ' | cut -c1-150
 }
+# watchnote <log>: `(watched) ` when the suite ran watched (round 6 W1; after a retry its first log did),
+# `(watch slot busy: hidden) `, or nothing.
+watchnote() {
+  grep -q '^watch: watched ' "$1" 2>/dev/null && { printf '(watched) '; return; }
+  grep -q '^watch: watched ' "${1%.log}.first.log" 2>/dev/null && { printf '(watched, then retried hidden) '; return; }
+  grep -q '^watch: watch slot busy' "$1" 2>/dev/null && printf '(watch slot busy: hidden) '
+}
 
 # ------------------------------------------------------------------ 1. build
 ta=$(now)
-if lake build --wfail >"$L/build.log" 2>&1 && lake build --wfail ideil-test ideil-gui-test ideil-engine-test ideil-gui ideil-engine ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test >>"$L/build.log" 2>&1; then
+if lake build --wfail >"$L/build.log" 2>&1 && lake build --wfail ideil-test ideil-gui-test ideil-engine-test ideil-gui ideil-engine ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test IdeilGui.Main >>"$L/build.log" 2>&1; then
   row build PASS "$(python3 -c "print(round($(now) - $ta))")" "$(summary build "$L/build.log")" "$L/build.log" "$ta" "$(now)"; built=1
 else
   row build FAIL "$(python3 -c "print(round($(now) - $ta))")" "$(grep -m3 -E 'error' "$L/build.log" | tr '\n' ' ' | cut -c1-150)" "$L/build.log" "$ta" "$(now)"; built=0
@@ -121,7 +131,7 @@ if [ "$built" = 1 ]; then
         [ "$(awk -F'\t' -v f="$c" '$1 == f { print $2 }' "$P/summary.tsv")" = ok ] && continue
         echo "accept: $c failed while the others ran; once more, alone (first log $P/$c.log)"
         mv "$P/$c.log" "$P/$c.first.log"; cmd="$(awk -F'\t' -v f="$c" '$1 == f { print $2 }' "$J")"; t=$(now)
-        if IDEIL_QA_LOG_DIR="$L/qa" bash -c "$cmd" >"$P/$c.log" 2>&1; then
+        if IDEIL_WATCH=off IDEIL_QA_LOG_DIR="$L/qa" bash -c "$cmd" >"$P/$c.log" 2>&1; then
           RETRIED="${RETRIED:-} $c"; secs="$(python3 -c "print(round($(now) - $t, 1))")"
           awk -F'\t' -v OFS='\t' -v f="$c" -v s="$secs" '$1 == f { $2 = "ok"; $3 = s } { print }' "$P/summary.tsv" >"$P/summary.tmp" && mv "$P/summary.tmp" "$P/summary.tsv"
         fi
@@ -137,10 +147,10 @@ add_rows() {
     st="$(awk -F'\t' -v f="$c" '$1 == f { print $2 }' "$d/summary.tsv")"; secs="$(awk -F'\t' -v f="$c" '$1 == f { print $3 }' "$d/summary.tsv")"
     log="$d/$c.log"; tb="$(stat -f %m "$log" 2>/dev/null || echo 0)"; ta="$(python3 -c "print($tb - ${secs:-0})")"
     local again=""; case " ${RETRIED:-} " in *" $c "*) again="retried (failed once under load: $d/$c.first.log); " ;; esac
-    if [ "$st" = ok ]; then row "$c" PASS "${secs%.*}" "$again$(summary "$c" "$log")" "$log" "$ta" "$tb"
+    if [ "$st" = ok ]; then row "$c" PASS "${secs%.*}" "$(watchnote "$log")$again$(summary "$c" "$log")" "$log" "$ta" "$tb"
       if [ "$c" = bundle-test ]; then bash scripts/tree-stamp.sh write "accept-$c" "$log"  # its key has the bundle
       else IDEIL_STAMP_KEY="$KEY" bash scripts/tree-stamp.sh write "accept-$c" "$log"; fi
-    else row "$c" "FAIL" "${secs%.*}" "$(summary "$c" "$log")" "$log" "$ta" "$tb"; fi
+    else row "$c" "FAIL" "${secs%.*}" "$(watchnote "$log")$(summary "$c" "$log")" "$log" "$ta" "$tb"; fi
   done
 }
 [ ${#free[@]} -gt 0 ] && add_rows "$P" "${free[@]}"

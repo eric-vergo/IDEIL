@@ -293,6 +293,13 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
 * * `IDEIL_GUI_BACKGROUND`
   * App: `1` runs a test instance in the background: it never becomes the active app and its
     window is never on screen (the test scripts set it, so several scripted runs can go at once).
+    `watch` is the same test instance shown on screen for watch mode (`scripts/watch.sh`).
+* * `IDEIL_WATCH_CAPTION`
+  * App: with `IDEIL_GUI_BACKGROUND=watch`, a one-line caption shown below the window (which
+    suite and flow is running); set by `scripts/watch.sh`.
+* * `IDEIL_WATCH_NORAISE`
+  * App: with `IDEIL_GUI_BACKGROUND=watch`, `1` opens the window without bringing it to the
+    front; set by `scripts/watch.sh` once another app has been brought to the front.
 * * `IDEIL_GUI_INJECT`
   * App: a file of input lines that the app replays as its own events (used by the real-input
     tests).

@@ -300,6 +300,14 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   `park`, `order`, `policy`, `keep`, `noArg`, `noBool`, `noOpts`, `noFrom`, `board`, `swap`,
   `ideil_gui_bg_install`.
 
+: `c/ideil_gui_watch.m` (code)
+
+  A test hook, the watched instance: with `IDEIL_GUI_BACKGROUND`=watch (`scripts/watch.sh`'s
+  watched flows) the background instance's windows are shown instead of parked: click-through,
+  raised once without the app becoming active, the editor window captioned with
+  `IDEIL_WATCH_CAPTION` in a small click-through panel. Why not Lean: Objective-C (ARC): AppKit
+  windows and panels. Licence: Apache-2.0. Defines `caption`, `ideil_gui_watch_show`.
+
 : `c/ideil_gui_inject.m` (code)
 
   The pointer seen by AppKit, and in-process test input. Why not Lean: Objective-C (ARC): NSEvent
@@ -519,8 +527,8 @@ file := "Build-bundle-and-gate-scripts"
   The whole acceptance of a package for this checkout, in the fastest valid order: one build, every
   lock-free check at once, the short locked real-input tail, the crash-dump check, one table. Why
   not Lean: Shell, not Lean: it is the suite runner around lake and the other test runners.
-  Licence: Apache-2.0. Defines `now`, `row`, `want`, `reused`, `summary`, `job`, `add_rows`,
-  `tjob`.
+  Licence: Apache-2.0. Defines `now`, `row`, `want`, `reused`, `summary`, `watchnote`, `job`,
+  `add_rows`, `tjob`.
 
 : `scripts/api-coverage.sh` (code)
 
@@ -861,6 +869,17 @@ file := "Build-bundle-and-gate-scripts"
   `resize 1440 900 pt`), under a mouse-only step script; prints the PNGs written. Why not Lean:
   Shell, not Lean: it prepares a project copy and drives the built app from outside through
   gui-drive.sh. Licence: Apache-2.0.
+
+: `scripts/watch.sh` (code)
+
+  Watch mode, the owner's toggle (off by default; state in the git common directory's ideil-watch
+  file): exactly one scripted GUI suite shown on the display one flow at a time with a caption,
+  under the GUI lock per flow and a machine-wide watch slot, while every other suite stays hidden
+  and parallel; on / off / status, the suites' want / drive / pace, the slot claim, the history,
+  the self-test. Why not Lean: Shell, not Lean: it is part of the shell test runners (par.py's
+  jobs, gui-lock.sh, git, ps). Licence: Apache-2.0. Defines `statefile`, `slotdir`, `get`, `now_s`,
+  `active`, `suite`, `put`, `record`, `started`, `slot_holder`, `claim`, `release`, `lockdir`,
+  `lock_busy`, `front`, `pace_ms`, `pace`, `want`, `drive`, `status`, `selftest`.
 
 
 # Test suites and harness

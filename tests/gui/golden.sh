@@ -33,21 +33,23 @@ gold="$root/tests/gui/golden"
 export PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"
 [ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || lake build ideil-gui >/dev/null || { echo "golden: FAIL (build)"; exit 1; }
 bg=1; [ "${GUI_FOREGROUND:-0}" = 1 ] && bg=0
+[ "${IDEIL_GUI_WATCH:-0}" = 1 ] && bg=watch  # round 6 W1: a watched run (scripts/watch.sh): shown, one run at a time, paced
 # base <n>: a fresh, empty `<checkout>.<n>/ideil-golden` directory for run n (printed)
 base() { local b="/tmp/ideil-golden.$(basename "$root").$1/ideil-golden"; rm -rf "$b"; mkdir -p "$b"; echo "$b"; }
 # run <script> <log> <base> [args…]: the app as scripts/v3-shots.sh runs it, from <base>
 run() {
-  local script="$1" log="$2" base="$3"; shift 3
+  local name="$1" script="$root/tests/gui/$1" log="$2" base="$3"; shift 3
+  [ "$bg" = watch ] && script="$(bash "$root/scripts/watch.sh" pace "$script")"
   (cd "$base" && env IDEIL_GUI_BACKGROUND=$bg IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG="$base/ui.conf" IDEIL_THEME=off IDEIL_GIT=off \
     IDEIL_TRASH=off IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off \
-    IDEIL_BLUEPRINT_CACHE=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$root/tests/gui/$script" IDEIL_GUI_SHOT_DIR="$out" \
+    IDEIL_BLUEPRINT_CACHE=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$script" IDEIL_GUI_SHOT_DIR="$out" \
     IDEIL_GUI_SCALE=2 ${GOLDEN_ENV:-} "$root/.lake/build/bin/ideil-gui" "$@" >"$log" 2>&1) &
   local pid=$!
   ( sleep "${GOLDEN_TIMEOUT:-120}"; kill "$pid" 2>/dev/null ) </dev/null >/dev/null 2>&1 &
   local dog=$!
   wait "$pid"; local code=$?
   pkill -P "$dog" 2>/dev/null; kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
-  [ "$code" -eq 0 ] || { grep -E "expect failed|no target|error" "$log" | head -3; echo "golden: FAIL ($script: exit $code)"; return 1; }
+  [ "$code" -eq 0 ] || { grep -E "expect failed|no target|error" "$log" | head -3; echo "golden: FAIL ($name: exit $code)"; return 1; }
 }
 # round 6 X3: the runs at once, each on its own base, except that the Markdown run follows the Lean math run
 # in the same folder, as before (its tree shows the ui.conf that run leaves); in the foreground one after the other

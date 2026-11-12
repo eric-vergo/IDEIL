@@ -310,7 +310,7 @@ embargo sentence (the git history still holds the old text).
 ## Step 3: installation (11:06–11:08)
 
 - No IDEiL app from `/Applications` was running (`pgrep -fl '/Applications/IDE'`: empty, before and after).
-  `/Applications` held the round-5 build as `IDEIL.app`.
+  `/Applications` held the round-5 build as an app bundle named in capitals (the old product spelling).
 - From the clean, committed worktree at `4fbab85c` (0 changed files): `bash scripts/bundle-app.sh --dmg --install`
   → exit 0, `== installed /Applications/IDEiL.app`; `/Applications` now holds exactly one IDEiL app, `IDEiL.app`
   (the round-5 copy replaced: the file system ignores case).
