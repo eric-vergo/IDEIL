@@ -69,4 +69,40 @@ Log `docs/qa/round7/w1/gui-regress-watched.log`, frame `watch-gui-regress-01-gol
   IDEiL test app in front is never taken for the owner's choice of app.
 
 ## Toggle off: same plan, same output (main `7c1e432a` vs this branch)
-In progress: `accept.sh --force` in a detached main worktree (`../IDEIL-wt-w1-base`), then here.
+`bash scripts/accept.sh --force` in a detached worktree of main (`../IDEIL-wt-w1-base`, 11:09) and here (`656f48ea`,
+11:29), the toggle absent, R's and another package's runs going on throughout. Executed plan
+(`docs/qa/round7/w1/plan-diff.txt`, the job files with the checkout path and run stamp normalised): **identical** —
+accept's phase-2 jobs (7), its locked tail (4), gui-smoke's jobs (61), gui-regress's jobs (7). Tables:
+`docs/qa/round7/w1/accept-base.txt`, `accept-w1.txt`.
+
+| check | main s | branch s | branch result |
+|---|---|---|---|
+| build | 86 | 3 | PASS |
+| qa | 395 | 147 | PASS (main: FAIL — `doc-check`: `IdeilGui/Main.lean` not built in the cloned `.lake`; the same here in a first run, gone after `lake build IdeilGui.Main`; not this package) |
+| pty | 185 | 142 | PASS (241 tests) |
+| engine | 393 | 182 | PASS (309 / 0) |
+| docs-bundle | 392 | 79 | PASS (a first run failed docs-coverage: the two new variables were not in the Environment chapter; fixed) |
+| gui-smoke | 386 | 217 | PASS |
+| gui-regress | 65 | 53 | PASS (goldens) |
+| mac-free | 183 | 67 | PASS |
+| bundle-test / menu-check / mac-locked / idle-cpu | 33 / 14 / 16 / 51 | 33 / 12 / 14 / 51 | PASS (menu-check and mac-locked passed on accept's retry: `REFUSED: pid … is not the frontmost application` — the owner's / an installed app in front; main: menu-check FAIL twice the same way) |
+| crashdump | PASS | PASS | 0 new dumps |
+| home-guard | **FAIL** | **FAIL** | both runs, the same cause, not a test run: `/Applications/IDEiL.app` (bundle id `io.github.eric-vergo.ideil`, pid 35012 started 11:12:54 by launchd, not by this package; R's installation / the owner) wrote the real `~/.config/ideil/{commands,config,projects,recent,sessions}`, its `~/Library/Preferences/io.github.eric-vergo.ideil.plist` and WebKit data. This package's instances all ran under a scratch `HOME`. Not touched, reported. |
+
+The times are not a speed comparison (main ran under heavier load); the point is the same jobs and no added step
+of note: one `watch.sh want` per GUI suite.
+
+## Watched accept (`--only gui-smoke`, scratch toggle on)
+`docs/qa/round7/w1/accept-watched.txt`:
+```
+| gui-smoke    | PASS   |     720 |     0 | (watched) gui-smoke: PASS (shots in the log)
+| crashdump    | PASS   |       5 |     0 | crashdump-check: OK: 0 new crash dumps from this checkout
+| home-guard   | FAIL   |       1 |     0 | home-guard: FAIL (2 changes … Library/WebKit/io.github.eric-vergo.ideil/…)   (the installed app, as above)
+```
+`watch: gui-smoke watched: PASS (61 flows), 14 hidden (GUI lock) in 716 s` (14 flows yielded to another package's
+real-input run under the lock); front application in 22 of 25 samples the owner's (Code), 3 another runner's test
+app; no retries.
+
+## End state
+The real toggle is absent (`watch: off (no toggle file; /Users/eric/Github/IDEIL/.git/ideil-watch)`), no watch slot
+(`/tmp/ideil-watch.slot` absent). The scratch toggle and slot lived in the session scratch directory only.
