@@ -57,7 +57,7 @@ card, with gaps and headers between them that no cell occupies.
   └──────────────────┘
 ```
 
-`Ideil.UI.PxFrame` is the only module that knows how cells and points meet:
+{api}`Ideil.UI.PxFrame` is the only module that knows how cells and points meet:
 {name}`Ideil.UI.PxFrame.tiles` lists the tiles, {name}`Ideil.UI.PxLayout.cellPt` places a cell,
 {name}`Ideil.UI.PxFrame.fitGrid` computes the grid that the composed layout fits in a window, and
 {name}`Ideil.UI.PxFrame.screen` composes a frame: the canvas tile by tile, the cards under the
@@ -79,25 +79,25 @@ theme colours (the theme's slots name VS Code's keys, {ref "arch-ui-themes"}[The
 
 : The window frame
 
-  `Ideil.UI.PxTitle` (the title bar: the `≡` menu, back and forward, the command centre, the layout
-  toggles), `Ideil.UI.PxSide` (the activity bar and the side bar's tree and outline),
-  `Ideil.UI.PxTabs` (the connected tab strips), `Ideil.UI.PxCrumbs` (the breadcrumbs),
-  `Ideil.UI.PxGutter` (diagnostic icons in the gutter), `Ideil.UI.PxScroll` (the overlay sliders
-  and the sashes), the status bar in `Ideil.UI.PxChrome`.
+  {api}`Ideil.UI.PxTitle` (the title bar: the `≡` menu, back and forward, the command centre, the
+  layout toggles), {api}`Ideil.UI.PxSide` (the activity bar and the side bar's tree and outline),
+  {api}`Ideil.UI.PxTabs` (the connected tab strips), {api}`Ideil.UI.PxCrumbs` (the breadcrumbs),
+  {api}`Ideil.UI.PxGutter` (diagnostic icons in the gutter), {api}`Ideil.UI.PxScroll` (the overlay
+  sliders and the sashes), the status bar in {api}`Ideil.UI.PxChrome`.
 
 : The panes and pages
 
-  `Ideil.UI.PxPanel` and `Ideil.UI.PxPanelList` (the panel's title and its list tabs),
-  `Ideil.UI.PxInfo` and `Ideil.UI.PxInfoBody` (the infoview's strip and the prose rows of its
-  body), `Ideil.UI.PxWelcome`, `Ideil.UI.PxWeb` (a web tab's toolbar), `Ideil.UI.PxImage` and
-  `Ideil.UI.PxDiff` (the image and diff tabs' chrome).
+  {api}`Ideil.UI.PxPanel` and {api}`Ideil.UI.PxPanelList` (the panel's title and its list tabs),
+  {api}`Ideil.UI.PxInfo` and {api}`Ideil.UI.PxInfoBody` (the infoview's strip and the prose rows of
+  its body), {api}`Ideil.UI.PxWelcome`, {api}`Ideil.UI.PxWeb` (a web tab's toolbar),
+  {api}`Ideil.UI.PxImage` and {api}`Ideil.UI.PxDiff` (the image and diff tabs' chrome).
 
 : The overlays
 
-  `Ideil.UI.PxPick` (the quick pick), `Ideil.UI.PxMenu` (context menus), `Ideil.UI.PxDialog`
-  (dialogs and the notification toasts the message line becomes), `Ideil.UI.PxHover` (the hover
-  and the suggest widget), `Ideil.UI.PxFind` (the find widget), `Ideil.UI.PxHelp` (the key
-  reference).
+  {api}`Ideil.UI.PxPick` (the quick pick), {api}`Ideil.UI.PxMenu` (context menus),
+  {api}`Ideil.UI.PxDialog` (dialogs and the notification toasts the message line becomes),
+  {api}`Ideil.UI.PxHover` (the hover and the suggest widget), {api}`Ideil.UI.PxFind` (the find
+  widget), {api}`Ideil.UI.PxHelp` (the key reference).
 
 Most surfaces draw *over* cells that the cell views still fill: the tab strip's tabs are the cell
 tab bar's tabs, each given as many cells as its pixel width needs, so a point over a pixel tab is
@@ -107,12 +107,12 @@ font), and the chrome is the frame around them.
 
 Text in the UI font is measured purely. The GUI shell asks the backend once for the advances of a
 fixed character set per size and weight ({name}`Ideil.UI.UiMetrics`), and the backend draws text
-with exactly these advances and no kerning, so a width computed by the layout is the width drawn.
-A character outside the table, or a face that was never measured (the terminal, the stub, the
-tests), gets a fixed rule, 0.55 em and 1 em for a wide character. Icons are Codicons, VS Code's
-icon font, vendored: `Ideil.UI.Codicon` is the table from names to code points, generated from the
-font's CSS; `Ideil.UI.PxIcons` maps file types and symbol kinds to icons and colours;
-`Ideil.UI.IconGap` holds the gaps between an icon and its label, measured from VS Code's
+with exactly these advances and no kerning, so a width computed by the layout is the width drawn. A
+character outside the table, or a face that was never measured (the terminal, the stub, the tests),
+gets a fixed rule, 0.55 em and 1 em for a wide character. Icons are Codicons, VS Code's icon font,
+vendored: {api}`Ideil.UI.Codicon` is the table from names to code points, generated from the font's
+CSS; {api}`Ideil.UI.PxIcons` maps file types and symbol kinds to icons and colours;
+{api}`Ideil.UI.IconGap` holds the gaps between an icon and its label, measured from VS Code's
 stylesheets, so that no drawing site has its own constant.
 
 # The Hit Map
@@ -284,39 +284,41 @@ real window compare the composed frames with recorded references to within a sma
 tag := "arch-ui-chrome-modules"
 %%%
 
-: `Ideil.UI.Layout.Px`, `Ideil.UI.PxFrame`, `Ideil.UI.PxChrome`
+: {api}`Ideil.UI.Layout.Px`, {api}`Ideil.UI.PxFrame`, {api}`Ideil.UI.PxChrome`
 
   The measured geometry, VS Code's metrics, tiles and the composed layout; how cells and points
   meet; the frame's operations and the status bar.
 
-: `Ideil.UI.PxTitle`, `Ideil.UI.PxSide`, `Ideil.UI.PxTabs`, `Ideil.UI.PxCrumbs`,
-  `Ideil.UI.PxGutter`, `Ideil.UI.PxScroll`
+: {api}`Ideil.UI.PxTitle`, {api}`Ideil.UI.PxSide`, {api}`Ideil.UI.PxTabs`, {api}`Ideil.UI.PxCrumbs`,
+  {api}`Ideil.UI.PxGutter`, {api}`Ideil.UI.PxScroll`
 
   The window frame's surfaces.
 
-: `Ideil.UI.PxPanel`, `Ideil.UI.PxPanelList`, `Ideil.UI.PxInfo`, `Ideil.UI.PxInfoBody`,
-  `Ideil.UI.PxWelcome`, `Ideil.UI.PxWeb`, `Ideil.UI.PxImage`, `Ideil.UI.PxDiff`
+: {api}`Ideil.UI.PxPanel`, {api}`Ideil.UI.PxPanelList`, {api}`Ideil.UI.PxInfo`,
+  {api}`Ideil.UI.PxInfoBody`, {api}`Ideil.UI.PxWelcome`, {api}`Ideil.UI.PxWeb`,
+  {api}`Ideil.UI.PxImage`, {api}`Ideil.UI.PxDiff`
 
   The panes' and pages' surfaces.
 
-: `Ideil.UI.PxPick`, `Ideil.UI.PxMenu`, `Ideil.UI.PxDialog`, `Ideil.UI.PxHover`,
-  `Ideil.UI.PxFind`, `Ideil.UI.PxHelp`
+: {api}`Ideil.UI.PxPick`, {api}`Ideil.UI.PxMenu`, {api}`Ideil.UI.PxDialog`, {api}`Ideil.UI.PxHover`,
+  {api}`Ideil.UI.PxFind`, {api}`Ideil.UI.PxHelp`
 
   The overlays' surfaces.
 
-: `Ideil.UI.UiText`, `Ideil.UI.Codicon`, `Ideil.UI.PxIcons`, `Ideil.UI.IconGap`
+: {api}`Ideil.UI.UiText`, {api}`Ideil.UI.Codicon`, {api}`Ideil.UI.PxIcons`, {api}`Ideil.UI.IconGap`
 
   UI font metrics; the generated icon table; file and symbol icons; icon gaps.
 
-: `Ideil.UI.PxTargets`
+: {api}`Ideil.UI.PxTargets`
 
   Named targets, the targets file and the tooltips.
 
-: `Ideil.UI.VM.Types`, `Ideil.UI.VM.Hit`, `Ideil.UI.VM.CellHit`
+: {api}`Ideil.UI.VM.Types`, {api}`Ideil.UI.VM.Hit`, {api}`Ideil.UI.VM.CellHit`
 
   The view models' vocabulary (surfaces, point hits, layers, actions); the GUI's hit map; the cell
   hit map.
 
-: `Ideil.UI.VM.Find`, `Ideil.UI.VM.Help`, `Ideil.UI.CellFind`, `Ideil.UI.CellHelp`
+: {api}`Ideil.UI.VM.Find`, {api}`Ideil.UI.VM.Help`, {api}`Ideil.UI.CellFind`,
+  {api}`Ideil.UI.CellHelp`
 
   The two view models and their cell painters.

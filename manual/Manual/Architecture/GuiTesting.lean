@@ -1,0 +1,156 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import VersoManual
+import Manual.Meta
+import IdeilGui.Script
+import IdeilGui.Probe
+import IdeilGui.Stub
+import IdeilGui.WebTest
+import IdeilGui.Raylib
+
+open Verso.Genre Manual
+open Verso.Genre.Manual.InlineLean
+open IdeilManual
+
+#doc (Manual) "Testing the GUI" =>
+%%%
+tag := "arch-gui-testing"
+htmlSplit := .never
+%%%
+
+A GUI is hard to test when its behaviour lives in callbacks and its output is pixels. IDEiL's GUI
+is built so that neither is true: the behaviour is the pure reducer, the frame is a `Screen` and a
+list of backend calls, and the window is one implementation of an interface. This chapter
+describes the three pieces that make the GUI testable at every level — the stub backend, scripted
+runs of the real window, and the probes that let a script assert on behaviour rather than on
+pixels — and how many such runs share one machine. {ref "arch-testing-gui"}[Scripted GUI Runs]
+describes the suites that use them.
+
+# The Stub Backend
+%%%
+tag := "arch-gui-testing-stub"
+%%%
+
+{name}`IdeilGui.Stub.backend` implements {name}`IdeilGui.Backend` with no window and no native
+code. Every drawing call is appended to a log as a line of text — a run with its cell, text and
+style, a decoration, a pixel operation, a web view shown at a rectangle — and every input call
+reads what the test put into the record's refs ({name}`IdeilGui.Stub.Rec`: keys, events, mouse
+words, the clipboard, the window size, the close button, menu choices, dialog answers, documents,
+web events, the pointer). A test runs the real frame loop on it, feeds events, and asserts on the
+log, on the state, or on both; the stub's cell is a fixed fraction of the font size, so the
+geometry is deterministic. The GUI test executable runs about three thousand such checks, among
+them the hit-digest golden ({ref "arch-ui-chrome-tests"}[Testing] of the pixel chrome).
+
+# Scripted Runs
+%%%
+tag := "arch-gui-testing-scripts"
+%%%
+
+A script is a list of steps, one per line ({name}`IdeilGui.Script.parse`, pure): wait, a key, typed
+text, a mouse action at a cell or at a named target, a pointer move, a menu choice by its titles, a
+resize, a screenshot, quit, and the assertions `expect` and `probe`. The same parser serves the stub
+tests and the real app, so a script is checked before any window opens.
+
+```lean (name := guiScriptEx)
+open Ideil.Term IdeilGui in
+#eval do
+  let text := "wait 500\nkey C-s\ntype ab\n\
+    mouse click @status:gotoLine\n\
+    expect 2000 cursor = 3:1\nshot a.png\nquit"
+  let .ok steps := Script.parse text | return
+  for (s : Script.Step) in steps do
+    match s with
+    | .input evs =>
+      let one : Event → String
+        | .key k _ => reprStr k
+        | .mouse m => s!"{reprStr m.kind} @{m.target}"
+        | _ => "other"
+      IO.println s!"input {evs.map one}"
+    | s => IO.println (reprStr s)
+```
+
+```leanOutput guiScriptEx
+IdeilGui.Script.Step.wait 500
+input #[Ideil.Term.Key.ctrl 's']
+input #[Ideil.Term.Key.char 'a', Ideil.Term.Key.char 'b']
+input #[Ideil.Term.MouseKind.press @status:gotoLine, Ideil.Term.MouseKind.release @status:gotoLine]
+IdeilGui.Script.Step.expect 2000 "cursor" "=" "3:1"
+IdeilGui.Script.Step.shot "a.png"
+IdeilGui.Script.Step.quit
+```
+
+{name}`IdeilGui.Script.wrap` turns a backend into one that injects the steps' events at frame
+boundaries: each frame runs steps until a `wait` that has not elapsed, a screenshot, a resize or a
+quit, and the injected events join whatever real input arrived. A screenshot waits for a frame in
+which no script event was injected, so the picture shows the effect of the steps before it. A
+mouse step at a *named target* is resolved, in the frame it runs, to the centre of the target's
+rectangle ({ref "arch-ui-chrome-targets"}[Named Targets]) and sent as a point event, so the point
+travels the same path through the hit map as a real click; a script naming a target the frame does
+not have fails the run, so a script cannot silently click nothing. `@text:` and `@chrome:` targets
+name the first cell or chrome label showing a text. The driver of the real window
+({name}`IdeilGui.Raylib.driver`) saves the screenshots, performs the resizes and writes the
+geometry and targets files a test with real input reads.
+
+# Probes and Page Actions
+%%%
+tag := "arch-gui-testing-probes"
+%%%
+
+After every presented frame the loop leaves the state and the composed screen in two references
+({name}`IdeilGui.Probe.record`; two writes, no work). A script's `expect <key> <op> <pattern>`
+reads a value from them ({name}`IdeilGui.Probe.value`) and waits, up to a limit, until it contains,
+equals or differs from the pattern; a run whose condition never holds exits with an error. The keys
+cover the behaviour a feature is about: the active tab and its path, the cursor, the dirty flag,
+the tabs of both groups, the focus, the overlay, the message, the panel, the infoview's pin and
+goals, the web tabs, the blueprint's freshness, the screen's text, the named targets and their
+rectangles, the hover's text, the math bitmaps' counts, the find bar and the Search view, the site
+server's URL. Waiting for a condition instead of sleeping for a fixed time is what keeps the
+scripts both fast and stable on a loaded machine.
+
+Web pages are tested the same way: `web <id> <verb> [arg]` acts inside a tab's page — click an
+element or a link by its text, type into a field, press a key, scroll, evaluate an expression, open
+the page's find bar, press a detached window's buttons — and `expect page <id> <query>` asserts on
+the page's URL, title, scroll position, an element's text or count. Each verb is a JavaScript
+expression built by pure Lean ({name}`IdeilGui.WebTest.action`, {name}`IdeilGui.WebTest.query`) and
+evaluated in the tab's view; a click made this way counts as the user's, so a test can follow the
+`lean:` links that a page's own script may not ({ref "arch-gui-web-links"}[Links in the Pages]).
+
+# Many Runs on One Machine
+%%%
+tag := "arch-gui-testing-parallel"
+%%%
+
+A scripted run does not need the screen: with `IDEIL_GUI_BACKGROUND=1` the app never becomes the
+active application and none of its windows is ever on a screen, while it still draws, composes and
+takes screenshots. Such *background instances* run side by side, and beside a run that does need
+the screen. Only what activates an app, posts real input or needs the visible frontmost window —
+the menu-bar check, the first-click and live-resize checks, real input through
+`scripts/mac-drive.sh` — takes the GUI lock (`/tmp/ideil-gui.lock`, through `scripts/gui-lock.sh`),
+so those runs never compete for the screen. Pointer presses that must go through AppKit's own
+event path are injected *inside* the process (`IDEIL_GUI_INJECT`), never posted to the system, so a
+test cannot click into another application. On a display without Retina density the scripted
+launchers set the 2× offscreen frame ({ref "arch-gui-render-2x"}[The 2× Offscreen Frame]), so the
+golden images compare at the scale they were recorded at.
+
+# Modules
+%%%
+tag := "arch-gui-testing-modules"
+%%%
+
+: {api}`IdeilGui.Stub`
+
+  The recording backend.
+
+: {api}`IdeilGui.Script`
+
+  The step language, its parser, and the backend wrapper that injects the steps.
+
+: {api}`IdeilGui.Probe`
+
+  What `expect` and `probe` read from the last frame.
+
+: {api}`IdeilGui.WebTest`
+
+  Page actions and queries as JavaScript.

@@ -27,6 +27,8 @@ import Manual.Architecture.UiMath
 import Manual.Architecture.UiShell
 import Manual.Architecture.Gui
 import Manual.Architecture.GuiRender
+import Manual.Architecture.GuiWeb
+import Manual.Architecture.GuiTesting
 import Manual.Architecture.Testing
 
 open Verso.Genre Manual
@@ -73,6 +75,13 @@ file's declarations.
 
 *{ref "arch-project"}[Project Services]* Workspaces and Lake, builds, search, git, settings files;
 and {ref "arch-sites"}[blueprints, sites and the viewer].
+
+*{ref "arch-ui"}[The User Interface]* The editor's state and events, the reducer and its commands,
+the features, the cell views, the pixel chrome and hit testing, themes, the math preview, and the
+shell loop with the engine bridge.
+
+*{ref "arch-gui"}[The GUI Shell]* The macOS app's backend, threads and frame loop; rendering and
+input; web tabs, menus and the math renderer; testing the GUI.
 
 *{ref "arch-testing"}[The Test System]* The test layers, scripted GUI runs, the feature registry,
 and the gates.
@@ -123,5 +132,9 @@ and the gates.
 {include 1 Manual.Architecture.Gui}
 
 {include 1 Manual.Architecture.GuiRender}
+
+{include 1 Manual.Architecture.GuiWeb}
+
+{include 1 Manual.Architecture.GuiTesting}
 
 {include 1 Manual.Architecture.Testing}

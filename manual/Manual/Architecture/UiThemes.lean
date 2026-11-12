@@ -92,12 +92,12 @@ terminal's own editor colours. Which preset a shell starts with depends on what 
 tag := "arch-ui-themes-vscode"
 %%%
 
-The colours of the VS Code presets are not typed in. `scripts/gen-theme-vscode.py` reads a
-vendored snapshot of VS Code's built-in themes, its colour registry (the defaults of keys a theme
-does not set) and the Lean 4 extension's grammar, and writes `Ideil.UI.ThemeVsCode`: per preset, one
+The colours of the VS Code presets are not typed in. `scripts/gen-theme-vscode.py` reads a vendored
+snapshot of VS Code's built-in themes, its colour registry (the defaults of keys a theme does not
+set) and the Lean 4 extension's grammar, and writes {api}`Ideil.UI.ThemeVsCode`: per preset, one
 {name}`Ideil.UI.ThemeVsCode.Row` per slot with the VS Code key behind it (or a TextMate scope for a
-token colour), the value as VS Code writes it, where it came from, and the value IDEiL uses. VS
-Code colours may have an alpha channel and a terminal cell cannot blend, so each alpha colour is
+token colour), the value as VS Code writes it, where it came from, and the value IDEiL uses. VS Code
+colours may have an alpha channel and a terminal cell cannot blend, so each alpha colour is
 *pre-blended* onto the slot's base colour:
 
 ```lean (name := uiThemeVsEx)
@@ -129,13 +129,13 @@ drawing with canned diagnostics, git marks, a selection, a small infoview and a 
 the sample is drawn by the same code as the editor, from the same theme, it cannot drift from what
 the theme looks like in use, and every edit shows at once, there and in every other tab.
 
-The colour picker ({name}`Ideil.UI.Picker`) holds a colour as hue, saturation and
-lightness, so that an RGB edit round-trips exactly and a grey keeps its hue: a hue strip, a
-saturation and lightness grid, RGB and hex fields, the style flags and OK, Cancel and Default, by
-keyboard, mouse and wheel. Saving writes `~/.config/ideil/theme.conf`. In the GUI the slot list,
-the picker and the sample's frame are drawn by the pixel chrome over the same cells
-(`Ideil.UI.PxThemeEd`, `Ideil.UI.PxPicker`, `Ideil.UI.PxThemeSample`), so the editor's cell rules
-serve both front ends.
+The colour picker ({name}`Ideil.UI.Picker`) holds a colour as hue, saturation and lightness, so that
+an RGB edit round-trips exactly and a grey keeps its hue: a hue strip, a saturation and lightness
+grid, RGB and hex fields, the style flags and OK, Cancel and Default, by keyboard, mouse and wheel.
+Saving writes `~/.config/ideil/theme.conf`. In the GUI the slot list, the picker and the sample's
+frame are drawn by the pixel chrome over the same cells ({api}`Ideil.UI.PxThemeEd`,
+{api}`Ideil.UI.PxPicker`, {api}`Ideil.UI.PxThemeSample`), so the editor's cell rules serve both
+front ends.
 
 The GUI backend takes its own palette from the theme — the default text and background, the clear
 colour, the cursor and the sixteen ANSI colours ({ref "arch-gui-render-palette"}[The Palette]).
@@ -156,19 +156,19 @@ colours in real frames.
 tag := "arch-ui-themes-modules"
 %%%
 
-: `Ideil.UI.Theme`, `Ideil.UI.ThemeSlot`, `Ideil.UI.ThemeSpec`
+: {api}`Ideil.UI.Theme`, {api}`Ideil.UI.ThemeSlot`, {api}`Ideil.UI.ThemeSpec`
 
   The record the views draw with and the severities; the slots, their groups and keys; specs, the
   presets and the text format.
 
-: `Ideil.UI.ThemeVsCode`
+: {api}`Ideil.UI.ThemeVsCode`
 
   The generated VS Code tables.
 
-: `Ideil.UI.ThemeEditor`, `Ideil.UI.ColorPicker`, `Ideil.UI.RunTheme`
+: {api}`Ideil.UI.ThemeEditor`, {api}`Ideil.UI.ColorPicker`, {api}`Ideil.UI.RunTheme`
 
   The theme editor tab; the colour picker; the theme commands and the shells' default preset.
 
-: `Ideil.UI.PxThemeEd`, `Ideil.UI.PxPicker`, `Ideil.UI.PxThemeSample`
+: {api}`Ideil.UI.PxThemeEd`, {api}`Ideil.UI.PxPicker`, {api}`Ideil.UI.PxThemeSample`
 
   The theme editor's slot list, picker and sample in pixels.

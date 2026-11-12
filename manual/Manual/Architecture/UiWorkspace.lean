@@ -264,48 +264,49 @@ against real files, git and shells.
 tag := "arch-ui-workspace-modules"
 %%%
 
-: `Ideil.UI.Panel`, `Ideil.UI.BuildPanel`
+: {api}`Ideil.UI.Panel`, {api}`Ideil.UI.BuildPanel`
 
   The panel's tabs and their lists; the Build tab's data and the height rule.
 
-: `Ideil.UI.FileTree`, `Ideil.UI.RunTree`, `Ideil.UI.RunTreeOps`
+: {api}`Ideil.UI.FileTree`, {api}`Ideil.UI.RunTree`, {api}`Ideil.UI.RunTreeOps`
 
   The lazy tree; its keys, mouse and quick open's candidates; New File, Rename, Delete.
 
-: `Ideil.UI.Git`, `Ideil.UI.RunGit`
+: {api}`Ideil.UI.Git`, {api}`Ideil.UI.RunGit`
 
   Status and hunk parsing, gutter marks; the requests and commands.
 
-: `Ideil.UI.Search`, `Ideil.UI.RunSearch`, `Ideil.UI.Sorries`, `Ideil.UI.RunSorries`
+: {api}`Ideil.UI.Search`, {api}`Ideil.UI.RunSearch`, {api}`Ideil.UI.Sorries`,
+  {api}`Ideil.UI.RunSorries`
 
   The project search's merge and the declaration finder; Find and Replace in Files; the sorry
   scanner; the tracker.
 
-: `Ideil.UI.Terminal`, `Ideil.UI.RunTerminal`
+: {api}`Ideil.UI.Terminal`, {api}`Ideil.UI.RunTerminal`
 
   The terminal panel's state and drawing; its keys, output and resizing.
 
-: `Ideil.UI.Diff`, `Ideil.UI.RunDiff`
+: {api}`Ideil.UI.Diff`, {api}`Ideil.UI.RunDiff`
 
   Tab kinds, diff data and the audit's check; the diff tabs and the audit.
 
-: `Ideil.UI.Image`, `Ideil.UI.RunImage`
+: {api}`Ideil.UI.Image`, {api}`Ideil.UI.RunImage`
 
   Header probing and zoom; image tabs.
 
-: `Ideil.UI.Markdown`, `Ideil.UI.MarkdownState`, `Ideil.UI.RunMarkdown`
+: {api}`Ideil.UI.Markdown`, {api}`Ideil.UI.MarkdownState`, {api}`Ideil.UI.RunMarkdown`
 
   Markdown parsing and layout; a preview's state; the preview tabs.
 
-: `Ideil.UI.Welcome`, `Ideil.UI.RunWorkspace`, `Ideil.UI.RunHelp`
+: {api}`Ideil.UI.Welcome`, {api}`Ideil.UI.RunWorkspace`, {api}`Ideil.UI.RunHelp`
 
   The Welcome tab; Open Folder, Open File, Open Recent and the workspace switch; the Help menu's
   commands.
 
-: `Ideil.UI.RunWeb`, `Ideil.UI.RunWebTab`, `Ideil.UI.RunWebJump`
+: {api}`Ideil.UI.RunWeb`, {api}`Ideil.UI.RunWebTab`, {api}`Ideil.UI.RunWebJump`
 
   Open URL; web tabs as data; links into the editor, the blueprint's tab, Reveal in Blueprint.
 
-: `Ideil.UI.BlueprintFresh`, `Ideil.UI.RunBlueprint`, `Ideil.UI.RunBlueprintFresh`
+: {api}`Ideil.UI.BlueprintFresh`, {api}`Ideil.UI.RunBlueprint`, {api}`Ideil.UI.RunBlueprintFresh`
 
   The freshness rules; build, serve and cancel; freshness in the reducer.

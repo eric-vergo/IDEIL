@@ -90,7 +90,7 @@ caret) and collects the GUI's layers: the decorations (the panes' edge lines, th
 rounded boxes for the overlays, scrollbar thumbs), the images, and the rectangles of the web views.
 
 The cell painters are split by area: the status bar and the message line, the editor area, the
-bars above it, the side panes and the split editor, and the overlays (`Ideil.UI.View` composes
+bars above it, the side panes and the split editor, and the overlays ({api}`Ideil.UI.View` composes
 them). A painter receives the screen, the state and the layout, and returns the screen; it reads
 the theme for every colour ({ref "arch-ui-themes"}[Themes]) and nothing else of the outside world.
 
@@ -212,22 +212,22 @@ compare the composed frames ({ref "arch-testing-gui"}[Scripted GUI Runs]).
 tag := "arch-ui-views-modules"
 %%%
 
-: `Ideil.UI.Layout`, `Ideil.UI.Layout.Rect`, `Ideil.UI.Layout.Cells`
+: {api}`Ideil.UI.Layout`, {api}`Ideil.UI.Layout.Rect`, {api}`Ideil.UI.Layout.Cells`
 
   The umbrella; `Rect` in cells and `PxRect` in points; the preferences, `Layout.compute`, the hit
   regions and the composition into the pixel layout.
 
-: `Ideil.UI.State.Layout`, `Ideil.UI.State.Frame`, `Ideil.UI.State.TabStrip`
+: {api}`Ideil.UI.State.Layout`, {api}`Ideil.UI.State.Frame`, {api}`Ideil.UI.State.TabStrip`
 
   The state's layout, hit testing, scrolling and resize; `prepareFrame` and the decoration hooks;
   the tab strip's labels and widths, in cells and in points.
 
-: `Ideil.UI.View`, `Ideil.UI.View.StatusBar`, `Ideil.UI.View.Editor`, `Ideil.UI.View.Bars`,
-  `Ideil.UI.View.Panes`, `Ideil.UI.View.Overlays`
+: {api}`Ideil.UI.View`, {api}`Ideil.UI.View.StatusBar`, {api}`Ideil.UI.View.Editor`,
+  {api}`Ideil.UI.View.Bars`, {api}`Ideil.UI.View.Panes`, {api}`Ideil.UI.View.Overlays`
 
   `render` and the decorations; the status bar and message line; the editor area per tab kind; the
   tab bar, breadcrumbs and command bar; the infoview, side bar, panel and split; the overlays.
 
-: `Ideil.UI.Highlight`, `Ideil.UI.Scrollbar`
+: {api}`Ideil.UI.Highlight`, {api}`Ideil.UI.Scrollbar`
 
   The incremental highlight cache and the semantic tokens; the scrollbars' geometry and state.

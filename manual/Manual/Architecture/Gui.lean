@@ -18,13 +18,13 @@ tag := "arch-gui"
 htmlSplit := .never
 %%%
 
-`IdeilGui` is the macOS app's shell: the window, its frames, its input, its menus, dialogs and web
-views. It is a second front end to the same editor — the reducer, the views and the pixel chrome of
-the {ref "arch-ui"}[user interface] chapters — and it runs the same loop as the terminal editor
+{api}`IdeilGui` is the macOS app's shell: the window, its frames, its input, its menus, dialogs and
+web views. It is a second front end to the same editor — the reducer, the views and the pixel chrome
+of the {ref "arch-ui"}[user interface] chapters — and it runs the same loop as the terminal editor
 ({ref "arch-ui-shell-loop"}[The Loop]); what it adds is a *backend* that can draw cells and points
-and report a window's events, and a frame loop that draws only when something changed. This
-chapter describes the backend interface, the threads, the frame loop and the launch; the chapters
-after it take rendering and input, the web views and the other native parts, and testing.
+and report a window's events, and a frame loop that draws only when something changed. This chapter
+describes the backend interface, the threads, the frame loop and the launch; the chapters after it
+take rendering and input, the web views and the other native parts, and testing.
 
 ```
   IdeilGui.Main ─▶ Script.wrap ─▶ Loop.run ─▶ tickOnce
@@ -173,9 +173,9 @@ the green button's zoom animation. `IDEIL_GUI_LIVE=off` restores the old behavio
 tag := "arch-gui-launch"
 %%%
 
-`IdeilGui.Main` is the executable: the engine, kernel route and checker chosen as in the terminal
-editor, the editor font from `IDEIL_GUI_FONT`, the loop over the raylib backend wrapped by the
-script runner. Started as `ideil-gui --viewer <url>` it is only a web view, which the terminal
+{api}`IdeilGui.Main` is the executable: the engine, kernel route and checker chosen as in the
+terminal editor, the editor font from `IDEIL_GUI_FONT`, the loop over the raylib backend wrapped by
+the script runner. Started as `ideil-gui --viewer <url>` it is only a web view, which the terminal
 editor uses to show a site ({ref "arch-sites-viewer"}[The Viewer for the Terminal Editor]).
 
 Before any Lean code, the app's start-up code (`c/ideil_gui_cocoa.m`) receives the documents
@@ -197,20 +197,20 @@ Credits and the manual's pages, and the script checks that every resource is in 
 tag := "arch-gui-modules"
 %%%
 
-: `IdeilGui`, `IdeilGui.Main`
+: {api}`IdeilGui`, {api}`IdeilGui.Main`
 
   The library's root; the `ideil-gui` executable.
 
-: `IdeilGui.Backend`
+: {api}`IdeilGui.Backend`
 
   The interface a window implements, and the editor font's defaults.
 
-: `IdeilGui.Raylib`
+: {api}`IdeilGui.Raylib`
 
   The bindings to the native layer, the backend over them, and the scripted run's driver of the
   real window.
 
-: `IdeilGui.Loop`
+: {api}`IdeilGui.Loop`
 
   The frame loop: `run`, `step`, `readInput`, `present`, `liveResize`, zoom, the pointer's shape,
   the window title.

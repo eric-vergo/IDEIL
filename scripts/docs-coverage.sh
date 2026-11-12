@@ -15,11 +15,10 @@
 # 2. Every IDEIL_* variable of the Settings rows is named (in backticks) in the User Guide's
 #    Environment Variables chapter (manual/Manual/Guide/Environment.lean).
 # 3. scripts/docs-reference.sh --check: the Key Reference and Command Reference are current.
-# 4. Every module of Ideil/ (and the executable root EngineMain) is described by an Architecture
-#    chapter: its name, in backticks (`Ideil.Core.Buffer`), appears in a file under
-#    manual/Manual/Architecture/ (in practice the chapter's "Modules" section). A module of
-#    Ideil/UI/ or IdeilGui/ (and Main) is only reported, until the user-interface and GUI-shell
-#    chapters are written. --list prints each module with the chapter file that names it.
+# 4. Every module of Ideil/ and IdeilGui/ (and the roots Ideil, IdeilGui, Main, EngineMain) is
+#    described by an Architecture chapter: its name, in backticks (`Ideil.Core.Buffer`, also as
+#    {api}`Ideil.Core.Buffer`), appears in a file under manual/Manual/Architecture/ (in practice the
+#    chapter's "Modules" section). --list prints each module with the chapter file that names it.
 # scripts/qa.sh runs it in the `docs` stage, after scripts/docs-build.sh.
 # Exit status: 0 on PASS, 1 on a gap, 2 when the repository root cannot be entered.
 # Shell, not Lean: it is a gate that chains python3 and scripts/docs-reference.sh over the sources
@@ -111,7 +110,7 @@ if len(errors) > 60:
 sys.exit(1 if errors else 0)
 PY
 bash scripts/docs-reference.sh --check || fail=1
-# 4. the Architecture part's module coverage: gated outside Ideil/UI and IdeilGui, reported there
+# 4. the Architecture part's module coverage: every module gated
 python3 -I - "$@" <<'PY' || fail=1
 import os, re, sys
 listing = "--list" in sys.argv[1:]
@@ -129,12 +128,14 @@ for top in ("Ideil", "IdeilGui"):
 mods += ["Ideil", "IdeilGui", "Main", "EngineMain"]
 mods = sorted(set(m for m in mods if os.path.exists(m.replace(".", os.sep) + ".lean")))
 def gated(m):
-    return not (m.startswith("Ideil.UI.") or m == "IdeilGui" or m.startswith("IdeilGui.") or m in ("Main", "Ideil"))
+    return True
 def group(m):
     if m == "EngineMain":
         return "Ideil.Engine"
     if m.startswith("IdeilGui"):
         return "IdeilGui"
+    if m in ("Main", "Ideil"):
+        return "roots"
     return ".".join(m.split(".")[:2])
 counts, missing = {}, []
 for m in mods:
@@ -147,12 +148,11 @@ for m in mods:
     elif gated(m):
         missing.append(m)
     if listing:
-        print(f"module\t{m}\t{', '.join(where) if where else '-'}{'' if gated(m) else ' (report only)'}")
+        print(f"module\t{m}\t{', '.join(where) if where else '-'}")
 g_ok = sum(c[0] for c in counts.values() if c[2]); g_all = sum(c[1] for c in counts.values() if c[2])
-r_ok = sum(c[0] for c in counts.values() if not c[2]); r_all = sum(c[1] for c in counts.values() if not c[2])
 print("docs-coverage: modules described by the Architecture part: " +
       ", ".join(f"{g} {c[0]}/{c[1]}" for g, c in sorted(counts.items()) if c[2]) +
-      f"; total {g_ok}/{g_all}; report only (UI, GUI shell): {r_ok}/{r_all}")
+      f"; total {g_ok}/{g_all}")
 for m in missing:
     print(f"   {m}: no Architecture chapter names it (`{m}` in manual/Manual/Architecture/*.lean)")
 sys.exit(1 if missing else 0)

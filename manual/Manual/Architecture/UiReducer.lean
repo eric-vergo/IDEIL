@@ -146,9 +146,9 @@ that every command shares: commands that rely on the disk (Refresh, a diff, an a
 the shell to compare the open tabs with their files, and an undo or redo while the Search tab
 shows hits searches again, so the list never shows lines that are gone.
 
-The building blocks the handlers share — edits, movements, tabs, focus and scrolling, the text
-keys, mouse selection — are in `Ideil.UI.Reduce`, below every handler; the editing operations of
-{ref "arch-edit"}[Editing Operations] are wrapped as commands by `Ideil.UI.RunEdit`.
+The building blocks the handlers share — edits, movements, tabs, focus and scrolling, the text keys,
+mouse selection — are in {api}`Ideil.UI.Reduce`, below every handler; the editing operations of {ref
+"arch-edit"}[Editing Operations] are wrapped as commands by {api}`Ideil.UI.RunEdit`.
 
 # The Key Map
 %%%
@@ -257,10 +257,10 @@ tag := "arch-ui-reducer-dialogs"
 A confirmation — quit with unsaved tabs, close a modified tab, overwrite a file changed on disk,
 Replace in Files, delete a file — is a {name}`Ideil.UI.Dialog` held as the overlay: a title, body
 lines and a row of buttons, each with an action and the keys that press it. The dialog is modal: it
-takes every key and every mouse event while it is up (`Ideil.UI.RunDialog`), Left, Right and Tab
-move the selection, Enter presses it, Esc presses the cancel button, and the one-key answers of the
-old message-line prompts still work (Ctrl-Q discards and quits, Ctrl-S saves all). The message line
-repeats the prompt, which is what the terminal tests read.
+takes every key and every mouse event while it is up ({api}`Ideil.UI.RunDialog`), Left, Right and
+Tab move the selection, Enter presses it, Esc presses the cancel button, and the one-key answers of
+the old message-line prompts still work (Ctrl-Q discards and quits, Ctrl-S saves all). The message
+line repeats the prompt, which is what the terminal tests read.
 
 # Testing
 %%%
@@ -279,32 +279,32 @@ User Guide ({ref "arch-testing-features"}[The Feature Registry]).
 tag := "arch-ui-reducer-modules"
 %%%
 
-: `Ideil.UI.Update`, `Ideil.UI.Reduce`
+: {api}`Ideil.UI.Update`, {api}`Ideil.UI.Reduce`
 
   The reducer: `update`, the key dispatch and the mouse chain; its building blocks.
 
-: `Ideil.UI.Commands`, `Ideil.UI.Run`, `Ideil.UI.RunCore`, `Ideil.UI.RunEdit`
+: {api}`Ideil.UI.Commands`, {api}`Ideil.UI.Run`, {api}`Ideil.UI.RunCore`, {api}`Ideil.UI.RunEdit`
 
   The command list and titles; `Command.run` and the handler list; the basic commands; the
   editing operations as commands.
 
-: `Ideil.UI.KeyMap`
+: {api}`Ideil.UI.KeyMap`
 
   The bindings, the lookup, the labels.
 
-: `Ideil.UI.MenuTree`, `Ideil.UI.ContextMenu`, `Ideil.UI.RunMenu`
+: {api}`Ideil.UI.MenuTree`, {api}`Ideil.UI.ContextMenu`, {api}`Ideil.UI.RunMenu`
 
   The menu tree; the context menus as data; opening and running them.
 
-: `Ideil.UI.QuickPick`, `Ideil.UI.RunPick`, `Ideil.UI.Fuzzy`, `Ideil.UI.RunMru`
+: {api}`Ideil.UI.QuickPick`, {api}`Ideil.UI.RunPick`, {api}`Ideil.UI.Fuzzy`, {api}`Ideil.UI.RunMru`
 
   The quick pick's state, filtering and drawing; its mouse; the matcher; recently used commands.
 
-: `Ideil.UI.Dialog`, `Ideil.UI.RunDialog`
+: {api}`Ideil.UI.Dialog`, {api}`Ideil.UI.RunDialog`
 
   The dialog's geometry and drawing; its keys and mouse, and the key reference's mouse.
 
-: `Ideil.UI.RunMouse`, `Ideil.UI.RunBounds`
+: {api}`Ideil.UI.RunMouse`, {api}`Ideil.UI.RunBounds`
 
   The mouse on scrollbars, gutter marks, the tab strip, breadcrumbs, the panel header and the
   outline; pane borders, the command bar and the settings' debounced save.

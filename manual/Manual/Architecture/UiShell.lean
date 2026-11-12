@@ -112,7 +112,7 @@ output is read without blocking on every iteration.
 tag := "arch-ui-shell-tui"
 %%%
 
-`Ideil.UI.App` is the terminal's side: {name}`Ideil.UI.initialState` (shared with the GUI: the
+{api}`Ideil.UI.App` is the terminal's side: {name}`Ideil.UI.initialState` (shared with the GUI: the
 files and folder from the command line, the restored session, the settings, the recent lists, the
 Welcome tab when there is nothing to show) and {name}`Ideil.UI.run`, which turns on raw mode, the
 alternate screen, bracketed paste and mouse and focus reporting, and runs the loop with a
@@ -124,8 +124,8 @@ bytes. A frame is drawn only when something changed, as the difference from the 
 restored in a `finally`, before the engine is shut down, so a slow shutdown never leaves the user
 in raw mode.
 
-`Main` parses the command line, picks the engine, the kernel route and the checker (flag, then
-environment variable, then default), creates the bridge and runs the editor; `Ideil.UI.Launch`
+{api}`Main` parses the command line, picks the engine, the kernel route and the checker (flag, then
+environment variable, then default), creates the bridge and runs the editor; {api}`Ideil.UI.Launch`
 holds what both executables decide before the bridge exists: the default engine (the supervised
 worker, {ref "arch-engine"}[The Engines]), the start message of the first tab, and that a single
 unreadable path opens with no engine.
@@ -193,10 +193,10 @@ Which engine a tab gets is the bridge's decision too ({name}`Ideil.UI.EngineBrid
 embedded engine runs in the editor's own process, where a runaway `#eval` cannot be stopped, an
 imported environment is never freed, and only `.olean`s of the editor's own toolchain can be
 imported; so a file that would hit one of these goes to another engine, and a workspace pinned to
-another Lean is given the external server. The supervised engine runs the same code in a worker
-that a restart replaces, so only the toolchain rule applies to it. The conversions from the
-engine's types to the user interface's mirrors are pure (`Ideil.UI.EngineBridge.Convert`), which
-is how the reducer stays free of `Lean.*`.
+another Lean is given the external server. The supervised engine runs the same code in a worker that
+a restart replaces, so only the toolchain rule applies to it. The conversions from the engine's
+types to the user interface's mirrors are pure ({api}`Ideil.UI.EngineBridge.Convert`), which is how
+the reducer stays free of `Lean.*`.
 
 # Testing
 %%%
@@ -214,34 +214,38 @@ the debounce), and the engine suite runs it against the three real engines.
 tag := "arch-ui-shell-modules"
 %%%
 
-: `Ideil.UI.App`, `Main`, `Ideil`
+: {api}`Ideil.UI.App`, {api}`Main`, {api}`Ideil`
 
   The terminal front end, `initialState` and the umbrella of the shell's parts; the `ideil`
   executable; the library's root module, which imports what the executables and tests build on.
 
-: `Ideil.UI.App.Shell`, `Ideil.UI.App.Loop`
+: {api}`Ideil.UI.App.Shell`, {api}`Ideil.UI.App.Loop`
 
   `Hooks`, `Platform`, `Shell`; `applyEvents`, `afterTick`, `drainJobs`, `tickOnce`, `runWith`.
 
-: `Ideil.UI.App.Commands`, `Ideil.UI.App.Jobs`, `Ideil.UI.App.Files`, `Ideil.UI.App.Terminal`
+: {api}`Ideil.UI.App.Commands`, {api}`Ideil.UI.App.Jobs`, {api}`Ideil.UI.App.Files`,
+  {api}`Ideil.UI.App.Terminal`
 
   `runCmds`; `runJob`; recovery copies, save bytes, the disk check and opening URLs; the terminal
   panel's process.
 
-: `Ideil.UI.Launch`
+: {api}`Ideil.UI.Launch`
 
   The engine choice and start message both executables share.
 
-: `Ideil.UI.EngineBridge`, `Ideil.UI.EngineBridge.Config`, `Ideil.UI.EngineBridge.Types`
+: {api}`Ideil.UI.EngineBridge`, {api}`Ideil.UI.EngineBridge.Config`,
+  {api}`Ideil.UI.EngineBridge.Types`
 
   The hooks; the engine kinds, the configuration, the guards and engine creation; the bridge's
   shared and UI-thread state.
 
-: `Ideil.UI.EngineBridge.Ops`, `Ideil.UI.EngineBridge.Requests`, `Ideil.UI.EngineBridge.Poll`
+: {api}`Ideil.UI.EngineBridge.Ops`, {api}`Ideil.UI.EngineBridge.Requests`,
+  {api}`Ideil.UI.EngineBridge.Poll`
 
   The serialised operations and the document hooks; the single-flight requests; the per-tick poll.
 
-: `Ideil.UI.EngineBridge.Kernel`, `Ideil.UI.EngineBridge.Build`, `Ideil.UI.EngineBridge.Convert`
+: {api}`Ideil.UI.EngineBridge.Kernel`, {api}`Ideil.UI.EngineBridge.Build`,
+  {api}`Ideil.UI.EngineBridge.Convert`
 
   Kernel checks and declaration statuses; `lake build` and the blueprint; engine data to the user
   interface's mirrors.

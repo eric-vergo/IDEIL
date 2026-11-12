@@ -84,15 +84,15 @@ a small C or Objective-C file:
   evicted, least recently used, past 64 MB or 2048 entries. A formula's bitmap is drawn at its own
   pixel size, its baseline on the editor row's text baseline.
 
-Colours are resolved in Lean. {name}`IdeilGui.Palette.ofTheme` takes twenty words from the theme
-(the default text and background, which is also the window's clear colour, the cursor, the
-decoration line, and the sixteen ANSI colours), and `present` sends them when they change; a role
-the theme leaves at the terminal's default falls back to a built-in constant.
-
 # The Palette and the Title Bar
 %%%
 tag := "arch-gui-render-palette"
 %%%
+
+Colours are resolved in Lean. {name}`IdeilGui.Palette.ofTheme` takes twenty words from the theme
+(the default text and background, which is also the window's clear colour, the cursor, the
+decoration line, and the sixteen ANSI colours), and `present` sends them when they change; a role
+the theme leaves at the terminal's default falls back to a built-in constant.
 
 The window keeps the native macOS title bar, made transparent and full-size, so that IDEiL's own
 32-point title row is drawn under the traffic lights; the title bar's controls tell AppKit which
@@ -201,14 +201,14 @@ native hooks with real AppKit events.
 tag := "arch-gui-render-modules"
 %%%
 
-: `IdeilGui.Render`
+: {api}`IdeilGui.Render`
 
   A screen, or its change from the last one, as backend calls.
 
-: `IdeilGui.Palette`
+: {api}`IdeilGui.Palette`
 
   The backend's colours from the theme.
 
-: `IdeilGui.Keys`, `IdeilGui.Mouse`
+: {api}`IdeilGui.Keys`, {api}`IdeilGui.Mouse`
 
   The native key, character and mouse words decoded into the reducer's events.

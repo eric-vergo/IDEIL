@@ -125,12 +125,13 @@ state record holds every feature's state, so a feature's *data* must sit below t
                                       the hit map
 ```
 
-So a feature usually has up to three modules: `Ideil.UI.Find` holds the find bar's state and its
-search, `Ideil.UI.RunPanel` the keys and commands that change it, and `Ideil.UI.PxFind` its pixel
-widget. The `Run` modules are the *command handlers*; `Ideil.UI.Update` puts them together into
-the reducer. A view that needs a handler's helpers is drawn in the handler's module or above it,
-which is why some cell painters live in `Run` modules (the image tab's toolbar is drawn in
-`Ideil.UI.RunImage`, the web tab's in `Ideil.UI.RunWebTab`).
+So a feature usually has up to three modules: {api}`Ideil.UI.Find` holds the find bar's state and
+its search, {api}`Ideil.UI.RunPanel` the keys and commands that change it, and
+{api}`Ideil.UI.PxFind` its pixel widget. The `Run` modules are the *command handlers*;
+{api}`Ideil.UI.Update` puts them together into the reducer. A view that needs a handler's helpers is
+drawn in the handler's module or above it, which is why some cell painters live in `Run` modules
+(the image tab's toolbar is drawn in {api}`Ideil.UI.RunImage`, the web tab's in
+{api}`Ideil.UI.RunWebTab`).
 
 Three conventions hold everywhere:
 

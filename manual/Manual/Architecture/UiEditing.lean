@@ -248,9 +248,10 @@ namespace A
     declaration f
 ```
 
-The chrome's pure parts are in `Ideil.UI.Chrome`: the breadcrumbs' segments, the outline section's
-rows, the indent guides, the status bar's items. `Ideil.UI.RunChrome` asks for the symbols once per
-text version while the outline or the breadcrumbs are shown, and handles presses on those items.
+The chrome's pure parts are in {api}`Ideil.UI.Chrome`: the breadcrumbs' segments, the outline
+section's rows, the indent guides, the status bar's items. {api}`Ideil.UI.RunChrome` asks for the
+symbols once per text version while the outline or the breadcrumbs are shown, and handles presses on
+those items.
 
 # The Scratchpad
 %%%
@@ -304,38 +305,39 @@ The engine suite and the pty scenarios run the same features against real engine
 tag := "arch-ui-editing-modules"
 %%%
 
-: `Ideil.UI.Find`, `Ideil.UI.RunPanel`, `Ideil.UI.Nav`
+: {api}`Ideil.UI.Find`, {api}`Ideil.UI.RunPanel`, {api}`Ideil.UI.Nav`
 
   The find bar's state and search; the reducer of the find bar, the panel's tabs, the
   diagnostics navigation and back and forward; the navigation stack and the mirrors of the
   engine's locations, symbols and edits.
 
-: `Ideil.UI.RunNav`, `Ideil.UI.Completion`, `Ideil.UI.Hover`, `Ideil.UI.CodeActions`
+: {api}`Ideil.UI.RunNav`, {api}`Ideil.UI.Completion`, {api}`Ideil.UI.Hover`,
+  {api}`Ideil.UI.CodeActions`
 
   The engine-backed navigation's reducer; the completion pop-up; the hover box; code actions.
 
-: `Ideil.UI.DocsUrl`, `Ideil.UI.RunDocs`
+: {api}`Ideil.UI.DocsUrl`, {api}`Ideil.UI.RunDocs`
 
   From a definition's file to a hosted documentation page; the command.
 
-: `Ideil.UI.Infoview`, `Ideil.UI.RunInfoview`
+: {api}`Ideil.UI.Infoview`, {api}`Ideil.UI.RunInfoview`
 
   The infoview as text and its state; its commands, mouse and keys.
 
-: `Ideil.UI.DeclStatus`, `Ideil.UI.Chrome`, `Ideil.UI.RunChrome`
+: {api}`Ideil.UI.DeclStatus`, {api}`Ideil.UI.Chrome`, {api}`Ideil.UI.RunChrome`
 
   Declaration statuses and the kernel merge; the chrome's pure parts; presses on them and the
   symbols request.
 
-: `Ideil.UI.Outline`, `Ideil.UI.OutlineLean`
+: {api}`Ideil.UI.Outline`, {api}`Ideil.UI.OutlineLean`
 
   Syntactic outlines for files without an engine, and for Lean before the engine answers.
 
-: `Ideil.UI.Scratch`, `Ideil.UI.RunScratch`
+: {api}`Ideil.UI.Scratch`, {api}`Ideil.UI.RunScratch`
 
   The scratchpad's state and drawing; its reducer.
 
-: `Ideil.UI.RunDisk`, `Ideil.UI.RunLang`, `Ideil.UI.RunSplit`
+: {api}`Ideil.UI.RunDisk`, {api}`Ideil.UI.RunLang`, {api}`Ideil.UI.RunSplit`
 
   Files changed on disk, New File and Save As; Change Language Mode; the split editor and the pixel
   tab strip's scrolling.

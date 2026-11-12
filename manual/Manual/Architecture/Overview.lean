@@ -106,8 +106,13 @@ The code is a stack of layers, one directory each (the user interface's director
 
 : `Ideil.UI`, the core
 
-  The editor: its state, the reducer and its command handlers, commands and key maps, the views and
-  the pixel chrome. Pure. {ref "arch-ui"}[The User Interface].
+  The editor: its state and events ({ref "arch-ui-state"}[State and Events]), the reducer and its
+  command handlers, commands and key maps ({ref "arch-ui-reducer"}[The Reducer and Commands]), the
+  features ({ref "arch-ui-editing"}[Editing and Navigation],
+  {ref "arch-ui-workspace"}[Panels, Tabs and the Workspace]), the views
+  ({ref "arch-ui-views"}[Layout and Cell Views]), the pixel chrome and hit testing
+  ({ref "arch-ui-chrome"}[Pixel Chrome and Hit Testing]), themes and the math preview. Pure.
+  {ref "arch-ui"}[The User Interface] is the map.
 
 : `Ideil.Rt`
 
@@ -129,12 +134,16 @@ The code is a stack of layers, one directory each (the user interface's director
 : The shell loop: {api}`Ideil.UI.App`, {api}`Ideil.UI.EngineBridge`, {api}`Ideil.UI.Launch`
 
   The loop the terminal and the GUI share, which carries out the reducer's commands with the
-  project services, and the engine bridge. {ref "arch-ui"}[The User Interface].
+  project services, and the engine bridge. {ref "arch-ui-shell"}[The Shell Loop and the Engine
+  Bridge].
 
 : `IdeilGui`
 
-  The macOS shell: the backend over raylib and AppKit, the frame loop, menus, web views.
-  {ref "arch-gui"}[The GUI Shell].
+  The macOS shell: the backend over raylib and AppKit, the threads and the frame loop
+  ({ref "arch-gui"}[The GUI Shell]), rendering and input ({ref "arch-gui-render"}[GUI Rendering
+  and Input]), menus, web views and the math renderer ({ref "arch-gui-native"}[Web Tabs and Native
+  Integration]), and the stub backend and scripted runs ({ref "arch-gui-testing"}[Testing the
+  GUI]).
 
 The rule is that a module imports only modules of its own layer and of the layers below it along
 the lines of the picture: no import goes upwards, and no two layers import each other. The left
@@ -289,5 +298,5 @@ The chapters that follow go up the stack, one subsystem each. Every chapter says
 is for, its data types and their invariants, how control and data flow through it, why it is
 designed that way, how to use it from your own code (the examples are compiled, and most are run,
 when this manual is built), its limits and how it is tested, and ends with the list of its modules.
-The user-interface and GUI-shell chapters are being rewritten together with that code and are
-placeholders for now.
+The user interface and the GUI shell take several chapters each, each part opening with a map of
+its chapters.

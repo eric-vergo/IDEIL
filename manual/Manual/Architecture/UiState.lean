@@ -48,8 +48,8 @@ Three kinds of field need a word.
 * *Engine results.* The engine's labels, diagnostics and goals are owned by the engine bridge,
   which writes them only through {name}`Ideil.UI.State.applyEngineUpdate` (below).
 
-The record and its small types are `Ideil.UI.State.Record`; the accessors and updates per subsystem
-are in the modules that import it, and `Ideil.UI.State` imports them all.
+The record and its small types are {api}`Ideil.UI.State.Record`; the accessors and updates per
+subsystem are in the modules that import it, and {api}`Ideil.UI.State` imports them all.
 
 : The modes ({name}`Ideil.UI.Mode`)
 
@@ -111,18 +111,18 @@ tag := "arch-ui-state-events"
   app m          the answer of a job or a platform request
 ```
 
-The first three are what a terminal can say, decoded by `Ideil.Term.Input` or by the GUI's input
-decoder; {name}`Ideil.Term.Event.ofInput` embeds a decoded event. The last carries an
+The first three are what a terminal can say, decoded by {api}`Ideil.Term.Input` or by the GUI's
+input decoder; {name}`Ideil.Term.Event.ofInput` embeds a decoded event. The last carries an
 {name}`Ideil.UI.AppMsg`, and there are about forty: a directory listing, the workspace scan, a
 search's hits, git's status and diffs, the terminal panel's output, a file read, a native dialog's
-answer, a session loaded, a site served, a web view's event, a menu-bar choice (`command`), the
-font size the GUI changed to, and so on. Each answer names what it answers — a search's id, a
-terminal's id, the path it was about — so that the reducer can drop an answer that no longer
-matters: a search the user has replaced, a directory that was collapsed, a tab that was closed.
+answer, a session loaded, a site served, a web view's event, a menu-bar choice (`command`), the font
+size the GUI changed to, and so on. Each answer names what it answers — a search's id, a terminal's
+id, the path it was about — so that the reducer can drop an answer that no longer matters: a search
+the user has replaced, a directory that was collapsed, a tab that was closed.
 
-The type is defined in `Ideil.UI.Event`, in the user interface's layer, because of that last case;
-the name keeps the `Ideil.Term` namespace where the shells and the tests refer to it
-({ref "arch-term-input"}[Input Decoding]).
+The type is defined in {api}`Ideil.UI.Event`, in the user interface's layer, because of that last
+case; the name keeps the `Ideil.Term` namespace where the shells and the tests refer to it ({ref
+"arch-term-input"}[Input Decoding]).
 
 # Commands and Jobs
 %%%
@@ -293,29 +293,30 @@ of another version read as nothing) and the debounce rule with injected times.
 tag := "arch-ui-state-modules"
 %%%
 
-: `Ideil.UI.State`, `Ideil.UI.State.Record`
+: {api}`Ideil.UI.State`, {api}`Ideil.UI.State.Record`
 
   The record and its small types; the umbrella that imports every part.
 
-: `Ideil.UI.State.Doc`, `Ideil.UI.State.Access`, `Ideil.UI.State.Groups`
+: {api}`Ideil.UI.State.Doc`, {api}`Ideil.UI.State.Access`, {api}`Ideil.UI.State.Groups`
 
   `EngineUpdate`, `EditorDoc`, `EditorGroup`; the active document's accessors and setters, the
   message line; the editor groups, tab names and the window title.
 
-: `Ideil.UI.State.Cmd`, `Ideil.UI.State.Nav`, `Ideil.UI.State.Engine`
+: {api}`Ideil.UI.State.Cmd`, {api}`Ideil.UI.State.Nav`, {api}`Ideil.UI.State.Engine`
 
   `Cmd`, `AppJob` and the blueprint operations; the navigation requests and answers; merging
   engine updates and keeping stale diagnostics aligned while the engine catches up.
 
-: `Ideil.UI.State.Problems`, `Ideil.UI.State.Blueprint`
+: {api}`Ideil.UI.State.Problems`, {api}`Ideil.UI.State.Blueprint`
 
   The Problems tab's rows; the blueprint mirror the bridge updates.
 
-: `Ideil.UI.Event`, `Ideil.UI.AppMsg`, `Ideil.UI.PickKind`, `Ideil.UI.SearchHit`
+: {api}`Ideil.UI.Event`, {api}`Ideil.UI.AppMsg`, {api}`Ideil.UI.PickKind`, {api}`Ideil.UI.SearchHit`
 
   The reducer's event type; the answers of jobs; what a path pick asks for; a search hit and a
   `sorry` found on disk (small modules, so that the message type can carry them without a cycle).
 
-: `Ideil.UI.Config`, `Ideil.UI.Session`, `Ideil.UI.SessionText`, `Ideil.UI.Debounce`
+: {api}`Ideil.UI.Config`, {api}`Ideil.UI.Session`, {api}`Ideil.UI.SessionText`,
+  {api}`Ideil.UI.Debounce`
 
   The settings; the session's reducer side and its file format; the debounced-save rule.

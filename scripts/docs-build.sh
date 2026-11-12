@@ -24,7 +24,7 @@
 #      defines the same global, so the manual works offline),
 #      and that every screenshot a page shows is in the site;
 #   5. runs scripts/docs-coverage.sh (every docs/FEATURES.md row documented, the generated Key and
-#      Command References current, every module outside Ideil/UI and IdeilGui described by an
+#      Command References current, every module of Ideil/ and IdeilGui/ described by an
 #      Architecture chapter; IDEIL_DOCS_COVERAGE=off skips it).
 # --fingerprint prints the fingerprint and exits (bundle-app.sh uses it).
 # Not part of `lake build` of the app; scripts/qa.sh runs it as the stage `docs` (IDEIL_QA_DOCS=off

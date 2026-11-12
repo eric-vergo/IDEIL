@@ -43,12 +43,12 @@ how many cells a formula takes.
 tag := "arch-ui-math-scan"
 %%%
 
-The scanner is `Ideil.Lang.MathScan` ({ref "arch-lang-math"}[Math in Comments and Markdown]): per
-kind of text, which delimiters open a formula and where formulas may appear. Its results are
-cached in the document beside the highlight cache and filled only by `prepareFrame`, from the
-first changed line to the bottom of the screen; the Lean comment regions come from the lexer
-states the highlight cache has just made valid, so there is no second lexer. With the preview off
-nothing is scanned and nothing costs anything.
+The scanner is {api}`Ideil.Lang.MathScan` ({ref "arch-lang-math"}[Math in Comments and Markdown]):
+per kind of text, which delimiters open a formula and where formulas may appear. Its results are
+cached in the document beside the highlight cache and filled only by `prepareFrame`, from the first
+changed line to the bottom of the screen; the Lean comment regions come from the lexer states the
+highlight cache has just made valid, so there is no second lexer. With the preview off nothing is
+scanned and nothing costs anything.
 
 # The Display Map
 %%%
@@ -212,16 +212,16 @@ failed and drawn.
 tag := "arch-ui-math-modules"
 %%%
 
-: `Ideil.UI.DisplayMap`
+: {api}`Ideil.UI.DisplayMap`
 
   `LineMap`, `ViewRows` and the reveal rule.
 
-: `Ideil.UI.State.Math`
+: {api}`Ideil.UI.State.Math`
 
   The preview's view of the active tab: whether it applies, the revealed spans, the bitmaps, the
   line maps and rows of the editor.
 
-: `Ideil.UI.MathImg`, `Ideil.UI.MathView`
+: {api}`Ideil.UI.MathImg`, {api}`Ideil.UI.MathView`
 
   The bitmaps as the reducer sees them, the requests and answers; collecting the formulas on screen,
   applying answers, the hover over a formula.
