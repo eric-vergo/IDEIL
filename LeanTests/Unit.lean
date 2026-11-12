@@ -1894,7 +1894,7 @@ decoder. -/
 namespace EncodeT
 open Ideil.Term
 
-def dec (b : ByteArray) : Array Event := Input.decodeStringEv (String.fromUTF8! b)
+def dec (b : ByteArray) : Array InputEvent := Input.decodeStringEv (String.fromUTF8! b)
 
 /-- `Encode.key k m` decodes back to exactly `.key k m`. -/
 def rt (k : Key) (m : Mods) (modes : TermModes := {}) : Bool :=
@@ -1929,8 +1929,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "encode ctrl-backspace" (Encode.key .backspace { ctrl := true } == ⟨#[8]⟩ &&
     dec (Encode.key .backspace { ctrl := true }) == #[.key .backspace {}])
   check r "encode ctrlHome/End" (Encode.key .ctrlHome {} == "\x1b[1;5H".toUTF8 &&
-    ((dec (Encode.key .ctrlHome {})).map Event.toKey?) == #[some .ctrlHome] &&
-    ((dec (Encode.key .ctrlEnd {})).map Event.toKey?) == #[some .ctrlEnd])
+    ((dec (Encode.key .ctrlHome {})).map InputEvent.toKey?) == #[some .ctrlHome] &&
+    ((dec (Encode.key .ctrlEnd {})).map InputEvent.toKey?) == #[some .ctrlEnd])
   check r "encode F keys" (Encode.key (.fn 1) {} == "\x1bOP".toUTF8 &&
     Encode.key (.fn 4) { shift := true } == "\x1b[1;2S".toUTF8 &&
     Encode.key (.fn 5) {} == "\x1b[15~".toUTF8 && Encode.key (.fn 12) { ctrl := true } == "\x1b[24;5~".toUTF8 &&
@@ -3436,7 +3436,7 @@ def main : IO UInt32 := do
   let mut pevs : Array Event := #[]
   for i in [0:(bytes.size + 4095) / 4096] do
     let (d', es) := pd.feedEvents (bytes.extract (i * 4096) ((i + 1) * 4096))
-    pd := d'; pevs := pevs ++ es
+    pd := d'; pevs := pevs ++ es.map Event.ofInput
   let t1 ← IO.monoMsNow
   let ps := pevs.foldl (fun s e => (update s e).1) ({ cols := 100, rows := 24 } : State)
   let lines := ps.buf.lines.size
@@ -3448,7 +3448,7 @@ def main : IO UInt32 := do
   check r s!"2 MB paste < 1 s (QA6-A10): decode {t1 - t0} ms, apply {t2 - t1} ms, render {t3 - t2} ms"
     (ok && t3 - t0 < 1000)
   -- WP2-A: events with modifiers, SGR mouse, focus, Alt; the key view is unchanged
-  let evs (t : String) : Array Event := (({} : Input.Decoder).feedEvents t.toUTF8).2
+  let evs (t : String) : Array InputEvent := (({} : Input.Decoder).feedEvents t.toUTF8).2
   check r "shift-up: key view" (Input.decodeString "\x1b[1;2A" == #[.up])
   check r "shift-up: event" (evs "\x1b[1;2A" == #[.key .up { shift := true }])
   check r "ctrl-end event" (evs "\x1b[1;5F" == #[.key .endKey { ctrl := true }])

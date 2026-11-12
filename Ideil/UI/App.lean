@@ -1050,10 +1050,10 @@ def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String
       let chunk ← if ready[0]! then Ideil.Rt.IO.Fd.readSome ⟨0⟩ 4096 else pure .empty
       let now ← Ideil.Rt.IO.monoMs
       let evs ← dec.modifyGet fun (d, last) =>
-        if !chunk.isEmpty then let (d', es) := d.feedEvents chunk; (es, (d', now))
+        if !chunk.isEmpty then let (d', es) := d.feedEvents chunk; (es.map Event.ofInput, (d', now))
         -- an empty chunk flushes a pending bare Esc; only after 50 ms of stdin silence, so a
         -- wake fd firing between the two writes of a split `ESC [ A` does not flush it early
-        else if now ≥ last + 50 then let (d', es) := d.feedEvents chunk; (es, (d', last))
+        else if now ≥ last + 50 then let (d', es) := d.feedEvents chunk; (es.map Event.ofInput, (d', last))
         else (#[], (d, last))
       return resize ++ evs
     let present (sh : Shell) : IO Shell := do

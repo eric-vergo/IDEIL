@@ -2,6 +2,7 @@ import Ideil.UI.Commands
 import Ideil.UI.Layout
 import Ideil.Term.Width  -- M1: `helpRect`
 import Ideil.Term.Input
+import Ideil.UI.Event
 
 /-!
 # Key map (WP2-P1)

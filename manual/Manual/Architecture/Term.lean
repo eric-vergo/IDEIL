@@ -13,6 +13,7 @@ import Ideil.Term.Input
 import Ideil.Term.Encode
 import Ideil.Term.Vt
 import Ideil.Term.Raw
+import Ideil.UI.Event
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -147,7 +148,7 @@ work on a 16-colour terminal.
 tag := "arch-term-input"
 %%%
 
-`Ideil.Term.Input` turns the bytes a terminal sends into {name}`Ideil.Term.Event`s: keys
+`Ideil.Term.Input` turns the bytes a terminal sends into {name}`Ideil.Term.InputEvent`s: keys
 ({name}`Ideil.Term.Key` with {name}`Ideil.Term.Mods` — xterm's `CSI 1;<m>X` modifier parameters,
 `CSI Z` for Shift-Tab, `ESC <char>` for Alt), SGR 1006 mouse reports ({name}`Ideil.Term.Mouse`:
 press, release, drag, the vertical and horizontal wheel), focus reports, and bracketed pastes as
@@ -164,7 +165,7 @@ open Ideil.Term in
 #eval do
   let evs := Input.decodeStringEv "a\x1b[1;5A\x1b[Z"
   for e in evs do
-    match (e : Event) with
+    match (e : InputEvent) with
     | .key k m =>
       IO.println s!"{reprStr k} ctrl={m.ctrl} sh={m.shift}"
     | _ => IO.println "other"
@@ -176,10 +177,11 @@ Ideil.Term.Key.up ctrl=true sh=false
 Ideil.Term.Key.tab ctrl=false sh=true
 ```
 
-The `Event` type is shared by both shells: besides the terminal's own events it has a window
-close, a clock tick and `app`, the answer of an asynchronous job, which carries the user
-interface's message type. For that reason `Ideil.Term.Input` imports `Ideil.UI.AppMsg` — a
-dependency from this layer up into the user interface that the decoder itself does not need.
+The reducer is fed a wider type, the shells' {name}`Ideil.Term.Event`: besides what a terminal can
+say it has a resize, a window close, a clock tick and `app`, the answer of an asynchronous job,
+which carries the user interface's message type. It is therefore defined one layer up, in
+`Ideil.UI.Event` (the name keeps the `Ideil.Term` namespace), and {name}`Ideil.Term.Event.ofInput`
+embeds a decoded event in it; this layer imports nothing of the user interface.
 
 # The Terminal Emulator
 %%%
@@ -291,7 +293,7 @@ tag := "arch-term-modules"
 
 : `Ideil.Term.Input`
 
-  Keys, modifiers, mouse and the shells' `Event`; the incremental input decoder.
+  Keys, modifiers, mouse and the decoder's `InputEvent`; the incremental input decoder.
 
 : `Ideil.Term.Vt`, `Ideil.Term.Encode`
 

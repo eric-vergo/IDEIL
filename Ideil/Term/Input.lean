@@ -1,17 +1,16 @@
-import Ideil.UI.AppMsg
-
 /-!
 # Input decoding
 
-Pure decoder from terminal input bytes to `Event`s. The IO side feeds it
+Pure decoder from terminal input bytes to `InputEvent`s. The IO side feeds it
 chunks; an incomplete trailing sequence is kept in `pending` and flushed
 (as a bare `Esc` etc.) when a read times out with no new bytes.
 
-`Event` carries keys with modifiers (xterm `CSI 1;<m>X` parameters, `CSI Z`,
-`ESC <char>` = Alt), SGR 1006 mouse reports, focus reports (DECSET 1004) and the
-shell's own events (resize, window close, clock tick, async answers). The old
-key-only API (`decodeOne`, `decodeAll`, `Decoder.feed`, `decodeString`) is kept
-through `Event.toKey?`.
+`InputEvent` carries keys with modifiers (xterm `CSI 1;<m>X` parameters, `CSI Z`,
+`ESC <char>` = Alt), SGR 1006 mouse reports and focus reports (DECSET 1004): what a
+terminal can say. The shells' own `Event` (`Ideil.UI.Event`) adds resize, window
+close, clock tick and async answers; `Event.ofInput` embeds an input event in it.
+The key-only API (`decodeOne`, `decodeAll`, `Decoder.feed`, `decodeString`) is kept
+through `InputEvent.toKey?`.
 -/
 
 namespace Ideil.Term
@@ -75,23 +74,19 @@ structure Mouse where
   frac : Nat := 0
 deriving Repr, BEq, Inhabited
 
-inductive Event where
+/-- What the terminal's input decoder produces: a key with its modifiers, a mouse report or a
+focus report. The shells' `Event` (`Ideil.UI.Event`) has a constructor of the same name and
+arguments for each. -/
+inductive InputEvent where
   | key (k : Key) (mods : Mods := {})
   | mouse (m : Mouse)
-  | resize (cols rows : Nat)
   /-- DECSET 1004 focus report: `CSI I` / `CSI O` (GUI: never). -/
   | focus (gained : Bool)
-  /-- GUI window close button; confirmed by the reducer like Ctrl-Q. -/
-  | closeRequest
-  /-- Shell clock, once per tick/frame before the input events. -/
-  | tick (nowMs : Nat)
-  /-- Async shell answers. -/
-  | app (m : Ideil.UI.AppMsg)
 deriving Repr, BEq, Inhabited
 
-/-- The key-only view of an event: modifiers are dropped, except that Ctrl+Home/End
-fold into the legacy `ctrlHome`/`ctrlEnd` keys. Non-key events give `none`. -/
-def Event.toKey? : Event → Option Key
+/-- The key-only view of an input event: modifiers are dropped, except that Ctrl+Home/End
+fold into the legacy `ctrlHome`/`ctrlEnd` keys. Mouse and focus reports give `none`. -/
+def InputEvent.toKey? : InputEvent → Option Key
   | .key .home m => some (if m.ctrl then .ctrlHome else .home)
   | .key .endKey m => some (if m.ctrl then .ctrlEnd else .endKey)
   | .key k _ => some k
@@ -113,7 +108,7 @@ inductive Step where
 /-- Outcome of decoding one event from the front of the input. `skip` consumed
 bytes that mean nothing (e.g. a malformed mouse report). -/
 inductive StepEv where
-  | ev (e : Event) (rest : List UInt8)
+  | ev (e : InputEvent) (rest : List UInt8)
   | skip (rest : List UInt8)
   | incomplete
 
@@ -156,15 +151,15 @@ def sgrMouse (params : String) (final : Char) : Option Mouse :=
     some { kind, button, col := x - 1, row := y - 1, mods }
   | _ => none
 
-private def csiEvent (params : String) (final : Char) : Option Event :=
+private def csiEvent (params : String) (final : Char) : Option InputEvent :=
   if params.startsWith "<" then
     if final == 'M' || final == 'm' then (sgrMouse params final).map .mouse else none
   else
   let ps := params.splitOn ";"
   let p0 := (ps.headD "").toNat?.getD 1
   let mods := modsOfParam ((ps.getD 1 "").toNat?.getD 1)
-  let k (key : Key) := some (Event.key key mods)
-  let ks (key : Key) := some (Event.key key { mods with shift := true })
+  let k (key : Key) := some (InputEvent.key key mods)
+  let ks (key : Key) := some (InputEvent.key key { mods with shift := true })
   match final with
   | 'A' => k .up | 'B' => k .down | 'C' => k .right | 'D' => k .left
   | 'H' => k .home | 'F' => k .endKey
@@ -255,7 +250,7 @@ def decodeOneEv (force : Bool) : List UInt8 → StepEv
         | none => .ev (.key .unknown) rest
 
 /-- Decode as many events as possible; returns events and the undecoded tail. -/
-def decodeAllEv (force : Bool) (bs : List UInt8) : Array Event × List UInt8 := Id.run do
+def decodeAllEv (force : Bool) (bs : List UInt8) : Array InputEvent × List UInt8 := Id.run do
   let mut evs := #[]
   let mut cur := bs
   -- every step consumes at least one byte, so `bs.length + 1` steps suffice
@@ -277,7 +272,7 @@ def decodeOne (force : Bool) (bs : List UInt8) : Step :=
 /-- Decode as many keys as possible; returns keys and the undecoded tail. -/
 def decodeAll (force : Bool) (bs : List UInt8) : Array Key × List UInt8 :=
   let (evs, rest) := decodeAllEv force bs
-  (evs.filterMap Event.toKey?, rest)
+  (evs.filterMap InputEvent.toKey?, rest)
 
 /-- Decoder state held by the main loop. -/
 structure Decoder where
@@ -302,7 +297,7 @@ private def findMark (b : ByteArray) (start : Nat) : Option Nat := Id.run do
 
 /-- Feed a chunk read from stdin. An empty chunk means the read timed out,
 which flushes any pending partial sequence (e.g. a bare `Esc`). -/
-partial def Decoder.feedEvents (d : Decoder) (chunk : ByteArray) : Decoder × Array Event :=
+partial def Decoder.feedEvents (d : Decoder) (chunk : ByteArray) : Decoder × Array InputEvent :=
   match d.paste? with
   | some buf =>
     if chunk.isEmpty then
@@ -314,7 +309,7 @@ partial def Decoder.feedEvents (d : Decoder) (chunk : ByteArray) : Decoder × Ar
       match findMark buf start with
       | none => ({ paste? := some buf }, #[])
       | some i =>
-        let ev : Event := .key (.paste (utf8Lossy (buf.extract 0 i).toList))
+        let ev : InputEvent := .key (.paste (utf8Lossy (buf.extract 0 i).toList))
         let rest := buf.extract (i + pasteEndMark.size) buf.size
         let (d', es) := ({} : Decoder).feedEvents rest
         (d', #[ev] ++ es)
@@ -334,14 +329,14 @@ partial def Decoder.feedEvents (d : Decoder) (chunk : ByteArray) : Decoder × Ar
 /-- Key-only `feedEvents`. -/
 def Decoder.feed (d : Decoder) (chunk : ByteArray) : Decoder × Array Key :=
   let (d, es) := d.feedEvents chunk
-  (d, es.filterMap Event.toKey?)
+  (d, es.filterMap InputEvent.toKey?)
 
 /-- Convenience for tests: decode a string's UTF-8 bytes completely. -/
 def decodeString (s : String) : Array Key :=
   (decodeAll true s.toUTF8.toList).1
 
 /-- Same, as events. -/
-def decodeStringEv (s : String) : Array Event :=
+def decodeStringEv (s : String) : Array InputEvent :=
   (decodeAllEv true s.toUTF8.toList).1
 
 end Input

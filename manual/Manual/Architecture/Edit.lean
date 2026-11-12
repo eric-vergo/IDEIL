@@ -226,13 +226,6 @@ applies the operation as one undo step, and moves the selection anchor with the 
 map. Keys such as Enter, Tab, Home and the abbreviation input are wired into the reducer's
 key handling directly.
 
-:::callout "note"
-`Ideil.Edit.Abbrev` describes keys with the terminal layer's `Key` type, and that type's module
-(`Ideil.Term.Input`) also defines the shells' `Event`, which imports the user interface's message
-type; a program that uses the abbreviation machine therefore currently builds part of
-`Ideil.UI` with it. The machine itself uses nothing from there.
-:::
-
 # Testing
 %%%
 tag := "arch-edit-tests"

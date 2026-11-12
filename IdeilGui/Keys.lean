@@ -1,4 +1,5 @@
 import Ideil.Term.Input
+import Ideil.UI.Event
 
 /-!
 # raylib input events → `Event`

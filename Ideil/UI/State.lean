@@ -8,6 +8,7 @@ import Ideil.UI.ThemeSpec
 import Ideil.UI.Highlight
 import Ideil.UI.AppMsg
 import Ideil.Term.Input
+import Ideil.UI.Event
 import Ideil.UI.QuickPick
 import Ideil.UI.Find
 import Ideil.UI.Panel

@@ -14,7 +14,7 @@ namespace FVFixes
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check)
 
-def keyOf (s : String) : Option Event := (Input.decodeStringEv s)[0]?
+def keyOf (s : String) : Option InputEvent := (Input.decodeStringEv s)[0]?
 
 def run (check : Check) : IO Unit := do
   -- QA6-519: Terminal.app's Shift-F5..F12 (VT220 F13..F20 numbering, measured with `cat -v`)
@@ -38,7 +38,7 @@ def run (check : Check) : IO Unit := do
   let some e32 := keyOf s!"{esc}32~" | check "QA6-519: decode" false ""; return
   let ed : EditorDoc := { buf := (Buffer.ofString "theorem t : True := trivial\n").setCursor ⟨0, 9⟩ }
   let s0 := (State.ofDoc ed 100 30).ensureVisible
-  let (s1, _) := update s0 e32
+  let (s1, _) := update s0 (Event.ofInput e32)
   check "QA6-519: ESC [32~ in the editor opens the context menu"
     (match s1.overlay with | some (.contextMenu _) => true | _ => false) s!"{repr (s1.overlay.isSome)}"
 
