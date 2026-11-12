@@ -38,9 +38,22 @@ A test hook, set by `gui-drive.sh`, `v3-shots.sh` and `golden.sh` (`GUI_FOREGROU
 The window is ordered in (so `page <id> win` still says `visible=1`, the GL drawable exists), never on a screen,
 never key in an active app: keys typed by a person or posted by another agent's `mac-drive.sh` (to its pinned
 pid, which must be frontmost) cannot reach it, and `mac-drive.sh`'s in-window check (front-to-back hit test on
-on-screen windows) can never hit it. Measured with a read-only watcher (`NSWorkspace.frontmostApplication` and
-`CGWindowListCopyWindowInfo` every 100 ms) during parallel runs: the frontmost application was never a background
-instance; every background window was at x ≈ -21000, y ≈ 21400 with alpha 0.
+on-screen windows) can never hit it. Measured with read-only watchers during parallel runs (`CGWindowListCopyWindowInfo` every ~100 ms over
+13 335 samples, 202 background pids): no sample in which a running background instance had a window on a screen;
+every background window was at x ≈ -21000, y ≈ 21400 with alpha 0 (on-screen windows seen under the same pids
+belonged to later processes that reused the pid: never at the same moment). Frontmost: a first watcher used
+`NSWorkspace.frontmostApplication` from JXA, which is not updated in a process without a run loop (it reported VS
+Code throughout, also while the real front was a test app) — that evidence is void. Redone with `lsappinfo front`
+(polled every 0.1 s): one background run, VS Code frontmost 76 of 76 samples; under the lock, a bundled IDEiL opened
+with `open -n` and made frontmost, then three background runs started next to it: the test app stayed frontmost in
+351 of 351 samples and all three runs passed.
+
+**Interference found and fixed.** In the three-worktree run, two `mac-menu-check.sh` runs failed (`frontmost: FAIL`,
+`REFUSED: pid … is not the frontmost application`): the check took "the newest ideil-gui" (`mac-drive.sh pid`) as
+the app it had opened, and the newest was another worktree's background instance (its windows were the parked
+ones). The guards worked (nothing was posted to the wrong process). Now `mac-menu-check.sh` pins the pid of a new
+process of its own bundle's executable, and `mac-drive.sh`'s default pid skips any process whose environment has
+`IDEIL_GUI_BACKGROUND=1` (`ps -E`). Every other real-input check starts its app itself and pins `$!`.
 
 ## Isolation of each run
 Every flow / test / lane already made its own work directory (`mktemp`), config (`IDEIL_CONFIG=off` or a temp
@@ -130,6 +143,28 @@ qa.sh retries its `unit` stage alone the same way (`unit=ok(retried)`).
   affected (IDEiL runs a project's toolchain by its path, `Ideil.Project.binDir`; scenario 95 on the 4.34.1 project
   passes). A first try put the pin in a per-worker temp root instead: the longer `/tmp/ip<pid>/…` paths pushed
   `| Markdown` off the 80-column status bar (scenario 79), so it was dropped.
+
+## Test binaries, fixtures and the pty suite run from several worktrees at once
+Searched every `/tmp` literal, port and helper of `LeanTests/` (59 `/tmp` literals: names given to in-memory
+`openDoc`s and path-parsing checks, except the two fixed files below), `tests/pty` and the fixture scripts:
+- written at a fixed path: `/tmp/ideil-c4-saveall` (C4Split) and `/tmp/ideil-fv-embedded-guard.lean` (Engine) →
+  per-run names. Proof before the fix: two concurrent `ideil-gui-test` gave `FAIL: Save All writes both groups'
+  tabs (C4)`, three concurrent `ideil-engine-test` gave `uncaught exception: no such file …`; after: 3 × 3 binaries at
+  once all pass (below). `withDirAt` (a fixed-path helper) has no users; every other test dir comes from
+  `createTempDir` or a `monoNanos`-named directory.
+- a fixed port: `B7Ready` starts a server on `Serve.preferredPort "tests/fixtures/web-site"` — the same relative
+  root, so the same port, in every checkout; its probe-then-start could race another checkout's test (the port taken
+  in between). The check now also accepts "taken by someone else now".
+- the pty harness: per-test `mkdtemp`, shots named per test inside the checkout; `ELAN_TOOLCHAIN` pinned (above) in
+  the harness itself now, so the serial run gets it too.
+- qa.sh's parallel stages write a test binary's stdout to `<stage>.log` and its stderr to `<stage>.stderr.log`
+  (merged, a worker's stderr line could split a `PASS:` line).
+- `test_crash.py` failed a different test on loaded runs (the respawn test, `test_sighup_restores_tty_and_recovers`,
+  `test_runaway_eval_stopped_by_restart`). Root causes: the respawn test's watchdog interval (above); `check_signal`
+  slept 0.3 s for the recovery text to be handed over (now: one more key, wait for its effect on screen, so that
+  tick has passed); the runaway-eval test's 20 s for the guard's `lean` to start (elan's network lookup, now pinned).
+  And the file runs as a serial post-pass after the pty shards (one process, 34 s alone), so its aborting fixtures,
+  signals and worker timings never compete with the other shards.
 
 ## Bugs found on the way (fixed here)
 - `scripts/v3-shots.sh`'s watchdog kept the caller's `$(…)` open for its whole `sleep` (as gui-drive.sh's did before
