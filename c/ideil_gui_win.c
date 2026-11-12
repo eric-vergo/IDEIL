@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The GUI window's state: the shared globals of c/ideil_gui.h, cell size, render size, shots, and the cell
  * decorations (pane edges, tab boxes). Every raylib call runs on the main thread via MAIN; the decorations
  * are replayed inside ideil_gui_end's MAIN. C: raylib's RenderTexture2D, Vector2 and Color pass by value. */

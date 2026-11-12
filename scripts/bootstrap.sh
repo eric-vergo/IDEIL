@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Bootstrap IDEiL: the Lean toolchain, the test tooling and the vendored kernel checker.
 #   bash scripts/bootstrap.sh
 # macOS: installs elan when missing, then Lean 4.35.0 as the default toolchain; needs Node 22;

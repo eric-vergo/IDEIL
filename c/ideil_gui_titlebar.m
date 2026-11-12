@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The unified title bar (unless IDEIL_TITLEBAR=native): a full-size content view under a transparent,
  * title-less title bar, so the GLFW view draws IDEiL's 32 point title row and the traffic lights sit centred
  * over its left end. A local monitor takes presses in the top 32 points first: on an IDEiL control (the

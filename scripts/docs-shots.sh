@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Regenerate the manual's screenshots (manual/static/shots/) with the scripted GUI.
 #
 #   bash scripts/docs-shots.sh [name …]     all shots, or only the scripts tests/gui/docs_<name>.txt

@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The math renderer: one WKWebView in no window, a non-persistent data store, loading the bundled KaTeX page
  * (vendor/katex/page.html) once. Lean queues formulas; per batch of up to 16 one async script call typesets
  * them and returns their rectangles, then one snapshot each at the window's backing scale, cropped to its

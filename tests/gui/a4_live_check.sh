@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Frames during AppKit's own live resize. In-process only (docs/QA-GUI.md
 # "Safety"): a `drag` line (c/ideil_gui_inject3.m) posts a left press just inside the window's
 # bottom-right corner, drags and a release into this app's own queue; AppKit takes the press as a

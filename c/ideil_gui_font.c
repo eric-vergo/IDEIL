@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The editor's raylib fonts: the monospace primary, then fallbacks for the glyphs it lacks (∧ ⊢ ∀ ℕ ⟨⟩ ✓
  * ...); metrics from MeasureTextEx; zoom reloads the atlases. The loaders run on the main thread (inside
  * MAIN blocks); the exports wrap themselves in MAIN. C: raylib's Font and Vector2 pass by value. */

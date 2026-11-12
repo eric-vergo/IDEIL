@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The editor's cell glyphs from CoreText: a cell's code point comes from the shared atlas
  * (c/ideil_gui_uitext.c, font id 1: the editor font's file with CoreText's cascade for what it lacks),
  * its origin on a whole canvas pixel, the line box centred in the cell; a glyph wider than its cells is

@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The macOS menu bar and activation. The bar is built from IdeilGui.Menu.encode's lines
  * "menu\ttitle\tkeyspec\tid" (keyspec: a modifier digit, 1 Cmd 2 Shift 4 Option, then the key; id: a
  * number the item queues, or a native selector such as "hide:" with a nil target). Menus other than the

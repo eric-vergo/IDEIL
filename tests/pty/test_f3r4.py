@@ -1,6 +1,5 @@
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Terminal tests driven by real SGR mouse input: menus, dialogs and the Open Folder prompt.
 
 Covers the Close Tab placeholder staying writable after Open Folder, a menu taller than the screen

@@ -1,6 +1,5 @@
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Terminal stress tests: a 50k-line file, a 10k-character paste, a resize storm and a 60 s monkey.
 
 Skipped when IDEIL_QA_QUICK=1 (scripts/qa.sh --quick). The monkey duration can be set with

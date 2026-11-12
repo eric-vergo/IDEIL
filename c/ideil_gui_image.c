@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Image tabs: Lean (View.images) says which file goes in which rectangle at what scale; this keeps the
  * frame's list, an 8-entry LRU texture cache, and draws inside ideil_gui_end's MAIN. Main thread. C:
  * raylib's Texture2D and Rectangle pass by value, drawn in the same frame as the canvas. */

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Run tests/gui/v7_sweep.txt in six configurations (Dark 2026 / Light 2026 × 1440 x 900 at 2x,
 # 1024 x 700 at 2x, 1440 x 900 at 1x) and build one contact sheet per theme from the 1440 x 900 2x shots.
 # Usage: bash tests/gui/v7_sweep.sh <out-dir> [configs…]   (configs: d1440 d1024 d1x l1440 l1024 l1x; default all)

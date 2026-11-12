@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Mouse hooks on GLFW: raylib keeps one state per button per frame, so a press and its release inside one
  * frame (a trackpad tap, an 8 ms click) leave no edge, and it keeps only a frame's last scroll event. Here
  * the button callback queues every edge in order with its event's point and modifiers and the scroll

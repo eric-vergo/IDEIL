@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The GUI's frame: window, cell canvas, text runs, composition onto the window, keyboard poll. Every raylib
  * call runs on the main thread via MAIN (c/ideil_gui_main.c). The canvas and the cells are in render
  * (device) pixels; the window's coordinates are points. C: raylib takes structs by value. */

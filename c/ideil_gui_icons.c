@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Icons from the bundled Codicons font (vendor/codicons, CC BY 4.0; Lean finds the file:
  * `IdeilGui.Raylib.codiconPath`), U+EA60-ECFF, drawn with the em box's top-left at (x, y) points (Codicons
  * are 1 em wide and ascend 1 em). Main thread only. C: raylib's Font and Vector2 pass by value. */

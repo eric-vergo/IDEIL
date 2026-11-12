@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Web tabs in their own windows. Detach: the tab's WKWebView, in its host view, moves into an NSWindow
  * ("ideil.webtab", a 24 point strip ◀ ▶ ⟳ Lean Dock over it; page state kept); Dock pushes "dock id" and Lean
  * answers with ideil_gui_webview_dock (the host goes back at the next show); the red button / Cmd-W push

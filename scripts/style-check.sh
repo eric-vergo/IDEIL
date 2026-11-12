@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Style gate for IDEiL's Lean files (docs/STYLE.md): header, module docstring, 100 columns, no
 # ticket references in comments, no trailing whitespace / tabs / CRLF, one final newline.
 #   bash scripts/style-check.sh                    report per rule and package; fails only on a

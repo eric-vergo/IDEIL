@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Web tabs: the website data store, the failed-load page, raising the editor window and the keys after an
  * overlay, and the holes in a docked page where IDEiL's pixel overlays are (so a toast, menu, quick pick or
  * dialog is never hidden by a page). Main thread. Objective-C (ARC): WebKit, AppKit and Core Animation. */

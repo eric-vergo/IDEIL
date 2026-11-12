@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Live resize. While the user drags the window's edge, AppKit's live-resize loop runs inside raylib's event
  * poll (EndDrawing in ideil_gui_end) on the main thread, and no Lean frame runs. GLFW reports each new size
  * from that loop; chained after raylib's callbacks, ideil_gui_live_frame asks the Lean thread (waiting in
