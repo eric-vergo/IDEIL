@@ -403,7 +403,7 @@ def check_text(path, text):
                     continue
             out.append(Violation(path, ln + 1, m.start() + 1, "ticket",
                                  f"ticket reference `{m.group()}` in a "
-                                 + {COMMENT: "comment", DOC: "docstring", MODDOC: "module docstring",
+                                 + {COMMENT: "comment", DOC: "docstring", MODDOC: "`/-!` comment",
                                     PROSE: "Verso text"}[c], False))
     if text and not text.endswith("\n"):
         out.append(Violation(path, len(lines), 1, "final-newline", "no newline at the end of the file",
