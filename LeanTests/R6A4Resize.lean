@@ -60,7 +60,8 @@ def run (check : Check) : IO Unit := do
      (lv.st.cols, lv.st.rows) == PxFrame.fitGrid lv.st lv.st.pxGeom.get!)
      s!"{lv.st.cols} {lv.st.rows}"
   check
-      "A4 live frame: no input read (the queued key is still there), no update run (no math, no title)"
+      "A4 live frame: no input read (the queued key is still there), no update run (no math, no \
+            title)"
     ((← r.events.get).size == 1 && !log.any (·.startsWith "math") &&
         !log.any (·.startsWith "title")) ""
   check "A4 live frame: the shown state is not changed (still 1440 × 900)"
@@ -119,7 +120,8 @@ def run (check : Check) : IO Unit := do
   let lc ← IdeilGui.liveResize bc sc
   let clog ← Stub.take rc
   check
-      "A4 live frame (cells): the grid the backend reports, as State.resize, drawn and ended without end"
+      "A4 live frame (cells): the grid the backend reports, as State.resize, drawn and ended \
+            without end"
     ((lc.st.cols, lc.st.rows) == (100, 30) && layout lc.st ==
         layout (sc.st.closeMenu.resize 100 30) &&
      (clog.back?.any (·.startsWith "live frame")) && !clog.contains "end") s!"{clog.back?}"

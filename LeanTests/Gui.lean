@@ -101,7 +101,23 @@ def main : IO UInt32 := do
   frame b none scr
   let log ← Stub.take rec_
   let want := #["begin", "run 0 0 \"abc\" fg=std 1", "run 3 0 \"de\"", "run 5 0 \"     \"",
-    "run 0 1 \"          \"", "deco clear", "image clear", "ui clear", "end"]  -- F-A (QA6-A12): a full repaint clears decorations (C3: and images; V1: the chrome)
+    "run 0 1 \"          \"", "deco clear", "image clear", "ui \
+          \
+                \
+                      \
+                            \
+                                  \
+                                        \
+                                              \
+                                                    \
+                                                          \
+                                                                \
+                                                                      \
+                                                                            \
+                                                                                  \
+                                                                                        \
+                                                                                              \
+                                                                                                    clear", "end"]  -- F-A (QA6-A12): a full repaint clears decorations (C3: and images; V1: the chrome)
   check r "full frame: runs merged per style" (log == want) s!"{log}"
   -- reverse/bold are part of the style key
   let scr2 := (scr.putStr 1 0 "xy" { reverse := true }).putStr 1 2 "z"
@@ -308,7 +324,8 @@ def main : IO UInt32 := do
   -- WP2-B: truecolour, 256-colour and italic reach the backend
   check r "styleStr rgb idx italic"
       (Stub.styleStr { fg := .rgb 1 2 3, bg := .idx 236, italic := true } ==
-    "fg=rgb 1 2 3 bg=idx 236 italic" && Stub.styleStr { bold := true, italic := true, underline := true } ==
+    "fg=rgb 1 2 3 bg=idx 236 \
+          italic" && Stub.styleStr { bold := true, italic := true, underline := true } ==
     "bold italic underline")
   let _ ← Stub.take rec_
   frame b none ((Screen.blank 4 1).putStr 0 0 "ab" { fg := .rgb 10 20 30, italic := true })

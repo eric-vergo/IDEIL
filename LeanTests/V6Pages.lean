@@ -32,7 +32,8 @@ def infoview (check : Check) : IO Unit := do
   let ops := PxInfoBody.ops s
   check "V6 infoview: the GUI state draws with the Lean 4 extension's colours" st.gui ""
   check
-      "V6 infoview: the section head in the UI font (13) with a chevron codicon and the goal count in goalCount"
+      "V6 infoview: the section head in the UI font (13) with a chevron codicon and the goal count \
+            in goalCount"
     (ops.any (fun | .text _ _ "Tactic state" 13 _ 400 _ => true | _ => false) &&
      ops.any (fun | .icon cp _ _ 16 _ _ => cp == Codicon.cp "chevron-down" | _ => false) &&
      ops.any (fun | .text _ _ "2 goals" 13 c 600 _ =>
@@ -133,7 +134,8 @@ def panel (check : Check) : IO Unit := do
   let sc := { s with build := { s.build with visible := true }, panel :=
                        { s.panel with tab := .scratch, scratchUsed := true } }
   check
-      "V6 scratchpad: Run / Clear / History as play / clear-all / history icons; the input's chevron"
+      "V6 scratchpad: Run / Clear / History as play / clear-all / history icons; the input's \
+            chevron"
     ((PxTargets.find? sc "panel.button:Run").isSome &&
         (PxTargets.find? sc "panel.button:History").isSome &&
      (PxPanel.ops sc).any (fun | .icon c _ _ 16 _ _ => c == Codicon.cp "clear-all" | _ => false) &&
@@ -217,7 +219,8 @@ def infoExact (check : Check) : IO Unit := do
     ok := ok && pk.colX lk.infoview.x ≤ xk &&
         xk + lk.infoview.w * gk.cellW / 100 ≤ pk.editor.x + pk.editor.w
   check
-      "V6 infoview: point-exact at zoom 10, 12, 13, 15, 17 (the tile at the same x; the cells inside)"
+      "V6 infoview: point-exact at zoom 10, 12, 13, 15, 17 (the tile at the same x; the cells \
+            inside)"
     (ok && xs.all (· == x0) && x0 + s0.prefs.infoPt == ed0.x + ed0.w - VsM.gap + VsM.gap)
         s!"{xs} {s0.prefs.infoPt} {repr ed0}"
 
@@ -255,7 +258,8 @@ def tooltips (check : Check) : IO Unit := do
   let some r := PxTargets.find? s "activity:search" | check "V6 tooltips: target" false ""; return
   let at_ := { s with hoverPt := some r.centre, hoverSince := 5000 }
   check
-      "V6 tooltips: none before VS Code's 1500 ms delay, the action's title after it (right of the activity bar)"
+      "V6 tooltips: none before VS Code's 1500 ms delay, the action's title after it (right of the \
+            activity bar)"
     ((PxTargets.tooltipOps { at_ with nowMs := 6000 }).isEmpty &&
      (PxTargets.tooltipOps { at_ with nowMs := 6600 }).any
      (fun | .text x _ "Search" 13 _ _ _ => x > r.x + r.w | _ => false)) ""
@@ -273,7 +277,8 @@ def image (check : Check) : IO Unit := do
       { d with kind := .image info, doc := { d.doc with path := "/w/d.png" } }
   let ops := PxImage.ops s
   check
-      "V6 image: Fit / Zoom In / Zoom Out as codicons, 1:1 as a text action, the scale and the info row in the UI font"
+      "V6 image: Fit / Zoom In / Zoom Out as codicons, 1:1 as a text action, the scale and the \
+            info row in the UI font"
     (ops.any (fun | .icon c _ _ 16 _ _ => c == Codicon.cp "screen-full" | _ => false) &&
      ops.any (fun | .icon c _ _ 16 _ _ => c == Codicon.cp "zoom-in" | _ => false) &&
      ops.any (· matches .text _ _ "1:1" 12 _ 600 _) &&
@@ -292,7 +297,8 @@ def themeAndDiff (check : Check) : IO Unit := do
   let some G := PxPicker.geo? tp | check "V6 picker: geometry" false ""; return
   let ops := PxPicker.ops tp
   check
-      "V6 picker: a widget (r6, shadow), the title in the UI font, OK primary / Cancel / Default, check / close icons"
+      "V6 picker: a widget (r6, shadow), the title in the UI font, OK primary / Cancel / Default, \
+            check / close icons"
     (ops.any (fun | .rect x y _ _ _ 6 _ => x == G.box.x && y == G.box.y | _ => false) &&
         ops.any (· matches .shadow ..) &&
      ops.any (fun | .text _ _ t 13 _ 600 _ => t.startsWith "editor.text" | _ => false) &&
@@ -311,7 +317,8 @@ def themeAndDiff (check : Check) : IO Unit := do
   let sd := s.modifyDoc fun d => { d with kind := .diff dd }
   let ops := PxDiff.ops sd
   check
-      "V6 diff: the split as a 1 point line, the gutter's + / − / modified as codicons, an overview ruler"
+      "V6 diff: the split as a 1 point line, the gutter's + / − / modified as codicons, an \
+            overview ruler"
     (ops.any (fun | .rect _ _ 1 _ _ _ _ => true | _ => false) &&
      ops.any (fun | .icon c _ _ 12 _ _ =>
                     c == Codicon.cp "add" || c == Codicon.cp "diff-modified" | _ => false) &&

@@ -127,7 +127,8 @@ def typeIn (s : State) (txt : String) (frames : Bool) : State :=
 /-- (name, path, initial text, caret, typed, the expected text of lines from the caret's line). -/
 def typedCases : Array (String × String × String × Pos × String × List String) := #[
   ("docstring `$$…$$`", "/w/A.lean", "\ndef x := 1\n", ⟨0, 0⟩,
-    "/-- $$\\int_0^1 x^2\\,dx = \\frac{1}{3}$$ -/", ["/-- $$\\int_0^1 x^2\\,dx = \\frac{1}{3}$$ -/"]),
+    "/-- $$\\int_0^1 x^2\\,dx = \\frac{1}{3}$$ -/", ["/-- $$\\int_0^1 x^2\\,dx = \\frac{1}{3}$$ \
+          -/"]),
   ("line comment `\\(…\\)`", "/w/A.lean", "\ndef x := 1\n", ⟨0, 0⟩,
     "-- \\(\\frac{a}{b}\\)", ["-- \\(\\frac{a}{b}\\)"]),
   ("block comment `\\[…\\]`", "/w/A.lean", "\ndef x := 1\n", ⟨0, 0⟩,
@@ -315,7 +316,8 @@ def declJumpChecks (check : Check) : IO Unit := do
   -- the file as on disk, then a line inserted in the module doc (unsaved)
   let d : EditorDoc :=
       ({ buf := Buffer.ofString
-           ("/-! Module doc\nmore -/\n\nnamespace Exact\n\ntheorem c1_norm_one : True := trivial\n\nend Exact\n"),
+           ("/-! Module doc\nmore -/\n\nnamespace Exact\n\ntheorem c1_norm_one : True := \
+                 trivial\n\nend Exact\n"),
                           doc := { path := "/p/Exact.lean", dirty := true } } : EditorDoc).withLang
   let s := { State.ofDoc d 100 30 with docs :=
                                          #[d, ({ buf := Buffer.ofString "x", doc :=
@@ -416,7 +418,8 @@ def thumbChecks (check : Check) : IO Unit := do
 
 def quickOpenChecks (check : Check) : IO Unit := do
   check
-      "F-1 quick open: `RokickiBlueprint/PartialSums` finds blueprint/RokickiBlueprint/PartialSums.lean"
+      "F-1 quick open: `RokickiBlueprint/PartialSums` finds \
+            blueprint/RokickiBlueprint/PartialSums.lean"
     ((Fuzzy.pathScore "RokickiBlueprint/PartialSums"
           "blueprint/RokickiBlueprint/PartialSums.lean").isSome &&
      (Fuzzy.pathScore "RokickiBlueprint/PartialSums" "RokickiConstant/PartialSums.lean").isNone) ""

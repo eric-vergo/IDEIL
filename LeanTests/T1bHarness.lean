@@ -104,7 +104,8 @@ def run (check : Check) : IO Unit := do
   let ask : Nat → String → String → IO Unit := fun _ _ _ => pure ()
   let p (k : String) := Probe.probe ask k
   check
-      "T1b probe: tab, file, cursor, line, lines, dirty, tabs, kind, overlay, focus after a shell frame"
+      "T1b probe: tab, file, cursor, line, lines, dirty, tabs, kind, overlay, focus after a shell \
+            frame"
     ((← p "tab") == "a.lean" && (← p "file") == "/w/a.lean" && (← p "cursor") == "1:1" &&
      (← p "line") == "def a := 1" && (← p "lines") == "3" && (← p "dirty") == "false" &&
      (← p "tabs") == "a.lean | b.lean" && (← p "kind") == "text" && (← p "overlay") == "none" &&
@@ -136,13 +137,15 @@ def run (check : Check) : IO Unit := do
   Probe.noteWebLine s!"evalr\t7\tq7.{← Probe.epoch.get}:title\tChapter One"
   let v2 ← Probe.probe ask2 "page 7 title"
   check
-      "T1b page: (pending) before the answer, the evalr line's answer after; asked once within 150 ms"
+      "T1b page: (pending) before the answer, the evalr line's answer after; asked once within 150 \
+            ms"
     (v0 == "(pending)" && v1 == "(pending)" && v2 == "Chapter One" && (← n.get) == 1)
         s!"{v0} {v2} {← n.get}"
   Probe.bump
   let v3 ← Probe.probe ask2 "page 7 title"
   check
-      "T1b page: after a new step (a page action, the next expect) the earlier answer is stale: asked again"
+      "T1b page: after a new step (a page action, the next expect) the earlier answer is stale: \
+            asked again"
     (v3 == "(pending)" && (← n.get) == 2) s!"{v3} {← n.get}"
   Probe.noteWebLine "nav\t7\thttp://x/"
   check "T1b log: true once a web line contains the text"
@@ -181,7 +184,8 @@ def sessionWeb (check : Check) : IO Unit := do
         #[a, RunWebTab.docOf w, b]) with webTabs := #[w], active := 1 }
   let o := Session.ofState st
   check
-      "T1b session: the web tab is left out, the text tabs beside it kept in order, active on a text tab"
+      "T1b session: the web tab is left out, the text tabs beside it kept in order, active on a \
+            text tab"
     ((o.map (·.tabs.map (·.path))) == some #["/w/proj/A.lean", "/w/proj/B.lean"] &&
         (o.map (·.active)).any (· < 2)) s!"{repr (o.map (·.tabs.map (·.path)))}"
   let (s2, _) := (W2Session.gui "/w/proj" #[]).applySession o.get! true

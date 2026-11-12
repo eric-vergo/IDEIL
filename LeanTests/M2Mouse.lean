@@ -180,7 +180,8 @@ def part1 (check : Check) : IO Unit := do
       evs gt (click ((gt.scrollTrack? .tree).getD {}).x
         (((gt.scrollTrack? .tree).getD {}).y + ((gt.scrollTrack? .tree).getD {}).h - 1))
   check
-      "M2 tree: 61 rows overflow the sidebar: a thumb; a press below it pages the tree (clamped to the end)" ((gt.scrollThumbs.any (·.1 == .tree)) && gtb.tree.scroll > 0 &&
+      "M2 tree: 61 rows overflow the sidebar: a thumb; a press below it pages the tree (clamped to \
+            the end)" ((gt.scrollThumbs.any (·.1 == .tree)) && gtb.tree.scroll > 0 &&
     gtb.tree.scroll == 61 - ((gt.scrollInfo .tree).map (·.visible)).getD 0)
     s!"{gtb.tree.scroll} {repr (gt.scrollInfo .tree)}"
   let gi0 := gui #[doc "/w/scroll.lean" scrollText]
@@ -449,10 +450,12 @@ def part3 (check : Check) : IO Unit := do
   -- the tab menu's new rows
   let (gT7, _) := evs gT (click teX lT.tabBar.y .right)
   check
-      "M2 tabs: the tab menu gains Copy Path / Reveal in Sidebar / Revert / Diff with HEAD / Compare With…" (menuTitles gT7 ==
+      "M2 tabs: the tab menu gains Copy Path / Reveal in Sidebar / Revert / Diff with HEAD / \
+            Compare With…" (menuTitles gT7 ==
     some ["Close", "Close Others", "Save", "Open to the Side", "Move to Other Group", "Copy Path",
       "Reveal in Sidebar", "Revert", "Diff with HEAD", "Compare With…",
-      "Close to the Right", "Close Saved", "Close All"]) s!"{menuTitles gT7}"  -- F-3 (QA8-319): the three last
+      "Close to the Right", "Close Saved", "Close \
+            All"]) s!"{menuTitles gT7}"  -- F-3 (QA8-319): the three last
   let (gT8, cT8) :=
       evs gT7 (click (menuCell gT7 "Diff with HEAD").1 (menuCell gT7 "Diff with HEAD").2)
   check "M2 tabs: Diff with HEAD from the menu acts on that tab"
@@ -575,7 +578,8 @@ def part5 (check : Check) : IO Unit := do
           "Copy Path", "Refresh"]) s!"{menuTitles gW1}"
   let (gW2, _) := evs gW1 (click (menuCell gW1 "New Folder…").1 (menuCell gW1 "New Folder…").2)
   check
-      "M2 tree: New Folder… opens the name prompt with the default name selected and the [Create] row" ((pickQ gW2).map (·.query) == some "new-folder" &&
+      "M2 tree: New Folder… opens the name prompt with the default name selected and the [Create] \
+            row" ((pickQ gW2).map (·.query) == some "new-folder" &&
     (pickQ gW2).map (·.selectAll) == some true && (pickQ gW2).map (·.items.map (·.label)) ==
     some #["[Create]"] && gW2.treeOp? == some { kind := .newFolder, path := "/w" })
     s!"{repr (pickQ gW2).isSome}"
@@ -677,7 +681,9 @@ def part5 (check : Check) : IO Unit := do
     "Deleted ok.lean") s!"{gD4.docs.map (·.doc.path)}"
   let (gD5, _) := evs gD3 [.app (.pathDeleted "/w" true)]
   check
-      "M2 tree: a deleted folder closes every tab under it (both groups: the split joins, an untitled tab is left)" (gD5.docs.size == 1 && gD5.docs[0]!.doc.path == "untitled.lean" &&
+      "M2 tree: a deleted folder closes every tab under it (both groups: the split joins, an \
+            untitled tab is \
+                  left)" (gD5.docs.size == 1 && gD5.docs[0]!.doc.path == "untitled.lean" &&
     gD5.other?.isNone) s!"{gD5.docs.map (·.doc.path)}"
   let (gD6, cD6) := cmd gR1 .treeDelete
   check "M2 tree: Explorer: Delete… (the command) asks about the selected row"
@@ -912,7 +918,8 @@ def part7 (check : Check) : IO Unit := do
   let (p8, _) := evs (evs p7 (click 5 2 .right)).1 (click 7 7)
   let drc := (p8.dialog?.map fun d => d.rect 120 40).getD {}
   check
-      "M2 pty: the Delete dialog at 120×40: x 47..72, rows 17..21; [Delete] 54..61, [Cancel] 63..70 on row 20 (click 56 21 / 65 21)"
+      "M2 pty: the Delete dialog at 120×40: x 47..72, rows 17..21; [Delete] 54..61, [Cancel] \
+            63..70 on row 20 (click 56 21 / 65 21)"
     (drc == ⟨47, 17, 26, 5⟩ && dialogButtonCell p8 0 == (55, 20) && dialogButtonCell p8 1 ==
         (64, 20)) s!"{repr drc} {dialogButtonCell p8 0} {dialogButtonCell p8 1}"
 

@@ -72,11 +72,13 @@ def main : IO UInt32 := do
   -- 5. verdict-line parsing
   let ok := Verify.parseAccepted? "con-leche: accepted 26 declarations (--verified)\n" == some 26 &&
     Verify.parseReason
-        "con-leche: not implemented yet: use of the sorryAx axiom in value of bad [at theorem bad, fold position 302] (--verified) t=0.1s" ==
+        "con-leche: not implemented yet: use of the sorryAx axiom in value of bad [at theorem bad, \
+              fold position 302] (--verified) t=0.1s" ==
       "not implemented yet: use of the sorryAx axiom in value of bad" &&
     -- E1b
     Verify.parseFailingDecl?
-        "con-leche: not implemented yet: use of the sorryAx axiom in value of bad [at theorem bad, fold position 302] (--verified) t=0.1s" == some `bad
+        "con-leche: not implemented yet: use of the sorryAx axiom in value of bad [at theorem bad, \
+              fold position 302] (--verified) t=0.1s" == some `bad
   report "verdict parsing" ok ""
   if ok then pass := pass + 1 else fail := fail + 1
   IO.println s!"kernel unit: {pass} passed, {fail} failed"

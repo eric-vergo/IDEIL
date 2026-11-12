@@ -28,12 +28,14 @@ def popups (check : Check) : IO Unit := do
   let ops := PxHover.ops s
   let ed := (layout s).px.get!.editor
   check
-      "V5 hover: a pixel box in the editor card, under the anchor line, r8 with a shadow and the border"
+      "V5 hover: a pixel box in the editor card, under the anchor line, r8 with a shadow and the \
+            border"
     (ed.contains hg.box.x hg.box.y && ops.any (· matches .shadow ..) &&
      ops.any (fun | .stroke x y _ _ _ 1 8 _ => x == hg.box.x && y == hg.box.y | _ => false))
      s!"{repr hg.box}"
   check
-      "V5 hover: the signature in the editor font (mono weight), the docstring in the UI font at 13, a rule"
+      "V5 hover: the signature in the editor font (mono weight), the docstring in the UI font at \
+            13, a rule"
     (ops.any (fun | .text _ _ t _ _ w _ =>
                     t.startsWith "double" && w ≥ PxHover.mono | _ => false) &&
      ops.any (fun | .text _ _ "Doubles" 13 _ 400 _ => true | _ => false) &&
@@ -41,7 +43,8 @@ def popups (check : Check) : IO Unit := do
      ops.any (fun | .text _ _ "Note" 13 _ 700 _ => true | _ => false) &&
      hg.flow.items.any (· matches .rule _)) ""
   check
-      "V5 hover: the Go to Definition status row and its target; a point there is the reducer's link row"
+      "V5 hover: the Go to Definition status row and its target; a point there is the reducer's \
+            link row"
     (hg.status?.isSome && (PxTargets.find? s "hover.link").isSome &&
      (hg.status?.bind fun r => (VM.Hit.Map.of s).cellAt? (r.x + 10) (r.y + 5) true) ==
        some (hg.cells.x, hg.cells.y + hg.cells.h - 1)) ""
@@ -64,7 +67,8 @@ def popups (check : Check) : IO Unit := do
     (sg.box.w == 430 && sg.itemH == g.cellH / 100 && sg.rows == 3 && sg.box.h == 3 * sg.itemH + 2)
         s!"{repr sg.box}"
   check
-      "V5 suggest: kind codicons (method purple, event orange), the typed `su` bold, the focused row's outline"
+      "V5 suggest: kind codicons (method purple, event orange), the typed `su` bold, the focused \
+            row's outline"
     (ops.any (fun | .icon cp _ _ 16 col _ =>
                     cp == Codicon.cp "symbol-method" && col == .rgb 0xB1 0x80 0xD7 | _ => false) &&
      ops.any (fun | .icon cp _ _ 16 col _ =>
@@ -78,7 +82,8 @@ def popups (check : Check) : IO Unit := do
         ""
   let r1 := PxHover.rowRect sg 1
   check
-      "V5 suggest: a point on row 1 is the reducer's row 1; targets suggest.row:1, suggest.item:succ"
+      "V5 suggest: a point on row 1 is the reducer's row 1; targets suggest.row:1, \
+            suggest.item:succ"
     ((VM.Hit.Map.of s1).cellAt? (r1.x + 40) (r1.y + 5) true ==
         some (sg.cells.x + 1, sg.cells.y + 1) &&
      PxTargets.find? s1 "suggest.item:succ" == some r1 &&
@@ -86,7 +91,8 @@ def popups (check : Check) : IO Unit := do
   -- the mono text op through the stub: weight + 1000
   let (rr, b) ← pxShell 1440 900
   b.drawUiText 10 10 "abc" 12 0xFFFFFFFF (PxHover.mono + 400)
-  check "V5 mono text: the stub logs the editor font's weight" ((← rr.log.get).any (·.endsWith "1400 ffffffff \"abc\"") ||
+  check "V5 mono text: the stub logs the editor font's \
+        weight" ((← rr.log.get).any (·.endsWith "1400 ffffffff \"abc\"") ||
     (← rr.log.get).any fun l => (l.splitOn " 1400 ").length > 1) ""
 
 def panes (check : Check) : IO Unit := do

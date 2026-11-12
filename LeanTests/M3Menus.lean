@@ -105,7 +105,8 @@ def part1 (check : Check) : IO Unit := do
       (MenuTree.names ==
         #["File", "Edit", "View", "Go", "Lean", "Git", "Blueprint", "Terminal", "Help"]) ""
   check
-      "M3 Lean = Build Project, Cancel Build, Restart Engine | Quick Fix…, Show Hover, Rename Symbol | Comparator: Audit, Compare With… | Scratchpad"
+      "M3 Lean = Build Project, Cancel Build, Restart Engine | Quick Fix…, Show Hover, Rename \
+            Symbol | Comparator: Audit, Compare With… | Scratchpad"
     (titlesOf "Lean" ==
         #["Build Project", "Cancel Build", "Restart Engine", "", "Quick Fix…", "Show Hover",
           "Rename Symbol", "",
@@ -116,26 +117,32 @@ def part1 (check : Check) : IO Unit := do
   check "M3 Terminal = New Shell, Kill Shell, Toggle Terminal"
       (titlesOf "Terminal" == #["New Shell", "Kill Shell", "Toggle Terminal"]) ""
   check
-      "M3 Blueprint = Build, Build and Serve, Stop Server | Open, Open in Web View, Open in Browser, Reveal in Blueprint | Ready to Prove, Sorry Tracker"
+      "M3 Blueprint = Build, Build and Serve, Stop Server | Open, Open in Web View, Open in \
+            Browser, Reveal in Blueprint | Ready to Prove, Sorry Tracker"
     (titlesOf "Blueprint" ==
         #["Build", "Rebuild (force)", "Build and Serve", "Stop Server", "", "Open",
           "Open in Web View", "Open in Browser", "Reveal in Blueprint", "", "Ready to Prove",
           "Sorry Tracker"]) ""
   let edit := titlesOf "Edit"
   check
-      "M3 Edit: Replace One / All, Toggle Match Case, Run Last Search Again, Duplicate / Move Line, Trigger Completion; no Quick Fix"
+      "M3 Edit: Replace One / All, Toggle Match Case, Run Last Search Again, Duplicate / Move \
+            Line, Trigger Completion; no Quick Fix"
     (["Replace One", "Replace All", "Find: Toggle Match Case", "Run Last Search Again",
           "Duplicate Line", "Move Line Up", "Move Line Down", "Trigger Completion"].all
           edit.contains &&
      !edit.contains "Quick Fix…") s!"{edit}"
   let view := titlesOf "View"
   check
-      "M3 View: Pin / Unpin Infoview, Error Lens, Unicode Abbreviations, Scrollbars, the theme group, the image commands, the split group; no Build"
+      "M3 View: Pin / Unpin Infoview, Error Lens, Unicode Abbreviations, Scrollbars, the theme \
+            group, the image commands, the split group; no Build"
     (["Pin / Unpin Infoview", "Error Lens", "Unicode Abbreviations", "Scrollbars", "Color Theme…",
           "Color Theme Editor", "Save Theme", "Dark+ Theme",
-      "Dark Theme (16 Colours)", "Light+ Theme", "Custom Theme (theme.conf)", "Change Language Mode…", "Image: Fit to Window", "Image: Actual Size",
-      "Welcome", "Split Editor Right", "Join Editors", "Focus First Editor Group", "Focus Second Editor Group", "Focus Other Editor Group",
-      "Move Tab to Other Group", "Open to the Side", "Open URL in Web View…", "Close Web View"].all view.contains &&
+      "Dark Theme (16 Colours)", "Light+ Theme", "Custom Theme (theme.conf)", "Change Language \
+            Mode…", "Image: Fit to Window", "Image: Actual Size",
+      "Welcome", "Split Editor Right", "Join Editors", "Focus First Editor Group", "Focus Second \
+            Editor Group", "Focus Other Editor Group",
+      "Move Tab to Other Group", "Open to the Side", "Open URL in Web View…", "Close Web \
+            View"].all view.contains &&
      !view.contains "Build Project" && !view.contains "Cancel Build" &&
      !view.contains "Redraw Screen") s!"{view}"
   let go := titlesOf "Go"
@@ -144,10 +151,12 @@ def part1 (check : Check) : IO Unit := do
         go.contains "Go to File…") s!"{go}"
   let file := titlesOf "File"
   check
-      "M3 File: Revert File, the Explorer group, Copy Path, Reveal in Sidebar, Close Other Tabs; no Quit in the bar (the app menu has it)"
+      "M3 File: Revert File, the Explorer group, Copy Path, Reveal in Sidebar, Close Other Tabs; \
+            no Quit in the bar (the app menu has it)"
     (["Revert File", "Explorer: New File…", "Explorer: New Folder…", "Explorer: Rename…",
           "Explorer: Delete…", "Explorer: Refresh", "Copy Path",
-      "Reveal in Sidebar", "Close Other Tabs"].all file.contains && !file.contains "Quit") s!"{file}"
+      "Reveal in Sidebar", "Close Other \
+            Tabs"].all file.contains && !file.contains "Quit") s!"{file}"
   -- separators: never first, last or doubled in the bar's menus; titles unique per menu
   let tidy := MenuTree.names.all fun n =>
     let ts := titlesOf n
@@ -160,7 +169,8 @@ def part1 (check : Check) : IO Unit := do
       ((tuiTitles "File").back? == some "Quit" && !(tuiTitles "File").contains "" &&
     !((MenuTree.items true "File").map (·.title)).contains "Quit") s!"{tuiTitles "File"}"
   check
-      "M3 ≡ View (TUI): no Zoom / Scrollbars / Web View, ends with Redraw Screen; the GUI's has Zoom and no Redraw"
+      "M3 ≡ View (TUI): no Zoom / Scrollbars / Web View, ends with Redraw Screen; the GUI's has \
+            Zoom and no Redraw"
     (!(tuiTitles "View").contains "Zoom In" && !(tuiTitles "View").contains "Scrollbars" &&
         !(tuiTitles "View").contains "Close Web View" &&
      (tuiTitles "View").back? == some "Redraw Screen" &&
@@ -215,7 +225,8 @@ def part1 (check : Check) : IO Unit := do
 def part2 (check : Check) : IO Unit := do
   -- 4. the terminal's command-bar default
   check
-      "M3 barPrefs: the terminal gets the bar at 100+ columns whatever IDEIL_CHROME says; off still disables; the GUI unchanged"
+      "M3 barPrefs: the terminal gets the bar at 100+ columns whatever IDEIL_CHROME says; off \
+            still disables; the GUI unchanged"
     (State.barPrefs none none false == (true, 100) && State.barPrefs none (some "off") false ==
         (true, 100) && State.barPrefs none (some "on") false == (true, 100) &&
      State.barPrefs (some "off") none false == (false, 0) &&
@@ -260,7 +271,8 @@ def part2 (check : Check) : IO Unit := do
     some (⟨6, 1, 11, 9⟩ : Rect)) s!"{repr (menuRect m2)} {menuTitles m2}"
   let scr2 := render m2 120 40
   check
-      "M3 draw: the parent and the submenu side by side (`Lean` then `Build Project` on row 5), `Restart Engine` on row 7"
+      "M3 draw: the parent and the submenu side by side (`Lean` then `Build Project` on row 5), \
+            `Restart Engine` on row 7"
     (((scr2.rowText 5).splitOn "Lean").length > 1 &&
         ((scr2.rowText 5).splitOn "Build Project").length > 1 &&
         ((scr2.rowText 7).splitOn "Restart Engine").length > 1 &&
@@ -348,7 +360,8 @@ def part3 (check : Check) : IO Unit := do
   let t := tui
   let (p1, _) := evs t (click 9 39 .right)
   check
-      "M3 status right press (TUI, plain bar, at 9): Problems / Build / Terminal / Search / Audit / Sorries / Scratchpad / Key Reference above the bar"
+      "M3 status right press (TUI, plain bar, at 9): Problems / Build / Terminal / Search / Audit \
+            / Sorries / Scratchpad / Key Reference above the bar"
     (menuTitles p1 ==
         ["Problems", "Build", "Terminal", "Search", "Audit", "Sorries", "Scratchpad",
           "Key Reference"] &&
@@ -356,7 +369,8 @@ def part3 (check : Check) : IO Unit := do
      s!"{repr (menuRect p1)} {menuTitles p1}"
   let scrP := render p1 120 40
   check
-      "M3 draw: the panel menu's rows above the bar (`Problems` on row 31, `Key Reference` on row 38)"
+      "M3 draw: the panel menu's rows above the bar (`Problems` on row 31, `Key Reference` on row \
+            38)"
     ((scrP.rowText 31).startsWith "          Problems" &&
         (scrP.rowText 38).startsWith "          Key Reference") (scrP.rowText 31)
   let (p2, _) := evs p1 (click (menuCell p1 "Problems").1 (menuCell p1 "Problems").2)
@@ -470,7 +484,8 @@ def part4 (check : Check) : IO Unit := do
   let scr1 := render t1 120 40
   let scr2 := render t2 120 40
   check
-      "M3 pty: the rows the scenario expects (row 1 `   1   File      IO Unit := pure ()`, row 5 `Lean  Build Project`, row 13 `Scratchpad`)"
+      "M3 pty: the rows the scenario expects (row 1 `   1   File      IO Unit := pure ()`, row 5 \
+            `Lean  Build Project`, row 13 `Scratchpad`)"
     ((scr1.rowText 1).startsWith "   1   File      IO Unit := pure ()" &&
         (scr1.rowText 5).startsWith "       Lean" &&
         (scr1.rowText 8).startsWith "       Terminal" &&

@@ -54,7 +54,8 @@ def run (check : Check) : IO Unit := do
   check "V1 stub: one log line per primitive"
     (log == #["ui clear", "ui rect 0 0 10 5 010203ff", "ui round 1 1 4 4 ff000080 r3",
           "ui stroke 2 2 6 6 0000ffff r4 t1",
-      "ui line 0 9 10 9 t2 00ff00ff", "ui text 3 4 12 700 ccccccff \"Ln 1\"", "ui icon ec6f 5 6 16 ffffffff",
+      "ui line 0 9 10 9 t2 00ff00ff", "ui text 3 4 12 700 ccccccff \"Ln 1\"", "ui icon ec6f 5 6 16 \
+            ffffffff",
       "ui clip 0 0 8 8", "ui unclip"]) s!"{log}"
   frame b (some scr) scr
   check "V1 stub: unchanged chrome is not resent" ((← Stub.take r).all (!·.startsWith "ui ")) ""
@@ -153,7 +154,8 @@ def run (check : Check) : IO Unit := do
   let pk := PxChrome.segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW .packed
   let (lg, rg) := PxChrome.groups (PxChrome.pieces (statusText s))
   check
-      "V3 packed: left group from x 15, 6 apart (label margins), the right group ends 15 from the edge, no `|`"
+      "V3 packed: left group from x 15, 6 apart (label margins), the right group ends 15 from the \
+            edge, no `|`"
     (pk.size == lg.size + rg.size && pk[0]!.x == 15 && !pk.any (·.text == "|") &&
      (List.range (lg.size - min lg.size 1)).all
      (fun i => pk[i]!.x + pk[i]!.w + 6 == pk[i + 1]!.x) &&

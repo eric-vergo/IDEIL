@@ -146,14 +146,16 @@ def part3 (check : Check) : IO Unit := do
       ThemeSpec.ofTextReport
       "\ttoken.keyword\t=\t#0000ff  italic \n   # indented comment\nname = a=b\n"
   check
-      "T1 theme.conf: tabs and blanks around = and in the value, indented comments, a name holding ="
+      "T1 theme.conf: tabs and blanks around = and in the value, indented comments, a name holding \
+            ="
     (t.get .tokKeyword == { fg := .rgb 0 0 255, italic := true } && t.name == "a=b" && tb.isEmpty)
         s!"{tb}"
   let (d, _) := ThemeSpec.ofTextReport "token.keyword = #111111\ntoken.keyword = #222222 bold\n"
   check "T1 theme.conf: the last of duplicate keys wins"
     (d.get .tokKeyword == { fg := .rgb 0x22 0x22 0x22, bold := true }) ""
   let bad :=
-      "token.keyword = #abc\n\nradius = 3px\ntoken.comment = idx:256\neditor.selection = bg:#264F78 wobbly\nnot a line\nfoo.bar = #FFFFFF\n"
+      "token.keyword = #abc\n\nradius = 3px\ntoken.comment = idx:256\neditor.selection = \
+            bg:#264F78 wobbly\nnot a line\nfoo.bar = #FFFFFF\n"
   let (b, bb) := ThemeSpec.ofTextReport bad
   check
       "T1 theme.conf: refused values are reported by 1-based line (blank lines counted), slots kept"

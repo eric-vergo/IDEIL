@@ -130,13 +130,15 @@ def run (check : Check) : IO Unit := do
   let fg (sl : ThemeSlot) := (d.get sl).fg
   let bg (sl : ThemeSlot) := (d.get sl).bg
   check
-      "V2: Dark 2026 editor #BBBEBF on #121314, gutter #858889, current line #242526, selection #276782DD → #245C73"
+      "V2: Dark 2026 editor #BBBEBF on #121314, gutter #858889, current line #242526, selection \
+            #276782DD → #245C73"
     (fg .editor == hexOf "#BBBEBF" && bg .editor == hexOf "#121314" && fg .gutter ==
         hexOf "#858889" &&
      bg .currentLineBg == hexOf "#242526" && bg .selection == hexOf "#245C73" && fg .cursor ==
      hexOf "#BBBEBF") ""
   check
-      "V2: Dark 2026 Lean tokens as VS Code shows them (keyword #FF7B72, comment #8B949E, string #A5D6FF, number #B5CEA8, attribute #569CD6, sorry #FFA198 italic)"
+      "V2: Dark 2026 Lean tokens as VS Code shows them (keyword #FF7B72, comment #8B949E, string \
+            #A5D6FF, number #B5CEA8, attribute #569CD6, sorry #FFA198 italic)"
     (fg .tokKeyword == hexOf "#FF7B72" && fg .tokHashCommand == hexOf "#FF7B72" && fg .tokInterp ==
         hexOf "#FF7B72" &&
      fg .tokComment == hexOf "#8B949E" && fg .tokDocComment == hexOf "#8B949E" && fg .tokString ==
@@ -149,7 +151,8 @@ def run (check : Check) : IO Unit := do
     (fg .semFunction == hexOf "#D2A8FF" && fg .semVariable == hexOf "#C9D1D9" && fg .semProperty ==
         hexOf "#C9D1D9") ""
   check
-      "V2: Dark 2026 chrome (tabs, sidebar, status, borders, accent, activity bar, lists, input, button, badge)"
+      "V2: Dark 2026 chrome (tabs, sidebar, status, borders, accent, activity bar, lists, input, \
+            button, badge)"
     (bg .tabBar == hexOf "#191A1B" && fg .tabActive == hexOf "#BFBFBF" && bg .tabActive ==
         hexOf "#121314" &&
      fg .tabUnderline == hexOf "#3994BC" && bg .sidebar == hexOf "#191A1B" && fg .status ==
@@ -164,7 +167,8 @@ def run (check : Check) : IO Unit := do
      hexOf "#202122" &&
      bg .statusItemHoverBg == hexOf "#323233" && fg .focusBorder == hexOf "#2F708C") ""
   check
-      "V2: Dark 2026 diagnostics (registry #F14C4C / #CCA700 / #59A4F9 underlined), git, terminal ANSI"
+      "V2: Dark 2026 diagnostics (registry #F14C4C / #CCA700 / #59A4F9 underlined), git, terminal \
+            ANSI"
     (fg .diagError == hexOf "#F14C4C" && (d.get .diagError).underline && fg .diagWarning ==
         hexOf "#CCA700" &&
      fg .diagInfo == hexOf "#59A4F9" && fg .msgError == hexOf "#F48771" && fg .gitAdded ==

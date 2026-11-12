@@ -246,7 +246,8 @@ def run (check : Check) : IO Unit := do
         !(q12.items.any (·.detail.endsWith "recently used")) &&
      !(q12.items.any (·.detail.endsWith "other commands")) && s13.overlay.isNone) ""
   match Script.parse "menu View Command Palette…" with
-  | .ok steps => check "W3 script parse: menu View Command Palette…" (steps == #[.input #[.app (.command .palette)]]) ""
+  | .ok steps => check "W3 script parse: menu View Command \
+        Palette…" (steps == #[.input #[.app (.command .palette)]]) ""
   | .error e => check "W3 script parse" false e
 
 end W3Mru

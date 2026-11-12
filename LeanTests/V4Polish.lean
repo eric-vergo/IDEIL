@@ -31,7 +31,8 @@ def run (check : Check) : IO Unit := do
       | some (c, _) => (s.tabAt l.tabBar.x c) == some (t.i, false)
       | none => false
   check
-      "V4 tabs: a point anywhere on a packed tab (but its close button) → that tab's cells, not its ×" ok ""
+      "V4 tabs: a point anywhere on a packed tab (but its close button) → that tab's cells, not \
+            its ×" ok ""
   -- the hover pill: inset 2, radius 4, 6 % of the foreground over the strip
   let t3 := st.tabs[3]!
   let sh := { s with hoverPt := some (t3.x + 10, st.rect.y + 10) }

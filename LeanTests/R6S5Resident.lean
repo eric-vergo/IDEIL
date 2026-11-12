@@ -50,13 +50,18 @@ def fakeLake (log : System.FilePath) : String :=
   "echo 'vbp resident: done exit=0 mode=full ms=5 chapters='\n" ++
   "while read -r line; do\n" ++
   s!"  echo \"request $line\" >> '{log}'\n" ++
-  "  if [ -e RESTART ]; then rm -f RESTART; echo 'vbp resident: restart (lakefile.toml changed)'; exit 3; fi\n" ++
+  "  if [ -e RESTART ]; then rm -f RESTART; echo 'vbp resident: restart (lakefile.toml changed)'; \
+        exit 3; fi\n" ++
   "  if [ -e SLOW ]; then sleep 30; fi\n" ++
-  "  case \"$line\" in prepare*) echo 'vbp resident: Book.Chapter: setup 1 ms, elaboration 2 ms'; echo 'vbp resident: done exit=0 mode=prepare ms=3 chapters=Book.Chapter'; continue ;; esac\n" ++
-  "  if [ -e FAIL ]; then echo 'error: blueprint/Chapter.lean:2:1: FAIL'; echo 'vbp resident: done exit=1 mode=chapters ms=3 chapters=Book.Chapter'; continue; fi\n" ++
+  "  case \"$line\" in prepare*) echo 'vbp resident: Book.Chapter: setup 1 ms, elaboration 2 ms'; \
+        echo 'vbp resident: done exit=0 mode=prepare ms=3 chapters=Book.Chapter'; continue ;; \
+              esac\n" ++
+  "  if [ -e FAIL ]; then echo 'error: blueprint/Chapter.lean:2:1: FAIL'; echo 'vbp resident: done \
+        exit=1 mode=chapters ms=3 chapters=Book.Chapter'; continue; fi\n" ++
   "  case \"$line\" in\n" ++
   "    'build --full') echo 'vbp resident: done exit=0 mode=full ms=9 chapters=' ;;\n" ++
-  "    *) echo 'vbp resident: elaborating Book.Chapter in-process'; echo 'vbp resident: done exit=0 mode=chapters ms=2 chapters=Book.Chapter' ;;\n" ++
+  "    *) echo 'vbp resident: elaborating Book.Chapter in-process'; echo 'vbp resident: done \
+        exit=0 mode=chapters ms=2 chapters=Book.Chapter' ;;\n" ++
   "  esac\n" ++
   "done\n"
 

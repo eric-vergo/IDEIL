@@ -439,7 +439,8 @@ def externalTests (check : Check) (dir : System.FilePath) : IO Unit := do
   let lines ← logLines log
   check "engine client: external messages, ids and their order"
     (lines == ["initialize 0", "initialized", "textDocument/didOpen",
-      "textDocument/waitForDiagnostics 1", "response r1 null", "$/lean/plainGoal 2", "$/cancelRequest",
+      "textDocument/waitForDiagnostics 1", "response r1 null", "$/lean/plainGoal \
+            2", "$/cancelRequest",
       "shutdown 3", "exit", "bye"]) s!"{lines}"
   check "engine client: external orderly shutdown needs no kill" (ms < 1500) s!"{ms} ms"
   -- a server that ignores `exit`: killed once the exit wait is over

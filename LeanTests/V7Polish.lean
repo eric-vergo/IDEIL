@@ -38,7 +38,8 @@ def tree (check : Check) : IO Unit := do
   let (sn, _) := cmd s .treeNewFile
   let ti := sn.treeInline?
   check
-      "V7 tree: New File… opens the input in the tree after the folder's sub-folders (row 2, inserted, depth 1)"
+      "V7 tree: New File… opens the input in the tree after the folder's sub-folders (row 2, \
+            inserted, depth 1)"
     (ti.map (fun t => (t.row, t.inserted, t.depth, t.isDir)) == some (2, true, 1, false))
         s!"{repr ti}"
   check "V7 tree: no centred quick input (no pick box, no pick target), the tree.input target"
@@ -55,14 +56,16 @@ def tree (check : Check) : IO Unit := do
     ((PxChrome.cursor? sn).any fun (x, _) => x < (l.px.get!).sidebar.x + (l.px.get!).sidebar.w) ""
   let sf0 := { sn with focus := .sidebar }
   check
-      "V7 sweep: while the inline input is open the tree's selection has no focus ring (the input has the one)"
+      "V7 sweep: while the inline input is open the tree's selection has no focus ring (the input \
+            has the one)"
     (!(PxSide.sidebarOps sf0 l.px.get!).any fun | .stroke _ _ _ 22 _ 1 0 _ => true | _ => false) ""
   -- a duplicate: VS Code's message, the error colours, Enter keeps the input open
   let sd := typeIn sn "README.md"
   check "V7 tree: a duplicate name shows VS Code's message (an error)"
     (sd.treeInlineMsg? ==
         some
-        ("A file or folder **README.md** already exists at this location. Please choose a different name.", true)) s!"{sd.treeInlineMsg?}"
+        ("A file or folder **README.md** already exists at this location. Please choose a \
+              different name.", true)) s!"{sd.treeInlineMsg?}"
   let ops := PxSide.sidebarOps sd l.px.get!
   check "V7 tree: the message box in inputValidation.errorBackground / errorBorder, the name bold"
     (ops.any (fun | .rect _ _ _ _ c 0 _ => c == .rgb 0x3A 0x1D 0x1D | _ => false) &&
@@ -120,7 +123,8 @@ def split (check : Check) : IO Unit := do
   let s := fit s.syncPanePts
   let some p := (layout s).px | check "V7 split: px" false ""; return
   check
-      "V7 split: the even split is point-exact: the border half the groups' room from their right edge"
+      "V7 split: the even split is point-exact: the border half the groups' room from their right \
+            edge"
     (p.splitCol > 0 && p.splitRightPt == p.splitRoom / 2 && p.splitX + p.splitRightPt ==
         p.splitX + p.splitRoom / 2) s!"{p.splitCol} {p.splitX} {p.splitRoom}"
   let ts := PxFrame.tiles s
@@ -129,7 +133,8 @@ def split (check : Check) : IO Unit := do
   let tl := match t1, t2 with | some a, some b =>
                                 if a.x < b.x then some (a, b) else some (b, a) | _, _ => none
   check
-      "V7 split: the left group's cells end before the border, the right group's start one point after it"
+      "V7 split: the left group's cells end before the border, the right group's start one point \
+            after it"
     (tl.any fun (a, b) => a.x + a.src.w * p.geom.cellW / 100 ≤ p.splitX && b.x == p.splitX + 1)
         s!"{repr (ts.map fun t => (t.name, t.x, t.src.x, t.src.w))} {p.splitX} {p.geom.cellW} {p.splitRoom} {s.cols} {repr (layout s).splitBorder}"
   check "V7 split: the sash target is at the border"
@@ -201,7 +206,8 @@ def search (check : Check) : IO Unit := do
       PxPanelList.twistieEvents ss
       #[{ kind := .press, button := .left, col := 0, row := 0, pt := some tw.centre }]
   check
-      "V7 search: a press on a file's twistie collapses it (its rows go, chevron-right), the press taken"
+      "V7 search: a press on a file's twistie collapses it (its rows go, chevron-right), the press \
+            taken"
     (rest.isEmpty && sc.listCollapsed.size == 1 && (PxPanelList.drows sc).size == 3 &&
      (PxPanelList.ops sc).any
      (fun | .icon c _ _ 16 _ _ => c == Codicon.cp "chevron-right" | _ => false))
@@ -220,7 +226,8 @@ def sample (check : Check) : IO Unit := do
   let te := (Command.run .openThemeEditor s).1
   let ops := PxThemeSample.ops te
   check
-      "V7 sample: the mini infoview's section head is the pane's (UI font 13, chevron, the goal count bold)"
+      "V7 sample: the mini infoview's section head is the pane's (UI font 13, chevron, the goal \
+            count bold)"
     (ops.any (· matches .text _ _ "Tactic state" 13 _ 400 _) &&
         ops.any (· matches .text _ _ "1 goal" 13 _ 600 _) &&
      ops.any (fun | .icon c _ _ 16 _ _ => c == Codicon.cp "chevron-down" | _ => false))
@@ -253,7 +260,8 @@ def output (check : Check) : IO Unit := do
   let ops := PxPanelList.linkOps sh
   let c := (sh.theme.get .linkActive).fg
   check
-      "V7 output: under the pointer: the label in editorLink.activeForeground (the editor font), underlined"
+      "V7 output: under the pointer: the label in editorLink.activeForeground (the editor font), \
+            underlined"
     (ops.any (fun | .text _ _ "P/Bad.lean:6:8" _ c' 1400 _ => c' == c | _ => false) &&
      ops.any (fun | .rect _ _ w 1 c' _ _ => w == r.w && c' == c | _ => false)) ""
 

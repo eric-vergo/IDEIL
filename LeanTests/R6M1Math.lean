@@ -124,14 +124,16 @@ def scanAndApprox (check : Check) : IO Unit := do
   let lines := (doc.splitOn "\n").toArray
   let sp := (scanLines .lean lines).flatten
   check
-      "R6M1 fixture Doc.lean: 9 spans (inline, display, paren, bracket, multi-line, docstring, comments, Verso role), none in the string"
+      "R6M1 fixture Doc.lean: 9 spans (inline, display, paren, bracket, multi-line, docstring, \
+            comments, Verso role), none in the string"
     (sp.size == 9 && (sp.filter (·.display)).size == 3 && !(sp.any (·.line == 17)) &&
      sp.any (fun s => s.line == 7 && s.stopLine == 9) && sp.any (·.delim == .versoInline))
      (showSpans #[sp])
   let md ← IO.FS.readFile "tests/fixtures/math/Notes.md"
   let sp := (scanLines .markdown (md.splitOn "\n").toArray).flatten
   check
-      "R6M1 fixture Notes.md: inline, paren, a block over lines, one-line display, bracket; nothing in code"
+      "R6M1 fixture Notes.md: inline, paren, a block over lines, one-line display, bracket; \
+            nothing in code"
     (sp.size == 5 && (sp.filter (·.display)).size == 3 &&
         !(sp.any fun s => has s.tex "HOME" || has s.tex "not math")) (showSpans #[sp])
   let ch ← IO.FS.readFile "tests/fixtures/math/Chapter.lean"
@@ -167,7 +169,8 @@ def mapChecks (check : Check) : IO Unit := do
       if m.cells != listWidth (t.toList.drop origin) then same := false; bad :=
           s!"cells {t} {origin}"
   check
-      "R6M1 map: the identity map equals the old inline formulas (toDisplay, toBuffer at frac 0/10/50/90, cells)" same bad
+      "R6M1 map: the identity map equals the old inline formulas (toDisplay, toBuffer at frac \
+            0/10/50/90, cells)" same bad
   -- concealed spans with wide glyphs around them
   let t := "-- 漢 $x^2$ and $\\alpha$ é漢 $$y$$ end"
   let spans := (scanLines .lean #[t]).getD 0 #[]
@@ -232,7 +235,8 @@ def textRow (s : State) (scr : Screen) (r : Nat) : String :=
 
 def editorChecks (check : Check) : IO Unit := do
   let src :=
-      "def a := 1\n-- the square $x^2$ here\n/-- $$\\sum_i i$$ -/\ndef b := 2\n-- 1234567890123456789012345"
+      "def a := 1\n-- the square $x^2$ here\n/-- $$\\sum_i i$$ -/\ndef b := 2\n-- \
+            1234567890123456789012345"
   let s := (tui "/tmp/m1/A.lean" src).prepareFrame
   let off := (tui "/tmp/m1/A.lean" src (on := false)).prepareFrame
   let scr := render s s.cols s.rows
@@ -298,7 +302,8 @@ def editorChecks (check : Check) : IO Unit := do
   let u0 := at' s ⟨4, 21⟩
   let u1 := key (key (key u0 .up) .up) .up
   check
-      "R6M1 up: onto the line with the formula at the same display column (buffer column 21 + 4 concealed)"
+      "R6M1 up: onto the line with the formula at the same display column (buffer column 21 + 4 \
+            concealed)"
     (u1.buf.cur == ⟨1, 24⟩) s!"{repr u1.buf.cur}"
   let u3 := key (key (key u1 .down) .down) .down
   check "R6M1 down again: back to the column it started from" (u3.buf.cur == ⟨4, 21⟩)

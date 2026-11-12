@@ -84,7 +84,8 @@ def keyChecks (check : Check) : IO Unit := do
         MathImg.rowsFor 37 1800 == 3) ""
 
 def src : String :=
-    "def a := 1\n-- the square $x^2$ here\n/-- $$\\sum_i i$$ -/\ndef b := 2\n-- bad $\\frac{1$ end\n"
+    "def a := 1\n-- the square $x^2$ here\n/-- $$\\sum_i i$$ -/\ndef b := 2\n-- bad $\\frac{1$ \
+          end\n"
 
 def reducerChecks (check : Check) : IO Unit := do
   let s := gui src
@@ -108,12 +109,14 @@ def reducerChecks (check : Check) : IO Unit := do
     ((textRow s2 (render s2 s2.cols s2.rows) 1).startsWith "-- the square     here")
         (textRow s2 (render s2 s2.cols s2.rows) 1)
   check
-      "R6M2 view: an inline image (place 1) and a display block image (place 2), clipped to the text area"
+      "R6M2 view: an inline image (place 1) and a display block image (place 2), clipped to the \
+            text area"
     (ims.size == 2 && ims.any (·.place == 1) && ims.any (·.place == 2) && ims.all (·.pt) &&
         ims.all (·.clip.isSome)) s!"{repr ims}"
   let raw := (render s2 s2.cols s2.rows).images
   check
-      "R6M2 view: the inline image covers the span's 3 cells on its row, the block 2 rows below line 3"
+      "R6M2 view: the inline image covers the span's 3 cells on its row, the block 2 rows below \
+            line 3"
     (raw.any (fun d => d.place == 1 && d.x == t.x + 14 && d.y == t.y + 1 && d.w == 3 && d.h == 1) &&
      raw.any (fun d => d.place == 2 && d.y == t.y + 3 && d.h == 2)) s!"{repr raw}"
   check "R6M2 rows: the block takes its bitmap's rows (line 4 two rows further down)"

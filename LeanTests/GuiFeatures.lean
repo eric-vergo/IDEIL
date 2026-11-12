@@ -288,8 +288,10 @@ def run (check : Check) : IO Unit := do
     -- 14. QA-0 script driver: every step kind parses; on the stub the wrapper injects the events,
     -- honours `wait`, resizes, logs the shot, and the quit becomes the close button
     let src :=
-        "# all step kinds\nwait 300\nkey C-s\nkey <F9>\nkey S-F10\nkey A-Grave\nkey Enter\nkey Esc\n\
-      key C-=\nkey C-Home\ntype a \\b\nmouse press 3 4 left 2\nmouse release 3 4\nmouse drag 5 4 right\n\
+        "# all step kinds\nwait 300\nkey C-s\nkey <F9>\nkey S-F10\nkey A-Grave\nkey Enter\nkey \
+              Esc\n\
+      key C-=\nkey C-Home\ntype a \\b\nmouse press 3 4 left 2\nmouse release 3 4\nmouse drag 5 4 \
+            right\n\
       mouse wheel 1 2 -3\nmove 7 8\nresize 90 20\nshot /tmp/x.png\nquit\n"
     match Script.parse src with
     | .error e => check "script: parses every step kind (QA-0)" false e
@@ -472,7 +474,8 @@ def run (check : Check) : IO Unit := do
     let eh : UIHyp := { names := #["n", "m"], type := "Nat", typeSpans := #[#[natSp]] }
     let eg : UIGoals := { goals := #[{ type := "n = m", hyps := #[eh] }] }
     let es0 :=
-        { stateOf "theorem t (n m : Nat) : n = m := by\n  sorry\n" 100 30 with isGui := true }.initTheme {}
+        { stateOf "theorem t (n m : Nat) : n = m := by\n  \
+              sorry\n" 100 30 with isGui := true }.initTheme {}
     let es := (es0.applyEngineUpdate { goals := some (eg, ⟨1, 2⟩) }).setShowGoals true
     let el := layout es
     let er := fr es

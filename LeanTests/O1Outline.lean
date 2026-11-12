@@ -66,7 +66,8 @@ def run (check : Check) : IO Unit := do
     (mine == theirs) s!"{mine}\nvs\n{theirs}"
   -- 2. nesting, named / anonymous sections, `end` matching
   let nest := syms
-      "namespace A.B\ndef x := 1\nend A.B\nnamespace C\nsection\ntheorem t : True := trivial\nend\nsection S\nnamespace D\ndef y := 2\nend D\nend S\nend C\ndef z := 3\n"
+      "namespace A.B\ndef x := 1\nend A.B\nnamespace C\nsection\ntheorem t : True := \
+            trivial\nend\nsection S\nnamespace D\ndef y := 2\nend D\nend S\nend C\ndef z := 3\n"
   check "O1 scanner: namespace / section nesting and end matching"
     (shape nest == [("A.B", "namespace", 0), ("x", "declaration", 1), ("C", "namespace", 0),
       ("<section>", "section", 1), ("t", "declaration", 2), ("S", "namespace", 1),
@@ -83,16 +84,26 @@ def run (check : Check) : IO Unit := do
      (multi[0]!).range.2 == ⟨3, 7⟩) s!"{shape multi}"
   let unclosed := syms "namespace Open\ndef a := 1\n\n-- trailing comment\n"
   check
-      "O1 scanner: an unclosed namespace runs to the end of the file, a declaration to its last token"
+      "O1 scanner: an unclosed namespace runs to the end of the file, a declaration to its last \
+            token"
     ((unclosed[0]!).range.2 == ⟨3, 19⟩ && (unclosed[1]!).range.2 == ⟨1, 10⟩)
         s!"{unclosed.map (fmtRange ·.range)}"
   -- 3. modifiers and attributes
   let mods := syms
-      "private noncomputable def a := 1\n@[simp, reducible] protected abbrev b := 2\npartial def c : Nat → Nat := c\nunsafe def d := 3\nscoped instance instE : Inhabited Nat := ⟨0⟩\nclass inductive F | mk\ninstance (priority := low) instG : Inhabited Nat := ⟨1⟩\nnonrec theorem h : True := trivial\nopaque o : Nat\naxiom ax : False\nstructure St where\n  x : Nat\nclass Cl (α : Type) where\n  op : α\ninductive Ind\n  | a | b\nlemma l : True := trivial\nexample : True := trivial\ninstance : Inhabited Bool where\n  default := true\ncoinductive Co : Prop\n"
+      "private noncomputable def a := 1\n@[simp, reducible] protected abbrev b := 2\npartial def c \
+            : Nat → Nat := c\nunsafe def d := 3\nscoped instance instE : Inhabited Nat := \
+                  ⟨0⟩\nclass inductive F | mk\ninstance (priority := low) instG : Inhabited Nat := \
+                        ⟨1⟩\nnonrec theorem h : True := trivial\nopaque o : Nat\naxiom ax : \
+                              False\nstructure St where\n  x : Nat\nclass Cl (α : Type) where\n  \
+                                    op : α\ninductive Ind\n  | a | b\nlemma l : True := \
+                                          trivial\nexample : True := trivial\ninstance : Inhabited \
+                                                Bool where\n  default := true\ncoinductive Co : \
+                                                      Prop\n"
   check "O1 scanner: declarations with modifiers / attributes, all keywords"
     (mods.map (·.name) ==
         #["a", "b", "c", "d", "instE", "F", "instG", "h", "o", "ax", "St", "Cl", "Ind", "l",
-      "example", "instance : Inhabited Bool ", "Co"] && mods.all (·.kind == "declaration") && mods.all (·.depth == 0))
+      "example", "instance : Inhabited \
+            Bool ", "Co"] && mods.all (·.kind == "declaration") && mods.all (·.depth == 0))
     s!"{mods.map (·.name)}"
   check "O1 scanner: the range starts at the first modifier / attribute, the selection is the name"
     ((mods[1]!).range.1 == ⟨1, 0⟩ && (mods[1]!).selection == (⟨1, 36⟩, ⟨1, 37⟩) &&
@@ -103,9 +114,12 @@ def run (check : Check) : IO Unit := do
      (ns[0]!).range.1 == ⟨0, 0⟩ && (ns[2]!).range.1 == ⟨3, 0⟩) s!"{shape ns}"
   -- 4. comments, strings, doc comments
   let cs := syms
-      ("-- def fake1 := 0\n/- def fake2 := 0 -/\n/- outer /- nested -/\ntheorem fake3 : True := trivial\n-/\n" ++
-    "/-- doc mentioning\ntheorem fake4 : True := trivial\n-/\ndef real1 : String :=\n  \"line one\ndef fake5 := 0\"\n" ++
-    "def real2 : Char := '\"'\ndef real3 := r#\"raw \"\ndef fake6\"#\ndef real4 := s!\"a{1}b\" -- def fake7\n" ++
+      ("-- def fake1 := 0\n/- def fake2 := 0 -/\n/- outer /- nested -/\ntheorem fake3 : True := \
+            trivial\n-/\n" ++
+    "/-- doc mentioning\ntheorem fake4 : True := trivial\n-/\ndef real1 : String :=\n  \"line \
+          one\ndef fake5 := 0\"\n" ++
+    "def real2 : Char := '\"'\ndef real3 := r#\"raw \"\ndef fake6\"#\ndef real4 := s!\"a{1}b\" -- \
+          def fake7\n" ++
     "/-! module doc\ndef fake8 := 0 -/\ndef real5 := 1 /- def fake9 -/\n  def' := 2\n")
   check "O1 scanner: keywords inside comments, strings, raw strings and doc comments are skipped"
     (cs.map (·.name) == #["real1", "real2", "real3", "real4", "real5"]) s!"{cs.map (·.name)}"
@@ -114,7 +128,8 @@ def run (check : Check) : IO Unit := do
     s!"{fmtRange (cs[0]!).range}"
   -- 5. mutual
   let mu := syms
-      "namespace M\nmutual\n  def even : Nat → Bool\n    | 0 => true\n    | n+1 => odd n\n  def odd : Nat → Bool\n    | 0 => false\n    | n+1 => even n\nend\ndef after := 1\nend M\n"
+      "namespace M\nmutual\n  def even : Nat → Bool\n    | 0 => true\n    | n+1 => odd n\n  def \
+            odd : Nat → Bool\n    | 0 => false\n    | n+1 => even n\nend\ndef after := 1\nend M\n"
   check
       "O1 scanner: mutual blocks list their declarations; their `end` does not close the namespace"
     (shape mu == [("M", "namespace", 0), ("even", "declaration", 1), ("odd", "declaration", 1),
@@ -129,7 +144,8 @@ def run (check : Check) : IO Unit := do
   check "O1b merge: `mutual` declarations kept, in source order, depth from the enclosing namespace"
     (shape muM == shape mu && muM[1]! == mu[1]! && muM[2]! == mu[2]!) s!"{shape muM}"
   let lt := syms
-      "namespace N\nlemma l1 : True := trivial\ntheorem t : True := trivial\nsection\n@[simp] lemma l2 : 1 = 1 := rfl\nend\nend N\nlemma top : True := trivial\n"
+      "namespace N\nlemma l1 : True := trivial\ntheorem t : True := trivial\nsection\n@[simp] \
+            lemma l2 : 1 = 1 := rfl\nend\nend N\nlemma top : True := trivial\n"
   let ltEng := lt.filter (·.name != "l1") |>.filter (·.name != "l2") |>.filter (·.name != "top")
   let ltM := Outline.mergeLean ltEng lt
   check "O1b merge: `lemma`s kept (inside a namespace, an anonymous section, and at the top level)"
@@ -166,7 +182,8 @@ def run (check : Check) : IO Unit := do
     s!"{shape (Outline.mergeLean #[] lt)}"
   -- 6. columns are codepoints; `open … in`, `#check` end a declaration; a tactic `open` does not
   let uc := syms
-      "/-- α β γ -/ theorem t₁.α' : (0 : Nat) = 0 := rfl\nopen Nat in\ntheorem u : True := by\n  open Nat in trivial\n#check u\n"
+      "/-- α β γ -/ theorem t₁.α' : (0 : Nat) = 0 := rfl\nopen Nat in\ntheorem u : True := by\n  \
+            open Nat in trivial\n#check u\n"
   check "O1 scanner: codepoint columns, dotted unicode names, other commands end a declaration"
     (uc.map (·.name) == #["t₁.α'", "u"] && (uc[0]!).selection == (⟨0, 21⟩, ⟨0, 26⟩) &&
      (uc[0]!).range.2 == ⟨0, 49⟩ && (uc[1]!).range.2 == ⟨3, 21⟩) s!"{repr uc}"
