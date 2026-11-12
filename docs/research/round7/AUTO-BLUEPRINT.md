@@ -280,14 +280,16 @@ leanblueprint TeX) and verso-blueprint's own `{includeBlueprintModule}` are the 
 
 ## 9. Staged plan
 
-| Stage | Deliverable | Effort (agent-days) |
+Sizes are relative: S (small), M (medium), L (large); no time estimates.
+
+| Stage | Deliverable | Size (S/M/L) |
 |---|---|---|
-| 1 | extractor in `ideil-engine` (4.35 in-process; `lean --run` script for other toolchains), per-module JSON cache by `.olean` hash, helper walk, status with "unverified", `.ilean` references; tests on the two test projects and a fixture with sorries, axioms, `module` files | 4–6 |
-| 2 | generated site: graph (module clusters, ego graph, build-time layout), node pages with Lean column, API pages per module, search; served by `Ideil.Project.Serve`; `Reveal` / `Lean` button integration; freshness and reload | 6–9 |
-| 3 | LaTeX column: blueprint manifest, leanblueprint TeX scanner, docstring math; the same side-by-side panel in the verso-blueprint fork for real blueprints | 4–6 |
-| 4 | scaffold (*Create from Code*), incl. leanblueprint import | 3–5 |
-| 5 | on-demand semantic highlighting (SubVerso re-elaboration of one module into the cache) and a native graph view in IDEiL (optional, needs a Lean graph layout) | 4–8 |
-| fix | the search bar's behaviour on graph pages (§7), in the Verso fork, once the owner confirms the cause | 0.5 |
+| 1 | extractor in `ideil-engine` (4.35 in-process; `lean --run` script for other toolchains), per-module JSON cache by `.olean` hash, helper walk, status with "unverified", `.ilean` references; tests on the two test projects and a fixture with sorries, axioms, `module` files | M |
+| 2 | generated site: graph (module clusters, ego graph, build-time layout), node pages with Lean column, API pages per module, search; served by `Ideil.Project.Serve`; `Reveal` / `Lean` button integration; freshness and reload | M |
+| 3 | LaTeX column: blueprint manifest, leanblueprint TeX scanner, docstring math; the same side-by-side panel in the verso-blueprint fork for real blueprints | M |
+| 4 | scaffold (*Create from Code*), incl. leanblueprint import | M |
+| 5 | on-demand semantic highlighting (SubVerso re-elaboration of one module into the cache) and a native graph view in IDEiL (optional, needs a Lean graph layout) | M |
+| fix | the search bar's behaviour on graph pages (§7), in the Verso fork, once the owner confirms the cause | S |
 
 ## 10. Scale notes for Mathlib-sized dependencies
 
@@ -311,4 +313,4 @@ case.
   rendered.
 - The extractor API's stability on other 4.x toolchains; the leanblueprint TeX format beyond its
   well-known macros; doc-gen4's setup from its README only.
-- Effort figures are estimates.
+- Sizes are estimates.

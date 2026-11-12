@@ -61,7 +61,7 @@ Round-7 research, agent B (Opus), 2026-11-12, branch `wt-r7b`. Starts from the l
 
 Columns: **purity** (change in the product's Lean share, or in the tooling's), **portability**
 (Windows / Linux), **security** surface, **maintainability**, **upstream** reuse, **cost**
-(agent-days), **performance**, **risk**, **platform integration lost**.
+(S / M / L, relative; no time estimates), **performance**, **risk**, **platform integration lost**.
 
 ### 2.1 The math renderer (KaTeX in a web view → TexMath)
 
@@ -73,7 +73,7 @@ Columns: **purity** (change in the product's Lean share, or in the tooling's), *
 - Maintainability: one KaTeX version instead of two (0.19.1 in the app, 0.16.22 in Verso sites);
   a Lean package with a differential test against KaTeX.
 - Upstream: a reusable Lean package (Verso, blueprint, ProofWidgets-style uses).
-- Cost: 25–40 agent-days to editor parity, 8–12 for the web back end.
+- Cost: L to editor parity, M for the web back end.
 - Performance: 2.4 µs per formula layout (spike) vs 18 ms warm / 717 ms cold today.
 - Risk: the long tail of KaTeX's functions; mitigated by the fallback during migration.
 - Lost: nothing (KaTeX's look is the target).
@@ -90,7 +90,7 @@ Columns: **purity** (change in the product's Lean share, or in the tooling's), *
 - Maintainability: one language; the gates can import the code they check (for instance the layer
   table and the feature registry), so they cannot drift from it.
 - Upstream: a style checker for Mathlib-style Lean in Lean is reusable.
-- Cost: 6–10 agent-days for the gates, 2–3 for five generators.
+- Cost: M for the gates, S for five generators.
 - Performance: `lean --run` 0.19 s (Init only) / 0.63 s (with `Lean`) start-up, measured; the
   style gate today runs "in a second" — a compiled `ideil-gate` executable is faster still, but
   needs a build; a script does not.
@@ -108,7 +108,7 @@ Columns: **purity** (change in the product's Lean share, or in the tooling's), *
 - Maintainability: a font parser (`cmap`, `glyf`/`loca`, `hmtx`, `kern`/`GPOS` basics) and a
   coverage rasteriser: about 1,500–2,000 lines of Lean.
 - Upstream: reusable (TexMath's raster back end, any Lean graphics).
-- Cost: 6–10 agent-days.
+- Cost: M.
 - Performance: rasterising is done once per glyph per size into the atlas; Lean speed is enough
   (a few µs per glyph); hinting is the gap (CoreText does none on macOS anyway).
 - Risk: CJK and emoji fallbacks (CoreText's cascade finds system fonts; a Lean loader needs font
@@ -126,7 +126,7 @@ Columns: **purity** (change in the product's Lean share, or in the tooling's), *
   regions (the plan's diff already knows them: `IdeilGui.plan`) — typing changes a few cells, a
   scroll changes everything; scrolling at 60 Hz needs ~0.9 GB/s of pixel writes in Lean. Not
   measured; a spike is needed before any commitment.
-- Cost: 15–25 agent-days, plus the spike.
+- Cost: L, plus a spike (S).
 - Lost: GPU anti-aliased shapes (re-implemented in Lean), smooth scrolling at high resolution if
   the CPU path is too slow.
 - Verdict: **only after** 2.3, and only with a measured spike; it is the step that would make the
@@ -195,14 +195,16 @@ page runtime modules).
 
 ## 4. Recommended order
 
-| # | Port | Why now | Effort (agent-days) |
+Sizes are relative: S (small), M (medium), L (large); no time estimates.
+
+| # | Port | Why now | Size (S/M/L) |
 |---|---|---|---|
-| 1 | TexMath, stages 1–3 (`TEX-RENDERER.md`) | biggest user-visible win (instant math, hovers next), removes a web view and a KaTeX copy | 19–29 |
-| 2 | gates and five generators as Lean scripts, side by side with the old ones for one round | unblocks Windows CI; one language for the tooling | 8–13 |
-| 3 | Lean font loader and rasteriser behind the existing text API (stb and CoreText paths kept as fallbacks) | portability, identical goldens, TexMath's raster back end | 6–10 |
-| 4 | pty suite driver in Lean with recorded pyte screens; the runners (`qa.sh`, `accept.sh`) as a Lean program | Windows (ConPTY) needs a new driver anyway | 8–12 |
-| 5 | build-time math, graph layout and hovers in the Verso forks | less JS on every page | 10–15 |
-| 6 | (decide after a spike) the Lean software renderer | thin portable shell | spike 2–3, then 15–25 |
+| 1 | TexMath, stages 1–3 (`TEX-RENDERER.md`) | biggest user-visible win (instant math, hovers next), removes a web view and a KaTeX copy | L |
+| 2 | gates and five generators as Lean scripts, side by side with the old ones for one round | unblocks Windows CI; one language for the tooling | L |
+| 3 | Lean font loader and rasteriser behind the existing text API (stb and CoreText paths kept as fallbacks) | portability, identical goldens, TexMath's raster back end | M |
+| 4 | pty suite driver in Lean with recorded pyte screens; the runners (`qa.sh`, `accept.sh`) as a Lean program | Windows (ConPTY) needs a new driver anyway | M |
+| 5 | build-time math, graph layout and hovers in the Verso forks | less JS on every page | L |
+| 6 | (decide after a spike) the Lean software renderer | thin portable shell | spike S, then L |
 
 ## 5. Not worth porting
 

@@ -24,8 +24,8 @@ choose from. Evidence and the throwaway spike are under [`b/`](b/): the layout s
   list (positioned glyphs, rules, paths). Three back ends: glyph runs through the GUI's existing
   text path, the same inside hovers and the infoview, and KaTeX-compatible HTML at site build time
   in the Verso forks.
-- **Effort**: about 25–40 agent-days to parity in the editor (stages 1–4 below), 8–12 more for the
-  web back end in the forks; it can ship in stages behind a fallback to today's KaTeX, so every
+- **Size**: L to parity in the editor (stages 1–4 below, each M), M more for the web back end in
+  the forks (Sizes are relative: S (small), M (medium), L (large); no time estimates.); it can ship in stages behind a fallback to today's KaTeX, so every
   stage is useful on its own.
 
 ### Top three recommendations
@@ -343,16 +343,16 @@ the CI rule "no mismatch on a formula that matched before".
 
 ## 10. Migration from bundled KaTeX, staged
 
-| Stage | Deliverable | Visible effect | Effort (agent-days) |
+| Stage | Deliverable | Visible effect | Size (S/M/L) |
 |---|---|---|---|
 | 0 | spike (done) | — | — |
-| 1 | package skeleton; differential harness on all corpora with recorded expected values; lexer, macro expander, parser of the whole function list (parse trees only), KaTeX's error messages | error squiggles from Lean, synchronously; parity report for acceptance | 6–9 |
-| 2 | layout core: symbols and fonts (all faces, `wide-character`), spacing, styles and sizes, scripts, fractions and `\binom`/`\genfrac`, big operators and limits, accents, `\left…\right` and sized delimiters, `\sqrt` (Path), colour, `\text`, `\operatorname`, phantoms, kerns, rules | — (tests only) | 8–12 |
-| 3 | GUI back end: face loading, glyph / rule / path operations, `prepareFrame` layout, `IDEIL_MATH_ENGINE=lean|katex|auto` (auto: Lean when it accepts and supports the formula, else today's KaTeX path) | editor and Markdown preview draw math without the web view for the supported part; first render instant | 5–8 |
-| 4 | arrays and environments, stretchy arrows and braces, `\xrightarrow`, `\cancel`, `\boxed`, `\tag`, `CD`, the rest of the not-yet list; hovers and infoview | parity on the corpora; math in hovers and infoview | 6–11 |
-| 5 | web back end in the Verso forks (verso, verso-blueprint): build-time HTML, KaTeX CSS + fonts only | manual and blueprint pages without KaTeX JS; one KaTeX version | 8–12 |
-| 6 | remove the web-view renderer: `c/ideil_gui_math.m`, `vendor/katex/page.html`, `katex.min.js`, `MathImg`'s pending protocol | 1 Objective-C file and 1 HTML file fewer in the ledger; 600 KB less | 1–2 |
-| later | OpenType MATH reader; pure-Lean rasteriser; MathML output for accessibility; Unicode-approximation from the parse tree in the TUI | other fonts; no CoreText in the math path; screen readers | 3–6 each |
+| 1 | package skeleton; differential harness on all corpora with recorded expected values; lexer, macro expander, parser of the whole function list (parse trees only), KaTeX's error messages | error squiggles from Lean, synchronously; parity report for acceptance | M |
+| 2 | layout core: symbols and fonts (all faces, `wide-character`), spacing, styles and sizes, scripts, fractions and `\binom`/`\genfrac`, big operators and limits, accents, `\left…\right` and sized delimiters, `\sqrt` (Path), colour, `\text`, `\operatorname`, phantoms, kerns, rules | — (tests only) | M |
+| 3 | GUI back end: face loading, glyph / rule / path operations, `prepareFrame` layout, `IDEIL_MATH_ENGINE=lean|katex|auto` (auto: Lean when it accepts and supports the formula, else today's KaTeX path) | editor and Markdown preview draw math without the web view for the supported part; first render instant | M |
+| 4 | arrays and environments, stretchy arrows and braces, `\xrightarrow`, `\cancel`, `\boxed`, `\tag`, `CD`, the rest of the not-yet list; hovers and infoview | parity on the corpora; math in hovers and infoview | M |
+| 5 | web back end in the Verso forks (verso, verso-blueprint): build-time HTML, KaTeX CSS + fonts only | manual and blueprint pages without KaTeX JS; one KaTeX version | M |
+| 6 | remove the web-view renderer: `c/ideil_gui_math.m`, `vendor/katex/page.html`, `katex.min.js`, `MathImg`'s pending protocol | 1 Objective-C file and 1 HTML file fewer in the ledger; 600 KB less | S |
+| later | OpenType MATH reader; pure-Lean rasteriser; MathML output for accessibility; Unicode-approximation from the parse tree in the TUI | other fonts; no CoreText in the math path; screen readers | M each |
 
 Each stage is shippable: stage 1 already improves errors, stage 3 already removes the cold-start
 cost for most formulas, and stage 5 is independent of stages 3–4.
@@ -388,7 +388,7 @@ cost for most formulas, and stage 5 is independent of stages 3–4.
 ## Not verified
 
 - The spike covers 20 formulas and five constructs; parity of everything else is an estimate, as
-  are all efforts above.
+  are all sizes above.
 - The KaTeX source counts (symbols, macros, modules) are from KaTeX **main** on 2026-11-12, not
   from the 0.19.1 tag IDEiL vendors; `support_table.md`'s supported/unsupported split in
   `b/katex-functions.tsv` is a text heuristic over the "Rendered" / comment cells.

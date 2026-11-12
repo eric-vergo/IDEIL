@@ -124,12 +124,12 @@ version so the forks change only once the design has settled.
 
 | Step | Work | Size |
 |---|---|---|
-| 1 | Add `{declSource}` / `{declSig}` (in `Manual/Meta.lean`), `{file}`, `{env}`, `{cfun}`, `{fixture}`; a facet build step in `scripts/docs-build.sh` (or a Lake dependency of the manual's executable) | 3–5 agent-days |
-| 2 | Per chapter, its key types and functions as excerpts: e.g. GUI Rendering (`ChromeOp`, `IdeilGui.plan`), The GUI Shell (`IdeilGui.Backend`), UI State (`Ideil.UI.State`), The Reducer (`AppMsg`, `Cmd`, `update`), Math Preview (`LineMap`, `MathImg`), Sites (`BlueprintAnchors.findNode`), Engine (the engine interface) — about 2–3 per chapter, 50–70 in all, each with elision so a chapter stays readable | 4–6 |
-| 3 | Convert the plain spans: the 657 identifier-like spans that resolve to constants → `{name}` (a script proposes, a person accepts: some are C names, keys or values), the 101 paths → `{file}`, the 33 variables → `{env}`; the 23 fences: diagrams stay, step scripts → `{fixture}` | 3–4 |
-| 4 | The ratchet and the gate (§6) | 1 |
+| 1 | Add `{declSource}` / `{declSig}` (in `Manual/Meta.lean`), `{file}`, `{env}`, `{cfun}`, `{fixture}`; a facet build step in `scripts/docs-build.sh` (or a Lake dependency of the manual's executable) | S |
+| 2 | Per chapter, its key types and functions as excerpts: e.g. GUI Rendering (`ChromeOp`, `IdeilGui.plan`), The GUI Shell (`IdeilGui.Backend`), UI State (`Ideil.UI.State`), The Reducer (`AppMsg`, `Cmd`, `update`), Math Preview (`LineMap`, `MathImg`), Sites (`BlueprintAnchors.findNode`), Engine (the engine interface) — about 2–3 per chapter, 50–70 in all, each with elision so a chapter stays readable | M |
+| 3 | Convert the plain spans: the 657 identifier-like spans that resolve to constants → `{name}` (a script proposes, a person accepts: some are C names, keys or values), the 101 paths → `{file}`, the 33 variables → `{env}`; the 23 fences: diagrams stay, step scripts → `{fixture}` | S |
+| 4 | The ratchet and the gate (§6) | S |
 
-Total about 11–16 agent-days. The User Guide chapters can follow with `{file}` / `{env}` / `{cmd}`
+Total: M (Sizes are relative: S (small), M (medium), L (large); no time estimates.). The User Guide chapters can follow with `{file}` / `{env}` / `{cmd}`
 only (they rarely need code).
 
 ## 6. The gate
@@ -160,4 +160,4 @@ Part of `scripts/docs-build.sh` (stage `docs` of `qa.sh`):
   (fewer hovers per line) may be smaller.
 - The counts of plain spans are a regular-expression classification; "identifier-like" includes
   C names, key names and option values.
-- Effort figures are estimates.
+- Sizes are estimates.

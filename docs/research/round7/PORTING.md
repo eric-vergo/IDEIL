@@ -21,9 +21,9 @@ web view). Agent C covers reproducible builds and CI hardening; agent A the VS C
 - **The GUI**: raylib + GLFW are portable; the hard questions are web tabs (WebView2 on Windows,
   WebKitGTK on Linux, or no embedded web view at all) and text (CoreText today; the stb path that
   exists as `IDEIL_UI_TEXT=stb` plus bundled fonts is the portable route).
-- **Effort** (agent-days): Linux TUI 2–4, Windows TUI 8–12, Linux GUI 8–12, Windows GUI 12–18,
-  packaging and CI 5–8 for both; web tabs on top: 6–10 per platform with a native web view, less
-  if the manual and blueprints open in the system browser at first.
+- **Size** (Sizes are relative: S (small), M (medium), L (large); no time estimates.): Linux TUI S, Windows TUI M, Linux GUI M, Windows GUI L, packaging and
+  CI M for both; web tabs on top: M per platform with a native web view, less if the manual and
+  blueprints open in the system browser at first.
 
 ### Top three recommendations
 
@@ -94,7 +94,7 @@ over `c/ideil_net.c`).
 3. The pty suite (Python pexpect/pyte) and the Node harness (node-pty, xterm-headless) run on
    Linux as they are.
 
-Effort: 2–4 agent-days.
+Size: S.
 
 ### Windows
 
@@ -112,7 +112,7 @@ settings and caches. The test harness: Python's `pexpect` does not drive ConPTY 
 support is `popen_spawn` without a terminal), so the pty suite must move to node-pty (which uses
 ConPTY) or to a Lean test driver (`NON-LEAN-PORTING.md` §5).
 
-Effort: 8–12 agent-days (shims 4–6, paths and files 2–3, tests 2–3).
+Size: M (shims M, paths and files S, tests S).
 
 ## 4. Stage 2: the GUI
 
@@ -140,8 +140,7 @@ IDEiL's own title row or the native one; menus are IDEiL's pixel menus (already 
 | Appearance (light / dark from the system) | XDG portal `org.freedesktop.appearance color-scheme` | registry `AppsUseLightTheme` | small |
 | Clipboard | GLFW | GLFW | as today (GLFW) |
 
-Effort: Linux GUI 8–12, Windows GUI 12–18 agent-days (without web views); web tabs 6–10 per
-platform on top.
+Size: Linux GUI M, Windows GUI L (without web views); web tabs M per platform on top.
 
 ## 5. Text shaping and fonts
 
@@ -191,16 +190,16 @@ there.
 
 ## 8. Staged plan
 
-| Stage | Deliverable | Effort (agent-days) |
+| Stage | Deliverable | Size (S/M/L) |
 |---|---|---|
-| 0 | `Platform` record in `Ideil.Rt` for the scattered branches; CI matrix building the TUI and engine on Linux and Windows (allowed to fail on Windows) | 2–3 |
-| 1a | **Linux TUI** release: tests green on Ubuntu x86_64 and aarch64, tarball | 2–4 |
-| 1b | **Windows TUI**: console, ConPTY, process and file shims (or runtime IO), paths, CRLF, Job Objects; pty suite on node-pty | 8–12 |
-| 2a | **Linux GUI** without web tabs: stb text and bundled fonts, pixel menus and dialogs, browser for manual / blueprint / web URLs, AppImage | 8–12 |
-| 2b | **Windows GUI** without web tabs: as 2a plus the resize loop, installer | 12–18 |
-| 3 | web tabs: WebView2 (Windows), WebKitGTK in its own window (Linux) — or skip in favour of the pure-Lean route | 6–10 each |
+| 0 | `Platform` record in `Ideil.Rt` for the scattered branches; CI matrix building the TUI and engine on Linux and Windows (allowed to fail on Windows) | S |
+| 1a | **Linux TUI** release: tests green on Ubuntu x86_64 and aarch64, tarball | S |
+| 1b | **Windows TUI**: console, ConPTY, process and file shims (or runtime IO), paths, CRLF, Job Objects; pty suite on node-pty | M |
+| 2a | **Linux GUI** without web tabs: stb text and bundled fonts, pixel menus and dialogs, browser for manual / blueprint / web URLs, AppImage | M |
+| 2b | **Windows GUI** without web tabs: as 2a plus the resize loop, installer | L |
+| 3 | web tabs: WebView2 (Windows), WebKitGTK in its own window (Linux) — or skip in favour of the pure-Lean route | M each |
 | 4 | math without the web view on all platforms (`TEX-RENDERER.md` stages 1–3) | see there |
-| 5 | packaging polish: signing, `.deb`, MSIX, auto-update (if ever) | 4–6 |
+| 5 | packaging polish: signing, `.deb`, MSIX, auto-update (if ever) | M |
 
 ## Not verified
 
@@ -212,4 +211,4 @@ there.
   general knowledge of those APIs, not tried.
 - pexpect's Windows limitations and node-pty's ConPTY support: from their documentation as known,
   not re-checked online.
-- All efforts are estimates.
+- All sizes are estimates.
