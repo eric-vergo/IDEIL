@@ -30,6 +30,8 @@ fork changed; no pins moved.
 
 ## Left
 
-- Merge main, `bash scripts/accept.sh`.
+- Done: main (`ae46c73d`) had not moved, nothing to merge; `bash scripts/accept.sh` → ACCEPT PASS (14
+  checks; the first run's home guard failed on `~/Library/Preferences/org.ideil.harness.vscode.plist`,
+  written by FE3's VS Code harness at that moment, not by this branch; the rerun passed).
 - Not verified on the owner's exact setup: the installed app, his own theme file, the playground copy
   of Rokicki. The toast that left the hole there is not known (any message would do).
