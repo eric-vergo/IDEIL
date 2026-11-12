@@ -57,4 +57,10 @@ def splitArgs (args : List String) : IO (Option System.FilePath × List String) 
     else files := files.push a
   return (root?, files.toList)
 
+/-- Round 6 F-2 (QA9-207): the GUI's editor font from `IDEIL_GUI_FONT` (`env`) when that names a
+font file (`isFile`), else the default (`""`: Menlo); with the message for the status bar and
+stderr when the file is not there. -/
+def guiFont (env : String) (isFile : Bool) : String × String :=
+  if env.isEmpty || isFile then (env, "") else ("", s!"IDEIL_GUI_FONT: no font file at {env}; using Menlo")
+
 end Ideil.UI.Launch

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Menu-bar check (built on mac-drive.sh): launch IDEiL.app on a copy of ok.lean, then
 #   1. menus:   the menu bar (System Events) is exactly `Apple, IDEiL, File, Edit, View, Go, Lean, Git, Blueprint, Terminal, Window, Help`
 #               and IDEiL is the frontmost process;

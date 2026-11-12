@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Test helper: keeps one pinned IDEiL test instance alive at a time and drives it only through the
 # guarded scripts/mac-drive.sh (docs/QA-GUI.md "Safety"). Never touches a process it did not start.
 #   q.sh start <app|bin> [K=V ...] -- <args...>   launch (isolated env + IDEIL_GUI_INJECT), pin its pid

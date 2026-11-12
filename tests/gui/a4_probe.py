@@ -1,6 +1,5 @@
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Decoder of IDEiL's window-size probe in window captures, for the live-resize check.
 
 IDEiL draws a probe (IDEIL_GUI_LIVE_MARK=1) that encodes the canvas size a frame was drawn for. In
@@ -8,7 +7,7 @@ captures taken with `screencapture -l <window id> -o` this script compares that 
 capture's own pixel size: a frame drawn for another size (the stretched old frame of a live resize)
 decodes to another size or loses its sync cells.
 
-    python3 -I tests/gui/a4_probe.py <scale> <png>...
+    python3 -I tests/gui/a4_probe.py <scale> <png>...   (scale: capture pixels per window point)
 
 Prints one line per capture, then a summary; exit 0 iff no capture is stretched (a frame one resize
 step apart, at most 8 px, is counted apart). Run by tests/gui/a4_live_check.sh. Test tooling, never

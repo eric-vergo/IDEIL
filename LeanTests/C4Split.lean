@@ -1,7 +1,6 @@
 /-
-Copyright (c) 2026 Eric Vergo. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Stub
 import IdeilGui.Loop
@@ -248,7 +247,8 @@ def run (check : Check) : IO Unit := do
        "Ctrl-K O" &&
      (ev s0 (.key (.ctrl '\\'))).isSplit) s!"{KeyMap.keysFor .splitEditor}"
   let k1 := ev (ev s1 (.key (.ctrl 'k'))) (.key (.char '1'))
-  let k2 := ev { s1 with isGui := true } (.key (.char '1') { ctrl := true })
+  -- Cmd-1 (Control-1 is tab 1)
+  let k2 := ev { s1 with isGui := true } (.key (.char '1') { ctrl := true, cmd := true })
   check "Ctrl-K 1 (TUI) and Ctrl-1 (GUI) focus the first group (C4)"
     (k1.activeGroup == 0 && k2.activeGroup == 0) ""
   check "commands: titles, palette, View menu (C4)"

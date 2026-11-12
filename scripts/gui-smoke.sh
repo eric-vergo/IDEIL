@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # GUI smoke test (macOS with a display). Runs ideil-gui on a copy of
 # tests/fixtures/ok.lean under the step script tests/gui/qa_smoke.txt through scripts/gui-drive.sh
 # (IDEIL_GUI_SCRIPT, IdeilGui/Script.lean): two file-tree clicks (a second tab and back), a comment

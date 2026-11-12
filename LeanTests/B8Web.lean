@@ -1,7 +1,6 @@
 /-
-Copyright (c) 2026 Eric Vergo. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Stub
 import IdeilGui.Loop
@@ -189,7 +188,7 @@ private def jumpPart (check : Check) : IO Unit := do
   let leanX := ((RunWebTab.toolbar a.w).find? (·.2.2 == .lean)).map (·.1) |>.getD 0
   let (j5, _) := evs g1 [press (a.x + leanX) a.y]
   check "B8 toolbar Lean on a plain page: a message"
-    (j5.message.startsWith "No Lean declaration for this page") j5.message
+    (j5.message == RunWebJump.noDeclMsg) j5.message
   -- the terminal viewer's events
   let t := { gui with isGui := false }
   let (_, vc) := evs t [.app (.webEvent "viewerOpened" 0 "http://h/")]

@@ -354,6 +354,8 @@ and the command row says whether the behaviour is tested.
 | `Ctrl-Shift-Down` | `moveLineDown` | `Unit: lookup round trip` | none | `26_line_ops_home` | none | none |
 | `Ctrl-Left` | `wordLeft` | `Unit: lookup round trip`; `Unit: word left over α'` | none | `25_word_motions` | none | none |
 | `Ctrl-Right` | `wordRight` | `Unit: lookup round trip`; `Unit: word right` | none | `25_word_motions` | none | none |
+| `Alt-Left` | `wordLeft` | `Unit: lookup round trip` | `R6F2Keys: QA9-201 Option-Left / Right move by word (the key map's row now)`; `R6F2Keys: QA9-201 every key the macOS app shows reaches its command (no text key takes it first)` | none | none | none |
+| `Alt-Right` | `wordRight` | `Unit: lookup round trip` | `R6F2Keys: QA9-201 Option-Left / Right move by word (the key map's row now)` | none | none | none |
 | `Esc b` | `wordLeft` | `Unit: lookup round trip`; `Unit: esc b moves a word` | none | `25_word_motions` | none | none |
 | `Esc f` | `wordRight` | `Unit: lookup round trip` | none | none | none | none |
 | `Alt-Backspace` | `deleteWordLeft` | `Unit: lookup round trip`; `Unit: alt-backspace deletes a word` | none | `25_word_motions` | none | none |
@@ -380,6 +382,8 @@ and the command row says whether the behaviour is tested.
 | `Alt-Left` | `back` | `Unit: lookup round trip`; `Unit: back` | none | `40_goto_definition`; `44_outline` | none | none |
 | `Alt-Right` | `forward` | `Unit: lookup round trip` | `F4Fixes: QA6-418: ▶ goes forward` | `40_goto_definition` | none | none |
 | `Ctrl-O` | `back` | `Unit: lookup round trip`; `Unit: nav empty` | none | `40_goto_definition` | none | none |
+| `Ctrl--` | `back` | `Unit: lookup round trip` | `R6F2Keys: QA9-201 Control-minus goes back (editor)`; `R6F2Keys: QA9-201 Control-minus goes back from the Explorer`; `R6F2Keys: QA9-201 the menu's Control-minus comes back as the Control key (no Cmd)` | none | none | none |
+| `Ctrl-Shift--` | `forward` | `Unit: lookup round trip` | `R6F2Keys: QA9-201 Control-Shift-minus goes forward` | none | none | none |
 | `F4` | `hover` | `Unit: lookup round trip`; `Unit: hover shown` | none | `41_hover_peek`; `67_goal_hover` | none | none |
 | `Shift-F12` | `references` | `Unit: lookup round trip`; `Unit: references fill the panel` | none | `42_references_rename` | none | none |
 | `F2` | `rename` | `Unit: lookup round trip`; `Unit: F2 opens the rename box pre-filled` | none | `42_references_rename` | none | none |
@@ -588,6 +592,7 @@ and the command row says whether the behaviour is tested.
 | 13 Pixel chrome (V3) | Search tab header toggles (`@panel.action:case`, `:word`, `:regex`; TUI `[Aa] [ab] [.*]`) | toggle and search again | none | `R6A3Find: A3 Search tab header: [Aa] [ab] [.*] [⟳]` | none | `a3_find_mouse` | none |
 | 13 Pixel chrome (V3) | Web tab toolbar history (`@web:back`, `@web:forward`) | back / forward (◀ ▶ dimmed without history) | none | `R6A3Find: A3 web: a press on @web:back → webview go 1 back`; `R6A3Find: A3 web: @web:forward → webview go 1 forward`; `R6A3Find: A3 web: hist 10 → back on` | n.a. (GUI only) | `a3_web_mouse` | `docs/status/WP6-A3.md` (real-input table) |
 | 13 Pixel chrome (V3) | Web tab toolbar names `web:reload`, `web:url`, `web:lean`, `web:browser`, `web:detach` | the drawn buttons as named targets (scripts, `mac-drive.sh itap`) | none | `R6A3Find: A3 web: the toolbar's seven named targets` | n.a. (GUI only) | none | none |
+| 13 Pixel chrome (V3) | Web tab toolbar `Lean` (`@web:lean`; dimmed: `web:lean.off`) | the declarations the blueprint page documents: the node in the URL, else a pick of the page's nodes; dimmed with a tooltip on a page without any | none | `R6F2Web: QA9-202 Lean on a page of several nodes: a pick of their declarations, each a jump`; `R6F2Web: QA9-202 a same-page fragment moves the tab's URL; Lean jumps to the node's one declaration`; `R6F2Web: QA9-202 a page with no declaration: Lean off, says so, no job` | n.a. (GUI only) | `f2_web_lean_mouse` | none |
 | 13 Pixel chrome (V3) | A link in a web page to another site | opens the system browser; the tab stays | none | `R6A3Find: A3 web: an open event (a link to another site) → the system browser` | n.a. (GUI only) | `a3_web_mouse` | `docs/status/WP6-A3.md` (real-input table) |
 
 ## Settings and environment

@@ -1,15 +1,15 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The macOS menu bar and activation. The bar is built from IdeilGui.Menu.encode's lines
- * "menu\ttitle\tkeyspec\tid" (keyspec: a modifier digit, 1 Cmd 2 Shift 4 Option, then the key; id: a
- * number the item queues, or a native selector such as "hide:" with a nil target). Menus other than the
- * App and Window menus claim no key equivalent, so their keys reach the editor through GLFW; AppKit still
- * fires items on their equivalents, so those are marked (bit 16) and Lean turns them back into the key.
- * With a panel or a web window key, items are ignored but Cmd-W closes it (and Cmd-Q quits from a web
- * window); a focused page gets its edit keys first. Items fire inside glfwPollEvents on the main thread
- * into a 64-slot ring that ideil_gui_menu_poll drains (any thread, under g_mu). What the menus contain
- * and what each item does is Lean. Objective-C (ARC): NSMenu, target/action and activation are AppKit. */
+ * "menu\ttitle\tkeyspec\tid" (keyspec: a modifier character, '0' + 1 Cmd 2 Shift 4 Option 8 Control,
+ * then the key; id: a number the item queues, or a native selector such as "hide:" with a nil target).
+ * Menus other than the App and Window menus claim no key equivalent, so their keys reach the editor
+ * through GLFW; AppKit still fires items on their equivalents, so those are marked (bit 16) and Lean
+ * turns them back into the key. With a panel or a web window key, items are ignored but Cmd-W closes it
+ * (and Cmd-Q quits from a web window); a focused page gets its edit keys first. Items fire inside
+ * glfwPollEvents on the main thread into a 64-slot ring that ideil_gui_menu_poll drains (any thread, under
+ * g_mu). What the menus contain and what each item does is Lean. Objective-C (ARC): NSMenu, target/action
+ * and activation are AppKit. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <lean/lean.h>
@@ -50,7 +50,8 @@ static NSMenuItem *item(NSArray<NSString *> *f) {  /* one item from a line's fie
   if (k.length > 1) {
     int m = [k characterAtIndex:0] - '0';
     it.keyEquivalentModifierMask = (m & 1 ? NSEventModifierFlagCommand : 0) |
-      (m & 2 ? NSEventModifierFlagShift : 0) | (m & 4 ? NSEventModifierFlagOption : 0);
+      (m & 2 ? NSEventModifierFlagShift : 0) | (m & 4 ? NSEventModifierFlagOption : 0) |
+      (m & 8 ? NSEventModifierFlagControl : 0);
   }
   if ([f[3] hasSuffix:@":"]) it.action = NSSelectorFromString(f[3]);
   else { it.action = @selector(fire:); it.target = g_target; it.tag = f[3].integerValue; }

@@ -1,6 +1,5 @@
-// Copyright (c) 2026 Eric Vergo. All rights reserved.
 // Released under Apache 2.0 license as described in the file LICENSE.
-// Authors: Eric Vergo
+// Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 // Helper for scripts/mac-drive.sh (JXA: `osascript -l JavaScript mac-drive.js <cmd> ...`): window
 // queries and real mouse and keyboard events for the IDEiL app. JXA because it reaches Quartz
 // (CGEvent, CGWindowList) through the Objective-C bridge, which neither the system Python (it has

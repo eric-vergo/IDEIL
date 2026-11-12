@@ -1,6 +1,5 @@
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Source this to put the Lean toolchain on PATH: `source scripts/env.sh`.
 # macOS (elan): PATH gets ~/.elan/bin, then the real toolchain's bin first (elan proxies lean and
 # lake but not the bundled checkers: con-leche, leanchecker, leanexport, ...; and its `lean` proxy

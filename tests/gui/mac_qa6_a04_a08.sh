@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Real-input regression for two fixed bugs: more than 16 typed characters per frame were dropped,
 # and F12 / Shift-F12 wrote raylib's screenshotNNN.png into the cwd. Needs a display
 # and Accessibility for the terminal (docs/QA-GUI.md): run by hand, not by the smoke scripts.

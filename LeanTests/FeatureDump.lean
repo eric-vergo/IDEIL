@@ -1,7 +1,6 @@
 /-
-Copyright (c) 2026 Eric Vergo. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Menu
 import Ideil.UI.Config
@@ -19,8 +18,10 @@ the coverage matrix (`docs/FEATURES.md`) cannot drift from the code:
   (`IdeilGui.Menu.flatWithMenu`: the native `IDEiL` / `Window` menus and the shared tree) and the
   terminal-only rows of `Ideil.UI.MenuTree` (`tuiOnly`); `target` is the command key or
   `native:<selector>`, `shell` `gui`, `tui` or `both`;
-* `key <label> <command> <scope> <shell>`: every binding of `KeyMap.table` and of `KeyMap.chords`
-  (chord labels already carry the `Ctrl-K` prefix), deduplicated on label and command;
+* `key <label> <command> <scope> <shell> <app> <tui>`: every binding of `KeyMap.table` and of
+  `KeyMap.chords` (chord labels already carry the `Ctrl-K` prefix), deduplicated on label and
+  command, then `<app label>` (`KeyMap.appLabel`, `-` when the macOS app does not have it) and
+  `tui` / `-` (the terminal has it);
 * `config <key>`: every key `UIConfig.toLines` writes for a config with every optional field set.
 
 Not a default target (only the coverage script builds it).
@@ -57,7 +58,11 @@ def main : IO Unit := do
     let label := b.label
     if seen.contains (label, b.cmd.key) then continue
     seen := seen.push (label, b.cmd.key)
-    IO.println s!"key\t{label}\t{b.cmd.key}\t{scopeName b.scope}\t{if b.gui then "gui" else "both"}"
+    -- the label in the macOS app (`-`: not there) and whether the terminal has it
+    let app := (KeyMap.appLabel b).getD "-"
+    let tui := if !b.gui && b.inShell false then "tui" else "-"
+    IO.println s!"key\t{label}\t{b.cmd.key}\t{scopeName b.scope}\t\
+      {if b.gui then "gui" else "both"}\t{app}\t{tui}"
   let base : UIConfig := {}
   let full : UIConfig :=
     { base with panelRows := some 1, sidebar := some true, infoview := some true }

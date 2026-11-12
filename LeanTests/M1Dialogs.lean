@@ -45,7 +45,7 @@ structure ScriptCells where
   findNext : Nat × Nat := (118, 37)  -- A3: two toggles more on the find row
   findCase : Nat × Nat := (122, 37)
   findClose : Nat × Nat := (137, 37)
-  helpClose : Nat × Nat := (98, 1)
+  helpClose : Nat × Nat := (96, 1)  -- F-2: the GUI key list is narrower (no shadowed keys)
   hoverAnchor : Nat × Nat := (58, 2)
   hoverLink : Nat × Nat := (59, 4)
 

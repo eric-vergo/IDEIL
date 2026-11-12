@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Crash-dump guard: fails when a test run left new crash dumps in a Crashpad folder (VS Code's, by
 # default), and names them.
 #   scripts/crashdump-check.sh snapshot FILE    record the dumps present now
@@ -124,5 +123,5 @@ case "${1:-}" in
       n=$(find "$d" -type f -name '*.dmp' 2>/dev/null | wc -l | tr -d ' ')
       echo "$d: $n dumps, $(du -sh "$d" 2>/dev/null | cut -f1)"
     done ;;
-  *) sed -n '5,22p' "$0"; exit 2 ;;
+  *) sed -n '4,21p' "$0"; exit 2 ;;
 esac

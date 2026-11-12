@@ -305,6 +305,42 @@ def editKey (f : FindState) (k : Key) : Option FindState :=
   | .endKey => some { f with cursor := cs.length }
   | _ => none
 
+-- F2 begin
+/-- Round 6 F-2: the macOS text-field keys on the active field, as in every Mac text field (and
+VS Code's find input): Cmd-Left / Right the start / end, Option-Left / Right by word,
+Cmd-Backspace / Cmd-Delete delete to the start / end, Option-Backspace / Option-Delete a word.
+A selected query (`selectAll`) is deleted whole, a move deselects it. `none`: not one of them. -/
+def macFieldKey (f : FindState) (k : Key) (m : Mods) : Option FindState :=
+  let cs := f.text.toList.toArray
+  let cur := min f.cursor cs.size
+  let isW (c : Char) : Bool := c.isAlphanum || c == '_' || c == '\'' || c.toNat > 127
+  let wordL : Nat := Id.run do
+    let mut i := cur
+    while i > 0 && !isW cs[i - 1]! do i := i - 1
+    while i > 0 && isW cs[i - 1]! do i := i - 1
+    return i
+  let wordR : Nat := Id.run do
+    let mut i := cur
+    while i < cs.size && !isW cs[i]! do i := i + 1
+    while i < cs.size && isW cs[i]! do i := i + 1
+    return i
+  let cut (a b : Nat) : FindState :=
+    { f.setText (String.ofList (cs.toList.take a ++ cs.toList.drop b)) with cursor := a, selectAll := false }
+  let move (c : Nat) : FindState := { f with cursor := c, selectAll := false }
+  let del (a b : Nat) : FindState := if f.selectAll then cut 0 cs.size else cut a b
+  if m.cmd && !m.alt && !m.shift then
+    match k with
+    | .left => some (move 0) | .right => some (move cs.size)
+    | .backspace => some (del 0 cur) | .delete => some (del cur cs.size)
+    | _ => none
+  else if m.alt && !m.ctrl && !m.shift then
+    match k with
+    | .left => some (move wordL) | .right => some (move wordR)
+    | .backspace => some (del wordL cur) | .delete => some (del cur wordR)
+    | _ => none
+  else none
+-- F2 end
+
 /-- Label column width (` Replace: `). -/
 def labelW : Nat := 10
 

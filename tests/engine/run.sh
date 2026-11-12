@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Engine acceptance tests: runs `ideil-engine` in all three engine modes against
 # tests/engine/fixtures, diffs against *.expected (whitespace-normalised) and
 # diffs embedded vs supervised/external output directly (supervised is the

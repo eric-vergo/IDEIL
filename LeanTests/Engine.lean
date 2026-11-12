@@ -1,7 +1,6 @@
 /-
-Copyright (c) 2026 Eric Vergo. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean
 import Ideil.Engine.Embedded.Status
@@ -837,6 +836,9 @@ def scratchRssCapTests (r : IO.Ref Result) : IO Unit := do
     IO.sleep 100
   check r "QA7-311: the previous worker process has exited (its memory released)" gone
     s!"pid {pid0} still listed"
+  -- the new worker replays the document first; an evaluation started meanwhile would count the
+  -- replay's import loading as its own growth and be stopped
+  let _ ← eng.waitIdle 60000
   let ds2 ← eng.evalScratch "#eval two + 2"
   check r "QA7-311: the next scratch command answers in the new worker"
     (ds2.any fun d => d.message.trimAscii == "4") s!"{repr ds2}"

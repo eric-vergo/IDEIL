@@ -1,8 +1,43 @@
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Paths where the style gate (scripts/style-check.sh) and the docstring check
 # (lake exe ideil-doc-check) fail instead of only reporting. One entry per line: a directory
 # ending in / (everything below it), a glob (* within one path segment, ** across segments) or
 # a file, relative to the repository root; # starts a comment. The style pass adds its package's
 # entries when the package is clean (docs/review/STYLE-WORKLIST.md); entries are only appended.
+# C2f-1: LeanTests Unit, Engine, A-F modules and Support
+LeanTests/B1Blueprint.lean
+LeanTests/B3Web.lean
+LeanTests/B4Docs.lean
+LeanTests/B5Sorries.lean
+LeanTests/B6Scratch.lean
+LeanTests/B7Ready.lean
+LeanTests/B8Web.lean
+LeanTests/B9Fresh.lean
+LeanTests/C1Lang.lean
+LeanTests/C2Markdown.lean
+LeanTests/C3Image.lean
+LeanTests/C4Split.lean
+LeanTests/Engine.lean
+LeanTests/F12Round5.lean
+LeanTests/F1Fixes.lean
+LeanTests/F1Round4.lean
+LeanTests/F2Fixes.lean
+LeanTests/F2Round4.lean
+LeanTests/F3Fixes.lean
+LeanTests/F3Round4.lean
+LeanTests/F3Round5.lean
+LeanTests/F4Fixes.lean
+LeanTests/F5Fixes.lean
+LeanTests/FAFixes.lean
+LeanTests/FRound4.lean
+LeanTests/FVFixes.lean
+LeanTests/FVRound4.lean
+LeanTests/FeatureDump.lean
+LeanTests/Support/Check.lean
+LeanTests/Support/Events.lean
+LeanTests/Support/Fixtures.lean
+LeanTests/Support/Mouse.lean
+LeanTests/Support/TempDir.lean
+LeanTests/Support/Timing.lean
+LeanTests/Unit.lean

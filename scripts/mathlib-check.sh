@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The dependency-project check with real Mathlib (macOS, or anywhere the cache host is reachable).
 #
 #   scripts/mathlib-check.sh [--reuse-preflight] [--no-tui] [DIR]
@@ -38,7 +37,7 @@ for a in "$@"; do
   case "$a" in
     --reuse-preflight) REUSE=1; DIR=/tmp/ideil-preflight-mathlib ;;
     --no-tui) TUI=0 ;;
-    -h|--help) sed -n '5,27p' "$0"; exit 0 ;;
+    -h|--help) sed -n '4,26p' "$0"; exit 0 ;;
     -*) echo "mathlib-check: unknown option $a" >&2; exit 2 ;;
     *) DIR="$a" ;;
   esac

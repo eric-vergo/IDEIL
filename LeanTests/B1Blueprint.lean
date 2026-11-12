@@ -1,7 +1,6 @@
 /-
-Copyright (c) 2026 Eric Vergo. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Stub
 import IdeilGui.Loop
@@ -320,8 +319,9 @@ def run (check : Check) : IO Unit := do
   let steps := (Script.parse script).toOption.getD #[]
   check "B1 script: mouse-only steps" (steps.size > 8 && (script.splitOn "\n").all fun ln =>
     let w := (ln.trimAscii.toString.splitOn " ").head!
-    w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot",
-      "quit"].contains w) ""
+    -- `expect` assertions wait for the state instead of a fixed time; no input
+    w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot", "quit",
+      "expect"].contains w) ""
   check "B1 script: clicks the pinned [Cancel] and status cells"
     ((script.splitOn s!"mouse press {cc.1} {cc.2}").length > 1 &&
     (script.splitOn s!"mouse press {sc.1} {sc.2}").length > 1) s!"cancel {cc} status {sc}"

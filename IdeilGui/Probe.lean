@@ -28,6 +28,7 @@ overlay, the text on screen, the named targets) instead of on pixels. Keys:
 | `hover` | round 5 R: the pointer's hover point `x y` in window points (`none`) |
 | `hovertext` | round 6 M2: the hover box's signature and doc (`none`) |
 | `math` | round 6 M2: `ready R pending P failed F drawn D` (formula bitmaps known, and drawn this frame) |
+| `site`, `picksel` | round 6 F-2: the in-process blueprint server's URL (`none`); the open quick pick's selected row (`none`), so a script waits for the condition instead of a fixed time |
 | `targets`, `target <name>` | every named target (`Ideil.UI.PxTargets`), or one's `x y w h` (`none`) |
 | `page <id> <query>` | the page's answer (`IdeilGui.WebTest.query`; asked again every 150 ms while an `expect` waits) |
 | `freshness` | the blueprint's freshness (`fresh`, `stale [chapters]`, `building`, `unknown`), its status label, ` building` while a build runs |
@@ -140,6 +141,10 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["hovertext"] => match s.hover? with  -- round 6 M2: the hover box's signature and doc
     | some h => s!"{h.sig}\n{h.doc}"
     | none => "none"
+  | ["site"] => s.site.url?.getD "none"  -- round 6 F-2: wait for the server, not a fixed time
+  | ["picksel"] => match s.overlay with  -- round 6 F-2: the quick pick's selected row
+    | some (.quickPick q) => (q.selected?.map (·.label)).getD "none"
+    | _ => "none"
   | ["math"] =>  -- round 6 M2: the formulas' bitmaps and the ones drawn this frame
     let (r, p, f) := s.mathCounts
     let drawn := (scr.images.filter fun d => match d.src with | .mem _ => true | _ => false).size

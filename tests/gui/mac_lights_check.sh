@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The traffic lights under the unified title bar take presses: in-process
 # presses (IDEIL_GUI_INJECT, c/ideil_gui_inject.m; nothing posted to the system, docs/QA-GUI.md
 # "Safety") on the yellow, green and red lights of a pinned test instance, checked through AX

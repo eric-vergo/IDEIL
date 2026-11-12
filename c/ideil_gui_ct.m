@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * One glyph at a time through CoreText, for the UI and editor text atlas (c/ideil_gui_uitext.c): the
  * system font at `pt` points and `weight` (400 regular, 600 semibold, 700 bold), a font file (1 the editor
  * font, 2 the Codicons), or the font CoreText's cascade picks for a character the font lacks; drawn black on

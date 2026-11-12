@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Build-time generator for Ideil/Edit/AbbrevTable.lean from vscode-lean4's abbreviations.json.
 
     python3 -I scripts/gen-abbrev.py <abbreviations.json> > Ideil/Edit/AbbrevTable.lean
