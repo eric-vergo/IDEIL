@@ -127,3 +127,8 @@ Ideil/Project/Tree.lean
 Ideil/Project/Viewer.lean
 Ideil/Project/Workspace.lean
 Main.lean
+
+# The GUI shell (IdeilGui) and the build file
+IdeilGui.lean
+IdeilGui/
+lakefile.lean
