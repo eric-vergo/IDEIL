@@ -1,22 +1,30 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import IdeilGui.Stub
 import IdeilGui.Loop
 import IdeilGui.Menu
 import IdeilGui.Script
 import LeanTests.Support
 
-/-! WP5-T1 gap-filling checks (the feature matrix `docs/FEATURES.md`), run from
+/-!
+# Feature matrix gap tests
+
+Gap-filling checks for the feature matrix `docs/FEATURES.md`, run from
 `LeanTests/Gui.lean`'s `main`. Part 1 (registry-wide): every macOS menu-bar entry's id
 round-trips to its command (mouse choice and key-equivalent choice), every row of the terminal's
 `≡` menu runs its entry's command, every `Ctrl-K` chord dispatches through `lookupChord`. The
-later parts pin behaviour the round-5 chrome and blueprint packages leave alone (state and text,
-never chrome cells or colours): see the section comments. -/
+later parts pin behaviour the pixel chrome and blueprint code leave alone (state and text,
+never chrome cells or colours): see the section comments.
+-/
 
 namespace T1Coverage
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check withTempDir)
 
-def foci : List Focus := [.editor, .sidebar, .infoview, .panel]
+private def foci : List Focus := [.editor, .sidebar, .infoview, .panel]
 
 /-- Part 1: the registry (menus, chords). -/
 def part1 (check : Check) : IO Unit := do
@@ -29,7 +37,8 @@ def part1 (check : Check) : IO Unit := do
       let mouseOk := Menu.commandOf i == some c && Menu.eventOf i == some (.app (.command c))
       let keyOk := match Menu.eventOf (i + Menu.keyFlag) with
         | some (.app (.command c')) => c' == c && (KeyMap.guiBindingFor c).isNone
-        | some (.key k m) => foci.any fun f => KeyMap.lookup f (.key k m) (KeyMap.macGui true) == some c
+        | some (.key k m) => foci.any fun f =>
+                              KeyMap.lookup f (.key k m) (KeyMap.macGui true) == some c
         | _ => false
       if mouseOk && keyOk then none else some e.title
   check "T1 menus: every menu-bar entry's id round-trips to its command (mouse and key equivalent)"
@@ -42,30 +51,35 @@ def part1 (check : Check) : IO Unit := do
     let want := (MenuTree.entries n).filterMap fun d =>
       d.cmd.bind fun c => if c.guiOnly then none else some (MenuAction.command c)
     (MenuTree.items false n).map (·.action) != want
-  check "T1 ≡ menu (TUI): every row runs its entry's command, GUI-only ones left out" tuiBad.isEmpty s!"{tuiBad}"
+  check "T1 ≡ menu (TUI): every row runs its entry's command, GUI-only ones left out" tuiBad.isEmpty
+      s!"{tuiBad}"
   let guiBad := MenuTree.names.toList.filter fun n =>
     let want := (MenuTree.guiEntries n).filterMap fun d => d.cmd.map MenuAction.command
     (MenuTree.items true n).map (·.action) != want
-  check "T1 ≡ menu (GUI): every row runs its entry's command, terminal-only ones left out" guiBad.isEmpty s!"{guiBad}"
+  check "T1 ≡ menu (GUI): every row runs its entry's command, terminal-only ones left out"
+      guiBad.isEmpty s!"{guiBad}"
   -- 1c. the chords
   let chordBad := KeyMap.chords.filter fun b =>
     !(foci.all fun f => !b.scope.allows f || KeyMap.lookupChord f (.key b.key b.mods) == some b.cmd)
   check "T1 keys: every Ctrl-K chord dispatches through lookupChord in its scope" chordBad.isEmpty
     s!"{chordBad.map (·.label)}"
-  let s0 : State := { docs := #[{ buf := Buffer.ofString "def a := 1\n", doc := { path := "/t1/a.lean" } }], cols := 100, rows := 30 }
+  let s0 : State :=
+      { docs := #[{ buf := Buffer.ofString "def a := 1\n", doc := { path := "/t1/a.lean" } }],
+        cols := 100, rows := 30 }
   let (s1, _) := update s0 (.key (.ctrl 'k') {})
   let (s2, _) := update s1 (.key (.ctrl 'p') {})
   let (s3, _) := update (update s2 (.key (.ctrl 'k') {})).1 (.key (.ctrl 'p') {})
   check "T1 keys: Ctrl-K Ctrl-P through the reducer pins the infoview, again unpins"
-    (s0.infoState.pinned.isNone && s2.infoState.pinned.isSome && s3.infoState.pinned.isNone) s!"{s2.message}"
+    (s0.infoState.pinned.isNone && s2.infoState.pinned.isSome && s3.infoState.pinned.isNone)
+        s!"{s2.message}"
 
-def tdoc (p : String) (text : String := "a\nb\nc\nd") : EditorDoc :=
+private def tdoc (p : String) (text : String := "a\nb\nc\nd") : EditorDoc :=
   { doc := { path := p }, buf := Buffer.ofString text }
 
-def opens (cs : Array Cmd) : Array String :=
+private def opens (cs : Array Cmd) : Array String :=
   cs.filterMap fun | .openFile p _ _ => some p.toString | _ => none
 
-def cmd (s : State) (c : Command) : State × Array Cmd := update s (.app (.command c))
+private def cmd (s : State) (c : Command) : State × Array Cmd := update s (.app (.command c))
 
 /-- Part 2: session and split restore. A split editor's tabs are saved from both groups (the
 focused group first, the blank tab of a fresh group left out), the split width with them, and a
@@ -73,7 +87,9 @@ restore opens them all (as one group) with the width; the panel's tab and visibi
 def part2 (check : Check) : IO Unit := do
   let root := "/w/t1"
   let base : State := { State.ofDoc {} 140 40 with tree := FileTree.ofRoot root root }
-  let s0 := { base with docs := #[tdoc s!"{root}/A.lean", tdoc s!"{root}/B.lean", tdoc s!"{root}/C.lean"], active := 1 }
+  let s0 := { base with docs :=
+                          #[tdoc s!"{root}/A.lean", tdoc s!"{root}/B.lean", tdoc s!"{root}/C.lean"],
+                        active := 1 }
   -- split: B moves to the right group (focused there), A and C stay left
   let (s1, _) := cmd s0 .splitEditor
   let (s2, _) := cmd s1 .focusGroup1
@@ -84,8 +100,10 @@ def part2 (check : Check) : IO Unit := do
      (s3.allDocs.map (·.doc.path.toString)).size == 3) s!"{s3.allDocs.map (·.doc.path.toString)}"
   let s4 := { s3 with prefs := { s3.prefs with splitWidth := 47 } }
   let o := Session.ofState s4
-  check "T1 session of a split: both groups' tabs, the focused group first, its tab active, the width"
-    ((o.map (·.tabs.map (·.path))) == some #[s!"{root}/B.lean", s!"{root}/A.lean", s!"{root}/C.lean"] &&
+  check
+      "T1 session of a split: both groups' tabs, the focused group first, its tab active, the width"
+    ((o.map (·.tabs.map (·.path))) ==
+        some #[s!"{root}/B.lean", s!"{root}/A.lean", s!"{root}/C.lean"] &&
      (o.map (·.active)) == some 0 && (o.map (·.splitWidth)) == some 47) s!"{repr o}"
   -- a fresh split's blank tab is not saved
   let o1 := Session.ofState s1
@@ -101,13 +119,18 @@ def part2 (check : Check) : IO Unit := do
     let fresh := { base with docs := #[tdoc s!"{root}/A.lean"] }
     let (r, rc) := fresh.applySession sess (keepActive := false)
     check "T1 session restore: the other tabs open, the saved active one last, the split width back"
-      (opens rc == #[s!"{root}/C.lean", s!"{root}/B.lean"] && r.prefs.splitWidth == 47) s!"{opens rc}"
+      (opens rc == #[s!"{root}/C.lean", s!"{root}/B.lean"] && r.prefs.splitWidth == 47)
+          s!"{opens rc}"
   -- the panel: tab and visibility round trip
-  let sp := { s0 with build := { s0.build with visible := true }, panel := { s0.panel with tab := .problems } }
+  let sp := { s0 with build := { s0.build with visible := true }, panel :=
+                        { s0.panel with tab := .problems } }
   let op := Session.ofState sp
-  let (rp, _) := base.applySession ((op.bind fun x => Session.ofText x.toText).getD { root }) (keepActive := false)
+  let (rp, _) :=
+      base.applySession ((op.bind fun x => Session.ofText x.toText).getD { root })
+      (keepActive := false)
   check "T1 session: the panel's tab (Problems) and visibility come back"
-    (rp.build.visible && rp.panel.tab == .problems && (op.map (·.panelTab)) == some "problems") s!"{repr (op.map (·.panelTab))}"
+    (rp.build.visible && rp.panel.tab == .problems && (op.map (·.panelTab)) == some "problems")
+        s!"{repr (op.map (·.panelTab))}"
 
 /-- Part 3: theme.conf parsing edge cases (`ThemeSpec.ofTextReport`): every preset round-trips
 through the file text; CRLF endings, blanks and tabs around `=`, indented comments, a value
@@ -121,30 +144,43 @@ def part3 (check : Check) : IO Unit := do
   let crlf := "name = Win\r\nradius = 4\r\ntoken.keyword = #00FF00 bold\r\n"
   let (w, wb) := ThemeSpec.ofTextReport crlf
   check "T1 theme.conf: CRLF line endings read like LF"
-    (w.name == "Win" && w.radiusPx == 4 && w.get .tokKeyword == { fg := .rgb 0 255 0, bold := true } && wb.isEmpty) s!"{wb}"
-  let (t, tb) := ThemeSpec.ofTextReport "\ttoken.keyword\t=\t#0000ff  italic \n   # indented comment\nname = a=b\n"
-  check "T1 theme.conf: tabs and blanks around = and in the value, indented comments, a name holding ="
-    (t.get .tokKeyword == { fg := .rgb 0 0 255, italic := true } && t.name == "a=b" && tb.isEmpty) s!"{tb}"
+    (w.name == "Win" && w.radiusPx == 4 && w.get .tokKeyword ==
+        { fg := .rgb 0 255 0, bold := true } && wb.isEmpty) s!"{wb}"
+  let (t, tb) :=
+      ThemeSpec.ofTextReport
+      "\ttoken.keyword\t=\t#0000ff  italic \n   # indented comment\nname = a=b\n"
+  check
+      "T1 theme.conf: tabs and blanks around = and in the value, indented comments, a name holding \
+            ="
+    (t.get .tokKeyword == { fg := .rgb 0 0 255, italic := true } && t.name == "a=b" && tb.isEmpty)
+        s!"{tb}"
   let (d, _) := ThemeSpec.ofTextReport "token.keyword = #111111\ntoken.keyword = #222222 bold\n"
   check "T1 theme.conf: the last of duplicate keys wins"
     (d.get .tokKeyword == { fg := .rgb 0x22 0x22 0x22, bold := true }) ""
-  let bad := "token.keyword = #abc\n\nradius = 3px\ntoken.comment = idx:256\neditor.selection = bg:#264F78 wobbly\nnot a line\nfoo.bar = #FFFFFF\n"
+  let bad :=
+      "token.keyword = #abc\n\nradius = 3px\ntoken.comment = idx:256\neditor.selection = \
+            bg:#264F78 wobbly\nnot a line\nfoo.bar = #FFFFFF\n"
   let (b, bb) := ThemeSpec.ofTextReport bad
-  check "T1 theme.conf: refused values are reported by 1-based line (blank lines counted), slots kept"
-    (bb == #[1, 3, 4, 5, 6, 7] && b.get .tokKeyword == dp.get .tokKeyword && b.get .tokComment == dp.get .tokComment &&
+  check
+      "T1 theme.conf: refused values are reported by 1-based line (blank lines counted), slots kept"
+    (bb == #[1, 3, 4, 5, 6, 7] && b.get .tokKeyword == dp.get .tokKeyword && b.get .tokComment ==
+        dp.get .tokComment &&
      b.get .selection == dp.get .selection && b.radiusPx == dp.radiusPx && b.isComplete) s!"{bb}"
   check "T1 theme.conf: the report message names the count and the first line"
-    (ThemeSpec.badLinesMessage "theme.conf" bb == some "theme.conf: 6 lines ignored (first: line 1)") ""
+    (ThemeSpec.badLinesMessage "theme.conf" bb ==
+        some "theme.conf: 6 lines ignored (first: line 1)") ""
   let (e, eb) := ThemeSpec.ofTextReport ""
   check "T1 theme.conf: an empty file is the base theme, complete, nothing reported"
     (e == dp.complete && eb.isEmpty) ""
   let (l, _) := ThemeSpec.ofTextReport "token.keyword = #FF0000\n" ThemeSpec.light
   check "T1 theme.conf: missing slots come from the given base (Light+)"
-    (l.get .tokKeyword == { fg := .rgb 255 0 0 } && l.get .tokComment == ThemeSpec.light.get .tokComment) ""
-  -- a file saved by an editor that writes a byte-order mark: the BOM is skipped (T5-01, fixed by B7)
+    (l.get .tokKeyword == { fg := .rgb 255 0 0 } && l.get .tokComment ==
+        ThemeSpec.light.get .tokComment) ""
+  -- a file saved by an editor that writes a byte-order mark: the BOM is skipped
   let (m, mb) := ThemeSpec.ofTextReport "\uFEFFname = Bom\ntoken.keyword = #FF0000\n"
   check "T1 theme.conf: a UTF-8 BOM is skipped, the first line is read (T5-01)"
-    (m.name == "Bom" && mb.isEmpty && (ThemeSpec.ofText "\uFEFFname = Bom\n").name == "Bom") s!"{m.name} {mb}"
+    (m.name == "Bom" && mb.isEmpty && (ThemeSpec.ofText "\uFEFFname = Bom\n").name == "Bom")
+        s!"{m.name} {mb}"
   check "T1 session / UI config: a UTF-8 BOM is skipped too (T5-01)"
     ((Session.ofText "\uFEFFversion = 1\nroot = /w\n").isSome &&
      Session.ignoreReason "\uFEFFversion = 2\n" == "version 2 (this IDEiL reads version 1)" &&
@@ -175,10 +211,12 @@ def part4 (check : Check) : IO Unit := do
       r.menuRef.set #[idOf .zoomOut]
       let some sh' ← step b {} shm | break
       shm := sh'
-    check "T1 GUI zoom: Zoom Out stops at the smallest size" (shm.fontPx == minFontPx) s!"{shm.fontPx}"
+    check "T1 GUI zoom: Zoom Out stops at the smallest size" (shm.fontPx == minFontPx)
+        s!"{shm.fontPx}"
     r.menuRef.set #[idOf .zoomReset]
     let some sh2 ← step b {} shm | check "T1 zoom reset step" false ""; return false
-    check "T1 GUI zoom: View > Reset Zoom returns to the default size" (sh2.fontPx == defaultFontPx) s!"{sh2.fontPx}"
+    check "T1 GUI zoom: View > Reset Zoom returns to the default size" (sh2.fontPx == defaultFontPx)
+        s!"{sh2.fontPx}"
     pure true
   unless go do return
   -- the 16-colour theme
@@ -191,13 +229,16 @@ def part4 (check : Check) : IO Unit := do
   let (w1, _) := update w0 (.key .right { ctrl := true, shift := true })
   let (w2, _) := update w1 (.key .left { ctrl := true, shift := true })
   check "T1 widths: Ctrl-Shift-Right / Left widen and narrow the sidebar by 2"
-    (w1.prefs.sidebarWidth == w0.prefs.sidebarWidth + 2 && w2.prefs.sidebarWidth == w0.prefs.sidebarWidth) ""
+    (w1.prefs.sidebarWidth == w0.prefs.sidebarWidth + 2 && w2.prefs.sidebarWidth ==
+        w0.prefs.sidebarWidth) ""
   let (i1, _) := update w0 (.key .left { ctrl := true, alt := true })
   let (i2, _) := update i1 (.key .right { ctrl := true, alt := true })
   check "T1 widths: Ctrl-Alt-Left / Right widen and narrow the infoview by 2"
     (i1.prefs.infoWidth == w0.prefs.infoWidth + 2 && i2.prefs.infoWidth == w0.prefs.infoWidth) ""
-  let (h1, _) := Command.run .infoviewNarrower { w0 with prefs := { w0.prefs with infoview := false } }
-  check "T1 widths: the infoview keys refuse while it is hidden" (h1.message.startsWith "The infoview is hidden") h1.message
+  let (h1, _) :=
+      Command.run .infoviewNarrower { w0 with prefs := { w0.prefs with infoview := false } }
+  check "T1 widths: the infoview keys refuse while it is hidden"
+      (h1.message.startsWith "The infoview is hidden") h1.message
   -- the split: focus the other group, open the active tab to the side
   let sp : State := { docs := #[tdoc "/t1/a.lean", tdoc "/t1/b.lean"], cols := 140, rows := 30 }
   let (sp1, _) := Command.run .splitEditor sp
@@ -209,14 +250,19 @@ def part4 (check : Check) : IO Unit := do
   let o0 := (Command.run .focusOtherGroup o1).1
   let (o2, _) := Command.run .openToSide o0
   check "T1 split: Open to the Side shows the active tab in the other group, focused there"
-    (o0.activeGroup == 0 && o2.activeGroup == 1 && o2.cur.doc.path == o0.cur.doc.path) s!"{o2.cur.doc.path}"
+    (o0.activeGroup == 0 && o2.activeGroup == 1 && o2.cur.doc.path == o0.cur.doc.path)
+        s!"{o2.cur.doc.path}"
   let (n1, _) := Command.run .openToSide sp
-  check "T1 split: Open to the Side without a split splits first" (n1.isSplit && n1.cur.doc.path == sp.cur.doc.path) ""
+  check "T1 split: Open to the Side without a split splits first"
+      (n1.isSplit && n1.cur.doc.path == sp.cur.doc.path) ""
   -- the scratchpad's Clear: output gone, history kept
-  let sc := { t0 with scratch := { history := #["#eval 1"], rows := #[{ text := "#eval 1", kind := .cmd }, { text := "1", kind := .ok }] } }
+  let sc := { t0 with scratch :=
+                        { history := #["#eval 1"], rows :=
+                            #[{ text := "#eval 1", kind := .cmd }, { text := "1", kind := .ok }] } }
   let (sc1, _) := Command.run .scratchClear sc
   check "T1 scratchpad: Clear empties the output, keeps the history, shows the panel"
-    (sc1.scratch.rows.isEmpty && sc1.scratch.history == #["#eval 1"] && sc1.message == RunScratch.clearedMsg) sc1.message
+    (sc1.scratch.rows.isEmpty && sc1.scratch.history == #["#eval 1"] && sc1.message ==
+        RunScratch.clearedMsg) sc1.message
   -- Restart Engine
   let (re1, rec1) := Command.run .restartEngine t0
   check "T1 engine: Lean: Restart Engine asks the shell to restart, says so"
@@ -225,9 +271,11 @@ def part4 (check : Check) : IO Unit := do
   let f0 := { w0 with focus := .editor }
   let fwd := (update f0 (.key (.fn 6) {})).1
   let back := (update fwd (.key (.fn 6) { shift := true })).1
-  check "T1 focus: Shift-F6 undoes F6" (fwd.focus != .editor && back.focus == .editor) s!"{repr fwd.focus}"
+  check "T1 focus: Shift-F6 undoes F6" (fwd.focus != .editor && back.focus == .editor)
+      s!"{repr fwd.focus}"
 
 -- the parts, in order (each later part appends one line here)
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   part1 check
   part2 check

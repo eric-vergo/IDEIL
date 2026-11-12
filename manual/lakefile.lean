@@ -1,4 +1,17 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Lake
+
+/-!
+# Build of the manual
+
+The Lake package that builds the manual (`docs/decisions/WP6-D1-manual.md`): the `Manual`
+library, the `ideil-manual` executable that renders it, and the link stubs for the C symbols that
+only an executable of IDEiL links.
+-/
+
 open Lake DSL
 
 package «ideil-manual» where
@@ -20,8 +33,7 @@ lean_exe «ideil-manual» where
 /-- Link stubs for the C symbols that only an executable of IDEiL links (its `moreLinkObjs`), not
 the libraries' `extern_lib`: the `@[extern]` functions of `IdeilGui.Raylib` (`ideil-gui`'s objects).
 The manual imports those modules only for their docstrings and never calls them. Generated from
-the sources at build time (nothing to keep in sync by hand); every function stub aborts. See
-`docs/decisions/WP6-D1-manual.md`. -/
+the sources at build time (nothing to keep in sync by hand); every function stub aborts. -/
 target docs_stubs_o pkg : System.FilePath := do
   let gui := pkg.dir / ".." / "IdeilGui" / "Raylib.lean"
   let cFile := pkg.buildDir / "c" / "docs_stubs.c"

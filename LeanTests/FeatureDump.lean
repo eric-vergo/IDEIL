@@ -1,9 +1,16 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import IdeilGui.Menu
 import Ideil.UI.Config
 
-/-! WP5-T1: the feature registry as data, for `scripts/feature-coverage.sh` (`lake exe
-ideil-features`). One tab-separated line per registered feature, read straight from the tables
-that dispatch them, so the coverage matrix (`docs/FEATURES.md`) cannot drift from the code:
+/-!
+# Feature registry dump
+
+The feature registry as data, for `scripts/feature-coverage.sh` (`lake exe ideil-features`). One
+tab-separated line per registered feature, read straight from the tables that dispatch them, so
+the coverage matrix (`docs/FEATURES.md`) cannot drift from the code:
 
 * `command <key> <title> <flags>`: every `Command.all` entry (`Command.key`, the palette title;
   flags `gui` = `Command.guiOnly`, `hidden` = `Command.hidden`, `-` otherwise);
@@ -11,19 +18,21 @@ that dispatch them, so the coverage matrix (`docs/FEATURES.md`) cannot drift fro
   (`IdeilGui.Menu.flatWithMenu`: the native `IDEiL` / `Window` menus and the shared tree) and the
   terminal-only rows of `Ideil.UI.MenuTree` (`tuiOnly`); `target` is the command key or
   `native:<selector>`, `shell` `gui`, `tui` or `both`;
-* `key <label> <command> <scope> <shell> <app> <tui>`: every binding of `KeyMap.table` and of `KeyMap.chords`
-  (chord labels already carry the `Ctrl-K` prefix), deduplicated on label and command, then (round
-  6 F-2) `<app label>` (`KeyMap.appLabel`, `-` when the macOS app does not have it) and `tui` / `-`
-  (the terminal has it);
+* `key <label> <command> <scope> <shell> <app> <tui>`: every binding of `KeyMap.table` and of
+  `KeyMap.chords` (chord labels already carry the `Ctrl-K` prefix), deduplicated on label and
+  command, then `<app label>` (`KeyMap.appLabel`, `-` when the macOS app does not have it) and
+  `tui` / `-` (the terminal has it);
 * `config <key>`: every key `UIConfig.toLines` writes for a config with every optional field set.
 
-Not a default target (only the coverage script builds it). -/
+Not a default target (only the coverage script builds it).
+-/
 
 open Ideil.UI
 
-def scopeName : Scope → String
+private def scopeName : Scope → String
   | .any => "any" | .editor => "editor" | .sidebar => "sidebar"
 
+/-- Prints the registry, one tab-separated line per feature. -/
 def main : IO Unit := do
   for c in Command.all do
     let flags := if c.hidden then "hidden" else if c.guiOnly then "gui" else "-"
@@ -49,16 +58,19 @@ def main : IO Unit := do
     let label := b.label
     if seen.contains (label, b.cmd.key) then continue
     seen := seen.push (label, b.cmd.key)
-    -- round 6 F-2: the label in the macOS app (`-`: not there) and whether the terminal has it
+    -- the label in the macOS app (`-`: not there) and whether the terminal has it
     let app := (KeyMap.appLabel b).getD "-"
     let tui := if !b.gui && b.inShell false then "tui" else "-"
-    IO.println s!"key\t{label}\t{b.cmd.key}\t{scopeName b.scope}\t{if b.gui then "gui" else "both"}\t{app}\t{tui}"
+    IO.println s!"key\t{label}\t{b.cmd.key}\t{scopeName b.scope}\t\
+      {if b.gui then "gui" else "both"}\t{app}\t{tui}"
   let base : UIConfig := {}
-  let full : UIConfig := { base with panelRows := some 1, sidebar := some true, infoview := some true }
+  let full : UIConfig :=
+    { base with panelRows := some 1, sidebar := some true, infoview := some true }
   let full : UIConfig := { full with chrome := some true, splitWidth := 1 }
   let full : UIConfig := { full with webFrame := some (0, 0, 1, 1) }
-  let full : UIConfig := { full with blueprintAutoRebuild := some true }  -- round 5 B9
+  let full : UIConfig := { full with blueprintAutoRebuild := some true }
   let full : UIConfig := { full with mathPreview := some true }
-  let full : UIConfig := { full with panePts := { sidebar := some 1, info := some 1, panel := some 1, split := some 1 } }  -- round 5 V5
+  let full : UIConfig :=
+    { full with panePts := { sidebar := some 1, info := some 1, panel := some 1, split := some 1 } }
   for l in full.toLines do
     IO.println s!"config\t{((l.splitOn " = ").headD l)}"

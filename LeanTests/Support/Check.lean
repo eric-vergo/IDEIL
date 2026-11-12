@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Project.Config
 import Ideil.Project.Tree
 import Ideil.Project.ThemeFile
@@ -5,23 +9,30 @@ import Ideil.Project.Session
 import Ideil.Project.ScratchFile
 import Ideil.Project.BlueprintCache
 
-/-! Round 6 B4: what every test module and test main shares for checking.
+/-!
+# Shared checking helpers
+
+What every test module and test main shares for checking.
 
 * `Check`: the callback a test module's `run` receives (`name`, `ok`, `detail`).
 * `Result` and `count`: the pass/fail counter of the test mains (`ideil-test`, `ideil-gui-test`,
   `ideil-engine-test`); each main keeps its own failure line format.
 * `IDEIL_TEST_NAMES` (any value): every passing check also prints `PASS: <name>` on stdout, so two
   trees can be compared check by check (`… | grep '^PASS: ' | sort | diff`). Unset (the default),
-  the output is what it always was.
-* `disableHomeFiles`: the test mains never read or write the user's files under `~/.config/ideil/`. -/
+  only the counts and failures are printed.
+* `disableHomeFiles`: the test mains never read or write the user's files under `~/.config/ideil/`.
+-/
 
 namespace LeanTests.Support
 
 /-- A test module's check callback: the check's name, whether it held, a detail shown on failure. -/
 abbrev Check := String → Bool → String → IO Unit
 
+/-- The pass / fail counters of a test main. -/
 structure Result where
+  /-- The number of checks that passed. -/
   passed : Nat := 0
+  /-- The number of checks that failed. -/
   failed : Nat := 0
 
 /-- `PASS: <name>` on stdout when `IDEIL_TEST_NAMES` is set. -/
@@ -38,7 +49,8 @@ def count (r : IO.Ref Result) (name : String) (ok : Bool) (failLine : Unit → S
     IO.eprintln (failLine ())
 
 /-- The same on a `(passed, failed)` pair (the unit test's theme and highlighting blocks). -/
-def countPair (r : IO.Ref (Nat × Nat)) (name : String) (ok : Bool) (failLine : Unit → String) : IO Unit := do
+def countPair (r : IO.Ref (Nat × Nat)) (name : String) (ok : Bool) (failLine : Unit → String) : IO
+  Unit := do
   if ok then
     notePass name
     r.modify fun (p, f) => (p + 1, f)
@@ -51,14 +63,14 @@ format). -/
 def failIndented (name detail : String) : String :=
   s!"FAIL: {name}{if detail.isEmpty then "" else "\n  " ++ detail}"
 
-/-- The test mains never touch the user's settings files (WP3-U9, F QA6-506, round 4 W2/B6,
-round 5 B9): config, recent list, theme, sessions, scratch history, blueprint fingerprints. -/
+/-- The test mains never touch the user's settings files: config, recent list, theme, sessions,
+scratch history, blueprint fingerprints. -/
 def disableHomeFiles : IO Unit := do
-  Ideil.Project.Config.disabled.set true  -- WP3-U9: never the user's ~/.config/ideil/config
-  Ideil.Project.Tree.recentDisabled.set true  -- F (QA6-506): nor its recent list
-  Ideil.Project.ThemeFile.disabled.set true  -- F (QA6-506): nor its theme.conf
-  Ideil.Project.Session.disabled.set true  -- round 4 W2: nor its sessions/
-  Ideil.Project.ScratchFile.disabled.set true  -- round 4 B6: nor its scratch history
-  Ideil.Project.BlueprintCache.disabled.set true  -- round 5 B9: nor blueprint fingerprint records
+  Ideil.Project.Config.disabled.set true  -- never the user's ~/.config/ideil/config
+  Ideil.Project.Tree.recentDisabled.set true  -- nor its recent list
+  Ideil.Project.ThemeFile.disabled.set true  -- nor its theme.conf
+  Ideil.Project.Session.disabled.set true  -- nor its sessions/
+  Ideil.Project.ScratchFile.disabled.set true  -- nor its scratch history
+  Ideil.Project.BlueprintCache.disabled.set true  -- nor blueprint fingerprint records
 
 end LeanTests.Support
