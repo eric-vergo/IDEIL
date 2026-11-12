@@ -253,7 +253,7 @@ Everything that can take time runs elsewhere:
 * each engine runs its own tasks — the embedded engine's reporters and requests, the out-of-process
   engines' readers, stderr readers and waiters, the supervised engine's watchdog;
 * builds pump their output on two tasks and wait for the exit on a third;
-* the site server runs an accept loop and one task per connection.
+* the site server runs an accept loop and one task per connection, at most 32 at a time.
 
 Tasks that block in a system call (a `read` on a pipe, a `poll`) are created with
 `prio := .dedicated`, so they get a thread of their own instead of tying up the runtime's pool.
