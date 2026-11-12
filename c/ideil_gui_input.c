@@ -7,6 +7,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include "ideil_gui.h"
+void ideil_gui_stamp_take(void);  /* c/ideil_gui_trace.c: the drained input's arrival goes to this frame */
 static lean_object *push3(lean_object *a, uint32_t hdr, uint32_t x, uint32_t y) {  /* one event's three words */
   a = lean_array_push(a, lean_box_uint32(hdr));
   a = lean_array_push(a, lean_box_uint32(x));
@@ -17,7 +18,7 @@ static lean_object *push3(lean_object *a, uint32_t hdr, uint32_t x, uint32_t y) 
  * shift, 6 ctrl/cmd, 7 alt), x px, y px in canvas pixels (HiDPI: the window's points x scale). */
 LEAN_EXPORT lean_obj_res ideil_gui_mouse(lean_obj_arg w) {
   __block lean_object *a = lean_mk_empty_array();
-  MAIN(int hk = ideil_gui_mouse_hooked(); Vector2 p = GetMousePosition(), d = GetMouseDelta(),
+  MAIN(ideil_gui_stamp_take(); int hk = ideil_gui_mouse_hooked(); Vector2 p = GetMousePosition(), d = GetMouseDelta(),
     wv = hk ? ideil_gui_take_wheel() : GetMouseWheelMoveV(); float wh = wv.y;
     uint32_t m = (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT) ? 32u : 0) |
       (IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL) ||

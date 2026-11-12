@@ -152,6 +152,18 @@ shape; it builds the frame's hit map, composes the screen ({name}`IdeilGui.scree
 cells, the pixel chrome, a tooltip), draws it, records it for the scripted runs' probes, and makes
 the native web views follow ({ref "arch-gui-web"}[Web Tabs]).
 
+The frame ends in `c/ideil_gui_trace.c`, which does raylib's `EndDrawing` in its steps: flush the GL
+batch, swap, wait to the 60 Hz pace from the previous frame's end, poll the events (where GLFW calls
+the input callbacks, so input that arrives during a frame is read by the next one). Taking the call
+apart lets the frame trace stamp the end of the frame's work and the swap. With
+`IDEIL_GUI_TRACE=1` every drawn frame logs an `ft` line ({name}`IdeilGui.FrameTrace.line`: its
+step's start, the idle wait's wake, the Lean side's end and the backend's, the layout as drawn, the
+wheel events) and the C side an `ftc` line (the work's end, the swap, the poll, the arrival of the
+frame's first input at its GLFW callback) and an `fwh` line per scroll event; C and Lean read the
+same monotonic clock. `scripts/trace-stats.py` turns such a log into frame rates, input to swap,
+scroll distances and the layout's movement during a resize, the figures the Feel gates read (the
+line format is in the module docstring of `IdeilGui.FrameTrace`).
+
 # Live Resize
 %%%
 tag := "arch-gui-resize"
@@ -230,3 +242,7 @@ tag := "arch-gui-modules"
 
   The frame loop: `run`, `step`, `readInput`, `present`, `liveResize`, zoom, the pointer's shape,
   the window title.
+
+: {api}`IdeilGui.FrameTrace`
+
+  The frame trace's `ft` lines: what a drawn frame gathered, its layout fields, the line.
