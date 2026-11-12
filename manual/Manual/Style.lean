@@ -132,8 +132,16 @@ html[data-theme="dark"] .ideil-shot-light { display: none; }
   html:not([data-theme="light"]) .ideil-shot-light { display: none; }
 }
 
-/* Tables (Verso's `table` directive): ruled rows, compact cells. */
-table.tabular { border-collapse: collapse; border-spacing: 0; margin: 1rem 0; width: 100%; }
+/* Tables (Verso's `table` directive): ruled rows, compact cells. A table wider than the text
+   column scrolls inside its own box, never the page: the table element is a scrolling block and
+   its rows (thead and the implicit tbody) stay one table inside it, so the columns line up. Long
+   words in a cell may break; one key chord never does (`.ideil-kbd`). */
+table.tabular {
+  border-collapse: collapse; border-spacing: 0; margin: 1rem 0; width: 100%; max-width: 100%;
+  display: block; overflow-x: auto;
+}
+table.tabular td { overflow-wrap: break-word; }
+
 table.tabular th, table.tabular td {
   padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--ideil-border); font-size: 0.93em;
 }
