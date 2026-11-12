@@ -1,0 +1,1131 @@
+# KaTeX support table (docs/support_table.md on KaTeX main, fetched 2026-11-12): name<TAB>supported<TAB>comment
+\!	yes	`n!`
+\\!	yes	`a\!b`
+#	yes	`\def\sqr#1{#1^2} \sqr{y}`
+\#	yes	$\#$
+%	yes	`%this is a comment`
+\%	yes	$\%$
+&	yes	`\begin{matrix}`<br>&nbsp;&nbsp;&nbsp;`a & b \\`<br>&nbsp;&nbsp;&nbsp;`c & d`<br
+\&	yes	$\&$
+'	yes	$'$
+\\'	yes	`\text{\'{a}}`
+(	yes	$($
+)	yes	$)$
+\\(…\\)	yes	`\text{\(\frac a b\)}`
+\	yes	`a\ b`
+\"	yes	`\text{\"{a}}`
+\$	yes	$\text{\textdollar}$
+\,	yes	`a\,\,{b}`
+\.	yes	`\text{\.{a}}`
+\:	yes	`a\:\:{b}`
+\;	yes	a`\;\;{b}`
+_	yes	`x_i`
+\_	yes	$\_$
+\\`	yes	`\text{\'{a}}`
+&#060;	yes	$<$
+\=	yes	`\text{\={a}}`
+>	yes	$>$
+\>	yes	`a\>\>{b}`
+\[	yes	$[$
+\]	yes	$]$
+{	yes	`{a}`
+}	yes	`{a}`
+\{	yes	$\{$
+\}	yes	$\}$
+&#124;	yes	$\vert$
+\&#124;	yes	$\Vert$
+~	yes	`\text{no~no~no~breaks}`
+\~	yes	`\text{\~{a}}`
+\\	yes	`\begin{matrix}`<br>&nbsp;&nbsp;&nbsp;`a & b \\`<br>&nbsp;&nbsp;&nbsp;`c & d`<br
+^	yes	`x^i`
+\^	yes	`\text{\^{a}}`
+\AA	yes	`\text{\AA}`
+\aa	yes	`\text{\aa}`
+\above	yes	`{a \above{2pt} b+1}`
+\abovewithdelims	no	<span style="color:firebrick;">Not supported</span>
+\acute	yes	`\acute e`
+\AE	yes	`\text{\AE}`
+\ae	yes	`\text{\ae}`
+\alef	yes	$\alef$
+\alefsym	yes	$\alefsym$
+\aleph	yes	$\aleph$
+{align}	yes	`\begin{align}`<br>&nbsp;&nbsp;&nbsp;`a&=b+c \\`<br>&nbsp;&nbsp;&nbsp;`d+e&=f`<b
+{align\*}	yes	`\begin{align*}`<br>&nbsp;&nbsp;&nbsp;`a&=b+c \\`<br>&nbsp;&nbsp;&nbsp;`d+e&=f`<
+{aligned}	yes	`\begin{aligned}`<br>&nbsp;&nbsp;&nbsp;`a&=b+c \\`<br>&nbsp;&nbsp;&nbsp;`d+e&=f`
+{alignat}	yes	`\begin{alignat}{2}`<br>&nbsp;&nbsp;&nbsp;`10&x+ &3&y = 2 \\`<br>&nbsp;&nbsp;&nb
+{alignat\*}	yes	`\begin{alignat*}{2}`<br>&nbsp;&nbsp;&nbsp;`10&x+ &3&y = 2 \\`<br>&nbsp;&nbsp;&n
+{alignedat}	yes	`\begin{alignedat}{2}`<br>&nbsp;&nbsp;&nbsp;`10&x+ &3&y = 2 \\`<br>&nbsp;&nbsp;&
+\Alpha	yes	$\Alpha$
+\alpha	yes	$\alpha$
+\amalg	yes	$\amalg$
+\And	yes	$\And$
+\and	no	[Deprecated](https://en.wikipedia.org/wiki/Help:Displaying_a_formula#Deprecated_
+\ang	no	[Deprecated](https://en.wikipedia.org/wiki/Help:Displaying_a_formula#Deprecated_
+\angl	yes	$a_{\angl n}$
+\angln	yes	$a_\angln$
+\angle	yes	$\angle$
+\approx	yes	$\approx$
+\approxeq	yes	$\approxeq$
+\approxcolon	yes	$\approxcolon$
+\approxcoloncolon	yes	$\approxcoloncolon$
+\arccos	yes	$\arccos$
+\arcctg	yes	$\arcctg$
+\arcsin	yes	$\arcsin$
+\arctan	yes	$\arctan$
+\arctg	yes	$\arctg$
+\arg	yes	$\arg$
+\argmax	yes	$\argmax$
+\argmin	yes	$\argmin$
+{array}	yes	`\begin{array}{cc}`<br>&nbsp;&nbsp;&nbsp;`a & b \\`<br>&nbsp;&nbsp;&nbsp;`c & d`
+\array	no	see `{array}`
+\arraystretch	yes	`\def\arraystretch{1.5}`<br>`\begin{array}{cc}`<br>&nbsp;&nbsp;&nbsp;`a & b \\`<
+\Arrowvert	no	see `\Vert`
+\arrowvert	no	see `\vert`
+\ast	yes	$\ast$
+\asymp	yes	$\asymp$
+\atop	yes	`{a \atop b}`
+\atopwithdelims	no	<span style="color:firebrick;">Not supported</span>
+\backepsilon	yes	$\backepsilon$
+\backprime	yes	$\backprime$
+\backsim	yes	$\backsim$
+\backsimeq	yes	$\backsimeq$
+\backslash	yes	$\backslash$
+\bar	yes	`\bar{y}`
+\barwedge	yes	$\barwedge$
+\Bbb	yes	`\Bbb{ABC}`<br>KaTeX supports A-Z & k
+\Bbbk	yes	$\Bbbk$
+\bbox	no	<span style="color:firebrick;">Not supported</span>
+\bcancel	yes	`\bcancel{5}`
+\because	yes	$\because$
+\begin	yes	`\begin{matrix}`<br>&nbsp;&nbsp;&nbsp;`a & b \\`<br>&nbsp;&nbsp;&nbsp;`c & d`<br
+\begingroup	yes	`\begingroup a}`
+\Beta	yes	$\Beta$
+\beta	yes	$\beta$
+\beth	yes	$\beth$
+\between	yes	$\between$
+\bf	yes	`\bf AaBb12`
+\bfseries	no	<span style="color:firebrick;">Not supported</span>
+\big	yes	`\big(\big)`
+\Big	yes	`\Big(\Big)`
+\bigcap	yes	$\bigcap$
+\bigcirc	yes	$\bigcirc$
+\bigcup	yes	$\bigcup$
+\bigg	yes	`\bigg(\bigg)`
+\Bigg	yes	`\Bigg(\Bigg)`
+\biggl	yes	`\biggl(`
+\Biggl	yes	`\Biggl(`
+\biggm	yes	`\biggm\vert`
+\Biggm	yes	`\Biggm\vert`
+\biggr	yes	`\biggr)`
+\Biggr	yes	`\Biggr)`
+\bigl	yes	`\bigl(`
+\Bigl	yes	`\Bigl(`
+\bigm	yes	`\bigm\vert`
+\Bigm	yes	`\Bigm\vert`
+\bigodot	yes	$\bigodot$
+\bigominus	no	[Issue #1222](https://github.com/KaTeX/KaTeX/issues/1222)
+\bigoplus	yes	$\bigoplus$
+\bigoslash	no	[Issue #1222](https://github.com/KaTeX/KaTeX/issues/1222)
+\bigotimes	yes	$\bigotimes$
+\bigr	yes	`\bigr)`
+\Bigr	yes	`\Bigr)`
+\bigsqcap	no	[Issue #1222](https://github.com/KaTeX/KaTeX/issues/1222)
+\bigsqcup	yes	$\bigsqcup$
+\bigstar	yes	$\bigstar$
+\bigtriangledown	yes	$\bigtriangledown$
+\bigtriangleup	yes	$\bigtriangleup$
+\biguplus	yes	$\biguplus$
+\bigvee	yes	$\bigvee$
+\bigwedge	yes	$\bigwedge$
+\binom	yes	`\binom n k`
+\blacklozenge	yes	$\blacklozenge$
+\blacksquare	yes	$\blacksquare$
+\blacktriangle	yes	$\blacktriangle$
+\blacktriangledown	yes	$\blacktriangledown$
+\blacktriangleleft	yes	$\blacktriangleleft$
+\blacktriangleright	yes	$\blacktriangleright$
+\bm	yes	`\bm{AaBb}`
+{Bmatrix}	yes	`\begin{Bmatrix}`<br>&nbsp;&nbsp;&nbsp;`a & b \\`<br>&nbsp;&nbsp;&nbsp;`c & d`<b
+{Bmatrix*}	yes	`\begin{Bmatrix*}[r]`<br>&nbsp;&nbsp;&nbsp;`0 & -1 \\`<br>&nbsp;&nbsp;&nbsp;`-1 
+{bmatrix}	yes	`\begin{bmatrix}`<br>&nbsp;&nbsp;&nbsp;`a & b \\`<br>&nbsp;&nbsp;&nbsp;`c & d`<b
+{bmatrix*}	yes	`\begin{bmatrix*}[r]`<br>&nbsp;&nbsp;&nbsp;`0 & -1 \\`<br>&nbsp;&nbsp;&nbsp;`-1 
+\bmod	yes	`a \bmod b`
+\bold	yes	`\bold{AaBb123}`
+\boldsymbol	yes	`\boldsymbol{AaBb}`
+\bot	yes	$\bot$
+\bowtie	yes	$\bowtie$
+\Box	yes	$\Box$
+\boxdot	yes	$\boxdot$
+\boxed	yes	`\boxed{ab}`
+\boxminus	yes	$\boxminus$
+\boxplus	yes	$\boxplus$
+\boxtimes	yes	$\boxtimes$
+\Bra	yes	`\Bra{\psi}`
+\bra	yes	`\bra{\psi}`
+\braket	yes	<code>\braket{\phi&#124;\psi}</code>
+\Braket	yes	<code>\Braket{ ϕ &#124; \frac{∂^2}{∂ t^2} &#124; ψ }</code>
+\brace	yes	`{n\brace k}`
+\bracevert	no	<span style="color:firebrick;">Not supported</span>
+\brack	yes	`{n\brack k}`
+\breve	yes	`\breve{eu}`
+\buildrel	no	<span style="color:firebrick;">Not supported</span>
+\bull	yes	$\bull$
+\bullet	yes	$\bullet$
+\Bumpeq	yes	$\Bumpeq$
+\bumpeq	yes	$\bumpeq$
+\C	no	[Deprecated](https://en.wikipedia.org/wiki/Help:Displaying_a_formula#Deprecated_
+\cal	yes	`\cal AaBb123`
+\cancel	yes	`\cancel{5}`
+\cancelto	no	<span style="color:firebrick;">Not supported</span>
+\Cap	yes	$\Cap$
+\cap	yes	$\cap$
+{cases}	yes	`\begin{cases}`<br>&nbsp;&nbsp;&nbsp;`a &\text{if } b \\`<br>&nbsp;&nbsp;&nbsp;`
+\cases	no	see `{cases}`
+{CD}	yes	`\begin{CD}`<br>&nbsp;&nbsp;&nbsp;`A @>a>> B \\`<br>`@VbVV @AAcA \\`<br>&nbsp;&n
+\cdot	yes	$\cdot$
+\cdotp	yes	$\cdotp$
+\cdots	yes	$\cdots$
+\ce	yes	`\ce{C6H5-CHO}` Requires an [extension](https://github.com/KaTeX/KaTeX/tree/main
+\cee	no	Deprecated by mhchem
+\centerdot	yes	`a\centerdot b`
+\cf	no	Deprecated by mhchem;
+\cfrac	yes	`\cfrac{2}{1+\cfrac{2}{1+\cfrac{2}{1}}}`
+\char	yes	`\char"263a`
+\check	yes	`\check{oe}`
+\ch	yes	$\ch$
+\checkmark	yes	$\checkmark$
+\Chi	yes	$\Chi$
+\chi	yes	$\chi$
+\choose	yes	`{n+1 \choose k+2}`
+\circ	yes	$\circ$
+\circeq	yes	$\circeq$
+\circlearrowleft	yes	$\circlearrowleft$
+\circlearrowright	yes	$\circlearrowright$
+\circledast	yes	$\circledast$
+\circledcirc	yes	$\circledcirc$
+\circleddash	yes	$\circleddash$
+\circledR	yes	$\circledR$
+\circledS	yes	$\circledS$
+\class	no	A PR is pending.
+\cline	no	[Issue #269](https://github.com/KaTeX/KaTeX/issues/269)
+\clubs	yes	$\clubs$
+\clubsuit	yes	$\clubsuit$
+\cnums	yes	$\cnums$
+\colon	yes	$\colon$
+\Colonapprox	yes	$\Colonapprox$
+\colonapprox	yes	$\colonapprox$
+\coloncolon	yes	$\coloncolon$
+\coloncolonapprox	yes	$\coloncolonapprox$
+\coloncolonequals	yes	$\coloncolonequals$
+\coloncolonminus	yes	$\coloncolonminus$
+\coloncolonsim	yes	$\coloncolonsim$
+\Coloneq	yes	$\Coloneq$
+\coloneq	yes	$\coloneq$
+\colonequals	yes	$\colonequals$
+\Coloneqq	yes	$\Coloneqq$
+\coloneqq	yes	$\coloneqq$
+\colonminus	yes	$\colonminus$
+\Colonsim	yes	$\Colonsim$
+\colonsim	yes	$\colonsim$
+\color	yes	`\color{#0000FF} AaBb123`
+\colorbox	yes	`\colorbox{red}{Black on red}`
+\complement	yes	$\complement$
+\Complex	yes	$\Complex$
+\cong	yes	$\cong$
+\Coppa	no	<span style="color:firebrick;">Not supported</span>
+\coppa	no	<span style="color:firebrick;">Not supported</span>
+\coprod	yes	$\coprod$
+\copyright	yes	$\copyright$
+\cos	yes	$\cos$
+\cosec	yes	$\cosec$
+\cosh	yes	$\cosh$
+\cot	yes	$\cot$
+\cotg	yes	$\cotg$
+\coth	yes	$\coth$
+\cr	yes	`\begin{matrix}`<br>&nbsp;&nbsp;&nbsp;`a & b \cr`<br>&nbsp;&nbsp;&nbsp;`c & d`<b
+\csc	yes	$\csc$
+\cssId	no	A PR is pending.
+\ctg	yes	$\ctg$
+\cth	yes	$\cth$
+\Cup	yes	$\Cup$
+\cup	yes	$\cup$
+\curlyeqprec	yes	$\curlyeqprec$
+\curlyeqsucc	yes	$\curlyeqsucc$
+\curlyvee	yes	$\curlyvee$
+\curlywedge	yes	$\curlywedge$
+\curvearrowleft	yes	$\curvearrowleft$
+\curvearrowright	yes	$\curvearrowright$
+\dag	yes	$\dag$
+\Dagger	yes	$\Dagger$
+\dagger	yes	$\dagger$
+\daleth	yes	$\daleth$
+\Darr	yes	$\Darr$
+\dArr	yes	$\dArr$
+\darr	yes	$\darr$
+\dashleftarrow	yes	$\dashleftarrow$
+\dashrightarrow	yes	$\dashrightarrow$
+\dashv	yes	$\dashv$
+\dbinom	yes	`\dbinom n k`
+\dblcolon	yes	$\dblcolon$
+{dcases}	yes	`\begin{dcases}`<br>&nbsp;&nbsp;&nbsp;`a &\text{if } b \\`<br>&nbsp;&nbsp;&nbsp;
+\ddag	yes	$\ddag$
+\ddagger	yes	$\ddagger$
+\ddddot	yes	`\ddddot x`
+\dddot	yes	`\dddot x`
+\ddot	yes	`\ddot x`
+\ddots	yes	$\ddots$
+\DeclareMathOperator	no	<span style="color:firebrick;">Not supported</span>
+\def	yes	`\def\foo{x^2} \foo + \foo`
+\definecolor	no	[Issue #750](https://github.com/KaTeX/KaTeX/issues/750)
+\deg	yes	$\deg$
+\degree	yes	$\degree$
+\delta	yes	$\delta$
+\Delta	yes	$\Delta$
+\det	yes	$\det$
+\Digamma	no	<span style="color:firebrick;">Not supported</span>
+\digamma	yes	$\digamma$
+\dfrac	yes	`\dfrac{a-1}{b-1}`
+\diagdown	yes	$\diagdown$
+\diagup	yes	$\diagup$
+\Diamond	yes	$\Diamond$
+\diamond	yes	$\diamond$
+\diamonds	yes	$\diamonds$
+\diamondsuit	yes	$\diamondsuit$
+\dim	yes	$\dim$
+\displaylines	no	<span style="color:firebrick;">Not supported</span>
+\displaystyle	yes	`\displaystyle\sum_0^n`
+\div	yes	$\div$
+\divideontimes	yes	$\divideontimes$
+\dot	yes	`\dot x`
+\Doteq	yes	$\Doteq$
+\doteq	yes	$\doteq$
+\doteqdot	yes	$\doteqdot$
+\dotplus	yes	$\dotplus$
+\dots	yes	`x_1 + \dots + x_n`
+\dotsb	yes	`x_1 +\dotsb + x_n`
+\dotsc	yes	`x,\dotsc,y`
+\dotsi	yes	`\int_{A_1}\int_{A_2}\dotsi`
+\dotsm	yes	`$x_1 x_2 \dotsm x_n`
+\dotso	yes	$\dotso$
+\doublebarwedge	yes	$\doublebarwedge$
+\doublecap	yes	$\doublecap$
+\doublecup	yes	$\doublecup$
+\Downarrow	yes	$\Downarrow$
+\downarrow	yes	$\downarrow$
+\downdownarrows	yes	$\downdownarrows$
+\downharpoonleft	yes	$\downharpoonleft$
+\downharpoonright	yes	$\downharpoonright$
+{drcases}	yes	`\begin{drcases}`<br>&nbsp;&nbsp;&nbsp;`a &\text{if } b \\`<br>&nbsp;&nbsp;&nbsp
+\edef	yes	`\def\foo{a}\edef\fcopy{\foo}\def\foo{}\fcopy`
+\ell	yes	$\ell$
+\else	no	[Issue #1003](https://github.com/KaTeX/KaTeX/issues/1003)
+\em	no	<span style="color:firebrick;">Not supported</span>
+\emph	yes	`\emph{nested \emph{emphasis}}`
+\empty	yes	$\empty$
+\emptyset	yes	$\emptyset$
+\enclose	no	Non standard
+\end	yes	`\begin{matrix}`<br>&nbsp;&nbsp;&nbsp;`a & b \\`<br>&nbsp;&nbsp;&nbsp;`c & d`<br
+\endgroup	yes	`{a\endgroup`
+\enspace	yes	`a\enspace b`
+\Epsilon	yes	$\Epsilon$
+\epsilon	yes	$\epsilon$
+\eqalign	no	<span style="color:firebrick;">Not supported</span>
+\eqalignno	no	<span style="color:firebrick;">Not supported</span>
+\eqcirc	yes	$\eqcirc$
+\Eqcolon	yes	$\Eqcolon$
+\eqcolon	yes	$\eqcolon$
+{equation}	yes	`\begin{equation}`<br>&nbsp;&nbsp;&nbsp;`a = b + c`<br>`\end{equation}`
+{equation*}	yes	`\begin{equation*}`<br>&nbsp;&nbsp;&nbsp;`a = b + c`<br>`\end{equation*}`
+{eqnarray}	no	<span style="color:firebrick;">Not supported</span>
+\Eqqcolon	yes	$\Eqqcolon$
+\eqqcolon	yes	$\eqqcolon$
+\eqref	no	[Issue #350](https://github.com/KaTeX/KaTeX/issues/350)
+\eqsim	yes	$\eqsim$
+\eqslantgtr	yes	$\eqslantgtr$
+\eqslantless	yes	$\eqslantless$
+\equalscolon	yes	$\equalscolon$
+\equalscoloncolon	yes	$\equalscoloncolon$
+\equiv	yes	$\equiv$
+\Eta	yes	$\Eta$
+\eta	yes	$\eta$
+\eth	yes	$\eth$
+\euro	no	<span style="color:firebrick;">Not supported</span>
+\exist	yes	$\exist$
+\exists	yes	$\exists$
+\exp	yes	$\exp$
+\fallingdotseq	yes	$\fallingdotseq$
+\fbox	yes	`\fbox{Hi there!}`
+\fcolorbox	yes	`\fcolorbox{red}{aqua}{A}`
+\fi	no	[Issue #1003](https://github.com/KaTeX/KaTeX/issues/1003)
+\Finv	yes	$\Finv$
+\flat	yes	$\flat$
+\footnotesize	yes	`\footnotesize footnotesize`
+\forall	yes	$\forall$
+\frac	yes	`\frac a b`
+\frak	yes	`\frak{AaBb}`
+\frown	yes	$\frown$
+\Game	yes	$\Game$
+\Gamma	yes	$\Gamma$
+\gamma	yes	$\gamma$
+{gather}	yes	`\begin{gather}`<br>&nbsp;&nbsp;&nbsp;`a=b \\ `<br>&nbsp;&nbsp;&nbsp;`e=b+c`<br>
+{gathered}	yes	`\begin{gathered}`<br>&nbsp;&nbsp;&nbsp;`a=b \\ `<br>&nbsp;&nbsp;&nbsp;`e=b+c`<b
+\gcd	yes	$\gcd$
+\gdef	yes	`\gdef\sqr#1{#1^2} \sqr{y} + \sqr{y}`
+\ge	yes	$\ge$
+\geneuro	no	<span style="color:firebrick;">Not supported</span>
+\geneuronarrow	no	<span style="color:firebrick;">Not supported</span>
+\geneurowide	no	<span style="color:firebrick;">Not supported</span>
+\genfrac	yes	`\genfrac ( ] {2pt}{0}a{a+1}`
+\geq	yes	$\geq$
+\geqq	yes	$\geqq$
+\geqslant	yes	$\geqslant$
+\gets	yes	$\gets$
+\gg	yes	$\gg$
+\ggg	yes	$\ggg$
+\gggtr	yes	$\gggtr$
+\gimel	yes	$\gimel$
+\global	yes	`\global\def\add#1#2{#1+#2} \add 2 3`
+\gnapprox	yes	$\gnapprox$
+\gneq	yes	$\gneq$
+\gneqq	yes	$\gneqq$
+\gnsim	yes	$\gnsim$
+\grave	yes	`\grave{eu}`
+\gt	yes	`a \gt b`
+\gtrdot	yes	$\gtrdot$
+\gtrapprox	yes	$\gtrapprox$
+\gtreqless	yes	$\gtreqless$
+\gtreqqless	yes	$\gtreqqless$
+\gtrless	yes	$\gtrless$
+\gtrsim	yes	$\gtrsim$
+\gvertneqq	yes	$\gvertneqq$
+\H	yes	`\text{\H{a}}`
+\Harr	yes	$\Harr$
+\hArr	yes	$\hArr$
+\harr	yes	$\harr$
+\hat	yes	`\hat{\theta}`
+\hbar	yes	$\hbar$
+\hbox	yes	`\hbox{$x^2$}`
+\hbox to <dimen>	no	<span style="color:firebrick;">Not supported</span>
+\hdashline	yes	`\begin{matrix}`<br>&nbsp;&nbsp;&nbsp;`a & b \\`<br>&nbsp;&nbsp;&nbsp;`\hdashlin
+\hearts	yes	$\hearts$
+\heartsuit	yes	$\heartsuit$
+\hfil	no	<span style="color:firebrick;">Not supported</span>
+\hfill	no	Issues [#164](https://github.com/KaTeX/KaTeX/issues/164) & [#269](https://github
+\hline	yes	`\begin{matrix}`<br>&nbsp;&nbsp;&nbsp;`a & b \\ \hline`<br>&nbsp;&nbsp;&nbsp;`c 
+\hom	yes	$\hom$
+\hookleftarrow	yes	$\hookleftarrow$
+\hookrightarrow	yes	$\hookrightarrow$
+\hphantom	yes	`a\hphantom{bc}d`
+\href	yes	`\href{https://katex.org/}{\KaTeX}` Requires `trust` [option](options.md)
+\hskip	yes	`w\hskip1em i\hskip2em d`
+\hslash	yes	$\hslash$
+\hspace	yes	`s\hspace7ex k`
+\htmlClass	yes	`\htmlClass{foo}{x}` Must enable `trust` and disable `strict` [option](options.m
+\htmlData	yes	`\htmlData{foo=a, bar=b}{x}` Must enable `trust` and disable `strict` [option](o
+\htmlId	yes	`\htmlId{bar}{x}` Must enable `trust` and disable `strict` [option](options.md)
+\htmlStyle	yes	`\htmlStyle{color: red;}{x}` Must enable `trust` and disable `strict` [option](o
+\huge	yes	`\huge huge`
+\Huge	yes	`\Huge Huge`
+\i	yes	`\text{\i}`
+\idotsint	no	<span style="color:firebrick;">Not supported</span>
+\iddots	no	[Issue #1223](https://github.com/KaTeX/KaTeX/issues/1223)
+\if	no	[Issue #1003](https://github.com/KaTeX/KaTeX/issues/1003)
+\iff	yes	`A\iff B`
+\ifmode	no	[Issue #1003](https://github.com/KaTeX/KaTeX/issues/1003)
+\ifx	no	[Issue #1003](https://github.com/KaTeX/KaTeX/issues/1003)
+\iiiint	no	<span style="color:firebrick;">Not supported</span>
+\iiint	yes	$\iiint$
+\iint	yes	$\iint$
+\Im	yes	$\Im$
+\image	yes	$\image$
+\imageof	yes	$\imageof$
+\imath	yes	$\imath$
+\impliedby	yes	`P\impliedby Q`
+\implies	yes	`P\implies Q`
+\in	yes	$\in$
+\includegraphics	yes	`\includegraphics[height=0.8em, totalheight=0.9em, width=0.9em, alt=KA logo]{htt
+\inf	yes	$\inf$
+\infin	yes	$\infin$
+\infty	yes	$\infty$
+\injlim	yes	`\injlim`
+\int	yes	$\int$
+\intercal	yes	$\intercal$
+\intop	yes	$\intop$
+\Iota	yes	$\Iota$
+\iota	yes	$\iota$
+\isin	yes	$\isin$
+\it	yes	`{\it AaBb}`
+\itshape	no	<span style="color:firebrick;">Not supported</span>
+\j	yes	`\text{\j}`
+\jmath	yes	$\jmath$
+\Join	yes	$\Join$
+\Kappa	yes	$\Kappa$
+\kappa	yes	$\kappa$
+\KaTeX	yes	$\KaTeX$
+\ker	yes	$\ker$
+\kern	yes	`I\kern-2.5pt R`
+\Ket	yes	`\Ket{\psi}`
+\ket	yes	`\ket{\psi}`
+\Koppa	no	<span style="color:firebrick;">Not supported</span>
+\koppa	no	<span style="color:firebrick;">Not supported</span>
+\L	no	<span style="color:firebrick;">Not supported</span>
+\l	no	<span style="color:firebrick;">Not supported</span>
+\Lambda	yes	$\Lambda$
+\lambda	yes	$\lambda$
+\label	no	<span style="color:firebrick;">Not supported</span>
+\land	yes	$\land$
+\lang	yes	`\lang A\rangle`
+\langle	yes	`\langle A\rangle`
+\Larr	yes	$\Larr$
+\lArr	yes	$\lArr$
+\larr	yes	$\larr$
+\large	yes	`\large large`
+\Large	yes	`\Large Large`
+\LARGE	yes	`\LARGE LARGE`
+\LaTeX	yes	$\LaTeX$
+\lBrace	yes	$\lBrace$
+\lbrace	yes	$\lbrace$
+\lbrack	yes	$\lbrack$
+\lceil	yes	$\lceil$
+\ldotp	yes	$\ldotp$
+\ldots	yes	$\ldots$
+\le	yes	$\le$
+\leadsto	yes	$\leadsto$
+\left	yes	`\left\lbrace \dfrac ab \right.`
+\leftarrow	yes	$\leftarrow$
+\Leftarrow	yes	$\Leftarrow$
+\LeftArrow	no	Non standard
+\leftarrowtail	yes	$\leftarrowtail$
+\leftharpoondown	yes	$\leftharpoondown$
+\leftharpoonup	yes	$\leftharpoonup$
+\leftleftarrows	yes	$\leftleftarrows$
+\Leftrightarrow	yes	$\Leftrightarrow$
+\leftrightarrow	yes	$\leftrightarrow$
+\leftrightarrows	yes	$\leftrightarrows$
+\leftrightharpoons	yes	$\leftrightharpoons$
+\leftrightsquigarrow	yes	$\leftrightsquigarrow$
+\leftroot	no	<span style="color:firebrick;">Not supported</span>
+\leftthreetimes	yes	$\leftthreetimes$
+\leq	yes	$\leq$
+\leqalignno	no	<span style="color:firebrick;">Not supported</span>
+\leqq	yes	$\leqq$
+\leqslant	yes	$\leqslant$
+\lessapprox	yes	$\lessapprox$
+\lessdot	yes	$\lessdot$
+\lesseqgtr	yes	$\lesseqgtr$
+\lesseqqgtr	yes	$\lesseqqgtr$
+\lessgtr	yes	$\lessgtr$
+\lesssim	yes	$\lesssim$
+\lfloor	yes	$\lfloor$
+\lg	yes	$\lg$
+\lgroup	yes	$\lgroup$
+\lhd	yes	$\lhd$
+\lim	yes	$\lim$
+\liminf	yes	$\liminf$
+\limits	yes	`\lim\limits_x`
+\limsup	yes	$\limsup$
+\ll	yes	$\ll$
+\llap	yes	`{=}\llap{/\,}`
+\llbracket	yes	$\llbracket$
+\llcorner	yes	$\llcorner$
+\Lleftarrow	yes	$\Lleftarrow$
+\lll	yes	$\lll$
+\llless	yes	$\llless$
+\lmoustache	yes	$\lmoustache$
+\ln	yes	$\ln$
+\lnapprox	yes	$\lnapprox$
+\lneq	yes	$\lneq$
+\lneqq	yes	$\lneqq$
+\lnot	yes	$\lnot$
+\lnsim	yes	$\lnsim$
+\log	yes	$\log$
+\Longleftarrow	yes	$\Longleftarrow$
+\longleftarrow	yes	$\longleftarrow$
+\Longleftrightarrow	yes	$\Longleftrightarrow$
+\longleftrightarrow	yes	$\longleftrightarrow$
+\longmapsto	yes	$\longmapsto$
+\Longrightarrow	yes	$\Longrightarrow$
+\longrightarrow	yes	$\longrightarrow$
+\looparrowleft	yes	$\looparrowleft$
+\looparrowright	yes	$\looparrowright$
+\lor	yes	$\lor$
+\lower	no	<span style="color:firebrick;">Not supported</span>
+\lozenge	yes	$\lozenge$
+\lparen	yes	$\lparen$
+\Lrarr	yes	$\Lrarr$
+\lrArr	yes	$\lrArr$
+\lrarr	yes	$\lrarr$
+\lrcorner	yes	$\lrcorner$
+\lq	yes	$\lq$
+\Lsh	yes	$\Lsh$
+\lt	yes	$\lt$
+\ltimes	yes	$\ltimes$
+\lVert	yes	$\lVert$
+\lvert	yes	$\lvert$
+\lvertneqq	yes	$\lvertneqq$
+\maltese	yes	$\maltese$
+\mapsfrom	yes	$\mapsfrom$
+\mapsto	yes	$\mapsto$
+\mathbb	yes	`\mathbb{AB}`<br>KaTeX supports A-Z k
+\mathbf	yes	`\mathbf{AaBb123}`
+\mathbin	yes	`a\mathbin{!}b`
+\mathcal	yes	`\mathcal{AaBb123}`
+\mathchoice	yes	`a\mathchoice{\,}{\,\,}{\,\,\,}{\,\,\,\,}b`
+\mathclap	yes	`\sum_{\mathclap{1\le i\le n}} x_{i}`
+\mathclose	yes	`a + (b\mathclose\gt + c`
+\mathellipsis	yes	$\mathellipsis$
+\mathfrak	yes	`\mathfrak{AaBb}`<br>KaTeX supports A-Za-z
+\mathinner	yes	`ab\mathinner{\text{inside}}cd`
+\mathit	yes	`\mathit{AaBb}`<br>KaTeX supports A-Za-z
+\mathllap	yes	`{=}\mathllap{/\,}`
+\mathnormal	yes	`\mathnormal{AaBb}`<br>KaTeX supports A-Za-z
+\mathop	yes	`\mathop{\star}_a^b`
+\mathopen	yes	`a + \mathopen\lt b) + c`
+\mathord	yes	`1\mathord{,}234{,}567`
+\mathpunct	yes	`A\mathpunct{-}B`
+\mathreflectbox	yes	`\mathreflectbox{x^2}`
+\mathrel	yes	`a \mathrel{\#} b`
+\mathrlap	yes	`\mathrlap{\,/}{=}`
+\mathring	yes	`\mathring{a}`
+\mathrm	yes	`\mathrm{AaBb123}`
+\mathscr	yes	`\mathscr{AaBb123}`<br>KaTeX supports A-Z
+\mathsf	yes	`\mathsf{AaBb123}`
+\mathsterling	yes	$\mathsterling$
+\mathstrut	yes	`\sqrt{\mathstrut a}`
+\mathtip	no	<span style="color:firebrick;">Not supported</span>
+\mathtt	yes	`\mathtt{AaBb123}`
+\matrix	no	See `{matrix}`
+{matrix}	yes	`\begin{matrix}`<br>&nbsp;&nbsp;&nbsp;`a & b \\`<br>&nbsp;&nbsp;&nbsp;`c & d`<br
+{matrix*}	yes	`\begin{matrix*}[r]`<br>&nbsp;&nbsp;&nbsp;`0 & -1 \\`<br>&nbsp;&nbsp;&nbsp;`-1 &
+\max	yes	$\max$
+\mbox	no	<span style="color:firebrick;">Not supported</span>
+\md	no	<span style="color:firebrick;">Not supported</span>
+\mdseries	no	<span style="color:firebrick;">Not supported</span>
+\measuredangle	yes	$\measuredangle$
+\medspace	yes	`a\medspace b`
+\mho	yes	$\mho$
+\mid	yes	`\{x∈ℝ\mid x>0\}`
+\middle	yes	`P\left(A\middle\vert B\right)`
+\min	yes	$\min$
+\minuscolon	yes	$\minuscolon$
+\minuscoloncolon	yes	$\minuscoloncolon$
+\minuso	yes	$\minuso$
+\mit	no	See `\mathit`
+\mkern	yes	`a\mkern18mu b`
+\mmlToken	no	<span style="color:firebrick;">Not supported</span>
+\mod	yes	`3\equiv 5 \mod 2`
+\models	yes	$\models$
+\moveleft	no	<span style="color:firebrick;">Not supported</span>
+\moveright	no	<span style="color:firebrick;">Not supported</span>
+\mp	yes	$\mp$
+\mskip	yes	`a\mskip{10mu}b`
+\mspace	no	<span style="color:firebrick;">Not supported</span>
+\Mu	yes	$\Mu$
+\mu	yes	$\mu$
+\multicolumn	no	[Issue #269](https://github.com/KaTeX/KaTeX/issues/269)
+{multiline}	no	<span style="color:firebrick;">Not supported</span>
+\multimap	yes	$\multimap$
+\N	yes	$\N$
+\nabla	yes	$\nabla$
+\natnums	yes	$\natnums$
+\natural	yes	$\natural$
+\negmedspace	yes	`a\negmedspace b`
+\ncong	yes	$\ncong$
+\ne	yes	$\ne$
+\nearrow	yes	$\nearrow$
+\neg	yes	$\neg$
+\negthickspace	yes	`a\negthickspace b`
+\negthinspace	yes	`a\negthinspace b`
+\neq	yes	$\neq$
+\newcommand	yes	`\newcommand\chk{\checkmark} \chk`
+\newenvironment	no	[Issue #37](https://github.com/KaTeX/KaTeX/issues/37)
+\Newextarrow	no	<span style="color:firebrick;">Not supported</span>
+\newline	yes	`a\newline b`
+\nexists	yes	$\nexists$
+\ngeq	yes	$\ngeq$
+\ngeqq	yes	$\ngeqq$
+\ngeqslant	yes	$\ngeqslant$
+\ngtr	yes	$\ngtr$
+\ni	yes	$\ni$
+\nleftarrow	yes	$\nleftarrow$
+\nLeftarrow	yes	$\nLeftarrow$
+\nLeftrightarrow	yes	$\nLeftrightarrow$
+\nleftrightarrow	yes	$\nleftrightarrow$
+\nleq	yes	$\nleq$
+\nleqq	yes	$\nleqq$
+\nleqslant	yes	$\nleqslant$
+\nless	yes	$\nless$
+\nmid	yes	$\nmid$
+\nobreakspace	yes	`a\nobreakspace b`
+\nolimits	yes	`\lim\nolimits_x`
+\nonumber	yes	`\begin{align}`<br>&nbsp;&nbsp;&nbsp;`a&=b+c \nonumber\\`<br>&nbsp;&nbsp;&nbsp;`
+\normalfont	no	<span style="color:firebrick;">Not supported</span>
+\normalsize	yes	`\normalsize normalsize`
+\not	yes	`\not =`
+\notag	yes	`\begin{align}`<br>&nbsp;&nbsp;&nbsp;`a&=b+c \notag\\`<br>&nbsp;&nbsp;&nbsp;`d+e
+\notin	yes	$\notin$
+\notni	yes	$\notni$
+\nparallel	yes	$\nparallel$
+\nprec	yes	$\nprec$
+\npreceq	yes	$\npreceq$
+\nRightarrow	yes	$\nRightarrow$
+\nrightarrow	yes	$\nrightarrow$
+\nshortmid	yes	$\nshortmid$
+\nshortparallel	yes	$\nshortparallel$
+\nsim	yes	$\nsim$
+\nsubseteq	yes	$\nsubseteq$
+\nsubseteqq	yes	$\nsubseteqq$
+\nsucc	yes	$\nsucc$
+\nsucceq	yes	$\nsucceq$
+\nsupseteq	yes	$\nsupseteq$
+\nsupseteqq	yes	$\nsupseteqq$
+\ntriangleleft	yes	$\ntriangleleft$
+\ntrianglelefteq	yes	$\ntrianglelefteq$
+\ntriangleright	yes	$\ntriangleright$
+\ntrianglerighteq	yes	$\ntrianglerighteq$
+\Nu	yes	$\Nu$
+\nu	yes	$\nu$
+\nVDash	yes	$\nVDash$
+\nVdash	yes	$\nVdash$
+\nvDash	yes	$\nvDash$
+\nvdash	yes	$\nvdash$
+\nwarrow	yes	$\nwarrow$
+\O	yes	`\text{\O}`
+\o	yes	`\text{\o}`
+\odot	yes	$\odot$
+\OE	yes	`\text{\OE}`
+\oe	yes	`\text{\oe}`
+\officialeuro	no	<span style="color:firebrick;">Not supported</span>
+\oiiint	yes	$\oiiint$
+\oiint	yes	$\oiint$
+\oint	yes	$\oint$
+\oldstyle	no	<span style="color:firebrick;">Not supported</span>
+\omega	yes	$\omega$
+\Omega	yes	$\Omega$
+\Omicron	yes	$\Omicron$
+\omicron	yes	$\omicron$
+\ominus	yes	$\ominus$
+\operatorname	yes	`\operatorname{asin} x`
+\operatorname\*	yes	`\operatorname*{asin}\limits_y x`
+\operatornamewithlimits	yes	`\operatornamewithlimits{asin}\limits_y x`
+\oplus	yes	$\oplus$
+\or	no	<span style="color:firebrick;">Not supported</span>
+\origof	yes	$\origof$
+\oslash	yes	$\oslash$
+\otimes	yes	$\otimes$
+\over	yes	`{a+1 \over b+2}+c`
+\overbrace	yes	`\overbrace{x+⋯+x}^{n\text{ times}}`
+\overbracket	yes	`\overbracket{x+⋯+x}^{n\text{ times}}`
+\overgroup	yes	`\overgroup{AB}`
+\overleftarrow	yes	`\overleftarrow{AB}`
+\overleftharpoon	yes	`\overleftharpoon{AB}`
+\overleftrightarrow	yes	`\overleftrightarrow{AB}`
+\overline	yes	`\overline{\text{a long argument}}`
+\overlinesegment	yes	`\overlinesegment{AB}`
+\overparen	no	See `\overgroup`
+\Overrightarrow	yes	`\Overrightarrow{AB}`
+\overrightarrow	yes	`\overrightarrow{AB}`
+\overrightharpoon	yes	`\overrightharpoon{ac}`
+\overset	yes	`\overset{!}{=}`
+\overwithdelims	no	<span style="color:firebrick;">Not supported</span>
+\owns	yes	$\owns$
+\P	yes	`\text{\P}`
+\pagecolor	no	[Deprecated](https://en.wikipedia.org/wiki/Help:Displaying_a_formula#Deprecated_
+\parallel	yes	$\parallel$
+\part	no	[Deprecated](https://en.wikipedia.org/wiki/Help:Displaying_a_formula#Deprecated_
+\partial	yes	$\partial$
+\perp	yes	$\perp$
+\phantom	yes	`\Gamma^{\phantom{i}j}_{i\phantom{j}k}`
+\phase	yes	`\phase{-78^\circ}`
+\Phi	yes	$\Phi$
+\phi	yes	$\phi$
+\Pi	yes	$\Pi$
+\pi	yes	$\pi$
+{picture}	no	<span style="color:firebrick;">Not supported</span>
+\pitchfork	yes	$\pitchfork$
+\plim	yes	$\plim$
+\plusmn	yes	$\plusmn$
+\pm	yes	$\pm$
+\pmatrix	no	See `{pmatrix}`
+{pmatrix}	yes	`\begin{pmatrix}`<br>&nbsp;&nbsp;&nbsp;`a & b \\`<br>&nbsp;&nbsp;&nbsp;`c & d`<b
+{pmatrix*}	yes	`\begin{pmatrix*}[r]`<br>&nbsp;&nbsp;&nbsp;`0 & -1 \\`<br>&nbsp;&nbsp;&nbsp;`-1 
+\pmb	yes	`\pmb{\mu}`
+\pmod	yes	`x\pmod a`
+\pod	yes	`x \pod a`
+\pounds	yes	$\pounds$
+\Pr	yes	$\Pr$
+\prec	yes	$\prec$
+\precapprox	yes	$\precapprox$
+\preccurlyeq	yes	$\preccurlyeq$
+\preceq	yes	$\preceq$
+\precnapprox	yes	$\precnapprox$
+\precneqq	yes	$\precneqq$
+\precnsim	yes	$\precnsim$
+\precsim	yes	$\precsim$
+\prime	yes	$\prime$
+\prod	yes	$\prod$
+\projlim	yes	`\projlim`
+\propto	yes	$\propto$
+\providecommand	yes	`\providecommand\greet{\text{Hello}} \greet`
+\psi	yes	$\psi$
+\Psi	yes	$\Psi$
+\pu	yes	`\pu{123 kJ//mol}` Requires an [extension](https://github.com/KaTeX/KaTeX/tree/m
+\Q	no	See `\Bbb{Q}`
+\qquad	yes	`a\qquad\qquad{b}`
+\quad	yes	`a\quad\quad{b}`
+\R	yes	$\R$
+\r	yes	`\text{\r{a}}`
+\raise	no	see `\raisebox`
+\raisebox	yes	`h\raisebox{2pt}{$ighe$}r`
+\rang	yes	`\langle A\rang`
+\rangle	yes	`\langle A\rangle`
+\Rarr	yes	$\Rarr$
+\rArr	yes	$\rArr$
+\rarr	yes	$\rarr$
+\ratio	yes	$\ratio$
+\rBrace	yes	$\rBrace$
+\rbrace	yes	$\rbrace$
+\rbrack	yes	$\rbrack$
+{rcases}	yes	`\begin{rcases}`<br>&nbsp;&nbsp;&nbsp;`a &\text{if } b \\`<br>&nbsp;&nbsp;&nbsp;
+\rceil	yes	$\rceil$
+\Re	yes	$\Re$
+\real	yes	$\real$
+\Reals	yes	$\Reals$
+\reals	yes	$\reals$
+\ref	no	[Issue #350](https://github.com/KaTeX/KaTeX/issues/350)
+\reflectbox	yes	`\reflectbox{$x^2$}`
+\renewcommand	yes	`\def\hail{Hi!}`<br>`\renewcommand\hail{\text{Ahoy!}}`<br>`\hail`
+\renewenvironment	no	<span style="color:firebrick;">Not supported</span>
+\require	no	<span style="color:firebrick;">Not supported</span>
+\restriction	yes	$\restriction$
+\rfloor	yes	$\rfloor$
+\rgroup	yes	$\rgroup$
+\rhd	yes	$\rhd$
+\Rho	yes	$\Rho$
+\rho	yes	$\rho$
+\right	yes	`\left.\dfrac a b\right)`
+\Rightarrow	yes	$\Rightarrow$
+\rightarrow	yes	$\rightarrow$
+\rightarrowtail	yes	$\rightarrowtail$
+\rightharpoondown	yes	$\rightharpoondown$
+\rightharpoonup	yes	$\rightharpoonup$
+\rightleftarrows	yes	$\rightleftarrows$
+\rightleftharpoons	yes	$\rightleftharpoons$
+\rightrightarrows	yes	$\rightrightarrows$
+\rightsquigarrow	yes	$\rightsquigarrow$
+\rightthreetimes	yes	$\rightthreetimes$
+\risingdotseq	yes	$\risingdotseq$
+\rlap	yes	`\rlap{\,/}{=}`
+\rm	yes	`\rm AaBb12`
+\rmoustache	yes	$\rmoustache$
+\root	no	<span style="color:firebrick;">Not supported</span>
+\rotatebox	no	[Issue #681](https://github.com/KaTeX/KaTeX/issues/681)
+\rparen	yes	$\rparen$
+\rq	yes	$\rq$
+\rrbracket	yes	$\rrbracket$
+\Rrightarrow	yes	$\Rrightarrow$
+\Rsh	yes	$\Rsh$
+\rtimes	yes	$\rtimes$
+\Rule	no	see `\rule`
+\rule	yes	`x\rule[6pt]{2ex}{1ex}x`
+\rVert	yes	$\rVert$
+\rvert	yes	$\rvert$
+\S	yes	`\text{\S}`
+\Sampi	no	<span style="color:firebrick;">Not supported</span>
+\sampi	no	<span style="color:firebrick;">Not supported</span>
+\sc	no	[Issue #471](https://github.com/KaTeX/KaTeX/issues/471)
+\scalebox	no	<span style="color:firebrick;">Not supported</span>
+\scr	no	See `\mathscr`
+\scriptscriptstyle	yes	`\scriptscriptstyle \frac cd`
+\scriptsize	yes	`\scriptsize scriptsize`
+\scriptstyle	yes	`\frac ab + {\scriptstyle \frac cd}`
+\sdot	yes	$\sdot$
+\searrow	yes	$\searrow$
+\sec	yes	$\sec$
+\sect	yes	`\text{\sect}`
+\set	yes	<code>\set{x&#124;x<5}</code>
+\Set	yes	<code>\Set{ x &#124; x<\frac 1 2}</code>
+\setlength	no	[Issue #687](https://github.com/KaTeX/KaTeX/issues/687)
+\setminus	yes	$\setminus$
+\sf	yes	`\sf AaBb123`
+\sharp	yes	$\sharp$
+\shortmid	yes	$\shortmid$
+\shortparallel	yes	$\shortparallel$
+\shoveleft	no	<span style="color:firebrick;">Not supported</span>
+\shoveright	no	<span style="color:firebrick;">Not supported</span>
+\sideset	no	<span style="color:firebrick;">Not supported</span>
+\Sigma	yes	$\Sigma$
+\sigma	yes	$\sigma$
+\sim	yes	$\sim$
+\simcolon	yes	$\simcolon$
+\simcoloncolon	yes	$\simcoloncolon$
+\simeq	yes	$\simeq$
+\sin	yes	$\sin$
+\sinh	yes	$\sinh$
+\sixptsize	yes	`\sixptsize sixptsize`
+\sh	yes	$\sh$
+\skew	no	<span style="color:firebrick;">Not supported</span>
+\skip	no	<span style="color:firebrick;">Not supported</span>
+\sl	no	<span style="color:firebrick;">Not supported</span>
+\small	yes	`\small small`
+\smallfrown	yes	$\smallfrown$
+\smallint	yes	$\smallint$
+{smallmatrix}	yes	`\begin{smallmatrix}`<br>&nbsp;&nbsp;&nbsp;`a & b \\`<br>&nbsp;&nbsp;&nbsp;`c & 
+\smallsetminus	yes	$\smallsetminus$
+\smallsmile	yes	$\smallsmile$
+\smash	yes	`\left(x^{\smash{2}}\right)`
+\smile	yes	$\smile$
+\smiley	no	<span style="color:firebrick;">Not supported</span>
+\sout	yes	`\text{\sout{abc}}`
+\Space	no	see `\space`
+\space	yes	`a\space b`
+\spades	yes	$\spades$
+\spadesuit	yes	$\spadesuit$
+\sphericalangle	yes	$\sphericalangle$
+{split}	yes	`\begin{equation}`<br>`\begin{split}`<br>&nbsp;&nbsp;&nbsp;`a &=b+c\\`<br>&nbsp;
+\sqcap	yes	$\sqcap$
+\sqcup	yes	$\sqcup$
+\square	yes	$\square$
+\sqrt	yes	`\sqrt[3]{x}`
+\sqsubset	yes	$\sqsubset$
+\sqsubseteq	yes	$\sqsubseteq$
+\sqsupset	yes	$\sqsupset$
+\sqsupseteq	yes	$\sqsupseteq$
+\ss	yes	`\text{\ss}`
+\stackrel	yes	`\stackrel{!}{=}`
+\star	yes	$\star$
+\Stigma	no	<span style="color:firebrick;">Not supported</span>
+\stigma	no	<span style="color:firebrick;">Not supported</span>
+\strut	no	<span style="color:firebrick;">Not supported</span>
+\style	no	Non standard
+\sub	yes	$\sub$
+{subarray}	no	<span style="color:firebrick;">Not supported</span>
+\sube	yes	$\sube$
+\Subset	yes	$\Subset$
+\subset	yes	$\subset$
+\subseteq	yes	$\subseteq$
+\subseteqq	yes	$\subseteqq$
+\subsetneq	yes	$\subsetneq$
+\subsetneqq	yes	$\subsetneqq$
+\substack	yes	`\sum_{\substack{0<i<m\\0<j<n}}`
+\succ	yes	$\succ$
+\succapprox	yes	$\succapprox$
+\succcurlyeq	yes	$\succcurlyeq$
+\succeq	yes	$\succeq$
+\succnapprox	yes	$\succnapprox$
+\succneqq	yes	$\succneqq$
+\succnsim	yes	$\succnsim$
+\succsim	yes	$\succsim$
+\sum	yes	$\sum$
+\sup	yes	$\sup$
+\supe	yes	$\supe$
+\Supset	yes	$\Supset$
+\supset	yes	$\supset$
+\supseteq	yes	$\supseteq$
+\supseteqq	yes	$\supseteqq$
+\supsetneq	yes	$\supsetneq$
+\supsetneqq	yes	$\supsetneqq$
+\surd	yes	$\surd$
+\swarrow	yes	$\swarrow$
+\tag	yes	`\tag{3.1c} a^2+b^2=c^2`
+\tag*	yes	`\tag*{3.1c} a^2+b^2=c^2`
+\tan	yes	$\tan$
+\tanh	yes	$\tanh$
+\Tau	yes	$\Tau$
+\tau	yes	$\tau$
+\tbinom	yes	`\tbinom n k`
+\TeX	yes	$\TeX$
+\text	yes	`\text{ yes }\&\text{ no }`
+\textasciitilde	yes	`\text{\textasciitilde}`
+\textasciicircum	yes	`\text{\textasciicircum}`
+\textbackslash	yes	`\text{\textbackslash}`
+\textbar	yes	`\text{\textbar}`
+\textbardbl	yes	`\text{\textbardbl}`
+\textbf	yes	`\textbf{AaBb123}`
+\textbraceleft	yes	`\text{\textbraceleft}`
+\textbraceright	yes	`\text{\textbraceright}`
+\textcircled	yes	`\text{\textcircled a}`
+\textcolor	yes	`\textcolor{blue}{F=ma}`
+\textdagger	yes	`\text{\textdagger}`
+\textdaggerdbl	yes	`\text{\textdaggerdbl}`
+\textdegree	yes	`\text{\textdegree}`
+\textdollar	yes	`\text{\textdollar}`
+\textellipsis	yes	`\text{\textellipsis}`
+\textemdash	yes	`\text{\textemdash}`
+\textendash	yes	`\text{\textendash}`
+\textgreater	yes	`\text{\textgreater}`
+\textit	yes	`\textit{AaBb}`
+\textless	yes	`\text{\textless}`
+\textmd	yes	`\textmd{AaBb123}`
+\textnormal	yes	`\textnormal{AB}`
+\textquotedblleft	yes	`\text{\textquotedblleft}`
+\textquotedblright	yes	`\text{\textquotedblright}`
+\textquoteleft	yes	`\text{\textquoteleft}`
+\textquoteright	yes	`\text{\textquoteright}`
+\textregistered	yes	`\text{\textregistered}`
+\textrm	yes	`\textrm{AaBb123}`
+\textsc	no	[Issue #471](https://github.com/KaTeX/KaTeX/issues/471)
+\textsf	yes	`\textsf{AaBb123}`
+\textsl	no	<span style="color:firebrick;">Not supported</span>
+\textsterling	yes	`\text{\textsterling}`
+\textstyle	yes	`\textstyle\sum_0^n`
+\texttip	no	<span style="color:firebrick;">Not supported</span>
+\texttt	yes	`\texttt{AaBb123}`
+\textunderscore	yes	`\text{\textunderscore}`
+\textup	yes	`\textup{AaBb123}`
+\textvisiblespace	no	<span style="color:firebrick;">Not supported</span>
+\tfrac	yes	`\tfrac ab`
+\tg	yes	$\tg$
+\th	yes	$\th$
+\therefore	yes	$\therefore$
+\Theta	yes	$\Theta$
+\theta	yes	$\theta$
+\thetasym	yes	$\thetasym$
+\thickapprox	yes	$\thickapprox$
+\thicksim	yes	$\thicksim$
+\thickspace	yes	`a\thickspace b`
+\thinspace	yes	`a\thinspace b`
+\tilde	yes	`\tilde M`
+\times	yes	$\times$
+\Tiny	no	see `\tiny`
+\tiny	yes	`\tiny tiny`
+\to	yes	$\to$
+\toggle	no	<span style="color:firebrick;">Not supported</span>
+\top	yes	$\top$
+\triangle	yes	$\triangle$
+\triangledown	yes	$\triangledown$
+\triangleleft	yes	$\triangleleft$
+\trianglelefteq	yes	$\trianglelefteq$
+\triangleq	yes	$\triangleq$
+\triangleright	yes	$\triangleright$
+\trianglerighteq	yes	$\trianglerighteq$
+\tt	yes	`{\tt AaBb123}`
+\twoheadleftarrow	yes	$\twoheadleftarrow$
+\twoheadrightarrow	yes	$\twoheadrightarrow$
+\u	yes	`\text{\u{a}}`
+\Uarr	yes	$\Uarr$
+\uArr	yes	$\uArr$
+\uarr	yes	$\uarr$
+\ulcorner	yes	$\ulcorner$
+\underbar	yes	`\underbar{X}`
+\underbrace	yes	`\underbrace{x+⋯+x}_{n\text{ times}}`
+\underbracket	yes	`\underbracket{x+⋯+x}_{n\text{ times}}`
+\undergroup	yes	`\undergroup{AB}`
+\underleftarrow	yes	`\underleftarrow{AB}`
+\underleftrightarrow	yes	`\underleftrightarrow{AB}`
+\underrightarrow	yes	`\underrightarrow{AB}`
+\underline	yes	`\underline{\text{a long argument}}`
+\underlinesegment	yes	`\underlinesegment{AB}`
+\underparen	no	See `\undergroup`
+\underrightarrow	yes	`\underrightarrow{AB}`
+\underset	yes	`\underset{!}{=}`
+\unicode	no	<span style="color:firebrick;">Not supported</span>
+\unlhd	yes	$\unlhd$
+\unrhd	yes	$\unrhd$
+\up	no	<span style="color:firebrick;">Not supported</span>
+\Uparrow	yes	$\Uparrow$
+\uparrow	yes	$\uparrow$
+\Updownarrow	yes	$\Updownarrow$
+\updownarrow	yes	$\updownarrow$
+\upharpoonleft	yes	$\upharpoonleft$
+\upharpoonright	yes	$\upharpoonright$
+\uplus	yes	$\uplus$
+\uproot	no	<span style="color:firebrick;">Not supported</span>
+\upshape	no	<span style="color:firebrick;">Not supported</span>
+\Upsilon	yes	$\Upsilon$
+\upsilon	yes	$\upsilon$
+\upuparrows	yes	$\upuparrows$
+\urcorner	yes	$\urcorner$
+\url	yes	`\url{https://katex.org/}` Requires `trust` [option](options.md)
+\utilde	yes	`\utilde{AB}`
+\v	yes	`\text{\v{a}}`
+\varcoppa	no	<span style="color:firebrick;">Not supported</span>
+\varDelta	yes	$\varDelta$
+\varepsilon	yes	$\varepsilon$
+\varGamma	yes	$\varGamma$
+\varinjlim	yes	`\varinjlim`
+\varkappa	yes	$\varkappa$
+\varLambda	yes	$\varLambda$
+\varliminf	yes	`\varliminf`
+\varlimsup	yes	`\varlimsup`
+\varnothing	yes	$\varnothing$
+\varOmega	yes	$\varOmega$
+\varPhi	yes	$\varPhi$
+\varphi	yes	$\varphi$
+\varPi	yes	$\varPi$
+\varpi	yes	$\varpi$
+\varprojlim	yes	`\varprojlim`
+\varpropto	yes	$\varpropto$
+\varPsi	yes	$\varPsi$
+\varrho	yes	$\varrho$
+\varSigma	yes	$\varSigma$
+\varsigma	yes	$\varsigma$
+\varstigma	no	<span style="color:firebrick;">Not supported</span>
+\varsubsetneq	yes	$\varsubsetneq$
+\varsubsetneqq	yes	$\varsubsetneqq$
+\varsupsetneq	yes	$\varsupsetneq$
+\varsupsetneqq	yes	$\varsupsetneqq$
+\varTheta	yes	$\varTheta$
+\vartheta	yes	$\vartheta$
+\vartriangle	yes	$\vartriangle$
+\vartriangleleft	yes	$\vartriangleleft$
+\vartriangleright	yes	$\vartriangleright$
+\varUpsilon	yes	$\varUpsilon$
+\varXi	yes	$\varXi$
+\vcentcolon	yes	`\mathrel{\vcentcolon =}`
+\vcenter	yes	`a+\left(\vcenter{\hbox{$\frac{\frac a b}c$}}\right)`<br>TeX (strict) syntax
+\vcenter	yes	`a+\left(\vcenter{\frac{\frac a b}c}\right)`<br>non-strict syntax
+\Vdash	yes	$\Vdash$
+\vDash	yes	$\vDash$
+\vdash	yes	$\vdash$
+\vdots	yes	$\vdots$
+\vec	yes	`\vec{F}`
+\vee	yes	$\vee$
+\veebar	yes	$\veebar$
+\verb	yes	`\verb!\frac a b!`
+\Vert	yes	$\Vert$
+\vert	yes	$\vert$
+\vfil	no	<span style="color:firebrick;">Not supported</span>
+\vfill	no	<span style="color:firebrick;">Not supported</span>
+\vline	no	[Issue #269](https://github.com/KaTeX/KaTeX/issues/269)
+{Vmatrix}	yes	`\begin{Vmatrix}`<br>&nbsp;&nbsp;&nbsp;`a & b \\`<br>&nbsp;&nbsp;&nbsp;`c & d`<b
+{Vmatrix*}	yes	`\begin{Vmatrix*}[r]`<br>&nbsp;&nbsp;&nbsp;`0 & -1 \\`<br>&nbsp;&nbsp;&nbsp;`-1 
+{vmatrix}	yes	`\begin{vmatrix}`<br>&nbsp;&nbsp;&nbsp;`a & b \\`<br>&nbsp;&nbsp;&nbsp;`c & d`<b
+{vmatrix*}	yes	`\begin{vmatrix*}[r]`<br>&nbsp;&nbsp;&nbsp;`0 & -1 \\`<br>&nbsp;&nbsp;&nbsp;`-1 
+\vphantom	yes	`\overline{\vphantom{M}a}`
+\Vvdash	yes	$\Vvdash$
+\wedge	yes	$\wedge$
+\weierp	yes	$\weierp$
+\widecheck	yes	`\widecheck{AB}`
+\widehat	yes	`\widehat{AB}`
+\wideparen	no	[Issue #560](https://github.com/KaTeX/KaTeX/issues/560)
+\widetilde	yes	`\widetilde{AB}`
+\wp	yes	$\wp$
+\wr	yes	$\wr$
+\xcancel	yes	`\xcancel{ABC}`
+\xdef	yes	`\def\foo{a}\xdef\fcopy{\foo}\def\foo{}\fcopy`
+\Xi	yes	$\Xi$
+\xi	yes	$\xi$
+\xhookleftarrow	yes	`\xhookleftarrow{abc}`
+\xhookrightarrow	yes	`\xhookrightarrow{abc}`
+\xLeftarrow	yes	`\xLeftarrow{abc}`
+\xleftarrow	yes	`\xleftarrow{abc}`
+\xleftharpoondown	yes	`\xleftharpoondown{abc}`
+\xleftharpoonup	yes	`\xleftharpoonup{abc}`
+\xLeftrightarrow	yes	`\xLeftrightarrow{abc}`
+\xleftrightarrow	yes	`\xleftrightarrow{abc}`
+\xleftrightharpoons	yes	`\xleftrightharpoons{abc}`
+\xlongequal	yes	`\xlongequal{abc}`
+\xmapsto	yes	`\xmapsto{abc}`
+\xRightarrow	yes	`\xRightarrow{abc}`
+\xrightarrow	yes	`\xrightarrow{abc}`
+\xrightharpoondown	yes	`\xrightharpoondown{abc}`
+\xrightharpoonup	yes	`\xrightharpoonup{abc}`
+\xrightleftharpoons	yes	`\xrightleftharpoons{abc}`
+\xtofrom	yes	`\xtofrom{abc}`
+\xtwoheadleftarrow	yes	`\xtwoheadleftarrow{abc}`
+\xtwoheadrightarrow	yes	`\xtwoheadrightarrow{abc}`
+\yen	yes	$\yen$
+\Z	yes	$\Z$
+\Zeta	yes	$\Zeta$
+\zeta	yes	$\zeta$
