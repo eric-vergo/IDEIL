@@ -21,6 +21,7 @@ import Manual.Architecture.UiReducer
 import Manual.Architecture.UiEditing
 import Manual.Architecture.UiWorkspace
 import Manual.Architecture.UiViews
+import Manual.Architecture.UiChrome
 import Manual.Architecture.Gui
 import Manual.Architecture.Testing
 
@@ -106,6 +107,8 @@ and the gates.
 {include 1 Manual.Architecture.UiWorkspace}
 
 {include 1 Manual.Architecture.UiViews}
+
+{include 1 Manual.Architecture.UiChrome}
 
 {include 1 Manual.Architecture.Gui}
 
