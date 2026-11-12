@@ -1,0 +1,28 @@
+# lake build <the 130 modules outside the default target>: failures (first error line of each)
+✖ [4982/5330] Building PrimeNumberTheoremAnd.Tactic.Simprocs (1.4s)
+✖ [9064/9160] Running Mathlib.Tactic.GeneralizeProofs
+✖ [9065/9160] Running PrimeNumberTheoremAnd.Unused.MyMV_A3a
+✖ [9190/9292] Building PrimeNumberTheoremAnd.Unused.ZetaBoundsUnused (24s)
+✖ [9200/9314] Building PrimeCert.PowMod (6.5s)
+✖ [9204/9329] Building PrimeCert.ForMathlib (8.0s)
+✖ [9287/9436] Building PrimeNumberTheoremAnd.Mathlib.NumberTheory.Chebyshev (5.8s)
+✖ [9288/9436] Building PrimeNumberTheoremAnd.IEANTN.PVIdentity (33s)
+✖ [9294/9436] Building PrimeNumberTheoremAnd.IEANTN.HadamardLogDerivative (7.1s)
+✖ [9332/9436] Building PrimeNumberTheoremAnd.Unused.Hardy_Tauberian_theorem (53s)
+✖ [9334/9436] Building PrimeNumberTheoremAnd.IEANTN.ZetaAppendix (55s)
+✖ [9373/9436] Building PrimeNumberTheoremAnd.Unused.Fejer_I_know_this_is_dirty_but_it_typechecks (84s)
+
+error: PrimeNumberTheoremAnd/Tactic/Simprocs.lean:24:17: Invalid `meta` definition `count_ofNat.unsafe_1`, `evalNatExpr` not marked `meta`
+error: PrimeNumberTheoremAnd/Unused/ZetaBoundsUnused.lean:46:49: Application type mismatch: The argument
+error: PrimeCert/ForMathlib.lean:53:29: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+error: PrimeCert/PowMod.lean:96:56: Ambiguous term
+error: PrimeNumberTheoremAnd/Mathlib/NumberTheory/Chebyshev.lean:64:52: Unknown constant `Finset.factorization_lcm`
+error: PrimeNumberTheoremAnd/IEANTN/PVIdentity.lean:218:58: Unknown constant `Real.continuous_mul_log`
+error: PrimeNumberTheoremAnd/IEANTN/HadamardLogDerivative.lean:134:6: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+error: PrimeNumberTheoremAnd/IEANTN/ZetaAppendix.lean:1600:49: unknown tactic
+error: PrimeNumberTheoremAnd/Unused/Hardy_Tauberian_theorem.lean:71:17: Unknown constant `Nat.Ico_succ_right`
+error: PrimeNumberTheoremAnd/Unused/Fejer_I_know_this_is_dirty_but_it_typechecks.lean:77:16: Unknown constant `Nat.Ico_succ_right`
+error: PrimeNumberTheoremAnd/Unused/MyMV_A3a.lean: bad import 'Mathlib.Tactic.GeneralizeProofs'
+
+      368.85 real      1178.47 user       751.60 sys
+         11776000000  maximum resident set size
