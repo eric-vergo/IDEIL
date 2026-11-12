@@ -1,29 +1,87 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Lake
+
+/-!
+# The IDEiL build
+
+The Lake build of IDEiL: the Lean libraries, the C and Objective-C objects under `c/`, the
+executables, and the test libraries. `lake build` builds the default targets (the `Ideil` library,
+the terminal editor `ideil` and the engine `ideil-engine`); every other target is built by name,
+e.g. `lake build ideil-gui ideil-test ideil-gui-test`.
+
+## Targets
+
+* `Ideil` (library): the editor, the runtime layer, the kernel and engine, projects. Its C shims
+  (`c/ideil_term.c`, `c/ideil_pty.c`, `c/ideil_net.c`, `c/ideil_sys.c`) form the static library
+  `libideil_c`, which Lake links into every executable of the package.
+* `ideil`: the terminal editor and command line (`Main.lean`).
+* `ideil-engine`: the elaboration engine; the editor also starts it as a supervised worker
+  (`--serve`).
+* `IdeilGui` (library) and `ideil-gui`: the macOS GUI shell. The library is Lean only and builds
+  everywhere; the executable links the GUI's C and Objective-C objects, raylib and the Cocoa
+  frameworks, and is not a default target.
+* `ideil-test`, `ideil-gui-test`, `ideil-engine-test`, `ideil-kernel-test`, `ideil-rt-test`,
+  `ideil-interp-test`: the test executables (`ideil-gui-test` runs the GUI over the stub backend, no
+  raylib). `ideil-features` and `ideil-doc-check` are report tools the QA scripts run.
+* `TestSupport`, `GuiFeatures` and the `test_libs` table: libraries that only exist so that Lake
+  builds the test modules the test executables import.
+
+## C and Objective-C objects
+
+Every object is one row of a `c_objects` table: `| <target> "<file>"` compiles `c/<file>` to
+`<buildDir>/c/<file stem>.o` through `cObj`, with the system C compiler (`cc`; the toolchain's
+`leanc` has no libc headers on Linux), `-O2 -fPIC -Werror` first (a warning fails the build;
+`scripts/purity-check.sh` checks that every row goes through `cObj`), then the flags of the
+table's group from the `CFlags` namespace. A new C file is one row in the table of its flag group
+and, for the GUI, one entry in `ideil-gui`'s `moreLinkObjs` or in the archive `ideil_gui_r6_a`.
+Each C file stays under 100 lines (`docs/PURITY.md`).
+
+Lake tracks a source file but not the headers it includes, so `cObj` adds them itself:
+`localHeaders` follows the `#include "…"` lines of the source through `c/`, and the hashes of those
+headers' contents join the object's trace. Editing `c/ideil_gui.h` rebuilds exactly the objects
+that include it; touching a file without changing it rebuilds nothing.
+
+## The GUI link
+
+`ideil-gui` starts at a C trampoline instead of Lean's `main` (`-e _ideil_gui_entry`): Cocoa needs
+the process's main thread, and Lean's runtime runs the Lean `main` on another one. raylib is linked
+statically, together with the GLFW it bundles, because the key and mouse hooks call GLFW's public
+API, which Homebrew's dynamic library does not export. The macOS SDK comes from `macSdkPath`.
+
+## References
+
+* `docs/PURITY.md`: every C and Objective-C file and the function each one exports.
+* `docs/decisions/WP-14-main-thread.md`: the main-thread trampoline.
+* `docs/decisions/mac-sdk-tapi.md`: the SDK choice in `macSdkPath`.
+* `docs/status/WP6-B4.md`: the tables, the header tracking, and how a change to this file is
+  checked (the objects' traces and the executables' link files compared before and after).
+-/
+
 open Lake DSL
 
 package ideil where
-  -- Lean-only IDE written in Lean. See docs/research for the layer map.
+  -- Every implicit argument is declared: an unknown identifier in a signature is an error, not a
+  -- new variable.
   leanOptions := #[⟨`autoImplicit, false⟩]
 
-/-- Lean-written kernel (WP-07 kernel route). A path dependency on the clone that
-`scripts/bootstrap.sh` makes and patches with `vendor/patches/lean4lean.patch`. -/
+/-- The Lean-written kernel that replays declarations for the kernel check. A path dependency on
+the clone that `scripts/bootstrap.sh` makes and patches with `vendor/patches/lean4lean.patch`. -/
 require lean4lean from "vendor/lean4lean"
 
-/-! ## C and Objective-C objects
+/-! ## C and Objective-C objects -/
 
-Small C shims. Each file stays under 100 lines; see docs/PURITY.md. Every object is built by
-`cObj` with the system C compiler (the bundled `leanc` has no libc headers on Linux) and
-`-O2 -fPIC -Werror` first (F-3, QA8-320: a warning fails the build; `scripts/purity-check.sh`
-checks it), then the flags of its group. A new C file is one row in a `c_objects` table below
-(and, for the GUI, one entry in `ideil-gui`'s `moreLinkObjs` or in `ideil_gui_r6_a`). -/
-
-/-- WP-14: `RAYLIB_PREFIX` overrides Homebrew's location. -/
+/-- The raylib installation the GUI compiles and links against: `$RAYLIB_PREFIX`, else Homebrew's
+`/opt/homebrew/opt/raylib`. -/
 def raylibPrefix : IO String := do
   if let some p ← IO.getEnv "RAYLIB_PREFIX" then return p
   return "/opt/homebrew/opt/raylib"
 
-/-- The headers under `c/` that `file` includes with `#include "…"`, transitively (round 6 B4: Lake
-does not track them itself, so a header-only change used to leave stale objects). -/
+/-- The headers that `file` includes with `#include "…"`, transitively, resolved against `file`'s
+directory; names that do not exist there (system headers) are skipped. Lake does not track headers
+itself, so `cObj` hashes these into the object's trace. -/
 partial def localHeaders (file : System.FilePath) : IO (Array System.FilePath) :=
   go #[file] #[]
 where
@@ -40,27 +98,40 @@ where
           todo := todo.push h
     go todo seen
 
-/-- `c/<src>` compiled to `<buildDir>/c/<src stem>.o`; rebuilt when `src` or a local header it
-includes changes. -/
+/-- `c/<src>` compiled to `<buildDir>/c/<src stem>.o` with `-O2 -fPIC -Werror` and then `flags`;
+rebuilt when the contents of `src` or of a local header it includes change. -/
 def cObj (pkg : Package) (src : String) (flags : Array String) : FetchM (Job System.FilePath) := do
   let oFile := pkg.buildDir / "c" / (System.FilePath.mk src).withExtension "o"
   let srcFile := pkg.dir / "c" / src
   let srcJob ← inputTextFile srcFile
   let headers : JobM BuildTrace := do
-    (← localHeaders srcFile).foldlM (fun t h => return t.mix (← computeTrace (TextFilePath.mk h))) BuildTrace.nil
+    (← localHeaders srcFile).foldlM
+      (fun t h => return t.mix (← computeTrace (TextFilePath.mk h))) BuildTrace.nil
   buildO oFile srcJob #[] (#["-O2", "-fPIC", "-Werror"] ++ flags) "cc" headers
 
-/-! The flag groups (what follows `-O2 -fPIC -Werror`). No `-x objective-c` for `.m` files:
-`buildO` puts flags after the input, where clang ignores it; the suffix suffices. -/
+/-! ### Flag groups
+
+What follows `-O2 -fPIC -Werror` for each `c_objects` table. There is no `-x objective-c` for the
+`.m` files: `buildO` puts the flags after the input file, where clang ignores `-x`, and the `.m`
+suffix already selects Objective-C. -/
 namespace CFlags
+/-- Lean's C headers (`lean/lean.h`), for files that take or return Lean objects. -/
 def leanInc : FetchM (Array String) := return #["-I", (← getLeanIncludeDir).toString]
+/-- raylib's headers. -/
 def raylib : FetchM (Array String) := return #["-I", (← raylibPrefix) ++ "/include"]
+/-- Lean's and raylib's headers. -/
 def leanRaylib : FetchM (Array String) := return (← leanInc) ++ (← raylib)
-/-- macOS 26 deprecates posix_spawn_file_actions_addchdir_np; it is the portable spelling. -/
+/-- Lean's headers, deprecation warnings off: macOS 26 deprecates
+`posix_spawn_file_actions_addchdir_np`, which is the portable spelling. -/
 def leanDepr : FetchM (Array String) := return #["-Wno-deprecated-declarations"] ++ (← leanInc)
+/-- Objective-C with automatic reference counting. -/
 def objc : FetchM (Array String) := return #["-fobjc-arc"]
+/-- Objective-C with ARC and Lean's headers. -/
 def objcLean : FetchM (Array String) := return (← objc) ++ (← leanInc)
+/-- Objective-C with ARC, deprecation warnings off: the menu bar, the open panel and the start-up
+call `activateIgnoringOtherApps:`, which macOS 14 deprecates. -/
 def objcDepr : FetchM (Array String) := return (← objc) ++ #["-Wno-deprecated-declarations"]
+/-- Objective-C with ARC and Lean's headers, deprecation warnings off. -/
 def objcDeprLean : FetchM (Array String) := return (← objcDepr) ++ (← leanInc)
 end CFlags
 
@@ -78,21 +149,26 @@ macro "c_objects " group:ident rows:cObjRow* : command => do
     | _ => Macro.throwUnsupported
   return ⟨mkNullNode cmds⟩
 
+-- The runtime layer's shims (`Ideil.Rt.*`).
 c_objects leanInc
   | ideil_term_o "ideil_term.c"  -- termios / raw mode, signals
-  | ideil_pty_o "ideil_pty.c"  -- pseudo-terminal spawn/resize and poll(2) under `Ideil.Rt.Pty` (WP3-T1)
-  | ideil_net_o "ideil_net.c"  -- round 5 B8: loopback TCP listen/accept (`Ideil.Rt.Net`)
+  | ideil_pty_o "ideil_pty.c"  -- pseudo-terminal spawn and resize, poll(2) (`Ideil.Rt.Pty`)
+  | ideil_net_o "ideil_net.c"  -- loopback TCP listen / accept (`Ideil.Rt.Net`)
 
 c_objects leanDepr
-  | ideil_sys_o "ideil_sys.c"  -- POSIX file/process/clock wrappers under `Ideil.Rt.IO` (WP-09)
+  | ideil_sys_o "ideil_sys.c"  -- POSIX file, process and clock wrappers (`Ideil.Rt.IO`)
 
+/-- The runtime layer's C shims as one static library; Lake links an `extern_lib` into every
+executable of the package. -/
 extern_lib libideil_c pkg := do
   let name := nameToStaticLib "ideil_c"
   let o ← ideil_term_o.fetch
   let o2 ← ideil_sys_o.fetch
   let o3 ← ideil_pty_o.fetch
-  let o4 ← ideil_net_o.fetch  -- round 5 B8
+  let o4 ← ideil_net_o.fetch
   buildStaticLib (pkg.staticLibDir / name) #[o, o2, o3, o4]
+
+/-! ## Lean libraries and executables -/
 
 @[default_target]
 lean_lib Ideil where
@@ -103,103 +179,139 @@ lean_exe ideil where
   root := `Main
   supportInterpreter := true
 
-/-- Also the supervised engine's worker (`--serve`, WP3-E4a): the CLI and the editor spawn it. -/
+/-- The elaboration engine; also the supervised worker (`--serve`) that the CLI and the editor
+start. -/
 @[default_target]
 lean_exe «ideil-engine» where
   root := `EngineMain
   supportInterpreter := true
 
+/-- The unit tests of the pure editor, UI, terminal and project modules. -/
 lean_exe «ideil-test» where
   root := `LeanTests.Unit
 
-/-- Embedded-engine helpers that need `Lean.*` (WP3-E1a: `classify`, `declsOfStx`, `tagOf`). -/
+/-- The engine's tests, among them the embedded-engine helpers that need `Lean.*` (`classify`,
+`declsOfStx`, `tagOf`) and the engine client. -/
 lean_exe «ideil-engine-test» where
   root := `LeanTests.Engine
   supportInterpreter := true
 
-/-- lean4lean replay path on hand-built declarations (WP-07); see tests/kernel/run.sh. -/
+/-- The lean4lean replay path on hand-built declarations; see `tests/kernel/run.sh`. -/
 lean_exe «ideil-kernel-test» where
   root := `LeanTests.Kernel
   supportInterpreter := true
 
-/-- `Ideil.Rt.IO` checks (WP-09). -/
+/-- `Ideil.Rt.IO` checks. -/
 lean_exe «ideil-rt-test» where
   root := `LeanTests.Rt
 
-/-- Lean IR interpreter differential test against `Environment.evalConst` (WP-11). -/
+/-- The Lean IR interpreter, tested differentially against `Environment.evalConst`. -/
 lean_exe «ideil-interp-test» where
   root := `LeanTests.Interp
   supportInterpreter := true
 
-/-! WP-14 (Step 4 GUI slice): `Screen` cells through a backend interface. `IdeilGui` (Lean
-only) and the stub test are portable; `ideil-gui` links raylib and is not a default target.
-`c/ideil_gui.c` is wrapped in `#ifdef __APPLE__`, so the object is empty elsewhere. -/
+/-! ## The GUI
+
+The editor's `Screen` cells and pixel chrome drawn through a backend interface. `IdeilGui` is Lean
+only, and it and the stub-backend test `ideil-gui-test` build on every platform; `ideil-gui` links
+raylib and the Cocoa frameworks and is not a default target. The C files are wrapped in
+`#ifdef __APPLE__`, so their objects are empty elsewhere. -/
 lean_lib IdeilGui where
   roots := #[`IdeilGui]
   globs := #[.andSubmodules `IdeilGui]
 
 -- The GUI's C objects with raylib's headers.
 c_objects leanRaylib
-  | ideil_gui_o "ideil_gui.c"  -- WP-14: draw cells, main entry points
-  | ideil_gui_input_o "ideil_gui_input.c"  -- mouse, clipboard, window title and DPI scale (WP2-A)
-  | ideil_gui_font_o "ideil_gui_font.c"  -- fonts with fallbacks, metrics, zoom (WP2-P8)
-  | ideil_gui_win_o "ideil_gui_win.c"  -- cell size, grid size, canvas PNG; owns `c/ideil_gui.h`'s globals (WP2-P8)
-  | ideil_gui_keys_o "ideil_gui_keys.c"  -- GLFW char/key hooks (F-A: QA6-A04 16-char queue, QA6-A08 F12 capture)
-  | ideil_gui_mbtn_o "ideil_gui_mbtn.c"  -- GLFW mouse button / scroll hooks, in order, summed wheel (round 5 F-3, QA8-302)
-  | ideil_gui_glyphs_o "ideil_gui_glyphs.c"  -- on-demand fallback glyphs: CJK, Hangul, subscripts (F-A, QA6-A01)
-  | ideil_gui_image_o "ideil_gui_image.c"  -- image tabs: texture cache and replay (round 4 C3)
-  | ideil_gui_imgmem_o "ideil_gui_imgmem.c"  -- round 6 M2: keyed in-memory bitmaps the math renderer fills
-  -- round 5 V1 (docs/decisions/WP5-V1-pixel-chrome.md): the UI font, the pixel chrome store, the Codicons
+  | ideil_gui_o "ideil_gui.c"  -- the window, the cell canvas, the frame
+  | ideil_gui_input_o "ideil_gui_input.c"  -- mouse, clipboard, window title and DPI scale
+  | ideil_gui_font_o "ideil_gui_font.c"  -- fonts with fallbacks, metrics, zoom
+  -- cell size, grid size, canvas PNG; owns the globals declared in `c/ideil_gui.h`
+  | ideil_gui_win_o "ideil_gui_win.c"
+  -- GLFW char / key hooks: every typed character, F12 kept from raylib's screenshot key
+  | ideil_gui_keys_o "ideil_gui_keys.c"
+  -- GLFW mouse button / scroll hooks: every edge in order, the wheel summed per frame
+  | ideil_gui_mbtn_o "ideil_gui_mbtn.c"
+  -- on-demand fallback glyphs: CJK, Hangul, subscripts
+  | ideil_gui_glyphs_o "ideil_gui_glyphs.c"
+  | ideil_gui_image_o "ideil_gui_image.c"  -- image tabs: texture cache and replay
+  -- keyed in-memory bitmaps, filled by the math renderer
+  | ideil_gui_imgmem_o "ideil_gui_imgmem.c"
+  -- the pixel chrome: the UI font, the chrome op store, the Codicons
   | ideil_gui_ui_o "ideil_gui_ui.c"
   | ideil_gui_px_o "ideil_gui_px.c"
   | ideil_gui_icons_o "ideil_gui_icons.c"
-  | ideil_gui_tiles_o "ideil_gui_tiles.c"  -- round 5 V3: the canvas tile by tile, the cursor at a point
-  | ideil_gui_scale_o "ideil_gui_scale.c"  -- round 6 T0 (WP6-T0-display.md): `IDEIL_GUI_SCALE=2`, a 2x offscreen frame on a 1x display
-  | ideil_gui_shape_o "ideil_gui_shape.c"  -- round 5 V4: anti-aliased rounded rectangles
-  | ideil_gui_uitext_o "ideil_gui_uitext.c"  -- round 5 V4: UI text from CoreText glyphs (atlas in C, raster in ObjC)
+  -- the canvas drawn tile by tile, the text cursor at a point
+  | ideil_gui_tiles_o "ideil_gui_tiles.c"
+  -- a test hook: `IDEIL_GUI_SCALE=2`, a 2x offscreen frame on a 1x display
+  | ideil_gui_scale_o "ideil_gui_scale.c"
+  -- anti-aliased rounded rectangles
+  | ideil_gui_shape_o "ideil_gui_shape.c"
+  -- UI text from CoreText glyphs (the atlas in C, the raster in `c/ideil_gui_ct.m`)
+  | ideil_gui_uitext_o "ideil_gui_uitext.c"
+  -- the editor's cell glyphs from the same CoreText atlas
   | ideil_gui_monotext_o "ideil_gui_monotext.c"
 
--- Main-thread trampoline (Cocoa needs the main thread, `lean_run_main` does not keep it) and
--- the stderr log (WP2-P8).
+-- The process entry and the main-thread job queue (Cocoa needs the main thread, and Lean's runtime
+-- runs the Lean `main` on another one), and the stderr log of a Finder launch.
 c_objects raylib
   | ideil_gui_main_o "ideil_gui_main.c"
 
 -- Objective-C with ARC.
 c_objects objc
-  | ideil_gui_inject_o "ideil_gui_inject.m"  -- in-process test input, the dispatched event's point (round 5 F-3)
-  | ideil_gui_inject2_o "ideil_gui_inject2.m"  -- round 6 A3 (QA8-303): the in-process `blur` test hook
-  | ideil_gui_inject3_o "ideil_gui_inject3.m"  -- round 6 A4: resize test hooks (`drag`, `anim`, `zoom`, `fullscreen`)
-  | ideil_gui_webview3_o "ideil_gui_webview3.m"  -- round 5 B8: web tabs (host view, keys)
-  | ideil_gui_webfind_o "ideil_gui_webfind.m"  -- round 5 B7: find in page (Cmd-F on a focused web page)
-  | ideil_gui_webview5_o "ideil_gui_webview5.m"  -- round 6 A3: navigation delegate (external links, history flags)
-  | ideil_gui_ct_o "ideil_gui_ct.m"  -- round 5 V4: CoreText UI glyph raster
+  -- in-process test input; the point of the event being dispatched
+  | ideil_gui_inject_o "ideil_gui_inject.m"
+  -- a test hook: `blur`, another window of the process made key
+  | ideil_gui_inject2_o "ideil_gui_inject2.m"
+  -- resize test hooks (`drag`, `anim`, `zoom`, `fullscreen`)
+  | ideil_gui_inject3_o "ideil_gui_inject3.m"
+  -- web tabs: the host view of each page, its keys
+  | ideil_gui_webview3_o "ideil_gui_webview3.m"
+  -- find in page (Cmd-F on a focused web page)
+  | ideil_gui_webfind_o "ideil_gui_webfind.m"
+  -- the web tabs' navigation delegate (external links, history flags)
+  | ideil_gui_webview5_o "ideil_gui_webview5.m"
+  | ideil_gui_ct_o "ideil_gui_ct.m"  -- one glyph at a time through CoreText
 
 c_objects objcLean
-  | ideil_gui_live_o "ideil_gui_live.m"  -- round 6 A4 (QA8-308, WP6-A4-resize.md): live frames during a resize
-  | ideil_gui_idle_o "ideil_gui_idle.m"  -- F-2 (QA6-207): wait for a Cocoa event without taking it
-  | ideil_gui_webview_o "ideil_gui_webview.m"  -- round 5 B8: a WKWebView per tab; detached windows, snapshot
-  | ideil_gui_webview2_o "ideil_gui_webview2.m"  -- round 5 B8
-  | ideil_gui_webview4_o "ideil_gui_webview4.m"  -- round 5 F-12: data store, failed-load page, main window to front
-  | ideil_gui_webeval_o "ideil_gui_webeval.m"  -- round 5 B9: a script in a tab's page (freshness banner, reload)
-  | ideil_gui_webtest_o "ideil_gui_webtest.m"  -- WP5-T1b: the scripted GUI's page queries (a test hook)
-  | ideil_gui_math_o "ideil_gui_math.m"  -- round 6 M2 (WP6-M2-renderer.md): offscreen WKWebView, KaTeX
-  | ideil_gui_bg_o "ideil_gui_bg.m"  -- round 6 X3 (WP6-X3-parallel-tests.md): `IDEIL_GUI_BACKGROUND=1`, a never-active, off-screen test instance
-  | ideil_gui_titlebar_o "ideil_gui_titlebar.m"  -- round 5 V4 (WP5-V4-titlebar.md): the unified title bar
+  -- live frames during a window resize
+  | ideil_gui_live_o "ideil_gui_live.m"
+  -- the idle wait for a Cocoa event, without taking it from the queue
+  | ideil_gui_idle_o "ideil_gui_idle.m"
+  -- a WKWebView per web tab: show, hide, the event queue, snapshots
+  | ideil_gui_webview_o "ideil_gui_webview.m"
+  -- web tabs in their own windows (detach, dock), the viewer mode
+  | ideil_gui_webview2_o "ideil_gui_webview2.m"
+  -- the web views' data store, the failed-load page, bringing the main window to the front
+  | ideil_gui_webview4_o "ideil_gui_webview4.m"
+  -- a script in a web tab's page (the freshness banner, the reload)
+  | ideil_gui_webeval_o "ideil_gui_webeval.m"
+  -- a test hook: the scripted GUI's page queries
+  | ideil_gui_webtest_o "ideil_gui_webtest.m"
+  -- the math renderer: an offscreen WKWebView running KaTeX
+  | ideil_gui_math_o "ideil_gui_math.m"
+  -- a test hook: `IDEIL_GUI_BACKGROUND=1`, a never-active, off-screen instance
+  | ideil_gui_bg_o "ideil_gui_bg.m"
+  -- the unified title bar
+  | ideil_gui_titlebar_o "ideil_gui_titlebar.m"
 
 c_objects objcDeprLean
-  | ideil_gui_menu_o "ideil_gui_menu.m"  -- macOS menu bar, activation, menu command queue (WP3-U3)
-  | ideil_gui_open_o "ideil_gui_open.m"  -- WP4-W1: the Open Folder / Open File panel (NSOpenPanel)
+  -- the macOS menu bar, activation, the menu command queue
+  | ideil_gui_menu_o "ideil_gui_menu.m"
+  -- the Open Folder / Open File panel (NSOpenPanel), documents sent to the running app
+  | ideil_gui_open_o "ideil_gui_open.m"
 
 c_objects objcDepr
-  -- IDEiL.app start-up before the Lean thread: document Apple Event, file dialog, PATH (WP3-U3b)
+  -- IDEiL.app's start-up before the Lean thread: the document Apple Event, the toolchain on PATH
   | ideil_gui_cocoa_o "ideil_gui_cocoa.m"
 
-/-- Round 6: the round's GUI objects in one static archive (M2's math renderer and in-memory
-images, A3's web navigation delegate and first-click test hook, A4's live resize and its hooks):
-`moreLinkObjs` takes a `#[…]` literal of targets, which stops elaborating past 32 entries. -/
+/-- Seven of the GUI's objects in one static archive (the math renderer and its in-memory images,
+the web navigation delegate, the live resize, and the test hooks `blur`, the resize hooks and the
+background instance). `moreLinkObjs` takes a `#[…]` literal of targets, which stops elaborating
+past 32 entries; `ideil-gui`'s literal holds 32, so further objects go in here. -/
 target ideil_gui_r6_a pkg : System.FilePath := do
   let os := #[← ideil_gui_math_o.fetch, ← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
-    ← ideil_gui_inject2_o.fetch, ← ideil_gui_live_o.fetch, ← ideil_gui_inject3_o.fetch, ← ideil_gui_bg_o.fetch]
+    ← ideil_gui_inject2_o.fetch, ← ideil_gui_live_o.fetch, ← ideil_gui_inject3_o.fetch,
+    ← ideil_gui_bg_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_r6.a") os
 
 /-- The macOS SDK the GUI links against: `xcrun --show-sdk-path` (honours `SDKROOT`), unless that
@@ -208,7 +320,8 @@ Command Line Tools 27: "could not load TAPI file ... unknown target"); then the 
 `MacOSX*.sdk` whose stubs it can read (CLT 27 keeps the 26.5 SDK installed next to 27.0). See
 `docs/decisions/mac-sdk-tapi.md`. -/
 def macSdkPath : IO String := do
-  let sdk := (← IO.Process.output { cmd := "xcrun", args := #["--show-sdk-path"] }).stdout.trimAscii.toString
+  let sdk :=
+    (← IO.Process.output { cmd := "xcrun", args := #["--show-sdk-path"] }).stdout.trimAscii.toString
   let unreadable (s : String) : IO Bool := do
     let tbd : System.FilePath := s ++ "/System/Library/Frameworks/Cocoa.framework/Cocoa.tbd"
     unless ← tbd.pathExists do return false
@@ -222,46 +335,53 @@ def macSdkPath : IO String := do
       unless ← unreadable e.path.toString do best := e.path.toString
   return best
 
+/-- The macOS GUI (`IDEiL.app`'s executable). Not a default target: it needs raylib and macOS. -/
 lean_exe «ideil-gui» where
   root := `IdeilGui.Main
   supportInterpreter := true
-  moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o, ideil_gui_font_o, ideil_gui_win_o,
-    ideil_gui_keys_o, ideil_gui_glyphs_o, ideil_gui_menu_o,
-    ideil_gui_mbtn_o, ideil_gui_inject_o,  -- round 5 F-3
+  -- At most 32 entries (see `ideil_gui_r6_a`); the order is the link order.
+  moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o, ideil_gui_font_o,
+    ideil_gui_win_o, ideil_gui_keys_o, ideil_gui_glyphs_o, ideil_gui_menu_o,
+    ideil_gui_mbtn_o, ideil_gui_inject_o,
     ideil_gui_cocoa_o, ideil_gui_idle_o,
-    ideil_gui_image_o, ideil_gui_open_o,  -- round 4 C3
-    ideil_gui_webview_o, ideil_gui_webview2_o, ideil_gui_webview3_o,  -- round 5 B8
-    ideil_gui_webfind_o,  -- round 5 B7
-    ideil_gui_webeval_o,  -- round 5 B9
-    ideil_gui_webview4_o,  -- round 5 F-12
-    ideil_gui_webtest_o,  -- WP5-T1b
-    ideil_gui_ui_o, ideil_gui_px_o, ideil_gui_icons_o,  -- round 5 V1
-    ideil_gui_tiles_o,  -- round 5 V3
-    ideil_gui_scale_o,  -- round 6 T0
-    ideil_gui_shape_o, ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o, ideil_gui_titlebar_o,  -- round 5 V4
-    ideil_gui_r6_a]  -- round 6 M2 (math, imgmem) and A3 (webview5, inject2), one archive
-  -- `-e`: start at the trampoline in c/ideil_gui_main.c (see docs/decisions/WP-14-main-thread.md).
-  -- F-A: raylib is linked statically (`libraylib.a`, with the GLFW it bundles) so that
-  -- c/ideil_gui_keys.c can call GLFW's public API, which Homebrew's dylib does not export.
+    ideil_gui_image_o, ideil_gui_open_o,
+    ideil_gui_webview_o, ideil_gui_webview2_o, ideil_gui_webview3_o,
+    ideil_gui_webfind_o,
+    ideil_gui_webeval_o,
+    ideil_gui_webview4_o,
+    ideil_gui_webtest_o,
+    ideil_gui_ui_o, ideil_gui_px_o, ideil_gui_icons_o,
+    ideil_gui_tiles_o,
+    ideil_gui_scale_o,
+    ideil_gui_shape_o, ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o,
+    ideil_gui_titlebar_o,
+    ideil_gui_r6_a]
+  -- `-e`: start at the trampoline in `c/ideil_gui_main.c`, which keeps the main thread for Cocoa.
+  -- raylib is linked statically (`libraylib.a`, with the GLFW it bundles) so that
+  -- `c/ideil_gui_keys.c` can call GLFW's public API, which Homebrew's dylib does not export.
   moreLinkArgs := run_io do
     let rl ← raylibPrefix
-    -- Lean's bundled clang/lld has no macOS SDK search path for frameworks: ask xcrun (via macSdkPath).
+    -- Lean's bundled clang / lld has no macOS SDK search path for frameworks: ask xcrun (via
+    -- `macSdkPath`).
     let sdk ← macSdkPath
-    return #[rl ++ "/lib/libraylib.a", "-F" ++ sdk ++ "/System/Library/Frameworks", "-L" ++ sdk ++ "/usr/lib",
+    return #[rl ++ "/lib/libraylib.a", "-F" ++ sdk ++ "/System/Library/Frameworks",
+      "-L" ++ sdk ++ "/usr/lib",
       "-framework", "Cocoa", "-framework", "IOKit",
       "-framework", "OpenGL", "-framework", "CoreVideo", "-framework", "QuartzCore",
-      "-framework", "CoreGraphics", "-framework", "CoreText", "-framework", "CoreServices", "-framework", "Foundation",
-      "-framework", "AppKit", "-framework", "UniformTypeIdentifiers", "-framework", "WebKit", "-lobjc", "-Wl,-e,_ideil_gui_entry",
-      -- WP3-U3b: the GUI is the bundle's executable; Lean's linker otherwise stamps minos 99.0, which
-      -- LaunchServices refuses (-10825). 26.0: what Homebrew's static libraylib.a is built
-      -- for (the toolchain's libuv.a: 15.0); also LSMinimumSystemVersion in mac/Info.plist.
+      "-framework", "CoreGraphics", "-framework", "CoreText", "-framework", "CoreServices",
+      "-framework", "Foundation",
+      "-framework", "AppKit", "-framework", "UniformTypeIdentifiers", "-framework", "WebKit",
+      "-lobjc", "-Wl,-e,_ideil_gui_entry",
+      -- The GUI is the bundle's executable, and Lean's linker otherwise stamps minos 99.0, which
+      -- LaunchServices refuses (-10825). 26.0 is what Homebrew's static libraylib.a is built for
+      -- (the toolchain's libuv.a: 15.0); also LSMinimumSystemVersion in mac/Info.plist.
       "-mmacosx-version-min=26.0"]
 
-/-- Stub-backend renderer, key-map and loop tests (no raylib). -/
+/-- The GUI's renderer, key map, loop and features over the stub backend (no raylib). -/
 lean_exe «ideil-gui-test» where
   root := `LeanTests.Gui
 
-/-- WP5-T1: the feature registry dump (commands, menu entries, key bindings, config keys) that
+/-- The feature registry dump (commands, menu entries, key bindings, config keys) that
 `scripts/feature-coverage.sh` checks `docs/FEATURES.md` against. Not a default target. -/
 lean_exe «ideil-features» where
   root := `LeanTests.FeatureDump
@@ -277,15 +397,17 @@ lean_exe «ideil-doc-check» where
 `LeanTests` has no library of its own: each module `ideil-gui-test` imports belongs to one of the
 libraries below, which makes Lake build it for the test. -/
 
-/-- Round 6 B4: the shared test support (`LeanTests/Support/*.lean`: checks, events, mouse, the GUI
-fixture, temp dirs). -/
+/-- The shared test support (`LeanTests/Support/*.lean`: checks, events, mouse, the GUI fixture,
+temp dirs). -/
 lean_lib TestSupport where
   roots := #[`LeanTests.Support]
   globs := #[.andSubmodules `LeanTests.Support]
 
-/-- WP2-P8 GUI layer checks and the modules added to it later. -/
+/-- The GUI layer's feature checks and several modules of fix checks. -/
 lean_lib GuiFeatures where
-  roots := #[`LeanTests.GuiFeatures, `LeanTests.FAFixes, `LeanTests.U3Menus, `LeanTests.F1Fixes, `LeanTests.U9Bounds, `LeanTests.F2Fixes, `LeanTests.F3Fixes, `LeanTests.F4Fixes, `LeanTests.F5Fixes, `LeanTests.FVFixes, `LeanTests.P1PickMouse, `LeanTests.W1Welcome]
+  roots := #[`LeanTests.GuiFeatures, `LeanTests.FAFixes, `LeanTests.U3Menus, `LeanTests.F1Fixes,
+    `LeanTests.U9Bounds, `LeanTests.F2Fixes, `LeanTests.F3Fixes, `LeanTests.F4Fixes,
+    `LeanTests.F5Fixes, `LeanTests.FVFixes, `LeanTests.P1PickMouse, `LeanTests.W1Welcome]
 
 /-- One row of a `test_libs` table: the library's name and its root modules under `LeanTests`. -/
 syntax testLibRow := "| " ident ident+
@@ -303,9 +425,9 @@ macro "test_libs " rows:testLibRow* : command => do
     | _ => Macro.throwUnsupported
   return ⟨mkNullNode cmds⟩
 
--- The test modules run by `ideil-gui-test` (one library each, named after the package that wrote it).
+-- The test modules that `ideil-gui-test` runs, one library per row; a library's name only has to
+-- be unique.
 test_libs
-  -- round 4
   | C1Tests C1Lang
   | C2Tests C2Markdown
   | C3Tests C3Image
@@ -324,9 +446,8 @@ test_libs
   | F1R4Tests F1Round4
   | F2R4Tests F2Round4
   | F3R4Tests F3Round4
-  | FR4Tests FRound4  -- the final fix round
+  | FR4Tests FRound4
   | FVR4Tests FVRound4
-  -- round 5
   | V1Tests V1Pixel
   | V2Tests V2Theme
   | V3Tests V3Chrome
@@ -339,19 +460,18 @@ test_libs
   | B9Tests B9Fresh
   | F12Tests F12Round5
   | F3R5Tests F3Round5
-  | O1Tests O1Outline  -- WP5-O1
-  | T1Tests T1Coverage  -- WP5-T1 gap-filling checks
-  | T1bTests T1bHarness  -- WP5-T1b: the scripted-GUI assertion harness
-  -- round 6
+  | O1Tests O1Outline  -- the outline view
+  | T1Tests T1Coverage  -- checks filling the gaps in the feature coverage
+  | T1bTests T1bHarness  -- the scripted-GUI assertion harness
   | R6A1bTests R6A1bLogo
   | R6A3Tests R6A3Regex R6A3Find
   | R6A4Tests R6A4Resize
   | R6D1Tests R6D1Help  -- keyed site servers, the Help menu
-  | R6F1Tests R6F1Fixes  -- the QA-1 fixes
-  | R6F2Tests R6F2Keys R6F2Web R6F2Misc  -- the F-2 fixes: the macOS app's keys, the web tab's links, small rows
+  | R6F1Tests R6F1Fixes
+  | R6F2Tests R6F2Keys R6F2Web R6F2Misc  -- the macOS app's keys, the web tab's links, small fixes
   | R6M1Tests R6M1Math  -- inline math preview model
   | R6M2Tests R6M2Math  -- rendered math (KaTeX bitmaps)
   | R6S5Tests R6S5Resident  -- resident blueprint build
-  | R6B2Tests R6B2Helpers  -- the shared production helpers (B2)
+  | R6B2Tests R6B2Helpers  -- the shared production helpers
   | R6B3Tests R6B3Client  -- the engine client (run by `ideil-engine-test`)
-  | R6B5aTests R6B5aHit  -- the hit path and the frame over a matrix of states (B5a)
+  | R6B5aTests R6B5aHit  -- the hit path and the frame over a matrix of states
