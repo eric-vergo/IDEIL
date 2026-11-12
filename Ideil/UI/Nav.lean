@@ -5,13 +5,18 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Core.Buffer
 
 /-!
-# Navigation stack (WP2-P4)
+# Navigation stack and navigation answers
 
-Back / forward through the places a jump left: go to line, Problems / References jumps (P7
-adds definition and outline). `push` records where the cursor was before a jump and clears the
+Back / forward through the places a jump left: go to line, go to definition, the outline, the
+Problems and References jumps. `push` records where the cursor was before a jump and clears the
 forward list; `goBack` returns the last place and remembers the current one for `goForward`.
 Both lists keep at most `NavStack.cap` entries. The reducer side (`Command.back` /
-`Command.forward`, Alt-Left/Right, Ctrl-O) is in `Ideil/UI/RunPanel.lean`.
+`Command.forward`: Alt-Left / Right, Control-minus / Control-Shift-minus in the macOS GUI, Ctrl-O)
+is in `Ideil/UI/RunPanel.lean`.
+
+The module also holds the UI-side mirrors of the engine's navigation answers
+(`Ideil.Engine.Location`, `Symbol`, `TextEdit`): `UILocation`, `UISymbol`, `UITextEdit`.
+`EngineBridge` converts, so the UI core stays free of `Lean.*`.
 -/
 
 namespace Ideil.UI
@@ -20,17 +25,23 @@ open Ideil.Core
 
 /-- A place: file and cursor position. -/
 structure NavLoc where
+  /-- The file. -/
   path : System.FilePath
+  /-- The cursor: 0-based line, 0-based codepoint column. -/
   pos : Pos
 deriving Repr, BEq, Inhabited
 
+/-- The back and forward lists of the navigation history. -/
 structure NavStack where
+  /-- The places Go Back returns to, oldest first (the last is the next target). -/
   back : Array NavLoc := #[]
+  /-- The places Go Forward returns to, oldest first (the last is the next target). -/
   fwd : Array NavLoc := #[]
 deriving Repr, Inhabited
 
 namespace NavStack
 
+/-- The most entries each list keeps (the oldest are dropped). -/
 def cap : Nat := 100
 
 private def trim (a : Array NavLoc) : Array NavLoc :=
@@ -50,11 +61,11 @@ def goForward (n : NavStack) (cur : NavLoc) : Option (NavLoc × NavStack) :=
 
 end NavStack
 
--- P7 begin: UI-side mirrors of the engine's navigation answers (`Ideil.Engine.Location`,
--- `Symbol`, `TextEdit`); `EngineBridge` converts, so `Ideil/UI` stays free of `Lean.*`.
+/-! ### Navigation answers -/
 
 /-- A definition target. `path = ""`: the module's source was not found (`module?` names it). -/
 structure UILocation where
+  /-- The source file (`""`: not found). -/
   path : System.FilePath
   /-- The name itself: where the cursor lands. -/
   selection : Pos × Pos
@@ -66,28 +77,33 @@ deriving Repr, BEq, Inhabited
 
 /-- An outline entry (preorder, with nesting depth). -/
 structure UISymbol where
+  /-- The displayed name. -/
   name : String
   /-- `namespace`, `section` or `declaration`. -/
   kind : String
+  /-- The name itself: start and end. -/
   selection : Pos × Pos
+  /-- The nesting depth (0: top level). -/
   depth : Nat
-  /-- WP3-U8: the whole declaration / namespace (breadcrumbs: the innermost one around the
+  /-- The whole declaration or namespace (the breadcrumbs show the innermost one around the
   cursor). -/
   range : Pos × Pos := (⟨0, 0⟩, ⟨0, 0⟩)
 deriving Repr, BEq, Inhabited
 
 /-- One replacement of a rename. -/
 structure UITextEdit where
+  /-- The start of the replaced range. -/
   start : Pos
+  /-- The end of the replaced range (exclusive). -/
   stop : Pos
+  /-- The replacement text. -/
   newText : String
 deriving Repr, BEq, Inhabited
 
-/-- Apply non-overlapping `edits` to `lines` (any order: they are applied from the last to the
+/-- Apply non-overlapping `edits` to the buffer `b` (any order: they are applied from the last to the
 first, so earlier positions stay valid). -/
 def applyTextEdits (b : Buffer) (edits : Array UITextEdit) : Buffer :=
   let sorted := edits.qsort fun x y => decide (y.start < x.start)
   sorted.foldl (fun b e => (b.deleteRange e.start e.stop).insertText e.newText) b
--- P7 end
 
 end Ideil.UI

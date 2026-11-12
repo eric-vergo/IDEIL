@@ -6,22 +6,27 @@ import Ideil.Term.Width
 import Ideil.Core.Text
 
 /-!
-# UI font metrics (round 5 V1)
+# UI font metrics
 
-The pixel chrome lays out text in the proportional UI font (`docs/decisions/WP5-V1-pixel-chrome.md`).
-Layout and hit-testing are pure (the reducer runs them), so the widths come from a table the GUI
+The pixel chrome lays out text in the proportional UI font. Layout and hit-testing are pure (the reducer runs them), so the widths come from a table the GUI
 shell asks the backend for once (`Backend.uiAdvances`, per size and weight): the line box height and
 the advance of every character of `UiMetrics.chars`, in hundredths of a point. The real backend
 draws text with exactly these advances (no kerning), so a width computed here is the drawn width.
 A character outside the table, or a face not in the table (the terminal, the stub, the tests), gets
 the fixed rule `defaultAdvance` (0.55 em, a wide character 1 em) and a line box of 1.2 em.
+
+## References
+
+* `docs/decisions/WP5-V1-pixel-chrome.md`: the pixel chrome.
 -/
 
 namespace Ideil.UI
 
 /-- One size and weight of the UI font. -/
 structure UiFace where
+  /-- The font size in points. -/
   size : Nat
+  /-- The weight (400 regular, 700 bold; 600 and above counts as bold). -/
   weight : Nat := 400
   /-- Line box height (ascender to descender), points × 100. -/
   lineBox : Nat
@@ -29,11 +34,13 @@ structure UiFace where
   adv : Array Nat
 deriving Repr, BEq, Inhabited
 
+/-- The UI font's measured faces and the GUI's resources the pure layout needs to know about. -/
 structure UiMetrics where
+  /-- The measured faces (`faceKeys`); empty outside the GUI. -/
   faces : Array UiFace := #[]
   /-- The Codicons font is available (else the chrome draws its text stand-ins). -/
   icons : Bool := false
-  /-- Round 6 A1b: the logo mark's PNG (`IdeilGui.Raylib.logoPath`; empty: none, the Welcome page
+  /-- The logo mark's PNG (`IdeilGui.Raylib.logoPath`; empty: none, the Welcome page
   shows its title alone). -/
   logo : String := ""
 deriving Repr, BEq, Inhabited
@@ -42,14 +49,16 @@ namespace UiMetrics
 
 /-- The sizes and weights the shell measures: VS Code's 11 (section headers, bold), 12 (status bar),
 13 (tabs, lists). -/
-def faceKeys : Array (Nat × Nat) := #[(11, 400), (11, 700), (12, 400), (12, 700), (13, 400), (13, 700)]
+def faceKeys : Array (Nat × Nat) :=
+  #[(11, 400), (11, 700), (12, 400), (12, 700), (13, 400), (13, 700)]
 
 /-- Symbols the chrome shows besides ASCII and Latin-1. -/
 def extraChars : String := "…•·⑂⊗⚠▤✓✗◦×‹›↑↓←→▸▾▴◂⟳⤢‖⌖⊢∀∃λ→↦≤≥≠∧∨¬ℕℤℝ⟨⟩▶◀▯▭─│"
 
 /-- The characters measured, in table order: ASCII 32..126, Latin-1 160..255, `extraChars`. -/
 def chars : Array Char :=
-  ((List.range 95).map (fun i => Char.ofNat (32 + i)) ++ (List.range 96).map (fun i => Char.ofNat (160 + i)) ++
+  ((List.range 95).map (fun i => Char.ofNat (32 + i)) ++
+    (List.range 96).map (fun i => Char.ofNat (160 + i)) ++
     extraChars.toList).toArray
 
 /-- Index of `c` in `chars`. -/
@@ -63,6 +72,8 @@ def indexOf (c : Char) : Option Nat :=
 def defaultAdvance (size : Nat) (c : Char) : Nat :=
   if Ideil.Term.charWidth c == 2 then size * 100 else size * 55
 
+/-- The measured face of `size` whose weight class (bold: 600 and above) matches `weight`; `none`
+when not measured. -/
 def face? (m : UiMetrics) (size weight : Nat) : Option UiFace :=
   m.faces.find? fun f => f.size == size && (f.weight ≥ 600) == (weight ≥ 600)
 
@@ -80,7 +91,8 @@ def width (m : UiMetrics) (size weight : Nat) (s : String) : Nat :=
     | _, _ => defaultAdvance size c
 
 /-- Width of `s` in whole points (rounded up). -/
-def widthPt (m : UiMetrics) (size weight : Nat) (s : String) : Nat := (m.width size weight s + 99) / 100
+def widthPt (m : UiMetrics) (size weight : Nat) (s : String) : Nat :=
+  (m.width size weight s + 99) / 100
 
 /-- Line box height in whole points (rounded). -/
 def lineBox (m : UiMetrics) (size weight : Nat := 400) : Nat :=

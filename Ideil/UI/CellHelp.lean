@@ -31,8 +31,8 @@ def rect (vm : HelpVM) (cols rows : Nat) : Rect :=
   let h := min (vm.rows.size + 3) rows
   ⟨(cols - w) / 2, (rows - h) / 2, w, h⟩
 
-/-- The box's hit rectangles in `r`: the box, then `[×]` on the title row (3 cells before the
-frame). -/
+/-- The box's hit rectangles in `r`: the box, then `[×]` on the title row (3 cells, with one blank
+cell between it and the right frame). -/
 def cellHits (r : Rect) : CellHits Target :=
   #[(.box, r), (.close, ⟨r.x + r.w - 5, r.y + 1, 3, 1⟩)]
 

@@ -4,7 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 
 /-!
-# Fuzzy matching (WP2-P1)
+# Fuzzy matching
 
 Case-insensitive subsequence match with a score, shared by the palette, quick open and the
 outline: every query character must appear in the candidate in order. Points per matched
@@ -61,7 +61,7 @@ def score (query cand : String) : Option Nat := Id.run do
       | none => pure ()
   return best
 
-/-- F-2 (QA6-204): quick open's path queries. The query's directories (`Check/`, `Ch/Ba`) match
+/-- The score of a quick-open path query. The query's directories (`Check/`, `Ch/Ba`) match
 the path segments `cs` one by one (fuzzy inside each), and the last part matches the rest. -/
 def pathScoreAt (qs cs : List String) : Option Nat := do
   let dirs := qs.dropLast
@@ -72,7 +72,7 @@ def pathScoreAt (qs cs : List String) : Option Nat := do
   return total + (← score (qs.getLast?.getD "") ("/".intercalate (cs.drop dirs.length)))
 
 /-- `pathScoreAt` from the candidate's first segment, else from a later one (`Blueprint/Partial`
-finds `blueprint/RokickiBlueprint/PartialSums.lean`, as VS Code's quick open; F-1), the earliest
+finds `blueprint/RokickiBlueprint/PartialSums.lean`, as VS Code's quick open does), the earliest
 start that matches; a match from the first segment scores higher. -/
 def pathScore (query cand : String) : Option Nat := Id.run do
   if !query.contains '/' then return score query cand

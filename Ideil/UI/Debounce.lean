@@ -4,7 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 
 /-!
-# Debounced saves (round 6 B2)
+# Debounced saves
 
 The UI config (`State.configKick`, `RunBounds.lean`) and the session (`State.sessionKick`,
 `Session.lean`) are saved the same way: a value that differs from the saved one is remembered
@@ -37,7 +37,8 @@ def decide {α : Type} [BEq α] (isSaved : Bool) (pending : Option (α × Nat)) 
   if isSaved then (if pending.isSome then .clearPending else .idle)
   else if quitting then .save
   else match pending with
-    | some (c, t) => if c == cur then (if now ≥ t + delay then .save else .idle) else .wait (cur, now)
+    | some (c, t) =>
+      if c == cur then (if now ≥ t + delay then .save else .idle) else .wait (cur, now)
     | none => .wait (cur, now)
 
 end Ideil.UI.Debounce

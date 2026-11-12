@@ -6,7 +6,7 @@ import Ideil.UI.Infoview
 import Ideil.UI.Diff
 
 /-!
-# Markdown preview tab state (round 4 C2)
+# Markdown preview tab state
 
 `EditorDoc.md` of a `DocKind.markdown src` tab (`Ideil/UI/RunMarkdown.lean` fills it): the
 folded headings, the source generation and text last rendered, the debounce deadline, the
@@ -15,6 +15,7 @@ width the rows were laid out for and the rendered logical lines. Tiny, so `State
 
 namespace Ideil.UI
 
+/-- The state of one Markdown preview tab, `EditorDoc.md`. -/
 structure MarkdownView where
   /-- Block indices of the folded headings (`Infoview.Toggle.mdHeading`). -/
   collapsed : Array Nat := #[]
@@ -29,10 +30,12 @@ structure MarkdownView where
   /-- The source text last rendered (kept when the source tab closes, so folding and resizing
   still work). -/
   text : String := ""
-  /-- Round 6 M2: the formulas of the text (TeX, display) as last rendered with the math preview on
-  (the GUI asks for their bitmaps), the preview was, and the `State.mathGen` it saw. -/
+  /-- The formulas of the text as last rendered with the math preview on: the TeX source and
+  whether it is display math. The GUI asks for their bitmaps. -/
   math : Array (String × Bool) := #[]
+  /-- Whether the math preview was on at the last render (a change re-renders). -/
   mathOn : Bool := false
+  /-- The `State.mathGen` the last render saw (a newer one re-renders when there are formulas). -/
   mathGen : Nat := 0
 deriving Inhabited
 
@@ -41,6 +44,7 @@ def DocKind.markdownSrc? : DocKind → Option System.FilePath
   | .markdown p => some p
   | _ => none
 
+/-- Whether the tab is a Markdown preview. -/
 def DocKind.isMarkdown (k : DocKind) : Bool := k.markdownSrc?.isSome
 
 end Ideil.UI
