@@ -1,0 +1,263 @@
+/-
+Copyright (c) 2026 Eric Vergo. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo
+-/
+import VersoManual
+import Manual.Meta
+import Ideil.Rt.IO
+import Ideil.Rt.Pty
+import Ideil.Rt.Net
+import Ideil.Rt.Proc
+import Ideil.Rt.Interp
+
+open Verso.Genre Manual
+open Verso.Genre.Manual.InlineLean
+open IdeilManual
+
+#doc (Manual) "The Runtime Layer" =>
+%%%
+tag := "arch-rt"
+%%%
+
+`Ideil.Rt` is IDEiL's own runtime library: files and directories, processes and pipes, the clock
+and the environment, pseudo-terminals, loopback sockets, process sampling — and, separately, an
+interpreter for Lean's intermediate representation. It exists because IDEiL aims to be Lean as far
+down as is reasonable. Instead of the toolchain's `IO.FS` and `IO.Process` (which sit on libuv and
+C++), every operating-system call goes through a handful of C files of one-syscall wrappers, each
+under a hundred lines, and every piece of *policy* — buffering, whole-file reads, UTF-8
+validation, `mkdir -p`, recursive removal, environment merging, timeouts, line splitting, the
+pty's write queue and close sequence — is Lean in this directory.
+
+The rule is enforced, not hoped for: `scripts/purity-check.sh` fails when any module under
+`Ideil/Rt/` names `IO.FS`, `IO.Process` or `Std.Internal`, and when any other module does so
+without a row on the allow list of `docs/PURITY.md`; the same gate keeps every C file under a
+hundred lines and documented. See {ref "arch-overview-io"}[Where IO Happens].
+
+# What Stays on the Lean Runtime
+%%%
+tag := "arch-rt-runtime"
+%%%
+
+Some things are the Lean runtime's on purpose, and the layer says so rather than pretending
+otherwise:
+
+* *Objects and allocation* — `ByteArray`, `String`, `Array` and their reference counting.
+* *UTF-8 validation* — `String.fromUTF8?`, the runtime's own validator; IDEiL's
+  {name}`Ideil.Rt.IO.firstInvalidUtf8` only finds the offending byte for the error message.
+* *Errors* — the C side turns `errno` into an `IO.Error` with the runtime's own decoder, so
+  messages read exactly like the toolchain's (`no such file or directory (error code: 2)`).
+* *Tasks* — concurrent readers are `IO.asTask` threads with `prio := .dedicated` (a blocking
+  `read` on a thread of its own), and the runtime's thread pool and `IO.sleep` stay.
+* *Paths* — `System.FilePath` is plain Lean data.
+
+# Files and Directories
+%%%
+tag := "arch-rt-files"
+%%%
+
+{name}`Ideil.Rt.IO.Fd` is an owned file descriptor with `openRead`, `openWrite` (truncating or
+appending), `readSome`, `readToEnd`, `writeAll` (looping over short writes), `seek`, `stat` and
+`close`; {name}`Ideil.Rt.IO.withFd` closes it whatever happens. On top of it:
+
+: Whole files
+
+  {name}`Ideil.Rt.IO.readFile` reads in one `read` of the file's size where it can and decodes
+  UTF-8, failing with the byte offset of the first invalid byte;
+  {name}`Ideil.Rt.IO.readBytes` returns the bytes; {name}`Ideil.Rt.IO.writeFile` and
+  `writeBytes` truncate and write.
+
+: Metadata
+
+  {name}`Ideil.Rt.IO.stat` (kind, size, modification time to the nanosecond),
+  {name}`Ideil.Rt.IO.mtime?`, `fileExists`, `isDir` — the last three answer rather than throw, so
+  "does it exist" never needs a `try`.
+
+: Directories
+
+  {name}`Ideil.Rt.IO.listDir`, `mkdir`, {name}`Ideil.Rt.IO.mkdirAll`, `remove`,
+  {name}`Ideil.Rt.IO.removeAll`, `rename`, and {name}`Ideil.Rt.IO.createTempDir` (a fresh
+  directory under `$TMPDIR`).
+
+Settings files are written whole to a temporary file and renamed over the target (see
+{ref "arch-project-config"}[Settings Files]); that policy lives with the settings code, built from
+`writeFile` and `rename`. Editor documents are written in place, after the check that the file did
+not change on disk ({ref "arch-core-document"}[Files on Disk]).
+
+# Processes
+%%%
+tag := "arch-rt-proc"
+%%%
+
+{name}`Ideil.Rt.IO.spawn` starts a program from {name}`Ideil.Rt.IO.SpawnArgs`: the command
+(looked up on `PATH` when it has no `/`), arguments, working directory, environment overrides
+(`(k, some v)` sets a variable, `(k, none)` removes it) and, per standard stream, `null`,
+`inherit` or `piped`. The {name}`Ideil.Rt.IO.Child` holds the parent's ends of the pipes and a
+reference that records the exit status once the child is reaped, so
+{name}`Ideil.Rt.IO.Child.kill` can never signal a recycled process id.
+{name}`Ideil.Rt.IO.Child.tryWait` never blocks; `wait` does.
+
+{name}`Ideil.Rt.IO.run` is the common case — run to completion, capture both streams — with an
+optional timeout after which the child is killed and reaped. Its readers are dedicated threads, so
+a child that fills one pipe while the parent reads the other cannot deadlock.
+{name}`Ideil.Rt.IO.LineReader` splits a pipe into lines as they arrive (the build panel follows
+`lake build` with it). {name}`Ideil.Rt.IO.descendants` and {name}`Ideil.Rt.IO.killAll` find and
+signal a process tree, which stopping a build or an engine needs: the grandchildren a worker
+leaves behind (`lake`, `git`) are collected while they are still ours.
+
+```lean
+open Ideil.Rt.IO in
+/-- The current commit of the repository at `root`. -/
+def ArchRt.gitHead (root : System.FilePath) :
+    IO (Option String) := do
+  let args : SpawnArgs :=
+    { cmd := "git", args := #["rev-parse", "HEAD"],
+      cwd := some root,
+      env := #[("GIT_OPTIONAL_LOCKS", some "0")] }
+  let o? ← run args (timeoutMs? := some 5000)
+  return o?.bind fun o =>
+    if o.exitCode == 0 then
+      some o.stdout.trimAscii.toString
+    else none
+```
+
+This is how IDEiL's git integration calls `git` (see {ref "arch-project-git"}[Git]); the example
+is compiled with the manual, but, like every example on this page that touches the system, not run
+while the manual is built.
+
+The clock is {name}`Ideil.Rt.IO.monoMs` (monotonic milliseconds; `monoNanos` for nanoseconds),
+and {name}`Ideil.Rt.IO.environ` and `getEnv` read the process's own environment.
+
+{name}`Ideil.Rt.Proc.psSample` reads a process's resident memory and CPU time from one
+`ps -o rss=,time=` run. The supervised engine's watchdog samples its worker with it, and the engine
+test tool reads the same numbers in its memory checks. It is a subprocess rather than a system
+call because the numbers are needed every few seconds, not every frame, and `ps` gives them the
+same way on every Unix.
+
+# Pseudo-Terminals
+%%%
+tag := "arch-rt-pty"
+%%%
+
+{name}`Ideil.Rt.Pty` runs a program on a pseudo-terminal for the terminal panel. The C side
+(`c/ideil_pty.c`) opens the pair, forks a child that becomes a session leader with the slave as its
+controlling terminal — so Ctrl-C in the line discipline is a `SIGINT` to the foreground job, as in
+any terminal — and wraps the window-size call and `poll(2)`. Everything else is Lean:
+
+* {name}`Ideil.Rt.Pty.resolveProgram` looks a program up on `PATH`; the child's environment is
+  passed whole.
+* Writes are queued. The master accepts only about a kilobyte of input at a time, so
+  {name}`Ideil.Rt.Pty.write` queues the bytes and writes what the master accepts now, and the shell
+  calls {name}`Ideil.Rt.Pty.flush` each tick while bytes are pending. Nothing ever blocks the UI
+  thread: the master is non-blocking only so that a write larger than the free space returns short,
+  and reads are issued only after `poll` reports the master readable.
+* {name}`Ideil.Rt.Pty.readAvailable` answers the bytes ready now, nothing, or end of stream (an
+  empty read, or the `EIO` a master reports once the last slave descriptor closes).
+* {name}`Ideil.Rt.Pty.busy` says whether a program other than the shell holds the terminal (the
+  foreground process group is not the shell's); the editor then asks before quitting.
+* {name}`Ideil.Rt.Pty.close` closes the master (a `SIGHUP` to the session), waits a grace period,
+  then sends `SIGKILL` and reaps the child.
+
+{name}`Ideil.Rt.poll` itself is general: up to 64 descriptors, each waited on for input or output,
+with hang-ups and errors reported as ready so a reader sees the end of the stream.
+
+# Loopback Sockets
+%%%
+tag := "arch-rt-net"
+%%%
+
+{name}`Ideil.Rt.Net.listen` opens a TCP socket on `127.0.0.1` — loopback only, by construction —
+at a given port or a free one, and {name}`Ideil.Rt.Net.accept` returns a pending connection or
+`none`. A connection is an ordinary {name}`Ideil.Rt.IO.Fd`, read and written with the same calls
+as a file; the C side gives it ten-second read and write timeouts, so a stalled client frees its
+thread. The in-process web server ({ref "arch-project-serve"}[Serving Sites]) is built on these two
+calls.
+
+# The IR Interpreter
+%%%
+tag := "arch-rt-interp"
+%%%
+
+`Ideil.Rt.Interp` is an interpreter for `Lean.IR`, the compiler's intermediate representation,
+written in Lean. Given an environment and the name of a declaration, it looks up the IR lazily
+({name}`Ideil.Rt.Interp.findDecl?`: the file's own IR and that of the imported modules) and runs
+it:
+
+* Values ({name}`Ideil.Rt.Interp.Value`) are immutable: every unsigned scalar, `Bool`, `Char`,
+  enumeration tag and `Nat` is a number; constructor objects carry their fields and a scalar area
+  laid out with the same offset arithmetic as `lean.h`; closures are partial applications.
+  Reference-counting instructions are no-ops, and a destructive update just rebinds the variable,
+  which the IR guarantees is unshared.
+* A call in tail position does not grow the native stack: the evaluator returns the call and a
+  loop performs it. Other calls count against a depth limit, and every step against a *fuel*
+  limit ({name}`Ideil.Rt.Interp.Config`), so an interpreted loop always ends.
+* Zero-parameter declarations — constants and closed terms — are evaluated once and cached.
+* `@[extern]` declarations are implemented by a table of pure functions keyed by the Lean name of
+  the declaration (`Ideil.Rt.Interp.Prim`: numbers, strings, arrays, byte arrays and the like);
+  anything not in it is reported as unsupported rather than guessed.
+
+{name}`Ideil.Rt.Interp.evalConst` and {name}`Ideil.Rt.Interp.evalString` run a zero-parameter
+declaration. Here the interpreter evaluates a definition of this page:
+
+```lean (name := rtInterpEx)
+def ArchRt.demo : String :=
+  let xs := (List.range 10).map fun x => x * x
+  s!"{xs.foldl (· + ·) 0} from {xs.length} squares"
+
+open Lean Elab Command in
+#eval show CommandElabM Unit from do
+  let env ← getEnv
+  match Ideil.Rt.Interp.evalString env ``ArchRt.demo with
+  | .ok s => logInfo m!"interp: {s}"
+  | .error _ => logInfo "unsupported"
+```
+
+```leanOutput rtInterpEx
+interp: 285 from 10 squares
+```
+
+The embedded engine uses it to show `#eval` results: once a file is fully checked, each `#eval t`
+is re-elaborated as a `String`-valued definition and run here, and a result that agrees with Lean's
+own output is marked `interp:`. Anything the interpreter does not support — IO, an unknown
+primitive, running out of fuel — is skipped silently, so Lean's own answer always stands. The
+display is on in the editor (`IDEIL_INTERP=off` turns it off) and off in the command-line engine
+tool. The interpreter is the first piece of a longer plan, a Lean-written backend; today its value
+is that IDEiL can execute Lean code without the native compiler.
+
+# Testing
+%%%
+tag := "arch-rt-tests"
+%%%
+
+`ideil-rt-test` (`LeanTests/Rt.lean`) exercises the file and process calls against the real
+system: `mkdirAll`, reads and writes of small and large files, `stat`, the UTF-8 error with its
+offset, `rename`, `listDir`, `removeAll`, the error for a missing file, `run` with a working
+directory, an environment, a timeout and a missing program, and line-by-line reading of a child's
+output. The unit suite runs real programs on pseudo-terminals (and closes and reaps every one),
+and the engine suite tests the `ps` time parser. `ideil-interp-test` (`LeanTests/Interp.lean`)
+elaborates the fifty programs of `tests/interp/corpus.lean`, evaluates each with Lean's own
+evaluator and with the interpreter, and fails when fewer than 45 agree.
+
+# Modules
+%%%
+tag := "arch-rt-modules"
+%%%
+
+: `Ideil.Rt.IO`
+
+  Descriptors, files, directories, metadata, the environment, the clock, processes, pipes, line
+  reading, process trees.
+
+: `Ideil.Rt.Pty`
+
+  Pseudo-terminals and `poll(2)`.
+
+: `Ideil.Rt.Net`, `Ideil.Rt.Proc`
+
+  Loopback listen and accept; a process's memory and CPU time.
+
+: `Ideil.Rt.Interp`, `Ideil.Rt.Interp.Env`, `Ideil.Rt.Interp.Eval`, `Ideil.Rt.Interp.Prim`,
+  `Ideil.Rt.Interp.Value`
+
+  The IR interpreter: configuration and declaration lookup, the evaluator, the primitive table,
+  run-time values.

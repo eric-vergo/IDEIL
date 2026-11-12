@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo
-# IDEiL QA gate: build, unit tests, GUI stub tests, purity ledger, feature matrix, PTY tests (editor, scenarios, stress).
+# IDEiL QA gate: build, unit tests, GUI stub tests, purity ledger, style gate, feature matrix, PTY tests (editor, scenarios, stress).
 #   scripts/qa.sh          full run (stress tests take ~70 s)
 #   scripts/qa.sh --quick  skips tests/pty/test_stress.py
 #   scripts/qa.sh --serial today's order, one stage at a time, the pty suite as one unittest process
@@ -89,6 +89,10 @@ if [ $FAILED -eq 0 ]; then
   tstage crashdump-selftest 60 bash scripts/crashdump-check.sh selftest  # round 6 X1
   stage engine-unit-build 600 lake build --wfail ideil-engine-test
   tstage engine-unit 120 ./.lake/build/bin/ideil-engine-test
+  # the style gate (docs/STYLE.md): self-tests, then counts per rule / module in the logs; each
+  # fails only for the paths listed in scripts/style-enforced.txt
+  tstage style 60 bash -c 'bash scripts/style-check.sh --selftest && bash scripts/style-check.sh'
+  tstage doc-check 600 bash -c 'lake build --wfail ideil-doc-check ideil-features ideil-kernel-test ideil-rt-test ideil-interp-test && lake exe ideil-doc-check --selftest && lake exe ideil-doc-check'
   tstage abbrev-sync 30 python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Edit/AbbrevTable.lean
   tstage theme-sync 60 python3 -I scripts/gen-theme-vscode.py --check --self-test  # round 5 V2; round 6 X2: against vendor/vscode-theme, no installed VS Code needed
   # QA9-114: mac-menu-check.sh refuses the installed app (with a fake `open`: nothing is launched)
@@ -104,8 +108,12 @@ if [ $FAILED -eq 0 ]; then
   if [ "${IDEIL_QA_DOCS:-on}" = off ] || [ $DOCS = 0 ]; then RESULTS+=("docs=skip"); echo "== docs: skipped"
   else tstage docs 1800 bash scripts/docs-build.sh; fi
 fi
-# round 6 X3: the queued test stages at once; then their results in queue order (as the serial run lists them)
+# round 6 X3: the queued test stages at once; then their results in queue order (as the serial run lists them).
+# The targets some stages build themselves (doc-check, feature-coverage) are built first, so no two lake
+# builds run in this workspace at once (a failure here shows again in the stage that needs the target).
 if [ ${#T[@]} -gt 0 ]; then
+  echo "== prebuild: lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test"
+  lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test >"$LOG_DIR/prebuild.log" 2>&1 || tail -n 5 "$LOG_DIR/prebuild.log"
   jobs="$LOG_DIR/stages.tsv"; : >"$jobs"; names=()
   for t in "${T[@]}"; do
     eval "set -- $t"; n=$1 secs=$2; shift 2; names+=("$n")
@@ -114,7 +122,7 @@ if [ ${#T[@]} -gt 0 ]; then
     printf '%s\t%s >%q 2>&1\n' "$n" "$cmd" "$LOG_DIR/$n.log" >>"$jobs"
   done
   echo "== ${#names[@]} test stages at once (scripts/par.py): ${names[*]}"
-  python3 -I scripts/par.py --logs "$LOG_DIR/par" --title qa --first pty,feature-coverage,docs "$jobs" >"$LOG_DIR/par.out" 2>&1
+  python3 -I scripts/par.py --logs "$LOG_DIR/par" --title qa --first pty,doc-check,feature-coverage,docs "$jobs" >"$LOG_DIR/par.out" 2>&1
   for n in "${names[@]}"; do
     st="$(awk -F'\t' -v f="$n" '$1 == f { print $2 }' "$LOG_DIR/par/summary.tsv")"
     log="$LOG_DIR/$n.log"
@@ -131,7 +139,7 @@ stage crashdump 300 bash scripts/crashdump-check.sh compare "$LOG_DIR/crashdump.
 
 # the results in the serial run's order (the build stages ran before the parallel test stages)
 ORD=(build unit-build unit gui-test-build gui-test gui-test-home purity brand-selftest brand crashdump-selftest
-  engine-unit-build engine-unit abbrev-sync theme-sync menu-check-guard feature-coverage pty docs crashdump)
+  engine-unit-build engine-unit style doc-check abbrev-sync theme-sync menu-check-guard feature-coverage pty docs crashdump)
 SORTED=()
 for o in "${ORD[@]}"; do for r in "${RESULTS[@]}"; do [ "${r%%=*}" = "$o" ] && SORTED+=("$r"); done; done
 for r in "${RESULTS[@]}"; do case " ${ORD[*]} " in *" ${r%%=*} "*) ;; *) SORTED+=("$r") ;; esac; done
