@@ -94,4 +94,25 @@ or a newline inside an `s!` hole would fix each without changing the value (a la
 
 ## Acceptance
 
-See the table below (filled in after the final run).
+`bash scripts/accept.sh` on `10bcfa4` (main `8e8174f` merged; main unchanged since):
+
+| check | result | seconds | dumps |
+|---|---|---:|---:|
+| build | PASS | 4 | 0 |
+| qa | PASS (full, 206 s, every stage ok incl. `style`, `doc-check`) | 205 | 0 |
+| pty | PASS (225 tests) | 153 | 0 |
+| engine | PASS (301 passed, 0 failed) | 207 | 0 |
+| docs-bundle | PASS (57 pages) | 17 | 0 |
+| gui-smoke | PASS | 185 | 0 |
+| gui-regress | PASS (golden PASS) | 127 | 0 |
+| mac-free | PASS | 78 | 0 |
+| bundle-test | PASS | 36 | 0 |
+| menu-check | PASS | 15 | 0 |
+| mac-locked | PASS | 36 | 0 |
+| idle-cpu | PASS (0 %) | 25 | 0 |
+| crashdump | PASS (0 new) | 5 | 0 |
+
+```
+accept: wall 340 s; GUI lock held 114 s, waited 0 s for it; IDEIL_TEST_JOBS=8
+ACCEPT PASS (13 checks)
+```
