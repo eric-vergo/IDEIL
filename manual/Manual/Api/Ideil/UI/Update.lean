@@ -45,6 +45,8 @@ tag := "api-Ideil.UI.Update-defs"
 
 {apiDecl Ideil.UI.State.keyName}
 
+{apiDecl Ideil.UI.State.chordKeyName}
+
 {apiDecl Ideil.UI.State.macTextKey}
 
 {apiDecl Ideil.UI.State.commandKey}

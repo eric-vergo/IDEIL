@@ -223,6 +223,17 @@ def keyName : Key → String
   | .tab => "Ctrl-I"
   | k => (repr k).pretty
 
+/-- The second key of a `Ctrl-K` chord as the user pressed it, for the "is not bound" message:
+with Cmd held (the macOS app reads Cmd as Ctrl) `Cmd-P`, not `Ctrl-P`; a letter in upper case, as
+VS Code writes it. -/
+def chordKeyName (k : Key) (m : Mods) : String :=
+  let n := match k with
+    | .char c => c.toUpper.toString
+    | k => keyName k
+  if !m.cmd then n
+  else if n.startsWith "Ctrl-" then "Cmd-" ++ (n.drop 5).toString
+  else "Cmd-" ++ n
+
 /-- The macOS text-navigation keys in the GUI editor, as VS Code's defaults on
 macOS (they come before the key map, whose `Ctrl-` rows are Cmd keys there): Cmd-Left / Right line
 start (first non-blank, toggling, `cursorHome`) / end, Cmd-Up / Down the file's top / bottom, each
@@ -271,7 +282,7 @@ def commandKey (s : State) (k : Key) (m : Mods) : State × Array Cmd :=
     if k == .esc then (s, #[]) else
     match KeyMap.lookupChord s.focus e (KeyMap.macGui s.isGui) with
     | some c => c.run s
-    | none => s.say s!"{s.shellKey "Ctrl-K"} {keyName k} is not bound"
+    | none => s.say s!"{s.shellKey "Ctrl-K"} {chordKeyName k m} is not bound"
   | none =>
     if KeyMap.isChordPrefix e then
       ({ s with chord? := some k,
@@ -296,7 +307,10 @@ def commandKey (s : State) (k : Key) (m : Mods) : State × Array Cmd :=
       | none =>
         match k with
         | .char c =>
-          if m.alt then
+          -- an unbound Ctrl / Cmd chord on a character key (Cmd-0, Cmd-3, Control-0, …) types
+          -- nothing, as in VS Code
+          if m.ctrl then (s, #[])
+          else if m.alt then
             let (s1, c1) := s.baseKey .esc
             let (s2, c2) := s1.baseKey (.char c)
             (s2, c1 ++ c2)

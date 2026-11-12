@@ -487,6 +487,7 @@ test_libs
   | R6F5Tests R6F5Fixes  -- the third QA pass's findings
   | R6F2Tests R6F2Keys R6F2Web R6F2Misc  -- the macOS app's keys, the web tab's links, small fixes
   | R6F6Tests R6F6Home R6F6Fixes  -- one settings directory; the second QA pass's fixes
+  | R6RTests R6RFixes  -- the final regression's fixes
   | R6M1Tests R6M1Math  -- inline math preview model
   | R6M2Tests R6M2Math  -- rendered math (KaTeX bitmaps)
   | R6S5Tests R6S5Resident  -- resident blueprint build
