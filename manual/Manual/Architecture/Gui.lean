@@ -161,8 +161,8 @@ step's start, the idle wait's wake, the Lean side's end and the backend's, the l
 wheel events) and the C side an `ftc` line (the work's end, the swap, the poll, the arrival of the
 frame's first input at its GLFW callback) and an `fwh` line per scroll event; C and Lean read the
 same monotonic clock. `scripts/trace-stats.py` turns such a log into frame rates, input to swap,
-scroll distances and the layout's movement during a resize, the figures the Feel gates read
-(`docs/decisions/WP7-FE1-trace.md`; the format: `docs/status/WP7-FE1.md`).
+scroll distances and the layout's movement during a resize, the figures the Feel gates read (the
+line format is in the module docstring of `IdeilGui.FrameTrace`).
 
 # Live Resize
 %%%
