@@ -476,6 +476,7 @@ test_libs
   | R6D1Tests R6D1Help  -- keyed site servers, the Help menu
   | R6D4Tests R6D4Source  -- links into IDEiL's own source, the build identity
   | R6F1Tests R6F1Fixes
+  | R6F5Tests R6F5Fixes  -- the third QA pass's findings
   | R6F2Tests R6F2Keys R6F2Web R6F2Misc  -- the macOS app's keys, the web tab's links, small fixes
   | R6M1Tests R6M1Math  -- inline math preview model
   | R6M2Tests R6M2Math  -- rendered math (KaTeX bitmaps)
