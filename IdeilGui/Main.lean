@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil
 import Ideil.UI.EngineBridge
 import Ideil.UI.Launch
@@ -17,11 +21,15 @@ the terminal; the font from `IDEIL_GUI_FONT` (a `.ttf`).
 open Ideil.UI Ideil.Term IdeilGui
 
 def usage : String :=
-  s!"IDEiL {Ideil.version} (GUI)\nusage: ideil-gui [--engine embedded|supervised|external|off] [folder] [file.lean...]\n\
+  s!"IDEiL {Ideil.version} (GUI)\nusage: ideil-gui \
+     [--engine embedded|supervised|external|off] [folder] [file.lean...]\n\
      env: IDEIL_ENGINE, IDEIL_KERNEL, IDEIL_CHECKER, IDEIL_DEBOUNCE_MS, \
      IDEIL_EVAL_GUARD (warn|external|off, default warn), IDEIL_EMBEDDED_MAX_LINES (as for ideil), \
-     IDEIL_GUI_FONT (.ttf/.ttc path, default Menlo), IDEIL_PX_CHROME=off (cell status bar), IDEIL_CODICONS (icon font or off), IDEIL_LOGO (Welcome mark PNG or off), IDEIL_GUI_SIZE (COLSxROWS, default 140x40),\n\
-     IDEIL_GUI_SCRIPT (step file, docs/QA-GUI.md), IDEIL_GUI_DEMO=1 (built-in script), IDEIL_GUI_SHOT (window PNG; \
+     IDEIL_GUI_FONT (.ttf/.ttc path, default Menlo), IDEIL_PX_CHROME=off (cell status bar), \
+     IDEIL_CODICONS (icon font or off), IDEIL_LOGO (Welcome mark PNG or off), \
+     IDEIL_GUI_SIZE (COLSxROWS, default 140x40),\n\
+     IDEIL_GUI_SCRIPT (step file, docs/QA-GUI.md), IDEIL_GUI_DEMO=1 (built-in script), \
+     IDEIL_GUI_SHOT (window PNG; \
      IDEIL_GUI_SHOT_CANVAS=1: cells only), IDEIL_GUI_SHOT_MS (default 6000), \
      IDEIL_GUI_QUIT_MS (close after, default never),\n\
      IDEIL_GUI_STDERR=1 (keep stderr; else $TMPDIR/ideil-gui-stderr-<pid>.log when not a terminal)"
@@ -73,9 +81,12 @@ def main (args : List String) : IO UInt32 := do
     | IO.eprintln s!"unknown checker '{checkerName}'"; return 2
   let debounceMs := ((← IO.getEnv "IDEIL_DEBOUNCE_MS").bind String.toNat?).getD 200
   -- F-12 (QA8-106): `off` keeps the bridge's build and blueprint parts (`offHooks`)
-  let hooks ← if name == "off" then pure (EngineBridge.offHooks (← EngineBridge.new { debounceMs, kernel, checker } path)) else
+  let hooks ←
+    if name == "off" then
+    pure (EngineBridge.offHooks (← EngineBridge.new { debounceMs, kernel, checker } path)) else
     match EngineKind.parse? name with
-    | some kind => pure (EngineBridge.hooks (← EngineBridge.new { kind, debounceMs, kernel, checker } path))
+    | some kind =>
+        pure (EngineBridge.hooks (← EngineBridge.new { kind, debounceMs, kernel, checker } path))
     | none => IO.eprintln s!"unknown engine '{name}'\n{usage}"; return 2
   launchTrace "engine"
   let (cols, rows) := match ((← IO.getEnv "IDEIL_GUI_SIZE").getD "").splitOn "x" with
@@ -84,14 +95,21 @@ def main (args : List String) : IO UInt32 := do
   -- round 6 F-2 (QA9-207): a font path that is not a file falls back to Menlo and says so
   let fontEnv := (← IO.getEnv "IDEIL_GUI_FONT").getD ""
   let isFile ← if fontEnv.isEmpty then pure false else
-    (do let e ← System.FilePath.pathExists fontEnv; let d ← System.FilePath.isDir fontEnv; pure (e && !d) : IO Bool)
+    (do let e ← System.FilePath.pathExists fontEnv; let d ← System.FilePath.isDir fontEnv;
+        pure (e && !d) : IO Bool)
   let (font, fontMsg) := Launch.guiFont fontEnv isFile
   if !fontMsg.isEmpty then IO.eprintln fontMsg
-  let startMsg := if fontMsg.isEmpty then startMsg else if startMsg.isEmpty then fontMsg else s!"{fontMsg} · {startMsg}"
+  let startMsg :=
+    if fontMsg.isEmpty then startMsg else if startMsg.isEmpty then fontMsg else
+    s!"{fontMsg} · {startMsg}"
   let envNat (k : String) (d : Nat) : IO Nat := return ((← IO.getEnv k).bind String.toNat?).getD d
   -- QA-0 (`IdeilGui.Script`): IDEIL_GUI_SCRIPT / IDEIL_GUI_DEMO steps, window PNGs, close + confirm
   let shotMs ← envNat "IDEIL_GUI_SHOT_MS" 6000
-  let b ← Script.wrap (Raylib.backend font ((← IO.getEnv "IDEIL_PX_CHROME") != some "off")) (← Script.fromEnv) (← Raylib.driver)  -- V1: IDEIL_PX_CHROME
+  -- V1: IDEIL_PX_CHROME
+  let b ←
+    Script.wrap (Raylib.backend font ((← IO.getEnv "IDEIL_PX_CHROME") !=
+    some "off")) (← Script.fromEnv) (← Raylib.driver)
     ((← IO.getEnv "IDEIL_GUI_SHOT").map (·, shotMs)) (← envNat "IDEIL_GUI_QUIT_MS" 0)
-  let code ← IdeilGui.run b (paths.toArray.map System.FilePath.mk) hooks startMsg cols rows 10 20 root?
+  let code ←
+    IdeilGui.run b (paths.toArray.map System.FilePath.mk) hooks startMsg cols rows 10 20 root?
   IO.Process.exit code.toUInt8

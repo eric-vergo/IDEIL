@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import IdeilGui.Backend
 import IdeilGui.Menu
 import IdeilGui.WebTest  -- WP5-T1b
@@ -139,14 +143,16 @@ def int? (s : String) : Option Int :=
 /-- `mouse <kind> <col> <row> [button] [count]`: `press` with count `n` is `n` presses with
 releases between; `click` a press and its release in the same frame (F-3) (a double/triple click: the shell counts clicks by time and cell); `wheel`'s
 count is signed (positive: down, negative: up, default 1). -/
-def mouseEvents (kind : String) (col row : Nat) (rest : List String) (target : String := "") : Except String (Array Event) := do
+def mouseEvents (kind : String) (col row : Nat) (rest : List String) (target : String := "") :
+    Except String (Array Event) := do
   let mut button : Option MouseButton := none
   let mut count : Int := 1
   for a in rest do
     if let some b := buttonOf? a then button := some b
     else if let some n := int? a then count := n
     else throw s!"bad mouse argument '{a}'"
-  let ev (k : MouseKind) (b : MouseButton) : Event := .mouse { kind := k, button := b, col, row, target }
+  let ev (k : MouseKind) (b : MouseButton) : Event :=
+    .mouse { kind := k, button := b, col, row, target }
   let b := button.getD .left
   match kind with
   | "press" =>
@@ -156,7 +162,8 @@ def mouseEvents (kind : String) (col row : Nat) (rest : List String) (target : S
   | "release" => return #[ev .release b]
   -- round 5 F-3 (QA8-302): `click` = press and release in ONE frame (a trackpad tap, an 8 ms click),
   -- with no hover frame first; count n = n such pairs
-  | "click" => return (Array.range count.toNat).foldl (init := #[]) fun acc _ => (acc.push (ev .press b)).push (ev .release b)
+  | "click" => return (Array.range count.toNat).foldl (init := #[]) fun acc _ =>
+      (acc.push (ev .press b)).push (ev .release b)
   | "drag" => return #[ev .drag b]
   | "wheel" =>
     let k := if count < 0 then MouseKind.wheelUp else .wheelDown
@@ -191,7 +198,8 @@ def parseLine (line : String) : Except String (Option Step) := do
     | some e => return some (.input #[e])
     | none => throw s!"unknown key '{k}'"
   | "type" :: _ =>
-    let text := (line.trimAsciiStart.toString.toList.drop 5).reverse.dropWhile (· == '\r') |>.reverse
+    let text :=
+      (line.trimAsciiStart.toString.toList.drop 5).reverse.dropWhile (· == '\r') |>.reverse
     return some (.input (text.toArray.map fun c => .key (.char c) {}))
   -- round 5 V3: `@name` instead of `col row`: a named chrome target (`Ideil.UI.PxTargets`)
   | "mouse" :: kind :: t :: rest =>
@@ -200,7 +208,9 @@ def parseLine (line : String) : Except String (Option Step) := do
     | r :: rest => return some (.input (← mouseEvents kind (← nat t) (← nat r) rest))
     | [] => throw s!"bad step '{t}'"
   | ["move", t] =>
-    if t.startsWith "@" then return some (.input #[.mouse { kind := .drag, button := .none, col := 0, row := 0, target := (t.drop 1).toString }])
+    if t.startsWith "@" then
+      return some (.input #[.mouse { kind := .drag, button := .none, col := 0, row := 0,
+                                     target := (t.drop 1).toString }])
     else throw s!"bad step 'move {t}'"
   | ["move", c, r] => return some (.move (← nat c) (← nat r))
   | "menu" :: m :: _ :: _ =>
@@ -279,7 +289,8 @@ structure Driver where
 `ms`, and `quitMs > 0` presses the close button after `quitMs`. A close the script or the timer
 pressed is confirmed with Ctrl-Q `confirmFrames` frames later when the app is still running (the
 dirty-buffer question), as a user would. -/
-def wrap (b : Backend) (steps : Array Step) (d : Driver := {}) (shotEnv : Option (String × Nat) := none)
+def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
+    (shotEnv : Option (String × Nat) := none)
     (quitMs : Nat := 0) (confirmFrames : Nat := 5) : IO Backend := do
   let frames ← IO.mkRef 0
   let t0 ← d.now
@@ -337,7 +348,9 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {}) (shotEnv : Option
               | some t => pure t
               | none => do expectSince.set (some now); pure now
             if now ≥ since + ms then
-              let msg := s!"ideil-gui script: expect failed (step {i + 1}, {ms} ms): {key} {op} {pat}; got: {((v.replace "\n" " ⏎ ").take 600).toString}"
+              let msg :=
+                s!"ideil-gui script: expect failed (step {i + 1}, {ms} ms): {key} {op} {pat}; got: \
+                  {((v.replace "\n" " ⏎ ").take 600).toString}"
               -- logged first: the run ends here, exit 3 (the shell's shutdown is skipped, as for a crash)
               IO.eprintln msg; (← IO.getStderr).flush
               if d.exitOnFail then IO.Process.exit 3

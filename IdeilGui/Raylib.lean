@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import IdeilGui.Backend
 import IdeilGui.Keys
 import IdeilGui.Mouse
@@ -73,11 +77,14 @@ render resolution) as a PNG when `endFrame` presents it; `true`: save the canvas
 -- round 5 V1 (c/ideil_gui_px.c, _ui.c, _icons.c): the pixel chrome store, the UI font, Codicons
 @[extern "ideil_gui_px_clear"] opaque rlPxClear : IO Unit
 @[extern "ideil_gui_px_op"] opaque rlPxOp (kind a b c d e f color s : UInt32) : IO Unit
-@[extern "ideil_gui_px_text"] opaque rlPxText (x y : UInt32) (text : @& String) (size weight color : UInt32) : IO Unit
+@[extern "ideil_gui_px_text"]
+opaque rlPxText (x y : UInt32) (text : @& String) (size weight color : UInt32) : IO Unit
 /-- Round 6 A1b: a PNG stretched into a rect of points (`c/ideil_gui_px.c` kind 9). -/
 @[extern "ideil_gui_px_image"] opaque rlPxImage (path : @& String) (x y w h : UInt32) : IO Unit
-@[extern "ideil_gui_ui_measure"] opaque rlUiMeasure (text : @& String) (size weight : UInt32) : IO UInt32
-@[extern "ideil_gui_ui_advances"] opaque rlUiAdvances (text : @& String) (size weight : UInt32) : IO (Array UInt32)
+@[extern "ideil_gui_ui_measure"] opaque rlUiMeasure (text : @& String) (size weight : UInt32) :
+    IO UInt32
+@[extern "ideil_gui_ui_advances"] opaque rlUiAdvances (text : @& String) (size weight : UInt32) :
+    IO (Array UInt32)
 @[extern "ideil_gui_icons_load"] opaque rlIconsLoad (path : @& String) : IO Bool
 -- round 5 V3 (c/ideil_gui_tiles.c): the canvas tile by tile, the cursor at a point, the window in points
 @[extern "ideil_gui_tiles"] opaque rlTiles (ts : @& Array UInt32) : IO Unit
@@ -93,22 +100,29 @@ render resolution) as a PNG when `endFrame` presents it; `true`: save the canvas
 /-- F-1 (QA7-101, `c/ideil_gui_open.m`): the open-documents Apple Events' paths since the last call. -/
 @[extern "ideil_gui_open_poll"] opaque rlOpenPoll : IO (Array String)
 /-- Round 5 B8 (`c/ideil_gui_webview.m`, `_webview2.m`): web tabs. -/
-@[extern "ideil_gui_webview_show"] opaque rlWvShow (id : UInt32) (url : @& String) (x y w h : UInt32) : IO Unit
+@[extern "ideil_gui_webview_show"]
+opaque rlWvShow (id : UInt32) (url : @& String) (x y w h : UInt32) : IO Unit
 @[extern "ideil_gui_webview_hide"] opaque rlWvHide (id : UInt32) : IO Unit
-@[extern "ideil_gui_webview_holes"] opaque rlWvHoles (id : UInt32) (rects : @& Array Nat) (modal : UInt32) : IO Unit  -- round 5 V4
+-- round 5 V4
+@[extern "ideil_gui_webview_holes"]
+opaque rlWvHoles (id : UInt32) (rects : @& Array Nat) (modal : UInt32) : IO Unit
 @[extern "ideil_gui_webview_close"] opaque rlWvClose (id : UInt32) : IO Unit
 @[extern "ideil_gui_webview_load"] opaque rlWvLoad (id : UInt32) (url : @& String) : IO Unit
 @[extern "ideil_gui_webview_go"] opaque rlWvGo (id : UInt32) (verb : @& String) : IO Unit
-@[extern "ideil_gui_webview_eval"] opaque rlWvEval (id : UInt32) (js : @& String) : IO Unit  -- round 5 B9
+-- round 5 B9
+@[extern "ideil_gui_webview_eval"] opaque rlWvEval (id : UInt32) (js : @& String) : IO Unit
 /-- WP5-T1b (`c/ideil_gui_webtest.m`): a scripted page query; the answer comes back as an `evalr` event. -/
 @[extern "ideil_gui_webview_query"] opaque rlWvQuery (id : UInt32) (tag js : @& String) : IO Unit
-@[extern "ideil_gui_webview_detach"] opaque rlWvDetach (id : UInt32) (title url : @& String) : IO Unit
+@[extern "ideil_gui_webview_detach"] opaque rlWvDetach (id : UInt32) (title url : @& String) :
+    IO Unit
 @[extern "ideil_gui_webview_dock"] opaque rlWvDock (id : UInt32) : IO Unit
-@[extern "ideil_gui_webview_snapshot"] opaque rlWvSnapshot (id : UInt32) (path : @& String) : IO Bool
+@[extern "ideil_gui_webview_snapshot"] opaque rlWvSnapshot (id : UInt32) (path : @& String) :
+    IO Bool
 @[extern "ideil_gui_webview_poll"] opaque rlWvPoll : IO (Array String)
 @[extern "ideil_gui_webview_pump"] opaque rlWvPump (ms : UInt32) : IO Unit
 /-- Round 5 B8 (`c/ideil_gui_win.c`): draw PNG `over` into PNG `base` at a pixel rect. -/
-@[extern "ideil_gui_shot_overlay"] opaque rlShotOverlay (base over : @& String) (x y w h : UInt32) : IO Bool
+@[extern "ideil_gui_shot_overlay"] opaque rlShotOverlay (base over : @& String) (x y w h : UInt32) :
+    IO Bool
 @[extern "ideil_gui_deco"]
 opaque rlDeco (kind a b c d e color flags : UInt32) : IO Unit
 -- c/ideil_gui_image.c (round 4 C3): the image list, replayed by `ideil_gui_end` after the decorations
@@ -167,7 +181,9 @@ def codiconPath : IO String := do
   if let some p ← IO.getEnv "IDEIL_CODICONS" then return if p == "off" then "" else p
   let exe ← IO.appPath
   let dir := exe.parent.getD "."
-  for c in [dir / ".." / "Resources" / "codicon.ttf", dir / ".." / ".." / ".." / "vendor" / "codicons" / "codicon.ttf"] do
+  for c in
+    [dir / ".." / "Resources" / "codicon.ttf",
+    dir / ".." / ".." / ".." / "vendor" / "codicons" / "codicon.ttf"] do
     if ← c.pathExists then return c.toString
   return ""
 
@@ -183,10 +199,12 @@ def logoPath : IO String := do
 
 -- round 6 M2 (docs/decisions/WP6-M2-renderer.md): c/ideil_gui_math.m, c/ideil_gui_imgmem.c
 @[extern "ideil_gui_math_init"] opaque rlMathInit (dir : @& String) : IO Bool
-@[extern "ideil_gui_math_render"] opaque rlMathRender (key tex : @& String) (display : Bool) (size rgba : UInt32) : IO Unit
+@[extern "ideil_gui_math_render"]
+opaque rlMathRender (key tex : @& String) (display : Bool) (size rgba : UInt32) : IO Unit
 @[extern "ideil_gui_math_poll"] opaque rlMathPoll : IO (Array String)
 @[extern "ideil_gui_image_mem_clear"] opaque rlImageMemClear : IO Unit
-@[extern "ideil_gui_image_mem"] opaque rlImageMem (key : @& String) (x y w h flags cx cy cw ch : UInt32) : IO Unit
+@[extern "ideil_gui_image_mem"]
+opaque rlImageMem (key : @& String) (x y w h flags cx cy cw ch : UInt32) : IO Unit
 
 /-- Round 6 M2: the bundled KaTeX (the directory holding `page.html`): `IDEIL_KATEX` (`off`: none, the
 placeholder only), else next to the app (`IDEiL.app/Contents/Resources/katex`) or in the source tree
@@ -222,7 +240,8 @@ def mathPoll : IO (Array Ideil.UI.MathResult) := do
     let now ← IO.monoMsNow
     let asked ← mathAsked.get
     for r in rs do
-      mathTrace s!"{if r.ok then "ready" else if r.lost then "lost" else "failed"} {r.key} {r.w}x{r.h} after {now - asked.getD r.key now} ms {r.err}"
+      mathTrace s!"{if r.ok then "ready" else if r.lost then "lost" else "failed"} {r.key} \
+        {r.w}x{r.h} after {now - asked.getD r.key now} ms {r.err}"
   return rs
 
 /-- Round 4 B3 / round 5 B8: with `IDEIL_WEB_TRACE=1`, each web view call and event on stderr as
@@ -256,9 +275,14 @@ def edgeCode : Edge → UInt32
 def decoDefault (p : Array UInt32) : UInt32 := p.getD 3 (Palette.legacy.getD 3 0)
 
 /-- `Deco` as the C side's `(kind a b c d e color flags)` (see `c/ideil_gui_win.c`). -/
-def packDeco (p : Array UInt32) : Deco → UInt32 × UInt32 × UInt32 × UInt32 × UInt32 × UInt32 × UInt32 × UInt32
-  | .hline r c n e col t => (0, r.toUInt32, c.toUInt32, n.toUInt32, edgeCode e, 0, rgba p col (decoDefault p), if t then 1 else 0)
-  | .vline c r n e col t => (1, c.toUInt32, r.toUInt32, n.toUInt32, edgeCode e, 0, rgba p col (decoDefault p), if t then 1 else 0)
+def packDeco (p : Array UInt32) :
+    Deco → UInt32 × UInt32 × UInt32 × UInt32 × UInt32 × UInt32 × UInt32 × UInt32
+  | .hline r c n e col t =>
+      (0, r.toUInt32, c.toUInt32, n.toUInt32, edgeCode e, 0, rgba p col (decoDefault p),
+      if t then 1 else 0)
+  | .vline c r n e col t =>
+      (1, c.toUInt32, r.toUInt32, n.toUInt32, edgeCode e, 0, rgba p col (decoDefault p),
+      if t then 1 else 0)
   | .box x y w h col rad cs => (2, x.toUInt32, y.toUInt32, w.toUInt32, h.toUInt32, rad.toUInt32,
       rgba p col (decoDefault p), if cs == .top then 2 else 0)
   | .boxFill x y w h col rad => (3, x.toUInt32, y.toUInt32, w.toUInt32, h.toUInt32, rad.toUInt32,
@@ -285,8 +309,11 @@ def resizeCells (cols rows : Nat) : IO Unit := do
     scriptGridRef.set (some (cols, rows, w, h))
     rlSetWindow w.toUInt32 h.toUInt32
   | none =>
-    if (← bandPt.get) > 0 then pendingResize.set (some (cols, rows))  -- pixel chrome: wait for the extras
-    else rlSetCell cw.toUInt32 ch.toUInt32 cols.toUInt32 (← gridRowsOf rows).toUInt32 (← bandPt.get).toUInt32
+    -- pixel chrome: wait for the extras
+    if (← bandPt.get) > 0 then pendingResize.set (some (cols, rows))
+    else
+      rlSetCell cw.toUInt32 ch.toUInt32 cols.toUInt32
+          (← gridRowsOf rows).toUInt32 (← bandPt.get).toUInt32
 
 /-- The raylib backend. `font` is a `.ttf`/`.ttc` path; empty means Menlo (round 5 V1), then the
 built-in fallback list. `chrome`: pixel chrome (round 5 V1; `IDEIL_PX_CHROME=off` turns it off). -/
@@ -298,7 +325,8 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     cellSize.set (w, h)
     if chrome then bandPt.set statusBarPt  -- round 5 V1
     discard <| rlIconsLoad (← codiconPath)
-    rlSetCell w.toUInt32 h.toUInt32 cols.toUInt32 (← gridRowsOf rows).toUInt32 (← bandPt.get).toUInt32
+    rlSetCell w.toUInt32 h.toUInt32 cols.toUInt32
+        (← gridRowsOf rows).toUInt32 (← bandPt.get).toUInt32
   beginFrame := rlBegin
   drawRun c r t st := do
     let (fg, bg, fl) := resolve (← paletteRef.get) st
@@ -316,7 +344,9 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
       for (i, x, y, w, h) in ← webShown.get do
         let tmp := s!"{p}.web{i}.png"
         if ← rlWvSnapshot i.toUInt32 tmp then
-          discard <| rlShotOverlay p tmp (x * k / 100).toUInt32 (y * k / 100).toUInt32 (w * k / 100).toUInt32 (h * k / 100).toUInt32
+          discard <|
+            rlShotOverlay p tmp (x * k / 100).toUInt32 (y * k / 100).toUInt32 (w * k /
+            100).toUInt32 (h * k / 100).toUInt32
           try IO.FS.removeFile tmp catch _ => pure ()
   drawOnly := rlPresentOnly  -- round 6 A4
   setLiveHook := rlLiveSet
@@ -329,7 +359,8 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     let (w, h) ← rlRenderSize
     let (cw, ch) ← cellSize.get
     let band := (← bandPt.get) * (← rlDpiScale).toNat / 100  -- round 5 V1: the status band
-    return (w.toNat / max cw 1, if band > 0 then (h.toNat - min h.toNat band) / max ch 1 + 1 else h.toNat / max ch 1)
+    return (w.toNat / max cw 1,
+        if band > 0 then (h.toNat - min h.toNat band) / max ch 1 + 1 else h.toNat / max ch 1)
   shutdown := do
     rlClose
     try IO.FS.removeFile (← targetsPath) catch _ => pure ()  -- round 5 V3
@@ -345,8 +376,11 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     let k := (← rlDpiScale).toNat
     let (_, rh) ← rlRenderSize
     let band := (← bandPt.get) * k / 100
-    let rows := if band > 0 then (rh.toNat - min rh.toNat band) / max ch 1 + 1 else rh.toNat / max ch 1
-    let ms := Mouse.decodePt cw ch k (if band > 0 then some (rh.toNat - min rh.toNat band, rows - 1) else none) words
+    let rows :=
+      if band > 0 then (rh.toNat - min rh.toNat band) / max ch 1 + 1 else rh.toNat / max ch 1
+    let ms :=
+      Mouse.decodePt cw ch k (if band > 0 then some (rh.toNat - min rh.toNat band, rows - 1) else
+      none) words
     if let some m := ms.back? then
       pointerCell.set (some (m.col, m.row))
       pointerPoint.set m.pt
@@ -359,10 +393,12 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   setTitle t := rlSetTitle t
   setCursorShape c := rlSetCursor c.code
   pointer := pointerCell.get
-  fontMetrics := do let (w, h) ← cellSize.get; return (w * 100, h * 100)  -- round 5 V1: the cell in use
+  -- round 5 V1: the cell in use
+  fontMetrics := do let (w, h) ← cellSize.get; return (w * 100, h * 100)
   setFontSize px := do
     let k := (← rlDpiScale).toNat
-    let (w, h) ← cellFor px (← rlSetFontSize (px * k / 100).toUInt32)  -- round 5 V1: px is the em in points
+    -- round 5 V1: px is the em in points
+    let (w, h) ← cellFor px (← rlSetFontSize (px * k / 100).toUInt32)
     fontPt.set px
     cellSize.set (w, h)
     rlSetCell w.toUInt32 h.toUInt32 0 0 0
@@ -385,7 +421,8 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
         (d.scalePct.toUInt32 ||| if d.pt then 0x8000 else 0)  -- round 5 V3: bit 15, points
     | .mem k =>  -- round 6 M2: a formula's bitmap (c/ideil_gui_imgmem.c)
       let (cx, cy, cw, ch) := d.clip.getD (0, 0, 0, 0)
-      rlImageMem k d.x.toUInt32 d.y.toUInt32 d.w.toUInt32 d.h.toUInt32 (d.place.toUInt32 ||| if d.pt then 0x8000 else 0)
+      rlImageMem k d.x.toUInt32 d.y.toUInt32 d.w.toUInt32 d.h.toUInt32 (d.place.toUInt32 |||
+          if d.pt then 0x8000 else 0)
         cx.toUInt32 cy.toUInt32 cw.toUInt32 ch.toUInt32
   -- round 6 M2: the math renderer
   mathAvailable := return !(← katexDir).isEmpty
@@ -396,12 +433,15 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     webTrace s!"show\t{i}\t{url}\t{x} {y} {w} {h}"
     webShown.modify fun a => (a.filter (·.1 != i)).push (i, x, y, w, h)
     rlWvShow i.toUInt32 url x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32
-  webViewHide i := do webTrace s!"hide\t{i}"; webShown.modify (·.filter (·.1 != i)); rlWvHide i.toUInt32
+  webViewHide i :=
+    do webTrace s!"hide\t{i}"; webShown.modify (·.filter (·.1 != i)); rlWvHide i.toUInt32
   webViewHoles i hs m := rlWvHoles i.toUInt32 hs (if m then 1 else 0)  -- round 5 V4
-  webViewClose i := do webTrace s!"close\t{i}"; webShown.modify (·.filter (·.1 != i)); rlWvClose i.toUInt32
+  webViewClose i :=
+    do webTrace s!"close\t{i}"; webShown.modify (·.filter (·.1 != i)); rlWvClose i.toUInt32
   webViewLoad i url := do webTrace s!"load\t{i}\t{url}"; rlWvLoad i.toUInt32 url
   webViewGo i v := do webTrace s!"go\t{i}\t{v}"; rlWvGo i.toUInt32 v
-  webViewDetach i t url := do webTrace s!"detach\t{i}"; webShown.modify (·.filter (·.1 != i)); rlWvDetach i.toUInt32 t url
+  webViewDetach i t url :=
+    do webTrace s!"detach\t{i}"; webShown.modify (·.filter (·.1 != i)); rlWvDetach i.toUInt32 t url
   webViewDock i := do webTrace s!"dock\t{i}"; rlWvDock i.toUInt32
   webViewEval i tag js := do webTrace s!"eval\t{i}\t{tag}"; rlWvEval i.toUInt32 js  -- round 5 B9
   webViewSnapshot i p := rlWvSnapshot i.toUInt32 p
@@ -416,9 +456,12 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   measureUiText t size wt := return (← rlUiMeasure t size.toUInt32 wt.toUInt32).toNat
   uiAdvances cs size wt := return (← rlUiAdvances cs size.toUInt32 wt.toUInt32).map (·.toNat)
   drawRectPx x y w h col := rlPxOp 0 x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 0 0 col 0
-  drawRoundRectPx x y w h r col := rlPxOp 0 x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 r.toUInt32 0 col 0
-  strokeRectPx x y w h r t col := rlPxOp 1 x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 r.toUInt32 t.toUInt32 col 0
-  drawLinePx x0 y0 x1 y1 t col := rlPxOp 2 x0.toUInt32 y0.toUInt32 x1.toUInt32 y1.toUInt32 t.toUInt32 0 col 0
+  drawRoundRectPx x y w h r col :=
+    rlPxOp 0 x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 r.toUInt32 0 col 0
+  strokeRectPx x y w h r t col :=
+    rlPxOp 1 x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 r.toUInt32 t.toUInt32 col 0
+  drawLinePx x0 y0 x1 y1 t col :=
+    rlPxOp 2 x0.toUInt32 y0.toUInt32 x1.toUInt32 y1.toUInt32 t.toUInt32 0 col 0
   drawIcon cp x y size col := rlPxOp 4 x.toUInt32 y.toUInt32 size.toUInt32 0 0 0 col cp.toUInt32
   clipPx x y w h := rlPxOp 5 x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 0 0 0 0
   unclipPx := rlPxOp 6 0 0 0 0 0 0 0 0
@@ -434,12 +477,14 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   pointerLeft := pointerLeftRef.modifyGet fun l => (l, false)  -- round 5 R (V-4)
   resolveColor c a fg := do  -- round 5 V2: `default` and the 16 colours from the theme's palette
     let p ← paletteRef.get
-    return (rgba p c (if fg then defaultFg p else defaultBg p) &&& 0xFFFFFF00) ||| (min a 255).toUInt32
+    return (rgba p c (if fg then defaultFg p else defaultBg p) &&& 0xFFFFFF00) |||
+      (min a 255).toUInt32
   chromeTilesMark := rlPxOp 7 0 0 0 0 0 0 0 0  -- round 5 V3
   titleInset := return (← rlTitleInset).toNat  -- round 5 V4
   windowFocused := rlWindowFocused
   setWindowPt w h := rlSetWindow w.toUInt32 h.toUInt32  -- F-3 (QA8-317)
-  shadowPx x y w h r bl col := rlPxOp 8 x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 r.toUInt32 bl.toUInt32 col 0
+  shadowPx x y w h r bl col :=
+    rlPxOp 8 x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 r.toUInt32 bl.toUInt32 col 0
   setTitleNoDrag rs := do
     if rs == (← noDragRef.get) then return
     noDragRef.set rs
@@ -454,7 +499,8 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     -- F-3 (QA8-314): written whole, then renamed over the old file (a reader never sees half of it)
     let p ← targetsPath
     let tmp := p ++ ".tmp"
-    try IO.FS.writeFile tmp ("\n".intercalate ls.toList ++ "\n"); IO.FS.rename tmp p catch _ => pure ()
+    try IO.FS.writeFile tmp ("\n".intercalate ls.toList ++ "\n"); IO.FS.rename tmp p catch _ =>
+      pure ()
   setTiles ts := rlTiles (ts.map (·.toUInt32))
   drawCursorPt x y := rlCursorPt x.toUInt32 y.toUInt32
   setPalette p := do  -- round 5 V2
@@ -491,6 +537,7 @@ def driver : IO Script.Driver := do
            geometry := some (s!"{dir}ideil-gui-geometry-{← IO.Process.getPID}.txt", geometryLine),
            -- WP5-T1b: `expect` / `probe` / `web` steps
            probe := Probe.probe fun i tag js => rlWvQuery i.toUInt32 tag js,
-           web := fun i tag js => rlWvQuery i.toUInt32 tag js, exitOnFail := true, stepBegins := Probe.bump }
+           web := fun i tag js => rlWvQuery i.toUInt32 tag js, exitOnFail := true, stepBegins :=
+             Probe.bump }
 
 end IdeilGui.Raylib

@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.ThemeSpec
 import Ideil.Core.Hex
 
@@ -38,7 +42,8 @@ def word (ansi : Array UInt32) (c : Color) (dflt : UInt32) : UInt32 :=
   | .default => dflt
   | .std n => ansi.getD (n % 8) dflt
   | .bright n => ansi.getD (8 + n % 8) dflt
-  | .idx n => if n < 16 then ansi.getD n dflt else let (r, g, b) := Ansi.idxRgb (n % 256); pack r g b
+  | .idx n => if n < 16 then ansi.getD n dflt else
+      let (r, g, b) := Ansi.idxRgb (n % 256); pack r g b
   | .rgb r g b => pack r.toNat g.toNat b.toNat
 
 /-- The palette of a theme (20 words, `legacy`'s layout). -/

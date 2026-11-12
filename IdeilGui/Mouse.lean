@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Term.Input
 
 /-!
@@ -43,10 +47,13 @@ def decode (cellW cellH : Nat) (words : Array UInt32) : Array Mouse := Id.run do
     let y := words[3 * i + 2]!.toNat
     if hdr &&& 7 == 5 && buttonDrag then continue
     if let some kind := kindOf (hdr &&& 7) then
-      let mods : Mods := { shift := hdr &&& 32 != 0, ctrl := hdr &&& 64 != 0, alt := hdr &&& 128 != 0 }
+      let mods : Mods :=
+        { shift := hdr &&& 32 != 0, ctrl := hdr &&& 64 != 0, alt := hdr &&& 128 != 0 }
       let button := if hdr &&& 7 == 5 then .none else buttonOf ((hdr >>> 3) &&& 3)
       -- round 5 V5: a wheel event's size (bits 8-23, hundredths of a step)
-      let amount := if hdr &&& 7 == 3 || hdr &&& 7 == 4 || hdr &&& 7 == 6 || hdr &&& 7 == 7 then (hdr >>> 8).toNat else 0
+      let amount :=
+        if hdr &&& 7 == 3 || hdr &&& 7 == 4 || hdr &&& 7 == 6 || hdr &&& 7 == 7 then
+        (hdr >>> 8).toNat else 0
       out := out.push { kind, button, col := x / cw, row := y / ch, mods, amount }
   return out
 
@@ -83,7 +90,8 @@ def pointerOf (cellW cellH : Nat) (words : Array UInt32) : Option (Nat × Nat) :
 window points (`Mouse.pt`, pixels × 100 / `dpi`), and with `band? = some (top, statusRow)` (the
 status band's top edge in canvas pixels and the reducer's status row) a pointer in the band is on
 the status row, and one between the grid and the band (the slack strip) on the row above it. -/
-def decodePt (cellW cellH dpi : Nat) (band? : Option (Nat × Nat)) (words : Array UInt32) : Array Mouse :=
+def decodePt (cellW cellH dpi : Nat) (band? : Option (Nat × Nat)) (words : Array UInt32) :
+    Array Mouse :=
   let ms := decode cellW cellH words
   let n := words.size / 3
   -- `decode` drops a motion that comes with a button drag: pair the kept events with their words

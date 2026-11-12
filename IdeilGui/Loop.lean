@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.App
 import Ideil.UI.KeyMap
 import IdeilGui.Render
@@ -67,27 +71,42 @@ def shapeAt (s : State) (col row : Nat) (pt? : Option (Nat × Nat) := none) : Cu
   match s.pickPointer? col row with  -- WP4-P1: a hand over the quick pick's rows
   | some h => if h then .pointingHand else .default
   | none =>
-  if let some h := s.m1Pointer? col row then (if h then .pointingHand else .default) else  -- round 4 M1: dialog buttons, [×], popups, find bar buttons
-  if let some h := s.m2Pointer? col row then (if h then .pointingHand else .default) else  -- round 4 M2: scrollbar thumbs, gutter marks, ‹ ›, panel header buttons
+  -- round 4 M1: dialog buttons, [×], popups, find bar buttons
+  if let some h := s.m1Pointer? col row then (if h then .pointingHand else .default) else
+  -- round 4 M2: scrollbar thumbs, gutter marks, ‹ ›, panel header buttons
+  if let some h := s.m2Pointer? col row then (if h then .pointingHand else .default) else
   if ThemeEditor.clickable s col row then .pointingHand else  -- WP3-U10b
   if Welcome.clickable s col row then .pointingHand else  -- WP4-W1: rows and their ×
-  if let some btn := s.imagePointer? col row then (if btn then .pointingHand else .default) else  -- round 4 C3
-  if let some h := s.mdPointer? col row then (if h then .pointingHand else .default) else  -- round 4 C2
+  -- round 4 C3
+  if let some btn := s.imagePointer? col row then (if btn then .pointingHand else .default) else
+  -- round 4 C2
+  if let some h := s.mdPointer? col row then (if h then .pointingHand else .default) else
   -- WP3-U9: the wide border hits, the panel header's resize, the command bar's targets
   match s.hitAt col row with
   | some .text | some .findBar => .ibeam
   | some .sidebarBorder | some .infoBorder => .resizeEW
-  | some .panelHeader => if (RunChrome.panelButtonAt s (layout s) col).isSome then .pointingHand else .resizeNS
+  | some .panelHeader =>
+      if (RunChrome.panelButtonAt s (layout s) col).isSome then .pointingHand else .resizeNS
   | some .breadcrumbs => .pointingHand  -- WP3-U8
-  | some .status => if (RunChrome.statusHitM s { kind := .drag, col, row, pt := pt? }).isSome then .pointingHand else .default  -- WP3-U8; V1: points
+  -- WP3-U8; V1: points
+  | some .status =>
+      if (RunChrome.statusHitM s { kind := .drag, col, row, pt := pt? }).isSome then
+      .pointingHand else .default
   | some .commandBar => if ((layout s).barHit? col row).isSome then .pointingHand else .default
   | some .tabBar => .pointingHand
   | some .splitBorder => .resizeEW  -- round 4 C4: the split editor
   | some .text2 => .ibeam
   | some .tabBar2 | some .breadcrumbs2 => .pointingHand
-  | some .infoview => if RunInfoview.clickable s col row || RunChrome.infoClickable s col row then .pointingHand else .default
-  | some .panel => if RunChrome.panelRowButton s col row || s.scratchClickable col row then .pointingHand else .default  -- round 4 B1: the button row; B6: scratch rows
-  | some .sidebar => if (Chrome.outlineRect s (layout s)).contains col row then .pointingHand else .default  -- WP3-U8
+  | some .infoview =>
+      if RunInfoview.clickable s col row || RunChrome.infoClickable s col row then
+      .pointingHand else .default
+  -- round 4 B1: the button row; B6: scratch rows
+  | some .panel =>
+      if RunChrome.panelRowButton s col row || s.scratchClickable col row then .pointingHand else
+      .default
+  -- WP3-U8
+  | some .sidebar =>
+      if (Chrome.outlineRect s (layout s)).contains col row then .pointingHand else .default
   | _ => .default
 
 /-- The backend's side of the shared loop. The reducer's `Cmd.setTitle` (`State.title`, the
@@ -111,7 +130,8 @@ def platformOf (b : Backend) : Platform where
 /-- F-1 (QA7-101): documents sent to the running app, each with `true` for a folder. With no
 folder open and none among them, the first file's project (or its folder, `Tree.rootOfDir`)
 becomes the workspace first, as for a file picked in the native panel. -/
-def openPathsOf (root : System.FilePath) (ps : Array String) : IO (Array (System.FilePath × Bool)) := do
+def openPathsOf (root : System.FilePath) (ps : Array String) :
+    IO (Array (System.FilePath × Bool)) := do
   let mut out : Array (System.FilePath × Bool) := #[]
   for p in ps do
     let fp : System.FilePath := p
@@ -144,10 +164,14 @@ def pxSync (b : Backend) (sh : Shell) : IO Shell := do
   let (w, h) ← b.windowPt
   let (cw, ch) := cellOf (← b.fontMetrics)
   let dpi := max 1 (← b.dpiScale)
-  let g : PxGeom := { winW := w, winH := h, cellW := cw * 10000 / dpi, cellH := ch * 10000 / dpi, dpi, statusH := statusBarPt,
-                      titleInset := ← b.titleInset, focused := ← b.windowFocused, fontPt := sh.fontPx }
+  let g : PxGeom :=
+    { winW := w, winH := h, cellW := cw * 10000 / dpi, cellH := ch * 10000 / dpi, dpi,
+      statusH := statusBarPt, titleInset := ← b.titleInset, focused := ← b.windowFocused,
+      fontPt := sh.fontPx }
   if sh.st.pxGeom == some g then return sh
-  let um ← if sh.st.pxGeom.map (·.dpi) == some dpi && !sh.st.uiMetrics.faces.isEmpty then pure sh.st.uiMetrics else uiMetricsOf b
+  let um ←
+    if sh.st.pxGeom.map (·.dpi) == some dpi && !sh.st.uiMetrics.faces.isEmpty then
+    pure sh.st.uiMetrics else uiMetricsOf b
   return { sh with st := { sh.st with pxGeom := some g, uiMetrics := um }, needFrame := true }
 
 /-- Round 5 V3: a mouse event in window points as the grid cell it stands for in the composed
@@ -179,7 +203,8 @@ initialize legacyAnchor : IO.Ref Bool ← IO.mkRef false
 tab strip with one document: with the strip always shown (`LayoutPrefs.tabsAlways`) the editor
 column's rows under it are one lower, so such a cell moves down one row (the scripts and the cell
 tests that pin them stay valid). -/
-def legacyCell (st : State) (m : Ideil.Term.Mouse) (anchoredShifted : Bool := false) : Ideil.Term.Mouse :=
+def legacyCell (st : State) (m : Ideil.Term.Mouse) (anchoredShifted : Bool := false) :
+    Ideil.Term.Mouse :=
   if st.pxGeom.isNone || m.pt.isSome || !m.target.isEmpty then m else
   -- an overlay a shifted press opened (a context menu at that cell) is one row lower too; other
   -- overlays (the pick under the bar, dialogs) and modes keep their own cells
@@ -198,7 +223,8 @@ def legacyCell (st : State) (m : Ideil.Term.Mouse) (anchoredShifted : Bool := fa
 target's centre as their point and the cell it stands for; the names not found are returned (their
 events dropped). Motion to a target also moves `hoverPt`. The hit map of `st` is built on the first
 named target. -/
-def resolveTargets (st : State) (evs : Array Event) (anchoredShifted : Bool := false) : Array Event × Array String :=
+def resolveTargets (st : State) (evs : Array Event) (anchoredShifted : Bool := false) :
+    Array Event × Array String :=
   let h := Thunk.mk fun _ => VM.Hit.Map.of st
   evs.foldl (init := (#[], #[])) fun (out, bad) e =>
     match e with
@@ -231,7 +257,9 @@ or `@chrome:<s>` (a pixel chrome label: `Probe.findChrome?`) get that cell and, 
 point (so the cell is not shifted as a round-4 cell); not found: the target is kept, and
 `resolveTargets` reports it. -/
 def textTargets (st : State) (evs : Array Event) : IO (Array Event) := do
-  if !(evs.any fun e => match e with | .mouse m => m.target.startsWith "text:" || m.target.startsWith "chrome:" | _ => false) then
+  if !(evs.any fun e => match e with
+      | .mouse m => m.target.startsWith "text:" || m.target.startsWith "chrome:"
+      | _ => false) then
     return evs
   let some scr ← Probe.lastScreen.get | return evs
   let h := VM.Hit.Map.of st
@@ -240,9 +268,11 @@ def textTargets (st : State) (evs : Array Event) : IO (Array Event) := do
       if m.target.startsWith "text:" then
         -- `text:<s>@<target>`: only cells whose point lies in that named target (e.g. `@tile:infoview`)
         let within (r : PxRect) (cr : Nat × Nat) : Bool := match h.l.px with
-          | some (p : PxLayout) => let (x, y) := p.cellPt h.tiles cr.1 cr.2; r.contains (x + 1) (y + 1)
+          | some (p : PxLayout) =>
+              let (x, y) := p.cellPt h.tiles cr.1 cr.2; r.contains (x + 1) (y + 1)
           | none => true
-        let (t, inside) : String × Option (Nat × Nat → Bool) := match ((m.target.drop 5).toString.splitOn "@") with
+        let (t, inside) : String × Option (Nat × Nat → Bool) :=
+          match ((m.target.drop 5).toString.splitOn "@") with
           | [t, n] => (t, (h.find? n).map within)
           | _ => ((m.target.drop 5).toString, none)
         match Probe.findText? scr t (inside.getD fun _ => true) with
@@ -269,7 +299,8 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   let (cols, rows) ← match sh.st.pxGeom with
     | some g =>
       match ← b.scriptGrid with
-      | some (c, r, w, h) => pure (if g.winW == w && g.winH == h then (c, r) else PxFrame.fitGrid sh.st g)
+      | some (c, r, w, h) =>
+          pure (if g.winW == w && g.winH == h then (c, r) else PxFrame.fitGrid sh.st g)
       | none => pure (PxFrame.fitGrid sh.st g)
     | none => b.size
   let mut evs : Array Event := #[]
@@ -316,7 +347,9 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   let movedTo := keys.foldl (init := none) fun a e => match e with
     -- WP5-T1b (T5-02): a scripted press / release at a point hovers there first, as a real pointer
     -- does (the pixel widgets read the hover point: a press without it was lost on the panel's pills)
-    | .mouse m => if m.pt.isSome && (!m.target.isEmpty || m.kind == .press || m.kind == .release) then m.pt else a
+    | .mouse m =>
+        if m.pt.isSome && (!m.target.isEmpty || m.kind == .press || m.kind == .release) then
+        m.pt else a
     | _ => a
   let sh ← if sh.st.pxGeom.isNone then pure sh else do
     -- round 5 R (V-4): the window moved away from under a still pointer: no hover any more
@@ -331,7 +364,10 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
     let now := sh.st.nowMs
     let shownNow := PxScroll.shownPanes st'
     let gone := (PxScroll.shownPanes sh.st).filter (!shownNow.contains ·)
-    let st' := { st' with sliderFades := (st'.sliderFades.filter fun (q, _) => !shownNow.contains q && !gone.contains q) ++ gone.map (·, now) }
+    let st' :=
+      { st' with sliderFades :=
+          (st'.sliderFades.filter fun (q, _) => !shownNow.contains q && !gone.contains q) ++
+          gone.map (·, now) }
     -- round 5 V6: the tab strip's scrollbar fades out too
     let st' := match PxTabs.barShown sh.st, PxTabs.barShown st' with
       | some k, none => { st' with tabBarFade? := some (k, now) }
@@ -342,7 +378,10 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   -- round 5 V6: a key or a press hides the tooltip until the pointer moves again (VS Code's hovers)
   let active := (keys ++ ms.map Event.mouse ++ actEvs).any fun e => match e with
     | .mouse m => m.kind == .press | .key .. => true | .app _ => true | _ => false
-  let sh := if active && sh.st.pxGeom.isSome then { sh with st := { sh.st with hoverSince := sh.st.nowMs + 1_000_000_000, tooltipShown := true } } else sh
+  let sh :=
+    if active && sh.st.pxGeom.isSome then
+    { sh with st :=
+      { sh.st with hoverSince := sh.st.nowMs + 1_000_000_000, tooltipShown := true } } else sh
   -- WP3-U3: menu-bar choices, as `AppMsg.command` (the reducer closes modes first)
   -- F-1: a choice taken from its key equivalent comes back as that key (`Menu.eventOf`)
   evs := evs ++ (← b.pollMenu).filterMap Menu.eventOf
@@ -356,7 +395,6 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   let rs ← b.mathPoll  -- round 6 M2: rendered formulas (a frame lays them out)
   let sh := if rs.isEmpty then sh else { sh with st := sh.st.mathResults rs, needFrame := true }
   return ({ sh with lastMotion, deadGraveAt }, evs)
-
 
 /-- F (QA6-112): a light theme: the editor (active tab) background is bright. -/
 def themeIsLight (th : Theme) : Bool :=
@@ -406,7 +444,10 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   if !sh.needFrame && !expired && sh.prev.isSome && !(← b.frameWanted) then
     -- F-3 (QA8-318): the short waits only while input is recent (a frame drawn for background
     -- work alone no longer keeps the loop at 60 wakeups a second)
-    let woke ← b.idle (if (now < sh.activeUntil && now < sh.inputAt + 1000) || !sh.st.webTabs.isEmpty then 16 else bgIdleMs)  -- B8: WebKit's run loop
+    -- B8: WebKit's run loop
+    let woke ←
+      b.idle (if (now < sh.activeUntil && now < sh.inputAt + 1000) || !sh.st.webTabs.isEmpty then
+      16 else bgIdleMs)
     return if woke then { sh with needFrame := true } else sh
   -- F-3 (QA8-318): a frame wanted only by background work (no input for `bgQuietMs`, no fade
   -- running) waits until `bgFrameMs` after the last one: the engine's progress shows at 5 Hz, its
@@ -417,8 +458,10 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     return sh
   let mut sh := { sh with activeUntil := now + 500, frameAt := now }
   -- round 5 V5: the pixel tab strips' scroll as shown (the active tab revealed from there)
-  if sh.st.pxGeom.isSome then sh := { sh with st := sh.st.syncTabScroll.syncPanePts }  -- V5: VIS-046
-  if sh.st.pxGeom.isSome then sh := { sh with st := PxDialog.noteMessage sh.st }  -- round 5 V6: stacked toasts
+  -- V5: VIS-046
+  if sh.st.pxGeom.isSome then sh := { sh with st := sh.st.syncTabScroll.syncPanePts }
+  -- round 5 V6: stacked toasts
+  if sh.st.pxGeom.isSome then sh := { sh with st := PxDialog.noteMessage sh.st }
   let t := guiTitle sh.st
   if t != sh.shownTitle then
     b.setTitle t
@@ -444,19 +487,25 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
       b.setCursorShape shape
       sh := { sh with pointerShape := shape.code.toNat }
   let scr := screenOf sh.st h.l  -- round 6 A4: shared with the live frame
-  if sh.st.pxGeom.isSome && sh.st.nowMs ≥ sh.st.hoverSince + PxTargets.tooltipDelay then sh := { sh with st := { sh.st with tooltipShown := true } }
+  if sh.st.pxGeom.isSome && sh.st.nowMs ≥ sh.st.hoverSince + PxTargets.tooltipDelay then sh :=
+    { sh with st := { sh.st with tooltipShown := true } }
   if let some g := sh.st.pxGeom then
     b.setTargets h.lines
     b.setTitleNoDrag (PxTitle.noDrag sh.st h.l)  -- round 5 V4: the unified title bar
     -- the extras of the grid this window fits (not the state's: a resize may still be on its way)
     let (fc, fr) := PxFrame.fitGrid sh.st g
-    b.setGridExtra (g.winW - min g.winW (fc * g.cellW / 100)) (g.winH - min g.winH (fr * g.cellH / 100))
-  liveShown.set (some sh)  -- round 6 A4: a resize inside `endFrame` draws this state at the new size
+    b.setGridExtra (g.winW - min g.winW (fc * g.cellW / 100)) (g.winH -
+        min g.winH (fr * g.cellH / 100))
+  -- round 6 A4: a resize inside `endFrame` draws this state at the new size
+  liveShown.set (some sh)
   frame b sh.prev scr
   liveShown.set none  -- (not held past the frame: the state stays unshared for the next update)
   Probe.record sh.st scr  -- WP5-T1b: what a script's `expect` / `probe` steps read
-  let webSync ← webSync b sh.st scr sh.webSync (if sh.st.pxGeom.isSome then (PxFrame.webRect sh.st · h.l) else fun _ => none)
-    ((PxChrome.overlayRects sh.st h.l).flatMap fun r => #[r.x, r.y, r.w, r.h]) sh.st.overlay.isSome  -- round 5 V4: holes for the overlays  -- round 5 B8: the native web views follow
+  let webSync ←
+    webSync b sh.st scr sh.webSync (if sh.st.pxGeom.isSome then (PxFrame.webRect sh.st · h.l) else
+    fun _ => none)
+    -- round 5 V4: holes for the overlays  -- round 5 B8: the native web views follow
+    ((PxChrome.overlayRects sh.st h.l).flatMap fun r => #[r.x, r.y, r.w, r.h]) sh.st.overlay.isSome
   -- round 5 V5 (VIS-025): frames while a slider fades out; none once every fade has ended
   let now := sh.st.nowMs
   let fading := sh.st.sliderFades.any fun (_, t0) => now < t0 + Ideil.UI.PxIcons.sliderFadeMs
@@ -480,12 +529,14 @@ def liveResize (b : Backend) (sh : Shell) : IO Shell := do
   let (cols, rows) ← match sh.st.pxGeom with
     | some g => pure (PxFrame.fitGrid sh.st g)
     | none => b.size
-  let st := if cols != sh.st.cols || rows != sh.st.rows then (sh.st.closeMenu.resize cols rows) else sh.st
+  let st :=
+    if cols != sh.st.cols || rows != sh.st.rows then (sh.st.closeMenu.resize cols rows) else sh.st
   let st := st.prepareFrame
   let st := if st.pxGeom.isSome then PxDialog.noteMessage st.syncTabScroll.syncPanePts else st
   let scr := screenOf st
   frame b none scr (live := true)
-  let ws ← webSync b st scr sh.webSync (if st.pxGeom.isSome then (PxFrame.webRect st ·) else fun _ => none)
+  let ws ←
+    webSync b st scr sh.webSync (if st.pxGeom.isSome then (PxFrame.webRect st ·) else fun _ => none)
     ((PxChrome.overlayRects st).flatMap fun r => #[r.x, r.y, r.w, r.h]) st.overlay.isSome
   liveAfter.set (some ws)
   return { sh with st, prev := some scr, webSync := ws }
@@ -498,14 +549,19 @@ def zoomEvents (pf : Platform) (sh : Shell) (evs : Array Event) : IO (Shell × A
   let mut out : Array Event := #[]
   for e in evs do
     -- WP3-U3: View > Zoom In/Out/Reset from the menu bar too
-    let cmd? := match e with | .app (.command c) => some c | _ => KeyMap.lookup sh.st.focus e (KeyMap.macGui true)  -- F-2: Control-minus is Go Back
-    match (if sh.st.cur.kind.isImage then none else cmd?).bind (zoomPx · sh.fontPx) with  -- C3: image zoom
+    -- F-2: Control-minus is Go Back
+    let cmd? := match e with
+      | .app (.command c) => some c
+      | _ => KeyMap.lookup sh.st.focus e (KeyMap.macGui true)
+    -- C3: image zoom
+    match (if sh.st.cur.kind.isImage then none else cmd?).bind (zoomPx · sh.fontPx) with
     | none => out := out.push e
     | some px =>
       if px == sh.fontPx then continue
       if let some (c, r) ← pf.setFontSize px then
         -- round 5 V5 (VIS-046): with pixel chrome the panes keep their points (`syncPanePts`)
-        sh := { (if sh.st.pxGeom.isSome then sh else zoomPanes sh px) with fontPx := px, prev := none }
+        sh :=
+          { (if sh.st.pxGeom.isSome then sh else zoomPanes sh px) with fontPx := px, prev := none }
         out := out ++ #[.app (.fontChanged c r), .resize c r]
   return (sh, out)
 
@@ -525,7 +581,8 @@ def presentTraced (b : Backend) (sh : Shell) : IO Shell := do
   let sh' ← present b (← mathAsk b sh)
   if sh'.frameAt != sh.frameAt then
     if (← IO.getEnv "IDEIL_GUI_TRACE") == some "1" then
-      IO.eprintln s!"frame {((← IO.monoNanosNow) - t0) / 1000} reqs {sh'.st.mathImgs.size - min sh'.st.mathImgs.size n}"
+      IO.eprintln s!"frame {((← IO.monoNanosNow) - t0) / 1000} reqs \
+        {sh'.st.mathImgs.size - min sh'.st.mathImgs.size n}"
   return sh'
 
 /-- One frame: size, events (zoom keys taken), update, hooks, draw. `none` when the user
@@ -541,14 +598,16 @@ def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (
     | some (w, h) => do b.setWindowPt w h; pure { sh with st := { sh.st with windowWant := none } }
     | none => pure sh
   let (sh, evs) ← readInput b sh
-  let sh ← if evs.isEmpty then pure sh else do pure { sh with inputAt := ← IO.monoMsNow }  -- F-3 (QA8-318)
+  -- F-3 (QA8-318)
+  let sh ← if evs.isEmpty then pure sh else do pure { sh with inputAt := ← IO.monoMsNow }
   let (sh, evs) ← zoomEvents pf sh evs
   tickOnce hooks pf (fun _ => pure evs) (presentTraced b) pollMs sh  -- round 6 M2
 
 /-- Round 6 F-2: with `IDEIL_GUI_TRACE=1`, a launch phase on stderr as `gui-launch <monotonic ms>
 <phase>`, so the time to the menu bar splits into its parts (`docs/decisions/WP6-F2-launch.md`). -/
 def launchTrace (phase : String) : IO Unit := do
-  if (← IO.getEnv "IDEIL_GUI_TRACE") == some "1" then IO.eprintln s!"gui-launch {← IO.monoMsNow} {phase}"
+  if (← IO.getEnv "IDEIL_GUI_TRACE") == some "1" then
+    IO.eprintln s!"gui-launch {← IO.monoMsNow} {phase}"
 
 /-- Frames until quit. -/
 def loop (b : Backend) (hooks : Hooks) (sh : Shell) : IO Unit := do
@@ -562,14 +621,16 @@ def loop (b : Backend) (hooks : Hooks) (sh : Shell) : IO Unit := do
     | none => break
 
 /-- Run the editor on `paths` (one tab each, the first active) in a window of `b`. -/
-def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String := "")
+def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {})
+    (startMsg : String := "")
     (cols rows cellW cellH : Nat := 0) (root? : Option System.FilePath := none) : IO UInt32 := do
   launchTrace "run"
   let st ← initialState paths startMsg 0 0 root?  -- WP4-W1: a folder argument
   launchTrace "state"
   let cols := if cols == 0 then 100 else cols
   let rows := if rows == 0 then 32 else rows
-  b.init cols rows (if cellW == 0 then 10 else cellW) (if cellH == 0 then 20 else cellH) (guiTitle st)
+  b.init cols rows (if cellW == 0 then 10 else cellW) (if cellH == 0 then 20 else
+      cellH) (guiTitle st)
   launchTrace "window"
   b.buildMenu Menu.encode  -- WP3-U3: the macOS menu bar
   launchTrace "menu"
@@ -577,14 +638,23 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {}) (sta
   -- P6: the GUI starts with the file tree shown (the terminal with it hidden)
   -- F1b: `isGui` picks GUI key names for the palette and hints, and shows GUI-only commands
   -- WP3-U9: unless the UI config says otherwise; the command bar on (`IDEIL_COMMAND_BAR=off` drops it)
-  let st := { st with cols, rows, isGui := true, prefs := { st.prefs with sidebar := (st.sessionSaved.bind (·.sidebar)).getD (st.configSaved.sidebar.getD true) } }  -- round 4 W2: session first
-  let st := (st.withBar (← IO.getEnv "IDEIL_COMMAND_BAR") (← IO.getEnv "IDEIL_CHROME")).ensureVisible
-  let st := (st.withChrome (← IO.getEnv "IDEIL_CHROME")).ensureVisible  -- WP3-U8: chrome on in the GUI
-  let st := { st with web := { st.web with testUrl := (← IO.getEnv "IDEIL_WEB_TEST_URL").getD "" } }  -- B3 (tests)
+  -- round 4 W2: session first
+  let st :=
+    { st with cols, rows, isGui := true, prefs :=
+      { st.prefs with sidebar :=
+        (st.sessionSaved.bind (·.sidebar)).getD (st.configSaved.sidebar.getD true) } }
+  let st :=
+    (st.withBar (← IO.getEnv "IDEIL_COMMAND_BAR") (← IO.getEnv "IDEIL_CHROME")).ensureVisible
+  -- WP3-U8: chrome on in the GUI
+  let st := (st.withChrome (← IO.getEnv "IDEIL_CHROME")).ensureVisible
+  -- B3 (tests)
+  let st := { st with web := { st.web with testUrl := (← IO.getEnv "IDEIL_WEB_TEST_URL").getD "" } }
   let ext := (← IO.getEnv "IDEIL_WEB_EXTERNAL") == some "tab"  -- A3 (tests): other sites in the tab
   let st := { st with web := { st.web with externalInTab := ext } }
-  let st := { st with docsBase := (← IO.getEnv "IDEIL_DOCS_BASE").getD "" }  -- B4 (tests: a local docs site)
-  let st := st.initTheme {}  -- WP3-U1/U10a, round 5 V2: Dark 2026 (`dark2026`) unless IDEIL_THEME / theme.conf
+  -- B4 (tests: a local docs site)
+  let st := { st with docsBase := (← IO.getEnv "IDEIL_DOCS_BASE").getD "" }
+  -- WP3-U1/U10a, round 5 V2: Dark 2026 (`dark2026`) unless IDEIL_THEME / theme.conf
+  let st := st.initTheme {}
   let st := { st with mathRender := ← b.mathAvailable }  -- round 6 M2: KaTeX bitmaps
   hooks.onOpen st
   launchTrace "open"

@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.KeyMap
 import Ideil.UI.MenuTree  -- round 4 M3: the command menus come from the shared tree
 
@@ -89,7 +93,8 @@ private def keyChar (k : String) : Option String :=
     if k.length == 1 then (if k == "\t" || k == " " then none else some k.toLower) else
     if k.startsWith "F" then
       match (k.drop 1).toString.toNat? with
-      | some n => if 1 ≤ n && n ≤ 12 then some (String.singleton (Char.ofNat (0xF703 + n))) else none
+      | some n =>
+          if 1 ≤ n && n ≤ 12 then some (String.singleton (Char.ofNat (0xF703 + n))) else none
       | none => none
     else none
 
@@ -137,7 +142,8 @@ def eventOf (i : Nat) : Option Event :=
     let asKey : Option Event := if i < keyFlag then none else
       (KeyMap.guiBindingFor c).map fun b =>
         let viaCtrl := b.label.startsWith "Ctrl-" && !KeyMap.macOwned b.label && !b.control
-        .key b.key (if viaCtrl then { b.mods with ctrl := true, cmd := System.Platform.isOSX } else b.mods)
+        .key b.key (if viaCtrl then { b.mods with ctrl := true, cmd := System.Platform.isOSX } else
+            b.mods)
     asKey.getD (.app (.command c))
 
 end IdeilGui.Menu

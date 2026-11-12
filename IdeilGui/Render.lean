@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import IdeilGui.Backend
 
 /-!
@@ -82,7 +86,8 @@ def plan (prev : Option Screen) (scr : Screen) : Array Op := Id.run do
       out := out ++ splitRun row col cells
       let endCol := col + cells.size
       if eol && endCol < scr.cols then
-        out := out.push (.run endCol row (String.ofList (List.replicate (scr.cols - endCol) ' ')) {})
+        out :=
+          out.push (.run endCol row (String.ofList (List.replicate (scr.cols - endCol) ' ')) {})
       -- F-A (QA6-A03): a glyph's ink can overhang into the cell on its right (`●`, wide
       -- symbols); when a cell is repainted, repaint its unchanged right neighbour too, so the old
       -- glyph's sliver goes (only in a diff: a full repaint covers every cell anyway)
@@ -124,7 +129,8 @@ def drawChrome (b : Backend) : ChromeOp → IO Unit
   | .clip x y w h => b.clipPx x y w h
   | .unclip => b.unclipPx
   | .tiles => b.chromeTilesMark  -- round 5 V3
-  | .shadow x y w h col r blur a => do b.shadowPx x y w h r blur (← b.resolveColor col a false)  -- round 5 V4
+  -- round 5 V4
+  | .shadow x y w h col r blur a => do b.shadowPx x y w h r blur (← b.resolveColor col a false)
   | .image p x y w h => b.drawImagePx p x y w h  -- round 6 A1b
 
 /-- Draw one frame of `scr` on `b`, given the previously presented frame. Round 6 A4: `live` ends it

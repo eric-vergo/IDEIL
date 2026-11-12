@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Term.Screen
 import Ideil.Term.Input
 import Ideil.UI.Event
@@ -32,7 +36,8 @@ def CursorShape.code : CursorShape → UInt32
   | .default => 0 | .ibeam => 1 | .resizeEW => 2 | .pointingHand => 3 | .resizeNS => 4
 
 def CursorShape.name : CursorShape → String
-  | .default => "default" | .ibeam => "ibeam" | .resizeEW => "resize-ew" | .pointingHand => "pointing-hand"
+  | .default => "default" | .ibeam => "ibeam" | .resizeEW => "resize-ew" | .pointingHand =>
+      "pointing-hand"
   | .resizeNS => "resize-ns"
 
 structure Backend where
@@ -106,7 +111,8 @@ structure Backend where
   -- round 5 B8: web tabs (`c/ideil_gui_webview.m`, `_webview2.m`); rects in window points
   /-- Show tab `id`'s web view over the rect `x y w h` (window points, top-left origin); the first
   call creates it and loads `url`, later calls only move it (navigation: `webViewLoad`). -/
-  webViewShow : (id : Nat) → (url : String) → (x y w h : Nat) → IO Unit := fun _ _ _ _ _ _ => pure ()
+  webViewShow : (id : Nat) → (url : String) → (x y w h : Nat) → IO Unit := fun _ _ _ _ _ _ =>
+    pure ()
   /-- Hide tab `id`'s web view (its tab is not shown, or an overlay covers it). -/
   webViewHide : (id : Nat) → IO Unit := fun _ => pure ()
   /-- Round 5 V4: the holes in tab `id`'s web view (rects in window points, flattened): the pixel
@@ -140,7 +146,8 @@ structure Backend where
   /-- Forget the stored chrome ops. -/
   chromeClear : IO Unit := pure ()
   /-- `text` in the UI font (SF Pro), em `size` points, line box top-left at (x, y); `weight` ≥ 600 bold. -/
-  drawUiText : (x y : Nat) → (text : String) → (size : Nat) → (color : UInt32) → (weight : Nat) → IO Unit :=
+  drawUiText :
+    (x y : Nat) → (text : String) → (size : Nat) → (color : UInt32) → (weight : Nat) → IO Unit :=
     fun _ _ _ _ _ _ => pure ()
   /-- Width of `text` in the UI font, in hundredths of a point (what `drawUiText` advances). -/
   measureUiText : (text : String) → (size weight : Nat) → IO Nat :=
@@ -148,11 +155,14 @@ structure Backend where
   /-- `Ideil.UI.UiMetrics` for one face: the line box height, then the advance of each character of
   `chars` (hundredths of a point). Default: the fixed rule of `UiMetrics.defaultAdvance`. -/
   uiAdvances : (chars : String) → (size weight : Nat) → IO (Array Nat) :=
-    fun cs size _ => return #[size * 120] ++ cs.toList.toArray.map (Ideil.UI.UiMetrics.defaultAdvance size)
+    fun cs size _ =>
+      return #[size * 120] ++ cs.toList.toArray.map (Ideil.UI.UiMetrics.defaultAdvance size)
   drawRectPx : (x y w h : Nat) → (color : UInt32) → IO Unit := fun _ _ _ _ _ => pure ()
-  drawRoundRectPx : (x y w h radius : Nat) → (color : UInt32) → IO Unit := fun _ _ _ _ _ _ => pure ()
+  drawRoundRectPx : (x y w h radius : Nat) → (color : UInt32) → IO Unit := fun _ _ _ _ _ _ =>
+    pure ()
   /-- A (rounded, `radius` 0: square) rectangle's outline, `thick` points inside the rect. -/
-  strokeRectPx : (x y w h radius thick : Nat) → (color : UInt32) → IO Unit := fun _ _ _ _ _ _ _ => pure ()
+  strokeRectPx : (x y w h radius thick : Nat) → (color : UInt32) → IO Unit := fun _ _ _ _ _ _ _ =>
+    pure ()
   drawLinePx : (x0 y0 x1 y1 thick : Nat) → (color : UInt32) → IO Unit := fun _ _ _ _ _ _ => pure ()
   /-- Codicon `codepoint` (`Ideil.UI.Codicon`), `size` points square, top-left at (x, y). -/
   drawIcon : (codepoint x y size : Nat) → (color : UInt32) → IO Unit := fun _ _ _ _ _ => pure ()
@@ -174,7 +184,8 @@ structure Backend where
   /-- A `Color` with `alpha` as `0xRRGGBBAA` (`fg`: a text colour, else a fill, for `.default`). -/
   resolveColor : (c : Color) → (alpha : Nat) → (fg : Bool) → IO UInt32 := fun c a _ =>
     pure <| match c with  -- round 5 V2: in `IO` (raylib reads the theme's palette)
-    | .rgb r g b => (r.toUInt32 <<< 24) ||| (g.toUInt32 <<< 16) ||| (b.toUInt32 <<< 8) ||| (min a 255).toUInt32
+    | .rgb r g b =>
+        (r.toUInt32 <<< 24) ||| (g.toUInt32 <<< 16) ||| (b.toUInt32 <<< 8) ||| (min a 255).toUInt32
     | _ => (min a 255).toUInt32
   -- round 5 V1 end
   -- round 5 V3 begin (docs/decisions/WP5-V3-chrome.md)
@@ -208,7 +219,8 @@ structure Backend where
   /-- Round 5 F-3 (QA8-317): size the window to `w × h` points (a restored session's window). -/
   setWindowPt : Nat → Nat → IO Unit := fun _ _ => pure ()
   /-- A soft shadow (`ChromeOp.shadow`): rect, corner radius, blur (points), colour `0xRRGGBBAA`. -/
-  shadowPx : (x y w h radius blur : Nat) → (color : UInt32) → IO Unit := fun _ _ _ _ _ _ _ => pure ()
+  shadowPx : (x y w h radius blur : Nat) → (color : UInt32) → IO Unit := fun _ _ _ _ _ _ _ =>
+    pure ()
   -- round 5 V4 end
   -- round 6 A1b begin
   /-- The PNG `path` stretched into the rect (points), mipmapped (`ChromeOp.image`). -/

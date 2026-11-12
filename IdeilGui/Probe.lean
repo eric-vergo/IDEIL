@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.State
 import Ideil.UI.PxTargets
 import IdeilGui.WebTest
@@ -71,7 +75,8 @@ def noteWebLine (l : String) : IO Unit := do
   | _ => pure ()
 
 def screenText (scr : Screen) : String :=
-  let rows := scr.cells.map fun r => String.ofList (r.toList.filterMap fun c => if c.cont then none else some c.ch)
+  let rows := scr.cells.map fun r =>
+    String.ofList (r.toList.filterMap fun c => if c.cont then none else some c.ch)
   "\n".intercalate rows.toList
 
 def chromeText (scr : Screen) : String :=
@@ -87,7 +92,8 @@ def overlayText (s : State) : String :=
   | none => "none"
   | some (.prompt d) => s!"dialog {d.title} [{", ".intercalate (d.buttons.toList.map (·.1))}]"
   | some (.popup _) => "popup"
-  | some (.quickPick q) => s!"pick {reprStr q.mode} {q.query}{(q.titleOverride?.map (" | " ++ ·)).getD ""}"
+  | some (.quickPick q) =>
+      s!"pick {reprStr q.mode} {q.query}{(q.titleOverride?.map (" | " ++ ·)).getD ""}"
   | some (.contextMenu m) => s!"menu {", ".intercalate (m.items.toList.map (·.title))}"
 
 /-- The value of probe `key` (see the module doc) on a frame; page queries are `pageValue`'s. -/
@@ -125,15 +131,19 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["paused"] => b2s s.infoState.paused
   | ["goals"] => " / ".intercalate s.cur.goalsText.toList
   | ["webtabs"] => "; ".intercalate (s.webTabs.toList.map fun w =>
-      s!"{w.id} {w.url}{if w.detached then " detached" else ""}{if w.failed then " failed" else ""}")
+      s!"{w.id} \
+        {w.url}{if w.detached then " detached" else ""}{if w.failed then " failed" else ""}")
   | ["freshness"] =>
     let f := match s.blueprint.freshness with
       | .unknown => "unknown" | .fresh => "fresh" | .building => "building"
       | .stale cs => s!"stale [{", ".intercalate cs.toList}]"
-    s!"{f}{if s.blueprint.freshLabel.isEmpty then "" else s!" ({s.blueprint.freshLabel})"}{if s.blueprint.building then " building" else ""}"
+    s!"{f}{if s.blueprint.freshLabel.isEmpty then "" else s!" ({s.blueprint.freshLabel})"}\
+      {if s.blueprint.building then " building" else ""}"
   | ["screen"] => screenText scr ++ "\n" ++ chromeText scr
   | ["chrome"] => chromeText scr
-  | ["targets"] => " ".intercalate ((PxTargets.lines s).toList.filter (!·.startsWith "#") |>.map fun l => (l.splitOn " ").headD "")
+  | ["targets"] =>
+      " ".intercalate ((PxTargets.lines s).toList.filter (!·.startsWith "#") |>.map fun l =>
+      (l.splitOn " ").headD "")
   | ["targetrects"] => "; ".intercalate ((PxTargets.lines s).toList.filter (!·.startsWith "#"))
   | ["hover"] => match s.hoverPt with  -- round 5 R (V-4)
     | some (x, y) => s!"{x} {y}"
@@ -154,11 +164,14 @@ def value (s : State) (scr : Screen) (key : String) : String :=
     | none => "none"
   -- A3: the find bar (query, count, toggles) and the Search tab (query, hits, toggles)
   | ["find"] => match s.find? with
-    | some f => s!"{f.query} {f.countText} case={(f.matchCase.map b2s).getD "smart"} word={b2s f.wholeWord} regex={b2s f.regex}"
+    | some f =>
+        s!"{f.query} {f.countText} case={(f.matchCase.map b2s).getD "smart"} \
+          word={b2s f.wholeWord} regex={b2s f.regex}"
     | none => "closed"
   | ["search"] =>
     let st := s.panel.search
-    s!"{st.query} {st.hits.size}{if st.running.isSome then " running" else ""} case={(st.matchCase.map b2s).getD "smart"} word={b2s st.wholeWord} regex={b2s st.regex}"
+    s!"{st.query} {st.hits.size}{if st.running.isSome then " running" else ""} \
+      case={(st.matchCase.map b2s).getD "smart"} word={b2s st.wholeWord} regex={b2s st.regex}"
   | ["window"] => match s.pxGeom with  -- round 6 A4: the window the frame was laid out for (points)
     | some g => s!"{g.winW} {g.winH}"
     | none => s!"cells {s.cols} {s.rows}"
@@ -169,7 +182,8 @@ def value (s : State) (scr : Screen) (key : String) : String :=
 
 /-- `@text:<s>` script targets (`Loop.textTargets`): the first cell where `s` starts (`_` stands for a
 space), rows top to bottom; `<s>#<n>` the n-th occurrence; `ok` filters the cells (`text:<s>@<target>`); `(col, row)`. -/
-def findText? (scr : Screen) (t : String) (ok : Nat × Nat → Bool := fun _ => true) : Option (Nat × Nat) := Id.run do
+def findText? (scr : Screen) (t : String) (ok : Nat × Nat → Bool := fun _ => true) :
+    Option (Nat × Nat) := Id.run do
   -- `<s>#<n>`: the n-th occurrence (1-based), in reading order
   let (t, nth) := match t.splitOn "#" with
     | [a, n] => match n.toNat? with | some k => (a, max k 1) | none => (t, 1)
@@ -196,7 +210,8 @@ def findChrome? (scr : Screen) (t : String) : Option (Nat × Nat) :=
 
 /-- `page <id> <query…>`: the last answer to that query (`(pending)` before the first), asking the
 page again (`ask id tag js`) when the last question is older than 150 ms. -/
-def pageValue (id : Nat) (words : List String) (ask : Nat → String → String → IO Unit) : IO String := do
+def pageValue (id : Nat) (words : List String) (ask : Nat → String → String → IO Unit) :
+    IO String := do
   let some js := WebTest.query words | return s!"(unknown page query '{" ".intercalate words}')"
   let tag := s!"q{id}.{← epoch.get}:{" ".intercalate words}"
   let now ← IO.monoMsNow
@@ -217,7 +232,8 @@ def probe (ask : Nat → String → String → IO Unit) (key : String) : IO Stri
   | "page" :: id :: words => pageValue (id.toNat?.getD 0) words ask
   | "filecount" :: path :: words =>
     -- lines of `path` (`$NAME` from the environment) that contain the text; 0 when it is missing
-    let path ← if path.startsWith "$" then pure ((← IO.getEnv (path.drop 1).toString).getD "") else pure path
+    let path ←
+      if path.startsWith "$" then pure ((← IO.getEnv (path.drop 1).toString).getD "") else pure path
     let t := " ".intercalate words
     let text ← try IO.FS.readFile path catch _ => pure ""
     return toString ((text.splitOn "\n").filter (·.contains t)).length

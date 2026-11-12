@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import IdeilGui.Backend
 import Ideil.Core.Hex
 
@@ -84,19 +88,24 @@ def edgeStr : Edge → String
 `deco vline <col> <row> <len> …`, `deco box <x> <y> <w> <h> <color> r<radius> <all|top>`,
 `deco fill <x> <y> <w> <h> <color> r<radius>`. -/
 def decoStr : Deco → String
-  | .hline r c n e col t => s!"deco hline {r} {c} {n} {edgeStr e} {colorStr col}" ++ (if t then " thick" else "")
-  | .vline c r n e col t => s!"deco vline {c} {r} {n} {edgeStr e} {colorStr col}" ++ (if t then " thick" else "")
+  | .hline r c n e col t =>
+      s!"deco hline {r} {c} {n} {edgeStr e} {colorStr col}" ++ (if t then " thick" else "")
+  | .vline c r n e col t =>
+      s!"deco vline {c} {r} {n} {edgeStr e} {colorStr col}" ++ (if t then " thick" else "")
   | .box x y w h col rad cs =>
-    s!"deco box {x} {y} {w} {h} {colorStr col} r{rad} " ++ (match cs with | .all => "all" | .top => "top")
+    s!"deco box {x} {y} {w} {h} {colorStr col} \
+      r{rad} " ++ (match cs with | .all => "all" | .top => "top")
   | .boxFill x y w h col rad => s!"deco fill {x} {y} {w} {h} {colorStr col} r{rad}"
 
 def new (cols rows : Nat) : IO Rec := do
   return { log := ← IO.mkRef #[], keys := ← IO.mkRef #[], sizeRef := ← IO.mkRef (cols, rows),
            lostRef := ← IO.mkRef false, closeRef := ← IO.mkRef false, events := ← IO.mkRef #[],
-           mouseRef := ← IO.mkRef #[], clipRef := ← IO.mkRef none, fontRef := ← IO.mkRef editorFontPt,
+           mouseRef := ← IO.mkRef #[], clipRef := ← IO.mkRef none, fontRef := ←
+             IO.mkRef editorFontPt,
            dpiRef := ← IO.mkRef 100, pixRef := ← IO.mkRef (cols * 8, rows * 15),  -- V1: 12 pt cells
            pointerRef := ← IO.mkRef none, menuRef := ← IO.mkRef #[], pickRef := ← IO.mkRef none,
-           openRef := ← IO.mkRef #[], wvRef := ← IO.mkRef #[], ptRef := ← IO.mkRef none, bandRef := ← IO.mkRef 0,
+           openRef := ← IO.mkRef #[], wvRef := ← IO.mkRef #[], ptRef := ← IO.mkRef none, bandRef :=
+             ← IO.mkRef 0,
            palRef := ← IO.mkRef #[], mathOn := ← IO.mkRef false, mathQ := ← IO.mkRef #[] }
 
 /-- Round 5 V1: `0xRRGGBBAA` as 8 hex digits. -/
@@ -109,8 +118,11 @@ def metricsAt (px dpi : Nat) : Nat × Nat := (px * 60 * dpi / 100, px * 125 * dp
 /-- Round 6 M2: the stub renderer's answer for a formula: an error (`KaTeX parse error: …`) when its
 braces do not balance, else 5 points per character + 4 wide, 14 high inline / 36 as a display block. -/
 def stubMath (key tex : String) (display : Bool) : Ideil.UI.MathResult :=
-  let bal := tex.toList.foldl (fun (d : Int) c => if d < 0 then d else if c == '{' then d + 1 else if c == '}' then d - 1 else d) 0
-  if bal != 0 then { key, ok := false, err := "KaTeX parse error: Expected '}', got 'EOF' at end of input" }
+  let bal :=
+    tex.toList.foldl (fun (d : Int) c => if d < 0 then d else if c == '{' then d + 1 else if c ==
+    '}' then d - 1 else d) 0
+  if bal != 0 then
+    { key, ok := false, err := "KaTeX parse error: Expected '}', got 'EOF' at end of input" }
   else { key, ok := true, w := 5 * tex.length + 4, h := if display then 36 else 14 }
 
 def backend (r : Rec) : Backend where
@@ -185,13 +197,19 @@ def backend (r : Rec) : Backend where
   webViewEval i tag _ := r.log.modify (·.push s!"webview eval {i} {tag}")  -- round 5 B9
   -- round 5 V1: pixel chrome (`pixelChrome` stays false: a test turns it on)
   chromeClear := r.log.modify (·.push "ui clear")
-  drawUiText x y t size col wt := r.log.modify (·.push s!"ui text {x} {y} {size} {wt} {hex8 col} {repr t}")
+  drawUiText x y t size col wt :=
+    r.log.modify (·.push s!"ui text {x} {y} {size} {wt} {hex8 col} {repr t}")
   drawRectPx x y w h col := r.log.modify (·.push s!"ui rect {x} {y} {w} {h} {hex8 col}")
-  drawRoundRectPx x y w h rad col := r.log.modify (·.push s!"ui round {x} {y} {w} {h} {hex8 col} r{rad}")
-  strokeRectPx x y w h rad t col := r.log.modify (·.push s!"ui stroke {x} {y} {w} {h} {hex8 col} r{rad} t{t}")
-  shadowPx x y w h rad bl col := r.log.modify (·.push s!"ui shadow {x} {y} {w} {h} {hex8 col} r{rad} b{bl}")  -- round 5 V4
-  drawLinePx x0 y0 x1 y1 t col := r.log.modify (·.push s!"ui line {x0} {y0} {x1} {y1} t{t} {hex8 col}")
-  drawIcon cp x y size col := r.log.modify (·.push s!"ui icon {String.ofList (Nat.toDigits 16 cp)} {x} {y} {size} {hex8 col}")
+  drawRoundRectPx x y w h rad col :=
+    r.log.modify (·.push s!"ui round {x} {y} {w} {h} {hex8 col} r{rad}")
+  strokeRectPx x y w h rad t col :=
+    r.log.modify (·.push s!"ui stroke {x} {y} {w} {h} {hex8 col} r{rad} t{t}")
+  shadowPx x y w h rad bl col :=
+    r.log.modify (·.push s!"ui shadow {x} {y} {w} {h} {hex8 col} r{rad} b{bl}")  -- round 5 V4
+  drawLinePx x0 y0 x1 y1 t col :=
+    r.log.modify (·.push s!"ui line {x0} {y0} {x1} {y1} t{t} {hex8 col}")
+  drawIcon cp x y size col :=
+    r.log.modify (·.push s!"ui icon {String.ofList (Nat.toDigits 16 cp)} {x} {y} {size} {hex8 col}")
   clipPx x y w h := r.log.modify (·.push s!"ui clip {x} {y} {w} {h}")
   unclipPx := r.log.modify (·.push "ui unclip")
   drawImagePx p x y w h := r.log.modify (·.push s!"ui image {x} {y} {w} {h} {p}")  -- round 6 A1b

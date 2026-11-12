@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Term.Input
 import Ideil.UI.Event
 
@@ -102,7 +106,8 @@ even number of presses composes a backtick itself (dropped by `decodeEvents`) an
 nothing pending. `since?` is when the dead key became pending (ms). The first character while it
 is pending is undone: a composed vowel becomes the plain one, a backtick is dropped. (A backtick
 typed on purpose right after an odd number of Alt-` is dropped too.) -/
-def undoDeadGrave (since? : Option Nat) (now : Nat) (evs : Array Event) : Option Nat × Array Event := Id.run do
+def undoDeadGrave (since? : Option Nat) (now : Nat) (evs : Array Event) :
+    Option Nat × Array Event := Id.run do
   let mut since? := since?
   let mut out : Array Event := #[]
   for e in evs do
