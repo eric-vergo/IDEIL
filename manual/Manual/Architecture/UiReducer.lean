@@ -147,8 +147,8 @@ the shell to compare the open tabs with their files, and an undo or redo while t
 shows hits searches again, so the list never shows lines that are gone.
 
 The building blocks the handlers share — edits, movements, tabs, focus and scrolling, the text keys,
-mouse selection — are in {api}`Ideil.UI.Reduce`, below every handler; the editing operations of {ref
-"arch-edit"}[Editing Operations] are wrapped as commands by {api}`Ideil.UI.RunEdit`.
+mouse selection — are in {api}`Ideil.UI.Reduce`, below every handler; the editing operations of
+{ref "arch-edit"}[Editing Operations] are wrapped as commands by {api}`Ideil.UI.RunEdit`.
 
 # The Key Map
 %%%

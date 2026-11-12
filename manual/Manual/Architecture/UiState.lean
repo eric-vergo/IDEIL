@@ -121,8 +121,8 @@ id, the path it was about — so that the reducer can drop an answer that no lon
 the user has replaced, a directory that was collapsed, a tab that was closed.
 
 The type is defined in {api}`Ideil.UI.Event`, in the user interface's layer, because of that last
-case; the name keeps the `Ideil.Term` namespace where the shells and the tests refer to it ({ref
-"arch-term-input"}[Input Decoding]).
+case; the name keeps the `Ideil.Term` namespace where the shells and the tests refer to it
+({ref "arch-term-input"}[Input Decoding]).
 
 # Commands and Jobs
 %%%
