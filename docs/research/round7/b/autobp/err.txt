@@ -1,0 +1,19 @@
+modules in env: 5331, own: 7, constants: 490363, own decls: 81, edges: 232, with sorry: 0, no body visible: 0; import 4027 ms, extract 256 ms
+        5.61 real         2.26 user         2.32 sys
+          5198168064  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              364922  page reclaims
+               11962  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   4  voluntary context switches
+               10915  involuntary context switches
+         40129508599  instructions retired
+         14805404254  cycles elapsed
+          2157117536  peak memory footprint
