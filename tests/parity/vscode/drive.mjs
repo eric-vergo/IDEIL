@@ -346,6 +346,9 @@ async function quickOpen(s, rel) {
     try {
       await s.page.waitForSelector('.quick-input-widget:not([style*="display: none"]) input', { timeout: 3000 });
     } catch { await key(s, 'Escape'); continue; }
+    await sleep(300);
+    const focused = await inPage(s, () => !!document.activeElement?.closest('.quick-input-widget'));
+    if (!focused) { await key(s, 'Escape'); await sleep(300); continue; }
     await s.page.keyboard.type(rel, { delay: 5 });
     try {
       await s.page.waitForFunction((b) => [...document.querySelectorAll('.quick-input-list .monaco-list-row')]
