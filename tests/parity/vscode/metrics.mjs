@@ -493,12 +493,13 @@ async function m8m9(o, s, res, label) {
   res[`M8${label}`] = { ...mem, method: 'ps rss of the copy\'s whole process tree (main, renderer, GPU, utility and plugin helpers, extension host, lake serve, the Lean watchdog and file workers), summed and per role',
     sees: 'resident memory per process, as for IDEiL', blind: 'shared pages are counted once per process (RSS); no footprint / compressed memory' };
   const cpu = [];
+  await sleep(20000); // let layout, the extension host and the Lean worker settle first
   for (let r = 0; r < o.runs; r++) {
     const a = d.treeUsage(s).cpuS; await sleep(10000); const b = d.treeUsage(s).cpuS;
     cpu.push(Math.round((b - a) / 10 * 1000) / 10);
   }
   res[`M9${label}`] = { runs: cpu, ...stats(cpu), unit: '% of one core',
-    method: 'cpu time of the whole tree (ps time) over 10 s windows with the file open, elaboration finished, the editor focused (focus emulation: the caret blinks)',
+    method: 'cpu time of the whole tree (ps time) over 10 s windows, 20 s after the last action, with the file open, elaboration finished, the editor focused (focus emulation: the caret blinks)',
     sees: 'CPU of every process the copy runs', blind: 'the window server\'s and the GPU driver\'s share outside the tree' };
 }
 
