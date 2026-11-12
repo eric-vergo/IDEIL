@@ -24,7 +24,7 @@ typedef struct { uint32_t hdr; float x, y; } Edge;
 static Edge g_e[EN]; static unsigned g_n = 0;
 #define WN 128
 typedef struct { double x, y; } Scroll;
-static Scroll g_w[WN]; static unsigned g_nw = 0;
+static Scroll g_sq[WN]; static unsigned g_nw = 0;
 static GLFWwindow *g_win = 0;
 static BtnFn g_rl_btn = 0; static ScrollFn g_rl_scroll = 0;
 static int g_hooked = 0;
@@ -44,8 +44,8 @@ static void on_btn(GLFWwindow *w, int b, int action, int mods) {  /* queue a pre
   if (g_rl_btn) g_rl_btn(w, b, action, mods);
 }
 static void on_scroll(GLFWwindow *w, double dx, double dy) {  /* queue the event, then raylib's */
-  if (g_nw < WN) g_w[g_nw++] = (Scroll){dx, dy};
-  else { g_w[WN - 1].x += dx; g_w[WN - 1].y += dy; }
+  if (g_nw < WN) g_sq[g_nw++] = (Scroll){dx, dy};
+  else { g_sq[WN - 1].x += dx; g_sq[WN - 1].y += dy; }
   ideil_gui_trace_wheel(dx, dy);  /* stamped and logged when tracing */
   if (g_rl_scroll) g_rl_scroll(w, dx, dy);
 }
@@ -80,7 +80,7 @@ static uint32_t hund(double v) { double a = v < 0 ? -v : v; return a > 655.35 ? 
  * first; the second word of an event that moved both axes has bit 25 (the decoder keeps the larger axis). */
 lean_object *ideil_gui_drain_wheel(lean_object *a, uint32_t m, uint32_t x, uint32_t y) {
   for (unsigned i = 0; i < g_nw; i++) {
-    double wv = g_w[i].y, wh = g_w[i].x; uint32_t ay = hund(wv) << 8, ax = hund(wh) << 8;
+    double wv = g_sq[i].y, wh = g_sq[i].x; uint32_t ay = hund(wv) << 8, ax = hund(wh) << 8;
     uint32_t pair = ay && ax ? 1u << 25 : 0;
     if (ay) a = ideil_gui_push3(a, (wv > 0 ? 3 : 4) | 3u << 3 | m | ay, x, y);
     if (ax) a = ideil_gui_push3(a, (wh > 0 ? 6 : 7) | 3u << 3 | m | ax | pair, x, y);
