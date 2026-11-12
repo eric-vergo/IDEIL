@@ -676,6 +676,14 @@ def sorryActionTests (r : IO.Ref Result) : IO Unit := do
         s!"{repr pt}"
   let off ← eng.codeActionsAt ⟨⟨0, 3⟩, ⟨0, 3⟩⟩
   check r "F-V: off the sorry nothing runs" (!off.any (·.title.startsWith "Try")) s!"{repr off}"
+  -- an unknown identifier: no import suggestion (it needs the language server's module index,
+  -- which this engine does not have; the manual's engine table says so)
+  eng.update 1 "def u : Nat := Nat.sucq 1\n"
+  let _ ← eng.waitIdle 60000
+  let ds ← eng.diagnostics
+  let ua ← eng.codeActionsAt ⟨⟨0, 15⟩, ⟨0, 23⟩⟩
+  check r "QA9-306 an unknown identifier: an error, and no code action for it"
+    (ds.any (fun d => d.severity == .error) && ua.isEmpty) s!"{repr ds} {repr ua}"
   eng.shutdown
 
 open Ideil.Engine in

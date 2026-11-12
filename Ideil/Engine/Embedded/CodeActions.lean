@@ -5,7 +5,6 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Lean
 import Lean.Server.FileWorker.RequestHandling
 import Lean.Server.CodeActions
-import Lean.Server.CodeActions.UnknownIdentifier
 import Lean.Elab.Tactic.LibrarySearch
 import Ideil.Engine.Embedded.Requests
 import Ideil.Engine.Embedded.GoTo
@@ -16,11 +15,15 @@ import Ideil.Engine.Embedded.GoTo
 `codeActionsAt st range` runs the toolchain's `handleCodeAction` (every registered provider:
 core's `Try this`, `#guard_msgs`, hole/command providers, and Mathlib/Batteries ones through the
 environment), resolves lazy actions with `handleCodeActionResolve` in the same request context,
-adds `handleUnknownIdentifierCodeAction` when an unknown-identifier error intersects the range,
 and appends IDEiL's own unused-variable fix (core 4.35 has none). Every LSP action is
 `normalise`d to this document's codepoint `TextEdit`s, sorted descending; actions that touch
 another file or carry overlapping edits stay in the list with `unavailable?` set. IDEiL also
 offers `Try exact? here` on every `sorry` (the section of that name below).
+
+Lean's own fix for an unknown identifier (add the import or the namespace of a declaration
+found elsewhere, `FileWorker.handleUnknownIdentifierCodeAction`) is not offered: it asks the
+language server's watchdog for its index of the project's modules (`$/lean/queryModule`), which
+an engine that runs the elaborator itself does not have, so it always answered nothing.
 
 ## References
 
@@ -97,10 +100,6 @@ def unusedVariableActionsOf (text : FileMap) (diags : Array Diagnostic) (range :
       title := s!"Prefix unused variable `{name}` with `_`", kind? := some "quickfix",
       isPreferred := true, edits := #[{ range := ⟨d.range.start, d.range.start⟩, newText := "_" }] }
   return out
-
-/-- `d` is an "unknown identifier" error. -/
-def isUnknownIdentifier (d : Diagnostic) : Bool :=
-  d.severity == .error && (d.message.toLower.splitOn "unknown identifier").length > 1
 
 /-! ### `Try exact? here`
 
@@ -265,7 +264,6 @@ up to the goal timeout for the providers; an empty range on a `sorry` runs `exac
 `exactTimeoutMs`. -/
 def codeActionsAt (st : State) (range : Range) : IO (Array CodeAction) := do
   let diags := (← st.report.get).diags
-  let unknownId := diags.any fun d => isUnknownIdentifier d && rangesMeet d.range range
   let r ← runRequest st (timeoutMs := st.goalTimeoutMs) fun d => do
     let text := d.dmeta.text
     let params : Lsp.CodeActionParams :=
@@ -283,14 +281,6 @@ def codeActionsAt (st : State) (range : Range) : IO (Array CodeAction) := do
             | .ok rca => out := out.push rca
             | .error _ => out := out.push ca
           else out := out.push ca
-        if unknownId then
-          -- this needs the watchdog's `$/lean/queryModule`, which the embedded engine does not
-          -- have, so it answers `#[]`
-          try
-            let rr := text.lspRangeToUtf8Range params.range
-            out := out ++
-              (← FileWorker.handleUnknownIdentifierCodeAction (.num 0) params rr "quickfix")
-          catch _ => pure ()
         return out
   let some d ← st.doc.get | return #[]
   let lsp := (r.getD #[]).map (normalise d.dmeta.uri d.dmeta.text)

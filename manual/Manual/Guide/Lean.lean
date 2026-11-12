@@ -325,6 +325,48 @@ IDEiL has three ways to run Lean, the *engines*:
   references, rename, completion, code actions, the scratchpad and the audit answer `Not
   available with the external engine`.
 
+What each engine provides:
+
+:::table +header
+* * Feature
+  * Supervised
+  * Embedded
+  * External
+* * Diagnostics, goals, the outline
+  * yes
+  * yes
+  * yes
+* * Hovers, go to definition, references, rename, completion
+  * yes
+  * yes
+  * no
+* * Code actions (`Try this:`, `Try exact? here`, unused variables, Lean's providers)
+  * yes
+  * yes
+  * no
+* * Lean's fix for an unknown identifier (add the missing import)
+  * no
+  * no
+  * no
+* * Declaration marks, the kernel check, the lean4lean replay
+  * yes
+  * yes
+  * no
+* * The scratchpad and the Comparator audit
+  * yes
+  * yes
+  * no
+* * A crash or a large import leaves the editor running
+  * yes
+  * no
+  * yes
+:::
+
+Lean's fix for an unknown identifier needs the index of the project's modules that Lean's
+language server keeps for its editors; the supervised and embedded engines run the elaborator
+without that server, so they do not offer it, and the external engine does not pass code actions
+on.
+
 Choose the engine with `IDEIL_ENGINE=supervised|embedded|external|off` in the environment, or
 `--engine` on the command line (see {ref "environment"}[Environment Variables]); `off` opens files
 without Lean.
