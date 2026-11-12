@@ -10,7 +10,7 @@ import Ideil.UI.App
 With `IDEIL_GUI_TRACE=1` every drawn frame of the GUI logs one `ft` line on stderr (live frames
 during a window resize also with `IDEIL_GUI_LIVE_LOG=1`): when the frame's step started, when the
 idle wait before it woke, when the Lean side handed the frame to the backend and when the backend
-returned, the layout as drawn (the editor text's left x, the side bar card's width, the
+returned, the layout as drawn (the cell, the editor text's left x, the side bar card's width, the
 infoview's width, the scroll position, the caret) and the wheel events the reducer got. The C
 side adds its own lines (`c/ideil_gui_trace.c`): `ftc` per frame (the work's end, the swap, the
 frame call's end, the arrival of the frame's first input at its GLFW callback), `fwh` per GLFW
@@ -20,13 +20,13 @@ metrics' figures (frame rates, input to swap, scroll distances, the resize's lay
 The format, version 1. Each line is a tag and `key=value` words; a reader ignores keys it does not
 know, later versions only add keys at the end of a line. Times are nanoseconds of the monotonic
 clock `IO.monoNanosNow` reads (the C side reads the same clock, `CLOCK_MONOTONIC_RAW`); `0` is
-"none"; lengths are window points.
+"none"; lengths are window points (the cell's in hundredths of a point).
 
 ```
 ft v=1 n=<frame> k=main|live t0=<step start> tw=<idle wake> tl=<Lean side done> te=<backend done>
-   win=<w>x<h> grid=<cols>x<rows> tx=<text x> ed=<card x>:<card w> side=<side bar w>
-   info=<infoview w> sl=<scrollLine> sc=<scrollCol> cl=<caret line> cc=<caret col> ev=<events>
-   wv=<vertical wheel events> wh=<horizontal> wrem=<remainder>
+   win=<w>x<h> grid=<cols>x<rows> cell=<w>x<h> tx=<text x> ed=<card x>:<card w>
+   side=<side bar w> info=<infoview w> sl=<scrollLine> sc=<scrollCol> cl=<caret line>
+   cc=<caret col> ev=<events> wv=<vertical wheel events> wh=<horizontal> wrem=<remainder>
 ```
 
 `wv` and `wh` list the frame's wheel events as signed hundredths of a step (`+` down / right;
@@ -101,11 +101,13 @@ def geom (st : State) (l : Layout) : String :=
   let c := st.buf.cursor
   let (win, tx, ed, side, info) := match l.px with
     | some p =>
-      let info := ((p.tiles.find? fun (t : PxTile) => t.name == "infoview").map (p.tileRect · |>.w)).getD 0
+      let tile := p.tiles.find? fun (t : PxTile) => t.name == "infoview"
+      let info := (tile.map (p.tileRect · |>.w)).getD 0
       (s!"{p.geom.winW}x{p.geom.winH}", p.colX l.text.x, s!"{p.editor.x}:{p.editor.w}",
         p.sidebar.w, info)
     | none => ("-", 0, "-", 0, 0)
-  s!"win={win} grid={st.cols}x{st.rows} tx={tx} ed={ed} side={side} info={info} \
+  let cell := (st.pxGeom.map fun g => s!"{g.cellW}x{g.cellH}").getD "-"
+  s!"win={win} grid={st.cols}x{st.rows} cell={cell} tx={tx} ed={ed} side={side} info={info} \
     sl={st.scrollLine} sc={st.scrollCol} cl={c.line} cc={c.col}"
 
 /-- A list field: the words joined by commas, `-` when empty. -/

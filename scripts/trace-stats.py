@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+"""The frame trace's reader: an IDEiL GUI stderr log with IDEIL_GUI_TRACE=1 (format v1: `ft`, `ftc`, `fwh`,
+`ft-clock` lines, docs/status/WP7-FE1.md and IdeilGui/FrameTrace.lean) turned into the parity metrics'
+figures (docs/PLAN-7.md section 3.1): M1 live-resize pacing and layout stability, M2 scrolling (distance per
+wheel event, frames per second while moving, monotone offsets), M3 input to swap, and the frame work.
+
+    python3 -I scripts/trace-stats.py [--refresh HZ] [--json] [--from NS] [--to NS] <log>...
+    python3 -I scripts/trace-stats.py --selftest
+
+Definitions (all from the trace's own stamps; nothing is inferred from wall clocks outside it; the first
+frame, the launch's, is left out):
+  frame work      ftc.w - ft.t0: the step's start to the end of the frame's drawing work (before the swap).
+  swap            ftc.s - ftc.w.
+  interval        between consecutive frames' swaps (main: ftc.s; live: ft.te), in a burst (gaps < 100 ms).
+  one refresh     an interval below 1.5 refresh periods (the frame made the next refresh).
+  rate            frames per second over a burst: (n - 1) / (last swap - first swap); bursts of 10+ frames.
+  input to swap   a main frame with drained GLFW input (ftc.in > 0): ftc.s - arrival, where arrival is the
+                  last idle wake (ft.tw, gathered by the frame it woke) before the callback, if less than 50 ms (the event woke the loop
+                  but was polled only at the end of the woken frame), else the callback time (ftc.in).
+                  Also reported: callback to swap alone, and for scripted input (ev > 0, ni = 0) step start
+                  to swap (script events enter at the step's start, so that is work and swap only).
+  wheel           per wheel frame: lines moved (the change of ft.sl from the previous frame) per wheel event
+                  the reducer got; distance in points = lines x the cell height; frames per second while
+                  scrolling = rate over the bursts of frames whose sl changed; monotone = every change in a
+                  gesture (frames less than 300 ms apart) has the same sign, where only changes within 200 ms
+                  of a frame with wheel events count; fwh: the raw GLFW events.
+  resize          live frames: rate and one-refresh share; the editor text x (tx), side bar width (side),
+                  infoview width (info), scrollCol (sc) over the drag, and the window widths at which side
+                  changed (the Explorer-width question).
+Python, not Lean: a test tool that reads logs from outside the app (like tests/gui/a4_probe.py), run without a
+build; none of it ships.
+"""
+import json
+import statistics
+import sys
+
+
+def parse(lines):
+    """The trace's records: a list of (tag, dict) in log order; non-trace lines are skipped."""
+    out = []
+    for ln in lines:
+        parts = ln.split()
+        if not parts or parts[0] not in ("ft", "ftc", "fwh", "ft-clock"):
+            continue
+        d = {}
+        for w in parts[1:]:
+            k, sep, v = w.partition("=")
+            if sep:
+                d[k] = v
+        out.append((parts[0], d))
+    return out
+
+
+def num(d, k, default=0):
+    """Field `k` of `d` as an int (floats truncated), `default` when missing or not a number."""
+    try:
+        return int(float(d.get(k, default)))
+    except ValueError:
+        return default
+
+
+def frames(recs):
+    """Main and live frames, each a dict: the ft fields, `c` its ftc (main) and `fwh` its drained scroll events."""
+    out, ftc, wheel = [], None, []
+    for tag, d in recs:
+        if tag == "fwh":
+            wheel.append(d)
+        elif tag == "ftc":
+            ftc = d
+        elif tag == "ft":
+            f = dict(d)
+            if d.get("k") == "main" and ftc is not None:
+                f["c"] = ftc
+                nw = num(ftc, "nw")
+                f["fwh"], wheel = wheel[:nw], wheel[nw:]
+                ftc = None
+            out.append(f)
+    return out
+
+
+def pct(xs, p):
+    """The p-th percentile (nearest rank) of xs; None when empty."""
+    if not xs:
+        return None
+    s = sorted(xs)
+    return s[min(len(s) - 1, max(0, int(round(p / 100 * len(s) + 0.5)) - 1))]
+
+
+def summary(xs, scale=1e6):
+    """median, p95, max, n of xs (ns) in ms."""
+    if not xs:
+        return {"n": 0}
+    return {"n": len(xs), "median": round(statistics.median(xs) / scale, 2), "p95": round(pct(xs, 95) / scale, 2),
+            "max": round(max(xs) / scale, 2)}
+
+
+def bursts(ts, gap=100e6, least=10):
+    """Runs of times less than `gap` apart, at least `least` long."""
+    runs, cur = [], []
+    for t in ts:
+        if cur and t - cur[-1] >= gap:
+            runs.append(cur)
+            cur = []
+        cur.append(t)
+    runs.append(cur)
+    return [r for r in runs if len(r) >= least]
+
+
+def pacing(ts, refresh):
+    """Rate and one-refresh share over the bursts of swap times `ts`."""
+    period = 1e9 / refresh
+    rs = bursts(ts)
+    if not rs:
+        return {"bursts": 0}
+    n = sum(len(r) for r in rs)
+    span = sum(r[-1] - r[0] for r in rs)
+    iv = [b - a for r in rs for a, b in zip(r, r[1:])]
+    return {"bursts": len(rs), "frames": n, "rate": round((n - len(rs)) / (span / 1e9), 1) if span else None,
+            "one_refresh": round(100 * sum(1 for x in iv if x < 1.5 * period) / len(iv), 1),
+            "interval_ms": summary(iv)}
+
+
+def input_latency(fs):
+    """M3: input to swap over the main frames (see the module docstring)."""
+    eff, cb, scripted, wake = [], [], [], 0
+    for f in fs:
+        c = f.get("c")
+        if not c:
+            continue
+        s, cin = num(c, "s"), num(c, "in")
+        # the wake is gathered by the frame it woke, the input by a later one
+        wake = num(f, "tw") or wake
+        if cin:
+            cb.append(s - cin)
+            arrival = wake if wake and wake < cin and cin - wake < 50e6 else cin
+            eff.append(s - arrival)
+            wake = 0
+        elif num(f, "ev") and not num(c, "ni"):
+            scripted.append(s - num(f, "t0"))
+    return {"input_to_swap": summary(eff), "callback_to_swap": summary(cb), "scripted_step_to_swap": summary(scripted)}
+
+
+def wheel(fs, refresh):
+    """M2: distance per wheel event, frames per second while scrolling, monotone gestures, raw events."""
+    per_event, moving, signs, gestures, raw, last_t, prev = [], [], [], [], [], 0, None
+    lh, wheel_t = None, None
+    for f in fs:
+        if f.get("k") != "main":
+            continue
+        t = num(f.get("c", {}), "s") or num(f, "te")
+        sl = num(f, "sl")
+        cell = f.get("cell", "-")
+        if "x" in cell and lh is None:
+            lh = int(cell.split("x")[1]) / 100
+        evs = [w for w in f.get("wv", "-").split(",") if w != "-"]
+        raw += [float(w.get("dy", 0)) for w in f.get("fwh", [])]
+        if evs:
+            wheel_t = t
+        if prev is not None:
+            dl = sl - prev
+            if evs:
+                per_event.append(dl / len(evs))
+            if dl and wheel_t is not None and t - wheel_t < 200e6:
+                moving.append(t)
+                if last_t and t - last_t >= 300e6 and signs:
+                    gestures.append(signs)
+                    signs = []
+                signs.append(1 if dl > 0 else -1)
+                last_t = t
+        prev = sl
+    if signs:
+        gestures.append(signs)
+    return {"lines_per_event": sorted(set(round(x, 2) for x in per_event)), "events": len(per_event),
+            "line_height_pt": lh, "points_per_event": sorted(set(round(x * lh, 1) for x in per_event)) if lh else None,
+            "moving": pacing(moving, refresh), "gestures": len(gestures),
+            "monotone": all(len(set(g)) == 1 for g in gestures), "glfw_events": len(raw),
+            "glfw_dy": sorted(set(raw))[:20]}
+
+
+def resize(fs, refresh):
+    """M1: the live frames' pacing and what moved during the drag."""
+    lv = [f for f in fs if f.get("k") == "live"]
+    if not lv:
+        return {"live_frames": 0}
+    widths = [int(f["win"].split("x")[0]) for f in lv if "x" in f.get("win", "")]
+    side_changes, last, last_ed = [], None, "-"
+    for f in lv:
+        s, ed = num(f, "side"), f.get("ed", "-").split(":")[-1]
+        if last is not None and s != last:
+            side_changes.append({"win": f.get("win"), "side": [last, s], "editor_w": [last_ed, ed]})
+        last, last_ed = s, ed
+    rng = lambda k: [min(num(f, k) for f in lv), max(num(f, k) for f in lv)]
+    return {"live_frames": len(lv), "pacing": pacing([num(f, "te") for f in lv], refresh),
+            "win_w": [min(widths), max(widths)] if widths else None, "tx": rng("tx"), "side": rng("side"),
+            "info": rng("info"), "sc": rng("sc"), "sl": rng("sl"), "side_changes": side_changes[:40],
+            "frame_ms": summary([num(f, "te") - num(f, "t0") for f in lv])}
+
+
+def stats(recs, refresh=120, t_from=0, t_to=None):
+    """Every figure of a parsed trace, as a dict (frames between t_from and t_to by their step start)."""
+    fs = [f for f in frames(recs) if num(f, "t0") >= t_from and (t_to is None or num(f, "t0") <= t_to)]
+    # the first frame is the launch's (M4), not a steady frame
+    fs = [f for f in fs if not (f.get("k") == "main" and f.get("n") == "1")]
+    main = [f for f in fs if f.get("k") == "main"]
+    clocks = {d.get("src"): num(d, "t") for tag, d in recs if tag == "ft-clock"}
+    work = [num(f["c"], "w") - num(f, "t0") for f in main if "c" in f]
+    return {"frames": {"main": len(main), "live": len(fs) - len(main),
+                       "main_without_input": sum(1 for f in main if not num(f, "ev"))},
+            "clock_lean_minus_c_ms": round((clocks["lean"] - clocks["c"]) / 1e6, 2) if len(clocks) == 2 else None,
+            "work": summary(work), "swap": summary([num(f["c"], "s") - num(f["c"], "w") for f in main if "c" in f]),
+            "main_pacing": pacing([num(f["c"], "s") for f in main if "c" in f], refresh),
+            "latency": input_latency(main), "wheel": wheel(fs, refresh), "resize": resize(fs, refresh)}
+
+
+def selftest():
+    """A synthetic trace with known answers; exit 1 on a wrong figure."""
+    ms = 1_000_000
+    log = ["ft-clock v=1 src=c t=1000", "ft-clock v=1 src=lean t=2001000"]
+    t = 100 * ms
+    for i in range(12):  # 12 main frames 8.33 ms apart, a wheel event from frame 4 on, 3 lines each
+        b = t + i * 8_333_333
+        ev = 1 if i >= 4 else 0
+        cin = b - 2 * ms if i == 6 else 0
+        if i == 6:
+            log.append(f"fwh v=1 t={cin} dx=0 dy=-1.0000")
+        log.append(f"ftc v=1 n={i + 1} b={b + ms} w={b + 3 * ms} s={b + 4 * ms} p={b + 8 * ms} in={cin} "
+                   f"ni={1 if cin else 0} nw={1 if cin else 0}")
+        log.append(f"ft v=1 n={i + 2} k=main t0={b} tw={b + 8_333_333 - 3 * ms if i == 5 else 0} tl={b + ms} te={b + 8 * ms} "
+                   f"win=1000x700 grid=100x30 cell=722x1800 tx=298 ed=248:700 side=196 info=0 "
+                   f"sl={max(0, i - 3) * 3} sc=0 cl=0 cc=0 ev={ev} wv={'+0' if ev else '-'} wh=- wrem=-")
+    for i in range(10):  # 10 live frames; the side bar narrows at the 7th
+        log.append(f"ft v=1 n={20 + i} k=live t0={t + 500 * ms + i * 8_333_333} tw=0 tl=0 "
+                   f"te={t + 501 * ms + i * 8_333_333} win={1500 - 100 * i}x900 grid=1x1 cell=722x1800 tx=298 "
+                   f"ed=248:1000 side={196 if i < 6 else 170} info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=-")
+    r = stats(parse(log))
+    want = [(r["clock_lean_minus_c_ms"], 2.0), (r["work"]["median"], 3.0), (r["swap"]["median"], 1.0),
+            (r["main_pacing"]["one_refresh"], 100.0), (r["wheel"]["lines_per_event"], [3.0]),
+            (r["wheel"]["points_per_event"], [54.0]), (r["wheel"]["monotone"], True),
+            (r["latency"]["input_to_swap"]["median"], 7.0), (r["latency"]["callback_to_swap"]["median"], 6.0),
+            (r["resize"]["live_frames"], 10), (r["resize"]["side"], [170, 196]),
+            (r["resize"]["side_changes"][0]["win"], "900x900"), (r["frames"]["main_without_input"], 4)]
+    bad = [(i, got, exp) for i, (got, exp) in enumerate(want) if got != exp]
+    print("trace-stats selftest:", "PASS" if not bad else f"FAIL {bad}")
+    return 0 if not bad else 1
+
+
+def main(argv):
+    """Command line: the figures of each log, as JSON (--json) or indented text."""
+    if "--selftest" in argv:
+        return selftest()
+    refresh, as_json, t_from, t_to, paths, i = 120, False, 0, None, [], 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--refresh":
+            refresh, i = float(argv[i + 1]), i + 1
+        elif a == "--from":
+            t_from, i = int(argv[i + 1]), i + 1
+        elif a == "--to":
+            t_to, i = int(argv[i + 1]), i + 1
+        elif a == "--json":
+            as_json = True
+        else:
+            paths.append(a)
+        i += 1
+    if not paths:
+        print(__doc__.split("\n\n")[1], file=sys.stderr)
+        return 2
+    for p in paths:
+        with open(p, errors="replace") as fh:
+            r = stats(parse(fh), refresh, t_from, t_to)
+        print(json.dumps({"log": p, **r}, indent=None if as_json else 1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
