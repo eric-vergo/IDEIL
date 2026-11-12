@@ -67,8 +67,9 @@ tag := "infoview-pin"
 
 : Pin
 
-  {kbd}[Cmd-K Cmd-P] ({cmd}[Infoview: Pin/Unpin], or the pin button in the title strip, or
-  {menu}[Pin / Unpin] in the infoview's context menu) keeps the infoview at the current position:
+  {cmd}[Infoview: Pin/Unpin] (the pin button in the title strip, {menu}[Pin / Unpin] in the
+  infoview's context menu, or {kbd}[Ctrl-K Ctrl-P] in the terminal; the app leaves VS Code's
+  {kbd}[Cmd-K Cmd-P] to nothing) keeps the infoview at the current position:
   you can move elsewhere, to look up a lemma for instance, while it keeps showing the goals you
   pinned. The same key unpins it.
 
@@ -82,11 +83,13 @@ tag := "infoview-pin"
 tag := "infoview-layout"
 %%%
 
-{kbd}[Cmd-Shift-Enter] (or {kbd}[F9], {cmd}[Lean: Toggle Infoview], or the right-hand layout
-button of the title row) shows or hides the infoview. It opens by itself the first time a file has
+{kbd}[Cmd-Shift-Enter] (the Lean extension's key in VS Code; {cmd}[Lean: Toggle Infoview], the
+right-hand layout button of the title row, or {kbd}[F9] in the terminal) shows or hides the
+infoview. It opens by itself the first time a file has
 goals to show, if the window leaves the editor enough room; once you hide it by hand it stays
 hidden for that file. It is hidden on the Welcome tab.
 
 Drag its left edge to resize it (a double click returns it to 40 columns), or use
-{kbd}[Cmd-Option-Left] to widen and {kbd}[Cmd-Option-Right] to narrow it, two columns at a
-time. IDEiL remembers the width and whether the infoview is shown.
+{cmd}[Infoview: Wider] and {cmd}[Infoview: Narrower] ({kbd}[Ctrl-Alt-Left] and
+{kbd}[Ctrl-Alt-Right] in the terminal; in the app these keys go to the next and previous tab,
+as in VS Code), two columns at a time. IDEiL remembers the width and whether the infoview is shown.

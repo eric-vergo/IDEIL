@@ -12,7 +12,7 @@ type 18
 key Enter
 key End
 wait 3000
-key F10
+key s-S-m
 wait 2000
 shot window.png
 quit

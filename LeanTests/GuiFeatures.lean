@@ -113,7 +113,7 @@ def run (check : Check) : IO Unit := do
     zr.events.set (Array.replicate 30 (ctrlKey (.char '=')))  -- steps of 1
     let some sh ← step zb {} sh | check "zoom cap step" false ""; return
     check "zoom: capped at 40" (sh.fontPx == maxFontPx && (← zr.fontRef.get) == 40) s!"{sh.fontPx}"
-    zr.events.set #[ctrlKey (.char '0')]
+    zr.events.set #[.app (.command .zoomReset)]  -- View ▸ Reset Zoom (no key on macOS)
     let some sh ← step zb {} sh | check "zoom reset step" false ""; return
     check "zoom reset: 12 px, 60x12" (sh.fontPx == 12 && sh.st.cols == 60 && sh.st.rows == 12)
         s!"{sh.st.cols}x{sh.st.rows}"
@@ -191,7 +191,7 @@ def run (check : Check) : IO Unit := do
        sh.st.prefs.sidebarWidth == 24 && sh.st.prefs.infoWidth == 34)  -- 12 → 14
       s!"{l0.sidebar.w}/{l0.infoview.w} -> {l1.sidebar.w}/{l1.infoview.w} {sh.st.cols} \
             {repr sh.st.prefs}"
-    zr.events.set #[ctrlKey (.char '0')]
+    zr.events.set #[.app (.command .zoomReset)]  -- View ▸ Reset Zoom (no key on macOS)
     let some sh ← step zb {} sh | check "zoom panes reset" false ""; return
     check "zoom: reset restores the pane widths" (sh.st.prefs.sidebarWidth == 28 &&
       sh.st.prefs.infoWidth == 40 && (layout sh.st).sidebar.w == l0.sidebar.w)
@@ -227,7 +227,8 @@ def run (check : Check) : IO Unit := do
     let ds := { ds0 with isGui := true, theme := Theme.gui, active := 1 }.ensureVisible
     let dr ← Stub.new 100 30
     let dbk := Stub.backend dr
-    dr.keys.set #[.fn 9]
+    -- Toggle Infoview (Cmd-Shift-Enter in the macOS app; F9 is the terminal's)
+    dr.events.set #[.key .enter { ctrl := true, shift := true, cmd := true }]
     let some sh ← step dbk {} { st := ds } | check "deco step" false ""; return
     let log ← Stub.take dr
     let decos := log.filter (·.startsWith "deco ")

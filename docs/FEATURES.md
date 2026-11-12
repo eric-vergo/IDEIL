@@ -182,6 +182,9 @@ and the command row says whether the behaviour is tested.
 | `searchToggleCase` | Search: Toggle Match Case | none | `R6A3Find: A3 Search tab: whole word, match case smart → on` | n.a. (the Search tab's header button, GUI and TUI alike) | `a3_find_mouse` | none |
 | `searchToggleWord` | Search: Toggle Whole Word | none | `R6A3Find: A3 Search tab: whole word, match case smart → on`; `R6A3Find: A3 searchFiles: whole word` | n.a. (the Search tab's header button) | `a3_find_mouse` | none |
 | `searchToggleRegex` | Search: Toggle Regular Expression | none | `R6A3Find: A3 Search tab: Toggle Regular Expression runs the search again`; `R6A3Find: A3 searchFiles: regex over a tree`; `R6A3Find: A3 replaceOnDisk: regex with $1` | n.a. (the Search tab's header button) | `a3_find_mouse` | none |
+| `copyLineUp` | Copy Line Up | none | `R6F5Fixes: F-5 Copy Line Up: the line above itself, the cursor on the upper copy`; `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `indentLines` | Indent Line | none | `R6F5Fixes: F-5 Indent Line: two spaces on each line, a blank line of a block left, cursor moves`; `R6F5Fixes: F-5 reducer: Option-Shift-Down copies the line, Cmd-] indents it` | none | none | none |
+| `outdentLines` | Outdent Line | none | `R6F5Fixes: F-5 Outdent Line: up to two spaces off each line, the cursor not before column 0` | none | none | none |
 
 ## Menu items
 
@@ -347,7 +350,7 @@ and the command row says whether the behaviour is tested.
 | `Ctrl-T` | `outline` | `Unit: lookup round trip`; `Unit: outline lists symbols indented` | none | `44_outline`; `95_outline_external` | none | `docs/qa/round6/PASS-1.md` 1.2 (QA8: TUI and GUI) |
 | `Ctrl-Shift-O` | `outline` | `Unit: lookup round trip` | none | n.a. (GUI only) | none | none |
 | `Ctrl-/` | `toggleComment` | `Unit: lookup round trip`; `Unit: comment cursor line` | none | `24_comment_toggle` | none | none |
-| `Ctrl-D` | `duplicateLine` | `Unit: lookup round trip`; `Unit: duplicate line` | `B4Docs: B4 the key makes the request` | `26_line_ops_home` | none | none |
+| `Ctrl-D` | `duplicateLine` | `Unit: lookup round trip`; `Unit: duplicate line` | `B4Docs: B4 the command makes the request` | `26_line_ops_home` | none | none |
 | `Alt-Up` | `moveLineUp` | `Unit: lookup round trip`; `Unit: move line down/up` | none | none | none | none |
 | `Alt-Down` | `moveLineDown` | `Unit: lookup round trip`; `Unit: move line down/up` | none | `26_line_ops_home` | none | none |
 | `Ctrl-Shift-Up` | `moveLineUp` | `Unit: lookup round trip` | none | `26_line_ops_home` | none | none |
@@ -412,7 +415,7 @@ and the command row says whether the behaviour is tested.
 | `Ctrl-\` | `splitEditor` | `Unit: lookup round trip` | `C4Split: keys: Ctrl-\\ splits, Ctrl-K 1/2/J/O, GUI Ctrl-1/2 (C4)` | `85_split_editor` | none | none |
 | `Ctrl-1` | `focusGroup1` | `Unit: lookup round trip` | `C4Split: Ctrl-K 1 (TUI) and Ctrl-1 (GUI) focus the first group (C4)` | n.a. (GUI only) | none | none |
 | `Ctrl-2` | `focusGroup2` | `Unit: lookup round trip` | `C4Split: keys: Ctrl-\\ splits, Ctrl-K 1/2/J/O, GUI Ctrl-1/2 (C4)` | n.a. (GUI only) | none | none |
-| `Ctrl-Shift-D` | `openDocs` | `Unit: lookup round trip` | `B4Docs: B4 the key makes the request` | n.a. (GUI only) | none | none |
+| `Ctrl-Shift-D` | `openDocs` | `Unit: lookup round trip` | `B4Docs: B4 the command makes the request` | n.a. (GUI only) | none | none |
 | `Ctrl-K Ctrl-P` | `pinInfoview` | `Unit: chord runs`; `Unit: pin freezes pos` | `T1Coverage: T1 keys: every Ctrl-K chord dispatches through lookupChord in its scope`; `T1Coverage: T1 keys: Ctrl-K Ctrl-P through the reducer pins the infoview, again unpins` | `36_infoview_pin_scroll` | none | `docs/qa/round6/PASS-1.md` 2.3 (QA8) |
 | `Ctrl-K Ctrl-I` | `hover` | none | `T1Coverage: T1 keys: every Ctrl-K chord dispatches through lookupChord in its scope` | none | none | none |
 | `Ctrl-K Ctrl-C` | `toggleComment` | none | `T1Coverage: T1 keys: every Ctrl-K chord dispatches through lookupChord in its scope` | `24_comment_toggle` | none | none |
@@ -426,6 +429,25 @@ and the command row says whether the behaviour is tested.
 | `Ctrl-Alt-C` | `findToggleCase` | `Unit: lookup round trip` | `R6A3Find: A3 keys: Cmd-Option-C / W / R in the GUI` | n.a. (GUI only, the TUI bar has Alt-C) | none | none |
 | `Ctrl-Alt-W` | `findToggleWord` | `Unit: lookup round trip` | `R6A3Find: A3 keys: Cmd-Option-C / W / R in the GUI` | n.a. (GUI only, the TUI bar has Alt-W) | none | none |
 | `Ctrl-Alt-R` | `findToggleRegex` | `Unit: lookup round trip` | `R6A3Find: A3 keys: Cmd-Option-C / W / R in the GUI` | n.a. (GUI only, the TUI bar has Alt-R) | none | none |
+| `Alt-Shift-Down` | `duplicateLine` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Alt-Shift-Up` | `copyLineUp` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-Alt-Left` | `prevTab` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-Alt-Right` | `nextTab` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-Alt-S` | `saveAll` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-Alt-T` | `closeOtherTabs` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-G` | `findNext` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-Shift-G` | `findPrev` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-N` | `newFile` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-O` | `openFileDialog` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-R` | `openRecent` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `` Ctrl-Shift-` `` | `newTerminal` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-[` | `outdentLines` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-]` | `indentLines` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-K Ctrl-S` | `help` | none | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's`; `T1Coverage: T1 keys: every Ctrl-K chord dispatches through lookupChord in its scope` | none | none | none |
+| `Ctrl-K Ctrl-T` | `colorTheme` | none | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's`; `T1Coverage: T1 keys: every Ctrl-K chord dispatches through lookupChord in its scope` | none | none | none |
+| `Ctrl-K F` | `closeWorkspace` | none | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's`; `T1Coverage: T1 keys: every Ctrl-K chord dispatches through lookupChord in its scope` | none | none | none |
+| `Ctrl-K M` | `changeLanguage` | none | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's`; `T1Coverage: T1 keys: every Ctrl-K chord dispatches through lookupChord in its scope` | none | none | none |
+| `Ctrl-K P` | `copyPath` | none | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's`; `T1Coverage: T1 keys: every Ctrl-K chord dispatches through lookupChord in its scope` | none | none | none |
 
 ## Mouse targets
 

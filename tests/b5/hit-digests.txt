@@ -9,11 +9,11 @@ split e712c8a0cda0df1f 38041
 split-panel-infoview ee63ceed6769f8f3 38420
 find b689dc163b255003 28821
 find-replace 8972c052a66ca808 28903
-palette 5d6425989f15cdf3 38877
+palette c65db641579a1cc5 38877
 quick-open d807acc857609bd5 38337
 context-menu c60b42d615b667f1 28685
 dialog d3fe8e3a15ff1bbc 37905
-key-reference 3692a990269aedf5 28253
+key-reference 57f04ee8d77d2318 28253
 hover 6b252f3fb1a00022 28253
 completion b04640ebf36e87a8 28361
 toast 34713a9fe6f05657 28253

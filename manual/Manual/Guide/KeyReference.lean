@@ -18,16 +18,21 @@ tag := "key-reference"
 htmlSplit := .never
 %%%
 
-Every key binding of IDEiL, generated from the table the editor dispatches keys with, so it is
-always complete. The *App* column shows the keys of IDEiL.app on macOS, as its menus and command
-palette show them; the *Terminal* column the keys of the terminal editor `ideil`. A key marked
+Every command key of IDEiL, generated from the table the editor dispatches keys with, so
+the tables cannot drift from the code. The *App* column shows the keys of IDEiL.app on macOS, as
+its menus and command palette show them; they are VS Code for Mac's default keys wherever IDEiL
+has the command, and a VS Code key whose command IDEiL does not have does nothing. The
+*Terminal* column shows the keys of the terminal editor `ideil`. A key marked
 (editor) works only while the text has the focus, (Explorer) only in the file tree; every other
 key works from any pane. Two keys separated by a space are a chord: press {kbd}[Cmd-K], release,
 then press the second key.
 
-The keys of the text itself (arrows, Home and End, Page Up and Page Down, with Shift to select) are
-in {ref "moving-selecting"}[Moving and Selecting]; inside the find bar, the quick pick and the
-other boxes the keys are explained with each of them. {menu}[Help ▸ Key Reference] shows this list
+Not in the tables: the keys of the text itself (arrows, Home and End, Page Up and Page Down, with
+Shift to select, and in the app {kbd}[Cmd-Left], {kbd}[Cmd-Right] and the other text keys), in
+{ref "moving-selecting"}[Moving and Selecting]; the tab keys {kbd}[Ctrl-1] to {kbd}[Ctrl-9] in
+the app and {kbd}[Alt-1] to {kbd}[Alt-9] in the terminal, in {ref "tabs"}[Tabs]; inside the find
+bar, the quick pick and the other boxes the keys are explained
+with each of them. {menu}[Help ▸ Key Reference] shows this list
 inside IDEiL.
 
 # The Window
@@ -41,7 +46,7 @@ tag := "keys-window"
   * Terminal
   * See
 * * {cmd}[Go to Line…]
-  * {kbd}[Cmd-G]
+  * {kbd}[Ctrl-G]
   * {kbd}[Ctrl-G]
   * {ref "go-to-line"}[Going to a Line]
 * * {cmd}[Show All Commands]
@@ -49,7 +54,7 @@ tag := "keys-window"
   * {kbd}[F1]
   * {ref "palette"}[The Command Palette]
 * * {cmd}[View: Problems]
-  * {kbd}[Cmd-Shift-M], {kbd}[F10]
+  * {kbd}[Cmd-Shift-M]
   * {kbd}[F10]
   * {ref "panel"}[The Panel]
 * * {cmd}[View: Toggle Sidebar]
@@ -66,10 +71,6 @@ tag := "keys-window"
   * {ref "zoom"}[Zoom]
 * * {cmd}[View: Zoom Out]
   * {kbd}[Cmd--]
-  * —
-  * {ref "zoom"}[Zoom]
-* * {cmd}[View: Reset Zoom]
-  * {kbd}[Cmd-0]
   * —
   * {ref "zoom"}[Zoom]
 * * {cmd}[Focus Previous Pane]
@@ -116,22 +117,50 @@ tag := "keys-files"
   * {kbd}[Cmd-P]
   * {kbd}[Ctrl-P]
   * {ref "quick-open"}[Going to a File by Name]
+* * {cmd}[File: New File]
+  * {kbd}[Cmd-N]
+  * —
+  * {ref "saving"}[Saving]
 * * {cmd}[Close Tab]
   * {kbd}[Cmd-W]
   * {kbd}[Ctrl-W]
   * {ref "tabs"}[Tabs]
 * * {cmd}[Next Tab]
-  * {kbd}[Cmd-PgDn]
+  * {kbd}[Cmd-Option-Right]
   * {kbd}[Ctrl-PgDn]
   * {ref "tabs"}[Tabs]
 * * {cmd}[Previous Tab]
-  * {kbd}[Cmd-PgUp]
+  * {kbd}[Cmd-Option-Left]
   * {kbd}[Ctrl-PgUp]
   * {ref "tabs"}[Tabs]
 * * {cmd}[Sidebar: Refresh]
-  * {kbd}[F5]
+  * —
   * {kbd}[F5]
   * {ref "explorer"}[The Explorer]
+* * {cmd}[File: Save All]
+  * {kbd}[Cmd-Option-S]
+  * —
+  * {ref "saving"}[Saving]
+* * {cmd}[Close Other Tabs]
+  * {kbd}[Cmd-Option-T]
+  * —
+  * {ref "tabs"}[Tabs]
+* * {cmd}[File: Copy Path]
+  * {kbd}[Cmd-K P]
+  * —
+  * {ref "explorer"}[The Explorer]
+* * {cmd}[File: Open File…]
+  * {kbd}[Cmd-O]
+  * —
+  * {ref "opening"}[Opening Folders and Files]
+* * {cmd}[File: Open Recent…]
+  * {kbd}[Ctrl-R]
+  * —
+  * {ref "opening"}[Opening Folders and Files]
+* * {cmd}[File: Close Folder]
+  * {kbd}[Cmd-K F]
+  * —
+  * {ref "opening"}[Opening Folders and Files]
 * * {cmd}[View: Split Editor Right]
   * {kbd}[Cmd-\\]
   * {kbd}[Ctrl-\\]
@@ -149,7 +178,7 @@ tag := "keys-files"
   * {kbd}[Ctrl-K 2]
   * {ref "split-editor"}[Two Editor Groups]
 * * {cmd}[View: Focus Other Editor Group]
-  * {kbd}[Cmd-K O]
+  * —
   * {kbd}[Ctrl-K O]
   * {ref "split-editor"}[Two Editor Groups]
 * * {cmd}[Explorer: Rename…]
@@ -193,11 +222,11 @@ tag := "keys-editing"
   * {kbd}[Ctrl-A]
   * {ref "undo-clipboard"}[Clipboard and Undo]
 * * {cmd}[Toggle Line Comment]
-  * {kbd}[Cmd-/] (editor), {kbd}[Cmd-K Cmd-C] (editor), {kbd}[Cmd-K Cmd-U] (editor)
+  * {kbd}[Cmd-/] (editor)
   * {kbd}[Ctrl-/] (editor), {kbd}[Ctrl-K Ctrl-C] (editor), {kbd}[Ctrl-K Ctrl-U] (editor)
   * {ref "line-commands"}[Lines and Comments]
 * * {cmd}[Duplicate Line]
-  * {kbd}[Cmd-D] (editor)
+  * {kbd}[Option-Shift-Down] (editor)
   * {kbd}[Ctrl-D] (editor)
   * {ref "line-commands"}[Lines and Comments]
 * * {cmd}[Move Line Up]
@@ -224,6 +253,22 @@ tag := "keys-editing"
   * {kbd}[Option-Delete] (editor)
   * {kbd}[Alt-D] (editor), {kbd}[Alt-Delete] (editor)
   * {ref "moving-selecting"}[Moving and Selecting]
+* * {cmd}[Change Language Mode]
+  * {kbd}[Cmd-K M]
+  * —
+  * {ref "languages"}[Languages and Highlighting]
+* * {cmd}[Copy Line Up]
+  * {kbd}[Option-Shift-Up] (editor)
+  * —
+  * {ref "line-commands"}[Lines and Comments]
+* * {cmd}[Indent Line]
+  * {kbd}[Cmd-\]] (editor)
+  * —
+  * {ref "line-commands"}[Lines and Comments]
+* * {cmd}[Outdent Line]
+  * {kbd}[Cmd-\[] (editor)
+  * —
+  * {ref "line-commands"}[Lines and Comments]
 :::
 
 # Search and Replace
@@ -241,15 +286,15 @@ tag := "keys-search"
   * {kbd}[Ctrl-F]
   * {ref "find-bar"}[Finding in the File]
 * * {cmd}[Replace]
-  * {kbd}[Cmd-Option-F], {kbd}[Ctrl-H]
+  * {kbd}[Cmd-Option-F]
   * —
   * {ref "find-bar"}[Finding in the File]
 * * {cmd}[Find Next]
-  * {kbd}[F3]
+  * {kbd}[Cmd-G], {kbd}[F3]
   * {kbd}[F3]
   * {ref "find-bar"}[Finding in the File]
 * * {cmd}[Find Previous]
-  * {kbd}[Shift-F3]
+  * {kbd}[Cmd-Shift-G], {kbd}[Shift-F3]
   * {kbd}[Shift-F3]
   * {ref "find-bar"}[Finding in the File]
 * * {cmd}[Replace All]
@@ -257,7 +302,7 @@ tag := "keys-search"
   * —
   * {ref "find-bar"}[Finding in the File]
 * * {cmd}[Search: Find in Files…]
-  * {kbd}[Cmd-Shift-F], {kbd}[Cmd-K Cmd-F]
+  * {kbd}[Cmd-Shift-F]
   * {kbd}[Alt-Shift-F], {kbd}[Ctrl-K Ctrl-F]
   * {ref "find-in-files"}[Searching Files]
 * * {cmd}[Search: Replace in Files…]
@@ -293,15 +338,15 @@ tag := "keys-lean"
   * {kbd}[Ctrl-R]
   * {ref "engine-status"}[Elaboration and the Engine]
 * * {cmd}[Lean: Build Project (lake build)]
-  * {kbd}[Cmd-Shift-B], {kbd}[F7]
+  * {kbd}[Cmd-Shift-B]
   * {kbd}[F7]
   * {ref "lake-build"}[Building the Project]
 * * {cmd}[Go to Symbol in File…]
-  * {kbd}[Cmd-Shift-O], {kbd}[Cmd-T]
+  * {kbd}[Cmd-Shift-O]
   * {kbd}[Ctrl-T]
   * {ref "outline"}[The Outline and Breadcrumbs]
 * * {cmd}[Next Problem]
-  * {kbd}[F8], {kbd}[Cmd-E]
+  * {kbd}[F8]
   * {kbd}[F8], {kbd}[Ctrl-E]
   * {ref "diagnostics"}[Diagnostics]
 * * {cmd}[Previous Problem]
@@ -309,11 +354,11 @@ tag := "keys-lean"
   * {kbd}[Shift-F8]
   * {ref "diagnostics"}[Diagnostics]
 * * {cmd}[Go to Definition]
-  * {kbd}[F12], {kbd}[Cmd-\]]
+  * {kbd}[F12]
   * {kbd}[F12], {kbd}[Ctrl-\]]
   * {ref "navigation"}[Navigating Code]
 * * {cmd}[Go Back]
-  * {kbd}[Ctrl--], {kbd}[Cmd-O]
+  * {kbd}[Ctrl--]
   * {kbd}[Alt-Left], {kbd}[Ctrl-O]
   * {ref "navigation"}[Navigating Code]
 * * {cmd}[Go Forward]
@@ -321,7 +366,7 @@ tag := "keys-lean"
   * {kbd}[Alt-Right]
   * {ref "navigation"}[Navigating Code]
 * * {cmd}[Show Hover]
-  * {kbd}[F4], {kbd}[Cmd-K Cmd-I]
+  * {kbd}[Cmd-K Cmd-I]
   * {kbd}[F4], {kbd}[Ctrl-K Ctrl-I]
   * {ref "hovers"}[Hovers]
 * * {cmd}[Find All References]
@@ -340,10 +385,6 @@ tag := "keys-lean"
   * {kbd}[Cmd-.], {kbd}[Option-Enter]
   * {kbd}[Alt-Enter]
   * {ref "code-actions"}[Code Actions]
-* * {cmd}[Go: Open Documentation]
-  * {kbd}[Cmd-Shift-D]
-  * —
-  * {ref "open-docs"}[Opening Documentation]
 :::
 
 # The Infoview
@@ -357,19 +398,19 @@ tag := "keys-infoview"
   * Terminal
   * See
 * * {cmd}[Lean: Toggle Infoview]
-  * {kbd}[Cmd-Shift-Enter], {kbd}[F9]
+  * {kbd}[Cmd-Shift-Enter]
   * {kbd}[F9]
   * {ref "infoview-layout"}[Showing, Hiding and Sizing]
 * * {cmd}[Infoview: Pin/Unpin]
-  * {kbd}[Cmd-K Cmd-P]
+  * —
   * {kbd}[Ctrl-K Ctrl-P]
   * {ref "infoview-pin"}[Pinning and Pausing]
 * * {cmd}[Infoview: Wider]
-  * {kbd}[Cmd-Option-Left]
+  * —
   * {kbd}[Ctrl-Alt-Left]
   * {ref "infoview-layout"}[Showing, Hiding and Sizing]
 * * {cmd}[Infoview: Narrower]
-  * {kbd}[Cmd-Option-Right]
+  * —
   * {kbd}[Ctrl-Alt-Right]
   * {ref "infoview-layout"}[Showing, Hiding and Sizing]
 :::
@@ -408,6 +449,26 @@ tag := "keys-terminal-panel"
   * {kbd}[Ctrl-\`], {kbd}[Option-\`]
   * {kbd}[Alt-\`]
   * {ref "terminal-panel"}[The Terminal Panel]
+* * {cmd}[Terminal: New Shell]
+  * {kbd}[Ctrl-Shift-\`]
+  * —
+  * {ref "terminal-panel"}[The Terminal Panel]
+:::
+
+# Themes
+%%%
+tag := "keys-themes"
+%%%
+
+:::table +header
+* * Command
+  * App
+  * Terminal
+  * See
+* * {cmd}[Preferences: Color Theme…]
+  * {kbd}[Cmd-K Cmd-T]
+  * —
+  * {ref "theme-presets"}[Choosing a Theme]
 :::
 
 # The Terminal Editor
@@ -421,7 +482,23 @@ tag := "keys-tui"
   * Terminal
   * See
 * * {cmd}[Redraw Screen]
-  * {kbd}[Cmd-L]
+  * —
   * {kbd}[Ctrl-L]
   * {ref "tui-screen"}[The Screen]
+:::
+
+# The macOS App
+%%%
+tag := "keys-mac-app"
+%%%
+
+:::table +header
+* * Command
+  * App
+  * Terminal
+  * See
+* * {cmd}[Help: Key Reference]
+  * {kbd}[Cmd-K Cmd-S]
+  * —
+  * {ref "help-menu"}[The Help Menu]
 :::

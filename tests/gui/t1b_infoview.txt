@@ -1,6 +1,6 @@
 # WP5-T1b: the PLAN-3 infoview checklist in the real app (tests/gui/t1b.sh infoview), asserted on the state and the
 # frame's text: auto-show on the first goals, the goal rows, collapse / expand by press, the strip's pin and pause
-# buttons, Ctrl-K Ctrl-P, the right-press menu, F9, `[ Restart File ]` by press, All messages → jump. ok.lean, embedded.
+# buttons, Pin/Unpin from the palette, the right-press menu, Cmd-Shift-Enter, `[ Restart File ]` by press, All messages → jump. ok.lean, embedded.
 resize 140 40
 wait 1000
 key Down
@@ -32,12 +32,15 @@ mouse press @infoview.pin
 mouse release @infoview.pin
 expect pinned = false
 expect 15000 screen !~ ▾ case left
-# Ctrl-K Ctrl-P pins and unpins too
-key C-k
-key C-p
+# Infoview: Pin/Unpin from the palette pins and unpins too (the macOS app has no key for it:
+# VS Code for Mac's Cmd-K Cmd-P is another command; the terminal keeps Ctrl-K Ctrl-P)
+key s-S-p
+type Infoview: Pin
+key Enter
 expect pinned = true
-key C-k
-key C-p
+key s-S-p
+type Infoview: Pin
+key Enter
 expect pinned = false
 # the strip's pause and resume
 mouse press @infoview.pause
@@ -46,14 +49,14 @@ expect paused = true
 mouse press @infoview.pause
 mouse release @infoview.pause
 expect paused = false
-# a right press in the pane: Pin / Unpin, Toggle Infoview; Toggle Infoview hides it, F9 shows it again
+# a right press in the pane: Pin / Unpin, Toggle Infoview; Toggle Infoview hides it, Cmd-Shift-Enter shows it again
 mouse press @tile:infoview right
 mouse release @tile:infoview right
 expect overlay = menu Pin / Unpin, Toggle Infoview
 mouse press @menu.item:Toggle_Infoview
 mouse release @menu.item:Toggle_Infoview
 expect infoview = false
-key F9
+key s-S-Enter
 expect infoview = true
 # All messages: expand, a press on its row jumps to the diagnostic (#eval on line 8)
 mouse press @text:▸_All_messages

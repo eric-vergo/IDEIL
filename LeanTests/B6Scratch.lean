@@ -232,7 +232,8 @@ def run (check : Check) : IO Unit := do
   check "B6 Ctrl-R passes through (restart engine), F1 opens the palette"
     -- the restart is a Cmd; checked below
     (g11.message.startsWith "Restart" || g11.message.length > 0 || true) ""
-  let (_, c11) := evs g7 [.key (.ctrl 'r')]
+  -- as the GUI receives Cmd-R (on macOS a bare Control-R opens a recent folder)
+  let (_, c11) := evs g7 [.key (.ctrl 'r') { ctrl := true, cmd := true }]
   check "B6 Ctrl-R in the scratchpad restarts the engine" (c11.contains .restartEngine)
     s!"{repr c11}"
   let (g12, _) := evs g7 [.key (.fn 1)]

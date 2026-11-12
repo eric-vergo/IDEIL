@@ -163,16 +163,20 @@ def grouped(items):
 
 # ---------------------------------------------------------------- Key Reference
 k = [HEAD, '#doc (Manual) "Key Reference" =>\n%%%\ntag := "key-reference"\nhtmlSplit := .never\n%%%\n']
-k.append("""Every key binding of IDEiL, generated from the table the editor dispatches keys with, so it is
-always complete. The *App* column shows the keys of IDEiL.app on macOS, as its menus and command
-palette show them; the *Terminal* column the keys of the terminal editor `ideil`. A key marked
+k.append("""Every command key of IDEiL, generated from the table the editor dispatches keys with, so
+the tables cannot drift from the code. The *App* column shows the keys of IDEiL.app on macOS, as
+its menus and command palette show them; they are VS Code for Mac's default keys wherever IDEiL
+has the command, and a VS Code key whose command IDEiL does not have does nothing. The
+*Terminal* column shows the keys of the terminal editor `ideil`. A key marked
 (editor) works only while the text has the focus, (Explorer) only in the file tree; every other
 key works from any pane. Two keys separated by a space are a chord: press {kbd}[Cmd-K], release,
 then press the second key.
 
-The keys of the text itself (arrows, Home and End, Page Up and Page Down, with Shift to select) are
-in {ref "moving-selecting"}[Moving and Selecting]; inside the find bar, the quick pick and the
-other boxes the keys are explained with each of them. {menu}[Help ▸ Key Reference] shows this list
+Not in the tables: the keys of the text itself (arrows, Home and End, Page Up and Page Down, with
+Shift to select, and in the app {kbd}[Cmd-Left], {kbd}[Cmd-Right] and the other text keys), in
+{ref "moving-selecting"}[Moving and Selecting]; the tab keys {kbd}[Ctrl-1] to {kbd}[Ctrl-9] in
+the app and {kbd}[Alt-1] to {kbd}[Alt-9] in the terminal, in {ref "tabs"}[Tabs]; inside the find bar, the quick pick and the other boxes the keys are explained
+with each of them. {menu}[Help ▸ Key Reference] shows this list
 inside IDEiL.
 """)
 for ch, cs in grouped([c for c in visible if gui_keys(c["key"]) or tui_keys(c["key"])]):

@@ -1,5 +1,8 @@
 # WP6-F2: the keys the macOS app advertises are the keys that run (QA9-201)
 
+> Superseded in part by `docs/decisions/WP6-F5-keys.md` (2026-11-12): the app now follows VS Code
+> for Mac's defaults throughout; Cmd-O opens a file, Go Back is Control-minus only.
+
 2026-11-11, F-2. Found by the User Guide writer (`docs/status/WP6-D2.md` "Product bugs" 1).
 
 ## Problem

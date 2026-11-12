@@ -100,9 +100,9 @@ remember is the first.
 
   Go to the definition of the name at the cursor; {menu}[Go ▸ Back] returns.
 
-: {kbd}[F4]
+: {kbd}[Cmd-K Cmd-I]
 
-  Show the hover (type and docstring) of the name at the cursor.
+  Show the hover (type and docstring) of the name at the cursor ({kbd}[F4] in the terminal).
 
 : {kbd}[Ctrl-Space]
 

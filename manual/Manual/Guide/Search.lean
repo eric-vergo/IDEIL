@@ -31,7 +31,8 @@ editor scrolls to the nearest match after the cursor.
 : Moving between matches
 
   {kbd}[Enter], {kbd}[Down] or {kbd}[F3] goes to the next match; {kbd}[Up] or {kbd}[Shift-F3] to
-  the previous one; the search wraps around the file. {kbd}[F3] and {kbd}[Shift-F3] also work
+  the previous one; the search wraps around the file. {kbd}[F3] and {kbd}[Shift-F3] (in the app
+  also {kbd}[Cmd-G] and {kbd}[Cmd-Shift-G], as in VS Code for Mac) also work
   with the bar closed, on the last search.
 
 : Closing

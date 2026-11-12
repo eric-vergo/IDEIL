@@ -11,8 +11,9 @@ import Ideil.Edit.LineOps
 # Editing command handlers
 
 The command handler of the editing operations of `Ideil.Edit`, on the editor's `State`:
-`RunEdit.handle` implements toggle comment, duplicate line, move line up/down, delete word
-left/right and the abbreviation toggle. It sits before `RunCore.handle` in
+`RunEdit.handle` implements toggle comment, duplicate line (copy line down) and copy line up,
+move line up/down, indent / outdent line, delete word left/right and the abbreviation toggle. It
+sits before `RunCore.handle` in
 `Command.handlers` (`Ideil/UI/Run.lean`), so its `deleteWordLeft/Right` take precedence.
 Line operations keep the selection (mapped along with the text) and are one undo step each.
 -/
@@ -53,6 +54,9 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
     | some pfx => some (lineEdit s fun b lo hi => some (Comment.toggleComment b lo hi pfx))
     | none => some (s.say s!"Toggle Line Comment: {s.cur.lang.name} files have no line comments")
   | .duplicateLine => some (lineEdit s fun b lo hi => some (LineOps.duplicateLines b lo hi))
+  | .copyLineUp => some (lineEdit s fun b lo hi => some (LineOps.copyLinesUp b lo hi))
+  | .indentLines => some (lineEdit s fun b lo hi => some (LineOps.indentLines b lo hi))
+  | .outdentLines => some (lineEdit s fun b lo hi => some (LineOps.outdentLines b lo hi))
   | .moveLineUp => some (lineEdit s LineOps.moveLinesUp)
   | .moveLineDown => some (lineEdit s LineOps.moveLinesDown)
   | .deleteWordLeft => some (deleteWord s Words.deleteWordLeft)

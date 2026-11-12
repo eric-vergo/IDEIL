@@ -70,6 +70,7 @@ where
   ctrlSymbol : Nat → Option Key
     | 47 => some (.ctrl '/')   -- KEY_SLASH
     | 93 => some (.ctrl ']')   -- KEY_RIGHT_BRACKET
+    | 91 => some (.char '[')   -- KEY_LEFT_BRACKET (Cmd-[ outdents; `.ctrl '['` would be Esc)
     | 92 => some (.ctrl '\\')  -- KEY_BACKSLASH
     | 32 => some (.ctrl ' ')   -- KEY_SPACE
     | 45 => some (.char '-')   -- KEY_MINUS

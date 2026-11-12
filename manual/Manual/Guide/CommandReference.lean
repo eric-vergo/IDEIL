@@ -42,7 +42,7 @@ tag := "commands-window"
   * See
 * * {cmd}[Go to Line…]
   * {menu}[Go ▸ Go to Line…]
-  * {kbd}[Cmd-G]
+  * {kbd}[Ctrl-G]
   * {kbd}[Ctrl-G]
   * {ref "go-to-line"}[Going to a Line]
 * * {cmd}[Show All Commands]
@@ -52,7 +52,7 @@ tag := "commands-window"
   * {ref "palette"}[The Command Palette]
 * * {cmd}[View: Problems]
   * {menu}[View ▸ Problems]
-  * {kbd}[Cmd-Shift-M], {kbd}[F10]
+  * {kbd}[Cmd-Shift-M]
   * {kbd}[F10]
   * {ref "panel"}[The Panel]
 * * {cmd}[View: Toggle Sidebar]
@@ -77,7 +77,7 @@ tag := "commands-window"
   * {ref "zoom"}[Zoom]
 * * {cmd}[View: Reset Zoom]
   * {menu}[View ▸ Reset Zoom]
-  * {kbd}[Cmd-0]
+  * —
   * app only
   * {ref "zoom"}[Zoom]
 * * {cmd}[Focus Previous Pane]
@@ -150,7 +150,7 @@ tag := "commands-files"
   * {ref "quick-open"}[Going to a File by Name]
 * * {cmd}[File: New File]
   * {menu}[File ▸ New File]
-  * —
+  * {kbd}[Cmd-N]
   * —
   * {ref "saving"}[Saving]
 * * {cmd}[Close Tab]
@@ -160,12 +160,12 @@ tag := "commands-files"
   * {ref "tabs"}[Tabs]
 * * {cmd}[Next Tab]
   * {menu}[Go ▸ Next Tab]
-  * {kbd}[Cmd-PgDn]
+  * {kbd}[Cmd-Option-Right]
   * {kbd}[Ctrl-PgDn]
   * {ref "tabs"}[Tabs]
 * * {cmd}[Previous Tab]
   * {menu}[Go ▸ Previous Tab]
-  * {kbd}[Cmd-PgUp]
+  * {kbd}[Cmd-Option-Left]
   * {kbd}[Ctrl-PgUp]
   * {ref "tabs"}[Tabs]
 * * {cmd}[Reveal in Sidebar]
@@ -175,12 +175,12 @@ tag := "commands-files"
   * {ref "explorer"}[The Explorer]
 * * {cmd}[Sidebar: Refresh]
   * {menu}[File ▸ Explorer: Refresh]
-  * {kbd}[F5]
+  * —
   * {kbd}[F5]
   * {ref "explorer"}[The Explorer]
 * * {cmd}[File: Save All]
   * {menu}[File ▸ Save All]
-  * —
+  * {kbd}[Cmd-Option-S]
   * —
   * {ref "saving"}[Saving]
 * * {cmd}[File: Restore from Recovery Copy]
@@ -190,12 +190,12 @@ tag := "commands-files"
   * {ref "recovery"}[Crash Recovery]
 * * {cmd}[Close Other Tabs]
   * {menu}[File ▸ Close Other Tabs]
-  * —
+  * {kbd}[Cmd-Option-T]
   * —
   * {ref "tabs"}[Tabs]
 * * {cmd}[File: Copy Path]
   * {menu}[File ▸ Copy Path]
-  * —
+  * {kbd}[Cmd-K P]
   * —
   * {ref "explorer"}[The Explorer]
 * * {cmd}[File: Revert File]
@@ -210,12 +210,12 @@ tag := "commands-files"
   * {ref "opening"}[Opening Folders and Files]
 * * {cmd}[File: Open File…]
   * {menu}[File ▸ Open File…]
-  * —
+  * {kbd}[Cmd-O]
   * —
   * {ref "opening"}[Opening Folders and Files]
 * * {cmd}[File: Open Recent…]
   * {menu}[File ▸ Open Recent…]
-  * —
+  * {kbd}[Ctrl-R]
   * —
   * {ref "opening"}[Opening Folders and Files]
 * * {cmd}[View: Welcome]
@@ -225,7 +225,7 @@ tag := "commands-files"
   * {ref "welcome"}[The Welcome Tab]
 * * {cmd}[File: Close Folder]
   * {menu}[File ▸ Close Folder]
-  * —
+  * {kbd}[Cmd-K F]
   * —
   * {ref "opening"}[Opening Folders and Files]
 * * {cmd}[Image: Fit to Window]
@@ -260,7 +260,7 @@ tag := "commands-files"
   * {ref "split-editor"}[Two Editor Groups]
 * * {cmd}[View: Focus Other Editor Group]
   * {menu}[View ▸ Focus Other Editor Group]
-  * {kbd}[Cmd-K O]
+  * —
   * {kbd}[Ctrl-K O]
   * {ref "split-editor"}[Two Editor Groups]
 * * {cmd}[View: Move Tab to Other Group]
@@ -343,12 +343,12 @@ tag := "commands-editing"
   * {ref "undo-clipboard"}[Clipboard and Undo]
 * * {cmd}[Toggle Line Comment]
   * {menu}[Edit ▸ Toggle Line Comment]
-  * {kbd}[Cmd-/] (editor), {kbd}[Cmd-K Cmd-C] (editor), {kbd}[Cmd-K Cmd-U] (editor)
+  * {kbd}[Cmd-/] (editor)
   * {kbd}[Ctrl-/] (editor), {kbd}[Ctrl-K Ctrl-C] (editor), {kbd}[Ctrl-K Ctrl-U] (editor)
   * {ref "line-commands"}[Lines and Comments]
 * * {cmd}[Duplicate Line]
   * {menu}[Edit ▸ Duplicate Line]
-  * {kbd}[Cmd-D] (editor)
+  * {kbd}[Option-Shift-Down] (editor)
   * {kbd}[Ctrl-D] (editor)
   * {ref "line-commands"}[Lines and Comments]
 * * {cmd}[Move Line Up]
@@ -388,9 +388,24 @@ tag := "commands-editing"
   * {ref "abbreviations"}[Unicode Input]
 * * {cmd}[Change Language Mode]
   * {menu}[View ▸ Change Language Mode…]
-  * —
+  * {kbd}[Cmd-K M]
   * —
   * {ref "languages"}[Languages and Highlighting]
+* * {cmd}[Copy Line Up]
+  * —
+  * {kbd}[Option-Shift-Up] (editor)
+  * —
+  * {ref "line-commands"}[Lines and Comments]
+* * {cmd}[Indent Line]
+  * —
+  * {kbd}[Cmd-\]] (editor)
+  * —
+  * {ref "line-commands"}[Lines and Comments]
+* * {cmd}[Outdent Line]
+  * —
+  * {kbd}[Cmd-\[] (editor)
+  * —
+  * {ref "line-commands"}[Lines and Comments]
 :::
 
 # Search and Replace
@@ -411,17 +426,17 @@ tag := "commands-search"
   * {ref "find-bar"}[Finding in the File]
 * * {cmd}[Replace]
   * {menu}[Edit ▸ Replace]
-  * {kbd}[Cmd-Option-F], {kbd}[Ctrl-H]
+  * {kbd}[Cmd-Option-F]
   * —
   * {ref "find-bar"}[Finding in the File]
 * * {cmd}[Find Next]
   * {menu}[Edit ▸ Find Next]
-  * {kbd}[F3]
+  * {kbd}[Cmd-G], {kbd}[F3]
   * {kbd}[F3]
   * {ref "find-bar"}[Finding in the File]
 * * {cmd}[Find Previous]
   * {menu}[Edit ▸ Find Previous]
-  * {kbd}[Shift-F3]
+  * {kbd}[Cmd-Shift-G], {kbd}[Shift-F3]
   * {kbd}[Shift-F3]
   * {ref "find-bar"}[Finding in the File]
 * * {cmd}[Replace One]
@@ -436,7 +451,7 @@ tag := "commands-search"
   * {ref "find-bar"}[Finding in the File]
 * * {cmd}[Search: Find in Files…]
   * {menu}[Edit ▸ Find in Files…]
-  * {kbd}[Cmd-Shift-F], {kbd}[Cmd-K Cmd-F]
+  * {kbd}[Cmd-Shift-F]
   * {kbd}[Alt-Shift-F], {kbd}[Ctrl-K Ctrl-F]
   * {ref "find-in-files"}[Searching Files]
 * * {cmd}[Search: Replace in Files…]
@@ -499,17 +514,17 @@ tag := "commands-lean"
   * {ref "engine-status"}[Elaboration and the Engine]
 * * {cmd}[Lean: Build Project (lake build)]
   * {menu}[Lean ▸ Build Project]
-  * {kbd}[Cmd-Shift-B], {kbd}[F7]
+  * {kbd}[Cmd-Shift-B]
   * {kbd}[F7]
   * {ref "lake-build"}[Building the Project]
 * * {cmd}[Go to Symbol in File…]
   * {menu}[Go ▸ Go to Symbol…]
-  * {kbd}[Cmd-Shift-O], {kbd}[Cmd-T]
+  * {kbd}[Cmd-Shift-O]
   * {kbd}[Ctrl-T]
   * {ref "outline"}[The Outline and Breadcrumbs]
 * * {cmd}[Next Problem]
   * {menu}[Go ▸ Next Problem]
-  * {kbd}[F8], {kbd}[Cmd-E]
+  * {kbd}[F8]
   * {kbd}[F8], {kbd}[Ctrl-E]
   * {ref "diagnostics"}[Diagnostics]
 * * {cmd}[Previous Problem]
@@ -519,12 +534,12 @@ tag := "commands-lean"
   * {ref "diagnostics"}[Diagnostics]
 * * {cmd}[Go to Definition]
   * {menu}[Go ▸ Go to Definition]
-  * {kbd}[F12], {kbd}[Cmd-\]]
+  * {kbd}[F12]
   * {kbd}[F12], {kbd}[Ctrl-\]]
   * {ref "navigation"}[Navigating Code]
 * * {cmd}[Go Back]
   * {menu}[Go ▸ Back]
-  * {kbd}[Ctrl--], {kbd}[Cmd-O]
+  * {kbd}[Ctrl--]
   * {kbd}[Alt-Left], {kbd}[Ctrl-O]
   * {ref "navigation"}[Navigating Code]
 * * {cmd}[Go Forward]
@@ -534,7 +549,7 @@ tag := "commands-lean"
   * {ref "navigation"}[Navigating Code]
 * * {cmd}[Show Hover]
   * {menu}[Lean ▸ Show Hover]
-  * {kbd}[F4], {kbd}[Cmd-K Cmd-I]
+  * {kbd}[Cmd-K Cmd-I]
   * {kbd}[F4], {kbd}[Ctrl-K Ctrl-I]
   * {ref "hovers"}[Hovers]
 * * {cmd}[Find All References]
@@ -574,7 +589,7 @@ tag := "commands-lean"
   * {ref "lake-build"}[Building the Project]
 * * {cmd}[Go: Open Documentation]
   * {menu}[Go ▸ Open Documentation]
-  * {kbd}[Cmd-Shift-D]
+  * —
   * —
   * {ref "open-docs"}[Opening Documentation]
 * * {cmd}[Lean: Scratchpad]
@@ -617,22 +632,22 @@ tag := "commands-infoview"
   * See
 * * {cmd}[Lean: Toggle Infoview]
   * {menu}[View ▸ Toggle Infoview]
-  * {kbd}[Cmd-Shift-Enter], {kbd}[F9]
+  * {kbd}[Cmd-Shift-Enter]
   * {kbd}[F9]
   * {ref "infoview-layout"}[Showing, Hiding and Sizing]
 * * {cmd}[Infoview: Pin/Unpin]
   * {menu}[View ▸ Pin / Unpin Infoview]
-  * {kbd}[Cmd-K Cmd-P]
+  * —
   * {kbd}[Ctrl-K Ctrl-P]
   * {ref "infoview-pin"}[Pinning and Pausing]
 * * {cmd}[Infoview: Wider]
   * —
-  * {kbd}[Cmd-Option-Left]
+  * —
   * {kbd}[Ctrl-Alt-Left]
   * {ref "infoview-layout"}[Showing, Hiding and Sizing]
 * * {cmd}[Infoview: Narrower]
   * —
-  * {kbd}[Cmd-Option-Right]
+  * —
   * {kbd}[Ctrl-Alt-Right]
   * {ref "infoview-layout"}[Showing, Hiding and Sizing]
 :::
@@ -822,7 +837,7 @@ tag := "commands-terminal-panel"
   * {ref "terminal-panel"}[The Terminal Panel]
 * * {cmd}[Terminal: New Shell]
   * {menu}[Terminal ▸ New Shell]
-  * —
+  * {kbd}[Ctrl-Shift-\`]
   * —
   * {ref "terminal-panel"}[The Terminal Panel]
 :::
@@ -840,7 +855,7 @@ tag := "commands-themes"
   * See
 * * {cmd}[Preferences: Color Theme…]
   * {menu}[View ▸ Color Theme…]
-  * —
+  * {kbd}[Cmd-K Cmd-T]
   * —
   * {ref "theme-presets"}[Choosing a Theme]
 * * {cmd}[Preferences: Save Theme]
@@ -908,7 +923,7 @@ tag := "commands-tui"
   * See
 * * {cmd}[Redraw Screen]
   * {menu}[View ▸ Redraw Screen] (terminal)
-  * {kbd}[Cmd-L]
+  * —
   * {kbd}[Ctrl-L]
   * {ref "tui-screen"}[The Screen]
 :::
@@ -926,7 +941,7 @@ tag := "commands-mac-app"
   * See
 * * {cmd}[Help: Key Reference]
   * {menu}[Help ▸ Key Reference]
-  * —
+  * {kbd}[Cmd-K Cmd-S]
   * —
   * {ref "help-menu"}[The Help Menu]
 * * {cmd}[Help: Documentation]

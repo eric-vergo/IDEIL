@@ -72,7 +72,8 @@ Errors, warnings and information messages are shown in four places:
   the errors of the last build for files that are not open. {kbd}[Enter] or a click jumps to
   one.
 
-{kbd}[F8] (or {kbd}[Cmd-E]) moves the cursor to the next problem after it, {kbd}[Shift-F8] to the
+{kbd}[F8] (in the terminal also {kbd}[Ctrl-E]) moves the cursor to the next problem after it,
+{kbd}[Shift-F8] to the
 previous one; both wrap around the file. The infoview's *Messages* section shows the full text of
 the messages at the cursor; see {ref "infoview"}[The Infoview].
 
@@ -85,7 +86,8 @@ tag := "hovers"
 
 Rest the mouse on a name and its hover appears: the signature (with Lean's colours), a rule, and
 the docstring rendered as Markdown, with a {menu}[Go to Definition] link at the bottom.
-{kbd}[F4] (or {kbd}[Cmd-K Cmd-I]) shows the hover of the name at the cursor. A long hover
+{kbd}[Cmd-K Cmd-I] (in the terminal also {kbd}[F4]) shows the hover of the name at the cursor. A
+long hover
 scrolls with the wheel; any key, edit or click closes it.
 
 :::shot "hover" "The hover of oddSum: its type, its docstring and a Go to Definition link"
@@ -107,8 +109,8 @@ tag := "navigation"
 
   Every jump — Go to Definition, Go to Line, a jump from the Problems or References tab, the
   outline — remembers where you were. {cmd}[Go Back] returns there and {cmd}[Go Forward] goes
-  forward again. In the app use {kbd}[Ctrl--] and {kbd}[Ctrl-Shift--] (as in VS Code on macOS),
-  {kbd}[Cmd-O], or the arrows in the title row; in the terminal {kbd}[Alt-Left] and
+  forward again. In the app use {kbd}[Ctrl--] and {kbd}[Ctrl-Shift--] (as in VS Code on macOS)
+  or the arrows in the title row; in the terminal {kbd}[Alt-Left] and
   {kbd}[Alt-Right], or {kbd}[Ctrl-O].
 
 : Find All References
@@ -163,8 +165,8 @@ tag := "outline"
 
 The *Outline* section under the Explorer lists the active file's namespaces, sections and
 declarations, indented by nesting, each with an icon for its kind. A click jumps to a
-declaration; the wheel scrolls the list. {kbd}[Cmd-Shift-O] (or {kbd}[Cmd-T],
-{cmd}[Go to Symbol in File…]) shows the same list in a quick pick, filtered as you type.
+declaration; the wheel scrolls the list. {kbd}[Cmd-Shift-O] ({cmd}[Go to Symbol in File…];
+{kbd}[Ctrl-T] in the terminal) shows the same list in a quick pick, filtered as you type.
 
 The outline is there as soon as the file opens: IDEiL reads the declarations from the text itself,
 and replaces that list with Lean's own once the file is checked. Markdown files list their
@@ -218,7 +220,8 @@ background; its verdict is the *check* label (`check: pending`, then the result)
 tag := "lake-build"
 %%%
 
-{kbd}[Cmd-Shift-B] (or {kbd}[F7], {cmd}[Lean: Build Project (lake build)]) runs `lake build` in
+{kbd}[Cmd-Shift-B] ({cmd}[Lean: Build Project (lake build)]; {kbd}[F7] in the terminal) runs `lake
+build` in
 the project's folder with the project's own toolchain. The output streams into the panel's
 *Build* tab, with a summary in its header (`exit 1 in 0.9 s, 1 error`); the errors also go to the
 Problems tab, and {kbd}[F8] steps through them. A `file:line:col` in the output is a link: a click
@@ -241,8 +244,9 @@ build.
 tag := "open-docs"
 %%%
 
-{kbd}[Cmd-Shift-D] ({cmd}[Go: Open Documentation], also {menu}[Open Documentation] in the text's
-context menu) opens the documentation of the name at the cursor on the Mathlib documentation
+{cmd}[Go: Open Documentation] ({menu}[Go ▸ Open Documentation], also {menu}[Open Documentation]
+in the text's context menu) opens the documentation of the name at the cursor on the Mathlib
+documentation
 site, `leanprover-community.github.io/mathlib4_docs`, which documents Mathlib, the libraries it
 uses and Lean's own `Init`, `Std`, `Lean` and `Lake`. The page opens in a web tab in the app (in
 your browser in the terminal editor), at the declaration. A name defined in your own project has
@@ -257,7 +261,8 @@ tag := "sorries"
 project in the panel's *Sorries* tab: the declaration it is in and its place. It counts the word
 `sorry` in the project's `.lean` files outside comments and strings, and uses the text of the
 open tabs, including unsaved changes. {kbd}[Enter] or a click jumps to one. The list follows every
-save, {menu}[Refresh] (or {kbd}[F5] in the tab) scans again, and the status bar shows the count
+save, {menu}[Refresh] (or {kbd}[F5] in the tab, in the terminal) scans again, and the status bar
+shows the count
 (`? 3 sorries`), which opens the tracker when clicked.
 
 # The Scratchpad

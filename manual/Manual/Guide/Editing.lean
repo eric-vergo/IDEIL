@@ -144,12 +144,21 @@ tag := "line-commands"
   line comment: `--` in Lean, `#` in TOML, YAML, Python and shell files. JSON, Markdown and plain
   text have no line comment, so the lines are left alone and IDEiL says so. If every non-blank line
   is already commented, the comment marks are removed; otherwise the mark and a space are added at
-  the smallest indentation, so the block stays aligned. {kbd}[Cmd-K Cmd-C] and {kbd}[Cmd-K Cmd-U]
-  do the same.
+  the smallest indentation, so the block stays aligned. In the terminal {kbd}[Ctrl-K Ctrl-C] and
+  {kbd}[Ctrl-K Ctrl-U] do the same (in VS Code for Mac, whose keys the app follows, they add and
+  remove a comment, which IDEiL does not have).
 
-: {kbd}[Cmd-D] — {cmd}[Duplicate Line]
+: {kbd}[Option-Shift-Down] — {cmd}[Duplicate Line]; {kbd}[Option-Shift-Up] — {cmd}[Copy Line Up]
 
-  Copies the line (or the selected lines) below itself.
+  Copies the line (or the selected lines) below itself, the cursor going to the copy; Copy Line
+  Up copies them above, the cursor staying on the upper copy. In the terminal {kbd}[Ctrl-D]
+  duplicates.
+
+: {kbd}[Cmd-\]] / {kbd}[Cmd-\[] — {cmd}[Indent Line] / {cmd}[Outdent Line]
+
+  Indents the line or the selected lines by two spaces (a blank line inside a selection is left
+  alone), or takes up to two spaces off each; the cursor moves with the text. In the terminal
+  {kbd}[Tab] indents at the cursor.
 
 : {kbd}[Option-Up] / {kbd}[Option-Down] — {cmd}[Move Line Up] / {cmd}[Move Line Down]
 

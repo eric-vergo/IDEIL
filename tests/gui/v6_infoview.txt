@@ -5,7 +5,7 @@
 # the probe: the button's #297AA0 in the infoview column.
 resize 1440 900 pt
 wait 8000
-key F9
+key s-S-Enter
 key Down
 key Down
 key Down

@@ -362,6 +362,13 @@ inductive Command where
   | helpDocs
   /-- Help: About IDEiL. -/
   | helpAbout
+  /-- Copy Line Up: the cursor's lines copied above themselves, the cursor staying on the upper
+  copy (VS Code's `editor.action.copyLinesUpAction`; Duplicate Line is Copy Line Down). -/
+  | copyLineUp
+  /-- Indent Line: the cursor's lines indented by one unit (VS Code's `indentLines`). -/
+  | indentLines
+  /-- Outdent Line: the cursor's lines outdented by one unit (VS Code's `outdentLines`). -/
+  | outdentLines
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -412,7 +419,8 @@ def all : Array Command := #[
   blueprintRebuildForce, blueprintAutoRebuildToggle,
   findToggleWord, findToggleRegex, searchToggleCase, searchToggleWord, searchToggleRegex,
   toggleMathPreview,
-  helpDocs, helpAbout]
+  helpDocs, helpAbout,
+  copyLineUp, indentLines, outdentLines]
 
 /-- Commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -585,6 +593,9 @@ def title : Command → String
   | toggleMathPreview => "Lean: Toggle Math Preview"
   | helpDocs => "Help: Documentation"
   | helpAbout => "Help: About IDEiL"
+  | copyLineUp => "Copy Line Up"
+  | indentLines => "Indent Line"
+  | outdentLines => "Outdent Line"
 
 /-- The command's stable name for `~/.config/ideil/commands`: its constructor name
 (`save`, `openThemeEditor`), from `Repr` (`Ideil.UI.Command.save`); a command with arguments

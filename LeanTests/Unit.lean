@@ -442,9 +442,15 @@ def p1Tests (r : IO.Ref Result) : IO Unit := do
   -- the table round-trips through lookup, and lookup is a function of the table
   -- a row of the macOS GUI only (`Binding.mac`) is looked up in that shell, the others in the
   -- terminal's
+  -- (a macOS row with Ctrl is typed as the app receives Cmd: Ctrl and Cmd set)
+  let typed (b : Binding) : Mods :=
+    let withCtrl := b.mods.ctrl || (match b.key with | .ctrl _ => true | _ => false)
+    if b.mac == some true && !b.control && withCtrl then { b.mods with ctrl := true, cmd := true }
+    else b.mods
   check r "lookup round trip" (KeyMap.table.all fun b =>
     foci.all fun f =>
-      !b.scope.allows f || KeyMap.lookup f (.key b.key b.mods) (b.mac == some true) == some b.cmd)
+      !b.scope.allows f || KeyMap.lookup f (.key b.key (typed b)) (b.mac == some true) == some
+      b.cmd)
   let looked := (allKeyEvents.filterMap fun e => (KeyMap.lookup .editor e).map (e, ·)).size
   check r "lookup covers the table" (looked ≥ tui.size)
   check r "moved keys" (KeyMap.lookup .editor (.key (.ctrl 'g')) == some .gotoLine &&

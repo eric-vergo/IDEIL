@@ -9,7 +9,7 @@ wait 6000
 mouse press @tree:Goals.lean
 mouse release @tree:Goals.lean
 expect tab = Goals.lean
-key F9
+key s-S-Enter
 key Down
 key Down
 key Down

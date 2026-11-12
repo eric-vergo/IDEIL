@@ -6,7 +6,7 @@
 wait 2000
 resize 100 30
 wait 500
-key F9
+key s-S-Enter
 key Down
 key End
 wait 4000
@@ -18,7 +18,7 @@ move 73 4
 wait 2500
 shot goal_hover_mouse.png
 # moving away closes it; the keyboard path: a press on the title focuses the pane (the GUI's
-# sidebar is first in the F6 cycle), Down x3 to the `h : n = m` row, Right (span `n`), F4
+# sidebar is first in the F6 cycle), Down x3 to the `h : n = m` row, Right (span `n`), Cmd-K Cmd-I
 move 20 20
 wait 400
 mouse press 70 1
@@ -26,7 +26,8 @@ key Down
 key Down
 key Down
 key Right
-key F4
+key s-k
+key s-i
 wait 2500
 shot goal_hover_key.png
 key Esc
