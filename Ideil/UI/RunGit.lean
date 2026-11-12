@@ -115,7 +115,7 @@ def gitMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
       (s.mapAllDocs fun d => if s.absPath d.doc.path ==
         p then { d with gitHunks := some hunks } else d, #[])
   | .gitDone what code out =>
-    let line := firstLine out
+    let line := if code == 0 then firstLine out else Git.failReason out
     -- the `add` of the one-file commit answered: next, the commit of that file
     match what, s.git.commitAfterAdd with
     | "add", some (m, f) =>

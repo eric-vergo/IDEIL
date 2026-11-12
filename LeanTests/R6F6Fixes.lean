@@ -123,8 +123,24 @@ private def highlightTests (check : Check) : IO Unit := do
   check "QA9-606 the table's order is kept (ASCII, Latin-1, then the chrome's symbols)"
     (UiMetrics.indexOf 'A' == some 33 && UiMetrics.indexOf '…' == some 191) ""
 
+/-! ## A failed git command says why -/
+
+private def gitTests (check : Check) : IO Unit := do
+  let out := "On branch qa2-scratch\nnothing to commit, working tree clean\n"
+  check "QA9-612 the reason of a failed commit, not git's first line"
+    (Git.failReason out == "nothing to commit, working tree clean") (Git.failReason out)
+  check "QA9-612 fatal: and error: lines win; else the last line"
+    (Git.failReason "x\nfatal: not a git repository\ny\n" == "fatal: not a git repository" &&
+     Git.failReason "a\nb\n" == "b" && Git.failReason "" == "") ""
+  let doc : EditorDoc := { buf := Buffer.ofString "x\n", doc := { path := "/r/a.lean" } }
+  let s := State.ofDoc doc 120 40
+  let (s1, _) := update s (.app (.gitDone "commit" 1 out))
+  check "QA9-612 the toast names the reason"
+    (s1.message == "Git commit failed: nothing to commit, working tree clean") s1.message
+
 /-- Every check of this file, in order (called by `ideil-gui-test`). -/
 def run (check : Check) : IO Unit := do
+  gitTests check
   highlightTests check
   toolchainTests check
   pseudoSaveTests check

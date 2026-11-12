@@ -309,4 +309,16 @@ def markOf (g : GitState) (p : System.FilePath) : Option GitMark :=
 
 end GitState
 
+
+/-- Why a git command failed, from its output: the first line git marks as the reason
+(`fatal:`, `error:`, `nothing to commit…`, `no changes added…`, `nothing added…`), else the
+last non-empty line (git prints the context first: `On branch …`), else `""`. -/
+def Git.failReason (out : String) : String :=
+  let ls := ((out.splitOn "\n").map (·.trimAscii.toString)).filter (!·.isEmpty)
+  let marked (l : String) := ["fatal:", "error:", "nothing to commit", "no changes added",
+    "nothing added"].any fun p => l.startsWith p
+  match ls.find? marked with
+  | some l => l
+  | none => ls.getLast?.getD ""
+
 end Ideil.UI
