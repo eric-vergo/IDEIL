@@ -89,6 +89,7 @@ if [ $FAILED -eq 0 ]; then
   tstage brand-selftest 60 bash scripts/brand-check.sh --selftest
   tstage brand 60 bash scripts/brand-check.sh
   tstage crashdump-selftest 60 bash scripts/crashdump-check.sh selftest  # round 6 X1
+  tstage docs-selftest 60 bash scripts/docs-build.sh --selftest  # an unresolved {ref}, an example's warning
   stage engine-unit-build 600 lake build --wfail ideil-engine-test
   tstage engine-unit 120 ./.lake/build/bin/ideil-engine-test
   # the style gate (docs/STYLE.md): self-tests, then counts per rule / module in the logs; each
@@ -146,7 +147,7 @@ fi
 stage crashdump 300 bash scripts/crashdump-check.sh compare "$LOG_DIR/crashdump.before"  # round 6 X1
 
 # the results in the serial run's order (the build stages ran before the parallel test stages)
-ORD=(build unit-build unit gui-test-build gui-test gui-test-home purity brand-selftest brand crashdump-selftest
+ORD=(build unit-build unit gui-test-build gui-test gui-test-home purity brand-selftest brand crashdump-selftest docs-selftest
   engine-unit-build engine-unit style doc-check abbrev-sync theme-sync menu-check-guard feature-coverage pty docs crashdump)
 SORTED=()
 for o in "${ORD[@]}"; do for r in "${RESULTS[@]}"; do [ "${r%%=*}" = "$o" ] && SORTED+=("$r"); done; done
