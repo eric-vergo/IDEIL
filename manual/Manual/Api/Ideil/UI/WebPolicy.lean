@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.WebPolicy"
 shortTitle := "UI.WebPolicy"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:*
+{ref "arch-gui-native"}[Web Tabs and Native Integration]
 
 {apiModule Ideil.UI.WebPolicy}
 
