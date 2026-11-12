@@ -1459,6 +1459,41 @@ file := "QA-and-review-tools"
   processes from outside under macOS's taskpolicy. Licence: Apache-2.0. Defines `t`, `run`, `burn`,
   `stopburn`.
 
+: `docs/research/round7/s1/gui.sh` (code)
+
+  Research probe of the PrimeNumberTheoremAnd scale test: one hidden background GUI run under a
+  step script, with the app's process tree sampled every second
+  (`docs/research/round7/SCALE-PNT.md`). Why not Lean: Shell, not Lean: it starts the built app
+  from outside and samples it with ps. Licence: Apache-2.0.
+
+: `docs/research/round7/s1/psmon.sh` (code)
+
+  Research probe of the PrimeNumberTheoremAnd scale test: samples a process and all its descendants
+  (RSS, CPU) with ps until it ends. Why not Lean: Shell, not Lean: it samples other processes from
+  outside with ps. Licence: Apache-2.0. Defines `tree`.
+
+: `docs/research/round7/s1/ref.sh` (code)
+
+  Research probe of the PrimeNumberTheoremAnd scale test: the command-line reference
+  (`lake env lean`) and one engine query per file, timed with `/usr/bin/time` -l. Why not Lean:
+  Shell, not Lean: it times other programs from outside with `/usr/bin/time`. Licence: Apache-2.0.
+  Defines `one`.
+
+: `docs/research/round7/s1/search_truth.py` (code)
+
+  Research probe of the PrimeNumberTheoremAnd scale test: the ground truth for Find in Files (the
+  same walk and file rules, Python's re, smart case). Why not Lean: Python, not Lean: an
+  independent implementation is the point of a ground truth, run by hand from outside the app.
+  Licence: Apache-2.0. Defines `walk`, `lines_of`, `pattern`, `main`.
+
+: `docs/research/round7/s1/tui_pnt.py` (code)
+
+  Research probe of the PrimeNumberTheoremAnd scale test: the terminal `ideil` on one file of a
+  large project (open to idle, keystroke echo, Find in Files). Why not Lean: Python because it
+  drives the real `ideil` through `tests/pty/harness_py.py` (pexpect and pyte) from outside the
+  process under test, and there is no Lean equivalent. Licence: Apache-2.0. Defines `status`,
+  `dump`, `until`, `main`.
+
 
 # Vendored third-party
 %%%
