@@ -447,27 +447,27 @@ async function m7(o, s, res, key = 'M7') {
     const before = await within(info.evaluate(() => document.body.innerText.includes('hN :')), 2000);
     if (before === want) { runs.push({ dom: null, skipped: 'already in the target state' }); await d.key(s, want ? 'ArrowDown' : 'ArrowUp'); await sleep(800); continue; }
     const p = within(info.evaluate((want) => new Promise((ok) => {
+      // A MutationObserver, not requestAnimationFrame: Chromium throttles animation frames in this
+      // cross-origin webview frame, so a rAF loop there can stall for seconds.
       const has = () => document.body.innerText.includes('hN :');
-      const t0 = performance.now();
-      const tick = () => {
-        if (has() === want) return requestAnimationFrame((ft) => ok({ dom: performance.timeOrigin + performance.now(), frame: performance.timeOrigin + ft }));
-        if (performance.now() - t0 > 20000) return ok(null);
-        requestAnimationFrame(tick);
-      };
-      tick();
+      const done = () => { mo.disconnect(); clearInterval(iv); ok({ dom: performance.timeOrigin + performance.now() }); };
+      const mo = new MutationObserver(() => { if (has() === want) done(); });
+      mo.observe(document.body, { subtree: true, childList: true, characterData: true });
+      const iv = setInterval(() => { if (has() === want) done(); }, 20);
+      setTimeout(() => { mo.disconnect(); clearInterval(iv); ok(null); }, 20000);
     }), want), 25000);
     await sleep(30);
     const keyAt = d.inPage(s, () => new Promise((ok) => window.addEventListener('keydown', (e) => ok(performance.timeOrigin + e.timeStamp), { capture: true, once: true })));
     await sleep(20);
     await d.key(s, want ? 'ArrowDown' : 'ArrowUp');
     const [k, seen] = await Promise.all([within(keyAt, 5000), p]);
-    runs.push(seen ? { dom: Math.round(seen.dom - k), frame: Math.round(seen.frame - k) } : { dom: null });
+    runs.push(seen && k ? { dom: Math.round(seen.dom - k) } : { dom: null });
     await sleep(400);
   }
-  res[key] = { runs, dom: stats(runs.map((r) => r.dom)), frame: stats(runs.map((r) => r.frame)),
-    method: 'cursor Down / Up (CDP key) between PartialSums.lean lines 60 and 61 (column 3), which differ by the hypothesis hN; keydown timeStamp in the workbench to the animation frame after the infoview webview\'s DOM shows (or stops showing) hN',
+  res[key] = { runs, dom: stats(runs.map((r) => r.dom)),
+    method: 'cursor Down / Up (CDP key) between PartialSums.lean lines 60 and 61 (column 3), which differ by the hypothesis hN; keydown timeStamp in the workbench to the infoview webview\'s DOM mutation that shows (or removes) hN (MutationObserver; epoch clocks of the two processes)',
     sees: 'the round trip editor -> extension host -> Lean server -> infoview webview -> its DOM and the next frame',
-    blind: 'the compositing of the webview frame into the window (OOPIF presentation, not traced) and the display',
+    blind: 'the painting of the webview frame and its compositing into the window (animation frames in the webview are throttled by Chromium, so no frame time is taken there) and the display',
   };
 }
 
@@ -516,9 +516,13 @@ async function m10(o, s, res, log) {
       await d.gotoLine(s, 61, 3);
       const f = await infoviewFrame(s);
       const seen = f ? await within(f.evaluate(() => new Promise((ok) => {
-        const t0 = performance.now();
-        const tick = () => { if (document.body.innerText.includes('hN :')) return ok(performance.timeOrigin + performance.now()); if (performance.now() - t0 > 120000) return ok(null); requestAnimationFrame(tick); };
-        tick();
+        const has = () => document.body.innerText.includes('hN :');
+        if (has()) return ok(performance.timeOrigin + performance.now());
+        const done = () => { mo.disconnect(); clearInterval(iv); ok(performance.timeOrigin + performance.now()); };
+        const mo = new MutationObserver(() => { if (has()) done(); });
+        mo.observe(document.body, { subtree: true, childList: true, characterData: true });
+        const iv = setInterval(() => { if (has()) done(); }, 20);
+        setTimeout(() => { mo.disconnect(); clearInterval(iv); ok(null); }, 120000);
       })), 125000) : null;
       goals.push(seen ? Math.round(seen - t) : null);
       fromGoto.push(seen ? Math.round(seen - tg) : null);
