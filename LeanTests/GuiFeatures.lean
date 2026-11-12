@@ -11,9 +11,13 @@ import IdeilGui.Script
 import Ideil.UI.EngineBridge
 import LeanTests.Support
 
-/-! WP2-P8 GUI layer checks on the recording backend, run from `LeanTests/Gui.lean`'s `main`:
+/-!
+# GUI layer tests
+
+GUI layer checks on the recording backend, run from `LeanTests/Gui.lean`'s `main`:
 title, close + confirm, clipboard, zoom and HiDPI cells, recovery file, pointer shape, the
-Ctrl-symbol keys, and the scripted demo of `scripts/gui-smoke.sh`. -/
+Ctrl-symbol keys, and the scripted demo of `scripts/gui-smoke.sh`.
+-/
 
 namespace GuiFeatures
 
@@ -92,7 +96,7 @@ def run (check : Check) : IO Unit := do
     check "keys: Ctrl-symbols"
         (cmds == #[some .zoomIn, some .zoomIn, some .zoomOut, some .zoomReset,
       some .toggleComment, some .gotoDefinition, some .completion]) s!"{repr dec}"
-    -- WP3-T1: bit 27 (Cmd held) sets `Mods.cmd`; `ctrl` stays set so the key map is unchanged
+    -- Bit 27 (Cmd held) sets `Mods.cmd`; `ctrl` stays set so the key map is unchanged
     let cmdDec := Keys.decodeEvents #[67 ||| Keys.ctrlBit ||| Keys.cmdBit, 67 ||| Keys.ctrlBit]
     check "keys: Cmd bit" (cmdDec == #[.key (.ctrl 'c') { ctrl := true, cmd := true },
       .key (.ctrl 'c') { ctrl := true, cmd := false }]) s!"{repr cmdDec}"
@@ -102,11 +106,11 @@ def run (check : Check) : IO Unit := do
     zr.events.set #[ctrlKey (.char '=')]
     let some sh ← step zb {} { st := stateOf "z" 60 12 } | check "zoom step" false ""; return
     let log ← Stub.take zr
-    -- round 5 V1: 12 → 13 points: cells 8 x 17 (0.6 x 1.25 em, rounded up) in the 480 x 180 px window
+    -- 12 → 13 points: cells 8 x 17 (0.6 x 1.25 em, rounded up) in the 480 x 180 px window
     check "zoom in: font and size" (log.contains "font 13" && sh.fontPx == 13 && sh.st.cols == 60 &&
       sh.st.rows == 10 && log.contains "begin lost")
       s!"{sh.st.cols}x{sh.st.rows} {log.toList.take 3}"
-    zr.events.set (Array.replicate 30 (ctrlKey (.char '=')))  -- V1: steps of 1
+    zr.events.set (Array.replicate 30 (ctrlKey (.char '=')))  -- steps of 1
     let some sh ← step zb {} sh | check "zoom cap step" false ""; return
     check "zoom: capped at 40" (sh.fontPx == maxFontPx && (← zr.fontRef.get) == 40) s!"{sh.fontPx}"
     zr.events.set #[ctrlKey (.char '0')]
@@ -135,7 +139,7 @@ def run (check : Check) : IO Unit := do
     check "pointer: resize-ew over the infoview border"
         (bx > 0 && log.contains "cursor-shape resize-ew")
         s!"{bx} {log.filter (·.startsWith "cursor-shape")}"
-    -- U11: a hand over the infoview's toggle rows, the arrow over a hypothesis row
+    -- A hand over the infoview's toggle rows, the arrow over a hypothesis row
     let g1 : UIGoals :=
         { goals := #[{ type := "p", hyps := #[{ names := #["hp"], type := "p" }] }] }
     let sh := { sh with st := sh.st.applyEngineUpdate { goals := some (g1, ⟨0, 0⟩) } }
@@ -152,7 +156,7 @@ def run (check : Check) : IO Unit := do
     let hypRow := (render sh.st 100 20).rowText (iy + 3)
     check "pointer: arrow over a hypothesis row (U11)" (log.contains "cursor-shape default" &&
       (hypRow.splitOn "hp : p").length == 2) s!"{log.filter (·.startsWith "cursor-shape")} {hypRow}"
-    -- 9. F1a QA5-01: raylib motion (kind 5) decodes to `.drag`/`.none`; dropped beside a button
+    -- 9. raylib motion (kind 5) decodes to `.drag`/`.none`; dropped beside a button
     -- drag; one event per new cell; a motion then a tick 600 ms later asks for the hover
     let cw := 10
     let ch := 20
@@ -174,7 +178,7 @@ def run (check : Check) : IO Unit := do
     let (st, _) := State.updateCore sh.st (.tick (sh.st.nowMs + 600))
     check "mouse: resting pointer asks for the hover (QA5-01)"
       (sh.st.mouseRest?.isSome && st.navReq?.any (·.kind == .hover)) s!"{sh.st.mouseRest?.isSome}"
-    -- 10. F1a QA5-15: zoom keeps the side panes' pixel width (fewer columns), back on reset
+    -- 10. zoom keeps the side panes' pixel width (fewer columns), back on reset
     let zr ← Stub.new 120 30
     let zb := Stub.backend zr
     let zs := { stateOf "z" 120 30 with prefs := { sidebar := true, infoview := true } }
@@ -184,14 +188,14 @@ def run (check : Check) : IO Unit := do
     let l1 := layout sh.st
     check "zoom: side panes shrink in columns with the editor (QA5-15)"
       (sh.fontPx == 14 && l1.sidebar.w < l0.sidebar.w && l1.infoview.w < l0.infoview.w &&
-       sh.st.prefs.sidebarWidth == 24 && sh.st.prefs.infoWidth == 34)  -- V1: 12 → 14
+       sh.st.prefs.sidebarWidth == 24 && sh.st.prefs.infoWidth == 34)  -- 12 → 14
       s!"{l0.sidebar.w}/{l0.infoview.w} -> {l1.sidebar.w}/{l1.infoview.w} {sh.st.cols} {repr sh.st.prefs}"
     zr.events.set #[ctrlKey (.char '0')]
     let some sh ← step zb {} sh | check "zoom panes reset" false ""; return
     check "zoom: reset restores the pane widths" (sh.st.prefs.sidebarWidth == 28 &&
       sh.st.prefs.infoWidth == 40 && (layout sh.st).sidebar.w == l0.sidebar.w)
       s!"{repr sh.st.prefs}"
-    -- 11. F1a QA5-02: definition targets in `.lake/` (Lake packages) or outside the root are
+    -- 11. definition targets in `.lake/` (Lake packages) or outside the root are
     -- read-only; a dirty read-only tab never gets a recovery copy
     let root : System.FilePath := "/w/proj"
     check "read-only: <root>/.lake/packages/mathlib/X.lean (QA5-02)"
@@ -211,11 +215,11 @@ def run (check : Check) : IO Unit := do
     let some _ ← step (Stub.backend rr) {} { st := ls, recoveryMs := 0, recoverDue := some 0 }
       | check "read-only recovery step" false ""; return
     check "recovery: never for a read-only tab (QA5-02)" (!(← (recoveryPath lib).pathExists)) ""
-    -- 12. F1a QA5-10: F2 with the external engine refuses before the name prompt
+    -- 12. F2 with the external engine refuses before the name prompt
     let (es, _) := { stateOf "def double := 1" 80 20 with engineLabel := "external ✓" }.renameCmd
     check "rename: external engine refuses before the prompt (QA5-10)"
       (es.overlay.isNone && es.message == "Not available with the external engine") es.message
-    -- 13. WP3-U1 decorations: two tabs (the second active), F9 at 100x30 with the GUI theme
+    -- 13. decorations: two tabs (the second active), F9 at 100x30 with the GUI theme
     let fb := tmp / "b.lean"
     IO.FS.writeFile fb "def b := 2\n"
     let ds0 ← initialState #[file, fb] "" 100 30
@@ -256,7 +260,7 @@ def run (check : Check) : IO Unit := do
     let dfile := tmp / "ok.lean"
     IO.FS.writeFile dfile "theorem t : True := by\n  trivial\n"
     let dr ← Stub.new 120 30
-    -- QA-0: the built-in `IDEIL_GUI_DEMO` script on a fake clock (100 ms per `pollInput`), the close
+    -- The built-in `IDEIL_GUI_DEMO` script on a fake clock (100 ms per `pollInput`), the close
     -- button pressed once its steps are done
     let clock ← IO.mkRef 0
     let demoSteps := (Script.parse Script.demo).toOption.getD #[]
@@ -283,10 +287,10 @@ def run (check : Check) : IO Unit := do
         s!"{seen.filter (·.startsWith "title")}"
     check "demo: α typed, infoview and sidebar shown, palette closed" (
       (dsh.st.buf.lines.any fun l => (l.splitOn "GUI: α").length > 1) && dsh.st.showGoals &&
-      -- M1: the quit dialog may be up
+      -- the quit dialog may be up
       dsh.st.prefs.sidebar && (dsh.st.overlay.isNone || dsh.st.dialog?.isSome))
       s!"{dsh.st.buf.lines}"
-    -- 14. QA-0 script driver: every step kind parses; on the stub the wrapper injects the events,
+    -- 14. script driver: every step kind parses; on the stub the wrapper injects the events,
     -- honours `wait`, resizes, logs the shot, and the quit becomes the close button
     let src :=
         "# all step kinds\nwait 300\nkey C-s\nkey <F9>\nkey S-F10\nkey A-Grave\nkey Enter\nkey \
@@ -344,7 +348,7 @@ def run (check : Check) : IO Unit := do
          log.idxOf "shot /tmp/x.png" + 2 == log.size) s!"{log}"
       check "script: quit presses the close button once (QA-0)"
           (!c3 && e4.isEmpty && c4 && !(← sb.shouldClose)) ""
-    -- 14. WP3-U2 context menu on the stub: a right press opens it (deco box around it), the hand
+    -- 14. context menu on the stub: a right press opens it (deco box around it), the hand
     -- over it, motion moves the selection
     let cmr ← Stub.new 100 30
     let cmb := Stub.backend cmr
@@ -377,7 +381,7 @@ def run (check : Check) : IO Unit := do
       let log ← Stub.take cmr
       check "context menu: Esc closes it, the box goes (U2)" (csh.st.overlay.isNone &&
         !log.any (·.startsWith s!"deco box {r.x} {r.y} ")) s!"{log.filter (·.startsWith "deco")}"
-    -- 15. WP3-T3: terminal output reaches the panel cells; the cursor sits in the body. The shell
+    -- 15. terminal output reaches the panel cells; the cursor sits in the body. The shell
     -- itself is not started here (the pty scenarios 61-63 do): the spawn is answered by hand.
     let tr3 ← Stub.new 100 30
     let tb3 := Stub.backend tr3
@@ -396,10 +400,10 @@ def run (check : Check) : IO Unit := do
     check "terminal: the cursor after the prompt (T3)"
         (log.contains s!"cursor {body.x + 2} {body.y + 1}")
       s!"{log.filter (·.startsWith "cursor")}"
-    -- 16. WP3-U10a: the GUI's start theme is `Theme.ofSpec darkPlusGui` (darkPlus + the GUI
+    -- 16. the GUI's start theme is `Theme.ofSpec darkPlusGui` (darkPlus + the GUI
     -- overlay); its frame and the stub's draw log are the ones `Theme.gui` gave
     let gs := { stateOf "theorem t : True := trivial -- c\n#check t\n" 100 30 with isGui := true }
-    -- round 5 V2: the GUI starts in Dark 2026; Dark+ (`darkPlusGui`) still draws as `Theme.gui` did
+    -- The GUI starts in Dark 2026; Dark+ (`darkPlusGui`) still draws as `Theme.gui` did
     let g26 := gs.initTheme {}
     check "theme: GUI start spec is Dark 2026 (V2)" (g26.themeSpec == .dark2026) ""
     let gNew := gs.setTheme .darkPlusGui
@@ -415,7 +419,7 @@ def run (check : Check) : IO Unit := do
       Stub.take tr
     check "theme: GUI draw log identical to Theme.gui's (U10a)" ((← logOf gNew) == (← logOf gOld))
         ""
-    -- round 5 V2: the backend's palette from the theme (stub: `palRef`): Dark 2026's clear colour
+    -- The backend's palette from the theme (stub: `palRef`): Dark 2026's clear colour
     -- #121314, text #BBBEBF, cursor #BBBEBF, line #2A2B2C, ANSI black #000000; Dark+ the former constants
     let palOf (s : State) : IO (Array (Array UInt32)) := do
       let tr ← Stub.new 100 30
@@ -440,7 +444,7 @@ def run (check : Check) : IO Unit := do
     let (gl, gc) := Command.run .themeLight gNew
     check "theme: light in the GUI, full repaint (U10a)" (gc == #[.redraw] &&
       (fr gl).cells[0]!.all (·.style.bg != .default)) ""
-    -- 17. WP3-U4: the error lens is in the GUI frame (and the stub's draw log) when on; the
+    -- 17. the error lens is in the GUI frame (and the stub's draw log) when on; the
     -- engine label's progress tag
     let ls := ({ stateOf "theorem t : 1 = 2 := by\n  skip\n" 100 30 with isGui := true }.initTheme
         {}).setDiagnostics
@@ -456,7 +460,7 @@ def run (check : Check) : IO Unit := do
     check "label: progress tag L42 (U4)" (EngineBridge.progressTagOf (some 41) false == " L42" &&
       EngineBridge.progressTagOf (some 41) true == "" && EngineBridge.progressTagOf none false ==
       "") ""
-    -- 18. WP3-U5: Ctrl-Shift-F (raylib key F with Ctrl and Shift) opens the Find in Files box, drawn
+    -- 18. Ctrl-Shift-F (raylib key F with Ctrl and Shift) opens the Find in Files box, drawn
     -- by the stub with its title
     let fevs := Keys.decodeEvents #[70 ||| Keys.ctrlBit ||| Keys.shiftBit]
     let trF := ← Stub.new 100 30
@@ -470,7 +474,7 @@ def run (check : Check) : IO Unit := do
     check "find in files: Ctrl-Shift-F opens the quick pick (U5)" (isBox && flog.any fun l =>
       l.startsWith "run" && (l.splitOn "Find in Files").length > 1)
       s!"{repr fevs} {flog.filter (·.startsWith "run")}"
-    -- 19. WP3-E2b: coloured goal spans in the GUI frame and the stub's draw log (a run of its
+    -- 19. coloured goal spans in the GUI frame and the stub's draw log (a run of its
     -- own for `Nat` in the function colour); a hand over a goal span
     let natSp : UISpan := { start := 0, stop := 3, kind := "const", name? := some "Nat" }
     let eh : UIHyp := { names := #["n", "m"], type := "Nat", typeSpans := #[#[natSp]] }
@@ -514,7 +518,7 @@ def run (check : Check) : IO Unit := do
     let some csh ← step (Stub.backend trC) {} { st := cs } | check "quick fix step" false ""; return
     check "E3: Ctrl-. opens the Quick Fix pick" (match csh.st.overlay with
       | some (.quickPick q) => q.title == CodeActions.pickTitle | _ => false) ""
-    -- 21. WP3-U8: a 140x40 GUI frame with the chrome on (as `IdeilGui.run` sets it): the
+    -- 21. a 140x40 GUI frame with the chrome on (as `IdeilGui.run` sets it): the
     -- breadcrumbs row, ` × ` tab labels, `⌖ ‖` in the infoview title, ` ⤢ ×` in the panel
     -- header, and `✓` in the gutter's leading cell from a `declStatus` update
     let ctext := "theorem fine : 1 + 1 = 2 := by\n  decide\n"
@@ -559,11 +563,11 @@ def run (check : Check) : IO Unit := do
         (ulog.any fun l => l.startsWith "run" && (l.splitOn "✓").length > 1) ""
     check "U8: a hand over the breadcrumbs"
         (shapeAt u8s (ul.breadcrumbs.x + 2) ul.breadcrumbs.y == .pointingHand) ""
-    -- 22. WP3-U10b: the theme editor's picker on the stub: a hand over the hue strip, a press on
+    -- 22. the theme editor's picker on the stub: a hand over the hue strip, a press on
     -- hue cell 8 (120°) turns #569CD6 green (86 214 86) in the swatch run; the picker has a rounded deco box
     let tr ← Stub.new 120 40
     let tb := Stub.backend tr
-    -- V2: pinned Dark+
+    -- pinned Dark+
     let ts0 := ({ stateOf "theorem t : True := trivial\n" 120 40 with isGui := true }.initTheme
         {}).setTheme .darkPlusGui
     let ts := (Command.run .openThemeEditor ts0).1
