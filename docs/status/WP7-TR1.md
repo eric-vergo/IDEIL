@@ -15,8 +15,12 @@ build a server URL by hand (`http://127.0.0.1:<port>/…`) must take the base fr
 
 ## Steps
 
-- [ ] 1. Pure request checks (Host, Origin, Sec-Fetch-Site, token) and `respond` over an `FS` record
-- [ ] 2. Real-path containment; connection cap 32 and a whole-request deadline
-- [ ] 3. Tests (pure model + real server: symlinks, Host, Origin, token, flood), run before / after
-- [ ] 4. Docs: SECURITY.md rows, module docstring, architecture chapter, decision file, BUGS rows
-- [ ] 5. main merged, `accept.sh` → ACCEPT PASS
+- [x] 1. Pure request checks (Host, Origin, Sec-Fetch-Site, token) and `respond` over an `FS` record
+- [x] 2. Real-path containment; connection cap 32 and a whole-request deadline (`9845a47e`)
+- [x] 3. Tests `LeanTests/ServeHardening.lean` (model + real server); the real-server checks run on
+      `ae46c73d` in a throw-away worktree: 6 of 6 fail there (links 200 / 200 200 301, foreign Host
+      200 200, Origin / cross-site 200, no token 200 200 404, 33rd connection 200); all pass here
+- [x] 4. Docs: SECURITY.md rows, module docstring, architecture chapter, guide, decision file
+      `docs/decisions/WP7-TR1-path-token.md`, BUGS rows (`a9dab21f`); URL patterns in
+      `scripts/gui-smoke.sh`, scenarios 96–98 and `tests/pty/test_b1.py` take the token
+- [ ] 5. main merged (main still `ae46c73d`), `accept.sh` → ACCEPT PASS
