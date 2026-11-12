@@ -143,6 +143,9 @@ inductive AppMsg where
   `data-lean-decls` names, in page order. -/
   | webDecls (id : Nat) (page : String) (decls : Array (String × Array String))
   -- F2 end
+  /-- `AppJob.findOwnSource`: the file of IDEiL's own source under `root` (empty: no source
+  tree) and the 0-based line, or `none` when the link names no such file. -/
+  | ownSourceFound (rel : String) (root : String) (loc? : Option (System.FilePath × Nat))
 
 deriving Repr, BEq, Inhabited
 

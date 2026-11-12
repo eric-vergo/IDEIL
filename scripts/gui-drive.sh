@@ -19,6 +19,8 @@
 #     active or frontmost, its windows off-screen), so no GUI lock is needed and runs can go in parallel;
 #     GUI_FOREGROUND=1 gives the visible, frontmost window of before (hold scripts/gui-lock.sh then).
 #   GUI_DRIVE_NOBUILD=1: skip `lake build ideil-gui` (the suite runners build once first).
+#   GUI_DRIVE_BIN=<path>: run this executable instead of .lake/build/bin/ideil-gui (the bundled app's
+#     Contents/MacOS/IDEiL, which finds its manual and source in the bundle; implies no build).
 # Exit code: the app's (124 when the timeout killed it); 2 on a usage error; 1 when the build fails.
 # Shell, not Lean: it builds and launches the app, bounds it with a timeout and collects its shots,
 # driving it from outside as a black box.
@@ -33,7 +35,8 @@ cd "$root" || exit 2
 export PATH="$HOME/.elan/bin:$PATH"
 prefix="$(lean --print-prefix 2>/dev/null)"; [ -n "$prefix" ] && export PATH="$prefix/bin:$PATH"
 [ "$(uname -s)" = "Darwin" ] || { echo "gui-drive: SKIP (not macOS)"; exit 0; }
-[ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || lake build ideil-gui >/dev/null || { echo "gui-drive: FAIL (build)"; exit 1; }
+bin="${GUI_DRIVE_BIN:-$root/.lake/build/bin/ideil-gui}"
+[ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || [ -n "${GUI_DRIVE_BIN:-}" ] || lake build ideil-gui >/dev/null || { echo "gui-drive: FAIL (build)"; exit 1; }
 out="${GUI_DRIVE_OUT:-/tmp/ideil-gui-drive.$(basename "$root")}"
 case "$out" in /*) ;; *) out="$root/$out" ;; esac
 mkdir -p "$out"
@@ -59,7 +62,7 @@ log="$work/gui.log"
 bg=1; [ "${GUI_FOREGROUND:-0}" = 1 ] && bg=0
 # shellcheck disable=SC2086
 env IDEIL_GUI_BACKGROUND=$bg IDEIL_TRASH=off IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG=off IDEIL_THEME=off IDEIL_GIT=off IDEIL_CHROME=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off IDEIL_BLUEPRINT_CACHE=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$script" \
-  IDEIL_GUI_SCALE=2 IDEIL_GUI_SHOT_DIR="$out" ${GUI_DRIVE_ENV:-} "$root/.lake/build/bin/ideil-gui" ${files[@]+"${files[@]}"} >"$log" 2>&1 &
+  IDEIL_GUI_SCALE=2 IDEIL_GUI_SHOT_DIR="$out" ${GUI_DRIVE_ENV:-} "$bin" ${files[@]+"${files[@]}"} >"$log" 2>&1 &
 pid=$!
 # WP5-T1b: the watchdog's output away from ours (a caller's `$(…)` would wait for its `sleep` to end: every run
 # took GUI_DRIVE_TIMEOUT seconds), and its sleep killed with it

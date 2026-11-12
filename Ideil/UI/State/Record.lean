@@ -420,6 +420,9 @@ structure State where
   value (cleared by the toggle command, a choice of the user). -/
   mathOverride : Bool := false
   -- math renderer end
+  /-- The directory of IDEiL's own source last opened from a manual link
+  (`AppMsg.ownSourceFound`; empty: none yet): the status bar names a read-only tab under it. -/
+  ownSourceRoot : String := ""
 deriving Inhabited
 
 end Ideil.UI

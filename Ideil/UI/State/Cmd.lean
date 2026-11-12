@@ -164,6 +164,9 @@ inductive AppJob where
   page is `page` (`BlueprintAnchors.pageDecls`; answer: `AppMsg.webDecls`). -/
   | pageDecls (id : Nat) (dir : System.FilePath) (rel page : String)
   -- F2 end
+  /-- The file of an `ideil:source/<rel>:<line>:<col>` link of the manual, in IDEiL's own source
+  (`Project.OwnSource.locate`, `resolve`; answer: `AppMsg.ownSourceFound`). -/
+  | findOwnSource (rel : String) (line : Nat)
 deriving Repr, BEq, Inhabited
 
 /-- Round 4 B1: what `Cmd.blueprint` asks the engine bridge to do. -/

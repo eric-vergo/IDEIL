@@ -4,8 +4,8 @@
 # Scripted GUI flows that assert on behaviour: every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
-# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture noper fresh infoview chrome search outline
-#        v5 (default: all)
+# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture ownsrc noper fresh infoview chrome search
+#        outline v5 (default: all)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
@@ -15,7 +15,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web lean gesture noper fresh infoview chrome search outline v5}"
+flows="${*:-web lean gesture ownsrc noper fresh infoview chrome search outline v5}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -46,6 +46,11 @@ for f in $flows; do
     lean)  # round 6 F-2: the toolbar's Lean on the fixture site's pages, by mouse (QA9-202)
       w="$(bpproj)"; run f2_web_lean_mouse "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w"
       pkill -f "ideil-b1-$(basename "$w")" 2>/dev/null ;;
+    ownsrc)  # the manual's source links: IDEiL's own source opened read-only, its bounds
+      w="$(mktemp -d /tmp/ideil-t1b-ownsrc.XXXXXX)"; mkdir -p "$w/src/Ideil/Core" "$w/src/c" "$w/proj"
+      cp Ideil.lean lakefile.lean "$w/src/"; cp Ideil/Core/Buffer.lean "$w/src/Ideil/Core/"; cp c/ideil_sys.c "$w/src/c/"
+      printf 'x\n' > "$w/src/MANIFEST.lean.txt"; printf -- '-- outside\n' > "$w/outside.lean"
+      run d4_source "$w/proj" "IDEIL_ENGINE=off IDEIL_SOURCE=$w/src IDEIL_WEB_TEST_URL=file://$root/tests/fixtures/web/d4-source.html" "$w/proj" && rm -rf "$w" ;;
     gesture)  # round 6 F-2: lean: links act only when followed by the user; lean:source stays in the folder (QA9-204)
       w="$(mktemp -d /tmp/ideil-t1b-gesture.XXXXXX)"; mkdir -p "$w/F2"; cp tests/fixtures/web/f2-gesture.html "$w/"
       printf 'namespace F2\n\ntheorem gesture : True := trivial\n\nend F2\n' > "$w/F2/Gesture.lean"

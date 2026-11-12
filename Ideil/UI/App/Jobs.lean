@@ -6,6 +6,7 @@ import Ideil.Project.BlueprintAnchors
 import Ideil.Project.BlueprintCache
 import Ideil.Project.Config
 import Ideil.Project.Docs
+import Ideil.Project.OwnSource
 import Ideil.Project.Git
 import Ideil.Project.ScratchFile
 import Ideil.Project.Search
@@ -291,6 +292,14 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     let t ← IO.asTask (prio := .dedicated) do
       let p? ← try Ideil.Project.BlueprintAnchors.resolveSource root rel catch _ => pure none
       return Event.app (.declFound rel (p?.map (·, line - min line 1)))
+    sh := { sh with jobs := sh.jobs.push t }
+  | .findOwnSource rel line =>  -- a source link of the manual: IDEiL's own source, read-only
+    let t ← IO.asTask (prio := .dedicated) do
+      match ← (try Ideil.Project.OwnSource.locate catch _ => pure none) with
+      | none => return Event.app (.ownSourceFound rel "" none)
+      | some root =>
+        let p? ← try Ideil.Project.OwnSource.resolve root rel catch _ => pure none
+        return Event.app (.ownSourceFound rel root.toString (p?.map (·, line - min line 1)))
     sh := { sh with jobs := sh.jobs.push t }
   -- B8 end
   -- B9 begin (round 5: blueprint freshness)

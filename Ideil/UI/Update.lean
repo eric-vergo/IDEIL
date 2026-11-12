@@ -500,6 +500,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.webDecls id page ds) => s.webDeclsMsg id page ds  -- round 6 F-2: the web toolbar's Lean
   | .app (.blueprintChecked why v) => s.bpCheckedMsg why v  -- round 5 B9: the site against its sources
   | .app (.docsServed u e) => s.docsServedMsg u e  -- D1: Help: Documentation
+  | .app (.ownSourceFound rel root loc?) => s.ownSourceFoundMsg rel root loc?
   | .app (.themeRead sp? p) => s.themeReadMsg sp? p  -- round 5 F-12 (QA8-110): Custom Theme re-reads the file
   | .app (.sorriesScanned root hits) => s.sorriesMsg root hits  -- round 4 B5: the sorry scan's answer
   | .app (.declFound n l) => s.declFoundMsg n l  -- round 4 B2 / round 5 B8: a jump's declaration

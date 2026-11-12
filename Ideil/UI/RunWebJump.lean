@@ -47,6 +47,9 @@ namespace RunWebJump
 inductive Jump where
   | decl (name : String)
   | source (path : String) (line col : Nat)
+  /-- `ideil:source/<path>:<line>:<col>`: a file of IDEiL's own source (the manual's API
+  reference), opened read-only (`Project.OwnSource`). -/
+  | ownSource (path : String) (line col : Nat)
 deriving Repr, BEq, Inhabited
 
 /-- Percent-decoding (UTF-8); the text unchanged when malformed. -/
@@ -63,9 +66,21 @@ def pctDecode (s : String) : String := Id.run do
     | none => out := out ++ (String.singleton cs[i]!).toUTF8; i := i + 1
   return (String.fromUTF8? out).getD s
 
-/-- `lean:decl/<Name>`, `lean:source/<path>:<line>:<col>`, `lean:<Name>` (round 4); `none` for
-any other URL. -/
+/-- `<path>:<line>:<col>` (percent-decoded; the column may be a range `c-d`), as the source
+links write it. -/
+def sourcePos? (s : String) : Option (String × Nat × Nat) :=
+  match (pctDecode s).splitOn ":" |>.reverse with
+  | c :: l :: p => match l.toNat?, (c.splitOn "-").headD c |>.toNat? with
+    | some l, some c => some (":".intercalate p.reverse, l, c)
+    | _, _ => none
+  | _ => none
+
+/-- `lean:decl/<Name>`, `lean:source/<path>:<line>:<col>`, `lean:<Name>` (round 4),
+`ideil:source/<path>:<line>:<col>`; `none` for any other URL. -/
 def parse? (url : String) : Option Jump :=
+  if url.toLower.startsWith "ideil:source/" then
+    (sourcePos? (url.drop 13).toString).map fun (p, l, c) => .ownSource p l c
+  else
   if !url.toLower.startsWith "lean:" then none else
   let rest := (url.drop 5).toString
   let rest := if rest.startsWith "//" then (rest.drop 2).toString else rest
@@ -153,7 +168,24 @@ def webJump (s : State) (url : String) : State × Array Cmd :=
   | some (.source p l _) =>
     let (s, c) := s.toOtherGroupForJump
     (s.withMessage s!"Opening {p}:{l}…", c.push (.io (.findSource s.bpRoot p l)))
+  | some (.ownSource p l _) =>
+    let (s, c) := s.toOtherGroupForJump
+    (s.withMessage s!"Opening IDEiL's source {p}:{l}…", c.push (.io (.findOwnSource p l)))
   | none => s.say s!"Not a Lean link: {url}"
+
+/-- `AppMsg.ownSourceFound`: open the file of IDEiL's own source read-only at its line (`root`
+is remembered, so the status bar can say what the tab shows), or say why there is none. -/
+def ownSourceFoundMsg (s : State) (rel root : String) (loc? : Option (System.FilePath × Nat)) :
+    State × Array Cmd :=
+  match loc? with
+  | some (p, ln) =>
+    let s := { s with ownSourceRoot := root }
+    let s := if s.message.startsWith "Opening IDEiL's source" then s.clearMessage else s
+    s.gotoLocation { path := p, selection := (⟨ln, 0⟩, ⟨ln, 0⟩), readOnly := true }
+  | none =>
+    if root.isEmpty then
+      s.say "IDEiL's source is not available (no Contents/Resources/src, no checkout; IDEIL_SOURCE)"
+    else s.say s!"{rel} is not a file of IDEiL's source ({root})"
 
 -- F2 begin
 /-- Round 6 F-2: ask for the declarations of tab `w`'s page unless they are known; a page that is
