@@ -61,7 +61,8 @@ def locate : IO (Option System.FilePath) := do
     return if ← isTree v then some v else none
   let exe ← try IO.appPath catch _ => pure "."
   for c in candidates exe do
-    if ← isTree c then return some c
+    -- the real path: tabs, the status bar and messages show `…/Resources/src/…`, not `MacOS/..`
+    if ← isTree c then return some (← ConfigDir.canonical c.toString)
   return none
 
 /-- The file a link's path `rel` opens under the source tree `root`, or `none` (see the module
