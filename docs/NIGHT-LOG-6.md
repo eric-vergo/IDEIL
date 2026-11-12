@@ -171,3 +171,9 @@ only).
   Stub keystroke frame 4.5 → 3.4 ms, targets file 1.05 → 0.14 ms. qa.sh PASS (584 s, main `fb10f61` merged),
   names = main + 34, gui-smoke, gui-regress 0 px, bundle --test, mac-menu-check, mac-smoke PASS; a4_live_check
   fails on main too (1× display). 0 new crash dumps. `docs/status/WP6-B5a.md`.
+- 2026-11-11 B5b (Opus, `wt-b5b`): the B5 pilot — find bar and key reference on view models (`VM/Find`,
+  `VM/Help`), cell painters `CellFind`/`CellHelp` returning their hits, the cell hit map `VM/CellHit` asked by
+  the reducer, `PxFind`/`PxHelp` as `hits` + `ops`, layers `ofHits`/`modal`; the twins deleted. R6B5aHit 33
+  digests identical, names = base + 22, pty identical, qa.sh PASS (757 s). +297 lines / +106 code lines: no
+  reduction per surface. Decision checklist refined (cell painter module, hit order, template commits).
+  GUI suites queued on the lock at hand-back. `docs/status/WP6-B5b.md`.

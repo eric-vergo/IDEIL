@@ -6,7 +6,7 @@
 # Help ▸ Key Reference: the wheel scrolls it, `[×]` closes it; the pointer resting on `hp` shows the hover box
 # (embedded engine) and a click on its `Go to Definition` row jumps to the binder. Mouse-only:
 # wait/move/mouse/menu/resize/shot/quit steps; the cells are pinned by LeanTests/M1Dialogs.lean
-# (`ScriptCells`: the dialogs' `Dialog.rect`/`buttonCells`, `FindState.buttonCells`, `KeyMap.helpCloseCells`,
+# (`ScriptCells`: the dialogs' `Dialog.rect`/`buttonCells`, `CellFind.cellHits`, `CellHelp.cellHits`,
 # `cellOf` + `hoverRect`). The final `quit` presses the close button: the quit dialog comes up and the driver
 # confirms it with Ctrl-Q, as a user would.
 resize 140 40
