@@ -5,7 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Core.Buffer
 
 /-!
-# Line operations (WP2-P2b)
+# Line operations
 
 Duplicate and move the block of lines `lo..hi` (the cursor line, or the lines the selection
 touches), and the Home toggle. Each block operation returns the new buffer (cursor moved with

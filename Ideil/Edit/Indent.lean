@@ -6,7 +6,7 @@ import Ideil.Core.Buffer
 import Ideil.Core.Text
 
 /-!
-# Auto-indent (WP2-P2b)
+# Auto-indent
 
 `docs/plan2/editor.md` section 3. Indentation counts leading spaces (Lean source uses spaces;
 a tab character is not indentation here). Enter keeps the line's indent and adds two after a

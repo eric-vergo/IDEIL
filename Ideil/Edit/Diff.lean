@@ -4,28 +4,40 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 
 /-!
-# Line diff (WP3-U7)
+# Line diff
 
-`Diff.diffWith a b` aligns two arrays of lines for the side-by-side diff view (`diffLines`: the
-rows alone, for tests). The common
-prefix and suffix are stripped first; the middle is aligned by a longest common subsequence
-when `n * m ≤ cap` (the direction table is a `ByteArray` of `n * m` bytes, one rolling row of
-lengths, so the default cap of 4 000 000 keeps it at 4 MB), else positionally (line `i` against
-line `i`), and the result is flagged `truncated`. In each run of non-equal rows the removed and
-added lines are paired in order into `changed` rows; the rest stay `removed` / `added`.
+`Diff.diffWith a b` aligns two arrays of lines for the side-by-side diff view (`diffLines`: the rows
+alone, for tests). The common prefix and suffix are stripped first; the middle is aligned by a
+longest common subsequence when `n * m ≤ cap` (the direction table is a `ByteArray` of `n * m`
+bytes, one rolling row of lengths, so the default cap of 4 000 000 keeps it at 4 MB), else
+positionally (line `i` against line `i`), and the result is flagged `truncated`. In each run of
+non-equal rows the removed and added lines are paired in order into `changed` rows; the rest stay
+`removed` / `added`.
 
 Pure: no `Lean.*`, no IO.
 -/
 
 namespace Ideil.Edit
 
-inductive RowKind | equal | added | removed | changed
+/-- How the two sides of a diff row relate. -/
+inductive RowKind
+  /-- The same line on both sides. -/
+  | equal
+  /-- A line only on the right side. -/
+  | added
+  /-- A line only on the left side. -/
+  | removed
+  /-- A removed line paired with an added one. -/
+  | changed
 deriving Repr, BEq, Inhabited
 
 /-- One row of a side-by-side diff: the 0-based line on each side (`none`: no line there). -/
 structure DiffRow where
+  /-- The 0-based line on the left (`a`) side, `none` when the row has no line there. -/
   left : Option Nat
+  /-- The 0-based line on the right (`b`) side, `none` when the row has no line there. -/
   right : Option Nat
+  /-- How the two sides relate. -/
   kind : RowKind
 deriving Repr, BEq, Inhabited
 
@@ -33,13 +45,17 @@ namespace Diff
 
 /-- A diff and whether its middle was aligned positionally (too large for the LCS). -/
 structure DiffResult where
+  /-- The aligned rows. -/
   rows : Array DiffRow := #[]
+  /-- Whether the middle was aligned positionally because it was too large for the LCS. -/
   truncated : Bool := false
 deriving Repr, BEq, Inhabited
 
 /-- A maximal run of non-equal rows `[start, stop)` (row indices). -/
 structure Hunk where
+  /-- The index of the first row of the run. -/
   start : Nat
+  /-- The index just after the last row of the run (exclusive). -/
   stop : Nat
 deriving Repr, BEq, Inhabited
 
@@ -130,7 +146,8 @@ def diffWith (a b : Array String) (cap : Nat := 4_000_000) : DiffResult := Id.ru
   let n := na - p - q
   let m := nb - p - q
   let pre := (Array.range p).map fun i => (⟨some i, some i, .equal⟩ : DiffRow)
-  let post := (Array.range q).map fun k => (⟨some (na - q + k), some (nb - q + k), .equal⟩ : DiffRow)
+  let post := (Array.range q).map fun k =>
+    (⟨some (na - q + k), some (nb - q + k), .equal⟩ : DiffRow)
   let (mid, truncated) :=
     if n * m ≤ cap then (lcsRows a b p p n m, false)
     else (positionalRows a b p p n m, true)

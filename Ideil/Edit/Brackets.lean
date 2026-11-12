@@ -6,7 +6,7 @@ import Ideil.Core.Buffer
 import Ideil.Lang.Lex
 
 /-!
-# Matching bracket pair (P3)
+# Matching bracket pair
 
 `docs/plan2/editor.md` section 1, layer 8. With the cursor on or just after a bracket of
 `()[]{}⟨⟩⦃⦄«»`, find its partner. Brackets inside comments, strings and char literals are
@@ -20,6 +20,8 @@ namespace Ideil.Edit.Brackets
 
 open Ideil.Core Ideil.Lang
 
+/-- The bracket pairs `(open, close)` that `matchAt` recognises. -/
+/-- The bracket pairs  that  recognises. -/
 def pairs : Array (Char × Char) :=
   #[('(', ')'), ('[', ']'), ('{', '}'), ('⟨', '⟩'), ('⦃', '⦄'), ('«', '»')]
 
