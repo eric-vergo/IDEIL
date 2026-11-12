@@ -7,17 +7,16 @@
 #   bash tests/parity/vscode/fetch.sh --status   print the pins and what is in the scratch folder
 # Contract:
 # - Downloads only the two URLs of pins.txt (Microsoft's VS Code host, the Open VSX registry), into
-#   the scratch folder VSCODE_SCRATCH (isolate.sh; default /Users/eric/ideil-scratch/vscode: outside
-#   every checkout and outside /Applications, kept across reboots); an interrupted download resumes;
-#   each file's SHA-256 must equal its pin. The environment that links a shell to the owner's running
+#   the scratch folder VSCODE_SCRATCH (isolate.sh; default /tmp/ideil-vscode: outside the home
+#   folder, every checkout and /Applications; after a reboot this script re-creates it); an
+#   interrupted download resumes; each file's SHA-256 must equal its pin. The environment that links a shell to the owner's running
 #   VS Code is removed first (isolate.sh).
 # - The official archive's signature is checked (codesign --verify --deep --strict) before the copy is
 #   changed. Then the copy (never the installed app) gets its own identity so that it cannot be taken
 #   for the owner's VS Code: bundle id local.parityharness.code, no URL schemes and no document types
 #   (Launch Services never offers it as a handler), re-signed ad hoc. Its name stays "Code": Electron
 #   finds its helper apps by that name.
-# - The extension goes into the scratch extensions folder only, through the copy's own CLI, under a
-#   scratch HOME (scripts/home-isolate.sh) and crashpad-off.
+# - The extension is unpacked into the scratch extensions folder only (no Marketplace access).
 # - It never touches /Applications/Visual Studio Code.app, ~/Library/Application Support/Code or
 #   ~/.vscode; vscode_guard.py checks that around every session.
 # Exit status: 0 ready; 1 a hash, signature or preparation step failed; 2 bad usage or low disk.
@@ -89,16 +88,21 @@ prepare_app() {
   echo "app: prepared $app (bundle id local.parityharness.code, no handlers, ad-hoc signed)"
 }
 
-# Installs the pinned .vsix into the scratch extensions folder with the copy's own CLI.
+# Installs the pinned .vsix into the scratch extensions folder by unpacking it and writing the
+# folder's index (extensions.json) with that one entry. Not through the copy's CLI: the CLI also
+# fetches the extension's pack members from the Marketplace (lean4 0.0.241 lists tombi-toml.tombi).
 install_ext() {
-  if ls -d "$scratch"/ext/leanprover.lean4-"$(pin lean4_version)"* >/dev/null 2>&1; then
-    echo "ext: have lean4 $(pin lean4_version)"; return 0
+  local v name dir tmp
+  v="$(pin lean4_version)"; name="leanprover.lean4-$v"; dir="$scratch/ext/$name"
+  if [ -f "$dir/package.json" ] && [ -f "$scratch/ext/extensions.json" ]; then
+    echo "ext: have lean4 $v"; return 0
   fi
-  local exe
-  exe="$app/Contents/MacOS/$(defaults read "$app/Contents/Info.plist" CFBundleExecutable)"
-  ELECTRON_RUN_AS_NODE=1 "$exe" "$app/Contents/Resources/app/out/cli.js" \
-    --ms-enable-electron-run-as-node --user-data-dir "$scratch/data" \
-    --extensions-dir "$scratch/ext" --install-extension "$vsix"
+  tmp="$scratch/ext/.unpack"; rm -rf "$tmp" "$dir"; mkdir -p "$tmp"
+  ditto -x -k "$vsix" "$tmp"
+  mv "$tmp/extension" "$dir"; rm -rf "$tmp"
+  printf '[{"identifier":{"id":"leanprover.lean4"},"version":"%s","location":{"$mid":1,"path":"%s","scheme":"file"},"relativeLocation":"%s","metadata":{"source":"vsix","pinned":true}}]\n' \
+    "$v" "$dir" "$name" > "$scratch/ext/extensions.json"
+  echo "ext: unpacked lean4 $v into $dir (no pack members, no Marketplace access)"
 }
 
 case "${1:-}" in
