@@ -119,8 +119,8 @@ title row a press moves the window and a double click zooms it (or minimises it,
 Settings). The window redraws at every step while you resize it, at the display's refresh rate,
 and the panes keep their proportions. The editor keeps its scroll, as VS Code's does: the text
 stays where it is, unless the window grows past what the lines on screen need (then they move back
-to fill it), and the cursor may end up outside the view until you move it. Full screen (the green button, or
-{menu}[View ▸ Enter Full Screen]) works as in
+to fill it), and the cursor may end up outside the view until you move it. Full screen (the
+green button, or {menu}[View ▸ Enter Full Screen]) works as in
 any app.
 
 The app draws with the GPU at the display's resolution; the editor text is Menlo (or the font
