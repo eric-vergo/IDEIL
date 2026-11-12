@@ -1,6 +1,6 @@
 import Ideil.Core.Buffer
 import Ideil.Term.Input
-import Ideil.Edit.AbbrevTable
+import Ideil.Lang.AbbrevTable
 
 /-!
 # Unicode abbreviations: lookup and the pure input state machine
@@ -22,6 +22,7 @@ the buffer holds `\` followed by `text`, ending at the cursor):
 
 namespace Ideil.Edit.Abbrev
 open Ideil.Core
+open Ideil.Lang.Abbrev (table)
 open Ideil.Term (Key)
 
 /-- First index `i` with `table[i].1 ≥ k` (binary search; `table` is sorted). -/

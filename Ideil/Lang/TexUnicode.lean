@@ -1,4 +1,4 @@
-import Ideil.Edit.AbbrevTable
+import Ideil.Lang.AbbrevTable
 
 /-!
 # TeX to Unicode approximation
@@ -9,7 +9,7 @@ math, and the GUI's placeholder until the KaTeX bitmap is ready
 
 * Commands: a TeX-specific table first (`\colon` → `:`, `\to` → `→`, `\ldots` → `…`, function
   names such as `\sin` → `sin`, spacing commands → a space), then the Lean input abbreviations
-  (`Ideil.Edit.Abbrev.table`: `\alpha` → `α`, `\subseteq` → `⊆`, …) for keys made of letters;
+  (`Ideil.Lang.Abbrev.table`: `\alpha` → `α`, `\subseteq` → `⊆`, …) for keys made of letters;
   unknown commands stay as `\cmd`.
 * `^x` / `^{…}` and `_x` / `_{…}` become super- / subscript characters when every character has
   one, else `^(…)` / `_(…)`.
@@ -61,10 +61,9 @@ private def lookupTex (k : String) : Option String :=
   (texTable.find? (·.1 == k)).map (·.2)
 
 /-- The Lean input abbreviation for key `k` (binary search in the sorted table). The same search as
-`Ideil.Edit.Abbrev.lowerBound`, kept here because `Edit/Abbrev` imports `Term.Input` and through it
-`UI.AppMsg`, which a `Lang` module must not depend on (round 6 B2). -/
+`Ideil.Edit.Abbrev.lowerBound`, kept here because `Lang` sits below `Edit` (`scripts/layers.txt`). -/
 private def lookupAbbrev (k : String) : Option String := Id.run do
-  let t := Ideil.Edit.Abbrev.table
+  let t := Ideil.Lang.Abbrev.table
   let mut lo := 0
   let mut hi := t.size
   while lo < hi do

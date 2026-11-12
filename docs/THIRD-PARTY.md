@@ -14,7 +14,7 @@ everything in them that is not IDEiL's.
 ## vscode-lean4 unicode abbreviations
 
 - File: `vendor/vscode-lean4-abbreviations.json` (unchanged copy, 1865 entries), converted by
-  `scripts/gen-abbrev.py` into `Ideil/Edit/AbbrevTable.lean` (sorted, `$CURSOR` turned into a cursor
+  `scripts/gen-abbrev.py` into `Ideil/Lang/AbbrevTable.lean` (sorted, `$CURSOR` turned into a cursor
   offset, wrapped in Lean array literals). `scripts/qa.sh` stage `abbrev-sync` checks the two agree.
 - Source: <https://github.com/leanprover/vscode-lean4>, path
   `lean4-unicode-input/src/abbreviations.json`, downloaded 2026-10-25 from
@@ -26,7 +26,7 @@ everything in them that is not IDEiL's.
   repository has no `NOTICE` file. Modifications: format conversion only, as described above.
 
 To update: download the file again to the same path, run
-`python3 -I scripts/gen-abbrev.py vendor/vscode-lean4-abbreviations.json > Ideil/Edit/AbbrevTable.lean`,
+`python3 -I scripts/gen-abbrev.py vendor/vscode-lean4-abbreviations.json > Ideil/Lang/AbbrevTable.lean`,
 and update the commit and date above.
 
 ### Apache License 2.0

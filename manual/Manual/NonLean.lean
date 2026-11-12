@@ -423,7 +423,7 @@ tag := "non-lean-generators"
 
 : `scripts/gen-abbrev.py` (code)
 
-  Build-time generator for `Ideil/Edit/AbbrevTable.lean` from vscode-lean4's abbreviations.json.
+  Build-time generator for `Ideil/Lang/AbbrevTable.lean` from vscode-lean4's abbreviations.json.
   Why not Lean: Python because it reads a third-party JSON file and writes text, and the standard
   library does that without a build step. Licence: Apache-2.0. Defines `lean_str`, `entries`,
   `generate`, `main`.
@@ -1178,7 +1178,7 @@ tag := "non-lean-vendored-third-party"
 : `vendor/vscode-lean4-abbreviations.json` (third-party)
 
   vscode-lean4's Unicode input abbreviations, converted by `scripts/gen-abbrev.py` into
-  `Ideil/Edit/AbbrevTable.lean`. Why not Lean: Third-party data, read at build time only. Licence:
+  `Ideil/Lang/AbbrevTable.lean`. Why not Lean: Third-party data, read at build time only. Licence:
   Apache-2.0.
 
 : `vendor/patches/lean4lean.patch` (data)

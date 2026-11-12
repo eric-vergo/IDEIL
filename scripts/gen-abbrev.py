@@ -2,9 +2,9 @@
 # Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo
-"""Build-time generator for Ideil/Edit/AbbrevTable.lean from vscode-lean4's abbreviations.json.
+"""Build-time generator for Ideil/Lang/AbbrevTable.lean from vscode-lean4's abbreviations.json.
 
-    python3 -I scripts/gen-abbrev.py <abbreviations.json> > Ideil/Edit/AbbrevTable.lean
+    python3 -I scripts/gen-abbrev.py <abbreviations.json> > Ideil/Lang/AbbrevTable.lean
     python3 -I scripts/gen-abbrev.py --check <abbreviations.json> <AbbrevTable.lean>
 
 The table is sorted by key (keys carry no leading backslash; Python's str order is codepoint order,
@@ -36,7 +36,7 @@ and `$CURSOR` replaced by a cursor offset.
 Each entry is `(key, value, cursorOffset?)`; keys are without the leading backslash.
 -/
 
-namespace Ideil.Edit.Abbrev
+namespace Ideil.Lang.Abbrev
 """
 
 
@@ -100,7 +100,7 @@ def generate(path):
     out.append("def table : Array (String × String × Option Nat) := "
                + " ++ ".join("c%d" % i for i in range(CHUNKS)))
     out.append("")
-    out.append("end Ideil.Edit.Abbrev")
+    out.append("end Ideil.Lang.Abbrev")
     return "\n".join(out) + "\n"
 
 

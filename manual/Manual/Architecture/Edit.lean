@@ -42,7 +42,7 @@ tag := "arch-edit-abbrev"
 %%%
 
 Typing `\alpha` in a Lean file gives `α`, as in VS Code's Lean extension. The table is that
-extension's own (`Ideil.Edit.AbbrevTable`, 1865 entries, generated from its `abbreviations.json` by
+extension's own (`Ideil.Lang.AbbrevTable`, 1865 entries, generated from its `abbreviations.json` by
 `scripts/gen-abbrev.py` and checked by a QA stage to be current), so IDEiL accepts exactly the
 abbreviations Lean users know. It is sorted, so {name}`Ideil.Edit.Abbrev.lookup` is a binary search,
 and {name}`Ideil.Edit.Abbrev.hasLongerKey` — whether some other key extends the one typed so far —
@@ -252,9 +252,10 @@ fails when the checked-in table differs.
 tag := "arch-edit-modules"
 %%%
 
-: `Ideil.Edit.Abbrev`, `Ideil.Edit.AbbrevTable`
+: `Ideil.Edit.Abbrev`
 
-  The abbreviation lookup and input state machine; the generated table.
+  The abbreviation lookup and input state machine (the generated table is the languages layer's
+  `Ideil.Lang.AbbrevTable`).
 
 : `Ideil.Edit.Indent`, `Ideil.Edit.Comment`, `Ideil.Edit.LineOps`, `Ideil.Edit.Words`
 

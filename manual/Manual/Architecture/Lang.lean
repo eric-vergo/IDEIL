@@ -281,8 +281,8 @@ open Ideil.Lang in
 ["a⁄b ≤ √x", "x² + yᵢⱼ", "∀ ϵ > 0, ℝ"]
 ```
 
-`Ideil.Lang.TexUnicode` takes its fallback table from `Ideil.Edit.AbbrevTable` (the abbreviation
-data); it uses nothing else from the editing layer.
+`Ideil.Lang.TexUnicode` takes its fallback table from `Ideil.Lang.AbbrevTable`, the Lean input
+abbreviations that the editor's `\alpha` → `α` input uses too.
 
 # Outlines Without an Engine
 %%%
@@ -341,3 +341,8 @@ tag := "arch-lang-modules"
 : `Ideil.Lang.MathScan`, `Ideil.Lang.TexUnicode`
 
   Where the formulas are; their one-line Unicode approximation.
+
+: `Ideil.Lang.AbbrevTable`
+
+  The Lean input abbreviations, generated from VS Code's Lean extension
+  ({ref "arch-edit-abbrev"}[Unicode Abbreviations]).

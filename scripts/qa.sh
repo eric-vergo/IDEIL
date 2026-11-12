@@ -75,7 +75,7 @@ if [ $FAILED -eq 0 ]; then
   stage crashdump-selftest 60 bash scripts/crashdump-check.sh selftest  # round 6 X1
   stage engine-unit-build 600 lake build --wfail ideil-engine-test
   stage engine-unit 120 ./.lake/build/bin/ideil-engine-test
-  stage abbrev-sync 30 python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Edit/AbbrevTable.lean
+  stage abbrev-sync 30 python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Lang/AbbrevTable.lean
   stage theme-sync 60 python3 -I scripts/gen-theme-vscode.py --check --self-test  # round 5 V2; round 6 X2: against vendor/vscode-theme, no installed VS Code needed
   # QA9-114: mac-menu-check.sh refuses the installed app (with a fake `open`: nothing is launched)
   stage menu-check-guard 30 bash tests/gui/menu_check_guard.sh

@@ -12,7 +12,7 @@ and `$CURSOR` replaced by a cursor offset.
 Each entry is `(key, value, cursorOffset?)`; keys are without the leading backslash.
 -/
 
-namespace Ideil.Edit.Abbrev
+namespace Ideil.Lang.Abbrev
 
 private def c0 : Array (String × String × Option Nat) := #[
   ("!", "¬", none),
@@ -1894,4 +1894,4 @@ private def c3 : Array (String × String × Option Nat) := #[
 /-- All 1865 abbreviations, sorted by key. -/
 def table : Array (String × String × Option Nat) := c0 ++ c1 ++ c2 ++ c3
 
-end Ideil.Edit.Abbrev
+end Ideil.Lang.Abbrev
