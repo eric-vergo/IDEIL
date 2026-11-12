@@ -24,8 +24,8 @@ gives the field's default.
 
 * `create`: spawns the worker and returns the `Engine`.
 * `State`, `Conn`: the supervisor's state and its connection to the current worker.
-* `WatchCfg`, `WatchSample`, `WatchAct`, `watchDecide`, `stuckDecide`: the watchdog's policy, as
-  pure functions.
+* `WatchCfg`, `WatchSample`, `WatchAct`, `watchDecide`, `StuckRun`, `stuckStep`, `stuckDecide`: the
+  watchdog's policy, as pure functions.
 * `findWorker`: where the worker executable is.
 
 ## Implementation notes
@@ -36,9 +36,10 @@ again starts a new worker instead: `restart`, an `openDoc` after the first, an `
 (`IDEIL_WORKER_RSS_POLL_MS`, default 3000, `0` disables; the rule is in "Watchdog policy" below:
 growth over the post-import baseline or the hard cap, idle and no request in flight → respawn
 with `status.note?`). A respawn replays the current document (`openDoc`, then `update` to the
-current version). The same poll replaces a worker that stays CPU-busy while idle after an update
-(an `#eval` loop, which never checks for cancellation). While a scratch evaluation is pending,
-`evalScratch` samples the worker's RSS every `IDEIL_SCRATCH_RSS_POLL_MS` (500) and replaces it
+current version). The same poll replaces a worker that keeps using CPU while idle after an update
+(an `#eval` loop, which never checks for cancellation): counted in CPU time, so that a loop that
+gets only part of a core on a busy machine is still found (`stuckStep`). While a scratch
+evaluation is pending, `evalScratch` samples the worker's RSS every `IDEIL_SCRATCH_RSS_POLL_MS` (500) and replaces it
 once it grew by more than `IDEIL_SCRATCH_RSS_MB` (8192; `off` disables) over its RSS at the
 start, answering `scratchRssRestartedMsg`.
 
@@ -349,6 +350,11 @@ structure WatchCfg where
   minGapMs : Nat := 60000
   /-- How long (ms) after an update a hot idle worker counts as stuck (`IDEIL_WORKER_STUCK_MS`). -/
   stuckMs : Nat := 5000
+  /-- CPU time (ms) an idle worker must burn, over consecutive busy polls, to count as stuck. -/
+  stuckCpuMs : Nat := 2000
+  /-- A poll in which an idle worker used less than this share (percent) of the poll's wall time
+  ends its run of busy polls: an idle worker uses next to nothing. -/
+  stuckFloorPct : Nat := 5
   deriving Repr, Inhabited
 
 /-- One watchdog poll. -/
@@ -412,12 +418,34 @@ def watchDecide (cfg : WatchCfg) (s : WatchSample) : WatchAct :=
         if s.rssMb > watchLimit cfg b (s.ref?.getD b) then .kill s.rssMb b
         else .none
 
-/-- Whether the worker is stuck: it reports the current version idle but burned at least 80 % of
-a core over the last two polls, `stuckMs` or more after an update was sent: the previous
-elaboration (an interpreted loop never checks for cancellation) did not stop. -/
+/-- The run of consecutive polls in which an idle worker with nothing in flight kept using CPU:
+how many polls and how much CPU time (ms) they used. -/
+structure StuckRun where
+  /-- Polls in the run. -/
+  polls : Nat := 0
+  /-- CPU time (ms) the worker used during them. -/
+  cpuMs : Nat := 0
+  deriving Repr, BEq, Inhabited
+
+/-- Folds one poll into the run: `wallMs` and `cpuMs` are the wall and CPU time since the previous
+poll of the same worker. A poll that is not idle, has a request in flight, or used less than
+`stuckFloorPct` of its wall time ends the run. CPU time, not a share of a core: on a saturated
+machine a runaway loop gets a fraction of a core but still adds up, while an idle worker adds
+nothing however busy the machine is. -/
+def stuckStep (cfg : WatchCfg) (run : StuckRun) (idle inFlight : Bool) (wallMs cpuMs : Nat) :
+    StuckRun :=
+  if idle && !inFlight && wallMs > 0 && cpuMs * 100 ≥ wallMs * cfg.stuckFloorPct then
+    { polls := run.polls + 1, cpuMs := run.cpuMs + cpuMs }
+  else {}
+
+/-- Whether the worker is stuck: it reports the current version idle, nothing is in flight, it
+used at least `stuckCpuMs` of CPU over two or more consecutive polls (`stuckStep`), and the last
+update went out `stuckMs` or more ago: the previous elaboration (an interpreted loop never checks
+for cancellation) did not stop. -/
 def stuckDecide (cfg : WatchCfg) (nowMs : Nat) (updateSentMs? : Option Nat)
-    (idle inFlight : Bool) (hotPolls : Nat) : Bool :=
-  idle && !inFlight && hotPolls ≥ 2 && updateSentMs?.any (fun u => nowMs ≥ u + cfg.stuckMs)
+    (idle inFlight : Bool) (run : StuckRun) : Bool :=
+  idle && !inFlight && run.polls ≥ 2 && run.cpuMs ≥ cfg.stuckCpuMs &&
+    updateSentMs?.any (fun u => nowMs ≥ u + cfg.stuckMs)
 
 export Ideil.Rt.Proc (parseCpuTime)
 
@@ -445,9 +473,9 @@ partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := d
   let fake? := (← IO.getEnv "IDEIL_WORKER_RSS_FAKE").filter (!·.isEmpty)
   let mut waited := 0
   let mut lastKill? : Option Nat := none
-  -- (worker gen, ms, cpu ms) of the previous poll, and consecutive hot idle polls
+  -- (worker gen, ms, cpu ms) of the previous poll, and the run of busy idle polls
   let mut prev? : Option (Nat × Nat × Nat) := none
-  let mut hot := 0
+  let mut run : StuckRun := {}
   -- (worker gen, work epoch) at the previous idle poll
   let mut seenWork : Option (Nat × Nat) := none
   repeat
@@ -464,18 +492,18 @@ partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := d
     let now ← IO.monoMsNow
     let idle := (← c.hasDoc.get) && !(← st.busy.get)
     let inFlight ← st.client.inFlight
-    -- CPU over the last poll (same worker only)
-    let busyCpu := match prev? with
-      | some (g, t0, c0) => g == c.gen && now > t0 && (cpu - c0) * 10 ≥ (now - t0) * 8
-      | none => false
+    -- wall and CPU time since the last poll (same worker only)
+    let (wallMs, cpuMs) := match prev? with
+      | some (g, t0, c0) => if g == c.gen then (now - t0, cpu - c0) else (0, 0)
+      | none => (0, 0)
     prev? := some (c.gen, now, cpu)
-    hot := if busyCpu && idle && !inFlight then hot + 1 else 0
-    if stuckDecide cfg now (← st.updateSentMs.get) idle inFlight hot then
+    run := stuckStep cfg run idle inFlight wallMs cpuMs
+    if stuckDecide cfg now (← st.updateSentMs.get) idle inFlight run then
       st.mutLock.atomically (m := IO) do
         if (← isCurrent st c) && !(← st.client.inFlight) then
           respawn st
           st.note.set (some "worker restarted (previous elaboration did not stop)")
-      hot := 0
+      run := {}
       continue
     let epoch ← st.workEpoch.get
     let worked := seenWork.any (fun (g, e) => g == c.gen && e != epoch)

@@ -547,12 +547,32 @@ def watchdogTests (r : IO.Ref Result) : IO Unit := do
      watchDecide cfg { base with rssMb := 15000, worked := true, lastKillMs? := some 50000 } ==
        .rebase 15000)
   -- stuck worker
-  check r "stuck: idle, hot twice, 5 s after an update"
-    (stuckDecide cfg 10000 (some 4000) true false 2 && !stuckDecide cfg 10000 (some 6000) true
-      false 2 &&
-     !stuckDecide cfg 10000 (some 4000) true false 1 && !stuckDecide cfg 10000 none true false 3 &&
-     !stuckDecide cfg 10000 (some 4000) false false 3 && !stuckDecide cfg 10000 (some 4000)
-       true true 3)
+  let hot : StuckRun := { polls := 2, cpuMs := 2400 }
+  check r "stuck: idle, 2 s of CPU over two polls, 5 s after an update"
+    (stuckDecide cfg 10000 (some 4000) true false hot &&
+     !stuckDecide cfg 10000 (some 6000) true false hot &&
+     !stuckDecide cfg 10000 (some 4000) true false { polls := 1, cpuMs := 2400 } &&
+     !stuckDecide cfg 10000 (some 4000) true false { polls := 3, cpuMs := 1900 } &&
+     !stuckDecide cfg 10000 none true false hot &&
+     !stuckDecide cfg 10000 (some 4000) false false hot &&
+     !stuckDecide cfg 10000 (some 4000) true true hot)
+  -- the run adds CPU time: a loop that gets 30 % of a core on a saturated machine
+  -- (measured: 72 busy processes on 24 cores) reaches 2 s of CPU after seven 1 s polls
+  let fold (ps : List (Bool × Bool × Nat × Nat)) : StuckRun :=
+    ps.foldl (fun run (i, f, w, c) => stuckStep cfg run i f w c) {}
+  let starved := List.replicate 7 (true, false, 1000, 300)
+  check r "QA9-302 stuck: a loop starved to 30 % of a core is still found"
+    (fold starved == { polls := 7, cpuMs := 2100 } &&
+     stuckDecide cfg 20000 (some 4000) true false (fold starved) &&
+     !stuckDecide cfg 20000 (some 4000) true false (fold (starved.take 6)))
+  check r "QA9-302 stuck: an idle worker on a busy machine never adds up"
+    (fold (List.replicate 600 (true, false, 3000, 20)) == {} &&
+     -- a short burst (a push, a GC) then quiet ends the run
+     fold [(true, false, 1000, 900), (true, false, 1000, 10)] == {} &&
+     -- busy, a request in flight, or a new worker (wall 0) end it too
+     fold [(true, false, 1000, 900), (false, false, 1000, 900)] == {} &&
+     fold [(true, false, 1000, 900), (true, true, 1000, 900)] == {} &&
+     fold [(true, false, 1000, 900), (true, false, 0, 0)] == {})
   check r "ps time parse"
     (parseCpuTime "0:01.23" == some 1230 && parseCpuTime " 12:00.5\n" == some 720500 &&
      parseCpuTime "1:02:03.45" == some 3723450 && parseCpuTime "1-00:00:00" == some 86400000)

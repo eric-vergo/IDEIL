@@ -293,8 +293,9 @@ class CrashTest(unittest.TestCase):
             src = f.read().replace("-- #eval loop 0", "#eval loop 0")
         with open(path, "w") as f:
             f.write(src)
-        # Round 6 X3: the watchdog's rule (Supervised.stuckDecide: idle, nothing in flight, two hot
-        # polls in a row, IDEIL_WORKER_STUCK_MS after the update) with a 1 s poll instead of the 3 s
+        # The watchdog's rule (Supervised.stuckDecide: idle, nothing in flight, 2 s of worker CPU
+        # time over two or more polls in a row, IDEIL_WORKER_STUCK_MS after the update; CPU time,
+        # so a loop starved by a loaded machine is still found) with a 1 s poll instead of the 3 s
         # default: the default needs 3 polls (9-12 s) and the test then sat at its 15 s timeout even
         # alone (14.5 s); the limits below are derived from the interval, with the same margin for all.
         poll_ms, stuck_ms = 1000, 3000
