@@ -309,7 +309,6 @@ def markOf (g : GitState) (p : System.FilePath) : Option GitMark :=
 
 end GitState
 
-
 /-- Why a git command failed, from its output: the first line git marks as the reason
 (`fatal:`, `error:`, `nothing to commit…`, `no changes added…`, `nothing added…`), else the
 last non-empty line (git prints the context first: `On branch …`), else `""`. -/
