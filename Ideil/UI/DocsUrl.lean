@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Core.Path
 /-!
 # Hosted documentation URLs (round 4 B4)

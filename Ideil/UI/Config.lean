@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Core.KeyValue
 import Ideil.Core.Num
 /-!
@@ -133,7 +137,6 @@ def ofText (t : String) : UIConfig := ofLines (Ideil.Core.KeyValue.lines t)
 def sidebarRange : Nat × Nat := (10, 200)
 def infoRange : Nat × Nat := (20, 300)
 def panelRange : Nat × Nat := (3, 100)
-
 
 /-- F-4 (QA6-406): every size in range (a hand-edited `infoWidth = 99999` would hide the
 infoview in every window and make F9 ask for a 100 016-column window). -/

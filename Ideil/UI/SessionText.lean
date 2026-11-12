@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.Config
 import Ideil.Core.KeyValue
 
@@ -17,8 +21,8 @@ root = /Users/me/proj
 active = 1
 sidebar = on
 sidebarWidth = 31
-tab = /Users/me/proj/A.lean	0	0	0
-tab = /Users/me/proj/B.lean	2	4	0
+tab = /Users/me/proj/A.lean     0       0       0
+tab = /Users/me/proj/B.lean     2       4       0
 ```
 
 The types live here, below `AppJob` / `AppMsg`; the reducer side (`Session.ofState`,

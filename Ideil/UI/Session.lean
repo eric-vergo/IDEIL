@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunTree
 import Ideil.UI.RunSplit  -- F-3 (QA8-317)
 import Ideil.Core.Num
@@ -79,7 +83,6 @@ def Session.ofState (s : State) : Option Session :=
                 window := s.pxGeom.map fun g => (g.winW, g.winH) }  -- F-3 (QA8-317)
 
 namespace State
-
 
 /-- The session's layout over the current one (unset fields keep theirs; sizes clamped as the
 UI config's are). -/
