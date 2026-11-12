@@ -21,42 +21,42 @@ shortTitle := "UI.Config"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Config +pending}
+{apiModule Ideil.UI.Config}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Config-types"
 %%%
 
-{apiDecl Ideil.UI.PanePts +pending}
+{apiDecl Ideil.UI.PanePts}
 
-{apiDecl Ideil.UI.UIConfig +pending}
+{apiDecl Ideil.UI.UIConfig}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Config-defs"
 %%%
 
-{apiDecl Ideil.UI.PanePts.keys +pending}
+{apiDecl Ideil.UI.PanePts.keys}
 
-{apiDecl Ideil.UI.PanePts.toLines +pending}
+{apiDecl Ideil.UI.PanePts.toLines}
 
-{apiDecl Ideil.UI.PanePts.read? +pending}
+{apiDecl Ideil.UI.PanePts.read?}
 
-{apiDecl Ideil.UI.PanePts.clamp +pending}
+{apiDecl Ideil.UI.PanePts.clamp}
 
-{apiDecl Ideil.UI.UIConfig.toLines +pending}
+{apiDecl Ideil.UI.UIConfig.toLines}
 
-{apiDecl Ideil.UI.UIConfig.toText +pending}
+{apiDecl Ideil.UI.UIConfig.toText}
 
-{apiDecl Ideil.UI.UIConfig.ofLines +pending}
+{apiDecl Ideil.UI.UIConfig.ofLines}
 
-{apiDecl Ideil.UI.UIConfig.ofText +pending}
+{apiDecl Ideil.UI.UIConfig.ofText}
 
-{apiDecl Ideil.UI.UIConfig.sidebarRange +pending}
+{apiDecl Ideil.UI.UIConfig.sidebarRange}
 
-{apiDecl Ideil.UI.UIConfig.infoRange +pending}
+{apiDecl Ideil.UI.UIConfig.infoRange}
 
-{apiDecl Ideil.UI.UIConfig.panelRange +pending}
+{apiDecl Ideil.UI.UIConfig.panelRange}
 
-{apiDecl Ideil.UI.UIConfig.clamp +pending}
+{apiDecl Ideil.UI.UIConfig.clamp}

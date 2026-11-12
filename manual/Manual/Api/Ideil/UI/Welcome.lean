@@ -21,56 +21,56 @@ shortTitle := "UI.Welcome"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Welcome +pending}
+{apiModule Ideil.UI.Welcome}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Welcome-types"
 %%%
 
-{apiDecl Ideil.UI.Welcome.Row +pending}
+{apiDecl Ideil.UI.Welcome.Row}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Welcome-defs"
 %%%
 
-{apiDecl Ideil.UI.Welcome.productLine +pending}
+{apiDecl Ideil.UI.Welcome.productLine}
 
-{apiDecl Ideil.UI.Welcome.actions +pending}
+{apiDecl Ideil.UI.Welcome.actions}
 
-{apiDecl Ideil.UI.Welcome.actionLabel +pending}
+{apiDecl Ideil.UI.Welcome.actionLabel}
 
-{apiDecl Ideil.UI.Welcome.selectable +pending}
+{apiDecl Ideil.UI.Welcome.selectable}
 
-{apiDecl Ideil.UI.Welcome.rows +pending}
+{apiDecl Ideil.UI.Welcome.rows}
 
-{apiDecl Ideil.UI.Welcome.items +pending}
+{apiDecl Ideil.UI.Welcome.items}
 
-{apiDecl Ideil.UI.Welcome.name +pending}
+{apiDecl Ideil.UI.Welcome.name}
 
-{apiDecl Ideil.UI.Welcome.label +pending}
+{apiDecl Ideil.UI.Welcome.label}
 
-{apiDecl Ideil.UI.Welcome.doc +pending}
+{apiDecl Ideil.UI.Welcome.doc}
 
-{apiDecl Ideil.UI.Welcome.area +pending}
+{apiDecl Ideil.UI.Welcome.area}
 
-{apiDecl Ideil.UI.Welcome.cols +pending}
+{apiDecl Ideil.UI.Welcome.cols}
 
-{apiDecl Ideil.UI.Welcome.selected +pending}
+{apiDecl Ideil.UI.Welcome.selected}
 
-{apiDecl Ideil.UI.Welcome.rowOfItem +pending}
+{apiDecl Ideil.UI.Welcome.rowOfItem}
 
-{apiDecl Ideil.UI.Welcome.top +pending}
+{apiDecl Ideil.UI.Welcome.top}
 
-{apiDecl Ideil.UI.Welcome.closeCol +pending}
+{apiDecl Ideil.UI.Welcome.closeCol}
 
-{apiDecl Ideil.UI.Welcome.rowAt +pending}
+{apiDecl Ideil.UI.Welcome.rowAt}
 
-{apiDecl Ideil.UI.Welcome.onRow +pending}
+{apiDecl Ideil.UI.Welcome.onRow}
 
-{apiDecl Ideil.UI.Welcome.onClose +pending}
+{apiDecl Ideil.UI.Welcome.onClose}
 
-{apiDecl Ideil.UI.Welcome.clickable +pending}
+{apiDecl Ideil.UI.Welcome.clickable}
 
-{apiDecl Ideil.UI.Welcome.draw +pending}
+{apiDecl Ideil.UI.Welcome.draw}

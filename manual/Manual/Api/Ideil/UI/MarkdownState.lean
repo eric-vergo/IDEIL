@@ -21,20 +21,20 @@ shortTitle := "UI.MarkdownState"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.MarkdownState +pending}
+{apiModule Ideil.UI.MarkdownState}
 
 # Types
 %%%
 tag := "api-Ideil.UI.MarkdownState-types"
 %%%
 
-{apiDecl Ideil.UI.MarkdownView +pending}
+{apiDecl Ideil.UI.MarkdownView}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.MarkdownState-defs"
 %%%
 
-{apiDecl Ideil.UI.DocKind.markdownSrc? +pending}
+{apiDecl Ideil.UI.DocKind.markdownSrc?}
 
-{apiDecl Ideil.UI.DocKind.isMarkdown +pending}
+{apiDecl Ideil.UI.DocKind.isMarkdown}

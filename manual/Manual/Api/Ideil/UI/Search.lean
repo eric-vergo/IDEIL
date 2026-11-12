@@ -21,44 +21,44 @@ shortTitle := "UI.Search"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Search +pending}
+{apiModule Ideil.UI.Search}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Search-types"
 %%%
 
-{apiDecl Ideil.UI.SearchPhase +pending}
+{apiDecl Ideil.UI.SearchPhase}
 
-{apiDecl Ideil.UI.SearchState +pending}
+{apiDecl Ideil.UI.SearchState}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Search-defs"
 %%%
 
-{apiDecl Ideil.UI.SearchState.toQuery +pending}
+{apiDecl Ideil.UI.SearchState.toQuery}
 
-{apiDecl Ideil.UI.Search.cap +pending}
+{apiDecl Ideil.UI.Search.cap}
 
-{apiDecl Ideil.UI.Search.mentionsWord +pending}
+{apiDecl Ideil.UI.Search.mentionsWord}
 
-{apiDecl Ideil.UI.Search.inLines +pending}
+{apiDecl Ideil.UI.Search.inLines}
 
-{apiDecl Ideil.UI.Search.sortHits +pending}
+{apiDecl Ideil.UI.Search.sortHits}
 
-{apiDecl Ideil.UI.Search.merge +pending}
+{apiDecl Ideil.UI.Search.merge}
 
-{apiDecl Ideil.UI.Search.fileCount +pending}
+{apiDecl Ideil.UI.Search.fileCount}
 
-{apiDecl Ideil.UI.Search.byFile +pending}
+{apiDecl Ideil.UI.Search.byFile}
 
-{apiDecl Ideil.UI.Search.replaceHits +pending}
+{apiDecl Ideil.UI.Search.replaceHits}
 
-{apiDecl Ideil.UI.Search.row +pending}
+{apiDecl Ideil.UI.Search.row}
 
-{apiDecl Ideil.UI.Search.label +pending}
+{apiDecl Ideil.UI.Search.label}
 
-{apiDecl Ideil.UI.Search.declaredName? +pending}
+{apiDecl Ideil.UI.Search.declaredName?}
 
-{apiDecl Ideil.UI.Search.declLine? +pending}
+{apiDecl Ideil.UI.Search.declLine?}

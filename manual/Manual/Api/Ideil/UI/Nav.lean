@@ -21,34 +21,34 @@ shortTitle := "UI.Nav"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Nav +pending}
+{apiModule Ideil.UI.Nav}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Nav-types"
 %%%
 
-{apiDecl Ideil.UI.NavLoc +pending}
+{apiDecl Ideil.UI.NavLoc}
 
-{apiDecl Ideil.UI.NavStack +pending}
+{apiDecl Ideil.UI.NavStack}
 
-{apiDecl Ideil.UI.UILocation +pending}
+{apiDecl Ideil.UI.UILocation}
 
-{apiDecl Ideil.UI.UISymbol +pending}
+{apiDecl Ideil.UI.UISymbol}
 
-{apiDecl Ideil.UI.UITextEdit +pending}
+{apiDecl Ideil.UI.UITextEdit}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Nav-defs"
 %%%
 
-{apiDecl Ideil.UI.NavStack.cap +pending}
+{apiDecl Ideil.UI.NavStack.cap}
 
-{apiDecl Ideil.UI.NavStack.push +pending}
+{apiDecl Ideil.UI.NavStack.push}
 
-{apiDecl Ideil.UI.NavStack.goBack +pending}
+{apiDecl Ideil.UI.NavStack.goBack}
 
-{apiDecl Ideil.UI.NavStack.goForward +pending}
+{apiDecl Ideil.UI.NavStack.goForward}
 
-{apiDecl Ideil.UI.applyTextEdits +pending}
+{apiDecl Ideil.UI.applyTextEdits}

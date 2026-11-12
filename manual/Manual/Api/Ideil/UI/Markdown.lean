@@ -21,64 +21,64 @@ shortTitle := "UI.Markdown"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Markdown +pending}
+{apiModule Ideil.UI.Markdown}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Markdown-types"
 %%%
 
-{apiDecl Ideil.UI.Markdown.Block +pending}
+{apiDecl Ideil.UI.Markdown.Block}
 
-{apiDecl Ideil.UI.Markdown.MathInl +pending}
+{apiDecl Ideil.UI.Markdown.MathInl}
 
-{apiDecl Ideil.UI.Markdown.LB +pending}
+{apiDecl Ideil.UI.Markdown.LB}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Markdown-defs"
 %%%
 
-{apiDecl Ideil.UI.Markdown.decodeEntities +pending}
+{apiDecl Ideil.UI.Markdown.decodeEntities}
 
-{apiDecl Ideil.UI.Markdown.parse +pending}
+{apiDecl Ideil.UI.Markdown.parse}
 
-{apiDecl Ideil.UI.Markdown.MathLook +pending}
+{apiDecl Ideil.UI.Markdown.MathLook}
 
-{apiDecl Ideil.UI.Markdown.mathMark0 +pending}
+{apiDecl Ideil.UI.Markdown.mathMark0}
 
-{apiDecl Ideil.UI.Markdown.mathIdx? +pending}
+{apiDecl Ideil.UI.Markdown.mathIdx?}
 
-{apiDecl Ideil.UI.Markdown.formulas +pending}
+{apiDecl Ideil.UI.Markdown.formulas}
 
-{apiDecl Ideil.UI.Markdown.markMath +pending}
+{apiDecl Ideil.UI.Markdown.markMath}
 
-{apiDecl Ideil.UI.Markdown.LB.add +pending}
+{apiDecl Ideil.UI.Markdown.LB.add}
 
-{apiDecl Ideil.UI.Markdown.LB.text +pending}
+{apiDecl Ideil.UI.Markdown.LB.text}
 
-{apiDecl Ideil.UI.Markdown.LB.math +pending}
+{apiDecl Ideil.UI.Markdown.LB.math}
 
-{apiDecl Ideil.UI.Markdown.LB.textMath +pending}
+{apiDecl Ideil.UI.Markdown.LB.textMath}
 
-{apiDecl Ideil.UI.Markdown.LB.inl +pending}
+{apiDecl Ideil.UI.Markdown.LB.inl}
 
-{apiDecl Ideil.UI.Markdown.plainOf +pending}
+{apiDecl Ideil.UI.Markdown.plainOf}
 
-{apiDecl Ideil.UI.Markdown.slug +pending}
+{apiDecl Ideil.UI.Markdown.slug}
 
-{apiDecl Ideil.UI.Markdown.leanSegs +pending}
+{apiDecl Ideil.UI.Markdown.leanSegs}
 
-{apiDecl Ideil.UI.Markdown.blockLines +pending}
+{apiDecl Ideil.UI.Markdown.blockLines}
 
-{apiDecl Ideil.UI.Markdown.render +pending}
+{apiDecl Ideil.UI.Markdown.render}
 
-{apiDecl Ideil.UI.Markdown.renderPlain +pending}
+{apiDecl Ideil.UI.Markdown.renderPlain}
 
-{apiDecl Ideil.UI.Markdown.headingToggles +pending}
+{apiDecl Ideil.UI.Markdown.headingToggles}
 
-{apiDecl Ideil.UI.Markdown.rowLines +pending}
+{apiDecl Ideil.UI.Markdown.rowLines}
 
-{apiDecl Ideil.UI.Markdown.anchorBlock? +pending}
+{apiDecl Ideil.UI.Markdown.anchorBlock?}
 
-{apiDecl Ideil.UI.Markdown.headingLevels +pending}
+{apiDecl Ideil.UI.Markdown.headingLevels}

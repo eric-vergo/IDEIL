@@ -21,36 +21,36 @@ shortTitle := "UI.Highlight"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Highlight +pending}
+{apiModule Ideil.UI.Highlight}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Highlight-types"
 %%%
 
-{apiDecl Ideil.UI.SemLines +pending}
+{apiDecl Ideil.UI.SemLines}
 
-{apiDecl Ideil.UI.HighlightCache +pending}
+{apiDecl Ideil.UI.HighlightCache}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Highlight-defs"
 %%%
 
-{apiDecl Ideil.UI.StaleLines.index? +pending}
+{apiDecl Ideil.UI.StaleLines.index?}
 
-{apiDecl Ideil.UI.SemLines.forLine +pending}
+{apiDecl Ideil.UI.SemLines.forLine}
 
-{apiDecl Ideil.UI.HighlightCache.invalidateFrom +pending}
+{apiDecl Ideil.UI.HighlightCache.invalidateFrom}
 
-{apiDecl Ideil.UI.HighlightCache.ensure +pending}
+{apiDecl Ideil.UI.HighlightCache.ensure}
 
-{apiDecl Ideil.UI.HighlightCache.forLang +pending}
+{apiDecl Ideil.UI.HighlightCache.forLang}
 
-{apiDecl Ideil.UI.HighlightCache.startState +pending}
+{apiDecl Ideil.UI.HighlightCache.startState}
 
-{apiDecl Ideil.UI.HighlightCache.startOfLean +pending}
+{apiDecl Ideil.UI.HighlightCache.startOfLean}
 
-{apiDecl Ideil.UI.HighlightCache.startOf +pending}
+{apiDecl Ideil.UI.HighlightCache.startOf}
 
-{apiDecl Ideil.UI.HighlightCache.spansFor? +pending}
+{apiDecl Ideil.UI.HighlightCache.spansFor?}

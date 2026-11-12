@@ -21,32 +21,32 @@ shortTitle := "UI.DeclStatus"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.DeclStatus +pending}
+{apiModule Ideil.UI.DeclStatus}
 
 # Types
 %%%
 tag := "api-Ideil.UI.DeclStatus-types"
 %%%
 
-{apiDecl Ideil.UI.UIDeclState +pending}
+{apiDecl Ideil.UI.UIDeclState}
 
-{apiDecl Ideil.UI.UIKernelState +pending}
+{apiDecl Ideil.UI.UIKernelState}
 
-{apiDecl Ideil.UI.UIDeclStatus +pending}
+{apiDecl Ideil.UI.UIDeclStatus}
 
-{apiDecl Ideil.UI.UIDeclStatuses +pending}
+{apiDecl Ideil.UI.UIDeclStatuses}
 
-{apiDecl Ideil.UI.UIAuditDecl +pending}
+{apiDecl Ideil.UI.UIAuditDecl}
 
-{apiDecl Ideil.UI.KernelFacts +pending}
+{apiDecl Ideil.UI.KernelFacts}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.DeclStatus-defs"
 %%%
 
-{apiDecl Ideil.UI.UIDeclStatuses.atLine +pending}
+{apiDecl Ideil.UI.UIDeclStatuses.atLine}
 
-{apiDecl Ideil.UI.kernelStateOf +pending}
+{apiDecl Ideil.UI.kernelStateOf}
 
-{apiDecl Ideil.UI.UIDeclStatuses.mergeKernel +pending}
+{apiDecl Ideil.UI.UIDeclStatuses.mergeKernel}

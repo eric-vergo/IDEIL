@@ -21,42 +21,42 @@ shortTitle := "UI.UiText"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.UiText +pending}
+{apiModule Ideil.UI.UiText}
 
 # Types
 %%%
 tag := "api-Ideil.UI.UiText-types"
 %%%
 
-{apiDecl Ideil.UI.UiFace +pending}
+{apiDecl Ideil.UI.UiFace}
 
-{apiDecl Ideil.UI.UiMetrics +pending}
+{apiDecl Ideil.UI.UiMetrics}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.UiText-defs"
 %%%
 
-{apiDecl Ideil.UI.UiMetrics.faceKeys +pending}
+{apiDecl Ideil.UI.UiMetrics.faceKeys}
 
-{apiDecl Ideil.UI.UiMetrics.extraChars +pending}
+{apiDecl Ideil.UI.UiMetrics.extraChars}
 
-{apiDecl Ideil.UI.UiMetrics.chars +pending}
+{apiDecl Ideil.UI.UiMetrics.chars}
 
-{apiDecl Ideil.UI.UiMetrics.indexOf +pending}
+{apiDecl Ideil.UI.UiMetrics.indexOf}
 
-{apiDecl Ideil.UI.UiMetrics.defaultAdvance +pending}
+{apiDecl Ideil.UI.UiMetrics.defaultAdvance}
 
-{apiDecl Ideil.UI.UiMetrics.face? +pending}
+{apiDecl Ideil.UI.UiMetrics.face?}
 
-{apiDecl Ideil.UI.UiMetrics.advance +pending}
+{apiDecl Ideil.UI.UiMetrics.advance}
 
-{apiDecl Ideil.UI.UiMetrics.width +pending}
+{apiDecl Ideil.UI.UiMetrics.width}
 
-{apiDecl Ideil.UI.UiMetrics.widthPt +pending}
+{apiDecl Ideil.UI.UiMetrics.widthPt}
 
-{apiDecl Ideil.UI.UiMetrics.lineBox +pending}
+{apiDecl Ideil.UI.UiMetrics.lineBox}
 
-{apiDecl Ideil.UI.UiMetrics.ellipsize +pending}
+{apiDecl Ideil.UI.UiMetrics.ellipsize}
 
-{apiDecl Ideil.UI.UiMetrics.faceOf +pending}
+{apiDecl Ideil.UI.UiMetrics.faceOf}

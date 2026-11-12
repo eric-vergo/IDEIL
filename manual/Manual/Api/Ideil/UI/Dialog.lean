@@ -21,40 +21,40 @@ shortTitle := "UI.Dialog"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Dialog +pending}
+{apiModule Ideil.UI.Dialog}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Dialog-types"
 %%%
 
-{apiDecl Ideil.UI.DialogAction +pending}
+{apiDecl Ideil.UI.DialogAction}
 
-{apiDecl Ideil.UI.Dialog +pending}
+{apiDecl Ideil.UI.Dialog}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Dialog-defs"
 %%%
 
-{apiDecl Ideil.UI.Dialog.buttonLabels +pending}
+{apiDecl Ideil.UI.Dialog.buttonLabels}
 
-{apiDecl Ideil.UI.Dialog.buttonsWidth +pending}
+{apiDecl Ideil.UI.Dialog.buttonsWidth}
 
-{apiDecl Ideil.UI.Dialog.rect +pending}
+{apiDecl Ideil.UI.Dialog.rect}
 
-{apiDecl Ideil.UI.Dialog.buttonCells +pending}
+{apiDecl Ideil.UI.Dialog.buttonCells}
 
-{apiDecl Ideil.UI.Dialog.buttonRow +pending}
+{apiDecl Ideil.UI.Dialog.buttonRow}
 
-{apiDecl Ideil.UI.Dialog.buttonAt +pending}
+{apiDecl Ideil.UI.Dialog.buttonAt}
 
-{apiDecl Ideil.UI.Dialog.cancelIdx +pending}
+{apiDecl Ideil.UI.Dialog.cancelIdx}
 
-{apiDecl Ideil.UI.Dialog.moveSel +pending}
+{apiDecl Ideil.UI.Dialog.moveSel}
 
-{apiDecl Ideil.UI.Dialog.selected +pending}
+{apiDecl Ideil.UI.Dialog.selected}
 
-{apiDecl Ideil.UI.Dialog.keyButton? +pending}
+{apiDecl Ideil.UI.Dialog.keyButton?}
 
-{apiDecl Ideil.UI.Dialog.draw +pending}
+{apiDecl Ideil.UI.Dialog.draw}

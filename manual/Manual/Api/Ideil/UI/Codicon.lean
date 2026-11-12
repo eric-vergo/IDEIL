@@ -21,43 +21,43 @@ shortTitle := "UI.Codicon"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Codicon +pending}
+{apiModule Ideil.UI.Codicon}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Codicon-defs"
 %%%
 
-{apiDecl Ideil.UI.Codicon.table +pending}
+{apiDecl Ideil.UI.Codicon.table}
 
-{apiDecl Ideil.UI.Codicon.cp? +pending}
+{apiDecl Ideil.UI.Codicon.cp?}
 
-{apiDecl Ideil.UI.Codicon.cp +pending}
+{apiDecl Ideil.UI.Codicon.cp}
 
-{apiDecl Ideil.UI.Codicon.gitBranch +pending}
+{apiDecl Ideil.UI.Codicon.gitBranch}
 
-{apiDecl Ideil.UI.Codicon.error +pending}
+{apiDecl Ideil.UI.Codicon.error}
 
-{apiDecl Ideil.UI.Codicon.warning +pending}
+{apiDecl Ideil.UI.Codicon.warning}
 
-{apiDecl Ideil.UI.Codicon.check +pending}
+{apiDecl Ideil.UI.Codicon.check}
 
-{apiDecl Ideil.UI.Codicon.close +pending}
+{apiDecl Ideil.UI.Codicon.close}
 
-{apiDecl Ideil.UI.Codicon.bell +pending}
+{apiDecl Ideil.UI.Codicon.bell}
 
-{apiDecl Ideil.UI.Codicon.book +pending}
+{apiDecl Ideil.UI.Codicon.book}
 
-{apiDecl Ideil.UI.Codicon.gear +pending}
+{apiDecl Ideil.UI.Codicon.gear}
 
-{apiDecl Ideil.UI.Codicon.chevronRight +pending}
+{apiDecl Ideil.UI.Codicon.chevronRight}
 
-{apiDecl Ideil.UI.Codicon.chevronDown +pending}
+{apiDecl Ideil.UI.Codicon.chevronDown}
 
-{apiDecl Ideil.UI.Codicon.files +pending}
+{apiDecl Ideil.UI.Codicon.files}
 
-{apiDecl Ideil.UI.Codicon.search +pending}
+{apiDecl Ideil.UI.Codicon.search}
 
-{apiDecl Ideil.UI.Codicon.sourceControl +pending}
+{apiDecl Ideil.UI.Codicon.sourceControl}
 
-{apiDecl Ideil.UI.Codicon.circleFilled +pending}
+{apiDecl Ideil.UI.Codicon.circleFilled}

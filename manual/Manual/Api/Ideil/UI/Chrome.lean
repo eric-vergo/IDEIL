@@ -21,66 +21,66 @@ shortTitle := "UI.Chrome"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Chrome +pending}
+{apiModule Ideil.UI.Chrome}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Chrome-types"
 %%%
 
-{apiDecl Ideil.UI.Chrome.MarkKind +pending}
+{apiDecl Ideil.UI.Chrome.MarkKind}
 
-{apiDecl Ideil.UI.Chrome.Crumb +pending}
+{apiDecl Ideil.UI.Chrome.Crumb}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Chrome-defs"
 %%%
 
-{apiDecl Ideil.UI.Chrome.declGlyph +pending}
+{apiDecl Ideil.UI.Chrome.declGlyph}
 
-{apiDecl Ideil.UI.Chrome.declAt +pending}
+{apiDecl Ideil.UI.Chrome.declAt}
 
-{apiDecl Ideil.UI.Chrome.declMark +pending}
+{apiDecl Ideil.UI.Chrome.declMark}
 
-{apiDecl Ideil.UI.Chrome.markStyle +pending}
+{apiDecl Ideil.UI.Chrome.markStyle}
 
-{apiDecl Ideil.UI.Chrome.sep +pending}
+{apiDecl Ideil.UI.Chrome.sep}
 
-{apiDecl Ideil.UI.Chrome.enclosingSymbols +pending}
+{apiDecl Ideil.UI.Chrome.enclosingSymbols}
 
-{apiDecl Ideil.UI.Chrome.breadcrumbParts +pending}
+{apiDecl Ideil.UI.Chrome.breadcrumbParts}
 
-{apiDecl Ideil.UI.Chrome.breadcrumbLayout +pending}
+{apiDecl Ideil.UI.Chrome.breadcrumbLayout}
 
-{apiDecl Ideil.UI.Chrome.crumbAt +pending}
+{apiDecl Ideil.UI.Chrome.crumbAt}
 
-{apiDecl Ideil.UI.Chrome.outlineRows +pending}
+{apiDecl Ideil.UI.Chrome.outlineRows}
 
-{apiDecl Ideil.UI.Chrome.outlineRect +pending}
+{apiDecl Ideil.UI.Chrome.outlineRect}
 
-{apiDecl Ideil.UI.Chrome.currentSymbol? +pending}
+{apiDecl Ideil.UI.Chrome.currentSymbol?}
 
-{apiDecl Ideil.UI.Chrome.outlineScroll +pending}
+{apiDecl Ideil.UI.Chrome.outlineScroll}
 
-{apiDecl Ideil.UI.Chrome.symbolRow +pending}
+{apiDecl Ideil.UI.Chrome.symbolRow}
 
-{apiDecl Ideil.UI.Chrome.indentOf +pending}
+{apiDecl Ideil.UI.Chrome.indentOf}
 
-{apiDecl Ideil.UI.Chrome.indentGuideCols +pending}
+{apiDecl Ideil.UI.Chrome.indentGuideCols}
 
-{apiDecl Ideil.UI.Chrome.problemCounts +pending}
+{apiDecl Ideil.UI.Chrome.problemCounts}
 
-{apiDecl Ideil.UI.Chrome.bpOf +pending}
+{apiDecl Ideil.UI.Chrome.bpOf}
 
-{apiDecl Ideil.UI.Chrome.blueprintItem +pending}
+{apiDecl Ideil.UI.Chrome.blueprintItem}
 
-{apiDecl Ideil.UI.Chrome.blueprintPlain +pending}
+{apiDecl Ideil.UI.Chrome.blueprintPlain}
 
-{apiDecl Ideil.UI.Chrome.sorryItem +pending}
+{apiDecl Ideil.UI.Chrome.sorryItem}
 
-{apiDecl Ideil.UI.Chrome.statusLeft +pending}
+{apiDecl Ideil.UI.Chrome.statusLeft}
 
-{apiDecl Ideil.UI.Chrome.vsFileSize +pending}
+{apiDecl Ideil.UI.Chrome.vsFileSize}
 
-{apiDecl Ideil.UI.Chrome.statusRightParts +pending}
+{apiDecl Ideil.UI.Chrome.statusRightParts}

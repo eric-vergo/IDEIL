@@ -21,13 +21,13 @@ shortTitle := "UI.SearchHit"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.SearchHit +pending}
+{apiModule Ideil.UI.SearchHit}
 
 # Types
 %%%
 tag := "api-Ideil.UI.SearchHit-types"
 %%%
 
-{apiDecl Ideil.UI.SearchHit +pending}
+{apiDecl Ideil.UI.SearchHit}
 
-{apiDecl Ideil.UI.SorryHit +pending}
+{apiDecl Ideil.UI.SorryHit}

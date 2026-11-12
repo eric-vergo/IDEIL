@@ -21,15 +21,15 @@ shortTitle := "UI.CellHelp"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.CellHelp +pending}
+{apiModule Ideil.UI.CellHelp}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.CellHelp-defs"
 %%%
 
-{apiDecl Ideil.UI.CellHelp.rect +pending}
+{apiDecl Ideil.UI.CellHelp.rect}
 
-{apiDecl Ideil.UI.CellHelp.cellHits +pending}
+{apiDecl Ideil.UI.CellHelp.cellHits}
 
-{apiDecl Ideil.UI.CellHelp.cells +pending}
+{apiDecl Ideil.UI.CellHelp.cells}

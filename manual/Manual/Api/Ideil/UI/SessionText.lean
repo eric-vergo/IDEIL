@@ -21,34 +21,34 @@ shortTitle := "UI.SessionText"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.SessionText +pending}
+{apiModule Ideil.UI.SessionText}
 
 # Types
 %%%
 tag := "api-Ideil.UI.SessionText-types"
 %%%
 
-{apiDecl Ideil.UI.SessionTab +pending}
+{apiDecl Ideil.UI.SessionTab}
 
-{apiDecl Ideil.UI.Session +pending}
+{apiDecl Ideil.UI.Session}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.SessionText-defs"
 %%%
 
-{apiDecl Ideil.UI.Session.tabLine +pending}
+{apiDecl Ideil.UI.Session.tabLine}
 
-{apiDecl Ideil.UI.Session.toLines +pending}
+{apiDecl Ideil.UI.Session.toLines}
 
-{apiDecl Ideil.UI.Session.toText +pending}
+{apiDecl Ideil.UI.Session.toText}
 
-{apiDecl Ideil.UI.Session.splitKV +pending}
+{apiDecl Ideil.UI.Session.splitKV}
 
-{apiDecl Ideil.UI.Session.parseTab? +pending}
+{apiDecl Ideil.UI.Session.parseTab?}
 
-{apiDecl Ideil.UI.Session.ofLines +pending}
+{apiDecl Ideil.UI.Session.ofLines}
 
-{apiDecl Ideil.UI.Session.ofText +pending}
+{apiDecl Ideil.UI.Session.ofText}
 
-{apiDecl Ideil.UI.Session.ignoreReason +pending}
+{apiDecl Ideil.UI.Session.ignoreReason}

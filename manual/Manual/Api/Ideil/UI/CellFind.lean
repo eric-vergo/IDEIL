@@ -21,19 +21,19 @@ shortTitle := "UI.CellFind"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.CellFind +pending}
+{apiModule Ideil.UI.CellFind}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.CellFind-defs"
 %%%
 
-{apiDecl Ideil.UI.CellFind.labelW +pending}
+{apiDecl Ideil.UI.CellFind.labelW}
 
-{apiDecl Ideil.UI.CellFind.buttonsW +pending}
+{apiDecl Ideil.UI.CellFind.buttonsW}
 
-{apiDecl Ideil.UI.CellFind.cellHits +pending}
+{apiDecl Ideil.UI.CellFind.cellHits}
 
-{apiDecl Ideil.UI.CellFind.showsCount +pending}
+{apiDecl Ideil.UI.CellFind.showsCount}
 
-{apiDecl Ideil.UI.CellFind.cells +pending}
+{apiDecl Ideil.UI.CellFind.cells}

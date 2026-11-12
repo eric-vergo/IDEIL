@@ -21,27 +21,25 @@ shortTitle := "UI.MathView"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.MathView +pending}
+{apiModule Ideil.UI.MathView}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.MathView-defs"
 %%%
 
-{apiDecl Ideil.UI.State.mathKeep +pending}
+{apiDecl Ideil.UI.State.mathKeep}
 
-{apiDecl Ideil.UI.State.mathVisible +pending}
+{apiDecl Ideil.UI.State.mathVisible}
 
-{apiDecl Ideil.UI.State.mathPreviewTab +pending}
+{apiDecl Ideil.UI.State.mathPreviewTab}
 
-{apiDecl Ideil.UI.State.mathRequests +pending}
+{apiDecl Ideil.UI.State.mathRequests}
 
-{apiDecl Ideil.UI.State.mathResults +pending}
+{apiDecl Ideil.UI.State.mathResults}
 
-{apiDecl Ideil.UI.State.mathSpanAtCell? +pending}
+{apiDecl Ideil.UI.State.mathSpanAtCell?}
 
-{apiDecl Ideil.UI.State.mathSource +pending}
+{apiDecl Ideil.UI.State.mathSource}
 
-{apiDecl Ideil.UI.State.mathHover? +pending}
-
-{apiDecl Ideil.UI.State.mdLook +pending}
+{apiDecl Ideil.UI.State.mathHover?}

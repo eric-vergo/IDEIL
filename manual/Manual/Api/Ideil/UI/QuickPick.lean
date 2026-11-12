@@ -21,80 +21,80 @@ shortTitle := "UI.QuickPick"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.QuickPick +pending}
+{apiModule Ideil.UI.QuickPick}
 
 # Types
 %%%
 tag := "api-Ideil.UI.QuickPick-types"
 %%%
 
-{apiDecl Ideil.UI.QuickPick.Mode +pending}
+{apiDecl Ideil.UI.QuickPick.Mode}
 
-{apiDecl Ideil.UI.PickAction +pending}
+{apiDecl Ideil.UI.PickAction}
 
-{apiDecl Ideil.UI.PickItem +pending}
+{apiDecl Ideil.UI.PickItem}
 
-{apiDecl Ideil.UI.PickGeo +pending}
+{apiDecl Ideil.UI.PickGeo}
 
-{apiDecl Ideil.UI.QuickPickState +pending}
+{apiDecl Ideil.UI.QuickPickState}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.QuickPick-defs"
 %%%
 
-{apiDecl Ideil.UI.QuickPick.Mode.tag +pending}
+{apiDecl Ideil.UI.QuickPick.Mode.tag}
 
-{apiDecl Ideil.UI.QuickPick.maxRows +pending}
+{apiDecl Ideil.UI.QuickPick.maxRows}
 
-{apiDecl Ideil.UI.QuickPick.commandsTitle +pending}
+{apiDecl Ideil.UI.QuickPick.commandsTitle}
 
-{apiDecl Ideil.UI.QuickPick.commandItems +pending}
+{apiDecl Ideil.UI.QuickPick.commandItems}
 
-{apiDecl Ideil.UI.QuickPick.parseLine +pending}
+{apiDecl Ideil.UI.QuickPick.parseLine}
 
-{apiDecl Ideil.UI.QuickPickState.effMode +pending}
+{apiDecl Ideil.UI.QuickPickState.effMode}
 
-{apiDecl Ideil.UI.QuickPickState.filterText +pending}
+{apiDecl Ideil.UI.QuickPickState.filterText}
 
-{apiDecl Ideil.UI.QuickPickState.title +pending}
+{apiDecl Ideil.UI.QuickPickState.title}
 
-{apiDecl Ideil.UI.QuickPickState.emptyText +pending}
+{apiDecl Ideil.UI.QuickPickState.emptyText}
 
-{apiDecl Ideil.UI.QuickPickState.lineTarget? +pending}
+{apiDecl Ideil.UI.QuickPickState.lineTarget?}
 
-{apiDecl Ideil.UI.QuickPickState.pathSplit +pending}
+{apiDecl Ideil.UI.QuickPickState.pathSplit}
 
-{apiDecl Ideil.UI.QuickPickState.pathRows +pending}
+{apiDecl Ideil.UI.QuickPickState.pathRows}
 
-{apiDecl Ideil.UI.QuickPickState.refresh +pending}
+{apiDecl Ideil.UI.QuickPickState.refresh}
 
-{apiDecl Ideil.UI.QuickPickState.selected? +pending}
+{apiDecl Ideil.UI.QuickPickState.selected?}
 
-{apiDecl Ideil.UI.QuickPickState.itemRows +pending}
+{apiDecl Ideil.UI.QuickPickState.itemRows}
 
-{apiDecl Ideil.UI.QuickPickState.moveSel +pending}
+{apiDecl Ideil.UI.QuickPickState.moveSel}
 
-{apiDecl Ideil.UI.QuickPickState.rect +pending}
+{apiDecl Ideil.UI.QuickPickState.rect}
 
-{apiDecl Ideil.UI.QuickPickState.wrapWords +pending}
+{apiDecl Ideil.UI.QuickPickState.wrapWords}
 
-{apiDecl Ideil.UI.QuickPickState.anchoredTitleRows +pending}
+{apiDecl Ideil.UI.QuickPickState.anchoredTitleRows}
 
-{apiDecl Ideil.UI.QuickPickState.anchoredRect +pending}
+{apiDecl Ideil.UI.QuickPickState.anchoredRect}
 
-{apiDecl Ideil.UI.QuickPickState.geometry +pending}
+{apiDecl Ideil.UI.QuickPickState.geometry}
 
-{apiDecl Ideil.UI.PickGeo.closeCol +pending}
+{apiDecl Ideil.UI.PickGeo.closeCol}
 
-{apiDecl Ideil.UI.QuickPickState.rowAt +pending}
+{apiDecl Ideil.UI.QuickPickState.rowAt}
 
-{apiDecl Ideil.UI.QuickPickState.scrollBy +pending}
+{apiDecl Ideil.UI.QuickPickState.scrollBy}
 
-{apiDecl Ideil.UI.QuickPickState.drawItem +pending}
+{apiDecl Ideil.UI.QuickPickState.drawItem}
 
-{apiDecl Ideil.UI.QuickPickState.drawAnchored +pending}
+{apiDecl Ideil.UI.QuickPickState.drawAnchored}
 
-{apiDecl Ideil.UI.QuickPickState.drawCursor +pending}
+{apiDecl Ideil.UI.QuickPickState.drawCursor}
 
-{apiDecl Ideil.UI.QuickPick.draw +pending}
+{apiDecl Ideil.UI.QuickPick.draw}

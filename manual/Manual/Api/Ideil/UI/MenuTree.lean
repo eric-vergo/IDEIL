@@ -21,30 +21,30 @@ shortTitle := "UI.MenuTree"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.MenuTree +pending}
+{apiModule Ideil.UI.MenuTree}
 
 # Types
 %%%
 tag := "api-Ideil.UI.MenuTree-types"
 %%%
 
-{apiDecl Ideil.UI.MenuDef +pending}
+{apiDecl Ideil.UI.MenuDef}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.MenuTree-defs"
 %%%
 
-{apiDecl Ideil.UI.MenuTree.menus +pending}
+{apiDecl Ideil.UI.MenuTree.menus}
 
-{apiDecl Ideil.UI.MenuTree.names +pending}
+{apiDecl Ideil.UI.MenuTree.names}
 
-{apiDecl Ideil.UI.MenuTree.entries +pending}
+{apiDecl Ideil.UI.MenuTree.entries}
 
-{apiDecl Ideil.UI.MenuTree.guiEntries +pending}
+{apiDecl Ideil.UI.MenuTree.guiEntries}
 
-{apiDecl Ideil.UI.MenuTree.items +pending}
+{apiDecl Ideil.UI.MenuTree.items}
 
-{apiDecl Ideil.UI.MenuTree.topItems +pending}
+{apiDecl Ideil.UI.MenuTree.topItems}
 
-{apiDecl Ideil.UI.MenuTree.commands +pending}
+{apiDecl Ideil.UI.MenuTree.commands}

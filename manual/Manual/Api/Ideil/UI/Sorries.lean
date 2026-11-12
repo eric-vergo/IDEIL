@@ -21,31 +21,31 @@ shortTitle := "UI.Sorries"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Sorries +pending}
+{apiModule Ideil.UI.Sorries}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Sorries-defs"
 %%%
 
-{apiDecl Ideil.UI.Sorries.scanLines +pending}
+{apiDecl Ideil.UI.Sorries.scanLines}
 
-{apiDecl Ideil.UI.Sorries.declName? +pending}
+{apiDecl Ideil.UI.Sorries.declName?}
 
-{apiDecl Ideil.UI.Sorries.declBefore +pending}
+{apiDecl Ideil.UI.Sorries.declBefore}
 
-{apiDecl Ideil.UI.Sorries.rowText +pending}
+{apiDecl Ideil.UI.Sorries.rowText}
 
-{apiDecl Ideil.UI.Sorries.rowOf +pending}
+{apiDecl Ideil.UI.Sorries.rowOf}
 
-{apiDecl Ideil.UI.Sorries.sortRows +pending}
+{apiDecl Ideil.UI.Sorries.sortRows}
 
-{apiDecl Ideil.UI.Sorries.diskRows +pending}
+{apiDecl Ideil.UI.Sorries.diskRows}
 
-{apiDecl Ideil.UI.Sorries.openLeanDocs +pending}
+{apiDecl Ideil.UI.Sorries.openLeanDocs}
 
-{apiDecl Ideil.UI.Sorries.mergeSorries +pending}
+{apiDecl Ideil.UI.Sorries.mergeSorries}
 
-{apiDecl Ideil.UI.Sorries.sorryCount +pending}
+{apiDecl Ideil.UI.Sorries.sorryCount}
 
-{apiDecl Ideil.UI.Sorries.statusItem +pending}
+{apiDecl Ideil.UI.Sorries.statusItem}

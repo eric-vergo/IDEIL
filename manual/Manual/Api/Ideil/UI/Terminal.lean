@@ -21,36 +21,36 @@ shortTitle := "UI.Terminal"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Terminal +pending}
+{apiModule Ideil.UI.Terminal}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Terminal-types"
 %%%
 
-{apiDecl Ideil.UI.TerminalState +pending}
+{apiDecl Ideil.UI.TerminalState}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Terminal-defs"
 %%%
 
-{apiDecl Ideil.UI.Terminal.bodyRect +pending}
+{apiDecl Ideil.UI.Terminal.bodyRect}
 
-{apiDecl Ideil.UI.Terminal.keyBytes +pending}
+{apiDecl Ideil.UI.Terminal.keyBytes}
 
-{apiDecl Ideil.UI.Terminal.exitLine +pending}
+{apiDecl Ideil.UI.Terminal.exitLine}
 
-{apiDecl Ideil.UI.Terminal.scrollMarker +pending}
+{apiDecl Ideil.UI.Terminal.scrollMarker}
 
-{apiDecl Ideil.UI.Terminal.selRange +pending}
+{apiDecl Ideil.UI.Terminal.selRange}
 
-{apiDecl Ideil.UI.Terminal.inSel +pending}
+{apiDecl Ideil.UI.Terminal.inSel}
 
-{apiDecl Ideil.UI.Terminal.clearSel +pending}
+{apiDecl Ideil.UI.Terminal.clearSel}
 
-{apiDecl Ideil.UI.Terminal.selText +pending}
+{apiDecl Ideil.UI.Terminal.selText}
 
-{apiDecl Ideil.UI.Terminal.draw +pending}
+{apiDecl Ideil.UI.Terminal.draw}
 
-{apiDecl Ideil.UI.Terminal.cursor? +pending}
+{apiDecl Ideil.UI.Terminal.cursor?}

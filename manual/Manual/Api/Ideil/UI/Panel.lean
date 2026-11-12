@@ -21,70 +21,70 @@ shortTitle := "UI.Panel"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Panel +pending}
+{apiModule Ideil.UI.Panel}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Panel-types"
 %%%
 
-{apiDecl Ideil.UI.PanelTab +pending}
+{apiDecl Ideil.UI.PanelTab}
 
-{apiDecl Ideil.UI.Problem +pending}
+{apiDecl Ideil.UI.Problem}
 
-{apiDecl Ideil.UI.RefEntry +pending}
+{apiDecl Ideil.UI.RefEntry}
 
-{apiDecl Ideil.UI.PanelState +pending}
+{apiDecl Ideil.UI.PanelState}
 
-{apiDecl Ideil.UI.Panel.PanelButton +pending}
+{apiDecl Ideil.UI.Panel.PanelButton}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Panel-defs"
 %%%
 
-{apiDecl Ideil.UI.Problem.row +pending}
+{apiDecl Ideil.UI.Problem.row}
 
-{apiDecl Ideil.UI.RefEntry.row +pending}
+{apiDecl Ideil.UI.RefEntry.row}
 
-{apiDecl Ideil.UI.PanelState.setReferences +pending}
+{apiDecl Ideil.UI.PanelState.setReferences}
 
-{apiDecl Ideil.UI.PanelState.setList +pending}
+{apiDecl Ideil.UI.PanelState.setList}
 
-{apiDecl Ideil.UI.PanelState.auditUsed +pending}
+{apiDecl Ideil.UI.PanelState.auditUsed}
 
-{apiDecl Ideil.UI.PanelState.searchUsed +pending}
+{apiDecl Ideil.UI.PanelState.searchUsed}
 
-{apiDecl Ideil.UI.PanelState.tabLabels +pending}
+{apiDecl Ideil.UI.PanelState.tabLabels}
 
-{apiDecl Ideil.UI.PanelState.tabAt +pending}
+{apiDecl Ideil.UI.PanelState.tabAt}
 
-{apiDecl Ideil.UI.PanelState.listPos +pending}
+{apiDecl Ideil.UI.PanelState.listPos}
 
-{apiDecl Ideil.UI.PanelState.select +pending}
+{apiDecl Ideil.UI.PanelState.select}
 
-{apiDecl Ideil.UI.Panel.buttons +pending}
+{apiDecl Ideil.UI.Panel.buttons}
 
-{apiDecl Ideil.UI.Panel.buttonRows +pending}
+{apiDecl Ideil.UI.Panel.buttonRows}
 
-{apiDecl Ideil.UI.Panel.buttonCells +pending}
+{apiDecl Ideil.UI.Panel.buttonCells}
 
-{apiDecl Ideil.UI.Panel.buttonAt +pending}
+{apiDecl Ideil.UI.Panel.buttonAt}
 
-{apiDecl Ideil.UI.Panel.headerButtons +pending}
+{apiDecl Ideil.UI.Panel.headerButtons}
 
-{apiDecl Ideil.UI.Panel.headerButtonCells +pending}
+{apiDecl Ideil.UI.Panel.headerButtonCells}
 
-{apiDecl Ideil.UI.Panel.searchToggleOn +pending}
+{apiDecl Ideil.UI.Panel.searchToggleOn}
 
-{apiDecl Ideil.UI.Panel.headerButtonAt +pending}
+{apiDecl Ideil.UI.Panel.headerButtonAt}
 
-{apiDecl Ideil.UI.Panel.drawSearch +pending}
+{apiDecl Ideil.UI.Panel.drawSearch}
 
-{apiDecl Ideil.UI.Panel.glyphStyle +pending}
+{apiDecl Ideil.UI.Panel.glyphStyle}
 
-{apiDecl Ideil.UI.Panel.minHintCells +pending}
+{apiDecl Ideil.UI.Panel.minHintCells}
 
-{apiDecl Ideil.UI.Panel.fitHint +pending}
+{apiDecl Ideil.UI.Panel.fitHint}
 
-{apiDecl Ideil.UI.Panel.draw +pending}
+{apiDecl Ideil.UI.Panel.draw}

@@ -32,8 +32,10 @@
 # ending in /, a glob with * within a segment and ** across), for the modules that may still lack
 # docstrings. Their declarations are written `{apiDecl … +pending}`: the page shows the gap instead
 # of failing the docs build. The package deletes its line when it is done; regenerating then drops
-# `pending` and a gap fails scripts/docs-build.sh. Every other module (the enforced directories)
-# must be fully documented: this gate fails on an undocumented declaration there too.
+# `pending` and a gap fails scripts/docs-build.sh. A file both on the allow-list and in
+# scripts/style-enforced.txt fails the gate (enforced means documented: the entry must go). Every
+# other module (the enforced directories) must be fully documented: this gate fails on an
+# undocumented declaration there too.
 # Environment: LAKE (default ~/.elan/bin/lake). Writes only its scratch directory (mktemp) unless
 # --update, so several worktrees may run it at once.
 # Exit status: 0 when the pages are current (and, with --strict, the allow-list is empty), 1 on a
@@ -143,6 +145,12 @@ for line in open(os.path.join("manual", "api-allow.txt"), encoding="utf-8"):
         allow.append((line[0], line[1:]))
 def allowed_by(f):
     return [pkg for pkg, entries in allow if any(under(e, f) for e in entries)]
+
+# a file the style gate enforces (scripts/style-enforced.txt) is documented: it has no place here
+enforced = [l.split("#", 1)[0].strip() for l in open(os.path.join("scripts", "style-enforced.txt"), encoding="utf-8")]
+enforced = [e for e in enforced if e]
+stale_allow = [(f, allowed_by(f)) for f in files
+               if allowed_by(f) and any(under(e, f) for e in enforced)]
 
 # module docstrings and architecture chapters
 def module_doc(path):
@@ -426,6 +434,9 @@ with open(os.path.join(scratch, "allow.txt"), "w") as fh:
         unused = [e for e in entries if not any(under(e, f) for f in files)]
         state = "documented: delete this line" if miss == 0 and nodoc == 0 else f"{miss} undocumented declarations, {nodoc} modules without a module docstring"
         fh.write(f"{pkg}: {len(fs)} modules; {state}" + (f"; entries matching nothing: {' '.join(unused)}" if unused else "") + "\n")
+for f, pkgs in stale_allow:
+    problems.append(f"{f}: on the allow-list ({', '.join(pkgs)}) but enforced by scripts/style-enforced.txt: "
+                    "delete it from manual/api-allow.txt")
 if problems:
     print("\n".join(problems))
     sys.exit(1)

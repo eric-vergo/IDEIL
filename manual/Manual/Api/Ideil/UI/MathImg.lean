@@ -21,30 +21,30 @@ shortTitle := "UI.MathImg"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.MathImg +pending}
+{apiModule Ideil.UI.MathImg}
 
 # Types
 %%%
 tag := "api-Ideil.UI.MathImg-types"
 %%%
 
-{apiDecl Ideil.UI.MathImg +pending}
+{apiDecl Ideil.UI.MathImg}
 
-{apiDecl Ideil.UI.MathReq +pending}
+{apiDecl Ideil.UI.MathReq}
 
-{apiDecl Ideil.UI.MathResult +pending}
+{apiDecl Ideil.UI.MathResult}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.MathImg-defs"
 %%%
 
-{apiDecl Ideil.UI.MathImg.hex16 +pending}
+{apiDecl Ideil.UI.MathImg.hex16}
 
-{apiDecl Ideil.UI.MathImg.key +pending}
+{apiDecl Ideil.UI.MathImg.key}
 
-{apiDecl Ideil.UI.MathImg.parseLine +pending}
+{apiDecl Ideil.UI.MathImg.parseLine}
 
-{apiDecl Ideil.UI.MathImg.cellsFor +pending}
+{apiDecl Ideil.UI.MathImg.cellsFor}
 
-{apiDecl Ideil.UI.MathImg.rowsFor +pending}
+{apiDecl Ideil.UI.MathImg.rowsFor}

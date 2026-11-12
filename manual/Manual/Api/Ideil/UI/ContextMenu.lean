@@ -21,94 +21,94 @@ shortTitle := "UI.ContextMenu"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.ContextMenu +pending}
+{apiModule Ideil.UI.ContextMenu}
 
 # Types
 %%%
 tag := "api-Ideil.UI.ContextMenu-types"
 %%%
 
-{apiDecl Ideil.UI.MenuAction +pending}
+{apiDecl Ideil.UI.MenuAction}
 
-{apiDecl Ideil.UI.MenuItem +pending}
+{apiDecl Ideil.UI.MenuItem}
 
-{apiDecl Ideil.UI.MenuParent +pending}
+{apiDecl Ideil.UI.MenuParent}
 
-{apiDecl Ideil.UI.ContextMenu +pending}
+{apiDecl Ideil.UI.ContextMenu}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.ContextMenu-defs"
 %%%
 
-{apiDecl Ideil.UI.ContextMenu.keyOf +pending}
+{apiDecl Ideil.UI.ContextMenu.keyOf}
 
-{apiDecl Ideil.UI.ContextMenu.cmdItem +pending}
+{apiDecl Ideil.UI.ContextMenu.cmdItem}
 
-{apiDecl Ideil.UI.ContextMenu.forText +pending}
+{apiDecl Ideil.UI.ContextMenu.forText}
 
-{apiDecl Ideil.UI.ContextMenu.treeOps +pending}
+{apiDecl Ideil.UI.ContextMenu.treeOps}
 
-{apiDecl Ideil.UI.ContextMenu.forTree +pending}
+{apiDecl Ideil.UI.ContextMenu.forTree}
 
-{apiDecl Ideil.UI.ContextMenu.forTreeEmpty +pending}
+{apiDecl Ideil.UI.ContextMenu.forTreeEmpty}
 
-{apiDecl Ideil.UI.ContextMenu.forTab +pending}
+{apiDecl Ideil.UI.ContextMenu.forTab}
 
-{apiDecl Ideil.UI.ContextMenu.forManage +pending}
+{apiDecl Ideil.UI.ContextMenu.forManage}
 
-{apiDecl Ideil.UI.ContextMenu.forWebTab +pending}
+{apiDecl Ideil.UI.ContextMenu.forWebTab}
 
-{apiDecl Ideil.UI.ContextMenu.forPanel +pending}
+{apiDecl Ideil.UI.ContextMenu.forPanel}
 
-{apiDecl Ideil.UI.ContextMenu.forTerminal +pending}
+{apiDecl Ideil.UI.ContextMenu.forTerminal}
 
-{apiDecl Ideil.UI.ContextMenu.forInfoview +pending}
+{apiDecl Ideil.UI.ContextMenu.forInfoview}
 
-{apiDecl Ideil.UI.ContextMenu.forBar +pending}
+{apiDecl Ideil.UI.ContextMenu.forBar}
 
-{apiDecl Ideil.UI.ContextMenu.forPalette +pending}
+{apiDecl Ideil.UI.ContextMenu.forPalette}
 
-{apiDecl Ideil.UI.ContextMenu.forStatusFile +pending}
+{apiDecl Ideil.UI.ContextMenu.forStatusFile}
 
-{apiDecl Ideil.UI.ContextMenu.forStatusBranch +pending}
+{apiDecl Ideil.UI.ContextMenu.forStatusBranch}
 
-{apiDecl Ideil.UI.ContextMenu.forStatusKernel +pending}
+{apiDecl Ideil.UI.ContextMenu.forStatusKernel}
 
-{apiDecl Ideil.UI.ContextMenu.forGitHunk +pending}
+{apiDecl Ideil.UI.ContextMenu.forGitHunk}
 
-{apiDecl Ideil.UI.ContextMenu.forCrumbFile +pending}
+{apiDecl Ideil.UI.ContextMenu.forCrumbFile}
 
-{apiDecl Ideil.UI.ContextMenu.forStatusPanel +pending}
+{apiDecl Ideil.UI.ContextMenu.forStatusPanel}
 
-{apiDecl Ideil.UI.ContextMenu.width +pending}
+{apiDecl Ideil.UI.ContextMenu.width}
 
-{apiDecl Ideil.UI.ContextMenu.selected? +pending}
+{apiDecl Ideil.UI.ContextMenu.selected?}
 
-{apiDecl Ideil.UI.ContextMenu.overflow +pending}
+{apiDecl Ideil.UI.ContextMenu.overflow}
 
-{apiDecl Ideil.UI.ContextMenu.bodyRows +pending}
+{apiDecl Ideil.UI.ContextMenu.bodyRows}
 
-{apiDecl Ideil.UI.ContextMenu.bodyY +pending}
+{apiDecl Ideil.UI.ContextMenu.bodyY}
 
-{apiDecl Ideil.UI.ContextMenu.normScroll +pending}
+{apiDecl Ideil.UI.ContextMenu.normScroll}
 
-{apiDecl Ideil.UI.ContextMenu.select +pending}
+{apiDecl Ideil.UI.ContextMenu.select}
 
-{apiDecl Ideil.UI.ContextMenu.scrollBy +pending}
+{apiDecl Ideil.UI.ContextMenu.scrollBy}
 
-{apiDecl Ideil.UI.ContextMenu.indicatorAt +pending}
+{apiDecl Ideil.UI.ContextMenu.indicatorAt}
 
-{apiDecl Ideil.UI.ContextMenu.canScrollUp +pending}
+{apiDecl Ideil.UI.ContextMenu.canScrollUp}
 
-{apiDecl Ideil.UI.ContextMenu.canScrollDown +pending}
+{apiDecl Ideil.UI.ContextMenu.canScrollDown}
 
-{apiDecl Ideil.UI.ContextMenu.move +pending}
+{apiDecl Ideil.UI.ContextMenu.move}
 
-{apiDecl Ideil.UI.ContextMenu.rowAt +pending}
+{apiDecl Ideil.UI.ContextMenu.rowAt}
 
-{apiDecl Ideil.UI.ContextMenu.parentRowAt +pending}
+{apiDecl Ideil.UI.ContextMenu.parentRowAt}
 
-{apiDecl Ideil.UI.ContextMenu.parentRect +pending}
+{apiDecl Ideil.UI.ContextMenu.parentRect}
 
-{apiDecl Ideil.UI.ContextMenu.toParent? +pending}
+{apiDecl Ideil.UI.ContextMenu.toParent?}

@@ -21,46 +21,46 @@ shortTitle := "UI.Completion"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Completion +pending}
+{apiModule Ideil.UI.Completion}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Completion-types"
 %%%
 
-{apiDecl Ideil.UI.UICompletionItem +pending}
+{apiDecl Ideil.UI.UICompletionItem}
 
-{apiDecl Ideil.UI.CompletionState +pending}
+{apiDecl Ideil.UI.CompletionState}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Completion-defs"
 %%%
 
-{apiDecl Ideil.UI.Completion.maxItems +pending}
+{apiDecl Ideil.UI.Completion.maxItems}
 
-{apiDecl Ideil.UI.Completion.maxRows +pending}
+{apiDecl Ideil.UI.Completion.maxRows}
 
-{apiDecl Ideil.UI.Completion.width +pending}
+{apiDecl Ideil.UI.Completion.width}
 
-{apiDecl Ideil.UI.Completion.isIdChar +pending}
+{apiDecl Ideil.UI.Completion.isIdChar}
 
-{apiDecl Ideil.UI.Completion.prefixStartAt +pending}
+{apiDecl Ideil.UI.Completion.prefixStartAt}
 
-{apiDecl Ideil.UI.Completion.prefixOf +pending}
+{apiDecl Ideil.UI.Completion.prefixOf}
 
-{apiDecl Ideil.UI.Completion.filter +pending}
+{apiDecl Ideil.UI.Completion.filter}
 
-{apiDecl Ideil.UI.CompletionState.make +pending}
+{apiDecl Ideil.UI.CompletionState.make}
 
-{apiDecl Ideil.UI.CompletionState.refilter +pending}
+{apiDecl Ideil.UI.CompletionState.refilter}
 
-{apiDecl Ideil.UI.CompletionState.selected? +pending}
+{apiDecl Ideil.UI.CompletionState.selected?}
 
-{apiDecl Ideil.UI.CompletionState.rows +pending}
+{apiDecl Ideil.UI.CompletionState.rows}
 
-{apiDecl Ideil.UI.CompletionState.move +pending}
+{apiDecl Ideil.UI.CompletionState.move}
 
-{apiDecl Ideil.UI.CompletionState.accept +pending}
+{apiDecl Ideil.UI.CompletionState.accept}
 
-{apiDecl Ideil.UI.CompletionState.rowTexts +pending}
+{apiDecl Ideil.UI.CompletionState.rowTexts}

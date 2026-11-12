@@ -21,76 +21,76 @@ shortTitle := "UI.FileTree"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.FileTree +pending}
+{apiModule Ideil.UI.FileTree}
 
 # Types
 %%%
 tag := "api-Ideil.UI.FileTree-types"
 %%%
 
-{apiDecl Ideil.UI.TreeNode +pending}
+{apiDecl Ideil.UI.TreeNode}
 
-{apiDecl Ideil.UI.TreeRow +pending}
+{apiDecl Ideil.UI.TreeRow}
 
-{apiDecl Ideil.UI.FileTree +pending}
+{apiDecl Ideil.UI.FileTree}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.FileTree-defs"
 %%%
 
-{apiDecl Ideil.UI.TreeRow.path +pending}
+{apiDecl Ideil.UI.TreeRow.path}
 
-{apiDecl Ideil.UI.FileTree.rootOrCwd +pending}
+{apiDecl Ideil.UI.FileTree.rootOrCwd}
 
-{apiDecl Ideil.UI.FileTree.ignored +pending}
+{apiDecl Ideil.UI.FileTree.ignored}
 
-{apiDecl Ideil.UI.FileTree.hiddenSuffixes +pending}
+{apiDecl Ideil.UI.FileTree.hiddenSuffixes}
 
-{apiDecl Ideil.UI.FileTree.hiddenFile +pending}
+{apiDecl Ideil.UI.FileTree.hiddenFile}
 
-{apiDecl Ideil.UI.FileTree.readOnlyUnder +pending}
+{apiDecl Ideil.UI.FileTree.readOnlyUnder}
 
-{apiDecl Ideil.UI.FileTree.sortEntries +pending}
+{apiDecl Ideil.UI.FileTree.sortEntries}
 
-{apiDecl Ideil.UI.FileTree.ofRoot +pending}
+{apiDecl Ideil.UI.FileTree.ofRoot}
 
-{apiDecl Ideil.UI.FileTree.rowsOf +pending}
+{apiDecl Ideil.UI.FileTree.rowsOf}
 
-{apiDecl Ideil.UI.FileTree.rows +pending}
+{apiDecl Ideil.UI.FileTree.rows}
 
-{apiDecl Ideil.UI.FileTree.modifyNode +pending}
+{apiDecl Ideil.UI.FileTree.modifyNode}
 
-{apiDecl Ideil.UI.FileTree.findNode? +pending}
+{apiDecl Ideil.UI.FileTree.findNode?}
 
-{apiDecl Ideil.UI.FileTree.node? +pending}
+{apiDecl Ideil.UI.FileTree.node?}
 
-{apiDecl Ideil.UI.FileTree.modify +pending}
+{apiDecl Ideil.UI.FileTree.modify}
 
-{apiDecl Ideil.UI.FileTree.rowOf? +pending}
+{apiDecl Ideil.UI.FileTree.rowOf?}
 
-{apiDecl Ideil.UI.FileTree.fixScroll +pending}
+{apiDecl Ideil.UI.FileTree.fixScroll}
 
-{apiDecl Ideil.UI.FileTree.request +pending}
+{apiDecl Ideil.UI.FileTree.request}
 
-{apiDecl Ideil.UI.FileTree.expand +pending}
+{apiDecl Ideil.UI.FileTree.expand}
 
-{apiDecl Ideil.UI.FileTree.collapse +pending}
+{apiDecl Ideil.UI.FileTree.collapse}
 
-{apiDecl Ideil.UI.FileTree.toggle +pending}
+{apiDecl Ideil.UI.FileTree.toggle}
 
-{apiDecl Ideil.UI.FileTree.parentOf +pending}
+{apiDecl Ideil.UI.FileTree.parentOf}
 
-{apiDecl Ideil.UI.FileTree.ancestors +pending}
+{apiDecl Ideil.UI.FileTree.ancestors}
 
-{apiDecl Ideil.UI.FileTree.expandPath +pending}
+{apiDecl Ideil.UI.FileTree.expandPath}
 
-{apiDecl Ideil.UI.FileTree.setChildren +pending}
+{apiDecl Ideil.UI.FileTree.setChildren}
 
-{apiDecl Ideil.UI.FileTree.expandedDirs +pending}
+{apiDecl Ideil.UI.FileTree.expandedDirs}
 
-{apiDecl Ideil.UI.FileTree.nextStartingWith +pending}
+{apiDecl Ideil.UI.FileTree.nextStartingWith}
 
-{apiDecl Ideil.UI.FileTree.openFolderButton +pending}
+{apiDecl Ideil.UI.FileTree.openFolderButton}
 
-{apiDecl Ideil.UI.FileTree.draw +pending}
+{apiDecl Ideil.UI.FileTree.draw}

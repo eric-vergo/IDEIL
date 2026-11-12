@@ -21,44 +21,44 @@ shortTitle := "UI.Hover"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Hover +pending}
+{apiModule Ideil.UI.Hover}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Hover-types"
 %%%
 
-{apiDecl Ideil.UI.UIHover +pending}
+{apiDecl Ideil.UI.UIHover}
 
-{apiDecl Ideil.UI.HoverState +pending}
+{apiDecl Ideil.UI.HoverState}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Hover-defs"
 %%%
 
-{apiDecl Ideil.UI.HoverState.hasLink +pending}
+{apiDecl Ideil.UI.HoverState.hasLink}
 
-{apiDecl Ideil.UI.HoverState.visible +pending}
+{apiDecl Ideil.UI.HoverState.visible}
 
-{apiDecl Ideil.UI.HoverState.maxScroll +pending}
+{apiDecl Ideil.UI.HoverState.maxScroll}
 
-{apiDecl Ideil.UI.HoverState.scrollBy +pending}
+{apiDecl Ideil.UI.HoverState.scrollBy}
 
-{apiDecl Ideil.UI.HoverState.linkText +pending}
+{apiDecl Ideil.UI.HoverState.linkText}
 
-{apiDecl Ideil.UI.Hover.maxRows +pending}
+{apiDecl Ideil.UI.Hover.maxRows}
 
-{apiDecl Ideil.UI.Hover.maxCols +pending}
+{apiDecl Ideil.UI.Hover.maxCols}
 
-{apiDecl Ideil.UI.Hover.unescapeMd +pending}
+{apiDecl Ideil.UI.Hover.unescapeMd}
 
-{apiDecl Ideil.UI.Hover.layoutAll +pending}
+{apiDecl Ideil.UI.Hover.layoutAll}
 
-{apiDecl Ideil.UI.Hover.layoutLines +pending}
+{apiDecl Ideil.UI.Hover.layoutLines}
 
-{apiDecl Ideil.UI.Hover.ofAnswer +pending}
+{apiDecl Ideil.UI.Hover.ofAnswer}
 
-{apiDecl Ideil.UI.Hover.place +pending}
+{apiDecl Ideil.UI.Hover.place}
 
-{apiDecl Ideil.UI.Hover.boxWidth +pending}
+{apiDecl Ideil.UI.Hover.boxWidth}

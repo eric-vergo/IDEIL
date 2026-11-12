@@ -21,17 +21,17 @@ shortTitle := "UI.Fuzzy"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Fuzzy +pending}
+{apiModule Ideil.UI.Fuzzy}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Fuzzy-defs"
 %%%
 
-{apiDecl Ideil.UI.Fuzzy.score +pending}
+{apiDecl Ideil.UI.Fuzzy.score}
 
-{apiDecl Ideil.UI.Fuzzy.pathScoreAt +pending}
+{apiDecl Ideil.UI.Fuzzy.pathScoreAt}
 
-{apiDecl Ideil.UI.Fuzzy.pathScore +pending}
+{apiDecl Ideil.UI.Fuzzy.pathScore}
 
-{apiDecl Ideil.UI.Fuzzy.rank +pending}
+{apiDecl Ideil.UI.Fuzzy.rank}

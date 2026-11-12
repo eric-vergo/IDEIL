@@ -21,46 +21,46 @@ shortTitle := "UI.DisplayMap"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.DisplayMap +pending}
+{apiModule Ideil.UI.DisplayMap}
 
 # Types
 %%%
 tag := "api-Ideil.UI.DisplayMap-types"
 %%%
 
-{apiDecl Ideil.UI.Seg +pending}
+{apiDecl Ideil.UI.Seg}
 
-{apiDecl Ideil.UI.LineMap +pending}
+{apiDecl Ideil.UI.LineMap}
 
-{apiDecl Ideil.UI.ViewRows +pending}
+{apiDecl Ideil.UI.ViewRows}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.DisplayMap-defs"
 %%%
 
-{apiDecl Ideil.UI.spanRange +pending}
+{apiDecl Ideil.UI.spanRange}
 
-{apiDecl Ideil.UI.placeholderCells +pending}
+{apiDecl Ideil.UI.placeholderCells}
 
-{apiDecl Ideil.UI.spanRevealed +pending}
+{apiDecl Ideil.UI.spanRevealed}
 
-{apiDecl Ideil.UI.LineMap.identity +pending}
+{apiDecl Ideil.UI.LineMap.identity}
 
-{apiDecl Ideil.UI.LineMap.build +pending}
+{apiDecl Ideil.UI.LineMap.build}
 
-{apiDecl Ideil.UI.LineMap.isIdentity +pending}
+{apiDecl Ideil.UI.LineMap.isIdentity}
 
-{apiDecl Ideil.UI.LineMap.toDisplay +pending}
+{apiDecl Ideil.UI.LineMap.toDisplay}
 
-{apiDecl Ideil.UI.LineMap.toBuffer +pending}
+{apiDecl Ideil.UI.LineMap.toBuffer}
 
-{apiDecl Ideil.UI.LineMap.cells +pending}
+{apiDecl Ideil.UI.LineMap.cells}
 
-{apiDecl Ideil.UI.ViewRows.build +pending}
+{apiDecl Ideil.UI.ViewRows.build}
 
-{apiDecl Ideil.UI.ViewRows.rowAt +pending}
+{apiDecl Ideil.UI.ViewRows.rowAt}
 
-{apiDecl Ideil.UI.ViewRows.rowOf? +pending}
+{apiDecl Ideil.UI.ViewRows.rowOf?}
 
-{apiDecl Ideil.UI.ViewRows.total +pending}
+{apiDecl Ideil.UI.ViewRows.total}

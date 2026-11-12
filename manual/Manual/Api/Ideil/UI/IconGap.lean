@@ -21,34 +21,34 @@ shortTitle := "UI.IconGap"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.IconGap +pending}
+{apiModule Ideil.UI.IconGap}
 
 # Types
 %%%
 tag := "api-Ideil.UI.IconGap-types"
 %%%
 
-{apiDecl Ideil.UI.IconGap.Site +pending}
+{apiDecl Ideil.UI.IconGap.Site}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.IconGap-defs"
 %%%
 
-{apiDecl Ideil.UI.IconGap.icon +pending}
+{apiDecl Ideil.UI.IconGap.icon}
 
-{apiDecl Ideil.UI.IconGap.after +pending}
+{apiDecl Ideil.UI.IconGap.after}
 
-{apiDecl Ideil.UI.IconGap.before +pending}
+{apiDecl Ideil.UI.IconGap.before}
 
-{apiDecl Ideil.UI.IconGap.labelX +pending}
+{apiDecl Ideil.UI.IconGap.labelX}
 
-{apiDecl Ideil.UI.IconGap.lead +pending}
+{apiDecl Ideil.UI.IconGap.lead}
 
-{apiDecl Ideil.UI.IconGap.treeIndent +pending}
+{apiDecl Ideil.UI.IconGap.treeIndent}
 
-{apiDecl Ideil.UI.IconGap.twistieGlyph +pending}
+{apiDecl Ideil.UI.IconGap.twistieGlyph}
 
-{apiDecl Ideil.UI.IconGap.twistieBox +pending}
+{apiDecl Ideil.UI.IconGap.twistieBox}
 
-{apiDecl Ideil.UI.IconGap.guideX +pending}
+{apiDecl Ideil.UI.IconGap.guideX}

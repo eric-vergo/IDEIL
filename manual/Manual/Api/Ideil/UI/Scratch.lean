@@ -21,78 +21,78 @@ shortTitle := "UI.Scratch"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Scratch +pending}
+{apiModule Ideil.UI.Scratch}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Scratch-types"
 %%%
 
-{apiDecl Ideil.UI.ScratchKind +pending}
+{apiDecl Ideil.UI.ScratchKind}
 
-{apiDecl Ideil.UI.ScratchRow +pending}
+{apiDecl Ideil.UI.ScratchRow}
 
-{apiDecl Ideil.UI.ScratchState +pending}
+{apiDecl Ideil.UI.ScratchState}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Scratch-defs"
 %%%
 
-{apiDecl Ideil.UI.Scratch.histMax +pending}
+{apiDecl Ideil.UI.Scratch.histMax}
 
-{apiDecl Ideil.UI.ScratchState.prompt +pending}
+{apiDecl Ideil.UI.ScratchState.prompt}
 
-{apiDecl Ideil.UI.ScratchState.setInput +pending}
+{apiDecl Ideil.UI.ScratchState.setInput}
 
-{apiDecl Ideil.UI.ScratchState.insert +pending}
+{apiDecl Ideil.UI.ScratchState.insert}
 
-{apiDecl Ideil.UI.ScratchState.backspace +pending}
+{apiDecl Ideil.UI.ScratchState.backspace}
 
-{apiDecl Ideil.UI.ScratchState.delete +pending}
+{apiDecl Ideil.UI.ScratchState.delete}
 
-{apiDecl Ideil.UI.ScratchState.left +pending}
+{apiDecl Ideil.UI.ScratchState.left}
 
-{apiDecl Ideil.UI.ScratchState.right +pending}
+{apiDecl Ideil.UI.ScratchState.right}
 
-{apiDecl Ideil.UI.ScratchState.home +pending}
+{apiDecl Ideil.UI.ScratchState.home}
 
-{apiDecl Ideil.UI.ScratchState.end +pending}
+{apiDecl Ideil.UI.ScratchState.end}
 
-{apiDecl Ideil.UI.ScratchState.deleteWordLeft +pending}
+{apiDecl Ideil.UI.ScratchState.deleteWordLeft}
 
-{apiDecl Ideil.UI.ScratchState.pushHistory +pending}
+{apiDecl Ideil.UI.ScratchState.pushHistory}
 
-{apiDecl Ideil.UI.ScratchState.mergeHistory +pending}
+{apiDecl Ideil.UI.ScratchState.mergeHistory}
 
-{apiDecl Ideil.UI.ScratchState.histUp +pending}
+{apiDecl Ideil.UI.ScratchState.histUp}
 
-{apiDecl Ideil.UI.ScratchState.histDown +pending}
+{apiDecl Ideil.UI.ScratchState.histDown}
 
-{apiDecl Ideil.UI.ScratchState.submit +pending}
+{apiDecl Ideil.UI.ScratchState.submit}
 
-{apiDecl Ideil.UI.ScratchState.rowsOfDiag +pending}
+{apiDecl Ideil.UI.ScratchState.rowsOfDiag}
 
-{apiDecl Ideil.UI.ScratchState.answer +pending}
+{apiDecl Ideil.UI.ScratchState.answer}
 
-{apiDecl Ideil.UI.ScratchState.clear +pending}
+{apiDecl Ideil.UI.ScratchState.clear}
 
-{apiDecl Ideil.UI.ScratchState.commandAt +pending}
+{apiDecl Ideil.UI.ScratchState.commandAt}
 
-{apiDecl Ideil.UI.ScratchState.mark +pending}
+{apiDecl Ideil.UI.ScratchState.mark}
 
-{apiDecl Ideil.UI.ScratchState.visibleRows +pending}
+{apiDecl Ideil.UI.ScratchState.visibleRows}
 
-{apiDecl Ideil.UI.ScratchState.maxScroll +pending}
+{apiDecl Ideil.UI.ScratchState.maxScroll}
 
-{apiDecl Ideil.UI.ScratchState.scrollBy +pending}
+{apiDecl Ideil.UI.ScratchState.scrollBy}
 
-{apiDecl Ideil.UI.ScratchState.inputScroll +pending}
+{apiDecl Ideil.UI.ScratchState.inputScroll}
 
-{apiDecl Ideil.UI.ScratchState.bodyRect +pending}
+{apiDecl Ideil.UI.ScratchState.bodyRect}
 
-{apiDecl Ideil.UI.ScratchState.draw +pending}
+{apiDecl Ideil.UI.ScratchState.draw}
 
-{apiDecl Ideil.UI.ScratchState.cursor? +pending}
+{apiDecl Ideil.UI.ScratchState.cursor?}
 
-{apiDecl Ideil.UI.ScratchState.rowAt +pending}
+{apiDecl Ideil.UI.ScratchState.rowAt}

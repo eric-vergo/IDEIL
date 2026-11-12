@@ -21,32 +21,32 @@ shortTitle := "UI.BuildPanel"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.BuildPanel +pending}
+{apiModule Ideil.UI.BuildPanel}
 
 # Types
 %%%
 tag := "api-Ideil.UI.BuildPanel-types"
 %%%
 
-{apiDecl Ideil.UI.BuildEntry +pending}
+{apiDecl Ideil.UI.BuildEntry}
 
-{apiDecl Ideil.UI.BuildKind +pending}
+{apiDecl Ideil.UI.BuildKind}
 
-{apiDecl Ideil.UI.BuildData +pending}
+{apiDecl Ideil.UI.BuildData}
 
-{apiDecl Ideil.UI.BuildPanel +pending}
+{apiDecl Ideil.UI.BuildPanel}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.BuildPanel-defs"
 %%%
 
-{apiDecl Ideil.UI.BuildData.isProgress +pending}
+{apiDecl Ideil.UI.BuildData.isProgress}
 
-{apiDecl Ideil.UI.BuildPanel.height +pending}
+{apiDecl Ideil.UI.BuildPanel.height}
 
-{apiDecl Ideil.UI.BuildPanel.nextEntry +pending}
+{apiDecl Ideil.UI.BuildPanel.nextEntry}
 
-{apiDecl Ideil.UI.BuildPanel.firstLine +pending}
+{apiDecl Ideil.UI.BuildPanel.firstLine}
 
-{apiDecl Ideil.UI.BuildPanel.draw +pending}
+{apiDecl Ideil.UI.BuildPanel.draw}

@@ -21,32 +21,32 @@ shortTitle := "UI.Scrollbar"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Scrollbar +pending}
+{apiModule Ideil.UI.Scrollbar}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Scrollbar-types"
 %%%
 
-{apiDecl Ideil.UI.Scrollbar.Hit +pending}
+{apiDecl Ideil.UI.Scrollbar.Hit}
 
-{apiDecl Ideil.UI.ScrollInfo +pending}
+{apiDecl Ideil.UI.ScrollInfo}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Scrollbar-defs"
 %%%
 
-{apiDecl Ideil.UI.Scrollbar.thumb +pending}
+{apiDecl Ideil.UI.Scrollbar.thumb}
 
-{apiDecl Ideil.UI.Scrollbar.topFor +pending}
+{apiDecl Ideil.UI.Scrollbar.topFor}
 
-{apiDecl Ideil.UI.Scrollbar.hit +pending}
+{apiDecl Ideil.UI.Scrollbar.hit}
 
-{apiDecl Ideil.UI.Scrollbar.page +pending}
+{apiDecl Ideil.UI.Scrollbar.page}
 
-{apiDecl Ideil.UI.State.mathRowsBefore +pending}
+{apiDecl Ideil.UI.State.mathRowsBefore}
 
-{apiDecl Ideil.UI.State.lineAtRow +pending}
+{apiDecl Ideil.UI.State.lineAtRow}
 
-{apiDecl Ideil.UI.State.scrollInfo +pending}
+{apiDecl Ideil.UI.State.scrollInfo}

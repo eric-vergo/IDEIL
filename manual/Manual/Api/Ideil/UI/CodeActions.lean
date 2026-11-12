@@ -21,51 +21,49 @@ shortTitle := "UI.CodeActions"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.CodeActions +pending}
+{apiModule Ideil.UI.CodeActions}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.CodeActions-defs"
 %%%
 
-{apiDecl Ideil.UI.CodeActions.debounceMs +pending}
+{apiDecl Ideil.UI.CodeActions.debounceMs}
 
-{apiDecl Ideil.UI.CodeActions.slotTimeoutMs +pending}
+{apiDecl Ideil.UI.CodeActions.slotTimeoutMs}
 
-{apiDecl Ideil.UI.CodeActions.lookingMessage +pending}
+{apiDecl Ideil.UI.CodeActions.lookingMessage}
 
-{apiDecl Ideil.UI.CodeActions.engineOffMessage +pending}
+{apiDecl Ideil.UI.CodeActions.engineOffMessage}
 
-{apiDecl Ideil.UI.CodeActions.noEngineTabMessage +pending}
+{apiDecl Ideil.UI.CodeActions.noEngineTabMessage}
 
-{apiDecl Ideil.UI.CodeActions.noneMessage +pending}
+{apiDecl Ideil.UI.CodeActions.noneMessage}
 
-{apiDecl Ideil.UI.CodeActions.pickTitle +pending}
+{apiDecl Ideil.UI.CodeActions.pickTitle}
 
-{apiDecl Ideil.UI.CodeActions.tryExactTitle +pending}
+{apiDecl Ideil.UI.CodeActions.tryExactTitle}
 
-{apiDecl Ideil.UI.CodeActions.exactRunningMessage +pending}
+{apiDecl Ideil.UI.CodeActions.exactRunningMessage}
 
-{apiDecl Ideil.UI.CodeActions.endOfFirstEdit? +pending}
+{apiDecl Ideil.UI.CodeActions.endOfFirstEdit?}
 
-{apiDecl Ideil.UI.CodeActions.ordered +pending}
+{apiDecl Ideil.UI.CodeActions.ordered}
 
-{apiDecl Ideil.UI.CodeActions.pickItems +pending}
+{apiDecl Ideil.UI.CodeActions.pickItems}
 
-{apiDecl Ideil.UI.NavAnswer.id +pending}
+{apiDecl Ideil.UI.NavAnswer.id}
 
-{apiDecl Ideil.UI.State.currentCodeActions +pending}
+{apiDecl Ideil.UI.State.currentCodeActions}
 
-{apiDecl Ideil.UI.State.hasCodeActions +pending}
+{apiDecl Ideil.UI.State.hasCodeActions}
 
-{apiDecl Ideil.UI.State.lightbulbLine? +pending}
+{apiDecl Ideil.UI.State.lightbulbLine?}
 
-{apiDecl Ideil.UI.State.fixesStatus +pending}
+{apiDecl Ideil.UI.State.fixesStatus}
 
-{apiDecl Ideil.UI.State.requestCodeActions +pending}
+{apiDecl Ideil.UI.State.requestCodeActions}
 
-{apiDecl Ideil.UI.State.openQuickFixPick +pending}
+{apiDecl Ideil.UI.State.openQuickFixPick}
 
-{apiDecl Ideil.UI.State.quickFixCmd +pending}
-
-{apiDecl Ideil.UI.CodeActions.handle +pending}
+{apiDecl Ideil.UI.CodeActions.handle}

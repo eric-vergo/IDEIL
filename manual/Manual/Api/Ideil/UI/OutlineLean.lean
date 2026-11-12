@@ -21,64 +21,64 @@ shortTitle := "UI.OutlineLean"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-lang"}[Languages and Lexers]
 
-{apiModule Ideil.UI.OutlineLean +pending}
+{apiModule Ideil.UI.OutlineLean}
 
 # Types
 %%%
 tag := "api-Ideil.UI.OutlineLean-types"
 %%%
 
-{apiDecl Ideil.UI.Outline.LeanScan.Mode +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.Mode}
 
-{apiDecl Ideil.UI.Outline.LeanScan.Entry +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.Entry}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.OutlineLean-defs"
 %%%
 
-{apiDecl Ideil.UI.Outline.LeanScan.byteAt +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.byteAt}
 
-{apiDecl Ideil.UI.Outline.LeanScan.charAt +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.charAt}
 
-{apiDecl Ideil.UI.Outline.LeanScan.cpCol +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.cpCol}
 
-{apiDecl Ideil.UI.Outline.LeanScan.isWsB +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.isWsB}
 
-{apiDecl Ideil.UI.Outline.LeanScan.isAsciiIdRest +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.isAsciiIdRest}
 
-{apiDecl Ideil.UI.Outline.LeanScan.isAsciiIdFirst +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.isAsciiIdFirst}
 
-{apiDecl Ideil.UI.Outline.LeanScan.idStartAt +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.idStartAt}
 
-{apiDecl Ideil.UI.Outline.LeanScan.compEnd +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.compEnd}
 
-{apiDecl Ideil.UI.Outline.LeanScan.nameEnd +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.nameEnd}
 
-{apiDecl Ideil.UI.Outline.LeanScan.skipWs +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.skipWs}
 
-{apiDecl Ideil.UI.Outline.LeanScan.extract +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.extract}
 
-{apiDecl Ideil.UI.Outline.LeanScan.wordAt +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.wordAt}
 
-{apiDecl Ideil.UI.Outline.LeanScan.otherCommands +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.otherCommands}
 
-{apiDecl Ideil.UI.Outline.LeanScan.rawOpen? +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.rawOpen?}
 
-{apiDecl Ideil.UI.Outline.LeanScan.skipPlain +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.skipPlain}
 
-{apiDecl Ideil.UI.Outline.LeanScan.scanBlock +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.scanBlock}
 
-{apiDecl Ideil.UI.Outline.LeanScan.scanStr +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.scanStr}
 
-{apiDecl Ideil.UI.Outline.LeanScan.scanRaw +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.scanRaw}
 
-{apiDecl Ideil.UI.Outline.LeanScan.scanRest +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.scanRest}
 
-{apiDecl Ideil.UI.Outline.LeanScan.trimBack +pending}
+{apiDecl Ideil.UI.Outline.LeanScan.trimBack}
 
-{apiDecl Ideil.UI.Outline.leanSymbols +pending}
+{apiDecl Ideil.UI.Outline.leanSymbols}
 
-{apiDecl Ideil.UI.Outline.mergeLean +pending}
+{apiDecl Ideil.UI.Outline.mergeLean}
 
-{apiDecl Ideil.UI.Outline.reanchorLean +pending}
+{apiDecl Ideil.UI.Outline.reanchorLean}

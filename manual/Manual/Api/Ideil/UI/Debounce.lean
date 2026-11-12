@@ -21,18 +21,18 @@ shortTitle := "UI.Debounce"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Debounce +pending}
+{apiModule Ideil.UI.Debounce}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Debounce-types"
 %%%
 
-{apiDecl Ideil.UI.Debounce.Action +pending}
+{apiDecl Ideil.UI.Debounce.Action}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Debounce-defs"
 %%%
 
-{apiDecl Ideil.UI.Debounce.decide +pending}
+{apiDecl Ideil.UI.Debounce.decide}

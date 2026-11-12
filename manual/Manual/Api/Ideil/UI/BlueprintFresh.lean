@@ -21,38 +21,38 @@ shortTitle := "UI.BlueprintFresh"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.BlueprintFresh +pending}
+{apiModule Ideil.UI.BlueprintFresh}
 
 # Types
 %%%
 tag := "api-Ideil.UI.BlueprintFresh-types"
 %%%
 
-{apiDecl Ideil.UI.BlueprintVerdict +pending}
+{apiDecl Ideil.UI.BlueprintVerdict}
 
-{apiDecl Ideil.UI.CheckWhy +pending}
+{apiDecl Ideil.UI.CheckWhy}
 
-{apiDecl Ideil.UI.Freshness +pending}
+{apiDecl Ideil.UI.Freshness}
 
-{apiDecl Ideil.UI.BlueprintFinished +pending}
+{apiDecl Ideil.UI.BlueprintFinished}
 
-{apiDecl Ideil.UI.BpAuto +pending}
+{apiDecl Ideil.UI.BpAuto}
 
-{apiDecl Ideil.UI.BpAuto.AfterBuild +pending}
+{apiDecl Ideil.UI.BpAuto.AfterBuild}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.BlueprintFresh-defs"
 %%%
 
-{apiDecl Ideil.UI.BpAuto.debounceMs +pending}
+{apiDecl Ideil.UI.BpAuto.debounceMs}
 
-{apiDecl Ideil.UI.BpAuto.noteSave +pending}
+{apiDecl Ideil.UI.BpAuto.noteSave}
 
-{apiDecl Ideil.UI.BpAuto.tick +pending}
+{apiDecl Ideil.UI.BpAuto.tick}
 
-{apiDecl Ideil.UI.BpAuto.buildEnded +pending}
+{apiDecl Ideil.UI.BpAuto.buildEnded}
 
-{apiDecl Ideil.UI.chapterShort +pending}
+{apiDecl Ideil.UI.chapterShort}
 
-{apiDecl Ideil.UI.staleLabel +pending}
+{apiDecl Ideil.UI.staleLabel}

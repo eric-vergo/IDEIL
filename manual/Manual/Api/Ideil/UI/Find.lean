@@ -21,76 +21,76 @@ shortTitle := "UI.Find"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-regex"}[Regular Expressions]
 
-{apiModule Ideil.UI.Find +pending}
+{apiModule Ideil.UI.Find}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Find-types"
 %%%
 
-{apiDecl Ideil.UI.FindField +pending}
+{apiDecl Ideil.UI.FindField}
 
-{apiDecl Ideil.UI.FindButton +pending}
+{apiDecl Ideil.UI.FindButton}
 
-{apiDecl Ideil.UI.SearchQuery +pending}
+{apiDecl Ideil.UI.SearchQuery}
 
-{apiDecl Ideil.UI.FindState +pending}
+{apiDecl Ideil.UI.FindState}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Find-defs"
 %%%
 
-{apiDecl Ideil.UI.SearchQuery.caseOn +pending}
+{apiDecl Ideil.UI.SearchQuery.caseOn}
 
-{apiDecl Ideil.UI.SearchQuery.compiled? +pending}
+{apiDecl Ideil.UI.SearchQuery.compiled?}
 
-{apiDecl Ideil.UI.SearchQuery.error? +pending}
+{apiDecl Ideil.UI.SearchQuery.error?}
 
-{apiDecl Ideil.UI.SearchQuery.tag +pending}
+{apiDecl Ideil.UI.SearchQuery.tag}
 
-{apiDecl Ideil.UI.Find.cap +pending}
+{apiDecl Ideil.UI.Find.cap}
 
-{apiDecl Ideil.UI.Find.search +pending}
+{apiDecl Ideil.UI.Find.search}
 
-{apiDecl Ideil.UI.Find.replacements +pending}
+{apiDecl Ideil.UI.Find.replacements}
 
-{apiDecl Ideil.UI.Find.firstAtOrAfter +pending}
+{apiDecl Ideil.UI.Find.firstAtOrAfter}
 
-{apiDecl Ideil.UI.Find.lowerLine +pending}
+{apiDecl Ideil.UI.Find.lowerLine}
 
-{apiDecl Ideil.UI.Find.visible +pending}
+{apiDecl Ideil.UI.Find.visible}
 
-{apiDecl Ideil.UI.Find.replaceInLineWith +pending}
+{apiDecl Ideil.UI.Find.replaceInLineWith}
 
-{apiDecl Ideil.UI.Find.replaceInLine +pending}
+{apiDecl Ideil.UI.Find.replaceInLine}
 
-{apiDecl Ideil.UI.Find.replaceAllWith +pending}
+{apiDecl Ideil.UI.Find.replaceAllWith}
 
-{apiDecl Ideil.UI.Find.replaceAll +pending}
+{apiDecl Ideil.UI.Find.replaceAll}
 
-{apiDecl Ideil.UI.FindState.rows +pending}
+{apiDecl Ideil.UI.FindState.rows}
 
-{apiDecl Ideil.UI.FindState.text +pending}
+{apiDecl Ideil.UI.FindState.text}
 
-{apiDecl Ideil.UI.FindState.setText +pending}
+{apiDecl Ideil.UI.FindState.setText}
 
-{apiDecl Ideil.UI.FindState.countText +pending}
+{apiDecl Ideil.UI.FindState.countText}
 
-{apiDecl Ideil.UI.FindState.currentMatch? +pending}
+{apiDecl Ideil.UI.FindState.currentMatch?}
 
-{apiDecl Ideil.UI.FindState.toQuery +pending}
+{apiDecl Ideil.UI.FindState.toQuery}
 
-{apiDecl Ideil.UI.FindState.caseTag +pending}
+{apiDecl Ideil.UI.FindState.caseTag}
 
-{apiDecl Ideil.UI.FindState.caseOn +pending}
+{apiDecl Ideil.UI.FindState.caseOn}
 
-{apiDecl Ideil.UI.FindState.recompute +pending}
+{apiDecl Ideil.UI.FindState.recompute}
 
-{apiDecl Ideil.UI.FindState.replacementsFor +pending}
+{apiDecl Ideil.UI.FindState.replacementsFor}
 
-{apiDecl Ideil.UI.FindState.stale +pending}
+{apiDecl Ideil.UI.FindState.stale}
 
-{apiDecl Ideil.UI.FindState.editKey +pending}
+{apiDecl Ideil.UI.FindState.editKey}
 
-{apiDecl Ideil.UI.FindState.macFieldKey +pending}
+{apiDecl Ideil.UI.FindState.macFieldKey}

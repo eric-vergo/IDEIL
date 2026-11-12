@@ -21,40 +21,40 @@ shortTitle := "UI.Image"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Image +pending}
+{apiModule Ideil.UI.Image}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Image-types"
 %%%
 
-{apiDecl Ideil.UI.ImageInfo +pending}
+{apiDecl Ideil.UI.ImageInfo}
 
-{apiDecl Ideil.UI.ImageView +pending}
+{apiDecl Ideil.UI.ImageView}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Image-defs"
 %%%
 
-{apiDecl Ideil.UI.Image.suffixes +pending}
+{apiDecl Ideil.UI.Image.suffixes}
 
-{apiDecl Ideil.UI.Image.isImagePath +pending}
+{apiDecl Ideil.UI.Image.isImagePath}
 
-{apiDecl Ideil.UI.Image.probeBytes +pending}
+{apiDecl Ideil.UI.Image.probeBytes}
 
-{apiDecl Ideil.UI.Image.probe? +pending}
+{apiDecl Ideil.UI.Image.probe?}
 
-{apiDecl Ideil.UI.Image.bytesText +pending}
+{apiDecl Ideil.UI.Image.bytesText}
 
-{apiDecl Ideil.UI.Image.steps +pending}
+{apiDecl Ideil.UI.Image.steps}
 
-{apiDecl Ideil.UI.Image.zoomIn +pending}
+{apiDecl Ideil.UI.Image.zoomIn}
 
-{apiDecl Ideil.UI.Image.zoomOut +pending}
+{apiDecl Ideil.UI.Image.zoomOut}
 
-{apiDecl Ideil.UI.Image.scaleText +pending}
+{apiDecl Ideil.UI.Image.scaleText}
 
-{apiDecl Ideil.UI.ImageInfo.dimText +pending}
+{apiDecl Ideil.UI.ImageInfo.dimText}
 
-{apiDecl Ideil.UI.ImageInfo.sizeText +pending}
+{apiDecl Ideil.UI.ImageInfo.sizeText}

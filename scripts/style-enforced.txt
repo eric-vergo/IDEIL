@@ -144,6 +144,7 @@ Ideil/Kernel/
 Ideil/Project/OwnSource.lean
 LeanTests/R6D4Source.lean
 manual/Manual/ApiMeta.lean
+
 # The UI core's cell-side surfaces and UI services (Diff, Git and Session keep over-long string literals)
 Ideil/UI/BlueprintFresh.lean
 Ideil/UI/BuildPanel.lean

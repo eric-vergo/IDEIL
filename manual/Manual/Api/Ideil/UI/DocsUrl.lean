@@ -21,33 +21,33 @@ shortTitle := "UI.DocsUrl"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.DocsUrl +pending}
+{apiModule Ideil.UI.DocsUrl}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.DocsUrl-defs"
 %%%
 
-{apiDecl Ideil.UI.DocsUrl.docsBase +pending}
+{apiDecl Ideil.UI.DocsUrl.docsBase}
 
-{apiDecl Ideil.UI.DocsUrl.hostedRoots +pending}
+{apiDecl Ideil.UI.DocsUrl.hostedRoots}
 
-{apiDecl Ideil.UI.DocsUrl.afterMarker? +pending}
+{apiDecl Ideil.UI.DocsUrl.afterMarker?}
 
-{apiDecl Ideil.UI.DocsUrl.moduleOfRel? +pending}
+{apiDecl Ideil.UI.DocsUrl.moduleOfRel?}
 
-{apiDecl Ideil.UI.DocsUrl.moduleOfPath +pending}
+{apiDecl Ideil.UI.DocsUrl.moduleOfPath}
 
-{apiDecl Ideil.UI.DocsUrl.moduleOfName? +pending}
+{apiDecl Ideil.UI.DocsUrl.moduleOfName?}
 
-{apiDecl Ideil.UI.DocsUrl.urlOf +pending}
+{apiDecl Ideil.UI.DocsUrl.urlOf}
 
-{apiDecl Ideil.UI.DocsUrl.docsUrl? +pending}
+{apiDecl Ideil.UI.DocsUrl.docsUrl?}
 
-{apiDecl Ideil.UI.DocsUrl.skipWords +pending}
+{apiDecl Ideil.UI.DocsUrl.skipWords}
 
-{apiDecl Ideil.UI.DocsUrl.nameStop +pending}
+{apiDecl Ideil.UI.DocsUrl.nameStop}
 
-{apiDecl Ideil.UI.DocsUrl.leadingName +pending}
+{apiDecl Ideil.UI.DocsUrl.leadingName}
 
-{apiDecl Ideil.UI.DocsUrl.fullNameOfSignature +pending}
+{apiDecl Ideil.UI.DocsUrl.fullNameOfSignature}

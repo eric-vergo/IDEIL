@@ -21,11 +21,11 @@ shortTitle := "UI.Outline"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-lang"}[Languages and Lexers]
 
-{apiModule Ideil.UI.Outline +pending}
+{apiModule Ideil.UI.Outline}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Outline-defs"
 %%%
 
-{apiDecl Ideil.UI.Outline.symbols +pending}
+{apiDecl Ideil.UI.Outline.symbols}

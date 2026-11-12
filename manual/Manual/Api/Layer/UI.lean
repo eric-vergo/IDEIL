@@ -188,7 +188,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.DeclStatus"}[`Ideil.UI.DeclStatus`] — Declaration status and audit: the UI
   mirror
 * {ref "api-Ideil.UI.Dialog"}[`Ideil.UI.Dialog`] — Shared dialog
-* {ref "api-Ideil.UI.Diff"}[`Ideil.UI.Diff`] — Diff documents and the Comparator audit: pure data
+* {ref "api-Ideil.UI.Diff"}[`Ideil.UI.Diff`] — Tab kinds, diff documents and the Comparator audit:
+  pure data
 * {ref "api-Ideil.UI.DisplayMap"}[`Ideil.UI.DisplayMap`] — The editor's display map
   (inline math preview)
 * {ref "api-Ideil.UI.DocsUrl"}[`Ideil.UI.DocsUrl`] — Hosted documentation URLs
@@ -213,11 +214,11 @@ modules, with the title of each module's docstring:
   sees them
 * {ref "api-Ideil.UI.MathView"}[`Ideil.UI.MathView`] — Rendered math: requests, answers, hovers
 * {ref "api-Ideil.UI.MenuTree"}[`Ideil.UI.MenuTree`] — The menu tree
-* {ref "api-Ideil.UI.Nav"}[`Ideil.UI.Nav`] — Navigation stack
+* {ref "api-Ideil.UI.Nav"}[`Ideil.UI.Nav`] — Navigation stack and navigation answers
 * {ref "api-Ideil.UI.Outline"}[`Ideil.UI.Outline`] — Outline of a file without an engine
 * {ref "api-Ideil.UI.OutlineLean"}[`Ideil.UI.OutlineLean`] — Syntactic Lean outline
 * {ref "api-Ideil.UI.Panel"}[`Ideil.UI.Panel`] — Bottom panel with tabs
-* {ref "api-Ideil.UI.PickKind"}[`Ideil.UI.PickKind`] — Open Folder / Open File
+* {ref "api-Ideil.UI.PickKind"}[`Ideil.UI.PickKind`] — Path pick kinds (Open Folder, Open File)
 * {ref "api-Ideil.UI.PxChrome"}[`Ideil.UI.PxChrome`] — Pixel chrome
 * {ref "api-Ideil.UI.PxCrumbs"}[`Ideil.UI.PxCrumbs`] — The breadcrumbs in pixels
 * {ref "api-Ideil.UI.PxDialog"}[`Ideil.UI.PxDialog`] — Dialogs and the message toast in pixels
@@ -298,7 +299,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Scratch"}[`Ideil.UI.Scratch`] — Scratchpad: the pure state and its drawing
 * {ref "api-Ideil.UI.Scrollbar"}[`Ideil.UI.Scrollbar`] — Scrollbars
 * {ref "api-Ideil.UI.Search"}[`Ideil.UI.Search`] — Project-wide search and replace: the pure side
-* {ref "api-Ideil.UI.SearchHit"}[`Ideil.UI.SearchHit`] — A project-wide search hit
+* {ref "api-Ideil.UI.SearchHit"}[`Ideil.UI.SearchHit`] — Project-wide search and sorry hits
 * {ref "api-Ideil.UI.Session"}[`Ideil.UI.Session`] — Session restore per project, the reducer side
 * {ref "api-Ideil.UI.SessionText"}[`Ideil.UI.SessionText`] — Session file text
 * {ref "api-Ideil.UI.Sorries"}[`Ideil.UI.Sorries`] — Project-wide sorry tracker: the pure side

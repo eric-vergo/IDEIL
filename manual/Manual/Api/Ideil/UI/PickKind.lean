@@ -21,13 +21,13 @@ shortTitle := "UI.PickKind"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PickKind +pending}
+{apiModule Ideil.UI.PickKind}
 
 # Types
 %%%
 tag := "api-Ideil.UI.PickKind-types"
 %%%
 
-{apiDecl Ideil.UI.PickKind +pending}
+{apiDecl Ideil.UI.PickKind}
 
-{apiDecl Ideil.UI.PickResult +pending}
+{apiDecl Ideil.UI.PickResult}
