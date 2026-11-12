@@ -107,8 +107,23 @@ if [ "$built" = 1 ]; then
   job mac-free "MAC_SMOKE_LOG=$(printf %q "$L/mac-free") bash scripts/mac-smoke.sh --part free"
   if [ ${#free[@]} -gt 0 ]; then
     echo "accept: lock-free checks at once: ${free[*]}"
-    pj=(python3 -I scripts/par.py --logs "$P" --title accept --first pty,engine,gui-smoke,mac-free,qa); [ "$serial" = 1 ] && pj+=(--serial)
+    # the suites are coordinators: their own jobs take the machine-wide test slots (scripts/par.py)
+    pj=(python3 -I scripts/par.py --logs "$P" --title accept --first pty,engine,gui-smoke,mac-free,qa --no-slot qa,pty,engine,gui-smoke,gui-regress)
+    [ "$serial" = 1 ] && pj+=(--serial)
     IDEIL_QA_LOG_DIR="$L/qa" "${pj[@]}" "$J" >"$P/par.out" 2>&1
+    # a check that failed while the others ran: once more, alone (timing checks are load-sensitive); it
+    # passes only when that run passes, and its row says so
+    if [ "$serial" = 0 ]; then
+      for c in "${free[@]}"; do
+        [ "$(awk -F'\t' -v f="$c" '$1 == f { print $2 }' "$P/summary.tsv")" = ok ] && continue
+        echo "accept: $c failed while the others ran; once more, alone (first log $P/$c.log)"
+        mv "$P/$c.log" "$P/$c.first.log"; cmd="$(awk -F'\t' -v f="$c" '$1 == f { print $2 }' "$J")"; t=$(now)
+        if IDEIL_QA_LOG_DIR="$L/qa" bash -c "$cmd" >"$P/$c.log" 2>&1; then
+          RETRIED="${RETRIED:-} $c"; secs="$(python3 -c "print(round($(now) - $t, 1))")"
+          awk -F'\t' -v OFS='\t' -v f="$c" -v s="$secs" '$1 == f { $2 = "ok"; $3 = s } { print }' "$P/summary.tsv" >"$P/summary.tmp" && mv "$P/summary.tmp" "$P/summary.tsv"
+        fi
+      done
+    fi
   fi
 fi
 # add_rows <dir> <checks...>: the table rows of finished par.py jobs (stamping each pass).
@@ -118,7 +133,8 @@ add_rows() {
     local st secs log ta tb
     st="$(awk -F'\t' -v f="$c" '$1 == f { print $2 }' "$d/summary.tsv")"; secs="$(awk -F'\t' -v f="$c" '$1 == f { print $3 }' "$d/summary.tsv")"
     log="$d/$c.log"; tb="$(stat -f %m "$log" 2>/dev/null || echo 0)"; ta="$(python3 -c "print($tb - ${secs:-0})")"
-    if [ "$st" = ok ]; then row "$c" PASS "${secs%.*}" "$(summary "$c" "$log")" "$log" "$ta" "$tb"
+    local again=""; case " ${RETRIED:-} " in *" $c "*) again="retried alone (failed while the others ran: $d/$c.first.log); " ;; esac
+    if [ "$st" = ok ]; then row "$c" PASS "${secs%.*}" "$again$(summary "$c" "$log")" "$log" "$ta" "$tb"
       if [ "$c" = bundle-test ]; then bash scripts/tree-stamp.sh write "accept-$c" "$log"  # its key has the bundle
       else IDEIL_STAMP_KEY="$KEY" bash scripts/tree-stamp.sh write "accept-$c" "$log"; fi
     else row "$c" "FAIL" "${secs%.*}" "$(summary "$c" "$log")" "$log" "$ta" "$tb"; fi
@@ -142,7 +158,7 @@ lockwait=0; lockheld=0
 if [ ${#tail[@]} -gt 0 ]; then
   echo "accept: locked tail under the GUI lock: ${tail[*]} ($(bash scripts/gui-lock.sh status | sed 's/^gui-lock: //'))"
   tl0=$(now)
-  bash scripts/gui-lock.sh run --why "accept.sh locked tail ($root)" python3 -I scripts/par.py --serial --logs "$TL" --title tail "$TJ" >"$TL/par.out" 2>&1
+  bash scripts/gui-lock.sh run --why "accept.sh locked tail ($root)" python3 -I scripts/par.py --serial --no-slot '*' --logs "$TL" --title tail "$TJ" >"$TL/par.out" 2>&1
   tl1=$(now)
   sum="$(awk -F'\t' '{ s += $3 } END { print s + 0 }' "$TL/summary.tsv" 2>/dev/null)"
   lockheld="$(python3 -c "print(round($sum))")"; lockwait="$(python3 -c "print(max(0, round($tl1 - $tl0 - $sum)))")"

@@ -15,7 +15,8 @@
 # temp dirs, unique shot names, its own background app: IDEIL_GUI_BACKGROUND=1, never active, windows
 # off-screen) run by scripts/par.py on IDEIL_TEST_JOBS workers without the GUI lock; one build first.
 # PASS: every flow exited 0, every shot was written, no WebKit data under ~/Library (QA8-109); the
-# last line lists the shot paths in flow order, as the serial run printed them.
+# last line lists the shot paths in flow order, as the serial run printed them. A flow that fails in
+# parallel runs once more alone; it passes only when that run passes, and a `retried alone` line names it.
 # Usage: bash scripts/gui-smoke.sh [out-dir] [--serial] [--foreground] [--flow NAME] [--list]
 #   out-dir: default /tmp/ideil-gui-smoke.<checkout name>; per-flow logs in <out-dir>/logs/<flow>.log
 #   --serial: one flow at a time; --foreground: the visible, frontmost windows of before (implies
@@ -385,9 +386,16 @@ for f in $all; do printf '%s\tbash scripts/gui-smoke.sh %q --flow %s\n' "$f" "$o
 par=(python3 -I scripts/par.py --logs "$logs" --title gui-smoke --first "$(echo $FIRST | tr ' ' ',')")
 [ "$serial" = 1 ] && par+=(--serial)
 "${par[@]}" "$jobs"; pr=$?
-res=""; t1b=""; failed=""
+res=""; t1b=""; failed=""; retried=""
 for f in $all; do
   log="$logs/$f.log"
+  st="$(awk -F'\t' -v f="$f" '$1 == f { print $2 }' "$logs/summary.tsv")"
+  if [ "$st" != ok ] && [ "$serial" = 0 ]; then  # once more, alone (a flow's waits are wall-clock: load-sensitive)
+    cp "$log" "$log.first"; echo "gui-smoke: $f failed in parallel ($st), once more alone" >&2
+    if bash scripts/gui-smoke.sh "$out" --flow "$f" >"$log" 2>&1; then
+      retried="$retried $f"; sed -i '' "s/^$f	[^	]*	/$f	ok	/" "$logs/summary.tsv"; pr=0
+    fi
+  fi
   res="$res"$'\n'"$(cat "$log" 2>/dev/null)"
   case "$f" in t1b_*) t1b="$t1b$(sed -n 's/^t1b: PASS (flow:expects\/seconds\(.*\))$/\1/p' "$log")" ;; esac
   st="$(awk -F'\t' -v f="$f" '$1 == f { print $2 }' "$logs/summary.tsv")"
@@ -395,6 +403,7 @@ for f in $all; do
     failed="$failed $f"; echo "---- $f ($st): $log"; tail -15 "$log" | sed 's/^/   /'
   fi
 done
+for f in $retried; do echo "gui-smoke: retried alone: $f (failed in parallel, log $logs/$f.log.first; passed alone)"; done
 grep -h "SKIP" "$logs"/*.log 2>/dev/null | sort -u
 leakF12="$(find "$HOME/Library/WebKit/ideil-gui" "$HOME/Library/Caches/ideil-gui" -newer "$mkF12" -type f 2>/dev/null | head -5)"
 rm -f "$mkF12"

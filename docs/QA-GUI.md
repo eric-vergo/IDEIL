@@ -223,8 +223,8 @@ the file tree. Example from the QA-0 run: window `164 98 1120 832`, geometry
 
 ```
 bash scripts/gui-drive.sh tests/gui/qa_smoke.txt tests/fixtures/ok.lean
-shot: /tmp/ideil-gui-drive.IDEIL/qa_smoke_palette.png
-shot: /tmp/ideil-gui-drive.IDEIL/qa_smoke.png
+shot: /tmp/ideil-gui-drive.<checkout>/qa_smoke_palette.png
+shot: /tmp/ideil-gui-drive.<checkout>/qa_smoke.png
 gui-drive: exit 0
 ```
 

@@ -122,7 +122,7 @@ if [ ${#T[@]} -gt 0 ]; then
     printf '%s\t%s >%q 2>&1\n' "$n" "$cmd" "$LOG_DIR/$n.log" >>"$jobs"
   done
   echo "== ${#names[@]} test stages at once (scripts/par.py): ${names[*]}"
-  python3 -I scripts/par.py --logs "$LOG_DIR/par" --title qa --first pty,doc-check,feature-coverage,docs "$jobs" >"$LOG_DIR/par.out" 2>&1
+  python3 -I scripts/par.py --logs "$LOG_DIR/par" --title qa --first pty,doc-check,feature-coverage,docs --no-slot pty "$jobs" >"$LOG_DIR/par.out" 2>&1
   for n in "${names[@]}"; do
     st="$(awk -F'\t' -v f="$n" '$1 == f { print $2 }' "$LOG_DIR/par/summary.tsv")"
     log="$LOG_DIR/$n.log"

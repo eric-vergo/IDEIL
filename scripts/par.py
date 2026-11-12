@@ -13,13 +13,21 @@ IDEIL_TEST_JOBS, else min(8, cores / 3); `--serial` is `-j 1`. A line per finish
 as it happens (`[k/n] name ok 12.3 s`). At the end, in file order: with `--print-logs`, every job's log
 (so the merged output is the serial run's output), then one line per job (`<title>: <name> ok|FAIL(rc)
 <secs> s <log>`), and `<DIR>/summary.tsv` (name, status, seconds, log). An interrupt (SIGINT/SIGTERM)
-kills every running job's process group. Exit status: 0 when every job exited 0, else 1; 2 on a bad
+kills every running job's process group.
+
+Machine-wide slots (round 6 X3): before it starts a job, par.py takes one of IDEIL_TEST_SLOTS slots (default
+cores / 2; 0 = no limit), an exclusive `flock` on /tmp/ideil-test-slots/slot-<k>, held by par.py (not the job)
+until the job ends; every runner of every worktree (par.py, tests/pty/run_par.py shards) draws from the same
+slots, so three agents' suites share the machine instead of oversubscribing it, and a dead runner's slots are
+free at once (the kernel drops its locks). `--no-slot A,B,...`: jobs that only coordinate other runners (whose
+own jobs take slots) start without one; `--no-slot '*'`: none takes a slot. Exit status: 0 when every job exited 0, else 1; 2 on a bad
 job file.
 
 Python, not Lean: a small process pool for the shell test runners (bash 3.2 on macOS has no `wait -n`).
 """
 
 import argparse
+import fcntl
 import os
 import signal
 import subprocess
@@ -33,6 +41,40 @@ def default_jobs():
     if v.isdigit() and int(v) > 0:
         return int(v)
     return max(1, min(8, (os.cpu_count() or 3) // 3))
+
+
+SLOT_DIR = "/tmp/ideil-test-slots"
+
+
+def slot_count():
+    """IDEIL_TEST_SLOTS (0: no limit), else cores / 2, at least 2."""
+    v = os.environ.get("IDEIL_TEST_SLOTS", "")
+    if v.isdigit():
+        return int(v)
+    return max(2, (os.cpu_count() or 4) // 2)
+
+
+def try_slot():
+    """A free machine-wide slot: the fd holding its flock (close it to give the slot back); -1 when slots
+    are off; None when every slot is taken."""
+    n = slot_count()
+    if n == 0:
+        return -1
+    os.makedirs(SLOT_DIR, exist_ok=True)
+    for k in range(n):
+        fd = os.open(os.path.join(SLOT_DIR, "slot-%d" % k), os.O_CREAT | os.O_RDWR, 0o666)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fd
+        except OSError:
+            os.close(fd)
+    return None
+
+
+def give_slot(fd):
+    """Give a slot from try_slot back (closing its fd drops the lock)."""
+    if fd is not None and fd >= 0:
+        os.close(fd)
 
 
 def read_jobs(path):
@@ -64,6 +106,7 @@ def main(argv):
     ap.add_argument("--title", default="par")
     ap.add_argument("--print-logs", action="store_true")
     ap.add_argument("--first", default="")
+    ap.add_argument("--no-slot", default="")
     ap.add_argument("jobfile")
     a = ap.parse_args(argv)
     jobs = read_jobs(a.jobfile)
@@ -76,7 +119,7 @@ def main(argv):
 
     def kill_all(sig, _frame):
         """Signal handler: kill every running job's process group, then exit."""
-        for p, _i, _t in running.values():
+        for p, _i, _t, _s in running.values():
             try:
                 os.killpg(p.pid, signal.SIGTERM)
             except OSError:
@@ -86,18 +129,27 @@ def main(argv):
     signal.signal(signal.SIGINT, kill_all)
     signal.signal(signal.SIGTERM, kill_all)
     sys.stderr.write("%s: %d jobs on %d worker(s), logs in %s\n" % (a.title, len(jobs), n, a.logs))
+    free = set(names) if a.no_slot == "*" else set(x for x in a.no_slot.split(",") if x)
     while queue or running:
         while queue and len(running) < n:
-            i = queue.pop(0)
+            i = queue[0]
             name, cmd = jobs[i]
+            slot = -1 if name in free else try_slot()
+            if slot is None:
+                break
+            queue.pop(0)
             log = os.path.join(a.logs, name + ".log")
             p = subprocess.Popen(["bash", "-c", cmd], stdin=subprocess.DEVNULL,
                                  stdout=open(log, "w"), stderr=subprocess.STDOUT, start_new_session=True)
-            running[p.pid] = (p, i, time.time())
-        pid, status = os.wait()
+            running[p.pid] = (p, i, time.time(), slot)
+        pid, status = os.waitpid(-1, os.WNOHANG) if running else (0, 0)
+        if pid == 0:
+            time.sleep(0.2)
+            continue
         if pid not in running:
             continue
-        p, i, t0 = running.pop(pid)
+        p, i, t0, slot = running.pop(pid)
+        give_slot(slot)
         rc = os.waitstatus_to_exitcode(status)
         secs = time.time() - t0
         done[i] = (rc, secs)

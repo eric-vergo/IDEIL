@@ -21,7 +21,8 @@ it, so scripts/qa.sh and agents read the same lines. A test that fails in a para
 more alone after all shards finished (load-sensitive timings: a paste under 4 s, a worker replaced in
 12 s, resizes in 3 s); it counts as passed only when that retry passes, and the summary names every
 retried test and its first log ("retried alone"). `--serial`: one process, no retry (today's run).
-`IDEIL_TEST_JOBS` sets the default N (else min(8, cores / 3)). `--write-durations` rewrites the
+`IDEIL_TEST_JOBS` sets the default N (else min(8, cores / 3)); each shard starts when one of the
+machine-wide test slots is free (scripts/par.py, IDEIL_TEST_SLOTS). `--write-durations` rewrites the
 durations file from this run (every run writes `<log-dir>/durations.tsv`). Exit status 0 when every test passed or was skipped, 1 otherwise, 2 on
 a bad argument.
 
@@ -233,9 +234,22 @@ def default_jobs():
 
 
 def run_shards(shards, log_dir, tag):
-    """Start one worker process per shard, wait for all; returns {id: record} and per-shard info."""
-    procs = []
+    """Start one worker process per shard, each when a machine-wide slot is free (scripts/par.py's slots),
+    wait for all; returns {id: record} and per-shard info."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "scripts"))
+    import par  # noqa: E402  (scripts/par.py: the machine-wide test slots)
+    sys.path.pop(0)
+    procs, slots = [], []
     for k, ids in enumerate(shards):
+        slot = par.try_slot()
+        while slot is None:
+            for _k, p, _b in procs:
+                if p.poll() is not None and slots[_k] is not None:
+                    par.give_slot(slots[_k])
+                    slots[_k] = None
+            time.sleep(0.2)
+            slot = par.try_slot()
+        slots.append(slot)
         base = os.path.join(log_dir, "%s-%d" % (tag, k))
         with open(base + ".ids", "w", encoding="utf-8") as f:
             f.write("\n".join(ids) + "\n")
@@ -248,6 +262,9 @@ def run_shards(shards, log_dir, tag):
     records, info = {}, []
     for k, p, base in procs:
         rc = p.wait()
+        if slots[k] is not None:
+            par.give_slot(slots[k])
+            slots[k] = None
         try:
             with open(base + ".json", encoding="utf-8") as f:
                 data = json.load(f)

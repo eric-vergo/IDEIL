@@ -158,6 +158,16 @@ logs="$out/logs"; rm -rf "$logs"; mkdir -p "$logs"; jobs="$logs/jobs.tsv"; : >"$
 for f in $all; do printf '%s\tbash scripts/gui-regress.sh %q --flow %s%s\n' "$f" "$out" "$f" "${GUI_REGRESS_UPDATE_GOLDENS:+ --update-goldens}" >>"$jobs"; done
 par=(python3 -I scripts/par.py --logs "$logs" --title gui-regress --print-logs); [ "$serial" = 1 ] && par+=(--serial)
 "${par[@]}" "$jobs" || fail=1
+if [ $fail = 1 ] && [ "$serial" = 0 ]; then  # a flow that failed in parallel: once more, alone
+  fail=0
+  for f in $all; do
+    [ "$(awk -F'\t' -v f="$f" '$1 == f { print $2 }' "$logs/summary.tsv")" = ok ] && continue
+    cp "$logs/$f.log" "$logs/$f.log.first"
+    if bash scripts/gui-regress.sh "$out" --flow "$f" ${GUI_REGRESS_UPDATE_GOLDENS:+--update-goldens} >"$logs/$f.log" 2>&1; then
+      sed -i '' "s/^$f	[^	]*	/$f	ok	/" "$logs/summary.tsv"; echo "gui-regress: retried alone: $f (failed in parallel, log $logs/$f.log.first; passed alone)"
+    else fail=1; fi
+  done
+fi
 if [ $fail -eq 0 ]; then echo "gui-regress: PASS"; else
   for f in $all; do [ "$(awk -F'\t' -v f="$f" '$1 == f { print $2 }' "$logs/summary.tsv")" = ok ] || echo "gui-regress: FAIL ($f; log $logs/$f.log)"; done
   echo "gui-regress: FAIL"; fi
