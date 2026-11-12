@@ -39,6 +39,18 @@ until_ax() {
   done
   echo "$v"
 }
+# set_ax <attribute> <value>: set the window's attribute and wait until it reads so, setting it again
+# every 2 s for at most 20 s (a set that arrives while a full-screen transition still animates is
+# dropped by the window server); prints the last value read.
+set_ax() {
+  local v="" k=0
+  while [ $k -lt 10 ]; do
+    ax "set value of attribute \"$1\" of $W to $2" >/dev/null
+    v="$(until_ax "$1" "$2" 2)"; [ "$v" = "$2" ] && break
+    k=$((k+1))
+  done
+  echo "$v"
+}
 # until_targets <regex> [secs]: poll `mac-drive.sh targets` until a line matches; prints the count.
 until_targets() {
   local c=0 i=0 n=$(( ${2:-10} * 4 ))
@@ -57,23 +69,19 @@ until_gone() {
 until_ax AXMinimized false 20 >/dev/null; D activate
 tap() { echo "tap $1 16 30 1" >>"$inj"; }  # the lights' centres: 17, 40, 63 (16 down)
 tap 40; ok "yellow light minimises" "$(until_ax AXMinimized true)" true
-ax "set value of attribute \"AXMinimized\" of $W to false" >/dev/null
-until_ax AXMinimized false >/dev/null; D activate
+set_ax AXMinimized false >/dev/null; D activate
 tap 63; ok "green light enters full screen" "$(until_ax AXFullScreen true)" true
-ax "set value of attribute \"AXFullScreen\" of $W to false" >/dev/null
-ok "back from full screen" "$(until_ax AXFullScreen false)" false
+ok "back from full screen" "$(set_ax AXFullScreen false)" false
 D activate; D type x; sleep 0.5
 tap 17; ok "red light with unsaved changes: IDEiL's dialog" "$(until_targets '^dialog.button:Discard')" 1
 D key Esc; sleep 0.5
 ok "the dialog's Cancel / Esc keeps the window" "$(kill -0 $pid 2>/dev/null && echo alive)" alive
 ax "click (first button of $W whose subrole is \"AXMinimizeButton\")" >/dev/null
 ok "AXPress minimise" "$(until_ax AXMinimized true)" true
-ax "set value of attribute \"AXMinimized\" of $W to false" >/dev/null
-until_ax AXMinimized false >/dev/null; D activate
+set_ax AXMinimized false >/dev/null; D activate
 ax "click (first button of $W whose subrole is \"AXFullScreenButton\")" >/dev/null
 ok "AXPress full screen" "$(until_ax AXFullScreen true)" true
-ax "set value of attribute \"AXFullScreen\" of $W to false" >/dev/null
-until_ax AXFullScreen false >/dev/null
+set_ax AXFullScreen false >/dev/null
 D activate; ax "click (first button of $W whose subrole is \"AXCloseButton\")" >/dev/null
 ok "AXPress close with unsaved changes: the dialog" "$(until_targets '^dialog.button:Discard')" 1
 D itap dialog.button:Discard 30
