@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Term.Screen
 
 /-!
@@ -714,7 +718,6 @@ def step (vt : VtScreen) (b : UInt8) : VtScreen :=
     else { vt with parser.utf8 := u }
   else
     (({ vt with parser.utf8 := .empty }).printChar '�').stepByte b
-
 
 def feed (vt : VtScreen) (b : ByteArray) : VtScreen := Id.run do
   if b.size == 0 then return vt

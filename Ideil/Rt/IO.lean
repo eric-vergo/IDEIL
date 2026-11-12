@@ -1,3 +1,8 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+
 /-!
 # `Ideil.Rt.IO`: files, directories, processes and the clock over POSIX (WP-09)
 

@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Lang.Lex
 import Ideil.Lang.Chars
 
@@ -19,7 +23,6 @@ export Ideil.Lang.Chars (at? isWs chars strOf skipWs matchAt)
 /-- ASCII identifier characters (letters, digits, `_`): the non-Lean scanners' rule; the Lean rule is
 `Lex.isIdRest`, see `Ideil/Core/Ident.lean`. -/
 @[inline] def isAsciiIdRest (c : Char) : Bool := c.isAlphanum || c == '_'
-
 
 /-- First column `≥ i` where `pat` occurs. -/
 def findSeq (cs : Array Char) (i : Nat) (pat : String) : Option Nat := Id.run do
