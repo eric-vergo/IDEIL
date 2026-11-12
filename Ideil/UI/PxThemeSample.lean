@@ -1,8 +1,12 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.PxInfoBody
-import Ideil.UI.PxGutter  -- round 6 F-2: the sample's gutter marks
+import Ideil.UI.PxGutter  -- the sample's gutter marks
 
 /-!
-# The theme editor's live sample on the pixel layer (round 5 V7)
+# The theme editor's live sample on the pixel layer
 
 `docs/decisions/WP5-V7-sample.md`. The sample's text rows are the editor's own row drawing
 (`ThemeEditor.draw` → `View.drawRow`, cells); its mini infoview is the pane's: the cells come from
@@ -16,6 +20,9 @@ namespace Ideil.UI.PxThemeSample
 
 open Ideil.Term ThemeEditor
 
+/-- The painter of the theme editor's live sample on the pixel layer in points: the rules as 1
+point lines, the status strip, and the infoview's prose and control rows; empty outside a theme
+editor tab. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   if s.cur.kind != .themeEditor || s.cur.themeEd.picker.isSome then return #[]
   let some p := l.px | return #[]
@@ -31,10 +38,14 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   -- the rule between the list and the sample: a 1 point line over its cells
   let (rx0, ry0) := p.cellPt ts g.rule.x g.rule.y
   if g.side then
-    out := out ++ #[.rect rx0 ry0 (cw / 100) (g.rule.h * ch) bg, .rect (rx0 + cw / 200) ry0 1 (g.rule.h * ch) line]
+    out := out ++
+      #[.rect rx0 ry0 (cw / 100) (g.rule.h * ch) bg,
+        .rect (rx0 + cw / 200) ry0 1 (g.rule.h * ch) line]
   else
-    out := out ++ #[.rect rx0 ry0 (g.rule.w * cw / 100) ch bg, .rect rx0 (ry0 + ch / 2) (g.rule.w * cw / 100) 1 line]
-  -- round 6 F-2 (QA9-203): the gutter's marks as the editor's codicons (the cells are blank)
+    out := out ++
+      #[.rect rx0 ry0 (g.rule.w * cw / 100) ch bg,
+        .rect rx0 (ry0 + ch / 2) (g.rule.w * cw / 100) 1 line]
+  -- the gutter's marks as the editor's codicons (the cells are blank)
   if m.icons then out := out ++ PxGutter.groupOps (sampleState s) p (some (sampleLayout l g))
   -- the mini infoview: its rule, then the pane's pixel rows over its cells
   if g.ivH > 0 then
@@ -49,13 +60,16 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       let (rx, ry) := p.cellPt ts g.rx (g.ivY + 1 + r)
       let cells := b.rows.getD r #[]
       let lead := cells.size > 3 && (cells.extract 0 3).all (·.ch == ' ') && cells[3]!.ch != ' '
-      rs := rs.push { k := r, box := ⟨rx, ry, w, ch⟩, role := b.roles.getD r .plain, toggle := b.toggles.getD r none, lead }
+      rs := rs.push
+        { k := r, box := ⟨rx, ry, w, ch⟩, role := b.roles.getD r .plain,
+          toggle := b.toggles.getD r none, lead }
     out := out ++ PxInfoBody.rowOps s st rs
   -- the status strip in the status bar's look
   if g.rh > 0 then
     let (x, y) := p.cellPt ts g.status.x g.status.y
     let w := g.status.w * cw / 100
-    let sbg := s.theme.bgOr .status (match th.status.bg with | .default => th.tabInactiveBg | c => c)
+    let sbg :=
+      s.theme.bgOr .status (match th.status.bg with | .default => th.tabInactiveBg | c => c)
     let sfg := match th.status.fg with | .default => th.editor.fg | c => c
     out := out.push (.rect x y w ch sbg)
     let items := (sampleStatus.splitOn "   ").filter (!·.trimAscii.isEmpty)

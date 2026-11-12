@@ -21,6 +21,7 @@ import Manual.Guide.Themes
 import Manual.Guide.Settings
 import Manual.Guide.Tui
 import Manual.Guide.MacApp
+import Manual.Guide.OwnSource
 import Manual.Guide.Troubleshooting
 import Manual.Guide.KeyReference
 import Manual.Guide.CommandReference
@@ -99,6 +100,8 @@ terminal does not behave.
 {include 1 Manual.Guide.Tui}
 
 {include 1 Manual.Guide.MacApp}
+
+{include 1 Manual.Guide.OwnSource}
 
 {include 1 Manual.Guide.Troubleshooting}
 

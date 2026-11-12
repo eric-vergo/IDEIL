@@ -16,18 +16,19 @@ open IdeilManual
 #doc (Manual) "Kernel Checks" =>
 %%%
 tag := "arch-kernel"
+htmlSplit := .never
 %%%
 
 Elaborating a file already runs Lean's kernel on every declaration. `Ideil.Kernel` adds two
 *independent* checks of a file's own declarations, for users who want more than one kernel's word
 — as people formalising mathematics for others to trust often do:
 
-: The kernel route (`Ideil.Kernel.Route`)
+: The kernel route ({api}`Ideil.Kernel.Route`)
 
   Which kernel type-checks declarations as they are elaborated: the C++ kernel (the default),
   *lean4lean* (Lean's kernel reimplemented in Lean), or none.
 
-: The verified re-check (`Ideil.Kernel.Verify`)
+: The verified re-check ({api}`Ideil.Kernel.Verify`)
 
   After a save, the file's constants are exported and checked again by an external checker
   program, in a separate process.
@@ -131,7 +132,7 @@ open Ideil.Kernel.Verify in
 tag := "arch-kernel-design"
 %%%
 
-The data types live in `Ideil.Kernel.Types`, apart from the functions, so that the engine
+The data types live in {api}`Ideil.Kernel.Types`, apart from the functions, so that the engine
 interface can name them and the worker protocol can send them as JSON without importing the
 checkers. Two library calls print to standard output — the exporter and lean4lean's replay — and
 are run inside `IO.FS.withIsolatedStreams`, which captures that output on the calling thread only;
@@ -158,15 +159,15 @@ The suite is not part of `scripts/qa.sh`; it needs the checkers in the toolchain
 tag := "arch-kernel-modules"
 %%%
 
-: `Ideil.Kernel.Types`
+: {api}`Ideil.Kernel.Types`
 
   `Mode`, `KernelError`, `Outcome` of the route; `Checker`, `Outcome`, `Verdict` of the re-check;
   their JSON instances.
 
-: `Ideil.Kernel.Route`
+: {api}`Ideil.Kernel.Route`
 
   The modes and the lean4lean replay of a file's commands.
 
-: `Ideil.Kernel.Verify`
+: {api}`Ideil.Kernel.Verify`
 
   The export, the checker run, the parsers of its output, the badge and verdict lines.

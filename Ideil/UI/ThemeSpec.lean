@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.ThemeSlot
 import Ideil.UI.ThemeVsCode
 import Ideil.UI.Theme
@@ -6,7 +10,7 @@ import Ideil.Core.Hex
 import Ideil.Core.KeyValue
 
 /-!
-# Theme specs (WP3-U10a)
+# Theme specs
 
 A `ThemeSpec` is a theme as data: a `Style` per `ThemeSlot`, a name and the GUI corner radius.
 `Theme.ofSpec sp caps` builds the `Theme` structure the views draw with (the function-valued
@@ -18,15 +22,16 @@ Presets: `darkPlus` (the terminal default; it is *projected* from `Theme.dark` b
 the GUI's Dark+ chrome = `darkPlus` plus `guiOverlay`), `dark16` (`Theme.dark16`), `light`
 (VS Code Light+). Slots `Theme` has no field for take their dark values from `darkExtras`.
 
-Round 5 V2: `dark2026` (VS Code's **Dark 2026**, the GUI default), `darkModern` and `light2026`
+`dark2026` (VS Code's **Dark 2026**, the GUI default), `darkModern` and `light2026`
 are built from the generated VS Code tables (`Ideil/UI/ThemeVsCode.lean`, `ofRows`): every slot
 has the colour VS Code shows for that role, alpha colours pre-blended onto the slot's base
 (`ThemeVsCode.blend`). `dark2026Term` is the terminal's variant (truecolour default): Dark 2026's
 token, semantic and editor-overlay colours on `darkPlus`'s structure (the terminal's own editor
-colours, reverse-video bars, the 16 ANSI colours for diagnostics). The V2 slots of the older
-presets come from VS Code's Dark+ / Light+ (`darkPlusVsRows` / `lightPlusVsRows`), except
-`editor.cursor` and `terminal.ansi*`, which keep the GUI's former constants (so Dark+, Light+ and
-the 16-colour theme draw as before).
+colours, reverse-video bars, the 16 ANSI colours for diagnostics). The older presets' slots
+outside the original 74 (`ThemeVsCode.Row.new`) come from VS Code's Dark+ / Light+
+(`darkPlusVsRows` / `lightPlusVsRows`), except `editor.cursor` and `terminal.ansi*`, which keep
+the GUI's own constants (`legacyGui`), so Dark+, Light+ and the 16-colour theme keep their
+colours.
 
 Text format (`toLines` / `ofLines`, `docs/THEMES.md`): one `key = value` per line, `#` starts a
 comment line; `name = Dark+`, `radius = 6`, and per slot a style:
@@ -41,9 +46,13 @@ namespace Ideil.UI
 
 open Ideil.Term
 
+/-- A theme as data: its name, a style per slot and the GUI corner radius. -/
 structure ThemeSpec where
+  /-- The theme's name (the Color Theme list, `name =` in the file). -/
   name : String := "Dark+"
+  /-- The slots' styles; a slot not listed has the default style. -/
   styles : Array (ThemeSlot × Style) := #[]
+  /-- The GUI decorations' corner radius in points (`radius =` in the file). -/
   radiusPx : Nat := 6
 deriving Repr, BEq, Inhabited
 
@@ -122,20 +131,20 @@ def themeSlot? (t : Theme) : ThemeSlot → Option Style
   | .msgError => some { fg := t.messageFg .error }
   | .msgWarning => some { fg := t.messageFg .warning }
   | .msgInfo => some { fg := t.messageFg .info }
-  | .progress => t.progress  -- WP3-U4
+  | .progress => t.progress
   | .lensError => t.lens .error
   | .lensWarning => t.lens .warning
   | .lensInfo => t.lens .info
-  | .success => t.success  -- E2b
-  | .infoStale => t.infoStale  -- E2b
-  | .breadcrumbFg => t.breadcrumbFg  -- WP3-U8
+  | .success => t.success
+  | .infoStale => t.infoStale
+  | .breadcrumbFg => t.breadcrumbFg
   | .indentGuide => t.indentGuide
-  | sl => t.slots[sl.index]?  -- round 5 V2 (and the slots of the hand-built themes: none)
+  | sl => t.slots[sl.index]?
 
 private def hex (v : Nat) : Color :=
   .rgb (v / 65536 % 256).toUInt8 (v / 256 % 256).toUInt8 (v % 256).toUInt8
 
--- Round 5 V2: VS Code tables -> styles --------------------------------------------------------
+-- VS Code tables -> styles --------------------------------------------------------
 
 /-- The bytes of `#RRGGBB` / `#RRGGBBAA` (`none` otherwise). -/
 def hexBytes? (t : String) : Option (Array Nat) :=
@@ -143,13 +152,15 @@ def hexBytes? (t : String) : Option (Array Nat) :=
   | '#' :: cs =>
     if cs.length != 6 && cs.length != 8 then none else
     let rec go : List Char → Option (List Nat)
-      | a :: b :: rest => do return ((← Ideil.Core.Hex.hexVal? a) * 16 + (← Ideil.Core.Hex.hexVal? b)) :: (← go rest)
+      | a :: b ::
+        rest => do
+        return ((← Ideil.Core.Hex.hexVal? a) * 16 + (← Ideil.Core.Hex.hexVal? b)) :: (← go rest)
       | [] => some []
       | _ => none
     (go cs).map (·.toArray)
   | _ => none
 
-/-- Round 5 V2: a VS Code colour pre-blended onto `base` (`#RRGGBB`): with the alpha byte `a`,
+/-- A VS Code colour pre-blended onto `base` (`#RRGGBB`): with the alpha byte `a`,
 each channel is `(c·a + b·(255 − a) + 127) / 255`; an opaque colour is returned unchanged
 (upper case). The same function as `scripts/gen-theme-vscode.py`'s `blend_hex` (the generated
 `fgOut`/`bgOut` are unit-checked against it). -/
@@ -167,33 +178,36 @@ def _root_.Ideil.UI.ThemeVsCode.Row.style (r : ThemeVsCode.Row) : Style :=
     | some #[x, y, z] => .rgb x.toUInt8 y.toUInt8 z.toUInt8
     | _ => .default
   let fl := r.flags.splitOn " "
-  { fg := col r.fgOut, bg := col r.bgOut, bold := fl.contains "bold", italic := fl.contains "italic",
+  { fg := col r.fgOut, bg := col r.bgOut, bold := fl.contains "bold",
+    italic := fl.contains "italic",
     underline := fl.contains "underline" }
 
 /-- The row of a slot. -/
-def _root_.Ideil.UI.ThemeVsCode.rowOf? (rows : Array ThemeVsCode.Row) (sl : ThemeSlot) : Option ThemeVsCode.Row :=
+def _root_.Ideil.UI.ThemeVsCode.rowOf? (rows : Array ThemeVsCode.Row) (sl : ThemeSlot) :
+    Option ThemeVsCode.Row :=
   rows.find? (·.slot == sl)
 
-/-- Round 5 V2: one colour of a table row for the docs: `—` (none), `#RRGGBB`, or `#RRGGBBAA →
+/-- One colour of a table row for the docs: `—` (none), `#RRGGBB`, or `#RRGGBBAA →
 #RRGGBB` (the blended value the preset uses). -/
 def _root_.Ideil.UI.ThemeVsCode.colorCell (raw out : String) : String :=
   if raw.isEmpty then "—" else if raw.length == 9 then s!"`{raw}` → `{out}`" else s!"`{raw}`"
 
-/-- Round 5 V2: `docs/THEMES.md`'s table of a preset (one row per slot: key, VS Code keys,
+/-- `docs/THEMES.md`'s table of a preset (one row per slot: key, VS Code keys,
 values, sources, flags); the docs hold it between `<!-- <name> table begin/end -->` markers and a
 unit test compares them, so the docs cannot drift from the presets. -/
 def _root_.Ideil.UI.ThemeVsCode.markdown (rows : Array ThemeVsCode.Row) : String :=
   let k (s : String) := if s.isEmpty then "—" else s!"`{s}`"
   let src (a b : String) := if a.isEmpty && b.isEmpty then "—" else
     (if a.isEmpty then "—" else a) ++ " / " ++ (if b.isEmpty then "—" else b)
-  let head := "| key | VS Code fg / bg | fg | bg | flags | from (fg / bg) |\n|---|---|---|---|---|---|\n"
+  let head :=
+    "| key | VS Code fg / bg | fg | bg | flags | from (fg / bg) |\n|---|---|---|---|---|---|\n"
   head ++ String.join (rows.toList.map fun r =>
     s!"| `{r.slot.key}`{if r.new then " (V2)" else ""} | {k r.fgKey} / {k r.bgKey} | " ++
     s!"{ThemeVsCode.colorCell r.fg r.fgOut} | {ThemeVsCode.colorCell r.bg r.bgOut} | " ++
     s!"{if r.flags.isEmpty then "—" else r.flags} | {src r.fgSrc r.bgSrc} |\n")
 
-/-- Round 5 V2: the GUI's former constants, kept by the older presets for the V2 slots the
-backend reads: the yellow cursor and the xterm-like palette (`IdeilGui.Raylib`'s table). -/
+/-- The GUI's own constants, kept by the older presets for the slots outside the original 74
+that the backend reads: the yellow cursor and the xterm-like palette (`IdeilGui.Raylib`'s table). -/
 def legacyGui : ThemeSlot → Option Style
   | .cursor => some { fg := hex 0xFFC800 }
   | .ansiBlack => some { fg := hex 0x1E1E1E } | .ansiRed => some { fg := hex 0xCD3131 }
@@ -201,16 +215,20 @@ def legacyGui : ThemeSlot → Option Style
   | .ansiBlue => some { fg := hex 0x2472C8 } | .ansiMagenta => some { fg := hex 0xBC3FBC }
   | .ansiCyan => some { fg := hex 0x11A8CD } | .ansiWhite => some { fg := hex 0xE5E5E5 }
   | .ansiBrightBlack => some { fg := hex 0x767676 } | .ansiBrightRed => some { fg := hex 0xF14C4C }
-  | .ansiBrightGreen => some { fg := hex 0x23D18B } | .ansiBrightYellow => some { fg := hex 0xF5F543 }
-  | .ansiBrightBlue => some { fg := hex 0x3B8EEA } | .ansiBrightMagenta => some { fg := hex 0xD670D6 }
+  | .ansiBrightGreen =>
+    some { fg := hex 0x23D18B } | .ansiBrightYellow => some { fg := hex 0xF5F543 }
+  | .ansiBrightBlue =>
+    some { fg := hex 0x3B8EEA } | .ansiBrightMagenta => some { fg := hex 0xD670D6 }
   | .ansiBrightCyan => some { fg := hex 0x29B8DB } | .ansiBrightWhite => some { fg := hex 0xFFFFFF }
   | _ => none
 
-/-- The V2 slots of an older preset: `legacyGui`, else VS Code's row. -/
+/-- An older preset's style for a slot outside the original 74: `legacyGui`, else VS Code's
+row. -/
 def v2Extras (rows : Array ThemeVsCode.Row) (sl : ThemeSlot) : Style :=
   (legacyGui sl).getD ((ThemeVsCode.rowOf? rows sl).map (·.style) |>.getD {})
 
-/-- Dark values of the slots `Theme` does not read yet (later packages). -/
+/-- The dark values of the slots `ofTheme` does not read off a `Theme` (`themeSlot?` gives
+`none`). -/
 def darkExtras : ThemeSlot → Style
   | .indentGuide => { fg := hex 0x404040 }
   | .currentLineBorder => { fg := hex 0x282828 }
@@ -228,7 +246,7 @@ def darkExtras : ThemeSlot → Style
   | .gitDeleted => { fg := hex 0xC74E39 }
   | .diffAddedBg => { bg := hex 0x373D29 }
   | .diffRemovedBg => { bg := hex 0x4B1818 }
-  | sl => v2Extras ThemeVsCode.darkPlusVsRows sl  -- round 5 V2
+  | sl => v2Extras ThemeVsCode.darkPlusVsRows sl
 
 /-- The same for a 16-colour terminal. -/
 def extras16 : ThemeSlot → Style
@@ -247,7 +265,7 @@ def ofTheme (t : Theme) (name : String) (extras : ThemeSlot → Style := darkExt
   { name, radiusPx := t.radiusPx,
     styles := ThemeSlot.all.map fun sl => (sl, (themeSlot? t sl).getD (extras sl)) }
 
-/-- The terminal's Dark+ (today's `Theme.dark`: the terminal's own editor colours, the 16 ANSI
+/-- The terminal's Dark+ (`Theme.dark`: the terminal's own editor colours, the 16 ANSI
 colours for diagnostics, reverse-video bars). -/
 def darkPlus : ThemeSpec := ofTheme Theme.dark "Dark+"
 
@@ -294,7 +312,7 @@ def light : ThemeSpec := { (darkPlus.overlay #[
     (.tabActiveBg, { bg := hex 0xFFFFFF }),
     (.tabInactiveBg, { bg := hex 0xF3F3F3 }),
     (.tabUnderline, { fg := hex 0x005FB8 }),
-    (.border, { fg := hex 0xCECECE }),  -- U10b (QA6-112): E5E5E5 vanished on F3F3F3
+    (.border, { fg := hex 0xCECECE }),  -- E5E5E5 vanished on F3F3F3
     (.borderLine, { fg := hex 0xCECECE }),
     (.borderActive, { fg := hex 0x005FB8 }),
     (.header, { fg := hex 0x000000, bold := true }),
@@ -335,25 +353,26 @@ def light : ThemeSpec := { (darkPlus.overlay #[
     (.gitDeleted, { fg := hex 0xAD0707 }),
     (.diffAddedBg, { bg := hex 0xE6F2CA }),
     (.diffRemovedBg, { bg := hex 0xFFCCCC })] |>.overlay
-    -- round 5 V2: the new slots from VS Code's Light+
+    -- the new slots from VS Code's Light+
     (ThemeSlot.all.filter (fun sl => ThemeVsCode.lightPlusVsRows.any fun r => r.slot == sl && r.new)
       |>.map fun sl => (sl, v2Extras ThemeVsCode.lightPlusVsRows sl))) with name := "Light+" }
 
-/-- Round 5 V2: a complete spec from a generated VS Code table (a slot without a row: `{}`). -/
+/-- A complete spec from a generated VS Code table (a slot without a row: `{}`). -/
 def ofRows (name : String) (rows : Array ThemeVsCode.Row) : ThemeSpec :=
   { name, radiusPx := 6,
-    styles := ThemeSlot.all.map fun sl => (sl, ((ThemeVsCode.rowOf? rows sl).map (·.style)).getD {}) }
+    styles := ThemeSlot.all.map fun sl =>
+      (sl, ((ThemeVsCode.rowOf? rows sl).map (·.style)).getD {}) }
 
-/-- Round 5 V2: VS Code's Dark 2026 (`2026-dark.json`), the GUI default. -/
+/-- VS Code's Dark 2026 (`2026-dark.json`), the GUI default. -/
 def dark2026 : ThemeSpec := ofRows "Dark 2026" ThemeVsCode.dark2026Rows
 
-/-- Round 5 V2: VS Code's Dark Modern (`dark_modern.json`). -/
+/-- VS Code's Dark Modern (`dark_modern.json`). -/
 def darkModern : ThemeSpec := ofRows "Dark Modern" ThemeVsCode.darkModernRows
 
-/-- Round 5 V2: VS Code's Light 2026 (`2026-light.json`). -/
+/-- VS Code's Light 2026 (`2026-light.json`). -/
 def light2026 : ThemeSpec := ofRows "Light 2026" ThemeVsCode.light2026Rows
 
-/-- Round 5 V2: the slots the terminal's Dark 2026 takes from `dark2026` (colours that sit on
+/-- The slots the terminal's Dark 2026 takes from `dark2026` (colours that sit on
 the editor text; the bars, borders, popups and diagnostics keep `darkPlus`'s terminal styles). -/
 def termOverlaySlots : Array ThemeSlot := #[
   .selection, .trailingWsBg, .bracketMatchBg, .findMatchBg, .findCurrentBg, .abbrevFg, .indentGuide,
@@ -363,12 +382,12 @@ def termOverlaySlots : Array ThemeSlot := #[
   .accent, .borderActive, .breadcrumbFg, .success, .progress, .lensError, .lensWarning, .lensInfo,
   .gitAdded, .gitModified, .gitDeleted, .diffAddedBg, .diffRemovedBg]
 
-/-- Round 5 V2: the terminal's Dark 2026 (the truecolour default, `State.darkPreset`). -/
+/-- The terminal's Dark 2026 (the truecolour default, `State.darkPreset`). -/
 def dark2026Term : ThemeSpec :=
   { darkPlus.overlay (termOverlaySlots.map fun sl => (sl, dark2026.get? sl |>.getD {})) with
     name := "Dark 2026" }
 
-/-- The built-in presets (round 5 V2: Dark 2026 first). -/
+/-- The built-in presets, Dark 2026 first. -/
 def presets : Array ThemeSpec := #[dark2026, darkModern, darkPlusGui, dark16, light, light2026]
 
 /-- The slot's style; `darkPlus`'s when the spec has none. -/
@@ -381,6 +400,7 @@ def complete (sp : ThemeSpec) : ThemeSpec :=
 
 -- Text format -------------------------------------------------------------------------------
 
+/-- A colour in the text format (`#rrggbb`, `idx:N`, `std:N`, `bright:N`, `default`). -/
 def colorStr : Color → String
   | .default => "default"
   | .std n => s!"std:{n}"
@@ -392,11 +412,12 @@ def colorStr : Color → String
 def parseColor? (t : String) : Option Color :=
   match t.toList with
   | ['#', a, b, c, d, e, f] => do
-    let v ← [a, b, c, d, e, f].foldlM (fun acc ch => return acc * 16 + (← Ideil.Core.Hex.hexVal? ch)) 0
+    let v ← [a, b, c, d, e, f].foldlM
+      (fun acc ch => return acc * 16 + (← Ideil.Core.Hex.hexVal? ch)) 0
     return hex v
   | _ =>
     if t == "default" then some .default else
-    -- F-4 (QA6-413): numbers out of range are refused
+    -- numbers out of range are refused
     match t.splitOn ":" with
     | ["std", n] => (n.toNat?.filter (· < 8)).map .std
     | ["bright", n] => (n.toNat?.filter (· < 8)).map .bright
@@ -432,7 +453,7 @@ def parseStyle (t : String) : Style :=
       else match parseColor? w with
         | some c => { st with fg := c } | none => st
 
-/-- F-4 (QA6-413): `parseStyle` that refuses the whole value when a word is not a flag or a
+/-- `parseStyle` that refuses the whole value when a word is not a flag or a
 valid colour (the slot then keeps its old style). -/
 def parseStyle? (t : String) : Option Style :=
   (t.splitOn " ").foldlM (init := ({} : Style)) fun st w =>
@@ -443,8 +464,10 @@ def parseStyle? (t : String) : Option Style :=
     | "underline" => some { st with underline := true }
     | "reverse" => some { st with reverse := true }
     | _ =>
-      if w.startsWith "fg:" then (parseColor? (String.ofList (w.toList.drop 3))).map fun c => { st with fg := c }
-      else if w.startsWith "bg:" then (parseColor? (String.ofList (w.toList.drop 3))).map fun c => { st with bg := c }
+      if w.startsWith "fg:" then
+        (parseColor? (String.ofList (w.toList.drop 3))).map fun c => { st with fg := c }
+      else if w.startsWith "bg:" then
+        (parseColor? (String.ofList (w.toList.drop 3))).map fun c => { st with bg := c }
       else (parseColor? w).map fun c => { st with fg := c }
 
 /-- The file's lines: `name`, `radius`, then every slot in `ThemeSlot.all` order. -/
@@ -470,11 +493,12 @@ def ofLines (ls : Array String) (base : ThemeSpec := darkPlus) : ThemeSpec :=
         | none => sp
     | none => sp
 
-/-- F-4 (QA6-413): `ofLines` that also returns the (1-based) numbers of the lines it ignored:
+/-- `ofLines` that also returns the (1-based) numbers of the lines it ignored:
 no `=`, an unknown key, a bad `radius`, a style with an unknown word or a bad colour (that slot
 keeps `base`'s style). -/
 def ofLinesReport (ls : Array String) (base : ThemeSpec := darkPlus) : ThemeSpec × Array Nat :=
-  (Ideil.Core.KeyValue.dropBom ls).zipIdx.foldl (init := (base.complete, #[])) fun (sp, bad) (l, i) =>
+  (Ideil.Core.KeyValue.dropBom ls).zipIdx.foldl (init := (base.complete, #[])) fun (sp, bad)
+    (l, i) =>
     let l := trim l
     if Ideil.Core.KeyValue.isSkipped l then (sp, bad) else
     match Ideil.Core.KeyValue.splitKV? l with
@@ -487,21 +511,21 @@ def ofLinesReport (ls : Array String) (base : ThemeSpec := darkPlus) : ThemeSpec
         | _, _ => (sp, bad.push (i + 1))
     | none => (sp, bad.push (i + 1))
 
+/-- The spec of a theme file's text over `base`, with the numbers of the lines it ignored. -/
 def ofTextReport (t : String) (base : ThemeSpec := darkPlus) : ThemeSpec × Array Nat :=
   ofLinesReport (Ideil.Core.KeyValue.lines t) base
 
 /-- `toLines` as one string (the file's contents), newline-terminated. -/
 def toText (sp : ThemeSpec) : String := Ideil.Core.KeyValue.render (toLines sp)
 
-/-- The file's text (F-4, QA6-413: a line with a bad value is ignored as a whole). -/
+/-- The spec of a theme file's text (a line with a bad value is ignored as a whole). -/
 def ofText (t : String) (base : ThemeSpec := darkPlus) : ThemeSpec :=
   (ofTextReport t base).1
 
-/-- F-4 (QA6-413): the one message about a file's ignored lines (`none`: every line read). -/
+/-- The one message about a file's ignored lines (`none`: every line read). -/
 def badLinesMessage (file : String) (bad : Array Nat) : Option String :=
   bad[0]?.map fun first =>
     s!"{file}: {bad.size} line{if bad.size == 1 then "" else "s"} ignored (first: line {first})"
-
 
 end ThemeSpec
 
@@ -510,9 +534,10 @@ namespace Theme
 /-- The `Theme` for a spec on a terminal with `caps` (truecolour `{}`: colours unchanged). -/
 def ofSpec (sp : ThemeSpec) (caps : Ansi.Caps := {}) : Theme :=
   let q (st : Style) : Style :=
-    if caps.full then st else { st with fg := Ansi.quantize caps st.fg, bg := Ansi.quantize caps st.bg }
+    if caps.full then
+      st else { st with fg := Ansi.quantize caps st.fg, bg := Ansi.quantize caps st.bg }
   let g (sl : ThemeSlot) : Style := q (sp.get sl)
-  -- F-4 (QA6-414): on 16 colours a light border can quantise to the pane background itself
+  -- on 16 colours a light border can quantise to the pane background itself
   -- (Light+'s `#CECECE` → `std:7` on `std:7`): such a line takes a grey that differs from it
   let paneBgs := [(g .editor).bg, (g .sidebar).bg]
   let edgeFg (c : Color) : Color :=
@@ -570,28 +595,28 @@ def ofSpec (sp : ThemeSpec) (caps : Ansi.Caps := {}) : Theme :=
     findEdge := (edge .findEdge).fg
     radiusPx := sp.radiusPx
     sidebarBg := (g .sidebar).bg
-    progress := g .progress  -- WP3-U4
+    progress := g .progress
     lens := fun | .error => lE | .warning => lW | .info => lI
-    borderActive := g .borderActive  -- WP3-U9
+    borderActive := g .borderActive
     commandBar := g .commandBar
     accent := g .accent
-    success := g .success  -- E2b
+    success := g .success
     infoStale := g .infoStale
-    gitAdded := g .gitAdded  -- WP3-U6
+    gitAdded := g .gitAdded
     gitModified := g .gitModified
     gitDeleted := g .gitDeleted
-    diffAddedBg := (g .diffAddedBg).bg  -- WP3-U7
-    diffRemovedBg := (g .diffRemovedBg).bg  -- WP3-U7
-    breadcrumbFg := g .breadcrumbFg  -- WP3-U8
+    diffAddedBg := (g .diffAddedBg).bg
+    diffRemovedBg := (g .diffRemovedBg).bg
+    breadcrumbFg := g .breadcrumbFg
     indentGuide := g .indentGuide
-    -- round 4 C2: the Markdown preview's styles, from existing slots
+    -- the Markdown preview's styles, from existing slots
     mdHeading := { g .tokKeyword with bold := true }
     mdEmph := { g .tokAttribute with italic := true }
     mdCode := g .tokString
     mdLink := { g .accent with underline := true }
     mdQuote := g .dim
     mdRule := { fg := (edge .borderLine).fg }
-    slots := ThemeSlot.all.map g }  -- round 5 V2
+    slots := ThemeSlot.all.map g }
 
 end Theme
 
@@ -607,8 +632,7 @@ def _root_.Ideil.Term.Screen.fillDefaults (scr : Screen) (base : Style) : Screen
           fg := if st.fg == .default then base.fg else st.fg
           bg := if st.bg == .default then base.bg else st.bg } } }
 
-
-/-- W5: the slot a lexer / semantic kind is drawn with: the inverse of `ThemeSpec.themeSlot?`'s
+/-- The slot a lexer / semantic kind is drawn with: the inverse of `ThemeSpec.themeSlot?`'s
 `t.token kind` rows (unit-checked against `Theme.token`). Exhaustive, no wildcard: a new
 `Lex.Kind` must name its slot here. -/
 def ThemeSlot.ofToken : Ideil.Lang.Lex.Kind → ThemeSlot

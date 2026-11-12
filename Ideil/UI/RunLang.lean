@@ -1,7 +1,11 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.State
 
 /-!
-# Change Language Mode (round 4 C1)
+# Change Language Mode
 
 `Command.changeLanguage` (palette, View menu, a click on the status bar's language item) opens
 a quick pick over `Lang.all` with the tab's language marked `current`; a row's action is
@@ -21,6 +25,7 @@ def items (s : State) : Array PickItem :=
     { label := l.name, detail := if l == s.cur.lang then "current" else "",
       action := .command (.setLanguage l.name) }
 
+/-- `s` with the language pick open, its selection on the tab's current language. -/
 def openPick (s : State) : State :=
   let q := ({ mode := .symbols, symbols := items s, gui := s.isGui,
               titleOverride? := some "Select Language Mode (Enter applies, Esc closes)" } :
@@ -29,17 +34,20 @@ def openPick (s : State) : State :=
     (q.items[i]?.map (·.detail)) == some "current").getD 0 }
   { s with overlay := some (.quickPick q) }
 
-/-- Set the active tab's language. -/
+/-- Set the active tab's language: the highlighting, the semantic tokens, the outline and the
+diagnostics start over, and the engine bridge attaches or detaches (`.docSwitched`). Refused on a
+tab that is not a text tab. -/
 def setLang (s : State) (l : Lang) : State × Array Cmd :=
   if !(s.cur.kind matches .text) then s.say "Not a text tab" else
   if s.cur.lang == l then s.say s!"Language: {l.name}" else
   let s := s.modifyDoc fun d =>
     { d with lang := l, hl := HighlightCache.forLang l, semTokens := none, abbrev? := none,
              symbols := #[], symbolsAsk := none, symbolsGot := none, diagnostics := #[],
-             symbolsSyn := false, symbolsSynAt := none,  -- WP5-O1
+             symbolsSyn := false, symbolsSynAt := none,
              declStatus := none, progressLine := none }
   (s.withMessage s!"Language: {l.name}", #[.docSwitched])
 
+/-- Change Language Mode and the pick's `setLanguage` rows; `none` for the other commands. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .changeLanguage => some (openPick s, #[])

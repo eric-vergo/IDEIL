@@ -24,10 +24,26 @@
 #                           docs/html-multi (the IDEiL manual, manual/ built by
 #                           scripts/docs-build.sh, which skips the build when manual/_out is
 #                           fresh; Help ▸ Documentation serves it, found by
-#                           Ideil.Project.Docs.locate)
+#                           Ideil.Project.Docs.locate);
+#                           src/ (the production source: the Lean, C and Objective-C files, the
+#                           lakefile, toolchain, manifest and LICENSE, with src/MANIFEST, written by
+#                           scripts/identity.sh source; the manual's source links open these files
+#                           read-only, found by Ideil.Project.OwnSource.locate)
+# <out>/ideil               the terminal editor (lake build ideil), stamped with the same identity
+#                           (not part of the app; the terminal editor of this build)
+# The build identity (scripts/identity.sh): `<version> (commit …, source …, Lean …, <date>)`,
+# computed from the shipped source; stamped into Contents/MacOS/IDEiL, ideil-engine and <out>/ideil
+# (`--version` prints it), written into Info.plist (IDEiLBuildIdentity), Credits.html (the About
+# panel) and every page of the bundled manual (its footer and the "This Build" page), and named by
+# src/MANIFEST. The binaries in .lake/build/bin stay unstamped, so a build never depends on the
+# commit.
 # The Lean toolchain is NOT bundled: the app needs elan with Lean 4.35.0 at ~/.elan, as the
 # terminal `ideil` does (the app explains this if elan is missing).
-# --test   opens the app on a copy of tests/fixtures/ok.lean twice (document event, argv),
+# --test   checks that the binaries, Info.plist, Credits.html, the manual and src/MANIFEST carry one
+#          identity and that the manifest matches the shipped files; then
+#          opens the app on a copy of tests/fixtures/ok.lean twice (document event, argv), then runs
+#          tests/gui/d4_bundle_source.txt on the app's executable (the manual's source link opens the
+#          shipped file read-only),
 #          each run closing itself after IDEIL_GUI_QUIT_MS and leaving a canvas PNG; round 6 X3: the
 #          assembly runs without the GUI lock, the two launches (they activate the app) under it
 #          (scripts/gui-lock.sh, re-entrant when the caller holds it)
@@ -63,8 +79,8 @@ app="$out/IDEiL.app"; macos="$app/Contents/MacOS"; fw="$app/Contents/Frameworks"
 sign="${CODESIGN_IDENTITY:-${IDEIL_SIGN_IDENTITY:--}}"  # F-1 (QA6-102): a stable identity keeps the privacy grants
 
 if [ "$only" = 0 ]; then
-echo "== lake build ideil-gui"
-lake build ideil-gui
+echo "== lake build ideil-gui ideil"
+lake build ideil-gui ideil
 dylib="$(otool -L .lake/build/bin/ideil-gui | awk '/libraylib/ { print $1 }')"
 base=""
 if [ -n "$dylib" ]; then
@@ -92,6 +108,11 @@ cp mac/IDEiL.icns "$app/Contents/Resources/IDEiL.icns"
 cp mac/logo.png "$app/Contents/Resources/logo.png"
 cp vendor/codicons/codicon.ttf "$app/Contents/Resources/codicon.ttf"  # round 5 V1
 cp mac/Credits.html "$app/Contents/Resources/Credits.html"
+echo "== source and identity (scripts/identity.sh)"
+id="$(bash scripts/identity.sh source "$app/Contents/Resources/src")"
+echo "   $id"
+echo "   src: $(find "$app/Contents/Resources/src" -type f | wc -l | tr -d ' ') files, $(du -sh "$app/Contents/Resources/src" | cut -f1)"
+/usr/libexec/PlistBuddy -c "Add :IDEiLBuildIdentity string $id" "$app/Contents/Info.plist"
 rm -rf "$app/Contents/Resources/katex"; cp -R vendor/katex "$app/Contents/Resources/katex"  # round 6 M2
 if [ "$docs" = 1 ]; then  # round 6 D1: the manual (built only when its inputs changed)
   echo "== docs (scripts/docs-build.sh)"
@@ -100,6 +121,8 @@ if [ "$docs" = 1 ]; then  # round 6 D1: the manual (built only when its inputs c
   mkdir -p "$app/Contents/Resources/docs"
   cp -R manual/_out/html-multi "$app/Contents/Resources/docs/html-multi"
 fi
+bash scripts/identity.sh html "$app/Contents/Resources" "$id"  # Credits.html, the manual's pages
+bash scripts/identity.sh stamp "$macos/IDEiL" "$id"
 bins=("$macos/IDEiL"); [ -n "$dylib" ] && bins+=("$fw/$base")
 if otool -L "${bins[@]}" | grep -q /opt/homebrew; then
   echo "bundle-app: a Homebrew path is still referenced:" >&2; otool -L "${bins[@]}" | grep /opt/homebrew >&2; exit 1
@@ -111,6 +134,7 @@ fi
 echo "== lake build ideil-engine (worker)"
 lake build ideil-engine
 cp .lake/build/bin/ideil-engine "$macos/ideil-engine"
+bash scripts/identity.sh stamp "$macos/ideil-engine" "$id"
 if otool -L "$macos/ideil-engine" | grep -q /opt/homebrew; then
   echo "bundle-app: ideil-engine references Homebrew:" >&2; otool -L "$macos/ideil-engine" | grep /opt/homebrew >&2; exit 1
 fi
@@ -123,6 +147,10 @@ codesign --force --sign "$sign" "$macos/IDEiL"
 codesign --force --sign "$sign" "$app"
 codesign --verify --deep --strict "$app"
 echo "   $(du -sh "$app" | cut -f1) $app"
+rm -f "$out/ideil"; cp .lake/build/bin/ideil "$out/ideil"
+bash scripts/identity.sh stamp "$out/ideil" "$id"
+codesign --force --sign "$sign" "$out/ideil"
+echo "   $out/ideil (the terminal editor, stamped)"
 fi  # only
 [ -x "$macos/IDEiL" ] || { echo "bundle-app: no $app to test (run without --test-only first)" >&2; exit 1; }
 if [ "$test" = 1 ] && [ "$only" = 0 ]; then  # round 6 X3: the checks (launches) under the GUI lock
@@ -132,6 +160,30 @@ if [ "$test" = 1 ] && [ "$only" = 0 ]; then  # round 6 X3: the checks (launches)
 fi
 
 if [ "$test" = 1 ]; then
+  # one identity everywhere: the manifest (checked against the shipped files), the three binaries,
+  # Info.plist, Credits.html and the manual
+  echo "== test: build identity"
+  id="$(bash scripts/identity.sh verify "$app/Contents/Resources/src")" || { echo "   FAIL: src/MANIFEST"; exit 1; }
+  ids=("manifest=$id")
+  for b in "$macos/IDEiL" "$macos/ideil-engine" "$out/ideil"; do
+    v="$(IDEIL_CONFIG=off "$b" --version 2>/dev/null || true)"
+    [ "$v" = "IDEiL $id" ] || { echo "   FAIL: $b --version: '$v', not 'IDEiL $id'"; exit 1; }
+    ids+=("$(basename "$b")")
+  done
+  pl="$(/usr/libexec/PlistBuddy -c 'Print :IDEiLBuildIdentity' "$app/Contents/Info.plist")"
+  [ "$pl" = "$id" ] || { echo "   FAIL: Info.plist IDEiLBuildIdentity '$pl'"; exit 1; }
+  grep -qF -- "<!--ideil-identity-->$id<!--/ideil-identity-->" "$app/Contents/Resources/Credits.html" \
+    || { echo "   FAIL: Credits.html (the About panel) does not name the identity"; exit 1; }
+  if [ "$docs" = 1 ]; then
+    for f in index.html This-Build/index.html API-Reference/index.html; do
+      grep -qF -- "<!--ideil-identity-->$id<!--/ideil-identity-->" "$app/Contents/Resources/docs/html-multi/$f" \
+        || { echo "   FAIL: docs/html-multi/$f does not carry the identity"; exit 1; }
+    done
+    left="$(grep -rlF -- 'development build, not stamped' "$app/Contents/Resources/docs/html-multi" --include='*.html' | wc -l | tr -d ' ')"
+    [ "$left" = 0 ] || { echo "   FAIL: $left manual pages are not stamped"; exit 1; }
+    ids+=("manual")
+  fi
+  echo "   identity: PASS ($id: ${ids[*]}, Info.plist, Credits.html)"
   # round 5 V1: the icon font and its attribution ship in the bundle
   for f in codicon.ttf Credits.html IDEiL.icns logo.png; do  # round 6 A1b: the icon and the Welcome mark
     [ -s "$app/Contents/Resources/$f" ] || { echo "   FAIL: Contents/Resources/$f missing"; exit 1; }
@@ -167,6 +219,15 @@ if [ "$test" = 1 ]; then
     else echo "   $mode: FAIL (no canvas PNG; stderr logs in \$TMPDIR/ideil-gui-stderr-*.log)"; fail=1; fi
   done
   [ "$fail" = 0 ] || exit 1
+  if [ "$docs" = 1 ]; then  # the manual's source link opens the shipped file (a background instance, scripted)
+    echo "== test: Help ▸ Documentation → an API page → a source link (tests/gui/d4_bundle_source.txt)"
+    dw="$work/d4"; mkdir -p "$dw"
+    if GUI_DRIVE_BIN="$macos/IDEiL" GUI_DRIVE_OUT="$dw" GUI_DRIVE_WORK="$dw" GUI_DRIVE_TIMEOUT=120 \
+         GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_WEB_TRACE=1" \
+         bash scripts/gui-drive.sh tests/gui/d4_bundle_source.txt >"$dw/drive.out" 2>&1; then
+      echo "   source link: PASS ($(grep -c '^expect ok' "$dw/gui.log") expects; shots in $dw)"
+    else echo "   source link: FAIL"; tail -15 "$dw/drive.out"; grep 'expect failed' "$dw/gui.log" | tail -3; exit 1; fi
+  fi
 fi
 
 # E4b: the bundled worker answers for the supervised engine (found next to itself, no PATH)

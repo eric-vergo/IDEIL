@@ -536,6 +536,8 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   -- the site against its sources
   | .app (.blueprintChecked why v) => s.bpCheckedMsg why v
   | .app (.docsServed u e) => s.docsServedMsg u e  -- Help: Documentation
+  -- a source link of the manual: IDEiL's own source, read-only
+  | .app (.ownSourceFound rel root loc?) => s.ownSourceFoundMsg rel root loc?
   -- Custom Theme re-reads the file
   | .app (.themeRead sp? p) => s.themeReadMsg sp? p
   -- the sorry scan's answer

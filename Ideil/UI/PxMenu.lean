@@ -1,9 +1,13 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.View
 import Ideil.UI.Codicon
 import Ideil.UI.PxPick
 
 /-!
-# Context menus in pixels (round 5 V3)
+# Context menus in pixels
 
 VS Code's custom menu (`docs/decisions/WP5-V3-chrome.md`, "Menus"; the `.monaco-menu` styles in the
 workbench bundle): `menu.background`, a 1 point `menu.border`, `cornerRadius.large` 8, the widget
@@ -22,14 +26,20 @@ namespace Ideil.UI.PxMenu
 
 open Ideil.Term
 
+/-- The menu text size (points). -/
 def font : Nat := 13
+/-- The height of a menu row (points), VS Code's 24. -/
 def rowH : Nat := 24
+/-- The menu's padding above and below its rows and beside them (points), VS Code's 4. -/
 def pad : Nat := 4
 
 /-- One menu level as placed: the menu, its cell box, its box in points. -/
 structure Box where
+  /-- The menu this level shows. -/
   m : ContextMenu
+  /-- The level's box in cells. -/
   cells : Rect
+  /-- The level's box in points. -/
   box : PxRect
 deriving Inhabited
 
@@ -69,8 +79,11 @@ def boxes (s : State) (l : Layout := layout s) : Array Box := Id.run do
     return #[place s p m rc ax ay]
 
 /-- The point rectangle of a level's row `i` (0: the box's first row). -/
-def rowRect (b : Box) (i : Nat) : PxRect := ⟨b.box.x + pad, b.box.y + pad + i * rowH, b.box.w - min b.box.w (2 * pad), rowH⟩
+def rowRect (b : Box) (i : Nat) : PxRect :=
+    ⟨b.box.x + pad, b.box.y + pad + i * rowH, b.box.w - min b.box.w (2 * pad), rowH⟩
 
+/-- The painter of one menu level `b` in points: shadow, box, border, its rows with title and key
+hint, and the selected row (`selected`: whether this level's selection is shown). -/
 def levelOps (s : State) (b : Box) (selected : Bool) : Array ChromeOp := Id.run do
   let mm := s.uiMetrics
   let th := s.theme
@@ -79,14 +92,18 @@ def levelOps (s : State) (b : Box) (selected : Bool) : Array ChromeOp := Id.run 
   let bg := s.theme.bgOr .menu (s.theme.bgOr .popup th.tabActiveBg)
   let fg := s.theme.fgOr .menu th.editor.fg
   let dim := th.dim.fg
-  -- round 5 V4: the menu's `box-shadow: 0 0 8px 2px widget.shadow` (#0000005C)
-  let mut out : Array ChromeOp := #[.shadow (bx.x - min bx.x 2) (bx.y - min bx.y 2) (bx.w + 4) (bx.h + 4) (.rgb 0 0 0) (VsM.radius + 2) 8 92]
+  -- the menu's `box-shadow: 0 0 8px 2px widget.shadow` (#0000005C)
+  let mut out : Array ChromeOp :=
+    #[.shadow (bx.x - min bx.x 2) (bx.y - min bx.y 2) (bx.w + 4) (bx.h + 4) (.rgb 0 0 0)
+      (VsM.radius + 2) 8 92]
   out := out.push (.rect bx.x bx.y bx.w bx.h bg VsM.radius)
-  out := out.push (.stroke bx.x bx.y bx.w bx.h (s.theme.fgOr .menuBorder th.borderLine) 1 VsM.radius)
+  out :=
+    out.push (.stroke bx.x bx.y bx.w bx.h (s.theme.fgOr .menuBorder th.borderLine) 1 VsM.radius)
   let ov := m.overflow
-  -- F-3 (V7's note): with the pointer on one of the rows, that row alone is highlighted (a menu
+  -- with the pointer on one of the rows, that row alone is highlighted (a menu
   -- opened by a press showed its first item selected and the hovered one)
-  let onRow := s.hoverPt.any fun (x, y) => (List.range b.cells.h).any fun i => (rowRect b i).contains x y
+  let onRow := s.hoverPt.any fun (x, y) => (List.range b.cells.h).any fun i =>
+    (rowRect b i).contains x y
   for i in [0:b.cells.h] do
     let r := rowRect b i
     let ty := r.y + (rowH - min rowH (mm.lineBox font)) / 2
@@ -94,7 +111,12 @@ def levelOps (s : State) (b : Box) (selected : Bool) : Array ChromeOp := Id.run 
       let down := i != 0
       let on := if down then m.canScrollDown else m.canScrollUp
       if mm.icons then
-        out := out.push (.icon (Codicon.cp (if down then "chevron-down" else "chevron-up")) (r.x + (r.w - 16) / 2) (r.y + 4) 16 (if on then fg else dim))
+        out := out.push
+          (.icon
+            (Codicon.cp
+              (if down then
+                "chevron-down" else
+                  "chevron-up")) (r.x + (r.w - 16) / 2) (r.y + 4) 16 (if on then fg else dim))
       continue
     let k := if ov then m.scroll + i - 1 else i
     let some it := m.items[k]? | continue
@@ -103,16 +125,22 @@ def levelOps (s : State) (b : Box) (selected : Bool) : Array ChromeOp := Id.run 
     if isSel || hov then
       out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .menuSel th.accent.fg) 6)
     let rowFg := if isSel || hov then s.theme.fgOr .menuSel fg else fg
-    out := out.push (.text (r.x + 20) ty (mm.ellipsize font 400 it.title (r.w - min r.w 44)) font rowFg)
+    out :=
+      out.push (.text (r.x + 20) ty (mm.ellipsize font 400 it.title (r.w - min r.w 44)) font rowFg)
     if !it.keys.isEmpty then
       let k := PxPick.macKeys it.keys  -- macOS's glyphs (VS Code's menus: `⌘W`)
       let kw := mm.widthPt 12 400 k
-      out := out.push (.text (r.x + r.w - min (r.x + r.w) (20 + kw)) (r.y + (rowH - min rowH (mm.lineBox 12)) / 2) k 12 dim)
+      out := out.push
+        (.text (r.x + r.w - min (r.x + r.w) (20 + kw)) (r.y + (rowH - min rowH (mm.lineBox 12)) / 2)
+          k 12 dim)
     if (match it.action with | .submenu _ => true | _ => false) && mm.icons then
-      out := out.push (.icon (Codicon.cp "chevron-right") (r.x + r.w - min (r.x + r.w) 20) (r.y + 4) 16 rowFg)
+      out := out.push
+        (.icon (Codicon.cp "chevron-right") (r.x + r.w - min (r.x + r.w) 20) (r.y + 4) 16 rowFg)
   return out
 
-def ops (s : State) (l : Layout := layout s) : Array ChromeOp := ((boxes s l).map fun b => levelOps s b true).flatten
+/-- The painter of the open menu: every level's ops, parents first; empty without a menu. -/
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
+    ((boxes s l).map fun b => levelOps s b true).flatten
 
 /-- The cell a point stands for while a menu is open (`none`: no menu). -/
 def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) (l : Layout := layout s)
@@ -128,6 +156,8 @@ def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) (l : Layout :=
     | some c => if underBox c then (s.cols, s.rows) else c
     | none => (s.cols, s.rows)
 
+/-- The named targets in points: `menu` (`menu.parent` for a parent level), and
+`menu.item:<title>` per row (with the same prefix). -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let bs := boxes s l
   let mut out := #[]
@@ -140,7 +170,8 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
       if ov && (i == 0 || i + 1 == b.cells.h) then continue
       let kk := if ov then b.m.scroll + i - 1 else i
       if let some it := b.m.items[kk]? then
-        out := out.push (s!"{pre}.item:{it.title.map fun c => if c == ' ' then '_' else c}", rowRect b i)
+        out :=
+          out.push (s!"{pre}.item:{it.title.map fun c => if c == ' ' then '_' else c}", rowRect b i)
   return out
 
 end Ideil.UI.PxMenu

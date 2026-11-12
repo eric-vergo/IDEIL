@@ -15,6 +15,7 @@ open IdeilManual
 #doc (Manual) "Key Reference" =>
 %%%
 tag := "key-reference"
+htmlSplit := .never
 %%%
 
 Every key binding of IDEiL, generated from the table the editor dispatches keys with, so it is

@@ -1,17 +1,21 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunCore
 import Ideil.UI.Markdown
-import Ideil.UI.MathView  -- round 6 M2
+import Ideil.UI.MathView
 import Ideil.UI.RunSplit
 import Ideil.Core.Url
 
 /-!
-# Markdown preview tabs: open, live refresh, keys and mouse (round 4 C2)
+# Markdown preview tabs: open, live refresh, keys and mouse
 
 * `openPreview side` (`Markdown: Open Preview`, Ctrl-Shift-V / Cmd-Shift-V; `… to the Side`,
   Ctrl-K V) opens (or refreshes and focuses) a read-only tab of kind `DocKind.markdown src` for
   the active Markdown tab: path `<src> ▸ preview`, name `Preview: README.md`, no engine, no git
-  marks. `side`: C4's `openInOtherGroup` will place it in the other editor group; until the split
-  editor exists it is a second tab (the one hook line is marked in `openPreview`).
+  marks. `side`: in the other editor group (`openInOtherGroup`), or a tab in this group when the
+  window is too narrow for a split.
 * `refreshPreviews` (an `update` hook after `RunChrome.kick`): a preview whose source tab's
   `editGen` moved re-renders `debounceMs` after the edit (on the tick that passes `md.dueAt`), at
   once when opened, and when the text area's width changed (resize, sidebar, tab switch). The
@@ -24,7 +28,9 @@ import Ideil.Core.Url
   the toolbar buttons, a left press on a heading row folds it, on a link opens it; the wheel is
   the editor's. Closing the source keeps the preview (its last text); `[Edit source]` reopens it.
 
-See docs/decisions/WP4-C2-markdown.md.
+## References
+
+* `docs/decisions/WP4-C2-markdown.md`: the preview's design.
 -/
 
 namespace Ideil.UI
@@ -42,7 +48,12 @@ def displayName (src : System.FilePath) : String := s!"Preview: {src.fileName.ge
 /-- Re-render this long after the last edit of the source. -/
 def debounceMs : Nat := 300
 
-inductive Action | editSource | openSide
+/-- A preview toolbar button. -/
+inductive Action
+  /-- `[Edit source]`: open (or focus) the source file. -/
+  | editSource
+  /-- `[Open to the side]`: the source in the other editor group. -/
+  | openSide
 deriving Repr, BEq, Inhabited
 
 /-- The toolbar buttons after the title: (column offset from `l.text.x`, label, action). -/
@@ -57,7 +68,8 @@ def area (l : Layout) : Rect := ⟨l.gutter.x, l.text.y, l.gutter.w + l.text.w, 
 def buttonAt (l : Layout) (src : System.FilePath) (col row : Nat) : Option Action :=
   if row != l.text.y || col < l.text.x || l.text.h == 0 then none else
   ((buttons src).find? fun (bx, label, _) =>
-    l.text.x + bx ≤ col && col < l.text.x + bx + label.length && bx + label.length ≤ l.text.w).map (·.2.2)
+    l.text.x + bx ≤ col && col < l.text.x + bx + label.length && bx + label.length ≤ l.text.w).map
+      (·.2.2)
 
 /-- The buffer row (wrapped preview row) on screen row `row`: the body starts below the toolbar. -/
 def rowAt (s : State) (l : Layout) (row : Nat) : Option Nat :=
@@ -116,7 +128,7 @@ def mdRender (th : Theme) (d : EditorDoc) (width : Nat) (look : Option Markdown.
     (mathGen : Nat := 0) : EditorDoc :=
   let rows := Markdown.render d.md.text width th d.md.collapsed look
   let buf := Buffer.ofLines (Infoview.rowStrings (Infoview.layoutLines rows width).rows)
-  -- round 6 M2: the formulas to ask the GUI for
+  -- the formulas to ask the GUI for
   let math := if look.isNone then #[] else
     (Markdown.formulas (d.md.text.splitOn "\n").toArray).map fun sp => (sp.tex, sp.display)
   { d with md := { d.md with rows, width, dueAt := none, math, mathOn := look.isSome, mathGen },
@@ -143,9 +155,10 @@ def refreshPreviewsGroup (s : State) : State := Id.run do
     let w := s.mdWidth i
     let mut d' := d
     let mut redo := d.md.width != w
-    -- round 6 M2: the math preview toggled, or bitmaps arrived for a preview with formulas
-    redo := redo || d.md.mathOn != s.mathPreview || (!d.md.math.isEmpty && d.md.mathGen != s.mathGen)
-    -- round 4 C4: the source tab may be in the other editor group
+    -- the math preview toggled, or bitmaps arrived for a preview with formulas
+    redo :=
+      redo || d.md.mathOn != s.mathPreview || (!d.md.math.isEmpty && d.md.mathGen != s.mathGen)
+    -- the source tab may be in the other editor group
     if let some sd := s.allDocs.find? (fun d => !d.kind.isMarkdown && d.doc.path == src) then
       if d.md.srcGen != some sd.editGen then
         let due := d.md.dueAt.getD (s.nowMs + RunMarkdown.debounceMs)
@@ -157,13 +170,13 @@ def refreshPreviewsGroup (s : State) : State := Id.run do
     if redo || d'.md.dueAt != d.md.dueAt then s := { s with docs := s.docs.set! i d' }
   return s
 
-/-- `refreshPreviewsGroup` for both editor groups (round 4 C4). -/
+/-- `refreshPreviewsGroup` for both editor groups. -/
 def refreshPreviews (s : State) : State :=
   let s := s.refreshPreviewsGroup
   if s.isSplit then s.swapped.refreshPreviewsGroup.swapped else s
 
 /-- Open the preview of the active Markdown tab (or focus and refresh the one it has). `side`:
-the other editor group once the split editor (C4) exists; a second tab until then. -/
+in the other editor group, or a tab here when the window is too narrow for a split. -/
 def openPreview (s : State) (side : Bool) : State × Array Cmd :=
   if let some src := s.cur.kind.markdownSrc? then
     s.say s!"This is the preview of {src.fileName.getD src.toString}" else
@@ -173,22 +186,26 @@ def openPreview (s : State) (side : Bool) : State × Array Cmd :=
   let src := d.doc.path
   let md : MarkdownView := { text := d.text, srcGen := some d.editGen }
   let newDoc : EditorDoc :=
-    { doc := { path := RunMarkdown.previewPath src, displayName := RunMarkdown.displayName src, existed := true },
+    { doc :=
+        { path := RunMarkdown.previewPath src, displayName := RunMarkdown.displayName src,
+          existed := true },
       readOnly := true, kind := .markdown src, previewOf := some src, gitHunks := some #[],
       lang := .text, md }
-  -- round 4 C4: to the side = in the other editor group (moved / focused there when it exists);
+  -- to the side = in the other editor group (moved / focused there when it exists);
   -- a window too narrow for a split gets a tab in this group
   if side && (s.isSplit || s.splitRefused?.isNone) then
     let (s, c) := s.openInOtherGroup ((s.allDocs.find? (·.kind == .markdown src)).getD newDoc)
     if s.cur.kind != .markdown src then (s, c) else
-    let s := s.modifyDoc fun x => { x with md := { x.md with text := md.text, srcGen := md.srcGen } }
+    let s := s.modifyDoc fun x =>
+      { x with md := { x.md with text := md.text, srcGen := md.srcGen } }
     (s.modifyDoc fun x => mdRender s.theme x (layout s).text.w s.mdLook s.mathGen, c)
   else
-  let (s, c0) := s.toGroupWith (·.kind == .markdown src)  -- round 4 C4: a preview in the other group
+  let (s, c0) := s.toGroupWith (·.kind == .markdown src)  -- a preview in the other group
   match s.docs.findIdx? (·.kind == .markdown src) with
   | some i =>
     let (s, c) := s.switchTab i
-    let s := s.modifyDoc fun x => { x with md := { x.md with text := md.text, srcGen := md.srcGen } }
+    let s := s.modifyDoc fun x =>
+      { x with md := { x.md with text := md.text, srcGen := md.srcGen } }
     (s.modifyDoc fun x => mdRender s.theme x (layout s).text.w s.mdLook s.mathGen, c0 ++ c)
   | none =>
     let doc := newDoc
@@ -202,7 +219,10 @@ def mdToggle (s : State) (k : Nat) : State :=
   let w := (layout s).text.w
   let s := s.modifyDoc fun d =>
     let c := d.md.collapsed
-    mdRender s.theme { d with md := { d.md with collapsed := if c.contains k then c.filter (· != k) else c.push k } } w s.mdLook s.mathGen
+    mdRender s.theme
+      { d with md :=
+                 { d.md with collapsed := if c.contains k then
+                               c.filter (· != k) else c.push k } } w s.mdLook s.mathGen
   match RunMarkdown.headingRow? s.cur k with
   | some r => (s.setBuf (s.buf.setCursor ⟨r, 0⟩)).ensureVisible
   | none => s
@@ -218,7 +238,7 @@ def followLink (s : State) (src : System.FilePath) (url : String) : State × Arr
     | some r => ((s.setBuf (s.buf.setCursor ⟨r, 0⟩)).setScroll r 0, #[])
     | none => s.say s!"No visible heading for {url}"
   else
-    -- round 6 B2 (Q6): every `%HH` decoded (`%23`, `%C3%A9`), not only `%20`; a malformed one is
+    -- every `%HH` decoded (`%23`, `%C3%A9`); a malformed one is
     -- kept as written (a file named `100%.md`)
     let raw := (url.splitOn "#").headD url
     let path := (Ideil.Core.Url.percentDecode raw).getD raw
@@ -244,7 +264,8 @@ def mdActivate (s : State) (row : Nat) (col? : Option Nat) : State × Array Cmd 
 
 /-- Keys on a preview tab: Esc closes it, Enter folds / follows on the cursor row. -/
 def mdKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
-  if s.focus != .editor || !s.cur.kind.isMarkdown || s.overlay.isSome || s.mode != .normal then none else
+  if s.focus != .editor || !s.cur.kind.isMarkdown || s.overlay.isSome || s.mode != .normal then
+    none else
   if m.ctrl || m.alt then none else
   match k with
   | .esc => some (s.closeTabNow s.active)
@@ -252,10 +273,10 @@ def mdKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
   | _ => none
 
 /-- A toolbar button: Edit source opens (or focuses) the source file; Open to the side opens
-it in the other group once the split editor (C4) exists, a tab until then. -/
+it in the other editor group. -/
 def mdButton (s : State) (src : System.FilePath) : RunMarkdown.Action → State × Array Cmd
   | .editSource => (s, #[.openFile src])
-  | .openSide => s.openFileInOther src  -- round 4 C4: the source in the other editor group
+  | .openSide => s.openFileInOther src
 
 /-- The mouse on a preview tab: toolbar buttons; a left press on a body row puts the cursor
 there and folds a heading / opens a link under it; the wheel and the right button are left to

@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "The macOS App" =>
 %%%
 tag := "mac-app"
+htmlSplit := .never
 %%%
 
 IDEiL.app is a native Mac application: a real menu bar, the system's file dialogs, Retina

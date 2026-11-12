@@ -491,6 +491,14 @@ tag := "non-lean-build-bundle-and-gate-scripts"
   runners. Licence: Apache-2.0. Defines `now`, `row`, `want`, `reused`, `summary`, `job`,
   `add_rows`, `tjob`.
 
+: `scripts/api-coverage.sh` (code)
+
+  The API reference's generator and gate: one manual page per production module from
+  `ideil-doc-check --tsv`, regenerated into a scratch directory and compared with the committed
+  pages, so a new or renamed module or public declaration cannot be missing. Why not Lean: Shell,
+  not Lean: it chains lake, the doc-check dump and the built programs' --help into an embedded
+  python3 that writes Verso source text, like `scripts/docs-reference.sh`. Licence: Apache-2.0.
+
 : `scripts/bootstrap.sh` (code)
 
   Bootstrap IDEiL: the Lean toolchain, the test tooling and the vendored kernel checker. Why not
@@ -620,6 +628,15 @@ tag := "non-lean-build-bundle-and-gate-scripts"
   IdeilGui.run once wrote \~`/.config/ideil/recent`). Why not Lean: Shell, not Lean: the point is
   to run another program under a different HOME from outside and look at the files it left behind
   (mktemp, find). Licence: Apache-2.0.
+
+: `scripts/identity.sh` (code)
+
+  The build identity of a bundle (commit, source hash, toolchain, date): the shipped source with
+  its manifest, the stamp written into the binaries' identity slot, the identity put into the
+  bundled HTML, and the manifest's verification. Why not Lean: Shell, not Lean: it runs while
+  `scripts/bundle-app.sh` assembles the bundle, on files git lists and on the bytes of built
+  binaries; the byte patch and the hashing are a few lines of python3. Licence: Apache-2.0. Defines
+  `usage`, `shipped_files`, `identity_of`, `entries`.
 
 : `scripts/layer-check.sh` (code)
 
@@ -1313,6 +1330,13 @@ tag := "non-lean-manual"
 : `manual/lean-toolchain` (config)
 
   The manual package's Lean version. Why not Lean: elan's format. Licence: Apache-2.0.
+
+: `manual/api-allow.txt` (data)
+
+  The API reference's allow-list: per style-pass package, the modules whose undocumented
+  declarations the generated pages show as gaps instead of failing the docs build
+  (`scripts/api-coverage.sh`); empty when the round closes. Why not Lean: A list read by a shell
+  gate. Licence: Apache-2.0.
 
 : `manual/coverage.tsv` (data)
 

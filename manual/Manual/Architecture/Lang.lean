@@ -26,6 +26,7 @@ open IdeilManual
 #doc (Manual) "Languages and Lexers" =>
 %%%
 tag := "arch-lang"
+htmlSplit := .never
 %%%
 
 `Ideil.Lang` reads source text without an engine: it tells a document's language from its file
@@ -97,8 +98,8 @@ open Ideil.Lang in
 
 {name}`Ideil.Lang.Scan.scanLine` dispatches to the language's scanner with its carried state
 ({name}`Ideil.Lang.Scan.LineState` is the sum of the languages' states), and every scanner
-reuses the same small character-array helpers (`Ideil.Lang.Chars`, re-exported with a few more
-by `Ideil.Lang.ScanUtil`).
+reuses the same small character-array helpers ({api}`Ideil.Lang.Chars`, re-exported with a few more
+by {api}`Ideil.Lang.ScanUtil`).
 
 # The Lean Lexer
 %%%
@@ -153,7 +154,7 @@ tag := "arch-lang-others"
 Each of the other scanners is a module of a hundred lines or so, emitting the same span kinds so
 that one theme colours them all:
 
-: Markdown (`Ideil.Lang.MarkdownLex`)
+: Markdown ({api}`Ideil.Lang.MarkdownLex`)
 
   Headings, emphasis, code spans, links, block quotes, list markers, rules and HTML tags. Fenced
   blocks carry their info string, and a block marked `lean` is lexed with the Lean lexer, its state
@@ -163,11 +164,12 @@ that one theme colours them all:
 
 : TOML, YAML, JSON, shell, Python
 
-  `Ideil.Lang.TomlLex` (tables, keys, multi-line strings carried across lines),
-  `Ideil.Lang.YamlLex` (keys, block scalars carried while lines are indented deeper),
-  `Ideil.Lang.JsonLex` (object keys apart from other strings; stateless),
-  `Ideil.Lang.ShellLex` (variables, also inside double quotes; stateless),
-  `Ideil.Lang.PythonLex` (triple-quoted strings carried across lines, decorators, the names after
+  {api}`Ideil.Lang.TomlLex` (tables, keys, multi-line strings carried across lines),
+  {api}`Ideil.Lang.YamlLex` (keys, block scalars carried while lines are indented deeper),
+  {api}`Ideil.Lang.JsonLex` (object keys apart from other strings; stateless),
+  {api}`Ideil.Lang.ShellLex` (variables, also inside double quotes; stateless),
+  {api}`Ideil.Lang.PythonLex`
+  (triple-quoted strings carried across lines, decorators, the names after
   `def` and `class`).
 
 Adding a language means one scanner module, one constructor in {name}`Ideil.Lang.Lang` and in
@@ -180,7 +182,8 @@ tag := "arch-lang-decl"
 
 Three features need to know which lines start a Lean declaration without asking an engine: Go to
 Symbol in the project search, the sorry tracker, and the syntactic outline. They share
-`Ideil.Lang.LeanDecl`: the declaration keywords ({name}`Ideil.Lang.LeanDecl.declKeywords`, Lean's
+{api}`Ideil.Lang.LeanDecl`: the declaration keywords
+({name}`Ideil.Lang.LeanDecl.declKeywords`, Lean's
 own plus Mathlib's `lemma` and `irreducible_def`), the modifiers that may precede them, and
 {name}`Ideil.Lang.LeanDecl.head?`, which reads a line the way those features expect: attributes
 (also spread over several words) and modifiers skipped, `class inductive` as one keyword, an
@@ -206,7 +209,8 @@ tag := "arch-lang-math"
 %%%
 
 IDEiL can show the TeX formulas of docstrings, comments and Markdown as rendered mathematics.
-`Ideil.Lang.MathScan` decides where those formulas are; the rendering itself belongs to the view
+{api}`Ideil.Lang.MathScan` decides where those formulas are; the rendering itself belongs to the
+view
 and the GUI shell. The rules depend on the kind of text ({name}`Ideil.Lang.MathScan.DocLang`):
 
 : Lean files
@@ -280,7 +284,8 @@ open Ideil.Lang in
 ["a⁄b ≤ √x", "x² + yᵢⱼ", "∀ ϵ > 0, ℝ"]
 ```
 
-`Ideil.Lang.TexUnicode` takes its fallback table from `Ideil.Lang.AbbrevTable`, the Lean input
+{api}`Ideil.Lang.TexUnicode` takes its fallback table from {api}`Ideil.Lang.AbbrevTable`, the Lean
+input
 abbreviations that the editor's `\alpha` → `α` input uses too.
 
 # Outlines Without an Engine
@@ -290,9 +295,10 @@ tag := "arch-lang-outline"
 
 The outline and the breadcrumbs of a file are computed syntactically as soon as it opens, and for a
 Lean file replaced by the engine's answer when that arrives. The scanners live with the user
-interface (`Ideil.UI.Outline` for Markdown headings, TOML tables, Python, shell and YAML;
-`Ideil.UI.OutlineLean` for Lean's namespaces, sections and declarations, built on
-`Ideil.Lang.LeanDecl` and mirroring the language server's symbol kinds so the icons agree). They
+interface ({api}`Ideil.UI.Outline` for Markdown headings, TOML tables, Python, shell and YAML;
+{api}`Ideil.UI.OutlineLean` for Lean's namespaces, sections and declarations, built on
+{api}`Ideil.Lang.LeanDecl` and mirroring the language server's symbol kinds so the icons agree).
+They
 are documented with the {ref "arch-ui"}[user interface].
 
 # Testing
@@ -316,32 +322,33 @@ same lines) and by the sorry tracker's own tests.
 tag := "arch-lang-modules"
 %%%
 
-: `Ideil.Lang.Lang`
+: {api}`Ideil.Lang.Lang`
 
   The language list and its per-language properties.
 
-: `Ideil.Lang.Lex`
+: {api}`Ideil.Lang.Lex`
 
   The Lean lexer, its per-line cache, the semantic overlay.
 
-: `Ideil.Lang.Scan`, `Ideil.Lang.Chars`, `Ideil.Lang.ScanUtil`
+: {api}`Ideil.Lang.Scan`, {api}`Ideil.Lang.Chars`, {api}`Ideil.Lang.ScanUtil`
 
   The per-language dispatch and cache; the character helpers every scanner shares.
 
-: `Ideil.Lang.MarkdownLex`, `Ideil.Lang.TomlLex`, `Ideil.Lang.YamlLex`, `Ideil.Lang.JsonLex`,
-  `Ideil.Lang.ShellLex`, `Ideil.Lang.PythonLex`
+: {api}`Ideil.Lang.MarkdownLex`, {api}`Ideil.Lang.TomlLex`, {api}`Ideil.Lang.YamlLex`,
+{api}`Ideil.Lang.JsonLex`,
+  {api}`Ideil.Lang.ShellLex`, {api}`Ideil.Lang.PythonLex`
 
   The other languages' line scanners.
 
-: `Ideil.Lang.LeanDecl`
+: {api}`Ideil.Lang.LeanDecl`
 
   Declaration keywords, modifiers, and the declaration head of a line.
 
-: `Ideil.Lang.MathScan`, `Ideil.Lang.TexUnicode`
+: {api}`Ideil.Lang.MathScan`, {api}`Ideil.Lang.TexUnicode`
 
   Where the formulas are; their one-line Unicode approximation.
 
-: `Ideil.Lang.AbbrevTable`
+: {api}`Ideil.Lang.AbbrevTable`
 
   The Lean input abbreviations, generated from VS Code's Lean extension
   ({ref "arch-edit-abbrev"}[Unicode Abbreviations]).

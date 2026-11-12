@@ -10,6 +10,7 @@ import Ideil.Project.BlueprintAnchors
 import Ideil.Project.BlueprintManifest
 import Ideil.Project.Serve
 import Ideil.Project.Docs
+import Ideil.Project.OwnSource
 import Ideil.Project.Viewer
 
 open Verso.Genre Manual
@@ -19,6 +20,7 @@ open IdeilManual
 #doc (Manual) "Blueprints and Sites" =>
 %%%
 tag := "arch-sites"
+htmlSplit := .never
 %%%
 
 A *blueprint* is a Verso document, built with the verso-blueprint generator, that presents a
@@ -76,7 +78,8 @@ tag := "arch-sites-fresh"
 %%%
 
 Opening a project whose blueprint is up to date should run no `vbp` and no `lake` at all.
-`Ideil.Project.BlueprintCache` makes that decision from a *fingerprint* of everything that decides
+{api}`Ideil.Project.BlueprintCache` makes that decision from a *fingerprint* of everything that
+decides
 what a build writes ({name}`Ideil.Project.BlueprintCache.compute`):
 
 : Global inputs
@@ -145,7 +148,7 @@ After a rebuild the editor reloads only the open pages whose content changed
 tag := "arch-project-serve"
 %%%
 
-`Ideil.Project.Serve` is a small static web server in IDEiL's own process: no child process, no
+{api}`Ideil.Project.Serve` is a small static web server in IDEiL's own process: no child process, no
 dependency, loopback only. {name}`Ideil.Project.Serve.listen` serves the files under a directory on
 `http://127.0.0.1:<port>/` until it is stopped:
 
@@ -193,7 +196,8 @@ on the same port in every run if it can be ({name}`Ideil.Project.Serve.preferred
 the path, below the system's range of ephemeral ports): a page's origin, and with it its local
 storage — a blueprint's light or dark choice, its sidebar — then survives a restart of IDEiL.
 
-`Ideil.Project.Docs` finds the manual to serve ({name}`Ideil.Project.Docs.locate`): `IDEIL_DOCS`
+{api}`Ideil.Project.Docs` finds the manual to serve ({name}`Ideil.Project.Docs.locate`):
+`IDEIL_DOCS`
 (`off`, or a site directory), else the copy inside the app bundle, else the source tree's build
 output, `manual/_out/html-multi`; a directory counts only when it holds an `index.html`, and when
 nothing is found, the reason ({name}`Ideil.Project.Docs.Missing`) becomes the message the user sees.
@@ -231,12 +235,22 @@ root, a package beside it, or `.lake/packages`
 ({name}`Ideil.Project.BlueprintAnchors.resolveSource`). The fork's "Ready to Prove" page is found
 for the editor's shortcut to it ({name}`Ideil.Project.BlueprintAnchors.readyPage`).
 
+The manual has links of the same kind into IDEiL's own code: every module and declaration of its
+API reference carries `ideil:source/<path>:<line>:<col>`, which the editor opens read-only from
+the source the app ships (`Contents/Resources/src`) or the checkout a binary was built in
+({name}`Ideil.Project.OwnSource.locate`). The rules are a blueprint link's with another root and
+three more file types ({name}`Ideil.Project.OwnSource.relOk`,
+{name}`Ideil.Project.OwnSource.resolve`): a relative path without `..`, a `.lean`, `.c`, `.m` or
+`.h` file, inside the source tree once links are resolved
+({ref "own-source"}[Reading IDEiL's Own Source]).
+
 # The Viewer for the Terminal Editor
 %%%
 tag := "arch-sites-viewer"
 %%%
 
-The terminal editor has no web view of its own. `Ideil.Project.Viewer` starts the GUI binary as a
+The terminal editor has no web view of its own. {api}`Ideil.Project.Viewer` starts the GUI binary as
+a
 viewer — `ideil-gui --viewer <url>`: one native window, one web view, no editor — with a pipe on its
 standard output, and hands the lines it prints to the terminal editor's shell, one job per line.
 Each line is an event, `kind<TAB>id<TAB>arg`: `jump` for a Lean link (the terminal editor then opens
@@ -271,22 +285,26 @@ edit rebuilds through the resident session in a few seconds.
 tag := "arch-sites-modules"
 %%%
 
-: `Ideil.Project.BlueprintCache`
+: {api}`Ideil.Project.BlueprintCache`
 
   The fingerprint, the records, the verdict, changed pages, the generator's options.
 
-: `Ideil.Project.BlueprintAnchors`, `Ideil.Project.BlueprintManifest`
+: {api}`Ideil.Project.BlueprintAnchors`, {api}`Ideil.Project.BlueprintManifest`
 
   A declaration's node on a site, from the pages' anchors or the manifest; the Ready to Prove page;
   a source anchor's file.
 
-: `Ideil.Project.Serve`, `Ideil.Project.Docs`
+: {api}`Ideil.Project.Serve`, {api}`Ideil.Project.Docs`
 
   The keyed in-process static server; where the manual is.
 
-: `Ideil.Project.Viewer`
+: {api}`Ideil.Project.OwnSource`
+
+  Where IDEiL's own source is, and which of its files a manual link may open.
+
+: {api}`Ideil.Project.Viewer`
 
   The standalone web viewer for the terminal editor.
 
-The blueprint builds themselves, one-shot and resident, are in `Ideil.Project.Build`
+The blueprint builds themselves, one-shot and resident, are in {api}`Ideil.Project.Build`
 ({ref "arch-project-build"}[Builds]).

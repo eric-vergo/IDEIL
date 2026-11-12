@@ -1,17 +1,21 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.View
 import Ideil.UI.Codicon
 import Ideil.UI.PxPick
 
 /-!
-# The key reference in pixels (round 5 V5, VIS-047)
+# The key reference in pixels
 
-The key reference (`Mode.help`, F1) was a cell box. Here it is an IDEiL page in the chrome's
-style (`docs/decisions/WP5-V5-pages.md`): a centred widget like the quick pick (`quickInput`
-background, a 1 point `widget.border`, radius 8, `shadow-xl`), a 35 point header (the title 13
-semibold, a 22 point `close` action), 22 point rows in the UI font: each command's title on the
-left, its keys as VS Code's key caps (`PxPick`'s `.monaco-keybinding-key`) on the right; the legend
-rows at the end dim. The reducer's cell box and scroll (`helpScroll`, the wheel, Up / Down) are
-unchanged: the rows scroll by the same fraction of their height.
+The key reference (`Mode.help`, F1) is a cell box in the reducer; here it is an IDEiL page in the
+chrome's style (`docs/decisions/WP5-V5-pages.md`): a centred widget like the quick pick
+(`quickInput` background, a 1 point `widget.border`, radius 8, `shadow-xl`), a 35 point header (the
+title 13 semibold, a 22 point `close` action), 22 point rows in the UI font: each command's title on
+the left, its keys as VS Code's key caps (`PxPick`'s `.monaco-keybinding-key`) on the right; the
+legend rows at the end dim. The reducer's cell box and scroll (`helpScroll`, the wheel, Up / Down)
+stay the truth: the rows scroll by the same fraction of their height.
 
 The pixel painter of `VM.Help.HelpVM`: `hits` places the box and the close action, `ops` draws over
 them. The layer is modal (`hitOf`): a press on the close action is the cell box's `[×]`, a press
@@ -22,8 +26,11 @@ namespace Ideil.UI.PxHelp
 
 open Ideil.Term Ideil.UI.VM Ideil.UI.VM.Help
 
+/-- The height of a key reference row (points). -/
 def rowH : Nat := 22
+/-- The height of the key reference header (points). -/
 def headH : Nat := 35
+/-- The width of the key reference box (points). -/
 def width : Nat := 620
 
 /-- The page's targets in points (the close action on top of the box); empty while the reference is
@@ -36,7 +43,8 @@ def hits (vm : HelpVM) (l : Layout) : Hits Target := Id.run do
   let h := min room (headH + vm.rows.size * rowH + 8 + 2)
   let w := min width (p.window.w - min p.window.w 32)
   let box : PxRect := ⟨(p.window.w - min p.window.w w) / 2, top + (room - min room h) / 2, w, h⟩
-  let close : PxRect := ⟨box.x + box.w - min (box.x + box.w) (8 + 22), box.y + (headH - 22) / 2 + 1, 22, 22⟩
+  let close : PxRect :=
+    ⟨box.x + box.w - min (box.x + box.w) (8 + 22), box.y + (headH - 22) / 2 + 1, 22, 22⟩
   return #[(.box, box), (.close, close)]
 
 /-- The rows' viewport of a page in `box`. -/
@@ -60,11 +68,17 @@ def ops (vm : HelpVM) (s : State) (hs : Hits Target) : Array ChromeOp := Id.run 
   let off := if vm.maxScroll == 0 then 0 else min maxOff (vm.scroll * maxOff / vm.maxScroll)
   let mut out : Array ChromeOp := #[.shadow b.x b.y b.w b.h (.rgb 0 0 0) VsM.radius 20 38,
     .rect b.x b.y b.w b.h bg VsM.radius]
-  out := out.push (.text (b.x + 16) (b.y + 1 + (headH - min headH (m.lineBox 13 600)) / 2) "Keyboard Shortcuts" 13 fg 600)
+  out := out.push
+    (.text (b.x + 16) (b.y + 1 + (headH - min headH (m.lineBox 13 600)) / 2) "Keyboard Shortcuts" 13
+      fg 600)
   let hint := "Esc closes · ↑ ↓ scroll"
-  out := out.push (.text (c.x - min c.x (m.widthPt 12 400 hint + 12)) (b.y + 1 + (headH - min headH (m.lineBox 12)) / 2) hint 12 dim)
-  if hs.hover? s.hoverPt == some .close then out := out.push (.rect c.x c.y c.w c.h (s.theme.bgOr .toolbarHoverBg bg) VsM.radiusSmall)
-  if m.icons then out := out.push (.icon (Codicon.cp "close") (c.x + 3) (c.y + 3) 16 (s.theme.fgOr .iconFg dim))
+  out := out.push
+    (.text (c.x - min c.x (m.widthPt 12 400 hint + 12))
+      (b.y + 1 + (headH - min headH (m.lineBox 12)) / 2) hint 12 dim)
+  if hs.hover? s.hoverPt == some .close then
+    out := out.push (.rect c.x c.y c.w c.h (s.theme.bgOr .toolbarHoverBg bg) VsM.radiusSmall)
+  if m.icons then
+    out := out.push (.icon (Codicon.cp "close") (c.x + 3) (c.y + 3) 16 (s.theme.fgOr .iconFg dim))
   out := out.push (.rect (b.x + 1) (b.y + headH) (b.w - min b.w 2) 1 border)
   out := out.push (.clip v.x v.y v.w v.h)
   for i in [0:vm.rows.size] do
@@ -81,19 +95,23 @@ def ops (vm : HelpVM) (s : State) (hs : Hits Target) : Array ChromeOp := Id.run 
     if row.legend then
       -- the legend: the glyphs (`E / W / I`) and what they mean, both dim
       out := out.push (.text (r.x + 12) ty row.keys 13 fg)
-      out := out.push (.text (r.x + 200) ty (m.ellipsize 13 400 row.title (r.w - min r.w 212)) 13 dim)
+      out :=
+        out.push (.text (r.x + 200) ty (m.ellipsize 13 400 row.title (r.w - min r.w 212)) 13 dim)
     else
       let kr := r.x + r.w - 12
       let (kops, kx) := PxPick.keyCapOps s row.keys kr r.y false
       out := out ++ kops
-      out := out.push (.text (r.x + 12) ty (m.ellipsize 13 400 row.title (kx - min kx (r.x + 24))) 13 fg)
+      out :=
+        out.push (.text (r.x + 12) ty (m.ellipsize 13 400 row.title (kx - min kx (r.x + 24))) 13 fg)
   out := out.push .unclip
   -- a slider while the rows are longer than the view
   let total := total + 8
   if total > v.h && v.h > 0 then
     let sh := max 20 (v.h * v.h / total)
     let sy := v.y + (v.h - min v.h sh) * off / max 1 (total - min total v.h)
-    out := out.push (.rect (b.x + b.w - min (b.x + b.w) 10) sy 8 sh (s.theme.bgOr .scrollbarSliderBg dim) VsM.radiusSmall)
+    out := out.push
+      (.rect (b.x + b.w - min (b.x + b.w) 10) sy 8 sh (s.theme.bgOr .scrollbarSliderBg dim)
+        VsM.radiusSmall)
   out := out.push (.stroke b.x b.y b.w b.h border 1 VsM.radius)
   return out
 
@@ -118,6 +136,7 @@ def frame? (s : State) (l : Layout := layout s) : Option (HelpVM × Hits Target)
   if hs.isEmpty then none
   return (vm, hs)
 
+/-- The reference's named targets in points; empty while it is closed. -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) :=
   ((frame? s l).map (·.2.named)).getD #[]
 

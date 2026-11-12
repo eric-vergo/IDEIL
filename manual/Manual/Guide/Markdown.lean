@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "Markdown" =>
 %%%
 tag := "markdown"
+htmlSplit := .never
 %%%
 
 READMEs, notes and design documents are Markdown, and IDEiL edits them with Markdown's

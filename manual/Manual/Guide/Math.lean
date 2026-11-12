@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "Math Preview" =>
 %%%
 tag := "math"
+htmlSplit := .never
 %%%
 
 Mathematical writing around a formalisation is full of TeX: docstrings that state a lemma the way

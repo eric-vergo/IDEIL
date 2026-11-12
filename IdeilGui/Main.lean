@@ -72,6 +72,9 @@ def viewerMain (url : String) : IO UInt32 := do
 raylib backend wrapped for scripted runs, then `IdeilGui.run`; exits with its code (2 for bad
 arguments). -/
 def main (args : List String) : IO UInt32 := do
+  -- the build identity (`Ideil.versionLine`) and the usage text, on stdout
+  if args == ["--version"] then IO.println s!"IDEiL {Ideil.versionLine}"; return 0
+  if args == ["--help"] then IO.println usage; return 0
   if let "--viewer" :: url :: _ := args then return ← viewerMain url
   launchTrace "main"  -- the launch's phases with IDEIL_GUI_TRACE=1
   let some (engine?, args) := parseArgs args

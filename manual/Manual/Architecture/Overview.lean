@@ -13,6 +13,7 @@ open IdeilManual
 #doc (Manual) "The Overall Picture" =>
 %%%
 tag := "arch-overview"
+htmlSplit := .never
 %%%
 
 This chapter is the map: the programs IDEiL consists of and the processes they start, the layers of
@@ -113,7 +114,7 @@ The code is a stack of layers, one directory each (the user interface's director
   IDEiL's own runtime calls over small C shims, and the IR interpreter.
   {ref "arch-rt"}[The Runtime Layer].
 
-: `Ideil.Kernel`, `Ideil.Engine`
+: `Ideil.Kernel`, {api}`Ideil.Engine`
 
   The kernel route and the verified re-check; the engine interface and its three implementations,
   which hand the kernel what they elaborated. {ref "arch-kernel"}[Kernel Checks],
@@ -125,7 +126,7 @@ The code is a stack of layers, one directory each (the user interface's director
   blueprints, the site server, the viewer. {ref "arch-project"}[Project Services],
   {ref "arch-sites"}[Blueprints and Sites].
 
-: The shell loop: `Ideil.UI.App`, `Ideil.UI.EngineBridge`, `Ideil.UI.Launch`
+: The shell loop: {api}`Ideil.UI.App`, {api}`Ideil.UI.EngineBridge`, {api}`Ideil.UI.Launch`
 
   The loop the terminal and the GUI share, which carries out the reducer's commands with the
   project services, and the engine bridge. {ref "arch-ui"}[The User Interface].
@@ -147,10 +148,11 @@ layers, a module the table does not place, and an import of the `Lean` library a
 interface's core. The table has no exceptions.
 
 Two names do not follow their module, so that their many users did not have to change: the
-reducer's {name}`Ideil.Term.Event` is defined in the user interface's `Ideil.UI.Event`, since one
+reducer's {name}`Ideil.Term.Event` is defined in the user interface's {api}`Ideil.UI.Event`, since
+one
 of its cases carries the user interface's message type (the terminal's decoder produces the
 narrower {name}`Ideil.Term.InputEvent`); and {name}`Ideil.Core.Document.load` and `save` are
-defined in `Ideil.Project.Document`, since they do IO. The chapters point these out where they
+defined in {api}`Ideil.Project.Document`, since they do IO. The chapters point these out where they
 matter.
 
 # The Pure Reducer
@@ -183,7 +185,7 @@ has to say.
 ```
 
 The terminal editor and the macOS app are two shells around the same reducer and the same views,
-sharing the loop itself (`Ideil.UI.App`: {name}`Ideil.UI.runWith`, {name}`Ideil.UI.tickOnce`,
+sharing the loop itself ({api}`Ideil.UI.App`: {name}`Ideil.UI.runWith`, {name}`Ideil.UI.tickOnce`,
 {name}`Ideil.UI.runCmds`). What differs is a {name}`Ideil.UI.Platform` — the clipboard, the
 window title, the font size, the native file dialogs, the web views — and how input is read and a
 frame is drawn.

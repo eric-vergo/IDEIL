@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "Editing Text" =>
 %%%
 tag := "editing"
+htmlSplit := .never
 %%%
 
 Editing in IDEiL works the way it does in VS Code and other modern editors: you type at the

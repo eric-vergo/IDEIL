@@ -134,6 +134,10 @@ inductive AppMsg where
   /-- `AppJob.pageDecls`: each node of web tab `id`'s page `page` with its
   `data-lean-decls` names, in page order. -/
   | webDecls (id : Nat) (page : String) (decls : Array (String × Array String))
+  /-- `AppJob.findOwnSource`: the file of IDEiL's own source under `root` (empty: no source
+  tree) and the 0-based line, or `none` when the link names no such file. -/
+  | ownSourceFound (rel : String) (root : String) (loc? : Option (System.FilePath × Nat))
+
 deriving Repr, BEq, Inhabited
 
 end Ideil.UI

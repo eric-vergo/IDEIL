@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "The Terminal Editor" =>
 %%%
 tag := "tui"
+htmlSplit := .never
 %%%
 
 `ideil` is IDEiL in a terminal. It is the same program as the app in everything but drawing and

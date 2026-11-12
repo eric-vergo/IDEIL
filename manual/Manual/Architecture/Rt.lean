@@ -17,6 +17,7 @@ open IdeilManual
 #doc (Manual) "The Runtime Layer" =>
 %%%
 tag := "arch-rt"
+htmlSplit := .never
 %%%
 
 `Ideil.Rt` is IDEiL's own runtime library: files and directories, processes and pipes, the clock
@@ -177,7 +178,7 @@ calls.
 tag := "arch-rt-interp"
 %%%
 
-`Ideil.Rt.Interp` is an interpreter for `Lean.IR`, the compiler's intermediate representation,
+{api}`Ideil.Rt.Interp` is an interpreter for `Lean.IR`, the compiler's intermediate representation,
 written in Lean. Given an environment and the name of a declaration, it looks up the IR lazily
 ({name}`Ideil.Rt.Interp.findDecl?`: the file's own IR and that of the imported modules) and runs
 it:
@@ -192,7 +193,7 @@ it:
   limit ({name}`Ideil.Rt.Interp.Config`), so an interpreted loop always ends.
 * Zero-parameter declarations — constants and closed terms — are evaluated once and cached.
 * `@[extern]` declarations are implemented by a table of pure functions keyed by the Lean name of
-  the declaration (`Ideil.Rt.Interp.Prim`: numbers, strings, arrays, byte arrays and the like);
+  the declaration ({api}`Ideil.Rt.Interp.Prim`: numbers, strings, arrays, byte arrays and the like);
   anything not in it is reported as unsupported rather than guessed.
 
 {name}`Ideil.Rt.Interp.evalConst` and {name}`Ideil.Rt.Interp.evalString` run a zero-parameter
@@ -242,21 +243,22 @@ evaluator and with the interpreter, and fails when fewer than 45 agree.
 tag := "arch-rt-modules"
 %%%
 
-: `Ideil.Rt.IO`
+: {api}`Ideil.Rt.IO`
 
   Descriptors, files, directories, metadata, the environment, the clock, processes, pipes, line
   reading, process trees.
 
-: `Ideil.Rt.Pty`
+: {api}`Ideil.Rt.Pty`
 
   Pseudo-terminals and `poll(2)`.
 
-: `Ideil.Rt.Net`, `Ideil.Rt.Proc`
+: {api}`Ideil.Rt.Net`, {api}`Ideil.Rt.Proc`
 
   Loopback listen and accept; a process's memory and CPU time.
 
-: `Ideil.Rt.Interp`, `Ideil.Rt.Interp.Env`, `Ideil.Rt.Interp.Eval`, `Ideil.Rt.Interp.Prim`,
-  `Ideil.Rt.Interp.Value`
+: {api}`Ideil.Rt.Interp`, {api}`Ideil.Rt.Interp.Env`, {api}`Ideil.Rt.Interp.Eval`,
+{api}`Ideil.Rt.Interp.Prim`,
+  {api}`Ideil.Rt.Interp.Value`
 
   The IR interpreter: configuration and declaration lookup, the evaluator, the primitive table,
   run-time values.

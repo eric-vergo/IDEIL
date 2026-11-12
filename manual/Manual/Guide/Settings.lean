@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "Settings and Files" =>
 %%%
 tag := "settings"
+htmlSplit := .never
 %%%
 
 IDEiL has no settings dialog: what you change in the window — the sizes of the panes, which of

@@ -1,7 +1,11 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.PxThemeEd
 
 /-!
-# The diff tab's chrome in pixels (round 5 V6)
+# The diff tab's chrome in pixels
 
 `docs/decisions/WP5-V6-panel.md` (diff). VS Code's side-by-side diff editor: the two sides split by
 a 1 point line (`diffEditor.border`, else the widget border), the changed rows' indicators in the
@@ -16,6 +20,9 @@ namespace Ideil.UI.PxDiff
 
 open Ideil.Term
 
+/-- The painter of the diff tab's chrome in points: the divider between the two sides, the
+gutter's `+` / `−` / `diff-modified` indicators and the overview ruler marks; empty for another
+tab kind. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let .diff d := s.cur.kind | return #[]
   let some p := l.px | return #[]
@@ -32,15 +39,21 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let addFg := th.gitAdded.fg
   let delFg := (th.diag .error).fg
   let numW := l.gutter.w - min l.gutter.w 2
-  let mut out : Array ChromeOp := #[.rect mx my cw (l.text.h * ch) bg, .rect (mx + cw / 2) my 1 (l.text.h * ch) line]
+  let mut out : Array ChromeOp :=
+    #[.rect mx my cw (l.text.h * ch) bg, .rect (mx + cw / 2) my 1 (l.text.h * ch) line]
   for r in [0:l.text.h] do
     let i := s.scrollLine + r
     let some row := d.rows[i]? | break
     if row.kind == .equal then continue
     let (gx, gy) := p.cellPt p.tiles (l.gutter.x + numW + 1) (l.text.y + r)
     let (nm, col) := match row.kind with
-      | .removed => ("remove", delFg) | .added => ("add", addFg) | _ => ("diff-modified", s.theme.fgOr .gitModified th.accent.fg)
-    if m.icons then out := out ++ #[.rect gx gy cw ch bg, .icon (Codicon.cp nm) gx (gy + (ch - min ch 12) / 2) 12 col]
+      | .removed =>
+        ("remove", delFg)
+          | .added =>
+          ("add", addFg) | _ => ("diff-modified", s.theme.fgOr .gitModified th.accent.fg)
+    if m.icons then
+      out :=
+        out ++ #[.rect gx gy cw ch bg, .icon (Codicon.cp nm) gx (gy + (ch - min ch 12) / 2) 12 col]
   -- the overview ruler: the changed rows over the whole diff, at the card's right edge
   let n := d.rows.size
   if n > 0 then
@@ -56,7 +69,9 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       while j < n && d.rows[j]!.kind == k do j := j + 1
       if k != .equal then
         let y := top + i * hgt / n
-        let c := match k with | .removed => delFg | .added => addFg | _ => s.theme.fgOr .gitModified th.accent.fg
+        let c :=
+          match k with
+          | .removed => delFg | .added => addFg | _ => s.theme.fgOr .gitModified th.accent.fg
         out := out.push (.rect rx y 6 (max 2 ((j - i) * hgt / n)) c 0 160)
       i := j
   return out

@@ -20,6 +20,7 @@ open IdeilManual
 #doc (Manual) "Editing Operations" =>
 %%%
 tag := "arch-edit"
+htmlSplit := .never
 %%%
 
 `Ideil.Edit` holds the editing operations that are more than a single buffer primitive: Lean's
@@ -27,7 +28,7 @@ Unicode abbreviations, auto-indent, line comments, line duplication and moves, w
 bracket matching and the line diff of the side-by-side diff view. Each is a pure function on
 {ref "arch-core-buffer"}[buffers] (or, for the diff, on arrays of lines), written so that the
 editor's reducer only has to decide *when* to apply it. None of them knows the editor's state: the
-small adapter that binds some of them to editor commands, `Ideil.UI.RunEdit`, belongs to the
+small adapter that binds some of them to editor commands, {api}`Ideil.UI.RunEdit`, belongs to the
 {ref "arch-ui"}[user interface], one layer up.
 
 Two conventions run through the module. Operations that change several lines return the new buffer
@@ -41,7 +42,8 @@ tag := "arch-edit-abbrev"
 %%%
 
 Typing `\alpha` in a Lean file gives `α`, as in VS Code's Lean extension. The table is that
-extension's own (`Ideil.Lang.AbbrevTable`, 1865 entries, generated from its `abbreviations.json` by
+extension's own
+({api}`Ideil.Lang.AbbrevTable`, 1865 entries, generated from its `abbreviations.json` by
 `scripts/gen-abbrev.py` and checked by a QA stage to be current), so IDEiL accepts exactly the
 abbreviations Lean users know. It is sorted, so {name}`Ideil.Edit.Abbrev.lookup` is a binary search,
 and {name}`Ideil.Edit.Abbrev.hasLongerKey` — whether some other key extends the one typed so far —
@@ -244,23 +246,24 @@ fails when the checked-in table differs.
 tag := "arch-edit-modules"
 %%%
 
-: `Ideil.Edit.Abbrev`
+: {api}`Ideil.Edit.Abbrev`
 
   The abbreviation lookup and input state machine (the generated table is the languages layer's
-  `Ideil.Lang.AbbrevTable`).
+  {api}`Ideil.Lang.AbbrevTable`).
 
-: `Ideil.Edit.Indent`, `Ideil.Edit.Comment`, `Ideil.Edit.LineOps`, `Ideil.Edit.Words`
+: {api}`Ideil.Edit.Indent`, {api}`Ideil.Edit.Comment`, {api}`Ideil.Edit.LineOps`,
+{api}`Ideil.Edit.Words`
 
   Auto-indent, line comments, line duplication and moves with the Home toggle, word deletion.
 
-: `Ideil.Edit.Brackets`
+: {api}`Ideil.Edit.Brackets`
 
   The bracket pair at the cursor, skipping comments and strings with the lexer's help.
 
-: `Ideil.Edit.Diff`
+: {api}`Ideil.Edit.Diff`
 
   The side-by-side line alignment: prefix and suffix, bounded LCS, positional fallback, pairing.
 
-: `Ideil.UI.RunEdit` (a module of the user interface)
+: {api}`Ideil.UI.RunEdit` (a module of the user interface)
 
   The command handler that binds the line and word operations to editor commands.

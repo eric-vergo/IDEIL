@@ -1,13 +1,17 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.View
 import Ideil.UI.Codicon
 
 /-!
-# The gutter's marks in pixels (round 5 V5, VIS-053)
+# The gutter's marks in pixels
 
-The cell gutter's marker column showed `E` / `W` / `I` and `✦` right before the text (in the
-pixel GUI the letter read as part of the code: `Wtheorem`). With pixel chrome the cell is left
-blank (`View.drawEditorRow`) and the mark is a 9 point codicon starting 3 points into the
-spacer cell before it (clear of the digits and of the text): `error` / `warning` / `info` in
+The cell gutter's marker column shows `E` / `W` / `I` and `✦` right before the text, which in the
+pixel GUI would read as part of the code (`Wtheorem`). With pixel chrome the cell is left blank
+(`View.drawEditorRow`) and the mark is a 9 point codicon starting 3 points into the spacer cell
+before it (clear of the digits and of the text): `error` / `warning` / `info` in
 `editorError/Warning/Info.foreground` (VS Code's glyph-margin icons), `light-bulb` in
 `editorLightBulb.foreground` (#FFCC00). A press on the cell keeps its cell rule (the fixes, the
 message).
@@ -18,7 +22,7 @@ namespace Ideil.UI.PxGutter
 open Ideil.Term
 
 /-- One group's marks: `st` the state that draws it (the other group: `inactiveLook`); `l?` another
-layout than `st`'s (round 6 F-2: the theme editor's sample). -/
+layout than `st`'s (the theme editor's sample). -/
 def groupOps (st : State) (p : PxLayout) (l? : Option Layout := none) : Array ChromeOp := Id.run do
   let l := l?.getD (layout st)
   if l.gutter.isEmpty || st.cur.kind != .text then return #[]
@@ -37,25 +41,32 @@ def groupOps (st : State) (p : PxLayout) (l? : Option Layout := none) : Array Ch
     let mark? : Option (Nat × Color) :=
       if h : 0 < diags.size ∧ (strong || !isBulb) then
         let d := diags[0]
-        let cp := match d.severity with | .error => Codicon.error | .warning => Codicon.warning | _ => Codicon.cp "info"
+        let cp :=
+          match d.severity with
+          | .error => Codicon.error | .warning => Codicon.warning | _ => Codicon.cp "info"
         some (cp, (st.theme.diag d.severity).fg)
       else if isBulb && !strong then some (Codicon.cp "light-bulb", .rgb 0xFF 0xCC 0x00)
       else none
     if let some (cp, c) := mark? then
       let (x, y) := p.cellPt p.tiles col (l.gutter.y + r)
-      out := out.push (.icon cp (x - min x 3) (y + (p.geom.cellH / 100 - min (p.geom.cellH / 100) 9) / 2) 9 c)
-    -- round 5 V6: the declaration's mark (`Chrome.declGlyph`: `✓` `✓✓` `✗` `?` `!` `⟳`) as a codicon
-    -- in its leading cell: `check` / `check-all`, `error`, `question`, `warning`, `sync`
+      out := out.push
+        (.icon cp (x - min x 3) (y + (p.geom.cellH / 100 - min (p.geom.cellH / 100) 9) / 2) 9 c)
+    -- the declaration's mark (`Chrome.declGlyph`: `✓` `✓✓` `✗` `?` `!` `⟳`) as a
+    -- codicon in its leading cell: `check` / `check-all`, `error`, `question`, `warning`, `sync`
     if let some (g, k) := Chrome.declMark st line then
       if numW > (toString (line + 1)).length then
         let cp := Codicon.cp (match k with
-          | .proved => if g == "✓✓" && numW ≥ (toString (line + 1)).length + 2 then "check-all" else "check"
+          | .proved =>
+            if g == "✓✓" && numW ≥ (toString (line + 1)).length + 2 then "check-all" else "check"
           | .failed => "error" | .sorry => "question" | .warning => "warning" | .pending => "sync")
         let (x, y) := p.cellPt p.tiles l.gutter.x (l.gutter.y + r)
         let c := match (Chrome.markStyle st.theme k).fg with | .default => st.theme.dim.fg | c => c
-        out := out.push (.icon cp x (y + (p.geom.cellH / 100 - min (p.geom.cellH / 100) 12) / 2) 12 c)
+        out :=
+          out.push (.icon cp x (y + (p.geom.cellH / 100 - min (p.geom.cellH / 100) 12) / 2) 12 c)
   return out
 
+/-- The painter of the gutter marks in points: a codicon per marked line of each group; empty
+without pixel geometry or icons. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
   match l.px with
   | none => #[]

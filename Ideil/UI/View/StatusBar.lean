@@ -89,7 +89,10 @@ where
   statusTextWith (s : State) (tabs : String) (nameW? : Option Nat) : String :=
     let p := s.buf.cur
     let dirty := if s.dirty then "*" else ""
-    let ro := if s.readOnly then " [read-only]" else ""
+    -- a file of IDEiL's own source opened from the manual says so
+    let ownSrc := !s.ownSourceRoot.isEmpty && s.doc.path.toString.startsWith s.ownSourceRoot
+    let ro := if !s.readOnly then "" else if ownSrc then " [read-only: IDEiL source]"
+      else " [read-only]"
     -- a diff tab counts its changes (F8 / Shift-F8 go through them)
     let ro := match s.cur.kind.diff? with
       | some d => let n := d.changeStarts.size; s!"{ro}  {n} change{if n == 1 then "" else "s"}"

@@ -15,6 +15,7 @@ open IdeilManual
 #doc (Manual) "Command Reference" =>
 %%%
 tag := "command-reference"
+htmlSplit := .never
 %%%
 
 Every command of IDEiL, generated from the editor's command list. Each one is in the command

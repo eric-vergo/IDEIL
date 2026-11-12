@@ -1,15 +1,19 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunCore
 import Ideil.UI.RunMru
 import Ideil.UI.RunTree
 import Ideil.UI.RunNav
 import Ideil.UI.RunPanel
 import Ideil.UI.RunWorkspace
-import Ideil.UI.RunTreeOps  -- round 4 M2
-import Ideil.UI.RunGit  -- round 4 M2: the gutter's Revert hunk
-import Ideil.UI.MenuTree  -- round 4 M3: the `≡` menu
+import Ideil.UI.RunTreeOps
+import Ideil.UI.RunGit  -- the gutter's Revert hunk
+import Ideil.UI.MenuTree  -- the `≡` menu
 
 /-!
-# Context menus: the reducer side (WP3-U2)
+# Context menus: the reducer side
 
 `openContextMenu s col row` builds the menu for the region under a screen cell
 (`Layout.hit`) and opens it as `Overlay.contextMenu`: in the text and the gutter the cursor
@@ -33,7 +37,7 @@ open Ideil.Core Ideil.Term
 
 namespace State
 
--- `identAt` moved to `RunNav.lean` (final fix round, QA7-407: `renameCmd` uses it)
+-- `identAt` lives in `RunNav.lean` (`renameCmd` uses it too)
 
 /-- Open `items` as a menu hanging from screen cell (col, row) (below the row when there is
 room, else above; moved left to stay on the screen; rows that do not fit are dropped). The
@@ -42,11 +46,11 @@ def showMenu (s : State) (items : Array MenuItem) (col row : Nat) (from_ : Regio
   if items.isEmpty then s else
   let rc := Hover.place ⟨0, 0, s.cols, s.rows⟩ col row (ContextMenu.width items) items.size
   if rc.isEmpty then s else
-  -- F-3 (QA7-302): every item is kept; a box shorter than the items scrolls (`ContextMenu.scroll`)
+  -- every item is kept; a box shorter than the items scrolls (`ContextMenu.scroll`)
   { s with overlay := some (.contextMenu { items, rect := rc, «from» := from_ }),
            hover? := none, completion? := none, mouseRest? := none, chord? := none, drag := none }
 
-/-- WP4-P1: open `items` as a context menu at screen cell (col, row), opened on region `from_`
+/-- Open `items` as a context menu at screen cell (col, row), opened on region `from_`
 (`showMenu`'s placement; the entry point for menus that are not a region's own: the command
 bar box, the quick pick). -/
 def openMenuWith (s : State) (items : Array MenuItem) (col row : Nat) (from_ : Region) : State :=
@@ -55,10 +59,10 @@ def openMenuWith (s : State) (items : Array MenuItem) (col row : Nat) (from_ : R
 /-- The text menu at buffer position `p` (shown hanging from screen cell (col, row)). -/
 def textMenu (s : State) (p : Option Pos) (col row : Nat) (r : Region) : State :=
   let ident := match p with | some p => s.identAt p | none => false
-  -- F-1 (QA6-113): a read-only tab has no engine, so no identifier commands
+  -- a read-only tab has no engine, so no identifier commands
   s.showMenu (ContextMenu.forText s.selection?.isSome (ident && !s.readOnly) s.isGui (!s.readOnly)
     (quickFix := s.hasCodeActions) (markdown := s.cur.lang == .markdown && !s.cur.kind.isMarkdown)
-    (reveal := s.cur.lang == .lean && s.cur.kind == .text && s.blueprint.detected)) col row r  -- E3; C2; B8
+    (reveal := s.cur.lang == .lean && s.cur.kind == .text && s.blueprint.detected)) col row r
 
 /-- A right press (or Shift-F10) at screen cell (col, row): the menu for the region there.
 Nothing opens where there is nothing to offer (the status bar, the message line, borders). -/
@@ -82,17 +86,22 @@ def openContextMenu (s : State) (col row : Nat) : State :=
     match s.tree.rows[i]? with
     | some tr => { s with tree := { s.tree with sel := i } }.showMenu
         (ContextMenu.forTree tr.path tr.node.isDir s.isGui) col row .sidebar
-    | none => s.showMenu (ContextMenu.forTreeEmpty s.isGui s.tree.root) col row .sidebar  -- round 4 M2: New File… / New Folder…
+    -- New File… / New Folder…
+    | none => s.showMenu (ContextMenu.forTreeEmpty s.isGui s.tree.root) col row .sidebar
   | some .tabBar =>
     match s.tabAt l.tabBar.x col with
     | some (i, _) =>
-      let items := ContextMenu.forTab i (i == s.active) s.isGui (!((s.docs[i]?.map (·.readOnly)).getD false))
-        (markdown := (s.docs[i]?.map fun d => d.lang == .markdown && !d.kind.isMarkdown).getD false)  -- round 4 C2
-        -- round 4 M2: the file rows for a tab with a file
-        (path := s.docs[i]?.bind fun d => if d.kind == .text && !d.untitled && !d.doc.path.toString.isEmpty then some (s.absPath d.doc.path) else none)
-      -- WP3-U7: a diff tab's menu is Close only
-      let items := if (s.docs[i]?.map fun d => d.kind.isDiff).getD false then items.extract 0 1 else items
-      let items := if (s.docs[i]?.map (·.kind.isWeb)).getD false then ContextMenu.forWebTab i (i == s.active) s.isGui else items  -- F-12 (QA8-108)
+      let items :=
+        ContextMenu.forTab i (i == s.active) s.isGui (!((s.docs[i]?.map (·.readOnly)).getD false))
+        (markdown := (s.docs[i]?.map fun d => d.lang == .markdown && !d.kind.isMarkdown).getD false)
+        -- the file rows for a tab with a file
+        (path := s.docs[i]?.bind fun d => if d.kind == .text && !d.untitled &&
+          !d.doc.path.toString.isEmpty then some (s.absPath d.doc.path) else none)
+      -- a diff tab's menu is Close only
+      let items := if (s.docs[i]?.map fun d => d.kind.isDiff).getD false then
+        items.extract 0 1 else items
+      let items := if (s.docs[i]?.map (·.kind.isWeb)).getD false then
+        ContextMenu.forWebTab i (i == s.active) s.isGui else items
       s.showMenu items col row .tabBar
     | none => s
   | some .panel =>
@@ -104,17 +113,30 @@ def openContextMenu (s : State) (col row : Nat) : State :=
     let s := match row? with
       | some k => { s with panel := s.panel.select k s.panelListSize s.panelBody, focus := .panel }
       | none => { s with focus := .panel }
-    s.showMenu (if s.panel.tab == .terminal then ContextMenu.forTerminal s.isGui (Terminal.selRange s.term).isSome else ContextMenu.forPanel row?)
-      col row .panel  -- WP3-T3: Kill Shell on the terminal tab
+    s.showMenu
+      (if s.panel.tab ==
+        .terminal then
+        ContextMenu.forTerminal s.isGui (Terminal.selRange s.term).isSome else
+          ContextMenu.forPanel row?)
+      col row .panel  -- Kill Shell on the terminal tab
   | some .panelHeader =>
-    s.showMenu (if s.panel.tab == .terminal then ContextMenu.forTerminal s.isGui (Terminal.selRange s.term).isSome else ContextMenu.forPanel none)
+    s.showMenu
+      (if s.panel.tab ==
+        .terminal then
+        ContextMenu.forTerminal s.isGui (Terminal.selRange s.term).isSome else
+          ContextMenu.forPanel none)
       col row .panelHeader
   | some .infoview => s.showMenu (ContextMenu.forInfoview s.isGui) col row .infoview
-  -- WP4-P1: the command bar's centre box: Command Palette… / Go to File… / Symbol… / Line…
-  | some .commandBar => if l.barHit? col row == some .centre then s.openMenuWith (ContextMenu.forBar s.isGui) col row .commandBar else s
-  -- round 4 M3: the status bar: the panel's tabs and the key reference
-  -- F-3 (QA7-303): with the bar (and its `≡`) hidden, the menu's first row opens the menu tree
-  | some .status => s.showMenu (ContextMenu.forStatusPanel s.isGui (if l.commandBar.isEmpty then some (col, row) else none)) col row .status
+  -- the command bar's centre box: Command Palette… / Go to File… / Symbol… / Line…
+  | some .commandBar =>
+    if l.barHit? col row == some .centre then
+      s.openMenuWith (ContextMenu.forBar s.isGui) col row .commandBar else s
+  -- the status bar: the panel's tabs and the key reference
+  -- with the bar (and its `≡`) hidden, the menu's first row opens the menu tree
+  | some .status =>
+    s.showMenu
+      (ContextMenu.forStatusPanel s.isGui
+        (if l.commandBar.isEmpty then some (col, row) else none)) col row .status
   | _ => s
 
 /-- Shift-F10: the menu of the focused pane, at the cursor (editor), the selected row (tree,
@@ -158,27 +180,29 @@ def closeOthers (s : State) (i : Nat) : State × Array Cmd :=
   let s' := { s with docs := keep.map (·.1), active, mode := .normal, message, focus := .editor }
   (s', if i != s.active then #[.docSwitched] else #[])
 
-/-- Round 5 F-3 (QA8-319): close the tabs `drop` selects except the unsaved ones (kept, with a
+/-- Close the tabs `drop` selects except the unsaved ones (kept, with a
 message as `closeOthers`); the active tab stays active when kept, else the nearest kept one. -/
 def closeWhere (s : State) (drop : Nat → EditorDoc → Bool) : State × Array Cmd :=
   let keep := s.docs.zipIdx.filter fun (d, j) => !drop j d || (d.doc.dirty && !d.readOnly)
   if keep.size == s.docs.size then (s, #[]) else
   -- everything closed: as closing the last tab (`closeTabNow`)
   if keep.isEmpty then { s with docs := #[s.cur], active := 0, mode := .normal }.closeTabNow 0 else
-  let active := (keep.findIdx? (·.2 == s.active)).getD ((keep.findIdx? (·.2 > s.active)).getD (keep.size - 1))
+  let active :=
+    (keep.findIdx? (·.2 == s.active)).getD ((keep.findIdx? (·.2 > s.active)).getD (keep.size - 1))
   let kept := (keep.filter fun (d, j) => drop j d).size
   let message := if kept == 0 then "" else
     s!"{kept} tab{if kept == 1 then "" else "s"} with unsaved changes kept open"
   let switched := keep[active]?.map (·.2) != some s.active
-  ({ s with docs := keep.map (·.1), active, mode := .normal, message }, if switched then #[.docSwitched] else #[])
+  ({ s with docs := keep.map (·.1), active, mode := .normal, message },
+    if switched then #[.docSwitched] else #[])
 
 /-- Hide the bottom panel. -/
 def hidePanel (s : State) : State × Array Cmd :=
   ({ s with build := { s.build with visible := false } }.normalizeFocus, #[])
 
--- M2 begin: the gutter's hunk menu (the apply step is `RunMouse.m2Msg`)
+/-! ### The gutter's hunk menu (the apply step is `RunMouse.m2Msg`) -/
 
-/-- Round 4 M2: `Show diff` on buffer `line`: the hunk's summary. -/
+/-- `Show diff` on buffer `line`: the hunk's summary. -/
 def hunkShowMsg (s : State) (line : Nat) : State :=
   match s.cur.gitHunks with
   | some hs =>
@@ -187,7 +211,7 @@ def hunkShowMsg (s : State) (line : Nat) : State :=
     | none => s.withMessage "No git hunk on this line"
   | none => s.withMessage "No git information for this file yet"
 
-/-- Round 4 M2: `Revert hunk` on buffer `line`: ask for the HEAD text; the marks are for the saved
+/-- `Revert hunk` on buffer `line`: ask for the HEAD text; the marks are for the saved
 text, so a dirty tab is refused. -/
 def hunkRevertAsk (s : State) (line : Nat) : State × Array Cmd :=
   if s.dirty then s.say "Revert hunk: save the file first (the marks are for the saved text)" else
@@ -197,26 +221,25 @@ def hunkRevertAsk (s : State) (line : Nat) : State × Array Cmd :=
     let p := s.absPath s.doc.path
     ({ s with revertHunk? := some (p, line), message := "Reading HEAD…" }, #[.io (.gitShow root p)])
 
--- M2 end
+/-! ### The `≡` menu (the menu tree as a two-level context menu), the panel menu's tabs -/
 
--- M3 begin: the `≡` menu (the menu tree as a two-level context menu), the panel menu's tabs
-
-/-- Round 4 M3: the `≡` button: the menu names hanging from the bar cell; a row opens its menu
+/-- The `≡` button: the menu names hanging from the bar cell; a row opens its menu
 beside it (`openSubmenu`). -/
 def openMenuBar (s : State) (col row : Nat) : State :=
   s.showMenu MenuTree.topItems col row .commandBar
 
-/-- Round 4 M3: the box of menu `name`'s rows beside the parent's row `i`: to the right of the
+/-- The box of menu `name`'s rows beside the parent's row `i`: to the right of the
 parent (to its left when that runs off the screen), its first row on the parent's row when the
 rows fit below, else moved up (or clipped) so they fit the screen. -/
 def submenuRect (s : State) (parent : Rect) (i : Nat) (items : Array MenuItem) : Rect :=
   let w := min (ContextMenu.width items) (s.cols - min s.cols 1)
   let h := min items.size s.rows
-  let x := if parent.x + parent.w + w ≤ s.cols then parent.x + parent.w else parent.x - min parent.x w
+  let x := if parent.x + parent.w + w ≤ s.cols then
+    parent.x + parent.w else parent.x - min parent.x w
   let y := min (parent.y + i) (s.rows - h)
   ⟨x, y, w, h⟩
 
-/-- Round 4 M3: open menu `name` (`MenuTree.items`) as the submenu of the open menu `m`'s row
+/-- Open menu `name` (`MenuTree.items`) as the submenu of the open menu `m`'s row
 `i`, which becomes the parent level (kept drawn, its row selected). -/
 def openSubmenu (s : State) (m : ContextMenu) (i : Nat) (name : String) : State :=
   let parentM := (m.toParent?.getD m)  -- from a sibling submenu: the same parent, another row
@@ -225,15 +248,15 @@ def openSubmenu (s : State) (m : ContextMenu) (i : Nat) (name : String) : State 
   let rc := s.submenuRect parentM.rect i items
   if rc.isEmpty then s else
   let parent : MenuParent := { items := parentM.items, rect := parentM.rect, sel := i }
-  -- F-3 (QA7-302): every item is kept; a box shorter than the items scrolls
+  -- every item is kept; a box shorter than the items scrolls
   let sub : ContextMenu := { items, rect := rc, «from» := m.«from», parent? := some parent }
   { s with overlay := some (.contextMenu sub) }
 
-/-- Round 4 M3: back from a submenu to its parent level (`none`: a one-level menu). -/
+/-- Back from a submenu to its parent level (`none`: a one-level menu). -/
 def menuBack? (s : State) (m : ContextMenu) : Option State :=
   m.toParent?.map fun p => { s with overlay := some (.contextMenu p) }
 
-/-- Round 4 M3: the submenu of the parent's row `j` (clamped; a row that is no submenu is kept
+/-- The submenu of the parent's row `j` (clamped; a row that is no submenu is kept
 selected on the parent level). -/
 def menuSibling (s : State) (m : ContextMenu) (j : Int) : State :=
   match m.toParent? with
@@ -245,21 +268,22 @@ def menuSibling (s : State) (m : ContextMenu) (j : Int) : State :=
     | some (.submenu n) => s.openSubmenu m j n
     | _ => { s with overlay := some (.contextMenu { p with sel := j }) }
 
-/-- Round 4 M3: show panel tab `t` from the status bar's menu (`run` is `Command.run`): the
+/-- Show panel tab `t` from the status bar's menu (`run` is `Command.run`): the
 terminal, the scratchpad and the problems through their commands (unless already shown), the
 others by switching the tab. -/
-def showPanelTab (run : Command → State → State × Array Cmd) (s : State) (t : PanelTab) : State × Array Cmd :=
-  if s.build.visible && s.panel.tab == t && !(layout s).panel.isEmpty then ({ s with focus := .panel }, #[]) else
+def showPanelTab (run : Command → State → State × Array Cmd) (s : State) (t : PanelTab) :
+    State × Array Cmd :=
+  if s.build.visible && s.panel.tab == t && !(layout s).panel.isEmpty then
+    ({ s with focus := .panel }, #[]) else
   match t with
   | .terminal => run .toggleTerminal s
   | .scratch => run .scratchpad s
   | .problems => run .problems s
   | _ =>
-    let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := t } }
+    let s :=
+      { s with build := { s.build with visible := true }, panel := { s.panel with tab := t } }
     if (layout s).panel.h ≤ 1 then s.say s.panelTooSmallMsg
     else ({ s with focus := .panel }, #[])
-
--- M3 end
 
 /-- Run a menu row's action (`run` is `Command.run`). -/
 def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (a : MenuAction) :
@@ -276,7 +300,7 @@ def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (
   | .copyPath p => s.copyPathText p
   | .closeTab i => s.closeTab i
   | .closeOthers i => s.closeOthers i
-  | .closeRight i => s.closeWhere fun j _ => j > i  -- F-3 (QA8-319)
+  | .closeRight i => s.closeWhere fun j _ => j > i
   | .closeSaved => s.closeWhere fun _ d => !d.doc.dirty
   | .closeAll => s.closeWhere fun _ _ => true
   | .saveTab i =>
@@ -287,24 +311,23 @@ def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (
     let (s', cs) := match s.panel.tab with
       | .problems => s.problemJump i
       | .references => s.referenceJump i
-      | .search => s.searchJump i  -- WP3-U5
-      | .audit => s.auditJump i  -- WP3-U7
-      | .sorries => s.sorryJump i  -- round 4 B5
-      | .build | .terminal | .scratch => (s, #[])  -- round 4 B6
+      | .search => s.searchJump i
+      | .audit => s.auditJump i
+      | .sorries => s.sorryJump i
+      | .build | .terminal | .scratch => (s, #[])
     ({ s' with focus := .editor }, cs)
   | .panelClear => s.hidePanel
-  | .previewTab i side =>  -- round 4 C2
+  | .previewTab i side =>
     let (s1, c1) := s.switchTab i
     let (s2, c2) := run (if side then .mdPreviewSide else .mdPreview) s1
     (s2, c1 ++ c2)
-  | .dismiss => (s, #[])  -- WP4-P1
-  | .openFolder p => s.setWorkspace p  -- WP4-W1: the tree's Open as Workspace
-  | .forgetMru k => s.forgetMruReopen k  -- round 4 W3
-  | .openToSide i | .moveTabToOther i =>  -- round 4 C4: the tab first, then the command
+  | .dismiss => (s, #[])
+  | .openFolder p => s.setWorkspace p  -- the tree's Open as Workspace
+  | .forgetMru k => s.forgetMruReopen k
+  | .openToSide i | .moveTabToOther i =>  -- the tab first, then the command
     let (s1, c1) := s.switchTab i
     let (s2, c2) := run (if a == .openToSide i then .openToSide else .moveTabToOther) s1
     (s2, c1 ++ c2)
-  -- round 4 M2
   | .tabThen i c =>
     let (s1, c1) := s.switchTab i
     let (s2, c2) := run c s1
@@ -314,12 +337,10 @@ def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (
   | .treeDelete p => (s.treeDeleteDialog p ((s.tree.node? p).map (·.isDir) |>.getD false), #[])
   | .hunkShow line => (s.hunkShowMsg line, #[])
   | .hunkRevert line => s.hunkRevertAsk line
-  -- round 4 M3
   | .submenu _ => (s, #[])  -- opened by `menuKey` / `menuMouse` while the menu is still up
   | .panelTab t => s.showPanelTab run t
-  -- F-3 (QA7-303): the status menu's `Menu ▸`: the `≡` menu tree hanging from the pressed cell
+  -- the status menu's `Menu ▸`: the `≡` menu tree hanging from the pressed cell
   | .menuTree c r => (s.openMenuBar c r, #[])
-
 
 /-- Close the context menu (nothing else changes). -/
 def closeMenu (s : State) : State :=
@@ -327,10 +348,10 @@ def closeMenu (s : State) : State :=
   | some (.contextMenu _) => { s with overlay := none }
   | _ => s
 
-/-- Final fix round (QA7-401): run the action of a row of the open menu `m`. A command picked
+/-- Run the action of a row of the open menu `m`. A command picked
 in the `≡` menu tree (a submenu: only `MenuTree` menus have a parent level) is recorded in the
 palette's recently used list, as the macOS menu bar's `menuCommand` does; context-menu rows are
-not (W3). `recordCommand` skips `Command.noMru` (palette, quit) itself. -/
+not. `recordCommand` skips `Command.noMru` (palette, quit) itself. -/
 def runMenuItem (run : Command → State → State × Array Cmd) (s : State) (m : ContextMenu)
     (a : MenuAction) : State × Array Cmd :=
   match a with
@@ -342,25 +363,26 @@ def menuKey (run : Command → State → State × Array Cmd) (s : State) (m : Co
     (mods : Mods) : Option (State × Array Cmd) :=
   let put (m : ContextMenu) := some ({ s with overlay := some (.contextMenu m) }, #[])
   if mods.ctrl || mods.alt then none else
-  -- round 4 M3: the selected row's submenu, if it is one
+  -- the selected row's submenu, if it is one
   let a? : Option MenuAction := m.selected?.map (·.action)
   let sub? : Option String := match a? with | some (.submenu n) => some n | _ => none
   match k with
   | .up => put (m.move (-1))
   | .down => put (m.move 1)
   | .home | .pageUp => put (m.select 0)
-  | .endKey | .pageDown => put (m.select (m.items.size - 1))  -- F-3: the window follows
+  | .endKey | .pageDown => put (m.select (m.items.size - 1))  -- the window follows
   | .esc => some ({ s with overlay := none }, #[])
   | .enter =>
     match sub? with
-    | some n => some (s.openSubmenu m m.sel n, #[])  -- round 4 M3
+    | some n => some (s.openSubmenu m m.sel n, #[])
     | none =>
     let s := { s with overlay := none }
     match m.selected? with
     | some it => some (s.runMenuItem run m it.action)
     | none => some (s, #[])
-  -- round 4 M3: Right opens the row's submenu, or the next menu of the bar; Left goes back to the
-  -- parent level (the previous menu from a submenu's parent row); both are swallowed on the `≡` menu
+  -- Right opens the row's submenu, or the next menu of the bar; Left goes back to the
+  -- parent level (the previous menu from a submenu's parent row); both are swallowed on the `≡`
+  -- menu
   | .right =>
     match sub?, m.parent? with
     | some n, _ => some (s.openSubmenu m m.sel n, #[])
@@ -381,25 +403,27 @@ def menuMouse (run : Command → State → State × Array Cmd) (s : State) (ms :
   | some (.contextMenu m) =>
     let row? := m.rowAt ms.col ms.row
     let inside := m.rect.contains ms.col ms.row
-    -- round 4 M3: the parent level of a submenu: a press (or the GUI's motion) on another of its
+    -- the parent level of a submenu: a press (or the GUI's motion) on another of its
     -- rows opens that row's submenu; the `≡` button closes its own menu
     let prow? := m.parentRowAt ms.col ms.row
     let onBar := m.«from» == .commandBar && (layout s).barHit? ms.col ms.row == some .menu
-    let put (m : ContextMenu) : Option (State × Array Cmd) := some ({ s with overlay := some (.contextMenu m) }, #[])
+    let put (m : ContextMenu) : Option (State × Array Cmd) :=
+      some ({ s with overlay := some (.contextMenu m) }, #[])
     match ms.kind with
     | .press =>
       if onBar then some ({ s with overlay := none }, #[]) else
       if let some j := prow? then some (s.menuSibling m (Int.ofNat j), #[]) else
       if !inside then none else
-      -- F-3 (QA7-302): a press on the `▲` / `▼` row of a scrolling menu scrolls it by one
-      if let some down := m.indicatorAt ms.col ms.row then put (m.scrollBy (if down then 1 else -1)) else
+      -- a press on the `▲` / `▼` row of a scrolling menu scrolls it by one
+      if let some down := m.indicatorAt ms.col ms.row then
+        put (m.scrollBy (if down then 1 else -1)) else
       match row? with
       | some i =>
         if ms.button == .left then
           match m.items[i]? with
           | some it =>
             match it.action with
-            | .submenu n => some (s.openSubmenu m i n, #[])  -- round 4 M3
+            | .submenu n => some (s.openSubmenu m i n, #[])
             | a => some ({ s with overlay := none }.runMenuItem run m a)
           | none => some (s, #[])
         else some ({ s with overlay := some (.contextMenu { m with sel := i }) }, #[])
@@ -407,9 +431,11 @@ def menuMouse (run : Command → State → State × Array Cmd) (s : State) (ms :
     | .drag =>
       match row?, prow? with
       | some i, _ => some ({ s with overlay := some (.contextMenu { m with sel := i }) }, #[])
-      | none, some j => if (m.parent?.map (·.sel)) == some j then some (s, #[]) else some (s.menuSibling m (Int.ofNat j), #[])
+      | none, some j =>
+        if (m.parent?.map (·.sel)) == some j then
+          some (s, #[]) else some (s.menuSibling m (Int.ofNat j), #[])
       | none, none => some (s, #[])
-    -- F-3 (QA7-302): the wheel scrolls a menu taller than its box
+    -- the wheel scrolls a menu taller than its box
     | .wheelUp => if inside then put (m.scrollBy (-1)) else some (s, #[])
     | .wheelDown => if inside then put (m.scrollBy 1) else some (s, #[])
     | _ => some (s, #[])
@@ -426,16 +452,19 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
     let s' := s.openContextMenuAtCursor
     some (if s'.overlay.isSome then s' else s'.withMessage "No context menu here", #[])
   | .closeOtherTabs => some (s.closeOthers s.active)
-  -- F-3 (QA8-304): beside the gear (the activity bar's bottom-left), opening upwards
+  -- beside the gear (the activity bar's bottom-left), opening upwards
   | .manageMenu =>
     let l := layout s
-    some (s.openMenuWith (ContextMenu.forManage s.isGui) 0 (l.message.y - min l.message.y 1) .sidebar, #[])
+    some
+      (s.openMenuWith (ContextMenu.forManage s.isGui) 0 (l.message.y - min l.message.y 1) .sidebar,
+        #[])
   | .copyPath =>
     some (if s.doc.path.toString.isEmpty then s.say "No file path"
       else s.copyPathText s.doc.path)
-  -- round 4 M3: View: Toggle Scrollbars (the GUI's chrome part; the terminal draws none)
+  -- View: Toggle Scrollbars (the GUI's chrome part; the terminal draws none)
   | .toggleScrollbars =>
-    if !s.isGui then some (s.say "Scrollbars are drawn in the GUI only (the terminal scrolls with the wheel)") else
+    if !s.isGui then
+      some (s.say "Scrollbars are drawn in the GUI only (the terminal scrolls with the wheel)") else
     let on := !s.prefs.chrome.scrollbars
     some ({ s with prefs := { s.prefs with chrome := { s.prefs.chrome with scrollbars := on } },
                    message := if on then "Scrollbars on" else "Scrollbars off" }, #[.redraw])

@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "Blueprints and Web Tabs" =>
 %%%
 tag := "blueprint"
+htmlSplit := .never
 %%%
 
 A *blueprint* is the mathematical companion of a formalisation: a document with the definitions,

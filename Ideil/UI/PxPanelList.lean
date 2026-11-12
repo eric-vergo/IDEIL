@@ -1,33 +1,47 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.PxPanel
 
 /-!
-# The panel's list tabs in pixels (round 5 V6)
+# The panel's list tabs in pixels
 
-`docs/decisions/WP5-V6-panel.md`. Problems was V4's (`PxPanel.problemOps`); this module draws the
-other list tabs with the same 22 point row component (`list.*` colours, selection with the focus
-outline, hover):
+Problems is drawn by `PxPanel.problemOps`; this module draws the other list tabs with the same 22
+point row component (`list.*` colours, selection with the focus outline, hover):
 - Search and References as VS Code's search view / references tree: a file row (chevron, the
   file's icon, its name, the folder dim, the match count as a badge at the right) above its match
   rows (indented, the line's text in the UI font with the match on
   `editor.findMatchHighlightBackground`); the line number dim at the right.
 - Sorries and Audit as flat rows: the leading glyph (`?` `○` `✓` `✗`) as a codicon (warning,
   circle-large-outline, check, error), the text, the place dim.
-- The empty / running messages in the UI font (V4's `emptyOps` style).
+- The empty / running messages in the UI font (`PxPanel.emptyOps`'s style).
 
 The cell list stays the truth (selection, scroll, Enter, a press on a row): the 22 point rows show a
 window that holds the selection; a point on a match row stands for its cell row, a file row for its
 first match's (a press jumps there); a point on a row whose cell is not in the cell body's window
 stands for no cell.
+
+## References
+
+* `docs/decisions/WP5-V6-panel.md`: the panel lists' design.
 -/
 
 namespace Ideil.UI.PxPanelList
 
 open Ideil.Term PxPanel
 
+/-- The list text size (points). -/
 def font : Nat := 13
 
 /-- A drawn row: a file head (path, its matches) or an item (its index in the tab's list). -/
-inductive DRow | file (path : System.FilePath) (n first : Nat) | item (i : Nat) | more (n : Nat)
+inductive DRow
+  /-- A file head: its path, its number of matches `n` and the index `first` of its first match. -/
+  | file (path : System.FilePath) (n first : Nat)
+  /-- An item of the tab's list, by index `i`. -/
+  | item (i : Nat)
+  /-- The row after the hits of a truncated search; `n` is its index in the list. -/
+  | more (n : Nat)
 deriving Inhabited, BEq
 
 /-- The tab's items as display rows (files grouped for Search / References). -/
@@ -40,7 +54,8 @@ def drows (s : State) : Array DRow := Id.run do
     | .audit => pn.auditRows.map fun _ => ""
     | _ => #[]
   let grouped := pn.tab == .search || pn.tab == .references
-  -- round 5 V7: a collapsed file shows its row only (the selection's file stays open: VS Code reveals it)
+  -- a collapsed file shows its row only (the selection's file stays open: VS Code
+  -- reveals it)
   let selPath := (pn.listPos.map (·.1)).bind (paths[·]?)
   let mut out := #[]
   for i in [0:paths.size] do
@@ -52,11 +67,16 @@ def drows (s : State) : Array DRow := Id.run do
   if pn.tab == .search && pn.search.truncated then out := out.push (.more paths.size)
   return out
 
+/-- The number of items in the current panel tab's list (a truncated search counts one extra); 0
+for a tab without a list. -/
 def itemCount (s : State) : Nat := match s.panel.tab with
   | .search => s.panel.search.hits.size + (if s.panel.search.truncated then 1 else 0)
-  | .references => s.panel.refs.size | .sorries => s.panel.sorryRows.size | .audit => s.panel.auditRows.size
+  | .references =>
+    s.panel.refs.size | .sorries => s.panel.sorryRows.size | .audit => s.panel.auditRows.size
   | _ => 0
 
+/-- Whether the current panel tab is drawn as a list (Search unless it is running, References,
+Sorries, Audit). -/
 def isList (s : State) : Bool :=
   [PanelTab.search, .references, .sorries, .audit].contains s.panel.tab &&
     !(s.panel.tab == .search && s.panel.search.running.isSome)
@@ -109,6 +129,7 @@ def rowAt? (s : State) (p : PxLayout) (x y : Nat) : Option DRow := do
   if i ≥ n then none
   ds[start + i]?
 
+/-- The painter of the list tabs' rows in points; empty unless a list tab with items is shown. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some p := l.px | return #[]
   if p.panel.isEmpty || !isList s || itemCount s == 0 then return #[]
@@ -117,7 +138,10 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let b := bodyRect p
   if b.h < VsM.rowH then return #[]
   let bg := s.theme.bgOr .panel th.editor.bg
-  let mut out : Array ChromeOp := #[.rect b.x b.y b.w (b.h / 2) bg, .rect b.x b.y b.w b.h bg (VsM.radius - 1), .clip b.x b.y b.w b.h]
+  let mut out : Array
+    ChromeOp :=
+    #[.rect b.x b.y b.w (b.h / 2) bg, .rect b.x b.y b.w b.h bg (VsM.radius - 1),
+      .clip b.x b.y b.w b.h]
   let ds := drows s
   let (start, n) := window s p ds
   let (sel, _) := s.panel.listPos.getD (0, 0)
@@ -130,9 +154,13 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
     let ty := r.y + (r.h - min r.h (m.lineBox font)) / 2
     let isSel := d == .item sel || d == .more sel
     if isSel then
-      out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr (if focused then .listActiveSel else .listInactiveSel) th.tabActiveBg))
-      if focused then out := out.push (.stroke r.x r.y r.w r.h (s.theme.fgOr .listFocusOutline th.accent.fg) 1)
-    else if PxIcons.hovered s r then out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .listHover th.tabActiveBg))
+      out := out.push
+        (.rect r.x r.y r.w r.h
+          (s.theme.bgOr (if focused then .listActiveSel else .listInactiveSel) th.tabActiveBg))
+      if focused then
+        out := out.push (.stroke r.x r.y r.w r.h (s.theme.fgOr .listFocusOutline th.accent.fg) 1)
+    else if PxIcons.hovered s r then
+      out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .listHover th.tabActiveBg))
     let fg := if isSel && focused then s.theme.fgOr .listActiveSel th.editor.fg else th.editor.fg
     match d with
     | .file path cnt _ =>
@@ -140,8 +168,13 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       let name := (System.FilePath.mk rel).fileName.getD rel
       let dir := ((System.FilePath.mk rel).parent.map (·.toString)).getD ""
       if m.icons then
-        let open_ := ds[start + k + 1]?.any (· matches .item _)  -- round 5 V7: collapsible
-        out := out.push (.icon (Codicon.cp (if open_ then "chevron-down" else "chevron-right")) (r.x + 8) (r.y + 3) 16 (s.theme.fgOr .iconFg th.editor.fg))
+        let open_ := ds[start + k + 1]?.any (· matches .item _)
+        out := out.push
+          (.icon
+            (Codicon.cp
+              (if open_ then
+                "chevron-down" else
+                  "chevron-right")) (r.x + 8) (r.y + 3) 16 (s.theme.fgOr .iconFg th.editor.fg))
         let (cp, col) := PxIcons.ofName name
         out := out.push (.icon cp (r.x + 26) (r.y + 3) 16 col)
       out := out.push (.text (r.x + 48) ty name font fg)
@@ -150,11 +183,18 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       let bw := m.widthPt 11 600 badge + 10
       let bx := r.x + r.w - min (r.x + r.w) (12 + bw)
       if !dir.isEmpty && dir != "." then
-        out := out.push (.text (r.x + 48 + nw + 8) ty (m.ellipsize 12 400 dir (bx - min bx (r.x + 56 + nw + 8))) 12 th.dim.fg)
+        out := out.push
+          (.text (r.x + 48 + nw + 8) ty (m.ellipsize 12 400 dir (bx - min bx (r.x + 56 + nw + 8)))
+            12 th.dim.fg)
       out := out.push (.rect bx (r.y + 3) bw 16 (s.theme.bgOr .badge th.accent.fg) 8)
-      out := out.push (.text (bx + 5) (r.y + 3 + (16 - min 16 (m.lineBox 11)) / 2) badge 11 (s.theme.fgOr .badge (.rgb 255 255 255)) 600)
+      out := out.push
+        (.text (bx + 5) (r.y + 3 + (16 - min 16 (m.lineBox 11)) / 2) badge 11
+          (s.theme.fgOr .badge (.rgb 255 255 255)) 600)
     | .more cnt =>
-      out := out.push (.text (r.x + 48) ty (m.ellipsize font 400 s!"{cnt}+ matches: the search was cut (refine the query)" (r.w - min r.w 60)) font th.dim.fg)
+      out := out.push
+        (.text (r.x + 48) ty
+          (m.ellipsize font 400 s!"{cnt}+ matches: the search was cut (refine the query)"
+            (r.w - min r.w 60)) font th.dim.fg)
     | .item i =>
       match pn.tab with
       | .search | .references =>
@@ -169,7 +209,7 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
         let mt := String.ofList ((cs.drop col).take len)
         let post := String.ofList (cs.drop (col + len))
         let x0 := r.x + 48
-        -- round 5 V7: VS Code shows the line number only on the hovered row (`.search-view
+        -- VS Code shows the line number only on the hovered row (`.search-view
         -- .linematch` has none; IDEiL's selection shows it too)
         let showLn := isSel || PxIcons.hovered s r
         let lnText := s!"{ln + 1}"
@@ -183,9 +223,13 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
         out := out.push (.text mx ty mt font fg)
         out := out.push (.text (mx + mw) ty post font fg)
         out := out.push .unclip
-        if showLn then out := out.push (.text (r.x + r.w - min (r.x + r.w) (12 + lw)) (r.y + (r.h - min r.h (m.lineBox 12)) / 2) lnText 12 th.dim.fg)
+        if showLn then
+          out := out.push
+            (.text (r.x + r.w - min (r.x + r.w) (12 + lw))
+              (r.y + (r.h - min r.h (m.lineBox 12)) / 2) lnText 12 th.dim.fg)
       | _ =>
-        let t := match pn.tab with | .sorries => (pn.sorryRows[i]!).text | _ => (pn.auditRows[i]!).text
+        let t :=
+          match pn.tab with | .sorries => (pn.sorryRows[i]!).text | _ => (pn.auditRows[i]!).text
         let (ic, rest) := glyphIcon s t
         let (main, place) := match rest.splitOn "  " with
           | a :: bs@(_ :: _) => (("  ".intercalate bs).trimAscii.toString, a)
@@ -195,15 +239,18 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
           if m.icons then out := out.push (.icon cp (r.x + 12) (r.y + 3) 16 col)
         let x0 := r.x + 34
         let w0 := if pn.tab == .audit && i == 0 then 600 else 400
-        let ms := m.ellipsize font w0 main (r.w - min r.w (34 + 12 + (if place.isEmpty then 0 else 80)))
+        let ms :=
+          m.ellipsize font w0 main (r.w - min r.w (34 + 12 + (if place.isEmpty then 0 else 80)))
         out := out.push (.text x0 ty ms font fg w0)
         if !place.isEmpty then
           let mw := m.widthPt font w0 ms
-          out := out.push (.text (x0 + mw + 8) ty (m.ellipsize font 400 place (r.w - min r.w (34 + mw + 20))) font th.dim.fg)
+          out := out.push
+            (.text (x0 + mw + 8) ty (m.ellipsize font 400 place (r.w - min r.w (34 + mw + 20))) font
+              th.dim.fg)
   out := out.push .unclip
   return out
 
-/-- Round 5 V6: the Search tab's messages and the Sorries' empty message in the UI font. -/
+/-- The Search tab's messages and the Sorries' empty message in the UI font. -/
 def messageOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some p := l.px | return #[]
   if p.panel.isEmpty then return #[]
@@ -212,19 +259,25 @@ def messageOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run d
     | .search =>
       if let some _ := pn.search.running then s!"Searching… ({pn.search.query})"
       else if pn.search.hits.isEmpty then
-        (if pn.search.query.isEmpty then "No search yet (Find in Files: Alt-Shift-F or Ctrl-K Ctrl-F)" else s!"No results found for '{pn.search.query}'")
+        (if pn.search.query.isEmpty then
+          "No search yet (Find in Files: Alt-Shift-F or Ctrl-K Ctrl-F)" else
+            s!"No results found for '{pn.search.query}'")
       else ""
-    | .sorries => if pn.sorryRows.isEmpty then "No sorry in the project's .lean files (Refresh or F5 scans again)" else ""
+    | .sorries =>
+      if pn.sorryRows.isEmpty then
+        "No sorry in the project's .lean files (Refresh or F5 scans again)" else ""
     | _ => ""
   if msg.isEmpty then return #[]
   let b := bodyRect p
   if b.h < 24 then return #[]
   let m := s.uiMetrics
   let bg := s.theme.bgOr .panel s.theme.editor.bg
-  #[.rect b.x b.y b.w (min b.h 48) bg, .text (b.x + 20) (b.y + (22 - min 22 (m.lineBox font)) / 2) (m.ellipsize font 400 msg (b.w - min b.w 28)) font
+  #[.rect b.x b.y b.w (min b.h 48) bg,
+    .text (b.x + 20) (b.y + (22 - min 22 (m.lineBox font)) / 2)
+    (m.ellipsize font 400 msg (b.w - min b.w 28)) font
     (s.theme.fgOr .panel s.theme.editor.fg)]
 
-/-- Round 5 V6: the Scratchpad's chrome over its cells (VS Code's Debug Console as the model): the
+/-- The Scratchpad's chrome over its cells (VS Code's Debug Console as the model): the
 hint in the UI font, the rows' marks (`›` `✓` `✗`) as codicons (`chevron-right`, `check`, `error`),
 the input line under a 1 point rule with a `chevron-right` in place of `λ>`. The text stays cells
 (the editor font). -/
@@ -245,8 +298,11 @@ def scratchOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run d
   let rows := s.scratch.visibleRows n
   if rows.isEmpty && n > 0 then
     let (x, y) := pt b.x b.y
-    out := out ++ #[.rect x y (x1 - min x1 x) ch bg, .text (x + 20) (y + (ch - min ch (m.lineBox font)) / 2)
-      (m.ellipsize font 400 "Type a command (#eval, #check, …) and press Enter; Up / Down recall, Ctrl-L clears" (x1 - min x1 (x + 28))) font th.dim.fg]
+    out := out ++
+      #[.rect x y (x1 - min x1 x) ch bg, .text (x + 20) (y + (ch - min ch (m.lineBox font)) / 2)
+      (m.ellipsize font 400
+        "Type a command (#eval, #check, …) and press Enter; Up / Down recall, Ctrl-L clears"
+        (x1 - min x1 (x + 28))) font th.dim.fg]
   if m.icons then
     for i in [0:rows.size] do
       let (x, y) := pt b.x (b.y + i)
@@ -254,17 +310,23 @@ def scratchOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run d
         | .cmd => some ("chevron-right", th.accent.fg) | .ok => some ("check", th.gitAdded.fg)
         | .err => some ("error", (th.diag .error).fg) | .info => none
       if let some (nm, col) := ic then
-        out := out ++ #[.rect x y (2 * cw) ch bg, .icon (Codicon.cp nm) (x + 1) (y + (ch - min ch 14) / 2) 14 col]
+        out := out ++
+          #[.rect x y (2 * cw) ch bg,
+            .icon (Codicon.cp nm) (x + 1) (y + (ch - min ch 14) / 2) 14 col]
   let (x, y) := pt b.x (b.y + n)
-  out := out.push (.rect x (y - min y 1) (x1 - min x1 x) 1 (s.theme.fgOr .panelBorder th.borderLine))
+  out :=
+    out.push (.rect x (y - min y 1) (x1 - min x1 x) 1 (s.theme.fgOr .panelBorder th.borderLine))
   if m.icons then
-    out := out ++ #[.rect x y (3 * cw) ch bg, .icon (Codicon.cp "chevron-right") (x + 2) (y + (ch - min ch 16) / 2) 16 th.accent.fg]
+    out := out ++
+      #[.rect x y (3 * cw) ch bg,
+        .icon (Codicon.cp "chevron-right") (x + 2) (y + (ch - min ch 16) / 2) 16 th.accent.fg]
   return out
 
-/-- Round 5 V7: the Build output's `file:line:col` links as VS Code's Output view shows them: under
+/-- The Build output's `file:line:col` links as VS Code's Output view shows them: under
 the pointer, the label in `editorLink.activeForeground`, underlined (the press already jumps: the
 Build rows' cell rule). The text stays the cells (the editor font); the hovered label is drawn again
-in that font (`PxHover.mono`) in the link colour. Lake runs with `--no-ansi` (no colours to show). -/
+in that font (`PxHover.mono`) in the link colour. Lake runs with `--no-ansi` (no colours to show).
+-/
 def buildLinks (s : State) (l : Layout := layout s) : Array (PxRect × String × Nat) := Id.run do
   let some p := l.px | return #[]
   if p.panel.isEmpty || s.panel.tab != .build || l.panel.h < 3 then return #[]
@@ -286,16 +348,24 @@ def buildLinks (s : State) (l : Layout := layout s) : Array (PxRect × String ×
     out := out.push (⟨x, y, e.label.length * cw / 100, p.geom.cellH / 100⟩, e.label, e.outLine)
   return out
 
+/-- The painter of the build output link under the pointer: its text with a rule below, in the
+link colour, in points; empty when the pointer is on none. -/
 def linkOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some (x, y) := s.hoverPt | return #[]
   let some (r, lab, li) := (buildLinks s l).find? (·.1.contains x y) | return #[]
   let c := match (s.theme.get .linkActive).fg with | .default => s.theme.accent.fg | c => c
   let sel := s.build.sel.bind (s.build.data.entries[·]?) |>.any (·.outLine == li)
-  let bg := if sel then (match s.theme.panelSel.bg with | .default => s.theme.editor.bg | c => c) else s.theme.bgOr .panel s.theme.editor.bg
+  let bg := if sel then
+    (match
+      s.theme.panelSel.bg with
+      | .default => s.theme.editor.bg | c => c) else s.theme.bgOr .panel s.theme.editor.bg
   let size := (l.px.map (·.geom.fontPt)).getD 12
-  #[.rect r.x r.y r.w r.h bg, .text r.x r.y lab size c 1400, .rect r.x (r.y + r.h - min r.h 3) r.w 1 c]
+  #[.rect r.x r.y r.w r.h bg, .text r.x r.y lab size c 1400,
+    .rect r.x (r.y + r.h - min r.h 3) r.w 1 c]
 
-def allOps (s : State) (l : Layout := layout s) : Array ChromeOp := ops s l ++ messageOps s l ++ scratchOps s l ++ linkOps s l
+/-- Every panel body painter's ops: the lists, the messages, the scratchpad and the hovered link. -/
+def allOps (s : State) (l : Layout := layout s) : Array ChromeOp :=
+    ops s l ++ messageOps s l ++ scratchOps s l ++ linkOps s l
 
 /-- The cell a point on a list row stands for. -/
 def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) : Option (Nat × Nat) := do
@@ -309,30 +379,35 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) : Option (Nat × Na
     | none => return (s.cols, s.rows)
   | none => return (s.cols, s.rows)
 
-/-- Round 5 V7: a file row's twistie (the 22 points from its left edge) toggles its collapse; a press on
-a match row that the cell body does not show (collapsed files above it) scrolls the cell list to it
-first, so the press lands on its cell. Taken in the GUI shell (`IdeilGui.Loop.pxEvents`). -/
+/-- A file row's twistie (the 22 points from its left edge) toggles its collapse; a
+press on a match row that the cell body does not show (collapsed files above it) scrolls the cell
+list to it first, so the press lands on its cell. Taken in the GUI shell (`IdeilGui.Loop.pxEvents`).
+-/
 def twistieEvents (s : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil.Term.Mouse :=
   ms.foldl (init := (s, #[])) fun (s, out) m =>
     match m.pt, (layout s).px with
     | some (x, y), some p =>
-      if m.kind != .press || m.button != .left || p.panel.isEmpty || !isList s then (s, out.push m) else
+      if m.kind != .press || m.button != .left || p.panel.isEmpty || !isList s then
+        (s, out.push m) else
       match rowAt? s p x y with
       | some (.file path _ _) =>
         if x < (bodyRect p).x + 26 then
-          let c := if s.listCollapsed.contains path then s.listCollapsed.filter (· != path) else s.listCollapsed.push path
+          let c := if s.listCollapsed.contains path then
+            s.listCollapsed.filter (· != path) else s.listCollapsed.push path
           ({ s with listCollapsed := c }, out)
         else (s, out.push m)
       | some (.item i) =>
         if (cellRow? s i).isSome then (s, out.push m) else
         let pn := s.panel
         let pn := match pn.tab with
-          | .search => { pn with searchScroll := i } | .references => { pn with refScroll := i } | _ => pn
+          | .search =>
+            { pn with searchScroll := i } | .references => { pn with refScroll := i } | _ => pn
         ({ s with panel := pn }, out.push m)
       | _ => (s, out.push m)
     | _, _ => (s, out.push m)
 
-/-- Named targets: `panel.row:<n>` (the n-th list item, 0-based), `panel.file:<name>` (a file row). -/
+/-- Named targets: `panel.row:<n>` (the n-th list item, 0-based), `panel.file:<name>` (a file row).
+-/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some p := l.px | return #[]
   if p.panel.isEmpty || !isList s || itemCount s == 0 then return #[]
@@ -347,7 +422,7 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
     | .item i => out := out.push (s!"panel.row:{i}", r)
     | .file path _ _ =>
       out := out.push (s!"panel.file:{(path.fileName).getD ""}", r)
-      out := out.push (s!"panel.twistie:{(path.fileName).getD ""}", ⟨r.x + 4, r.y, 22, r.h⟩)  -- round 5 V7
+      out := out.push (s!"panel.twistie:{(path.fileName).getD ""}", ⟨r.x + 4, r.y, 22, r.h⟩)
     | .more _ => pure ()
   return out
 

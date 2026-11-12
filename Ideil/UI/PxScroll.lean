@@ -1,7 +1,11 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.PxSide
 
 /-!
-# Overlay scrollbars and sashes in pixels (round 5 V3)
+# Overlay scrollbars and sashes in pixels
 
 `docs/decisions/WP5-V3-chrome.md`, "Scrollbars and sashes".
 
@@ -14,10 +18,9 @@ point on a slider's band stands for the track cell of its row (`cellAt?`), so th
 
 **Sashes**: the gap between the side bar and the editor card (VS Code's 4 point sash) stands for the
 side bar's border cell (a drag resizes it); while dragged, or under the pointer, the sash shows
-`sash.hoverBorder` 4 points wide (VS Code delays the hover highlight 300 ms; IDEiL shows it at once).
-The panel's sash is `PxPanel`'s; the infoview and split borders keep their cell rules (their
-lines are the decorations, in points).
--/
+`sash.hoverBorder` 4 points wide (VS Code delays the hover highlight 300 ms; IDEiL shows it at
+once). The panel's sash is `PxPanel`'s; the infoview and split borders keep their cell rules (their
+lines are the decorations, in points). -/
 
 namespace Ideil.UI.PxScroll
 
@@ -26,33 +29,45 @@ open Ideil.Term
 /-- A slider: the pane, its track's cells, the band in points the track covers (x, w: the slider's
 column), the thumb's rows. -/
 structure Slider where
+  /-- The scrolled pane. -/
   pane : Layout.ScrollPane
+  /-- The slider's track in cells. -/
   track : Rect
+  /-- The band the track covers in points; `x` and `w` are the slider's column. -/
   band : PxRect
+  /-- The thumb's box in points. -/
   thumb : PxRect
 deriving Inhabited
 
-/-- The points of track row `k` of a track: the side bar's rows for the tree, the tile's otherwise. -/
-def rowY (p : PxLayout) (ts : Array PxTile) (pane : Layout.ScrollPane) (sideY : Nat) (r : Rect) (k : Nat)
+/-- The points of track row `k` of a track: the side bar's rows for the tree, the tile's otherwise.
+-/
+def rowY (p : PxLayout) (ts : Array PxTile) (pane : Layout.ScrollPane) (sideY : Nat) (r : Rect)
+    (k : Nat)
     (hdr : Array Bool := #[]) : Nat :=
   match pane with
   | .tree => (PxSide.rowRectH p hdr (r.y + k - min (r.y + k) sideY)).y
   | _ => (p.cellPt ts r.x (r.y + k)).2
 
+/-- The overlay sliders of the panes that scroll, with their tracks and thumbs; empty without
+pixel geometry. -/
 def sliders (s : State) (l : Layout := layout s) : Array Slider := Id.run do
   let some p := l.px | return #[]
   let ts := p.tiles
   let mut out := #[]
   for (pane, r, off, len) in s.scrollThumbs do
-    -- round 5 V4: modern UI's list scrollbars are 8 (`applyScrollbarSize`), the editor's 14
+    -- modern UI's list scrollbars are 8 (`applyScrollbarSize`), the editor's 14
     let w := if pane == .editor || pane == .editor2 then 14 else 8
     let right := match pane with
       | .tree => p.sidebar.x + p.sidebar.w - min (p.sidebar.x + p.sidebar.w) 1
-      -- round 5 V6: the point-exact infoview's slider at the card's edge (its cells may end before it)
-      | .infoview => if l.infoPt > 0 then p.editor.x + p.editor.w - min (p.editor.x + p.editor.w) 1 else (p.cellPt ts r.x r.y).1 + p.geom.cellW / 100
+      -- the point-exact infoview's slider at the card's edge (its cells may end before
+      -- it)
+      | .infoview =>
+        if l.infoPt > 0 then
+          p.editor.x + p.editor.w - min (p.editor.x + p.editor.w) 1 else
+            (p.cellPt ts r.x r.y).1 + p.geom.cellW / 100
       | _ => (p.cellPt ts r.x r.y).1 + p.geom.cellW / 100
     let rh := if pane == .tree then VsM.rowH else p.geom.cellH / 100
-    let hdr := if pane == .tree then PxSide.headerFlags s l else #[]  -- round 5 V4: headers 28
+    let hdr := if pane == .tree then PxSide.headerFlags s l else #[]  -- headers 28
     let y0 := rowY p ts pane l.sidebar.y r 0 hdr
     let y1 := rowY p ts pane l.sidebar.y r (r.h - min r.h 1) hdr + rh
     let t0 := rowY p ts pane l.sidebar.y r off hdr
@@ -63,7 +78,10 @@ def sliders (s : State) (l : Layout := layout s) : Array Slider := Id.run do
 
 /-- The side bar's sash: the gap between its card and the editor card. -/
 def sideSash (p : PxLayout) : PxRect :=
-  if p.sidebar.isEmpty then {} else ⟨p.sidebar.x + p.sidebar.w, p.sidebar.y, p.editor.x - min p.editor.x (p.sidebar.x + p.sidebar.w), p.sidebar.h⟩
+  if p.sidebar.isEmpty then
+    {} else
+      ⟨p.sidebar.x + p.sidebar.w, p.sidebar.y,
+        p.editor.x - min p.editor.x (p.sidebar.x + p.sidebar.w), p.sidebar.h⟩
 
 /-- VS Code's `auto` visibility: the slider shows while the pointer is over its pane (or it is
 dragged); the pane: the band's rows across the card (the editor's text, the side bar …). -/
@@ -77,13 +95,13 @@ def shown (s : State) (p : PxLayout) (sl : Slider) : Bool :=
   let near := s.hoverPt.any fun (x, y) => pane.contains x y && x + 1200 ≥ sl.band.x
   dragging || hov || near
 
-/-- Round 5 V5: the panes whose slider is shown. -/
+/-- The panes whose slider is shown. -/
 def shownPanes (s : State) (l : Layout := layout s) : Array Layout.ScrollPane :=
   match l.px with
   | some p => (sliders s l).filter (shown s p) |>.map (·.pane)
   | none => #[]
 
-/-- Round 5 V5 (VIS-025): VS Code's slider fade-out (`.monaco-scrollable-element > .invisible.fade
+/-- VS Code's slider fade-out (`.monaco-scrollable-element > .invisible.fade
 { transition: opacity .8s linear }`). -/
 
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
@@ -92,24 +110,34 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   for sl in sliders s l do
     let dragging := s.drag == some (.scrollbar sl.pane)
     let hov := s.hoverPt.any fun (x, y) => sl.band.contains x y
-    -- round 5 V5: a slider that stopped being shown fades out (its alpha down to 0 in 800 ms)
+    -- a slider that stopped being shown fades out (its alpha down to 0 in 800 ms)
     let alpha := if shown s p sl then 133 else
       match s.sliderFades.find? (·.1 == sl.pane) with
-      | some (_, t0) => if s.nowMs < t0 + PxIcons.sliderFadeMs then 133 * (t0 + PxIcons.sliderFadeMs - s.nowMs) / PxIcons.sliderFadeMs else 0
+      | some (_, t0) =>
+        if s.nowMs < t0 + PxIcons.sliderFadeMs then
+          133 * (t0 + PxIcons.sliderFadeMs - s.nowMs) / PxIcons.sliderFadeMs else 0
       | none => 0
     if alpha == 0 then continue
     let c := if dragging then s.theme.bgOr .scrollbarSliderActiveBg s.theme.dim.fg
-      else if hov then s.theme.bgOr .scrollbarSliderHoverBg s.theme.dim.fg else s.theme.bgOr .scrollbarSliderBg s.theme.dim.fg
-    -- round 5 V4: `.modern-ui .scrollbar>.slider` r4 (`cornerRadius.small`)
-    out := out.push (.rect sl.thumb.x sl.thumb.y sl.thumb.w sl.thumb.h (PxIcons.sliderUnblend c s.theme.editor.bg) VsM.radiusSmall alpha)
+      else if hov then
+        s.theme.bgOr .scrollbarSliderHoverBg s.theme.dim.fg else
+          s.theme.bgOr .scrollbarSliderBg s.theme.dim.fg
+    -- `.modern-ui .scrollbar>.slider` r4 (`cornerRadius.small`)
+    out := out.push
+      (.rect sl.thumb.x sl.thumb.y sl.thumb.w sl.thumb.h (PxIcons.sliderUnblend c s.theme.editor.bg)
+        VsM.radiusSmall alpha)
   -- the side bar's sash while dragged or hovered
   let ss := sideSash p
   let line := s.theme.fgOr .sashHover s.theme.accent.fg
-  if !ss.isEmpty && (s.drag == some .sidebarBorder || s.hoverPt.any fun (x, y) => ss.contains x y) then
+  if !ss.isEmpty &&
+    (s.drag == some .sidebarBorder || s.hoverPt.any fun (x, y) => ss.contains x y) then
     out := out.push (.rect ss.x ss.y ss.w ss.h line)
   -- the panel's sash likewise
   if !p.panel.isEmpty then
-    let ps : PxRect := ⟨p.panel.x, p.editor.y + p.editor.h, p.panel.w, p.panel.y - min p.panel.y (p.editor.y + p.editor.h)⟩
+    let ps :
+      PxRect :=
+      ⟨p.panel.x, p.editor.y + p.editor.h, p.panel.w,
+        p.panel.y - min p.panel.y (p.editor.y + p.editor.h)⟩
     if s.drag == some .panelHeader || s.hoverPt.any fun (x, y) => ps.contains x y then
       out := out.push (.rect ps.x ps.y ps.w ps.h line)
   return out
@@ -125,10 +153,13 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (sls : Array Slider
   let k := (List.range r.h).findRev? (fun k => rowY p p.tiles sl.pane l.sidebar.y r k ≤ y) |>.getD 0
   return (r.x, r.y + k)
 
+/-- The named targets in points: `scroll:<pane>` (the thumb) and `scroll.track:<pane>` (the band)
+per slider, and `sash:sidebar`. -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some p := l.px | return #[]
   let key : Layout.ScrollPane → String
-    | .editor => "editor" | .editor2 => "editor2" | .tree => "tree" | .infoview => "infoview" | .panel => "panel"
+    | .editor => "editor"
+    | .editor2 => "editor2" | .tree => "tree" | .infoview => "infoview" | .panel => "panel"
   let mut out := (sliders s l).map fun sl => (s!"scroll:{key sl.pane}", sl.thumb)
   out := out ++ (sliders s l).map fun sl => (s!"scroll.track:{key sl.pane}", sl.band)
   if !(sideSash p).isEmpty then out := out.push ("sash:sidebar", sideSash p)
