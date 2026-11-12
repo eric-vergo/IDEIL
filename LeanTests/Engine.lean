@@ -679,6 +679,28 @@ def sorryActionTests (r : IO.Ref Result) : IO Unit := do
   eng.shutdown
 
 open Ideil.Engine in
+/-- Imports in one process run one at a time: a tab switch (`openDoc`) while the previous
+document still imports starts its own import only after that one ended. Lean's initializer flag
+is process-global and `importModules` clears it when it ends, so an overlapping import failed
+with "`enableInitializersExecution` must be run before calling `importModules`". -/
+def importSerialTests (r : IO.Ref Result) : IO Unit := do
+  let eng ← Embedded.create 60000
+  let a := "/tmp/ideil-f3-import-a.lean"
+  let b := "/tmp/ideil-f3-import-b.lean"
+  let mut bad : Array String := #[]
+  for i in [0:6] do
+    -- the slow import first, then the switch while it runs (a sleep from 0 to 250 ms)
+    eng.openDoc a "import Lean\ndef x : Nat := 1\n"
+    IO.sleep (i * 50).toUInt32
+    eng.openDoc b "def b : Nat := 1\n"
+    let _ ← eng.waitIdle 60000
+    for d in ← eng.diagnostics do
+      if d.severity == .error then bad := bad.push s!"{i}: {d.message}"
+  check r "QA9-301 a tab switch during an import: the next file imports cleanly" bad.isEmpty
+    s!"{bad}"
+  eng.shutdown
+
+open Ideil.Engine in
 /-- `Engine.evalScratch` on the embedded engine: the file's definitions are in scope,
 `#check` prints the signature, an unknown identifier is an error positioned in the scratch text,
 the header state serves an empty file, and the external engine's default answers `#[]`. -/
@@ -949,6 +971,7 @@ def main : IO UInt32 := do
   scratchRunawayTests r
   scratchRssCapTests r
   embeddedScratchGuardTests r
+  importSerialTests r
   LeanTests.R6B3Client.run (fun n ok d => check r n ok d)  -- the engine client
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"

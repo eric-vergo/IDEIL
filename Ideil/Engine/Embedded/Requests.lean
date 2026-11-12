@@ -92,6 +92,10 @@ structure State where
   genCounter : IO.Ref Nat
   /-- Serialises processor invocations (it keeps the previous snapshot). -/
   lastRun : IO.Ref (Task Unit)
+  /-- Ends when the last run's header was processed (its import, if it imports): the next run
+  starts after it, because two imports in one process must not overlap (Lean's initializer flag
+  is process-global and an import clears it when it ends). -/
+  lastImport : IO.Ref (Task Unit)
   /-- The last engine-level failure (an exception in the processor, reporter or a request). -/
   lastError : IO.Ref (Option String)
   /-- How long a request waits (ms). -/

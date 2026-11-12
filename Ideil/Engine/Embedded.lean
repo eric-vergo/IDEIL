@@ -223,9 +223,12 @@ def startRun (st : State) (path : System.FilePath) (version : Nat) (text : Strin
   let dm : DocumentMeta := {
     uri, mod, version, text := text.toFileMap, dependencyBuildMode := .never }
   let prev ← st.lastRun.get
+  let prevImport ← st.lastImport.get
   -- Run the processor after the previous invocation returned (it is cheap:
-  -- it only fast-forwards over reusable snapshots and spawns tasks).
+  -- it only fast-forwards over reusable snapshots and spawns tasks) and after the previous
+  -- run's import ended: a tab switch during an import must not start a second one.
   let run ← IO.mapTask (t := prev) (prio := .dedicated) fun _ => do
+    let _ ← IO.wait prevImport
     try
       let snap ← (← st.processor.get) dm.mkInputContext
       st.doc.set (some { path, dmeta := dm, snap, gen })
@@ -244,10 +247,15 @@ def startRun (st : State) (path : System.FilePath) (version : Nat) (text : Strin
           if r.gen == gen then
             { r with done := true, progressLine := none, diags := sortDiagnostics r.diags }
           else r
+      return snap.result?.map (·.processedSnap.task.map fun _ => ())
     catch e =>
       st.lastError.set (some s!"processor: {e}")
       st.report.modify fun r => if r.gen == gen then { r with done := true } else r
+      return none
   st.lastRun.set (run.map fun _ => ())
+  st.lastImport.set (run.bind fun
+    | .ok (some header) => header
+    | _ => .pure ())
 
 /-- Mirrors `FileWorker.getInteractiveGoals` + `handlePlainGoal` (minus goal diffs). -/
 def tacticGoals (d : DocState) (hoverPos : String.Pos.Raw) (timeoutMs : Nat) :
@@ -414,6 +422,7 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
     report := ← IO.mkRef {}
     genCounter := ← IO.mkRef 0
     lastRun := ← IO.mkRef (.pure ())
+    lastImport := ← IO.mkRef (.pure ())
     lastError := ← IO.mkRef none
     goalTimeoutMs
     inflight := ← IO.mkRef {}
