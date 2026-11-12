@@ -27,11 +27,15 @@ from harness_py import App, ROOT  # noqa: E402
 
 MKPROJ = os.path.join(ROOT, "tests", "fixtures", "blueprint", "mkproj.sh")
 
+# The fake viewer reports its jump and its close when the test says so (the files `go` and
+# `close` in its directory), not after fixed sleeps: on a loaded machine a message shown for
+# 0.5 s can come and go between two reads of the screen.
 FAKE_VIEWER = """#!/bin/sh
-echo "$@" > "%s/viewer-args.txt"
-sleep 0.5
+d="%s"
+echo "$@" > "$d/viewer-args.txt"
+while [ ! -e "$d/go" ]; do sleep 0.05; done
 printf 'jump\\t1\\tlean:decl/Test.thm_a\\n'
-sleep 0.5
+while [ ! -e "$d/close" ]; do sleep 0.05; done
 printf 'closed\\t1\\t\\n'
 """
 
@@ -88,8 +92,10 @@ class B8ViewerTest(unittest.TestCase):
         a.wait_until(lambda x: os.path.exists(args), "the fake viewer ran")
         self.assertRegex(open(args).read(), r"^--viewer http://127\.0\.0\.1:\d+/\s*$")
         # the jump line: the declaration's file and line
+        open(os.path.join(self.tmp, "go"), "w").close()
         a.wait_for(r"Ln 3, Col 1", timeout=15)
         a.wait_for(r"theorem thm_a")
+        open(os.path.join(self.tmp, "close"), "w").close()
         a.wait_for(r"Blueprint viewer closed", timeout=10)
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "opened.txt")), "no browser fallback")
 
