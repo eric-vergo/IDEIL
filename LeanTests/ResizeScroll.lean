@@ -127,6 +127,13 @@ def runOne (check : Check) : IO Unit := do
   let e2 := resizePt e 900 700
   check "resize clamps: … and a narrower one keeps it (the maximum only grows)"
     (e2.scrollCol == e.scrollCol) s!"{e2.scrollCol}"
+  let mixed := String.intercalate "\n" ((List.range 30).map fun i =>
+    String.join (List.replicate (i * 3) "ab中") ++ "\tx") ++ "\n"
+  let m := wide 600 700 0 0 mixed
+  let mx := m.maxScrollCol
+  check "resize clamps: the cheap test agrees with the maximum (wide glyphs, a tab)"
+    (mx > 0 && (List.range (mx + 20)).all fun sc => m.scrollColAllowed sc == decide (sc ≤ mx))
+    s!"max {mx}"
   let p := (wide 1000 700 0 0).setScrollLine 500
   let p1 := resizePt p 990 700
   check "resize clamps: a scrollLine past the last line comes back to it"

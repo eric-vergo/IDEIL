@@ -56,7 +56,13 @@ tag := "api-Ideil.UI.State.Layout-defs"
 
 {apiDecl Ideil.UI.State.scrollBeyondCols}
 
+{apiDecl Ideil.UI.State.scrollRoom}
+
+{apiDecl Ideil.UI.State.linesOnScreen}
+
 {apiDecl Ideil.UI.State.maxScrollCol}
+
+{apiDecl Ideil.UI.State.scrollColAllowed}
 
 {apiDecl Ideil.UI.State.clampScroll}
 
