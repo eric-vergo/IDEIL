@@ -256,6 +256,10 @@ private def pumpFd (fd? : Option Ideil.Rt.IO.Fd) (lines : IO.Ref (Array String))
 
 /-- Start `<binDir>/lake <sub>` in the workspace root as a run of `kind`. -/
 def startWith (ws : Workspace) (kind : BuildKind) (sub : Array String) : IO Run := do
+  -- a malformed or missing toolchain: the reason, and no build with another toolchain
+  if let some why ← ws.toolchainProblem? then
+    return ← Run.message ws.root #[s!"$ lake {" ".intercalate sub.toList}".trimAscii.toString, why]
+      kind
   let lake := (← binDir (some ws)) / "lake"
   let lines ← IO.mkRef #[s!"$ lake {" ".intercalate sub.toList}".trimAscii.toString]
   let exitCode ← IO.mkRef none
@@ -557,6 +561,8 @@ trace: `one-shot`, `resident (new session)` or `resident`. -/
 def startBlueprint (ws : Workspace) (flags : Array String) (resident full : Bool) :
     IO (Run × String) := do
   if !resident then return (← startWith ws .blueprint (vbpArgs .blueprint ++ flags), "one-shot")
+  if (← ws.toolchainProblem?).isSome then
+    return (← startWith ws .blueprint (vbpArgs .blueprint ++ flags), "one-shot")
   startResidentBuild ws.root ((← binDir (some ws)) / "lake") (residentArgs flags) full
 
 end Ideil.Project

@@ -82,7 +82,11 @@ def main (args : List String) : IO UInt32 := do
     | none =>
       IO.eprintln s!"unknown engine '{name}'\n{usage}"
       return 2
-  let code ← run (paths.toArray.map System.FilePath.mk) hooks startMsg root?
+  let code ← try run (paths.toArray.map System.FilePath.mk) hooks startMsg root?
+    catch e =>
+      -- the terminal is restored by `run`'s own `finally`; then exit explicitly (below)
+      IO.eprintln s!"ideil: stopped by an internal error: {e}"
+      pure 1
   -- Exit right away: a still-running embedded elaboration task (e.g. a long
   -- `#eval`) would otherwise delay process teardown.
   IO.Process.exit code.toUInt8

@@ -131,8 +131,12 @@ def bpFinished (br : Bridge) : IO (Option BlueprintFinished) := do
 /-- `Cmd.blueprint op`. A build takes the lake build slot (single-flight with `lake
 build`; a serve run sitting in the slot is replaced, it keeps running in `serve`); a serve run
 has its own slot and also shows in the Build panel while nothing else builds; stop cancels the
-server, cancel the build slot's run (descendants included, `Project.Run.cancel`). -/
+server, cancel the build slot's run (descendants included, `Project.Run.cancel`).
+`IDEIL_FAULT=blueprint-throws` makes it throw (a test of the loop's guard, `reportFault`). -/
 def onBlueprint (br : Bridge) (s : State) (op : BlueprintOp) : IO Unit := do
+  -- a test of the loop's guard: the hook throws as an unforeseen failure would
+  if (← IO.getEnv "IDEIL_FAULT") == some "blueprint-throws" then
+    throw (IO.userError "IDEIL_FAULT=blueprint-throws")
   let noProject (kind : Project.BuildKind) : IO Unit := do
     let r ← Project.Run.message (← Project.fileDir s.doc.path)
       #["no Lake project: open a folder with a lakefile (and a BlueprintMain.lean / blueprint/)"]

@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean.Util.Path
 import Ideil.Rt.IO
+import Ideil.Rt.Sysroot
 
 /-!
 # Lake workspace detection
@@ -18,6 +19,8 @@ subprocess (`Ideil.Project.Setup`, `Ideil.Project.Build`).
 
 * `Workspace`, `find?`: a Lake workspace and its detection.
 * `toolchainBin?`, `binDir`: the `bin/` of the toolchain a workspace asks for.
+* `parseToolchain`, `Workspace.toolchainProblem?`: a `lean-toolchain` that names no usable
+  toolchain.
 * `Workspace.blueprint?`: the workspace's Verso blueprint, if any.
 
 ## Toolchain
@@ -27,7 +30,7 @@ project's `lean-toolchain` to elan's toolchain directory
 (`~/.elan/toolchains/<name with "/" → "--" and ":" → "---">/bin`), so the
 external engine and `lake` run the project's own toolchain explicitly instead
 of relying on elan's default. When that directory does not exist we fall back
-to the toolchain this process runs on (`Lean.findSysroot`).
+to the toolchain this process runs on (`Ideil.Rt.sysroot`, never elan's lookup).
 
 ## References
 
@@ -104,8 +107,10 @@ partial def find? (file : System.FilePath) : IO (Option Workspace) := do
       if ← p.pathExists then
         let text ← try IO.FS.readFile p catch _ => pure ""
         let tc := dir / "lean-toolchain"
-        let toolchain? ← if ← tc.pathExists then
-            pure (some (← IO.FS.readFile tc).trimAscii.toString)
+        -- read lossily: a file of any bytes is a (malformed) toolchain, never an exception
+        let toolchain? ← if ← tc.pathExists then do
+            let b ← try Ideil.Rt.IO.readBytes tc catch _ => pure .empty
+            pure (some (Ideil.Rt.IO.decodeLossy b).trimAscii.toString)
           else pure none
         let dirName := (dir.fileName.getD "")
         return some { root := dir, lakefile := p, toolchain?,
@@ -133,11 +138,38 @@ def toolchainBin? (w : Workspace) : IO (Option System.FilePath) := do
   if ← (bin / "lean").pathExists then return some bin
   return none
 
+/-- The toolchain a `lean-toolchain` file names (its text, trimmed), or why it names none: one
+line of letters, digits and `._:/+-` (elan's forms: `leanprover/lean4:v4.35.0`, `v4.35.0`,
+`stable`, `nightly-2026-01-01`, a linked name). -/
+def parseToolchain (text : String) : Except String String :=
+  let t := text.trimAscii.toString
+  let ok (c : Char) := c.isAlphanum || "._:/+-".contains c
+  if t.isEmpty then .error "lean-toolchain is empty"
+  else if t.contains '\n' then .error "lean-toolchain has more than one line"
+  else if t.length > 200 || !t.all ok then
+    .error s!"lean-toolchain does not name a toolchain: `{(t.take 40).toString}`"
+  else .ok t
+
+/-- Why the workspace's toolchain cannot be used (`none`: it can: no `lean-toolchain`, IDEiL's
+own, or installed under elan): the file is malformed, or names a toolchain that is not
+installed. Builds and Lake lookups refuse to run on another toolchain than the project's (which
+would rebuild every package with it). -/
+def Workspace.toolchainProblem? (w : Workspace) : IO (Option String) := do
+  let some text := w.toolchain? | return none
+  match parseToolchain text with
+  | .error why =>
+    return some s!"cannot resolve the toolchain of {w.root}: {why}"
+  | .ok t =>
+    if t == ideilToolchain then return none
+    if (← toolchainBin? w).isSome then return none
+    return some s!"cannot resolve the toolchain `{t}` of {w.root}: not installed \
+      (elan toolchain install {t})"
+
 /-- `bin/` used for this workspace: the project's toolchain if installed, else ours. -/
 def binDir (w? : Option Workspace) : IO System.FilePath := do
   if let some w := w? then
     if let some b ← toolchainBin? w then return b
-  return (← Lean.findSysroot) / "bin"
+  return (← Ideil.Rt.sysroot) / "bin"
 
 /-! ## Verso blueprint -/
 

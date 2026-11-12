@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean.Util.Path
+import Ideil.Rt.Sysroot
 
 /-!
 # Module → source file
@@ -59,7 +60,7 @@ def roots (project : Array FilePath := #[]) : IO (Array FilePath) := do
   let env := match ← IO.getEnv "LEAN_SRC_PATH" with
     | some s => splitPath s
     | none => #[]
-  let sys ← Lean.findSysroot
+  let sys ← Ideil.Rt.sysroot
   let mut out : Array FilePath := #[]
   for p in env ++ project ++ #[sys / "src" / "lean" / "lake", sys / "src" / "lean"] do
     unless out.contains p do out := out.push p

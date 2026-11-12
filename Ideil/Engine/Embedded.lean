@@ -86,6 +86,7 @@ def elabOpts (skipKernelTC : Bool := false) : IO Options := do
 /-- How many times this process has imported a header. Imported environments are never freed
 in-process (the language server restarts its worker on a header change instead), so each new
 import keeps its memory, about 0.4 GB for `Init` alone; `Ideil.UI.EngineBridge` switches to the
+import Ideil.Rt.Sysroot
 external engine past `IDEIL_EMBEDDED_MAX_IMPORTS`. -/
 builtin_initialize importCount : IO.Ref Nat ← IO.mkRef 0
 
@@ -397,8 +398,10 @@ private builtin_initialize initDone : IO.Ref Bool ← IO.mkRef false
 
 /-- One-time process setup: search path and initializer execution. -/
 def initProcess : IO Unit := do
+  if ← initDone.get then return
+  -- the root first: when it is not found the next engine start asks again
+  Lean.initSearchPath (← Ideil.Rt.sysroot)
   if ← initDone.modifyGet (fun b => (b, true)) then return
-  Lean.initSearchPath (← Lean.findSysroot)
   unsafe Lean.enableInitializersExecution
 
 /-- `searchPath`: extra `.olean` roots (a Lake project's, from
@@ -413,7 +416,7 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
     IO Engine := do
   initProcess
   unless searchPath.isEmpty do
-    Lean.initSearchPath (← Lean.findSysroot) searchPath.toList
+    Lean.initSearchPath (← Ideil.Rt.sysroot) searchPath.toList
   for d in dynlibs do
     try Lean.loadDynlib d catch _ => pure ()
   let st : State := {

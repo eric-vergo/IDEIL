@@ -113,7 +113,7 @@ def printenvPath (ws : Workspace) (lake : System.FilePath) (timeoutMs : Nat) :
       { cmd := lake.toString, args := #["env", "printenv", "LEAN_PATH"], cwd := some ws.root }
       timeoutMs
     | return none
-  let sysLib := (← Lean.findSysroot) / "lib" / "lean"
+  let sysLib := (← Ideil.Rt.sysroot) / "lib" / "lean"
   let ps := (out.trimAscii.toString.splitOn System.SearchPath.separator.toString).filter
     (!·.isEmpty)
   return some (ps.toArray.map (·: String → System.FilePath) |>.filter (· != sysLib))
@@ -292,6 +292,8 @@ def computeSearchPath (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat
   -- `setup-file` and `lake env` would clone missing packages: never implicitly
   let miss ← missingDeps ws
   if !miss.isEmpty then return { warning? := some (missingDepsMessage ws miss) }
+  -- no Lake of another toolchain than the project's
+  if let some why ← ws.toolchainProblem? then return { warning? := some why }
   let lake := (← binDir (some ws)) / "lake"
   let r ← computeOleanPath ws lake file timeoutMs
   -- the whole project's libraries, not only this file's imports

@@ -8,10 +8,10 @@ import Ideil.UI.App.Commands
 # Shell loop
 
 The loop both shells run: `applyEvents` (a tick, then the events, through `update` and
-`runCmds`), `afterTick` (tell the engine about an edit, refresh the recovery copy, poll the
-hooks), `drainJobs`, `tickOnce` (one iteration: read, events, jobs, the terminal panel, tick,
-present) and `runWith`, which iterates it until quit. `stampClicks` counts double and triple
-clicks.
+`runCmds`; an exception in one is reported by `reportFault` and the loop goes on), `afterTick`
+(tell the engine about an edit, refresh the recovery copy, poll the hooks), `drainJobs`,
+`tickOnce` (one iteration: read, events, jobs, the terminal panel, tick, present) and `runWith`,
+which iterates it until quit. `stampClicks` counts double and triple clicks.
 -/
 
 namespace Ideil.UI
@@ -27,8 +27,23 @@ def stampClicks (sh : Shell) (now : Nat) (m : Mouse) : Shell × Mouse :=
     | none => 1
   ({ sh with lastClick := some (now, m.col, m.row, n) }, { m with clicks := n })
 
+/-- What an event is, in a few words, for `reportFault`. -/
+def eventWhat : Event → String
+  | .key .. => "a key" | .mouse _ => "a mouse event" | .resize .. => "a resize"
+  | .focus _ => "a focus change" | .closeRequest => "the close button" | .tick _ => "a tick"
+  | .app _ => "a background job's answer"
+
+/-- An exception while handling `what`: one line on stderr and the status line say so, and the
+loop goes on with `sh` (one bad message must never end the app, and must not be hidden). -/
+def reportFault (sh : Shell) (what : String) (e : IO.Error) : IO Shell := do
+  IO.eprintln s!"ideil: internal error while handling {what} (the editor goes on): {e}"
+  let line := (toString e |>.splitOn "\n").headD ""
+  return { sh with
+    st := { sh.st with message := s!"Internal error ({what}): {line}" }, needFrame := true }
+
 /-- Feed one tick's events through the reducer and run their commands: a `.tick` with the
-shell clock first, then `evs`. Stops at quit (`sh.quit`). -/
+shell clock first, then `evs`. Stops at quit (`sh.quit`). An exception from one event's
+commands is reported (`reportFault`) and the next event goes on. -/
 def applyEvents (hooks : Hooks) (pf : Platform) (sh : Shell) (evs : Array Event) : IO Shell := do
   let now ← IO.monoMsNow
   let mut sh := sh
@@ -48,10 +63,12 @@ def applyEvents (hooks : Hooks) (pf : Platform) (sh : Shell) (evs : Array Event)
     if e matches .tick _ && sh.st.allDocs.any (·.md.dueAt.isSome) then
       sh :=
         { sh with needFrame := true }
-    sh ← runCmds hooks pf { sh with st } cmds
+    sh ← try runCmds hooks pf { sh with st } cmds
+      catch err => reportFault { sh with st } (eventWhat e) err
     if sh.quit then break
     -- the window came back to the front: every tab is compared with the disk
-    if e matches .focus true then sh ← checkDisk hooks sh true false
+    if e matches .focus true then
+      sh ← try checkDisk hooks sh true false catch err => reportFault sh "the disk check" err
   return sh
 
 /-- After a tick's events: tell the engine about an edit (and refresh the crash-recovery
@@ -107,7 +124,8 @@ def tickOnce (hooks : Hooks) (pf : Platform) (readInput : Shell → IO (Array Ev
     -- a clean quit leaves no recovery copy behind (the user chose to quit)
     discard <| clearRecovery sh (all := true)
     return none
-  let sh ← afterTick hooks pf sh pollMs
+  let sh ← try afterTick hooks pf sh pollMs
+    catch err => reportFault sh "the engine poll" err
   -- lex the visible rows, bracket pair, semantic overlay (the only place that lexes)
   return some (← present { sh with st := sh.st.prepareFrame })
 

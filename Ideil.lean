@@ -18,6 +18,7 @@ import Ideil.UI.EngineBridge
 import Ideil.Kernel.Verify
 import Ideil.Kernel.Route
 import Ideil.Rt.IO
+import Ideil.Rt.Sysroot
 import Ideil.Rt.Pty
 import Ideil.Term.Encode
 import Ideil.Rt.Interp

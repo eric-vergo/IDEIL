@@ -6,6 +6,7 @@ import Lean
 import LeanExport.Basic
 import Ideil.Kernel.Types
 import Ideil.Rt.IO
+import Ideil.Rt.Sysroot
 
 /-!
 # On-save verified re-check
@@ -77,7 +78,7 @@ def exportNdjson (env : Environment) (names : Array Name) : IO String := do
 def checkerPath (exe : String) : IO System.FilePath := do
   if let some tc ← IO.getEnv "IDEIL_TOOLCHAIN" then
     return (tc : System.FilePath) / "bin" / exe
-  return (← Lean.findSysroot) / "bin" / exe
+  return (← Ideil.Rt.sysroot) / "bin" / exe
 
 private def clip (s : String) (n : Nat := 120) : String :=
   if s.length ≤ n then s else (s.take n).toString ++ "…"

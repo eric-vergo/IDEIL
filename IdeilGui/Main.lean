@@ -75,7 +75,7 @@ def main (args : List String) : IO UInt32 := do
   -- the build identity (`Ideil.versionLine`) and the usage text, on stdout
   if args == ["--version"] then IO.println s!"IDEiL {Ideil.versionLine}"; return 0
   if args == ["--help"] then IO.println usage; return 0
-  if let "--viewer" :: url :: _ := args then return ← viewerMain url
+  if let "--viewer" :: url :: _ := args then IO.Process.exit (← viewerMain url).toUInt8
   launchTrace "main"  -- the launch's phases with IDEIL_GUI_TRACE=1
   let some (engine?, args) := parseArgs args
     | IO.eprintln usage; return 2
@@ -120,6 +120,11 @@ def main (args : List String) : IO UInt32 := do
     Script.wrap (Raylib.backend font ((← IO.getEnv "IDEIL_PX_CHROME") != some "off"))
       (← Script.fromEnv) (← Raylib.driver)
       ((← IO.getEnv "IDEIL_GUI_SHOT").map (·, shotMs)) (← envNat "IDEIL_GUI_QUIT_MS" 0)
-  let code ←
-    IdeilGui.run b (paths.toArray.map System.FilePath.mk) hooks startMsg cols rows 10 20 root?
+  -- every way out ends the process explicitly: dedicated tasks (the site servers' listeners,
+  -- engine readers) would otherwise keep a returned `main` waiting for ever, without a word
+  let code ← try
+      IdeilGui.run b (paths.toArray.map System.FilePath.mk) hooks startMsg cols rows 10 20 root?
+    catch e =>
+      IO.eprintln s!"ideil-gui: stopped by an internal error: {e}"
+      pure 1
   IO.Process.exit code.toUInt8

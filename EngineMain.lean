@@ -642,7 +642,7 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
     | none => IO.println "none"
     | some gs => IO.println (fmtStructuredGoals gs a.spans)
   if let some pos := a.def? then
-    let sys ← Lean.findSysroot
+    let sys ← Ideil.Rt.sysroot
     let dir ← Ideil.Project.fileDir file
     let rootSubst := match info.ws? with
       | some ws => [(ws.root.toString, "$ROOT")]
@@ -695,7 +695,7 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
     match ← eng.hoverGoalTerm pos g part l c a.width with
     | none => IO.println "none"
     | some h =>
-      let sys ← Lean.findSysroot
+      let sys ← Ideil.Rt.sysroot
       let dir ← Ideil.Project.fileDir file
       let rootSubst := match info.ws? with
         | some ws => [(ws.root.toString, "$ROOT")]

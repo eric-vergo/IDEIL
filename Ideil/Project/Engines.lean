@@ -25,8 +25,9 @@ The workspace is `engineWorkspace?`'s (a path package of an enclosing workspace 
 workspace), and a workspace whose dependencies are not downloaded runs no Lake (the warning says
 so; Build fetches them).
 
-A file outside any workspace gets the plain behaviour (external: the file's
-directory and `lean` from PATH; embedded: the sysroot only).
+A file outside any workspace gets the plain behaviour (external: the file's directory and
+IDEiL's own toolchain's `lean`, `Ideil.Rt.sysroot`, not elan's default channel; embedded: the
+sysroot only).
 
 ## Main definitions
 
@@ -57,8 +58,13 @@ def createExternal (file : System.FilePath) (goalTimeoutMs : Nat := 5000) :
     IO (Engine.Engine × ProjectInfo) := do
   match ← engineWorkspace? file with
   | none =>
+    -- a loose file: IDEiL's own toolchain by full path, never elan's default channel (which
+    -- can mean the network); `lean` from PATH only when that toolchain is not found
+    let (lean, warning?) ← match ← Ideil.Rt.findSysroot with
+      | .ok r => pure ((r / "bin" / "lean").toString, none)
+      | .error why => pure ("lean", some (Ideil.Rt.sysrootMissing why))
     return (← Engine.External.create (cwd := some (← fileDir file))
-      (goalTimeoutMs := goalTimeoutMs), {})
+      (goalTimeoutMs := goalTimeoutMs) (leanCmd := lean), { warning? })
   | some ws =>
     let installed ← toolchainBin? ws
     -- IDEiL's own toolchain: `lean` from PATH, as outside a project (with elan
@@ -67,7 +73,7 @@ def createExternal (file : System.FilePath) (goalTimeoutMs : Nat := 5000) :
     -- path, so neither PATH order nor elan's default can pick the wrong one.
     let lean : String ← match ws.foreignToolchain?, installed with
       | some _, some bin => pure (bin / "lean").toString
-      | some _, none => pure ((← Lean.findSysroot) / "bin" / "lean").toString
+      | some _, none => pure ((← Ideil.Rt.sysroot) / "bin" / "lean").toString
       | none, _ => pure "lean"
     let tag := ws.foreignToolchain?.map Workspace.shortToolchain
     let warning? := match ws.toolchain?, installed with
