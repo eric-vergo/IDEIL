@@ -76,3 +76,5 @@ prints "only the counts and failures"; that is what the code does today.
   re-applied by hand with the formatting.
 
 ## Acceptance
+
+Final `bash scripts/qa.sh` on the merged tree (main `03bd063`): **QA PASS** (full, 610 s). Two earlier runs failed only in stages unrelated to these files: a `nohup`-started run ignored SIGHUP for its children (`test_sighup_restores_tty_and_recovers`; passes alone and in a normal run), and one run raced another agent's test on the fixed path `/tmp/ideil-fv-embedded-guard.lean` (engine-unit; passes alone).
