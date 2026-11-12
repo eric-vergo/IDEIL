@@ -85,3 +85,10 @@ engine watchdog lane (the stuck rule needs ≥ 80 % of a core), lights-check's A
 - `v6_pages` tooltip: 0 of 12 background failures; the foreground cause (real pointer events) not established.
 - extra worktrees `IDEIL-wt-x3-base` (main `0ba0aff`, the old-way runs) and `IDEIL-wt-x3-c1..c3` (concurrency
   runs; their `.lake/accept/` logs are cited) can be removed.
+
+## Final acceptance (2026-11-11 21:47–22:18, `9680e28` = main `75e2c8b` merged + X3; later commits are docs only)
+`bash scripts/accept.sh`: **ACCEPT PASS (13 checks)**, no retry needed — build, qa (`QA PASS (full, 81s)`), pty
+(`Ran 225 tests`, `OK`, 138 s), engine (`301 passed, 0 failed`, 176 s), docs-bundle, gui-smoke (190 s), gui-regress
+(goldens PASS, 72 s), mac-free, bundle-test, menu-check, mac-locked, idle-cpu, crashdump (0 new dumps). Wall 1855 s, of
+which 1500 s waiting for the GUI lock behind another package's serial mac-smoke; work ≈ 6 min; lock held 111 s.
+Logs: `.lake/accept/20261111-214657/`.
