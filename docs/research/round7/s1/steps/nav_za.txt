@@ -1,0 +1,108 @@
+# R7-S1: timed navigation in ZetaAppendix.lean (5,805 lines) once elaborated. Each step's time is the gap
+# between consecutive `expect ok` stamps in gui.log (qa2_run.sh).
+resize 1440 900 pt
+expect 30000 tab = ZetaAppendix.lean
+expect 1800000 screen ~ supervised ✓
+probe diags
+probe math
+# goals: three positions (top, middle, bottom), each after a position with no goals
+menu Go Go to Line…
+type 3:1
+key Enter
+expect 20000 goals ~ No goals
+menu Go Go to Line…
+type 79:3
+key Enter
+expect 20000 goals ~ ContinuousOn
+menu Go Go to Line…
+type 3:1
+key Enter
+expect 20000 goals ~ No goals
+menu Go Go to Line…
+type 1789:3
+key Enter
+expect 20000 goals ~ hsigma
+menu Go Go to Line…
+type 3:1
+key Enter
+expect 20000 goals ~ No goals
+menu Go Go to Line…
+type 5728:5
+key Enter
+expect 20000 goals !~ No goals
+probe goals
+# hover on riemannZeta (Mathlib)
+menu Go Go to Line…
+type 1787:9
+key Enter
+menu Lean Show Hover
+expect 20000 hovertext ~ Riemann zeta
+key Esc
+# hover on Zeta0EqZeta (project)
+menu Go Go to Line…
+type 1789:12
+key Enter
+menu Lean Show Hover
+expect 20000 hovertext ~ Zeta0EqZeta
+key Esc
+# references while the worker is warm
+menu Go Find All References
+expect 20000 message ~ reference
+probe message
+key Esc
+# outline (Go to Symbol in File)
+menu Go Go to Symbol…
+expect 20000 overlay ~ pick
+probe overlay
+key Esc
+# Find in Files, plain: first hit, then all
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type riemannZeta
+key Enter
+expect 60000 search !~ riemannZeta 0
+probe search
+expect 120000 search !~ running
+probe search
+# regex
+menu View Command Palette…
+type Search: Toggle Regular Expression
+key Enter
+expect 5000 search ~ regex=true
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type (theorem|lemma)\s+\w*[Zz]eta
+key Enter
+expect 60000 search ~ Zz
+expect 120000 search !~ running
+probe search
+# git: refresh and the status bar branch
+menu Git Refresh
+wait 3000
+probe message
+probe chrome
+# definition into the project, then Back: the worker for ZetaAppendix is respawned (re-elaboration)
+menu Go Go to Line…
+type 1789:12
+key Enter
+menu Go Go to Definition
+expect 60000 tab = ZetaBounds.lean
+probe cursor
+expect 600000 screen ~ supervised ✓
+menu Go Back
+expect 20000 tab = ZetaAppendix.lean
+expect 1800000 screen ~ supervised ⟳
+expect 1800000 screen ~ supervised ✓
+# definition into Mathlib, then Back
+menu Go Go to Line…
+type 1787:9
+key Enter
+menu Go Go to Definition
+expect 60000 tab = RiemannZeta.lean
+probe cursor
+expect 600000 screen ~ supervised ✓
+menu Go Back
+expect 20000 tab = ZetaAppendix.lean
+expect 1800000 screen ~ supervised ✓
+shot nav_end.png
+quit

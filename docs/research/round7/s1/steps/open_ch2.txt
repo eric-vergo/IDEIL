@@ -1,0 +1,13 @@
+# R7-S1: a file whose project import is not built (CH2_part1.lean: PrimaryDefinitions fails to build)
+resize 1440 900 pt
+expect 30000 tab = CH2_part1.lean
+expect 300000 screen ~ supervised ✓
+wait 3000
+probe diags
+probe message
+probe chrome
+shot ch2.png
+menu View Problems
+wait 1500
+shot ch2_problems.png
+quit
