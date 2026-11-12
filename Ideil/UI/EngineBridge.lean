@@ -37,9 +37,9 @@ Those run in `IO.asTask (prio := .dedicated)` tasks:
 
 The reducer emits no command for cursor moves. `Hooks.poll` receives the
 `State` instead, and the bridge compares `s.buf.cur` with the position of the
-last goals request (see `docs/decisions/WP-03-hooks.md`).
+last goals request (`docs/decisions/WP-03-hooks.md`).
 
-## Kernel checks (WP-07)
+## Kernel checks
 
 * **check** (`Config.checker`): after Ctrl-S, and once after open when the file
   has no errors, the next idle `poll` with nothing pending starts one
@@ -50,13 +50,13 @@ last goals request (see `docs/decisions/WP-03-hooks.md`).
   lean4lean (`Ideil.Kernel.Route`). Its errors are appended to the engine's
   diagnostics; a result for an outdated op epoch is dropped.
 
-## Lake projects (WP-05)
+## Lake projects
 
 `createEngine` goes through `Ideil.Project.createExternal`/`createEmbedded`
 (workspace root as cwd and the project's toolchain for the external server;
 Lake's search path for the embedded engine). Its `ProjectInfo` lands in
 `Shared.project`; `poll` shows the warning once and appends a foreign
-toolchain tag to the engine label. Ctrl-B (`onBuild`) starts `lake build` in
+toolchain tag to the engine label. F7 (`onBuild`) starts `lake build` in
 the root (`Ideil.Project.Build`, background tasks); `poll` turns the run's
 output into `EngineUpdate.build` while it changes. When a build finishes and
 the open file had a setup warning or an import error, the engine restarts so
@@ -86,6 +86,7 @@ open Ideil.Core
 
 namespace EngineBridge
 
+/-- The editor's `Hooks`, implemented by bridge `br`. -/
 def hooks (br : Bridge) : Hooks where
   onOpen := onOpen br
   poll := poll br
@@ -93,11 +94,11 @@ def hooks (br : Bridge) : Hooks where
   onSaved := onSaved br
   onRestart := onRestart br
   onBuild := onBuild br
-  onBlueprint := onBlueprint br  -- round 4 B1
+  onBlueprint := onBlueprint br
   onDocSwitched := onDocSwitched br
   onQuit := onQuit br
 
-/-- F-12 (QA8-106): `IDEIL_ENGINE=off` / `--engine off`: no engine, but the workspace features
+/-- `IDEIL_ENGINE=off` / `--engine off`: no engine, but the workspace features
 that never needed one still run: the blueprint's detection, build, serve and freshness, and
 `lake build` (the Build panel). `poll` only mirrors the build slot and the blueprint. -/
 def pollOff (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
@@ -107,8 +108,11 @@ def pollOff (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   br.loc.set loc2
   if firstDone then if let some r ← br.sh.build.get then Project.invalidate r.root
   let msg? := if firstDone then d?.map fun d => s!"Build: {d.summary}" else none
-  return if d?.isSome || bp?.isSome then #[{ build := d?, blueprint := bp?, message := msg? }] else #[]
+  return if d?.isSome || bp?.isSome then #[{ build := d?, blueprint := bp?, message := msg? }] else
+    #[]
 
+/-- The `Hooks` for `IDEIL_ENGINE=off`: `pollOff`, the Lake and blueprint builds, the quit; no
+engine is ever created. -/
 def offHooks (br : Bridge) : Hooks where
   poll := pollOff br
   onBuild := onBuild br
