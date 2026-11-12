@@ -360,6 +360,35 @@ need moves to its home instead of being made public in place; `protected` for na
 shadow common ones (`get`, `set`, `end`); one namespace per file, named after it; extensions of
 another type (`_root_.…`) only in that type's own module.
 
+## Layers (`scripts/layer-check.sh`, stage `layer`)
+
+A module imports only modules of its own layer and of the layers below it. The table is
+`scripts/layers.txt` (decision: `docs/decisions/WP6-B6-layering.md`); bottom first, with what each
+layer may import (transitively):
+
+| Layer | Modules | May import |
+|---|---|---|
+| Core | `Ideil.Core.*` | — |
+| Lang | `Ideil.Lang.*` | Core |
+| Term | `Ideil.Term.*` | Core |
+| Edit | `Ideil.Edit.*` | Lang, Term |
+| UI (the UI core) | `Ideil.UI.*` but the shell | Edit |
+| Rt | `Ideil.Rt.*` | Core |
+| Kernel | `Ideil.Kernel.*` | Rt |
+| Engine | `Ideil.Engine`, `Ideil.Engine.*` | Kernel |
+| Project | `Ideil.Project.*` | UI, Engine |
+| Shell | `Ideil.UI.App`, `Ideil.UI.EngineBridge`, `Ideil.UI.Launch` | Project |
+| Gui | `IdeilGui.*` but `IdeilGui.Main` | Shell |
+| App | `Main`, `EngineMain`, `IdeilGui.Main`, `Ideil`, `IdeilGui` | Gui |
+
+The UI core — the UI layer and everything it imports — imports nothing of the `Lean` library
+(`Lean`, `Lean.*`, also `Lake`, `Lean4Lean`, `LeanExport`) and no runtime, kernel, engine or project
+module. A new module gets a row only when the directory's glob does not place it (as for the
+shell's three); a type two layers need goes down to the lower one, and an `allow` row (with its
+reason) is the last resort. Two names keep a namespace other than their module's: `Ideil.Term.Event`
+(in `Ideil/UI/Event.lean`) and `Ideil.Core.Document.load` / `save` (in
+`Ideil/Project/Document.lean`).
+
 ## Tests (`LeanTests/`)
 
 The same rules as production code: header, module docstring with a title, 100 columns, no ticket
