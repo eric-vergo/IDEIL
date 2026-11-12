@@ -91,7 +91,8 @@ def stateOf (text : String) (cols rows : Nat) : State :=
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
-  let ck : LeanTests.Support.Check := fun n ok d => check r n ok d  -- what each test module's `run` gets
+  -- what each test module's `run` gets
+  let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
   let red : Style := { fg := Color.red }
   -- 1. runs of equal style are merged; eol fills the rest of the row
   let scr := ((Screen.blank 10 2).putStr 0 0 "abc" red).putStr 0 3 "de"
@@ -103,7 +104,8 @@ def main : IO UInt32 := do
     "run 0 1 \"          \"", "deco clear", "image clear", "ui clear", "end"]  -- F-A (QA6-A12): a full repaint clears decorations (C3: and images; V1: the chrome)
   check r "full frame: runs merged per style" (log == want) s!"{log}"
   -- reverse/bold are part of the style key
-  let scr2 := (scr.putStr 1 0 "xy" { reverse := true }).putStr 1 2 "z" { reverse := true, bold := true }
+  let scr2 := (scr.putStr 1 0 "xy" { reverse := true }).putStr 1 2 "z"
+      { reverse := true, bold := true }
   let got := ((plan none scr2).toList.take 6).drop 3
   check r "style split" (got ==
     [.run 0 1 "xy" { reverse := true }, .run 2 1 "z" { reverse := true, bold := true },
@@ -117,7 +119,8 @@ def main : IO UInt32 := do
   check r "cursor placed at text start" (log.contains s!"cursor {col} 0") s!"{log}"
   check r "all rows painted on first frame" (runRows log == (List.range 12)) s!"{runRows log}"
   check r "text drawn" ((runs log).any (fun l => (l.splitOn "def x := 1").length > 1))
-  check r "status bar is reverse" ((runs log).any fun l => l.startsWith "run 0 11 " && l.endsWith "reverse")
+  check r "status bar is reverse"
+      ((runs log).any fun l => l.startsWith "run 0 11 " && l.endsWith "reverse")
   -- P3: after `prepareFrame` the keyword is its own run with the Dark+ keyword colour, bold
   let sHl := (stateOf "theorem t : True := trivial -- c" 60 12).prepareFrame
   frame b none (render sHl 60 12)
@@ -125,15 +128,18 @@ def main : IO UInt32 := do
   check r "highlight: theorem keyword fg + bold"
     (log.contains s!"run {col} 0 \"theorem\" fg=rgb 86 156 214 bold") s!"{log}"
   check r "highlight: comment italic green"
-    ((runs log).any fun l => (l.splitOn "\"-- c\" fg=rgb 106 153 85").length > 1 && l.endsWith "italic") s!"{log}"
+    ((runs log).any fun l =>
+        (l.splitOn "\"-- c\" fg=rgb 106 153 85").length > 1 && l.endsWith "italic") s!"{log}"
   -- 3. second frame after typing: only dirty cells
   let (st2, _) := updateKey st (.char 'q')
   let s2 := render st2 60 12
   frame b (some s1) s2
   let log ← Stub.take rec_
   let dirtyRows := (List.range 12).filter fun i => s1.cells[i]! != s2.cells[i]!
-  check r "second frame: only changed rows" (runRows log == dirtyRows) s!"{runRows log} vs {dirtyRows}"
-  check r "second frame: row 0 redraws from the edit" ((runs log).any fun l => l.startsWith s!"run {col} 0 \"q")
+  check r "second frame: only changed rows" (runRows log == dirtyRows)
+      s!"{runRows log} vs {dirtyRows}"
+  check r "second frame: row 0 redraws from the edit"
+      ((runs log).any fun l => l.startsWith s!"run {col} 0 \"q")
     s!"{log}"
   check r "second frame: cursor moved" (log.contains s!"cursor {col + 1} 0")
   frame b (some s2) s2
@@ -151,7 +157,8 @@ def main : IO UInt32 := do
   let ch (c : Char) := Keys.charBit ||| c.toNat.toUInt32
   let keys := Keys.decode #[265, 264, 263, 262, 257, 259, 261, 268, 269, 266, 267, 290, 256, 258,
     ctrl ||| 83, ch 'a', ch 'é', ch '∀', ctrl ||| ch 's', 65, ctrl ||| 268, 340]
-  check r "key map" (keys == #[.up, .down, .left, .right, .enter, .backspace, .delete, .home, .endKey,
+  check r "key map"
+      (keys == #[.up, .down, .left, .right, .enter, .backspace, .delete, .home, .endKey,
     .pageUp, .pageDown, .fn 1, .esc, .tab, .ctrl 's', .char 'a', .char 'é', .char '∀', .ctrlHome])
     s!"{repr keys}"
   -- 6. the loop on the stub: keys reach the reducer, resize reaches the state, quit ends it
@@ -168,7 +175,8 @@ def main : IO UInt32 := do
   check r "loop: one frame presented" (log[0]? == some "begin" && log.back? == some "end")
   lr.sizeRef.set (80, 20)
   let some sh ← step lb {} sh | check r "loop resize" false; return 1
-  check r "loop: resize" (sh.st.cols == 80 && sh.st.rows == 20 && runRows (← Stub.take lr) == List.range 20)
+  check r "loop: resize"
+      (sh.st.cols == 80 && sh.st.rows == 20 && runRows (← Stub.take lr) == List.range 20)
   lr.keys.set #[.fn 9]
   let some sh ← step lb {} sh | check r "loop goals" false; return 1
   check r "loop: F9 toggles goals" sh.st.showGoals
@@ -180,12 +188,14 @@ def main : IO UInt32 := do
   lr.keys.set #[.fn 1]
   let some sh ← step lb {} sh | check r "palette step" false; return 1
   let log ← Stub.take lr
-  check r "loop: F1 draws the palette" ((runs log).any fun l => (l.splitOn QuickPick.commandsTitle).length > 1)
+  check r "loop: F1 draws the palette"
+      ((runs log).any fun l => (l.splitOn QuickPick.commandsTitle).length > 1)
     s!"{log}"
   lr.keys.set ("toggle infov".toList.map Key.char).toArray
   let some sh ← step lb {} sh | check r "palette filter step" false; return 1
   let log ← Stub.take lr
-  check r "loop: typing filters" (((runs log).any fun l => (l.splitOn "Lean: Toggle Infoview").length > 1) &&
+  check r "loop: typing filters"
+      (((runs log).any fun l => (l.splitOn "Lean: Toggle Infoview").length > 1) &&
     !((runs log).any fun l => (l.splitOn "File: Save").length > 1)) s!"{log}"
   lr.keys.set #[.enter]
   let some sh ← step lb {} sh | check r "palette enter step" false; return 1
@@ -221,7 +231,8 @@ def main : IO UInt32 := do
     (runs log).any fun l => (l.splitOn "▸").length > 1) s!"{log}"
   -- 7. WP2-A: modifiers, mouse, resize/close events, platform calls
   let evs := Keys.decodeEvents #[263 ||| Keys.shiftBit, 262 ||| Keys.altBit, ch 'x' ||| Keys.altBit]
-  check r "key mods" (evs == #[.key .left { shift := true }, .key .right { alt := true }, .key (.char 'x')])
+  check r "key mods"
+      (evs == #[.key .left { shift := true }, .key .right { alt := true }, .key (.char 'x')])
     s!"{repr evs}"
   -- press left at (25, 45) px with Shift, drag with Cmd, wheel down; a partial trailing event
   let ms := Mouse.decode 10 20 #[(32 : UInt32), 25, 45, 2 + 8 + 64, 100, 0, 4 + 24, 0, 0, 1]
@@ -235,14 +246,16 @@ def main : IO UInt32 := do
   mr.events.set #[.resize 70 15]
   mr.sizeRef.set (70, 15)
   let some sh ← step mb {} { st := typeStr (stateOf "" 60 12) "ab" } | check r "event step" false; return 1
-  check r "step: resize event" (sh.st.cols == 70 && sh.st.rows == 15 && runRows (← Stub.take mr) == List.range 15)
+  check r "step: resize event"
+      (sh.st.cols == 70 && sh.st.rows == 15 && runRows (← Stub.take mr) == List.range 15)
   check r "step: click counted" (sh.lastClick.map (·.2.2.2) == some 1)
   mr.mouseRef.set #[{ kind := .press, col := 7, row := 1 }]
   let some sh ← step mb {} sh | check r "double click step" false; return 1
   check r "step: double click" (sh.lastClick.map (·.2.2.2) == some 2)
   mr.closeRef.set true
   let some sh ← step mb {} sh | check r "close asks" false; return 1
-  check r "step: close on dirty asks" (sh.st.mode == .confirmQuit && sh.st.message == sh.st.quitPromptFor)
+  check r "step: close on dirty asks"
+      (sh.st.mode == .confirmQuit && sh.st.message == sh.st.quitPromptFor)
   let some sh ← step mb {} sh | check r "close edge" false; return 1
   check r "step: close is edge-triggered" (sh.st.mode == .confirmQuit)
   mr.closeRef.set true
@@ -254,7 +267,8 @@ def main : IO UInt32 := do
   -- WP2-P8: the GUI titles the window itself (`guiTitle`), the terminal-format command is dropped
   check r "title command dropped, clipboard in log" (log == #["clip set \"x y\""]) s!"{log}"
   mr.clipRef.set (some "pasted")
-  let sh ← runCmds {} (platformOf mb) { sh with st := { sh.st with mode := .normal, overlay := none } } #[.requestPaste]  -- M1: the quit dialog closed
+  -- M1: the quit dialog closed
+  let sh ← runCmds {} (platformOf mb) { sh with st := { sh.st with mode := .normal, overlay := none } } #[.requestPaste]
   check r "requestPaste inserts clipboard" (sh.st.buf.lines == #["abpasted"] && sh.changed)
     s!"{sh.st.buf.lines}"
   -- WP2-C: `.openFile` from the loop opens a tab; the tab bar takes row 0
@@ -285,11 +299,13 @@ def main : IO UInt32 := do
     s!"{sh4.st.buf.lines}"
   or_.clipRef.set none
   let sh5 ← runCmds {} (platformOf ob) { sh4 with st := { sh4.st with clipboard := "int" } } #[.requestPaste]
-  check r "requestPaste falls back to the internal clipboard" (sh5.st.buf.lines == #["clip!intdef other := 1"])
+  check r "requestPaste falls back to the internal clipboard"
+      (sh5.st.buf.lines == #["clip!intdef other := 1"])
     s!"{sh5.st.buf.lines}"
   IO.FS.removeDirAll tmp
   -- WP2-B: truecolour, 256-colour and italic reach the backend
-  check r "styleStr rgb idx italic" (Stub.styleStr { fg := .rgb 1 2 3, bg := .idx 236, italic := true } ==
+  check r "styleStr rgb idx italic"
+      (Stub.styleStr { fg := .rgb 1 2 3, bg := .idx 236, italic := true } ==
     "fg=rgb 1 2 3 bg=idx 236 italic" && Stub.styleStr { bold := true, italic := true, underline := true } ==
     "bold italic underline")
   let _ ← Stub.take rec_
@@ -344,25 +360,33 @@ def main : IO UInt32 := do
   -- rows: 0 root, 1 sub, 2 a.lean, 3 zz.lean
   let click : Mouse := { kind := .press, button := .left, col := 4, row := 3 }
   let (_, cc) := update ts2.st (.mouse click)
-  check r "click on a row emits openFile" (cc == #[.openFile (Path.normPath ttmp / "zz.lean")]) s!"{repr cc}"
+  check r "click on a row emits openFile" (cc == #[.openFile (Path.normPath ttmp / "zz.lean")])
+      s!"{repr cc}"
   tr.mouseRef.set #[click]
   let some ts3 ← step tb {} ts2 | check r "tree click step" false; return 1
-  check r "click opens the file in a tab" (ts3.st.docs.size == 2 && ts3.st.buf.lines == #["def zz := 2"])
+  check r "click opens the file in a tab"
+      (ts3.st.docs.size == 2 && ts3.st.buf.lines == #["def zz := 2"])
     s!"{ts3.st.docs.size} {ts3.st.buf.lines}"
   IO.FS.removeDirAll ttmp
   -- P7 begin: Ctrl-click asks for the definition (the answer opens the target through
   -- `Cmd.openFile`); the completion popup is drawn by the backend
   let ns := stateOf "def a := 1\ndef b := a" 60 12
-  let ctrlClick : Mouse := { kind := .press, button := .left, col := State.textLeft + 9, row := 1, mods := { ctrl := true } }
+  let ctrlClick : Mouse :=
+      { kind := .press, button := .left, col := State.textLeft + 9, row := 1, mods :=
+          { ctrl := true } }
   let (n1, _) := update ns (.mouse ctrlClick)
   check r "P7: Ctrl-click emits the definition request" (n1.buf.cur == ⟨1, 9⟩ &&
     (n1.navReq?.map (·.kind)) == some .definition) s!"{repr n1.navReq?}"
   let n2 := n1.applyEngineUpdate { definitions := some (n1.navReqId,
     #[{ path := "/tc/Init/Prelude.lean", selection := (⟨3, 4⟩, ⟨3, 8⟩), readOnly := true }]) }
   let (_, nc) := update n2 (.tick 100)
-  check r "P7: the definition answer emits openFile" (nc.contains (.openFile "/tc/Init/Prelude.lean" true (some ⟨3, 4⟩))) s!"{repr nc}"
-  let cs := { (stateOf "#check Nat." 60 12).setBuf ((Buffer.ofString "#check Nat.").setCursor ⟨0, 11⟩) with
-    completion? := CompletionState.make #[{ label := "succ", detail? := some "Nat → Nat" }, { label := "pred" }]
+  check r "P7: the definition answer emits openFile"
+      (nc.contains (.openFile "/tc/Init/Prelude.lean" true (some ⟨3, 4⟩))) s!"{repr nc}"
+  let cs := { (stateOf "#check Nat." 60 12).setBuf
+                ((Buffer.ofString "#check Nat.").setCursor ⟨0, 11⟩) with
+    completion? :=
+                CompletionState.make
+                #[{ label := "succ", detail? := some "Nat → Nat" }, { label := "pred" }]
       ⟨0, 11⟩ ((Buffer.ofString "#check Nat.").setCursor ⟨0, 11⟩) }
   frame b none (render cs 60 12)
   let log ← Stub.take rec_

@@ -19,10 +19,13 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check evs)
 open LeanTests.Support.Mouse (release)
 
-private def press (c r : Nat) (clicks := 1) : Event := .mouse { kind := .press, button := .left, col := c, row := r, clicks }
-private def dragTo (c r : Nat) : Event := .mouse { kind := .drag, button := .left, col := c, row := r }
+private def press (c r : Nat) (clicks := 1) : Event :=
+    .mouse { kind := .press, button := .left, col := c, row := r, clicks }
+private def dragTo (c r : Nat) : Event :=
+    .mouse { kind := .drag, button := .left, col := c, row := r }
 
-private def doc (n text : String) : EditorDoc := { doc := { path := s!"/w/{n}" }, buf := Buffer.ofString text }
+private def doc (n text : String) : EditorDoc :=
+    { doc := { path := s!"/w/{n}" }, buf := Buffer.ofString text }
 
 private def base (gui : Bool := false) : State :=
   { docs := #[doc "a.lean" "def a := 1\ndef b := 2"], cols := 120, rows := 40, isGui := gui,
@@ -48,19 +51,23 @@ def run (check : Check) : IO Unit := do
   -- 2. press -> drag -> release on each border (terminal, narrow hits)
   let s := base
   let (s1, _) := evs s [press 27 5, dragTo 33 5, release 33 5]
-  check "U9 drag: sidebar border 28 -> 34" (s1.prefs.sidebarWidth == 34 && s1.drag.isNone) s!"{s1.prefs.sidebarWidth}"
+  check "U9 drag: sidebar border 28 -> 34" (s1.prefs.sidebarWidth == 34 && s1.drag.isNone)
+      s!"{s1.prefs.sidebarWidth}"
   let (s2, _) := evs s [press 80 5, dragTo 90 5, release 90 5]
-  check "U9 drag: infoview border 40 -> 30" (s2.prefs.infoWidth == 30 && s2.drag.isNone) s!"{s2.prefs.infoWidth}"
+  check "U9 drag: infoview border 40 -> 30" (s2.prefs.infoWidth == 30 && s2.drag.isNone)
+      s!"{s2.prefs.infoWidth}"
   let sp := { s with build := { visible := true }, prefs := { s.prefs with infoview := false } }
   let py := (layout sp).panel.y
   let (s3, _) := evs sp [press 110 py, dragTo 110 (40 - 2 - 5), release 110 (40 - 2 - 5)]
-  check "U9 drag: panel header -> 5 rows" (s3.prefs.panelRows == some 5) s!"{s3.prefs.panelRows} {py}"
+  check "U9 drag: panel header -> 5 rows" (s3.prefs.panelRows == some 5)
+      s!"{s3.prefs.panelRows} {py}"
   -- 3. wide hits in the GUI only
   let (g4, _) := evs (base true) [press 26 5, dragTo 31 5]
   let (t4, _) := evs base [press 26 5]
   check "U9 wide hit: one cell left of the sidebar border drags in the GUI, not in the terminal"
     (g4.prefs.sidebarWidth == 32 && t4.drag != some .sidebarBorder &&
-     (base true).hitAt 81 5 == some .infoBorder && base.hitAt 81 5 == some .infoview) s!"{g4.prefs.sidebarWidth}"
+     (base true).hitAt 81 5 == some .infoBorder && base.hitAt 81 5 == some .infoview)
+     s!"{g4.prefs.sidebarWidth}"
   -- 4. double click resets
   let (s5, _) := evs { s with prefs := { s.prefs with sidebarWidth := 34, infoWidth := 30 } }
     [press 33 5 2, release 33 5]
@@ -71,7 +78,9 @@ def run (check : Check) : IO Unit := do
     (s5.prefs.sidebarWidth == 28 && s6.prefs.infoWidth == 40 && s7.prefs.panelRows.isNone)
     s!"{s5.prefs.sidebarWidth} {s6.prefs.infoWidth} {s7.prefs.panelRows}"
   -- 5. UIConfig round trip
-  let c : UIConfig := { sidebarWidth := 33, infoWidth := 31, panelRows := some 7, sidebar := some true, infoview := some false }
+  let c : UIConfig :=
+      { sidebarWidth := 33, infoWidth := 31, panelRows := some 7, sidebar := some true, infoview :=
+          some false }
   check "U9 config: round trip" (UIConfig.ofLines c.toLines == c &&
     UIConfig.ofText "# x\nsidebarWidth = 40\nbogus = 1\ninfoWidth = x\npanelRows = auto\n" ==
       { sidebarWidth := 40 }) s!"{c.toLines}"
@@ -92,7 +101,8 @@ def run (check : Check) : IO Unit := do
   let (d2, c2) := evs d1 [.tick 2000, .tick 3400]
   let (d3, c3) := evs d2 [.tick 3600, .tick 9000]
   check "U9 config: debounce emits one save" (saves c1 == 0 && saves c2 == 0 && saves c3 == 1 &&
-    d3.configSaved.sidebarWidth == 33 && d3.configPending?.isNone) s!"{saves c1} {saves c2} {saves c3}"
+    d3.configSaved.sidebarWidth == 33 && d3.configPending?.isNone)
+    s!"{saves c1} {saves c2} {saves c3}"
   let (_, cq) := evs { cs with prefs := { cs.prefs with sidebarWidth := 40 } } [.key (.ctrl 'q')]
   check "U9 config: a quit saves at once" (saves cq == 1) ""
   -- GUI stub: pointer shapes, decorations
@@ -102,14 +112,17 @@ def run (check : Check) : IO Unit := do
   let l := layout gs
   pr.pointerRef.set (some (l.panel.x + 30, l.panel.y))
   let some sh ← step pb {} { st := gs } | check "U9 pointer step" false ""; return
-  check "U9 pointer: resize-ns over the panel header" ((← Stub.take pr).contains "cursor-shape resize-ns") ""
+  check "U9 pointer: resize-ns over the panel header"
+      ((← Stub.take pr).contains "cursor-shape resize-ns") ""
   pr.pointerRef.set (some (l.sidebar.w - 2, 5))
   let some sh ← step pb {} sh | check "U9 pointer step 2" false ""; return
-  check "U9 pointer: resize-ew one cell left of the sidebar border" ((← Stub.take pr).contains "cursor-shape resize-ew") ""
+  check "U9 pointer: resize-ew one cell left of the sidebar border"
+      ((← Stub.take pr).contains "cursor-shape resize-ew") ""
   let some _ ← step pb {} { sh with st := { sh.st with drag := some .sidebarBorder }, prev := none } | check "U9 drag step" false ""; return
   let log ← Stub.take pr
   check "U9 deco: the dragged border is a thick accent line"
-    (log.any fun t => t.startsWith s!"deco vline {l.sidebar.w - 1}" && t.endsWith " thick") s!"{log.filter (·.startsWith "deco")}"
+    (log.any fun t => t.startsWith s!"deco vline {l.sidebar.w - 1}" && t.endsWith " thick")
+        s!"{log.filter (·.startsWith "deco")}"
   let tr ← Stub.new 120 40
   let ts0 := base true
   let ts := ({ ts0 with docs := #[doc "a.lean" "x", doc "b.lean" "y"], theme := Theme.gui, prefs := { ts0.prefs with commandBar := true } } : State).ensureVisible
@@ -117,7 +130,8 @@ def run (check : Check) : IO Unit := do
   let log ← Stub.take tr
   check "U9 deco: rounded top box around the active tab, rounded bar box"
     ((log.any fun t => t.startsWith "deco box" && t.endsWith "r6 top") &&
-     (log.any fun t => t.startsWith "deco box 30 0 60 1" && t.endsWith "r6 all")) s!"{log.filter (·.startsWith "deco")}"
+     (log.any fun t => t.startsWith "deco box 30 0 60 1" && t.endsWith "r6 all"))
+     s!"{log.filter (·.startsWith "deco")}"
   let (qs, _) := Command.quickOpen.run ts
   let (qs, _) := evs qs [.key (.char 'a')]
   let scr := render qs 120 40

@@ -67,28 +67,38 @@ def countLines (log : System.FilePath) (pfx : String) : IO Nat := do
 def run (check : Check) : IO Unit := do
   -- 1. protocol
   let d? := parseResidentDone? "vbp resident: done exit=0 mode=chapters ms=2230 chapters=A.B,C"
-  check "S5 done line" (d? == some { exit := 0, mode := "chapters", ms := 2230, chapters := #["A.B", "C"] }) s!"{repr d?}"
-  check "S5 done line: failed, no chapters" (parseResidentDone? "vbp resident: done exit=1 mode=full ms=7 chapters=" ==
+  check "S5 done line"
+      (d? == some { exit := 0, mode := "chapters", ms := 2230, chapters := #["A.B", "C"] })
+      s!"{repr d?}"
+  check "S5 done line: failed, no chapters"
+      (parseResidentDone? "vbp resident: done exit=1 mode=full ms=7 chapters=" ==
     some { exit := 1, mode := "full", ms := 7, chapters := #[] }) ""
-  check "S5 done line: other lines are not" ((parseResidentDone? "vbp resident: elaborating A in-process").isNone &&
+  check "S5 done line: other lines are not"
+      ((parseResidentDone? "vbp resident: elaborating A in-process").isNone &&
     (parseResidentDone? "Blueprint: finished emitting multi-page HTML in 390ms").isNone &&
     (parseResidentDone? "vbp resident: done mode=full").isNone) ""
   check "S5 restart line" (isResidentRestart "vbp resident: restart (lakefile.toml changed)" &&
     !isResidentRestart "vbp resident: done exit=0 mode=full ms=1 chapters=") ""
-  check "S5 session args" (residentArgs #["--reproducible"] == #["exe", "vbp", "build", "--verbose", "--reproducible", "--resident"] &&
+  check "S5 session args"
+      (residentArgs #["--reproducible"] ==
+        #["exe", "vbp", "build", "--verbose", "--reproducible", "--resident"] &&
     residentArgs #[] == #["exe", "vbp", "build", "--verbose", "--resident"]) ""
-  check "S5 request lines" (residentRequest false == "build" && residentRequest true == "build --full") ""
+  check "S5 request lines"
+      (residentRequest false == "build" && residentRequest true == "build --full") ""
   check "S5 progress lines dimmed" (isBlueprintProgress "vbp resident: elaborating A in-process" &&
     isBlueprintProgress "vbp resident: done exit=0 mode=full ms=1 chapters=") ""
   check "S5 progress lines are not diagnostics"
     ((parseOutputFor .blueprint #["vbp resident: A.lean:1:1: error: x in-process"]).isEmpty) ""
   -- the reducer's prepare hint: once per switch to a `.lean` document while the site is served
-  let st : State := { docs := #[{ doc := { path := "/w/blueprint/Ch1.lean" }, buf := Buffer.ofString "a\n" }], cols := 140, rows := 40, isGui := true }
+  let st : State :=
+      { docs := #[{ doc := { path := "/w/blueprint/Ch1.lean" }, buf := Buffer.ofString "a\n" }],
+        cols := 140, rows := 40, isGui := true }
   let st := { st with blueprint := { detected := true }, site := { dir := "/w/_out/site/html-multi", url? := some "http://127.0.0.1:9/" } }
   let (st1, h1) := st.bpPrepareHint
   let (_, h2) := st1.bpPrepareHint
   let (_, h3) := { st with site := {} }.bpPrepareHint
-  check "S5 prepare hint: the served blueprint's .lean document, once" (h1 == #[.blueprint (.prepare "/w/blueprint/Ch1.lean")] &&
+  check "S5 prepare hint: the served blueprint's .lean document, once"
+      (h1 == #[.blueprint (.prepare "/w/blueprint/Ch1.lean")] &&
     h2.isEmpty && h3.isEmpty) s!"{repr h1} {repr h2}"
   let (st4, _) := st1.bpBuildEnded { seq := 1, exit := 0 }
   let (_, h4) := st4.bpPrepareHint
@@ -104,12 +114,15 @@ def run (check : Check) : IO Unit := do
     Ideil.Rt.IO.mkdirAll root
     Ideil.Rt.IO.writeFile (root / "lakefile.toml") "name = \"p\"\n"
     Ideil.Rt.IO.writeFile (root / "lake-manifest.json") "{\"version\": \"1.1.0\", \"packages\": []}"
-    let ws : Workspace := { root, lakefile := root / "lakefile.toml", name := "p", toolchain? := none }
+    let ws : Workspace :=
+        { root, lakefile := root / "lakefile.toml", name := "p", toolchain? := none }
     check "S5 detect: no VersoBlueprint" (!(← BlueprintCache.residentAvailable ws)) ""
     vbpMain (root / ".lake" / "packages" / "VersoBlueprint") "| \"--reproducible\", args => …"
-    check "S5 detect: upstream-like checkout (one-shot)" (!(← BlueprintCache.residentAvailable ws) &&
+    check "S5 detect: upstream-like checkout (one-shot)"
+        (!(← BlueprintCache.residentAvailable ws) &&
       (← BlueprintCache.generatorFlags ws) == #["--reproducible"]) ""
-    vbpMain (root / ".lake" / "packages" / "VersoBlueprint") "| \"--reproducible\", args => …\n| \"--resident\", args => …"
+    vbpMain (root / ".lake" / "packages" / "VersoBlueprint")
+        "| \"--reproducible\", args => …\n| \"--resident\", args => …"
     check "S5 detect: checkout with --resident" (← BlueprintCache.residentAvailable ws) ""
     -- a path override wins over the checkout (Lake builds the override)
     let ovr := root / "vbp-override"
@@ -135,16 +148,20 @@ def run (check : Check) : IO Unit := do
     let c2 ← waitRun r2
     let l2 ← r2.lines.get
     check "S5 second request: same process, stdin" (c2 == some 0 && m2 == "resident" &&
-      l2.any (·.startsWith "vbp resident: done exit=0 mode=chapters") && !(l1.any (·.contains "mode=chapters")) &&
+      l2.any (·.startsWith "vbp resident: done exit=0 mode=chapters") &&
+      !(l1.any (·.contains "mode=chapters")) &&
       (← countLines log "start") == 1 && (← countLines log "request build") == 1) s!"{c2} {m2} {l2}"
     -- a prepare hint: sent to the idle session (path relative to the root); its reply ends no build
     let sentHint ← prepareResident root (root / "blueprint" / "Chapter.lean").toString
     let (r2b, _) ← startResidentBuild root lake args false
     let c2b ← waitRun r2b
-    check "S5 prepare hint: sent, its reply is not the next build's end" (sentHint && c2b == some 0 &&
+    check "S5 prepare hint: sent, its reply is not the next build's end"
+        (sentHint && c2b == some 0 &&
       (← countLines log "request prepare blueprint/Chapter.lean") == 1 &&
-      (← r2b.lines.get).any (·.contains "mode=chapters") && !(← r2b.lines.get).any (·.contains "mode=prepare")) s!"{sentHint} {c2b}"
-    check "S5 prepare hint: not to another workspace's session" (!(← prepareResident (root / "x") "a.lean")) ""
+      (← r2b.lines.get).any (·.contains "mode=chapters") &&
+      !(← r2b.lines.get).any (·.contains "mode=prepare")) s!"{sentHint} {c2b}"
+    check "S5 prepare hint: not to another workspace's session"
+        (!(← prepareResident (root / "x") "a.lean")) ""
     let (r3, _) ← startResidentBuild root lake args true
     let c3 ← waitRun r3
     check "S5 build --full" (c3 == some 0 && (← countLines log "request build --full") == 1 &&
@@ -159,7 +176,8 @@ def run (check : Check) : IO Unit := do
     Ideil.Rt.IO.writeFile (root / "RESTART") ""
     let (r5, _) ← startResidentBuild root lake args false
     let c5 ← waitRun r5
-    check "S5 restart: a new session serves the request" (c5 == some 0 && (← countLines log "start") == 2 &&
+    check "S5 restart: a new session serves the request"
+        (c5 == some 0 && (← countLines log "start") == 2 &&
       (← r5.lines.get).any (·.startsWith "vbp resident: restart")) s!"{c5} {← r5.lines.get}"
     Ideil.Rt.IO.writeFile (root / "SLOW") ""
     let (r6, _) ← startResidentBuild root lake args false
@@ -167,7 +185,8 @@ def run (check : Check) : IO Unit := do
     r6.cancel
     let c6 ← waitRun r6
     let _ ← Ideil.Rt.IO.run { cmd := "/bin/rm", args := #["-f", (root / "SLOW").toString] }
-    check "S5 cancel ends the session (130)" (c6 == some 130 && (← r6.lines.get).back? == some "cancelled") s!"{c6}"
+    check "S5 cancel ends the session (130)"
+        (c6 == some 130 && (← r6.lines.get).back? == some "cancelled") s!"{c6}"
     let (r7, m7) ← startResidentBuild root lake args false
     let c7 ← waitRun r7
     check "S5 after a cancel: a new session" (c7 == some 0 && m7 == "resident (new session)" &&
@@ -189,11 +208,13 @@ def run (check : Check) : IO Unit := do
     let after ← residentSession.get
     let alive9 ← match live9 with | some s => s.alive.get | none => pure true
     check "F-1 resident idle: the session ends after the idle time (no request)"
-      (c9 == some 0 && m9 == "resident (new session)" && live9.isSome && after.isNone && !alive9) s!"{c9} {m9} {after.isSome} {alive9}"
+      (c9 == some 0 && m9 == "resident (new session)" && live9.isSome && after.isNone && !alive9)
+          s!"{c9} {m9} {after.isSome} {alive9}"
     for i in [0:3] do
       let (r10, m10) ← startResidentBuild root lake args false
       let c10 ← waitRun r10
-      check s!"F-1 resident idle: the next build starts a new session ({i})" (c10 == some 0 && m10 == "resident (new session)") s!"{m10}"
+      check s!"F-1 resident idle: the next build starts a new session ({i})"
+          (c10 == some 0 && m10 == "resident (new session)") s!"{m10}"
       IO.sleep 1500
     residentIdleTest.set (some none)
     stopResident

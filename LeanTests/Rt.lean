@@ -50,16 +50,20 @@ def main : IO UInt32 := do
   cio "run" (r1.map (fun o => (o.exitCode, o.stdout, o.stderr)) == some (3, "out\n", "err\n"))
   let r2 ← Rt.IO.run { cmd := "pwd", cwd := some d }
   let real := (← Rt.IO.run { cmd := "sh", args := #["-c", "cd \"$0\" && pwd -P", d.toString] })
-  cio "run cwd" ((r2.map (·.stdout)) == (real.map (·.stdout)) || (r2.map (·.stdout)) == some s!"{d}\n")
-  let r3 ← Rt.IO.run { cmd := "sh", args := #["-c", "echo $IDEIL_RT_X"], env := #[("IDEIL_RT_X", some "42")] }
+  cio "run cwd" ((r2.map (·.stdout)) == (real.map (·.stdout)) || (r2.map (·.stdout)) ==
+      some s!"{d}\n")
+  let r3 ← Rt.IO.run
+      { cmd := "sh", args := #["-c", "echo $IDEIL_RT_X"], env := #[("IDEIL_RT_X", some "42")] }
   cio "run env" ((r3.map (·.stdout)) == some "42\n")
   let t0 ← Rt.IO.monoMs
   let r4 ← Rt.IO.run { cmd := "sleep", args := #["5"] } (timeoutMs? := some 200)
   let dt := (← Rt.IO.monoMs) - t0
   cio "run timeout" (r4.isNone && dt < 2000) s!"{dt} ms"
-  let r5 ← try discard <| Rt.IO.run { cmd := "/nonexistent/prog" }; pure "" catch e => pure (toString e)
+  let r5 ← try discard <| Rt.IO.run { cmd := "/nonexistent/prog" }; pure "" catch e =>
+      pure (toString e)
   cio "spawn missing exe" (!r5.isEmpty) r5
-  let c ← Rt.IO.spawn { cmd := "sh", args := #["-c", "echo one; sleep 0.2; echo two; printf three"] }
+  let c ← Rt.IO.spawn
+      { cmd := "sh", args := #["-c", "echo one; sleep 0.2; echo two; printf three"] }
   let lr ← Rt.IO.LineReader.new c.stdout?.get!
   let l1 ← lr.next
   let l2 ← lr.next

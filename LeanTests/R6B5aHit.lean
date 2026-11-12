@@ -50,13 +50,15 @@ def settle (s : State) : State :=
 
 /-- A pixel-chrome GUI state on `docs` (Lean, Markdown, image names) in a `w × h` point window with
 cells of `cw × ch` hundredths of a point. -/
-def scene (w h : Nat) (paths : Array String) (cw : Nat := 722) (ch : Nat := 1800) (text : String := "") : State :=
+def scene (w h : Nat) (paths : Array String) (cw : Nat := 722) (ch : Nat := 1800)
+    (text : String := "") : State :=
   let g : PxGeom := { winW := w, winH := h, cellW := cw, cellH := ch, dpi := 200 }
   let body := if text.isEmpty then
       "\n".intercalate ((List.range 60).map fun i => s!"theorem t{i} (n : Nat) : n + {i} = {i} + n := by omega")
     else text
   let docs : Array EditorDoc := paths.map fun p =>
-    ({ doc := { path := (System.FilePath.mk p) }, buf := Buffer.ofString body } : EditorDoc).withLang
+    ({ doc := { path := (System.FilePath.mk p) }, buf := Buffer.ofString body } :
+        EditorDoc).withLang
   let s := LeanTests.Support.guiDocs docs g.cols g.rows
   let s := { s with pxGeom := some g, uiMetrics := { icons := true } }
   let (cols, rows) := PxFrame.fitGrid s g
@@ -73,8 +75,10 @@ def typeIn (s : State) (t : String) : State := runE s (t.toList.map fun c => .ke
 
 def withCompletion (s : State) : State :=
   let s := s.setBuf ((Buffer.ofString "Nat.su").setCursor ⟨0, 6⟩)
-  let items : Array UICompletionItem := #[{ label := "sub", kind := "function", detail? := some "Nat → Nat → Nat" },
-    { label := "succ", kind := "function" }, { label := "sub_eq", kind := "theorem", detail? := some "x.sub y = x - y" }]
+  let items : Array UICompletionItem :=
+      #[{ label := "sub", kind := "function", detail? := some "Nat → Nat → Nat" },
+    { label := "succ", kind := "function" },
+    { label := "sub_eq", kind := "theorem", detail? := some "x.sub y = x - y" }]
   match CompletionState.make items ⟨0, 4⟩ s.buf with
   | some c => settle { s with completion? := some c }
   | none => s
@@ -90,7 +94,8 @@ def diffScene (s : State) : State :=
 /-- The math scene: inline and display formulas with their bitmaps (the stub renderer's answers). -/
 def mathScene (w h : Nat) : State :=
   let txt := "\n".intercalate ((List.range 40).map fun i =>
-    if i % 4 == 0 then s!"-- $\\alpha_\{{i}} + x^2$ and $\\beta$" else if i % 4 == 1 then "/-- $$\\sum_i i^2$$ -/" else s!"def d{i} : Nat := {i}")
+    if i % 4 == 0 then s!"-- $\\alpha_\{{i}} + x^2$ and $\\beta$" else if i % 4 ==
+    1 then "/-- $$\\sum_i i^2$$ -/" else s!"def d{i} : Nat := {i}")
   let s := R6M2Math.gui txt
   let s := { s with pxGeom := s.pxGeom.map fun g => { g with winW := w, winH := h } }
   let (s, _) := R6M2Math.answer (settle s)
@@ -112,7 +117,8 @@ def scenes : Array (String × State) := Id.run do
   out := out.push ("panel-terminal", run1 small .toggleTerminal)
   out := out.push ("infoview", run1 small .toggleInfoview)
   out := out.push ("split", run1 three .splitEditor)
-  out := out.push ("split-panel-infoview", run1 (run1 (run1 three .splitEditor) .problems) .toggleInfoview)
+  out := out.push
+      ("split-panel-infoview", run1 (run1 (run1 three .splitEditor) .problems) .toggleInfoview)
   out := out.push ("find", typeIn (run1 small .find) "omega")
   out := out.push ("find-replace", typeIn (run1 small .findReplace) "Nat")
   out := out.push ("palette", typeIn (run1 two .palette) "tog")
@@ -124,12 +130,16 @@ def scenes : Array (String × State) := Id.run do
   out := out.push ("completion", withCompletion small)
   out := out.push ("toast", settle (PxDialog.noteMessage { small with message := "Error: something failed", nowMs := 1000 }))
   out := out.push ("web", settle (two.openWebTab "http://127.0.0.1:9/" "Blueprint").1)
-  out := out.push ("web-side", settle (two.openWebTab "http://127.0.0.1:9/" "Docs" (side := true)).1)
+  out := out.push
+      ("web-side", settle (two.openWebTab "http://127.0.0.1:9/" "Docs" (side := true)).1)
   out := out.push ("image", imageScene small)
   out := out.push ("diff", diffScene small)
   out := out.push ("welcome", run1 small .showWelcome)
   out := out.push ("theme-editor", run1 small .openThemeEditor)
-  out := out.push ("markdown", run1 (scene 1200 800 #["/w/b.md"] (text := "# Title\n\nSome *text* and `code`.\n\n- a\n- b\n")) .mdPreview)
+  out := out.push
+      ("markdown", run1
+        (scene 1200 800 #["/w/b.md"] (text := "# Title\n\nSome *text* and `code`.\n\n- a\n- b\n"))
+        .mdPreview)
   out := out.push ("search-side", run1 two .findInFiles)
   out := out.push ("tree-new-file", run1 two .treeNewFile)
   out := out.push ("math", mathScene 1200 800)
@@ -159,7 +169,8 @@ def queries (s : State) : Queries :=
   let h := VM.Hit.Map.of s
   { cellAt := fun x y strict => h.cellAt? x y strict
     -- (as text under the type's name when the digests were written, `PxFrame.Action`)
-    actionAt := fun x y => (h.actionAt? x y).map fun a => (reprStr a).replace "VM.Action." "PxFrame.Action."
+    actionAt := fun x y => (h.actionAt? x y).map fun a =>
+      (reprStr a).replace "VM.Action." "PxFrame.Action."
     frac := fun x c r => h.frac x c r
     lines := h.lines
     targets := h.targets.get }
@@ -191,7 +202,9 @@ def pointLine (q : Queries) (x y : Nat) : String :=
 /-- The scripted press at every named target, as the events the shell hands the reducer. -/
 def targetLines (s : State) (q : Queries) : Array String :=
   q.targets.map fun (n, _) =>
-    let (es, bad) := resolveTargets s #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := n }]
+    let (es, bad) :=
+        resolveTargets s
+        #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := n }]
     let es := es.map fun e => match e with
       | .mouse m => s!"mouse {repr m.kind} {repr m.button} {m.col} {m.row} {m.pt} {m.frac}"
       | e => match e with | .app (.command c) => s!"command {repr c}" | _ => "other"
@@ -202,13 +215,15 @@ def frameLines (s : State) : Array String :=
   let scr := render s s.cols s.rows
   let cells := scr.cells.map fun row => reprStr row
   let px := PxFrame.screen s scr
-  cells ++ #[reprStr px.chrome, reprStr px.tiles, reprStr px.images, reprStr px.cursorPt, reprStr px.decos]
+  cells ++ #[reprStr px.chrome, reprStr px.tiles, reprStr px.images, reprStr px.cursorPt,
+      reprStr px.decos]
 
 /-- A scene's probe lines: points, targets, presses, frame. -/
 def probe (s : State) (step : Nat) : Array String :=
   let q := queries s
   let ps := points s q step
-  #[s!"grid {s.cols} {s.rows}"] ++ ps.map (fun (x, y) => pointLine q x y) ++ q.lines ++ targetLines s q ++ frameLines s
+  #[s!"grid {s.cols} {s.rows}"] ++ ps.map (fun (x, y) => pointLine q x y) ++ q.lines ++
+      targetLines s q ++ frameLines s
 
 /-- The probe lines' digest (16 hex digits). -/
 def digest (ls : Array String) : String :=
@@ -245,10 +260,12 @@ def timing (s : State) : IO String := do
   let v (i : Nat) : State := { s with nowMs := s.nowMs + (if i == 1000000000 then 1 else 0) }
   let compose ← perCall 50 fun i => (screenOf (v i)).chrome.size
   let targets ← perCall 50 fun i => (PxTargets.lines (v i)).size
-  let pointer ← perCall 200 fun i => ((((VM.Hit.Map.of (v i)).cellAt? 700 400 true).map (·.1)).getD 0)
+  let pointer ← perCall 200 fun i =>
+      ((((VM.Hit.Map.of (v i)).cellAt? 700 400 true).map (·.1)).getD 0)
   let key ← perCall 50 fun i =>
     let st := ((update (v i) (.key (.char 'x') {})).1).prepareFrame
-    (screenOf st).chrome.size + (PxTargets.lines st).size + (st.pxGeom.map fun g => (PxFrame.fitGrid st g).1).getD 0
+    (screenOf st).chrome.size + (PxTargets.lines st).size +
+        (st.pxGeom.map fun g => (PxFrame.fitGrid st g).1).getD 0
   return s!"compose {compose} µs, targets {targets} µs, pointer cell {pointer} µs, keystroke frame {key} µs"
 
 def run (check : Check) : IO Unit := do
@@ -265,7 +282,8 @@ def run (check : Check) : IO Unit := do
       IO.FS.writeFile (System.FilePath.mk dir / s!"{name}.txt") ("\n".intercalate ls.toList ++ "\n")
     if !update? then
       let want := (gold.find? (·.1 == name)).map (·.2)
-      check s!"R6B5a hit and frame digest unchanged: {name}" (want == some d) s!"digest {d}, file {want}"
+      check s!"R6B5a hit and frame digest unchanged: {name}" (want == some d)
+          s!"digest {d}, file {want}"
   if update? then
     IO.FS.createDirAll "tests/b5"
     IO.FS.writeFile goldenPath ("\n".intercalate rows.toList ++ "\n")

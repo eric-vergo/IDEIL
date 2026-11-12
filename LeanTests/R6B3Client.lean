@@ -164,7 +164,8 @@ partial def FakePipe.read (f : FakePipe) (n : Nat) : IO ByteArray := do
   let got ← f.chunks.modifyGet fun cs =>
     if h : 0 < cs.size then
       let c := cs[0]
-      if c.size ≤ n then (some c, cs.eraseIdx 0) else (some (c.extract 0 n), cs.set 0 (c.extract n c.size))
+      if c.size ≤ n then (some c, cs.eraseIdx 0) else (some (c.extract 0 n),
+          cs.set 0 (c.extract n c.size))
     else (none, cs)
   if let some b := got then return b
   if ← f.closed.get then

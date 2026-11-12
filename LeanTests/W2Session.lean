@@ -57,13 +57,15 @@ def run (check : Check) : IO Unit := do
     { root := "/w/p=q", active := 1, sidebar := some true, infoview := some false,
       sidebarWidth := some 31, infoWidth := some 44, panelRows := some 7, panelVisible := true,
       panelTab := "problems", splitWidth := 50,
-      tabs := #[{ path := "/w/p=q/A.lean" }, { path := "/w/p=q/sub dir/B.lean", line := 2, col := 4, scrollLine := 1 }] }
+      tabs := #[{ path := "/w/p=q/A.lean" },
+        { path := "/w/p=q/sub dir/B.lean", line := 2, col := 4, scrollLine := 1 }] }
   check "W2 Session.ofText (toText s) == s" (Session.ofText s1.toText == some s1) s1.toText
   check "W2 Session.ofText: unknown keys and comments skipped, auto panel rows"
     (Session.ofText "# x\nversion = 1\nroot = /r\nfoo = bar\npanelRows = auto\ntab = /r/A.lean\n" ==
       some { root := "/r", tabs := #[{ path := "/r/A.lean" }] }) ""
   check "W2 Session.ofText: another version or no root is none"
-    ((Session.ofText "version = 2\nroot = /r\n").isNone && (Session.ofText "version = 1\n").isNone) ""
+    ((Session.ofText "version = 2\nroot = /r\n").isNone && (Session.ofText "version = 1\n").isNone)
+        ""
   -- 2. ofState: text tabs with a path only; a dirty one by path; untitled/diff/theme/welcome/image/markdown preview out
   let base := gui "/w/proj" #[]
   let dirtyB := { tdoc "/w/proj/B.lean" with doc := { path := "/w/proj/B.lean", dirty := true } }
@@ -79,26 +81,32 @@ def run (check : Check) : IO Unit := do
      (o.map (·.active)) == some 1 && ((o.bind (·.tabs[1]?)).map (·.line)) == some 2) s!"{repr o}"
   check "W2 ofState: none without a root" (Session.ofState { st with tree := {} }).isNone ""
   check "W2 ofState: the layout (sidebar on, widths)"
-    ((o.map (·.sidebar)) == some (some true) && (o.map (·.sidebarWidth)) == some (some st.prefs.sidebarWidth)) ""
+    ((o.map (·.sidebar)) == some (some true) && (o.map (·.sidebarWidth)) ==
+        some (some st.prefs.sidebarWidth)) ""
   -- 3. applySession: the layout, one open per tab with goto, the active one last
   let sess : Session :=
     { root := "/w/proj", active := 1, sidebarWidth := some 33, infoview := some false,
-      tabs := #[{ path := "/w/proj/A.lean" }, { path := "/w/proj/B.lean", line := 2, col := 1, scrollLine := 1 },
+      tabs := #[{ path := "/w/proj/A.lean" },
+        { path := "/w/proj/B.lean", line := 2, col := 1, scrollLine := 1 },
                 { path := "/w/proj/C.lean", line := 3 }] }
   let (a1, ac1) := base.applySession sess (keepActive := false)
   check "W2 applySession: one .openFile per tab with goto, the active tab (B) last"
-    (opens ac1 == #[("/w/proj/A.lean", some ⟨0, 0⟩), ("/w/proj/C.lean", some ⟨3, 0⟩), ("/w/proj/B.lean", some ⟨2, 1⟩)])
+    (opens ac1 == #[("/w/proj/A.lean", some ⟨0, 0⟩), ("/w/proj/C.lean", some ⟨3, 0⟩),
+          ("/w/proj/B.lean", some ⟨2, 1⟩)])
     s!"{repr (opens ac1)}"
   check "W2 applySession: the session's layout (sidebar width 33, infoview off)"
     (a1.prefs.sidebarWidth == 33 && !a1.prefs.infoview) ""
-  check "W2 applySession: B's scroll line waits for its open" (a1.sessionScrolls == #[("/w/proj/B.lean", 1)]) ""
+  check "W2 applySession: B's scroll line waits for its open"
+      (a1.sessionScrolls == #[("/w/proj/B.lean", 1)]) ""
   let a2 := (a1.openDoc (tdoc "/w/proj/B.lean")).takeSessionScroll "/w/proj/B.lean"
-  check "W2 takeSessionScroll: the opened tab gets it" (a2.cur.scrollLine == 1 && a2.sessionScrolls.isEmpty) ""
+  check "W2 takeSessionScroll: the opened tab gets it"
+      (a2.cur.scrollLine == 1 && a2.sessionScrolls.isEmpty) ""
   -- an open tab keeps its cursor; keepActive re-selects the current tab last
   let cur := gui "/w/proj" #[{ tdoc "/w/proj/A.lean" with buf := (Buffer.ofString "a\nb\nc\nd").setCursor ⟨1, 1⟩ }]
   let (_, kc) := cur.applySession sess (keepActive := true)
   check "W2 applySession keepActive: B and C open in order, then A again with its own cursor"
-    (opens kc == #[("/w/proj/B.lean", some ⟨2, 1⟩), ("/w/proj/C.lean", some ⟨3, 0⟩), ("/w/proj/A.lean", some ⟨1, 1⟩)])
+    (opens kc == #[("/w/proj/B.lean", some ⟨2, 1⟩), ("/w/proj/C.lean", some ⟨3, 0⟩),
+          ("/w/proj/A.lean", some ⟨1, 1⟩)])
     s!"{repr (opens kc)}"
   -- 4. sessionKick: debounce, and the save before .quit
   let on := { (gui "/w/proj" #[tdoc "/w/proj/A.lean"]) with sessionOn := true, nowMs := 1000 }
@@ -108,7 +116,8 @@ def run (check : Check) : IO Unit := do
   let (_, c4) := k3.sessionKick
   let saves (cs : Array Cmd) := (cs.filter fun | .io (.saveSession _) => true | _ => false).size
   check "W2 sessionKick: changed → pending; one save 2000 ms later; then quiet"
-    (saves c1 == 0 && k1.sessionPending?.isSome && saves c2 == 0 && saves c3 == 1 && saves c4 == 0 &&
+    (saves c1 == 0 && k1.sessionPending?.isSome && saves c2 == 0 && saves c3 == 1 && saves c4 ==
+        0 &&
      k3.sessionSaved == Session.ofState on) s!"{saves c1} {saves c2} {saves c3} {saves c4}"
   let (_, qc) := update on (.app (.command .quit))
   let qi := qc.findIdx? (· == .quit)
@@ -131,7 +140,8 @@ def run (check : Check) : IO Unit := do
   let (l1, lc1) := update wel (.app (.sessionLoaded "/w/proj" (some sess) 2))
   check "W2 sessionLoaded: opens, the message, restored kept"
     ((opens lc1).map (·.1) == #["/w/proj/A.lean", "/w/proj/C.lean", "/w/proj/B.lean"] &&
-     (l1.message.splitOn "Session: 2 files no longer exist, skipped").length == 2 && l1.sessionRestored? == some sess) l1.message
+     (l1.message.splitOn "Session: 2 files no longer exist, skipped").length == 2 &&
+     l1.sessionRestored? == some sess) l1.message
   let (_, lc2) := update wel (.app (.sessionLoaded "/w/elsewhere" (some sess) 0))
   check "W2 sessionLoaded: another root is ignored" (opens lc2).isEmpty ""
   let (_, lc3) := update { cur with sessionOn := true } (.app (.sessionLoaded "/w/proj" (some sess) 0))
@@ -144,10 +154,13 @@ def run (check : Check) : IO Unit := do
     ((opens rc1).map (·.1) == #["/w/proj/B.lean", "/w/proj/C.lean", "/w/proj/A.lean"] &&
      r1.message == "Reopened 2 session tabs") r1.message
   let (r2, _) := update cur (.app (.command .restoreSession))
-  check "W2 Reopen Session Tabs: none saved says so" (r2.message == "No saved session for this folder") r2.message
+  check "W2 Reopen Session Tabs: none saved says so"
+      (r2.message == "No saved session for this folder") r2.message
   check "W2 command: palette title and View menu"
-    (Command.restoreSession.title == "View: Reopen Session Tabs" && Command.all.contains .restoreSession &&
-     ((Menu.menus.find? (·.1 == "View")).map (·.2.any (·.title == "Reopen Session Tabs"))) == some true) ""
+    (Command.restoreSession.title == "View: Reopen Session Tabs" &&
+        Command.all.contains .restoreSession &&
+     ((Menu.menus.find? (·.1 == "View")).map (·.2.any (·.title == "Reopen Session Tabs"))) ==
+     some true) ""
   -- 8. the files: save / load round trip, fileFor stable, prune
   check "W2 dirFor: off, default, a path"
     (Ideil.Project.Session.dirFor (some "off") (some "/h") == none &&
@@ -163,15 +176,18 @@ def run (check : Check) : IO Unit := do
     let rs := root.toString
     let fsess : Session :=
       { root := rs, active := 1, sidebarWidth := some 36, infoview := some true,
-        tabs := #[{ path := (root / "A.lean").toString }, { path := (root / "B.lean").toString, line := 2 }] }
+        tabs := #[{ path := (root / "A.lean").toString },
+          { path := (root / "B.lean").toString, line := 2 }] }
     -- FV (QA7-501): the app keys the file on the real path (`/var/folders` → `/private/var/folders`)
     let f := Ideil.Project.Session.fileIn sdir (← Ideil.Project.Session.canonical rs)
     let ok ← Ideil.Project.Session.saveTo f fsess
     let back ← Ideil.Project.Session.loadFrom f rs
     check "W2 saveTo / loadFrom round trip" (ok && back == some fsess) s!"{ok} {repr back}"
     check "W2 fileIn: stable for a root, another for another root"
-      (Ideil.Project.Session.fileIn sdir (← Ideil.Project.Session.canonical rs) == f && Ideil.Project.Session.fileIn sdir (rs ++ "x") != f) f.toString
-    check "W2 loadFrom: another root's file is not ours" ((← Ideil.Project.Session.loadFrom f "/elsewhere").isNone) ""
+      (Ideil.Project.Session.fileIn sdir (← Ideil.Project.Session.canonical rs) == f &&
+          Ideil.Project.Session.fileIn sdir (rs ++ "x") != f) f.toString
+    check "W2 loadFrom: another root's file is not ours"
+        ((← Ideil.Project.Session.loadFrom f "/elsewhere").isNone) ""
     IO.FS.writeFile (proj / "C.lean") "def c := 1\n"
     let three := { fsess with tabs := fsess.tabs.push { path := (root / "C.lean").toString }, active := 2 }
     IO.FS.removeFile (proj / "C.lean")
@@ -183,8 +199,10 @@ def run (check : Check) : IO Unit := do
     try
       let st ← initialState #[] "" 140 40 (root? := some proj)
       check "W2 initialState: the session's tabs, its active tab, its layout"
-        (st.docs.size == 2 && st.cur.doc.path.toString == (root / "B.lean").toString && st.buf.cursor.line == 2 &&
-         st.prefs.sidebarWidth == 36 && st.prefs.infoview && st.sessionOn && st.sessionRestored? == some fsess)
+        (st.docs.size == 2 && st.cur.doc.path.toString == (root / "B.lean").toString &&
+            st.buf.cursor.line == 2 &&
+         st.prefs.sidebarWidth == 36 && st.prefs.infoview && st.sessionOn && st.sessionRestored? ==
+         some fsess)
         s!"{st.docs.map (·.doc.path)} {st.prefs.sidebarWidth}"
       let st2 ← initialState #[proj / "A.lean"] "" 140 40
       check "W2 initialState: a given file inside the project is active, B restored too"
@@ -200,14 +218,16 @@ def run (check : Check) : IO Unit := do
       let (g3, _) := evs g2 (click sc.closeB.1 sc.closeB.2)
       let (_, gc4) := update g3 (.app (.command .restoreSession))
       check "W2 script 2: × closes B, Reopen Session Tabs opens it again"
-        (g3.docs.size == 1 && (opens gc4).any (·.1 == (root / "B.lean").toString)) s!"{g3.docs.size} {repr (opens gc4)}"
+        (g3.docs.size == 1 && (opens gc4).any (·.1 == (root / "B.lean").toString))
+            s!"{g3.docs.size} {repr (opens gc4)}"
       -- 10. IdeilGui.run on the folder: the window title is the restored active tab; quitting saves
       let r ← Stub.new 140 40
       r.closeRef.set true
       discard <| IdeilGui.run (Stub.backend r) #[] (root? := some proj)
       let log ← Stub.take r
       check "W2 IdeilGui.run on a folder with a session: the title shows the restored B.lean"
-        (log.any fun l => (l.splitOn "B.lean — IDEiL").length > 1) s!"{log.filter (·.startsWith "init")}"
+        (log.any fun l => (l.splitOn "B.lean — IDEiL").length > 1)
+            s!"{log.filter (·.startsWith "init")}"
       check "W2 IdeilGui.run: the session file still lists both tabs after the quit"
         (((← Ideil.Project.Session.loadFrom f rs).map (·.tabs.size)) == some 2) ""
       -- the menu: Reopen Session Tabs through pollMenu reopens a closed session tab
@@ -226,19 +246,24 @@ def run (check : Check) : IO Unit := do
     let p1 := { (gui "/w/proj" #[]) with sessionOn := true }
     let (p1, _) := update p1 (.app (.dirLoaded "/w/proj" #[("A.lean", false), ("B.lean", false)]))
     let (p2, pc2) := evs p1 (click sc.treeA.1 sc.treeA.2)
-    check "W2 script 1: the tree's A.lean row opens it" ((opens pc2).any (·.1 == "/w/proj/A.lean")) s!"{repr (opens pc2)}"
+    check "W2 script 1: the tree's A.lean row opens it" ((opens pc2).any (·.1 == "/w/proj/A.lean"))
+        s!"{repr (opens pc2)}"
     let p2 := (p2.openDoc (tdoc "/w/proj/A.lean")).ensureVisible
     let (p3, pc3) := evs p2 (click sc.treeB.1 sc.treeB.2)
-    check "W2 script 1: the tree's B.lean row opens it" ((opens pc3).any (·.1 == "/w/proj/B.lean")) s!"{repr (opens pc3)}"
+    check "W2 script 1: the tree's B.lean row opens it" ((opens pc3).any (·.1 == "/w/proj/B.lean"))
+        s!"{repr (opens pc3)}"
     let p3 := (p3.openDoc (tdoc "/w/proj/B.lean")).ensureVisible
     let (p4, _) := evs p3 (click sc.infoGlyph.1 sc.infoGlyph.2)
-    check "W2 script 1: the bar's infoview glyph shows the infoview" (p4.prefs.infoview && !p3.prefs.infoview) ""
+    check "W2 script 1: the bar's infoview glyph shows the infoview"
+        (p4.prefs.infoview && !p3.prefs.infoview) ""
     let (p5, _) := evs p4 [press sc.border.1 sc.border.2, mouse .drag sc.borderTo.1 sc.borderTo.2,
                            release sc.borderTo.1 sc.borderTo.2]
-    check "W2 script 1: the border drag gives the sidebar 36 columns" (p5.prefs.sidebarWidth == 36) s!"{p5.prefs.sidebarWidth}"
+    check "W2 script 1: the border drag gives the sidebar 36 columns" (p5.prefs.sidebarWidth == 36)
+        s!"{p5.prefs.sidebarWidth}"
     let o5 := Session.ofState p5
     check "W2 script 1: the session to save: A, B (active), infoview on, width 36"
       ((o5.map (·.tabs.size)) == some 2 && (o5.map (·.active)) == some 1 &&
-       (o5.map (·.infoview)) == some (some true) && (o5.map (·.sidebarWidth)) == some (some 36)) s!"{repr o5}"
+       (o5.map (·.infoview)) == some (some true) && (o5.map (·.sidebarWidth)) == some (some 36))
+       s!"{repr o5}"
 
 end W2Session

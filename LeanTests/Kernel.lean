@@ -20,7 +20,8 @@ def mkThm (name : Name) (type value : Expr) : Declaration :=
   .thmDecl { name, levelParams := [], type, value, all := [name] }
 
 def mkDefn (name : Name) (type value : Expr) : Declaration :=
-  .defnDecl { name, levelParams := [], type, value, hints := .abbrev, safety := .safe, all := [name] }
+  .defnDecl { name, levelParams := [], type, value, hints := .abbrev, safety := .safe, all :=
+                [name] }
 
 /-- A command environment as the elaborator would leave it with
 `debug.skipKernelTC`: the declaration added without any check. -/
@@ -46,7 +47,8 @@ def main : IO UInt32 := do
   if ok then pass := pass + 1 else fail := fail + 1
   -- 2. a well-typed theorem and def are accepted
   let good := mkThm `good (.const ``True []) (.const ``True.intro [])
-  let two := mkDefn `two (.const ``Nat []) (mkApp (.const ``Nat.succ []) (mkApp (.const ``Nat.succ []) (.const ``Nat.zero [])))
+  let two := mkDefn `two (.const ``Nat [])
+      (mkApp (.const ``Nat.succ []) (mkApp (.const ``Nat.succ []) (.const ``Nat.zero [])))
   let cmd1 ← addUnchecked header good
   let cmd2 ← addUnchecked cmd1 two
   let o ← Route.checkKernelEnvs header #[(0, cmd1), (1, cmd2)]
@@ -69,9 +71,12 @@ def main : IO UInt32 := do
   if ok then pass := pass + 1 else fail := fail + 1
   -- 5. verdict-line parsing
   let ok := Verify.parseAccepted? "con-leche: accepted 26 declarations (--verified)\n" == some 26 &&
-    Verify.parseReason "con-leche: not implemented yet: use of the sorryAx axiom in value of bad [at theorem bad, fold position 302] (--verified) t=0.1s" ==
+    Verify.parseReason
+        "con-leche: not implemented yet: use of the sorryAx axiom in value of bad [at theorem bad, fold position 302] (--verified) t=0.1s" ==
       "not implemented yet: use of the sorryAx axiom in value of bad" &&
-    Verify.parseFailingDecl? "con-leche: not implemented yet: use of the sorryAx axiom in value of bad [at theorem bad, fold position 302] (--verified) t=0.1s" == some `bad  -- E1b
+    -- E1b
+    Verify.parseFailingDecl?
+        "con-leche: not implemented yet: use of the sorryAx axiom in value of bad [at theorem bad, fold position 302] (--verified) t=0.1s" == some `bad
   report "verdict parsing" ok ""
   if ok then pass := pass + 1 else fail := fail + 1
   IO.println s!"kernel unit: {pass} passed, {fail} failed"

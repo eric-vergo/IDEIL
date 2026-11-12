@@ -23,13 +23,15 @@ def run (check : Check) : IO Unit := do
   let st := (PxTabs.strips s)[0]!
   let packed := (st.tabs.zip (st.tabs.extract 1 st.tabs.size)).all fun (a, b) => a.x + a.w == b.x
   let natural := st.tabs.all fun t => t.w == State.pxTabWidth s.uiMetrics (s.docs.getD t.i default)
-  check "V4 tabs: packed at their natural widths (VIS-006)" (packed && natural) s!"{st.tabs.map (·.w)}"
+  check "V4 tabs: packed at their natural widths (VIS-006)" (packed && natural)
+      s!"{st.tabs.map (·.w)}"
   let ok := st.tabs.all fun t =>
     [t.x + 1, t.x + t.w / 2, t.x + t.w - 26].all fun x =>
       match PxTabs.cellAt? s x (st.rect.y + 10) with
       | some (c, _) => (s.tabAt l.tabBar.x c) == some (t.i, false)
       | none => false
-  check "V4 tabs: a point anywhere on a packed tab (but its close button) → that tab's cells, not its ×" ok ""
+  check
+      "V4 tabs: a point anywhere on a packed tab (but its close button) → that tab's cells, not its ×" ok ""
   -- the hover pill: inset 2, radius 4, 6 % of the foreground over the strip
   let t3 := st.tabs[3]!
   let sh := { s with hoverPt := some (t3.x + 10, st.rect.y + 10) }
@@ -39,18 +41,23 @@ def run (check : Check) : IO Unit := do
   let g := s.pxGeom.get!
   let si := { s with pxGeom := some { g with titleInset := 80 } }
   check "V4 title: the traffic lights' inset moves ≡ ← → (VIS-010)"
-    ((PxTargets.find? si "title.menu").map (·.x) == some 88 && (PxTargets.find? s "title.menu").map (·.x) == some 8) ""
+    ((PxTargets.find? si "title.menu").map (·.x) == some 88 &&
+        (PxTargets.find? s "title.menu").map (·.x) == some 8) ""
   check "V4 title: the no-drag rectangles are the title row's items and the command center"
     ((PxTitle.noDrag si).size == 4 * ((PxTitle.items si).size + 1)) ""
   -- the inactive window's shell (VIS-021)
   let su := { s with pxGeom := some { g with focused := false } }
-  check "V4 shell: an inactive window's shell is the editor background (titleBar.inactiveBackground)"
-    ((PxFrame.cardOps su (layout su).px.get!)[0]? == some (.rect 0 0 1440 900 su.theme.editor.bg)) ""
+  check
+      "V4 shell: an inactive window's shell is the editor background (titleBar.inactiveBackground)"
+    ((PxFrame.cardOps su (layout su).px.get!)[0]? == some (.rect 0 0 1440 900 su.theme.editor.bg))
+        ""
   -- soft shadows (VIS-015): the palette's is one shadow op (xl: 20, 15 %)
   let (s1, _) := update s (.app (.command .palette))
-  check "V4 shadows: the palette has one soft shadow (blur 20)" ((PxPick.ops s1).any (· matches .shadow _ _ 600 _ _ 8 20 _)) ""
+  check "V4 shadows: the palette has one soft shadow (blur 20)"
+      ((PxPick.ops s1).any (· matches .shadow _ _ 600 _ _ 8 20 _)) ""
   -- the Problems rows in pixels (VIS-018)
-  let dg : Diag := { start := ⟨2, 4⟩, stop := ⟨2, 5⟩, severity := .error, message := "unknown identifier 'x'" }
+  let dg : Diag :=
+      { start := ⟨2, 4⟩, stop := ⟨2, 5⟩, severity := .error, message := "unknown identifier 'x'" }
   let sp := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .problems },
                      docs := s.docs.modify 0 fun d => { d with diagnostics := #[dg] } }
   let lp := layout sp
@@ -69,7 +76,8 @@ def run (check : Check) : IO Unit := do
   let (sw, _) := sw.openWelcome
   let ops := PxWelcome.ops sw
   check "V4 welcome: the title, the Start heading and the actions as links in the UI font"
-    (ops.any (· matches .text _ _ "IDEiL" 26 _ _ _) && ops.any (· matches .text _ _ "Start" 18 _ _ _) &&
+    (ops.any (· matches .text _ _ "IDEiL" 26 _ _ _) &&
+        ops.any (· matches .text _ _ "Start" 18 _ _ _) &&
      ops.any (· matches .text _ _ "Open Folder…" 13 _ _ _)) s!"{ops.size}"
   match (PxWelcome.area? sw).map (PxWelcome.placed sw) with
   | some pls =>
@@ -81,14 +89,17 @@ def run (check : Check) : IO Unit := do
   | none => check "V4 welcome: the page is shown" false ""
 
   -- F-12's hand-overs: overlays over a web page get holes, a failed page shows, the infoview yielding
-  let (sweb, _) := (V3Chrome.guiDocs 1440 900 #["/w/a.lean"]).openWebTab "http://127.0.0.1:9/" "Page"
+  let (sweb, _) :=
+      (V3Chrome.guiDocs 1440 900 #["/w/a.lean"]).openWebTab "http://127.0.0.1:9/" "Page"
   let lweb := layout sweb
   let (spal, _) := update sweb (.app (.command .palette))
   check "V4 web: the quick pick no longer hides the page; its box is an overlay hole"
-    (!(spal.webDrawsGroup (layout spal)).isEmpty && (PxChrome.overlayRects spal).any (fun r => some r == (PxPick.geo? spal).map (·.box))) ""
+    (!(spal.webDrawsGroup (layout spal)).isEmpty &&
+        (PxChrome.overlayRects spal).any (fun r => some r == (PxPick.geo? spal).map (·.box))) ""
   let stoast := { sweb with message := "Cannot load http://127.0.0.1:9/" }
   check "V4 web: the toast's box is an overlay hole (VIS-034)"
-    ((PxChrome.overlayRects stoast).any fun r => some r == ((PxDialog.toast? stoast).map (·.1))) s!"{lweb.text.w}"
+    ((PxChrome.overlayRects stoast).any fun r => some r == ((PxDialog.toast? stoast).map (·.1)))
+        s!"{lweb.text.w}"
   let sfail := match sweb.curWeb? with
     | some w => sweb.setWebTab { w with failed := true }
     | none => sweb

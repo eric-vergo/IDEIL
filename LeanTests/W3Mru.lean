@@ -21,7 +21,8 @@ open LeanTests.Support (Check evs)
 open LeanTests.Support.Mouse (click mouse press)
 
 private def tui : State :=
-  (State.ofDoc { buf := Buffer.ofString "def a := 1\ndef b := 2", doc := { path := "/w/a.lean" } } 80 24).ensureVisible
+  (State.ofDoc { buf := Buffer.ofString "def a := 1\ndef b := 2", doc := { path := "/w/a.lean" } }
+      80 24).ensureVisible
 
 private def pick? (s : State) : Option QuickPickState :=
   match s.overlay with | some (.quickPick q) => some q | _ => none
@@ -45,7 +46,8 @@ private def isSaveMru (c : Cmd) : Bool := match c with | .io (.saveCommandMru _)
 /-- The palette as it was before W3 (the empty-MRU case must stay byte-identical). -/
 private def oldItems (gui : Bool) : Array PickItem :=
   (Command.all.filter fun c => (gui || !c.guiOnly) && !c.hidden).map fun c =>
-    { label := c.title, detail := ", ".intercalate (KeyMap.shellKeysFor gui c).toList, action := .command c }
+    { label := c.title, detail := ", ".intercalate (KeyMap.shellKeysFor gui c).toList, action :=
+        .command c }
 
 /-- The cells `tests/gui/palette_mru_mouse.txt` presses (140×40, chrome on: the palette hangs
 under the command bar). -/
@@ -66,7 +68,8 @@ def run (check : Check) : IO Unit := do
     (Command.all.all fun c => Command.ofKey? c.key == some c) ""
   check "W3 keys: save / openThemeEditor / clearCommandMru / setLanguage"
     (Command.save.key == "save" && Command.openThemeEditor.key == "openThemeEditor" &&
-     Command.clearCommandMru.key == "clearCommandMru" && (Command.setLanguage "Lean 4").key == "setLanguage" &&
+     Command.clearCommandMru.key == "clearCommandMru" && (Command.setLanguage "Lean 4").key ==
+     "setLanguage" &&
      Command.ofKey? "setLanguage" == none && Command.ofKey? "nope" == none)
     s!"{Command.save.key} {(Command.setLanguage "Lean 4").key}"
   check "W3 noMru: setLanguage, clearCommandMru, palette, quit; not save"
@@ -74,7 +77,8 @@ def run (check : Check) : IO Unit := do
      Command.quit.noMru && !Command.save.noMru) ""
   -- 2. commandItems with an empty MRU is today's list
   check "W3 commandItems gui #[] unchanged (TUI and GUI)"
-    (QuickPick.commandItems false #[] == oldItems false && QuickPick.commandItems true #[] == oldItems true &&
+    (QuickPick.commandItems false #[] == oldItems false && QuickPick.commandItems true #[] ==
+        oldItems true &&
      QuickPick.commandItems == oldItems false) ""
   -- 3. MRU first, section labels, the ×
   let its := QuickPick.commandItems false #["toggleSidebar"]
@@ -84,7 +88,8 @@ def run (check : Check) : IO Unit := do
      ((its[0]?.bind (·.closeAction)) == some (.forgetMru "toggleSidebar")) &&
      ((its[1]?.map (·.detail.endsWith "other commands")) == some true) &&
      ((its[1]?.bind (·.closeAction)) == none) &&
-     its.size == (oldItems false).size && (its.filter (·.label == "View: Toggle Sidebar")).size == 1)
+     its.size == (oldItems false).size && (its.filter (·.label == "View: Toggle Sidebar")).size ==
+     1)
     s!"{(its.extract 0 2).map (fun i => (i.label, i.detail))}"
   check "W3 commandItems: unknown keys and GUI-only commands in the TUI are skipped"
     (QuickPick.commandItems false #["nope", "zoomIn"] == oldItems false) ""
@@ -94,16 +99,19 @@ def run (check : Check) : IO Unit := do
   let (p, _) := evs p ("Toggle Sidebar".toList.map fun c => .key (.char c))
   let (a, ac) := evs p [.key .enter]
   check "W3 palette accept: the key goes first, the save job is sent"
-    (a.commandMru == #["toggleSidebar"] && ac.contains (.io (.saveCommandMru #["toggleSidebar"]))) s!"{a.commandMru}"
+    (a.commandMru == #["toggleSidebar"] && ac.contains (.io (.saveCommandMru #["toggleSidebar"])))
+        s!"{a.commandMru}"
   let (a2, ac2) := evs { tui with mruOn := false } [.key (.fn 1)]
   let (a2, _) := evs a2 ("Toggle Sidebar".toList.map fun c => .key (.char c))
   let (a2, ac2') := evs a2 [.key .enter]
   check "W3 palette accept with mruOn off: recorded, nothing saved"
     (a2.commandMru == #["toggleSidebar"] && !(ac2 ++ ac2').any isSaveMru) ""
   let (m, mc) := on.menuCommand .save
-  check "W3 menuCommand .save records" (m.commandMru == #["save"] && mc.any isSaveMru) s!"{m.commandMru}"
+  check "W3 menuCommand .save records" (m.commandMru == #["save"] && mc.any isSaveMru)
+      s!"{m.commandMru}"
   let (k, kc) := evs on [.key (.ctrl 's')]
-  check "W3 a key-driven save does not record" (k.commandMru.isEmpty && !kc.any isSaveMru) s!"{k.commandMru}"
+  check "W3 a key-driven save does not record" (k.commandMru.isEmpty && !kc.any isSaveMru)
+      s!"{k.commandMru}"
   let (mp, _) := on.menuCommand .palette
   check "W3 View ▸ Command Palette… is not recorded" (mp.commandMru.isEmpty && (pick? mp).isSome) ""
   -- the 11th command pushes the oldest out
@@ -117,7 +125,8 @@ def run (check : Check) : IO Unit := do
   let (c1, _) := evs c0 ("Clear Recently".toList.map fun c => .key (.char c))
   let (c2, cc) := evs c1 [.key .enter]
   check "W3 Clear Recently Used: list empty, not recorded, palette reopened, saved"
-    (c2.commandMru.isEmpty && ((pick? c2).map (fun q => q.effMode == .commands && q.query.isEmpty)) == some true &&
+    (c2.commandMru.isEmpty &&
+        ((pick? c2).map (fun q => q.effMode == .commands && q.query.isEmpty)) == some true &&
      cc.contains (.io (.saveCommandMru #[])) &&
      (((pick? c2).map labels).getD #[])[0]? == some "File: Save") s!"{c2.commandMru}"
   -- 6. ranking: with the query `sa`, the MRU's save before saveAll
@@ -142,7 +151,8 @@ def run (check : Check) : IO Unit := do
   -- 8. the right-press menu: Clear recently used / Forget "<title>" / Close
   let (y1, _) := evs x0 [press (gx.x0 + 3) gx.firstItem .right]
   check "W3 right press on an MRU row: Clear recently used, Forget \"Redraw Screen\", Close"
-    (menuTitles y1 == #["Clear recently used", "Forget \"Redraw Screen\"", "Close"]) s!"{menuTitles y1}"
+    (menuTitles y1 == #["Clear recently used", "Forget \"Redraw Screen\"", "Close"])
+        s!"{menuTitles y1}"
   let (y1b, _) := evs x0 [press (gx.x0 + 3) (gx.firstItem + 3) .right]
   check "W3 right press on another row: Clear recently used, Close"
     (menuTitles y1b == #["Clear recently used", "Close"]) s!"{menuTitles y1b}"
@@ -166,10 +176,12 @@ def run (check : Check) : IO Unit := do
   check "W3 Color Theme pick accept is not recorded" tp1.commandMru.isEmpty s!"{tp1.commandMru}"
   -- 11. the commands file: parse, path, round trip
   check "W3 commandsPathFor: sibling of the config file"
-    (Ideil.Project.Config.commandsPathFor "/tmp/x/config" == ("/tmp/x/commands" : System.FilePath)) ""
+    (Ideil.Project.Config.commandsPathFor "/tmp/x/config" == ("/tmp/x/commands" : System.FilePath))
+        ""
   check "W3 parseCommands: known keys, no duplicates, at most 10"
     (Ideil.Project.Config.parseCommands "save\nnope\n save \nredraw\n\n" == #["save", "redraw"] &&
-     (Ideil.Project.Config.parseCommands (String.join ((Command.all.extract 0 15).toList.map (·.key ++ "\n")))).size == 10) ""
+     (Ideil.Project.Config.parseCommands
+       (String.join ((Command.all.extract 0 15).toList.map (·.key ++ "\n")))).size == 10) ""
   let tmp := ((← IO.getEnv "TMPDIR").getD "/tmp")
   let dir : System.FilePath := (tmp : System.FilePath) / s!"ideil-w3-{← IO.monoNanosNow}"
   try
@@ -182,7 +194,8 @@ def run (check : Check) : IO Unit := do
   finally
     try IO.FS.removeDirAll dir catch _ => pure ()
   check "W3 commandsPath: none while the test main disables config files"
-    ((← Ideil.Project.Config.commandsPath).isNone && (← Ideil.Project.Config.loadCommands).isEmpty &&
+    ((← Ideil.Project.Config.commandsPath).isNone &&
+        (← Ideil.Project.Config.loadCommands).isEmpty &&
      !(← Ideil.Project.Config.saveCommands #["save"])) ""
   -- 12. the GUI script's cells (tests/gui/palette_mru_mouse.txt), pinned here
   let sc : ScriptCells := {}
@@ -215,18 +228,21 @@ def run (check : Check) : IO Unit := do
     match s.overlay with | some (.contextMenu m) => m.rowAt c.1 c.2 | _ => none
   check "W3 script: Redraw recorded; right press on row 0: Forget at its cell"
     (s5.commandMru == #["redraw"] && mrow sc.menuForget s7 == some 1 &&
-     menuTitles s7 == #["Clear recently used", "Forget \"Redraw Screen\"", "Close"]) s!"{menuTitles s7} {mrow sc.menuForget s7}"
+     menuTitles s7 == #["Clear recently used", "Forget \"Redraw Screen\"", "Close"])
+     s!"{menuTitles s7} {mrow sc.menuForget s7}"
   let (s8, _) := evs s7 (click sc.menuForget.1 sc.menuForget.2)
   let (s9, _) := evs s8 (click sc.redrawRow.1 sc.redrawRow.2)
   let (s10, _) := s9.menuCommand .palette
   let (s11, _) := evs s10 (click sc.row0.1 sc.row0.2 .right)
   check "W3 script: Forget reopened the palette empty; Redraw again; Clear at its cell"
-    (s8.commandMru.isEmpty && (pick? s8).isSome && s9.commandMru == #["redraw"] && mrow sc.menuClear s11 == some 0) ""
+    (s8.commandMru.isEmpty && (pick? s8).isSome && s9.commandMru == #["redraw"] &&
+        mrow sc.menuClear s11 == some 0) ""
   let (s12, _) := evs s11 (click sc.menuClear.1 sc.menuClear.2)
   let q12 := (pick? s12).getD default
   let (s13, _) := evs s12 (click sc.outside.1 sc.outside.2)
   check "W3 script: Clear reopened the palette, no section label; outside closes"
-    (s12.commandMru.isEmpty && (pick? s12).isSome && !(q12.items.any (·.detail.endsWith "recently used")) &&
+    (s12.commandMru.isEmpty && (pick? s12).isSome &&
+        !(q12.items.any (·.detail.endsWith "recently used")) &&
      !(q12.items.any (·.detail.endsWith "other commands")) && s13.overlay.isNone) ""
   match Script.parse "menu View Command Palette…" with
   | .ok steps => check "W3 script parse: menu View Command Palette…" (steps == #[.input #[.app (.command .palette)]]) ""

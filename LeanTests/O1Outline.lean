@@ -64,24 +64,33 @@ def run (check : Check) : IO Unit := do
   check "O1 scanner: features.lean gives the engine's outline (names, kinds, depths, ranges)"
     (mine == theirs) s!"{mine}\nvs\n{theirs}"
   -- 2. nesting, named / anonymous sections, `end` matching
-  let nest := syms "namespace A.B\ndef x := 1\nend A.B\nnamespace C\nsection\ntheorem t : True := trivial\nend\nsection S\nnamespace D\ndef y := 2\nend D\nend S\nend C\ndef z := 3\n"
+  let nest := syms
+      "namespace A.B\ndef x := 1\nend A.B\nnamespace C\nsection\ntheorem t : True := trivial\nend\nsection S\nnamespace D\ndef y := 2\nend D\nend S\nend C\ndef z := 3\n"
   check "O1 scanner: namespace / section nesting and end matching"
     (shape nest == [("A.B", "namespace", 0), ("x", "declaration", 1), ("C", "namespace", 0),
-      ("<section>", "section", 1), ("t", "declaration", 2), ("S", "namespace", 1), ("D", "namespace", 2),
+      ("<section>", "section", 1), ("t", "declaration", 2), ("S", "namespace", 1),
+      ("D", "namespace", 2),
       ("y", "declaration", 3), ("z", "declaration", 0)] &&
-     (nest[0]!).range.2 == ⟨2, 7⟩ && (nest[2]!).range.2 == ⟨12, 5⟩ && (nest[3]!).range == (⟨4, 0⟩, ⟨6, 3⟩))
+     (nest[0]!).range.2 == ⟨2, 7⟩ && (nest[2]!).range.2 == ⟨12, 5⟩ && (nest[3]!).range ==
+     (⟨4, 0⟩, ⟨6, 3⟩))
     s!"{shape nest} {nest.map (fmtRange ·.range)}"
   let multi := syms "namespace A\nnamespace B\ndef x := 1\nend A.B\ndef y := 2\n"
   check "O1 scanner: `end A.B` closes two namespaces"
-    (shape multi == [("A", "namespace", 0), ("B", "namespace", 1), ("x", "declaration", 2), ("y", "declaration", 0)] &&
+    (shape multi ==
+        [("A", "namespace", 0), ("B", "namespace", 1), ("x", "declaration", 2),
+          ("y", "declaration", 0)] &&
      (multi[0]!).range.2 == ⟨3, 7⟩) s!"{shape multi}"
   let unclosed := syms "namespace Open\ndef a := 1\n\n-- trailing comment\n"
-  check "O1 scanner: an unclosed namespace runs to the end of the file, a declaration to its last token"
-    ((unclosed[0]!).range.2 == ⟨3, 19⟩ && (unclosed[1]!).range.2 == ⟨1, 10⟩) s!"{unclosed.map (fmtRange ·.range)}"
+  check
+      "O1 scanner: an unclosed namespace runs to the end of the file, a declaration to its last token"
+    ((unclosed[0]!).range.2 == ⟨3, 19⟩ && (unclosed[1]!).range.2 == ⟨1, 10⟩)
+        s!"{unclosed.map (fmtRange ·.range)}"
   -- 3. modifiers and attributes
-  let mods := syms "private noncomputable def a := 1\n@[simp, reducible] protected abbrev b := 2\npartial def c : Nat → Nat := c\nunsafe def d := 3\nscoped instance instE : Inhabited Nat := ⟨0⟩\nclass inductive F | mk\ninstance (priority := low) instG : Inhabited Nat := ⟨1⟩\nnonrec theorem h : True := trivial\nopaque o : Nat\naxiom ax : False\nstructure St where\n  x : Nat\nclass Cl (α : Type) where\n  op : α\ninductive Ind\n  | a | b\nlemma l : True := trivial\nexample : True := trivial\ninstance : Inhabited Bool where\n  default := true\ncoinductive Co : Prop\n"
+  let mods := syms
+      "private noncomputable def a := 1\n@[simp, reducible] protected abbrev b := 2\npartial def c : Nat → Nat := c\nunsafe def d := 3\nscoped instance instE : Inhabited Nat := ⟨0⟩\nclass inductive F | mk\ninstance (priority := low) instG : Inhabited Nat := ⟨1⟩\nnonrec theorem h : True := trivial\nopaque o : Nat\naxiom ax : False\nstructure St where\n  x : Nat\nclass Cl (α : Type) where\n  op : α\ninductive Ind\n  | a | b\nlemma l : True := trivial\nexample : True := trivial\ninstance : Inhabited Bool where\n  default := true\ncoinductive Co : Prop\n"
   check "O1 scanner: declarations with modifiers / attributes, all keywords"
-    (mods.map (·.name) == #["a", "b", "c", "d", "instE", "F", "instG", "h", "o", "ax", "St", "Cl", "Ind", "l",
+    (mods.map (·.name) ==
+        #["a", "b", "c", "d", "instE", "F", "instG", "h", "o", "ax", "St", "Cl", "Ind", "l",
       "example", "instance : Inhabited Bool ", "Co"] && mods.all (·.kind == "declaration") && mods.all (·.depth == 0))
     s!"{mods.map (·.name)}"
   check "O1 scanner: the range starts at the first modifier / attribute, the selection is the name"
@@ -92,7 +101,8 @@ def run (check : Check) : IO Unit := do
     (shape ns == [("<section>", "section", 0), ("a", "declaration", 1), ("Pub", "namespace", 0)] &&
      (ns[0]!).range.1 == ⟨0, 0⟩ && (ns[2]!).range.1 == ⟨3, 0⟩) s!"{shape ns}"
   -- 4. comments, strings, doc comments
-  let cs := syms ("-- def fake1 := 0\n/- def fake2 := 0 -/\n/- outer /- nested -/\ntheorem fake3 : True := trivial\n-/\n" ++
+  let cs := syms
+      ("-- def fake1 := 0\n/- def fake2 := 0 -/\n/- outer /- nested -/\ntheorem fake3 : True := trivial\n-/\n" ++
     "/-- doc mentioning\ntheorem fake4 : True := trivial\n-/\ndef real1 : String :=\n  \"line one\ndef fake5 := 0\"\n" ++
     "def real2 : Char := '\"'\ndef real3 := r#\"raw \"\ndef fake6\"#\ndef real4 := s!\"a{1}b\" -- def fake7\n" ++
     "/-! module doc\ndef fake8 := 0 -/\ndef real5 := 1 /- def fake9 -/\n  def' := 2\n")
@@ -102,10 +112,14 @@ def run (check : Check) : IO Unit := do
     ((cs[0]!).range.1 == ⟨5, 0⟩ && (cs[0]!).selection.1 == ⟨8, 4⟩ && (cs[0]!).range.2 == ⟨10, 15⟩)
     s!"{fmtRange (cs[0]!).range}"
   -- 5. mutual
-  let mu := syms "namespace M\nmutual\n  def even : Nat → Bool\n    | 0 => true\n    | n+1 => odd n\n  def odd : Nat → Bool\n    | 0 => false\n    | n+1 => even n\nend\ndef after := 1\nend M\n"
-  check "O1 scanner: mutual blocks list their declarations; their `end` does not close the namespace"
-    (shape mu == [("M", "namespace", 0), ("even", "declaration", 1), ("odd", "declaration", 1), ("after", "declaration", 1)] &&
-     (mu[0]!).range.2 == ⟨10, 5⟩ && (mu[1]!).range.2 == ⟨4, 18⟩) s!"{shape mu} {mu.map (fmtRange ·.range)}"
+  let mu := syms
+      "namespace M\nmutual\n  def even : Nat → Bool\n    | 0 => true\n    | n+1 => odd n\n  def odd : Nat → Bool\n    | 0 => false\n    | n+1 => even n\nend\ndef after := 1\nend M\n"
+  check
+      "O1 scanner: mutual blocks list their declarations; their `end` does not close the namespace"
+    (shape mu == [("M", "namespace", 0), ("even", "declaration", 1), ("odd", "declaration", 1),
+          ("after", "declaration", 1)] &&
+     (mu[0]!).range.2 == ⟨10, 5⟩ && (mu[1]!).range.2 == ⟨4, 18⟩)
+     s!"{shape mu} {mu.map (fmtRange ·.range)}"
   -- 5b. WP5-O1b: merging the scanner's declarations into the engine's answer
   -- (the server lists nothing inside `mutual` and not Mathlib's `lemma`; the engine rows below
   -- are what Lean 4.35's server answers for these texts)
@@ -113,12 +127,14 @@ def run (check : Check) : IO Unit := do
   let muM := Outline.mergeLean muEng mu
   check "O1b merge: `mutual` declarations kept, in source order, depth from the enclosing namespace"
     (shape muM == shape mu && muM[1]! == mu[1]! && muM[2]! == mu[2]!) s!"{shape muM}"
-  let lt := syms "namespace N\nlemma l1 : True := trivial\ntheorem t : True := trivial\nsection\n@[simp] lemma l2 : 1 = 1 := rfl\nend\nend N\nlemma top : True := trivial\n"
+  let lt := syms
+      "namespace N\nlemma l1 : True := trivial\ntheorem t : True := trivial\nsection\n@[simp] lemma l2 : 1 = 1 := rfl\nend\nend N\nlemma top : True := trivial\n"
   let ltEng := lt.filter (·.name != "l1") |>.filter (·.name != "l2") |>.filter (·.name != "top")
   let ltM := Outline.mergeLean ltEng lt
   check "O1b merge: `lemma`s kept (inside a namespace, an anonymous section, and at the top level)"
     (shape ltEng == [("N", "namespace", 0), ("t", "declaration", 1), ("<section>", "section", 1)] &&
-     shape ltM == [("N", "namespace", 0), ("l1", "declaration", 1), ("t", "declaration", 1), ("<section>", "section", 1),
+     shape ltM == [("N", "namespace", 0), ("l1", "declaration", 1), ("t", "declaration", 1),
+       ("<section>", "section", 1),
       ("l2", "declaration", 2), ("top", "declaration", 0)]) s!"{shape ltM}"
   -- depth comes from the engine rows, not the scanner's: an engine namespace one level deeper
   let deeper := ltEng.map fun x => if x.name == "N" then x else { x with depth := x.depth + 1 }
@@ -129,7 +145,8 @@ def run (check : Check) : IO Unit := do
     s!"{(Outline.mergeLean deeper lt).toList.map (fun x => (x.name, x.depth))}"
   -- no duplicates: the same outline, an engine name printed differently on the same line, and a
   -- range that starts earlier (`open … in`, doc comments) all count as listed
-  check "O1b merge: an engine answer listing everything is kept as is" (Outline.mergeLean lt lt == lt) ""
+  check "O1b merge: an engine answer listing everything is kept as is"
+      (Outline.mergeLean lt lt == lt) ""
   let renamed := mods.map fun x => if x.name.startsWith "instance" then { x with name := "instance : Inhabited Bool" } else x
   check "O1b merge: a declaration on the same name line is not added twice (instance names)"
     (Outline.mergeLean renamed mods == renamed) ""
@@ -140,17 +157,22 @@ def run (check : Check) : IO Unit := do
      (Outline.mergeLean (shifted.filter (·.name != "l1")) lt (byLine := false)).size == lt.size) ""
   check "O1b merge: an empty scanner outline or no extra rows leave the engine's rows unchanged"
     (Outline.mergeLean ltEng #[] == ltEng &&
-     shape (Outline.mergeLean #[] lt) == [("l1", "declaration", 0), ("t", "declaration", 0), ("l2", "declaration", 0), ("top", "declaration", 0)])
+     shape (Outline.mergeLean #[] lt) ==
+     [("l1", "declaration", 0), ("t", "declaration", 0), ("l2", "declaration", 0),
+       ("top", "declaration", 0)])
     s!"{shape (Outline.mergeLean #[] lt)}"
   -- 6. columns are codepoints; `open … in`, `#check` end a declaration; a tactic `open` does not
-  let uc := syms "/-- α β γ -/ theorem t₁.α' : (0 : Nat) = 0 := rfl\nopen Nat in\ntheorem u : True := by\n  open Nat in trivial\n#check u\n"
+  let uc := syms
+      "/-- α β γ -/ theorem t₁.α' : (0 : Nat) = 0 := rfl\nopen Nat in\ntheorem u : True := by\n  open Nat in trivial\n#check u\n"
   check "O1 scanner: codepoint columns, dotted unicode names, other commands end a declaration"
     (uc.map (·.name) == #["t₁.α'", "u"] && (uc[0]!).selection == (⟨0, 21⟩, ⟨0, 26⟩) &&
      (uc[0]!).range.2 == ⟨0, 49⟩ && (uc[1]!).range.2 == ⟨3, 21⟩) s!"{repr uc}"
-  check "O1 scanner: empty input, no commands" ((syms "").isEmpty && (syms "-- only a comment\n  x + y\n").isEmpty) ""
+  check "O1 scanner: empty input, no commands"
+      ((syms "").isEmpty && (syms "-- only a comment\n  x + y\n").isEmpty) ""
   -- WP5-O1b: the server's range of `u` starts at `open Nat in`
   let earlier := uc.map fun x => if x.name == "u" then { x with range := (⟨1, 0⟩, x.range.2) } else x
-  check "O1b merge: an engine range starting at `open … in` still matches" (Outline.mergeLean earlier uc == earlier) ""
+  check "O1b merge: an engine range starting at `open … in` still matches"
+      (Outline.mergeLean earlier uc == earlier) ""
   -- 7. timing: 50k lines (the template of `50k first frame` in LeanTests/Unit.lean)
   let t := (← IO.monoMsNow) % 2
   let tmpl : Array String := #[
@@ -168,17 +190,21 @@ def run (check : Check) : IO Unit := do
   let t1 ← IO.monoMsNow
   IO.println s!"O1 syntactic Lean outline: 50k lines, {bs.size} symbols in {t1 - t0} ms"
   -- 150 ms: the M2 Ultra convention for a full pass over 50k lines (docs/decisions/mac-m2-ultra-timing.md)
-  check "O1 scanner: 50k lines < 150 ms" (t1 - t0 < 150 && bs.size == (big.size + 1) / 2) s!"{t1 - t0} ms, {bs.size} symbols"
+  check "O1 scanner: 50k lines < 150 ms" (t1 - t0 < 150 && bs.size == (big.size + 1) / 2)
+      s!"{t1 - t0} ms, {bs.size} symbols"
   -- 8. the external engine's answer decoding
   let fm := Lean.FileMap.ofString "namespace A\ndef x := 1\nend A\n"
-  let hier := Lean.Json.parse "[{\"name\":\"A\",\"kind\":3,\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":2,\"character\":5}},\"selectionRange\":{\"start\":{\"line\":0,\"character\":10},\"end\":{\"line\":0,\"character\":11}},\"children\":[{\"name\":\"x\",\"kind\":6,\"range\":{\"start\":{\"line\":1,\"character\":0},\"end\":{\"line\":1,\"character\":10}},\"selectionRange\":{\"start\":{\"line\":1,\"character\":4},\"end\":{\"line\":1,\"character\":5}}}]},{\"name\":\"<section>\",\"kind\":3,\"range\":{\"start\":{\"line\":2,\"character\":0},\"end\":{\"line\":2,\"character\":5}},\"selectionRange\":{\"start\":{\"line\":2,\"character\":0},\"end\":{\"line\":2,\"character\":5}}}]"
-  let flat := Lean.Json.parse "[{\"name\":\"x\",\"kind\":12,\"location\":{\"uri\":\"file:///a.lean\",\"range\":{\"start\":{\"line\":1,\"character\":0},\"end\":{\"line\":1,\"character\":10}}}},{\"name\":\"A\",\"kind\":3,\"location\":{\"uri\":\"file:///a.lean\",\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":2,\"character\":5}}}}]"
+  let hier := Lean.Json.parse
+      "[{\"name\":\"A\",\"kind\":3,\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":2,\"character\":5}},\"selectionRange\":{\"start\":{\"line\":0,\"character\":10},\"end\":{\"line\":0,\"character\":11}},\"children\":[{\"name\":\"x\",\"kind\":6,\"range\":{\"start\":{\"line\":1,\"character\":0},\"end\":{\"line\":1,\"character\":10}},\"selectionRange\":{\"start\":{\"line\":1,\"character\":4},\"end\":{\"line\":1,\"character\":5}}}]},{\"name\":\"<section>\",\"kind\":3,\"range\":{\"start\":{\"line\":2,\"character\":0},\"end\":{\"line\":2,\"character\":5}},\"selectionRange\":{\"start\":{\"line\":2,\"character\":0},\"end\":{\"line\":2,\"character\":5}}}]"
+  let flat := Lean.Json.parse
+      "[{\"name\":\"x\",\"kind\":12,\"location\":{\"uri\":\"file:///a.lean\",\"range\":{\"start\":{\"line\":1,\"character\":0},\"end\":{\"line\":1,\"character\":10}}}},{\"name\":\"A\",\"kind\":3,\"location\":{\"uri\":\"file:///a.lean\",\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":2,\"character\":5}}}}]"
   let dec (j : Except String Lean.Json) := match j with
     | .ok j => (Ideil.Engine.External.symbolsOfJson fm j).toList.map fun x =>
       (x.name, EngineBridge.symbolKindName x.kind, x.depth, x.selection.start.col)
     | .error _ => []
   check "O1 external: hierarchical DocumentSymbol[] (kinds and depths as the embedded engine)"
-    (dec hier == [("A", "namespace", 0, 10), ("x", "declaration", 1, 4), ("<section>", "section", 0, 0)]) s!"{dec hier}"
+    (dec hier == [("A", "namespace", 0, 10), ("x", "declaration", 1, 4),
+          ("<section>", "section", 0, 0)]) s!"{dec hier}"
   check "O1 external: flat SymbolInformation[] (depth from range containment)"
     (dec flat == [("A", "namespace", 0, 0), ("x", "declaration", 1, 0)]) s!"{dec flat}"
   check "O1 external: anything else is no outline"
@@ -188,11 +214,13 @@ def run (check : Check) : IO Unit := do
   let base : State := { State.ofDoc { doc := { path := "/w/Demo.lean" }, buf := Buffer.ofString txt } 140 40 with isGui := true }
   let base := (base.withBar none none).withChrome none
   let base := { base with prefs := { base.prefs with sidebar := true }, engineLabel := "external ✓" }
-  let scrText (s : State) : String := "\n".intercalate ((List.range 40).map (render s 140 40).rowText)
+  let scrText (s : State) : String :=
+      "\n".intercalate ((List.range 40).map (render s 140 40).rowText)
   let has (s : State) (t : String) : Bool := ((scrText s).splitOn t).length > 1
   let (s1, _) := update base (.tick 1)
   check "O1 state: the syntactic outline at once under the external engine, the request still made"
-    (shape s1.cur.symbols == [("Demo", "namespace", 0), ("one", "declaration", 1), ("one_eq", "declaration", 1)] &&
+    (shape s1.cur.symbols ==
+        [("Demo", "namespace", 0), ("one", "declaration", 1), ("one_eq", "declaration", 1)] &&
      s1.cur.symbolsSyn && s1.cur.symbolsGot.isNone && (s1.navReq?.map (·.kind)) == some .symbols &&
      has s1 "{} Demo" && has s1 "ƒ one_eq" && !has s1 "(symbols unavailable)")
     s!"{shape s1.cur.symbols} {s1.cur.symbolsGot} {repr (s1.navReq?.map (·.kind))}"
@@ -205,12 +233,16 @@ def run (check : Check) : IO Unit := do
   check "O1 state: an equivalent engine answer replaces it with the same rows (no flicker)"
     (s3.cur.symbols == eng && !s3.cur.symbolsSyn && s3.cur.symbolsGot == some s3.cur.editGen &&
      (List.range 40).all fun r => (render s3 140 40).rowText r == (render s2 140 40).rowText r) ""
-  let other : Array UISymbol := #[{ name := "fromEngine", kind := "declaration", selection := (⟨2, 4⟩, ⟨2, 7⟩), depth := 0, range := (⟨2, 0⟩, ⟨2, 18⟩) }]
+  let other : Array UISymbol :=
+      #[{ name := "fromEngine", kind := "declaration", selection := (⟨2, 4⟩, ⟨2, 7⟩), depth :=
+            0, range := (⟨2, 0⟩, ⟨2, 18⟩) }]
   let (s3b, _) := update (s2.applyEngineUpdate { symbols := some (id, other) }) (.tick 3)
   -- WP5-O1b: the engine's rows win (`fromEngine` on `one`'s line), scanner-only declarations stay
   let otherM := other.push { (s1.cur.symbols[2]!) with depth := 0 }
-  check "O1b state: a different engine answer: its rows plus the declarations only the scanner found"
-    (s3b.cur.symbols == otherM && !s3b.cur.symbolsSyn && has s3b "ƒ fromEngine" && has s3b "ƒ one_eq")
+  check
+      "O1b state: a different engine answer: its rows plus the declarations only the scanner found"
+    (s3b.cur.symbols == otherM && !s3b.cur.symbolsSyn && has s3b "ƒ fromEngine" &&
+        has s3b "ƒ one_eq")
     s!"{shape s3b.cur.symbols}"
   -- an edit after the engine answered: the engine's outline stays until the next answer (F-12,
   -- QA8-101: as far as the current text still has its rows; `fromEngine` above would go)
@@ -223,35 +255,43 @@ def run (check : Check) : IO Unit := do
   let (s5, _) := update (s2.applyEngineUpdate { symbols := some (id, noLemma) }) (.tick 3)
   check "O1b state: a declaration missing from the engine answer stays, nothing flickers"
     (shape s5.cur.symbols == shape s1.cur.symbols && !s5.cur.symbolsSyn &&
-     (List.range 40).all fun r => (render s5 140 40).rowText r == (render s2 140 40).rowText r) s!"{shape s5.cur.symbols}"
+     (List.range 40).all fun r => (render s5 140 40).rowText r == (render s2 140 40).rowText r)
+     s!"{shape s5.cur.symbols}"
   -- an answer to a request for an older text (lines moved): matched by name, no duplicate rows
   let moved := noLemma.map (shiftLines 3)
   let s2old := s2.modifyDoc fun d => { d with symbolsAsk := some (id, d.editGen + 7, 0) }
   let (s6, _) := update (s2old.applyEngineUpdate { symbols := some (id, moved) }) (.tick 3)
   check "O1b state: an answer for an older text adds only names it lacks"
-    ((s6.cur.symbols.map (·.name)).qsort (· < ·) == #["Demo", "one", "one_eq"]) s!"{shape s6.cur.symbols}"
+    ((s6.cur.symbols.map (·.name)).qsort (· < ·) == #["Demo", "one", "one_eq"])
+        s!"{shape s6.cur.symbols}"
   -- read-only and engine off: the syntactic outline, no request
   let ro := base.modifyDoc fun d => { d with readOnly := true }
-  check "O1 state: read-only before the scan says (symbols unavailable)" (has ro "(symbols unavailable)") ""
+  check "O1 state: read-only before the scan says (symbols unavailable)"
+      (has ro "(symbols unavailable)") ""
   let (ro1, _) := update ro (.tick 1)
   check "O1 state: read-only tab gets the syntactic outline, no engine request"
-    (ro1.cur.symbols.size == 3 && ro1.navReq?.isNone && has ro1 "ƒ one" && !has ro1 "(symbols unavailable)") ""
+    (ro1.cur.symbols.size == 3 && ro1.navReq?.isNone && has ro1 "ƒ one" &&
+        !has ro1 "(symbols unavailable)") ""
   let off := { base with engineLabel := "engine: off" }
   let (off1, _) := update off (.tick 1)
-  check "O1 state: engine off shows the syntactic outline" (off1.cur.symbols.size == 3 && has off1 "ƒ one") ""
+  check "O1 state: engine off shows the syntactic outline"
+      (off1.cur.symbols.size == 3 && has off1 "ƒ one") ""
   let emptyRo := (({ State.ofDoc { doc := { path := "/w/E.lean" }, buf := Buffer.ofString "-- nothing\n" } 140 40 with isGui := true }.withBar none none).withChrome none)
   let emptyRo := { emptyRo with prefs := { emptyRo.prefs with sidebar := true } }.modifyDoc fun d => { d with readOnly := true }
   let (er1, _) := update emptyRo (.tick 1)
-  check "O1 state: a read-only Lean tab without symbols says (no symbols)" (has er1 "(no symbols)" && !has er1 "unavailable") ""
+  check "O1 state: a read-only Lean tab without symbols says (no symbols)"
+      (has er1 "(no symbols)" && !has er1 "unavailable") ""
   -- Ctrl-T lists the syntactic outline before the answer, and keeps it on an empty answer
   let ct := s1.openOutline
   let labels (s : State) : List String := match s.overlay with
     | some (.quickPick q) => q.filtered.toList.map fun (p : Nat × Nat) => ((q.items[p.1]?).map PickItem.label).getD ""
     | _ => []
-  check "O1 state: Ctrl-T lists the syntactic outline at once" (labels ct == ["Demo", "  one", "  one_eq"]) s!"{labels ct}"
+  check "O1 state: Ctrl-T lists the syntactic outline at once"
+      (labels ct == ["Demo", "  one", "  one_eq"]) s!"{labels ct}"
   let ctId := (ct.navReq?.map (·.id)).getD 0
   let (ct2, _) := update (ct.applyEngineUpdate { symbols := some (ctId, #[]) }) (.tick 2)
-  check "O1 state: Ctrl-T keeps it on an empty answer" (labels ct2 == ["Demo", "  one", "  one_eq"]) s!"{labels ct2}"
+  check "O1 state: Ctrl-T keeps it on an empty answer" (labels ct2 == ["Demo", "  one", "  one_eq"])
+      s!"{labels ct2}"
   let (ct3, _) := update (ct2.applyEngineUpdate { symbols := some (ctId, noLemma) }) (.tick 3)
   check "O1b state: Ctrl-T lists the merged outline (a declaration the engine omits stays)"
     (labels ct3 == ["Demo", "  one", "  one_eq"]) s!"{labels ct3}"
@@ -264,6 +304,7 @@ def run (check : Check) : IO Unit := do
   let b2 := RunChrome.kick ({ b1 with nowMs := 1100 }.modifyDoc fun d => { d with editGen := d.editGen + 1 })
   let b3 := RunChrome.kick { b2 with nowMs := 1300 }
   check "O1 state: a file over 10000 lines is re-scanned at most every 250 ms"
-    (b1.cur.symbols.size == 12000 && b2.cur.symbolsSynAt == some (0, 1000) && b3.cur.symbolsSynAt == some (1, 1300)) s!"{b2.cur.symbolsSynAt} {b3.cur.symbolsSynAt}"
+    (b1.cur.symbols.size == 12000 && b2.cur.symbolsSynAt == some (0, 1000) && b3.cur.symbolsSynAt ==
+        some (1, 1300)) s!"{b2.cur.symbolsSynAt} {b3.cur.symbolsSynAt}"
 
 end O1Outline

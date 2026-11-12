@@ -105,8 +105,10 @@ def errors : Array (String × String) := #[
   ("(", "missing )"), ("a)", "unmatched )"), ("[a", "missing ]"), ("*a", "nothing to repeat"),
   ("a**", "nothing to repeat"), ("a\\", "trailing \\"), ("[z-a]", "bad range z-a"),
   ("\\1", "backreferences are not supported"), ("(a)\\1", "backreferences are not supported"),
-  ("(?=a)", "lookahead is not supported"), ("(?<n>a)", "lookbehind and named groups are not supported"),
-  ("a{3,1}", "bad repeat 3,1"), ("a{1001}", "repeat count over 1000"), ("\\p{L}", "unknown escape \\p"),
+  ("(?=a)", "lookahead is not supported"),
+  ("(?<n>a)", "lookbehind and named groups are not supported"),
+  ("a{3,1}", "bad repeat 3,1"), ("a{1001}", "repeat count over 1000"),
+  ("\\p{L}", "unknown escape \\p"),
   ("\\xZZ", "bad \\x escape"), ("^*", "nothing to repeat"), ("{2}", "nothing to repeat"),
   ("(?x)", "bad (? group"), ("((a{1000}){1000}){1000}", "pattern too large")]
 
@@ -140,7 +142,8 @@ def run (check : Check) : IO Unit := do
   let some r := (Regex.compile "(\\w+)=(\\d+)?" true).toOption | check "A3 regex compile" false ""
   let ms := r.allMatches "a=1 b="
   check "A3 regex: groups, an unmatched group is none"
-    (ms.map (·.groups) == #[#[some "a=1", some "a", some "1"], #[some "b=", some "b", none]]) s!"{repr ms}"
+    (ms.map (·.groups) == #[#[some "a=1", some "a", some "1"], #[some "b=", some "b", none]])
+        s!"{repr ms}"
   let exp (pat line repl : String) : String :=
     match Regex.compile pat true with
     | .ok r => ((r.allMatches line)[0]?.map fun m => r.expand m repl).getD "<no match>"
@@ -160,17 +163,23 @@ def run (check : Check) : IO Unit := do
   let ww (pat line : String) : Array (Nat × Nat) :=
     match Regex.compile pat true (wholeWord := true) with | .ok r => r.findAll line | .error _ => #[]
   check "A3 whole word: `_` and `'` continue an identifier, `.` does not"
-    (ww "foo" "foo_bar foo' x.foo foo" == #[(15, 18), (19, 22)]) s!"{ww "foo" "foo_bar foo' x.foo foo"}"
-  check "A3 whole word: a match starting with a non-identifier character" (ww "\\.foo" "x.foo" == #[(1, 5)]) ""
+    (ww "foo" "foo_bar foo' x.foo foo" == #[(15, 18), (19, 22)])
+        s!"{ww "foo" "foo_bar foo' x.foo foo"}"
+  check "A3 whole word: a match starting with a non-identifier character"
+      (ww "\\.foo" "x.foo" == #[(1, 5)]) ""
   check "A3 whole word: subscripts and Greek are identifier characters"
     (ww "x" "x₁ αx x" == #[(6, 7)]) s!"{ww "x" "x₁ αx x"}"
-  check "A3 whole word: \\w+ takes whole identifiers only" (ww "\\w+" "ab cd" == #[(0, 2), (3, 5)]) ""
+  check "A3 whole word: \\w+ takes whole identifiers only" (ww "\\w+" "ab cd" == #[(0, 2), (3, 5)])
+      ""
   -- smart case for patterns
   check "A3 smart case: escapes do not count as capitals"
-    (!Regex.hasUpperLiteral "\\W\\S\\D\\u00C0" && Regex.hasUpperLiteral "Nat\\." && Regex.hasUpperLiteral "[A-Z]") ""
+    (!Regex.hasUpperLiteral "\\W\\S\\D\\u00C0" && Regex.hasUpperLiteral "Nat\\." &&
+        Regex.hasUpperLiteral "[A-Z]") ""
   -- identifier test shared
-  check "A3 isIdentChar: Lean identifier characters" (isIdentChar 'x' && isIdentChar '_' && isIdentChar '\'' &&
-    isIdentChar '₁' && isIdentChar 'α' && !isIdentChar 'λ' && !isIdentChar '.' && !isIdentChar ' ') ""
+  check "A3 isIdentChar: Lean identifier characters"
+      (isIdentChar 'x' && isIdentChar '_' && isIdentChar '\'' &&
+    isIdentChar '₁' && isIdentChar 'α' && !isIdentChar 'λ' && !isIdentChar '.' && !isIdentChar ' ')
+    ""
   -- time bounds: catastrophic for backtracking engines
   let as10k := String.ofList (List.replicate 10000 'a')
   let pats := #["(a*)*b", "(a|aa)*b", "(a+)+b", "(a|a)*b", "(.*)*b", "((a*)*)*$b", "(a?){30}a{30}b"]
@@ -185,16 +194,19 @@ def run (check : Check) : IO Unit := do
     slow.isEmpty s!"{slow}"
   let some r2 := (Regex.compile "(a*)*a" true).toOption | check "A3 compile" false ""
   let (ms2, n2) ← timeMs fun _ => (r2.findAll as10k).size
-  check "A3 regex: (a*)*a on 10k chars: one greedy match < 50 ms" (n2 == 1 && ms2 < 50) s!"{ms2} ms {n2}"
+  check "A3 regex: (a*)*a on 10k chars: one greedy match < 50 ms" (n2 == 1 && ms2 < 50)
+      s!"{ms2} ms {n2}"
   -- the quadratic case is time-boxed
   let some r3 := (Regex.compile "a*x|a" true).toOption | check "A3 compile" false ""
   let (ms3, _) ← timeMs fun _ => (r3.findAll as10k).size
   let (_, cut) := r3.scan as10k.toList.toArray
-  check "A3 regex: a*x|a on 10k chars is cut by the step budget (< 2 s)" (cut && ms3 < 2000) s!"{ms3} ms"
+  check "A3 regex: a*x|a on 10k chars is cut by the step budget (< 2 s)" (cut && ms3 < 2000)
+      s!"{ms3} ms"
   -- a 50k-line file
   let lines := (Array.range 50000).map fun i => s!"theorem t{i} : {i} + 0 = {i} := by simp"
   let some r4 := (Regex.compile "t\\d*5 :" true).toOption | check "A3 compile" false ""
   let (ms4, n4) ← timeMs fun _ => lines.foldl (fun n l => n + (r4.findAll l).size) 0
-  check s!"A3 regex: 50k lines searched in {ms4} ms (< 3000), 5000 hits" (n4 == 5000 && ms4 < 3000) s!"{n4}"
+  check s!"A3 regex: 50k lines searched in {ms4} ms (< 3000), 5000 hits" (n4 == 5000 && ms4 < 3000)
+      s!"{n4}"
 
 end R6A3Regex

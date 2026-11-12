@@ -74,7 +74,8 @@ unsafe def main (args : List String) : IO UInt32 := do
       | .ok _, .error e => ("error", toString e)
       | .error e, _ => ("lean-error", e)
     if res == "match" then ok := ok + 1
-    IO.println s!"{pad n.toString 6}{pad res 13}{pad (ms (t1 - t0)) 9}{pad (ms (t2 - t1)) 9}{detail}"
+    IO.println
+        s!"{pad n.toString 6}{pad res 13}{pad (ms (t1 - t0)) 9}{pad (ms (t2 - t1)) 9}{detail}"
   IO.println s!"total: lean {ms tLean} ms, ours {ms tOurs} ms"
   -- guards: fuel, depth, unsupported extern, and depth headroom
   let guards : List (Name × Interp.Config × String) := [
@@ -101,7 +102,8 @@ unsafe def main (args : List String) : IO UInt32 := do
     gok := gok && pass
     IO.println s!"guard g05 on a task thread: {if pass then "ok" else "FAIL"} ({got})"
   if let ["--depth", d] := args then
-    let t ← IO.asTask (prio := .dedicated) (pure (Interp.evalString env `g02 { maxDepth := d.toNat!, fuel := 1_000_000_000 }))
+    let t ← IO.asTask (prio := .dedicated)
+        (pure (Interp.evalString env `g02 { maxDepth := d.toNat!, fuel := 1_000_000_000 }))
     let r := match t.get with | .ok r => r | .error e => .error (.stuck (toString e))
     IO.println s!"depth {d}: {match r with | .ok s => s | .error e => toString e}"
   IO.println s!"interp: {ok}/50 match"
