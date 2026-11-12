@@ -30,5 +30,5 @@ docs/PLAN-6.md @@ `[^`]*`|`[^`]*$|"[^"]*"    # round 6 plan: quotes the old name
 docs/status/WP6-A2.md @@ `[^`]*`|"[^"]*"    # A2's own record: names the old spelling and the forbidden forms it removed, always in code spans or quotes
 docs/decisions/WP6-A1-logo.md @@ "[^"]*"|`[^`]*`    # logo decision: quotes Eric's words and the old wordmark ("IDEIL") the icon used to draw
 docs/decisions/WP6-A1b-logo-applied.md @@ `[^`]*`    # A1b's decision: names the old icon file name it renamed, in code spans
-Ideil/UI/App.lean @@ "IDEIL"         # the terminal's IDEIL=1 variable (name kept on purpose)
+Ideil/UI/App/Terminal.lean @@ "IDEIL"  # the terminal's IDEIL=1 variable (name kept on purpose)
 scripts/layers.txt @@ ^module Ideil\s    # the layer table: a row for the umbrella module named Ideil (a Lean module name)
