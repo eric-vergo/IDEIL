@@ -48,4 +48,22 @@ tag := "api-Ideil.UI.RunSplit-defs"
 
 {apiDecl Ideil.UI.State.splitEditor}
 
+{apiDecl Ideil.UI.State.joinEditors}
+
+{apiDecl Ideil.UI.State.focusOtherGroup}
+
+{apiDecl Ideil.UI.State.focusGroupCmd}
+
+{apiDecl Ideil.UI.State.moveTabToOther}
+
+{apiDecl Ideil.UI.State.openInOtherGroup}
+
+{apiDecl Ideil.UI.State.openFileInOther}
+
+{apiDecl Ideil.UI.State.reorderTabRaw}
+
+{apiDecl Ideil.UI.State.overDropTarget}
+
+{apiDecl Ideil.UI.State.splitMouse}
+
 {apiDecl Ideil.UI.RunSplit.handle}

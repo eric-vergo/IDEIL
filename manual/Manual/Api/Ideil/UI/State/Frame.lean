@@ -40,4 +40,10 @@ tag := "api-Ideil.UI.State.Frame-defs"
 
 {apiDecl Ideil.UI.State.enclosingScan}
 
+{apiDecl Ideil.UI.EditorDoc.enclosingSyms}
+
+{apiDecl Ideil.UI.EditorDoc.refreshEnc}
+
 {apiDecl Ideil.UI.State.prepareFrameGroup}
+
+{apiDecl Ideil.UI.State.prepareFrame}

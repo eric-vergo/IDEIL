@@ -33,3 +33,25 @@ tag := "api-Ideil.UI.State.Layout-defs"
 {apiDecl Ideil.UI.State.syncPanePts}
 
 {apiDecl Ideil.UI.State.savedPanes}
+
+{apiDecl Ideil.UI.State.panelTooSmallMsg}
+
+{apiDecl Ideil.UI.State.hitAt}
+
+{apiDecl Ideil.UI.State.tabAt}
+
+{apiDecl Ideil.UI.State.editorRows}
+
+{apiDecl Ideil.UI.State.editorCols}
+
+{apiDecl Ideil.UI.State.goalsVisible}
+
+{apiDecl Ideil.UI.State.textCols}
+
+{apiDecl Ideil.UI.State.dirty}
+
+{apiDecl Ideil.UI.State.ensureVisible}
+
+{apiDecl Ideil.UI.State.goalsMinCols}
+
+{apiDecl Ideil.UI.State.resize}

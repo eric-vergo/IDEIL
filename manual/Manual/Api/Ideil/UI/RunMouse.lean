@@ -49,3 +49,31 @@ tag := "api-Ideil.UI.RunMouse-defs"
 {apiDecl Ideil.UI.State.declStatusText}
 
 {apiDecl Ideil.UI.State.declMarkPress}
+
+{apiDecl Ideil.UI.State.gutterMouse}
+
+{apiDecl Ideil.UI.State.tabFirstShown}
+
+{apiDecl Ideil.UI.State.tabStripScroll}
+
+{apiDecl Ideil.UI.State.tabArrowAt}
+
+{apiDecl Ideil.UI.State.reorderTab}
+
+{apiDecl Ideil.UI.State.tabStripMouse}
+
+{apiDecl Ideil.UI.State.siblingFiles?}
+
+{apiDecl Ideil.UI.State.crumbMouse}
+
+{apiDecl Ideil.UI.State.panelHeaderButtonAt}
+
+{apiDecl Ideil.UI.State.panelHeaderMouse}
+
+{apiDecl Ideil.UI.State.outlineMouse}
+
+{apiDecl Ideil.UI.State.barsMouse}
+
+{apiDecl Ideil.UI.State.hunkTreeMsg}
+
+{apiDecl Ideil.UI.State.barsPointer?}

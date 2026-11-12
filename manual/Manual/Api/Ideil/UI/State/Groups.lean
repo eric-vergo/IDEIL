@@ -52,4 +52,6 @@ tag := "api-Ideil.UI.State.Groups-defs"
 
 {apiDecl Ideil.UI.EditorDoc.withLang}
 
+{apiDecl Ideil.UI.EditorDoc.tabName}
+
 {apiDecl Ideil.UI.State.title}

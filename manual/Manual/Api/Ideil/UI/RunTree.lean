@@ -52,4 +52,26 @@ tag := "api-Ideil.UI.RunTree-defs"
 
 {apiDecl Ideil.UI.State.treeMouse}
 
+{apiDecl Ideil.UI.State.quickLabel}
+
+{apiDecl Ideil.UI.State.fileItems}
+
+{apiDecl Ideil.UI.State.recentItems}
+
+{apiDecl Ideil.UI.State.updateQuickFiles}
+
+{apiDecl Ideil.UI.State.requestScan}
+
+{apiDecl Ideil.UI.State.openQuickOpen}
+
+{apiDecl Ideil.UI.State.quickOpenRescan}
+
+{apiDecl Ideil.UI.State.restoreRecovery}
+
+{apiDecl Ideil.UI.State.appMsg}
+
+{apiDecl Ideil.UI.State.refreshTree}
+
+{apiDecl Ideil.UI.State.treeWidthBy}
+
 {apiDecl Ideil.UI.RunTree.handle}

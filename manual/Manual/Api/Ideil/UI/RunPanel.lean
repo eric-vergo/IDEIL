@@ -55,6 +55,42 @@ tag := "api-Ideil.UI.RunPanel-defs"
 
 {apiDecl Ideil.UI.State.findStep}
 
+{apiDecl Ideil.UI.State.replaceCurrent}
+
+{apiDecl Ideil.UI.State.replaceAllMatches}
+
+{apiDecl Ideil.UI.State.findToggleCase}
+
+{apiDecl Ideil.UI.State.findToggleOpt}
+
+{apiDecl Ideil.UI.State.findButtonRun}
+
+{apiDecl Ideil.UI.State.findButtonAt}
+
+{apiDecl Ideil.UI.State.findEdit}
+
+{apiDecl Ideil.UI.State.findKey}
+
+{apiDecl Ideil.UI.State.diagNav}
+
+{apiDecl Ideil.UI.State.panelBody}
+
+{apiDecl Ideil.UI.State.panelListSize}
+
+{apiDecl Ideil.UI.State.toggleProblems}
+
+{apiDecl Ideil.UI.State.problemJump}
+
+{apiDecl Ideil.UI.State.referenceJump}
+
+{apiDecl Ideil.UI.State.searchJump}
+
+{apiDecl Ideil.UI.State.auditJump}
+
+{apiDecl Ideil.UI.State.jumpAbs}
+
+{apiDecl Ideil.UI.State.sorryJump}
+
 {apiDecl Ideil.UI.State.panelListEnter}
 
 {apiDecl Ideil.UI.PanelTab.ring}

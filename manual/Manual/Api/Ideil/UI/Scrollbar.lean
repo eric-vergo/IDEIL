@@ -50,3 +50,17 @@ tag := "api-Ideil.UI.Scrollbar-defs"
 {apiDecl Ideil.UI.State.lineAtRow}
 
 {apiDecl Ideil.UI.State.scrollInfo}
+
+{apiDecl Ideil.UI.State.setScrollTop}
+
+{apiDecl Ideil.UI.State.scrollbarsOn}
+
+{apiDecl Ideil.UI.State.scrollTracks}
+
+{apiDecl Ideil.UI.State.scrollTrack?}
+
+{apiDecl Ideil.UI.State.scrollThumbs}
+
+{apiDecl Ideil.UI.State.scrollbarDecosView}
+
+{apiDecl Ideil.UI.State.scrollbarAt}

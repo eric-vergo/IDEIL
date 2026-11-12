@@ -53,6 +53,64 @@ tag := "api-Ideil.UI.Reduce-defs"
 
 {apiDecl Ideil.UI.State.vertMove}
 
+{apiDecl Ideil.UI.State.pageLines}
+
+{apiDecl Ideil.UI.State.moveSel}
+
+{apiDecl Ideil.UI.State.copySel}
+
+{apiDecl Ideil.UI.State.selectAll}
+
+{apiDecl Ideil.UI.State.navHere?}
+
+{apiDecl Ideil.UI.State.recordNav}
+
+{apiDecl Ideil.UI.State.switchTab}
+
+{apiDecl Ideil.UI.State.nextTab}
+
+{apiDecl Ideil.UI.State.prevTab}
+
+{apiDecl Ideil.UI.State.isBinaryLoad}
+
+{apiDecl Ideil.UI.State.binaryMessage}
+
+{apiDecl Ideil.UI.State.openDoc}
+
+{apiDecl Ideil.UI.State.closePrompt}
+
+{apiDecl Ideil.UI.State.closeTabNow}
+
+{apiDecl Ideil.UI.State.closeTab}
+
+{apiDecl Ideil.UI.State.normalizePaste}
+
+{apiDecl Ideil.UI.State.doUndo}
+
+{apiDecl Ideil.UI.State.doRedo}
+
+{apiDecl Ideil.UI.State.jumpToBuildEntry}
+
+{apiDecl Ideil.UI.State.nextBuildError}
+
+{apiDecl Ideil.UI.State.visiblePanes}
+
+{apiDecl Ideil.UI.State.cycleFocus}
+
+{apiDecl Ideil.UI.State.normalizeFocus}
+
+{apiDecl Ideil.UI.State.scrollPaneBy}
+
+{apiDecl Ideil.UI.State.stepBy}
+
+{apiDecl Ideil.UI.State.panePage}
+
+{apiDecl Ideil.UI.State.panelEnter}
+
+{apiDecl Ideil.UI.State.paneKey}
+
+{apiDecl Ideil.UI.State.toggleSidebar}
+
 {apiDecl Ideil.UI.State.plainKey}
 
 {apiDecl Ideil.UI.State.setAbbrev}

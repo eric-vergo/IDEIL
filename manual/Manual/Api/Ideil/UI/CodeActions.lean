@@ -68,4 +68,10 @@ tag := "api-Ideil.UI.CodeActions-defs"
 
 {apiDecl Ideil.UI.State.quickFixCmd}
 
+{apiDecl Ideil.UI.State.codeActionsAnswer}
+
+{apiDecl Ideil.UI.State.applyCodeAction}
+
+{apiDecl Ideil.UI.State.codeActionsKick}
+
 {apiDecl Ideil.UI.CodeActions.handle}

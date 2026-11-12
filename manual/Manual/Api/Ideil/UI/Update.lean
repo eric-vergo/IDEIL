@@ -39,6 +39,28 @@ tag := "api-Ideil.UI.Update-defs"
 
 {apiDecl Ideil.UI.State.quickPickKeyPlain}
 
+{apiDecl Ideil.UI.State.quickPickKeyAbbrev}
+
+{apiDecl Ideil.UI.State.quickPickKey}
+
+{apiDecl Ideil.UI.State.keyName}
+
+{apiDecl Ideil.UI.State.macTextKey}
+
+{apiDecl Ideil.UI.State.commandKey}
+
+{apiDecl Ideil.UI.State.dispatchKey}
+
+{apiDecl Ideil.UI.State.helpKey}
+
+{apiDecl Ideil.UI.State.revealAfterKey}
+
+{apiDecl Ideil.UI.State.keyEvent}
+
+{apiDecl Ideil.UI.State.menuCommand}
+
+{apiDecl Ideil.UI.State.updateKey}
+
 {apiDecl Ideil.UI.State.updateCore}
 
 {apiDecl Ideil.UI.State.update}

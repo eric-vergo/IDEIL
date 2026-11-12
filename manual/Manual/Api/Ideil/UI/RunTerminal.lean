@@ -50,4 +50,6 @@ tag := "api-Ideil.UI.RunTerminal-defs"
 
 {apiDecl Ideil.UI.State.termMouse}
 
+{apiDecl Ideil.UI.State.termSync}
+
 {apiDecl Ideil.UI.RunTerminal.handle}

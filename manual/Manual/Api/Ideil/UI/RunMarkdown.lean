@@ -65,6 +65,26 @@ tag := "api-Ideil.UI.RunMarkdown-defs"
 
 {apiDecl Ideil.UI.State.mdWidth}
 
+{apiDecl Ideil.UI.EditorDoc.text}
+
 {apiDecl Ideil.UI.State.refreshPreviewsGroup}
+
+{apiDecl Ideil.UI.State.refreshPreviews}
+
+{apiDecl Ideil.UI.State.openPreview}
+
+{apiDecl Ideil.UI.State.mdToggle}
+
+{apiDecl Ideil.UI.State.followLink}
+
+{apiDecl Ideil.UI.State.mdActivate}
+
+{apiDecl Ideil.UI.State.mdKey}
+
+{apiDecl Ideil.UI.State.mdButton}
+
+{apiDecl Ideil.UI.State.mdMouse}
+
+{apiDecl Ideil.UI.State.mdPointer?}
 
 {apiDecl Ideil.UI.RunMarkdown.handle}

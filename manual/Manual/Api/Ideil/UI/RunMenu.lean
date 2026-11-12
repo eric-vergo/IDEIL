@@ -39,6 +39,38 @@ tag := "api-Ideil.UI.RunMenu-defs"
 
 {apiDecl Ideil.UI.State.openContextMenuAtCursor}
 
+{apiDecl Ideil.UI.State.copyPathText}
+
+{apiDecl Ideil.UI.State.closeOthers}
+
+{apiDecl Ideil.UI.State.closeWhere}
+
+{apiDecl Ideil.UI.State.hidePanel}
+
+{apiDecl Ideil.UI.State.hunkShowMsg}
+
+{apiDecl Ideil.UI.State.hunkRevertAsk}
+
+{apiDecl Ideil.UI.State.openMenuBar}
+
+{apiDecl Ideil.UI.State.submenuRect}
+
+{apiDecl Ideil.UI.State.openSubmenu}
+
+{apiDecl Ideil.UI.State.menuBack?}
+
+{apiDecl Ideil.UI.State.menuSibling}
+
+{apiDecl Ideil.UI.State.showPanelTab}
+
+{apiDecl Ideil.UI.State.runMenuAction}
+
+{apiDecl Ideil.UI.State.closeMenu}
+
+{apiDecl Ideil.UI.State.runMenuItem}
+
+{apiDecl Ideil.UI.State.menuKey}
+
 {apiDecl Ideil.UI.State.menuMouse}
 
 {apiDecl Ideil.UI.RunMenu.handle}

@@ -74,3 +74,11 @@ tag := "api-Ideil.UI.Welcome-defs"
 {apiDecl Ideil.UI.Welcome.clickable}
 
 {apiDecl Ideil.UI.Welcome.draw}
+
+{apiDecl Ideil.UI.State.refreshWelcome}
+
+{apiDecl Ideil.UI.State.openWelcome}
+
+{apiDecl Ideil.UI.State.forgetRecent}
+
+{apiDecl Ideil.UI.State.forgetProject}

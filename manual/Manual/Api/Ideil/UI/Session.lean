@@ -41,3 +41,21 @@ tag := "api-Ideil.UI.Session-defs"
 {apiDecl Ideil.UI.State.tabOfPath?}
 
 {apiDecl Ideil.UI.State.applySession}
+
+{apiDecl Ideil.UI.State.splitRestored}
+
+{apiDecl Ideil.UI.State.takeSessionGroup}
+
+{apiDecl Ideil.UI.State.takeSessionScroll}
+
+{apiDecl Ideil.UI.State.sessionDebounceMs}
+
+{apiDecl Ideil.UI.State.sessionKick}
+
+{apiDecl Ideil.UI.State.missingMessage}
+
+{apiDecl Ideil.UI.State.sessionLoadedMsg}
+
+{apiDecl Ideil.UI.State.sessionSavedMsg}
+
+{apiDecl Ideil.UI.State.restoreSession}

@@ -50,11 +50,37 @@ tag := "api-Ideil.UI.RunNav-defs"
 
 {apiDecl Ideil.UI.State.openOutline}
 
+{apiDecl Ideil.UI.State.renamePrompt}
+
+{apiDecl Ideil.UI.State.renameNothingMsg}
+
+{apiDecl Ideil.UI.State.mentionsPending}
+
+{apiDecl Ideil.UI.State.mentionsJob}
+
+{apiDecl Ideil.UI.State.mentionsText}
+
+{apiDecl Ideil.UI.State.renameCmd}
+
+{apiDecl Ideil.UI.State.gotoLocation}
+
+{apiDecl Ideil.UI.State.goalTermHoverText}
+
+{apiDecl Ideil.UI.State.handleAnswer}
+
+{apiDecl Ideil.UI.State.hoverRestMs}
+
+{apiDecl Ideil.UI.State.bufPosAt}
+
 {apiDecl Ideil.UI.cellOf}
 
 {apiDecl Ideil.UI.hoverRect}
 
 {apiDecl Ideil.UI.completionRect}
+
+{apiDecl Ideil.UI.State.hoverLinkRun}
+
+{apiDecl Ideil.UI.State.completionAcceptRow}
 
 {apiDecl Ideil.UI.State.popupMouse}
 

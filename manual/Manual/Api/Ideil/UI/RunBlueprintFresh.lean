@@ -52,4 +52,26 @@ tag := "api-Ideil.UI.RunBlueprintFresh-defs"
 
 {apiDecl Ideil.UI.State.bpBanners}
 
+{apiDecl Ideil.UI.State.bpBackgroundBuild}
+
+{apiDecl Ideil.UI.State.bpForce}
+
+{apiDecl Ideil.UI.State.bpCheckedMsg}
+
+{apiDecl Ideil.UI.State.bpToggleAuto}
+
+{apiDecl Ideil.UI.State.bpBuildEnded}
+
+{apiDecl Ideil.UI.State.bpSaveSeen}
+
+{apiDecl Ideil.UI.State.bpPageLoaded}
+
+{apiDecl Ideil.UI.State.bpPrepareHint}
+
+{apiDecl Ideil.UI.State.bpKick}
+
+{apiDecl Ideil.UI.State.bpStatusMenu}
+
+{apiDecl Ideil.UI.State.bpStatusClick?}
+
 {apiDecl Ideil.UI.RunBlueprintFresh.handle}

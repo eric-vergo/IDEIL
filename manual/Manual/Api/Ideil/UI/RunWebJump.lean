@@ -53,6 +53,48 @@ tag := "api-Ideil.UI.RunWebJump-defs"
 
 {apiDecl Ideil.UI.State.bpRoot}
 
+{apiDecl Ideil.UI.State.declFoundMsg}
+
+{apiDecl Ideil.UI.State.toOtherGroupForJump}
+
+{apiDecl Ideil.UI.State.jumpToDecl}
+
+{apiDecl Ideil.UI.State.webJump}
+
+{apiDecl Ideil.UI.State.ownSourceFoundMsg}
+
+{apiDecl Ideil.UI.State.webDeclsAsk}
+
+{apiDecl Ideil.UI.State.webLean}
+
+{apiDecl Ideil.UI.State.webDeclsMsg}
+
+{apiDecl Ideil.UI.State.openSiteAt}
+
+{apiDecl Ideil.UI.State.askSite}
+
+{apiDecl Ideil.UI.State.openSite}
+
+{apiDecl Ideil.UI.State.siteServedMsg}
+
+{apiDecl Ideil.UI.State.siteKick}
+
+{apiDecl Ideil.UI.State.declAtCursor}
+
+{apiDecl Ideil.UI.State.reveal}
+
+{apiDecl Ideil.UI.State.buildAndServe}
+
+{apiDecl Ideil.UI.State.stopSite}
+
+{apiDecl Ideil.UI.State.revealFoundMsg}
+
+{apiDecl Ideil.UI.State.openReady}
+
+{apiDecl Ideil.UI.State.readyPageFoundMsg}
+
+{apiDecl Ideil.UI.State.webMouse}
+
 {apiDecl Ideil.UI.State.webTabEvent}
 
 {apiDecl Ideil.UI.RunWebJump.handle}

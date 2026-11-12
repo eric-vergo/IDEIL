@@ -52,4 +52,34 @@ tag := "api-Ideil.UI.RunWorkspace-defs"
 
 {apiDecl Ideil.UI.State.pathShow}
 
+{apiDecl Ideil.UI.State.pathPrompt}
+
+{apiDecl Ideil.UI.State.pathDescend}
+
+{apiDecl Ideil.UI.State.resolveTypedDir}
+
+{apiDecl Ideil.UI.State.pathKick}
+
+{apiDecl Ideil.UI.State.pathPicked}
+
+{apiDecl Ideil.UI.State.openPaths}
+
+{apiDecl Ideil.UI.State.pathMissing}
+
+{apiDecl Ideil.UI.State.openRecentPick}
+
+{apiDecl Ideil.UI.State.workspacePickAccept?}
+
+{apiDecl Ideil.UI.State.pathPickKey?}
+
+{apiDecl Ideil.UI.State.acceptTypedPath}
+
+{apiDecl Ideil.UI.State.workspaceMsg}
+
+{apiDecl Ideil.UI.State.welcomeActivate}
+
+{apiDecl Ideil.UI.State.welcomeKey}
+
+{apiDecl Ideil.UI.State.welcomeMouse}
+
 {apiDecl Ideil.UI.RunWorkspace.handle}

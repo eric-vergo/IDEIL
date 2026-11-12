@@ -45,3 +45,9 @@ tag := "api-Ideil.UI.State.Engine-defs"
 {apiDecl Ideil.UI.State.applyEngineUpdate}
 
 {apiDecl Ideil.UI.Diag.lastLine}
+
+{apiDecl Ideil.UI.State.diagsOnLine}
+
+{apiDecl Ideil.UI.State.mapPos}
+
+{apiDecl Ideil.UI.State.shiftDiags}

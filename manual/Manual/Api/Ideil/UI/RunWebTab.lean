@@ -64,6 +64,24 @@ tag := "api-Ideil.UI.RunWebTab-defs"
 
 {apiDecl Ideil.UI.State.activateWebTab}
 
+{apiDecl Ideil.UI.State.openWebTab}
+
+{apiDecl Ideil.UI.State.loadWebTab}
+
+{apiDecl Ideil.UI.State.detachWebTab}
+
+{apiDecl Ideil.UI.State.dockWebTab}
+
+{apiDecl Ideil.UI.State.pruneWebTabs}
+
+{apiDecl Ideil.UI.State.focusWebTab}
+
+{apiDecl Ideil.UI.State.webAction}
+
+{apiDecl Ideil.UI.State.webTabMsg}
+
+{apiDecl Ideil.UI.State.webDrawsGroup}
+
 {apiDecl Ideil.UI.RunWebTab.draw}
 
 {apiDecl Ideil.UI.RunWebTab.handle}

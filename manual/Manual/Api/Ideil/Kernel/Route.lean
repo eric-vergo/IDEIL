@@ -32,6 +32,8 @@ tag := "api-Ideil.Kernel.Route-defs"
 
 {apiDecl Ideil.Kernel.Route.Mode.parse?}
 
+{apiDecl Ideil.Kernel.Route.Mode.skipsCpp}
+
 {apiDecl Ideil.Kernel.Route.newConstants}
 
 {apiDecl Ideil.Kernel.Route.replayInto}
