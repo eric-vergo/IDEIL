@@ -41,9 +41,6 @@ def Diag.covers (d : Diag) (line col : Nat) : Bool :=
   let p : Pos := ⟨line, col⟩
   decide (d.start ≤ p) && decide (p < stop)
 
-/-- The key reference (palette entry "Help: Key Reference"), generated from `KeyMap`. -/
-def helpLines : Array String := KeyMap.helpLines
-
 open Ideil.Core.Text (padLeft oneLine)
 
 /-- Keep the last `w` codepoints of a path, marking the cut with `…` and
@@ -856,44 +853,13 @@ def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=
 
 /-- P4: the find bar above the message line, and its cursor when it has the focus. -/
 def drawFind (scr : Screen) (s : State) (l : Layout) : Screen × Option (Nat × Nat) :=
-  match s.find? with
-  -- F1b (QA5-13): the GUI names its own replace key (F-A: Ctrl-Alt-F / Cmd-Alt-F)
-  | some f => f.draw scr l.find s.theme
-      (if s.isGui then ((KeyMap.guiKeysFor .findReplace)[0]?).getD "Ctrl-F" else "Ctrl-F")
-
+  match VM.Find.compute s with
+  | some vm => let (scr, c, _) := CellFind.cells scr vm l.find s.theme; (scr, c)
   | none => (scr, none)
 
-/-- The key reference box (status bar kept visible); M1: `KeyMap.helpRect`. -/
-def helpRect (cols rows : Nat) (gui : Bool) : Rect := KeyMap.helpRect cols rows gui
-
-/-- The key reference box: the title row stays, the body scrolls by `scroll` rows. F (QA6-111):
-in the GUI the `+--+` cells are blank and `decorations` draws the rounded outline, as for the
-palette. -/
-private def drawHelp (scr : Screen) (th : Theme) (cols rows scroll : Nat) (gui : Bool) : Screen := Id.run do
-  let helpLines := KeyMap.helpLines gui  -- F-1 (QA6-109)
-  let ⟨left, top, w, h⟩ := helpRect cols rows gui
-  let border : Style := th.helpBorder
-  let body := helpLines.size - 1
-  let shown := h - 3
-  let scroll := min scroll (body - min body shown)
-  let mut scr := scr
-  for r in [0:h] do
-    scr := scr.fill (top + r) left w Cell.blank
-  let horiz := if gui then Ideil.Core.Text.spaces w else
-    "+" ++ String.ofList (List.replicate (w - 2) '-') ++ "+"
-  let vert := if gui then ' ' else '|'
-  scr := scr.putStr top left horiz border
-  scr := scr.putStr (top + h - 1) left horiz border
-  for i in [0:h - 2] do
-    scr := scr.set (top + 1 + i) left { ch := vert, style := border }
-    scr := scr.set (top + 1 + i) (left + w - 1) { ch := vert, style := border }
-    let line := if i == 0 then helpLines.getD 0 "" else helpLines.getD (i + scroll) ""
-    let st : Style := if i == 0 then { bold := true } else {}
-    scr := scr.putStr (top + 1 + i) (left + 2) line st (w - 4 - (if i == 0 then 4 else 0))
-  -- M1: the `[×]` close button at the right of the title row (`KeyMap.helpCloseCells`)
-  let (cx, cw) := KeyMap.helpCloseCells ⟨left, top, w, h⟩
-  scr := scr.putStr (top + 1) cx "[×]" { th.accent with bold := true } cw
-  return scr
+/-- The key reference box (status bar kept visible), `none` while it is closed. -/
+def helpRect? (s : State) : Option Rect :=
+  (VM.Help.compute s).map (CellHelp.rect · s.cols s.rows)
 
 /-- Round 4 M1: the shared dialog (`Overlay.prompt`), centred (`Dialog.rect`); in the GUI the
 frame cells are blank and `decorations` draws the rounded outline. -/
@@ -1264,8 +1230,7 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
   out := out ++ RunMarkdown.decos s l  -- round 4 C2: lines under the preview's H1 / H2
   if !px then out := out ++ s.scrollbarDecosView  -- round 4 M2: the scrollbar thumbs (V3: `PxScroll`)
   -- F (QA6-111): the key reference's rounded outline over the pane lines
-  if s.mode == .help && s.isGui && !px then  -- round 5 V5: `PxHelp` in pixels
-    let r := helpRect s.cols s.rows true
+  if let some r := (helpRect? s).filter (fun _ => s.isGui && !px) then  -- round 5 V5: `PxHelp` in pixels
     if !r.isEmpty then
       out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
   if let some m := menu?.filter (fun _ => !px) then
@@ -1296,8 +1261,8 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   scr := drawMessage scr s l
   scr := drawStatus scr s l
   scr := drawDragHighlight (drawCommandBar scr s l) s l  -- WP3-U9
-  if s.mode == .help then
-    scr := drawHelp scr s.theme cols rows s.helpScroll s.isGui
+  if let some vm := VM.Help.compute s then
+    scr := (CellHelp.cells scr vm (CellHelp.rect vm cols rows) s.theme s.isGui).1
     return { scr with cursor := none }
   let p := s.buf.cur
   -- the editor cursor, unless the wheel scrolled it out of view

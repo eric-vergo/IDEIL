@@ -241,19 +241,21 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
 /-- Round 5 V4: the pixel overlays' boxes (find widget, toast, quick pick, menus, dialog): a native web
 view gets a hole there (`Backend.webViewHoles`), so no overlay is ever hidden under a page. -/
 def overlayRects (s : State) (l : Layout := layout s) : Array PxRect :=
-  (PxFind.geo? s l).toArray.map (·.box) ++ (PxDialog.toasts s l).map (·.1) ++
+  ((PxFind.frame? s l).bind (·.2.get? .box)).toArray ++ (PxDialog.toasts s l).map (·.1) ++
   (PxPick.geo? s l).toArray.map (·.box) ++ (PxMenu.boxes s l).map (·.box) ++ (PxDialog.geo? s l).toArray.map (·.box) ++
-  PxHover.boxes s l ++ (PxHelp.geo? s l).toArray.map (·.box)  -- round 5 V5
+  PxHover.boxes s l ++ ((PxHelp.frame? s l).bind (·.2.get? .box)).toArray  -- round 5 V5
 
 /-- Round 5 V3: the overlays in pixels (over everything): the quick pick, the context menus. -/
 
 def overlayOps (s : State) (l : Layout := layout s) : Array ChromeOp :=
-  PxHover.ops s l ++ PxFind.ops s l ++ PxDialog.toastOps s l ++ PxPick.ops s l ++ PxMenu.ops s l ++
-  PxDialog.dialogOps s l ++ PxHelp.ops s l
+  PxHover.ops s l ++ ((PxFind.frame? s l).map fun (vm, hs) => PxFind.ops vm s hs).getD #[] ++
+  PxDialog.toastOps s l ++ PxPick.ops s l ++ PxMenu.ops s l ++ PxDialog.dialogOps s l ++
+  ((PxHelp.frame? s l).map fun (vm, hs) => PxHelp.ops vm s hs).getD #[]
 
 /-- Round 5 V3: the text cursor of a pixel overlay (the quick pick's input), if one has it. -/
 def cursor? (s : State) (l : Layout := layout s) : Option (Nat × Nat) :=
-  ((PxPick.cursor? s l).orElse fun _ => PxSide.inputCursor? s l).orElse fun _ => PxFind.cursor? s l  -- V7: the tree's inline input
+  ((PxPick.cursor? s l).orElse fun _ => PxSide.inputCursor? s l).orElse fun _ =>
+    (PxFind.frame? s l).bind fun (vm, hs) => PxFind.cursor? vm s hs  -- V7: the tree's inline input
 
 /-- Round 5 V5: a UI input's caret is 1 point wide (the browser's, in `input.foreground`; the
 editor's stays 2: `editor.cursorWidth`), as high as the 13 point line box, at `cursor?`'s point

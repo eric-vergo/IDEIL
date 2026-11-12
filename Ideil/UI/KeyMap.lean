@@ -1,6 +1,5 @@
 import Ideil.UI.Commands
 import Ideil.UI.Layout
-import Ideil.Term.Width  -- M1: `helpRect`
 import Ideil.Term.Input
 
 /-!
@@ -280,28 +279,6 @@ def helpMaxScrollOf (n rows : Nat) : Nat :=
 
 /-- Largest useful key-reference scroll in a window of `rows` rows. -/
 def helpMaxScroll (rows : Nat) (gui : Bool := false) : Nat := helpMaxScrollOf (helpLines gui).size rows
-
--- M1 begin: the key reference's geometry (was `View.helpRect`; the reducer's mouse needs it)
-
-/-- The key reference box (status bar kept visible). -/
-def helpRect (cols rows : Nat) (gui : Bool) : Rect :=
-  let rows := rows - 1
-  let helpLines := helpLines gui
-  let inner := helpLines.foldl (fun m l => max m (Ideil.Term.listWidth l.toList)) 0 + 2
-  let w := min (inner + 2) cols
-  let h := min (helpLines.size + 2) rows
-  ⟨(cols - w) / 2, (rows - h) / 2, w, h⟩
-
-/-- Round 4 M1: the `[×]` close button on the title row: `(x, width)` (3 cells before the frame). -/
-def helpCloseCells (r : Rect) : Nat × Nat := (r.x + r.w - 5, 3)
-
-/-- Round 4 M1: whether (`col`, `row`) is on the key reference's `[×]`. -/
-def helpCloseAt (cols rows : Nat) (gui : Bool) (col row : Nat) : Bool :=
-  let r := helpRect cols rows gui
-  let (x, w) := helpCloseCells r
-  row == r.y + 1 && x ≤ col && col < x + w
-
--- M1 end
 
 end KeyMap
 

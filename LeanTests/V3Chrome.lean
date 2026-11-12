@@ -360,28 +360,37 @@ def menus (check : Check) : IO Unit := do
 def find (check : Check) : IO Unit := do
   let s := guiDocs 1440 900 #["/w/a.lean"]
   let (s1, _) := update s (.app (.command .find))
-  match PxFind.geo? s1 with
+  match PxFind.frame? s1 with
   | none => check "V3 find: a widget" false s!"{s1.find?.isSome}"
-  | some G =>
+  | some (vm, hs) =>
     let l := layout s1
     let p := l.px.get!
     let ed := p.tileRect ((p.tiles.find? (·.name == "editor")).get!)
+    let box := (hs.get? .box).getD {}
+    let input := (hs.get? .input).getD {}
+    let toggle := (hs.get? .toggle).getD {}
     check "V4 find: 419 × 34, 4 under the editor's top right (14 in), the input 24"
-      (G.box.w == 419 && G.box.h == 34 && G.box.x + G.box.w + 14 == ed.x + ed.w && G.box.y == ed.y + 4 && G.input.h == 24) s!"{repr G.box} {repr ed}"
-    let ok := G.buttons.all fun (_, r, b) =>
-      (((VM.Hit.Map.of s1).cellAt? (r.x + 5) (r.y + 5) true).bind fun (c, rw) => G.f.buttonAt l.find c rw) == some b
+      (box.w == 419 && box.h == 34 && box.x + box.w + 14 == ed.x + ed.w && box.y == ed.y + 4 && input.h == 24) s!"{repr box} {repr ed}"
+    let cellHits := CellFind.cellHits vm l.find
+    let ok := hs.all fun
+      | (.button b, r) =>
+        (((VM.Hit.Map.of s1).cellAt? (r.x + 5) (r.y + 5) true).bind fun (c, rw) =>
+          match cellHits.at? c rw with | some (.button b') => some b' | _ => none) == some b
+      | _ => true
     check "V3 find: every button's point → its cell (`FindState.buttonAt`)" ok ""
     check "V3 find: the cursor in the focused input, the chevron is Replace"
       ((let sc := PxFrame.screen s1 (render s1 s1.cols s1.rows)
-        sc.cursorPt == none && (PxFind.cursor? s1).any fun (cx, _) => sc.chrome.any fun | .rect x _ 1 _ _ _ _ => x == cx | _ => false) &&
-       (VM.Hit.Map.of s1).actionAt? (G.toggle.x + 3) (G.toggle.y + 3) == some (.cmd .findReplace)) ""
+        sc.cursorPt == none && (PxFind.cursor? vm s1 hs).any fun (cx, _) => sc.chrome.any fun | .rect x _ 1 _ _ _ _ => x == cx | _ => false) &&
+       (VM.Hit.Map.of s1).actionAt? (toggle.x + 3) (toggle.y + 3) == some (.cmd .findReplace)) ""
+    let ops := PxFind.ops vm s1 hs
     check "V4 find: the widget's ops (radius 8, a soft shadow, the focused input's border)"
-      ((PxFind.ops s1).any (· == .rect G.box.x G.box.y 419 34 (s.theme.get .widget).bg 8) &&
-       (PxFind.ops s1).any (· matches .shadow _ _ 419 34 _ 8 12 _) &&
-       (PxFind.ops s1).any (· == .stroke G.input.x G.input.y G.input.w 24 (s.theme.get .focusBorder).fg 1 2)) ""
+      (ops.any (· == .rect box.x box.y 419 34 (s.theme.get .widget).bg 8) &&
+       ops.any (· matches .shadow _ _ 419 34 _ 8 12 _) &&
+       ops.any (· == .stroke input.x input.y input.w 24 (s.theme.get .focusBorder).fg 1 2)) ""
   let (s2, _) := update s1 (.app (.command .findReplace))
   check "V4 find: the replace row: 64 high, its input and buttons"
-    ((PxFind.geo? s2).any fun G => G.box.h == 64 && G.replace.isSome && G.buttons.any (·.2.2 == .replaceAll)) ""
+    ((PxFind.frame? s2).any fun (_, hs) => (hs.get? .box).any (·.h == 64) && (hs.get? .replaceInput).isSome &&
+      (hs.get? (.button .replaceAll)).isSome) ""
 
 /-- The title bar, dialogs, the toast (element 11). -/
 def overlays (check : Check) : IO Unit := do

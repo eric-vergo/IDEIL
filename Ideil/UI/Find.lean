@@ -1,19 +1,17 @@
 import Ideil.Core.Buffer
 import Ideil.Core.Regex
-import Ideil.Term.Screen
-import Ideil.UI.Theme
-import Ideil.UI.Layout
 import Ideil.Term.Input
 
 /-!
 # Find / replace bar (WP2-P4)
 
 The state and the pure pieces of the find bar: single-line, smart-case search (`Find.search`:
-literal, or a regular expression from `Ideil/Core/Regex.lean`, optionally whole word), the current-match bookkeeping, text-field editing and drawing. The bar sits on
-the row(s) right above the message line (`Layout.find`); the editor shrinks by one row, two with
-the replace row. The reducer side (keys, replace, keeping the matches current) is in
-`Ideil/UI/RunPanel.lean`, which can see `State`; `State.findMatches?`/`findCurrent?` hand the
-visible matches to `drawEditorRow`'s layer 7.
+literal, or a regular expression from `Ideil/Core/Regex.lean`, optionally whole word), the
+current-match bookkeeping and text-field editing. The bar sits on the row(s) right above the message
+line (`Layout.find`); the editor shrinks by one row, two with the replace row. What it shows is its
+view model (`Ideil/UI/VM/Find.lean`), drawn in cells by `CellFind` and in pixels by `PxFind`. The
+reducer side (keys, replace, keeping the matches current) is in `Ideil/UI/RunPanel.lean`, which can
+see `State`; `State.findMatches?`/`findCurrent?` hand the visible matches to `drawEditorRow`'s layer 7.
 
 ```
 | editor ...                                                           |
@@ -304,104 +302,6 @@ def editKey (f : FindState) (k : Key) : Option FindState :=
   | .home => some { f with cursor := 0 }
   | .endKey => some { f with cursor := cs.length }
   | _ => none
-
-/-- Label column width (` Replace: `). -/
-def labelW : Nat := 10
-
-/-- M1: the buttons of row `r` (0 find, 1 replace) with their labels. -/
-def rowButtons (r : Nat) : Array (FindButton × String) :=
-  if r == 0 then #[(.prev, "[↑]"), (.next, "[↓]"), (.matchCase, "[Aa]"), (.wholeWord, "[ab]"),
-    (.regex, "[.*]"), (.close, "[×]")]
-  else #[(.replaceOne, "[Replace]"), (.replaceAll, "[All]")]
-
-/-- M1: width of row `r`'s buttons (one space between them). -/
-def buttonsW (r : Nat) : Nat :=
-  let bs := rowButtons r
-  bs.foldl (fun n (_, l) => n + listWidth l.toList) 0 + (bs.size - min bs.size 1)
-
-/-- M1: the buttons of a bar `w` cells wide, right-aligned one cell from the edge:
-`(button, row offset, x offset, width)`; none when the bar is too narrow. -/
-def buttonCells (f : FindState) (w : Nat) : Array (FindButton × Nat × Nat × Nat) := Id.run do
-  let mut out := #[]
-  for r in [0:f.rows] do
-    let bw := buttonsW r
-    if labelW + 8 + bw + 2 > w then continue
-    let mut x := w - 1 - bw
-    for (b, l) in rowButtons r do
-      let bl := listWidth l.toList
-      out := out.push (b, r, x, bl)
-      x := x + bl + 1
-  return out
-
-/-- M1: the button under (`col`, `row`) of a bar drawn in `rc`. -/
-def buttonAt (f : FindState) (rc : Rect) (col row : Nat) : Option FindButton :=
-  if !rc.contains col row then none else
-  (f.buttonCells rc.w).findSome? fun (b, r, x, bw) =>
-    if row == rc.y + r && rc.x + x ≤ col && col < rc.x + x + bw then some b else none
-
-/-- F1b (QA5-13): whether a bar `w` cells wide shows the match count (the reducer then leaves
-it off the message line). -/
-def barShowsCount (f : FindState) (w : Nat) : Bool :=
-  let bw := if labelW + 8 + buttonsW 0 + 2 > w then 0 else buttonsW 0 + 1
-  f.countText.length + 12 + bw ≤ w - min w labelW
-
-/-- Draw the bar into `rc` (one or two rows); returns the cursor cell when focused.
-`replaceKey` names the key that opens the replace row (F1b, QA5-13: the GUI's own key).
-M1: the buttons sit at the right edge (`buttonCells`); the hint and the count go before them,
-the hint shrinking first. -/
-def draw (scr : Screen) (f : FindState) (rc : Rect) (th : Theme) (replaceKey : String := "Ctrl-F") :
-    Screen × Option (Nat × Nat) :=
-  Id.run do
-  if rc.isEmpty then return (scr, none)
-  let mut scr := scr
-  let cells := f.buttonCells rc.w
-  -- M1: with the buttons shown the hints only name what the buttons do not (the replace key)
-  let hint1 := if !cells.isEmpty then (if f.showReplace then "" else s!"{replaceKey} replace")
-    else if f.showReplace then "Enter next, Up prev, Esc closes"
-    else s!"Enter next, Up prev, {replaceKey} replace, Esc closes"
-  let hint2 := if !cells.isEmpty then "Alt-Enter all" else "Enter replace, Alt-Enter all"
-  let count := f.countText
-  let row (scr : Screen) (r : Nat) (label text right : String) (active : Bool) :
-      Screen × Option (Nat × Nat) := Id.run do
-    let y := rc.y + r
-    let mut scr := scr.fill y rc.x rc.w { ch := ' ', style := th.tabBar }
-    scr := scr.putStr y rc.x label th.panelHeader labelW
-    let btns := cells.filter (·.2.1 == r)
-    let bw := if btns.isEmpty then 0 else buttonsW r + 1
-    -- the right part shrinks first: hint, then the count
-    let room := rc.w - min rc.w (labelW + bw)
-    let right := if right.length + 12 ≤ room then right else if count.length + 12 ≤ room then count else ""
-    let rx := rc.x + rc.w - bw - right.length - (if right.isEmpty then 0 else 1)
-    let fieldW := rx - (rc.x + labelW) - (if right.isEmpty then 0 else 1)
-    let cs := text.toList
-    let cur := if active then min f.cursor cs.length else 0
-    let off := if cur + 1 > fieldW then cur + 1 - fieldW else 0
-    let shown := String.ofList ((cs.drop off).take fieldW)
-    scr := scr.fill y (rc.x + labelW) fieldW { ch := ' ', style := {} }
-    -- F-A: a selected query is drawn as a selection
-    let st : Style := if active && f.selectAll then th.selection else {}
-    scr := scr.putStr y (rc.x + labelW) shown st fieldW
-    if !right.isEmpty then scr := scr.putStr y rx right th.tabBar right.length
-    -- M1: the buttons (`[Aa]` highlighted while the case rule is on)
-    for (b, _, x, w) in btns do
-      let label := ((rowButtons r).find? (·.1 == b)).map (·.2) |>.getD ""
-      let on := (b == .matchCase && f.caseOn) || (b == .wholeWord && f.wholeWord) ||
-        (b == .regex && f.regex)  -- A3
-      let bst : Style := if on then { th.panelSel with bold := true }
-        else { th.accent with bg := th.tabBar.bg, bold := true }
-      scr := scr.putStr y (rc.x + x) label bst w
-    let c := if active && f.focused then some (y, rc.x + labelW + listWidth ((cs.drop off).take (cur - off)))
-      else none
-    return (scr, c)
-  let r1 := if count.isEmpty then hint1 else if hint1.isEmpty then count else s!"{count}  {hint1}"
-  let (scr1, c1) := row scr 0 " Find:" f.query r1 (f.field == .find)
-  scr := scr1
-  let mut cursor := c1
-  if f.showReplace && rc.h ≥ 2 then
-    let (scr2, c2) := row scr 1 " Replace:" f.replacement hint2 (f.field == .replace)
-    scr := scr2
-    if c2.isSome then cursor := c2
-  return (scr, cursor)
 
 end FindState
 

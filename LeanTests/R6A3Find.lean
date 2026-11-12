@@ -32,6 +32,10 @@ private def tui (text : String) : State :=
 private def hits (s : State) : Array (Pos × Pos) := (s.find?.map (·.hits)).getD #[]
 private def cols (s : State) : Array (Nat × Nat × Nat) := (hits s).map fun (a, b) => (a.line, a.col, b.col)
 
+/-- The pixel find widget's ops of state `s` (none while closed). -/
+def findOps (s : State) : Array ChromeOp :=
+  ((PxFind.frame? s).map fun (vm, hs) => PxFind.ops vm s hs).getD #[]
+
 def findBar (check : Check) : IO Unit := do
   let text := "foo_bar foo' x.foo foo\nlet foo := Foo.foo\nt1 t22 t333"
   -- whole word
@@ -68,7 +72,7 @@ def findBar (check : Check) : IO Unit := do
   let f := (s.find?).get!
   let lf := layout s
   let cellOfB (b : FindButton) : Nat × Nat :=
-    match (f.buttonCells lf.find.w).find? (·.1 == b) with | some (_, r, x, _) => (lf.find.x + x + 1, lf.find.y + r) | none => (0, 0)
+    match (CellFind.cellHits (VM.Find.ofFind f) lf.find).get? (.button b) with | some r => (r.x + 1, r.y) | none => (0, 0)
   check "A3 find bar: [↑] [↓] [Aa] [ab] [.*] [×]" (((render s 100 24).rowText lf.find.y).endsWith "[↑] [↓] [Aa] [ab] [.*] [×] ") ""
   let (sb1, _) := evs s (click (cellOfB .wholeWord).1 (cellOfB .wholeWord).2)
   let (sb2, _) := evs s (click (cellOfB .regex).1 (cellOfB .regex).2)
@@ -104,8 +108,8 @@ def findBar (check : Check) : IO Unit := do
   let gr := (cmd gf .findToggleRegex).1
   check "A3 pixel find widget: the regex toggle has the active background while on"
     (match ts.find? (·.1 == "find.regex") with
-     | some (_, r) => (PxFind.ops gr).any (fun | .rect x y _ _ _ _ => x == r.x && y == r.y | _ => false) &&
-         !(PxFind.ops gf).any (fun | .rect x y _ _ _ _ => x == r.x && y == r.y | _ => false)
+     | some (_, r) => (findOps gr).any (fun | .rect x y _ _ _ _ => x == r.x && y == r.y | _ => false) &&
+         !(findOps gf).any (fun | .rect x y _ _ _ _ => x == r.x && y == r.y | _ => false)
      | none => false) ""
 
 def projectSearch (check : Check) : IO Unit := do
