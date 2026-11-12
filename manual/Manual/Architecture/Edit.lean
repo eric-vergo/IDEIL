@@ -12,7 +12,7 @@ import Ideil.Edit.Diff
 import Ideil.Edit.Indent
 import Ideil.Edit.LineOps
 import Ideil.Edit.Words
-import Ideil.Edit.Run
+import Ideil.UI.RunEdit
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -27,9 +27,9 @@ tag := "arch-edit"
 Unicode abbreviations, auto-indent, line comments, line duplication and moves, word deletion,
 bracket matching and the line diff of the side-by-side diff view. Each is a pure function on
 {ref "arch-core-buffer"}[buffers] (or, for the diff, on arrays of lines), written so that the
-editor's reducer only has to decide *when* to apply it. The one exception is `Ideil.Edit.Run`, the
-small adapter that binds some of them to editor commands; it is where this layer meets the
-{ref "arch-ui"}[user interface].
+editor's reducer only has to decide *when* to apply it. None of them knows the editor's state: the
+small adapter that binds some of them to editor commands, `Ideil.UI.RunEdit`, belongs to the
+{ref "arch-ui"}[user interface], one layer up.
 
 Two conventions run through the module. Operations that change several lines return the new buffer
 *and* a function `Pos → Pos` that moves any other position along with the text, so the caller can
@@ -218,12 +218,12 @@ previous-change navigation. The module is pure and imports nothing but the core 
 tag := "arch-edit-run"
 %%%
 
-`Ideil.Edit.Run.handle` maps the editing commands — Toggle Line Comment, Duplicate Line, Move Line
-Up and Down, Delete Word Left and Right, and the abbreviation toggle — to the operations above. It
-is one of the editor's command handlers ({ref "arch-ui"}[the user interface]) and is the only
-module of this layer that knows the editor's state: it picks the lines (the selection's or the
-cursor's), applies the operation as one undo step, and moves the selection anchor with the returned
-position map. Keys such as Enter, Tab, Home and the abbreviation input are wired into the reducer's
+`Ideil.UI.RunEdit.handle` maps the editing commands — Toggle Line Comment, Duplicate Line, Move
+Line Up and Down, Delete Word Left and Right, and the abbreviation toggle — to the operations above.
+It is one of the editor's command handlers ({ref "arch-ui"}[the user interface]), not a module of
+this layer, since it knows the editor's state: it picks the lines (the selection's or the cursor's),
+applies the operation as one undo step, and moves the selection anchor with the returned position
+map. Keys such as Enter, Tab, Home and the abbreviation input are wired into the reducer's
 key handling directly.
 
 :::callout "note"
@@ -269,6 +269,6 @@ tag := "arch-edit-modules"
 
   The side-by-side line alignment: prefix and suffix, bounded LCS, positional fallback, pairing.
 
-: `Ideil.Edit.Run`
+: `Ideil.UI.RunEdit` (a module of the user interface)
 
   The command handler that binds the line and word operations to editor commands.

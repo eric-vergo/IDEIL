@@ -297,7 +297,7 @@ def linkTests (check : Check) : IO Unit := do
 
 def toggleIn (path text : String) : State :=
   let s := State.ofDoc ({ buf := Buffer.ofString text, doc := { path := path } } : EditorDoc).withLang
-  ((Ideil.Edit.Run.handle .toggleComment s).map (·.1)).getD s
+  ((Ideil.UI.RunEdit.handle .toggleComment s).map (·.1)).getD s
 
 def commentTests (check : Check) : IO Unit := do
   check "Q8: Lean files unchanged: -- on, -- off"

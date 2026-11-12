@@ -8,7 +8,7 @@ import Ideil.Core.Text
 (`--` in Lean, `#` in TOML, YAML, shell and Python: `Lang.commentPrefix`, round 6 B2) after its
 indent, strip `-- ` (or `--`); otherwise insert `-- ` at the minimum indent of the non-blank
 lines (blank lines are left alone, unless every line is blank). Files without line comments
-(JSON, Markdown, plain text) are left alone (`Edit.Run.handle` says so).
+(JSON, Markdown, plain text) are left alone (`Ideil.UI.RunEdit.handle` says so).
 -/
 
 namespace Ideil.Edit.Comment

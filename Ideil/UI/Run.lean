@@ -1,6 +1,6 @@
 import Ideil.UI.RunCore
 import Ideil.UI.RunPanel
-import Ideil.Edit.Run
+import Ideil.UI.RunEdit
 import Ideil.UI.RunInfoview
 import Ideil.UI.RunTree
 import Ideil.UI.RunNav
@@ -54,7 +54,7 @@ namespace Command
 /-- The handlers, highest precedence first. Later packages add theirs here. -/
 def handlers : List CommandHandler := [
   RunPanel.handle,  -- P4: find, panel tabs, nextDiag/prevDiag (before core), back/forward
-  Ideil.Edit.Run.handle,  -- P2b: editing ops, toggleAbbrev
+  RunEdit.handle,  -- P2b: editing ops, toggleAbbrev
   RunInfoview.handle,  -- P5: pin, toggle (auto-show off), infoview width when focused
   RunGit.handle,  -- WP3-U6: git commands; F5 refreshes git too (before RunTree)
   RunTree.handle,  -- P6: quick open files, sidebar commands, F6 reveal (before core)

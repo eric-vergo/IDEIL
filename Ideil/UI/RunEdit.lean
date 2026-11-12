@@ -4,17 +4,18 @@ import Ideil.Edit.Words
 import Ideil.Edit.LineOps
 
 /-!
-# Editing command handlers (WP2-P2b)
+# Editing command handlers
 
-`Edit.Run.handle` implements toggle comment, duplicate line, move line up/down, delete word
+The command handler of the editing operations of `Ideil.Edit`, on the editor's `State`:
+`RunEdit.handle` implements toggle comment, duplicate line, move line up/down, delete word
 left/right and the abbreviation toggle. It sits before `RunCore.handle` in
-`Command.handlers` (`Ideil/UI/Run.lean`), so its `deleteWordLeft/Right` replace P1's.
+`Command.handlers` (`Ideil/UI/Run.lean`), so its `deleteWordLeft/Right` take precedence.
 Line operations keep the selection (mapped along with the text) and are one undo step each.
 -/
 
-namespace Ideil.Edit.Run
+namespace Ideil.UI.RunEdit
 
-open Ideil.Core Ideil.UI
+open Ideil.Core Ideil.Edit
 
 /-- The lines a line operation works on: those the selection touches, or the cursor line. -/
 def targetLines (s : State) : Nat × Nat :=
@@ -43,7 +44,7 @@ def deleteWord (s : State) (f : Buffer → Buffer) : State × Array Cmd :=
 /-- The editing commands; `none` for the others. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
-  | .toggleComment =>  -- round 6 B2 (Q8): the file's own line comment
+  | .toggleComment =>  -- the file's own line comment
     match s.cur.lang.commentPrefix with
     | some pfx => some (lineEdit s fun b lo hi => some (Comment.toggleComment b lo hi pfx))
     | none => some (s.say s!"Toggle Line Comment: {s.cur.lang.name} files have no line comments")
@@ -59,4 +60,4 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
     some ({ s1 with abbrevEnabled := enabled, message := "Unicode abbreviations " ++ word }, #[])
   | _ => none
 
-end Ideil.Edit.Run
+end Ideil.UI.RunEdit
