@@ -412,7 +412,12 @@ async function m5(o, s, res, log, file, firstLine) {
     const before = log.count(file);
     const t = await d.quickOpen(s, file);
     const text = await d.waitText(s, firstLine, 30000);
-    const done = await log.done(file, before);
+    if (!text) {
+      // The page's own rendering (CDP Page.captureScreenshot), kept in the run folder to debug a stuck open.
+      await within(s.page.screenshot({ path: path.join(s.dir, `m5-no-text-${r}.png`) }), 5000);
+      step(`M5 run ${r}: no text; title ${await within(s.page.title(), 2000)}`);
+    }
+    const done = await log.done(file, before, 240000);
     runs.push({ text: text ? Math.round(text - t) : null, diagnostics: done ? done - t : null });
     if (r < o.runs - 1) { await d.key(s, 'Meta+W'); await sleep(2500); }
   }
@@ -429,6 +434,13 @@ async function m7(o, s, res, key = 'M7') {
   await d.gotoLine(s, 60, 3); await sleep(1500);
   const info = await infoviewFrame(s);
   if (!info) { res[key] = { error: 'infoview frame not found' }; return; }
+  // Warm-up: the infoview shows the goal at 60:3 (its webview may still be loading after the open).
+  const ready = await within(info.evaluate(() => new Promise((ok) => {
+    const t0 = performance.now();
+    const tick = () => { const t = document.body.innerText; if (t.includes('Tactic state') && !t.includes('hN :')) return ok(true); if (performance.now() - t0 > 60000) return ok(false); setTimeout(tick, 50); };
+    tick();
+  })), 65000);
+  step(`M7 infoview ready: ${ready}`);
   const runs = [];
   for (let r = 0; r < o.runs * 2; r++) {
     const want = r % 2 === 0; // Down: hN appears; Up: it goes
@@ -494,11 +506,14 @@ async function m8m9(o, s, res, label) {
 async function m10(o, s, res, log) {
   step('M10');
   const phase = async () => {
-    const goals = [];
+    const goals = []; const fromGoto = [];
     for (let r = 0; r < o.runs; r++) {
       await d.key(s, 'Meta+W'); await sleep(2000);
       step(`M10 reopen ${r}`);
       const t = await d.quickOpen(s, 'PartialSums.lean');
+      await d.waitText(s, 'Partial sums of eventually periodic', 30000);
+      const tg = now();
+      await d.gotoLine(s, 61, 3);
       const f = await infoviewFrame(s);
       const seen = f ? await within(f.evaluate(() => new Promise((ok) => {
         const t0 = performance.now();
@@ -506,6 +521,7 @@ async function m10(o, s, res, log) {
         tick();
       })), 125000) : null;
       goals.push(seen ? Math.round(seen - t) : null);
+      fromGoto.push(seen ? Math.round(seen - tg) : null);
       await log.done('PartialSums.lean', 0, 1);
     }
     await d.traceStart(s);
@@ -513,7 +529,7 @@ async function m10(o, s, res, log) {
     await sleep(300);
     const tr = d.traceStats(await d.traceStop(s));
     for (let i = 0; i < 20; i++) await s.page.keyboard.press('Backspace');
-    return { goals, goal: stats(goals), keys: stats((tr.lat.KEY_PRESSED || []).map((x) => x.ms)) };
+    return { goals, goal: stats(goals), fromGoto: stats(fromGoto), keys: stats((tr.lat.KEY_PRESSED || []).map((x) => x.ms)) };
   };
   await d.gotoLine(s, 61, 3);
   const idle = await phase();
@@ -521,7 +537,7 @@ async function m10(o, s, res, log) {
   let loaded;
   try { await sleep(1000); await d.gotoLine(s, 61, 3); loaded = await phase(); } finally { for (const b of burners) b.kill('SIGKILL'); }
   res.M10 = { idle, loaded, goalRatio: idle.goal && loaded.goal ? Math.round(loaded.goal.median / idle.goal.median * 100) / 100 : null,
-    method: 'close and reopen PartialSums.lean (cursor restored at 61:3): Quick Open Enter to the infoview showing hN (elaboration up to the cursor); then 20 keys 60 ms apart (trace EventLatency); idle, then beside 24 /usr/bin/yes at default QoS',
+    method: 'close and reopen PartialSums.lean, Go to Line 61:3 as soon as its text shows: Quick Open Enter (goal) and the Go to Line (fromGoto) to the infoview showing hN (elaboration up to the cursor; the Go to Line keys add about 0.5 s); then 20 keys 60 ms apart (trace EventLatency); idle, then beside 24 /usr/bin/yes at default QoS',
     sees: 'how much a saturated machine slows the Lean server and the editor under VS Code', blind: 'QoS of VS Code\'s own threads is VS Code\'s; nothing is changed' };
 }
 

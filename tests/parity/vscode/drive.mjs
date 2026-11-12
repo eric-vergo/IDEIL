@@ -337,15 +337,26 @@ function traceStats(ev) {
 // Presses keys through CDP Input (Playwright's keyboard); `k` is a Playwright key name.
 async function key(s, k) { await s.page.keyboard.press(k); }
 
-// Opens a file of the folder by Quick Open (Cmd-P, its name, Enter); returns the Enter time (ms).
+// Opens a file of the folder by Quick Open (Cmd-P, its name, Enter) once the picker is open and
+// lists the file; returns the time of the Enter (ms). Retries the picker once if it did not open.
 async function quickOpen(s, rel) {
-  await key(s, 'Meta+P');
-  await sleep(300);
-  await s.page.keyboard.type(rel, { delay: 5 });
-  await sleep(600);
-  const t = now();
-  await key(s, 'Enter');
-  return t;
+  const base = rel.split('/').pop();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await key(s, 'Meta+P');
+    try {
+      await s.page.waitForSelector('.quick-input-widget:not([style*="display: none"]) input', { timeout: 3000 });
+    } catch { await key(s, 'Escape'); continue; }
+    await s.page.keyboard.type(rel, { delay: 5 });
+    try {
+      await s.page.waitForFunction((b) => [...document.querySelectorAll('.quick-input-list .monaco-list-row')]
+        .some((r) => r.textContent.includes(b)), base, { timeout: 5000 });
+    } catch { await key(s, 'Escape'); continue; }
+    await sleep(100);
+    const t = now();
+    await key(s, 'Enter');
+    return t;
+  }
+  throw new Error(`Quick Open did not list ${rel}`);
 }
 
 // Goes to line:col with Ctrl-G.
