@@ -11,7 +11,7 @@ import Ideil.Rt.IO
 import Ideil.Rt.Proc
 
 /-!
-# Supervised engine (E4a, docs/plan3/engine.md §5.1)
+# Supervised engine
 
 The embedded engine in a child process (`ideil-engine --serve`, `Ideil.Engine.Worker`), driven
 like `Ideil.Engine.External` drives `lean --server`: a reader task resolves request promises
@@ -20,20 +20,39 @@ never block), a stderr task keeps the last lines for crash reports, a waiter tas
 child. Every `Engine` field is one `Req` and one `Resp`; a missing, late or mismatched answer
 gives the field's default.
 
-Memory: imported environments are never freed inside a process (WP2-F1a), so every operation
-that imports again starts a new worker instead: `restart`, an `openDoc` after the first, an
-`update` whose `import` lines differ (`IDEIL_WORKER_RESPAWN_ON_HEADER`, default `1`), and the
-RSS watchdog (`IDEIL_WORKER_RSS_POLL_MS`, default 3000, `0` disables; F-2 rule in `Watch`
-below: growth over the post-import baseline or the hard cap, idle and no request in flight →
-respawn with `status.note?`). A respawn replays the current document (`openDoc`, then
-`update` to the current version). The same poll replaces a worker that stays CPU-busy while
-idle after an update (an uncancellable `#eval` loop, QA6-208). F-3 (QA7-311): while a scratch
-evaluation is pending, `evalScratch` samples the worker's RSS every `IDEIL_SCRATCH_RSS_POLL_MS`
-(500) and replaces it once it grew by more than `IDEIL_SCRATCH_RSS_MB` (8192; `off` disables)
-over its RSS at the start, with the row `scratchRssRestartedMsg`.
+## Main definitions
+
+* `create`: spawns the worker and returns the `Engine`.
+* `State`, `Conn`: the supervisor's state and its connection to the current worker.
+* `WatchCfg`, `WatchSample`, `WatchAct`, `watchDecide`, `stuckDecide`: the watchdog's policy, as
+  pure functions.
+* `findWorker`: where the worker executable is.
+
+## Implementation notes
+
+Memory: imported environments are never freed inside a process, so every operation that imports
+again starts a new worker instead: `restart`, an `openDoc` after the first, an `update` whose
+`import` lines differ (`IDEIL_WORKER_RESPAWN_ON_HEADER`, default `1`), and the RSS watchdog
+(`IDEIL_WORKER_RSS_POLL_MS`, default 3000, `0` disables; the rule is in "Watchdog policy" below:
+growth over the post-import baseline or the hard cap, idle and no request in flight → respawn
+with `status.note?`). A respawn replays the current document (`openDoc`, then `update` to the
+current version). The same poll replaces a worker that stays CPU-busy while idle after an update
+(an `#eval` loop, which never checks for cancellation). While a scratch evaluation is pending,
+`evalScratch` samples the worker's RSS every `IDEIL_SCRATCH_RSS_POLL_MS` (500) and replaces it
+once it grew by more than `IDEIL_SCRATCH_RSS_MB` (8192; `off` disables) over its RSS at the
+start, answering `scratchRssRestartedMsg`.
 
 A worker that dies is reported once in `status.lastError` (`worker exited (exit code N): <stderr
-tail>`); pending requests answer their defaults; `restart` starts a new one.
+tail>`); pending requests answer their defaults, and a request to a dead worker is refused at
+once; `restart` starts a new one. A worker that has not said `hello` within `helloMs` (on macOS,
+one blocked behind a permission prompt) is labelled `[no answer]` and noted once.
+
+Locking: `mutLock` serialises every mutation and respawn (the UI thread and the watchdog both
+respawn); every line to the worker is written under the client's write lock.
+
+## References
+
+* `docs/decisions/WP2-F1a-memory.md`: why an imported environment is never freed in-process.
 -/
 
 namespace Ideil.Engine.Supervised
@@ -43,80 +62,103 @@ open Ideil.Engine.Protocol Ideil.Rt.IO
 /-- The connection to one worker: its `Client.Link` (generation, liveness, exit code, end of
 stderr), the child and its stdin, and what the supervisor tracks per worker. -/
 structure Conn extends Client.Link where
+  /-- The worker process. -/
   child : Child
+  /-- The worker's stdin, where requests are written (under the client's write lock). -/
   stdin : Fd
   /-- Mutations sent to this worker (`Notify.*.seq` older than this are stale). -/
   seq : IO.Ref Nat
   /-- The worker has a document (the next `openDoc` respawns). -/
   hasDoc : IO.Ref Bool
-  /-- F-2: when this worker was spawned (ms, `IO.monoMsNow`). -/
+  /-- When this worker was spawned (ms, `IO.monoMsNow`). -/
   spawnedMs : Nat
-  /-- F-2: RSS (MB) when its first elaboration after an import went idle. -/
+  /-- RSS (MB) when its first elaboration after an import went idle. -/
   baseline : IO.Ref (Option Nat)
-  /-- F-V (QA6-520): RSS (MB) at the last idle poll that followed work (an update or a
+  /-- RSS (MB) at the last idle poll that followed work (an update or a
   request); the growth rule measures from here. `none`: use `baseline`. -/
   idleRef : IO.Ref (Option Nat)
-  /-- F-4 (QA6-102): the worker said `hello` (it started). -/
+  /-- The worker said `hello` (it started). -/
   hello : IO.Ref Bool
 
+/-- The supervisor's state, shared by the UI thread, the reader and stderr tasks of the current
+worker and the watchdog. -/
 structure State where
+  /-- The worker executable. -/
   exe : String
+  /-- The worker's command line after the executable (starting with `--serve`). -/
   workerArgs : Array String
+  /-- The goal timeout (ms); queries wait `queryTimeout`, which is derived from it. -/
   goalTimeoutMs : Nat
+  /-- Replace the worker when an `update` changes the import header
+  (`IDEIL_WORKER_RESPAWN_ON_HEADER`, on unless `0`). -/
   respawnOnHeader : Bool
+  /-- The current worker; `none` before the first spawn, after a kill and after a failed spawn. -/
   conn : IO.Ref (Option Conn)
   /-- Ids (from 1; mutations use them too), pending requests, the write lock, generations and
   the stderr tail. -/
   client : Client.Client Nat Resp
   /-- Serialises mutations: the UI thread and the RSS watchdog both respawn. -/
   mutLock : Std.Mutex Unit
+  /-- The document as the editor last gave it: path, version and text (what a respawn replays). -/
   current : IO.Ref (Option (System.FilePath × Nat × String))
+  /-- `Protocol.importKey` of the current text. -/
   headerKey : IO.Ref String
+  /-- The worker's `busy`, from its latest current push; set at once by a mutation. -/
   busy : IO.Ref Bool
+  /-- The worker's `progressLine`, from its latest current push. -/
   progressLine : IO.Ref (Option Nat)
   /-- The worker's own `lastError` (from `Notify.status`). -/
   workerError : IO.Ref (Option String)
+  /-- The worker's diagnostics, from its latest current push (`Engine.diagnostics`). -/
   diags : IO.Ref (Array Diagnostic)
+  /-- `rev` of the latest diagnostics push. -/
   diagRev : IO.Ref Nat
   /-- Supervisor-level failure (worker died, spawn failed). -/
   lastError : IO.Ref (Option String)
+  /-- The one-shot note for `EngineStatus.note?` (why the worker was replaced). -/
   note : IO.Ref (Option String)
+  /-- The worker's RSS (MB) at the watchdog's last sample, shown in the status label. -/
   rssMb : IO.Ref (Option Nat)
+  /-- Set by `shutdown`: the watchdog stops and nothing respawns a worker any more. -/
   stopped : IO.Ref Bool
-  /-- F-2: when the last `update` was sent (cleared by a respawn): the stuck-worker rule. -/
+  /-- When the last `update` was sent (cleared by a respawn): the stuck-worker rule. -/
   updateSentMs : IO.Ref (Option Nat)
-  /-- F-V (QA6-520): bumped by every mutation and request sent; the watchdog re-measures its
+  /-- Bumped by every mutation and request sent; the watchdog re-measures its
   reference RSS at the first idle poll after a change. -/
   workEpoch : IO.Ref Nat
-  /-- F-2: the current worker printed Lean's stack overflow (or deep recursion) report. -/
+  /-- The current worker printed Lean's stack overflow (or deep recursion) report. -/
   sawOverflow : IO.Ref Bool
-  /-- F-4 (QA6-102): a worker that has not said `hello` this long after its spawn is reported
+  /-- A worker that has not said `hello` this long after its spawn is reported
   as not responding (`IDEIL_WORKER_HELLO_MS`, default 10 000). -/
   helloMs : Nat := 10000
-  /-- F-4: environment overrides for the worker (tests: `IDEIL_FAULT`). -/
+  /-- Environment overrides for the worker (tests: `IDEIL_FAULT`). -/
   env : Array (String × Option String) := #[]
-  /-- F-4: the not-responding note was given for the current worker. -/
+  /-- The not-responding note was given for the current worker. -/
   helloWarned : IO.Ref Bool
-  /-- F-3 (QA7-311): the RSS growth (MB) a scratch evaluation may add to the worker before it
+  /-- The RSS growth (MB) a scratch evaluation may add to the worker before it
   is replaced (`IDEIL_SCRATCH_RSS_MB`, default 8192; `off` / `0`: `none`, no cap). -/
   scratchRssCapMb : Option Nat := some 8192
-  /-- F-3 (QA7-311): how often (ms) the worker's RSS is sampled while a scratch evaluation is
+  /-- How often (ms) the worker's RSS is sampled while a scratch evaluation is
   pending (`IDEIL_SCRATCH_RSS_POLL_MS`, default 500). -/
   scratchPollMs : Nat := 500
 
-/-- F-4 (QA6-102): appended to the status label while the worker has not said `hello`. -/
+/-- Appended to the status label while the worker has not said `hello`. -/
 def noAnswerTag : String := " [no answer]"
-/-- F-4 (QA6-102): the status detail and one-shot message for it. -/
+/-- The status detail and one-shot message for a worker that has not said `hello`. -/
 def stalledNote : String := "worker not responding: a macOS permission prompt may be open"
 
+/-- `c` is still the current worker (not replaced or killed since). -/
 def isCurrent (st : State) (c : Conn) : IO Bool :=
   return (← st.conn.get).map (·.gen) == some c.gen
 
+/-- Writes one line to `c`'s stdin under the write lock; a failed write sets `lastError` unless
+one is set already. -/
 def writeLine (st : State) (c : Conn) (line : String) : IO Unit :=
   st.client.write c.toLink (c.stdin.writeAll (Client.lineFrame line)) fun e => do
     -- the reader reports the exit; a write error alone (EPIPE) means the same
     if (← st.lastError.get).isNone then st.lastError.set (some s!"write to worker failed: {e}")
 
+/-- Sends request `id` to the current worker; nothing without one. -/
 def send (st : State) (id : Nat) (req : Req) : IO Unit := do
   let some c ← st.conn.get | return
   writeLine st c (encodeLine ({ id, req } : ReqMsg))
@@ -144,6 +186,8 @@ def call (st : State) (req : Req) (timeoutMs : Nat) : IO (Option Resp) := do
 processor hand-off), plus the round trip. -/
 def queryTimeout (st : State) : Nat := 2 * st.goalTimeoutMs + 2000
 
+/-- Folds one message of worker `c` into the state: an answer resolves its request; a push older
+than `c`'s last mutation is dropped. -/
 def handleMsg (st : State) (c : Conn) : Msg → IO Unit
   | .resp id r => st.client.resolve id (.ok r)
   | .notify (.status seq s) => do
@@ -205,6 +249,8 @@ def kill (st : State) (why : String := "worker restarted") : IO Unit := do
     try c.child.kill catch _ => pure ()
     st.client.writeLock.atomically (m := IO) (c.stdin.close)
 
+/-- Kills the current worker, if any, and starts a new one with empty state (no document yet),
+with its waiter, reader and stderr tasks. Throws when the process cannot be started. -/
 def spawn (st : State) : IO Unit := do
   kill st
   let gen ← st.client.nextGen
@@ -277,10 +323,11 @@ def shutdown (st : State) : IO Unit := do
     (st.conn.set (some { c with gen := 0 }))
     (kill st "worker shut down")
 
+/-- The environment variable `name` as a number; `default` when unset or not a number. -/
 def envNat (name : String) (default : Nat) : IO Nat := do
   return ((← IO.getEnv name).bind String.toNat?).getD default
 
-/-! ## Watchdog policy (F-2, QA6-201/202/208)
+/-! ### Watchdog policy
 
 Pure, so `ideil-engine-test` checks it on made-up samples. A worker's memory is judged against
 its own `baseline`: the RSS when its first elaboration after an import went idle (a Mathlib
@@ -289,37 +336,52 @@ more than `growthMb` over the baseline, or when it is above the hard cap `hardMb
 physical memory by default); a cap that the baseline already exceeds only applies as growth.
 Never within `graceMs` of a spawn, and at most one RSS respawn per `minGapMs`. -/
 
+/-- The watchdog's thresholds (`create` reads them from `IDEIL_WORKER_*`). -/
 structure WatchCfg where
+  /-- Growth (MB) over the reference an idle worker may have (`IDEIL_WORKER_GROWTH_MB`). -/
   growthMb : Nat := 2048
+  /-- The hard cap (MB) on an idle worker's RSS (`IDEIL_WORKER_MAX_RSS_MB`; `create` defaults it
+  to `defaultHardMb`). -/
   hardMb : Nat := 14000
+  /-- No RSS respawn this soon (ms) after a spawn (`IDEIL_WORKER_GRACE_MS`). -/
   graceMs : Nat := 5000
+  /-- At least this long (ms) between two RSS respawns (`IDEIL_WORKER_RESPAWN_GAP_MS`). -/
   minGapMs : Nat := 60000
+  /-- How long (ms) after an update a hot idle worker counts as stuck (`IDEIL_WORKER_STUCK_MS`). -/
   stuckMs : Nat := 5000
   deriving Repr, Inhabited
 
 /-- One watchdog poll. -/
 structure WatchSample where
+  /-- The time of the poll (ms, `IO.monoMsNow`). -/
   nowMs : Nat
+  /-- The worker's RSS (MB). -/
   rssMb : Nat
   /-- The worker has a document and reports it idle (`busy = false` for the current version). -/
   idle : Bool
   /-- An awaited request (goals, kernel check, audit, code actions, …) is pending. -/
   inFlight : Bool := false
+  /-- When the worker was spawned (ms). -/
   spawnedMs : Nat := 0
   /-- When the watchdog last replaced a worker for its RSS. -/
   lastKillMs? : Option Nat := none
+  /-- The worker's baseline (`Conn.baseline`); `none` until it is measured. -/
   baseline? : Option Nat := none
-  /-- F-V (QA6-520): the RSS at the last idle point after work (`none`: the baseline). -/
+  /-- The RSS at the last idle point after work (`none`: the baseline). -/
   ref? : Option Nat := none
-  /-- F-V: an update or a request went out since the previous idle poll of this worker. -/
+  /-- An update or a request went out since the previous idle poll of this worker. -/
   worked : Bool := false
   deriving Repr, Inhabited
 
+/-- What one watchdog poll decides. -/
 inductive WatchAct where
+  /-- Nothing. -/
   | none
+  /-- The first idle poll after an import: `mb` becomes the worker's baseline. -/
   | setBaseline (mb : Nat)
-  /-- F-V: the first idle poll after work: growth is measured from this RSS from now on. -/
+  /-- The first idle poll after work: growth is measured from this RSS from then on. -/
   | rebase (mb : Nat)
+  /-- Replace the worker, which is at `mb` MB against its `baseline`. -/
   | kill (mb baseline : Nat)
   deriving Repr, BEq, Inhabited
 
@@ -330,10 +392,11 @@ def watchLimit (cfg : WatchCfg) (baseline : Nat) (ref : Nat := baseline) : Nat :
   let growth := ref + cfg.growthMb
   if baseline ≥ cfg.hardMb then growth else min growth cfg.hardMb
 
-/-- F-V (QA6-520): what an elaboration or a request grew while it ran is never held against
-the worker (an `exact?` builds the library-search cache, +2 GB on Mathlib): the first idle
-poll after work re-measures the reference (`rebase`), and the growth limit applies from
-there. The hard cap still applies to that poll, against the post-import baseline. -/
+/-- The watchdog's decision on one sample. What an elaboration or a request grew while it ran is
+never held against the worker (an `exact?` builds the library-search cache, +2 GB on Mathlib):
+the first idle poll after work re-measures the reference (`rebase`), and the growth limit
+applies from there. The hard cap still applies to that poll, against the post-import
+baseline. -/
 def watchDecide (cfg : WatchCfg) (s : WatchSample) : WatchAct :=
   if !s.idle || s.inFlight then .none
   else match s.baseline? with
@@ -349,11 +412,11 @@ def watchDecide (cfg : WatchCfg) (s : WatchSample) : WatchAct :=
         if s.rssMb > watchLimit cfg b (s.ref?.getD b) then .kill s.rssMb b
         else .none
 
-/-- QA6-208: the worker reports the current version idle but burned at least 80 % of a core
-over the last two polls, `stuckMs` or more after an update was sent: the previous
+/-- Whether the worker is stuck: it reports the current version idle but burned at least 80 % of
+a core over the last two polls, `stuckMs` or more after an update was sent: the previous
 elaboration (an interpreted loop never checks for cancellation) did not stop. -/
-def stuckDecide (cfg : WatchCfg) (nowMs : Nat) (updateSentMs? : Option Nat) (idle inFlight : Bool)
-    (hotPolls : Nat) : Bool :=
+def stuckDecide (cfg : WatchCfg) (nowMs : Nat) (updateSentMs? : Option Nat)
+    (idle inFlight : Bool) (hotPolls : Nat) : Bool :=
   idle && !inFlight && hotPolls ≥ 2 && updateSentMs?.any (fun u => nowMs ≥ u + cfg.stuckMs)
 
 export Ideil.Rt.Proc (parseCpuTime)
@@ -385,7 +448,7 @@ partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := d
   -- (worker gen, ms, cpu ms) of the previous poll, and consecutive hot idle polls
   let mut prev? : Option (Nat × Nat × Nat) := none
   let mut hot := 0
-  -- F-V: (worker gen, work epoch) at the previous idle poll
+  -- (worker gen, work epoch) at the previous idle poll
   let mut seenWork : Option (Nat × Nat) := none
   repeat
     if ← st.stopped.get then return
@@ -447,9 +510,10 @@ def findWorker : IO String := do
     if dir.isEmpty then continue
     let p := System.FilePath.mk dir / "ideil-engine"
     if ← fileExists p then return p.toString
-  throw <| .userError "ideil-engine (the engine worker) not found: build it or set IDEIL_WORKER_EXE"
+  throw <|
+    .userError "ideil-engine (the engine worker) not found: build it or set IDEIL_WORKER_EXE"
 
-/-- F-3 (QA7-311): `IDEIL_SCRATCH_RSS_MB`: the growth cap of a scratch evaluation in MB
+/-- `IDEIL_SCRATCH_RSS_MB`: the growth cap of a scratch evaluation in MB
 (default 8192); `off` or `0` disables it. -/
 def scratchRssCapFromEnv : IO (Option Nat) := do
   match (← IO.getEnv "IDEIL_SCRATCH_RSS_MB").map (·.trimAscii.toString) with
@@ -457,7 +521,8 @@ def scratchRssCapFromEnv : IO (Option Nat) := do
   | some v => return some (v.toNat?.getD 8192)
   | none => return some 8192
 
-/-- `args`: the worker's command line after the executable (`Worker.Args.toList`, starting
+/-- The supervised engine running worker `exe`. `args`: the worker's command line after the
+executable (`Worker.Args.toList`, starting
 with `--serve`). Spawns the worker now; throws when it cannot be started. -/
 def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat := 5000)
     (env : Array (String × Option String) := #[]) (helloMs? : Option Nat := none)
@@ -465,7 +530,7 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
   let helloMs ← match helloMs? with
     | some n => pure n
     | none => envNat "IDEIL_WORKER_HELLO_MS" 10000
-  -- F-3 (QA7-311): the scratch memory cap (tests pass theirs)
+  -- the scratch memory cap (tests pass theirs)
   let scratchRssCapMb ← match scratchRssCapMb? with
     | some c => pure c
     | none => scratchRssCapFromEnv
@@ -504,7 +569,7 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
       stuckMs := ← envNat "IDEIL_WORKER_STUCK_MS" 5000 }
     let _ ← IO.asTask (prio := .dedicated) (watchdog st pollMs cfg)
   let q := queryTimeout st
-  -- E4b: the lean4lean replay and the export are not bounded by the goal timeout
+  -- the lean4lean replay and the export are not bounded by the goal timeout
   let kernelTimeout ← envNat "IDEIL_WORKER_KERNEL_TIMEOUT_MS" 600000
   return {
     openDoc := fun path text => st.mutLock.atomically (m := IO) do
@@ -524,7 +589,7 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
         st.headerKey.set key
         respawn st
       else
-        -- F-2: an import in the same worker: its baseline is measured again
+        -- an import in the same worker: its baseline is measured again
         if key != (← st.headerKey.get) then
           st.headerKey.set key
           if let some c ← st.conn.get then
@@ -539,16 +604,19 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
       let rss := match ← st.rssMb.get with | some mb => s!" rss={mb}M" | none => ""
       let lastError := (← st.lastError.get) <|> (← st.workerError.get)
       let note? ← st.note.modifyGet fun n => (n, none)
-      -- F-4 (QA6-102): a worker that never said `hello` (blocked before it started, e.g. by a
+      -- a worker that never said `hello` (blocked before it started, e.g. by a
       -- macOS permission prompt): the label says so, the note once
       let noAnswer ← match ← st.conn.get with
-        | some c => do pure ((← c.alive.get) && !(← c.hello.get) && (← IO.monoMsNow) ≥ c.spawnedMs + st.helloMs)
+        | some c => do
+          pure ((← c.alive.get) && !(← c.hello.get) &&
+            (← IO.monoMsNow) ≥ c.spawnedMs + st.helloMs)
         | none => pure false
       let note? ← if noAnswer && !(← st.helloWarned.get) then do
           st.helloWarned.set true; pure (some stalledNote)
         else pure note?
       return { busy := alive && (← st.busy.get), progressLine := ← st.progressLine.get,
-               lastError, label := s!"supervised{pid}{rss}{if noAnswer then noAnswerTag else ""}", note? }
+               lastError, label := s!"supervised{pid}{rss}{if noAnswer then noAnswerTag else ""}",
+               note? }
     diagnostics := st.diags.get
     goalsAt := fun pos => do
       match ← call st (.goalsAt pos) q with
@@ -597,7 +665,6 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
       match ← call st .declStatus q with
       | some (.declStatus d) => return d
       | _ => return none
-    -- E4b
     auditDecls := do
       match ← call st .auditDecls q with
       | some (.audit a) => return a
@@ -611,25 +678,23 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
       match ← call st (.verify checker timeoutMs) (timeoutMs + kernelTimeout) with
       | some (.verdict v) => return v
       | _ => return none
-    -- E2b
     hoverGoalTerm := fun pos g part line col width => do
       match ← call st (.hoverGoalTerm pos g part line col width) q with
       | some (.goalHover h) => return h
       | _ => return none
-    -- E3
     codeActionsAt := fun r => do
-      -- F-V (QA6-522): an empty range may run `exact?` in the worker (its own bound)
+      -- An empty range may run `exact?` in the worker, which has its own time bound.
       let t := if r.start == r.stop then q + exactTimeoutMs st.goalTimeoutMs else q
       match ← call st (.codeActionsAt r) t with
       | some (.codeActions cas) => return cas
       | _ => return #[]
-    -- B6: the worker waits a goal timeout for the file and bounds the commands by two more.
-    -- F-2 (QA7-202): a timed-out evaluation keeps spinning in the worker (interpreted code is
-    -- not cancellable), so the worker is replaced at once (`respawn` replays the document); the
+    -- The worker waits a goal timeout for the file and bounds the commands by two more.
+    -- A timed-out evaluation keeps spinning in the worker (interpreted code is not
+    -- cancellable), so the worker is replaced at once (`respawn` replays the document); the
     -- next scratch command runs in the new worker.
-    -- F-3 (QA7-311): while the answer is pending the worker's RSS is sampled every
-    -- `scratchPollMs`; growth beyond `scratchRssCapMb` over the RSS at the start replaces the
-    -- worker at once (QA saw 44 GB inside the 10 s window), with its own row.
+    -- While the answer is pending the worker's RSS is sampled every `scratchPollMs`; growth
+    -- beyond `scratchRssCapMb` over the RSS at the start replaces the worker at once (a runaway
+    -- reached 44 GB inside the 10 s window), with its own answer.
     evalScratch := fun t => do
       let restart (why : String) : IO Unit := do
         if ← st.stopped.get then return  -- a scratch pending at shutdown must not spawn a worker

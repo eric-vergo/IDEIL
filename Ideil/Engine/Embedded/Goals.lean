@@ -13,9 +13,13 @@ import Ideil.Engine.Embedded.Spans
 `goalToPlain` is a clone of `Lean.Widget.goalToInteractive` that prints with
 `Meta.ppExpr` + `Format.pretty width` instead of tagged code at 120 columns,
 and marks hypotheses/goals that are new in (`isInserted`) or gone after
-(`isRemoved`) the tactic, following `Lean.Widget.diffInteractiveGoals` (see
-docs/decisions/WP2-E1-goal-diff.md). `goalsStructuredAt` uses the same lookup
-as `goalsAt` (`findGoalsAt?`, then the term goal).
+(`isRemoved`) the tactic, following `Lean.Widget.diffInteractiveGoals`.
+`goalsStructuredAt` uses the same lookup as `goalsAt` (`findGoalsAt?`, then the
+term goal).
+
+## References
+
+* `docs/decisions/WP2-E1-goal-diff.md`: how goal changes are marked.
 -/
 
 namespace Ideil.Engine.Embedded
@@ -40,7 +44,7 @@ counterpart, or a term goal; then no hypothesis is marked). With `useAfter` a
 bundle is `isInserted` when one of its fvars is neither in `ctx₀` nor shares
 its user name with a hypothesis there (same name = mutated, e.g. `rw at`, not
 marked); without `useAfter` such a bundle is `isRemoved`. Like
-`Lean.Widget.diffHypothesesBundle`. With `spans` (E2a) the strings come from `ppExprSpans`
+`Lean.Widget.diffHypothesesBundle`. With `spans` the strings come from `ppExprSpans`
 (identical text) and `typeSpans`/`valueSpans` are filled. -/
 def goalToPlain (width : Nat) (ctx₀? : Option LocalContext) (useAfter : Bool)
     (mvarId : MVarId) (spans : Bool := false) : MetaM Goal := do
@@ -75,7 +79,8 @@ def goalToPlain (width : Nat) (ctx₀? : Option LocalContext) (useAfter : Bool)
     let mut prevType? : Option Expr := none
     let mut hyps : Array Hyp := #[]
     for localDecl in lctx do
-      if !ppAuxDecls && localDecl.isAuxDecl || !ppImplDetailHyps && localDecl.isImplementationDetail then
+      if !ppAuxDecls && localDecl.isAuxDecl ||
+          !ppImplDetailHyps && localDecl.isImplementationDetail then
         continue
       else
         match localDecl with
@@ -129,7 +134,8 @@ def tacticGoalsStructured (d : DocState) (hoverPos : String.Pos.Raw) (width time
       parents.any fun (g, ms) => g == before && ms.contains after
     let goals₀ := if useAfter then ti.goalsBefore else ti.goalsAfter
     let mctx₀ := if useAfter then ti.mctxBefore else ti.mctxAfter
-    let ci := if useAfter then { ci with mctx := ti.mctxAfter } else { ci with mctx := ti.mctxBefore }
+    let ci :=
+      if useAfter then { ci with mctx := ti.mctxAfter } else { ci with mctx := ti.mctxBefore }
     let gs := if useAfter then ti.goalsAfter else ti.goalsBefore
     let goals ← ci.runMetaM {} do
       gs.toArray.mapM fun g₁ => do
@@ -162,11 +168,12 @@ def termGoalStructured (d : DocState) (hoverPos : String.Pos.Raw) (width timeout
   let lctx' := if ti.isBinder then i.lctx.pop else i.lctx
   let g ← ci.runMetaM lctx' do
     goalToPlain width none false (← Meta.mkFreshExprMVar ty).mvarId! spans
-  let termRange? := i.range?.map fun r => (⟨Pos.ofUtf8 text r.start, Pos.ofUtf8 text r.stop⟩ : Range)
+  let termRange? :=
+    i.range?.map fun r => (⟨Pos.ofUtf8 text r.start, Pos.ofUtf8 text r.stop⟩ : Range)
   return some { goals := #[g], isTermGoal := true, termRange? }
 
-/-- E1: no goals left and `pos` lies inside a declaration Lean tagged `goalsAccomplished`
-(a silent message logged on the whole declaration). -/
+/-- `g`, with `accomplished` set when no goals are left and `pos` lies inside a declaration Lean
+tagged `goalsAccomplished` (a silent message logged on the whole declaration). -/
 def markAccomplished (st : State) (d : DocState) (pos : Pos) (g : StructuredGoals) :
     IO StructuredGoals := do
   unless g.goals.isEmpty do return g
@@ -176,6 +183,8 @@ def markAccomplished (st : State) (d : DocState) (pos : Pos) (g : StructuredGoal
     s.tag? == some .goalsAccomplished && s.range.containsPos pos
   return { g with accomplished }
 
+/-- `Engine.goalsStructuredAt`: the tactic goals at `pos`, else the term goal there, printed at
+`width`; each step waits up to the goal timeout. -/
 def goalsStructuredAt (st : State) (pos : Pos) (width : Nat) (spans : Bool := false) :
     IO (Option StructuredGoals) := do
   -- make sure the latest `update` has reached the processor

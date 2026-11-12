@@ -10,9 +10,9 @@ import Ideil.Engine.Types
 # Embedded engine: shared state and request plumbing
 
 The embedded engine's state (`DocState`, `State`) lives here so that the
-request modules (`Requests`, `Goals`, `GoTo`) and the core in
-`Ideil.Engine.Embedded` share one definition without an import cycle
-(docs/decisions/WP2-E1-state-location.md).
+request modules (`Goals`, `GoTo`, `Completion`, `Tokens`, `Status`, `CodeActions`,
+`GoalHover`) and the core in `Ideil.Engine.Embedded` share one definition without an
+import cycle. This module also answers hovers.
 
 Requests run the toolchain's own handlers (`FileWorker.handleHover`, …)
 in-process: `mkRequestContext` builds a `RequestContext` on a fresh
@@ -20,29 +20,42 @@ in-process: `mkRequestContext` builds a `RequestContext` on a fresh
 cancellation token in `State.inflight`, so that `startRun` (every `update`) can
 cancel superseded requests with `cancelByEdit`. Answers that belong to an older
 document generation are dropped.
+
+## References
+
+* `docs/decisions/WP2-E1-state-location.md`: why the state lives in this module.
 -/
 
 namespace Ideil.Engine.Embedded
 
 open Lean Lean.Language Lean.Server
 
+/-- One version of the document as the processor elaborates it. -/
 structure DocState where
+  /-- The document's path. -/
   path : System.FilePath
+  /-- The server's document metadata: URI, module, version and text. -/
   dmeta : DocumentMeta
+  /-- The root of the version's snapshot tree. -/
   snap : Lean.InitialSnapshot
   /-- Generation counter; reporters of older generations stop publishing. -/
   gen : Nat
 
+/-- What the reporter of the current generation has found so far. -/
 structure ReportState where
+  /-- The generation reported; a reporter of another generation does not write. -/
   gen : Nat := 0
+  /-- The visible diagnostics so far. -/
   diags : Array Diagnostic := #[]
-  /-- Silent messages that carry a `DiagTag` (`goalsAccomplished`), never shown (E1). -/
+  /-- Silent messages that carry a `DiagTag` (`goalsAccomplished`), never shown. -/
   silent : Array Diagnostic := #[]
+  /-- The reporter has walked the whole tree (the version is fully elaborated). -/
   done : Bool := true
+  /-- The 0-based line being elaborated, if known. -/
   progressLine : Option Nat := none
   deriving Inhabited
 
-/-- What `declStatus` derives from one finished command (E1, `Embedded/Status.lean`). -/
+/-- What `declStatus` derives from one finished command (`Ideil.Engine.Embedded.Status`). -/
 structure CmdData where
   /-- Visible diagnostics of the command's whole snapshot subtree. -/
   visible : Array Diagnostic := #[]
@@ -55,32 +68,44 @@ structure CmdData where
 
 /-- `declStatus` cache: the generation it belongs to and command index → data. -/
 structure StatusCache where
+  /-- The generation the data belongs to. -/
   gen : Nat := 0
+  /-- The data per command, by its index in the command chain. -/
   cmds : Std.HashMap Nat CmdData := {}
   deriving Inhabited
 
 /-- Requests currently running, with their cancellation tokens. -/
 structure Inflight where
-  tokens : Array (Nat × RequestCancellationToken) := #[]   -- id, token
+  /-- Each running request's id (`State.nextReq`) and token. -/
+  tokens : Array (Nat × RequestCancellationToken) := #[]
 
+/-- The embedded engine's state, shared by the caller's thread, the processor task, the
+reporter and the request tasks; every shared write is an `IO.Ref` set. -/
 structure State where
+  /-- The incremental processor; replaced by a fresh one on `openDoc` and `restart`. -/
   processor : IO.Ref (Parser.InputContext → BaseIO Lean.InitialSnapshot)
+  /-- The latest version handed to the processor; `none` before the first. -/
   doc : IO.Ref (Option DocState)
+  /-- The reporter's results for the current generation. -/
   report : IO.Ref ReportState
+  /-- The last generation handed out (one per version run). -/
   genCounter : IO.Ref Nat
   /-- Serialises processor invocations (it keeps the previous snapshot). -/
   lastRun : IO.Ref (Task Unit)
+  /-- The last engine-level failure (an exception in the processor, reporter or a request). -/
   lastError : IO.Ref (Option String)
+  /-- How long a request waits (ms). -/
   goalTimeoutMs : Nat
   /-- Running requests (`runRequest`); `startRun` cancels them. -/
   inflight : IO.Ref Inflight
+  /-- The next request id. -/
   nextReq : IO.Ref Nat
   /-- Source roots for go-to-definition, in search order (`Ideil.Engine.SrcPath.roots`). -/
   srcRoots : Array System.FilePath := #[]
-  /-- Per-command `declStatus` data of the current generation (E1). -/
+  /-- Per-command `declStatus` data of the current generation. -/
   statusCache : IO.Ref StatusCache
 
-/-- Inclusive containment of a position in a range (E1: messages and declarations). -/
+/-- Inclusive containment of a position in a range (messages and declarations). -/
 def _root_.Ideil.Engine.Range.containsPos (r : Range) (p : Pos) : Bool :=
   compare r.start p != .gt && compare p r.stop != .gt
 
@@ -96,6 +121,7 @@ def clientCaps : Lsp.ClientCapabilities :=
   { textDocument? := some { completion? := some { completionItem? := some {
       insertReplaceSupport? := some true } } } }
 
+/-- A request context on `d` (a fresh `EditableDocument`) and its cancellation token. -/
 def mkRequestContext (d : DocState) : IO (RequestContext × RequestCancellationToken) := do
   let doc ← toEditableDocument d
   let cancelTk ← RequestCancellationToken.new
@@ -143,7 +169,7 @@ def runRequest {α : Type} (st : State) (act : DocState → RequestM (RequestTas
   finally
     st.inflight.modify fun i => { tokens := i.tokens.filter (·.1 != id) }
 
-/-! ## Hover -/
+/-! ### Hover -/
 
 /-- Splits the server's hover markdown: the first fenced `lean` block is the
 signature, the text after the first `***` line is the docstring (which may end
@@ -162,6 +188,8 @@ def splitHover (md : String) : String × String :=
     else ("", md.trimAscii.toString)
   | [] => ("", "")
 
+/-- `Engine.hoverAt`: the toolchain's hover handler, split into signature and docstring; waits
+up to the goal timeout. -/
 def hoverAt (st : State) (pos : Pos) : IO (Option HoverInfo) := do
   let r ← runRequest st (timeoutMs := st.goalTimeoutMs) fun d =>
     FileWorker.handleHover {

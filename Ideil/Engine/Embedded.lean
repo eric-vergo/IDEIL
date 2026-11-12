@@ -35,8 +35,33 @@ the same toolchain code the language server uses
 Goal lookup reuses `Lean.Server.FileWorker.findGoalsAt?` on a synthetic
 `EditableDocument`, and prints goals exactly like `$/lean/plainGoal`.
 Editor requests (hover, structured goals, definition, references, rename,
-outline) are in `Embedded/Requests.lean`, `Embedded/Goals.lean` and
-`Embedded/GoTo.lean`; every new version cancels the in-flight ones.
+outline, tokens, completion, declaration status, code actions) are in the
+`Ideil.Engine.Embedded.*` modules; every new version cancels the in-flight ones.
+
+## Main definitions
+
+* `create`: the embedded engine.
+* `startRun`, `reportTree`: one version's elaboration and its reporter.
+* `interpDiags`: the `#eval` display through IDEiL's IR interpreter.
+* `evalScratch`: the scratchpad.
+* `importCount`: how often this process imported a header.
+
+## Implementation notes
+
+Imports come straight from the header (`setupImports`), without `lake setup-file`: the editor
+resolves the project's search path itself before it creates the engine. The search path is
+process-global, so the last `create` wins.
+
+Imported environments are never freed in-process, so each header change keeps its memory; the
+editor counts imports (`importCount`) and switches engines past a limit. The supervised engine
+avoids the problem by replacing its worker instead.
+
+## References
+
+* `docs/decisions/WP-02-embedded-setup.md`: imports from the header only.
+* `docs/decisions/WP2-F1a-memory.md`: memory of repeated imports.
+* `docs/decisions/WP-11-eval-display.md`: the `#eval` display.
+* `docs/decisions/WP-08-eval-guard.md`: what cancellation cannot stop.
 -/
 
 namespace Ideil.Engine.Embedded
@@ -46,8 +71,9 @@ open Lean Lean.Language Lean.Server
 -- `DocState`, `ReportState`, `State` and `toEditableDocument` are in
 -- `Ideil.Engine.Embedded.Requests` (shared with the request modules).
 
-/-- `skipKernelTC`: do not send declarations to the C++ kernel (WP-07 kernel
-routes `lean4lean` and `skip`). -/
+/-- The elaboration options: as in the language server (`Elab.inServer`), with
+`Elab.async` only when `IDEIL_ELAB_ASYNC=1`. `skipKernelTC`: do not send declarations
+to the C++ kernel (the kernel routes `lean4lean` and `skip`). -/
 def elabOpts (skipKernelTC : Bool := false) : IO Options := do
   let async := (← IO.getEnv "IDEIL_ELAB_ASYNC") == some "1"
   let opts : Options := {}
@@ -57,17 +83,17 @@ def elabOpts (skipKernelTC : Bool := false) : IO Options := do
   let opts := if skipKernelTC then debug.skipKernelTC.set opts true else opts
   return opts
 
-/-- How many times this process has imported a header (F1a, QA5-17). Imported environments are
-never freed in-process (the language server restarts its worker on a header change instead),
-so each new import keeps its memory, about 0.4 GB for `Init` alone; `Ideil.UI.EngineBridge`
-switches to the external engine past `IDEIL_EMBEDDED_MAX_IMPORTS`.
-See docs/decisions/WP2-F1a-memory.md. -/
+/-- How many times this process has imported a header. Imported environments are never freed
+in-process (the language server restarts its worker on a header change instead), so each new
+import keeps its memory, about 0.4 GB for `Init` alone; `Ideil.UI.EngineBridge` switches to the
+external engine past `IDEIL_EMBEDDED_MAX_IMPORTS`. -/
 builtin_initialize importCount : IO.Ref Nat ← IO.mkRef 0
 
-/-- Header callback: imports straight from the header, no `lake setup-file`
-(see docs/decisions/WP-02-embedded-imports.md). -/
+/-- Header callback: imports straight from the header, no `lake setup-file`. Counts the import
+in `importCount`. -/
 def setupImports (mod : Name) (opts : Options) (stx : Elab.HeaderSyntax) :
-    ProcessingT IO (Except Lean.Language.Lean.HeaderProcessedSnapshot Lean.Language.Lean.SetupImportsResult) := do
+    ProcessingT IO (Except Lean.Language.Lean.HeaderProcessedSnapshot
+      Lean.Language.Lean.SetupImportsResult) := do
   -- `importModules` (via `withImporting`) resets the initializer flag when it
   -- finishes, so a second import in this process (header change, restart)
   -- needs it set again; see the same workaround in `Lean.Elab.runFrontend`.
@@ -80,6 +106,7 @@ def setupImports (mod : Name) (opts : Options) (stx : Elab.HeaderSyntax) :
     opts
   }
 
+/-- A fresh incremental processor for main module `mod`. -/
 def mkProcessor (mod : Name) (skipKernelTC : Bool := false) :
     IO (Parser.InputContext → BaseIO Lean.InitialSnapshot) := do
   let opts ← elabOpts skipKernelTC
@@ -88,6 +115,7 @@ def mkProcessor (mod : Name) (skipKernelTC : Bool := false) :
 -- `tagOf` and `convertMessages` (visible + tagged silent diagnostics) are in
 -- `Ideil.Engine.Embedded.Status`, which `declStatus` shares.
 
+/-- The 0-based line where a snapshot's reporting range starts, if it has one. -/
 def rangeLine (text : FileMap) : SnapshotTask.ReportingRange → Option Nat
   | .some r => some (text.toPosition r.start).line.pred
   | _ => none
@@ -107,7 +135,7 @@ partial def reportTree (st : State) (gen : Nat) (text : FileMap) (t : SnapshotTr
     let child ← IO.wait c.task
     reportTree st gen text child
 
-/-! ## `#eval` through `Ideil.Rt.Interp` (WP-11)
+/-! ### `#eval` through `Ideil.Rt.Interp`
 
 After a version is fully reported, each `#eval t` is re-elaborated as
 `def _ideil_interp_eval : String := Std.Format.pretty (repr (t))` (or `toString (t)` when `t`
@@ -118,11 +146,12 @@ an `interp: <value>` info diagnostic is added on the `#eval` keyword. Anything t
 does not support (IO, unknown externs, out of fuel) or that does not elaborate is skipped
 silently. It is off unless the editor turned it on (`interpDisplay`, set by
 `Ideil.UI.EngineBridge`), so `ideil-engine --diags` output stays Lean's own; `IDEIL_INTERP=off`
-disables it in the editor too. See docs/decisions/WP-11-eval-display.md. -/
+disables it in the editor too. -/
 
 /-- Process-global switch for the `#eval` display; the editor sets it. -/
 builtin_initialize interpDisplay : IO.Ref Bool ← IO.mkRef false
 
+/-- The `#eval` display is on: the editor turned it on and `IDEIL_INTERP` is not `off`. -/
 def interpEnabled : IO Bool := do
   return (← interpDisplay.get) && (← IO.getEnv "IDEIL_INTERP") != some "off"
 
@@ -165,7 +194,8 @@ def interpDiags (snap : Lean.InitialSnapshot) (text : FileMap) (ds : Array Diagn
           let pos := text.toPosition p
           let line := pos.line - 1
           let lean? := ds.findIdx? fun d =>
-            d.severity == .info && d.range.start.line == line && d.message.trimAscii.toString == v.trimAscii.toString
+            d.severity == .info && d.range.start.line == line &&
+              d.message.trimAscii.toString == v.trimAscii.toString
           match lean? with
           | some i => ds := ds.modify i fun d => { d with message := s!"interp: {v}" }
           | none =>
@@ -178,7 +208,11 @@ def interpDiags (snap : Lean.InitialSnapshot) (text : FileMap) (ds : Array Diagn
     | none => break
   return ds
 
-def startRun (st : State) (path : System.FilePath) (version : Nat) (text : String) : IO Unit := do
+/-- Starts elaborating `text` as `version` of `path`: a new generation, the in-flight requests
+cancelled, then (after the previous run returned) the processor and a reporter task. Returns at
+once; `st.report.done` is set when the reporter finished. -/
+def startRun (st : State) (path : System.FilePath) (version : Nat) (text : String) :
+    IO Unit := do
   let gen ← st.genCounter.modifyGet fun g => (g + 1, g + 1)
   st.report.set { gen, done := false }
   -- superseded requests end with `requestCancelled` instead of burning CPU
@@ -204,9 +238,12 @@ def startRun (st : State) (path : System.FilePath) (version : Nat) (text : Strin
           try
             let ds ← interpDiags snap dm.text (← st.report.get).diags
             st.report.modify fun r => if r.gen == gen then { r with diags := ds } else r
-          catch e => if (← IO.getEnv "IDEIL_INTERP_DEBUG").isSome then IO.eprintln s!"interp hook: {e}"
+          catch e =>
+            if (← IO.getEnv "IDEIL_INTERP_DEBUG").isSome then IO.eprintln s!"interp hook: {e}"
         st.report.modify fun r =>
-          if r.gen == gen then { r with done := true, progressLine := none, diags := sortDiagnostics r.diags } else r
+          if r.gen == gen then
+            { r with done := true, progressLine := none, diags := sortDiagnostics r.diags }
+          else r
     catch e =>
       st.lastError.set (some s!"processor: {e}")
       st.report.modify fun r => if r.gen == gen then { r with done := true } else r
@@ -221,7 +258,8 @@ def tacticGoals (d : DocState) (hoverPos : String.Pos.Raw) (timeoutMs : Nat) :
   let some rs := rs? | return some none
   let mut out := #[]
   for { ctxInfo := ci, tacticInfo := ti, useAfter, .. } in rs do
-    let ci := if useAfter then { ci with mctx := ti.mctxAfter } else { ci with mctx := ti.mctxBefore }
+    let ci :=
+      if useAfter then { ci with mctx := ti.mctxAfter } else { ci with mctx := ti.mctxBefore }
     let gs := List.toArray <| if useAfter then ti.goalsAfter else ti.goalsBefore
     let strs ← ci.runMetaM {} do
       gs.mapM fun g => return toString (← Widget.goalToInteractive g).pretty
@@ -242,6 +280,8 @@ def termGoal (d : DocState) (hoverPos : String.Pos.Raw) (timeoutMs : Nat) :
     Widget.goalToInteractive (← Meta.mkFreshExprMVar ty).mvarId!
   return some { goals := #[toString g.pretty], isTermGoal := true }
 
+/-- `Engine.goalsAt`: the tactic goals at `pos`, else the expected type of the term there; each
+step waits up to the goal timeout. -/
 def goalsAt (st : State) (pos : Pos) : IO (Option Goals) := do
   -- make sure the latest `update` has reached the processor
   let _ ← waitTimeout (← st.lastRun.get) st.goalTimeoutMs
@@ -256,6 +296,7 @@ def goalsAt (st : State) (pos : Pos) : IO (Option Goals) := do
     st.lastError.set (some s!"goalsAt: {e}")
     return none
 
+/-- `Engine.waitIdle`: polls every 5 ms until the current version is fully reported. -/
 def waitIdle (st : State) (timeoutMs : Nat) : IO Bool := do
   let deadline := (← IO.monoMsNow) + timeoutMs
   repeat
@@ -284,7 +325,7 @@ def elabResult (st : State) : IO (Option Kernel.ElabResult) := do
     | none => break
   return some { headerEnv := hps.cmdState.env, commands := cmds }
 
-/-! ## Scratchpad (round 4 B6)
+/-! ### Scratchpad
 
 `evalScratch` elaborates the scratch text with `Elab.IO.processCommands` (as `elabAux` does for
 the `#eval` display) in the command state after the last command of the current version, so
@@ -311,6 +352,7 @@ def lastCmdState (st : State) : IO (Option Elab.Command.State) := do
     | none => break
   return some cs
 
+/-- `Engine.evalScratch` (see the section above). -/
 def evalScratch (st : State) (text : String) : IO (Array Diagnostic) := do
   -- the latest `update` reaches the processor, then the version finishes (one goal timeout)
   let _ ← waitTimeout (← st.lastRun.get) st.goalTimeoutMs
@@ -338,7 +380,7 @@ def evalScratch (st : State) (text : String) : IO (Array Diagnostic) := do
 /-- Cancel all outstanding elaboration of `d` (in the background: `cancelRec`
 walks the tree). Cancellation is cooperative: it stops elaboration at its next
 `checkInterrupted`, but not interpreted `#eval` code that never returns to the
-elaborator (docs/decisions/WP-08-eval-guard.md). -/
+elaborator. -/
 def cancelDoc (d : DocState) : IO Unit := do
   let _ ← IO.asTask (prio := .dedicated) do
     for t in (toSnapshotTree d.snap).children do t.cancelRec
@@ -382,7 +424,7 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
   let current : IO.Ref (Option (System.FilePath × Nat × String)) ← IO.mkRef none
   let run (path : System.FilePath) (version : Nat) (text : String) (fresh : Bool) : IO Unit := do
     if fresh then
-      -- a fresh processor does not know the old snapshots: cancel them (QA1-06)
+      -- a fresh processor does not know the old snapshots: cancel them
       if let some d ← st.doc.get then cancelDoc d
       let mod ← moduleFromDocumentUri (← pathToUri path)
       st.processor.set (← mkProcessor mod skipKernelTC)
@@ -420,18 +462,15 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
     completionsAt := fun pos maxItems resolveTop => completionsAt st pos maxItems resolveTop
     declStatus := declStatus st
     auditDecls := auditDecls st
-    -- E4b: kernel route and on-save check on the in-process environments
+    -- kernel route and on-save check on the in-process environments
     kernelCheck := do
       let some r ← elabResult st | return none
       return some (← Ideil.Kernel.Route.check r)
     verify := fun checker timeoutMs => do
       let some r ← elabResult st | return none
       return some (← Ideil.Kernel.Verify.check checker r.finalEnv timeoutMs)
-    -- E2b
     hoverGoalTerm := fun pos g part line col width => hoverGoalTerm st pos g part line col width
-    -- E3
     codeActionsAt := codeActionsAt st
-    -- B6
     evalScratch := evalScratch st
   }
 
