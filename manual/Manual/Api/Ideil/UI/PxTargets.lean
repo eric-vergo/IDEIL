@@ -21,46 +21,46 @@ shortTitle := "UI.PxTargets"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxTargets +pending}
+{apiModule Ideil.UI.PxTargets}
 
 # Types
 %%%
 tag := "api-Ideil.UI.PxTargets-types"
 %%%
 
-{apiDecl Ideil.UI.PxTargets.Card +pending}
+{apiDecl Ideil.UI.PxTargets.Card}
 
-{apiDecl Ideil.UI.PxTargets.FrameTarget +pending}
+{apiDecl Ideil.UI.PxTargets.FrameTarget}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxTargets-defs"
 %%%
 
-{apiDecl Ideil.UI.PxTargets.hitKey +pending}
+{apiDecl Ideil.UI.PxTargets.hitKey}
 
-{apiDecl Ideil.UI.PxTargets.Card.all +pending}
+{apiDecl Ideil.UI.PxTargets.Card.all}
 
-{apiDecl Ideil.UI.PxTargets.Card.rect +pending}
+{apiDecl Ideil.UI.PxTargets.Card.rect}
 
-{apiDecl Ideil.UI.PxTargets.frameHits +pending}
+{apiDecl Ideil.UI.PxTargets.frameHits}
 
-{apiDecl Ideil.UI.PxTargets.statusHits +pending}
+{apiDecl Ideil.UI.PxTargets.statusHits}
 
-{apiDecl Ideil.UI.PxTargets.mathHits +pending}
+{apiDecl Ideil.UI.PxTargets.mathHits}
 
-{apiDecl Ideil.UI.PxTargets.targets +pending}
+{apiDecl Ideil.UI.PxTargets.targets}
 
-{apiDecl Ideil.UI.PxTargets.findIn? +pending}
+{apiDecl Ideil.UI.PxTargets.findIn?}
 
-{apiDecl Ideil.UI.PxTargets.find? +pending}
+{apiDecl Ideil.UI.PxTargets.find?}
 
-{apiDecl Ideil.UI.PxTargets.tooltipDelay +pending}
+{apiDecl Ideil.UI.PxTargets.tooltipDelay}
 
-{apiDecl Ideil.UI.PxTargets.tooltipText +pending}
+{apiDecl Ideil.UI.PxTargets.tooltipText}
 
-{apiDecl Ideil.UI.PxTargets.tooltip? +pending}
+{apiDecl Ideil.UI.PxTargets.tooltip?}
 
-{apiDecl Ideil.UI.PxTargets.tooltipOps +pending}
+{apiDecl Ideil.UI.PxTargets.tooltipOps}
 
-{apiDecl Ideil.UI.PxTargets.lines +pending}
+{apiDecl Ideil.UI.PxTargets.lines}

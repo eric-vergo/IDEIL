@@ -21,55 +21,51 @@ shortTitle := "UI.RunScratch"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunScratch +pending}
+{apiModule Ideil.UI.RunScratch}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunScratch-defs"
 %%%
 
-{apiDecl Ideil.UI.RunScratch.needsEngineMsg +pending}
+{apiDecl Ideil.UI.RunScratch.needsEngineMsg}
 
-{apiDecl Ideil.UI.RunScratch.engineOffMsg +pending}
+{apiDecl Ideil.UI.RunScratch.engineOffMsg}
 
-{apiDecl Ideil.UI.RunScratch.needsLeanTabMsg +pending}
+{apiDecl Ideil.UI.RunScratch.needsLeanTabMsg}
 
-{apiDecl Ideil.UI.RunScratch.emptyMsg +pending}
+{apiDecl Ideil.UI.RunScratch.emptyMsg}
 
-{apiDecl Ideil.UI.RunScratch.noHistoryMsg +pending}
+{apiDecl Ideil.UI.RunScratch.noHistoryMsg}
 
-{apiDecl Ideil.UI.RunScratch.historyTitle +pending}
+{apiDecl Ideil.UI.RunScratch.historyTitle}
 
-{apiDecl Ideil.UI.RunScratch.clearedMsg +pending}
+{apiDecl Ideil.UI.RunScratch.clearedMsg}
 
-{apiDecl Ideil.UI.RunScratch.bodyRect +pending}
+{apiDecl Ideil.UI.RunScratch.bodyRect}
 
-{apiDecl Ideil.UI.State.scratchVisible +pending}
+{apiDecl Ideil.UI.State.scratchVisible}
 
-{apiDecl Ideil.UI.State.scratchCaptures +pending}
+{apiDecl Ideil.UI.State.scratchCaptures}
 
-{apiDecl Ideil.UI.State.scratchBlocked? +pending}
+{apiDecl Ideil.UI.State.scratchBlocked?}
 
-{apiDecl Ideil.UI.State.showScratch +pending}
+{apiDecl Ideil.UI.State.showScratch}
 
-{apiDecl Ideil.UI.State.toggleScratch +pending}
+{apiDecl Ideil.UI.State.toggleScratch}
 
-{apiDecl Ideil.UI.State.scratchSave +pending}
+{apiDecl Ideil.UI.State.scratchSave}
 
-{apiDecl Ideil.UI.State.scratchRun +pending}
+{apiDecl Ideil.UI.State.scratchRun}
 
-{apiDecl Ideil.UI.State.scratchAnswer +pending}
+{apiDecl Ideil.UI.State.scratchAnswer}
 
-{apiDecl Ideil.UI.State.scratchClear +pending}
+{apiDecl Ideil.UI.State.scratchClear}
 
-{apiDecl Ideil.UI.State.scratchHistoryPick +pending}
+{apiDecl Ideil.UI.State.scratchHistoryPick}
 
-{apiDecl Ideil.UI.State.scratchFill +pending}
+{apiDecl Ideil.UI.State.scratchFill}
 
-{apiDecl Ideil.UI.State.scratchKey +pending}
+{apiDecl Ideil.UI.State.scratchKey}
 
-{apiDecl Ideil.UI.State.scratchRerun +pending}
-
-{apiDecl Ideil.UI.State.scratchMouse +pending}
-
-{apiDecl Ideil.UI.RunScratch.handle +pending}
+{apiDecl Ideil.UI.RunScratch.handle}

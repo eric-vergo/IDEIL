@@ -21,96 +21,96 @@ shortTitle := "UI.PxHover"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxHover +pending}
+{apiModule Ideil.UI.PxHover}
 
 # Types
 %%%
 tag := "api-Ideil.UI.PxHover-types"
 %%%
 
-{apiDecl Ideil.UI.PxHover.Item +pending}
+{apiDecl Ideil.UI.PxHover.Item}
 
-{apiDecl Ideil.UI.PxHover.Flow +pending}
+{apiDecl Ideil.UI.PxHover.Flow}
 
-{apiDecl Ideil.UI.PxHover.Run +pending}
+{apiDecl Ideil.UI.PxHover.Run}
 
-{apiDecl Ideil.UI.PxHover.HoverGeo +pending}
+{apiDecl Ideil.UI.PxHover.HoverGeo}
 
-{apiDecl Ideil.UI.PxHover.SuggestGeo +pending}
+{apiDecl Ideil.UI.PxHover.SuggestGeo}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxHover-defs"
 %%%
 
-{apiDecl Ideil.UI.PxHover.mono +pending}
+{apiDecl Ideil.UI.PxHover.mono}
 
-{apiDecl Ideil.UI.PxHover.ePt +pending}
+{apiDecl Ideil.UI.PxHover.ePt}
 
-{apiDecl Ideil.UI.PxHover.monoAdv +pending}
+{apiDecl Ideil.UI.PxHover.monoAdv}
 
-{apiDecl Ideil.UI.PxHover.monoW +pending}
+{apiDecl Ideil.UI.PxHover.monoW}
 
-{apiDecl Ideil.UI.PxHover.lineH +pending}
+{apiDecl Ideil.UI.PxHover.lineH}
 
-{apiDecl Ideil.UI.PxHover.proseSize +pending}
+{apiDecl Ideil.UI.PxHover.proseSize}
 
-{apiDecl Ideil.UI.PxHover.proseLine +pending}
+{apiDecl Ideil.UI.PxHover.proseLine}
 
-{apiDecl Ideil.UI.PxHover.maxInner +pending}
+{apiDecl Ideil.UI.PxHover.maxInner}
 
-{apiDecl Ideil.UI.PxHover.padX +pending}
+{apiDecl Ideil.UI.PxHover.padX}
 
-{apiDecl Ideil.UI.PxHover.padY +pending}
+{apiDecl Ideil.UI.PxHover.padY}
 
-{apiDecl Ideil.UI.PxHover.blockGap +pending}
+{apiDecl Ideil.UI.PxHover.blockGap}
 
-{apiDecl Ideil.UI.PxHover.statusRowH +pending}
+{apiDecl Ideil.UI.PxHover.statusRowH}
 
-{apiDecl Ideil.UI.PxHover.lighten20 +pending}
+{apiDecl Ideil.UI.PxHover.lighten20}
 
-{apiDecl Ideil.UI.PxHover.runsOf +pending}
+{apiDecl Ideil.UI.PxHover.runsOf}
 
-{apiDecl Ideil.UI.PxHover.words +pending}
+{apiDecl Ideil.UI.PxHover.words}
 
-{apiDecl Ideil.UI.PxHover.paraItems +pending}
+{apiDecl Ideil.UI.PxHover.paraItems}
 
-{apiDecl Ideil.UI.PxHover.codeItems +pending}
+{apiDecl Ideil.UI.PxHover.codeItems}
 
-{apiDecl Ideil.UI.PxHover.Flow.add +pending}
+{apiDecl Ideil.UI.PxHover.Flow.add}
 
-{apiDecl Ideil.UI.PxHover.contents +pending}
+{apiDecl Ideil.UI.PxHover.contents}
 
-{apiDecl Ideil.UI.PxHover.anchorCell? +pending}
+{apiDecl Ideil.UI.PxHover.anchorCell?}
 
-{apiDecl Ideil.UI.PxHover.area +pending}
+{apiDecl Ideil.UI.PxHover.area}
 
-{apiDecl Ideil.UI.PxHover.place +pending}
+{apiDecl Ideil.UI.PxHover.place}
 
-{apiDecl Ideil.UI.PxHover.hoverGeo? +pending}
+{apiDecl Ideil.UI.PxHover.hoverGeo?}
 
-{apiDecl Ideil.UI.PxHover.hoverOps +pending}
+{apiDecl Ideil.UI.PxHover.hoverOps}
 
-{apiDecl Ideil.UI.PxHover.kindIcon +pending}
+{apiDecl Ideil.UI.PxHover.kindIcon}
 
-{apiDecl Ideil.UI.PxHover.suggestW +pending}
+{apiDecl Ideil.UI.PxHover.suggestW}
 
-{apiDecl Ideil.UI.PxHover.detailsW +pending}
+{apiDecl Ideil.UI.PxHover.detailsW}
 
-{apiDecl Ideil.UI.PxHover.suggestGeo? +pending}
+{apiDecl Ideil.UI.PxHover.suggestGeo?}
 
-{apiDecl Ideil.UI.PxHover.matchPositions +pending}
+{apiDecl Ideil.UI.PxHover.matchPositions}
 
-{apiDecl Ideil.UI.PxHover.rowRect +pending}
+{apiDecl Ideil.UI.PxHover.rowRect}
 
-{apiDecl Ideil.UI.PxHover.detailsFlow +pending}
+{apiDecl Ideil.UI.PxHover.detailsFlow}
 
-{apiDecl Ideil.UI.PxHover.suggestOps +pending}
+{apiDecl Ideil.UI.PxHover.suggestOps}
 
-{apiDecl Ideil.UI.PxHover.ops +pending}
+{apiDecl Ideil.UI.PxHover.ops}
 
-{apiDecl Ideil.UI.PxHover.boxes +pending}
+{apiDecl Ideil.UI.PxHover.boxes}
 
-{apiDecl Ideil.UI.PxHover.cellAt? +pending}
+{apiDecl Ideil.UI.PxHover.cellAt?}
 
-{apiDecl Ideil.UI.PxHover.targets +pending}
+{apiDecl Ideil.UI.PxHover.targets}

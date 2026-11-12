@@ -21,19 +21,19 @@ shortTitle := "UI.RunHelp"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunHelp +pending}
+{apiModule Ideil.UI.RunHelp}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunHelp-defs"
 %%%
 
-{apiDecl Ideil.UI.RunHelp.docsTitle +pending}
+{apiDecl Ideil.UI.RunHelp.docsTitle}
 
-{apiDecl Ideil.UI.RunHelp.aboutMsg +pending}
+{apiDecl Ideil.UI.RunHelp.aboutMsg}
 
-{apiDecl Ideil.UI.State.helpDocs +pending}
+{apiDecl Ideil.UI.State.helpDocs}
 
-{apiDecl Ideil.UI.State.docsServedMsg +pending}
+{apiDecl Ideil.UI.State.docsServedMsg}
 
-{apiDecl Ideil.UI.RunHelp.handle +pending}
+{apiDecl Ideil.UI.RunHelp.handle}

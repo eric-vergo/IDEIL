@@ -21,132 +21,132 @@ shortTitle := "UI.ColorPicker"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.ColorPicker +pending}
+{apiModule Ideil.UI.ColorPicker}
 
 # Types
 %%%
 tag := "api-Ideil.UI.ColorPicker-types"
 %%%
 
-{apiDecl Ideil.UI.PickField +pending}
+{apiDecl Ideil.UI.PickField}
 
-{apiDecl Ideil.UI.PickFocus +pending}
+{apiDecl Ideil.UI.PickFocus}
 
-{apiDecl Ideil.UI.ColorPicker.PickButton +pending}
+{apiDecl Ideil.UI.ColorPicker.PickButton}
 
-{apiDecl Ideil.UI.Picker +pending}
+{apiDecl Ideil.UI.Picker}
 
-{apiDecl Ideil.UI.ThemeEditorState +pending}
+{apiDecl Ideil.UI.ThemeEditorState}
 
-{apiDecl Ideil.UI.Picker.Step +pending}
+{apiDecl Ideil.UI.Picker.Step}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.ColorPicker-defs"
 %%%
 
-{apiDecl Ideil.UI.PickFocus.order +pending}
+{apiDecl Ideil.UI.PickFocus.order}
 
-{apiDecl Ideil.UI.PickFocus.idx +pending}
+{apiDecl Ideil.UI.PickFocus.idx}
 
-{apiDecl Ideil.UI.PickFocus.next +pending}
+{apiDecl Ideil.UI.PickFocus.next}
 
-{apiDecl Ideil.UI.PickFocus.prev +pending}
+{apiDecl Ideil.UI.PickFocus.prev}
 
-{apiDecl Ideil.UI.ColorPicker.rgbToHsl +pending}
+{apiDecl Ideil.UI.ColorPicker.rgbToHsl}
 
-{apiDecl Ideil.UI.ColorPicker.hslToRgb +pending}
+{apiDecl Ideil.UI.ColorPicker.hslToRgb}
 
-{apiDecl Ideil.UI.ColorPicker.hslNat +pending}
+{apiDecl Ideil.UI.ColorPicker.hslNat}
 
-{apiDecl Ideil.UI.ColorPicker.hexOf +pending}
+{apiDecl Ideil.UI.ColorPicker.hexOf}
 
-{apiDecl Ideil.UI.ColorPicker.isHexDigit +pending}
+{apiDecl Ideil.UI.ColorPicker.isHexDigit}
 
-{apiDecl Ideil.UI.ColorPicker.parseHex +pending}
+{apiDecl Ideil.UI.ColorPicker.parseHex}
 
-{apiDecl Ideil.UI.ColorPicker.rgbOfColor +pending}
+{apiDecl Ideil.UI.ColorPicker.rgbOfColor}
 
-{apiDecl Ideil.UI.ColorPicker.colorOf +pending}
+{apiDecl Ideil.UI.ColorPicker.colorOf}
 
-{apiDecl Ideil.UI.ColorPicker.boxW +pending}
+{apiDecl Ideil.UI.ColorPicker.boxW}
 
-{apiDecl Ideil.UI.ColorPicker.boxH +pending}
+{apiDecl Ideil.UI.ColorPicker.boxH}
 
-{apiDecl Ideil.UI.ColorPicker.hueCells +pending}
+{apiDecl Ideil.UI.ColorPicker.hueCells}
 
-{apiDecl Ideil.UI.ColorPicker.gridCols +pending}
+{apiDecl Ideil.UI.ColorPicker.gridCols}
 
-{apiDecl Ideil.UI.ColorPicker.gridRows +pending}
+{apiDecl Ideil.UI.ColorPicker.gridRows}
 
-{apiDecl Ideil.UI.ColorPicker.hueRow +pending}
+{apiDecl Ideil.UI.ColorPicker.hueRow}
 
-{apiDecl Ideil.UI.ColorPicker.gridRow +pending}
+{apiDecl Ideil.UI.ColorPicker.gridRow}
 
-{apiDecl Ideil.UI.ColorPicker.fieldRow +pending}
+{apiDecl Ideil.UI.ColorPicker.fieldRow}
 
-{apiDecl Ideil.UI.ColorPicker.flagRow +pending}
+{apiDecl Ideil.UI.ColorPicker.flagRow}
 
-{apiDecl Ideil.UI.ColorPicker.gridS +pending}
+{apiDecl Ideil.UI.ColorPicker.gridS}
 
-{apiDecl Ideil.UI.ColorPicker.gridLs +pending}
+{apiDecl Ideil.UI.ColorPicker.gridLs}
 
-{apiDecl Ideil.UI.ColorPicker.gridL +pending}
+{apiDecl Ideil.UI.ColorPicker.gridL}
 
-{apiDecl Ideil.UI.ColorPicker.buttonRow +pending}
+{apiDecl Ideil.UI.ColorPicker.buttonRow}
 
-{apiDecl Ideil.UI.ColorPicker.compactH +pending}
+{apiDecl Ideil.UI.ColorPicker.compactH}
 
-{apiDecl Ideil.UI.ColorPicker.hueOf +pending}
+{apiDecl Ideil.UI.ColorPicker.hueOf}
 
-{apiDecl Ideil.UI.ColorPicker.fieldCells +pending}
+{apiDecl Ideil.UI.ColorPicker.fieldCells}
 
-{apiDecl Ideil.UI.ColorPicker.invalidCol +pending}
+{apiDecl Ideil.UI.ColorPicker.invalidCol}
 
-{apiDecl Ideil.UI.ColorPicker.buttonCells +pending}
+{apiDecl Ideil.UI.ColorPicker.buttonCells}
 
-{apiDecl Ideil.UI.ColorPicker.titleCells +pending}
+{apiDecl Ideil.UI.ColorPicker.titleCells}
 
-{apiDecl Ideil.UI.ColorPicker.titleW +pending}
+{apiDecl Ideil.UI.ColorPicker.titleW}
 
-{apiDecl Ideil.UI.ColorPicker.nudgeAt +pending}
+{apiDecl Ideil.UI.ColorPicker.nudgeAt}
 
-{apiDecl Ideil.UI.ColorPicker.flagCells +pending}
+{apiDecl Ideil.UI.ColorPicker.flagCells}
 
-{apiDecl Ideil.UI.ColorPicker.flagOf +pending}
+{apiDecl Ideil.UI.ColorPicker.flagOf}
 
-{apiDecl Ideil.UI.ColorPicker.toggleFlag +pending}
+{apiDecl Ideil.UI.ColorPicker.toggleFlag}
 
-{apiDecl Ideil.UI.Picker.rgb +pending}
+{apiDecl Ideil.UI.Picker.rgb}
 
-{apiDecl Ideil.UI.Picker.color +pending}
+{apiDecl Ideil.UI.Picker.color}
 
-{apiDecl Ideil.UI.Picker.current +pending}
+{apiDecl Ideil.UI.Picker.current}
 
-{apiDecl Ideil.UI.Picker.ofColor +pending}
+{apiDecl Ideil.UI.Picker.ofColor}
 
-{apiDecl Ideil.UI.Picker.setRgb +pending}
+{apiDecl Ideil.UI.Picker.setRgb}
 
-{apiDecl Ideil.UI.Picker.setHue +pending}
+{apiDecl Ideil.UI.Picker.setHue}
 
-{apiDecl Ideil.UI.Picker.setSL +pending}
+{apiDecl Ideil.UI.Picker.setSL}
 
-{apiDecl Ideil.UI.Picker.gridCell +pending}
+{apiDecl Ideil.UI.Picker.gridCell}
 
-{apiDecl Ideil.UI.Picker.hueCell +pending}
+{apiDecl Ideil.UI.Picker.hueCell}
 
-{apiDecl Ideil.UI.Picker.bumpComp +pending}
+{apiDecl Ideil.UI.Picker.bumpComp}
 
-{apiDecl Ideil.UI.Picker.buttonStep +pending}
+{apiDecl Ideil.UI.Picker.buttonStep}
 
-{apiDecl Ideil.UI.Picker.key +pending}
+{apiDecl Ideil.UI.Picker.key}
 
-{apiDecl Ideil.UI.Picker.press +pending}
+{apiDecl Ideil.UI.Picker.press}
 
-{apiDecl Ideil.UI.Picker.wheel +pending}
+{apiDecl Ideil.UI.Picker.wheel}
 
-{apiDecl Ideil.UI.Picker.clickable +pending}
+{apiDecl Ideil.UI.Picker.clickable}
 
-{apiDecl Ideil.UI.Picker.contrast +pending}
+{apiDecl Ideil.UI.Picker.contrast}
 
-{apiDecl Ideil.UI.Picker.draw +pending}
+{apiDecl Ideil.UI.Picker.draw}

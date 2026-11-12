@@ -21,73 +21,73 @@ shortTitle := "UI.PxIcons"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxIcons +pending}
+{apiModule Ideil.UI.PxIcons}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxIcons-defs"
 %%%
 
-{apiDecl Ideil.UI.PxIcons.rgb +pending}
+{apiDecl Ideil.UI.PxIcons.rgb}
 
-{apiDecl Ideil.UI.PxIcons.blue +pending}
+{apiDecl Ideil.UI.PxIcons.blue}
 
-{apiDecl Ideil.UI.PxIcons.yellow +pending}
+{apiDecl Ideil.UI.PxIcons.yellow}
 
-{apiDecl Ideil.UI.PxIcons.purple +pending}
+{apiDecl Ideil.UI.PxIcons.purple}
 
-{apiDecl Ideil.UI.PxIcons.grey +pending}
+{apiDecl Ideil.UI.PxIcons.grey}
 
-{apiDecl Ideil.UI.PxIcons.green +pending}
+{apiDecl Ideil.UI.PxIcons.green}
 
-{apiDecl Ideil.UI.PxIcons.orange +pending}
+{apiDecl Ideil.UI.PxIcons.orange}
 
-{apiDecl Ideil.UI.PxIcons.red +pending}
+{apiDecl Ideil.UI.PxIcons.red}
 
-{apiDecl Ideil.UI.PxIcons.cpFile +pending}
+{apiDecl Ideil.UI.PxIcons.cpFile}
 
-{apiDecl Ideil.UI.PxIcons.cpFileCode +pending}
+{apiDecl Ideil.UI.PxIcons.cpFileCode}
 
-{apiDecl Ideil.UI.PxIcons.cpMarkdown +pending}
+{apiDecl Ideil.UI.PxIcons.cpMarkdown}
 
-{apiDecl Ideil.UI.PxIcons.cpJson +pending}
+{apiDecl Ideil.UI.PxIcons.cpJson}
 
-{apiDecl Ideil.UI.PxIcons.cpMedia +pending}
+{apiDecl Ideil.UI.PxIcons.cpMedia}
 
-{apiDecl Ideil.UI.PxIcons.cpGear +pending}
+{apiDecl Ideil.UI.PxIcons.cpGear}
 
-{apiDecl Ideil.UI.PxIcons.cpGlobe +pending}
+{apiDecl Ideil.UI.PxIcons.cpGlobe}
 
-{apiDecl Ideil.UI.PxIcons.cpFolder +pending}
+{apiDecl Ideil.UI.PxIcons.cpFolder}
 
-{apiDecl Ideil.UI.PxIcons.cpFolderOpen +pending}
+{apiDecl Ideil.UI.PxIcons.cpFolderOpen}
 
-{apiDecl Ideil.UI.PxIcons.cpDiff +pending}
+{apiDecl Ideil.UI.PxIcons.cpDiff}
 
-{apiDecl Ideil.UI.PxIcons.cpPreview +pending}
+{apiDecl Ideil.UI.PxIcons.cpPreview}
 
-{apiDecl Ideil.UI.PxIcons.cpClose +pending}
+{apiDecl Ideil.UI.PxIcons.cpClose}
 
-{apiDecl Ideil.UI.PxIcons.cpChevR +pending}
+{apiDecl Ideil.UI.PxIcons.cpChevR}
 
-{apiDecl Ideil.UI.PxIcons.cpChevD +pending}
+{apiDecl Ideil.UI.PxIcons.cpChevD}
 
-{apiDecl Ideil.UI.PxIcons.cpRefresh +pending}
+{apiDecl Ideil.UI.PxIcons.cpRefresh}
 
-{apiDecl Ideil.UI.PxIcons.hovered +pending}
+{apiDecl Ideil.UI.PxIcons.hovered}
 
-{apiDecl Ideil.UI.PxIcons.sliderFadeMs +pending}
+{apiDecl Ideil.UI.PxIcons.sliderFadeMs}
 
-{apiDecl Ideil.UI.PxIcons.sliderUnblend +pending}
+{apiDecl Ideil.UI.PxIcons.sliderUnblend}
 
-{apiDecl Ideil.UI.PxIcons.cpPaint +pending}
+{apiDecl Ideil.UI.PxIcons.cpPaint}
 
-{apiDecl Ideil.UI.PxIcons.cpHome +pending}
+{apiDecl Ideil.UI.PxIcons.cpHome}
 
-{apiDecl Ideil.UI.PxIcons.cpTerminal +pending}
+{apiDecl Ideil.UI.PxIcons.cpTerminal}
 
-{apiDecl Ideil.UI.PxIcons.ext +pending}
+{apiDecl Ideil.UI.PxIcons.ext}
 
-{apiDecl Ideil.UI.PxIcons.ofName +pending}
+{apiDecl Ideil.UI.PxIcons.ofName}
 
-{apiDecl Ideil.UI.PxIcons.folder +pending}
+{apiDecl Ideil.UI.PxIcons.folder}

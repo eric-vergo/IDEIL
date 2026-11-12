@@ -179,7 +179,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.CodeActions"}[`Ideil.UI.CodeActions`] — Code actions in the UI
 * {ref "api-Ideil.UI.Codicon"}[`Ideil.UI.Codicon`] — Codicons name → code point
   (generated; do not edit)
-* {ref "api-Ideil.UI.ColorPicker"}[`Ideil.UI.ColorPicker`] — Colour picker, pure
+* {ref "api-Ideil.UI.ColorPicker"}[`Ideil.UI.ColorPicker`] — Colour picker
 * {ref "api-Ideil.UI.Commands"}[`Ideil.UI.Commands`] — Commands
 * {ref "api-Ideil.UI.Completion"}[`Ideil.UI.Completion`] — Completion popup
 * {ref "api-Ideil.UI.Config"}[`Ideil.UI.Config`] — UI config
@@ -219,7 +219,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.OutlineLean"}[`Ideil.UI.OutlineLean`] — Syntactic Lean outline
 * {ref "api-Ideil.UI.Panel"}[`Ideil.UI.Panel`] — Bottom panel with tabs
 * {ref "api-Ideil.UI.PickKind"}[`Ideil.UI.PickKind`] — Path pick kinds (Open Folder, Open File)
-* {ref "api-Ideil.UI.PxChrome"}[`Ideil.UI.PxChrome`] — Pixel chrome
+* {ref "api-Ideil.UI.PxChrome"}[`Ideil.UI.PxChrome`] — Pixel chrome: the status bar and the frame's
+  chrome
 * {ref "api-Ideil.UI.PxCrumbs"}[`Ideil.UI.PxCrumbs`] — The breadcrumbs in pixels
 * {ref "api-Ideil.UI.PxDialog"}[`Ideil.UI.PxDialog`] — Dialogs and the message toast in pixels
 * {ref "api-Ideil.UI.PxDiff"}[`Ideil.UI.PxDiff`] — The diff tab's chrome in pixels
@@ -233,7 +234,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.PxInfo"}[`Ideil.UI.PxInfo`] — The infoview's header in pixels
 * {ref "api-Ideil.UI.PxInfoBody"}[`Ideil.UI.PxInfoBody`] — The infoview's body in pixels
 * {ref "api-Ideil.UI.PxMenu"}[`Ideil.UI.PxMenu`] — Context menus in pixels
-* {ref "api-Ideil.UI.PxPanel"}[`Ideil.UI.PxPanel`] — The panel header in pixels
+* {ref "api-Ideil.UI.PxPanel"}[`Ideil.UI.PxPanel`] — The panel header and the Problems list in
+  pixels
 * {ref "api-Ideil.UI.PxPanelList"}[`Ideil.UI.PxPanelList`] — The panel's list tabs in pixels
 * {ref "api-Ideil.UI.PxPick"}[`Ideil.UI.PxPick`] — The quick pick in pixels
 * {ref "api-Ideil.UI.PxPicker"}[`Ideil.UI.PxPicker`] — The theme editor's colour picker in pixels
@@ -250,7 +252,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.PxWelcome"}[`Ideil.UI.PxWelcome`] — The Welcome tab in pixels
 * {ref "api-Ideil.UI.QuickPick"}[`Ideil.UI.QuickPick`] — QuickPick
 * {ref "api-Ideil.UI.Reduce"}[`Ideil.UI.Reduce`] — Reducer building blocks
-* {ref "api-Ideil.UI.Run"}[`Ideil.UI.Run`] — `Command.run`
+* {ref "api-Ideil.UI.Run"}[`Ideil.UI.Run`] — Running a command
 * {ref "api-Ideil.UI.RunBlueprint"}[`Ideil.UI.RunBlueprint`] — Blueprint build, serve and cancel
 * {ref "api-Ideil.UI.RunBlueprintFresh"}[`Ideil.UI.RunBlueprintFresh`] — Blueprint freshness in the
   reducer
@@ -261,20 +263,20 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.RunDialog"}[`Ideil.UI.RunDialog`] — Dialogs, the key reference and the popups
   by mouse
 * {ref "api-Ideil.UI.RunDiff"}[`Ideil.UI.RunDiff`] — Diff tabs and the Comparator audit: the reducer
-* {ref "api-Ideil.UI.RunDisk"}[`Ideil.UI.RunDisk`] — Files changed on disk
+* {ref "api-Ideil.UI.RunDisk"}[`Ideil.UI.RunDisk`] — Files changed on disk, New File, Save As
 * {ref "api-Ideil.UI.RunDocs"}[`Ideil.UI.RunDocs`] — Mathlib docs lookup
 * {ref "api-Ideil.UI.RunEdit"}[`Ideil.UI.RunEdit`] — Editing command handlers
-* {ref "api-Ideil.UI.RunGit"}[`Ideil.UI.RunGit`] — Git marks: the reducer
+* {ref "api-Ideil.UI.RunGit"}[`Ideil.UI.RunGit`] — Git marks and commands: the reducer
 * {ref "api-Ideil.UI.RunHelp"}[`Ideil.UI.RunHelp`] — The Help menu: the manual, the key reference,
   About
 * {ref "api-Ideil.UI.RunImage"}[`Ideil.UI.RunImage`] — Image tabs: open, zoom, keys and mouse
-* {ref "api-Ideil.UI.RunInfoview"}[`Ideil.UI.RunInfoview`] — Infoview commands
+* {ref "api-Ideil.UI.RunInfoview"}[`Ideil.UI.RunInfoview`] — Infoview commands, mouse and keys
 * {ref "api-Ideil.UI.RunLang"}[`Ideil.UI.RunLang`] — Change Language Mode
 * {ref "api-Ideil.UI.RunMarkdown"}[`Ideil.UI.RunMarkdown`] — Markdown preview tabs: open, live
   refresh, keys and mouse
 * {ref "api-Ideil.UI.RunMenu"}[`Ideil.UI.RunMenu`] — Context menus: the reducer side
-* {ref "api-Ideil.UI.RunMouse"}[`Ideil.UI.RunMouse`] — Mouse parity: scrollbars, gutter, tab strip,
-  breadcrumbs, panel, outline
+* {ref "api-Ideil.UI.RunMouse"}[`Ideil.UI.RunMouse`] — Mouse on scrollbars, gutter, tab strip,
+  breadcrumbs, panel and outline
 * {ref "api-Ideil.UI.RunMru"}[`Ideil.UI.RunMru`] — Recently used commands in the palette
 * {ref "api-Ideil.UI.RunNav"}[`Ideil.UI.RunNav`] — Engine-backed navigation
 * {ref "api-Ideil.UI.RunPanel"}[`Ideil.UI.RunPanel`] — Find bar, panel tabs, diagnostics navigation,

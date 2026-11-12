@@ -21,30 +21,30 @@ shortTitle := "UI.VM.Find"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.VM.Find +pending}
+{apiModule Ideil.UI.VM.Find}
 
 # Types
 %%%
 tag := "api-Ideil.UI.VM.Find-types"
 %%%
 
-{apiDecl Ideil.UI.VM.Find.Target +pending}
+{apiDecl Ideil.UI.VM.Find.Target}
 
-{apiDecl Ideil.UI.VM.Find.FieldVM +pending}
+{apiDecl Ideil.UI.VM.Find.FieldVM}
 
-{apiDecl Ideil.UI.VM.Find.ButtonVM +pending}
+{apiDecl Ideil.UI.VM.Find.ButtonVM}
 
-{apiDecl Ideil.UI.VM.Find.FindVM +pending}
+{apiDecl Ideil.UI.VM.Find.FindVM}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.VM.Find-defs"
 %%%
 
-{apiDecl Ideil.UI.VM.Find.buttonTable +pending}
+{apiDecl Ideil.UI.VM.Find.buttonTable}
 
-{apiDecl Ideil.UI.VM.Find.ofFind +pending}
+{apiDecl Ideil.UI.VM.Find.ofFind}
 
-{apiDecl Ideil.UI.VM.Find.compute +pending}
+{apiDecl Ideil.UI.VM.Find.compute}
 
-{apiDecl Ideil.UI.VM.Find.FindVM.row +pending}
+{apiDecl Ideil.UI.VM.Find.FindVM.row}

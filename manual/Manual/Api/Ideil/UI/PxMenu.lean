@@ -21,38 +21,38 @@ shortTitle := "UI.PxMenu"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxMenu +pending}
+{apiModule Ideil.UI.PxMenu}
 
 # Types
 %%%
 tag := "api-Ideil.UI.PxMenu-types"
 %%%
 
-{apiDecl Ideil.UI.PxMenu.Box +pending}
+{apiDecl Ideil.UI.PxMenu.Box}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxMenu-defs"
 %%%
 
-{apiDecl Ideil.UI.PxMenu.font +pending}
+{apiDecl Ideil.UI.PxMenu.font}
 
-{apiDecl Ideil.UI.PxMenu.rowH +pending}
+{apiDecl Ideil.UI.PxMenu.rowH}
 
-{apiDecl Ideil.UI.PxMenu.pad +pending}
+{apiDecl Ideil.UI.PxMenu.pad}
 
-{apiDecl Ideil.UI.PxMenu.widthOf +pending}
+{apiDecl Ideil.UI.PxMenu.widthOf}
 
-{apiDecl Ideil.UI.PxMenu.place +pending}
+{apiDecl Ideil.UI.PxMenu.place}
 
-{apiDecl Ideil.UI.PxMenu.boxes +pending}
+{apiDecl Ideil.UI.PxMenu.boxes}
 
-{apiDecl Ideil.UI.PxMenu.rowRect +pending}
+{apiDecl Ideil.UI.PxMenu.rowRect}
 
-{apiDecl Ideil.UI.PxMenu.levelOps +pending}
+{apiDecl Ideil.UI.PxMenu.levelOps}
 
-{apiDecl Ideil.UI.PxMenu.ops +pending}
+{apiDecl Ideil.UI.PxMenu.ops}
 
-{apiDecl Ideil.UI.PxMenu.cellAt? +pending}
+{apiDecl Ideil.UI.PxMenu.cellAt?}
 
-{apiDecl Ideil.UI.PxMenu.targets +pending}
+{apiDecl Ideil.UI.PxMenu.targets}

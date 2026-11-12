@@ -21,31 +21,31 @@ shortTitle := "UI.RunInfoview"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunInfoview +pending}
+{apiModule Ideil.UI.RunInfoview}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunInfoview-defs"
 %%%
 
-{apiDecl Ideil.UI.RunInfoview.widthBy +pending}
+{apiDecl Ideil.UI.RunInfoview.widthBy}
 
-{apiDecl Ideil.UI.RunInfoview.pin +pending}
+{apiDecl Ideil.UI.RunInfoview.pin}
 
-{apiDecl Ideil.UI.RunInfoview.rowUnder +pending}
+{apiDecl Ideil.UI.RunInfoview.rowUnder}
 
-{apiDecl Ideil.UI.RunInfoview.spanUnder +pending}
+{apiDecl Ideil.UI.RunInfoview.spanUnder}
 
-{apiDecl Ideil.UI.RunInfoview.requestGoalHover +pending}
+{apiDecl Ideil.UI.RunInfoview.requestGoalHover}
 
-{apiDecl Ideil.UI.RunInfoview.cursorSpan? +pending}
+{apiDecl Ideil.UI.RunInfoview.cursorSpan?}
 
-{apiDecl Ideil.UI.RunInfoview.hoverCmd +pending}
+{apiDecl Ideil.UI.RunInfoview.hoverCmd}
 
-{apiDecl Ideil.UI.RunInfoview.clickable +pending}
+{apiDecl Ideil.UI.RunInfoview.clickable}
 
-{apiDecl Ideil.UI.RunInfoview.press +pending}
+{apiDecl Ideil.UI.RunInfoview.press}
 
-{apiDecl Ideil.UI.RunInfoview.key +pending}
+{apiDecl Ideil.UI.RunInfoview.key}
 
-{apiDecl Ideil.UI.RunInfoview.handle +pending}
+{apiDecl Ideil.UI.RunInfoview.handle}

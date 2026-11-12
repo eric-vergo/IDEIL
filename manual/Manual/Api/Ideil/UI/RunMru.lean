@@ -21,29 +21,29 @@ shortTitle := "UI.RunMru"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunMru +pending}
+{apiModule Ideil.UI.RunMru}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunMru-defs"
 %%%
 
-{apiDecl Ideil.UI.State.mruMax +pending}
+{apiDecl Ideil.UI.State.mruMax}
 
-{apiDecl Ideil.UI.State.mruSave +pending}
+{apiDecl Ideil.UI.State.mruSave}
 
-{apiDecl Ideil.UI.State.recordCommand +pending}
+{apiDecl Ideil.UI.State.recordCommand}
 
-{apiDecl Ideil.UI.State.recordThen +pending}
+{apiDecl Ideil.UI.State.recordThen}
 
-{apiDecl Ideil.UI.State.forgetMruKey +pending}
+{apiDecl Ideil.UI.State.forgetMruKey}
 
-{apiDecl Ideil.UI.State.forgetMruInPick +pending}
+{apiDecl Ideil.UI.State.forgetMruInPick}
 
-{apiDecl Ideil.UI.State.forgetMruReopen +pending}
+{apiDecl Ideil.UI.State.forgetMruReopen}
 
-{apiDecl Ideil.UI.State.clearCommandMru +pending}
+{apiDecl Ideil.UI.State.clearCommandMru}
 
-{apiDecl Ideil.UI.State.withCommandMru +pending}
+{apiDecl Ideil.UI.State.withCommandMru}
 
-{apiDecl Ideil.UI.RunMru.handle +pending}
+{apiDecl Ideil.UI.RunMru.handle}

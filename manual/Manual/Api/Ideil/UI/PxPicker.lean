@@ -21,24 +21,24 @@ shortTitle := "UI.PxPicker"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxPicker +pending}
+{apiModule Ideil.UI.PxPicker}
 
 # Types
 %%%
 tag := "api-Ideil.UI.PxPicker-types"
 %%%
 
-{apiDecl Ideil.UI.PxPicker.Geo +pending}
+{apiDecl Ideil.UI.PxPicker.Geo}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxPicker-defs"
 %%%
 
-{apiDecl Ideil.UI.PxPicker.geo? +pending}
+{apiDecl Ideil.UI.PxPicker.geo?}
 
-{apiDecl Ideil.UI.PxPicker.cellsAt +pending}
+{apiDecl Ideil.UI.PxPicker.cellsAt}
 
-{apiDecl Ideil.UI.PxPicker.ops +pending}
+{apiDecl Ideil.UI.PxPicker.ops}
 
-{apiDecl Ideil.UI.PxPicker.targets +pending}
+{apiDecl Ideil.UI.PxPicker.targets}

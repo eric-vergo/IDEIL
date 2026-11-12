@@ -21,40 +21,32 @@ shortTitle := "UI.RunMouse"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunMouse +pending}
+{apiModule Ideil.UI.RunMouse}
 
 # Types
 %%%
 tag := "api-Ideil.UI.RunMouse-types"
 %%%
 
-{apiDecl Ideil.UI.State.GutterMarker +pending}
+{apiDecl Ideil.UI.State.GutterMarker}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunMouse-defs"
 %%%
 
-{apiDecl Ideil.UI.State.sbDrag? +pending}
+{apiDecl Ideil.UI.State.sbDrag?}
 
-{apiDecl Ideil.UI.State.scrollbarMouse +pending}
+{apiDecl Ideil.UI.State.scrollbarMouse}
 
-{apiDecl Ideil.UI.State.gutterMarker? +pending}
+{apiDecl Ideil.UI.State.gutterMarker?}
 
-{apiDecl Ideil.UI.State.gutterCell? +pending}
+{apiDecl Ideil.UI.State.gutterCell?}
 
-{apiDecl Ideil.UI.State.gutterClickable +pending}
+{apiDecl Ideil.UI.State.gutterClickable}
 
-{apiDecl Ideil.UI.State.declStatusText +pending}
+{apiDecl Ideil.UI.State.declStatusText}
 
-{apiDecl Ideil.UI.State.declMarkPress +pending}
+{apiDecl Ideil.UI.State.declMarkPress}
 
-{apiDecl Ideil.UI.State.gutterMouse +pending}
-
-{apiDecl Ideil.UI.State.tabFirstShown +pending}
-
-{apiDecl Ideil.UI.State.tabStripScroll +pending}
-
-{apiDecl Ideil.UI.State.tabArrowAt +pending}
-
-{apiDecl Ideil.UI.State.reorderTab +pending}
+{apiDecl Ideil.UI.State.gutterMouse}

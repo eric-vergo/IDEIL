@@ -1,9 +1,13 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.PxChrome
 
 /-!
-# The composed GUI frame (round 5 V3)
+# The composed GUI frame
 
-`docs/decisions/WP5-V3-chrome.md`. The reducer draws its uniform cell grid (`View.render`); in the
+The reducer draws its uniform cell grid (`View.render`); in the
 GUI with pixel chrome the window is composed of VS Code's cards (`PxLayout`, `Layout.compose`):
 the canvas is blitted tile by tile (`Screen.tiles`), the chrome is drawn in points
 (`Screen.chrome`: the cards under the tiles, the pixel elements over them), the decorations, the
@@ -11,8 +15,8 @@ images, the web views and the cursor are moved from their cells to the points of
 show those cells.
 
 This module is the only place that knows how cells and points meet:
-- `tiles s`: the layout's tiles plus the overlays still drawn in cells (the find bar, the message
-  row, the quick pick, menus, dialogs, the key reference), each a tile of its own on top;
+- `tiles s`: the layout's tiles, plus any overlay drawn in cells as a tile of its own on top
+  (`overlayTiles`, empty: every overlay has its pixel widget);
 - `cellPt`, `rectPt`: a cell (rectangle) of the grid → window points;
 - `fitGrid s g`: the grid (cols, rows) the composed layout fits in the window `g`;
 - `screen s scr`: the composed frame of `render`'s `scr`.
@@ -29,17 +33,17 @@ open Ideil.Term
 def rowInked (scr : Screen) (r : Nat) : Bool :=
   (scr.cells.getD r #[]).any (·.ch != ' ')
 
-/-- The overlays still drawn in cells, each as a tile over the panes (its top-left cell at its
-band's point): the key reference. (V3 drew the quick pick, the menus, the dialogs, the find bar and
-the message row this way until each got its pixel widget; round 5 V5: the key reference too, none
-left.) -/
-def overlayTiles (_s : State) (_l : Layout) (p : PxLayout) (_msgInk : Bool := true) : Array PxTile := Id.run do
+/-- The overlays drawn in cells, each as a tile over the panes (its top-left cell at its band's
+point). Always empty: every overlay (quick pick, menus, dialogs, find bar, message row, key
+reference) has its pixel widget; the hook stays for an overlay without one. -/
+def overlayTiles (_s : State) (_l : Layout) (p : PxLayout) (_msgInk : Bool := true) :
+    Array PxTile := Id.run do
   let mut out : Array PxTile := #[]
   let over (r : Rect) (n : String) : Array PxTile :=
     if r.isEmpty then #[] else
     let (x, y) := (p.colX r.x, (p.rowBand r.y).1)
     #[{ src := r, x, y, name := n }]
-  -- round 5 V5: the key reference is `PxHelp`'s
+  -- the key reference is `PxHelp`'s
   let _ := over
   return out
 
@@ -57,7 +61,8 @@ def rectPt (p : PxLayout) (ts : Array PxTile) (r : Rect) : PxRect :=
 /-- The grid (cols, rows) whose composed layout fits the window `g`: the most rows that fit (at
 least 3). -/
 def fitGrid (s : State) (g : PxGeom) : Nat × Nat := Id.run do
-  -- round 5 V5 (VIS-046): a side bar card in points: its cells plus the editor's columns in the rest
+  -- a side bar card in points: its cells plus the editor's columns in the
+  -- rest
   let cols0 := g.composedCols
   let cols := Id.run do
     let l0 := layout { s with cols := cols0, rows := max s.rows 12, pxGeom := some g }
@@ -65,16 +70,18 @@ def fitGrid (s : State) (g : PxGeom) : Nat × Nat := Id.run do
     let c1 := l0.sidebar.w + (g.winW - min g.winW (58 + l0.sidePt)) * 100 / max g.cellW 1
     let l1 := layout { s with cols := c1, rows := max s.rows 12, pxGeom := some g }
     return if l1.sidebar.w == l0.sidebar.w && l1.sidePt == l0.sidePt then c1 else cols0
-  -- round 5 V6: a point-exact infoview: the editor's columns in the room it leaves, then its cells
+  -- a point-exact infoview: the editor's columns in the room it leaves, then its cells
   let cols := Id.run do
     let l1 := layout { s with cols, rows := max s.rows 12, pxGeom := some g }
     if l1.infoPt == 0 || l1.infoview.w == 0 then return cols
-    let side := if l1.sidebar.w > 0 then (if l1.sidePt > 0 then l1.sidePt else l1.sidebar.w * g.cellW / 100) else 0
+    let side := if l1.sidebar.w > 0 then
+      (if l1.sidePt > 0 then l1.sidePt else l1.sidebar.w * g.cellW / 100) else 0
     let room := g.winW - min g.winW (58 + side + l1.infoPt)
     let c2 := l1.sidebar.w + room * 100 / max g.cellW 1 + l1.infoview.w
     let l2 := layout { s with cols := c2, rows := max s.rows 12, pxGeom := some g }
-    return if l2.infoview.w == l1.infoview.w && l2.infoPt == l1.infoPt && l2.sidebar.w == l1.sidebar.w then c2 else cols
-  -- round 5 V7: a point-exact split: each group the columns that fit in its points
+    return if l2.infoview.w == l1.infoview.w && l2.infoPt == l1.infoPt && l2.sidebar.w ==
+      l1.sidebar.w then c2 else cols
+  -- a point-exact split: each group the columns that fit in its points
   let cols := Id.run do
     if s.other?.isNone then return cols
     let l3 := layout { s with cols, rows := max s.rows 12, pxGeom := some g }
@@ -89,7 +96,8 @@ def fitGrid (s : State) (g : PxGeom) : Nat × Nat := Id.run do
     let c3 := cols - ew + want
     if c3 == cols then return cols
     let l4 := layout { s with cols := c3, rows := max s.rows 12, pxGeom := some g }
-    let ok := l4.px.any fun p4 => p4.splitCol > 0 && p4.splitRightPt == p3.splitRightPt && p4.splitRoom == p3.splitRoom &&
+    let ok := l4.px.any fun p4 =>
+      p4.splitCol > 0 && p4.splitRightPt == p3.splitRightPt && p4.splitRoom == p3.splitRoom &&
       l4.sidebar.w == l3.sidebar.w && l4.infoview.w == l3.infoview.w
     return if ok then c3 else cols
   let hi := g.winH * 100 / max g.cellH 1 + 1
@@ -127,10 +135,13 @@ def decoOps (s : State) (p : PxLayout) (ts : Array PxTile) (d : Deco) : Array Ch
 /-- The cards under the tiles: the shell (VS Code's `modernUI.shellBackground` = the title bar's
 background), the activity bar, the side bar, the editor and the panel cards. -/
 def cardOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
-  -- round 5 V4: an inactive window's shell is `titleBar.inactiveBackground`: in the dark presets the
-  -- editor background (Dark 2026 #121314, Dark Modern #1F1F1F), in the light ones the active colour
-  let dark := match s.theme.editor.bg with | .rgb r g b => r.toNat + g.toNat + b.toNat ≤ 384 | _ => true
-  let shell := if !p.geom.focused && dark then s.theme.editor.bg else s.theme.bgOr .titleBar s.theme.editor.bg
+  -- an inactive window's shell is `titleBar.inactiveBackground`: in the dark presets
+  -- the editor background (Dark 2026 #121314, Dark Modern #1F1F1F), in the light ones the active
+  -- colour
+  let dark :=
+    match s.theme.editor.bg with | .rgb r g b => r.toNat + g.toNat + b.toNat ≤ 384 | _ => true
+  let shell := if !p.geom.focused && dark then
+    s.theme.editor.bg else s.theme.bgOr .titleBar s.theme.editor.bg
   let mut out : Array ChromeOp := #[.rect 0 0 p.window.w p.window.h shell]
   let card (r : PxRect) (bg : Color) : Array ChromeOp :=
     if r.isEmpty then #[] else #[.rect r.x r.y r.w r.h bg VsM.radius]
@@ -152,9 +163,10 @@ def borderOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   out := out ++ st p.panel (s.theme.fgOr .panelBorder line)
   return out
 
-/-- Round 5 V4: the hover's and the completion list's shadows (`--vscode-shadow-lg`: their boxes are
+/-- The hover's and the completion list's shadows (`--vscode-shadow-lg`: their boxes are
 cells of the editor tile, so the shadow is drawn over the tiles, outside the box only). -/
-def popupShadows (s : State) (l : Layout) (p : PxLayout) (ts : Array PxTile) : Array ChromeOp := Id.run do
+def popupShadows (s : State) (l : Layout) (p : PxLayout) (ts : Array PxTile) :
+    Array ChromeOp := Id.run do
   if s.overlay.isSome then return #[]
   let mut rs : Array Rect := #[]
   if let some h := s.hover? then rs := rs.push (hoverRect s l h)
@@ -170,17 +182,22 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) : Screen := Id.ru
   let some p := l.px | return scr
   let msgInk := !l.message.isEmpty && rowInked scr l.message.y
   let ts := tiles s msgInk l
-  let tileNums := ts.foldl (init := #[]) fun a t => a ++ #[t.src.x, t.src.y, t.src.w, t.src.h, t.x, t.y]
-  let _ := popupShadows  -- round 5 V5: the popups are `PxHover`'s (their shadows with them)
+  let tileNums := ts.foldl (init := #[]) fun a t =>
+    a ++ #[t.src.x, t.src.y, t.src.w, t.src.h, t.x, t.y]
+  let _ := popupShadows  -- the popups are `PxHover`'s (their shadows with them)
   let chrome := cardOps s p ++ #[ChromeOp.tiles] ++ PxChrome.ops s l ++
-    scr.decos.flatMap (decoOps s p ts) ++ borderOps s p ++ PxChrome.overlayOps s l ++ PxChrome.caretOps s l
+    scr.decos.flatMap (decoOps s p ts) ++ borderOps s p ++ PxChrome.overlayOps s l ++
+      PxChrome.caretOps s l
   let images := scr.images.map fun d =>
     let q := rectPt p ts ⟨d.x, d.y, d.w, d.h⟩
-    -- round 6 M2: a math bitmap's clip rectangle too
-    let clip := d.clip.map fun (x, y, w, h) => let c := rectPt p ts ⟨x, y, w, h⟩; (c.x, c.y, c.w, c.h)
+    -- a math bitmap's clip rectangle too
+    let clip := d.clip.map fun (x, y, w, h) =>
+      let c := rectPt p ts ⟨x, y, w, h⟩; (c.x, c.y, c.w, c.h)
     { d with x := q.x, y := q.y, w := q.w, h := q.h, pt := true, clip }
-  -- round 5 V5: a UI input's caret is a chrome op (1 point, `caretOps`); the editor's the 2 point cursor
-  let cursorPt := if (PxChrome.cursor? s l).isSome then none else scr.cursor.map fun (r, c) => p.cellPt ts c r
+  -- a UI input's caret is a chrome op (1 point, `caretOps`); the editor's the 2 point
+  -- cursor
+  let cursorPt := if (PxChrome.cursor? s l).isSome then
+    none else scr.cursor.map fun (r, c) => p.cellPt ts c r
   -- no text cursor over an open menu's boxes
   let cursorPt := cursorPt.filter fun (x, y) => !(PxMenu.boxes s l).any (·.box.contains x y)
   return { scr with tiles := tileNums, chrome, decos := #[], images, cursorPt }

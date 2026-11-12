@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunWebTab
 import Ideil.UI.Welcome
 import Ideil.Core.Version
@@ -10,8 +14,8 @@ import Ideil.Core.Version
   the key `docs`, so it runs beside a served blueprint). The answer (`AppMsg.docsServed`) opens
   the site in a web tab (reused when one already shows it); the terminal shows it in the
   standalone viewer (`AppJob.viewerOpen`), else the browser, as Blueprint: Open does.
-* **Help: Key Reference** is the existing key reference (`Command.help`, alias `helpKeys`; F1's
-  palette entry), moved here from the View menu.
+* **Help: Key Reference** is the key reference (`Command.help`, alias `helpKeys`; F1's palette
+  entry), run by `RunCore`.
 * **Help: About IDEiL** (`helpAbout`) shows the product line and the version. On macOS the Help
   menu's About item is the native About panel instead (`IdeilGui.Menu.ofTree`).
 -/

@@ -21,138 +21,138 @@ shortTitle := "UI.ThemeEditor"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.ThemeEditor +pending}
+{apiModule Ideil.UI.ThemeEditor}
 
 # Types
 %%%
 tag := "api-Ideil.UI.ThemeEditor-types"
 %%%
 
-{apiDecl Ideil.UI.ThemeEditor.ListRow +pending}
+{apiDecl Ideil.UI.ThemeEditor.ListRow}
 
-{apiDecl Ideil.UI.ThemeEditor.Geo +pending}
+{apiDecl Ideil.UI.ThemeEditor.Geo}
 
-{apiDecl Ideil.UI.ThemeEditor.SlotAction +pending}
+{apiDecl Ideil.UI.ThemeEditor.SlotAction}
 
-{apiDecl Ideil.UI.ThemeEditor.SampleGeo +pending}
+{apiDecl Ideil.UI.ThemeEditor.SampleGeo}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.ThemeEditor-defs"
 %%%
 
-{apiDecl Ideil.UI.ThemeEditor.sampleText +pending}
+{apiDecl Ideil.UI.ThemeEditor.sampleText}
 
-{apiDecl Ideil.UI.ThemeEditor.sampleLines +pending}
+{apiDecl Ideil.UI.ThemeEditor.sampleLines}
 
-{apiDecl Ideil.UI.ThemeEditor.sampleDiags +pending}
+{apiDecl Ideil.UI.ThemeEditor.sampleDiags}
 
-{apiDecl Ideil.UI.ThemeEditor.sampleGoals +pending}
+{apiDecl Ideil.UI.ThemeEditor.sampleGoals}
 
-{apiDecl Ideil.UI.ThemeEditor.samplePath +pending}
+{apiDecl Ideil.UI.ThemeEditor.samplePath}
 
-{apiDecl Ideil.UI.ThemeEditor.sampleDoc +pending}
+{apiDecl Ideil.UI.ThemeEditor.sampleDoc}
 
-{apiDecl Ideil.UI.ThemeEditor.listRows +pending}
+{apiDecl Ideil.UI.ThemeEditor.listRows}
 
-{apiDecl Ideil.UI.ThemeEditor.rowOfSlot +pending}
+{apiDecl Ideil.UI.ThemeEditor.rowOfSlot}
 
-{apiDecl Ideil.UI.ThemeEditor.keyW +pending}
+{apiDecl Ideil.UI.ThemeEditor.keyW}
 
-{apiDecl Ideil.UI.ThemeEditor.area +pending}
+{apiDecl Ideil.UI.ThemeEditor.area}
 
-{apiDecl Ideil.UI.ThemeEditor.listFullW +pending}
+{apiDecl Ideil.UI.ThemeEditor.listFullW}
 
-{apiDecl Ideil.UI.ThemeEditor.sampleMinW +pending}
+{apiDecl Ideil.UI.ThemeEditor.sampleMinW}
 
-{apiDecl Ideil.UI.ThemeEditor.geo +pending}
+{apiDecl Ideil.UI.ThemeEditor.geo}
 
-{apiDecl Ideil.UI.ThemeEditor.listRect +pending}
+{apiDecl Ideil.UI.ThemeEditor.listRect}
 
-{apiDecl Ideil.UI.ThemeEditor.leftW +pending}
+{apiDecl Ideil.UI.ThemeEditor.leftW}
 
-{apiDecl Ideil.UI.ThemeEditor.listH +pending}
+{apiDecl Ideil.UI.ThemeEditor.listH}
 
-{apiDecl Ideil.UI.ThemeEditor.selected +pending}
+{apiDecl Ideil.UI.ThemeEditor.selected}
 
-{apiDecl Ideil.UI.ThemeEditor.listTop +pending}
+{apiDecl Ideil.UI.ThemeEditor.listTop}
 
-{apiDecl Ideil.UI.ThemeEditor.slotCols +pending}
+{apiDecl Ideil.UI.ThemeEditor.slotCols}
 
-{apiDecl Ideil.UI.ThemeEditor.flagLetters +pending}
+{apiDecl Ideil.UI.ThemeEditor.flagLetters}
 
-{apiDecl Ideil.UI.ThemeEditor.buttons +pending}
+{apiDecl Ideil.UI.ThemeEditor.buttons}
 
-{apiDecl Ideil.UI.ThemeEditor.SlotAction.label +pending}
+{apiDecl Ideil.UI.ThemeEditor.SlotAction.label}
 
-{apiDecl Ideil.UI.ThemeEditor.actionCells +pending}
+{apiDecl Ideil.UI.ThemeEditor.actionCells}
 
-{apiDecl Ideil.UI.ThemeEditor.actionRow +pending}
+{apiDecl Ideil.UI.ThemeEditor.actionRow}
 
-{apiDecl Ideil.UI.ThemeEditor.actionCellsFit +pending}
+{apiDecl Ideil.UI.ThemeEditor.actionCellsFit}
 
-{apiDecl Ideil.UI.ThemeEditor.actionDim +pending}
+{apiDecl Ideil.UI.ThemeEditor.actionDim}
 
-{apiDecl Ideil.UI.ThemeEditor.actionAt? +pending}
+{apiDecl Ideil.UI.ThemeEditor.actionAt?}
 
-{apiDecl Ideil.UI.ThemeEditor.colorText +pending}
+{apiDecl Ideil.UI.ThemeEditor.colorText}
 
-{apiDecl Ideil.UI.ThemeEditor.dfltRgb +pending}
+{apiDecl Ideil.UI.ThemeEditor.dfltRgb}
 
-{apiDecl Ideil.UI.ThemeEditor.selY +pending}
+{apiDecl Ideil.UI.ThemeEditor.selY}
 
-{apiDecl Ideil.UI.ThemeEditor.placeBox +pending}
+{apiDecl Ideil.UI.ThemeEditor.placeBox}
 
-{apiDecl Ideil.UI.ThemeEditor.pickerRect +pending}
+{apiDecl Ideil.UI.ThemeEditor.pickerRect}
 
-{apiDecl Ideil.UI.ThemeEditor.sampleState +pending}
+{apiDecl Ideil.UI.ThemeEditor.sampleState}
 
-{apiDecl Ideil.UI.ThemeEditor.sampleGeo +pending}
+{apiDecl Ideil.UI.ThemeEditor.sampleGeo}
 
-{apiDecl Ideil.UI.ThemeEditor.sampleLayout +pending}
+{apiDecl Ideil.UI.ThemeEditor.sampleLayout}
 
-{apiDecl Ideil.UI.ThemeEditor.sampleIv +pending}
+{apiDecl Ideil.UI.ThemeEditor.sampleIv}
 
-{apiDecl Ideil.UI.ThemeEditor.sampleStatus +pending}
+{apiDecl Ideil.UI.ThemeEditor.sampleStatus}
 
-{apiDecl Ideil.UI.ThemeEditor.infoSlotAt +pending}
+{apiDecl Ideil.UI.ThemeEditor.infoSlotAt}
 
-{apiDecl Ideil.UI.ThemeEditor.slotAtSample +pending}
+{apiDecl Ideil.UI.ThemeEditor.slotAtSample}
 
-{apiDecl Ideil.UI.ThemeEditor.draw +pending}
+{apiDecl Ideil.UI.ThemeEditor.draw}
 
-{apiDecl Ideil.UI.ThemeEditor.decos +pending}
+{apiDecl Ideil.UI.ThemeEditor.decos}
 
-{apiDecl Ideil.UI.ThemeEditor.clickable +pending}
+{apiDecl Ideil.UI.ThemeEditor.clickable}
 
-{apiDecl Ideil.UI.State.setThemeEd +pending}
+{apiDecl Ideil.UI.State.setThemeEd}
 
-{apiDecl Ideil.UI.State.editedName +pending}
+{apiDecl Ideil.UI.State.editedName}
 
-{apiDecl Ideil.UI.State.setSlotStyle +pending}
+{apiDecl Ideil.UI.State.setSlotStyle}
 
-{apiDecl Ideil.UI.State.selectedSlot +pending}
+{apiDecl Ideil.UI.State.selectedSlot}
 
-{apiDecl Ideil.UI.State.clearWheel +pending}
+{apiDecl Ideil.UI.State.clearWheel}
 
-{apiDecl Ideil.UI.State.selInView +pending}
+{apiDecl Ideil.UI.State.selInView}
 
-{apiDecl Ideil.UI.State.openPicker +pending}
+{apiDecl Ideil.UI.State.openPicker}
 
-{apiDecl Ideil.UI.State.pickerStep +pending}
+{apiDecl Ideil.UI.State.pickerStep}
 
-{apiDecl Ideil.UI.State.toggleSlotFlag +pending}
+{apiDecl Ideil.UI.State.toggleSlotFlag}
 
-{apiDecl Ideil.UI.State.slotAction +pending}
+{apiDecl Ideil.UI.State.slotAction}
 
-{apiDecl Ideil.UI.State.selectSlotOf +pending}
+{apiDecl Ideil.UI.State.selectSlotOf}
 
-{apiDecl Ideil.UI.State.saveThemeEd +pending}
+{apiDecl Ideil.UI.State.saveThemeEd}
 
-{apiDecl Ideil.UI.State.openThemeEditor +pending}
+{apiDecl Ideil.UI.State.openThemeEditor}
 
-{apiDecl Ideil.UI.State.themeEditorKey +pending}
+{apiDecl Ideil.UI.State.themeEditorKey}
 
-{apiDecl Ideil.UI.State.themeEditorMouse +pending}
+{apiDecl Ideil.UI.State.themeEditorMouse}
 
-{apiDecl Ideil.UI.ThemeEditor.handle +pending}
+{apiDecl Ideil.UI.ThemeEditor.handle}

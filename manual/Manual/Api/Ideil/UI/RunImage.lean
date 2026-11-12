@@ -21,44 +21,44 @@ shortTitle := "UI.RunImage"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunImage +pending}
+{apiModule Ideil.UI.RunImage}
 
 # Types
 %%%
 tag := "api-Ideil.UI.RunImage-types"
 %%%
 
-{apiDecl Ideil.UI.RunImage.Action +pending}
+{apiDecl Ideil.UI.RunImage.Action}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunImage-defs"
 %%%
 
-{apiDecl Ideil.UI.RunImage.area +pending}
+{apiDecl Ideil.UI.RunImage.area}
 
-{apiDecl Ideil.UI.RunImage.imageRect +pending}
+{apiDecl Ideil.UI.RunImage.imageRect}
 
-{apiDecl Ideil.UI.RunImage.buttons +pending}
+{apiDecl Ideil.UI.RunImage.buttons}
 
-{apiDecl Ideil.UI.RunImage.indicatorCol +pending}
+{apiDecl Ideil.UI.RunImage.indicatorCol}
 
-{apiDecl Ideil.UI.RunImage.buttonAt +pending}
+{apiDecl Ideil.UI.RunImage.buttonAt}
 
-{apiDecl Ideil.UI.RunImage.scaleAfter +pending}
+{apiDecl Ideil.UI.RunImage.scaleAfter}
 
-{apiDecl Ideil.UI.State.imageDoc +pending}
+{apiDecl Ideil.UI.State.imageDoc}
 
-{apiDecl Ideil.UI.State.imageMessage +pending}
+{apiDecl Ideil.UI.State.imageMessage}
 
-{apiDecl Ideil.UI.State.openImageDoc +pending}
+{apiDecl Ideil.UI.State.openImageDoc}
 
-{apiDecl Ideil.UI.State.imageAct +pending}
+{apiDecl Ideil.UI.State.imageAct}
 
-{apiDecl Ideil.UI.State.imageKey +pending}
+{apiDecl Ideil.UI.State.imageKey}
 
-{apiDecl Ideil.UI.State.imageMouse +pending}
+{apiDecl Ideil.UI.State.imageMouse}
 
-{apiDecl Ideil.UI.State.imagePointer? +pending}
+{apiDecl Ideil.UI.State.imagePointer?}
 
-{apiDecl Ideil.UI.RunImage.handle +pending}
+{apiDecl Ideil.UI.RunImage.handle}

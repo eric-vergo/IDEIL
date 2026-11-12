@@ -21,25 +21,25 @@ shortTitle := "UI.PxInfo"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxInfo +pending}
+{apiModule Ideil.UI.PxInfo}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxInfo-defs"
 %%%
 
-{apiDecl Ideil.UI.PxInfo.cpPin +pending}
+{apiDecl Ideil.UI.PxInfo.cpPin}
 
-{apiDecl Ideil.UI.PxInfo.cpPinned +pending}
+{apiDecl Ideil.UI.PxInfo.cpPinned}
 
-{apiDecl Ideil.UI.PxInfo.cpPause +pending}
+{apiDecl Ideil.UI.PxInfo.cpPause}
 
-{apiDecl Ideil.UI.PxInfo.label +pending}
+{apiDecl Ideil.UI.PxInfo.label}
 
-{apiDecl Ideil.UI.PxInfo.geo? +pending}
+{apiDecl Ideil.UI.PxInfo.geo?}
 
-{apiDecl Ideil.UI.PxInfo.ops +pending}
+{apiDecl Ideil.UI.PxInfo.ops}
 
-{apiDecl Ideil.UI.PxInfo.cellAt? +pending}
+{apiDecl Ideil.UI.PxInfo.cellAt?}
 
-{apiDecl Ideil.UI.PxInfo.targets +pending}
+{apiDecl Ideil.UI.PxInfo.targets}

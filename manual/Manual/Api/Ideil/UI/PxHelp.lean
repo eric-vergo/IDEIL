@@ -21,27 +21,27 @@ shortTitle := "UI.PxHelp"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxHelp +pending}
+{apiModule Ideil.UI.PxHelp}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxHelp-defs"
 %%%
 
-{apiDecl Ideil.UI.PxHelp.rowH +pending}
+{apiDecl Ideil.UI.PxHelp.rowH}
 
-{apiDecl Ideil.UI.PxHelp.headH +pending}
+{apiDecl Ideil.UI.PxHelp.headH}
 
-{apiDecl Ideil.UI.PxHelp.width +pending}
+{apiDecl Ideil.UI.PxHelp.width}
 
-{apiDecl Ideil.UI.PxHelp.hits +pending}
+{apiDecl Ideil.UI.PxHelp.hits}
 
-{apiDecl Ideil.UI.PxHelp.ops +pending}
+{apiDecl Ideil.UI.PxHelp.ops}
 
-{apiDecl Ideil.UI.PxHelp.hitOf +pending}
+{apiDecl Ideil.UI.PxHelp.hitOf}
 
-{apiDecl Ideil.UI.PxHelp.layer +pending}
+{apiDecl Ideil.UI.PxHelp.layer}
 
-{apiDecl Ideil.UI.PxHelp.frame? +pending}
+{apiDecl Ideil.UI.PxHelp.frame?}
 
-{apiDecl Ideil.UI.PxHelp.targets +pending}
+{apiDecl Ideil.UI.PxHelp.targets}

@@ -21,32 +21,32 @@ shortTitle := "UI.VM.Help"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.VM.Help +pending}
+{apiModule Ideil.UI.VM.Help}
 
 # Types
 %%%
 tag := "api-Ideil.UI.VM.Help-types"
 %%%
 
-{apiDecl Ideil.UI.VM.Help.Target +pending}
+{apiDecl Ideil.UI.VM.Help.Target}
 
-{apiDecl Ideil.UI.VM.Help.Row +pending}
+{apiDecl Ideil.UI.VM.Help.Row}
 
-{apiDecl Ideil.UI.VM.Help.HelpVM +pending}
+{apiDecl Ideil.UI.VM.Help.HelpVM}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.VM.Help-defs"
 %%%
 
-{apiDecl Ideil.UI.VM.Help.split +pending}
+{apiDecl Ideil.UI.VM.Help.split}
 
-{apiDecl Ideil.UI.VM.Help.rowsOf +pending}
+{apiDecl Ideil.UI.VM.Help.rowsOf}
 
-{apiDecl Ideil.UI.VM.Help.guiRows +pending}
+{apiDecl Ideil.UI.VM.Help.guiRows}
 
-{apiDecl Ideil.UI.VM.Help.tuiRows +pending}
+{apiDecl Ideil.UI.VM.Help.tuiRows}
 
-{apiDecl Ideil.UI.VM.Help.titleLine +pending}
+{apiDecl Ideil.UI.VM.Help.titleLine}
 
-{apiDecl Ideil.UI.VM.Help.compute +pending}
+{apiDecl Ideil.UI.VM.Help.compute}

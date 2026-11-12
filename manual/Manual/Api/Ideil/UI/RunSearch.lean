@@ -21,41 +21,39 @@ shortTitle := "UI.RunSearch"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunSearch +pending}
+{apiModule Ideil.UI.RunSearch}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunSearch-defs"
 %%%
 
-{apiDecl Ideil.UI.State.search +pending}
+{apiDecl Ideil.UI.State.search}
 
-{apiDecl Ideil.UI.State.setSearch +pending}
+{apiDecl Ideil.UI.State.setSearch}
 
-{apiDecl Ideil.UI.State.openSearchDocs +pending}
+{apiDecl Ideil.UI.State.openSearchDocs}
 
-{apiDecl Ideil.UI.State.showSearchTab +pending}
+{apiDecl Ideil.UI.State.showSearchTab}
 
-{apiDecl Ideil.UI.State.startSearch +pending}
+{apiDecl Ideil.UI.State.startSearch}
 
-{apiDecl Ideil.UI.State.searchToggle +pending}
+{apiDecl Ideil.UI.State.searchToggle}
 
-{apiDecl Ideil.UI.State.findInFilesPrompt +pending}
+{apiDecl Ideil.UI.State.findInFilesPrompt}
 
-{apiDecl Ideil.UI.State.replaceInFilesPrompt +pending}
+{apiDecl Ideil.UI.State.replaceInFilesPrompt}
 
-{apiDecl Ideil.UI.State.openSearchQuery +pending}
+{apiDecl Ideil.UI.State.openSearchQuery}
 
-{apiDecl Ideil.UI.State.findInFilesCmd +pending}
+{apiDecl Ideil.UI.State.findInFilesCmd}
 
-{apiDecl Ideil.UI.State.replacePlan +pending}
+{apiDecl Ideil.UI.State.replacePlan}
 
-{apiDecl Ideil.UI.State.otherPlan +pending}
+{apiDecl Ideil.UI.State.otherPlan}
 
-{apiDecl Ideil.UI.State.replaceConfirmText +pending}
+{apiDecl Ideil.UI.State.replaceConfirmText}
 
-{apiDecl Ideil.UI.State.replaceInBufs +pending}
+{apiDecl Ideil.UI.State.replaceInBufs}
 
-{apiDecl Ideil.UI.State.doReplace +pending}
-
-{apiDecl Ideil.UI.RunSearch.handle +pending}
+{apiDecl Ideil.UI.RunSearch.handle}

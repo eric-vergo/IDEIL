@@ -21,28 +21,28 @@ shortTitle := "UI.ThemeSlot"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.ThemeSlot +pending}
+{apiModule Ideil.UI.ThemeSlot}
 
 # Types
 %%%
 tag := "api-Ideil.UI.ThemeSlot-types"
 %%%
 
-{apiDecl Ideil.UI.ThemeSlot +pending}
+{apiDecl Ideil.UI.ThemeSlot}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.ThemeSlot-defs"
 %%%
 
-{apiDecl Ideil.UI.ThemeSlot.all +pending}
+{apiDecl Ideil.UI.ThemeSlot.all}
 
-{apiDecl Ideil.UI.ThemeSlot.group +pending}
+{apiDecl Ideil.UI.ThemeSlot.group}
 
-{apiDecl Ideil.UI.ThemeSlot.key +pending}
+{apiDecl Ideil.UI.ThemeSlot.key}
 
-{apiDecl Ideil.UI.ThemeSlot.bgOnly +pending}
+{apiDecl Ideil.UI.ThemeSlot.bgOnly}
 
-{apiDecl Ideil.UI.ThemeSlot.ofKey? +pending}
+{apiDecl Ideil.UI.ThemeSlot.ofKey?}
 
-{apiDecl Ideil.UI.ThemeSlot.index +pending}
+{apiDecl Ideil.UI.ThemeSlot.index}

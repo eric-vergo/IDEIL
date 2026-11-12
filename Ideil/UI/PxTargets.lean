@@ -1,17 +1,21 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.PxFrame
 import Ideil.UI.RunChrome
-import Ideil.UI.MathView  -- round 6 M2: the `math:<i>` targets
+import Ideil.UI.MathView  -- the `math:<i>` targets
 import Ideil.UI.VM.Types
 
 /-!
-# Named mouse targets (round 5 V3)
+# Named mouse targets
 
 Every clickable chrome item's rectangle in window points, by name, computed from the same placement
 functions the drawing uses (`docs/decisions/WP5-V3-chrome.md`, "Named targets"). Scripts address
-items by name (`mouse press @status:gotoLine`, `move @tab:ok.lean`, `IdeilGui.Script`), the GUI shell
-resolves a name to its rectangle's centre and sends a real point event (so the point → cell path is
-the one tested), `scripts/mac-drive.sh target <name>` clicks it with real input (the targets file
-next to the geometry file), and unit tests look items up with `find?`.
+items by name (`mouse press @status:gotoLine`, `move @tab:ok.lean`, `IdeilGui.Script`), the GUI
+shell resolves a name to its rectangle's centre and sends a real point event (so the point → cell
+path is the one tested), `scripts/mac-drive.sh target <name>` clicks it with real input (the targets
+file next to the geometry file), and unit tests look items up with `find?`.
 
 Names are `kind:key`; the kinds so far:
 - `card:<title|activity|sidebar|editor|panel|status>`, `tile:<tile name>`;
@@ -31,12 +35,25 @@ open Ideil.Term
 
 /-- `RunChrome.StatusHit` as a target key. -/
 def hitKey : RunChrome.StatusHit → String
-  | .gotoLine => "gotoLine" | .problems => "problems" | .gitRefresh => "gitRefresh" | .lang => "lang"
+  | .gotoLine =>
+    "gotoLine" | .problems => "problems" | .gitRefresh => "gitRefresh" | .lang => "lang"
   | .blueprint => "blueprint" | .engine => "engine" | .kernel => "kernel" | .check => "check"
   | .fixes => "fixes" | .help => "help" | .file => "file" | .sorries => "sorries"
 
 /-- A card of the composed window. -/
-inductive Card | title | activity | sidebar | editor | panel | status
+inductive Card
+  /-- The title bar card (the command bar). -/
+  | title
+  /-- The activity bar card. -/
+  | activity
+  /-- The side bar card. -/
+  | sidebar
+  /-- The editor card. -/
+  | editor
+  /-- The panel card. -/
+  | panel
+  /-- The status bar card. -/
+  | status
 deriving Repr, BEq, Inhabited
 
 /-- The cards in the targets' order. -/
@@ -50,10 +67,15 @@ def Card.rect (p : PxLayout) : Card → PxRect
 /-- A frame-level target: a card, a tile of the canvas, the split's sash, a status item (what a
 click does, else its index), a drawn formula (its index in screen order). -/
 inductive FrameTarget
+  /-- A card `c` of the window. -/
   | card (c : Card)
+  /-- The tile of the canvas called `name`. -/
   | tile (name : String)
+  /-- The sash between the two editor groups. -/
   | splitSash
+  /-- A status item: what a click does (`hit`), else its index `i`. -/
   | status (hit : Option RunChrome.StatusHit) (i : Nat)
+  /-- The drawn formula with index `i` in screen order. -/
   | math (i : Nat)
 deriving Repr, BEq, Inhabited
 
@@ -76,8 +98,9 @@ def frameHits (s : State) (l : Layout) (p : PxLayout) : VM.Hits FrameTarget := I
     if !r.isEmpty then out := out.push (.card c, r)
   for t in PxFrame.tiles s (l := l) do
     if !t.name.isEmpty then out := out.push (.tile t.name, p.tileRect t)
-  -- round 5 V7: the split's sash
-  if p.splitCol > 0 then out := out.push (.splitSash, ⟨p.splitX - min p.splitX 2, p.editor.y, 4, p.editor.h⟩)
+  -- the split's sash
+  if p.splitCol > 0 then
+    out := out.push (.splitSash, ⟨p.splitX - min p.splitX 2, p.editor.y, 4, p.editor.h⟩)
   return out
 
 /-- The status items (the status text and the items' ranges computed once for all of them). -/
@@ -88,10 +111,12 @@ def statusHits (s : State) (p : PxLayout) : VM.Hits FrameTarget := Id.run do
   let mut out := #[]
   for i in [0:segs.size] do
     let g := segs[i]!
-    out := out.push (.status (RunChrome.statusHitIn ranges text g.col) i, (⟨g.x, p.statusItems.y, g.w, p.statusItems.h⟩ : PxRect))
+    out := out.push
+      (.status (RunChrome.statusHitIn ranges text g.col) i,
+        (⟨g.x, p.statusItems.y, g.w, p.statusItems.h⟩ : PxRect))
   return out
 
-/-- Round 6 M2: the drawn formulas, `math:0` … in screen order. -/
+/-- The drawn formulas, `math:0` … in screen order. -/
 def mathHits (s : State) (l : Layout) (p : PxLayout) : VM.Hits FrameTarget := Id.run do
   let ts := PxFrame.tiles s (l := l)
   let ms := s.mathCellRects
@@ -109,7 +134,7 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
   out := out ++ PxTabs.targets s l
   out := out ++ PxCrumbs.targets s l
   out := out ++ PxInfo.targets s l
-  out := out ++ PxInfoBody.targets s l  -- round 5 V6
+  out := out ++ PxInfoBody.targets s l
   out := out ++ PxPanelList.targets s l
   out := out ++ PxImage.targets s l
   out := out ++ PxPicker.targets s l
@@ -118,8 +143,8 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
   out := out ++ PxPick.targets s l
   out := out ++ PxTitle.targets s l
   out := out ++ PxFind.targets s l
-  out := out ++ PxWeb.targets s l  -- A3: the web tab's toolbar
-  out := out ++ PxHover.targets s l ++ PxHelp.targets s l ++ PxThemeEd.targets s l  -- round 5 V5
+  out := out ++ PxWeb.targets s l  -- the web tab's toolbar
+  out := out ++ PxHover.targets s l ++ PxHelp.targets s l ++ PxThemeEd.targets s l
   out := out ++ PxMenu.targets s l
   out := out ++ PxDialog.targets s l
   out := out ++ (statusHits s p).named
@@ -133,7 +158,7 @@ def findIn? (ts : Array (String × PxRect)) (name : String) : Option PxRect :=
 /-- The rectangle of target `name` (the last one of that name). -/
 def find? (s : State) (name : String) : Option PxRect := findIn? (targets s) name
 
-/-! ## Round 5 V6: tooltips for the icon-only controls
+/-! ### Tooltips for the icon-only controls
 
 VS Code shows an action's title in a hover after `workbench.hover.delay` (1500 ms on macOS) of the
 pointer resting on it: the hover widget (`editorHoverWidget.*`, r4, `shadow-lg`, 13 point text,
@@ -144,15 +169,20 @@ idle tick; no frames otherwise, `Loop.present`). -/
 /-- `workbench.hover.delay` on macOS. -/
 def tooltipDelay : Nat := 1500
 
+/-- The tooltip text of the target called `name` (`tooltipDelay` after the pointer rests on it);
+`none` for a target without one. -/
 def tooltipText (name : String) : Option String :=
   match name with
   | "activity:explorer" => some "Explorer" | "activity:search" => some "Search"
   | "activity:scm" => some "Source Control" | "activity:blueprint" => some "Blueprint"
   | "activity:settings" => some "Manage"
-  | "title.menu" => some "Application Menu" | "title.back" => some "Go Back" | "title.forward" => some "Go Forward"
+  | "title.menu" =>
+    some "Application Menu" | "title.back" => some "Go Back" | "title.forward" => some "Go Forward"
   | "title.sidebar" => some "Toggle Primary Side Bar" | "title.panel" => some "Toggle Panel"
   | "title.infoview" => some "Toggle Infoview"
-  | "tabs.split" | "tabs.split2" => some "Split Editor Right" | "tabs.more" | "tabs.more2" => some "More Actions…"
+  | "tabs.split"
+    | "tabs.split2" =>
+    some "Split Editor Right" | "tabs.more" | "tabs.more2" => some "More Actions…"
   | "panel.action:close" => some "Hide Panel" | "panel.action:max" => some "Maximize Panel Size"
   | "panel.action:add" => some "New Terminal" | "panel.action:refresh" => some "Run Again"
   | "infoview.pin" => some "Pin" | "infoview.pause" => some "Pause Updating"
@@ -161,15 +191,17 @@ def tooltipText (name : String) : Option String :=
   | "toast.close" => some "Clear Notification"
   | "image.fit" => some "Fit to Window" | "image.actual" => some "Actual Size"
   | "image.zoomIn" => some "Zoom In" | "image.zoomOut" => some "Zoom Out"
-  | "web:back" => some "Back" | "web:forward" => some "Forward" | "web:reload" => some "Reload"  -- A3
-  | "web:lean.off" => some "No Lean declaration on this page"  -- F-2: the dimmed Lean
+  | "web:back" => some "Back" | "web:forward" => some "Forward" | "web:reload" => some "Reload"
+  | "web:lean.off" => some "No Lean declaration on this page"  -- the dimmed Lean
   | n =>
     if n.startsWith "tab.close:" then some "Close"
     else if n.startsWith "toast.close:" then some "Clear Notification"
-    else if n.startsWith "panel.button:" && n != "panel.button:Cancel" then some (n.drop 13).toString
+    else if n.startsWith "panel.button:" && n != "panel.button:Cancel" then
+      some (n.drop 13).toString
     else none
 
-/-- The tooltip under the resting pointer: its text and its control's box (`none` before the delay). -/
+/-- The tooltip under the resting pointer: its text and its control's box (`none` before the delay).
+-/
 def tooltip? (s : State) (l : Layout := layout s) : Option (String × PxRect) := do
   let (x, y) ← s.hoverPt
   if s.nowMs < s.hoverSince + tooltipDelay || s.drag.isSome || s.overlay.isSome then none
@@ -186,7 +218,10 @@ def tooltipOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run d
   let h := m.lineBox 13 + 8
   let side := r.x + r.w ≤ p.activity.x + p.activity.w
   let (bx, by0) := if side then (r.x + r.w + 6, r.y + (r.h - min r.h h) / 2)
-    else (max 4 (min (r.x + r.w / 2 - min (r.x + r.w / 2) (w / 2)) (p.window.w - min p.window.w (w + 4))), r.y + r.h + 4)
+    else
+      (max 4
+        (min (r.x + r.w / 2 - min (r.x + r.w / 2) (w / 2)) (p.window.w - min p.window.w (w + 4))),
+        r.y + r.h + 4)
   let by0 := if by0 + h + 4 > p.window.h then r.y - min r.y (h + 4) else by0
   let bg := match (th.get .hover).bg with | .default => th.tabActiveBg | c => c
   let bd := match (th.get .hoverBorder).fg with | .default => th.borderLine | c => c
@@ -196,7 +231,8 @@ def tooltipOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run d
 
 /-- The targets file's lines: `name x y w h` (points; names have no spaces) for the targets `ts` of
 state `s` (by default its own). -/
-def lines (s : State) (l : Layout := layout s) (ts : Array (String × PxRect) := targets s l) : Array String := Id.run do
+def lines (s : State) (l : Layout := layout s) (ts : Array (String × PxRect) := targets s l) :
+    Array String := Id.run do
   let some p := l.px | return #[]
   -- the cell size and every tile (`#tile col row cols rows x y`), for `mac-drive.sh cell`
   let mut out := #[s!"#cell {p.geom.cellW} {p.geom.cellH} {s.cols} {s.rows}"]

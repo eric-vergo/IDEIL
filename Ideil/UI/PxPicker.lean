@@ -1,7 +1,11 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.PxThemeEd
 
 /-!
-# The theme editor's colour picker in pixels (round 5 V6)
+# The theme editor's colour picker in pixels
 
 `docs/decisions/WP5-V6-theme.md`. The picker (`ColorPicker.draw`, a `boxW × boxH` cell box over the
 slot list) drawn as a VS Code widget over its cells: the widget background with its border, r6 and
@@ -18,15 +22,23 @@ namespace Ideil.UI.PxPicker
 
 open Ideil.Term ColorPicker
 
+/-- The open colour picker's geometry: its box in points, a cell's size, the picker and its cell
+box. -/
 structure Geo where
   /-- The box in points, a cell's size, the picker and its cell box. -/
   box : PxRect
+  /-- A cell's width in points. -/
   cw : Nat
+  /-- A cell's height in points. -/
   ch : Nat
+  /-- The picker state. -/
   p : Picker
+  /-- The picker's cell box. -/
   cells : Rect
 deriving Inhabited
 
+/-- The open picker's geometry; `none` outside a theme editor tab with a picker, or without pixel
+geometry. -/
 def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   if s.cur.kind != .themeEditor then none
   let p ← s.cur.themeEd.picker
@@ -36,12 +48,16 @@ def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   let (x, y) := px.cellPt px.tiles r.x r.y
   let cw := px.geom.cellW / 100
   let ch := px.geom.cellH / 100
-  return { box := ⟨x, y, r.w * px.geom.cellW / 100, r.h * px.geom.cellH / 100⟩, cw, ch, p, cells := r }
+  return { box := ⟨x, y, r.w * px.geom.cellW / 100, r.h * px.geom.cellH / 100⟩, cw, ch, p,
+           cells := r }
 
 /-- Cells `[c, c + n)` of row `r` of the box, in points. -/
 def cellsAt (G : Geo) (c r n : Nat) : PxRect :=
-  ⟨G.box.x + c * G.box.w / boxW, G.box.y + r * G.ch, (c + n) * G.box.w / boxW - c * G.box.w / boxW, G.ch⟩
+  ⟨G.box.x + c * G.box.w / boxW, G.box.y + r * G.ch, (c + n) * G.box.w / boxW - c * G.box.w / boxW,
+    G.ch⟩
 
+/-- The painter of the colour picker in points: shadow, box, title with the OK and Cancel
+actions, the hue strip, the swatches, the grid, the fields and the flags; empty without a picker. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some G := geo? s l | return #[]
   let th := s.theme
@@ -52,33 +68,59 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let line := s.theme.fgOr .widgetBorder th.borderLine
   let fg := th.editor.fg
   let rows := G.cells.h
-  let mut out : Array ChromeOp := #[.shadow b.x b.y b.w b.h (.rgb 0 0 0) 6 12 36, .rect b.x b.y b.w b.h wbg 6, .stroke b.x b.y b.w b.h line 1 6]
-  let mid (r : PxRect) (sz : Nat) (wt : Nat := 400) : Nat := r.y + (r.h - min r.h (m.lineBox sz wt)) / 2
+  let mut out : Array
+    ChromeOp :=
+    #[.shadow b.x b.y b.w b.h (.rgb 0 0 0) 6 12 36, .rect b.x b.y b.w b.h wbg 6,
+      .stroke b.x b.y b.w b.h line 1 6]
+  let mid (r : PxRect) (sz : Nat) (wt : Nat := 400) : Nat :=
+    r.y + (r.h - min r.h (m.lineBox sz wt)) / 2
   -- the title and its OK / Cancel actions
   let t0 := cellsAt G 1 0 titleW
   let fieldName := match p.field with | .fg => "foreground" | .bg => "background"
-  out := out.push (.text t0.x (mid t0 13 600) (m.ellipsize 13 600 s!"{p.slot.key} · {fieldName}" t0.w) 13 fg 600)
+  out := out.push
+    (.text t0.x (mid t0 13 600) (m.ellipsize 13 600 s!"{p.slot.key} · {fieldName}" t0.w) 13 fg 600)
   if m.icons then
     for (bt, bx, bw, _) in titleCells do
       let r := cellsAt G bx 0 bw
-      if s.hoverPt.any (fun (x, y) => r.contains x y) then out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
-      out := out.push (.icon (Codicon.cp (if bt == .ok then "check" else "close")) (r.x + (r.w - min r.w 16) / 2) (r.y + (r.h - min r.h 16) / 2) 16 (s.theme.fgOr .iconFg fg))
+      if s.hoverPt.any (fun (x, y) => r.contains x y) then
+        out := out.push
+          (.rect r.x r.y r.w r.h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+      out := out.push
+        (.icon
+          (Codicon.cp
+            (if bt ==
+              .ok then
+              "check" else
+                "close")) (r.x + (r.w - min r.w 16) / 2) (r.y + (r.h - min r.h 16) / 2) 16
+                  (s.theme.fgOr .iconFg fg))
   -- the hue strip (row 1) and its marker (row 2)
   let strip := cellsAt G 1 hueRow hueCells
   out := out.push (.rect strip.x strip.y strip.w (2 * G.ch) wbg)
   for i in [0:hueCells] do
     let r := cellsAt G (1 + i) hueRow 1
-    out := out.push (.rect r.x (r.y + 3) r.w (r.h - min r.h 6) (colorOf (hslToRgb (hueOf i, 100, 50))))
+    out :=
+      out.push (.rect r.x (r.y + 3) r.w (r.h - min r.h 6) (colorOf (hslToRgb (hueOf i, 100, 50))))
   let hc := cellsAt G (1 + p.hueCell) hueRow 1
-  out := out.push (.stroke (hc.x - min hc.x 1) (hc.y + 1) (hc.w + 2) (hc.h - min hc.h 2) (if p.focus == .hueStrip then s.theme.fgOr .focusBorder th.accent.fg else .rgb 255 255 255) 2 2)
+  out := out.push
+    (.stroke (hc.x - min hc.x 1) (hc.y + 1) (hc.w + 2) (hc.h - min hc.h 2)
+      (if p.focus ==
+        .hueStrip then s.theme.fgOr .focusBorder th.accent.fg else .rgb 255 255 255) 2 2)
   -- new / old swatches
   let old := match p.field with | .fg => p.orig.fg | .bg => p.orig.bg
   for (x, c, lab) in #[(27, p.color, "new"), (33, old, "old")] do
     let r := cellsAt G x hueRow 5
-    if c == .default then out := out ++ #[.stroke r.x (r.y + 2) r.w (r.h - min r.h 4) th.dim.fg 1 3, .line (r.x + 2) (r.y + r.h - 3) (r.x + r.w - 2) (r.y + 3) th.dim.fg]
-    else out := out ++ #[.rect r.x (r.y + 2) r.w (r.h - min r.h 4) c 3, .stroke r.x (r.y + 2) r.w (r.h - min r.h 4) line 1 3]
+    if c == .default then
+      out := out ++
+        #[.stroke r.x (r.y + 2) r.w (r.h - min r.h 4) th.dim.fg 1 3,
+          .line (r.x + 2) (r.y + r.h - 3) (r.x + r.w - 2) (r.y + 3) th.dim.fg]
+    else
+      out := out ++
+        #[.rect r.x (r.y + 2) r.w (r.h - min r.h 4) c 3,
+          .stroke r.x (r.y + 2) r.w (r.h - min r.h 4) line 1 3]
     let lr := cellsAt G x (hueRow + 1) 5
-    out := out ++ #[.rect lr.x lr.y lr.w lr.h wbg, .text (lr.x + (lr.w - min lr.w (m.widthPt 11 400 lab)) / 2) (mid lr 11) lab 11 th.dim.fg]
+    out := out ++
+      #[.rect lr.x lr.y lr.w lr.h wbg,
+        .text (lr.x + (lr.w - min lr.w (m.widthPt 11 400 lab)) / 2) (mid lr 11) lab 11 th.dim.fg]
   -- the grid (rows 3-10)
   let (h, _, _) := p.hsl
   let (gi, gj) := p.gridCell
@@ -89,7 +131,8 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       out := out.push (.rect r.x r.y r.w r.h (colorOf (hslToRgb (h, gridS i, gridL j))))
   if gridRow + gj < rows then
     let r := cellsAt G (1 + 2 * gi) (gridRow + gj) 2
-    out := out ++ #[.stroke (r.x + 1) (r.y + 1) (r.w - min r.w 2) (r.h - min r.h 2) (.rgb 255 255 255) 2 3,
+    out := out ++
+      #[.stroke (r.x + 1) (r.y + 1) (r.w - min r.w 2) (r.h - min r.h 2) (.rgb 255 255 255) 2 3,
       .stroke r.x r.y r.w r.h (.rgb 0 0 0) 1 3]
   -- the fields (row 11)
   if fieldRow < rows then
@@ -101,7 +144,9 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       let isHex := f == .hex
       let r := if isHex then cellsAt G fx fieldRow fw else cellsAt G (fx + 1) fieldRow (fw - 2)
       let err := isHex && !p.hexErr.isEmpty
-      let bd := if err then (th.diag .error).fg else if p.focus == f then s.theme.fgOr .focusBorder th.accent.fg else s.theme.fgOr .inputBorder th.borderLine
+      let bd := if err then
+        (th.diag .error).fg else if p.focus == f then
+          s.theme.fgOr .focusBorder th.accent.fg else s.theme.fgOr .inputBorder th.borderLine
       out := out ++ #[.rect r.x r.y r.w r.h ibg 2, .stroke r.x r.y r.w r.h bd 1 2]
       let t := match f with
         | .r => s!"R {cr}" | .g => s!"G {cg}" | .b => s!"B {cb}"
@@ -110,7 +155,9 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       if !isHex && m.icons then
         for (dx, nm) in #[(fx, "chevron-left"), (fx + fw - 1, "chevron-right")] do
           let nr := cellsAt G dx fieldRow 1
-          out := out.push (.icon (Codicon.cp nm) (nr.x + (nr.w - min nr.w 12) / 2) (nr.y + (nr.h - min nr.h 12) / 2) 12 th.dim.fg)
+          out := out.push
+            (.icon (Codicon.cp nm) (nr.x + (nr.w - min nr.w 12) / 2)
+              (nr.y + (nr.h - min nr.h 12) / 2) 12 th.dim.fg)
     if !p.hexErr.isEmpty then
       let er := cellsAt G invalidCol fieldRow (boxW - invalidCol)
       out := out.push (.text (er.x + 2) (mid er 12) "invalid" 12 (th.diag .error).fg)
@@ -122,7 +169,9 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       let r := cellsAt G fx flagRow fw
       let on := flagOf p.style i
       let lab := match i with | 0 => "Bold" | 1 => "Italic" | 2 => "Underline" | _ => "Reverse"
-      out := out ++ PxThemeEd.button s ⟨r.x, r.y + 1, r.w, r.h - min r.h 2⟩ lab false 12 false (on || (p.focus == .flags && s.cur.themeEd.flagsCol == i))
+      out := out ++
+        PxThemeEd.button s ⟨r.x, r.y + 1, r.w, r.h - min r.h 2⟩ lab false 12 false
+        (on || (p.focus == .flags && s.cur.themeEd.flagsCol == i))
   -- the buttons (row 13)
   if buttonRow < rows then
     let br := cellsAt G 0 buttonRow boxW
@@ -137,13 +186,20 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       out := out.push (.text hr.x (mid hr 11) "Tab: next field" 11 th.dim.fg)
   return out
 
+/-- The named targets in points: `picker`, `picker.button:<OK|Cancel|Default>`, `picker.hue` and
+`picker.grid`. -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some G := geo? s l | return #[]
   let mut out := #[("picker", G.box)]
   for (bt, bx, bw, _) in buttonCells do
-    out := out.push (s!"picker.button:{match bt with | .ok => "OK" | .cancel => "Cancel" | .dflt => "Default"}", cellsAt G bx buttonRow bw)
+    out := out.push
+      (s!"picker.button:{match bt with | .ok => "OK" | .cancel => "Cancel" | .dflt => "Default"}",
+        cellsAt G bx buttonRow bw)
   out := out.push ("picker.hue", cellsAt G 1 hueRow hueCells)
-  out := out.push ("picker.grid", ⟨G.box.x + G.box.w / boxW, G.box.y + gridRow * G.ch, 2 * gridCols * G.box.w / boxW, gridRows * G.ch⟩)
+  out := out.push
+    ("picker.grid",
+      ⟨G.box.x + G.box.w / boxW, G.box.y + gridRow * G.ch, 2 * gridCols * G.box.w / boxW,
+        gridRows * G.ch⟩)
   return out
 
 end Ideil.UI.PxPicker

@@ -21,43 +21,41 @@ shortTitle := "UI.RunWorkspace"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunWorkspace +pending}
+{apiModule Ideil.UI.RunWorkspace}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunWorkspace-defs"
 %%%
 
-{apiDecl Ideil.UI.typedPath +pending}
+{apiDecl Ideil.UI.typedPath}
 
-{apiDecl Ideil.UI.State.pickStartDir +pending}
+{apiDecl Ideil.UI.State.pickStartDir}
 
-{apiDecl Ideil.UI.EditorDoc.underRoot +pending}
+{apiDecl Ideil.UI.EditorDoc.underRoot}
 
-{apiDecl Ideil.UI.State.pushPath +pending}
+{apiDecl Ideil.UI.State.pushPath}
 
-{apiDecl Ideil.UI.State.gitReset +pending}
+{apiDecl Ideil.UI.State.gitReset}
 
-{apiDecl Ideil.UI.State.setWorkspace +pending}
+{apiDecl Ideil.UI.State.setWorkspace}
 
-{apiDecl Ideil.UI.State.closeWorkspace +pending}
+{apiDecl Ideil.UI.State.closeWorkspace}
 
-{apiDecl Ideil.UI.State.openFolderPick +pending}
+{apiDecl Ideil.UI.State.openFolderPick}
 
-{apiDecl Ideil.UI.State.openFilePick +pending}
+{apiDecl Ideil.UI.State.openFilePick}
 
-{apiDecl Ideil.UI.State.dirText +pending}
+{apiDecl Ideil.UI.State.dirText}
 
-{apiDecl Ideil.UI.State.pathTitle +pending}
+{apiDecl Ideil.UI.State.pathTitle}
 
-{apiDecl Ideil.UI.State.pathShow +pending}
+{apiDecl Ideil.UI.State.pathShow}
 
-{apiDecl Ideil.UI.State.pathPrompt +pending}
+{apiDecl Ideil.UI.State.pathPrompt}
 
-{apiDecl Ideil.UI.State.pathDescend +pending}
+{apiDecl Ideil.UI.State.pathDescend}
 
-{apiDecl Ideil.UI.State.resolveTypedDir +pending}
+{apiDecl Ideil.UI.State.resolveTypedDir}
 
-{apiDecl Ideil.UI.State.pathKick +pending}
-
-{apiDecl Ideil.UI.RunWorkspace.handle +pending}
+{apiDecl Ideil.UI.RunWorkspace.handle}

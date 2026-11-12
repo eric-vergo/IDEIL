@@ -21,25 +21,25 @@ shortTitle := "UI.RunDialog"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunDialog +pending}
+{apiModule Ideil.UI.RunDialog}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunDialog-defs"
 %%%
 
-{apiDecl Ideil.UI.State.dialogClose +pending}
+{apiDecl Ideil.UI.State.dialogClose}
 
-{apiDecl Ideil.UI.State.dialogRun +pending}
+{apiDecl Ideil.UI.State.dialogRun}
 
-{apiDecl Ideil.UI.State.dialogKey +pending}
+{apiDecl Ideil.UI.State.dialogKey}
 
-{apiDecl Ideil.UI.State.dialogMouse +pending}
+{apiDecl Ideil.UI.State.dialogMouse}
 
-{apiDecl Ideil.UI.State.dialogPointer? +pending}
+{apiDecl Ideil.UI.State.dialogPointer?}
 
-{apiDecl Ideil.UI.State.helpMouse +pending}
+{apiDecl Ideil.UI.State.helpMouse}
 
-{apiDecl Ideil.UI.State.helpPointer? +pending}
+{apiDecl Ideil.UI.State.helpPointer?}
 
-{apiDecl Ideil.UI.State.m1Pointer? +pending}
+{apiDecl Ideil.UI.State.m1Pointer?}

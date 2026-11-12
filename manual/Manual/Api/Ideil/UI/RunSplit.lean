@@ -21,39 +21,37 @@ shortTitle := "UI.RunSplit"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunSplit +pending}
+{apiModule Ideil.UI.RunSplit}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunSplit-defs"
 %%%
 
-{apiDecl Ideil.UI.State.wheelPts +pending}
+{apiDecl Ideil.UI.State.wheelPts}
 
-{apiDecl Ideil.UI.State.tabStripScrollPx +pending}
+{apiDecl Ideil.UI.State.tabStripScrollPx}
 
-{apiDecl Ideil.UI.State.syncTabScroll +pending}
+{apiDecl Ideil.UI.State.syncTabScroll}
 
-{apiDecl Ideil.UI.State.revealTabTarget +pending}
+{apiDecl Ideil.UI.State.revealTabTarget}
 
-{apiDecl Ideil.UI.State.tabDragAutoScroll +pending}
+{apiDecl Ideil.UI.State.tabDragAutoScroll}
 
-{apiDecl Ideil.UI.State.splitHint +pending}
+{apiDecl Ideil.UI.State.splitHint}
 
-{apiDecl Ideil.UI.State.editorWidth +pending}
+{apiDecl Ideil.UI.State.editorWidth}
 
-{apiDecl Ideil.UI.State.splitRefused? +pending}
+{apiDecl Ideil.UI.State.splitRefused?}
 
-{apiDecl Ideil.UI.State.blankTab +pending}
+{apiDecl Ideil.UI.State.blankTab}
 
-{apiDecl Ideil.UI.State.splitEditor +pending}
+{apiDecl Ideil.UI.State.splitEditor}
 
-{apiDecl Ideil.UI.State.joinEditors +pending}
+{apiDecl Ideil.UI.State.joinEditors}
 
-{apiDecl Ideil.UI.State.focusOtherGroup +pending}
+{apiDecl Ideil.UI.State.focusOtherGroup}
 
-{apiDecl Ideil.UI.State.focusGroupCmd +pending}
+{apiDecl Ideil.UI.State.focusGroupCmd}
 
-{apiDecl Ideil.UI.State.moveTabToOther +pending}
-
-{apiDecl Ideil.UI.RunSplit.handle +pending}
+{apiDecl Ideil.UI.RunSplit.handle}

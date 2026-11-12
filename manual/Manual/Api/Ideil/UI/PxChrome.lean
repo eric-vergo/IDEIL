@@ -21,62 +21,62 @@ shortTitle := "UI.PxChrome"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxChrome +pending}
+{apiModule Ideil.UI.PxChrome}
 
 # Types
 %%%
 tag := "api-Ideil.UI.PxChrome-types"
 %%%
 
-{apiDecl Ideil.UI.PxChrome.Placement +pending}
+{apiDecl Ideil.UI.PxChrome.Placement}
 
-{apiDecl Ideil.UI.PxChrome.Seg +pending}
+{apiDecl Ideil.UI.PxChrome.Seg}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxChrome-defs"
 %%%
 
-{apiDecl Ideil.UI.PxChrome.statusFont +pending}
+{apiDecl Ideil.UI.PxChrome.statusFont}
 
-{apiDecl Ideil.UI.PxChrome.statusIcon +pending}
+{apiDecl Ideil.UI.PxChrome.statusIcon}
 
-{apiDecl Ideil.UI.PxChrome.itemPad +pending}
+{apiDecl Ideil.UI.PxChrome.itemPad}
 
-{apiDecl Ideil.UI.PxChrome.pieces +pending}
+{apiDecl Ideil.UI.PxChrome.pieces}
 
-{apiDecl Ideil.UI.PxChrome.iconOf +pending}
+{apiDecl Ideil.UI.PxChrome.iconOf}
 
-{apiDecl Ideil.UI.PxChrome.runs +pending}
+{apiDecl Ideil.UI.PxChrome.runs}
 
-{apiDecl Ideil.UI.PxChrome.packedIcon +pending}
+{apiDecl Ideil.UI.PxChrome.packedIcon}
 
-{apiDecl Ideil.UI.PxChrome.sidePad +pending}
+{apiDecl Ideil.UI.PxChrome.sidePad}
 
-{apiDecl Ideil.UI.PxChrome.labelMargin +pending}
+{apiDecl Ideil.UI.PxChrome.labelMargin}
 
-{apiDecl Ideil.UI.PxChrome.pieceWidth +pending}
+{apiDecl Ideil.UI.PxChrome.pieceWidth}
 
-{apiDecl Ideil.UI.PxChrome.groups +pending}
+{apiDecl Ideil.UI.PxChrome.groups}
 
-{apiDecl Ideil.UI.PxChrome.segments +pending}
+{apiDecl Ideil.UI.PxChrome.segments}
 
-{apiDecl Ideil.UI.PxChrome.hitCol +pending}
+{apiDecl Ideil.UI.PxChrome.hitCol}
 
-{apiDecl Ideil.UI.PxChrome.segOps +pending}
+{apiDecl Ideil.UI.PxChrome.segOps}
 
-{apiDecl Ideil.UI.PxChrome.placement +pending}
+{apiDecl Ideil.UI.PxChrome.placement}
 
-{apiDecl Ideil.UI.PxChrome.statusOps +pending}
+{apiDecl Ideil.UI.PxChrome.statusOps}
 
-{apiDecl Ideil.UI.PxChrome.statusCol? +pending}
+{apiDecl Ideil.UI.PxChrome.statusCol?}
 
-{apiDecl Ideil.UI.PxChrome.ops +pending}
+{apiDecl Ideil.UI.PxChrome.ops}
 
-{apiDecl Ideil.UI.PxChrome.overlayRects +pending}
+{apiDecl Ideil.UI.PxChrome.overlayRects}
 
-{apiDecl Ideil.UI.PxChrome.overlayOps +pending}
+{apiDecl Ideil.UI.PxChrome.overlayOps}
 
-{apiDecl Ideil.UI.PxChrome.cursor? +pending}
+{apiDecl Ideil.UI.PxChrome.cursor?}
 
-{apiDecl Ideil.UI.PxChrome.caretOps +pending}
+{apiDecl Ideil.UI.PxChrome.caretOps}

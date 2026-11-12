@@ -21,54 +21,52 @@ shortTitle := "UI.RunMarkdown"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunMarkdown +pending}
+{apiModule Ideil.UI.RunMarkdown}
 
 # Types
 %%%
 tag := "api-Ideil.UI.RunMarkdown-types"
 %%%
 
-{apiDecl Ideil.UI.RunMarkdown.Action +pending}
+{apiDecl Ideil.UI.RunMarkdown.Action}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunMarkdown-defs"
 %%%
 
-{apiDecl Ideil.UI.RunMarkdown.previewPath +pending}
+{apiDecl Ideil.UI.RunMarkdown.previewPath}
 
-{apiDecl Ideil.UI.RunMarkdown.displayName +pending}
+{apiDecl Ideil.UI.RunMarkdown.displayName}
 
-{apiDecl Ideil.UI.RunMarkdown.debounceMs +pending}
+{apiDecl Ideil.UI.RunMarkdown.debounceMs}
 
-{apiDecl Ideil.UI.RunMarkdown.buttons +pending}
+{apiDecl Ideil.UI.RunMarkdown.buttons}
 
-{apiDecl Ideil.UI.RunMarkdown.area +pending}
+{apiDecl Ideil.UI.RunMarkdown.area}
 
-{apiDecl Ideil.UI.RunMarkdown.buttonAt +pending}
+{apiDecl Ideil.UI.RunMarkdown.buttonAt}
 
-{apiDecl Ideil.UI.RunMarkdown.rowAt +pending}
+{apiDecl Ideil.UI.RunMarkdown.rowAt}
 
-{apiDecl Ideil.UI.RunMarkdown.layoutOf +pending}
+{apiDecl Ideil.UI.RunMarkdown.layoutOf}
 
-{apiDecl Ideil.UI.RunMarkdown.lineAt? +pending}
+{apiDecl Ideil.UI.RunMarkdown.lineAt?}
 
-{apiDecl Ideil.UI.RunMarkdown.headingAt? +pending}
+{apiDecl Ideil.UI.RunMarkdown.headingAt?}
 
-{apiDecl Ideil.UI.RunMarkdown.linkAt? +pending}
+{apiDecl Ideil.UI.RunMarkdown.linkAt?}
 
-{apiDecl Ideil.UI.RunMarkdown.headingRow? +pending}
+{apiDecl Ideil.UI.RunMarkdown.headingRow?}
 
-{apiDecl Ideil.UI.RunMarkdown.decos +pending}
+{apiDecl Ideil.UI.RunMarkdown.decos}
 
-{apiDecl Ideil.UI.State.mdRender +pending}
+{apiDecl Ideil.UI.State.mdRender}
 
-{apiDecl Ideil.UI.State.mdWidth +pending}
+{apiDecl Ideil.UI.State.mdWidth}
 
-{apiDecl Ideil.UI.State.refreshPreviewsGroup +pending}
+{apiDecl Ideil.UI.State.refreshPreviewsGroup}
 
-{apiDecl Ideil.UI.State.refreshPreviews +pending}
+{apiDecl Ideil.UI.State.refreshPreviews}
 
-{apiDecl Ideil.UI.State.openPreview +pending}
-
-{apiDecl Ideil.UI.RunMarkdown.handle +pending}
+{apiDecl Ideil.UI.RunMarkdown.handle}

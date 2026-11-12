@@ -21,13 +21,13 @@ shortTitle := "UI.PxGutter"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxGutter +pending}
+{apiModule Ideil.UI.PxGutter}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxGutter-defs"
 %%%
 
-{apiDecl Ideil.UI.PxGutter.groupOps +pending}
+{apiDecl Ideil.UI.PxGutter.groupOps}
 
-{apiDecl Ideil.UI.PxGutter.ops +pending}
+{apiDecl Ideil.UI.PxGutter.ops}

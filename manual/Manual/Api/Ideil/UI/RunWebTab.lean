@@ -21,58 +21,50 @@ shortTitle := "UI.RunWebTab"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunWebTab +pending}
+{apiModule Ideil.UI.RunWebTab}
 
 # Types
 %%%
 tag := "api-Ideil.UI.RunWebTab-types"
 %%%
 
-{apiDecl Ideil.UI.RunWebTab.Action +pending}
+{apiDecl Ideil.UI.RunWebTab.Action}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunWebTab-defs"
 %%%
 
-{apiDecl Ideil.UI.RunWebTab.pathOf +pending}
+{apiDecl Ideil.UI.RunWebTab.pathOf}
 
-{apiDecl Ideil.UI.RunWebTab.labelOf +pending}
+{apiDecl Ideil.UI.RunWebTab.labelOf}
 
-{apiDecl Ideil.UI.RunWebTab.toolbar +pending}
+{apiDecl Ideil.UI.RunWebTab.toolbar}
 
-{apiDecl Ideil.UI.RunWebTab.urlSpan +pending}
+{apiDecl Ideil.UI.RunWebTab.urlSpan}
 
-{apiDecl Ideil.UI.RunWebTab.area +pending}
+{apiDecl Ideil.UI.RunWebTab.area}
 
-{apiDecl Ideil.UI.RunWebTab.pageRect +pending}
+{apiDecl Ideil.UI.RunWebTab.pageRect}
 
-{apiDecl Ideil.UI.RunWebTab.buttonW +pending}
+{apiDecl Ideil.UI.RunWebTab.buttonW}
 
-{apiDecl Ideil.UI.RunWebTab.buttonAt +pending}
+{apiDecl Ideil.UI.RunWebTab.buttonAt}
 
-{apiDecl Ideil.UI.RunWebTab.docOf +pending}
+{apiDecl Ideil.UI.RunWebTab.docOf}
 
-{apiDecl Ideil.UI.State.webTab? +pending}
+{apiDecl Ideil.UI.State.webTab?}
 
-{apiDecl Ideil.UI.State.curWeb? +pending}
+{apiDecl Ideil.UI.State.curWeb?}
 
-{apiDecl Ideil.UI.State.setWebTab +pending}
+{apiDecl Ideil.UI.State.setWebTab}
 
-{apiDecl Ideil.UI.State.webDocIdx? +pending}
+{apiDecl Ideil.UI.State.webDocIdx?}
 
-{apiDecl Ideil.UI.State.activateWebTab +pending}
+{apiDecl Ideil.UI.State.activateWebTab}
 
-{apiDecl Ideil.UI.State.openWebTab +pending}
+{apiDecl Ideil.UI.State.openWebTab}
 
-{apiDecl Ideil.UI.State.loadWebTab +pending}
+{apiDecl Ideil.UI.RunWebTab.draw}
 
-{apiDecl Ideil.UI.State.detachWebTab +pending}
-
-{apiDecl Ideil.UI.State.dockWebTab +pending}
-
-{apiDecl Ideil.UI.State.pruneWebTabs +pending}
-
-{apiDecl Ideil.UI.RunWebTab.draw +pending}
-
-{apiDecl Ideil.UI.RunWebTab.handle +pending}
+{apiDecl Ideil.UI.RunWebTab.handle}

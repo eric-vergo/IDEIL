@@ -21,45 +21,39 @@ shortTitle := "UI.RunTree"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunTree +pending}
+{apiModule Ideil.UI.RunTree}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunTree-defs"
 %%%
 
-{apiDecl Ideil.UI.State.absPath +pending}
+{apiDecl Ideil.UI.State.absPath}
 
-{apiDecl Ideil.UI.State.treeHeight +pending}
+{apiDecl Ideil.UI.State.treeHeight}
 
-{apiDecl Ideil.UI.State.listCmds +pending}
+{apiDecl Ideil.UI.State.listCmds}
 
-{apiDecl Ideil.UI.State.withTree +pending}
+{apiDecl Ideil.UI.State.withTree}
 
-{apiDecl Ideil.UI.State.treeKick +pending}
+{apiDecl Ideil.UI.State.treeKick}
 
-{apiDecl Ideil.UI.State.openPath +pending}
+{apiDecl Ideil.UI.State.openPath}
 
-{apiDecl Ideil.UI.State.revealActive +pending}
+{apiDecl Ideil.UI.State.revealActive}
 
-{apiDecl Ideil.UI.State.setTreeSel +pending}
+{apiDecl Ideil.UI.State.setTreeSel}
 
-{apiDecl Ideil.UI.State.treeActivate +pending}
+{apiDecl Ideil.UI.State.treeActivate}
 
-{apiDecl Ideil.UI.State.treeLeft +pending}
+{apiDecl Ideil.UI.State.treeLeft}
 
-{apiDecl Ideil.UI.State.treeKey +pending}
+{apiDecl Ideil.UI.State.treeKey}
 
-{apiDecl Ideil.UI.State.treeMouse +pending}
+{apiDecl Ideil.UI.State.treeMouse}
 
-{apiDecl Ideil.UI.State.quickLabel +pending}
+{apiDecl Ideil.UI.State.quickLabel}
 
-{apiDecl Ideil.UI.State.fileItems +pending}
+{apiDecl Ideil.UI.State.fileItems}
 
-{apiDecl Ideil.UI.State.recentItems +pending}
-
-{apiDecl Ideil.UI.State.updateQuickFiles +pending}
-
-{apiDecl Ideil.UI.State.requestScan +pending}
-
-{apiDecl Ideil.UI.RunTree.handle +pending}
+{apiDecl Ideil.UI.RunTree.handle}

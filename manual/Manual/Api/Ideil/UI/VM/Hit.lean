@@ -21,36 +21,36 @@ shortTitle := "UI.VM.Hit"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.VM.Hit +pending}
+{apiModule Ideil.UI.VM.Hit}
 
 # Types
 %%%
 tag := "api-Ideil.UI.VM.Hit-types"
 %%%
 
-{apiDecl Ideil.UI.VM.Hit.Map +pending}
+{apiDecl Ideil.UI.VM.Hit.Map}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.VM.Hit-defs"
 %%%
 
-{apiDecl Ideil.UI.VM.Hit.layersOf +pending}
+{apiDecl Ideil.UI.VM.Hit.layersOf}
 
-{apiDecl Ideil.UI.VM.Hit.actionsOf +pending}
+{apiDecl Ideil.UI.VM.Hit.actionsOf}
 
-{apiDecl Ideil.UI.VM.Hit.Map.of +pending}
+{apiDecl Ideil.UI.VM.Hit.Map.of}
 
-{apiDecl Ideil.UI.VM.Hit.Map.pointAt? +pending}
+{apiDecl Ideil.UI.VM.Hit.Map.pointAt?}
 
-{apiDecl Ideil.UI.VM.Hit.Map.cellAt? +pending}
+{apiDecl Ideil.UI.VM.Hit.Map.cellAt?}
 
-{apiDecl Ideil.UI.VM.Hit.Map.actionAt? +pending}
+{apiDecl Ideil.UI.VM.Hit.Map.actionAt?}
 
-{apiDecl Ideil.UI.VM.Hit.Map.frac +pending}
+{apiDecl Ideil.UI.VM.Hit.Map.frac}
 
-{apiDecl Ideil.UI.VM.Hit.Map.find? +pending}
+{apiDecl Ideil.UI.VM.Hit.Map.find?}
 
-{apiDecl Ideil.UI.VM.Hit.Map.lines +pending}
+{apiDecl Ideil.UI.VM.Hit.Map.lines}
 
-{apiDecl Ideil.UI.VM.Hit.Map.tiles +pending}
+{apiDecl Ideil.UI.VM.Hit.Map.tiles}

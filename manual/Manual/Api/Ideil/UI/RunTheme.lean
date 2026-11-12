@@ -21,29 +21,29 @@ shortTitle := "UI.RunTheme"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunTheme +pending}
+{apiModule Ideil.UI.RunTheme}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunTheme-defs"
 %%%
 
-{apiDecl Ideil.UI.State.darkPreset +pending}
+{apiDecl Ideil.UI.State.darkPreset}
 
-{apiDecl Ideil.UI.State.darkPlusPreset +pending}
+{apiDecl Ideil.UI.State.darkPlusPreset}
 
-{apiDecl Ideil.UI.State.setTheme +pending}
+{apiDecl Ideil.UI.State.setTheme}
 
-{apiDecl Ideil.UI.State.initTheme +pending}
+{apiDecl Ideil.UI.State.initTheme}
 
-{apiDecl Ideil.UI.State.applyTheme +pending}
+{apiDecl Ideil.UI.State.applyTheme}
 
-{apiDecl Ideil.UI.State.themePickItems +pending}
+{apiDecl Ideil.UI.State.themePickItems}
 
-{apiDecl Ideil.UI.State.openThemePick +pending}
+{apiDecl Ideil.UI.State.openThemePick}
 
-{apiDecl Ideil.UI.State.themeReadMsg +pending}
+{apiDecl Ideil.UI.State.themeReadMsg}
 
-{apiDecl Ideil.UI.State.themeSavedMsg +pending}
+{apiDecl Ideil.UI.State.themeSavedMsg}
 
-{apiDecl Ideil.UI.RunTheme.handle +pending}
+{apiDecl Ideil.UI.RunTheme.handle}

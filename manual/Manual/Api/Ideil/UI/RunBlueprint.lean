@@ -21,27 +21,27 @@ shortTitle := "UI.RunBlueprint"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunBlueprint +pending}
+{apiModule Ideil.UI.RunBlueprint}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunBlueprint-defs"
 %%%
 
-{apiDecl Ideil.UI.RunBlueprint.noServerMsg +pending}
+{apiDecl Ideil.UI.RunBlueprint.noServerMsg}
 
-{apiDecl Ideil.UI.RunBlueprint.noBuildMsg +pending}
+{apiDecl Ideil.UI.RunBlueprint.noBuildMsg}
 
-{apiDecl Ideil.UI.RunBlueprint.showBuild +pending}
+{apiDecl Ideil.UI.RunBlueprint.showBuild}
 
-{apiDecl Ideil.UI.RunBlueprint.startBuild +pending}
+{apiDecl Ideil.UI.RunBlueprint.startBuild}
 
-{apiDecl Ideil.UI.RunBlueprint.startServe +pending}
+{apiDecl Ideil.UI.RunBlueprint.startServe}
 
-{apiDecl Ideil.UI.RunBlueprint.openServed +pending}
+{apiDecl Ideil.UI.RunBlueprint.openServed}
 
-{apiDecl Ideil.UI.RunBlueprint.handle +pending}
+{apiDecl Ideil.UI.RunBlueprint.handle}
 
-{apiDecl Ideil.UI.RunBlueprint.pendingReady +pending}
+{apiDecl Ideil.UI.RunBlueprint.pendingReady}
 
-{apiDecl Ideil.UI.RunBlueprint.firePending +pending}
+{apiDecl Ideil.UI.RunBlueprint.firePending}

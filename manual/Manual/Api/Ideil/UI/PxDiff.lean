@@ -21,11 +21,11 @@ shortTitle := "UI.PxDiff"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxDiff +pending}
+{apiModule Ideil.UI.PxDiff}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxDiff-defs"
 %%%
 
-{apiDecl Ideil.UI.PxDiff.ops +pending}
+{apiDecl Ideil.UI.PxDiff.ops}

@@ -10,4 +10,3 @@
 # scripts/docs-build.sh. The list must be empty before the round closes
 # (`bash scripts/api-coverage.sh --strict`). New modules are not added here.
 
-C2c Ideil/UI/Run*.lean Ideil/UI/Px*.lean Ideil/UI/Theme*.lean Ideil/UI/ColorPicker.lean Ideil/UI/VM/

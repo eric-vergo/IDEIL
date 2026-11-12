@@ -21,23 +21,23 @@ shortTitle := "UI.RunSorries"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunSorries +pending}
+{apiModule Ideil.UI.RunSorries}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunSorries-defs"
 %%%
 
-{apiDecl Ideil.UI.RunSorries.scanningMsg +pending}
+{apiDecl Ideil.UI.RunSorries.scanningMsg}
 
-{apiDecl Ideil.UI.State.sorryRecompute +pending}
+{apiDecl Ideil.UI.State.sorryRecompute}
 
-{apiDecl Ideil.UI.State.startSorryScan +pending}
+{apiDecl Ideil.UI.State.startSorryScan}
 
-{apiDecl Ideil.UI.State.openSorryTracker +pending}
+{apiDecl Ideil.UI.State.openSorryTracker}
 
-{apiDecl Ideil.UI.State.sorriesMsg +pending}
+{apiDecl Ideil.UI.State.sorriesMsg}
 
-{apiDecl Ideil.UI.State.b5Kick +pending}
+{apiDecl Ideil.UI.State.b5Kick}
 
-{apiDecl Ideil.UI.RunSorries.handle +pending}
+{apiDecl Ideil.UI.RunSorries.handle}

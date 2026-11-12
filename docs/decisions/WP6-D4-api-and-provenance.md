@@ -50,14 +50,14 @@ page, as before; `scripts/docs-reference.sh` writes it into the two generated ch
 
 `manual/api-allow.txt`: one line per style package, `<package> <selector>...` (the selector forms
 of `scripts/style-enforced.txt`). It started with three lines — `C2c`, `C2d-A`, `C2d-B`, all of
-`Ideil/UI` (166 modules, 1,653 undocumented declarations); C2d-A and C2d-B finished while this
-package ran, and their lines went when main was merged (their modules are documented; the gate
-said "delete this line"). Left: **`C2c`** (`Ideil/UI/Run*.lean`, `Px*.lean`, `Theme*.lean`,
-`ColorPicker.lean`, `VM/`: 73 modules, 717 undocumented declarations). `Ideil/{Core,Edit,Lang,Term,
-Rt,Kernel}` (C2a), `Ideil/Engine`, `Ideil/Project`, `IdeilGui`, the rest of `Ideil/UI` and the roots
-are enforced: no exceptions. A file both on the list and in `scripts/style-enforced.txt` fails the
-gate (enforced means documented), so a package that appends its files to the style gate's list
-cannot forget its line here.
+`Ideil/UI` (166 modules, 1,653 undocumented declarations); `Ideil/{Core,Edit,Lang,Term,Rt,Kernel}`
+(C2a), `Ideil/Engine`, `Ideil/Project`, `IdeilGui` and the roots were enforced from the start. The
+three UI packages finished while this package ran; each time main was merged the gate named the
+files that had become enforced ("on the allow-list but enforced: delete it") and the lines went.
+**The list is empty now**: all 6,963 public declarations of the 277 production modules are
+documented, every page is written without `+pending`, and `scripts/api-coverage.sh --strict`
+passes. A file both on the list and in `scripts/style-enforced.txt` fails the gate (enforced means
+documented), so a later package that uses the list cannot forget its line.
 
 A listed module's declarations are `{apiDecl N +pending}`: when something is undocumented the
 block is shown with what it has (Verso's block with `allowMissing` for this call only, its warnings

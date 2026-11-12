@@ -21,51 +21,51 @@ shortTitle := "UI.RunPanel"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunPanel +pending}
+{apiModule Ideil.UI.RunPanel}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunPanel-defs"
 %%%
 
-{apiDecl Ideil.UI.State.curLoc +pending}
+{apiDecl Ideil.UI.State.curLoc}
 
-{apiDecl Ideil.UI.State.pushNav +pending}
+{apiDecl Ideil.UI.State.pushNav}
 
-{apiDecl Ideil.UI.State.setCursorAt +pending}
+{apiDecl Ideil.UI.State.setCursorAt}
 
-{apiDecl Ideil.UI.State.jumpTo +pending}
+{apiDecl Ideil.UI.State.jumpTo}
 
-{apiDecl Ideil.UI.State.jumpToLoc +pending}
+{apiDecl Ideil.UI.State.jumpToLoc}
 
-{apiDecl Ideil.UI.State.navBack +pending}
+{apiDecl Ideil.UI.State.navBack}
 
-{apiDecl Ideil.UI.State.navForward +pending}
+{apiDecl Ideil.UI.State.navForward}
 
-{apiDecl Ideil.UI.State.setFind +pending}
+{apiDecl Ideil.UI.State.setFind}
 
-{apiDecl Ideil.UI.State.findRefresh +pending}
+{apiDecl Ideil.UI.State.findRefresh}
 
-{apiDecl Ideil.UI.State.findShow +pending}
+{apiDecl Ideil.UI.State.findShow}
 
-{apiDecl Ideil.UI.State.findOpen +pending}
+{apiDecl Ideil.UI.State.findOpen}
 
-{apiDecl Ideil.UI.State.findClose +pending}
+{apiDecl Ideil.UI.State.findClose}
 
-{apiDecl Ideil.UI.State.findStep +pending}
+{apiDecl Ideil.UI.State.findStep}
 
-{apiDecl Ideil.UI.State.replaceCurrent +pending}
+{apiDecl Ideil.UI.State.replaceCurrent}
 
-{apiDecl Ideil.UI.State.replaceAllMatches +pending}
+{apiDecl Ideil.UI.PanelTab.ring}
 
-{apiDecl Ideil.UI.PanelTab.ring +pending}
+{apiDecl Ideil.UI.PanelTab.step}
 
-{apiDecl Ideil.UI.PanelTab.step +pending}
+{apiDecl Ideil.UI.PanelState.nextTab}
 
-{apiDecl Ideil.UI.PanelState.nextTab +pending}
+{apiDecl Ideil.UI.State.panelKey}
 
-{apiDecl Ideil.UI.State.findBlur +pending}
+{apiDecl Ideil.UI.State.findBlur}
 
-{apiDecl Ideil.UI.State.p4Mouse +pending}
+{apiDecl Ideil.UI.State.p4Mouse}
 
-{apiDecl Ideil.UI.RunPanel.handle +pending}
+{apiDecl Ideil.UI.RunPanel.handle}

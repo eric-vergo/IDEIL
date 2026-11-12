@@ -21,15 +21,15 @@ shortTitle := "UI.PxWeb"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxWeb +pending}
+{apiModule Ideil.UI.PxWeb}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxWeb-defs"
 %%%
 
-{apiDecl Ideil.UI.PxWeb.groupOps +pending}
+{apiDecl Ideil.UI.PxWeb.groupOps}
 
-{apiDecl Ideil.UI.PxWeb.ops +pending}
+{apiDecl Ideil.UI.PxWeb.ops}
 
-{apiDecl Ideil.UI.PxWeb.targets +pending}
+{apiDecl Ideil.UI.PxWeb.targets}

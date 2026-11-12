@@ -21,32 +21,32 @@ shortTitle := "UI.PxScroll"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxScroll +pending}
+{apiModule Ideil.UI.PxScroll}
 
 # Types
 %%%
 tag := "api-Ideil.UI.PxScroll-types"
 %%%
 
-{apiDecl Ideil.UI.PxScroll.Slider +pending}
+{apiDecl Ideil.UI.PxScroll.Slider}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxScroll-defs"
 %%%
 
-{apiDecl Ideil.UI.PxScroll.rowY +pending}
+{apiDecl Ideil.UI.PxScroll.rowY}
 
-{apiDecl Ideil.UI.PxScroll.sliders +pending}
+{apiDecl Ideil.UI.PxScroll.sliders}
 
-{apiDecl Ideil.UI.PxScroll.sideSash +pending}
+{apiDecl Ideil.UI.PxScroll.sideSash}
 
-{apiDecl Ideil.UI.PxScroll.shown +pending}
+{apiDecl Ideil.UI.PxScroll.shown}
 
-{apiDecl Ideil.UI.PxScroll.shownPanes +pending}
+{apiDecl Ideil.UI.PxScroll.shownPanes}
 
-{apiDecl Ideil.UI.PxScroll.ops +pending}
+{apiDecl Ideil.UI.PxScroll.ops}
 
-{apiDecl Ideil.UI.PxScroll.cellAt? +pending}
+{apiDecl Ideil.UI.PxScroll.cellAt?}
 
-{apiDecl Ideil.UI.PxScroll.targets +pending}
+{apiDecl Ideil.UI.PxScroll.targets}

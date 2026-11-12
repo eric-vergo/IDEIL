@@ -21,17 +21,17 @@ shortTitle := "UI.PxImage"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxImage +pending}
+{apiModule Ideil.UI.PxImage}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxImage-defs"
 %%%
 
-{apiDecl Ideil.UI.PxImage.controls +pending}
+{apiDecl Ideil.UI.PxImage.controls}
 
-{apiDecl Ideil.UI.PxImage.ops +pending}
+{apiDecl Ideil.UI.PxImage.ops}
 
-{apiDecl Ideil.UI.PxImage.cellAt? +pending}
+{apiDecl Ideil.UI.PxImage.cellAt?}
 
-{apiDecl Ideil.UI.PxImage.targets +pending}
+{apiDecl Ideil.UI.PxImage.targets}

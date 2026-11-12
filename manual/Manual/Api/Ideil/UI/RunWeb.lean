@@ -21,25 +21,25 @@ shortTitle := "UI.RunWeb"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunWeb +pending}
+{apiModule Ideil.UI.RunWeb}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunWeb-defs"
 %%%
 
-{apiDecl Ideil.UI.RunWeb.prompt +pending}
+{apiDecl Ideil.UI.RunWeb.prompt}
 
-{apiDecl Ideil.UI.RunWeb.unsupportedMsg +pending}
+{apiDecl Ideil.UI.RunWeb.unsupportedMsg}
 
-{apiDecl Ideil.UI.RunWeb.viewerOffMsg +pending}
+{apiDecl Ideil.UI.RunWeb.viewerOffMsg}
 
-{apiDecl Ideil.UI.RunWeb.normalize +pending}
+{apiDecl Ideil.UI.RunWeb.normalize}
 
-{apiDecl Ideil.UI.RunWeb.jumpHook +pending}
+{apiDecl Ideil.UI.RunWeb.jumpHook}
 
-{apiDecl Ideil.UI.RunWeb.openPrompt +pending}
+{apiDecl Ideil.UI.RunWeb.openPrompt}
 
-{apiDecl Ideil.UI.RunWeb.handle +pending}
+{apiDecl Ideil.UI.RunWeb.handle}
 
-{apiDecl Ideil.UI.State.webMsg +pending}
+{apiDecl Ideil.UI.State.webMsg}

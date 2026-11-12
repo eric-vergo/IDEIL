@@ -21,35 +21,35 @@ shortTitle := "UI.RunTerminal"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunTerminal +pending}
+{apiModule Ideil.UI.RunTerminal}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunTerminal-defs"
 %%%
 
-{apiDecl Ideil.UI.State.setTerm +pending}
+{apiDecl Ideil.UI.State.setTerm}
 
-{apiDecl Ideil.UI.State.termVisible +pending}
+{apiDecl Ideil.UI.State.termVisible}
 
-{apiDecl Ideil.UI.State.termCaptures +pending}
+{apiDecl Ideil.UI.State.termCaptures}
 
-{apiDecl Ideil.UI.State.termPassThrough +pending}
+{apiDecl Ideil.UI.State.termPassThrough}
 
-{apiDecl Ideil.UI.State.termCwd +pending}
+{apiDecl Ideil.UI.State.termCwd}
 
-{apiDecl Ideil.UI.State.spawnTerminal +pending}
+{apiDecl Ideil.UI.State.spawnTerminal}
 
-{apiDecl Ideil.UI.State.toggleTerminal +pending}
+{apiDecl Ideil.UI.State.toggleTerminal}
 
-{apiDecl Ideil.UI.State.killTerminal +pending}
+{apiDecl Ideil.UI.State.killTerminal}
 
-{apiDecl Ideil.UI.State.termKey +pending}
+{apiDecl Ideil.UI.State.termKey}
 
-{apiDecl Ideil.UI.State.termMsg +pending}
+{apiDecl Ideil.UI.State.termMsg}
 
-{apiDecl Ideil.UI.State.termMouse +pending}
+{apiDecl Ideil.UI.State.termMouse}
 
-{apiDecl Ideil.UI.State.termSync +pending}
+{apiDecl Ideil.UI.State.termSync}
 
-{apiDecl Ideil.UI.RunTerminal.handle +pending}
+{apiDecl Ideil.UI.RunTerminal.handle}

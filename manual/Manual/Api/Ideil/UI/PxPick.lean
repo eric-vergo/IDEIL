@@ -21,50 +21,50 @@ shortTitle := "UI.PxPick"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxPick +pending}
+{apiModule Ideil.UI.PxPick}
 
 # Types
 %%%
 tag := "api-Ideil.UI.PxPick-types"
 %%%
 
-{apiDecl Ideil.UI.PxPick.Geo +pending}
+{apiDecl Ideil.UI.PxPick.Geo}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxPick-defs"
 %%%
 
-{apiDecl Ideil.UI.PxPick.font +pending}
+{apiDecl Ideil.UI.PxPick.font}
 
-{apiDecl Ideil.UI.PxPick.rowH +pending}
+{apiDecl Ideil.UI.PxPick.rowH}
 
-{apiDecl Ideil.UI.PxPick.inputH +pending}
+{apiDecl Ideil.UI.PxPick.inputH}
 
-{apiDecl Ideil.UI.PxPick.ownTitle +pending}
+{apiDecl Ideil.UI.PxPick.ownTitle}
 
-{apiDecl Ideil.UI.PxPick.geo? +pending}
+{apiDecl Ideil.UI.PxPick.geo?}
 
-{apiDecl Ideil.UI.PxPick.matchIdx +pending}
+{apiDecl Ideil.UI.PxPick.matchIdx}
 
-{apiDecl Ideil.UI.PxPick.caps +pending}
+{apiDecl Ideil.UI.PxPick.caps}
 
-{apiDecl Ideil.UI.PxPick.isKeys +pending}
+{apiDecl Ideil.UI.PxPick.isKeys}
 
-{apiDecl Ideil.UI.PxPick.macKeys +pending}
+{apiDecl Ideil.UI.PxPick.macKeys}
 
-{apiDecl Ideil.UI.PxPick.keyCapOps +pending}
+{apiDecl Ideil.UI.PxPick.keyCapOps}
 
-{apiDecl Ideil.UI.PxPick.runs +pending}
+{apiDecl Ideil.UI.PxPick.runs}
 
-{apiDecl Ideil.UI.PxPick.lightTheme +pending}
+{apiDecl Ideil.UI.PxPick.lightTheme}
 
-{apiDecl Ideil.UI.PxPick.splitDetail +pending}
+{apiDecl Ideil.UI.PxPick.splitDetail}
 
-{apiDecl Ideil.UI.PxPick.ops +pending}
+{apiDecl Ideil.UI.PxPick.ops}
 
-{apiDecl Ideil.UI.PxPick.cursor? +pending}
+{apiDecl Ideil.UI.PxPick.cursor?}
 
-{apiDecl Ideil.UI.PxPick.cellAt? +pending}
+{apiDecl Ideil.UI.PxPick.cellAt?}
 
-{apiDecl Ideil.UI.PxPick.targets +pending}
+{apiDecl Ideil.UI.PxPick.targets}

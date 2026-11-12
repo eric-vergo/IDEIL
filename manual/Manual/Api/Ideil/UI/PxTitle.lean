@@ -21,48 +21,48 @@ shortTitle := "UI.PxTitle"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxTitle +pending}
+{apiModule Ideil.UI.PxTitle}
 
 # Types
 %%%
 tag := "api-Ideil.UI.PxTitle-types"
 %%%
 
-{apiDecl Ideil.UI.PxTitle.Target +pending}
+{apiDecl Ideil.UI.PxTitle.Target}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxTitle-defs"
 %%%
 
-{apiDecl Ideil.UI.PxTitle.cpMenu +pending}
+{apiDecl Ideil.UI.PxTitle.cpMenu}
 
-{apiDecl Ideil.UI.PxTitle.cpBack +pending}
+{apiDecl Ideil.UI.PxTitle.cpBack}
 
-{apiDecl Ideil.UI.PxTitle.cpFwd +pending}
+{apiDecl Ideil.UI.PxTitle.cpFwd}
 
-{apiDecl Ideil.UI.PxTitle.cpSearch +pending}
+{apiDecl Ideil.UI.PxTitle.cpSearch}
 
-{apiDecl Ideil.UI.PxTitle.cpSide +pending}
+{apiDecl Ideil.UI.PxTitle.cpSide}
 
-{apiDecl Ideil.UI.PxTitle.cpPanel +pending}
+{apiDecl Ideil.UI.PxTitle.cpPanel}
 
-{apiDecl Ideil.UI.PxTitle.cpInfo +pending}
+{apiDecl Ideil.UI.PxTitle.cpInfo}
 
-{apiDecl Ideil.UI.PxTitle.offOf +pending}
+{apiDecl Ideil.UI.PxTitle.offOf}
 
-{apiDecl Ideil.UI.PxTitle.cellOf +pending}
+{apiDecl Ideil.UI.PxTitle.cellOf}
 
-{apiDecl Ideil.UI.PxTitle.items +pending}
+{apiDecl Ideil.UI.PxTitle.items}
 
-{apiDecl Ideil.UI.PxTitle.centre +pending}
+{apiDecl Ideil.UI.PxTitle.centre}
 
-{apiDecl Ideil.UI.PxTitle.ops +pending}
+{apiDecl Ideil.UI.PxTitle.ops}
 
-{apiDecl Ideil.UI.PxTitle.hits +pending}
+{apiDecl Ideil.UI.PxTitle.hits}
 
-{apiDecl Ideil.UI.PxTitle.layer +pending}
+{apiDecl Ideil.UI.PxTitle.layer}
 
-{apiDecl Ideil.UI.PxTitle.noDrag +pending}
+{apiDecl Ideil.UI.PxTitle.noDrag}
 
-{apiDecl Ideil.UI.PxTitle.targets +pending}
+{apiDecl Ideil.UI.PxTitle.targets}

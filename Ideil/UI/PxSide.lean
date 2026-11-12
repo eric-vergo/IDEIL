@@ -1,10 +1,14 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.View
-import Ideil.UI.IconGap  -- round 5 V5
+import Ideil.UI.IconGap
 import Ideil.UI.PxIcons
-import Ideil.UI.RunTreeOps  -- round 5 V7: the inline name input
+import Ideil.UI.RunTreeOps  -- the inline name input
 
 /-!
-# The activity bar and the side bar in pixels (round 5 V3)
+# The activity bar and the side bar in pixels
 
 `docs/decisions/WP5-V3-chrome.md`, "Activity bar" and "Side bar".
 
@@ -12,9 +16,9 @@ import Ideil.UI.RunTreeOps  -- round 5 V7: the inline name input
 changed files), Blueprint; the gear at the bottom. Codicons 24 in `activityBar.inactiveForeground`,
 the active view (Explorer while the side bar shows) in `activityBar.foreground` on
 `activityBar.activeBackground` (a rounded 32 square, the modern UI's active item). A press is an
-action (`actionAt?`): Explorer toggles the side bar, Search is Find in Files, Source Control opens the
-git menu (as a press on the status bar's branch), Blueprint is Blueprint: Open, the gear opens the
-`≡` menu (as a press on the command bar's `≡`).
+action (`actionAt?`): Explorer toggles the side bar, Search is Find in Files, Source Control opens
+the git menu (as a press on the status bar's branch), Blueprint is Blueprint: Open, the gear opens
+the `≡` menu (as a press on the command bar's `≡`).
 
 **Side bar**: the 35 point title (`EXPLORER`, 11 points; New File / New Folder / Refresh on hover),
 then one 22 point row per row of the reducer's side bar (`Layout.pxSidebar` cut it to them): the
@@ -31,20 +35,40 @@ namespace Ideil.UI.PxSide
 
 open Ideil.Term
 
+/-- The code point of the `new-file` codicon. -/
 def cpNewFile : Nat := Codicon.cp "new-file"
+/-- The code point of the `new-folder` codicon. -/
 def cpNewFolder : Nat := Codicon.cp "new-folder"
+/-- The code point of the `symbol-namespace` codicon (an outline namespace). -/
 def cpNamespace : Nat := Codicon.cp "symbol-namespace"
+/-- The code point of the `symbol-method` codicon (an outline declaration). -/
 def cpFunction : Nat := Codicon.cp "symbol-method"
+/-- The code point of the `symbol-structure` codicon (an outline section). -/
 def cpSection : Nat := Codicon.cp "symbol-structure"
 
-/-! ## Activity bar -/
+/-! ### Activity bar -/
 
-inductive Item | explorer | search | scm | blueprint | settings
+/-- An item of the activity bar. -/
+inductive Item
+  /-- Explorer: toggles the side bar. -/
+  | explorer
+  /-- Search: Find in Files. -/
+  | search
+  /-- Source Control: the git menu, with the changed files as its badge. -/
+  | scm
+  /-- Blueprint: Blueprint: Open. -/
+  | blueprint
+  /-- The gear at the bottom: the `≡` menu. -/
+  | settings
 deriving Repr, BEq, Inhabited
 
+/-- The item's name in target names (`activity:<key>`). -/
 def Item.key : Item → String
-  | .explorer => "explorer" | .search => "search" | .scm => "scm" | .blueprint => "blueprint" | .settings => "settings"
+  | .explorer =>
+    "explorer"
+      | .search => "search" | .scm => "scm" | .blueprint => "blueprint" | .settings => "settings"
 
+/-- The code point of the item's codicon. -/
 def Item.icon : Item → Nat
   | .explorer => Codicon.files | .search => Codicon.search | .scm => Codicon.sourceControl
   | .blueprint => Codicon.book | .settings => Codicon.gear
@@ -60,14 +84,17 @@ def items (p : PxLayout) : Array (Item × PxRect) :=
 /-- The Source Control badge: the changed files. -/
 def scmCount (s : State) : Nat := s.git.marks.size
 
+/-- The painter of the activity bar in points: each item's icon (the active one on its rounded
+square) and the Source Control badge; empty without an activity bar. -/
 def activityOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   let m := s.uiMetrics
   if !m.icons then return #[]
   let fgA := s.theme.fgOr .activityBar s.theme.editor.fg
   let fgI := s.theme.fgOr .activityBarInactiveFg s.theme.dim.fg
-  -- round 5 V4: modern UI's items: active `modernActivityBarItem.activeBackground` = `list.inactiveSelectionBackground`
-  -- with its foreground (#EDEDED), hovered `list.hoverBackground` / `list.hoverForeground`; the 24 point icon
-  -- centred in the 36 point action of the 44 card (x 14: lane 4 + (36 − 24) / 2), the indicator 32 r4
+  -- modern UI's items: active `modernActivityBarItem.activeBackground` =
+  -- `list.inactiveSelectionBackground` with its foreground (#EDEDED), hovered
+  -- `list.hoverBackground` / `list.hoverForeground`; the 24 point icon centred in the 36 point
+  -- action of the 44 card (x 14: lane 4 + (36 − 24) / 2), the indicator 32 r4
   let actBg := s.theme.bgOr .listInactiveSel (s.theme.bgOr .activityBarActiveBg s.theme.tabActiveBg)
   let mut out := #[]
   for (it, r) in items p do
@@ -75,25 +102,33 @@ def activityOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
     let hov := PxIcons.hovered s r
     let (ix, iy) := (r.x + 10, r.y + (r.h - 24) / 2)
     if active || hov then
-      out := out.push (.rect (ix - 4) (iy - 4) 32 32 (if active then actBg else s.theme.bgOr .listHover actBg) VsM.radiusSmall)
-    out := out.push (.icon it.icon ix iy 24 (if active then s.theme.fgOr .listInactiveSel fgA else if hov then s.theme.fgOr .listHover fgA else fgI))
+      out := out.push
+        (.rect (ix - 4) (iy - 4) 32 32
+          (if active then actBg else s.theme.bgOr .listHover actBg) VsM.radiusSmall)
+    out := out.push
+      (.icon it.icon ix iy 24
+        (if active then
+          s.theme.fgOr .listInactiveSel fgA else if hov then s.theme.fgOr .listHover fgA else fgI))
     if it == .scm && scmCount s > 0 then
       let t := toString (scmCount s)
       let tw := m.widthPt 9 600 t
       let bw := max 16 (tw + 8)
       let (bx, by0) := (ix + 24 - 10, iy + 24 - 12)
       out := out.push (.rect bx by0 bw 16 (s.theme.bgOr .badge s.theme.accent.fg) 8)
-      out := out.push (.text (bx + (bw - tw) / 2) (by0 + (16 - min 16 (m.lineBox 9)) / 2) t 9 (s.theme.fgOr .badge (.rgb 255 255 255)) 600)
+      out := out.push
+        (.text (bx + (bw - tw) / 2) (by0 + (16 - min 16 (m.lineBox 9)) / 2) t 9
+          (s.theme.fgOr .badge (.rgb 255 255 255)) 600)
   return out
 
-/-! ## Side bar -/
+/-! ### Side bar -/
 
 /-- The side bar's title row (35 points, inside the card). -/
 def titleRect (p : PxLayout) : PxRect := ⟨p.sidebar.x, p.sidebar.y + 1, p.sidebar.w, VsM.paneTitleH⟩
 
 /-- The point rectangle of the side bar's row `k` (0: the reducer's `sidebar.y`). -/
 def rowRect (p : PxLayout) (k : Nat) : PxRect :=
-  ⟨p.sidebar.x + 1, p.sidebar.y + 1 + VsM.paneTitleH + k * VsM.rowH, p.sidebar.w - min p.sidebar.w 2, VsM.rowH⟩
+  ⟨p.sidebar.x + 1, p.sidebar.y + 1 + VsM.paneTitleH + k * VsM.rowH,
+    p.sidebar.w - min p.sidebar.w 2, VsM.rowH⟩
 
 /-- The title's actions (New File, New Folder, Refresh), right-aligned, 22 square, 4 apart. -/
 def titleActions (p : PxLayout) : Array (Command × Nat × PxRect) :=
@@ -105,19 +140,31 @@ def titleActions (p : PxLayout) : Array (Command × Nat × PxRect) :=
 
 /-- One label row: twistie (`some open`), icon, label, the right-hand mark. -/
 structure Row where
+  /-- The nesting level; each level indents the row by 8 points. -/
   depth : Nat
+  /-- The twistie: `some open` for an expandable row (`open`: expanded), `none` for a leaf. -/
   twistie : Option Bool := none
+  /-- The row's codicon and its colour; `none` for no icon. -/
   icon : Option (Nat × Color) := none
+  /-- The row's text. -/
   label : String
+  /-- The label's colour. -/
   fg : Color
+  /-- The label's font weight. -/
   weight : Nat := 400
+  /-- The label's text size (points). -/
   size : Nat := 13
+  /-- The right-hand mark (the git letter); `""` for none. -/
   right : String := ""
+  /-- The right-hand mark's colour. -/
   rightFg : Color := .default
+  /-- Whether the row is a section header (taller, with a rule above it). -/
   header : Bool := false
+  /-- Whether the row is the selected one. -/
   selected : Bool := false
+  /-- Whether the row is the active file's. -/
   active : Bool := false
-  /-- Round 5 V7: the inline name input (`label` its text). -/
+  /-- The inline name input (`label` its text). -/
   input : Bool := false
 deriving Inhabited
 
@@ -133,48 +180,69 @@ def rows (s : State) (l : Layout) : Array Row := Id.run do
   let activeP := abs s.doc.path
   let mut out : Array Row := #[]
   let rs := t.rows
-  -- round 5 V7: the inline name input (on its row, or a row inserted under its folder)
+  -- the inline name input (on its row, or a row inserted under its folder)
   let ti? := s.treeInline?
   let query := match s.overlay with | some (.quickPick q) => q.query | _ => ""
   for r in [0:treeH] do
-    let i := t.scroll + r - (match ti? with | some ti => if ti.inserted && r > ti.row then 1 else 0 | none => 0)
+    let i := t.scroll + r -
+      (match ti? with | some ti => if ti.inserted && r > ti.row then 1 else 0 | none => 0)
     if let some ti := ti? then
       if r == ti.row then
-        let (ic, tw) := if ti.isDir then ((PxIcons.folder false, s.theme.fgOr .iconFg th.dim.fg), some false) else (PxIcons.ofName (if query.isEmpty then "file" else query), none)
-        out := out.push { depth := ti.depth - min ti.depth 1, twistie := tw, icon := some ic, label := query, fg, input := true,
+        let (ic, tw) := if ti.isDir then
+          ((PxIcons.folder false, s.theme.fgOr .iconFg th.dim.fg), some false) else
+            (PxIcons.ofName (if query.isEmpty then "file" else query), none)
+        out := out.push
+          { depth := ti.depth - min ti.depth 1, twistie := tw, icon := some ic, label := query, fg,
+            input := true,
                           selected := false }
         continue
     match rs[i]? with
     | none =>
-      if r == 0 && t.root.toString.isEmpty then out := out.push { depth := 0, label := "You have not yet opened a folder.", fg := th.dim.fg }
+      if r == 0 && t.root.toString.isEmpty then
+        out :=
+          out.push { depth := 0, label := "You have not yet opened a folder.", fg := th.dim.fg }
       else out := out.push { depth := 0, label := "", fg }
     | some row =>
       let n := row.node
       let gm := s.git.markOf n.path
       let (right, rfg) := match gm with
-        | some g => (String.singleton (if g == GitMark.untracked then 'U' else g.glyph), (g.style th).fg)
+        | some g =>
+          (String.singleton (if g == GitMark.untracked then 'U' else g.glyph), (g.style th).fg)
         | none => if n.isDir && s.git.dirs.contains n.path then ("•", th.dim.fg) else ("", .default)
-      let right := if !n.isDir && dirty.contains n.path then (if right.isEmpty then "●" else right ++ " ●") else right
+      let right := if !n.isDir && dirty.contains n.path then
+        (if right.isEmpty then "●" else right ++ " ●") else right
       let lfg := match gm with | some g => (g.style th).fg | none => fg
       if row.depth == 0 && n.isDir then
-        -- round 5 V4: modern UI's pane headers: 12 point semibold, not uppercase (the workspace
+        -- modern UI's pane headers: 12 point semibold, not uppercase (the workspace
         -- folder's name as it is: `.preserve-workspace-name-case`)
-        out := out.push { depth := 0, twistie := some n.expanded, label := n.name, fg, weight := 600, size := 12,
+        out := out.push
+          { depth := 0, twistie := some n.expanded, label := n.name, fg, weight := 600, size := 12,
                           header := true, selected := s.focus == Focus.sidebar && i == t.sel }
       else
-        out := out.push { depth := row.depth - min row.depth 1, twistie := if n.isDir then some n.expanded else none,
-                          icon := some (if n.isDir then (PxIcons.folder n.expanded, s.theme.fgOr .iconFg th.dim.fg) else PxIcons.ofName n.name),
+        out := out.push
+          { depth := row.depth - min row.depth 1,
+            twistie := if n.isDir then some n.expanded else none,
+                          icon := some
+                            (if n.isDir then
+                              (PxIcons.folder n.expanded, s.theme.fgOr .iconFg th.dim.fg) else
+                                PxIcons.ofName n.name),
                           label := n.name, fg := lfg, right, rightFg := rfg,
-                          selected := s.focus == Focus.sidebar && i == t.sel, active := !n.isDir && n.path == activeP }
+                          selected := s.focus == Focus.sidebar && i == t.sel,
+                            active := !n.isDir && n.path == activeP }
   -- the OUTLINE section
   if !orc.isEmpty then
-    out := out.push { depth := 0, twistie := some s.outlineOpen, label := "Outline", fg, weight := 600, size := 12, header := true }
+    out := out.push
+      { depth := 0, twistie := some s.outlineOpen, label := "Outline", fg, weight := 600,
+        size := 12, header := true }
     if s.outlineOpen then
       let ss := s.cur.symbols
       let body := orc.h - 1
       if ss.isEmpty then
-        -- F-12 (QA8-102): nothing on a tab that is not text (`State.outlineEmptyText`)
-        out := out.push { depth := 0, label := if s.outlineEmptyText.isNone then "" else "No symbols found in this document.", fg := th.dim.fg }
+        -- nothing on a tab that is not text (`State.outlineEmptyText`)
+        out := out.push
+          { depth := 0,
+            label := if s.outlineEmptyText.isNone then
+            "" else "No symbols found in this document.", fg := th.dim.fg }
         for _ in [1:body] do out := out.push { depth := 0, label := "", fg }
       else
         let cur := Chrome.currentSymbol? s
@@ -186,18 +254,21 @@ def rows (s : State) (l : Layout) : Array Row := Id.run do
               | "namespace" => (cpNamespace, s.theme.fgOr .iconFg th.dim.fg)
               | "section" => (cpSection, s.theme.fgOr .iconFg th.dim.fg)
               | _ => (cpFunction, PxIcons.purple)
-            out := out.push { depth := x.depth, icon := some ic, label := x.name, fg, active := cur == some (sc + k) }
+            out := out.push
+              { depth := x.depth, icon := some ic, label := x.name, fg,
+                active := cur == some (sc + k) }
           | none => out := out.push { depth := 0, label := "", fg }
   return out
 
-/-- Round 5 V4: modern UI's pane headers are 28 high (`applyPaneHeaderSize`), list rows 22. -/
+/-- Modern UI's pane headers are 28 high (`applyPaneHeaderSize`), list rows 22. -/
 def headerH : Nat := 28
 
-/-- Round 5 V4: the point rectangle of row `k` given the rows' header flags (a header 28 high). -/
+/-- The point rectangle of row `k` given the rows' header flags (a header 28 high). -/
 def rowRectH (p : PxLayout) (hdr : Array Bool) (k : Nat) : PxRect := Id.run do
   let mut y := p.sidebar.y + 1 + VsM.paneTitleH
   for j in [0:k] do y := y + (if hdr.getD j false then headerH else VsM.rowH)
-  return ⟨p.sidebar.x + 1, y, p.sidebar.w - min p.sidebar.w 2, if hdr.getD k false then headerH else VsM.rowH⟩
+  return ⟨p.sidebar.x + 1, y, p.sidebar.w - min p.sidebar.w 2,
+    if hdr.getD k false then headerH else VsM.rowH⟩
 
 /-- The rows' header flags of the frame. -/
 def headerFlags (s : State) (l : Layout := layout s) : Array Bool := (rows s l).map (·.header)
@@ -205,25 +276,27 @@ def headerFlags (s : State) (l : Layout := layout s) : Array Bool := (rows s l).
 /-- The rectangle of row `k` in the frame (the headers 28 high). -/
 def rowRectS (s : State) (p : PxLayout) (k : Nat) : PxRect := rowRectH p (headerFlags s) k
 
-/-- Round 5 V7: the label's x of a row (the icon's gap after it). -/
+/-- The label's x of a row (the icon's gap after it). -/
 def inputX (m : UiMetrics) (r : Row) (rr : PxRect) : Nat :=
   let x0 := rr.x + IconGap.treeIndent r.depth
   IconGap.labelX m .label (x0 + IconGap.twistieBox)
 
-/-- Round 5 V7: the inline input's box in row `rr` from the label's x. -/
-def inputRect (rr : PxRect) (x : Nat) : PxRect := ⟨x, rr.y + 1, rr.x + rr.w - min (rr.x + rr.w) (x + 4), VsM.rowH - 2⟩
+/-- The inline input's box in row `rr` from the label's x. -/
+def inputRect (rr : PxRect) (x : Nat) : PxRect :=
+    ⟨x, rr.y + 1, rr.x + rr.w - min (rr.x + rr.w) (x + 4), VsM.rowH - 2⟩
 
-/-- Round 5 V7: VS Code's input validation colours (`inputValidation.*`, Dark 2026 / Light 2026):
+/-- VS Code's input validation colours (`inputValidation.*`, Dark 2026 / Light 2026):
 background, border, foreground for an error (`true`) or a warning. -/
 def validationColors (s : State) (err : Bool) : Color × Color × Color :=
-  let light := match s.theme.editor.bg with | .rgb r g b => r.toNat + g.toNat + b.toNat > 384 | _ => false
+  let light :=
+    match s.theme.editor.bg with | .rgb r g b => r.toNat + g.toNat + b.toNat > 384 | _ => false
   if !light then
     if err then (.rgb 0x3A 0x1D 0x1D, .rgb 0xBE 0x11 0x00, .rgb 0xBF 0xBF 0xBF)
     else (.rgb 0x35 0x2A 0x05, .rgb 0xB8 0x95 0x00, .rgb 0xBF 0xBF 0xBF)
   else if err then (.rgb 0xFD 0xED 0xED, .rgb 0xAD 0x07 0x07, .rgb 0x20 0x20 0x20)
   else (.rgb 0xFD 0xF6 0xE3, .rgb 0xB6 0x95 0x00, .rgb 0x20 0x20 0x20)
 
-/-- Round 5 V7: the inline input: the box (its border the message's when there is one), the text
+/-- The inline input: the box (its border the message's when there is one), the text
 (selected while `selectAll`), clipped to the box. -/
 def inputOps (s : State) (b : PxRect) (text : String) : Array ChromeOp := Id.run do
   let m := s.uiMetrics
@@ -232,7 +305,10 @@ def inputOps (s : State) (b : PxRect) (text : String) : Array ChromeOp := Id.run
   let border := match s.treeInlineMsg? with
     | some (_, err) => (validationColors s err).2.1
     | none => s.theme.fgOr .focusBorder th.accent.fg
-  let mut out : Array ChromeOp := #[.rect b.x b.y b.w b.h (s.theme.bgOr .input th.editor.bg) 4, .stroke b.x b.y b.w b.h border 1 4]
+  let mut out : Array
+    ChromeOp :=
+    #[.rect b.x b.y b.w b.h (s.theme.bgOr .input th.editor.bg) 4,
+      .stroke b.x b.y b.w b.h border 1 4]
   let ty := b.y + (b.h - min b.h (m.lineBox 13)) / 2
   let tw := m.widthPt 13 400 text
   let sx := if tw + 8 > b.w then b.x + b.w - min (b.x + b.w) (tw + 4) else b.x + 2
@@ -243,7 +319,7 @@ def inputOps (s : State) (b : PxRect) (text : String) : Array ChromeOp := Id.run
   out := out.push .unclip
   return out
 
-/-- Round 5 V7: the input's caret (the point `PxChrome.caretOps` centres its line in). -/
+/-- The input's caret (the point `PxChrome.caretOps` centres its line in). -/
 def inputCursor? (s : State) (l : Layout := layout s) : Option (Nat × Nat) := do
   let _ ← s.treeInline?  -- no layout work on frames without the input
   let p ← l.px
@@ -255,7 +331,7 @@ def inputCursor? (s : State) (l : Layout := layout s) : Option (Nat × Nat) := d
   let x := if tw + 8 > b.w then b.x + b.w - min (b.x + b.w) 4 else b.x + 2 + tw
   return (x, b.y + (b.h - min b.h 18) / 2)
 
-/-- Round 5 V7: the message box under the input (VS Code's `.monaco-inputbox-message`: the input's
+/-- The message box under the input (VS Code's `.monaco-inputbox-message`: the input's
 width, 12 points on 17, padding 5, wrapped; `**name**` bold). -/
 def messageOps (s : State) (b : PxRect) : Array ChromeOp := Id.run do
   let some (msg, err) := s.treeInlineMsg? | return #[]
@@ -297,6 +373,9 @@ def messageOps (s : State) (b : PxRect) : Array ChromeOp := Id.run do
     if let some (rt, rw, rx) := run then out := out.push (.text (b.x + 5 + rx) ly rt 12 fg rw)
   return out
 
+/-- The painter of the side bar in points: the title with its actions, the rows (selection,
+hover, twisties, icons, labels, marks), the indent guides, the inline name input and the Open
+Folder button; empty without a side bar. -/
 def sidebarOps (s : State) (p : PxLayout) (l : Layout := layout s) : Array ChromeOp := Id.run do
   if p.sidebar.isEmpty then return #[]
   let m := s.uiMetrics
@@ -305,59 +384,87 @@ def sidebarOps (s : State) (p : PxLayout) (l : Layout := layout s) : Array Chrom
   let tr := titleRect p
   let mut out : Array ChromeOp := #[]
   -- the title: EXPLORER, the actions while the pointer is over the side bar
-  -- round 5 V4: modern UI's part title: 12 point semibold, capitalised, 8 in (`.title-label h2`)
-  out := out.push (.text (tr.x + 8) (tr.y + (tr.h - min tr.h (m.lineBox 12)) / 2) "Explorer" 12 (s.theme.fgOr .sidebarTitle fg) 600)
+  -- modern UI's part title: 12 point semibold, capitalised, 8 in (`.title-label h2`)
+  out := out.push
+    (.text (tr.x + 8) (tr.y + (tr.h - min tr.h (m.lineBox 12)) / 2) "Explorer" 12
+      (s.theme.fgOr .sidebarTitle fg) 600)
   let overSide := PxIcons.hovered s p.sidebar
   if overSide && m.icons then
     for (_, cp, b) in titleActions p do
-      if PxIcons.hovered s b then out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .toolbarHoverBg th.sidebarBg) VsM.radiusSmall)
+      if PxIcons.hovered s b then
+        out := out.push
+          (.rect b.x b.y b.w b.h (s.theme.bgOr .toolbarHoverBg th.sidebarBg) VsM.radiusSmall)
       out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (s.theme.fgOr .iconFg th.dim.fg))
   let rs := rows s l
   let hdr := rs.map (·.header)
-  -- round 5 V7 (sweep): while the inline input has the focus, the tree's selection is the inactive one
-  -- (one focus ring: the input's)
+  -- while the inline input has the focus, the tree's selection is the inactive
+  -- one (one focus ring: the input's)
   let focused := s.focus == Focus.sidebar && s.treeInline?.isNone
-  let selBg := if focused then s.theme.bgOr .listActiveSel th.tabActiveBg else s.theme.bgOr .listInactiveSel th.tabActiveBg
-  out := out.push (.clip p.sidebar.x (tr.y + tr.h) p.sidebar.w (p.sidebar.h - min p.sidebar.h (tr.h + 2)))
+  let selBg := if focused then
+    s.theme.bgOr .listActiveSel th.tabActiveBg else s.theme.bgOr .listInactiveSel th.tabActiveBg
+  out := out.push
+    (.clip p.sidebar.x (tr.y + tr.h) p.sidebar.w (p.sidebar.h - min p.sidebar.h (tr.h + 2)))
   for k in [0:rs.size] do
     let r := rs[k]!
     let rr := rowRectH p hdr k
     let rowHov := PxIcons.hovered s rr && !r.label.isEmpty
-    -- round 5 V4: a header's top line inset 4 each side (`.pane-header:before`), its hover r4
-    if r.header && k > 0 then out := out.push (.rect (rr.x + 4) rr.y (rr.w - min rr.w 8) 1 (s.theme.fgOr .sectionHeaderBorder th.borderLine))
+    -- a header's top line inset 4 each side (`.pane-header:before`), its hover r4
+    if r.header && k > 0 then
+      out := out.push
+        (.rect (rr.x + 4) rr.y (rr.w - min rr.w 8) 1
+          (s.theme.fgOr .sectionHeaderBorder th.borderLine))
     if r.selected then
       out := out.push (.rect rr.x rr.y rr.w rr.h selBg)
-      if focused then out := out.push (.stroke rr.x rr.y rr.w rr.h (s.theme.fgOr .listFocusOutline th.accent.fg) 1)
-    else if r.active && !focused && !r.header then out := out.push (.rect rr.x rr.y rr.w rr.h (s.theme.bgOr .listInactiveSel th.tabActiveBg))
-    else if rowHov && r.header then out := out.push (.rect (rr.x + 4) (rr.y + 2) (rr.w - min rr.w 8) (rr.h - 4) (s.theme.bgOr .listHover th.tabActiveBg) VsM.radiusSmall)
-    else if rowHov then out := out.push (.rect rr.x rr.y rr.w rr.h (s.theme.bgOr .listHover th.tabActiveBg))
-    -- round 5 V5 (VIS-023, item 5): VS Code's tree row (`IconGap`): the twistie padded 8 + 8 × depth,
-    -- its chevron 3 into the 16 box, the contents after the 22 point twistie; a pane header's
-    -- chevron 2 in with 2 after it
+      if focused then
+        out :=
+          out.push (.stroke rr.x rr.y rr.w rr.h (s.theme.fgOr .listFocusOutline th.accent.fg) 1)
+    else if r.active && !focused && !r.header then
+      out := out.push (.rect rr.x rr.y rr.w rr.h (s.theme.bgOr .listInactiveSel th.tabActiveBg))
+    else if rowHov && r.header then
+      out := out.push
+        (.rect (rr.x + 4) (rr.y + 2) (rr.w - min rr.w 8) (rr.h - 4)
+          (s.theme.bgOr .listHover th.tabActiveBg) VsM.radiusSmall)
+    else if rowHov then
+      out := out.push (.rect rr.x rr.y rr.w rr.h (s.theme.bgOr .listHover th.tabActiveBg))
+    -- VS Code's tree row (`IconGap`): the twistie padded 8 + 8 ×
+    -- depth, its chevron 3 into the 16 box, the contents after the 22 point twistie; a pane
+    -- header's chevron 2 in with 2 after it
     let x0 := rr.x + (if r.header then IconGap.before .paneHeader else IconGap.treeIndent r.depth)
     -- indent guides (VS Code's `onHover`)
     if overSide && !r.header && r.depth > 0 then
       for d in [0:r.depth] do
-        out := out.push (.rect (rr.x + IconGap.guideX d) rr.y 1 rr.h (s.theme.fgOr .indentGuide th.borderLine) 0 160)
+        out := out.push
+          (.rect (rr.x + IconGap.guideX d) rr.y 1 rr.h (s.theme.fgOr .indentGuide th.borderLine) 0
+            160)
     let cy := rr.y + (rr.h - 16) / 2
     if let some o := r.twistie then
-      if m.icons then out := out.push (.icon (if o then PxIcons.cpChevD else PxIcons.cpChevR) (x0 + (if r.header then 0 else IconGap.twistieGlyph)) cy 16 (s.theme.fgOr .iconFg fg))
-    let x1 := if r.header then x0 + IconGap.icon + IconGap.after m .paneHeader else x0 + IconGap.twistieBox
+      if m.icons then
+        out := out.push
+          (.icon
+            (if o then
+              PxIcons.cpChevD else
+                PxIcons.cpChevR)
+                  (x0 +
+                    (if r.header then 0 else IconGap.twistieGlyph)) cy 16 (s.theme.fgOr .iconFg fg))
+    let x1 := if r.header then
+      x0 + IconGap.icon + IconGap.after m .paneHeader else x0 + IconGap.twistieBox
     if let some (cp, c) := r.icon then
       if m.icons then out := out.push (.icon cp x1 cy 16 c)
-    let x2 := if r.icon.isSome then IconGap.labelX m .label x1 else if r.twistie.isNone && !r.header then rr.x + 20 else x1
+    let x2 := if r.icon.isSome then
+      IconGap.labelX m .label x1 else if r.twistie.isNone && !r.header then rr.x + 20 else x1
     let rightW := if r.right.isEmpty then 0 else m.widthPt 12 400 r.right + 12
     let room := rr.x + rr.w - min (rr.x + rr.w) (x2 + rightW + 8)
     let ty := rr.y + (rr.h - min rr.h (m.lineBox r.size)) / 2
     let lfg := if r.selected && focused then s.theme.fgOr .listActiveSel fg else r.fg
-    -- round 5 V7: the inline input (VS Code's explorer edit box: 20 high in the 22 row, the label's
+    -- the inline input (VS Code's explorer edit box: 20 high in the 22 row, the label's
     -- x to the row's end, `input.background`, a 1 point `focusBorder` outline, radius 4)
     if r.input then
       out := out ++ inputOps s (inputRect rr x2) r.label
       continue
-    -- round 5 V4: a message row (no icon, no twistie) wraps onto the empty row under it, as VS
-    -- Code's view messages wrap (VIS-022)
-    let msg := r.icon.isNone && r.twistie.isNone && !r.header && m.widthPt r.size r.weight r.label > room &&
+    -- a message row (no icon, no twistie) wraps onto the empty row under it, as VS
+    -- Code's view messages wrap
+    let msg :=
+      r.icon.isNone && r.twistie.isNone && !r.header && m.widthPt r.size r.weight r.label > room &&
       (rs[k + 1]?.any (·.label.isEmpty))
     if msg then
       let ws := r.label.splitOn " "
@@ -370,12 +477,15 @@ def sidebarOps (s : State) (p : PxLayout) (l : Layout := layout s) : Array Chrom
         n := n + 1
       let rest := " ".intercalate (ws.drop n)
       out := out.push (.text x2 ty first r.size lfg r.weight)
-      out := out.push (.text x2 (ty + VsM.rowH) (m.ellipsize r.size r.weight rest room) r.size lfg r.weight)
+      out := out.push
+        (.text x2 (ty + VsM.rowH) (m.ellipsize r.size r.weight rest room) r.size lfg r.weight)
     else
       out := out.push (.text x2 ty (m.ellipsize r.size r.weight r.label room) r.size lfg r.weight)
     if !r.right.isEmpty then
-      out := out.push (.text (rr.x + rr.w - rightW) (rr.y + (rr.h - min rr.h (m.lineBox 12)) / 2) r.right 12 r.rightFg)
-  -- round 5 V7: the input's validation message over the rows under it
+      out := out.push
+        (.text (rr.x + rr.w - rightW) (rr.y + (rr.h - min rr.h (m.lineBox 12)) / 2) r.right 12
+          r.rightFg)
+  -- the input's validation message over the rows under it
   if let some k := rs.findIdx? (·.input) then
     let rr := rowRectH p hdr k
     out := out ++ messageOps s (inputRect rr (inputX m rs[k]! rr))
@@ -384,7 +494,9 @@ def sidebarOps (s : State) (p : PxLayout) (l : Layout := layout s) : Array Chrom
     let b := openButton p
     out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .button th.accent.fg) 2)
     let t := "Open Folder"
-    out := out.push (.text (b.x + (b.w - min b.w (m.widthPt 13 400 t)) / 2) (b.y + (b.h - min b.h (m.lineBox 13)) / 2) t 13 (s.theme.fgOr .button (.rgb 255 255 255)))
+    out := out.push
+      (.text (b.x + (b.w - min b.w (m.widthPt 13 400 t)) / 2)
+        (b.y + (b.h - min b.h (m.lineBox 13)) / 2) t 13 (s.theme.fgOr .button (.rgb 255 255 255)))
   out := out.push .unclip
   return out
 where
@@ -398,17 +510,19 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
   | some p => activityOps s p ++ sidebarOps s p l
   | none => #[]
 
-/-- The cell a point in the side bar card stands for: its row's cell (the column by x; the Open Folder
-button its cell), the title or the empty rows `(cols, rows)`: no cell. `none` outside the card. -/
+/-- The cell a point in the side bar card stands for: its row's cell (the column by x; the Open
+Folder button its cell), the title or the empty rows `(cols, rows)`: no cell. `none` outside the
+card. -/
 def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (hdr : Array Bool := headerFlags s l) :
     Option (Nat × Nat) := do
   let p ← l.px
   if !p.sidebar.contains x y then none
   let nowhere := (s.cols, s.rows)
-  if s.tree.root.toString.isEmpty && (sidebarOps.openButton p).contains x y then return (l.sidebar.x + 2, l.sidebar.y)
+  if s.tree.root.toString.isEmpty && (sidebarOps.openButton p).contains x y then
+    return (l.sidebar.x + 2, l.sidebar.y)
   let top := p.sidebar.y + 1 + VsM.paneTitleH
   if y < top then return nowhere
-  -- round 5 V4: the rows' heights (headers 28)
+  -- the rows' heights (headers 28)
   let mut k := 0
   let mut y0 := top
   while k < l.sidebar.h do
@@ -417,14 +531,25 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (hdr : Array Bool :
     y0 := y0 + h
     k := k + 1
   if k ≥ l.sidebar.h then return nowhere
-  let col := min (l.sidebar.x + l.sidebar.w - min (l.sidebar.x + l.sidebar.w) 3) ((x - min x (p.sidebar.x + 1)) * 100 / max p.geom.cellW 1 + l.sidebar.x)
+  let col := min (l.sidebar.x + l.sidebar.w - min (l.sidebar.x + l.sidebar.w) 3)
+    ((x - min x (p.sidebar.x + 1)) * 100 / max p.geom.cellW 1 + l.sidebar.x)
   return (col, l.sidebar.y + k)
 
 /-- What a press at a point of the activity bar or the side bar's title does. -/
-inductive Act | cmd (c : Command) | pressPt (x y : Nat) | pressCell (col row : Nat)
+inductive Act
+  /-- Run the command `c`. -/
+  | cmd (c : Command)
+  /-- The press handled again at window point (`x`, `y`) (Source Control presses the status
+  bar's branch item). -/
+  | pressPt (x y : Nat)
+  /-- The press handled again on the reducer's cell (`col`, `row`). -/
+  | pressCell (col row : Nat)
 deriving Repr, BEq, Inhabited
 
-def actionAt? (s : State) (x y : Nat) (gitPt : Option (Nat × Nat)) (l : Layout := layout s) : Option Act := do
+/-- The action of a press at point (`x`, `y`) on the activity bar or the side bar's title; `none`
+elsewhere. `gitPt` is the point of the status bar's branch item, if shown. -/
+def actionAt? (s : State) (x y : Nat) (gitPt : Option (Nat × Nat)) (l : Layout := layout s) :
+    Option Act := do
   let p ← l.px
   if p.sidebar.contains x y && PxIcons.hovered { s with hoverPt := some (x, y) } (titleRect p) then
     let (c, _, _) ← (titleActions p).find? (·.2.2.contains x y)
@@ -435,7 +560,7 @@ def actionAt? (s : State) (x y : Nat) (gitPt : Option (Nat × Nat)) (l : Layout 
   | .search => return .cmd .findInFiles
   | .blueprint => return .cmd .blueprintOpenWeb
   | .scm => return match gitPt with | some (gx, gy) => .pressPt gx gy | none => .cmd .gitRefresh
-  | .settings => return .cmd .manageMenu  -- F-3 (QA8-304): a Manage menu beside the gear
+  | .settings => return .cmd .manageMenu  -- a Manage menu beside the gear
 
 /-- The named targets: `activity:<explorer|search|scm|blueprint|settings>`, `side.title`,
 `side.action:<newFile|newFolder|refresh>`, `tree:<row label>` (the shown rows; the root header as
@@ -446,7 +571,8 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
   if p.sidebar.isEmpty then return out
   out := out.push ("side.title", titleRect p)
   for (c, _, b) in titleActions p do
-    let k := match c with | .treeNewFile => "newFile" | .treeNewFolder => "newFolder" | _ => "refresh"
+    let k :=
+      match c with | .treeNewFile => "newFile" | .treeNewFolder => "newFolder" | _ => "refresh"
     out := out.push (s!"side.action:{k}", b)
   let rs := rows s l
   let hdr := rs.map (·.header)
@@ -454,7 +580,7 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
   let treeH := l.sidebar.h - orc.h
   for k in [0:rs.size] do
     let r := rs[k]!
-    -- round 5 V7: the inline name input
+    -- the inline name input
     if r.input then
       let rr := rowRectH p hdr k
       out := out.push ("tree.input", inputRect rr (inputX s.uiMetrics r rr))
@@ -462,7 +588,10 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
     if r.label.isEmpty then continue
     let n := r.label.map fun c => if c == ' ' then '_' else c
     let kind := if k < treeH then "tree" else if r.header then "section" else "outline"
-    out := out.push (if kind == "section" then ("section:outline", rowRectH p hdr k) else (s!"{kind}:{n}", rowRectH p hdr k))
+    out := out.push
+      (if kind ==
+        "section" then
+        ("section:outline", rowRectH p hdr k) else (s!"{kind}:{n}", rowRectH p hdr k))
   if s.tree.root.toString.isEmpty then out := out.push ("side.openFolder", sidebarOps.openButton p)
   return out
 

@@ -21,23 +21,23 @@ shortTitle := "UI.RunCore"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunCore +pending}
+{apiModule Ideil.UI.RunCore}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunCore-defs"
 %%%
 
-{apiDecl Ideil.UI.State.openFileItems +pending}
+{apiDecl Ideil.UI.State.openFileItems}
 
-{apiDecl Ideil.UI.State.openQuickPick +pending}
+{apiDecl Ideil.UI.State.openQuickPick}
 
-{apiDecl Ideil.UI.State.withInputRow +pending}
+{apiDecl Ideil.UI.State.withInputRow}
 
-{apiDecl Ideil.UI.State.toggleInfoview +pending}
+{apiDecl Ideil.UI.State.toggleInfoview}
 
-{apiDecl Ideil.UI.State.sidebarWidthBy +pending}
+{apiDecl Ideil.UI.State.sidebarWidthBy}
 
-{apiDecl Ideil.UI.State.deleteWord +pending}
+{apiDecl Ideil.UI.State.deleteWord}
 
-{apiDecl Ideil.UI.RunCore.handle +pending}
+{apiDecl Ideil.UI.RunCore.handle}

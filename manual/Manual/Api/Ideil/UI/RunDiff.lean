@@ -21,41 +21,37 @@ shortTitle := "UI.RunDiff"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunDiff +pending}
+{apiModule Ideil.UI.RunDiff}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunDiff-defs"
 %%%
 
-{apiDecl Ideil.UI.State.textLines +pending}
+{apiDecl Ideil.UI.State.textLines}
 
-{apiDecl Ideil.UI.State.diffDocPath +pending}
+{apiDecl Ideil.UI.State.diffDocPath}
 
-{apiDecl Ideil.UI.State.openDiffDoc +pending}
+{apiDecl Ideil.UI.State.openDiffDoc}
 
-{apiDecl Ideil.UI.State.gitDiffHead +pending}
+{apiDecl Ideil.UI.State.gitDiffHead}
 
-{apiDecl Ideil.UI.State.compareTitle +pending}
+{apiDecl Ideil.UI.State.compareTitle}
 
-{apiDecl Ideil.UI.State.compareWith +pending}
+{apiDecl Ideil.UI.State.compareWith}
 
-{apiDecl Ideil.UI.State.compareDiff +pending}
+{apiDecl Ideil.UI.State.compareDiff}
 
-{apiDecl Ideil.UI.State.compareAccept? +pending}
+{apiDecl Ideil.UI.State.compareAccept?}
 
-{apiDecl Ideil.UI.State.comparatorPair? +pending}
+{apiDecl Ideil.UI.State.comparatorPair?}
 
-{apiDecl Ideil.UI.State.auditUnavailable? +pending}
+{apiDecl Ideil.UI.State.auditUnavailable?}
 
-{apiDecl Ideil.UI.State.knownFile? +pending}
+{apiDecl Ideil.UI.State.knownFile?}
 
-{apiDecl Ideil.UI.State.noPairMessage +pending}
+{apiDecl Ideil.UI.State.noPairMessage}
 
-{apiDecl Ideil.UI.State.comparatorAudit +pending}
+{apiDecl Ideil.UI.State.comparatorAudit}
 
-{apiDecl Ideil.UI.State.auditVersion +pending}
-
-{apiDecl Ideil.UI.State.comparatorFinish +pending}
-
-{apiDecl Ideil.UI.RunDiff.handle +pending}
+{apiDecl Ideil.UI.RunDiff.handle}

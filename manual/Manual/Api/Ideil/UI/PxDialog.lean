@@ -21,52 +21,52 @@ shortTitle := "UI.PxDialog"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxDialog +pending}
+{apiModule Ideil.UI.PxDialog}
 
 # Types
 %%%
 tag := "api-Ideil.UI.PxDialog-types"
 %%%
 
-{apiDecl Ideil.UI.PxDialog.Geo +pending}
+{apiDecl Ideil.UI.PxDialog.Geo}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxDialog-defs"
 %%%
 
-{apiDecl Ideil.UI.PxDialog.font +pending}
+{apiDecl Ideil.UI.PxDialog.font}
 
-{apiDecl Ideil.UI.PxDialog.shadowOps +pending}
+{apiDecl Ideil.UI.PxDialog.shadowOps}
 
-{apiDecl Ideil.UI.PxDialog.geo? +pending}
+{apiDecl Ideil.UI.PxDialog.geo?}
 
-{apiDecl Ideil.UI.PxDialog.dialogOps +pending}
+{apiDecl Ideil.UI.PxDialog.dialogOps}
 
-{apiDecl Ideil.UI.PxDialog.cellAt? +pending}
+{apiDecl Ideil.UI.PxDialog.cellAt?}
 
-{apiDecl Ideil.UI.PxDialog.severityOf +pending}
+{apiDecl Ideil.UI.PxDialog.severityOf}
 
-{apiDecl Ideil.UI.PxDialog.toastLines +pending}
+{apiDecl Ideil.UI.PxDialog.toastLines}
 
-{apiDecl Ideil.UI.PxDialog.stackMs +pending}
+{apiDecl Ideil.UI.PxDialog.stackMs}
 
-{apiDecl Ideil.UI.PxDialog.stackMax +pending}
+{apiDecl Ideil.UI.PxDialog.stackMax}
 
-{apiDecl Ideil.UI.PxDialog.stackMinShown +pending}
+{apiDecl Ideil.UI.PxDialog.stackMinShown}
 
-{apiDecl Ideil.UI.PxDialog.toasts +pending}
+{apiDecl Ideil.UI.PxDialog.toasts}
 
-{apiDecl Ideil.UI.PxDialog.toast? +pending}
+{apiDecl Ideil.UI.PxDialog.toast?}
 
-{apiDecl Ideil.UI.PxDialog.closeBox +pending}
+{apiDecl Ideil.UI.PxDialog.closeBox}
 
-{apiDecl Ideil.UI.PxDialog.toastOps +pending}
+{apiDecl Ideil.UI.PxDialog.toastOps}
 
-{apiDecl Ideil.UI.PxDialog.noteMessage +pending}
+{apiDecl Ideil.UI.PxDialog.noteMessage}
 
-{apiDecl Ideil.UI.PxDialog.toastExpired +pending}
+{apiDecl Ideil.UI.PxDialog.toastExpired}
 
-{apiDecl Ideil.UI.PxDialog.toastEvents +pending}
+{apiDecl Ideil.UI.PxDialog.toastEvents}
 
-{apiDecl Ideil.UI.PxDialog.targets +pending}
+{apiDecl Ideil.UI.PxDialog.targets}

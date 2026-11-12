@@ -21,36 +21,36 @@ shortTitle := "UI.PxWelcome"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxWelcome +pending}
+{apiModule Ideil.UI.PxWelcome}
 
 # Types
 %%%
 tag := "api-Ideil.UI.PxWelcome-types"
 %%%
 
-{apiDecl Ideil.UI.PxWelcome.Placed +pending}
+{apiDecl Ideil.UI.PxWelcome.Placed}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxWelcome-defs"
 %%%
 
-{apiDecl Ideil.UI.PxWelcome.rowH +pending}
+{apiDecl Ideil.UI.PxWelcome.rowH}
 
-{apiDecl Ideil.UI.PxWelcome.logoPt +pending}
+{apiDecl Ideil.UI.PxWelcome.logoPt}
 
-{apiDecl Ideil.UI.PxWelcome.logoPad +pending}
+{apiDecl Ideil.UI.PxWelcome.logoPad}
 
-{apiDecl Ideil.UI.PxWelcome.logoShift +pending}
+{apiDecl Ideil.UI.PxWelcome.logoShift}
 
-{apiDecl Ideil.UI.PxWelcome.logoMinW +pending}
+{apiDecl Ideil.UI.PxWelcome.logoMinW}
 
-{apiDecl Ideil.UI.PxWelcome.area? +pending}
+{apiDecl Ideil.UI.PxWelcome.area?}
 
-{apiDecl Ideil.UI.PxWelcome.placed +pending}
+{apiDecl Ideil.UI.PxWelcome.placed}
 
-{apiDecl Ideil.UI.PxWelcome.iconOf +pending}
+{apiDecl Ideil.UI.PxWelcome.iconOf}
 
-{apiDecl Ideil.UI.PxWelcome.ops +pending}
+{apiDecl Ideil.UI.PxWelcome.ops}
 
-{apiDecl Ideil.UI.PxWelcome.cellAt? +pending}
+{apiDecl Ideil.UI.PxWelcome.cellAt?}

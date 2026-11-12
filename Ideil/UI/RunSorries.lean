@@ -1,13 +1,16 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunCore
 import Ideil.UI.Sorries
 
 /-!
-# Sorry tracker: the reducer side (round 4 B5)
+# Sorry tracker: the reducer side
 
 A list tab of the bottom panel (`PanelTab.sorries`; rows are `AuditRow`s, Enter / a click jumps,
 `[Refresh]` is the button row), reached from the palette, the Blueprint menu's last group and the
-status item `? N sorries`. (Round 4 B5's blueprint work queue went with B7: `Blueprint: Ready to
-Prove` opens the site's own page, `Ideil/UI/RunWebJump.lean`.)
+status item `? N sorries`.
 
 * `Lean: Sorry Tracker` (`sorryTracker`): the Sorries tab shows the rows merged from the open
   buffers and the last disk scan at once (`Sorries.mergeSorries`), then a scan job runs
@@ -24,30 +27,38 @@ open Ideil.Core Ideil.Term
 
 namespace RunSorries
 
+/-- The status message while the disk scan runs. -/
 def scanningMsg : String := "Scanning the project for sorry…"
 
 end RunSorries
 
 namespace State
 
-/-! ## Sorry tracker -/
+/-! ### Sorry tracker -/
 
 /-- The rows from the buffers and the last disk scan; the Sorries tab follows when the tracker
 is in use. -/
 def sorryRecompute (s : State) : State :=
   let rows := Sorries.mergeSorries s.tree.rootOrCwd s.tree.cwd s.sorries.disk s.allDocs
   let s := { s with sorries := { s.sorries with rows } }
-  if s.sorries.wanted then { s with panel := { s.panel with sorryRows := rows, sorrySel := min s.panel.sorrySel (rows.size - 1) } } else s
+  if s.sorries.wanted then
+    { s with panel :=
+               { s.panel with sorryRows := rows,
+                              sorrySel := min s.panel.sorrySel (rows.size - 1) } } else s
 
-/-- Start a disk scan. -/
+/-- Start a disk scan of the project (`say`: with the status message). -/
 def startSorryScan (s : State) (say : Bool := true) : State × Array Cmd :=
   let root := s.tree.rootOrCwd
   ({ s with sorries := { s.sorries with pending := true, root := root.toString },
-            message := if say then RunSorries.scanningMsg else s.message }, #[.io (.scanSorries root)])
+            message := if say then
+              RunSorries.scanningMsg else s.message }, #[.io (.scanSorries root)])
 
-/-- `Lean: Sorry Tracker` (and the tab's `[Refresh]`): show the tab with what is known, then scan. -/
+/-- `Lean: Sorry Tracker` (and the tab's `[Refresh]`): show the tab with what is known, then scan.
+-/
 def openSorryTracker (s : State) : State × Array Cmd :=
-  let s := { s with sorries := { s.sorries with wanted := true }, build := { s.build with visible := true } }
+  let s :=
+    { s with sorries := { s.sorries with wanted := true },
+             build := { s.build with visible := true } }
   let s := s.sorryRecompute
   let s := { s with panel := s.panel.setList .sorries s.sorries.rows, focus := .panel }
   s.startSorryScan
@@ -62,8 +73,8 @@ def sorriesMsg (s : State) (root : System.FilePath) (hits : Array SorryHit) : St
       s!"{n} {if n == 1 then "sorry" else "sorries"} in the project" else s.message
   s.say msg
 
-/-- Update hook (`State.update`, after `comparatorKick`): a save or F5 on the Sorries tab re-scans
-while the tracker is in use (the buffers are merged again at once). -/
+/-- The update hook (`State.update`, after `comparatorKick`): a save, or F5 on the Sorries tab,
+re-scans while the tracker is in use (the buffers are merged again at once). -/
 def b5Kick (s : State) (e : Event) (cmds : Array Cmd) : State × Array Cmd := Id.run do
   let mut s := s
   let mut out : Array Cmd := #[]
@@ -84,6 +95,7 @@ end State
 
 namespace RunSorries
 
+/-- Lean: Sorry Tracker; `none` for the other commands. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c, s with
   | .sorryTracker, s => some s.openSorryTracker

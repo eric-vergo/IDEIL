@@ -21,106 +21,106 @@ shortTitle := "UI.ThemeSpec"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.ThemeSpec +pending}
+{apiModule Ideil.UI.ThemeSpec}
 
 # Types
 %%%
 tag := "api-Ideil.UI.ThemeSpec-types"
 %%%
 
-{apiDecl Ideil.UI.ThemeSpec +pending}
+{apiDecl Ideil.UI.ThemeSpec}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.ThemeSpec-defs"
 %%%
 
-{apiDecl Ideil.UI.ThemeSpec.get? +pending}
+{apiDecl Ideil.UI.ThemeSpec.get?}
 
-{apiDecl Ideil.UI.ThemeSpec.set +pending}
+{apiDecl Ideil.UI.ThemeSpec.set}
 
-{apiDecl Ideil.UI.ThemeSpec.overlay +pending}
+{apiDecl Ideil.UI.ThemeSpec.overlay}
 
-{apiDecl Ideil.UI.ThemeSpec.isComplete +pending}
+{apiDecl Ideil.UI.ThemeSpec.isComplete}
 
-{apiDecl Ideil.UI.ThemeSpec.themeSlot? +pending}
+{apiDecl Ideil.UI.ThemeSpec.themeSlot?}
 
-{apiDecl Ideil.UI.ThemeSpec.hexBytes? +pending}
+{apiDecl Ideil.UI.ThemeSpec.hexBytes?}
 
-{apiDecl Ideil.UI.ThemeVsCode.blend +pending}
+{apiDecl Ideil.UI.ThemeVsCode.blend}
 
-{apiDecl Ideil.UI.ThemeVsCode.Row.style +pending}
+{apiDecl Ideil.UI.ThemeVsCode.Row.style}
 
-{apiDecl Ideil.UI.ThemeVsCode.rowOf? +pending}
+{apiDecl Ideil.UI.ThemeVsCode.rowOf?}
 
-{apiDecl Ideil.UI.ThemeVsCode.colorCell +pending}
+{apiDecl Ideil.UI.ThemeVsCode.colorCell}
 
-{apiDecl Ideil.UI.ThemeVsCode.markdown +pending}
+{apiDecl Ideil.UI.ThemeVsCode.markdown}
 
-{apiDecl Ideil.UI.ThemeSpec.legacyGui +pending}
+{apiDecl Ideil.UI.ThemeSpec.legacyGui}
 
-{apiDecl Ideil.UI.ThemeSpec.v2Extras +pending}
+{apiDecl Ideil.UI.ThemeSpec.v2Extras}
 
-{apiDecl Ideil.UI.ThemeSpec.darkExtras +pending}
+{apiDecl Ideil.UI.ThemeSpec.darkExtras}
 
-{apiDecl Ideil.UI.ThemeSpec.extras16 +pending}
+{apiDecl Ideil.UI.ThemeSpec.extras16}
 
-{apiDecl Ideil.UI.ThemeSpec.ofTheme +pending}
+{apiDecl Ideil.UI.ThemeSpec.ofTheme}
 
-{apiDecl Ideil.UI.ThemeSpec.darkPlus +pending}
+{apiDecl Ideil.UI.ThemeSpec.darkPlus}
 
-{apiDecl Ideil.UI.ThemeSpec.darkPlusGui +pending}
+{apiDecl Ideil.UI.ThemeSpec.darkPlusGui}
 
-{apiDecl Ideil.UI.ThemeSpec.guiOverlay +pending}
+{apiDecl Ideil.UI.ThemeSpec.guiOverlay}
 
-{apiDecl Ideil.UI.ThemeSpec.dark16 +pending}
+{apiDecl Ideil.UI.ThemeSpec.dark16}
 
-{apiDecl Ideil.UI.ThemeSpec.light +pending}
+{apiDecl Ideil.UI.ThemeSpec.light}
 
-{apiDecl Ideil.UI.ThemeSpec.ofRows +pending}
+{apiDecl Ideil.UI.ThemeSpec.ofRows}
 
-{apiDecl Ideil.UI.ThemeSpec.dark2026 +pending}
+{apiDecl Ideil.UI.ThemeSpec.dark2026}
 
-{apiDecl Ideil.UI.ThemeSpec.darkModern +pending}
+{apiDecl Ideil.UI.ThemeSpec.darkModern}
 
-{apiDecl Ideil.UI.ThemeSpec.light2026 +pending}
+{apiDecl Ideil.UI.ThemeSpec.light2026}
 
-{apiDecl Ideil.UI.ThemeSpec.termOverlaySlots +pending}
+{apiDecl Ideil.UI.ThemeSpec.termOverlaySlots}
 
-{apiDecl Ideil.UI.ThemeSpec.dark2026Term +pending}
+{apiDecl Ideil.UI.ThemeSpec.dark2026Term}
 
-{apiDecl Ideil.UI.ThemeSpec.presets +pending}
+{apiDecl Ideil.UI.ThemeSpec.presets}
 
-{apiDecl Ideil.UI.ThemeSpec.get +pending}
+{apiDecl Ideil.UI.ThemeSpec.get}
 
-{apiDecl Ideil.UI.ThemeSpec.complete +pending}
+{apiDecl Ideil.UI.ThemeSpec.complete}
 
-{apiDecl Ideil.UI.ThemeSpec.colorStr +pending}
+{apiDecl Ideil.UI.ThemeSpec.colorStr}
 
-{apiDecl Ideil.UI.ThemeSpec.parseColor? +pending}
+{apiDecl Ideil.UI.ThemeSpec.parseColor?}
 
-{apiDecl Ideil.UI.ThemeSpec.styleStr +pending}
+{apiDecl Ideil.UI.ThemeSpec.styleStr}
 
-{apiDecl Ideil.UI.ThemeSpec.parseStyle +pending}
+{apiDecl Ideil.UI.ThemeSpec.parseStyle}
 
-{apiDecl Ideil.UI.ThemeSpec.parseStyle? +pending}
+{apiDecl Ideil.UI.ThemeSpec.parseStyle?}
 
-{apiDecl Ideil.UI.ThemeSpec.toLines +pending}
+{apiDecl Ideil.UI.ThemeSpec.toLines}
 
-{apiDecl Ideil.UI.ThemeSpec.ofLines +pending}
+{apiDecl Ideil.UI.ThemeSpec.ofLines}
 
-{apiDecl Ideil.UI.ThemeSpec.ofLinesReport +pending}
+{apiDecl Ideil.UI.ThemeSpec.ofLinesReport}
 
-{apiDecl Ideil.UI.ThemeSpec.ofTextReport +pending}
+{apiDecl Ideil.UI.ThemeSpec.ofTextReport}
 
-{apiDecl Ideil.UI.ThemeSpec.toText +pending}
+{apiDecl Ideil.UI.ThemeSpec.toText}
 
-{apiDecl Ideil.UI.ThemeSpec.ofText +pending}
+{apiDecl Ideil.UI.ThemeSpec.ofText}
 
-{apiDecl Ideil.UI.ThemeSpec.badLinesMessage +pending}
+{apiDecl Ideil.UI.ThemeSpec.badLinesMessage}
 
-{apiDecl Ideil.UI.Theme.ofSpec +pending}
+{apiDecl Ideil.UI.Theme.ofSpec}
 
-{apiDecl Ideil.Term.Screen.fillDefaults +pending}
+{apiDecl Ideil.Term.Screen.fillDefaults}
 
-{apiDecl Ideil.UI.ThemeSlot.ofToken +pending}
+{apiDecl Ideil.UI.ThemeSlot.ofToken}

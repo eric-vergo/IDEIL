@@ -21,44 +21,40 @@ shortTitle := "UI.RunTreeOps"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunTreeOps +pending}
+{apiModule Ideil.UI.RunTreeOps}
 
 # Types
 %%%
 tag := "api-Ideil.UI.RunTreeOps-types"
 %%%
 
-{apiDecl Ideil.UI.State.TreeInline +pending}
+{apiDecl Ideil.UI.State.TreeInline}
 
-{apiDecl Ideil.UI.State.InlinePress +pending}
+{apiDecl Ideil.UI.State.InlinePress}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunTreeOps-defs"
 %%%
 
-{apiDecl Ideil.UI.State.treeTarget? +pending}
+{apiDecl Ideil.UI.State.treeTarget?}
 
-{apiDecl Ideil.UI.State.treeDirOf +pending}
+{apiDecl Ideil.UI.State.treeDirOf}
 
-{apiDecl Ideil.UI.State.treeNameCheck +pending}
+{apiDecl Ideil.UI.State.treeNameCheck}
 
-{apiDecl Ideil.UI.State.treeInlineAt? +pending}
+{apiDecl Ideil.UI.State.treeInlineAt?}
 
-{apiDecl Ideil.UI.State.treeInline? +pending}
+{apiDecl Ideil.UI.State.treeInline?}
 
-{apiDecl Ideil.UI.State.treeInlineMessage? +pending}
+{apiDecl Ideil.UI.State.treeInlineMessage?}
 
-{apiDecl Ideil.UI.State.treeInlineMsg? +pending}
+{apiDecl Ideil.UI.State.treeInlineMsg?}
 
-{apiDecl Ideil.UI.State.treeInlineMouse? +pending}
+{apiDecl Ideil.UI.State.treeInlineMouse?}
 
-{apiDecl Ideil.UI.State.treeOpLabel +pending}
+{apiDecl Ideil.UI.State.treeOpLabel}
 
-{apiDecl Ideil.UI.State.treeOpPrompt +pending}
+{apiDecl Ideil.UI.State.treeOpPrompt}
 
-{apiDecl Ideil.UI.State.treeNewDefault +pending}
-
-{apiDecl Ideil.UI.State.treeNewPrompt +pending}
-
-{apiDecl Ideil.UI.RunTreeOps.handle +pending}
+{apiDecl Ideil.UI.RunTreeOps.handle}

@@ -21,50 +21,50 @@ shortTitle := "UI.PxPanel"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxPanel +pending}
+{apiModule Ideil.UI.PxPanel}
 
 # Types
 %%%
 tag := "api-Ideil.UI.PxPanel-types"
 %%%
 
-{apiDecl Ideil.UI.PxPanel.Pill +pending}
+{apiDecl Ideil.UI.PxPanel.Pill}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxPanel-defs"
 %%%
 
-{apiDecl Ideil.UI.PxPanel.font +pending}
+{apiDecl Ideil.UI.PxPanel.font}
 
-{apiDecl Ideil.UI.PxPanel.cpAdd +pending}
+{apiDecl Ideil.UI.PxPanel.cpAdd}
 
-{apiDecl Ideil.UI.PxPanel.cpMax +pending}
+{apiDecl Ideil.UI.PxPanel.cpMax}
 
-{apiDecl Ideil.UI.PxPanel.cpRestore +pending}
+{apiDecl Ideil.UI.PxPanel.cpRestore}
 
-{apiDecl Ideil.UI.PxPanel.splitCount +pending}
+{apiDecl Ideil.UI.PxPanel.splitCount}
 
-{apiDecl Ideil.UI.PxPanel.header +pending}
+{apiDecl Ideil.UI.PxPanel.header}
 
-{apiDecl Ideil.UI.PxPanel.pills +pending}
+{apiDecl Ideil.UI.PxPanel.pills}
 
-{apiDecl Ideil.UI.PxPanel.actions +pending}
+{apiDecl Ideil.UI.PxPanel.actions}
 
-{apiDecl Ideil.UI.PxPanel.bodyButtons +pending}
+{apiDecl Ideil.UI.PxPanel.bodyButtons}
 
-{apiDecl Ideil.UI.PxPanel.emptyOps +pending}
+{apiDecl Ideil.UI.PxPanel.emptyOps}
 
-{apiDecl Ideil.UI.PxPanel.bodyRect +pending}
+{apiDecl Ideil.UI.PxPanel.bodyRect}
 
-{apiDecl Ideil.UI.PxPanel.problemWindow +pending}
+{apiDecl Ideil.UI.PxPanel.problemWindow}
 
-{apiDecl Ideil.UI.PxPanel.problemOps +pending}
+{apiDecl Ideil.UI.PxPanel.problemOps}
 
-{apiDecl Ideil.UI.PxPanel.ops +pending}
+{apiDecl Ideil.UI.PxPanel.ops}
 
-{apiDecl Ideil.UI.PxPanel.freeCell +pending}
+{apiDecl Ideil.UI.PxPanel.freeCell}
 
-{apiDecl Ideil.UI.PxPanel.cellAt? +pending}
+{apiDecl Ideil.UI.PxPanel.cellAt?}
 
-{apiDecl Ideil.UI.PxPanel.targets +pending}
+{apiDecl Ideil.UI.PxPanel.targets}

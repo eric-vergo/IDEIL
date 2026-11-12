@@ -21,44 +21,42 @@ shortTitle := "UI.RunWebJump"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunWebJump +pending}
+{apiModule Ideil.UI.RunWebJump}
 
 # Types
 %%%
 tag := "api-Ideil.UI.RunWebJump-types"
 %%%
 
-{apiDecl Ideil.UI.RunWebJump.Jump +pending}
+{apiDecl Ideil.UI.RunWebJump.Jump}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunWebJump-defs"
 %%%
 
-{apiDecl Ideil.UI.RunWebJump.pctDecode +pending}
+{apiDecl Ideil.UI.RunWebJump.pctDecode}
 
-{apiDecl Ideil.UI.RunWebJump.sourcePos? +pending}
+{apiDecl Ideil.UI.RunWebJump.sourcePos?}
 
-{apiDecl Ideil.UI.RunWebJump.parse? +pending}
+{apiDecl Ideil.UI.RunWebJump.parse?}
 
-{apiDecl Ideil.UI.RunWebJump.sitePage? +pending}
+{apiDecl Ideil.UI.RunWebJump.sitePage?}
 
-{apiDecl Ideil.UI.RunWebJump.noDeclMsg +pending}
+{apiDecl Ideil.UI.RunWebJump.noDeclMsg}
 
-{apiDecl Ideil.UI.RunWebJump.pickTitle +pending}
+{apiDecl Ideil.UI.RunWebJump.pickTitle}
 
-{apiDecl Ideil.UI.RunWebJump.noReadyMsg +pending}
+{apiDecl Ideil.UI.RunWebJump.noReadyMsg}
 
-{apiDecl Ideil.UI.RunWebJump.nodeUrl +pending}
+{apiDecl Ideil.UI.RunWebJump.nodeUrl}
 
-{apiDecl Ideil.UI.State.bpRoot +pending}
+{apiDecl Ideil.UI.State.bpRoot}
 
-{apiDecl Ideil.UI.State.declFoundMsg +pending}
+{apiDecl Ideil.UI.State.declFoundMsg}
 
-{apiDecl Ideil.UI.State.toOtherGroupForJump +pending}
+{apiDecl Ideil.UI.State.toOtherGroupForJump}
 
-{apiDecl Ideil.UI.State.jumpToDecl +pending}
+{apiDecl Ideil.UI.State.jumpToDecl}
 
-{apiDecl Ideil.UI.State.webJump +pending}
-
-{apiDecl Ideil.UI.RunWebJump.handle +pending}
+{apiDecl Ideil.UI.RunWebJump.handle}

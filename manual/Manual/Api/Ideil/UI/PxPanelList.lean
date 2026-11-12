@@ -21,54 +21,54 @@ shortTitle := "UI.PxPanelList"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxPanelList +pending}
+{apiModule Ideil.UI.PxPanelList}
 
 # Types
 %%%
 tag := "api-Ideil.UI.PxPanelList-types"
 %%%
 
-{apiDecl Ideil.UI.PxPanelList.DRow +pending}
+{apiDecl Ideil.UI.PxPanelList.DRow}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxPanelList-defs"
 %%%
 
-{apiDecl Ideil.UI.PxPanelList.font +pending}
+{apiDecl Ideil.UI.PxPanelList.font}
 
-{apiDecl Ideil.UI.PxPanelList.drows +pending}
+{apiDecl Ideil.UI.PxPanelList.drows}
 
-{apiDecl Ideil.UI.PxPanelList.itemCount +pending}
+{apiDecl Ideil.UI.PxPanelList.itemCount}
 
-{apiDecl Ideil.UI.PxPanelList.isList +pending}
+{apiDecl Ideil.UI.PxPanelList.isList}
 
-{apiDecl Ideil.UI.PxPanelList.DRow.item? +pending}
+{apiDecl Ideil.UI.PxPanelList.DRow.item?}
 
-{apiDecl Ideil.UI.PxPanelList.window +pending}
+{apiDecl Ideil.UI.PxPanelList.window}
 
-{apiDecl Ideil.UI.PxPanelList.cellRow? +pending}
+{apiDecl Ideil.UI.PxPanelList.cellRow?}
 
-{apiDecl Ideil.UI.PxPanelList.identLen +pending}
+{apiDecl Ideil.UI.PxPanelList.identLen}
 
-{apiDecl Ideil.UI.PxPanelList.glyphIcon +pending}
+{apiDecl Ideil.UI.PxPanelList.glyphIcon}
 
-{apiDecl Ideil.UI.PxPanelList.rowAt? +pending}
+{apiDecl Ideil.UI.PxPanelList.rowAt?}
 
-{apiDecl Ideil.UI.PxPanelList.ops +pending}
+{apiDecl Ideil.UI.PxPanelList.ops}
 
-{apiDecl Ideil.UI.PxPanelList.messageOps +pending}
+{apiDecl Ideil.UI.PxPanelList.messageOps}
 
-{apiDecl Ideil.UI.PxPanelList.scratchOps +pending}
+{apiDecl Ideil.UI.PxPanelList.scratchOps}
 
-{apiDecl Ideil.UI.PxPanelList.buildLinks +pending}
+{apiDecl Ideil.UI.PxPanelList.buildLinks}
 
-{apiDecl Ideil.UI.PxPanelList.linkOps +pending}
+{apiDecl Ideil.UI.PxPanelList.linkOps}
 
-{apiDecl Ideil.UI.PxPanelList.allOps +pending}
+{apiDecl Ideil.UI.PxPanelList.allOps}
 
-{apiDecl Ideil.UI.PxPanelList.cellAt? +pending}
+{apiDecl Ideil.UI.PxPanelList.cellAt?}
 
-{apiDecl Ideil.UI.PxPanelList.twistieEvents +pending}
+{apiDecl Ideil.UI.PxPanelList.twistieEvents}
 
-{apiDecl Ideil.UI.PxPanelList.targets +pending}
+{apiDecl Ideil.UI.PxPanelList.targets}

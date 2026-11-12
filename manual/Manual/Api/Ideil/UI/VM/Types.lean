@@ -21,56 +21,56 @@ shortTitle := "UI.VM.Types"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.VM.Types +pending}
+{apiModule Ideil.UI.VM.Types}
 
 # Types
 %%%
 tag := "api-Ideil.UI.VM.Types-types"
 %%%
 
-{apiDecl Ideil.UI.VM.Surface +pending}
+{apiDecl Ideil.UI.VM.Surface}
 
-{apiDecl Ideil.UI.VM.PointHit +pending}
+{apiDecl Ideil.UI.VM.PointHit}
 
-{apiDecl Ideil.UI.VM.Answer +pending}
+{apiDecl Ideil.UI.VM.Answer}
 
-{apiDecl Ideil.UI.VM.Action +pending}
+{apiDecl Ideil.UI.VM.Action}
 
-{apiDecl Ideil.UI.VM.Named +pending}
+{apiDecl Ideil.UI.VM.Named}
 
-{apiDecl Ideil.UI.VM.Layer +pending}
+{apiDecl Ideil.UI.VM.Layer}
 
-{apiDecl Ideil.UI.VM.ActionLayer +pending}
+{apiDecl Ideil.UI.VM.ActionLayer}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.VM.Types-defs"
 %%%
 
-{apiDecl Ideil.UI.VM.PointHit.toCell +pending}
+{apiDecl Ideil.UI.VM.PointHit.toCell}
 
-{apiDecl Ideil.UI.VM.PointHit.ofCell +pending}
+{apiDecl Ideil.UI.VM.PointHit.ofCell}
 
-{apiDecl Ideil.UI.VM.Hits +pending}
+{apiDecl Ideil.UI.VM.Hits}
 
-{apiDecl Ideil.UI.VM.CellHits +pending}
+{apiDecl Ideil.UI.VM.CellHits}
 
-{apiDecl Ideil.UI.VM.Hits.at? +pending}
+{apiDecl Ideil.UI.VM.Hits.at?}
 
-{apiDecl Ideil.UI.VM.Hits.get? +pending}
+{apiDecl Ideil.UI.VM.Hits.get?}
 
-{apiDecl Ideil.UI.VM.Hits.hover? +pending}
+{apiDecl Ideil.UI.VM.Hits.hover?}
 
-{apiDecl Ideil.UI.VM.CellHits.at? +pending}
+{apiDecl Ideil.UI.VM.CellHits.at?}
 
-{apiDecl Ideil.UI.VM.CellHits.get? +pending}
+{apiDecl Ideil.UI.VM.CellHits.get?}
 
-{apiDecl Ideil.UI.VM.CellHits.lift +pending}
+{apiDecl Ideil.UI.VM.CellHits.lift}
 
-{apiDecl Ideil.UI.VM.Hits.named +pending}
+{apiDecl Ideil.UI.VM.Hits.named}
 
-{apiDecl Ideil.UI.VM.Layer.ofHits +pending}
+{apiDecl Ideil.UI.VM.Layer.ofHits}
 
-{apiDecl Ideil.UI.VM.Layer.modal +pending}
+{apiDecl Ideil.UI.VM.Layer.modal}
 
-{apiDecl Ideil.UI.VM.Layer.ofCellAt +pending}
+{apiDecl Ideil.UI.VM.Layer.ofCellAt}

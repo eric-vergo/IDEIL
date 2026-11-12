@@ -21,34 +21,34 @@ shortTitle := "UI.PxCrumbs"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxCrumbs +pending}
+{apiModule Ideil.UI.PxCrumbs}
 
 # Types
 %%%
 tag := "api-Ideil.UI.PxCrumbs-types"
 %%%
 
-{apiDecl Ideil.UI.PxCrumbs.Seg +pending}
+{apiDecl Ideil.UI.PxCrumbs.Seg}
 
-{apiDecl Ideil.UI.PxCrumbs.Bar +pending}
+{apiDecl Ideil.UI.PxCrumbs.Bar}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxCrumbs-defs"
 %%%
 
-{apiDecl Ideil.UI.PxCrumbs.font +pending}
+{apiDecl Ideil.UI.PxCrumbs.font}
 
-{apiDecl Ideil.UI.PxCrumbs.cpSep +pending}
+{apiDecl Ideil.UI.PxCrumbs.cpSep}
 
-{apiDecl Ideil.UI.PxCrumbs.cpSymbol +pending}
+{apiDecl Ideil.UI.PxCrumbs.cpSymbol}
 
-{apiDecl Ideil.UI.PxCrumbs.place +pending}
+{apiDecl Ideil.UI.PxCrumbs.place}
 
-{apiDecl Ideil.UI.PxCrumbs.bars +pending}
+{apiDecl Ideil.UI.PxCrumbs.bars}
 
-{apiDecl Ideil.UI.PxCrumbs.ops +pending}
+{apiDecl Ideil.UI.PxCrumbs.ops}
 
-{apiDecl Ideil.UI.PxCrumbs.cellAt? +pending}
+{apiDecl Ideil.UI.PxCrumbs.cellAt?}
 
-{apiDecl Ideil.UI.PxCrumbs.targets +pending}
+{apiDecl Ideil.UI.PxCrumbs.targets}

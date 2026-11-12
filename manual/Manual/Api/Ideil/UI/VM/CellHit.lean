@@ -21,22 +21,22 @@ shortTitle := "UI.VM.CellHit"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.VM.CellHit +pending}
+{apiModule Ideil.UI.VM.CellHit}
 
 # Types
 %%%
 tag := "api-Ideil.UI.VM.CellHit-types"
 %%%
 
-{apiDecl Ideil.UI.VM.CellHit.Target +pending}
+{apiDecl Ideil.UI.VM.CellHit.Target}
 
-{apiDecl Ideil.UI.VM.CellHit.CellMap +pending}
+{apiDecl Ideil.UI.VM.CellHit.CellMap}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.VM.CellHit-defs"
 %%%
 
-{apiDecl Ideil.UI.VM.CellHit.CellMap.of +pending}
+{apiDecl Ideil.UI.VM.CellHit.CellMap.of}
 
-{apiDecl Ideil.UI.VM.CellHit.CellMap.targetAt? +pending}
+{apiDecl Ideil.UI.VM.CellHit.CellMap.targetAt?}

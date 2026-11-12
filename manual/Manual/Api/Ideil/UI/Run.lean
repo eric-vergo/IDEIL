@@ -21,11 +21,11 @@ shortTitle := "UI.Run"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Run +pending}
+{apiModule Ideil.UI.Run}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Run-defs"
 %%%
 
-{apiDecl Ideil.UI.CommandHandler +pending}
+{apiDecl Ideil.UI.CommandHandler}

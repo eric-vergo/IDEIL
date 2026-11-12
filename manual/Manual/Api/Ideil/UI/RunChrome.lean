@@ -21,58 +21,58 @@ shortTitle := "UI.RunChrome"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunChrome +pending}
+{apiModule Ideil.UI.RunChrome}
 
 # Types
 %%%
 tag := "api-Ideil.UI.RunChrome-types"
 %%%
 
-{apiDecl Ideil.UI.RunChrome.StatusHit +pending}
+{apiDecl Ideil.UI.RunChrome.StatusHit}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunChrome-defs"
 %%%
 
-{apiDecl Ideil.UI.RunChrome.retryMs +pending}
+{apiDecl Ideil.UI.RunChrome.retryMs}
 
-{apiDecl Ideil.UI.RunChrome.synBigLines +pending}
+{apiDecl Ideil.UI.RunChrome.synBigLines}
 
-{apiDecl Ideil.UI.RunChrome.synThrottleMs +pending}
+{apiDecl Ideil.UI.RunChrome.synThrottleMs}
 
-{apiDecl Ideil.UI.RunChrome.synKick +pending}
+{apiDecl Ideil.UI.RunChrome.synKick}
 
-{apiDecl Ideil.UI.RunChrome.kick +pending}
+{apiDecl Ideil.UI.RunChrome.kick}
 
-{apiDecl Ideil.UI.RunChrome.findSub +pending}
+{apiDecl Ideil.UI.RunChrome.findSub}
 
-{apiDecl Ideil.UI.RunChrome.findSubLast +pending}
+{apiDecl Ideil.UI.RunChrome.findSubLast}
 
-{apiDecl Ideil.UI.RunChrome.langItemCols +pending}
+{apiDecl Ideil.UI.RunChrome.langItemCols}
 
-{apiDecl Ideil.UI.RunChrome.blueprintItemCols +pending}
+{apiDecl Ideil.UI.RunChrome.blueprintItemCols}
 
-{apiDecl Ideil.UI.RunChrome.sorryItemCols +pending}
+{apiDecl Ideil.UI.RunChrome.sorryItemCols}
 
-{apiDecl Ideil.UI.RunChrome.statusRanges +pending}
+{apiDecl Ideil.UI.RunChrome.statusRanges}
 
-{apiDecl Ideil.UI.RunChrome.statusHitIn +pending}
+{apiDecl Ideil.UI.RunChrome.statusHitIn}
 
-{apiDecl Ideil.UI.RunChrome.statusHit +pending}
+{apiDecl Ideil.UI.RunChrome.statusHit}
 
-{apiDecl Ideil.UI.RunChrome.statusHitM +pending}
+{apiDecl Ideil.UI.RunChrome.statusHitM}
 
-{apiDecl Ideil.UI.RunChrome.panelButtonAt +pending}
+{apiDecl Ideil.UI.RunChrome.panelButtonAt}
 
-{apiDecl Ideil.UI.RunChrome.toggleMaxPanel +pending}
+{apiDecl Ideil.UI.RunChrome.toggleMaxPanel}
 
-{apiDecl Ideil.UI.RunChrome.togglePause +pending}
+{apiDecl Ideil.UI.RunChrome.togglePause}
 
-{apiDecl Ideil.UI.RunChrome.mouse +pending}
+{apiDecl Ideil.UI.RunChrome.mouse}
 
-{apiDecl Ideil.UI.RunChrome.panelRowButton +pending}
+{apiDecl Ideil.UI.RunChrome.panelRowButton}
 
-{apiDecl Ideil.UI.RunChrome.infoClickable +pending}
+{apiDecl Ideil.UI.RunChrome.infoClickable}
 
-{apiDecl Ideil.UI.RunChrome.infoKey +pending}
+{apiDecl Ideil.UI.RunChrome.infoKey}

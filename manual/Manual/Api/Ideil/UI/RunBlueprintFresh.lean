@@ -21,43 +21,41 @@ shortTitle := "UI.RunBlueprintFresh"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunBlueprintFresh +pending}
+{apiModule Ideil.UI.RunBlueprintFresh}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunBlueprintFresh-defs"
 %%%
 
-{apiDecl Ideil.UI.RunBlueprintFresh.jsStr +pending}
+{apiDecl Ideil.UI.RunBlueprintFresh.jsStr}
 
-{apiDecl Ideil.UI.RunBlueprintFresh.bannerId +pending}
+{apiDecl Ideil.UI.RunBlueprintFresh.bannerId}
 
-{apiDecl Ideil.UI.RunBlueprintFresh.bannerJs +pending}
+{apiDecl Ideil.UI.RunBlueprintFresh.bannerJs}
 
-{apiDecl Ideil.UI.RunBlueprintFresh.bannerOffJs +pending}
+{apiDecl Ideil.UI.RunBlueprintFresh.bannerOffJs}
 
-{apiDecl Ideil.UI.RunBlueprintFresh.keepReloadJs +pending}
+{apiDecl Ideil.UI.RunBlueprintFresh.keepReloadJs}
 
-{apiDecl Ideil.UI.RunBlueprintFresh.restoreJs +pending}
+{apiDecl Ideil.UI.RunBlueprintFresh.restoreJs}
 
-{apiDecl Ideil.UI.RunBlueprintFresh.pageOf +pending}
+{apiDecl Ideil.UI.RunBlueprintFresh.pageOf}
 
-{apiDecl Ideil.UI.RunBlueprintFresh.label +pending}
+{apiDecl Ideil.UI.RunBlueprintFresh.label}
 
-{apiDecl Ideil.UI.RunBlueprintFresh.bannerText +pending}
+{apiDecl Ideil.UI.RunBlueprintFresh.bannerText}
 
-{apiDecl Ideil.UI.State.bpTabs +pending}
+{apiDecl Ideil.UI.State.bpTabs}
 
-{apiDecl Ideil.UI.State.setFreshness +pending}
+{apiDecl Ideil.UI.State.setFreshness}
 
-{apiDecl Ideil.UI.State.bpBanners +pending}
+{apiDecl Ideil.UI.State.bpBanners}
 
-{apiDecl Ideil.UI.State.bpBackgroundBuild +pending}
+{apiDecl Ideil.UI.State.bpBackgroundBuild}
 
-{apiDecl Ideil.UI.State.bpForce +pending}
+{apiDecl Ideil.UI.State.bpForce}
 
-{apiDecl Ideil.UI.State.bpCheckedMsg +pending}
+{apiDecl Ideil.UI.State.bpCheckedMsg}
 
-{apiDecl Ideil.UI.State.bpToggleAuto +pending}
-
-{apiDecl Ideil.UI.RunBlueprintFresh.handle +pending}
+{apiDecl Ideil.UI.RunBlueprintFresh.handle}

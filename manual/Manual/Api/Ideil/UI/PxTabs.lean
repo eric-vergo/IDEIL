@@ -21,64 +21,64 @@ shortTitle := "UI.PxTabs"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxTabs +pending}
+{apiModule Ideil.UI.PxTabs}
 
 # Types
 %%%
 tag := "api-Ideil.UI.PxTabs-types"
 %%%
 
-{apiDecl Ideil.UI.PxTabs.Tab +pending}
+{apiDecl Ideil.UI.PxTabs.Tab}
 
-{apiDecl Ideil.UI.PxTabs.Strip +pending}
+{apiDecl Ideil.UI.PxTabs.Strip}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxTabs-defs"
 %%%
 
-{apiDecl Ideil.UI.PxTabs.font +pending}
+{apiDecl Ideil.UI.PxTabs.font}
 
-{apiDecl Ideil.UI.PxTabs.cpDirty +pending}
+{apiDecl Ideil.UI.PxTabs.cpDirty}
 
-{apiDecl Ideil.UI.PxTabs.cpSplit +pending}
+{apiDecl Ideil.UI.PxTabs.cpSplit}
 
-{apiDecl Ideil.UI.PxTabs.cpMore +pending}
+{apiDecl Ideil.UI.PxTabs.cpMore}
 
-{apiDecl Ideil.UI.PxTabs.strips +pending}
+{apiDecl Ideil.UI.PxTabs.strips}
 
-{apiDecl Ideil.UI.PxTabs.roomOf +pending}
+{apiDecl Ideil.UI.PxTabs.roomOf}
 
-{apiDecl Ideil.UI.PxTabs.scrollThumb +pending}
+{apiDecl Ideil.UI.PxTabs.scrollThumb}
 
-{apiDecl Ideil.UI.PxTabs.thumbBand +pending}
+{apiDecl Ideil.UI.PxTabs.thumbBand}
 
-{apiDecl Ideil.UI.PxTabs.closeBox +pending}
+{apiDecl Ideil.UI.PxTabs.closeBox}
 
-{apiDecl Ideil.UI.PxTabs.actionBoxes +pending}
+{apiDecl Ideil.UI.PxTabs.actionBoxes}
 
-{apiDecl Ideil.UI.PxTabs.topRounded +pending}
+{apiDecl Ideil.UI.PxTabs.topRounded}
 
-{apiDecl Ideil.UI.PxTabs.hoverBg +pending}
+{apiDecl Ideil.UI.PxTabs.hoverBg}
 
-{apiDecl Ideil.UI.PxTabs.capR +pending}
+{apiDecl Ideil.UI.PxTabs.capR}
 
-{apiDecl Ideil.UI.PxTabs.activeShape +pending}
+{apiDecl Ideil.UI.PxTabs.activeShape}
 
-{apiDecl Ideil.UI.PxTabs.stripOps +pending}
+{apiDecl Ideil.UI.PxTabs.stripOps}
 
-{apiDecl Ideil.UI.PxTabs.ops +pending}
+{apiDecl Ideil.UI.PxTabs.ops}
 
-{apiDecl Ideil.UI.PxTabs.thumbAt? +pending}
+{apiDecl Ideil.UI.PxTabs.thumbAt?}
 
-{apiDecl Ideil.UI.PxTabs.thumbDragTo +pending}
+{apiDecl Ideil.UI.PxTabs.thumbDragTo}
 
-{apiDecl Ideil.UI.PxTabs.thumbEvents +pending}
+{apiDecl Ideil.UI.PxTabs.thumbEvents}
 
-{apiDecl Ideil.UI.PxTabs.barShown +pending}
+{apiDecl Ideil.UI.PxTabs.barShown}
 
-{apiDecl Ideil.UI.PxTabs.cellAt? +pending}
+{apiDecl Ideil.UI.PxTabs.cellAt?}
 
-{apiDecl Ideil.UI.PxTabs.actionAt? +pending}
+{apiDecl Ideil.UI.PxTabs.actionAt?}
 
-{apiDecl Ideil.UI.PxTabs.targets +pending}
+{apiDecl Ideil.UI.PxTabs.targets}

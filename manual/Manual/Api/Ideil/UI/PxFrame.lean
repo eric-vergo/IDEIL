@@ -21,31 +21,31 @@ shortTitle := "UI.PxFrame"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxFrame +pending}
+{apiModule Ideil.UI.PxFrame}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxFrame-defs"
 %%%
 
-{apiDecl Ideil.UI.PxFrame.rowInked +pending}
+{apiDecl Ideil.UI.PxFrame.rowInked}
 
-{apiDecl Ideil.UI.PxFrame.overlayTiles +pending}
+{apiDecl Ideil.UI.PxFrame.overlayTiles}
 
-{apiDecl Ideil.UI.PxFrame.tiles +pending}
+{apiDecl Ideil.UI.PxFrame.tiles}
 
-{apiDecl Ideil.UI.PxFrame.rectPt +pending}
+{apiDecl Ideil.UI.PxFrame.rectPt}
 
-{apiDecl Ideil.UI.PxFrame.fitGrid +pending}
+{apiDecl Ideil.UI.PxFrame.fitGrid}
 
-{apiDecl Ideil.UI.PxFrame.decoOps +pending}
+{apiDecl Ideil.UI.PxFrame.decoOps}
 
-{apiDecl Ideil.UI.PxFrame.cardOps +pending}
+{apiDecl Ideil.UI.PxFrame.cardOps}
 
-{apiDecl Ideil.UI.PxFrame.borderOps +pending}
+{apiDecl Ideil.UI.PxFrame.borderOps}
 
-{apiDecl Ideil.UI.PxFrame.popupShadows +pending}
+{apiDecl Ideil.UI.PxFrame.popupShadows}
 
-{apiDecl Ideil.UI.PxFrame.screen +pending}
+{apiDecl Ideil.UI.PxFrame.screen}
 
-{apiDecl Ideil.UI.PxFrame.webRect +pending}
+{apiDecl Ideil.UI.PxFrame.webRect}

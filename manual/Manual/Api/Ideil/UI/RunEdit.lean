@@ -21,17 +21,17 @@ shortTitle := "UI.RunEdit"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-edit"}[Editing Operations]
 
-{apiModule Ideil.UI.RunEdit +pending}
+{apiModule Ideil.UI.RunEdit}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunEdit-defs"
 %%%
 
-{apiDecl Ideil.UI.RunEdit.targetLines +pending}
+{apiDecl Ideil.UI.RunEdit.targetLines}
 
-{apiDecl Ideil.UI.RunEdit.lineEdit +pending}
+{apiDecl Ideil.UI.RunEdit.lineEdit}
 
-{apiDecl Ideil.UI.RunEdit.deleteWord +pending}
+{apiDecl Ideil.UI.RunEdit.deleteWord}
 
-{apiDecl Ideil.UI.RunEdit.handle +pending}
+{apiDecl Ideil.UI.RunEdit.handle}

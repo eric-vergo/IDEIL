@@ -21,17 +21,17 @@ shortTitle := "UI.RunLang"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunLang +pending}
+{apiModule Ideil.UI.RunLang}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunLang-defs"
 %%%
 
-{apiDecl Ideil.UI.RunLang.items +pending}
+{apiDecl Ideil.UI.RunLang.items}
 
-{apiDecl Ideil.UI.RunLang.openPick +pending}
+{apiDecl Ideil.UI.RunLang.openPick}
 
-{apiDecl Ideil.UI.RunLang.setLang +pending}
+{apiDecl Ideil.UI.RunLang.setLang}
 
-{apiDecl Ideil.UI.RunLang.handle +pending}
+{apiDecl Ideil.UI.RunLang.handle}

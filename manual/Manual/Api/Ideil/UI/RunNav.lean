@@ -21,59 +21,61 @@ shortTitle := "UI.RunNav"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunNav +pending}
+{apiModule Ideil.UI.RunNav}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunNav-defs"
 %%%
 
-{apiDecl Ideil.UI.State.navRequest +pending}
+{apiDecl Ideil.UI.State.navRequest}
 
-{apiDecl Ideil.UI.State.navReqId +pending}
+{apiDecl Ideil.UI.State.navReqId}
 
-{apiDecl Ideil.UI.State.requestCompletion +pending}
+{apiDecl Ideil.UI.State.requestCompletion}
 
-{apiDecl Ideil.UI.State.inCommentOrString +pending}
+{apiDecl Ideil.UI.State.inCommentOrString}
 
-{apiDecl Ideil.UI.State.identAt +pending}
+{apiDecl Ideil.UI.State.identAt}
 
-{apiDecl Ideil.UI.State.autoCompleteOk +pending}
+{apiDecl Ideil.UI.State.autoCompleteOk}
 
-{apiDecl Ideil.UI.State.autoTrigger +pending}
+{apiDecl Ideil.UI.State.autoTrigger}
 
-{apiDecl Ideil.UI.State.symbolItems +pending}
+{apiDecl Ideil.UI.State.symbolItems}
 
-{apiDecl Ideil.UI.State.engineOutline +pending}
+{apiDecl Ideil.UI.State.engineOutline}
 
-{apiDecl Ideil.UI.State.kickSymbols +pending}
+{apiDecl Ideil.UI.State.kickSymbols}
 
-{apiDecl Ideil.UI.State.openOutline +pending}
+{apiDecl Ideil.UI.State.openOutline}
 
-{apiDecl Ideil.UI.State.renamePrompt +pending}
+{apiDecl Ideil.UI.State.renamePrompt}
 
-{apiDecl Ideil.UI.State.renameNothingMsg +pending}
+{apiDecl Ideil.UI.State.renameNothingMsg}
 
-{apiDecl Ideil.UI.State.mentionsPending +pending}
+{apiDecl Ideil.UI.State.mentionsPending}
 
-{apiDecl Ideil.UI.State.mentionsJob +pending}
+{apiDecl Ideil.UI.State.mentionsJob}
 
-{apiDecl Ideil.UI.State.mentionsText +pending}
+{apiDecl Ideil.UI.State.mentionsText}
 
-{apiDecl Ideil.UI.State.renameCmd +pending}
+{apiDecl Ideil.UI.cellOf}
 
-{apiDecl Ideil.UI.cellOf +pending}
+{apiDecl Ideil.UI.hoverRect}
 
-{apiDecl Ideil.UI.hoverRect +pending}
+{apiDecl Ideil.UI.completionRect}
 
-{apiDecl Ideil.UI.completionRect +pending}
+{apiDecl Ideil.UI.State.popupPointer?}
 
-{apiDecl Ideil.UI.State.navMouse +pending}
+{apiDecl Ideil.UI.State.navMouseClose}
 
-{apiDecl Ideil.UI.State.navTick +pending}
+{apiDecl Ideil.UI.State.navMouse}
 
-{apiDecl Ideil.UI.State.navPopupKey +pending}
+{apiDecl Ideil.UI.State.navTick}
 
-{apiDecl Ideil.UI.State.navAfterKey +pending}
+{apiDecl Ideil.UI.State.navPopupKey}
 
-{apiDecl Ideil.UI.RunNav.handle +pending}
+{apiDecl Ideil.UI.State.navAfterKey}
+
+{apiDecl Ideil.UI.RunNav.handle}

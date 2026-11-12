@@ -1,13 +1,16 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunCore
 import Ideil.UI.RunTree
 import Ideil.UI.RunGit
 
 /-!
-# Files changed on disk (F, QA6-502)
+# Files changed on disk, New File, Save As
 
-An open tab never re-read its file, so an edit made outside IDEiL (another editor, `git
-checkout`, the integrated terminal) was invisible, and the Comparator audit and the diff view
-certified the stale text. The rule:
+An edit made outside IDEiL (another editor, `git checkout`, the integrated terminal) reaches the
+open tabs, so the Comparator audit and the diff view never certify stale text. The rule:
 
 * when the window regains the focus, the active tab changes, on F5 / "Sidebar: Refresh", and
   before a diff or an audit (`Cmd.checkDisk`, run by the shell, which stats the files), plus
@@ -19,14 +22,22 @@ certified the stale text. The rule:
   reload)` once per disk change; `File: Revert File` reloads it (dropping the changes).
 
 `decide` and `reloadDoc` are pure; `App.checkDisk` does the stat / read.
+
+Also here: `File: New File` (an untitled tab) and the Save As prompt an untitled tab's Save opens.
 -/
 
 namespace Ideil.UI
 
 open Ideil.Core
 
+/-- What a disk check does with one tab. -/
 inductive DiskAction where
-  | keep | reload | notice
+  /-- Nothing: the file is unchanged, or the tab has none. -/
+  | keep
+  /-- Read the file again into the tab. -/
+  | reload
+  /-- Show the "file changed on disk" notice (the tab has unsaved changes). -/
+  | notice
 deriving Repr, BEq, Inhabited
 
 namespace RunDisk
@@ -46,6 +57,7 @@ def decide (d : EditorDoc) (now : Option (Nat × Nat)) (force : Bool := false) :
     else if d.doc.dirty then (if d.diskNoticed == some t then .keep else .notice)
     else .reload
 
+/-- The status notice for a modified tab `d` whose file changed on disk. -/
 def noticeText (d : EditorDoc) : String :=
   s!"{d.tabName}: file changed on disk (Revert File to reload)"
 
@@ -59,12 +71,12 @@ def reloadDoc (d : EditorDoc) (doc : Document) (buf : Buffer) : EditorDoc :=
            savedLines := none, overwriteArmed := false, diskNoticed := none,
            editGen := d.editGen + 1, gitHunks := none, abbrev? := none }
 
-/-! ## File > New File (F, QA6-507) -/
+/-! ### File > New File -/
 
 /-- `untitled-N.lean` with the smallest `N ≥ 1` no open tab uses. -/
 def untitledName (s : State) : String := Id.run do
   let mut k := 1
-  for _ in [0:s.allDocs.size + 1] do  -- round 4 C4: both editor groups
+  for _ in [0:s.allDocs.size + 1] do  -- both editor groups
     if s.allDocs.any (·.doc.path.toString == s!"untitled-{k}.lean") then k := k + 1 else break
   return s!"untitled-{k}.lean"
 
@@ -75,6 +87,7 @@ def newFile (s : State) : State × Array Cmd :=
   let s := s.openDoc d
   (s.withMessage s!"New file {name}: Save asks where to write it", #[.docSwitched])
 
+/-- The Save As prompt's title for the untitled tab `name`. -/
 def saveAsPrompt (name : String) : String :=
   s!"Save {name} as (a path; Enter saves, Esc cancels)"
 
@@ -91,28 +104,37 @@ def saveAsPath (s : State) (answer : String) : System.FilePath :=
 existing file is not overwritten). -/
 def saveUntitled (s : State) : State × Array Cmd :=
   match s.pickAccepted? with
-  | none => ((s.openQuickPick (.input (saveAsPrompt s.cur.tabName) fun _ => some .save)).withInputRow "[Save]", #[])  -- F-3 (QA7-304)
+  | none =>
+    ((s.openQuickPick (.input (saveAsPrompt s.cur.tabName) fun _ => some .save)).withInputRow
+      "[Save]", #[])
   | some ans =>
     let s := { s with pickAccepted? := none }
-    if ans.trimAscii.isEmpty then ({ s.clearCloseAfterSave with message := "Save cancelled: empty path" }, #[]) else  -- F-3 (QA7-305)
+    -- an empty answer cancels, and a pending close of the tab with it
+    if ans.trimAscii.isEmpty then
+      ({ s.clearCloseAfterSave with message := "Save cancelled: empty path" }, #[]) else
     let p := saveAsPath s ans
-    if s.allDocs.any (fun d => s.absPath d.doc.path == p) then  -- round 4 C4
+    if s.allDocs.any (fun d => s.absPath d.doc.path == p) then  -- in either editor group
       s.say s!"{p} is open in another tab"
     else
       let s := s.modifyDoc fun d =>
         { d with untitled := false,
-                 doc := { d.doc with path := p, displayName := p.toString, existed := false, mtime := none } }
-      -- round 4 C1: Save As picks the language of the new name
-      let s := s.modifyDoc fun d => let d' := d.withLang; { d' with hl := HighlightCache.forLang d'.lang }
+                 doc :=
+                   { d.doc with path := p, displayName := p.toString, existed := false,
+                                mtime := none } }
+      -- Save As picks the language of the new name
+      let s := s.modifyDoc fun d => let d' := d.withLang;
+        { d' with hl := HighlightCache.forLang d'.lang }
       (s, #[.save, .docSwitched])
 
-/-- `Revert File`, `New File`, Save of an untitled tab. -/
+/-- `Revert File`, `New File` and the Save of an untitled tab; `none` for the other commands (and
+for the Save of a tab that has a file). -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c, s with
   | .newFile, s => some (newFile s)
   | .save, s => if s.cur.untitled then some (saveUntitled s) else none
   | .revertFile, s =>
-    if s.cur.kind != .text || !s.doc.existed then some (s.say "Revert File: this tab has no file on disk")
+    if s.cur.kind != .text || !s.doc.existed then
+      some (s.say "Revert File: this tab has no file on disk")
     else some (s, #[.checkDisk false true])
   | _, _ => none
 

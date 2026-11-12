@@ -21,27 +21,27 @@ shortTitle := "UI.PxFind"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxFind +pending}
+{apiModule Ideil.UI.PxFind}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxFind-defs"
 %%%
 
-{apiDecl Ideil.UI.PxFind.font +pending}
+{apiDecl Ideil.UI.PxFind.font}
 
-{apiDecl Ideil.UI.PxFind.hits +pending}
+{apiDecl Ideil.UI.PxFind.hits}
 
-{apiDecl Ideil.UI.PxFind.ops +pending}
+{apiDecl Ideil.UI.PxFind.ops}
 
-{apiDecl Ideil.UI.PxFind.cursor? +pending}
+{apiDecl Ideil.UI.PxFind.cursor?}
 
-{apiDecl Ideil.UI.PxFind.hitOf +pending}
+{apiDecl Ideil.UI.PxFind.hitOf}
 
-{apiDecl Ideil.UI.PxFind.layer +pending}
+{apiDecl Ideil.UI.PxFind.layer}
 
-{apiDecl Ideil.UI.PxFind.toggleAction? +pending}
+{apiDecl Ideil.UI.PxFind.toggleAction?}
 
-{apiDecl Ideil.UI.PxFind.frame? +pending}
+{apiDecl Ideil.UI.PxFind.frame?}
 
-{apiDecl Ideil.UI.PxFind.targets +pending}
+{apiDecl Ideil.UI.PxFind.targets}

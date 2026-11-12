@@ -21,19 +21,19 @@ shortTitle := "UI.RunPick"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunPick +pending}
+{apiModule Ideil.UI.RunPick}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunPick-defs"
 %%%
 
-{apiDecl Ideil.UI.State.pickGeo? +pending}
+{apiDecl Ideil.UI.State.pickGeo?}
 
-{apiDecl Ideil.UI.State.pickClosed +pending}
+{apiDecl Ideil.UI.State.pickClosed}
 
-{apiDecl Ideil.UI.State.quickPickMouse +pending}
+{apiDecl Ideil.UI.State.quickPickMouse}
 
-{apiDecl Ideil.UI.State.quickPickOutside +pending}
+{apiDecl Ideil.UI.State.quickPickOutside}
 
-{apiDecl Ideil.UI.State.pickPointer? +pending}
+{apiDecl Ideil.UI.State.pickPointer?}

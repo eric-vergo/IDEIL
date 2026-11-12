@@ -21,27 +21,27 @@ shortTitle := "UI.RunDocs"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunDocs +pending}
+{apiModule Ideil.UI.RunDocs}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunDocs-defs"
 %%%
 
-{apiDecl Ideil.UI.RunDocs.title +pending}
+{apiDecl Ideil.UI.RunDocs.title}
 
-{apiDecl Ideil.UI.RunDocs.noDocsMsg +pending}
+{apiDecl Ideil.UI.RunDocs.noDocsMsg}
 
-{apiDecl Ideil.UI.RunDocs.noIdentMsg +pending}
+{apiDecl Ideil.UI.RunDocs.noIdentMsg}
 
-{apiDecl Ideil.UI.RunDocs.baseOf +pending}
+{apiDecl Ideil.UI.RunDocs.baseOf}
 
-{apiDecl Ideil.UI.RunDocs.wordAt +pending}
+{apiDecl Ideil.UI.RunDocs.wordAt}
 
-{apiDecl Ideil.UI.RunDocs.urlFor +pending}
+{apiDecl Ideil.UI.RunDocs.urlFor}
 
-{apiDecl Ideil.UI.RunDocs.openDocs +pending}
+{apiDecl Ideil.UI.RunDocs.openDocs}
 
-{apiDecl Ideil.UI.RunDocs.handle +pending}
+{apiDecl Ideil.UI.RunDocs.handle}
 
-{apiDecl Ideil.UI.State.docsAnswer +pending}
+{apiDecl Ideil.UI.State.docsAnswer}

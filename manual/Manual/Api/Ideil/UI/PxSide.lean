@@ -21,78 +21,78 @@ shortTitle := "UI.PxSide"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxSide +pending}
+{apiModule Ideil.UI.PxSide}
 
 # Types
 %%%
 tag := "api-Ideil.UI.PxSide-types"
 %%%
 
-{apiDecl Ideil.UI.PxSide.Item +pending}
+{apiDecl Ideil.UI.PxSide.Item}
 
-{apiDecl Ideil.UI.PxSide.Row +pending}
+{apiDecl Ideil.UI.PxSide.Row}
 
-{apiDecl Ideil.UI.PxSide.Act +pending}
+{apiDecl Ideil.UI.PxSide.Act}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxSide-defs"
 %%%
 
-{apiDecl Ideil.UI.PxSide.cpNewFile +pending}
+{apiDecl Ideil.UI.PxSide.cpNewFile}
 
-{apiDecl Ideil.UI.PxSide.cpNewFolder +pending}
+{apiDecl Ideil.UI.PxSide.cpNewFolder}
 
-{apiDecl Ideil.UI.PxSide.cpNamespace +pending}
+{apiDecl Ideil.UI.PxSide.cpNamespace}
 
-{apiDecl Ideil.UI.PxSide.cpFunction +pending}
+{apiDecl Ideil.UI.PxSide.cpFunction}
 
-{apiDecl Ideil.UI.PxSide.cpSection +pending}
+{apiDecl Ideil.UI.PxSide.cpSection}
 
-{apiDecl Ideil.UI.PxSide.Item.key +pending}
+{apiDecl Ideil.UI.PxSide.Item.key}
 
-{apiDecl Ideil.UI.PxSide.Item.icon +pending}
+{apiDecl Ideil.UI.PxSide.Item.icon}
 
-{apiDecl Ideil.UI.PxSide.items +pending}
+{apiDecl Ideil.UI.PxSide.items}
 
-{apiDecl Ideil.UI.PxSide.scmCount +pending}
+{apiDecl Ideil.UI.PxSide.scmCount}
 
-{apiDecl Ideil.UI.PxSide.activityOps +pending}
+{apiDecl Ideil.UI.PxSide.activityOps}
 
-{apiDecl Ideil.UI.PxSide.titleRect +pending}
+{apiDecl Ideil.UI.PxSide.titleRect}
 
-{apiDecl Ideil.UI.PxSide.rowRect +pending}
+{apiDecl Ideil.UI.PxSide.rowRect}
 
-{apiDecl Ideil.UI.PxSide.titleActions +pending}
+{apiDecl Ideil.UI.PxSide.titleActions}
 
-{apiDecl Ideil.UI.PxSide.rows +pending}
+{apiDecl Ideil.UI.PxSide.rows}
 
-{apiDecl Ideil.UI.PxSide.headerH +pending}
+{apiDecl Ideil.UI.PxSide.headerH}
 
-{apiDecl Ideil.UI.PxSide.rowRectH +pending}
+{apiDecl Ideil.UI.PxSide.rowRectH}
 
-{apiDecl Ideil.UI.PxSide.headerFlags +pending}
+{apiDecl Ideil.UI.PxSide.headerFlags}
 
-{apiDecl Ideil.UI.PxSide.rowRectS +pending}
+{apiDecl Ideil.UI.PxSide.rowRectS}
 
-{apiDecl Ideil.UI.PxSide.inputX +pending}
+{apiDecl Ideil.UI.PxSide.inputX}
 
-{apiDecl Ideil.UI.PxSide.inputRect +pending}
+{apiDecl Ideil.UI.PxSide.inputRect}
 
-{apiDecl Ideil.UI.PxSide.validationColors +pending}
+{apiDecl Ideil.UI.PxSide.validationColors}
 
-{apiDecl Ideil.UI.PxSide.inputOps +pending}
+{apiDecl Ideil.UI.PxSide.inputOps}
 
-{apiDecl Ideil.UI.PxSide.inputCursor? +pending}
+{apiDecl Ideil.UI.PxSide.inputCursor?}
 
-{apiDecl Ideil.UI.PxSide.messageOps +pending}
+{apiDecl Ideil.UI.PxSide.messageOps}
 
-{apiDecl Ideil.UI.PxSide.sidebarOps +pending}
+{apiDecl Ideil.UI.PxSide.sidebarOps}
 
-{apiDecl Ideil.UI.PxSide.ops +pending}
+{apiDecl Ideil.UI.PxSide.ops}
 
-{apiDecl Ideil.UI.PxSide.cellAt? +pending}
+{apiDecl Ideil.UI.PxSide.cellAt?}
 
-{apiDecl Ideil.UI.PxSide.actionAt? +pending}
+{apiDecl Ideil.UI.PxSide.actionAt?}
 
-{apiDecl Ideil.UI.PxSide.targets +pending}
+{apiDecl Ideil.UI.PxSide.targets}

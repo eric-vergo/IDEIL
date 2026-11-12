@@ -21,33 +21,33 @@ shortTitle := "UI.RunGit"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunGit +pending}
+{apiModule Ideil.UI.RunGit}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunGit-defs"
 %%%
 
-{apiDecl Ideil.UI.State.setGit +pending}
+{apiDecl Ideil.UI.State.setGit}
 
-{apiDecl Ideil.UI.State.gitWant +pending}
+{apiDecl Ideil.UI.State.gitWant}
 
-{apiDecl Ideil.UI.State.gitResetHunks +pending}
+{apiDecl Ideil.UI.State.gitResetHunks}
 
-{apiDecl Ideil.UI.State.gitKick +pending}
+{apiDecl Ideil.UI.State.gitKick}
 
-{apiDecl Ideil.UI.State.firstLine +pending}
+{apiDecl Ideil.UI.State.firstLine}
 
-{apiDecl Ideil.UI.State.commitSummary +pending}
+{apiDecl Ideil.UI.State.commitSummary}
 
-{apiDecl Ideil.UI.State.gitMsg +pending}
+{apiDecl Ideil.UI.State.gitMsg}
 
-{apiDecl Ideil.UI.State.gitCommitPrompt +pending}
+{apiDecl Ideil.UI.State.gitCommitPrompt}
 
-{apiDecl Ideil.UI.State.commitFile? +pending}
+{apiDecl Ideil.UI.State.commitFile?}
 
-{apiDecl Ideil.UI.State.gitRoot? +pending}
+{apiDecl Ideil.UI.State.gitRoot?}
 
-{apiDecl Ideil.UI.State.gitCommitCmd +pending}
+{apiDecl Ideil.UI.State.gitCommitCmd}
 
-{apiDecl Ideil.UI.RunGit.handle +pending}
+{apiDecl Ideil.UI.RunGit.handle}

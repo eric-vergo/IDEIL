@@ -1,13 +1,17 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunSearch
 
 /-!
-# Dialogs, the key reference and the popups by mouse (round 4 M1)
+# Dialogs, the key reference and the popups by mouse
 
 The reducer side of `Ideil/UI/Dialog.lean`: `dialogKey` / `dialogMouse` run the buttons of the
 open `Overlay.prompt` (`dialogRun`), hooked in `Update.keyEvent` / `updateCore` before the
 `mode == .normal` checks, so a dialog takes every key and every mouse event while it is up.
-The former message-line prompts keep their keys through `Dialog.keys` (Ctrl-Q, Ctrl-S, Ctrl-W);
-the message line keeps showing the prompt text (the pty tests and the TUI read it).
+Each dialog keeps the keys of its message-line prompt through `Dialog.keys` (Ctrl-Q, Ctrl-S,
+Ctrl-W), and the message line shows the prompt text too (the pty tests and the TUI read it).
 
 Also here: `helpMouse` (the key reference's `[×]`, the wheel, a press outside closes it) and the
 pointer helpers the GUI's `shapeAt` uses (`m1Pointer?`).
@@ -32,28 +36,34 @@ def dialogRun (run : Command → State → State × Array Cmd) (s : State) (a : 
   | .cancel =>
     -- an overwrite dialog's Cancel disarms the second Ctrl-S; a replace one goes idle
     let s0 := s0.setOverwriteArmed false
-    let s0 := s0.clearCloseAfterSave  -- F-3 (QA7-305): a cancelled save keeps the tab
-    let s0 := match s.search.phase with | .confirm => s0.setSearch fun st => { st with phase := .idle } | _ => s0
+    let s0 := s0.clearCloseAfterSave  -- a cancelled save keeps the tab
+    let s0 :=
+      match s.search.phase with
+      | .confirm => s0.setSearch fun st => { st with phase := .idle } | _ => s0
     (s0, #[])
   | .saveAll => (s0, #[Cmd.saveAll])
   | .discard =>
     match mode with
     | .confirmClose i => s0.closeTabNow i
-    | _ => ({ s with overlay := none }, #[Cmd.quit])  -- the quit prompt's state stays (the app ends)
+    -- the quit prompt's state stays (the app ends)
+    | _ => ({ s with overlay := none }, #[Cmd.quit])
   | .save =>
     match mode with
     | .confirmClose i =>
       let (s1, c) := s0.switchTab i
       if s1.readOnly then (s1.withMessage State.readOnlyMessage, c) else
-      -- F-3 (QA7-305): the dialog is titled Close Tab: the tab closes once the save completed
+      -- the dialog is titled Close Tab: the tab closes once the save completed
       -- (`State.closeAfterSaved` on the shell's save answer)
       (s1.modifyDoc fun d => { d with closeAfterSave := true }, c.push .save)
     | _ => (s0, #[.save])
   | .overwrite => (s0.setOverwriteArmed true, #[.save])
-  | .revert => (s0.setOverwriteArmed false |>.clearCloseAfterSave, #[.checkDisk false true])  -- F-3: the revert keeps the tab
+  -- the revert keeps the tab
+  | .revert => (s0.setOverwriteArmed false |>.clearCloseAfterSave, #[.checkDisk false true])
   | .replaceAll => (s0.setSearch fun st => { st with phase := .idle }).doReplace
   | .run c => run c s0
-  | .deletePath p => (s0.withMessage s!"Deleting {p.fileName.getD p.toString}…", #[.io (.deletePath p)])  -- M2: the shell deletes, `treeMsg` answers
+  -- the shell deletes, `treeMsg` answers
+  | .deletePath p =>
+    (s0.withMessage s!"Deleting {p.fileName.getD p.toString}…", #[.io (.deletePath p)])
 
 /-- Keys while a dialog is up: Left / Right / Tab (Shift-Tab) move the selection, Enter runs the
 selected button, Esc the cancel one, the dialog's own keys their button; everything else is
@@ -73,8 +83,8 @@ def dialogKey (run : Command → State → State × Array Cmd) (s : State) (d : 
   | _ => (s, #[])
 
 /-- The mouse while a dialog is up: a left press on a button runs it; everything else is
-swallowed, except (F-2, QA6-210) a press on the `×` of the very tab a close dialog is about,
-which closes it. Motion inside moves the selection to the button under the pointer. -/
+swallowed, except a press on the `×` of the very tab a close dialog is about, which closes it.
+Motion inside moves the selection to the button under the pointer. -/
 def dialogMouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) :
     Option (State × Array Cmd) :=
   match s.dialog? with
@@ -124,8 +134,8 @@ def helpPointer? (s : State) (col row : Nat) : Option Bool :=
   if s.mode != .help then none else
   some ((VM.CellHit.CellMap.of s).targetAt? col row == some (.help .close))
 
-/-- M1's pointer rule for `IdeilGui.Loop.shapeAt`: the dialog, the key reference, the popups, the
-find bar's buttons (`some true` = hand). -/
+/-- The pointer rule for `IdeilGui.Loop.shapeAt` over the dialog, the key reference, the popups
+and the find bar's buttons (`some true` = hand, `none`: none of them is under the pointer). -/
 def m1Pointer? (s : State) (col row : Nat) : Option Bool :=
   s.dialogPointer? col row <|> s.helpPointer? col row <|> s.popupPointer? col row <|>
     (if (s.findButtonAt col row).isSome then some true else none)

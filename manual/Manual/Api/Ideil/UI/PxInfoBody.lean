@@ -21,36 +21,36 @@ shortTitle := "UI.PxInfoBody"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxInfoBody +pending}
+{apiModule Ideil.UI.PxInfoBody}
 
 # Types
 %%%
 tag := "api-Ideil.UI.PxInfoBody-types"
 %%%
 
-{apiDecl Ideil.UI.PxInfoBody.Row +pending}
+{apiDecl Ideil.UI.PxInfoBody.Row}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxInfoBody-defs"
 %%%
 
-{apiDecl Ideil.UI.PxInfoBody.font +pending}
+{apiDecl Ideil.UI.PxInfoBody.font}
 
-{apiDecl Ideil.UI.PxInfoBody.btnH +pending}
+{apiDecl Ideil.UI.PxInfoBody.btnH}
 
-{apiDecl Ideil.UI.PxInfoBody.rows? +pending}
+{apiDecl Ideil.UI.PxInfoBody.rows?}
 
-{apiDecl Ideil.UI.PxInfoBody.sectionText +pending}
+{apiDecl Ideil.UI.PxInfoBody.sectionText}
 
-{apiDecl Ideil.UI.PxInfoBody.buttonBox +pending}
+{apiDecl Ideil.UI.PxInfoBody.buttonBox}
 
-{apiDecl Ideil.UI.PxInfoBody.cellW +pending}
+{apiDecl Ideil.UI.PxInfoBody.cellW}
 
-{apiDecl Ideil.UI.PxInfoBody.rowOps +pending}
+{apiDecl Ideil.UI.PxInfoBody.rowOps}
 
-{apiDecl Ideil.UI.PxInfoBody.ops +pending}
+{apiDecl Ideil.UI.PxInfoBody.ops}
 
-{apiDecl Ideil.UI.PxInfoBody.cellAt? +pending}
+{apiDecl Ideil.UI.PxInfoBody.cellAt?}
 
-{apiDecl Ideil.UI.PxInfoBody.targets +pending}
+{apiDecl Ideil.UI.PxInfoBody.targets}

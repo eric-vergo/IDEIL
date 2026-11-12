@@ -21,38 +21,38 @@ shortTitle := "UI.RunDisk"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunDisk +pending}
+{apiModule Ideil.UI.RunDisk}
 
 # Types
 %%%
 tag := "api-Ideil.UI.RunDisk-types"
 %%%
 
-{apiDecl Ideil.UI.DiskAction +pending}
+{apiDecl Ideil.UI.DiskAction}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunDisk-defs"
 %%%
 
-{apiDecl Ideil.UI.RunDisk.pollMs +pending}
+{apiDecl Ideil.UI.RunDisk.pollMs}
 
-{apiDecl Ideil.UI.RunDisk.decide +pending}
+{apiDecl Ideil.UI.RunDisk.decide}
 
-{apiDecl Ideil.UI.RunDisk.noticeText +pending}
+{apiDecl Ideil.UI.RunDisk.noticeText}
 
-{apiDecl Ideil.UI.RunDisk.reloadDoc +pending}
+{apiDecl Ideil.UI.RunDisk.reloadDoc}
 
-{apiDecl Ideil.UI.RunDisk.untitledName +pending}
+{apiDecl Ideil.UI.RunDisk.untitledName}
 
-{apiDecl Ideil.UI.RunDisk.newFile +pending}
+{apiDecl Ideil.UI.RunDisk.newFile}
 
-{apiDecl Ideil.UI.RunDisk.saveAsPrompt +pending}
+{apiDecl Ideil.UI.RunDisk.saveAsPrompt}
 
-{apiDecl Ideil.UI.RunDisk.saveAsPath +pending}
+{apiDecl Ideil.UI.RunDisk.saveAsPath}
 
-{apiDecl Ideil.UI.RunDisk.saveUntitled +pending}
+{apiDecl Ideil.UI.RunDisk.saveUntitled}
 
-{apiDecl Ideil.UI.RunDisk.handle +pending}
+{apiDecl Ideil.UI.RunDisk.handle}
 
-{apiDecl Ideil.UI.RunDisk.wantsCheck +pending}
+{apiDecl Ideil.UI.RunDisk.wantsCheck}

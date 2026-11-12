@@ -21,37 +21,37 @@ shortTitle := "UI.RunBounds"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunBounds +pending}
+{apiModule Ideil.UI.RunBounds}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunBounds-defs"
 %%%
 
-{apiDecl Ideil.UI.State.defaultSidebarWidth +pending}
+{apiDecl Ideil.UI.State.defaultSidebarWidth}
 
-{apiDecl Ideil.UI.State.defaultInfoWidth +pending}
+{apiDecl Ideil.UI.State.defaultInfoWidth}
 
-{apiDecl Ideil.UI.State.uiConfig +pending}
+{apiDecl Ideil.UI.State.uiConfig}
 
-{apiDecl Ideil.UI.State.withConfig +pending}
+{apiDecl Ideil.UI.State.withConfig}
 
-{apiDecl Ideil.UI.State.barPrefs +pending}
+{apiDecl Ideil.UI.State.barPrefs}
 
-{apiDecl Ideil.UI.State.withBar +pending}
+{apiDecl Ideil.UI.State.withBar}
 
-{apiDecl Ideil.UI.State.chromeOn +pending}
+{apiDecl Ideil.UI.State.chromeOn}
 
-{apiDecl Ideil.UI.State.withChrome +pending}
+{apiDecl Ideil.UI.State.withChrome}
 
-{apiDecl Ideil.UI.State.configDebounceMs +pending}
+{apiDecl Ideil.UI.State.configDebounceMs}
 
-{apiDecl Ideil.UI.State.configKick +pending}
+{apiDecl Ideil.UI.State.configKick}
 
-{apiDecl Ideil.UI.State.configSavedMsg +pending}
+{apiDecl Ideil.UI.State.configSavedMsg}
 
-{apiDecl Ideil.UI.State.resizing +pending}
+{apiDecl Ideil.UI.State.resizing}
 
-{apiDecl Ideil.UI.State.boundaryMouse +pending}
+{apiDecl Ideil.UI.State.boundaryMouse}
 
-{apiDecl Ideil.UI.RunCore.commandBarMouse +pending}
+{apiDecl Ideil.UI.RunCore.commandBarMouse}

@@ -21,29 +21,25 @@ shortTitle := "UI.RunMenu"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.RunMenu +pending}
+{apiModule Ideil.UI.RunMenu}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.RunMenu-defs"
 %%%
 
-{apiDecl Ideil.UI.State.showMenu +pending}
+{apiDecl Ideil.UI.State.showMenu}
 
-{apiDecl Ideil.UI.State.openMenuWith +pending}
+{apiDecl Ideil.UI.State.openMenuWith}
 
-{apiDecl Ideil.UI.State.textMenu +pending}
+{apiDecl Ideil.UI.State.textMenu}
 
-{apiDecl Ideil.UI.State.openContextMenu +pending}
+{apiDecl Ideil.UI.State.openContextMenu}
 
-{apiDecl Ideil.UI.State.openContextMenuAtCursor +pending}
+{apiDecl Ideil.UI.State.openContextMenuAtCursor}
 
-{apiDecl Ideil.UI.State.copyPathText +pending}
+{apiDecl Ideil.UI.State.copyPathText}
 
-{apiDecl Ideil.UI.State.closeOthers +pending}
+{apiDecl Ideil.UI.State.closeOthers}
 
-{apiDecl Ideil.UI.State.closeWhere +pending}
-
-{apiDecl Ideil.UI.State.hidePanel +pending}
-
-{apiDecl Ideil.UI.RunMenu.handle +pending}
+{apiDecl Ideil.UI.RunMenu.handle}

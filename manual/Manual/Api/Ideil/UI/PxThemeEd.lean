@@ -21,48 +21,48 @@ shortTitle := "UI.PxThemeEd"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxThemeEd +pending}
+{apiModule Ideil.UI.PxThemeEd}
 
 # Types
 %%%
 tag := "api-Ideil.UI.PxThemeEd-types"
 %%%
 
-{apiDecl Ideil.UI.PxThemeEd.Geo +pending}
+{apiDecl Ideil.UI.PxThemeEd.Geo}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxThemeEd-defs"
 %%%
 
-{apiDecl Ideil.UI.PxThemeEd.rowH +pending}
+{apiDecl Ideil.UI.PxThemeEd.rowH}
 
-{apiDecl Ideil.UI.PxThemeEd.barH +pending}
+{apiDecl Ideil.UI.PxThemeEd.barH}
 
-{apiDecl Ideil.UI.PxThemeEd.actH +pending}
+{apiDecl Ideil.UI.PxThemeEd.actH}
 
-{apiDecl Ideil.UI.PxThemeEd.chipW +pending}
+{apiDecl Ideil.UI.PxThemeEd.chipW}
 
-{apiDecl Ideil.UI.PxThemeEd.flagW +pending}
+{apiDecl Ideil.UI.PxThemeEd.flagW}
 
-{apiDecl Ideil.UI.PxThemeEd.geo? +pending}
+{apiDecl Ideil.UI.PxThemeEd.geo?}
 
-{apiDecl Ideil.UI.PxThemeEd.rowRect +pending}
+{apiDecl Ideil.UI.PxThemeEd.rowRect}
 
-{apiDecl Ideil.UI.PxThemeEd.zones +pending}
+{apiDecl Ideil.UI.PxThemeEd.zones}
 
-{apiDecl Ideil.UI.PxThemeEd.barButtons +pending}
+{apiDecl Ideil.UI.PxThemeEd.barButtons}
 
-{apiDecl Ideil.UI.PxThemeEd.actionButtons +pending}
+{apiDecl Ideil.UI.PxThemeEd.actionButtons}
 
-{apiDecl Ideil.UI.PxThemeEd.clips +pending}
+{apiDecl Ideil.UI.PxThemeEd.clips}
 
-{apiDecl Ideil.UI.PxThemeEd.button +pending}
+{apiDecl Ideil.UI.PxThemeEd.button}
 
-{apiDecl Ideil.UI.PxThemeEd.listOps +pending}
+{apiDecl Ideil.UI.PxThemeEd.listOps}
 
-{apiDecl Ideil.UI.PxThemeEd.ops +pending}
+{apiDecl Ideil.UI.PxThemeEd.ops}
 
-{apiDecl Ideil.UI.PxThemeEd.cellAt? +pending}
+{apiDecl Ideil.UI.PxThemeEd.cellAt?}
 
-{apiDecl Ideil.UI.PxThemeEd.targets +pending}
+{apiDecl Ideil.UI.PxThemeEd.targets}

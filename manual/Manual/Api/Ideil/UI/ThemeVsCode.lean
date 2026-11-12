@@ -21,28 +21,28 @@ shortTitle := "UI.ThemeVsCode"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.ThemeVsCode +pending}
+{apiModule Ideil.UI.ThemeVsCode}
 
 # Types
 %%%
 tag := "api-Ideil.UI.ThemeVsCode-types"
 %%%
 
-{apiDecl Ideil.UI.ThemeVsCode.Row +pending}
+{apiDecl Ideil.UI.ThemeVsCode.Row}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.ThemeVsCode-defs"
 %%%
 
-{apiDecl Ideil.UI.ThemeVsCode.vsCodeVersion +pending}
+{apiDecl Ideil.UI.ThemeVsCode.vsCodeVersion}
 
-{apiDecl Ideil.UI.ThemeVsCode.dark2026Rows +pending}
+{apiDecl Ideil.UI.ThemeVsCode.dark2026Rows}
 
-{apiDecl Ideil.UI.ThemeVsCode.darkModernRows +pending}
+{apiDecl Ideil.UI.ThemeVsCode.darkModernRows}
 
-{apiDecl Ideil.UI.ThemeVsCode.light2026Rows +pending}
+{apiDecl Ideil.UI.ThemeVsCode.light2026Rows}
 
-{apiDecl Ideil.UI.ThemeVsCode.darkPlusVsRows +pending}
+{apiDecl Ideil.UI.ThemeVsCode.darkPlusVsRows}
 
-{apiDecl Ideil.UI.ThemeVsCode.lightPlusVsRows +pending}
+{apiDecl Ideil.UI.ThemeVsCode.lightPlusVsRows}

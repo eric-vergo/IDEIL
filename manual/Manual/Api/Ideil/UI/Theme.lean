@@ -21,44 +21,44 @@ shortTitle := "UI.Theme"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Theme +pending}
+{apiModule Ideil.UI.Theme}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Theme-types"
 %%%
 
-{apiDecl Ideil.UI.Severity +pending}
+{apiDecl Ideil.UI.Severity}
 
-{apiDecl Ideil.UI.Theme +pending}
+{apiDecl Ideil.UI.Theme}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Theme-defs"
 %%%
 
-{apiDecl Ideil.UI.Severity.word +pending}
+{apiDecl Ideil.UI.Severity.word}
 
-{apiDecl Ideil.UI.Theme.diagDefault +pending}
+{apiDecl Ideil.UI.Theme.diagDefault}
 
-{apiDecl Ideil.UI.Theme.messageFgDefault +pending}
+{apiDecl Ideil.UI.Theme.messageFgDefault}
 
-{apiDecl Ideil.UI.Theme.tokenDark +pending}
+{apiDecl Ideil.UI.Theme.tokenDark}
 
-{apiDecl Ideil.UI.Theme.token16 +pending}
+{apiDecl Ideil.UI.Theme.token16}
 
-{apiDecl Ideil.UI.Theme.lensDefault +pending}
+{apiDecl Ideil.UI.Theme.lensDefault}
 
-{apiDecl Ideil.UI.Theme.lens16 +pending}
+{apiDecl Ideil.UI.Theme.lens16}
 
-{apiDecl Ideil.UI.Theme.dark +pending}
+{apiDecl Ideil.UI.Theme.dark}
 
-{apiDecl Ideil.UI.Theme.dark16 +pending}
+{apiDecl Ideil.UI.Theme.dark16}
 
-{apiDecl Ideil.UI.Theme.gui +pending}
+{apiDecl Ideil.UI.Theme.gui}
 
-{apiDecl Ideil.UI.Theme.get +pending}
+{apiDecl Ideil.UI.Theme.get}
 
-{apiDecl Ideil.UI.Theme.bgOr +pending}
+{apiDecl Ideil.UI.Theme.bgOr}
 
-{apiDecl Ideil.UI.Theme.fgOr +pending}
+{apiDecl Ideil.UI.Theme.fgOr}

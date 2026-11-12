@@ -21,11 +21,11 @@ shortTitle := "UI.PxThemeSample"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.PxThemeSample +pending}
+{apiModule Ideil.UI.PxThemeSample}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxThemeSample-defs"
 %%%
 
-{apiDecl Ideil.UI.PxThemeSample.ops +pending}
+{apiDecl Ideil.UI.PxThemeSample.ops}
