@@ -14,9 +14,13 @@ Branch `wt-en5` in `/Users/eric/Github/IDEIL-wt-en5` (from `ae46c73d`). Test cop
       the toolchain's `Try this: _m` for an unused variable now reaches code actions too; listed
       once under IDEiL's title (`sameAsUnusedFix`), expected files unchanged.
 - [x] `scripts/elab-parity.sh` (timing lock per file, interleaved runs, medians, spread, diagnostics).
-- [ ] Engine suite repeated (determinism), stub, unit, pty suites with async on.
-- [ ] Profile the remaining gap (sample, rusage); remove what IDEiL adds.
-- [ ] Locked measurement campaign (before/after), small projects (`/tmp/rok5`).
+- [x] Engine suite three times in a row with async on: 308/308 each; 10x determinism probe on four
+      fixtures (`--diags`, `--decl-status`, `--symbols`): one output each. `qa.sh`: unit, stub, pty,
+      engine-unit green (purity/api fixed by regenerating).
+- [x] Profile: the worker's CPU equals `lean` with the server's options; IDEiL adds the Lake lookup
+      (`setup-file` 1.9 s vs `lake env` 1.0 s); server-mode elaboration costs about 20 % on Wiener.
+      Baseline binary for 'before': worktree `IDEIL-wt-en5-base` at `ae46c73d` (remove when done).
+- [ ] Locked measurement campaign (before/after) running: `/tmp/en5-campaign2`; then `/tmp/rok5`.
 - [ ] GUI hidden-instance check, typing latency, idle CPU, worker memory.
 - [ ] Docs: decision file, manual (Environment, Engine chapter), FEATURES/PURITY rows.
 - [ ] Merge main, `bash scripts/accept.sh`.

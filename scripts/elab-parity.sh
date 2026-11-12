@@ -5,7 +5,7 @@
 # `lake env lean <file>` and of `ideil-engine --engine supervised --diags <file>`, interleaved
 # (lean, engine, lean, engine, ...), each under /usr/bin/time -l, the load average read before every
 # run. Per file it prints one line per run, then the medians and spread (min-max) of wall, user + sys
-# and peak RSS, the ratios engine / lean, and whether both report the same diagnostics at the same
+# and peak RSS, the ratios engine / lean (and the median of the ratios of adjacent runs), and whether both report the same diagnostics at the same
 # positions (start line:column and severity; lean's column is 0-based, the engine's 1-based).
 #
 #   scripts/elab-parity.sh [--runs N] [--engine BIN] [--gate] [--no-lock] PROJECT [FILE ...]
@@ -128,8 +128,12 @@ for f in "$@"; do
   spl=$(field wall <"$b.lean.rows" | sort -g | awk 'NR==1{a=$1} {b=$1} END{print a "-" b}')
   spi=$(field wall <"$b.ideil.rows" | sort -g | awk 'NR==1{a=$1} {b=$1} END{print a "-" b}')
   ratio=$(awk -v a="$wi" -v b="$wl" 'BEGIN{printf "%.2f", a/b}')
+  # the median of the ratios of adjacent runs (lean k, engine k): steadier on a loaded machine
+  pratio=$(paste <(field wall <"$b.lean.rows") <(field wall <"$b.ideil.rows") |
+    awk '{printf "%.4f\n", $2/$1}' | median)
   cratio=$(awk -v a="$ci" -v b="$cl" 'BEGIN{printf "%.2f", a/b}')
-  echo "median $(basename "$f") lean wall $wl ($spl) ideil wall $wi ($spi) ratio $ratio |" \
+  echo "median $(basename "$f") lean wall $wl ($spl) ideil wall $wi ($spi) ratio $ratio" \
+    "(pairs $(printf '%.2f' "$pratio")) |" \
     "user+sys lean $cl ideil $ci ratio $cratio | sys lean $sl ideil $si |" \
     "rss MB lean $rl ideil $ri | diagnostics same=$same errors=$nerr"
   [ $same = yes ] || diff "$b.lean.pos" "$b.ideil.pos" | head -10 | sed 's/^/  diag /'
