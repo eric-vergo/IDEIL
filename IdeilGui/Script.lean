@@ -4,34 +4,37 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Backend
 import IdeilGui.Menu
-import IdeilGui.WebTest  -- WP5-T1b
+import IdeilGui.WebTest
 
 /-!
-# Scripted GUI runs (QA-0: `IDEIL_GUI_SCRIPT`, `IDEIL_GUI_SHOT`, `IDEIL_GUI_QUIT_MS`)
+# Scripted GUI runs
 
-A script is one step per line (`docs/QA-GUI.md`):
+Scripts drive the real window (and the stub tests) through steps instead of real input:
+`IDEIL_GUI_SCRIPT=<file>` (or `IDEIL_GUI_DEMO=1`), plus the timers `IDEIL_GUI_SHOT` (one shot
+after `IDEIL_GUI_SHOT_MS`) and `IDEIL_GUI_QUIT_MS` (close after that long). A script is one step
+per line (`docs/QA-GUI.md`):
 
 ```
 # comment
 wait <ms>
 key <name>            harness key names: C-s, F9, S-F10, A-Grave, Enter, Esc, <C-b>, C-=, s-- (Cmd)
 type <text>           the rest of the line, one character event each (`\alpha` stays literal)
-mouse press|release|drag|wheel|hwheel <col> <row> [left|right|middle] [count]
-mouse <kind> @<name> [button] [count]   round 5 V3: at a named chrome target's centre (points)
+mouse press|release|click|drag|wheel|hwheel <col> <row> [left|right|middle] [count]
+mouse <kind> @<name> [button] [count]   at a named chrome target's centre (points)
+mouse <kind> @!<name>  at the target, without the hover a press otherwise gets first
 move <col> <row>      pointer motion (hover)
-move @<name>          pointer motion to a named target (round 5 V3)
-mouse <kind> @!<name>  round 5 V6: at the target without the hover a press otherwise gets first
+move @<name>          pointer motion to a named target
 menu <Menu> <Item>    a menu-bar item by its titles (`menu View Command Palette…`): the event the
-                      macOS menu bar sends for a mouse choice (WP4-P1)
+                      macOS menu bar sends for a mouse choice
 resize <cols> <rows>  resize the window to that many cells
-resize <w> <h> pt     resize the window to w × h points (round 5 V3)
+resize <w> <h> pt     resize the window to w × h points
 shot <png>            save this frame as a PNG
 quit                  press the close button (a dirty buffer asks; Ctrl-Q confirms)
-expect [ms] <key…> <op> <pattern>   WP5-T1b: wait until probe <key> (IdeilGui.Probe) satisfies
+expect [ms] <key…> <op> <pattern>   wait until probe <key> (IdeilGui.Probe) satisfies
                       <op> (`~` contains, `!~` does not, `=` equals, `!=`) <pattern> (the rest of
                       the line), at most ms (default 10000); else the app exits with an error
-probe <key…>          WP5-T1b: print `probe <key>\t<value>` on stderr
-web <id> <verb> [arg] WP5-T1b: act inside web tab <id>'s page (IdeilGui.WebTest: click, clicktext,
+probe <key…>          print `probe <key>\t<value>` on stderr
+web <id> <verb> [arg] act inside web tab <id>'s page (IdeilGui.WebTest: click, clicktext,
                       type, key, scroll, eval, find, button, close)
 ```
 
@@ -39,33 +42,42 @@ web <id> <verb> [arg] WP5-T1b: act inside web tab <id>'s page (IdeilGui.WebTest:
 (each frame runs steps until a `wait` that has not elapsed, a `shot`, a `resize` or a `quit`), so
 the stub tests run the same code as `ideil-gui`. A `shot` waits for a frame in which no script
 event was injected, so the PNG shows the effect of the steps before it. Real input still flows.
+
+## References
+
+* `docs/QA-GUI.md`: writing and running GUI scripts.
+* `docs/decisions/WP5-T1b-harness.md`: the `expect`, `probe` and `web` steps.
 -/
 
 namespace IdeilGui.Script
 
 open Ideil.Term
 
+/-- One step of a GUI script. -/
 inductive Step
+  /-- `wait <ms>`: the next steps run `ms` milliseconds later. -/
   | wait (ms : Nat)
   /-- `key`, `type` and `mouse` lines: events delivered in one frame. -/
   | input (evs : Array Event)
+  /-- `move <col> <row>`: pointer motion to a cell (the pointer stays there for hover). -/
   | move (col row : Nat)
+  /-- `resize <cols> <rows>`: the window to that many cells. -/
   | resize (cols rows : Nat)
-  /-- Round 5 V3: `resize <w> <h> pt`: the window in points (the reference state's 1440 × 900). -/
+  /-- `resize <w> <h> pt`: the window in points (the reference state's 1440 × 900). -/
   | resizePt (w h : Nat)
+  /-- `shot <png>`: a PNG of the next frame without injected events. -/
   | shot (path : String)
+  /-- `quit`: the close button. -/
   | quit
-  -- WP5-T1b begin (docs/decisions/WP5-T1b-harness.md)
   /-- Wait at most `ms` until probe `key` satisfies `op pat` (`holds`); the run fails otherwise. -/
   | expect (ms : Nat) (key op pat : String)
   /-- Print probe `key`'s value on stderr. -/
   | probe (key : String)
   /-- Run `js` (`WebTest.action`; `label` is the step's text) in web tab `id`'s page. -/
   | web (id : Nat) (js label : String)
-  -- WP5-T1b end
 deriving Repr, BEq, Inhabited
 
-/-- WP5-T1b: `expect`'s operators: `~` contains, `!~` does not contain, `=` / `!=` (both sides
+/-- `expect`'s operators: `~` contains, `!~` does not contain, `=` / `!=` (both sides
 trimmed). -/
 def holds (op value pat : String) : Bool :=
   match op with
@@ -75,6 +87,7 @@ def holds (op value pat : String) : Bool :=
   | "!=" => value.trimAscii.toString != pat.trimAscii.toString
   | _ => false
 
+/-- The operators an `expect` line may use. -/
 def expectOps : List String := ["~", "!~", "=", "!="]
 
 /-- Key names without modifiers: the `tests/pty/harness_py.py` `KEYS` names (without `<>`). -/
@@ -98,10 +111,11 @@ def baseKey : String → Option Key
     | 'F' :: ds => ((String.ofList ds).toNat?.filter (fun n => 1 ≤ n && n ≤ 24)).map Key.fn
     | _ => none
 
-/-- A key name with `C-` / `S-` / `A-` / `s-` (Cmd) prefixes (any order, `<…>` optional) as the event the
-raylib decoder (`IdeilGui.Keys.decodeEvents`) produces for that key: Ctrl+letter is
+/-- A key name with `C-` / `S-` / `A-` / `s-` (Cmd) prefixes (any order, `<…>` optional) as the
+event the raylib decoder (`IdeilGui.Keys.decodeEvents`) produces for that key: Ctrl+letter is
 `.ctrl c` with `ctrl` set (an upper-case letter adds Shift), Ctrl+Home/End are
-`ctrlHome`/`ctrlEnd`, Ctrl+Space/Slash/`]` are `.ctrl c`, other Ctrl+symbol keys stay characters. -/
+`ctrlHome`/`ctrlEnd`, Ctrl+Space/Slash/`]` are `.ctrl c`, other Ctrl+symbol keys stay
+characters. -/
 def keyEvent (name : String) : Option Event :=
   let cs := name.toList
   let cs := if cs.head? == some '<' && cs.getLast? == some '>' && cs.length > 2 then
@@ -113,7 +127,7 @@ where
     | 'S' :: '-' :: rest@(_ :: _), m => go rest { m with shift := true }
     | 'A' :: '-' :: rest@(_ :: _), m => go rest { m with alt := true }
     | 'M' :: '-' :: rest@(_ :: _), m => go rest { m with alt := true }
-    -- round 6 F-2: `s-` (Emacs's super) is Cmd as the macOS app gets it: `ctrl` and `cmd` set
+    -- `s-` (Emacs's super) is Cmd as the macOS app gets it: `ctrl` and `cmd` set
     -- (`C-` alone is the Control key, which differs for Control-minus and Control-<digit>)
     | 's' :: '-' :: rest@(_ :: _), m => go rest { m with ctrl := true, cmd := true }
     | cs, m => finish (String.ofList cs) m
@@ -130,6 +144,7 @@ where
     | .endKey => return .key .ctrlEnd m
     | k => return .key k m
 
+/-- A mouse button by its script name. -/
 def buttonOf? : String → Option MouseButton
   | "left" => some .left | "right" => some .right | "middle" => some .middle | "none" => some .none
   | _ => none
@@ -141,8 +156,9 @@ def int? (s : String) : Option Int :=
   | _ => s.toNat?.map Int.ofNat
 
 /-- `mouse <kind> <col> <row> [button] [count]`: `press` with count `n` is `n` presses with
-releases between; `click` a press and its release in the same frame (F-3) (a double/triple click: the shell counts clicks by time and cell); `wheel`'s
-count is signed (positive: down, negative: up, default 1). -/
+releases between; `click` a press and its release in the same frame (a double / triple click:
+the shell counts clicks by time and cell); `wheel`'s count is signed (positive: down, negative:
+up, default 1). -/
 def mouseEvents (kind : String) (col row : Nat) (rest : List String) (target : String := "") :
     Except String (Array Event) := do
   let mut button : Option MouseButton := none
@@ -160,20 +176,20 @@ def mouseEvents (kind : String) (col row : Nat) (rest : List String) (target : S
     return (Array.range n).foldl (init := #[]) fun acc i =>
       (if i > 0 then acc.push (ev .release b) else acc).push (ev .press b)
   | "release" => return #[ev .release b]
-  -- round 5 F-3 (QA8-302): `click` = press and release in ONE frame (a trackpad tap, an 8 ms click),
-  -- with no hover frame first; count n = n such pairs
+  -- `click` = press and release in ONE frame (a trackpad tap, an 8 ms click), with no hover frame
+  -- first; count n = n such pairs
   | "click" => return (Array.range count.toNat).foldl (init := #[]) fun acc _ =>
       (acc.push (ev .press b)).push (ev .release b)
   | "drag" => return #[ev .drag b]
   | "wheel" =>
     let k := if count < 0 then MouseKind.wheelUp else .wheelDown
     return Array.replicate count.natAbs (ev k .none)
-  | "hwheel" =>  -- round 4 M1: the horizontal wheel (positive: right, negative: left)
+  | "hwheel" =>  -- the horizontal wheel (positive: right, negative: left)
     let k := if count < 0 then MouseKind.wheelLeft else .wheelRight
     return Array.replicate count.natAbs (ev k .none)
   | k => throw s!"unknown mouse kind '{k}'"
 
-/-- WP4-P1: the event of menu-bar item `item` of menu `menu` (`IdeilGui.Menu.menus` titles):
+/-- The event of menu-bar item `item` of menu `menu` (`IdeilGui.Menu.menus` titles):
 `AppMsg.command`, as a mouse choice in the macOS menu bar. Native items (Hide, Minimize) and
 unknown titles are errors. -/
 def menuEvent (menu item : String) : Except String Event :=
@@ -201,7 +217,7 @@ def parseLine (line : String) : Except String (Option Step) := do
     let text :=
       (line.trimAsciiStart.toString.toList.drop 5).reverse.dropWhile (· == '\r') |>.reverse
     return some (.input (text.toArray.map fun c => .key (.char c) {}))
-  -- round 5 V3: `@name` instead of `col row`: a named chrome target (`Ideil.UI.PxTargets`)
+  -- `@name` instead of `col row`: a named chrome target (`Ideil.UI.PxTargets`)
   | "mouse" :: kind :: t :: rest =>
     if t.startsWith "@" then return some (.input (← mouseEvents kind 0 0 rest (t.drop 1).toString))
     match rest with
@@ -217,10 +233,10 @@ def parseLine (line : String) : Except String (Option Step) := do
     let item := ((t.drop 4).trimAscii.toString.drop m.length).trimAscii.toString
     return some (.input #[← menuEvent m item])
   | ["resize", c, r] => return some (.resize (← nat c) (← nat r))
-  | ["resize", w, h, "pt"] => return some (.resizePt (← nat w) (← nat h))  -- round 5 V3
+  | ["resize", w, h, "pt"] => return some (.resizePt (← nat w) (← nat h))
   | "shot" :: _ :: _ => return some (.shot (String.ofList (t.toList.drop 5)).trimAscii.toString)
   | ["quit"] => return some .quit
-  -- WP5-T1b: expect / probe / web
+  -- expect / probe / web
   | "expect" :: rest =>
     let (ms, rest) := match rest with
       | w :: r => match w.toNat? with | some n => (n, r) | none => (10000, rest)
@@ -247,9 +263,9 @@ def parse (text : String) : Except String (Array Step) := do
     n := n + 1
     match parseLine line with
     | .ok (some s@(.input #[.mouse m])) =>
-      -- WP5-T1b (T5-02): a press at a named target hovers there a frame first, as a real pointer does
-      -- (V4's pixel widgets act on the hovered item: a press with no hover before was lost)
-      -- round 5 V6: `@!name` presses there without the hover first (a press with no motion before it)
+      -- A press at a named target hovers there a frame first, as a real pointer does (the pixel
+      -- widgets act on the hovered item); `@!name` presses there without the hover first (a press
+      -- with no motion before it).
       if m.target.startsWith "!" then
         out := out.push (.input #[.mouse { m with target := (m.target.drop 1).toString }])
       else
@@ -268,24 +284,25 @@ structure Driver where
   /-- `true`: `shot` is called before the inner `endFrame` (raylib's full-window shot is taken
   in `endFrame`); `false`: after it (the canvas shot). -/
   shotBeforeEnd : Bool := true
+  /-- Resize the window to `cols × rows` cells. -/
   resize : Nat → Nat → IO Unit := fun _ _ => pure ()
-  /-- Round 5 V3: the window to `w × h` points. -/
+  /-- Resize the window to `w × h` points. -/
   resizePt : Nat → Nat → IO Unit := fun _ _ => pure ()
   /-- The clock for `wait` and the env timers (tests pass a fake one). -/
   now : IO Nat := IO.monoMsNow
   /-- `(path, line)`: write `line` to `path` whenever it changes (the geometry file for
   `scripts/mac-drive.sh cell`); the file is removed at shutdown. -/
   geometry : Option (String × IO String) := none
-  /-- WP5-T1b: a probe's value (`IdeilGui.Probe.probe`). -/
+  /-- A probe's value (`IdeilGui.Probe.probe`). -/
   probe : String → IO String := fun _ => pure ""
-  /-- WP5-T1b: run a page action (`WebTest.action`) in web tab `id`, its answer tagged `tag`. -/
+  /-- Run a page action (`WebTest.action`) in web tab `id`, its answer tagged `tag`. -/
   web : (id : Nat) → (tag js : String) → IO Unit := fun _ _ _ => pure ()
-  /-- WP5-T1b: a failed `expect` exits the process (code 3) instead of throwing (the real app). -/
+  /-- A failed `expect` exits the process (code 3) instead of throwing (the real app). -/
   exitOnFail : Bool := false
-  /-- WP5-T1b: a new `expect` step or a page action begins (page answers asked before are stale). -/
+  /-- A new `expect` step or a page action begins (page answers asked before are stale). -/
   stepBegins : IO Unit := pure ()
 
-/-- Wrap `b`: run `steps`; also, as before QA-0, `shotEnv = some (png, ms)` takes one shot after
+/-- Wrap `b`: run `steps`; also `shotEnv = some (png, ms)` takes one shot after
 `ms`, and `quitMs > 0` presses the close button after `quitMs`. A close the script or the timer
 pressed is confirmed with Ctrl-Q `confirmFrames` frames later when the app is still running (the
 dirty-buffer question), as a user would. -/
@@ -302,7 +319,7 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
   let closedAt ← IO.mkRef (none : Option Nat)
   let ptr ← IO.mkRef (none : Option (Nat × Nat))
   let lastGeo ← IO.mkRef ""
-  let expectSince ← IO.mkRef (none : Option Nat)  -- WP5-T1b
+  let expectSince ← IO.mkRef (none : Option Nat)
   let expectStarted ← IO.mkRef (none : Option Nat)
   let takeShot (p : String) : IO Unit := do
     if d.shotBeforeEnd then d.shot p else pending.set (some p)
@@ -333,7 +350,7 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
           if injected then break
           takeShot p; pc.set (i + 1); break
         | .quit => quitReq.set true; pc.set (i + 1); break
-        -- WP5-T1b: the state of the last frame, i.e. after the events of the steps before
+        -- the state of the last frame, i.e. after the events of the steps before
         | .expect ms key op pat =>
           if injected then break
           if (← expectSince.get).isNone && (← expectStarted.get) != some i then
@@ -351,7 +368,8 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
               let msg :=
                 s!"ideil-gui script: expect failed (step {i + 1}, {ms} ms): {key} {op} {pat}; got: \
                   {((v.replace "\n" " ⏎ ").take 600).toString}"
-              -- logged first: the run ends here, exit 3 (the shell's shutdown is skipped, as for a crash)
+              -- logged first: the run ends here, exit 3 (the shell's shutdown is skipped, as for a
+              -- crash)
               IO.eprintln msg; (← IO.getStderr).flush
               if d.exitOnFail then IO.Process.exit 3
               throw (IO.userError msg)
@@ -385,7 +403,7 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
           closedAt.set (some ((← frames.get) - 1))
           return true
       b.shouldClose
-    -- F-2: frames while the script runs, a shot is due or the geometry file is stale
+    -- frames while the script runs, a shot is due or the geometry file is stale
     frameWanted := do
       if (← pc.get) < steps.size || (← pending.get).isSome then return true
       if shotEnv.isSome && !(← envShotDone.get) then return true
@@ -396,7 +414,7 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
       match ← ptr.get with
       | some p => return some p
       | none => b.pointer
-    -- round 5 V1: a scripted `move` is a cell: no point (the cell rules apply)
+    -- a scripted `move` is a cell: no point (the cell rules apply)
     pointerPt := do if (← ptr.get).isSome then return none else b.pointerPt
     shutdown := do
       if let some (path, _) := d.geometry then
@@ -406,8 +424,8 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
 /-- `IDEIL_GUI_DEMO=1`: type a comment at the end of the file with `\alpha` in it (the
 abbreviation turns it into `α`), put the cursor in the proof, open the infoview (F9), hide and
 show the file tree (Ctrl-B twice), open the command palette (F1) and close it (Esc), zoom in and
-out again (Cmd-=, Cmd--: the font atlas is rebuilt twice, the layout ends as it started; Control-minus
-is Go Back on macOS). -/
+out again (Cmd-=, Cmd--: the font atlas is rebuilt twice, the layout ends as it started;
+Control-minus is Go Back on macOS). -/
 def demo : String := "# IDEIL_GUI_DEMO=1 (IdeilGui/Script.lean)
 wait 500
 key C-End

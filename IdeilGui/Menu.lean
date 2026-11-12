@@ -3,15 +3,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.KeyMap
-import Ideil.UI.MenuTree  -- round 4 M3: the command menus come from the shared tree
+import Ideil.UI.MenuTree
 
 /-!
-# macOS menu bar (WP3-U3)
+# The macOS menu bar
 
 The menu bar as data. `menus` lists the top-level menus and their entries; an entry either runs
 an editor `Command` (the C side, `c/ideil_gui_menu.m`, queues the entry's id, which is its
-index in `flat`, and `IdeilGui.readInput` turns it into `Event.app (.command c)`) or is a
-native AppKit item (`native`: a selector sent to the responder chain, e.g. `hide:`).
+index in `flat`, and `IdeilGui.readInput` turns it into an event, `eventOf`) or is a native
+AppKit item (`native`: a selector sent to the responder chain, e.g. `hide:`). The command menus
+are those of the shared menu tree (`Ideil.UI.MenuTree`), which the terminal's menus use too.
 
 Key equivalents are the GUI's own key labels (`KeyMap.guiKeysFor`, `Cmd-` for `Ctrl-` on macOS),
 rendered by `keySpec`; chords (`Cmd-K Cmd-P`), `Esc b` and the keys macOS keeps for itself
@@ -29,9 +30,11 @@ namespace IdeilGui.Menu
 
 open Ideil.UI Ideil.Term
 
+/-- One entry of a menu. -/
 structure MenuEntry where
-  /-- `""`: a separator. -/
+  /-- The item's title; `""`: a separator. -/
   title : String
+  /-- The editor command the item runs (`none`: a native item or a separator). -/
   cmd : Option Command := none
   /-- An explicit key label (native items); `""`: the command's first GUI key (`keyEquiv`). -/
   key : String := ""
@@ -55,7 +58,7 @@ def windowMenu : String × Array MenuEntry :=
   ("Window", #[nat "Minimize" "performMiniaturize:" "Cmd-M", nat "Zoom" "performZoom:", sep,
     nat "Bring All to Front" "arrangeInFront:"])
 
-/-- Round 4 M3: a command menu of the shared tree (`Ideil.UI.MenuTree.menus`) as menu-bar
+/-- A command menu of the shared tree (`Ideil.UI.MenuTree.menus`) as menu-bar
 entries: the `tuiOnly` entries (Quit, Redraw Screen) left out, separators kept. -/
 def ofTree (name : String) : String × Array MenuEntry :=
   (name, (MenuTree.guiEntries name).map fun e =>
@@ -64,8 +67,8 @@ def ofTree (name : String) : String × Array MenuEntry :=
     else { title := e.title, cmd := e.cmd })
 
 /-- The menu bar, left to right (the first menu is the application menu): `IDEiL`, then the
-command menus of `Ideil.UI.MenuTree` (File, Edit, View, Go, Lean, Git, Blueprint, Terminal;
-round 4 M3), then `Window`, then `Help` (macOS order; the C side makes it AppKit's Help menu, which
+command menus of `Ideil.UI.MenuTree` (File, Edit, View, Go, Lean, Git, Blueprint, Terminal), then
+`Window`, then `Help` (macOS order; the C side makes it AppKit's Help menu, which
 adds the menu search field). -/
 def menus : Array (String × Array MenuEntry) :=
   #[appMenu] ++ (MenuTree.names.filter (· != "Help")).map ofTree ++ #[windowMenu, ofTree "Help"]
@@ -74,6 +77,7 @@ def menus : Array (String × Array MenuEntry) :=
 def flatWithMenu : Array (String × MenuEntry) :=
   menus.foldl (fun acc (m, es) => acc ++ es.map (m, ·)) #[]
 
+/-- Every entry in menu-bar order; an entry's id is its index here. -/
 def flat : Array MenuEntry := flatWithMenu.map (·.2)
 
 /-- The GUI key label of `c` shown in the menu: its first GUI key, `""` when it has none. -/
@@ -101,7 +105,7 @@ private def keyChar (k : String) : Option String :=
 private partial def specGo (l : String) (m : Nat) : String :=
   if l.startsWith "Cmd-" && l.length > 4 then specGo (l.drop 4).toString (m ||| 1)
   else if l.startsWith "Ctrl-" && l.length > 5 then
-    -- round 6 F-2: on macOS a `Ctrl-` label left is the Control key itself (`Binding.control`)
+    -- on macOS a `Ctrl-` label left is the Control key itself (`Binding.control`)
     specGo (l.drop 5).toString (m ||| (if System.Platform.isOSX then 8 else 1))
   else if l.startsWith "Shift-" && l.length > 6 then specGo (l.drop 6).toString (m ||| 2)
   else if l.startsWith "Alt-" && l.length > 4 then specGo (l.drop 4).toString (m ||| 4)
@@ -113,7 +117,7 @@ private partial def specGo (l : String) (m : Nat) : String :=
 /-- The C side's key spec of a key label: one modifier character (`'0'` plus bit 0 Cmd, bit 1
 Shift, bit 2 Option, bit 3 Control), then the key equivalent's characters; `""`: no key
 equivalent. `Ctrl-` counts as Cmd off macOS (where `guiKeysFor` keeps it); on macOS a remaining
-`Ctrl-` is the Control key (round 6 F-2: Go Back's `Ctrl--`), except for a key macOS owns
+`Ctrl-` is the Control key (Go Back's `Ctrl--`), except for a key macOS owns
 (`KeyMap.macOwned`: none), as chords and `Esc b` get none. -/
 def keySpec (label : String) : String :=
   if System.Platform.isOSX && KeyMap.macOwned label then "" else specGo label 0
@@ -127,10 +131,10 @@ def encode : Array String :=
 /-- The command of menu id `i` (`none`: unknown id, a separator or a native item). -/
 def commandOf (i : Nat) : Option Command := flat[i]?.bind (·.cmd)
 
-/-- F-1: bit 16 of a polled menu id: the item fired from its key equivalent (a key-down event). -/
+/-- Bit 16 of a polled menu id: the item fired from its key equivalent (a key-down event). -/
 def keyFlag : Nat := 0x10000
 
-/-- F-1 (QA6-101/105): the event of a polled menu id. A choice made with the mouse is
+/-- The event of a polled menu id. A choice made with the mouse is
 `AppMsg.command` (modes and overlays close first, `State.menuCommand`). A choice the menu bar
 took from its key equivalent (`keyFlag`) is that key again, as GLFW would have sent it (Ctrl and,
 on macOS, Cmd held for a `Ctrl-` label), so a pending `Cmd-K` chord, the quit and close prompts

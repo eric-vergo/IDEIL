@@ -5,13 +5,15 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import IdeilGui.Backend
 
 /-!
-# Screen → backend calls
+# A screen as backend calls
 
-`Screen.diff` (shared with the terminal's `Ansi.frame`) gives the changed runs of
-each row; each run is split at style changes, so one `drawRun` call covers a
-maximal stretch of equal style. A run with `eol` (clear to end of line) is
-followed by a blank run up to the right edge. Decorations (WP3-U1) are sent as `decoClear` and
-then every `Deco` only when they differ from the previous frame's (on a repaint: when there are any).
+How a frame reaches the backend. `Screen.diff` (shared with the terminal's `Ansi.frame`) gives
+the changed runs of each row; each run is split at style changes, so one `drawRun` call covers a
+maximal stretch of equal style. A run with `eol` (clear to end of line) is followed by a blank run
+up to the right edge. The stored layers (decorations, images, pixel chrome, tiles) are sent whole,
+a clear and then every item, only when they differ from the previous frame's (on a repaint:
+always; the tiles when there are any). `plan` is pure, so the stub tests pin the calls; `frame`
+makes them.
 -/
 
 namespace IdeilGui
@@ -20,20 +22,25 @@ open Ideil.Term
 
 /-- One backend draw call. -/
 inductive Op where
+  /-- Draw `text` from cell (`col`, `row`) in `style` (`Backend.drawRun`). -/
   | run (col row : Nat) (text : String) (style : Style)
+  /-- The text cursor at a cell. -/
   | cursor (col row : Nat)
-  /-- WP3-U1: forget the stored decorations (always followed by the frame's `deco`s). -/
+  /-- Forget the stored decorations (always followed by the frame's `deco`s). -/
   | decoClear
+  /-- Store one decoration. -/
   | deco (d : Deco)
-  /-- Round 4 C3: forget the stored images (always followed by the frame's `image`s). -/
+  /-- Forget the stored images (always followed by the frame's `image`s). -/
   | imageClear
+  /-- Store one image. -/
   | image (d : ImageDraw)
-  /-- Round 5 V1: forget the stored chrome ops (always followed by the frame's `chrome`s). -/
+  /-- Forget the stored chrome ops (always followed by the frame's `chrome`s). -/
   | chromeClear
+  /-- Store one chrome op. -/
   | chrome (c : ChromeOp)
-  /-- Round 5 V3: the canvas tiles (sent when they change). -/
+  /-- The canvas tiles (sent when they change). -/
   | tiles (ts : Array Nat)
-  /-- Round 5 V3: the cursor at a window point. -/
+  /-- The cursor at a window point. -/
   | cursorPt (x y : Nat)
 deriving Repr, BEq, Inhabited
 
@@ -78,7 +85,7 @@ def plan (prev : Option Screen) (scr : Screen) : Array Op := Id.run do
   for u in ups do
     match u with
     | .run row col cells eol =>
-      -- F-A (QA6-A03): the old glyph's ink may also have reached the left neighbour (a `●`
+      -- The old glyph's ink may also have reached the left neighbour (a `●`
       -- is wider than its cell): repaint that unchanged cell first
       if prev.isSome && col > 0 && !(scr.get row (col - 1)).cont &&
           charWidth (scr.get row (col - 1)).ch != 2 then
@@ -88,26 +95,26 @@ def plan (prev : Option Screen) (scr : Screen) : Array Op := Id.run do
       if eol && endCol < scr.cols then
         out :=
           out.push (.run endCol row (String.ofList (List.replicate (scr.cols - endCol) ' ')) {})
-      -- F-A (QA6-A03): a glyph's ink can overhang into the cell on its right (`●`, wide
-      -- symbols); when a cell is repainted, repaint its unchanged right neighbour too, so the old
-      -- glyph's sliver goes (only in a diff: a full repaint covers every cell anyway)
+      -- A glyph's ink can overhang into the cell on its right (`●`, wide symbols); when a cell
+      -- is repainted, repaint its unchanged right neighbour too, so the old glyph's sliver goes
+      -- (only in a diff: a full repaint covers every cell anyway)
       else if prev.isSome && endCol < scr.cols && !(scr.get row endCol).cont then
         out := out ++ splitRun row endCol #[scr.get row endCol]
-  -- WP3-U1: the backend keeps the decorations and replays them every frame; resend on change.
-  -- F-A (QA6-A12): a full repaint (`prev = none`: zoom, Ctrl-B's layout change, a lost canvas)
-  -- always clears them, since the backend may still hold the previous frame's lines
+  -- The backend keeps the decorations and replays them every frame; resend on change. A full
+  -- repaint (`prev = none`: zoom, Ctrl-B's layout change, a lost canvas) always clears them,
+  -- since the backend may still hold the previous frame's lines.
   if (match prev with | some p => p.decos != scr.decos | none => true) then
     out := out.push .decoClear
     for d in scr.decos do out := out.push (.deco d)
-  -- round 4 C3: images likewise (the backend keeps and replays them)
+  -- images likewise (the backend keeps and replays them)
   if (match prev with | some p => p.images != scr.images | none => true) then
     out := out.push .imageClear
     for d in scr.images do out := out.push (.image d)
-  -- round 5 V1: the pixel chrome likewise
+  -- the pixel chrome likewise
   if (match prev with | some p => p.chrome != scr.chrome | none => true) then
     out := out.push .chromeClear
     for c in scr.chrome do out := out.push (.chrome c)
-  -- round 5 V3: the tiles likewise
+  -- the tiles likewise
   if (match prev with | some p => p.tiles != scr.tiles | none => !scr.tiles.isEmpty) then
     out := out.push (.tiles scr.tiles)
   match scr.cursorPt with
@@ -117,7 +124,7 @@ def plan (prev : Option Screen) (scr : Screen) : Array Op := Id.run do
       out := out.push (.cursor c r)
   return out
 
-/-- Round 5 V1: one chrome op as backend calls. -/
+/-- One chrome op as backend calls, its colour resolved by the backend. -/
 def drawChrome (b : Backend) : ChromeOp → IO Unit
   | .rect x y w h col r a => do
     let c ← b.resolveColor col a false
@@ -128,19 +135,18 @@ def drawChrome (b : Backend) : ChromeOp → IO Unit
   | .icon cp x y size col a => do b.drawIcon cp x y size (← b.resolveColor col a true)
   | .clip x y w h => b.clipPx x y w h
   | .unclip => b.unclipPx
-  | .tiles => b.chromeTilesMark  -- round 5 V3
-  -- round 5 V4
+  | .tiles => b.chromeTilesMark
   | .shadow x y w h col r blur a => do b.shadowPx x y w h r blur (← b.resolveColor col a false)
-  | .image p x y w h => b.drawImagePx p x y w h  -- round 6 A1b
+  | .image p x y w h => b.drawImagePx p x y w h
 
-/-- Draw one frame of `scr` on `b`, given the previously presented frame. Round 6 A4: `live` ends it
+/-- Draw one frame of `scr` on `b`, given the previously presented frame. `live` ends it
 with `drawOnly` (a frame drawn from inside a window resize: no event poll) instead of `endFrame`. -/
 def frame (b : Backend) (prev : Option Screen) (scr : Screen) (live : Bool := false) : IO Unit := do
   let lost ← b.beginFrame
   -- a repaint without decorations still has to drop the ones the backend keeps
   if lost && scr.decos.isEmpty && prev.any (!·.decos.isEmpty) then b.decoClear
-  if lost && scr.images.isEmpty && prev.any (!·.images.isEmpty) then b.imageClear  -- C3
-  if lost && scr.chrome.isEmpty && prev.any (!·.chrome.isEmpty) then b.chromeClear  -- V1
+  if lost && scr.images.isEmpty && prev.any (!·.images.isEmpty) then b.imageClear
+  if lost && scr.chrome.isEmpty && prev.any (!·.chrome.isEmpty) then b.chromeClear
   for op in plan (if lost then none else prev) scr do
     match op with
     | .run c r t st => b.drawRun c r t st
@@ -149,9 +155,9 @@ def frame (b : Backend) (prev : Option Screen) (scr : Screen) (live : Bool := fa
     | .deco d => b.drawDeco d
     | .imageClear => b.imageClear
     | .image d => b.drawImage d
-    | .chromeClear => b.chromeClear  -- round 5 V1
+    | .chromeClear => b.chromeClear
     | .chrome c => drawChrome b c
-    | .tiles ts => b.setTiles ts  -- round 5 V3
+    | .tiles ts => b.setTiles ts
     | .cursorPt x y => b.drawCursorPt x y
   if live then b.drawOnly else b.endFrame
 

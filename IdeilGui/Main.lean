@@ -10,16 +10,21 @@ import IdeilGui.Raylib
 import IdeilGui.Script
 
 /-!
-# `ideil-gui`
+# The `ideil-gui` executable
 
-The editor in a raylib window: `IdeilGui.Loop` over `IdeilGui.Raylib.backend`, with
-the same engine bridge hooks as the terminal `ideil`. Engine, kernel and checker
-come from `IDEIL_ENGINE` / `IDEIL_KERNEL` / `IDEIL_CHECKER` (or `--engine`), as in
-the terminal; the font from `IDEIL_GUI_FONT` (a `.ttf`).
+The editor in a raylib window: `IdeilGui.Loop` over `IdeilGui.Raylib.backend`, wrapped by
+`IdeilGui.Script` for scripted runs, with the same engine bridge hooks as the terminal `ideil`.
+Engine, kernel and checker come from `IDEIL_ENGINE` / `IDEIL_KERNEL` / `IDEIL_CHECKER` (or
+`--engine`), as in the terminal; the editor font from `IDEIL_GUI_FONT` (a `.ttf` / `.ttc`). With
+`--viewer <url>` it is instead the terminal editor's blueprint viewer (`viewerMain`).
+
+The process starts at the C trampoline of `c/ideil_gui_main.c`, which keeps the main thread for
+Cocoa and runs this `main` on a second thread (`IdeilGui.Raylib`, "Threads").
 -/
 
 open Ideil.UI Ideil.Term IdeilGui
 
+/-- The usage message, with the environment variables `ideil-gui` reads. -/
 def usage : String :=
   s!"IDEiL {Ideil.version} (GUI)\nusage: ideil-gui \
      [--engine embedded|supervised|external|off] [folder] [file.lean...]\n\
@@ -29,21 +34,20 @@ def usage : String :=
      IDEIL_CODICONS (icon font or off), IDEIL_LOGO (Welcome mark PNG or off), \
      IDEIL_GUI_SIZE (COLSxROWS, default 140x40),\n\
      IDEIL_GUI_SCRIPT (step file, docs/QA-GUI.md), IDEIL_GUI_DEMO=1 (built-in script), \
-     IDEIL_GUI_SHOT (window PNG; \
-     IDEIL_GUI_SHOT_CANVAS=1: cells only), IDEIL_GUI_SHOT_MS (default 6000), \
-     IDEIL_GUI_QUIT_MS (close after, default never),\n\
+     IDEIL_GUI_SHOT (window PNG; IDEIL_GUI_SHOT_CANVAS=1: cells only), \
+     IDEIL_GUI_SHOT_MS (default 6000), IDEIL_GUI_QUIT_MS (close after, default never),\n\
      IDEIL_GUI_STDERR=1 (keep stderr; else $TMPDIR/ideil-gui-stderr-<pid>.log when not a terminal)"
 
-/-- `[--engine e] [<folder>] <path>...`: one tab per path; WP4-W1: no path at all is the Welcome
-tab (no usage message). -/
+/-- `[--engine e] [<folder>] <path>...`: the engine asked for and the paths, one tab per path; no
+path at all is the Welcome tab (no usage message). `none` for an unknown `--` option. -/
 def parseArgs : List String → Option (Option String × List String)
   | "--engine" :: e :: paths =>
     if paths.any (·.startsWith "--") then none else some (some e, paths)
   | paths => if paths.any (·.startsWith "--") then none else some (none, paths)
 
-/-- Round 5 B8: `ideil-gui --viewer <url>`: the terminal `ideil`'s blueprint viewer. No editor and no
-raylib window: one native window with the page (`webViewDetach` of tab 1, the same window a
-detached web tab gets: `◀ ▶ ⟳ Lean`), a menu bar with Quit and Close. Its events go to stdout as
+/-- `ideil-gui --viewer <url>`: the terminal `ideil`'s blueprint viewer. No editor and no raylib
+window: one native window with the page (`webViewDetach` of tab 1, the same window a detached web
+tab gets: `◀ ▶ ⟳ Lean`), a menu bar with Quit and Close. Its events go to stdout as
 `kind\tid\targ` lines (`jump` from a `lean:` link or the `Lean` button, `closed`), read by the
 terminal (`Project.Viewer`); it exits when its window closes. -/
 def viewerMain (url : String) : IO UInt32 := do
@@ -64,14 +68,17 @@ def viewerMain (url : String) : IO UInt32 := do
     if closed then break
   return 0
 
+/-- The GUI's entry point: the arguments and the environment as above, the engine bridge, the
+raylib backend wrapped for scripted runs, then `IdeilGui.run`; exits with its code (2 for bad
+arguments). -/
 def main (args : List String) : IO UInt32 := do
-  if let "--viewer" :: url :: _ := args then return ← viewerMain url  -- round 5 B8
-  launchTrace "main"  -- round 6 F-2: the launch's phases with IDEIL_GUI_TRACE=1
+  if let "--viewer" :: url :: _ := args then return ← viewerMain url
+  launchTrace "main"  -- the launch's phases with IDEIL_GUI_TRACE=1
   let some (engine?, args) := parseArgs args
     | IO.eprintln usage; return 2
-  let (root?, paths) ← Launch.splitArgs args  -- WP4-W1: the first existing folder is the root
+  let (root?, paths) ← Launch.splitArgs args  -- the first existing folder is the root
   let path := paths.headD ""
-  -- the same launch rules as the terminal (`Launch.chooseEngine`, WP2-P8)
+  -- the same launch rules as the terminal (`Launch.chooseEngine`)
   let (name, startMsg) ← Launch.chooseEngine (← Launch.requested engine?) paths
   let kernelName := (← IO.getEnv "IDEIL_KERNEL").getD "cpp"
   let checkerName := (← IO.getEnv "IDEIL_CHECKER").getD "con-leche"
@@ -80,7 +87,7 @@ def main (args : List String) : IO UInt32 := do
   let some checker := Ideil.Kernel.Verify.Checker.parse? checkerName
     | IO.eprintln s!"unknown checker '{checkerName}'"; return 2
   let debounceMs := ((← IO.getEnv "IDEIL_DEBOUNCE_MS").bind String.toNat?).getD 200
-  -- F-12 (QA8-106): `off` keeps the bridge's build and blueprint parts (`offHooks`)
+  -- `off` keeps the bridge's build and blueprint parts (`offHooks`)
   let hooks ←
     if name == "off" then
     pure (EngineBridge.offHooks (← EngineBridge.new { debounceMs, kernel, checker } path)) else
@@ -91,8 +98,8 @@ def main (args : List String) : IO UInt32 := do
   launchTrace "engine"
   let (cols, rows) := match ((← IO.getEnv "IDEIL_GUI_SIZE").getD "").splitOn "x" with
     | [c, r] => (c.toNat?.getD 140, r.toNat?.getD 40)
-    | _ => (140, 40)  -- P6: room for the sidebar (on by default in the GUI)
-  -- round 6 F-2 (QA9-207): a font path that is not a file falls back to Menlo and says so
+    | _ => (140, 40)  -- room for the sidebar (on by default in the GUI)
+  -- a font path that is not a file falls back to Menlo and says so
   let fontEnv := (← IO.getEnv "IDEIL_GUI_FONT").getD ""
   let isFile ← if fontEnv.isEmpty then pure false else
     (do let e ← System.FilePath.pathExists fontEnv; let d ← System.FilePath.isDir fontEnv;
@@ -103,13 +110,13 @@ def main (args : List String) : IO UInt32 := do
     if fontMsg.isEmpty then startMsg else if startMsg.isEmpty then fontMsg else
     s!"{fontMsg} · {startMsg}"
   let envNat (k : String) (d : Nat) : IO Nat := return ((← IO.getEnv k).bind String.toNat?).getD d
-  -- QA-0 (`IdeilGui.Script`): IDEIL_GUI_SCRIPT / IDEIL_GUI_DEMO steps, window PNGs, close + confirm
+  -- Scripted runs (`IdeilGui.Script`): IDEIL_GUI_SCRIPT / IDEIL_GUI_DEMO steps, window PNGs, a
+  -- timed close and its confirmation.
   let shotMs ← envNat "IDEIL_GUI_SHOT_MS" 6000
-  -- V1: IDEIL_PX_CHROME
   let b ←
-    Script.wrap (Raylib.backend font ((← IO.getEnv "IDEIL_PX_CHROME") !=
-    some "off")) (← Script.fromEnv) (← Raylib.driver)
-    ((← IO.getEnv "IDEIL_GUI_SHOT").map (·, shotMs)) (← envNat "IDEIL_GUI_QUIT_MS" 0)
+    Script.wrap (Raylib.backend font ((← IO.getEnv "IDEIL_PX_CHROME") != some "off"))
+      (← Script.fromEnv) (← Raylib.driver)
+      ((← IO.getEnv "IDEIL_GUI_SHOT").map (·, shotMs)) (← envNat "IDEIL_GUI_QUIT_MS" 0)
   let code ←
     IdeilGui.run b (paths.toArray.map System.FilePath.mk) hooks startMsg cols rows 10 20 root?
   IO.Process.exit code.toUInt8

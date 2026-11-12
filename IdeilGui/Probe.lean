@@ -5,52 +5,73 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.State
 import Ideil.UI.PxTargets
 import IdeilGui.WebTest
-import Ideil.UI.MathView  -- round 6 M2
+import Ideil.UI.MathView
 
 /-!
-# Scripted GUI assertions: what `expect` and `probe` read (WP5-T1b)
+# Scripted GUI assertions: what `expect` and `probe` read
 
-`docs/decisions/WP5-T1b-harness.md`. The GUI shell (`IdeilGui.Loop.present`) leaves the state and the
-composed screen of every presented frame here (`lastState`, `lastScreen`: two `IO.Ref` writes, no
-work); a script's `expect <key> … <op> <pattern>` / `probe <key>` steps (`IdeilGui.Script`) read them
-through `value`, so a real raylib run can assert on behaviour (the active tab, the cursor, the
-overlay, the text on screen, the named targets) instead of on pixels. Keys:
+The GUI shell (`IdeilGui.Loop.present`) leaves the state and the composed screen of every
+presented frame here (`lastState`, `lastScreen`: two `IO.Ref` writes, no work); a script's
+`expect <key> … <op> <pattern>` / `probe <key>` steps (`IdeilGui.Script`) read them through
+`value`, so a real raylib run can assert on behaviour (the active tab, the cursor, the overlay,
+the text on screen, the named targets) instead of on pixels.
 
-| key | value |
-|---|---|
-| `tab`, `title`, `file`, `kind` | the active tab's name, the window title (`name • — IDEiL`), its path, its kind |
-| `cursor`, `line`, `lines` | `line:col` (1-based), the cursor line's text, the line count |
-| `dirty`, `readonly`, `diags` | `true` / `false`, the diagnostics count |
-| `tabs`, `tabs2`, `group`, `docs` | the focused group's tab names (`*` = dirty) joined by ` | `, the other group's, the focused group's index, the tab count |
-| `focus`, `mode`, `overlay` | `editor` / `sidebar` / …; the mode; `none`, `pick <mode> <query>`, `menu <rows>`, `dialog <title> [<buttons>]`, `popup` |
-| `message`, `clipboard` | the message (the toast's text), the internal clipboard |
-| `panel`, `sidebar`, `infoview`, `prefs` | the panel's tab and height (`hidden`), the side bar / infoview shown |
-| `pinned`, `paused`, `goals` | the infoview's pin and pause, the goal lines |
-| `webtabs` | `id url [detached] [failed]` of each web tab, `; `-joined |
-| `screen`, `chrome` | the frame's cell text (rows joined by newlines) plus its pixel chrome's texts; only the chrome's texts |
-| `targetrects`, `cursorpt` | every target as `name x y w h` (`; `-joined; the golden masks), the text cursor's point |
-| `hover` | round 5 R: the pointer's hover point `x y` in window points (`none`) |
-| `hovertext` | round 6 M2: the hover box's signature and doc (`none`) |
-| `math` | round 6 M2: `ready R pending P failed F drawn D` (formula bitmaps known, and drawn this frame) |
-| `site`, `picksel` | round 6 F-2: the in-process blueprint server's URL (`none`); the open quick pick's selected row (`none`), so a script waits for the condition instead of a fixed time |
-| `targets`, `target <name>` | every named target (`Ideil.UI.PxTargets`), or one's `x y w h` (`none`) |
-| `page <id> <query>` | the page's answer (`IdeilGui.WebTest.query`; asked again every 150 ms while an `expect` waits) |
-| `freshness` | the blueprint's freshness (`fresh`, `stale [chapters]`, `building`, `unknown`), its status label, ` building` while a build runs |
-| `filecount <path> <text…>` | how many lines of the file contain the text (`$NAME` paths from the environment; `0` when missing) |
-| (targets) | `mouse <kind> @text:<s>` / `@chrome:<s>`: the first cell showing `s` / the first chrome label containing it (`_` = space), `Loop.textTargets` |
-| `log <text>` | `true` once a `web …` trace line containing `text` was seen (the event queue's lines) |
+## Probe keys
+
+* `tab`, `title`, `file`, `kind`: the active tab's name, the window title (`name • — IDEiL`), its
+  path, its kind.
+* `cursor`, `line`, `lines`: `line:col` (1-based), the cursor line's text, the line count.
+* `dirty`, `readonly`, `diags`: `true` / `false`, the diagnostics count.
+* `tabs`, `tabs2`, `group`, `docs`: the focused group's tab names (`*` = dirty) joined by ` | `,
+  the other group's, the focused group's index, the tab count.
+* `focus`, `mode`, `overlay`: `editor` / `sidebar` / …; the mode; `none`,
+  `pick <mode> <query>`, `menu <rows>`, `dialog <title> [<buttons>]`, `popup`.
+* `message`, `clipboard`: the message (the toast's text), the internal clipboard.
+* `panel`, `sidebar`, `infoview`, `prefs`: the panel's tab and height (`hidden`), the side bar /
+  infoview shown, the layout preferences.
+* `pinned`, `paused`, `goals`: the infoview's pin and pause, the goal lines.
+* `webtabs`: `id url [detached] [failed]` of each web tab, `; `-joined.
+* `freshness`: the blueprint's freshness (`fresh`, `stale [chapters]`, `building`, `unknown`),
+  its status label, ` building` while a build runs.
+* `screen`, `chrome`: the frame's cell text (rows joined by newlines) plus its pixel chrome's
+  texts; only the chrome's texts.
+* `targets`, `target <name>`, `targetrects`: every named target (`Ideil.UI.PxTargets`), one's
+  `x y w h` (`none`), every target as `name x y w h` (`; `-joined; the golden masks).
+* `cursorpt`, `hover`, `window`: the text cursor's point, the pointer's hover point `x y` (both in
+  window points, `none`), the window the frame was laid out for (points; `cells <cols> <rows>`
+  without pixel chrome).
+* `hovertext`: the hover box's signature and doc (`none`).
+* `math`: `ready R pending P failed F drawn D` (formula bitmaps known, and drawn this frame).
+* `find`, `search`: the find bar (query, count, the case / word / regex toggles; `closed`) and the
+  Search view (query, hits, ` running`, the toggles).
+* `site`, `picksel`: the in-process blueprint server's URL (`none`); the open quick pick's
+  selected row (`none`), so a script waits for the condition instead of a fixed time.
+* `page <id> <query>`: the page's answer (`IdeilGui.WebTest.query`; asked again every 150 ms
+  while an `expect` waits).
+* `filecount <path> <text…>`: how many lines of the file contain the text (`$NAME` paths from
+  the environment; `0` when missing).
+* `log <text>`: `true` once a web event line containing `text` was seen.
+
+Script targets read here too: `mouse <kind> @text:<s>` / `@chrome:<s>` is the first cell showing
+`s` / the first chrome label containing it (`_` = space; `Loop.textTargets`).
+
+## References
+
+* `docs/decisions/WP5-T1b-harness.md`: the scripted-GUI assertion harness.
 -/
 
 namespace IdeilGui.Probe
 
 open Ideil.Core Ideil.Term Ideil.UI
 
+/-- The state of the last presented frame. -/
 initialize lastState : IO.Ref (Option State) ← IO.mkRef none
+/-- The composed screen of the last presented frame. -/
 initialize lastScreen : IO.Ref (Option Screen) ← IO.mkRef none
 /-- Page answers by query tag: (answer, ms the query was last sent; 0: never). -/
 initialize pageAnswers : IO.Ref (Array (String × String × Nat)) ← IO.mkRef #[]
-/-- The current `expect` / `web` step (`bump`), part of every query's tag: an answer counts only for the
-step that asked (a page may have changed since an earlier step's answer). -/
+/-- The current `expect` / `web` step (`bump`), part of every query's tag: an answer counts only
+for the step that asked (a page may have changed since an earlier step's answer). -/
 initialize epoch : IO.Ref Nat ← IO.mkRef 0
 
 /-- A new `expect` step or a page action begins. -/
@@ -74,19 +95,24 @@ def noteWebLine (l : String) : IO Unit := do
       | none => a.push (tag, ans, 0)
   | _ => pure ()
 
+/-- The frame's cell text, rows joined by newlines (wide characters' continuation cells left
+out). -/
 def screenText (scr : Screen) : String :=
   let rows := scr.cells.map fun r =>
     String.ofList (r.toList.filterMap fun c => if c.cont then none else some c.ch)
   "\n".intercalate rows.toList
 
+/-- The texts of the frame's pixel chrome, joined by ` | `. -/
 def chromeText (scr : Screen) : String :=
   " | ".intercalate (scr.chrome.toList.filterMap fun | .text _ _ t .. => some t | _ => none)
 
 private def b2s (b : Bool) : String := if b then "true" else "false"
 
+/-- Tab names (`*` appended when dirty), joined by ` | `. -/
 def tabList (ds : Array EditorDoc) : String :=
   " | ".intercalate (ds.toList.map fun d => d.tabName ++ (if d.doc.dirty then "*" else ""))
 
+/-- The open overlay as the `overlay` probe answers it. -/
 def overlayText (s : State) : String :=
   match s.overlay with
   | none => "none"
@@ -145,24 +171,24 @@ def value (s : State) (scr : Screen) (key : String) : String :=
       " ".intercalate ((PxTargets.lines s).toList.filter (!·.startsWith "#") |>.map fun l =>
       (l.splitOn " ").headD "")
   | ["targetrects"] => "; ".intercalate ((PxTargets.lines s).toList.filter (!·.startsWith "#"))
-  | ["hover"] => match s.hoverPt with  -- round 5 R (V-4)
+  | ["hover"] => match s.hoverPt with
     | some (x, y) => s!"{x} {y}"
     | none => "none"
-  | ["hovertext"] => match s.hover? with  -- round 6 M2: the hover box's signature and doc
+  | ["hovertext"] => match s.hover? with  -- the hover box's signature and doc
     | some h => s!"{h.sig}\n{h.doc}"
     | none => "none"
-  | ["site"] => s.site.url?.getD "none"  -- round 6 F-2: wait for the server, not a fixed time
-  | ["picksel"] => match s.overlay with  -- round 6 F-2: the quick pick's selected row
+  | ["site"] => s.site.url?.getD "none"  -- wait for the server, not a fixed time
+  | ["picksel"] => match s.overlay with  -- the quick pick's selected row
     | some (.quickPick q) => (q.selected?.map (·.label)).getD "none"
     | _ => "none"
-  | ["math"] =>  -- round 6 M2: the formulas' bitmaps and the ones drawn this frame
+  | ["math"] =>  -- the formulas' bitmaps and the ones drawn this frame
     let (r, p, f) := s.mathCounts
     let drawn := (scr.images.filter fun d => match d.src with | .mem _ => true | _ => false).size
     s!"ready {r} pending {p} failed {f} drawn {drawn}"
   | ["cursorpt"] => match scr.cursorPt with
     | some (x, y) => s!"{x} {y}"
     | none => "none"
-  -- A3: the find bar (query, count, toggles) and the Search tab (query, hits, toggles)
+  -- the find bar (query, count, toggles) and the Search tab (query, hits, toggles)
   | ["find"] => match s.find? with
     | some f =>
         s!"{f.query} {f.countText} case={(f.matchCase.map b2s).getD "smart"} \
@@ -172,7 +198,7 @@ def value (s : State) (scr : Screen) (key : String) : String :=
     let st := s.panel.search
     s!"{st.query} {st.hits.size}{if st.running.isSome then " running" else ""} \
       case={(st.matchCase.map b2s).getD "smart"} word={b2s st.wholeWord} regex={b2s st.regex}"
-  | ["window"] => match s.pxGeom with  -- round 6 A4: the window the frame was laid out for (points)
+  | ["window"] => match s.pxGeom with  -- the window the frame was laid out for (points)
     | some g => s!"{g.winW} {g.winH}"
     | none => s!"cells {s.cols} {s.rows}"
   | ["target", n] => match PxTargets.find? s n with
@@ -180,8 +206,9 @@ def value (s : State) (scr : Screen) (key : String) : String :=
     | none => "none"
   | _ => s!"(unknown probe '{key}')"
 
-/-- `@text:<s>` script targets (`Loop.textTargets`): the first cell where `s` starts (`_` stands for a
-space), rows top to bottom; `<s>#<n>` the n-th occurrence; `ok` filters the cells (`text:<s>@<target>`); `(col, row)`. -/
+/-- `@text:<s>` script targets (`Loop.textTargets`): the first cell `(col, row)` where `s` starts
+(`_` stands for a space), rows top to bottom; `<s>#<n>` the n-th occurrence; `ok` filters the
+cells (`text:<s>@<target>`). -/
 def findText? (scr : Screen) (t : String) (ok : Nat × Nat → Bool := fun _ => true) :
     Option (Nat × Nat) := Id.run do
   -- `<s>#<n>`: the n-th occurrence (1-based), in reading order
@@ -200,8 +227,8 @@ def findText? (scr : Screen) (t : String) (ok : Nat × Nat → Bool := fun _ => 
         if seen == nth then return some ((cs[i]!).2, r)
   return none
 
-/-- `@chrome:<s>` targets: the first pixel chrome text op containing `s` (`_` = space): a point inside
-it (left part of its line box). -/
+/-- `@chrome:<s>` targets: the first pixel chrome text op containing `s` (`_` = space): a point
+inside it (left part of its line box). -/
 def findChrome? (scr : Screen) (t : String) : Option (Nat × Nat) :=
   let want := t.replace "_" " "
   scr.chrome.findSome? fun
