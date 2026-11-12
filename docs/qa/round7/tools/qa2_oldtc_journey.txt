@@ -1,0 +1,38 @@
+# QA-2: a project on another toolchain (tests/fixtures/oldtc, Lean 4.34.1, the external engine): the engine
+# label, the outline, an error and its undo, hover, go to definition, completion (round 7 gap expected).
+resize 1440 900 pt
+wait 2000
+expect 120000 chrome ~ external
+probe chrome
+expect 120000 chrome !~ ⟳
+menu Go Go to Symbol…
+wait 1000
+probe overlay
+probe screen
+shot qa2_o0_outline.png
+key Esc
+key s-End
+key Enter
+type example : (1 : Nat) = 2 := rfl
+expect 120000 diags = 2
+probe diags
+shot qa2_o1_error.png
+key s-z
+key s-z
+key s-z
+expect 120000 diags = 1
+probe lines
+menu Go Go to Line…
+type 12:42
+key Enter
+menu Lean Show Hover
+wait 4000
+probe hovertext
+probe message
+menu Go Go to Definition
+wait 4000
+probe tab
+probe cursor
+probe message
+key Esc
+quit

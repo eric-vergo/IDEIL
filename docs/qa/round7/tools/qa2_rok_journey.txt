@@ -1,0 +1,136 @@
+# QA-2: Rokicki journey (APFS clone of /tmp/rok5, the project's engine), RokickiConstant/Defs.lean.
+# Outline, elaboration to clean, goals, hover, go to definition and back, completion, references,
+# diagnostics after an edit and their undo, the sorry tracker, quick open, split, themes, settings.
+resize 1440 900 pt
+wait 2000
+probe tab
+probe chrome
+expect 300000 chrome !~ ⟳
+probe chrome
+probe diags
+shot qa2_r0_open.png
+# outline
+menu Go Go to Symbol…
+wait 800
+probe overlay
+shot qa2_r1_outline.png
+type rokickiDigit_eq_zero
+wait 500
+key Enter
+wait 500
+probe cursor
+# goals inside the proof: line 92, the `rw` line
+menu Go Go to Line…
+wait 300
+type 93:5
+key Enter
+wait 500
+probe cursor
+expect 60000 goals ~ ⊢
+probe goals
+shot qa2_r2_goals.png
+# hover on `rokickiDigit` at line 93
+menu Go Go to Line…
+type 93:9
+key Enter
+menu Lean Show Hover
+expect 30000 hovertext !~ none
+probe hovertext
+shot qa2_r3_hover.png
+key Esc
+# go to definition and back
+menu Go Go to Definition
+expect 30000 cursor !~ 93:
+probe cursor
+probe tab
+menu Go Back
+expect 10000 cursor ~ 93:
+probe cursor
+# go to definition into Mathlib: `Nat.nth` on line 91
+menu Go Go to Line…
+type 91:25
+key Enter
+menu Go Go to Definition
+expect 60000 tab != Defs.lean
+probe tab
+probe readonly
+shot qa2_r4_def_mathlib.png
+key C--
+expect 10000 tab = Defs.lean
+probe cursor
+# find references of rokickiDigit_le_one (line 79)
+menu Go Go to Line…
+type 79:12
+key Enter
+menu Go Find All References
+wait 4000
+probe panel
+probe overlay
+probe screen
+shot qa2_r5_refs.png
+key Esc
+# completion
+key s-End
+key Enter
+type example : rokickiDigit 0 ≤ 1 := rokickiDigit_le
+menu Edit Trigger Completion
+wait 3000
+probe overlay
+shot qa2_r6_completion.png
+key Esc
+# an error, next problem, undo clears
+key Enter
+type example : (1 : ℕ) = 2 := rfl
+expect 90000 diags != 0
+probe diags
+menu View Problems
+wait 800
+probe panel
+shot qa2_r7_error.png
+menu Go Next Problem
+probe cursor
+menu Go Previous Problem
+probe cursor
+key s-z
+key s-z
+key s-z
+key s-z
+key s-z
+key s-z
+expect 90000 diags = 0
+probe dirty
+probe lines
+# sorry tracker
+menu Blueprint Sorry Tracker
+wait 2000
+probe panel
+probe screen
+shot qa2_r8_sorries.png
+# quick open
+menu Go Go to File…
+type Chi4
+wait 800
+probe overlay
+key Enter
+wait 1000
+probe tab
+# split and move
+menu View Split Editor Right
+wait 800
+probe tabs2
+shot qa2_r9_split.png
+menu View Join Editors
+# themes
+menu View Light 2026 Theme
+wait 800
+shot qa2_r10_light.png
+menu View Color Theme Editor
+wait 1000
+probe kind
+shot qa2_r11_theme_editor.png
+key s-w
+menu View Dark 2026 Theme
+wait 800
+shot qa2_r12_dark.png
+probe tabs
+quit

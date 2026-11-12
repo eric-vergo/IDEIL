@@ -1,0 +1,13 @@
+# QA-2 A/B: the empty window (Welcome), dark and light; the theme editor
+resize 1440 900 pt
+wait 2000
+shot ab_wl_0_dark.png
+menu View Light 2026 Theme
+wait 1000
+shot ab_wl_1_light.png
+menu View Dark 2026 Theme
+wait 600
+menu View Color Theme Editor
+wait 1500
+shot ab_wl_2_theme_editor.png
+quit

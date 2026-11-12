@@ -1,0 +1,1806 @@
+# QA-2: settings written atomically: two palette commands in turn (Lean: Toggle Math Preview, View: Error Lens),
+# 150 times each: every run rewrites the palette history file `commands` (and the toggles the settings at
+# quit); qa2_atomic.sh kills the instance at a random moment
+resize 900 600 pt
+wait 800
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Toggle Math Preview
+wait 120
+key Enter
+wait 40
+menu View Command Palette…
+wait 60
+type Error Lens
+wait 120
+key Enter
+wait 40
+quit

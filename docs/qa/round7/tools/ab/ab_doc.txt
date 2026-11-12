@@ -1,0 +1,35 @@
+# QA-2 A/B: Doc.lean (math fixture), engine off: top, Page Down, split, light theme, find bar, key reference
+resize 1440 900 pt
+wait 2500
+shot ab_doc_0_top.png
+key PgDn
+wait 600
+shot ab_doc_1_pgdn.png
+key PgUp
+menu View Split Editor Right
+wait 1200
+shot ab_doc_2_split.png
+menu View Join Editors
+wait 600
+menu View Light 2026 Theme
+wait 1200
+shot ab_doc_3_light.png
+menu View Dark 2026 Theme
+wait 800
+menu Edit Find
+wait 300
+type frac
+wait 600
+shot ab_doc_4_find.png
+menu Edit Find: Toggle Regular Expression
+wait 300
+menu Edit Replace
+wait 500
+shot ab_doc_5_replace.png
+key Esc
+wait 300
+menu View Command Palette…
+wait 600
+shot ab_doc_7_palette.png
+key Esc
+quit

@@ -1,0 +1,21 @@
+# QA-2 A/B: the Rokicki clone with the engine off: Defs.lean, tree, project search, problems panel, sorries
+resize 1440 900 pt
+wait 3000
+shot ab_rok_0.png
+menu Edit Find in Files…
+wait 500
+type rokickiDigit
+key Enter
+wait 3000
+shot ab_rok_1_search.png
+key Esc
+menu View Problems
+wait 800
+shot ab_rok_2_problems.png
+menu Go Go to File…
+wait 300
+type Chi
+wait 1000
+shot ab_rok_3_quickopen.png
+key Esc
+quit
