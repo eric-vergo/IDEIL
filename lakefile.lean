@@ -265,6 +265,12 @@ lean_exe «ideil-gui-test» where
 lean_exe «ideil-features» where
   root := `LeanTests.FeatureDump
 
+/-- The docstring coverage check (`docs/STYLE.md` "Docstrings"): every public declaration without
+a docstring, per module, read from the built environment. Not a default target. -/
+lean_exe «ideil-doc-check» where
+  root := `LeanTests.DocCheck
+  supportInterpreter := true
+
 /-! ## Test libraries
 
 `LeanTests` has no library of its own: each module `ideil-gui-test` imports belongs to one of the
