@@ -10,18 +10,24 @@ import Ideil.Term.Width
 /-!
 # The editor's display map (inline math preview)
 
-`docs/decisions/WP6-M1-display-map.md`. Pure.
+Pure. Where the editor's buffer columns and lines land on screen when the inline math preview
+replaces formulas by their rendered images.
 
 * `LineMap`: one visible line as segments from the horizontal scroll (`origin`, a buffer column)
-  on: `text` runs of buffer columns drawn as today, and `conceal` spans drawn as `cells` cells of
+  on: `text` runs of buffer columns drawn as text, and `conceal` spans drawn as `cells` cells of
   rendered math. `toDisplay` / `toBuffer` convert a buffer column to the cell offset from `origin`
   and back. The identity map (one text segment, the math preview off or no span on the line)
-  computes exactly the old inline formulas (`listWidth`, `listColAtWidth`, `listColNearest`).
+  computes exactly what plain text layout computes (`listWidth`, `listColAtWidth`,
+  `listColNearest`).
 * `ViewRows`: screen rows of the editor from `scrollLine` on; a line holding display math gets
   `extraRows` rows below it (one per display span ending on it). Without math every row is its
   own line (`rowAt r = (scrollLine + r, 0)`).
-* `spanRevealed`: the rule that shows a span's source (caret inside, selection, diagnostic or current
-  find match touching it, or cut by the horizontal scroll).
+* `spanRevealed`: the rule that shows a span's source (caret inside, selection, diagnostic or
+  current find match touching it, or cut by the horizontal scroll).
+
+## References
+
+* `docs/decisions/WP6-M1-display-map.md`: the display map.
 -/
 
 namespace Ideil.UI
@@ -40,7 +46,9 @@ deriving BEq, Repr, Inhabited
 
 /-- One line as displayed from buffer column `origin` on. -/
 structure LineMap where
+  /-- The 0-based buffer line. -/
   line : Nat
+  /-- The segments from `origin` on, left to right. -/
   segs : Array Seg
   /-- Rows of display math below the line. -/
   extraRows : Nat := 0
@@ -61,8 +69,8 @@ def placeholderCells (sp : MathSpan) : Nat :=
 /-- Whether a span shows its source: the caret in `[start, stop]`, the selection intersecting it,
 a range in `touch` (diagnostics, the current find match) touching it, or (for a one-line span)
 its start left of the horizontal scroll `origin`. -/
-def spanRevealed (sp : MathSpan) (caret : Pos) (sel : Option (Pos × Pos)) (touch : Array (Pos × Pos))
-    (origin : Nat := 0) : Bool :=
+def spanRevealed (sp : MathSpan) (caret : Pos) (sel : Option (Pos × Pos))
+    (touch : Array (Pos × Pos)) (origin : Nat := 0) : Bool :=
   let (a, b) := spanRange sp
   (a ≤ caret && caret ≤ b) ||
   (match sel with | some (x, y) => x < b && a < y | none => false) ||
@@ -87,7 +95,8 @@ def build (line : Nat) (text : String) (spans : Array MathSpan) (origin : Nat)
   let mut segs : Array Seg := #[]
   let mut at_ := origin
   for sp in spans do
-    if !sp.singleLine || sp.line != line || sp.start < at_ || sp.stop > len || shown sp then continue
+    if !sp.singleLine || sp.line != line || sp.start < at_ || sp.stop > len || shown sp then
+      continue
     if sp.start > at_ then segs := segs.push (.text at_ sp.start)
     segs := segs.push (.conceal sp (cells sp))
     at_ := sp.stop
@@ -102,8 +111,9 @@ private def width (m : LineMap) (a b : Nat) : Nat := Id.run do
   for i in [a:b] do w := w + charWidth (m.chars.getD i ' ')
   return w
 
-/-- The cell offset (from `origin`) of buffer column `bufCol` (`bufCol ≥ origin`); columns past the
-end of the line count one cell each; a column inside a concealed span maps to its first cell. -/
+/-- The cell offset (from `origin`) of buffer column `bufCol` (`bufCol ≥ origin`); columns past
+the end of the line count one cell each; a column inside a concealed span maps to its first
+cell. -/
 def toDisplay (m : LineMap) (bufCol : Nat) : Nat := Id.run do
   let mut acc := 0
   for s in m.segs do
@@ -130,7 +140,8 @@ def toBuffer (m : LineMap) (dispCol : Nat) (frac : Nat := 50) : Nat := Id.run do
       if k + 1 == n || dispCol < acc + w then
         let cs := (m.chars.extract a b).toList
         let x := dispCol - acc
-        let r := if frac == 0 then listColAtWidth cs x else listColNearest cs (x * 100 + min frac 99)
+        let r :=
+          if frac == 0 then listColAtWidth cs x else listColNearest cs (x * 100 + min frac 99)
         return a + (if k + 1 == n then r else min r (b - a))
       acc := acc + w
     | .conceal sp cells =>
@@ -148,7 +159,9 @@ end LineMap
 /-- The editor's screen rows from `top` (`scrollLine`): `rows[r] = (line, subRow)`, `subRow = 0`
 the line itself, `k > 0` its `k`-th display block row. -/
 structure ViewRows where
+  /-- The first line shown (`scrollLine`). -/
   top : Nat := 0
+  /-- Each screen row's `(line, subRow)`. -/
   rows : Array (Nat × Nat) := #[]
 deriving Inhabited
 

@@ -10,7 +10,7 @@ import Ideil.Lang.Lang
 import Ideil.Core.Path
 
 /-!
-# File tree (WP2-P6)
+# File tree
 
 The sidebar's lazy file tree, pure: the IO shell lists directories (`Ideil.Project.Tree`,
 `Cmd.io (.listDir p)`) and the answers come back as `Event.app (.dirLoaded p entries)`, which
@@ -27,18 +27,28 @@ root folder is row 0):
 ```
 
 Directories sort first, then files, case-insensitively; `.lake`, `.git`, `node_modules` and
-`.DS_Store` are never shown. The width lives in `LayoutPrefs.sidebarWidth` (one source for the
-layout, the border drag and Ctrl-Shift-Left/Right), see docs/decisions/WP2-P6-filetree.md.
+`.DS_Store` are never shown, nor are recovery copies and build outputs (`hiddenSuffixes`). The
+width lives in `LayoutPrefs.sidebarWidth` (one source for the layout, the border drag and
+Ctrl-Shift-Left/Right).
+
+## References
+
+* `docs/decisions/WP2-P6-filetree.md`: the file tree.
 -/
 
 namespace Ideil.UI
 
 open Ideil.Term
 
+/-- A file or directory of the tree. -/
 structure TreeNode where
+  /-- The file name. -/
   name : String
+  /-- The absolute path. -/
   path : System.FilePath
+  /-- A directory. -/
   isDir : Bool
+  /-- A directory whose children are shown. -/
   expanded : Bool := false
   /-- `none`: not listed yet. -/
   children : Option (Array TreeNode) := none
@@ -46,20 +56,26 @@ deriving Inhabited, Repr
 
 /-- One visible row of the tree. -/
 structure TreeRow where
+  /-- The nesting depth (the root: 0). -/
   depth : Nat
+  /-- The node shown. -/
   node : TreeNode
 deriving Inhabited, Repr
 
+/-- The row's path. -/
 def TreeRow.path (r : TreeRow) : System.FilePath := r.node.path
 
+/-- The sidebar's file tree. -/
 structure FileTree where
   /-- Workspace root, else the first file's directory (absolute; `""`: no tree yet). -/
   root : System.FilePath := ""
   /-- The shell's working directory: relative document paths are resolved against it. -/
   cwd : System.FilePath := ""
+  /-- The root folder's node. -/
   rootNode : TreeNode := { name := "", path := "", isDir := true, expanded := true }
   /-- Index into `rows`. -/
   sel : Nat := 0
+  /-- The first row shown. -/
   scroll : Nat := 0
   /-- Listings requested from the shell and not answered yet. -/
   pending : Array System.FilePath := #[]
@@ -69,15 +85,16 @@ deriving Inhabited, Repr
 
 namespace FileTree
 
-/-- The folder a project-wide scan covers: the tree's root, else the working directory (round 6
-B2: the Search and Sorries trackers' former `searchRoot` / `sorryRoot`). -/
-def rootOrCwd (t : FileTree) : System.FilePath := if t.root.toString.isEmpty then t.cwd else t.root
+/-- The folder a project-wide scan covers (Search, the sorry tracker): the tree's root, else the
+working directory. -/
+def rootOrCwd (t : FileTree) : System.FilePath :=
+  if t.root.toString.isEmpty then t.cwd else t.root
 
 /-- Names never shown (nor scanned by quick open). -/
 def ignored : List String := [".lake", ".git", "node_modules", ".DS_Store"]
 
-/-- F1b (QA4-01, QA5-12): file suffixes never shown nor scanned: recovery copies, build
-outputs and the app icon. Round 4 C3: `.png .jpg .jpeg .gif` are shown (image tabs). -/
+/-- File suffixes never shown nor scanned: recovery copies, build outputs and the app icon
+(images are shown: they open in image tabs). -/
 def hiddenSuffixes : List String :=
   [".ideil-recover", ".olean", ".ilean", ".o", ".icns"]
 
@@ -88,7 +105,7 @@ def hiddenFile (name : String) : Bool :=
 
 private def lower (s : String) : String := s.map Char.toLower
 
-/-- WP4-W1: `p` (absolute) is outside the workspace `root` or below a `.lake` directory inside
+/-- Whether `p` (absolute) is outside the workspace `root` or below a `.lake` directory inside
 it: library sources and other projects' files, opened read-only (`EngineBridge.readOnlyTarget`,
 `State.setWorkspace`). A plain path test. -/
 def readOnlyUnder (root p : System.FilePath) : Bool :=
@@ -99,8 +116,9 @@ def readOnlyUnder (root p : System.FilePath) : Bool :=
 
 /-- Drop the ignored names; directories first, then case-insensitive by name. -/
 def sortEntries (es : Array (String × Bool)) : Array (String × Bool) :=
-  -- F1b: hidden files too
-  (es.filter fun (n, d) => !ignored.contains n && (d || !hiddenFile n)).qsort fun (a, da) (b, db) =>
+  -- hidden files too
+  (es.filter fun (n, d) => !ignored.contains n && (d || !hiddenFile n)).qsort
+      fun (a, da) (b, db) =>
     if da != db then da else
     let la := lower a
     let lb := lower b
@@ -119,6 +137,7 @@ partial def rowsOf (n : TreeNode) (d : Nat) (acc : Array TreeRow) : Array TreeRo
     (n.children.getD #[]).foldl (fun acc c => rowsOf c (d + 1) acc) acc
   else acc
 
+/-- The visible rows (`rowsOf` from the root; none without a root). -/
 def rows (t : FileTree) : Array TreeRow :=
   if t.root.toString.isEmpty then #[] else rowsOf t.rootNode 0 #[]
 
@@ -130,13 +149,16 @@ partial def modifyNode (n : TreeNode) (p : System.FilePath) (f : TreeNode → Tr
     | some cs => { n with children := some (cs.map (modifyNode · p f)) }
     | none => n
 
+/-- The node at `p` below `n`, when it is listed. -/
 partial def findNode? (n : TreeNode) (p : System.FilePath) : Option TreeNode :=
   if n.path == p then some n
   else if !Ideil.Core.Path.isStrictlyUnder p n.path then none
   else (n.children.getD #[]).findSome? (findNode? · p)
 
+/-- The tree's node at `p`, when it is listed. -/
 def node? (t : FileTree) (p : System.FilePath) : Option TreeNode := findNode? t.rootNode p
 
+/-- Apply `f` to the tree's node at `p` (`modifyNode`). -/
 def modify (t : FileTree) (p : System.FilePath) (f : TreeNode → TreeNode) : FileTree :=
   { t with rootNode := modifyNode t.rootNode p f }
 
@@ -148,7 +170,8 @@ def fixScroll (t : FileTree) (h : Nat) : FileTree :=
   let n := t.rows.size
   let sel := if n == 0 then 0 else min t.sel (n - 1)
   let h := max h 1
-  let scroll := if sel < t.scroll then sel else if sel ≥ t.scroll + h then sel + 1 - h else t.scroll
+  let scroll :=
+    if sel < t.scroll then sel else if sel ≥ t.scroll + h then sel + 1 - h else t.scroll
   let scroll := min scroll (n - min n h)
   { t with sel, scroll }
 
@@ -165,6 +188,7 @@ def expand (t : FileTree) (p : System.FilePath) : FileTree × Array System.FileP
     if n.children.isNone then t.request p else (t, #[])
   | none => (t, #[])
 
+/-- Collapse the directory `p`. -/
 def collapse (t : FileTree) (p : System.FilePath) : FileTree :=
   t.modify p fun n => { n with expanded := false }
 
@@ -202,9 +226,11 @@ def ancestors (t : FileTree) (p : System.FilePath) : Array System.FilePath := Id
 
 /-- Reveal `p`: expand its ancestors (listing them as needed; the reveal continues in
 `setChildren`) and select its row. -/
-def expandPath (t : FileTree) (p : System.FilePath) (h : Nat) : FileTree × Array System.FilePath := Id.run do
+def expandPath (t : FileTree) (p : System.FilePath) (h : Nat) :
+    FileTree × Array System.FilePath := Id.run do
   let p := Ideil.Core.Path.normPath p
-  if !Ideil.Core.Path.isStrictlyUnder p t.root && p != t.root then return ({ t with revealing := none }.fixScroll h, #[])
+  if !Ideil.Core.Path.isStrictlyUnder p t.root && p != t.root then
+    return ({ t with revealing := none }.fixScroll h, #[])
   let mut t := t
   for a in t.ancestors p do
     match t.node? a with
@@ -258,7 +284,7 @@ def nextStartingWith (t : FileTree) (c : Char) : Option Nat := Id.run do
     if (rs[i]!.node.name.toList.head?.map Char.toLower) == some c then return some i
   return none
 
-/-- F-1: the empty sidebar's button (no folder open; a press runs Open Folder…). -/
+/-- The empty sidebar's button (no folder open; a press runs Open Folder…). -/
 def openFolderButton : String := "[Open Folder…]"
 
 /-- Draw into the sidebar rect: the rows, then the border column on the right. `dirty` and
@@ -281,16 +307,17 @@ def draw (scr : Screen) (t : FileTree) (th : Theme) (rc : Rect) (dirty : Array S
       let isActive := !n.isDir && active == some n.path
       let base0 : Style :=
         if n.isDir then (if row.depth == 0 then { bold := true } else {})
-        else if Ideil.Lang.Lang.ofPath n.name != .text then { bold := isActive }  -- round 4 C1: only plain-text rows dim
+        -- only plain-text rows dim
+        else if Ideil.Lang.Lang.ofPath n.name != .text then { bold := isActive }
         else { th.dim with bold := isActive }
       let base := if th.sidebarBg == .default then base0 else { base0 with bg := th.sidebarBg }
       let isSel := focused && i == t.sel
       let st := if isSel then { base with reverse := true } else base
       if isSel then scr := scr.fill (rc.y + r) rc.x inner { ch := ' ', style := st }
       let mark := if !n.isDir && dirty.contains n.path then " ●" else ""
-      -- F1b (QA5-12): a name too long for the pane ends in `…` (the dirty mark stays)
+      -- a name too long for the pane ends in `…` (the dirty mark stays)
       let pre := " " ++ ind ++ arrow
-      -- WP3-U6: the git mark (` M`, in its style) before `●`; a directory with marks below: ` •`
+      -- the git mark (` M`, in its style) before `●`; a directory with marks below: ` •`
       let g : Option (Char × Style) := match git n.path with
         | some gm => some gm
         | none => if n.isDir && gitDir n.path then some ('•', th.dim) else none
@@ -301,9 +328,11 @@ def draw (scr : Screen) (t : FileTree) (th : Theme) (rc : Rect) (dirty : Array S
       if let some (c, gst) := g then
         let x := rc.x + Ideil.Term.listWidth shown.toList + 1
         if x < rc.x + inner then
-          scr := scr.set (rc.y + r) x { ch := c, style := { gst with bg := st.bg, reverse := st.reverse, bold := st.bold } }
+          scr := scr.set (rc.y + r) x
+            { ch := c, style := { gst with bg := st.bg, reverse := st.reverse, bold := st.bold } }
   for r in [0:rc.h] do
-    scr := scr.set (rc.y + r) (rc.x + rc.w - 1) { ch := glyph, style := { th.border with bg := th.sidebarBg } }
+    scr := scr.set (rc.y + r) (rc.x + rc.w - 1)
+      { ch := glyph, style := { th.border with bg := th.sidebarBg } }
   return scr
 
 end FileTree
