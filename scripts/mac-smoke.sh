@@ -19,7 +19,8 @@
 # lights-check, the bundled worker); the default `all` runs both and takes the GUI lock
 # (scripts/gui-lock.sh) only around the steps that activate an app (bundle test, lights-check). gui-smoke
 # and the bundle test are not run again when they passed on this tree state (scripts/tree-stamp.sh): the
-# row says `PASS (reused ...)`; MAC_SMOKE_FORCE=1 runs them anyway. mathlib-check holds
+# row says `PASS (reused ...)`; MAC_SMOKE_FORCE=1 runs them anyway; MAC_SMOKE_GIVEN_gui_smoke /
+# MAC_SMOKE_GIVEN_bundle_test="PASS|FAIL <log>" (scripts/accept.sh) give the result of this run's own check. mathlib-check holds
 # /tmp/ideil-mathlib.lock (the shared /tmp/ideil-preflight-mathlib project, one run at a time).
 # Usage: bash scripts/mac-smoke.sh [--part all|free|locked]
 # Full logs: $MAC_SMOKE_LOG (default /tmp/ideil-mac-smoke.<checkout name>). mathlib-check rewrites
@@ -138,7 +139,14 @@ step() {  # name logfile command...; PASS on exit 0. TAIL: lines echoed; KEY: re
 # reuse <check> <name>: record a PASS row for a check that passed on this tree state (scripts/tree-stamp.sh);
 # fails (status 1) when there is no fresh stamp or MAC_SMOKE_FORCE=1.
 reuse() {
-  local st; [ "${MAC_SMOKE_FORCE:-0}" = 1 ] && return 1
+  local st given
+  # scripts/accept.sh ran the check in this run already: MAC_SMOKE_GIVEN_<check>="PASS|FAIL <log>"
+  given="$(eval echo "\${MAC_SMOKE_GIVEN_${1//-/_}:-}")"
+  if [ -n "$given" ]; then
+    section "$2"; echo "   given by the caller: ${given#* } (${given%% *})"
+    record "$2" "${given%% *}" 0 "this accept.sh run: ${given#* }"; return 0
+  fi
+  [ "${MAC_SMOKE_FORCE:-0}" = 1 ] && return 1
   st="$(bash scripts/tree-stamp.sh fresh "$1")" || return 1
   section "$2"; echo "   reused: $1 passed on this tree state at $st"
   record "$2" PASS 0 "reused (passed $st)"

@@ -9,8 +9,9 @@
 #   bash scripts/tree-stamp.sh write <check> [note]   record a pass of <check> for the current state
 #   bash scripts/tree-stamp.sh fresh <check>    exit 0 (printing the stamp's line) when <check> passed on
 #                                               the current state, else 1
-# The key hashes: the commit's tree, `git diff HEAD` (staged and unstaged, binary), every untracked,
-# not ignored file (name and content) -- both without docs/qa/deps, the timings mathlib-check rewrites --, and the built binaries the checks run (.lake/build/bin/ideil,
+# The key hashes: the content of the working tree (tracked files as they are now and every untracked,
+# not ignored file, written as a git tree through a scratch index: a commit of the same content keeps the
+# key; docs/qa/deps, the timings mathlib-check rewrites, left out), and the built binaries the checks run (.lake/build/bin/ideil,
 # ideil-gui, ideil-engine, the three test executables; for `*bundle-test` also dist/IDEiL.app's
 # executable, which the other checks do not run). Stamps live in
 # .lake/stamps/<check> (ignored by git; per checkout). `write` records IDEIL_STAMP_KEY when set (the key a
@@ -24,16 +25,19 @@ dir="$root/.lake/stamps"
 # key [check]: print the sha256 of the tree, the diff, the untracked files and the binaries (the bundle's
 # executable for bundle-test only).
 key() {
-  local extra=""; case "${1:-}" in *bundle-test) extra=dist/IDEiL.app/Contents/MacOS/IDEiL ;; esac
+  local extra="" idx; case "${1:-}" in *bundle-test) extra=dist/IDEiL.app/Contents/MacOS/IDEiL ;; esac
+  idx="$(mktemp /tmp/ideil-stamp-index.XXXXXX)"
   {
-    git rev-parse 'HEAD^{tree}'
-    git diff HEAD --binary -- . ':(exclude)docs/qa/deps'
-    git ls-files --others --exclude-standard -z -- . ':(exclude)docs/qa/deps' | xargs -0 shasum -a 256 2>/dev/null
+    # the working tree's content as a tree object (a scratch index: HEAD, then every tracked change and
+    # untracked file added), so committing a change does not change the key
+    GIT_INDEX_FILE="$idx" git read-tree HEAD && GIT_INDEX_FILE="$idx" git add -A -- . ':(exclude)docs/qa/deps' 2>/dev/null &&
+      GIT_INDEX_FILE="$idx" git write-tree || echo "unkeyed $$ $RANDOM $(date +%s)"  # never matches a stamp
     for b in .lake/build/bin/ideil .lake/build/bin/ideil-gui .lake/build/bin/ideil-engine .lake/build/bin/ideil-test \
       .lake/build/bin/ideil-gui-test .lake/build/bin/ideil-engine-test $extra; do
       if [ -f "$b" ]; then shasum -a 256 "$b"; else echo "missing $b"; fi
     done
   } | shasum -a 256 | cut -d' ' -f1
+  rm -f "$idx"
 }
 
 case "${1:-}" in

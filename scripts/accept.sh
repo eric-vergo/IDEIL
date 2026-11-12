@@ -151,7 +151,11 @@ tjob() { want "$1" || return 0; reused "$1" && return 0; printf '%s\tcd %q && %s
 if [ "$built" = 1 ] && [ -z "${bundle_bad:-}" ]; then
   tjob bundle-test "bash scripts/bundle-app.sh --test-only"
   tjob menu-check "bash scripts/mac-menu-check.sh dist/IDEiL.app $(printf %q "$L/menu-shots")"
-  tjob mac-locked "MAC_SMOKE_LOG=$(printf %q "$L/mac-locked") bash scripts/mac-smoke.sh --part locked"
+  # mac-smoke's gui-smoke and bundle test are this run's (phase 2 above, the tail's bundle-test before it)
+  given=""; for i in "${!NAMES[@]}"; do [ "${NAMES[$i]}" = gui-smoke ] && given="MAC_SMOKE_GIVEN_gui_smoke=$(printf %q "${RES[$i]} ${LOGS[$i]}") "; done
+  bl="$L/tail/bundle-test.log"; bt="if grep -q 'worker: PASS' $(printf %q "$bl"); then bt=PASS; else bt=FAIL; fi;"
+  for i in "${!NAMES[@]}"; do [ "${NAMES[$i]}" = bundle-test ] && bt="bt=PASS; bl=$(printf %q "${LOGS[$i]}");"; done  # reused
+  tjob mac-locked "bl=$(printf %q "$bl"); $bt ${given}MAC_SMOKE_GIVEN_bundle_test=\"\$bt \$bl\" MAC_SMOKE_LOG=$(printf %q "$L/mac-locked") bash scripts/mac-smoke.sh --part locked"
   tjob idle-cpu "bash tests/gui/idle_cpu.sh"
 fi
 lockwait=0; lockheld=0
