@@ -45,3 +45,91 @@ synchronous engine said `5:9-5:15`; the reference files' diagnostics match `lean
 ## Where the gap was, and where the rest is
 
 (Measurements: see the tables below.)
+
+### The parts of the gap on `Wiener.lean`
+
+Each row is a median of interleaved, locked runs on the same copy (`/usr/bin/time -l`, the engine's
+figures include its worker and its Lake runs). `lean-srv` is `lake env lean
+-Dinternal.cmdlineSnapshots=false -DElab.inServer=true`: the command line with the two options the
+language server (and so VS Code) elaborates with.
+
+| Run (Wiener, 4,391 lines) | wall | user | sys | RSS |
+|---|---|---|---|---|
+| `lake env lean` | 8.69 s | 33.8 s | 5.5 s | 2.30 GB |
+| `lean -Dinternal.cmdlineSnapshots=false` | 10.16 s | 37.1 s | 7.7 s | 2.90 GB |
+| `lean -DElab.inServer=true` | 9.59 s | 34.9 s | 6.1 s | 2.48 GB |
+| `lean-srv` (both) | 10.46 s | 37.1 s | 8.7 s | 3.09 GB |
+| engine before (`Elab.async` off) | 30.39 s | 33.0 s (user + sys) | 5.4 s | 3.07 GB |
+| engine after | 11.80 s | 39.4 s | 13.7 s | 3.09 GB |
+
+(three runs each for the `lean` variants, `/tmp/en5-modes-wiener.txt`, load 8-10; five pairs for
+the engine, `scripts/elab-parity.sh`, load 5.6-6.9.)
+
+1. **`Elab.async` off: 2.6x of the 3.5x.** The synchronous engine used less CPU than `lean`
+   (33 s against 39 s) and took 3.5x as long: one thread for everything. With it on, the worker
+   uses as much CPU as `lean-srv` (45 s user + sys in the worker alone, sampled with `ps` at the end
+   of a run; the CLI parent 0.1 s).
+2. **The language server's own options: about 1.2x.** `internal.cmdlineSnapshots` (on for `lean`
+   only) drops the per-tactic snapshots that make an edit inside a proof re-elaborate from that
+   tactic, keeps no syntax or parser state per command (so the next version cannot reuse it), and
+   discards each command's full state after it; `Elab.inServer` makes the elaborator log
+   `goalsAccomplished` per theorem (the "proof complete" marks of the declaration status) and
+   import with the server's rules. Together +1.8 s wall, +3.2 s sys (more retained objects freed
+   from other threads: `lean_del_core_other` and `__psynch_mutexwait` are the hottest frames in both
+   `lean` and the worker, `sample` of `ZetaAppendix`), +0.8 GB. IDEiL needs both: the snapshots for
+   incremental re-elaboration, goals and hover; `goalsAccomplished` for the declaration status.
+3. **The Lake lookup: about +0.9 s per worker start.** The engine asks Lake for the file's search
+   path with `lake --no-build setup-file` (1.9 s wall, 1.4 s user, 2.6 s sys on this project) and
+   `lake env printenv LEAN_SRC_PATH` (1.0 s); `lake env lean` pays one `lake env` (1.0 s). The two
+   ran one after the other (2.9 s); they now run side by side (1.9 s).
+4. **Nothing else measurable.** Worker start (`ideil-engine --version`: 20 ms, 3,000 page
+   reclaims), the reporter, the 50 ms status poller and the pipe (the CLI parent used 0.08 s of CPU
+   for a whole run) are below the noise. The import of the header takes as long in the worker as in
+   `lean -Dprofiler=true` (2.2-2.4 s against 1.7-2.5 s on `ZetaConj`, load above 20).
+
+Thread pool, task priorities, allocation: both start Lean's task manager with its default size
+(the executable's generated `main` calls `lean_init_task_manager()`; both peak at 28-31 threads on
+`Wiener.lean`), the elaboration tasks are
+created by Lean itself with its default priorities in both, and the allocator is the same runtime
+(statically linked into `ideil-engine`, `libleanshared` for `lean`). The `.olean` files are mapped,
+not read, in both (`vmmap`: 17,019 and 17,025 mapped regions).
+
+## What remains, and why it is not removed here
+
+What is left over `lean` is the language server's way of elaborating (item 2) and one Lake run
+(item 3). Neither can go without a decision the owner makes (asked in the hand-back, not decided
+here):
+
+- **Server-mode snapshots** are what makes typing inside a proof re-elaborate from the edited
+  tactic and what keeps goals and hover available; `lean` throws them away because it never
+  answers a request. VS Code's Lean server pays the same price, so against VS Code the engine is
+  at parity on elaboration itself; against `lean` it cannot be without giving up incremental
+  re-elaboration (an edit anywhere would re-elaborate the file from its first command).
+- **`Elab.inServer`** (about +0.9 s on `Wiener.lean`, three runs, `lean -DElab.inServer=true`
+  against `lean`): IDEiL could drop it and decide "proof complete" itself from the diagnostics and
+  `sorry` markers of each declaration (what Lean's own task checks), at the cost of `#eval` and
+  initializer rules in `module` files that differ from the server's. A behaviour change in two
+  places; not made.
+- **The Lake lookup** (+0.9 s per worker start): `setup-file` is the call that tells "imports not
+  built" from "built" and lists the project's precompiled libraries. Faster alternatives: a lookup
+  cache on disk (keyed by the lakefile and manifest stamps, as the in-process cache already is), so
+  only a project's first worker pays it; or `lake env printenv LEAN_PATH` first (1.0 s) with
+  `setup-file` in the background for the warning and the libraries. Both live in
+  `Ideil/Project/Setup.lean`, which this package does not own.
+
+`IDEIL_ELAB_ASYNC=0` keeps the single-threaded order for anyone who needs it; no test needs it today.
+
+## Campaign 1 (2026-11-12, before the power cut; raw files lost with `/tmp`)
+
+Medians of five interleaved pairs per file, `scripts/elab-parity.sh`; "before" is `ae46c73d`
+(`Elab.async` off, sequential Lake runs), "after" this branch at `750cb7b2`. The load was high and
+uneven (one-minute average in brackets); the pair ratio is the median of lean k / engine k.
+
+| File | lean | engine before | ratio | lean | engine after | ratio (pairs) | load after |
+|---|---|---|---|---|---|---|---|
+| Wiener | 8.70 s | 30.39 s | 3.49 | 9.44 s | 11.80 s | 1.25 (1.25) | 5.6-6.9 |
+| ZetaAppendix | 18.95 s | 61.66 s | 3.25 | 32.88 s | 49.82 s | 1.52 (1.15) | 25-35 |
+| Erdos392 | 19.28 s | 50.24 s | 2.61 | 20.38 s | 27.02 s | 1.33 (1.09) | 17-30 |
+
+Diagnostics: the same positions as `lean` in every run (ZetaAppendix 16 errors). Worker RSS after:
+Wiener 3.09 GB (lean 2.30), ZetaAppendix 4.00 GB (lean 2.87), Erdos392 4.58 GB (lean 4.10).
