@@ -48,13 +48,17 @@ def lspFrame (body : String) : String :=
 def lineFrame (text : String) : ByteArray :=
   (text ++ "\n").toUTF8
 
+/-- The largest LSP message body `readLspBody` accepts: 256 MiB. -/
+def maxLspBodyBytes : Nat := 256 * 1024 * 1024
+
 /-- The next LSP message's body as bytes from a stream given by its `getLine` (a line with its
 `\n`, empty at the end) and `read` (at most that many bytes, empty at the end); `none` at the end
 of the stream, also when it ends inside a header or a body. Header lines other than
-`Content-Length` are skipped; a header without one throws. The body is read in as many `read`s as
-the stream needs. -/
-partial def readLspBody (getLine : IO String) (read : USize → IO ByteArray) :
-    IO (Option ByteArray) := do
+`Content-Length` are skipped; a header without one, or one announcing more than `maxBody` bytes
+(`maxLspBodyBytes`), throws before anything of the body is read. The body is read in as many
+`read`s as the stream needs. -/
+partial def readLspBody (getLine : IO String) (read : USize → IO ByteArray)
+    (maxBody : Nat := maxLspBodyBytes) : IO (Option ByteArray) := do
   let mut len : Option Nat := none
   repeat
     let line ← getLine
@@ -63,6 +67,7 @@ partial def readLspBody (getLine : IO String) (read : USize → IO ByteArray) :
     if t.isEmpty then break
     if t.startsWith "Content-Length:" then len := (t.drop 15).trimAscii.toString.toNat?
   let some n := len | throw (IO.userError "LSP header without Content-Length")
+  if n > maxBody then throw (IO.userError s!"LSP message of {n} bytes (the limit is {maxBody})")
   let mut b := ByteArray.empty
   while b.size < n do
     let chunk ← read (n - b.size).toUSize

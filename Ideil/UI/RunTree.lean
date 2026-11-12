@@ -220,7 +220,7 @@ def restoreRecovery (s : State) (p : System.FilePath) (t : Option String) : Stat
     else
       let cur := s.buf.cur
       let (s', cs) := s.edit (fun _ => nb.setCursor (nb.clamp cur)) .other
-      (s'.withMessage s!"Restored {name} from {name}.ideil-recover \
+      (s'.withMessage s!"Restored {name} from its recovery copy \
         ({s'.keyOf .save} saves, {s'.keyOf .undo} undoes)",
         cs)
 

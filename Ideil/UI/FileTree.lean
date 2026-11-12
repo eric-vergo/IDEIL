@@ -93,8 +93,8 @@ def rootOrCwd (t : FileTree) : System.FilePath :=
 /-- Names never shown (nor scanned by quick open). -/
 def ignored : List String := [".lake", ".git", "node_modules", ".DS_Store"]
 
-/-- File suffixes never shown nor scanned: recovery copies, build outputs and the app icon
-(images are shown: they open in image tabs). -/
+/-- File suffixes never shown nor scanned: recovery copies an older IDEiL wrote beside a file,
+build outputs and the app icon (images are shown: they open in image tabs). -/
 def hiddenSuffixes : List String :=
   [".ideil-recover", ".olean", ".ilean", ".o", ".icns"]
 

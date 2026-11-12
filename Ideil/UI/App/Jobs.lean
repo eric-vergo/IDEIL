@@ -55,9 +55,10 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
                                jobs := sh.jobs.push t }
   -- "File: Restore from Recovery Copy"
   | .readRecovery p =>
-    let rp := recoveryPath p
-    let text ← if ← rp.pathExists then
-      (try some <$> Ideil.Rt.IO.readFile rp catch _ => pure none) else pure none
+    let text ← match ← Ideil.Project.Recovery.path? p with
+      | some rp => if ← Ideil.Rt.IO.fileExists rp then
+          (try some <$> Ideil.Rt.IO.readFile rp catch _ => pure none) else pure none
+      | none => pure none
     let t : Task (Except IO.Error Event) := .pure (.ok (Event.app (.recoveryLoaded p text)))
     sh := { sh with jobs := sh.jobs.push t }
   -- write the theme file
