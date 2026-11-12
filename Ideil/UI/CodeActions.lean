@@ -6,10 +6,9 @@ import Ideil.UI.Reduce
 import Ideil.UI.RunPanel
 
 /-!
-# Code actions in the UI (E3)
+# Code actions in the UI
 
-The reducer side of the engine's code actions (docs/plan3/engine.md §4 "UI contract",
-docs/decisions/WP3-E3-code-actions.md):
+The reducer side of the engine's code actions:
 
 * `State.codeActionsKick` (one hook line in `State.update`): every `Cmd.docChanged` bumps the
   document's `editGen`; on each tick, once the cursor's (line, generation) has rested for
@@ -23,6 +22,14 @@ docs/decisions/WP3-E3-code-actions.md):
   Fix…" command (Alt-Enter; GUI Ctrl-. / Cmd-.), its quick pick (preferred first, unavailable
   ones carry their reason) and `applyCodeAction` (one undo group, cursor at the end of the first
   edit in the document).
+* `Try exact? here` (`CodeActions.tryExactTitle`): an action without edits that asks again at
+  the `sorry` (`UICodeAction.runAt?`), where the engine runs `exact?`; its answer goes first and
+  opens the pick.
+
+## References
+
+* `docs/plan3/engine.md` §4 "UI contract" and `docs/decisions/WP3-E3-code-actions.md`: code
+  actions.
 -/
 
 namespace Ideil.UI
@@ -35,15 +42,19 @@ namespace CodeActions
 def debounceMs : Nat := 300
 /-- A navigation request with no answer stops holding the slot after this long. -/
 def slotTimeoutMs : Nat := 5000
+/-- Shown while a Quick Fix request waits for its answer. -/
 def lookingMessage : String := "Looking for code actions…"
-/-- F-3 (QA7-309): the engine is off (`engine: off`), or the tab has none (`engine: -`). -/
+/-- Shown when the engine is off (`engine: off`). -/
 def engineOffMessage : String := "No code actions (engine off)"
+/-- Shown when the tab has no engine (`engine: -`). -/
 def noEngineTabMessage : String := "No code actions (no engine for this tab)"
+/-- Shown when the answer has no actions for the line. -/
 def noneMessage : String := "No code actions here"
+/-- The Quick Fix pick's title. -/
 def pickTitle : String := "Quick Fix (Enter applies, Esc closes)"
-/-- F-V (QA6-522): the engine's `Try exact? here` action (`Ideil.Engine.Embedded.tryExactTitle`). -/
+/-- The engine's `Try exact? here` action (`Ideil.Engine.Embedded.tryExactTitle`). -/
 def tryExactTitle : String := "Try exact? here"
-/-- F-V (QA6-522): shown while `Try exact? here` runs. -/
+/-- Shown while `Try exact? here` runs. -/
 def exactRunningMessage : String := "Running exact?… (the pick opens with its suggestion)"
 
 /-- Where the text of `es` (applied together) ends for the edit that comes first in the
@@ -75,8 +86,8 @@ end CodeActions
 def NavAnswer.id : NavAnswer → Nat
   | .hover i _ | .definitions i _ | .completions i _ | .references i _ | .renameEdits i _
   | .symbols i _ | .goalHover i _ | .codeActions i _ => i
-  | .docs i _ _ => i  -- B4
-  | .scratch i _ => i  -- B6
+  | .docs i _ _ => i
+  | .scratch i _ => i
 
 namespace State
 
@@ -87,6 +98,7 @@ def currentCodeActions (s : State) : Array UICodeAction :=
   | some (l, g, cas) => if l == s.buf.cur.line && g == s.cur.editGen then cas else #[]
   | none => #[]
 
+/-- Whether the cursor line has current code actions. -/
 def hasCodeActions (s : State) : Bool := !s.currentCodeActions.isEmpty
 
 /-- The lightbulb's buffer line (the cursor's) when it has code actions. -/
@@ -100,8 +112,10 @@ def fixesStatus (s : State) : String :=
   let key := if s.isGui then "Cmd-." else "Alt-Enter"
   s!"{n} {if n == 1 then "fix" else "fixes"} ({key})"
 
-/-- Put a code-action request for `line` into the navigation slot. -/
-def requestCodeActions (s : State) (line : Nat) (auto : Bool) (point? : Option Pos := none) : State :=
+/-- Put a code-action request for `line` into the navigation slot (`auto`: from the debounce, not
+a command; `point?`: ask at that position, for `Try exact? here`). -/
+def requestCodeActions (s : State) (line : Nat) (auto : Bool) (point? : Option Pos := none) :
+    State :=
   let id := s.navNextId
   let pos : Pos := point?.getD ⟨line, (s.buf.getLine line).length⟩
   let s := { s with navReq? := some { id, kind := .codeActions line, pos, path := s.doc.path, auto,
@@ -129,7 +143,7 @@ def quickFixCmd (s : State) : State × Array Cmd :=
     | some (l, g, _) => l == c.line && g == s.cur.editGen
     | none => false
   if fresh then (s.openQuickFixPick, #[]) else
-  -- F-3 (QA7-309): no engine will answer: say so now instead of `Looking…` for ever
+  -- no engine will answer: say so now instead of `Looking…` for ever
   if s.readOnly || s.cur.kind != .text || !s.cur.lang.hasEngine || s.doc.loadError.isSome then
     s.say CodeActions.noEngineTabMessage else
   if s.engineLabel.startsWith "engine:" then s.say CodeActions.engineOffMessage else
@@ -144,11 +158,13 @@ def codeActionsAnswer (s : State) (id : Nat) (cas : Array UICodeAction) : State 
     if rid != id then s else
     let openIt := s.cur.caTrack.openOnAnswer
     let point? := s.cur.caTrack.point?
-    -- F-V (QA6-522): a point answer (`exact?` ran) goes first; the line's other actions stay
+    -- a point answer (`exact?` ran) goes first; the line's other actions stay
     -- (not the `Try exact? here` placeholders)
     let stored := match point?, s.cur.codeActions with
       | some _, some (l', g', old) =>
-        if l' == l && g' == g then cas ++ old.filter (fun c => c.runAt?.isNone && !cas.contains c) else cas
+        if l' == l && g' == g then
+          cas ++ old.filter (fun c => c.runAt?.isNone && !cas.contains c)
+        else cas
       | _, _ => cas
     let s := s.modifyDoc fun d =>
       let t := { d.caTrack with req? := none, openOnAnswer := false, point? := none }
@@ -159,7 +175,8 @@ def codeActionsAnswer (s : State) (id : Nat) (cas : Array UICodeAction) : State 
       match cas.find? (fun c => c.title == CodeActions.tryExactTitle && c.unavailable?.isSome) with
       | some c => s.withMessage (c.unavailable?.getD "")
       | none =>
-        if here && !stored.isEmpty && s.overlay.isNone then { s.openQuickFixPick with message := "" }
+        if here && !stored.isEmpty && s.overlay.isNone then
+          { s.openQuickFixPick with message := "" }
         else s.clearMessage
     else
     if !openIt then s else
@@ -178,7 +195,7 @@ def applyCodeAction (s : State) (i : Nat) : State × Array Cmd :=
     match ca.unavailable? with
     | some why => s.say s!"Cannot apply \"{ca.title}\": {why}"
     | none =>
-      -- F-V (QA6-522): `Try exact? here` asks at the `sorry`, where the engine runs `exact?`
+      -- `Try exact? here` asks at the `sorry`, where the engine runs `exact?`
       if let some p := ca.runAt? then
         let s := s.requestCodeActions p.line (auto := false) (point? := some p)
         let s := s.modifyDoc fun d => { d with caTrack := { d.caTrack with openOnAnswer := true } }
@@ -196,7 +213,9 @@ def applyCodeAction (s : State) (i : Nat) : State × Array Cmd :=
 when the latest navigation request was first seen, and on ticks ask for the cursor line's
 code actions once it rested for `debounceMs` and the slot is free. -/
 def codeActionsKick (s : State) (e : Event) (cmds : Array Cmd) : State :=
-  let s := if cmds.contains .docChanged then s.modifyDoc fun d => { d with editGen := d.editGen + 1 } else s
+  let s :=
+    if cmds.contains .docChanged then s.modifyDoc fun d => { d with editGen := d.editGen + 1 }
+    else s
   let rid := (s.navReq?.map (·.id)).getD 0
   let s := if rid != s.navSeenAt.1 then { s with navSeenAt := (rid, s.nowMs) } else s
   match e with
@@ -208,7 +227,9 @@ def codeActionsKick (s : State) (e : Event) (cmds : Array Cmd) : State :=
     match t.due? with
     | some (l, g, due) =>
       if (l, g) != key then
-        return s.modifyDoc fun d => { d with caTrack := { d.caTrack with due? := some (key.1, key.2, s.nowMs + CodeActions.debounceMs) } }
+        return s.modifyDoc fun d =>
+          { d with caTrack :=
+              { d.caTrack with due? := some (key.1, key.2, s.nowMs + CodeActions.debounceMs) } }
       if s.nowMs < due then return s
       let free := s.completionPending?.isNone && s.navReq?.all fun r =>
         r.id ≤ s.navAnswered || (r.kind matches .codeActions _) ||
@@ -216,18 +237,20 @@ def codeActionsKick (s : State) (e : Event) (cmds : Array Cmd) : State :=
       if !free then return s
       return s.requestCodeActions key.1 (auto := true)
     | none =>
-      return s.modifyDoc fun d => { d with caTrack := { d.caTrack with due? := some (key.1, key.2, s.nowMs + CodeActions.debounceMs) } }
+      return s.modifyDoc fun d =>
+        { d with caTrack :=
+            { d.caTrack with due? := some (key.1, key.2, s.nowMs + CodeActions.debounceMs) } }
   | _ => s
 
 end State
 
 namespace CodeActions
 
-/-- E3's command. -/
+/-- The Quick Fix command; `none` for every other command. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .quickFix =>
-    -- Alt-Enter was Replace All before E3: with the replace row open it still is
+    -- with the find bar's replace row open, Alt-Enter is the find bar's Replace All
     if s.find?.any (·.showReplace) then some s.replaceAllMatches else some s.quickFixCmd
   | _ => none
 
