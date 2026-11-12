@@ -16,7 +16,7 @@ lost. `resolve?` searches roots we choose instead (docs/plan2/engine.md §2.3):
 `roots` assembles that order; `IO.appDir` is never used.
 -/
 
-namespace Ideil.Project.SrcPath
+namespace Ideil.Engine.SrcPath
 
 open System
 
@@ -61,4 +61,4 @@ def roots (project : Array FilePath := #[]) : IO (Array FilePath) := do
     unless out.contains p do out := out.push p
   return out
 
-end Ideil.Project.SrcPath
+end Ideil.Engine.SrcPath

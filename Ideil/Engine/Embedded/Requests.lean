@@ -71,7 +71,7 @@ structure State where
   /-- Running requests (`runRequest`); `startRun` cancels them. -/
   inflight : IO.Ref Inflight
   nextReq : IO.Ref Nat
-  /-- Source roots for go-to-definition, in search order (`Ideil.Project.SrcPath.roots`). -/
+  /-- Source roots for go-to-definition, in search order (`Ideil.Engine.SrcPath.roots`). -/
   srcRoots : Array System.FilePath := #[]
   /-- Per-command `declStatus` data of the current generation (E1). -/
   statusCache : IO.Ref StatusCache

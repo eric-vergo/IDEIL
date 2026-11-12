@@ -1,6 +1,6 @@
 import Ideil.Engine
 import Ideil.Project.Setup
-import Ideil.Project.SrcPath
+import Ideil.Engine.SrcPath
 
 /-!
 # Project-aware engine creation (WP-05)
@@ -15,7 +15,7 @@ CLI so both resolve a Lake package's imports the same way:
 * **embedded**: `Ideil.Project.searchPath` (Lake subprocess, cached) gives the
   `.olean` roots, passed as `Embedded.create (searchPath := …)`; the sysroot
   stays on the path. Lake's `LEAN_SRC_PATH` (or the root and `.lake/packages/*`)
-  becomes `srcRoots` for go-to-definition (`Ideil.Project.SrcPath`).
+  becomes `srcRoots` for go-to-definition (`Ideil.Engine.SrcPath`).
 
 F-12 (QA8-112): the workspace is `engineWorkspace?`'s (a path package of an enclosing workspace
 uses that workspace), and a workspace whose dependencies are not downloaded runs no Lake (the
@@ -80,7 +80,7 @@ def createEmbedded (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
       | some t => some s!"project toolchain {t} differs from {ideilToolchain}: use --engine external"
       | none => r.warning?
     -- go-to-definition sources: Lake's `LEAN_SRC_PATH`, else root + `.lake/packages/*`
-    let srcRoots ← SrcPath.projectRoots ws.root r.srcPath
+    let srcRoots ← Engine.SrcPath.projectRoots ws.root r.srcPath
     let eng ← Engine.Embedded.create goalTimeoutMs skipKernelTC (searchPath := r.searchPath)
       (dynlibs := r.dynlibs) (srcRoots := srcRoots)
     return (eng, { ws? := some ws, toolchainTag? := tag, warning? })
@@ -103,7 +103,7 @@ def createSupervised (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
     let warning? := match ws.foreignToolchain? with
       | some t => some s!"project toolchain {t} differs from {ideilToolchain}: use --engine external"
       | none => r.warning?
-    let srcRoots ← SrcPath.projectRoots ws.root r.srcPath
+    let srcRoots ← Engine.SrcPath.projectRoots ws.root r.srcPath
     let args : Engine.Worker.Args :=
       { base with searchPath := r.searchPath, dynlibs := r.dynlibs, srcRoots }
     let eng ← Engine.Supervised.create exe args.toList goalTimeoutMs

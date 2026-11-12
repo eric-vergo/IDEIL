@@ -24,7 +24,7 @@ Where a source file comes from:
   name is Lake's: `mathlib`, `batteries`, `aesop`, `plausible`, `proofwidgets`, `Qq`,
   `LeanSearchClient`; the module path after it is what counts);
 * the toolchain: `<sysroot>/src/lean/{Init,Std,Lean}/…` and `<sysroot>/src/lean/lake/Lake/…`
-  (`Ideil.Project.SrcPath` resolves them there);
+  (`Ideil.Engine.SrcPath` resolves them there);
 * the project's own files (under `root`, not in `.lake`) and anything else: no hosted page (`none`),
   and the reducer says `No hosted docs for <name> (project-local)`.
 

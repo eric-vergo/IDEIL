@@ -7,7 +7,6 @@ import VersoManual
 import Manual.Meta
 import Ideil.Project.Workspace
 import Ideil.Project.Setup
-import Ideil.Project.SrcPath
 import Ideil.Project.Engines
 import Ideil.Project.Build
 import Ideil.Project.Tree
@@ -81,9 +80,9 @@ take the editor down with it.
 
 : Sources of other modules
 
-  `Ideil.Project.SrcPath` resolves a module name to its `.lean` file for go to definition, from
-  roots IDEiL chooses ({name}`Ideil.Project.SrcPath.roots`: `LEAN_SRC_PATH`, the workspace's
-  source path, the root and `.lake/packages/*`, the toolchain's sources). The toolchain's own
+  The engine's `Ideil.Engine.SrcPath` resolves a module name to its `.lean` file for go to
+  definition, from roots IDEiL chooses ({name}`Ideil.Engine.SrcPath.roots`: `LEAN_SRC_PATH`, the
+  workspace's source path, the root and `.lake/packages/*`, the toolchain's sources). The toolchain's own
   lookup would search next to the running executable — IDEiL's — and lose every toolchain target.
 
 `Ideil.Project.Engines` puts these together to create an engine for a file
@@ -254,9 +253,10 @@ fixture projects (`tests/fixtures/lakeproj`) and, with `IDEIL_MATHLIB_DIR`, on a
 tag := "arch-project-modules"
 %%%
 
-: `Ideil.Project.Workspace`, `Ideil.Project.Setup`, `Ideil.Project.SrcPath`
+: `Ideil.Project.Workspace`, `Ideil.Project.Setup`
 
-  The workspace and its toolchain; the search path from Lake; module source files.
+  The workspace and its toolchain; the search path from Lake (and the source path the engine's
+  `Ideil.Engine.SrcPath` searches).
 
 : `Ideil.Project.Engines`
 

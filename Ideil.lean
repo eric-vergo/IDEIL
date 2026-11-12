@@ -21,4 +21,4 @@ import Ideil.Project.Workspace
 import Ideil.Project.Setup
 import Ideil.Project.Build
 import Ideil.Project.Engines
-import Ideil.Project.SrcPath
+import Ideil.Engine.SrcPath

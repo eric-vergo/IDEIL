@@ -22,6 +22,7 @@ import Ideil.Engine.Embedded.CodeActions
 import Ideil.Engine.External
 import Ideil.Engine.Supervised
 import Ideil.Engine.Worker
+import Ideil.Engine.SrcPath
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -423,6 +424,11 @@ tag := "arch-engine-modules"
   `Ideil.Engine.Embedded.CodeActions`
 
   Navigation and the outline, completion, semantic tokens, declaration status, code actions.
+
+: `Ideil.Engine.SrcPath`
+
+  Module names to source files for go to definition, from the roots IDEiL chooses
+  ({ref "arch-project"}[Project Services] describes the roots).
 
 : `Ideil.Engine.Supervised`, `Ideil.Engine.Worker`, `Ideil.Engine.Protocol`
 

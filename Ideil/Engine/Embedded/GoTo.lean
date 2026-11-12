@@ -1,7 +1,7 @@
 import Lean
 import Lean.Server.FileWorker.RequestHandling
 import Ideil.Engine.Embedded.Requests
-import Ideil.Project.SrcPath
+import Ideil.Engine.SrcPath
 
 /-!
 # Embedded engine: navigation (definition, references, rename, outline)
@@ -9,7 +9,7 @@ import Ideil.Project.SrcPath
 `definitionAt` mirrors `Lean.Server.locationLinksOfInfo` (term / field /
 option / doc-elab / delab / error-name info, `import` commands, the
 elaborator fallback), but produces "module + ranges" targets and resolves the
-module to a source file with `Ideil.Project.SrcPath`, never through
+module to a source file with `Ideil.Engine.SrcPath`, never through
 `documentUriFromModule?` (which searches `IO.appDir/../src/lean`, IDEiL's own
 `bin`, and would silently drop every toolchain target; docs/plan2/engine.md §0,
 §2.3). A module whose source cannot be found is still returned, with
@@ -152,7 +152,7 @@ def resolveTargets (st : State) (d : DocState) (ts : Array RawTarget) : IO (Arra
       | none => pure d.path
       | some m =>
         if m == d.dmeta.mod then pure d.path
-        else pure ((← Ideil.Project.SrcPath.resolve? st.srcRoots m).getD "")
+        else pure ((← Ideil.Engine.SrcPath.resolve? st.srcRoots m).getD "")
     let module? := if path == d.path then none else t.module?
     let loc : Location := { path, range := t.range, selection := t.selection, module?,
                             isFallback := t.isFallback }

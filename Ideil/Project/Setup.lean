@@ -43,7 +43,7 @@ structure SetupResult where
   /-- Problem for the user (e.g. "imports not built: run build (F7)"). -/
   warning? : Option String := none
   /-- Lake's `LEAN_SRC_PATH` (package and dependency source directories) for
-  go-to-definition (`Ideil.Project.SrcPath`); `#[]` when Lake failed. -/
+  go-to-definition (`Ideil.Engine.SrcPath`); `#[]` when Lake failed. -/
   srcPath : Array System.FilePath := #[]
   deriving Repr, Inhabited, BEq
 

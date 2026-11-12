@@ -121,7 +121,7 @@ structure HoverInfo where
 
 structure Location where
   /-- Source file of the target: the open document's path for this file and
-  binders, else the module's `.lean` file found by `Ideil.Project.SrcPath`. Empty
+  binders, else the module's `.lean` file found by `Ideil.Engine.SrcPath`. Empty
   (`""`) when the module's source was not found; `module?` then still names the
   module, so the UI can say "definition is in module M (source not found)". -/
   path : System.FilePath
@@ -396,7 +396,7 @@ structure Engine where
   an engine without the feature. Blocks ≤ the goal timeout. -/
   hoverAt : Pos → IO (Option HoverInfo) := fun _ => pure none
   /-- Embedded only. Definition targets; `#[]` when unknown. Toolchain/Mathlib/package
-  targets are resolved to source files via `Ideil.Project.SrcPath` (not Lean's
+  targets are resolved to source files via `Ideil.Engine.SrcPath` (not Lean's
   `documentUriFromModule?`, which cannot see the sysroot from this binary). -/
   definitionAt : Pos → IO (Array Location) := fun _ => pure #[]
   /-- Embedded only. `maxItems` after sorting; the first `resolveTop` get `detail?`. -/

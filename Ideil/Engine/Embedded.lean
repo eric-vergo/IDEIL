@@ -9,7 +9,7 @@ import Ideil.Engine.Embedded.CodeActions
 import Ideil.Engine.Embedded.Tokens
 import Ideil.Engine.Embedded.Completion
 import Ideil.Engine.Embedded.Status
-import Ideil.Project.SrcPath
+import Ideil.Engine.SrcPath
 import Ideil.Rt.Interp
 import Ideil.Kernel.Route
 import Ideil.Kernel.Verify
@@ -351,7 +351,7 @@ def initProcess : IO Unit := do
 `Ideil.Project.searchPath`), put before `LEAN_PATH` and the sysroot; the
 search path is process-global, so the last `create` wins. `dynlibs` are
 loaded once (precompiled modules of the project). `srcRoots`: source
-directories of the project for go-to-definition (`Ideil.Project.SrcPath.projectRoots`);
+directories of the project for go-to-definition (`Ideil.Engine.SrcPath.projectRoots`);
 `LEAN_SRC_PATH` and the sysroot's `src/lean{/lake,}` are added around them. -/
 def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
     (searchPath : Array System.FilePath := #[]) (dynlibs : Array System.FilePath := #[])
@@ -372,7 +372,7 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
     goalTimeoutMs
     inflight := ← IO.mkRef {}
     nextReq := ← IO.mkRef 0
-    srcRoots := ← Ideil.Project.SrcPath.roots srcRoots
+    srcRoots := ← Ideil.Engine.SrcPath.roots srcRoots
     statusCache := ← IO.mkRef {}
   }
   let current : IO.Ref (Option (System.FilePath × Nat × String)) ← IO.mkRef none
