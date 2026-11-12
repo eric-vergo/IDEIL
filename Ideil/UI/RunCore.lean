@@ -132,9 +132,6 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .wordRight => some (s.move (·.wordRight))
   | .deleteWordLeft => some (s.deleteWord (·.wordLeft))
   | .deleteWordRight => some (s.deleteWord (·.wordRight))
-  -- the next build error; not reached through `Command.run`, where `RunPanel.handle` answers
-  -- `nextDiag` first (by diagnostic position)
-  | .nextDiag => some s.nextBuildError
   | .toggleSidebar => some s.toggleSidebar
   | .focusNext | .focusPrev =>  -- a change of editor group tells the engine
     let s' := s.cycleFocus (c == .focusNext)

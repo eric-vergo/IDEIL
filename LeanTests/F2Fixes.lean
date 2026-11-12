@@ -57,7 +57,7 @@ def run (check : Check) : IO Unit := do
   for n in [1, 2, 10] do
     let docs := (List.range n).toArray.map fun i => tab s!"f{i}"
     let s0 : State := { docs, cols := 140, rows := 40, isGui := true }
-    let s0 := (s0.withBar none none).withChrome none
+    let s0 := (s0.withBar none).withChrome none
     let (sp, _) := update s0 (.app (.command .problems))
     let h0 := (layout sp).panel.h
     let sm := RunChrome.toggleMaxPanel sp
@@ -98,7 +98,7 @@ def run (check : Check) : IO Unit := do
     { State.ofDoc { doc := { path := "/w/a.lean" },
                     buf := Buffer.ofString "theorem t : True := by\n  trivial\n" } 140 40
       with isGui := true }
-  let iv0 := ((iv0.withBar none none).withChrome none)
+  let iv0 := ((iv0.withBar none).withChrome none)
   let iv0 := { iv0 with prefs := { iv0.prefs with infoview := true } }
   for (focus, fname) in [(Focus.editor, "editor"), (Focus.infoview, "infoview")] do
     let s := { iv0 with focus }
@@ -115,7 +115,7 @@ def run (check : Check) : IO Unit := do
   let dt : State :=
     { docs := #[{ (tab "a") with doc := { path := "/w/a.lean", dirty := true } }, tab "b"],
                       cols := 140, rows := 40, isGui := true }
-  let dt := (dt.withBar none none).withChrome none
+  let dt := (dt.withBar none).withChrome none
   let lt := layout dt
   let xcol := (List.range 140).find? fun c => dt.tabAt lt.tabBar.x c == some (0, true)
   match xcol with
@@ -165,7 +165,7 @@ def run (check : Check) : IO Unit := do
   let bs0 : State :=
     { State.ofDoc { doc := { path := "/w/Check/Lens.lean" },
                     buf := (Buffer.ofString txt).setCursor ⟨10, 2⟩ } 140 40 with isGui := true }
-  let bs0 := (bs0.withBar none none).withChrome none
+  let bs0 := (bs0.withBar none).withChrome none
   let bs := bs0.modifyDoc fun d =>
     { d with symbols := #[sym "long_err" 0 3, sym "other" 4 7, sym "slow_one" 8 12] }
   let lb := layout bs

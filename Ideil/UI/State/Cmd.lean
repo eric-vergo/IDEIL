@@ -35,17 +35,9 @@ inductive AppJob where
   /-- Walk the workspace under `root` for quick open, with its ignore rules (answer:
   `AppMsg.treeScanned`). -/
   | scanWorkspace (root : System.FilePath)
-  /-- Write the recovery copy. Not produced, and the shell ignores it (the loop writes the
-  recovery copy itself, through `Platform.setRecovery`). -/
-  | writeRecovery
-  /-- Remove the recovery copy. Not produced, and the shell ignores it. -/
-  | removeRecovery
   /-- Set the GUI's editor font size to `px` points (zoom; the answer, `AppMsg.fontChanged` with
   the new grid size, comes only from a front end that can change it). -/
   | setFontSize (px : Nat)
-  /-- Rename the symbol at `pos` to `name`. Not produced, and the shell ignores it (rename goes
-  through the engine). -/
-  | rename (pos : Pos) (name : String)
   /-- Read the recovery copy `<path>.ideil-recover` (answer: `AppMsg.recoveryLoaded`). -/
   | readRecovery (path : System.FilePath)
   /-- Write the theme file, `~/.config/ideil/theme.conf` (answer: `AppMsg.themeSaved`). -/

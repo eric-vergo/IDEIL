@@ -9,7 +9,7 @@ import Ideil.UI.RunNav
 
 The cell painters of what is drawn over the panes: the find bar (`drawFind`, through the find
 view model), the key reference's box (`helpRect?`), the dialog (`drawDialog`), the popups
-anchored in the text (`drawPopup`, `drawHover`, `drawCompletion`, `drawNavPopups`) and the
+anchored in the text (`drawHover`, `drawCompletion`, `drawNavPopups`) and the
 context menu (`drawContextMenu`, `contextMenuRect`, and `clipDecos`, which cuts the panes' lines
 under its box).
 -/
@@ -34,19 +34,6 @@ def helpRect? (s : State) : Option Rect :=
 frame cells are blank and `decorations` draws the rounded outline. -/
 def drawDialog (scr : Screen) (s : State) (d : Dialog) : Screen :=
   d.draw scr (d.rect s.cols s.rows) s.theme s.isGui
-
-/-- A popup anchored in the text (below the anchor when there is room, else above), clipped
-to the text area. -/
-def drawPopup (scr : Screen) (s : State) (p : Popup) : Screen := Id.run do
-  let rc := s.popupRect p
-  if rc.isEmpty then return scr
-  let th := s.theme
-  let mut scr := scr
-  for i in [0:rc.h] do
-    let st := if p.sel == some i then th.popupSel else th.popup
-    scr := scr.fill (rc.y + i) rc.x rc.w { ch := ' ', style := st }
-    scr := scr.putStr (rc.y + i) rc.x (p.lines.getD i "") st rc.w
-  return scr
 
 /-! ### Hover box and completion popup (`Ideil/UI/Hover.lean`, `Ideil/UI/Completion.lean`)
 

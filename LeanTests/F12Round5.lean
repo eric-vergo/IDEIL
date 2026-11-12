@@ -39,7 +39,7 @@ def gui (cols := 140) (rows := 40) (infoview := true) : State :=
   let s :=
     { s with tree := FileTree.ofRoot "/w" "/",
              prefs := { s.prefs with sidebar := true, infoview } }.initTheme {}
-  ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  ((s.withBar none).withChrome (some "on")).ensureVisible
 
 /-- the blueprint page beside the code survives focus on the Lean side. -/
 def splitInfoview (check : Check) : IO Unit := do

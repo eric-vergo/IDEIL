@@ -43,7 +43,7 @@ private def tui (docs : Array EditorDoc) (root : System.FilePath := "") (cols :=
   let s : State := { docs, cols, rows }
   let s :=
     { s with tree := if root.toString.isEmpty then { cwd := "/" } else FileTree.ofRoot root "/" }
-  ((s.withBar none none).withChrome none).ensureVisible
+  ((s.withBar none).withChrome none).ensureVisible
 
 private def menu? (s : State) : Option ContextMenu :=
   match s.overlay with | some (.contextMenu m) => some m | _ => none

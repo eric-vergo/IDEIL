@@ -47,7 +47,7 @@ def guiState (st : State) (cols rows : Nat) : State :=
   let st :=
     { st with cols, rows, isGui := true, theme := Theme.gui,
               prefs := { st.prefs with sidebar := true } }
-  ((st.withBar none (some "off")).withChrome (some "off")).ensureVisible
+  ((st.withBar none).withChrome (some "off")).ensureVisible
 
 /-- `tests/gui/markdown_mouse.txt`'s cells (window 100 × 32, one tab basic.md): the H1 row of
 the preview, `[Edit source]`, the source tab in the tab bar, the tab menu's `Open Preview to the

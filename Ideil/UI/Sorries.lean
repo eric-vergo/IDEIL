@@ -22,7 +22,7 @@ The panel's Sorries tab lists every `sorry` of the workspace. The disk half runs
 * `mergeSorries`: the disk hits with every open buffer's own hits in place of its file's
   (unsaved text wins; a tab just saved shows its new count at once), plus the engine's
   `UIDeclStatuses` sorry declarations that no textual hit covers (an `(engine)` row), as the
-  panel's `AuditRow`s sorted by path, line and column. `sorryCount` is their number.
+  panel's `AuditRow`s sorted by path, line and column.
 
 Rows read `? <rel>:<line>:<col>  <decl>` (1-based like the status bar); the `?` is the gutter's
 sorry glyph. The jump goes to `AuditRow.pos`.
@@ -153,9 +153,6 @@ def mergeSorries (root cwd : System.FilePath) (disk : Array SorryHit) (docs : Ar
           { text := rowText (Path.relToOr abs root) x.sel.line x.sel.col x.name "(engine)",
             ok := false, path := abs, pos := some x.sel }
   return sortRows out
-
-/-- The number of rows. -/
-def sorryCount (rows : Array AuditRow) : Nat := rows.size
 
 /-- `? 4 sorries` / `? 1 sorry`; `""` when nothing was found and no scan ran yet. -/
 def statusItem (rows : Array AuditRow) (scanned : Bool) : String :=

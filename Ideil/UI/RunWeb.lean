@@ -15,8 +15,9 @@ into its own window and docked back.
   (`normalize`: a path becomes `file://`, a bare host gets `https://`) opens in a new web tab
   (`State.openWebTab`; the terminal opens the browser).
 * `closeWebView` ("View: Close Web View"): closes the active web tab.
-* `AppMsg.webEvent kind 0 arg` (`webMsg`, id 0: not a tab): `unsupported` (the terminal had no
-  viewer: the browser opens), `jump` (the blueprint reader's hook, `jumpHook`).
+* `AppMsg.webEvent "unsupported" 0 url` (`webMsg`, id 0: not a tab): the terminal had no viewer,
+  so the browser opens. A `jump` event goes to the web tab's handler whatever its id
+  (`State.webTabEvent`, `Ideil/UI/RunWebJump.lean`).
 -/
 
 namespace Ideil.UI
@@ -43,11 +44,6 @@ def normalize (u : String) : Option String :=
   else if (u.splitOn "://").length > 1 || u.startsWith "about:" || u.startsWith "lean:" ||
     u.startsWith "ideil:" then some u
   else some ("https://" ++ u)
-
-/-- The blueprint reader's hook for a `jump` URL (the `Lean` button's page, an anchor, a `lean:`
-link): the jump to the Lean declaration, or `none` when not handled (the status line then names
-the URL). Always `none`: no reader implements it. -/
-def jumpHook (_s : State) (_url : String) : Option (State × Array Cmd) := none
 
 /-- Open URL in Web View: the URL prompt, then (its accept: `pickAccepted?`) the web tab. -/
 def openPrompt (s : State) : State × Array Cmd :=
@@ -84,7 +80,6 @@ namespace State
 /-- `AppMsg.webEvent kind 0 url` (see the module doc). -/
 def webMsg (s : State) (kind url : String) : State × Array Cmd :=
   match kind with
-  | "jump" => (RunWeb.jumpHook s url).getD (s.say s!"Jump to Lean: {url}")
   | "unsupported" => (s.withMessage RunWeb.unsupportedMsg, #[.openUrl url])
   | _ => (s, #[])
 

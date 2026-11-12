@@ -53,7 +53,7 @@ columns. A project `/p` with `Main.lean` (the scenario's file). -/
 def tui (cols := 120) (rows := 40) : State :=
   let s : State := { docs := #[doc "/p/Main.lean" "def main : IO Unit := pure ()\n"], cols, rows }
   let s := { s with tree := FileTree.ofRoot "/p" "/" }
-  ((s.withBar none none).withChrome none).ensureVisible
+  ((s.withBar none).withChrome none).ensureVisible
 
 /-- The GUI the script runs at: 140×40, the sidebar, the command bar and the chrome on. -/
 def gui (cols := 140) (rows := 40) : State :=
@@ -230,11 +230,10 @@ private def part2 (check : Check) : IO Unit := do
   check
       "M3 barPrefs: the terminal gets the bar at 100+ columns whatever IDEIL_CHROME says; off \
             still disables; the GUI unchanged"
-    (State.barPrefs none none false == (true, 100) && State.barPrefs none (some "off") false ==
-        (true, 100) && State.barPrefs none (some "on") false == (true, 100) &&
-     State.barPrefs (some "off") none false == (false, 0) &&
-     State.barPrefs (some "on") none false == (true, 0) &&
-     State.barPrefs none none true == (true, 0) && State.barPrefs (some "off") none true ==
+    (State.barPrefs none false == (true, 100) &&
+     State.barPrefs (some "off") false == (false, 0) &&
+     State.barPrefs (some "on") false == (true, 0) &&
+     State.barPrefs none true == (true, 0) && State.barPrefs (some "off") true ==
      (false, 0)) ""
   let t := tui
   let l := layout t

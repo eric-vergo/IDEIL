@@ -65,7 +65,7 @@ def run (check : Check) : IO Unit := do
   for gui in [false, true] do
     let r0 :=
       { State.ofDoc (docAt "/w/a.lean" "theorem t : True := trivial") 120 40 with isGui := gui }
-    let r0 := (r0.withBar (some "on") none).withChrome (some "on")
+    let r0 := (r0.withBar (some "on")).withChrome (some "on")
     let (r1, _) := Command.run .replaceInFiles r0
     let txt := String.intercalate "\n" (rows (frame r1))
     check s!"Replace in Files title drawn under the command bar (gui {gui}) (QA6-504)"

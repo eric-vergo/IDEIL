@@ -311,15 +311,6 @@ def dispatchKey (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
     match s.menuKey Command.run cm k m with
     | some r => r
     | none => { s with overlay := none }.commandKey k m
-  | some (.popup p) =>
-    match k, p.sel with
-    | .esc, _ => ({ s with overlay := none }, #[])
-    | .up, some i => ({ s with overlay := some (.popup { p with sel := some (i - 1) }) }, #[])
-    | .down, some i =>
-      ({ s with overlay := some (.popup { p with sel := some (min (i + 1) (p.lines.size - 1)) }) },
-        #[])
-    -- any other key closes the popup and acts as usual
-    | _, _ => { s with overlay := none }.commandKey k m
   | none =>
     -- the focused terminal takes the keys (except its pass-through set)
     match s.termKey k m with
@@ -439,11 +430,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .resize cols rows => (s.closeMenu.resize cols rows, #[.redraw])  -- the menu closes
   | .tick now =>
     let s := s.dragAutoScroll  -- a selection drag held past the text's edge keeps scrolling
-    let (s, cs) := { s with nowMs := now }.navTick  -- engine answers, mouse-rest hover
-    -- a `Blueprint: Open…` waiting for its build / serve fires once the mirror landed
-    if RunBlueprint.pendingReady s then
-      let (s', cs') :=
-        RunBlueprint.firePending s; (s', cs ++ cs') else (s, cs)
+    { s with nowMs := now }.navTick  -- engine answers, mouse-rest hover
   | .mouse m =>
     -- a dialog takes the mouse (buttons), the key reference ([×], wheel, outside closes), the
     -- completion popup / hover box (rows, wheel, link) before everything else

@@ -187,7 +187,7 @@ def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String
   let caps ← Ansi.Caps.detect
   let (cols, rows) ← termSize
   let st ← initialState paths startMsg cols rows root?
-  let st := st.withBar (← IO.getEnv "IDEIL_COMMAND_BAR") (← IO.getEnv "IDEIL_CHROME")
+  let st := st.withBar (← IO.getEnv "IDEIL_COMMAND_BAR")
   let st := st.withChrome (← IO.getEnv "IDEIL_CHROME")
   -- hand-picked token colours on a 16-colour terminal (quantised Dark+ is mostly grey);
   -- the start theme (`IDEIL_THEME`, theme.conf) quantised for `caps`

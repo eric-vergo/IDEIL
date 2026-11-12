@@ -240,7 +240,6 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     sh := { sh with jobs := sh.jobs.push t }
   | .saveRecent files => Ideil.Project.Tree.writeRecent files
   | .saveProjects dirs => Ideil.Project.Tree.writeProjects dirs
-  -- `writeRecovery`, `removeRecovery` and `rename` have no handler (nothing sends them)
 
   -- the palette's recently used commands, written at once (tiny; before a quit)
   | .saveCommandMru keys =>
@@ -331,7 +330,6 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       return Event.app (.blueprintChecked why v)
     sh := { sh with jobs := sh.jobs.push t }
   | .webTabEval id tag js => if let some ev := pf.webTabEval then ev id tag js
-  | _ => pure ()
   return sh
 
 end Ideil.UI

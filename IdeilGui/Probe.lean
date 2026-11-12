@@ -117,7 +117,6 @@ def overlayText (s : State) : String :=
   match s.overlay with
   | none => "none"
   | some (.prompt d) => s!"dialog {d.title} [{", ".intercalate (d.buttons.toList.map (·.1))}]"
-  | some (.popup _) => "popup"
   | some (.quickPick q) =>
       s!"pick {reprStr q.mode} {q.query}{(q.titleOverride?.map (" | " ++ ·)).getD ""}"
   | some (.contextMenu m) => s!"menu {", ".intercalate (m.items.toList.map (·.title))}"

@@ -40,7 +40,7 @@ def gui (root : System.FilePath) (docs : Array EditorDoc) : State :=
   let s := { s with docs := if docs.isEmpty then #[Welcome.doc s] else docs, active :=
                       docs.size - min docs.size 1,
                     prefs := { s.prefs with sidebar := true } }.initTheme {}
-  ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  ((s.withBar none).withChrome (some "on")).ensureVisible
 
 /-- The cells the two mouse-only scripts press (140×40, chrome on), replayed below. -/
 structure ScriptCells where
@@ -230,7 +230,7 @@ def run (check : Check) : IO Unit := do
       -- run 2's cells: B's × on the tab bar, then Reopen Session Tabs
       let sc : ScriptCells := {}
       let g2 := { st with prefs := { st.prefs with sidebar := true } }
-      let g2 := ((({ g2 with isGui := true }.withBar none (some "on")).withChrome
+      let g2 := ((({ g2 with isGui := true }.withBar none).withChrome
             (some "on")).initTheme {}).ensureVisible
       let l2 := layout g2
       check "W2 script 2: the tab bar row, B's × under its cell"

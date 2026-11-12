@@ -92,29 +92,6 @@ def maxRows : Nat := 8
 /-- The widest a box gets, in cells (the text is 2 narrower). -/
 def maxCols : Nat := 60
 
-/-- The docstring `t` with Markdown's backslash escapes (`\(`, `\)`, `\[`, `\]`, `\*`, …, which
-Lean adds to Verso docstrings) replaced by the character itself; inside a code span (between
-backticks) they stay, as Markdown keeps them there. -/
-def unescapeMd (t : String) : String := Id.run do
-  let cs := t.toList.toArray
-  let mut out : Array Char := #[]
-  let mut code := false
-  let mut i := 0
-  while i < cs.size do
-    let c := cs[i]!
-    if c == '`' then
-      code := !code
-      out := out.push c
-      i := i + 1
-    else if c == '\\' && !code && i + 1 < cs.size &&
-        "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~".toList.contains cs[i+1]! then
-      out := out.push cs[i+1]!
-      i := i + 2
-    else
-      out := out.push c
-      i := i + 1
-  return String.ofList out.toList
-
 /-- The box rows for `h`, text at most `w` columns wide: the signature lines, then the
 docstring's paragraphs, each wrapped; at most `maxRows` rows (the last one ends in `…` when
 something was cut). Returns the rows and how many belong to the signature. -/

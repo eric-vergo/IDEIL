@@ -92,7 +92,7 @@ def gui (txt : String) (cols := 140) (rows := 40) : State :=
   let s : State := { s with kernelLabel := "kernel: -" }
   let s : State := { s with checkLabel := "check: -" }
   let s := { s with prefs := { s.prefs with sidebar := true } }.initTheme {}
-  ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  ((s.withBar none).withChrome (some "on")).ensureVisible
 
 /-- `tests/gui/lang_mouse.txt`'s cells (140 × 40): the status bar's `{} Markdown` item and the
 language pick's `TOML` row. -/

@@ -38,7 +38,7 @@ def guiState (st : State) (cols rows : Nat) : State :=
   let st :=
     { st with cols, rows, isGui := true, theme := Theme.gui,
               prefs := { st.prefs with sidebar := true } }
-  ((st.withBar none (some "off")).withChrome (some "off")).ensureVisible
+  ((st.withBar none).withChrome (some "off")).ensureVisible
 
 /-- `tests/gui/image_mouse.txt`'s cells (window 100 × 32, tabs ok.lean and a.png, a.png active):
 the tree row of a.png, the toolbar's `[Fit]`, `[1:1]`, `[+]`, a cell of the image. -/

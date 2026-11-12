@@ -54,7 +54,7 @@ def guiState (st : State) (cols rows : Nat) : State :=
   let st :=
     { st with cols, rows, isGui := true, theme := Theme.gui,
               prefs := { st.prefs with sidebar := true } }
-  ((st.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  ((st.withBar none).withChrome (some "on")).ensureVisible
 
 /-- `tests/gui/split_mouse.txt` (140 × 36, chrome on, a.lean b.lean c.lean): the cells it uses. -/
 def sTabB : Nat × Nat := (40, 1)      -- b.lean in the left group's tab bar (right press)

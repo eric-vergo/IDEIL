@@ -32,7 +32,7 @@ def guiState (cols : Nat := 140) (rows : Nat := 40) : State :=
   let s :=
     { (State.ofDoc (docAt "/p/goalhover.lean" "theorem t : True := trivial\n") cols rows) with
       isGui := true }
-  let s := (s.withBar none none).withChrome none
+  let s := (s.withBar none).withChrome none
   let s := { s with prefs := { s.prefs with sidebar := true, infoview := true } }
   (s.initTheme {}).setTheme .darkPlusGui  -- these checks pin Dark+ (the pre-V2 default)
 

@@ -35,7 +35,7 @@ The parts, bottom first:
 * `State/Math.lean`: the math preview's spans, bitmaps and display map.
 * `State/Groups.lean`: the split editor's groups, tab names, the window title.
 * `State/TabStrip.lean`: tab labels and widths, cells and points.
-* `State/Layout.lean`: `layout`, hit-testing, scrolling, `resize`, `popupRect`.
+* `State/Layout.lean`: `layout`, hit-testing, scrolling, `resize`.
 * `State/Engine.lean`: `applyEngineUpdate`, the infoview state, diagnostics alignment.
 * `State/Frame.lean`: find and abbreviation decorations, enclosing symbols, `prepareFrame`.
 * `State/Problems.lean`: the Problems tab's rows, the outline's empty text.

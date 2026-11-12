@@ -49,7 +49,7 @@ def guiSorries : State :=
   let s :=
     { s with tree := FileTree.ofRoot "/w" "/", prefs := { s.prefs with sidebar := true } }.initTheme
     {}
-  ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  ((s.withBar none).withChrome (some "on")).ensureVisible
 
 /-- The terminal state (140×40, one tab). -/
 def tui (root : String := "/w") (text : String := textA) : State :=
@@ -178,7 +178,7 @@ def run (check : Check) : IO Unit := do
     not doubled" (mc.map (·.text) ==
     #["? C.lean:1:9  c1  (engine)", "? C.lean:4:3  c2"] && mc[0]!.pos == some ⟨0, 8⟩)
       s!"{mc.map (·.text)}"
-  check "B5 sorryCount / statusItem" (Sorries.sorryCount m == 4 && Sorries.statusItem m true ==
+  check "B5 sorryCount / statusItem" (m.size == 4 && Sorries.statusItem m true ==
     "? 4 sorries" && Sorries.statusItem #[] false == "" &&
     Sorries.statusItem #[] true == "? 0 sorries" && Sorries.statusItem #[row "x"] false ==
       "? 1 sorry") ""

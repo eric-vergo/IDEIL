@@ -15,7 +15,7 @@ import Ideil.UI.UiText
 # Editor state record
 
 The `State` record the reducer transforms, and the small records and modes it holds: `Mode`,
-`Drag`, `SidebarState`, `Popup`, `Overlay`, `WebState`, `SiteOpen`, `SiteState`, `TreeOp`,
+`Drag`, `Overlay`, `WebState`, `SiteOpen`, `SiteState`, `TreeOp`,
 `SorryState`. The documents, groups, navigation and blueprint types it holds come from the sibling
 modules it imports; the accessors and updates per subsystem are in the modules that import it.
 
@@ -69,34 +69,10 @@ inductive Drag where
   | scrollbar (p : Layout.ScrollPane)
 deriving Repr, BEq, Inhabited
 
-/-- The cell sidebar's scroll and selection. Vestigial: the file tree keeps its own
-(`State.tree`); only the wheel writes `scroll`, which stays 0. -/
-structure SidebarState where
-  /-- First row shown. -/
-  scroll : Nat := 0
-  /-- The selected row. -/
-  sel : Nat := 0
-deriving Repr, BEq, Inhabited
-
-/-- A list or text anchored at a buffer position (completion list, hover text). -/
-structure Popup where
-  /-- The buffer position the popup hangs below. -/
-  anchor : Pos
-  /-- The lines shown. -/
-  lines : Array String
-  /-- The selected line, for a list. -/
-  sel : Option Nat := none
-  /-- The width in cells. -/
-  width : Nat
-deriving Repr, BEq, Inhabited
-
 /-- What is open above the panes and captures the keys. -/
 inductive Overlay where
   /-- The shared dialog (`Ideil/UI/Dialog.lean`, `Ideil/UI/RunDialog.lean`). -/
   | prompt (d : Dialog)
-  /-- An anchored popup: the arrows move its selection, Esc or a click outside closes it. Only
-  the tests open one; completion and hover have their own state. -/
-  | popup (p : Popup)
   /-- Palette, quick open, outline, go to line, input prompts. -/
   | quickPick (q : QuickPickState)
   /-- A right-click / Shift-F10 menu (`Ideil/UI/RunMenu.lean`). -/
@@ -198,8 +174,6 @@ structure State where
   overlay : Option Overlay := none
   /-- First row of the infoview body shown. -/
   infoScroll : Nat := 0
-  /-- The cell sidebar's scroll and selection (vestigial; see `SidebarState`). -/
-  sidebar : SidebarState := {}
   /-- The mouse drag in progress. -/
   drag : Option Drag := none
   /-- The resolved colours (`Theme.ofSpec themeSpec caps`). -/

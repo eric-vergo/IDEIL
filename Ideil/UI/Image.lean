@@ -34,10 +34,6 @@ deriving Repr, BEq, Inhabited
 structure ImageView where
   /-- 0 = fit to the area (aspect kept); else percent of the image's pixel size. -/
   scalePct : Nat := 0
-  /-- Reserved for panning (not built): the horizontal offset. -/
-  offX : Int := 0
-  /-- Reserved for panning (not built): the vertical offset. -/
-  offY : Int := 0
 deriving Repr, BEq, Inhabited
 
 namespace Image

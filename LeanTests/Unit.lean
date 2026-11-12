@@ -699,17 +699,17 @@ def run (res : IO.Ref (Nat × Nat)) : IO Unit := do
   checkH r "hl edit re-lexes to the visible frontier" (s1b.cur.hl.lastLexed < 30 && cacheExact s1b)
   -- open a block comment on line 2: later lines become comment; close it again
   let s2 := (typeStr ((stOf base ⟨2, 0⟩).prepareFrame) "/-").prepareFrame
-  checkH r "hl open comment propagates" (s2.cur.hl.startOf 10 == .blockComment 1 false &&
+  checkH r "hl open comment propagates" (s2.cur.hl.startOfLean 10 == .blockComment 1 false &&
     cacheExact s2)
   let s3 := (updateKey (updateKey s2 .backspace).1 .backspace).1.prepareFrame
-  checkH r "hl comment removed resyncs" (s3.cur.hl.startOf 10 == .normal && cacheExact s3)
+  checkH r "hl comment removed resyncs" (s3.cur.hl.startOfLean 10 == .normal && cacheExact s3)
   -- line splits / joins splice the cache; undo (not via `State.edit`) is caught by `ensure`
   let s4 :=
     (feed' ((stOf base ⟨3, 4⟩).prepareFrame) [.enter, .enter, .char '"', .enter]).prepareFrame
   checkH r "hl insert lines splice" (s4.buf.lineCount == 1003 && cacheExact s4 &&
-    s4.cur.hl.startOf 6 == .string false 0)
+    s4.cur.hl.startOfLean 6 == .string false 0)
   let s5 := (feed' s4 [.ctrl 'z', .ctrl 'z', .ctrl 'z', .ctrl 'z']).prepareFrame
-  checkH r "hl undo resync" (s5.buf.lineCount == 1000 && cacheExact s5 && s5.cur.hl.startOf 6 ==
+  checkH r "hl undo resync" (s5.buf.lineCount == 1000 && cacheExact s5 && s5.cur.hl.startOfLean 6 ==
     .normal)
   let s6 :=
     (feed' ((stOf base ⟨3, 0⟩).prepareFrame) [.char '/', .char '-', .down, .down, .down,
@@ -1965,7 +1965,6 @@ def semanticTests (r : IO.Ref Result) : IO Unit := do
   check r "vt CAN aborts" (can.rowText 0 == "m" && (cellAt can 0 0).style == {})
   check r "vt DCS/APC consumed" ((vfeed v0 "\x1bPq#0;1\x1b\\o\x1b_x\x07y\x1b\\k").rowText 0 == "ok")
   check r "vt DEC graphics" ((vfeed v0 "\x1b(0lqkx\x1b(Bq").rowText 0 == "┌─┐│q")
-  check r "vt BEL sets bell" ((vfeed v0 "\x07").bell)
   -- modes
   let tm := vfeed v0 "\x1b[?1h\x1b[?2004h\x1b[?1000h\x1b[?1006h\x1b[4 q"
   check r "vt termModes" (tm.termModes == { appCursor := true, bracketedPaste := true } &&
@@ -4382,15 +4381,6 @@ def main : IO UInt32 := do
     ((rP.rowText (rc.y + 1)).splitOn "Body line").length == 2 && rP.cursor == none &&
     ((rP.rowText (Dialog.buttonRow rc)).splitOn "[A] [B] [C]").length == 2 &&
     (rP.get (Dialog.buttonRow rc) ((dg.buttonCells rc)[0]!.2.1)).style == Theme.dark.popupSel)
-  let pp : Popup := { anchor := ⟨2, 3⟩, lines := #["one", "two"], width := 10 }
-  let rPp := render { sB with overlay := some (.popup pp) } 80 24
-  check r "popup below anchor" (((rPp.rowText 3).drop 9).startsWith "one" && (rPp.get 3 9).style ==
-    Theme.dark.popup)
-  let ppLow : Popup := { pp with anchor := ⟨9, 3⟩ }
-  let sLow : State := { sB with rows := 13, overlay := some (.popup ppLow) }
-  check r "popup above when no room" (sLow.popupRect ppLow == ⟨9, 7, 10, 2⟩ &&
-    (update sLow
-      (.mouse { kind := .press, button := .left, col := 30, row := 2 })).1.overlay.isNone)
   -- wide characters
   check r "charWidth" (charWidth '漢' == 2 && charWidth 'α' == 1 && charWidth '∀' == 1 &&
     charWidth (Char.ofNat 0x301) == 0 && charWidth '⊢' == 1 && charWidth 'ℕ' == 1 &&

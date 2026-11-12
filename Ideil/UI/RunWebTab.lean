@@ -277,9 +277,8 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
 /-- The GUI's native page of the active web tab, when it is shown (no overlay, a normal mode). -/
 def webDrawsGroup (s : State) (l : Layout) : Array WebDraw :=
   -- with pixel chrome a pixel overlay (quick pick, menu, dialog) does not hide the page: the
-  -- native view gets a hole under it (`PxChrome.overlayRects`); a cell popup still hides it
-  let ovHides :=
-    match s.overlay with | none => false | some (.popup _) => true | some _ => s.pxGeom.isNone
+  -- native view gets a hole under it (`PxChrome.overlayRects`)
+  let ovHides := s.overlay.isSome && s.pxGeom.isNone
   if !s.isGui || l.tooSmall || ovHides || s.mode != .normal then #[] else
   match s.curWeb? with
   | some w =>

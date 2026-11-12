@@ -71,7 +71,7 @@ def gui (docs : Array EditorDoc) (cols := 140) (rows := 40) (entries := workEntr
 def tui (docs : Array EditorDoc) (cols := 120) (rows := 40) : State :=
   let s : State := { docs, cols, rows }
   let s := { s with tree := FileTree.ofRoot "/p" "/", prefs := { s.prefs with sidebar := true } }
-  let s := ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  let s := ((s.withBar none).withChrome (some "on")).ensureVisible
   (s.withTree (s.tree.setChildren "/p"
         #[("lakefile.lean", false), ("Main.lean", false), ("Other.lean", false)] s.treeHeight)).1
 

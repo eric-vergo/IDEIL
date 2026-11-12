@@ -41,7 +41,7 @@ def gui (root : System.FilePath := "/w/start") : State :=
   let s : State := { State.ofDoc {} 140 40 with isGui := true, tree := FileTree.ofRoot root root }
   let s := { s with docs := #[Welcome.doc s], prefs := { s.prefs with sidebar := true } }.initTheme
       {}
-  ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  ((s.withBar none).withChrome (some "on")).ensureVisible
 
 /-- The cells `tests/gui/welcome_mouse.txt` uses (140×40), each checked below by replaying the
 script on `gui`. -/

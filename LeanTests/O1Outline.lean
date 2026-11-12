@@ -254,7 +254,7 @@ def run (check : Check) : IO Unit := do
   let base : State :=
       { State.ofDoc { doc := { path := "/w/Demo.lean" }, buf :=
                         Buffer.ofString txt } 140 40 with isGui := true }
-  let base := (base.withBar none none).withChrome none
+  let base := (base.withBar none).withChrome none
   let base := { base with prefs := { base.prefs with sidebar := true }, engineLabel :=
                             "external ✓" }
   let scrText (s : State) : String :=
@@ -322,7 +322,7 @@ def run (check : Check) : IO Unit := do
       (off1.cur.symbols.size == 3 && has off1 "ƒ one") ""
   let emptyRo :=
       (({ State.ofDoc { doc := { path := "/w/E.lean" }, buf :=
-                          Buffer.ofString "-- nothing\n" } 140 40 with isGui := true }.withBar none
+                          Buffer.ofString "-- nothing\n" } 140 40 with isGui := true }.withBar
                           none).withChrome none)
   let emptyRo := { emptyRo with prefs := { emptyRo.prefs with sidebar := true } }.modifyDoc fun d =>
       { d with readOnly := true }
@@ -349,8 +349,8 @@ def run (check : Check) : IO Unit := do
   let bigS : State :=
       { State.ofDoc { doc := { path := "/w/Big.lean" }, buf :=
                         Buffer.ofString bigTxt } 140 40 with isGui := true, nowMs := 1000 }
-  let bigS := { (bigS.withBar none
-        none).withChrome none with prefs := { bigS.prefs with sidebar := true } }
+  let bigS := { (bigS.withBar none).withChrome none with
+                 prefs := { bigS.prefs with sidebar := true } }
   let bigS := { bigS with prefs := { bigS.prefs with chrome := ChromePrefs.all true } }
   let b1 := RunChrome.kick bigS
   let b2 := RunChrome.kick

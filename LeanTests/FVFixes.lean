@@ -144,15 +144,6 @@ def run (check : Check) : IO Unit := do
     ((q0.markSaved { path := "/elsewhere/B.lean" }).scan == some #["A.lean"]) ""
 
   -- markdown escapes in hover docstrings
-  let raw :=
-    "The `k`-th binary digit \\(indexed from `k = 0`\\) of \\[x\\] \\*bold\\* a\\_b; `\\(code\\)` \
-    c:\\\\ d"
-  let want :=
-    "The `k`-th binary digit (indexed from `k = 0`) of [x] *bold* a_b; `\\(code\\)` c:\\ d"
-  check "QA6-523: unescapeMd drops markdown escapes outside code spans"
-    (Hover.unescapeMd raw == want) (Hover.unescapeMd raw)
-  check "QA6-523: a lone backslash and letters stay" (Hover.unescapeMd "a \\n b \\" == "a \\n b \\")
-    ""
   let h : UIHover := { signature := "Real.rokickiDigit : ℕ → ℕ", doc := "digit \\(that is, …\\)" }
   let (ls, _) := Hover.layoutLines h
   check "QA6-523: the hover box shows the unescaped docstring"

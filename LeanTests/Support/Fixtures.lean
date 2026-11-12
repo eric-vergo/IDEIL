@@ -24,7 +24,7 @@ def guiDocs (docs : Array EditorDoc) (cols := 140) (rows := 40)
     State :=
   let s : State := { docs, cols, rows, isGui := true }
   let s := { s with tree, prefs := { s.prefs with sidebar := true } }.initTheme {}
-  ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  ((s.withBar none).withChrome (some "on")).ensureVisible
 
 /-- `guiDocs` on one document `path` with `text`. -/
 def guiDoc (path : System.FilePath) (text : String) (cols := 140) (rows := 40) : State :=

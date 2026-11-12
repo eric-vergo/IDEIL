@@ -153,10 +153,6 @@ structure VtScreen where
   scrollbackCap : Nat := 2000
   /-- DSR / DA answers; the owner writes them to the pty. -/
   pendingReplies : ByteArray := .empty
-  /-- Set when a BEL (0x07) was received. -/
-  bell : Bool := false
-  /-- Set by `feed` and `resize`; nothing in this module clears it. -/
-  dirty : Bool := true
   /-- The escape-sequence parser. -/
   parser : Parser := {}
   /-- Last printed character (REP). -/
@@ -465,10 +461,10 @@ def prevTab (vt : VtScreen) (col : Nat) : Nat := Id.run do
     if vt.tabStops.getD i false then best := i
   return best
 
-/-- Execute the C0 control byte `b` (BEL, BS, HT, LF/VT/FF, CR); others are ignored. -/
+/-- Execute the C0 control byte `b` (BS, HT, LF/VT/FF, CR); BEL and the others are ignored. -/
 def execC0 (vt : VtScreen) (b : UInt8) : VtScreen :=
   match b with
-  | 0x07 => { vt with bell := true }
+  | 0x07 => vt  -- the bell: nothing to show
   | 0x08 =>
     if vt.cur.wrapPending then { vt with cur.wrapPending := false }
     else { vt with cur.col := vt.cur.col - 1 }
@@ -830,10 +826,10 @@ def step (vt : VtScreen) (b : UInt8) : VtScreen :=
   else
     (({ vt with parser.utf8 := .empty }).printChar '�').stepByte b
 
-/-- Feed the bytes a program wrote to its pty; marks the screen `dirty`. -/
+/-- Feed the bytes a program wrote to its pty. -/
 def feed (vt : VtScreen) (b : ByteArray) : VtScreen := Id.run do
   if b.size == 0 then return vt
-  let mut vt := { vt with dirty := true }
+  let mut vt := vt
   for x in b do vt := vt.step x
   return vt
 
@@ -877,7 +873,7 @@ def resize (vt : VtScreen) (cols rows : Nat) : VtScreen :=
               (resizeGrid g cols rows, clampC c, s.map clampC),
             cur := clampC vt.cur, saved := vt.saved.map clampC, scrollTop := 0,
             scrollBottom := rows - 1,
-            tabStops := defaultTabs cols, dirty := true }
+            tabStops := defaultTabs cols }
 
 /-- The replies waiting for the program (to write to the pty), and the screen with none left. -/
 def takeReplies (vt : VtScreen) : VtScreen × ByteArray :=

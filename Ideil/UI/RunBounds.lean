@@ -77,17 +77,17 @@ def withConfig (s : State) (cfg? : Option (Option UIConfig)) : State :=
              mathPreview := raw.mathPreview.getD mathPreviewDefault }
 
 /-- `(commandBar, commandBarMinCols)` for `IDEIL_COMMAND_BAR` (`on`/`off` override) and the
-shell: on in the GUI; in the terminal on in windows of 100 columns or more. `IDEIL_CHROME`
-(`_chrome`) plays no part. -/
-def barPrefs (bar _chrome : Option String) (gui : Bool) : Bool × Nat :=
+shell: on in the GUI; in the terminal on in windows of 100 columns or more (whatever
+`IDEIL_CHROME` says). -/
+def barPrefs (bar : Option String) (gui : Bool) : Bool × Nat :=
   match bar with
   | some "on" => (true, 0)
   | some "off" => (false, 0)
   | _ => if gui then (true, 0) else (true, 100)
 
 /-- `s` with the command bar preferences of `barPrefs`. -/
-def withBar (s : State) (bar chrome : Option String) : State :=
-  let (on, n) := barPrefs bar chrome s.isGui
+def withBar (s : State) (bar : Option String) : State :=
+  let (on, n) := barPrefs bar s.isGui
   { s with prefs := { s.prefs with commandBar := on, commandBarMinCols := n } }
 
 /-- Whether the VS Code chrome is on: `IDEIL_CHROME=on|off` forces it, else the UI

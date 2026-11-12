@@ -10,8 +10,9 @@ import Ideil.UI.VM.CellHit
 # Find bar, panel tabs, diagnostics navigation, back / forward
 
 The reducer side of `Ideil/UI/Find.lean`, `Ideil/UI/Panel.lean` and `Ideil/UI/Nav.lean`, and
-`RunPanel.handle`, the command handler `Command.run` asks before `RunCore.handle` (so `nextDiag`
-replaces the core "next build error").
+`RunPanel.handle`, the command handler `Command.run` asks before `RunCore.handle`; it owns
+`nextDiag` / `prevDiag` (by diagnostic position; in a file without diagnostics, the next build
+error; in a diff tab, the next change).
 
 - Find: `findOpen` (Ctrl-F; again: the replace row), the bar's keys (`findKey`, dispatched by
   `Update.dispatchKey` while the bar has the focus), `findRefresh` after every event (matches

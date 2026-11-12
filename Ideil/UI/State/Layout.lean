@@ -10,7 +10,7 @@ import Ideil.UI.State.TabStrip
 
 The state's geometry: `layout` (every pane's rectangle for the window size and the tab's kind),
 the pixel panes' sizes (`syncPanePts`, `savedPanes`), hit-testing a cell (`hitAt`, `tabAt`), the
-editor's rows and columns, `ensureVisible`, `resize` and `popupRect`.
+editor's rows and columns, `ensureVisible` and `resize`.
 
 ## Implementation notes
 
@@ -255,28 +255,6 @@ def resize (s : State) (cols rows : Nat) : State :=
   if !s'.message.startsWith "Sidebar needs at least " then s' else
   if (layout s').sidebar.w > 0 || !s'.prefs.sidebar then s'.clearMessage
   else s'.withMessage s!"Sidebar needs at least {Layout.sidebarMinCols} columns (now {cols})"
-
-/-- Screen rectangle of a popup: below its anchor when there is room, else above, clipped to
-the text area. Empty when the anchor is scrolled out of view. -/
-def popupRect (s : State) (p : Popup) : Rect :=
-  let t := (layout s).text
-  if p.anchor.line < s.scrollLine || p.anchor.col < s.scrollCol then {} else
-  -- math preview: through the display map (the anchor's own cell and row)
-  let off := if !s.mathActive then some (p.anchor.col - s.scrollCol, p.anchor.line - s.scrollLine)
-    else s.editorCellOff? t.h p.anchor
-  match off with
-  | none => {}
-  | some (dx, dy) =>
-  let ay := t.y + dy
-  let ax := t.x + dx
-  if ay ≥ t.y + t.h || ax ≥ t.x + t.w then {} else
-  let w := min (max p.width 1) t.w
-  let x := min ax (t.x + t.w - w)
-  let want := max p.lines.size 1
-  let below := t.y + t.h - (ay + 1)
-  let above := ay - t.y
-  if want ≤ below || below ≥ above then ⟨x, ay + 1, w, min want below⟩
-  else ⟨x, ay - min want above, w, min want above⟩
 
 end State
 

@@ -211,7 +211,6 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
     -- modal, no text cursor; with pixel chrome `PxDialog` draws it
     if s.pxGeom.isSome then return { scr with cursor := none }
     return { drawDialog scr s d with cursor := none }
-  | some (.popup pp) => return { drawPopup scr s pp with cursor }
   | some (.quickPick q) =>
     -- with pixel chrome `PxPick` draws it
     if s.pxGeom.isSome then return { scr with cursor := none }

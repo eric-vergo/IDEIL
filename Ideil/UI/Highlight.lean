@@ -173,10 +173,6 @@ inner state in Markdown; `.normal` elsewhere). -/
 def startOfLean (c : HighlightCache) (l : Nat) : Lex.State :=
   (c.startState l).leanState?.getD .normal
 
-/-- Start state of line `l` as a Lean lexer state: another name of `startOfLean`, which its
-older callers use. -/
-def startOf (c : HighlightCache) (l : Nat) : Lex.State := c.startOfLean l
-
 /-- Spans of buffer line `l` for drawing, when the frame data is current. -/
 def spansFor? (c : HighlightCache) (l : Nat) : Option (Array Lex.Span) :=
   if c.visGen != c.gen || l < c.visFrom then none else c.vis[l - c.visFrom]?

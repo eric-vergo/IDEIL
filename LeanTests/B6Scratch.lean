@@ -50,7 +50,7 @@ def gui (text : String) (cols := 140) (rows := 40) : State :=
   let s :=
     { s with tree := FileTree.ofRoot "/w" "/", prefs := { s.prefs with sidebar := true } }.initTheme
     {}
-  ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  ((s.withBar none).withChrome (some "on")).ensureVisible
 
 /-- The terminal state (100×30). -/
 def tui (text : String) : State :=

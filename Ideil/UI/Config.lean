@@ -83,7 +83,8 @@ structure UIConfig where
   sidebar : Option Bool := none
   /-- `none`: each shell's default. -/
   infoview : Option Bool := none
-  /-- Reserved for chrome preferences; read and written back, used nowhere. -/
+  /-- The VS Code chrome on or off when `IDEIL_CHROME` does not say (`State.chromeOn`); `none`:
+  each shell's default (on in the GUI, off in the terminal). -/
   chrome : Option Bool := none
   /-- The file format's version. -/
   version : Nat := 1

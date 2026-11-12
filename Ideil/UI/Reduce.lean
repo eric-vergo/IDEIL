@@ -362,8 +362,8 @@ private def panelView (s : State) : Nat × Nat :=
 def scrollPaneBy (s : State) (p : Focus) (f : Nat → Nat → Nat) : State :=
   match p with
   | .infoview => s.setInfo (s.infoState.scrollBy s.infoWidth s.infoBodyRows f)
-  -- the cell sidebar's scroll (vestigial: the file tree scrolls itself)
-  | .sidebar => { s with sidebar := { s.sidebar with scroll := f s.sidebar.scroll 0 } }
+  -- the file tree scrolls itself (`State.tree`)
+  | .sidebar => s
   | .panel =>
     let (body, cur) := s.panelView
     let n := s.build.data.lines.size
@@ -733,10 +733,6 @@ def mouseEvent (s : State) (m : Mouse) : State × Array Cmd :=
   match s.overlay with
   | some (.prompt _) | some (.quickPick _) => (s, #[])
   | some (.contextMenu _) => (s, #[])  -- `Update` hands it to `menuMouse` first
-  | some (.popup p) =>
-    if m.kind == .press && !(s.popupRect p).contains m.col m.row then
-      mouseIn { s with overlay := none } m
-    else (s, #[])
   | none => mouseIn s m
 
 /-- Keys whose modifiers mean something: Shift extends the selection with the

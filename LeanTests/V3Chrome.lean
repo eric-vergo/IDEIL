@@ -50,7 +50,7 @@ def run (check : Check) : IO Unit := do
   check
       "V3 frame: tiles = the layout's (6 numbers each), a tiles marker after the cards, no cell \
             decorations"
-    (scr.tiles.size == 6 * (PxFrame.tiles s false).size && scr.decos.isEmpty &&
+    (scr.tiles.size == 6 * (PxFrame.tiles s).size && scr.decos.isEmpty &&
      (scr.chrome.findIdx? (· == .tiles)).any (· ≥ 2) && scr.chrome[0]? ==
      some (.rect 0 0 1440 900 (s.theme.get .titleBar).bg)) ""
   check "V3 frame: the cursor at its cell's point in the text tile"

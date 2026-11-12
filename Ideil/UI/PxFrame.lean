@@ -15,8 +15,7 @@ images, the web views and the cursor are moved from their cells to the points of
 show those cells.
 
 This module is the only place that knows how cells and points meet:
-- `tiles s`: the layout's tiles, plus any overlay drawn in cells as a tile of its own on top
-  (`overlayTiles`, empty: every overlay has its pixel widget);
+- `tiles s`: the layout's tiles (every overlay has its pixel widget, so none is a tile);
 - `cellPt`, `rectPt`: a cell (rectangle) of the grid → window points;
 - `fitGrid s g`: the grid (cols, rows) the composed layout fits in the window `g`;
 - `screen s scr`: the composed frame of `render`'s `scr`.
@@ -29,29 +28,11 @@ namespace Ideil.UI.PxFrame
 
 open Ideil.Term
 
-/-- A row of the screen holds something but blanks. -/
-def rowInked (scr : Screen) (r : Nat) : Bool :=
-  (scr.cells.getD r #[]).any (·.ch != ' ')
-
-/-- The overlays drawn in cells, each as a tile over the panes (its top-left cell at its band's
-point). Always empty: every overlay (quick pick, menus, dialogs, find bar, message row, key
-reference) has its pixel widget; the hook stays for an overlay without one. -/
-def overlayTiles (_s : State) (_l : Layout) (p : PxLayout) (_msgInk : Bool := true) :
-    Array PxTile := Id.run do
-  let mut out : Array PxTile := #[]
-  let over (r : Rect) (n : String) : Array PxTile :=
-    if r.isEmpty then #[] else
-    let (x, y) := (p.colX r.x, (p.rowBand r.y).1)
-    #[{ src := r, x, y, name := n }]
-  -- the key reference is `PxHelp`'s
-  let _ := over
-  return out
-
 /-- Every tile of the frame, bottom to top. -/
-def tiles (s : State) (msgInk : Bool := true) (l : Layout := layout s) : Array PxTile :=
+def tiles (s : State) (l : Layout := layout s) : Array PxTile :=
   match l.px with
   | none => #[]
-  | some p => p.tiles ++ overlayTiles s l p msgInk
+  | some p => p.tiles
 
 /-- A cell rectangle in points: its top-left by the tile showing that cell, its size in cells. -/
 def rectPt (p : PxLayout) (ts : Array PxTile) (r : Rect) : PxRect :=
@@ -163,28 +144,14 @@ def borderOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   out := out ++ st p.panel (s.theme.fgOr .panelBorder line)
   return out
 
-/-- The hover's and the completion list's shadows (`--vscode-shadow-lg`: their boxes are
-cells of the editor tile, so the shadow is drawn over the tiles, outside the box only). -/
-def popupShadows (s : State) (l : Layout) (p : PxLayout) (ts : Array PxTile) :
-    Array ChromeOp := Id.run do
-  if s.overlay.isSome then return #[]
-  let mut rs : Array Rect := #[]
-  if let some h := s.hover? then rs := rs.push (hoverRect s l h)
-  if let some c := s.completion? then rs := rs.push (completionRect s l c)
-  return rs.filter (!·.isEmpty) |>.map fun r =>
-    let q := rectPt p ts r
-    .shadow q.x q.y q.w q.h (.rgb 0 0 0) s.theme.radiusPx 12 36
-
 /-- The composed frame of `scr` (`render s`): tiles, chrome (cards, `.tiles`, borders, the pixel
 elements, the decorations in points), images and the cursor at their points. `scr` unchanged
 without pixel geometry. -/
 def screen (s : State) (scr : Screen) (l : Layout := layout s) : Screen := Id.run do
   let some p := l.px | return scr
-  let msgInk := !l.message.isEmpty && rowInked scr l.message.y
-  let ts := tiles s msgInk l
+  let ts := tiles s l
   let tileNums := ts.foldl (init := #[]) fun a t =>
     a ++ #[t.src.x, t.src.y, t.src.w, t.src.h, t.x, t.y]
-  let _ := popupShadows  -- the popups are `PxHover`'s (their shadows with them)
   let chrome := cardOps s p ++ #[ChromeOp.tiles] ++ PxChrome.ops s l ++
     scr.decos.flatMap (decoOps s p ts) ++ borderOps s p ++ PxChrome.overlayOps s l ++
       PxChrome.caretOps s l

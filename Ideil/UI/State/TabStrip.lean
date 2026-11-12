@@ -15,9 +15,10 @@ reducer.
 
 ## Implementation notes
 
-The pixel strip is measured in points, the cell strip in cells; with pixel chrome a tab still
-takes whole cells of the grid (`pxTabCells`, rounded up), so the cell hit-testing and the pixel
-drawing agree on which tab is where. A `PxGeom` cell size is in points × 100.
+The pixel strip is measured in points, the cell strip in cells. With pixel chrome `tabBarItems`
+gives each tab in view the cells of its part in view (rounded down, at least 3), so the cell
+hit-testing and the pixel drawing agree on which tab is where. A `PxGeom` cell size is in
+points × 100.
 -/
 
 namespace Ideil.UI
@@ -65,10 +66,6 @@ def _root_.Ideil.UI.EditorDoc.pxTabName (d : EditorDoc) : String := d.tabName
 def pxTabWidth (m : UiMetrics) (d : EditorDoc) : Nat :=
   max pxTabMin (pxTabPadL + pxTabIcon + pxTabIconGap +
     min pxTabLabelMax (m.widthPt 13 400 d.pxTabName) + pxTabActions)
-
-/-- The cells a pixel tab takes (its width rounded up to whole cells). -/
-def pxTabCells (m : UiMetrics) (g : PxGeom) (d : EditorDoc) : Nat :=
-  (pxTabWidth m d * 100 + g.cellW - 1) / max g.cellW 1
 
 /-- The cells the group actions take. -/
 def pxActionCells (g : PxGeom) : Nat := (pxGroupActionsW * 100 + g.cellW - 1) / max g.cellW 1
@@ -133,11 +130,7 @@ def tabBarItems (s : State) (w : Nat) : Bool × Bool × Array (Nat × Nat × Str
         cx := cx + n
       x := x + wi
     return (false, false, out)
-  let (labels, w) := match s.pxGeom with
-    | none => (labels, w)
-    | some g =>
-      ((s.docs.zip labels).map fun (d, l) => fitCells l (pxTabCells s.uiMetrics g d),
-        w - min w (pxActionCells g))
+  -- the terminal's strip (the pixel strip returned above)
   let ws := labels.map fun l => Ideil.Term.listWidth l.toList
   let n := labels.size
   let total := ws.foldl (· + ·) 0

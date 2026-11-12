@@ -684,7 +684,7 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {})
         (st.sessionSaved.bind (·.sidebar)).getD (st.configSaved.sidebar.getD true) } }
   -- The command bar (`IDEIL_COMMAND_BAR=off` drops it) and the chrome rows.
   let st :=
-    (st.withBar (← IO.getEnv "IDEIL_COMMAND_BAR") (← IO.getEnv "IDEIL_CHROME")).ensureVisible
+    (st.withBar (← IO.getEnv "IDEIL_COMMAND_BAR")).ensureVisible
   let st := (st.withChrome (← IO.getEnv "IDEIL_CHROME")).ensureVisible
   -- Test overrides: a web tab's test URL, other sites in the tab instead of the browser, a local
   -- docs site.

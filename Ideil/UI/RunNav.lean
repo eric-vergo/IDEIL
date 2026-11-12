@@ -57,7 +57,7 @@ def requestCompletion (s : State) (auto : Bool) : State :=
 def inCommentOrString (s : State) (p : Pos) : Bool :=
   if p.col == 0 then false else
   let hl := s.cur.hl.ensure s.buf.lines p.line
-  let (sp, _) := Ideil.Lang.Lex.scanLine (hl.startOf p.line) (s.buf.getLine p.line)
+  let (sp, _) := Ideil.Lang.Lex.scanLine (hl.startOfLean p.line) (s.buf.getLine p.line)
   let c := p.col - 1
   sp.any fun x => x.start ≤ c && c < x.stop &&
     (x.kind == .comment || x.kind == .docComment || x.kind == .string || x.kind == .char)
@@ -76,7 +76,7 @@ where
   (`constructor`, `exact`) is not a symbol: no Go to Definition / Hover / Rename for it. -/
   keywordAt (s : State) (line col : Nat) (text : String) : Bool :=
     let hl := s.cur.hl.ensure s.buf.lines line
-    let sp := (Ideil.Lang.Lex.scanLine (hl.startOf line) text).1
+    let sp := (Ideil.Lang.Lex.scanLine (hl.startOfLean line) text).1
     let sp := match s.cur.semTokens with
       | some t => Ideil.Lang.Lex.overlay sp (t.forLine s.buf.lines.size line text)
       | none => sp

@@ -37,7 +37,7 @@ def gui (cols := 140) (rows := 40) : State :=
       { State.ofDoc { buf := Buffer.ofString text, doc := { path := "/w/a.lean" } } cols rows with
     isGui := true }
   let s := { s with prefs := { s.prefs with sidebar := true } }.initTheme {}
-  ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  ((s.withBar none).withChrome (some "on")).ensureVisible
 
 private def pick? (s : State) : Option QuickPickState :=
   match s.overlay with | some (.quickPick q) => some q | _ => none
@@ -201,7 +201,7 @@ def run (check : Check) : IO Unit := do
   -- 9. the command bar box: a right press opens Command Palette… / Go to File… / Symbol… / Line…
   let bar := ["Command Palette…", "Go to File…", "Go to Symbol…", "Go to Line…"].toArray
   let tbar := (((State.ofDoc { buf := Buffer.ofString text, doc := { path := "/w/a.lean" } } 120
-          30).withBar (some "on") none)).ensureVisible
+          30).withBar (some "on"))).ensureVisible
   for (name, s0) in [("tui 120x30", tbar), ("gui", gui)] do
     let b := (layout s0).barBox
     let (s1, _) := evs s0 [press (b.x + 5) b.y .right]

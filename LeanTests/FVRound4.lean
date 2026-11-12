@@ -39,7 +39,7 @@ def rok (cols : Nat) (eng : String) : State :=
   let s : State := { docs := #[d, d, d], cols, rows := 40, isGui := true }
   let s := { s with engineLabel := eng, kernelLabel := "kernel: -", checkLabel := "check: -",
                     git := { s.git with branch := "main" } }
-  (s.withBar none (some "on")).withChrome (some "on")
+  (s.withBar none).withChrome (some "on")
 
 /-- The status item under each column (`.` for none). -/
 def hitRow (s : State) : String := String.ofList ((List.range s.cols).map fun c =>

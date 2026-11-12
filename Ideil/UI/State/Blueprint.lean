@@ -8,9 +8,8 @@ import Ideil.UI.BlueprintFresh
 # Blueprint mirror
 
 What the UI knows about the workspace's Verso blueprint: `BlueprintUpdate` (the engine bridge's
-partial update, carried in `EngineUpdate.blueprint`), `BlueprintPending` (what an open command
-waits for) and `BlueprintState` with `apply` and `port?`. The bridge builds, serves and polls; the
-reducer only reads and updates this mirror.
+partial update, carried in `EngineUpdate.blueprint`) and `BlueprintState` with `apply` and
+`port?`. The bridge builds, serves and polls; the reducer only reads and updates this mirror.
 -/
 
 namespace Ideil.UI
@@ -36,15 +35,6 @@ structure BlueprintUpdate where
   finished? : Option BlueprintFinished := none
 deriving Repr, BEq, Inhabited
 
-/-- What `Blueprint: Open…` waits for once its build / serve lands
-(`RunBlueprint.firePending`, on a tick once the server's URL is known). -/
-structure BlueprintPending where
-  /-- Open the site in a web tab. -/
-  web : Bool := false
-  /-- Open the site in the system's browser. -/
-  browser : Bool := false
-deriving Repr, BEq, Inhabited
-
 /-- The blueprint as the reducer sees it (`State.blueprint`, mirrored by
 `BlueprintUpdate`). -/
 structure BlueprintState where
@@ -62,8 +52,6 @@ structure BlueprintState where
   lastExit? : Option UInt32 := none
   /-- `<outDir>/index.html` exists. -/
   outExists : Bool := false
-  /-- What `Blueprint: Open…` opens once the build or server lands (`none`: nothing waits). -/
-  pendingOpen : Option BlueprintPending := none
   /-- Whether the site is up to date with its sources (`RunBlueprintFresh`). -/
   freshness : Freshness := .unknown
   /-- The last finished build the bridge reported (the reducer acts on a new `seq`). -/

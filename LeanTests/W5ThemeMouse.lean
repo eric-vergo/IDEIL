@@ -41,7 +41,7 @@ def gui (cols : Nat := 140) (rows : Nat := 40) : State :=
   let d : EditorDoc := { buf := Buffer.ofString (ThemeEditor.sampleText), doc := dd }
   let s : State := { State.ofDoc d cols rows with isGui := true }
   let s := { s with prefs := { s.prefs with sidebar := true } }.initTheme {}
-  ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
+  ((s.withBar none).withChrome (some "on")).ensureVisible
 
 private def openTE (s : State) : State := (Command.run .openThemeEditor s).1
 private def kwIdx : Nat := (ThemeSlot.all.findIdx? (· == .tokKeyword)).getD 0
