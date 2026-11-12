@@ -56,8 +56,10 @@ draws live frames (`liveResize`, installed with `Backend.setLiveHook`): they lay
 (`liveAfter`); the next `step` repaints everything and handles the real resize event.
 
 **Idle.** A frame is drawn only when something changed or the backend wants one; otherwise the
-loop waits for input in `Backend.idle`: 16 ms while input is recent or a web tab is open, else
-`bgIdleMs`. Frames for background work alone (engine progress) come at most every `bgFrameMs`.
+loop waits for input in `Backend.idle`: 16 ms while input is recent, else `bgIdleMs`. An open web
+tab does not shorten the wait: the wait runs the main run loop, where WebKit's work happens, and
+every event a page sends Lean (`c/ideil_gui_webview.m`) ends it at once (`ideil_gui_wake`). Frames
+for background work alone (engine progress) come at most every `bgFrameMs`.
 
 ## References
 
@@ -472,8 +474,8 @@ initialize liveAfter : IO.Ref (Option WebSync) ← IO.mkRef none
 due (a toast expiring, the tooltip delay) or the backend wants one (the stub, a running script);
 unchanged cells are not redrawn. Before the frame: the title, the appearance, the palette and the
 pointer shape, when they changed. Otherwise no frame at all, and `Backend.idle` waits for input
-(16 ms while input is recent or a web tab is open, else `bgIdleMs`); input that arrives makes the
-next tick a frame, whose `endFrame` gathers it. -/
+(16 ms while input is recent, else `bgIdleMs`; a web page's events end the wait early); input
+that arrives makes the next tick a frame, whose `endFrame` gathers it. -/
 def present (b : Backend) (sh : Shell) : IO Shell := do
   let now ← IO.monoMsNow
   -- A stacked toast that expired takes one frame (checked every tick, no frame otherwise).
@@ -482,12 +484,11 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   let expired := expired || (sh.st.pxGeom.isSome && sh.st.hoverPt.isSome && !sh.st.tooltipShown &&
     sh.st.nowMs ≥ sh.st.hoverSince + PxTargets.tooltipDelay)
   if !sh.needFrame && !expired && sh.prev.isSome && !(← b.frameWanted) then
-    -- The short waits only while input is recent, or while a web tab needs WebKit's run loop
-    -- served: a frame drawn for background work alone does not keep the loop at 60 wakeups a
-    -- second.
+    -- The short waits only while input is recent: a frame drawn for background work alone, or
+    -- an open web tab, does not keep the loop at 60 wakeups a second (the wait itself serves
+    -- WebKit's run loop, and a page's events wake it).
     let woke ←
-      b.idle (if (now < sh.activeUntil && now < sh.inputAt + 1000) || !sh.st.webTabs.isEmpty
-        then 16 else bgIdleMs)
+      b.idle (if now < sh.activeUntil && now < sh.inputAt + 1000 then 16 else bgIdleMs)
     return if woke then { sh with needFrame := true } else sh
   -- A frame wanted only by background work (no input for `bgQuietMs`, no fade running) waits
   -- until `bgFrameMs` after the last one: the engine's progress shows at 2 Hz, its messages are

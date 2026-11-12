@@ -137,8 +137,10 @@ the shared loop per frame:
 `present` draws a frame only when something changed (a state change, a timed change due such as a
 toast expiring or a tooltip's delay, or the backend asking); otherwise it waits in
 `Backend.idle` — on the main thread, for a Cocoa event or a timeout — so an idle editor uses no CPU.
-The wait is 16 ms while input is recent or a web tab is open (WebKit's run loop must be served),
-and 200 ms otherwise; input ends it at once. Frames that only follow background work, such as the
+The wait is 16 ms while input is recent and 200 ms otherwise; input ends it at once. An open web
+tab changes nothing: the wait itself runs the main run loop, where WebKit does its work, and every
+event a page sends (a navigation, a title, a click) ends the wait, so an idle page costs what an
+idle editor costs. Frames that only follow background work, such as the
 engine's progress, come at most twice a second once the user has not typed for 300 ms, so a long
 elaboration does not keep the app at sixty frames a second. Before a frame, `present` sends what
 changed of the window's title, appearance (light or dark, from the theme), palette and pointer
