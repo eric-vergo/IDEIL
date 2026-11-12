@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.Outline"
 shortTitle := "UI.Outline"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-lang"}[Languages and Lexers]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-lang"}[Languages and Lexers],
+{ref "arch-ui-editing"}[Editing and Navigation]
 
 {apiModule Ideil.UI.Outline}
 

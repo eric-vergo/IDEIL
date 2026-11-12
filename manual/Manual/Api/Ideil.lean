@@ -19,6 +19,7 @@ tag := "api-Ideil"
 shortTitle := "Ideil"
 %%%
 
-*Layer:* {ref "api-layer-app"}[App] · *Architecture:* {ref "arch-testing"}[The Test System]
+*Layer:* {ref "api-layer-app"}[App] · *Architecture:* {ref "arch-testing"}[The Test System],
+{ref "arch-ui-shell"}[The Shell Loop and the Engine Bridge]
 
 {apiModule Ideil}

@@ -19,7 +19,8 @@ tag := "api-Ideil.Core.Document"
 shortTitle := "Core.Document"
 %%%
 
-*Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core]
+*Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core],
+{ref "arch-ui-state"}[State and Events]
 
 {apiModule Ideil.Core.Document}
 

@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.AppMsg"
 shortTitle := "UI.AppMsg"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-overview"}[The Overall Picture]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui"}[The User Interface],
+{ref "arch-ui-state"}[State and Events], {ref "arch-ui-workspace"}[Panels, Tabs and the Workspace]
 
 {apiModule Ideil.UI.AppMsg}
 

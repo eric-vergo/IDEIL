@@ -19,7 +19,9 @@ tag := "api-Ideil.Term.Screen"
 shortTitle := "Term.Screen"
 %%%
 
-*Layer:* {ref "api-layer-term"}[Term] · *Architecture:* {ref "arch-term"}[The Terminal Layer]
+*Layer:* {ref "api-layer-term"}[Term] · *Architecture:*
+{ref "arch-gui-render"}[GUI Rendering and Input], {ref "arch-term"}[The Terminal Layer],
+{ref "arch-ui-views"}[Layout and Cell Views]
 
 {apiModule Ideil.Term.Screen}
 

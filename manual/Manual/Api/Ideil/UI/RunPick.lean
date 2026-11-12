@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.RunPick"
 shortTitle := "UI.RunPick"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:*
+{ref "arch-ui-reducer"}[The Reducer and Commands]
 
 {apiModule Ideil.UI.RunPick}
 

@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.EngineBridge.Types"
 shortTitle := "UI.EngineBridge.Types"
 %%%
 
-*Layer:* {ref "api-layer-shell"}[Shell]
+*Layer:* {ref "api-layer-shell"}[Shell] · *Architecture:*
+{ref "arch-ui-shell"}[The Shell Loop and the Engine Bridge]
 
 {apiModule Ideil.UI.EngineBridge.Types}
 

@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.PxPick"
 shortTitle := "UI.PxPick"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:*
+{ref "arch-ui-chrome"}[Pixel Chrome and Hit Testing]
 
 {apiModule Ideil.UI.PxPick}
 

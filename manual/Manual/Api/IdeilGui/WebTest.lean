@@ -19,7 +19,7 @@ tag := "api-IdeilGui.WebTest"
 shortTitle := "IdeilGui.WebTest"
 %%%
 
-*Layer:* {ref "api-layer-gui"}[Gui]
+*Layer:* {ref "api-layer-gui"}[Gui] · *Architecture:* {ref "arch-gui-testing"}[Testing the GUI]
 
 {apiModule IdeilGui.WebTest}
 

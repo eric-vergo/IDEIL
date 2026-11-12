@@ -19,7 +19,7 @@ tag := "api-Ideil.UI.View.Panes"
 shortTitle := "UI.View.Panes"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-views"}[Layout and Cell Views]
 
 {apiModule Ideil.UI.View.Panes}
 

@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.Welcome"
 shortTitle := "UI.Welcome"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:*
+{ref "arch-ui-workspace"}[Panels, Tabs and the Workspace]
 
 {apiModule Ideil.UI.Welcome}
 

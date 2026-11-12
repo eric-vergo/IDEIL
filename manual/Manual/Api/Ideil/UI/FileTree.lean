@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.FileTree"
 shortTitle := "UI.FileTree"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:*
+{ref "arch-ui-workspace"}[Panels, Tabs and the Workspace]
 
 {apiModule Ideil.UI.FileTree}
 

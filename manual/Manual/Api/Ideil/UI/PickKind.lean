@@ -19,7 +19,7 @@ tag := "api-Ideil.UI.PickKind"
 shortTitle := "UI.PickKind"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-state"}[State and Events]
 
 {apiModule Ideil.UI.PickKind}
 

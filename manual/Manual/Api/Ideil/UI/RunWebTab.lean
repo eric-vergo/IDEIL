@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.RunWebTab"
 shortTitle := "UI.RunWebTab"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui"}[The User Interface],
+{ref "arch-ui-workspace"}[Panels, Tabs and the Workspace]
 
 {apiModule Ideil.UI.RunWebTab}
 

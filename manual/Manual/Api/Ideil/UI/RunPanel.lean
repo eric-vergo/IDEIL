@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.RunPanel"
 shortTitle := "UI.RunPanel"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui"}[The User Interface],
+{ref "arch-ui-editing"}[Editing and Navigation]
 
 {apiModule Ideil.UI.RunPanel}
 

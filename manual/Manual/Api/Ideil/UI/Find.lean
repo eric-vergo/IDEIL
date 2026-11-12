@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.Find"
 shortTitle := "UI.Find"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-regex"}[Regular Expressions]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-regex"}[Regular Expressions],
+{ref "arch-ui"}[The User Interface], {ref "arch-ui-editing"}[Editing and Navigation]
 
 {apiModule Ideil.UI.Find}
 

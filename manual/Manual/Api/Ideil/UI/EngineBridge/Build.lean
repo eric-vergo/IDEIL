@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.EngineBridge.Build"
 shortTitle := "UI.EngineBridge.Build"
 %%%
 
-*Layer:* {ref "api-layer-shell"}[Shell]
+*Layer:* {ref "api-layer-shell"}[Shell] · *Architecture:*
+{ref "arch-ui-shell"}[The Shell Loop and the Engine Bridge]
 
 {apiModule Ideil.UI.EngineBridge.Build}
 

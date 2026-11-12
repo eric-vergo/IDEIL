@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.Diff"
 shortTitle := "UI.Diff"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:*
+{ref "arch-ui-workspace"}[Panels, Tabs and the Workspace]
 
 {apiModule Ideil.UI.Diff}
 

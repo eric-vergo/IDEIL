@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.RunDialog"
 shortTitle := "UI.RunDialog"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:*
+{ref "arch-ui-reducer"}[The Reducer and Commands]
 
 {apiModule Ideil.UI.RunDialog}
 

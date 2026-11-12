@@ -20,7 +20,7 @@ tag := "api-IdeilGui.Main"
 shortTitle := "ideil-gui"
 %%%
 
-*Layer:* {ref "api-layer-app"}[App]
+*Layer:* {ref "api-layer-app"}[App] · *Architecture:* {ref "arch-gui"}[The GUI Shell]
 
 The program `ideil-gui`, built from the module `IdeilGui.Main` (`IdeilGui/Main.lean`). A module that
 defines `main` cannot be imported by the manual, whose own `Main.lean` defines one too, so this page

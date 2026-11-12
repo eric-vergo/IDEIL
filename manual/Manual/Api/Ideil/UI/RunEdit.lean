@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.RunEdit"
 shortTitle := "UI.RunEdit"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-edit"}[Editing Operations]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-edit"}[Editing Operations],
+{ref "arch-ui-reducer"}[The Reducer and Commands]
 
 {apiModule Ideil.UI.RunEdit}
 

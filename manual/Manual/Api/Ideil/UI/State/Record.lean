@@ -19,7 +19,7 @@ tag := "api-Ideil.UI.State.Record"
 shortTitle := "UI.State.Record"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-state"}[State and Events]
 
 {apiModule Ideil.UI.State.Record}
 
