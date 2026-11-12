@@ -1,0 +1,314 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.Project.BlueprintAnchors
+import Ideil.Project.BlueprintCache
+import Ideil.Project.Config
+import Ideil.Project.Docs
+import Ideil.Project.Git
+import Ideil.Project.ScratchFile
+import Ideil.Project.Search
+import Ideil.Project.Serve
+import Ideil.Project.ThemeFile
+import Ideil.Project.Viewer
+import Ideil.UI.App.Files
+import Ideil.UI.App.Terminal
+import Ideil.UI.RunWebJump
+
+/-!
+# Shell jobs
+
+`runJob`, the shell's side of `Cmd.io`: one case per `AppJob` (directory listings and the
+workspace scan, theme and config files, searches, git, the terminal's pty, file operations,
+sessions, sites and the blueprint, web tabs). Long work runs in a task whose answer comes back to
+the reducer as an `Event.app` through `drainJobs`.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core Ideil.Term
+
+/-- Run one asynchronous job of `Cmd.io` (the `io` case of `runCmd`): most start a task
+whose answer `drainJobs` hands to the reducer as an `Event.app`; the rest act at once. -/
+def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
+  let mut sh := sh
+  match job with
+  -- P6: directory listings and the workspace scan run as tasks; `tickOnce` feeds the answers
+  | .listDir p =>
+    let t ← IO.asTask do
+      return Event.app (.dirLoaded p (← Ideil.Project.Tree.listEntries p))
+    sh := { sh with jobs := sh.jobs.push t }
+  | .scanWorkspace root =>
+    let t ← IO.asTask (prio := .dedicated) do
+      return Event.app (.treeScanned (← Ideil.Project.Tree.walk root (rules := ← Ideil.Project.Tree.quickOpenRules root)))  -- F-3 (QA8-306)
+    sh := { sh with jobs := sh.jobs.push t }
+  -- WP2-P8: zoom; the answer is a resize on the next frame plus `.fontChanged`
+  | .setFontSize px =>
+    if let some (c, r) ← pf.setFontSize px then
+      let t : Task (Except IO.Error Event) := .pure (.ok (Event.app (.fontChanged c r)))
+      sh := { zoomPanes sh px with fontPx := px, prev := none, needFrame := true, jobs := sh.jobs.push t }
+  -- F1b: "File: Restore from Recovery Copy"
+  | .readRecovery p =>
+    let rp := recoveryPath p
+    let text ← if ← rp.pathExists then (try some <$> Ideil.Rt.IO.readFile rp catch _ => pure none) else pure none
+    let t : Task (Except IO.Error Event) := .pure (.ok (Event.app (.recoveryLoaded p text)))
+    sh := { sh with jobs := sh.jobs.push t }
+  -- WP3-U10a: write the theme file
+  | .saveTheme sp =>
+    let t ← IO.asTask do
+      let (ok, f) ← Ideil.Project.ThemeFile.save sp  -- F-4 (QA6-407): the path written
+      return Event.app (.themeSaved ok f)
+    sh := { sh with jobs := sh.jobs.push t }
+  -- D1: Help: Documentation: the manual's site served under its own key (beside a blueprint)
+  | .serveDocs =>
+    let ev ← match ← Ideil.Project.Docs.locate with
+      | .error why => pure (Event.app (.docsServed none why.message))
+      | .ok dir =>
+        try
+          let srv ← Ideil.Project.Serve.start dir Ideil.Project.Serve.docsKey
+          pure (Event.app (.docsServed (some srv.url) ""))
+        catch e => pure (Event.app (.docsServed none s!"Could not serve the documentation: {e}"))
+    sh := pushEvent sh ev
+  -- F-12 (QA8-110): View ▸ Custom Theme reads the theme file again
+  | .readThemeFile =>
+    let t ← IO.asTask do
+      match ← Ideil.Project.ThemeFile.path with
+      | none => return Event.app (.themeRead none "")
+      | some f => return Event.app (.themeRead (← Ideil.Project.ThemeFile.read? f) f.toString)
+    sh := { sh with jobs := sh.jobs.push t }
+  -- WP3-U10b: the theme editor's Save (the default file even with IDEIL_THEME=off)
+  | .saveThemeHome sp =>
+    let t ← IO.asTask do
+      let (ok, f) ← Ideil.Project.ThemeFile.saveHome sp
+      return Event.app (.themeSaved ok f)
+    sh := { sh with jobs := sh.jobs.push t }
+  -- WP3-U9: the UI config, written at once (small; the save before a quit must land)
+  | .saveConfig c =>
+    let (ok, f) ← Ideil.Project.Config.save c  -- F-4 (QA6-407): the path in use
+    sh := pushEvent sh (.app (.configSaved ok f))
+  -- WP3-T3: the terminal panel's shell
+  | .spawnShell id cwd cols rows =>
+    let (sh', old) ← closeTerminal sh
+    sh := sh'
+    if let some (oid, _) := old then
+      if oid != id then sh := pushEvent sh (.app (.ptyExited oid 0))
+    match ← (spawnTermPty cwd cols rows).toBaseIO with
+    | .ok pty =>
+      sh := pushEvent { sh with term? := some { id, pty }, wakeFds := #[pty.master] } (.app (.ptySpawned id true ""))
+    | .error e => sh := pushEvent sh (.app (.ptySpawned id false (toString e)))
+  | .ptyInput id b =>
+    if let some tc := sh.term? then
+      if tc.id == id then try tc.pty.write b.data catch _ => pure ()
+  | .ptyResize id cols rows =>
+    if let some tc := sh.term? then
+      if tc.id == id then
+        try
+          let pty ← tc.pty.resize cols rows
+          sh := { sh with term? := some { tc with pty } }
+        catch _ => pure ()
+  | .ptyKill id =>
+    if (sh.term?.map (·.id)) == some id then
+      let (sh', r) ← closeTerminal sh
+      sh := sh'
+      if let some (i, code) := r then sh := pushEvent sh (.app (.ptyExited i code))
+  -- WP3-U5: find / replace in files on a job thread; a newer search stops the older one
+  | .searchFiles id root q =>
+    Ideil.Project.Search.latest.set id
+    let t ← IO.asTask (prio := .dedicated) do
+      let live : IO Bool := return (← Ideil.Project.Search.latest.get) == id
+      let (hits, cut) ← Ideil.Project.Search.searchFiles root q (live := live)
+      return Event.app (.searchDone id hits cut)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .countMentions root name excl msg =>  -- F (QA6-503)
+    let t ← IO.asTask (prio := .dedicated) do
+      return Event.app (.mentions msg name (← Ideil.Project.Search.filesMentioning root name excl))
+    sh := { sh with jobs := sh.jobs.push t }
+  | .replaceInFiles id edits r q =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let (files, hits) ← Ideil.Project.Search.replaceOnDisk edits r q
+      return Event.app (.replacedOnDisk id files hits)
+    sh := { sh with jobs := sh.jobs.push t }
+  -- WP3-U6: git on job threads (5 s timeout each)
+  | .gitStatus id root =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let r ← Ideil.Project.Git.status root
+      let ans : GitAnswer := match r with
+        | some (branch, entries) => { ok := true, branch, entries }
+        | none => {}
+      return Event.app (.gitStatus id { ans with missing := ← Ideil.Project.Git.missing.get })
+    sh := { sh with jobs := sh.jobs.push t }
+  | .gitDiff id root p =>
+    let t ← IO.asTask (prio := .dedicated) do
+      return Event.app (.gitDiff id p ((← Ideil.Project.Git.diffU0 root p).getD #[]))
+    sh := { sh with jobs := sh.jobs.push t }
+  | .gitShow root p =>
+    let t ← IO.asTask (prio := .dedicated) do
+      return Event.app (.gitShown p (← Ideil.Project.Git.«show» root p))
+    sh := { sh with jobs := sh.jobs.push t }
+  | .gitRun root args what =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let (code, out) := (← Ideil.Project.Git.run root args).getD (1, "git did not answer")
+      return Event.app (.gitDone what code out)
+    sh := { sh with jobs := sh.jobs.push t }
+  -- WP3-U7: a file's text for "Compare: Active File with…"
+  | .readFile p =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let text? ← try pure (some (← Ideil.Rt.IO.readFile p)) catch _ => pure none
+      return Event.app (.fileRead p text?)
+    sh := { sh with jobs := sh.jobs.push t }
+  -- round 4 B5: the sorry scan (a job thread; `.lake` skipped by `Tree.walk`)
+  | .scanSorries root =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let hits ← try Ideil.Project.Search.sorryHits root catch _ => pure #[]
+      return Event.app (.sorriesScanned root hits)
+    sh := { sh with jobs := sh.jobs.push t }
+  -- round 4 B2: a jump's declaration
+  | .findDecl root name =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let loc? ← try Ideil.Project.Search.findDecl root name catch _ => pure none
+      return Event.app (.declFound name loc?)
+    sh := { sh with jobs := sh.jobs.push t }
+  -- WP4-W1: the native dialog (synchronous: the window is modal meanwhile), recent projects
+  | .pickPath kind dir =>
+    let r ← try pf.pickPath kind dir catch _ => pure .unsupported
+    sh := { sh with prev := none, needFrame := true }
+    -- round 4 W2: a file picked with no folder open (a Finder launch) makes its project (or its
+    -- folder) the workspace first, so its session is restored; the file then opens active
+    if let (.file, .picked p) := (kind, r) then
+      if sh.st.tree.root.toString.isEmpty then
+        let abs := Path.absOf p (← IO.currentDir)
+        let root ← Ideil.Project.Tree.rootOfDir (abs.parent.getD "/")
+        sh := pushEvent sh (.app (.pathPicked .folder (.picked root)))
+    sh := pushEvent sh (.app (.pathPicked kind r))
+  -- F-1 (QA7-103/113): a typed folder must exist; a file with no folder open brings its project
+  | .checkPath kind p =>
+    match kind with
+    | .folder =>
+      let ok ← try p.isDir catch _ => pure false
+      sh := pushEvent sh (.app (if ok then .openPaths #[(p, true)] else .pathMissing p))
+    | .file =>
+      let root ← Ideil.Project.Tree.rootOfDir (p.parent.getD "/")
+      sh := pushEvent sh (.app (.openPaths #[(root, true), (p, false)]))
+  | .recordProject _ =>
+    -- the reducer already put `root` first in `recentProjects`; this writes the list
+    let ok ← try Ideil.Project.Tree.writeProjects sh.st.recentProjects; pure true catch _ => pure false
+    sh := pushEvent sh (.app (.projectRecorded ok))
+  -- round 4 M2: the Explorer's file operations (`RunTreeOps`), through `Ideil.Rt.IO`, as tasks
+  | .createFile p =>
+    let t ← IO.asTask do
+      let r ← try
+          if ← Ideil.Rt.IO.fileExists p then pure (false, "it exists already")
+          else do Ideil.Rt.IO.writeFile p ""; pure (true, "")
+        catch e => pure (false, toString e)
+      return Event.app (.pathCreated p false r.1 r.2)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .createDir p =>
+    let t ← IO.asTask do
+      let r ← try
+          if ← Ideil.Rt.IO.fileExists p then pure (false, "it exists already")
+          else do Ideil.Rt.IO.mkdir p; pure (true, "")
+        catch e => pure (false, toString e)
+      return Event.app (.pathCreated p true r.1 r.2)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .renamePath src dst =>
+    let t ← IO.asTask do
+      let r ← try
+          if ← Ideil.Rt.IO.fileExists dst then pure (false, s!"{dst.fileName.getD dst.toString} exists already")
+          else do Ideil.Rt.IO.rename src dst; pure (true, "")
+        catch e => pure (false, toString e)
+      return Event.app (.pathRenamed src dst r.1 r.2)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .deletePath p =>
+    let t ← IO.asTask do
+      -- F-3 (QA8-319): to the Trash (`Project.moveToTrash`)
+      let r ← try (if ← Ideil.Project.Tree.moveToTrash p then pure (true, "trash") else pure (true, "")) catch e => pure (false, toString e)
+      return Event.app (.pathDeleted p r.1 r.2)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .saveRecent files => Ideil.Project.Tree.writeRecent files
+  | .saveProjects dirs => Ideil.Project.Tree.writeProjects dirs
+  -- the other jobs' handlers arrive with the features that need them (rename)
+
+  -- Round 4 W3: the palette's recently used commands, written at once (tiny; before a quit)
+  | .saveCommandMru keys =>
+    sh := pushEvent sh (.app (.commandMruSaved (← Ideil.Project.Config.saveCommands keys)))
+  -- round 4 B6: the scratchpad history (tiny; synchronous)
+  | .saveScratchHistory lines =>
+    sh := pushEvent sh (.app (.scratchHistorySaved (← Ideil.Project.ScratchFile.save lines)))
+  | .loadScratchHistory =>
+    sh := pushEvent sh (.app (.scratchHistoryLoaded (← Ideil.Project.ScratchFile.load)))
+  -- round 4 W2: session files (synchronous: small, and the save before a quit must land)
+  | .loadSession root =>
+    let (sess?, n) ← try Ideil.Project.Session.loadPruned root catch _ => pure (none, 0)
+    let why ← Ideil.Project.Session.takeIgnored  -- F-1 (QA7-106)
+    unless why.isEmpty do sh := pushEvent sh (.app (.sessionIgnored why))
+    sh := pushEvent sh (.app (.sessionLoaded root sess? n))
+  | .saveSession sess =>
+    let (ok, f) ← Ideil.Project.Session.save sess
+    sh := pushEvent sh (.app (.sessionSaved ok f))
+  -- B8 begin (round 5: web tabs, the site server, Reveal in Blueprint, the terminal's viewer)
+  | .webTabGo id verb => if let some go := pf.webTabGo then go id verb
+  | .serveSite dir =>
+    let ev ← try
+        -- D1: keyed by the project root's realpath, beside the manual's server (`serveDocs`)
+        let key ← Ideil.Project.Session.canonical sh.st.bpRoot.toString
+        let srv ← Ideil.Project.Serve.start dir key
+        pure (Event.app (.siteServed dir (some srv.url) ""))
+      catch e => pure (Event.app (.siteServed dir none s!"{e}"))
+    sh := pushEvent sh ev
+  | .findNode root dir name =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let r ← try Ideil.Project.BlueprintAnchors.findNode root dir name catch _ => pure none
+      return Event.app (.revealFound name r)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .findReadyPage dir =>  -- round 5 B7: Blueprint: Ready to Prove
+    let t ← IO.asTask (prio := .dedicated) do
+      let r ← try Ideil.Project.BlueprintAnchors.readyPage dir catch _ => pure none
+      return Event.app (.readyPageFound r)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .viewerOpen url =>
+    if (← IO.getEnv "IDEIL_VIEWER") == some "off" then  -- F-12 (QA8-105): name the real reason
+      sh := pushEvent sh (.app (.webEvent "viewerOff" 0 url))
+    else if (← Ideil.Project.Viewer.available) && (← Ideil.Project.Viewer.launch url) then
+      sh := pushEvent sh (.app (.webEvent "viewerOpened" 0 url))
+    else sh := pushEvent sh (.app (.webEvent "unsupported" 0 url))
+  | .viewerNext =>
+    let t ← IO.asTask (prio := .dedicated) do
+      match ← Ideil.Project.Viewer.next with
+      | some l =>
+        match l.splitOn "\t" with
+        | k :: i :: rest => return Event.app (.webEvent ("viewer-" ++ k) (i.toNat?.getD 1) ("\t".intercalate rest))
+        | _ => return Event.app (.webEvent "viewer-other" 1 l)
+      | none => return Event.app (.webEvent "viewerEnded" 0 "")
+    sh := { sh with jobs := sh.jobs.push t }
+  | .stopSite => Ideil.Project.Serve.stop (← Ideil.Project.Session.canonical sh.st.bpRoot.toString)
+  | .pageDecls id dir rel page =>  -- round 6 F-2: the web toolbar's Lean
+    let t ← IO.asTask (prio := .dedicated) do
+      let ds ← try Ideil.Project.BlueprintAnchors.pageDecls (dir / rel) catch _ => pure #[]
+      return Event.app (.webDecls id page ds)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .findSource root rel line =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let p? ← try Ideil.Project.BlueprintAnchors.resolveSource root rel catch _ => pure none
+      return Event.app (.declFound rel (p?.map (·, line - min line 1)))
+    sh := { sh with jobs := sh.jobs.push t }
+  -- B8 end
+  -- B9 begin (round 5: blueprint freshness)
+  | .blueprintCheck root why =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let v ← try
+          match ← Ideil.Project.find? root with
+          | none => pure (.failed "not in a Lake project")
+          | some ws =>
+            match ← ws.blueprint? with
+            | none => pure (.failed "no Verso blueprint")
+            | some info => Ideil.Project.BlueprintCache.check ws info (← Ideil.Project.BlueprintCache.generatorFlags ws)
+        catch e => pure (BlueprintVerdict.failed s!"{e}")
+      return Event.app (.blueprintChecked why v)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .webTabEval id tag js => if let some ev := pf.webTabEval then ev id tag js
+  -- B9 end
+  | _ => pure ()
+  return sh
+
+end Ideil.UI
