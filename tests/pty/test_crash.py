@@ -307,12 +307,17 @@ class CrashTest(unittest.TestCase):
             self.assertLess(time.time(), deadline, "no ideil-engine worker")
             time.sleep(0.2)
         old = self.workers(a)
-        time.sleep(2)
+        # the runaway must run before it is deleted: the status shows the elaboration at the
+        # `#eval` (line 9); on a loaded machine a fixed 2 s was sometimes before the elaborator got there
+        a.wait_for(r"\| supervised ⟳ L9\b", timeout=60)
+        time.sleep(1)
         a.send_keys("<C-End><S-Home><Del>")
         a.wait_for(r"loop\.lean\*")
         t0 = time.time()
-        # detection: the update's elaboration, then max(stuck, 3 polls) + one poll of phase; 8 s margin
-        limit = max(stuck_ms, 3 * poll_ms) / 1000 + poll_ms / 1000 + 8
+        # detection: the update's elaboration, then max(stuck, 3 polls) + one poll of phase; 8 s
+        # margin; plus the CPU-time rule's 2 s of worker CPU at a starved 20 % of a core (10 s): the
+        # rule counts CPU time, so on a loaded machine it takes longer but still fires
+        limit = max(stuck_ms, 3 * poll_ms) / 1000 + poll_ms / 1000 + 8 + 10
         a.wait_for(r"worker restarted \(previous elaboration did not stop\)", timeout=limit)
         a.wait_for(r"\| supervised ✓", timeout=10)
         sys.stderr.write("\n    [stuck worker replaced %.1f s after the delete]\n" % (time.time() - t0))
