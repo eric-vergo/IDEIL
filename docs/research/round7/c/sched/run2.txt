@@ -1,0 +1,13 @@
+idle,engine-background 1 32.86
+idle,engine-background 2 18.09
+idle,engine-background 3 16.93
+idle,engine-background 4 17.45
+idle,engine-background 5 17.11
+load48-default 1 7.02
+load48-default 2 7.35
+load48-default 3 7.12
+load48-default 4 7.52
+load48-default 5 7.49
+t=4 worker 45313 threads 9 cpu  10.2
+t=5 worker 45313 threads 9 cpu  91.3
+t=6 worker 45313 threads 9 cpu  98.6

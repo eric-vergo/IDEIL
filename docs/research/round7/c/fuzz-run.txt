@@ -1,0 +1,30 @@
+vt (feed whole vs 3-byte chunks): 776 ms, 0 failures
+  (keys decoded 378331)
+term-input: 72 ms, 0 property failures
+markdown: 982 ms, 0 property failures
+regex: 82 ms, 0 property failures
+url-roundtrip: 49 ms, 0 property failures
+serve-resolve: 65 ms, 0 property failures
+serve-range: 38 ms, 0 property failures
+  (chars out 710582)
+tex-unicode: 94 ms, 0 property failures
+math-scan: 1328 ms, 0 property failures
+lexers: 778 ms, 0 property failures
+  (entries 45176)
+git-parsers: 109 ms, 0 property failures
+  (checksum 6200000)
+config-session-theme: 40115 ms, 0 property failures
+  (images recognised 28)
+image-probe: 18 ms, 0 property failures
+  (jumps parsed 0)
+web-jump: 15 ms, 0 property failures
+ignore-glob 6 stars vs 12 chars: false, 0 ms
+ignore-glob 8 stars vs 16 chars: false, 0 ms
+ignore-glob 10 stars vs 20 chars: false, 7 ms
+ignore-glob 11 stars vs 22 chars: false, 28 ms
+ignore-glob 12 stars vs 24 chars: false, 109 ms
+ignore-glob 13 stars vs 26 chars: false, 435 ms
+regex nesting 1000: compiled, 0 ms
+regex nesting 10000: compiled, 4 ms
+regex nesting 100000: error pattern too large, 33 ms
+regex (a*)*b on 5000 a: 0 matches, 0 ms
