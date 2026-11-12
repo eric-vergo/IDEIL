@@ -126,9 +126,10 @@ open Ideil.Lang in
       (s.stop - s.start)), k)
 ```
 
-```leanOutput langLexEx
-[("theorem", "keyword"), ("foo", "ident"), ("1", "number"), ("1", "number"), ("rfl", "ident"),
-  ("-- by defn", "comment")]
+```leanOutput langLexEx (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
+[("theorem", "keyword"), ("foo", "ident"), ("1", "number"),
+ ("1", "number"), ("rfl", "ident"), ("-- by defn",
+ "comment")]
 ```
 
 The keyword list is deliberately static: tactic names are not keywords to the lexer. Telling a

@@ -104,8 +104,9 @@ open Ideil.Kernel in
    Route.Outcome.label { checked := 12 }]
 ```
 
-```leanOutput kernelLabelEx
-["check: con-leche ✓ 26 (140 ms)", "check: declined: uses sorryAx", "kernel: lean4lean ✓ 12"]
+```leanOutput kernelLabelEx (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
+["check: con-leche ✓ 26 (140 ms)",
+ "check: declined: uses sorryAx", "kernel: lean4lean ✓ 12"]
 ```
 
 The checker's output is read by small, separately testable parsers

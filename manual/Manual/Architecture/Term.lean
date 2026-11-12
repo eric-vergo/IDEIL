@@ -169,8 +169,9 @@ open Ideil.Term in
 ```
 
 ```leanOutput termInputEx (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
-[("Ideil.Term.Key.char 'a'", false, false), ("Ideil.Term.Key.up", true, false),
- ("Ideil.Term.Key.tab", false, true)]
+[("Ideil.Term.Key.char 'a'", false, false),
+ ("Ideil.Term.Key.up", true, false), ("Ideil.Term.Key.tab",
+ false, true)]
 ```
 
 The `Event` type is shared by both shells: besides the terminal's own events it has a window

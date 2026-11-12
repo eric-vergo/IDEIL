@@ -130,8 +130,9 @@ open Ideil.Core in
     | .error e => e
 ```
 
-```leanOutput rxError
-["backreferences are not supported", "repeat count over 1000", "unmatched )"]
+```leanOutput rxError (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
+["backreferences are not supported", "repeat count over 1000",
+ "unmatched )"]
 ```
 
 # How It Works

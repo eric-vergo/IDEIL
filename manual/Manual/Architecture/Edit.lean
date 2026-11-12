@@ -90,8 +90,9 @@ open Ideil.Edit.Abbrev in
     ArchEdit.showOutcome
 ```
 
-```leanOutput editAbbrevEx
-["replace by α", "keep, 2 pending", "replace by →, then key", "cancel"]
+```leanOutput editAbbrevEx (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
+["replace by α", "keep, 2 pending", "replace by →, then key",
+ "cancel"]
 ```
 
 `\to` stays pending because `\top` exists; the space then finalises it. Because the machine is
@@ -200,8 +201,9 @@ open Ideil.Edit in
     (r.left, r.right, ArchEdit.kindName r.kind)
 ```
 
-```leanOutput editDiffEx
-#[(some 0, some 0, "="), (some 1, some 1, "~"), (none, some 2, "+"), (some 2, some 3, "=")]
+```leanOutput editDiffEx (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
+#[(some 0, some 0, "="), (some 1, some 1, "~"), (none,
+ some 2, "+"), (some 2, some 3, "=")]
 ```
 
 {name}`Ideil.Edit.Diff.hunks` lists the runs of non-equal rows, for the view's next- and

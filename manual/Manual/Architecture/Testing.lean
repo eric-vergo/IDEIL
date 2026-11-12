@@ -82,7 +82,6 @@ size: open a file, type, press keys, wait for text, check a screen row against a
 check a file's contents on disk, take a screenshot, wait for the exit code.
 
 ```
-# Open a new file, type two lines with Unicode, save, reopen and check the text.
 open $TMP/new.lean
 expect_row -1 ^IDEiL  .*new\.lean  Ln 1, Col 1
 type theorem t : 1 = 1 := rfl<Enter>-- ∀ x, x = x

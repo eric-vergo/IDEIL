@@ -114,8 +114,9 @@ open Ideil.Project in
       (e.file, e.line, e.col, e.isError)
 ```
 
-```leanOutput projectBuildEx
-[some ("Foo/Bar.lean", 6, 8, true), some ("Foo/Baz.lean", 3, 1, false), none]
+```leanOutput projectBuildEx (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
+[some ("Foo/Bar.lean", 6, 8, true), some ("Foo/Baz.lean", 3,
+ 1, false), none]
 ```
 
 {name}`Ideil.Project.startWith` runs any `lake` subcommand the same way; the blueprint
@@ -213,8 +214,9 @@ open Ideil.Project in
     (·.map toString)
 ```
 
-```leanOutput projectConfigEx
-[some "/Users/a/.config/ideil/config", none, none, some "/tmp/t.conf"]
+```leanOutput projectConfigEx (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
+[some "/Users/a/.config/ideil/config", none, none,
+ some "/tmp/t.conf"]
 ```
 
 *Every write is atomic.* {name}`Ideil.Project.ConfigDir.writeText` writes the whole file to

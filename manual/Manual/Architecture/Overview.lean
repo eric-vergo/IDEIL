@@ -48,14 +48,14 @@ Around them, the editor starts and supervises other programs, each only through 
 process layer ({ref "arch-rt-proc"}[Processes]) and never on the UI thread:
 
 ```
-  ideil / ideil-gui ──┬── ideil-engine --serve      the supervised engine's worker
-   (one process,      ├── lean --server             the external engine
-    one UI thread)    ├── lake …                    setup-file, env, build, exe vbp build
-                      ├── git …                     status, diff, show, commit
-                      ├── $SHELL on a pty           the terminal panel
-                      ├── con-leche, leanchecker    the verified re-check after a save
-                      ├── ps, sysctl, pgrep         watchdog samples, process trees
-                      └── ideil-gui --viewer        (terminal editor only) a site in a window
+  ideil / ideil-gui ─┬─ ideil-engine --serve  engine worker
+  (one process,      ├─ lean --server         external engine
+   one UI thread)    ├─ lake …                setup, builds, vbp
+                     ├─ git …                 status, diff, commit
+                     ├─ $SHELL on a pty       terminal panel
+                     ├─ con-leche, …          re-check on save
+                     ├─ ps, sysctl, pgrep     watchdog, trees
+                     └─ ideil-gui --viewer    sites (terminal)
 ```
 
 and serves sites over loopback HTTP from inside its own process
@@ -142,12 +142,12 @@ event ({name}`Ideil.UI.AppMsg` inside `Event.app`), and so does everything else 
 has to say.
 
 ```
-           ┌────────────────────────── shell (IO) ──────────────────────────┐
-  input ──▶│ events ──▶ update ──▶ commands ──▶ run them ──▶ jobs (tasks)    │
-  (keys,   │   ▲         (pure)                                │            │
-   mouse,  │   └──────────── answers (Event.app) ◀─────────────┘            │
-   ticks)  │ state ──▶ view (pure) ──▶ Screen ──▶ ANSI │ pixels ──▶ output   │
-           └─────────────────────────────────────────────────────────────────┘
+  input ─▶ Event ─▶ update ─▶ State′ + Cmds ─▶ the shell runs
+  (keys,     ▲      (pure)                    the Cmds (IO)
+   mouse,    │                                     │
+   ticks)    └──── Event.app ◀─── jobs (tasks) ◀───┘
+
+  State ─▶ views (pure) ─▶ Screen ─▶ ANSI text, or pixels
 ```
 
 The terminal editor and the macOS app are two shells around the same reducer and the same views,
@@ -169,8 +169,8 @@ open Ideil.Core Ideil.Term Ideil.UI in
 ```
 
 ```leanOutput overviewReducerEx (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
-("def x := 10", #[],
- #["Ideil.UI.Cmd.docChanged", "Ideil.UI.Cmd.setTitle \"IDEiL - untitled.lean*\""],
+("def x := 10", #[], #["Ideil.UI.Cmd.docChanged",
+ "Ideil.UI.Cmd.setTitle \"IDEiL - untitled.lean*\""],
  #["Ideil.UI.Cmd.save"])
 ```
 

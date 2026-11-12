@@ -57,18 +57,18 @@ only. The three differ in where Lean runs:
   projects on a Lean version other than IDEiL's.
 
 ```
-                         ┌──────────────── Engine ────────────────┐
-  editor  ── calls ───▶  │  openDoc · update · status · diagnostics │
-  (one UI thread)        │  goalsAt · hoverAt · … · shutdown        │
-                         └───────┬──────────────┬──────────────┬────┘
-                                 │              │              │
-                             Embedded       Supervised      External
-                          (in process)          │              │
-                                         JSON lines over    LSP over
-                                           a pipe            a pipe
-                                                │              │
-                                       ideil-engine --serve  lean --server
-                                       (Embedded inside)
+                ┌────────────── Engine ──────────────┐
+  editor ─────▶ │ openDoc · update · status · diags  │
+  (UI thread)   │ goalsAt · hoverAt · … · shutdown   │
+                └───┬────────────┬────────────┬──────┘
+                    │            │            │
+                Embedded     Supervised    External
+              (in process)       │            │
+                           JSON lines     LSP over
+                            on a pipe      a pipe
+                                 │            │
+                       ideil-engine      lean --server
+                        --serve
 ```
 
 # The Interface
@@ -204,7 +204,8 @@ tag := "arch-engine-protocol"
 ```
   parent → worker   {"id": n, "req": <Req>}
   worker → parent   {"id": n, "resp": <Resp>}
-                    {"notify": <Notify>}      status, diagnostics, hello
+                    {"notify": <Notify>}
+                      (status, diagnostics, hello)
 ```
 
 Every field of `Engine` is one constructor of {name}`Ideil.Engine.Protocol.Req` answered by one
@@ -246,8 +247,10 @@ open Ideil.Engine.Supervised in
 ```
 
 ```leanOutput engineWatchEx (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
-[Ideil.Engine.Supervised.WatchAct.setBaseline 3000, Ideil.Engine.Supervised.WatchAct.none,
- Ideil.Engine.Supervised.WatchAct.kill 5500 3000, Ideil.Engine.Supervised.WatchAct.none]
+[Ideil.Engine.Supervised.WatchAct.setBaseline 3000,
+ Ideil.Engine.Supervised.WatchAct.none,
+ Ideil.Engine.Supervised.WatchAct.kill 5500 3000,
+ Ideil.Engine.Supervised.WatchAct.none]
 ```
 
 The same poll replaces a worker that reports itself idle but has kept burning a core since an

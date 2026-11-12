@@ -32,14 +32,15 @@ is about the services behind that; the user's view of it is in the User Guide's
 {ref "blueprint"}[blueprint chapter].
 
 ```
-   sources ──▶ fingerprint ──▶ fresh? ── yes ──▶ serve the site as it is
-                                 │
-                                 no
-                                 ▼
-                     build (resident session, or one-shot `vbp build`)
-                                 │
-                                 ▼
-          record the fingerprint ──▶ serve ──▶ reload the pages that changed
+  sources ─▶ fingerprint ─▶ fresh? ── yes ─▶ serve the site
+                              │
+                              no
+                              ▼
+                  build: resident session,
+                  or one-shot `vbp build`
+                              │
+                              ▼
+     record the fingerprint ─▶ serve ─▶ reload changed pages
 ```
 
 # Building a Blueprint
@@ -121,8 +122,9 @@ open Ideil.Project.BlueprintCache in
    verdict fp (some (9, 200, 0)) none].map verdictText
 ```
 
-```leanOutput sitesVerdictEx
-["missing", "stale [Main] (1 chapter changed)", "fresh", "fresh (adopted)"]
+```leanOutput sitesVerdictEx (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
+["missing", "stale [Main] (1 chapter changed)", "fresh",
+ "fresh (adopted)"]
 ```
 
 No site is `missing`. The same total and the same stamp is `fresh`. A site that changed since the
@@ -173,10 +175,11 @@ open Ideil.Project.Serve in
 
 ```leanOutput sitesServeEx (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
 (["Ideil.Project.Serve.Resolved.dir [\"Intro\"] false",
-  "Ideil.Project.Serve.Resolved.file [\"a b.html\"]",
-  "Ideil.Project.Serve.Resolved.forbidden", "Ideil.Project.Serve.Resolved.forbidden",
-  "Ideil.Project.Serve.Resolved.bad"],
- some (some (900, 999)), some none)
+ "Ideil.Project.Serve.Resolved.file [\"a b.html\"]",
+ "Ideil.Project.Serve.Resolved.forbidden",
+ "Ideil.Project.Serve.Resolved.forbidden",
+ "Ideil.Project.Serve.Resolved.bad"], some (some (900, 999)),
+ some none)
 ```
 
 Several sites can be served at once, one per *key*: {name}`Ideil.Project.Serve.start` returns the
