@@ -71,14 +71,23 @@ private def serve (check : Check) : IO Unit := do
 open Ideil.Project.Docs in
 private def docsDir (check : Check) : IO Unit := do
   let c := candidates "/A/IDEiL.app/Contents/MacOS/IDEiL"
-  check "D1 docs: the bundle's resources first, then the source tree"
+  check "D1 docs: the bundle's resources first, then the source tree, then the installed app"
     (c.map (·.toString) == ["/A/IDEiL.app/Contents/MacOS/../Resources/docs/html-multi",
-      "/A/IDEiL.app/Contents/MacOS/../../../manual/_out/html-multi"]) s!"{c}"
+      "/A/IDEiL.app/Contents/MacOS/IDEiL.app/Contents/Resources/docs/html-multi",
+      "/A/IDEiL.app/Contents/MacOS/../../../manual/_out/html-multi",
+      "/Applications/IDEiL.app/Contents/Resources/docs/html-multi"]) s!"{c}"
+  let t := candidates "/B/dist/ideil" (some "/Users/u")
+  check "D1 docs: the terminal ideil beside IDEiL.app reads the app's manual; ~/Applications last"
+    (t[1]?.map (·.toString) == some "/B/dist/IDEiL.app/Contents/Resources/docs/html-multi" &&
+      t.getLast?.map (·.toString) ==
+        some "/Users/u/Applications/IDEiL.app/Contents/Resources/docs/html-multi") s!"{t}"
   check "D1 docs: a site directory has an index.html"
     ((← isSite B8Web.fixture) && !(← isSite (B8Web.fixture ++ "/B8"))) ""
-  check "D1 docs: the messages name the switch and the build script"
+  check "D1 docs: the messages name the switch; not found says to install the app, not a script"
     ((Missing.off.message.splitOn "IDEIL_DOCS=off").length > 1 &&
-      (Missing.notBuilt.message.splitOn "scripts/docs-build.sh").length > 1) ""
+      (Missing.notBuilt.message.splitOn "/Applications").length > 1 &&
+      (Missing.notBuilt.message.splitOn "IDEIL_DOCS").length > 1 &&
+      (Missing.notBuilt.message.splitOn "scripts/").length == 1) Missing.notBuilt.message
 
 private def reducer (check : Check) : IO Unit := do
   let g := B8Web.gui

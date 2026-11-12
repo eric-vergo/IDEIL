@@ -120,7 +120,9 @@ The terminal has no web tabs. {cmd}[Blueprint: Open] and {menu}[Help ▸ Documen
 page in a small viewer window — the app's own web view, without the editor — when you work at the
 Mac and IDEiL.app (or `ideil-gui`) is installed; links from the blueprint to Lean declarations
 still open them in the terminal editor. Over SSH, or with `IDEIL_VIEWER=off`, the page opens in
-your web browser instead; the message says why.
+your web browser instead; the message says why. The terminal editor reads the manual from
+IDEiL.app: the copy in `/Applications` (or `~/Applications`), or an `IDEiL.app` in the same folder
+as the `ideil` program; `IDEIL_DOCS` names another folder.
 
 # The Screen
 %%%

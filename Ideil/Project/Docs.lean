@@ -17,7 +17,10 @@ The manual (the `manual/` Lake package, a Verso Manual site) is built into
 1. `IDEIL_DOCS`: `off` turns the manual off (`none`), any other value is the site directory;
 2. next to the running executable in a bundle (`IDEiL.app/Contents/MacOS/IDEiL` →
    `Contents/Resources/docs/html-multi`);
-3. in the source tree, for a binary run from `.lake/build/bin` (`manual/_out/html-multi`).
+3. in an `IDEiL.app` beside the executable (the terminal `ideil` that `scripts/bundle-app.sh`
+   writes next to the app, `dist/ideil`);
+4. in the source tree, for a binary run from `.lake/build/bin` (`manual/_out/html-multi`);
+5. in an installed app: `/Applications/IDEiL.app`, then `~/Applications/IDEiL.app`.
 
 A directory counts only when it holds an `index.html`.
 -/
@@ -32,7 +35,7 @@ inductive Missing where
   | off
   /-- `IDEIL_DOCS` names a directory without an `index.html`. -/
   | badEnv (dir : String)
-  /-- Neither the bundle nor the source tree has a built manual. -/
+  /-- No candidate directory (`candidates`) holds a manual. -/
   | notBuilt
 deriving Repr, BEq, Inhabited
 
@@ -41,14 +44,23 @@ def Missing.message : Missing → String
   | .off => "The documentation is turned off (IDEIL_DOCS=off)"
   | .badEnv d => s!"No documentation at IDEIL_DOCS={d} (no index.html there)"
   | .notBuilt =>
-    "The documentation is not built: run scripts/docs-build.sh (the app bundle ships it)"
+    "No IDEiL manual found: it comes with IDEiL.app; install the app in /Applications (or next to " ++
+      "this program), or set IDEIL_DOCS to its Contents/Resources/docs/html-multi folder"
 
-/-- The candidate site directories next to an executable at `exe`: the bundle's resources, then
-the source tree's build output. -/
-def candidates (exe : System.FilePath) : List System.FilePath :=
+/-- The manual inside an app bundle at `app`. -/
+def inApp (app : System.FilePath) : System.FilePath :=
+  app / "Contents" / "Resources" / "docs" / "html-multi"
+
+/-- The candidate site directories for an executable at `exe` and the home directory `home`, in
+`locate`'s order: the bundle's resources, an `IDEiL.app` beside the executable, the source tree's
+build output, `/Applications/IDEiL.app`, `~/Applications/IDEiL.app` (with a home). -/
+def candidates (exe : System.FilePath) (home : Option String := none) : List System.FilePath :=
   let dir := exe.parent.getD "."
   [dir / ".." / "Resources" / "docs" / "html-multi",
-   dir / ".." / ".." / ".." / "manual" / "_out" / "html-multi"]
+   inApp (dir / "IDEiL.app"),
+   dir / ".." / ".." / ".." / "manual" / "_out" / "html-multi",
+   inApp "/Applications/IDEiL.app"] ++
+  (home.toList.map fun h => inApp (System.FilePath.mk h / "Applications" / "IDEiL.app"))
 
 /-- Whether `dir` holds a site (an `index.html`). -/
 def isSite (dir : System.FilePath) : IO Bool := fileExists (dir / "index.html")
@@ -59,7 +71,7 @@ def locate : IO (Except Missing System.FilePath) := do
     if v == "off" then return .error .off
     return if ← isSite v then .ok v else .error (.badEnv v)
   let exe ← try IO.appPath catch _ => pure "."
-  for c in candidates exe do
+  for c in candidates exe (← getEnv "HOME") do
     if ← isSite c then return .ok c
   return .error .notBuilt
 
