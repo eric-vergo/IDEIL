@@ -410,7 +410,7 @@ async function m5(o, s, res, log, file, firstLine) {
   const runs = [];
   for (let r = 0; r < o.runs; r++) {
     const before = log.count(file);
-    const t = await d.quickOpen(s, file);
+    const t = await d.quickOpen(s, path.join(o.project, 'RokickiConstant', file));
     const text = await d.waitText(s, firstLine, 30000);
     if (!text) {
       // The page's own rendering (CDP Page.captureScreenshot), kept in the run folder to debug a stuck open.
@@ -510,7 +510,7 @@ async function m10(o, s, res, log) {
     for (let r = 0; r < o.runs; r++) {
       await d.key(s, 'Meta+W'); await sleep(2000);
       step(`M10 reopen ${r}`);
-      const t = await d.quickOpen(s, 'PartialSums.lean');
+      const t = await d.quickOpen(s, path.join(o.project, 'RokickiConstant', 'PartialSums.lean'));
       await d.waitText(s, 'Partial sums of eventually periodic', 30000);
       const tg = now();
       await d.gotoLine(s, 61, 3);
@@ -554,7 +554,7 @@ async function pnt(o, s, res, log) {
     const runs = [];
     for (let r = 0; r < o.runs; r++) {
       const before = log.count(name);
-      const t = await d.quickOpen(s, rel);
+      const t = await d.quickOpen(s, path.join(o.project, rel));
       const done = await log.done(name, before);
       runs.push(done ? Math.round(done - t) : null);
       await sleep(1000);
@@ -570,7 +570,7 @@ async function pnt(o, s, res, log) {
   for (let r = 0; r < o.runs * 2; r++) {
     const [name, rel] = files[r % 2 === 0 ? 0 : 1];
     const busy = log.busy(name);
-    const t = await d.quickOpen(s, rel);
+    const t = await d.quickOpen(s, path.join(o.project, rel));
     const text = await d.waitText(s, '', 10000);
     await sleep(3000);
     sw.push({ to: name, shown: text ? Math.round(text - t) : null, reElaborated: log.busy(name) > busy });
@@ -634,14 +634,14 @@ async function main() {
       if (session === 'probe' || session === 'prepare') await probe(o, s, res);
       if (session === 'feel') {
         await m2(o, s, res); await m3(o, s, res);
-        await d.quickOpen(s, 'wide.lean'); await d.waitText(s, 'abcdefghij'); await sleep(500);
+        await d.quickOpen(s, path.join(o.project, 'wide.lean')); await d.waitText(s, 'abcdefghij'); await sleep(500);
         await m1(o, s, res);
         await m8m9(o, s, res, 'feel');
       }
       if (session === 'large') {
         const runs = [];
         for (let r = 0; r < o.runs; r++) {
-          const t = await d.quickOpen(s, 'big500k.lean');
+          const t = await d.quickOpen(s, path.join(o.project, 'big500k.lean'));
           const text = await d.waitText(s, '-- line 1', 60000);
           runs.push(text ? Math.round(text - t) : null);
           await sleep(1500);

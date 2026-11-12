@@ -337,8 +337,8 @@ function traceStats(ev) {
 // Presses keys through CDP Input (Playwright's keyboard); `k` is a Playwright key name.
 async function key(s, k) { await s.page.keyboard.press(k); }
 
-// Opens a file of the folder by Quick Open (Cmd-P, its name, Enter) once the picker is open and
-// lists the file; returns the time of the Enter (ms). Retries the picker once if it did not open.
+// Opens a file by Quick Open (Cmd-P, its absolute path, so no file index is needed, Enter) once
+// the picker is open and lists the file; returns the time of the Enter (ms). Retries the picker once if it did not open.
 async function quickOpen(s, rel) {
   const base = rel.split('/').pop();
   for (let attempt = 0; attempt < 3; attempt++) {
